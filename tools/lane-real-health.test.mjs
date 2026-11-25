@@ -272,6 +272,39 @@ test('five server errors out of five still produce real_fail_rate', t => {
   assert.equal(health.lanes.deepseek.alive, false);
   assert.ok(health.lanes.deepseek.error.includes('HTTP 500'));
 });
+test('active daily-limit cooldown outranks historical real failure rate', t => {
+  const home = fixture(t, Array.from({ length: 6 }, () => ({ provider: 'groq', status: '500' })));
+  const until = now + 3_600_000;
+  fs.writeFileSync(path.join(home, '.claude/provider-cooldown.json'), JSON.stringify({ groq: { until, reason: 'daily_limit' } }));
+  const health = { lanes: { groq: { alive: true, reason: 'probe_ok' } } };
+  applyRealLaneHealth(health, home, now);
+  assert.equal(health.lanes.groq.reason, 'quota_wait');
+  assert.equal(health.lanes.groq.until, until);
+  assert.equal(repairable(health.lanes.groq), false);
+});
+
+test('network and timeout-only failures do not create provider real_fail_rate', t => {
+  const rows = [
+    { provider: 'groq', status: 'error', reason: 'network: fetch failed' },
+    { provider: 'groq', status: 'error', reason: 'timeout after 18000ms' },
+    { provider: 'openrouter', status: 'error', reason: 'network: fetch failed' },
+    { provider: 'openrouter', status: 'error', reason: 'ETIMEDOUT' },
+    { provider: 'groq', status: 'error', reason: 'fetch failed' },
+    { provider: 'groq', status: 'error', reason: 'timed out' },
+  ];
+  const home = fixture(t, rows);
+  const health = { lanes: {
+    groq: { alive: true, reason: 'probe_ok' },
+    openrouter: { alive: true, reason: 'probe_ok' },
+  } };
+  applyRealLaneHealth(health, home, now);
+  assert.equal(health.lanes.groq.reason, 'probe_ok');
+  assert.equal(health.lanes.openrouter.reason, 'probe_ok');
+  assert.equal(health.lanes.groq.real24h.failures, 0);
+  assert.equal(health.lanes.groq.real24h.transientNetworkCalls, 4);
+  assert.equal(health.lanes.openrouter.real24h.failures, 0);
+  assert.equal(health.lanes.openrouter.real24h.transientNetworkCalls, 2);
+});
 test('billing penalty with 429 text in same detail is ONLY quota before billing', t => {
   // The row text contains both 429-like billing prose. quotaFailure matches first.
   const home = fixture(t, [{ provider: 'groq', status: 'error', stderr: 'HTTP 429 monthly limit exceeded' }]);

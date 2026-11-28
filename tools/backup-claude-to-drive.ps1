@@ -519,18 +519,26 @@ function Resolve-StagingDir {
     return $dir
   }
 
-  # Priority 2: same drive as local backup directory
-  if ($script:localBackupDrive) {
-    $candidate = Join-Path ($script:localBackupDrive.TrimEnd('\')) 'claude-backup-staging'
-    try {
-      if (-not (Test-Path -LiteralPath $candidate)) {
-        New-Item -ItemType Directory -Path $candidate -Force -ErrorAction Stop | Out-Null
-        Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue | Out-Null
+  # Priority 2: same drive as local backup directory.
+  # Drive のマウント状況や localFallback 分岐に依存せず、ローカル保存先から直接ドライブを取る
+  # （依存すると DryRun で永久にこの分岐が検証できない）。
+  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR.Trim() } else { 'D:\claude-backups' }
+  if ($localBackupDir) {
+    $localBackupRoot = [IO.Path]::GetPathRoot($localBackupDir)
+    if ($localBackupRoot -and (Test-Path -LiteralPath $localBackupRoot)) {
+      $candidate = Join-Path ($localBackupRoot.TrimEnd('\')) 'claude-backup-staging'
+      try {
+        if (-not (Test-Path -LiteralPath $candidate)) {
+          New-Item -ItemType Directory -Path $candidate -Force -ErrorAction Stop | Out-Null
+          Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue | Out-Null
+        }
+        Write-Event ('plan staging-drive={0} reason=local-fallback-drive' -f $candidate)
+        return $candidate
+      } catch {
+        Write-Event ('WARN staging-drive-candidate=unavailable path={0} reason=write-test-failed' -f $candidate)
       }
-      Write-Event ('plan staging-drive={0} reason=local-fallback-drive' -f $candidate)
-      return $candidate
-    } catch {
-      Write-Event ('WARN staging-drive-candidate=unavailable path={0} reason=write-test-failed' -f $candidate)
+    } else {
+      Write-Event ('WARN staging-drive-candidate=skipped root={0} reason=local-backup-drive-not-found' -f $localBackupRoot)
     }
   }
 

@@ -273,6 +273,37 @@ test('prepareTree は追跡された .loop/ ファイルのローカル変更を
   assert.ok(resetIdx < commands.findIndex(a => a[0] === 'checkout' && a[1] === '--detach' && a[2] === 'origin/main'),
     '.loop/ の復元はチェックアウトより前');
 });
+
+// 2026-11-29: quota-sweep-repo がスタンドアロン clone（.git がディレクトリ）の場合、
+// prepareTree はそれを検出して削除し worktree を作り直す。これにより git-status-128 3件連続の再発を防止する。
+test('prepareTree は .git がディレクトリのスタンドアロン clone を削除して worktree を作り直す', t => {
+  const { home, sharedPointer } = worktreeFixture(t);
+  const tree = path.join(home, '.claude', 'quota-sweep-repo');
+  // .git をファイル（ポインタ）ではなくディレクトリにする
+  fs.rmSync(path.join(tree, '.git'));
+  fs.mkdirSync(path.join(tree, '.git'));
+  fs.writeFileSync(path.join(tree, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  let recreated = false;
+  const run = (_exe, args) => {
+    if (args[0] === 'worktree' && args[1] === 'add') {
+      // prepareTree が削除した tree ディレクトリを再作成
+      fs.mkdirSync(tree, { recursive: true });
+      fs.writeFileSync(path.join(tree, '.git'), `gitdir: ${sharedPointer}\n`);
+      recreated = true;
+      return '';
+    }
+    if (args[0] === 'status' && args[1] === '--porcelain') return '';
+    if (args[0] === 'rev-parse') return 'base';
+    return '';
+  };
+  const logs = [];
+  assert.doesNotThrow(() => prepareTree({ home, provider: 'codex', run, previous: null, log: text => logs.push(text) }));
+  assert.ok(recreated, 'worktree が作り直された');
+  const pointer = readWorktreePointer(path.join(tree, '.git'));
+  assert.ok(pointer, 'recreated worktree has valid pointer');
+  const hasLog = logs.some(l => l.includes('not a valid worktree'));
+  assert.ok(hasLog, 'invalid worktree detection was logged');
+});
 function context(t, child) {
   const home = temp(t), tree = path.join(home, 'tree'); fs.mkdirSync(path.join(home, '.claude')); fs.mkdirSync(tree);
   fs.writeFileSync(path.join(home, '.claude/quota-sweep-goals.md'), `- [ ] ${DEFAULT_GOAL}\n`);

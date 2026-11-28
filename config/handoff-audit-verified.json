@@ -19,6 +19,7 @@
     { "id": "a6d473a09b355a4e", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" },
     { "id": "a04fb73361cc3185", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" },
     { "id": "98e32530310d7dd8", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" },
-    { "id": "4a169d96801cdfd9", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" }
+    { "id": "4a169d96801cdfd9", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" },
+    { "id": "dbe2df8456f4fd72", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129b since=2026-11-27T20:30Z P4 hits=0 (21h)" }
   ]
 }

@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-11-29 02:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-11-29 03:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 99
+- 案件数: 101
 
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
@@ -26,7 +26,7 @@
 - 011・fallback-chain-timeout-1127・完了・PR #2849 MERGED・landed・期限なし・次:11/28 の delegation-health.json に fallback_chain_timeout が出ないことを確認
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 11/29 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 11/29 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-route-1128・完了・最終更新 11/28 22:32、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
@@ -41,7 +41,8 @@
 - 011・grobo-dispatch・停止・最終更新 11/27 21:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・handoff-verify-1127b・停止・最終更新 11/27 16:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・handoff-verify-1128・停止・最終更新 11/28 09:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・handoff-verify-1129・停止・最終更新 11/29 02:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・handoff-verify-1129・停止・最終更新 11/29 02:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・handoff-verify-p4-1129・停止・最終更新 11/29 03:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・illumi-kono-claim-1125・停止・最終更新 11/25 18:46、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 011・kim-awaiting-noarg・停止・最終更新 11/26 16:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・lahaina-ig-token-1128・金さん待ち・011 に Facebook/Instagram のログイン済みセッションが無く、パスワード入力は禁止のため停止・期限なし（今日の投稿枠は 2026-11-28 中）・次:人が 011 の Chrome（Default）で Facebook に手でログインしたら、トークン発行→確認→dotenv-for-015.env→1件投稿→読み戻しを再開
@@ -72,6 +73,7 @@
 - 011・pr2957-ci-fix・停止・CI修正の委譲が全レーン失敗（codex は 2026-11-28 15:11 JST まで cooldown、deepseek・qwen・openrouter-code は60秒出力なしで打ち切り、変更0件）・期限auto-progress で MERGED を監視中（2026-11-29 14:08 まで）・次:15:11 JST 以降に PROMPT.md（push なし版）で codex-do を再委譲 → worktree C:/Users/kimko/.claude/wt-pr2957 の差分とテストを Windows で確認 → 監督が `git push origin HEAD:feat/matome-ikkai-1128` → CI 緑で autome
 - 011・rescue-review-1127・完了・rescue/auto-session-20261127-030605（0e540d33）の3ファイル（tools/notify-kim.mjs, tools/url-account-gate.mjs, tools/url-account-gate.test.mjs）は origin/main と差分ゼロ。同じ内容が PR #2843（1f17ba99 fi・期限なし・次:next-session.md の31番を完了扱いにする（無人起動では next-session.md への Edit・追記が機密ファイル扱いで拒否されたため未反映）。rescue ブランチ（ローカル・リモートとも）は kim の許可が出たら削除する。
 - 011・rescue-review-1127b・完了・rescue 121002/121202 は一時スキャン出力と #2878 着地済みの台帳追記のみ・期限なし・次:next-session 39・40番は次回選ばない。ブランチ削除は kim 許可後
+- 011・rescue-review-1128・停止・最終更新 11/29 03:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 11/28 07:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-link-audit-1126・完了・監査・修正・書き出し完了、13:00 毎時本番で動作確認済み・期限2026-11-26 当日・次:なし（毎時ジョブが send-commitments を追跡し stuck-export を毎時更新）

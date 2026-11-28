@@ -395,8 +395,17 @@ export function prepareTree({ home, provider, run, previous, needRelativePointer
   run('git', ['fetch', 'origin', 'main', '--quiet'], shared);
   if (!fs.existsSync(tree)) run('git', ['worktree', 'add', '--detach', tree, 'origin/main'], shared);
   // Relative worktree pointer is usable by both Windows git and WSL git.
-  const pointer = readWorktreePointer(pointerFile(tree), io);
-  if (!pointer) throw new Error('Dedicated worktree has no gitdir pointer');
+  let pointer;
+  try { pointer = readWorktreePointer(pointerFile(tree), io); } catch (e) { pointer = null; }
+  if (!pointer) {
+    // 2026-11-29: quota-sweep-repo がスタンドアロン clone または壊れた worktree の場合、
+    // 削除して shared repo から worktree を作り直す。これにより3件連続 failed の再発を防止する。
+    log(`quota-sweep: ${tree} is not a valid worktree; removing and recreating`);
+    try { fs.rmSync(tree, { recursive: true, force: true }); } catch {}
+    run('git', ['worktree', 'add', '--detach', tree, 'origin/main'], shared);
+    pointer = readWorktreePointer(pointerFile(tree), io);
+    if (!pointer) throw new Error('Worktree recreated but still has no gitdir pointer');
+  }
   let pointerWarning = null;
   if (path.isAbsolute(pointer)) {
     const relative = `gitdir: ${path.relative(tree, pointer).replaceAll('\\', '/')}\n`;

@@ -9,6 +9,16 @@
     { "id": "4ba3303f0e4def3c", "verifiedAt": "2026-11-26", "evidence": "defer-scan-1126 hits=0" },
     { "id": "a96683cedf61029f", "verifiedAt": "2026-11-26", "evidence": "defer-scan-1126 hits=0" },
     { "id": "35fbb5f534e55c24", "verifiedAt": "2026-11-25", "evidence": "defer-scan-1126 hits=0" },
-    { "id": "f61ffeb282843871", "verifiedAt": "2026-11-27", "evidence": "defer-scan-1127 since=2026-11-26T12:00Z P4 hits=0" }
+    { "id": "f61ffeb282843871", "verifiedAt": "2026-11-27", "evidence": "defer-scan-1127 since=2026-11-26T12:00Z P4 hits=0" },
+    { "id": "59797d73074b1586", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P1 hits=0" },
+    { "id": "7ad2fa5e17485855", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P1 hits=0" },
+    { "id": "9d052b4ebffd1988", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P1 hits=0" },
+    { "id": "78a0f24b025935b3", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P1 hits=0" },
+    { "id": "4d9a300bc66a58e5", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P1 hits=0" },
+    { "id": "4679eb4bb1ee1ae4", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" },
+    { "id": "a6d473a09b355a4e", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" },
+    { "id": "a04fb73361cc3185", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" },
+    { "id": "98e32530310d7dd8", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" },
+    { "id": "4a169d96801cdfd9", "verifiedAt": "2026-11-29", "evidence": "defer-scan-1129 since=2026-11-27T15:00Z P3 hits=0" }
   ]
 }

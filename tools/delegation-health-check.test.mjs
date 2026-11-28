@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseHandoff } from './auto-session.mjs';
-import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
+import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, FALLBACK_TIMEOUT_FLOOR_SECS, isActionableTimeoutAttempt, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
 import { TIMEOUT_KILL_FIX_MERGED_AT } from './timeout-waste-judge.mjs';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
@@ -963,6 +963,77 @@ test('chain のタイムアウトが1件だけなら fallback_chain_timeout を�
   );
   const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
   assert.equal(findings.some((item) => item.id === 'fallback_chain_timeout'), false);
+});
+
+test('isActionableTimeoutAttempt: budgetSecs 未設定 → true', () => {
+  assert.equal(isActionableTimeoutAttempt(undefined), true);
+  assert.equal(isActionableTimeoutAttempt(null), true);
+  assert.equal(isActionableTimeoutAttempt({}), true);
+  assert.equal(isActionableTimeoutAttempt({ outcome: 'timeout', secs: 600 }), true);
+});
+
+test('isActionableTimeoutAttempt: budgetSecs 200 → false（下限到達）', () => {
+  assert.equal(isActionableTimeoutAttempt({ outcome: 'timeout', secs: 180, budgetSecs: 200 }), false);
+});
+
+test('isActionableTimeoutAttempt: budgetSecs 201 → true（まだ短縮余地あり）', () => {
+  assert.equal(isActionableTimeoutAttempt({ outcome: 'timeout', secs: 201, budgetSecs: 201 }), true);
+});
+
+test('isActionableTimeoutAttempt: budgetSecs の型が不正（文字列）→ true', () => {
+  assert.equal(isActionableTimeoutAttempt({ outcome: 'timeout', secs: 400, budgetSecs: '400' }), true);
+});
+
+test('budgetSecs が 180 と 200 の timeout 試行だけでは fallback_chain_timeout を出さない', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T11:00:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 180,
+      chain: [{ backend: 'gemini-cli', secs: 180, outcome: 'timeout', budgetSecs: 180 }] },
+    { t: '2026-09-09T11:10:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 200,
+      chain: [{ backend: 'gemini-cli', secs: 200, outcome: 'timeout', budgetSecs: 200 }] },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.equal(findings.some((item) => item.id === 'fallback_chain_timeout'), false);
+});
+
+test('budgetSecs が 400 の timeout 試行を持つ2行で fallback_chain_timeout が出る', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T11:00:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 400,
+      chain: [{ backend: 'gemini-cli', secs: 400, outcome: 'timeout', budgetSecs: 400 }] },
+    { t: '2026-09-09T11:10:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 500,
+      chain: [{ backend: 'gemini-cli', secs: 500, outcome: 'timeout', budgetSecs: 400 }] },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  const target = findings.find((item) => item.id === 'fallback_chain_timeout');
+  assert.ok(target, 'fallback_chain_timeout が出ること');
+  assert.equal(target.evidence[0], '2件');
+  assert.equal(target.evidence[2], '捨てた秒数 合計900秒');
+});
+
+test('budgetSecs 200 と 600 の timeout が混在し、600 の試行だけで2行に達すれば finding が出て200は除外される', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T11:00:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 200,
+      chain: [
+        { backend: 'gemini-cli', secs: 200, outcome: 'timeout', budgetSecs: 200 },
+        { backend: 'cheap-code:deepseek', secs: 600, outcome: 'timeout', budgetSecs: 600 },
+      ] },
+    { t: '2026-09-09T11:10:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 640,
+      chain: [
+        { backend: 'cheap-code:deepseek', secs: 640, outcome: 'timeout', budgetSecs: 600 },
+      ] },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  const target = findings.find((item) => item.id === 'fallback_chain_timeout');
+  assert.ok(target, 'fallback_chain_timeout が出ること');
+  assert.match(target.evidence[1], /backend cheap-code:deepseek/);
+  assert.doesNotMatch(target.evidence[1], /backend gemini-cli/);
+  assert.equal(target.evidence[2], '捨てた秒数 合計1240秒');
+});
+
+test('FALLBACK_TIMEOUT_FLOOR_SECS の値は 200', () => {
+  assert.equal(FALLBACK_TIMEOUT_FLOOR_SECS, 200);
 });
 
 test('最終成功でも spawn 失敗が chain にあるだけでは fallback_spawn_failed を出さない', () => {

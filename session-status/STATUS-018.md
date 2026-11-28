@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-11-29 04:05 JST
+# session-status  PC=018  host=018  updated 2026-11-29 05:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 70
+- 案件数: 71
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・autosession-fix-1128・停止・最終更新 11/28 18:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -21,7 +21,7 @@
 - 018・STATUS・完了・第2系統の実装・テスト・未通知13件の再通知・30分おきのタスク登録・見張りの発火確認まで、すべて実データで読み戻して確認済み。PR #2795 は main にマージ済み（merge commit 423ee860）。・期限なし・次:なし。タスク「OrgiastInquiryDiscordWatch」が30分おきに自動で回る。GAS 本体（onFormSubmit）の復旧はシートオーナー shirakawa@orgiast.jp の Apps Script 権限が必要で、第2系統が動いている間は業務影響が無いため急がない。
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 018・followup-ledger・停止・最終更新 11/29 04:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 11/29 05:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・furuyakami-app-integrate-1126・完了・最終更新 11/26 10:51、STATUS.mdなし、DONEあり、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:なし
 - 018・furuyakami-container-1126・完了・最終更新 11/26 10:21、STATUS.mdなし、DONEあり、REPORTあり、run.logあり・期限なし・次:なし
 - 018・fuwa-sync-1128・完了・最終更新 11/28 22:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
@@ -40,7 +40,7 @@
 - 018・iwata-list-1126・金さん待ち・最終更新 11/25 21:10、STATUS.mdなし、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・kanbara-offboard-1126・完了・最終更新 11/26 18:37、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・STATUS — kim-inbox 未回答 ask の info 化・停止・実装レーンが全滅（openrouter-code は「完了」と報告したが実際の変更ゼロ＝empty_diff、Codex は http_429）。作業ツリー `C:\Users\kimko\wt-kim-inbox-autoprogress`（ブランチ `chore/kim-inbox-autoprogress-info`）は空のまま残置。・期限なし・次:Codex の 429 が明ける時間帯に、指示書 `C:\Users\kimko\gb-reports\codex-kim-inbox-autoprogress.md` をそのまま再投入する。安いレーンの「完了しました」報告は変更ファイル 0 件なら信用しない。先に `tools/auto-progress-daily.mjs` が kim-inbox 登録
-- 018・STATUS・金さん待ち・Beds24 の管理画面に reCAPTCHA があり AI は入れない。さらに今回の指示の「金さんにパスワードを手で入れてもらわない」と「パスワードを自動化ブラウザに打ち込まない」が同時に成り立たないため、どう進めるかの判断が要る。あわせて、掲載に使える写真が足りず現地撮影が要る。・期限2026-11-28 23:59 Asia/Tokyo（写真が無いため、予約サイトへの掲載完了は今日中には届かない）・次:金さんに3つ決めてもらう。(1) Beds24 にどう入るか（REPORT.md の A〜D）(2) 最初に出す予約サイト（推奨: Rakuten Oyado）(3) 撮影依頼（撮影依頼-下書き-20261128.md）を送ってよいか。(1) が決まり次第、ログイン後に AI が契約確認・API 復旧・予約ページの表示設定・在庫確認を行う。
+- 018・STATUS・金さん待ち・Beds24 の管理画面に reCAPTCHA があり AI は入れない。API 全鍵失効。年末年始の閉塞確認も管理画面に依存。掲載用写真不足→現地撮影要。3つの判断を金さん待ち: (1) Beds24 へのアクセス方法 (2) 最初に出す予約サイト (3) 撮影依頼の送信許可・期限なし（写真不足により掲載完了は最短でも撮影後数日。前回期限 2026-11-28 は経過）・次:金さんが上記3点を決め次第、AI がログイン後 (a) 契約確認 (b) API 復旧 (c) 予約ページ表示設定 (d) 在庫確認（年末年始閉塞含む）(e) 写真掲載 を進める
 - 018・lane-guard-ps-readonly-1128・停止・実装レーンが全滅。codex-do --kind implement で deepseek / openrouter-code(qwen) / cheap-code:deepseek を順に起動したが、qwen は60秒無出力で停止・deepseek は unrecognized_model・Codex は codex_cooldown（2026-11-28・期限2026-11-29 10:20 JST・次:2026-11-28 23:12 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/kimko/codex-task-lane-guard-ps-readonly.md" --cwd <worktree> --kind implement` を再実行し、`node --test tools/pr
 - 018・STATUS・停止・018 の実装レーンが全滅（codex は 12/02 05:27 まで枠切れ、gemini-cli は残高不足402、qwen/deepseek は60秒無出力、cheap-code:glm は usage_limit、openrouter-code は実装せず empty_diff）。Claude 単独実装は §1.18 のハードブロックで禁止のため、表・期限なし（案B を選ぶ場合は 2026-12-02 05:27 に自動解消）・次:実装レーンが1本でも復活したら `node tools/codex-do.mjs --prompt-file C:/Users/kimko/gb-reports/lane-impl-probe/fix-prompt.md --cwd D:/wt-lane-impl-probe --kind implement` を実行し、`node --test D:/wt
 - 018・matome-1128-post4・停止・最終更新 11/28 18:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -72,4 +72,5 @@
 - 018・wt-lost-prompt-lock・停止・最終更新 11/28 00:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_cafe-link・停止・最終更新 11/27 23:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_handoff-r28-1127・停止・最終更新 11/27 09:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・_scratch・停止・最終更新 11/29 04:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・大阪事務所LINEに届く学会郵送物の写真を学会アプリの獲得進行へ自動取込・金さん待ち・学会DB（Supabase project `sdsuucphkzklznlnqhnn`）に migration `0007_postal.sql` が未適用で、`postal_items` / `postal_ingest_state` が 404。適用に必要な DDL 経路が3つとも塞がっている（Management API は org 未加入で 403・期限なし（招待が下り次第着手）・次:招待が通ったら `D:\repos\aujust-gakkai-automation` で `supabase db push` して 0007 を適用 → 表の作成を read-back で確認 → 11/11 に届いた郵送物2件を取り込んで検証。migration 適用は本番反映なので承認後に実行する。決めてほしいこと: https://supabase

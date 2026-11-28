@@ -34,6 +34,70 @@ const GEMINI_CWD_GUARD = '\n作業ディレクトリ(cwd)の中だけで作業�
 
 const ASTRA = 'gpt-6-astra';
 const SOL = 'gpt-5.6-sol';
+export const CHEAP_LANE_PROTECTED_FILES = ['next-session.md', 'MEMORY.md', 'CLAUDE.md'];
+
+export function mentionsProtectedFile(text, protectedFiles = CHEAP_LANE_PROTECTED_FILES) {
+  const source = String(text ?? '').toLowerCase();
+  return protectedFiles.some((name) => source.includes(String(name).toLowerCase()));
+}
+
+export function hasExplicitShrinkIntent(text) {
+  return /削除|全文(?:置換|書き換え)|truncate|切り詰め|縮小|大幅に短く/i.test(String(text ?? ''));
+}
+
+function expandMentionedPath(raw, { home }) {
+  const value = String(raw || '').replace(/^["'`]|["'`,;:)]$/g, '');
+  if (!value) return '';
+  if (value === '~') return home;
+  if (/^~[\\/]/.test(value)) return path.resolve(home, value.slice(2));
+  if (/^[A-Za-z]:[\\/]/.test(value) || path.posix.isAbsolute(value)) return path.resolve(value);
+  return '';
+}
+
+export function findShrinkGuardFiles(instruction, { cwd, home = os.homedir(), existsImpl = fs.existsSync, statImpl = fs.statSync, readdirImpl = fs.readdirSync } = {}) {
+  const text = String(instruction ?? '');
+  const candidates = new Set();
+  for (const match of text.matchAll(/["'`]([^"'`]+)["'`]/g)) {
+    const resolved = expandMentionedPath(match[1], { home });
+    if (resolved) candidates.add(resolved);
+  }
+  for (const match of text.matchAll(/(?:~[\\/]|[A-Za-z]:[\\/]|\/(?!\/))[^\s"'`<>|]+/g)) {
+    const resolved = expandMentionedPath(match[0], { home });
+    if (resolved) candidates.add(resolved);
+  }
+  try {
+    for (const entry of readdirImpl(cwd, { withFileTypes: true })) {
+      if (entry.isFile() && text.toLowerCase().includes(entry.name.toLowerCase())) candidates.add(path.join(cwd, entry.name));
+    }
+  } catch {}
+  return [...candidates].filter((file) => {
+    try { return existsImpl(file) && statImpl(file).isFile(); } catch { return false; }
+  });
+}
+
+const lineCount = (buffer) => buffer.length === 0 ? 0 : buffer.toString('utf8').split(/\r?\n/).length;
+
+export function snapshotShrinkGuardFiles(instruction, options = {}) {
+  return findShrinkGuardFiles(instruction, options).map((file) => {
+    const content = fs.readFileSync(file);
+    return { file, content, bytes: content.length, lines: lineCount(content) };
+  });
+}
+
+export function restoreShrunkFiles(snapshots, { allowShrink = false, readFileImpl = fs.readFileSync, writeFileImpl = fs.writeFileSync } = {}) {
+  if (allowShrink) return [];
+  const restored = [];
+  for (const before of snapshots || []) {
+    let after;
+    try { after = readFileImpl(before.file); } catch { after = Buffer.alloc(0); }
+    const afterBytes = after.length;
+    const afterLines = lineCount(after);
+    if (!(before.bytes > 0 && afterBytes < before.bytes * 0.6) && !(before.lines > 0 && afterLines < before.lines * 0.6)) continue;
+    writeFileImpl(before.file, before.content);
+    restored.push({ file: before.file, beforeLines: before.lines, afterLines, beforeBytes: before.bytes, afterBytes });
+  }
+  return restored;
+}
 
 // argv の --help だけでなく、指示本文（--prompt-file や前後空白付き argv）が
 // ヘルプ要求だけのときもエージェントを起動しない（2026-11-27 実害: cursor-agent が起動）。
@@ -1572,7 +1636,7 @@ export function clearCooldownAfterRecheck({ home, recheck, result, quotaMatched,
 if (isEntry(import.meta.url)) {
 
 const args = process.argv.slice(2);
-const usage = `使い方: node tools/codex-do.mjs "<指示>" [--cwd <path>] [--prompt-file <file>] [--review] [--timeout <秒>] [--model <slug|astra|sol>] [--effort <low|medium|high|xhigh|max>] [--lane <sol|astra|auto>] [--no-escalate] [--dry-run] [--no-fallback] [--allow-fallback] [--side-effects] [--force-native] [--allow-native] [--require-wsl] [--origin <unattended|interactive>] [--kind <implement|verify|investigate|classify|summarize>] [--budget]
+const usage = `使い方: node tools/codex-do.mjs "<指示>" [--cwd <path>] [--prompt-file <file>] [--review] [--timeout <秒>] [--model <slug|astra|sol>] [--effort <low|medium|high|xhigh|max>] [--lane <sol|astra|auto>] [--no-escalate] [--dry-run] [--no-fallback] [--allow-fallback] [--allow-shrink] [--side-effects] [--force-native] [--allow-native] [--require-wsl] [--origin <unattended|interactive>] [--kind <implement|verify|investigate|classify|summarize>] [--budget]
 
 オプション:
   --help, -h           この使い方を表示して終了（エージェントは起動しない）
@@ -1588,6 +1652,7 @@ const usage = `使い方: node tools/codex-do.mjs "<指示>" [--cwd <path>] [--p
   --review             レビューモード
   --no-fallback        フォールバック抑止
   --allow-fallback     フォールバック許可
+  --allow-shrink       明示した縮小・削除で縮小ガードを解除
   --side-effects       副作用ありとして扱う
   --force-native       ネイティブ Codex を強制
   --require-wsl        WSL 経路を強制
@@ -1603,6 +1668,7 @@ if (args.includes('--help') || args.includes('-h')) {
 }
 const dryRun = args.includes('--dry-run');
 const allowFallback = args.includes('--allow-fallback');
+const allowShrink = args.includes('--allow-shrink');
 const forceSideEffects = args.includes('--side-effects');
 const forceNative = args.includes('--force-native') && !args.includes('--require-wsl') && process.env.ORGIAST_CODEX_REQUIRE_WSL !== '1';
 const allowNative = args.includes('--allow-native'); // 互換用の no-op。
@@ -1649,6 +1715,7 @@ if (!cwdValidation.ok) {
 const omitted = new Set();
 if (dryRun) omitted.add(args.indexOf('--dry-run'));
 if (allowFallback) omitted.add(args.indexOf('--allow-fallback'));
+if (allowShrink) omitted.add(args.indexOf('--allow-shrink'));
 if (forceSideEffects) omitted.add(args.indexOf('--side-effects'));
 if (args.includes('--force-native')) omitted.add(args.indexOf('--force-native'));
 if (allowNative) omitted.add(args.indexOf('--allow-native'));
@@ -1708,6 +1775,10 @@ if (!instruction.trim()) { console.error(usage); process.exit(2); }
 if (isHelpInstruction(instruction)) {
   console.log(usage);
   process.exit(0);
+}
+if (allowShrink && !hasExplicitShrinkIntent(instruction)) {
+  console.error('[codex-do] --allow-shrink は指示本文に削除・全文置換・truncate等の明示的な縮小意図がある場合だけ指定できます');
+  process.exit(2);
 }
 if (promptFileIndex >= 0 && !/(?:DONE_CRITERIA|完了条件|成功条件)/.test(instruction)) {
   console.error('[codex-do] 警告: 指示ファイルに完了条件がありません（protocols/HANDOFF.md 参照）');
@@ -1779,6 +1850,7 @@ const logCodex = () => console.log(`[codex-do] executor=codex model=${selectedLa
 const kindAuto = !explicitKind && !model && lane === 'auto' && !review && (promptFileIndex < 0 || instruction.length < 1500);
 const taskKind = explicitKind || (kindAuto ? classifyTaskKind(instruction) : 'implement');
 const useCodex = CODEX_KINDS.has(taskKind);
+let shrinkSnapshots = [];
 if (dryRun) { console.log(`[codex-do] kind=${taskKind} origin=${origin} route=${useCodex ? 'codex' : 'llm-ask'}`); if (useCodex) logCodex(); console.log(prompt); process.exit(0); }
 if (irreversible) {
   console.error('[codex-do] irreversible: 外部送信を含むため再試行・フォールバックを無効化（1回だけ実行）');
@@ -1801,6 +1873,13 @@ function recordDeferred(gate) {
     fs.appendFileSync(ledger, `${JSON.stringify({ t: new Date().toISOString(), provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}`, status: 'deferred', reason: gate.reason, retryAt: gate.retryAt, origin, kind: taskKind, launched: false, cwd, ...(fallbackSkipped ? { fallbackSkipped } : {}) })}\n`, 'utf8');
   } catch {}
 }
+function stopProtectedCheapLane() {
+  const gate = { reason: 'protected_file_cheap_lane', retryAt: Date.now() + 3600000 };
+  recordDeferred(gate);
+  console.error('[codex-do] 保留: protected_file_cheap_lane（保護ファイルを安いレーンへ渡しません）');
+  console.log(JSON.stringify(deferredPayload(gate, { origin, kind: taskKind })));
+  process.exit(EX_TEMPFAIL);
+}
 // WSL 側の Codex ログインが Windows 側と別アカウントなら揃える（揃えたら古いアカウントの上限待ちも消す）。
 // テスト（NODE_TEST_CONTEXT）と明示無効化（CODEX_DO_NO_AUTH_SYNC=1）では実機の WSL に触らない。
 if (useCodex && !forceNative && !process.env.NODE_TEST_CONTEXT && process.env.CODEX_DO_NO_AUTH_SYNC !== '1') {
@@ -1815,6 +1894,7 @@ if (useCodex) {
   // 全ての deferred 理由（codex_cooldown / usage_limit / unattended_budget 等）で、
   // --no-fallback が無ければ既定で代替バックエンドへ回す。終了コード75は代替が全滅した時だけ。
   if (gate.deferred && !noFallback && resolveFallbackBackends(home, { taskKind, cwd }).length > 0) {
+    if (mentionsProtectedFile(instruction)) stopProtectedCheapLane();
     cooldownSkipCodex = true;
     skipCodexReason = gate.reason;
     launchUnavailable = true;
@@ -1836,6 +1916,7 @@ if (useCodex) {
 // 下の「空diffなら書き込めていない」判定が一度も発火しないため（2026-09-03 実害）。
 const treeSnapshot = () => snapshotWorkingTree(cwd);
 const treeBefore = treeSnapshot();
+shrinkSnapshots = snapshotShrinkGuardFiles(instruction, { cwd, home });
 let porcelainBefore = '';
 try {
   const porcelainResult = spawnSync('git', ['-C', cwd, 'status', '--porcelain'], { windowsHide: true, encoding: 'utf8' });
@@ -1850,6 +1931,7 @@ const started = Date.now();
 let mockIndex = 0;
 const cheapFirst = executionPolicy.cheapFirstAllowed && useCodex && isCheapFirstEnabled({ kind: taskKind, instruction, review, env: process.env });
 if (cheapFirst) {
+  if (mentionsProtectedFile(instruction)) stopProtectedCheapLane();
   console.error('[codex-do] cheap-first: 安いAIを先に実行します（Codex は失敗時のみ）');
 } else if (executionPolicy.cheapFirstAllowed && useCodex && taskKind === 'implement'
   && !review && !/lane:\s*codex/i.test(String(instruction || ''))
@@ -1865,6 +1947,9 @@ function execute(command, commandArgs, options = {}) {
       const mocks = JSON.parse(process.env.CODEX_DO_MOCK_RESULTS);
       const mock = mocks[mockIndex++];
       if (!mock) throw new Error('CODEX_DO_MOCK_RESULTS exhausted');
+      for (const [file, content] of Object.entries(mock.writeFiles || {})) {
+        fs.writeFileSync(path.isAbsolute(file) ? file : path.join(options.cwd || cwd, file), content, 'utf8');
+      }
       // real:true は mock を使わず実プロセスを起動する（偽 CLI で実行ループ自体を検証するテスト用）。
       if (mock && !mock.real) {
         if (mock.output) process.stdout.write(mock.output);
@@ -2491,6 +2576,14 @@ if (quotaCheck.matched && selectedLane.slug !== ASTRA) {
     try { writeCodexCooldownFile(claudeFile(home, 'codex-cooldown.json'), parseUsageLimitUntil(limitText)); } catch {}
   }
 }
+// Codex 本体が縮小した直後に失敗・上限扱いになった場合も、フォールバックへ渡す前に復元する。
+// 最終検査まで待つと安いレーンが壊れた内容を引き継いで再編集してしまう。
+let shrinkRestored = restoreShrunkFiles(shrinkSnapshots, { allowShrink });
+if (shrinkRestored.length) {
+  for (const item of shrinkRestored) console.error(`[codex-do] shrink_guard_restored: ${item.file} ${item.beforeLines}→${item.afterLines} 行`);
+  result.status = 1;
+  noFallback = true;
+}
 const fallbackReason = skipCodexReason === 'unattended_budget' ? 'Codex 無人枠の日次上限に到達'
   : cooldownSkipCodex ? 'Codex usage limit クールダウン中'
   : authFailed ? 'Codex 未ログイン(認証失敗)'
@@ -2510,6 +2603,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
   } else if (cheapFirstFallbackDone) {
     console.error('[codex-do] cheap-first で代替 AI は既に実行済みです（Codex も失敗）。台帳は cheap-first の chain が残っています');
   } else {
+    if (mentionsProtectedFile(instruction)) stopProtectedCheapLane();
     executorName = 'fallback';
     if (launchUnavailable && !cooldownSkipCodex) console.error('[codex-do] WSL の codex 経路が使えないため、代替バックエンドで実行します（WSL を整備するか、承知の上で native を使うなら --allow-native）');
     console.log(`[codex-do] executor=fallback (理由: ${fallbackReason})`);
@@ -2742,6 +2836,13 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
       }
     }
   }
+}
+
+shrinkRestored = restoreShrunkFiles(shrinkSnapshots, { allowShrink });
+if (shrinkRestored.length) {
+  for (const item of shrinkRestored) console.error(`[codex-do] shrink_guard_restored: ${item.file} ${item.beforeLines}→${item.afterLines} 行`);
+  result.status = 1;
+  ledgerReason = `shrink_guard_restored: ${shrinkRestored[0].file} ${shrinkRestored[0].beforeLines}→${shrinkRestored[0].afterLines} 行`;
 }
 
 // 実行後の作業ツリー（git diff HEAD ＋ 未追跡ファイル全行）を unified diff 文字列へ合成する。

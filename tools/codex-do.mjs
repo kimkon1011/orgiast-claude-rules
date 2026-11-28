@@ -768,6 +768,13 @@ export function backendSpecificTimeoutSecs(backendName, env = process.env, { kin
     if (Number.isFinite(raw) && raw > 0) return raw;
     return kind === 'implement' ? 180 : 200;
   }
+  // 2026-11-29: delegation-health 実測 4件/3229秒の廃棄に基づき、既定 900 秒(全体枠)から
+  // 200 秒に引き下げ。gemini-cli/deepseek と同じ 200 秒上限に統一。
+  if (backendName === 'cheap-code:glm') {
+    const raw = Number(env.CODEX_DO_GLM_TIMEOUT_SECS);
+    if (Number.isFinite(raw) && raw > 0) return raw;
+    return kind === 'implement' ? 180 : 200;
+  }
   if (backendName === 'cursor-agent') {
     const raw = Number(env.CODEX_DO_CURSOR_TIMEOUT_SECS);
     if (Number.isFinite(raw) && raw > 0) return raw;

@@ -8,8 +8,10 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
+import { assignConcepts, unusedConceptFor } from './booth-perse-concepts.mjs';
+import { pngDHash, hammingDistance } from './lib/png-dhash.mjs';
 
-const USAGE = '使い方: node tools/booth-perse-gen.mjs --brief <brief.txt> --plans <plans.json> --out <dir> [--only <plan-id>] [--providers <openai,gemini>] [--model <OpenRouter model>] [--base <寸法どおりの下絵.png>] [--width <m>] [--depth <m>] [--open <front,right,left,back の部分集合>] [--text <許可する文字> ...] [--ref <image> ...] [--blender-out <dir>] [--max-height <m>（会場の装飾高さ上限・既定3.6）]';
+const USAGE = '使い方: node tools/booth-perse-gen.mjs --brief <brief.txt> --plans <plans.json> --out <dir> [--only <plan-id>] [--providers <openai,gemini>] [--model <OpenRouter model>] [--base <寸法どおりの下絵.png>] [--fidelity envelope|strict] [--min-distance <0-64>] [--no-diversity-retry] [--width <m>] [--depth <m>] [--open <front,right,left,back の部分集合>] [--text <許可する文字> ...] [--ref <image> ...] [--blender-out <dir>] [--max-height <m>（会場の装飾高さ上限・既定3.6）]';
 const DEFAULT_MODEL = 'openai/gpt-5.4-image-2';
 const PROVIDER_MODELS = { openai: DEFAULT_MODEL, gemini: 'google/gemini-3-pro-image' };
 const DEFAULT_PROVIDERS = ['openai', 'gemini'];
@@ -19,6 +21,7 @@ const DEFAULT_DEPTH = 6;
 const DEFAULT_OPEN_SIDES = ['front', 'left', 'right'];
 const VALID_SIDES = ['front', 'right', 'left', 'back'];
 const BLENDER_PERSP_FILES = ['persp_front_left.png', 'persp_front_right.png'];
+const DEFAULT_HISTORY_PATH = path.join(homedir(), '.claude', 'booth-perse-history.json');
 
 function findBlenderRefs(dir) {
   // 段階 2 の Blender 出力ディレクトリからパース画像を参照画像として自動追加
@@ -29,7 +32,7 @@ function findBlenderRefs(dir) {
 }
 
 export function parseArgs(argv) {
-  const opts = { refs: [], texts: [], maxHeight: DEFAULT_MAX_HEIGHT, width: DEFAULT_WIDTH, depth: DEFAULT_DEPTH, openSides: [...DEFAULT_OPEN_SIDES], providers: [...DEFAULT_PROVIDERS], explicitDimensions: {} };
+  const opts = { refs: [], texts: [], maxHeight: DEFAULT_MAX_HEIGHT, width: DEFAULT_WIDTH, depth: DEFAULT_DEPTH, openSides: [...DEFAULT_OPEN_SIDES], providers: [...DEFAULT_PROVIDERS], fidelity: 'envelope', minDistance: 10, diversityRetry: true, historyPath: DEFAULT_HISTORY_PATH, explicitDimensions: {} };
   let providersSpecified = false;
   let modelSpecified = false;
   for (let i = 0; i < argv.length; i += 1) {
@@ -47,6 +50,9 @@ export function parseArgs(argv) {
     else if (a === '--width') { opts.width = Number(v); opts.explicitDimensions.width = true; i += 1; }
     else if (a === '--depth') { opts.depth = Number(v); opts.explicitDimensions.depth = true; i += 1; }
     else if (a === '--open') { opts.openSides = (v || '').split(',').map((s) => s.trim()).filter(Boolean); opts.explicitDimensions.openSides = true; i += 1; }
+    else if (a === '--fidelity') { opts.fidelity = v; i += 1; }
+    else if (a === '--min-distance') { opts.minDistance = Number(v); i += 1; }
+    else if (a === '--no-diversity-retry') { opts.diversityRetry = false; }
     else if (a === '--model') { modelSpecified = true; opts.model = v; i += 1; }
     else if (a === '--providers') {
       providersSpecified = true;
@@ -59,6 +65,8 @@ export function parseArgs(argv) {
   if (!(opts.maxHeight > 0)) throw new Error(`--max-height は数値（m）で指定する\n${USAGE}`);
   if (!(opts.width > 0) || !(opts.depth > 0)) throw new Error(`--width と --depth は正の数値（m）で指定する\n${USAGE}`);
   if (opts.openSides.length !== new Set(opts.openSides).size || opts.openSides.some((s) => !VALID_SIDES.includes(s))) throw new Error(`--open は front,right,left,back の部分集合をカンマ区切りで指定する\n${USAGE}`);
+  if (!['envelope', 'strict'].includes(opts.fidelity)) throw new Error(`--fidelity は envelope または strict\n${USAGE}`);
+  if (!Number.isInteger(opts.minDistance) || opts.minDistance < 0 || opts.minDistance > 64) throw new Error(`--min-distance は0〜64の整数\n${USAGE}`);
   if (modelSpecified && !opts.model) throw new Error(`--model は空にできません\n${USAGE}`);
   if (modelSpecified && providersSpecified) throw new Error(`--model と --providers は同時に指定できません\n${USAGE}`);
   if (!opts.providers.length || opts.providers.some((p) => !Object.hasOwn(PROVIDER_MODELS, p))) {
@@ -105,17 +113,51 @@ MANDATORY PROPORTIONS: the booth footprint is ${width} m wide by ${depth} m deep
 MANDATORY HALL SCALE: the exhibition hall ceiling is more than 10 m high and must appear far above the booth. Adjacent exhibition booths are only about 2.7-3.6 m high, similar in height to this booth. Preserve a large visible vertical gap between every booth and the hall ceiling.`;
 }
 
-export function buildPrompt(common, plan, maxHeight = DEFAULT_MAX_HEIGHT, texts = [], width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, openSides = DEFAULT_OPEN_SIDES) {
+export function buildPrompt(common, plan, maxHeight = DEFAULT_MAX_HEIGHT, texts = [], width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, openSides = DEFAULT_OPEN_SIDES, fidelity = 'envelope', otherPlans = []) {
   const textRule = texts.length
     ? `The only readable text allowed anywhere is: ${texts.map((text) => `"${text.replaceAll('"', '\\"')}"`).join(', ')}.`
     : 'The only readable text allowed is the text explicitly quoted in the brief above. Do not invent brand names or logos.';
   const defaultOpen = openSides.length === 3 && DEFAULT_OPEN_SIDES.every((side) => openSides.includes(side));
   const closedSides = VALID_SIDES.filter((side) => !openSides.includes(side));
   const opennessRule = defaultOpen ? 'Keep the three open sides open.' : `Keep the ${openSides.length ? openSides.join(' and ') : 'no'} sides open. Keep the ${closedSides.join(' and ')} sides closed by walls.`;
-  return `${common}\n${plan.add}\n${heightLightClause(maxHeight, width, depth)}\n
-MANDATORY BASE-IMAGE FIDELITY: The FIRST reference image is a dimensionally accurate 3D underlay. Preserve its composition, camera position and perspective, booth outer envelope, truss top edge, all four column positions, wall position, and every person's size and position EXACTLY. Paint in materials, lighting and brand treatment only. Do NOT make the booth envelope, canopy, columns, signs, or infinity feature taller or larger than the underlay. ${opennessRule}
+  const concept = plan.conceptSpec || { label: plan.concept || 'Custom concept', prompt: 'Follow the explicitly supplied plan concept.' };
+  const material = plan.material || { label: 'Specified material', prompt: 'use the materials specified by the plan' };
+  const lighting = plan.lighting || { label: 'Bright specified lighting', prompt: 'use bright, even lighting' };
+  const floor = plan.floor || { label: 'Specified floor', prompt: 'use the floor specified by the plan' };
+  const fidelityRule = fidelity === 'strict'
+    ? `MANDATORY BASE-IMAGE FIDELITY: The FIRST reference image is a dimensionally accurate 3D underlay. Preserve its composition, camera position and perspective, booth outer envelope, truss top edge, all four column positions, wall position, and every person's size and position EXACTLY. Paint in materials, lighting and brand treatment only. Do NOT make the booth envelope, canopy, columns, signs, or infinity feature taller or larger than the underlay. ${opennessRule}`
+    : `MANDATORY BASE-IMAGE FIDELITY: The FIRST reference image is a dimensionally accurate 3D underlay. It fixes only the camera position and field of view, the booth outer envelope (width and depth range), maximum height, open sides, and every person's size. Within that envelope, freely redesign the internal structure and the positions of walls, columns, counters and signs to express this plan's concept. Do NOT extend any structure, canopy, column or sign outside the outer envelope or above the maximum height. ${opennessRule}`;
+  const others = otherPlans.filter((item) => item.id !== plan.id).map((item) => item.conceptSpec?.label || item.concept).filter(Boolean);
+  return `DESIGN CONCEPT FOR THIS PLAN
+${concept.label}: ${concept.prompt}
+Material palette — ${material.label}: ${material.prompt}.
+Lighting mood — ${lighting.label}: ${lighting.prompt}.
+Floor finish — ${floor.label}: ${floor.prompt}.
+
+PLAN-SPECIFIC DIRECTION
+${plan.add}
+
+COMMON BRIEF
+${common}
+
+DIFFERENTIATION: The other proposals use ${others.length ? others.join(' and ') : 'different structural concepts'}. Make this proposal visibly different at first glance in form, floor plan and materials. Do not repeat the same wall layout or counter layout as another proposal.
+
+${heightLightClause(maxHeight, width, depth)}
+
+${fidelityRule}
 
 MANDATORY TEXT: Do not draw Japanese text or Japanese signs. ${textRule} No invented words, numbers, prices, or pseudo-lettering.\n`;
+}
+
+export function readHistory(historyPath = DEFAULT_HISTORY_PATH) {
+  try { const value = JSON.parse(readFileSync(historyPath, 'utf8')); return Array.isArray(value) ? value : []; } catch { return []; }
+}
+
+export function appendHistory(historyPath, entries) {
+  const next = [...readHistory(historyPath), ...entries].slice(-50);
+  mkdirSync(path.dirname(historyPath), { recursive: true });
+  writeFileSync(historyPath, JSON.stringify(next, null, 2));
+  return next;
 }
 
 export function loadKey(home = homedir()) {
@@ -151,20 +193,52 @@ export async function generate({ key, text, refs, out, model, fetchImpl = fetch 
   return { model: j.model || model, cost: j.usage?.cost ?? null, endpoint: imageApi ? 'images' : 'chat/completions' };
 }
 
-export async function runAll({ plans, providers = DEFAULT_PROVIDERS, model, key, common, texts = [], refs = [], maxHeight = DEFAULT_MAX_HEIGHT, width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, openSides = DEFAULT_OPEN_SIDES, outDir, fetchImpl = fetch }) {
+export async function runAll({ plans, providers = DEFAULT_PROVIDERS, model, key, common, texts = [], refs = [], maxHeight = DEFAULT_MAX_HEIGHT, width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, openSides = DEFAULT_OPEN_SIDES, fidelity = 'envelope', minDistance = 10, diversityRetry = true, history = [], historyPath, rng = Math.random, outDir, fetchImpl = fetch }) {
+  const assignedPlans = plans.every((plan) => plan.conceptSpec) ? plans : assignConcepts({ plans, history, rng });
   const jobs = model
-    ? plans.map((plan) => ({ plan, provider: null, model }))
-    : plans.flatMap((plan) => providers.map((provider) => ({ plan, provider, model: PROVIDER_MODELS[provider] })));
-  return Promise.all(jobs.map(async ({ plan, provider, model: jobModel }) => {
+    ? assignedPlans.map((plan) => ({ plan, provider: null, model }))
+    : assignedPlans.flatMap((plan) => providers.map((provider) => ({ plan, provider, model: PROVIDER_MODELS[provider] })));
+  const makeOne = async ({ plan, provider, model: jobModel }) => {
     const suffix = provider ? `-${provider}` : '';
     const out = path.join(outDir, `perse-${plan.id}${suffix}.png`);
     try {
-      const generated = await generate({ key, text: buildPrompt(common, plan, maxHeight, texts, width, depth, openSides), refs, out, model: jobModel, fetchImpl });
-      return { id: plan.id, label: plan.label, provider, model: generated.model, endpoint: generated.endpoint, cost: generated.cost, out, ok: true, error: null };
+      const generated = await generate({ key, text: buildPrompt(common, plan, maxHeight, texts, width, depth, openSides, fidelity, assignedPlans), refs, out, model: jobModel, fetchImpl });
+      return { id: plan.id, label: plan.label, provider, model: generated.model, endpoint: generated.endpoint, cost: generated.cost, out, ok: true, error: null, concept: plan.concept, material: plan.material.id, lighting: plan.lighting.id, floor: plan.floor.id, diversity: { retried: false, comparisons: [] } };
     } catch (e) {
-      return { id: plan.id, label: plan.label, provider, model: jobModel, endpoint: jobModel.startsWith('openai/') ? 'images' : 'chat/completions', cost: null, out, ok: false, error: String(e.message || e) };
+      return { id: plan.id, label: plan.label, provider, model: jobModel, endpoint: jobModel.startsWith('openai/') ? 'images' : 'chat/completions', cost: null, out, ok: false, error: String(e.message || e), concept: plan.concept, material: plan.material.id, lighting: plan.lighting.id, floor: plan.floor.id, diversity: { retried: false, comparisons: [] } };
     }
-  }));
+  };
+  const results = await Promise.all(jobs.map(makeOne));
+  const providerKeys = [...new Set(results.map((item) => item.provider ?? `model:${item.model}`))];
+  for (const providerKey of providerKeys) {
+    const group = results.filter((item) => (item.provider ?? `model:${item.model}`) === providerKey && item.ok);
+    const hashes = group.map((item) => pngDHash(item.out));
+    for (let later = 1; later < group.length; later += 1) {
+      let retry = false;
+      for (let earlier = 0; earlier < later; earlier += 1) {
+        const distance = hammingDistance(hashes[earlier], hashes[later]);
+        const comparison = { against: group[earlier].id, distance, status: distance == null ? 'unavailable' : distance < minDistance ? 'too-similar' : 'different' };
+        group[later].diversity.comparisons.push(comparison);
+        if (distance == null) console.log(`[diversity] ${providerKey} ${group[earlier].id}/${group[later].id}: 判定不可`);
+        else console.log(`[diversity] ${providerKey} ${group[earlier].id}/${group[later].id}: distance=${distance}`);
+        if (diversityRetry && distance != null && distance < minDistance) retry = true;
+      }
+      if (retry && !group[later].diversity.retried) {
+        const oldPlan = assignedPlans.find((item) => item.id === group[later].id);
+        const replacement = unusedConceptFor(oldPlan, assignedPlans, rng);
+        assignedPlans.splice(assignedPlans.indexOf(oldPlan), 1, replacement);
+        const generated = await makeOne({ plan: replacement, provider: group[later].provider, model: group[later].model });
+        const retryHash = generated.ok ? pngDHash(generated.out) : null;
+        const postRetryComparisons = group.slice(0, later).map((item, index) => ({ against: item.id, distance: hammingDistance(hashes[index], retryHash) }));
+        generated.diversity = { retried: true, previousConcept: oldPlan.concept, comparisons: group[later].diversity.comparisons, postRetryComparisons };
+        Object.assign(group[later], generated);
+        hashes[later] = retryHash;
+      }
+    }
+  }
+  const successes = results.filter((item) => item.ok).map((item) => ({ concept: item.concept, material: item.material, lighting: item.lighting, floor: item.floor, generatedAt: new Date().toISOString() }));
+  if (historyPath && successes.length) appendHistory(historyPath, successes);
+  return results;
 }
 
 const commandArg = (value) => {
@@ -187,6 +261,9 @@ export function buildRetryCommand(opts, result) {
   if (opts.width !== DEFAULT_WIDTH) args.push('--width', opts.width);
   if (opts.depth !== DEFAULT_DEPTH) args.push('--depth', opts.depth);
   if (opts.openSides.join(',') !== DEFAULT_OPEN_SIDES.join(',')) args.push('--open', opts.openSides.join(','));
+  args.push('--fidelity', opts.fidelity);
+  if (opts.minDistance !== 10) args.push('--min-distance', opts.minDistance);
+  if (!opts.diversityRetry) args.push('--no-diversity-retry');
   args.push('--only', result.id);
   if (result.provider) args.push('--providers', result.provider);
   else args.push('--model', result.model);
@@ -217,7 +294,8 @@ async function main() {
   if (opts.base) opts.refs.unshift(opts.base);
   const key = loadKey();
   mkdirSync(opts.out, { recursive: true });
-  const results = await runAll({ plans, providers: opts.providers, model: opts.model, key, common, texts: opts.texts, refs: opts.refs, maxHeight: opts.maxHeight, width: opts.width, depth: opts.depth, openSides: opts.openSides, outDir: opts.out });
+  const history = readHistory(opts.historyPath);
+  const results = await runAll({ plans, providers: opts.providers, model: opts.model, key, common, texts: opts.texts, refs: opts.refs, maxHeight: opts.maxHeight, width: opts.width, depth: opts.depth, openSides: opts.openSides, fidelity: opts.fidelity, minDistance: opts.minDistance, diversityRetry: opts.diversityRetry, history, historyPath: opts.historyPath, outDir: opts.out });
   writeFileSync(path.join(opts.out, 'perse-result.json'), JSON.stringify(results, null, 2));
   for (const r of results) {
     if (r.ok) console.log(`saved ${r.out} cost ${r.cost}`);

@@ -4,7 +4,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parseArgs, applyBaseMetadata, requireDimensionReference, loadKey, buildPrompt, generate, runAll, buildRetryCommand } from './booth-perse-gen.mjs';
+import { deflateSync } from 'node:zlib';
+import { parseArgs, applyBaseMetadata, requireDimensionReference, loadKey, buildPrompt, generate, runAll, buildRetryCommand, appendHistory, readHistory } from './booth-perse-gen.mjs';
+import { assignConcepts, STRUCTURE_CONCEPTS } from './booth-perse-concepts.mjs';
 
 const tempDir = (t, prefix) => {
   const dir = mkdtempSync(path.join(tmpdir(), prefix));
@@ -99,6 +101,15 @@ test('parseArgs: booth dimensions と open sides を検証する', () => {
   assert.throws(() => parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--open', 'front,roof']), /--open/);
 });
 
+test('parseArgs: fidelity・類似閾値・再生成無効化を検証する', () => {
+  const defaults = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o']);
+  assert.deepEqual({ fidelity: defaults.fidelity, minDistance: defaults.minDistance, diversityRetry: defaults.diversityRetry }, { fidelity: 'envelope', minDistance: 10, diversityRetry: true });
+  const opts = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--fidelity', 'strict', '--min-distance', '14', '--no-diversity-retry']);
+  assert.deepEqual({ fidelity: opts.fidelity, minDistance: opts.minDistance, diversityRetry: opts.diversityRetry }, { fidelity: 'strict', minDistance: 14, diversityRetry: false });
+  assert.throws(() => parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--fidelity', 'loose']), /--fidelity/);
+  assert.throws(() => parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--min-distance', '65']), /--min-distance/);
+});
+
 test('parseArgs: --model で OpenRouter の画像モデルを切り替えられる', () => {
   const defaults = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o']);
   assert.equal(defaults.model, undefined);
@@ -179,7 +190,7 @@ test('buildRetryCommand: 元の全入力と失敗providerを保持しbaseをref�
     '--max-height', '4',
   ]);
   const command = buildRetryCommand(opts, { id: 'take', provider: 'gemini', model: 'google/gemini-3-pro-image' });
-  assert.equal(command, 'node tools/booth-perse-gen.mjs --brief "brief files/common brief.txt" --plans plans.json --out "render output" --base "base files/underlay.png" --blender-out "blender output" --text DEMO --text "Fine Steel" --ref "refs/logo one.png" --ref refs/product.png --max-height 4 --only take --providers gemini');
+  assert.equal(command, 'node tools/booth-perse-gen.mjs --brief "brief files/common brief.txt" --plans plans.json --out "render output" --base "base files/underlay.png" --blender-out "blender output" --text DEMO --text "Fine Steel" --ref "refs/logo one.png" --ref refs/product.png --max-height 4 --fidelity envelope --only take --providers gemini');
   assert.equal(command.match(/base files\/underlay\.png/g)?.length, 1);
 });
 
@@ -187,7 +198,7 @@ test('buildRetryCommand: provider null の失敗は --model で再生成する',
   const opts = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--model', 'custom/image-model']);
   assert.equal(
     buildRetryCommand(opts, { id: 'ume', provider: null, model: 'custom/image-model' }),
-    'node tools/booth-perse-gen.mjs --brief b --plans p --out o --only ume --model custom/image-model',
+    'node tools/booth-perse-gen.mjs --brief b --plans p --out o --fidelity envelope --only ume --model custom/image-model',
   );
 });
 
@@ -238,7 +249,7 @@ test('parseArgs: --only で再生成する案を1件に絞れる', () => {
 });
 
 test('buildPrompt: 下絵の外形と人物スケールを固定し日本語文字を禁止する', () => {
-  const t = buildPrompt('BRIEF', { add: 'PLAN' });
+  const t = buildPrompt('BRIEF', { add: 'PLAN' }, 3.6, [], 6, 6, ['front', 'left', 'right'], 'strict');
   assert.match(t, /FIRST reference image is a dimensionally accurate 3D underlay/);
   assert.match(t, /all four column positions/);
   assert.match(t, /person's size and position EXACTLY/);
@@ -248,6 +259,69 @@ test('buildPrompt: 下絵の外形と人物スケールを固定し日本語文�
   const formerBrand = ['Grid', 'Beyond'].join('');
   assert.doesNotMatch(t, new RegExp(formerBrand));
 });
+
+test('assignConcepts: 3案の構造・素材・照明を重複させず、指定と履歴とrngを反映する', () => {
+  const plans = [{ id: 'ume', concept: 'timber-frame' }, { id: 'take' }, { id: 'matsu' }];
+  const a = assignConcepts({ plans, history: ['floating-ring', 'gate-tunnel'], rng: () => 0.5 });
+  const b = assignConcepts({ plans, history: ['floating-ring', 'gate-tunnel'], rng: () => 0.5 });
+  assert.equal(a[0].concept, 'timber-frame');
+  assert.deepEqual(a.map((item) => item.concept), b.map((item) => item.concept));
+  assert.equal(new Set(a.map((item) => item.concept)).size, 3);
+  assert.equal(new Set(a.map((item) => item.material.id)).size, 3);
+  assert.equal(new Set(a.map((item) => item.lighting.id)).size, 3);
+  assert.equal(a.some((item) => ['floating-ring', 'gate-tunnel'].includes(item.concept)), false);
+});
+
+test('buildPrompt envelope: conceptを先頭に置き、他案との差・固定範囲・必須節を保つ', () => {
+  const assigned = assignConcepts({ plans: [{ id: 'ume', add: 'UNIQUE PLAN BODY' }, { id: 'take', add: 'B' }, { id: 'matsu', add: 'C' }], rng: () => 0.2 });
+  const prompt = buildPrompt('COMMON BRIEF BODY', assigned[0], 3.6, [], 6, 6, ['front', 'left', 'right'], 'envelope', assigned);
+  assert.ok(prompt.indexOf('DESIGN CONCEPT FOR THIS PLAN') < prompt.indexOf('UNIQUE PLAN BODY'));
+  assert.ok(prompt.indexOf('UNIQUE PLAN BODY') < prompt.indexOf('COMMON BRIEF BODY'));
+  assert.match(prompt, new RegExp(assigned[1].conceptSpec.label));
+  assert.match(prompt, new RegExp(assigned[2].conceptSpec.label));
+  assert.doesNotMatch(prompt, /size and position EXACTLY/);
+  assert.match(prompt, /camera position and field of view/);
+  assert.match(prompt, /outer envelope \(width and depth range\)/);
+  assert.match(prompt, /maximum height, open sides, and every person's size/);
+  for (const section of ['MANDATORY HEIGHT & LIGHT', 'MANDATORY HUMAN SCALE', 'MANDATORY PROPORTIONS', 'MANDATORY HALL SCALE', 'MANDATORY TEXT']) assert.match(prompt, new RegExp(section));
+});
+
+const pngBytes = (reverse = false) => {
+  const width = 9; const height = 8; const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * (width * 3 + 1); raw[row] = 0;
+    for (let x = 0; x < width; x += 1) raw.fill(reverse ? 255 - x * 28 : x * 28, row + 1 + x * 3, row + 1 + x * 3 + 3);
+  }
+  const chunk = (type, body) => { const header = Buffer.alloc(8); header.writeUInt32BE(body.length); header.write(type, 4); return Buffer.concat([header, body, Buffer.alloc(4)]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+};
+
+test('runAll: 類似画像の後案だけ別conceptで1回再生成しdiversityへ記録する', async (t) => {
+  const outDir = tempDir(t, 'perse-diversity-'); let calls = 0;
+  const plans = [{ id: 'ume', label: '梅', add: 'A' }, { id: 'take', label: '竹', add: 'B' }];
+  const results = await runAll({ plans, providers: ['openai'], key: 'test', common: 'brief', outDir, rng: () => 0.3, fetchImpl: async () => {
+    calls += 1; const bytes = pngBytes(calls === 3);
+    return new Response(JSON.stringify({ data: [{ b64_json: bytes.toString('base64') }] }));
+  } });
+  assert.equal(calls, 3);
+  assert.equal(results[0].diversity.retried, false);
+  assert.equal(results[1].diversity.retried, true);
+  assert.equal(results[1].diversity.comparisons[0].distance, 0);
+  assert.notEqual(results[1].concept, results[1].diversity.previousConcept);
+});
+
+test('履歴を追記し直近50件だけ保持する', (t) => {
+  const file = path.join(tempDir(t, 'perse-history-'), 'history.json');
+  writeFileSync(file, 'invalid');
+  assert.deepEqual(readHistory(file), []);
+  appendHistory(file, Array.from({ length: 55 }, (_, i) => ({ concept: `c${i}` })));
+  const history = readHistory(file);
+  assert.equal(history.length, 50);
+  assert.equal(history[0].concept, 'c5');
+});
+
+test('catalogには12個以上の構造conceptがある', () => assert.ok(STRUCTURE_CONCEPTS.length >= 12));
 
 test('parseArgs/buildPrompt: 複数の --text だけを許可文字として列挙する', () => {
   const o = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--text', 'DEMO', '--text', 'Fine Steel']);

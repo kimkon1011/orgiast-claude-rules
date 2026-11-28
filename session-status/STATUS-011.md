@@ -1,4 +1,4 @@
-# session-status  PC=011  host=011NEXT  updated 2026-11-29 00:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-11-29 01:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 96
@@ -26,7 +26,7 @@
 - 011・fallback-chain-timeout-1127・完了・PR #2849 MERGED・landed・期限なし・次:11/28 の delegation-health.json に fallback_chain_timeout が出ないことを確認
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 11/29 00:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 11/29 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-route-1128・完了・最終更新 11/28 22:32、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
@@ -58,7 +58,7 @@
 - 011・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・plan3oku-09-daily1129-1128・完了・計画シート 1Qa5bPpvjgpm2lFPfeG08jVMem1FWk1QkbsCHSf5eS4o の「日次タスク」125〜128行目に D1129-04〜07 の4行を RAW で書き、API で読み戻した。56セルを期待値と比べて不一致は0（readback.tsv）。D1129-01〜03（89〜91行目。担当はグロボ・011の月次目標・000の承認・期限なし・次:なし（各担当PC 004・011・008・018 が11/29の日中に着手。最初の朝のバッチが読む）
 - 011・plan3oku-09-nexus-1128・完了・打ち手9のスプレッドシートとレポートを作成し読み戻し済み・期限2026-11-30（11月分合算請求の請求日）・次:金さんの返事（ネクサス案件の後任担当 1/2/3）を待つ
-- 011・plan3oku-09-nexus-and-daily-1128・進行中（2026-11-28 23:50 セッション 01f98385。①②は完了: out\nov_input_plan.tsv＝運営費 1,800,000（心不全3.0・脊髄障害5.5・臨床麻酔6.5）＋前金 1,650,000（確定リスト T列=26年11月末の4件＋熱傷の差額5万）＝3,450,000円、販促・成功報酬はデータなし。10月検算: 運営費5件3,000,000円が同条件で一致、前金は T列=26年10月末の10件が一致（肘関節のみリストに無し）。③の新タブ書き込みを codex-do へ委譲中（job2\task-sheet-tab.md → out\nov_tab_readback.json）。残り: ③の8件確度タブ、④日次タスク D1129-04〜07、⑤レポート）・セッションが文脈の上限に達したため、新しいセッションへ引き継ぐ（Codex は 12/02 17:13 まで使用上限。代わりの DeepSeek は1回目で模擬出力を返し、2回目は確定リストの集計の一部だけできた）・期限2026-11-30（11月分合算請求の請求日）・次:新しいセッションで次の順に進める。①出展済学会リストの列を対応付けて、10月分の運営費（a_unei_oct）を作り直し、10月請求の運営費5件と一致するか検算する ②11月分の運営費（会期終了 10/25〜11/24・重要度3以上）と前金（a_maekin_nov）を確定し、販促用品・成功報酬は「データなし」として入力案をまとめる ③1EPM5… に新タブ
+- 011・plan3oku-09-nexus-and-daily-1128・金さん待ち・作業はすべて完了（2026-11-29 00:25・作業用011）。入力案タブ（gid=1771317648・24行・合計 3,450,000円）と8件確度タブ（gid=720765944・12行）を読み戻し不一致0、A1:J45/A1:J30 の再読込で旧版の残り行なし（20〜23行目の旧比較行は新版で上書き済み）、kim@ canEdit=true。日次・期限2026-11-30（11月分合算請求の請求日）・次:金さん（不在中は佐藤優奈さん確認）の返事で、案件一覧16行へ誰が 3,450,000円を入れるかを決める。推奨は「佐藤さん確認→経理の木下真弓さんが 11/30 までに入力」。報告: C:\Users\kimko\gb-reports\latest-plan3oku-09-nexus-and-daily.md
 - 011・plan3oku-09-nexus-and-daily-1128b・金さん待ち・2タブは修正版で書き込み・全行の読み戻し一致まで完了。11月合算請求の入力案（3,400,000円）の承認と、案件一覧へ誰が入力するかの決定待ち。kim@ の個別の編集権限は無し（05:50 のスイープ待ち・未確認）・期限2026-11-30（11月分合算請求の請求日）・次:承認が出たら入力担当に入力案タブの URL を渡す。販促用品・成功報酬・出展料差額の根拠データを探す。臨床皮膚科医会近畿（確定リスト19行）の前金が請求漏れでないか確かめる
 - 011・plan3oku-11-work・停止・最終更新 11/25 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・plan3oku-15-toho-1126・停止・最終更新 11/26 08:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -92,7 +92,7 @@
 - 011・x0100-consensus-proof・完了・競合6本の見出し＋論点マトリクス、自社PROOF（金額・小間・写真・削減率）を実取得し RESULT.md / urls.txt を作成・期限2026-12-04・次:RESULT の「今すぐ」案1を x0101 DRAFT 1563即答へ反映検討。サイト反映は kim 承認待ち（期限 12/04）
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-gsc-preflight・完了・tools/gsc-preflight.mjs を PR #2881（automerge）で提出、Windows test 12/12 緑、実データ判定済み。着地は auto-progress が確認。next-session.md は無人起動で書込拒否のため引き継ぎはこのファイルと RESULT.md・期限なし・次:【夜間】REWRITE 2件の即答原稿下書き（rebooth.co.jp/exhibition/1563「展示会ブース 費用」500字以内、orgiast.jp/topics/7660「ブース デザイン」）→サイト反映は kim 承認待ち。next-session.md 残TODO 1番は完了として選ばない
-- 011・x0101-rewrite-drafts・完了（REWRITE 2件の即答下書き・照合不一致0）・1563は費用即答341字、7660は301先1344向けデザイン即答310字。内部リンクは preflight 候補のみ（費用0／デザイン rebooth 表示36）・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim 承認後に H1直下へ反映。7660は301先（rebooth/1344）へ書くか orgiast 側の転送方針を先に決める
+- 011・x0101-rewrite-drafts・停止（kim 承認待ち＋認証情報不足）・原稿は完成（不一致0）。ただし ASK.md（判断1: 1563に即答文を入れてよいか／判断2: 1344に即答文を入れてよいか）が未回答のため、サイト反映の承認は未確定。加えて WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認
 - 011・x0102-gemini-cache・完了・2026-11-28 11:06 の無人起動。着手できる候補がなかった（X-0102 は別セッション 576e0b0f が着手中。codex_empty_output は PR #2948 で修正済みで、11/29 朝の delegation-health.json 再生成待ち。handoff-audit の再走査も 11/29 朝。残りは金さんの判断待ち）・期限2026-11-29 朝・次:11/29 朝に delegation-health.json で codex_empty_output と fallback_chain_timeout が消えたかを確認し、next-session.md の3番・2番・39番を閉じる。
 - 011・ynakano-draft-1127・完了（残りは下書き3通の削除許可だけ）・2026-11-28 18:10 JST に seisaku-team@ を gmail-search.mjs で再読み取り。中野様が 11/26 22:36 に 12/9(水)16:00〜17:00 を確定 → 2026-11-27 21:05 JST に seisaku-team@ から Meet URL（https://meet.google.com/・期限なし（打合せ本番 2026-12-09 16:00）・次:お客様対応は不要。古い候補提示の下書き3通（1a1f88b5dae6b8cc / 1a2109178335ddb5 / 1a2111e733b26549）は削除に kim の許可が要るため残置。kim-inbox ki-20261126171146-4b95 のうち「返信を送ってよいか」は送信済みで不要。
 - 011・_handoff-r28-1127・停止・最終更新 11/27 09:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

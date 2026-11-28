@@ -56,3 +56,31 @@ export function hammingDistance(a, b) {
   while (value) { count += Number(value & 1n); value >>= 1n; }
   return count;
 }
+
+const rgbAt = (decoded, pixel) => {
+  const i = pixel * decoded.channels;
+  if (decoded.colorType === 0 || decoded.colorType === 4) return [decoded.pixels[i], decoded.pixels[i], decoded.pixels[i]];
+  return [decoded.pixels[i], decoded.pixels[i + 1], decoded.pixels[i + 2]];
+};
+
+export function pngColourProfile(input) {
+  const decoded = decodePng(input); if (!decoded) return null;
+  const histogram = Array(12).fill(0); let hueX = 0; let hueY = 0; let saturation = 0; let value = 0; let weight = 0;
+  const count = decoded.width * decoded.height;
+  for (let pixel = 0; pixel < count; pixel += 1) {
+    const [rr, gg, bb] = rgbAt(decoded, pixel); const r = rr / 255; const g = gg / 255; const b = bb / 255;
+    const max = Math.max(r, g, b); const min = Math.min(r, g, b); const delta = max - min; const s = max ? delta / max : 0;
+    let h = 0;
+    if (delta) h = max === r ? 60 * (((g - b) / delta) % 6) : max === g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+    if (h < 0) h += 360;
+    const w = Math.max(s, 0.05); histogram[Math.min(11, Math.floor(h / 30))] += w; weight += w;
+    hueX += Math.cos(h * Math.PI / 180) * w; hueY += Math.sin(h * Math.PI / 180) * w; saturation += s; value += max;
+  }
+  for (let i = 0; i < histogram.length; i += 1) histogram[i] /= weight || 1;
+  return { hue: (Math.atan2(hueY, hueX) * 180 / Math.PI + 360) % 360, saturation: saturation / count, value: value / count, histogram };
+}
+
+export function colourHistogramDistance(a, b) {
+  if (!a || !b) return null;
+  return a.histogram.reduce((sum, value, index) => sum + Math.abs(value - b.histogram[index]), 0);
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
-import { decodePng, pngDHash, hammingDistance } from './png-dhash.mjs';
+import { decodePng, pngDHash, hammingDistance, pngColourProfile, colourHistogramDistance } from './png-dhash.mjs';
 
 function makePng({ width = 9, height = 8, colorType = 6, reverse = false } = {}) {
   const channels = ({ 0: 1, 2: 3, 4: 2, 6: 4 })[colorType];
@@ -55,4 +55,17 @@ test('non-PNG and unsupported PNG return null without throwing', () => {
   assert.equal(pngDHash(Buffer.from([0xff, 0xd8, 0xff])), null);
   pixelRows.length = 0; const interlaced = Buffer.from(makePng()); interlaced[28] = 1;
   assert.equal(decodePng(interlaced), null);
+});
+
+test('colour histogram separates solid red and blue and identical images have zero distance', () => {
+  const solid = ([r, g, b]) => {
+    const width = 9; const height = 8; const raw = Buffer.alloc((width * 3 + 1) * height);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) { const i = y * (width * 3 + 1) + 1 + x * 3; raw[i] = r; raw[i + 1] = g; raw[i + 2] = b; }
+    const chunk = (type, body) => { const header = Buffer.alloc(8); header.writeUInt32BE(body.length); header.write(type, 4); return Buffer.concat([header, body, Buffer.alloc(4)]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
+    return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  };
+  const red = pngColourProfile(solid([255, 0, 0])); const blue = pngColourProfile(solid([0, 0, 255]));
+  assert.equal(colourHistogramDistance(red, red), 0);
+  assert.ok(colourHistogramDistance(red, blue) > 1.5);
 });

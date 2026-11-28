@@ -286,6 +286,17 @@ test('buildPrompt envelope: conceptを先頭に置き、他案との差・固定
   for (const section of ['MANDATORY HEIGHT & LIGHT', 'MANDATORY HUMAN SCALE', 'MANDATORY PROPORTIONS', 'MANDATORY HALL SCALE', 'MANDATORY TEXT']) assert.match(prompt, new RegExp(section));
 });
 
+test('buildPrompt puts title first and makes its palette and signature mandatory', () => {
+  const plan = { id: 'forest', title: 'Forest Lounge', add: 'premium', titleIntent: 'A calm clearing for conversation.', structure: 'An open grove around a central lounge.', palette: { dominant: ['moss green #58734A', 'sand #D8C9A7'], accent: ['navy #001F3F'], tone: 'warm' }, materials: 'oak and linen', signature: 'one luminous tree canopy' };
+  const prompt = buildPrompt('brand navy and cyan', plan, 3.6, [], 6, 3, ['front'], 'envelope', [plan, { id: 'gate', title: 'Light Gate', palette: { tone: 'cool' } }]);
+  assert.equal(prompt.split('\n')[0], 'PLAN TITLE: "Forest Lounge" — THIS TITLE IS THE PRIMARY DESIGN DRIVER.');
+  assert.match(prompt, /dominant moss green #58734A, sand #D8C9A7/);
+  assert.match(prompt, /Brand colours from the common brief appear only as accents/);
+  assert.match(prompt, /SIGNATURE ELEMENT: one luminous tree canopy/);
+  assert.match(prompt, /do NOT copy that box-shaped truss/);
+  assert.match(prompt, /markers for people's positions/);
+});
+
 const pngBytes = (reverse = false) => {
   const width = 9; const height = 8; const raw = Buffer.alloc((width * 3 + 1) * height);
   for (let y = 0; y < height; y += 1) {
@@ -309,6 +320,25 @@ test('runAll: 類似画像の後案だけ別conceptで1回再生成しdiversity�
   assert.equal(results[1].diversity.retried, true);
   assert.equal(results[1].diversity.comparisons[0].distance, 0);
   assert.notEqual(results[1].concept, results[1].diversity.previousConcept);
+});
+
+test('runAll: close colour histograms regenerate only the later plan with another tone', async (t) => {
+  const solidPng = (rgb) => {
+    const width = 9; const height = 8; const raw = Buffer.alloc((width * 3 + 1) * height);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) raw.set(rgb, y * (width * 3 + 1) + 1 + x * 3);
+    const chunk = (type, body) => { const header = Buffer.alloc(8); header.writeUInt32BE(body.length); header.write(type, 4); return Buffer.concat([header, body, Buffer.alloc(4)]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
+    return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  };
+  const outDir = tempDir(t, 'perse-colour-diversity-'); let calls = 0;
+  const plans = [{ id: 'a', title: 'Red Room', add: 'A', palette: { dominant: ['red #ff0000', 'rose #dd8899'], accent: [], tone: 'warm' } }, { id: 'b', title: 'Red Gate', add: 'B', palette: { dominant: ['red #ff0000', 'coral #ff8877'], accent: [], tone: 'vivid' } }];
+  const results = await runAll({ plans, providers: ['openai'], key: 'test', common: 'brief', outDir, minDistance: 0, fetchImpl: async () => {
+    calls += 1; const bytes = calls < 3 ? solidPng([255, 0, 0]) : solidPng([0, 0, 255]);
+    return new Response(JSON.stringify({ data: [{ b64_json: bytes.toString('base64') }] }));
+  } });
+  assert.equal(calls, 3); assert.equal(results[0].diversity.retried, false); assert.equal(results[1].diversity.retried, true);
+  assert.equal(results[1].diversity.comparisons[0].status, 'colour-too-similar'); assert.equal(results[1].diversity.comparisons[0].colourDistance, 0);
+  assert.notEqual(results[1].palette.tone, 'vivid'); assert.ok(results[1].diversity.postRetryComparisons[0].colourDistance > 1.5);
 });
 
 test('履歴を追記し直近50件だけ保持する', (t) => {

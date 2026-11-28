@@ -374,7 +374,8 @@ test('backendSpecificTimeoutSecs は gemini-cli に既定200秒・cheap-code:dee
   // qwen 直結の deepseek は同じ upstream なので同一扱い
   assert.equal(backendSpecificTimeoutSecs('deepseek', {}), 200);
   // 対象外のバックエンドは「バックエンド固有の頭打ちなし」＝null のまま
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), null);
+  // 2026-11-29: delegation-health 実測 4件/3229秒の廃棄に基づき glm も 200 秒に引き下げ
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('qwen', {}), null);
   assert.equal(backendSpecificTimeoutSecs('openrouter-free', {}), null);
 });
@@ -385,6 +386,7 @@ test('backendSpecificTimeoutSecs は kind=implement の連鎖を既定180秒に�
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'implement' }), 180);
   assert.equal(backendSpecificTimeoutSecs('deepseek', {}, { kind: 'implement' }), 180);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}, { kind: 'implement' }), 180);
 });
 
 test('deepseek 系は同じ upstream の timeout 後に連鎖内で二重実行しない', () => {
@@ -402,14 +404,18 @@ test('deepseek 系は同じ upstream の timeout 後に連鎖内で二重実行�
 test('backendSpecificTimeoutSecs は kind が無い・implement 以外の場合は 200/200 (deepseek を 400→200 に短縮)', () => {
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'verify' }), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'verify' }), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}, { kind: 'verify' }), 200);
 });
 
 test('backendSpecificTimeoutSecs は kind=implement でも env 指定を優先する（既定180秒より env が勝つ）', () => {
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
   assert.equal(backendSpecificTimeoutSecs('deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '900' }, { kind: 'implement' }), 900);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
 });
 
 // 2026-11-02 実測（delegation-health:fallback_chain_timeout 6件 / 捨てた秒数 合計3607秒）:
@@ -571,6 +577,17 @@ test('3件の chain timeout でも gemini の timeout 廃棄は 200 秒/件に�
   assert.equal(geminiPerTimeout, 200);
   // 3件の gemini timeout で 600 秒、旧 250 秒時代の 750 秒より 150 秒少ない
   assert.ok(geminiPerTimeout * 3 < 750);
+});
+
+// delegation-health:fallback_chain_timeout 再発防止（2026-11-29 起票）。
+// cheap-code:glm のタイムアウト廃棄を既定 900 秒から 200 秒に短縮したことで、
+// chain timeout 時に捨てる秒数が 4件×200=800秒以内に収まることを確認する。
+test('cheap-code:glm の chain timeout 廃棄は 200 秒/件に制限される（900→200 短縮）', () => {
+  const chainBudget = chainBackendBudgetSecs(1800, 0, {});
+  const glmPerTimeout = Math.min(chainBudget, backendSpecificTimeoutSecs('cheap-code:glm', {}) ?? Infinity);
+  assert.equal(glmPerTimeout, 200);
+  // 旧 900 秒時代は 4件で 3600 秒の廃棄可能性があったが、200 秒なら 800 秒に収まる
+  assert.equal(glmPerTimeout * 4, 800);
 });
 
 test('指示が空なら使い方を出して終了する', () => {

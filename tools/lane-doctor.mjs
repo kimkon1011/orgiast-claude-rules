@@ -293,6 +293,52 @@ export function runProbe(provider, { home, timeoutMs, dryRun = false, probeAutoD
   const env = { ...baseEnv, ORGIAST_HOME: home, CODEX_DO_CHEAP_FIRST: '0', ORGIAST_LANE_DOCTOR_PROBE_PROVIDER: probeAutoDisabled ? provider : '', ...(provider === 'codex' ? { CODEX_DO_SKIP_CURSOR_AGENT: '1' } : {}) };
   return new Promise(resolve => execFileImpl(process.execPath, args, { cwd: repo, env, timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 256 * 1024, windowsHide: true }, (e, stdout, stderr) => resolve({ code: e ? e.code || 1 : 0, text: redactAll(`${stdout}\n${stderr}`) })));
 }
+// 実装プローブ: 生存レーンに対して実際にファイル変更を指示し、変更が反映されるか検証する。
+export async function runImplementProbes(health, { home = laneHome(), now = Date.now() } = {}) {
+  const stamp = new Date(now).toISOString();
+  // 生存レーン（codex は別途ネイティブ書き込みprobeが有るので除外。via=openrouter の代替レーンも実測）
+  const substituted = ([, s]) => !s.alive && s.via === 'openrouter' && health.lanes.openrouter?.alive;
+  const targets = Object.entries(health.lanes).filter(([name, state]) => {
+    if (name === 'codex') return false;
+    if (name === 'gemini-cli') return false;
+    return state.alive || substituted([name, state]);
+  }).map(([name]) => name);
+  for (const lane of targets) {
+    let tmpDir;
+    try {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'impl-probe-'));
+      // probe.txt を作成し git リポジトリとして初期化・コミット
+      fs.writeFileSync(path.join(tmpDir, 'probe.txt'), 'PROBE_BEFORE\n');
+      const init = spawnSync('git', ['init', '--quiet'], { cwd: tmpDir });
+      if (init.status !== 0) { health.lanes[lane].implementProbe = { ok: false, at: stamp, evidence: 'git init failed' }; continue; }
+      spawnSync('git', ['add', '-A'], { cwd: tmpDir });
+      const commit = spawnSync('git', ['-c', 'user.email=probe@local', '-c', 'user.name=probe', 'commit', '-m', 'init'], { cwd: tmpDir });
+      if (commit.status !== 0) { health.lanes[lane].implementProbe = { ok: false, at: stamp, evidence: 'git commit failed' }; continue; }
+      // 指示ファイルを作成
+      const promptFile = path.join(tmpDir, 'prompt.txt');
+      fs.writeFileSync(promptFile, 'probe.txt の中身を PROBE_AFTER という1行だけに書き換えてください\n');
+      const args = [path.join(repo, 'tools/codex-do.mjs'), '--prompt-file', promptFile, '--cwd', tmpDir, '--lane', 'auto', '--kind', 'implement', '--no-fallback', '--no-escalate', '--timeout', '180'];
+      const env = { ...process.env, ORGIAST_HOME: home, CODEX_DO_CHEAP_FIRST: '0', CODEX_DO_SKIP_CURSOR_AGENT: '1' };
+      const result = await new Promise(resolve => execFile(process.execPath, args, { cwd: repo, env, timeout: 180_000, windowsHide: true, maxBuffer: 256 * 1024 }, (e, stdout, stderr) => {
+        resolve({ code: e ? (e.code || 1) : 0, text: redactAll(`${stdout}\n${stderr}`).trim() });
+      }));
+      // 判定: git status --porcelain が空でなく、probe.txt に PROBE_AFTER が含まれる
+      const gs = spawnSync('git', ['status', '--porcelain'], { cwd: tmpDir, encoding: 'utf8' });
+      const porcelain = (gs.stdout || '').trim();
+      let content = '';
+      try { content = fs.readFileSync(path.join(tmpDir, 'probe.txt'), 'utf8').trim(); } catch {}
+      const probeOk = porcelain.length > 0 && content.includes('PROBE_AFTER');
+      health.lanes[lane].implementProbe = {
+        ok: probeOk,
+        at: stamp,
+        evidence: probeOk ? `変更成功 (git status: ${porcelain})` : `変更失敗 (exit ${result.code}, 内容: ${(result.text || '').slice(0, 200)})`,
+      };
+    } finally {
+      try { if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+    }
+  }
+  return health;
+}
 export function notificationText(item, home) {
   if (item.reason === 'keyserve_unenrolled') {
     const hostname = os.hostname(), pc = validKeyservePcId(hostname) ? hostname : 'PC名要指定', user = os.userInfo().username;
@@ -511,13 +557,14 @@ export function summarize(health) {
     }
   }
   const substituted = ([, s]) => !s.alive && s.via === 'openrouter' && health.lanes.openrouter?.alive;
-  const alive = Object.entries(health.lanes).filter((entry) => entry[1].alive || substituted(entry)).map(([p,s]) => substituted([p, s]) ? `${p} ✅(OpenRouter経由)` : `${p} ✅${s.reason === 'probe_ok:stale' ? `(stale ${Math.floor((time(health.ts) - time(s.lastProbeOkAt)) / 60000)}m)` : ''}`).join(' ') || 'なし';
+  const implLabel = s => s.implementProbe ? (s.implementProbe.ok ? '(実装✅)' : '(実装❌)') : '(実装未測定)';
+  const alive = Object.entries(health.lanes).filter((entry) => entry[1].alive || substituted(entry)).map(([p,s]) => substituted([p, s]) ? `${p} ${implLabel(s)}(OpenRouter経由)` : `${p} ${implLabel(s)}${s.reason === 'probe_ok:stale' ? `(stale ${Math.floor((time(health.ts) - time(s.lastProbeOkAt)) / 60000)}m)` : ''}`).join(' ') || 'なし';
   const dead = Object.entries(health.lanes).filter((entry) => !entry[1].alive && !substituted(entry)).map(([p,s]) => {
     const reason = s.reason === 'probe_failed:stale' ? `probe_failed, 前回OK ${s.lastProbeOkAt?.slice(0, 10) || 'なし'}` : s.reason === 'model_retired' ? `model_retired: ${s.model}` : s.reason;
     const user = health.deadNeedsUser?.find(x => x.provider === p);
     const next = s.autoProbeStarted ? '自動再確認中' : Number.isFinite(time(s.until)) && time(s.until) > time(health.ts) ? `復帰予定 ${new Date(time(s.until)).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(/^\d{4}\//, '')} JST` : user ? `要対応: ${String(user.fix).replace(/\s+/g, ' ').slice(0, 80)}` : '自動再確認待ち';
     const probeNote = s.probeResult === 'alive' ? (s.probeAgeMinutes !== undefined ? `（probe記録は alive・${s.probeAgeMinutes}分前）` : '（probe記録は alive・時刻不明）') : '';
-    return `${p} ❌(${reason})(${next})${probeNote}`;
+    return `${p} ${implLabel(s)}❌(${reason})(${next})${probeNote}`;
   }).join(' ') || 'なし';
   const summary = `生存: ${alive} ／ 停止: ${dead} ／ 修復: ${health.repairs.map(r => typeof r === 'string' ? r : `${r.provider} ${r.action}`).join(', ') || 'なし'}${health.errors.length ? ` ／ 保存エラー: ${health.errors.join(', ')}` : ''}`;
   return health.repairFirst?.required ? `${summary}\n🛑 安価AIレーン停止（${health.repairFirst.reasons.join(', ')}）: 絶対ルール — 最優先でこの場で修復する。修復（または人にしかできない操作の依頼送信）が済むまで通常タスクに着手しない。手順: ${health.repairFirst.steps.join(' ')}` : summary;
@@ -534,7 +581,13 @@ export async function main(args = process.argv.slice(2)) {
   const p = args.indexOf('--provider'), providers = p >= 0 ? [args[p + 1]] : [];
   if (!home) throw new Error('--home requires a directory');
 if (p >= 0 && !isLane(args[p + 1])) throw new Error('--provider requires a known provider');
+  const runImplement = args.includes('--probe-implement');
   const result = args.includes('--probe') ? await laneDoctorProbe({ home, providers }) : laneDoctorQuick({ home, save: !args.includes('--read-only') });
+  if (runImplement) {
+    await runImplementProbes(result, { home });
+    const dir = path.join(home, '.claude');
+    persist(path.join(dir, 'lane-health.json'), result, result);
+  }
   if (!args.includes('--probe') && !args.includes('--read-only')) await notifyLaneStops(result, { home });
   if (args.includes('--json')) console.log(JSON.stringify(result));
   else { console.log(summarize(result)); console.log(JSON.stringify(result)); }

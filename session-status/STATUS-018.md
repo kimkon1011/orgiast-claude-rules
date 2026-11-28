@@ -1,11 +1,12 @@
-# session-status  PC=018  host=018  updated 2026-11-29 02:05 JST
+# session-status  PC=018  host=018  updated 2026-11-29 03:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 65
+- 案件数: 68
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・autosession-fix-1128・停止・最終更新 11/28 18:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・完了・バックアップ失敗の修正を PR #2978 にまとめ、一時ファイル4件を除去し、自動マージを有効化した。CI 通過後に main へ入る。着地は auto-progress の永続チェック（label「バックアップ修正PRの作成」）が 2026-11-29 21:11 JST までに確認する。・期限2026-11-29 21:11 JST（永続チェックの期限）・次:PR #2978 が MERGED になったら、作業用018 で ClaudeDailyDriveBackup を手動実行し LastTaskResult=0 を読み戻す。未マージなら CI の失敗内容を見て修正を委譲する。C ドライブの 47GB zip（C:\Users\kimko\Downloads\260224_view.zip）の削除は金さんの返事
+- 018・STATUS — 018 日次バックアップ failed の原因確定と修復確認・完了・C ドライブ満杯による失敗の原因を実ログで確定し、恒久対策（PR #2984）が実行側・期限なし・次:別件として残す2件（下記）。このセッションの目的には含めない。
 - 018・018 C ドライブ逼迫と ENOSPC（2026-11-29）・金さん待ち・C の空きを 40GB 以上にするには 48GB zip の削除が要り、削除は kim 承認必須（ki-20261128011329-8fd0 が 11/28 作成済み・shownCount=0 で未提示）。恒久対策の PR #2984 は衝突解消まで終わり CI 待ち。・期限なし（ただしバックアップの余裕は 5GB しかなく、再逼迫で ENOSPC 再発）・次:①承認が出たら C:\Users\kimko\Downloads\260224_view.zip を削除して `df -h /c` を読み戻す ②PR #2984 の CI 合格と auto-merge 着地を確認 ③codex-do の冷却リストが lane-doctor の実測生存を上書きする不具合を直す
 - 018・cc-pace-1127・完了・PR #2901 は 2026-11-27 23:19 JST にマージ済み（全CI pass）。018 への登録完了（OrgiastClaudePace: Ready / 毎時:23 / PT1H / PT55M、実機で読み戻し済み）。残り8台へは fleet 指示 prompt-20261127-142618-3940 を配布済み（PR #2918 マー・期限なし・次:各PCの反映は自動。翌朝7:30の日報に未反映PCが「未反映／未確認」として出る。別件で 018 の C ドライブ空きが 0 バイトになっており、削除は金さんの許可が要るため何もしていない（一時クローン87MBをDへ退避して129MB確保のみ）。解消方針の判断が要る。
 - 018・STATUS・金さん待ち・依頼1〜3（判定の修正を main へ着地・018 のタスク登録・今日分の報告を正本へ配信）と 014 への復旧依頼は完了。依頼4 の見張りも実装・テスト9件 pass・本物の GitHub での動作確認・push まで終わっているが、PR を作る `gh pr create` がこのセッションの lane-guard（ツール実行回数上限）に拒否され、委譲側・期限なし（明日 7:30 の日次報告は修正済みコードで動く。見張りが入るまでは、報告が出ないことに気付くのが遅れるリスクだけが残る）・次:kim がプロンプトに `[CLAUDE-IMPL-OK]` と書けば lane-guard が外れるので、この席で PR 作成 → CI → マージ → nightly-repo 更新 → `register-claude-pace-report-watch.ps1` で 018 に登録、まで続けて終える。手でやる場合のコマンドは REPORT.md の「
@@ -19,7 +20,7 @@
 - 018・STATUS・完了・第2系統の実装・テスト・未通知13件の再通知・30分おきのタスク登録・見張りの発火確認まで、すべて実データで読み戻して確認済み。PR #2795 は main にマージ済み（merge commit 423ee860）。・期限なし・次:なし。タスク「OrgiastInquiryDiscordWatch」が30分おきに自動で回る。GAS 本体（onFormSubmit）の復旧はシートオーナー shirakawa@orgiast.jp の Apps Script 権限が必要で、第2系統が動いている間は業務影響が無いため急がない。
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 018・followup-ledger・停止・最終更新 11/29 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 11/29 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・furuyakami-app-integrate-1126・完了・最終更新 11/26 10:51、STATUS.mdなし、DONEあり、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:なし
 - 018・furuyakami-container-1126・完了・最終更新 11/26 10:21、STATUS.mdなし、DONEあり、REPORTあり、run.logあり・期限なし・次:なし
 - 018・fuwa-sync-1128・完了・最終更新 11/28 22:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
@@ -29,7 +30,9 @@
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gb230-rpf-1128・完了・最終更新 11/28 15:49、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 018・gb231-rpf-1128-sync・完了・最終更新 11/28 17:09、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
-- 018・gb236-handoff-1129・停止・最終更新 11/29 01:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・STATUS.md・停止・gdoc-publish.mjs が Google API 認証不足で両方とも 403 失敗。018 PC に SA 鍵が無く、memoryserve proxy も GWS 認証が通らない。・期限なし・次:memoryserve の GWS DWD 認証を確認/修復。または 018 にサービスアカウント鍵を設置する（workspace-sa.env または sheets-sa.json）。
+- 018・gb236b-018-1129・完了・最終更新 11/29 02:55、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 018・gb236c-gakkai-1129・停止・最終更新 11/29 02:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・完了・TASK1（旧記録の修正）は対象ファイルがこのPCに存在せず修正0件、TASK2（kim-inbox 項目）は該当IDが存在せず、TASK3（Discord DM読み取り）はユーザートークン不在で読み取り不可。いずれも調査と記録を終えた・期限2026-12-02（さいたま地方裁判所 必着）・次:別PC（kim-PC / 000 / 期限台帳のある席）で、ki-20261127122235-4760 のクローズと、古川未歩さんのDMの署名写真確認を行う。送付書の捺印・履歴事項全部証明書の取得は大阪在住アシスタントの再募集結果（締切 2026-11-27 23:00 JST）次第、不在ならなっちゃんへ依頼
 - 018・handoff-audit-cleanup-1128・停止・最終更新 11/28 19:13、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・handoff-audit-fp・停止・最終更新 11/27 05:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

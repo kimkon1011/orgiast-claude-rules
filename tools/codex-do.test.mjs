@@ -9,7 +9,7 @@ import { skipCoolingBackends } from './fallback-backend-health.mjs';
 import { runGeminiBudgetGuard } from './gemini-budget-guard.mjs';
 
 const tool = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
-const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction } = await import('./codex-do.mjs');
+const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
 
 const runDirs = [];
 function workDir() {
@@ -71,6 +71,86 @@ test('isHelpInstruction: --help/-h（前後空白可）だけをヘルプ要求�
   assert.equal(isHelpInstruction(''), false);
   assert.equal(isHelpInstruction('fix --help'), false);
   assert.equal(isHelpInstruction('--help please'), false);
+});
+
+test('安いレーンは next-session.md を含む指示を protected_file_cheap_lane で保留する', () => {
+  const home = workDir();
+  const result = run(['--cwd', home, '--kind', 'implement', 'next-session.md の1行を修正する'], {
+    home,
+    env: {
+      CODEX_DO_CHEAP_FIRST: '1',
+      OPENROUTER_API_KEY: 'sk-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'must not run' }]),
+    },
+  });
+  assert.equal(result.status, 75, result.stderr + result.stdout);
+  assert.match(result.stderr, /protected_file_cheap_lane/);
+  assert.doesNotMatch(result.stdout, /must not run/);
+});
+
+test('縮小ガードは非 git cwd の100行→7行を復元して失敗にする', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  const original = Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n');
+  fs.writeFileSync(target, original);
+  const result = run(['--cwd', home, '--no-fallback', 'notes.txt を更新する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': '1\n2\n3\n4\n5\n6\n7' } }]) },
+  });
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  assert.match(result.stderr, /shrink_guard_restored:.*100→7 行/);
+  assert.equal(fs.readFileSync(target, 'utf8'), original);
+});
+
+test('--allow-shrink は明示的な縮小を復元しない', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  fs.writeFileSync(target, Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n'));
+  const shortened = '1\n2\n3\n4\n5\n6\n7';
+  const result = run(['--cwd', home, '--no-fallback', '--allow-shrink', 'notes.txt を全文置換する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': shortened } }]) },
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.equal(fs.readFileSync(target, 'utf8'), shortened);
+});
+
+test('--allow-shrink は縮小意図の明記がなければ起動前に拒否する', () => {
+  const home = workDir();
+  fs.writeFileSync(path.join(home, 'notes.txt'), 'a\nb\nc');
+  const result = run(['--cwd', home, '--allow-shrink', 'notes.txt を更新する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'must not run' }]) },
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /明示的な縮小意図/);
+  assert.doesNotMatch(result.stdout, /must not run/);
+});
+
+test('40%未満の縮小は許可する', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  fs.writeFileSync(target, Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n'));
+  const shortened = Array.from({ length: 61 }, (_, i) => `line-${i}`).join('\n');
+  const result = run(['--cwd', home, '--no-fallback', 'notes.txt を整理する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': shortened } }]) },
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.equal(fs.readFileSync(target, 'utf8'), shortened);
+});
+
+test('縮小ガード対象は絶対パス・~ 展開・cwd直下の名前を抽出する', () => {
+  const cwd = workDir();
+  const home = workDir();
+  const local = path.join(cwd, 'local.md');
+  const homeFile = path.join(home, 'home.md');
+  fs.writeFileSync(local, 'local');
+  fs.writeFileSync(homeFile, 'home');
+  const found = findShrinkGuardFiles(`local.md と ~/home.md`, { cwd, home });
+  assert.deepEqual(new Set(found), new Set([local, homeFile]));
+  assert.equal(mentionsProtectedFile('C:\\tmp\\MEMORY.md を直す'), true);
+  assert.equal(restoreShrunkFiles([], {}).length, 0);
 });
 
 test('指示本文が --help だけのときも usage を出してエージェントを起動しない', () => {

@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-11-29 01:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-11-29 02:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 96
+- 案件数: 99
 
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
@@ -26,7 +26,7 @@
 - 011・fallback-chain-timeout-1127・完了・PR #2849 MERGED・landed・期限なし・次:11/28 の delegation-health.json に fallback_chain_timeout が出ないことを確認
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 11/29 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 11/29 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-route-1128・完了・最終更新 11/28 22:32、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
@@ -34,12 +34,14 @@
 - 011・gb229-rpf-1128・停止・最終更新 11/28 20:22、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gb230-rpf-1128・完了・最終更新 11/28 15:34、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 011・gb231-rpf-1128・完了・GB-231 PR#2974 マージ・011反映・T1-T10 pass・期限12/5 朝（台帳確認日）・次:004・015・019 は12/1 18:10以降に配布、他PCで読み戻し
+- 011・gb236-handoff-1129・完了・最終更新 11/29 02:04、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 011・gitignore-scan-out・停止・最終更新 11/27 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gridbeyond-reply-1126・金さん待ち・GridBeyond ミント様への失注お礼の返信は下書き済みで、送信承認待ち・期限なし（礼状のため早いほどよい。目安は 11/27 中）・次:金さんが「送ってよい」と言ったら gmail-draft.mjs --send で送り、送信済みを読み戻す（kim-inbox ki-20261126111434-7de5）
 - 011・gridbeyond-yosu-1125・金さん待ち・最終更新 11/25 11:38、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・grobo-dispatch・停止・最終更新 11/27 21:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・handoff-verify-1127b・停止・最終更新 11/27 16:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・handoff-verify-1128・停止・最終更新 11/28 09:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・handoff-verify-1129・停止・最終更新 11/29 02:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・illumi-kono-claim-1125・停止・最終更新 11/25 18:46、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 011・kim-awaiting-noarg・停止・最終更新 11/26 16:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・lahaina-ig-token-1128・金さん待ち・011 に Facebook/Instagram のログイン済みセッションが無く、パスワード入力は禁止のため停止・期限なし（今日の投稿枠は 2026-11-28 中）・次:人が 011 の Chrome（Default）で Facebook に手でログインしたら、トークン発行→確認→dotenv-for-015.env→1件投稿→読み戻しを再開
@@ -93,6 +95,7 @@
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-gsc-preflight・完了・tools/gsc-preflight.mjs を PR #2881（automerge）で提出、Windows test 12/12 緑、実データ判定済み。着地は auto-progress が確認。next-session.md は無人起動で書込拒否のため引き継ぎはこのファイルと RESULT.md・期限なし・次:【夜間】REWRITE 2件の即答原稿下書き（rebooth.co.jp/exhibition/1563「展示会ブース 費用」500字以内、orgiast.jp/topics/7660「ブース デザイン」）→サイト反映は kim 承認待ち。next-session.md 残TODO 1番は完了として選ばない
 - 011・x0101-rewrite-drafts・停止（kim 承認待ち＋認証情報不足）・原稿は完成（不一致0）。ただし ASK.md（判断1: 1563に即答文を入れてよいか／判断2: 1344に即答文を入れてよいか）が未回答のため、サイト反映の承認は未確定。加えて WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認
+- 011・STATUS.md・完了・X-0102 AIニュース提案を完了。Gemini API キャッシュ資料の調査 → CLAUDE.md との照合 → 6件の改善提案を出力・期限なし・次:なし（提案はセッション内で出力済み。金さんの朝の確認待ち）
 - 011・x0102-gemini-cache・完了・2026-11-28 11:06 の無人起動。着手できる候補がなかった（X-0102 は別セッション 576e0b0f が着手中。codex_empty_output は PR #2948 で修正済みで、11/29 朝の delegation-health.json 再生成待ち。handoff-audit の再走査も 11/29 朝。残りは金さんの判断待ち）・期限2026-11-29 朝・次:11/29 朝に delegation-health.json で codex_empty_output と fallback_chain_timeout が消えたかを確認し、next-session.md の3番・2番・39番を閉じる。
 - 011・ynakano-draft-1127・完了（残りは下書き3通の削除許可だけ）・2026-11-28 18:10 JST に seisaku-team@ を gmail-search.mjs で再読み取り。中野様が 11/26 22:36 に 12/9(水)16:00〜17:00 を確定 → 2026-11-27 21:05 JST に seisaku-team@ から Meet URL（https://meet.google.com/・期限なし（打合せ本番 2026-12-09 16:00）・次:お客様対応は不要。古い候補提示の下書き3通（1a1f88b5dae6b8cc / 1a2109178335ddb5 / 1a2111e733b26549）は削除に kim の許可が要るため残置。kim-inbox ki-20261126171146-4b95 のうち「返信を送ってよいか」は送信済みで不要。
 - 011・_handoff-r28-1127・停止・最終更新 11/27 09:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

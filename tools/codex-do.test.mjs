@@ -3168,6 +3168,30 @@ test('deepseek first-output watchdog は正常な出力があれば打ち切ら�
   assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 59.9, outputChars: 0, timeoutSecs: 60 }), false);
 });
 
+test('deepseek first-output watchdog は stderr の出力があれば打ち切らない', () => {
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, stderrChars: 1, timeoutSecs: 60 }), false);
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, stderrChars: 100, timeoutSecs: 60 }), false);
+  // stderrChars を省略した場合は既定値 0 で従来の判定
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, timeoutSecs: 60 }), true);
+});
+
+test('deepseek first-output watchdog は stderr だけ出力する子プロセスを打ち切らない', () => {
+  // 子プロセスが stderr に進捗を出力していれば、stdout が無くても打ち切らない。
+  // stderr が到着すれば firstOutputTimer が解除される（execute() の stderr handler の動作）。
+  const script = path.join(workDir(), 'stderr-only.mjs');
+  fs.writeFileSync(script, [
+    'process.stderr.write("progress: thinking...\\n");',
+    '// 同期待機（setTimeout は spawnSync 内の子プロセスでは動くが、確実性のため busy-loop も併用）',
+    'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);',
+    'process.stderr.write("progress: still thinking...\\n");',
+  ].join('\n'), 'utf8');
+  const result = spawnSync(process.execPath, [script], { timeout: 10000, encoding: 'utf8' });
+  assert.equal(result.status, 0, `stderr-only process が異常終了: status=${result.status} stderr=${JSON.stringify(result.stderr)} stdout=${JSON.stringify(result.stdout)}`);
+  assert.ok(result.stderr.includes('progress'), `stderr に進捗出力がない: ${JSON.stringify(result.stderr)}`);
+  // stdout は何も出力していない
+  assert.equal(result.stdout, '', `stdout に出力がある: ${JSON.stringify(result.stdout)}`);
+});
+
 test('ポリシー停滞の打ち切りは出力400字以上・拒否3回未満・無効化指定では発火しない', () => {
   const cases = [
     { name: '出力400字以上', body: silentAfter(DENY.repeat(3), 'x'.repeat(400)) },

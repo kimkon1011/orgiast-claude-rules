@@ -3,7 +3,7 @@ import { ensureKimEditor } from './lib/kim-editor.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { getDriveToken } from './lib/drive-auth.mjs';
 import { GWS_USER, gwsFetch } from './lib/gws-proxy.mjs';
 import { createSheetsClient, quoteTab } from './lib/sheets-dwd.mjs';
@@ -41,27 +41,52 @@ export function loadConfig(home) {
   return { ...DEFAULT_CONFIG, ...saved, calendar: { ...DEFAULT_CONFIG.calendar, ...saved.calendar } };
 }
 // All three tools share a local lock, including the candidate/ID allocation step.
-export async function withLedgerLock(home, fn) {
+// Preserve lock generations; exclusive claim files serialize stale takeovers.
+export async function withLedgerLock(home, fn, { waitMs = 0, signal, pollMs = 250 } = {}) {
   const file = dataPath(home, '.lock'); fs.mkdirSync(path.dirname(file), { recursive: true });
-  let fd;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try { fd = fs.openSync(file, 'wx', 0o600); break; }
-    catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      const pid = Number(fs.readFileSync(file, 'utf8'));
-      if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error('期限台帳のロック所有者が不明です');
-      try { process.kill(pid, 0); } catch (err) { if (err.code === 'ESRCH') { fs.unlinkSync(file); continue; } throw err; }
-      throw new Error('期限台帳を別プロセスが更新中です');
+  const until = Date.now() + waitMs;
+  const owner = `${process.pid} ${randomUUID()}`;
+  const alive = value => {
+    const pid = Number(value.trim().split(/\s+/)[0]);
+    if (pid === 0 && value.trim()) return false;
+    if (!Number.isSafeInteger(pid) || pid <= 0) return true;
+    try { process.kill(pid, 0); return true; }
+    catch (e) { if (e.code === 'ESRCH') return false; throw e; }
+  };
+  const create = (name, value) => {
+    try { fs.writeFileSync(name, value, { flag: 'wx', mode: 0o600 }); return true; }
+    catch (e) { if (e.code === 'EEXIST') return false; throw e; }
+  };
+  const claim = snapshot => {
+    let generation = snapshot;
+    for (;;) {
+      const name = dataPath(home, '.claim-' + createHash('sha256').update(generation).digest('hex'));
+      if (create(name, owner)) return true;
+      const previous = fs.readFileSync(name, 'utf8');
+      if (alive(previous)) return false;
+      generation = name + ':' + previous;
     }
+  };
+  for (;;) {
+    signal?.throwIfAborted();
+    if (create(file, owner)) break;
+    const snapshot = fs.readFileSync(file, 'utf8');
+    if (!alive(snapshot) && claim(snapshot) && fs.readFileSync(file, 'utf8') === snapshot) {
+      fs.writeFileSync(file, owner); break;
+    }
+    if (Date.now() >= until) throw Object.assign(new Error('期限台帳を別プロセスが更新中です（lock timeout）'), { code: 'DEADLINE_TIMEOUT' });
+    await new Promise(resolve => setTimeout(resolve, Math.min(pollMs, until - Date.now())));
   }
-  if (fd === undefined) throw new Error('期限台帳のロックを取得できません');
-  fs.writeFileSync(fd, String(process.pid));
-  try { return await fn(); } finally { fs.closeSync(fd); fs.unlinkSync(file); }
+  try { return await fn(); }
+  finally {
+    if (fs.readFileSync(file, 'utf8') === owner) fs.writeFileSync(file, `0 ${randomUUID()}`);
+  }
 }
 export function googleClient({ getToken = getDriveToken, fetchImpl = gwsFetch } = {}) {
   const tokens = new Map();
   const tokenRoutes = new Map();
   return async function request(url, { user = 'kim@orgiast.jp', scope = 'https://www.googleapis.com/auth/drive', method = 'GET', body, rawBody, contentType, text = false, buffer = false, signal } = {}) {
+    signal?.throwIfAborted();
     const requestedKey = `${user}|${scope}`;
     const key = tokenRoutes.get(requestedKey) || requestedKey;
     let token = tokens.get(key);
@@ -71,6 +96,7 @@ export function googleClient({ getToken = getDriveToken, fetchImpl = gwsFetch } 
       let value;
       try { value = await getToken({ impersonate: tokenUser, scope: tokenScope, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000) }); }
       catch (e) {
+        signal?.throwIfAborted();
         if (user === 'kim@orgiast.jp' && /\/auth\/calendar(?:\.|$)/.test(scope)) throw e;
         if (e.message !== `鍵なし経路は ${GWS_USER} 固定です`) throw e;
         tokenUser = GWS_USER;
@@ -82,6 +108,7 @@ export function googleClient({ getToken = getDriveToken, fetchImpl = gwsFetch } 
       tokens.set(tokenKey, token);
       tokenRoutes.set(requestedKey, tokenKey);
     }
+    signal?.throwIfAborted();
     const timeout = Number(process.env.DEADLINE_FETCH_TIMEOUT_MS) || 60_000;
     const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout);
     let response;
@@ -115,22 +142,48 @@ export function serializeRow(row) { return FIELDS.map(k => row[k] ?? ''); }
 export function createLedger({ sheets = createSheetsClient({ fetchImpl: gwsFetch }), config } = {}) {
   const read = async (tab = '期限台帳') => parseRows(await sheets.get(config.sheetId, `${quoteTab(tab)}!A1:Q`), tab);
   const append = (rows, tab = '期限台帳') => rows.length ? sheets.append(config.sheetId, `${quoteTab(tab)}!A:Q`, rows.map(serializeRow)) : Promise.resolve();
-  async function patch(id, changes, tab = '期限台帳') {
-    const row = (await read(tab)).find(r => r.id === id);
-    if (!row) throw new Error(`${tab}: ${id} が見つかりません`);
+  function patchData(row, changes) {
     // Commit status last: a failed deferral must never hide the old deadline.
     const entries = Object.entries(changes).sort(([a], [b]) => Number(a === 'status') - Number(b === 'status'));
-    const data = entries.map(([key, value]) => {
+    return entries.map(([key, value]) => {
       const field = FIELDS.indexOf(key); if (field < 0) throw new Error(`未知の列: ${key}`);
-      return { range: `${quoteTab(tab)}!${columnLetter(row.header.indexOf(HEADERS[field]))}${row.rowNumber}`, values: [[value ?? '']] };
+      return { range: `${quoteTab(row.tab || '期限台帳')}!${columnLetter(row.header.indexOf(HEADERS[field]))}${row.rowNumber}`, values: [[value ?? '']] };
     });
+  }
+  async function writeData(data) {
+    if (!data.length) return;
     if (typeof sheets.batchUpdate === 'function') await sheets.batchUpdate(config.sheetId, data);
     else {
       for (const { range, values } of data) await sheets.update(config.sheetId, range, values);
     }
+  }
+  async function patch(id, changes, tab = '期限台帳') {
+    const row = (await read(tab)).find(r => r.id === id);
+    if (!row) throw new Error(`${tab}: ${id} が見つかりません`);
+    await writeData(patchData(row, changes));
     return { ...row, ...changes };
   }
-  return { read, append, patch, sheets };
+  // Queue many cell updates into one values.batchUpdate. Prefer in-memory row
+  // metadata (rowNumber/header) from the earlier read so this never re-GETs.
+  async function batchPatch(entries, tab = '期限台帳') {
+    if (!entries.length) return [];
+    let byId = null;
+    const data = [];
+    const results = [];
+    for (const entry of entries) {
+      let row = entry.rowNumber && entry.header ? entry : null;
+      if (!row) {
+        byId ||= new Map((await read(tab)).map(r => [r.id, r]));
+        row = byId.get(entry.id);
+        if (!row) throw new Error(`${tab}: ${entry.id} が見つかりません`);
+      }
+      data.push(...patchData({ ...row, tab: row.tab || tab }, entry.changes));
+      results.push({ id: entry.id, ...entry.changes });
+    }
+    await writeData(data);
+    return results;
+  }
+  return { read, append, patch, batchPatch, sheets };
 }
 export const normalizeTitle = text => String(text || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 export function isDuplicate(row, rows) {

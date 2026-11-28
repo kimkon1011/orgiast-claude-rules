@@ -74,7 +74,7 @@ stop-gate-runner-ledger.jsonl: hits=1 / 394   W:1
 `cr568`（本セッションのアカウント）は base リポに書き込み権限が無い:
 `gh api repos/kimkon1011/orgiast-claude-rules --jq .permissions` → `{"admin":false,"push":false}`
 ／`git push --dry-run origin HEAD:...` → `remote: Permission to kimkon1011/orgiast-claude-rules.git denied to cr568`（403）。
-PR は fork（`cr568/orgiast-claude-rules`）から出しており、base リポ外の head は `auto-merge.yml` の対象外
+PR は fork（`kimkon1011/orgiast-claude-rules`）から出しており、base リポ外の head は `auto-merge.yml` の対象外
 （`head_repo != GITHUB_REPOSITORY` で `eligible=false`）。したがって**マージは base 側の人の操作が要る**。
 
 ## 4. このクラスの恒久修正として当ターンで行ったこと

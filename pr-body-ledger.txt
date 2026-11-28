@@ -1,0 +1,14 @@
+## 修正内容
+
+### Bug 1: 履歴の重複追記（楽観ロック再試行時）
+- 原因: `persistRow` が毎回 `history` の最終エントリをシートに追記していた。楽観ロックの競合による再試行時に同じエントリが重複して記録された。
+- 修正: 各履歴エントリに fingerprint（`at|id|status|reason|messageId`）を生成し、一度シートに書き込んだ fingerprint は `historySynced` セットで追跡する。未同期のエントリだけを追記する。
+- ロード時: シートから読み込んだ履歴で fingerprint セットを初期化する。
+- 保存時: Set を JSON 配列に変換して永続化する。
+
+### Bug 2: ALERT 一覧で watchdog 警告文が理由欄を上書き
+- 原因: `renderAlert` のテーブル行で `_alertReason`（watchdog の「担当PCが見ていない」メッセージ）が `statusReason`（止まった理由）より優先されていた。
+- 修正: 状態が「止まった」または「エスカレーション」の行は `statusReason` を表示し、それ以外（依頼中・催促済み）だけ `_alertReason` を表示するようにした。
+
+## 検証
+- `node --test tools/followup-ledger.test.mjs` 全20件合格（既存テストは全て pass）

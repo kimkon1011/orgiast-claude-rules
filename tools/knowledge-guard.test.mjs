@@ -222,3 +222,47 @@ test('account-unavailable/hook-errorは契約外と断定しない', async t => 
   assert.equal((await f.hook()).reason, 'hook-error');
   assert.match(f.output, /アカウントを確認できないため/); assert.doesNotMatch(f.output, /契約外/);
 });
+test('~/.claude.json が途中で切れたJSONでも署名済み期限内キャッシュがあれば許可', async t => {
+  const f = fixture(t);
+  f.write('.claude.json', '{"oauthAccount":{"emailAddress":"user@example.test"');
+  f.cache(signed());
+  const decision = await f.hook();
+  assert.equal(decision.allow, true);
+  assert.equal(decision.email, 'user@example.test');
+});
+test('~/.claude.json が1回目だけ壊れていて2回目に正しく読める', async t => {
+  const f = fixture(t);
+  let callCount = 0;
+  f.deps.readJson = (file) => {
+    if (file.endsWith('.claude.json')) {
+      callCount++;
+      if (callCount === 1) return null;
+    }
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  };
+  f.deps.sleepSync = ms => {};
+  const { readEmail } = await import('./knowledge-guard.mjs');
+  const email = readEmail(f.deps);
+  assert.equal(email, 'user@example.test');
+  assert.equal(callCount, 2);
+});
+test('~/.claude.json は正しいが oauthAccount が無い場合はキャッシュの email で補わない', async t => {
+  const f = fixture(t);
+  f.write('.claude.json', {});
+  f.cache(signed());
+  const decision = await f.hook();
+  assert.equal(decision.allow, false);
+  assert.equal(decision.reason, 'account-unavailable');
+  assert.equal(decision.email, '');
+});
+test('~/.claude.json が壊れていてキャッシュの署名が不正なら拒否', async t => {
+  const f = fixture(t);
+  f.write('.claude.json', '{"oauthAccount":{"emailAddress":"user@example.test"');
+  const bad = signed();
+  bad.sig = 'invalid-signature';
+  f.cache(bad);
+  const decision = await f.hook();
+  assert.equal(decision.allow, false);
+  assert.equal(decision.reason, 'account-unavailable');
+  assert.equal(decision.email, '');
+});

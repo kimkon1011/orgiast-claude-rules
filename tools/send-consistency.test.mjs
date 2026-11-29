@@ -62,6 +62,20 @@ test('discord: 同じ話題なら過去との矛盾をCONTRADICTS_PASTで検出'
  const result=checkSendConsistency({...base,channel:'discord',text:'センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'センコー様の打合せは15:00です'}]});
  assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
 });
+test('discord: 冒頭の宛名は話題アンカーにならず別件の過去DMをCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'佐藤さん、FDLの減額案は12万円です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('discord: 宛名が同じでも同話題なら過去との矛盾をCONTRADICTS_PASTで検出',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'佐藤さん、センコー様の打合せは15:00です'}]});
+ assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
+});
+test('topicAnchors: 冒頭の宛名を除外し途中の○○様はアンカーにする',()=>{
+ const s=topicAnchors('佐藤さん、センコー様の件');
+ assert.ok(!s.has('佐藤'));
+ assert.ok(s.has('センコー'));
+});
 test('topicAnchors/sameTopic: 案件ID・人名・カタカナ・英字とストップリスト',()=>{
  const a=topicAnchors('261209TAO と 株式会社テスト の件。センコーさんへ送ります。 https://example.com/PR は除外、AI/URL/PC も除外');
  assert.ok(a.has('261209TAO'));assert.ok(a.has('テスト'));assert.ok(a.has('センコー'));assert.ok(!a.has('PR'));assert.ok(!a.has('AI'));assert.ok(!a.has('URL'));assert.ok(!a.has('PC'));

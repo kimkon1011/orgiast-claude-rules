@@ -51,8 +51,13 @@ function conflict(a, b, now) {
 // チャット系DMは1つの履歴に別件が混ざるため、話題のアンカーで比べる相手を絞る。
 const KATAKANA_STOPWORDS = new Set(['ドキュメント', 'メール', 'メッセージ', 'ファイル', 'フォルダ', 'リンク', 'チャット', 'スプレッドシート', 'シート', 'データ', 'スケジュール', 'チェック', 'テスト', 'ツール', 'セッション', 'レーン', 'アカウント', 'ブラウザ', 'ログイン', 'マイページ']);
 const LATIN_STOPWORDS = new Set(['AI', 'PR', 'DM', 'URL', 'PC', 'OK', 'CC', 'PDF']);
+// 社内チャットの本文は「佐藤さん、」のように宛名で始まるため、宛名は同じ相手との全メッセージで共通となり話題を絞れない。
+// 先頭の宛名だけを取り除いてから抽出する（1回だけ・先頭だけ。途中の「○○様」は従来どおりアンカーにする）。
+// 様/さんの直後に区切り（空白・読点・カンマ・句点）か文末が続くときだけ宛名とみなす。
+// そうしないと「センコー様の打合せは…」のように冒頭の案件名＋様まで剥がれて、同話題の比較自体が消える。
+const LEADING_SALUTATION = /^\s*[^\s、。,]{1,12}(?:様|さん)(?=[\s、,。]|$)/u;
 export function topicAnchors(text) {
-  const t = String(text ?? '').normalize('NFKC');
+  const t = String(text ?? '').normalize('NFKC').replace(LEADING_SALUTATION, '');
   const anchors = new Set();
   for (const m of t.matchAll(/\b\d{6}[A-Z]{3}\b/g)) anchors.add(m[0]);
   for (const m of t.matchAll(/([一-龠々ァ-ヶー]{2,})(?:様|さん)/g)) anchors.add(m[1]);

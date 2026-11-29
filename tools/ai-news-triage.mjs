@@ -9,6 +9,25 @@ import { isEntry } from './is-entry.mjs';
 
 const CONFIDENCES = new Set(['low', 'medium', 'high']);
 const PROVIDERS = new Set(['groq', 'deepseek']);
+
+// 自社発信（株式会社オージャスト自身）の判定定数
+const SELF_PUBLISHING_HOSTS = ['orgiast.jp', 'event-shop.jp'];
+const SELF_PUBLISHING_PRTIMES_IDS = ['000055979'];
+const SELF_PUBLISHING_NAME = '株式会社オージャスト';
+
+export function isSelfPublishing(url, title = '', _snippet = '') {
+  if (url) {
+    try {
+      const u = new URL(url);
+      const host = u.hostname;
+      if (host === 'prtimes.jp' && SELF_PUBLISHING_PRTIMES_IDS.some((id) => url.includes(id))) return true;
+      if (SELF_PUBLISHING_HOSTS.some((h) => host === h || host.endsWith('.' + h))) return true;
+    } catch { /* invalid URL — fall through to title/snippet check */ }
+  }
+  const combined = `${title} ${_snippet}`.trim();
+  if (combined.includes(SELF_PUBLISHING_NAME)) return true;
+  return false;
+}
 const TODO_HEADING = /^## 残TODO(?:（[^\r\n]*）)?[ \t]*(?=\r?$)/mu;
 const PENDING_HEADING = /^### 未処理の提案 \d+件[ \t]*(?=\r?$)/mu;
 
@@ -152,7 +171,21 @@ export async function runTriage(options = {}) {
     try {
       const found = await search(`${record.title}\n${record.action}`);
       stage = 'llm';
-      const response = await llm({ provider: cli.provider, messages: [{ role: 'system', content: system }, { role: 'user', content: `提案: ${JSON.stringify({ title: record.title, action: record.action, evidence: record.evidence })}\n検索結果: ${formatSearch(found)}` }], maxTokens: 1600, responseFormat: { type: 'json_object' } });
+
+      // 自社発信を除外
+      const filteredUrls = (found.urls || []).filter((u) => !isSelfPublishing(u.url, u.title));
+      const selfCount = (found.urls || []).length - filteredUrls.length;
+      const filteredFound = { ...found, urls: filteredUrls };
+
+      if (filteredUrls.length === 0 && selfCount > 0) {
+        const skipResult = { verdict: 'unclear', finding: '自社発信のみで外部の裏取りなし', adopt: false, reason: '自社発信のみ' };
+        const updated = applyTriageResult(record, skipResult, { now: now(), provider: cli.provider });
+        updates.set(record.id, updated);
+        log(`${cli.dryRun ? '[dry-run] ' : ''}${record.id} ${updated.verdict} adopt=${updated.adopt} → ${updated.status}: ${updated.finding}`);
+        continue;
+      }
+
+      const response = await llm({ provider: cli.provider, messages: [{ role: 'system', content: system }, { role: 'user', content: `提案: ${JSON.stringify({ title: record.title, action: record.action, evidence: record.evidence })}\n検索結果: ${formatSearch(filteredFound)}` }], maxTokens: 1600, responseFormat: { type: 'json_object' } });
       provider = response.provider || cli.provider;
       meta = { provider: response.provider || '', model: response.model || '', attempt: Number(response.attempt ?? 0), failover: Boolean(response.failover) };
       const result = parseVerdict(response.text);

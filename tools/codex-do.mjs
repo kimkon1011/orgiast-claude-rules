@@ -2191,7 +2191,9 @@ async function tryCheapFirstFallback() {
   const resolvedBackends = resolveFallbackBackends(home, { taskKind, cwd });
   const cooling = coolingBackendNames(home);
   const history = readFallbackBackendHistory(home);
-  const backends = deprioritizeUnreliableBackends(deprioritizeRecentFailures(skipCoolingBackends(resolvedBackends, cooling, { keepNames: ['cursor-agent'] }), history), history);
+  // 2026-11-29: cheap-first は「安いAIを先に試す」最適化であって必須ではない。
+  // 冷却中の backend が1件も使えなければ諦めて Codex に回す（keepAtLeastOne=false）。
+  const backends = deprioritizeUnreliableBackends(deprioritizeRecentFailures(skipCoolingBackends(resolvedBackends, cooling, { keepNames: ['cursor-agent'], keepAtLeastOne: false }), history), history);
   if (backends.length === 0) return { succeeded: false, result: null, chainResult: [], lastBackend: null };
   const chainResult = [];
   let lastBackend = null, lastResult = null, cheapSucceeded = false;

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { isEntry } from './is-entry.mjs';
 import { checkPreSendReply, normalizeHistory, collectBeeperContext } from './lib/pre-send-reply-check.mjs';
+import { judge } from './unverified-claim-check.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
 
 export async function main(argv = process.argv.slice(2), deps = {}) {
@@ -22,6 +23,12 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     messages = messages.map(m => ({ ...m, attachments: m.attachments.map((a, i) => ({ ...a, description: imageNotes[`${m.id}:${i}`] ?? imageNotes[m.id] ?? a.description })) }));
   }
   const result = checkPreSendReply({ draft, messages, now, windowHours });
+  // 確かめずに断定しない（kim 2026-11-30 GB-239）: 根拠のない否定・肯定は差し戻す
+  const claim = judge(draft);
+  if (claim.verdict === 'rejected') {
+    result.ok = false;
+    result.findings = [...(result.findings || []), ...claim.reasons.map(r => ({ code: 'UNVERIFIED_CLAIM', sentence: r, fix: claim.note }))];
+  }
   if (result.ok && argv.includes('--write-pass') && channel === 'beeper') writePreSendPass({ chatID: target, text: draft, home: deps.home, now });
   (deps.stdout || console.log)(argv.includes('--json') ? JSON.stringify(result) : result.ok ? '送信前照合: 合格' : result.findings.map(f => `${f.code}: ${f.sentence}\n${f.fix}`).join('\n'));
   return result.ok ? 0 : 2;

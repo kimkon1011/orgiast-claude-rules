@@ -42,3 +42,9 @@ test('合格はexit 0', () => {
 test('根拠マーカー付きの否定は通過', () => {
   assert.equal(judge('連絡手段はありません。\n確かめた先: Beeper全チャット一覧').verdict, 'pass');
 });
+
+test('送信前チェック(pre-send-reply-check)に組み込み済み', () => {
+  const src = fs.readFileSync(new URL('./pre-send-reply-check.mjs', import.meta.url), 'utf8');
+  assert.match(src, /unverified-claim-check\.mjs/);
+  assert.match(src, /UNVERIFIED_CLAIM/);
+});

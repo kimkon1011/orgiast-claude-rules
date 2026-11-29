@@ -44,6 +44,74 @@ test('close selects guarded Stop-Process or WM_CLOSE, no process tree kill',()=>
   closeDialog({...dialog,kind:'openwith.exe'},spawn);closeDialog({...proc(4,1,-1),kind:'title:Runtime Error',handle:'42'},spawn);
   assert.match(scripts[0],/PID reused/);assert.match(scripts[0],/Stop-Process -InputObject/);assert.match(scripts[1],/PostMessage\(\$h,0x0010/);assert.doesNotMatch(scripts[1],/Stop-Process/);
 });
+test('guard falls back to CIM CreationDate when StartTime is null, includes PID unverifiable path',()=>{
+  const scripts=[];const spawn=(exe,args,opts)=>{scripts.push(Buffer.from(args.at(-1),'base64').toString('utf16le'));return {status:0,stdout:''};};
+  closeDialog({...dialog,kind:'openwith.exe'},spawn);
+  assert.match(scripts[0],/Get-CimInstance Win32_Process/);
+  assert.match(scripts[0],/PID reused/);
+  assert.match(scripts[0],/PID unverifiable/);
+});
+test('system process guard includes csrss/wininit/smss check in the script',()=>{
+  const scripts=[];const spawn=(exe,args,opts)=>{scripts.push(Buffer.from(args.at(-1),'base64').toString('utf16le'));return {status:0,stdout:''};};
+  closeDialog({...dialog,pid:4,name:'csrss.exe',kind:'openwith.exe'},spawn);
+  assert.match(scripts[0],/SYSTEM_PROCESS/);
+  assert.match(scripts[0],/@\('csrss','wininit','smss'\)/);
+  // SYSTEM_PROCESS comes before Stop-Process in the guard, so Stop-Process
+  // is still in the script but in real execution PowerShell would throw first.
+  assert.match(scripts[0],/Stop-Process/);
+});
+test('close errors logged once per identity per error; still-open markers once per day', async t => {
+  const home = fixture(t), history = new ProcessHistory(), context = { home, history, patterns: [] };
+  let closes = 0;
+  const io = {
+    now: () => now,
+    snapshot: () => ({ processes: [{ ...dialog, creationDate: new Date(now).toISOString() }], windows: [] }),
+    runningTasks: () => [],
+    close: () => { closes++; throw new Error('blocked'); },
+    notify: () => {},
+    label: () => 'PC-test',
+  };
+  // Tick 1: fresh dialog + 1 close error
+  const r1 = await tick(context, io);
+  assert.equal(r1.errors.length, 1);
+  assert.equal(r1.errors[0].error, 'blocked');
+  assert.equal(closes, 1);
+  // Tick 2: same dialog, same error deduped; still-open logged once
+  await tick(context, io);
+  assert.equal(closes, 2);
+  // Tick 3: both deduped → no closeErrors line
+  await tick(context, io);
+  assert.equal(closes, 3);
+  const logFile = path.join(home, '.claude/logs/stuck-dialog', `${localDate(new Date(now))}.jsonl`);
+  const closeErrorLines = fs.readFileSync(logFile, 'utf8').trim().split('\n')
+    .filter(l => JSON.parse(l).closeErrors);
+  assert.equal(closeErrorLines.length, 2);
+  const blockedLines = closeErrorLines.filter(l => JSON.parse(l).closeErrors.some(e => e.error === 'blocked'));
+  assert.equal(blockedLines.length, 1);
+  const stillOpenLines = closeErrorLines.filter(l => JSON.parse(l).closeErrors.some(e => e.stillOpen));
+  assert.equal(stillOpenLines.length, 1);
+});
+test('system process error prevents retry; close not attempted again', async t => {
+  const home = fixture(t), history = new ProcessHistory(), context = { home, history, patterns: [] };
+  let closes = 0;
+  const io = {
+    now: () => now,
+    snapshot: () => ({ processes: [{ ...dialog, creationDate: new Date(now).toISOString() }], windows: [] }),
+    runningTasks: () => [],
+    close: () => { closes++; throw new Error('SYSTEM_PROCESS'); },
+    notify: () => {},
+    label: () => 'PC-test',
+  };
+  // Tick 1: close throws SYSTEM_PROCESS → added to closeFailed
+  await tick(context, io);
+  assert.equal(closes, 1);
+  // Tick 2: dialog skipped (in closeFailed)
+  await tick(context, io);
+  assert.equal(closes, 1); // close not called again
+  // Tick 3: still skipped
+  await tick(context, io);
+  assert.equal(closes, 1);
+});
 test('loop heartbeats on capture failure and releases lock, bounded mock time',async t=>{
   const home=fixture(t);let time=now,released=false,hb=[];
   await main(['loop','--seconds','4','--interval','2'],{home,platform:'win32',now:()=>time,acquireLock:()=>({acquired:true}),releaseLock:()=>released=true,sleep:async ms=>{time+=ms;},snapshot:()=>{throw new Error('CIM unavailable');},heartbeat:async (r,opts)=>{hb.push(r);assert.equal(opts.localOnly,true);}});

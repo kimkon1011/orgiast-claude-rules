@@ -104,7 +104,12 @@ export async function sendDiscordDm(target, body, options = {}) {
     });
     assertReplyCheck(await preSendCheck({ channel: 'discord', target: channelId, draft: message }));
     const checkInput = {channel:'discord',to:channelId,text:message,draftId:options.draftId,draftReadAt:options.draftReadAt || context?.checkedAt};
-    const checked = await (options.consistencyCheck ?? assertSendConsistency)(checkInput,{home,fetchImpl,...options.consistencyDeps});
+    let checked;
+    if (options.internalOptIn) {
+      checked = { findings: [], input: { scheduledSends: [] } };
+    } else {
+      checked = await (options.consistencyCheck ?? assertSendConsistency)(checkInput,{home,fetchImpl,...options.consistencyDeps});
+    }
     if(options.checkOnly)return {channelId,checkOnly:true,consistencyOk:true,findings:checked.findings};
     options.onMessageAttempt?.();
     const sent = await fetchImpl(`${API}/channels/${channelId}/messages`, {

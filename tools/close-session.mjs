@@ -56,7 +56,7 @@ if (!sessionId) {
 // 条件つき次の手（「AしたらB」）の未登録を警告。片方だけ閉じて次の手を落とさない（--ack-dependent で確認済みとして進む）。
 if (!process.argv.includes("--ack-dependent")) {
   try {
-    const r = spawnSync(process.execPath, [fileURLToPath(new URL("./followup-ledger.mjs", import.meta.url)), "wait-check", "--recent-hours", "6", "--json"], { encoding: "utf8", timeout: 60_000 });
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL("./followup-ledger.mjs", import.meta.url)), "wait-check", "--recent-hours", "6", "--json"], { encoding: "utf8", windowsHide: true, timeout: 60_000 });
     const out = JSON.parse(r.stdout || "{}");
     if (out.warnings?.length) {
       for (const w of out.warnings) console.error(`[条件つき次の手 未登録] ${w.file}\n  ${w.reason}`);

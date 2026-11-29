@@ -93,14 +93,16 @@ ConvertTo-Json -InputObject @($result) -Depth 3 -Compress
   let res = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', script], {
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
-    timeout: 300000
+    timeout: 300000,
+windowsHide: true
   });
 
   if (res.error || res.status !== 0) {
     res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
       encoding: 'utf8',
       maxBuffer: 256 * 1024 * 1024,
-      timeout: 300000
+      timeout: 300000,
+windowsHide: true
     });
     if (res.error || res.status !== 0) {
       throw new Error(`Failed to collect events: ${res.stderr || res.error}`);
@@ -284,7 +286,8 @@ export function readTaskState({ taskStateJson }) {
   if (process.platform !== 'win32') return 'Unknown';
 
   const res = spawnSync('schtasks', ['/Query', '/TN', 'OrgiastGroboDirectExecAudit', '/FO', 'CSV', '/V'], {
-    encoding: 'utf8'
+    encoding: 'utf8',
+windowsHide: true
   });
 
   if (res.status !== 0) return 'Missing';

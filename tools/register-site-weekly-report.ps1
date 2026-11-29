@@ -19,8 +19,9 @@ $weeklyAction = New-HiddenScheduledTaskAction -Execute $node -ChildArgument @($s
 $weeklyTrigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Wednesday -At 10:30am
 # StartBoundary を「次に来る該当曜日・時刻（必ず現在より未来）」に調整
 $now = Get-Date
-$nextWednesday = $now
-while ($nextWednesday.DayOfWeek -ne 'Wednesday' -or $nextWednesday.TimeOfDay -lt (Get-Date '10:30:00').TimeOfDay) {
+$nextWednesday = $now.Date.AddHours(10).AddMinutes(30)
+# 必ず未来の水曜日になるよう調整
+while ($nextWednesday.DayOfWeek -ne [DayOfWeek]::Wednesday -or $nextWednesday -le $now) {
   $nextWednesday = $nextWednesday.AddDays(1)
 }
 $weeklyTrigger.StartBoundary = $nextWednesday.ToString('yyyy-MM-ddTHH:mm:ss')

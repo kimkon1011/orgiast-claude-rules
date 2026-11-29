@@ -1906,12 +1906,14 @@ test('cheap-first: 全 backend 冷却中は起動せず Codex に回る（keepAt
   // 2026-11-29 実測: cheap-first が冷却中 backend を keepAtLeastOne で復活させて
   // 120秒×2件を浪費。keepAtLeastOne=false の導入により、全冷却中は諦めて Codex に回す。
   const mockResults = [
+    // cheap-first: openrouter-code 失敗（冷却中ではないが mock が必要）
+    { status: 1, output: '', stderr: 'cheap-first error' },
     // Codex（SOL）試行1回目
     { status: 1, output: '', stderr: 'error 1' },
-    // Codex（SOL）試行2回目（昇格後も失敗→fallback）
+    // Codex（SOL）試行2回目（昇格→ASTRA）
     { status: 1, output: '', stderr: 'error 2' },
-    // fallback: cheap-code:deepseek 成功
-    { status: 0, output: 'fallback done', stderr: '' },
+    // Codex（ASTRA）昇格後も成功
+    { status: 0, output: 'codex done', stderr: '' },
   ];
   const home = workDir();
   const claude = path.join(home, '.claude');
@@ -1935,8 +1937,9 @@ test('cheap-first: 全 backend 冷却中は起動せず Codex に回る（keepAt
   // cheap-first で冷却中 backend を起動していないこと（keepAtLeastOne=false）
   assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:deepseek/);
   assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:glm/);
-  // fallback 経路での起動はある（Codex が全滅した後のフォールバック）
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
+  // cheap-first は冷却中でない openrouter-code を起動した（冷却リスト以外は通常通り）
+  assert.match(result.stdout, /cheap-first: openrouter-code/);
+  // Codex が実行された
   assert.match(result.stdout, /executor=codex/, `stdout: ${result.stdout}`);
 });
 

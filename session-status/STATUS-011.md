@@ -1,4 +1,4 @@
-# session-status  PC=011  host=011NEXT  updated 2026-11-29 10:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-11-29 11:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 105
@@ -28,7 +28,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 11/29 10:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 11/29 11:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-route-1128・完了・最終更新 11/28 22:32、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
@@ -79,7 +79,7 @@
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 11/29 07:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-link-audit-1126・完了・監査・修正・書き出し完了、13:00 毎時本番で動作確認済み・期限2026-11-26 当日・次:なし（毎時ジョブが send-commitments を追跡し stuck-export を毎時更新）
-- 011・営業 次回連絡日・金さん待ち・最終更新 11/29 10:01、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・営業 次回連絡日・金さん待ち・最終更新 11/29 11:01、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-1128a・完了・無人定時起動。X-0100 は 11/27 に完了済みと確認、next-session 16番を完了確認に更新・期限2026-12-04・次:なし（1563記事への段落追加は kim-inbox ki-20261127101422-bd0c で承認待ち）
 - 011・session-1129-auto・完了・無人起動で選べる目的が残っていなかった。X-0103 は 11/29 05:07 に判定済み（gb-reports/x0103-cache-routing/RESULT.md、見送り）。Gemini 402 は入金（支払い）が要るので kim 判断。handoff-audit の古い項目は再発が続いていて無人では選ばない（memory の判断どおり）。X-0・期限なし・次:対話セッションで next-session.md の1番（X-0103）を消す
@@ -107,4 +107,4 @@
 - 011・_handoff-r28-1127・停止・最終更新 11/27 09:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・_handoff-r28-1127-in・停止・最終更新 11/27 09:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・大阪事務所LINEに届く学会郵送物の写真を学会アプリの獲得進行へ自動取込・金さん待ち・学会DB（Supabase project `sdsuucphkzklznlnqhnn`）に migration `0007_postal.sql` が未適用で、`postal_items` / `postal_ingest_state` が 404。適用に必要な DDL 経路が3つとも塞がっている（Management API は org 未加入で 403・期限なし（招待が下り次第着手）・次:招待が通ったら `D:\repos\aujust-gakkai-automation` で `supabase db push` して 0007 を適用 → 表の作成を read-back で確認 → 11/11 に届いた郵送物2件を取り込んで検証。migration 適用は本番反映なので承認後に実行する。決めてほしいこと: https://supabase
-- 011・山田さん作業AI化: STATUS・停止（000の返信待ち）・週次レポート自動化は完了・検証済み。Reブース移行のステップ3〜5は、rebooth-site のソースが000ローカルにしか無いため止まっている（fleet-mail mail-1795739876889-7adcc01d で000へGitHub化を依頼済み、000は11/26 15:34以降応答なし）。・期限11/29 09:40（000の返信確認）／週次レポート初回 12/2(水) 10:30 JST・次:000が seisaku-team-org/rebooth-site を作ったら、移行雛形（feat/full-site-migration）を Codex に委譲する（指示書 codex-briefs\run-011-rebooth-prep.md のステップ3〜5。土台は000の rebooth-site、cr568/rebooth-lp は使わない）。
+- 011・山田さん作業AI化: STATUS・停止（Codex 再開待ち＋000 オフライン）・(1) 11/27 14:01 に週次レポートが同じ週（11/16〜11/22）で二重投稿された（message 1575738295550476309）。原因はタスクの StartBoundary=11/27 10:30 を過ぎてから登録し StartWhenAvailable=True で追い実行されたこと＋週単位の重複ガードが無いこと。修正指示 cod・期限12/1 18:00（二重投稿ガードの着地。12/2 10:30 の初回定期実行の前に20%以上の余裕）・次:11/29 14:49 以降に `node C:\Users\kimko\.claude\nightly-repo\tools\codex-do.mjs --prompt-file "C:\Users\kimko\gb-reports\山田さん作業AI化\codex-briefs\fix-weekly-dup-20261129.md" --cwd C:\Us

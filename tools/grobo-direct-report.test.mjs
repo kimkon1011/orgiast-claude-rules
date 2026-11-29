@@ -8,6 +8,13 @@ test('targetDateJst returns previous JST date', () => {
   assert.strictEqual(result, '2026-11-29');
 });
 
+test('targetDateJst boundary conditions around 07:30 JST', () => {
+  assert.strictEqual(targetDateJst(Date.parse('2026-11-29T22:30:00Z')), '2026-11-29');
+  assert.strictEqual(targetDateJst(Date.parse('2026-11-30T00:00:00Z')), '2026-11-29');
+  assert.strictEqual(targetDateJst(Date.parse('2026-11-30T14:59:00Z')), '2026-11-29');
+  assert.strictEqual(targetDateJst(Date.parse('2026-11-30T15:00:00Z')), '2026-11-30');
+});
+
 test('expectedHosts collects and normalizes hosts', () => {
   const config = {
     accounts: {

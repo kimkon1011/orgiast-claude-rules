@@ -34,9 +34,13 @@ test('resident refusal requires running evidence; numeric codes are not confused
 
 test('real cadence wins over log expectation, and genuine missed execution remains visible', async t => {
   const { options } = fixture(t);
+  // 正常範囲内（前回90分前、周期120分、次回30分後）→ 警告しない
   const task = { taskName: 'OrgiastLoginHealth', status: 0, state: 'Ready', cycleMinutes: 120, t: new Date(now - 90 * 60000).toISOString(), nextRunTime: new Date(now + 30 * 60000).toISOString() };
   assert.equal((await scan({ ...options, taskQuery: () => [task] })).rows.length, 0);
+  // 本当の停止: 最終実行が5時間前、周期120分、次回30分後（2016-08-10以前の挙動と同じ）
+  // windowMinutes が無い（24時間タスク）なら、次回が未来でも警告する。
   task.t = new Date(now - 5 * 3600000).toISOString();
+  task.nextRunTime = new Date(now + 30 * 60000).toISOString();
   assert.ok((await scan({ ...options, taskQuery: () => [task] })).rows.some(r => r.kind === 'task_missed'));
 });
 

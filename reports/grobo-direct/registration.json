@@ -1,0 +1,14 @@
+{
+  "updatedAt": "2026-11-29T18:40:00Z",
+  "hosts": {
+    "014": {
+      "registered": true,
+      "checkedAtJst": "2026-11-30T03:16:25+09:00",
+      "taskState": "Ready",
+      "heartbeatOk": true,
+      "uploadOk": false,
+      "yesterdayViolations": 0,
+      "note": "登録・毎時実行・ローカル記録は正常（タスク手動起動 LastTaskResult=0）。Drive への上げは channel gws HTTP 403。原因は memoryserve /api/gws の Drive 許可リストが読み取りと multipart 新規作成だけで、フォルダ作成 POST /drive/v3/files と既存ファイル上書き PATCH uploadType=media を拒否するため（同じ経路の files.list は 200）。PC 側ではなくサーバー側で全PC共通。claude-pace・knowledge-upstream も同じ 403。"
+    }
+  }
+}

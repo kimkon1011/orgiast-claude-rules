@@ -40,5 +40,6 @@
   { "log": "-NoProfile.log", "label": "一時ログ", "ignore": true },
   { "log": "delete-soulsync-task.log", "label": "削除作業ログ", "ignore": true },
   { "log": "disable-stale-task.log", "label": "無効化作業ログ", "ignore": true },
-  { "log": "hidden-probe.log", "label": "診断ログ", "ignore": true }
+  { "log": "hidden-probe.log", "label": "診断ログ", "ignore": true },
+  { "task": "OrgiastStalledSessionSweep", "ignore": true, "label": "停滞セッションスイープ（常時無効が正常）" }
 ]

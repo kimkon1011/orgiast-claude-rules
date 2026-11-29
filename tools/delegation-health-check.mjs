@@ -165,12 +165,16 @@ export function readCodexUsedPercent(options = {}) {
 //  実際には 107〜311 秒で終わっている deepseek を毎晩起票していた。捨てた秒数は
 //  fallback_chain_timeout 側の症状)。chain があるときは timeout した試行を除いた各試行で、
 //  chain が無い旧形式の行は行そのもので判定する。戻り値は モデル名 → 件数。
+// 2026-11-29: outcome==='ok' の成功試行と timedOut===true の試行も除外する。
+//  成功(outcome:'ok')の out は最終メッセージのトークン数で作業量を示さないため、低成果に
+//  数えてはならない。タイムアウト(timedOut:true)は fallback_chain_timeout 側の担当であり、
+//  ここで二重に数えると timeout バックエンド宛ての低成果が誤起票される。
 export function lowYieldBackends(rows = []) {
   const counts = new Map();
   for (const row of rows) {
     if (row?.provider !== 'fallback') continue;
     const attempts = Array.isArray(row.chain) && row.chain.length
-      ? row.chain.filter((a) => a && a.outcome !== 'timeout')
+      ? row.chain.filter((a) => a && a.outcome !== 'timeout' && a.outcome !== 'ok' && !a.timedOut)
       : [row];
     for (const attempt of attempts) {
       if (!(Number(attempt.secs) > 900 && Number(attempt.out) < 300)) continue;

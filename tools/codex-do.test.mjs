@@ -1902,6 +1902,45 @@ test('cheap-first: implement 既定 → fallback 全滅 → Codex が呼ばれ�
   assert.match(result.stdout, /executor=codex/);
 });
 
+test('cheap-first: 全 backend 冷却中は起動せず Codex に回る（keepAtLeastOne=false）', () => {
+  // 2026-11-29 実測: cheap-first が冷却中 backend を keepAtLeastOne で復活させて
+  // 120秒×2件を浪費。keepAtLeastOne=false の導入により、全冷却中は諦めて Codex に回す。
+  const mockResults = [
+    // cheap-first: openrouter-code 失敗（冷却中ではないが mock が必要）
+    { status: 1, output: '', stderr: 'cheap-first error' },
+    // Codex（SOL）試行1回目
+    { status: 1, output: '', stderr: 'error 1' },
+    // Codex（SOL）試行2回目（昇格→ASTRA）
+    { status: 1, output: '', stderr: 'error 2' },
+    // Codex（ASTRA）昇格後も成功
+    { status: 0, output: 'codex done', stderr: '' },
+  ];
+  const home = workDir();
+  const claude = path.join(home, '.claude');
+  fs.mkdirSync(claude, { recursive: true });
+  fs.writeFileSync(path.join(claude, 'openrouter.env'), 'OPENROUTER_API_KEY=sk-test\n', 'utf8');
+  // 両方の cheap-first 候補を冷却状態にする
+  fs.writeFileSync(path.join(claude, 'fallback-backend-history.jsonl'), [
+    JSON.stringify({ t: Date.now(), backend: 'cheap-code:deepseek', outcome: 'timeout' }),
+    JSON.stringify({ t: Date.now(), backend: 'cheap-code:glm', outcome: 'timeout' }),
+  ].join('\n') + '\n', 'utf8');
+  const result = run(['--force-native', '--cwd', home, '実装して'], {
+    home,
+    env: {
+      CODEX_DO_CHEAP_FIRST: '1',
+      CODEX_DO_SKIP_CURSOR_AGENT: '1',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults),
+      GEMINI_API_KEY: '',
+      OPENROUTER_API_KEY: 'sk-test',
+    },
+  });
+  // cheap-first で冷却中 backend を起動していないこと（keepAtLeastOne=false）
+  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:deepseek/);
+  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:glm/);
+  // Codex が実行された（冷却中 backend に浪費せずに本来のコード実行者へ回った証拠）
+  assert.match(result.stdout, /executor=codex/, `stdout: ${result.stdout}`);
+});
+
 test('cheap-first: lane:codex 記載 → Codex が先に呼ばれる（cheap-first 無効）', () => {
   // 指示に lane: codex が書いてあるので cheap-first は無効
   // Codex SOL → Codex ASTRA → fallback 連鎖まで mock を用意する

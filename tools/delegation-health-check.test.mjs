@@ -1436,7 +1436,7 @@ test('低成果は実際に秒数を使ったバックエンドへ帰属する�
 
 test('低成果の帰属先は実際に長時間だったバックエンドになる', () => {
   const slow = (secs) => ({ provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash', secs, out: 5,
-    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', secs, out: 5, outcome: 'ok' }] }); // 過去ログの旧名を保持して履歴集計を検証。
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', secs, out: 5, outcome: 'no_changes' }] }); // 過去ログの旧名を保持して履歴集計を検証。
   const counts = lowYieldBackends([slow(1200), slow(1300), { provider: 'codex', model: 'gpt-5', secs: 5000, out: 0 }]);
   assert.equal(counts.get('deepseek-v4-flash'), 2); // 過去ログの旧名を保持して履歴集計を検証。
   assert.equal(counts.size, 1);
@@ -1592,8 +1592,33 @@ test('policy 停滞の起票境界は #1436 のマージ時刻で、その前後
 
 test('新名 Flash も過去ログと同様に低成果バックエンドとして集計する', () => {
   const counts = lowYieldBackends([{ provider: 'fallback', model: 'cheap-code:deepseek/deepseek-flash',
-    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-flash', secs: 1000, out: 5, outcome: 'ok' }] }]);
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-flash', secs: 1000, out: 5, outcome: 'no_changes' }] }]);
   assert.equal(counts.get('deepseek-flash'), 1);
+});
+
+test('低成果に outcome:ok の成功試行を数えない（実例1: chain outcome:ok, secs:1058, out:175）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 175, secs: 1058, outcome: 'ok', status: 0, timedOut: false }],
+  }]);
+  assert.equal(counts.size, 0, '成功試行を低成果に数えてはいけない');
+});
+
+test('低成果に timedOut:true のタイムアウト試行を数えない（実例2: chain timedOut, secs:1500, out:0）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 0, secs: 1500, status: 124, timedOut: true, outcome: 'blocked' }],
+  }]);
+  assert.equal(counts.size, 0, 'タイムアウト試行を低成果に数えてはいけない');
+});
+
+test('低成果に outcome:no_changes の長時間無成果試行は数え続ける（実例3: chain secs:1200, out:100）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 100, secs: 1200, outcome: 'no_changes', status: 0, timedOut: false }],
+  }]);
+  assert.equal(counts.get('deepseek-v4-flash'), 1, 'no_changes は低成果として数えるべき');
+  assert.equal(counts.size, 1);
 });
 
 const CODEX_DO_SKIPPED_WITH_TAIL = (min, code, stderrTail) => ({ ...CODEX_DO_SKIPPED(min, code), stderrTail });

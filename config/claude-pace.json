@@ -3,7 +3,7 @@
   "targetLanding": 90,
   "hardStop": 97,
   "fiveHourSafety": 85,
-  "tolerancePt": 5,
+  "tolerancePt": 10,
   "earlyWindowToleranceBoost": true,
   "finalPushHours": 6,
   "sweepLeadMinutes": 90,

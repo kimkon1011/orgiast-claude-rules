@@ -13,12 +13,13 @@ const requestFor = () => ({ url: 'https://example.invalid', init: {} });
 
 test('フォールバック候補は指定された順序である', () => {
   const providers = FALLBACK_CHAIN.map(({ provider }) => provider);
-  assert.deepEqual(providers, ['groq', 'glm', 'cerebras', 'genspark', 'openrouter', 'deepseek', 'gemini', 'grok', 'kimi']);
+  assert.deepEqual(providers, ['groq', 'glm', 'cerebras', 'genspark', 'openrouter', 'deepseek', 'gemini', 'grok', 'kimi', 'pollinations']);
   assert.ok(providers.indexOf('genspark') < providers.indexOf('openrouter'), 'Genspark Pro の前払いクレジットは従量課金より先に使う');
   assert.equal(providers[1], 'glm', '無料のGroqの次に定額のGLMを試す');
   assert.equal(providers[2], 'cerebras', '定額のCerebrasは従量プロバイダより先に試す');
   assert.ok(providers.indexOf('grok') < providers.indexOf('kimi'));
   assert.ok(providers.indexOf('openrouter') < providers.indexOf('deepseek'), '自動チャージ可能なgatewayを直叩きより先にする');
+  assert.equal(providers.at(-1), 'pollinations', '匿名無料枠は有鍵候補が全滅した時だけ使う');
   assert.ok(providers.indexOf('deepseek') < providers.indexOf('gemini'));
 });
 

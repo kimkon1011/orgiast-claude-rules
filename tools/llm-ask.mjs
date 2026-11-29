@@ -21,6 +21,8 @@ const PROVIDERS = {
   grok: { base: 'https://api.x.ai/v1/chat/completions', keyEnv: 'XAI_API_KEY', keyFile: 'xai.env', model: 'grok-3' },
   kimi: gatewayConfig('kimi'),
   mistral: gatewayConfig('mistral'),
+  // 認証配備が全候補で欠落した時だけ使う匿名無料枠。FALLBACK_CHAIN の末尾に固定する。
+  pollinations: { base: 'https://text.pollinations.ai/openai', keyEnv: '', keyFile: '', model: 'openai-fast', anonymous: true },
   // OpenRouter 経由の Claude モデル（直接の Claude API ではなく OpenRouter の proxy）。
   // Haiku/Sonnet/Opus の実測ベンチマーク用。--model で `anthropic/claude-sonnet-5` 等を指定。
   claude: { base: 'https://openrouter.ai/api/v1/chat/completions', keyEnv: 'OPENROUTER_API_KEY', keyFile: 'openrouter.env', model: 'anthropic/claude-haiku-5.5', extraHeaders: { 'HTTP-Referer': 'https://orgiast.jp', 'X-Title': 'orgiast' } },
@@ -32,7 +34,7 @@ const args = process.argv.slice(2);
 function opt(name, def) { const i = args.indexOf(name); return (i >= 0 && args[i + 1]) ? args[i + 1] : def; }
 const provider = (opt('--provider', '') || '').toLowerCase();
 const selected = PROVIDERS[provider];
-if (!selected) { console.error('使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral> "指示" [--model X] [--system S] [--max N] [--category <classification|extraction|summarize|jp_reply|code|transcript>] [--prompt-file PATH] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]'); process.exit(2); }
+if (!selected) { console.error('使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral|pollinations> "指示" [--model X] [--system S] [--max N] [--category <classification|extraction|summarize|jp_reply|code|transcript>] [--prompt-file PATH] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]'); process.exit(2); }
 const model = opt('--model', selected.model);
 // claude-fable-5 系は別課金枠のため組織ルールで全用途禁止。
 if (/fable/i.test(model)) { console.error('fable を含むモデルは組織ルールにより使用できません'); process.exit(2); }
@@ -69,6 +71,7 @@ if (!allowedForCategory({ provider, model }, category)) {
 function loadKey(name) {
   const P = PROVIDERS[name];
   if (!P) return '';
+  if (P.anonymous) return 'anonymous';
   if (process.env[P.keyEnv]) return process.env[P.keyEnv];
   const files = [path.join(home, '.claude', P.keyFile)];
   if (name === 'gemini') files.unshift(path.join(home, '.gemini', '.env'));
@@ -137,7 +140,12 @@ try {
       const payload = { model: candidate.model || P.model, messages, max_tokens: candidate.provider === 'gemini' ? Math.max(maxTok, GEMINI_MIN_MAX_TOKENS) : maxTok, stream: false };
       Object.assign(payload, gatewayParams(payload.model));
       if (P.special === 'kimi') Object.assign(payload, { reasoning_effort: 'none', temperature: 0.6 });
-      return { url: P.base, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(P.extraHeaders || {}) }, body: JSON.stringify(payload) } };
+      return { url: P.base, init: { method: 'POST', headers: { ...(!P.anonymous ? { Authorization: `Bearer ${key}` } : {}), 'Content-Type': 'application/json', ...(P.extraHeaders || {}) }, body: JSON.stringify(payload) } };
+    },
+    validateResponse(json) {
+      return typeof json?.choices?.[0]?.message?.content === 'string' && json.choices[0].message.content.trim()
+        ? true
+        : '本文が空またはOpenAI互換JSONではありません';
     },
     async onAttempt(info) {
       if (args.includes('--no-persist') && !usageFile) return;

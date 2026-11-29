@@ -8,6 +8,24 @@ import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OPENROUTER_GEMINI_MODEL } from './llm-ask.mjs';
 
+test('all API keys missing falls through to anonymous Pollinations without an Authorization header', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-anonymous-fallback-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => {
+    if (!url.includes('text.pollinations.ai/openai')) throw new Error('keyless providers must not make requests');
+    if (new Headers(init.headers).has('authorization')) throw new Error('anonymous fallback must not send Authorization');
+    const body = JSON.parse(init.body);
+    console.error('REQUEST ' + new URL(url).hostname + ' ' + body.model);
+    return Response.json({ choices: [{ message: { content: 'LANE_OK' } }], usage: {} });
+  };`);
+  const emptyKeys = Object.fromEntries(['OPENROUTER_API_KEY', 'GROQ_API_KEY', 'ZAI_API_KEY', 'CEREBRAS_API_KEY', 'GSK_PROXY_KEY', 'GEMINI_API_KEY', 'DEEPSEEK_API_KEY', 'XAI_API_KEY', 'MOONSHOT_API_KEY', 'MISTRAL_API_KEY'].map(key => [key, '']));
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-persist', '確認'], { env: { ...process.env, ...emptyKeys, ORGIAST_HOME: dir } });
+  assert.equal(stdout.trim(), 'LANE_OK');
+  assert.match(stderr, /REQUEST text\.pollinations\.ai openai-fast/);
+  assert.match(stderr, /\[pollinations:openai-fast\]/);
+});
+
 const execute = promisify(execFile);
 test('LLM CLI reads a long UTF-8 prompt file verbatim without interpreting its contents as arguments', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-file-test-'));

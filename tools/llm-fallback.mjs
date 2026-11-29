@@ -22,11 +22,13 @@ export const FALLBACK_CHAIN = Object.freeze([
   { provider: 'gemini', model: 'gemini-3.6-flash' },
   { provider: 'grok', model: 'grok-3' },
   { provider: 'kimi', model: 'kimi-k3' },
+  // 鍵配備が全滅した席でもレーンを止めない最終候補。匿名無料枠は45秒/IPのため末尾だけで使う。
+  { provider: 'pollinations', model: 'openai-fast' },
 ]);
 
 export const COST_PER_MILLION = Object.freeze({
   groq: [0.15, 0.60], openrouter: [0.59, 0.79], gemini: [0.75, 3.75], deepseek: [0.27, 1.10],
-  grok: [3, 15], kimi: [3, 15], mistral: [2, 6], cerebras: [0, 0], codex: [0, 0],
+  grok: [3, 15], kimi: [3, 15], mistral: [2, 6], cerebras: [0, 0], pollinations: [0, 0], codex: [0, 0],
 });
 
 // Snapshot: https://openrouter.ai/api/v1/models (2026-10-28), USD / million tokens.
@@ -68,7 +70,7 @@ export function executorCostUsd(row) {
 
 export const KNOWN_CHEAP_PROVIDERS = Object.freeze([
   'groq', 'glm', 'cerebras', 'deepseek', 'openrouter', 'gemini', 'gemini-cli',
-  'grok', 'kimi', 'mistral', 'ollama', 'codex', 'qwen-code', 'genspark',
+  'grok', 'kimi', 'mistral', 'pollinations', 'ollama', 'codex', 'qwen-code', 'genspark',
 ]);
 
 const ROUTING_TABLE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'routing-table.json');

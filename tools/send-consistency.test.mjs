@@ -71,6 +71,16 @@ test('discord: 宛名が同じでも同話題なら過去との矛盾をCONTRADI
  const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'佐藤さん、センコー様の打合せは15:00です'}]});
  assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
 });
+test('discord: 汎用カタカナ語（スタッフ）だけ重複する別件の過去DMはCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の件です。当日スタッフ費は60,000円です',threadMessages:[{side:'self',text:'佐藤さん、新通様の件です。相場は1台＋スタッフで1日約10万円です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('discord: サービス名（アイミツ）だけ重複する別案件の過去DMはCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、アイミツのセンコー様は12/4です',threadMessages:[{side:'self',text:'佐藤さん、アイミツの東京冷機様は12/3です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
 test('topicAnchors: 冒頭の宛名を除外し途中の○○様はアンカーにする',()=>{
  const s=topicAnchors('佐藤さん、センコー様の件');
  assert.ok(!s.has('佐藤'));

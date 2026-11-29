@@ -17,6 +17,13 @@ $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" 
 
 $weeklyAction = New-HiddenScheduledTaskAction -Execute $node -ChildArgument @($script) -WorkingDirectory $repo
 $weeklyTrigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Wednesday -At 10:30am
+# StartBoundary を「次に来る該当曜日・時刻（必ず現在より未来）」に調整
+$now = Get-Date
+$nextWednesday = $now
+while ($nextWednesday.DayOfWeek -ne 'Wednesday' -or $nextWednesday.TimeOfDay -lt (Get-Date '10:30:00').TimeOfDay) {
+  $nextWednesday = $nextWednesday.AddDays(1)
+}
+$weeklyTrigger.StartBoundary = $nextWednesday.ToString('yyyy-MM-ddTHH:mm:ss')
 Register-ScheduledTask -TaskName 'OrgiastSiteWeeklyReport' -Action $weeklyAction -Trigger $weeklyTrigger -Settings $settings -Principal $principal -Description 'Corporate site weekly GA4+inquiry report to Discord (Wed 10:30)' -Force | Out-Null
 
 $unansweredAction = New-HiddenScheduledTaskAction -Execute $node -ChildArgument @($script, '--check-unanswered') -WorkingDirectory $repo

@@ -75,12 +75,26 @@ export function findShrinkGuardFiles(instruction, { cwd, home = os.homedir(), ex
   });
 }
 
-const lineCount = (buffer) => buffer.length === 0 ? 0 : buffer.toString('utf8').split(/\r?\n/).length;
+// 指示書が巨大ファイル（バックアップ zip 等）のパスに触れていると、ここで丸ごと読んで
+// toString した瞬間に ERR_STRING_TOO_LONG で codex-do ごと落ちる。shrink guard が守りたいのは
+// ソース・設定が縮むことなので、閾値を超えたファイルはスナップショットの対象外にする。
+const SHRINK_GUARD_MAX_BYTES = 8 * 1024 * 1024;
+
+const lineCount = (buffer) => {
+  if (buffer.length === 0) return 0;
+  if (buffer.length > SHRINK_GUARD_MAX_BYTES) return -1;
+  return buffer.toString('utf8').split(/\r?\n/).length;
+};
 
 export function snapshotShrinkGuardFiles(instruction, options = {}) {
-  return findShrinkGuardFiles(instruction, options).map((file) => {
-    const content = fs.readFileSync(file);
-    return { file, content, bytes: content.length, lines: lineCount(content) };
+  const { statImpl = fs.statSync, readFileImpl = fs.readFileSync } = options;
+  return findShrinkGuardFiles(instruction, options).flatMap((file) => {
+    let size;
+    try { size = statImpl(file).size; } catch { return []; }
+    if (size > SHRINK_GUARD_MAX_BYTES) return [];
+    let content;
+    try { content = readFileImpl(file); } catch { return []; }
+    return [{ file, content, bytes: content.length, lines: lineCount(content) }];
   });
 }
 

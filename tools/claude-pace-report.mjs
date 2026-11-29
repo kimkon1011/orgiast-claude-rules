@@ -258,10 +258,8 @@ export function buildReport({
     const measured = !!(stamp.jst?.startsWith(date) && latest.measurable !== false && !latest.missing && latest.status !== 'unmeasurable' && finite(latest.sevenDayPct) !== null);
     const reason = measured ? null : missing.find((m) => normalizePaceHost(String(m.host)) === nh)?.reason || latest?.missingReason || latest?.reason || '台帳に当日のスナップショットが無い';
     const entry = registration.hosts?.[host];
-    const rawHosts = [...new Set(snapshots.filter((s) => normalizePaceHost(String(s?.host)) === nh).map((s) => String(s.host)).filter(Boolean))];
     return { host, account, measured, reason, lastSnapshotAtJst: stamp.jst, lastSnapshotAtIso: stamp.iso,
-      registered: typeof entry?.registered === 'boolean' ? entry.registered : null,
-      ...(rawHosts.length ? { rawHosts } : {}) };
+      registered: typeof entry?.registered === 'boolean' ? entry.registered : null };
   });
   const unmeasured = pcs.filter((p) => !p.measured).map(({ host, reason }) => ({ host, reason }));
 

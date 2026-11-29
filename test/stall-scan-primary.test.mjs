@@ -142,6 +142,23 @@ test('expectation が無いタスクは今までどおり報告すること', as
   assert.equal(result.rows.filter(r => r.kind === 'task_missed').length, 1, 'expectation に無いタスクは task_missed が出ること');
 });
 
+test('OrgiastStalledSessionSweep が Disabled でも未実行として報告されない', async t => {
+  const { options } = fixture(t);
+  const task = { taskName: 'OrgiastStalledSessionSweep', status: 0, state: 'Disabled', t: new Date(now - 7200000).toISOString(), nextRunTime: new Date(now + 3600000).toISOString() };
+  const expectations = [{ task: 'OrgiastStalledSessionSweep', ignore: true, label: 'テスト用常時無効タスク' }];
+  const result = await scan({ ...options, expectations, taskQuery: () => [task] });
+  assert.equal(result.rows.filter(r => r.kind === 'task_missed').length, 0, 'ignore:true の Disabled タスクは task_missed が出ない');
+  assert.ok(result.observations.some(r => r.kind === 'task_skipped'), 'task_skipped 観測が記録されること');
+});
+
+test('設定に載っていない未知の Disabled タスクは従来どおり報告される', async t => {
+  const { options } = fixture(t);
+  const task = { taskName: 'OrgiastUnknownTask', status: 0, state: 'Disabled', t: new Date(now - 7200000).toISOString(), nextRunTime: new Date(now + 3600000).toISOString() };
+  const expectations = [{ task: 'OrgiastStalledSessionSweep', ignore: true, label: 'テスト用常時無効タスク' }];
+  const result = await scan({ ...options, expectations, taskQuery: () => [task] });
+  assert.equal(result.rows.filter(r => r.kind === 'task_missed').length, 1, 'expectation に無いタスクは task_missed が出ること');
+});
+
 test('cost log fallback skips a locked rotated file', () => {
   const locked = 'cost-improve-loop.locked-20261124-072001-rad11DFE.log';
   const chosen = resolveEffectiveLogPath('C:/audit', { mkdirSync() {}, readdirSync: () => [locked], appendFileSync() { throw Object.assign(new Error('locked'), { code: 'EBUSY' }); } });

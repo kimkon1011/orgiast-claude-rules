@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-11-30 01:05 JST
+# session-status  PC=018  host=018  updated 2026-11-30 02:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 70
@@ -10,7 +10,7 @@
 - 018・STATUS・完了・バックアップ失敗の修正を PR #2978 にまとめ、一時ファイル4件を除去し、自動マージを有効化した。CI 通過後に main へ入る。着地は auto-progress の永続チェック（label「バックアップ修正PRの作成」）が 2026-11-29 21:11 JST までに確認する。・期限2026-11-29 21:11 JST（永続チェックの期限）・次:PR #2978 が MERGED になったら、作業用018 で ClaudeDailyDriveBackup を手動実行し LastTaskResult=0 を読み戻す。未マージなら CI の失敗内容を見て修正を委譲する。C ドライブの 47GB zip（C:\Users\kimko\Downloads\260224_view.zip）の削除は金さんの返事
 - 018・作業用018 バックアップの Drive 到達（2026-11-29 深夜セッション）・進行中・03:40 の自動バックアップ実行を待機中。Drive サインインは kim 待ち・期限なし（毎日 03:40 に再実行されるため）・次:03:40 実行後に backup-to-drive.log を読み、staging が D へ移ったことと complete を確認する
 - 018・018 C ドライブ逼迫と ENOSPC（2026-11-29）・金さん待ち・C の空きを 40GB 以上にするには 48GB zip の削除が要り、削除は kim 承認必須（ki-20261128011329-8fd0 が 11/28 作成済み・shownCount=0 で未提示）。恒久対策の PR #2984 は衝突解消まで終わり CI 待ち。・期限なし（ただしバックアップの余裕は 5GB しかなく、再逼迫で ENOSPC 再発）・次:①承認が出たら C:\Users\kimko\Downloads\260224_view.zip を削除して `df -h /c` を読み戻す ②PR #2984 の CI 合格と auto-merge 着地を確認 ③codex-do の冷却リストが lane-doctor の実測生存を上書きする不具合を直す
-- 018・STATUS・進行中（CI 待ち）・PR #2999（claude-pace の rawHosts 削除）は実装・テスト・実データ検証まで完了し、auto-merge（SQUASH）を設定済み。GitHub の CI（test / test-posix）が実行中で、合格すれば自動で着地する。・期限なし・次:PR #2999 が MERGED になったかを `gh pr view 2999 --repo kimkon1011/orgiast-claude-rules --json state,mergedAt` で確認する。着地していれば当日分の日報で 000/004/008/011/014/015/999 が measured=true になるかを見る。BLO
+- 018・STATUS・停止・原因の特定は完了。対処（配布指示の再送）を codex-do へ委譲したが**実装レーンが全滅**（変更ファイル0件・終了コード3）。codex の復帰予定は 2026-11-30 02:13 JST、groq は 09:00 JST・期限2026-12-07（再送する directive の expiresAt に合わせる）・次:レーン復帰後に `node tools/codex-do.mjs --prompt-file C:/Users/kimko/gb-reports/cc-pace-1127/codex-resend-directive.md --cwd <worktree> --kind implement --allow-fallback` を再実行し、PR を着地させる。
 - 018・STATUS・金さん待ち・依頼1〜3（判定の修正を main へ着地・018 のタスク登録・今日分の報告を正本へ配信）と 014 への復旧依頼は完了。依頼4 の見張りも実装・テスト9件 pass・本物の GitHub での動作確認・push まで終わっているが、PR を作る `gh pr create` がこのセッションの lane-guard（ツール実行回数上限）に拒否され、委譲側・期限なし（明日 7:30 の日次報告は修正済みコードで動く。見張りが入るまでは、報告が出ないことに気付くのが遅れるリスクだけが残る）・次:kim がプロンプトに `[CLAUDE-IMPL-OK]` と書けば lane-guard が外れるので、この席で PR 作成 → CI → マージ → nightly-repo 更新 → `register-claude-pace-report-watch.ps1` で 018 に登録、まで続けて終える。手でやる場合のコマンドは REPORT.md の「
 - 018・cc-pace-1128-watch・停止・最終更新 11/28 15:38、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -21,7 +21,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 11/30 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 11/30 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-sync-1128・完了・最終更新 11/28 22:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・gakkai-kyosan-navi-followup-1128-readback・完了・学会協賛ナビのインバウンド6社の追いかけ状況を確定し、REPORT.md・DONE.txt・下書き6通を作成した・期限2026-12-01 午前中（東和薬品への返信。先方の11/5返信に23日未返信のため）・次:金さんが下書き6通を確認し、送信可否を判断する（最優先は東和薬品。12/1 月曜午前中）
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。

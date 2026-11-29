@@ -64,7 +64,10 @@ export async function scan({ home = process.env.ORGIAST_HOME || process.env.USER
       const cycle = t.cycleMinutes || (exp?.maxAgeHours ? exp.maxAgeHours*60 : null);
       const futureFirst = t.neverRun && Date.parse(t.nextRunTime) > now;
       const overdueNext = Date.parse(t.nextRunTime) > Date.UTC(2000,0,1) && now - Date.parse(t.nextRunTime) > 600000;
-      if (!futureFirst && !t.running && (t.state === 'Disabled' || overdueNext || (t.neverRun && cycle) || (cycle && now - Date.parse(t.t) > cycle * 60000 * 2))) rows.push(row('task_missed','定期タスクが未実行',`${t.taskName}: state=${t.state}, last=${t.t}, next=${t.nextRunTime}, cycle=${cycle ?? '不明'}分`,'無効化・スリープ・起動拒否','nightly-health-remediate で登録と稼働条件を確認',{expectation:exp}));
+      const nextMs = Date.parse(t.nextRunTime);
+      const nextScheduledAhead = Number.isFinite(nextMs) && nextMs > Date.UTC(2000,0,1) && nextMs > now;
+      const staleLast = Boolean(cycle) && now - Date.parse(t.t) > cycle * 60000 * 2 && !nextScheduledAhead;
+      if (!futureFirst && !t.running && (t.state === 'Disabled' || overdueNext || (t.neverRun && cycle) || staleLast)) rows.push(row('task_missed','定期タスクが未実行',`${t.taskName}: state=${t.state}, last=${t.t}, next=${t.nextRunTime}, cycle=${cycle ?? '不明'}分`,'無効化・スリープ・起動拒否','nightly-health-remediate で登録と稼働条件を確認',{expectation:exp}));
     }
   });
   for (const exp of expectations.filter(e => !e.ignore && (!e.fleetLabel || e.fleetLabel === label) && (!e.platform || e.platform === platform))) {

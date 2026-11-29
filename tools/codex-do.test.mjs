@@ -416,6 +416,17 @@ test('backendSpecificTimeoutSecs は kind=implement でも env 指定を優先�
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
   assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
   assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('openrouter-code', { CODEX_DO_OPENROUTER_CODE_TIMEOUT_SECS: '240' }, { kind: 'implement' }), 240);
+});
+
+// 2026-11-28 実測: openrouter-code 成功4件は35〜124秒、timeout 1件は固有上限が無く900秒。
+test('openrouter-code は180秒の固有上限を使い、未設定 backend は従来の既定900秒を保つ', () => {
+  assert.equal(backendSpecificTimeoutSecs('openrouter-code', {}, { kind: 'implement' }), 180);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'openrouter-code', kind: 'implement' }), 180);
+  assert.equal(effectiveBackendTimeoutSecs('openrouter-code', { chainBudget: 900, env: {}, kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('unconfigured-backend', {}, { kind: 'implement' }), null);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'unconfigured-backend', kind: 'implement' }), 900);
+  assert.equal(effectiveBackendTimeoutSecs('unconfigured-backend', { chainBudget: 900, env: {}, kind: 'implement' }), 900);
 });
 
 // 2026-11-02 実測（delegation-health:fallback_chain_timeout 6件 / 捨てた秒数 合計3607秒）:

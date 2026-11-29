@@ -775,6 +775,14 @@ export function backendSpecificTimeoutSecs(backendName, env = process.env, { kin
     if (Number.isFinite(raw) && raw > 0) return raw;
     return kind === 'implement' ? 180 : 200;
   }
+  // 2026-11-28 実測: openrouter-code の成功4件は35〜124秒だった一方、固有上限が無く
+  // 既定900秒を継承した transport timeout 1件が900秒を廃棄した。実装・検証専用の
+  // backend なので180秒で打ち切る。未設定 backend の既定900秒は変更しない。
+  if (backendName === 'openrouter-code') {
+    const raw = Number(env.CODEX_DO_OPENROUTER_CODE_TIMEOUT_SECS);
+    if (Number.isFinite(raw) && raw > 0) return raw;
+    return 180;
+  }
   if (backendName === 'cursor-agent') {
     const raw = Number(env.CODEX_DO_CURSOR_TIMEOUT_SECS);
     if (Number.isFinite(raw) && raw > 0) return raw;

@@ -1,7 +1,7 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-11-29 15:08 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-11-29 16:08 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 81
+- 案件数: 79
 
 - 008・20261126-EOラーニングVALX只石プロデュース『劇薬マーケティング』シリーズ第二弾!・完了・最終更新 11/26 17:53、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -12,7 +12,6 @@
 - 008・curama-backup-alt-1127・停止・最終更新 11/27 09:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-send-1127・停止・最終更新 11/27 08:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-compare-1127・停止・最終更新 11/27 07:26、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 008・curama-kobayashi-send-1126・完了・最終更新 11/26 15:55、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 008・curama-read2-1126・完了・最終更新 11/26 16:15、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 008・curama-read3-1126・停止・最終更新 11/27 09:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-read4-1126・停止・最終更新 11/26 23:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -47,7 +46,6 @@
 - 008・matome-1128-sync2976・停止・最終更新 11/28 17:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・meetsmore-send-1127・停止・最終更新 11/27 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・nishibayashi-followup-1126・完了・最終更新 11/26 19:11、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:なし
-- 008・nishibayashi-reply-1126・完了・最終更新 11/26 15:09、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 008・opendrive-archive-1128・停止・最終更新 11/28 05:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・openrouter-ledger-1127・停止・最終更新 11/27 14:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・patrol-cleanup-1128・金さん待ち・最終更新 11/28 15:16、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ

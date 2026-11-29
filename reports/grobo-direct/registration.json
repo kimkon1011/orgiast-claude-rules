@@ -1,0 +1,14 @@
+{
+  "updatedAt": "2026-11-30T03:10:00.000Z",
+  "hosts": {
+    "999": {
+      "registered": true,
+      "checkedAtJst": "2026-11-30T03:10:00+09:00",
+      "taskState": "Ready",
+      "heartbeatOk": true,
+      "uploadOk": false,
+      "yesterdayViolations": 0,
+      "note": "Drive 認証なし: このPCに SA 鍵が無く、gws プロキシ経由の Drive アップロードが HTTP 403（GWS request rejected or upstream unavailable）。2回試行して同じ。登録・記録・朝の1行は正常"
+    }
+  }
+}

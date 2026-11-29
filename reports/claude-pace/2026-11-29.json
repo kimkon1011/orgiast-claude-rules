@@ -1,0 +1,405 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-29",
+  "generatedAtJst": "2026-11-29T12:05:33.061+09:00",
+  "generatedAtIso": "2026-11-29T03:05:33.061Z",
+  "generatedByHost": "011NEXT",
+  "targetLandingPct": 90,
+  "dailyTargetPct": 12.9,
+  "accounts": [
+    {
+      "account": "cr@orgiast.jp",
+      "pcs": [
+        "011",
+        "018",
+        "011NEXT"
+      ],
+      "fiveHour": {
+        "usedPercent": 22,
+        "resetsAtJst": "2026-11-29T14:00:00.474+09:00",
+        "resetsAtIso": "2026-11-29T05:00:00.474Z"
+      },
+      "sevenDay": {
+        "usedPercent": 69,
+        "resetsAtJst": "2026-12-04T10:00:00.474+09:00",
+        "resetsAtIso": "2026-12-04T01:00:00.474Z"
+      },
+      "elapsedRatio": 0.2939512996031746,
+      "previousDayConsumedPt": null,
+      "dailyTargetDeltaPt": null,
+      "targetLinePct": 26.455616964285717,
+      "deltaPt": 42.54438303571428,
+      "effectiveTolerancePt": 7.060487003968254,
+      "status": "ahead",
+      "statusJa": "進みすぎ",
+      "projectedLandingPct": 234.7327604713703,
+      "unusedForecastPt": -134.7327604713703,
+      "todayTargetPct": 12.9,
+      "hold": true,
+      "actionsTaken": [
+        "cr@orgiast.jp（011NEXT）: 台帳に hold を記録（理由: ahead）"
+      ],
+      "codex": [
+        {
+          "window": "primary",
+          "usedPercent": 100
+        }
+      ]
+    },
+    {
+      "account": "kim@orgiast.jp",
+      "pcs": [
+        "000",
+        "000KimPC"
+      ],
+      "fiveHour": {
+        "usedPercent": 4,
+        "resetsAtJst": "2026-11-29T14:10:00.054+09:00",
+        "resetsAtIso": "2026-11-29T05:10:00.054Z"
+      },
+      "sevenDay": {
+        "usedPercent": 62,
+        "resetsAtJst": "2026-12-03T00:00:00.054+09:00",
+        "resetsAtIso": "2026-12-02T15:00:00.054Z"
+      },
+      "elapsedRatio": 0.49633796792328044,
+      "previousDayConsumedPt": null,
+      "dailyTargetDeltaPt": null,
+      "targetLinePct": 44.67041711309524,
+      "deltaPt": 17.32958288690476,
+      "effectiveTolerancePt": 5.036620320767195,
+      "status": "ahead",
+      "statusJa": "進みすぎ",
+      "projectedLandingPct": 124.91488462874034,
+      "unusedForecastPt": -24.91488462874034,
+      "todayTargetPct": 12.9,
+      "hold": true,
+      "actionsTaken": [
+        "kim@orgiast.jp（000KimPC）: 台帳に hold を記録（理由: ahead）"
+      ],
+      "codex": [
+        {
+          "window": "primary",
+          "usedPercent": 100
+        }
+      ]
+    },
+    {
+      "account": "nishi@orgiast.jp",
+      "pcs": [
+        "004",
+        "015",
+        "019",
+        "015CAFE"
+      ],
+      "fiveHour": {
+        "usedPercent": 0,
+        "resetsAtJst": null,
+        "resetsAtIso": null
+      },
+      "sevenDay": {
+        "usedPercent": 100,
+        "resetsAtJst": "2026-12-01T17:59:59.556+09:00",
+        "resetsAtIso": "2026-12-01T08:59:59.556Z"
+      },
+      "elapsedRatio": 0.6749044708994709,
+      "previousDayConsumedPt": null,
+      "dailyTargetDeltaPt": null,
+      "targetLinePct": 60.74140238095238,
+      "deltaPt": 39.25859761904762,
+      "effectiveTolerancePt": 5,
+      "status": "stopped",
+      "statusJa": "停止（97%）",
+      "projectedLandingPct": 148.16911772228474,
+      "unusedForecastPt": -48.16911772228474,
+      "todayTargetPct": 12.9,
+      "hold": true,
+      "actionsTaken": [
+        "nishi@orgiast.jp（015CAFE）: 台帳にハードストップを記録"
+      ],
+      "codex": [
+        {
+          "window": "primary",
+          "usedPercent": 16
+        }
+      ]
+    },
+    {
+      "account": "seisaku-team@orgiast.jp",
+      "pcs": [
+        "008",
+        "014",
+        "008XPS8300"
+      ],
+      "fiveHour": {
+        "usedPercent": 8,
+        "resetsAtJst": "2026-11-29T14:59:59.924+09:00",
+        "resetsAtIso": "2026-11-29T05:59:59.924Z"
+      },
+      "sevenDay": {
+        "usedPercent": 67,
+        "resetsAtJst": "2026-12-03T01:59:59.924+09:00",
+        "resetsAtIso": "2026-12-02T16:59:59.924Z"
+      },
+      "elapsedRatio": 0.48442598875661375,
+      "previousDayConsumedPt": null,
+      "dailyTargetDeltaPt": null,
+      "targetLinePct": 43.598338988095236,
+      "deltaPt": 23.401661011904764,
+      "effectiveTolerancePt": 5.155740112433862,
+      "status": "ahead",
+      "statusJa": "進みすぎ",
+      "projectedLandingPct": 138.3080213594037,
+      "unusedForecastPt": -38.30802135940371,
+      "todayTargetPct": 12.9,
+      "hold": true,
+      "actionsTaken": [
+        "seisaku-team@orgiast.jp（008XPS8300）: 台帳に hold を記録（理由: ahead）"
+      ],
+      "codex": [
+        {
+          "window": "primary",
+          "usedPercent": 100
+        }
+      ]
+    }
+  ],
+  "pcs": [
+    {
+      "host": "000",
+      "account": "kim@orgiast.jp",
+      "measured": false,
+      "reason": "Drive に pace-*.jsonl が無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": true
+    },
+    {
+      "host": "004",
+      "account": "nishi@orgiast.jp",
+      "measured": false,
+      "reason": "Drive に pace-*.jsonl が無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "015",
+      "account": "nishi@orgiast.jp",
+      "measured": false,
+      "reason": "Drive に pace-*.jsonl が無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "019",
+      "account": "nishi@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": "2026-11-28T00:23:00.790+09:00",
+      "lastSnapshotAtIso": "2026-11-27T15:23:00.790Z",
+      "registered": null
+    },
+    {
+      "host": "008",
+      "account": "seisaku-team@orgiast.jp",
+      "measured": false,
+      "reason": "Drive に pace-*.jsonl が無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "014",
+      "account": "seisaku-team@orgiast.jp",
+      "measured": false,
+      "reason": "Drive に pace-*.jsonl が無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": true
+    },
+    {
+      "host": "011",
+      "account": "cr@orgiast.jp",
+      "measured": false,
+      "reason": "Drive に pace-*.jsonl が無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "018",
+      "account": "cr@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": "2026-11-28T00:23:00.575+09:00",
+      "lastSnapshotAtIso": "2026-11-27T15:23:00.575Z",
+      "registered": true
+    },
+    {
+      "host": "999",
+      "account": "genbateam.toho@gmail.com",
+      "measured": false,
+      "reason": "Drive に pace-*.jsonl が無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "000KimPC",
+      "account": "unknown",
+      "measured": true,
+      "reason": null,
+      "lastSnapshotAtJst": "2026-11-29T11:23:05.257+09:00",
+      "lastSnapshotAtIso": "2026-11-29T02:23:05.257Z",
+      "registered": null
+    },
+    {
+      "host": "004minpaku",
+      "account": "unknown",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": "2026-11-28T00:23:00.579+09:00",
+      "lastSnapshotAtIso": "2026-11-27T15:23:00.579Z",
+      "registered": null
+    },
+    {
+      "host": "008XPS8300",
+      "account": "unknown",
+      "measured": true,
+      "reason": null,
+      "lastSnapshotAtJst": "2026-11-29T11:23:00.762+09:00",
+      "lastSnapshotAtIso": "2026-11-29T02:23:00.762Z",
+      "registered": null
+    },
+    {
+      "host": "011NEXT",
+      "account": "unknown",
+      "measured": true,
+      "reason": null,
+      "lastSnapshotAtJst": "2026-11-29T11:23:02.220+09:00",
+      "lastSnapshotAtIso": "2026-11-29T02:23:02.220Z",
+      "registered": null
+    },
+    {
+      "host": "014DELL",
+      "account": "unknown",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": "2026-11-28T00:23:00.449+09:00",
+      "lastSnapshotAtIso": "2026-11-27T15:23:00.449Z",
+      "registered": null
+    },
+    {
+      "host": "015CAFE",
+      "account": "unknown",
+      "measured": true,
+      "reason": null,
+      "lastSnapshotAtJst": "2026-11-29T11:23:01.780+09:00",
+      "lastSnapshotAtIso": "2026-11-29T02:23:01.780Z",
+      "registered": null
+    },
+    {
+      "host": "999genba",
+      "account": "unknown",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": "2026-11-28T00:23:01.271+09:00",
+      "lastSnapshotAtIso": "2026-11-27T15:23:01.271Z",
+      "registered": true
+    }
+  ],
+  "grokbot": {
+    "received": false,
+    "date": null,
+    "weeklyUsedPercent": null,
+    "weeklyResetsAtJst": null,
+    "weeklyResetsAtIso": null,
+    "elapsedRatio": null,
+    "targetLinePct": null,
+    "deltaPt": null,
+    "effectiveTolerancePt": null,
+    "status": null,
+    "statusJa": null,
+    "projectedLandingPct": null,
+    "onDemandUsd": null,
+    "onDemandLimitUsd": null,
+    "onDemandResetsAtJst": null,
+    "onDemandResetsAtIso": null,
+    "selfExecutedTasks": null,
+    "delegatedTasks": null,
+    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-11-29.json が無い）"
+  },
+  "nextTasks": [
+    {
+      "id": "Q-008-01",
+      "host": "008",
+      "priority": 1,
+      "title": "失注・未決スコア上位10件の再提案メール下書き更新"
+    },
+    {
+      "id": "Q-008-02",
+      "host": "008",
+      "priority": 1,
+      "title": "その他イベント提案を月23件にする候補先リスト"
+    },
+    {
+      "id": "Q-011-01",
+      "host": "011",
+      "priority": 1,
+      "title": "営業自動化アプリ未対応 feedback 棚卸しと小実装"
+    }
+  ],
+  "newOfferings": [],
+  "unmeasured": [
+    {
+      "host": "000",
+      "reason": "Drive に pace-*.jsonl が無い"
+    },
+    {
+      "host": "004",
+      "reason": "Drive に pace-*.jsonl が無い"
+    },
+    {
+      "host": "015",
+      "reason": "Drive に pace-*.jsonl が無い"
+    },
+    {
+      "host": "019",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "008",
+      "reason": "Drive に pace-*.jsonl が無い"
+    },
+    {
+      "host": "014",
+      "reason": "Drive に pace-*.jsonl が無い"
+    },
+    {
+      "host": "011",
+      "reason": "Drive に pace-*.jsonl が無い"
+    },
+    {
+      "host": "018",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "999",
+      "reason": "Drive に pace-*.jsonl が無い"
+    },
+    {
+      "host": "004minpaku",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "014DELL",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "999genba",
+      "reason": "台帳に当日のスナップショットが無い"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import { readEnvValue } from './env-kv.mjs';
 import { isEntry } from './is-entry.mjs';
 import { callWithFallback } from './llm-fallback.mjs';
 import { OPENROUTER_BASE, OPENROUTER_GROK_MODEL } from './provider-routing.mjs';
+import { isSelfPublishing } from './ai-news-triage.mjs';
 
 const CONFIG = fileURLToPath(new URL('../config/x-ai-tips-topics.json', import.meta.url));
 const PURPOSES = ['cost', 'site', 'business'];
@@ -134,8 +135,13 @@ export async function collectFallback(topicQuery, topicPurpose, now, config, { f
     candidateUrls.push(match[0].replace(/[),.;:\]}）。、，]+$/g, ''));
   }
   candidateUrls = [...new Set(candidateUrls)];
-  log(`x-ai-tips-collect: 取得URL候補${candidateUrls.length}件、実在確認中`);
-  const validUrls = await verifyUrls(candidateUrls, { fetchFn, log });
+  // 自社発信URLを除外（PR TIMES・orgiast.jp等）
+  const filteredCandidateUrls = candidateUrls.filter(url => !isSelfPublishing(url));
+  const filteredCount = candidateUrls.length - filteredCandidateUrls.length;
+  if (filteredCount > 0) log(`x-ai-tips-collect: 自社発信URL ${filteredCount}件を除外`);
+  if (filteredCandidateUrls.length === 0) return { items: [], source: result.provider };
+  log(`x-ai-tips-collect: 取得URL候補${filteredCandidateUrls.length}件、実在確認中`);
+  const validUrls = await verifyUrls(filteredCandidateUrls, { fetchFn, log });
   log(`x-ai-tips-collect: 実在確認通過${validUrls.length}件`);
   if (validUrls.length === 0) return { items: [], source: result.provider };
   // answer から簡易項目を作る（search は1クエリなので全 result を1件にまとめる）
@@ -272,6 +278,8 @@ export async function runCollect(options = {}) {
       const recordHashes = new Set(records.map(r => r.contentHash).filter(Boolean));
       let next = Math.max(0, state.lastId || 0, ...records.map(r => Number(/^X-(\d+)$/.exec(r.id)?.[1]) || 0)) + 1;
       for (const rawItem of fallbackResult.items) {
+        // 自社発信URLを含む項目は提案化しない
+        if (rawItem.url && isSelfPublishing(rawItem.url)) continue;
         const hash = contentHash(rawItem);
         if (recordHashes.has(hash)) continue;
         recordHashes.add(hash);

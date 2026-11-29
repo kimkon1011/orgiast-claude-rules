@@ -20,6 +20,10 @@ import { getAdapter, recordMockSpawn } from './lib/followup-adapters.mjs';
 import { buildPcIdentityIndex, pcMapEntries } from './fleet-pc-identity.mjs';
 import { checkTema, formatTemaFindings, stripTemaRecord } from './lib/tema-check.mjs';
 import { scanReports } from './ledger-open-item.mjs';
+import {
+  buildSpec, specOf, withSpecInNote, evaluateSpec, lagMinutes, isExpired, openDependents, ownUnfired,
+  checkStatusAgainstLedger, OPEN_STATES,
+} from './lib/conditional-next.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.dirname(__dirname);
@@ -1222,7 +1226,41 @@ async function cmdSync(flags, ctxBase = {}) {
   return failed ? 3 : 0;
 }
 
+// 条件つき次の手（--after/--then/--detect）。曖昧なら登録せず exit 2。spec は note 列に埋め込む。
+function applyConditionalFlags(flags) {
+  if (!(flags.after || flags.then || flags.detect)) return { flags };
+  const str = (v) => (v === true || v == null ? '' : String(v));
+  const built = buildSpec({
+    condition: str(flags.after),
+    thenAction: str(flags.then),
+    detect: str(flags.detect),
+    mode: str(flags.mode) || 'all',
+    dependsOn: str(flags['depends-on']),
+    due: str(flags.due),
+  });
+  if (!built.ok) return { rejected: built.errors };
+  const needsChat = built.spec.detect.some((d) => d.kind === 'message_match');
+  if (needsChat && isMissingChatId(str(flags.chat))) {
+    return { rejected: ['message_match には --channel と --chat（検知対象の会話ID）が必要'] };
+  }
+  if (str(flags['gmail-query'])) built.spec.gmailQuery = str(flags['gmail-query']);
+  const out = { ...flags };
+  out.to = str(flags.to) || '自分(AI)';
+  out.task = str(flags.task) || `条件つき次の手: ${built.spec.thenAction}`;
+  out['done-when'] = str(flags['done-when']) || `条件「${built.spec.condition}」成立後、次の手「${built.spec.thenAction}」を実行し証拠を残す`;
+  out.kind = str(flags.kind) || 'ai';
+  out.note = withSpecInNote(str(flags.note), built.spec);
+  return { flags: out, spec: built.spec };
+}
+
 async function cmdAdd(flags, ctxBase = {}) {
+  const cond = applyConditionalFlags(flags);
+  if (cond.rejected) {
+    console.error(`条件つき次の手を登録できません（曖昧で差戻し）:\n- ${cond.rejected.join('\n- ')}`);
+    console.log(JSON.stringify({ ok: false, state: '曖昧で差戻し', errors: cond.rejected }));
+    return 2;
+  }
+  flags = cond.flags;
   const config = ctxBase.config || loadConfig();
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : 'sheet';
   const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets });
@@ -1424,6 +1462,89 @@ async function checkApproval(row, ctx) {
   }
 }
 
+function readMockData() {
+  try { return JSON.parse(fs.readFileSync(process.env.FOLLOWUP_MOCK_FILE, 'utf8').replace(/^\uFEFF/, '')); } catch { return {}; }
+}
+
+// 検知に使うデータを集める。LLM は使わない。取得失敗は errors に積み、状態は変えない。
+export async function loadConditionalData(row, spec, ctx) {
+  const data = { rowsById: Object.fromEntries((ctx.store?.items || []).map((r) => [r.id, r])), errors: [] };
+  const kinds = new Set((spec.detect || []).map((d) => d.kind));
+  const mock = process.env.FOLLOWUP_ADAPTER === 'mock';
+  if (kinds.has('message_match')) {
+    const fetched = await getAdapter(row.channel, ctx.adapterDeps).fetchReplies(row, row.requestedAt);
+    if (fetched.ok) data.messages = fetched.messages; else data.errors.push(`message: ${fetched.error}`);
+  }
+  if (kinds.has('calendar_event')) {
+    try {
+      if (mock) data.calendarEvents = readMockData().calendarEvents || [];
+      else {
+        const { listCalendarEvents } = await import('./calendar-events-list.mjs');
+        const from = toIsoJst(ctx.now).slice(0, 10);
+        const to = toIsoJst(new Date(ctx.now.getTime() + 90 * 86_400_000)).slice(0, 10);
+        data.calendarEvents = await listCalendarEvents({ from, to });
+      }
+    } catch (e) { data.errors.push(`calendar: ${e.message || e}`); }
+  }
+  if (kinds.has('gmail_thread')) {
+    try {
+      if (mock) data.gmailMessages = readMockData().gmailMessages || [];
+      else {
+        const { searchGmail } = await import('./gmail-search.mjs');
+        const found = await searchGmail({ user: 'seisaku-team@orgiast.jp', query: spec.gmailQuery || 'newer_than:30d', max: 30 });
+        data.gmailMessages = found.messages || [];
+      }
+    } catch (e) { data.errors.push(`gmail: ${e.message || e}`); }
+  }
+  data.manualEvidence = spec.manualEvidence || '';
+  return data;
+}
+
+// 条件つき次の手の1回分。成立→起動（kim-inbox info＋担当AIへの起動指示）、期限超過→エスカレーション。
+export async function processConditionalRow(row, spec, ctx) {
+  const { store, alerts } = ctx;
+  const now = resolveNow(ctx.now);
+  if (!OPEN_STATES.includes(spec.state)) return spec;
+  const data = await loadConditionalData(row, spec, ctx);
+  if (data.errors.length) alerts.push(`条件検知の取得失敗（状態は変えない）: ${row.id} ${data.errors.join(' / ')}`);
+  const ev = evaluateSpec(spec, data);
+  if (ev.met) {
+    const lag = lagMinutes(ev.hits, now);
+    spec.state = '起動済み';
+    spec.firedAt = toIsoJst(now);
+    spec.hits = ev.hits;
+    spec.delayMin = lag;
+    const delayNote = lag > Number(row.intervalMin || 15) * 2 ? `／起動遅延 ${lag}分（条件成立から）` : '';
+    row.note = withSpecInNote(row.note, spec);
+    row.statusReason = `条件成立→次の手を起動${delayNote}`;
+    row.updatedAt = toIsoJst(now);
+    row.nextCheckAt = toIsoJst(new Date(now.getTime() + 24 * 60 * 60_000));
+    appendHistory(store, { id: row.id, status: row.status, reason: row.statusReason, ai: row.ownerAi, pc: row.ownerPc, at: toIsoJst(now) });
+    const body = [
+      '【条件成立→次の手を今すぐ実行】',
+      `依頼ID: ${row.id}（案件: ${row.caseName || '-'}）`,
+      `条件: ${spec.condition}`,
+      `成立の証拠: ${ev.hits.map((h) => h.evidence).join(' / ')}`,
+      `次の手: ${spec.thenAction}`,
+      `担当AI: ${row.ownerAi}／担当PC: ${row.ownerPc || '-'}`,
+      `期限: ${spec.due}${delayNote}`,
+      `起動: 担当AIはこの info を読み次第、次の手を実行し followup-ledger complete --id ${row.id} --evidence <実物> で閉じる。社外送信は承認手順を守る。`,
+    ].join('\n');
+    if (ctx.dryRun) { ctx.escalations = ctx.escalations || []; ctx.escalations.push({ target: 'kim-inbox-info', id: row.id, body }); alerts.push(`[dry-run] 条件成立: ${row.id}`); }
+    else await escalateKimInboxInfo(row.id, body, ctx, ':fired');
+    alerts.push(`条件成立→起動: ${row.id}${delayNote}`);
+    return spec;
+  }
+  if (isExpired(spec, now)) {
+    spec.state = '期限切れ';
+    row.note = withSpecInNote(row.note, spec);
+    await escalate(row, `条件つき次の手が期限切れ: 「${spec.condition}」が ${spec.due} までに成立しなかった。次の手: ${spec.thenAction}`, ctx);
+    return spec;
+  }
+  row.nextCheckAt = toIsoJst(new Date(now.getTime() + Number(row.intervalMin || 15) * 60_000));
+  return spec;
+}
+
 async function processRow(row, ctx) {
   const { store, alerts, now = new Date(), noNudge, dryRun } = ctx;
   const previousUpdatedAt = row.updatedAt;
@@ -1439,6 +1560,11 @@ async function processRow(row, ctx) {
   if (recovered) {
     setRowStatus(row, '依頼中', '前提が揃った');
     appendHistory(store, { id: row.id, status: row.status, reason: row.statusReason, at: toIsoJst(now) });
+  }
+  if (specOf(row)) {
+    await processConditionalRow(row, specOf(row), ctx);
+    await persistRow(ctx, row, { previousUpdatedAt });
+    return;
   }
   if (row.requestKind === 'automation' || row.outcomeSource) {
     await applyOutcome(row, outcomeSnapshot(row, store, now), ctx);
@@ -1519,13 +1645,13 @@ async function processRow(row, ctx) {
   await persistRow(ctx, row, { previousUpdatedAt });
 }
 
-async function escalateKimInboxInfo(id, body, ctx) {
+async function escalateKimInboxInfo(id, body, ctx, suffix = '') {
   const { spawn = spawnSync, alerts } = ctx;
   const kimInbox = path.join(REPO_ROOT, 'tools', 'kim-inbox.mjs');
   ctx.escalations = ctx.escalations || [];
   ctx.escalations.push({ target: 'kim-inbox-info', id, body });
   if (ctx.dryRun || (process.env.FOLLOWUP_ADAPTER === 'mock' && !ctx.spawn)) {
-    if (process.env.FOLLOWUP_ADAPTER === 'mock') recordMockSpawn(process.execPath, [kimInbox, '--add', '--kind', 'info', '--dedupe-key', `followup-ledger-info:${id}`], body);
+    if (process.env.FOLLOWUP_ADAPTER === 'mock') recordMockSpawn(process.execPath, [kimInbox, '--add', '--kind', 'info', '--dedupe-key', `followup-ledger-info:${id}${suffix}`], body);
     alerts.push(`[記録のみ] kim-inbox info: ${id}`);
     return;
   }
@@ -1534,7 +1660,7 @@ async function escalateKimInboxInfo(id, body, ctx) {
   fs.writeFileSync(tmp, body);
   try {
     const added = spawn(process.execPath, [
-      kimInbox, '--add', '--kind', 'info', '--body-file', tmp, '--dedupe-key', `followup-ledger-info:${id}`, '--source', 'followup-ledger',
+      kimInbox, '--add', '--kind', 'info', '--body-file', tmp, '--dedupe-key', `followup-ledger-info:${id}${suffix}`, '--source', 'followup-ledger',
     ], { encoding: 'utf8', windowsHide: true, timeout: 60_000, env: process.env });
     if (added.status === 0) alerts.push(`kim-inbox info: ${id}`);
     else alerts.push(`kim-inbox info 失敗: ${(added.stderr || '').slice(0, 80)}`);
@@ -1898,6 +2024,75 @@ async function cmdNudge(flags, ctxBase = {}) {
   return 0;
 }
 
+// 依存先を閉じるとき: 次の手が未起動の被依存、または自分が未起動の条件つき行なら、--ack-dependent が無ければ止める。
+export function closeGuard(store, row, flags = {}) {
+  if (flags['ack-dependent']) return '';
+  const deps = openDependents(store.items, row.id).filter((d) => !d.auto);
+  const own = ownUnfired(row);
+  const lines = [];
+  for (const d of deps) lines.push(`被依存 ${d.id} の次の手が未起動: 「${d.condition}」→「${d.thenAction}」`);
+  if (own) lines.push(`この行自体が条件つき次の手で未起動: 「${own.condition}」→「${own.thenAction}」`);
+  if (!lines.length) return '';
+  return `閉じる前に確認:\n- ${lines.join('\n- ')}\n内容を確認し、それでも閉じるなら --ack-dependent を付ける（片方だけ閉じて次の手を落とした再発事例: 2026-11-28 内藤さん件）`;
+}
+
+// 待ち事項があるのに条件つき行が無い STATUS を警告（中断時チェック）。--status <ファイル|フォルダ;…> / --recent-hours N（gb-reports 走査）
+async function cmdWaitCheck(flags, ctxBase = {}) {
+  const config = ctxBase.config || loadConfig();
+  const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : (config.spreadsheetId ? 'sheet' : 'local');
+  const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets, readOnly: true });
+  const files = [];
+  const addDir = (dir, minMtime = 0) => {
+    for (const n of ['STATUS.txt', 'STATUS.md']) {
+      const p = path.join(dir, n);
+      if (fs.existsSync(p) && fs.statSync(p).mtimeMs >= minMtime) files.push(p);
+    }
+  };
+  if (flags.status && flags.status !== true) {
+    for (const p of String(flags.status).split(';')) {
+      if (!fs.existsSync(p)) continue;
+      if (fs.statSync(p).isDirectory()) addDir(p); else files.push(p);
+    }
+  }
+  if (flags['recent-hours'] && flags['recent-hours'] !== true) {
+    const root = path.join(process.env.ORGIAST_HOME || os.homedir(), 'gb-reports');
+    const limit = resolveNow(ctxBase.now).getTime() - Number(flags['recent-hours']) * 3_600_000;
+    if (fs.existsSync(root)) for (const d of fs.readdirSync(root, { withFileTypes: true })) if (d.isDirectory()) addDir(path.join(root, d.name), limit);
+  }
+  const results = files.map((file) => {
+    const text = fs.readFileSync(file, 'utf8');
+    const key = path.basename(path.dirname(file));
+    return { file, ...checkStatusAgainstLedger({ key, text, rows: loaded.store.items }) };
+  });
+  const bad = results.filter((r) => r.wait && !r.ok);
+  if (flags.json) console.log(JSON.stringify({ checked: results.length, warnings: bad }, null, 2));
+  else {
+    for (const b of bad) console.error(`[条件つき次の手 未登録] ${b.file}\n  ${b.reason}`);
+    console.log(`wait-check: ${results.length}件 / 警告 ${bad.length}件`);
+  }
+  return bad.length && flags.strict ? 4 : 0;
+}
+
+// manual_evidence の成立を記録する（人・AIが条件成立を確認したとき）。
+async function cmdCondConfirm(flags, ctxBase = {}) {
+  const config = ctxBase.config || loadConfig();
+  const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : (config.spreadsheetId ? 'sheet' : 'local');
+  const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets });
+  const row = loaded.store.items.find((r) => r.id === String(flags.id || ''));
+  const spec = row && specOf(row);
+  if (!spec) throw new Error('条件つき行が見つかりません（--id）');
+  const evidence = flags.evidence === true ? '' : String(flags.evidence || '').trim();
+  if (!evidence) throw new Error('--evidence <実物> が必要です');
+  const previousUpdatedAt = row.updatedAt;
+  spec.manualEvidence = evidence;
+  row.note = withSpecInNote(row.note, spec);
+  row.nextCheckAt = toIsoJst(resolveNow(ctxBase.now));
+  row.updatedAt = toIsoJst(resolveNow(ctxBase.now));
+  await persistRow({ ...loaded, storeMode, config, store: loaded.store }, row, { previousUpdatedAt });
+  console.log(JSON.stringify({ ok: true, id: row.id, manualEvidence: evidence }));
+  return 0;
+}
+
 async function cmdComplete(flags, ctxBase = {}) {
   const config = ctxBase.config || loadConfig();
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : (config.spreadsheetId ? 'sheet' : 'local');
@@ -1913,6 +2108,8 @@ async function cmdComplete(flags, ctxBase = {}) {
     console.error(validation.ok ? '完了の実物が無い' : validation.reason);
     return 2;
   }
+  const guard = closeGuard(store, row, flags);
+  if (guard) { console.error(guard); return 3; }
   const previousUpdatedAt = row.updatedAt;
   row.evidence = evidence;
   setRowStatus(row, '完了', 'manual-complete');
@@ -1933,6 +2130,8 @@ async function cmdStop(flags, ctxBase = {}) {
   assertStatusReason('止まった', reason);
   const row = store.items.find((r) => r.id === id);
   if (!row) throw new Error(`依頼IDが見つかりません: ${id}`);
+  const guard = closeGuard(store, row, flags);
+  if (guard) { console.error(guard); return 3; }
   const previousUpdatedAt = row.updatedAt;
   const alerts = [];
   setRowStatus(row, '止まった', reason);
@@ -2056,6 +2255,8 @@ export async function main(argv = process.argv.slice(2), ctxBase = {}) {
     case 'alert': return cmdAlert(flags, ctx);
     case 'outcome': return cmdOutcome(flags, ctx);
     case 'report': return cmdReport(flags, ctx);
+    case 'wait-check': return cmdWaitCheck(flags, ctx);
+    case 'cond-confirm': return cmdCondConfirm(flags, ctx);
     default:
       throw new Error(`未知のサブコマンド: ${cmd}`);
   }

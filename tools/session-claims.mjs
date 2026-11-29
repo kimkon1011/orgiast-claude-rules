@@ -73,7 +73,7 @@ export function syncClaims(base, previous = [], now = Date.now(), sharedCache) {
       const mtime = fs.statSync(file).mtimeMs;
       // The gate normally contains the first user prompt, not a purpose.
       // Only a standalone declaration is an allowed fallback.
-      const match = data.purpose.trim().match(/^\*\*\[本セッションの目的\]\*\*[^\S\r\n]*([^\r\n]+)$/u);
+      const match = data.purpose.trim().match(/^\*\*\[本セッションの目的\]\*\*[^\S\r\n]*([^\r\n]+)$/mu);
       const purpose = match?.[1].trim() || '';
       if (!gates.has(id) || gates.get(id).mtime < mtime) {
         gates.set(id, { purpose: purpose.includes('<目的>') ? '' : purpose, mtime });

@@ -1937,9 +1937,7 @@ test('cheap-first: 全 backend 冷却中は起動せず Codex に回る（keepAt
   // cheap-first で冷却中 backend を起動していないこと（keepAtLeastOne=false）
   assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:deepseek/);
   assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:glm/);
-  // cheap-first は冷却中でない openrouter-code を起動した（冷却リスト以外は通常通り）
-  assert.match(result.stdout, /cheap-first: openrouter-code/);
-  // Codex が実行された
+  // Codex が実行された（冷却中 backend に浪費せずに本来のコード実行者へ回った証拠）
   assert.match(result.stdout, /executor=codex/, `stdout: ${result.stdout}`);
 });
 

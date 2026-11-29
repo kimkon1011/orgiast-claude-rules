@@ -241,7 +241,7 @@ test('ONBOARDING.md と配布用 CLAUDE.md は軽量化後のサイズの110%以
   const { updated } = build(template, makeIndex(body), 'ONBOARDING.md');
   // ONBOARDING.md は改行を正規化して Windows / Linux で同じ内容を計測する。
   const limits = [
-    ['ONBOARDING.md (LF)', body.replace(/\r\n/g, '\n'), 338000],  // GB-237 探す範囲を広げてから聞く・GB-239 確かめずに断定しない 新ブロック追加分
+    ['ONBOARDING.md (LF)', body.replace(/\r\n/g, '\n'), 340000],  // GB-237 探す範囲を広げてから聞く・GB-239 確かめずに断定しない・GB-230 グロボ直接実行・#3023 条件つき次の手 新ブロック追加分
     ['配布用 CLAUDE.md', updated, 28922],
   ];
   for (const [file, content, limit] of limits) {

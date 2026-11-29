@@ -231,10 +231,21 @@ test('pinned auto-session with invalid Temp working directory is repaired to syn
   assert.equal(plan[0].NewArguments, plan[0].OldArguments);
 });
 
-test('pinned auto-session with healthy cwd stays pinned:auto-session', { skip: !hasPowerShell }, () => {
+test('pinned auto-session with healthy cwd stays pinned:auto-session', { skip: !hasPowerShell }, (t) => {
   const homeWin = execFileSync(powershell, ['-NoProfile', '-Command', '[Console]::Write($HOME)'], { encoding: 'utf8' }).trim();
+  const autoSessionDir = process.platform === 'win32'
+    ? `${homeWin}\\.claude\\auto-session-repo`
+    : execFileSync('wslpath', ['-u', `${homeWin}\\.claude\\auto-session-repo`], { encoding: 'utf8' }).trim();
+  let createdDir = false;
+  if (!existsSync(autoSessionDir)) {
+    mkdirSync(autoSessionDir, { recursive: true });
+    createdDir = true;
+  }
+  t.after(() => {
+    if (createdDir) rmSync(autoSessionDir, { recursive: true, force: true });
+  });
   const { result, plan } = runPlan('pinned-healthy-cwd', {
-    setup: () => process.platform === 'win32' ? `${homeWin}\\.claude\\auto-session-repo` : execFileSync('wslpath', ['-u', `${homeWin}\\.claude\\auto-session-repo`], { encoding: 'utf8' }).trim(),
+    setup: () => autoSessionDir,
     actions: stale => [{ Execute: 'node.exe', Arguments: `"${stale}\\tools\\auto-session-verify.mjs"`, WorkingDirectory: stale }],
   });
   assert.equal(result.status, 0, result.stdout + result.stderr);

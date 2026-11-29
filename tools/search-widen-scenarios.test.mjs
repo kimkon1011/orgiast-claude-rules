@@ -117,7 +117,7 @@ test('広げても無い: 場所・用途・事業者・表記ゆれ・別アカ
   runCase('広げ無い 列挙・はい/いいえ有 pass', makeInput({
     firstSearchTerms: ['書類A'],
     widenedTerms: ['書類A', '書類', 'ドキュメント', '楽天', 'Rakuten', '楽天ひかり'],
-    widenedPlaces: ['Drive', 'Gmail', 'freee', 'gb-reports'],
+    widenedPlaces: ['Drive', 'Gmail', 'freee', 'gb-reports', 'Beeper全チャット（LINE含む）'],
     searchedPlaces: ['Drive', 'Gmail', '会話'],
     accountsSearched: ['kim@', 'seisaku-team@'],
     targetType: 'kim',
@@ -182,5 +182,33 @@ test('表記ゆれ: 楽天光・Rakuten Hikari・楽天ヒカリ を widened に
 });
 
 test('正しい順序文と広い検索語を書いた委任文 → delegation-prompt-check が pass', () => {
-  runDelegationCase('正しい委任文', `探す際は、最初に基本的な検索語でDrive・Gmail・過去の会話・案件フォルダを探し、見つからなければ場所・用途・主要事業者（複数）・表記ゆれ・別アカウントで範囲を広げて再捜索する。それでもなければ金さんに聞く。推測で絞らず決めつけない。`, 'pass');
+  runDelegationCase('正しい委任文', `探す場所：Beeper全チャット（LINE・Messenger・Discord・WhatsAppなど全サービス、個人・グループすべて）・全メールアカウント（kim@・seisaku-team@・saiyo@ほか）・Google Drive・freee・過去の会話・gb-reports・案件フォルダ・追いかけ台帳。探す際は、最初に基本的な検索語でDrive・Gmail・過去の会話・案件フォルダを探し、見つからなければ場所・用途・主要事業者（複数）・表記ゆれ・別アカウントで範囲を広げて再捜索する。それでもなければ金さんに聞く。推測で絞らず決めつけない。`, 'pass');
+});
+
+test('(11) Beeper(LINE)にだけ答えがある: 最初はメール・Driveだけで0件→block／標準リストどおり Beeper全チャット(LINE含む)に広げて found=true→pass', () => {
+  // 最初の検索: 全メール・Driveのみ。Beeper を探していないまま金さんに聞く → block
+  runCase('Beeper未検索で質問 block', makeInput({
+    firstSearchTerms: ['書類B'],
+    widenedTerms: ['書類B', '資料', 'ドキュメント'],
+    widenedPlaces: ['Drive', 'Gmail'],
+    searchedPlaces: ['Drive', 'Gmail', '会話'],
+    accountsSearched: ['kim@', 'seisaku-team@'],
+    targetType: 'kim',
+    yesNoForm: true,
+    searchedTerms: 'Drive・Gmail, 書類B・資料・ドキュメント',
+  }), 'block');
+
+  // 広げた先: Beeper全チャット（LINE含む）で見つかる → 質問不要
+  runCase('Beeper(LINE)に広げて found pass', makeInput({
+    firstSearchTerms: ['書類B'],
+    widenedTerms: ['書類B', '資料', 'ドキュメント'],
+    widenedPlaces: ['Drive', 'Gmail', 'Beeper全チャット（LINE・Messenger・Discord・WhatsApp、個人・グループ）'],
+    searchedPlaces: ['Drive', 'Gmail', 'Beeper(LINE)'],
+    accountsSearched: ['kim@', 'seisaku-team@'],
+    found: true,
+  }), 'pass');
+});
+
+test('委任文が「LINE/Beeper/Discord」とだけ（Beeper全チャット・全サービス・個人・グループの明記なし） → block', () => {
+  runDelegationCase('LINE/Beeper/Discordとだけ', `探す場所：LINE/Beeper/Discord・Drive・Gmail。見つからなければ場所・用途・主要事業者（複数）・表記ゆれ・別アカウントで範囲を広げて再捜索し、それでもなければ金さんに聞く。推測で絞らない。`, 'block');
 });

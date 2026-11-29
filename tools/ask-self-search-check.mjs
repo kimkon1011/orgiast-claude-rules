@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { isEntry } from './is-entry.mjs';
-import { countCategories, countProviderNames } from './lib/search-widen-terms.mjs';
+import { BEEPER_PLACE_RE, countCategories, countProviderNames } from './lib/search-widen-terms.mjs';
 
 // 探した場所の分類用パターン
 const DRIVE_RE = /drive|ドライブ/i;
@@ -84,6 +84,14 @@ export function judge(input) {
     // F. 質問する場合、探した語と場所の列挙が必須
     if (targetType && !searchedTerms) {
       reasons.push('どこを・どの言葉で探したか列挙が無い');
+    }
+
+    // G. 質問する場合、標準リストの Beeper全チャット（全サービス・個人・グループ）を探したか
+    if (targetType) {
+      const allPlaces = [...searchedPlaces, ...widenedPlaces, ...accountsSearched];
+      if (!allPlaces.some((p) => BEEPER_PLACE_RE.test(p))) {
+        reasons.push('Beeper全チャット（LINE・Messenger・Discord・WhatsApp等の全サービス、個人・グループすべて）を探していない');
+      }
     }
   }
 

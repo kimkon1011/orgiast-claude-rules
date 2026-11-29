@@ -1,6 +1,21 @@
 // 探す範囲を広げるためのカテゴリ別語彙表
 // ask-self-search-check.mjs と delegation-prompt-check.mjs から共用
 
+// 探す場所の標準リスト（kim 2026-11-30 t1211u）。共通ルール・委任文テンプレートと同文言
+export const STANDARD_SEARCH_PLACES = [
+  'Beeper全チャット（LINE・Messenger・Discord・WhatsAppなど全サービス、個人・グループすべて）',
+  '全メールアカウント（kim@・seisaku-team@・saiyo@ほか、この組織で使う各Gmail）',
+  'Google Drive',
+  'freee',
+  '過去の会話',
+  'gb-reports',
+  '案件フォルダ',
+  '追いかけ台帳',
+];
+
+// Beeper全チャットを探したと読める語（Beeper経由の各サービス名を含む）
+export const BEEPER_PLACE_RE = /beeper|ビーパー/i;
+
 // 用途カテゴリ
 export const USAGE_TERMS = [
   'wi-fi', 'wifi', 'wi_fi', 'ネット', 'ネットワーク',

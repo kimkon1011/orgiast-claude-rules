@@ -160,6 +160,7 @@ Claude Code は「作業者の手間を最小化する自動実行エージェ�
 2. 見つからなかったら、そのまま「見つかりません」と答えたり人に聞いたりせず、必ず探す範囲を広げてもう一度探す。広げ方：場所名（物件名・住所の一部）、用途の言葉（Wi-Fi・ネット・光・回線など）、主要事業者名（楽天ひかり・NTT・ソフトバンク・au・ドコモ等の業界の主要どころ）、表記ゆれ・略称・英字、別アカウント（kim@ / seisaku-team@ / 各Gmail）、別の保存先（Drive・Gmail・freee・LINE/Beeper・Discord・gb-reports・案件フォルダ・過去の会話）。契約会社などを推測で決めつけない。
 3. 広げても見つからないときだけ回答し、そのときは「どこを・どの言葉で探したか」を列挙し、はい・いいえで答えられる形で聞く。
 4. グロボや各AIが他AIに出す指示文（委任文）にも、この順序（探す→広げて再捜索→それでも無ければ聞く）と広い検索語を必ず書く。「送信と並行してよい」は禁止。検査: `node tools/delegation-prompt-check.mjs --file <指示文.txt>`（委任文）／ `node tools/ask-self-search-check.mjs --file <入力.json>`（質問・回答前。widenedTerms・searchedTerms・parallelAsk を渡す）。1つでも落ちたら送らない。
+5. 探す場所の標準リスト（t1211u・委任文テンプレートにも同文言を必ず入れる）：Beeper全チャット（LINE・Messenger・Discord・WhatsAppなど全サービス、個人・グループすべて）／全メールアカウント（kim@・seisaku-team@・saiyo@ほか、この組織で使う各Gmail）／Google Drive／freee／過去の会話／gb-reports／案件フォルダ／追いかけ台帳。「LINE/Beeper/Discord」とだけ書いて終わらせない。委任文に Beeper全チャット（全サービス・個人・グループ）が無ければ delegation-prompt-check が block、質問前に Beeper を探していなければ ask-self-search-check が block する。
 - 再発事例・詳細: portable-knowhow/23_探す範囲を広げてから聞く.md（2026-11-30 渋井Wi-Fi：委任文が「質問送信と並行してよい」と書き、探す語を忠岡・NTT西日本・フレッツに絞った。実際は Drive に楽天ひかりの契約書があった）
 <!-- END: 探す範囲を広げてから聞く -->
 

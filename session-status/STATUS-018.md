@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-11-29 10:05 JST
+# session-status  PC=018  host=018  updated 2026-11-29 11:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 75
+- 案件数: 73
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・autosession-fix-1128・停止・最終更新 11/28 18:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -10,7 +10,7 @@
 - 018・STATUS・完了・バックアップ失敗の修正を PR #2978 にまとめ、一時ファイル4件を除去し、自動マージを有効化した。CI 通過後に main へ入る。着地は auto-progress の永続チェック（label「バックアップ修正PRの作成」）が 2026-11-29 21:11 JST までに確認する。・期限2026-11-29 21:11 JST（永続チェックの期限）・次:PR #2978 が MERGED になったら、作業用018 で ClaudeDailyDriveBackup を手動実行し LastTaskResult=0 を読み戻す。未マージなら CI の失敗内容を見て修正を委譲する。C ドライブの 47GB zip（C:\Users\kimko\Downloads\260224_view.zip）の削除は金さんの返事
 - 018・作業用018 バックアップの Drive 到達（2026-11-29 深夜セッション）・進行中・03:40 の自動バックアップ実行を待機中。Drive サインインは kim 待ち・期限なし（毎日 03:40 に再実行されるため）・次:03:40 実行後に backup-to-drive.log を読み、staging が D へ移ったことと complete を確認する
 - 018・018 C ドライブ逼迫と ENOSPC（2026-11-29）・金さん待ち・C の空きを 40GB 以上にするには 48GB zip の削除が要り、削除は kim 承認必須（ki-20261128011329-8fd0 が 11/28 作成済み・shownCount=0 で未提示）。恒久対策の PR #2984 は衝突解消まで終わり CI 待ち。・期限なし（ただしバックアップの余裕は 5GB しかなく、再逼迫で ENOSPC 再発）・次:①承認が出たら C:\Users\kimko\Downloads\260224_view.zip を削除して `df -h /c` を読み戻す ②PR #2984 の CI 合格と auto-merge 着地を確認 ③codex-do の冷却リストが lane-doctor の実測生存を上書きする不具合を直す
-- 018・cc-pace-1127・完了・PR #2901 は 2026-11-27 23:19 JST にマージ済み（全CI pass）。018 への登録完了（OrgiastClaudePace: Ready / 毎時:23 / PT1H / PT55M、実機で読み戻し済み）。残り8台へは fleet 指示 prompt-20261127-142618-3940 を配布済み（PR #2918 マー・期限なし・次:各PCの反映は自動。翌朝7:30の日報に未反映PCが「未反映／未確認」として出る。別件で 018 の C ドライブ空きが 0 バイトになっており、削除は金さんの許可が要るため何もしていない（一時クローン87MBをDへ退避して129MB確保のみ）。解消方針の判断が要る。
+- 018・cc-pace-1127・停止・原因は確定したが、018 の実装レーンが全滅して修正を実装できない。codex-do の実出力で deepseek(60秒無出力)・cheap-code:deepseek(unrecognized_model)・glm(usage_limit)・gemini(残高402)・openrouter-code(冷却中)・cursor-agent(キー未設定) が全・期限なし・次:レーンが1本でも復帰したら `node tools/codex-do.mjs --prompt-file "C:/Users/kimko/gb-reports/cc-pace-1127/codex/fix-pace-host-normalize.md" --cwd <nightly-repo の専用worktree>` を実行して tools/claude-
 - 018・STATUS・金さん待ち・依頼1〜3（判定の修正を main へ着地・018 のタスク登録・今日分の報告を正本へ配信）と 014 への復旧依頼は完了。依頼4 の見張りも実装・テスト9件 pass・本物の GitHub での動作確認・push まで終わっているが、PR を作る `gh pr create` がこのセッションの lane-guard（ツール実行回数上限）に拒否され、委譲側・期限なし（明日 7:30 の日次報告は修正済みコードで動く。見張りが入るまでは、報告が出ないことに気付くのが遅れるリスクだけが残る）・次:kim がプロンプトに `[CLAUDE-IMPL-OK]` と書けば lane-guard が外れるので、この席で PR 作成 → CI → マージ → nightly-repo 更新 → `register-claude-pace-report-watch.ps1` で 018 に登録、まで続けて終える。手でやる場合のコマンドは REPORT.md の「
 - 018・cc-pace-1128-watch・停止・最終更新 11/28 15:38、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -22,9 +22,7 @@
 - 018・STATUS・完了・第2系統の実装・テスト・未通知13件の再通知・30分おきのタスク登録・見張りの発火確認まで、すべて実データで読み戻して確認済み。PR #2795 は main にマージ済み（merge commit 423ee860）。・期限なし・次:なし。タスク「OrgiastInquiryDiscordWatch」が30分おきに自動で回る。GAS 本体（onFormSubmit）の復旧はシートオーナー shirakawa@orgiast.jp の Apps Script 権限が必要で、第2系統が動いている間は業務影響が無いため急がない。
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 018・followup-ledger・停止・最終更新 11/29 10:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・furuyakami-app-integrate-1126・完了・最終更新 11/26 10:51、STATUS.mdなし、DONEあり、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:なし
-- 018・furuyakami-container-1126・完了・最終更新 11/26 10:21、STATUS.mdなし、DONEあり、REPORTあり、run.logあり・期限なし・次:なし
+- 018・followup-ledger・停止・最終更新 11/29 11:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-sync-1128・完了・最終更新 11/28 22:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・gakkai-kyosan-navi-followup-1128-readback・完了・学会協賛ナビのインバウンド6社の追いかけ状況を確定し、REPORT.md・DONE.txt・下書き6通を作成した・期限2026-12-01 午前中（東和薬品への返信。先方の11/5返信に23日未返信のため）・次:金さんが下書き6通を確認し、送信可否を判断する（最優先は東和薬品。12/1 月曜午前中）
 - 018・STATUS・完了・RMキャリア（メドレー）様 学会協賛候補4学会の調査を完了し、REPORT.md と DONE.txt を出力した（調査のみ・読み取り専用。社外連絡・支払い・本番変更はなし）・期限第99回日本胃癌学会総会の出展申込締切 2026年11月30日（RMキャリア様へ提案する場合の実質期限）・次:大橋様すり合わせで「空き状況（残小間数）」「広告メニュー」が必要になったら、各運営事務局への照会（＝社外連絡）の可否を金さんに確認してから実施する

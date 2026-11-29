@@ -973,18 +973,29 @@ function feedbackRepos(mapValue = process.env.FEEDBACK_REPO_MAP || '') {
   return [...new Set(Object.values({ ...DEFAULT_REPO_MAP, ...parseRepoMap(mapValue) }))];
 }
 
-function listFeedbackIssues() {
-  const probe = runGh(['--version']);
+export function isExpectedFeedbackRepoAccessFailure(result) {
+  const detail = `${result?.stderr ?? ''}\n${result?.stdout ?? ''}`;
+  return /could not resolve to a repository|repository not found|not found|http\s+(?:403|404)\b|resource not accessible|permission denied|forbidden/i.test(detail);
+}
+
+export function listFeedbackIssues(options = {}) {
+  const run = options.runGh ?? runGh;
+  const warn = options.warn ?? console.warn;
+  const repos = options.repos ?? feedbackRepos();
+  const probe = run(['--version']);
   if (probe.error || probe.status !== 0) return [];
   const found = [];
-  for (const repo of feedbackRepos()) {
-    const result = runGh(['issue', 'list', '--repo', repo, '--label', 'feedback', '--state', 'open', '--json', 'number,title,url,body,labels']);
+  for (const repo of repos) {
+    const result = run(['issue', 'list', '--repo', repo, '--label', 'feedback', '--state', 'open', '--json', 'number,title,url,body,labels']);
     if (result.error || result.status !== 0) {
-      console.warn(`auto-session: フォーム報告の取得失敗 repo=${repo}`);
-      continue;
+      if (isExpectedFeedbackRepoAccessFailure(result)) {
+        warn(`auto-session: フォーム報告の取得をスキップ（not found / 権限なし） repo=${repo}`);
+        continue;
+      }
+      throw new Error(`フォーム報告の取得失敗 repo=${repo}`);
     }
     try { found.push(...JSON.parse(result.stdout).map((issue) => ({ ...issue, repo }))); }
-    catch { console.warn(`auto-session: フォーム報告のJSON解析失敗 repo=${repo}`); }
+    catch { warn(`auto-session: フォーム報告のJSON解析失敗 repo=${repo}`); }
   }
   return found;
 }

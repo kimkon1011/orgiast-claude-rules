@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream';
 
 const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-session-test-'));
 process.env.ORGIAST_HOME = isolatedHome;
-const { BUILTIN_REPO_BY_KEYWORD, ROLE_NAMES, boundedCount, todoDoneDecision, DEFAULT_REPO, localDate, loadConfig, detectHistoryCwd, parseHandoff, sectionsForTodo, todoExclusionReason, todoExclusionReasons, dedupeKey, dedupeTodos, filterTodos, selectTodoLanes, logSlaOverflow, pickCwd, buildChildArgs, buildPrompt, buildFeedbackPrompt, buildRolePrompt, feedbackFailureBody, feedbackIssueExclusionReason, feedbackIssuesToUnmark, filterFeedbackIssues, feedbackNotifyUrl, normalizeGitHubRepo, feedbackRepoCwd, resolveClaudeExe, decideRun, markTodoDone, isTodoAlreadyDone, taskClosedBeforeLaunch, writeTodoDone, extractSessionId, transcriptPath, recoverSessionId, appendClosedSession, formatResultLine, parseArgs, deadlineDecision, runChild, loadClaudeExeHelpers, main } = await import('./auto-session.mjs');
+const { BUILTIN_REPO_BY_KEYWORD, ROLE_NAMES, boundedCount, todoDoneDecision, DEFAULT_REPO, localDate, loadConfig, detectHistoryCwd, parseHandoff, sectionsForTodo, todoExclusionReason, todoExclusionReasons, dedupeKey, dedupeTodos, filterTodos, selectTodoLanes, logSlaOverflow, pickCwd, buildChildArgs, buildPrompt, buildFeedbackPrompt, buildRolePrompt, feedbackFailureBody, feedbackIssueExclusionReason, feedbackIssuesToUnmark, filterFeedbackIssues, feedbackNotifyUrl, normalizeGitHubRepo, feedbackRepoCwd, isExpectedFeedbackRepoAccessFailure, listFeedbackIssues, resolveClaudeExe, decideRun, markTodoDone, isTodoAlreadyDone, taskClosedBeforeLaunch, writeTodoDone, extractSessionId, transcriptPath, recoverSessionId, appendClosedSession, formatResultLine, parseArgs, deadlineDecision, runChild, loadClaudeExeHelpers, main } = await import('./auto-session.mjs');
 const historyCwd = String.raw`c:\Users\example\Downloads\work`;
 const completedSummary = 'やったこと: 対象のコードを修正してコミットした。検証したこと: 回帰テストを実行し全件成功を確認した。残ったこと: なし';
 
@@ -635,6 +635,45 @@ test('PR URL が無いフォーム報告だけ in-progress ラベル解除対象
   const noPr = { issue: { number: 3 }, stdout: '完了', summary: 'PR は作成できませんでした' };
   assert.deepEqual(feedbackIssuesToUnmark([stdoutPr, summaryPr, noPr]), [noPr.issue]);
   assert.deepEqual(feedbackIssuesToUnmark([]), []);
+});
+
+test('フォーム報告は not found / 権限なしのリポジトリだけ警告にして継続する', () => {
+  const warnings = [];
+  const responses = [
+    { status: 0, stdout: 'gh version 2.0', stderr: '' },
+    { status: 1, stdout: '', stderr: 'GraphQL: Could not resolve to a Repository with the name nishiOrgiast/cafe-checklist-app.' },
+    { status: 0, stdout: JSON.stringify([{ number: 7, title: '修正', labels: [] }]), stderr: '' },
+  ];
+  const issues = listFeedbackIssues({
+    repos: ['nishiOrgiast/cafe-checklist-app', 'acme/available'],
+    runGh: () => responses.shift(),
+    warn: (message) => warnings.push(message),
+  });
+  assert.deepEqual(issues, [{ repo: 'acme/available', number: 7, title: '修正', labels: [] }]);
+  assert.match(warnings[0], /not found \/ 権限なし/);
+});
+
+test('not found のフォーム報告リポジトリが1件あっても auto-session は exit 0', async () => {
+  const responses = [
+    { status: 0, stdout: 'gh version 2.0', stderr: '' },
+    { status: 1, stdout: '', stderr: 'Could not resolve to a Repository' },
+  ];
+  const code = await main(['--dry-run'], {
+    listFeedbackIssues: () => listFeedbackIssues({ repos: ['nishiOrgiast/cafe-checklist-app'], runGh: () => responses.shift(), warn: () => {} }),
+    listTaskLedgerItems: async () => [],
+  });
+  assert.equal(code, 0);
+});
+
+test('フォーム報告の通信障害は本当の失敗として握りつぶさない', () => {
+  assert.equal(isExpectedFeedbackRepoAccessFailure({ status: 1, stderr: 'connection reset by peer' }), false);
+  assert.throws(() => listFeedbackIssues({
+    repos: ['acme/app'],
+    runGh: (() => {
+      const responses = [{ status: 0, stdout: 'gh version 2.0' }, { status: 1, stderr: 'connection reset by peer' }];
+      return () => responses.shift();
+    })(),
+  }), /フォーム報告の取得失敗 repo=acme\/app/);
 });
 
 function mainIoWithFeedback(status) {

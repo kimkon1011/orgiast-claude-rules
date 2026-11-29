@@ -2,7 +2,7 @@
 // 確かめずに断定しない検査（kim 2026-11-30 GB-239）。否定・肯定どちらの断定にも「どこで確かめたか」を要求する。
 // 使い方: node tools/unverified-claim-check.mjs --file <報告・委任文・下書き>。pass は exit 0、差し戻しは exit 2。
 import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 export const REJECT_NOTE = '確かめずに答えると、誤りを見つけて直す手間をユーザーに押しつけます（ユーザーの負担を軽視する重大な誤り）。金さんには出さず、実物で確かめてから出し直す。';
 
@@ -79,6 +79,6 @@ export function main(argv = process.argv.slice(2), io = {}) {
   (io.stderr || console.error)(`[UNVERIFIED-CLAIM] 差し戻し: ${r.note}\n` + r.reasons.map(x => `- ${x}`).join('\n'));
   return 2;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntry(import.meta.url)) {
   try { process.exitCode = main(); } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

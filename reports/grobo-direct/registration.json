@@ -1,0 +1,14 @@
+{
+  "updatedAt": "2026-11-29T18:19:32.3571619+00:00",
+  "hosts": {
+    "019": {
+      "registered": true,
+      "checkedAtJst": "2026-11-30T03:19:32.2317531+09:00",
+      "taskState": "Ready",
+      "heartbeatOk": true,
+      "uploadOk": false,
+      "yesterdayViolations": 0,
+      "note": "Drive upload failed: channel gws returned HTTP 403 (GWS request rejected or upstream unavailable)"
+    }
+  }
+}

@@ -15,7 +15,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { TROUBLE_RX, normalizeQuestion } from './lib/first-sentence-answer.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.dirname(__dirname);
 
 export const DEFAULT_EXCLUDE_TITLES = [
   'clawd-connector', 'orgiast-sales-report', 'Grok Bot', 'ChatGPT', 'Muse',
@@ -34,7 +39,7 @@ export function isAsk(text) {
   const t = plain(text);
   if (!t) return false;
   if (CLOSING_ONLY_RX.test(t)) return false;
-  return ASK_RX.test(t);
+  return ASK_RX.test(t) || TROUBLE_RX.test(t);
 }
 
 // 1つの会話について、最後の自分の発言より後に来た相手の発言を見て、未返信なら1件返す。
@@ -54,14 +59,19 @@ export function pendingFromChat(chat, messages, { now = Date.now(), minMinutes =
   const relevant = chat.type === 'group' ? inbound.filter(toKim) : inbound;
   if (!relevant.length) return null;
   const asks = relevant.filter(m => isAsk(m.text));
+  // 同じ質問が2回以上＝答え漏れ（kim 2026-11-30）
+  const seen = new Map();
+  for (const m of relevant) { const k = normalizeQuestion(m.text); if (k) seen.set(k, (seen.get(k) || 0) + 1); }
+  const repeated = [...seen.values()].some(n => n >= 2);
   const attachments = relevant.reduce((n, m) => n + (m.attachments?.length || 0), 0);
   const inboxItem = relevant.map(m => kimInboxOpen.get(`${chat.id}:${m.id}`)).find(Boolean) || null;
-  if (!asks.length && !inboxItem) return null;
+  if (!asks.length && !inboxItem && !repeated) return null;
   return {
     chatID: chat.localChatID || chat.id, roomID: chat.id, title, type: chat.type || '',
     network: chat.network || chat.accountID || '',
     latestAt: latest.timestamp, waitingMinutes: Math.round(ageMin),
-    reason: inboxItem ? `kim-inbox で止まっている（${inboxItem.id}・${inboxItem.reason || '判断待ち'}）` : '相手の質問・依頼に未返信',
+    repeated,
+    reason: repeated ? '同じ質問が2回届いている（答え漏れ）。最初の一文で答えるか「今調べています。わかったらこちらから連絡します」をすぐ送る' : (inboxItem ? `kim-inbox で止まっている（${inboxItem.id}・${inboxItem.reason || '判断待ち'}）` : '相手の質問・依頼に未返信'),
     kimInboxId: inboxItem?.id || null,
     attachments,
     asks: (asks.length ? asks : relevant).slice(-4).map(m => ({ id: m.id, at: m.timestamp, sender: m.senderName || '', text: plain(m.text).slice(0, 400) })),
@@ -86,10 +96,22 @@ export function readKimInboxOpen(home, { maxDays = 7, now = Date.now() } = {}) {
   return map;
 }
 
+export function loadStaffNames(file) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+    const names = new Set();
+    for (const p of raw.people || []) {
+      for (const n of p.names || []) names.add(n);
+    }
+    return [...names];
+  } catch { return []; }
+}
+
 export function renderMarkdown(items, { now = Date.now() } = {}) {
   const jst = new Date(now + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' ');
   const lines = [`# 社内の未返信（質問・依頼）${jst} JST  ${items.length}件`, '',
-    '見回りの回のうちに、AI が返事まで送る（社内は確認不要・rules/internal-reply-push.md）。金さんにしか決められないことだけ、返事で「確認して○時までに返します」と伝えたうえで金さんに聞く。', ''];
+    '見回りの回のうちに、AI が返事まで送る（社内は確認不要・rules/internal-reply-push.md）。金さんにしか決められないことだけ、返事で「確認して○時までに返します」と伝えたうえで金さんに聞く。',
+    '返事は最初の一文で質問に直接答える。すぐ答えられなければ先に「今調べています。わかったらこちらから連絡します」と送る。', ''];
   for (const it of items) {
     lines.push(`## ${it.title}（chat ${it.chatID}・${Math.round(it.waitingMinutes / 6) / 10}時間待ち）`);
     lines.push(`- 理由: ${it.reason}${it.attachments ? `／添付 ${it.attachments}件（中身を開いて確かめる）` : ''}`);
@@ -138,7 +160,7 @@ async function main(argv = process.argv.slice(2)) {
     console.error(`Beeper に接続できません: ${e.message}`);
     return 2;
   }
-  items.sort((x, y) => y.waitingMinutes - x.waitingMinutes);
+  items.sort((x, y) => (y.repeated === true) - (x.repeated === true) || y.waitingMinutes - x.waitingMinutes);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'internal-pending.json'), JSON.stringify({ checkedAt: new Date(now).toISOString(), items }, null, 2));
   const md = renderMarkdown(items, { now });

@@ -1428,3 +1428,62 @@ test('parseArgs: --backfill-media requires --since and --chat', () => {
     },
   );
 });
+
+test('line-chat: 広い窓で制限時間に達しても、完了チャットの結果と再開位置を返し、次回は続きから完走する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const now = Date.now();
+  const home = makeTestHome(t);
+  const chatIds = ['!a', '!b', '!c'];
+  const calls = [];
+  const mkFetch = (abortAt) => {
+    const controller = new AbortController();
+    const f = async (url, init = {}) => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/messages')) {
+        const id = decodeURIComponent(u.split('/chats/')[1].split('/messages')[0]);
+        calls.push(id);
+        if (id === abortAt) { controller.abort(); throw new DOMException('aborted', 'AbortError'); }
+        return Response.json({ items: [{ id: `m-${id}`, senderName: 'A', text: `業務 ${id}`, timestamp: new Date(now - 1000).toISOString() }], hasMore: false });
+      }
+      if (u.includes('/v1/chats')) return Response.json({ items: chatIds.map(id => ({ id, accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務' + id, lastActivity: new Date(now).toISOString() })) });
+      return Response.json({});
+    };
+    return { f, signal: controller.signal };
+  };
+  const base = { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases };
+  const r1 = mkFetch('!c');
+  const page1 = await collectSource('line-chat', { ...base, fetchImpl: r1.f, signal: r1.signal });
+  assert.equal(page1.partial, true);
+  assert.match(page1.error, /timed out/);
+  assert.deepEqual(page1.messages.map(m => m.channelId), ['!a', '!b']);
+  assert.equal(page1.cursor.chatId, '!c');
+  assert.equal(page1.cursor.since, 0);
+  calls.length = 0;
+  const r2 = mkFetch('none');
+  const page2 = await collectSource('line-chat', { ...base, cursor: page1.cursor, fetchImpl: r2.f, signal: r2.signal });
+  assert.deepEqual(calls, ['!c']);
+  assert.deepEqual(page2.messages.map(m => m.channelId), ['!c']);
+  assert.equal(page2.partial, undefined);
+  assert.equal(page2.cursor.chatId, undefined);
+});
+
+test('line-chat: 1チャットも完了しないまま時間切れなら、接続失敗ではなく時間切れとして失敗する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const controller = new AbortController();
+  const fetchImpl = async url => {
+    const u = String(url);
+    if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+    if (u.includes('/messages')) { controller.abort(); throw new DOMException('aborted', 'AbortError'); }
+    return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date().toISOString() }] });
+  };
+  await assert.rejects(collectSource('line-chat', { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, fetchImpl, signal: controller.signal }), /timed out/);
+});
+
+test('line-chat: 通常の接続失敗（abort ではない）は従来どおり Beeper 利用不可', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const fetchImpl = async () => { throw new TypeError('fetch failed'); };
+  await assert.rejects(collectSource('line-chat', { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, fetchImpl, signal: new AbortController().signal }), /Beeper Desktop API unavailable/);
+});

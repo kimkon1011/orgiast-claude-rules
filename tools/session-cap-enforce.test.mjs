@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { db } from './fixtures/session-cap-state.mjs';
 import { main } from './session-cap-enforce.mjs';
+import { parseJsonLoose } from './lib/json-read.mjs';
 
 const now = Date.parse('2026-11-27T12:00:00Z'), hour = 3600000;
 function fixture(t) {
@@ -173,4 +174,42 @@ test('unreadable protections fail closed; failed kill leaves the session in plac
   assert.ok(f.exists(id)); assert.equal(fs.existsSync(f.arch), false);
   fs.writeFileSync(f.stateFile, 'broken');
   assert.equal(await main(f.options), 1); assert.ok(f.exists(id)); assert.deepEqual(f.killed, []);
+});
+
+test('parseJsonLoose: Japanese text in CommandLine does not corrupt JSON parse', t => {
+  // Real-world input: PowerShell output with Japanese process command line
+  const japaneseCmd = '社外送信・支払い・入札・購入・予約確定・削除・権限変更';
+  const input = JSON.stringify([
+    { ProcessId: 1234, CommandLine: `"C:\\Program Files\\nodejs\\node.exe" ${japaneseCmd}` },
+    { ProcessId: 5678, CommandLine: 'C:\\Windows\\System32\\notepad.exe' },
+  ]);
+  const result = parseJsonLoose(input, { source: 'test-japanese' });
+  assert.equal(Array.isArray(result), true);
+  assert.equal(result.length, 2);
+  assert.equal(result[0].ProcessId, 1234);
+  assert.ok(result[0].CommandLine.includes('社外送信'));
+  assert.ok(result[0].CommandLine.includes('権限変更'));
+  assert.equal(result[1].ProcessId, 5678);
+});
+
+test('parseJsonLoose: BOM-prefixed JSON parses correctly', t => {
+  const input = '\uFEFF' + JSON.stringify({ ProcessId: 999, CommandLine: 'cmd.exe' });
+  const result = parseJsonLoose(input, { source: 'test-bom' });
+  assert.equal(result.ProcessId, 999);
+  assert.equal(result.CommandLine, 'cmd.exe');
+});
+
+test('parseJsonLoose: corrupted prefix text (eg. ? garbage) does not crash, finds valid JSON suffix', t => {
+  // Real corrupted input: PowerShell output where non-UTF8 bytes produce "?" prefix
+  const clean = JSON.stringify({ ProcessId: 42, CommandLine: 'explorer.exe' });
+  const garbled = '?some garbage prefix text???\n' + clean;
+  const result = parseJsonLoose(garbled, { source: 'test-corrupted' });
+  assert.equal(result.ProcessId, 42);
+  assert.equal(result.CommandLine, 'explorer.exe');
+});
+
+test('parseJsonLoose: completely invalid input with no valid JSON throws SyntaxError', t => {
+  assert.throws(() => {
+    parseJsonLoose('?�?�完全に壊れたバイナリ', { source: 'test-binary' });
+  }, SyntaxError);
 });

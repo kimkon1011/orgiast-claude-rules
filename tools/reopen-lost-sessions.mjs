@@ -999,8 +999,30 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
     progress('auth', 'credentials loaded');
     const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01',
       'anthropic-beta': 'ccr-byoc-2025-07-29', 'x-organization-uuid': org };
-    const cli = claudeCli || resolveClaudeCli({ env, exists: fsImpl.existsSync, readdir: fsImpl.readdirSync, spawn });
+    let cli = claudeCli || null;
+    if (!cli) {
+      try {
+        cli = resolveClaudeCli({ env, exists: fsImpl.existsSync, readdir: fsImpl.readdirSync, spawn });
+      } catch (e) {
+        if (e.message !== 'claude CLI not found') throw e;
+      }
+    }
     const alive = () => {
+      // The local session registry is the supported fallback when Claude Code is
+      // not installed.  Resolve failure must not prevent the rest of the
+      // reconnect scan from running.
+      if (!cli) {
+        result.aliveSource = 'registry';
+        result.agentsError = 'claude CLI not found';
+        result.agentsDiag = {
+          elapsedMs: null,
+          stderr: null,
+          signal: null,
+          cwd: process.cwd(),
+          claudeEnvKeys: Object.keys(process.env).filter(k => k.includes('CLAUDE')),
+        };
+        return agentsFromRegistry(path.join(base, 'sessions'));
+      }
       // Stage 1: claude agents --json with 30s timeout, no retry
       try {
         const start = Date.now();

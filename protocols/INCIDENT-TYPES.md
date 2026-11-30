@@ -89,3 +89,4 @@
 - 型: 絶対ルールを抽出対象の見出し外に置き、全PCの CLAUDE.md に届かない → ONBOARDING.md の実ファイルから絶対ルールを抽出し、必須語を検査する回帰テストで防止する。
 - 型: 「Aが決まったらB」の条件つき次の手が台帳に無く、依存の片方クローズで落ちる（2026-11-28 内藤さん件）→ 横展開: followup-ledger の add/check/complete/wait-check、close-session、STATUS の待ち事項／ゲート: tools/conditional-next.test.mjs（10件）＋close-session の wait-check 警告（--ack-dependent）＋complete の closeGuard
 - 型: 終了時に台帳登録が無い → 終了処理（claude -p wrapper / exit ハンドラ）が gb-reports の未完了フォルダを followup-ledger に自動登録しない。横展開: ledger-open-item（check 内蔵 scan / 終了時 open CLI）／ゲート: ledger-gap.test.mjs（回帰テスト）
+- 型: 返事が要る連絡への返事案を参照だけにし（「前にお見せした文案のとおり」）、相手の候補を飛ばして自社都合の別日を出し、失礼な確認（「12月の日程で合ってますよね？」）を入れた（2026-11-30 内藤顧問件）→ 横展開: ONBOARDING／rules/absolute-rules.md／portable-knowhow/34・README・hot.md、ふわ・ドット（文案は未送信）／ゲート: tools/reply-draft-upfront-check.mjs は未実装（2026-11-30、Claude 直接実装は §1.18 で禁止・委譲も不可の指示のため保留）

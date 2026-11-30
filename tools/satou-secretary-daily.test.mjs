@@ -789,3 +789,80 @@ test("Discordが未送信を確定した失敗では07:30の再試行を許可�
   const sent=await deliverReport({text:"本文"},{now:new Date("2026-11-13T07:30:00+09:00"),deps});
   assert.equal(sent.messageId,"retry-ok");assert.equal(attempts,2);
 });
+
+// ─────────── aggregateActiveCases 追加テスト ───────────
+
+test("aggregateActiveCases: appOnlyDealsの梅華会（受注）を確定にカウント", () => {
+  const result = aggregateActiveCases([], {
+    appOnlyDeals: [
+      { company: "医療法人梅華会", title: "イベント", status: "受注", dealId: "d1" },
+    ],
+    reconcileRows: [],
+  });
+  assert.equal(result.total, 1);
+  assert.equal(result.confirmed, 1);
+  assert.equal(result.adjusting, 0);
+  assert.equal(result.appOnlyCount, 1);
+});
+
+test("aggregateActiveCases: appOnlyDealsが台帳と重複しない", () => {
+  const cases = [
+    { code: "C001", client: "株式会社サンプル", name: "テスト案件", state: "確定", reason: "営業", delivery: new Date("2026-12-01"), deliveryText: "2026-12-01" },
+  ];
+  const result = aggregateActiveCases(cases, {
+    appOnlyDeals: [
+      { company: "株式会社サンプル", title: "重複", status: "受注", dealId: "d1" },
+    ],
+    reconcileRows: [],
+  });
+  assert.equal(result.total, 1);
+  assert.equal(result.confirmed, 1);
+  assert.equal(result.appOnlyCount, 0);
+});
+
+test("aggregateActiveCases: 鳳土木事務所はstale（納品日30日前・アプリやり取り0）", () => {
+  const nov30 = new Date("2026-11-30T06:30:00+09:00");
+  const cases = [
+    { code: "261001ODB", client: "鳳土木事務所", name: "案件", state: "アプローチリスト", reason: "営業", delivery: new Date("2026-10-01"), deliveryText: "2026-10-01" },
+  ];
+  const result = aggregateActiveCases(cases, {
+    appOnlyDeals: [],
+    reconcileRows: [],
+  });
+  assert.equal(result.stale.length, 1);
+  assert.equal(result.stale[0].client, "鳳土木事務所");
+  assert.equal(result.total, 0);
+});
+
+test("aggregateActiveCases: staleにならない（納品日30日前でもアプリ活動あり）", () => {
+  const cases = [
+    { code: "C002", client: "サンプル", name: "案件", state: "アプローチリスト", reason: "営業", delivery: new Date("2026-10-01"), deliveryText: "2026-10-01" },
+  ];
+  const result = aggregateActiveCases(cases, {
+    appOnlyDeals: [],
+    reconcileRows: [{ code: "C002", count14d: 3, count30d: 5 }],
+  });
+  assert.equal(result.stale.length, 0);
+  assert.equal(result.total, 1);
+});
+
+test("aggregateActiveCases: キャンセルをCLOSEDとして除外", () => {
+  const cases = [
+    { code: "C001", client: "パレス", name: "キャンセル案件", state: "キャンセル", reason: "営業" },
+  ];
+  const result = aggregateActiveCases(cases);
+  assert.equal(result.total, 0);
+});
+
+test("buildDailyReport: 担当案件行に内訳を含む", async () => {
+  const report = await buildDailyReport({
+    now: new Date("2026-11-10T06:30:00+09:00"),
+    cases: [
+      { code: "C001", client: "テスト", name: "確定案件", state: "確定", deliveryText: "2026-12-01" },
+    ],
+    messages: [],
+    actions: [],
+    salesApp: { appOnlyDeals: [], rows: [] },
+  }, { askLlm: async () => "なし" });
+  assert.match(report.text, /■担当案件：計\d+件（確定\d+件／提案・調整中\d+件）※台帳\d+件＋営業アプリのみ\d+件/);
+});

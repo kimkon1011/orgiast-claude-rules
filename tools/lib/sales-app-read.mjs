@@ -103,8 +103,12 @@ export function jstDayOffset(now = new Date(), deltaDays = 0) {
 export function normalizeCompanyName(value) {
   return String(value ?? "")
     .normalize("NFKC")
-    .replace(/[\s　]+/g, "")
-    .replace(/\(株\)|（株）|㈱|株式会社|合同会社|有限会社|一般社団法人|医療法人/g, "")
+    .replace(/[\t\n\r\s　]+/g, "")
+    .replace(/(?:様|御中)$/g, "")
+    .replace(
+      /\(株\)|（株）|㈱|株式会社|合同会社|有限会社|一般社団法人|医療法人|学校法人|社会福祉法人|一般財団法人|公益社団法人|公益財団法人/g,
+      "",
+    )
     .toLowerCase();
 }
 
@@ -199,13 +203,18 @@ export function isActiveUnmatchedDeal(
   companyName = "",
   now = new Date(),
 ) {
-  if (!deal || !isSalesPipelineOpen(deal)) return false;
+  if (!deal) return false;
   if (isTestCompanyName(companyName)) return false;
   if (isEmptyOrLegalOnlyCompanyName(companyName)) return false;
+  const open = isSalesPipelineOpen(deal);
+  const won = isSalesWon(deal);
+  if (!open && !won) return false;
+  // 受注は、直近30日やり取り or next_contact_date in range
   if (Number(activity?.count30d || 0) > 0) return true;
   const ncd = String(deal.next_contact_date || "").trim();
-  if (!ncd) return false;
-  return ncd >= jstDayOffset(now, -30);
+  if (ncd && ncd >= jstDayOffset(now, -30)) return true;
+  // 受注で上記条件を満たさない場合は false（古い受注は除外）
+  return false;
 }
 
 function readEnvFileValues(envFile) {
@@ -561,6 +570,50 @@ export function matchCaseToDeal(caseItem, deals, { customerById, linksByDeal } =
   return { deal: null, method: "一致なし" };
 }
 
+/**
+ * 1案件に紐づく全 deal を返す（deal_code → master_row_links → 会社名完全一致）。
+ * matchCaseToDeal が最初の1件だけ返すのに対し、こちらは重複も含めて返す。
+ */
+export function findMatchingDeals(caseItem, deals, { customerById, linksByDeal } = {}) {
+  const code = baseDealCode(caseItem?.code);
+  const matched = [];
+  const methods = [];
+
+  if (code) {
+    const hits = deals.filter((d) => baseDealCode(d.deal_code) === code);
+    for (const d of hits) {
+      matched.push(d);
+      methods.push("deal_code");
+    }
+  }
+
+  const row = Number(caseItem?.masterRow);
+  if (Number.isFinite(row) && row > 0 && linksByDeal) {
+    for (const d of deals) {
+      if (matched.includes(d)) continue;
+      const links = linksByDeal.get(d.id) || [];
+      if (links.some((l) => Number(l.last_row_number) === row && !l.missing_since)) {
+        matched.push(d);
+        methods.push("master_row_links");
+      }
+    }
+  }
+
+  const companyKey = normalizeCompanyName(caseItem?.client);
+  if (companyKey && !isGenericCompanyName(caseItem?.client)) {
+    for (const d of deals) {
+      if (matched.includes(d)) continue;
+      const name = customerById?.get(d.customer_id)?.company_name || "";
+      if (normalizeCompanyName(name) === companyKey) {
+        matched.push(d);
+        methods.push("company_name");
+      }
+    }
+  }
+
+  return { deals: matched, methods };
+}
+
 export function detectDiscrepancies(
   {
     caseItem = null,
@@ -580,8 +633,10 @@ export function detectDiscrepancies(
   const recent14 = Number(activity?.count14d || 0) > 0;
   const masterLost = caseItem ? isMasterLost(caseItem.state) : false;
   const masterPipeline = caseItem ? isMasterPipeline(caseItem.state) : false;
+  const masterDone = caseItem ? isMasterDone(caseItem.state) : false;
   const salesFollowOrPipeline = deal ? isSalesFollowOrPipeline(deal) : false;
   const salesLost = deal ? isSalesLost(deal) : false;
+  const salesWon = deal ? isSalesWon(deal) : false;
 
   // 1) 状態逆転: マスター失注 × (進行中系 or 直近14日)
   if (caseItem && masterLost && deal && (salesFollowOrPipeline || recent14)) {
@@ -597,7 +652,18 @@ export function detectDiscrepancies(
     reasons.push("マスターは進行中だが営業アプリは失注");
   }
 
-  // 3) 次回連絡日超過: 進行中/追いかけのみ。
+  // 3) 状態食い違い: マスター確定前 × 営業アプリ受注
+  if (caseItem && masterPipeline && deal && salesWon) {
+    const base = `状態食い違い（マスター=${caseItem.state}／アプリ=受注）`;
+    reasons.push(recent14 ? `${base}：マスターを確定に直す候補` : base);
+  }
+
+  // 4) 状態食い違い: マスター完了系 × 営業アプリ進行中/追いかけ/長期フォロー
+  if (caseItem && masterDone && deal && salesFollowOrPipeline) {
+    reasons.push(`状態食い違い（マスター=${caseItem.state}／アプリ=${salesAppStatusLabel(deal)}）`);
+  }
+
+  // 5) 次回連絡日超過: 進行中/追いかけのみ。
   // 未照合 deal は「マスター未掲載」候補と同じ鮮度があるときだけ（古い失注・受注・放置を除外）。
   if (
     deal &&
@@ -609,12 +675,12 @@ export function detectDiscrepancies(
     reasons.push(`次回連絡日 ${deal.next_contact_date} 超過（未対応）`);
   }
 
-  // 4) 営業アプリ未登録 — タブ用。日報では discrepancyReportLines が除外する。
+  // 6) 営業アプリ未登録 — タブ用。日報では discrepancyReportLines が除外する。
   if (caseItem && !deal) {
     reasons.push("営業アプリ未登録");
   }
 
-  // 5) マスター未掲載 — 進行中/追いかけかつ鮮度あり。テスト・法人格のみ除外。
+  // 7) マスター未掲載 — 進行中/追いかけかつ鮮度あり。テスト・法人格のみ除外。
   if (!caseItem && deal && isActiveUnmatchedDeal(deal, activity, company, now)) {
     reasons.push("マスター未掲載（佐藤担当deal）");
   }
@@ -680,8 +746,8 @@ export function reconcileRowsToSheet(rows = []) {
 
 export function discrepancySeverity(row = {}) {
   const d = String(row.discrepancy || "");
-  // 日報順: 状態逆転 → 次回連絡日超過 → マスター未掲載
-  if (/マスターは失注/.test(d) || /マスターは進行中だが営業アプリは失注/.test(d))
+  // 日報順: 状態逆転/食い違い → 次回連絡日超過 → マスター未掲載
+  if (/マスターは失注/.test(d) || /マスターは進行中だが営業アプリは失注/.test(d) || /状態食い違い/.test(d))
     return 1;
   if (/次回連絡日/.test(d)) return 2;
   if (/マスター未掲載/.test(d)) return 3;
@@ -694,7 +760,12 @@ function reportableDiscrepancy(row = {}) {
     .split(" / ")
     .map((x) => x.trim())
     .filter(Boolean)
-    .filter((p) => p !== "営業アプリ未登録");
+    .filter(
+      (p) =>
+        p !== "営業アプリ未登録" &&
+        !p.startsWith("マスター内で重複") &&
+        !p.startsWith("営業アプリ内で重複"),
+    );
   return parts.length ? parts.join(" / ") : "";
 }
 
@@ -763,30 +834,42 @@ export async function reconcileSalesAppWithLedger(
     await fetchDealActivitySummary(cfg, { deals, sinceIso, now, fetchImpl });
 
   const usedDealIds = new Set();
-  const rows = [];
+  const rawRows = [];
 
   for (const caseItem of ledgerCases) {
-    const { deal, method } = matchCaseToDeal(caseItem, deals, {
+    const { deals: matchedDeals, methods } = findMatchingDeals(caseItem, deals, {
       customerById,
       linksByDeal,
     });
-    if (deal) usedDealIds.add(deal.id);
+
+    // Mark all matching deals as used
+    for (const d of matchedDeals) usedDealIds.add(d.id);
+
+    // If multiple deals from the same company, note duplication
+    const appDupe =
+      matchedDeals.length >= 2
+        ? `営業アプリ内で重複（${matchedDeals.length}件）`
+        : "";
+
+    const deal = matchedDeals[0] || null;
+    const method = methods[0] || "一致なし";
     const activity = deal
-      ? activityByDeal.get(deal.id) || {
-          count14d: 0,
-          count30d: 0,
-          latestAt: null,
-        }
+      ? activityByDeal.get(deal.id) || { count14d: 0, count30d: 0, latestAt: null }
       : { count14d: 0, count30d: 0, latestAt: null };
     const company =
       caseItem?.client ||
       customerById?.get(deal?.customer_id)?.company_name ||
       "";
+
     const discrepancies = detectDiscrepancies(
       { caseItem, deal, matchMethod: method, activity, companyName: company },
       now,
     );
-    rows.push(
+    if (appDupe && deal) {
+      discrepancies.push(appDupe);
+    }
+
+    rawRows.push(
       buildReconcileRow({
         caseItem,
         deal,
@@ -798,7 +881,36 @@ export async function reconcileSalesAppWithLedger(
     );
   }
 
+  // Deduplicate rows by code (keep first, merge masterRow info for dupes)
+  const rows = [];
+  const seenCodes = new Map(); // code → { row, masterRows: [] }
+  for (const r of rawRows) {
+    if (!r.code) {
+      rows.push(r);
+      continue;
+    }
+    if (seenCodes.has(r.code)) {
+      seenCodes.get(r.code).masterRows.push(r.code); // placeholder, we track masterRows from caseItem
+    } else {
+      // Find the masterRows for this code
+      const masterRows = ledgerCases
+        .filter((c) => baseDealCode(c.code) === r.code)
+        .map((c) => c.masterRow)
+        .filter(Boolean);
+      seenCodes.set(r.code, { row: r, masterRows: [...new Set(masterRows)] });
+    }
+  }
+  for (const [, { row, masterRows }] of seenCodes) {
+    if (masterRows.length >= 2) {
+      const existing = row.discrepancy;
+      const dupeNote = `マスター内で重複（行${masterRows.join("/")}）`;
+      row.discrepancy = existing ? `${existing} / ${dupeNote}` : dupeNote;
+    }
+    rows.push(row);
+  }
+
   // 佐藤担当 deal で台帳に無いもの
+  const appOnlyDeals = [];
   for (const deal of deals) {
     if (usedDealIds.has(deal.id)) continue;
     if (!/佐藤/.test(String(deal.sales_owner || ""))) continue;
@@ -828,6 +940,15 @@ export async function reconcileSalesAppWithLedger(
         customerById,
       }),
     );
+    // Collect app-only deals for aggregateActiveCases
+    appOnlyDeals.push({
+      company,
+      title: deal.deal_title || "",
+      status: deal.status || "",
+      next_contact_date: deal.next_contact_date || "",
+      latestAt: activity.latestAt || null,
+      dealId: deal.id,
+    });
   }
 
   return {
@@ -843,6 +964,7 @@ export async function reconcileSalesAppWithLedger(
       discrepancyCount: rows.filter((r) => r.discrepancy).length,
       envFile: cfg.envFile || null,
     },
+    appOnlyDeals,
   };
 }
 

@@ -16,6 +16,8 @@ import { latestOf, writeContextMarker } from "./lib/send-context.mjs";
 import {
   safeReconcileSalesApp,
   defaultDryRunSalesLinkPath,
+  normalizeCompanyName,
+  MASTER_PIPELINE,
 } from "./lib/sales-app-read.mjs";
 export const LEDGER_ID = "17h_x-1kdxI_92H_dXBydclLsxUmYKa-ut0P3begM_j0",
   MASTER_ID = "14RC6og1ma_I3LGHwCVwswKArgHwCOPxWlPB3g8adaYY";
@@ -41,7 +43,7 @@ const USER = "seisaku-team@orgiast.jp",
     "アシスタント",
   ],
   ACTIVE = new Set(["確定", "アプローチリスト"]),
-  CLOSED = new Set(["納品完了", "失注"]);
+  CLOSED = new Set(["納品完了", "失注", "キャンセル"]);
 const norm = (x) =>
     String(x ?? "")
       .normalize("NFKC")
@@ -432,8 +434,12 @@ export function previousBusinessJstDayRange(now = new Date()) {
   return { start, end, date: fmt(start) };
 }
 const baseCode = (x) => txt(x).replace(/_\d+$/, "");
-export function aggregateActiveCases(cases = []) {
+export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileRows = [] } = {}) {
   const by = new Map();
+  const now = new Date();
+  const staleList = [];
+
+  // 1) Ledger cases
   for (const x of cases) {
     if (CLOSED.has(x.state) || !txt(x.code)) continue;
     const k = baseCode(x.code);
@@ -443,6 +449,58 @@ export function aggregateActiveCases(cases = []) {
       by.set(k, { ...(x.state === "確定" ? x : previous), reason });
     }
   }
+
+  // 2) App-only deals: merge into the same map, using normalized company name
+  const appOnlyCount = { confirmed: 0, adjusting: 0 };
+  const seenCompany = new Set();
+  for (const caseItem of by.values()) {
+    if (caseItem.client) seenCompany.add(normalizeCompanyName(caseItem.client));
+  }
+  for (const a of appOnlyDeals) {
+    const companyKey = normalizeCompanyName(a.company);
+    if (!companyKey || seenCompany.has(companyKey)) continue; // already in ledger
+    if (a.status === "受注") {
+      appOnlyCount.confirmed++;
+      by.set(`__apponly_${a.dealId}`, {
+        code: "",
+        client: a.company,
+        name: a.title,
+        state: "確定",
+        reason: "営業アプリのみ",
+        delivery: null,
+        deliveryText: "",
+      });
+    } else if (a.status && a.status !== "失注") {
+      appOnlyCount.adjusting++;
+      by.set(`__apponly_${a.dealId}`, {
+        code: "",
+        client: a.company,
+        name: a.title,
+        state: "提案・調整中",
+        reason: "営業アプリのみ",
+        delivery: null,
+        deliveryText: "",
+      });
+    }
+  }
+
+  // 3) Stale detection: pre-confirmed states, delivery >30d ago, app 0 activity in 30d
+  const cut = new Date(now);
+  cut.setDate(cut.getDate() - 30);
+  for (const [k, item] of by) {
+    if (k.startsWith("__apponly_")) continue; // app-only deals not subject to stale
+    if (!MASTER_PIPELINE.has(item.state)) continue;
+    if (!item.delivery || item.delivery > cut) continue;
+    // Check if reconcile has app activity data for this case
+    const hasAppActivity = reconcileRows.some(
+      (r) => r.code === item.code && r.count14d > 0,
+    );
+    if (!hasAppActivity) {
+      staleList.push(item);
+      by.delete(k);
+    }
+  }
+
   const values = [...by.values()];
   const reasonCounts = {};
   for (const item of values)
@@ -455,6 +513,9 @@ export function aggregateActiveCases(cases = []) {
     values,
     reasonCounts,
     unnumbered: cases.filter(x => !CLOSED.has(x.state) && !txt(x.code)),
+    ledgerCount: new Set(cases.filter(x => !CLOSED.has(x.state) && txt(x.code)).map(x => baseCode(x.code))).size,
+    appOnlyCount: appOnlyCount.confirmed + appOnlyCount.adjusting,
+    stale: staleList,
   };
 }
 export function currentMessageBody(message) {
@@ -637,7 +698,10 @@ export async function buildDailyReport(
   } = {},
   deps = {},
 ) {
-  const counted = aggregateActiveCases(cases),
+  const counted = aggregateActiveCases(cases, {
+      appOnlyDeals: salesApp?.appOnlyDeals || [],
+      reconcileRows: salesApp?.rows || [],
+    }),
     { start: yesterdayStart, end: yesterdayEnd } = previousBusinessJstDayRange(now),
     yesterday = messages.filter((x) => {
       const d = new Date(Number(x.internalDate) || x.internalDate);
@@ -801,13 +865,16 @@ export async function buildDailyReport(
         : (salesApp?.reportLines || []).slice(0, 5),
     lines = [
       `【業務報告 ${md} 佐藤】`,
-      `■担当案件：計${counted.total}件（確定${counted.confirmed}件／提案・調整中${counted.adjusting}件）`,
+      `■担当案件：計${counted.total}件（確定${counted.confirmed}件／提案・調整中${counted.adjusting}件）※台帳${counted.ledgerCount}件＋営業アプリのみ${counted.appOnlyCount}件`,
       "■昨日の動き",
       ...(movementLines.length ? movementLines : ["・なし"]),
       "■問題点",
+      ...(counted.stale.length
+        ? [`・期限切れのまま残っている案件 ${counted.stale.length}件（台帳の明細参照）`]
+        : []),
       ...(uniqueProblems.length
         ? uniqueProblems.map((x) => `・${clip(x.text)}`)
-        : ["・なし"]),
+        : counted.stale.length ? [] : ["・なし"]),
       "■解決が必要なこと",
       ...(uniqueProblems.length
         ? uniqueProblems.map((x) => `・${clip(x.action, 76)}`)

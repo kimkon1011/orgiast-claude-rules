@@ -179,6 +179,45 @@ test("findMatchingDeals: 会社名一致で複数deal（営業アプリ内重複
   assert.equal(matched.length, 2);
 });
 
+test("findMatchingDeals: master_row_linksが別会社のdealは採用しない", () => {
+  const caseItem = { code: "290131NHB", client: "日本文教出版株式会社", masterRow: 138 };
+  const deals = [
+    { id: "d_belte", deal_code: "B001", customer_id: "c_belte" },
+  ];
+  const customerById = new Map([
+    ["c_belte", { id: "c_belte", company_name: "株式会社ベルテックス" }],
+  ]);
+  const linksByDeal = new Map([
+    ["d_belte", [{ last_row_number: 138, missing_since: null }]],
+  ]);
+  const { deals: matched, methods } = findMatchingDeals(caseItem, deals, {
+    customerById,
+    linksByDeal,
+  });
+  // 会社名が一致しないので master_row_links は採用されず、一致なし
+  assert.equal(matched.length, 0);
+});
+
+test("findMatchingDeals: master_row_linksが同会社なら採用", () => {
+  const caseItem = { code: "290131NHB", client: "日本文教出版株式会社", masterRow: 138 };
+  // deal_code を一致させない（companyKey 経由で master_row_links がマッチすることを確認）
+  const deals = [
+    { id: "d_nhb", deal_code: "OTHER_CODE", customer_id: "c_nhb" },
+  ];
+  const customerById = new Map([
+    ["c_nhb", { id: "c_nhb", company_name: "日本文教出版株式会社" }],
+  ]);
+  const linksByDeal = new Map([
+    ["d_nhb", [{ last_row_number: 138, missing_since: null }]],
+  ]);
+  const { deals: matched, methods } = findMatchingDeals(caseItem, deals, {
+    customerById,
+    linksByDeal,
+  });
+  assert.equal(matched.length, 1);
+  assert.equal(methods[0], "master_row_links");
+});
+
 // ─────────── detectDiscrepancies ───────────
 
 test("detectDiscrepancies: マスター確定前×アプリ受注で状態食い違い", () => {

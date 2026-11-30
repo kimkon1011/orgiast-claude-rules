@@ -6,6 +6,8 @@ import {
   majoritySalesOwner,
   majorityProductType,
   syncPlanReportLine,
+  applySyncPlan,
+  undoSync,
 } from "./sales-app-sync.mjs";
 
 // ─────────── ledgerStateToAppStatus ───────────
@@ -260,4 +262,108 @@ test("generateSyncPlan: 空入力でも安全", () => {
   assert.equal(plan.toApp.length, 0);
   assert.equal(plan.toLedger.length, 0);
   assert.equal(plan.conflicts.length, 0);
+});
+
+// ─────────── applySyncPlan ───────────
+
+test("applySyncPlan: toApp空なら何もしない", async () => {
+  const result = await applySyncPlan({ toApp: [] }, { url: "x", key: "y" });
+  assert.equal(result.applied, 0);
+  assert.equal(result.skipped, 0);
+  assert.equal(result.errors.length, 0);
+});
+
+test("applySyncPlan: configなしでエラー", async () => {
+  const result = await applySyncPlan({ toApp: [{}] }, null);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((e) => e.includes("接続情報")));
+});
+
+test("applySyncPlan: POST後にundoファイルができる", async () => {
+  let posted = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = new URL(url);
+    if (init.method === "GET") {
+      if (u.pathname.includes("customers")) return { ok: true, json: async () => [] };
+      if (u.pathname.includes("deals")) return { ok: true, json: async () => [] };
+    }
+    if (init.method === "POST") {
+      posted.push({ url: u.pathname, body: JSON.parse(init.body || "{}") });
+      return { ok: true, json: async () => ({ id: `new_${posted.length}` }) };
+    }
+    return { ok: true, json: async () => ([]) };
+  };
+  const plan = {
+    toApp: [{
+      code: "261125TUM",
+      company: "TOKIUM株式会社",
+      companyKey: "tokium",
+      title: "TOKIUM上場撮影",
+      appStatus: "受注",
+      salesOwner: "佐藤優奈",
+      customerId: null,
+    }],
+  };
+  const config = { url: "https://test.supabase.co", key: "test-key" };
+  const result = await applySyncPlan(plan, config, { fetchImpl: mockFetch, now: new Date("2026-11-30T06:30:00+09:00"), undoDir: "/tmp" });
+  assert.equal(result.applied, 1);
+  assert.equal(posted.length, 2); // customers POST + deals POST
+  assert.ok(result.undoFile);
+});
+
+test("applySyncPlan: 既存deal_codeはスキップ", async () => {
+  let posted = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = new URL(url);
+    if (init.method === "GET" && u.pathname.includes("deals")) {
+      if (u.searchParams.get("deal_code")) return { ok: true, json: async () => [{ id: "existing" }] };
+    }
+    if (init.method === "GET" && u.pathname.includes("customers")) return { ok: true, json: async () => [{ id: "c1" }] };
+    if (init.method === "POST") {
+      posted.push({ url: u.pathname });
+      return { ok: true, json: async () => ({ id: `new_${posted.length}` }) };
+    }
+    return { ok: true, json: async () => ([]) };
+  };
+  const plan = {
+    toApp: [{
+      code: "EXISTING",
+      company: "既存社",
+      companyKey: "kizon",
+      title: "既存案件",
+      appStatus: "進行中",
+      salesOwner: "佐藤優奈",
+      customerId: null,
+    }],
+  };
+  const config = { url: "https://test.supabase.co", key: "test-key" };
+  const result = await applySyncPlan(plan, config, { fetchImpl: mockFetch, now: new Date("2026-11-30T06:30:00+09:00"), undoDir: "/tmp" });
+  assert.equal(result.skipped, 1);
+  assert.equal(result.applied, 0);
+});
+
+test("syncPlanReportLine: apply後の結果表示", () => {
+  const plan = { toApp: [{}], toLedger: [], conflicts: [] };
+  const result = { applied: 1, skipped: 0, errors: [] };
+  const line = syncPlanReportLine(plan, false, result);
+  assert.ok(line.includes("成功"));
+  assert.ok(line.includes("1件"));
+});
+
+// ─────────── undoSync ───────────
+
+test("undoSync: 不正な日付でエラー", async () => {
+  const result = await undoSync("not-a-date", { url: "x", key: "y" });
+  assert.equal(result.ok, false);
+});
+
+test("undoSync: configなしでエラー", async () => {
+  const result = await undoSync("2026-11-30", null);
+  assert.equal(result.ok, false);
+});
+
+test("undoSync: undoファイルなしは成功扱い", async () => {
+  const result = await undoSync("2026-11-30", { url: "x", key: "y" }, { undoDir: "/tmp/nonexistent" });
+  assert.equal(result.ok, true);
+  assert.equal(result.patchedDeals, 0);
 });

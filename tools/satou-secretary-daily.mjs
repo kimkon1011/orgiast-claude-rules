@@ -495,6 +495,9 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
     if (k.startsWith("__apponly_")) continue; // app-only deals not subject to stale
     if (!MASTER_PIPELINE.has(item.state)) continue;
     if (!item.delivery || item.delivery > cut) continue;
+    // 長期フォローは stale にしない
+    const matchRow = reconcileRows.find((r) => r.code === item.code);
+    if (matchRow && /長期フォロー/.test(matchRow.salesState)) continue;
     // Check if reconcile has app activity data for this case
     const hasAppActivity = reconcileRows.some(
       (r) => r.code === item.code && r.count14d > 0,
@@ -505,15 +508,29 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
     }
   }
 
+  // 4) Count 長期フォロー separately
+  let followCount = 0;
   const values = [...by.values()];
   const reasonCounts = {};
   for (const item of values)
     for (const reason of String(item.reason || "").split("・").filter(Boolean))
       reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
+  // Deduplicate by item.code: if a code appears in multiple states, count once as follow
+  const followCodes = new Set();
+  for (const r of reconcileRows) {
+    if (/長期フォロー/.test(r.salesState)) followCodes.add(r.code);
+  }
+  for (const item of values) {
+    if (followCodes.has(item.code)) followCount++;
+  }
+  const confirmedCount = values.filter((x) => x.state === "確定").length;
+  const adjustingWithoutFollow = values.filter((x) => x.state !== "確定").length - followCount;
   return {
     total: values.length,
-    confirmed: values.filter((x) => x.state === "確定").length,
-    adjusting: values.filter((x) => x.state !== "確定").length,
+    confirmed: confirmedCount,
+    adjusting: adjustingWithoutFollow + followCount, // 提案・調整中＋長期フォロー（互換維持）
+    followCount,
+    adjustingWithoutFollow,
     values,
     reasonCounts,
     unnumbered: cases.filter(x => !CLOSED.has(x.state) && !txt(x.code)),
@@ -868,12 +885,12 @@ export async function buildDailyReport(
         ? [`・営業アプリ: 読み取り失敗（${salesApp.error || "不明"}）`]
         : (salesApp?.reportLines || []).slice(0, 5),
     salesSyncLine = salesApp?.syncPlan
-      ? [syncPlanReportLine(salesApp.syncPlan, salesApp.syncDryRun ?? true)]
+      ? [syncPlanReportLine(salesApp.syncPlan, salesApp.syncDryRun ?? true, salesApp.syncResult || null)]
       : [],
     allSalesLines = [...salesMismatchLines, ...salesSyncLine],
     lines = [
       `【業務報告 ${md} 佐藤】`,
-      `■担当案件：計${counted.total}件（確定${counted.confirmed}件／提案・調整中${counted.adjusting}件）※台帳${counted.ledgerCount}件＋営業アプリのみ${counted.appOnlyCount}件`,
+      `■担当案件：計${counted.total}件（確定${counted.confirmed}件／提案・調整中${counted.adjustingWithoutFollow}件／長期フォロー${counted.followCount}件）※台帳${counted.ledgerCount}件＋営業アプリのみ${counted.appOnlyCount}件`,
       "■昨日の動き",
       ...(movementLines.length ? movementLines : ["・なし"]),
       "■問題点",
@@ -1096,8 +1113,20 @@ export async function run({
   now = new Date(),
   dryRun = false,
   noDeliver = false,
+  applySync = false,
+  undoSyncDate = null,
   deps = {},
 } = {}) {
+  // --undo-sync: 日報を作らず undo だけして終わる
+  if (undoSyncDate) {
+    const { loadSalesAppConfig } = await import("./lib/sales-app-read.mjs");
+    const { undoSync } = await import("./lib/sales-app-sync.mjs");
+    const cfg = loadSalesAppConfig({ envFile: deps.salesAppEnvFile });
+    const result = await undoSync(undoSyncDate, cfg, { fetchImpl: deps.fetchImpl });
+    if (!result.ok) throw new Error(`undo-sync 失敗: ${result.errors.join(" / ")}`);
+    return { undoSync: true, undoSyncDate, result };
+  }
+
   // 07:30 の再実行タスク用: 送信済みの印があれば、データ収集もLLM呼び出しもせず終わる。
   if (shouldDeliver({ dryRun, noDeliver })) {
     const mark = deliveredMarkerOf(now, deps.home);
@@ -1222,8 +1251,38 @@ export async function run({
   } else {
     for (const row of salesApp.overdueActions || []) actions.push(row);
     // 同期計画を生成する（既定 dry-run、書き込みは --apply-sync のときだけ）
-    salesApp.syncPlan = generateSyncPlan(salesApp, cases, null, {});
-    salesApp.syncDryRun = dryRun;
+    const syncCfg = salesApp.config || null;
+    salesApp.syncPlan = generateSyncPlan(salesApp, cases, syncCfg, {
+      allDeals: salesApp.allDeals || [],
+      customerById: salesApp.customerById || new Map(),
+      appUrl: syncCfg?.appUrl || "",
+    });
+    salesApp.syncDryRun = dryRun && !applySync;
+    // 同期計画をファイルに保存（dry-run と apply-sync の両方で）
+    try {
+      const syncDir = path.join(deps.home || os.homedir(), ".claude", "satou-secretary");
+      fs.mkdirSync(syncDir, { recursive: true });
+      const planPath = path.join(syncDir, `sync-plan-${fmt(now)}.json`);
+      fs.writeFileSync(planPath, JSON.stringify(salesApp.syncPlan, null, 2) + "\n");
+    } catch (e) {
+      console.error(`satou-secretary: 同期計画ファイル保存失敗: ${e.message}`);
+    }
+    // --apply-sync: 実際に Supabase へ書き込む
+    if (applySync && syncCfg) {
+      try {
+        const { applySyncPlan } = await import("./lib/sales-app-sync.mjs");
+        const syncResult = await applySyncPlan(salesApp.syncPlan, syncCfg, {
+          fetchImpl: deps.fetchImpl,
+          now,
+        });
+        salesApp.syncResult = syncResult;
+        if (!syncResult.ok && syncResult.errors.length) {
+          errors.push(`同期書き込み: ${syncResult.errors.join(" / ")}`);
+        }
+      } catch (e) {
+        errors.push(`同期書き込み実行失敗: ${e.message}`);
+      }
+    }
   }
   const report = await buildDailyReport(
     {
@@ -1511,8 +1570,18 @@ export async function deliverReport(report, { now = new Date(), deps = {}, sourc
 }
 export const summary = (r) =>
   `satou-secretary ${r.executedAt} cases=${r.cases.length} mail=${r.mail.messages.length} unanswered=${r.mail.unanswered.length} departmentStoreJudgment=${r.mail.departmentStoreJudgment.length} departmentStoreCustomers=${r.mail.departmentStoreCustomers.length} calendar=${r.calendar.length} aimitsu=${r.mail.aimitsu.length} tldv=${r.tldv.items.length} actions=${r.actions.length} write=${r.write.mode || "sheet"} errors=${r.errors.length}${r.tldv.note ? ` note="${r.tldv.note}"` : ""}\n\n${r.report.text}`;
-if (isEntry(import.meta.url))
-  run({ dryRun: process.argv.includes("--dry-run"), noDeliver: process.argv.includes("--no-deliver") })
+if (isEntry(import.meta.url)) {
+  // --undo-sync <YYYY-MM-DD> のときは日報を作らず undo だけ
+  const undoSyncIdx = process.argv.indexOf("--undo-sync");
+  const undoSyncDate = undoSyncIdx >= 0 && undoSyncIdx + 1 < process.argv.length
+    ? process.argv[undoSyncIdx + 1]
+    : null;
+  run({
+    dryRun: process.argv.includes("--dry-run"),
+    noDeliver: process.argv.includes("--no-deliver"),
+    applySync: process.argv.includes("--apply-sync"),
+    undoSyncDate,
+  })
     .then((r) =>
       console.log(
         process.argv.includes("--json")
@@ -1524,3 +1593,4 @@ if (isEntry(import.meta.url))
       console.error(`satou-secretary failed: ${e.message}`);
       process.exitCode = 1;
     });
+}

@@ -14,6 +14,9 @@
  * const plan = generateSyncPlan(reconcileResult, ledgerCases, config);
  * ```
  */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { loadSalesAppConfig, supabaseSelect, hasSupabaseCreds } from "./sales-app-read.mjs";
 import { baseDealCode, normalizeCompanyName, isMasterDone } from "./sales-app-read.mjs";
 
@@ -228,10 +231,226 @@ export function generateSyncPlan(
  * @param {boolean} dryRun - dry-run かどうか
  * @returns {string}
  */
-export function syncPlanReportLine(plan = {}, dryRun = false) {
+export function syncPlanReportLine(plan = {}, dryRun = false, syncResult = null) {
   const toAppCount = plan.toApp?.length || 0;
   const toLedgerCount = plan.toLedger?.length || 0;
   const conflictCount = plan.conflicts?.length || 0;
   const suffix = dryRun ? "（予定）" : "";
+  if (syncResult) {
+    return `・同期: アプリへ追加 ${syncResult.applied}件（成功）／スキップ ${syncResult.skipped}件／エラー ${syncResult.errors.length}件／台帳タブへ追加 ${toLedgerCount}件／状態の食い違い ${conflictCount}件（自動では直さない）`;
+  }
   return `・同期: アプリへ追加 ${toAppCount}件／台帳タブへ追加 ${toLedgerCount}件／状態の食い違い ${conflictCount}件（自動では直さない）${suffix}`;
+}
+
+// ─────────── 書き込み用 fetch ───────────
+
+/**
+ * POST/PATCH を許可する fetch ラッパ。
+ * 呼び出し側が渡した fetchImpl を使う（テストで差し替え可能）。
+ */
+export function createSupabaseWriteFetch(fetchImpl = globalThis.fetch) {
+  return (input, init = {}) => fetchImpl(input, init);
+}
+
+export function defaultSyncPlanDir(home = os.homedir()) {
+  return path.join(home, ".claude", "satou-secretary");
+}
+
+export function defaultUndoDir(home = os.homedir()) {
+  return path.join(home, ".claude", "satou-secretary");
+}
+
+/**
+ * 台帳の案件を1件ずつ営業アプリへ書き込む。
+ *
+ * 1. customer が無ければ customers テーブルに POST
+ * 2. 同じ deal_code の deal が無いか GET で再確認
+ * 3. deals テーブルに POST（`Prefer: return=representation` で id を受け取る）
+ * 4. undo ログ（sync-undo-YYYY-MM-DD.jsonl）に追記
+ *
+ * @param {Object} plan - generateSyncPlan の戻り値（toApp 配列）
+ * @param {Object} config - { url, key, supabaseUrl, supabaseKey }
+ * @param {Object} [opts]
+ * @param {Function} [opts.fetchImpl] - テスト用モック fetch
+ * @param {string} [opts.undoDir] - undo ログの保存先
+ * @returns {Promise<Object>} { ok, applied, skipped, errors, undoFile }
+ */
+export async function applySyncPlan(plan = {}, config = {}, opts = {}) {
+  const toApp = plan.toApp || [];
+  if (!toApp.length) return { ok: true, applied: 0, skipped: 0, errors: [], undoFile: null };
+  if (!config?.url || !config?.key) {
+    return { ok: false, applied: 0, skipped: 0, errors: ["Supabase接続情報なし"], undoFile: null };
+  }
+  const fetchImpl = opts.fetchImpl || globalThis.fetch;
+  const now = opts.now || new Date();
+  const jstDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(now);
+  const undoDir = opts.undoDir || defaultUndoDir(os.homedir());
+  fs.mkdirSync(undoDir, { recursive: true });
+  const undoFile = path.join(undoDir, `sync-undo-${jstDate}.jsonl`);
+
+  const headers = {
+    apikey: config.key,
+    Authorization: `Bearer ${config.key}`,
+    "Content-Type": "application/json",
+  };
+
+  let applied = 0, skipped = 0, errors = [];
+
+  for (const item of toApp) {
+    try {
+      // 1. Customer 解決
+      let customerId = item.customerId;
+      if (!customerId && item.companyKey) {
+        // 会社名一致の customer を検索
+        const searchUrl = `${config.url}/rest/v1/customers?company_name=eq.${encodeURIComponent(item.companyKey)}&select=id`;
+        const searchRes = await fetchImpl(searchUrl, { headers, method: "GET" });
+        if (searchRes.ok) {
+          const existing = await searchRes.json();
+          if (existing && existing.length) {
+            customerId = existing[0].id;
+          }
+        }
+        if (!customerId) {
+          // 新規 customer 作成
+          const postRes = await fetchImpl(`${config.url}/rest/v1/customers`, {
+            method: "POST",
+            headers: { ...headers, Prefer: "return=representation" },
+            body: JSON.stringify({ company_name: item.company }),
+          });
+          if (!postRes.ok) {
+            const text = await postRes.text().catch(() => "");
+            errors.push(`${item.code}: customer作成失敗 ${postRes.status} ${text.slice(0, 100)}`);
+            continue;
+          }
+          const created = await postRes.json();
+          customerId = created.id || created[0]?.id;
+          // undo ログ: customer insert
+          const logEntry = JSON.stringify({ table: "customers", id: customerId, action: "insert", at: new Date().toISOString(), code: item.code });
+          fs.writeFileSync(undoFile, logEntry + "\n", { flag: "as" });
+        }
+      }
+
+      if (!customerId) {
+        errors.push(`${item.code}: customerID解決不能`);
+        continue;
+      }
+
+      // 2. 同じ deal_code の deal が無いか再確認
+      const checkUrl = `${config.url}/rest/v1/deals?deal_code=eq.${encodeURIComponent(item.code)}&select=id`;
+      const checkRes = await fetchImpl(checkUrl, { headers, method: "GET" });
+      if (checkRes.ok) {
+        const existingDeal = await checkRes.json();
+        if (existingDeal && existingDeal.length) {
+          skipped++;
+          continue; // 既に存在する
+        }
+      }
+
+      // 3. Deal 作成
+      const dealBody = {
+        deal_code: item.code,
+        deal_title: item.title,
+        status: item.appStatus || "進行中",
+        sales_owner: item.salesOwner || "佐藤優奈",
+        customer_id: customerId,
+      };
+      const postDeal = await fetchImpl(`${config.url}/rest/v1/deals`, {
+        method: "POST",
+        headers: { ...headers, Prefer: "return=representation" },
+        body: JSON.stringify(dealBody),
+      });
+      if (!postDeal.ok) {
+        const text = await postDeal.text().catch(() => "");
+        errors.push(`${item.code}: deal作成失敗 ${postDeal.status} ${text.slice(0, 100)}`);
+        continue;
+      }
+      const dealResult = await postDeal.json();
+      const dealId = dealResult.id || dealResult[0]?.id;
+      applied++;
+      // undo ログ: deal insert
+      const logEntry = JSON.stringify({ table: "deals", id: dealId, action: "insert", at: new Date().toISOString(), code: item.code });
+      fs.writeFileSync(undoFile, logEntry + "\n", { flag: "as" });
+    } catch (e) {
+      errors.push(`${item.code}: ${e.message}`);
+    }
+  }
+
+  return { ok: !errors.length, applied, skipped, errors, undoFile };
+}
+
+/**
+ * 指定日の同期を取り消す。
+ * - deals: archived_at = now に PATCH（論理削除）
+ * - customers: status = 'churned' に PATCH（この同期で作成したもののみ）
+ *
+ * @param {string} dateStr - YYYY-MM-DD 形式の日付
+ * @param {Object} config - { url, key }
+ * @param {Object} [opts]
+ * @param {Function} [opts.fetchImpl]
+ * @param {string} [opts.undoDir]
+ * @returns {Promise<Object>} { ok, patchedDeals, patchedCustomers, errors }
+ */
+export async function undoSync(dateStr, config = {}, opts = {}) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return { ok: false, patchedDeals: 0, patchedCustomers: 0, errors: [`日付形式が正しくありません: ${dateStr}`] };
+  }
+  if (!config?.url || !config?.key) {
+    return { ok: false, patchedDeals: 0, patchedCustomers: 0, errors: ["Supabase接続情報なし"] };
+  }
+  const fetchImpl = opts.fetchImpl || globalThis.fetch;
+  const undoDir = opts.undoDir || defaultUndoDir(os.homedir());
+  const undoFile = path.join(undoDir, `sync-undo-${dateStr}.jsonl`);
+  try {
+    fs.statSync(undoFile);
+  } catch {
+    return { ok: true, patchedDeals: 0, patchedCustomers: 0, errors: [], note: `undoファイルなし: ${undoFile}` };
+  }
+
+  const lines = fs.readFileSync(undoFile, "utf8").trim().split("\n").filter(Boolean).map((l) => {
+    try { return JSON.parse(l); } catch { return null; }
+  }).filter(Boolean);
+
+  const dealIds = lines.filter((e) => e.table === "deals" && e.id).map((e) => e.id);
+  const customerIds = lines.filter((e) => e.table === "customers" && e.id).map((e) => e.id);
+
+  const now = new Date().toISOString();
+  const headers = {
+    apikey: config.key,
+    Authorization: `Bearer ${config.key}`,
+    "Content-Type": "application/json",
+  };
+  const errors = [];
+  let patchedDeals = 0, patchedCustomers = 0;
+
+  for (const dealId of dealIds) {
+    try {
+      const res = await fetchImpl(`${config.url}/rest/v1/deals?id=eq.${dealId}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ archived_at: now }),
+      });
+      if (res.ok) patchedDeals++;
+      else {
+        const text = await res.text().catch(() => "");
+        errors.push(`deal ${dealId}: PATCH失敗 ${res.status} ${text.slice(0, 100)}`);
+      }
+    } catch (e) { errors.push(`deal ${dealId}: ${e.message}`); }
+  }
+
+  for (const cid of customerIds) {
+    try {
+      const res = await fetchImpl(`${config.url}/rest/v1/customers?id=eq.${cid}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ status: "churned" }),
+      });
+      if (res.ok) patchedCustomers++;
+      else {
+        const text = await res.text().catch(() => "");
+        errors.push(`customer ${cid}: PATCH失敗 ${res.status} ${text.slice(0, 100)}`);
+      }
+    } catch (e) { errors.push(`customer ${cid}: ${e.message}`); }
+  }
+
+  return { ok: !errors.length, patchedDeals, patchedCustomers, errors };
 }

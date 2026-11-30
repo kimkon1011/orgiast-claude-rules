@@ -872,6 +872,40 @@ test("aggregateActiveCases: staleな台帳案件を除いたledgerCount", () => 
   assert.equal(result.ledgerCount, 2, "ledgerCount excludes stale and app-only");
 });
 
+test("aggregateActiveCases: 長期フォローはstaleにならない", () => {
+  const nov30 = new Date("2026-11-30T06:30:00+09:00");
+  const cases = [
+    { code: "290131NHB", client: "日本文教出版", name: "案件", state: "アプローチリスト", reason: "営業", delivery: new Date("2026-06-01"), deliveryText: "2026-06-01" },
+  ];
+  const result = aggregateActiveCases(cases, {
+    appOnlyDeals: [],
+    reconcileRows: [{ code: "290131NHB", count14d: 0, salesState: "長期フォロー" }],
+  });
+  assert.equal(result.stale.length, 0, "長期フォローはstaleから除外");
+  assert.equal(result.total, 1);
+  assert.equal(result.followCount, 1);
+});
+
+test("aggregateActiveCases: 長期フォローの件数を分けてカウント", () => {
+  const cases = [
+    { code: "C001", client: "A社", name: "確定案件", state: "確定", reason: "営業", delivery: new Date("2026-12-01"), deliveryText: "2026-12-01" },
+    { code: "C002", client: "B社", name: "長期フォロー案件", state: "アプローチリスト", reason: "営業", delivery: new Date("2026-06-01"), deliveryText: "2026-06-01" },
+    { code: "C003", client: "C社", name: "調整中案件", state: "提案中", reason: "営業", delivery: new Date("2026-12-15"), deliveryText: "2026-12-15" },
+  ];
+  const result = aggregateActiveCases(cases, {
+    appOnlyDeals: [],
+    reconcileRows: [
+      { code: "C001", count14d: 3 },
+      { code: "C002", count14d: 0, salesState: "長期フォロー" },
+      { code: "C003", count14d: 1 },
+    ],
+  });
+  assert.equal(result.followCount, 1);
+  assert.equal(result.adjustingWithoutFollow, 1); // C003 only
+  assert.equal(result.confirmed, 1); // C001
+  assert.equal(result.total, 3);
+});
+
 test("buildDailyReport: 担当案件行に内訳を含む", async () => {
   const report = await buildDailyReport({
     now: new Date("2026-11-10T06:30:00+09:00"),
@@ -882,7 +916,7 @@ test("buildDailyReport: 担当案件行に内訳を含む", async () => {
     actions: [],
     salesApp: { appOnlyDeals: [], rows: [] },
   }, { askLlm: async () => "なし" });
-  assert.match(report.text, /■担当案件：計\d+件（確定\d+件／提案・調整中\d+件）※台帳\d+件＋営業アプリのみ\d+件/);
+  assert.match(report.text, /■担当案件：計\d+件（確定\d+件／提案・調整中\d+件／長期フォロー\d+件）※台帳\d+件＋営業アプリのみ\d+件/);
 });
 
 // ─────────── 同期計画の日報行 ───────────

@@ -298,7 +298,8 @@ export function loadSalesAppConfig({
       // .env.local に OIDC しか無い場合は次候補へ
       continue;
     }
-    return { url: url.replace(/\/$/, ""), key, envFile: file };
+    const appUrl = (values.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
+    return { url: url.replace(/\/$/, ""), key, appUrl, envFile: file };
   }
   throw new Error(
     `営業アプリ接続情報が不足です (${tried.join(" → ")}: NEXT_PUBLIC_SUPABASE_URL/SUPABASE_URL と SUPABASE_SERVICE_ROLE_KEY)`,
@@ -550,16 +551,19 @@ export function matchCaseToDeal(caseItem, deals, { customerById, linksByDeal } =
     const hit = deals.find((d) => baseDealCode(d.deal_code) === code);
     if (hit) return { deal: hit, method: "deal_code" };
   }
+  const companyKey = normalizeCompanyName(caseItem?.client);
   const row = Number(caseItem?.masterRow);
-  if (Number.isFinite(row) && row > 0 && linksByDeal) {
+  if (Number.isFinite(row) && row > 0 && linksByDeal && companyKey) {
     for (const d of deals) {
       const links = linksByDeal.get(d.id) || [];
       if (links.some((l) => Number(l.last_row_number) === row && !l.missing_since)) {
-        return { deal: d, method: "master_row_links" };
+        const name = customerById?.get(d.customer_id)?.company_name || "";
+        if (normalizeCompanyName(name) === companyKey) {
+          return { deal: d, method: "master_row_links" };
+        }
       }
     }
   }
-  const companyKey = normalizeCompanyName(caseItem?.client);
   if (companyKey && !isGenericCompanyName(caseItem?.client)) {
     const hits = deals.filter((d) => {
       const name = customerById?.get(d.customer_id)?.company_name || "";
@@ -587,19 +591,22 @@ export function findMatchingDeals(caseItem, deals, { customerById, linksByDeal }
     }
   }
 
+  const companyKey = normalizeCompanyName(caseItem?.client);
   const row = Number(caseItem?.masterRow);
-  if (Number.isFinite(row) && row > 0 && linksByDeal) {
+  if (Number.isFinite(row) && row > 0 && linksByDeal && companyKey) {
     for (const d of deals) {
       if (matched.includes(d)) continue;
       const links = linksByDeal.get(d.id) || [];
       if (links.some((l) => Number(l.last_row_number) === row && !l.missing_since)) {
-        matched.push(d);
-        methods.push("master_row_links");
+        const name = customerById?.get(d.customer_id)?.company_name || "";
+        if (normalizeCompanyName(name) === companyKey) {
+          matched.push(d);
+          methods.push("master_row_links");
+        }
       }
     }
   }
 
-  const companyKey = normalizeCompanyName(caseItem?.client);
   if (companyKey && !isGenericCompanyName(caseItem?.client)) {
     for (const d of deals) {
       if (matched.includes(d)) continue;
@@ -985,6 +992,9 @@ export async function reconcileSalesAppWithLedger(
       envFile: cfg.envFile || null,
     },
     appOnlyDeals,
+    allDeals: deals,
+    customerById,
+    config: cfg,
   };
 }
 
@@ -1002,6 +1012,9 @@ export async function safeReconcileSalesApp(ledgerCases, deps = {}) {
       reportLines: [],
       overdueActions: [],
       stats: { dealCount: 0, rowCount: 0, discrepancyCount: 0 },
+      allDeals: [],
+      customerById: new Map(),
+      config: null,
     };
   }
 }

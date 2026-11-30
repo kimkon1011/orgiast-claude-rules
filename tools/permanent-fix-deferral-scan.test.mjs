@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { scan, detect, resolvedWait } from './permanent-fix-deferral-scan.mjs';
+import { scan, detect, resolvedWait, REQUIRED_APPROVAL_CONTEXT } from './permanent-fix-deferral-scan.mjs';
 
 function fixture(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'deferral-scan-'));
@@ -677,4 +677,8 @@ test('先送り文の無いexcerptはhandoff-auditで0件', t => {
   for (const source of result.sources) {
     assert.equal(source.hits, 0, `${source.name}: should have 0 hits with clean content`);
   }
+});
+test('kim の回答待ちフッターは恒久修正の先送りにしない（48c52ee04bc4105a 回帰）', () => {
+  const text = '(3) に回答する この後の自動進行：なし（(1)(2)(3)いずれもkimの回答を待って次セッションで対応） このセッション：/session-close は';
+  assert.ok(REQUIRED_APPROVAL_CONTEXT.test(text), 'kim の回答待ちが承認待ち文脈として認識されること');
 });

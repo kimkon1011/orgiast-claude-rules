@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkSendConsistency, formatConsistencyFindings } from './lib/send-consistency.mjs';
+import { checkSendConsistency, formatConsistencyFindings, topicAnchors, sameTopic } from './lib/send-consistency.mjs';
 import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput } from './send-consistency-check.mjs';
 
 const base={channel:'gmail',to:'customer@example.com',subject:'お見積り',text:'ご案内します。',draftId:'d1',now:'2026-11-27T12:00:00+09:00',draftReadAt:'2026-11-27T10:00:00+09:00'};
@@ -52,6 +52,46 @@ test('年跨ぎの曜日・同日候補の時刻・日付だけの期限',()=>{
  assert.equal(checkSendConsistency({...base,now:'2026-12-31T12:00:00+09:00',text:'開催: 1/1（金）'}).ok,true);
  assert.equal(checkSendConsistency({...base,text:'期限: 11/27'}).ok,true);
  assert.equal(checkSendConsistency({...base,text:'候補: 11/27 11:00'}).ok,false);
+});
+test('discord: 別件の過去DMは話題が違えばCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'FDLの減額案は12万円です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('discord: 同じ話題なら過去との矛盾をCONTRADICTS_PASTで検出',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'センコー様の打合せは15:00です'}]});
+ assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
+});
+test('discord: 冒頭の宛名は話題アンカーにならず別件の過去DMをCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'佐藤さん、FDLの減額案は12万円です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('discord: 宛名が同じでも同話題なら過去との矛盾をCONTRADICTS_PASTで検出',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'佐藤さん、センコー様の打合せは15:00です'}]});
+ assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
+});
+test('discord: 汎用カタカナ語（スタッフ）だけ重複する別件の過去DMはCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の件です。当日スタッフ費は60,000円です',threadMessages:[{side:'self',text:'佐藤さん、新通様の件です。相場は1台＋スタッフで1日約10万円です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('discord: サービス名（アイミツ）だけ重複する別案件の過去DMはCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、アイミツのセンコー様は12/4です',threadMessages:[{side:'self',text:'佐藤さん、アイミツの東京冷機様は12/3です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('topicAnchors: 冒頭の宛名を除外し途中の○○様はアンカーにする',()=>{
+ const s=topicAnchors('佐藤さん、センコー様の件');
+ assert.ok(!s.has('佐藤'));
+ assert.ok(s.has('センコー'));
+});
+test('topicAnchors/sameTopic: 案件ID・人名・カタカナ・英字とストップリスト',()=>{
+ const a=topicAnchors('261209TAO と 株式会社テスト の件。センコーさんへ送ります。 https://example.com/PR は除外、AI/URL/PC も除外');
+ assert.ok(a.has('261209TAO'));assert.ok(a.has('テスト'));assert.ok(a.has('センコー'));assert.ok(!a.has('PR'));assert.ok(!a.has('AI'));assert.ok(!a.has('URL'));assert.ok(!a.has('PC'));
+ assert.equal(topicAnchors('メールとチャットの件').size,0);
+ assert.equal(sameTopic('センコー様の打合せは15:00です','センコー様の打合せは16:00です'),true);
+ assert.equal(sameTopic('FDLの減額案は12万円です','センコー様の打合せは16:00です'),false);
 });
 function temp(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'consistency-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
 test('afterSendCleanup: 送信済み元下書きだけ削除し404、台帳も読み戻す',async t=>{

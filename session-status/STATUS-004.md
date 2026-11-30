@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-11-30 23:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-01 00:13 JST
 
-- claude auth: {"at":"2026-11-30T14:13:13.369Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 24
+- claude auth: {"at":"2026-11-30T15:13:14.460Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 23
 
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・codex-redispatch・金さん待ち・渡し直すはずだった指示書（codex-hourly-change-gate.md）の実装は fix/hourly-change-gate に 86a6652c までコミット済みで、渡し直しは不要。Windows で session-cap-guard.test.mjs は 22/22 合格、diff --check も問題なし（2026-11-27 深夜3時・期限なし（元の期限 2026-11-28 07:11 の作業は完了）・次:kim-inbox ki-20261126001009-0ddc（main への反映・全PC配布）の承認が出たら、pr-land で着地させる
@@ -26,4 +26,3 @@
 - 004・shaho-print-004・停止・最終更新 11/28 13:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tasks・停止・最終更新 11/24 09:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
-- 004・STATUS: トライアングル 大久保さん相談文の下書き・完了・大久保さんの特定・連絡手段の決定・要対応の洗い出し・相談文の下書き・整合性チェックまで完了。送信は行っていない（金さんの指示どおり）・期限2026-11-28（土）中。11/30（月）に作業してもらう場合、大久保さんが蛍光灯とマットを購入する時間が必要なため・次:金さんが「送ってよい」と返事をしたら、Discord「民泊接客グループ」の 2026-11-24 20:27 の大久保さんの投稿への返信として DRAFT.txt の本文を投稿する

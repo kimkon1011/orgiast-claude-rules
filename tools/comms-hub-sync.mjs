@@ -917,6 +917,9 @@ async function runLocked(options = {}, deps = {}) {
               for (const key of Object.keys(committed)) committed[key] += counts[key];
             }); return commits;
           } : undefined });
+        // 収集が制限時間で打ち切られた（部分結果）後の保存処理は、時間切れのソース用シグナルではなく全体予算のシグナルで行う。
+        // さもないと、ローカルに無い日別ファイルの Drive 照会（sink.append の find）が即座に「aborted due to timeout」で失敗し、部分結果が保存されない。
+        activeSignal = globalSignal;
         report.sources[source] = await processPage({ source, page, state, cases, config, sink, save, live, now });
         if (committed.fetched) {
           // The final page replays already committed Gmail messages only to save its cursor.

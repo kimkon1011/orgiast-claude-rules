@@ -130,6 +130,17 @@ test('収集は全APIを注入し、他PC欠落・取得失敗を閉じる',asyn
  data=await collectSendConsistency(base,{...deps,fleetSnapshot:{...deps.fleetSnapshot,labels:[]},gmailData:async()=>{throw Error('403');}});
  assert.ok(data.unverified.includes('otherPcState'));assert.ok(data.unverified.includes('sentHistory'));
 });
+test('reply-queueの自分自身（row.id === input.draftId）はscheduledSendsに入れない', async t => {
+  const home = temp(t);
+  fs.mkdirSync(path.join(home, '.claude', 'reply-queue'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'reply-queue', 'queue.json'), JSON.stringify({ items: {
+    'd1': { id: 'd1', to: base.to, subject: base.subject, state: 'approved', draft: { text: base.text } },
+    'd2': { id: 'd2', to: 'other@example.com', subject: '別件', state: 'approved' },
+  } }));
+  const data = await collectSendConsistency(base, { home, taskCsv: '', gmailData: async () => ({ sentHistory: [], otherDrafts: [], threadMessages: [], failures: [] }), followupRows: async () => [], calendarEvents: async () => [], directives: [], pcMap: {}, fleetSnapshot: { labels: [], checkedAt: base.now, sentHistory: [], scheduledSends: [], otherDrafts: [] } });
+  assert.equal(data.scheduledSends.some(r => r.draftId === 'd1'), false, '自分のdraftIdは除外');
+  assert.ok(data.scheduledSends.some(r => r.draftId === 'd2'), '別の項目は含まれる');
+});
 test('Discordだけは未配備のfleet収集器をunsupportedとして明示し、壊れたスナップショットは停止',async t=>{
  const home=temp(t), common={home,taskCsv:'',fetchHistory:async()=>({target:'dm',messages:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[directive],pcMap:{'008':{}}};
  let data=await collectSendConsistency({...base,channel:'discord'},common);

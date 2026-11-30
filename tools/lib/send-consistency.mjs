@@ -7,8 +7,8 @@ const commonSupport = { sentHistory: 'required', recentSent: 'required', followu
 export const CHANNEL_ITEM_SUPPORT = Object.freeze({
   gmail: Object.freeze({ ...commonSupport, otherDrafts: 'required', threadMessages: 'required' }),
   discord: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', otherPcState: 'unsupported', threadMessages: 'required' }),
-  line: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', threadMessages: 'optional', draftReadAt: 'optional' }),
-  beeper: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', threadMessages: 'optional', draftReadAt: 'optional' }),
+  line: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', otherPcState: 'unsupported', threadMessages: 'optional', draftReadAt: 'optional' }),
+  beeper: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', otherPcState: 'unsupported', threadMessages: 'optional', draftReadAt: 'optional' }),
 });
 export const CONSISTENCY_ITEM = Object.freeze({ sentHistory: 1, followupLedger: 1, scheduledSends: 2, otherDrafts: 2, otherPcState: 2, calendarEvents: 3, requiredCc: 3, directives: 5, threadMessages: 7, draftReadAt: 7, recentSent: 8 });
 const sameTo = (a, b) => addresses(a).some(v => addresses(b).includes(v));

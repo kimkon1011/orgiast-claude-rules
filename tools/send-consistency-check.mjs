@@ -197,7 +197,7 @@ export async function collectSendConsistency(input, deps = {}) {
   } catch { missing('followupLedger'); }
   try {
     const queue=deps.sendQueue ?? jsonFile(path.join(home,'.claude','reply-queue','queue.json'),{items:{}});
-    for(const row of Object.values(queue.items || {})) if(!['sent','done','rejected','expired'].includes(row.state)) {
+    for(const row of Object.values(queue.items || {})) if(!['sent','done','rejected','expired'].includes(row.state) && row.id !== input.draftId) {
       data.scheduledSends.push({to:row.to || row.thread,subject:row.subject,draftId:row.draftId || row.id,text:row.draft?.text,where:`reply-queue:${row.id}`,status:row.state});
     }
   }catch{missing('scheduledSends');}

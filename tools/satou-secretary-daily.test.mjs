@@ -906,6 +906,29 @@ test("aggregateActiveCases: 長期フォローの件数を分けてカウント"
   assert.equal(result.total, 3);
 });
 
+test("aggregateActiveCases: 空コードのappOnlyが長期フォロー件数を汚染しない", () => {
+  const result = aggregateActiveCases([
+    { code: "C001", client: "確定A", name: "確定案件", state: "確定", reason: "営業", delivery: new Date("2026-12-01"), deliveryText: "2026-12-01" },
+    { code: "C002", client: "長期B", name: "長期フォロー案件", state: "アプローチリスト", reason: "営業", delivery: new Date("2026-06-01"), deliveryText: "2026-06-01" },
+    { code: "C003", client: "調整C", name: "調整中案件", state: "提案中", reason: "営業", delivery: new Date("2026-12-15"), deliveryText: "2026-12-15" },
+  ], {
+    appOnlyDeals: [
+      { company: "受注D", title: "受注案件", status: "受注", dealId: "d1" },
+      { company: "進行E", title: "進行中案件1", status: "商談中", dealId: "d2" },
+      { company: "進行F", title: "進行中案件2", status: "ヒアリング中", dealId: "d3" },
+    ],
+    reconcileRows: [
+      { code: "C001", count14d: 3 },
+      { code: "C002", count14d: 0, salesState: "長期フォロー" },
+      { code: "C003", count14d: 1 },
+    ],
+  });
+  assert.equal(result.total, 6);
+  assert.equal(result.confirmed, 2);       // C001 + 受注D
+  assert.equal(result.followCount, 1);     // C002 only
+  assert.equal(result.adjustingWithoutFollow, 3); // C003 + 進行E + 進行F
+});
+
 test("buildDailyReport: 担当案件行に内訳を含む", async () => {
   const report = await buildDailyReport({
     now: new Date("2026-11-10T06:30:00+09:00"),

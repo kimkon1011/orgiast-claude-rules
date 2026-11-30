@@ -474,16 +474,30 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
       });
       seenCompany.add(companyKey);
     } else if (a.status && a.status !== "失注") {
-      appOnlyCount.adjusting++;
-      by.set(`__apponly_${a.dealId}`, {
-        code: "",
-        client: a.company,
-        name: a.title,
-        state: "提案・調整中",
-        reason: "営業アプリのみ",
-        delivery: null,
-        deliveryText: "",
-      });
+      if (a.status === "長期フォロー") {
+        // 長期フォローは followCount に数える
+        appOnlyCount.adjusting++;
+        by.set(`__apponly_${a.dealId}`, {
+          code: "",
+          client: a.company,
+          name: a.title,
+          state: "長期フォロー",
+          reason: "営業アプリのみ",
+          delivery: null,
+          deliveryText: "",
+        });
+      } else {
+        appOnlyCount.adjusting++;
+        by.set(`__apponly_${a.dealId}`, {
+          code: "",
+          client: a.company,
+          name: a.title,
+          state: "提案・調整中",
+          reason: "営業アプリのみ",
+          delivery: null,
+          deliveryText: "",
+        });
+      }
       seenCompany.add(companyKey);
     }
   }
@@ -518,10 +532,10 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
   // Deduplicate by item.code: if a code appears in multiple states, count once as follow
   const followCodes = new Set();
   for (const r of reconcileRows) {
-    if (/長期フォロー/.test(r.salesState)) followCodes.add(r.code);
+    if (r.code && /長期フォロー/.test(r.salesState)) followCodes.add(r.code);
   }
   for (const item of values) {
-    if (followCodes.has(item.code)) followCount++;
+    if (item.code && item.state !== "確定" && followCodes.has(item.code)) followCount++;
   }
   const confirmedCount = values.filter((x) => x.state === "確定").length;
   const adjustingWithoutFollow = values.filter((x) => x.state !== "確定").length - followCount;

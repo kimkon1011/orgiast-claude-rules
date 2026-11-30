@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 /**
- * 佐藤担当案件の棚卸し（直近3か月・漏れゼロ）
+ * 佐藤担当案件の棚卸し v2
  *
- * メール・アイミツ・IPO・百貨店から佐藤さんが関わる案件候補を拾い、
- * 台帳・営業アプリ・案件一覧マスターと突き合わせて分類する（A/B/C/D）。
+ * 直近90日のGmailスレッドを全件収集し、機械フィルタ→LLM分類→名寄せ→
+ * 台帳・案件一覧マスター・営業アプリとの照合でA/B/C/D/Eに分類。
  *
  * 使い方:
  *   node tools/satou-case-inventory.mjs          # 標準出力
  *   node tools/satou-case-inventory.mjs --json   # JSON も標準出力へ
+ *   node tools/satou-case-inventory.mjs --no-llm # LLM呼び出しをスキップ（開発用）
  *
  * 読み取り専用。Gmail・Sheets・Supabase に書き込まない。
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { isEntry } from "./is-entry.mjs";
 import { getDriveToken } from "./lib/drive-auth.mjs";
 import { gwsFetch } from "./lib/gws-proxy.mjs";
@@ -21,17 +24,10 @@ import { searchGmail, compactMessage, extractBody, headerValue } from "./gmail-s
 import { readSheet } from "./satou-secretary-daily.mjs";
 import {
   normalizeCompanyName,
-  isGenericCompanyName,
-  isEmptyOrLegalOnlyCompanyName,
-  isTestCompanyName,
   loadSalesAppConfig,
   supabaseSelect,
-  baseDealCode as normalizeDealCode,
   fetchSatoRelatedDeals,
-  fetchDealActivitySummary,
-  MASTER_PIPELINE,
 } from "./lib/sales-app-read.mjs";
-import { routeMailbox } from "./lib/mail-groups.mjs";
 
 const USER = "seisaku-team@orgiast.jp";
 const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
@@ -44,52 +40,38 @@ const FREE_MAIL_DOMAINS = new Set([
   "icloud.com","me.com","live.jp","aol.com","msn.com",
   "proton.me","protonmail.com",
 ]);
+const INVENTORY_CACHE_DIR = path.join(os.homedir(), ".claude", "satou-secretary");
+const LLM_CACHE_FILE = path.join(INVENTORY_CACHE_DIR, "inventory-llm-cache.json");
+
+/** 検索式（5本）: 全件をpageTokenで最後まで収集する */
+const SEARCH_QUERIES = [
+  { key: "satou", query: `newer_than:90d (from:satou@orgiast.jp OR to:satou@orgiast.jp OR cc:satou@orgiast.jp OR "佐藤 優奈" OR "佐藤優奈" OR "佐藤")` },
+  { key: "aimitsu", query: `newer_than:90d (from:imitsu.jp OR from:proni.jp OR アイミツ OR PRONI)` },
+  { key: "ipo", query: `newer_than:90d (IPO OR 上場の鐘 OR 上場セレモニー OR 上場記念 OR 鐘レンタル)` },
+  { key: "event_shop", query: `newer_than:90d ("社内イベント百貨店" OR from:event-shop.jp OR event-shop)` },
+  { key: "eigyou", query: `newer_than:90d (from:eigyou@orgiast.jp OR アイミツ OR ご紹介 OR 案件紹介)` },
+];
 
 // ─────────── helpers ───────────
 
-const gmailUrl = (id) =>
-  `https://mail.google.com/mail/?authuser=${encodeURIComponent(USER)}#all/${id}`;
-
 const txt = (x) => String(x ?? "").trim();
 const norm = (x) => txt(x).normalize("NFKC").replace(/[\s　]+/g, "");
-const headerMap = (rows) => new Map(rows[0].map((x, i) => [norm(x), i]));
-const col = (m, ...names) => {
-  for (const n of names) {
-    const k = norm(n);
-    if (m.has(k)) return m.get(k);
-  }
-  return -1;
-};
 
 function addresses(value) {
   return String(value || "").toLowerCase().match(/[\w.+-]+@[\w.-]+/g) || [];
-}
-
-function isCustomerAddress(email) {
-  const [local, domain] = email.split("@");
-  if (!domain) return false;
-  if (/(orgiast\.jp|event-shop\.jp|imitsu\.jp|proni\.jp|github\.com|google\.com|slack\.com|discord\.com)$/.test(domain)) return false;
-  if (FREE_MAIL_DOMAINS.has(domain)) return true; // treat free mail as external at address level
-  if (/^(no-?reply|notifications?|mailer-daemon|bounce)/.test(local)) return false;
-  return true;
 }
 
 function isInternalAddress(email) {
   return /@orgiast\.jp$/i.test(email);
 }
 
-function isBotOrNoReply(message) {
-  const subj = txt(message.subject || "");
-  const from = txt(message.from || "");
-  if (/^\s*(?:Fwd?:)|\bLEAD\s*:/i.test(subj)) return true;
-  if (/\[bot\]/i.test(from)) return true;
-  if (/^(notifications?@github\.com|noreply@|no-reply@)/i.test(addresses(from)[0] || "")) return true;
-  return false;
-}
-
-function isSatouRelated(message) {
-  const all = `${message.from || ""} ${message.to || ""} ${message.cc || ""} ${message.subject || ""} ${message.snippet || ""}`;
-  return /satou@orgiast\.jp|佐藤/.test(all);
+function isCustomerAddress(email) {
+  const [local, domain] = email.split("@");
+  if (!domain) return false;
+  if (/(orgiast\.jp|event-shop\.jp|imitsu\.jp|proni\.jp)$/.test(domain)) return false;
+  if (FREE_MAIL_DOMAINS.has(domain)) return true;
+  if (/^(no-?reply|notifications?|mailer-daemon|bounce)/.test(local)) return false;
+  return true;
 }
 
 function sender(emailString) {
@@ -100,520 +82,451 @@ function sender(emailString) {
   };
 }
 
-/** メールアドレスを案件候補のキーに正規化 */
-function candidateKey(address) {
-  const [local, domain] = address.toLowerCase().split("@");
-  if (domain && FREE_MAIL_DOMAINS.has(domain)) return address.toLowerCase(); // gmail etc → full address
-  if (domain) return domain; // corporate → domain
-  return address.toLowerCase();
-}
+const gmailUrl = (id) =>
+  `https://mail.google.com/mail/?authuser=${encodeURIComponent(USER)}#all/${id}`;
 
-/** スレッドから社外の相手アドレスを抽出 */
-function externalAddresses(threadMessages) {
-  const seen = new Set();
-  const result = [];
-  for (const m of threadMessages) {
-    const all = [
-      ...addresses(m.from || ""),
-      ...addresses(m.to || ""),
-      ...addresses(m.cc || ""),
-    ];
-    for (const addr of all) {
-      if (isInternalAddress(addr)) continue;
-      if (isBotOrNoReply(m) && /noreply|no-?reply|notification/i.test(addr)) continue;
-      const key = candidateKey(addr);
-      if (!seen.has(key)) {
-        seen.add(key);
-        result.push({ address: addr, key });
+// ─────────── Step 1: スレッド収集（全件） ───────────
+
+/**
+ * 1つの検索式で全件をpageTokenで最後まで収集する。
+ * gmail-search.mjs の searchGmail を繰り返し呼び、nextPageToken が無くなるまで続ける。
+ */
+async function collectAllThreadIds(queryDef, deps = {}) {
+  const all = new Map(); // threadId → first message id
+  let pageToken = null;
+  let pageCount = 0;
+  const searchImpl = deps.searchGmail || searchGmail;
+
+  for (;;) {
+    const result = await searchImpl({
+      user: USER,
+      query: queryDef.query,
+      max: 500,
+      pageToken,
+      withBody: false,
+      concurrency: 3,
+    });
+    pageCount++;
+    const msgs = result.messages || [];
+    for (const m of msgs) {
+      if (!all.has(m.threadId)) {
+        all.set(m.threadId, m.id);
       }
     }
+    pageToken = result.nextPageToken;
+    if (!pageToken || msgs.length === 0) break;
   }
-  return result;
+
+  return { key: queryDef.key, threadIds: [...all.keys()], pageCount, totalMessages: all.size };
 }
 
-/** 法人格を除去して会社名の核を抽出 */
-function stripCorpSuffix(name) {
-  return txt(name)
-    .replace(/株式会社|合同会社|有限会社|一般社団法人|医療法人|学校法人|社会福祉法人|一般財団法人|公益社団法人|公益財団法人|㈱/g, "")
-    .replace(/[（(][^)）]*[)）]/g, "")
-    .trim();
-}
-
-/** オージャスト関連の名前を除去 */
-function isOrgiastRef(name) {
-  return /オージャスト|orgiast|aujust/i.test(name);
-}
-
-/** メールドメインから会社名を推測（corporate domain 限定） */
-function domainToCompanyName(domain) {
-  if (!domain || FREE_MAIL_DOMAINS.has(domain)) return "";
-  // Remove common prefixes like sknet. → extract main domain
-  const parts = domain.replace(/^(?:sknet|mail|www|web|smtp|imap|pop)\./, "").split(".");
-  if (parts.length >= 2) {
-    // berryinc.co.jp → Berry (capitalize first letter of the company part)
-    const namePart = parts[0];
-    return namePart.charAt(0).toUpperCase() + namePart.slice(1);
-  }
-  return "";
-}
-
-/** 会社名を推測: 表示名・署名・件名・ドメインから */
-function guessCompanyName(threadMessages, threadId) {
-  // 1) sender display names (prefer non-personal full names with 株式会社 etc)
-  const allNames = [];
-  const externalEmails = [];
-  for (const m of threadMessages) {
-    const from = sender(m.from || "");
-    const to = sender(m.to || "");
-    for (const s of [from, to]) {
-      if (s.name && !s.email.endsWith("@orgiast.jp") && !isOrgiastRef(s.name)) {
-        const n = txt(s.name);
-        if (n.length >= 2) allNames.push(n);
-      }
-      if (s.email && !s.email.endsWith("@orgiast.jp") && s.email.match(/@/)) {
-        const domain = s.email.split("@")[1];
-        if (domain && !FREE_MAIL_DOMAINS.has(domain)) externalEmails.push(domain);
-      }
-    }
-  }
-
-  // 1a) Look for 株式会社 etc in display names (excluding orgiast)
-  const withCorp = allNames.filter(n => /株式会社|合同会社|有限会社|㈱/.test(n) && !isOrgiastRef(n));
-  if (withCorp.length) return withCorp.sort((a, b) => b.length - a.length)[0];
-
-  // 2) Subject line clues (excluding orgiast subjects)
-  const subjects = threadMessages.map(m => txt(m.subject || ""));
-  for (const s of subjects) {
-    const m = s.match(/^[【［]([^】］]+)[】］]/);
-    if (m && !isGenericCompanyName(m[1]) && !isOrgiastRef(m[1]) && m[1].length >= 2) return m[1];
-  }
-  for (const s of subjects) {
-    const m = s.match(/^([^\s　]+(?:株式会社|合同会社|有限会社))/);
-    if (m && !isOrgiastRef(m[1])) return m[1];
-  }
-
-  // 3) Body: last 6 lines for signature
-  const bodies = threadMessages.map(m => txt(m.body || m.snippet || ""));
-  for (const b of bodies) {
-    const lines = b.split(/\r?\n/).filter(l => txt(l)).slice(-6);
-    for (const line of lines) {
-      const m = line.match(/([^\s]{2,30}(?:株式会社|合同会社|有限会社))/);
-      if (m && !isGenericCompanyName(m[1]) && !isOrgiastRef(m[1])) return m[1];
-    }
-  }
-
-  // 4) Extract from subject after the 【orgiast】prefix — e.g. subject contains real company name
-  for (const s of subjects) {
-    // Try to find company name patterns in subject after removing the orgiast prefix
-    const cleaned = s.replace(/【[^】]*オージャスト[^】]*】/g, "").trim();
-    if (cleaned) {
-      const m = cleaned.match(/^[【［]([^】］]+)[】］]/);
-      if (m && !isGenericCompanyName(m[1]) && !isOrgiastRef(m[1]) && m[1].length >= 2) return m[1];
-    }
-  }
-
-  // 5) Domain-based company name
-  if (externalEmails.length) {
-    const domainNames = externalEmails.map(d => domainToCompanyName(d)).filter(Boolean);
-    if (domainNames.length) {
-      // Prefer longer names
-      const best = domainNames.sort((a, b) => b.length - a.length)[0];
-      if (best.length >= 3) return best;
-    }
-  }
-
-  // 6) Longest non-personal display name (excluding orgiast)
-  const nonPersonal = allNames.filter(n => n.length >= 3 &&
-    !(/^[ぁ-んー]{1,6}$/.test(n) || /^[ァ-ヶー]{1,6}$/.test(n)) &&
-    !isOrgiastRef(n));
-  if (nonPersonal.length) return nonPersonal.sort((a, b) => b.length - a.length)[0];
-
-  // 7) First external sender's display name
-  for (const m of threadMessages) {
-    const s = sender(m.from || "");
-    if (!s.email.endsWith("@orgiast.jp") && s.name && s.name.length >= 3 && !isOrgiastRef(s.name)) return s.name;
-  }
-
-  // 8) fallback: use email domain as company hint
-  if (externalEmails.length) return externalEmails[0].split(".")[0] || externalEmails[0];
-
-  return "";
-}
-
-function baseCode(code) {
-  return txt(code).replace(/_\d+$/, "");
-}
-
-/** メールドメインから案件一覧マスターを検索 */
-function searchMasterByClient(masterRows, companyName, emailDomain) {
-  if (!masterRows.length) return null;
-  const m = headerMap(masterRows);
-  const iClient = col(m, "クライアント名");
-  const iCode = col(m, "ｺｰﾄﾞ", "コード");
-  const iSales = col(m, "営業");
-  const iProd = col(m, "制作");
-  const iRoute = col(m, "案件ルート");
-  const iName = col(m, "案件名");
-  const iState = col(m, "予算項目");
-  if (iClient < 0 || iCode < 0) return null;
-
-  const companyNorm = companyName ? normalizeCompanyName(companyName) : "";
-  const domain = emailDomain ? emailDomain.toLowerCase().replace(/^@/, "") : "";
-
-  for (let r = 1; r < masterRows.length; r++) {
-    const row = masterRows[r];
-    const client = txt(row[iClient] || "");
-    if (!client) continue;
-    const code = txt(row[iCode] || "");
-
-    // Domain match in name or client
-    if (domain) {
-      const emailInClient = addresses(client).some(a => a.endsWith(`@${domain}`) || a === domain);
-      if (emailInClient) {
-        return {
-          row: r + 1,
-          code,
-          client,
-          name: txt(row[iName] || ""),
-          state: txt(row[iState] || ""),
-          sales: txt(row[iSales] || ""),
-          production: txt(row[iProd] || ""),
-          route: txt(row[iRoute] || ""),
-        };
-      }
-    }
-
-    // Normalized company name match
-    if (companyNorm) {
-      const clientNorm = normalizeCompanyName(client);
-      const nameNorm = normalizeCompanyName(txt(row[iName] || ""));
-      const routeNorm = normalizeCompanyName(txt(row[iRoute] || ""));
-      if (clientNorm === companyNorm || nameNorm === companyNorm || routeNorm === companyNorm) {
-        return {
-          row: r + 1,
-          code,
-          client,
-          name: txt(row[iName] || ""),
-          state: txt(row[iState] || ""),
-          sales: txt(row[iSales] || ""),
-          production: txt(row[iProd] || ""),
-          route: txt(row[iRoute] || ""),
-        };
-      }
-    }
-  }
-  return null;
-}
-
-function searchLedgerByClient(ledgerRows, companyName) {
-  if (!ledgerRows.length) return null;
-  const m = headerMap(ledgerRows);
-  const iClient = col(m, "クライアント名", "顧客");
-  const iCode = col(m, "コード");
-  const iName = col(m, "案件名");
-  const iState = col(m, "状態");
-  if (iClient < 0) return null;
-
-  const companyNorm = companyName ? normalizeCompanyName(companyName) : "";
-  if (!companyNorm) return null;
-
-  for (let r = 1; r < ledgerRows.length; r++) {
-    const row = ledgerRows[r];
-    const client = txt(row[iClient] || "");
-    if (!client) continue;
-    if (normalizeCompanyName(client) === companyNorm) {
-      return {
-        row: r + 1,
-        code: txt(row[iCode] || ""),
-        client,
-        name: txt(row[iName] || ""),
-        state: txt(row[iState] || ""),
-      };
-    }
-  }
-  return null;
+/**
+ * 収集したthreadIdからメッセージ詳細を一括取得。
+ * 1スレッドに複数メッセージがあるため、各スレッドの代表メッセージを取得する。
+ */
+async function fetchThreadDetails(threadId, deps = {}) {
+  const token = deps.token || await gmailToken();
+  const url = `https://gmail.googleapis.com/gmail/v1/users/me/threads/${threadId}?format=full`;
+  const r = await (deps.fetchImpl || gwsFetch)(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!r.ok) throw new Error(`Gmail thread fetch ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  const d = await r.json();
+  const messages = (d.messages || []).map(m => ({
+    ...compactMessage(m),
+    cc: headerValue(m.payload, "cc"),
+    body: extractBody(m.payload, 8000),
+  }));
+  return { threadId, messages };
 }
 
 async function gmailToken() {
   return getDriveToken({ scope: SCOPE, impersonate: USER, signal: AbortSignal.timeout(20_000) });
 }
 
-async function fetchThreadMessages(token, threadId) {
-  const token2 = token || (await gmailToken());
-  const url = `https://gmail.googleapis.com/gmail/v1/users/me/threads/${threadId}?format=full`;
-  const r = await gwsFetch(url, { headers: { Authorization: `Bearer ${token2}` }, signal: AbortSignal.timeout(30_000) });
-  if (!r.ok) throw new Error(`Gmail thread fetch ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const d = await r.json();
-  return (d.messages || []).map(m => ({
-    ...compactMessage(m),
-    cc: headerValue(m.payload, "cc"),
-    body: extractBody(m.payload, 8000),
-  }));
-}
-
-// ─────────── category searches ───────────
-
-/** カテゴリ1: 佐藤が関わるメールスレッド全体 */
-async function searchCategory1(deps = {}) {
-  const q = `newer_than:90d (from:satou@orgiast.jp OR to:satou@orgiast.jp OR cc:satou@orgiast.jp OR "佐藤 優奈" OR "佐藤優奈" OR "佐藤")`;
-  const r = await (deps.searchGmail || searchGmail)({
-    user: USER,
-    query: q,
-    max: 1000,
-    withBody: false,
-    concurrency: 3,
-  });
-  return r.messages || [];
-}
-
-/** カテゴリ2: satou@ がメインのスレッド（from/to/cc に satou@ があるもの）*/
-function filterCategory2(messages) {
-  return messages.filter(m => {
-    const all = `${m.from || ""} ${m.to || ""} ${m.cc || ""}`;
-    return /\bsatou@orgiast\.jp\b/i.test(all);
-  });
-}
-
-/** カテゴリ3: アイミツ関連 */
-async function searchCategory3(deps = {}) {
-  const q = `newer_than:90d (from:imitsu.jp OR from:proni.jp OR アイミツ OR PRONI)`;
-  const r = await (deps.searchGmail || searchGmail)({
-    user: USER,
-    query: q,
-    max: 1000,
-    withBody: false,
-    concurrency: 3,
-  });
-  return r.messages || [];
-}
-
-/** カテゴリ4: IPO/上場関連 */
-async function searchCategory4(deps = {}) {
-  const q = `newer_than:90d (IPO OR 上場の鐘 OR 上場セレモニー OR 上場記念 OR 鐘レンタル)`;
-  const r = await (deps.searchGmail || searchGmail)({
-    user: USER,
-    query: q,
-    max: 1000,
-    withBody: false,
-    concurrency: 3,
-  });
-  return r.messages || [];
-}
-
-/** カテゴリ5: イベント百貨店 */
-async function searchCategory5(deps = {}) {
-  const q = `newer_than:90d ("社内イベント百貨店" OR to:info@event-shop.jp OR from:event-shop.jp OR event-shop)`;
-  const r = await (deps.searchGmail || searchGmail)({
-    user: USER,
-    query: q,
-    max: 1000,
-    withBody: false,
-    concurrency: 3,
-  });
-  return r.messages || [];
-}
-
-// ─────────── candidate extraction ───────────
+// ─────────── Step 2: 機械フィルタ ───────────
 
 /**
- * メッセージ群から案件候補を抽出する。
- * 社内のみのスレッド（社外アドレスが1つも無い）・bot/ニュースレターは除外。
+ * 機械フィルタ:
+ * - List-Unsubscribe があるメッセージだけのスレッド → 除外
+ * - From が noreply/no-reply/mailer-daemon/notifications@github.com/google 系だけ → 除外
+ * - 社外アドレスが1つも無いスレッド → 除外
+ * - ただし imitsu.jp / proni.jp / event-shop.jp の通知は除外しない
  */
-export function extractCandidatesFromMessages(messages, { skipNewsletter = true } = {}) {
-  const threads = new Map(); // threadId → { messages, categories }
-  const addTo = (m, category) => {
-    const tid = m.threadId || m.id;
-    if (!threads.has(tid)) threads.set(tid, { messages: [], categories: new Set() });
-    threads.get(tid).messages.push(m);
-    threads.get(tid).categories.add(category);
-  };
-  for (const m of messages) {
-    if (skipNewsletter && isBotOrNoReply(m)) continue;
-    // Categorize by source
-    const cat1msg = isSatouRelated(m) ? (addresses(`${m.from || ""} ${m.to || ""} ${m.cc || ""}`).some(isCustomerAddress) ? 1 : null) : null;
-    const cat2msg = /\bsatou@orgiast\.jp\b/i.test(`${m.from || ""} ${m.to || ""} ${m.cc || ""}`) &&
-      addresses(`${m.from || ""} ${m.to || ""} ${m.cc || ""}`).some(isCustomerAddress) ? 2 : null;
+export function mechanicalFilter(thread) {
+  const messages = thread.messages || [];
+
+  // 社外アドレスの有無をチェック
+  const hasExternal = messages.some(m => {
+    const all = [...addresses(m.from || ""), ...addresses(m.to || ""), ...addresses(m.cc || "")];
+    return all.some(a => isCustomerAddress(a) && !isInternalAddress(a));
+  });
+
+  // imitsu/proni/event-shop の通知は社外アドレスが無くても保持
+  const isPlatformNotification = messages.some(m => {
     const fromAddr = addresses(m.from || "")[0] || "";
-    const cat3msg = /@(imitsu\.jp|proni\.jp)/i.test(fromAddr) && !/\bno-?reply\b/i.test(fromAddr) ? 3 : null;
-    const cat4msg = /(IPO|上場の鐘|上場セレモニー|上場記念|鐘レンタル)/i.test(`${m.subject || ""} ${m.snippet || ""}`) &&
-      !isInternalAddress(fromAddr) ? 4 : null;
-    const cat5msg = /event-shop\.jp|社内イベント百貨店/i.test(`${m.from || ""} ${m.to || ""} ${m.subject || ""}`) ? 5 : null;
+    return /@(imitsu\.jp|proni\.jp|event-shop\.jp)$/i.test(fromAddr);
+  });
 
-    // Also check for customer external addresses — if a thread only has internal, skip
-    const allAddrs = addresses(`${m.from || ""} ${m.to || ""} ${m.cc || ""}`);
-    const hasExternal = allAddrs.some(a => !isInternalAddress(a));
-    if (!hasExternal) continue;
+  if (!hasExternal && !isPlatformNotification) return false;
 
-    const added = [cat1msg, cat2msg, cat3msg, cat4msg, cat5msg].filter(Boolean);
-    if (added.length) addTo(m, added[0]); // use first matching category
-  }
+  // List-Unsubscribe だけのスレッド → 除外（imitsu/proni/event-shop除く）
+  const allHaveListUnsubscribe = messages.length > 0 && messages.every(m => {
+    // compactMessage が listUnsubscribe を平坦化している。payload から直接読むのもサポート。
+    return !!(m.listUnsubscribe || headerValue(m.payload || {}, "list-unsubscribe"));
+  });
+  if (allHaveListUnsubscribe && !isPlatformNotification) return false;
 
-  // Collect thread-level info
-  const candidates = [];
-  for (const [threadId, thread] of threads) {
-    const msgs = thread.messages;
-    const categories = [...thread.categories];
-    msgs.sort((a, b) => +a.internalDate - +b.internalDate);
+  // From が noreply/no-reply/mailer-daemon/bounce 系だけ → 除外
+  const allFromNoReply = messages.length > 0 && messages.every(m => {
+    const fromAddr = addresses(m.from || "")[0] || "";
+    return /^(no-?reply|notifications?|mailer-daemon|bounce)/i.test(fromAddr) ||
+           /@(github\.com|google\.com|slack\.com|discord\.com)$/i.test(fromAddr);
+  });
+  if (allFromNoReply && !isPlatformNotification) return false;
 
-    const first = msgs[0];
-    const last = msgs[msgs.length - 1];
-    const extAddrs = externalAddresses(msgs);
-    if (!extAddrs.length) continue; // no external addresses → skip
+  return true;
+}
 
-    const lastSender = sender(last.from || "");
-    const selfSent = lastSender.email && lastSender.email.endsWith("@orgiast.jp");
+// ─────────── Step 3: LLM 分類 ───────────
 
-    const companyName = guessCompanyName(msgs, threadId);
+/**
+ * スレッドの要約を作成（件名・送受信者・本文先頭1500字）
+ */
+function summarizeThread(thread) {
+  const msgs = thread.messages || [];
+  if (!msgs.length) return "";
 
-    candidates.push({
-      threadId,
-      companyName,
-      externalAddresses: extAddrs,
-      categories,
-      messageCount: msgs.length,
-      firstDate: first.internalDate ? new Date(+first.internalDate) : null,
-      lastDate: last.internalDate ? new Date(+last.internalDate) : null,
-      lastFromSelf: selfSent,
-      subject: txt(last.subject || first.subject || ""),
-      representativeSubject: txt(first.subject || last.subject || ""),
-      url: gmailUrl(threadId),
-      threadIds: [threadId],
-    });
-  }
-  return candidates;
+  const first = msgs[0];
+  const last = msgs[msgs.length - 1];
+  const subjects = msgs.map(m => txt(m.subject || "")).filter(Boolean);
+  const uniqueSubjects = [...new Set(subjects)];
+
+  // 送受信者のサマリ
+  const allFrom = msgs.map(m => sender(m.from || "")).filter(s => s.email);
+  const allTo = msgs.flatMap(m => addresses(m.to || ""));
+  const externalTo = [...new Set(allTo.filter(a => isCustomerAddress(a) && !isInternalAddress(a)))];
+
+  // 本文先頭（最新＋最古）
+  const bodies = msgs.map(m => txt(m.body || m.snippet || "")).filter(Boolean);
+  const lastBody = bodies[bodies.length - 1] || "";
+  const firstBody = bodies[0] || "";
+
+  const summary = {
+    threadId: thread.threadId,
+    subjectCount: uniqueSubjects.length,
+    subjects: uniqueSubjects.slice(0, 5),
+    messageCount: msgs.length,
+    fromNames: [...new Set(allFrom.map(s => s.name).filter(Boolean))].slice(0, 5),
+    fromEmails: [...new Set(allFrom.map(s => s.email))].slice(0, 5),
+    externalTo: externalTo.slice(0, 5),
+    firstDate: first.internalDate ? new Date(+first.internalDate).toISOString() : "",
+    lastDate: last.internalDate ? new Date(+last.internalDate).toISOString() : "",
+    bodyPreview: (firstBody + "\n---\n" + lastBody).slice(0, 1500),
+  };
+
+  return JSON.stringify(summary, null, 2);
+}
+
+const LLM_PROMPT_TEMPLATE = `あなたはメールの仕分けアシスタントです。以下のメールスレッドの要約を読み、JSON で回答してください。
+
+判断基準:
+- isCustomerCase: お客様・見込み客との案件のやり取りなら true。自社への売り込み（一方的な営業メール）・自動通知・社内連絡・採用・仕入先だけの連絡は false。
+- company: お客様の正式な会社名。署名・宛名・通知本文から特定。分からなければ空文字。
+- caseTitle: 案件の内容を20字以内。
+- route: どの経路でこの案件を知ったか。"aimitsu"（アイミツ）| "ipo"（上場の鐘）| "event-shop"（社内イベント百貨店）| "direct"（直接）| "other"（その他）。
+- satouInvolved: satou@ が from/to/cc にある、または本文で佐藤が担当として出てくるなら true。
+- isSupplier: 仕入先・外注先（イルミネーション設営の職人・ホテルの見積が仕入れ用途など）なら true。isCustomerCase と同時に true にはなりません。
+- relatedCustomer: isSupplier=true の場合、どのお客様案件の仕入れか分かれば会社名を。分からなければ空文字。
+
+注意: アイミツ通知（差出人が@imitsu.jp）の場合、本文の「ご紹介案件」「当選」等の会社名を company にしてください。1通に複数社ある場合は配列で返しても構いません。
+
+必ず以下のJSON形式で返してください（他のテキストは出力しない）:
+{"isCustomerCase": true/false, "company": "...", "caseTitle": "...", "route": "aimitsu|ipo|event-shop|direct|other", "satouInvolved": true/false, "isSupplier": false, "relatedCustomer": ""}`;
+
+/**
+ * LLM呼び出し1回（llm-ask.mjs のCLIを子プロセスで実行）
+ */
+async function classifyWithLLM(prompt, deps = {}) {
+  const llmAskPath = deps.llmAskPath || fileURLToPath(new URL("./llm-ask.mjs", import.meta.url));
+  const provider = deps.llmProvider || "gemini";
+
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      process.execPath,
+      [
+        llmAskPath,
+        "--provider", provider,
+        "--system", LLM_PROMPT_TEMPLATE,
+        "--no-fallback",
+        "--no-persist",
+        "--category", "extraction",
+        prompt,
+      ],
+      {
+        maxBuffer: 1024 * 1024,
+        timeout: 60_000,
+        env: { ...process.env },
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          // タイムアウトやプロセスエラー
+          reject(new Error(`LLM failed: ${error.message}`));
+          return;
+        }
+        const output = stdout.trim();
+        // JSON を抽出（LLMが余分なテキストを出力する場合がある）
+        const jsonMatch = output.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          reject(new Error(`No JSON in LLM output: ${output.slice(0, 200)}`));
+          return;
+        }
+        try {
+          resolve(JSON.parse(jsonMatch[0]));
+        } catch (e) {
+          reject(new Error(`LLM JSON parse error: ${e.message}, output: ${output.slice(0, 200)}`));
+        }
+      },
+    );
+  });
 }
 
 /**
- * フリーメールアドレスを統合キーに含めた形で同一相手の候補を統合する。
- * domain が同じ corporate ドメインの候補 → 1つにまとめる。
- * フリーメールはアドレス単位で別扱い（gmail.com の same@gmail.com は統合）。
+ * スレッドをLLMで分類する（キャッシュ付き・並列4）
+ * 失敗時はフォールバックプロバイダで再試行
  */
-export function mergeCandidates(candidates) {
-  const byKey = new Map(); // key → candidate
+async function classifyThreads(threads, deps = {}) {
+  // キャッシュ読み込み
+  let cache = {};
+  try {
+    const raw = fs.readFileSync(LLM_CACHE_FILE, "utf8");
+    cache = JSON.parse(raw);
+  } catch { /* 初回は空 */ }
 
-  for (const c of candidates) {
-    // Primary key: corporate domain, or full email for free mail
-    const keys = c.externalAddresses.map(ea => ea.key);
-    // Use the first non-free key as group key
-    const corpKey = keys.find(k => !FREE_MAIL_DOMAINS.has(k.split("@")[1] || k));
-    const groupKey = corpKey || keys[0] || c.threadId;
+  const skipLLM = deps.skipLLM || process.argv.includes("--no-llm");
+  const results = [];
+  const toClassify = [];
 
-    if (!byKey.has(groupKey)) {
-      byKey.set(groupKey, {
-        ...c,
-        externalAddresses: [...c.externalAddresses],
-        categories: [...c.categories],
-        threadIds: [...c.threadIds],
-      });
+  for (const thread of threads) {
+    const cached = cache[thread.threadId];
+    if (cached && !deps.forceReclassify) {
+      results.push({ threadId: thread.threadId, ...cached });
     } else {
-      const existing = byKey.get(groupKey);
-      // Merge categories
-      for (const cat of c.categories) if (!existing.categories.includes(cat)) existing.categories.push(cat);
-      // Merge threadIds
-      for (const tid of c.threadIds) if (!existing.threadIds.includes(tid)) existing.threadIds.push(tid);
-      // Merge threadIds from addresses
-      for (const ea of c.externalAddresses) {
-        if (!existing.externalAddresses.some(e => e.address === ea.address)) existing.externalAddresses.push(ea);
+      toClassify.push(thread);
+    }
+  }
+
+  console.error(`[LLM] キャッシュhit: ${results.length}件 / 未分類: ${toClassify.length}件`);
+
+  if (skipLLM) {
+    // スキップ時は簡易分類
+    for (const thread of toClassify) {
+      results.push({
+        threadId: thread.threadId,
+        isCustomerCase: true,
+        company: "",
+        caseTitle: "",
+        route: "other",
+        satouInvolved: true,
+        isSupplier: false,
+        relatedCustomer: "",
+        _skipped: true,
+      });
+    }
+    return results;
+  }
+
+  // 並列実行（最大4同時）
+  const providers = deps.llmProviders || ["gemini", "groq", "deepseek"]; // フォールバック順
+  let completed = 0;
+  const total = toClassify.length;
+
+  async function worker(thread) {
+    const summary = summarizeThread(thread);
+    let lastError = null;
+
+    for (const provider of providers) {
+      try {
+        const depsWithProvider = { ...deps, llmProvider: provider };
+        const result = await classifyWithLLM(summary, depsWithProvider);
+        const entry = {
+          threadId: thread.threadId,
+          ...result,
+          _provider: provider,
+        };
+        // キャッシュに保存
+        cache[thread.threadId] = entry;
+        return entry;
+      } catch (error) {
+        lastError = error;
+        console.error(`[LLM] ${provider} failed for ${thread.threadId}: ${error.message}`);
       }
-      // Track earliest and latest
-      if (c.firstDate && (!existing.firstDate || c.firstDate < existing.firstDate)) existing.firstDate = c.firstDate;
-      if (c.lastDate && (!existing.lastDate || c.lastDate > existing.lastDate)) existing.lastDate = c.lastDate;
-      if (c.messageCount) existing.messageCount += c.messageCount;
-      // Prefer non-empty company name
-      if (!existing.companyName && c.companyName) existing.companyName = c.companyName;
-      // Update last from self
-      if (c.lastFromSelf) existing.lastFromSelf = true;
+    }
+
+    // 全プロバイダ失敗 → フォールバック
+    console.error(`[LLM] All providers failed for ${thread.threadId}: ${lastError.message}`);
+    return {
+      threadId: thread.threadId,
+      isCustomerCase: null, // 不明
+      company: "",
+      caseTitle: "",
+      route: "other",
+      satouInvolved: false,
+      isSupplier: false,
+      relatedCustomer: "",
+      _error: lastError.message,
+    };
+  }
+
+  // 並列実行（最大4同時）
+  const queue = [...toClassify];
+  async function runWorker() {
+    while (queue.length > 0) {
+      const thread = queue.shift();
+      const result = await worker(thread);
+      results.push(result);
+      completed++;
+      if (completed % 20 === 0 || completed === total) {
+        console.error(`[LLM] 進捗: ${completed}/${total}`);
+      }
     }
   }
 
-  return [...byKey.values()];
+  const workers = Math.min(4, total);
+  if (workers > 0) {
+    await Promise.all(Array.from({ length: workers }, runWorker));
+  }
+
+  // キャッシュ保存
+  fs.mkdirSync(INVENTORY_CACHE_DIR, { recursive: true });
+  fs.writeFileSync(LLM_CACHE_FILE, JSON.stringify(cache, null, 2) + "\n");
+
+  return results;
 }
 
+// ─────────── Step 4: 案件にまとめる ───────────
+
 /**
- * アイミツ通知メールから当選・マッチング案件情報を抽出。
- * satou-secretary-daily.mjs の extractAimitsu と同様のロジック。
+ * LLM結果を会社名でグループ化する。
+ * 会社名が空のものはメールドメイン単位（フリーメールはアドレス単位）。
  */
-export function extractAimitsuLeads(messages) {
-  const out = [];
-  const seen = new Set();
-  for (const m of messages) {
-    if (!/@imitsu\.jp/i.test(m.from || "")) continue;
-    const h = `${m.subject || ""}\n${m.snippet || ""}\n${m.body || ""}`;
-    const no = h.match(/案件\s*(?:No|番号)\s*[:：#]?\s*([\w-]+)/i)?.[1] || "";
-    const company = h.match(/企業名\s*[:：]\s*([^\n]{1,60}?)(?:\s*(?:マッチング|当選|ご紹介|の|が成立)|\n|$)/)?.[1]?.trim() ||
-      h.match(/([^\n]{1,80})様からのメッセージ/)?.[1]?.trim() || "";
-    const matched = /当選|マッチング|ご紹介/.test(h);
-    const k = `${no}|${company}`;
-    if ((no || company) && matched && !seen.has(k)) {
-      seen.add(k);
-      out.push({ caseNo: no, company, threadId: m.threadId });
+export function groupByCompany(llmResults, threadDetails) {
+  const byCompany = new Map(); // normalized company name → { company, threads, routes, satouInvolved, ... }
+
+  for (const entry of llmResults) {
+    if (!entry.isCustomerCase) continue;
+
+    const company = entry.company || "";
+    const companyNorm = company ? normalizeCompanyName(company) : "";
+
+    // 会社名が空 → メールドメインでグループ化
+    let groupKey;
+    if (companyNorm) {
+      groupKey = companyNorm;
+    } else {
+      // threadDetailsからメールドメインを取得
+      const detail = threadDetails.find(t => t.threadId === entry.threadId);
+      if (detail && detail.messages?.length) {
+        const domains = new Set();
+        for (const m of detail.messages) {
+          const addrs = addresses(`${m.from || ""} ${m.to || ""} ${m.cc || ""}`);
+          for (const a of addrs) {
+            const domain = a.split("@")[1];
+            if (domain && !isInternalAddress(a) && !FREE_MAIL_DOMAINS.has(domain)) {
+              domains.add(domain);
+            }
+          }
+        }
+        const domainList = [...domains];
+        groupKey = domainList.length > 0 ? `__domain__${domainList[0]}` : `__unknown__${entry.threadId}`;
+      } else {
+        groupKey = `__unknown__${entry.threadId}`;
+      }
+    }
+
+    if (!byCompany.has(groupKey)) {
+      byCompany.set(groupKey, {
+        company: company || "",
+        companyNorm,
+        threadIds: [],
+        routes: new Set(),
+        satouInvolved: false,
+        isSupplier: entry.isSupplier || false,
+        relatedCustomer: entry.relatedCustomer || "",
+        caseTitles: [],
+        firstDate: null,
+        lastDate: null,
+        messageCount: 0,
+      });
+    }
+
+    const group = byCompany.get(groupKey);
+    group.threadIds.push(entry.threadId);
+    if (entry.route) group.routes.add(entry.route);
+    if (entry.satouInvolved) group.satouInvolved = true;
+    if (entry.caseTitle) group.caseTitles.push(entry.caseTitle);
+    if (entry.isSupplier) group.isSupplier = true;
+    if (entry.relatedCustomer) group.relatedCustomer = entry.relatedCustomer;
+
+    // 日付を追跡
+    const detail = threadDetails.find(t => t.threadId === entry.threadId);
+    if (detail?.messages?.length) {
+      const dates = detail.messages
+        .map(m => m.internalDate ? new Date(+m.internalDate) : null)
+        .filter(Boolean);
+      for (const d of dates) {
+        if (!group.firstDate || d < group.firstDate) group.firstDate = d;
+        if (!group.lastDate || d > group.lastDate) group.lastDate = d;
+      }
+      group.messageCount += detail.messages.length;
     }
   }
-  return out;
+
+  return [...byCompany.values()];
+}
+
+// ─────────── Step 5: 照合・分類 ───────────
+
+function headerMap(rows) {
+  return new Map(rows[0].map((x, i) => [norm(x), i]));
+}
+
+function col(m, ...names) {
+  for (const n of names) {
+    const k = norm(n);
+    if (m.has(k)) return m.get(k);
+  }
+  return -1;
 }
 
 /**
- * IPO問い合わせメールから社外の問い合わせを抽出。
- */
-function extractIpoLeads(messages) {
-  const seen = new Set();
-  return messages.filter(m => {
-    const from = addresses(m.from || "")[0] || "";
-    if (isInternalAddress(from)) return false;
-    const k = `${m.threadId || m.id}|${from}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  }).map(m => ({
-    threadId: m.threadId,
-    from: sender(m.from || ""),
-  }));
-}
-
-/**
- * 百貨店通知から社外問い合わせを抽出。
- */
-function extractDepartmentStoreLeads(messages) {
-  const seen = new Set();
-  return messages.filter(m => {
-    const from = addresses(m.from || "")[0] || "";
-    if (isInternalAddress(from)) return false;
-    const k = `${m.threadId || m.id}|${from}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  }).map(m => ({
-    threadId: m.threadId,
-    from: sender(m.from || ""),
-  }));
-}
-
-// ─────────── cross-reference ───────────
-
-/**
- * 各候補を台帳・マスター・アプリと照合し、A/B/C/D に分類する。
+ * 各グループを台帳・マスター・アプリと照合しA/B/C/D/Eに分類。
  *
  * A = 台帳にもアプリにもある
- * B = アプリにだけある（台帳には無い）
+ * B = アプリにだけある
  * C = マスターにあるが佐藤担当になっていない
- * D = どこにも無い
+ * D = どこにも無い（新規案件）
+ * E = 仕入先など案件外
  */
-export function classifyCandidates(candidates, { ledgerRows, masterRows, appCustomers, appDeals } = {}) {
+export function classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals } = {}) {
   const masterMap = new Map();
   if (masterRows?.length) {
     const m = headerMap(masterRows);
     const iClient = col(m, "クライアント名");
     const iCode = col(m, "ｺｰﾄﾞ", "コード");
     const iName = col(m, "案件名");
-    const iState = col(m, "予算項目");
+    const iState = col(m, "予算項目", "状態");
     const iSales = col(m, "営業");
     const iProd = col(m, "制作");
     const iRoute = col(m, "案件ルート");
     for (let r = 1; r < masterRows.length; r++) {
       const row = masterRows[r];
-      masterMap.set(normalizeCompanyName(txt(row[iClient] || "")), {
+      const client = txt(row[iClient] || "");
+      if (!client) continue;
+      masterMap.set(normalizeCompanyName(client), {
         code: txt(row[iCode] || ""),
-        client: txt(row[iClient] || ""),
+        client,
         name: txt(row[iName] || ""),
         state: txt(row[iState] || ""),
         sales: txt(row[iSales] || ""),
@@ -644,7 +557,7 @@ export function classifyCandidates(candidates, { ledgerRows, masterRows, appCust
   }
   if (appDeals?.length) {
     for (const d of appDeals) {
-      if (d.archived_at) continue; // skip archived
+      if (d.archived_at) continue;
       const n = normalizeCompanyName(d.company_name || "");
       if (n) {
         if (!appDealByCompany.has(n)) appDealByCompany.set(n, []);
@@ -654,9 +567,25 @@ export function classifyCandidates(candidates, { ledgerRows, masterRows, appCust
   }
 
   const results = [];
-  for (const c of candidates) {
-    const nameKey = normalizeCompanyName(c.companyName || "");
-    const emailDomain = c.externalAddresses?.[0]?.key || "";
+  for (const group of groups) {
+    if (group.isSupplier && !group.companyNorm) {
+      // 仕入先で会社名不明→E
+      results.push({
+        company: group.company || "(仕入先)",
+        classification: "E",
+        detail: "仕入先",
+        routes: [...group.routes],
+        threadCount: group.threadIds.length,
+        firstDate: group.firstDate ? group.firstDate.toISOString() : "",
+        lastDate: group.lastDate ? group.lastDate.toISOString() : "",
+        satouInvolved: group.satouInvolved,
+        caseTitles: group.caseTitles.slice(0, 3).join(", "),
+        threadIds: group.threadIds,
+      });
+      continue;
+    }
+
+    const nameKey = group.companyNorm;
 
     // Check master
     const inMaster = nameKey && masterMap.get(nameKey);
@@ -664,19 +593,18 @@ export function classifyCandidates(candidates, { ledgerRows, masterRows, appCust
       (norm(inMaster.sales).includes("佐藤優奈") || norm(inMaster.production).includes("佐藤優奈") ||
        /社内イベント百貨店|event-shop/i.test(inMaster.route));
 
-    // Check ledger (by company name normalized)
+    // Check ledger
     const inLedger = nameKey && ledgerNormSet.has(nameKey);
 
-    // Check app (by company name normalized — needs customer resolution)
+    // Check app
     const appDealMatches = nameKey ? appDealByCompany.get(nameKey) : [];
     const inApp = appDealMatches && appDealMatches.length > 0;
 
-    const externalInfo = c.externalAddresses?.[0]
-      ? `${sender(c.externalAddresses[0].address).name || ""} <${c.externalAddresses[0].address}>`
-      : "";
-
     let classification, detail;
-    if (inLedger && inApp) {
+    if (group.isSupplier) {
+      classification = "E";
+      detail = "仕入先";
+    } else if (inLedger && inApp) {
       classification = "A";
       detail = "台帳＋アプリ";
     } else if (inApp) {
@@ -697,22 +625,19 @@ export function classifyCandidates(candidates, { ledgerRows, masterRows, appCust
     }
 
     results.push({
-      company: c.companyName || emailDomain,
-      externalAddress: externalInfo,
-      emailDomain,
+      company: group.company || nameKey || "(不明)",
       classification,
       detail,
-      categories: c.categories,
-      threadCount: c.threadIds.length,
-      firstDate: c.firstDate ? c.firstDate.toISOString() : "",
-      lastDate: c.lastDate ? c.lastDate.toISOString() : "",
-      lastFromSelf: c.lastFromSelf,
-      representativeSubject: c.representativeSubject,
+      routes: [...group.routes],
+      threadCount: group.threadIds.length,
+      firstDate: group.firstDate ? group.firstDate.toISOString() : "",
+      lastDate: group.lastDate ? group.lastDate.toISOString() : "",
+      satouInvolved: group.satouInvolved,
+      caseTitles: group.caseTitles.slice(0, 3).join(", "),
       inMasterCode: inMaster?.code || "",
       inMasterState: inMaster?.state || "",
       appDealStatuses: appDealMatches?.map(d => `${d.status || ""}`).filter(Boolean).join(",") || "",
-      threadIds: c.threadIds,
-      url: c.url,
+      threadIds: group.threadIds,
     });
   }
 
@@ -723,36 +648,82 @@ export function classifyCandidates(candidates, { ledgerRows, masterRows, appCust
 
 export async function run(deps = {}) {
   const errors = [];
+  const phase = deps.phase || "full";
+  const now = Date.now();
 
-  // 1) Search all categories concurrently
-  const [cat1, cat3, cat4, cat5] = await Promise.all([
-    searchCategory1(deps).catch(e => { errors.push(`カテゴリ1: ${e.message}`); return []; }),
-    searchCategory3(deps).catch(e => { errors.push(`カテゴリ3: ${e.message}`); return []; }),
-    searchCategory4(deps).catch(e => { errors.push(`カテゴリ4: ${e.message}`); return []; }),
-    searchCategory5(deps).catch(e => { errors.push(`カテゴリ5: ${e.message}`); return []; }),
-  ]);
+  // === Phase 1: スレッド収集 ===
+  console.error("[phase1] スレッド収集開始");
+  const allThreads = new Map(); // threadId → { threadId, messages, sourceKeys }
+  let totalSearched = 0;
 
-  // Category 2 is a subset of category 1
-  const cat2 = filterCategory2(cat1);
+  for (const queryDef of SEARCH_QUERIES) {
+    const result = await collectAllThreadIds(queryDef, deps);
+    totalSearched += result.totalMessages;
+    for (const tid of result.threadIds) {
+      if (!allThreads.has(tid)) {
+        allThreads.set(tid, { threadId: tid, sourceKeys: new Set() });
+      }
+      allThreads.get(tid).sourceKeys.add(queryDef.key);
+    }
+  }
 
-  // 2) Extract candidates from message groups
-  // cat1 gets tagged with category 1 (and sub-tagged with cat2 where applicable)
-  const allMessagesWithCategory = [
-    ...cat1.map(m => ({ ...m, _category: cat2.includes(m) ? 2 : 1 })),
-    ...cat3.map(m => ({ ...m, _category: 3 })),
-    ...cat4.map(m => ({ ...m, _category: 4 })),
-    ...cat5.map(m => ({ ...m, _category: 5 })),
-  ];
+  console.error(`[phase1] 検索結果: ${allThreads.size}スレッド（${totalSearched}メッセージ）`);
 
-  const candidates = extractCandidatesFromMessages(allMessagesWithCategory);
-  const merged = mergeCandidates(candidates);
+  if (phase === "search-only") {
+    return { totalThreads: allThreads.size, totalMessages: totalSearched, errors };
+  }
 
-  // 3) Extract additional leads from Aimitsu, IPO, department store notifications
-  const aimitsuLeads = extractAimitsuLeads(cat3);
-  const ipoLeads = extractIpoLeads(cat4);
-  const deptStoreLeads = extractDepartmentStoreLeads(cat5);
+  // === Phase 2: スレッド詳細取得 ===
+  console.error("[phase2] スレッド詳細取得開始");
+  const token = await gmailToken();
+  const threadDetails = [];
+  const threadIds = [...allThreads.keys()];
+  let fetchedCount = 0;
 
-  // 4) Read ledger, master, and sales app for cross-reference
+  // 並列5で取得
+  const fetchQueue = [...threadIds];
+  async function fetchWorker() {
+    while (fetchQueue.length > 0) {
+      const tid = fetchQueue.shift();
+      try {
+        const detail = await fetchThreadDetails(tid, { ...deps, token });
+        threadDetails.push(detail);
+      } catch (e) {
+        errors.push(`スレッド取得失敗 ${tid}: ${e.message}`);
+      }
+      fetchedCount++;
+      if (fetchedCount % 50 === 0) console.error(`[phase2] 進捗: ${fetchedCount}/${threadIds.length}`);
+    }
+  }
+  await Promise.all(Array.from({ length: 5 }, fetchWorker));
+  console.error(`[phase2] 取得完了: ${threadDetails.length}スレッド`);
+
+  if (phase === "fetch-only") {
+    return { totalThreads: threadDetails.length, errors };
+  }
+
+  // === Phase 3: 機械フィルタ ===
+  console.error("[phase3] 機械フィルタ開始");
+  const filtered = threadDetails.filter(mechanicalFilter);
+  console.error(`[phase3] フィルタ後: ${filtered.length}スレッド（${threadDetails.length - filtered.length}件除外）`);
+
+  if (phase === "filter-only") {
+    return { beforeFilter: threadDetails.length, afterFilter: filtered.length, errors };
+  }
+
+  // === Phase 4: LLM 分類 ===
+  console.error("[phase4] LLM分類開始");
+  const llmResults = await classifyThreads(filtered, deps);
+  const customerCases = llmResults.filter(r => r.isCustomerCase);
+  console.error(`[phase4] 分類完了: ${customerCases.length}件が顧客案件`);
+
+  // === Phase 5: グループ化 ===
+  console.error("[phase5] グループ化");
+  const groups = groupByCompany(llmResults, filtered);
+  console.error(`[phase5] グループ化後: ${groups.length}グループ`);
+
+  // === Phase 6: 台帳・マスター・アプリ読み取り ===
+  console.error("[phase6] 台帳・マスター・アプリ読み取り");
   let ledgerRows = [];
   try {
     ledgerRows = await (deps.readLedger || (() =>
@@ -767,7 +738,6 @@ export async function run(deps = {}) {
     ))();
   } catch (e) { errors.push(`マスター読み取り: ${e.message}`); }
 
-  // Sales app
   let appCustomers = [];
   let appDeals = [];
   try {
@@ -785,83 +755,76 @@ export async function run(deps = {}) {
     }
   } catch (e) { errors.push(`営業アプリ接続: ${e.message}`); }
 
-  // 5) Classify
-  const classified = classifyCandidates(merged, {
-    ledgerRows,
-    masterRows,
-    appCustomers,
-    appDeals,
-  });
+  // === Phase 7: 分類 ===
+  console.error("[phase7] 分類");
+  const classified = classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals });
 
-  // 6) Also include Aimitsu leads that didn't match existing candidates
-  for (const lead of aimitsuLeads) {
-    if (!classified.some(c =>
-      normalizeCompanyName(c.company).includes(normalizeCompanyName(lead.company))
-    )) {
-      classified.push({
-        company: lead.company,
-        externalAddress: `アイミツ案件No.${lead.caseNo}`,
-        emailDomain: "imitsu.jp",
-        classification: "D",
-        detail: "アイミツ当選（メールのみ）",
-        categories: [3],
-        threadCount: 0,
-        firstDate: "",
-        lastDate: "",
-        lastFromSelf: true,
-        representativeSubject: `アイミツ ${lead.company}`,
-        inMasterCode: "",
-        inMasterState: "",
-        appDealStatuses: "",
-        threadIds: [lead.threadId],
-        url: gmailUrl(lead.threadId),
-      });
-    }
-  }
-
-  // Sort: A, B, C, D; within each by lastDate desc
-  const sortKey = {
-    A: 0, B: 1, B2: 2, C: 3, C2: 4, D: 5,
-  };
+  const sortKey = { A: 0, B: 1, B2: 2, C: 3, C2: 4, D: 5, E: 6 };
   classified.sort((a, b) => {
     const sk = (sortKey[a.classification] ?? 9) - (sortKey[b.classification] ?? 9);
     if (sk !== 0) return sk;
     return (b.lastDate || "").localeCompare(a.lastDate || "");
   });
 
-  // 7) Verify specific companies are found (by name, domain, and external address)
-  function candidateMatches(c, patterns) {
-    const blob = normalizeCompanyName(c.company) + " " + c.emailDomain + " " + c.externalAddress;
+  // === 必須チェック ===
+  console.error("[verify] 必須チェック");
+  function nameMatches(company, patterns) {
+    const blob = normalizeCompanyName(company);
     return patterns.some(p => blob.includes(normalizeCompanyName(p)));
   }
-  const hasHashira = classified.some(c =>
-    candidateMatches(c, ["ハシラサポート", "hashirasupport", "senko", "sknet.senko"]) ||
-    c.emailDomain.includes("senko.co.jp") ||
-    c.externalAddress.includes("sknet.senko")
-  );
-  const hasBerry = classified.some(c =>
-    candidateMatches(c, ["berry", "ベリー", "berryinc"]) ||
-    c.emailDomain.includes("berryinc.co.jp") ||
-    c.externalAddress.includes("berryinc")
-  );
+
+  const hasHashira = classified.some(c => nameMatches(c.company, ["ハシラサポート", "hashirasupport"]));
+  const hasBerry = classified.some(c => nameMatches(c.company, ["berry", "ベリー", "berryinc"]));
+  const hasTokium = classified.some(c => nameMatches(c.company, ["tokium", "トキウム", "TOKIUM"]));
+  const hasBigTohoku = classified.some(c => nameMatches(c.company, ["ビッグ東北", "big東北", "bigtohoku", "bigt"]));
+  const hasPalace = classified.some(c => nameMatches(c.company, ["パレス", "palace"]));
+  const hasCocolive = classified.some(c => nameMatches(c.company, ["cocolive", "ココライブ"]));
+
+  const verification = {
+    hashiraSupport: hasHashira ? "found" : "NOT_FOUND",
+    berryInc: hasBerry ? "found" : "NOT_FOUND",
+    tokium: hasTokium ? "found" : "NOT_FOUND",
+    bigTohoku: hasBigTohoku ? "found" : "NOT_FOUND",
+    palace: hasPalace ? "found" : "NOT_FOUND",
+    cocolive: hasCocolive ? "found" : "NOT_FOUND",
+  };
+
+  // A/B チェック
+  const inA = classified.filter(c => c.classification === "A");
+  const inB = classified.filter(c => c.classification === "B" || c.classification === "B2");
+
+  function isInAorB(results, patterns) {
+    return results.some(c =>
+      (c.classification === "A" || c.classification === "B" || c.classification === "B2") &&
+      nameMatches(c.company, patterns)
+    );
+  }
+
+  verification.tokiumInAorB = isInAorB(classified, ["tokium", "トキウム", "TOKIUM"]) ? "found_in_AB" : "NOT_IN_AB";
+  verification.bigTohokuInAorB = isInAorB(classified, ["ビッグ東北", "big東北", "bigtohoku", "bigt"]) ? "found_in_AB" : "NOT_IN_AB";
+  verification.palaceInAorB = isInAorB(classified, ["パレス", "palace"]) ? "found_in_AB" : "NOT_IN_AB";
+  verification.cocoliveInAorB = isInAorB(classified, ["cocolive", "ココライブ"]) ? "found_in_AB" : "NOT_IN_AB";
 
   const result = {
     generatedAt: NOW.toISOString(),
-    totalCandidates: classified.length,
+    stats: {
+      totalSearchedMessages: totalSearched,
+      totalUniqueThreads: allThreads.size,
+      afterFilter: filtered.length,
+      llmClassified: llmResults.length,
+      customerCases: customerCases.length,
+      groupsAfterMerge: groups.length,
+      totalCandidates: classified.length,
+    },
     byCategory: {
       A: classified.filter(c => c.classification === "A").length,
       B: classified.filter(c => c.classification === "B" || c.classification === "B2").length,
       C: classified.filter(c => c.classification === "C" || c.classification === "C2").length,
       D: classified.filter(c => c.classification === "D").length,
+      E: classified.filter(c => c.classification === "E").length,
     },
-    verification: {
-      hashiraSupport: hasHashira ? "found" : "NOT_FOUND",
-      berryInc: hasBerry ? "found" : "NOT_FOUND",
-    },
+    verification,
     candidates: classified,
-    aimitsuLeads: aimitsuLeads.length,
-    ipoLeads: ipoLeads.length,
-    departmentStoreLeads: deptStoreLeads.length,
     errors,
   };
 
@@ -871,21 +834,27 @@ export async function run(deps = {}) {
 // ─────────── output ───────────
 
 function outputTable(results) {
-  const groups = { A: [], B: [], C: [], D: [] };
+  const groups = { A: [], B: [], C: [], D: [], E: [] };
   for (const c of results.candidates) {
     const key = c.classification === "C2" ? "C" : c.classification === "B2" ? "B" : c.classification;
     if (groups[key]) groups[key].push(c);
+    else if (c.classification === "E") groups.E.push(c);
     else groups.D.push(c);
   }
 
   const lines = [];
   lines.push(`=== 佐藤担当案件 棚卸し結果 (${results.generatedAt.slice(0, 10)}) ===`);
-  lines.push(`合計候補: ${results.totalCandidates}件`);
+  lines.push(`合計候補: ${results.stats.totalCandidates}件（スレッド${results.stats.totalUniqueThreads}本から抽出）`);
   lines.push(`  A (台帳＋アプリ): ${results.byCategory.A}件`);
   lines.push(`  B (アプリのみ/台帳のみ): ${results.byCategory.B}件`);
   lines.push(`  C (マスター別担当): ${results.byCategory.C}件`);
   lines.push(`  D (未登録): ${results.byCategory.D}件`);
-  lines.push(`確認: ハシラサポート=${results.verification.hashiraSupport} / Berry=${results.verification.berryInc}`);
+  lines.push(`  E (仕入先など): ${results.byCategory.E}件`);
+  lines.push("");
+  lines.push("確認結果:");
+  for (const [key, val] of Object.entries(results.verification)) {
+    lines.push(`  ${key}: ${val}`);
+  }
   lines.push(`エラー: ${results.errors.length}件`);
   if (results.errors.length) for (const e of results.errors) lines.push(`  - ${e}`);
   lines.push("");
@@ -894,9 +863,9 @@ function outputTable(results) {
     if (!group.length) continue;
     lines.push(`--- ${label}: 要確認案件 ---`);
     for (const c of group) {
-      const cats = [...new Set(c.categories.map(x => `cat${x}`))].join(",");
+      const routes = [...new Set(c.routes || [])].join(",");
       const last = c.lastDate ? c.lastDate.slice(0, 10) : "";
-      lines.push(`  ${c.company} | ${c.classification} | ${c.detail} | 最終${last} | ${cats} | ${c.representativeSubject.slice(0, 50)}`);
+      lines.push(`  ${c.company} | ${c.classification} | ${c.detail} | 最終${last} | ${routes} | ${(c.caseTitles || "").slice(0, 40)}`);
     }
     lines.push("");
   }
@@ -909,28 +878,41 @@ function outputTable(results) {
   return lines.join("\n");
 }
 
+function cliPhase() {
+  const idx = process.argv.indexOf("--phase");
+  if (idx >= 0 && process.argv[idx + 1]) return process.argv[idx + 1];
+  return undefined;
+}
+
 if (isEntry(import.meta.url)) {
-  run()
+  const deps = {};
+  const phase = cliPhase();
+  if (phase) deps.phase = phase;
+  if (process.argv.includes("--no-llm")) deps.skipLLM = true;
+  run(deps)
     .then(result => {
-      const outDir = path.join(os.homedir(), ".claude", "satou-secretary");
-      fs.mkdirSync(outDir, { recursive: true });
-      const jsonPath = path.join(outDir, "inventory-2026-11-30.json");
+      fs.mkdirSync(INVENTORY_CACHE_DIR, { recursive: true });
+      const jsonPath = path.join(INVENTORY_CACHE_DIR, "inventory-2026-11-30.json");
       fs.writeFileSync(jsonPath, JSON.stringify(result, null, 2) + "\n");
       console.log(outputTable(result));
       if (process.argv.includes("--json")) console.log(JSON.stringify(result, null, 2));
 
-      // Fail if specific companies not found
-      if (result.verification.hashiraSupport !== "found") {
-        console.error("警告: ハシラサポートが見つかりません。検索式を広げてください。");
-        process.exitCode = 1;
-      }
-      if (result.verification.berryInc !== "found") {
-        console.error("警告: 株式会社Berryが見つかりません。検索式を広げてください。");
+      // 必須チェック
+      const failed = [];
+      if (result.verification.hashiraSupport !== "found") failed.push("ハシラサポート");
+      if (result.verification.berryInc !== "found") failed.push("株式会社Berry");
+      if (result.verification.tokiumInAorB !== "found_in_AB") failed.push("株式会社TOKIUMがA/Bにない");
+      if (result.verification.bigTohokuInAorB !== "found_in_AB") failed.push("ビッグ東北がA/Bにない");
+      if (result.verification.palaceInAorB !== "found_in_AB") failed.push("合同会社パレスがA/Bにない");
+      if (result.verification.cocoliveInAorB !== "found_in_AB") failed.push("CocoliveがA/Bにない");
+
+      if (failed.length) {
+        console.error(`警告: 以下の必須チェックが不合格: ${failed.join(", ")}`);
         process.exitCode = 1;
       }
     })
     .catch(e => {
-      console.error(`satou-case-inventory failed: ${e.message}`);
+      console.error(`satou-case-inventory v2 failed: ${e.message}`);
       process.exitCode = 1;
     });
 }

@@ -1,249 +1,172 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  extractCandidatesFromMessages,
-  mergeCandidates,
-  classifyCandidates,
-  extractAimitsuLeads,
+  mechanicalFilter,
+  groupByCompany,
+  classifyGroups,
 } from "./satou-case-inventory.mjs";
 
-// ─────────── extractCandidatesFromMessages ───────────
+// ─────────── mechanicalFilter ───────────
 
-test("extractCandidatesFromMessages: satou@ 経由の社外メールから候補を抽出する", () => {
-  const msgs = [
-    {
-      id: "msg1",
-      threadId: "th1",
-      internalDate: "1700000000000",
-      from: "satou@orgiast.jp",
-      to: "client@example.com",
-      subject: "見積のご提案",
-      snippet: "株式会社テストへの見積書を送付します",
-    },
-  ];
-  const result = extractCandidatesFromMessages(msgs);
-  assert.equal(result.length, 1);
-  assert.ok(result[0].externalAddresses.some(e => e.address === "client@example.com"));
-  assert.deepEqual(result[0].categories, [1]);
+test("mechanicalFilter: 社外アドレスがあるスレッドは通過", () => {
+  const thread = {
+    threadId: "th1",
+    messages: [
+      {
+        id: "m1",
+        from: "satou@orgiast.jp",
+        to: "client@example.com",
+        subject: "見積",
+        snippet: "見積書送付します",
+        internalDate: "1700000000000",
+      },
+    ],
+  };
+  assert.equal(mechanicalFilter(thread), true);
 });
 
-test("extractCandidatesFromMessages: 社内だけのスレッドは除外する", () => {
-  const msgs = [
-    {
-      id: "msg2",
-      threadId: "th2",
-      internalDate: "1700000000000",
-      from: "satou@orgiast.jp",
-      to: "kim@orgiast.jp",
-      subject: "内部連絡",
-      snippet: "確認お願いします",
-    },
-  ];
-  const result = extractCandidatesFromMessages(msgs);
-  assert.equal(result.length, 0);
+test("mechanicalFilter: 社内だけのスレッドは除外", () => {
+  const thread = {
+    threadId: "th2",
+    messages: [
+      {
+        id: "m2",
+        from: "satou@orgiast.jp",
+        to: "kim@orgiast.jp",
+        subject: "内部連絡",
+        snippet: "確認お願いします",
+        internalDate: "1700000000000",
+      },
+    ],
+  };
+  assert.equal(mechanicalFilter(thread), false);
 });
 
-test("extractCandidatesFromMessages: bot/ニュースレターは除外する", () => {
-  const msgs = [
-    {
-      id: "msg3",
-      threadId: "th3",
-      internalDate: "1700000000000",
-      from: "notifications@github.com",
-      to: "satou@orgiast.jp",
-      subject: "LEAD: PR update",
-      snippet: "automated notification",
-    },
-  ];
-  const result = extractCandidatesFromMessages(msgs);
-  assert.equal(result.length, 0);
+test("mechanicalFilter: noreply系だけのスレッドは除外", () => {
+  const thread = {
+    threadId: "th3",
+    messages: [
+      {
+        id: "m3",
+        from: "notifications@github.com",
+        to: "satou@orgiast.jp",
+        subject: "PR update",
+        snippet: "automated notification",
+        internalDate: "1700000000000",
+      },
+    ],
+  };
+  assert.equal(mechanicalFilter(thread), false);
 });
 
-test("extractCandidatesFromMessages: アイミツ通知から抽出する", () => {
-  const msgs = [
-    {
-      id: "msg4",
-      threadId: "th4",
-      internalDate: "1700000000000",
-      from: "info@imitsu.jp",
-      to: "satou@orgiast.jp",
-      subject: "【アイミツ】新規案件のご紹介",
-      snippet: "企業名: 株式会社ハシラサポート",
-    },
-  ];
-  const result = extractCandidatesFromMessages(msgs);
-  assert.equal(result.length, 1);
-  assert.deepEqual(result[0].categories, [3]);
+test("mechanicalFilter: imitsu.jp通知は社外アドレスが無くても通過", () => {
+  const thread = {
+    threadId: "th4",
+    messages: [
+      {
+        id: "m4",
+        from: "info@imitsu.jp",
+        to: "satou@orgiast.jp",
+        subject: "【アイミツ】案件紹介",
+        snippet: "企業紹介",
+        internalDate: "1700000000000",
+        payload: { headers: [{ name: "List-Unsubscribe", value: "<mailto:unsub@imitsu.jp>" }] },
+      },
+    ],
+  };
+  assert.equal(mechanicalFilter(thread), true);
 });
 
-test("extractCandidatesFromMessages: フリーメールアドレスも社外として扱う", () => {
-  const msgs = [
-    {
-      id: "msg5",
-      threadId: "th5",
-      internalDate: "1700000000000",
-      from: "satou@orgiast.jp",
-      to: "tanaka@gmail.com",
-      subject: "ご連絡",
-      snippet: "tanaka@gmail.com 様",
-    },
-  ];
-  const result = extractCandidatesFromMessages(msgs);
-  assert.equal(result.length, 1);
-  assert.ok(result[0].externalAddresses.some(e => e.address === "tanaka@gmail.com"));
+test("mechanicalFilter: event-shop.jp通知は通過", () => {
+  const thread = {
+    threadId: "th5",
+    messages: [
+      {
+        id: "m5",
+        from: "info@event-shop.jp",
+        to: "satou@orgiast.jp",
+        subject: "出店申込",
+        snippet: "申込がありました",
+        internalDate: "1700000000000",
+      },
+    ],
+  };
+  assert.equal(mechanicalFilter(thread), true);
 });
 
-test("extractCandidatesFromMessages: 同じスレッドの複数メッセージは1候補にまとまる", () => {
-  const msgs = [
-    {
-      id: "msg6a",
-      threadId: "th6",
-      internalDate: "1700000000000",
-      from: "client@example.com",
-      to: "satou@orgiast.jp",
-      subject: "お問い合わせ",
-      snippet: "見積もりをお願いします",
-    },
-    {
-      id: "msg6b",
-      threadId: "th6",
-      internalDate: "1700001000000",
-      from: "satou@orgiast.jp",
-      to: "client@example.com",
-      subject: "Re: お問い合わせ",
-      snippet: "見積書を送付します",
-    },
-  ];
-  const result = extractCandidatesFromMessages(msgs);
-  assert.equal(result.length, 1);
-  assert.equal(result[0].messageCount, 2);
+test("mechanicalFilter: List-Unsubscribeだけでもimitsuなら通過", () => {
+  const thread = {
+    threadId: "th6",
+    messages: [
+      {
+        id: "m6",
+        from: "info@imitsu.jp",
+        to: "satou@orgiast.jp",
+        subject: "【PRONI】案件",
+        snippet: "紹介",
+        internalDate: "1700000000000",
+        payload: { headers: [{ name: "list-unsubscribe", value: "<mailto:unsub>" }] },
+      },
+    ],
+  };
+  assert.equal(mechanicalFilter(thread), true);
 });
 
-test("extractCandidatesFromMessages: IPO問い合わせを抽出する", () => {
-  const msgs = [
-    {
-      id: "msg7",
-      threadId: "th7",
-      internalDate: "1700000000000",
-      from: "ceo@startup-example.co.jp",
-      to: "info@orgiast.jp",
-      subject: "上場の鐘レンタルのお問い合わせ",
-      snippet: "上場セレモニーで鐘を借りたい",
-    },
-  ];
-  const result = extractCandidatesFromMessages(msgs);
-  assert.equal(result.length, 1);
-  assert.deepEqual(result[0].categories, [4]);
-});
+// ─────────── groupByCompany ───────────
 
-test("extractCandidatesFromMessages: イベント百貨店の問い合わせを抽出する", () => {
-  const msgs = [
-    {
-      id: "msg8",
-      threadId: "th8",
-      internalDate: "1700000000000",
-      from: "vendor@some-company.jp",
-      to: "info@event-shop.jp",
-      subject: "社内イベント百貨店への出店希望",
-      snippet: "出店を希望します",
-    },
+test("groupByCompany: 同じ会社名を統合する", () => {
+  const llmResults = [
+    { threadId: "th1", isCustomerCase: true, company: "株式会社テスト", caseTitle: "案件A", route: "direct", satouInvolved: true, isSupplier: false, relatedCustomer: "" },
+    { threadId: "th2", isCustomerCase: true, company: "株式会社テスト", caseTitle: "案件B", route: "aimitsu", satouInvolved: true, isSupplier: false, relatedCustomer: "" },
   ];
-  const result = extractCandidatesFromMessages(msgs);
-  assert.equal(result.length, 1);
-  assert.deepEqual(result[0].categories, [5]);
-});
-
-// ─────────── mergeCandidates ───────────
-
-test("mergeCandidates: 同じcorporateドメインの候補を統合する", () => {
-  const candidates = [
-    {
-      threadId: "th1",
-      companyName: "テスト株式会社",
-      externalAddresses: [{ address: "info@test-corp.jp", key: "test-corp.jp" }],
-      categories: [1],
-      messageCount: 2,
-      firstDate: new Date("2026-11-01"),
-      lastDate: new Date("2026-11-10"),
-      lastFromSelf: true,
-      subject: "件名1",
-      representativeSubject: "件名1",
-      url: "https://mail.google.com/#all/th1",
-      threadIds: ["th1"],
-    },
-    {
-      threadId: "th2",
-      companyName: "",
-      externalAddresses: [{ address: "tanaka@test-corp.jp", key: "test-corp.jp" }],
-      categories: [2],
-      messageCount: 1,
-      firstDate: new Date("2026-11-05"),
-      lastDate: new Date("2026-11-15"),
-      lastFromSelf: false,
-      subject: "件名2",
-      representativeSubject: "件名2",
-      url: "https://mail.google.com/#all/th2",
-      threadIds: ["th2"],
-    },
+  const threadDetails = [
+    { threadId: "th1", messages: [{ internalDate: "1700000000000" }] },
+    { threadId: "th2", messages: [{ internalDate: "1700001000000" }] },
   ];
-  const result = mergeCandidates(candidates);
+  const result = groupByCompany(llmResults, threadDetails);
   assert.equal(result.length, 1);
   assert.equal(result[0].threadIds.length, 2);
-  assert.ok(result[0].categories.includes(1) && result[0].categories.includes(2));
-  assert.equal(result[0].companyName, "テスト株式会社");
+  assert.ok(result[0].routes.has("direct"));
+  assert.ok(result[0].routes.has("aimitsu"));
 });
 
-test("mergeCandidates: フリーメールはアドレス単位で別扱い", () => {
-  const candidates = [
-    {
-      threadId: "th1",
-      companyName: "田中宏",
-      externalAddresses: [{ address: "tanaka.h@gmail.com", key: "tanaka.h@gmail.com" }],
-      categories: [1],
-      messageCount: 1,
-      firstDate: new Date("2026-11-01"),
-      lastDate: new Date("2026-11-01"),
-      lastFromSelf: true,
-      subject: "件名1",
-      representativeSubject: "件名1",
-      url: "https://mail.google.com/#all/1",
-      threadIds: ["th1"],
-    },
-    {
-      threadId: "th2",
-      companyName: "鈴木一郎",
-      externalAddresses: [{ address: "suzuki.i@gmail.com", key: "suzuki.i@gmail.com" }],
-      categories: [2],
-      messageCount: 1,
-      firstDate: new Date("2026-11-05"),
-      lastDate: new Date("2026-11-05"),
-      lastFromSelf: false,
-      subject: "件名2",
-      representativeSubject: "件名2",
-      url: "https://mail.google.com/#all/2",
-      threadIds: ["th2"],
-    },
+test("groupByCompany: 異なる会社は別グループ", () => {
+  const llmResults = [
+    { threadId: "th1", isCustomerCase: true, company: "株式会社A", caseTitle: "", route: "direct", satouInvolved: true, isSupplier: false, relatedCustomer: "" },
+    { threadId: "th2", isCustomerCase: true, company: "株式会社B", caseTitle: "", route: "direct", satouInvolved: false, isSupplier: false, relatedCustomer: "" },
   ];
-  const result = mergeCandidates(candidates);
-  assert.equal(result.length, 2); // different addresses → separate
+  const threadDetails = [
+    { threadId: "th1", messages: [] },
+    { threadId: "th2", messages: [] },
+  ];
+  const result = groupByCompany(llmResults, threadDetails);
+  assert.equal(result.length, 2);
 });
 
-// ─────────── classifyCandidates ───────────
+test("groupByCompany: isCustomerCase=falseは除外", () => {
+  const llmResults = [
+    { threadId: "th1", isCustomerCase: false, company: "スパム株式会社", caseTitle: "", route: "other", satouInvolved: false, isSupplier: false, relatedCustomer: "" },
+  ];
+  const threadDetails = [{ threadId: "th1", messages: [] }];
+  const result = groupByCompany(llmResults, threadDetails);
+  assert.equal(result.length, 0);
+});
 
-test("classifyCandidates: A=台帳＋アプリ両方にある", () => {
-  const candidates = [
-    {
-      companyName: "テスト株式会社",
-      externalAddresses: [{ address: "info@test-corp.jp", key: "test-corp.jp" }],
-      categories: [1],
-      threadIds: ["th1"],
-      messageCount: 2,
-      firstDate: new Date("2026-11-01"),
-      lastDate: new Date("2026-11-10"),
-      lastFromSelf: true,
-      representativeSubject: "件名",
-      url: "",
-    },
+test("groupByCompany: 会社名が空でもエラーにならない", () => {
+  const llmResults = [
+    { threadId: "th1", isCustomerCase: true, company: "", caseTitle: "", route: "direct", satouInvolved: true, isSupplier: false, relatedCustomer: "" },
+  ];
+  const threadDetails = [{ threadId: "th1", messages: [] }];
+  const result = groupByCompany(llmResults, threadDetails);
+  assert.equal(result.length, 1);
+  assert.ok(result[0].companyNorm === "" || result[0].companyNorm.startsWith("__unknown__") || result[0].companyNorm.startsWith("__domain__"));
+});
+
+// ─────────── classifyGroups ───────────
+
+test("classifyGroups: A=台帳＋アプリ両方にある", () => {
+  const groups = [
+    { company: "テスト株式会社", companyNorm: "テスト", threadIds: ["th1"], routes: new Set(["direct"]), satouInvolved: true, isSupplier: false, caseTitles: [], messageCount: 1 },
   ];
   const ledgerRows = [
     ["クライアント名", "コード", "案件名", "状態"],
@@ -255,188 +178,108 @@ test("classifyCandidates: A=台帳＋アプリ両方にある", () => {
   ];
   const appCustomers = [{ id: "c1", company_name: "テスト株式会社" }];
   const appDeals = [{ id: "d1", company_name: "テスト株式会社", status: "受注", archived_at: null }];
-  const result = classifyCandidates(candidates, { ledgerRows, masterRows, appCustomers, appDeals });
+  const result = classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals });
   assert.equal(result.length, 1);
   assert.equal(result[0].classification, "A");
 });
 
-test("classifyCandidates: B=アプリのみ", () => {
-  const candidates = [
-    {
-      companyName: "アプリのみ株式会社",
-      externalAddresses: [{ address: "info@app-only.jp", key: "app-only.jp" }],
-      categories: [1],
-      threadIds: ["th1"],
-      messageCount: 1,
-      representativeSubject: "件名",
-      url: "",
-    },
+test("classifyGroups: B=アプリのみ", () => {
+  const groups = [
+    { company: "アプリのみ株式会社", companyNorm: "アプリのみ", threadIds: ["th1"], routes: new Set(["direct"]), satouInvolved: true, isSupplier: false, caseTitles: [], messageCount: 1 },
   ];
-  const ledgerRows = [
-    ["クライアント名"],
-    ["別の会社"],
-  ];
+  const ledgerRows = [["クライアント名"], ["別の会社"]];
   const masterRows = [
     ["クライアント名", "ｺｰﾄﾞ", "案件名", "予算項目", "営業", "制作", "案件ルート"],
     ["別の会社", "C002", "別案件", "確定", "佐藤優奈", "", "直"],
   ];
   const appCustomers = [{ id: "c1", company_name: "アプリのみ株式会社" }];
   const appDeals = [{ id: "d1", company_name: "アプリのみ株式会社", status: "進行中", archived_at: null }];
-  const result = classifyCandidates(candidates, { ledgerRows, masterRows, appCustomers, appDeals });
+  const result = classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals });
   assert.equal(result.length, 1);
   assert.equal(result[0].classification, "B");
 });
 
-test("classifyCandidates: C=マスター別担当（佐藤以外）", () => {
-  const candidates = [
-    {
-      companyName: "別担当株式会社",
-      externalAddresses: [{ address: "info@other.jp", key: "other.jp" }],
-      categories: [1],
-      threadIds: ["th1"],
-      messageCount: 1,
-      representativeSubject: "件名",
-      url: "",
-    },
+test("classifyGroups: C=マスター別担当", () => {
+  const groups = [
+    { company: "別担当株式会社", companyNorm: "別担当", threadIds: ["th1"], routes: new Set(["direct"]), satouInvolved: false, isSupplier: false, caseTitles: [], messageCount: 1 },
   ];
   const masterRows = [
     ["クライアント名", "ｺｰﾄﾞ", "案件名", "予算項目", "営業", "制作", "案件ルート"],
     ["別担当株式会社", "C003", "案件", "確定", "山田太郎", "", "直"],
   ];
-  const result = classifyCandidates(candidates, { ledgerRows: [], masterRows, appCustomers: [], appDeals: [] });
+  const result = classifyGroups(groups, { ledgerRows: [], masterRows, appCustomers: [], appDeals: [] });
   assert.equal(result.length, 1);
   assert.equal(result[0].classification, "C");
 });
 
-test("classifyCandidates: D=どこにもない", () => {
-  const candidates = [
-    {
-      companyName: "未知の株式会社",
-      externalAddresses: [{ address: "info@unknown.co.jp", key: "unknown.co.jp" }],
-      categories: [1],
-      threadIds: ["th1"],
-      messageCount: 1,
-      representativeSubject: "件名",
-      url: "",
-    },
+test("classifyGroups: D=どこにもない", () => {
+  const groups = [
+    { company: "未知の株式会社", companyNorm: "未知の", threadIds: ["th1"], routes: new Set(["direct"]), satouInvolved: true, isSupplier: false, caseTitles: [], messageCount: 1 },
   ];
-  const result = classifyCandidates(candidates, { ledgerRows: [], masterRows: [], appCustomers: [], appDeals: [] });
+  const result = classifyGroups(groups, { ledgerRows: [], masterRows: [], appCustomers: [], appDeals: [] });
   assert.equal(result.length, 1);
   assert.equal(result[0].classification, "D");
 });
 
-test("classifyCandidates: 空の会社名でもエラーにならない", () => {
-  const candidates = [
-    {
-      companyName: "",
-      externalAddresses: [{ address: "someone@gmail.com", key: "someone@gmail.com" }],
-      categories: [1],
-      threadIds: ["th1"],
-      messageCount: 1,
-      representativeSubject: "件名",
-      url: "",
-    },
+test("classifyGroups: E=仕入先", () => {
+  const groups = [
+    { company: "仕入業者", companyNorm: "仕入業者", threadIds: ["th1"], routes: new Set(["direct"]), satouInvolved: false, isSupplier: true, caseTitles: [], messageCount: 1 },
   ];
-  const result = classifyCandidates(candidates, { ledgerRows: [], masterRows: [], appCustomers: [], appDeals: [] });
+  const result = classifyGroups(groups, { ledgerRows: [], masterRows: [], appCustomers: [], appDeals: [] });
   assert.equal(result.length, 1);
-  assert.equal(result[0].classification, "D");
+  assert.equal(result[0].classification, "E");
 });
 
-test("classifyCandidates: イベント百貨店ルートは佐藤担当とみなす", () => {
-  const candidates = [
-    {
-      companyName: "百貨店出店社",
-      externalAddresses: [{ address: "info@deptstore.jp", key: "deptstore.jp" }],
-      categories: [5],
-      threadIds: ["th1"],
-      messageCount: 1,
-      representativeSubject: "件名",
-      url: "",
-    },
+test("classifyGroups: 百貨店ルートは佐藤担当扱い", () => {
+  const groups = [
+    { company: "百貨店出店社", companyNorm: "百貨店出店社", threadIds: ["th1"], routes: new Set(["event-shop"]), satouInvolved: true, isSupplier: false, caseTitles: [], messageCount: 1 },
   ];
   const masterRows = [
     ["クライアント名", "ｺｰﾄﾞ", "案件名", "予算項目", "営業", "制作", "案件ルート"],
     ["百貨店出店社", "C005", "百貨店案件", "確定", "", "", "社内イベント百貨店"],
   ];
-  const result = classifyCandidates(candidates, {
+  const result = classifyGroups(groups, {
     ledgerRows: [["クライアント名"], []],
     masterRows,
     appCustomers: [],
     appDeals: [],
   });
-  // 百貨店ルート→佐藤担当だが台帳未反映→C2
-  // ただし台帳の「自動_案件」には無い→マスターで佐藤ルート→C2
+  // 百貨店ルート→佐藤担当扱い→C2（台帳未反映）
   assert.equal(result[0].classification, "C2");
 });
 
-// ─────────── extractAimitsuLeads ───────────
-
-test("extractAimitsuLeads: アイミツ当選通知から企業名を抽出する", () => {
-  const msgs = [
-    {
-      threadId: "th1",
-      from: "info@imitsu.jp",
-      subject: "【アイミツ】案件紹介",
-      snippet: "案件 No: ABC-123 企業名: 株式会社ハシラサポート マッチングが成立しました",
-    },
+test("classifyGroups: 空の会社名でもエラーにならない", () => {
+  const groups = [
+    { company: "", companyNorm: "", threadIds: ["th1"], routes: new Set(["direct"]), satouInvolved: false, isSupplier: false, caseTitles: [], messageCount: 1 },
   ];
-  const result = extractAimitsuLeads(msgs);
+  const result = classifyGroups(groups, { ledgerRows: [], masterRows: [], appCustomers: [], appDeals: [] });
   assert.equal(result.length, 1);
-  assert.equal(result[0].caseNo, "ABC-123");
-  assert.equal(result[0].company, "株式会社ハシラサポート");
+  assert.equal(result[0].classification, "D");
 });
 
-test("extractAimitsuLeads: 未回答案件は除外する", () => {
-  const msgs = [
-    {
-      threadId: "th2",
-      from: "info@imitsu.jp",
-      subject: "【アイミツ】未回答案件のお知らせ",
-      snippet: "回答期限が迫っています",
-    },
-  ];
-  const result = extractAimitsuLeads(msgs);
-  // "未回答" or "回答期限" が含まれるが、当選・マッチング・ご紹介のキーワードがない
-  assert.equal(result.length, 0);
-});
-
-test("extractAimitsuLeads: 重複排除", () => {
-  const msgs = [
-    {
-      threadId: "th1",
-      from: "info@imitsu.jp",
-      subject: "【アイミツ】案件紹介",
-      snippet: "案件 No: ABC-123 企業名: 株式会社テスト ご紹介がありました",
-    },
-    {
-      threadId: "th1",
-      from: "info@imitsu.jp",
-      subject: "Re: 【アイミツ】案件紹介",
-      snippet: "案件 No: ABC-123 企業名: 株式会社テスト",
-    },
-  ];
-  const result = extractAimitsuLeads(msgs);
-  assert.equal(result.length, 1); // duplicate by thread+no+company
-});
-
-// ─────────── 名前正規化の境界 ───────────
-
-test("classifyCandidates: 会社名の正規化で前後の空白を除去", () => {
-  const candidates = [
-    {
-      companyName: " テスト株式会社 ",
-      externalAddresses: [{ address: "info@test.jp", key: "test.jp" }],
-      categories: [1],
-      threadIds: ["th1"],
-      messageCount: 1,
-      representativeSubject: "件名",
-      url: "",
-    },
+test("classifyGroups: 会社名の正規化で前後の空白を除去", () => {
+  const groups = [
+    { company: " テスト株式会社 ", companyNorm: "テスト", threadIds: ["th1"], routes: new Set(["direct"]), satouInvolved: false, isSupplier: false, caseTitles: [], messageCount: 1 },
   ];
   const masterRows = [
     ["クライアント名", "ｺｰﾄﾞ", "案件名", "予算項目", "営業", "制作", "案件ルート"],
     ["テスト株式会社", "C010", "案件", "確定", "佐藤優奈", "", "直"],
   ];
-  const result = classifyCandidates(candidates, { ledgerRows: [], masterRows, appCustomers: [], appDeals: [] });
+  const result = classifyGroups(groups, { ledgerRows: [], masterRows, appCustomers: [], appDeals: [] });
   assert.equal(result[0].classification, "C2");
+});
+
+test("classifyGroups: 営業アプリのみのdealでB分類", () => {
+  const groups = [
+    { company: "アプリ顧客", companyNorm: "アプリ顧客", threadIds: ["th1"], routes: new Set(["direct"]), satouInvolved: true, isSupplier: false, caseTitles: [], messageCount: 1 },
+  ];
+  const ledgerRows = [["クライアント名"], ["別の会社"]];
+  const masterRows = [
+    ["クライアント名", "ｺｰﾄﾞ", "案件名", "予算項目", "営業", "制作", "案件ルート"],
+    ["別の会社", "C001", "別案件", "確定", "", "", "直"],
+  ];
+  const appCustomers = [{ id: "c1", company_name: "アプリ顧客" }];
+  const appDeals = [{ id: "d1", company_name: "アプリ顧客", status: "進行中", archived_at: null }];
+  const result = classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals });
+  assert.equal(result[0].classification, "B");
 });

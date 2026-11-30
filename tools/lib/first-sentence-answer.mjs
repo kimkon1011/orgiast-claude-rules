@@ -32,7 +32,7 @@ export function normalizeQuestion(text = '') {
 }
 export function keyTerms(text = '') {
   const t = plain(text).replace(/[①②③④⑤⑥⑦⑧⑨⑩]/g, ' ');
-  const raw = t.match(/[A-Za-z][A-Za-z0-9 @.]+|[ァ-ヶー]{2,}|[一-龠々]{2,}/g) || [];
+  const raw = t.match(/[A-Za-z][A-Za-z0-9@.]+|[ァ-ヶー]{2,}|[一-龠々]{2,}/g) || [];
   return [...new Set(raw.map(s => s.toLowerCase()).filter(s => !STOP.has(s)))];
 }
 export function isQuestionOrTrouble(text = '') {
@@ -41,6 +41,7 @@ export function isQuestionOrTrouble(text = '') {
   return QUESTION_RX.test(t) || TROUBLE_RX.test(t);
 }
 export function addresses(sentence = '', question = '') {
+  if (question && typeof question === 'object') question = question.text || '';
   if (INTERIM_RX.test(sentence)) return true;
   if (ACK_ONLY_RX.test(sentence.trim())) return false;
   const s = sentence.toLowerCase();
@@ -53,19 +54,31 @@ function expand(m) {
   const parts = plain(m.text).split(/\n(?=[①②③④⑤⑥⑦⑧⑨⑩])/).map(s => s.trim()).filter(Boolean);
   return parts.length > 1 ? parts.map((p, i) => ({ ...m, id: `${m.id}#${i + 1}`, text: p })) : [m];
 }
-export function openQuestions(messages = []) {
+function targetSendersOf(messages, targetChatID) {
+  const senders = new Set();
+  if (!targetChatID) return senders;
+  for (const m of messages) { if (m.chatID === targetChatID && !m.isSender && who(m)) senders.add(who(m)); }
+  return senders;
+}
+export function openQuestions(messages = [], { targetChatID } = {}) {
   const sorted = [...messages].filter(m => !m.isDeleted && !m.isHidden).sort((a, b) => at(a) - at(b));
+  const targetSenders = targetSendersOf(sorted, targetChatID);
   const byChat = new Map();
   for (const m of sorted) { const k = m.chatID || ''; if (!byChat.has(k)) byChat.set(k, []); byChat.get(k).push(m); }
   const open = [];
-  for (const list of byChat.values()) {
+  for (const [cid, list] of byChat) {
     const lastSelf = list.map(m => !!m.isSender).lastIndexOf(true);
-    for (const m of list.slice(lastSelf + 1)) if (!m.isSender) for (const q of expand(m)) if (isQuestionOrTrouble(q.text)) open.push(q);
+    for (const m of list.slice(lastSelf + 1)) {
+      if (m.isSender) continue;
+      if (targetChatID && cid !== targetChatID && !targetSenders.has(who(m))) continue;
+      for (const q of expand(m)) if (isQuestionOrTrouble(q.text)) open.push(q);
+    }
   }
   // 同じ文が2回以上（チャットをまたいでも、間にこちらの返事があっても）＝答え漏れ
   const seen = new Map();
   for (const m of sorted) {
     if (m.isSender) continue;
+    if (targetChatID && !targetSenders.has(who(m))) continue;
     for (const q of expand(m)) {
       if (!isQuestionOrTrouble(q.text) || !normalizeQuestion(q.text)) continue;
       const k = `${who(q)}|${normalizeQuestion(q.text)}`;
@@ -78,8 +91,8 @@ export function openQuestions(messages = []) {
   for (const q of open) uniq.set(normalizeQuestion(q.text), q);
   return { questions: [...uniq.values()].sort((a, b) => at(a) - at(b)), repeats };
 }
-export function checkFirstSentenceAnswer({ draft = '', messages = [] } = {}) {
-  const { questions, repeats } = openQuestions(messages);
+export function checkFirstSentenceAnswer({ draft = '', messages = [], targetChatID } = {}) {
+  const { questions, repeats } = openQuestions(messages, { targetChatID });
   const findings = [];
   if (!questions.length) return { ok: true, findings, questions, repeats };
   const ss = sentences(draft);

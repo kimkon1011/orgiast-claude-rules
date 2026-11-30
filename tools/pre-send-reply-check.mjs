@@ -31,7 +31,12 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     result.findings = [...(result.findings || []), ...claim.reasons.map(r => ({ code: 'UNVERIFIED_CLAIM', sentence: r, fix: claim.note }))];
   }
   // 最初の一文で答える（kim 2026-11-30 再発防止フル）: 相手の未回答の質問・困りごと・同じ質問の再送
-  const first = checkFirstSentenceAnswer({ draft, messages });
+  // 送信先の相手の質問だけを数える。Beeper のメッセージは '!…:beeper.local' 形式なので、ローカルID（'1116' 等）ならルームIDに引き直す。
+  let targetChatID = channel === 'beeper' ? target : (messages[0]?.chatID ?? target);
+  if (channel === 'beeper' && !messages.some(m => String(m.chatID) === String(target))) {
+    try { const api = deps.api || await import('./beeper-api.mjs'); const c = await api.getChat(target); targetChatID = c?.id || target; } catch {}
+  }
+  const first = checkFirstSentenceAnswer({ draft, messages, targetChatID });
   if (!first.ok) { result.ok = false; result.findings = [...(result.findings || []), ...first.findings]; }
   if (result.ok && argv.includes('--write-pass') && channel === 'beeper') writePreSendPass({ chatID: target, text: draft, home: deps.home, now });
   (deps.stdout || console.log)(argv.includes('--json') ? JSON.stringify(result) : result.ok ? '送信前照合: 合格' : result.findings.map(f => `${f.code}: ${f.sentence}\n${f.fix}`).join('\n'));

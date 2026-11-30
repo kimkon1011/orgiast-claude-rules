@@ -2539,7 +2539,11 @@ if (!cheapFirst && preferCursorDefault) {
 }
 if (cheapFirst) {
   const cheapResult = await tryCheapFirstFallback();
-  cheapFirstFallbackDone = true;
+  // 2026-11-30(018 実害): 候補が1件も無い（全部が冷却スキップ）場合は「cheap-first 実行済み」にしない。
+  // true のままだと keepAtLeastOne=true と生存 probe を備えた通常のフォールバック経路へ到達できず、
+  // Codex も冷却中だと1件も実装しないまま exit 3 で終わる。
+  const cheapFirstRanAnyBackend = (cheapResult?.chainResult?.length || 0) > 0;
+  cheapFirstFallbackDone = cheapFirstRanAnyBackend;
   if (cheapResult?.succeeded) {
     const secs2 = (Date.now() - started) / 1000;
     result = cheapResult.result;
@@ -2554,7 +2558,9 @@ if (cheapFirst) {
     fallbackChain = cheapResult?.chainResult || [];
     fallbackBackend = cheapResult?.lastBackend || null;
     lastBackend = cheapResult?.lastBackend || null;
-    console.error('[codex-do] cheap-first: 代替 AI が全て失敗したため Codex を起動します');
+    console.error(cheapFirstRanAnyBackend
+      ? '[codex-do] cheap-first: 代替 AI が全て失敗したため Codex を起動します'
+      : '[codex-do] cheap-first: 冷却中で候補が0件のため、生存確認つきの通常フォールバック経路へ進みます');
   }
 }
 while (!(cheapFirstFallbackDone && executorName === 'fallback')) {

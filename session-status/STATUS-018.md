@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-11-30 21:05 JST
+# session-status  PC=018  host=018  updated 2026-11-30 22:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 85
@@ -24,7 +24,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 11/30 21:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 11/30 22:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-sync-1128・完了・最終更新 11/28 22:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・gakkai-kyosan-navi-followup-1128-readback・完了・学会協賛ナビのインバウンド6社の追いかけ状況を確定し、REPORT.md・DONE.txt・下書き6通を作成した・期限2026-12-01 午前中（東和薬品への返信。先方の11/5返信に23日未返信のため）・次:金さんが下書き6通を確認し、送信可否を判断する（最優先は東和薬品。12/1 月曜午前中）
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
@@ -35,7 +35,7 @@
 - 018・gb236b-018-1129・完了・最終更新 11/29 02:55、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・gb236c-gakkai-1129・完了・最終更新 11/29 03:12、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・STATUS・完了・TASK1（旧記録の修正）は対象ファイルがこのPCに存在せず修正0件、TASK2（kim-inbox 項目）は該当IDが存在せず、TASK3（Discord DM読み取り）はユーザートークン不在で読み取り不可。いずれも調査と記録を終えた・期限2026-12-02（さいたま地方裁判所 必着）・次:別PC（kim-PC / 000 / 期限台帳のある席）で、ki-20261127122235-4760 のクローズと、古川未歩さんのDMの署名写真確認を行う。送付書の捺印・履歴事項全部証明書の取得は大阪在住アシスタントの再募集結果（締切 2026-11-27 23:00 JST）次第、不在ならなっちゃんへ依頼
-- 018・handoff-audit 3件の実データ検証（2026-11-30 / 作業用018）・完了（3件とも判定済み）・3件すべてを実データ（GitHub API・集計出力 JSON・検出器のソース）で判定し終えた・期限なし（どちらも P1/P2 の内部品質。顧客影響なし）・次:下記「未解決2件」の恒久修正を、実装レーンが復帰した時点で `prompt-fix.md` を使って委譲する
+- 018・STATUS（handoff-audit 48c52ee0 の恒久修正）・進行中（CI 待ち）・PR #3055 を作成し auto-merge(SQUASH) を有効化済み。GitHub Actions の `test` / `test-posix` が完了すれば自動で main に着地する。CI は実測で 4〜14 分かかる。・期限なし・次:`gh pr view 3055 --repo kimkon1011/orgiast-claude-rules --json state,mergedAt` で `state=MERGED` と `mergedAt` を読み戻す。CI が FAILURE で止まったら `gh pr checks 3055 --repo kimkon1011/orgiast-
 - 018・handoff-audit-cleanup-1128・停止・最終更新 11/28 19:13、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・handoff-audit-fp・停止・最終更新 11/27 05:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・handoff-route-codexdo・停止・最終更新 11/30 13:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

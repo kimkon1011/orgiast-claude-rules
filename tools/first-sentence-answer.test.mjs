@@ -62,3 +62,9 @@ test('T13 別チャットの別人の質問は数えない（targetChatID）', (
   assert.deepEqual(codes('なっちゃん、会社のGoogleアカウントは直さなくて大丈夫です。', m, { targetChatID: '1116' }), []);
   assert.ok(codes('なっちゃん、会社のGoogleアカウントは直さなくて大丈夫です。', m).includes('QUESTION_DROPPED'));
 });
+test('T14 同じ人でも別チャットの私的な質問は数えない（再送だけ拾う・2026-11-30 実データの誤検知）', () => {
+  const m = [Q(q, '2026-11-29T20:15:13Z'), Q('家族だけで食べに行く？笑', '2026-11-30T01:25:24Z', '777')];
+  assert.deepEqual(codes('なっちゃん、会社のGoogleアカウントは直さなくて大丈夫です。', m, { targetChatID: '1116' }), []);
+  const r = [Q(q, '2026-11-29T20:15:13Z'), Q(q, '2026-11-29T20:30:00Z', '1221')];
+  assert.ok(codes('法務局は17時までです。', r, { targetChatID: '1116' }).includes('REPEAT_NOT_FIRST'));
+});

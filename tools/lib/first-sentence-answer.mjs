@@ -70,7 +70,7 @@ export function openQuestions(messages = [], { targetChatID } = {}) {
     const lastSelf = list.map(m => !!m.isSender).lastIndexOf(true);
     for (const m of list.slice(lastSelf + 1)) {
       if (m.isSender) continue;
-      if (targetChatID && cid !== targetChatID && !targetSenders.has(who(m))) continue;
+      if (targetChatID && cid !== targetChatID) continue;
       for (const q of expand(m)) if (isQuestionOrTrouble(q.text)) open.push(q);
     }
   }

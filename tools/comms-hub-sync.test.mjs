@@ -1523,3 +1523,35 @@ test('line-chat: 添付の取得中に制限時間へ達したら、部分結果
   assert.equal(page1.cursor.chatId, '!a');
   assert.equal(page1.cursor.since, 0);
 });
+
+test('line-chat: 添付1件のダウンロード失敗（個別タイムアウト）で収集全体を止めず、取得待ちの行を残して続行する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const storeDir = path.join(home, '.claude', 'comms-hub', 'store');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
+  const now = Date.now();
+  const ctx = {
+    config, home, storeDir, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, signal: new AbortController().signal,
+    downloadAttachment: async attachment => {
+      if (attachment.srcURL.endsWith('bad')) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      return png;
+    },
+    askImage: async () => ({ letter: '', description: '画像', usd: 0 }),
+    fetchImpl: async url => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/v1/chats') && !u.includes('/messages')) return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date(now).toISOString() }] });
+      if (u.includes('/messages')) return Response.json({ items: [
+        { id: 'bad', senderName: 'A', text: '', timestamp: new Date(now - 2000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/bad' }] },
+        { id: 'ok', senderName: 'A', text: '', timestamp: new Date(now - 1000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/ok' }] },
+      ] });
+      return Response.json({});
+    },
+  };
+  const page = await collectSource('line-chat', ctx);
+  assert.equal(page.partial, undefined);
+  assert.deepEqual(page.messages.map(m => m.id), ['bad', 'ok']);
+  assert.match(page.messages[0].text, /取得待ち/);
+  assert.ok(!/保存先=/.test(page.messages[0].text));
+  assert.match(page.messages[1].text, /保存先=/);
+});

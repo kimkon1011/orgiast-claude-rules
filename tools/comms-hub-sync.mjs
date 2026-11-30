@@ -433,6 +433,7 @@ export async function collectSource(source, ctx) {
               downloadAttachment: ctx.downloadAttachment,
               askImage: ctx.askImage,
               fetchImpl,
+              signal: ctx.signal,
               forceEnrich: ctx.forceEnrichMedia === true,
             });
           } catch (e) {

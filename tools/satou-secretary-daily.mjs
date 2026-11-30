@@ -19,6 +19,7 @@ import {
   normalizeCompanyName,
   MASTER_PIPELINE,
 } from "./lib/sales-app-read.mjs";
+import { generateSyncPlan, syncPlanReportLine } from "./lib/sales-app-sync.mjs";
 export const LEDGER_ID = "17h_x-1kdxI_92H_dXBydclLsxUmYKa-ut0P3begM_j0",
   MASTER_ID = "14RC6og1ma_I3LGHwCVwswKArgHwCOPxWlPB3g8adaYY";
 export const LEDGER_URL = "https://docs.google.com/spreadsheets/d/17h_x-1kdxI_92H_dXBydclLsxUmYKa-ut0P3begM_j0/edit?usp=sharing";
@@ -30,6 +31,7 @@ export const TABS = [
   "自動_百貨店受信（未対応か要判断）",
   "自動_社長報告",
   "自動_営業アプリ照合",
+  "自動_営業アプリのみ",
 ];
 const USER = "seisaku-team@orgiast.jp",
   STAFF = [
@@ -865,6 +867,10 @@ export async function buildDailyReport(
       salesApp?.ok === false
         ? [`・営業アプリ: 読み取り失敗（${salesApp.error || "不明"}）`]
         : (salesApp?.reportLines || []).slice(0, 5),
+    salesSyncLine = salesApp?.syncPlan
+      ? [syncPlanReportLine(salesApp.syncPlan, salesApp.syncDryRun ?? true)]
+      : [],
+    allSalesLines = [...salesMismatchLines, ...salesSyncLine],
     lines = [
       `【業務報告 ${md} 佐藤】`,
       `■担当案件：計${counted.total}件（確定${counted.confirmed}件／提案・調整中${counted.adjusting}件）※台帳${counted.ledgerCount}件＋営業アプリのみ${counted.appOnlyCount}件`,
@@ -887,8 +893,8 @@ export async function buildDailyReport(
       ...(sorted.length
         ? sorted.map((x, i) => `${i + 1}. ${clip(x[0] === "予定" ? calendarPriorityText(x) : `${x[3] && x[3] !== x[2] ? `${x[3]}：` : ""}${x[2]}`, 76)}`)
         : ["・なし"]),
-      ...(salesMismatchLines.length
-        ? ["■営業アプリとの食い違い", ...salesMismatchLines]
+      ...(allSalesLines.length
+        ? ["■営業アプリとの食い違い", ...allSalesLines]
         : []),
     ],
     capped = capReportLines(lines).map(line => finalizeReportLine(line));
@@ -902,7 +908,7 @@ export async function buildDailyReport(
       yesterday[0]?.url || gmailUrl(yesterday[0]?.threadId || ""),
     ]);
   sorted.forEach((x) => details.push(["今日の優先", x[2], x[3], x[5]]));
-  for (const line of salesMismatchLines)
+  for (const line of allSalesLines)
     details.push([
       "営業アプリとの食い違い",
       line.replace(/^・/, ""),
@@ -1215,6 +1221,9 @@ export async function run({
     errors.push(`営業アプリ: 読み取り失敗（${salesApp.error}）`);
   } else {
     for (const row of salesApp.overdueActions || []) actions.push(row);
+    // 同期計画を生成する（既定 dry-run、書き込みは --apply-sync のときだけ）
+    salesApp.syncPlan = generateSyncPlan(salesApp, cases, null, {});
+    salesApp.syncDryRun = dryRun;
   }
   const report = await buildDailyReport(
     {
@@ -1326,6 +1335,21 @@ export async function run({
           "照合方法",
         ],
       ],
+      自動_営業アプリのみ: salesApp.ok && salesApp.syncPlan
+        ? [
+          ["会社名", "案件名", "アプリ状態", "次回連絡日", "最終やり取り", "直近14日件数", "deal_id", "営業アプリURL"],
+          ...salesApp.syncPlan.toLedger.map((entry) => [
+            entry.company,
+            entry.title,
+            entry.status,
+            entry.nextContactDate,
+            entry.latestAt,
+            entry.count14d,
+            entry.dealId,
+            entry.url,
+          ]),
+        ]
+        : [["会社名", "案件名", "アプリ状態", "次回連絡日", "最終やり取り", "直近14日件数", "deal_id", "営業アプリURL"]],
     };
   const p = {
     executedAt,

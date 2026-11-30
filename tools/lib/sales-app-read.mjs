@@ -881,20 +881,17 @@ export async function reconcileSalesAppWithLedger(
     );
   }
 
-  // Deduplicate rows by code (keep first, merge masterRow info for dupes)
+  // Deduplicate rows by full code (前金/残金の _2 等は別扱い、完全一致のみ重複と判定)
   const rows = [];
-  const seenCodes = new Map(); // code → { row, masterRows: [] }
+  const seenCodes = new Map(); // fullCode → { row, masterRows: [] }
   for (const r of rawRows) {
     if (!r.code) {
       rows.push(r);
       continue;
     }
-    if (seenCodes.has(r.code)) {
-      seenCodes.get(r.code).masterRows.push(r.code); // placeholder, we track masterRows from caseItem
-    } else {
-      // Find the masterRows for this code
+    if (!seenCodes.has(r.code)) {
       const masterRows = ledgerCases
-        .filter((c) => baseDealCode(c.code) === r.code)
+        .filter((c) => c.code === r.code)
         .map((c) => c.masterRow)
         .filter(Boolean);
       seenCodes.set(r.code, { row: r, masterRows: [...new Set(masterRows)] });

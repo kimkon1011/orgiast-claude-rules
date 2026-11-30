@@ -884,3 +884,70 @@ test("buildDailyReport: 担当案件行に内訳を含む", async () => {
   }, { askLlm: async () => "なし" });
   assert.match(report.text, /■担当案件：計\d+件（確定\d+件／提案・調整中\d+件）※台帳\d+件＋営業アプリのみ\d+件/);
 });
+
+// ─────────── 同期計画の日報行 ───────────
+
+test("buildDailyReport: 同期計画行を含める", async () => {
+  const report = await buildDailyReport({
+    now: new Date("2026-11-30T06:30:00+09:00"),
+    cases: [],
+    messages: [],
+    actions: [],
+    salesApp: {
+      ok: true,
+      syncPlan: {
+        toApp: [{ code: "261125TUM" }],
+        toLedger: [{ company: "梅華会" }],
+        conflicts: [],
+      },
+      syncDryRun: true,
+    },
+  }, { askLlm: async () => "なし" });
+  assert.match(report.text, /同期/);
+  assert.match(report.text, /アプリへ追加 1件/);
+  assert.match(report.text, /台帳タブへ追加 1件/);
+  assert.match(report.text, /状態の食い違い 0件/);
+});
+
+test("buildDailyReport: 同期計画行（予定）の有無", async () => {
+  const base = {
+    now: new Date("2026-11-30T06:30:00+09:00"),
+    cases: [],
+    messages: [],
+    actions: [],
+    salesApp: { ok: true, syncPlan: { toApp: [], toLedger: [], conflicts: [] } },
+  };
+  const withDry = await buildDailyReport({ ...base, salesApp: { ...base.salesApp, syncDryRun: true } }, { askLlm: async () => "なし" });
+  assert.ok(withDry.text.includes("（予定）"), "dry-runでは（予定）が付く");
+
+  const withoutDry = await buildDailyReport({ ...base, salesApp: { ...base.salesApp, syncDryRun: false } }, { askLlm: async () => "なし" });
+  assert.ok(!withoutDry.text.includes("（予定）"), "dry-runでなければ（予定）が付かない");
+});
+
+test("buildDailyReport: 同期計画が無いときは同期行を出さない", async () => {
+  const report = await buildDailyReport({
+    now: new Date("2026-11-30T06:30:00+09:00"),
+    cases: [],
+    messages: [],
+    actions: [],
+    salesApp: { ok: true, reportLines: [] },
+  }, { askLlm: async () => "なし" });
+  assert.ok(!report.text.includes("同期"), "同期計画無しでは同期行を出さない");
+});
+
+test("buildDailyReport: 同期行はdetailsに含まれる", async () => {
+  const report = await buildDailyReport({
+    now: new Date("2026-11-30T06:30:00+09:00"),
+    cases: [],
+    messages: [],
+    actions: [],
+    salesApp: {
+      ok: true,
+      syncPlan: { toApp: [], toLedger: [{ company: "梅華会", title: "イベント", status: "受注" }], conflicts: [] },
+      syncDryRun: true,
+    },
+  }, { askLlm: async () => "なし" });
+  const syncDetail = report.details.find((d) => d[1]?.includes("同期"));
+  assert.ok(syncDetail, "detailsに同期行がある");
+  assert.equal(syncDetail[0], "営業アプリとの食い違い");
+});

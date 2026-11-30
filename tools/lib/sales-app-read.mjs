@@ -374,7 +374,7 @@ async function selectByIds(config, table, column, ids, opts = {}) {
 }
 
 const DEAL_SELECT =
-  "id,deal_code,deal_title,status,progress,sales_owner,next_contact_date,customer_id,sheet_row_id,archived_at";
+  "id,deal_code,deal_title,status,progress,sales_owner,next_contact_date,customer_id,sheet_row_id,archived_at,product_type";
 
 export async function fetchSatoRelatedDeals(
   config,

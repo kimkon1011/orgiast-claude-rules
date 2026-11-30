@@ -104,7 +104,7 @@ export function appDealUrl(dealId, appUrl) {
  * @param {Object} [opts]
  * @param {Array} [opts.allDeals] - 全佐藤関連 deal（fetchSatoRelatedDeals の戻り値）
  * @param {string} [opts.appUrl] - NEXT_PUBLIC_APP_URL
- * @returns {Object} { toApp: Array, toLedger: Array, conflicts: Array }
+ * @returns {Object} { toApp: Array, toLedger: Array, conflicts: Array, skipped: Array }
  */
 export function generateSyncPlan(
   reconcileResult = {},
@@ -122,6 +122,8 @@ export function generateSyncPlan(
 
   /** baseCode → plan のマップ（前金/残金は1件にまとめる） */
   const toAppByCode = new Map();
+  /** 除外された案件（code, company, name, reasons） */
+  const skipped = [];
 
   for (const row of rows) {
     // 「営業アプリ未登録」のみ対象
@@ -144,12 +146,38 @@ export function generateSyncPlan(
     // 同一 baseCode で既に追加済みならスキップ（前金/残金まとめ）
     if (toAppByCode.has(baseCode)) continue;
 
-    // 既にアプリに同じ baseCode の deal があるか確認
-    const existing = allDeals.find((d) => baseDealCode(d.deal_code) === baseCode);
-    if (existing) continue;
-
-    // customer 解決: 正規化会社名が一致する既存 customer を探す
     const companyKey = normalizeCompanyName(caseItem.client);
+
+    // ──── 二重登録防止チェック (a)/(b)/(c) ────
+    const skipReasons = [];
+
+    // (a) 同じ baseDealCode の deal がアプリにある
+    const existing = allDeals.find((d) => baseDealCode(d.deal_code) === baseCode);
+    if (existing) skipReasons.push("a");
+
+    // (c) reconcile 行の照合結果が「一致なし」以外（何かの deal に照合済み）
+    if (row.matchMethod && row.matchMethod !== "一致なし") {
+      if (!skipReasons.includes("c")) skipReasons.push("c");
+    }
+
+    // (b) 正規化会社名が一致する customer に archived_at が空の deal が1件以上ある
+    if (companyKey && !skipReasons.includes("a")) {
+      for (const d of allDeals) {
+        if (d.archived_at) continue; // アーカイブ済みは除外
+        const cust = customerCache.get(d.customer_id);
+        if (cust && normalizeCompanyName(cust.company_name) === companyKey) {
+          skipReasons.push("b");
+          break;
+        }
+      }
+    }
+
+    if (skipReasons.length > 0) {
+      skipped.push({ code: baseCode, company: caseItem.client, name: caseItem.name, reasons: skipReasons });
+      continue;
+    }
+
+    // ──── customer 解決 ────
     let customerId = null;
     let newCustomer = null;
     if (companyKey) {
@@ -166,6 +194,7 @@ export function generateSyncPlan(
     }
 
     const salesOwner = majoritySalesOwner(satoDeals);
+    const productType = resolveProductType(customerId, allDeals, satoDeals);
 
     const dealPlan = {
       code: baseCode,
@@ -175,6 +204,7 @@ export function generateSyncPlan(
       masterState: caseItem.state,
       appStatus: ledgerStateToAppStatus(caseItem.state),
       salesOwner,
+      productType,
       customerId,
       newCustomer: newCustomer ? { company_name: caseItem.client } : null,
     };
@@ -222,6 +252,7 @@ export function generateSyncPlan(
     toApp,
     toLedger,
     conflicts,
+    skipped,
   };
 }
 
@@ -298,6 +329,13 @@ export async function applySyncPlan(plan = {}, config = {}, opts = {}) {
 
   for (const item of toApp) {
     try {
+      // 0. ProductType 必須チェック（customer 解決より先）
+      const productType = item.productType || "";
+      if (!productType) {
+        errors.push(`${item.code}: product_type 未決定`);
+        continue;
+      }
+
       // 1. Customer 解決
       let customerId = item.customerId;
       if (!customerId && item.companyKey) {
@@ -346,13 +384,14 @@ export async function applySyncPlan(plan = {}, config = {}, opts = {}) {
         }
       }
 
-      // 3. Deal 作成
+      // 4. Deal 作成
       const dealBody = {
         deal_code: item.code,
         deal_title: item.title,
         status: item.appStatus || "進行中",
         sales_owner: item.salesOwner || "佐藤優奈",
         customer_id: customerId,
+        product_type: productType,
       };
       const postDeal = await fetchImpl(`${config.url}/rest/v1/deals`, {
         method: "POST",
@@ -380,22 +419,23 @@ export async function applySyncPlan(plan = {}, config = {}, opts = {}) {
 
 /**
  * 指定日の同期を取り消す。
- * - deals: archived_at = now に PATCH（論理削除）
- * - customers: status = 'churned' に PATCH（この同期で作成したもののみ）
+ * - action === "insert": deals → archived_at = now（論理削除）、customers → status = 'churned'
+ * - action === "patch": before の値（status / progress）を PATCH で書き戻す
+ * - action が無い・不明な行は errors に記録してスキップ
  *
  * @param {string} dateStr - YYYY-MM-DD 形式の日付
  * @param {Object} config - { url, key }
  * @param {Object} [opts]
  * @param {Function} [opts.fetchImpl]
  * @param {string} [opts.undoDir]
- * @returns {Promise<Object>} { ok, patchedDeals, patchedCustomers, errors }
+ * @returns {Promise<Object>} { ok, patchedDeals, patchedCustomers, patchedState, errors }
  */
 export async function undoSync(dateStr, config = {}, opts = {}) {
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return { ok: false, patchedDeals: 0, patchedCustomers: 0, errors: [`日付形式が正しくありません: ${dateStr}`] };
+    return { ok: false, patchedDeals: 0, patchedCustomers: 0, patchedState: 0, errors: [`日付形式が正しくありません: ${dateStr}`] };
   }
   if (!config?.url || !config?.key) {
-    return { ok: false, patchedDeals: 0, patchedCustomers: 0, errors: ["Supabase接続情報なし"] };
+    return { ok: false, patchedDeals: 0, patchedCustomers: 0, patchedState: 0, errors: ["Supabase接続情報なし"] };
   }
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
   const undoDir = opts.undoDir || defaultUndoDir(os.homedir());
@@ -403,15 +443,12 @@ export async function undoSync(dateStr, config = {}, opts = {}) {
   try {
     fs.statSync(undoFile);
   } catch {
-    return { ok: true, patchedDeals: 0, patchedCustomers: 0, errors: [], note: `undoファイルなし: ${undoFile}` };
+    return { ok: true, patchedDeals: 0, patchedCustomers: 0, patchedState: 0, errors: [], note: `undoファイルなし: ${undoFile}` };
   }
 
   const lines = fs.readFileSync(undoFile, "utf8").trim().split("\n").filter(Boolean).map((l) => {
     try { return JSON.parse(l); } catch { return null; }
   }).filter(Boolean);
-
-  const dealIds = lines.filter((e) => e.table === "deals" && e.id).map((e) => e.id);
-  const customerIds = lines.filter((e) => e.table === "customers" && e.id).map((e) => e.id);
 
   const now = new Date().toISOString();
   const headers = {
@@ -420,37 +457,69 @@ export async function undoSync(dateStr, config = {}, opts = {}) {
     "Content-Type": "application/json",
   };
   const errors = [];
-  let patchedDeals = 0, patchedCustomers = 0;
+  let patchedDeals = 0, patchedCustomers = 0, patchedState = 0;
 
-  for (const dealId of dealIds) {
+  for (const entry of lines) {
     try {
-      const res = await fetchImpl(`${config.url}/rest/v1/deals?id=eq.${dealId}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({ archived_at: now }),
-      });
-      if (res.ok) patchedDeals++;
-      else {
-        const text = await res.text().catch(() => "");
-        errors.push(`deal ${dealId}: PATCH失敗 ${res.status} ${text.slice(0, 100)}`);
+      const action = entry.action || "";
+      if (!action) {
+        errors.push(`不明なundo行: table=${entry.table} id=${entry.id} code=${entry.code || "?"}（action なし）`);
+        continue;
       }
-    } catch (e) { errors.push(`deal ${dealId}: ${e.message}`); }
+
+      if (action === "insert") {
+        // insert: 作成取り消し（論理削除）
+        if (entry.table === "deals" && entry.id) {
+          const res = await fetchImpl(`${config.url}/rest/v1/deals?id=eq.${entry.id}`, {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify({ archived_at: now }),
+          });
+          if (res.ok) patchedDeals++;
+          else {
+            const text = await res.text().catch(() => "");
+            errors.push(`deal ${entry.id}: PATCH失敗 ${res.status} ${text.slice(0, 100)}`);
+          }
+        } else if (entry.table === "customers" && entry.id) {
+          const res = await fetchImpl(`${config.url}/rest/v1/customers?id=eq.${entry.id}`, {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify({ status: "churned" }),
+          });
+          if (res.ok) patchedCustomers++;
+          else {
+            const text = await res.text().catch(() => "");
+            errors.push(`customer ${entry.id}: PATCH失敗 ${res.status} ${text.slice(0, 100)}`);
+          }
+        }
+      } else if (action === "patch") {
+        // patch: before の値を書き戻す
+        if (entry.table === "deals" && entry.id && entry.before) {
+          const patchBody = {};
+          if (entry.before.status !== undefined) patchBody.status = entry.before.status;
+          if (entry.before.progress !== undefined) patchBody.progress = entry.before.progress;
+          if (!Object.keys(patchBody).length) {
+            errors.push(`deal ${entry.id}: patch undo 対象なし（before に status/progress がない）`);
+            continue;
+          }
+          const res = await fetchImpl(`${config.url}/rest/v1/deals?id=eq.${entry.id}`, {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify(patchBody),
+          });
+          if (res.ok) patchedState++;
+          else {
+            const text = await res.text().catch(() => "");
+            errors.push(`deal ${entry.id}: state PATCH失敗 ${res.status} ${text.slice(0, 100)}`);
+          }
+        } else {
+          errors.push(`deal ${entry.id}: patch undo 不能（table/id/before 不足）`);
+        }
+      } else {
+        errors.push(`不明なaction: ${action}（table=${entry.table} id=${entry.id} code=${entry.code || "?"}）`);
+      }
+    } catch (e) { errors.push(`${entry.table} ${entry.id}: ${e.message}`); }
   }
 
-  for (const cid of customerIds) {
-    try {
-      const res = await fetchImpl(`${config.url}/rest/v1/customers?id=eq.${cid}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({ status: "churned" }),
-      });
-      if (res.ok) patchedCustomers++;
-      else {
-        const text = await res.text().catch(() => "");
-        errors.push(`customer ${cid}: PATCH失敗 ${res.status} ${text.slice(0, 100)}`);
-      }
-    } catch (e) { errors.push(`customer ${cid}: ${e.message}`); }
-  }
-
-  return { ok: !errors.length, patchedDeals, patchedCustomers, errors };
+  return { ok: !errors.length, patchedDeals, patchedCustomers, patchedState, errors };
 }

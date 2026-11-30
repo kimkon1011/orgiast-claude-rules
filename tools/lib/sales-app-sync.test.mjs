@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
   generateSyncPlan,
   ledgerStateToAppStatus,
@@ -77,6 +78,7 @@ test("generateSyncPlan: 営業アプリ未登録の案件をtoAppに含める", 
         company: "TOKIUM株式会社",
         name: "TOKIUM上場撮影",
         masterState: "確定",
+        matchMethod: "一致なし",
         discrepancy: "営業アプリ未登録",
       },
     ],
@@ -91,6 +93,8 @@ test("generateSyncPlan: 営業アプリ未登録の案件をtoAppに含める", 
   assert.equal(plan.toApp.length, 1);
   assert.equal(plan.toApp[0].code, "261125TUM");
   assert.equal(plan.toApp[0].appStatus, "受注");
+  // productType が入っている（佐藤dealはproduct_type無し→デフォルト）
+  assert.equal(plan.toApp[0].productType, "イベント");
 });
 
 test("generateSyncPlan: 失注案件はtoAppに含めない", () => {
@@ -100,6 +104,7 @@ test("generateSyncPlan: 失注案件はtoAppに含めない", () => {
       company: "ロスト社",
       name: "失注案件",
       masterState: "失注",
+      matchMethod: "一致なし",
       discrepancy: "営業アプリ未登録",
     }],
     appOnlyDeals: [],
@@ -119,6 +124,7 @@ test("generateSyncPlan: アプリに同deal_codeが既にあるならtoAppに含
       company: "TOKIUM株式会社",
       name: "TOKIUM上場撮影",
       masterState: "確定",
+      matchMethod: "一致なし",
       discrepancy: "営業アプリ未登録",
     }],
     appOnlyDeals: [],
@@ -129,6 +135,8 @@ test("generateSyncPlan: アプリに同deal_codeが既にあるならtoAppに含
     customerById: new Map(),
   });
   assert.equal(plan.toApp.length, 0, "同deal_codeがあるので追加しない");
+  assert.equal(plan.skipped.length, 1, "skipped に記録される");
+  assert.deepEqual(plan.skipped[0].reasons, ["a"], "理由a");
 });
 
 test("generateSyncPlan: 前金/残金はbaseCodeで1件にまとまる", () => {
@@ -139,6 +147,7 @@ test("generateSyncPlan: 前金/残金はbaseCodeで1件にまとまる", () => {
         company: "TOKIUM株式会社",
         name: "TOKIUM上場撮影（前金）",
         masterState: "確定",
+        matchMethod: "一致なし",
         discrepancy: "営業アプリ未登録",
       },
       {
@@ -146,6 +155,7 @@ test("generateSyncPlan: 前金/残金はbaseCodeで1件にまとまる", () => {
         company: "TOKIUM株式会社",
         name: "TOKIUM上場撮影（残金）",
         masterState: "確定",
+        matchMethod: "一致なし",
         discrepancy: "営業アプリ未登録",
       },
     ],
@@ -170,6 +180,7 @@ test("generateSyncPlan: マスター内重複はtoAppに含めない", () => {
       company: "ビッグ東北",
       name: "BIGT全社員大会",
       masterState: "提案中",
+      matchMethod: "一致なし",
       discrepancy: "営業アプリ未登録 / マスター内で重複（行1086/1096）",
     }],
     appOnlyDeals: [],
@@ -182,6 +193,83 @@ test("generateSyncPlan: マスター内重複はtoAppに含めない", () => {
     customerById: new Map(),
   });
   assert.equal(plan.toApp.length, 0, "マスター内で重複している行は追加しない");
+});
+
+// ─────────── generateSyncPlan: 二重登録防止 (b) ───────────
+
+test("generateSyncPlan: 同会社にdeal_code空の有効dealがある→toAppに入れない(b)", () => {
+  const reconcile = {
+    rows: [{
+      code: "261125TUM",
+      company: "TOKIUM株式会社",
+      name: "TOKIUM上場撮影",
+      masterState: "確定",
+      matchMethod: "一致なし",
+      discrepancy: "営業アプリ未登録",
+    }],
+    appOnlyDeals: [],
+  };
+  const cases = [{ code: "261125TUM", client: "TOKIUM株式会社", name: "TOKIUM上場撮影", state: "確定" }];
+  const plan = generateSyncPlan(reconcile, cases, null, {
+    allDeals: [
+      { deal_code: "", sales_owner: "佐藤優奈", customer_id: "c_tokium", archived_at: null },
+    ],
+    customerById: new Map([
+      ["c_tokium", { company_name: "TOKIUM株式会社" }],
+    ]),
+  });
+  assert.equal(plan.toApp.length, 0, "同会社に有効dealがあるので追加しない");
+  assert.equal(plan.skipped.length, 1);
+  assert.deepEqual(plan.skipped[0].reasons, ["b"], "理由b");
+});
+
+test("generateSyncPlan: 同会社でもarchived_atが空でなければtoAppに入る(b)", () => {
+  const reconcile = {
+    rows: [{
+      code: "261125TUM",
+      company: "TOKIUM株式会社",
+      name: "TOKIUM上場撮影",
+      masterState: "確定",
+      matchMethod: "一致なし",
+      discrepancy: "営業アプリ未登録",
+    }],
+    appOnlyDeals: [],
+  };
+  const cases = [{ code: "261125TUM", client: "TOKIUM株式会社", name: "TOKIUM上場撮影", state: "確定" }];
+  const plan = generateSyncPlan(reconcile, cases, null, {
+    allDeals: [
+      { deal_code: "", sales_owner: "佐藤優奈", customer_id: "c_tokium", archived_at: "2026-11-29T00:00:00Z" },
+    ],
+    customerById: new Map([
+      ["c_tokium", { company_name: "TOKIUM株式会社" }],
+    ]),
+  });
+  assert.equal(plan.toApp.length, 1, "アーカイブ済みなら追加可");
+  assert.equal(plan.skipped.length, 0);
+});
+
+// ─────────── generateSyncPlan: matchMethod 照合済み (c) ───────────
+
+test("generateSyncPlan: 照合結果が一致なし以外ならtoAppに入れない(c)", () => {
+  const reconcile = {
+    rows: [{
+      code: "C001",
+      company: "テスト社",
+      name: "テスト案件",
+      masterState: "確定",
+      matchMethod: "会社名一致", // 照合済み（deal_code が空で別dealに当たった）
+      discrepancy: "営業アプリ未登録",
+    }],
+    appOnlyDeals: [],
+  };
+  const cases = [{ code: "C001", client: "テスト社", name: "テスト案件", state: "確定" }];
+  const plan = generateSyncPlan(reconcile, cases, null, {
+    allDeals: [{ deal_code: "OTHER", sales_owner: "佐藤優奈", customer_id: "c_other" }],
+    customerById: new Map(),
+  });
+  assert.equal(plan.toApp.length, 0, "照合済みなら追加しない");
+  assert.equal(plan.skipped.length, 1);
+  assert.deepEqual(plan.skipped[0].reasons, ["c"], "理由c");
 });
 
 // ─────────── generateSyncPlan: toLedger ───────────
@@ -279,7 +367,7 @@ test("applySyncPlan: configなしでエラー", async () => {
   assert.ok(result.errors.some((e) => e.includes("接続情報")));
 });
 
-test("applySyncPlan: POST後にundoファイルができる", async () => {
+test("applySyncPlan: POST後にundoファイルができる（product_type送信確認）", async () => {
   let posted = [];
   const mockFetch = async (url, init = {}) => {
     const u = new URL(url);
@@ -301,6 +389,7 @@ test("applySyncPlan: POST後にundoファイルができる", async () => {
       title: "TOKIUM上場撮影",
       appStatus: "受注",
       salesOwner: "佐藤優奈",
+      productType: "イベント",
       customerId: null,
     }],
   };
@@ -309,6 +398,10 @@ test("applySyncPlan: POST後にundoファイルができる", async () => {
   assert.equal(result.applied, 1);
   assert.equal(posted.length, 2); // customers POST + deals POST
   assert.ok(result.undoFile);
+  // product_type が POST body に入っている
+  const dealPost = posted.find((p) => p.url.includes("/deals"));
+  assert.ok(dealPost, "deals への POST がある");
+  assert.equal(dealPost.body.product_type, "イベント");
 });
 
 test("applySyncPlan: 既存deal_codeはスキップ", async () => {
@@ -333,6 +426,7 @@ test("applySyncPlan: 既存deal_codeはスキップ", async () => {
       title: "既存案件",
       appStatus: "進行中",
       salesOwner: "佐藤優奈",
+      productType: "イベント",
       customerId: null,
     }],
   };
@@ -340,6 +434,40 @@ test("applySyncPlan: 既存deal_codeはスキップ", async () => {
   const result = await applySyncPlan(plan, config, { fetchImpl: mockFetch, now: new Date("2026-11-30T06:30:00+09:00"), undoDir: "/tmp" });
   assert.equal(result.skipped, 1);
   assert.equal(result.applied, 0);
+});
+
+test("applySyncPlan: product_type空ならPOSTしない", async () => {
+  let posted = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = new URL(url);
+    if (init.method === "GET") {
+      if (u.pathname.includes("customers")) return { ok: true, json: async () => [] };
+      if (u.pathname.includes("deals")) return { ok: true, json: async () => [] };
+    }
+    if (init.method === "POST") {
+      posted.push({ url: u.pathname, body: JSON.parse(init.body || "{}") });
+      return { ok: true, json: async () => ({ id: `new_${posted.length}` }) };
+    }
+    return { ok: true, json: async () => ([]) };
+  };
+  const plan = {
+    toApp: [{
+      code: "NO-PTYPE",
+      company: "株式会社テスト",
+      companyKey: "test",
+      title: "テスト案件",
+      appStatus: "進行中",
+      salesOwner: "佐藤優奈",
+      productType: "", // 空
+      customerId: null,
+    }],
+  };
+  const config = { url: "https://test.supabase.co", key: "test-key" };
+  const result = await applySyncPlan(plan, config, { fetchImpl: mockFetch, now: new Date("2026-11-30T06:30:00+09:00"), undoDir: "/tmp" });
+  assert.equal(result.applied, 0);
+  assert.equal(result.errors.length, 1);
+  assert.ok(result.errors[0].includes("product_type 未決定"));
+  assert.equal(posted.length, 0, "POST は実行されない");
 });
 
 test("syncPlanReportLine: apply後の結果表示", () => {
@@ -366,4 +494,73 @@ test("undoSync: undoファイルなしは成功扱い", async () => {
   const result = await undoSync("2026-11-30", { url: "x", key: "y" }, { undoDir: "/tmp/nonexistent" });
   assert.equal(result.ok, true);
   assert.equal(result.patchedDeals, 0);
+});
+
+test("undoSync: insert行はarchived_atを設定", async () => {
+  let patches = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = new URL(url);
+    if (init.method === "PATCH") {
+      patches.push({ url: u.pathname, body: JSON.parse(init.body || "{}") });
+      return { ok: true, json: async () => ({}) };
+    }
+    return { ok: true, json: async () => ([]) };
+  };
+  const undoDir = "/tmp/undo-test-insert";
+  fs.mkdirSync(undoDir, { recursive: true });
+  const undoFile = `${undoDir}/sync-undo-2026-11-30.jsonl`;
+  fs.writeFileSync(undoFile, [
+    JSON.stringify({ table: "deals", id: "d1", action: "insert", code: "T001" }),
+    JSON.stringify({ table: "customers", id: "c1", action: "insert", code: "T001" }),
+  ].join("\n") + "\n");
+  const result = await undoSync("2026-11-30", { url: "https://test.supabase.co", key: "test-key" }, { fetchImpl: mockFetch, undoDir });
+  assert.equal(result.patchedDeals, 1);
+  assert.equal(result.patchedCustomers, 1);
+  assert.equal(result.patchedState, 0);
+  // deal には archived_at が設定される
+  const dealPatch = patches.find((p) => p.url.includes("/deals"));
+  assert.ok(dealPatch.body.archived_at, "deals insert → archived_at");
+  // customer には status: churned が設定される
+  const custPatch = patches.find((p) => p.url.includes("/customers"));
+  assert.equal(custPatch.body.status, "churned");
+});
+
+test("undoSync: patch行はbeforeのstatus/progressを書き戻す", async () => {
+  let patches = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = new URL(url);
+    if (init.method === "PATCH") {
+      patches.push({ url: u.pathname, body: JSON.parse(init.body || "{}") });
+      return { ok: true, json: async () => ({}) };
+    }
+    return { ok: true, json: async () => ([]) };
+  };
+  const undoDir = "/tmp/undo-test-patch";
+  fs.mkdirSync(undoDir, { recursive: true });
+  const undoFile = `${undoDir}/sync-undo-2026-11-30.jsonl`;
+  fs.writeFileSync(undoFile, [
+    JSON.stringify({ table: "deals", id: "d1", action: "patch", before: { status: "進行中", progress: "50%" }, code: "T001" }),
+  ].join("\n") + "\n");
+  const result = await undoSync("2026-11-30", { url: "https://test.supabase.co", key: "test-key" }, { fetchImpl: mockFetch, undoDir });
+  assert.equal(result.patchedDeals, 0);
+  assert.equal(result.patchedCustomers, 0);
+  assert.equal(result.patchedState, 1, "status/progress を書き戻した");
+  const dealPatch = patches.find((p) => p.url.includes("/deals"));
+  assert.equal(dealPatch.body.status, "進行中");
+  assert.equal(dealPatch.body.progress, "50%");
+  assert.equal(dealPatch.body.archived_at, undefined, "archived_at は設定しない");
+});
+
+test("undoSync: 不明なactionはerrorsに記録", async () => {
+  const mockFetch = async () => ({ ok: true, json: async () => ({}) });
+  const undoDir = "/tmp/undo-test-unknown";
+  fs.mkdirSync(undoDir, { recursive: true });
+  const undoFile = `${undoDir}/sync-undo-2026-11-30.jsonl`;
+  fs.writeFileSync(undoFile, [
+    JSON.stringify({ table: "deals", id: "d1", action: "unknown_action", code: "T001" }),
+  ].join("\n") + "\n");
+  const result = await undoSync("2026-11-30", { url: "https://test.supabase.co", key: "test-key" }, { fetchImpl: mockFetch, undoDir });
+  assert.equal(result.patchedDeals, 0);
+  assert.equal(result.errors.length, 1);
+  assert.ok(result.errors[0].includes("unknown_action"));
 });

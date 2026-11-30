@@ -1,6 +1,6 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-11-30 13:09 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-11-30 14:09 JST
 
-- claude auth: auth status タイムアウト
+- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
 - 案件数: 76
 
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める

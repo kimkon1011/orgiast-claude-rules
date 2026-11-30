@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-11-30 22:05 JST
+# session-status  PC=018  host=018  updated 2026-11-30 23:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 85
@@ -24,7 +24,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 11/30 22:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 11/30 23:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-sync-1128・完了・最終更新 11/28 22:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・gakkai-kyosan-navi-followup-1128-readback・完了・学会協賛ナビのインバウンド6社の追いかけ状況を確定し、REPORT.md・DONE.txt・下書き6通を作成した・期限2026-12-01 午前中（東和薬品への返信。先方の11/5返信に23日未返信のため）・次:金さんが下書き6通を確認し、送信可否を判断する（最優先は東和薬品。12/1 月曜午前中）
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
@@ -41,7 +41,7 @@
 - 018・handoff-route-codexdo・停止・最終更新 11/30 13:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・iwata-list-1126・金さん待ち・最終更新 11/25 21:10、STATUS.mdなし、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・job-refresh-1129・停止・最終更新 11/29 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・orgiast-job-refresh が毎日 failed になる問題の恒久修復・進行中（リポジトリ側は実装・テスト済み、PR の自動マージ待ち）・PR #3043 は auto-merge 有効・MERGEABLE だが CI（test / test-posix）が実行中。・期限なし（毎日 01:15 UTC に失敗し続けるため早いほど良い）・次:PR #3043 が MERGED になったら ①nightly-repo を pull ②呼び出し側を委譲 ③refresh.mjs 実走で DUP が消えたことを読み戻す。
+- 018・STATUS — orgiast-job-refresh が毎日 failed になる問題・進行中（PR #3056 が auto-merge 待ち。再現検証1本だけ未実施）・最後の再現検証（`--check-only` で DUP が消えることの実測）を委譲しようとした時点で実装レーンが全滅し deferred になった・期限なし（定期タスクは毎日 01:15 JST に自走するので、翌朝 `refresh.log` を読めば実運用で判定できる）・次:PR #3056 の着地を確認し、`prompt-repro.md` を実装レーンへ再委譲して `REPRO-RESULT.md` を作る
 - 018・STATUS — kim-inbox 未回答 ask の info 化・停止・実装レーンが全滅（openrouter-code は「完了」と報告したが実際の変更ゼロ＝empty_diff、Codex は http_429）。作業ツリー `C:\Users\kimko\wt-kim-inbox-autoprogress`（ブランチ `chore/kim-inbox-autoprogress-info`）は空のまま残置。・期限なし・次:Codex の 429 が明ける時間帯に、指示書 `C:\Users\kimko\gb-reports\codex-kim-inbox-autoprogress.md` をそのまま再投入する。安いレーンの「完了しました」報告は変更ファイル 0 件なら信用しない。先に `tools/auto-progress-daily.mjs` が kim-inbox 登録
 - 018・STATUS・金さん待ち・Beds24 の管理画面に reCAPTCHA があり AI は入れない。API 全鍵失効。年末年始の閉塞確認も管理画面に依存。掲載用写真不足→現地撮影要。3つの判断を金さん待ち: (1) Beds24 へのアクセス方法 (2) 最初に出す予約サイト (3) 撮影依頼の送信許可・期限なし（写真不足により掲載完了は最短でも撮影後数日。前回期限 2026-11-28 は経過）・次:金さんが上記3点を決め次第、AI がログイン後 (a) 契約確認 (b) API 復旧 (c) 予約ページ表示設定 (d) 在庫確認（年末年始閉塞含む）(e) 写真掲載 を進める
 - 018・lane-guard-ps-readonly-1128・停止・実装レーンが全滅。codex-do --kind implement で deepseek / openrouter-code(qwen) / cheap-code:deepseek を順に起動したが、qwen は60秒無出力で停止・deepseek は unrecognized_model・Codex は codex_cooldown（2026-11-28・期限2026-11-29 10:20 JST・次:2026-11-28 23:12 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/kimko/codex-task-lane-guard-ps-readonly.md" --cwd <worktree> --kind implement` を再実行し、`node --test tools/pr

@@ -42,6 +42,7 @@
     { "id": "9ac99e5af4298626", "verifiedAt": "2026-12-01", "evidence": "defer-scan-1201 since=2026-11-29T15:00Z: W型含め全pattern hits=0。元セッションc7cb6713の原文再出現0件" },
     { "id": "11133f4a58a0491e", "verifiedAt": "2026-12-01", "evidence": "defer-scan-1201 since=2026-11-29T15:00Z: W型含め全pattern hits=0。元セッション6ae21d6eの原文再出現0件" },
     { "id": "bb7ef2080b6cccfb", "verifiedAt": "2026-12-01", "evidence": "defer-scan-1201 since=2026-11-29T15:00Z: P2/P1/P3/P4/W all 0。元セッション3ecd9e7fのみ" },
-    { "id": "9af60c70edb7d9ec", "verifiedAt": "2026-12-01", "evidence": "defer-scan-1201 since=2026-11-29T15:00Z: W型含め全pattern hits=0。元セッション5a98b388のみ" }
+    { "id": "9af60c70edb7d9ec", "verifiedAt": "2026-12-01", "evidence": "defer-scan-1201 since=2026-11-29T15:00Z: W型含め全pattern hits=0。元セッション5a98b388のみ" },
+    { "id": "73cb2b30449dc773", "verifiedAt": "2026-12-01", "evidence": "session 463a2cad のみ（11/29 18:06）。stop-gate-runner-ledger に11/29 10:10-10:21以降のW型再出現0件。nightly-ledger に同session以降のW型block 0件" }
   ]
 }

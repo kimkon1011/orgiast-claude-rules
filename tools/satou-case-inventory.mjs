@@ -42,6 +42,7 @@ const FREE_MAIL_DOMAINS = new Set([
 ]);
 const INVENTORY_CACHE_DIR = path.join(os.homedir(), ".claude", "satou-secretary");
 const LLM_CACHE_FILE = path.join(INVENTORY_CACHE_DIR, "inventory-llm-cache.json");
+const THREADS_CACHE_FILE = path.join(INVENTORY_CACHE_DIR, `inventory-threads-${new Date().toISOString().slice(0, 10)}.json`);
 
 /** 検索式（5本）: 全件をpageTokenで最後まで収集する */
 const SEARCH_QUERIES = [
@@ -88,57 +89,109 @@ const gmailUrl = (id) =>
 // ─────────── Step 1: スレッド収集（全件） ───────────
 
 /**
- * 1つの検索式で全件をpageTokenで最後まで収集する。
- * gmail-search.mjs の searchGmail を繰り返し呼び、nextPageToken が無くなるまで続ける。
+ * 1つの検索式で全スレッドIDを threads.list で収集する。
+ * messages.list ではなく threads.list を使うことで、メッセージ単位の取得を避けて高速化。
  */
 async function collectAllThreadIds(queryDef, deps = {}) {
-  const all = new Map(); // threadId → first message id
+  const token = deps.token || await gmailToken();
+  const all = new Set();
   let pageToken = null;
   let pageCount = 0;
-  const searchImpl = deps.searchGmail || searchGmail;
 
   for (;;) {
-    const result = await searchImpl({
-      user: USER,
-      query: queryDef.query,
-      max: 500,
-      pageToken,
-      withBody: false,
-      concurrency: 3,
+    let url = `https://gmail.googleapis.com/gmail/v1/users/me/threads?q=${encodeURIComponent(queryDef.query)}&maxResults=500`;
+    if (pageToken) url += `&pageToken=${encodeURIComponent(pageToken)}`;
+
+    const r = await (deps.fetchImpl || gwsFetch)(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(30_000),
     });
+    if (!r.ok) throw new Error(`Gmail threads.list ${r.status}: ${(await r.text()).slice(0, 200)}`);
+
+    const d = await r.json();
     pageCount++;
-    const msgs = result.messages || [];
-    for (const m of msgs) {
-      if (!all.has(m.threadId)) {
-        all.set(m.threadId, m.id);
-      }
+    const threads = d.threads || [];
+    for (const t of threads) {
+      all.add(t.id);
     }
-    pageToken = result.nextPageToken;
-    if (!pageToken || msgs.length === 0) break;
+
+    pageToken = d.nextPageToken;
+    if (!pageToken || threads.length === 0) break;
   }
 
-  return { key: queryDef.key, threadIds: [...all.keys()], pageCount, totalMessages: all.size };
+  return { key: queryDef.key, threadIds: [...all], pageCount, totalMessages: all.size };
 }
 
 /**
- * 収集したthreadIdからメッセージ詳細を一括取得。
- * 1スレッドに複数メッセージがあるため、各スレッドの代表メッセージを取得する。
+ * 収集したthreadIdからメッセージ詳細を一括取得（並列10）。
+ * format=metadata でヘッダー（From/To/Cc/Date/Subject/List-Unsubscribe）＋snippet のみ取得。
+ * 本文（format=full）は機械フィルタ通過後のスレッドだけ後で取得する。
+ * oneWay: 全メッセージの From が orgiast.jp のみの場合 true。
  */
-async function fetchThreadDetails(threadId, deps = {}) {
-  const token = deps.token || await gmailToken();
-  const url = `https://gmail.googleapis.com/gmail/v1/users/me/threads/${threadId}?format=full`;
-  const r = await (deps.fetchImpl || gwsFetch)(url, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!r.ok) throw new Error(`Gmail thread fetch ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const d = await r.json();
-  const messages = (d.messages || []).map(m => ({
-    ...compactMessage(m),
-    cc: headerValue(m.payload, "cc"),
-    body: extractBody(m.payload, 8000),
-  }));
-  return { threadId, messages };
+async function fetchThreadDetailsBulk(threadIds, token, deps = {}) {
+  const results = [];
+  const errors = [];
+  let completed = 0;
+  const total = threadIds.length;
+  const CONCURRENCY = 10;
+
+  /** 指数バックオフ＋ジッター付きリトライ（429/403のQuota超過対応。1分枠を考慮し5回まで） */
+  async function fetchWithRetry(url, opts, retries = 5) {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const r = await (deps.fetchImpl || gwsFetch)(url, opts);
+      if (r.ok) return r;
+      if (r.status === 429 || r.status === 403) {
+        const body = await r.text().catch(() => "");
+        if (!body.includes("Quota exceeded") && !body.includes("rate_limit")) {
+          throw new Error(`Gmail thread fetch ${r.status}: ${body.slice(0, 200)}`);
+        }
+        if (attempt < retries) {
+          const baseDelay = 1000 * Math.pow(2, attempt);
+          const jitter = Math.floor(Math.random() * 1000);
+          await new Promise(resolve => setTimeout(resolve, Math.min(baseDelay + jitter, 20_000)));
+          continue;
+        }
+      }
+      throw new Error(`Gmail thread fetch ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
+    }
+  }
+
+  const queue = [...threadIds];
+
+  async function worker() {
+    while (queue.length > 0) {
+      const tid = queue.shift();
+      try {
+        const url = `https://gmail.googleapis.com/gmail/v1/users/me/threads/${tid}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Date&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe`;
+        const r = await fetchWithRetry(url, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(30_000),
+        });
+
+        const d = await r.json();
+        const messages = (d.messages || []).map(m => ({
+          ...compactMessage(m),
+          cc: headerValue(m.payload, "cc"),
+        }));
+
+        // oneWay: 全メッセージの From が orgiast.jp のみ
+        const allFrom = messages.flatMap(m => addresses(m.from || ""));
+        const oneWay = allFrom.length > 0 && allFrom.every(a => isInternalAddress(a));
+
+        results.push({ threadId: tid, messages, oneWay });
+      } catch (e) {
+        errors.push(`スレッド取得失敗 ${tid}: ${e.message}`);
+      }
+
+      completed++;
+      if (completed % 100 === 0 || completed === total) {
+        console.error(`[phase2] 進捗: ${completed}/${total}`);
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  return { threads: results, errors };
 }
 
 async function gmailToken() {
@@ -156,6 +209,10 @@ async function gmailToken() {
  */
 export function mechanicalFilter(thread) {
   const messages = thread.messages || [];
+
+  // oneWay 検出: 全メッセージの From が orgiast.jp のみ → 社外からの返信なし
+  const allFrom = messages.flatMap(m => addresses(m.from || ""));
+  thread.oneWay = allFrom.length > 0 && allFrom.every(a => isInternalAddress(a));
 
   // 社外アドレスの有無をチェック
   const hasExternal = messages.some(m => {
@@ -651,52 +708,101 @@ export async function run(deps = {}) {
   const phase = deps.phase || "full";
   const now = Date.now();
 
-  // === Phase 1: スレッド収集 ===
-  console.error("[phase1] スレッド収集開始");
-  const allThreads = new Map(); // threadId → { threadId, messages, sourceKeys }
+  // === Phase 1+2: スレッド収集（threads.list）＋詳細取得（threads.get metadata） ===
+  const refresh = deps.refresh || process.argv.includes("--refresh");
+  let allThreads = new Map();
   let totalSearched = 0;
+  let threadDetails = [];
+  let oneWayCount = 0;
 
-  for (const queryDef of SEARCH_QUERIES) {
-    const result = await collectAllThreadIds(queryDef, deps);
-    totalSearched += result.totalMessages;
-    for (const tid of result.threadIds) {
-      if (!allThreads.has(tid)) {
-        allThreads.set(tid, { threadId: tid, sourceKeys: new Set() });
+  // キャッシュ読み取り（同じ日の再実行では再取得しない）
+  if (!refresh) {
+    try {
+      const cachedRaw = fs.readFileSync(THREADS_CACHE_FILE, "utf8");
+      const cached = JSON.parse(cachedRaw);
+      if (cached.date === new Date().toISOString().slice(0, 10)) {
+        console.error(`[cache] キャッシュ使用: ${Object.keys(cached.threads).length}スレッド`);
+        for (const [tid, data] of Object.entries(cached.threads)) {
+          allThreads.set(tid, {
+            threadId: tid,
+            messages: data.messages,
+            sourceKeys: new Set(data.sourceKeys),
+          });
+          threadDetails.push({ threadId: tid, messages: data.messages, oneWay: data.oneWay });
+          if (data.oneWay) oneWayCount++;
+        }
+        totalSearched = cached.queries ? Object.values(cached.queries).reduce((s, q) => s + q.count, 0) : allThreads.size;
+        console.error(`[phase1] 検索結果: ${allThreads.size}スレッド`);
+        console.error(`[phase2] 取得完了（キャッシュ）: ${threadDetails.length}スレッド（oneWay: ${oneWayCount}）`);
       }
-      allThreads.get(tid).sourceKeys.add(queryDef.key);
-    }
+    } catch { /* キャッシュなし */ }
   }
 
-  console.error(`[phase1] 検索結果: ${allThreads.size}スレッド（${totalSearched}メッセージ）`);
+  // キャッシュがない／--refresh の場合は新規収集
+  if (threadDetails.length === 0) {
+    console.error("[phase1] スレッド収集開始（threads.list）");
+    const token = await gmailToken();
 
-  if (phase === "search-only") {
-    return { totalThreads: allThreads.size, totalMessages: totalSearched, errors };
-  }
-
-  // === Phase 2: スレッド詳細取得 ===
-  console.error("[phase2] スレッド詳細取得開始");
-  const token = await gmailToken();
-  const threadDetails = [];
-  const threadIds = [...allThreads.keys()];
-  let fetchedCount = 0;
-
-  // 並列5で取得
-  const fetchQueue = [...threadIds];
-  async function fetchWorker() {
-    while (fetchQueue.length > 0) {
-      const tid = fetchQueue.shift();
-      try {
-        const detail = await fetchThreadDetails(tid, { ...deps, token });
-        threadDetails.push(detail);
-      } catch (e) {
-        errors.push(`スレッド取得失敗 ${tid}: ${e.message}`);
+    for (const queryDef of SEARCH_QUERIES) {
+      const result = await collectAllThreadIds(queryDef, { ...deps, token });
+      totalSearched += result.totalMessages;
+      for (const tid of result.threadIds) {
+        if (!allThreads.has(tid)) {
+          allThreads.set(tid, { threadId: tid, sourceKeys: new Set() });
+        }
+        allThreads.get(tid).sourceKeys.add(queryDef.key);
       }
-      fetchedCount++;
-      if (fetchedCount % 50 === 0) console.error(`[phase2] 進捗: ${fetchedCount}/${threadIds.length}`);
     }
+
+    console.error(`[phase1] 検索結果: ${allThreads.size}スレッド（${totalSearched}メッセージ）`);
+
+    if (phase === "search-only") {
+      return { totalThreads: allThreads.size, totalMessages: totalSearched, errors };
+    }
+
+    // Phase 2: threads.get format=metadata 並列10
+    console.error("[phase2] スレッド詳細取得開始（format=metadata・並列10）");
+    const { threads: fetched, errors: fetchErrors } = await fetchThreadDetailsBulk(
+      [...allThreads.keys()], token, deps
+    );
+    errors.push(...fetchErrors);
+    threadDetails = fetched;
+
+    // メッセージを allThreads にマージ
+    for (const d of threadDetails) {
+      const entry = allThreads.get(d.threadId);
+      if (entry) {
+        entry.messages = d.messages;
+        if (d.oneWay) oneWayCount++;
+      }
+    }
+
+    console.error(`[phase2] 取得完了: ${threadDetails.length}スレッド（oneWay: ${oneWayCount}）`);
+
+    // キャッシュ保存
+    const cacheData = {
+      date: new Date().toISOString().slice(0, 10),
+      queries: {},
+      threads: {},
+    };
+    for (const [tid, entry] of allThreads) {
+      if (entry.messages) {
+        cacheData.threads[tid] = {
+          messages: entry.messages,
+          sourceKeys: [...entry.sourceKeys],
+          oneWay: threadDetails.find(d => d.threadId === tid)?.oneWay || false,
+        };
+      }
+    }
+    for (const qd of SEARCH_QUERIES) {
+      cacheData.queries[qd.key] = {
+        count: [...allThreads.values()].filter(e => e.sourceKeys.has(qd.key)).length,
+      };
+    }
+    fs.mkdirSync(INVENTORY_CACHE_DIR, { recursive: true });
+    fs.writeFileSync(THREADS_CACHE_FILE, JSON.stringify(cacheData, null, 2) + "\n");
+    console.error(`[cache] 保存: ${THREADS_CACHE_FILE}`);
   }
-  await Promise.all(Array.from({ length: 5 }, fetchWorker));
-  console.error(`[phase2] 取得完了: ${threadDetails.length}スレッド`);
 
   if (phase === "fetch-only") {
     return { totalThreads: threadDetails.length, errors };
@@ -710,6 +816,33 @@ export async function run(deps = {}) {
   if (phase === "filter-only") {
     return { beforeFilter: threadDetails.length, afterFilter: filtered.length, errors };
   }
+
+  // === Phase 3.5: LLM用本文取得（filteredスレッドの最新メッセージ1通だけ format=full） ===
+  console.error("[phase3.5] LLM用本文取得開始（format=full・並列10）");
+  const bodyToken = await gmailToken();
+  const bodyQueue = [...filtered];
+  let bodyDone = 0;
+  async function bodyWorker() {
+    while (bodyQueue.length > 0) {
+      const thread = bodyQueue.shift();
+      const lastMsg = thread.messages?.[thread.messages.length - 1];
+      if (!lastMsg) { bodyDone++; continue; }
+      try {
+        const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${lastMsg.id}?format=full`;
+        const r = await (deps.fetchImpl || gwsFetch)(url, {
+          headers: { Authorization: `Bearer ${bodyToken}` },
+          signal: AbortSignal.timeout(30_000),
+        });
+        if (r.ok) {
+          const d = await r.json();
+          lastMsg.body = extractBody(d.payload, 1500);
+        }
+      } catch { /* 非致命: body が無くても snippet を使う */ }
+      bodyDone++;
+    }
+  }
+  await Promise.all(Array.from({ length: 10 }, bodyWorker));
+  console.error(`[phase3.5] 本文取得完了: ${bodyDone}/${filtered.length}スレッド`);
 
   // === Phase 4: LLM 分類 ===
   console.error("[phase4] LLM分類開始");
@@ -815,6 +948,7 @@ export async function run(deps = {}) {
       customerCases: customerCases.length,
       groupsAfterMerge: groups.length,
       totalCandidates: classified.length,
+      oneWayThreads: oneWayCount,
     },
     byCategory: {
       A: classified.filter(c => c.classification === "A").length,
@@ -844,7 +978,7 @@ function outputTable(results) {
 
   const lines = [];
   lines.push(`=== 佐藤担当案件 棚卸し結果 (${results.generatedAt.slice(0, 10)}) ===`);
-  lines.push(`合計候補: ${results.stats.totalCandidates}件（スレッド${results.stats.totalUniqueThreads}本から抽出）`);
+  lines.push(`合計候補: ${results.stats.totalCandidates}件（スレッド${results.stats.totalUniqueThreads}本から抽出、うちoneWay: ${results.stats.oneWayThreads}件）`);
   lines.push(`  A (台帳＋アプリ): ${results.byCategory.A}件`);
   lines.push(`  B (アプリのみ/台帳のみ): ${results.byCategory.B}件`);
   lines.push(`  C (マスター別担当): ${results.byCategory.C}件`);
@@ -889,6 +1023,7 @@ if (isEntry(import.meta.url)) {
   const phase = cliPhase();
   if (phase) deps.phase = phase;
   if (process.argv.includes("--no-llm")) deps.skipLLM = true;
+  if (process.argv.includes("--refresh")) deps.refresh = true;
   run(deps)
     .then(result => {
       fs.mkdirSync(INVENTORY_CACHE_DIR, { recursive: true });

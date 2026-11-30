@@ -94,6 +94,72 @@ test("mechanicalFilter: event-shop.jp通知は通過", () => {
   assert.equal(mechanicalFilter(thread), true);
 });
 
+test("mechanicalFilter: oneWay flag when all From are internal", () => {
+  const thread = {
+    threadId: "th-oneway",
+    messages: [
+      {
+        id: "m1",
+        from: "satou@orgiast.jp",
+        to: "client@example.com",
+        subject: "ご提案",
+        snippet: "提案書送付します",
+        internalDate: "1700000000000",
+      },
+    ],
+  };
+  // Thread has external in To → passes filter
+  assert.equal(mechanicalFilter(thread), true);
+  // But all From are internal → oneWay
+  assert.equal(thread.oneWay, true);
+});
+
+test("mechanicalFilter: not oneWay when external replies", () => {
+  const thread = {
+    threadId: "th-not-oneway",
+    messages: [
+      {
+        id: "m1",
+        from: "satou@orgiast.jp",
+        to: "client@example.com",
+        subject: "ご提案",
+        snippet: "提案書送付します",
+        internalDate: "1700000000000",
+      },
+      {
+        id: "m2",
+        from: "client@example.com",
+        to: "satou@orgiast.jp",
+        subject: "Re: ご提案",
+        snippet: "検討します",
+        internalDate: "1700001000000",
+      },
+    ],
+  };
+  assert.equal(mechanicalFilter(thread), true);
+  assert.equal(thread.oneWay, false);
+});
+
+test("mechanicalFilter: internal-only thread gets oneWay but is excluded", () => {
+  const thread = {
+    threadId: "th-internal-only",
+    messages: [
+      {
+        id: "m1",
+        from: "satou@orgiast.jp",
+        to: "kim@orgiast.jp",
+        subject: "内部連絡",
+        snippet: "確認",
+        internalDate: "1700000000000",
+      },
+    ],
+  };
+  // No external address → excluded by filter
+  assert.equal(mechanicalFilter(thread), false);
+  // But oneWay is still set (all From are internal)
+  assert.equal(thread.oneWay, true);
+});
+
 test("mechanicalFilter: List-Unsubscribeだけでもimitsuなら通過", () => {
   const thread = {
     threadId: "th6",

@@ -1,4 +1,4 @@
-# session-status  PC=011  host=011NEXT  updated 2026-11-30 20:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-11-30 21:06 JST
 
 - claude auth: { "loggedIn": false, "authMethod": "none", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko\\.c
 - 案件数: 98
@@ -10,6 +10,7 @@
 - 011・autostart-20261129-0608・完了・無人起動で選べる目的が残っていなかった。next-session 1番の X-0103 は 11/29 05:07 に別のセッションが判定済み（今は見送り。RESULT: C:/Users/kimko/gb-reports/x0103-cache-routing/RESULT.md）。2番の fallback_chain_timeout は Codex 復帰・期限なし・次:対話セッションで next-session.md の1番（X-0103）を消す。無人起動では1〜10番を選ばない
 - 011・autostart-20261129-1305・完了・毎時起動 13:05。next-session 残TODO を照合し、無人で着手できる目的が無かった（1番=PR #2995 着地済み・000待ち／2番 X-0103=05:07完了／handoff-audit 27件=検証済み台帳 config/handoff-audit-verified.json に全件登録／X-0101=kim承認＋WP認証情報待ち）・期限なし・次:継続キュー（archive/*.pending.md 13件）から無人で進められるものを次回起動で選ぶ
 - 011・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・claude-auth-011-1130・停止・最終更新 11/30 21:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-auth-probe-1128・停止・最終更新 11/28 21:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-pace-011・進行中・011 の OrgiastClaudePace（毎時:23）と OrgiastClaudePaceReport（毎朝07:30）は登録・読み戻し済み。結果を registration.json に書く PR #2922 は auto-merge 有効（SQUASH）で CI 実行中（2026-11-27 23:55 JST 時点）・期限なし・次:PR #2922 のマージを確認し、origin/main の reports/claude-pace/registration.json に "011" と "018" の両方があることを読み戻す。マージ後は worktree ~/.claude/wt-pace-011 を片付けてよい
 - 011・codex-empty-output-1128・完了・delegation-health の codex_empty_output（untrusted_cwd 1件）は原因確定・修正済みを実データで確認・期限なし・次:11/29 03:20 JST 生成の ~/.claude/delegation-health.json に codex_empty_output が無いことを読むだけ。next-session.md 3番を完了扱いにする（無人では next-session.md の編集が拒否されたため未反映）
@@ -28,7 +29,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 11/30 20:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 11/30 21:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-route-1128・完了・最終更新 11/28 22:32、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
@@ -76,7 +77,7 @@
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 11/29 07:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-hourly-ratelimit-20261129・進行中・毎時営業チェックの 403 修正（第2版）は本番の ~/gb-jobs/sales-followup-daily/collect.mjs に入っている。古い側から12時間ずつ進め、失敗したアカウントはカーソルを進めない。目視レビューは済んだ。本番の実行での確認がまだ。・期限なし（本番の失敗はカーソルを進めないので、データは失わない）・次:①21:00 以降の hourly ログの diff 行で、errors が空になり cursorStaleHours が減っていくことを確かめる（auto-progress チェックを登録済み、期限 11/30 02:07）。②`SNC_DRYRUN=1 node <絶対パス>/collect.mjs diff` が出力なしで exit 1 になった。ho
-- 011・営業 次回連絡日・金さん待ち・最終更新 11/30 20:02、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・営業 次回連絡日・金さん待ち・最終更新 11/30 21:02、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-1128a・完了・無人定時起動。X-0100 は 11/27 に完了済みと確認、next-session 16番を完了確認に更新・期限2026-12-04・次:なし（1563記事への段落追加は kim-inbox ki-20261127101422-bd0c で承認待ち）
 - 011・session-1129-auto・完了・無人起動で選べる目的が残っていなかった。X-0103 は 11/29 05:07 に判定済み（gb-reports/x0103-cache-routing/RESULT.md、見送り）。Gemini 402 は入金（支払い）が要るので kim 判断。handoff-audit の古い項目は再発が続いていて無人では選ばない（memory の判断どおり）。X-0・期限なし・次:対話セッションで next-session.md の1番（X-0103）を消す
@@ -90,7 +91,6 @@
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiki-kb-pilot・完了・自動セッション終了・期限なし・次:なし（PR #2935 マージ検証は次回セッションに委ねる）
-- 011・x0097-prefix-cache・完了・PR #2892 MERGED 2026-11-27T11:31:47Z（send-context-check の送信予定日時をプロンプト末尾へ）。Windows node --test 39/39 pass。実測は OpenRouter DeepSeek flash で cached_tokens 0/4、ネイティブ DeepSeek は 402 残高不足・期限なし・次:DeepSeek 直接キーの残高を入金したら同じ手順で prompt_cache_hit_tokens を再測（kim 判断）
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認
 - 011・STATUS.md・完了・X-0102 AIニュース提案を完了。Gemini API キャッシュ資料の調査 → CLAUDE.md との照合 → 6件の改善提案を出力・期限なし・次:なし（提案はセッション内で出力済み。金さんの朝の確認待ち）

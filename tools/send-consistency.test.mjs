@@ -204,3 +204,106 @@ test('topicAnchors: 新カタカナストップワード（ビッグ・ホール
 	 assert.ok(!a.has('ビッグ'));assert.ok(!a.has('ホール'));assert.ok(!a.has('グレー'));assert.ok(!a.has('ネット'));
 	 assert.ok(a.has('ビッグパレット'));assert.ok(a.has('コンベンションホール'));
 	});
+// ---------------------------------------------------------------------------
+// dedupeKey 経路の回帰ガード 3本
+// ---------------------------------------------------------------------------
+test('dedupeKey無し: 本文が似ている送信済みで従来どおりDUP_ALREADY_SENT', () => {
+  const text = '【求人情報のご案内】\n' +
+    '求人：株式会社サンプル\n' +
+    '公開URL：https://example.com/job/111\n' +
+    'engageログインURL：https://engage.example.com\n' +
+    'ログインID：sample@example.com\n' +
+    '変更箇所：仕事内容の冒頭（1行目）に追記\n' +
+    '完了の目安：本日中に対応をお願いします。\n' +
+    'Botではなく金に直接ご連絡ください。';
+  const sent = {
+    to: 'customer@example.com',
+    text: '【求人情報のご案内】\n' +
+      '求人：株式会社サンプル\n' +
+      '公開URL：https://example.com/job/111\n' +
+      'engageログインURL：https://engage.example.com\n' +
+      'ログインID：sample@example.com\n' +
+      '変更箇所：仕事内容の冒頭（1行目）に追記\n' +
+      '完了の目安：本日中に対応をお願いします。\n' +
+      'Botではなく金に直接ご連絡ください。',
+    at: '2026-11-26',
+  };
+  const result = checkSendConsistency({
+    channel: 'discord',
+    to: 'customer@example.com',
+    subject: '',
+    text,
+    sentHistory: [sent],
+  });
+  assert.equal(result.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
+    'dedupeKey無しで似た本文ならDUP_ALREADY_SENTが出るべき');
+});
+test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
+  // 2つの本文: 求人名と公開URLだけ違い、残りは完全に共通テンプレート
+  const textA = '【求人情報のご案内】\n' +
+    '求人：株式会社A\n' +
+    '公開URL：https://example.com/job/1111111\n' +
+    'engageログインURL：https://engage.example.com\n' +
+    'ログインID：sample@example.com\n' +
+    '変更箇所：仕事内容の冒頭（1行目）に追記\n' +
+    '完了の目安：本日中に対応をお願いします。\n' +
+    'Botではなく金に直接ご連絡ください。';
+  const textB = '【求人情報のご案内】\n' +
+    '求人：株式会社B\n' +
+    '公開URL：https://example.com/job/2222222\n' +
+    'engageログインURL：https://engage.example.com\n' +
+    'ログインID：sample@example.com\n' +
+    '変更箇所：仕事内容の冒頭（1行目）に追記\n' +
+    '完了の目安：本日中に対応をお願いします。\n' +
+    'Botではなく金に直接ご連絡ください。';
+  // まず similariry が 0.8 以上かを確認（dedupeKey無し経路なら止まる証拠）
+  const sentWithoutKey = {
+    to: 'customer@example.com',
+    text: textA,
+    at: '2026-11-26',
+  };
+  const dupeResult = checkSendConsistency({
+    channel: 'discord',
+    to: 'customer@example.com',
+    subject: '',
+    text: textB,
+    sentHistory: [sentWithoutKey],
+  });
+  assert.equal(dupeResult.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
+    'dedupeKey無しで似た本文ならDUP_ALREADY_SENTが出るべき（similarity担保の代用）');
+  // 本題: dedupeKey が異なれば DUP_ALREADY_SENT が出ない
+  const result = checkSendConsistency({
+    channel: 'discord',
+    to: 'customer@example.com',
+    subject: '',
+    dedupeKey: 'job-refresh:work_2222222:2026-11-30',
+    text: textB,
+    sentHistory: [{
+      to: 'customer@example.com',
+      dedupeKey: 'job-refresh:work_1111111:2026-11-29',
+      text: textA,
+      at: '2026-11-26',
+    }],
+  });
+  assert.equal(result.findings.some(f => f.code === 'DUP_ALREADY_SENT'), false,
+    'dedupeKeyが異なれば本文が似ていてもDUP_ALREADY_SENTは出ない');
+  assert.equal(result.ok, true);
+});
+test('dedupeKey同一: 同キーならDUP_ALREADY_SENTが出る', () => {
+  const result = checkSendConsistency({
+    channel: 'discord',
+    to: 'customer@example.com',
+    subject: '',
+    dedupeKey: 'job-refresh:work_1111111:2026-11-29',
+    text: '重複確認用の本文',
+    sentHistory: [{
+      to: 'customer@example.com',
+      dedupeKey: 'job-refresh:work_1111111:2026-11-29',
+      text: '重複確認用の本文',
+      at: '2026-11-26',
+    }],
+  });
+  assert.equal(result.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
+    'dedupeKeyが同じならDUP_ALREADY_SENTが出るべき');
+  assert.equal(result.ok, false);
+});

@@ -179,3 +179,17 @@ test('PowerShell 5の再確認ラッパーからclaudeの手順書まで読む',
  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"タスク名","実行するタスク"\n"再確認","powershell.exe -File recheck.ps1"',readFile:file=>file.endsWith('recheck.ps1')?'claude -p "手順書.md"':'下書き d1 を送る'});
  assert.ok(result.rows.some(row=>row.where.endsWith('手順書.md')&&row.draftId==='d1'));assert.equal(result.failures.length,0);
 });
+test('discord: 自動の業務報告メッセージ（おはようございます。毎日の業務状況報告です。）はCONTRADICTS_PASTを出さない',()=>{
+	 const result=checkSendConsistency({...base,channel:'discord',text:'ビッグパレットの見積りは15万円です',threadMessages:[{side:'self',text:'おはようございます。毎日の業務状況報告です。本日はビッグパレット打合せ、ネット確認、グレー案件フォロー'}]});
+	 assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+	 assert.equal(result.ok,true);
+	});
+test('chat: 同じ案件IDを含む過去メッセージで金額が食い違う場合は従来どおりCONTRADICTS_PASTを検出',()=>{
+	 const result=checkSendConsistency({...base,channel:'discord',text:'270224BIGの予算は15万円です',threadMessages:[{side:'self',text:'270224BIGの予算は10万円です'}]});
+	 assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
+	});
+test('topicAnchors: 新カタカナストップワード（ビッグ・ホール・ネット・グレー）を除去',()=>{
+	 const a=topicAnchors('ビッグパレット コンベンションホール グレー ネットの件');
+	 assert.ok(!a.has('ビッグ'));assert.ok(!a.has('ホール'));assert.ok(!a.has('グレー'));assert.ok(!a.has('ネット'));
+	 assert.ok(a.has('ビッグパレット'));assert.ok(a.has('コンベンションホール'));
+	});

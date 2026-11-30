@@ -1403,6 +1403,15 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       const resumeCommand = sessionId ? `claude --resume ${sessionId}` : '';
       let summary = '';
       try { summary = fs.readFileSync(summaryFile, 'utf8'); } catch {}
+      // cheap-code レーンは transcript が無いため summary ファイルが空のままになる
+      // （実作業の報告は stdout に出力されている）。フォールバックする。
+      if (!summary && result.executorUsed?.startsWith('cheap-code:') && result.status === 'success') {
+        const stdoutText = (result.stdout ?? '').trim();
+        if (stdoutText && stdoutText.length >= 40) {
+          summary = stdoutText;
+          try { fs.writeFileSync(summaryFile, summary, 'utf8'); } catch {}
+        }
+      }
       // 完走したものだけ「閉じた」扱いにする。timeout / failure は purge に退避させると
       // claude --resume で拾えなくなり、途中まで進んだ作業を追えなくなるため残す。
       const closedRegistered = result.status === 'success'

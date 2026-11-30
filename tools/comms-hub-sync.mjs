@@ -422,17 +422,27 @@ export async function collectSource(source, ctx) {
           const hubHash = messageKey(preview);
           const day = jstDayFromTs(ts);
           const storeDir = ctx.storeDir || path.join(home, '.claude', 'comms-hub', 'store');
-          const formatted = await formatMessageAttachments(msg.attachments, {
-            hubHash,
-            day,
-            storeDir,
-            home,
-            dailyUsdLimit: ctx.mediaDailyUsd ?? DEFAULT_MEDIA_OCR_DAILY_USD,
-            downloadAttachment: ctx.downloadAttachment,
-            askImage: ctx.askImage,
-            fetchImpl,
-            forceEnrich: ctx.forceEnrichMedia === true,
-          });
+          let formatted;
+          try {
+            formatted = await formatMessageAttachments(msg.attachments, {
+              hubHash,
+              day,
+              storeDir,
+              home,
+              dailyUsdLimit: ctx.mediaDailyUsd ?? DEFAULT_MEDIA_OCR_DAILY_USD,
+              downloadAttachment: ctx.downloadAttachment,
+              askImage: ctx.askImage,
+              fetchImpl,
+              forceEnrich: ctx.forceEnrichMedia === true,
+            });
+          } catch (e) {
+            // 添付の取得・OCR 中の時間切れ: 保存済みの添付は次回再取得しない。ここまでの結果を返し、このチャットから再開する。
+            if (ctx.signal?.aborted) {
+              flushExcluded();
+              return { messages, partial: true, error: 'line-chat scan timed out (attachments); resumes at next run', cursor: { since: sinceMs, end, chatId: chat.id } };
+            }
+            throw e;
+          }
           text += (text ? '\n' : '') + formatted.text;
         }
         const obj = {

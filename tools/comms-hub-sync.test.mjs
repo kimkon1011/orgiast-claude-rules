@@ -1487,3 +1487,39 @@ test('line-chat: 通常の接続失敗（abort ではない）は従来どおり
   const fetchImpl = async () => { throw new TypeError('fetch failed'); };
   await assert.rejects(collectSource('line-chat', { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, fetchImpl, signal: new AbortController().signal }), /Beeper Desktop API unavailable/);
 });
+
+test('line-chat: 添付の取得中に制限時間へ達したら、部分結果と再開位置を返し、保存済みの添付は次回再取得しない', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const storeDir = path.join(home, '.claude', 'comms-hub', 'store');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
+  const now = Date.now();
+  const controller = new AbortController();
+  const downloads = [];
+  let abortOn = 'img2';
+  const ctx = () => ({
+    config, home, storeDir, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, signal: controller.signal,
+    downloadAttachment: async attachment => {
+      downloads.push(attachment.srcURL);
+      if (attachment.srcURL.endsWith(abortOn)) { controller.abort(); throw new Error('Beeper API server down or unreachable'); }
+      return png;
+    },
+    askImage: async () => ({ letter: '', description: '画像', usd: 0 }),
+    fetchImpl: async url => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/v1/chats') && !u.includes('/messages')) return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date(now).toISOString() }] });
+      if (u.includes('/messages')) return Response.json({ items: [
+        { id: 'img1', senderName: 'A', text: '', timestamp: new Date(now - 2000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/img1' }] },
+        { id: 'img2', senderName: 'A', text: '', timestamp: new Date(now - 1000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/img2' }] },
+      ] });
+      return Response.json({});
+    },
+  });
+  const page1 = await collectSource('line-chat', ctx());
+  assert.equal(page1.partial, true);
+  assert.match(page1.error, /timed out/);
+  assert.deepEqual(page1.messages.map(m => m.id), ['img1']);
+  assert.equal(page1.cursor.chatId, '!a');
+  assert.equal(page1.cursor.since, 0);
+});

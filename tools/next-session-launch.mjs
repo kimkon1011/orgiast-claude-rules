@@ -486,36 +486,7 @@ export function accountLabel({ account, route, accountPath }) {
   return route === 'vscode' || route === 'vscode-ext' ? `${account}(参考: 実際は VSCode ウィンドウのログイン)` : account;
 }
 
-export function trustKeyVariants(cwd) {
-  const original = String(cwd ?? '');
-  if (!original) return [];
-  return [...new Set([
-    original,
-    original.replaceAll('/', '\\'),
-    original.replaceAll('\\', '/'),
-  ])];
-}
-
-export function applyTrust(config, cwd) {
-  const source = config && typeof config === 'object' && !Array.isArray(config) ? config : {};
-  const sourceProjects = source.projects && typeof source.projects === 'object' && !Array.isArray(source.projects)
-    ? source.projects
-    : {};
-  const projects = { ...sourceProjects };
-  let changed = source.projects !== sourceProjects;
-
-  for (const key of trustKeyVariants(cwd)) {
-    const entry = sourceProjects[key];
-    if (entry?.hasTrustDialogAccepted === true) continue;
-    projects[key] = {
-      ...(entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {}),
-      hasTrustDialogAccepted: true,
-    };
-    changed = true;
-  }
-
-  return { config: changed ? { ...source, projects } : source, changed };
-}
+export { trustKeyVariants, applyTrust } from './lib/claude-trust.mjs';
 
 export function planLaunch({ claudeBin, cwd, prompt, wt, model = '' }) {
   if (!claudeBin || !cwd) return null;

@@ -854,6 +854,24 @@ test("aggregateActiveCases: キャンセルをCLOSEDとして除外", () => {
   assert.equal(result.total, 0);
 });
 
+test("aggregateActiveCases: staleな台帳案件を除いたledgerCount", () => {
+  const cases = [
+    { code: "C001", client: "サンプルA", name: "アクティブ", state: "確定", reason: "営業", delivery: new Date("2026-12-01"), deliveryText: "2026-12-01" },
+    { code: "C002", client: "サンプルB", name: "放置", state: "アプローチリスト", reason: "営業", delivery: new Date("2026-10-01"), deliveryText: "2026-10-01" },
+    { code: "C003", client: "サンプルC", name: "進行中", state: "提案中", reason: "営業", delivery: new Date("2026-11-15"), deliveryText: "2026-11-15" },
+  ];
+  // C002 delivery is 2026-10-01 (60日前) → stale, C001/C003 stay
+  const result = aggregateActiveCases(cases, {
+    appOnlyDeals: [],
+    reconcileRows: [
+      { code: "C001", count14d: 3 },
+      { code: "C003", count14d: 0 },
+    ],
+  });
+  assert.equal(result.total, 2, "C002 was removed by stale");
+  assert.equal(result.ledgerCount, 2, "ledgerCount excludes stale and app-only");
+});
+
 test("buildDailyReport: 担当案件行に内訳を含む", async () => {
   const report = await buildDailyReport({
     now: new Date("2026-11-10T06:30:00+09:00"),

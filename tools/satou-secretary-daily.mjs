@@ -470,6 +470,7 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
         delivery: null,
         deliveryText: "",
       });
+      seenCompany.add(companyKey);
     } else if (a.status && a.status !== "失注") {
       appOnlyCount.adjusting++;
       by.set(`__apponly_${a.dealId}`, {
@@ -481,6 +482,7 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
         delivery: null,
         deliveryText: "",
       });
+      seenCompany.add(companyKey);
     }
   }
 
@@ -513,7 +515,7 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
     values,
     reasonCounts,
     unnumbered: cases.filter(x => !CLOSED.has(x.state) && !txt(x.code)),
-    ledgerCount: new Set(cases.filter(x => !CLOSED.has(x.state) && txt(x.code)).map(x => baseCode(x.code))).size,
+    ledgerCount: [...by.keys()].filter(k => !k.startsWith("__apponly_")).length,
     appOnlyCount: appOnlyCount.confirmed + appOnlyCount.adjusting,
     stale: staleList,
   };

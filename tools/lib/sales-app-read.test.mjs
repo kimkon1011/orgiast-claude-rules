@@ -9,6 +9,7 @@ import {
   discrepancySeverity,
   discrepancyReportLines,
   buildReconcileRow,
+  reconcileSalesAppWithLedger,
 } from "./sales-app-read.mjs";
 
 const NOW = new Date("2026-11-30T06:30:00+09:00");
@@ -285,4 +286,69 @@ test("discrepancyReportLines: マスター内重複は除外", () => {
   // マスター内重複だけの行は reportLines に出ない（営業アプリ未登録と同列の扱い）
   // discrepancyReportLines は reportableDiscrepancy でフィルタ→マスター内で重複だけでは通らない
   assert.equal(lines.length, 0);
+});
+
+// ─────────── reconcileSalesAppWithLedger → appOnlyDeals ───────────
+
+test("reconcileSalesAppWithLedger: appOnlyDealsをactive判定＋会社名重複排除", async () => {
+  const NOW = new Date("2026-11-30T06:30:00+09:00");
+  const cfg = { url: "https://test.supabase.co", key: "test-key" };
+
+  // ④ deals（①受注・梅華会 ②進行中・オーディオストック放置 ③a/b 同じ会社の進行中2本）
+  const deals = [
+    { id: "d1", deal_code: "", deal_title: "梅華会イベント", status: "受注", progress: "", sales_owner: "佐藤太郎", next_contact_date: null, customer_id: "c1", sheet_row_id: null, archived_at: null },
+    { id: "d2", deal_code: "", deal_title: "オーディオストック案件", status: "進行中", progress: "", sales_owner: "佐藤太郎", next_contact_date: "2026-08-28", customer_id: "c2", sheet_row_id: null, archived_at: null },
+    { id: "d3a", deal_code: "", deal_title: "サンプル案件A", status: "進行中", progress: "", sales_owner: "佐藤太郎", next_contact_date: null, customer_id: "c3", sheet_row_id: null, archived_at: null },
+    { id: "d3b", deal_code: "", deal_title: "サンプル案件B", status: "進行中", progress: "", sales_owner: "佐藤太郎", next_contact_date: null, customer_id: "c3", sheet_row_id: null, archived_at: null },
+  ];
+  const customers = [
+    { id: "c1", company_name: "医療法人梅華会" },
+    { id: "c2", company_name: "オーディオストック株式会社" },
+    { id: "c3", company_name: "合同会社サンプル" },
+  ];
+  // deal_activities: d1=22件, d2=0, d3a=5, d3b=3（いずれも直近30日以内）
+  const activities = [];
+  for (let i = 0; i < 22; i++) {
+    activities.push({ id: `act-d1-${i}`, deal_id: "d1", activity_date: "2026-11-28T00:00:00+09:00" });
+  }
+  for (let i = 0; i < 5; i++) {
+    activities.push({ id: `act-d3a-${i}`, deal_id: "d3a", activity_date: "2026-11-28T00:00:00+09:00" });
+  }
+  for (let i = 0; i < 3; i++) {
+    activities.push({ id: `act-d3b-${i}`, deal_id: "d3b", activity_date: "2026-11-27T00:00:00+09:00" });
+  }
+
+  const mockFetch = async (url) => {
+    const u = new URL(url);
+    const table = u.pathname.replace(/^\/rest\/v1\//, "");
+    if (table === "deals") {
+      if (u.searchParams.has("sales_owner")) return { ok: true, status: 200, json: async () => deals };
+      return { ok: true, status: 200, json: async () => [] };
+    }
+    if (table === "customers") return { ok: true, status: 200, json: async () => customers };
+    if (table === "deal_activities") return { ok: true, status: 200, json: async () => activities };
+    // channel_messages / master_row_links → 空
+    return { ok: true, status: 200, json: async () => [] };
+  };
+
+  const result = await reconcileSalesAppWithLedger([], {
+    now: NOW,
+    config: cfg,
+    fetchImpl: mockFetch,
+  });
+
+  assert.equal(result.appOnlyDeals.length, 2, "appOnlyDeals = ①梅華会 + ③サンプル(1件) = 2件");
+
+  // ① 受注・梅華会 → 含まれる
+  const d1Entry = result.appOnlyDeals.find((e) => e.dealId === "d1");
+  assert.ok(d1Entry, "梅華会(受注) should be in appOnlyDeals");
+  assert.equal(d1Entry.status, "受注");
+
+  // ② オーディオストック（放置・活動0）→ 含まれない
+  const d2Entry = result.appOnlyDeals.find((e) => e.dealId === "d2");
+  assert.equal(d2Entry, undefined, "オーディオストック(stale) should NOT be in appOnlyDeals");
+
+  // ③ 同じ会社の進行中2本 → 1件だけ
+  const d3Entries = result.appOnlyDeals.filter((e) => e.dealId === "d3a" || e.dealId === "d3b");
+  assert.equal(d3Entries.length, 1, "同一会社のapp-onlyは1件にまとまる");
 });

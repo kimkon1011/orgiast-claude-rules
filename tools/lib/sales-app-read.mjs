@@ -911,6 +911,7 @@ export async function reconcileSalesAppWithLedger(
 
   // 佐藤担当 deal で台帳に無いもの
   const appOnlyDeals = [];
+  const appOnlyByCompany = new Map(); // companyKey → best entry
   for (const deal of deals) {
     if (usedDealIds.has(deal.id)) continue;
     if (!/佐藤/.test(String(deal.sales_owner || ""))) continue;
@@ -940,15 +941,37 @@ export async function reconcileSalesAppWithLedger(
         customerById,
       }),
     );
-    // Collect app-only deals for aggregateActiveCases
-    appOnlyDeals.push({
+    // appOnlyDeals は active 判定 + 会社名重複排除
+    if (!isActiveUnmatchedDeal(deal, activity, company, now)) continue;
+    const entry = {
       company,
       title: deal.deal_title || "",
       status: deal.status || "",
       next_contact_date: deal.next_contact_date || "",
       latestAt: activity.latestAt || null,
       dealId: deal.id,
-    });
+    };
+    const companyKey = normalizeCompanyName(company);
+    if (!companyKey) {
+      appOnlyDeals.push(entry);
+      continue;
+    }
+    if (appOnlyByCompany.has(companyKey)) {
+      const existing = appOnlyByCompany.get(companyKey);
+      const isWon = entry.status === "受注";
+      const existingWon = existing.status === "受注";
+      if (isWon && !existingWon) {
+        appOnlyByCompany.set(companyKey, entry);
+      } else if (isWon === existingWon && (entry.latestAt || 0) > (existing.latestAt || 0)) {
+        appOnlyByCompany.set(companyKey, entry);
+      }
+    } else {
+      appOnlyByCompany.set(companyKey, entry);
+    }
+  }
+  // Convert dedup map to array
+  for (const entry of appOnlyByCompany.values()) {
+    appOnlyDeals.push(entry);
   }
 
   return {

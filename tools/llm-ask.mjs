@@ -28,14 +28,11 @@ const PROVIDERS = {
 export const OPENROUTER_GEMINI_MODEL = `google/${PROVIDERS.gemini.model}`;
 
 // OpenRouter 経由 Anthropic モデルでプロンプトキャッシュを効かせる。
-// system メッセージを content blocks 形式に変換し、末尾の block に cache_control を付ける。
+// system だけを content blocks 形式に変換し cache_control を付ける。user は動的で毎回ミスするため付けない。
 export function addCacheControlToMessages(msgs) {
   return msgs.map((msg) => {
     if (msg.role === 'system' && typeof msg.content === 'string') {
       return { role: 'system', content: [{ type: 'text', text: msg.content, cache_control: { type: 'ephemeral' } }] };
-    }
-    if (msg.role === 'user' && typeof msg.content === 'string') {
-      return { role: 'user', content: [{ type: 'text', text: msg.content, cache_control: { type: 'ephemeral' } }] };
     }
     return msg;
   });
@@ -145,7 +142,7 @@ function appendAttempt(info, usage = {}, errorText = '') {
   const reasonField = info.status !== 'ok' && info.reason ? { reason: String(info.reason).slice(0, 400) } : {};
   const errorField = errorText ? { error: errorText } : {};
   const cacheFields = extractCacheTokens(usage);
-	  const rec = { t: new Date().toISOString(), category: category || '', caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), provider: info.candidate.provider, model: info.candidate.model, ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
+  const rec = { t: new Date().toISOString(), category: category || '', caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), provider: info.candidate.provider, model: info.candidate.model, ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
   try { fs.mkdirSync(path.dirname(ledger), { recursive: true }); fs.appendFileSync(ledger, JSON.stringify(rec) + '\n'); } catch {}
 }
 

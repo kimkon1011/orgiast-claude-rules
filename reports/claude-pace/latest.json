@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "date": "2026-11-30",
-  "generatedAtJst": "2026-11-30T07:30:16.160+09:00",
-  "generatedAtIso": "2026-11-29T22:30:16.160Z",
+  "date": "2026-12-01",
+  "generatedAtJst": "2026-12-01T07:30:01.689+09:00",
+  "generatedAtIso": "2026-11-30T22:30:01.689Z",
   "generatedByHost": "011NEXT",
   "targetLandingPct": 90,
   "dailyTargetPct": 12.9,
@@ -14,25 +14,25 @@
         "000KimPC"
       ],
       "fiveHour": {
-        "usedPercent": 8,
-        "resetsAtJst": "2026-11-30T11:10:00.411+09:00",
-        "resetsAtIso": "2026-11-30T02:10:00.411Z"
+        "usedPercent": 4,
+        "resetsAtJst": "2026-12-01T10:59:59.882+09:00",
+        "resetsAtIso": "2026-12-01T01:59:59.882Z"
       },
       "sevenDay": {
-        "usedPercent": 76,
-        "resetsAtJst": "2026-12-03T00:00:00.411+09:00",
-        "resetsAtIso": "2026-12-02T15:00:00.411Z"
+        "usedPercent": 94,
+        "resetsAtJst": "2026-12-02T23:59:59.882+09:00",
+        "resetsAtIso": "2026-12-02T14:59:59.882Z"
       },
-      "elapsedRatio": 0.6153817096560846,
+      "elapsedRatio": 0.7582401603835979,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 55.384353869047615,
-      "deltaPt": 20.615646130952385,
+      "targetLinePct": 68.24161443452381,
+      "deltaPt": 25.75838556547619,
       "effectiveTolerancePt": 10,
       "status": "ahead",
       "statusJa": "進みすぎ",
-      "projectedLandingPct": 123.50058314614802,
-      "unusedForecastPt": -23.500583146148017,
+      "projectedLandingPct": 123.97127573992505,
+      "unusedForecastPt": -23.971275739925048,
       "todayTargetPct": 12.9,
       "hold": true,
       "actionsTaken": [
@@ -60,19 +60,19 @@
       },
       "sevenDay": {
         "usedPercent": 100,
-        "resetsAtJst": "2026-12-01T17:59:59.657+09:00",
-        "resetsAtIso": "2026-12-01T08:59:59.657Z"
+        "resetsAtJst": "2026-12-01T17:59:59.932+09:00",
+        "resetsAtIso": "2026-12-01T08:59:59.932Z"
       },
-      "elapsedRatio": 0.7939524619708995,
+      "elapsedRatio": 0.9368093700396826,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 71.45572157738096,
-      "deltaPt": 28.544278422619044,
+      "targetLinePct": 84.31284330357143,
+      "deltaPt": 15.687156696428573,
       "effectiveTolerancePt": 10,
       "status": "stopped",
       "statusJa": "停止（97%）",
-      "projectedLandingPct": 125.95212533475998,
-      "unusedForecastPt": -25.952125334759984,
+      "projectedLandingPct": 106.74530293795425,
+      "unusedForecastPt": -6.74530293795425,
       "todayTargetPct": 12.9,
       "hold": true,
       "actionsTaken": [
@@ -81,7 +81,7 @@
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 18
+          "usedPercent": 22
         }
       ]
     },
@@ -93,25 +93,25 @@
         "008XPS8300"
       ],
       "fiveHour": {
-        "usedPercent": 5,
-        "resetsAtJst": "2026-11-30T10:59:59.690+09:00",
-        "resetsAtIso": "2026-11-30T01:59:59.690Z"
+        "usedPercent": 0,
+        "resetsAtJst": "2026-12-01T12:20:00.140+09:00",
+        "resetsAtIso": "2026-12-01T03:20:00.140Z"
       },
       "sevenDay": {
-        "usedPercent": 76,
-        "resetsAtJst": "2026-12-03T01:59:59.690+09:00",
-        "resetsAtIso": "2026-12-02T16:59:59.690Z"
+        "usedPercent": 96,
+        "resetsAtJst": "2026-12-03T02:00:00.140+09:00",
+        "resetsAtIso": "2026-12-02T17:00:00.140Z"
       },
-      "elapsedRatio": 0.6034736755952381,
+      "elapsedRatio": 0.7463306167328042,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 54.31263080357143,
-      "deltaPt": 21.68736919642857,
+      "targetLinePct": 67.16975550595238,
+      "deltaPt": 28.83024449404762,
       "effectiveTolerancePt": 10,
       "status": "ahead",
       "statusJa": "進みすぎ",
-      "projectedLandingPct": 125.93755630688806,
-      "unusedForecastPt": -25.937556306888055,
+      "projectedLandingPct": 128.62932036777102,
+      "unusedForecastPt": -28.629320367771015,
       "todayTargetPct": 12.9,
       "hold": true,
       "actionsTaken": [
@@ -131,8 +131,8 @@
       "account": "kim@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-11-30T07:23:03.269+09:00",
-      "lastSnapshotAtIso": "2026-11-29T22:23:03.269Z",
+      "lastSnapshotAtJst": "2026-12-01T07:23:03.531+09:00",
+      "lastSnapshotAtIso": "2026-11-30T22:23:03.531Z",
       "registered": true
     },
     {
@@ -149,8 +149,8 @@
       "account": "nishi@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-11-30T07:23:02.106+09:00",
-      "lastSnapshotAtIso": "2026-11-29T22:23:02.106Z",
+      "lastSnapshotAtJst": "2026-12-01T07:23:02.239+09:00",
+      "lastSnapshotAtIso": "2026-11-30T22:23:02.239Z",
       "registered": true
     },
     {
@@ -167,8 +167,8 @@
       "account": "seisaku-team@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-11-30T07:23:00.569+09:00",
-      "lastSnapshotAtIso": "2026-11-29T22:23:00.569Z",
+      "lastSnapshotAtJst": "2026-12-01T07:23:00.897+09:00",
+      "lastSnapshotAtIso": "2026-11-30T22:23:00.897Z",
       "registered": null
     },
     {
@@ -185,8 +185,8 @@
       "account": "cr@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-11-30T07:23:02.363+09:00",
-      "lastSnapshotAtIso": "2026-11-29T22:23:02.363Z",
+      "lastSnapshotAtJst": "2026-12-01T07:23:01.523+09:00",
+      "lastSnapshotAtIso": "2026-11-30T22:23:01.523Z",
       "registered": null
     },
     {
@@ -227,7 +227,7 @@
     "onDemandResetsAtIso": null,
     "selfExecutedTasks": null,
     "delegatedTasks": null,
-    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-11-30.json が無い）"
+    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-01.json が無い）"
   },
   "nextTasks": [
     {
@@ -277,66 +277,66 @@
     }
   ],
   "groboDirect": {
-    "date": "2026-11-29",
+    "date": "2026-11-30",
     "hosts": [
       {
         "host": "000",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
-          "total": 21,
-          "direct": 20,
+          "total": 575,
+          "direct": 558,
           "urgentExempt": 0,
-          "violations": 20,
-          "launch": 1,
+          "violations": 558,
+          "launch": 17,
           "readback": 0
         },
         "entries": [
           {
-            "ts": "2026-11-29T00:25:08.8677718Z",
+            "ts": "2026-11-29T15:39:27.5783507Z",
             "kind": "direct",
             "exempt": null,
-            "first": "mkdir -p /workspace/shibui-wifi-1129/000 /workspace/shibui-wifi-1129/019"
+            "first": "cmd /c \"type C:\\Users\\uers\\gb-reports\\shibui-wifi-followup-1130\\STATUS-LAUNCH.txt & echo ---PID--- & type C:\\Users\\uers\\gb-reports\\shibui-wifi-followup-1130\\PID.txt\""
           },
           {
-            "ts": "2026-11-29T00:25:16.8598468Z",
+            "ts": "2026-11-29T15:59:27.6592562Z",
             "kind": "direct",
             "exempt": null,
-            "first": "cmd /c \"echo USERPROFILE=%USERPROFILE% & dir /b %USERPROFILE%\\gb-reports\""
+            "first": "Get-ChildItem C:\\Users\\uers\\gb-reports\\shibui-wifi-followup-1130 | Select Name,Length"
           },
           {
-            "ts": "2026-11-29T00:25:29.2088755Z",
+            "ts": "2026-11-29T15:59:36.8497717Z",
             "kind": "direct",
             "exempt": null,
-            "first": "cmd /c \"dir /s /b C:\\Users\\uers\\gb-reports\\shibui-net-momose-1127\""
+            "first": "Get-Content C:\\Users\\uers\\gb-reports\\shibui-wifi-followup-1130\\prompt.txt -Raw -Encoding UTF8"
           },
           {
-            "ts": "2026-11-29T00:31:20.3828131Z",
+            "ts": "2026-11-29T16:00:31.3539893Z",
             "kind": "direct",
             "exempt": null,
-            "first": "cmd /c \"echo ----- STATUS ----- & type C:\\Users\\uers\\gb-reports\\shibui-wifi-1129\\STATUS-LAUNCH.txt & echo. & echo ----- ERR tail ----- & if exist C:\\Users\\uers\\gb-reports\\shibui-wifi-1129\\claude.err (…"
+            "first": "Get-ChildItem C:\\Users\\uers\\gb-reports\\gb179-shaho-reply-1128 -Recurse | Select FullName,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 300; $r = Get-ChildItem C:\\Users\\uers\\gb-repo…"
           },
           {
-            "ts": "2026-11-29T00:31:57.8808438Z",
+            "ts": "2026-11-29T16:00:39.9157869Z",
             "kind": "direct",
             "exempt": null,
-            "first": "cmd /c \"type C:\\Users\\uers\\gb-reports\\shibui-wifi-1129\\STATUS-LAUNCH.txt & echo. & dir C:\\Users\\uers\\gb-reports\\shibui-wifi-1129\""
+            "first": "cd C:\\Users\\uers\\gb-reports\\gb179-shaho-reply-1128; Get-Content STATUS.txt,SENT-DM.txt,SENT-GROUP.txt -Encoding UTF8; Get-Content readback-dm.json,readback-group.json -Encoding UTF8"
           }
         ],
-        "heartbeatLastRun": "2026-11-29T21:47:04.732Z",
+        "heartbeatLastRun": "2026-11-30T21:47:06.356Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行 000 2026-11-29: 違反 20件（例外(急ぎ) 0件）",
-          "  - 09:25 mkdir -p /workspace/shibui-wifi-1129/000 /workspace/shibui-wifi-1129/019",
-          "  - 09:25 cmd /c \"echo USERPROFILE=%USERPROFILE% & dir /b %USERPROFILE%\\gb-reports\"",
-          "  - 09:25 cmd /c \"dir /s /b C:\\Users\\uers\\gb-reports\\shibui-net-momose-1127\"",
-          "  - 09:31 cmd /c \"echo ----- STATUS ----- & type C:\\Users\\uers\\gb-reports\\shibui-wifi-1129\\STATUS-LAUNCH.txt & echo. & echo ----- ERR tail ----- & if exist C:\\Users\\uers\\gb-reports\\shibui-wifi-1129\\claude.err (…",
-          "  - 09:31 cmd /c \"type C:\\Users\\uers\\gb-reports\\shibui-wifi-1129\\STATUS-LAUNCH.txt & echo. & dir C:\\Users\\uers\\gb-reports\\shibui-wifi-1129\""
+          "⚠️ グロボ直接実行 000 2026-11-30: 違反 558件（例外(急ぎ) 0件）",
+          "  - 00:39 cmd /c \"type C:\\Users\\uers\\gb-reports\\shibui-wifi-followup-1130\\STATUS-LAUNCH.txt & echo ---PID--- & type C:\\Users\\uers\\gb-reports\\shibui-wifi-followup-1130\\PID.txt\"",
+          "  - 00:59 Get-ChildItem C:\\Users\\uers\\gb-reports\\shibui-wifi-followup-1130 | Select Name,Length",
+          "  - 00:59 Get-Content C:\\Users\\uers\\gb-reports\\shibui-wifi-followup-1130\\prompt.txt -Raw -Encoding UTF8",
+          "  - 01:00 Get-ChildItem C:\\Users\\uers\\gb-reports\\gb179-shaho-reply-1128 -Recurse | Select FullName,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 300; $r = Get-ChildItem C:\\Users\\uers\\gb-repo…",
+          "  - 01:00 cd C:\\Users\\uers\\gb-reports\\gb179-shaho-reply-1128; Get-Content STATUS.txt,SENT-DM.txt,SENT-GROUP.txt -Encoding UTF8; Get-Content readback-dm.json,readback-group.json -Encoding UTF8"
         ]
       },
       {
         "host": "004",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -355,7 +355,7 @@
       },
       {
         "host": "008",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -365,16 +365,16 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-11-29T21:47:00.568Z",
+        "heartbeatLastRun": "2026-11-30T21:47:00.833Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 008 2026-11-29: 0件"
+          "グロボ直接実行 008 2026-11-30: 0件"
         ]
       },
       {
         "host": "011",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -384,16 +384,16 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": null,
-        "stale": true,
-        "reason": "検知ファイルなし（未導入または停止）",
+        "heartbeatLastRun": "2026-11-30T21:47:02.477Z",
+        "stale": false,
+        "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行の検知が止まっています（011・理由: 検知ファイルなし（未導入または停止）)"
+          "グロボ直接実行 011 2026-11-30: 0件"
         ]
       },
       {
         "host": "014",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -404,15 +404,16 @@
         },
         "entries": [],
         "heartbeatLastRun": "2026-11-29T18:15:48.381Z",
-        "stale": false,
-        "reason": "",
+        "stale": true,
+        "reason": "最終実行が26時間より前（2026-11-29T18:15:48.381Z）",
         "lines": [
-          "グロボ直接実行 014 2026-11-29: 0件"
+          "⚠️ グロボ直接実行の検知が止まっています（014・理由: 最終実行が26時間より前（2026-11-29T18:15:48.381Z））",
+          "グロボ直接実行 014 2026-11-30: 0件"
         ]
       },
       {
         "host": "015",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -422,16 +423,16 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-11-29T21:47:02.300Z",
+        "heartbeatLastRun": "2026-11-30T21:47:02.797Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 015 2026-11-29: 0件"
+          "グロボ直接実行 015 2026-11-30: 0件"
         ]
       },
       {
         "host": "018",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -442,15 +443,16 @@
         },
         "entries": [],
         "heartbeatLastRun": "2026-11-29T18:17:01.275Z",
-        "stale": false,
-        "reason": "",
+        "stale": true,
+        "reason": "最終実行が26時間より前（2026-11-29T18:17:01.275Z）",
         "lines": [
-          "グロボ直接実行 018 2026-11-29: 0件"
+          "⚠️ グロボ直接実行の検知が止まっています（018・理由: 最終実行が26時間より前（2026-11-29T18:17:01.275Z））",
+          "グロボ直接実行 018 2026-11-30: 0件"
         ]
       },
       {
         "host": "019",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -461,15 +463,16 @@
         },
         "entries": [],
         "heartbeatLastRun": "2026-11-29T18:18:53.877Z",
-        "stale": false,
-        "reason": "",
+        "stale": true,
+        "reason": "最終実行が26時間より前（2026-11-29T18:18:53.877Z）",
         "lines": [
-          "グロボ直接実行 019 2026-11-29: 0件"
+          "⚠️ グロボ直接実行の検知が止まっています（019・理由: 最終実行が26時間より前（2026-11-29T18:18:53.877Z））",
+          "グロボ直接実行 019 2026-11-30: 0件"
         ]
       },
       {
         "host": "999",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -480,19 +483,20 @@
         },
         "entries": [],
         "heartbeatLastRun": "2026-11-29T18:09:07.513Z",
-        "stale": false,
-        "reason": "",
+        "stale": true,
+        "reason": "最終実行が26時間より前（2026-11-29T18:09:07.513Z）",
         "lines": [
-          "グロボ直接実行 999 2026-11-29: 0件"
+          "⚠️ グロボ直接実行の検知が止まっています（999・理由: 最終実行が26時間より前（2026-11-29T18:09:07.513Z））",
+          "グロボ直接実行 999 2026-11-30: 0件"
         ]
       }
     ],
     "totals": {
-      "violations": 20,
+      "violations": 558,
       "urgentExempt": 0,
-      "launch": 1,
+      "launch": 17,
       "readback": 0,
-      "staleHosts": 2
+      "staleHosts": 5
     }
   }
 }

@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-11-30 19:05 JST
+# session-status  PC=018  host=018  updated 2026-11-30 20:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 85
@@ -24,7 +24,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 11/30 19:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 11/30 20:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-sync-1128・完了・最終更新 11/28 22:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・gakkai-kyosan-navi-followup-1128-readback・完了・学会協賛ナビのインバウンド6社の追いかけ状況を確定し、REPORT.md・DONE.txt・下書き6通を作成した・期限2026-12-01 午前中（東和薬品への返信。先方の11/5返信に23日未返信のため）・次:金さんが下書き6通を確認し、送信可否を判断する（最優先は東和薬品。12/1 月曜午前中）
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
@@ -76,7 +76,7 @@
 - 018・STATUS — next-session-stale-check に delegation-health 参照を追加・停止・実装・単体テストまで完了したが、lane-guard がこのセッションの直接ツール実行を全面的に止めており（`Codex は生きている。codex-do へ渡せ`）、commit / PR 作成（`pr-land.mjs`）を実行できない。Codex 無人枠は 8/8 で 2026-11-28 0:00 JST まで回復しない。・期限なし・次:`C:\Users\kimko\.claude\wt-stale-check`（ブランチ `fix/stale-check-delegation-health`）の変更を `node tools/pr-land.mjs --title "fix(next-session-stale-check): delegation-health の finding id
 - 018・stall-scan-seat-1128・停止・最終更新 11/28 13:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t706u-1125・停止・最終更新 11/25 11:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・作業用018 タスクスケジューラ「実行失敗」3件の調査（2026-11-30 03:00〜）・停止（文脈上限で中断。調査は実データで3件とも一次切り分け済み、修正は未着手）・lane-guard で直接コマンドが止まり、委譲先（Codex は 04:59 まで枠待ち／cheap-code:deepseek は unrecognized_model で即死）が2回とも失敗。並行して監督が読み取りで確定できたところまで。・期限なし（夜間の基盤整備）・次:下の「③ SessionCapEnforce の文字コード不具合」を修正して PR にする（Codex 枠が戻る 11/30 04:59 JST 以降）。
+- 018・STATUS — SessionCapEnforce の scan fail（文字化けで JSON.parse 失敗）・進行中・真因を特定し直した。委譲先（deepseek / cheap-code:deepseek / codex）はいずれも完走せず、実装が未完・期限永続チェック `sessioncap-encoding-fixed` の deadline = 2026-12-01T10:13:38Z・次:下の「真因」に沿った指示書で再委譲し、`node --test` の pass を確認して PR を着地させる
 - 018・task-workdir-1129・停止・最終更新 11/29 08:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・trust-fix-1130・停止・最終更新 11/30 17:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

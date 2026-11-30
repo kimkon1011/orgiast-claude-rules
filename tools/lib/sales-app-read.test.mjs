@@ -391,3 +391,50 @@ test("reconcileSalesAppWithLedger: appOnlyDealsをactive判定＋会社名重複
   const d3Entries = result.appOnlyDeals.filter((e) => e.dealId === "d3a" || e.dealId === "d3b");
   assert.equal(d3Entries.length, 1, "同一会社のapp-onlyは1件にまとまる");
 });
+
+test("reconcileSalesAppWithLedger: アーカイブ済みdealを照合・重複件数から除外", async () => {
+  const NOW = new Date("2026-11-30T06:30:00+09:00");
+  const cfg = { url: "https://test.supabase.co", key: "test-key" };
+
+  // 1社に3 deal: 2件は archived_at あり（無効）、1件は有効（長期フォロー）
+  const deals = [
+    { id: "d_arch1", deal_code: "", deal_title: "日本文教出版(旧)", status: "進行中", progress: "", sales_owner: "佐藤太郎", next_contact_date: null, customer_id: "c1", sheet_row_id: null, archived_at: "2026-10-01T00:00:00Z", product_type: null, updated_at: "2026-09-15T00:00:00Z" },
+    { id: "d_arch2", deal_code: "", deal_title: "日本文教出版(放置)", status: "進行中", progress: "", sales_owner: "佐藤太郎", next_contact_date: null, customer_id: "c1", sheet_row_id: null, archived_at: "2026-11-01T00:00:00Z", product_type: null, updated_at: "2026-10-20T00:00:00Z" },
+    { id: "d_active", deal_code: "290131NHB", deal_title: "日本文教出版", status: "長期フォロー", progress: "", sales_owner: "佐藤太郎", next_contact_date: "2026-12-15", customer_id: "c1", sheet_row_id: null, archived_at: null, product_type: null, updated_at: "2026-11-28T00:00:00Z" },
+  ];
+  const customers = [
+    { id: "c1", company_name: "日本文教出版株式会社" },
+  ];
+  const activities = [];
+
+  const ledgerCases = [
+    { code: "290131NHB", client: "日本文教出版株式会社", state: "アプローチリスト", name: "日本文教出版", masterRow: 138 },
+  ];
+
+  const mockFetch = async (url) => {
+    const u = new URL(url);
+    const table = u.pathname.replace(/^\/rest\/v1\//, "");
+    if (table === "deals") {
+      // sales_owner query → all deals (including archived)
+      if (u.searchParams.has("sales_owner")) return { ok: true, status: 200, json: async () => deals };
+      // deal_code query → return empty (reconcile uses the filtered list)
+      return { ok: true, status: 200, json: async () => [] };
+    }
+    if (table === "customers") return { ok: true, status: 200, json: async () => customers };
+    if (table === "deal_activities") return { ok: true, status: 200, json: async () => activities };
+    return { ok: true, status: 200, json: async () => [] };
+  };
+
+  const result = await reconcileSalesAppWithLedger(ledgerCases, {
+    now: NOW,
+    config: cfg,
+    fetchImpl: mockFetch,
+  });
+
+  // 照合されるのは有効deal（長期フォロー）のみ、重複なし
+  assert.equal(result.rows.length, 1, "アーカイブ除外後は1行");
+  const row = result.rows[0];
+  assert.equal(row.salesState, "長期フォロー", "有効dealの状態が反映される");
+  assert.ok(!/重複/.test(row.discrepancy), "アーカイブ済みdealは重複カウントから除外");
+  assert.equal(row.matchMethod, "deal_code", "deal_codeで照合");
+});

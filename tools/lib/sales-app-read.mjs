@@ -186,6 +186,18 @@ export function isSalesActive(deal = {}) {
   return SALES_ACTIVE_STATUS.has(status) || status === "";
 }
 
+/**
+ * 有効deal（非アーカイブ）の代表選択用。
+ * 小さいほど優先: 受注(0) > 長期フォロー(1) > 進行中/追いかけ(2) > その他(3)
+ */
+export function dealStatusPriority(status) {
+  const s = String(status || "").trim();
+  if (s === "受注") return 0;
+  if (s === "長期フォロー") return 1;
+  if (SALES_PIPELINE_STATUS.has(s)) return 2;
+  return 3;
+}
+
 export function salesAppStatusLabel(deal) {
   if (!deal) return "";
   const status = String(deal.status ?? "").trim();
@@ -374,7 +386,7 @@ async function selectByIds(config, table, column, ids, opts = {}) {
 }
 
 const DEAL_SELECT =
-  "id,deal_code,deal_title,status,progress,sales_owner,next_contact_date,customer_id,sheet_row_id,archived_at,product_type";
+  "id,deal_code,deal_title,status,progress,sales_owner,next_contact_date,customer_id,sheet_row_id,archived_at,product_type,updated_at";
 
 export async function fetchSatoRelatedDeals(
   config,
@@ -608,13 +620,21 @@ export function findMatchingDeals(caseItem, deals, { customerById, linksByDeal }
   }
 
   if (companyKey && !isGenericCompanyName(caseItem?.client)) {
-    for (const d of deals) {
-      if (matched.includes(d)) continue;
+    const companyMatches = deals.filter((d) => {
+      if (matched.includes(d)) return false;
       const name = customerById?.get(d.customer_id)?.company_name || "";
-      if (normalizeCompanyName(name) === companyKey) {
-        matched.push(d);
-        methods.push("company_name");
-      }
+      return normalizeCompanyName(name) === companyKey;
+    });
+    // 優先順: 受注 > 長期フォロー > 進行中/追いかけ > その他、同順位は updated_at が新しい順
+    companyMatches.sort((a, b) => {
+      const pa = dealStatusPriority(a.status);
+      const pb = dealStatusPriority(b.status);
+      if (pa !== pb) return pa - pb;
+      return (b.updated_at || "").localeCompare(a.updated_at || "");
+    });
+    for (const d of companyMatches) {
+      matched.push(d);
+      methods.push("company_name");
     }
   }
 
@@ -833,10 +853,12 @@ export async function reconcileSalesAppWithLedger(
   since.setDate(since.getDate() - 30);
   const sinceIso = since.toISOString();
 
-  const deals = await fetchSatoRelatedDeals(cfg, {
+  const allDeals = await fetchSatoRelatedDeals(cfg, {
     ledgerCases,
     fetchImpl,
   });
+  // アーカイブ済みdealを照合・重複件数・appOnlyDeals・detectDiscrepancies から除外
+  const deals = allDeals.filter((d) => !d.archived_at);
   const { customerById, linksByDeal, activityByDeal } =
     await fetchDealActivitySummary(cfg, { deals, sinceIso, now, fetchImpl });
 
@@ -954,6 +976,7 @@ export async function reconcileSalesAppWithLedger(
       next_contact_date: deal.next_contact_date || "",
       latestAt: activity.latestAt || null,
       dealId: deal.id,
+      updated_at: deal.updated_at || "",
     };
     const companyKey = normalizeCompanyName(company);
     if (!companyKey) {
@@ -962,12 +985,20 @@ export async function reconcileSalesAppWithLedger(
     }
     if (appOnlyByCompany.has(companyKey)) {
       const existing = appOnlyByCompany.get(companyKey);
-      const isWon = entry.status === "受注";
-      const existingWon = existing.status === "受注";
-      if (isWon && !existingWon) {
+      const ep = dealStatusPriority(entry.status);
+      const xp = dealStatusPriority(existing.status);
+      // 優先順: 受注(0) > 長期フォロー(1) > 進行中/追いかけ(2) > その他(3)
+      if (ep < xp) {
         appOnlyByCompany.set(companyKey, entry);
-      } else if (isWon === existingWon && (entry.latestAt || 0) > (existing.latestAt || 0)) {
-        appOnlyByCompany.set(companyKey, entry);
+      } else if (ep === xp) {
+        // 同順位は updated_at が新しい方
+        const eu = entry.updated_at || "";
+        const xu = existing.updated_at || "";
+        if (eu > xu) {
+          appOnlyByCompany.set(companyKey, entry);
+        } else if (eu === xu && (entry.latestAt || 0) > (existing.latestAt || 0)) {
+          appOnlyByCompany.set(companyKey, entry);
+        }
       }
     } else {
       appOnlyByCompany.set(companyKey, entry);

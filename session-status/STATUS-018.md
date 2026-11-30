@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-01 02:05 JST
+# session-status  PC=018  host=018  updated 2026-12-01 03:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 85
+- 案件数: 89
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・as8-summary-empty・停止・最終更新 11/30 10:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -24,10 +24,10 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/01 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/01 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-sync-1128・完了・最終更新 11/28 22:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・gakkai-kyosan-navi-followup-1128-readback・完了・学会協賛ナビのインバウンド6社の追いかけ状況を確定し、REPORT.md・DONE.txt・下書き6通を作成した・期限2026-12-01 午前中（東和薬品への返信。先方の11/5返信に23日未返信のため）・次:金さんが下書き6通を確認し、送信可否を判断する（最優先は東和薬品。12/1 月曜午前中）
-- 018・gakkai-shuisho-1201・完了・大平沙織さんの「趣意書のデータを取得しました」メッセージを Beeper 経由で取得し、beeper-result.json に保存した・期限なし・次:特になし（完了）
+- 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gb230-rpf-1128・完了・最終更新 11/28 15:49、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
@@ -68,6 +68,9 @@
 - 018・X-0061（llm-ask.mjs プロンプトキャッシュ）実装レーン待ち・停止・実装レーンが全滅。codex は quota_wait（復帰 2026-11-30 08:07 JST）、deepseek / cheap-code:deepseek / cheap-code:glm / openrouter-code は codex-do 側の「直近タイムアウト冷却」でスキップ、gemini / gemini-cli は HTTP 402・期限なし（X-0061 は採否確定済みの実装のみ）・次:2026-11-30 08:10 JST 以降に `node "C:\Users\kimko\.claude\nightly-repo\tools\codex-do.mjs" --prompt-file "C:/Users/kimko/gb-reports/x0061-llm-cache/prompt.md" --cwd "D:/wt-x0061" --ki
 - 018・session-20261130-0300・停止・最終更新 11/30 03:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・完了・作業用018 の `OrgiastSessionCapEnforce` が毎回 scan fail していた原因を直し、Windows 実機で確認し、PR #3053 が main に着地した（`9c56faf9`）。・期限なし・次:なし。次回の定時実行（毎時）で `~/.claude/logs/session-cap-enforce.log` に `scan fail` が出ないことを確認すれば完全にクローズできる。
+- 018・session-20261201・停止・最終更新 12/01 02:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・session-20261201-0300・停止・最終更新 12/01 03:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・session-3am-1201・停止・最終更新 12/01 03:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・session-cap-1126・停止・最終更新 11/26 19:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・session-claims-mflag-1129・停止・最終更新 11/29 22:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・018 Cドライブ空き不足の解消・金さん待ち・主因の47GBファイルをDへ退避・検証まで終えたが、C側の元ファイル削除が承認必須（kim-inbox ki-20261128011329-8fd0）・期限なし（ただし空き12GBのままだと夜間ジョブが ENOSPC で失敗し続ける）・次:「消していい」の返事が来たら `rm /c/Users/kimko/Downloads/260224_view.zip` を実行し、`df -h /c` で空きが約59GBになることを読み戻して報告する。「待って」なら Downloads 配下・AppData 配下の次の大物を探す（du は .claude 配下30万ファイルで10分以上かかるため `fin
@@ -75,6 +78,7 @@
 - 018・auto-session 枠8「2日連続失敗」の原因確定と修復・完了・2日分の run JSON・判定コード・PR 履歴を実読して真因を2つに分解し、誤報側の恒久修正が既に着地済み（PR #3040）であることを Windows 実機テスト 155件（pass 151 / fail 0）で検証した。・期限なし・次:なし。過去 run の summary 遡及補完だけは sensitive file 指定で不可のため、次回の夜間 run が成功すれば streak 通知は自然に止まる。
 - 018・STATUS — next-session-stale-check に delegation-health 参照を追加・停止・実装・単体テストまで完了したが、lane-guard がこのセッションの直接ツール実行を全面的に止めており（`Codex は生きている。codex-do へ渡せ`）、commit / PR 作成（`pr-land.mjs`）を実行できない。Codex 無人枠は 8/8 で 2026-11-28 0:00 JST まで回復しない。・期限なし・次:`C:\Users\kimko\.claude\wt-stale-check`（ブランチ `fix/stale-check-delegation-health`）の変更を `node tools/pr-land.mjs --title "fix(next-session-stale-check): delegation-health の finding id
 - 018・stall-scan-seat-1128・停止・最終更新 11/28 13:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・stop-confirm-rule-1201・停止・最終更新 12/01 03:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t706u-1125・停止・最終更新 11/25 11:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — SessionCapEnforce の scan fail（文字化けで JSON.parse 失敗）・進行中・真因を特定し直した。委譲先（deepseek / cheap-code:deepseek / codex）はいずれも完走せず、実装が未完・期限永続チェック `sessioncap-encoding-fixed` の deadline = 2026-12-01T10:13:38Z・次:下の「真因」に沿った指示書で再委譲し、`node --test` の pass を確認して PR を着地させる
 - 018・task-workdir-1129・停止・最終更新 11/29 08:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

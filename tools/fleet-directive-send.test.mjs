@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  clearStaleIndexLock, directiveId, main, pruneDirectives, resolvePushRepo, STALE_INDEX_LOCK_MS,
+  clearStaleIndexLock, directiveBranchName, directiveId, main, pruneDirectives, resolvePushRepo, STALE_INDEX_LOCK_MS,
 } from './fleet-directive-send.mjs';
 
 function tempRepo() {
@@ -75,7 +75,17 @@ function fixture(t) {
 }
 
 const sendArgs = ['--kind', 'status', '--why', '点検', '--push'];
-const ids = bare => JSON.parse(git(bare, 'show', 'main:fleet-directives.json')).directives.map(d => d.id);
+const ids = (bare, ref = 'main') => JSON.parse(git(bare, 'show', `${ref}:fleet-directives.json`)).directives.map(d => d.id);
+
+function publishOptions(f, beforePush) {
+  f.published = [];
+  return { hostname: 'TEST-PC', publishPr: args => {
+    f.published.push(args);
+    beforePush?.(args);
+    git(args.cwd, 'push', 'origin', `HEAD:refs/heads/${args.branch}`);
+    return { number: 1, url: 'https://github.com/x/y/pull/1', route: 'automerge' };
+  } };
+}
 
 function checkedSpawn(command, args, options) {
   assert.equal(command, 'git');
@@ -87,32 +97,102 @@ function checkedSpawn(command, args, options) {
   return spawnSync(command, args, options);
 }
 
+test('指令は fleet-directives/<host>-<時刻> へ push し main を変更せず publishSeatPr を呼ぶ', t => {
+  const f = fixture(t), calls = [];
+  const d = main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, hostname: 'PC 011/テスト',
+    spawnSync: (command, args, options) => { calls.push(args); return checkedSpawn(command, args, options); },
+  });
+  assert.match(d.branch, /^fleet-directives\/[A-Za-z0-9._-]+-\d{14}$/);
+  assert.equal(d.branch, directiveBranchName('PC 011/テスト', new Date(d.createdAt)));
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+  assert.deepEqual(ids(f.bare), []);
+  assert.equal(f.published.length, 1);
+  const published = f.published[0];
+  assert.equal(published.branch, d.branch); assert.equal(published.base, 'main');
+  assert.equal(published.cwd, f.dedicated); assert.equal(published.home, f.home);
+  assert.equal(published.title, `fleet: add directive ${d.id}`);
+  for (const value of [d.id, d.kind, d.targets, d.why]) assert.ok(published.body.includes(value));
+  assert.equal(d.pr, 'https://github.com/x/y/pull/1');
+  assert.equal(published.run, undefined);
+  const pushes = calls.filter(args => args[0] === 'push');
+  assert.deepEqual(pushes, []);
+  assert.equal(git(f.dedicated, 'symbolic-ref', '--short', 'HEAD'), 'main');
+  assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
+  assert.equal(git(f.dedicated, 'branch', '--list', d.branch), '');
+});
+
+test('publishSeatPr が null を返したら protected-branch を含む例外で止まり main を変更しない', t => {
+  const f = fixture(t);
+  assert.throws(() => main(sendArgs, { repo: f.execTree, home: f.home, hostname: 'TEST-PC',
+    spawnSync: checkedSpawn, publishPr: () => null,
+  }), /push failed: protected-branch/);
+  assert.deepEqual(ids(f.bare), []);
+  assert.equal(git(f.dedicated, 'symbolic-ref', '--short', 'HEAD'), 'main');
+  assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
+  assert.equal(git(f.dedicated, 'branch', '--list', 'fleet-directives/*'), '');
+});
+
+test('publishSeatPr が失敗したら protected-branch と理由を含む例外にする', t => {
+  const f = fixture(t);
+  for (const reason of ['base の push 権限なし', 'base の push 権限なし\n詳細']) {
+    assert.throws(() => main(sendArgs, { repo: f.execTree, home: f.home, hostname: `TEST-PC-${reason.length}`,
+      spawnSync: checkedSpawn, publishPr: () => { throw new Error(reason); },
+    }), error => {
+      assert.match(error.message, /push failed: protected-branch: PR 着地に失敗: base の push 権限なし/);
+      assert.match(error.message, /fleet-directive-send: push failed: [^\n]+$/);
+      return true;
+    });
+    assert.deepEqual(ids(f.bare), []);
+    assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
+  }
+});
+
+test('directiveBranchName はホスト名を ref 安全にし UTC 14桁時刻を付ける', () => {
+  assert.equal(directiveBranchName('PC 011/テスト', new Date('2026-12-01T12:34:56+09:00')), 'fleet-directives/PC-011-----20261201033456');
+  assert.equal(directiveBranchName('PC_011.example-1', new Date('2026-12-01T03:04:05.999Z')), 'fleet-directives/PC_011.example-1-20261201030405');
+});
+
+test('--prune --push も専用ブランチと PR で配信し main の指令を保持する', t => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.seed, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: [{ id: 'processed', processed: true }, { id: 'active' }] }));
+  git(f.seed, 'commit', '-am', 'prune fixture');
+  git(f.seed, 'push', 'origin', 'main');
+  const d = main(['--prune', '--push'], { ...publishOptions(f), repo: f.seed, home: f.home, spawnSync: checkedSpawn });
+  assert.deepEqual(d, { pruned: true, branch: f.published[0].branch, pr: 'https://github.com/x/y/pull/1' });
+  assert.equal(f.published[0].base, 'main'); assert.equal(f.published[0].title, 'fleet: prune directives');
+  assert.deepEqual(ids(f.bare, d.branch), ['active']);
+  assert.deepEqual(ids(f.bare), ['processed', 'active']);
+  assert.equal(git(f.dedicated, 'symbolic-ref', '--short', 'HEAD'), 'main');
+  assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
+});
+
 test('detached HEAD は専用 main クローン経由で配信し実行ツリーを汚さない', t => {
   const f = fixture(t);
   const before = git(f.execTree, 'rev-parse', 'HEAD');
-  const d = main(sendArgs, { repo: f.execTree, home: f.home, randomInt: () => 1, spawnSync: checkedSpawn });
-  assert.deepEqual(ids(f.bare), [d.id]);
+  const d = main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, randomInt: () => 1, spawnSync: checkedSpawn });
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+  assert.deepEqual(ids(f.bare), []);
   assert.equal(git(f.execTree, 'status', '--porcelain'), '');
   assert.equal(git(f.execTree, 'rev-parse', 'HEAD'), before);
   assert.equal(git(f.dedicated, 'symbolic-ref', '--short', 'HEAD'), 'main');
-  assert.equal(git(f.dedicated, 'log', '-1', '--format=%an <%ae>'), 'Fleet Directive <fleet-directive@localhost>');
+  assert.equal(git(f.bare, 'show', '-s', '--format=%an <%ae>', d.branch), 'Fleet Directive <fleet-directive@localhost>');
 });
 
 test('push 直前の競合は一度だけ再試行し両方の指令を保持する', t => {
   const f = fixture(t);
   resolvePushRepo({ repo: f.execTree, home: f.home });
   let pushes = 0;
-  const injected = (command, args, options) => {
-    if (args[0] === 'push' && ++pushes === 1) {
+  const publish = publishOptions(f, () => {
+    if (++pushes === 1) {
       fs.writeFileSync(path.join(f.seed, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: [{ id: 'concurrent' }] }));
       git(f.seed, 'commit', '-am', 'concurrent directive');
       git(f.seed, 'push', 'origin', 'main');
     }
-    return checkedSpawn(command, args, options);
-  };
-  const d = main(sendArgs, { repo: f.execTree, home: f.home, spawnSync: injected });
-  assert.equal(pushes, 2);
-  assert.deepEqual(ids(f.bare), ['concurrent', d.id]);
+  });
+  const d = main(sendArgs, { ...publish, repo: f.execTree, home: f.home, spawnSync: checkedSpawn });
+  assert.equal(pushes, 1);
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+  assert.deepEqual(ids(f.bare), ['concurrent']);
   assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
 });
 
@@ -122,24 +202,25 @@ test('既存専用クローンの origin が不通でも残骸を消して例外
   fs.writeFileSync(path.join(f.dedicated, 'fleet-directives.json'), 'abandoned');
   fs.writeFileSync(path.join(f.dedicated, 'leftover'), 'abandoned');
   git(f.dedicated, 'remote', 'set-url', 'origin', path.join(f.root, 'missing.git'));
-  assert.throws(() => main(sendArgs, { repo: f.execTree, home: f.home }), /fleet-directive-send: push failed:/);
+  assert.throws(() => main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home }), /fleet-directive-send: push failed:/);
   assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
   assert.deepEqual(ids(f.bare), []);
 });
 
-test('main 上では直接 push し他の staged/unstaged 差分を保存する', t => {
+test('main 上でも専用クローン経由で push し他の staged/unstaged 差分を保存する', t => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.seed, 'other'), 'staged');
   git(f.seed, 'add', 'other');
   fs.writeFileSync(path.join(f.seed, 'other'), 'unstaged');
   const before = git(f.seed, 'status', '--porcelain');
   assert.deepEqual(resolvePushRepo({ repo: f.seed, home: f.home }), { dir: f.seed, dedicated: false });
-  const d = main(sendArgs, { repo: f.seed, home: f.home });
-  assert.deepEqual(ids(f.bare), [d.id]);
+  const d = main(sendArgs, { ...publishOptions(f), repo: f.seed, home: f.home });
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+  assert.deepEqual(ids(f.bare), []);
   assert.equal(git(f.seed, 'status', '--porcelain'), before);
   assert.equal(git(f.seed, 'show', ':other'), 'staged');
   assert.equal(fs.readFileSync(path.join(f.seed, 'other'), 'utf8'), 'unstaged');
-  assert.equal(fs.existsSync(f.dedicated), false);
+  assert.equal(fs.existsSync(f.dedicated), true);
 });
 
 for (const phase of ['add', 'commit', 'push', 'retry']) {
@@ -154,10 +235,13 @@ for (const phase of ['add', 'commit', 'push', 'retry']) {
       }
       return checkedSpawn(command, args, options);
     };
-    assert.throws(() => main(sendArgs, { repo: f.execTree, home: f.home, spawnSync: injected }), /fleet-directive-send: push failed: [^\n]+$/);
+    const publish = (phase === 'push' || phase === 'retry')
+      ? { publishPr: () => { pushes++; throw new Error(phase === 'retry' ? 'rejected (non-fast-forward)' : 'forced failure'); } }
+      : publishOptions(f);
+    assert.throws(() => main(sendArgs, { ...publish, repo: f.execTree, home: f.home, spawnSync: injected }), /fleet-directive-send: push failed: [^\n]+$/);
     assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
     assert.equal(git(f.dedicated, 'rev-parse', 'HEAD'), git(f.bare, 'rev-parse', 'main'));
-    assert.equal(pushes, phase === 'retry' ? 2 : phase === 'push' ? 1 : 0);
+    assert.equal(pushes, phase === 'retry' || phase === 'push' ? 1 : 0);
   });
 }
 
@@ -168,8 +252,11 @@ for (const phase of ['commit', 'push']) {
     git(f.seed, 'add', 'other');
     fs.writeFileSync(path.join(f.seed, 'other'), 'unstaged');
     const before = git(f.seed, 'status', '--porcelain');
+    const publish = phase === 'push'
+      ? { publishPr: () => { throw new Error('forced failure'); } }
+      : publishOptions(f);
     assert.throws(() => main(sendArgs, {
-      repo: f.seed, home: f.home,
+      ...publish, repo: f.seed, home: f.home,
       spawnSync: (command, args, options) => args.includes(phase)
         ? { status: 1, stderr: 'forced failure' } : checkedSpawn(command, args, options),
     }), /push failed/);
@@ -187,19 +274,19 @@ test('main の競合再試行でも両指令と無関係な作業を保持する
   fs.writeFileSync(path.join(f.execTree, 'other'), 'unstaged');
   const before = git(f.execTree, 'status', '--porcelain');
   let pushes = 0;
-  const d = main(sendArgs, {
-    repo: f.execTree, home: f.home,
-    spawnSync: (command, args, options) => {
-      if (args[0] === 'push' && ++pushes === 1) {
-        fs.writeFileSync(path.join(f.seed, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: [{ id: 'concurrent' }] }));
-        git(f.seed, 'commit', '-am', 'concurrent directive');
-        git(f.seed, 'push', 'origin', 'main');
-      }
-      return checkedSpawn(command, args, options);
-    },
+  const publish = publishOptions(f, () => {
+    if (++pushes === 1) {
+      fs.writeFileSync(path.join(f.seed, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: [{ id: 'concurrent' }] }));
+      git(f.seed, 'commit', '-am', 'concurrent directive');
+      git(f.seed, 'push', 'origin', 'main');
+    }
   });
-  assert.equal(pushes, 2);
-  assert.deepEqual(ids(f.bare), ['concurrent', d.id]);
+  const d = main(sendArgs, {
+    ...publish, repo: f.execTree, home: f.home, spawnSync: checkedSpawn,
+  });
+  assert.equal(pushes, 1);
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+  assert.deepEqual(ids(f.bare), ['concurrent']);
   assert.equal(git(f.execTree, 'status', '--porcelain'), before);
   assert.equal(git(f.execTree, 'show', ':other'), 'staged');
   assert.equal(fs.readFileSync(path.join(f.execTree, 'other'), 'utf8'), 'unstaged');
@@ -261,13 +348,49 @@ test('専用クローンの残留 index.lock があっても push 前に rename 
   fs.utimesSync(lock, old, old);
   const logs = [];
   const d = main(sendArgs, {
-    repo: f.execTree, home: f.home, randomInt: () => 9,
+    ...publishOptions(f), repo: f.execTree, home: f.home, randomInt: () => 9,
     spawnSync: checkedSpawn,
     hasGitProcess: () => false,
     log: (msg) => logs.push(msg),
   });
-  assert.deepEqual(ids(f.bare), [d.id]);
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+  assert.deepEqual(ids(f.bare), []);
   assert.equal(fs.existsSync(lock), false);
   assert.ok([...fs.readdirSync(path.join(f.dedicated, '.git'))].some((name) => name.startsWith('index.lock.stale-')));
   assert.ok(logs.some((msg) => /renamed stale index.lock/.test(msg)));
+});
+
+test('resolve 後に残った index.lock も fetch 前に rename して配信できる', t => {
+  const f = fixture(t);
+  resolvePushRepo({ repo: f.execTree, home: f.home });
+  const events = [];
+  const clearStaleLock = (dir, options) => {
+    events.push(['clearStaleLock']);
+    return clearStaleIndexLock(dir, options);
+  };
+  const recordedSpawn = (command, args, options) => {
+    events.push(['spawnSync', ...args]);
+    return checkedSpawn(command, args, options);
+  };
+  const d = main(sendArgs, {
+    repo: f.execTree,
+    home: f.home,
+    hostname: 'TEST-PC',
+    clearStaleLock,
+    spawnSync: recordedSpawn,
+    publishPr: args => {
+      git(args.cwd, 'push', 'origin', `HEAD:refs/heads/${args.branch}`);
+      return { number: 1, url: 'https://github.com/x/y/pull/1', route: 'automerge' };
+    },
+  });
+  const clearEvents = events.map((event, index) => event[0] === 'clearStaleLock' ? index : -1).filter(index => index >= 0);
+  const fetchEvents = events.map((event, index) => event[0] === 'spawnSync' && event[1] === 'fetch' ? index : -1).filter(index => index >= 0);
+  assert.equal(clearEvents.length, 2);
+  assert.equal(fetchEvents.length, 2);
+  assert.deepEqual(events.slice(clearEvents[1], clearEvents[1] + 2).map(event => event.slice(0, 2)), [
+    ['clearStaleLock'],
+    ['spawnSync', 'fetch'],
+  ]);
+  assert.ok(clearEvents[1] < fetchEvents[1]);
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
 });

@@ -684,6 +684,7 @@ async function runInternal(config = options(), io = {}) {
     }
   }
   let rows = [], results = [], fatal, thrown;
+  const handoffFailures = [];
   try {
     const ledger = await readJson(ledgerFile, { version: 1, sessions: {}, nights: {} });
     if (ledger.version !== 1 || !ledger.sessions || !ledger.nights) throw new Error('Invalid resume ledger');
@@ -877,13 +878,20 @@ async function runInternal(config = options(), io = {}) {
         }
         if (!readonly && hourly && (usageBlocked || hourlyGuard.blocked) && !reason && handoffCount < hourlyPolicy.hourlyCap) {
           await loadFleetRows();
-          const handoff = (io.handoffSession ?? handoffSession)({
-            record: { ...entry, title: record.displayTitle, sessionId: record.sessionId, hostname: os.hostname(), cwd: record.cwd,
-              firstUserText: record.firstPrompt, lastAssistantText: record.lastAssistantText, due: parseWaitFooter(record.lastAssistantText).due?.toISOString(),
-              reason: `${entry.skipReason || '利用量の上限で元PCで再開できない'}\n事前判定の次の手順: ${row.decision?.nextStep || ''}\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。` },
-            fleetRows, repo: path.resolve(import.meta.dirname, '..'), home, now: now(), stopPct: hourlyPolicy.planUsageStopPct,
-            directiveSender: io.directiveSender ?? sendFleetDirective
-          });
+          let handoff;
+          try {
+            handoff = (io.handoffSession ?? handoffSession)({
+              record: { ...entry, title: record.displayTitle, sessionId: record.sessionId, hostname: os.hostname(), cwd: record.cwd,
+                firstUserText: record.firstPrompt, lastAssistantText: record.lastAssistantText, due: parseWaitFooter(record.lastAssistantText).due?.toISOString(),
+                reason: `${entry.skipReason || '利用量の上限で元PCで再開できない'}\n事前判定の次の手順: ${row.decision?.nextStep || ''}\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。` },
+              fleetRows, repo: path.resolve(import.meta.dirname, '..'), home, now: now(), stopPct: hourlyPolicy.planUsageStopPct,
+              directiveSender: io.directiveSender ?? sendFleetDirective
+            });
+          } catch (error) {
+            row.skip = '移管失敗'; row.error = redactSecrets(String(error.message)).slice(0, 200);
+            handoffFailures.push({ title: record.displayTitle, sessionId: record.sessionId, reason: row.error });
+            continue;
+          }
           if (handoff.handedOff) {
             handoffCount++;
             Object.assign(entry, { handedOffTo: handoff.target, handedOffAt: handoff.handedOffAt, skipReason: '移管済み' });
@@ -1141,6 +1149,10 @@ async function runInternal(config = options(), io = {}) {
       }
     } finally { await Promise.all([...running]); }
     if (fatal) throw fatal;
+    if (!readonly && handoffFailures.length) {
+      const msg = redactSecrets(`停滞セッション移管: ${handoffFailures.length}件失敗 (${os.hostname()})\n` + handoffFailures.map(r => `${r.title} (${r.sessionId}): ${r.reason}`).join('\n'));
+      await (io.notify ?? notifyKim)(msg, { home }).catch(() => {});
+    }
 
     if (!readonly && records.length) await save(ledger);
     if (!overdue && autoResumeAllowed() && !readonly && records.length) {

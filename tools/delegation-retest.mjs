@@ -363,6 +363,9 @@ export function executionFailure(ran = {}) {
   for (const [pattern, label] of EXECUTION_FAILURE_PATTERNS) {
     if (pattern.test(text)) reasons.push(`${label}: ${text.trim().split(/\r?\n/)[0]}`);
   }
+  for (const [pattern, label] of QUOTA_WAIT_PATTERNS) {
+    if (pattern.test(text)) reasons.push(`${label}: ${text.trim().split(/\r?\n/)[0]}`);
+  }
   const unavailable = reasons.length > 0;
   const quotaWait = QUOTA_WAIT_PATTERNS.some(([pattern]) => pattern.test(text));
   const kind = !unavailable ? 'ok' : (quotaWait ? 'quota_wait' : 'error');

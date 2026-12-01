@@ -325,3 +325,20 @@ test('formatReport: quota_wait 混在時に要約行とquota_wait一覧を出力
   assert.match(report, /採点対象: 1件（quota_wait 1件は分母から除外 \/ 全2件）/);
   assert.match(report, /quota_wait（枠の回復待ち・再実行対象）: A/);
 });
+
+test('quota_wait: usage limit（weekly/monthly以外）も quotaWait=true で未評価にする', () => {
+  const graded = evaluateDelegationOutput('A', "You've hit your usage limit.");
+  assert.equal(graded.pass, false);
+  assert.equal(graded.unavailable, true);
+  assert.equal(graded.quotaWait, true);
+  const summary = summarizeRows([graded]);
+  assert.equal(summary.total, 1);
+  assert.equal(summary.quotaWait, 1);
+  assert.equal(summary.scored, 0);
+});
+
+test('quota_wait: quota exceeded は終了コード 0 でも quotaWait=true で未評価にする', () => {
+  const graded = evaluateDelegationOutput('A', 'Error: quota exceeded for this project', { status: 0 });
+  assert.equal(graded.quotaWait, true);
+  assert.equal(graded.unavailable, true);
+});

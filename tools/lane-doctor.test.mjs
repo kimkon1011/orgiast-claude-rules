@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runProbe, laneDoctorQuick, laneDoctorProbe, atomicJson, notificationText, freshProbe, summarize, needsNativeCodexProbe, nativeWriteProbeArgs, nativeWriteProbeResult, directGeminiCliState, shouldSkipLiveProbe, COOLDOWN_REPROBE_INTERVAL_MS } from './lane-doctor.mjs';
+import { runProbe, laneDoctorQuick, laneDoctorProbe, atomicJson, notificationText, freshProbe, summarize, needsNativeCodexProbe, nativeWriteProbeArgs, nativeWriteProbeResult, directGeminiCliState , shouldSkipLiveProbe } from './lane-doctor.mjs';
 import { pendingRepairs } from './lib/lane-repair-state.mjs';
 import { restoreExpiredDisabledLanes } from './lib/lane-disabled.mjs';
 import { classifyTaskKind } from './lib/task-kind.mjs';
@@ -30,42 +30,6 @@ function fixture(t) {
 }
 const write = (h, f, s) => atomicJson(path.join(h, '.claude', f), s);
 const read = (h, f) => JSON.parse(fs.readFileSync(path.join(h, '.claude', f)));
-test('cooldown 中で probedAt が7時間前なら再 probe する', async t => {
-  const h = fixture(t), calls = [];
-  write(h, 'provider-cooldown.json', { glm: { until: now + 86400_000, reason: 'quota_wait' } });
-  write(h, 'lane-health.json', { lanes: { glm: { alive: false, reason: 'quota_wait', until: now + 86400_000, probedAt: new Date(now - 7 * 3600_000).toISOString() } } });
-  await laneDoctorProbe({ home: h, now, platform: 'linux', providers: ['glm'], probe: async p => { calls.push(p); return { code: 1, text: 'HTTP 429 quota exceeded' }; }, notify: async () => ({ delivered: 'test' }) });
-  assert.deepEqual(calls, ['glm']);
-});
-
-test('cooldown 中で probedAt が1時間前なら再 probe しない', async t => {
-  const h = fixture(t), calls = [];
-  write(h, 'provider-cooldown.json', { glm: { until: now + 86400_000, reason: 'quota_wait' } });
-  write(h, 'lane-health.json', { lanes: { glm: { alive: false, reason: 'quota_wait', until: now + 86400_000, probedAt: new Date(now - 3600_000).toISOString() } } });
-  await laneDoctorProbe({ home: h, now, platform: 'linux', providers: ['glm'], probe: async p => { calls.push(p); return { code: 0, text: 'PONG' }; }, notify: async () => ({ delivered: 'test' }) });
-  assert.deepEqual(calls, []);
-  assert.equal(COOLDOWN_REPROBE_INTERVAL_MS, 6 * 3600_000);
-});
-
-test('cooldown 中の再 probe 成功で cooldown を解除し alive にする', async t => {
-  const h = fixture(t);
-  write(h, 'provider-cooldown.json', { glm: { until: now + 86400_000, reason: 'quota_wait' }, groq: { until: now + 86400_000, reason: 'quota_wait' } });
-  write(h, 'lane-health.json', { lanes: { glm: { alive: false, reason: 'quota_wait', until: now + 86400_000, probedAt: new Date(now - 7 * 3600_000).toISOString() }, groq: { alive: false, reason: 'quota_wait', until: now + 86400_000, probedAt: new Date(now - 7 * 3600_000).toISOString() } } });
-  const result = await laneDoctorProbe({ home: h, now, platform: 'linux', providers: ['glm'], probe: async () => ({ code: 0, text: 'PONG' }), notify: async () => ({ delivered: 'test' }) });
-  assert.equal(result.lanes.glm.alive, true);
-  assert.equal(result.lanes.glm.probeReason, 'cooldown_cleared_by_reprobe');
-  assert.equal(read(h, 'provider-cooldown.json').glm, undefined);
-  assert.ok(read(h, 'provider-cooldown.json').groq);
-});
-
-test('force は新しい cooldown を無視し指定レーンだけを probe する', async t => {
-  const h = fixture(t), calls = [];
-  write(h, 'provider-cooldown.json', { glm: { until: now + 86400_000, reason: 'quota_wait' }, groq: { until: now + 86400_000, reason: 'quota_wait' } });
-  write(h, 'lane-health.json', { lanes: { glm: { alive: false, reason: 'quota_wait', until: now + 86400_000, probedAt: new Date(now - 3600_000).toISOString() }, groq: { alive: false, reason: 'quota_wait', until: now + 86400_000, probedAt: new Date(now - 3600_000).toISOString() } } });
-  await laneDoctorProbe({ home: h, now, platform: 'linux', providers: ['glm'], force: true, probe: async p => { calls.push(p); return { code: 0, text: 'PONG' }; }, notify: async () => ({ delivered: 'test' }) });
-  assert.deepEqual(calls, ['glm']);
-  assert.ok(read(h, 'provider-cooldown.json').groq);
-});
 test('native write probe forces implement routing while preserving its arguments', () => {
   const instruction = 'WRITE_OK.txt を作成し、内容を WRITE_OK にしてください。その後ファイルを読み返して確認してください。';
   const args = nativeWriteProbeArgs({ repo: 'test-repo', cwd: 'test-cwd', timeoutMs: 90_999, instruction });
@@ -190,7 +154,6 @@ for (const filename of ['provider-limit-history.jsonl', 'codex-limit-history.jso
   test(`active usage limit skips live probe; after until expires a successful probe survives two stale quick runs with older ${filename}`, async t => {
     const h = fixture(t), until = now + 86400000;
     fs.writeFileSync(path.join(h, '.claude', filename), JSON.stringify({ provider: 'codex', t: now - 1000, until, reason: 'usage_limit_no_fallback' }) + '\n');
-    write(h, 'lane-health.json', { lanes: { codex: { alive: false, reason: 'quota_wait', until, probedAt: new Date(now - 3600_000).toISOString() } } });
     const during = [];
     const skipped = await laneDoctorProbe({ platform: 'linux', home: h, now, providers: ['codex'], probe: async (p) => { during.push(p); return { code: 0, text: 'PONG' }; }, notify: async () => ({ delivered: 'test' }) });
     assert.deepEqual(during, []);
@@ -513,19 +476,17 @@ test('minified JS の長大な1行に含まれる unauthorized は oauth_consent
   assert.equal(result.lanes.codex.reason, 'probe_failed');
 });
 
-test('shouldSkipLiveProbe: 回数制限・課金中も最終実測から6時間で再測定する', () => {
+test('shouldSkipLiveProbe: 回数制限・課金中は until まで実測しない', () => {
   const now = 1_700_000_000_000;
-  const recent = new Date(now - 10 * 60 * 1000).toISOString();
-  const stale = new Date(now - 7 * 60 * 60 * 1000).toISOString();
-  assert.equal(shouldSkipLiveProbe({ reason: 'quota_wait', until: now + 1000, probedAt: recent }, now), true);
-  assert.equal(shouldSkipLiveProbe({ reason: 'daily_limit', until: now + 1000, probedAt: recent }, now), true);
-  assert.equal(shouldSkipLiveProbe({ reason: 'billing', until: now + 1000, probedAt: recent }, now), true);
-  assert.equal(shouldSkipLiveProbe({ reason: 'quota_wait', until: now + 1000, probedAt: stale }, now), false);
+  assert.equal(shouldSkipLiveProbe({ reason: 'quota_wait', until: now + 1000 }, now), true);
+  assert.equal(shouldSkipLiveProbe({ reason: 'daily_limit', until: now + 1000 }, now), true);
+  assert.equal(shouldSkipLiveProbe({ reason: 'billing', until: now + 1000 }, now), true);
+  assert.equal(shouldSkipLiveProbe({ reason: 'quota_wait', until: now }, now), false);
   assert.equal(shouldSkipLiveProbe({ reason: 'probe_ok' }, now), false);
   assert.equal(shouldSkipLiveProbe({ reason: 'disabled', until: now + 1000 }, now), true);
   assert.equal(shouldSkipLiveProbe({ reason: 'disabled:expired', until: now - 1 }, now), false);
-  assert.equal(shouldSkipLiveProbe({ reason: 'quota_wait', probedAt: recent }, now), true);
-  assert.equal(shouldSkipLiveProbe({ reason: 'quota_wait', probedAt: stale }, now), false);
+  assert.equal(shouldSkipLiveProbe({ reason: 'quota_wait', probedAt: new Date(now - 10 * 60 * 1000).toISOString() }, now), true);
+  assert.equal(shouldSkipLiveProbe({ reason: 'quota_wait', probedAt: new Date(now - 7 * 60 * 60 * 1000).toISOString() }, now), false);
 });
 
 test('期限切れの一時停止は probe 成功で戻り、失敗なら 6 時間延ばし、until 無しは残す', () => {

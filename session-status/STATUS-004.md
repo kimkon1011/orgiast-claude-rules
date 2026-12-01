@@ -1,4 +1,4 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 03:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 04:13 JST
 
 - claude auth: auth status タイムアウト
 - 案件数: 37
@@ -10,7 +10,7 @@
 - 004・codex-token-refresh・進行中・Codex のアクセストークンの期限は 2026-11-27 11:57 JST（auth.json の exp、発行は 11/17 11:57 JST）。11/27 04:07 に Windows で codex exec を実行すると rc=0（OK）だったが、Codex 0.169 は期限前には自分から更新しないため、last_refresh は 11・期限2026-11-27 12:30 JST（失効の確認）・次:11/27 12:00 JST 以降に `codex exec --skip-git-repo-check -s read-only "Reply with OK only"` を Windows で実行する（WSL でも1回）。rc=0 で、auth.json の last_refresh が 11/27 以降になっていれば完了。401 や refresh
 - 004・condition-retention-rule-cap-1202・完了・PR #3078 は CI 全5件成功・2026-12-01T16:40:47Z に auto-merge 済み（merge commit 78fe4259）・期限なし・次:なし
 - 004・doc-1arf6・金さん待ち・金さんの12/1 15:30の依頼はドキュメントURL（212coffee キャンドルWS企画書）だけで、何をしてほしいかが書かれていない。前回は週次上限で応答前に停止。ここは民泊用PC004で、カフェ案件の担当外（config上カフェは015「カフェ用015」／019）。・期限2026-12-05 12:00（12/12回の締切12/7の前に、催行判断・告知の手を打てる最後の余裕）・次:金さんの返事が「進捗確認と残作業を進めて」ならカフェ担当PCへ移して、フォーム回答数・発注・消防/保険・告知の実績確認から始める。12/12回の締切は12/7。
-- 004・fuwa-0146-1202・進行中・最終更新 12/02 02:22、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
+- 004・fuwa-0146-1202・停止・最終更新 12/02 02:22、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb236-handoff-1129・停止・最終更新 11/29 01:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・grobo-dispatch・停止・最終更新 11/27 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・kitami-1127・金さん待ち・嵐様・黒崎様宛の LINE 下書きを 04-drafts.md に作成済み（未送信）。送ってよいかと、インド滞在期間の食い違い（11/29〜12/4 と 11/27〜12/6）は金さんにしか決められない。再見積の画像2枚と REAX の返信（Yahoo）はまだ読めていない・期限2026-11-28 08:00 JST 以降に送信可（承認後）・次:11/28 00:29 JST に 000 の Beeper 中継が ETIMEDOUT（05-recheck.out.txt）。まず中継を復旧し、2トークの新着を照会する。金さんの承認が出たら、11/28 8:00 JST 以降に、2つのトークの新着を読み直してから 000 の Beeper で送る。並行して、000 の beeper-gateway を更
@@ -28,12 +28,12 @@
 - 004・STATUS・金さん待ち・物件別損益のスプレッドシート（6タブ）と価格・清掃費の変更案は完成。価格変更の承認が未回答（kim-inbox ki-20261126122609-f9dc）。あわせて、成果物への kim@orgiast.jp 編集権限の付与が3経路とも拒否され、3億円計画シート（1Qa5bPpvjgpm2lFPfeG08jVMem1FWk1QkbsCHSf5eS4o）も読・期限なし（打ち手13のシート上の期限は 2026-11-20 で経過済み）・次:「2（A＋B）」など承認が返ったら、設定シート B2（メルシアター上限価格 14,100→15,500）と Beds24 roomTypes 554789 の cleaningFee（5,000→12,000）を書き換え、pricing-decisions.json に決定・reviewBy を追記し、Beds24 と Airbnb の実表示で読み戻す。決め
 - 004・plan3oku-13-minpaku-1126・停止・最終更新 11/26 21:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・reply-drafts-1125・停止・最終更新 11/25 19:09、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
-- 004・rule-no-human-toil-1202・停止・Codex が 05:27 JST まで利用上限中で、代わりの安いAIは時間切れ。このPCの gh が未ログイン。このターンの直接実行の上限ゲートで Bash が止まった。ルール追記・テスト・ローカルのコミット（73c855ae）は完了、push は未実施。・期限なし（金さんの判断は不要。05:27 以降に自動で再開できる）・次:05:27 以降に、このPCの Claude Code へ claude -p で codex-task-3.md（push→PR→マージ→004 への配布→読み込み確認→他PCへの配布手順）を Codex 経由で実行させ、REPORT.md の 6 節に追記する。
+- 004・rule-no-human-toil-1202・完了・PR #3079 を main にマージ済み（315d0671、CI 全件 pass）。004 の CLAUDE.md 4行目・skills 3件・AGENTS.md・GEMINI.md に反映し、新しい claude -p での読み込み確認も合格（load-check.txt）。REPORT.md の 6節に結果を追記した。・期限なし・次:なし。他PCは SessionStart・毎時の onboarding-sync が main から自動で取り込む。
 - 004・shaho-print-004・停止・最終更新 11/28 13:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-1202・完了・最終更新 12/02 01:55、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tao-sagawa-1202・完了・料金・到着日の調査と、河原木さんへの返信文の作成が終わった（送信はグロボ側が判断する）・期限2026-12-04（金）出荷まで・次:グロボが REPORT.md の返信文を Beeper（!Rymw7inNTS9Zh9mgvtHL:beeper.local）から送る。お客様への返送方法（ヤマト→佐川）の案内を決める
-- 004・targetmedia-ohashi-1202・進行中・最終更新 12/02 01:57、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 004・targetmedia-ohashi-1202・停止・最終更新 12/02 01:57、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・targetmedia-ohashi-1202-b・完了・最終更新 12/02 02:03、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 004・targetmedia-ohashi-1202-c・完了・最終更新 12/02 02:05、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 004・targetmedia-ohashi-1202-pr・停止・最終更新 12/02 02:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

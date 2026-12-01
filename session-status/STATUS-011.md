@@ -1,14 +1,13 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-02 06:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-02 07:06 JST
 
 - claude auth: { "loggedIn": false, "authMethod": "none", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko\\.c
-- 案件数: 87
+- 案件数: 86
 
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
 - 011・3oku-9-17-1125-quota-test・停止・最終更新 11/25 09:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・assist-recruit-1127・金さん待ち・取消DMと再募集の投稿は済んだ。000の23:00判定スクリプトが古い内容のまま（011から000に届かず、hookがClaudeの直接実装を止めたため）・期限2026-11-27 23:00（一次判定）／11/29中に段取りを確定／12/2必着・次:000で deadline-2300.mjs・chase.mjs を新しい投稿 1575860109496553625／田中さんを除外／大阪事務所で捺印 に更新する。23:00に応募を判定する
 - 011・atsumaru-ishii-concept-1202・停止・最終更新 12/02 02:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・autostart-20261129-0608・完了・無人起動で選べる目的が残っていなかった。next-session 1番の X-0103 は 11/29 05:07 に別のセッションが判定済み（今は見送り。RESULT: C:/Users/kimko/gb-reports/x0103-cache-routing/RESULT.md）。2番の fallback_chain_timeout は Codex 復帰・期限なし・次:対話セッションで next-session.md の1番（X-0103）を消す。無人起動では1〜10番を選ばない
 - 011・autostart-20261129-1305・完了・毎時起動 13:05。next-session 残TODO を照合し、無人で着手できる目的が無かった（1番=PR #2995 着地済み・000待ち／2番 X-0103=05:07完了／handoff-audit 27件=検証済み台帳 config/handoff-audit-verified.json に全件登録／X-0101=kim承認＋WP認証情報待ち）・期限なし・次:継続キュー（archive/*.pending.md 13件）から無人で進められるものを次回起動で選ぶ
 - 011・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-auth-011-1130・停止・最終更新 11/30 21:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -29,7 +28,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/02 06:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/02 07:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

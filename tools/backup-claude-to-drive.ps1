@@ -642,7 +642,11 @@ try {
     'Network', 'Sessions', 'Sessions_Encrypted', 'GPUPersistentCache', 'GPUCache', 'Code Cache',
     'DawnGraphiteCache', 'DawnWebGPUCache', 'ShaderCache', 'GrShaderCache',
     # browser profile Session Storage dir (locked while Chrome running)
-    'Session Storage')
+    'Session Storage',
+    # scratch は一時作業データで復元不要、巨大化してロボコピーが長時間化・失敗する
+    'scratch',
+    # tmp は一時ファイルのみ、logs はローテーション済みの古いログ
+    'tmp')
   # fleet-mail removes its transient request file after each poll; copying it races with that removal.
   $excludeFiles = @('*.tmp', '*.lock', '*.tmp[0-9]*', '*.heartbeat', '.fleet-mail-poll.json',
     'LocalStorage', 'SessionStorage', 'SessionStorage-wal')
@@ -654,7 +658,7 @@ try {
     Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName '.git')) -or ($_.Name -in $repoContainerNames) } |
     ForEach-Object { $_.FullName })
   Write-Event ('plan repo-dirs-excluded count={0} names={1}' -f $repoDirsToSkip.Count, (($repoDirsToSkip | Split-Path -Leaf) -join ','))
-  $roboArgs = @($claudeDir, $stagingClaudeDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $excludeDirs + $repoDirsToSkip + @('/XF') + $excludeFiles
+  $roboArgs = @($claudeDir, $stagingClaudeDir, '/MIR', '/R:3', '/W:5', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $excludeDirs + $repoDirsToSkip + @('/XF') + $excludeFiles
   & robocopy @roboArgs
   $robocopyCode = $LASTEXITCODE
   if ($robocopyCode -ge 8) { throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)" }
@@ -663,7 +667,7 @@ try {
     # 実環境を確認し、設定・認証・skills/plugins は残して、再生成可能な実行履歴だけを除外する。
     $codexExcludeDirs = $excludeDirs + @('sessions', 'tmp', 'logs')
     $codexExcludeFiles = $excludeFiles + @('logs_*.sqlite*')
-    $codexRoboArgs = @($codexDir, $stagingCodexDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $codexExcludeDirs + @('/XF') + $codexExcludeFiles
+    $codexRoboArgs = @($codexDir, $stagingCodexDir, '/MIR', '/R:3', '/W:5', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $codexExcludeDirs + @('/XF') + $codexExcludeFiles
     & robocopy @codexRoboArgs
     $codexRobocopyCode = $LASTEXITCODE
     if ($codexRobocopyCode -ge 8) { throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)" }

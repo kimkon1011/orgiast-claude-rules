@@ -326,22 +326,17 @@ export function notificationText(item, home) {
 }
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-// 回数制限・課金切れ・クールダウン中は実APIへ probe しない（空いている枠をヘルスチェックが食い潰すのを防ぐ）。
-// until がある間は待つ。until が無いときも直近1時間は叩かず、期限到来後に1回だけ確認して自動復帰する。
+export const COOLDOWN_REPROBE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+// 回数制限・課金切れ・クールダウン中も、最後の実測から6時間経てば回復確認する。
 export function shouldSkipLiveProbe(state = {}, now = Date.now()) {
   const reason = String(state.reason || '');
   if (reason === 'missing_key' || reason === 'disabled') return true;
   if (!/^(?:billing|quota_wait|cooldown|demoted|daily_limit|lane_doctor_usage_limit)$/.test(reason)) return false;
-  const until = Number(state.until);
-  if (Number.isFinite(until) && until > now) return true;
-  if (Number.isFinite(until) && until <= now) return false;
   const last = Math.max(Date.parse(state.probedAt) || 0, Number(state.real24h?.lastQuotaAt) || 0, Number(state.real24h?.lastBillingAt) || 0);
-  // quota_wait は月次・週次リセットの可能性があり、1時間おきのprobeでは上限枠を無駄に消費する。
-  // until が分からないときは6時間に1回まで（§1.18.4: 安いAIレーンの疎通probe節約）。
-  const cooldownMs = reason === 'quota_wait' ? 6 * 60 * 60 * 1000 : 60 * 60 * 1000;
-  return Number.isFinite(last) && last > 0 && now - last < cooldownMs;
+  return Number.isFinite(last) && last > 0 && now - last < COOLDOWN_REPROBE_INTERVAL_MS;
 }
-export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, providers = [], probeRetries = 1 } = {}) {
+export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, providers = [], force = false, probeRetries = 1 } = {}) {
   const started = Date.now(), dir = path.join(home, '.claude');
   const health = laneDoctorQuick({ home, now, save: false, platform, spawnImpl });
   const previous = readJson(path.join(dir, 'lane-health.json'));
@@ -350,10 +345,16 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   const probeProviders = providers.length ? providers : [...PROVIDERS, ...OPTIONAL_PROVIDERS.filter(o => health.lanes[o])];
   const disabled = readDisabledEntries(home);
   const autoProbes = new Set(probeProviders.filter(p => isAutoDisabled(disabled[p])));
+  const initialCooldown = readJson(path.join(dir, 'provider-cooldown.json'));
+  const cooldownReprobes = new Set(probeProviders.filter(p => {
+    const state = health.lanes[p];
+    return initialCooldown[p] && /^(?:billing|quota_wait|cooldown|daily_limit|lane_doctor_usage_limit)$/.test(String(state?.reason || ''))
+      && !shouldSkipLiveProbe(state, now);
+  }));
   const results = await Promise.all(probeProviders.map(async p => {
     const state = health.lanes[p];
     const bypassDisabled = autoProbes.has(p) && state?.reason === 'disabled';
-    if (!state || (!bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
+    if (!state || (!force && !bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
     if (p === 'codex') {
       const wslDistros = platform === 'win32' ? await listWsl() : undefined;
       if (platform === 'win32' && (wslDistros === '' || wslDistros == null)) {
@@ -377,7 +378,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       const dry = await probe(p, { home, timeoutMs: Math.min(15000, probeBudget), dryRun: true });
       const dryOk = dry.code === 0;
       // 再利用は成功結果だけ。失敗を30分使い回すと直後に直ったレーンが停止のまま残る（2026-10-25 実測: 直接実行は PONG なのに probe_failed）。
-      if (!autoProbes.has(p) && dryOk && previous.lanes?.codex?.alive && previous.lanes.codex.viaChain !== true && freshProbe(previous.lanes.codex.probedAt, now)) return [p, { cached: previous.lanes.codex, wslDistros }];
+      if (!force && !autoProbes.has(p) && dryOk && previous.lanes?.codex?.alive && previous.lanes.codex.viaChain !== true && freshProbe(previous.lanes.codex.probedAt, now)) return [p, { cached: previous.lanes.codex, wslDistros }];
       const full = await probe(p, { home, timeoutMs: Math.max(1, probeBudget - (Date.now() - started)) });
       return [p, { ...full, ...(dryOk ? { authOk: true } : {}), wslDistros }];
     }
@@ -413,6 +414,10 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       health.lanes[p] = result.cached
         ? { ...result.cached, ...probeHistory(result.cached) }
         : { alive: true, reason: result.nativeRepair ? 'native_ok' : p === 'codex' ? 'auth_ok:probe_ok' : 'probe_ok', probedAt: stamp, viaChain: false, probeResult: 'alive', probeEvidence: 'exit 0', billingProbeStreak: 0, lastProbeOkAt: stamp, probeReason: result.nativeRepair ? 'native_ok' : p === 'codex' ? 'auth_ok:probe_ok' : 'probe_ok' };
+      if (!result.cached && cooldownReprobes.has(p)) {
+        health.lanes[p].reason = 'cooldown_cleared_by_reprobe';
+        health.lanes[p].probeReason = 'cooldown_cleared_by_reprobe';
+      }
       if (routing.demote?.[p] !== undefined) { delete routing.demote[p]; routingChanged = true; health.repairs.push({ provider: p, action: 'demote_removed', detail: '実測成功' }); }
       if (cooldown[p]) { delete cooldown[p]; cooldownChanged = true; health.repairs.push({ provider: p, action: 'cooldown_removed', detail: '実測成功' }); }
     } else {
@@ -444,6 +449,12 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       if (health.lanes[p].reason === 'probe_failed' && missingKeyPattern.test(text)) health.lanes[p].reason = 'missing_key';
       if (deferred && cooldown[p]?.until) health.lanes[p].until = cooldown[p].until;
       if (limited && !payment) { const daily = isDailyQuotaResponse(429, text); const until = daily ? nextUtcMidnight(new Date(now)) : providerResetUntil(text, now); cooldown[p] = { until, at: now, reason: daily ? 'daily_limit' : 'lane_doctor_usage_limit' }; cooldownChanged = true; health.lanes[p].until = until; }
+      if (cooldownReprobes.has(p) && cooldown[p]) {
+        const cooldownReason = initialCooldown[p]?.reason === 'billing' ? 'billing' : 'cooldown';
+        health.lanes[p].reason = cooldownReason;
+        health.lanes[p].probeReason = cooldownReason;
+        health.lanes[p].until = cooldown[p].until;
+      }
       if (autoProbes.has(p) && (payment || limited)) {
         if (limited && !deferred) health.lanes[p].reason = 'quota_wait';
         classifiedAutoProbes.add(p);
@@ -532,9 +543,12 @@ export function directGeminiCliState(gemini = {}, cliAvailable = true) {
 export async function main(args = process.argv.slice(2)) {
   const h = args.indexOf('--home'), home = h >= 0 ? args[h + 1] : laneHome();
   const p = args.indexOf('--provider'), providers = p >= 0 ? [args[p + 1]] : [];
+  const l = args.indexOf('--lane');
+  if (l >= 0) providers.push(...String(args[l + 1] || '').split(',').map(x => x.trim()).filter(Boolean));
   if (!home) throw new Error('--home requires a directory');
-if (p >= 0 && !isLane(args[p + 1])) throw new Error('--provider requires a known provider');
-  const result = args.includes('--probe') ? await laneDoctorProbe({ home, providers }) : laneDoctorQuick({ home, save: !args.includes('--read-only') });
+  if (p >= 0 && !isLane(args[p + 1])) throw new Error('--provider requires a known provider');
+  if (l >= 0 && (!args[l + 1] || providers.some(provider => !isLane(provider)))) throw new Error('--lane requires known comma-separated lanes');
+  const result = args.includes('--probe') ? await laneDoctorProbe({ home, providers: [...new Set(providers)], force: args.includes('--force') }) : laneDoctorQuick({ home, save: !args.includes('--read-only') });
   if (!args.includes('--probe') && !args.includes('--read-only')) await notifyLaneStops(result, { home });
   if (args.includes('--json')) console.log(JSON.stringify(result));
   else { console.log(summarize(result)); console.log(JSON.stringify(result)); }

@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-02 04:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-02 05:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 37
@@ -13,7 +13,7 @@
 - 014・codex-takeover-1125・停止・最終更新 12/01 16:29、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・D-115 reブース前金: STATUS・金さん待ち・期限切れ（2026-09-30）から57日超過。前金 ¥2,077,369 の支払い完了有無を確認する手段がなく、完了／延期／不要の判断は金さんが必要。・期限なし・次:金さんが「D-115 完了」「D-115 延期 <日付>」「D-115 不要」のいずれかを答える
 - 014・dispatch-1122-21・停止・最終更新 11/22 21:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・followup-ledger・停止・最終更新 12/02 04:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・followup-ledger・停止・最終更新 12/02 05:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gb230-e20-014-1128・停止・最終更新 11/28 16:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gb231-rpf-1128-sync・停止・最終更新 11/28 17:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gb236-handoff-1129・金さん待ち・項目2の「PIの修正3点」と添付ファイルが未確定。項目5は更新済み・期限2026-12-01・次:金さんの回答原文か PI の中身で3点を確定し、12/1 前に佐藤さんの了承を取る

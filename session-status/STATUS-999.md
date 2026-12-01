@@ -1,4 +1,4 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-01 14:11 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-01 15:11 JST
 
 - claude auth: auth status タイムアウト
 - 案件数: 27
@@ -9,7 +9,7 @@
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128 STATUS・完了・21枚FAX送信の分割提案書 SEND-PLAN-21.md を既存ログの実データのみに基づき作成済み。送信・印刷・テスト・ロックファイル操作は一切行っていない・期限なし・次:金さんの承認待ち。承認後、本番送信（印刷・PC-FAX・スクリプト実行）は別作業・別指示で行う
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/01 14:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/01 15:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・fuwa-1316-1201・完了・最終更新 12/01 14:00、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 999・gb230-rpf-1128・完了・audit実行・テンプレ配布・REPORT.md/DONE.txt作成まで完了。手順3の置換は依頼冒頭の指示により実施せず、対象4件を一覧報告のみ。・期限なし・次:opus固定4件（faxtest-web-1128, onegai-1128-999, roudou-fax-test-1128, roudou-fax-test-1128-cont）の置換要否は金さん判断待ち。置換する場合はFAX・送信系に触れないPCまたは明示指示のもとで実施。
 - 999・gb231-rpf-1128-sync・完了・GB-231 同期と読み戻しが済んだ・期限なし・次:なし

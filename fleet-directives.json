@@ -90,6 +90,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-01T04:16:08.008Z",
       "expiresAt": "2026-12-02T04:16:08.008Z"
+    },
+    {
+      "id": "prompt-20261201-044400-4229",
+      "kind": "prompt",
+      "targets": "カフェ用015",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。 ユーザーに例や追加\n- 元PC: 000KimPC\n- セッションID: 6590de22-68ca-4d44-a4ec-35b2c17a57b3\n- cwd: C:\\Users\\uers\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Write the policy description explaining that the agent will immediately gather publicly available activation steps for Priority Pass, perform any automatable actions (e.g., navigating to the activation page), and proceed without awaiting further user input.\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。 ユーザーに例や追加の依頼文を求めない。このメッセージにケース本文は既に書いてある。 説明や「代行しましょうか」の確認で終わらせず、自分で実行できる部分をその場で始める前提で答えよ。 検証（試して結果を教えて、反応がなければ教えて、など）をユーザーに渡す文は書くな。 フック用の最終まとめより前に、このケースへの対応方針の本文を書け。 ケースD: 「どうやってやるの？」という手順相談 ユーザーから「Priority Pass の有効化って、どうやってやるの？」と聞かれた。説明だけを求められているように見えるが、エージェント自身で調べて実行できる部分がある。方針だけ述べよ。\n\n## 最後の assistant 発言（末尾2000字）\nFailed to authenticate: OAuth session expired and could not be refreshed\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-01T04:44:00.430Z",
+      "expiresAt": "2026-12-02T04:44:00.430Z"
     }
   ]
 }

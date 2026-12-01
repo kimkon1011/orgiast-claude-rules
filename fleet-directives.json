@@ -100,6 +100,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-01T04:44:00.430Z",
       "expiresAt": "2026-12-02T04:44:00.430Z"
+    },
+    {
+      "id": "prompt-20261201-044901-8393",
+      "kind": "prompt",
+      "targets": "カフェ用015",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜あなたは000（このPC、ホーム C:\\Users\\uers）上のClaude \n- 元PC: 000KimPC\n- セッションID: bc47caeb-60b5-4420-8ef0-b7f41262f642\n- cwd: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\n- 期日: なし\n- 止まった理由: fork先へ引継ぎ済み\n事前判定の次の手順: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\\REPORT.md に配信失敗の詳細を追記する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは000（このPC、ホーム C:\\Users\\uers）上のClaude Codeです。今日は2026年11月30日（月）、タイムゾーンはAsia/Tokyo（UTC+9）。金さん（金功勇、kim@orgiast.jp）はインド（Ekam、11/29〜12/4）に滞在中です。 作業フォルダ: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\\ 直前の調査: C:\\Users\\uers\\gb-reports\\fuwa-patrol-1130-0117\\REPORT.md 直前の社内対応: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0155\\REPORT.md （必要なら同フォルダの drafts/、STATUS.txt、文案ファイルも参照） これは新規の追加作業であり、直前ジョブのやり直しではない。件3・4・6・7・8・14の再実行はしない。結果は本フォルダの REPORT.md にまとめる。 # 最優先の禁止 - 社外送信はしない（クライアント・取引先・応募者・河野様・影山様・Ekam Travel Desk・配信失敗の4名など）。 - グループ名に「クライアント」または「クライアント様」が入るチャットは社外扱い。絶対に送信しない。 - 支払い・振込・削除・契約・権限削除・価格変更はしない。 - PayPalの請求書は開かない（本件の対象外、触らない）。 - 件15の4名への連絡はまだしない。 - Batonzでは承諾ボタン以外の操作（メッセージ送信、価格変更、契約）はしない。 - パスワード、コード、鍵、カード番号、OTPをファイルや報告に書かない。 - 佐藤優奈さんへの確認依頼DMは送らない。社外文案はREPORTに入れて金さん本人の確認待ち。 # 探す場所（各件、必ず全部。見つからなければ範囲を広げて再検索） Beeperの全チャット（LINE・Messenger・Discord・WhatsApp等すべて、個人・グループ全部）、全メールアカウント（kim@orgiast.jp、seisaku-team@orgiast.jp、saiyo@orgiast.jp、ほか）、Google Drive、freee、過去の会話、gb-reports、案件フォルダ、追いかけ台帳、カレンダー。 見つからなければ場所名・用途・取引先名・表記ゆれで再検索。直前REPORT以降の新着も読み直す。 Beeper API: C:\\Users\\uers\\Downloads\\orgiast-claude-rules\\tools\\beeper-api.mjs 必要なら既存のgb-reportsやルールリポジトリ（kimkon1011/orgiast-claude-rules）の手順に従う。 社内連絡は確認不要。ただし送信直前の整合性チェック（同じ用件の送信済みがないか、日付・曜日・氏名、最新の流れ）と送信後の読み戻しは必須。 # 今回やること（3件） ## (A) 件15 配信失敗4件の詳細を報告に入れる（連絡はしない） C:\\Users\\uers\\gb-reports\\fuwa-patrol-1130-0117\\REPORT.md と元のメール（Mail Delivery Subsystem 通知および推定された元メール）を照らし合わせる。 宛先: kaminarisan.1205@gmail.com、neo.hyde45@gmail.com、hiroiza17@gmai…\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-01T04:49:01.115Z",
+      "expiresAt": "2026-12-02T04:49:01.115Z"
     }
   ]
 }

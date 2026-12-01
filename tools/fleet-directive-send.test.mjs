@@ -77,10 +77,12 @@ function fixture(t) {
 const sendArgs = ['--kind', 'status', '--why', '点検', '--push'];
 const ids = (bare, ref = 'main') => JSON.parse(git(bare, 'show', `${ref}:fleet-directives.json`)).directives.map(d => d.id);
 
-function publishOptions(f) {
+function publishOptions(f, beforePush) {
   f.published = [];
   return { hostname: 'TEST-PC', publishPr: args => {
     f.published.push(args);
+    beforePush?.(args);
+    git(args.cwd, 'push', 'origin', `HEAD:refs/heads/${args.branch}`);
     return { number: 1, url: 'https://github.com/x/y/pull/1', route: 'automerge' };
   } };
 }
@@ -111,10 +113,9 @@ test('指令は fleet-directives/<host>-<時刻> へ push し main を変更せ�
   assert.equal(published.title, `fleet: add directive ${d.id}`);
   for (const value of [d.id, d.kind, d.targets, d.why]) assert.ok(published.body.includes(value));
   assert.equal(d.pr, 'https://github.com/x/y/pull/1');
-  assert.equal(published.run('git', ['branch', '--show-current']), 'main');
+  assert.equal(published.run, undefined);
   const pushes = calls.filter(args => args[0] === 'push');
-  assert.deepEqual(pushes, [['push', 'origin', `HEAD:refs/heads/${d.branch}`]]);
-  assert.ok(pushes.every(args => args.slice(2).every(ref => !['main', ['HEAD', 'main'].join(':'), ['HEAD', 'refs/heads/main'].join(':')].includes(ref))));
+  assert.deepEqual(pushes, []);
   assert.equal(git(f.dedicated, 'symbolic-ref', '--short', 'HEAD'), 'main');
   assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
   assert.equal(git(f.dedicated, 'branch', '--list', d.branch), '');
@@ -181,15 +182,14 @@ test('push 直前の競合は一度だけ再試行し両方の指令を保持す
   const f = fixture(t);
   resolvePushRepo({ repo: f.execTree, home: f.home });
   let pushes = 0;
-  const injected = (command, args, options) => {
-    if (args[0] === 'push' && ++pushes === 1) {
+  const publish = publishOptions(f, () => {
+    if (++pushes === 1) {
       fs.writeFileSync(path.join(f.seed, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: [{ id: 'concurrent' }] }));
       git(f.seed, 'commit', '-am', 'concurrent directive');
       git(f.seed, 'push', 'origin', 'main');
     }
-    return checkedSpawn(command, args, options);
-  };
-  const d = main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, spawnSync: injected });
+  });
+  const d = main(sendArgs, { ...publish, repo: f.execTree, home: f.home, spawnSync: checkedSpawn });
   assert.equal(pushes, 1);
   assert.deepEqual(ids(f.bare, d.branch), [d.id]);
   assert.deepEqual(ids(f.bare), ['concurrent']);
@@ -235,7 +235,10 @@ for (const phase of ['add', 'commit', 'push', 'retry']) {
       }
       return checkedSpawn(command, args, options);
     };
-    assert.throws(() => main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, spawnSync: injected }), /fleet-directive-send: push failed: [^\n]+$/);
+    const publish = (phase === 'push' || phase === 'retry')
+      ? { publishPr: () => { pushes++; throw new Error(phase === 'retry' ? 'rejected (non-fast-forward)' : 'forced failure'); } }
+      : publishOptions(f);
+    assert.throws(() => main(sendArgs, { ...publish, repo: f.execTree, home: f.home, spawnSync: injected }), /fleet-directive-send: push failed: [^\n]+$/);
     assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
     assert.equal(git(f.dedicated, 'rev-parse', 'HEAD'), git(f.bare, 'rev-parse', 'main'));
     assert.equal(pushes, phase === 'retry' || phase === 'push' ? 1 : 0);
@@ -249,8 +252,11 @@ for (const phase of ['commit', 'push']) {
     git(f.seed, 'add', 'other');
     fs.writeFileSync(path.join(f.seed, 'other'), 'unstaged');
     const before = git(f.seed, 'status', '--porcelain');
+    const publish = phase === 'push'
+      ? { publishPr: () => { throw new Error('forced failure'); } }
+      : publishOptions(f);
     assert.throws(() => main(sendArgs, {
-      ...publishOptions(f), repo: f.seed, home: f.home,
+      ...publish, repo: f.seed, home: f.home,
       spawnSync: (command, args, options) => args.includes(phase)
         ? { status: 1, stderr: 'forced failure' } : checkedSpawn(command, args, options),
     }), /push failed/);
@@ -268,16 +274,15 @@ test('main の競合再試行でも両指令と無関係な作業を保持する
   fs.writeFileSync(path.join(f.execTree, 'other'), 'unstaged');
   const before = git(f.execTree, 'status', '--porcelain');
   let pushes = 0;
+  const publish = publishOptions(f, () => {
+    if (++pushes === 1) {
+      fs.writeFileSync(path.join(f.seed, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: [{ id: 'concurrent' }] }));
+      git(f.seed, 'commit', '-am', 'concurrent directive');
+      git(f.seed, 'push', 'origin', 'main');
+    }
+  });
   const d = main(sendArgs, {
-    ...publishOptions(f), repo: f.execTree, home: f.home,
-    spawnSync: (command, args, options) => {
-      if (args[0] === 'push' && ++pushes === 1) {
-        fs.writeFileSync(path.join(f.seed, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: [{ id: 'concurrent' }] }));
-        git(f.seed, 'commit', '-am', 'concurrent directive');
-        git(f.seed, 'push', 'origin', 'main');
-      }
-      return checkedSpawn(command, args, options);
-    },
+    ...publish, repo: f.execTree, home: f.home, spawnSync: checkedSpawn,
   });
   assert.equal(pushes, 1);
   assert.deepEqual(ids(f.bare, d.branch), [d.id]);
@@ -373,7 +378,10 @@ test('resolve 後に残った index.lock も fetch 前に rename して配信で
     hostname: 'TEST-PC',
     clearStaleLock,
     spawnSync: recordedSpawn,
-    publishPr: () => ({ number: 1, url: 'https://github.com/x/y/pull/1', route: 'automerge' }),
+    publishPr: args => {
+      git(args.cwd, 'push', 'origin', `HEAD:refs/heads/${args.branch}`);
+      return { number: 1, url: 'https://github.com/x/y/pull/1', route: 'automerge' };
+    },
   });
   const clearEvents = events.map((event, index) => event[0] === 'clearStaleLock' ? index : -1).filter(index => index >= 0);
   const fetchEvents = events.map((event, index) => event[0] === 'spawnSync' && event[1] === 'fetch' ? index : -1).filter(index => index >= 0);

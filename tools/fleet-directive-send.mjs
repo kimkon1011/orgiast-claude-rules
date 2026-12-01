@@ -198,11 +198,6 @@ export function main(argv = process.argv.slice(2), options = {}) {
       hasGitProcess: options.hasGitProcess,
     });
     const runGit = args => git(dir, args, spawnSync);
-    const run = (file, args, opts) => {
-      const r = spawnSync(file, args, { cwd: dir, encoding: 'utf8', windowsHide: true, shell: false, timeout: 120_000, ...opts });
-      if (r.error || r.status !== 0) throw new Error(String(r.stderr || r.error?.message || r.stdout || 'command failed').trim().split(/\r?\n/)[0]);
-      return String(r.stdout || '').trim();
-    };
     try {
       runGit(['fetch', 'origin', 'main']);
       runGit(['checkout', '-B', branch, 'origin/main']);
@@ -210,11 +205,10 @@ export function main(argv = process.argv.slice(2), options = {}) {
       runGit(['add', 'fleet-directives.json']);
       runGit(['-c', 'user.name=Fleet Directive', '-c', 'user.email=fleet-directive@localhost',
         'commit', '--only', '-m', title, '--', 'fleet-directives.json']);
-      runGit(['push', 'origin', `HEAD:refs/heads/${branch}`]);
       let published;
       try {
         published = publishPr({ cwd: dir, home, branch, base: 'main', title,
-          body: pruneOnly ? '期限切れ・処理済みの指令を整理します。' : `指令ID: ${directive.id}\n種類: ${kind}\n対象: ${targets}\n理由: ${why}`, run });
+          body: pruneOnly ? '期限切れ・処理済みの指令を整理します。' : `指令ID: ${directive.id}\n種類: ${kind}\n対象: ${targets}\n理由: ${why}` });
       } catch (error) {
         throw new Error(`protected-branch: PR 着地に失敗: ${error.message}`);
       }

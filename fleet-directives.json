@@ -119,6 +119,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-01T08:30:17.105Z",
       "expiresAt": "2026-12-02T08:30:17.105Z"
+    },
+    {
+      "id": "prompt-20261201-112052-1472",
+      "kind": "prompt",
+      "targets": "カフェ用015",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜FDL案件（ボートショーAR／HBA食券）の作業をこのセッションで再開する\n- 元PC: 008XPS8300\n- セッションID: 282a5e03-cb8e-430c-85bb-b4ed213badb4\n- cwd: C:\\Users\\user\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: gmail-search.mjsを実行してseisaku-team@の特定下書きの送信状況および石川様からの新着メールの有無を実測・確認する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nFDLの続きここで\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 3, 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-01T11:20:52.132Z",
+      "expiresAt": "2026-12-02T11:20:52.132Z"
     }
   ]
 }

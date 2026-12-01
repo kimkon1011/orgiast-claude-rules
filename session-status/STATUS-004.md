@@ -1,4 +1,4 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 06:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 07:13 JST
 
 - claude auth: auth status タイムアウト
 - 案件数: 38
@@ -28,7 +28,7 @@
 - 004・STATUS・金さん待ち・物件別損益のスプレッドシート（6タブ）と価格・清掃費の変更案は完成。価格変更の承認が未回答（kim-inbox ki-20261126122609-f9dc）。あわせて、成果物への kim@orgiast.jp 編集権限の付与が3経路とも拒否され、3億円計画シート（1Qa5bPpvjgpm2lFPfeG08jVMem1FWk1QkbsCHSf5eS4o）も読・期限なし（打ち手13のシート上の期限は 2026-11-20 で経過済み）・次:「2（A＋B）」など承認が返ったら、設定シート B2（メルシアター上限価格 14,100→15,500）と Beds24 roomTypes 554789 の cleaningFee（5,000→12,000）を書き換え、pricing-decisions.json に決定・reviewBy を追記し、Beds24 と Airbnb の実表示で読み戻す。決め
 - 004・plan3oku-13-minpaku-1126・停止・最終更新 11/26 21:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・reply-drafts-1125・停止・最終更新 11/25 19:09、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
-- 004・rescue-triage-20261202・進行中・最終更新 12/02 06:14、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
+- 004・rescue-triage-20261202・完了・最終更新 12/02 06:16、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・rule-no-human-toil-1202・完了・PR #3079 を main にマージ済み（315d0671、CI 全件 pass）。004 の CLAUDE.md 4行目・skills 3件・AGENTS.md・GEMINI.md に反映し、新しい claude -p での読み込み確認も合格（load-check.txt）。REPORT.md の 6節に結果を追記した。・期限なし・次:なし。他PCは SessionStart・毎時の onboarding-sync が main から自動で取り込む。
 - 004・shaho-print-004・停止・最終更新 11/28 13:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-1202・完了・最終更新 12/02 01:55、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし

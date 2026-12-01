@@ -33,6 +33,7 @@ description: 「完了しました」「やったよ」「手渡し」「引き�
 - `次に kim がすること:` は人が一度だけ実行できる具体的手順。前の応答・項目ラベルを参照させず、必要なURL・アカウント・入力値・正確なボタン名、成功／失敗の見え方を同じ段落に揃える。操作が残らなければ「なし」。
 - 手渡し前に自動経路を実行し、失敗理由・出力・代替を記録する。2操作以上は [desktop-launcher](../../playbooks/desktop-launcher.md) で1個に畳む。理解・同意は省略しない。
 - `この後の自動進行:` と `このセッション:` も末尾に明記する。予定を実施済みにしない。
+- 出す前の点検（2026-12-02 金さん）: □ 人の手間（確かめて・教えて・送って・探して）が残っていないか。残っていれば自分で片付けてから出す。
 
 詳細は gate-remedies.md の `next-action-gate`、各handoff節、`manual-request-fullsteps-gate`。PRは `gh-handoff-gate`・`merge-handoff-gate`、通知は `message-locator-gate`、再発防止は `handoff-regret-gate`。
 

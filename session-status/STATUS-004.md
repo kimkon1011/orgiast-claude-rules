@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-01 16:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-01 17:13 JST
 
-- claude auth: {"at":"2026-12-01T07:13:16.007Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-01T08:13:13.657Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 24
 
 - 004・beds24-rooms-1201・停止・最終更新 12/01 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

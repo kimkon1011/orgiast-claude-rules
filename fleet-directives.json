@@ -110,6 +110,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-01T04:49:01.115Z",
       "expiresAt": "2026-12-02T04:49:01.115Z"
+    },
+    {
+      "id": "prompt-20261201-045204-9538",
+      "kind": "prompt",
+      "targets": "カフェ用015",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜YouTube第1弾 video01 の第4版（BGMなど過去の修正指示を全部反\n- 元PC: 000KimPC\n- セッションID: 9dfe9906-a8bc-4332-babb-37069eab2321\n- cwd: C:\\Users\\uers\\Downloads\\CLAUDE.md配布\\output\\aeo-survey\\video01\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 既存の説明・結果・検証ファイルを確認し、必要に応じて作業を再開する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-01T04:52:04.126Z",
+      "expiresAt": "2026-12-02T04:52:04.126Z"
     }
   ]
 }

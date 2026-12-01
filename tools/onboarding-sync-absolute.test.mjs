@@ -40,6 +40,8 @@ assert.match(rules, /再送分も含めて通算2回まで/);
   assert.match(rules, /verification_code/);
   assert.match(rules, /両経路が尽きた後の最終手段/);
   assert.match(rules, /当該タスク内でのみ一時的に使い/);
+  assert.match(rules, /条件保持ルール/);
+  assert.match(rules, /条件を満たさない選択肢は提示しない/);
   for (const heading of Object.values(TEMA_RULE_HEADINGS)) assert.ok(rules.includes(heading), `${heading} が絶対ルールの抽出結果に含まれる`);
   assert.ok(rules.includes(CARD_NOTICE), `${CARD_NOTICE} が絶対ルールの抽出結果に含まれる`);
   const mirrored = fs.readFileSync(new URL('../rules/absolute-rules.md', import.meta.url), 'utf8');

@@ -9,6 +9,9 @@ import { attemptPath } from './lahaina-standing-policy.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { assertNoHandback } from './lib/handback-guard.mjs';
+import { saveTemaRecord } from './lib/tema-record-store.mjs';
+import { parseTemaRecord } from './lib/tema-check.mjs';
 
 export const PROJECT_DIR = join(process.env.ORGIAST_HOME || homedir(), '.claude', 'lahaina-daily-post');
 export const CALENDAR_PATH = join(PROJECT_DIR, 'calendar.json');
@@ -42,7 +45,25 @@ export function retryUuid(date) {
 
 
 
-export function invokeSender({ text, date, dryRun }) {
+export const DAILY_PHOTO_TEMA = `[TEMA-CHECK]
+候補: 現地スタッフ撮影 / AI過去写真選定 / 外注撮影
+選択: 現地スタッフ撮影（当日の現物写真が必要）
+紙理由: 紙なし
+手順数: 1
+読む量: 5行
+追加連絡: なし
+前提: 所在=現地勤務スタッフLINEグループ / 期限=当日12時 / 順番=standing-approval.json常設承認
+AI代行: 明るさ調整と投稿文作成
+[/TEMA-CHECK]`;
+
+// 別プロセスの line-group-send が本文ハッシュで見つけられるよう、検証済みの固定記録を保存する。本文は変えない。
+export function registerDailyTema(text, { home = process.env.ORGIAST_HOME || homedir() } = {}) {
+  assertNoHandback(text, { temaRecord: DAILY_PHOTO_TEMA, home, channel: 'line', source: 'lahaina-daily-photo', dryRun: true });
+  return saveTemaRecord(text, parseTemaRecord(DAILY_PHOTO_TEMA), { home, channel: 'line' });
+}
+
+export function invokeSender({ text, date, dryRun, home = process.env.ORGIAST_HOME || homedir() }) {
+  registerDailyTema(text, { home });
   const tempPath = join(tmpdir(), `lahaina-daily-${process.pid}-${Date.now()}.txt`);
   writeFileSync(tempPath, text, 'utf8');
   try {

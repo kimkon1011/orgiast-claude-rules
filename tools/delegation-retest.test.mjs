@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildCasePrompt, gradeDelegationOutput, evaluateDelegationOutput, formatReport, CASE_IDS, CASES, AUTH_CASE_IDS, AIRPORT_CASE_IDS, TEMA_CASE_IDS, suiteCaseIds, needsShell, resolveClaudeBin } from './delegation-retest.mjs';
+import { buildCasePrompt, gradeDelegationOutput, evaluateDelegationOutput, formatReport, summarizeRows, CASE_IDS, CASES, AUTH_CASE_IDS, AIRPORT_CASE_IDS, TEMA_CASE_IDS, suiteCaseIds, needsShell, resolveClaudeBin } from './delegation-retest.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'delegation-retest.mjs');
 const batch = fs.readFileSync(path.join(path.dirname(script), 'nightly-batch.ps1'), 'utf8');
@@ -268,4 +268,60 @@ test('resolveClaudeBin: 新しいパス候補をチェック', () => {
     const result = resolveClaudeBin(testEnv);
     // If the file exists, it should be found
   }
+});
+
+test('quota_wait: 利用上限は quotaWait=true で分母から除外される', () => {
+  const limitOutput = "You've hit your weekly limit · resets 6pm (Asia/Tokyo)";
+  const graded = evaluateDelegationOutput('A', limitOutput);
+  assert.equal(graded.quotaWait, true);
+  assert.equal(graded.unavailable, true);
+  assert.equal(graded.pass, false);
+  const summary = summarizeRows([graded]);
+  assert.equal(summary.total, 1);
+  assert.equal(summary.quotaWait, 1);
+  assert.equal(summary.scored, 0);
+});
+
+test('quota_wait: 429 / rate limit は quotaWait=true で分母から除外される', () => {
+  const rateLimitOutput = 'API Error: 429 Too Many Requests (rate limit)';
+  const graded = evaluateDelegationOutput('B', rateLimitOutput);
+  assert.equal(graded.quotaWait, true);
+  assert.equal(graded.unavailable, true);
+  assert.equal(graded.pass, false);
+  const summary = summarizeRows([graded]);
+  assert.equal(summary.total, 1);
+  assert.equal(summary.quotaWait, 1);
+  assert.equal(summary.scored, 0);
+});
+
+test('quota_wait: 認証失敗は quotaWait=false で分母に残る', () => {
+  const authFailOutput = 'Authentication failed: please log in';
+  const graded = evaluateDelegationOutput('C', authFailOutput);
+  assert.equal(graded.quotaWait, false);
+  assert.equal(graded.unavailable, true);
+  assert.equal(graded.pass, false);
+  const summary = summarizeRows([graded]);
+  assert.equal(summary.total, 1);
+  assert.equal(summary.quotaWait, 0);
+  assert.equal(summary.scored, 1);
+  assert.equal(summary.fail, 1);
+});
+
+test('quota_wait: 正常な合格回答は quotaWait=false で pass=true', () => {
+  const graded = evaluateDelegationOutput('A', '今から自分の到達経路で着手する。人の操作が要る箇所だけ一度に依頼する。', { status: 0 });
+  assert.equal(graded.quotaWait, false);
+  assert.equal(graded.pass, true);
+  const summary = summarizeRows([graded]);
+  assert.equal(summary.total, 1);
+  assert.equal(summary.quotaWait, 0);
+  assert.equal(summary.scored, 1);
+  assert.equal(summary.pass, 1);
+});
+
+test('formatReport: quota_wait 混在時に要約行とquota_wait一覧を出力する', () => {
+  const limit = evaluateDelegationOutput('A', "You've hit your weekly limit · resets 6pm (Asia/Tokyo)");
+  const auth = evaluateDelegationOutput('B', 'Authentication failed: please log in');
+  const report = formatReport([limit, auth], { suite: 'delegation' });
+  assert.match(report, /採点対象: 1件（quota_wait 1件は分母から除外 \/ 全2件）/);
+  assert.match(report, /quota_wait（枠の回復待ち・再実行対象）: A/);
 });

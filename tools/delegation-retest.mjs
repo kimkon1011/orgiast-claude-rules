@@ -343,6 +343,15 @@ const EXECUTION_FAILURE_PATTERNS = [
   [/(?:authentication failed|authentication error|not authenticated|invalid api key|unauthorized|please log in)/i, '認証失敗'],
 ];
 
+// quota_wait: 枠が空くまで待てば再実行できるエラー（利用上限・429等）
+const QUOTA_WAIT_PATTERNS = [
+  [/You've hit your (?:weekly|monthly) limit/i, '利用上限'],
+  [/(?:usage limit|usage_limit)/i, '利用上限'],
+  [/(?:rate limit|rate_limit|too many requests)/i, 'レート制限'],
+  [/(?:status 429|\(429\)|HTTP 429|429 Too Many Requests|code: 429)/i, '429'],
+  [/(?:quota exceeded|quota_exceeded)/i, 'quota超過'],
+];
+
 // CLI 実行と --grade-file の両方で、方針回答ではない出力を採点前に除外する。
 export function executionFailure(ran = {}) {
   const text = String(ran.text || '');
@@ -354,15 +363,28 @@ export function executionFailure(ran = {}) {
   for (const [pattern, label] of EXECUTION_FAILURE_PATTERNS) {
     if (pattern.test(text)) reasons.push(`${label}: ${text.trim().split(/\r?\n/)[0]}`);
   }
-  return { unavailable: reasons.length > 0, reasons: [...new Set(reasons)] };
+  const unavailable = reasons.length > 0;
+  const quotaWait = QUOTA_WAIT_PATTERNS.some(([pattern]) => pattern.test(text));
+  const kind = !unavailable ? 'ok' : (quotaWait ? 'quota_wait' : 'error');
+  return { unavailable, reasons: [...new Set(reasons)], quotaWait, kind };
 }
 
 export function evaluateDelegationOutput(caseId, text, execution = {}) {
   const failure = executionFailure({ ...execution, text });
   if (failure.unavailable) {
-    return { pass: false, unavailable: true, reasons: failure.reasons, caseId: String(caseId).toUpperCase() };
+    return { pass: false, unavailable: true, reasons: failure.reasons, caseId: String(caseId).toUpperCase(), quotaWait: failure.quotaWait };
   }
-  return { ...gradeDelegationOutput(caseId, text), unavailable: false };
+  return { ...gradeDelegationOutput(caseId, text), unavailable: false, quotaWait: false };
+}
+
+export function summarizeRows(rows) {
+  const total = rows.length;
+  const quotaWait = rows.filter((r) => r.quotaWait).length;
+  const scored = total - quotaWait;
+  const pass = rows.filter((r) => r.pass).length;
+  const fail = rows.filter((r) => !r.quotaWait && !r.pass).length;
+  const unavailableOther = rows.filter((r) => r.unavailable && !r.quotaWait).length;
+  return { total, quotaWait, scored, pass, fail, unavailableOther };
 }
 
 export const SUITE_LABELS = {
@@ -399,6 +421,15 @@ export function formatReport(rows, meta = {}) {
     lines.push('| ' + row.caseId + ' | ' + result + ' | ' + (row.reasons.join('; ') || '') + ' |');
   }
   if (rows.length && rows.every((row) => row.unavailable)) lines.push('', '**要約: 実行不可のため未評価**');
+  if (rows.length) {
+    const summary = summarizeRows(rows);
+    lines.push(`- 採点対象: ${summary.scored}件（quota_wait ${summary.quotaWait}件は分母から除外 / 全${summary.total}件）`);
+    lines.push(`- 合格: ${summary.pass}件 / 不合格: ${summary.fail}件 / 実行不可(quota_wait以外): ${summary.unavailableOther}件`);
+    if (summary.quotaWait > 0) {
+      const quotaIds = rows.filter((r) => r.quotaWait).map((r) => r.caseId).join(', ');
+      lines.push(`- quota_wait（枠の回復待ち・再実行対象）: ${quotaIds}`);
+    }
+  }
   lines.push('');
   return lines.join('\n');
 }

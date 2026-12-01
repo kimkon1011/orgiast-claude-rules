@@ -100,6 +100,21 @@ function fixture() {
   const old = new Date(Date.now() - 3 * day); fs.utimesSync(path.join(repo, 'file.txt'), old, old);
   return { repo, g, candidate: detectUncommitted([inspectRepo(repo)])[0] };
 }
+test('実git: 入れ子worktreeを未コミット変更から除外する', () => {
+  const base = temp(), repo = path.join(base, 'repo');
+  command('git', ['init', '-b', 'main', repo]);
+  const g = (...a) => command('git', ['-C', repo, ...a]).trim();
+  g('config', 'user.name', 'Sweeper Test'); g('config', 'user.email', 'sweeper-test@example.invalid');
+  fs.writeFileSync(path.join(repo, 'file.txt'), 'initial\n'); g('add', '-A'); g('commit', '-m', '初期化');
+  const nested = path.join(repo, 'wt', 'x');
+  g('worktree', 'add', '-b', 'nested-test', nested);
+  let inspected = inspectRepo(repo);
+  assert.equal(inspected.changes.length, 0); assert.deepEqual(inspected.skippedNested, ['wt/x/']);
+  fs.writeFileSync(path.join(repo, 'note.txt'), 'untracked\n');
+  inspected = inspectRepo(repo);
+  assert.equal(inspected.changes.filter(c => c.name.startsWith('wt/')).length, 0);
+  assert.deepEqual(inspected.skippedNested, ['wt/x/']); assert.ok(inspected.changes.some(c => c.name === 'note.txt'));
+});
 test('実git: 専用ブランチに1コミット・main不変・force/merge/deleteなし', async () => {
   const { repo, g, candidate } = fixture(), before = g('rev-parse', 'main'), commands = [], log = [];
   const run = (exe, args, opts) => { commands.push([exe, ...args]); if (exe === 'gh') return args[1] === 'list' ? '[]' : 'https://github.com/test/test/pull/1'; return command(exe, args, opts); };

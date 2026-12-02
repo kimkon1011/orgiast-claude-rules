@@ -10,7 +10,24 @@ import {
   discrepancyReportLines,
   buildReconcileRow,
   reconcileSalesAppWithLedger,
+  readSyncCatalog,
 } from "./sales-app-read.mjs";
+
+test("同期照合は全担当の顧客・dealをページングしGETのみ", async () => {
+  const calls = [];
+  const catalog = await readSyncCatalog({ url: "https://test.supabase.co", key: "test" }, {
+    fetchImpl: async (url, options) => {
+      assert.equal(options.method, "GET");
+      const u = new URL(url); calls.push(u);
+      const offset = Number(u.searchParams.get("offset"));
+      return Response.json(Array.from({ length: offset === 0 ? 500 : 1 }, (_, i) => ({ id: String(offset + i) })));
+    },
+  });
+  assert.equal(catalog.customers.length, 501);
+  assert.equal(catalog.deals.length, 501);
+  assert.equal(calls.length, 4);
+  assert.ok(calls.every(u => !u.searchParams.has("sales_owner")));
+});
 
 const NOW = new Date("2026-11-30T06:30:00+09:00");
 

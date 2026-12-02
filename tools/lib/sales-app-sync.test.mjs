@@ -11,6 +11,52 @@ import {
   undoSync,
 } from "./sales-app-sync.mjs";
 
+test("台帳外toApp: 確定のみ・会社名重複防止・既存customer/product_type再利用", () => {
+  const outsideCases = [
+    { company: "株式会社既存顧客", category: "確定", caseTitle: "相談" },
+    { company: "別担当社", category: "確定" },
+    { company: "新規社", category: "確定" },
+    { company: "株式会社新規社", category: "確定" },
+    { company: "送信のみ", category: "営業中（返事なし）" },
+    { company: "仕入先", category: "仕入先の疑い" },
+    { company: "終了社", category: "確定", state: "失注" },
+  ];
+  const opts = { outsideCases, customerById: new Map([
+    ["c1", { company_name: "既存顧客株式会社" }], ["c2", { company_name: "別担当社" }],
+  ]), allDeals: [
+    { customer_id: "c1", deal_code: "OLD", archived_at: "2026-01-01", product_type: "レンタル" },
+    { customer_id: "c2", deal_code: "OTHER", sales_owner: "別担当", archived_at: null },
+  ] };
+  const plan = generateSyncPlan({}, [], null, opts);
+  assert.equal(plan.toApp.length, 2);
+  assert.equal(plan.toApp[0].customerId, "c1");
+  assert.equal(plan.toApp[0].productType, "レンタル");
+  assert.equal(plan.toApp[0].appStatus, "進行中", "区分の確定を受注と混同しない");
+  assert.deepEqual(plan.toApp[1].newCustomer, { company_name: "新規社" });
+  assert.equal(plan.toApp[1].code, generateSyncPlan({}, [], null, opts).toApp[1].code);
+  assert.ok(plan.skipped.some(x => x.company === "別担当社" && x.reasons.includes("b")));
+});
+
+test("台帳外toApp: 台帳から同会社を追加予定なら重ねない", () => {
+  const plan = generateSyncPlan({ rows: [{ code: "C001", discrepancy: "営業アプリ未登録", matchMethod: "一致なし" }] },
+    [{ code: "C001", client: "重複社", name: "案件", state: "提案中" }], null,
+    { outsideCases: [{ company: "株式会社重複社", category: "確定" }] });
+  assert.equal(plan.toApp.length, 1);
+});
+
+test("台帳外apply: 計画後に同会社のdealができていたらPOSTしない", async () => {
+  const plan = generateSyncPlan({}, [], null, { outsideCases: [{ company: "株式会社同社", category: "確定" }] });
+  const result = await applySyncPlan(plan, { url: "https://test.supabase.co", key: "test" }, {
+    undoDir: "/tmp",
+    fetchImpl: async (url, init) => {
+      assert.equal(init.method, "GET");
+      return Response.json(url.includes("/customers") ? [{ id: "c1", company_name: "同社株式会社" }] : [{ id: "d1", customer_id: "c1", archived_at: null }]);
+    },
+  });
+  assert.equal(result.applied, 0);
+  assert.equal(result.skipped, 1);
+});
+
 // ─────────── ledgerStateToAppStatus ───────────
 
 test("ledgerStateToAppStatus: 確定は受注", () => {

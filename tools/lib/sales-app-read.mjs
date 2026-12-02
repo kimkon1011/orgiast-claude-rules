@@ -337,6 +337,7 @@ export async function supabaseSelect(
     filters = [],
     order,
     limit,
+    offset,
     fetchImpl = globalThis.fetch,
   } = {},
 ) {
@@ -346,6 +347,7 @@ export async function supabaseSelect(
   for (const f of filters) params.append(f[0], f[1]);
   if (order) params.set("order", order);
   if (limit != null) params.set("limit", String(limit));
+  if (offset != null) params.set("offset", String(offset));
   const url = `${config.url}/rest/v1/${table}?${params}`;
   const res = await readFetch(url, {
     headers: {
@@ -359,6 +361,24 @@ export async function supabaseSelect(
     throw new Error(`Supabase ${table} ${res.status}: ${body.slice(0, 200)}`);
   }
   return res.json();
+}
+
+/** 同期の重複防止は担当者に限定せず、全customers/dealsをページングして照合する。 */
+export async function readSyncCatalog(config, opts = {}) {
+  const readAll = async (table, select) => {
+    const rows = [];
+    for (;;) {
+      const page = await supabaseSelect(config, table, { ...opts, select, order: "id.asc", limit: 500, offset: rows.length });
+      if (!Array.isArray(page)) throw new Error(`Supabase ${table}: 配列ではない応答`);
+      rows.push(...page);
+      if (page.length < 500) return rows;
+    }
+  };
+  const [customers, deals] = await Promise.all([
+    readAll("customers", "id,company_name"),
+    readAll("deals", "id,customer_id,deal_code,deal_title,status,archived_at,sales_owner,product_type"),
+  ]);
+  return { customers, deals };
 }
 
 function chunk(arr, size) {

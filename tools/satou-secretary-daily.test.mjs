@@ -30,13 +30,55 @@ import {
   completeReportSentence,
   finalizeReportLine,
   reportSenderLabel,
-  run,
+  run as runDaily,
   deliveryFailureNoticeText,
   notifyDeliveryFailure,
   previousBusinessJstDayRange,
   isBotSender,
 } from "./satou-secretary-daily.mjs";
 import { register, TASK_NAME, TASK_RETRY_NAME } from "./satou-secretary-daily-register.mjs";
+const emptyInventory = async () => ({ candidates: [], confirmed: [], errors: [] });
+// 既存の日報・送信テストでは棚卸しを独立したfixtureにする（実Gmail/LLM禁止）。
+const run = options => runDaily({ ...options, deps: { refreshDailyInventory: emptyInventory, ...options?.deps } });
+
+test("担当件数: 同会社を台帳・アプリ・台帳外を通して1件、営業と仕入先は除外", () => {
+  const got = aggregateActiveCases([
+    { code: "A", client: "株式会社重複", state: "確定" },
+    { code: "B", client: "重複株式会社", state: "提案中" },
+  ], { appOnlyDeals: [{ company: "アプリ社", status: "長期フォロー", dealId: "app" }], outsideCases: [
+    { company: "重複", category: "確定" }, { company: "アプリ社", category: "確定" },
+    { company: "メール社", category: "確定" }, { company: "株式会社メール社", category: "確定" },
+    { company: "営業社", category: "営業中（返事なし）" }, { company: "仕入先", category: "仕入先の疑い" },
+  ] });
+  assert.deepEqual([got.total, got.confirmed, got.adjustingWithoutFollow, got.followCount], [3, 1, 1, 1]);
+  assert.deepEqual([got.ledgerCount, got.appOnlyCount, got.outsideCount], [1, 1, 1]);
+});
+
+test("日報dry-run: 棚卸し→件数→toAppを連結し、シートとSupabaseを書かず送信しない", async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "satou-daily-inventory-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const p = await runDaily({ now: new Date("2026-12-03"), dryRun: true, deps: {
+    home, getSheetsToken: async () => "test", searchGmail: async () => ({ messages: [] }),
+    fetchImpl: async (url, options = {}) => { assert.ok(!options.method || options.method === "GET"); return Response.json({ values: [["クライアント名", "コード", "状態"]] }); },
+    readMail: async () => ({ messages: [], unanswered: [], departmentStoreJudgment: [], departmentStoreCustomers: [], aimitsu: [] }),
+    readCalendar: async () => [], readTldv: async () => ({ items: [], note: "" }), askLlm: async () => "なし",
+    reconcileSalesApp: async () => ({ ok: true, config: { url: "https://test.supabase.co", key: "test" }, rows: [], appOnlyDeals: [] }),
+    readSyncCatalog: async () => ({ customers: [], deals: [] }),
+    refreshDailyInventory: async deps => {
+      assert.deepEqual(await deps.readLedger(), [["顧客"]]);
+      return { candidates: [], confirmed: [{ company: "メール社", category: "確定", caseTitle: "相談" }], errors: [], budgetNote: "棚卸しLLM判定は1日$0.5の費用枠に達したため保留" };
+    },
+    sendDiscordDm: async () => assert.fail("dry-runで送らない"),
+  } });
+  assert.match(p.report.text, /計1件（確定0／提案・調整中1／長期フォロー0）※台帳0＋アプリのみ0＋メール等1/);
+  assert.match(p.report.text, /台帳外の確定案件 1件/);
+  assert.match(p.report.text, /1日\$0.5/);
+  assert.match(p.report.text, /同期: アプリへ追加 1件/);
+  assert.equal(p.salesApp.syncPlan.toApp.length, 1);
+  assert.equal(p.tables.自動_台帳外案件[1].at(-1), "確定");
+  assert.equal(p.write.mode, "dry-run");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, ".claude/satou-secretary/sync-plan-2026-12-03.json"))).toApp.length, 1);
+});
 const now = new Date("2026-11-09T06:30:00+09:00"),
   h = [
     "案件名",
@@ -939,7 +981,7 @@ test("buildDailyReport: 担当案件行に内訳を含む", async () => {
     actions: [],
     salesApp: { appOnlyDeals: [], rows: [] },
   }, { askLlm: async () => "なし" });
-  assert.match(report.text, /■担当案件：計\d+件（確定\d+件／提案・調整中\d+件／長期フォロー\d+件）※台帳\d+件＋営業アプリのみ\d+件/);
+  assert.match(report.text, /■担当案件：計\d+件（確定\d+／提案・調整中\d+／長期フォロー\d+）※台帳\d+＋アプリのみ\d+＋メール等\d+/);
 });
 
 // ─────────── 同期計画の日報行 ───────────

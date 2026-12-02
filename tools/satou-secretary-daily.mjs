@@ -18,8 +18,10 @@ import {
   defaultDryRunSalesLinkPath,
   normalizeCompanyName,
   MASTER_PIPELINE,
+  readSyncCatalog,
 } from "./lib/sales-app-read.mjs";
 import { generateSyncPlan, syncPlanReportLine } from "./lib/sales-app-sync.mjs";
+import { refreshDailyInventory, inventoryRows, confirmedRows, outsideCategorySummary } from "./satou-case-inventory.mjs";
 export const LEDGER_ID = "17h_x-1kdxI_92H_dXBydclLsxUmYKa-ut0P3begM_j0",
   MASTER_ID = "14RC6og1ma_I3LGHwCVwswKArgHwCOPxWlPB3g8adaYY";
 export const LEDGER_URL = "https://docs.google.com/spreadsheets/d/17h_x-1kdxI_92H_dXBydclLsxUmYKa-ut0P3begM_j0/edit?usp=sharing";
@@ -32,6 +34,8 @@ export const TABS = [
   "自動_社長報告",
   "自動_営業アプリ照合",
   "自動_営業アプリのみ",
+  "自動_棚卸し",
+  "自動_台帳外案件",
 ];
 const USER = "seisaku-team@orgiast.jp",
   STAFF = [
@@ -436,15 +440,14 @@ export function previousBusinessJstDayRange(now = new Date()) {
   return { start, end, date: fmt(start) };
 }
 const baseCode = (x) => txt(x).replace(/_\d+$/, "");
-export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileRows = [] } = {}) {
+export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileRows = [], outsideCases = [], now = new Date() } = {}) {
   const by = new Map();
-  const now = new Date();
   const staleList = [];
 
   // 1) Ledger cases
   for (const x of cases) {
     if (CLOSED.has(x.state) || !txt(x.code)) continue;
-    const k = baseCode(x.code);
+    const k = normalizeCompanyName(x.client) || baseCode(x.code);
     if (!by.has(k)) by.set(k, { ...x });
     else {
       const previous = by.get(k), reason = [...new Set(`${previous.reason || ""}・${x.reason || ""}`.split("・").filter(Boolean))].join("・");
@@ -459,6 +462,7 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
     if (caseItem.client) seenCompany.add(normalizeCompanyName(caseItem.client));
   }
   for (const a of appOnlyDeals) {
+    if (a.archived_at || CLOSED.has(a.status)) continue;
     const companyKey = normalizeCompanyName(a.company);
     if (!companyKey || seenCompany.has(companyKey)) continue; // already in ledger
     if (a.status === "受注") {
@@ -473,7 +477,7 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
         deliveryText: "",
       });
       seenCompany.add(companyKey);
-    } else if (a.status && a.status !== "失注") {
+    } else if (a.status && !CLOSED.has(a.status) && !a.archived_at) {
       if (a.status === "長期フォロー") {
         // 長期フォローは followCount に数える
         appOnlyCount.adjusting++;
@@ -500,6 +504,19 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
       }
       seenCompany.add(companyKey);
     }
+  }
+
+  let outsideCount = 0;
+  for (const x of outsideCases) {
+    const companyKey = normalizeCompanyName(x.company);
+    const state = x.state || x.inMasterState || "";
+    if (x.category !== "確定" || !companyKey || seenCompany.has(companyKey) || CLOSED.has(state)) continue;
+    // 区分「確定」は実在する問い合わせの意味。受注確定と混同しない。
+    by.set(`__outside_${companyKey}`, { code: x.code || x.inMasterCode || "", client: x.company,
+      name: x.caseTitle || x.caseTitles, state: state === "確定" ? "確定" : state === "長期フォロー" ? state : "提案・調整中",
+      reason: "台帳外案件", delivery: null });
+    seenCompany.add(companyKey);
+    outsideCount++;
   }
 
   // 3) Stale detection: pre-confirmed states, delivery >30d ago, app 0 activity in 30d
@@ -535,7 +552,7 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
     if (r.code && /長期フォロー/.test(r.salesState)) followCodes.add(r.code);
   }
   for (const item of values) {
-    if (item.code && item.state !== "確定" && followCodes.has(item.code)) followCount++;
+    if (item.state === "長期フォロー" || (item.code && item.state !== "確定" && followCodes.has(item.code))) followCount++;
   }
   const confirmedCount = values.filter((x) => x.state === "確定").length;
   const adjustingWithoutFollow = values.filter((x) => x.state !== "確定").length - followCount;
@@ -548,8 +565,9 @@ export function aggregateActiveCases(cases = [], { appOnlyDeals = [], reconcileR
     values,
     reasonCounts,
     unnumbered: cases.filter(x => !CLOSED.has(x.state) && !txt(x.code)),
-    ledgerCount: [...by.keys()].filter(k => !k.startsWith("__apponly_")).length,
+    ledgerCount: [...by.keys()].filter(k => !k.startsWith("__apponly_") && !k.startsWith("__outside_")).length,
     appOnlyCount: appOnlyCount.confirmed + appOnlyCount.adjusting,
+    outsideCount,
     stale: staleList,
   };
 }
@@ -682,7 +700,7 @@ export function capReportLines(lines, max = 25) {
   while (result.length > max) {
     const sections = result.flatMap((line, i) => line.startsWith("■") ? [i] : []);
     const candidates = sections.slice(1, -1).map(i => ({ start: i + 1, end: sections.find(j => j > i) ?? result.length }))
-      .filter(s => s.end - s.start > 1).sort((a,b) => (b.end-b.start)-(a.end-a.start));
+      .filter(s => s.end - s.start > 1 && !result.slice(s.start, s.end).some(line => /^・(?:台帳外の確定案件|棚卸しLLM|同期:)/.test(line))).sort((a,b) => (b.end-b.start)-(a.end-a.start));
     if (!candidates.length) break;
     const s = candidates[0];
     result.splice(s.end - 1, 1);
@@ -730,12 +748,14 @@ export async function buildDailyReport(
     actions = [],
     calendar = [],
     salesApp = null,
+    inventory = null,
   } = {},
   deps = {},
 ) {
   const counted = aggregateActiveCases(cases, {
       appOnlyDeals: salesApp?.appOnlyDeals || [],
       reconcileRows: salesApp?.rows || [],
+      outsideCases: inventory?.confirmed || [], now,
     }),
     { start: yesterdayStart, end: yesterdayEnd } = previousBusinessJstDayRange(now),
     yesterday = messages.filter((x) => {
@@ -904,16 +924,18 @@ export async function buildDailyReport(
     allSalesLines = [...salesMismatchLines, ...salesSyncLine],
     lines = [
       `【業務報告 ${md} 佐藤】`,
-      `■担当案件：計${counted.total}件（確定${counted.confirmed}件／提案・調整中${counted.adjustingWithoutFollow}件／長期フォロー${counted.followCount}件）※台帳${counted.ledgerCount}件＋営業アプリのみ${counted.appOnlyCount}件`,
+      `■担当案件：計${counted.total}件（確定${counted.confirmed}／提案・調整中${counted.adjustingWithoutFollow}／長期フォロー${counted.followCount}）※台帳${counted.ledgerCount}＋アプリのみ${counted.appOnlyCount}＋メール等${counted.outsideCount}`,
       "■昨日の動き",
       ...(movementLines.length ? movementLines : ["・なし"]),
       "■問題点",
+      ...(counted.outsideCount ? [`・台帳外の確定案件 ${counted.outsideCount}件（台帳タブ『自動_台帳外案件』参照）`] : []),
+      ...(inventory?.budgetNote ? [`・${inventory.budgetNote}`] : []),
       ...(counted.stale.length
         ? [`・期限切れのまま残っている案件 ${counted.stale.length}件（台帳の明細参照）`]
         : []),
       ...(uniqueProblems.length
         ? uniqueProblems.map((x) => `・${clip(x.text)}`)
-        : counted.stale.length ? [] : ["・なし"]),
+        : counted.stale.length || counted.outsideCount || inventory?.budgetNote ? [] : ["・なし"]),
       "■解決が必要なこと",
       ...(uniqueProblems.length
         ? uniqueProblems.map((x) => `・${clip(x.action, 76)}`)
@@ -928,7 +950,7 @@ export async function buildDailyReport(
         ? ["■営業アプリとの食い違い", ...allSalesLines]
         : []),
     ],
-    capped = capReportLines(lines).map(line => finalizeReportLine(line));
+    capped = capReportLines(lines).map(line => line.startsWith("■担当案件") || line.startsWith("・同期:") ? line : finalizeReportLine(line));
   for (const x of uniqueProblems)
     details.push(["問題点", x.text, x.code, x.url]);
   for (const x of judgment)
@@ -1058,7 +1080,7 @@ export async function write(p, deps = {}) {
     await call({ requests });
     columns.set(title, Math.max(columns.get(title) || 0, w));
   };
-  for (const title of TABS.filter((x) => x !== "自動_実行ログ"))
+  for (const title of TABS.filter((x) => x !== "自動_実行ログ" && p.tables[x]))
     try {
       await writeTab(title, p.tables[title]);
     } catch (e) {
@@ -1161,6 +1183,7 @@ export async function run({
         return z;
       }
     };
+  let masterRows = [];
   const evidence = await source(
       "Gmail60日",
       async () =>
@@ -1180,7 +1203,7 @@ export async function run({
       "案件一覧",
       async () =>
         extractCases(
-          await readSheet(MASTER_ID, "'案件一覧'!A:CL", deps),
+          (masterRows = await readSheet(MASTER_ID, "'案件一覧'!A:CL", deps)),
           now,
           evidence,
         ),
@@ -1259,6 +1282,24 @@ export async function run({
       fetchImpl: deps.salesAppFetchImpl || deps.fetchImpl,
     },
   );
+  let catalog = null;
+  if (salesApp.ok && salesApp.config) {
+    try {
+      catalog = await (deps.readSyncCatalog || readSyncCatalog)(salesApp.config, { fetchImpl: deps.salesAppFetchImpl || deps.fetchImpl });
+    } catch (e) { errors.push(`同期照合用全件読み取り: ${e.message}`); }
+  }
+  let inventory = null;
+  try {
+    inventory = await (deps.refreshDailyInventory || refreshDailyInventory)({
+      ...deps, ...deps.inventoryDeps, now,
+      readLedger: async () => [["顧客"], ...cases.map(c => [c.client])],
+      readMaster: async () => masterRows,
+      appCustomers: catalog?.customers || [...(salesApp.customerById || new Map()).values()],
+      appDeals: catalog?.deals || salesApp.allDeals || [],
+      loadSalesAppConfig: () => null,
+    });
+    errors.push(...(inventory.errors || []).map(e => `棚卸し: ${e}`));
+  } catch (e) { errors.push(`棚卸し差分更新: ${e.message}`); }
   // 営業アプリ失敗は日報全体を止めない（status に混ぜるとメール失敗メッセージが誤発火する）。
   if (!salesApp.ok) {
     errors.push(`営業アプリ: 読み取り失敗（${salesApp.error}）`);
@@ -1267,11 +1308,12 @@ export async function run({
     // 同期計画を生成する（既定 dry-run、書き込みは --apply-sync のときだけ）
     const syncCfg = salesApp.config || null;
     salesApp.syncPlan = generateSyncPlan(salesApp, cases, syncCfg, {
-      allDeals: salesApp.allDeals || [],
-      customerById: salesApp.customerById || new Map(),
+      allDeals: catalog?.deals || salesApp.allDeals || [],
+      customerById: catalog ? new Map(catalog.customers.map(c => [c.id, c])) : salesApp.customerById || new Map(),
+      outsideCases: catalog ? inventory?.confirmed || [] : [],
       appUrl: syncCfg?.appUrl || "",
     });
-    salesApp.syncDryRun = dryRun && !applySync;
+    salesApp.syncDryRun = !applySync;
     // 同期計画をファイルに保存（dry-run と apply-sync の両方で）
     try {
       const syncDir = path.join(deps.home || os.homedir(), ".claude", "satou-secretary");
@@ -1306,10 +1348,13 @@ export async function run({
       actions,
       calendar: cal,
       salesApp,
+      inventory,
     },
     deps,
   );
   errors.push(...report.llmErrors);
+  if (!inventory) report.text += "\n・棚卸し差分更新失敗（台帳外案件は件数・同期計画に未反映）";
+  if (salesApp.ok && !catalog) report.text += "\n・全顧客・案件の照合未完了（台帳外からのアプリ追加計画は保留）";
   // 1ソースでも最後まで失敗したら、取れた分で報告を作り、末尾に1行だけ断りを書く。
   if (Object.values(status).some((x) => x === "error"))
     report.text += "\n\n（メール取得失敗のため一部未反映）";
@@ -1424,6 +1469,10 @@ export async function run({
         ]
         : [["会社名", "案件名", "アプリ状態", "次回連絡日", "最終やり取り", "直近14日件数", "deal_id", "営業アプリURL"]],
     };
+  if (inventory) {
+    tables.自動_棚卸し = inventoryRows(inventory.candidates || []);
+    tables.自動_台帳外案件 = confirmedRows(inventory.confirmed || []);
+  }
   const p = {
     executedAt,
     cases,
@@ -1436,6 +1485,7 @@ export async function run({
     tables,
     report,
     salesApp,
+    inventory,
   };
   if (!dryRun) {
     // 台帳が書けない朝でも報告本文を手放さないよう、ローカルファイルを先に残す。
@@ -1583,7 +1633,7 @@ export async function deliverReport(report, { now = new Date(), deps = {}, sourc
   } finally { if (!sending || fs.existsSync(mark)) fs.unlinkSync(lock); }
 }
 export const summary = (r) =>
-  `satou-secretary ${r.executedAt} cases=${r.cases.length} mail=${r.mail.messages.length} unanswered=${r.mail.unanswered.length} departmentStoreJudgment=${r.mail.departmentStoreJudgment.length} departmentStoreCustomers=${r.mail.departmentStoreCustomers.length} calendar=${r.calendar.length} aimitsu=${r.mail.aimitsu.length} tldv=${r.tldv.items.length} actions=${r.actions.length} write=${r.write.mode || "sheet"} errors=${r.errors.length}${r.tldv.note ? ` note="${r.tldv.note}"` : ""}\n\n${r.report.text}`;
+  `satou-secretary ${r.executedAt} cases=${r.cases.length} mail=${r.mail.messages.length} unanswered=${r.mail.unanswered.length} departmentStoreJudgment=${r.mail.departmentStoreJudgment.length} departmentStoreCustomers=${r.mail.departmentStoreCustomers.length} calendar=${r.calendar.length} aimitsu=${r.mail.aimitsu.length} tldv=${r.tldv.items.length} actions=${r.actions.length} write=${r.write.mode || "sheet"} errors=${r.errors.length}${r.tldv.note ? ` note="${r.tldv.note}"` : ""}\n\n${r.report.text}\n\n[sync-plan] toApp=${r.salesApp?.syncPlan?.toApp?.length ?? 0}\n${outsideCategorySummary(r.inventory?.confirmed || []).text}`;
 if (isEntry(import.meta.url)) {
   // --undo-sync <YYYY-MM-DD> のときは日報を作らず undo だけ
   const undoSyncIdx = process.argv.indexOf("--undo-sync");

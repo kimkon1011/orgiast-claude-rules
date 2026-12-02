@@ -414,7 +414,7 @@ async function classifyThreads(threads, deps = {}) {
   // キャッシュ読み込み
   let cache = {};
   try {
-    const raw = fs.readFileSync(LLM_CACHE_FILE, "utf8");
+    const raw = fs.readFileSync(deps.llmCacheFile || LLM_CACHE_FILE, "utf8");
     cache = JSON.parse(raw);
   } catch { /* 初回は空 */ }
 
@@ -432,6 +432,17 @@ async function classifyThreads(threads, deps = {}) {
   }
 
   console.error(`[LLM] キャッシュhit: ${results.length}件 / 未分類: ${toClassify.length}件`);
+
+  if (deps.dailyBudget) {
+    for (const thread of toClassify) {
+      const result = await deps.dailyBudget.classify(summarizeThread(thread), LLM_PROMPT_TEMPLATE);
+      if (!result) break;
+      cache[thread.threadId] = { ...result, _provider: "deepseek" };
+      results.push({ ...result, threadId: thread.threadId });
+      fs.writeFileSync(deps.llmCacheFile, JSON.stringify(cache, null, 2) + "\n");
+    }
+    return results;
+  }
 
   if (skipLLM) {
     // スキップ時は簡易分類
@@ -530,8 +541,8 @@ async function classifyThreads(threads, deps = {}) {
   }
 
   // キャッシュ保存
-  fs.mkdirSync(INVENTORY_CACHE_DIR, { recursive: true });
-  fs.writeFileSync(LLM_CACHE_FILE, JSON.stringify(cache, null, 2) + "\n");
+  fs.mkdirSync(path.dirname(deps.llmCacheFile || LLM_CACHE_FILE), { recursive: true });
+  fs.writeFileSync(deps.llmCacheFile || LLM_CACHE_FILE, JSON.stringify(cache, null, 2) + "\n");
 
   return results;
 }
@@ -635,8 +646,11 @@ export function groupByCompany(llmResults, threadDetails) {
         if (!group.lastDate || d > group.lastDate) group.lastDate = d;
       }
       group.messageCount += detail.messages.length;
-      const last = detail.messages.at(-1);
-      group.lastSender = addresses(last?.from || "").some(isInternalAddress) ? "自社" : "相手";
+      const last = [...detail.messages].sort((a, b) => Number(a.internalDate) - Number(b.internalDate)).at(-1);
+      if (Number(last.internalDate) >= (group._lastMessageAt || 0)) {
+        group._lastMessageAt = Number(last.internalDate);
+        group.lastSender = addresses(last?.from || "").some(isInternalAddress) ? "自社" : "相手";
+      }
       group.representativeSubject = group.representativeSubject || last?.subject || detail.messages[0]?.subject || "";
       group.gmailUrl = gmailUrl(entry.threadId);
     }
@@ -873,6 +887,7 @@ export function masterRouteCandidates(masterRows, now = NOW) {
       reason: /アイミツ/i.test(route) ? "アイミツ" : /IPO|上場/i.test(route) ? "IPO" : "百貨店",
       masterRow: z + 2, masterOwner: txt(row[iSales] || row[iProd]), state,
       role: "顧客", parentCase: "", satouCase: true, source: "master-route",
+      lastDate: dates.length ? new Date(Math.max(...dates.filter(d => d <= now).map(d => +d))).toISOString() : "",
     }];
   });
 }
@@ -908,11 +923,24 @@ export async function runSecondPass(groups, classified, threadDetails, masterRow
   };
   const uncached = [];
   for (const target of targets) {
-    const hit = deps.forceReclassify ? null : cache[cacheKey(target.g)];
+    const prefix = `group-v2:${normalizeInventoryCompanyName(target.g.company)}:`;
+    const hit = deps.forceReclassify ? null : (cache[cacheKey(target.g)] ||
+      (deps.dailyBudget && Object.entries(cache).find(([key]) => key.startsWith(prefix))?.[1]));
     if (hit) Object.assign(target.c, hit);
     else uncached.push(target);
   }
-  if (uncached.length && !deps.skipLLM) {
+  if (deps.dailyBudget) {
+    for (const target of uncached) {
+      const result = await deps.dailyBudget.classify(secondPassInput(target.g, threadDetails, recentCases), SECOND_PASS_SYSTEM);
+      if (!result) {
+        // 未判定を顧客と仮定して件数・同期へ流さない。
+        Object.assign(target.c, { satouCase: false, reason: "費用上限・判定保留" });
+        continue;
+      }
+      Object.assign(target.c, result);
+      saveTarget(target);
+    }
+  } else if (uncached.length && !deps.skipLLM) {
     const sample = uncached.slice(0, 10);
     const measured = [];
     for (const { g } of sample) measured.push(await classifyGroupSecondPass(g, threadDetails, recentCases, deps));
@@ -948,8 +976,155 @@ export async function runSecondPass(groups, classified, threadDetails, masterRow
       Object.assign(c, { role: "その他", parentCase: "", satouCase: false, reason: "当選前の新着通知" });
     }
   }
-  const master = masterRouteCandidates(masterRows, NOW);
-  return { all: classified, confirmed: confirmedOutsideLedger([...classified, ...master], ledgerRows), master };
+  const master = masterRouteCandidates(masterRows, deps.now || NOW);
+  const confirmed = categorizeOutsideCases(confirmedOutsideLedger([...classified, ...master], ledgerRows), threadDetails);
+  return { all: classified, confirmed, master };
+}
+
+export const OUTSIDE_CATEGORIES = ["確定", "営業中（返事なし）", "仕入先の疑い"];
+
+/** 件名だけの見積・発注は顧客にもあるため、必ず送受信方向と提供側の文言を照合。 */
+export function categorizeOutsideCases(candidates, threadDetails = []) {
+  const byId = new Map(threadDetails.map(t => [t.threadId, t]));
+  return candidates.map(c => {
+    const messages = (c.threadIds || []).flatMap(id => byId.get(id)?.messages || []);
+    let inboundCount = 0, supplierEvidence = "";
+    for (const m of messages) {
+      const external = addresses(m.from).some(a => !isInternalAddress(a));
+      const body = txt(m.body || m.snippet).split(/\n(?:On .*wrote:|>+|差出人:|From:)/i)[0];
+      const subject = txt(m.subject).replace(/^(?:Re:|Fwd?:)\s*/gi, "");
+      const platform = addresses(m.from).some(a => /@(imitsu\.jp|proni\.jp|event-shop\.jp)$/i.test(a));
+      if (external && (!platform || /当選|紹介|問い合わせ|お問合せ|お問い合わせ|お申し込み|申込/.test(subject + body))) inboundCount++;
+      if (platform) continue;
+      if (external && ((/請求書/.test(subject) && !/依頼|お願い|ください/.test(subject)) || /(?:請求書|マニュアル).{0,30}(?:送付します|送付いたし|添付します|添付いたし|お送りします|お送りいたし|送信しま)/s.test(body) ||
+          /(?:納品|納入|納め).{0,20}(?:いたしま|しました|させて|可能|できます)/s.test(body) ||
+          /(?:ご発注|ご注文).{0,20}(?:ありがとう|承り|承知)/s.test(body))) supplierEvidence ||= "相手が請求・納品・受注する本文";
+      if (!external && addresses(m.to).some(a => !isInternalAddress(a)) &&
+          (/見積(?:もり)?依頼/.test(subject) || /(?:お見積|見積書|マニュアル|納品).{0,30}(?:お願い|いただ|ください)/s.test(body) ||
+          /(?:発注|注文).{0,15}(?:いたしま|させて|お願い)/s.test(body))) supplierEvidence ||= "自社が見積・発注・納品を依頼する本文";
+    }
+    const parentCode = /\b\d{6}[A-Z]{2,}\d*\b/i.test(c.parentCase || "");
+    if (c.role === "仕入先・会場" || parentCode) supplierEvidence ||= parentCode ? "既存案件の親codeあり" : "仕入先・会場role";
+    const category = supplierEvidence ? "仕入先の疑い" : c.source === "master-route" || inboundCount > 0 ? "確定" : "営業中（返事なし）";
+    return { ...c, category, inboundCount, categoryReason: supplierEvidence || (c.source === "master-route" ? "マスタールート" : `社外から${inboundCount}通`) };
+  }).sort((a, b) => OUTSIDE_CATEGORIES.indexOf(a.category) - OUTSIDE_CATEGORIES.indexOf(b.category) || String(b.lastDate || "").localeCompare(String(a.lastDate || "")));
+}
+
+export function outsideCategorySummary(candidates = []) {
+  const counts = Object.fromEntries(OUTSIDE_CATEGORIES.map(category => [category, candidates.filter(c => c.category === category).length]));
+  return { counts, text: [
+    `[台帳外区分] ${Object.entries(counts).map(([k, v]) => `${k} ${v}件`).join("／")}`,
+    ...candidates.filter(c => c.category !== "確定").map(c => `  ${c.category} | ${c.company} | ${c.caseTitle || c.caseTitles || ""} | ${c.categoryReason}`),
+  ].join("\n") };
+}
+
+/** 1日合計$0.5。呼出前に最大枠を永続予約し、失敗・費用不明時は返金しない。 */
+export function createDailyInventoryBudget(file, deps = {}) {
+  const limit = 0.5, reservation = 0.05;
+  let ledger = { charged: 0, calls: 0 };
+  if (fs.existsSync(file)) ledger = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!Number.isFinite(ledger.charged) || ledger.charged < 0) throw new Error("棚卸し費用台帳が不正");
+  const budget = {
+    stopped: false,
+    get charged() { return ledger.charged; },
+    async classify(prompt, systemPrompt) {
+      if (ledger.charged + reservation > limit + 1e-9) { budget.stopped = true; return null; }
+      // DeepSeek固定・fallbackなし・最大1500出力。入力も32KBに制限し1回$0.05枠内に抑える。
+      while (Buffer.byteLength(prompt + systemPrompt, "utf8") > 32_000) prompt = prompt.slice(0, Math.floor(prompt.length * 0.9));
+      ledger.charged += reservation;
+      ledger.calls++;
+      fs.writeFileSync(file, JSON.stringify(ledger) + "\n");
+      try {
+        const result = await (deps.classifyLLM || classifyWithLLM)(prompt, { llmProvider: "deepseek", systemPrompt });
+        const usage = result._usage;
+        if (usage?.priced && Number.isFinite(usage.usd) && usage.usd >= 0) {
+          ledger.charged += usage.usd - reservation;
+          fs.writeFileSync(file, JSON.stringify(ledger) + "\n");
+        }
+        return result;
+      } catch (error) {
+        // 失敗も課金されうるため予約額を維持し、この回は再試行しない。
+        budget.error = error.message;
+        return null;
+      }
+    },
+  };
+  return budget;
+}
+
+/** キャッシュ全体＋直近7日の差分だけ取得。書き込み先はローカルキャッシュのみ。 */
+export async function refreshDailyInventory(deps = {}) {
+  const now = deps.now || new Date();
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(now);
+  const primary = deps.cacheDir || path.join(deps.home || os.homedir(), ".claude", "satou-secretary");
+  const fallback = deps.fallbackCacheDir || "C:\\Users\\user\\work-008";
+  const dirs = [...new Set([primary, fallback])];
+  let dir, lock;
+  for (const candidate of dirs) {
+    try {
+      fs.mkdirSync(candidate, { recursive: true });
+      lock = fs.openSync(path.join(candidate, "inventory-daily.lock"), "wx");
+      dir = candidate;
+      break;
+    } catch (e) {
+      if (e.code === "EEXIST" && fs.existsSync(path.join(candidate, "inventory-daily.lock"))) throw new Error("棚卸し差分更新が既に実行中（費用枠を共有）");
+      if (candidate === dirs.at(-1)) throw e;
+    }
+  }
+  try {
+    const cached = new Map();
+    const cacheFiles = dirs.flatMap(d => {
+      try { return fs.readdirSync(d).filter(f => /^inventory-threads-.*\.json$/.test(f)).map(f => path.join(d, f)); }
+      catch { return []; }
+    }).sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs);
+    for (const file of cacheFiles) {
+      const data = JSON.parse(fs.readFileSync(file, "utf8"));
+      for (const [threadId, t] of Object.entries(data.threads || {})) cached.set(threadId, { ...t, threadId });
+    }
+    const llmCacheFile = path.join(dir, "inventory-llm-cache.json");
+    if (!fs.existsSync(llmCacheFile)) {
+      const seed = dirs.map(d => path.join(d, "inventory-llm-cache.json")).find(f => fs.existsSync(f));
+      fs.writeFileSync(llmCacheFile, seed ? fs.readFileSync(seed) : "{}\n");
+    }
+    const token = await (deps.getGmailToken || gmailToken)();
+    const ids = new Set();
+    for (const q of SEARCH_QUERIES) {
+      const result = await (deps.collectThreadIds || collectAllThreadIds)({ ...q, query: q.query.replace("newer_than:90d", "newer_than:7d") }, { ...deps, token });
+      result.threadIds.forEach(id => ids.add(id));
+    }
+    const fetched = await (deps.fetchThreads || fetchThreadDetailsBulk)([...ids], token, deps);
+    if (fetched.errors.length) throw new Error(fetched.errors.join(" / "));
+    for (const t of fetched.threads) {
+      const previous = new Map((cached.get(t.threadId)?.messages || []).map(m => [m.id, m]));
+      t.messages = t.messages.map(m => ({ ...previous.get(m.id), ...m }));
+      cached.set(t.threadId, t);
+    }
+    const cutoff = +now - 90 * 86_400_000;
+    const threads = [...cached.values()].filter(t => t.messages.some(m => Number(m.internalDate) >= cutoff));
+    // 新しいスレッドの本文を保存してから判定。再実行時も原文と判定を再利用できる。
+    const llmCache = JSON.parse(fs.readFileSync(llmCacheFile, "utf8"));
+    for (const t of threads.filter(t => !llmCache[t.threadId] && mechanicalFilter(t))) {
+      const last = t.messages.at(-1);
+      if (!last?.id || last.body) continue;
+      const r = await (deps.fetchImpl || gwsFetch)(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${last.id}?format=full`, {
+        headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000),
+      });
+      if (!r.ok) throw new Error(`棚卸し本文取得 ${r.status}`);
+      last.body = extractBody((await r.json()).payload, 3000);
+    }
+    fs.writeFileSync(path.join(dir, `inventory-threads-${day}.json`), JSON.stringify({ date: day, threads: Object.fromEntries(threads.map(t => [t.threadId, t])) }) + "\n");
+    const dailyBudget = createDailyInventoryBudget(path.join(dir, `inventory-cost-${day}.json`), deps);
+    const result = await run({ ...deps, now, threadDetails: threads, llmCacheFile, dailyBudget });
+    result.budgetNote = dailyBudget.stopped ? "棚卸しLLM判定は1日$0.5の費用枠に達したため保留（キャッシュ分のみ反映）" : dailyBudget.error ? "棚卸しLLM判定失敗（キャッシュ分のみ反映・未判定は保留）" : "";
+    if (dailyBudget.error) result.errors.push(dailyBudget.error);
+    result.costUsd = dailyBudget.charged;
+    result.refreshedThreads = fetched.threads.length;
+    fs.writeFileSync(path.join(dir, `inventory-${day}.json`), JSON.stringify(result, null, 2) + "\n");
+    return result;
+  } finally {
+    fs.closeSync(lock);
+    fs.unlinkSync(path.join(dir, "inventory-daily.lock"));
+  }
 }
 
 // ─────────── main ───────────
@@ -963,11 +1138,15 @@ export async function run(deps = {}) {
   const refresh = deps.refresh || process.argv.includes("--refresh");
   let allThreads = new Map();
   let totalSearched = 0;
-  let threadDetails = [];
+  let threadDetails = deps.threadDetails || [];
   let oneWayCount = 0;
 
   // キャッシュ読み取り（同じ日の再実行では再取得しない）
-  if (!refresh) {
+  if (deps.threadDetails) {
+    allThreads = new Map(threadDetails.map(t => [t.threadId, t]));
+    totalSearched = threadDetails.length;
+    oneWayCount = threadDetails.filter(t => t.oneWay).length;
+  } else if (!refresh) {
     try {
       const cachedRaw = fs.readFileSync(THREADS_CACHE_FILE, "utf8");
       const cached = JSON.parse(cachedRaw);
@@ -990,7 +1169,7 @@ export async function run(deps = {}) {
   }
 
   // キャッシュがない／--refresh の場合は新規収集
-  if (threadDetails.length === 0) {
+  if (!deps.threadDetails && threadDetails.length === 0) {
     console.error("[phase1] スレッド収集開始（threads.list）");
     const token = await gmailToken();
 
@@ -1132,11 +1311,11 @@ export async function run(deps = {}) {
     ))();
   } catch (e) { errors.push(`マスター読み取り: ${e.message}`); }
 
-  let appCustomers = [];
-  let appDeals = [];
+  let appCustomers = deps.appCustomers || [];
+  let appDeals = deps.appDeals || [];
   try {
     const cfg = (deps.loadSalesAppConfig || loadSalesAppConfig)();
-    if (cfg && cfg.url) {
+    if (!deps.appCustomers && cfg && cfg.url) {
       const sf = deps.supabaseSelect || supabaseSelect;
       appCustomers = await sf(cfg, "customers", {
         select: "id,company_name,email",
@@ -1215,7 +1394,7 @@ export async function run(deps = {}) {
   verification.hashiraNotSenko = hashiraRows.every(c => !nameMatches(c.company, ["センコー", "senko"])) ? "separate" : "MIXED";
 
   const result = {
-    generatedAt: NOW.toISOString(),
+    generatedAt: (deps.now || NOW).toISOString(),
     stats: {
       totalSearchedMessages: totalSearched,
       totalUniqueThreads: allThreads.size,
@@ -1258,12 +1437,13 @@ export function inventoryRows(candidates) {
 }
 
 export function confirmedRows(candidates) {
-  return [["会社名", "案件内容", "code", "根拠", "最後のやり取り日", "最後の送信者", "マスター行・担当", "営業アプリ状態", "Gmail URL"],
-    ...candidates.map(c => [
+  const sorted = [...candidates].sort((a, b) => OUTSIDE_CATEGORIES.indexOf(a.category) - OUTSIDE_CATEGORIES.indexOf(b.category) || String(b.lastDate || "").localeCompare(String(a.lastDate || "")));
+  return [["会社名", "案件内容", "code", "根拠", "最後のやり取り日", "最後の送信者", "マスター行・担当", "営業アプリ状態", "Gmail URL", "区分"],
+    ...sorted.map(c => [
       c.company, c.caseTitle || c.caseTitles || "", c.code || c.inMasterCode || "", c.reason || "",
       c.lastDate?.slice(0, 10) || "", c.lastSender || "",
       [c.masterRow ? `行${c.masterRow}` : "", c.masterOwner].filter(Boolean).join("・"),
-      c.appDealStatuses || c.state || "", c.gmailUrl || "",
+      c.appDealStatuses || c.state || "", c.gmailUrl || "", c.category || "",
     ])];
 }
 
@@ -1321,6 +1501,7 @@ function outputTable(results) {
   lines.push(`  D (未登録): ${results.byCategory.D}件`);
   lines.push(`  E (仕入先など): ${results.byCategory.E}件`);
   lines.push(`  F (送信のみ・返信なし): ${results.byCategory.F}件`);
+  lines.push(outsideCategorySummary(results.confirmed).text);
   lines.push("");
   lines.push("--- 確定リスト（全件） ---");
   for (const c of results.confirmed || []) lines.push(`  ${c.company} | ${c.code || c.inMasterCode || ""} | ${c.caseTitle || c.caseTitles || ""} | ${c.reason || ""}`);
@@ -1379,7 +1560,7 @@ if (isEntry(import.meta.url)) {
       fs.mkdirSync(INVENTORY_CACHE_DIR, { recursive: true });
       fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });
       fs.writeFileSync(OUTPUT_FILE, JSON.stringify(result, null, 2) + "\n");
-      if (!deps.skipLLM) await writeInventorySheet(result.candidates, result.confirmed);
+      if (!deps.skipLLM && !process.argv.includes("--dry-run")) await writeInventorySheet(result.candidates, result.confirmed);
       console.log(outputTable(result));
       if (process.argv.includes("--json")) console.log(JSON.stringify(result, null, 2));
 

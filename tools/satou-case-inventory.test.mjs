@@ -14,7 +14,101 @@ import {
   confirmedOutsideLedger,
   runSecondPass,
   inventoryRows,
+  categorizeOutsideCases,
+  confirmedRows,
+  outsideCategorySummary,
+  refreshDailyInventory,
+  createDailyInventoryBudget,
 } from "./satou-case-inventory.mjs";
+
+test("区分: グループ全スレッドの社外受信・通知・マスタールートを使う", () => {
+  const cases = [
+    { company: "大場建設", threadIds: ["out"] },
+    { company: "返信社", threadIds: ["out", "in"] },
+    { company: "紹介社", threadIds: ["platform"] },
+    { company: "百貨店社", threadIds: ["shop"] },
+    { company: "マスター社", source: "master-route" },
+  ];
+  const threads = [
+    { threadId: "out", messages: [{ from: "satou@orgiast.jp", to: "client@example.jp", subject: "ご提案" }] },
+    { threadId: "in", messages: [{ from: "client@example.jp", subject: "相談したい" }] },
+    { threadId: "platform", messages: [{ from: "noreply@proni.jp", subject: "当選・案件ご紹介" }] },
+    { threadId: "shop", messages: [{ from: "info@event-shop.jp", subject: "お問い合わせ通知" }] },
+  ];
+  const got = categorizeOutsideCases(cases, threads);
+  assert.equal(got.find(c => c.company === "大場建設").category, "営業中（返事なし）");
+  assert.equal(got.filter(c => c.category === "確定").length, 4);
+  assert.equal(outsideCategorySummary(got).counts["営業中（返事なし）"], 1);
+  assert.match(outsideCategorySummary(got).text, /大場建設/);
+});
+
+test("区分: 提供方向・親codeで仕入先を検出し、顧客の見積依頼は確定", () => {
+  const samples = [
+    ["Direct Net", "satou@orgiast.jp", "見積依頼", "QR食券の見積書をお願いします", "仕入先の疑い"],
+    ["グリーンエンタープライズ", "vendor@example.jp", "請求書", "送付します", "仕入先の疑い"],
+    ["銀寿", "vendor@example.jp", "お弁当", "ご注文ありがとうございます。納品いたします", "仕入先の疑い"],
+    ["顧客", "client@example.jp", "見積依頼", "見積書をお願いします", "確定"],
+    ["顧客2", "client@example.jp", "請求書送付のお願い", "請求書をください", "確定"],
+    ["提案", "satou@orgiast.jp", "見積書送付", "見積書を送付します", "営業中（返事なし）"],
+  ];
+  for (const [company, from, subject, body, expected] of samples) {
+    const got = categorizeOutsideCases([{ company, role: "顧客", threadIds: ["t"] }], [{ threadId: "t", messages: [{ from, to: "other@example.jp", subject, body }] }]);
+    assert.equal(got[0].category, expected, company);
+  }
+  assert.equal(categorizeOutsideCases([{ company: "親案件あり", parentCase: "261201FDL", source: "master-route" }])[0].category, "仕入先の疑い");
+});
+
+test("区分列: 区分→最終日降順で並ぶ", () => {
+  const rows = confirmedRows([
+    { company: "営業", category: "営業中（返事なし）", lastDate: "2026-12-03" },
+    { company: "古い", category: "確定", lastDate: "2026-11-01" },
+    { company: "新しい", category: "確定", lastDate: "2026-12-01" },
+  ]);
+  assert.equal(rows[0].at(-1), "区分");
+  assert.deepEqual(rows.slice(1).map(r => r[0]), ["新しい", "古い", "営業"]);
+});
+
+test("日次費用: 再実行と失敗を通算し、枠不足では呼ばない", async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "satou-budget-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "cost.json");
+  let calls = 0;
+  const deps = { classifyLLM: async () => { calls++; return { _usage: { priced: false } }; } };
+  for (let i = 0; i < 11; i++) await createDailyInventoryBudget(file, deps).classify("入力", "system");
+  assert.equal(calls, 10);
+  assert.ok(JSON.parse(fs.readFileSync(file)).charged <= 0.50000001);
+  const failFile = path.join(dir, "failed.json");
+  await createDailyInventoryBudget(failFile, { classifyLLM: async () => { throw Error("timeout"); } }).classify("x", "y");
+  assert.equal(JSON.parse(fs.readFileSync(failFile)).charged, 0.05);
+});
+
+test("差分更新: 7日検索・返信反映・90日除外・キャッシュ再判定なし・fallback", async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "satou-delta-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const blocked = path.join(dir, "not-a-directory"); fs.writeFileSync(blocked, "x");
+  const old = { threadId: "old", messages: [{ id: "old-m", from: "client@example.jp", internalDate: String(+new Date("2026-08-01")) }] };
+  const cached = { threadId: "cached", messages: [{ id: "out", from: "satou@orgiast.jp", to: "client@example.jp", internalDate: String(+new Date("2026-12-01")) }] };
+  fs.writeFileSync(path.join(dir, "inventory-threads-2026-12-01.json"), JSON.stringify({ threads: { old, cached } }));
+  fs.writeFileSync(path.join(dir, "inventory-llm-cache.json"), JSON.stringify({ cached: { company: "返信社", isCustomerCase: true, satouInvolved: true, route: "direct" },
+    "group-v2:返信社:cached": { role: "顧客", satouCase: true, parentCase: "", caseTitle: "相談" } }));
+  const queries = [];
+  const got = await refreshDailyInventory({
+    now: new Date("2026-12-03"), cacheDir: blocked, fallbackCacheDir: dir,
+    getGmailToken: async () => "test",
+    collectThreadIds: async q => { queries.push(q.query); return { threadIds: ["cached"] }; },
+    fetchThreads: async ids => { assert.deepEqual(ids, ["cached"]); return { errors: [], threads: [{ ...cached, messages: [...cached.messages, { id: "reply", from: "client@example.jp", subject: "返信", body: "相談です", internalDate: String(+new Date("2026-12-03")) }] }] }; },
+    classifyLLM: async () => assert.fail("キャッシュを再判定しない"),
+    fetchImpl: async () => assert.fail("追加のAPIアクセスなし"),
+    readLedger: async () => [["顧客"]], readMaster: async () => [],
+    appCustomers: [], appDeals: [], loadSalesAppConfig: () => null,
+  });
+  assert.equal(queries.length, 5);
+  assert.ok(queries.every(q => q.startsWith("newer_than:7d")));
+  assert.equal(got.stats.totalUniqueThreads, 1);
+  assert.equal(got.confirmed[0].category, "確定");
+  assert.equal(got.costUsd, 0);
+  assert.ok(fs.existsSync(path.join(dir, "inventory-threads-2026-12-03.json")));
+});
 
 test("名寄せ: 小書きカナ統一・5文字包含・3文字包含廃止", () => {
   assert.equal(normalizeInventoryCompanyName("ニッケ機械製作所"), normalizeInventoryCompanyName("ニツケ機械製作所"));

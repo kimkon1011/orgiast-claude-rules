@@ -17,7 +17,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { loadSalesAppConfig, supabaseSelect, hasSupabaseCreds } from "./sales-app-read.mjs";
+import { createHash } from "node:crypto";
+import { loadSalesAppConfig, supabaseSelect, hasSupabaseCreds, readSyncCatalog } from "./sales-app-read.mjs";
 import { baseDealCode, normalizeCompanyName, isMasterDone } from "./sales-app-read.mjs";
 
 /** 同期追加から除外する台帳状態（失注／納品完了／キャンセル） */
@@ -206,13 +207,40 @@ export function generateSyncPlan(
       salesOwner,
       productType,
       customerId,
-      newCustomer: newCustomer ? { company_name: caseItem.client } : null,
+      newCustomer: customerId ? null : { company_name: caseItem.client },
     };
 
     toAppByCode.set(baseCode, dealPlan);
   }
 
   const toApp = [...toAppByCode.values()];
+  for (const candidate of opts.outsideCases || []) {
+    if (candidate.category !== "確定") continue;
+    const companyKey = normalizeCompanyName(candidate.company);
+    const state = candidate.state || candidate.inMasterState || "";
+    if (!companyKey || SYNC_EXCLUDED_STATES.has(state)) continue;
+    const code = baseDealCode(candidate.code || candidate.inMasterCode) ||
+      `INV-${createHash("sha256").update(companyKey).digest("hex").slice(0, 16)}`;
+    const customerIds = [...customerCache].filter(([, c]) => normalizeCompanyName(c.company_name) === companyKey).map(([id]) => id);
+    const reasons = [];
+    if (allDeals.some(d => baseDealCode(d.deal_code) === code)) reasons.push("a");
+    if (allDeals.some(d => !d.archived_at && customerIds.includes(d.customer_id))) reasons.push("b");
+    if (toApp.some(item => item.companyKey === companyKey || item.code === code)) reasons.push("planned");
+    if (reasons.length) {
+      skipped.push({ code, company: candidate.company, name: candidate.caseTitle, reasons });
+      continue;
+    }
+    const customerId = customerIds[0] || null;
+    toApp.push({
+      code, company: candidate.company, companyKey,
+      title: candidate.caseTitle || candidate.caseTitles || candidate.company,
+      masterState: state, appStatus: ledgerStateToAppStatus(state),
+      salesOwner: majoritySalesOwner(satoDeals),
+      productType: resolveProductType(customerId, allDeals, satoDeals),
+      customerId, newCustomer: customerId ? null : { company_name: candidate.company },
+      source: "outside-inventory", evidenceUrl: candidate.gmailUrl || "",
+    });
+  }
 
   // ─────────────── toLedger (アプリ→台帳タブ) ───────────────
 
@@ -338,6 +366,17 @@ export async function applySyncPlan(plan = {}, config = {}, opts = {}) {
 
       // 1. Customer 解決
       let customerId = item.customerId;
+      if (item.source === "outside-inventory") {
+        // 計画後に別担当が登録していても、全件の正規化名と有効dealを再照合する。
+        const catalog = await readSyncCatalog(config, { fetchImpl });
+        const matches = catalog.customers.filter(c => normalizeCompanyName(c.company_name) === item.companyKey);
+        if (catalog.deals.some(d => baseDealCode(d.deal_code) === baseDealCode(item.code) ||
+            (!d.archived_at && matches.some(c => c.id === d.customer_id)))) {
+          skipped++;
+          continue;
+        }
+        customerId = matches[0]?.id || null;
+      }
       if (!customerId && item.companyKey) {
         // 会社名一致の customer を検索
         const searchUrl = `${config.url}/rest/v1/customers?company_name=eq.${encodeURIComponent(item.companyKey)}&select=id`;

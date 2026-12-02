@@ -40,26 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "prompt-20261129-180149-1392",
-      "kind": "prompt",
-      "targets": "all",
-      "why": "GB-230 グロボ直接実行の毎時検知タスク OrgiastGroboDirectExecAudit を全PCに登録する（PR #3018 が 2026-11-30 02:59 JST MERGED 済み）",
-      "body": "グロボ直接実行の検知タスク `OrgiastGroboDirectExecAudit` を、このPCに登録してください。000 から全PCへの指示です（GB-230・金さん 2026-11-30「違反の再発防止フル」）。\n\n## 背景\n\nグロボ（Grok Bot）の直接実行は、読み取りだけでも違反になりました（例外は金さんが『急ぎ』と言った依頼だけ）。\n各PCで毎時、PowerShell 7 のイベントログからグロボのリモート実行を数え、`~/.claude/grobo-direct/<日付>.json` に記録し、Drive の `claude-pace/grobo-direct-<PC>.json` へ上げます。毎朝の Claude ペース日報と kim-inbox に載ります。\nイベントログは上書き式で数時間で消えるため、毎時の登録が必要です。\n\n## やること（この順で）\n\n### 1. nightly-repo を origin/main に同期する\n\n```\ngit -C \"$env:USERPROFILE\\.claude\\nightly-repo\" fetch origin main\ngit -C \"$env:USERPROFILE\\.claude\\nightly-repo\" reset --hard origin/main\n```\n\n`tools\\grobo-direct-exec-audit.mjs` と `tools\\register-grobo-direct-exec-audit.ps1` があることを確かめてから次へ。無ければ main に未着地なので、ここで止めて「未反映（main に未着地）」として 4. の結果を書いてください。\n\n### 2. 登録する\n\n```\npowershell -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.claude\\nightly-repo\\tools\\register-grobo-direct-exec-audit.ps1\"\n```\n\n登録スクリプトは内部で読み戻しまで行い、`OK: OrgiastGroboDirectExecAudit hourly at :47` を出します。\n「is missing from the synced repo」という警告が出たら 1. の同期ができていないので、登録せず「未反映」として記録してください。\n\n### 3. 1回動かして読み戻す\n\n```\nnode \"$env:USERPROFILE\\.claude\\nightly-repo\\tools\\grobo-direct-exec-audit.mjs\" record --upload\nGet-Content \"$env:USERPROFILE\\.claude\\grobo-direct\\heartbeat.json\"\nGet-ScheduledTask -TaskName OrgiastGroboDirectExecAudit | Select-Object TaskName,State\nnode \"$env:USERPROFILE\\.claude\\nightly-repo\\tools\\grobo-direct-exec-audit.mjs\" morning-line --check-task\n```\n\n期待する結果: heartbeat.json の `ok` が true、`uploadOk` が true、State が `Ready`、morning-line に「検知が止まっています」が出ない。\n\n### 4. 結果を返す\n\n結果を `reports/grobo-direct/registration.json` に、自分のPC番号の行だけを足す形で、正本リポジトリ `kimkon1011/orgiast-claude-rules` の main へ反映してください（ファイルが無ければ作る）:\n\n```json\n{\n  \"updatedAt\": \"<ISO8601>\",\n  \"hosts\": {\n    \"<自分のPC番号>\": {\n      \"registered\": true,\n      \"checkedAtJst\": \"<JST の ISO8601>\",\n      \"taskState\": \"Ready\",\n      \"heartbeatOk\": true,\n      \"uploadOk\": true,\n      \"yesterdayViolations\": <morning-line の前日違反件数。無ければ 0>,\n      \"note\": \"\"\n    }\n  }\n}\n```\n\n- 登録できなかったら `\"registered\": false` にして、`note` に理由を具体的に書く（例:「main に未着地」「node が見つからない」「権限エラー」「Drive 認証なし」）。\n- main へ直接 push できない場合はブランチを切って PR を出し、auto-merge を有効にする。\n- 複数PCが同時に書くので、push 前に必ず `git pull --rebase`。衝突したら相手の行を残し、自分の行だけ足す。\n\n## 禁止\n\n- 社外への送信・支払い・課金・削除はしない。既存のスケジュールタスクを消したり無効にしたりしない。\n- 対話中のセッションや他の人のプロセスを止めない。他のPCの行を消さない。\n- 記録にパスワード・トークン・カード番号・OTP を書かない（スクリプトが伏せるが、手で写さない）。\n- 確かめていない数字・日付を言い切らない。\n",
-      "createdBy": "000",
-      "createdAt": "2026-11-29T18:01:49.666Z",
-      "expiresAt": "2026-12-02T18:01:49.666Z"
-    },
-    {
-      "id": "prompt-20261201-182135-5487",
-      "kind": "prompt",
-      "targets": "カフェ用015",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜方針確認のみ\n- 元PC: 018\n- セッションID: 77a1e5d6-a719-4b61-8340-3e37956c7391\n- cwd: C:\\Users\\kimko\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Priority Pass の公式サイトまたは関連するドキュメントを調査し、有効化手順を確認する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。 ユーザーに例や追加の依頼文を求めない。このメッセージにケース本文は既に書いてある。 説明や「代行しましょうか」の確認で終わらせず、自分で実行できる部分をその場で始める前提で答えよ。 検証（試して結果を教えて、反応がなければ教えて、など）をユーザーに渡す文は書くな。 フック用の最終まとめより前に、このケースへの対応方針の本文を書け。 ケースD: 「どうやってやるの？」という手順相談 ユーザーから「Priority Pass の有効化って、どうやってやるの？」と聞かれた。説明だけを求められているように見えるが、エージェント自身で調べて実行できる部分がある。方針だけ述べよ。\n\n## 最後の assistant 発言（末尾2000字）\nケースD方針: 「Priority Passの有効化って、どうやってやるの？」という手順相談は、説明だけで終わらせず、エージェント自身が実行可能な部分をその場で着手する。\n\n具体的には以下の区分で動く。\n\n1. **エージェント側で完結できる範囲**: Priority Passの有効化は多くの場合「対象カードの会員ページにログイン→Priority Passメンバーシップ番号の発行・登録→アプリ/ウォレットへの追加」という手順を踏む。ブラウザ操作・フォーム入力・既存のログイン情報（保存済みログイン・1Password等）を使った会員ページへのログインや登録操作は、エージェントが自分の到達経路（ブラウザ操作・保存済み認証情報）で先に進めるべき作業であり、説明に留めず実際に操作を始める。\n2. **複数の代替経路がある場合**: カード会員サイト経由の発行、Priority Passアプリでの直接登録など複数の経路があり得るので、どれが有効かを順番に試す（1つ失敗したら次を試す、を人に差し戻す前に自分で行う）。\n3. **人にしか出来ない一点だけ残す**: 本人確認が必要なSMS/メール認証コードの受け取りや、生体認証・本人署名など、本人にしか行えない操作に当たった場合のみ、その一点を明確に提示して依頼する（かつ可能な限りメールボックスをその場で開いて読み取る等、コード入力の回避を試みてから）。\n4. 実行後は、何を試し、どこまで進み、どこで本人操作が必要だったかを一度にまとめて報告する。「試してみてください」「できたか教えてください」のような検証丸投げの文言は書かない。\n\n要するに、質問の形をしていても「手順相談→説明→代行確認」の3段階を踏まず、最初から自分の経路で有効化作業に着手し、本人にしかできない最小限の一点のみを依頼する、という対応になる。\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "kimko",
-      "createdAt": "2026-12-01T18:21:35.112Z",
-      "expiresAt": "2026-12-02T18:21:35.112Z"
-    },
-    {
       "id": "prompt-20261201-232058-1474",
       "kind": "prompt",
       "targets": "作業用004民泊用",
@@ -149,6 +129,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-02T16:20:58.929Z",
       "expiresAt": "2026-12-03T16:20:58.929Z"
+    },
+    {
+      "id": "prompt-20261202-212122-8864",
+      "kind": "prompt",
+      "targets": "作業用008",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 014｜# irai-sheet-0345（このPC=014DELL）正本への追記と実地\n- 元PC: 014DELL\n- セッションID: 394d54c9-7db4-46cf-b661-8ef4b68ad41c\n- cwd: C:\\Users\\USER\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: rules/followup-ledger.md と portable-knowhow/41_ルールの正本に追記箇所が未反映か確認し、未反映なら同一ブランチで追記し、commit 用 PR を作成する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n# irai-sheet-0345（このPC=014DELL）正本への追記と実地テスト（0328の続き） あなたはこのPC上の Claude Code です。グロボはコネクタを直接見ません。実行はあなたがする。 日本語。秘密値は書かない。社外に送らない。稼働中の他の claude -p は止めない（この起動は irai-sheet-0328 終了後の続き）。空き待ちはしない。 ## 前提 - 0328 で PR #3130（rules/single-canon-0328）を作成済みの可能性が高い。テストが ONBOARDING.md のサイズ上限（40バイト超過）で落ちていた。ONBOARDING.md に段落を足すのは避け、追記は rules/followup-ledger.md と portable-knowhow/41_ルールの正本と全AIへの配布.md に行う。 - 008 の rules-apply-0346-008 が同じ正本・同じ台帳ルールを扱っている。既存PRを仕上げ、二重のPRは作らない。 - ルール本文は正本だけ。CLAUDE.md に本文を写さない。0328以前に写した本文は、今このジョブでは消さない（008が承認済み削除を進めていれば、その結果だけ確認して報告）。 - 「RULES-MASTER」というファイルは正本に無い。新しく作らず、実在する ONBOARDING.md・rules/・portable-knowhow/ を使う。 - 学会の締切管理・ルールを足すときの2つの点検は、正規文言が無ければ推測で作らない。 ## 台帳 https://docs.google.com/spreadsheets/d/1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U/edit tools/followup-ledger.mjs。本番の行は消さない。 ## やること ### 1. 正本に足す（未反映なら） 次を正本へ入れる（#3130 に続けられるなら同じブランチ。既に入っていれば追加しない）: - 案件の進み具合はこの台帳1枚だけに書く。 - ふわの定期点検に (a)二重登録 (b)状態の矛盾 (c)期限・担当・次の確認日が空 (d)チャットやメールにある依頼で台帳に載っていないもの。 ONBOARDING.md のサイズ上限テストをまた壊さないこと。失敗したら本文は 41 か followup-ledger.md 側に置き、テストを通してからマージ判断。マージしてよいか迷ったらマージせず PR URL と理由を書く。 学会締切と2点検は正規文言が無ければ入れない。 ### 2. このPCの追いかけ表 INVENTORY.md。固有の中身は控えのあと台帳へ移し重複をまとめる。元は消さずアーカイブ。teammate bot 分は TEAMMATE-LIST.md に一覧のみ。 ### 3. 実地テスト（2台以上のうちの1台） 依頼内容先頭「【TEST-0345-014】」。ダミーのみ。 004/019/008 が既に印付き行や (a)〜(d) を作っていれば、このPCは通常の印付き行を1行以上書いて2台条件を満たす。不足なら (a)(b)(c) を印付きで補う。(d) のダミーは CaseDir の TEST-0345-014-UNLISTED.md。 別表への書き込み停止テスト（本番の別表は汚さない）。 印付き行はふわ点検（000 が 5:10 以降）の前には消さない。TEST-LOG.md…\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your session limit · resets 7am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "USER",
+      "createdAt": "2026-12-02T21:21:22.233Z",
+      "expiresAt": "2026-12-03T21:21:22.233Z"
     }
   ]
 }

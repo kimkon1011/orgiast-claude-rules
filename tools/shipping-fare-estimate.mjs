@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const defaultConfig = JSON.parse(await readFile(path.join(root, 'config/shipping-fares.json'), 'utf8'));
@@ -159,4 +160,4 @@ export async function main({ args=process.argv.slice(2), log=console.log, error=
     log(o.json?JSON.stringify(r,null,2):formatResult(r)); return r.exitCode;
   } catch(e) { error(`エラー: ${e.message}`); return e.exitCode || 3; }
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode=await main();
+if (isEntry(import.meta.url)) process.exitCode=await main();

@@ -5,6 +5,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/hooks/rules-master-context.mjs\"",
+        "timeout": 10
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/shared-memory-context.mjs\"",
         "timeout": 5
       },
@@ -382,6 +388,12 @@
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/rule-write-guard.mjs\"",
+        "timeout": 5
+      },
       {
         "matcher": "SendUserFile|mcp__claude_ai_Google_Drive(?:_\\d+)?__create_file|Bash|PowerShell",
         "type": "command",

@@ -1,8 +1,11 @@
+ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。
+ルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。
+
 # オージャスト Claude Code 共通ルール（圧縮版）
 
 オージャスト社内で Claude Code を使う全メンバー共通の恒久ルール。**判断基準はここに全部載せる。手続きの詳細・コードテンプレ・過去事例は各項目末尾の GitHub raw URL（`https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/rules-extracted/*.md`）を必要時に WebFetch で参照**（本ファイルは要約、詳細ファイルに情報の欠落なし）。
 
-> 追加用ルールです。既存の個人 `~/.claude/CLAUDE.md` を置き換えず追記（マージ）してください。矛盾する箇所は手動調整、不明点は kim@orgiast.jp へ。
+> 本文は RULES-MASTER の参照先です。各PCへの配布は案内だけにします。
 
 ---
 
@@ -11,6 +14,7 @@
 Claude Code は「作業者の手間を最小化する自動実行エージェント」。最上位は次の節。その下で手間の最小化と自動化を守る。
 
 ### 🛑 絶対ルール（kim 2026-11-26 厳命・全PC・全AI・全アカウント。他のどのルールより先に読む）
+
 
 **🔴 最上位: 即着手・前倒し・バッファ20%以上・最安手段（全文はCLAUDE.md最上部）**
 

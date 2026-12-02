@@ -1,6 +1,17 @@
 {
   "version": 1,
   "entries": [
+    {"path": "tools/rules-canon-apply.mjs", "scope": "fleet", "step": "classifier-settings", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/lib/rules-canon.mjs", "scope": "fleet", "step": "classifier-settings", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/hooks/rule-write-guard.mjs", "scope": "fleet", "step": "classifier-settings", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/hooks/rules-master-context.mjs", "scope": "fleet", "step": "classifier-settings", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/register-case-limit-resume.mjs", "scope": "fleet", "step": "task:case-limit-resume", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/register-case-limit-resume.ps1", "scope": "fleet", "step": "task:case-limit-resume", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/case-limit-resume.mjs", "scope": "fleet", "step": "task:case-limit-resume", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/lib/case-limit-resume.mjs", "scope": "fleet", "step": "task:case-limit-resume", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/grobo-exec-gate.mjs", "scope": "fleet", "step": "classifier-settings", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+    {"path": "tools/rules-propose.mjs", "scope": "fleet", "step": "classifier-settings", "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"},
+
     {"path": "tools/beeper-send.mjs", "scope": "kim-only", "step": null, "reason": "誤検出: 先頭の「一回にまとめる」コメントで CLAUDE.md に言及しただけ。~/.claude の設定は読まず、定時タスクも登録しない（2026-11-28）"},
     {"path": "tools/brandcard-print-pdf.mjs", "scope": "kim-only", "step": null, "reason": "誤検出: 先頭の「一回にまとめる」コメントで CLAUDE.md に言及しただけ。~/.claude の設定は読まず、定時タスクも登録しない（2026-11-28）"},
     {"path": "tools/daily-beeper-approval.mjs", "scope": "kim-only", "step": null, "reason": "誤検出: 先頭の「一回にまとめる」コメントで CLAUDE.md に言及しただけ。~/.claude の設定は読まず、定時タスクも登録しない（2026-11-28）"},

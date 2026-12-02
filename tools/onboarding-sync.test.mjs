@@ -10,6 +10,7 @@ import {
   applyRepositoryUpdate, build, executionPlan, makeIndex, mergeEnvFile, missingDeclaredKeys, PRESERVE_LOCAL_KEYS,
   readHead, shouldRunKeys, shouldRunRepositorySync, keySyncIsStale, updateRepositoryFiles,
 } from './onboarding-sync.mjs';
+import { pointer } from './lib/rules-canon.mjs';
 import { gitBlobSha } from './version-drift.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'onboarding-sync.mjs');
@@ -23,7 +24,7 @@ function setup(initial) {
 }
 function run(f, extraArgs = [], envOverrides = {}) {
   const url = `data:text/markdown;base64,${source.toString('base64')}`;
-  return spawnSync(process.execPath, [script, '--force', ...extraArgs, `--target=${f.target}`], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: f.home, ORGIAST_ONBOARDING_URL: url, ORGIAST_KEYSERVE_SECRET: '', ORGIAST_REPO: path.join(f.home, 'absent'), ...envOverrides } });
+  return spawnSync(process.execPath, [script, '--rules-only', '--force', ...extraArgs, `--target=${f.target}`], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: f.home, ORGIAST_ONBOARDING_URL: url, ORGIAST_KEYSERVE_SECRET: '', ORGIAST_REPO: path.join(f.home, 'absent'), ...envOverrides } });
 }
 function runAsync(f, extraArgs = [], envOverrides = {}, forced = true) {
   const url = `data:text/markdown;base64,${source.toString('base64')}`;
@@ -163,21 +164,21 @@ test('preserves bytes outside existing markers', () => {
   assert.ok(updated.subarray(0, Buffer.byteLength('個人\r\n')).equals(Buffer.from('個人\r\n')));
   assert.ok(updated.subarray(updated.length - Buffer.byteLength('\r\n末尾\r\n')).equals(Buffer.from('\r\n末尾\r\n')));
 });
-test('stores fetched onboarding byte-for-byte', () => {
+test('unverified migration does not copy fetched onboarding body', () => {
   const f = setup(null); run(f);
-  assert.ok(fs.readFileSync(path.join(f.home, '.claude', 'orgiast-onboarding.md')).equals(source));
+  assert.equal(fs.existsSync(path.join(f.home, '.claude', 'orgiast-onboarding.md')), false);
 });
-test('removes the legacy rules path', () => {
+test('unverified migration retains the legacy rules path', () => {
   const f = setup(null);
   const oldPath = path.join(f.home, '.claude', 'rules', 'orgiast-onboarding.md');
   fs.mkdirSync(path.dirname(oldPath), { recursive: true }); fs.writeFileSync(oldPath, source);
-  assert.equal(run(f).status, 0); assert.equal(fs.existsSync(oldPath), false);
+  assert.equal(run(f).status, 0); assert.equal(fs.existsSync(oldPath), true);
 });
-test('removes the legacy rules path even when synchronized content is unchanged', () => {
+test('repeated unverified migration retains the legacy rules path', () => {
   const f = setup(null); assert.equal(run(f).status, 0);
   const oldPath = path.join(f.home, '.claude', 'rules', 'orgiast-onboarding.md');
   fs.mkdirSync(path.dirname(oldPath), { recursive: true }); fs.writeFileSync(oldPath, source);
-  assert.equal(run(f).status, 0); assert.equal(fs.existsSync(oldPath), false);
+  assert.equal(run(f).status, 0); assert.equal(fs.existsSync(oldPath), true);
 });
 test('dry-run does not remove the legacy rules path', () => {
   const f = setup(null);
@@ -185,14 +186,15 @@ test('dry-run does not remove the legacy rules path', () => {
   fs.mkdirSync(path.dirname(oldPath), { recursive: true }); fs.writeFileSync(oldPath, source);
   assert.equal(run(f, ['--dry-run']).status, 0); assert.equal(fs.existsSync(oldPath), true);
 });
-test('moves the legacy file instead of losing it when the fetch fails', () => {
+test('failed canonical verification preserves the legacy file in place', () => {
   const f = setup(null);
   const oldPath = path.join(f.home, '.claude', 'rules', 'orgiast-onboarding.md');
   const newPath = path.join(f.home, '.claude', 'orgiast-onboarding.md');
   fs.mkdirSync(path.dirname(oldPath), { recursive: true }); fs.writeFileSync(oldPath, source);
   assert.equal(run(f, [], { ORGIAST_ONBOARDING_URL: 'https://127.0.0.1:9/absent' }).status, 0);
-  assert.equal(fs.existsSync(oldPath), false);
-  assert.ok(fs.readFileSync(newPath).equals(source));
+  assert.equal(fs.existsSync(oldPath), true);
+  assert.ok(fs.readFileSync(oldPath).equals(source));
+  assert.equal(fs.existsSync(newPath), false);
 });
 test('index lead points to the non-auto-loaded path', () => {
   const lead = makeIndex(source.toString('utf8')).split('\n')[0];
@@ -238,11 +240,11 @@ test('索引は同じ節の太字見出しを重ねず、別の参照先は保�
 test('ONBOARDING.md と配布用 CLAUDE.md は軽量化後のサイズの110%以下', () => {
   const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
   const template = fs.readFileSync(new URL('../CLAUDE.md.template', import.meta.url), 'utf8');
-  const { updated } = build(template, makeIndex(body), 'ONBOARDING.md');
+  const updated = pointer(os.tmpdir());
   // ONBOARDING.md は改行を正規化して Windows / Linux で同じ内容を計測する。
   const limits = [
     ['ONBOARDING.md (LF)', body.replace(/\r\n/g, '\n'), 352678],  // 2026-12-02 長期的利益の解釈原則・000の使い方追加分1,965 bytesを加算。2026-12-02 再発防止4件の必須ブロック1,513 bytesを加算（配布テンプレ上限は据置）。2026-12-02 人の手間を残さない（最上位の判断基準）追加分・2026-12-01 条件保持ルール追加分・2026-12-01 社内連絡は30分以内に一次返事（rpf-sato-kim-ack-1201）・GB-237 探す範囲を広げてから聞く・GB-239 確かめずに断定しない・2026-11-30 連絡はふだんのチャットで／保存ログインは全部試す／採用関係はふわの見回りで拾わない・質問には最初の一文で答える 新ブロック追加分
-    ['配布用 CLAUDE.md', updated, 28922],
+    ['配布用 CLAUDE.md', updated, 2048],
   ];
   for (const [file, content, limit] of limits) {
     const bytes = Buffer.byteLength(content);
@@ -250,17 +252,17 @@ test('ONBOARDING.md と配布用 CLAUDE.md は軽量化後のサイズの110%以
   }
 });
 
-test('index retains critical emoji lines', () => {
-  const f = setup(null); run(f); const output = fs.readFileSync(f.target, 'utf8');
+test('legacy index formatter retains critical emoji lines', () => {
+  const output = makeIndex(source.toString('utf8'));
   assert.match(output, /🔴 絶対ルール全文/); assert.match(output, /🛑 上限規定/); assert.doesNotMatch(output, /二番目/);
 });
 test('two runs are idempotent', () => {
   const f = setup('外側\n'); run(f); const once = fs.readFileSync(f.target); run(f); const twice = fs.readFileSync(f.target);
   assert.ok(once.equals(twice));
 });
-test('CLAUDE.md without markers is preserved and receives one block', () => {
+test('CLAUDE.md without markers is preserved until canonical verification', () => {
   const f = setup(Buffer.from('個人ルール\r\nそのまま', 'utf8')); run(f); const output = fs.readFileSync(f.target, 'utf8');
-  assert.ok(output.startsWith('個人ルール\r\nそのまま')); assert.equal((output.match(/BEGIN: オージャスト共通ルール/g) || []).length, 1);
+  assert.ok(output.startsWith('個人ルール\r\nそのまま')); assert.equal((output.match(/BEGIN: オージャスト共通ルール/g) || []).length, 0);
 });
 
 test('mergeEnvFile updates distributed keys and preserves local values and layout', () => {

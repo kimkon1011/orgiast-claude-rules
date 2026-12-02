@@ -54,3 +54,6 @@
 1. セッションを始めたときと報告を書く前に、`node tools/grobo-direct-exec-audit.mjs morning-line` を実行する（前日分。今日分は `--date <今日>`）。
 2. 違反が1件以上、または「検知が止まっています」が出たら、次の報告（対話はセッションの最後のメッセージ、無人は kim-inbox）に「グロボ直接実行の痕跡: 日付・件数（例外(急ぎ) は別に）・先頭行3件」を書いて指摘する。0件なら書かない。
 3. 自分で消さない・直さない。グロボへ直接連絡しない（報告経路は kim への報告だけ）。検知が止まっていたら `tools/register-grobo-direct-exec-audit.ps1` で登録し直し、直したことも報告に書く。
+## 実行前ゲート
+
+入口: `node tools/grobo-exec-gate.mjs --command "<command>"`。許可・例外は RULES-MASTER「グロボの直接実行」を参照。`~/.claude/grobo-urgent.json` は金さんの「急ぎ」発言を受けてのみ作り、60分で自動失効する。グロボの実行ランタイム配線は確認できた入口にだけ追加する。

@@ -1,12 +1,13 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-02 14:08 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-02 15:08 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 73
+- 案件数: 74
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
 - 008・20261130-鹿沼ケーブルテレビ小川直久・完了・最終更新 11/30 12:42、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 008・20261202-新通・完了・最終更新 12/02 14:19、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・claude-auth-probe-1128・停止・最終更新 11/28 21:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-1127・停止・最終更新 11/27 08:19、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-alt-1127・停止・最終更新 11/27 09:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

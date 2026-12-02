@@ -139,6 +139,16 @@
       "createdBy": "USER",
       "createdAt": "2026-12-02T15:21:15.667Z",
       "expiresAt": "2026-12-03T15:21:15.667Z"
+    },
+    {
+      "id": "prompt-20261202-162118-5090",
+      "kind": "prompt",
+      "targets": "作業用019",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜Reply with exactly the two letters OK an\n- 元PC: 008XPS8300\n- セッションID: 0f4ad7c2-b37d-4cb9-ad16-99e903fe4ea4\n- cwd: C:\\Users\\user\\gb-reports\\_claude-probe-2012\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Send the reply \"OK\" as the final response\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nReply with exactly the two letters OK and nothing else.\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-02T16:21:18.903Z",
+      "expiresAt": "2026-12-03T16:21:18.903Z"
     }
   ]
 }

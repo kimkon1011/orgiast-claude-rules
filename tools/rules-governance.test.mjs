@@ -23,6 +23,7 @@ test('real Write/Edit hook refuses normative additions and writes a proposal; ex
     const denied = run('今後は必ず別のメモリーにルールを書く。');
     assert.equal(denied.status, 0); assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, 'deny');
     assert.deepEqual(JSON.parse(run(RULES_NOTICE).stdout), {});
+    assert.deepEqual(JSON.parse(run(RULES_NOTICE.replaceAll('\n', '\r\n')).stdout), {});
   }
   assert.equal(fs.readdirSync(path.join(home, '.claude/rule-proposals')).length, 5);
 });

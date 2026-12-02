@@ -19,7 +19,7 @@ export function ruleWriteDecision(payload) {
   const texts = payload.tool_name === 'MultiEdit' ? (input.edits || []).map(e => e.new_string || '') : [input.content ?? input.new_string ?? ''];
   const text = texts.join('\n');
   // Automatic distribution uses the same exact notice, never a caller-supplied bypass flag.
-  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').replace(/\r\n/g, '\n').trim();
   if (body === RULES_NOTICE.trim()) return { deny: false };
   const normative = /ルール|禁止|必ず|厳命|(?:する|しない|せよ|しろ|すべき|してください)(?:[。！\n]|$)|\b(?:must|shall|always|never|required|prohibited)\b/i.test(text);
   return { deny: normative, text, file: String(input.file_path || input.path || '') };

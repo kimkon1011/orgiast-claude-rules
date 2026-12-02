@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { backgroundSpawnOptions } from './background-spawn.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 
 const HOUR = 3600_000;
@@ -35,14 +36,14 @@ export function discoverCases(root) {
   return [...own, ...entries.filter(e => e.isDirectory() && !e.isSymbolicLink() && !['.git', 'node_modules', 'work', 'archive', 'before'].includes(e.name)).flatMap(e => discoverCases(path.join(root, e.name)))];
 }
 export function processSnapshot() {
-  if (process.platform !== 'win32') return execFileSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' }).split('\n').map(line => ({ pid: Number(line.trim().split(/\s+/)[0]), command: line }));
+  if (process.platform !== 'win32') return execFileSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', windowsHide: true }).split('\n').map(line => ({ pid: Number(line.trim().split(/\s+/)[0]), command: line }));
   const raw = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '@(Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine) | ConvertTo-Json -Compress'], { encoding: 'utf8', windowsHide: true, timeout: 30_000 });
   const value = JSON.parse(raw || '[]');
   return (Array.isArray(value) ? value : [value]).map(p => ({ pid: p.ProcessId, command: p.CommandLine || '' }));
 }
 export function launchCase(dir) {
   return new Promise((resolve, reject) => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir, 'run-cc.ps1')], { cwd: dir, windowsHide: true, detached: true, stdio: 'ignore' });
+    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir, 'run-cc.ps1')], { cwd: dir, ...backgroundSpawnOptions(), stdio: 'ignore' });
     child.once('error', reject);
     child.once('spawn', () => { child.unref(); resolve({ pid: child.pid }); });
   });

@@ -2,12 +2,13 @@
 // Pure local rendering: no settings, home-directory writes, network or hook registration.
 import fs from 'node:fs';
 import { build, makeIndex } from './onboarding-sync.mjs';
+import { NOTICE } from './lib/rules-canon.mjs';
 import { isEntry } from './is-entry.mjs';
 
 export function renderTemplate() {
   const preferences = fs.readFileSync(new URL('./claude-md-preferences.md', import.meta.url), 'utf8');
   const source = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
-  return build(preferences, makeIndex(source), 'ONBOARDING.md').updated;
+  return NOTICE + '\n\n' + build(preferences, makeIndex(source), 'ONBOARDING.md').updated;
 }
 
 if (isEntry(import.meta.url)) {

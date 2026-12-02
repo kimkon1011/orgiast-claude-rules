@@ -11,11 +11,16 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # Canonical sync is the only active writer; keep legacy functions below for recovery.
-$canonSync = Join-Path $PSScriptRoot 'onboarding-sync.mjs'
-if (Test-Path -LiteralPath $canonSync) {
-    $canonArgs = @($canonSync, '--rules-only')
+$canonHome = if ($env:ORGIAST_HOME) { $env:ORGIAST_HOME } else { $env:USERPROFILE }
+$canonCandidates = @((Join-Path $PSScriptRoot 'onboarding-sync.mjs'), (Join-Path $canonHome '.claude\nightly-repo\tools\onboarding-sync.mjs'), (Join-Path $canonHome 'orgiast-claude-rules\tools\onboarding-sync.mjs'))
+if ($env:ORGIAST_REPO) { $canonCandidates = @((Join-Path $env:ORGIAST_REPO 'tools\onboarding-sync.mjs')) + $canonCandidates }
+$canonSync = $canonCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if ($canonSync) {
+    $canonArgs = @($canonSync)
     if ($Force) { $canonArgs += '--force' }
-    & node @canonArgs
+    $canonNode = (Get-Command node -CommandType Application -ErrorAction Stop | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source
+    if (-not $canonNode) { throw 'node.exe not found' }
+    & $canonNode @canonArgs
     exit $LASTEXITCODE
 }
 Write-Error 'Canonical onboarding-sync.mjs is missing; original instructions retained.'

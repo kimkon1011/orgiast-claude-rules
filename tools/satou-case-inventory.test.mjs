@@ -1,12 +1,68 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   mechanicalFilter,
   groupByCompany,
   classifyGroups,
   companyNamesMatch,
+  normalizeInventoryCompanyName,
+  findMasterMatch,
+  masterRouteCandidates,
+  confirmedOutsideLedger,
+  runSecondPass,
   inventoryRows,
 } from "./satou-case-inventory.mjs";
+
+test("名寄せ: 小書きカナ統一・5文字包含・3文字包含廃止", () => {
+  assert.equal(normalizeInventoryCompanyName("ニッケ機械製作所"), normalizeInventoryCompanyName("ニツケ機械製作所"));
+  assert.equal(companyNamesMatch("ニツケ機械製作所", "ニッケ機械製作所"), true);
+  assert.equal(companyNamesMatch("ホテル福島グリーンパレス", "合同会社パレス"), false);
+  assert.equal(companyNamesMatch("ABC長い会社名", "ABC"), false);
+  assert.equal(companyNamesMatch("テストイベント企画", "イベント企画"), true);
+});
+
+test("名寄せ: メールドメイン一致と案件コード接尾辞", () => {
+  const entries = [{ client: "別表記会社", code: "270201IMP", domain: "importrossa.jp" }];
+  assert.equal(findMasterMatch({ company: "インポートロッサ", emailDomains: ["importrossa.jp"] }, entries), entries[0]);
+  assert.equal(findMasterMatch({ company: "株式会社インポートロッサ", emailDomains: [] }, entries), entries[0]);
+});
+
+test("マスタールート: 指定ルート・90日・未完了だけ拾う", () => {
+  const rows = [["クライアント名", "コード", "案件名", "状態", "営業", "案件ルート", "更新日"],
+    ["株式会社A", "A1", "案件A", "提案中", "", "アイミツ", "2026-12-01"],
+    ["株式会社E", "E1", "案件E", "提案中", "", "IPO", 46357],
+    ["株式会社B", "B1", "案件B", "納品完了", "", "IPO", "2026-12-01"],
+    ["株式会社C", "C1", "案件C", "提案中", "", "直接", "2026-12-01"],
+    ["株式会社D", "D1", "案件D", "提案中", "", "社内イベント百貨店", "2026-01-01"]];
+  const got = masterRouteCandidates(rows, new Date("2026-12-03T00:00:00+09:00"));
+  assert.deepEqual(got.map(x => x.code), ["A1", "E1"]);
+});
+
+test("確定リスト: satou顧客かつ台帳外だけ", () => {
+  const got = confirmedOutsideLedger([
+    { company: "株式会社Berry", role: "顧客", satouCase: true },
+    { company: "東邦鋼業", role: "関係会社・社内", satouCase: false },
+    { company: "既存社", role: "顧客", satouCase: true },
+  ], [["顧客"], ["既存社"]]);
+  assert.deepEqual(got.map(x => x.company), ["株式会社Berry"]);
+});
+
+test("2回目判定: LLMモックのrole・parentCaseを反映", async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "satou-inventory-test-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const groups = [{ company: "会場社", companyNorm: "会場社", threadIds: ["t1"], routes: new Set(["direct"]), satouInvolved: true }];
+  const classified = [{ company: "会場社", classification: "D", routes: ["direct"], satouInvolved: true, caseTitles: "会場見積" }];
+  const got = await runSecondPass(groups, classified, [{ threadId: "t1", messages: [] }], [], [["顧客"]], {
+    llmCacheFile: path.join(dir, "cache.json"), forceReclassify: true,
+    classifyGroup: async () => ({ role: "仕入先・会場", parentCase: "CASE1", caseTitle: "会場見積", satouCase: false, reason: "会場候補", _usage: { usd: 0, priced: true } }),
+  });
+  assert.equal(got.all[0].role, "仕入先・会場");
+  assert.equal(got.all[0].parentCase, "CASE1");
+  assert.equal(got.confirmed.length, 0);
+});
 
 // ─────────── mechanicalFilter ───────────
 
@@ -374,9 +430,9 @@ test("必須会社の固定データをA/B/C/Dへ照合できる", () => {
   assert.equal(byName.get("株式会社Berry"), "D");
 });
 
-test("inventoryRows: 指定12列でD/C順を保持", () => {
+test("inventoryRows: 2回目判定4列を含む16列でD/C順を保持", () => {
   const rows = inventoryRows([{ classification: "D", company: "株式会社Berry", caseTitles: "催事", routes: ["direct"], threadCount: 1, firstDate: "2026-11-01", lastDate: "2026-11-30", lastSender: "相手", masterRow: "", masterOwner: "", appDealStatuses: "", representativeSubject: "件名", gmailUrl: "https://mail.google.com/" }]);
-  assert.equal(rows[0].length, 12);
+  assert.equal(rows[0].length, 16);
   assert.equal(rows[1][0], "D");
   assert.equal(rows[1][3], "佐藤送信");
 });

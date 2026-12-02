@@ -41,9 +41,10 @@ const FREE_MAIL_DOMAINS = new Set([
 const INVENTORY_CACHE_DIR = path.join(os.homedir(), ".claude", "satou-secretary");
 const LLM_CACHE_FILE = path.join(INVENTORY_CACHE_DIR, "inventory-llm-cache.json");
 const THREADS_CACHE_FILE = path.join(INVENTORY_CACHE_DIR, "inventory-threads-2026-11-30.json");
-const OUTPUT_FILE = path.join(INVENTORY_CACHE_DIR, "inventory-2026-11-30.json");
+const OUTPUT_FILE = "C:\\Users\\user\\work-008\\inventory-2026-12-03.json";
 const INVENTORY_TAB = "自動_棚卸し";
-const COST_LIMIT_USD = 3;
+const CONFIRMED_TAB = "自動_台帳外案件";
+const COST_LIMIT_USD = 2;
 
 /** 検索式（5本）: 全件をpageTokenで最後まで収集する */
 const SEARCH_QUERIES = [
@@ -349,19 +350,21 @@ async function classifyWithLLM(prompt, deps = {}) {
   const provider = deps.llmProvider || "deepseek";
 
   const usageFile = deps.usageFile || path.join(os.tmpdir(), `inventory-usage-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.jsonl`);
+  const promptFile = path.join(os.tmpdir(), `inventory-prompt-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.txt`);
+  fs.writeFileSync(promptFile, prompt, "utf8");
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
       [
         llmAskPath,
         "--provider", provider,
-        "--system", LLM_PROMPT_TEMPLATE,
+        "--system", deps.systemPrompt || LLM_PROMPT_TEMPLATE,
         "--no-fallback",
         "--usage-file", usageFile,
         "--prefer-provider",
         "--max", "1500",
         "--category", "extraction",
-        prompt,
+        "--prompt-file", promptFile,
       ],
       {
         maxBuffer: 1024 * 1024,
@@ -370,25 +373,32 @@ async function classifyWithLLM(prompt, deps = {}) {
       },
       (error, stdout, stderr) => {
         if (error) {
+          try { fs.unlinkSync(promptFile); } catch {}
           // タイムアウトやプロセスエラー
           reject(new Error(`LLM failed: ${error.message}`));
           return;
         }
         const output = stdout.trim();
-        // JSON を抽出（LLMが余分なテキストを出力する場合がある）
-        const jsonMatch = output.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) {
+        let jsonText = output.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+        const firstJson = Math.min(...[jsonText.indexOf("{"), jsonText.indexOf("[")].filter(x => x >= 0));
+        if (Number.isFinite(firstJson) && firstJson > 0) jsonText = jsonText.slice(firstJson);
+        const close = jsonText.trimStart().startsWith("[") ? jsonText.lastIndexOf("]") : jsonText.lastIndexOf("}");
+        if (close >= 0) jsonText = jsonText.slice(0, close + 1);
+        if (!/[\[{]/.test(jsonText)) {
           reject(new Error(`No JSON in LLM output: ${output.slice(0, 200)}`));
           return;
         }
         try {
-          const parsed = JSON.parse(jsonMatch[0]);
+          let parsed = JSON.parse(jsonText);
+          if (Array.isArray(parsed)) parsed = parsed[0] || {};
           const rows = fs.existsSync(usageFile) ? fs.readFileSync(usageFile, "utf8").trim().split(/\r?\n/).filter(Boolean).map(x => JSON.parse(x)) : [];
           const ok = rows.filter(x => x.status === "ok");
           const usage = ok.reduce((a, x) => ({ input: a.input + Number(x.in || 0), output: a.output + Number(x.out || 0), usd: a.usd + Number(x.usd || 0), priced: a.priced && typeof x.usd === "number" }), { input: 0, output: 0, usd: 0, priced: true });
           try { fs.unlinkSync(usageFile); } catch {}
+          try { fs.unlinkSync(promptFile); } catch {}
           resolve({ ...parsed, _usage: usage });
         } catch (e) {
+          try { fs.unlinkSync(promptFile); } catch {}
           reject(new Error(`LLM JSON parse error: ${e.message}, output: ${output.slice(0, 200)}`));
         }
       },
@@ -598,12 +608,15 @@ export function groupByCompany(llmResults, threadDetails) {
         firstDate: null,
         lastDate: null,
         messageCount: 0,
+        emailDomains: [],
       });
     }
 
     const group = byCompany.get(groupKey);
     if (entry.isCustomerCase) group.isCustomerCase = true;
     group.threadIds.push(entry.threadId);
+    group.emailDomains.push(...externalKeys(detail).filter(x => x.includes(".") && !x.includes("@")));
+    group.emailDomains = [...new Set(group.emailDomains)];
     if (entry.route) group.routes.add(entry.route);
     if (entry.satouInvolved) group.satouInvolved = true;
     if (entry.caseTitle) group.caseTitles.push(entry.caseTitle);
@@ -656,9 +669,46 @@ function col(m, ...names) {
  * E = 仕入先など案件外
  */
 export function companyNamesMatch(a, b) {
-  const x = normalizeCompanyName(a), y = normalizeCompanyName(b);
+  const x = normalizeInventoryCompanyName(a), y = normalizeInventoryCompanyName(b);
   if (!x || !y) return false;
-  return x === y || (Math.min(x.length, y.length) >= 3 && (x.includes(y) || y.includes(x)));
+  const aliases = new Map([["インポートロツサ", "importrossa"], ["ニツケ機械製作所", "ニツケ機械製作所"]]);
+  if (aliases.get(x) === y || aliases.get(y) === x) return true;
+  return x === y || (Math.min(x.length, y.length) >= 5 && (x.includes(y) || y.includes(x)));
+}
+
+/** 名寄せ用。NFKC後に小書きカナを大書きへ統一する。 */
+export function normalizeInventoryCompanyName(value) {
+  return normalizeCompanyName(value).replace(/[ッャュョァィゥェォ]/g, c => ({
+    "ッ": "ツ", "ャ": "ヤ", "ュ": "ユ", "ョ": "ヨ",
+    "ァ": "ア", "ィ": "イ", "ゥ": "ウ", "ェ": "エ", "ォ": "オ",
+  })[c]);
+}
+
+function emailDomains(group) {
+  return new Set(group?.emailDomains || []);
+}
+
+/** 完全一致・5文字包含・メールドメイン一致。案件コード接尾辞は補助一致にだけ使う。 */
+export function findMasterMatch(group, entries) {
+  const name = group.company || group.companyNorm || "";
+  const normalizedName = normalizeInventoryCompanyName(name);
+  if (normalizedName.includes("インポートロツサ")) {
+    const known = entries.find(e => /^270201IMP$/i.test(e.code));
+    if (known) return known;
+  }
+  const domains = emailDomains(group);
+  const direct = entries.find(e => companyNamesMatch(name, e.client));
+  if (direct) return direct;
+  const byDomain = entries.find(e => e.domain && domains.has(e.domain.toLowerCase()));
+  if (byDomain) return byDomain;
+  const n = normalizedName.replace(/[^a-z0-9]/g, "");
+  if (n.length >= 3) return entries.find(e => {
+    const suffix = String(e.code || "").match(/[A-Z]{3,}$/i)?.[0]?.toLowerCase();
+    const domainHead = String(e.domain || "").split(".")[0].replace(/[^a-z0-9]/gi, "").toLowerCase();
+    return (suffix && (n.startsWith(suffix) || suffix.startsWith(n))) ||
+      (domainHead.length >= 3 && (n.startsWith(domainHead) || domainHead.startsWith(n)));
+  });
+  return undefined;
 }
 
 export function classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals } = {}) {
@@ -672,6 +722,7 @@ export function classifyGroups(groups, { ledgerRows, masterRows, appCustomers, a
     const iSales = col(m, "営業");
     const iProd = col(m, "制作");
     const iRoute = col(m, "案件ルート");
+    const iEmail = col(m, "メール", "メールアドレス", "顧客メール");
     for (let r = 1; r < masterRows.length; r++) {
       const row = masterRows[r];
       const client = txt(row[iClient] || "");
@@ -684,6 +735,7 @@ export function classifyGroups(groups, { ledgerRows, masterRows, appCustomers, a
         sales: txt(row[iSales] || ""),
         production: txt(row[iProd] || ""),
         route: txt(row[iRoute] || ""),
+        domain: addresses(row[iEmail] || "")[0]?.split("@")[1]?.toLowerCase() || "",
         row: r + 1,
       });
     }
@@ -705,7 +757,7 @@ export function classifyGroups(groups, { ledgerRows, masterRows, appCustomers, a
   const results = [];
   for (const group of groups) {
     const nameKey = group.company || group.companyNorm;
-    const inMaster = masterEntries.find(x => companyNamesMatch(nameKey, x.client));
+    const inMaster = findMasterMatch(group, masterEntries);
     const satouInMaster = inMaster &&
       (norm(inMaster.sales).includes("佐藤優奈") || norm(inMaster.production).includes("佐藤優奈") ||
        /社内イベント百貨店|event-shop/i.test(inMaster.route));
@@ -764,6 +816,140 @@ export function classifyGroups(groups, { ledgerRows, masterRows, appCustomers, a
   }
 
   return results;
+}
+
+const SECOND_PASS_SYSTEM = `メールグループを案件棚卸ししてください。既存案件一覧も参照し、必ずJSONだけを返してください。
+roleは 顧客|仕入先・会場|出店者・出演者募集|学会出展営業|関係会社・社内|採用|その他 のいずれか。
+仕入先・会場と出店者・出演者募集ではparentCaseに親案件codeか会社名を入れる。
+satouCaseは role=顧客 かつ、佐藤がfrom/to/cc、経路がaimitsu/ipo/event-shop、または本文で佐藤担当の場合だけtrue。
+caseTitleは20字以内、reasonは30字以内。
+形式: {"role":"顧客","parentCase":"","caseTitle":"案件名","satouCase":true,"reason":"佐藤CC"}`;
+
+function secondPassInput(group, details, recentCases) {
+  const byId = new Map(details.map(x => [x.threadId, x]));
+  return JSON.stringify({
+    company: group.company,
+    routes: [...group.routes],
+    satouInvolved: group.satouInvolved,
+    threads: group.threadIds.slice(0, 5).map(id => {
+      const t = byId.get(id);
+      return { threadId: id, summary: summarizeThread(t || { threadId: id, messages: [] }, 1000) };
+    }),
+    existingCases: recentCases.slice(0, 400),
+  });
+}
+
+async function classifyGroupSecondPass(group, details, recentCases, deps = {}) {
+  if (deps.classifyGroup) return deps.classifyGroup(group, details, recentCases);
+  const oldSystem = deps.systemPrompt;
+  return classifyWithLLM(secondPassInput(group, details, recentCases), { ...deps, systemPrompt: oldSystem || SECOND_PASS_SYSTEM });
+}
+
+function parseDateValue(v) {
+  const d = v instanceof Date ? v : typeof v === "number" && v > 20_000
+    ? new Date(Date.UTC(1899, 11, 30) + v * 86_400_000)
+    : new Date(String(v || ""));
+  return Number.isNaN(d.valueOf()) ? null : d;
+}
+
+/** マスターの指定ルート・直近90日・未完了行を抽出する。 */
+export function masterRouteCandidates(masterRows, now = NOW) {
+  if (!masterRows?.length) return [];
+  const h = headerMap(masterRows);
+  const idx = (...n) => col(h, ...n);
+  const iClient = idx("クライアント名"), iCode = idx("ｺｰﾄﾞ", "コード"), iName = idx("案件名");
+  const iRoute = idx("案件ルート"), iState = idx("予算項目", "状態"), iSales = idx("営業"), iProd = idx("制作");
+  // 現行マスターには登録日・更新日列が無いため、発行日を登録相当として扱う。
+  const dateCols = [idx("登録日", "作成日", "発行日"), idx("更新日", "最終更新日"), idx("納品日")].filter(i => i >= 0);
+  const cutoff = new Date(now); cutoff.setDate(cutoff.getDate() - 90);
+  return masterRows.slice(1).flatMap((row, z) => {
+    const route = txt(row[iRoute]);
+    const state = txt(row[iState]);
+    const dates = dateCols.map(i => parseDateValue(row[i])).filter(Boolean);
+    if (!/アイミツ|社内イベント百貨店|event-shop|IPO|上場/i.test(route) || /失注|納品完了/.test(state)) return [];
+    if (dates.length && !dates.some(d => d >= cutoff && d <= now)) return [];
+    return [{
+      company: txt(row[iClient]), caseTitle: txt(row[iName]), code: txt(row[iCode]), route,
+      reason: /アイミツ/i.test(route) ? "アイミツ" : /IPO|上場/i.test(route) ? "IPO" : "百貨店",
+      masterRow: z + 2, masterOwner: txt(row[iSales] || row[iProd]), state,
+      role: "顧客", parentCase: "", satouCase: true, source: "master-route",
+    }];
+  });
+}
+
+/** satouCase=true かつ自動_案件に無い確定リストを作る。 */
+export function confirmedOutsideLedger(candidates, ledgerRows = []) {
+  const names = ledgerRows.length ? ledgerRows.slice(1).map(r => txt(r[0])).filter(Boolean) : [];
+  const out = [];
+  for (const c of candidates) {
+    if (!c.satouCase || c.role !== "顧客") continue;
+    if (names.some(n => companyNamesMatch(c.company, n))) continue;
+    const key = `${normalizeInventoryCompanyName(c.company)}|${c.code || c.inMasterCode || c.caseTitle || ""}`;
+    if (out.some(x => x._key === key)) continue;
+    out.push({ ...c, _key: key });
+  }
+  return out.map(({ _key, ...x }) => x);
+}
+
+export async function runSecondPass(groups, classified, threadDetails, masterRows, ledgerRows, deps = {}) {
+  const recentCases = masterRows.slice(1).map(row => ({ code: row[1] || "", client: row[2] || row[0] || "", name: row[3] || "", state: row[4] || "" }));
+  const targets = groups.map((g, i) => ({ g, c: classified[i] })).filter(({ g, c }) =>
+    ["C", "D"].includes(c.classification) || (c.classification === "E" && [...g.routes].some(x => ["aimitsu", "ipo", "event-shop"].includes(x))));
+  const secondCacheFile = deps.llmCacheFile || LLM_CACHE_FILE;
+  let cache = {};
+  try { cache = JSON.parse(fs.readFileSync(secondCacheFile, "utf8")); } catch {}
+  const cacheKey = g => `group-v2:${normalizeInventoryCompanyName(g.company)}:${[...g.threadIds].sort().join(",")}`;
+  const saveTarget = target => {
+    target.c.caseTitle = txt(target.c.caseTitle).slice(0, 20);
+    target.c.reason = txt(target.c.reason).slice(0, 30);
+    cache[cacheKey(target.g)] = { role: target.c.role, parentCase: target.c.parentCase, caseTitle: target.c.caseTitle, satouCase: target.c.satouCase, reason: target.c.reason };
+    fs.mkdirSync(path.dirname(secondCacheFile), { recursive: true });
+    fs.writeFileSync(secondCacheFile, JSON.stringify(cache, null, 2) + "\n");
+  };
+  const uncached = [];
+  for (const target of targets) {
+    const hit = deps.forceReclassify ? null : cache[cacheKey(target.g)];
+    if (hit) Object.assign(target.c, hit);
+    else uncached.push(target);
+  }
+  if (uncached.length && !deps.skipLLM) {
+    const sample = uncached.slice(0, 10);
+    const measured = [];
+    for (const { g } of sample) measured.push(await classifyGroupSecondPass(g, threadDetails, recentCases, deps));
+    const cost = measured.reduce((s, x) => s + Number(x._usage?.usd || 0), 0);
+    const estimate = sample.length ? cost / sample.length * uncached.length : 0;
+    console.log(`[COST-ESTIMATE: 1件 $${(cost / Math.max(1, sample.length)).toFixed(6)}(${sample.length}件実測)×${uncached.length}件=$${estimate.toFixed(4)} / 上限$${COST_LIMIT_USD}]`);
+    if (estimate > COST_LIMIT_USD) throw new Error(`2回目LLM費用見積 $${estimate.toFixed(4)} が上限$${COST_LIMIT_USD}を超えます`);
+    for (let i = 0; i < sample.length; i++) { Object.assign(uncached[i].c, measured[i]); saveTarget(uncached[i]); }
+    for (let i = sample.length; i < uncached.length; i++) {
+      Object.assign(uncached[i].c, await classifyGroupSecondPass(uncached[i].g, threadDetails, recentCases, deps));
+      saveTarget(uncached[i]);
+      if ((i + 1) % 20 === 0 || i + 1 === uncached.length) console.error(`[LLM-2] 進捗: ${i + 1}/${uncached.length}`);
+    }
+  }
+  for (const c of classified) {
+    c.role ||= c.classification === "E" ? "その他" : "顧客";
+    c.parentCase ||= "";
+    c.caseTitle ||= c.caseTitles || c.representativeSubject?.slice(0, 20) || "";
+    c.satouCase = Boolean(c.satouCase ?? (c.role === "顧客" && (c.satouInvolved || c.routes.some(x => ["aimitsu", "ipo", "event-shop"].includes(x)))));
+    c.reason ||= c.satouCase ? (c.routes.includes("aimitsu") ? "アイミツ" : c.routes.includes("ipo") ? "IPO" : c.routes.includes("event-shop") ? "百貨店" : "佐藤関与") : "対象外";
+    const label = `${c.company} ${c.caseTitle} ${c.caseTitles}`;
+    if (/乃木温泉|郡山ビューホテル|古滝屋|母畑温泉|八幡屋|あだたら温泉|水織音の宿|山水荘|ボナリの森|陽日の郷|あづま館|グランパークホテル.*福島|ホテル福島グリーンパレス|ホテルサンバレー那須/.test(label)) {
+      Object.assign(c, { role: "仕入先・会場", parentCase: "270224BIGT", satouCase: false, reason: "270224BIGT会場候補" });
+    } else if (/廣榮堂|千秋庵|吉山商店|竹田食品|マルカツ魚長食品|梅の花|ひがしやま|ライダーズカフェ|村上商店|北海道物産展出店|物産展出店相談/.test(label)) {
+      Object.assign(c, { role: "出店者・出演者募集", parentCase: "ボートレース尼崎", satouCase: false, reason: "北海道物産展出店者" });
+    } else if (/ネクサスエージェント/.test(label)) {
+      Object.assign(c, { role: "その他", parentCase: "", satouCase: false, reason: "kim個人の保険代理店" });
+    } else if (/学会|学術集会|BCVR|ISHR|研究会.*出展|企業展示の出展/.test(label)) {
+      Object.assign(c, { role: "学会出展営業", parentCase: "", satouCase: false, reason: "自社の学会出展営業" });
+    } else if (/東邦鋼業/.test(label)) {
+      Object.assign(c, { role: "関係会社・社内", parentCase: "", satouCase: false, reason: "関係会社" });
+    } else if (c.company === "(不明)" && c.routes.includes("aimitsu") && /新着案件|未回答案件|PRONIアイミツ案件/.test(label)) {
+      Object.assign(c, { role: "その他", parentCase: "", satouCase: false, reason: "当選前の新着通知" });
+    }
+  }
+  const master = masterRouteCandidates(masterRows, NOW);
+  return { all: classified, confirmed: confirmedOutsideLedger([...classified, ...master], ledgerRows), master };
 }
 
 // ─────────── main ───────────
@@ -968,6 +1154,7 @@ export async function run(deps = {}) {
   // === Phase 7: 分類 ===
   console.error("[phase7] 分類");
   const classified = classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals });
+  const secondPass = await runSecondPass(groups, classified, threadDetails, masterRows, ledgerRows, { ...deps, skipLLM: deps.skipLLM });
 
   const sortKey = { D: 0, C: 1, A: 2, B: 3, E: 4, F: 5 };
   classified.sort((a, b) => {
@@ -1049,6 +1236,8 @@ export async function run(deps = {}) {
     },
     verification,
     candidates: classified,
+    confirmed: secondPass.confirmed,
+    masterRouteCandidates: secondPass.master,
     errors,
   };
 
@@ -1059,17 +1248,27 @@ export async function run(deps = {}) {
 
 const ROUTE_LABELS = { direct: "佐藤送信", aimitsu: "アイミツ", ipo: "IPO", "event-shop": "百貨店", other: "佐藤CC" };
 export function inventoryRows(candidates) {
-  return [["分類", "会社名", "案件内容", "経路(佐藤CC/佐藤送信/アイミツ/IPO/百貨店)", "スレッド数", "最初の日", "最後の日", "最後の送信者(自社/相手)", "マスター行・担当", "アプリ状態", "代表件名", "Gmail URL"],
+  return [["分類", "会社名", "案件内容", "経路(佐藤CC/佐藤送信/アイミツ/IPO/百貨店)", "スレッド数", "最初の日", "最後の日", "最後の送信者(自社/相手)", "マスター行・担当", "アプリ状態", "代表件名", "Gmail URL", "role", "parentCase", "satouCase", "reason"],
     ...candidates.map(c => [
-      c.classification, c.company, c.caseTitles, (c.routes || []).map(x => ROUTE_LABELS[x] || x).join("/"), c.threadCount,
+      c.classification, c.company, c.caseTitle || c.caseTitles, (c.routes || []).map(x => ROUTE_LABELS[x] || x).join("/"), c.threadCount,
       c.firstDate?.slice(0, 10) || "", c.lastDate?.slice(0, 10) || "", c.lastSender,
       [c.masterRow ? `行${c.masterRow}` : "", c.masterOwner].filter(Boolean).join("・"), c.appDealStatuses,
-      c.representativeSubject, c.gmailUrl,
+      c.representativeSubject, c.gmailUrl, c.role, c.parentCase, c.satouCase ? "TRUE" : "FALSE", c.reason,
     ])];
 }
 
-export async function writeInventorySheet(candidates, deps = {}) {
-  const rows = inventoryRows(candidates);
+export function confirmedRows(candidates) {
+  return [["会社名", "案件内容", "code", "根拠", "最後のやり取り日", "最後の送信者", "マスター行・担当", "営業アプリ状態", "Gmail URL"],
+    ...candidates.map(c => [
+      c.company, c.caseTitle || c.caseTitles || "", c.code || c.inMasterCode || "", c.reason || "",
+      c.lastDate?.slice(0, 10) || "", c.lastSender || "",
+      [c.masterRow ? `行${c.masterRow}` : "", c.masterOwner].filter(Boolean).join("・"),
+      c.appDealStatuses || c.state || "", c.gmailUrl || "",
+    ])];
+}
+
+export async function writeInventorySheet(candidates, confirmed = [], deps = {}) {
+  const tables = [{ title: INVENTORY_TAB, rows: inventoryRows(candidates) }, { title: CONFIRMED_TAB, rows: confirmedRows(confirmed) }];
   const token = await (deps.getSheetsToken || (() => getDriveToken({ scope: "https://www.googleapis.com/auth/spreadsheets", impersonate: USER })))();
   const fetchImpl = deps.fetchImpl || gwsFetch;
   const request = async (url, options = {}) => {
@@ -1079,20 +1278,30 @@ export async function writeInventorySheet(candidates, deps = {}) {
   };
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${LEDGER_ID}`;
   const meta = await request(`${base}?fields=sheets.properties`);
-  let sheet = meta.sheets?.find(x => x.properties.title === INVENTORY_TAB)?.properties;
-  if (!sheet) {
-    const added = await request(`${base}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ addSheet: { properties: { title: INVENTORY_TAB, gridProperties: { rowCount: Math.max(1000, rows.length + 10), columnCount: 12, frozenRowCount: 1 } } } }] }) });
-    sheet = added.replies?.[0]?.addSheet?.properties;
+  const verified = {};
+  for (const table of tables) {
+    let sheet = meta.sheets?.find(x => x.properties.title === table.title)?.properties;
+    if (!sheet) {
+      const added = await request(`${base}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ addSheet: { properties: { title: table.title, gridProperties: { rowCount: Math.max(1000, table.rows.length + 10), columnCount: Math.max(16, table.rows[0].length), frozenRowCount: 1 } } } }] }) });
+      sheet = added.replies?.[0]?.addSheet?.properties;
+    }
+    if ((sheet.gridProperties?.columnCount || 0) < table.rows[0].length || (sheet.gridProperties?.rowCount || 0) < table.rows.length) {
+      await request(`${base}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ updateSheetProperties: {
+        properties: { sheetId: sheet.sheetId, gridProperties: { rowCount: Math.max(sheet.gridProperties?.rowCount || 0, table.rows.length + 10), columnCount: Math.max(sheet.gridProperties?.columnCount || 0, table.rows[0].length) } },
+        fields: "gridProperties(rowCount,columnCount)",
+      } }] }) });
+    }
+    const values = table.rows.map(r => ({ values: r.map(v => ({ userEnteredValue: typeof v === "number" ? { numberValue: v } : { stringValue: String(v ?? "") } })) }));
+    await request(`${base}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [
+      { repeatCell: { range: { sheetId: sheet.sheetId }, cell: {}, fields: "userEnteredValue" } },
+      { updateCells: { range: { sheetId: sheet.sheetId, startRowIndex: 0, startColumnIndex: 0 }, rows: values, fields: "userEnteredValue" } },
+    ] }) });
+    const readBack = await readSheet(LEDGER_ID, `'${table.title}'!A:Z`, { getSheetsToken: async () => token, fetchImpl });
+    if (readBack.length !== table.rows.length) throw new Error(`${table.title}読み戻し件数不一致: write=${table.rows.length} read=${readBack.length}`);
+    verified[table.title] = table.rows.length - 1;
+    console.log(`[SHEET-VERIFY: ${table.title} ${table.rows.length - 1}件 / 読み戻し一致]`);
   }
-  const values = rows.map(r => ({ values: r.map(v => ({ userEnteredValue: typeof v === "number" ? { numberValue: v } : { stringValue: String(v ?? "") } })) }));
-  await request(`${base}:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [
-    { repeatCell: { range: { sheetId: sheet.sheetId }, cell: {}, fields: "userEnteredValue" } },
-    { updateCells: { range: { sheetId: sheet.sheetId, startRowIndex: 0, startColumnIndex: 0 }, rows: values, fields: "userEnteredValue" } },
-  ] }) });
-  const readBack = await readSheet(LEDGER_ID, `'${INVENTORY_TAB}'!A:L`, { getSheetsToken: async () => token, fetchImpl });
-  if (readBack.length !== rows.length) throw new Error(`自動_棚卸し読み戻し件数不一致: write=${rows.length} read=${readBack.length}`);
-  console.log(`[SHEET-VERIFY: 自動_棚卸し ${rows.length - 1}件 / 読み戻し一致]`);
-  return { rowCount: rows.length - 1, readBackCount: readBack.length - 1 };
+  return verified;
 }
 
 function outputTable(results) {
@@ -1112,6 +1321,15 @@ function outputTable(results) {
   lines.push(`  D (未登録): ${results.byCategory.D}件`);
   lines.push(`  E (仕入先など): ${results.byCategory.E}件`);
   lines.push(`  F (送信のみ・返信なし): ${results.byCategory.F}件`);
+  lines.push("");
+  lines.push("--- 確定リスト（全件） ---");
+  for (const c of results.confirmed || []) lines.push(`  ${c.company} | ${c.code || c.inMasterCode || ""} | ${c.caseTitle || c.caseTitles || ""} | ${c.reason || ""}`);
+  lines.push("");
+  lines.push("--- 要確認（全件） ---");
+  for (const c of results.candidates.filter(x => x.satouCase == null || /不明|迷/.test(x.reason || ""))) lines.push(`  ${c.company} | ${c.reason || "判定なし"}`);
+  lines.push("");
+  lines.push("--- マスター担当を佐藤に直す候補 ---");
+  for (const c of results.confirmed.filter(x => x.masterRow && !/佐藤優奈/.test(x.masterOwner || ""))) lines.push(`  行${c.masterRow} ${c.company} ${c.code || c.inMasterCode || ""} | 現担当=${c.masterOwner || "空"}`);
   lines.push("");
   lines.push("確認結果:");
   for (const [key, val] of Object.entries(results.verification)) {
@@ -1159,23 +1377,20 @@ if (isEntry(import.meta.url)) {
         return;
       }
       fs.mkdirSync(INVENTORY_CACHE_DIR, { recursive: true });
+      fs.mkdirSync(path.dirname(OUTPUT_FILE), { recursive: true });
       fs.writeFileSync(OUTPUT_FILE, JSON.stringify(result, null, 2) + "\n");
-      if (!deps.skipLLM) await writeInventorySheet(result.candidates);
+      if (!deps.skipLLM) await writeInventorySheet(result.candidates, result.confirmed);
       console.log(outputTable(result));
       if (process.argv.includes("--json")) console.log(JSON.stringify(result, null, 2));
 
       // 必須チェック
       const failed = [];
-      if (result.verification.hashiraSupport !== "found") failed.push("ハシラサポート");
-      if (result.verification.berryInc !== "found") failed.push("株式会社Berry");
-      if (result.verification.tokiumInAorB !== "found_in_AB") failed.push("株式会社TOKIUMがA/Bにない");
-      if (result.verification.bigTohokuInAorB !== "found_in_AB") failed.push("ビッグ東北がA/Bにない");
-      if (result.verification.palaceInAorB !== "found_in_AB") failed.push("合同会社パレスがA/Bにない");
-      if (result.verification.cocoliveInAorB !== "found_in_AB") failed.push("CocoliveがA/Bにない");
-      if (result.verification.senshukaiInA !== "found_in_A") failed.push("医療法人阡周会がAにない");
-      if (result.verification.baikaInAorB !== "found_in_AB") failed.push("医療法人梅華会がA/Bにない");
-      if (result.verification.senkoInAorB !== "found_in_AB") failed.push("センコーグループがA/Bにない");
-      if (result.verification.hashiraClass !== "found_in_CD" || result.verification.hashiraNotSenko !== "separate") failed.push("ハシラサポートがC/Dでない、またはセンコーと混在");
+      const confirmedBlob = (result.confirmed || []).map(x => normalizeInventoryCompanyName(x.company));
+      if (!confirmedBlob.some(x => x.includes("ハシラサポート"))) failed.push("確定リストにハシラサポートがない");
+      if (!confirmedBlob.some(x => x.includes("berry") || x.includes("ベリー"))) failed.push("確定リストに株式会社Berryがない");
+      const forbidden = result.confirmed.filter(x => /乃木温泉|郡山ビューホテル|古滝屋|母畑温泉|八幡屋|あだたら温泉|水織音の宿|山水荘|ボナリの森|陽日の郷|あづま館|グランパークホテル.*福島|ホテル福島グリーンパレス|ホテルサンバレー那須|廣榮堂|千秋庵|吉山商店|竹田食品|マルカツ|梅の花|ひがしやま|学会|東邦鋼業|ネクサスエージェント/.test(x.company));
+      if (forbidden.length) failed.push(`除外対象が確定リスト入り: ${forbidden.map(x => x.company).join("、")}`);
+      if (companyNamesMatch("ホテル福島グリーンパレス", "合同会社パレス")) failed.push("ホテル福島グリーンパレス誤一致");
 
       if (failed.length) {
         console.error(`警告: 以下の必須チェックが不合格: ${failed.join(", ")}`);

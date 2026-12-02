@@ -10,6 +10,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Canonical sync is the only active writer; keep legacy functions below for recovery.
+$canonSync = Join-Path $PSScriptRoot 'onboarding-sync.mjs'
+if (Test-Path -LiteralPath $canonSync) {
+    $canonArgs = @($canonSync, '--rules-only')
+    if ($Force) { $canonArgs += '--force' }
+    & node @canonArgs
+    exit $LASTEXITCODE
+}
+Write-Error 'Canonical onboarding-sync.mjs is missing; original instructions retained.'
+exit 2
+
+
 $SyncHome    = if ($env:ORGIAST_HOME) { $env:ORGIAST_HOME } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { [Environment]::GetFolderPath('UserProfile') }
 if (-not $TargetPath) { $TargetPath = Join-Path $SyncHome '.claude\CLAUDE.md' }
 $RawUrl      = if ($env:ORGIAST_ONBOARDING_URL) { $env:ORGIAST_ONBOARDING_URL } else { 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/ONBOARDING.md' }

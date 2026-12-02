@@ -3,13 +3,14 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { redactSecrets } from '../redact-secrets.mjs';
 import { resolveFleetLabel } from './fleet-label.mjs';
 
 export const NOTICE = 'ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。\nルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。';
 export const MEMORY_NOTICE = 'この内容は正本 RULES-MASTER に移しました。ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。';
 export const ARCHIVE = 'archive/rules-sources-20261203';
 export const repoRoot = path.resolve(import.meta.dirname, '../..');
-export function redactSource(text) { return text.split(/\r?\n/).map(l => /token|key|password|Bearer|sk-/i.test(l) ? '[REDACTED]' : l).join('\n'); }
+export function redactSource(text) { return text.split(/\r?\n/).map(l => (/token|key|password|Bearer|sk-/i.test(l) || redactSecrets(l) !== l) ? '[REDACTED]' : l).join('\n'); }
 export function pcName(home = os.homedir()) {
   const label = resolveFleetLabel(home);
   if (label === 'kim-PC') return '000';
@@ -64,7 +65,13 @@ export function backup(file, dest) {
 export function applyCanon({ home = os.homedir(), repo = repoRoot, pc = pcName(home), apply = false, read = readCommitted } = {}) {
   validatePc(pc);
   let master;
-  try { master = read(repo, 'RULES-MASTER.md'); read(repo, `${ARCHIVE}/${pc}/CLAUDE.md`); }
+  try {
+    master = read(repo, 'RULES-MASTER.md');
+    const archived = read(repo, `${ARCHIVE}/${pc}/CLAUDE.md`);
+    const currentFile = path.join(home, '.claude/CLAUDE.md');
+    const current = fs.existsSync(currentFile) ? fs.readFileSync(currentFile, 'utf8') : '';
+    if (current && current !== pointer(home) && redactSource(current) !== archived) throw new Error('source changed after archive');
+  }
   catch { return { ok: false, exitCode: 2, pc, reason: 'origin/main の正本またはPCアーカイブ未確認', changed: [] }; }
   const entries = sources(home).filter(p => !/[\\/]skills[\\/]/.test(p));
   // Each feedback must be archived and explicitly migrated before it may be replaced.

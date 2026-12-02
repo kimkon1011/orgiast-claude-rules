@@ -43,22 +43,20 @@ function runWith(body) {
   const target = path.join(home, '.claude', 'CLAUDE.md');
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const url = `data:text/markdown;base64,${Buffer.from(body, 'utf8').toString('base64')}`;
-  const result = spawnSync(process.execPath, [script, '--force', `--target=${target}`], {
+  const result = spawnSync(process.execPath, [script, '--rules-only', '--force', `--target=${target}`], {
     encoding: 'utf8',
     env: { ...process.env, ORGIAST_HOME: home, ORGIAST_ONBOARDING_URL: url, ORGIAST_KEYSERVE_SECRET: '', ORGIAST_REPO: path.join(home, 'absent') },
   });
   return { result, home, target };
 }
 
-test('索引は強調記号付きの絶対ルール行(**🛑 など)を落とさない', () => {
+test('正本とアーカイブが未確認なら新しい本文を配布しない', () => {
   const { result, target } = runWith(bodyLines.join('\r\n'));
   assert.equal(result.status, 0, result.stderr);
-  const output = fs.readFileSync(target, 'utf8');
-  for (const mark of MARKS) assert.ok(output.includes(mark), `${mark} の絶対ルール行が索引から落ちている`);
-  assert.ok(!output.includes('捨てられる二番目'), '見出し直後の1文目以降まで残っている');
+  assert.equal(fs.existsSync(target), false, '未確認の正本からCLAUDE.mdを新規生成しない');
 });
 
-test('ラベル形式が日付でない既存マーカーでも置換され、ブロックが二重にならない', () => {
+test('正本のアーカイブ未確認なら既存マーカーと本文をそのまま保持する', () => {
   // 日付形式に固定すると、別形式で導入されたPCで置換に失敗し末尾追記になってブロックが二重化する。
   const before = '個人ルール\r\n<!-- BEGIN: オージャスト共通ルール (手動 v3) -->\r\n旧本文\r\n<!-- END: オージャスト共通ルール -->\r\n末尾\r\n';
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'onboarding-index-marker-'));
@@ -66,14 +64,14 @@ test('ラベル形式が日付でない既存マーカーでも置換され、�
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, before);
   const url = `data:text/markdown;base64,${Buffer.from(bodyLines.join('\r\n'), 'utf8').toString('base64')}`;
-  const result = spawnSync(process.execPath, [script, '--force', `--target=${target}`], {
+  const result = spawnSync(process.execPath, [script, '--rules-only', '--force', `--target=${target}`], {
     encoding: 'utf8',
     env: { ...process.env, ORGIAST_HOME: home, ORGIAST_ONBOARDING_URL: url, ORGIAST_KEYSERVE_SECRET: '', ORGIAST_REPO: path.join(home, 'absent') },
   });
   assert.equal(result.status, 0, result.stderr);
   const output = fs.readFileSync(target, 'utf8');
   assert.equal(output.match(/<!-- BEGIN: オージャスト共通ルール/g).length, 1, 'ブロックが二重になっている');
-  assert.ok(!output.includes('旧本文'), '旧ブロックが置換されていない');
+  assert.equal(output, before, 'マージ前は本文を置き換えない');
   assert.ok(output.startsWith('個人ルール'), 'マーカー外の個人ルールが失われた');
   assert.ok(output.includes('末尾'), 'マーカー外の末尾が失われた');
 });

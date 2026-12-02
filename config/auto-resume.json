@@ -10,5 +10,8 @@
   "hourlyResumeReason": "kim 2026-11-25: 止まったセッションを1時間ごとに自動で進める（上限つき・期日24h以内優先・3回進捗なしで kim 判断待ちへ）",
   "hourlyCap": 4,
   "perSessionDailyCap": 6,
-  "planUsageStopPct": 85
+  "planUsageStopPct": 85,
+  "caseLimitResume": true,
+  "caseLimitResumeReason": "kim 2026-12-03 承認: 上限停止のCaseDirだけをリセット時刻に再開。既存の一律再開設定は変更しない",
+  "caseLimitResumeCap": 4
 }

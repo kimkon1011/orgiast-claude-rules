@@ -33,12 +33,30 @@ export function parseA1Range(range) {
       a1 = text.slice(bang + 1);
     }
   }
-  const start = a1.split(':', 1)[0];
+  const [start, end = ''] = a1.split(':', 2);
   const match = /^([A-Za-z]+)(\d+)?$/.exec(start);
   if (!match) throw new Error(`Invalid A1 range: ${range}`);
+  const endMatch = end ? /^([A-Za-z]+)(\d+)?$/.exec(end) : null;
+  if (end && !endMatch) throw new Error(`Invalid A1 range: ${range}`);
   let columnIndex = 0;
   for (const char of match[1].toUpperCase()) columnIndex = columnIndex * 26 + char.charCodeAt(0) - 64;
-  return { sheetTitle, columnIndex: columnIndex - 1, rowIndex: match[2] ? Number(match[2]) - 1 : 0 };
+  return {
+    sheetTitle,
+    columnIndex: columnIndex - 1,
+    rowIndex: match[2] ? Number(match[2]) - 1 : 0,
+    endColumn: endMatch?.[1].toUpperCase() ?? null,
+  };
+}
+
+function columnLetters(columnCount) {
+  let value = columnCount;
+  let result = '';
+  while (value > 0) {
+    value--;
+    result = String.fromCharCode(65 + (value % 26)) + result;
+    value = Math.floor(value / 26);
+  }
+  return result;
 }
 
 export function rawCellData(value) {
@@ -138,7 +156,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
   async function resolveSheetId(id, sheetTitle) {
     if (!sheetIds.has(id)) {
       const meta = await metadata(id);
-      sheetIds.set(id, new Map((meta.sheets || []).map((sheet) => [sheet.properties.title, sheet.properties.sheetId])));
+      sheetIds.set(id, new Map((meta.sheets || []).map((sheet) => [sheet.properties.title, sheet.properties])));
     }
     const byTitle = sheetIds.get(id);
     const resolved = sheetTitle === null && byTitle.size === 1 ? byTitle.values().next().value : byTitle.get(sheetTitle);
@@ -151,7 +169,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     for (const { range, rows, append: isAppend = false } of conversions) {
       const parsed = parseA1Range(range);
       if (isAppend && parsed.columnIndex !== 0) throw new Error(`append fallback requires range starting at column A: ${range}`);
-      const sheetId = await resolveSheetId(id, parsed.sheetTitle);
+      const { sheetId } = await resolveSheetId(id, parsed.sheetTitle);
       if (isAppend) requests.push({ appendCells: { sheetId, rows: cellRows(rows), fields: 'userEnteredValue' } });
       else requests.push({ updateCells: { start: { sheetId, rowIndex: parsed.rowIndex, columnIndex: parsed.columnIndex }, rows: cellRows(rows), fields: 'userEnteredValue' } });
     }
@@ -169,7 +187,27 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
   }
   const append = (id, range, rows) => withStructuralFallback(
     () => request(id, `/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, 'POST', { range, majorDimension: 'ROWS', values: rows }),
-    () => structuralWrite(id, [{ range, rows, append: true }]),
+    async () => {
+      const parsed = parseA1Range(range);
+      if (parsed.columnIndex !== 0) throw new Error(`append fallback requires range starting at column A: ${range}`);
+      const resolved = await resolveSheetId(id, parsed.sheetTitle);
+      await structuralWrite(id, [{ range, rows, append: true }]);
+      const values = await get(id, range);
+      if (values.length < rows.length) throw new Error('append fallback read-back shorter than appended rows');
+      const last = values.length;
+      const first = last - rows.length + 1;
+      const updatedColumns = Math.max(0, ...rows.map((row) => row.length));
+      const lastCol = parsed.endColumn || columnLetters(updatedColumns);
+      return {
+        spreadsheetId: id,
+        updates: {
+          spreadsheetId: id,
+          updatedRange: `${quoteTab(resolved.title)}!A${first}:${lastCol}${last}`,
+          updatedRows: rows.length,
+          updatedColumns,
+        },
+      };
+    },
   );
   // PUT overwrites the same range with the same values, so retrying the write is idempotent.
   const update = (id, range, rows) => withStructuralFallback(

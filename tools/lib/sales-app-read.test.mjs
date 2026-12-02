@@ -180,6 +180,19 @@ test("findMatchingDeals: deal_code一致", () => {
   assert.equal(methods[0], "deal_code");
 });
 
+test("findMatchingDeals: archived_atありは全照合経路と重複件数から除外", () => {
+  const deals = [
+    { id: "archived", deal_code: "290131NHB", customer_id: "c1", archived_at: "2026-10-01T00:00:00Z" },
+    { id: "active", deal_code: "290131NHB", customer_id: "c1", archived_at: null, status: "長期フォロー" },
+  ];
+  const got = findMatchingDeals(
+    { code: "290131NHB", client: "日本文教出版" },
+    deals,
+    { customerById: new Map([["c1", { company_name: "日本文教出版" }]]) },
+  );
+  assert.deepEqual(got.deals.map((d) => d.id), ["active"]);
+});
+
 test("findMatchingDeals: 会社名一致で複数deal（営業アプリ内重複の検出）", () => {
   const caseItem = { code: "290131NHB", client: "日本文教出版株式会社" };
   const deals = [

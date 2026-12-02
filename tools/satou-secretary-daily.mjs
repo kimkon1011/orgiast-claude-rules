@@ -1632,8 +1632,13 @@ export async function deliverReport(report, { now = new Date(), deps = {}, sourc
     throw error;
   } finally { if (!sending || fs.existsSync(mark)) fs.unlinkSync(lock); }
 }
-export const summary = (r) =>
-  `satou-secretary ${r.executedAt} cases=${r.cases.length} mail=${r.mail.messages.length} unanswered=${r.mail.unanswered.length} departmentStoreJudgment=${r.mail.departmentStoreJudgment.length} departmentStoreCustomers=${r.mail.departmentStoreCustomers.length} calendar=${r.calendar.length} aimitsu=${r.mail.aimitsu.length} tldv=${r.tldv.items.length} actions=${r.actions.length} write=${r.write.mode || "sheet"} errors=${r.errors.length}${r.tldv.note ? ` note="${r.tldv.note}"` : ""}\n\n${r.report.text}\n\n[sync-plan] toApp=${r.salesApp?.syncPlan?.toApp?.length ?? 0}\n${outsideCategorySummary(r.inventory?.confirmed || []).text}`;
+export const summary = (r) => {
+  const toApp = r.salesApp?.syncPlan?.toApp || [];
+  const toAppLines = toApp.map((x) =>
+    `  code=${x.code || "null"} | 会社名=${x.company || ""} | 案件名=${x.title || ""}`,
+  );
+  return `satou-secretary ${r.executedAt} cases=${r.cases.length} mail=${r.mail.messages.length} unanswered=${r.mail.unanswered.length} departmentStoreJudgment=${r.mail.departmentStoreJudgment.length} departmentStoreCustomers=${r.mail.departmentStoreCustomers.length} calendar=${r.calendar.length} aimitsu=${r.mail.aimitsu.length} tldv=${r.tldv.items.length} actions=${r.actions.length} write=${r.write.mode || "sheet"} errors=${r.errors.length}${r.tldv.note ? ` note="${r.tldv.note}"` : ""}\n\n${r.report.text}\n\n[sync-plan] toApp=${toApp.length}${toAppLines.length ? `\n${toAppLines.join("\n")}` : ""}\n${outsideCategorySummary(r.inventory?.confirmed || []).text}`;
+};
 if (isEntry(import.meta.url)) {
   // --undo-sync <YYYY-MM-DD> のときは日報を作らず undo だけ
   const undoSyncIdx = process.argv.indexOf("--undo-sync");

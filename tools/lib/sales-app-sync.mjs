@@ -17,12 +17,17 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createHash } from "node:crypto";
 import { loadSalesAppConfig, supabaseSelect, hasSupabaseCreds, readSyncCatalog } from "./sales-app-read.mjs";
 import { baseDealCode, normalizeCompanyName, isMasterDone } from "./sales-app-read.mjs";
 
 /** 同期追加から除外する台帳状態（失注／納品完了／キャンセル） */
 export const SYNC_EXCLUDED_STATES = new Set(["失注", "納品完了", "キャンセル"]);
+
+/** 相手未確定時に会社名欄へ入るプレースホルダー。 */
+export function isPlaceholderCompany(value) {
+  const name = String(value ?? "").normalize("NFKC").trim();
+  return !name || /^(?:起業予定|創業予定|会社設立予定|\(?不明\)?|不明|未定|個人|個人客|一般|なし|無し|該当なし|unknown)$/i.test(name);
+}
 
 /** 台帳状態 → 営業アプリ status マッピング */
 export function ledgerStateToAppStatus(state) {
@@ -115,6 +120,7 @@ export function generateSyncPlan(
 ) {
   const { rows = [], appOnlyDeals = [] } = reconcileResult;
   const allDeals = opts.allDeals || [];
+  const activeDeals = allDeals.filter((d) => !d.archived_at);
   const satoDeals = allDeals.filter((d) => /佐藤/.test(String(d.sales_owner || "")));
   const appUrl = opts.appUrl || "";
   const customerCache = opts.customerById || new Map();
@@ -153,7 +159,7 @@ export function generateSyncPlan(
     const skipReasons = [];
 
     // (a) 同じ baseDealCode の deal がアプリにある
-    const existing = allDeals.find((d) => baseDealCode(d.deal_code) === baseCode);
+    const existing = activeDeals.find((d) => baseDealCode(d.deal_code) === baseCode);
     if (existing) skipReasons.push("a");
 
     // (c) reconcile 行の照合結果が「一致なし」以外（何かの deal に照合済み）
@@ -163,8 +169,7 @@ export function generateSyncPlan(
 
     // (b) 正規化会社名が一致する customer に archived_at が空の deal が1件以上ある
     if (companyKey && !skipReasons.includes("a")) {
-      for (const d of allDeals) {
-        if (d.archived_at) continue; // アーカイブ済みは除外
+      for (const d of activeDeals) {
         const cust = customerCache.get(d.customer_id);
         if (cust && normalizeCompanyName(cust.company_name) === companyKey) {
           skipReasons.push("b");
@@ -215,17 +220,16 @@ export function generateSyncPlan(
 
   const toApp = [...toAppByCode.values()];
   for (const candidate of opts.outsideCases || []) {
-    if (candidate.category !== "確定") continue;
+    if (candidate.category !== "確定" || candidate.role !== "顧客") continue;
     const companyKey = normalizeCompanyName(candidate.company);
     const state = candidate.state || candidate.inMasterState || "";
-    if (!companyKey || SYNC_EXCLUDED_STATES.has(state)) continue;
-    const code = baseDealCode(candidate.code || candidate.inMasterCode) ||
-      `INV-${createHash("sha256").update(companyKey).digest("hex").slice(0, 16)}`;
+    if (!companyKey || isPlaceholderCompany(candidate.company) || SYNC_EXCLUDED_STATES.has(state)) continue;
+    const code = baseDealCode(candidate.code || candidate.inMasterCode) || null;
     const customerIds = [...customerCache].filter(([, c]) => normalizeCompanyName(c.company_name) === companyKey).map(([id]) => id);
     const reasons = [];
-    if (allDeals.some(d => baseDealCode(d.deal_code) === code)) reasons.push("a");
-    if (allDeals.some(d => !d.archived_at && customerIds.includes(d.customer_id))) reasons.push("b");
-    if (toApp.some(item => item.companyKey === companyKey || item.code === code)) reasons.push("planned");
+    if (code && activeDeals.some(d => baseDealCode(d.deal_code) === code)) reasons.push("a");
+    if (activeDeals.some(d => customerIds.includes(d.customer_id))) reasons.push("b");
+    if (toApp.some(item => item.companyKey === companyKey || (code && item.code === code))) reasons.push("planned");
     if (reasons.length) {
       skipped.push({ code, company: candidate.company, name: candidate.caseTitle, reasons });
       continue;
@@ -370,8 +374,9 @@ export async function applySyncPlan(plan = {}, config = {}, opts = {}) {
         // 計画後に別担当が登録していても、全件の正規化名と有効dealを再照合する。
         const catalog = await readSyncCatalog(config, { fetchImpl });
         const matches = catalog.customers.filter(c => normalizeCompanyName(c.company_name) === item.companyKey);
-        if (catalog.deals.some(d => baseDealCode(d.deal_code) === baseDealCode(item.code) ||
-            (!d.archived_at && matches.some(c => c.id === d.customer_id)))) {
+        if (catalog.deals.some(d => !d.archived_at &&
+            ((item.code && baseDealCode(d.deal_code) === baseDealCode(item.code)) ||
+             matches.some(c => c.id === d.customer_id)))) {
           skipped++;
           continue;
         }
@@ -413,13 +418,15 @@ export async function applySyncPlan(plan = {}, config = {}, opts = {}) {
       }
 
       // 2. 同じ deal_code の deal が無いか再確認
-      const checkUrl = `${config.url}/rest/v1/deals?deal_code=eq.${encodeURIComponent(item.code)}&select=id`;
-      const checkRes = await fetchImpl(checkUrl, { headers, method: "GET" });
-      if (checkRes.ok) {
-        const existingDeal = await checkRes.json();
-        if (existingDeal && existingDeal.length) {
-          skipped++;
-          continue; // 既に存在する
+      if (item.code) {
+        const checkUrl = `${config.url}/rest/v1/deals?deal_code=eq.${encodeURIComponent(item.code)}&archived_at=is.null&select=id`;
+        const checkRes = await fetchImpl(checkUrl, { headers, method: "GET" });
+        if (checkRes.ok) {
+          const existingDeal = await checkRes.json();
+          if (existingDeal && existingDeal.length) {
+            skipped++;
+            continue; // 有効dealが既に存在する
+          }
         }
       }
 

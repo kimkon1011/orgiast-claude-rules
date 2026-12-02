@@ -578,6 +578,7 @@ export async function fetchDealActivitySummary(
  * 3. 正規化会社名の完全一致（汎用語は除外）
  */
 export function matchCaseToDeal(caseItem, deals, { customerById, linksByDeal } = {}) {
+  deals = (deals || []).filter((d) => !d.archived_at);
   const code = baseDealCode(caseItem?.code);
   if (code) {
     const hit = deals.find((d) => baseDealCode(d.deal_code) === code);
@@ -611,6 +612,7 @@ export function matchCaseToDeal(caseItem, deals, { customerById, linksByDeal } =
  * matchCaseToDeal が最初の1件だけ返すのに対し、こちらは重複も含めて返す。
  */
 export function findMatchingDeals(caseItem, deals, { customerById, linksByDeal } = {}) {
+  deals = (deals || []).filter((d) => !d.archived_at);
   const code = baseDealCode(caseItem?.code);
   const matched = [];
   const methods = [];

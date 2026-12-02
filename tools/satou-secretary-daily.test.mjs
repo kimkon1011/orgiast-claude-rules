@@ -66,7 +66,7 @@ test("日報dry-run: 棚卸し→件数→toAppを連結し、シートとSupaba
     readSyncCatalog: async () => ({ customers: [], deals: [] }),
     refreshDailyInventory: async deps => {
       assert.deepEqual(await deps.readLedger(), [["顧客"]]);
-      return { candidates: [], confirmed: [{ company: "メール社", category: "確定", caseTitle: "相談" }], errors: [], budgetNote: "棚卸しLLM判定は1日$0.5の費用枠に達したため保留" };
+      return { candidates: [], confirmed: [{ company: "メール社", category: "確定", role: "顧客", caseTitle: "相談" }], errors: [], budgetNote: "棚卸しLLM判定は1日$0.5の費用枠に達したため保留" };
     },
     sendDiscordDm: async () => assert.fail("dry-runで送らない"),
   } });

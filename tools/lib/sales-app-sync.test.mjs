@@ -13,13 +13,15 @@ import {
 
 test("台帳外toApp: 確定のみ・会社名重複防止・既存customer/product_type再利用", () => {
   const outsideCases = [
-    { company: "株式会社既存顧客", category: "確定", caseTitle: "相談" },
-    { company: "別担当社", category: "確定" },
-    { company: "新規社", category: "確定" },
-    { company: "株式会社新規社", category: "確定" },
-    { company: "送信のみ", category: "営業中（返事なし）" },
-    { company: "仕入先", category: "仕入先の疑い" },
-    { company: "終了社", category: "確定", state: "失注" },
+    { company: "株式会社既存顧客", category: "確定", role: "顧客", caseTitle: "相談" },
+    { company: "別担当社", category: "確定", role: "顧客" },
+    { company: "新規社", category: "確定", role: "顧客" },
+    { company: "株式会社新規社", category: "確定", role: "顧客" },
+    { company: "送信のみ", category: "営業中（返事なし）", role: "顧客" },
+    { company: "仕入先", category: "仕入先の疑い", role: "仕入先・会場" },
+    { company: "終了社", category: "確定", role: "顧客", state: "失注" },
+    { company: "起業予定", category: "確定", role: "顧客" },
+    { company: "Direct Net", category: "確定", role: "仕入先・会場", parentCase: "270301FDL" },
   ];
   const opts = { outsideCases, customerById: new Map([
     ["c1", { company_name: "既存顧客株式会社" }], ["c2", { company_name: "別担当社" }],
@@ -33,19 +35,19 @@ test("台帳外toApp: 確定のみ・会社名重複防止・既存customer/prod
   assert.equal(plan.toApp[0].productType, "レンタル");
   assert.equal(plan.toApp[0].appStatus, "進行中", "区分の確定を受注と混同しない");
   assert.deepEqual(plan.toApp[1].newCustomer, { company_name: "新規社" });
-  assert.equal(plan.toApp[1].code, generateSyncPlan({}, [], null, opts).toApp[1].code);
+  assert.equal(plan.toApp[1].code, null, "台帳にcodeが無い案件へ作り物codeを付けない");
   assert.ok(plan.skipped.some(x => x.company === "別担当社" && x.reasons.includes("b")));
 });
 
 test("台帳外toApp: 台帳から同会社を追加予定なら重ねない", () => {
   const plan = generateSyncPlan({ rows: [{ code: "C001", discrepancy: "営業アプリ未登録", matchMethod: "一致なし" }] },
     [{ code: "C001", client: "重複社", name: "案件", state: "提案中" }], null,
-    { outsideCases: [{ company: "株式会社重複社", category: "確定" }] });
+    { outsideCases: [{ company: "株式会社重複社", category: "確定", role: "顧客" }] });
   assert.equal(plan.toApp.length, 1);
 });
 
 test("台帳外apply: 計画後に同会社のdealができていたらPOSTしない", async () => {
-  const plan = generateSyncPlan({}, [], null, { outsideCases: [{ company: "株式会社同社", category: "確定" }] });
+  const plan = generateSyncPlan({}, [], null, { outsideCases: [{ company: "株式会社同社", category: "確定", role: "顧客" }] });
   const result = await applySyncPlan(plan, { url: "https://test.supabase.co", key: "test" }, {
     undoDir: "/tmp",
     fetchImpl: async (url, init) => {

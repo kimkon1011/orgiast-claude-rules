@@ -972,6 +972,8 @@ export async function runSecondPass(groups, classified, threadDetails, masterRow
       Object.assign(c, { role: "学会出展営業", parentCase: "", satouCase: false, reason: "自社の学会出展営業" });
     } else if (/東邦鋼業/.test(label)) {
       Object.assign(c, { role: "関係会社・社内", parentCase: "", satouCase: false, reason: "関係会社" });
+    } else if (/Direct\s*Net|株式会社ダイレクトネットワーク山口/i.test(label)) {
+      Object.assign(c, { role: "仕入先・会場", parentCase: "270301FDL", satouCase: false, reason: "270301FDL QR食券の仕入先" });
     } else if (c.company === "(不明)" && c.routes.includes("aimitsu") && /新着案件|未回答案件|PRONIアイミツ案件/.test(label)) {
       Object.assign(c, { role: "その他", parentCase: "", satouCase: false, reason: "当選前の新着通知" });
     }

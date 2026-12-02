@@ -1604,6 +1604,27 @@
       "archive": "archive/rules-sources-20261203/000-draft/RULES-MASTER-v2.md",
       "sha256": "1a1218ecd811ec717a7ae0251c59c1594884a625e21ea6ea5a1311a130c28f71",
       "bytes": 14840
+    },
+    {
+      "origin": "pr3130-1f01b50f",
+      "relative": "CLAUDE.md.template",
+      "archive": "archive/rules-sources-20261203/pr3130-1f01b50f/CLAUDE.md.template",
+      "sha256": "f179d98a3d69da8314d32d3fa63854d34c230a23e4df54fd93cb1efdcf8cf9e3",
+      "bytes": 28921
+    },
+    {
+      "origin": "pr3130-1f01b50f",
+      "relative": "ONBOARDING.md",
+      "archive": "archive/rules-sources-20261203/pr3130-1f01b50f/ONBOARDING.md",
+      "sha256": "2f861794e42ad16df909dcf90d23d4ab08daf85b849e735e79f36657238f03ec",
+      "bytes": 352481
+    },
+    {
+      "origin": "pr3130-1f01b50f",
+      "relative": "tools/claude-md-followup.md",
+      "archive": "archive/rules-sources-20261203/pr3130-1f01b50f/tools/claude-md-followup.md",
+      "sha256": "e4868da972727a8e4b4322eb87c429bb613da2ebd3103aab5a834ba836be8304",
+      "bytes": 746
     }
   ]
 }

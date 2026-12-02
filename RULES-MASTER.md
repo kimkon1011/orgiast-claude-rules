@@ -29061,3 +29061,1471 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 - 承認フックの直し（019）、配布確認・制限一覧（004）が出たら、2-5・3-5 の確かめ方にその実装名と結果を書き込む。
 - 承認者の記述（2-1）の食い違いは、別ジョブ rule-seiri-fix-0136 が文書側を直す。この v2 は金さん本人のみを正とする。
 <!-- end-rule-block -->
+
+
+## 出典: pr3130-1f01b50f/CLAUDE.md.template
+
+参照: [共通項目 354531b89337e707](#rule-354531b89337e707)
+
+参照: [共通項目 b4dbb335c48d822e](#rule-b4dbb335c48d822e)
+
+参照: [共通項目 f37e367812aeb9c3](#rule-f37e367812aeb9c3)
+
+参照: [共通項目 9acf2f7d5f039da4](#rule-9acf2f7d5f039da4)
+
+参照: [共通項目 0d6469db5befb035](#rule-0d6469db5befb035)
+
+参照: [共通項目 7af930aa2c14b73a](#rule-7af930aa2c14b73a)
+
+参照: [共通項目 98f9ccfc5b0ea052](#rule-98f9ccfc5b0ea052)
+
+参照: [共通項目 00b62b5c56a5b3c4](#rule-00b62b5c56a5b3c4)
+
+参照: [共通項目 c1b0c12eabf01c86](#rule-c1b0c12eabf01c86)
+
+参照: [共通項目 251a5f9417944490](#rule-251a5f9417944490)
+
+参照: [共通項目 463c8262dec0d9bd](#rule-463c8262dec0d9bd)
+
+<a id="rule-8ad3ea561bbc08e4"></a>
+<!-- rule-block:8ad3ea561bbc08e4 -->
+<!-- BEGIN: オージャスト共通ルール (自動同期 ONBOARDING.md) -->
+- 基本理念・判断基準（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md
+全文は ~/.claude/orgiast-onboarding.md。自動ロードされないため、判断に迷ったら Read ツールで該当節を読むこと
+### 🛑 絶対ルール
+**🔴 最上位: 即着手・前倒し・バッファ20%以上・最安手段（全文はCLAUDE.md最上部）**
+### 人の手間はAIの効率より優先
+**🔴 人の手間はAIの効率より上（kim 2026-11-16・全PC/アカウント）。金さん（user）/お客様の手間をAI効率のため犠牲にしない。手間最優先・送信前照合・完了検証表・費用対効果/長期利益を含む全ルールより優先し、照合/検証表と社外送信/削除/課金の承認は省略不可。userへ頼む前に修復→別経路→代行を調べClaude策を先頭にする。社外日程調整は秘書ツール（https://claude-pc.tailc5d751.ts.net/secretary/book 。kim@orgiast.jp と seisaku-team@orgiast.jp の両方が空いている日時。社内専用で、このURLと claude-pc.tailc5d751.ts.net/secretary 配下はお客様に送らない）から具体的な候補を本文に4〜5枠。合わなければお客様に別日を聞くか、AI側で追加の候補を出す。**
+**🔴 再発防止: 有料は無料・既存の検証後にだけ案内し、無料候補の検証表を付ける（有料を先に推奨しない）。試せることは往復せず1回で報告。推測を原因と断言せず検証は先に行う。社内片付け（古い下書き・空ファイル・重複）はAIが処理し事後1行報告（承認は社外影響と不可逆）。金さんへの文面は日本語。分かった原因は頼む前に直す。承認ダイアログが何度も出る方法（000の op CLI のデスクトップ連携など）は使わず、得になる機能（自動更新など）は止めない。**
+**🔴 金さんに設定・ボタン操作・確認を依頼する前に、その状態がすでに済んでいないかを必ず確認する。確認方法は、設定ファイル・レジストリ・ログ・API・画面の読み取りなど、金さんに通知が出ない方法を優先する。どうしても確かめられないときは「未確認」と明記し、「すでにオンなら何もしなくてよい」と書いたうえで、確かめる方法も一緒に出す。確認すると通知が出るかもしれない、という理由で確認を省略し、未確認のまま依頼に回すことは禁止する。**
+**🔴 質問前に決定台帳（`decisions/kim-decision-ledger.md`）を照合し、回答済みなら聞かない。doda有料掲載は申し込まない（応募者は対象外）。**
+**🔴 金さんの画面に確認・通知が出る操作は、事前に予告して了承を得てから実行し、最初に失敗したら止める。**
+### 1.1 自動化・手渡しの原則
+**🔴 AIで回避可能な認証コード入力をuserに頼まない。①認証情報複製→②Claudeがブラウザ認証を起動しuserは承認1回→③両方実測不可時のみコード入力（即提示・失効時自動再発行・[CODE-INPUT-UNAVOIDABLE]必須）。user-code-input-gate。**
+**🔴 判断の土台は基本理念（@~/.claude/orgiast-mission.md）。目的は user の生産性・長期的利益が最優先。乖離時は理念優先で rules repo へ修正提案。承認必須事項（送信・削除・課金等）は理念を理由に飛ばさない。**
+**🔴 応答は常に日本語（コード・識別子は原文可）。Stop hook の書き直しも日本語を保つ。response-language-gate が検査し、setup --converge が language: japanese を配布する。**
+**🔴 user操作は原則ゼロ。全員の手作業/再送/再入力/確認は最上位コスト。①Claude実行→②MCP/CLI/定期ジョブ/fleet等→③実測で不能な分だけmake-desktop-launcher.mjsでダブルクリック1個に。PowerShell貼付依頼禁止。全準備後、試行経路/結果/操作回数を「手間監査:」に記す。人の理解・同意は省かない（§1.1.0／§1.1.1）。**
+### 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない
+コスト最適化（ターン・調査・報告削減、委譲率・モデル格下げ）は、**すべて「user への聞き直しを1回も増やさない」範囲でのみ有効**。
+### 要望は根本から直す
+1件で終えず仕組みまで直す。
+### 副作用・影響は報告で終わらせず、その場で直す
+「〜なくなる／影響がある／残っている／注意」は当ターンで直して完了報告。
+**🔴 最上位原則: ユーザーの手作業を極限まで減らす（全業務・絶対 / 2026-08-01 kim厳命）**
+**🔴 判断軸はオージャストの長期的利益の最大化。案件（イベント等）の成功に必要な時期・顧客の意向から逆算し、空き枠・作業の都合・目の前のタスク完了（部分最適）で決めない。顧客の意向は社内の既定値・合格基準より優先（2026-10-27 cr）。**
+**🔴 user の時間は有限の経営資源。使うかはオージャストの長期的利益への貢献で判断。効く判断・同意・人にしかできない操作には惜しまず使う。Claude にできることを部分最適（トークン・ターン・ゲート）で user へ回すのは絶対禁止。**
+**⚙️ 設計時点からuserの手間ゼロを前提にし、値の自動検出・準備を済ませた完成品を渡す。操作回数を先に数え、人の理解・同意は省かない。**
+**🔁 配布物は貼り替え不要の自動更新にする。安定参照を使い、配布先URLを検証し、キャッシュ差は配布者が吸収する。内容固定が必須の一回限りの配布だけSHA固定可。**
+**🛑 手間削減より人の理解・同意・他AIの安全判断を優先する。安全機構の解除誘導・情報を伏せた選択・説明なしの一括設定は禁止。配布は「何を・どこへ・なぜ」を明示してオプトイン。**
+**🔴 外部状態は直接照会、未照会は「未確認」。Claudeログ不在・ツール一覧（読込状態）は不在・未接続・実行不能を示さない。不能断定・userへの設定/接続依頼前、登録済み経路（memoryのreference_*ツール・DWD・GAS・CLI）を当ターンに試し失敗を記録。確率付き否定・userへの検証丸投げ禁止。**
+**🔴 判断材料は聞かれる前に調べる。user に聞く前の調査は回数無制限。費用・プラン・契約・招待・手作業の提案は、2案以上の比較表（月額・得られる枠・手間）＋出典＋推奨を付けて出す。decision-research-gate が差し戻す。**
+**🔴 社内連絡はDiscordで金功勇同席（既存グループDM→kim-PC、無ければBotDM＋写し）。PR は作った席が自分で着地させる。pr-land.mjs --title "<題>" --body-file <本文> でbaseへpushし着地させる（通常はautomerge、安全弁パスはCI合格後pr-merge、workflow変更は停止）。権限・鍵・マージを kim-PC に頼まない。不足時は `node tools/access-doctor.mjs --fix`。内部Gmail下書き禁止。**社内DMは承認不要。秘密値非記載。社外全文承認後。
+**🔴 無人ジョブの kim 宛報告は kim-inbox（~/.claude/kim-inbox、node tools/kim-inbox.mjs）に積み、セッションで回収する。kim 宛 Discord DM は全廃・例外なし（緊急を含む・全PC全アカウント）。ask は --answer まで毎プロンプト再提示、info は伝えたら --seen。クローズを止めず台帳を次セッションへ引き継ぐ。Discord MCP 直接送信はゲートが拒否し、旧 config/kim-discord-allowlist.json のカテゴリも廃止。詳細 docs/kim-inbox.md。**
+**🔴 期日は返答に【予定】行で書く（rules/schedule-autopilot.md）。**
+**🔴 社内ツールによるDriveの作成・コピーファイルは kim@orgiast.jp に編集権限を必ず付けて読み戻し、失敗を握りつぶさない。作成hook・毎日05:50スイープで補完。巡回は直近7日の共有制作アカウント・fleetの自動作成識別済みファイルのみ。社員の私物は対象外。**
+**🔴 人への連絡・共有は、受け手がその1通だけで用が済む形で送る（2026-10-29 nishi 指示・全アカウント全PC）**。Gmail・Drive・別チャットを開きに行かせない。受け手の手間は Claude Code の効率より優先する。
+**🔴 メールの送信・下書きはすべて seisaku-team@orgiast.jp。送信指示時は重複・矛盾照会**
+**🔴 お客様を予定に招待せず日時・会議URLはメール本文で伝える。打合せの予定は1つ、カンペ等の社内URLはその説明欄に。AI・求人・学会の予定は本人の打合せ以外「タスク」へ。全予定の件名・説明欄に案件名（期限はクライアント名＋案件名、不明なら作成しない）。**
+🔴 ブース営業（展示会ブース・Reブース・出展関連）の社外メールは佐藤優奈さん（satou@orgiast.jp）を必ずCCに入れる。gmail-draft.mjs 等が config/booth-sales-cc.json で自動付与し、既存下書きの送信でCC欠落なら止める（2026-11-23 kim 指示）。
+🔴 請求書を送るメール（件名・添付に請求書）は必ず CC に keiri2@orgiast.jp を入れる。gmail-draft.mjs 等が config/invoice-cc.json で自動付与し、既存下書きの送信でCC欠落なら止める（2026-11-27 kim 指示）。
+**🔴 メールは送信前に本文全文を提示し明示承認後のみ送る。多数宛は1社ずつ YES を得る。gmail-draft.mjs --send の自動チェック（スレッド全体の合意×見積明細：金額・数量・人件費・納品形態・日程等）を通し、block は修正する。生の Gmail API 送信は禁止。送信後は本文全文・添付の中身・送信日時/元/先/件名をチャットに表示する。**
+**🔴 送信前はsend-context-check。**
+### 送信の終わり方ルール
+送ると決まった連絡（メール・Discord・LINE・Beeper・くらしのマーケット・FAX）の作業は、次のどちらかで終わらせる。
+**🔴 公開前: 社外向けGoogleファイルはanyoneWithLinkとログアウトで実表示確認後に共有（同種も全確認）。公開前は/site-prelaunch-check。**
+**🔴 完了報告は「依頼範囲の全要素 × 実データ」の検証表で出し、できていない要素は Claude から対処案を出す。user に発見させない。**
+**🔴 承認待ちの文面・選択肢は毎回「【kim 確認用の全文】」で全文再掲し、遡らせない。NEXT-ACTION-BACKREF／NEXT-ACTION-APPROVAL-INLINE が検査する。状態が変わらない定期報告は「変化なし」1行のみ、確認事項・本文・手順・別件一覧を毎回再掲しない。**
+**🔴 Claude が決められる判断（過去の決定あり・支払い/同意不要・取り消せる）は聞かずに決めて進め、結果を報告する。**
+**🔴 ラベル（B案・①・案A・選択肢2・前回の案・PR番号だけ等）で指さず、同じ文に中身を書く。**
+**🔴 kim への報告は Stop ゲートの書き直し後、セッションの最後のメッセージに自己完結させる。結論1〜3行＋末尾3行「次に kim がすること／この後の自動進行／このセッション」が基本。検証表・手間監査・【最終まとめ】・【kim 確認用の全文】は該当時のみ付ける。【最終まとめ】には報告・確認事項の全文・kim の操作を載せ、操作に使う Drive URL は同じ行に書く。承認全文はフッター直前に置き、操作・手間監査・恒久策はその前に書く。過去の応答を参照させない。**
+**🔴 削除はuserの許可後のみ行う（組織指示12）。既存の削除手順・自動削除も許可範囲を確認してから実行する。**
+### 1.2 根本診断と依頼の根拠
+手作業依頼前に原因・代替経路を調査・証拠提示。
+### 1.3 GASの管理と実行（§1.3〜1.4）
+**🔴 GAS は clasp・GitHub 管理。`.gs` / `appsscript.json` に rules/gas.md を適用（コマンドキュー・read-back verify 必須）。新規は /gas-project-setup、kim の手作業は setupOnce 1クリックのみ。**
+**🔴 変更後は /deploy-verify の Layer1（ロジック再現）＋Layer2（Playwright実描画）で検証。デプロイ・UI・cron・委譲・マージした変更も本番経路で実行し、送信・通知・外部反映はAPIで読み戻すまで完了報告しない。**
+🔴 社外へ送る本文の完了主張（入力しました・予約しました等）は、送信前に読み戻し、`[CLAIM-EVIDENCE: 主張 => 読み戻し元]` を書く。outbound-claim-evidence-gate が止める（2026-10-27 TimeRex 実害）。
+### 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3）
+URL は §1.5 のアカウント指定、§1.5.0 の表示、§1.5.0.1 の事前共有をセットで行う。
+**🔴 Workspace の URL は authuser=開く人のメール を付け、本文に開くアカウントを書く。自分宛はその Claude 環境の userEmail、他人宛は共有済みの相手メールを使い、特定個人をハードコードしない。既存クエリには &authuser= を追加し、#gid 等のフラグメントより前に置く。本文の同じ行か直前に「<メール> で開いてください」と書く。script.google.com の /home/ 系だけは素URL＋アカウント切替案内の例外を維持する。 `/a/orgiast.jp/` は使わない。authuser は権限付与ではないため、§1.5.0.1 の共有を先に済ませる。Drive の kim 宛は ?authuser=kim@orgiast.jp、他の受け手はそのメールに置き換える。docs/script も同じ authuser 方式。**
+**🔴 kim が読む Doc は `tools/gdoc-publish.mjs --authuser <開く人のメール>`（リンク化・read-back 検証）で作る。Drive MCP の text/plain 直投は URL がリンク化されないので使わない。**
+**🔴 作業依頼は1通で実行可能にし、過去の会話・セッション・別Docを探させない。毎回、対象・元Doc/PR/ダッシュボードの直URLとアカウント・コマンド全文・ファイル/フォルダ名とパス・画面の場所と正確なラベル・終了後の返答と戻し方を同梱（§1.5.1／§1.5.2）。「前回と同じ／さっきの／先ほどの／例の／上記の」で省略せず、書き直しはClaudeが担う。**
+### 1.6 設定とhook（§1.6〜1.7）
+設定追加は許可済み、hookはUTF-8・実行環境の定石を守る。
+### 1.8〜1.10 プロジェクト立ち上げ
+作成・設定・CLI導入は自動化、人にしかできない操作は準備済みに。
+### 1.11 DWDとアカウント所有権（§1.11〜1.12）
+Google APIはDWD優先、着手時にサービス別所有アカウントを宣言。
+**🔴 全プロジェクトは「後で別アカウント（例: cr@orgiast.jp）へ管理を移す」前提（全PC全アカウント）。外部リソース最小、個人依存値は env/Binding、リポ直下に HANDOVER.md 必須。移管は「招待＋オーナー変更」だけで済む構成にする。**
+**1.12.1 移管前提の設計ルール**
+### 1.13 トークン効率
+**🔴 既定モデルは Opus。/session-close・記録の追記だけの締め、定型の確認・一覧化・整形・転記だけ Sonnet。迷ったら Opus。旧「自動は Sonnet のみ・Opus 禁止」は廃止。**
+**🔴 CLAUDE.md は恒久ルールのみ。静的な内容を上部に置き、進行中タスク・今日の数字・障害は載せない。報告は前置きなしで §1.1 に従う。モデル切替は乱発しない。探索は Agent ツールの Explore/general-purpose に「結果200字以内・コード本体なし」で委譲。実装は Codex、設計・横断調査・複数仮説は Opus/Fable（§1.16）、軽い確認・締めは Sonnet/Haiku。**
+### 1.13.1 effortLevelと品質
+effortLevelの既定は **medium**（kim 2026-09-17 改定）、lowは禁止。`settings-quality-guard` がlowへの変更をblockし、SessionStartでmediumへ復元する。highへの引き上げは設計・横断調査の時だけ、セッション単位で行う。thinking予算・監督モデル・実装先（Codex）を節約目的で下げないルールは維持し、節約は委譲・レスポンス数削減・無人ジョブの非Claude化・キャッシュ維持で行う。
+**🔴 大事な判断の前は必ず /advisor に相談してから決めて。**
+### 1.14 permission mode と安全装置
+`setup --converge` が配布する `permissions.defaultMode` は `bypassPermissions`（kim 2026-09-17 決定）。安全は deny リスト（allow-rules.json）と社内 hook の2層で担保する。
+### 1.15 自律進行・セッション引継ぎ
+**毎時・上限つきで再開。**
+**🔴 セッションは1目的。完了時は確認なしで/session-close、次を自動起動。早朝に未クローズ確認。リモート常時有効、スマホ用空きセッションを3つ。タイトル頭=PC番号+【閉じて可】/【MM/DD/HH:MMまで】。閉じて可=終了定型文+user残作業なし。待機フッター=納期/残作業/不明理由。期限=min(返信見込み,納期−残作業−予備)、Claude外監視しcheck達成/納期危険時のみ再開。§1.15。**
+### 案件の引き継ぎ（全アカウント共通）
+kim が操作する対象アカウントの案件作業は、案件ID・案件一覧の名前から自動で紐付き、Drive ハブの `case-sessions/<案件ID>/` に残る。
+**🔴 案件引継ぎ: kim操作席の案件は case-sessions に自動保存。別席は /case-resume <案件ID/案件名>（初回6KB以内）、明示紐付けは /case <案件ID>。全文は必要箇所だけ同期してGrepし、閉じる前に case-handoff.mjs flush でSTATE更新を確認（§1.15）。**
+### 1.16 Fableの用途制限
+FableはplanIncludedがtrueなら監督のみ可、falseなら全用途禁止。
+### 1.17 Codexへの実装委譲
+Codex実装、Claude設計・指示・レビュー・検証、追加費用ゼロを優先検討。
+**🔴 Codexへの指示は必ずファイルで渡す。シェルを1層も通さない・TTYなし・パイプなし。**
+**🔴 費用対効果は①既存自動化/ローカル（消費ゼロ）→②Codex（コード・定額）／Manus（Web調査・エンリッチ・専用枠）→③従量は最小モデル（分類Haiku→量産Sonnet→Opusは品質差実測・正当化）→④大量消費は着手前に費用見込み1行。未導入は自分でinstallする。Fableは監督のみ、実装/量産/分類は禁止。実装の切替は §1.18 の非Claude全滅時停止・費用提示・kim承認を守り、userの往復・開発品質を犠牲にしない（§1.17.1）。**
+### 1.18 監督と実行レーン
+監督は実働抑制・用途別委譲、検証責任・1セッション1目的を厳守。
+**🔴 安いAIの利用状況（PC×Claudeアカウント×AI×契約アカウント）はクラウド台帳の「PCログイン」「クラウド契約」タブを正本とし、`fleet-sheet-report` が全PCから自動記録する。鍵の追加・差し替え時は `config/ai-key-owners.json` に鍵末尾4文字と契約アカウントを追記する。**
+**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] によるセッション限定60分だけ、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止める。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
+### 1.18.2 Grok Bot にブラウザ実操作を委譲
+Claude Code・Codex・安いLLMは**APIがあるものしか触れない**。
+### 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則
+- Fable（および Opus）の担当は設計・タスク分解・指示・レビュー・検証だけ。
+**🔴 他AI（Codex／Gemini／DeepSeek／Groq／Kimi／Mistral／OpenRouter／GLM）は使うのが既定、Claudeだけは理由が必要。残高切れは入金（オートチャージON）、キー失効/403は再発行、429は別の他AIへ。「外す／やめる／縮小」を選択肢にせず、障害は別の他AIで吸収し復旧後に戻す。割り振りは先に具体名で書く（要約=Gemini、下書き=Kimi、実装=Codex、Claude=verify）。「必要なら使う」は禁止。**
+**🔴 故障レーンは全PC・無人でも同じセッションで最優先修復し、Claude は作業を肩代わりしない。codex-do 失敗時は lane-health.json の次の安いレーンへ渡し直し、全レーン停止なら止めて `~/.claude/lane-watch/status.md` の理由と kim の操作を報告する。人にしかできない操作は kim へ直接頼み実呼び出し成功まで確認。lane-repair-first-gate が未修復の通常作業を止める。node tools/lane-doctor.mjs --probe か lane-repair-log.mjs --lane <名> --tried "<試行>" --result fixed|unfixable（6時間有効）で記録し [LANE-REPAIR] を書く。reset 既知の429/usage_limitは quota_wait として別の安いレーンへ。Codex probe失敗はWSL終了コードでも切り分け、「生存 ✅」だけを信用しない。**
+### 1.19 マキモノとハイブリッド企画書
+完成済み指示書を探し着手（画像・資料: §1.19.1／1.19.2）。
+### 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない
+「ChatGPTで作って」のデザインは**OpenAI画像生成で作り忠実に実装**。
+### 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置）
+**🔴 見せる資料はハイブリッド企画書モデル（Claude組版×Gemini写真×Genspark参照）で作り、/design-deck skill を使う。**
+### 1.20 auto mode classifier と共存する Bash 規約
+Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
+### 1.21 司令塔プロトコルの差分運用
+実行指示: `protocols/HANDOFF.md`、前提可変の判断: `protocols/DECISION-TEMPLATE.md`。
+### 1.22 事故は型で直す
+**🔴 事故・手戻り・user発見の不具合は①原因を型で言語化 ②同型を横断修正 ③機械ゲート（文書だけ不可）④全PC配布はconverge ⑤protocols/INCIDENT-TYPES.md に1行追記。完了報告に「型／横展開した箇所数／追加ゲート」。fleet-mailは相談・状態照会用で変更依頼に使わず、反映はfleet-status実データで報告、未ビーコンは未確認。**
+### 2.1 データ・文書・外部ツール（§2.1〜2.7）
+捏造禁止、辞書・仕様は実装と一致、外部ツール別の操作規約遵守；業務ファイルは Google Workspace で作り、LINE・Discord 等で届く証拠画像（署名済み書類・レシート等）は受信時にローカルと案件 Drive へ保存し、共有は案件指定どおりにする（ドメイン自動共有は外す）。
+**🔴 備品管理表（全体）『備品在庫管理表』の K列（現在在庫数）は関数列。K には何も書かない（在庫数は E列）。K を跨ぐ範囲は分けて書く。bihin-kcol-gate が止める。**
+**🔴 業務の表・文書・スライドはGoogle形式で案件Driveに置き、共有済みURLで渡す。ローカルOffice/CSV・Claude Docs・artifact URLの納品禁止。社外指定形式はGoogle正本から書き出して添付（§2.6.2）。**
+**2.6.2 業務の表・文書・スライドは Google Workspace で作る（Excel/Word/PowerPoint を作らない・絶対）**
+**🔴 納品前に全ページ画像を目視。**
+### 2.8 AI費用・夜間処理・無人運転
+**🔴 定期処理（タスクスケジューラ・cron・ループ）は、LLM を起こす前に `tools/lib/change-gate.mjs` で新着・変化を判定し、変化なしなら起動しない。差分カーソルを成功後だけ保存し、週次で `routine-usage-weekly` を点検する。**
+**🔴 アプリ（デプロイ済み・Actions・cron・GAS・スクリプト）のLLM/検索は他AIが既定。Claude API（@anthropic-ai/sdk・api.anthropic.com・claude-*）の新規利用・Claudeへの自動フォールバックも禁止。旧 LLM-PROVIDER-REASON は許可にならない。検索=Gemini Flash grounding、分類等=Groq/DeepSeek/Gemini Flashを基本に他AI3社以上を同一条件で実測し、障害時も別の他AIへ切替、全滅なら停止・通知する。既存Claude経路も置換する。有料一括20件超は1〜10件実測→[COST-ESTIMATE: 1件 $X(n件実測)×N件=$Y / 上限$Z]→承認→予算超過自動停止。app-llm-cost-gate が検査（§2.8.0）。**
+**2.8.0 🔴 最優先: アプリが呼ぶ LLM/検索 API も他AIが既定・一括実行は実測と予算上限が先**
+### 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12）
+### 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5）
+各PCで自動取込・自己更新・コスト点検、setup --convergeでallow追加。
+🔴 followup-ledger: 頼んだら・受けたら1行（金さんの依頼も全件、済は金さん判断）。
+🔴 完了は実物（URL・返信・追跡番号・ファイル）。exit 0・approvedだけは不可。
+🔴 `node tools/followup-ledger.mjs add --id <ID> --to <相手> --channel <経路> --chat <ID> --task "<依頼>" --done-when "<完了条件>" --kind human --requested-by <依頼元> --tema-check <記録ファイル>`
+🔴 AI宛ては `--kind ai`。「AしたらB」は add --after/--then/--detect/--due。
+🔴 登録失敗は `node tools/followup-ledger.mjs doctor` → 復旧後 `node tools/followup-ledger.mjs sync`。
+🔴 正本: https://docs.google.com/spreadsheets/d/1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U/edit
+- 全社共有の知見（kim 本人が操作する生存席の memory を毎日自動配布・読み取り専用）: @~/.claude/shared-memory/MEMORY.md ／ 詳細は同ディレクトリの index/*.md と各ファイルを Read で辿る
+- 制作・営業・見積・案件の着手前: ~/.claude/knowledge/production-sales/00_INDEX.md を読み、必要な節だけ Grep。全文を丸読みしない。
+<!-- END: オージャスト共通ルール -->
+<!-- end-rule-block -->
+
+
+## 出典: pr3130-1f01b50f/ONBOARDING.md
+
+参照: [共通項目 38f9798ccf442768](#rule-38f9798ccf442768)
+
+参照: [共通項目 a637e7e8094dda7d](#rule-a637e7e8094dda7d)
+
+参照: [共通項目 a0710e75d9319d13](#rule-a0710e75d9319d13)
+
+参照: [共通項目 cb3f91d54eee30e5](#rule-cb3f91d54eee30e5)
+
+参照: [共通項目 990c3a70bf67ca9a](#rule-990c3a70bf67ca9a)
+
+参照: [共通項目 6fc55322460104ec](#rule-6fc55322460104ec)
+
+参照: [共通項目 5c93b17341c0ca0f](#rule-5c93b17341c0ca0f)
+
+参照: [共通項目 72f86ee7afb13d02](#rule-72f86ee7afb13d02)
+
+参照: [共通項目 a42bedb2fab20e72](#rule-a42bedb2fab20e72)
+
+参照: [共通項目 4506a4f921ca4287](#rule-4506a4f921ca4287)
+
+参照: [共通項目 db22c8a8f4aef8d9](#rule-db22c8a8f4aef8d9)
+
+参照: [共通項目 f92a4ea7cb611856](#rule-f92a4ea7cb611856)
+
+参照: [共通項目 9b702d0c14472521](#rule-9b702d0c14472521)
+
+参照: [共通項目 7c6240ebb27c6d7e](#rule-7c6240ebb27c6d7e)
+
+参照: [共通項目 065afb7393931a2c](#rule-065afb7393931a2c)
+
+参照: [共通項目 f7cc1c0e0a887563](#rule-f7cc1c0e0a887563)
+
+参照: [共通項目 645f416fda69e5c1](#rule-645f416fda69e5c1)
+
+参照: [共通項目 7137414c2713a2db](#rule-7137414c2713a2db)
+
+参照: [共通項目 f66d271fc5b90a51](#rule-f66d271fc5b90a51)
+
+参照: [共通項目 c0043f039bd39ab9](#rule-c0043f039bd39ab9)
+
+参照: [共通項目 ed80400430dc21f5](#rule-ed80400430dc21f5)
+
+参照: [共通項目 34953d2c844ee730](#rule-34953d2c844ee730)
+
+参照: [共通項目 652c42530f62c427](#rule-652c42530f62c427)
+
+参照: [共通項目 de4db7865f34cb45](#rule-de4db7865f34cb45)
+
+参照: [共通項目 d54b63b177a25221](#rule-d54b63b177a25221)
+
+参照: [共通項目 6a5a7ac174cdd6c9](#rule-6a5a7ac174cdd6c9)
+
+参照: [共通項目 78474250038e5179](#rule-78474250038e5179)
+
+参照: [共通項目 25a80bfb61efa3ff](#rule-25a80bfb61efa3ff)
+
+参照: [共通項目 e83f8b9b57c4dc5b](#rule-e83f8b9b57c4dc5b)
+
+参照: [共通項目 8175120016f010e0](#rule-8175120016f010e0)
+
+参照: [共通項目 ab64d94fe4d8e5a2](#rule-ab64d94fe4d8e5a2)
+
+参照: [共通項目 5434f431c37fc963](#rule-5434f431c37fc963)
+
+参照: [共通項目 22caf3f7e85ac392](#rule-22caf3f7e85ac392)
+
+参照: [共通項目 a8ec69c789b0267a](#rule-a8ec69c789b0267a)
+
+参照: [共通項目 247d97fd9298ebe2](#rule-247d97fd9298ebe2)
+
+参照: [共通項目 89fa9b8aa50b7067](#rule-89fa9b8aa50b7067)
+
+参照: [共通項目 b1b32090d184de33](#rule-b1b32090d184de33)
+
+参照: [共通項目 06d27affc7d0510d](#rule-06d27affc7d0510d)
+
+参照: [共通項目 c944b98292559a22](#rule-c944b98292559a22)
+
+参照: [共通項目 8d4beb21c55eaed1](#rule-8d4beb21c55eaed1)
+
+参照: [共通項目 1735760ee04cd11b](#rule-1735760ee04cd11b)
+
+参照: [共通項目 f45a1e120a0a167d](#rule-f45a1e120a0a167d)
+
+参照: [共通項目 c26f98116311954b](#rule-c26f98116311954b)
+
+参照: [共通項目 58dd6c276d70690e](#rule-58dd6c276d70690e)
+
+参照: [共通項目 dedb43d9dbf0fdc6](#rule-dedb43d9dbf0fdc6)
+
+参照: [共通項目 a1c5c5ffe770d34b](#rule-a1c5c5ffe770d34b)
+
+参照: [共通項目 2e6287558135aec0](#rule-2e6287558135aec0)
+
+参照: [共通項目 382a528ccf6e7a0d](#rule-382a528ccf6e7a0d)
+
+参照: [共通項目 8c4d92c1015333c6](#rule-8c4d92c1015333c6)
+
+参照: [共通項目 3b16657fecba9e86](#rule-3b16657fecba9e86)
+
+参照: [共通項目 d14e5ac5627cd725](#rule-d14e5ac5627cd725)
+
+参照: [共通項目 b3d58eb6ca953a17](#rule-b3d58eb6ca953a17)
+
+参照: [共通項目 f76995fd3ed388cc](#rule-f76995fd3ed388cc)
+
+参照: [共通項目 959bbf6b7ad5603a](#rule-959bbf6b7ad5603a)
+
+参照: [共通項目 24e6cf27e9a36ed8](#rule-24e6cf27e9a36ed8)
+
+参照: [共通項目 e03aea7d08f3b7cc](#rule-e03aea7d08f3b7cc)
+
+参照: [共通項目 a606f81a994f6db6](#rule-a606f81a994f6db6)
+
+参照: [共通項目 6928957999a0a037](#rule-6928957999a0a037)
+
+参照: [共通項目 f409d1bda80936fe](#rule-f409d1bda80936fe)
+
+参照: [共通項目 e3f8e251ca8f6221](#rule-e3f8e251ca8f6221)
+
+参照: [共通項目 4dcf9450c48af88d](#rule-4dcf9450c48af88d)
+
+参照: [共通項目 bffa2d19414c6e8a](#rule-bffa2d19414c6e8a)
+
+参照: [共通項目 ab6282f1f69039a5](#rule-ab6282f1f69039a5)
+
+参照: [共通項目 67f1cb95cef4926c](#rule-67f1cb95cef4926c)
+
+参照: [共通項目 768db05eb1d81463](#rule-768db05eb1d81463)
+
+参照: [共通項目 d52d0d6053c698bb](#rule-d52d0d6053c698bb)
+
+参照: [共通項目 9e662e23a8a29c5d](#rule-9e662e23a8a29c5d)
+
+参照: [共通項目 eb7eb4a00360872c](#rule-eb7eb4a00360872c)
+
+参照: [共通項目 3ab1b02c5755e557](#rule-3ab1b02c5755e557)
+
+参照: [共通項目 09ee0d9568fd978b](#rule-09ee0d9568fd978b)
+
+参照: [共通項目 d1a9949105506737](#rule-d1a9949105506737)
+
+参照: [共通項目 16f9868a5b5964a6](#rule-16f9868a5b5964a6)
+
+参照: [共通項目 13ebdd3172018e0c](#rule-13ebdd3172018e0c)
+
+参照: [共通項目 84be59e29895cf35](#rule-84be59e29895cf35)
+
+参照: [共通項目 3a5781ac6c6c9553](#rule-3a5781ac6c6c9553)
+
+参照: [共通項目 b546cd126aa10234](#rule-b546cd126aa10234)
+
+参照: [共通項目 04a03efa5fb6f2e5](#rule-04a03efa5fb6f2e5)
+
+参照: [共通項目 10a574854aa88825](#rule-10a574854aa88825)
+
+参照: [共通項目 fedb63e1cef47507](#rule-fedb63e1cef47507)
+
+参照: [共通項目 e729e6cf83aa7b26](#rule-e729e6cf83aa7b26)
+
+参照: [共通項目 2f45e888cc4451ec](#rule-2f45e888cc4451ec)
+
+参照: [共通項目 f057c3da4031ead8](#rule-f057c3da4031ead8)
+
+参照: [共通項目 92ba892f970aef0a](#rule-92ba892f970aef0a)
+
+参照: [共通項目 c43da29533957c4a](#rule-c43da29533957c4a)
+
+参照: [共通項目 e266992a07135c57](#rule-e266992a07135c57)
+
+参照: [共通項目 1d9d8cca28147bf6](#rule-1d9d8cca28147bf6)
+
+参照: [共通項目 de19299d73dbc90f](#rule-de19299d73dbc90f)
+
+参照: [共通項目 782d6ab01118eb83](#rule-782d6ab01118eb83)
+
+参照: [共通項目 605fbec64b5a1b95](#rule-605fbec64b5a1b95)
+
+参照: [共通項目 a8fde0ae47d94bae](#rule-a8fde0ae47d94bae)
+
+参照: [共通項目 bd197bed957d854c](#rule-bd197bed957d854c)
+
+参照: [共通項目 ab9546cc1a02f4fa](#rule-ab9546cc1a02f4fa)
+
+参照: [共通項目 f55ae456caf4353f](#rule-f55ae456caf4353f)
+
+参照: [共通項目 9fac96cb3dfc6822](#rule-9fac96cb3dfc6822)
+
+参照: [共通項目 6fca35ca92ef4f67](#rule-6fca35ca92ef4f67)
+
+参照: [共通項目 9676326e1308025a](#rule-9676326e1308025a)
+
+参照: [共通項目 a1744d1d1d3ba4ba](#rule-a1744d1d1d3ba4ba)
+
+参照: [共通項目 161c020b22f8bc13](#rule-161c020b22f8bc13)
+
+参照: [共通項目 2ca797a18fcbfb65](#rule-2ca797a18fcbfb65)
+
+参照: [共通項目 aff7dedda5423332](#rule-aff7dedda5423332)
+
+参照: [共通項目 128cc3740bee9361](#rule-128cc3740bee9361)
+
+参照: [共通項目 637848db07448304](#rule-637848db07448304)
+
+参照: [共通項目 3c69a0729e337ca9](#rule-3c69a0729e337ca9)
+
+参照: [共通項目 2a017e3d5d3a969e](#rule-2a017e3d5d3a969e)
+
+参照: [共通項目 f29bb359d10df987](#rule-f29bb359d10df987)
+
+参照: [共通項目 b870c38d505b9811](#rule-b870c38d505b9811)
+
+参照: [共通項目 cdc4089394924e16](#rule-cdc4089394924e16)
+
+参照: [共通項目 494c309d7efe46f7](#rule-494c309d7efe46f7)
+
+参照: [共通項目 e8a4ba60ca926bec](#rule-e8a4ba60ca926bec)
+
+参照: [共通項目 e93c0c632ea8a41e](#rule-e93c0c632ea8a41e)
+
+参照: [共通項目 7c9ca65a226e6271](#rule-7c9ca65a226e6271)
+
+参照: [共通項目 fc6b9c9097cf9ecc](#rule-fc6b9c9097cf9ecc)
+
+参照: [共通項目 c45a3ed7892d5abf](#rule-c45a3ed7892d5abf)
+
+参照: [共通項目 8eabf0bbd20d458b](#rule-8eabf0bbd20d458b)
+
+参照: [共通項目 d901022810e185df](#rule-d901022810e185df)
+
+参照: [共通項目 d08e16387fcc0f9a](#rule-d08e16387fcc0f9a)
+
+参照: [共通項目 11cbf1da7b3c94a4](#rule-11cbf1da7b3c94a4)
+
+参照: [共通項目 d50e92904a0943a5](#rule-d50e92904a0943a5)
+
+参照: [共通項目 9e2db66e2694ece4](#rule-9e2db66e2694ece4)
+
+参照: [共通項目 ab7d2ce62f39f66a](#rule-ab7d2ce62f39f66a)
+
+参照: [共通項目 5b38a1185b1f55ad](#rule-5b38a1185b1f55ad)
+
+参照: [共通項目 73ca1e0ed1726a98](#rule-73ca1e0ed1726a98)
+
+参照: [共通項目 43d61264f69f3853](#rule-43d61264f69f3853)
+
+参照: [共通項目 275632deb6d5dcab](#rule-275632deb6d5dcab)
+
+参照: [共通項目 bef155ba586a7f10](#rule-bef155ba586a7f10)
+
+参照: [共通項目 45610fcd6aa2eccd](#rule-45610fcd6aa2eccd)
+
+参照: [共通項目 f7ab6ed5afa63cb7](#rule-f7ab6ed5afa63cb7)
+
+参照: [共通項目 75c507cb69800a73](#rule-75c507cb69800a73)
+
+参照: [共通項目 5b576ac6b1f56111](#rule-5b576ac6b1f56111)
+
+参照: [共通項目 04ddc01a97b3391c](#rule-04ddc01a97b3391c)
+
+参照: [共通項目 9a7fb867a72c81c8](#rule-9a7fb867a72c81c8)
+
+参照: [共通項目 8fcc1688cf8a0ac5](#rule-8fcc1688cf8a0ac5)
+
+参照: [共通項目 0e85429245264edc](#rule-0e85429245264edc)
+
+参照: [共通項目 5fed61b310d968db](#rule-5fed61b310d968db)
+
+参照: [共通項目 5a06ccc4ce780856](#rule-5a06ccc4ce780856)
+
+参照: [共通項目 a9d46f15693e808c](#rule-a9d46f15693e808c)
+
+参照: [共通項目 4488215a765f3984](#rule-4488215a765f3984)
+
+参照: [共通項目 aa3e1e5f8526233a](#rule-aa3e1e5f8526233a)
+
+参照: [共通項目 d4f282fb7efa14d5](#rule-d4f282fb7efa14d5)
+
+参照: [共通項目 e8b2a506d70214f4](#rule-e8b2a506d70214f4)
+
+参照: [共通項目 562c09f027405c40](#rule-562c09f027405c40)
+
+参照: [共通項目 7a9542c0a1559511](#rule-7a9542c0a1559511)
+
+参照: [共通項目 ec749812460bbe0a](#rule-ec749812460bbe0a)
+
+参照: [共通項目 5fb72a3be5d055e5](#rule-5fb72a3be5d055e5)
+
+参照: [共通項目 74996498f6f949fb](#rule-74996498f6f949fb)
+
+参照: [共通項目 d86a55a8ab6594fd](#rule-d86a55a8ab6594fd)
+
+参照: [共通項目 b1ac6bfbfa710625](#rule-b1ac6bfbfa710625)
+
+参照: [共通項目 19a7261dbc530f02](#rule-19a7261dbc530f02)
+
+参照: [共通項目 7a230609b687141e](#rule-7a230609b687141e)
+
+参照: [共通項目 30836363e0960232](#rule-30836363e0960232)
+
+参照: [共通項目 db69e33b3dbf2480](#rule-db69e33b3dbf2480)
+
+参照: [共通項目 33aa7e41ae7e7d27](#rule-33aa7e41ae7e7d27)
+
+参照: [共通項目 34c21242c5738d00](#rule-34c21242c5738d00)
+
+参照: [共通項目 b1b00bcf0e0d3a2f](#rule-b1b00bcf0e0d3a2f)
+
+参照: [共通項目 84f5ae8620312bed](#rule-84f5ae8620312bed)
+
+参照: [共通項目 1c52f0145f938a8a](#rule-1c52f0145f938a8a)
+
+参照: [共通項目 2ccb265f5bac369e](#rule-2ccb265f5bac369e)
+
+参照: [共通項目 a3973fe98119ec70](#rule-a3973fe98119ec70)
+
+参照: [共通項目 44c9e0c98da5839b](#rule-44c9e0c98da5839b)
+
+参照: [共通項目 91ab04cbb67199c3](#rule-91ab04cbb67199c3)
+
+参照: [共通項目 0294743e2bf15b81](#rule-0294743e2bf15b81)
+
+参照: [共通項目 2158b435a44c2704](#rule-2158b435a44c2704)
+
+参照: [共通項目 bbbd7e4af49609e3](#rule-bbbd7e4af49609e3)
+
+参照: [共通項目 9b980bcc2c65c4e8](#rule-9b980bcc2c65c4e8)
+
+参照: [共通項目 d9355db333f8a5f3](#rule-d9355db333f8a5f3)
+
+参照: [共通項目 8892937a4ce285af](#rule-8892937a4ce285af)
+
+参照: [共通項目 b8532e658ea5de15](#rule-b8532e658ea5de15)
+
+参照: [共通項目 984f1d1c91424566](#rule-984f1d1c91424566)
+
+参照: [共通項目 a5c435a9cc7b3313](#rule-a5c435a9cc7b3313)
+
+参照: [共通項目 43554a46d92abbdb](#rule-43554a46d92abbdb)
+
+参照: [共通項目 25fa7496f1546401](#rule-25fa7496f1546401)
+
+参照: [共通項目 50cac10da34d68ff](#rule-50cac10da34d68ff)
+
+参照: [共通項目 44f81fdf9c872882](#rule-44f81fdf9c872882)
+
+参照: [共通項目 4be4eeff2753888a](#rule-4be4eeff2753888a)
+
+参照: [共通項目 4b275c669aa7c20c](#rule-4b275c669aa7c20c)
+
+参照: [共通項目 fc53dd00b940836b](#rule-fc53dd00b940836b)
+
+参照: [共通項目 e7a6249c99d27e18](#rule-e7a6249c99d27e18)
+
+参照: [共通項目 36b72c8b4e0d712b](#rule-36b72c8b4e0d712b)
+
+参照: [共通項目 49427623e482619f](#rule-49427623e482619f)
+
+参照: [共通項目 e2b98b9fbe9a35e5](#rule-e2b98b9fbe9a35e5)
+
+参照: [共通項目 0a7f5dfc29a59798](#rule-0a7f5dfc29a59798)
+
+参照: [共通項目 1a4d6f459328c649](#rule-1a4d6f459328c649)
+
+参照: [共通項目 b1e679f3d733a2b4](#rule-b1e679f3d733a2b4)
+
+参照: [共通項目 af24c8ff775c9726](#rule-af24c8ff775c9726)
+
+参照: [共通項目 e6407166ab769edd](#rule-e6407166ab769edd)
+
+参照: [共通項目 3913c3a5b3192a8b](#rule-3913c3a5b3192a8b)
+
+参照: [共通項目 b94fcc8a31375d5b](#rule-b94fcc8a31375d5b)
+
+参照: [共通項目 93bb72dfbc43968d](#rule-93bb72dfbc43968d)
+
+参照: [共通項目 6f507bbcb6c70eb8](#rule-6f507bbcb6c70eb8)
+
+参照: [共通項目 d21aab18e964be12](#rule-d21aab18e964be12)
+
+参照: [共通項目 edc3afa82274d192](#rule-edc3afa82274d192)
+
+参照: [共通項目 d62c92a3382cdf64](#rule-d62c92a3382cdf64)
+
+参照: [共通項目 2e82b136c3697e89](#rule-2e82b136c3697e89)
+
+参照: [共通項目 764d7d8742a416d4](#rule-764d7d8742a416d4)
+
+参照: [共通項目 0e965c7aabc9ecb8](#rule-0e965c7aabc9ecb8)
+
+参照: [共通項目 e7fd2e921a816aef](#rule-e7fd2e921a816aef)
+
+参照: [共通項目 3de21034dfba2034](#rule-3de21034dfba2034)
+
+参照: [共通項目 ebf09d24b97ff500](#rule-ebf09d24b97ff500)
+
+参照: [共通項目 b0a20bf9f7301b6c](#rule-b0a20bf9f7301b6c)
+
+参照: [共通項目 9094bc34f6d5d81d](#rule-9094bc34f6d5d81d)
+
+参照: [共通項目 f7f7378cbcfabdc9](#rule-f7f7378cbcfabdc9)
+
+参照: [共通項目 214b387c6d6b7301](#rule-214b387c6d6b7301)
+
+参照: [共通項目 7f149c3884597048](#rule-7f149c3884597048)
+
+参照: [共通項目 36aab73541496e2d](#rule-36aab73541496e2d)
+
+参照: [共通項目 815c350269e057f0](#rule-815c350269e057f0)
+
+参照: [共通項目 38f85f15ddbea736](#rule-38f85f15ddbea736)
+
+参照: [共通項目 704b616d8f456940](#rule-704b616d8f456940)
+
+参照: [共通項目 8755ea70f96680cd](#rule-8755ea70f96680cd)
+
+参照: [共通項目 45288eaff33ba25b](#rule-45288eaff33ba25b)
+
+参照: [共通項目 1b06469616f779c4](#rule-1b06469616f779c4)
+
+参照: [共通項目 86e66f61117b0c8d](#rule-86e66f61117b0c8d)
+
+参照: [共通項目 409dc5518dd8c8e7](#rule-409dc5518dd8c8e7)
+
+参照: [共通項目 0d4819c1d36d0d54](#rule-0d4819c1d36d0d54)
+
+参照: [共通項目 8760460fcb75179a](#rule-8760460fcb75179a)
+
+参照: [共通項目 73c1659f1b614ddb](#rule-73c1659f1b614ddb)
+
+参照: [共通項目 8a747c16896e5779](#rule-8a747c16896e5779)
+
+参照: [共通項目 81e59546dfb4ff2b](#rule-81e59546dfb4ff2b)
+
+参照: [共通項目 89a007187b42a199](#rule-89a007187b42a199)
+
+参照: [共通項目 e794d2271642c620](#rule-e794d2271642c620)
+
+参照: [共通項目 92e3a649aab9128f](#rule-92e3a649aab9128f)
+
+参照: [共通項目 97db59b56bffd274](#rule-97db59b56bffd274)
+
+参照: [共通項目 f2e05b17ef78698c](#rule-f2e05b17ef78698c)
+
+参照: [共通項目 ca3e874edb7d1207](#rule-ca3e874edb7d1207)
+
+参照: [共通項目 a5d62bb339e6753c](#rule-a5d62bb339e6753c)
+
+参照: [共通項目 1863ab9e1242c47d](#rule-1863ab9e1242c47d)
+
+参照: [共通項目 42fa0506c871b275](#rule-42fa0506c871b275)
+
+参照: [共通項目 40127bbfb711c68e](#rule-40127bbfb711c68e)
+
+参照: [共通項目 883e2511e158869e](#rule-883e2511e158869e)
+
+参照: [共通項目 5d0dda42915ed5c5](#rule-5d0dda42915ed5c5)
+
+参照: [共通項目 014aad5e0c4e4834](#rule-014aad5e0c4e4834)
+
+参照: [共通項目 0291edbf1472cd7d](#rule-0291edbf1472cd7d)
+
+参照: [共通項目 18d41fe6ba77368e](#rule-18d41fe6ba77368e)
+
+参照: [共通項目 223dca385c1c2af2](#rule-223dca385c1c2af2)
+
+参照: [共通項目 adfdb5e700882aac](#rule-adfdb5e700882aac)
+
+参照: [共通項目 51876000272d3c7b](#rule-51876000272d3c7b)
+
+参照: [共通項目 f2321394e216e22a](#rule-f2321394e216e22a)
+
+参照: [共通項目 c180578fcc5afa50](#rule-c180578fcc5afa50)
+
+参照: [共通項目 4d2904f9cf3465be](#rule-4d2904f9cf3465be)
+
+参照: [共通項目 f10517ddb07b1862](#rule-f10517ddb07b1862)
+
+参照: [共通項目 4fb2f2be505a95f8](#rule-4fb2f2be505a95f8)
+
+参照: [共通項目 a5d0b32974a82e13](#rule-a5d0b32974a82e13)
+
+参照: [共通項目 5f903632b7634d2e](#rule-5f903632b7634d2e)
+
+参照: [共通項目 0563ea0f96b0f7f9](#rule-0563ea0f96b0f7f9)
+
+参照: [共通項目 ed83329e4c3a90f4](#rule-ed83329e4c3a90f4)
+
+参照: [共通項目 0410bd6962e7cae0](#rule-0410bd6962e7cae0)
+
+参照: [共通項目 68d05ad3fd309a8d](#rule-68d05ad3fd309a8d)
+
+参照: [共通項目 7df594ec9e1e8284](#rule-7df594ec9e1e8284)
+
+参照: [共通項目 28fe5cd830543a54](#rule-28fe5cd830543a54)
+
+参照: [共通項目 00df6bf05cb5ad3f](#rule-00df6bf05cb5ad3f)
+
+参照: [共通項目 a8da772444643723](#rule-a8da772444643723)
+
+参照: [共通項目 47f8a1a5fbdd797e](#rule-47f8a1a5fbdd797e)
+
+参照: [共通項目 ae0695e063f600fd](#rule-ae0695e063f600fd)
+
+参照: [共通項目 6326464e020c3d10](#rule-6326464e020c3d10)
+
+参照: [共通項目 194dc7c7c04ea630](#rule-194dc7c7c04ea630)
+
+参照: [共通項目 9f929b17fc08207c](#rule-9f929b17fc08207c)
+
+参照: [共通項目 ee29789326615bc2](#rule-ee29789326615bc2)
+
+参照: [共通項目 5f67ac7566a2725c](#rule-5f67ac7566a2725c)
+
+参照: [共通項目 cd031d33be2ff0f7](#rule-cd031d33be2ff0f7)
+
+参照: [共通項目 ede9ae0524ca56bd](#rule-ede9ae0524ca56bd)
+
+参照: [共通項目 24a9383e66039144](#rule-24a9383e66039144)
+
+参照: [共通項目 4eb5e714e668937d](#rule-4eb5e714e668937d)
+
+参照: [共通項目 2fa9817c925345cc](#rule-2fa9817c925345cc)
+
+参照: [共通項目 daf3385d775e80f3](#rule-daf3385d775e80f3)
+
+参照: [共通項目 be428c9ed9e5c609](#rule-be428c9ed9e5c609)
+
+参照: [共通項目 018b91bf68195fee](#rule-018b91bf68195fee)
+
+参照: [共通項目 f43827b271adea98](#rule-f43827b271adea98)
+
+参照: [共通項目 ba72a3852c62959b](#rule-ba72a3852c62959b)
+
+参照: [共通項目 04bb618ba64883f4](#rule-04bb618ba64883f4)
+
+参照: [共通項目 983c363648326444](#rule-983c363648326444)
+
+参照: [共通項目 a47dacd1a142629c](#rule-a47dacd1a142629c)
+
+参照: [共通項目 589b05f55718724d](#rule-589b05f55718724d)
+
+参照: [共通項目 2b66acf14d1d46d7](#rule-2b66acf14d1d46d7)
+
+参照: [共通項目 7012ed215eb917bb](#rule-7012ed215eb917bb)
+
+参照: [共通項目 1945249ccd2d86e7](#rule-1945249ccd2d86e7)
+
+参照: [共通項目 b270ee544b686282](#rule-b270ee544b686282)
+
+参照: [共通項目 042937c8f88d5eba](#rule-042937c8f88d5eba)
+
+参照: [共通項目 add4d6203b3b0d41](#rule-add4d6203b3b0d41)
+
+参照: [共通項目 a81ee9b3e160a528](#rule-a81ee9b3e160a528)
+
+参照: [共通項目 e3b99f6e1f181034](#rule-e3b99f6e1f181034)
+
+参照: [共通項目 8daa061738609d48](#rule-8daa061738609d48)
+
+参照: [共通項目 f4a4a30c2a4f1144](#rule-f4a4a30c2a4f1144)
+
+参照: [共通項目 daf45142f9d3498a](#rule-daf45142f9d3498a)
+
+参照: [共通項目 8a81c2586b25ce7b](#rule-8a81c2586b25ce7b)
+
+参照: [共通項目 67adb3d521d0b977](#rule-67adb3d521d0b977)
+
+参照: [共通項目 bd385aed1b4f64ab](#rule-bd385aed1b4f64ab)
+
+参照: [共通項目 fc27b5a45d8458d2](#rule-fc27b5a45d8458d2)
+
+参照: [共通項目 e81047d3056a22a6](#rule-e81047d3056a22a6)
+
+参照: [共通項目 96308c2d0f41d0d2](#rule-96308c2d0f41d0d2)
+
+参照: [共通項目 e869b48d6ff8af02](#rule-e869b48d6ff8af02)
+
+参照: [共通項目 61ecd983d1dbf1c7](#rule-61ecd983d1dbf1c7)
+
+参照: [共通項目 aaae4a0a2fd9c0bd](#rule-aaae4a0a2fd9c0bd)
+
+参照: [共通項目 4986c566f7512c10](#rule-4986c566f7512c10)
+
+参照: [共通項目 604150efb395847c](#rule-604150efb395847c)
+
+参照: [共通項目 55aff3e5600ded98](#rule-55aff3e5600ded98)
+
+参照: [共通項目 2798bd87e0267830](#rule-2798bd87e0267830)
+
+参照: [共通項目 d96a8c72996e9677](#rule-d96a8c72996e9677)
+
+参照: [共通項目 60f3ff9e877caf58](#rule-60f3ff9e877caf58)
+
+参照: [共通項目 4ba70eb3d2259133](#rule-4ba70eb3d2259133)
+
+参照: [共通項目 f18e5093012e3f70](#rule-f18e5093012e3f70)
+
+参照: [共通項目 ed3a9d04fa8e3b3e](#rule-ed3a9d04fa8e3b3e)
+
+参照: [共通項目 5d1287d6c6ebf535](#rule-5d1287d6c6ebf535)
+
+参照: [共通項目 a818369e9c197b61](#rule-a818369e9c197b61)
+
+参照: [共通項目 e9f8433d7d9a1990](#rule-e9f8433d7d9a1990)
+
+参照: [共通項目 fec0469345070bec](#rule-fec0469345070bec)
+
+参照: [共通項目 7b12bcc641a8099b](#rule-7b12bcc641a8099b)
+
+参照: [共通項目 2e89078285e1b631](#rule-2e89078285e1b631)
+
+参照: [共通項目 59fddc15689e4a72](#rule-59fddc15689e4a72)
+
+参照: [共通項目 c21c9e631cd25ff6](#rule-c21c9e631cd25ff6)
+
+参照: [共通項目 cd82c1e9757172d4](#rule-cd82c1e9757172d4)
+
+参照: [共通項目 d6edc5f890aac2c5](#rule-d6edc5f890aac2c5)
+
+参照: [共通項目 73e9c6cfc6f04cd5](#rule-73e9c6cfc6f04cd5)
+
+参照: [共通項目 332ba3f5b887330e](#rule-332ba3f5b887330e)
+
+参照: [共通項目 643537a49b0eaea3](#rule-643537a49b0eaea3)
+
+参照: [共通項目 ff5a169377825dcc](#rule-ff5a169377825dcc)
+
+参照: [共通項目 58c672ca758f3778](#rule-58c672ca758f3778)
+
+参照: [共通項目 1af7db2aa31b5578](#rule-1af7db2aa31b5578)
+
+参照: [共通項目 b813eae15608a5a3](#rule-b813eae15608a5a3)
+
+参照: [共通項目 4fb4cf83dca311c1](#rule-4fb4cf83dca311c1)
+
+参照: [共通項目 e795c2fa1fb0f21c](#rule-e795c2fa1fb0f21c)
+
+参照: [共通項目 451dc00def4eca47](#rule-451dc00def4eca47)
+
+参照: [共通項目 8241c9e69cdc79f8](#rule-8241c9e69cdc79f8)
+
+参照: [共通項目 52f27c226795a751](#rule-52f27c226795a751)
+
+参照: [共通項目 730dcb288e55877b](#rule-730dcb288e55877b)
+
+参照: [共通項目 5787438fc562f926](#rule-5787438fc562f926)
+
+参照: [共通項目 1b85dc7be61e6c5e](#rule-1b85dc7be61e6c5e)
+
+参照: [共通項目 92cef57cf9fdaca8](#rule-92cef57cf9fdaca8)
+
+参照: [共通項目 fbdcd4b3bdd073d7](#rule-fbdcd4b3bdd073d7)
+
+参照: [共通項目 5c6528fa8376ec34](#rule-5c6528fa8376ec34)
+
+参照: [共通項目 8c3555ab60db5cae](#rule-8c3555ab60db5cae)
+
+参照: [共通項目 4e7c5ada1e61677a](#rule-4e7c5ada1e61677a)
+
+参照: [共通項目 a97e3d322ba83aee](#rule-a97e3d322ba83aee)
+
+参照: [共通項目 3f650d0921ee31ae](#rule-3f650d0921ee31ae)
+
+参照: [共通項目 235e732be678900b](#rule-235e732be678900b)
+
+参照: [共通項目 45b352f97e3dfa38](#rule-45b352f97e3dfa38)
+
+参照: [共通項目 ad79e6cd423aa4e7](#rule-ad79e6cd423aa4e7)
+
+参照: [共通項目 cab09846cb4ee28e](#rule-cab09846cb4ee28e)
+
+参照: [共通項目 963a4c1b7cf7184d](#rule-963a4c1b7cf7184d)
+
+参照: [共通項目 c9c7808d46fe0756](#rule-c9c7808d46fe0756)
+
+参照: [共通項目 c817cb420813307d](#rule-c817cb420813307d)
+
+参照: [共通項目 4b3151eccdc66785](#rule-4b3151eccdc66785)
+
+参照: [共通項目 afbb7435700e7b94](#rule-afbb7435700e7b94)
+
+参照: [共通項目 4ef5c31f0bacda5c](#rule-4ef5c31f0bacda5c)
+
+参照: [共通項目 358151491b352006](#rule-358151491b352006)
+
+参照: [共通項目 bad87064f5deeb6c](#rule-bad87064f5deeb6c)
+
+参照: [共通項目 6788a9bc8a8b62b5](#rule-6788a9bc8a8b62b5)
+
+参照: [共通項目 23aeedce1e1608ab](#rule-23aeedce1e1608ab)
+
+参照: [共通項目 492e175d8a9b2aa5](#rule-492e175d8a9b2aa5)
+
+参照: [共通項目 4b5584510c9a7b3b](#rule-4b5584510c9a7b3b)
+
+参照: [共通項目 0c6fdf63a0cc5060](#rule-0c6fdf63a0cc5060)
+
+参照: [共通項目 78d8f65c004e2ba1](#rule-78d8f65c004e2ba1)
+
+参照: [共通項目 d7c2bb11e2bbfcef](#rule-d7c2bb11e2bbfcef)
+
+参照: [共通項目 69d56d28b731e73b](#rule-69d56d28b731e73b)
+
+参照: [共通項目 d3ffd03a4783be90](#rule-d3ffd03a4783be90)
+
+参照: [共通項目 73f256681c440564](#rule-73f256681c440564)
+
+参照: [共通項目 d25372a411caef8b](#rule-d25372a411caef8b)
+
+参照: [共通項目 c38607b83003d45a](#rule-c38607b83003d45a)
+
+参照: [共通項目 39f6df5bc79625d1](#rule-39f6df5bc79625d1)
+
+参照: [共通項目 1680f2678936ebff](#rule-1680f2678936ebff)
+
+参照: [共通項目 50dfaf42bdd155a4](#rule-50dfaf42bdd155a4)
+
+参照: [共通項目 8ace21fd4474165f](#rule-8ace21fd4474165f)
+
+参照: [共通項目 3fd48f12975badb5](#rule-3fd48f12975badb5)
+
+参照: [共通項目 c673bd72f0458d40](#rule-c673bd72f0458d40)
+
+参照: [共通項目 aa5f2fdb32ed3dca](#rule-aa5f2fdb32ed3dca)
+
+参照: [共通項目 9e18c2c59c5e49ec](#rule-9e18c2c59c5e49ec)
+
+参照: [共通項目 3cafb4bb3345e6f8](#rule-3cafb4bb3345e6f8)
+
+参照: [共通項目 8f914b07e514c4c4](#rule-8f914b07e514c4c4)
+
+参照: [共通項目 b0f02c788fd8dfc3](#rule-b0f02c788fd8dfc3)
+
+参照: [共通項目 e01bcfc9e8cdaf13](#rule-e01bcfc9e8cdaf13)
+
+参照: [共通項目 3ad6c0d2ff567cc5](#rule-3ad6c0d2ff567cc5)
+
+参照: [共通項目 80a852b492d7a5aa](#rule-80a852b492d7a5aa)
+
+参照: [共通項目 94c8fb5c7be5542b](#rule-94c8fb5c7be5542b)
+
+参照: [共通項目 cdaf6103284be90b](#rule-cdaf6103284be90b)
+
+参照: [共通項目 d38fbcc0f530f5df](#rule-d38fbcc0f530f5df)
+
+参照: [共通項目 ab598b06a8a071d8](#rule-ab598b06a8a071d8)
+
+参照: [共通項目 e0073498e306529a](#rule-e0073498e306529a)
+
+参照: [共通項目 51348ee675041ab1](#rule-51348ee675041ab1)
+
+参照: [共通項目 db2997fbc544fc01](#rule-db2997fbc544fc01)
+
+参照: [共通項目 621bcc4eb57b98b2](#rule-621bcc4eb57b98b2)
+
+参照: [共通項目 46fbe4b2610f9714](#rule-46fbe4b2610f9714)
+
+参照: [共通項目 0060e010c17ec97e](#rule-0060e010c17ec97e)
+
+参照: [共通項目 e489716112932f82](#rule-e489716112932f82)
+
+参照: [共通項目 40f88448ccb7fad5](#rule-40f88448ccb7fad5)
+
+参照: [共通項目 f8499e0afc9da1c6](#rule-f8499e0afc9da1c6)
+
+参照: [共通項目 ea8950b590a00a65](#rule-ea8950b590a00a65)
+
+参照: [共通項目 1b645165a5ef9e8e](#rule-1b645165a5ef9e8e)
+
+参照: [共通項目 d3ca77d42c9cd08d](#rule-d3ca77d42c9cd08d)
+
+参照: [共通項目 df791d87a3da1640](#rule-df791d87a3da1640)
+
+参照: [共通項目 5c762fb06b05d23a](#rule-5c762fb06b05d23a)
+
+参照: [共通項目 aaf49508b2b2ce01](#rule-aaf49508b2b2ce01)
+
+参照: [共通項目 722bfeba5fc9dcdf](#rule-722bfeba5fc9dcdf)
+
+参照: [共通項目 07e7af0b215b36d3](#rule-07e7af0b215b36d3)
+
+参照: [共通項目 9e905e76c7348224](#rule-9e905e76c7348224)
+
+参照: [共通項目 af251883c5cd2668](#rule-af251883c5cd2668)
+
+参照: [共通項目 b00a117dfebd6551](#rule-b00a117dfebd6551)
+
+参照: [共通項目 ca44e4cbbbbb6be1](#rule-ca44e4cbbbbb6be1)
+
+参照: [共通項目 a75ae553fe59d41d](#rule-a75ae553fe59d41d)
+
+参照: [共通項目 bf53a0a7583d1f5c](#rule-bf53a0a7583d1f5c)
+
+参照: [共通項目 5ea3e459d68bf43e](#rule-5ea3e459d68bf43e)
+
+参照: [共通項目 75b66a7e243f14d1](#rule-75b66a7e243f14d1)
+
+参照: [共通項目 a43165148b604c1d](#rule-a43165148b604c1d)
+
+参照: [共通項目 080084704f024b44](#rule-080084704f024b44)
+
+参照: [共通項目 fe1343db26366841](#rule-fe1343db26366841)
+
+参照: [共通項目 a73c7d3008538c71](#rule-a73c7d3008538c71)
+
+参照: [共通項目 8786443d5b472cae](#rule-8786443d5b472cae)
+
+参照: [共通項目 466e37ccd79cf9e5](#rule-466e37ccd79cf9e5)
+
+参照: [共通項目 bbba0a590608488a](#rule-bbba0a590608488a)
+
+参照: [共通項目 dec34bdb1da41702](#rule-dec34bdb1da41702)
+
+参照: [共通項目 b801ab9b13913f6f](#rule-b801ab9b13913f6f)
+
+参照: [共通項目 8b11232f62fb2eab](#rule-8b11232f62fb2eab)
+
+参照: [共通項目 517bcfa16b62b779](#rule-517bcfa16b62b779)
+
+参照: [共通項目 0a469eab98420bdc](#rule-0a469eab98420bdc)
+
+参照: [共通項目 7ff9cc1a862834aa](#rule-7ff9cc1a862834aa)
+
+参照: [共通項目 2176aa0fdd0eb202](#rule-2176aa0fdd0eb202)
+
+参照: [共通項目 c57e7d66bacb192b](#rule-c57e7d66bacb192b)
+
+参照: [共通項目 f8099b860ba71639](#rule-f8099b860ba71639)
+
+参照: [共通項目 aed0e7fdc3ed018a](#rule-aed0e7fdc3ed018a)
+
+参照: [共通項目 4a7fbd4941a5cca8](#rule-4a7fbd4941a5cca8)
+
+参照: [共通項目 7fae0d02c7e04609](#rule-7fae0d02c7e04609)
+
+参照: [共通項目 b02336322253c3c9](#rule-b02336322253c3c9)
+
+参照: [共通項目 4b06ddccb14e41b5](#rule-4b06ddccb14e41b5)
+
+参照: [共通項目 d175046cb511d06c](#rule-d175046cb511d06c)
+
+参照: [共通項目 2fe6432fd7b3517e](#rule-2fe6432fd7b3517e)
+
+参照: [共通項目 6ddaa541f46c6f6f](#rule-6ddaa541f46c6f6f)
+
+参照: [共通項目 ad1c7db86910e978](#rule-ad1c7db86910e978)
+
+参照: [共通項目 4dc65c9da9f31383](#rule-4dc65c9da9f31383)
+
+参照: [共通項目 e4d3b513c3c96008](#rule-e4d3b513c3c96008)
+
+参照: [共通項目 ad218da7b4c1c5e8](#rule-ad218da7b4c1c5e8)
+
+参照: [共通項目 b80b5a63e14e363f](#rule-b80b5a63e14e363f)
+
+参照: [共通項目 7c239da6d478b57b](#rule-7c239da6d478b57b)
+
+参照: [共通項目 43bc891e4b66555a](#rule-43bc891e4b66555a)
+
+参照: [共通項目 c7f7337907806afe](#rule-c7f7337907806afe)
+
+参照: [共通項目 88e0c8c2715ea8e0](#rule-88e0c8c2715ea8e0)
+
+参照: [共通項目 75451cadfa38f745](#rule-75451cadfa38f745)
+
+参照: [共通項目 fa3d6fdd9e260c1b](#rule-fa3d6fdd9e260c1b)
+
+参照: [共通項目 1708c665194ba778](#rule-1708c665194ba778)
+
+参照: [共通項目 8cbd35420d284bfa](#rule-8cbd35420d284bfa)
+
+参照: [共通項目 49fcd50a876e8345](#rule-49fcd50a876e8345)
+
+参照: [共通項目 d426846e5c7f47a3](#rule-d426846e5c7f47a3)
+
+参照: [共通項目 089efeacc3018a3e](#rule-089efeacc3018a3e)
+
+参照: [共通項目 3b33d7c160197164](#rule-3b33d7c160197164)
+
+参照: [共通項目 e6392778f497fa3f](#rule-e6392778f497fa3f)
+
+参照: [共通項目 710b43de8bd73e03](#rule-710b43de8bd73e03)
+
+参照: [共通項目 64028a8c84949238](#rule-64028a8c84949238)
+
+参照: [共通項目 6e6dc72cdac57e33](#rule-6e6dc72cdac57e33)
+
+参照: [共通項目 39c7616fb84ee84c](#rule-39c7616fb84ee84c)
+
+参照: [共通項目 be49301a85525c5c](#rule-be49301a85525c5c)
+
+参照: [共通項目 09a430972826cf7a](#rule-09a430972826cf7a)
+
+参照: [共通項目 c7cb28bb4daf28f7](#rule-c7cb28bb4daf28f7)
+
+参照: [共通項目 abc35f6a86155d79](#rule-abc35f6a86155d79)
+
+参照: [共通項目 c10cc238a8a802c3](#rule-c10cc238a8a802c3)
+
+参照: [共通項目 01d50abd3c12c966](#rule-01d50abd3c12c966)
+
+参照: [共通項目 276741e0f2c3d284](#rule-276741e0f2c3d284)
+
+参照: [共通項目 3ed6712e9d7e2205](#rule-3ed6712e9d7e2205)
+
+参照: [共通項目 13f6267e7f10b94e](#rule-13f6267e7f10b94e)
+
+参照: [共通項目 b5ecfa4f23a85374](#rule-b5ecfa4f23a85374)
+
+参照: [共通項目 2a343cb46491110a](#rule-2a343cb46491110a)
+
+参照: [共通項目 8ef23ea8c84d2dc1](#rule-8ef23ea8c84d2dc1)
+
+参照: [共通項目 4a72e784cd036a77](#rule-4a72e784cd036a77)
+
+参照: [共通項目 878f9035a8d204d5](#rule-878f9035a8d204d5)
+
+参照: [共通項目 e4aef3d4c8941aff](#rule-e4aef3d4c8941aff)
+
+参照: [共通項目 3cc91ea69a9a6829](#rule-3cc91ea69a9a6829)
+
+参照: [共通項目 df0331d2803cbe1e](#rule-df0331d2803cbe1e)
+
+参照: [共通項目 50ce289e4a21969d](#rule-50ce289e4a21969d)
+
+参照: [共通項目 cb3f91d54eee30e5](#rule-cb3f91d54eee30e5)
+
+参照: [共通項目 0eab8d158ab6705e](#rule-0eab8d158ab6705e)
+
+参照: [共通項目 68c8d504b22a9299](#rule-68c8d504b22a9299)
+
+参照: [共通項目 8b6b5da6b337eb64](#rule-8b6b5da6b337eb64)
+
+参照: [共通項目 0e90fe1c7e1b8334](#rule-0e90fe1c7e1b8334)
+
+参照: [共通項目 25da816772182531](#rule-25da816772182531)
+
+参照: [共通項目 1c000a0408fac303](#rule-1c000a0408fac303)
+
+参照: [共通項目 ec9ac6e78b89f7cd](#rule-ec9ac6e78b89f7cd)
+
+参照: [共通項目 3624f51bbf7709c2](#rule-3624f51bbf7709c2)
+
+参照: [共通項目 acf815269aa3c6ae](#rule-acf815269aa3c6ae)
+
+参照: [共通項目 92a316c04eec7017](#rule-92a316c04eec7017)
+
+参照: [共通項目 fc694f86f6889072](#rule-fc694f86f6889072)
+
+参照: [共通項目 fcb71c18f484956a](#rule-fcb71c18f484956a)
+
+参照: [共通項目 126132eb7dca8de9](#rule-126132eb7dca8de9)
+
+参照: [共通項目 044efe7ce9dc310c](#rule-044efe7ce9dc310c)
+
+参照: [共通項目 da372d9610e9c76a](#rule-da372d9610e9c76a)
+
+参照: [共通項目 84e36043d3f690ad](#rule-84e36043d3f690ad)
+
+参照: [共通項目 39262c83ef7ba2a5](#rule-39262c83ef7ba2a5)
+
+参照: [共通項目 f32a5d8ff16924a4](#rule-f32a5d8ff16924a4)
+
+参照: [共通項目 e9676eb1dbfa18b2](#rule-e9676eb1dbfa18b2)
+
+参照: [共通項目 849671bf574b2918](#rule-849671bf574b2918)
+
+参照: [共通項目 fb2b9981b8f25e72](#rule-fb2b9981b8f25e72)
+
+参照: [共通項目 40c6fa3d3130d088](#rule-40c6fa3d3130d088)
+
+参照: [共通項目 8f5c2f9228f7bc12](#rule-8f5c2f9228f7bc12)
+
+参照: [共通項目 a55212c3c786ad39](#rule-a55212c3c786ad39)
+
+参照: [共通項目 bcc18874a7229fc8](#rule-bcc18874a7229fc8)
+
+参照: [共通項目 f99e1ffc5b558e9b](#rule-f99e1ffc5b558e9b)
+
+参照: [共通項目 f66f00cf255fd90c](#rule-f66f00cf255fd90c)
+
+参照: [共通項目 ea63364a23edf190](#rule-ea63364a23edf190)
+
+参照: [共通項目 ba32c3826aed9d13](#rule-ba32c3826aed9d13)
+
+参照: [共通項目 1163c649f87e37e7](#rule-1163c649f87e37e7)
+
+参照: [共通項目 7bc2ecfbc559cbb2](#rule-7bc2ecfbc559cbb2)
+
+参照: [共通項目 c50c0c2c3278747d](#rule-c50c0c2c3278747d)
+
+参照: [共通項目 9c6b36c39a3ae9b1](#rule-9c6b36c39a3ae9b1)
+
+参照: [共通項目 09fee6a1f08a78dc](#rule-09fee6a1f08a78dc)
+
+参照: [共通項目 d9ce8a1bd5d15359](#rule-d9ce8a1bd5d15359)
+
+参照: [共通項目 ffe52009a886bafd](#rule-ffe52009a886bafd)
+
+参照: [共通項目 b6d24be1cbe6e5de](#rule-b6d24be1cbe6e5de)
+
+参照: [共通項目 c863cf222296bf59](#rule-c863cf222296bf59)
+
+参照: [共通項目 d4a3d655f2e3467f](#rule-d4a3d655f2e3467f)
+
+参照: [共通項目 40b000800931aa36](#rule-40b000800931aa36)
+
+参照: [共通項目 e8cbf4dc29d2701d](#rule-e8cbf4dc29d2701d)
+
+参照: [共通項目 42f73b38a21c8c23](#rule-42f73b38a21c8c23)
+
+参照: [共通項目 daf4e1338f604301](#rule-daf4e1338f604301)
+
+参照: [共通項目 439794580222c0a4](#rule-439794580222c0a4)
+
+参照: [共通項目 0aa7c6b78f455220](#rule-0aa7c6b78f455220)
+
+参照: [共通項目 b45d2e4656eb0b0d](#rule-b45d2e4656eb0b0d)
+
+参照: [共通項目 520b1b31a9666305](#rule-520b1b31a9666305)
+
+参照: [共通項目 6445631234019493](#rule-6445631234019493)
+
+参照: [共通項目 dfa240c2ab0d6261](#rule-dfa240c2ab0d6261)
+
+参照: [共通項目 64a7c90fea156f38](#rule-64a7c90fea156f38)
+
+参照: [共通項目 ca3f5416be7e68ff](#rule-ca3f5416be7e68ff)
+
+参照: [共通項目 9a423f4aebc38809](#rule-9a423f4aebc38809)
+
+参照: [共通項目 c578f4c1076cebf3](#rule-c578f4c1076cebf3)
+
+参照: [共通項目 b7bfd6b404ec2f30](#rule-b7bfd6b404ec2f30)
+
+参照: [共通項目 cc40ac32e67574ee](#rule-cc40ac32e67574ee)
+
+参照: [共通項目 0d1442e1f2ca186c](#rule-0d1442e1f2ca186c)
+
+参照: [共通項目 5adb609c68514d34](#rule-5adb609c68514d34)
+
+参照: [共通項目 a0da71230c2942f1](#rule-a0da71230c2942f1)
+
+参照: [共通項目 c0f4219639965498](#rule-c0f4219639965498)
+
+参照: [共通項目 037817cda4d7927f](#rule-037817cda4d7927f)
+
+参照: [共通項目 343a29d84ae6d09c](#rule-343a29d84ae6d09c)
+
+参照: [共通項目 9239e8444ad85ebf](#rule-9239e8444ad85ebf)
+
+参照: [共通項目 6a0a13bd74d54fef](#rule-6a0a13bd74d54fef)
+
+参照: [共通項目 fdc482e9c1b35bd5](#rule-fdc482e9c1b35bd5)
+
+参照: [共通項目 5726a18b64e2ee3f](#rule-5726a18b64e2ee3f)
+
+参照: [共通項目 f5cd32c1dfb70d3c](#rule-f5cd32c1dfb70d3c)
+
+参照: [共通項目 1d5218d1f7151fac](#rule-1d5218d1f7151fac)
+
+参照: [共通項目 cb4d6f13897cc962](#rule-cb4d6f13897cc962)
+
+参照: [共通項目 5ab04ef1c0f62bbc](#rule-5ab04ef1c0f62bbc)
+
+参照: [共通項目 ff06ba5661d22ad0](#rule-ff06ba5661d22ad0)
+
+参照: [共通項目 112c2c358aaf1899](#rule-112c2c358aaf1899)
+
+参照: [共通項目 45ce3ed88c9b30f6](#rule-45ce3ed88c9b30f6)
+
+参照: [共通項目 49e8351649648e22](#rule-49e8351649648e22)
+
+参照: [共通項目 643578839448eee0](#rule-643578839448eee0)
+
+参照: [共通項目 379d5560ff405a00](#rule-379d5560ff405a00)
+
+参照: [共通項目 1a2d5fd07b06a5b0](#rule-1a2d5fd07b06a5b0)
+
+参照: [共通項目 3a71a6e9bd8ff52a](#rule-3a71a6e9bd8ff52a)
+
+参照: [共通項目 f9db421fe47bdd95](#rule-f9db421fe47bdd95)
+
+参照: [共通項目 33cd3d2208af2351](#rule-33cd3d2208af2351)
+
+参照: [共通項目 29af132ed07653a2](#rule-29af132ed07653a2)
+
+参照: [共通項目 fc85542a3734b413](#rule-fc85542a3734b413)
+
+参照: [共通項目 5fe5d769ab46da66](#rule-5fe5d769ab46da66)
+
+参照: [共通項目 b46d265f3f9e4c9c](#rule-b46d265f3f9e4c9c)
+
+参照: [共通項目 e9c681636ffa9d9a](#rule-e9c681636ffa9d9a)
+
+参照: [共通項目 e4d19fcbd9aae6b6](#rule-e4d19fcbd9aae6b6)
+
+参照: [共通項目 6397295c4852bcb3](#rule-6397295c4852bcb3)
+
+参照: [共通項目 0c74af09f19d9750](#rule-0c74af09f19d9750)
+
+参照: [共通項目 9d48728e38254900](#rule-9d48728e38254900)
+
+参照: [共通項目 199407d78dfb84ed](#rule-199407d78dfb84ed)
+
+参照: [共通項目 6f86a27d50fdfd4b](#rule-6f86a27d50fdfd4b)
+
+参照: [共通項目 0cc432e870ed3b63](#rule-0cc432e870ed3b63)
+
+参照: [共通項目 62353cb3d602374e](#rule-62353cb3d602374e)
+
+参照: [共通項目 1fb6a586256b6552](#rule-1fb6a586256b6552)
+
+参照: [共通項目 7d50264d5e0b1980](#rule-7d50264d5e0b1980)
+
+参照: [共通項目 e52035743f2d3e51](#rule-e52035743f2d3e51)
+
+参照: [共通項目 c85cf2dfe0839999](#rule-c85cf2dfe0839999)
+
+参照: [共通項目 f1399f327da2db48](#rule-f1399f327da2db48)
+
+参照: [共通項目 457f1c98f7cba269](#rule-457f1c98f7cba269)
+
+参照: [共通項目 c93285976b60778c](#rule-c93285976b60778c)
+
+参照: [共通項目 183d034e8017f9c0](#rule-183d034e8017f9c0)
+
+参照: [共通項目 ca17d3d4c7b35ef2](#rule-ca17d3d4c7b35ef2)
+
+参照: [共通項目 8697aeda0f88eedf](#rule-8697aeda0f88eedf)
+
+参照: [共通項目 e824e8332fb28704](#rule-e824e8332fb28704)
+
+参照: [共通項目 c004d6f24127dab8](#rule-c004d6f24127dab8)
+
+参照: [共通項目 7a44d329cdaf316e](#rule-7a44d329cdaf316e)
+
+参照: [共通項目 0684ab1a243001e9](#rule-0684ab1a243001e9)
+
+参照: [共通項目 8a4950250a1a976d](#rule-8a4950250a1a976d)
+
+参照: [共通項目 ec1391215df4becc](#rule-ec1391215df4becc)
+
+参照: [共通項目 ceecce4bc526cbf9](#rule-ceecce4bc526cbf9)
+
+参照: [共通項目 14027161ebcb68c2](#rule-14027161ebcb68c2)
+
+参照: [共通項目 1373835fa05944e6](#rule-1373835fa05944e6)
+
+参照: [共通項目 7f696feae1646de6](#rule-7f696feae1646de6)
+
+参照: [共通項目 a07b8def757fc817](#rule-a07b8def757fc817)
+
+参照: [共通項目 0ca383f59c29fd45](#rule-0ca383f59c29fd45)
+
+参照: [共通項目 01054d04bdbe5024](#rule-01054d04bdbe5024)
+
+参照: [共通項目 abcb0dacad915073](#rule-abcb0dacad915073)
+
+参照: [共通項目 54f95988762cb4ff](#rule-54f95988762cb4ff)
+
+参照: [共通項目 25248b06de25a39c](#rule-25248b06de25a39c)
+
+参照: [共通項目 3d48d2acc9c2986f](#rule-3d48d2acc9c2986f)
+
+参照: [共通項目 89615ff1f4256886](#rule-89615ff1f4256886)
+
+参照: [共通項目 571fcb0db1b3f387](#rule-571fcb0db1b3f387)
+
+参照: [共通項目 d0720318695d0194](#rule-d0720318695d0194)
+
+参照: [共通項目 cb3f91d54eee30e5](#rule-cb3f91d54eee30e5)
+
+参照: [共通項目 d4b818e443899e94](#rule-d4b818e443899e94)
+
+参照: [共通項目 c9991f81e7bb87ee](#rule-c9991f81e7bb87ee)
+
+参照: [共通項目 b41e74ae8ef4528c](#rule-b41e74ae8ef4528c)
+
+参照: [共通項目 71cfed6f1dceb278](#rule-71cfed6f1dceb278)
+
+参照: [共通項目 ae6cb749efaa1e1f](#rule-ae6cb749efaa1e1f)
+
+参照: [共通項目 00c996d442a04e6d](#rule-00c996d442a04e6d)
+
+参照: [共通項目 ccba0d4edbe737eb](#rule-ccba0d4edbe737eb)
+
+参照: [共通項目 cb3f91d54eee30e5](#rule-cb3f91d54eee30e5)
+
+参照: [共通項目 6fadde16400fd749](#rule-6fadde16400fd749)
+
+参照: [共通項目 50b59b8ca69473ab](#rule-50b59b8ca69473ab)
+
+参照: [共通項目 2aa152075cc227d1](#rule-2aa152075cc227d1)
+
+参照: [共通項目 50346dc097ba8288](#rule-50346dc097ba8288)
+
+参照: [共通項目 201bfc6d51183b89](#rule-201bfc6d51183b89)
+
+参照: [共通項目 7c8ad90dba6a2055](#rule-7c8ad90dba6a2055)
+
+参照: [共通項目 58a6b477198e54a9](#rule-58a6b477198e54a9)
+
+参照: [共通項目 7804fb4b74e05060](#rule-7804fb4b74e05060)
+
+参照: [共通項目 5d8355a67442fb0d](#rule-5d8355a67442fb0d)
+
+参照: [共通項目 c7d896b4ef3ca2f1](#rule-c7d896b4ef3ca2f1)
+
+参照: [共通項目 8dbafc2834730d80](#rule-8dbafc2834730d80)
+
+参照: [共通項目 b6edd709c66480a7](#rule-b6edd709c66480a7)
+
+参照: [共通項目 48855745c47988a9](#rule-48855745c47988a9)
+
+参照: [共通項目 0ce14e7f8dcef68c](#rule-0ce14e7f8dcef68c)
+
+参照: [共通項目 e40536cc2af8b850](#rule-e40536cc2af8b850)
+
+参照: [共通項目 af48204ed3ae9cad](#rule-af48204ed3ae9cad)
+
+参照: [共通項目 a0710e75d9319d13](#rule-a0710e75d9319d13)
+
+参照: [共通項目 9bf56fc494263061](#rule-9bf56fc494263061)
+
+参照: [共通項目 99af75ccef8b975e](#rule-99af75ccef8b975e)
+
+参照: [共通項目 a2d9aa24eebf9a9e](#rule-a2d9aa24eebf9a9e)
+
+参照: [共通項目 b4de631ac378bc0b](#rule-b4de631ac378bc0b)
+
+参照: [共通項目 cb3f91d54eee30e5](#rule-cb3f91d54eee30e5)
+
+参照: [共通項目 b158417e9cdb47e4](#rule-b158417e9cdb47e4)
+
+参照: [共通項目 5524eaa0dc73c148](#rule-5524eaa0dc73c148)
+
+参照: [共通項目 e8387e26fa0d4394](#rule-e8387e26fa0d4394)
+
+参照: [共通項目 4193ccd181ba6a31](#rule-4193ccd181ba6a31)
+
+参照: [共通項目 978a7dfeacf17a8f](#rule-978a7dfeacf17a8f)
+
+参照: [共通項目 96c82c413a20389f](#rule-96c82c413a20389f)
+
+参照: [共通項目 a1ce03d23fbbf918](#rule-a1ce03d23fbbf918)
+
+参照: [共通項目 a38a29d5a492ec70](#rule-a38a29d5a492ec70)
+
+参照: [共通項目 4e436b3d72287e01](#rule-4e436b3d72287e01)
+
+参照: [共通項目 06b3fa03e1f9cfca](#rule-06b3fa03e1f9cfca)
+
+参照: [共通項目 23a664a38768a40e](#rule-23a664a38768a40e)
+
+参照: [共通項目 208d4f0e595951f9](#rule-208d4f0e595951f9)
+
+参照: [共通項目 5fc739f55529dc1b](#rule-5fc739f55529dc1b)
+
+参照: [共通項目 bdefbed290c6c015](#rule-bdefbed290c6c015)
+
+参照: [共通項目 1f7aec3564c18ab8](#rule-1f7aec3564c18ab8)
+
+参照: [共通項目 63389f75b908d4ce](#rule-63389f75b908d4ce)
+
+参照: [共通項目 78daecc503014668](#rule-78daecc503014668)
+
+参照: [共通項目 17e95f8df3b94b1c](#rule-17e95f8df3b94b1c)
+
+参照: [共通項目 7414aafcf2956882](#rule-7414aafcf2956882)
+
+参照: [共通項目 7529770735fbea50](#rule-7529770735fbea50)
+
+参照: [共通項目 0dda7f986b19a5c7](#rule-0dda7f986b19a5c7)
+
+参照: [共通項目 240abac1b0bf5201](#rule-240abac1b0bf5201)
+
+参照: [共通項目 1e6023a519912f1d](#rule-1e6023a519912f1d)
+
+参照: [共通項目 7525e7049c21e877](#rule-7525e7049c21e877)
+
+参照: [共通項目 0114b06bc16a2512](#rule-0114b06bc16a2512)
+
+参照: [共通項目 d555f4fd4e98819c](#rule-d555f4fd4e98819c)
+
+参照: [共通項目 14dfa54ab59aee22](#rule-14dfa54ab59aee22)
+
+参照: [共通項目 86242ab5c00fdecb](#rule-86242ab5c00fdecb)
+
+
+## 出典: pr3130-1f01b50f/tools/claude-md-followup.md
+
+<a id="rule-c93f0c8964db1b0b"></a>
+<!-- rule-block:c93f0c8964db1b0b -->
+🔴 followup-ledger: 頼んだら・受けたら1行（金さんの依頼も全件、済は金さん判断）。
+🔴 完了は実物（URL・返信・追跡番号・ファイル）。exit 0・approvedだけは不可。
+🔴 `node tools/followup-ledger.mjs add --id <ID> --to <相手> --channel <経路> --chat <ID> --task "<依頼>" --done-when "<完了条件>" --kind human --requested-by <依頼元> --tema-check <記録ファイル>`
+🔴 AI宛ては `--kind ai`。「AしたらB」は add --after/--then/--detect/--due。
+🔴 登録失敗は `node tools/followup-ledger.mjs doctor` → 復旧後 `node tools/followup-ledger.mjs sync`。
+🔴 正本: https://docs.google.com/spreadsheets/d/1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U/edit
+<!-- end-rule-block -->

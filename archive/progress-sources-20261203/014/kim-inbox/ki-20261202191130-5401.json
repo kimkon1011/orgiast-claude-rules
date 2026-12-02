@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202191130-5401",
+  "createdAt": "2026-12-02T19:11:30.513Z",
+  "sessionId": "b5bdc4c3-4668-4206-bb33-82835814dd92",
+  "dedupeKey": "lost-prompt:b5bdc4c3-4668-4206-bb33-82835814dd92",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T19:11:30.513Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T19:11:30.513Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (b5bdc4c3-4668-4206-bb33-82835814dd92)\n1件: あなたは 014 の Claude Code です。同じフォルダの brief.md を読み、その指示を最後まで実行してください。途中経過は progress.",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

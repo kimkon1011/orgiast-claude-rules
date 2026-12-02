@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261120120756-fb5c",
+  "createdAt": "2026-11-20T12:07:56.124Z",
+  "sessionId": "c9e8b779-deb8-4b2f-80b7-f010d526daa2",
+  "dedupeKey": "lost-prompt:28722639-ba75-4927-ad90-174c7fc6684e",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T12:07:56.124Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T12:07:56.124Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (c9e8b779-deb8-4b2f-80b7-f010d526daa2)\n送って良い",
+  "status": "seen",
+  "shownSessions": [
+    "c9e8b779-deb8-4b2f-80b7-f010d526daa2"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-24T01:58:38.703Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "295682f2de3612e8ca4fa114e17a10b6dde57b5b5934c1ead204f97f6dfa4479",
+    "count": 1,
+    "lastAt": "2026-11-24T01:59:24.916Z",
+    "sessions": {
+      "c9e8b779-deb8-4b2f-80b7-f010d526daa2": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T01:59:24.916Z"
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { listFiles, inspect } from './session-triage.mjs';
 import { runChild, resolveClaudeExe, localDate } from './auto-session.mjs';
+import { enqueueLimit } from './lib/usage-resume-queue.mjs';
 import { autoSessionExecutor } from './auto-session-executor.mjs';
 import { acquireLock } from './autopilot-tick.mjs';
 import { notifyKim } from './notify-kim.mjs';
@@ -364,11 +365,13 @@ stuck=それ以外で進められなかった。
   if (available) {
     let child;
     try {
-      await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
+      const output = await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
         cwd: record.cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
       });
+      enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(output?.stdout || '') + '\n' + String(output?.stderr || '') }, { home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir() });
       child = { status: 'success', executorUsed: 'claude' };
     } catch (error) {
+      enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(error.stdout || '') + '\n' + String(error.stderr || '') + '\n' + String(error.message || '') }, { home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir() });
       child = { status: error.killed || error.code === 'ETIMEDOUT' ? 'timeout' : 'error', executorUsed: 'claude' };
     }
     result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, { ...io, runChild: async () => child });

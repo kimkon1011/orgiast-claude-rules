@@ -1,0 +1,44 @@
+{
+  "id": "ki-20261129210024-2076",
+  "createdAt": "2026-11-29T21:00:24.229Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-30",
+  "progressVersion": 3,
+  "dailyShown": {
+    "d78447f8-d282-4313-8407-a81adb362749": {
+      "day": "2026-11-30",
+      "version": 3
+    }
+  },
+  "dedupeKey": "auto-progress-daily:b3d28754-446b-4cbb-946e-fb440446c686",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T21:00:24.229Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-30T07:30:23.480Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "014DELL",
+  "text": "【進捗・毎朝】次の毎時起動で PR #3004 (https://github.com/kimkon1011/orgiast-claude-rules/pull/3004) のマージと監視スクリプトの実ログを確かめ、修正3件を順に Codex に渡す\n作業ID: b3d28754-446b-4cbb-946e-fb440446c686\n未達一覧:\n判定AIが使えず様子見\n前回からの変化（解消した項目）:\n(理由なし)\n次に自動でやること: 次の毎時起動で PR #3004 (https://github.com/kimkon1011/orgiast-claude-rules/pull/3004) のマージと監視スクリプトの実ログを確かめ、修正3件を順に Codex に渡す",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T08:03:03.836Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "1b5e8e365f340ce3380e6706c0996e52d5214decd2519c1c7ddaf34c8139cea1",
+    "count": 1,
+    "lastAt": "2026-11-30T08:08:43.023Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-30",
+        "at": "2026-11-30T08:08:43.023Z"
+      }
+    }
+  }
+}

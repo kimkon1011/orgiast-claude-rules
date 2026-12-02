@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261127232020-f7a2",
+  "createdAt": "2026-11-27T23:20:20.106Z",
+  "sessionId": "1344462d-2797-4e35-84b6-ee8b7e8f9e6f",
+  "dedupeKey": "1344462d-2797-4e35-84b6-ee8b7e8f9e6f",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T23:20:20.106Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜待機中\n理由: OAuth session expired and could not be refreshed\n確認事項: Refresh authentication token or re‑login to obtain a valid session before resuming the hourly globus launch task",
+  "status": "open",
+  "shownSessions": [
+    "a1fa3d80-a910-4ca5-90dd-5e196b54d171"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T00:30:54.966Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261127192535-d0ce",
+  "createdAt": "2026-11-27T19:25:35.209Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T19:25:35.209Z",
+  "kindPromotedFrom": "info",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "【作業用014 毎時 11/28 04時】（next-session.md 切り詰め事故の再発防止）を解除しない安全措置がまだ終わっていません。Codexの無人作業枠が切れ（復帰 11/29 0:00）たので後でやることになり、代わりのプログラムも15分で止まってしまいました。作業場の途中の変更は保存もテストもされていないことを確認しましたが、使わないことにしました。11/29の0時以降、毎時の自動起動でCodexがやり直します。kimさんの判断は要りません。",
+  "status": "open",
+  "shownSessions": [
+    "360ad0f5-6b6e-4711-bbd7-2dc24d402829"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T05:11:13.616Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

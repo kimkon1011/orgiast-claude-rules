@@ -1,0 +1,44 @@
+{
+  "id": "ki-20261118210635-6b78",
+  "createdAt": "2026-11-18T21:06:35.834Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "【承認待ち・個人情報の流出】公開リポジトリ kimkon1011/orgiast-claude-rules（PUBLIC）の rescue ブランチに、イベント百貨店のお客様問い合わせデータが入っています。\n\n起きたこと:\n- ブランチ rescue/auto-session-20261118-231603（コミット f96a8b9a、2026-11-18 23:16 に自動退避ツール auto-session-rescue が push）\n- 中身はファイル1つ（734行の JSON。Windows の一時フォルダのパスが壊れた名前「...UsersuserAppDataLocalTempes-inquiries.json」）\n- お客様の会社名・担当者氏名・メールアドレス・電話番号・問い合わせ本文が入っています（先頭は Cocolive株式会社様の見積依頼。件数は未集計）\n- 11/18 に入った秘密値チェック（PR #2323）はパスワード類が対象で、個人情報は止められませんでした\n\n判断してほしいこと（削除と GitHub への依頼は取り消せないため承認が必要）:\n1. 公開リポジトリから rescue/auto-session-20261118-231603 ブランチを削除してよいか\n2. 削除後も GitHub にはコミット番号で残るため、GitHub サポートへキャッシュ消去を依頼してよいか（依頼文は Claude が作ります）\n3. 恒久策: 自動退避ツールが push する前に、メールアドレス・電話番号の入った JSON と一時フォルダ由来のファイル名を止める検査を Codex で追加し、PR にしてよいか\n\n返事の例:「1 2 3 すべてOK」／「1だけOK」\n",
+  "status": "answered",
+  "shownSessions": [
+    "fd960e54-d4e4-45df-a244-a167e3083d13",
+    "1324c1dc-67f2-4494-aa77-3a385384ca0f",
+    "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee",
+    "0db94040-7176-4181-9f2c-ab809fc408ea",
+    "59ad68ac-e203-4adb-ae03-637fc9002d03",
+    "21836ed6-33f0-4681-ae67-a00ae565283b",
+    "d2241314-fb8f-42ed-889f-9b12dd1be5f9"
+  ],
+  "shownCount": 7,
+  "lastShownAt": "2026-11-20T12:06:39.042Z",
+  "answeredAt": "2026-11-24T17:32:02.419Z",
+  "answer": "﻿秘密値流出の削除判断は ki-20261124155017-f965（緊急・朝一・6件まとめ）に集約。個別 ask は回収（削除は未実行・kim 承認待ち継続）。\r\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "27a3bb95de41642d047011f303c276a533b34aa449b5b70b08c981ab241a4286",
+    "count": 3,
+    "lastAt": "2026-11-19T07:30:29.540Z",
+    "sessions": {
+      "fd960e54-d4e4-45df-a244-a167e3083d13": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T03:43:14.841Z"
+      },
+      "1324c1dc-67f2-4494-aa77-3a385384ca0f": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T05:12:45.935Z"
+      },
+      "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T07:30:29.540Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261201032047-4be6",
+  "createdAt": "2026-12-01T03:20:47.700Z",
+  "sessionId": "6e4e24f7-f3a4-45a2-a094-17558051ad7a",
+  "dedupeKey": "6e4e24f7-f3a4-45a2-a094-17558051ad7a",
+  "count": 1,
+  "lastSeenAt": "2026-12-01T03:20:47.700Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜「展示会ブース制作支援エージェント」の情報がこのフォルダ（d:\\CLAUDE.m\n理由: kim の返答（「新規で作る」または資料名・キーワード）が未完了であり、次の作業は kim の指示待ちです。\n確認事項: kim に「新規で作る」か資料の名前・キーワードを一言で返すよう依頼してください",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

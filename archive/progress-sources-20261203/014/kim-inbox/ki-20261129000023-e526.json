@@ -1,0 +1,44 @@
+{
+  "id": "ki-20261129000023-e526",
+  "createdAt": "2026-11-29T00:00:23.673Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-29",
+  "progressVersion": 1,
+  "dailyShown": {
+    "d78447f8-d282-4313-8407-a81adb362749": {
+      "day": "2026-11-29",
+      "version": 1
+    }
+  },
+  "dedupeKey": "auto-progress-daily:2883ce87-e911-4b0e-b507-3e0b14f11631",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T00:00:23.673Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-29T00:00:23.673Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "014DELL",
+  "text": "【進捗・毎朝】08時台の毎時起動がサポリス様の倉庫へ再確認を送る。11/30 0:00 以降の起動が、beacon・定期タスク・ダイアログ・フォールバックの4本の修正指示書を Codex に渡す\n作業ID: 2883ce87-e911-4b0e-b507-3e0b14f11631\n未達一覧:\n判定AIが使えず様子見\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: check を再実行し、進捗を確認する",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-29T00:47:04.551Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "261b066723e5b19fd68bdc2dedb9e4070b7641f185da4cc90926279128cd12e6",
+    "count": 1,
+    "lastAt": "2026-11-29T00:47:56.167Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T00:47:56.167Z"
+      }
+    }
+  }
+}

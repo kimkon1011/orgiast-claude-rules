@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261113030413-326c",
+  "createdAt": "2026-11-13T03:04:13.147Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-13T03:04:13.147Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "確認 2件 / 進んだ 0 / 完了確認 0 / 人待ち 0 / 進まず 0 / セッション未反映 0 / 記録なし 0 / 時間切れ 0 / エラー 2 / 締切で翌晩へ 0 / 3回進捗なしで停止中 0\n期限切れの作業をやり直し\n〔014〕〔11/13/12:00まで〕自動での使用状況確認に失敗\n014｜【11/13/12:00まで】X-0037 コンテキストトリム試作の実測（quota-sweep 1イテレーシ (e4909e41-edcf-49c0-b10c-49eb65682183): error\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 c2eafe860d9520580fd2）",
+  "status": "seen",
+  "shownSessions": [
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "f7bb8d34-3002-4f21-8f18-2fcb8bf26df1",
+    "3ac878ff-5a56-493a-bbe8-db45750fed5e",
+    "7e95c125-75d3-4452-a924-ddf59bcd5c33",
+    "d1513f05-68d1-42f4-ba53-b8612a93642b"
+  ],
+  "shownCount": 6,
+  "lastShownAt": "2026-11-15T07:44:50.809Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "590dbf4e076557454adde4ee51e7bfde8eec9841655c3fda44caaabb2d512007",
+    "count": 1,
+    "lastAt": "2026-11-15T07:46:23.699Z",
+    "sessions": {
+      "d1513f05-68d1-42f4-ba53-b8612a93642b": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T07:46:23.699Z"
+      }
+    }
+  }
+}

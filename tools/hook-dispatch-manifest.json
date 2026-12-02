@@ -383,6 +383,18 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/grobo-exec-gate.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "type": "command",
+        "command": "node \"${repo}/tools/rules-write-gate.mjs\"",
+        "timeout": 5
+      },
+      {
         "matcher": "SendUserFile|mcp__claude_ai_Google_Drive(?:_\\d+)?__create_file|Bash|PowerShell",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/pdf-deliverable-visual-gate.mjs\"",

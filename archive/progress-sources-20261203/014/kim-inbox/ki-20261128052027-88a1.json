@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261128052027-88a1",
+  "createdAt": "2026-11-28T05:20:27.830Z",
+  "sessionId": "e2ce9485-9fee-43ac-923a-b3a5927606f4",
+  "dedupeKey": "e2ce9485-9fee-43ac-923a-b3a5927606f4",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T05:20:27.830Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜セッション\n理由: OAuth認証セッションの期限切れ\n確認事項: OAuth認証の再認証を行い、セッションを更新する",
+  "status": "open",
+  "shownSessions": [
+    "23456b7b-2fd6-490e-ad5a-1f6108096dcf"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T05:53:36.660Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

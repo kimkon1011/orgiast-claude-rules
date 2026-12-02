@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { convergeRuleNotices } from './rules-canon.mjs';
 // GitHub 配布正本を CLAUDE.md の専用ブロックへ同期する。hookを壊さないため失敗は握る。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -545,7 +546,8 @@ async function syncRepository(now) {
     const agents = deployAgents(repoPath, home, { now, onError: (e) => log(`agent deployment failed: ${e.message}`) });
     if (agents.length) log(`agents updated: ${agents.join(', ')}`);
     try {
-      const memory = await installSharedMemories({ home, emit: (line) => log(line) });
+      const memory = fs.existsSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../RULES-MASTER.md'))
+        ? { installed: 0 } : await installSharedMemories({ home, emit: (line) => log(line) });
       log(`memory-share install: generatedAt=${memory.generatedAt} installed=${memory.installed} updated=${memory.updated} removed=${memory.removed} unchanged=${memory.unchanged} (dir=${memory.dir})`);
     } catch (e) { log(`memory-share install failed(continue): ${e.message}`); }
     // 新しく配布された hook を全PCへ自動登録する(add-only・差分が無ければ何も書かない)。
@@ -1032,6 +1034,13 @@ async function main() { try {
   const now = new Date();
   if (args.includes('--knowledge-only')) { await syncKnowledge({ now }); return; }
   const plan = executionPlan(args);
+  const canonicalRepo = process.env.ORGIAST_REPO || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  if (!keysOnly && fs.existsSync(path.join(canonicalRepo, 'RULES-MASTER.md'))) {
+    if (plan.syncRepository) await syncRepository(now);
+    if (plan.provisionKeys) await provisionKeys(now);
+    console.log('[onboarding-sync] ' + JSON.stringify(convergeRuleNotices({ home, repo: canonicalRepo, preview: dryRun })));
+    return;
+  }
   if (rulesOnly) {
     const fetched = await fetchOnboarding();
     if (!fetched) return;

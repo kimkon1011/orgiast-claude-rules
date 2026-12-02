@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261129120515-d0da",
+  "createdAt": "2026-11-29T12:05:15.695Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T12:05:15.695Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-29T12:05:15.695Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "[014DELL / 014DELL] 🚨 未修復: \\OrgiastAutoSession（failed、修復試行 2026-11-28T23:05:08.357Z）\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 891f7a6a6f30a938353c）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

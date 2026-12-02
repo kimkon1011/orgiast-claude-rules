@@ -1,0 +1,38 @@
+{
+  "id": "ki-20261116145712-5228",
+  "createdAt": "2026-11-16T14:57:12.819Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "PR #219（aujust-sales-automation: LINE案件紐付けbackfill＋Discord取込API）は CI 全合格・CLEAN・未マージ（autoMerge 未設定）。main へのマージは本番反映のため、無人では実行しませんでした。承認なら「#219 マージ可」と返答してください。マージ後に line-case-link-backfill を dry-run→実実行し、db-verify で紐付け件数を読み戻します。https://github.com/kimkon1011/aujust-sales-automation/pull/219\n",
+  "status": "answered",
+  "shownSessions": [
+    "b5aaa5de-9b0e-4c12-a329-3dd9f285024c",
+    "7de061cd-731f-498a-986f-fa57a1af8780",
+    "e20aa9de-6bc9-4366-b79c-3fd41e7e7c82",
+    "1324c1dc-67f2-4494-aa77-3a385384ca0f",
+    "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee"
+  ],
+  "shownCount": 6,
+  "lastShownAt": "2026-11-20T11:35:34.026Z",
+  "answeredAt": "2026-11-24T17:31:17.057Z",
+  "answer": "﻿PR#219 マージ承認の重複。判断先は ki-20261116175857-2945 に集約。本 ask は回収。\r\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "f648a9a6422ddc25bf81696a87847d979d267a0646f0ca838885ad1f78d7ecd6",
+    "count": 2,
+    "lastAt": "2026-11-19T07:35:56.000Z",
+    "sessions": {
+      "1324c1dc-67f2-4494-aa77-3a385384ca0f": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T05:43:07.945Z"
+      },
+      "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T07:35:56.000Z"
+      }
+    }
+  }
+}

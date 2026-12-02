@@ -1,0 +1,52 @@
+{
+  "id": "ki-20261126000010-6caf",
+  "createdAt": "2026-11-26T00:00:10.607Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-28",
+  "progressVersion": 3,
+  "dailyShown": {
+    "d78447f8-d282-4313-8407-a81adb362749": {
+      "day": "2026-11-28",
+      "version": 3
+    },
+    "0c78df0b-9379-4885-b9af-dbef3d71de73": {
+      "day": "2026-11-26",
+      "version": 1
+    },
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da": {
+      "day": "2026-11-27",
+      "version": 2
+    }
+  },
+  "dedupeKey": "auto-progress-daily:7d2c7405-d265-4ee0-a005-6dd80bf233f9",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T00:00:10.607Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-28T00:00:15.425Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "014DELL",
+  "text": "【進捗・毎朝】kim-PC 経費漏れチェック読取可否の返信\n作業ID: 7d2c7405-d265-4ee0-a005-6dd80bf233f9\n未達一覧:\n未達\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: 返信の可否で案1（kim-PC集約）か案2（Drive合流）を決め Codex へ指示書を渡す",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-29T00:47:04.551Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "f50a1a2921c69909f1aadba5724e79add6f26bda8e69f6dc21fdfeb335174856",
+    "count": 1,
+    "lastAt": "2026-11-29T00:47:56.167Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T00:47:56.167Z"
+      }
+    }
+  }
+}

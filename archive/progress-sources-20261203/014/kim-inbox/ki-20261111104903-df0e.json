@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261111104903-df0e",
+  "createdAt": "2026-11-11T10:49:03.987Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-11T10:49:03.987Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "【期限切れ再開 3回失敗】014｜【11/11/18:00まで】NTN（日本通信ネットワーク）石川様との打ち合わせ対応（ご依頼の内容は確認待ち） (4e0a0aa2-fb11-46a1-a346-550e25f2c73a)\n期限: 11/11 18:00\n最終 executorAttempts: [{\"executor\":\"claude\",\"status\":\"failure\"}]\n最終 outcome: error\n最終 reason: failure\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 4cf8c6a2d932ab6a3206）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

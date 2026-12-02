@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-03 00:10 JST
+# session-status  PC=019  host=019  updated 2026-12-03 01:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 30
+- 案件数: 34
 
 - 019・cafe-migrate-free-1130・停止・最終更新 11/30 00:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cafe-migrate-hosting-20261127・金さん待ち・作業用019に Netlify の認証経路が1つも無いことを実測で確認（Netlify API 直接照会で 401、CLI にトークンのキー無し、保存トークン無し、Chrome の seisaku-team/nishi 両プロファイルとも netlify 訪問履歴0件、リポジトリに Netlify GitHub App 未接続）。Vercel も `verc・期限なし（旧 Vercel URL は HTTP 402 で停止中のため早いほどよい）・次:着陸後に金さんから「Netlify に Google ログインで入ってよい」の返信1通をもらう。019 の Chrome Default プロファイルは seisaku-team@orgiast.jp でサインイン済みなので、許可後は Claude が Chrome をデバッグポート付きで再起動して Google ログイン→サイト作成→環境変数8件の移送（O
@@ -11,22 +11,26 @@
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
-- 019・followup-ledger・停止・最終更新 12/03 00:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
+- 019・followup-ledger・停止・最終更新 12/03 01:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1946・停止・最終更新 12/02 20:07、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
+- 019・gb341-remain-1203・完了・最終更新 12/03 00:53、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 019・illumi-kono-probe・停止・最終更新 11/25 18:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・iwata-hoken-list-1202・停止・最終更新 12/02 18:47、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
+- 019・iwata-list-0012・SEND-READY（送信していない）・新しいお客様用シートの共有設定を「リンクを知っている全員が閲覧可」にできていない。現在は orgiast.jp ドメイン内の閲覧のみで、岩田さん（社外）は開けない。019 から使える経路が両方ふさがっている（memoryserve の GWS プロキシは Drive permissions API を HTTP 403 で拒否、Claude の Drive ・期限2026-12-03 中（金さんは 12/02 21:10 と 12/03 00:12 に送信を承認済み。シートが公開されれば送れる）・次:シート 1QScgsGMC34j8Z6mSAChgjC6LUGXzgO2LaNEepjQHzrQ を「リンクを知っている全員・閲覧者」にする。設定後、未ログインで開けることを確かめてから BODY.txt を岩田さんLINEへ送る。
 - 019・lane-repair・停止・最終更新 11/26 02:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・完了・MEMORY.md を 175行 → 139行へ圧縮し、完了条件3点（140行未満・トピックファイル削除0件・参照先の実在 MISSING 0件）を実測で確認した・期限なし・次:next-actions.md の推奨1位「夜間ジョブ異常調査の次施策選定」の裏取り（引き継ぎ: C:\Users\user\pending-instructions\NEXT-SESSION-HANDOFF-20261202b.md）
-- 019・migalo-decline-0000・停止・最終更新 12/03 00:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・migalo-decline-0000・金さん待ち・元の問い合わせがWebフォーム経由でメールが存在せず、送信前チェック（send-context-check --channel gmail）が「Gmail スレッドが見つかりません」で不合格。手順4の --thread-id と「Re: <元件名>」が作れない。件名は金さんの承認に含まれていないため送信を止めた。・期限2026-12-03 中（媒体資料に「1営業日以内に返信」の記載あり。問い合わせ受付は 2026-12-02）・次:件名を「学会協賛ナビ 無料相談へのご回答（ミガロホールディングス株式会社様）」として承認済み本文のまま seisaku-team から hitoshi.miura@migalo.co.jp へ送ってよいか、はい／いいえで確認する。はいなら送信・読み戻し・佐藤さんへの社内報告まで行う。
 - 019・STATUS — グロボ依頼 019（4件）・進行中・2026-11-28 04:17 JST 起動。4件（百貨店レンタル／イベント進行セット／AI人材サイト／新規事業ネタ）を調査・設計中。・期限なし（無人自走）・次:自動倉庫の比較調査・企画ネタシート読み取り・既存成果物の集約（並行実行中）の結果を受けて REPORT を書く。
 - 019・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・rule-seiri-1952・停止・最終更新 12/02 20:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・rule-seiri-1952・進行中・最終更新 12/03 00:23、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 019・session-cap-1126・完了・inventory.mjs 作成・実行完了。4ファイル出力確認済み・期限なし・次:なし（読み取り専用作業のため）
 - 019・stop-confirm-rule-1201・停止・最終更新 12/01 03:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・tangomuto-reply-1125・停止・最終更新 11/25 19:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・tm-deadline-0054・停止・最終更新 12/03 01:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・完了・read-chat.mjs の作成・実行（終了コード0・20件取得）・検証・REPORT.md 作成まで全要件を実データで確認済み・期限なし・次:なし（中間ファイル `_codex-*.md` / `A_chat_err.txt` の削除可否だけ kim の許可待ち）
 - 019・unsent-ledger・停止・最終更新 12/02 19:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・visit-selftest-repair・停止・最終更新 12/02 08:21、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める

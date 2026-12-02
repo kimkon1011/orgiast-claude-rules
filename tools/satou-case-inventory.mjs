@@ -977,36 +977,80 @@ export async function runSecondPass(groups, classified, threadDetails, masterRow
     }
   }
   const master = masterRouteCandidates(masterRows, deps.now || NOW);
-  const confirmed = categorizeOutsideCases(confirmedOutsideLedger([...classified, ...master], ledgerRows), threadDetails);
+  const customerDealNames = classified.filter(c => c.appDealStatuses).map(c => c.company);
+  const confirmed = categorizeOutsideCases(confirmedOutsideLedger([...classified, ...master], ledgerRows), threadDetails, { customerDealNames });
   return { all: classified, confirmed, master };
 }
 
 export const OUTSIDE_CATEGORIES = ["確定", "営業中（返事なし）", "仕入先の疑い"];
 
+const AUTO_ACK_RE = /(?:受付|受け付け|承りました|お問い合わせ(?:頂き|いただき)?(?:誠に)?(?:ありがとう|有難う)|お問い?合わ?せありがとうございます|自動送信|自動返信|送信専用|折り返しご連絡|問い合わせ確認メール)/i;
+const DECLINE_RE = /(?:折角|せっかく|見送り|お断り|ご遠慮|ご期待に添え|今回は.{0,10}(?:見合わせ|控え)|採用.{0,6}(?:できかね|いたしかね)|お応えいたしかね)/s;
+const HUMAN_REPLY_RE = /(?:見積.{0,10}(?:お願い|ください|いただけ)|ご依頼|発注|お打ち?合わ?せ|日程|ご相談させて|進めて|お願いしたく|検討したい)/s;
+const HUMAN_DETAIL_RE = /(?:候補日|日時|予算|金額|数量|部数|納期|会場|仕様|添付|資料.{0,10}(?:送付|お送り|ください|いただけ)|[?？])/s;
+const SELF_SUPPLIER_REQUEST_RE = /(?:見積(?:もり)?(?:の)?(?:ご)?依頼|お見積り?(?:を)?(?:お願い|いただけ(?:ます|ない)でしょうか|ご提示)|(?:発注|注文)(?:いたします|させていただきます|をお願い)|納品(?:を)?お願い)/s;
+const SELF_QUOTE_DELIVERY_RE = /お?見積書を?(?:お送り|送付|添付)|お?見積書.{0,12}ご確認(?:ください|いただ)/s;
+const PURCHASE_INQUIRY_RE = /(?:(?:弁当|ケータリング|レンタル|印刷|施工|設営|配送|手配|備品|機材).{0,30}(?:問い合わせ|見積|注文|依頼|手配|お願い)|(?:問い合わせ|見積|注文|依頼|手配|お願い).{0,30}(?:弁当|ケータリング|レンタル|印刷|施工|設営|配送|備品|機材))/s;
+
+function messageText(m) {
+  return `${txt(m.subject).replace(/^(?:Re:|Fwd?:)\s*/gi, "")}\n${txt(m.body || m.snippet)}`;
+}
+
+function isAutomatedAcknowledgement(text) {
+  if (!AUTO_ACK_RE.test(text)) return false;
+  // 定型受付の中に相手自身の具体的な提案・質問・日程がある場合は人の返事を優先する。
+  return !(HUMAN_REPLY_RE.test(text) && HUMAN_DETAIL_RE.test(text) && !/(?:お問い合わせ内容|送信内容|以下の内容)/.test(text));
+}
+
+function customerDealNamesMatch(a, b) {
+  if (companyNamesMatch(a, b)) return true;
+  // 「医療法人」と「医療法人社団」など、法人種別の表記差だけなら同一顧客として扱う。
+  const key = value => normalizeInventoryCompanyName(value).replace(/^(?:社団|財団)/, "");
+  const ak = key(a), bk = key(b);
+  return ak.length >= 3 && bk.length >= 3 && (ak === bk || ak.includes(bk) || bk.includes(ak));
+}
+
 /** 件名だけの見積・発注は顧客にもあるため、必ず送受信方向と提供側の文言を照合。 */
-export function categorizeOutsideCases(candidates, threadDetails = []) {
+export function categorizeOutsideCases(candidates, threadDetails = [], { customerDealNames = [] } = {}) {
   const byId = new Map(threadDetails.map(t => [t.threadId, t]));
   return candidates.map(c => {
     const messages = (c.threadIds || []).flatMap(id => byId.get(id)?.messages || []);
-    let inboundCount = 0, supplierEvidence = "";
+    let inboundCount = 0, supplierEvidence = "", demandEvidence = "", platformEvidence = "";
+    let firstBusinessDirection = "";
     for (const m of messages) {
       const external = addresses(m.from).some(a => !isInternalAddress(a));
-      const body = txt(m.body || m.snippet).split(/\n(?:On .*wrote:|>+|差出人:|From:)/i)[0];
+      const fullText = messageText(m);
+      const body = txt(m.body || m.snippet).split(/\n(?:On .*wrote:|>+|差出人:|From:|---------- Forwarded message)/i)[0];
       const subject = txt(m.subject).replace(/^(?:Re:|Fwd?:)\s*/gi, "");
       const platform = addresses(m.from).some(a => /@(imitsu\.jp|proni\.jp|event-shop\.jp)$/i.test(a));
-      if (external && (!platform || /当選|紹介|問い合わせ|お問合せ|お問い合わせ|お申し込み|申込/.test(subject + body))) inboundCount++;
+      const rejected = external && DECLINE_RE.test(subject + body);
+      const automated = external && isAutomatedAcknowledgement(subject + body);
+      const meaningfulInbound = external && !rejected && !automated;
+      if (!firstBusinessDirection && !automated && !rejected) firstBusinessDirection = external ? "external" : "internal";
+      if (platform && /当選|紹介|問い合わせ|お問合せ|お問い合わせ|お申し込み|申込/.test(subject + body)) platformEvidence ||= "紹介サイトの当選・紹介・問い合わせ通知";
+      if (meaningfulInbound && (!platform || platformEvidence)) {
+        inboundCount++;
+        if (HUMAN_REPLY_RE.test(subject + body)) demandEvidence ||= "社外返信に需要を示す文言";
+      }
       if (platform) continue;
-      if (external && ((/請求書/.test(subject) && !/依頼|お願い|ください/.test(subject)) || /(?:請求書|マニュアル).{0,30}(?:送付します|送付いたし|添付します|添付いたし|お送りします|お送りいたし|送信しま)/s.test(body) ||
+      if (external && !rejected && ((/請求書/.test(subject) && !/依頼|お願い|ください/.test(subject)) || /(?:請求書|マニュアル).{0,30}(?:送付します|送付いたし|添付します|添付いたし|お送りします|お送りいたし|送信しま)/s.test(body) ||
           /(?:納品|納入|納め).{0,20}(?:いたしま|しました|させて|可能|できます)/s.test(body) ||
-          /(?:ご発注|ご注文).{0,20}(?:ありがとう|承り|承知)/s.test(body))) supplierEvidence ||= "相手が請求・納品・受注する本文";
+          /(?:ご発注|ご注文).{0,20}(?:ありがとう|承り|承知)/s.test(body) || /(?:入金の処理|入金予定)/.test(body) ||
+          /(?:資料|マニュアル|機材|端末|タブレット|PC).{0,30}(?:手元|お渡し|提供|送付)/s.test(body))) supplierEvidence ||= "相手が請求・納品・受注する本文";
       if (!external && addresses(m.to).some(a => !isInternalAddress(a)) &&
-          (/見積(?:もり)?依頼/.test(subject) || /(?:お見積|見積書|マニュアル|納品).{0,30}(?:お願い|いただ|ください)/s.test(body) ||
-          /(?:発注|注文).{0,15}(?:いたしま|させて|お願い)/s.test(body))) supplierEvidence ||= "自社が見積・発注・納品を依頼する本文";
+          !SELF_QUOTE_DELIVERY_RE.test(subject + body) && SELF_SUPPLIER_REQUEST_RE.test(subject + body)) supplierEvidence ||= "自社が見積・発注・納品を依頼する本文";
+      // フォーム受付は受信返信には数えないが、引用された自社の購買問い合わせは仕入先判定に使う。
+      if (external && automated && PURCHASE_INQUIRY_RE.test(fullText + "\n" + (c.caseTitle || c.caseTitles || ""))) supplierEvidence ||= "問い合わせ内容が商品・サービスの購入手配";
     }
     const parentCode = /\b\d{6}[A-Z]{2,}\d*\b/i.test(c.parentCase || "");
     if (c.role === "仕入先・会場" || parentCode) supplierEvidence ||= parentCode ? "既存案件の親codeあり" : "仕入先・会場role";
-    const category = supplierEvidence ? "仕入先の疑い" : c.source === "master-route" || inboundCount > 0 ? "確定" : "営業中（返事なし）";
-    return { ...c, category, inboundCount, categoryReason: supplierEvidence || (c.source === "master-route" ? "マスタールート" : `社外から${inboundCount}通`) };
+    // 営業アプリの有効dealは、会社名正規化済みの顧客照合結果。仕入先らしい定型語より優先する。
+    const knownCustomerWithDeal = Boolean(c.appDealStatuses) || customerDealNames.some(name => customerDealNamesMatch(c.company, name));
+    if (knownCustomerWithDeal) supplierEvidence = "";
+    const confirmedReason = c.source === "master-route" ? "マスタールート" :
+      platformEvidence || (firstBusinessDirection === "external" ? "最初の有効メッセージが社外から" : demandEvidence);
+    const category = supplierEvidence ? "仕入先の疑い" : confirmedReason ? "確定" : "営業中（返事なし）";
+    return { ...c, category, inboundCount, categoryReason: supplierEvidence || confirmedReason || "有効な社外需要返信なし" };
   }).sort((a, b) => OUTSIDE_CATEGORIES.indexOf(a.category) - OUTSIDE_CATEGORIES.indexOf(b.category) || String(b.lastDate || "").localeCompare(String(a.lastDate || "")));
 }
 

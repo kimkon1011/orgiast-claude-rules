@@ -31,7 +31,7 @@ test("区分: グループ全スレッドの社外受信・通知・マスター
   ];
   const threads = [
     { threadId: "out", messages: [{ from: "satou@orgiast.jp", to: "client@example.jp", subject: "ご提案" }] },
-    { threadId: "in", messages: [{ from: "client@example.jp", subject: "相談したい" }] },
+    { threadId: "in", messages: [{ from: "client@example.jp", subject: "お打ち合わせをお願いしたい" }] },
     { threadId: "platform", messages: [{ from: "noreply@proni.jp", subject: "当選・案件ご紹介" }] },
     { threadId: "shop", messages: [{ from: "info@event-shop.jp", subject: "お問い合わせ通知" }] },
   ];
@@ -42,6 +42,33 @@ test("区分: グループ全スレッドの社外受信・通知・マスター
   assert.match(outsideCategorySummary(got).text, /大場建設/);
 });
 
+test("区分: 自動受付・辞退・受領だけは確定にせず、具体的な需要返信だけ確定にする", () => {
+  const cases = [
+    { company: "自動受付", threadIds: ["auto"] },
+    { company: "辞退", threadIds: ["decline"] },
+    { company: "受領のみ", threadIds: ["thanks"] },
+    { company: "需要あり", threadIds: ["demand"] },
+  ];
+  const threads = [
+    { threadId: "auto", messages: [{ from: "form@example.jp", subject: "お問い合わせ受付のお知らせ", body: "以下の内容で承りました。折り返しご連絡します。" }] },
+    { threadId: "decline", messages: [{ from: "person@example.jp", subject: "ご提案について", body: "折角ご提案いただきましたが、今回は見送ります。" }] },
+    { threadId: "thanks", messages: [
+      { from: "satou@orgiast.jp", to: "city@example.jp", subject: "ご提案" },
+      { from: "city@example.jp", subject: "Re: ご提案", body: "資料をお送りいただき、ありがとうございます。参考にいたします。" },
+    ] },
+    { threadId: "demand", messages: [
+      { from: "satou@orgiast.jp", to: "client@example.jp", subject: "ご提案" },
+      { from: "client@example.jp", subject: "Re: ご提案", body: "一度お打ち合わせをお願いしたく、日程をご相談させてください。" },
+    ] },
+  ];
+  const got = categorizeOutsideCases(cases, threads);
+  assert.equal(got.find(c => c.company === "自動受付").category, "営業中（返事なし）");
+  assert.equal(got.find(c => c.company === "辞退").category, "営業中（返事なし）");
+  assert.equal(got.find(c => c.company === "受領のみ").category, "営業中（返事なし）");
+  assert.equal(got.find(c => c.company === "需要あり").category, "確定");
+  assert.match(got.find(c => c.company === "需要あり").categoryReason, /需要/);
+});
+
 test("区分: 提供方向・親codeで仕入先を検出し、顧客の見積依頼は確定", () => {
   const samples = [
     ["Direct Net", "satou@orgiast.jp", "見積依頼", "QR食券の見積書をお願いします", "仕入先の疑い"],
@@ -50,12 +77,34 @@ test("区分: 提供方向・親codeで仕入先を検出し、顧客の見積�
     ["顧客", "client@example.jp", "見積依頼", "見積書をお願いします", "確定"],
     ["顧客2", "client@example.jp", "請求書送付のお願い", "請求書をください", "確定"],
     ["提案", "satou@orgiast.jp", "見積書送付", "見積書を送付します", "営業中（返事なし）"],
+    ["提案確認", "satou@orgiast.jp", "お見積書", "お見積書をご確認ください", "営業中（返事なし）"],
   ];
   for (const [company, from, subject, body, expected] of samples) {
     const got = categorizeOutsideCases([{ company, role: "顧客", threadIds: ["t"] }], [{ threadId: "t", messages: [{ from, to: "other@example.jp", subject, body }] }]);
     assert.equal(got[0].category, expected, company);
   }
   assert.equal(categorizeOutsideCases([{ company: "親案件あり", parentCase: "261201FDL", source: "master-route" }])[0].category, "仕入先の疑い");
+});
+
+test("区分: 顧客dealを仕入先語より優先し、フォーム内の購買問い合わせを仕入先にする", () => {
+  const customer = categorizeOutsideCases(
+    [{ company: "既存顧客", appDealStatuses: "受注", threadIds: ["customer"] }],
+    [{ threadId: "customer", messages: [{ from: "client@example.jp", subject: "請求書", body: "請求書を送付します。納品しました。" }] }],
+  )[0];
+  assert.notEqual(customer.category, "仕入先の疑い");
+  const customerAlias = categorizeOutsideCases(
+    [{ company: "医療法人社団梅華会", threadIds: ["customer"] }],
+    [{ threadId: "customer", messages: [{ from: "client@example.jp", subject: "請求書", body: "請求書を送付します。納品しました。" }] }],
+    { customerDealNames: ["医療法人梅華会"] },
+  )[0];
+  assert.notEqual(customerAlias.category, "仕入先の疑い");
+
+  const vendor = categorizeOutsideCases(
+    [{ company: "弁当会社", caseTitle: "弁当問い合わせ", threadIds: ["vendor"] }],
+    [{ threadId: "vendor", messages: [{ from: "form@example.jp", subject: "お問い合わせ受付", body: "お問い合わせいただきありがとうございます。内容確認後、折り返しご連絡します。" }] }],
+  )[0];
+  assert.equal(vendor.category, "仕入先の疑い");
+  assert.match(vendor.categoryReason, /購入手配/);
 });
 
 test("区分列: 区分→最終日降順で並ぶ", () => {
@@ -96,7 +145,7 @@ test("差分更新: 7日検索・返信反映・90日除外・キャッシュ再
     now: new Date("2026-12-03"), cacheDir: blocked, fallbackCacheDir: dir,
     getGmailToken: async () => "test",
     collectThreadIds: async q => { queries.push(q.query); return { threadIds: ["cached"] }; },
-    fetchThreads: async ids => { assert.deepEqual(ids, ["cached"]); return { errors: [], threads: [{ ...cached, messages: [...cached.messages, { id: "reply", from: "client@example.jp", subject: "返信", body: "相談です", internalDate: String(+new Date("2026-12-03")) }] }] }; },
+    fetchThreads: async ids => { assert.deepEqual(ids, ["cached"]); return { errors: [], threads: [{ ...cached, messages: [...cached.messages, { id: "reply", from: "client@example.jp", subject: "返信", body: "お打ち合わせをお願いしたいです", internalDate: String(+new Date("2026-12-03")) }] }] }; },
     classifyLLM: async () => assert.fail("キャッシュを再判定しない"),
     fetchImpl: async () => assert.fail("追加のAPIアクセスなし"),
     readLedger: async () => [["顧客"]], readMaster: async () => [],

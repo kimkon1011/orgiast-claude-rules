@@ -5,6 +5,7 @@
 ## 許可される作業
 
 1. **claude -p 起動の1コマンド**（run-cc.ps1 経由を含む）
+   - 同じPCで他の `claude -p` が動作中でも、終了や空きを待たず即時並行起動する（[parallel-claude-p.md](parallel-claude-p.md)）。
    - 既定モデルは `sonnet`。
    - `opus` を使用する場合は `-ModelReason` に10文字以上の理由を必須とする。
    - モデルポリシー違反は起動前に STATUS-LAUNCH.txt に記録され exit 2 で終了する。

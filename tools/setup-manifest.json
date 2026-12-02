@@ -1354,9 +1354,9 @@
       "severity": "required",
       "spec": {
         "path": ".claude/CLAUDE.md",
-        "contains": "@~/.claude/orgiast-mission.md"
+        "contains": "RULES-MASTER"
       },
-      "description": "共通ルール(CLAUDE.md)の基本理念参照",
+      "description": "基本理念・判断基準はRULES-MASTERへ案内(CLAUDE.md)",
       "repair": [
         "onboarding-sync.mjs",
         "--force"
@@ -1382,9 +1382,9 @@
       "severity": "required",
       "spec": {
         "path": ".claude/CLAUDE.md",
-        "regex": "社内(?:メンバーへの)?連絡は\\s*Discord"
+        "contains": "RULES-MASTER"
       },
-      "description": "社内連絡の Discord ルール取込(全PC)",
+      "description": "社内連絡のルールはRULES-MASTERへ案内",
       "repair": [
         "onboarding-sync.mjs",
         "--force"

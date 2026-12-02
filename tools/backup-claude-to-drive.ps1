@@ -841,7 +841,7 @@ try {
   $successState['verifiedEntries'] = $names.Count
   Write-BackupState $successState
   if ($previousSuccess -and (($nowUtc - $previousSuccess).TotalDays -ge 3)) { Send-Discord ('✅ Claude バックアップが復旧しました。PC: {0} / 前回成功: {1}' -f $hostname, $previousSuccess.ToString('yyyy-MM-dd HH:mm UTC')) }
-  Remove-Item -LiteralPath $localZip -Force
+  if (-not $localFallback) { Remove-Item -LiteralPath $localZip -Force }
   Write-Event ('complete bytes={0} entries={1} elapsedSeconds={2}' -f $zipSize, $names.Count, [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1))
   exit 0
 } catch {

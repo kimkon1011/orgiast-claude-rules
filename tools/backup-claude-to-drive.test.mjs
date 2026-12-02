@@ -163,6 +163,11 @@ test('local-fallback: does not duplicate the multi-GB zip before verification', 
   assert.doesNotMatch(block, /Copy-Item -LiteralPath \$localZip -Destination \$localZipDest/);
 });
 
+test('local-fallback: success cleanup does not delete the final zip', () => {
+  assert.match(source, /if \(-not \$localFallback\) \{ Remove-Item -LiteralPath \$localZip -Force \}/);
+  assert.doesNotMatch(source, /^  Remove-Item -LiteralPath \$localZip -Force$/m);
+});
+
 test('local-fallback: ローテーション（Remove-Item）を新規追加していない（Drive/rclone パスのみ）', () => {
   // retention 削除は既存の Drive パスと rclone パスのみ — local fallback ブロックに Remove-Item が無いことを確認する
   const localFallbackBlock = source.match(/# Local fallback: Drive\/rclone[^\n]*\n([\s\S]*?)\} elseif \(\$useRclone\)/);

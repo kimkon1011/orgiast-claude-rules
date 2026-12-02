@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 20:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 21:13 JST
 
-- claude auth: {"at":"2026-12-02T11:13:16.639Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-02T12:13:15.662Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 67
 
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
@@ -24,7 +24,7 @@
 - 004・fuwa-1202-1748・停止・最終更新 12/02 17:49、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・fuwa-1202-1818・停止・最終更新 12/02 18:19、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・fuwa-1202-pending・停止・倉庫あて返事（3901ワイヤー）の送信前チェックで未読画像が残り、画像10件の取得が Beeper ゲートウェイの「route not allowed by gateway（404）」で全件失敗（img-souko/list.json・DONE.txt 14:38）・期限2026-12-02 19:30・次:Beeper ゲートウェイの許可経路に添付取得を足すか、ローカル Beeper Desktop API 直で10件を取得→中身を確認→reply-souko.txt を pre-send-reply-check に再度通す→合格なら送る（社内宛てなので確認なしで送ってよい）→REPORT.md の5番に結果を書く
-- 004・fuwa-1916・進行中・最終更新 12/02 20:08、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
+- 004・fuwa-1916・進行中・最終更新 12/02 20:15、STATUS.mdなし、REPORTあり、run.logあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・fuwa-1916-probe・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb236-handoff-1129・停止・最終更新 11/29 01:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・grobo-dispatch・停止・最終更新 11/27 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

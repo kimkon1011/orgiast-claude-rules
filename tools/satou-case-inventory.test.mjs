@@ -4,6 +4,8 @@ import {
   mechanicalFilter,
   groupByCompany,
   classifyGroups,
+  companyNamesMatch,
+  inventoryRows,
 } from "./satou-case-inventory.mjs";
 
 // ─────────── mechanicalFilter ───────────
@@ -209,13 +211,14 @@ test("groupByCompany: 異なる会社は別グループ", () => {
   assert.equal(result.length, 2);
 });
 
-test("groupByCompany: isCustomerCase=falseは除外", () => {
+test("groupByCompany: isCustomerCase=falseもE分類用に保持", () => {
   const llmResults = [
     { threadId: "th1", isCustomerCase: false, company: "スパム株式会社", caseTitle: "", route: "other", satouInvolved: false, isSupplier: false, relatedCustomer: "" },
   ];
   const threadDetails = [{ threadId: "th1", messages: [] }];
   const result = groupByCompany(llmResults, threadDetails);
-  assert.equal(result.length, 0);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].isCustomerCase, false);
 });
 
 test("groupByCompany: 会社名が空でもエラーにならない", () => {
@@ -310,8 +313,7 @@ test("classifyGroups: 百貨店ルートは佐藤担当扱い", () => {
     appCustomers: [],
     appDeals: [],
   });
-  // 百貨店ルート→佐藤担当扱い→C2（台帳未反映）
-  assert.equal(result[0].classification, "C2");
+  assert.equal(result[0].classification, "D");
 });
 
 test("classifyGroups: 空の会社名でもエラーにならない", () => {
@@ -332,7 +334,7 @@ test("classifyGroups: 会社名の正規化で前後の空白を除去", () => {
     ["テスト株式会社", "C010", "案件", "確定", "佐藤優奈", "", "直"],
   ];
   const result = classifyGroups(groups, { ledgerRows: [], masterRows, appCustomers: [], appDeals: [] });
-  assert.equal(result[0].classification, "C2");
+  assert.equal(result[0].classification, "D");
 });
 
 test("classifyGroups: 営業アプリのみのdealでB分類", () => {
@@ -348,4 +350,33 @@ test("classifyGroups: 営業アプリのみのdealでB分類", () => {
   const appDeals = [{ id: "d1", company_name: "アプリ顧客", status: "進行中", archived_at: null }];
   const result = classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals });
   assert.equal(result[0].classification, "B");
+});
+
+test("companyNamesMatch: 法人格・空白・大小文字を除去し3文字以上の包含一致", () => {
+  assert.equal(companyNamesMatch("株式会社 TOKIUM", "tokium"), true);
+  assert.equal(companyNamesMatch("医療法人 阡周会", "阡周会"), true);
+  assert.equal(companyNamesMatch("株式会社ハシラサポート", "センコーグループ"), false);
+});
+
+test("必須会社の固定データをA/B/C/Dへ照合できる", () => {
+  const names = ["株式会社TOKIUM", "株式会社ビッグ東北", "合同会社パレス", "Cocolive株式会社", "医療法人阡周会", "医療法人梅華会", "センコーグループ", "株式会社Berry", "株式会社ハシラサポート"];
+  const groups = names.map((company, i) => ({ company, companyNorm: company, threadIds: [`t${i}`], routes: new Set(["direct"]), satouInvolved: true, isSupplier: false, isCustomerCase: true, oneWay: false, caseTitles: ["案件"], messageCount: 1 }));
+  const ledgerRows = [["クライアント名"], ...names.slice(0, 5).map(x => [x])];
+  const masterRows = [["クライアント名", "営業"], ["株式会社ハシラサポート", "山田"]];
+  const appCustomers = [{ id: "baika", company_name: "医療法人梅華会" }, { id: "senko", company_name: "センコーグループ" }];
+  const appDeals = [{ id: "d1", customer_id: "baika", status: "進行中" }, { id: "d2", customer_id: "senko", status: "進行中" }];
+  const got = classifyGroups(groups, { ledgerRows, masterRows, appCustomers, appDeals });
+  const byName = new Map(got.map(x => [x.company, x.classification]));
+  assert.equal(byName.get("株式会社TOKIUM"), "A");
+  assert.equal(byName.get("医療法人梅華会"), "B");
+  assert.equal(byName.get("センコーグループ"), "B");
+  assert.equal(byName.get("株式会社ハシラサポート"), "C");
+  assert.equal(byName.get("株式会社Berry"), "D");
+});
+
+test("inventoryRows: 指定12列でD/C順を保持", () => {
+  const rows = inventoryRows([{ classification: "D", company: "株式会社Berry", caseTitles: "催事", routes: ["direct"], threadCount: 1, firstDate: "2026-11-01", lastDate: "2026-11-30", lastSender: "相手", masterRow: "", masterOwner: "", appDealStatuses: "", representativeSubject: "件名", gmailUrl: "https://mail.google.com/" }]);
+  assert.equal(rows[0].length, 12);
+  assert.equal(rows[1][0], "D");
+  assert.equal(rows[1][3], "佐藤送信");
 });

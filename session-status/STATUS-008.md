@@ -1,4 +1,4 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-03 06:09 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-03 07:09 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
 - 案件数: 89
@@ -23,7 +23,7 @@
 - 008・eight-go-1201・完了・最終更新 12/01 02:20、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし
 - 008・eight-status-1201・完了・最終更新 12/01 01:56、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし
 - 008・event-slides-1124・停止・最終更新 11/24 17:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 008・followup-ledger・停止・最終更新 12/03 06:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・followup-ledger・停止・最終更新 12/03 06:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・from-015-154-155-1127・停止・最終更新 11/27 08:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・fuwa-sync-1128・停止・最終更新 11/28 22:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gakkai-tm-inquiry-008pack・停止・最終更新 11/27 22:20、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -39,7 +39,7 @@
 - 008・inventory-deadlinewatch-20261124・停止・最終更新 11/24 09:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・irai-sheet-0314・完了・最終更新 12/03 03:22、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・irai-sheet-0328・停止・最終更新 12/03 03:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 008・irai-sheet-0345-transfer・停止・最終更新 12/03 03:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・irai-sheet-0345-transfer・停止・最終更新 12/03 07:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・iwata-hoken-list-1202・停止・最終更新 12/02 18:45、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・kigen-houmon-1127・停止・最終更新 11/27 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・kyou-kigen-exec-1125・停止・最終更新 11/25 15:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -52,7 +52,7 @@
 - 008・patrol-cleanup-1128・金さん待ち・最終更新 11/28 15:16、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 008・patrol-remain-1127・停止・最終更新 11/27 15:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・plan3oku-12-freee-20261127・停止・最終更新 11/27 09:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 008・prevent-deadline-0700・停止・最終更新 12/03 05:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・prevent-deadline-0700・進行中・最終更新 12/03 07:03、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・primix-estimate-008-1127・停止・最終更新 11/27 09:46、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・reply-wait-collect-1125・停止・最終更新 11/25 09:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・resume-154-155-008-1127・金さん待ち・最終更新 11/27 08:49、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ

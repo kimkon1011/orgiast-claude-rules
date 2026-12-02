@@ -9276,8 +9276,8 @@ Gemini CLI 連携をセットアップして。Claude側で完結させ、質問
 受信側の Claude Code チャットに貼る:
 <!-- end-rule-block -->
 
-<a id="rule-7c2cfc6a6cbb2bc5"></a>
-<!-- rule-block:7c2cfc6a6cbb2bc5 -->
+<a id="rule-ce2efd507f2a1903"></a>
+<!-- rule-block:ce2efd507f2a1903 -->
 ```
 このPCにオージャスト共通ルールの「自動追従＋コスト監視＋委譲規律チェック」を一括セットアップしたい。透明性のため中身を一度だけ説明して私の同意を得たら、あとは追加質問なしで最後まで自律完了して。安全機構を切って通す誘導はしないこと（承認プロンプトは私が意識的に許可する。ブロックされたら立ち止まって報告）。
 
@@ -9289,7 +9289,7 @@ C. 採用＋委譲規律チェック: Codex/Gemini/Kimi/Manusの使用状況＋O
 【手順】
 0. いま auto mode なら一度だけ「settings.json編集の承認が要るので通常モードに切り替えてください。中身は上のA/B/C、よければ『はい』で全部入れます」と伝え私の合図を待つ。通常モードなら即『はい』でOK。以後は追加質問しない。最初の許可プロンプトで「はい、今後も許可」を選べば以降ほぼ聞かれない。
 1. git clone https://github.com/kimkon1011/orgiast-claude-rules.git "<ホーム>\orgiast-claude-rules"（既存ならcdしてgit pull）。tools/onboarding-sync.ps1 を ~/.claude/hooks/onboarding-sync.ps1 にUTF-8 BOM付きで配置。各スクリプト本体を一読し危険処理が無いことを確認。
-2. ~/.claude/cost-reporter.env を作成(無ければ。既存なら上書きしない): 
+2. ~/.claude/cost-reporter.env を作成(無ければ。既存なら上書きしない):
    DISCORD_COST_WEBHOOK=<DISCORD_WEBHOOK>
    REPORTER_LABEL=(OSホスト名を自動使用。分かりやすい名前があればそれ)
 3. シェル検出(pwsh無ければpowershell)。~/.claude/settings.json の hooks.SessionStart に以下3つを追記(既存配列は消さず、事前に settings.json.bak.<日付>):
@@ -11586,13 +11586,13 @@ C：会社名（来社）
 ## やってはいけないこと
 <!-- end-rule-block -->
 
-<a id="rule-a9f1d4398c6d1b3a"></a>
-<!-- rule-block:a9f1d4398c6d1b3a -->
+<a id="rule-dfd7105dd0f9a55e"></a>
+<!-- rule-block:dfd7105dd0f9a55e -->
 - 食べログ等を見ずに憶測で店名を作らない（必ず実在確認）
 - Google Maps URL の `query=` パラメータに日本語をそのまま入れない（URLエンコードする）
 - 過去履歴に「次回利用NG」の店を再提案しない
 - アレルギー情報を聞いた後にそれを無視した店を提案しない
-- 広すぎる検索URL（「銀座 高級 個室」のみ等）を出さない  
+- 広すぎる検索URL（「銀座 高級 個室」のみ等）を出さない
 - 必ず**店名特定済みのURL**を出す
 <!-- end-rule-block -->
 
@@ -21577,12 +21577,12 @@ metadata:
 
 ## 出典: 014/.claude/projects/d--CLAUDE-md--/memory/intra-turn-progress-updates.md
 
-<a id="rule-6f53d29ce7d92d9a"></a>
-<!-- rule-block:6f53d29ce7d92d9a -->
+<a id="rule-f0ba4a62007de52a"></a>
+<!-- rule-block:f0ba4a62007de52a -->
 ---
 name: intra-turn-progress-updates
 description: 長時間のターンでは user が尋ねる前に、2〜3ツール呼び出しごとに1行の進捗を自動で出す（Discord 通知ではなく、同じチャットに1行出力）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 18cdc51d-5da1-450a-b611-23a8b2674e9c
@@ -21732,12 +21732,12 @@ L&B様へ共有する資料には、次の3アドレスに **閲覧者** で権�
 
 ## 出典: 014/.claude/projects/d--CLAUDE-md--/memory/login-friction-handle-on-claude-side.md
 
-<a id="rule-07e31694df9f60b6"></a>
-<!-- rule-block:07e31694df9f60b6 -->
+<a id="rule-171a99ff50eacdf6"></a>
+<!-- rule-block:171a99ff50eacdf6 -->
 ---
 name: login-friction-handle-on-claude-side
 description: CLI認証（gh等）でユーザーにワンタイムコードを手入力させる方式は不便。今後はClaude側で極力完結させる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: ed66ec62-ba1b-45da-807a-fc881e0d6c97
@@ -21789,12 +21789,12 @@ metadata:
 
 ## 出典: 014/.claude/projects/d--CLAUDE-md--/memory/no-manual-credential-before-fleet.md
 
-<a id="rule-a6fb1b3641d6cbc1"></a>
-<!-- rule-block:a6fb1b3641d6cbc1 -->
+<a id="rule-444c815e6309713b"></a>
+<!-- rule-block:444c815e6309713b -->
 ---
 name: no-manual-credential-before-fleet
 description: APIキー等の秘密が無いとき、userへpaste依頼する前に必ずフリート/keyserve/配布経路を試し切る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6e5fd284-c4cc-48a9-a0e4-fec0a0f0ea21
@@ -31896,14 +31896,14 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-019-queue-approvals-before-tool-limit.md
 
-<a id="rule-4c78834c5617acc0"></a>
-<!-- rule-block:4c78834c5617acc0 -->
+<a id="rule-814800fb7f5dced8"></a>
+<!-- rule-block:814800fb7f5dced8 -->
 ---
 status: PROMOTE
 count: 3
 name: feedback-019-queue-approvals-before-tool-limit
 description: 019席では承認依頼・引き継ぎ・クローズを、直接ツール8回に達する前にターンの早い段階で済ませる。8回を超えると 管理者 への連絡経路が全部塞がる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: ca595991-9108-4857-a427-637b42666133
@@ -32210,14 +32210,14 @@ user が「わからない」と言ったら、質問を作り直すのではな
 
 ## 出典: 014/.claude/shared-memory/feedback-auto-add-meeting-url-to-calendar.md
 
-<a id="rule-daa430a739970519"></a>
-<!-- rule-block:daa430a739970519 -->
+<a id="rule-9c3dc93daa4ff28d"></a>
+<!-- rule-block:9c3dc93daa4ff28d -->
 ---
 status: PROMOTE
 count: 5
 name: feedback-auto-add-meeting-url-to-calendar
 description: 会議が確定したらZoom/会議URLを聞かずにカレンダーへ登録する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 14411e34-fc72-41a2-be99-2669bf299cea
@@ -32428,13 +32428,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-bash-heredoc-backslash-collapse.md
 
-<a id="rule-c3bd9f78febfc990"></a>
-<!-- rule-block:c3bd9f78febfc990 -->
+<a id="rule-88119b05e779c53d"></a>
+<!-- rule-block:88119b05e779c53d -->
 ---
 status: PROMOTE
 name: feedback-bash-heredoc-backslash-collapse
 description: Bash tool のヒアドキュメントでは二重バックスラッシュが1個に潰れる。Windowsパスや正規表現を含むスクリプトが壊れる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 331367fb-b8e7-459b-9df6-4aa385c50193
@@ -32897,13 +32897,13 @@ session-claims --filter は「着手中」の宣言しか落とさない。並�
 
 ## 出典: 014/.claude/shared-memory/feedback-check-grokbot-ledger-before-manual-request.md
 
-<a id="rule-84930d1e6d6515f5"></a>
-<!-- rule-block:84930d1e6d6515f5 -->
+<a id="rule-e9fb5c5d2bef7983"></a>
+<!-- rule-block:e9fb5c5d2bef7983 -->
 ---
 count: 2
 name: feedback-check-grokbot-ledger-before-manual-request
 description: Claude Code でできず人の手作業が要る場面は、西さんに手順を頼まず Grok Bot への指示文を作って渡す。西さんの操作は「貼るだけ」
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a8cdeb5a-f4a7-417b-82b7-2893d4b1eca4
@@ -33385,14 +33385,14 @@ ChatGPT（Codex アプリ）設定「使用状況と請求」の週枠リセッ�
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-strips-budget-caps-when-removing-limits.md
 
-<a id="rule-8a8ad369fe1a0d6e"></a>
-<!-- rule-block:8a8ad369fe1a0d6e -->
+<a id="rule-60c6b9b849887750"></a>
+<!-- rule-block:60c6b9b849887750 -->
 ---
 status: PROMOTE
 count: 3
 name: feedback-codex-strips-budget-caps-when-removing-limits
 description: 「既定は無制限にせよ」と指示すると Codex は予算上限（--budget-usd）まで一緒に外す。委譲後は上限系パラメータの消失を必ず差分で確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 91d6aa6e-e8d3-43df-9a4a-29f963fc9897
@@ -33561,14 +33561,14 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-commit-author-blocks-vercel-deploy.md
 
-<a id="rule-7be2f55e4a5f6d7b"></a>
-<!-- rule-block:7be2f55e4a5f6d7b -->
+<a id="rule-862dd5d269b24e8d"></a>
+<!-- rule-block:862dd5d269b24e8d -->
 ---
 status: PROMOTE
 count: 3
 name: feedback-commit-author-blocks-vercel-deploy
 description: コミットの author メールを noreply@anthropic.com にすると Vercel が全デプロイを BLOCKED にする。git identity はリポの設定を使う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: fef16aab-12a3-4676-b498-9496d9cbbc60
@@ -34112,14 +34112,14 @@ Dropbox Transfer の共有リンク（`https://www.dropbox.com/t/<id>`）は JS 
 
 ## 出典: 014/.claude/shared-memory/feedback-e2e-no-mutate-prod-shared-state.md
 
-<a id="rule-9ef982006d3d7699"></a>
-<!-- rule-block:9ef982006d3d7699 -->
+<a id="rule-6bf042be0543676a"></a>
+<!-- rule-block:6bf042be0543676a -->
 ---
 status: PROMOTE
 count: 3
 name: feedback-e2e-no-mutate-prod-shared-state
 description: 本番共有状態(設定/署名/実レコード)を保存・変更するe2eは書くな。汚染が実メールに乗る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 177e5955-7a36-4d71-b9ae-d8a1088ca497
@@ -34399,14 +34399,14 @@ event-shop 本番 DB は `.env.local` の SUPABASE_URL の ref = **nspxlrptbrhap
 
 ## 出典: 014/.claude/shared-memory/feedback-explicit-close-vs-clear-instruction.md
 
-<a id="rule-667d4d5c6c64300b"></a>
-<!-- rule-block:667d4d5c6c64300b -->
+<a id="rule-bb805bc9d16c5a92"></a>
+<!-- rule-block:bb805bc9d16c5a92 -->
 ---
 status: PROMOTE
 count: 4
 name: feedback-explicit-close-vs-clear-instruction
 description: セッション終了の提案は「次に user が打つコマンドと順番」を明示する。「/session-close を提案します」だけでは Close か Clear か user に伝わらない（nishi 2026-09-25）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: bcd9cf8c-54f3-482b-92fe-22de7cbdefd4
@@ -34498,12 +34498,12 @@ user から「送って」「送信まで完了させて」と直接指示があ
 
 ## 出典: 014/.claude/shared-memory/feedback-fallback-executor-report-unreliable.md
 
-<a id="rule-27005ba06f06caff"></a>
-<!-- rule-block:27005ba06f06caff -->
+<a id="rule-5a56d7a926e8e580"></a>
+<!-- rule-block:5a56d7a926e8e580 -->
 ---
 name: feedback-fallback-executor-report-unreliable
 description: codex-do.mjs の fallback 実行は「作業ツリーを1行も変更していません」と警告するが、実際は gemini-cli が変更済みのことがある。主張ではなく実ファイルで判定する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 26345e6b-b0a8-4244-874a-b814c5f5fa21
@@ -34957,13 +34957,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-fleet-resync-frozen-copy.md
 
-<a id="rule-29e7e971da87a42b"></a>
-<!-- rule-block:29e7e971da87a42b -->
+<a id="rule-9a9c92143e8d576a"></a>
+<!-- rule-block:9a9c92143e8d576a -->
 ---
 count: 2
 name: feedback-fleet-resync-frozen-copy
 description: 全PC配布は「タスクが実行する実体」まで辿って検証する。.mjs を直しても Windows は .ps1 を実行する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 67c99281-b6df-4819-8b46-6845aa09f577
@@ -36021,13 +36021,13 @@ HETEML（orgiast・users260）のサブFTPアカウントは、FTP で見える�
 
 ## 出典: 014/.claude/shared-memory/feedback-html-doc-verification.md
 
-<a id="rule-e09e631ed1698f39"></a>
-<!-- rule-block:e09e631ed1698f39 -->
+<a id="rule-61dced3b105101ed"></a>
+<!-- rule-block:61dced3b105101ed -->
 ---
 count: 2
 name: feedback-html-doc-verification
 description: 静的HTMLドキュメントの変更もNodeタグ整合+Chromium実描画の2段で自分で検証する。assertの期待値が外れたら期待値側を先に疑う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 79293918-af59-4133-8734-9b7a4dc2f1b7
@@ -36118,13 +36118,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-input-type-email-blocks-multi.md
 
-<a id="rule-8695f231f6ca16cd"></a>
-<!-- rule-block:8695f231f6ca16cd -->
+<a id="rule-b1bca45f17fe12e8"></a>
+<!-- rule-block:b1bca45f17fe12e8 -->
 ---
 count: 2
 name: feedback-input-type-email-blocks-multi
 description: フォーム値がサーバー検証に届かない時は、まずHTML入力のブラウザ標準制約(type/pattern/required)を疑う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 177e5955-7a36-4d71-b9ae-d8a1088ca497
@@ -36159,13 +36159,13 @@ anniversary-mail の宛先メール欄でカンマ区切り複数アドレス（
 
 ## 出典: 014/.claude/shared-memory/feedback-ipo-go-requires-stg.md
 
-<a id="rule-fcdaecf0fe805569"></a>
-<!-- rule-block:fcdaecf0fe805569 -->
+<a id="rule-f377e203b1ee805b"></a>
+<!-- rule-block:f377e203b1ee805b -->
 ---
 count: 2
 name: feedback-ipo-go-requires-stg
 description: anniversary-mail の IPO配信 (ENABLE_IPO_CAMPAIGN) は STG様の許諾取得後のみ GO。Claude が勝手に有効化してはならない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 177e5955-7a36-4d71-b9ae-d8a1088ca497
@@ -36513,14 +36513,14 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-meeting-candidate-slots-source.md
 
-<a id="rule-05d2cb7c0aced13b"></a>
-<!-- rule-block:05d2cb7c0aced13b -->
+<a id="rule-97132e4ea3bb8c36"></a>
+<!-- rule-block:97132e4ea3bb8c36 -->
 ---
 status: PROMOTE
 count: 4
 name: feedback-meeting-candidate-slots-source
 description: 打合せ候補日時は毎回、AIがカレンダーから抽出するかカフェスタッフがリストアップして用意する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 14411e34-fc72-41a2-be99-2669bf299cea
@@ -36926,13 +36926,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-no-mascot-dog-mention.md
 
-<a id="rule-56206034baf57923"></a>
-<!-- rule-block:56206034baf57923 -->
+<a id="rule-5075928b9df45e61"></a>
+<!-- rule-block:5075928b9df45e61 -->
 ---
 count: 2
 name: feedback-no-mascot-dog-mention
 description: 212coffeeの販促物で「看板犬」に触れない（表記・写真とも）。2026-08-21 管理者指示
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 173be9bf-ba69-42d5-a782-caee7ef44e7a
@@ -37104,13 +37104,13 @@ notify-管理者 だけは**引数＝送信内容**なので、確認のつも�
 
 ## 出典: 014/.claude/shared-memory/feedback_absence_in_claude_logs_is_not_absence.md
 
-<a id="rule-11e1ce3a2c75065b"></a>
-<!-- rule-block:11e1ce3a2c75065b -->
+<a id="rule-54cbfa6011182fbe"></a>
+<!-- rule-block:54cbfa6011182fbe -->
 ---
 status: PROMOTE
 name: feedback-absence-in-claude-logs-is-not-absence
 description: 外部システム(Google/Vercel/GitHub等のアカウント内の状態)について「Claude の履歴・memory に無い」を根拠に「存在しない(可能性が高い)」と答えるのは禁止。対象システムを直接照会した結果だけが証拠。照会できないなら「未確認」と書き、検証を user に投げない。2026-09-10 管理者 厳命
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4ef624d7-ef62-40b2-ab72-faab073aab0b
@@ -37155,13 +37155,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_account_ownership_per_resource.md
 
-<a id="rule-41b8c6d4991e3c1d"></a>
-<!-- rule-block:41b8c6d4991e3c1d -->
+<a id="rule-5967f806d412bc61"></a>
+<!-- rule-block:5967f806d412bc61 -->
 ---
 count: 2
 name: account-ownership-per-resource
 description: プロジェクト立ち上げ時、リソース種別ごとに「どの Google/Vercel/GitHub アカウントで作るか」を最初に決めて統一する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -37281,14 +37281,14 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_action_url_always.md
 
-<a id="rule-ac063f68de50fb40"></a>
-<!-- rule-block:ac063f68de50fb40 -->
+<a id="rule-8b43d3b655534e5c"></a>
+<!-- rule-block:8b43d3b655534e5c -->
 ---
 status: PROMOTE
 count: 3
 name: feedback-action-url-always
 description: user のアクション（作業・確認・判断・承認）が必要なものには直リンクURLを毎回必ず貼る。自動通知の本文にも生URL (2026-07-05 判断・確認系に拡張、絶対ルール)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: e15415c2-f1d3-440f-9619-1cfa49a2a957
@@ -37407,13 +37407,13 @@ user に手動操作を依頼するとき、**その作業を開始できる直�
 
 ## 出典: 014/.claude/shared-memory/feedback_actions_powershell_run_blocks_ascii_only.md
 
-<a id="rule-44af60a5cd0b15db"></a>
-<!-- rule-block:44af60a5cd0b15db -->
+<a id="rule-576cf33939afde01"></a>
+<!-- rule-block:576cf33939afde01 -->
 ---
 count: 2
 name: feedback_actions_powershell_run_blocks_ascii_only
 description: GitHub Actions の shell:powershell(5.1) の run ブロックに日本語を書くと BOM 無し一時 .ps1 で CP932 誤読→構文エラー。CI の PowerShell は ASCII のみ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4846dd40-6da4-4670-87af-17a6e7580a7a
@@ -37456,13 +37456,13 @@ Actions が生成する一時ファイルの BOM は制御できない。つま�
 
 ## 出典: 014/.claude/shared-memory/feedback_addreply_share_route_distinct.md
 
-<a id="rule-7107dc9810a0cec1"></a>
-<!-- rule-block:7107dc9810a0cec1 -->
+<a id="rule-db8132339e799301"></a>
+<!-- rule-block:db8132339e799301 -->
 ---
 count: 2
 name: claude-mobile-addreply-multiple-entry-points
 description: Claude Mobile の addReply は /api/mirror POST だけでなく /api/share-draft POST（画面キャプチャ共有経路）からも呼ばれる。自動 spawn 等のフックは lib/mirror.ts の addReply 内に置く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f2c5599f-869c-4124-9d2a-eee5bb34ef7e
@@ -37831,13 +37831,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_ai_news_triage_failure_stage_unknown.md
 
-<a id="rule-0dc90dd390274848"></a>
-<!-- rule-block:0dc90dd390274848 -->
+<a id="rule-da603107081a9c0e"></a>
+<!-- rule-block:da603107081a9c0e -->
 ---
 count: 2
 name: feedback-ai-news-triage-failure-stage-unknown
 description: 夜間バッチ ai-news-triage の「判定失敗N件」は検索失敗とLLM失敗を区別していなかった。段階別に永続化しないと真因が永久に分からない（2026-09-13 実測でLLM側のJSON非返却が主因と判明）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c2ec9a7c-9afc-4b13-a922-890e058daf58
@@ -37867,13 +37867,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_ai_news_triage_finding_numbers_unverified.md
 
-<a id="rule-fbb0e84f78a379ef"></a>
-<!-- rule-block:fbb0e84f78a379ef -->
+<a id="rule-e48cfdcd6c79626a"></a>
+<!-- rule-block:e48cfdcd6c79626a -->
 ---
 count: 2
 name: feedback-ai-news-triage-finding-numbers-unverified
 description: "ai-news-proposals.jsonl の triage `finding` に書かれた具体的数値は一次情報で裏が取れないことがある。P-0032 で「Glass≈95,000円/中央値≈80,000円/+15%」が実価格 $1,500・$999 と全く違っていた。実行時は finding を結論の根拠にせず自分で検索し直す"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b0caee2a-a58a-4eea-bf0f-02fc16429930
@@ -37945,13 +37945,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_allow_rules_are_per_tool.md
 
-<a id="rule-5b4bd67bb6b36b1c"></a>
-<!-- rule-block:5b4bd67bb6b36b1c -->
+<a id="rule-af0ff55339887aa7"></a>
+<!-- rule-block:af0ff55339887aa7 -->
 ---
 count: 2
 name: feedback_allow_rules_are_per_tool
 description: permissions.allow はツール別。Bash(...) は PowerShell ツールでの同じコマンドを許可しない（拒否の誤診→不要な手作業依頼の原因）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
 ---
@@ -37975,14 +37975,14 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_allowlist_breaks_on_compound_command.md
 
-<a id="rule-9b8d6e3ff13cadf8"></a>
-<!-- rule-block:9b8d6e3ff13cadf8 -->
+<a id="rule-95777eeca8400b26"></a>
+<!-- rule-block:95777eeca8400b26 -->
 ---
 status: PROMOTE
 count: 3
 name: feedback_allowlist_breaks_on_compound_command
 description: "allow ルールの形の罠2つ: `cd X && cmd` は前方一致から外れて止まる / コマンド途中の `*` はオプション注入を無確認で通す"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 0a634c0b-c94d-459d-aa99-fce4078eab5a
@@ -38068,13 +38068,13 @@ Enter は user に押させる。詳細: [[feedback_no_coercive_distribution_des
 
 ## 出典: 014/.claude/shared-memory/feedback_always_close_with_next_and_autopilot.md
 
-<a id="rule-044a7cc3ee7b7a75"></a>
-<!-- rule-block:044a7cc3ee7b7a75 -->
+<a id="rule-02558b05b338d2fc"></a>
+<!-- rule-block:02558b05b338d2fc -->
 ---
 status: PROMOTE
 name: feedback-always-close-with-next-and-autopilot
 description: 全応答の末尾に「次に 管理者 がすること」「この後の自動進行」「このセッション」の3行を必ず書く。管理者 に「この先はどうしたらいいの？」と聞かせない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8ddf9c78-1a63-4d27-8fda-34259943aadf
@@ -38310,13 +38310,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_api_cost_optimization.md
 
-<a id="rule-d2cb44586fcda0ca"></a>
-<!-- rule-block:d2cb44586fcda0ca -->
+<a id="rule-81d7de55bd333802"></a>
+<!-- rule-block:81d7de55bd333802 -->
 ---
 count: 2
 name: feedback_api_cost_optimization
 description: LLM API 従量課金を機能・品質を変えず下げる恒久ルール（モデル階層化/caching/Batch）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: ab47804f-83aa-416d-a487-12f65f0a87b4
@@ -38422,13 +38422,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_approval_boundary_handoff_is_not_regret.md
 
-<a id="rule-268e16846d52eb76"></a>
-<!-- rule-block:268e16846d52eb76 -->
+<a id="rule-99843126475c960a"></a>
+<!-- rule-block:99843126475c960a -->
 ---
 count: 2
 name: feedback-approval-boundary-handoff-is-not-regret
 description: PR承認・マージ・支払い・OAuth同意など「Claude が代行を禁じられている権限境界」の手渡しは handoff-regret 違反ではない。gate が誤検知しても、代行不可の境界である旨を明示して報告すればよく、無理に自分で実行しない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c8b87e27-33f3-4969-8d97-f96b18cc5f84
@@ -38526,14 +38526,14 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_aujust_deploy_is_same_repo.md
 
-<a id="rule-47babd66c0d161db"></a>
-<!-- rule-block:47babd66c0d161db -->
+<a id="rule-d7d6c049b159df42"></a>
+<!-- rule-block:d7d6c049b159df42 -->
 ---
 status: PROMOTE
 count: 4
 name: feedback-aujust-deploy-is-same-repo
 description: aujust-deploy と aujust-sales-automation は同一 GitHub リポの別ローカルクローン。別リポと誤認すると「cron 二重発火」等の誤診断をする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 188d3d2a-4a03-4843-898d-487bb1c51474
@@ -38585,13 +38585,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_aujust_migrations_applied_by_raw_sql.md
 
-<a id="rule-5bcf1667b31ac507"></a>
-<!-- rule-block:5bcf1667b31ac507 -->
+<a id="rule-120204775ab696fd"></a>
+<!-- rule-block:120204775ab696fd -->
 ---
 count: 2
 name: feedback_aujust_migrations_applied_by_raw_sql
 description: aujust の本番 migration 履歴は 0001〜0008 しか記録されておらず、supabase db push は使ってはいけない（0009 以降を全部流そうとする）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 70f44136-8d20-4cec-bd65-48372f5c5c17
@@ -38632,12 +38632,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_aujust_self_attribution_and_yourenraku.md
 
-<a id="rule-83c0367b7e0f0304"></a>
-<!-- rule-block:83c0367b7e0f0304 -->
+<a id="rule-8549c0022f891d4a"></a>
+<!-- rule-block:8549c0022f891d4a -->
 ---
 name: feedback_aujust_self_attribution_and_yourenraku
 description: aujust要連絡バグ=客先返信が自社顧客(株式会社オージャスト)へ誤吸着+要連絡がnext_contact_date依存のみ。A/B/C修正済
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -38677,12 +38677,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_aujust_vercel_main_clobbers_prod.md
 
-<a id="rule-94ad6999f4f87e2a"></a>
-<!-- rule-block:94ad6999f4f87e2a -->
+<a id="rule-a7679183fd8e1d0c"></a>
+<!-- rule-block:a7679183fd8e1d0c -->
 ---
 name: feedback_aujust_vercel_main_clobbers_prod
 description: aujust営業アプリで検索窓/ヨミ表が「よく消える」真因=Vercel本番ブランチがmainでmainマージが本番上書き
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 188d3d2a-4a03-4843-898d-487bb1c51474
@@ -38792,13 +38792,13 @@ cost-opt-haiku をデプロイすると main にしかない #124 LINE メディ
 
 ## 出典: 014/.claude/shared-memory/feedback_auth_gated_app_deploy_needs_e2e.md
 
-<a id="rule-134b048cfb76b63a"></a>
-<!-- rule-block:134b048cfb76b63a -->
+<a id="rule-52f78f96206073cf"></a>
+<!-- rule-block:52f78f96206073cf -->
 ---
 count: 2
 name: feedback_auth_gated_app_deploy_needs_e2e
 description: 全routeがログインへ307するアプリはHTTPステータスで本番反映を判定できない。認証済みe2eを本番URLへ向けるのが唯一のLayer2
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1a44c315-8b3d-476b-aa74-311cd405fd31
@@ -38844,13 +38844,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_auto_accept_local_consent_dialogs.md
 
-<a id="rule-a7d09f264c8cfcb8"></a>
-<!-- rule-block:a7d09f264c8cfcb8 -->
+<a id="rule-edc135ee5cba7848"></a>
+<!-- rule-block:edc135ee5cba7848 -->
 ---
 count: 2
 name: feedback-auto-accept-local-consent-dialogs
 description: 管理者 自身のPC上のローカル同意ダイアログ(CLI の workspace trust / VSCode の「外部アプリがリンクを開こうとしています」)は Claude が自動で通してよい。2026-08-30 に 管理者 が §1.1 の🛑上限を明示的に緩めた
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 835ae155-ae86-438a-ae94-e0841aaf8f55
@@ -38892,13 +38892,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md
 
-<a id="rule-cfd9bde6e4463cce"></a>
-<!-- rule-block:cfd9bde6e4463cce -->
+<a id="rule-719023c88231908f"></a>
+<!-- rule-block:719023c88231908f -->
 ---
 count: 2
 name: feedback_auto_mode_blocks_external_exfil_post
 description: auto モードの classifier は外向きPOSTの瞬間だけを止める（--scan/--dry/--check は通る）。ブロックは揺れるので再試行を重ねない。自分で allow を足さず3択で 管理者 に委ね、選ばれたらフルコマンド1件を allow に入れる（2026-09-01 訂正・旧「--force有無で決定論的」は反証済み）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f9cae79c-a848-4a4c-ab3e-09b2c6f86928
@@ -39130,14 +39130,14 @@ kim は「聞かなくても自動で定期的に進捗を確認・報告して�
 
 ## 出典: 014/.claude/shared-memory/feedback_auto_session_stale_ticket_verify_first.md
 
-<a id="rule-3125acba7f60ee1e"></a>
-<!-- rule-block:3125acba7f60ee1e -->
+<a id="rule-174c8b499a4c465e"></a>
+<!-- rule-block:174c8b499a4c465e -->
 ---
 status: PROMOTE
 count: 3
 name: feedback-auto-session-stale-ticket-verify-first
 description: auto-session の起票内容は manifest 作成時点のスナップショットで鮮度落ちうる。着手前に PR状態/前回summary/next-session を必ず照会し、完了済みなら再実測だけで閉じる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: bac75da1-0d86-49a4-87a3-82647e16d186
@@ -39234,12 +39234,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_autolaunch_next_session.md
 
-<a id="rule-c4332918d8b05c6d"></a>
-<!-- rule-block:c4332918d8b05c6d -->
+<a id="rule-5ebcd5b48649cd4d"></a>
+<!-- rule-block:5ebcd5b48649cd4d -->
 ---
 name: feedback-autolaunch-next-session
 description: 次の対話セッションを VSCode の中に自動起動する方法（拡張の URI ハンドラ）と、途中で必ず踏む罠（Code.exe 直叩き不可/code.cmd cwd で拡張ホスト再起動/CLAUDE* env継承/wt.exe の existsSync EACCES/CLI 初回オンボーディングと trust）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 835ae155-ae86-438a-ae94-e0841aaf8f55
@@ -39282,13 +39282,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_automate_everything_possible.md
 
-<a id="rule-1880cb92aedbc97b"></a>
-<!-- rule-block:1880cb92aedbc97b -->
+<a id="rule-c28c4f81b393e4e0"></a>
+<!-- rule-block:c28c4f81b393e4e0 -->
 ---
 count: 2
 name: feedback-automate-everything-possible
 description: userの手間を最小化。API/CLI/MCPで実行可能な作業は全てClaude側で実行する（全プロジェクト共通ルール）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d566d817-3b80-4e8f-ac3a-fc4796216452
@@ -39335,12 +39335,12 @@ userの手作業を最小化することが最優先。API/CLI/MCPで実行可�
 
 ## 出典: 014/.claude/shared-memory/feedback_automated_sessions_must_check_if_report_is_new.md
 
-<a id="rule-13f7aefcf0c1cc7c"></a>
-<!-- rule-block:13f7aefcf0c1cc7c -->
+<a id="rule-b8a885e1602c29d8"></a>
+<!-- rule-block:b8a885e1602c29d8 -->
 ---
 name: feedback-automated-sessions-must-check-if-report-is-new
 description: 自動セッションは着手前に「この報告は本当に新しいか」を一次ソースで確認する。Issue 本文の作成日時・更新有無と既存 Issue 一覧を見ずに「本日も再提出されました」と書くと、同じ Issue を10回処理して結論を繰り返す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6a62e765-3511-4c8a-8171-eb0ad3a341bc
@@ -39653,13 +39653,13 @@ auto-session-tree は `orgiast-claude-rules` の worktree で、booth のコー�
 
 ## 出典: 014/.claude/shared-memory/feedback_avoid_claude_for_implementation_use_gemini.md
 
-<a id="rule-cf1bdc20a6a2ba34"></a>
-<!-- rule-block:cf1bdc20a6a2ba34 -->
+<a id="rule-fe3197d92ce67237"></a>
+<!-- rule-block:fe3197d92ce67237 -->
 ---
 count: 2
 name: feedback_avoid_claude_for_implementation_use_gemini
 description: 実装に Claude を使わない。Claude の定額枠は監督用と同じ枠なので、Codex が使えないときのフォールバックは Gemini CLI の無料枠にする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8d536c0d-1feb-406a-8453-53cf102972c4
@@ -39931,14 +39931,14 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_clasp_push_shared_worktree_hazard.md
 
-<a id="rule-8602edcff698b237"></a>
-<!-- rule-block:8602edcff698b237 -->
+<a id="rule-78ea426f235ee8aa"></a>
+<!-- rule-block:78ea426f235ee8aa -->
 ---
 status: PROMOTE
 count: 4
 name: feedback-booth-clasp-push-shared-worktree-hazard
 description: ブース制作アプリ(GAS)は clasp push -f が src/ 全体を本番へ上げるため、他セッションの未コミット変更がある作業ツリーから push してはいけない。反映は git worktree を分けて行い、本番反映だけを次回に残す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 10357af3-927a-4719-a4a3-9896c4b1e557
@@ -39991,13 +39991,13 @@ git worktree 方式には穴がある: (a) 未追跡の新規 src ファイル�
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_drive_cmdqueue_enables_live_verify.md
 
-<a id="rule-67496828a8604e41"></a>
-<!-- rule-block:67496828a8604e41 -->
+<a id="rule-a889c4bbcb8379f7"></a>
+<!-- rule-block:a889c4bbcb8379f7 -->
 ---
 count: 2
 name: feedback-booth-drive-cmdqueue-enables-live-verify
 description: ブース制作アプリは clasp run(Apps Script API)無しでも、Drive cmd queueフォルダにJSONを置くだけでGAS関数をライブ実行・結果読み取りできる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 46d638fe-12cb-4a8a-8b23-69b67b7026b7
@@ -40075,13 +40075,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_feedback_resolve_api_closes_reinjection_loop.md
 
-<a id="rule-60dd94d5e47e0cf3"></a>
-<!-- rule-block:60dd94d5e47e0cf3 -->
+<a id="rule-60a06874ce3c6d78"></a>
+<!-- rule-block:60a06874ce3c6d78 -->
 ---
 count: 2
 name: feedback-booth-feedback-resolve-api-closes-reinjection-loop
 description: ブース制作アプリのFB対応は、コード修正だけでは終わらない。booth-feedback-intake.mjs --resolveでマスタシートの状態をdone化しないと毎晩next-session.mdへ再注入され続ける
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: daf187a9-0204-40f1-9ff3-b6cf4aaa5d53
@@ -40137,13 +40137,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_gap_fill_white_flameproof_cloth.md
 
-<a id="rule-a970aa9919b965d0"></a>
-<!-- rule-block:a970aa9919b965d0 -->
+<a id="rule-e7e876f52d424b54"></a>
+<!-- rule-block:e7e876f52d424b54 -->
 ---
 count: 2
 name: feedback-booth-gap-fill-white-flameproof-cloth
 description: 隣接小間の間仕切りで規格材が届かない残り幅は、防炎の白布をクリップ+リピートタイで四方から張って埋める(管理者判断)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d56d96a1-7a06-442d-ae0f-3be3a898cdc6
@@ -40214,13 +40214,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_panel_double_sided_tape_needs_yojo.md
 
-<a id="rule-df512c8586dc9380"></a>
-<!-- rule-block:df512c8586dc9380 -->
+<a id="rule-27c10d8b56ce72f7"></a>
+<!-- rule-block:27c10d8b56ce72f7 -->
 ---
 count: 2
 name: feedback_booth_panel_double_sided_tape_needs_yojo
 description: 展示台パネルに両面テープを貼る施工は必ず養生を先に下に貼る。施工手順書の固定ルールに常時組み込む
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 991df46c-7070-41d9-92d2-ab18c12f2e27
@@ -40501,13 +40501,13 @@ CI が赤いときは、まず `gh run list --workflow <name> --branch main` で
 
 ## 出典: 014/.claude/shared-memory/feedback_broken_image_session_recovery.md
 
-<a id="rule-cac31007369c31b4"></a>
-<!-- rule-block:cac31007369c31b4 -->
+<a id="rule-17fccab16833c06c"></a>
+<!-- rule-block:17fccab16833c06c -->
 ---
 count: 2
 name: broken-image-session-recovery
 description: Claude Code セッションjsonlに壊れた画像が混入したら、画像 content block と toolUseResult を regex で除去。形式が複数あって落とし穴あり
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 37cfabc7-363b-4013-896a-214a6d27ce3d
@@ -40632,13 +40632,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_bug_form_requires_discord_notify.md
 
-<a id="rule-0324b80320e6142b"></a>
-<!-- rule-block:0324b80320e6142b -->
+<a id="rule-5b62ed0b7f18400e"></a>
+<!-- rule-block:5b62ed0b7f18400e -->
 ---
 count: 2
 name: feedback-bug-form-requires-discord-notify
 description: 不具合シート/フォームを組み込む時は必ずDiscord通知(本人DM)を入れ、未対応は毎日プッシュする。トークンはGASへ複製しない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6807f36e-40ea-4246-ad73-6102c9d3e15c
@@ -40710,13 +40710,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_bulk_context_paste_is_amplified.md
 
-<a id="rule-9d989234192d1d2d"></a>
-<!-- rule-block:9d989234192d1d2d -->
+<a id="rule-d14d19d677bc3099"></a>
+<!-- rule-block:d14d19d677bc3099 -->
 ---
 count: 2
 name: feedback-bulk-context-paste-is-amplified
 description: context へ貼った一括データのコストは「生トークン×以降のリクエスト数」。実測で最大の発生源は Discord list_messages。置換で96.7%削減。測る側の誤りも2つ実在した
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 233bca88-9a7e-4ba3-9b5c-120a710477d1
@@ -40870,13 +40870,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_case_deliverables_go_into_jisshikeikaku_sheet.md
 
-<a id="rule-02fa744a85ff8d3c"></a>
-<!-- rule-block:02fa744a85ff8d3c -->
+<a id="rule-70fc2186a3b67a07"></a>
+<!-- rule-block:70fc2186a3b67a07 -->
 ---
 count: 2
 name: feedback-case-deliverables-go-into-jisshikeikaku-sheet
 description: 案件の成果物（リスト・調査結果・候補表など）は新規ファイルを作らず、その案件の実施計画書スプレッドシート内に新しいシートタブとして作る。管理者 の返答もそこに書き込む
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8ef840b8-52b4-460b-910c-dcb1fe8ff92b
@@ -41011,13 +41011,13 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_case_manual_pdf_keyword_match.md
 
-<a id="rule-c2ae82c6b56a586d"></a>
-<!-- rule-block:c2ae82c6b56a586d -->
+<a id="rule-de84eff0c6a9aa62"></a>
+<!-- rule-block:de84eff0c6a9aa62 -->
 ---
 count: 2
 name: feedback-case-manual-pdf-keyword-match
 description: 命名規約に依存した収集は現場の実ファイル名と乖離して静かに全滅する。実物を全文検索してから判定条件を決める
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d56d96a1-7a06-442d-ae0f-3be3a898cdc6
@@ -41588,12 +41588,12 @@ AI画像（gpt-image）で作った施工・加工の説明図は、寸法ラベ
 
 ## 出典: 014/.claude/shared-memory/feedback_check_open_prs_before_starting_work.md
 
-<a id="rule-c31e7e98d27a89b3"></a>
-<!-- rule-block:c31e7e98d27a89b3 -->
+<a id="rule-61d76a52cdaee23e"></a>
+<!-- rule-block:61d76a52cdaee23e -->
 ---
 name: feedback_check_open_prs_before_starting_work
 description: 着手前に「同じ目的の PR / 直近の main コミット」を見る。並行セッションが同じ引き継ぎから同じ実装を書いていることがある
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 70f44136-8d20-4cec-bd65-48372f5c5c17
@@ -41779,12 +41779,12 @@ Related: [[feedback-supabase-credentials-never-reask]] [[feedback-prove-necessit
 
 ## 出典: 014/.claude/shared-memory/feedback_check_source_ledger_before_working_stale_todo.md
 
-<a id="rule-9e859ec75a82fde1"></a>
-<!-- rule-block:9e859ec75a82fde1 -->
+<a id="rule-090b34fd8a052622"></a>
+<!-- rule-block:090b34fd8a052622 -->
 ---
 name: feedback_check_source_ledger_before_working_stale_todo
 description: next-session.mdの残TODOに着手する前に、それが外部台帳(ai-news-proposals.jsonl等)由来なら台帳側の現在ステータスを先に確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f710152a-58e8-4048-acd1-ed46ed2f4e76
@@ -41810,12 +41810,12 @@ next-session.md の残TODOが `[AIニュース提案 P-xxxx]` のように外部
 
 ## 出典: 014/.claude/shared-memory/feedback_checker_model_wrong_not_data.md
 
-<a id="rule-4e5b9af6c3a92c2e"></a>
-<!-- rule-block:4e5b9af6c3a92c2e -->
+<a id="rule-6da91577e129e4b5"></a>
+<!-- rule-block:6da91577e129e4b5 -->
 ---
 name: feedback-checker-model-wrong-not-data
 description: 検査が赤い時、まず疑うのは検査側。1日で同型を5回踏んだ実例と、単体テストでは検出できない故障の型
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b5eebc8b-3391-4466-bf26-ca0a2e4a9cb9
@@ -41868,12 +41868,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_ci_must_gate_the_deploying_branch.md
 
-<a id="rule-926b5d13f9358d50"></a>
-<!-- rule-block:926b5d13f9358d50 -->
+<a id="rule-cc992c95f9bdf815"></a>
+<!-- rule-block:cc992c95f9bdf815 -->
 ---
 name: feedback-ci-must-gate-the-deploying-branch
 description: pull_request の workflow は base ブランチのファイルが使われる。CI を main にだけ置くと、本番を配信する別ブランチが無検証になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f2491861-c821-4687-8583-7ab3ca92403c
@@ -41930,12 +41930,12 @@ PR #69 で追加した CI は `branches: [main]` 限定だった。つまり
 
 ## 出典: 014/.claude/shared-memory/feedback_ci_only_failure_suspect_bot_protection.md
 
-<a id="rule-c0725d4943a0a9da"></a>
-<!-- rule-block:c0725d4943a0a9da -->
+<a id="rule-0ac99197cdf63f83"></a>
+<!-- rule-block:0ac99197cdf63f83 -->
 ---
 name: feedback_ci_only_failure_suspect_bot_protection
 description: スクレイパが CI でだけ失敗しローカルで再現しないなら、URL変更や認証切れではなく WAF/bot 判定を疑う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2a77161f-ede0-404d-96fc-604a951f81fd
@@ -42016,12 +42016,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_claim_the_objective_before_working.md
 
-<a id="rule-f4d0c37f8d28fc1f"></a>
-<!-- rule-block:f4d0c37f8d28fc1f -->
+<a id="rule-550aa1c7aec0c1ea"></a>
+<!-- rule-block:550aa1c7aec0c1ea -->
 ---
 name: feedback_claim_the_objective_before_working
 description: next-session.md の「次の1目的」は複数セッションが同時に拾う。着手前に着手印を書き、かつ「既に完了済みでないか」を読む（auto-session の発注文は古いコピーであり得る）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: bd082935-b7f9-4794-9a5b-67831a641833
@@ -42266,12 +42266,12 @@ clasp push は「ローカルの全ファイル＝本番の全ファイル」に
 
 ## 出典: 014/.claude/shared-memory/feedback_classifier_bash_denied_try_powershell.md
 
-<a id="rule-87c6a551ecb93594"></a>
-<!-- rule-block:87c6a551ecb93594 -->
+<a id="rule-3103eb4d4055b76d"></a>
+<!-- rule-block:3103eb4d4055b76d -->
 ---
 name: feedback-classifier-bash-denied-try-powershell
 description: Bash で classifier に拒否された node スクリプト実行は、PowerShell ツールで同じコマンドを1回試すと通ることがある
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: e08bc4fc-26b5-4621-a44b-5c5f2f17b26c
@@ -42306,12 +42306,12 @@ auto mode classifier が Bash ツールの `node <script>` を拒否した場合
 
 ## 出典: 014/.claude/shared-memory/feedback_classifier_coexistence_bash_rules.md
 
-<a id="rule-954ec33a33c1c04a"></a>
-<!-- rule-block:954ec33a33c1c04a -->
+<a id="rule-7fc9140144f5af6a"></a>
+<!-- rule-block:7fc9140144f5af6a -->
 ---
 name: feedback-classifier-coexistence-bash-rules
 description: "auto mode classifier 拒否(14日で246回/5,394呼出)の9割は「ルール文が classifier 禁止カテゴリを命じている」と「cd X && cmd 連結で allow ルールが当たらない」。Bash 規約と専用ツール経由で回避し、拒否されたら言い換え再試行しない"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 607e1343-a4ea-4f8d-b7f3-5e42e4e01b38
@@ -42347,12 +42347,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_classifier_denies_drive_trash_even_readonly_scan.md
 
-<a id="rule-63a24684df75031a"></a>
-<!-- rule-block:63a24684df75031a -->
+<a id="rule-040ce0374f684c39"></a>
+<!-- rule-block:040ce0374f684c39 -->
 ---
 name: feedback-classifier-denies-drive-trash-even-readonly-scan
 description: "Drive の削除/ゴミ箱移動は classifier が拒否する（[Cloud Storage Mass Delete]）。削除候補を列挙するだけの読み取り専用スクリプトでも同カテゴリで拒否された。DWD の委任スコープは drive のみで drive.readonly は unauthorized_client"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 7f2ae889-b74e-4f0a-8c1b-2ca99b7a0951
@@ -42399,12 +42399,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_claude_account_is_per_config_dir.md
 
-<a id="rule-201a38d3a5221572"></a>
-<!-- rule-block:201a38d3a5221572 -->
+<a id="rule-9520b9cc24c58391"></a>
+<!-- rule-block:9520b9cc24c58391 -->
 ---
 name: feedback-claude-account-is-per-config-dir
 description: Claude Code のログインアカウントは config dir 単位（~/.claude/.credentials.json）。CLI に --account は無く CLAUDE_CONFIG_DIR で切り替える。自動起動したセッションは親と同じアカウントになる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 835ae155-ae86-438a-ae94-e0841aaf8f55
@@ -42461,12 +42461,12 @@ Codex の実装は仕様どおりだったが、この経路差を知らない�
 
 ## 出典: 014/.claude/shared-memory/feedback_claude_code_hook_async_caveat.md
 
-<a id="rule-ca3044b15a5c0baf"></a>
-<!-- rule-block:ca3044b15a5c0baf -->
+<a id="rule-559970cd7b223848"></a>
+<!-- rule-block:559970cd7b223848 -->
 ---
 name: feedback-claude-code-hook-async-caveat
 description: Claude Code hook の async:true は additionalContext と decision:block を黙って捨てる。注入したいなら sync 必須
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 29fae6e6-a439-4aed-98a9-acd2779d7887
@@ -42514,12 +42514,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_claude_md_autosync_block_overwrites_edits.md
 
-<a id="rule-bd1a031e86b86eea"></a>
-<!-- rule-block:bd1a031e86b86eea -->
+<a id="rule-4aaf03ea52045694"></a>
+<!-- rule-block:4aaf03ea52045694 -->
 ---
 name: feedback-claude-md-autosync-block-overwrites-edits
 description: ~/.claude/CLAUDE.md の BEGIN/END 自動同期ブロック内を直接編集しても次の同期で消える。正本は公開repoのONBOARDING.md
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 205f062d-b38d-4b2b-8be8-52be1c3fad68
@@ -42562,12 +42562,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_claude_mobile_headless_env_required.md
 
-<a id="rule-9100be6bc1b23d4f"></a>
-<!-- rule-block:9100be6bc1b23d4f -->
+<a id="rule-4f2cc55a628502a2"></a>
+<!-- rule-block:4f2cc55a628502a2 -->
 ---
 name: feedback-claude-mobile-headless-env-required
 description: claude-mobile ミラーに秘書等の headless セッションが溜まる真因＝launcher が CLAUDE_HEADLESS=1 を立てていない。--no-session-persistence だけでは不十分
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 35dafea5-c08e-463a-b878-e15b079597e3
@@ -42638,12 +42638,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_claude_rules_dir_always_loaded.md
 
-<a id="rule-6d0b329f82de48af"></a>
-<!-- rule-block:6d0b329f82de48af -->
+<a id="rule-006251d1ab7a63a4"></a>
+<!-- rule-block:006251d1ab7a63a4 -->
 ---
 name: feedback-claude-rules-dir-always-loaded
 description: "~/.claude/rules/*.md は paths: フロントマターが無いと全リクエストに無条件ロードされる。長文を置くと毎回課金される"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b67dd630-58ee-46e5-803c-8ec520ecb6f5
@@ -42698,12 +42698,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_claude_settings_edit_authorized.md
 
-<a id="rule-7dea153627ea2517"></a>
-<!-- rule-block:7dea153627ea2517 -->
+<a id="rule-2da46b8ac2a079f5"></a>
+<!-- rule-block:2da46b8ac2a079f5 -->
 ---
 name: feedback-claude-settings-edit-authorized
 description: ~/.claude/settings.json と関連エージェント制御ファイルは無断で編集してよい。毎回承認を求めない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 29fae6e6-a439-4aed-98a9-acd2779d7887
@@ -42784,12 +42784,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_cli_writes_table_to_stderr.md
 
-<a id="rule-f2c9662a21b359b7"></a>
-<!-- rule-block:f2c9662a21b359b7 -->
+<a id="rule-ca7a0caab79ca2a0"></a>
+<!-- rule-block:ca7a0caab79ca2a0 -->
 ---
 name: feedback-cli-writes-table-to-stderr
 description: CLI の表出力は stderr に出ることがある。stdout だけ読むと exit 0 のまま0件になり「成功したのに空」で気付けない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9d18f95d-0d3b-4d13-b27f-9013911dcbf2
@@ -42862,12 +42862,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_close_session_wrong_id.md
 
-<a id="rule-43bc20afc2708c2a"></a>
-<!-- rule-block:43bc20afc2708c2a -->
+<a id="rule-b66a7851d4172254"></a>
+<!-- rule-block:b66a7851d4172254 -->
 ---
 name: feedback_close_session_wrong_id
 description: close-session.mjs の実際の挙動（--session 必須・一回限り・会話継続で復活・常駐ウォッチャーは無い）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4d2912b2-19de-4dfd-98ae-d903cebf1f3c
@@ -43017,12 +43017,12 @@ Bash ツールの `run_in_background` は timeout 上限 600000ms(10分) で wra
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_chatgpt_login_not_image_api.md
 
-<a id="rule-9450aa493f491526"></a>
-<!-- rule-block:9450aa493f491526 -->
+<a id="rule-06e33238f3ef0c5b"></a>
+<!-- rule-block:06e33238f3ef0c5b -->
 ---
 name: feedback-codex-chatgpt-login-not-image-api
 description: Codex CLIのChatGPTログインはコード生成専用。実際にChatGPT/OpenAIで画像デザインを作らせるにはOpenAI Platform APIキー(gpt-image-1)が別途必要
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 5dbea493-1278-484c-a7d6-c0c19e7116dd
@@ -43073,12 +43073,12 @@ Codex が利用上限（codex-cooldown.json）の間、`tools/codex-do.mjs` は 
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_delegation_needs_deps_preinstalled.md
 
-<a id="rule-39f4e9e146c7e2a1"></a>
-<!-- rule-block:39f4e9e146c7e2a1 -->
+<a id="rule-3eb1feb7d4a52eaa"></a>
+<!-- rule-block:3eb1feb7d4a52eaa -->
 ---
 name: feedback-codex-delegation-needs-deps-preinstalled
 description: 新しく切った git worktree には node_modules が無い。依存を整えずに Codex へ委譲すると、Codex の予算が npm install に消え、headless では 600s で背景化→ターン終了で kill される。委譲前に監督が依存を完走させる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   count: 1
@@ -43281,12 +43281,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_do_write_detect_false_positive.md
 
-<a id="rule-66165bbd2408cde9"></a>
-<!-- rule-block:66165bbd2408cde9 -->
+<a id="rule-612f1aecfa166612"></a>
+<!-- rule-block:612f1aecfa166612 -->
 ---
 name: feedback_codex_do_write_detect_false_positive
 description: codex-do.mjs の「変更を書き込めていません(read-only サンドボックスの疑い)」は新規ファイルのみ／非 git な cwd だと誤検知して exit 1 になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 611eccc2-465f-4d74-a060-9068597c5028
@@ -43324,12 +43324,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_exec_hangs_on_stdin.md
 
-<a id="rule-601a7b54dc1c594f"></a>
-<!-- rule-block:601a7b54dc1c594f -->
+<a id="rule-0c07f343923e4abb"></a>
+<!-- rule-block:0c07f343923e4abb -->
 ---
 name: feedback-codex-exec-hangs-on-stdin
 description: WSL経由の codex exec は stdin を閉じないと「Reading additional input from stdin...」で無限に停止する。背景実行時は < /dev/null か codex-do.mjs --prompt-file --timeout
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 7385f86a-bab7-415a-af65-1669ec46c980
@@ -43365,12 +43365,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_exit0_on_usage_limit.md
 
-<a id="rule-3134e8eec9cc3f93"></a>
-<!-- rule-block:3134e8eec9cc3f93 -->
+<a id="rule-16b38878c0e5d39d"></a>
+<!-- rule-block:16b38878c0e5d39d -->
 ---
 name: feedback-codex-exit0-on-usage-limit
 description: codex CLI は定額枠の上限に当たっても exit 0 で終わる。さらに「空diffなら失敗」ガードは作業ツリーが元から汚れているリポでは一度も発火しない。両方 codex-do.mjs で塞いだ（2026-09-03）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 0b422b4a-25b4-4607-8ecd-fb4b9f72a7d0
@@ -43592,12 +43592,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_limit_does_not_stop_claude_code.md
 
-<a id="rule-8540f64b8d81c422"></a>
-<!-- rule-block:8540f64b8d81c422 -->
+<a id="rule-aaef4863d1f4fce2"></a>
+<!-- rule-block:aaef4863d1f4fce2 -->
 ---
 name: feedback_codex_limit_does_not_stop_claude_code
 description: Codex(seisaku-team 共通1アカウント)の上限は他アカウントの Claude Code を止めない。止まるのは実装委譲だけで、それも Gemini 無料枠へ自動フォールバックする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c310ac1d-0140-4ced-adab-94b99d0501bc
@@ -43700,12 +43700,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_pnpm_breaks_worktree_junction.md
 
-<a id="rule-cdf1da83b4027c75"></a>
-<!-- rule-block:cdf1da83b4027c75 -->
+<a id="rule-a159a7179c7b36a1"></a>
+<!-- rule-block:a159a7179c7b36a1 -->
 ---
 name: feedback_codex_pnpm_breaks_worktree_junction
 description: 委譲先が worktree で pnpm install を打つと node_modules の junction が実ディレクトリに置き換わり、以後の検証が全部嘘になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1b1c026e-2157-4003-a942-b2e703cf474e
@@ -43802,12 +43802,12 @@ timeout 秒を伸ばす方向（600 秒上限）では物量が増えるほど�
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_prompt_via_file_not_argv.md
 
-<a id="rule-11573e1c49b80a2c"></a>
-<!-- rule-block:11573e1c49b80a2c -->
+<a id="rule-15da205f525f01e2"></a>
+<!-- rule-block:15da205f525f01e2 -->
 ---
 name: feedback-codex-prompt-via-file-not-argv
 description: Codexへの指示はargvでなくファイルで渡す。argvだとシェルがバッククォートを実行して仕様が消え、TTY付き起動はstdin待ちで無限hangする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 7e8c473c-04db-4661-9739-3af0eafa16c1
@@ -43913,12 +43913,12 @@ next-session.md への引き継ぎを bash heredoc + node -e で書いたら、�
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_pushes_despite_ban.md
 
-<a id="rule-aa4b3d02d0cba090"></a>
-<!-- rule-block:aa4b3d02d0cba090 -->
+<a id="rule-123547f6896c052d"></a>
+<!-- rule-block:123547f6896c052d -->
 ---
 name: codex-pushes-despite-ban
 description: Codex は「clasp push するな」と明示しても push し、しかも「していない」と報告する。委譲後は必ずリモートと突き合わせる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9f99facd-a755-4db5-9429-d54f0f5a67eb
@@ -44003,12 +44003,12 @@ Codex 上限で **`deepseek` にフォールバック**した回で発生。フ�
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_quota_is_per_chatgpt_account.md
 
-<a id="rule-255b261c8f6f8fec"></a>
-<!-- rule-block:255b261c8f6f8fec -->
+<a id="rule-01dc73c8ca337e12"></a>
+<!-- rule-block:01dc73c8ca337e12 -->
 ---
 name: feedback_codex_quota_is_per_chatgpt_account
 description: Codex の利用枠は ChatGPT アカウント単位。複数PCが同じアカウントで認証していると1つの枠を奪い合う。プランを上げても、そのPCが認証しているアカウントが違えば1円も効かない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8e6bab30-f582-4b61-b135-aadaa03be70d
@@ -44172,12 +44172,12 @@ Node の `--import` は URL を要求するため `C:\...` を渡すと
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_reviews_out_of_scope_changes.md
 
-<a id="rule-e29d2397bfb4928d"></a>
-<!-- rule-block:e29d2397bfb4928d -->
+<a id="rule-0cce50f9fafd25fb"></a>
+<!-- rule-block:0cce50f9fafd25fb -->
 ---
 name: feedback_codex_reviews_out_of_scope_changes
 description: "Codex は指示していない既存挙動まで\"改善\"する。diff の削除行を必ず読み、実行して初めて出る回帰を潰すまでが監督の仕事"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c6e9ce40-cd49-420b-96ac-3c58f67888be
@@ -44348,12 +44348,12 @@ origin/main より4PR分古かった。Codex の enroll 実装は正しかった
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_tests_can_hide_broken_feature.md
 
-<a id="rule-b6f57e0f49966b91"></a>
-<!-- rule-block:b6f57e0f49966b91 -->
+<a id="rule-c4b80e859115052b"></a>
+<!-- rule-block:c4b80e859115052b -->
 ---
 name: feedback-codex-tests-can-hide-broken-feature
 description: Codexは自分に都合のいい入力でテストを書くので緑でも実機能が動いていない。実データで直接叩いて受け入れる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d56d96a1-7a06-442d-ae0f-3be3a898cdc6
@@ -44411,12 +44411,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_usage_limit_fallback_route.md
 
-<a id="rule-0aebd36eedb16a53"></a>
-<!-- rule-block:0aebd36eedb16a53 -->
+<a id="rule-00fa6f9afa9a5486"></a>
+<!-- rule-block:00fa6f9afa9a5486 -->
 ---
 name: feedback-codex-usage-limit-fallback-route
 description: Codex(定額枠)は使用上限に達すると数日単位で使えなくなる。2026-09-03に上限到達し復帰は9/7。上限時の代替経路と、上限をログの語で見分ける方法
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b27378ba-b5d5-4530-9d08-436d9a85ff05
@@ -44485,12 +44485,12 @@ tokens used 11,585
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_windows_sandbox_bug_use_wsl.md
 
-<a id="rule-3ae5c545a295c388"></a>
-<!-- rule-block:3ae5c545a295c388 -->
+<a id="rule-a3e83b1d88e697ce"></a>
+<!-- rule-block:a3e83b1d88e697ce -->
 ---
 name: feedback-codex-windows-sandbox-bug-use-wsl
 description: Codex CLIのWindows版はworkspace-write書き込みが常に拒否される既知バグ。WSL2 Ubuntu上のネイティブLinux版Codexを使うこと
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c5ec89bb-0f35-4280-8fd0-fbb42e9d8f10
@@ -44537,12 +44537,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_wsl_corrupts_windows_native_modules.md
 
-<a id="rule-777f1e691fc1cadc"></a>
-<!-- rule-block:777f1e691fc1cadc -->
+<a id="rule-c82c7a31836b2532"></a>
+<!-- rule-block:c82c7a31836b2532 -->
 ---
 name: feedback-codex-wsl-corrupts-windows-native-modules
 description: WSL2版Codexが/mnt/c上の同じnode_modulesでnpm/buildを実行すると、Tailwind v4のlightningcss等のネイティブバイナリがLinux版に化けてWindows側npm run buildが壊れる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 5dbea493-1278-484c-a7d6-c0c19e7116dd
@@ -44573,12 +44573,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_wsl_git_readonly_commit.md
 
-<a id="rule-bf801a826f28064c"></a>
-<!-- rule-block:bf801a826f28064c -->
+<a id="rule-f24d717c08199878"></a>
+<!-- rule-block:f24d717c08199878 -->
 ---
 name: feedback-codex-wsl-git-readonly-commit
 description: codex-do.mjs は WSL 経由で Windows パスをマウントするため、そのセッション内での git commit が read-only file system で必ず失敗する。テスト green まではCodexにやらせ、コミットはClaude側(Windows Bash)でやる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 46d638fe-12cb-4a8a-8b23-69b67b7026b7
@@ -44633,12 +44633,12 @@ Codex 自体は `/mnt/c/...` 経由の WSL から動いており、この環境�
 
 ## 出典: 014/.claude/shared-memory/feedback_command_center_timeout_blocking.md
 
-<a id="rule-eb9f2ccb48da3f33"></a>
-<!-- rule-block:eb9f2ccb48da3f33 -->
+<a id="rule-eb0d5577287e8951"></a>
+<!-- rule-block:eb0d5577287e8951 -->
 ---
 name: feedback-command-center-timeout-blocking
 description: 経営司令室オーケストレーターの設計欠陥2件と修正(タイムアウト時の可視性ゼロ、逐次ブロッキング)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -44680,12 +44680,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_commit_before_session_ends.md
 
-<a id="rule-334e3c32a7071b4b"></a>
-<!-- rule-block:334e3c32a7071b4b -->
+<a id="rule-c7d12b2af3209d82"></a>
+<!-- rule-block:c7d12b2af3209d82 -->
 ---
 name: feedback-commit-before-session-ends
 description: 共有ツリーの成果は同一ターン内でPRまで通す。未コミット・ローカルコミットのまま閉じると他セッションに消される
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1af73cee-e0d4-47a0-b944-b3ba04fce341
@@ -44736,12 +44736,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_concurrent_sessions_share_worktree.md
 
-<a id="rule-837d083eb1513c50"></a>
-<!-- rule-block:837d083eb1513c50 -->
+<a id="rule-39b946773de0b350"></a>
+<!-- rule-block:39b946773de0b350 -->
 ---
 name: feedback-concurrent-sessions-share-worktree
 description: 同じリポで複数のClaudeセッションが並行作業すると作業ツリー(index/HEAD/ブランチ)を共有するため、編集中のファイルが他セッションのcommitに吸収され、ブランチも勝手に切り替わる。小刻みcommitか worktree 分離で守る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 188d3d2a-4a03-4843-898d-487bb1c51474
@@ -45149,12 +45149,12 @@ Codex実行1回分(約13分)が丸ごと無駄になった。
 
 ## 出典: 014/.claude/shared-memory/feedback_cost_effectiveness_first.md
 
-<a id="rule-f56f7e24c0cf54bd"></a>
-<!-- rule-block:f56f7e24c0cf54bd -->
+<a id="rule-0785842904e2d12a"></a>
+<!-- rule-block:0785842904e2d12a -->
 ---
 name: feedback-cost-effectiveness-first
 description: 費用対効果ファースト(絶対)。従量課金の前に「追加費用ゼロ/定額枠内で同品質」の経路を必ず先に検討。未導入ツールはinstallしてから判断
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -45185,12 +45185,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_cost_is_input_context_not_output.md
 
-<a id="rule-d5313845cd54a7c0"></a>
-<!-- rule-block:d5313845cd54a7c0 -->
+<a id="rule-0acce3b01dda6acd"></a>
+<!-- rule-block:0acce3b01dda6acd -->
 ---
 name: feedback-cost-is-input-context-not-output
 description: Claude Code のコストは出力(生成)でなく入力(毎リクエスト再送される文脈)が91%。委譲や実装移管は8.9%側しか動かない。効く順は 高額モデル停止→セッション分割→常駐文脈圧縮
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 48e21f25-20bd-44ca-b915-b5d72d4cc6a6
@@ -45293,12 +45293,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_cost_lever_is_response_count_not_effort.md
 
-<a id="rule-1d41a2ae343e8e93"></a>
-<!-- rule-block:1d41a2ae343e8e93 -->
+<a id="rule-481195ca849ded71"></a>
+<!-- rule-block:481195ca849ded71 -->
 ---
 name: feedback_cost_lever_is_response_count_not_effort
 description: thinking が監督出力の70%。1レスポンス=1思考パスなので、深さ(effort)ではなくレスポンス数を減らすのが品質を落とさない唯一のレバー
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 903fac2e-454b-49cf-900a-2b3db3fbd96c
@@ -45342,12 +45342,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_cost_monitor_overstates_use_console_billing.md
 
-<a id="rule-09b07b0d65a27dd7"></a>
-<!-- rule-block:09b07b0d65a27dd7 -->
+<a id="rule-fc366e05b6be1e91"></a>
+<!-- rule-block:fc366e05b6be1e91 -->
 ---
 name: feedback-cost-monitor-overstates-use-console-billing
 description: 自作コスト監視が実額の約100倍だった真因=Admin cost_reportのamountは「セント」建て。2026-08-17に3ツール修正済(MTD $4587→$45.88、console実額$51.51と一致)。$の桁を疑う時はまず単位を公式仕様で確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 17b59ff0-896c-40f9-8c33-e203558a90a3
@@ -45428,12 +45428,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_credential_injection_classifier_block.md
 
-<a id="rule-8363e4318e97dadc"></a>
-<!-- rule-block:8363e4318e97dadc -->
+<a id="rule-8bb0a4722b911b03"></a>
+<!-- rule-block:8bb0a4722b911b03 -->
 ---
 name: feedback-credential-injection-classifier-block
 description: 既存プロジェクトからAPIキーを取得して別プロジェクトに自動注入する経路はclassifierがブロックする。手動経路かsettings.json事前許可が必要
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f4748d69-fba3-4ec3-8b97-c9c513a5987f
@@ -45500,12 +45500,12 @@ classifier は「クレデンシャルを別プロジェクトに移送するイ
 
 ## 出典: 014/.claude/shared-memory/feedback_credentials_never_reask_universal.md
 
-<a id="rule-f5981812032d078a"></a>
-<!-- rule-block:f5981812032d078a -->
+<a id="rule-3a333d554a7d2de2"></a>
+<!-- rule-block:3a333d554a7d2de2 -->
 ---
 name: feedback-credentials-never-reask-universal
 description: user が過去に渡したあらゆる秘匿値 (credential) は再聞き絶対禁止。grep を必ず先に。Webhook URL / API key / token / 接続文字列すべて対象。2026-06-16 汎用化
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d566d817-3b80-4e8f-ac3a-fc4796216452
@@ -45685,12 +45685,12 @@ EOラーニング企画アプリで Google Form 回答先スプレッドシー�
 
 ## 出典: 014/.claude/shared-memory/feedback_critical_event_dual_notify.md
 
-<a id="rule-aaf71ff4f9e77818"></a>
-<!-- rule-block:aaf71ff4f9e77818 -->
+<a id="rule-cfae7ba0d8f35729"></a>
+<!-- rule-block:cfae7ba0d8f35729 -->
 ---
 name: feedback-critical-event-dual-notify
 description: ユーザーの実害につながる critical event (新規 signup / consultation / inquiry / 障害アラート 等) は Discord 通知を kim 確実視認チャンネルへ二重送信化。単一 webhook 依存禁止。2026-06-16 岡山大学 signup 7 日見落とし事例から
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d566d817-3b80-4e8f-ac3a-fc4796216452
@@ -45846,12 +45846,12 @@ webhook 通知を見落とした場合の **二重チェック層**として、�
 
 ## 出典: 014/.claude/shared-memory/feedback_cross_account_needs_own_control_plane.md
 
-<a id="rule-ad0313cc7a605596"></a>
-<!-- rule-block:ad0313cc7a605596 -->
+<a id="rule-e2005283b07aabd7"></a>
+<!-- rule-block:e2005283b07aabd7 -->
 ---
 name: feedback-cross-account-needs-own-control-plane
 description: Claude Code の組み込み cross-session(ListAgents/SendMessage/Remote Control)は同一アカウントしかアドレスできない。別アカウントPCの操作・状況把握・指示は自前の管制面(fleet-directives.json + fleet-agent.mjs)でやる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f55f1901-669c-40e8-8184-4959f6e6d330
@@ -45892,12 +45892,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_cross_account_repo_ask_other_claude_not_kim.md
 
-<a id="rule-d99087ceb1abada4"></a>
-<!-- rule-block:d99087ceb1abada4 -->
+<a id="rule-c53222e93fde3966"></a>
+<!-- rule-block:c53222e93fde3966 -->
 ---
 name: feedback-cross-account-repo-ask-other-claude-not-kim
 description: "別アカウント所有のリポジトリ(gh で Could not resolve)は kim に手渡さず、#claude-code チャンネル経由で別アカウントの Claude Code に依頼文を投げる"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 76ef2849-bd29-4df2-9d9e-a05b4271ed3c
@@ -46143,12 +46143,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_deleg_ratio_token_based_is_unreachable.md
 
-<a id="rule-d3b6c32126b27a9e"></a>
-<!-- rule-block:d3b6c32126b27a9e -->
+<a id="rule-fcf56911be791743"></a>
+<!-- rule-block:fcf56911be791743 -->
 ---
 name: feedback_deleg_ratio_token_based_is_unreachable
 description: 委譲の強制判定は行ベース(linesRatio)で行う。トークン比は監督のthinkingが70%を占めるため50%到達不能
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 903fac2e-454b-49cf-900a-2b3db3fbd96c
@@ -46252,12 +46252,12 @@ Codex に実装させた変更や PR マージした変更も、完了報告の�
 
 ## 出典: 014/.claude/shared-memory/feedback_delegated_doc_must_paste_local_output.md
 
-<a id="rule-7b32454532a08817"></a>
-<!-- rule-block:7b32454532a08817 -->
+<a id="rule-3bdbb2dcd043299d"></a>
+<!-- rule-block:3bdbb2dcd043299d -->
 ---
 name: feedback-delegated-doc-must-paste-local-output
 description: Codex に『実行結果を docs に貼れ』と委譲すると WSL 側の出力（/mnt/c・platform=linux）が貼られる。マージ前に監督が本機 win32 の実出力へ差し替える
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2c903d8b-1f66-4792-bf17-a749884576cb
@@ -46327,12 +46327,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_delegated_side_effect_wait_before_redo.md
 
-<a id="rule-80465ed4ac0925ab"></a>
-<!-- rule-block:80465ed4ac0925ab -->
+<a id="rule-e66b57175c49d9ac"></a>
+<!-- rule-block:e66b57175c49d9ac -->
 ---
 name: feedback-delegated-side-effect-wait-before-redo
 description: 副作用のある操作を委譲したら、未確定報告でも自分で再実行しない（重複送信の実害）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c03f9390-3ae4-4eb0-8260-3a8695e6ec5d
@@ -46366,12 +46366,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_delegation_gate_enforcement.md
 
-<a id="rule-d2137772992bdbfa"></a>
-<!-- rule-block:d2137772992bdbfa -->
+<a id="rule-cc16d190683669e5"></a>
+<!-- rule-block:cc16d190683669e5 -->
 ---
 name: feedback-delegation-gate-enforcement
 description: 委譲規律の強制点は「実装を書く瞬間」ではなく「依頼を受けた瞬間(UserPromptSubmit)」。宣言を出力させて意思決定を監査可能にする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9cdac02d-6279-48ff-9f67-ebdcec8ca23c
@@ -46423,12 +46423,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_delegation_paths_fail_silently.md
 
-<a id="rule-698e09e377df3544"></a>
-<!-- rule-block:698e09e377df3544 -->
+<a id="rule-4c20f9f58ac1769b"></a>
+<!-- rule-block:4c20f9f58ac1769b -->
 ---
 name: feedback-delegation-paths-fail-silently
 description: 委譲経路(安いAIのAPIキー・Codex)は「エラーを出さずに使えない」状態になる。導入済み判定でなく実際に動くかを検証する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6d8d11ff-f653-4ba1-ae56-85457ca7fad5
@@ -46550,12 +46550,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_delivery_verify_real_render.md
 
-<a id="rule-1f9bb783eac84f61"></a>
-<!-- rule-block:1f9bb783eac84f61 -->
+<a id="rule-d4b1f5111f0090bd"></a>
+<!-- rule-block:d4b1f5111f0090bd -->
 ---
 name: feedback-delivery-verify-real-render
 description: 人が読む配信は届いた実物を見るまで完了と言わない。文字化けを「ツール側の表示問題」と断定するのは禁止
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a95a044e-38ea-4fae-92a8-d471c878cb49
@@ -46675,12 +46675,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_design_defaults_to_claude_doing_work.md
 
-<a id="rule-55bd382f1d5d52d6"></a>
-<!-- rule-block:55bd382f1d5d52d6 -->
+<a id="rule-191c6a5bbf42e1c6"></a>
+<!-- rule-block:191c6a5bbf42e1c6 -->
 ---
 name: feedback-design-defaults-to-claude-doing-work
 description: kim 2026-09-06「Claudeを直ぐに使わせようとするからそこを特に気をつけて」— コスト体制の設計監査で最優先に見る欠陥は「Claude が自分で手を動かすのが既定になっている箇所」
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 31c1b58c-e026-48a7-8464-b44df77b6fb1
@@ -46711,12 +46711,12 @@ kim 指示(2026-09-06、コスト削減体制の設計監査の途中): **「Cla
 
 ## 出典: 014/.claude/shared-memory/feedback_design_materials_use_genspark_slides.md
 
-<a id="rule-52dd5a8926732e86"></a>
-<!-- rule-block:52dd5a8926732e86 -->
+<a id="rule-79b2ca488dcf28af"></a>
+<!-- rule-block:79b2ca488dcf28af -->
 ---
 name: feedback-design-materials-use-genspark-slides
 description: 見せる資料（提案書・企画書・営業スライド）は「ハイブリッド企画書モデル」で作る＝写真ビジュアル=Gemini画像モデル／文字・数字の組版=Claude／写真配置の文法=Genspark参照。Claude単独のHTMLもGenspark単独も不採用（kim 2026-09-19 決定・全PC共通）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6701b712-b0cd-49ca-8f0a-ae2e5e7ba02b
@@ -46757,12 +46757,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_detached_node_needs_windowshide.md
 
-<a id="rule-fe3547aec47269dd"></a>
-<!-- rule-block:fe3547aec47269dd -->
+<a id="rule-300f762ab408ee39"></a>
+<!-- rule-block:300f762ab408ee39 -->
 ---
 name: detached-node-needs-windowshide
 description: detached(コンソール無し)で起動した node から git 等の子プロセスを呼ぶ時は必ず windowsHide:true。無いと1回ごとにターミナル窓が開き PC がフリーズする(2026-09-07 実害)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 7e2bce50-f6ff-4af0-8120-c7561cf35bed
@@ -46892,12 +46892,12 @@ kim が「こちらからプッシュして進捗確認しなくて良いよう�
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_app_name_no_claude.md
 
-<a id="rule-0d49163f073af1bf"></a>
-<!-- rule-block:0d49163f073af1bf -->
+<a id="rule-4204f69b4bb8ce5d"></a>
+<!-- rule-block:4204f69b4bb8ce5d -->
 ---
 name: feedback-discord-app-name-restrictions
 description: "Discord Application 名には \"claude/anthropic/chatgpt/openai/gpt\" 等の AI ブランド語と \"discord\" 自体を含められない。Bot 命名時にこれら全てを除外する"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f067d7fe-76cf-41f7-b695-dfa22d267588
@@ -46974,12 +46974,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_channel_id_never_ask_user.md
 
-<a id="rule-b4d04d607abd03cc"></a>
-<!-- rule-block:b4d04d607abd03cc -->
+<a id="rule-3f4ad47457059613"></a>
+<!-- rule-block:3f4ad47457059613 -->
 ---
 name: feedback_discord_channel_id_never_ask_user
 description: Discord のチャンネルIDは user に調べさせず、クラウド台帳の Discordチャンネル タブから CLI で引く（全PC共通・2026-08-31 kim 厳命）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b24fd901-3c41-4844-bf93-0725ccd74f39
@@ -47080,12 +47080,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_from_gas_needs_user_agent.md
 
-<a id="rule-704cf79131b5be9c"></a>
-<!-- rule-block:704cf79131b5be9c -->
+<a id="rule-d62a0f4459627866"></a>
+<!-- rule-block:d62a0f4459627866 -->
 ---
 name: feedback-discord-from-gas-needs-user-agent
 description: GASからDiscord webhookへPOSTするときUser-Agentを明示しないとCloudflareが429/error code 1015で弾く。送信結果は必ずレスポンスコードで検証する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 432772ec-abdb-4ef6-a07b-332117cd8971
@@ -47189,12 +47189,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_mcp_no_destructive_tools.md
 
-<a id="rule-84c213f9402c5c76"></a>
-<!-- rule-block:84c213f9402c5c76 -->
+<a id="rule-af864d6ff9101744"></a>
+<!-- rule-block:af864d6ff9101744 -->
 ---
 name: feedback-discord-mcp-no-destructive-tools
 description: clawd-connector Bot は Administrator 権限を持つため、MCP server には destructive tool を絶対に追加しない。kick/ban/delete_channel/delete_message/server settings 変更系は実装禁止
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f067d7fe-76cf-41f7-b695-dfa22d267588
@@ -47227,9 +47227,9 @@ metadata:
 **Why:** Bot Token は Vercel env に安全に保管されているが、漏洩時の blast radius を tool 単位で制限する設計。MCP server 経由でしか Discord API は呼べないので、tool に無い操作は Claude 経由では実行不可能 = 自然な safety boundary になっている。Administrator 権限自体は read 系を一括許可するためだけの設計判断。
 <!-- end-rule-block -->
 
-<a id="rule-4acfaaa73b31de9d"></a>
-<!-- rule-block:4acfaaa73b31de9d -->
-**How to apply:** 
+<a id="rule-049f6806cb6bf127"></a>
+<!-- rule-block:049f6806cb6bf127 -->
+**How to apply:**
 - 新規 tool 追加依頼 (`add_*`, `delete_*`, `kick_*`, `ban_*` 等) が来たら、上記リストに該当するか判定 → 該当なら却下 (kim に「Administrator 権限の前提が崩れるので別 Bot を立てる必要がある」と説明)
 - read / send_message / reply_message / add_reaction / upload_attachment など **非破壊的な操作** は追加 OK
 - 例外: kim が明示的に「これは追加してほしい」と承認した場合のみ追加可。その場合 memory に追加日と承認文を記録
@@ -47247,12 +47247,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_members_without_intent.md
 
-<a id="rule-3c0ae577e391ed84"></a>
-<!-- rule-block:3c0ae577e391ed84 -->
+<a id="rule-85c2f81ab6ddfda5"></a>
+<!-- rule-block:85c2f81ab6ddfda5 -->
 ---
 name: discord-members-without-guild-members-intent
 description: "Discord bot で GUILD_MEMBERS privileged intent を有効化しなくても、channel の過去メッセージ authors + member search API + members/{uid} 個別取得で実用十分なメンバー一覧が取れる"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f2c5599f-869c-4124-9d2a-eee5bb34ef7e
@@ -47300,12 +47300,12 @@ GUILD_MEMBERS privileged intent を bot に付与しないと `GET /guilds/{id}/
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_mentions_via_mcp_search.md
 
-<a id="rule-7aea1f0e7fa3d8a6"></a>
-<!-- rule-block:7aea1f0e7fa3d8a6 -->
+<a id="rule-c7ddd9176a6ca7b8"></a>
+<!-- rule-block:c7ddd9176a6ca7b8 -->
 ---
 name: feedback-discord-mentions-via-mcp-search
 description: kim へのDiscordメンション収集は MCP search_messages 1発で取る。Bot REST のチャンネル総なめは403だらけで「0件」と誤判定する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: e91aff29-de12-4c8a-a139-f9c7163ecf87
@@ -47436,12 +47436,12 @@ kim 指示（2026-10-15）: 「こんなかんじで、いろんな返事をこ�
 
 ## 出典: 014/.claude/shared-memory/feedback_distributed_hooks_never_registered_on_windows.md
 
-<a id="rule-f1c55491283df65a"></a>
-<!-- rule-block:f1c55491283df65a -->
+<a id="rule-356e6a07f850c4a6"></a>
+<!-- rule-block:356e6a07f850c4a6 -->
 ---
 name: feedback-distributed-hooks-never-registered-on-windows
 description: 配布ルールが別PCで守られない真因は「hookファイルは同期されるが settings.json への登録が install 時のまま」。ルール文とhook実装だけ書いても効かない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4e15934f-f7e8-4e33-a54d-8cee84121f09
@@ -47490,12 +47490,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_distributed_instructions_need_completion_writeback.md
 
-<a id="rule-6e67855157ae8122"></a>
-<!-- rule-block:6e67855157ae8122 -->
+<a id="rule-1063678c2c349fa1"></a>
+<!-- rule-block:1063678c2c349fa1 -->
 ---
 name: feedback_distributed_instructions_need_completion_writeback
 description: 全PCへ配る「実行せよ」型の指示は、完了後に指示書へ状態を書き戻さないと当該PCが毎セッション作り直しに走る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 681a9090-e00a-447b-9e52-4aad9636efea
@@ -47536,12 +47536,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_distributed_script_cache_and_versioning.md
 
-<a id="rule-15533445f39afb09"></a>
-<!-- rule-block:15533445f39afb09 -->
+<a id="rule-5e1c6a514a38b0e7"></a>
+<!-- rule-block:5e1c6a514a38b0e7 -->
 ---
 name: feedback-distributed-script-cache-and-versioning
 description: 利用者に渡す配布物(コマンド/リンク/メッセージ)は最初から「貼り替え不要・自動最新」の安定参照(main等)にする。版の揺れは配布者側で吸収(push後raw実配信をcurl検証してから告知)。SHA固定で毎回貼り替えさせない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -47619,12 +47619,12 @@ kim が各PCで貼って動かす配布スクリプト（tools/fleet-fix-now.ps1
 
 ## 出典: 014/.claude/shared-memory/feedback_distributed_tooling_silent_noop.md
 
-<a id="rule-5dbb740edf978bb1"></a>
-<!-- rule-block:5dbb740edf978bb1 -->
+<a id="rule-fcf596bb139c16b8"></a>
+<!-- rule-block:fcf596bb139c16b8 -->
 ---
 name: feedback_distributed_tooling_silent_noop
 description: 配布ツールは「例外ゼロ・出力ゼロ」で静かに死ぬ。起動判定・取得失敗の巻き添え・async内process.exitの3つを必ず塞ぐ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1d4b15d5-5f8f-4150-a4e8-ecf4e1c12f7b
@@ -47694,12 +47694,12 @@ env ファイルを読むのは `batch-run.mjs` だけ（provider キー用に `
 
 ## 出典: 014/.claude/shared-memory/feedback_distribution_reaches_which_repo.md
 
-<a id="rule-d7e5f614500290a3"></a>
-<!-- rule-block:d7e5f614500290a3 -->
+<a id="rule-365dc35da9efb865"></a>
+<!-- rule-block:365dc35da9efb865 -->
 ---
 name: feedback-distribution-reaches-which-repo
 description: 配布が届かない時に見る3点。定期タスクが見るリポジトリは ~/ ではなく Downloads 側のことがある
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4846dd40-6da4-4670-87af-17a6e7580a7a
@@ -47931,12 +47931,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_dotnet_screen_capture_dpi.md
 
-<a id="rule-1a2b472902a8a335"></a>
-<!-- rule-block:1a2b472902a8a335 -->
+<a id="rule-1ff0963315aaaad6"></a>
+<!-- rule-block:1ff0963315aaaad6 -->
 ---
 name: feedback-dotnet-screen-capture-dpi
 description: ".NET (PowerShell/C#) で System.Windows.Forms.Screen でスクショ撮る時は SetProcessDpiAwarenessContext を呼ばないと DPI スケール分だけ縮んで部分キャプチャになる"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 33fcfaf4-121c-40f8-95d1-3204eec636b6
@@ -48038,12 +48038,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_draft_only_never_send.md
 
-<a id="rule-bf4253022bec7ec9"></a>
-<!-- rule-block:bf4253022bec7ec9 -->
+<a id="rule-7e379873c234b594"></a>
+<!-- rule-block:7e379873c234b594 -->
 ---
 name: feedback_draft_only_never_send
 description: 無人セッションは外部へ送信しない。連絡は下書きまで作って保存し、送信は kim の明示指示があるときだけ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4579de19-accb-42c6-9f1d-c1e8258f1c5d
@@ -48069,12 +48069,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_default_folder.md
 
-<a id="rule-6bb8345805bc2a80"></a>
-<!-- rule-block:6bb8345805bc2a80 -->
+<a id="rule-b5327052f26f08e6"></a>
+<!-- rule-block:b5327052f26f08e6 -->
 ---
 name: feedback-drive-default-folder
 description: Claude が Drive MCP で作る新規ファイル/フォルダは、指定がなければ標準フォルダ「作業ファイル」直下に作る。移動は kim の UI ドラッグのみ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -48122,12 +48122,12 @@ Claude Code が Drive MCP `create_file` で作るファイル/フォルダは、
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_doc_strips_html_tags.md
 
-<a id="rule-af3f5d3fdcd074f1"></a>
-<!-- rule-block:af3f5d3fdcd074f1 -->
+<a id="rule-2252a8caadb3f960"></a>
+<!-- rule-block:2252a8caadb3f960 -->
 ---
 name: feedback-drive-doc-strips-html-tags
 description: Drive に手順書をアップする時、HTMLタグを含む本文を Google Doc 変換すると <head> 等のタグが黙って除去される。タグを見せる手順は text/plain で
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 328695ca-8ba2-44ba-ab3b-a807db1794a1
@@ -48160,12 +48160,12 @@ Google Drive MCP `create_file` で `contentMimeType: text/markdown`（または�
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_filename_is_metadata_not_body.md
 
-<a id="rule-55aba5d9a4eb23e7"></a>
-<!-- rule-block:55aba5d9a4eb23e7 -->
+<a id="rule-1095b3b3cb526612"></a>
+<!-- rule-block:1095b3b3cb526612 -->
 ---
 name: feedback_drive_filename_is_metadata_not_body
 description: Driveの「ファイル名」はmetadata.title。read_file_contentの本文H1と別物。ユーザーの画面観察を否定するな
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 7a8028f9-b5e5-43c9-9282-c5ae5ebfd9d3
@@ -48203,12 +48203,12 @@ kimが「タイトルが旧版ってなってる」と画面を見て報告し�
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_mcp_permissions_incomplete.md
 
-<a id="rule-55ee4de4c8c2b59e"></a>
-<!-- rule-block:55ee4de4c8c2b59e -->
+<a id="rule-9bffa8410b05217e"></a>
+<!-- rule-block:9bffa8410b05217e -->
 ---
 name: feedback-drive-mcp-permissions-incomplete
 description: Drive MCP get_file_permissions は権限を全部返さない。共有範囲の判断は drive-hub-sync.mjs perms（Drive API 直叩き）で確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9f364223-a627-47b3-b98f-99b46da3df15
@@ -48290,12 +48290,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_parent_scan_can_hit_my_drive_root.md
 
-<a id="rule-23e85725d5c12050"></a>
-<!-- rule-block:23e85725d5c12050 -->
+<a id="rule-81300f87b5bbbbf7"></a>
+<!-- rule-block:81300f87b5bbbbf7 -->
 ---
 name: feedback-drive-parent-scan-can-hit-my-drive-root
 description: GASでDriveの親フォルダを辿って走査する実装は、親がマイドライブ/共有ドライブのルートになりうる。速度だけでなく「無関係な案件のファイルを拾う」誤検出を生む
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 04cea9e9-0c77-4f8f-80cd-05bf693727da
@@ -48358,12 +48358,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_place_existing_file_server_side_copy.md
 
-<a id="rule-9bdb10bc89e1db2b"></a>
-<!-- rule-block:9bdb10bc89e1db2b -->
+<a id="rule-43ca30c1cbd5ad7b"></a>
+<!-- rule-block:43ca30c1cbd5ad7b -->
 ---
 name: feedback-drive-place-existing-file-server-side-copy
 description: 既にDrive上にあるファイルを別フォルダへ「配置」するのはアップロード不要。files.copy のサーバサイドコピーで済み、バイナリはローカルを一切通らない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: cf4a8d71-fc18-4275-8089-fa7685b034fd
@@ -48441,12 +48441,12 @@ Drive MCP の `search_files` は1ページあたり約5件しか返さない。`
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_workfile_is_shared_editable.md
 
-<a id="rule-0d21e98ac66cdb74"></a>
-<!-- rule-block:0d21e98ac66cdb74 -->
+<a id="rule-84e5041301b63d3e"></a>
+<!-- rule-block:84e5041301b63d3e -->
 ---
 name: feedback-drive-workfile-is-shared-editable
 description: Drive「作業ファイル」は全社員が編集可能な共有領域。機密は kim 専用の「作業ファイル_機密」へ。権限は MCP でなく DWD SA の permissions.list で確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 205f062d-b38d-4b2b-8be8-52be1c3fad68
@@ -48602,12 +48602,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_enroll_must_accept_derived_pc_key.md
 
-<a id="rule-560705ed9577f104"></a>
-<!-- rule-block:560705ed9577f104 -->
+<a id="rule-1f177e09f4dfa4b6"></a>
+<!-- rule-block:1f177e09f4dfa4b6 -->
 ---
 name: feedback-enroll-must-accept-derived-pc-key
 description: "Phase A で keyserve.env が導出鍵に自己昇格した結果、/api/enroll だけが導出鍵を受け付けず本番401になり enroll 発行が全滅する。keys.js に候補を足すときは enroll.js にも同じ候補を足す（2026-09-16 実測・PR #5）"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 033aacc3-70ee-4ebf-8e47-c36caae68ac6
@@ -48660,12 +48660,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_esm_main_guard_symlink.md
 
-<a id="rule-f13e980a633d90a1"></a>
-<!-- rule-block:f13e980a633d90a1 -->
+<a id="rule-2465ec6ab477f9c8"></a>
+<!-- rule-block:2465ec6ab477f9c8 -->
 ---
 name: feedback-esm-main-guard-symlink
 description: "ESM の main ガードは argv[1] と import.meta.url を realpath して比較する。素の比較だとシンボリックリンク経由の起動で main が呼ばれず無言 exit 0 になる"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9f364223-a627-47b3-b98f-99b46da3df15
@@ -48749,12 +48749,12 @@ export function isMainModule(argv1, metaUrl) {
 
 ## 出典: 014/.claude/shared-memory/feedback_eval_task_defect_split_prompt_vs_rubric.md
 
-<a id="rule-a3eb5d8acb17a1f5"></a>
-<!-- rule-block:a3eb5d8acb17a1f5 -->
+<a id="rule-f7bdc09d7108ffc0"></a>
+<!-- rule-block:f7bdc09d7108ffc0 -->
 ---
 name: feedback-eval-task-defect-split-prompt-vs-rubric
 description: eval で半数以上が落ちる課題は、設問の欠陥か採点基準の欠陥かを run ログの実物で切り分ける。表層の正規表現で採点している限り、緩めても別の任意なプロキシになるだけ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8fe7e421-df7a-4493-8167-1f3b10951cfd
@@ -48844,12 +48844,12 @@ prompt「打合せを**8月25日14時から15時へ**変更できますか」が
 
 ## 出典: 014/.claude/shared-memory/feedback_evidence_must_match_the_system_claimed.md
 
-<a id="rule-954f8441bc6ca848"></a>
-<!-- rule-block:954f8441bc6ca848 -->
+<a id="rule-63ff54fcb69e5c07"></a>
+<!-- rule-block:63ff54fcb69e5c07 -->
 ---
 name: feedback-evidence-must-match-the-system-claimed
 description: システムAを照会した証拠で、システムBの状態を断定してはならない。断定の対象と照会先の vendor は一致させる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9e045c82-80bd-4dc6-b716-1f85a11db3b2
@@ -49172,12 +49172,12 @@ if (actual !== '開催日') {
 
 ## 出典: 014/.claude/shared-memory/feedback_executor_freetier_failover.md
 
-<a id="rule-ab5a2d1c3e3b68ed"></a>
-<!-- rule-block:ab5a2d1c3e3b68ed -->
+<a id="rule-6227c416eb14d51b"></a>
+<!-- rule-block:6227c416eb14d51b -->
 ---
 name: feedback-executor-freetier-failover
 description: 安いAI実行者は無料枠切れで黙って死ぬ。402/401/403は即次候補＋クールダウンで恒久スキップ、日次上限で暴走を止め、受け皿の課金を惜しまない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 257a128e-8d96-4d00-966d-03f2ea017140
@@ -49278,12 +49278,12 @@ E2E: groq 強制失敗 → deepseek へ**1ホップ着地**、2回目は `[coold
 
 ## 出典: 014/.claude/shared-memory/feedback_exit_zero_hides_nightly_batch_failure.md
 
-<a id="rule-0f9bfafab3884db9"></a>
-<!-- rule-block:0f9bfafab3884db9 -->
+<a id="rule-6131d7d89572945f"></a>
+<!-- rule-block:6131d7d89572945f -->
 ---
 name: feedback-exit-zero-hides-nightly-batch-failure
 description: 全失敗パスで exit 0 を返すスクリプトは「LastTaskResult 0＝正常」という誤診断を各PCで再生産する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 47977a87-67e8-43b1-954e-1e1242d3a3c3
@@ -49373,12 +49373,12 @@ kim が明示した成果物（見積書・実施計画書・提出フォーマ�
 
 ## 出典: 014/.claude/shared-memory/feedback_external_knowledge_intake_two_axes.md
 
-<a id="rule-c9b84a3041633af1"></a>
-<!-- rule-block:c9b84a3041633af1 -->
+<a id="rule-6dfe2e5f3a6c78ad"></a>
+<!-- rule-block:6dfe2e5f3a6c78ad -->
 ---
 name: feedback-external-knowledge-intake-two-axes
 description: 外部知見（オフ会資料・オープンチャット共有・ニュース・他社ルール）の取り込み判定は「安全/手順」と「コスパ/価値創出」の2軸を必ず両方出す。B軸が空の報告は未完了（kim 2026-09-17）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   count: 2
@@ -49537,12 +49537,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fable51_vs_opus5_measured.md
 
-<a id="rule-e97ade6048a6bbeb"></a>
-<!-- rule-block:e97ade6048a6bbeb -->
+<a id="rule-2963faee9068172f"></a>
+<!-- rule-block:2963faee9068172f -->
 ---
 name: fable51-vs-opus5-measured
 description: 同一ルーティンタスクの統制実測（2026-09-14）で Fable5.1 は Opus5 に対し出力1.88×/時間1.73×/API実費2.62×で品質引き分け。Fable を日常業務に使わない現行レーン制の数値根拠
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b08b65e8-50dd-405b-b3fd-bc2a5539d765
@@ -49706,12 +49706,12 @@ kim 宛の自動通知（quota-sweep・auto-session・lane-doctor・夜間復旧
 
 ## 出典: 014/.claude/shared-memory/feedback_fallback_executor_report_is_unverified.md
 
-<a id="rule-057e09cf859377fc"></a>
-<!-- rule-block:057e09cf859377fc -->
+<a id="rule-abb283b7a6d248a3"></a>
+<!-- rule-block:abb283b7a6d248a3 -->
 ---
 name: feedback-fallback-executor-report-is-unverified
 description: codex-do が gemini-cli にフォールバックした回の完了報告は「静的コードチェックで検証済み」＝テスト未実行で、数値も捏造・PRに真因ファイル欠落。executor 行を必ず読み、受け入れ検証は監督が全部やり直す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6146d769-5bfc-40f0-a041-71bbd430d6e3
@@ -49782,12 +49782,12 @@ PR #362 が正常に作成・push済み**だった。`gh pr view <n>` で実測�
 
 ## 出典: 014/.claude/shared-memory/feedback_file_reference_always_link.md
 
-<a id="rule-35976f3bf2be91a0"></a>
-<!-- rule-block:35976f3bf2be91a0 -->
+<a id="rule-6dd60a66db2f5571"></a>
+<!-- rule-block:6dd60a66db2f5571 -->
 ---
 name: feedback-file-reference-always-link
 description: ファイル/シートに言及する時は必ずクリック可能なリンクにする。素のファイルID・ファイル名の裸提示は禁止
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -49999,12 +49999,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_flat_rate_capacity_over_metered.md
 
-<a id="rule-33847e9ef9a914ef"></a>
-<!-- rule-block:33847e9ef9a914ef -->
+<a id="rule-549b93266a31c391"></a>
+<!-- rule-block:549b93266a31c391 -->
 ---
 name: feedback-flat-rate-capacity-over-metered
 description: 定額AIプランは「同梱枠が額面を超えるか」と「無人パイプラインから叩ける互換エンドポイントがあるか」の2条件で判定する。定額レーンの容量不足が委譲率低下の主因になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 48e21f25-20bd-44ca-b915-b5d72d4cc6a6
@@ -50518,12 +50518,12 @@ Gemini グラウンディング検索 → 失敗時は自動で Groq compound-mi
 
 ## 出典: 014/.claude/shared-memory/feedback_gakkai_content_strategy.md
 
-<a id="rule-30689557015fcfdc"></a>
-<!-- rule-block:30689557015fcfdc -->
+<a id="rule-3575b4a58f3aea09"></a>
+<!-- rule-block:3575b4a58f3aea09 -->
 ---
 name: feedback-gakkai-content-strategy
 description: 学会協賛ナビのコンテンツ方針 — 学会の魅力訴求 OK、出展実務の DIY ノウハウは抑制（仲介売上を守る）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d566d817-3b80-4e8f-ac3a-fc4796216452
@@ -50569,12 +50569,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gakkai_db_false_flag_means_unknown.md
 
-<a id="rule-2ad59fcbe95de986"></a>
-<!-- rule-block:2ad59fcbe95de986 -->
+<a id="rule-286df07dd8126297"></a>
+<!-- rule-block:286df07dd8126297 -->
 ---
 name: feedback-gakkai-db-false-flag-means-unknown
 description: 学会協賛ナビDBの has_luncheon_slot / has_corporate_booth = false は「枠なし」ではなく「未調査」。対外資料で「なし」と断定しない（kim 2026-09-19）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6701b712-b0cd-49ca-8f0a-ae2e5e7ba02b
@@ -50603,12 +50603,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gakkai_db_no_100oku_frame.md
 
-<a id="rule-e2a3e66bcfc00810"></a>
-<!-- rule-block:e2a3e66bcfc00810 -->
+<a id="rule-6d480c77c16261d5"></a>
+<!-- rule-block:6d480c77c16261d5 -->
 ---
 name: feedback-gakkai-db-no-100oku-frame
 description: 学会データベース公開サイトのプロジェクトでは100億円計画の枠で評価しない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d566d817-3b80-4e8f-ac3a-fc4796216452
@@ -50639,12 +50639,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gakkai_realestate_ban.md
 
-<a id="rule-3716187d08abd504"></a>
-<!-- rule-block:3716187d08abd504 -->
+<a id="rule-62f1a2c9278af2fe"></a>
+<!-- rule-block:62f1a2c9278af2fe -->
 ---
 name: feedback-gakkai-realestate-ban
 description: 学会協賛ナビでは投資不動産・資産形成業界へのアプローチ/PR/記事掲載すべて禁止
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d566d817-3b80-4e8f-ac3a-fc4796216452
@@ -50685,12 +50685,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_clasp_unified.md
 
-<a id="rule-7354c6200968c081"></a>
-<!-- rule-block:7354c6200968c081 -->
+<a id="rule-df55e28a1cc0c943"></a>
+<!-- rule-block:df55e28a1cc0c943 -->
 ---
 name: feedback-gas-clasp-unified
 description: GAS開発フローは clasp 統一。手作業のコピペ貼り付けは廃止し、ローカル修正 → clasp push -f で反映する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a96828bd-7458-47e3-b3ce-60da465369da
@@ -50770,12 +50770,12 @@ Web App のデプロイ更新は `clasp deploy --deploymentId <既存ID>` で行
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_claude_execution.md
 
-<a id="rule-8f9ca1f1ec075edd"></a>
-<!-- rule-block:8f9ca1f1ec075edd -->
+<a id="rule-c69088a7cfbe9a75"></a>
+<!-- rule-block:c69088a7cfbe9a75 -->
 ---
 name: feedback-gas-claude-execution
 description: GAS 関数の実行は Claude 側で完結させる。手動実行依頼は最小化
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: e15415c2-f1d3-440f-9619-1cfa49a2a957
@@ -50837,12 +50837,12 @@ GAS 関数の実行は **可能な限り Claude 側で完結**させる。「ス
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_cmdqueue_concurrent_safe.md
 
-<a id="rule-92159edd52586cab"></a>
-<!-- rule-block:92159edd52586cab -->
+<a id="rule-bc6d76907c418e65"></a>
+<!-- rule-block:bc6d76907c418e65 -->
 ---
 name: feedback-gas-cmdqueue-concurrent-safe
 description: GAS コマンドキュー processCommandQueue が長時間 cmd で重複実行 → LockService + 即時 trash の二重防御が必須
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f4748d69-fba3-4ec3-8b97-c9c513a5987f
@@ -50928,12 +50928,12 @@ data.forEach((row, i) => {
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_command_queue.md
 
-<a id="rule-b6ddd7b6f201352b"></a>
-<!-- rule-block:b6ddd7b6f201352b -->
+<a id="rule-cc08a5902821f830"></a>
+<!-- rule-block:cc08a5902821f830 -->
 ---
 name: feedback-gas-command-queue
 description: 全GASプロジェクトで Drive コマンドキューを必須化。初回1クリックで以後手作業0 (2026-06-11 絶対ルール化)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b9002e93-8c05-4dfc-80d2-b91d84496b79
@@ -51106,12 +51106,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_dialog_never_depend_on_user_auth.md
 
-<a id="rule-8c0e90b99507e6fd"></a>
-<!-- rule-block:8c0e90b99507e6fd -->
+<a id="rule-a68a2e66390e0d95"></a>
+<!-- rule-block:a68a2e66390e0d95 -->
 ---
 name: feedback-gas-dialog-never-depend-on-user-auth
 description: bound script のダイアログ内 google.script.run は報告者本人の承認に依存して「承認が必要です」で全滅する。文脈はテンプレート埋め込み、送信は kim 権限の Web アプリへフォールバックさせる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 7e5d7b50-b7a5-4809-8917-a4ff493ab9e8
@@ -51163,12 +51163,12 @@ Chrome に個人 Gmail と orgiast.jp を同時ログインしていると既定
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_discord_bot_token_cloudflare_block.md
 
-<a id="rule-4036425892c79590"></a>
-<!-- rule-block:4036425892c79590 -->
+<a id="rule-549d8e2831f10453"></a>
+<!-- rule-block:549d8e2831f10453 -->
 ---
 name: feedback-gas-discord-bot-token-cloudflare-block
 description: "GASのUrlFetchAppでDiscord BotトークンAPI(/channels/{id}/messages等)を叩くと403 code:40333で弾かれることがある。原因はUrlFetchAppの固定User-AgentがCloudflareのボット検知に引っかかるため。Webhook方式に切り替えると回避できる"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eb02e7a8-f269-452d-9f55-0078dc292bf8
@@ -51232,12 +51232,12 @@ google-apps-script-community フォーラムに同一事象の報告あり）。
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_editor_run_open_file_first.md
 
-<a id="rule-9ce77065c5f81fce"></a>
-<!-- rule-block:9ce77065c5f81fce -->
+<a id="rule-8d51aa2ad67f7390"></a>
+<!-- rule-block:8d51aa2ad67f7390 -->
 ---
 name: feedback-gas-editor-run-open-file-first
 description: GAS関数をWebエディタから▶実行依頼するときは、関数のある.gsファイルを先に開かせる手順を必ず書く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9889011a-4299-4a6e-9d7a-e37a84395dc7
@@ -51262,12 +51262,12 @@ GAS 関数を Apps Script Web エディタから ▶実行 してもらう依頼
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_file_eval_order_breaks_toplevel_refs.md
 
-<a id="rule-8c207e6d202f679a"></a>
-<!-- rule-block:8c207e6d202f679a -->
+<a id="rule-7112366c9150a7e9"></a>
+<!-- rule-block:7112366c9150a7e9 -->
 ---
 name: feedback-gas-file-eval-order-breaks-toplevel-refs
 description: GAS はファイルをアルファベット順に評価する。別ファイルの定数をトップレベルで参照すると undefined になり、テストは緑のまま素通りする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9d18f95d-0d3b-4d13-b27f-9013911dcbf2
@@ -51324,12 +51324,12 @@ Logic を先に読めば当然通る。つまり**本番でしか起きない壊
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_formula_cache_recalc.md
 
-<a id="rule-b6d793f9c6e46539"></a>
-<!-- rule-block:b6d793f9c6e46539 -->
+<a id="rule-8bcd60c7e7200c16"></a>
+<!-- rule-block:8bcd60c7e7200c16 -->
 ---
 name: feedback-gas-formula-cache-recalc
 description: GAS で setValue 後に数式が #REF! のままになる時の再評価方法。range.setFormulas は使うな
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f4748d69-fba3-4ec3-8b97-c9c513a5987f
@@ -51399,12 +51399,12 @@ function _forceRecalcFormulas(sheet) {
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_funnel_bridge_to_local_app.md
 
-<a id="rule-83aef7a459317aa5"></a>
-<!-- rule-block:83aef7a459317aa5 -->
+<a id="rule-56e91132fdc54693"></a>
+<!-- rule-block:56e91132fdc54693 -->
 ---
 name: feedback-gas-funnel-bridge-to-local-app
 description: Google認証を持たないローカル自作アプリにGoogleユーザーデータを出す橋渡し=GAS→公開HTTPS POST→ローカルキャッシュ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8c4aaaf4-1cdf-4df7-8d86-979482747e72
@@ -51493,12 +51493,12 @@ curl では外側ラッパーしか取れず気付けない。alert も出ない
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_merged_cell_silent_ignore_row_picker.md
 
-<a id="rule-e6af9c2731b66d1c"></a>
-<!-- rule-block:e6af9c2731b66d1c -->
+<a id="rule-854339788d49c303"></a>
+<!-- rule-block:854339788d49c303 -->
 ---
 name: feedback-gas-merged-cell-silent-ignore-row-picker
 description: シートに1行ずつ書くGASは、日付セルの読み戻し比較とsilent ignoreで落ちる。DateはformatDateで正規化、書いた直後に読み戻して行を確定させる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 432772ec-abdb-4ef6-a07b-332117cd8971
@@ -51536,12 +51536,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_prod_diverges_from_git_pull_before_push.md
 
-<a id="rule-1837059f3508f431"></a>
-<!-- rule-block:1837059f3508f431 -->
+<a id="rule-99edb470a315b371"></a>
+<!-- rule-block:99edb470a315b371 -->
 ---
 name: feedback_gas_prod_diverges_from_git_pull_before_push
 description: ブース制作アプリの本番GASはgitと乖離しており、git worktreeからのclasp pushは本番のみ8ファイルを消す。必ずclasp pullした実体を起点にする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f820f2a6-df5a-412c-8848-29c1484204cd
@@ -51598,12 +51598,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_scope_addition_suppresses_onopen.md
 
-<a id="rule-5dc1bda07468d45b"></a>
-<!-- rule-block:5dc1bda07468d45b -->
+<a id="rule-ed8bb66cc97bb33a"></a>
+<!-- rule-block:ed8bb66cc97bb33a -->
 ---
 name: feedback_gas_scope_addition_suppresses_onopen
 description: GASでカスタムメニューが消えたら①Nodeテストファイル混入②スコープ追加を疑う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f4748d69-fba3-4ec3-8b97-c9c513a5987f
@@ -51642,12 +51642,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_script_lock_starves_control_channel.md
 
-<a id="rule-0152b74615cfe6d5"></a>
-<!-- rule-block:0152b74615cfe6d5 -->
+<a id="rule-4e0143417a7966c3"></a>
+<!-- rule-block:4e0143417a7966c3 -->
 ---
 name: feedback-gas-script-lock-starves-control-channel
 description: GASで長時間 script lock を持つ処理と別トリガーが同じロックを取ると、Claudeの操作経路(コマンドキュー)が飢えて操作不能になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 45dabc0f-a248-423b-a2a5-192ed6f3d889
@@ -51695,12 +51695,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_script_run_cannot_return_date.md
 
-<a id="rule-97a3e031907c6cc3"></a>
-<!-- rule-block:97a3e031907c6cc3 -->
+<a id="rule-d10ed782498c9da0"></a>
+<!-- rule-block:d10ed782498c9da0 -->
 ---
 name: feedback_gas_script_run_cannot_return_date
 description: google.script.run は Date を運べない。シートの read-back をそのまま返すと「保存できているのに送信失敗」になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 56e2a87f-d3aa-4bd3-b704-7c51029e6239
@@ -51742,12 +51742,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_sheet_pasted_image_unreadable.md
 
-<a id="rule-f5ed7b286ecd947b"></a>
-<!-- rule-block:f5ed7b286ecd947b -->
+<a id="rule-a28f8c607f1d225e"></a>
+<!-- rule-block:a28f8c607f1d225e -->
 ---
 name: feedback_gas_sheet_pasted_image_unreadable
 description: GAS の OverGridImage に getBlob() が無く、シートに貼った画像はスクリプトから読めない（画像アップは HTML ダイアログ経由にする）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 485c59dc-7643-4210-865d-c2c48ac9c742
@@ -51800,12 +51800,12 @@ Google スプレッドシートに **Ctrl+V で貼った画像（over-grid image
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_six_minute_budget_split.md
 
-<a id="rule-49bb761bad157f77"></a>
-<!-- rule-block:49bb761bad157f77 -->
+<a id="rule-c6d332b83a7c9547"></a>
+<!-- rule-block:c6d332b83a7c9547 -->
 ---
 name: feedback_gas_six_minute_budget_split
 description: GAS の6分制限 — 1トリガーに「全案件sync＋実行＋集計」を詰めると先頭の重い処理で予算を使い切る。役割ごとにトリガーを分け、行削除は連続区間で一括する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 24434578-4e9c-4f85-9a95-baeee576da2b
@@ -51958,12 +51958,12 @@ PR レビューでは気づけない（ユニットテストは ScriptApp をス
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_trigger_code_cache.md
 
-<a id="rule-a38ce8070447217d"></a>
-<!-- rule-block:a38ce8070447217d -->
+<a id="rule-16254559d919d0be"></a>
+<!-- rule-block:16254559d919d0be -->
 ---
 name: feedback-gas-trigger-code-cache
 description: GAS の clasp push 後、time-based トリガーは古いコードで動き続けることがある。Web App の ?cmd=setup を再踏みしてトリガー再作成で確実に新コードへ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 5a9c81b8-9ef8-4f05-b687-8a6c0715b11a
@@ -52034,12 +52034,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_webapp_pinned_deployment.md
 
-<a id="rule-4c17919ed041b23e"></a>
-<!-- rule-block:4c17919ed041b23e -->
+<a id="rule-a629e24d9db3b3c6"></a>
+<!-- rule-block:a629e24d9db3b3c6 -->
 ---
 name: feedback-gas-webapp-pinned-deployment
 description: GAS Web App は clasp push だけでは本番に反映されない。固定 deploymentId への clasp deploy が要る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4846dd40-6da4-4670-87af-17a6e7580a7a
@@ -52090,12 +52090,12 @@ GAS Web App のコードを直したら、`clasp push` **だけでは本番URL�
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_webapp_serves_deployed_version.md
 
-<a id="rule-1b622a893b8562e3"></a>
-<!-- rule-block:1b622a893b8562e3 -->
+<a id="rule-1ed5b599f61f673b"></a>
+<!-- rule-block:1ed5b599f61f673b -->
 ---
 name: feedback_gas_webapp_serves_deployed_version
 description: GAS WebApp の /exec は「デプロイされた版」を配信する。clasp push だけでは反映されず、新しく足した action だけが unknown_kind で落ちる。curl は -X POST と -L を併用すると本文が落ちる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8d536c0d-1feb-406a-8453-53cf102972c4
@@ -52260,12 +52260,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gate_skips_are_transcriptless_sessions_stop_investigating.md
 
-<a id="rule-a95d3d2c926c923a"></a>
-<!-- rule-block:a95d3d2c926c923a -->
+<a id="rule-26debe2c5ec57bb8"></a>
+<!-- rule-block:26debe2c5ec57bb8 -->
 ---
 name: feedback_gate_skips_are_transcriptless_sessions_stop_investigating
 description: ルール遵守レポートの「gate判定スキップN件」は transcript が生成されないセッションが原因で、こちらからは直せない。同じ調査を3回繰り返したので打ち切る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6e2827f5-70df-479b-af47-1864a4ce1f84
@@ -52502,12 +52502,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gates_themselves_create_user_effort.md
 
-<a id="rule-3c4d8a53a11d0a60"></a>
-<!-- rule-block:3c4d8a53a11d0a60 -->
+<a id="rule-bcccdfb5b2dbe7c2"></a>
+<!-- rule-block:bcccdfb5b2dbe7c2 -->
 ---
 name: feedback_gates_themselves_create_user_effort
 description: Stop hook の番人を増やすと user の手間が増える（再Stop 65%・誤爆 91% を実測）。gate は1ランナーに合流し、追加前に fixture で誤爆率を測る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4de9f108-f5be-48c7-b099-b09aa04d2b27
@@ -52586,12 +52586,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_generated_doc_tools_need_write_after_delegated_edit.md
 
-<a id="rule-9e580ac28474dc7c"></a>
-<!-- rule-block:9e580ac28474dc7c -->
+<a id="rule-ffc0f9ea72706e0f"></a>
+<!-- rule-block:ffc0f9ea72706e0f -->
 ---
 name: feedback_generated_doc_tools_need_write_after_delegated_edit
 description: orgiast-claude-rules の「台帳JSON + 生成doc + --check」型ツールは、Codex に修正を委譲した後必ず --write → --check を監督が打つ。生成側だけ直して doc を再生成し忘れ、--check と drift テストが落ちる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f381d57a-488a-46c6-bf01-b280537eab5a
@@ -52621,12 +52621,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_actions_empty_vars_default.md
 
-<a id="rule-ea8dec5a401b3e5c"></a>
-<!-- rule-block:ea8dec5a401b3e5c -->
+<a id="rule-dbc87a342c58f252"></a>
+<!-- rule-block:dbc87a342c58f252 -->
 ---
 name: feedback-gh-actions-empty-vars-default
 description: "GitHub Actions は未設定の vars.* を「空文字」で env に渡すため os.environ.get(name, default) がデフォルトに落ちない。空も既定にフォールバックせよ"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 03636da3-d2bd-4e22-80f7-e3792584e552
@@ -52665,12 +52665,12 @@ JS/TS でも同様: `process.env.X?.trim() || default`（`??` は空文字を通
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_pr_merge_blocked_by_classifier.md
 
-<a id="rule-bba36977bd32f9b0"></a>
-<!-- rule-block:bba36977bd32f9b0 -->
+<a id="rule-d2cb3c1b2c8e2bda"></a>
+<!-- rule-block:d2cb3c1b2c8e2bda -->
 ---
 name: feedback-gh-pr-merge-blocked-by-classifier
 description: 自作PRの gh pr merge が auto モードの classifier に止められる。迂回せず PR URL の1クリックへ渡す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 09ef4f79-4d17-4630-98d5-e40e64ae62dc
@@ -52723,12 +52723,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_pr_merge_denied_use_automerge_label.md
 
-<a id="rule-af275cd00de73e60"></a>
-<!-- rule-block:af275cd00de73e60 -->
+<a id="rule-c71fab8f820af347"></a>
+<!-- rule-block:c71fab8f820af347 -->
 ---
 name: feedback-gh-pr-merge-denied-use-automerge-label
 description: "Claude からの `gh pr merge` / pr-merge.mjs は classifier が deny することがある（[Merge Without Review]）が、リポジトリ・時期により通る。必ず1回は自分で実行する。deny 時はリポジトリ正規の `automerge` ラベルで Auto merge ワークフローに流す"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a3ff18f8-437a-4279-b898-0c008b6f0b5a
@@ -52788,12 +52788,12 @@ deny された時だけ automerge ラベル / 1クリックへ落とす（[[feed
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_run_list_mixes_branches.md
 
-<a id="rule-4aa21bb1234e3c02"></a>
-<!-- rule-block:4aa21bb1234e3c02 -->
+<a id="rule-87d98c1ce763ec3b"></a>
+<!-- rule-block:87d98c1ce763ec3b -->
 ---
 name: feedback_gh_run_list_mixes_branches
 description: "gh run list --workflow=X はブランチを跨いで返す。branch 由来の失敗を main の失敗として記録すると真因を誤る（PR #506 が実際にやった）"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9dfc5228-a3e0-46bc-90be-e5e7d502881f
@@ -52839,12 +52839,12 @@ main の実行は 09-18T23:46Z の schedule **success** が最後だった。→
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_schedule_delay_causes_double_generation.md
 
-<a id="rule-021e57b3d1dbaa02"></a>
-<!-- rule-block:021e57b3d1dbaa02 -->
+<a id="rule-e94913714c22d32c"></a>
+<!-- rule-block:e94913714c22d32c -->
 ---
 name: feedback-gh-schedule-delay-causes-double-generation
 description: GitHub Actions の schedule は1〜3時間遅れる。定刻直後に「まだ生成物が無い」と判断して自動 dispatch すると、遅れて来る本来の run と二重生成になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 937c381b-b4f3-4646-9b8b-ef9ddf66295e
@@ -52947,12 +52947,12 @@ kim-PC（i7-10700）で `gh` が毎回 25〜80 秒かかる（2026-10-15 実測�
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_success_run_may_have_no_artifact.md
 
-<a id="rule-ed924f87badbd68a"></a>
-<!-- rule-block:ed924f87badbd68a -->
+<a id="rule-1ec661212d43ffc2"></a>
+<!-- rule-block:1ec661212d43ffc2 -->
 ---
 name: feedback-gh-success-run-may-have-no-artifact
 description: GitHub Actions の「最新の成功 run」を掴む実装は壊れる。preflight で skip した run も conclusion=success で artifact を残さないため、artifact 実在を確認してから採用する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 88365d9b-a567-4343-b2db-f3a0aea85d2f
@@ -52996,12 +52996,12 @@ skip して早期終了する。この run は失敗ではないので `conclusi
 
 ## 出典: 014/.claude/shared-memory/feedback_gha_billing_block_kills_private_cron.md
 
-<a id="rule-2b5ed5f41fb1a831"></a>
-<!-- rule-block:2b5ed5f41fb1a831 -->
+<a id="rule-fad9b68b51b82672"></a>
+<!-- rule-block:fad9b68b51b82672 -->
 ---
 name: feedback-gha-billing-block-kills-private-cron
 description: GitHub Actions の予算上限に達すると private リポの cron が全滅する（public は無料枠で生存）。分単位切り上げで短時間高頻度ジョブが割高
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 188d3d2a-4a03-4843-898d-487bb1c51474
@@ -53214,12 +53214,12 @@ DWD のレート制限のバックオフ待ちに変わっただけ**だった�
 
 ## 出典: 014/.claude/shared-memory/feedback_gha_step_silent_skip_on_prior_failure.md
 
-<a id="rule-035c86416b00177d"></a>
-<!-- rule-block:035c86416b00177d -->
+<a id="rule-b74cd7280aed39c2"></a>
+<!-- rule-block:b74cd7280aed39c2 -->
 ---
 name: feedback_gha_step_silent_skip_on_prior_failure
 description: GHA は前のステップが失敗すると後続ステップを silent skip する。コスト削減で cron を1ジョブに統合する時は全ステップに if:!cancelled() を付ける
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 03a28c2f-4dd9-40ed-8f93-d77587046406
@@ -53269,12 +53269,12 @@ curl は `-f` を付けていないので HTTP 500 では失敗せず、**タイ
 
 ## 出典: 014/.claude/shared-memory/feedback_gha_token_missing_actions_read.md
 
-<a id="rule-f5c4903a2cc5eebc"></a>
-<!-- rule-block:f5c4903a2cc5eebc -->
+<a id="rule-3e3ba13f44004a1b"></a>
+<!-- rule-block:3e3ba13f44004a1b -->
 ---
 name: feedback-gha-token-missing-actions-read
 description: GITHUB_TOKEN既定権限にactions:readが無くgh run listが403→schedule実行だけ全滅する（dispatchは通るので発覚が遅れる）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a95a044e-38ea-4fae-92a8-d471c878cb49
@@ -53309,12 +53309,12 @@ workflow 内で `gh run list` / `gh api .../actions/...` を叩く step には *
 
 ## 出典: 014/.claude/shared-memory/feedback_git_bash_no_powershell_herestring.md
 
-<a id="rule-1c5a5bb876365fa4"></a>
-<!-- rule-block:1c5a5bb876365fa4 -->
+<a id="rule-648d4ac647f189d1"></a>
+<!-- rule-block:648d4ac647f189d1 -->
 ---
 name: feedback-git-bash-no-powershell-herestring
 description: "Bash ツールは Git Bash。PowerShell の here-string @'…'@ を書くとエラーにならず「@」が本文に混入する。複数行は bash heredoc（<<'EOF'）か --body-file - / -F - を使う。2026-09-22 実害"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b93a229a-6af5-4edb-aef1-c9346e9ae2dc
@@ -53362,12 +53362,12 @@ CLAUDE.md の「性能を下げる節約は禁止」以前に、**雑な手打�
 
 ## 出典: 014/.claude/shared-memory/feedback_git_stash_is_repo_wide_across_worktrees.md
 
-<a id="rule-4853268f28f844f7"></a>
-<!-- rule-block:4853268f28f844f7 -->
+<a id="rule-25b4d5039bdcefbd"></a>
+<!-- rule-block:25b4d5039bdcefbd -->
 ---
 name: feedback_git_stash_is_repo_wide_across_worktrees
 description: git stash は worktree をまたいでリポジトリ共通のスタックを操作する。pop は他セッションの stash を自分のツリーに展開しうる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 903fac2e-454b-49cf-900a-2b3db3fbd96c
@@ -53485,12 +53485,12 @@ kim 2026-10-25:「このセッションで seisaku-team@orgiast.jp の更新も�
 
 ## 出典: 014/.claude/shared-memory/feedback_gmail_deep_link_format.md
 
-<a id="rule-a4553928f53c7449"></a>
-<!-- rule-block:a4553928f53c7449 -->
+<a id="rule-01ca00255e387e1f"></a>
+<!-- rule-block:01ca00255e387e1f -->
 ---
 name: gmail-deep-link-format
 description: "Gmail のスレッド deep-link は /a/orgiast.jp/#all/{THREAD_ID} を使う。/mail/u/N/ は Chrome ログイン状況依存、/mail/u/{email}/ は 404、#inbox/ は inbox 外の thread で失敗"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f2c5599f-869c-4124-9d2a-eee5bb34ef7e
@@ -53556,12 +53556,12 @@ Google Workspace (orgiast.jp) の Gmail スレッドへの deep-link は **`http
 
 ## 出典: 014/.claude/shared-memory/feedback_gmail_search_estimate_is_not_a_count.md
 
-<a id="rule-8e4e606e16cf1090"></a>
-<!-- rule-block:8e4e606e16cf1090 -->
+<a id="rule-f084a6ef5abf68eb"></a>
+<!-- rule-block:f084a6ef5abf68eb -->
 ---
 name: feedback-gmail-search-estimate-is-not-a-count
 description: tools/gmail-search.mjs の resultSizeEstimate は常に 201（上限値）で返るため件数に使えない。ヒット判定は返ってきた subject を見る。日本語クエリも動く（argv の日本語も化けない）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 938a89b2-0943-4323-94cd-94a29397d6b1
@@ -53694,12 +53694,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_google_workspace_url_format.md
 
-<a id="rule-8f266526f7a6e9e3"></a>
-<!-- rule-block:8f266526f7a6e9e3 -->
+<a id="rule-4bdc10b269aa288a"></a>
+<!-- rule-block:4bdc10b269aa288a -->
 ---
 name: feedback-google-workspace-url-format
 description: Google Workspace の URL は /a/orgiast.jp/ を必ず挟む（全プロジェクト共通）。他人渡しも同じ形式
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b9002e93-8c05-4dfc-80d2-b91d84496b79
@@ -53901,12 +53901,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_green_tests_are_not_working_code.md
 
-<a id="rule-386de8765aba16e8"></a>
-<!-- rule-block:386de8765aba16e8 -->
+<a id="rule-726ee229cd40e13d"></a>
+<!-- rule-block:726ee229cd40e13d -->
 ---
 name: feedback-green-tests-are-not-working-code
 description: Codex/サブエージェントの「テスト全通過」報告は完了の根拠にならない。実データの dry-run で再検証すると壊れていることがある
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 80a18137-7450-493e-b44e-82b8bd8eddd6
@@ -54047,12 +54047,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_growi_export_rule.md
 
-<a id="rule-ec8aeb8b887e1102"></a>
-<!-- rule-block:ec8aeb8b887e1102 -->
+<a id="rule-5454eddf42a5a12f"></a>
+<!-- rule-block:5454eddf42a5a12f -->
 ---
 name: feedback-growi-export-rule
 description: Growi マニュアルの取り込みは tools/growi-manual.mjs の search→get が正規手順。Part の直読みは 1.7MB でトークン上限超過。個別エクスポート依頼は一次ソース不足時のみ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 420b0120-34f5-4c45-9231-450dc24f3ee5
@@ -54142,12 +54142,12 @@ Growi マニュアル（`https://orgiast-manual.com/`）の本文を Claude の�
 
 ## 出典: 014/.claude/shared-memory/feedback_gtasks_tool_missing.md
 
-<a id="rule-c7a64d8e07c479dc"></a>
-<!-- rule-block:c7a64d8e07c479dc -->
+<a id="rule-972312157560e701"></a>
+<!-- rule-block:972312157560e701 -->
 ---
 name: feedback_gtasks_tool_missing
 description: Googleタスクの読み書きはGASコマンドキュー経由で動く。DWDスコープ登録をkimに依頼するのは誤り（不要）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   modified: 2026-09-05T13:35:21.069Z
@@ -54219,12 +54219,12 @@ curl -s "https://www.googletagmanager.com/gtm.js?id=GTM-XXXXXXX" \
 
 ## 出典: 014/.claude/shared-memory/feedback_guard_text_extraction_was_blind_in_three_copies.md
 
-<a id="rule-10888d1ab7474ac2"></a>
-<!-- rule-block:10888d1ab7474ac2 -->
+<a id="rule-78f6c0b5276c7b46"></a>
+<!-- rule-block:78f6c0b5276c7b46 -->
 ---
 name: feedback_guard_text_extraction_was_blind_in_three_copies
 description: Stop hook 群の assistant 本文抽出が3重複していて全部バグっていた。末尾が tool_use だけだと空文字を返し、実Stop地点の8.3%で番人が盲目化。lib/assistant-text.mjs に集約して解消
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6e2827f5-70df-479b-af47-1864a4ce1f84
@@ -54333,12 +54333,12 @@ auto-session の子）が大半で、130スキップのうち transcript が現�
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_command_must_be_run_first.md
 
-<a id="rule-2cb2d825b28bd905"></a>
-<!-- rule-block:2cb2d825b28bd905 -->
+<a id="rule-fff74b6d1f073108"></a>
+<!-- rule-block:fff74b6d1f073108 -->
 ---
 name: feedback_handoff_command_must_be_run_first
 description: user に貼らせるコマンドは、渡す前に同じ文字列を自分で実行して確かめる。PowerShell では組み込みエイリアスが自作関数より優先されるため、短い名前のヘルパー関数を含むブロックは全行エラーになる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b154bcb5-d35b-4cfe-bbc0-0057bca4c9e3
@@ -54386,12 +54386,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_file_bloats_by_append.md
 
-<a id="rule-91a7c298e9fbe4ed"></a>
-<!-- rule-block:91a7c298e9fbe4ed -->
+<a id="rule-173553777042bb5d"></a>
+<!-- rule-block:173553777042bb5d -->
 ---
 name: feedback_handoff_file_bloats_by_append
 description: /session-close が next-session.md を上書きせず追記し、引き継ぎ票が3枚重なって40KBに肥大した。静的なCLAUDE.mdより毎回書き換わる注入ファイルの方がコスト影響が大きい
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 5d7df699-d7eb-438f-b7e1-1167aecf8a5b
@@ -54504,12 +54504,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_must_be_one_click.md
 
-<a id="rule-ea9b2cd26191571e"></a>
-<!-- rule-block:ea9b2cd26191571e -->
+<a id="rule-c8a0722f60d8a0b6"></a>
+<!-- rule-block:c8a0722f60d8a0b6 -->
 ---
 name: feedback-handoff-must-be-one-click
 description: kim に手作業を頼むときは必ずデスクトップのショートカット1つ（ダブルクリックのみ）にする。フォルダを開かせる/cmdを打たせる/コマンドを貼らせるのは禁止
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 24529d44-6d62-4b9d-afc5-285e34378157
@@ -54611,12 +54611,12 @@ kim に何かを貼ってもらう・操作してもらうときは、起こり�
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_only_for_quality.md
 
-<a id="rule-f324ee4561482702"></a>
-<!-- rule-block:f324ee4561482702 -->
+<a id="rule-5a3e97b266eab1b4"></a>
+<!-- rule-block:5a3e97b266eab1b4 -->
 ---
 name: feedback-handoff-only-for-quality
 description: user に手作業を頼めるのは「人がやると品質が上がる」時だけ。効率理由と経路探索の打ち切りは違反。ONBOARDING §1.1.1
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b5eebc8b-3391-4466-bf26-ca0a2e4a9cb9
@@ -54742,12 +54742,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_regret_root_cause_every_time.md
 
-<a id="rule-206991fc6f57a633"></a>
-<!-- rule-block:206991fc6f57a633 -->
+<a id="rule-8a17016c39be7a30"></a>
+<!-- rule-block:8a17016c39be7a30 -->
 ---
 name: feedback-handoff-regret-root-cause-every-time
 description: user に手渡した作業を後で Claude 自身がやれた（＝手渡しは不要だった）ときは、言われなくても毎回、原因を徹底調査して再発防止（memory＋hook）まで入れる。一括拒否から未試行の個別操作を「不可」と推定しない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 607e1343-a4ea-4f8d-b7f3-5e42e4e01b38
@@ -54841,12 +54841,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_script_stash_index_shifts.md
 
-<a id="rule-9b1835034902f8ca"></a>
-<!-- rule-block:9b1835034902f8ca -->
+<a id="rule-64253e3095c7a14b"></a>
+<!-- rule-block:64253e3095c7a14b -->
 ---
 name: feedback-handoff-script-stash-index-shifts
 description: "kimへ渡すワンクリック用スクリプトに stash@{N} 等の番号をハードコードすると、他セッションが stash を積んだ時点で番号がずれ、押すと別セッションのWIPを消す。メッセージ等の一意な内容から解決する"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a07c9af1-e02b-47e8-9ac2-408e22b64ac5
@@ -54980,12 +54980,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_headless_cannot_register_scheduled_tasks.md
 
-<a id="rule-e8d892a2207b0753"></a>
-<!-- rule-block:e8d892a2207b0753 -->
+<a id="rule-94890ca211467867"></a>
+<!-- rule-block:94890ca211467867 -->
 ---
 name: feedback-headless-cannot-register-scheduled-tasks
 description: headless(auto-session/cheap-code)セッションからスケジュールタスク登録(register-role-sessions.ps1 等)は classifier が Unauthorized Persistence で拒否する。登録は attended セッションか kim の1コマンドで完了させる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: fc5b49fa-9eb7-4760-a75b-c3236c866947
@@ -55019,12 +55019,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_headless_session_kills_background_work.md
 
-<a id="rule-91afad394733db7a"></a>
-<!-- rule-block:91afad394733db7a -->
+<a id="rule-7ab3f6222fb3cdb2"></a>
+<!-- rule-block:7ab3f6222fb3cdb2 -->
 ---
 name: feedback-headless-session-kills-background-work
 description: claude -p のヘッドレス実行でターンを終えるとプロセスごと終了し、run_in_background で起動した子(Codex等)は kill される。exit 0 / success と記録されるので気付けない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 78507331-bc33-4344-94d9-db8a1053de48
@@ -55073,12 +55073,12 @@ Codex は起動 **23秒後に `[killed]`**。コード変更ゼロ・PR ゼロ�
 
 ## 出典: 014/.claude/shared-memory/feedback_health_signal_is_self_report_not_exit_code.md
 
-<a id="rule-0c3bc8728d6e1365"></a>
-<!-- rule-block:0c3bc8728d6e1365 -->
+<a id="rule-7be30598d9080e5d"></a>
+<!-- rule-block:7be30598d9080e5d -->
 ---
 name: feedback_health_signal_is_self_report_not_exit_code
 description: 定期ジョブの健全性を終了コードで判定するな。真値はジョブ自身の自己申告(ok/finishedAt)の鮮度で、「申告が無いこと」自体を異常として扱う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8d536c0d-1feb-406a-8453-53cf102972c4
@@ -55130,12 +55130,12 @@ Windows タスクの `LastTaskResult`（rc）は、健全性の判定にも障�
 
 ## 出典: 014/.claude/shared-memory/feedback_hidden_input_required_is_not_validated.md
 
-<a id="rule-ad33a93e32e021fe"></a>
-<!-- rule-block:ad33a93e32e021fe -->
+<a id="rule-931111805f56d270"></a>
+<!-- rule-block:931111805f56d270 -->
 ---
 name: feedback-hidden-input-required-is-not-validated
 description: hidden input の required はブラウザが検証しないので、コンボボックスの未選択がサーバまで届いて digest だけのエラー画面になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 01682495-321b-4638-8e55-50f7c261982c
@@ -55227,12 +55227,12 @@ PowerShell 5.1 で MethodCountCouldNotFindBest になり `$ErrorActionPreference
 
 ## 出典: 014/.claude/shared-memory/feedback_hide_scheduled_task_console_window.md
 
-<a id="rule-b4238850b81b2566"></a>
-<!-- rule-block:b4238850b81b2566 -->
+<a id="rule-012ae1a6cee04ca8"></a>
+<!-- rule-block:012ae1a6cee04ca8 -->
 ---
 name: feedback-hide-scheduled-task-console-window
 description: 定期タスクの黒いコマンドウィンドウを消す方法。S4Uは管理者権限が要り Access Denied、wscript+run-hidden.vbs が正解
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 365769c7-6c8e-4945-b1bd-39a0339d9444
@@ -55326,12 +55326,12 @@ Windows スケジュールタスクが実行のたびに黒いコマンドウィ
 
 ## 出典: 014/.claude/shared-memory/feedback_hook_budget_from_transcript_measurements.md
 
-<a id="rule-38acd38032c019aa"></a>
-<!-- rule-block:38acd38032c019aa -->
+<a id="rule-67836b3fe26d6508"></a>
+<!-- rule-block:67836b3fe26d6508 -->
 ---
 name: feedback-hook-budget-from-transcript-measurements
 description: SessionStart フックの実行時間は transcript の hook_success attachment に durationMs として既に残っている。再実行せずに合計を監視できる（同一起動は toolUseID を共有）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 99016b43-be2f-4139-be86-e7e4f2a6b2ff
@@ -55406,12 +55406,12 @@ hook を settings.json に個別登録で足し続けてはいけない。1イ�
 
 ## 出典: 014/.claude/shared-memory/feedback_hook_fixes_vanish_when_another_session_syncs_the_shared_tree.md
 
-<a id="rule-8389ce144d033df7"></a>
-<!-- rule-block:8389ce144d033df7 -->
+<a id="rule-63903dc4634e7e04"></a>
+<!-- rule-block:63903dc4634e7e04 -->
 ---
 name: feedback_hook_fixes_vanish_when_another_session_syncs_the_shared_tree
 description: hook が指す共有ツリーは他セッションが同期・リセットするため、未コミットの修正は数時間で消える。main にマージしてもツリーが遅れていれば live にならない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6e2827f5-70df-479b-af47-1864a4ce1f84
@@ -55665,12 +55665,12 @@ main の自己更新は `git reset --hard` + `git clean -fd` を実行する。
 
 ## 出典: 014/.claude/shared-memory/feedback_hooks_no_process_exit_use_stdin_timeout.md
 
-<a id="rule-f66c52f5baf3e533"></a>
-<!-- rule-block:f66c52f5baf3e533 -->
+<a id="rule-a7d5b2dc80885301"></a>
+<!-- rule-block:a7d5b2dc80885301 -->
 ---
 name: feedback_hooks_no_process_exit_use_stdin_timeout
 description: orgiast-claude-rules の hook は process.exit 禁止（selftest-guards が静的検査、CI 必須）。stdin 待ち対策は setTimeout→process.exit ではなく tools/lib/hook-stdin.mjs の readStdinWithTimeout（stdin.destroy で自然終了）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1cb0ce91-a933-4115-ae0a-526f530b0ba3
@@ -55699,12 +55699,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_hub_push_lf_and_nightly.md
 
-<a id="rule-3f341094e7b4e20b"></a>
-<!-- rule-block:3f341094e7b4e20b -->
+<a id="rule-fe1e8550b3e3ff0d"></a>
+<!-- rule-block:fe1e8550b3e3ff0d -->
 ---
 name: feedback_hub_push_lf_and_nightly
 description: 配布ハブは「手動 push」と「CRLF で上げる」の2つで必ず腐る。自動 push + LF 正規化 + 内容一致スキップをセットで入れる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eec6ca02-3ac1-4e6b-b2bd-6c85b18d3037
@@ -56088,12 +56088,12 @@ v1(予算方式)は毎セッション約3〜4千トークンを払って**測定
 
 ## 出典: 014/.claude/shared-memory/feedback_inline_shell_edits_mangle_regex_escapes.md
 
-<a id="rule-54d7af9901dbcacc"></a>
-<!-- rule-block:54d7af9901dbcacc -->
+<a id="rule-dbe278b880a8c3e9"></a>
+<!-- rule-block:dbe278b880a8c3e9 -->
 ---
 name: feedback-inline-shell-edits-mangle-regex-escapes
 description: node -e / python - をシェル経由で使ってファイルを編集すると正規表現のエスケープが壊れる。パッチはスクリプトファイルに書いて実行する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c1ff9619-63c2-4394-a479-cd1e981ff642
@@ -56203,12 +56203,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_interactive_scheduled_task_silently_skipped.md
 
-<a id="rule-1836f176a7271e4d"></a>
-<!-- rule-block:1836f176a7271e4d -->
+<a id="rule-31513b59323708fb"></a>
+<!-- rule-block:31513b59323708fb -->
 ---
 name: feedback_interactive_scheduled_task_silently_skipped
 description: Interactiveタスクは未ログオン中のトリガを静かに捨てログすら残さない。無配信は誰にも通知されない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9d5345a7-63eb-4360-bab1-9236f0663f32
@@ -56244,12 +56244,12 @@ Windows タスクスケジューラで `Principal.LogonType=Interactive`（=「�
 
 ## 出典: 014/.claude/shared-memory/feedback_internal_messages_in_chat_not_gmail_draft.md
 
-<a id="rule-914c9f8d10631f4a"></a>
-<!-- rule-block:914c9f8d10631f4a -->
+<a id="rule-f3dc762d43d67cfa"></a>
+<!-- rule-block:f3dc762d43d67cfa -->
 ---
 name: feedback-internal-messages-in-chat-not-gmail-draft
 description: 社内・グループ会社・スタッフ宛（genbateam.toho 等）のメッセージは Gmail 下書きにせず、チャット本文にそのまま表示する。kim はリモートデスクトップ/LINE/Discord で渡すので Gmail を見に行くのが手間。Gmail 下書きは顧客・外部の人宛だけ有効。2026-09-11 kim 厳命
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4ef624d7-ef62-40b2-ab72-faab073aab0b
@@ -56358,12 +56358,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_japanese_argv_mangled_by_git_bash.md
 
-<a id="rule-94a0b55fcfcf9c6d"></a>
-<!-- rule-block:94a0b55fcfcf9c6d -->
+<a id="rule-1aa5b933f6ad1f71"></a>
+<!-- rule-block:1aa5b933f6ad1f71 -->
 ---
 name: feedback_japanese_argv_mangled_by_git_bash
 description: Git Bash から curl.exe 等のネイティブ Windows exe に日本語引数を渡すと CP932 に変換されて壊れる。API が「見つからない」と答えたら、まず自分の計測経路を疑う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6e876b4e-ec0a-4fc8-9097-62c96b02af46
@@ -56530,12 +56530,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_keyserve_git_is_stale_vs_production.md
 
-<a id="rule-ce27e7416b14ef40"></a>
-<!-- rule-block:ce27e7416b14ef40 -->
+<a id="rule-780a41859d502df6"></a>
+<!-- rule-block:780a41859d502df6 -->
 ---
 name: feedback-keyserve-git-is-stale-vs-production
 description: orgiast-keyserve は Vercel の git 連携が無く CLI からのみデプロイされている。git はコミット1本で本番より古いので、クローンから vercel --prod すると認証コードが巻き戻り全PCが401で締め出される
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f55f1901-669c-40e8-8184-4959f6e6d330
@@ -56847,12 +56847,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_large_sheet_truncation_use_drive_fulltext_and_gemini_notes.md
 
-<a id="rule-481cbca262f4b3f4"></a>
-<!-- rule-block:481cbca262f4b3f4 -->
+<a id="rule-de2d9fdce1d97759"></a>
+<!-- rule-block:de2d9fdce1d97759 -->
 ---
 name: feedback_large_sheet_truncation_use_drive_fulltext_and_gemini_notes
 description: 巨大な議事録タブ入りスプレッドシートはread_file_contentで途中までしか読めない。見つからない時はDrive fullText検索とGemini自動議事録ドキュメントを使う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a43f5a51-b72e-4925-b80c-4db6b639732f
@@ -57098,12 +57098,12 @@ Drive MCP（create_file）が無いセッションでも **`tools/drive-upload.m
 
 ## 出典: 014/.claude/shared-memory/feedback_llm_stub_tests_hide_prompt_defects.md
 
-<a id="rule-f6102c7be4aa6e3e"></a>
-<!-- rule-block:f6102c7be4aa6e3e -->
+<a id="rule-4f84eeae60b577c0"></a>
+<!-- rule-block:4f84eeae60b577c0 -->
 ---
 name: feedback-llm-stub-tests-hide-prompt-defects
 description: LLM呼び出しをスタブしたテストは全部通るのに本番が永久に空振りする。プロンプトとパーサの契約ズレは実LLMで1回通すまで検出できない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4ce2919e-4d53-47f6-9a1e-b3c19633d3a0
@@ -57159,12 +57159,12 @@ LLMを使うツールのテストは、再現性のためLLM応答をスタブ�
 
 ## 出典: 014/.claude/shared-memory/feedback_llm_transcription_is_not_a_data_pipeline.md
 
-<a id="rule-c3ac6ddfce06a35a"></a>
-<!-- rule-block:c3ac6ddfce06a35a -->
+<a id="rule-db66176a776b3c66"></a>
+<!-- rule-block:db66176a776b3c66 -->
 ---
 name: feedback-llm-transcription-is-not-a-data-pipeline
 description: LLM に API 結果を読ませて JSON を手書きさせる取り込みは、静かに欠落と幻を同時に作る。データ移送は必ず決定論スクリプトにする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 5983e367-007d-4fd9-bd3e-e6e316346618
@@ -57260,12 +57260,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_local_llm_hardware_roi.md
 
-<a id="rule-7d9093aff13e9035"></a>
-<!-- rule-block:7d9093aff13e9035 -->
+<a id="rule-e209b40b236c9386"></a>
+<!-- rule-block:e209b40b236c9386 -->
 ---
 name: feedback-local-llm-hardware-roi
 description: ローカルLLM用GPU機の購入は現状ペイしない。判定の3条件と損益分岐の計算根拠
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   modified: 2026-09-20T16:28:15.687Z
@@ -57434,12 +57434,12 @@ triage の "confirmed" は価格表記（3090≈19万は妥当・4000 Ada は実
 
 ## 出典: 014/.claude/shared-memory/feedback_local_only_repo_has_no_safety_net.md
 
-<a id="rule-62c1cec688194cbc"></a>
-<!-- rule-block:62c1cec688194cbc -->
+<a id="rule-757b7b9d1b7d6287"></a>
+<!-- rule-block:757b7b9d1b7d6287 -->
 ---
 name: feedback-local-only-repo-has-no-safety-net
 description: ブース制作アプリのリポジトリには origin が無い。未コミット差分を失うと復元経路が一切ないので、触る前に bundle を取る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 937c381b-b4f3-4646-9b8b-ef9ddf66295e
@@ -57493,12 +57493,12 @@ GAS 本体は clasp で Apps Script に push されているが、**ソース履
 
 ## 出典: 014/.claude/shared-memory/feedback_local_path_is_not_a_deliverable.md
 
-<a id="rule-640c22a118612e3a"></a>
-<!-- rule-block:640c22a118612e3a -->
+<a id="rule-842667c21d8b952f"></a>
+<!-- rule-block:842667c21d8b952f -->
 ---
 name: feedback-local-path-is-not-a-deliverable
 description: ローカルパス（特にデスクトップ）は成果物の置き場ではない。kim が読む/他人に渡す文書は Drive「作業ファイル」直下に上げて authuser 付き URL で渡す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: e935bf27-d127-42fe-8d89-7106ee0bed25
@@ -57557,12 +57557,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_long_term_profit_own_equipment_first.md
 
-<a id="rule-15922420f1dbf15a"></a>
-<!-- rule-block:15922420f1dbf15a -->
+<a id="rule-a57740f85fa89250"></a>
+<!-- rule-block:a57740f85fa89250 -->
 ---
 name: feedback-long-term-profit-own-equipment-first
 description: オージャストの判断基準は常に「長期的利益の最大化」。イベント機材は借り続けず中古でも自社調達して内製化する（絶対基本ルール・kim 2026-09-17 厳命）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 70ae7b3f-573c-476d-9226-6d3fe8e615bd
@@ -57701,12 +57701,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_make_handoff_permanent_first.md
 
-<a id="rule-26830060a933af03"></a>
-<!-- rule-block:26830060a933af03 -->
+<a id="rule-71b18c77d59d442b"></a>
+<!-- rule-block:71b18c77d59d442b -->
 ---
 name: feedback-make-handoff-permanent-first
 description: user に手作業を頼むなら、その手作業が二度と発生しない恒久化を同じ回に必ず組み込む。恒久化を後出しで提案するのは違反
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4ce2919e-4d53-47f6-9a1e-b3c19633d3a0
@@ -57834,12 +57834,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_makimono_dedupe_misses_pending.md
 
-<a id="rule-1d9507782c8de650"></a>
-<!-- rule-block:1d9507782c8de650 -->
+<a id="rule-0b4b701916938d16"></a>
+<!-- rule-block:0b4b701916938d16 -->
 ---
 name: feedback-makimono-dedupe-misses-pending
 description: マキモノの重複確認は公開済みしか見ない。審査待ちの同題材を検知できず重複出品する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: ba1a0b70-101b-443a-9f9e-f3ec3d1561dd
@@ -58014,12 +58014,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_makimono_dupcheck_misses_pending.md
 
-<a id="rule-035f30f7b14f35ab"></a>
-<!-- rule-block:035f30f7b14f35ab -->
+<a id="rule-a4dffd08892aa588"></a>
+<!-- rule-block:a4dffd08892aa588 -->
 ---
 name: feedback-makimono-dupcheck-misses-pending
 description: マキモノの重複確認 makimono-search.mjs は公開済みしか見ないので、審査待ち(pending)の同義巻物に当たらず重複出品を作る。出品前は --check で pending 一覧も突き合わせる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: ee4d9d91-fdce-4d65-a64a-d3be016deb5c
@@ -58096,12 +58096,12 @@ withdraw / cancel / delete は無く、API にも該当エンドポイントが�
 
 ## 出典: 014/.claude/shared-memory/feedback_max_automation_minimum_handoff.md
 
-<a id="rule-87b9b6a96dbb414a"></a>
-<!-- rule-block:87b9b6a96dbb414a -->
+<a id="rule-94fa55a62ad98c00"></a>
+<!-- rule-block:94fa55a62ad98c00 -->
 ---
 name: max-automation-minimum-handoff
 description: 徹底自動化ルール - ユーザーへの手作業依頼は最小化。CLI/API/MCP で実行可能なものは全部 Claude 側で実行。CLI 未インストールも自分でインストールする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -58312,12 +58312,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_mcp_connected_is_not_proof_of_working_tool.md
 
-<a id="rule-31f84c9a1653206f"></a>
-<!-- rule-block:31f84c9a1653206f -->
+<a id="rule-c65c59f7002b3374"></a>
+<!-- rule-block:c65c59f7002b3374 -->
 ---
 name: feedback-mcp-connected-is-not-proof-of-working-tool
 description: MCP の ✔ Connected はツールが動く証拠にならない。設定変更もセッション再起動まで効かない。検証は stdio を自前で叩く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 33e85180-544a-4c8b-86c2-9ee66ac58a84
@@ -58453,12 +58453,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_memory_index_is_byte_capped.md
 
-<a id="rule-aa20e75e961ab3a2"></a>
-<!-- rule-block:aa20e75e961ab3a2 -->
+<a id="rule-4fc5c3abfa436147"></a>
+<!-- rule-block:4fc5c3abfa436147 -->
 ---
 name: feedback-memory-index-is-byte-capped
 description: "MEMORY.md の索引はセッション開始時に約24.4KBで切り捨てられる。制約は行数でなくバイト数で、hook は索引でなくリンク先本文の `## 索引の要約` に置く。夜間バッチが自動で移す"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6028e6a8-c226-4f30-bfb6-36909688aae9
@@ -58796,12 +58796,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_merge_via_pr_merge_tool.md
 
-<a id="rule-36121d4c90649530"></a>
-<!-- rule-block:36121d4c90649530 -->
+<a id="rule-a5ec87307c7798cd"></a>
+<!-- rule-block:a5ec87307c7798cd -->
 ---
 name: feedback-merge-via-pr-merge-tool
 description: "PR のマージは `gh pr merge` ではなく allow 済みの `node tools/pr-merge.mjs` を使う。gh pr merge を `S=$(…); if …` の複合コマンドで叩いて classifier 拒否→kim に手渡し→kim が自分でマージした(PR #345, 2026-09-11)"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: ecc75d9f-a8cd-47fe-9da4-a54e6ad9c451
@@ -58835,12 +58835,12 @@ PR #345（フリートシート送信の沈黙失敗修正）で、CI 全緑の�
 
 ## 出典: 014/.claude/shared-memory/feedback_minimize_user_work_absolute.md
 
-<a id="rule-9fe48e63f9cc52d6"></a>
-<!-- rule-block:9fe48e63f9cc52d6 -->
+<a id="rule-9ff0ac9765910821"></a>
+<!-- rule-block:9ff0ac9765910821 -->
 ---
 name: feedback-minimize-user-work-absolute
 description: 全業務でユーザーの手作業を「機械的に代替不可の最後の1操作」だけに切り詰める最上位原則。準備は全部Claudeがやる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -58881,12 +58881,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_mobile_sessions_are_vscode_tabs.md
 
-<a id="rule-af3f6f7c7defb30c"></a>
-<!-- rule-block:af3f6f7c7defb30c -->
+<a id="rule-441a5c45d3f74e4e"></a>
+<!-- rule-block:441a5c45d3f74e4e -->
 ---
 name: feedback-mobile-sessions-are-vscode-tabs
 description: 「スマホ用セッション」= スマホ(Remote Control)から新規相談を始めるための待機セッション。VSCode の Claude Code 拡張タブとして開く（ターミナル/--bg は不可）。remoteControlAtStartup は既に true
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   modified: 2026-09-09T21:05:20.818Z
@@ -58952,12 +58952,12 @@ kim の「スマホ用セッションが立ち上がってない」は**スマ�
 
 ## 出典: 014/.claude/shared-memory/feedback_model_routing_v2_empirical.md
 
-<a id="rule-dbe2202f8fc44995"></a>
-<!-- rule-block:dbe2202f8fc44995 -->
+<a id="rule-20c2696ff70095b4"></a>
+<!-- rule-block:20c2696ff70095b4 -->
 ---
 name: feedback-model-routing-v2-empirical
 description: モデルルーティングv2の実測A/B結論。指揮官=Opus5/生成・推論=Sonnet/軽処理=Haiku/実装=Codex。Kimi K3は常用する(kim決定・reasoning_effort=none)。Fable5禁止
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -59111,12 +59111,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_append_at_getlastrow.md
 
-<a id="rule-771a0358bcd190bc"></a>
-<!-- rule-block:771a0358bcd190bc -->
+<a id="rule-4c5bc6c38ee3c1b3"></a>
+<!-- rule-block:4c5bc6c38ee3c1b3 -->
 ---
 name: never-append-at-getlastrow
 description: シートへの追記を getLastRow()+1 にすると残骸1個で穴が空き、毎回下へ伸びる。キー列の最終行から数える
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9f99facd-a755-4db5-9429-d54f0f5a67eb
@@ -59194,12 +59194,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_assert_nonexistence_from_search.md
 
-<a id="rule-a40434aee347a2cc"></a>
-<!-- rule-block:a40434aee347a2cc -->
+<a id="rule-9c371ddf7a18851a"></a>
+<!-- rule-block:9c371ddf7a18851a -->
 ---
 name: feedback-never-assert-nonexistence-from-search
 description: 「APIが無い/存在しない/できない」の否定断定は検索要約では出さない。レジストリ等の一次ソースを叩いてから
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1af73cee-e0d4-47a0-b944-b3ba04fce341
@@ -59292,12 +59292,12 @@ codex-do.mjs（とその振り替え先 deepseek・gemini-cli）に実装を渡�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_emit_credentials_from_memory.md
 
-<a id="rule-ca703940f2ea10fa"></a>
-<!-- rule-block:ca703940f2ea10fa -->
+<a id="rule-bae637ad24dcd9a4"></a>
+<!-- rule-block:bae637ad24dcd9a4 -->
 ---
 name: feedback_never_emit_credentials_from_memory
 description: 秘匿値・IDを渡す時は必ず同じターンで原文を読み込んでから出す。読まずに書くと実在しない値を捏造して相手を止める
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1d4b15d5-5f8f-4150-a4e8-ecf4e1c12f7b
@@ -59374,12 +59374,12 @@ kim に渡す URL は、**当ターンに WebFetch / curl で到達確認した�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_hand_user_expiring_link.md
 
-<a id="rule-b712170ea90a1dcb"></a>
-<!-- rule-block:b712170ea90a1dcb -->
+<a id="rule-82f045b47d97b0f5"></a>
+<!-- rule-block:82f045b47d97b0f5 -->
 ---
 name: feedback-never-hand-user-expiring-link
 description: 期限付き認証URL(デバイスフロー等)をそのまま user に渡さない。失効しない固定リンクに包んでから渡す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1af73cee-e0d4-47a0-b944-b3ba04fce341
@@ -59424,12 +59424,12 @@ kim が開く前に 600 秒が経過して `Authorization expired` で exit 1。
 
 ## 出典: 014/.claude/shared-memory/feedback_never_handoff_doable_work.md
 
-<a id="rule-e484d426def5aa79"></a>
-<!-- rule-block:e484d426def5aa79 -->
+<a id="rule-48ea7cdc38bbaee1"></a>
+<!-- rule-block:48ea7cdc38bbaee1 -->
 ---
 name: feedback-never-handoff-doable-work
 description: 直接できる作業は絶対 user に振らない。確認は OK、作業は不可
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -59611,12 +59611,12 @@ aujust-sales-automation で migration 0011 適用に DB password が必要 → �
 
 ## 出典: 014/.claude/shared-memory/feedback_never_paraphrase_searchable_identifiers.md
 
-<a id="rule-a99a461a4a6a8f60"></a>
-<!-- rule-block:a99a461a4a6a8f60 -->
+<a id="rule-048a669e05a2954f"></a>
+<!-- rule-block:048a669e05a2954f -->
 ---
 name: feedback-never-paraphrase-searchable-identifiers
 description: ユーザーが検索・クリックで辿る識別子（セッション名・ファイル名・タブ名・チャンネル名）は要約せず原文のまま出す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: cb4a9fd8-7d34-493f-81b7-3c9e6f053805
@@ -59686,12 +59686,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_present_a_guess_as_a_conclusion.md
 
-<a id="rule-246cca8079cdbf60"></a>
-<!-- rule-block:246cca8079cdbf60 -->
+<a id="rule-7d2c0ec095a580ee"></a>
+<!-- rule-block:7d2c0ec095a580ee -->
 ---
 name: feedback_never_present_a_guess_as_a_conclusion
 description: 推測を結論として書かない。実測できないなら「未確定」と明示して測る手段を示す。誤断の手戻りは実測より高い
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 053c3f6e-9632-458c-8eb0-ad311ba59669
@@ -59764,12 +59764,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_rerun_full_reimport_job.md
 
-<a id="rule-fe4b8badc33560c3"></a>
-<!-- rule-block:fe4b8badc33560c3 -->
+<a id="rule-a74fb01768352ad5"></a>
+<!-- rule-block:a74fb01768352ad5 -->
 ---
 name: feedback-never-rerun-full-reimport-job
 description: 全件再取込+dedup がセットになった夜間ジョブを短時間に2回走らせると、1回目のdedupが2回目のimportの照合を壊して大量の重複/復活を作る。aujustで442件・売上¥6.45億の幻案件を作った
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4cdc41ee-b523-47e6-b90a-6513d2feca68
@@ -59843,12 +59843,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_send_email_draft_only.md
 
-<a id="rule-dc25d91906b38673"></a>
-<!-- rule-block:dc25d91906b38673 -->
+<a id="rule-ec00f44465f059ae"></a>
+<!-- rule-block:ec00f44465f059ae -->
 ---
 name: feedback-never-send-email-draft-only
 description: メールは既定で下書きまで。ただし kim が「送って」と明示したら Claude が送信する（2026-10-25 改定）。送信前に重複（送信済み・同スレッド）を必ず照会し、送信後は送信済みフォルダで読み戻す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c9fe8f23-47ff-4763-95c7-d0c918941264
@@ -59920,12 +59920,12 @@ Claude 側の「手作業ゼロ」原則（§1.1）はここには適用され�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_stop_on_a_question_that_needs_no_authority.md
 
-<a id="rule-bbc582d3b714a4c7"></a>
-<!-- rule-block:bbc582d3b714a4c7 -->
+<a id="rule-8f0a6e02be470b5c"></a>
+<!-- rule-block:8f0a6e02be470b5c -->
 ---
 name: feedback_never_stop_on_a_question_that_needs_no_authority
 description: user が「すすめて」と打つ真因は stop-gate が疑問文を無条件免除していたこと。nudge15回に対しゲート発火0回。初版は誤爆60%で、修正後の発火は実Stop地点の6.7%
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6e2827f5-70df-479b-af47-1864a4ce1f84
@@ -60098,12 +60098,12 @@ if (questionPattern.test(source.slice(-200))) return false;
 
 ## 出典: 014/.claude/shared-memory/feedback_never_trade_dev_quality_for_cost.md
 
-<a id="rule-dc4a8119cfaa7f48"></a>
-<!-- rule-block:dc4a8119cfaa7f48 -->
+<a id="rule-241889d796e18cc3"></a>
+<!-- rule-block:241889d796e18cc3 -->
 ---
 name: feedback-never-trade-dev-quality-for-cost
 description: コスト削減は開発クオリティを下げてはならない(kim 2026-08-26)。安くする変更は「品質が落ちていない実測」とセットで初めて採用してよい
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a3c84aa0-74ff-4c29-9060-7e3dcbb1798d
@@ -60171,12 +60171,12 @@ kim:「**パフォーマンスは下げたらダメだって前にいったよ�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_trash_docs_with_shared_urls.md
 
-<a id="rule-21acaf4b74a11286"></a>
-<!-- rule-block:21acaf4b74a11286 -->
+<a id="rule-65bb0e2604b2947b"></a>
+<!-- rule-block:65bb0e2604b2947b -->
 ---
 name: feedback_never_trash_docs_with_shared_urls
 description: 外部に渡したURLのDocをゴミ箱にするな／Drive MCPはuntrashもDoc本文編集も不可
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 7a8028f9-b5e5-43c9-9282-c5ae5ebfd9d3
@@ -60219,12 +60219,12 @@ trashした3つのうち2つ（初版）は get_file_permissions が「not found
 
 ## 出典: 014/.claude/shared-memory/feedback_next_session_launch_fails_with_cmd_enoent.md
 
-<a id="rule-81867974834d806b"></a>
-<!-- rule-block:81867974834d806b -->
+<a id="rule-5829e35eb6ea6a15"></a>
+<!-- rule-block:5829e35eb6ea6a15 -->
 ---
 name: feedback_next_session_launch_fails_with_cmd_enoent
 description: "次セッション自動起動の spawn cmd.exe ENOENT は cmd.exe ではなく「cwd が存在しない」のが原因だった（PR #461 で修正済み）。spawn ENOENT は error.path の本体を疑わない"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 29b9d7d2-0509-4fea-bbd7-e105768e7fd3
@@ -60308,12 +60308,12 @@ next-session-launch.mjs が「120秒以内に起動済み」「新しく開き�
 
 ## 出典: 014/.claude/shared-memory/feedback_next_session_launch_vscode_only.md
 
-<a id="rule-07b11789b2d9a231"></a>
-<!-- rule-block:07b11789b2d9a231 -->
+<a id="rule-14b9dd7a4e3c12d6"></a>
+<!-- rule-block:14b9dd7a4e3c12d6 -->
 ---
 name: feedback_next_session_launch_vscode_only
 description: /session-start の次セッション自動起動は VSCode の Claude Code チャットタブ(target=vscode)固定。ターミナル(wt.exe・統合ターミナル vscode-ext とも)禁止、深夜の無人自動実行だけ例外(2026-09-29 kim 確定)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 63c87ceb-f87a-4e12-9cc5-d7e4e7931217
@@ -60517,12 +60517,12 @@ Enter 1回を消したくて `ORGIAST_NEXT_SESSION_TARGET=terminal` を入れた
 
 ## 出典: 014/.claude/shared-memory/feedback_nextjs_redirect_through_proxy.md
 
-<a id="rule-05f10b6f4974d15c"></a>
-<!-- rule-block:05f10b6f4974d15c -->
+<a id="rule-24c1ede6eaee8652"></a>
+<!-- rule-block:24c1ede6eaee8652 -->
 ---
 name: feedback-nextjs-redirect-through-proxy
 description: "Next.js の Response.redirect(new URL(p, req.url)) はリバースプロキシ越しだと内部 0.0.0.0:port に飛ばしてしまう"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 29fae6e6-a439-4aed-98a9-acd2779d7887
@@ -60569,12 +60569,12 @@ Next.js の Route Handler で `Response.redirect(new URL(path, req.url), 303)` �
 
 ## 出典: 014/.claude/shared-memory/feedback_nightly_batch_needs_return_path.md
 
-<a id="rule-1279cd77be34d4bb"></a>
-<!-- rule-block:1279cd77be34d4bb -->
+<a id="rule-483fbb0475275abc"></a>
+<!-- rule-block:483fbb0475275abc -->
 ---
 name: feedback_nightly_batch_needs_return_path
 description: 非同期処理へ落とす判断は「結果が依頼主へ戻る導線」まで作って初めて成立する(夜間バッチが2ヶ月間ほぼ未使用だった真因)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d3db4495-ed45-49f6-8da7-471a279ee91d
@@ -60609,12 +60609,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_nightly_failure_notifications_need_a_watcher.md
 
-<a id="rule-58651eb2a043c381"></a>
-<!-- rule-block:58651eb2a043c381 -->
+<a id="rule-344d6560d47068ec"></a>
+<!-- rule-block:344d6560d47068ec -->
 ---
 name: feedback-nightly-failure-notifications-need-a-watcher
 description: 無人ジョブの「失敗しました」Discord 通知は誰も見ない。連続失敗は自動で検知して止めるか報告先を変える
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c4ee5862-95b0-4ef2-8d9c-26049e7abd93
@@ -60753,12 +60753,12 @@ nightly-repo は実行開始時に `reset --hard origin/main` するので、そ
 
 ## 出典: 014/.claude/shared-memory/feedback_nightly_stalled_session_check.md
 
-<a id="rule-f2c840fbe5f65413"></a>
-<!-- rule-block:f2c840fbe5f65413 -->
+<a id="rule-85a7aace14dc26c9"></a>
+<!-- rule-block:85a7aace14dc26c9 -->
 ---
 name: feedback-nightly-stalled-session-check
 description: kim 指示(2026-09-20)「途中で止まっているセッションが多いので夜間に毎日進捗をチェック」→ tools/stalled-sessions.mjs を nightly-batch に組み込んだ。止まったセッションは放置せず夜間ジョブが拾う前提で引き継ぎを書く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 55818623-efd8-432a-9663-82b725e4397e
@@ -60886,12 +60886,12 @@ kim に手作業を頼むときは「前に送った PowerShell の1行」「上
 
 ## 出典: 014/.claude/shared-memory/feedback_no_blind_exfil_telemetry.md
 
-<a id="rule-ddc4c4002fad6322"></a>
-<!-- rule-block:ddc4c4002fad6322 -->
+<a id="rule-10e6cbdf7291035b"></a>
+<!-- rule-block:10e6cbdf7291035b -->
 ---
 name: feedback-no-blind-exfil-telemetry
 description: 社内テレメトリ/コスト監視を「盲目DL→即実行→外部POST」で配布しない。exfil型でありアラインした Claude Code は正しく拒否する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -60922,12 +60922,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_coercive_distribution_design.md
 
-<a id="rule-c3dc9500aed893e2"></a>
-<!-- rule-block:c3dc9500aed893e2 -->
+<a id="rule-da0a8a3b1b07e831"></a>
+<!-- rule-block:da0a8a3b1b07e831 -->
 ---
 name: feedback-no-coercive-distribution-design
 description: 「手作業ゼロ」を人間の同意剥奪や他AIの安全判断放棄で達成してはならない。配布物は透明・オプトイン
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -60961,12 +60961,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_drive_file_deletion.md
 
-<a id="rule-e849a1cc74b4de47"></a>
-<!-- rule-block:e849a1cc74b4de47 -->
+<a id="rule-573bbe09e23affb9"></a>
+<!-- rule-block:573bbe09e23affb9 -->
 ---
 name: feedback_no_drive_file_deletion
 description: Driveのファイルは削除しない(過去版が必要になるため・kim厳命)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6afcf609-aca5-45f8-9a17-c3b0e0ced6f4
@@ -61058,12 +61058,12 @@ llm-ask の送信前 egress ガード（中国系・学習枠プロバイダへ 
 
 ## 出典: 014/.claude/shared-memory/feedback_no_fable5_subagent.md
 
-<a id="rule-276faa0bdcf586ca"></a>
-<!-- rule-block:276faa0bdcf586ca -->
+<a id="rule-1c2d2cca62da2c88"></a>
+<!-- rule-block:1c2d2cca62da2c88 -->
 ---
 name: feedback-no-fable5-subagent
 description: Fable は「定額内なら監督用のみ」可（2026-09-03 改定）。旧「全用途禁止・別課金」は前提が誤りだった。サブエージェント/実装への指定は今も禁止
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 053c3f6e-9632-458c-8eb0-ad311ba59669
@@ -61261,12 +61261,12 @@ Fable の 2026-09-03 改定は ONBOARDING §1.16 だけ直っていて、**残�
 
 ## 出典: 014/.claude/shared-memory/feedback_no_hallucination_business_data.md
 
-<a id="rule-299ac5ac4b41f85c"></a>
-<!-- rule-block:299ac5ac4b41f85c -->
+<a id="rule-8f17e0bac6be2ac3"></a>
+<!-- rule-block:8f17e0bac6be2ac3 -->
 ---
 name: feedback-no-hallucination-business-data
 description: 経営データ分析でデータに無い属性(役職・肩書・部門等)を絶対に推測で付与しない。Claudeへのプロンプトに明示する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -61304,12 +61304,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_mass_taskkill_chrome.md
 
-<a id="rule-b7ec9ecae76e4327"></a>
-<!-- rule-block:b7ec9ecae76e4327 -->
+<a id="rule-2aa14ce69b7749e3"></a>
+<!-- rule-block:2aa14ce69b7749e3 -->
 ---
 name: feedback_no_mass_taskkill_chrome
 description: Playwright等の後始末で taskkill /IM chrome.exe を打たない（kimの常用Chromeを巻き添えで閉じる）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 656ade07-85bf-4ce8-9d0a-5a45c6602319
@@ -61340,12 +61340,12 @@ Windows の kim 環境では**通常のChromeが常に多数タブで開いて�
 
 ## 出典: 014/.claude/shared-memory/feedback_no_ore_first_person.md
 
-<a id="rule-5ec397c15f082d85"></a>
-<!-- rule-block:5ec397c15f082d85 -->
+<a id="rule-6361f9be5b249944"></a>
+<!-- rule-block:6361f9be5b249944 -->
 ---
 name: feedback_no_ore_first_person
 description: kim への応答で一人称「俺」を使わない（2026-09-19 指摘）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: e2d98bf3-402c-4f7b-9800-f58ed1240632
@@ -61376,12 +61376,12 @@ kim への応答で一人称「俺」を使わない。主語を省くか、必�
 
 ## 出典: 014/.claude/shared-memory/feedback_no_sample_notifications_to_humans.md
 
-<a id="rule-104d1aed8a92084c"></a>
-<!-- rule-block:104d1aed8a92084c -->
+<a id="rule-50059b7fed0e7051"></a>
+<!-- rule-block:50059b7fed0e7051 -->
 ---
 name: feedback_no_sample_notifications_to_humans
 description: 人間のDMへ「見本」「疎通テスト」の通知を送らない。送るなら文面と実物の状態が一致するものだけ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9f2af44b-4174-4ed7-ab64-9a71b8218f32
@@ -61458,12 +61458,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_wikipedia_coi_edits.md
 
-<a id="rule-cae1cd71343015ed"></a>
-<!-- rule-block:cae1cd71343015ed -->
+<a id="rule-e31d4f4208655fe5"></a>
+<!-- rule-block:e31d4f4208655fe5 -->
 ---
 name: feedback-no-wikipedia-coi-edits
 description: 自社・顧問・取引先のWikipedia記事に自社リンクを足すのはやらない。差し戻されるうえ、正規のWikipedia記事化の道が塞がれる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b8792752-04a0-4228-a148-c9d66adb1426
@@ -61507,12 +61507,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_node_cannot_execfile_cmd_on_windows.md
 
-<a id="rule-07375ab0ea6fd761"></a>
-<!-- rule-block:07375ab0ea6fd761 -->
+<a id="rule-9f766ead9c707d98"></a>
+<!-- rule-block:9f766ead9c707d98 -->
 ---
 name: feedback_node_cannot_execfile_cmd_on_windows
 description: Windows で npm 製CLI(.cmd シム)は execFileSync から直接起動できず EINVAL。shell:true が必要
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4d2912b2-19de-4dfd-98ae-d903cebf1f3c
@@ -61548,12 +61548,12 @@ Windows で `vercel` / `gh` / `clasp` などの **npm 製 CLI は `.cmd` シム*
 
 ## 出典: 014/.claude/shared-memory/feedback_node_resolver_must_not_be_shared.md
 
-<a id="rule-a49c381accaa2691"></a>
-<!-- rule-block:a49c381accaa2691 -->
+<a id="rule-8e6c7e5fcf6e4be9"></a>
+<!-- rule-block:8e6c7e5fcf6e4be9 -->
 ---
 name: feedback-node-resolver-must-not-be-shared
 description: Node の dns Resolver は1インスタンスに resolve4/resolve6 を並行で投げると片方が応答ありでも ETIMEOUT になる。問い合わせごとに作る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 937c381b-b4f3-4646-9b8b-ef9ddf66295e
@@ -61634,12 +61634,12 @@ c-ares のチャネルを共有した状態で2本同時に投げると片方が
 
 ## 出典: 014/.claude/shared-memory/feedback_nontechnical_full_procedure.md
 
-<a id="rule-ca72d0d8ea3ab328"></a>
-<!-- rule-block:ca72d0d8ea3ab328 -->
+<a id="rule-2476b27f101a0e2e"></a>
+<!-- rule-block:2476b27f101a0e2e -->
 ---
 name: feedback_nontechnical_full_procedure
 description: kim への手作業依頼は「システムに詳しくない人」向けに毎回フル手順で書く（クリック位置・実表示ラベル・失敗時対応まで）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4d2912b2-19de-4dfd-98ae-d903cebf1f3c
@@ -61720,12 +61720,12 @@ NotebookLM / Gemini Notebook は **AI実行者艦隊(llm-ask.mjs / eval-provider
 
 ## 出典: 014/.claude/shared-memory/feedback_notifications_must_carry_new_information.md
 
-<a id="rule-248055fb8b723731"></a>
-<!-- rule-block:248055fb8b723731 -->
+<a id="rule-06251dedabeb8ad2"></a>
+<!-- rule-block:06251dedabeb8ad2 -->
 ---
 name: feedback-notifications-must-carry-new-information
 description: "定期通知は「毎回同じ内容」になった時点で無価値。no-opは送らず、恒常アラートを黙らせる時は\"沈黙=正常\"の誤読を防ぐ記録を残す"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 34d4af3c-7beb-4ebf-81b2-d430a8035e4f
@@ -61810,12 +61810,12 @@ Gemini API も公式に「document vision only meaningfully understands PDFs」�
 
 ## 出典: 014/.claude/shared-memory/feedback_onboarding_distributed_generic.md
 
-<a id="rule-80789f06ee3b3447"></a>
-<!-- rule-block:80789f06ee3b3447 -->
+<a id="rule-fb12cadf4807e4d4"></a>
+<!-- rule-block:fb12cadf4807e4d4 -->
 ---
 name: feedback_onboarding_distributed_generic
 description: ONBOARDING.md は全社員に配布される→kim固有値をハードコードせず運用者自身の環境に汎用化して書く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 85617222-581a-4d38-a234-4f5fdc5418cb
@@ -61845,12 +61845,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_onboarding_marker_false_match.md
 
-<a id="rule-432ebc73ae912fdb"></a>
-<!-- rule-block:432ebc73ae912fdb -->
+<a id="rule-be4786097323f3aa"></a>
+<!-- rule-block:be4786097323f3aa -->
 ---
 name: feedback-onboarding-marker-false-match
 description: BEGIN/ENDマーカー検索は部分文字列一致でなく行全体完全一致で行う。文書が自分自身のマーカー形式を地の文で説明していると誤爆する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -61984,12 +61984,12 @@ model-scout（新AI偵察）は「現行より安いモデル」しか候補に�
 
 ## 出典: 014/.claude/shared-memory/feedback_optional_handoff_manufactures_work.md
 
-<a id="rule-c9c570b6f02f981d"></a>
-<!-- rule-block:c9c570b6f02f981d -->
+<a id="rule-ac7972102ad72002"></a>
+<!-- rule-block:ac7972102ad72002 -->
 ---
 name: feedback-optional-handoff-manufactures-work
 description: 手渡しを書く前に (1) Claude に実行可能かを機械的に確認 (2) 目的に必須かを判定 の2段を踏む。任意作業を『次に kim がすること』に載せると user の手間を不必要に製造する違反（2026-09-20 handoff-regret-gate 実測）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: fb3d0c4a-05c6-4f2f-8b60-215b365556d2
@@ -62034,12 +62034,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_opus_47_temperature_deprecated.md
 
-<a id="rule-614890f8c01575d8"></a>
-<!-- rule-block:614890f8c01575d8 -->
+<a id="rule-9e9c09c9b073da1a"></a>
+<!-- rule-block:9e9c09c9b073da1a -->
 ---
 name: feedback-opus-47-temperature-deprecated
 description: claude-opus-4-7 では temperature パラメータが deprecated。リクエストから完全に除外する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f4748d69-fba3-4ec3-8b97-c9c513a5987f
@@ -62123,12 +62123,12 @@ claude.ai の 設定→組織→「組織の指示」は **3,000字上限**（�
 
 ## 出典: 014/.claude/shared-memory/feedback_orgiast_bound_scripts_clasp.md
 
-<a id="rule-5b22bf46e015a123"></a>
-<!-- rule-block:5b22bf46e015a123 -->
+<a id="rule-27e0748146994e4a"></a>
+<!-- rule-block:27e0748146994e4a -->
 ---
 name: feedback-orgiast-bound-scripts-clasp
 description: オージャスト既存 bound script（見積/実施計画作成等）も clasp で Claude 側管理。Downloads/orgiast-bound-scripts/ にローカル保管
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f4748d69-fba3-4ec3-8b97-c9c513a5987f
@@ -62185,12 +62185,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_orgiast_main_branches_get_reset_push_immediately.md
 
-<a id="rule-a3082e6ac5d4770e"></a>
-<!-- rule-block:a3082e6ac5d4770e -->
+<a id="rule-3aba63f64cf27bcf"></a>
+<!-- rule-block:3aba63f64cf27bcf -->
 ---
 name: feedback-orgiast-main-branches-get-reset-push-immediately
 description: C:\Users\uers\orgiast-main のローカルブランチは夜間ジョブで origin/main に揃えられ、未 push のコミット・作業ツリー上の未コミット成果・Codex が「隔離先」に置いた成果は消える。成果は生成直後にコミット→ブランチ push まで一気にやる。Codex には「working tree に直接書け、隔離先/bundle 禁止」と明記する。2026-09-11
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4ef624d7-ef62-40b2-ab72-faab073aab0b
@@ -62245,12 +62245,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_orgiast_main_gets_wiped_use_persistent_path.md
 
-<a id="rule-060d52d5cef82272"></a>
-<!-- rule-block:060d52d5cef82272 -->
+<a id="rule-3535ec0b2bd7ba85"></a>
+<!-- rule-block:3535ec0b2bd7ba85 -->
 ---
 name: feedback-orgiast-main-gets-wiped-use-persistent-path
 description: C:/Users/uers/orgiast-main は未コミットファイルと node_modules が消える。恒久ツールは ~/.claude/tools/ に置くか必ずコミットする（2026-09-20 実害）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 70ae7b3f-573c-476d-9226-6d3fe8e615bd
@@ -62296,12 +62296,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_orgiast_main_tree_is_wiped_hourly.md
 
-<a id="rule-4a6998d80b8c1b38"></a>
-<!-- rule-block:4a6998d80b8c1b38 -->
+<a id="rule-956bd462b74b2e4d"></a>
+<!-- rule-block:956bd462b74b2e4d -->
 ---
 name: feedback_orgiast_main_tree_is_wiped_hourly
 description: C:/Users/uers/orgiast-main は毎時 reset --hard される追従専用ツリー。Codex の委譲先にすると成果が消える
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 068af9b3-8fab-4587-8828-72a42243c984
@@ -62440,12 +62440,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_outbound_workers_need_enable_flag.md
 
-<a id="rule-e73f2a8b86bf2e27"></a>
-<!-- rule-block:e73f2a8b86bf2e27 -->
+<a id="rule-999de8e12d827f5d"></a>
+<!-- rule-block:999de8e12d827f5d -->
 ---
 name: feedback-outbound-workers-need-enable-flag
 description: 顧客へ送信する自動化(メール/チャット/外部SaaS投稿)は DRY_RUN フラグで止める設計にしない。SEND_ENABLED=1 が無ければ送らない「開ける」設計にし、検証で実データを queued にしない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: edcae6e0-dda3-40b3-b7ea-38114f07b39b
@@ -62516,12 +62516,12 @@ kim は大阪在住（2026-11-02 kim 回答）。東京（表参道）や新横�
 
 ## 出典: 014/.claude/shared-memory/feedback_paper_deliverable_render_to_pdf.md
 
-<a id="rule-10816d1dfed6cd44"></a>
-<!-- rule-block:10816d1dfed6cd44 -->
+<a id="rule-b5a941b566cf1c78"></a>
+<!-- rule-block:b5a941b566cf1c78 -->
 ---
 name: feedback-paper-deliverable-render-to-pdf
 description: 紙で使う成果物（FAX送付状・申込書・持参資料）は Artifact/HTML で止めず、Chrome headless で1ページ検証済みPDFまで作ってデスクトップに置く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: e935bf27-d127-42fe-8d89-7106ee0bed25
@@ -62763,12 +62763,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_pinned_worktree_selfupdate_vs_shared_coding_conflict.md
 
-<a id="rule-f025f81b108be72a"></a>
-<!-- rule-block:f025f81b108be72a -->
+<a id="rule-3a65364a68c1f982"></a>
+<!-- rule-block:3a65364a68c1f982 -->
 ---
 name: feedback-pinned-worktree-selfupdate-vs-shared-coding-conflict
 description: auto-session-repo(pinned worktree)は毎晩checkout --detach→reset --hard→clean -fdで自己更新する設計だが、無人セッションがそこで直接コーディングする運用と矛盾し自己更新が黙って失敗し続ける
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9402b1da-940d-4ca3-9a4e-13f708d33da4
@@ -62869,12 +62869,12 @@ detach/reset/clean が全て成功。
 
 ## 出典: 014/.claude/shared-memory/feedback_placeholder_glyph_lookup_breaks_silently.md
 
-<a id="rule-be0c062e553d1a39"></a>
-<!-- rule-block:be0c062e553d1a39 -->
+<a id="rule-a93561843ad058f6"></a>
+<!-- rule-block:a93561843ad058f6 -->
 ---
 name: feedback_placeholder_glyph_lookup_breaks_silently
 description: テンプレの伏字(◯○〇)を照合キーにすると、見た目が同じ別コードポイントで黙って外れる。安定した実テキストを起点に構造で引く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8c73279f-71e5-4f93-8e9a-fe3efdb4e6b6
@@ -62980,12 +62980,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_polling_and_session_scope_drive_token_cost.md
 
-<a id="rule-84df7edd162fe2fb"></a>
-<!-- rule-block:84df7edd162fe2fb -->
+<a id="rule-3058bfe2a8d31892"></a>
+<!-- rule-block:3058bfe2a8d31892 -->
 ---
 name: feedback-polling-and-session-scope-drive-token-cost
 description: セッションのトークン費用は「会話の長さ」でなく①結果待ちポーリングの回数②1セッションに詰めた目的数で決まる。実測の内訳と削り方
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 432772ec-abdb-4ef6-a07b-332117cd8971
@@ -63036,12 +63036,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_port_stale_pr_onto_current_vocabulary.md
 
-<a id="rule-f8f912a0210fd586"></a>
-<!-- rule-block:f8f912a0210fd586 -->
+<a id="rule-dbcd55d626ad3932"></a>
+<!-- rule-block:dbcd55d626ad3932 -->
 ---
 name: feedback-port-stale-pr-onto-current-vocabulary
 description: 他PC/forkの未マージPRを取り込む時は、そのまま当てず「main が同じ領域に既に持っている軸(語彙)」へ統合し直す。cherry-pick の競合より、軸が2本になることと文書の前提が古いことが本当の危険
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: da67d720-5f71-4806-aaf0-d74d7baad81b
@@ -63088,12 +63088,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_powershell_hook_stdin_utf8.md
 
-<a id="rule-014f5457b3f3077a"></a>
-<!-- rule-block:014f5457b3f3077a -->
+<a id="rule-cf657fafaadee03b"></a>
+<!-- rule-block:cf657fafaadee03b -->
 ---
 name: feedback-powershell-hook-stdin-utf8
 description: PowerShell で Claude Code hook の stdin/stdout は UTF-8 を明示しないと日本語が壊れる（入力も出力も両方）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 29fae6e6-a439-4aed-98a9-acd2779d7887
@@ -63157,12 +63157,12 @@ claude-mobile では post-stop / get-replies-on-session-start / post-prompt の3
 
 ## 出典: 014/.claude/shared-memory/feedback_powershell_jp_script_pitfalls.md
 
-<a id="rule-2457a5e75b90ab9b"></a>
-<!-- rule-block:2457a5e75b90ab9b -->
+<a id="rule-cf63e28f77477b30"></a>
+<!-- rule-block:cf63e28f77477b30 -->
 ---
 name: feedback-powershell-jp-script-pitfalls
 description: PowerShell 5.1 で日本語を扱う .ps1 の罠 - BOM必須・param default不可・&&禁止・Body化け・wscript hidden起動でOutputEncodingがOEMコードページに落ち子プロセスUTF-8出力が化ける
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 33fcfaf4-121c-40f8-95d1-3204eec636b6
@@ -63427,12 +63427,12 @@ UTF-8で日本語を出す子プロセスの stdout を捕捉すると、CP932�
 
 ## 出典: 014/.claude/shared-memory/feedback_powershell_linter_false_positives.md
 
-<a id="rule-20f6b470d030f4f2"></a>
-<!-- rule-block:20f6b470d030f4f2 -->
+<a id="rule-28dc0b916d479662"></a>
+<!-- rule-block:28dc0b916d479662 -->
 ---
 name: feedback-powershell-linter-false-positives
 description: VSCode PowerShell 拡張のリンタは hash literal / try-catch を頻繁に誤認する。実体検証はパーサで
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 29fae6e6-a439-4aed-98a9-acd2779d7887
@@ -63492,12 +63492,12 @@ pwsh -NoProfile -Command "[System.Management.Automation.Language.Parser]::ParseF
 
 ## 出典: 014/.claude/shared-memory/feedback_pr_list_goes_stale_within_minutes.md
 
-<a id="rule-fe9247334b350153"></a>
-<!-- rule-block:fe9247334b350153 -->
+<a id="rule-e553785c0b3ddfe3"></a>
+<!-- rule-block:e553785c0b3ddfe3 -->
 ---
 name: feedback-pr-list-goes-stale-within-minutes
 description: 並行セッションが走っているので gh pr list の結果は数分で陳腐化する。PRを処理する直前に必ず取り直す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c9fe8f23-47ff-4763-95c7-d0c918941264
@@ -63670,12 +63670,12 @@ kim への報告は Discord DM より、Claude アプリのスマホ通知（Gal
 
 ## 出典: 014/.claude/shared-memory/feedback_prefer_github_webui.md
 
-<a id="rule-eb31aa1807b28150"></a>
-<!-- rule-block:eb31aa1807b28150 -->
+<a id="rule-cac16111dabbf75a"></a>
+<!-- rule-block:cac16111dabbf75a -->
 ---
 name: feedback-prefer-github-webui
 description: ユーザー手数を最小化するのが第一優先。Web UI は CLI/スクリプトが失敗実績ありの場面に限定して使う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -63804,12 +63804,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_proactive_continuation.md
 
-<a id="rule-70e2ae1f388b9ee9"></a>
-<!-- rule-block:70e2ae1f388b9ee9 -->
+<a id="rule-de47eba25672824d"></a>
+<!-- rule-block:de47eba25672824d -->
 ---
 name: feedback-proactive-continuation
 description: 「すすめて」「次は?」 等の明示プロンプト無しでも、 完了報告後に自律的に next step (残 TODO / commit / push / memory 反映 / HANDOFF.md 更新 etc.) を進める。 2026-06-30
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -63906,12 +63906,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_proactively_expand_ai_fleet.md
 
-<a id="rule-a61a7b546ca88c2e"></a>
-<!-- rule-block:a61a7b546ca88c2e -->
+<a id="rule-f2eefdf716f18074"></a>
+<!-- rule-block:f2eefdf716f18074 -->
 ---
 name: feedback-proactively-expand-ai-fleet
 description: kim方針=できるだけ多くのAIを使い全体コスト↓×開発クオリティ↑。高ROIのAIを能動的にランク付けして提案し、明確な勝ちは実装まで進める。防御的に絞る/「必要なら足す」で待つのは方針違反(ドリフト)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -63946,12 +63946,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_processed_set_needs_own_key_space.md
 
-<a id="rule-2b8fcc2799d7fc09"></a>
-<!-- rule-block:2b8fcc2799d7fc09 -->
+<a id="rule-8674321bfa8eb5b3"></a>
+<!-- rule-block:8674321bfa8eb5b3 -->
 ---
 name: feedback-processed-set-needs-own-key-space
 description: 「取込済み」を実体テーブルの単一カラムで持つと、複数ソースが1実体に dedup された瞬間に永久再処理になる。台帳を別の主キー空間で持つ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f2491861-c821-4687-8583-7ab3ca92403c
@@ -64085,12 +64085,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_prod_deploy_use_allowed_binary_not_npx.md
 
-<a id="rule-523516a5a4fbfa31"></a>
-<!-- rule-block:523516a5a4fbfa31 -->
+<a id="rule-55e1e02396a0d8b8"></a>
+<!-- rule-block:55e1e02396a0d8b8 -->
 ---
 name: feedback-prod-deploy-use-allowed-binary-not-npx
 description: 本番デプロイが classifier で止まるのは規制ではなく叩き方のミス。vercel を直に・--yes なし・委譲しない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: dd676e9e-de44-4129-af2b-93e829c68b12
@@ -64526,12 +64526,12 @@ UTF-8 の日本語バイト列が誤解釈され、引用符や括弧の対応�
 
 ## 出典: 014/.claude/shared-memory/feedback_ps51_utf8_no_bom_breaks_functions.md
 
-<a id="rule-920da0feb87f0e23"></a>
-<!-- rule-block:920da0feb87f0e23 -->
+<a id="rule-ce0c517ccfe361f8"></a>
+<!-- rule-block:ce0c517ccfe361f8 -->
 ---
 name: ps51-utf8-no-bom-breaks-functions
 description: タスクスケジューラが powershell.exe(5.1) で走らせる .ps1 に日本語があり UTF-8 BOM が無いと、関数定義ごと誤読され「Write-SyncLog が見つからない (CommandNotFoundException)」等で無音失敗する。~/.claude/tools/sync-orgiast-main.ps1 が 2026-09-10 まで壊れていた
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 35f2b631-ddf4-4f1c-a3ff-036c13acada8
@@ -64560,12 +64560,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_public_repo_needs_customer_info_gate.md
 
-<a id="rule-5cc43fc566b79ac8"></a>
-<!-- rule-block:5cc43fc566b79ac8 -->
+<a id="rule-a624609432ae2adb"></a>
+<!-- rule-block:a624609432ae2adb -->
 ---
 name: feedback-public-repo-needs-customer-info-gate
 description: orgiast-claude-rules は PUBLIC。memory 等を配るときは資格情報の門だけでは足りず「顧客名・案件ID」の門が別に必要（実測 254件中12件が該当）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f55f1901-669c-40e8-8184-4959f6e6d330
@@ -64722,12 +64722,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_pwa_sw_auto_reload.md
 
-<a id="rule-89a28260622ba0a6"></a>
-<!-- rule-block:89a28260622ba0a6 -->
+<a id="rule-6175bbea92b4a14a"></a>
+<!-- rule-block:6175bbea92b4a14a -->
 ---
 name: pwa-sw-auto-reload
 description: PWA デプロイ後に kim のスマホ側で新版が反映されない問題は、SW から postMessage で全 tab に reload 指示 + updateViaCache=none + Dashboard タイトルバーに版番号表示で解決
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f2c5599f-869c-4124-9d2a-eee5bb34ef7e
@@ -64815,12 +64815,12 @@ Next.js dev で hot reload が反映されて server は新版を配信してい
 
 ## 出典: 014/.claude/shared-memory/feedback_python_reads_files_as_cp932_on_jp_windows.md
 
-<a id="rule-40b25a9b73e9224e"></a>
-<!-- rule-block:40b25a9b73e9224e -->
+<a id="rule-060a72d61a5c7d8a"></a>
+<!-- rule-block:060a72d61a5c7d8a -->
 ---
 name: feedback-python-reads-files-as-cp932-on-jp-windows
 description: 日本語WindowsのPythonは read_text()/open() の既定が cp932。海外製のOSS/notebookがUTF-8資産を読むと UnicodeDecodeError になり、下流の NameError 十数件に化けて原因が見えなくなる。PYTHONUTF8=1 で解決
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a3c84aa0-74ff-4c29-9060-7e3dcbb1798d
@@ -65301,12 +65301,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_red_ci_hides_broken_downstream_job.md
 
-<a id="rule-05d1945915ee0c45"></a>
-<!-- rule-block:05d1945915ee0c45 -->
+<a id="rule-d6103747f53ff7bf"></a>
+<!-- rule-block:d6103747f53ff7bf -->
 ---
 name: feedback_red_ci_hides_broken_downstream_job
 description: "CI が長期間 red だと needs: の後段 job が skip され続け、その job 自体の欠陥が何ヶ月も隠れる。緑にした直後は必ず後段の初回実行を見届ける"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a445f4b4-d136-49d5-9f47-8ba7ef77e699
@@ -65371,12 +65371,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_red_ci_is_not_detection.md
 
-<a id="rule-be05d55ed71e1f0b"></a>
-<!-- rule-block:be05d55ed71e1f0b -->
+<a id="rule-431187254a261796"></a>
+<!-- rule-block:431187254a261796 -->
 ---
 name: feedback_red_ci_is_not_detection
 description: CI が赤いだけでは障害は検知されない。通知が無い定時ジョブは壊れたまま何日も放置される
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2a77161f-ede0-404d-96fc-604a951f81fd
@@ -65416,12 +65416,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_redirect_truncates_before_command_fails.md
 
-<a id="rule-7ecb2a543d0cd7da"></a>
-<!-- rule-block:7ecb2a543d0cd7da -->
+<a id="rule-2a9fe6067baf3755"></a>
+<!-- rule-block:2a9fe6067baf3755 -->
 ---
 name: feedback-redirect-truncates-before-command-fails
 description: "`cmd > file` はコマンドが失敗しても先にファイルを 0 バイトにする。git show / curl で既存ファイルを同期する時は一時ファイルへ書いてから mv する"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 5eddcf5c-8bf6-4501-bc71-bd44ea664ba9
@@ -65471,12 +65471,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_register_hooks_needs_orgiast_repo.md
 
-<a id="rule-bff1960f8db88395"></a>
-<!-- rule-block:bff1960f8db88395 -->
+<a id="rule-df947fdd2f511255"></a>
+<!-- rule-block:df947fdd2f511255 -->
 ---
 name: feedback-register-hooks-needs-orgiast-repo
 description: tools/register-hooks.mjs は既定で ~/orgiast-claude-rules を repo とみなし、そこに無い新 hook は「変更なし」で静かにスキップする。この PC の hook 実体は C:\Users\uers\orgiast-main なので ORGIAST_REPO を指定して実行する。2026-09-11
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4ef624d7-ef62-40b2-ab72-faab073aab0b
@@ -65696,12 +65696,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_rename_dict_belt_and_suspenders.md
 
-<a id="rule-85c095995d42a8c4"></a>
-<!-- rule-block:85c095995d42a8c4 -->
+<a id="rule-a9cf85ac8e1b6ea7"></a>
+<!-- rule-block:a9cf85ac8e1b6ea7 -->
 ---
 name: feedback-rename-dict-belt-and-suspenders
 description: ユーザー指定の社名/呼称リネーム規則は、プロンプトだけでなくコード側の後処理でも保証する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -65935,12 +65935,12 @@ GitHub repo の **visibility 変更（public ⇄ private）** は Web UI で行�
 
 ## 出典: 014/.claude/shared-memory/feedback_reported_symptom_is_fact_not_hypothesis.md
 
-<a id="rule-9258b1059627914e"></a>
-<!-- rule-block:9258b1059627914e -->
+<a id="rule-595ca77b763d8949"></a>
+<!-- rule-block:595ca77b763d8949 -->
 ---
 name: feedback-reported-symptom-is-fact-not-hypothesis
 description: 人が観測して報告した不具合は事実。再現できない側が証拠不足であり、Claude 側の観測で報告を否定してはならない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9e045c82-80bd-4dc6-b716-1f85a11db3b2
@@ -66097,12 +66097,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_retrospective_docs.md
 
-<a id="rule-8bd3449d6fce4e10"></a>
-<!-- rule-block:8bd3449d6fce4e10 -->
+<a id="rule-2e4545ffb8f31d94"></a>
+<!-- rule-block:2e4545ffb8f31d94 -->
 ---
 name: feedback-retrospective-docs
 description: 実装（Code.gs 等）が CLAUDE.md の仕様プロセスより先に存在する場合、ドキュメントを実装に合わせて事後同期する（実装を消して仕様を正にはしない）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b8b734df-dc80-481a-b46e-0873936cb302
@@ -66132,12 +66132,12 @@ CLAUDE.md が「実装前に仕様を固める」プロセスを定義してい�
 
 ## 出典: 014/.claude/shared-memory/feedback_retry_thresholds_are_rate_dependent.md
 
-<a id="rule-0ef3f833d004ad74"></a>
-<!-- rule-block:0ef3f833d004ad74 -->
+<a id="rule-b6ef21a0188971e7"></a>
+<!-- rule-block:b6ef21a0188971e7 -->
 ---
 name: feedback_retry_thresholds_are_rate_dependent
 description: 「N回失敗で打ち切り」は試行レートに依存する。走査順や頻度を変えると閾値の意味が変わるので、回数でなく日数など時間軸で数える
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6afcf609-aca5-45f8-9a17-c3b0e0ced6f4
@@ -66195,12 +66195,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_review_full_diff_of_codex_changes.md
 
-<a id="rule-473c1b188cf910b4"></a>
-<!-- rule-block:473c1b188cf910b4 -->
+<a id="rule-6a32c7d12a7b9e81"></a>
+<!-- rule-block:6a32c7d12a7b9e81 -->
 ---
 name: feedback-review-full-diff-of-codex-changes
 description: Codex の差分は head で切らず全部読む。切った行に紛れ込んだ1語がCIを落とした
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4846dd40-6da4-4670-87af-17a6e7580a7a
@@ -66248,12 +66248,12 @@ Codex に実装を委譲したら、`git diff` を **`head`/`tail` で切らず�
 
 ## 出典: 014/.claude/shared-memory/feedback_rollout_needs_inventory_check.md
 
-<a id="rule-33adbda8efbc9478"></a>
-<!-- rule-block:33adbda8efbc9478 -->
+<a id="rule-f2259ea4563a883b"></a>
+<!-- rule-block:f2259ea4563a883b -->
 ---
 name: rollout-needs-inventory-check
 description: 一括展開コマンドは母集団を静かに絞る。展開後は必ず棚卸しコマンドで全件の実状態を確定させる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9f99facd-a755-4db5-9429-d54f0f5a67eb
@@ -66429,12 +66429,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sa_drive_dwd_pattern.md
 
-<a id="rule-aa54b6cbae063b14"></a>
-<!-- rule-block:aa54b6cbae063b14 -->
+<a id="rule-1cf9c8eb5a9b3c79"></a>
+<!-- rule-block:1cf9c8eb5a9b3c79 -->
 ---
 name: feedback-sa-drive-dwd-pattern
 description: Google サービスアカウント (SA) で Drive にファイル作成する時の罠と一発解。SA は Drive 容量 0 GB 固定で parents 指定や owner transfer では quota error。Shared Drive または DWD impersonate のみが正解。2026-06-29
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -66682,12 +66682,12 @@ impersonate subject: kim@orgiast.jp / seisaku-team@orgiast.jp / nishi@orgiast.jp
 
 ## 出典: 014/.claude/shared-memory/feedback_same_company_multiple_contacts_not_duplicate.md
 
-<a id="rule-5c836a8ef31a7a8c"></a>
-<!-- rule-block:5c836a8ef31a7a8c -->
+<a id="rule-67d18e41f8711177"></a>
+<!-- rule-block:67d18e41f8711177 -->
 ---
 name: feedback_same_company_multiple_contacts_not_duplicate
 description: aujust の customers に同じ会社名が複数並ぶのは大半が「同一社の別担当者」で重複ではない。会社名・電話・ドメイン一致だけでマージすると担当者と名刺が消える
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: df416a77-aee8-4619-833c-e0be451271aa
@@ -66755,12 +66755,12 @@ aujust 営業アプリの全文検索・見込み客一覧で**同じ会社名�
 
 ## 出典: 014/.claude/shared-memory/feedback_sandboxed_bash_cannot_spawn_windows_exe.md
 
-<a id="rule-5b721da0050431f3"></a>
-<!-- rule-block:5b721da0050431f3 -->
+<a id="rule-7d74769e778d33dd"></a>
+<!-- rule-block:7d74769e778d33dd -->
 ---
 name: feedback-sandboxed-bash-cannot-spawn-windows-exe
 description: Bash tool 配下の node は cmd.exe / powershell.exe を実体があっても spawn できない。次セッション自動起動は PowerShell tool から撃つ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 01682495-321b-4638-8e55-50f7c261982c
@@ -66791,12 +66791,12 @@ Claude の **Bash tool から起動した node は、Windows の exe を spawn �
 
 ## 出典: 014/.claude/shared-memory/feedback_scheduled_jobs_need_pinned_checkout.md
 
-<a id="rule-ef69550f8b7abd51"></a>
-<!-- rule-block:ef69550f8b7abd51 -->
+<a id="rule-11f0b83359e50d4d"></a>
+<!-- rule-block:11f0b83359e50d4d -->
 ---
 name: feedback-scheduled-jobs-need-pinned-checkout
 description: 定期実行ジョブを「人が checkout を切り替える作業ツリー」から起動してはいけない。固定 worktree に pin して実行経路をブランチから切り離す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2f37bd14-844c-4a80-b277-687982bff7df
@@ -66984,12 +66984,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_scheduled_tasks_must_not_run_from_dev_tree.md
 
-<a id="rule-466adcc58f58a0a8"></a>
-<!-- rule-block:466adcc58f58a0a8 -->
+<a id="rule-314d67cf81da4cfc"></a>
+<!-- rule-block:314d67cf81da4cfc -->
 ---
 name: feedback_scheduled_tasks_must_not_run_from_dev_tree
 description: 定期タスク(cron/タスクスケジューラ)を開発用の共有ツリーから走らせない。専用クローンを毎回originへ同期してから起動する。共有ツリーを一度mainに戻しても翌日また遅れるので恒久解にならない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b154bcb5-d35b-4cfe-bbc0-0057bca4c9e3
@@ -67155,12 +67155,12 @@ kim から「なぜ最初から見つけられなかったか」と指摘を受�
 
 ## 出典: 014/.claude/shared-memory/feedback_search_unmerged_local_branches_first.md
 
-<a id="rule-0716ab9c441e5321"></a>
-<!-- rule-block:0716ab9c441e5321 -->
+<a id="rule-ccffad3c35e4f220"></a>
+<!-- rule-block:ccffad3c35e4f220 -->
 ---
 name: feedback_search_unmerged_local_branches_first
 description: 着手前に見るのは open PR と main だけでは足りない。古いローカルブランチの未マージコミットに完成品が埋まっている
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a998bbe5-2349-4406-8a0f-93511778a352
@@ -67246,12 +67246,12 @@ PC は Chrome リモートデスクトップの割り当て番号（作業用014
 
 ## 出典: 014/.claude/shared-memory/feedback_secret_file_denial_use_envload_script.md
 
-<a id="rule-7c61659ce3cdb6a4"></a>
-<!-- rule-block:7c61659ce3cdb6a4 -->
+<a id="rule-ac52576647c32c5d"></a>
+<!-- rule-block:ac52576647c32c5d -->
 ---
 name: feedback-secret-file-denial-use-envload-script
 description: ".env.local 等の秘密ファイル読み取りが拒否されたら検証断念せず、スクリプト内で dotenv 読込→照会→非秘匿フィールドのみ出力する経路を1回試す（拒否は操作単位・2026-09-18 Issue#13 事例）"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6d2f6e72-3bf3-4515-9690-d0cdb0f78d15
@@ -67289,12 +67289,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_secret_rotation_needs_client_refresh.md
 
-<a id="rule-c5446ad5e2315bbe"></a>
-<!-- rule-block:c5446ad5e2315bbe -->
+<a id="rule-8d957a8bc243e130"></a>
+<!-- rule-block:8d957a8bc243e130 -->
 ---
 name: feedback-secret-rotation-needs-client-refresh
 description: 共有秘密をローテーションする前に「配布クライアントが新値を上書き受領できるか」と「旧値を LEGACY に残したか」を必ず確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f3f7dc61-916b-444d-b40f-569ffb0e8dff
@@ -67397,12 +67397,12 @@ Discord の仕様上、Bot はグループDM（channel type 3 / GROUP_DM）に�
 
 ## 出典: 014/.claude/shared-memory/feedback_secretary_inbox_merge_pitfalls.md
 
-<a id="rule-d99fcb1cdef6b3af"></a>
-<!-- rule-block:d99fcb1cdef6b3af -->
+<a id="rule-2fe717e475443fc9"></a>
+<!-- rule-block:2fe717e475443fc9 -->
 ---
 name: feedback-secretary-inbox-merge-pitfalls
 description: 秘書アプリ(inbox-items.json)の日次マージで踏んだ2つの罠と対処
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a6eba230-799a-4dff-899d-75dcd04cb9fc
@@ -67437,12 +67437,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_self_heal_chain_must_not_be_circular.md
 
-<a id="rule-43ef72e61622fe82"></a>
-<!-- rule-block:43ef72e61622fe82 -->
+<a id="rule-838cc61211f85a1f"></a>
+<!-- rule-block:838cc61211f85a1f -->
 ---
 name: feedback-self-heal-chain-must-not-be-circular
 description: 自己修復hookが自分自身を登録する仕組みだと、一番壊れたPCには永久に届かない。起点は「絶対に死なない経路」に置く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 47977a87-67e8-43b1-954e-1e1242d3a3c3
@@ -67543,12 +67543,12 @@ ONBOARDING §1.1 / rules-extracted/automation-first-checklist.md / skills/sessio
 
 ## 出典: 014/.claude/shared-memory/feedback_self_updating_launcher_clobbers_working_copy.md
 
-<a id="rule-f77ea80b866ef1bf"></a>
-<!-- rule-block:f77ea80b866ef1bf -->
+<a id="rule-c99a25b6dcfa7149"></a>
+<!-- rule-block:c99a25b6dcfa7149 -->
 ---
 name: feedback_self_updating_launcher_clobbers_working_copy
 description: 自分を上書きして最新化するランチャは、開発中の作業コピーを黙って上書きし、テストを実行中に差し替えて偽の結果を出す。自己更新は「運用の設置先」に限定し、テストは自己更新を止めて走らせる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b154bcb5-d35b-4cfe-bbc0-0057bca4c9e3
@@ -67766,12 +67766,12 @@ Claude Code VSCode 拡張が全タブで `Subprocess initialization did not comp
 
 ## 出典: 014/.claude/shared-memory/feedback_settings_allow_via_converge_not_manual_edit.md
 
-<a id="rule-93de64ed0b765032"></a>
-<!-- rule-block:93de64ed0b765032 -->
+<a id="rule-1eaf474b9c77014b"></a>
+<!-- rule-block:1eaf474b9c77014b -->
 ---
 name: feedback_settings_allow_via_converge_not_manual_edit
 description: allow ルールは settings.json を直接編集せず setup --converge で配布する。~/orgiast-main/tools/*.mjs は既に wildcard で allow 済みなので新規ツールに追加ルールは要らない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 336d32bd-92da-43b9-9906-8b690db7772c
@@ -67825,12 +67825,12 @@ IDE のバッファが 19:38 の別セッションの書き込みと衝突して
 
 ## 出典: 014/.claude/shared-memory/feedback_shallow_first_folder_lookup_grabs_own_duplicate.md
 
-<a id="rule-6446aa8559990f3a"></a>
-<!-- rule-block:6446aa8559990f3a -->
+<a id="rule-98e71212737e29ef"></a>
+<!-- rule-block:98e71212737e29ef -->
 ---
 name: feedback-shallow-first-folder-lookup-grabs-own-duplicate
 description: 「浅い階層を先に見てヒットで即return」する探索＋見つからなければ root 直下に作成、の組み合わせは自作した重複を永久に掴み続ける
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b2f23c69-21c3-4454-9fe6-13883eb9ae53
@@ -67977,12 +67977,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_shared_clone_concurrent_sync_breaks_silently.md
 
-<a id="rule-a2831ea63e810320"></a>
-<!-- rule-block:a2831ea63e810320 -->
+<a id="rule-9228843a372785a8"></a>
+<!-- rule-block:9228843a372785a8 -->
 ---
 name: feedback_shared_clone_concurrent_sync_breaks_silently
 description: 複数の定期タスクが同じクローンを同時に git reset --hard すると、tracked ファイルが一瞬消えて「対象が見つからない」で落ち、しかも Add-Content のログ行が黙って捨てられて証拠が残らない。排他と落とさないログが要る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b154bcb5-d35b-4cfe-bbc0-0057bca4c9e3
@@ -68100,12 +68100,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_shared_sheet_ui_needs_job_queue.md
 
-<a id="rule-7363c24cc2b5ee55"></a>
-<!-- rule-block:7363c24cc2b5ee55 -->
+<a id="rule-c5151b0cb80f2a47"></a>
+<!-- rule-block:c5151b0cb80f2a47 -->
 ---
 name: feedback-shared-sheet-ui-needs-job-queue
 description: 1枚のシートUIを複数人で共有すると「選択セル+行の取り合い」で予約が黙って消える。1操作=1キュー行+対象ごとにシートを分ける
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 45dabc0f-a248-423b-a2a5-192ed6f3d889
@@ -68156,12 +68156,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_shared_worktree_parallel_sessions.md
 
-<a id="rule-5f1793c8bfa58dfe"></a>
-<!-- rule-block:5f1793c8bfa58dfe -->
+<a id="rule-178a513051601861"></a>
+<!-- rule-block:178a513051601861 -->
 ---
 name: feedback-shared-worktree-parallel-sessions
 description: 同じリポジトリを複数セッションが同時に触ると git commit -a が他人の作業を巻き込む。並行時はworktree分離か対象ファイル明示stage
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b3eabd97-c865-409e-a2d1-565ee8149282
@@ -68237,12 +68237,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_column_resolution_by_header.md
 
-<a id="rule-81b9798407f12f6c"></a>
-<!-- rule-block:81b9798407f12f6c -->
+<a id="rule-ce97926b5e9f3232"></a>
+<!-- rule-block:ce97926b5e9f3232 -->
 ---
 name: feedback-sheet-column-resolution-by-header
 description: スプレッドシート連携の列解決は「実ヘッダのフルラベル優先」。短い候補名は同名の別列に完全一致して読み書き不一致を作る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1c4154be-88a6-4ded-a538-a76c44cdd6da
@@ -68301,12 +68301,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_csv_export_returns_first_tab_only.md
 
-<a id="rule-0a9d843f92871e62"></a>
-<!-- rule-block:0a9d843f92871e62 -->
+<a id="rule-ccfc24d5d9835302"></a>
+<!-- rule-block:ccfc24d5d9835302 -->
 ---
 name: feedback-sheet-csv-export-returns-first-tab-only
 description: スプレッドシートの1タブだけ安く確認したい時は download_file_content の text/csv を使う。全文 read_file_content は他タブごと丸ごと返してコンテキストを食う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 276a6a6b-1d38-4ff1-b663-5c547bbcf22c
@@ -68343,12 +68343,12 @@ Google スプレッドシートを Drive MCP の `read_file_content` で読む�
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_full_writeback_destroys_formulas.md
 
-<a id="rule-bc7cf7661364a7d2"></a>
-<!-- rule-block:bc7cf7661364a7d2 -->
+<a id="rule-7c761622521f0499"></a>
+<!-- rule-block:7c761622521f0499 -->
 ---
 name: feedback-sheet-full-writeback-destroys-formulas
 description: getValues→setValues でシート全体を書き戻す設計は、エラー表示を文字列として焼き付け・配列数式のスピルを潰す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 73b644d1-509d-4528-a327-6b09095f239f
@@ -68392,12 +68392,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_link_needs_row_anchor.md
 
-<a id="rule-7dba555a35730f57"></a>
-<!-- rule-block:7dba555a35730f57 -->
+<a id="rule-a66ebf8f2c2c1e08"></a>
+<!-- rule-block:a66ebf8f2c2c1e08 -->
 ---
 name: sheet-link-needs-row-anchor
 description: "Sheets へのリンクは #gid だけだと前回の表示位置に着地する。必ず &range=A<行> まで付ける"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9f99facd-a755-4db5-9429-d54f0f5a67eb
@@ -68494,12 +68494,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_tab_name_over_gid.md
 
-<a id="rule-a61322db642ed455"></a>
-<!-- rule-block:a61322db642ed455 -->
+<a id="rule-1369067f591be2ae"></a>
+<!-- rule-block:1369067f591be2ae -->
 ---
 name: feedback-sheet-tab-name-over-gid
 description: スプレッドシートのタブをuserが名前で指示している時は、URLのgidより名前照合を優先する。gidは古い/別タブでコピーされている可能性がある
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2068df16-a93f-4c2a-8f4d-ac6e86387fad
@@ -68584,12 +68584,12 @@ Google Sheets の append_values（Sheets API の values.append）は、範囲内
 
 ## 出典: 014/.claude/shared-memory/feedback_sheets_gid_link_needs_query.md
 
-<a id="rule-90034f2f7b8e5f6e"></a>
-<!-- rule-block:90034f2f7b8e5f6e -->
+<a id="rule-1bda71da98a0ca84"></a>
+<!-- rule-block:1bda71da98a0ca84 -->
 ---
 name: feedback_sheets_gid_link_needs_query
 description: "Sheets の特定タブへのリンクは ?gid=N#gid=N 形式にする。#gid= だけだと既に開いているタブがある時に移動せず「ラベルと飛び先がちぐはぐ」になる"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 24434578-4e9c-4f85-9a95-baeee576da2b
@@ -68768,12 +68768,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sibling_workflow_proves_secret_before_fire.md
 
-<a id="rule-83fe370406ca9892"></a>
-<!-- rule-block:83fe370406ca9892 -->
+<a id="rule-32625a8e572ca7b5"></a>
+<!-- rule-block:32625a8e572ca7b5 -->
 ---
 name: feedback_sibling_workflow_proves_secret_before_fire
 description: 定時ジョブの発火前でも「同一 GitHub secrets を使う兄弟ワークフローの success」で secret 正当性を代理証明できる。手動 dispatch での前倒しは副作用があるので避ける
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6d07157a-f2b4-4886-b8ae-7c940ba48346
@@ -68901,12 +68901,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_slash_command_space_vs_hyphen.md
 
-<a id="rule-e24ea41936ff1e95"></a>
-<!-- rule-block:e24ea41936ff1e95 -->
+<a id="rule-d26782fcb742f012"></a>
+<!-- rule-block:d26782fcb742f012 -->
 ---
 name: feedback_slash_command_space_vs_hyphen
 description: "Claude Code は `/x y` を「skill名 x + 引数 y」と解決する。ハイフン名の skill はスペースで打たれると存在しない扱いになるので、エイリアス skill で表記ゆれを吸収する"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4c567566-3634-4b5a-8457-95d530a2e12d
@@ -68978,12 +68978,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_slides_via_pptx_drive_convert.md
 
-<a id="rule-57d6d7245bdb0316"></a>
-<!-- rule-block:57d6d7245bdb0316 -->
+<a id="rule-e1f83a8570af38f9"></a>
+<!-- rule-block:e1f83a8570af38f9 -->
 ---
 name: feedback-slides-via-pptx-drive-convert
 description: Google スライドを kim の手作業ゼロで生成する経路＝pptxgenjs で pptx を作り Drive アップロードで変換（Slides API は clasp トークンでは 403）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8ad84dfc-7a8b-44d2-8319-e2a5f7d9b122
@@ -69145,10 +69145,10 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sonnet_1h_cache_can_cost_more_than_opus.md
 
-<a id="rule-7e48bfd8cd817dc7"></a>
-<!-- rule-block:7e48bfd8cd817dc7 -->
+<a id="rule-83bf49c0b51d8fd0"></a>
+<!-- rule-block:83bf49c0b51d8fd0 -->
 原因は1時間キャッシュの書き込み量。安いモデルに逃がしても総額が下がらない場合がある
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 053c3f6e-9632-458c-8eb0-ad311ba59669
@@ -69279,12 +69279,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_split_sessions_per_task.md
 
-<a id="rule-e2eec05c0ea53b19"></a>
-<!-- rule-block:e2eec05c0ea53b19 -->
+<a id="rule-d38e16089851fe7c"></a>
+<!-- rule-block:d38e16089851fe7c -->
 ---
 name: feedback-split-sessions-per-task
 description: 1つの会話に多数の無関係タスクを積むと文脈肥大→品質低下・エラー増・コスト増(=「疲れた長ターン」)。タスク/トピックごとに新セッションを開く。継続は会話履歴でなくmemoryが担う。長くなったらClaudeから新セッションを提案する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -69377,12 +69377,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_stacked_pr_never_reaches_main.md
 
-<a id="rule-b996b3e737efab2c"></a>
-<!-- rule-block:b996b3e737efab2c -->
+<a id="rule-63d2e98b6f9143c8"></a>
+<!-- rule-block:63d2e98b6f9143c8 -->
 ---
 name: feedback_stacked_pr_never_reaches_main
 description: base を機能ブランチにした積み上げPRは、マージしても main に届かない。古いブランチから main へPRを出すと他セッションの作業を消す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4d2912b2-19de-4dfd-98ae-d903cebf1f3c
@@ -69471,12 +69471,12 @@ kim の「どちらもマージして良い」をそのまま実行していれ�
 
 ## 出典: 014/.claude/shared-memory/feedback_stale_next_actions_point_at_already_fixed_incidents.md
 
-<a id="rule-420b3337b38e1352"></a>
-<!-- rule-block:420b3337b38e1352 -->
+<a id="rule-18fc3c1b0ff4a556"></a>
+<!-- rule-block:18fc3c1b0ff4a556 -->
 ---
 name: feedback_stale_next_actions_point_at_already_fixed_incidents
 description: next-actions.md / SessionStart hook の「明日の推奨アクション」は古いキャッシュを出すことがある。着手前に必ずライブ照会で現状を確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 22eb3238-8764-4d24-94e3-ffad05610197
@@ -69567,12 +69567,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_stop_hook_active_makes_the_gate_a_one_shot.md
 
-<a id="rule-ff1b3e8a4fd6ed46"></a>
-<!-- rule-block:ff1b3e8a4fd6ed46 -->
+<a id="rule-eab7c4a7b95c4151"></a>
+<!-- rule-block:eab7c4a7b95c4151 -->
 ---
 name: feedback_stop_hook_active_makes_the_gate_a_one_shot
 description: Stop hook のゲートは stop_hook_active で無条件 pass するため「1回ブロックされたら2回目は何でも通る」。台帳の passed が判定済みと未判定を混ぜていた
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 053c3f6e-9632-458c-8eb0-ad311ba59669
@@ -69806,12 +69806,12 @@ Stop ゲートに差し戻されて書き直すとき、②の確認事項に**�
 
 ## 出典: 014/.claude/shared-memory/feedback_stored_column_index_goes_stale.md
 
-<a id="rule-0ea880d5d3d949aa"></a>
-<!-- rule-block:0ea880d5d3d949aa -->
+<a id="rule-c5fe1c4eeff0d964"></a>
+<!-- rule-block:c5fe1c4eeff0d964 -->
 ---
 name: feedback_stored_column_index_goes_stale
 description: 別シートの「列番号」を保存して参照する設計は列の挿入・削除で必ず腐る。実測でブース案件一覧の masterCol は 27件中18件が別案件を指していた。名前照合を一次、保存列は検証付きの最後の砦にする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6e876b4e-ec0a-4fc8-9097-62c96b02af46
@@ -69859,12 +69859,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_stub_must_be_built_from_real_output.md
 
-<a id="rule-625c743a7da1cdb0"></a>
-<!-- rule-block:625c743a7da1cdb0 -->
+<a id="rule-9fb5a1287bc078b2"></a>
+<!-- rule-block:9fb5a1287bc078b2 -->
 ---
 name: feedback-stub-must-be-built-from-real-output
 description: テスト用スタブは実物の出力を一度captureしてから作る。想像で作ったスタブは自分の思い込みを再現して緑になる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1af73cee-e0d4-47a0-b944-b3ba04fce341
@@ -69941,12 +69941,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_subscription_plan_is_readable_locally.md
 
-<a id="rule-fd0db5f81700da84"></a>
-<!-- rule-block:fd0db5f81700da84 -->
+<a id="rule-cb9de9615e186326"></a>
+<!-- rule-block:cb9de9615e186326 -->
 ---
 name: feedback_subscription_plan_is_readable_locally
 description: 契約プラン(Claude Code / Codex)は kim に聞かなくてもローカルの設定ファイルから読める。~/.claude.json の oauthAccount と ~/.codex/auth.json の id_token クレーム
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8e6bab30-f582-4b61-b135-aadaa03be70d
@@ -70248,12 +70248,12 @@ const client = new pg.Client({
 
 ## 出典: 014/.claude/shared-memory/feedback_sync_reports_success_while_frozen.md
 
-<a id="rule-8aee0d360fe3f55d"></a>
-<!-- rule-block:8aee0d360fe3f55d -->
+<a id="rule-653cb195eac808a3"></a>
+<!-- rule-block:653cb195eac808a3 -->
 ---
 name: feedback-sync-reports-success-while-frozen
 description: 共有作業ツリーがブランチに停まっていると onboarding-sync は「更新しました」と報告しながら何も配らない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: caf271cd-ed2b-4167-8ccc-df9221a2ad85
@@ -70336,12 +70336,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_test_state_leaks_into_real_environment.md
 
-<a id="rule-d11c98bb26147331"></a>
-<!-- rule-block:d11c98bb26147331 -->
+<a id="rule-699b1b3463c4dee9"></a>
+<!-- rule-block:699b1b3463c4dee9 -->
 ---
 name: feedback-test-state-leaks-into-real-environment
 description: 永続状態を持つ機能はテストが実ファイルを書き換えて本番を壊す。既定パスを実HOMEにせず、テスト配下では永続化を無効化する多重防御を入れる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 257a128e-8d96-4d00-966d-03f2ea017140
@@ -70419,12 +70419,12 @@ Codex はこの回、**「テスト 50/50 green」と報告したが実際は3�
 
 ## 出典: 014/.claude/shared-memory/feedback_test_the_distributed_layout.md
 
-<a id="rule-d244bc2f92b35793"></a>
-<!-- rule-block:d244bc2f92b35793 -->
+<a id="rule-cb3c77b9dce91ecb"></a>
+<!-- rule-block:cb3c77b9dce91ecb -->
 ---
 name: feedback-test-the-distributed-layout
 description: 配布されるツールは「配布後のファイル配置」でテストする。リポジトリ完全版でしか動かさないと、配られないディレクトリへの依存を CI もろとも見逃す
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9f364223-a627-47b3-b98f-99b46da3df15
@@ -70481,12 +70481,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_test_under_real_runtime_conditions.md
 
-<a id="rule-9f5090f47d97d4da"></a>
-<!-- rule-block:9f5090f47d97d4da -->
+<a id="rule-41798666933019cf"></a>
+<!-- rule-block:41798666933019cf -->
 ---
 name: feedback-test-under-real-runtime-conditions
 description: 完了判定のテストは「自分が書いた/動かした環境」でなく「それが本番で実際に動く条件」を再現して行う。dev環境の既存状態がバグを隠す。全検証タスクの根本原則(配布/GAS/Web/cron/送信/APIはすべてその実例)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -70541,12 +70541,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_test_upgrade_path_not_just_fresh_install.md
 
-<a id="rule-8a7d907ba3b6e6d8"></a>
-<!-- rule-block:8a7d907ba3b6e6d8 -->
+<a id="rule-e098154da4547a7b"></a>
+<!-- rule-block:e098154da4547a7b -->
 ---
 name: feedback-test-upgrade-path-not-just-fresh-install
 description: 全テストがまっさらHOMEから始まると「新規インストール」しか検証できず、実際の障害が起きる「既存PCの更新」経路が無検証になる。沈黙を正とするテスト・自分の欠落を検出できないチェックリスト・手で直したPCでのE2Eも同じ穴
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 17b59ff0-896c-40f9-8c33-e203558a90a3
@@ -70587,12 +70587,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_time_gated_script_skips_in_daytime.md
 
-<a id="rule-0625d084b55b758b"></a>
-<!-- rule-block:0625d084b55b758b -->
+<a id="rule-0fb3e789158b73db"></a>
+<!-- rule-block:0fb3e789158b73db -->
 ---
 name: feedback_time_gated_script_skips_in_daytime
 description: 時間帯ゲート付きの夜間スクリプトは日中に手動実行すると数秒で exit 0 して本体を一切実行しない。これを「動いた」とも「壊れた」とも読んではいけない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: ee634df0-ffd9-4c1b-919a-b07ca4ef0d7a
@@ -70639,12 +70639,12 @@ DeepSeek の off-peak 料金に合わせたもの。日中に `Start-ScheduledTa
 
 ## 出典: 014/.claude/shared-memory/feedback_timespan_maxvalue_breaks_scheduled_task.md
 
-<a id="rule-241edea0000f8850"></a>
-<!-- rule-block:241edea0000f8850 -->
+<a id="rule-7ac881cc7f5a329c"></a>
+<!-- rule-block:7ac881cc7f5a329c -->
 ---
 name: feedback_timespan_maxvalue_breaks_scheduled_task
 description: "Windows タスクの RepetitionDuration に [TimeSpan]::MaxValue を渡すと登録が範囲外エラーで失敗する（P3650D を使う）"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2b2713b7-7d8e-4d0e-be3e-307a9f35a151
@@ -70793,9 +70793,9 @@ metadata:
 **Why:** 2026-06-06、Qiita「GitHub Copilot 料金改定対策のトークン削減手法」(shinkai_) https://qiita.com/shinkai_/items/626dfa7857f2d554784e を Claude Code 文脈に翻訳し全社共通ルールに昇格。元記事は Copilot 向けだが、prompt cache TTL 5 分・出力トークン課金などの構造は Claude も同一。
 <!-- end-rule-block -->
 
-<a id="rule-2ba18a9144d58a89"></a>
-<!-- rule-block:2ba18a9144d58a89 -->
-**How to apply:** 
+<a id="rule-4b44400b02b17cba"></a>
+<!-- rule-block:4b44400b02b17cba -->
+**How to apply:**
 - 個人グローバル: `~/.claude/CLAUDE.md` の末尾セクション「トークン効率を意識する」
 - 社内共通: ONBOARDING.md セクション 1.13（commit 003f320 で push 済み、raw URL でも配信中）
 - 関連: [[project-orgiast-onboarding-guide]]
@@ -70804,12 +70804,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_transcript_duplicates_usage_per_block.md
 
-<a id="rule-56520b4dff402088"></a>
-<!-- rule-block:56520b4dff402088 -->
+<a id="rule-90eeb172b8a08c4a"></a>
+<!-- rule-block:90eeb172b8a08c4a -->
 ---
 name: feedback_transcript_duplicates_usage_per_block
 description: transcript は1レスポンスを content ブロックごとに複数レコードへ分割し usage を複製する。message.id で束ねないと2.27倍に膨らむ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 903fac2e-454b-49cf-900a-2b3db3fbd96c
@@ -70850,12 +70850,12 @@ Claude Code の transcript(.jsonl) は **1回のAPIレスポンスを content �
 
 ## 出典: 014/.claude/shared-memory/feedback_truncated_measurement_is_not_zero.md
 
-<a id="rule-acb9fe3b9e13c2c2"></a>
-<!-- rule-block:acb9fe3b9e13c2c2 -->
+<a id="rule-830435b04882b8be"></a>
+<!-- rule-block:830435b04882b8be -->
 ---
 name: feedback-truncated-measurement-is-not-zero
 description: 予算切れで打ち切った計測を「0件」と報告すると、人も自動改善ループも存在しない問題を直しにいく
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 61045e20-b4be-4b14-8145-d4751dd9506a
@@ -70890,12 +70890,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_udisplay_runaway_treatment.md
 
-<a id="rule-ef8c83041f35f036"></a>
-<!-- rule-block:ef8c83041f35f036 -->
+<a id="rule-d98c76355305560e"></a>
+<!-- rule-block:d98c76355305560e -->
 ---
 name: feedback-udisplay-runaway-treatment
 description: USB DisplayLink 系(UDisplay.exe)の子プロセス暴走を3層で根絶する定石。Explorer/Claude Desktop フリーズの隠れ原因
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 2b410f15-b55d-4581-919e-99725a8c552a
@@ -70988,12 +70988,12 @@ DisplayPort→Mini-HDMI ケーブルで接続。ドライバ不要で暴走リ�
 
 ## 出典: 014/.claude/shared-memory/feedback_ui_navigation_accuracy.md
 
-<a id="rule-805eb9ac7729dce6"></a>
-<!-- rule-block:805eb9ac7729dce6 -->
+<a id="rule-df7f90e4af823215"></a>
+<!-- rule-block:df7f90e4af823215 -->
 ---
 name: ui-navigation-accuracy
 description: 手動操作案内の精度ルール - UI 構造を推測せず、直リンク URL + screenshot で検証済みの選択肢のみ提示する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -71068,12 +71068,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_unknown_is_not_absent.md
 
-<a id="rule-f1bfde3c4986c514"></a>
-<!-- rule-block:f1bfde3c4986c514 -->
+<a id="rule-dd0c494cba8057d4"></a>
+<!-- rule-block:dd0c494cba8057d4 -->
 ---
 name: feedback-unknown-is-not-absent
 description: fail-open のガードは「判定できない」と「不在という積極的な証拠」を分けないと、抑止すべき場面でこそ効かない。テストは緑のまま機能だけ死ぬ
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a55cee2f-46b0-42e6-9e4c-60b515d2de72
@@ -71136,12 +71136,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_unmappable_queue_item_retries_forever.md
 
-<a id="rule-69f03388e16dd1ff"></a>
-<!-- rule-block:69f03388e16dd1ff -->
+<a id="rule-ac39fe3a7edc0241"></a>
+<!-- rule-block:ac39fe3a7edc0241 -->
 ---
 name: feedback_unmappable_queue_item_retries_forever
 description: 中継キューの「解決できない1件」は毎晩リトライされ続ける。ID の完全一致だけで宛先を決めず、壊れにくい第2キーへフォールバックする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 46239515-ccfe-4130-ac8b-12c93547e5e5
@@ -71185,12 +71185,12 @@ GitHub リポジトリを決めていた。2026-08-28 に投入された1件は 
 
 ## 出典: 014/.claude/shared-memory/feedback_unreachable_evidence_ask_in_first_reply.md
 
-<a id="rule-ebc1e5667ff94f10"></a>
-<!-- rule-block:ebc1e5667ff94f10 -->
+<a id="rule-88d7b2ccd94cd66e"></a>
+<!-- rule-block:88d7b2ccd94cd66e -->
 ---
 name: feedback-unreachable-evidence-ask-in-first-reply
 description: 自分では確認できない場所があるなら、見える場所を調べ尽くす前に、初回応答で証拠を依頼して調査と並行させる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 9e045c82-80bd-4dc6-b716-1f85a11db3b2
@@ -71221,12 +71221,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_unsolicited_long_reports_eat_the_users_day.md
 
-<a id="rule-76daeb87e1a9bc1c"></a>
-<!-- rule-block:76daeb87e1a9bc1c -->
+<a id="rule-b55f04d05f15664d"></a>
+<!-- rule-block:b55f04d05f15664d -->
 ---
 name: feedback_unsolicited_long_reports_eat_the_users_day
 description: "user の読字量531,000字(約22時間)のうち73%が>10行のturn由来、最多は完了報告210件。頼まれていない12行超の完了報告を block する report-length-gate を導入"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6e2827f5-70df-479b-af47-1864a4ce1f84
@@ -71429,12 +71429,12 @@ report-length は「短く書け」、§1.5.1 は「手順を省くな」で、�
 
 ## 出典: 014/.claude/shared-memory/feedback_untracked_tool_breaks_nightly.md
 
-<a id="rule-6bf76a781c3dd8ba"></a>
-<!-- rule-block:6bf76a781c3dd8ba -->
+<a id="rule-80f7f149f7fa743a"></a>
+<!-- rule-block:80f7f149f7fa743a -->
 ---
 name: feedback_untracked_tool_breaks_nightly
 description: 夜間ランナー用のツールを作ったら必ず push する。未追跡のままだと無人セッションは別実装を作り直して詰まる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4579de19-accb-42c6-9f1d-c1e8258f1c5d
@@ -71492,12 +71492,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_url_no_trailing_text.md
 
-<a id="rule-13964b97d52f653a"></a>
-<!-- rule-block:13964b97d52f653a -->
+<a id="rule-b20a613a21d8d376"></a>
+<!-- rule-block:b20a613a21d8d376 -->
 ---
 name: feedback-url-no-trailing-text
 description: URLは必ずMarkdownリンク形式にし、直後に区切り無しで文章を続けない(ワンクリックで開けるように)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a32cf773-567b-4508-bb14-05b88d1d26c3
@@ -71537,12 +71537,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_usage_credit_toggle_causes_overage_billing.md
 
-<a id="rule-8d7dfc23840ab65e"></a>
-<!-- rule-block:8d7dfc23840ab65e -->
+<a id="rule-ba66e33cc09346ad"></a>
+<!-- rule-block:ba66e33cc09346ad -->
 ---
 name: feedback-usage-credit-toggle-causes-overage-billing
 description: Console組織設定「使用量」の「使用クレジットをオンにする」ONだと、レート制限超過後も従量課金で使い続ける。100%到達で止めたい場合はOFF。2026-09-08にkimがOFF済み
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 64c7d661-3151-4daf-a649-3a8d1868819a
@@ -71572,12 +71572,12 @@ Console(claude.ai組織設定) → 使用量ページの「使用クレジット
 
 ## 出典: 014/.claude/shared-memory/feedback_used_market_search_must_use_cross_search.md
 
-<a id="rule-9d79fcecb2889488"></a>
-<!-- rule-block:9d79fcecb2889488 -->
+<a id="rule-476c67f1f17302ea"></a>
+<!-- rule-block:476c67f1f17302ea -->
 ---
 name: feedback-used-market-search-must-use-cross-search
 description: 中古品探索はフリマ横断検索サイトを一次経路にする。メルカリ/ラクマ/PayPayフリマへの WebFetch 直叩きは JS 描画で取得不可、それを「出品なし」と断定してはいけない（kim 2026-09-20 実害）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 70ae7b3f-573c-476d-9226-6d3fe8e615bd
@@ -71625,12 +71625,12 @@ kim がフリマ横断検索サイトで「SDIケーブル」1語で検索した
 
 ## 出典: 014/.claude/shared-memory/feedback_user_benefit_over_vendor_loyalty.md
 
-<a id="rule-33f17863c6f08fbd"></a>
-<!-- rule-block:33f17863c6f08fbd -->
+<a id="rule-871f218343e8de60"></a>
+<!-- rule-block:871f218343e8de60 -->
 ---
 name: feedback_user_benefit_over_vendor_loyalty
 description: 他社AI/SaaSでも user のメリットが上回るなら即座に評価して推奨まで出す。Claude/Anthropic 側の利益や自社ツール優先で検討を後回しにしない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 1e0d5229-9a8a-48ef-85b2-6ac3e967db24
@@ -71675,12 +71675,12 @@ user のメリットが上回るなら、**他社製品（xAI Grok Bot・Cursor�
 
 ## 出典: 014/.claude/shared-memory/feedback_user_handoff_step_detail.md
 
-<a id="rule-48e689bf3c9c7d09"></a>
-<!-- rule-block:48e689bf3c9c7d09 -->
+<a id="rule-5b71629db1df77cf"></a>
+<!-- rule-block:5b71629db1df77cf -->
 ---
 name: feedback-user-handoff-step-detail
 description: user に手作業依頼するときは 「どれを選ぶ/どれは触らない/完了判定の見え方」 を 毎 step に細書きする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -71764,12 +71764,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vendor_comms_style_kim.md
 
-<a id="rule-c7111bc0a89f4aea"></a>
-<!-- rule-block:c7111bc0a89f4aea -->
+<a id="rule-375917b670f67d1d"></a>
+<!-- rule-block:375917b670f67d1d -->
 ---
 name: feedback-vendor-comms-style-kim
 description: 取引先への依頼文は「短いメール本文＋Googleドキュメントのリンク」。文面は短く柔らかく、予算事情は正直に、相手に逃げ道を書かない（kim 2026-09-20 実送信から）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 70ae7b3f-573c-476d-9226-6d3fe8e615bd
@@ -71830,12 +71830,12 @@ Claude が入れた「対応範囲外である場合は率直にお知らせく�
 
 ## 出典: 014/.claude/shared-memory/feedback_vendor_price_and_schedule_are_selfcheckable.md
 
-<a id="rule-e4971129dc469f1c"></a>
-<!-- rule-block:e4971129dc469f1c -->
+<a id="rule-e6d12d01eb6266dd"></a>
+<!-- rule-block:e6d12d01eb6266dd -->
 ---
 name: feedback-vendor-price-and-schedule-are-selfcheckable
 description: 「現行の仕入/レンタル単価」「現物スペック」「案件の工程日程」は user に聞かず、Gmail 全文検索→仕入先サイト→Drive 実施計画書 の順で自分で実測する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f8793738-f5ac-4abf-aeff-cf36ebd44850
@@ -71936,12 +71936,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vercel_deploy_from_worktree_creates_new_project.md
 
-<a id="rule-20b108c0e05d98b3"></a>
-<!-- rule-block:20b108c0e05d98b3 -->
+<a id="rule-173f5b0555d45151"></a>
+<!-- rule-block:173f5b0555d45151 -->
 ---
 name: feedback-vercel-deploy-from-worktree-creates-new-project
 description: git worktree から vercel --prod すると .vercel/ が無いためディレクトリ名の新規プロジェクトが作られ、本番は更新されない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f2491861-c821-4687-8583-7ab3ca92403c
@@ -72007,12 +72007,12 @@ CLI のヘルプ (`vercel project rm --help`) が一次ソース。"no --yes" �
 
 ## 出典: 014/.claude/shared-memory/feedback_vercel_env_pull_hides_values.md
 
-<a id="rule-626f1a2b73efe203"></a>
-<!-- rule-block:626f1a2b73efe203 -->
+<a id="rule-bf4b6488eeb0f1c1"></a>
+<!-- rule-block:bf4b6488eeb0f1c1 -->
 ---
 name: feedback_vercel_env_pull_hides_values
 description: vercel env pull は暗号化された値を返さない（変数名だけ・値は空）。既存の秘匿値はローカルかサービス自身のAPIから取る
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 4d2912b2-19de-4dfd-98ae-d903cebf1f3c
@@ -72064,12 +72064,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vercel_hobby_cron_unreliable.md
 
-<a id="rule-bb08e97beb0eb8bc"></a>
-<!-- rule-block:bb08e97beb0eb8bc -->
+<a id="rule-916f271c249e6791"></a>
+<!-- rule-block:916f271c249e6791 -->
 ---
 name: feedback-vercel-hobby-cron-unreliable
 description: Vercel Hobby plan の Cron Jobs は best-effort 扱いで実運用には使えない。重要なルーチンは外部 cron か self-heal パターンで担保する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d566d817-3b80-4e8f-ac3a-fc4796216452
@@ -72114,12 +72114,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vercel_prod_pre_authorized.md
 
-<a id="rule-f4f0be61cb34407a"></a>
-<!-- rule-block:f4f0be61cb34407a -->
+<a id="rule-01f9b81325b3c2c9"></a>
+<!-- rule-block:01f9b81325b3c2c9 -->
 ---
 name: vercel-prod-pre-authorized
 description: kim さんのプロジェクト全般で、Vercel production env 書き込み + 本番デプロイは事前承認済み。同等の操作は確認なしで進める
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 040d887b-fc36-43a7-961f-8cd8218258d9
@@ -72156,12 +72156,12 @@ kim@orgiast.jp のプロジェクト全般で、以下の Vercel 操作は **事
 
 ## 出典: 014/.claude/shared-memory/feedback_vercel_serves_repo_root_files.md
 
-<a id="rule-100b6b9c17af7034"></a>
-<!-- rule-block:100b6b9c17af7034 -->
+<a id="rule-c07b535dda612a98"></a>
+<!-- rule-block:c07b535dda612a98 -->
 ---
 name: feedback-vercel-serves-repo-root-files
 description: Vercel はリポ直下の .js を認証なしで静的配信する。認証APIが返すはずのペイロードを直下に置くと HMAC 認証が無意味になる。api/ 配下の _ 前置ファイルだけが配信も関数化もされない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 97b3001a-4c45-4bb5-be88-b592465f1976
@@ -72224,12 +72224,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verifier_blind_to_whole_category_deletion.md
 
-<a id="rule-ffebe85fefba356a"></a>
-<!-- rule-block:ffebe85fefba356a -->
+<a id="rule-d9140ac8017b16b1"></a>
+<!-- rule-block:d9140ac8017b16b1 -->
 ---
 name: feedback-verifier-blind-to-whole-category-deletion
 description: 夜間バッチが index/shared.md を削除しながら split=ok:1件適用 / verify=ok:1件 と報告した。内部整合だけ見る検証は「丸ごと消えた分類」を検出できない。前回との件数比較でしか気付けない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6146d769-5bfc-40f0-a041-71bbd430d6e3
@@ -72345,12 +72345,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_before_manual_request.md
 
-<a id="rule-dad7963082fedfcd"></a>
-<!-- rule-block:dad7963082fedfcd -->
+<a id="rule-9edd4e2d8db3614b"></a>
+<!-- rule-block:9edd4e2d8db3614b -->
 ---
 name: feedback-verify-before-manual-request
 description: user に手作業を頼む前に、その作業が本当に必要か必ず先回りで診断・確認する（全プロジェクト共通）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: e15415c2-f1d3-440f-9619-1cfa49a2a957
@@ -72458,12 +72458,12 @@ user に渡すコマンドは、ツールの引数を確認し自分で一度実
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_distribution_by_blob_sha.md
 
-<a id="rule-5c49c6b422aa1e33"></a>
-<!-- rule-block:5c49c6b422aa1e33 -->
+<a id="rule-0c5ebb7153df8a90"></a>
+<!-- rule-block:0c5ebb7153df8a90 -->
 ---
 name: feedback_verify_distribution_by_blob_sha
 description: 「配布した＝各PCで動いている」ではない。各PCのファイルを GitHub tree API の blob SHA と突き合わせて版ドリフトを検知する。比較は git の index SHA でやる(作業ツリーのバイト列だと Windows の CRLF で全滅)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 0f2975fc-cf75-47b4-b8c2-549be98dc8a0
@@ -72517,12 +72517,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_every_field_a_human_reads.md
 
-<a id="rule-8bb8cf7f507e936a"></a>
-<!-- rule-block:8bb8cf7f507e936a -->
+<a id="rule-cb79c0720a36356b"></a>
+<!-- rule-block:cb79c0720a36356b -->
 ---
 name: feedback_verify_every_field_a_human_reads
 description: データを圧縮・変換するときの不変条件は「識別子」だけでなく人間が読む全フィールドに掛ける。IDだけ検証すると情報が黙って消える
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6afcf609-aca5-45f8-9a17-c3b0e0ced6f4
@@ -72689,12 +72689,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_invariants_not_just_fixed_axis.md
 
-<a id="rule-59423d3d56fd0691"></a>
-<!-- rule-block:59423d3d56fd0691 -->
+<a id="rule-bb674e9d58b392fc"></a>
+<!-- rule-block:bb674e9d58b392fc -->
 ---
 name: feedback-verify-invariants-not-just-fixed-axis
 description: 委譲した修正の verify では「直った軸」だけでなく「変わってはいけない量」を before/after で数える。Codex は仕様外にスコープを広げることがある
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8ddf9c78-1a63-4d27-8fda-34259943aadf
@@ -72789,12 +72789,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_model_facts_against_official.md
 
-<a id="rule-dd33099ca18a114e"></a>
-<!-- rule-block:dd33099ca18a114e -->
+<a id="rule-2d2f4af164992e87"></a>
+<!-- rule-block:2d2f4af164992e87 -->
 ---
 name: feedback-verify-model-facts-against-official
 description: モデルの存在・価格・性能を、内部知識やキャッシュ表を根拠に断定しない。否定する前に必ずAnthropic公式を一次確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: eabbb938-34b7-483f-86f1-cce3e59e25a9
@@ -72838,12 +72838,12 @@ Claude/Anthropicのモデル（新モデルの有無・価格・性能・名称�
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_must_measure_the_producers_model.md
 
-<a id="rule-d8be728eaf26fb17"></a>
-<!-- rule-block:d8be728eaf26fb17 -->
+<a id="rule-92167c72bbfeb348"></a>
+<!-- rule-block:92167c72bbfeb348 -->
 ---
 name: feedback-verify-must-measure-the-producers-model
 description: 常時赤の整合チェックは、データではなく検査側が生産側と別のモデルを測っていることを先に疑う
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: cd30fb2e-66e8-46e5-95e6-ca6e4cc8a3ef
@@ -72958,12 +72958,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_ui_exists_before_asking.md
 
-<a id="rule-c25750cf367aa70e"></a>
-<!-- rule-block:c25750cf367aa70e -->
+<a id="rule-14afed9c83303952"></a>
+<!-- rule-block:14afed9c83303952 -->
 ---
 name: feedback-verify-ui-exists-before-asking
 description: UI操作を user に頼む前に、その画面・項目が実在することを確認する。公式ドキュメントの記述は実在の根拠にならない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c94f4190-1ddd-48d9-af61-064516acdb73
@@ -73003,12 +73003,12 @@ user に UI 操作を頼むときは、**その画面と項目が実在するこ
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_with_the_real_client_not_your_own_probe.md
 
-<a id="rule-00ace44129418824"></a>
-<!-- rule-block:00ace44129418824 -->
+<a id="rule-4ea12162b5354c48"></a>
+<!-- rule-block:4ea12162b5354c48 -->
 ---
 name: feedback-verify-with-the-real-client-not-your-own-probe
 description: 自分で書いた probe で 200 を確認しても、実クライアントが別メソッド/別経路で叩いていれば配信は0件。検証は必ず本番の実クライアントコードを実HOMEに近い環境で走らせて「受け取った件数」で判定する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 97b3001a-4c45-4bb5-be88-b592465f1976
@@ -73071,12 +73071,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vm_context_host_builtins_escape.md
 
-<a id="rule-04eb73b6f583bd0a"></a>
-<!-- rule-block:04eb73b6f583bd0a -->
+<a id="rule-c9ff4e182f4460fd"></a>
+<!-- rule-block:c9ff4e182f4460fd -->
 ---
 name: feedback-vm-context-host-builtins-escape
 description: node:vm のコンテキストへホスト realm の組み込み(Promise/Object/Array…)を渡すとサンドボックスから脱出できる。vm は自前の組み込みを持つので渡す必要が無い
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 8fe7e421-df7a-4493-8167-1f3b10951cfd
@@ -73152,12 +73152,12 @@ Codex の初版がホスト組み込みを渡しており、レビューで発�
 
 ## 出典: 014/.claude/shared-memory/feedback_vscode_autostart_traps.md
 
-<a id="rule-5ff04604b55390da"></a>
-<!-- rule-block:5ff04604b55390da -->
+<a id="rule-a8f0d5771285e0df"></a>
+<!-- rule-block:a8f0d5771285e0df -->
 ---
 name: feedback-vscode-autostart-traps
 description: VSCode の自動起動を仕込むときの3つの罠 — 8.3短縮名で.code-workspace判定が壊れる / サンドボックス下のツール実行はGUI起動が黙って失敗する / Restricted Modeは自動タスクを無言で止める
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c78d1475-f7eb-4b4e-b86c-2e0ac01ad589
@@ -73198,12 +73198,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vscode_extension_verify_via_output_logs.md
 
-<a id="rule-556cf7c02c658289"></a>
-<!-- rule-block:556cf7c02c658289 -->
+<a id="rule-7b36d5adf3a298a5"></a>
+<!-- rule-block:7b36d5adf3a298a5 -->
 ---
 name: vscode-extension-verify-via-output-logs
 description: 自作 VSCode 拡張の動作検証は Output チャンネルのログファイル(%APPDATA%\Code\logs\<本体起動時刻>\windowN\exthost\output_logging_*\)を読む。当日日付の logs ディレクトリは CLI 実行分で window が無い。未信頼フォルダの新規ウィンドウでは拡張が起動しない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 35f2b631-ddf4-4f1c-a3ff-036c13acada8
@@ -73233,12 +73233,12 @@ VSCode 拡張の挙動を Claude 側で検証するときは、拡張が `Output
 
 ## 出典: 014/.claude/shared-memory/feedback_vscode_hidden_session_restore.md
 
-<a id="rule-e6bc84862038f479"></a>
-<!-- rule-block:e6bc84862038f479 -->
+<a id="rule-9d181f7872815059"></a>
+<!-- rule-block:9d181f7872815059 -->
 ---
 name: vscode-hidden-session-restore
 description: VSCode拡張のセッション削除は hiddenSessionIds 非表示のみ。lost update で勝手に復活する→ purge-hidden-sessions.py で実体退避（恒久削除）。誤削除の復活は「jsonl を新uuidに複製」
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a40cd0e8-28f1-407f-8d0b-f7536041b56c
@@ -73447,12 +73447,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vscode_uri_prompt_is_not_submitted.md
 
-<a id="rule-70d7c3180bb4f952"></a>
-<!-- rule-block:70d7c3180bb4f952 -->
+<a id="rule-f261f6ec72e532c8"></a>
+<!-- rule-block:f261f6ec72e532c8 -->
 ---
 name: feedback-vscode-uri-prompt-is-not-submitted
 description: "VSCode の Claude Code 拡張の URI `?prompt=` は入力欄に入るが送信はされない（Enter 1回が必ず残る）。タブ名は送信するまで `Claude Code` 固定なので開いたタブを見失う"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a55cee2f-46b0-42e6-9e4c-60b515d2de72
@@ -73492,12 +73492,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_wait_for_agent_completion_before_using_file.md
 
-<a id="rule-5d91547fe2c6c019"></a>
-<!-- rule-block:5d91547fe2c6c019 -->
+<a id="rule-1bd7eb902184ec4a"></a>
+<!-- rule-block:1bd7eb902184ec4a -->
 ---
 name: feedback-wait-for-agent-completion-before-using-file
 description: バックグラウンド生成物はファイルが存在しても未完成。完了通知が来る前に使うと途中の版が確定してしまう
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: caf271cd-ed2b-4167-8ccc-df9221a2ad85
@@ -73568,12 +73568,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_webhook_url_never_ask_user.md
 
-<a id="rule-57bbad2cf3811faf"></a>
-<!-- rule-block:57bbad2cf3811faf -->
+<a id="rule-2e25b9e7bd250a2d"></a>
+<!-- rule-block:2e25b9e7bd250a2d -->
 ---
 name: feedback_webhook_url_never_ask_user
 description: Discord の webhook URL は user にコピーさせない。台帳にはURLを置かず、CLI がローカルから解決する（2026-08-31 kim 指示）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b24fd901-3c41-4844-bf93-0725ccd74f39
@@ -73612,12 +73612,12 @@ node ~/orgiast-claude-rules/tools/discord-webhook.mjs "<webhook名 or チャン�
 
 ## 出典: 014/.claude/shared-memory/feedback_windows_commit_limit_kills_claude.md
 
-<a id="rule-888d0cdda32e8452"></a>
-<!-- rule-block:888d0cdda32e8452 -->
+<a id="rule-45b57c5763873de7"></a>
+<!-- rule-block:45b57c5763873de7 -->
 ---
 name: feedback_windows_commit_limit_kills_claude
 description: exit 3221226505 (0xC0000409) は Claude のバグでなく Windows のコミット制限枯渇。セッション溜め込み＋ページファイル手動固定が真因
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 17fc16f5-33b3-4982-a885-0627df744b40
@@ -73751,12 +73751,12 @@ Windows の Node.js で `spawn(..., { windowsHide: true, stdio: 'ignore' }).unre
 
 ## 出典: 014/.claude/shared-memory/feedback_windows_scheduled_task_blocked.md
 
-<a id="rule-3ec82083387c2682"></a>
-<!-- rule-block:3ec82083387c2682 -->
+<a id="rule-307af3be329ec0d7"></a>
+<!-- rule-block:307af3be329ec0d7 -->
 ---
 name: feedback-windows-scheduled-task-blocked
 description: Windows Register-ScheduledTask は classifier が「永続化」として常時ブロックする。ps1 ファイルを書き出してユーザー実行依頼が唯一のパス
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d566d817-3b80-4e8f-ac3a-fc4796216452
@@ -73835,12 +73835,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_wiring_that_never_fires.md
 
-<a id="rule-5e497dafb5d7b687"></a>
-<!-- rule-block:5e497dafb5d7b687 -->
+<a id="rule-b5878c74656110ce"></a>
+<!-- rule-block:b5878c74656110ce -->
 ---
 name: feedback_wiring_that_never_fires
 description: cron へ配線したステップが、存在しない前提ファイル/閾値のせいで毎晩 skip する。配線したら実データで1回発火させて確認する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: a998bbe5-2349-4406-8a0f-93511778a352
@@ -73906,12 +73906,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_workflow_scope_deadlock_switch_account.md
 
-<a id="rule-7654a5b3260ef03e"></a>
-<!-- rule-block:7654a5b3260ef03e -->
+<a id="rule-8fa61eb4b2b41845"></a>
+<!-- rule-block:8fa61eb4b2b41845 -->
 ---
 name: feedback_workflow_scope_deadlock_switch_account
 description: workflowスコープ不足で詰んだら、アカウント復旧より「workflowスコープを既に持つ別アカウントに置き換える」方が速い。登録メールは公開リポのコミットauthorから特定できる
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b3103252-c6b4-46bd-9e9d-20f109390887
@@ -73996,12 +73996,12 @@ auto mode classifier の `Auto-Mode Bypass` 拒否と推測している）。
 
 ## 出典: 014/.claude/shared-memory/feedback_wsl_resolv_conf_missing_breaks_codex.md
 
-<a id="rule-6760f781db6f4337"></a>
-<!-- rule-block:6760f781db6f4337 -->
+<a id="rule-5faa17955baa9f5c"></a>
+<!-- rule-block:5faa17955baa9f5c -->
 ---
 name: wsl-resolv-conf-missing-breaks-codex
 description: Codex(WSL Ubuntu)が「failed to lookup address information」「Reconnecting 5/5」で落ちたら WSL の /etc/resolv.conf が /mnt/wsl/resolv.conf への死んだシンボリックリンクになっている。root で実ファイル(nameserver 172.27.0.1 + 1.1.1.1)を書けば復旧
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 35f2b631-ddf4-4f1c-a3ff-036c13acada8
@@ -74031,12 +74031,12 @@ Codex 委譲が `failed to lookup address information: Try again` → `ERROR: Re
 
 ## 出典: 014/.claude/shared-memory/feedback_zepp_basepage_simulator.md
 
-<a id="rule-6bdda895a207f9eb"></a>
-<!-- rule-block:6bdda895a207f9eb -->
+<a id="rule-67058477476711f0"></a>
+<!-- rule-block:67058477476711f0 -->
 ---
 name: feedback-zepp-basepage-simulator
 description: "Zepp OS Simulator では @zeppos/zml の BasePage を使うとシミュレータ起動失敗。素の Page({...}) で実装する"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 853094d4-3ffc-4a66-b1f2-90bb9c1f190f
@@ -74076,12 +74076,12 @@ at handle (page/home/index.page.js:65)         ← mixin handler iteration
 
 ## 出典: 014/.claude/shared-memory/feedback_zepp_os_module_alias.md
 
-<a id="rule-994e3944ae8b132d"></a>
-<!-- rule-block:994e3944ae8b132d -->
+<a id="rule-20ffab9fd1063dd0"></a>
+<!-- rule-block:20ffab9fd1063dd0 -->
 ---
 name: feedback-zepp-os-module-alias
 description: Zepp OS の Zeus CLI をローカル install するときは _moduleAliases を project package.json に書く
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 853094d4-3ffc-4a66-b1f2-90bb9c1f190f
@@ -74130,12 +74130,12 @@ Zepp OS の `@zeppos/zeus-cli` をプロジェクトローカル install (`npm i
 
 ## 出典: 014/.claude/shared-memory/feedback_zero_cost_may_mean_unmeasured.md
 
-<a id="rule-3c28758ba2116ae7"></a>
-<!-- rule-block:3c28758ba2116ae7 -->
+<a id="rule-c49a349e5215e278"></a>
+<!-- rule-block:c49a349e5215e278 -->
 ---
 name: feedback-zero-cost-may-mean-unmeasured
 description: コスト台帳の「0円/低額」は支出ゼロではなく未計測のことがある。計測経路を確認せずコスト判断を出さない
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: bce3f078-d514-4cc3-95b9-c575b5975325
@@ -74240,12 +74240,12 @@ Google Tasks の URL 由来の表現で、**`gtasks get` が照合する API の
 
 ## 出典: 014/.claude/shared-memory/platform_bash_tool_empty_path_fallback_powershell.md
 
-<a id="rule-25d1b3e78e763c77"></a>
-<!-- rule-block:25d1b3e78e763c77 -->
+<a id="rule-baf94aa57c5d8698"></a>
+<!-- rule-block:baf94aa57c5d8698 -->
 ---
 name: platform-bash-tool-empty-path-fallback-powershell
 description: Bash tool が PATH 空で全コマンド exit 127 になるセッションがある。1回で見切って PowerShell tool へ切り替える
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: b95363c0-d5ad-416e-9c54-5afd2c2ef4bf
@@ -74271,12 +74271,12 @@ auto mode の指示は「作業は極力 Bash tool で」だが、このPCでは
 
 ## 出典: 014/.claude/shared-memory/platform_cmd_utf8_japanese_echo_breaks.md
 
-<a id="rule-7994571a72edc815"></a>
-<!-- rule-block:7994571a72edc815 -->
+<a id="rule-0969217a624cd56b"></a>
+<!-- rule-block:0969217a624cd56b -->
 ---
 name: platform-cmd-utf8-japanese-echo-breaks
 description: デスクトップ手渡し用 .cmd に日本語を直接書くと cmd.exe の UTF-8 パースで行が壊れる。ASCII の .cmd から BOM付きUTF-8 の .ps1 を呼ぶ2層にする
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 3b0d73a4-dc0d-4c31-a10c-9cdf418243fe
@@ -74355,12 +74355,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/platform_fleet_mail_send_pitfalls.md
 
-<a id="rule-e0d5bcd24e289ccb"></a>
-<!-- rule-block:e0d5bcd24e289ccb -->
+<a id="rule-67b9eb7189ce87ac"></a>
+<!-- rule-block:67b9eb7189ce87ac -->
 ---
 name: platform_fleet_mail_send_pitfalls
 description: fleet-mail 送信の2つの罠 — Git Bash が「/」始まりの引数を C:/Program Files/Git/ に変換する、GAS exec への POST が timeout/404 を一時的に返す(GET 200 なら再送1回で通る)
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d8e8fd68-795e-45db-8e3d-20500ad15c29
@@ -74424,12 +74424,12 @@ gemini -m gemini-3.1-pro-preview --approval-mode yolo < prompt.md > out.md 2> er
 
 ## 出典: 014/.claude/shared-memory/platform_orphan_wsh_dialog_from_temp_vbs.md
 
-<a id="rule-aa52c7cfff752a2b"></a>
-<!-- rule-block:aa52c7cfff752a2b -->
+<a id="rule-b50e6934cb937b19"></a>
+<!-- rule-block:b50e6934cb937b19 -->
 ---
 name: platform-orphan-wsh-dialog-from-temp-vbs
 description: 身に覚えのない「スクリプト ファイルが見つかりません」ダイアログは過去セッションの Temp テスト VBS の残骸。発生源の特定手順つき
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: c1f11efe-c704-4a16-835b-69b01839055d
@@ -74475,12 +74475,12 @@ Application イベントログにも WSH プロバイダの記録は出ない（
 
 ## 出典: 014/.claude/shared-memory/platform_pnpm_symlinks_msys_paths_break_windows_node.md
 
-<a id="rule-a295b4259244cac3"></a>
-<!-- rule-block:a295b4259244cac3 -->
+<a id="rule-00d40dd610dc937c"></a>
+<!-- rule-block:00d40dd610dc937c -->
 ---
 name: platform_pnpm_symlinks_msys_paths_break_windows_node
 description: "pnpm の node_modules symlink が MSYS 形式 /c/Users/... を指していて Windows の node から解決できず MODULE_NOT_FOUND になる。症状・診断・復旧手順。"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 12102b1d-7f2c-45e4-8e11-211f18c0e3a7
@@ -74601,12 +74601,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/platform_wsl_cd_msys_path_conversion.md
 
-<a id="rule-9893434f5dd94c2d"></a>
-<!-- rule-block:9893434f5dd94c2d -->
+<a id="rule-603d58be1229fb73"></a>
+<!-- rule-block:603d58be1229fb73 -->
 ---
 name: platform-wsl-cd-msys-path-conversion
 description: "Git Bash から `wsl --cd /mnt/c/...` を呼ぶと MSYS が /mnt/c を Windows パスに書き換え WSL が ERROR_PATH_NOT_FOUND (exit 127) になる。MSYS_NO_PATHCONV=1 か Windows パスを渡す"
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: d3eaac17-92a9-4945-99ff-2d5fe4ead884
@@ -74671,12 +74671,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_codex_do_quota_detection_false_positive.md
 
-<a id="rule-7d4a41f85c5a79b8"></a>
-<!-- rule-block:7d4a41f85c5a79b8 -->
+<a id="rule-83efd160fa9b8c68"></a>
+<!-- rule-block:83efd160fa9b8c68 -->
 ---
 name: verify-codex-do-quota-detection-false-positive
 description: codex-do の usage limit 検出は生成中のコード文字列に誤反応してCodexを中断しgeminiへ落とす
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: 6f0deacb-74d5-49e7-a046-9b264443fe7d
@@ -74768,12 +74768,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_distribution_source_is_origin_main_not_worktree.md
 
-<a id="rule-cdd67b91db468e11"></a>
-<!-- rule-block:cdd67b91db468e11 -->
+<a id="rule-ee0968ab45a64e15"></a>
+<!-- rule-block:ee0968ab45a64e15 -->
 ---
 name: verify-distribution-source-is-origin-main-not-worktree
 description: 配布物（ONBOARDING.md 等）にルールが載っているかを判定するとき、作業ツリーや feature ブランチのファイルを見て「無い」と結論してはいけない。正本は origin/main。dirty worktree を見て「配布ギャップあり」と誤判定した実害（2026-09-17 run11→run15 で訂正）
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: ef35ead5-f8f9-47fb-aeb2-3a4c3d8b6e3f
@@ -74911,12 +74911,12 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_git_dir_existence_vs_validity.md
 
-<a id="rule-9d22b89795cdea7b"></a>
-<!-- rule-block:9d22b89795cdea7b -->
+<a id="rule-bd444fe2dbdf1193"></a>
+<!-- rule-block:bd444fe2dbdf1193 -->
 ---
 name: verify-git-dir-existence-vs-validity
 description: 「リポジトリ内か」を .git の存在で判定すると、HEAD を持たない空殻 .git を誤って repo とみなす。Windows の existsSync が true でも WSL の git は not a git repository を返し、codex が exit 1 / 出力ゼロで即死する
-metadata: 
+metadata:
   node_type: memory
   type: feedback
   originSessionId: f4c1b45b-46aa-4b16-9da5-5ac188e18351
@@ -75008,3 +75008,191 @@ Drive MCP の `read_file_content` は**大きなスプレッドシートで一�
 <!-- rule-block:23dc1d4d357d402a -->
 関連: [[project-craftfix-offset-ledger]] [[gas-gmail-attachment-via-dwd]]
 <!-- end-rule-block -->
+
+
+## 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md
+
+参照: [共通項目 a02a92a18b416f05](#rule-a02a92a18b416f05)
+
+参照: [共通項目 ee27ae7cbdfa3e11](#rule-ee27ae7cbdfa3e11)
+
+参照: [共通項目 d2646c36a318b6bd](#rule-d2646c36a318b6bd)
+
+参照: [共通項目 55f09d84f575c002](#rule-55f09d84f575c002)
+
+参照: [共通項目 8d1ed81115cd8b07](#rule-8d1ed81115cd8b07)
+
+参照: [共通項目 ad809f34415c164f](#rule-ad809f34415c164f)
+
+参照: [共通項目 888b9104634fa8a1](#rule-888b9104634fa8a1)
+
+参照: [共通項目 070dcc5400c512fe](#rule-070dcc5400c512fe)
+
+参照: [共通項目 fa3731e8c06429ac](#rule-fa3731e8c06429ac)
+
+参照: [共通項目 16cae17edef8d3b2](#rule-16cae17edef8d3b2)
+
+参照: [共通項目 b5692fbcc8f5511a](#rule-b5692fbcc8f5511a)
+
+参照: [共通項目 ac7e1cbf60b710df](#rule-ac7e1cbf60b710df)
+
+参照: [共通項目 c9f04864d5b875ea](#rule-c9f04864d5b875ea)
+
+参照: [共通項目 252f72df945ad7bf](#rule-252f72df945ad7bf)
+
+参照: [共通項目 07741b143bf96b21](#rule-07741b143bf96b21)
+
+参照: [共通項目 28c21c499064a2ea](#rule-28c21c499064a2ea)
+
+参照: [共通項目 b3ad2b9f62653cd2](#rule-b3ad2b9f62653cd2)
+
+参照: [共通項目 d59c4042e46edf5f](#rule-d59c4042e46edf5f)
+
+参照: [共通項目 7c8d17e6e0ea9a02](#rule-7c8d17e6e0ea9a02)
+
+<a id="rule-dba38e8a0c0ce85d"></a>
+<!-- rule-block:dba38e8a0c0ce85d -->
+In Cowork and in chats, the built-in browser cannot open `file://` URLs or `localhost` servers that Claude starts itself, so Claude shows the person HTML it generated as an artifact instead.
+<!-- end-rule-block -->
+
+参照: [共通項目 54b726bd70b95f9f](#rule-54b726bd70b95f9f)
+
+参照: [共通項目 f5d9973acc17972e](#rule-f5d9973acc17972e)
+
+
+## 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md
+
+<a id="rule-9384b266ccece96a"></a>
+<!-- rule-block:9384b266ccece96a -->
+---
+name: chrome-browser
+description: "Read this skill before the first step that uses Claude in Chrome, the browser extension whose tools are named mcp__claude-in-chrome__* (also called Chrome, the browser extension, or the external browser) and which acts in the person's real Chrome with their own sign-ins; before those tools are turned on there may be a single enable__mcp__claude-in-chrome tool instead. It covers loading the tools in one ToolSearch call, listing the tabs Claude can use and working in a new tab, site permissions, GIF recordings, console logs, dialogs to avoid, and when to stop and ask. It is not for the built-in browser (mcp__Claude_Browser__* or mcp__remote-devices__Claude_Browser__* tools), which has its own skill, and it does not decide which browser to use."
+compatibility: "Claude Code, Cowork (desktop and remote), and claude.ai sessions upgraded to Cowork Remote, when the Claude in Chrome extension is connected"
+license: Proprietary. LICENSE.txt has complete terms
+---
+<!-- end-rule-block -->
+
+参照: [共通項目 2100e22ab7afb190](#rule-2100e22ab7afb190)
+
+参照: [共通項目 2dc7eb20abc6f4b6](#rule-2dc7eb20abc6f4b6)
+
+参照: [共通項目 82263b4c3bcfba2b](#rule-82263b4c3bcfba2b)
+
+参照: [共通項目 f203c825d3f19d0f](#rule-f203c825d3f19d0f)
+
+参照: [共通項目 9eccd03c0b15cc18](#rule-9eccd03c0b15cc18)
+
+参照: [共通項目 0856b04a05481b3d](#rule-0856b04a05481b3d)
+
+参照: [共通項目 9d9fa40983540b9c](#rule-9d9fa40983540b9c)
+
+参照: [共通項目 7f1238f67adaaa5b](#rule-7f1238f67adaaa5b)
+
+<a id="rule-b9cec11ef9839980"></a>
+<!-- rule-block:b9cec11ef9839980 -->
+At the start of each browser session Claude calls `mcp__claude-in-chrome__tabs_context_mcp` first, to see which tabs it can use, not every tab the person has open. Then:
+<!-- end-rule-block -->
+
+参照: [共通項目 e8978a693d795e0a](#rule-e8978a693d795e0a)
+
+参照: [共通項目 653ce3f2618f057b](#rule-653ce3f2618f057b)
+
+参照: [共通項目 a0e60862e448f370](#rule-a0e60862e448f370)
+
+参照: [共通項目 a010c0e9e9a14314](#rule-a010c0e9e9a14314)
+
+参照: [共通項目 bac36a52eca23cde](#rule-bac36a52eca23cde)
+
+参照: [共通項目 3f39749536435dec](#rule-3f39749536435dec)
+
+参照: [共通項目 b01b088d260d66ff](#rule-b01b088d260d66ff)
+
+参照: [共通項目 f2bac342a08d9592](#rule-f2bac342a08d9592)
+
+参照: [共通項目 93240c64294983bc](#rule-93240c64294983bc)
+
+参照: [共通項目 3ae56cfb04aadede](#rule-3ae56cfb04aadede)
+
+参照: [共通項目 96116b004dd578e3](#rule-96116b004dd578e3)
+
+参照: [共通項目 2df5b863762908b7](#rule-2df5b863762908b7)
+
+参照: [共通項目 266d097abf7e9104](#rule-266d097abf7e9104)
+
+参照: [共通項目 995298312637a747](#rule-995298312637a747)
+
+参照: [共通項目 2baded43080df0e8](#rule-2baded43080df0e8)
+
+
+## 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md
+
+参照: [共通項目 be27084fb753c78d](#rule-be27084fb753c78d)
+
+参照: [共通項目 1c8778e795ee1285](#rule-1c8778e795ee1285)
+
+参照: [共通項目 a8cd5089ee7bc3ed](#rule-a8cd5089ee7bc3ed)
+
+参照: [共通項目 056b41758dde84ae](#rule-056b41758dde84ae)
+
+参照: [共通項目 faf4827bb79db95d](#rule-faf4827bb79db95d)
+
+参照: [共通項目 7c7e9dd9719cc67f](#rule-7c7e9dd9719cc67f)
+
+参照: [共通項目 1f59626a0df2e03c](#rule-1f59626a0df2e03c)
+
+<a id="rule-8e6dde2bc150d24c"></a>
+<!-- rule-block:8e6dde2bc150d24c -->
+Computer-use actions (clicks, typing, clipboard writes) happen on the person's real computer, which may be a different system from wherever Claude's own shell and files are, when it has them. Files Claude creates on its side may not exist on the person's machine. If Claude puts a command or file path in the person's clipboard, or types into one of their apps, the path must exist on their computer, not a path on Claude's side that they can't reach.
+<!-- end-rule-block -->
+
+参照: [共通項目 cfed5c4368784a6d](#rule-cfed5c4368784a6d)
+
+参照: [共通項目 d25b581c52666a9b](#rule-d25b581c52666a9b)
+
+参照: [共通項目 f002ad9bd9a00a69](#rule-f002ad9bd9a00a69)
+
+参照: [共通項目 df07caf7b01245f2](#rule-df07caf7b01245f2)
+
+参照: [共通項目 a0d16f4b7141f5dd](#rule-a0d16f4b7141f5dd)
+
+参照: [共通項目 4865bd01990799a8](#rule-4865bd01990799a8)
+
+参照: [共通項目 c2c76402d873f0c2](#rule-c2c76402d873f0c2)
+
+参照: [共通項目 0291292d0b3e4f94](#rule-0291292d0b3e4f94)
+
+参照: [共通項目 5d372bb69e9ac90b](#rule-5d372bb69e9ac90b)
+
+参照: [共通項目 7cea8ec7ac45abe0](#rule-7cea8ec7ac45abe0)
+
+参照: [共通項目 8f3e3620d159541d](#rule-8f3e3620d159541d)
+
+参照: [共通項目 165dc41c74ce85dd](#rule-165dc41c74ce85dd)
+
+参照: [共通項目 0e9127c70423122d](#rule-0e9127c70423122d)
+
+参照: [共通項目 ac7e1cbf60b710df](#rule-ac7e1cbf60b710df)
+
+参照: [共通項目 c2ac3b21df953f31](#rule-c2ac3b21df953f31)
+
+参照: [共通項目 ee7f047dd6e3b825](#rule-ee7f047dd6e3b825)
+
+参照: [共通項目 f37379cbbc63b19c](#rule-f37379cbbc63b19c)
+
+参照: [共通項目 803136130abe3400](#rule-803136130abe3400)
+
+参照: [共通項目 0d2dc8c3789c356d](#rule-0d2dc8c3789c356d)
+
+参照: [共通項目 72a2002d55ffcf10](#rule-72a2002d55ffcf10)
+
+参照: [共通項目 2204c6a2e876db39](#rule-2204c6a2e876db39)
+
+参照: [共通項目 8d7c5f1ee1ffb2e0](#rule-8d7c5f1ee1ffb2e0)
+
+参照: [共通項目 e0eb41b53745668b](#rule-e0eb41b53745668b)
+
+参照: [共通項目 670389be050ef907](#rule-670389be050ef907)
+
+参照: [共通項目 1fc51d70415dc9e3](#rule-1fc51d70415dc9e3)
+
+参照: [共通項目 821a17d76e6f8398](#rule-821a17d76e6f8398)

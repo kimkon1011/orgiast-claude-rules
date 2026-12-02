@@ -7169,6 +7169,27 @@
       "archive": "archive/rules-sources-20261203/014/.claude/shared-memory/verify_large_google_sheets_read_truncates.md",
       "sha256": "98973edacd19897ac431092c01d4ba02e81b043e731b9602e6160ba1f3c7dde8",
       "bytes": 3819
+    },
+    {
+      "origin": "014-updated",
+      "relative": ".claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md",
+      "archive": "archive/rules-sources-20261203/014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md",
+      "sha256": "f5a0cedc49ef7391394f8978e1260f7b4125ed807ef7aafe2ee9d9698dc75f06",
+      "bytes": 6987
+    },
+    {
+      "origin": "014-updated",
+      "relative": ".claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md",
+      "archive": "archive/rules-sources-20261203/014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md",
+      "sha256": "80e7d356b19fa3506fdc96b4f84a90bc2ac10772f6e48d38430c25496c1b3687",
+      "bytes": 5865
+    },
+    {
+      "origin": "014-updated",
+      "relative": ".claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md",
+      "archive": "archive/rules-sources-20261203/014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md",
+      "sha256": "6cc75f4cf0cd8e273f28dd930a7acb69b85c786e4e98ae342e03d3a3d96edfdb",
+      "bytes": 12969
     }
   ]
 }

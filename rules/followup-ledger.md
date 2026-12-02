@@ -33,6 +33,15 @@
 
 再発事例: 2026-11-24 承認の Instagram 自動投稿が 015 のトークン無しで投稿0のまま、誰も報告しなかった。
 
+## 「AがわかったらBをする」は決めた時点で条件と次の手を台帳に登録する（2026-11-30）
+
+「Aが決まったら／返事が来たら／入金されたらBをする」と決めたら、その場で `node tools/followup-ledger.mjs add --id <ID> --task <B> --after "<Aの条件>" --then "<Bの次の手>" --detect <判定方法> --due <期限> [--depends-on <依存行ID>] [--mode auto|manual]` で条件と次の手を1行にして登録する。会話や STATUS に「待つ」と書くだけにしない。
+- 条件が成立したら `check` が検知してすぐ kim-inbox に起動指示を積み、起動した担当が実行して金さんに報告する。検知方法が人の確認になる場合は `cond-confirm --id <ID> --evidence <実物>` で成立を記録する。曖昧な条件は登録せず exit 2 で止まる。
+- 依存する行の片方を閉じるとき、もう片方の次の手が未起動なら `complete` は止まり、内容を確認して `--ack-dependent` を付けたときだけ閉じられる。セッション終了時は `close-session.mjs` が `wait-check` で待ち事項に条件つき行が無い STATUS を警告し（exit 3）、確認済みなら `--ack-dependent` で進む。
+- 手動確認: `node tools/followup-ledger.mjs wait-check --recent-hours 24`（`--status <STATUS/フォルダ>` で指定、`--strict` で警告時 exit 4）。
+
+再発事例: 2026-11-28 内藤さん件。「Aが決まったらBをする」を台帳に登録せず、片方をクローズして次の手が落ちた。
+
 ## 途中で止まった作業は終了時に台帳へ入れる（2026-11-28 GB-229）
 
 中断・金さん待ち・残件あり・インシデント・exit 非0・上限停止で終えた作業は、終わらせた時点で必ず `node tools/ledger-open-item.mjs open --id <ID> --task <残件> --owner-pc <PC> [--kim-wait] [--due "YYYY-MM-DD HH:MM"] [--evidence-path <STATUS/REPORT>]` で台帳に入れる（冪等。同じ id は更新）。channel=manual で登録し、催促メッセージは送らない。期限が無ければ、金さん待ちは翌営業日09:00 JST、それ以外は翌日09:00 JST。claude -p の wrapper は `templates/run-cc-ledger-snippet.ps1` を終了処理に入れる。入れ忘れても 008 の `followup-ledger check`（hub PC のみ）が gb-reports の STATUS/REPORT/EXIT と巡回 STATUS-<PC>.md を `node tools/ledger-open-item.mjs scan` で走査し、同じ作業の行が無い未完了を登録する。他PCの gb-reports は 008 から読めないため、各PCの終了時登録が必須。詳細は portable-knowhow/20_止まった作業を台帳に入れる.md。

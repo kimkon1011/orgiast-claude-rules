@@ -155,8 +155,8 @@ function acquireInboxLock(home, key, waitMs = 60_000) {
   for (;;) {
     try { fd = fs.openSync(lock, 'wx', 0o600); fs.writeFileSync(fd, String(process.pid)); break; }
     catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      if (tryReclaimLock(lock)) continue;
+      if (error.code !== 'EEXIST' && !['EPERM', 'EBUSY'].includes(error.code)) throw error;
+      if (error.code === 'EEXIST' && tryReclaimLock(lock)) continue;
       const remaining = deadline - performance.now();
       if (remaining <= 0) break;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(delay, remaining));

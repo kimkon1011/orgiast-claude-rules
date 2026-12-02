@@ -768,6 +768,21 @@ export function backendSpecificTimeoutSecs(backendName, env = process.env, { kin
     if (Number.isFinite(raw) && raw > 0) return raw;
     return kind === 'implement' ? 180 : 200;
   }
+  // 2026-11-29: delegation-health 実測 4件/3229秒の廃棄に基づき、既定 900 秒(全体枠)から
+  // 200 秒に引き下げ。gemini-cli/deepseek と同じ 200 秒上限に統一。
+  if (backendName === 'cheap-code:glm') {
+    const raw = Number(env.CODEX_DO_GLM_TIMEOUT_SECS);
+    if (Number.isFinite(raw) && raw > 0) return raw;
+    return kind === 'implement' ? 180 : 200;
+  }
+  // 2026-11-28 実測: openrouter-code の成功4件は35〜124秒だった一方、固有上限が無く
+  // 既定900秒を継承した transport timeout 1件が900秒を廃棄した。実装・検証専用の
+  // backend なので180秒で打ち切る。未設定 backend の既定900秒は変更しない。
+  if (backendName === 'openrouter-code') {
+    const raw = Number(env.CODEX_DO_OPENROUTER_CODE_TIMEOUT_SECS);
+    if (Number.isFinite(raw) && raw > 0) return raw;
+    return 180;
+  }
   if (backendName === 'cursor-agent') {
     const raw = Number(env.CODEX_DO_CURSOR_TIMEOUT_SECS);
     if (Number.isFinite(raw) && raw > 0) return raw;
@@ -2184,7 +2199,9 @@ async function tryCheapFirstFallback() {
   const resolvedBackends = resolveFallbackBackends(home, { taskKind, cwd });
   const cooling = coolingBackendNames(home);
   const history = readFallbackBackendHistory(home);
-  const backends = deprioritizeUnreliableBackends(deprioritizeRecentFailures(skipCoolingBackends(resolvedBackends, cooling, { keepNames: ['cursor-agent'] }), history), history);
+  // 2026-11-29: cheap-first は「安いAIを先に試す」最適化であって必須ではない。
+  // 冷却中の backend が1件も使えなければ諦めて Codex に回す（keepAtLeastOne=false）。
+  const backends = deprioritizeUnreliableBackends(deprioritizeRecentFailures(skipCoolingBackends(resolvedBackends, cooling, { keepNames: ['cursor-agent'], keepAtLeastOne: false }), history), history);
   if (backends.length === 0) return { succeeded: false, result: null, chainResult: [], lastBackend: null };
   const chainResult = [];
   let lastBackend = null, lastResult = null, cheapSucceeded = false;
@@ -2522,7 +2539,11 @@ if (!cheapFirst && preferCursorDefault) {
 }
 if (cheapFirst) {
   const cheapResult = await tryCheapFirstFallback();
-  cheapFirstFallbackDone = true;
+  // 2026-11-30(018 実害): 候補が1件も無い（全部が冷却スキップ）場合は「cheap-first 実行済み」にしない。
+  // true のままだと keepAtLeastOne=true と生存 probe を備えた通常のフォールバック経路へ到達できず、
+  // Codex も冷却中だと1件も実装しないまま exit 3 で終わる。
+  const cheapFirstRanAnyBackend = (cheapResult?.chainResult?.length || 0) > 0;
+  cheapFirstFallbackDone = cheapFirstRanAnyBackend;
   if (cheapResult?.succeeded) {
     const secs2 = (Date.now() - started) / 1000;
     result = cheapResult.result;
@@ -2537,7 +2558,9 @@ if (cheapFirst) {
     fallbackChain = cheapResult?.chainResult || [];
     fallbackBackend = cheapResult?.lastBackend || null;
     lastBackend = cheapResult?.lastBackend || null;
-    console.error('[codex-do] cheap-first: 代替 AI が全て失敗したため Codex を起動します');
+    console.error(cheapFirstRanAnyBackend
+      ? '[codex-do] cheap-first: 代替 AI が全て失敗したため Codex を起動します'
+      : '[codex-do] cheap-first: 冷却中で候補が0件のため、生存確認つきの通常フォールバック経路へ進みます');
   }
 }
 while (!(cheapFirstFallbackDone && executorName === 'fallback')) {

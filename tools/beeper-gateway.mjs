@@ -15,12 +15,21 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 import { getBeeperToken, getAccounts, beeperFetch, resolveBeeperTarget } from './beeper-api.mjs';
 
 export const DEFAULT_PORT = 23380;
 export const DEFAULT_ALLOWED_CIDRS = ['127.0.0.0/8', '192.168.0.0/24', '100.64.0.0/10'];
 const MAX_BODY_BYTES = 64 * 1024;
+const CODE_CHECK_INTERVAL_MS = 60_000;
+const SHUTDOWN_GRACE_MS = 10_000;
+const TOOLS_DIR = path.dirname(fileURLToPath(import.meta.url));
+export const DEFAULT_CODE_PATHS = [
+  fileURLToPath(import.meta.url),
+  path.join(TOOLS_DIR, 'is-entry.mjs'),
+  path.join(TOOLS_DIR, 'beeper-api.mjs'),
+];
 
 export const ROUTES = [
   { method: 'POST', re: /^\/gateway\/attachment$/, kind: 'attachment' },
@@ -103,14 +112,54 @@ function appendLog(logPath, entry) {
   try { fs.mkdirSync(path.dirname(logPath), { recursive: true }); fs.appendFileSync(logPath, JSON.stringify(entry) + '\n', 'utf8'); } catch { /* ログ失敗で中継は止めない */ }
 }
 
+export function readCodeMtimes(codePaths = DEFAULT_CODE_PATHS, statSync = fs.statSync) {
+  return Object.fromEntries(codePaths.map(file => [path.basename(file), statSync(file).mtimeMs]));
+}
+
+export function startCodeChangeMonitor({
+  server,
+  codePaths = DEFAULT_CODE_PATHS,
+  initialMtimes = readCodeMtimes(codePaths),
+  statSync = fs.statSync,
+  setIntervalFn = setInterval,
+  clearIntervalFn = clearInterval,
+  setTimeoutFn = setTimeout,
+  exitFn = code => process.exit(code),
+  intervalMs = CODE_CHECK_INTERVAL_MS,
+  graceMs = SHUTDOWN_GRACE_MS,
+} = {}) {
+  if (!server) throw new Error('server missing');
+  let shuttingDown = false;
+  let interval;
+  const stop = () => {
+    if (interval !== undefined) clearIntervalFn(interval);
+  };
+  const check = () => {
+    if (shuttingDown) return false;
+    const changed = codePaths.some(file => statSync(file).mtimeMs !== initialMtimes[path.basename(file)]);
+    if (!changed) return false;
+    shuttingDown = true;
+    stop();
+    const forced = setTimeoutFn(() => exitFn(0), graceMs);
+    forced?.unref?.();
+    server.close(() => exitFn(0));
+    return true;
+  };
+  interval = setIntervalFn(check, intervalMs);
+  interval?.unref?.();
+  return { check, stop, initialMtimes };
+}
+
 /**
  * @param {{ gatewayToken: string, upstreamBase?: string, getUpstreamToken?: () => string|null,
- *   allowedCidrs?: string[], logPath: string, readOnly?: boolean, fetchImpl?: typeof fetch }} opts
+ *   allowedCidrs?: string[], logPath: string, readOnly?: boolean, fetchImpl?: typeof fetch,
+ *   startedAt?: string, codeMtimes?: Record<string, number> }} opts
  */
 export function createGatewayServer(opts) {
   const {
     gatewayToken, upstreamBase = 'http://127.0.0.1:23373', getUpstreamToken = () => getBeeperToken(),
     allowedCidrs = DEFAULT_ALLOWED_CIDRS, logPath, readOnly = false, fetchImpl = globalThis.fetch,
+    startedAt = new Date().toISOString(), codeMtimes = readCodeMtimes(),
   } = opts;
   if (!gatewayToken) throw new Error('gateway token missing');
 
@@ -122,7 +171,9 @@ export function createGatewayServer(opts) {
 
     if (!ipAllowed(ip, allowedCidrs)) { log(403, { reason: 'ip' }); req.resume(); return send(403, { message: 'forbidden: network' }); }
     if (!tokenMatches(req.headers.authorization, gatewayToken)) { log(401, { reason: 'token' }); req.resume(); return send(401, { message: 'unauthorized' }); }
-    if (url.pathname === '/gateway/health' && req.method === 'GET') { log(200); return send(200, { ok: true, readOnly }); }
+    if (url.pathname === '/gateway/health' && req.method === 'GET') {
+      log(200); return send(200, { ok: true, readOnly, startedAt, codeMtimes });
+    }
 
     const route = matchRoute(req.method, url.pathname);
     if (!route) { log(404, { reason: 'route' }); req.resume(); return send(404, { message: 'route not allowed by gateway' }); }
@@ -220,11 +271,14 @@ async function main(argv = process.argv.slice(2)) {
     const host = arg('--host') || process.env.BEEPER_GATEWAY_HOST || '0.0.0.0';
     const cidrs = process.env.BEEPER_GATEWAY_CIDRS ? process.env.BEEPER_GATEWAY_CIDRS.split(',') : DEFAULT_ALLOWED_CIDRS;
     const logPath = path.join(home, '.claude', 'logs', 'beeper-gateway.jsonl');
-    const server = createGatewayServer({ gatewayToken, allowedCidrs: cidrs, logPath, readOnly: process.env.BEEPER_GATEWAY_READONLY === '1' });
+    const startedAt = new Date().toISOString();
+    const codeMtimes = readCodeMtimes();
+    const server = createGatewayServer({ gatewayToken, allowedCidrs: cidrs, logPath, readOnly: process.env.BEEPER_GATEWAY_READONLY === '1', startedAt, codeMtimes });
     await new Promise((resolve) => {
       server.on('error', (e) => { if (e.code === 'EADDRINUSE') { console.log('既に起動中です'); process.exit(0); } console.error(e.message); process.exit(1); });
       server.listen(port, host, resolve);
     });
+    startCodeChangeMonitor({ server, initialMtimes: codeMtimes });
     console.log(`Beeper 中継を起動しました: ${host}:${port}（許可: ${cidrs.join(', ')}）`);
     return new Promise(() => {});
   }

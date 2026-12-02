@@ -290,6 +290,26 @@ test('seat-guardだけの停止でも既存の他PC移管を通る', async t => 
   assert.equal(handoffs, 1); assert.equal(result.rows[0].skip, '移管済み');
 });
 
+test('directiveSender の失敗はその移管だけ失敗にし残りを処理して最後に1回だけ通知する', async t => {
+  const home = homeFor(t), now = Date.now(), notices = []; let sends = 0;
+  const result = await run(options(['--hourly'], {}), { home, now: () => now,
+    detect: async () => ['handoff-1', 'handoff-2'].map(sessionId => ({ sessionId, displayTitle: sessionId, file: 'fake', cwd: home, lastAssistantText: '未完了' })),
+    stat: async () => ({ mtimeMs: now - 86400000 }), hourlyResumePolicy: policy, fetchClaudePlanUsage: usage,
+    evaluateGuard: async () => ({ blocked: true, reason: 'manual-pause' }),
+    classifyHourly: async () => ({ action: 'resume', nextStep: '続行', reason: '未完了' }),
+    directiveSender: () => { if (++sends === 1) throw new Error('GH006 protected branch'); return { id: 'd2' }; },
+    fleetRows: [{ label: '004-PC', hasBeacon: true, beaconAt: new Date(now).toISOString(), planFiveHourPct: 10, planSevenDayPct: 10 }],
+    execute: () => assert.fail('no local resume'), publishHeartbeat: async () => ({}),
+    notify: async msg => { assert.equal(sends, 2); notices.push(msg); },
+  });
+  assert.equal(sends, 2);
+  assert.equal(result.rows.filter(r => r.skip === '移管失敗').length, 1);
+  assert.equal(result.rows.filter(r => r.skip === '移管済み').length, 1);
+  assert.equal(result.rows.find(r => r.skip === '移管失敗').error, 'GH006 protected branch');
+  assert.equal(notices.length, 1); assert.match(notices[0], /1件失敗/); assert.match(notices[0], /GH006 protected branch/);
+  assert.match(notices[0], /handoff-1/);
+});
+
 test('ハートビート: orphan専用ブランチへpush、main非変更、000へ他PCコピー、500行保持', t => {
   const root = homeFor(t), repo = path.join(root, 'remote.git'), seed = path.join(root, 'seed');
   const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();

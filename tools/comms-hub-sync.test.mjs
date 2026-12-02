@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { matchCase, exclusion, processPage, run, SOURCES, createDriveSink, parseArgs, publishedText, parseEntries, collectSource, render, parseCaseRows, writeLastRun, createPhaseTracker } from './comms-hub-sync.mjs';
+import { isKimOnly, matchCase, exclusion, processPage, run, SOURCES, createDriveSink, parseArgs, publishedText, parseEntries, collectSource, render, parseCaseRows, writeLastRun, createPhaseTracker } from './comms-hub-sync.mjs';
 
 // All tests must use a temp ORGIAST_HOME so no run() call writes to ~/.claude
 const testHome = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-test-home-'));
@@ -37,11 +37,52 @@ test('rules: explicit ID, ambiguity, names, thread/channel, unknown ID', () => {
   assert.equal(matchCase({source:'gmail-kim',threadId:'t'},cases,{threadCases:{'gmail-kim:t':'C1234'}}).id,'C1234');
   assert.equal(matchCase({channelId:'ch'},cases,{channelCases:{ch:'C1234'}}).id,'C1234');
 });
-test('exclusions override case match; uncertain personal content never published', () => {
-  for (const text of ['GitHub 通知','私用の案件','認証コード']) assert.ok(exclusion({...message,text},config,cases[0]));
+test('exclusions override case match; 私的語では除外しない（2026-11-30）', () => {
+  for (const text of ['GitHub 通知','認証コード']) assert.ok(exclusion({...message,text},config,cases[0]));
   assert.ok(exclusion({...message,listUnsubscribe:'unsubscribe'},config,cases[0]));
   assert.ok(exclusion({...message,subject:'こんにちは',text:'元気ですか'},config,null));
   assert.equal(exclusion({...message,subject:'見積依頼'},config,null),null);
+});
+
+test('privatePatterns は空・私的語は除外せず金さん専用ハブへ', async () => {
+  assert.deepEqual(config.privatePatterns, []);
+  assert.equal(config.kimOnlyPatterns.length, 16);
+  for (const word of ['給与', '家族', '個人的', '私用', '弁護士']) {
+    const m = { ...message, subject: 'こんにちは', text: word + 'の件' };
+    assert.equal(exclusion(m, config, null), null, word);
+    assert.equal(isKimOnly(m, config), true, word);
+  }
+  assert.equal(isKimOnly(message, config), false);
+  // 共有ハブへは出さず kim 専用にだけ入る
+  const calls = [];
+  const sink = { append: async (k) => { calls.push('shared:' + k); return null; }, appendKimOnly: async (d) => { calls.push('kim:' + d); }, remove: () => calls.push('removed') };
+  const state = { sources: { 'gmail-kim': {} }, cases: {}, removedMarkers: {} };
+  const priv = { ...message, id: 'p1', subject: 'x', text: '給与の相談' };
+  const biz = { ...message, id: 'b1', subject: '見積依頼', text: '業務連絡' };
+  const r = await processPage({ source: 'gmail-kim', page: { messages: [priv, biz], cursor: 'c' }, state, cases: [], config, sink, live: true });
+  assert.equal(r.accepted, 2); assert.equal(r.excluded, 0);
+  assert.equal(calls.filter(c => c.startsWith('kim:')).length, 1);
+  assert.ok(!calls.includes('removed'));
+  assert.equal(calls.filter(c => c.startsWith('shared:daily')).length, 1); // 業務の1件のみ共有
+});
+test('旧墓石は再取り込み時に外れ、purge は私的語で消さない', async () => {
+  const state = { sources: { 'gmail-kim': {} }, cases: {}, removedMarkers: {} };
+  const priv = { ...message, id: 'p2', subject: 'x', text: '給与の相談' };
+  const { messageKey } = await import('./comms-hub-sync.mjs');
+  state.removedMarkers[messageKey(priv)] = true;
+  const sink = { append: async () => null, appendKimOnly: async () => {}, remove: () => {} };
+  await processPage({ source: 'gmail-kim', page: { messages: [priv], cursor: 'c' }, state, cases: [], config, sink, live: true });
+  assert.equal(state.removedMarkers[messageKey(priv)], undefined);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-purge-'));
+  const st = { files: {}, documents: {}, removedMarkers: {}, sources: {} };
+  const sk = createDriveSink({ token: 't', state: st, save() {}, config, fetchImpl: async () => { throw new Error('no network'); }, storeDir: dir });
+  st.files['daily'] = null;
+  fs.mkdirSync(path.join(dir, 'daily'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'daily', '2026-11-01.md'), '[hub:' + 'a'.repeat(64) + ':2026-11-01T00:00:00.000Z]\n[x] 給与の相談\n');
+  st.documents['daily/2026-11-01'] = { name: '2026-11-01' };
+  await sk.purge();
+  assert.deepEqual(st.removedMarkers, {});
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 function mockDrive() {
   const files = new Map(); let seq=0, writes=0, failAfterUpload=false;
@@ -350,11 +391,12 @@ test('case sheet resolves real I/J/K headers and deduplicates repeated case IDs'
 test('init removes broad and unlisted access, downgrades readers, sends no notifications',async()=>{
  const permissions=[{id:'kim',type:'user',emailAddress:'kim@orgiast.jp',role:'writer'},{id:'domain',type:'domain',role:'reader'},{id:'public',type:'anyone',role:'reader'},{id:'other',type:'user',emailAddress:'other@example.test',role:'reader'},{id:'owner',type:'user',role:'owner'},{id:'existing',type:'user',emailAddress:config.readers[0],role:'writer'}];
  const calls=[];
- const sink=createDriveSink({token:'mock',state:{files:{root:'root',cases:'cases',daily:'daily',unassigned:'unassigned'}},save(){},fetchImpl:async(url,init)=>{calls.push({url,...init});return Response.json(init.method==='GET'?{permissions}:{id:'ok'});}});
+ const sink=createDriveSink({token:'mock',state:{files:{root:'root',cases:'cases',daily:'daily',unassigned:'unassigned','kim-only':'kimonly'}},save(){},fetchImpl:async(url,init)=>{calls.push({url,...init});return Response.json(init.method==='GET'?{permissions}:{id:'ok'});}});
  await sink.init(config.readers);
- assert.deepEqual(calls.filter(c=>c.method==='DELETE').map(c=>c.url.split('/').at(-1)),['domain','public','other']);
- assert.deepEqual(JSON.parse(calls.find(c=>c.method==='PATCH').body),{role:'reader'});
- const posts=calls.filter(c=>c.method==='POST');assert.equal(posts.length,2);
+ assert.deepEqual(calls.filter(c=>c.method==='DELETE'&&c.url.includes('/root/')).map(c=>c.url.split('/').at(-1)),['domain','public','other']);
+ assert.deepEqual(calls.filter(c=>c.method==='DELETE'&&c.url.includes('/kimonly/')).map(c=>c.url.split('/').at(-1)),['domain','public','other','existing']);
+ assert.deepEqual(JSON.parse(calls.find(c=>c.method==='PATCH'&&c.url.includes('/root/')).body),{role:'reader'});
+ const posts=calls.filter(c=>c.method==='POST'&&c.url.includes('/root/'));assert.equal(posts.length,2);
  for(const c of posts){assert.match(c.url,/sendNotificationEmail=false/);assert.equal(JSON.parse(c.body).role,'reader');assert.ok(config.readers.includes(JSON.parse(c.body).emailAddress));}
 });
 test('Drive soft-line export restored; malformed local data still refused',async t=>{
@@ -364,29 +406,29 @@ test('Drive soft-line export restored; malformed local data still refused',async
  assert.equal(parseEntries(api.files.get('old').text).length,2);
  assert.throws(()=>parseEntries('broken content'),/refusing/);
 });
-test('sensitive terms excluded even for matched cases',async()=>{
+test('私的語は除外せず、案件一致でも共有に出さず kim 専用だけへ',async()=>{
  for(const text of ['労働審判','弁護士','裁判','訴訟','書記官','給与','人事評価','健康診断']){
-  let writes=0;const state={sources:{'gmail-kim':{}},cases:{}};
-  const result=await processPage({source:'gmail-kim',page:{messages:[{...message,text}],cursor:{}},state,cases,config,live:true,sink:{append(){writes++;}}});
-  assert.equal(result.excluded,1);assert.equal(writes,0);
+  let writes=0,kim=0;const state={sources:{'gmail-kim':{}},cases:{}};
+  const result=await processPage({source:'gmail-kim',page:{messages:[{...message,text}],cursor:{}},state,cases,config,live:true,sink:{append(){writes++;},appendKimOnly(){kim++;}}});
+  assert.equal(result.excluded,0);assert.equal(result.accepted,1);assert.equal(writes,0);assert.equal(kim,1);
  }
 });
 test('policy changes purge all copies including truncated summary; failed upload retries',async t=>{
  const {api,state,storeDir,make}=fixture(t);let sink=make();const marker='c'.repeat(64);
  await sink.append('daily/2026-11-01','2026-11-01',marker,message.ts,'harmless summary');
- await sink.append('cases/261101ABC','261101ABC_case',marker,message.ts,'x'.repeat(900)+'労働審判');
+ await sink.append('cases/261101ABC','261101ABC_case',marker,message.ts,'x'.repeat(900)+'noreply');
  await sink.append('cases/261101ABC','261101ABC_case','d'.repeat(64),message.ts,'keep this');
  await sink.finish();
  sink=createDriveSink({token:'mock',state,storeDir,config,save(){},fetchImpl:api.fetchImpl});
  api.loseNext();await assert.rejects(sink.finish(),/response lost/);
  for(const key of ['daily/2026-11-01','cases/261101ABC'])assert.ok(!fs.readFileSync(path.join(storeDir,key+'.md'),'utf8').includes(marker));
  await sink.finish();assert.equal(api.files.get(state.files['daily/2026-11-01']).text,'\n');
- const text=api.files.get(state.files['cases/261101ABC']).text;assert.ok(!text.includes('労働審判'));assert.match(text,/keep this/);
+ const text=api.files.get(state.files['cases/261101ABC']).text;assert.ok(!text.includes('noreply'));assert.match(text,/keep this/);
 });
 
 test('purge discovers remote-only Docs and deletes sensitive entries without new messages',async t=>{
  const {api,state,storeDir}=fixture(t),marker='e'.repeat(64);
- api.files.set('remote',{name:'2026-11-01',mimeType:'application/vnd.google-apps.document',text:`[hub:${marker}:${message.ts}] [2026-11-01 11:00:00][tldv][] 労働審判\n\n`});
+ api.files.set('remote',{name:'2026-11-01',mimeType:'application/vnd.google-apps.document',text:`[hub:${marker}:${message.ts}] [2026-11-01 11:00:00][tldv][] noreply\n\n`});
  const fetchImpl=async(url,init={})=>{
   const u=new URL(url),q=u.searchParams.get('q');
   if(q?.includes("'daily' in parents")&&!q.includes('name='))return Response.json({files:[{id:'remote',name:'2026-11-01'}]});
@@ -795,7 +837,7 @@ test('line-chat: exclusion rules apply through processPage', async t => {
  const r1 = await processPage({ source: 'line-chat', page: { messages: [msg], cursor: {} }, state, cases, config, live: false, sink: {} });
  assert.equal(r1.accepted, 1);
  const r2 = await processPage({ source: 'line-chat', page: { messages: [{ ...msg, id: 'm2', text: '診療予約の件' }], cursor: {} }, state, cases, config, live: false, sink: {} });
- assert.equal(r2.excluded, 1);
+ assert.equal(r2.excluded, 0); assert.equal(r2.accepted, 1); // 私的語は除外しない（2026-11-30）
  const r3 = await processPage({ source: 'line-chat', page: { messages: [{ ...msg, id: 'm3', text: 'こんにちは' }], cursor: {} }, state, cases, config, live: false, sink: {} });
  assert.equal(r3.excluded, 1);
  const r4 = await processPage({ source: 'line-chat', page: { messages: [{ ...msg, id: 'm4', chat: '濱川様✖️オージャスト', text: '本日のご連絡' }], cursor: {} }, state, cases, config, live: false, sink: {} });
@@ -1385,4 +1427,131 @@ test('parseArgs: --backfill-media requires --since and --chat', () => {
       reportFile: 'out.md',
     },
   );
+});
+
+test('line-chat: 広い窓で制限時間に達しても、完了チャットの結果と再開位置を返し、次回は続きから完走する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const now = Date.now();
+  const home = makeTestHome(t);
+  const chatIds = ['!a', '!b', '!c'];
+  const calls = [];
+  const mkFetch = (abortAt) => {
+    const controller = new AbortController();
+    const f = async (url, init = {}) => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/messages')) {
+        const id = decodeURIComponent(u.split('/chats/')[1].split('/messages')[0]);
+        calls.push(id);
+        if (id === abortAt) { controller.abort(); throw new DOMException('aborted', 'AbortError'); }
+        return Response.json({ items: [{ id: `m-${id}`, senderName: 'A', text: `業務 ${id}`, timestamp: new Date(now - 1000).toISOString() }], hasMore: false });
+      }
+      if (u.includes('/v1/chats')) return Response.json({ items: chatIds.map(id => ({ id, accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務' + id, lastActivity: new Date(now).toISOString() })) });
+      return Response.json({});
+    };
+    return { f, signal: controller.signal };
+  };
+  const base = { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases };
+  const r1 = mkFetch('!c');
+  const page1 = await collectSource('line-chat', { ...base, fetchImpl: r1.f, signal: r1.signal });
+  assert.equal(page1.partial, true);
+  assert.match(page1.error, /timed out/);
+  assert.deepEqual(page1.messages.map(m => m.channelId), ['!a', '!b']);
+  assert.equal(page1.cursor.chatId, '!c');
+  assert.equal(page1.cursor.since, 0);
+  calls.length = 0;
+  const r2 = mkFetch('none');
+  const page2 = await collectSource('line-chat', { ...base, cursor: page1.cursor, fetchImpl: r2.f, signal: r2.signal });
+  assert.deepEqual(calls, ['!c']);
+  assert.deepEqual(page2.messages.map(m => m.channelId), ['!c']);
+  assert.equal(page2.partial, undefined);
+  assert.equal(page2.cursor.chatId, undefined);
+});
+
+test('line-chat: 1チャットも完了しないまま時間切れなら、接続失敗ではなく時間切れとして失敗する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const controller = new AbortController();
+  const fetchImpl = async url => {
+    const u = String(url);
+    if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+    if (u.includes('/messages')) { controller.abort(); throw new DOMException('aborted', 'AbortError'); }
+    return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date().toISOString() }] });
+  };
+  await assert.rejects(collectSource('line-chat', { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, fetchImpl, signal: controller.signal }), /timed out/);
+});
+
+test('line-chat: 通常の接続失敗（abort ではない）は従来どおり Beeper 利用不可', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const fetchImpl = async () => { throw new TypeError('fetch failed'); };
+  await assert.rejects(collectSource('line-chat', { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, fetchImpl, signal: new AbortController().signal }), /Beeper Desktop API unavailable/);
+});
+
+test('line-chat: 添付の取得中に制限時間へ達したら、部分結果と再開位置を返し、保存済みの添付は次回再取得しない', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const storeDir = path.join(home, '.claude', 'comms-hub', 'store');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
+  const now = Date.now();
+  const controller = new AbortController();
+  const downloads = [];
+  let abortOn = 'img2';
+  const ctx = () => ({
+    config, home, storeDir, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, signal: controller.signal,
+    downloadAttachment: async attachment => {
+      downloads.push(attachment.srcURL);
+      if (attachment.srcURL.endsWith(abortOn)) { controller.abort(); throw new Error('Beeper API server down or unreachable'); }
+      return png;
+    },
+    askImage: async () => ({ letter: '', description: '画像', usd: 0 }),
+    fetchImpl: async url => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/v1/chats') && !u.includes('/messages')) return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date(now).toISOString() }] });
+      if (u.includes('/messages')) return Response.json({ items: [
+        { id: 'img1', senderName: 'A', text: '', timestamp: new Date(now - 2000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/img1' }] },
+        { id: 'img2', senderName: 'A', text: '', timestamp: new Date(now - 1000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/img2' }] },
+      ] });
+      return Response.json({});
+    },
+  });
+  const page1 = await collectSource('line-chat', ctx());
+  assert.equal(page1.partial, true);
+  assert.match(page1.error, /timed out/);
+  assert.deepEqual(page1.messages.map(m => m.id), ['img1']);
+  assert.equal(page1.cursor.chatId, '!a');
+  assert.equal(page1.cursor.since, 0);
+});
+
+test('line-chat: 添付1件のダウンロード失敗（個別タイムアウト）で収集全体を止めず、取得待ちの行を残して続行する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const storeDir = path.join(home, '.claude', 'comms-hub', 'store');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
+  const now = Date.now();
+  const ctx = {
+    config, home, storeDir, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, signal: new AbortController().signal,
+    downloadAttachment: async attachment => {
+      if (attachment.srcURL.endsWith('bad')) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      return png;
+    },
+    askImage: async () => ({ letter: '', description: '画像', usd: 0 }),
+    fetchImpl: async url => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/v1/chats') && !u.includes('/messages')) return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date(now).toISOString() }] });
+      if (u.includes('/messages')) return Response.json({ items: [
+        { id: 'bad', senderName: 'A', text: '', timestamp: new Date(now - 2000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/bad' }] },
+        { id: 'ok', senderName: 'A', text: '', timestamp: new Date(now - 1000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/ok' }] },
+      ] });
+      return Response.json({});
+    },
+  };
+  const page = await collectSource('line-chat', ctx);
+  assert.equal(page.partial, undefined);
+  assert.deepEqual(page.messages.map(m => m.id), ['bad', 'ok']);
+  assert.match(page.messages[0].text, /取得待ち/);
+  assert.ok(!/保存先=/.test(page.messages[0].text));
+  assert.match(page.messages[1].text, /保存先=/);
 });

@@ -76,7 +76,8 @@ export function listScheduledTasks({ spawnImpl = spawnSync } = {}) {
     $last=if($i.LastRunTime){$i.LastRunTime.ToUniversalTime().ToString('o')}else{$null}
     $next=if($i.NextRunTime){$i.NextRunTime.ToUniversalTime().ToString('o')}else{$null}
     $cycles=@($t.Triggers | ForEach-Object { if ($_.Repetition.Interval) { [Xml.XmlConvert]::ToTimeSpan($_.Repetition.Interval).TotalMinutes } elseif ($_.DaysInterval) { $_.DaysInterval * 1440 } elseif ($_.WeeksInterval) { $_.WeeksInterval * 10080 } })
-    [pscustomobject]@{taskName=($t.TaskPath+$t.TaskName);status=$i.LastTaskResult;t=$last;nextRunTime=$next;neverRun=(!$i.LastRunTime -or $i.LastRunTime.Year -le 1999);running=($t.State -eq 'Running');state=[string]$t.State;cycleMinutes=($cycles|Measure-Object -Minimum).Minimum;location=('taskschd.msc: '+$t.TaskName)}
+    $windows=@($t.Triggers | ForEach-Object { if ($_.Repetition.Duration) { try{[Xml.XmlConvert]::ToTimeSpan($_.Repetition.Duration).TotalMinutes}catch{$null} } })
+    [pscustomobject]@{taskName=($t.TaskPath+$t.TaskName);status=$i.LastTaskResult;t=$last;nextRunTime=$next;neverRun=(!$i.LastRunTime -or $i.LastRunTime.Year -le 1999);running=($t.State -eq 'Running');state=[string]$t.State;cycleMinutes=($cycles|Measure-Object -Minimum).Minimum;windowMinutes=($windows|Measure-Object -Minimum).Minimum;location=('taskschd.msc: '+$t.TaskName)}
   })|ConvertTo-Json -Compress`, spawnImpl);
   return result ? (Array.isArray(result) ? result : [result]) : [];
 }

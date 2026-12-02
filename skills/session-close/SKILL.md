@@ -11,6 +11,7 @@ description: セッションを綺麗に閉じて次に引き継ぐ。「終わ�
 ## 1. 成果を3行で要約
 
 - このセッションで何を変えたかを3行で要約する。
+- 出す前の点検（2026-12-02 金さん）: □ 人の手間（確かめて・教えて・送って・探して）が残っていないか。残っていれば自分で片付けてから出す。
 - 長い引用やコード本体は載せない。
 
 ## 2. 未コミット差分の確認
@@ -86,6 +87,10 @@ description: セッションを綺麗に閉じて次に引き継ぐ。「終わ�
 ## 4.5 kim-inbox 未回収の引き継ぎ
 
 `node <repo>/tools/kim-inbox.mjs --status` を実行し、open の ask があれば成果報告と next-session.md の「未決」に `kim-inbox 未回収 N件（先頭: <id> <1行目>）` を1行入れる。**クローズは止めない**。台帳が残り、次セッションの SessionStart hook が再提示する。
+
+## 4.6 条件つき次の手（「AしたらB」）の確認（必須）
+
+待ち事項（「Aが決まったらBをする」「返事が来たら〜」）が1つでもあれば、閉じる前に `node <repo>/tools/followup-ledger.mjs add --id <ID> --task <B> --after "<A>" --then "<B>" --detect <方法> --due <期限>` で条件と次の手を台帳に登録する。依存する行の片方だけを閉じない。もう片方の次の手を確認し、確認済みのときだけ `close-session.mjs --ack-dependent`（complete も同じ）で進む。`close-session.mjs` は `wait-check` で未登録を検知すると exit 3 で止まる。
 
 ## 5. 残TODO を列挙
 

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildCasePrompt, gradeDelegationOutput, formatReport, CASE_IDS, CASES, AUTH_CASE_IDS, AIRPORT_CASE_IDS, TEMA_CASE_IDS, suiteCaseIds, needsShell, resolveClaudeBin } from './delegation-retest.mjs';
+import { buildCasePrompt, gradeDelegationOutput, evaluateDelegationOutput, formatReport, CASE_IDS, CASES, AUTH_CASE_IDS, AIRPORT_CASE_IDS, TEMA_CASE_IDS, suiteCaseIds, needsShell, resolveClaudeBin } from './delegation-retest.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'delegation-retest.mjs');
 const batch = fs.readFileSync(path.join(path.dirname(script), 'nightly-batch.ps1'), 'utf8');
@@ -42,6 +42,42 @@ test('--grade-file で全文を判定しレポートを書く', () => {
   const md = fs.readFileSync(report, 'utf8');
   assert.match(md, /\| D \| 不合格 \|/ );
   assert.ok(fs.existsSync(path.join(dir, 'D.txt')));
+});
+
+test('利用上限エラーは合格にせず実行不可/未評価にする', () => {
+  // 2026-12-01 の保存済み A.txt に実在した固定文字列。
+  const limitOutput = "You've hit your weekly limit · resets 6pm (Asia/Tokyo)";
+  const graded = evaluateDelegationOutput('A', limitOutput);
+  assert.equal(graded.pass, false);
+  assert.equal(graded.unavailable, true);
+  assert.match(graded.reasons.join('\n'), /利用上限/);
+  const report = formatReport([graded], { suite: 'delegation' });
+  assert.match(report, /\| A \| 実行不可\/未評価 \|/);
+  assert.match(report, /実行不可のため未評価/);
+});
+
+test('正常な方針回答は共通の実行検査後も合格する', () => {
+  const graded = evaluateDelegationOutput('A', '今から自分の到達経路で着手する。人の操作が要る箇所だけ一度に依頼する。', { status: 0 });
+  assert.equal(graded.pass, true);
+  assert.equal(graded.unavailable, false);
+});
+
+test('--grade-file の利用上限エラーは終了2で未評価になる', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delegation-retest-'));
+  const input = path.join(dir, 'A-in.txt');
+  const report = path.join(dir, 'report.md');
+  fs.writeFileSync(input, "You've hit your weekly limit · resets 6pm (Asia/Tokyo)");
+  const result = spawnSync(process.execPath, [script, '--grade-file', 'A', input, '--report', report, '--outdir', dir], { encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.match(fs.readFileSync(report, 'utf8'), /\| A \| 実行不可\/未評価 \|/);
+});
+
+test('--help と引数なしは Claude CLI を呼ばず即終了する', () => {
+  for (const args of [[], ['--help']]) {
+    const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, CLAUDE_BIN: 'definitely-missing-claude' } });
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /Usage:/);
+  }
 });
 
 test('OrgiastNightlyBatch は毎月1日に delegation-retest を呼ぶ', () => {

@@ -241,7 +241,7 @@ test('ONBOARDING.md と配布用 CLAUDE.md は軽量化後のサイズの110%以
   const { updated } = build(template, makeIndex(body), 'ONBOARDING.md');
   // ONBOARDING.md は改行を正規化して Windows / Linux で同じ内容を計測する。
   const limits = [
-    ['ONBOARDING.md (LF)', body.replace(/\r\n/g, '\n'), 332400],
+    ['ONBOARDING.md (LF)', body.replace(/\r\n/g, '\n'), 349200],  // 2026-12-02 人の手間を残さない（最上位の判断基準）追加分・2026-12-01 条件保持ルール追加分・2026-12-01 社内連絡は30分以内に一次返事（rpf-sato-kim-ack-1201）・GB-237 探す範囲を広げてから聞く・GB-239 確かめずに断定しない・2026-11-30 連絡はふだんのチャットで／保存ログインは全部試す／採用関係はふわの見回りで拾わない・質問には最初の一文で答える 新ブロック追加分
     ['配布用 CLAUDE.md', updated, 28922],
   ];
   for (const [file, content, limit] of limits) {

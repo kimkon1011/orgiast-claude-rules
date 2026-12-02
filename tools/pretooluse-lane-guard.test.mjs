@@ -1,4 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
+delete process.env.CLAUDE_CODE_ENTRYPOINT;
+delete process.env.CLAUDE_HEADLESS;
+delete process.env.ORGIAST_HEADLESS_JOB;
 function setup(lane='implement', model='claude-fable-5', extra={}) { const home=fs.mkdtempSync(path.join(os.tmpdir(),'lane-')); fs.mkdirSync(path.join(home,'.claude','session-lane'),{recursive:true}); fs.writeFileSync(path.join(home,'.claude','session-lane','s.json'),JSON.stringify({lane,toolCalls:extra.toolCalls||0,laneOk:extra.laneOk,at:extra.at||new Date().toISOString(),prompt:extra.prompt||'[LANE-OK]'})); fs.writeFileSync(path.join(home,'t.jsonl'),JSON.stringify({message:{model}})+'\n'); if(extra.config) fs.writeFileSync(path.join(home,'.claude','lane-guard.json'),JSON.stringify(extra.config)); return home; }
 function run(home, overrides={}) { const input={session_id:'s',transcript_path:path.join(home,'t.jsonl'),tool_name:'Write',tool_input:{file_path:path.join(home,'x.js')},...overrides}; const r=spawnSync(process.execPath,['tools/pretooluse-lane-guard.mjs'],{input:JSON.stringify(input),encoding:'utf8',env:{...process.env,ORGIAST_HOME:home}}); return r.stdout.trim()?JSON.parse(r.stdout):null; }
 test('カウントし warnAt 境界で警告',()=>{const h=setup('implement','claude-fable-5',{toolCalls:3}); assert.match(run(h).hookSpecificOutput.additionalContext,/4 回/);});
@@ -213,4 +216,34 @@ test('軽い操作に実装を混ぜると拒否し、Edit/Write の連続は警
   assert.equal(run(h, { tool_name: 'PowerShell', tool_input: { script: 'node tools/close-session.mjs --session s' } }), null);
   assert.equal(calls(h), 8);
   assert.equal(edit().hookSpecificOutput.permissionDecision, 'deny');
+});
+
+test('読み取り専用の PowerShell は上限後も通す', t => {
+  const h = setup('implement', 'claude-opus-5', { toolCalls: 100 });
+  t.after(() => fs.rmSync(h, { recursive: true, force: true }));
+  const ok = [
+    `powershell -NoProfile -Command "Get-ScheduledTask -TaskName 'OrgiastClaudePace' | Select-Object TaskName,State | Format-List"`,
+    `powershell -NoProfile -Command "Get-ScheduledTaskInfo -TaskName 'X' | Select-Object LastRunTime,LastTaskResult"`,
+    `powershell -NoProfile -Command "Get-Volume | Format-Table"`,
+  ];
+  for (const command of ok) {
+    assert.equal(run(h, { tool_name: 'Bash', tool_input: { command } }), null, command);
+    assert.equal(run(h, { tool_name: 'PowerShell', tool_input: { command } }), null, command);
+  }
+});
+
+test('書き込み・実行系の PowerShell は従来どおり deny', t => {
+  const h = setup('implement', 'claude-opus-5', { toolCalls: 100 });
+  t.after(() => fs.rmSync(h, { recursive: true, force: true }));
+  const ng = [
+    `powershell -NoProfile -Command "Stop-ScheduledTask -TaskName 'X'"`,
+    `powershell -NoProfile -Command "Get-Process | Out-File C:\\tmp\\x.txt"`,
+    `powershell -NoProfile -Command "Invoke-Expression $cmd"`,
+    `powershell -NoProfile -Command "Get-ChildItem C:\\ > out.txt"`,
+    `powershell -NoProfile -Command "Remove-Item C:\\tmp\\x.txt"`,
+    `powershell -NoProfile -Command "New-Item -ItemType File C:\\tmp\\x.txt"`,
+  ];
+  for (const command of ng) {
+    assert.equal(run(h, { tool_name: 'Bash', tool_input: { command } }).hookSpecificOutput.permissionDecision, 'deny', command);
+  }
 });

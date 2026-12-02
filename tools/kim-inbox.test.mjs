@@ -7,7 +7,7 @@ import { addItem, listItems, answerItem, markSeen, dropItem, selectContext, inge
 import { notifyKim } from './notify-kim.mjs';
 import { loadAllowlist, discordAllowed } from './lib/kim-discord-allowlist.mjs';
 import { backfill } from './kim-inbox-dedupe-backfill.mjs';
-import { batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool } from './kim-inbox.mjs';
+import { batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
 import { formatInboxBrief } from './lib/kim-inbox-relay-state.mjs';
 // The hook intentionally skips sdk-cli sessions; these tests exercise interactive delivery.
@@ -369,6 +369,26 @@ test('複数プロセスの info と ask はそれぞれ1件に集約する', as
   assert.equal(new Set(asks.map(r => JSON.parse(r.stdout).id)).size, 1);
   assert.equal(listItems(home).filter(i => i.kind === 'ask').length, 1);
   assert.equal(listItems(home).find(i => i.kind === 'ask').count, 4);
+});
+
+test('acquireInboxLock retries on EPERM and succeeds', async t => {
+  const home = seat(t);
+  const item = await addItem(home, { kind: 'ask', text: 'EPERM 再試行' });
+  let epermThrown = false;
+  const origOpenSync = fs.openSync.bind(fs);
+  t.mock.method(fs, 'openSync', function(...args) {
+    if (!epermThrown && typeof args[0] === 'string' && args[0].endsWith('.lock')) {
+      epermThrown = true;
+      const err = new Error('Permission denied');
+      err.code = 'EPERM'; err.errno = -4048; err.syscall = 'open';
+      throw err;
+    }
+    return origOpenSync(...args);
+  });
+  const updated = updateInboxItem(home, item.id, i => { i.text = 'EPERM retried'; });
+  assert.equal(updated.text, 'EPERM retried');
+  assert.equal(updated.id, item.id);
+  assert.ok(epermThrown);
 });
 
 test('破損・欠損フィールドのあるファイルで正常な未回収項目を隠さない', async t => {

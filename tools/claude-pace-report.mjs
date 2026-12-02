@@ -16,6 +16,7 @@ import { checkSchema } from './lib/json-schema-check.mjs';
 import { readCodexWindows } from './lib/quota-windows.mjs';
 import { reportLocations } from './lib/claude-pace-report-core.mjs';
 import { dailySummary as ccModelUsageDaily, defaultUsageFile as defaultModelUsageFile } from './cc-model-usage-daily.mjs';
+import { loadGroboDirect, insertGroboDirect } from './lib/grobo-direct-report.mjs';
 
 export { reportLocations } from './lib/claude-pace-report-core.mjs';
 export { normalizePaceHost } from './claude-pace.mjs';
@@ -229,16 +230,34 @@ export function buildReport({
     })),
   ];
 
-  const hostAccounts = new Map(Object.entries(config.accounts || {}).flatMap(([account, item]) => (item.pcs || []).map((host) => [String(host), account])));
-  for (const s of snapshots) if (s?.host && !hostAccounts.has(String(s.host))) hostAccounts.set(String(s.host), s.account || null);
-  for (const m of missing) if (!hostAccounts.has(String(m.host))) hostAccounts.set(String(m.host), null);
-  for (const host of Object.keys(registration.hosts || {})) if (!hostAccounts.has(host)) hostAccounts.set(host, null);
+  const hostAccounts = new Map();
+  for (const [account, item] of Object.entries(config.accounts || {})) {
+    for (const h of (item.pcs || [])) {
+      const nh = normalizePaceHost(String(h));
+      if (!hostAccounts.has(nh)) hostAccounts.set(nh, account);
+    }
+  }
+  for (const s of snapshots) {
+    if (s?.host) {
+      const nh = normalizePaceHost(String(s.host));
+      if (!hostAccounts.has(nh)) hostAccounts.set(nh, s.account || null);
+    }
+  }
+  for (const m of missingHosts) {
+    const nh = normalizePaceHost(String(m.host));
+    if (!hostAccounts.has(nh)) hostAccounts.set(nh, null);
+  }
+  for (const host of Object.keys(registration.hosts || {})) {
+    const nh = normalizePaceHost(host);
+    if (!hostAccounts.has(nh)) hostAccounts.set(nh, null);
+  }
   const pcs = [...hostAccounts].map(([host, account]) => {
-    const latest = snapshots.filter((s) => String(s?.host) === host && Number.isFinite(Date.parse(s.ts)) && Date.parse(s.ts) <= nowMs)
+    const nh = normalizePaceHost(host);
+    const latest = snapshots.filter((s) => normalizePaceHost(String(s?.host)) === nh && Number.isFinite(Date.parse(s.ts)) && Date.parse(s.ts) <= nowMs)
       .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))[0];
     const stamp = datePair(latest?.ts);
     const measured = !!(stamp.jst?.startsWith(date) && latest.measurable !== false && !latest.missing && latest.status !== 'unmeasurable' && finite(latest.sevenDayPct) !== null);
-    const reason = measured ? null : missing.find((m) => m.host === host)?.reason || latest?.missingReason || latest?.reason || '台帳に当日のスナップショットが無い';
+    const reason = measured ? null : missing.find((m) => normalizePaceHost(String(m.host)) === nh)?.reason || latest?.missingReason || latest?.reason || '台帳に当日のスナップショットが無い';
     const entry = registration.hosts?.[host];
     return { host, account, measured, reason, lastSnapshotAtJst: stamp.jst, lastSnapshotAtIso: stamp.iso,
       registered: typeof entry?.registered === 'boolean' ? entry.registered : null };
@@ -437,7 +456,8 @@ export async function loadPaceSnapshots({
     const seenHosts = new Set();
     for (const f of paceFiles) {
       const name = f.name || f.title || '';
-      const host = name.replace(/^pace-/i, '').replace(/\.jsonl$/i, '');
+      const rawHost = name.replace(/^pace-/i, '').replace(/\.jsonl$/i, '');
+      const host = normalizePaceHost(rawHost);
       seenHosts.add(host);
       try {
         const buf = await driveFiles.downloadFileContent(token, f.id);
@@ -446,14 +466,21 @@ export async function loadPaceSnapshots({
         for (const row of parsed) rows.push(row);
         for (let i = parsed.length - 1; i >= 0; i--) {
           const ts = Date.parse(parsed[i]?.ts);
-          if (Number.isFinite(ts)) { lastSeenMap[host] = ts; break; }
+          if (Number.isFinite(ts)) {
+            // 同じ識別子のファイルが複数ある場合、最新の ts を保持
+            if (!(host in lastSeenMap) || ts > lastSeenMap[host]) {
+              lastSeenMap[host] = ts;
+            }
+            break;
+          }
         }
       } catch (error) {
         missingHosts.push({ host, reason: `Drive読取失敗: ${error.message || error}` });
       }
     }
     for (const h of expectedHosts) {
-      if (!seenHosts.has(h) && !missingHosts.some((m) => m.host === h)) {
+      const nh = normalizePaceHost(h);
+      if (!seenHosts.has(nh) && !missingHosts.some((m) => m.host === nh)) {
         missingHosts.push({ host: h, reason: 'Drive に pace-*.jsonl が無い' });
       }
     }
@@ -575,6 +602,10 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     registration: io.registration ?? readRegistrationStatus(io.repoRoot || REPO_ROOT),
     generatedByHost: host,
   });
+
+  const groboDirect = io.groboDirect ?? (io.snapshots ? { date: null, hosts: [], totals: { violations: 0, urgentExempt: 0, launch: 0, readback: 0, staleHosts: 0 }, error: null } : await loadGroboDirect({ config, nowMs, getToken: io.getDriveToken, driveFiles: io.driveFiles }));
+  markdown = insertGroboDirect(markdown, groboDirect);
+  json.groboDirect = groboDirect;
 
   const print = io.print ?? console.log;
   if (opts.dryRun) {

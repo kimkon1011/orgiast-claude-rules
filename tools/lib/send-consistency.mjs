@@ -7,8 +7,8 @@ const commonSupport = { sentHistory: 'required', recentSent: 'required', followu
 export const CHANNEL_ITEM_SUPPORT = Object.freeze({
   gmail: Object.freeze({ ...commonSupport, otherDrafts: 'required', threadMessages: 'required' }),
   discord: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', otherPcState: 'unsupported', threadMessages: 'required' }),
-  line: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', threadMessages: 'optional', draftReadAt: 'optional' }),
-  beeper: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', threadMessages: 'optional', draftReadAt: 'optional' }),
+  line: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', otherPcState: 'unsupported', threadMessages: 'optional', draftReadAt: 'optional' }),
+  beeper: Object.freeze({ ...commonSupport, otherDrafts: 'unsupported', otherPcState: 'unsupported', threadMessages: 'optional', draftReadAt: 'optional' }),
 });
 export const CONSISTENCY_ITEM = Object.freeze({ sentHistory: 1, followupLedger: 1, scheduledSends: 2, otherDrafts: 2, otherPcState: 2, calendarEvents: 3, requiredCc: 3, directives: 5, threadMessages: 7, draftReadAt: 7, recentSent: 8 });
 const sameTo = (a, b) => addresses(a).some(v => addresses(b).includes(v));
@@ -48,6 +48,48 @@ function conflict(a, b, now) {
   const x = facts(a, now), y = facts(b, now);
   return Object.keys(x).filter(k => x[k].length && y[k].length && x[k].some(v => !y[k].includes(v)));
 }
+// チャット系DMは1つの履歴に別件が混ざるため、話題のアンカーで比べる相手を絞る。
+const KATAKANA_STOPWORDS = new Set(['ドキュメント', 'メール', 'メッセージ', 'ファイル', 'フォルダ', 'リンク', 'チャット', 'スプレッドシート', 'シート', 'データ', 'スケジュール', 'チェック', 'テスト', 'ツール', 'セッション', 'レーン', 'アカウント', 'ブラウザ', 'ログイン', 'マイページ',
+  // 会社名・サービス名・一般語は話題の手がかりにならない（2026-11-30: スタッフ・アイミツだけで別案件が同話題判定された実害）
+  'スタッフ', 'アイミツ', 'オージャスト', 'イベント', 'ブース', 'サービス', 'プラン', 'アプリ', 'サイト', 'ページ', 'フォーム', 'リスト', 'レンタル', 'メンバー', 'チーム', 'ボット', 'コピー', 'スマホ', 'オンライン', 'スマートフォン', 'アシスタント', 'クライアント', 'プロジェクト', 'タスク', 'メモ', 'レポート', 'グループ', 'ライン', 'ドライブ', 'カレンダー', 'ミーティング', 'オフィス',
+	  // 一般語で別案件の話題一致を招くもの（2026-11-30: ビッグ・ホール等がビッグパレット等の一部として誤検出）
+	  'ホール', 'ネット', 'グレー', 'ビッグ', 'ホテル', 'パート', 'アルバイト']);
+// カタカナ語のうち、長い複合語の先頭部分として現れることが多いもの。
+// 本文に「ビッグパレット」のような長いカタカナ語が含まれる場合、先頭一致する短いカタカナ語（ビッグ）は
+// 話題アンカーから除外する（sameTopic が別件どうしを同一話題と誤判定するのを防ぐ）。
+const KATAKANA_PREFIX_STOPWORDS = new Set([
+  'ビッグ', 'ホール', 'ネット', 'ホテル', 'グレー', 'パート',
+]);
+const LATIN_STOPWORDS = new Set(['AI', 'PR', 'DM', 'URL', 'PC', 'OK', 'CC', 'PDF']);
+// 社内チャットの本文は「佐藤さん、」のように宛名で始まるため、宛名は同じ相手との全メッセージで共通となり話題を絞れない。
+// 先頭の宛名だけを取り除いてから抽出する（1回だけ・先頭だけ。途中の「○○様」は従来どおりアンカーにする）。
+// 様/さんの直後に区切り（空白・読点・カンマ・句点）か文末が続くときだけ宛名とみなす。
+// そうしないと「センコー様の打合せは…」のように冒頭の案件名＋様まで剥がれて、同話題の比較自体が消える。
+const LEADING_SALUTATION = /^\s*[^\s、。,]{1,12}(?:様|さん)(?=[\s、,。]|$)/u;
+export function topicAnchors(text) {
+  const t = String(text ?? '').normalize('NFKC').replace(LEADING_SALUTATION, '');
+  const anchors = new Set();
+  for (const m of t.matchAll(/\b\d{6}[A-Z]{3}\b/g)) anchors.add(m[0]);
+  for (const m of t.matchAll(/([一-龠々ァ-ヶー]{2,})(?:様|さん)/g)) anchors.add(m[1]);
+  for (const m of t.matchAll(/株式会社([^\s、。]{2,})/g)) anchors.add(m[1]);
+  for (const m of t.matchAll(/([^\s、。]{2,})株式会社/g)) anchors.add(m[1]);
+  const katakanaTokens = [...t.matchAll(/[ァ-ヶー]{3,}/g)].map(m => m[0]);
+  for (const token of katakanaTokens) {
+    if (KATAKANA_STOPWORDS.has(token)) continue;
+    if (KATAKANA_PREFIX_STOPWORDS.has(token)) continue;
+    // Remove short katakana tokens that are a prefix of a longer katakana token
+    // in the same text (e.g. 'ビッグ' when 'ビッグパレット' is also present).
+    if (token.length < 4 && katakanaTokens.some(other => other.length > token.length && other.startsWith(token))) continue;
+    anchors.add(token);
+  }
+  const outsideUrls = t.replace(/https?:\/\/\S+/g, '');
+  for (const m of outsideUrls.matchAll(/\b[A-Z]{2,}[A-Za-z0-9]*\b/g)) if (!LATIN_STOPWORDS.has(m[0])) anchors.add(m[0]);
+  return anchors;
+}
+export function sameTopic(a, b) {
+  const x = topicAnchors(a);
+  return [...topicAnchors(b)].some(v => x.has(v));
+}
 export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   const findings = [], now = new Date(input.now ?? Date.now()).getTime(), text = String(input.text ?? '');
   const add = (code, item, where, expected, actual, message = code, extra = {}) => findings.push({ code, item, where, expected, actual, message, ...extra });
@@ -60,14 +102,17 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     add(`${warning ? 'UNSUPPORTED' : 'UNVERIFIED'}_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '読み取り未対応', `未確認: ${field}（${input.channel}は読み取り未対応）`, warning ? { severity: 'warning' } : {});
   }
   const subjectMatches = row => Boolean(normalizeSubject(input.subject)) && normalizeSubject(row.subject) === normalizeSubject(input.subject);
+  const dedupeKey = typeof input.dedupeKey === 'string' && input.dedupeKey.length > 0 ? input.dedupeKey : undefined;
   for (const row of input.recentSent || []) {
     const at = atOf(row);
-    if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || similarity(text, bodyOf(row)) >= .8)))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
+    const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
+    if (now >= at && now - at <= 600000 && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to, row.to) && (dedupeMatch || (!dedupeKey && (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash) || similarity(text, bodyOf(row)) >= .8)))))) add('DUP_SENT_BY_USER', 8, `${row.at || row.sentAt} From: ${row.sender || row.from || row.account || '不明'}`, '未送信', row.subject || row.draftId || row.subjectHash, '直前10分に同じ宛先・件名が送信済みです');
   }
   for (const row of input.sentHistory || []) {
     const duplicateId = input.draftId && row.draftId === input.draftId;
     const at = atOf(row), recent = Number.isFinite(at) && at <= now && now-at <= 14*86400000;
-    if (duplicateId || (recent && sameTo(input.to,row.to) && (subjectMatches(row) || similarity(text,bodyOf(row)) >= .8 || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash)))) add('DUP_ALREADY_SENT',1,row.where || row.account || row.draftId || row.at,'未送信',row.subject || row.draftId || bodyOf(row),'同じ用件を送信済み');
+    const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
+    if (duplicateId || (recent && sameTo(input.to,row.to) && (dedupeMatch || (!dedupeKey && (subjectMatches(row) || similarity(text,bodyOf(row)) >= .8 || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash)))))) add('DUP_ALREADY_SENT',1,row.where || row.account || row.draftId || row.at,'未送信',row.subject || row.draftId || bodyOf(row),'同じ用件を送信済み');
   }
   for (const row of input.scheduledSends || []) if (!['sent','done','completed','送信済み','完了'].includes(row.status) && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to,row.to) && subjectMatches(row)))) add('DUP_SCHEDULED',2,row.where || row.path || row.draftId,'送信予定なし',row.subject || row.draftId,'別の送信予定が残っています');
   for (const row of input.otherDrafts || []) if (!(input.draftId && row.draftId === input.draftId && (!row.account || !input.account || row.account === input.account)) && sameTo(input.to,row.to) && subjectMatches(row)) add('DUP_OTHER_DRAFT',2,row.where || row.account || row.draftId,'他の下書きなし',row.draftId,'同じ用件の下書きが残っています');
@@ -86,7 +131,8 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   }
   for (const row of input.threadMessages || []) {
     const body = bodyOf(row), self = row.side === 'self' || row.isSelf === true || row.isSender === true || row.direction === 'outbound';
-    if (self && !/変更|訂正|改めて/.test(text) && conflict(body,text,now).length) add('CONTRADICTS_PAST',4,`過去: ${body}\n本文: ${text}`,body,text,'変更の説明がありません');
+    const chatTopicFilter = ['discord', 'line', 'beeper'].includes(input.channel);
+    if (self && !/変更|訂正|改めて/.test(text) && (!chatTopicFilter || (sameTopic(body, text) && !body.startsWith('おはようございます。毎日の業務状況報告です。'))) && conflict(body,text,now).length) add('CONTRADICTS_PAST',4,`過去: ${body}\n本文: ${text}`,body,text,'変更の説明がありません');
     if (!self && atOf(row) > Date.parse(input.draftReadAt)) {
       add('INBOUND_NEWER',7,body,input.draftReadAt,row.at || row.timestamp,'下書き確認後に新着があります');
       if (conflict(body,text,now).length) add('INBOUND_CONFLICT',7,`新着: ${body}\n本文: ${text}`,body,text,'新着と本文が不一致');

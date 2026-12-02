@@ -374,7 +374,8 @@ test('backendSpecificTimeoutSecs は gemini-cli に既定200秒・cheap-code:dee
   // qwen 直結の deepseek は同じ upstream なので同一扱い
   assert.equal(backendSpecificTimeoutSecs('deepseek', {}), 200);
   // 対象外のバックエンドは「バックエンド固有の頭打ちなし」＝null のまま
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), null);
+  // 2026-11-29: delegation-health 実測 4件/3229秒の廃棄に基づき glm も 200 秒に引き下げ
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('qwen', {}), null);
   assert.equal(backendSpecificTimeoutSecs('openrouter-free', {}), null);
 });
@@ -385,6 +386,7 @@ test('backendSpecificTimeoutSecs は kind=implement の連鎖を既定180秒に�
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'implement' }), 180);
   assert.equal(backendSpecificTimeoutSecs('deepseek', {}, { kind: 'implement' }), 180);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}, { kind: 'implement' }), 180);
 });
 
 test('deepseek 系は同じ upstream の timeout 後に連鎖内で二重実行しない', () => {
@@ -402,14 +404,29 @@ test('deepseek 系は同じ upstream の timeout 後に連鎖内で二重実行�
 test('backendSpecificTimeoutSecs は kind が無い・implement 以外の場合は 200/200 (deepseek を 400→200 に短縮)', () => {
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'verify' }), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'verify' }), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}, { kind: 'verify' }), 200);
 });
 
 test('backendSpecificTimeoutSecs は kind=implement でも env 指定を優先する（既定180秒より env が勝つ）', () => {
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
   assert.equal(backendSpecificTimeoutSecs('deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '900' }, { kind: 'implement' }), 900);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('openrouter-code', { CODEX_DO_OPENROUTER_CODE_TIMEOUT_SECS: '240' }, { kind: 'implement' }), 240);
+});
+
+// 2026-11-28 実測: openrouter-code 成功4件は35〜124秒、timeout 1件は固有上限が無く900秒。
+test('openrouter-code は180秒の固有上限を使い、未設定 backend は従来の既定900秒を保つ', () => {
+  assert.equal(backendSpecificTimeoutSecs('openrouter-code', {}, { kind: 'implement' }), 180);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'openrouter-code', kind: 'implement' }), 180);
+  assert.equal(effectiveBackendTimeoutSecs('openrouter-code', { chainBudget: 900, env: {}, kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('unconfigured-backend', {}, { kind: 'implement' }), null);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'unconfigured-backend', kind: 'implement' }), 900);
+  assert.equal(effectiveBackendTimeoutSecs('unconfigured-backend', { chainBudget: 900, env: {}, kind: 'implement' }), 900);
 });
 
 // 2026-11-02 実測（delegation-health:fallback_chain_timeout 6件 / 捨てた秒数 合計3607秒）:
@@ -571,6 +588,17 @@ test('3件の chain timeout でも gemini の timeout 廃棄は 200 秒/件に�
   assert.equal(geminiPerTimeout, 200);
   // 3件の gemini timeout で 600 秒、旧 250 秒時代の 750 秒より 150 秒少ない
   assert.ok(geminiPerTimeout * 3 < 750);
+});
+
+// delegation-health:fallback_chain_timeout 再発防止（2026-11-29 起票）。
+// cheap-code:glm のタイムアウト廃棄を既定 900 秒から 200 秒に短縮したことで、
+// chain timeout 時に捨てる秒数が 4件×200=800秒以内に収まることを確認する。
+test('cheap-code:glm の chain timeout 廃棄は 200 秒/件に制限される（900→200 短縮）', () => {
+  const chainBudget = chainBackendBudgetSecs(1800, 0, {});
+  const glmPerTimeout = Math.min(chainBudget, backendSpecificTimeoutSecs('cheap-code:glm', {}) ?? Infinity);
+  assert.equal(glmPerTimeout, 200);
+  // 旧 900 秒時代は 4件で 3600 秒の廃棄可能性があったが、200 秒なら 800 秒に収まる
+  assert.equal(glmPerTimeout * 4, 800);
 });
 
 test('指示が空なら使い方を出して終了する', () => {
@@ -1883,6 +1911,45 @@ test('cheap-first: implement 既定 → fallback 全滅 → Codex が呼ばれ�
   assert.match(result.stderr, /全て失敗したため Codex を起動します/);
   // Codex が実行された証拠
   assert.match(result.stdout, /executor=codex/);
+});
+
+test('cheap-first: 全 backend 冷却中は起動せず Codex に回る（keepAtLeastOne=false）', () => {
+  // 2026-11-29 実測: cheap-first が冷却中 backend を keepAtLeastOne で復活させて
+  // 120秒×2件を浪費。keepAtLeastOne=false の導入により、全冷却中は諦めて Codex に回す。
+  const mockResults = [
+    // cheap-first: openrouter-code 失敗（冷却中ではないが mock が必要）
+    { status: 1, output: '', stderr: 'cheap-first error' },
+    // Codex（SOL）試行1回目
+    { status: 1, output: '', stderr: 'error 1' },
+    // Codex（SOL）試行2回目（昇格→ASTRA）
+    { status: 1, output: '', stderr: 'error 2' },
+    // Codex（ASTRA）昇格後も成功
+    { status: 0, output: 'codex done', stderr: '' },
+  ];
+  const home = workDir();
+  const claude = path.join(home, '.claude');
+  fs.mkdirSync(claude, { recursive: true });
+  fs.writeFileSync(path.join(claude, 'openrouter.env'), 'OPENROUTER_API_KEY=sk-test\n', 'utf8');
+  // 両方の cheap-first 候補を冷却状態にする
+  fs.writeFileSync(path.join(claude, 'fallback-backend-history.jsonl'), [
+    JSON.stringify({ t: Date.now(), backend: 'cheap-code:deepseek', outcome: 'timeout' }),
+    JSON.stringify({ t: Date.now(), backend: 'cheap-code:glm', outcome: 'timeout' }),
+  ].join('\n') + '\n', 'utf8');
+  const result = run(['--force-native', '--cwd', home, '実装して'], {
+    home,
+    env: {
+      CODEX_DO_CHEAP_FIRST: '1',
+      CODEX_DO_SKIP_CURSOR_AGENT: '1',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults),
+      GEMINI_API_KEY: '',
+      OPENROUTER_API_KEY: 'sk-test',
+    },
+  });
+  // cheap-first で冷却中 backend を起動していないこと（keepAtLeastOne=false）
+  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:deepseek/);
+  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:glm/);
+  // Codex が実行された（冷却中 backend に浪費せずに本来のコード実行者へ回った証拠）
+  assert.match(result.stdout, /executor=codex/, `stdout: ${result.stdout}`);
 });
 
 test('cheap-first: lane:codex 記載 → Codex が先に呼ばれる（cheap-first 無効）', () => {

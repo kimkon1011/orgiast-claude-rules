@@ -59,9 +59,10 @@ test('検索失敗のIDと理由を stderr に出す', async (t) => {
     home, questions: questions.slice(0, 1), searchImpl: async () => { throw new Error('APIキーなし'); },
     stdout: sink().stream, stderr: stderr.stream,
   });
-  assert.equal(code, 0);
+  assert.equal(code, 1);
   assert.match(stderr.read(), /official: APIキーなし/);
   assert.match(stderr.read(), /既存ファイルを更新しませんでした/);
+  assert.match(stderr.read(), /失敗1件 \/ 試行プロバイダ: auto/);
 });
 
 test('マーカー区間だけを置換して区間外を保持する', async (t) => {
@@ -96,7 +97,7 @@ test('--dry-run はファイルを書かず本文とサマリを出す', async (
   const stdout = sink();
   const code = await runCli(['--dry-run', '--limit', '2'], { home, questions, searchImpl: async () => ({ answer: '値。', urls: ['https://openai.com/a'] }), stdout: stdout.stream, stderr: sink().stream });
   assert.equal(code, 0); assert.equal(fs.existsSync(file(home)), false);
-  assert.match(stdout.read(), /PRICING-BRIEF:BEGIN/); assert.match(stdout.read(), /ok:更新2件\/失敗0件 provider=gemini\n$/);
+  assert.match(stdout.read(), /PRICING-BRIEF:BEGIN/); assert.match(stdout.read(), /ok:更新2件\/失敗0件 provider=auto\n$/);
 });
 
 test('grounding URLを公式URLへ解決して高確度にする', async (t) => {
@@ -152,6 +153,30 @@ test('紛らわしい別ドメインは公式扱いせず、通常URLではfetch
   const result = await runPricingBrief({ home, questions: questions.slice(0, 1), searchImpl: async () => ({ answer: '値。', urls: ['https://notopenai.com/pricing'] }), fetchImpl: async () => { calls += 1; throw new Error('呼ばれてはいけない'); } });
   assert.equal(calls, 0);
   assert.equal(result.rows[0].confidence, '中');
+});
+
+test('既定の provider は auto になる', async (t) => {
+  const home = tempHome(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const result = await runPricingBrief({ home, questions: questions.slice(0, 1), searchImpl: async () => ({ answer: '値。', urls: ['https://openai.com/a'] }) });
+  assert.equal(result.provider, 'auto');
+});
+
+test('全項目失敗時は code が 1 になる', async (t) => {
+  const home = tempHome(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const result = await runPricingBrief({ home, questions, searchImpl: async () => { throw new Error('down'); } });
+  assert.equal(result.code, 1);
+  assert.equal(result.allFailed, true);
+});
+
+test('1件でも成功していれば code が 0 のままである', async (t) => {
+  const home = tempHome(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const result = await runPricingBrief({ home, questions: questions.slice(0, 3), searchImpl: async (query) => {
+    if (query.startsWith('公式\n')) return { answer: '成功。', urls: ['https://openai.com/a'] };
+    throw new Error('down');
+  } });
+  assert.equal(result.code, 0);
+  assert.equal(result.updated, 1);
+  assert.equal(result.failed, 2);
 });
 
 test('support.claude.com は Anthropic 公式として確度 高 になる', async (t) => {

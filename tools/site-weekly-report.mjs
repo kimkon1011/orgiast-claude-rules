@@ -32,6 +32,34 @@ const DISCORD_API = 'https://discord.com/api/v10';
 const CHANGE_GATE_WEEKLY = 'site-weekly-report';
 const CHANGE_GATE_UNANSWERED = 'site-weekly-unanswered';
 
+/**
+ * Discord チャンネルの直近メッセージを取得（新しい順、limit まで）。
+ */
+export async function fetchChannelMessages(channelId, { token, limit = 50, fetchImpl = globalThis.fetch } = {}) {
+  if (!token) throw new Error('Discord Bot トークンがありません');
+  const url = `${DISCORD_API}/channels/${channelId}/messages?limit=${limit}`;
+  const res = await fetchImpl(url, {
+    headers: { Authorization: `Bot ${token}`, 'User-Agent': 'orgiast-site-weekly-report' },
+  });
+  const json = await res.json().catch(() => ([]));
+  if (!res.ok) throw new Error(`Discord GET HTTP ${res.status}: ${String(json.message || '').slice(0, 200)}`);
+  return Array.isArray(json) ? json : [];
+}
+
+/**
+ * 週次レポートのメッセージ群から、対象週に一致する既存投稿があるか調べる。
+ * content が「【自動】今週のサイト状況（MM/DD〜MM/DD）」で始まり targetLabel を含むものを探す。
+ */
+export function hasExistingWeeklyPost(weekLabel, messages) {
+  const prefix = '【自動】今週のサイト状況（';
+  for (const msg of messages) {
+    if (msg.content && msg.content.startsWith(prefix) && msg.content.includes(weekLabel)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function statePath(home = process.env.ORGIAST_HOME || os.homedir()) {
   return path.join(home, '.claude', 'state', 'site-weekly-report.json');
 }
@@ -648,12 +676,55 @@ export async function runWeekly(args = {}, deps = {}) {
 
   const text = formatWeeklyMessage({ week, sites: metrics.sites, inquiriesBySite: summarizedBySite });
   const chunks = splitDiscordMessages(text);
+
+  // ---- 二重投稿ガード ----
+  const state = deps.state || loadState(home);
+  const postedWeeks = state.weeklyPostedWeeks || [];
+  if (postedWeeks.includes(week.startDate)) {
+    const skipMsg = `[site-weekly-report] weekly skipped: already posted ${week.startDate}`;
+    console.log(skipMsg);
+    return {
+      mode: 'weekly', week, sites: metrics.sites, skipped: true,
+      skipReason: skipMsg, dryRun, text, chunks, state,
+    };
+  }
+  if (!('weeklyPostedWeeks' in state)) {
+    // 初回: Discord の直近投稿を確認
+    try {
+      const botToken = deps.token !== undefined ? deps.token : resolveDiscordBotToken(home);
+      const recent = await fetchChannelMessages(config.channelId, { token: botToken, fetchImpl: deps.fetchImpl });
+      if (hasExistingWeeklyPost(week.label, recent)) {
+        const skipMsg = `[site-weekly-report] weekly skipped: already posted ${week.startDate}`;
+        console.log(skipMsg);
+        state.weeklyPostedWeeks = [week.startDate];
+        if (!deps.skipStateWrite) saveState(state, home);
+        return {
+          mode: 'weekly', week, sites: metrics.sites, skipped: true,
+          skipReason: skipMsg, dryRun, text, chunks, state,
+        };
+      }
+    } catch (e) {
+      console.error(`[site-weekly-report] warning: could not check Discord history (${e.message}), proceeding with post`);
+    }
+  }
+  // ------------------------
+
   const channelId = config.channelId;
   const token = deps.token !== undefined ? deps.token : resolveDiscordBotToken(home);
   const posted = await postChannelMessages(chunks, {
     channelId, token, fetchImpl: deps.fetchImpl, dryRun,
   });
   if (!dryRun && g.changed) (deps.commitImpl || commit)(CHANGE_GATE_WEEKLY, { fingerprint: fp });
+
+  // 送信成功後に weeklyPostedWeeks を保存
+  if (!dryRun && !deps.skipStateWrite) {
+    const savedWeeks = state.weeklyPostedWeeks || [];
+    if (!savedWeeks.includes(week.startDate)) {
+      savedWeeks.push(week.startDate);
+      state.weeklyPostedWeeks = savedWeeks.slice(-20);
+      saveState(state, home);
+    }
+  }
 
   let readBack = null;
   if (!dryRun && posted[0]?.id && deps.readBack !== false) {
@@ -676,6 +747,7 @@ export async function runWeekly(args = {}, deps = {}) {
     changeGate: g,
     llmInvoked,
     dryRun,
+    state,
   };
 }
 

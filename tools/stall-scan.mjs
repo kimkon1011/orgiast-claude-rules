@@ -57,10 +57,17 @@ export async function scan({ home = process.env.ORGIAST_HOME || process.env.USER
     for (const failure of detectFailedJob(tasks, now)) rows.push(row('task_failed',failure.title,`${failure.reason}; ${failure.eventTime}; ${failure.location}`,'前回実行が異常終了','nightly-health-remediate でログと終了コードを調査',{expectation: expectations.find(e => failure.taskName.endsWith(e.task || '\0'))}));
     for (const t of tasks) {
       const exp = expectations.find(e => t.taskName.endsWith(e.task || '\0'));
+      if (exp && (exp.ignore === true || (exp.fleetLabel && exp.fleetLabel !== label) || (exp.platform && exp.platform !== platform))) {
+        observations.push(row('task_skipped','この席の担当ではないため無効（設計どおり）',`${t.taskName}: state=${t.state}; fleetLabel=${exp.fleetLabel ?? 'なし'}, label=${label}`,'fleetLabel 不一致のため無効化','設計どおり無効なので対応不要'));
+        continue;
+      }
       const cycle = t.cycleMinutes || (exp?.maxAgeHours ? exp.maxAgeHours*60 : null);
       const futureFirst = t.neverRun && Date.parse(t.nextRunTime) > now;
       const overdueNext = Date.parse(t.nextRunTime) > Date.UTC(2000,0,1) && now - Date.parse(t.nextRunTime) > 600000;
-      if (!futureFirst && !t.running && (t.state === 'Disabled' || overdueNext || (t.neverRun && cycle) || (cycle && now - Date.parse(t.t) > cycle * 60000 * 2))) rows.push(row('task_missed','定期タスクが未実行',`${t.taskName}: state=${t.state}, last=${t.t}, next=${t.nextRunTime}, cycle=${cycle ?? '不明'}分`,'無効化・スリープ・起動拒否','nightly-health-remediate で登録と稼働条件を確認',{expectation:exp}));
+      const windowed = Number.isFinite(t.windowMinutes) && t.windowMinutes > 0 && t.windowMinutes < 1440;
+      const nextScheduledAhead = Number.isFinite(Date.parse(t.nextRunTime)) && Date.parse(t.nextRunTime) > Date.UTC(2000,0,1) && Date.parse(t.nextRunTime) > now;
+      const staleLast = Boolean(cycle) && now - Date.parse(t.t) > cycle * 60000 * 2 && !(windowed && nextScheduledAhead);
+      if (!futureFirst && !t.running && (t.state === 'Disabled' || overdueNext || (t.neverRun && cycle) || staleLast)) rows.push(row('task_missed','定期タスクが未実行',`${t.taskName}: state=${t.state}, last=${t.t}, next=${t.nextRunTime}, cycle=${cycle ?? '不明'}分`,'無効化・スリープ・起動拒否','nightly-health-remediate で登録と稼働条件を確認',{expectation:exp}));
     }
   });
   for (const exp of expectations.filter(e => !e.ignore && (!e.fleetLabel || e.fleetLabel === label) && (!e.platform || e.platform === platform))) {

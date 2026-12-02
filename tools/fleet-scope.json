@@ -1427,6 +1427,8 @@
     {"path": "tools/register-ai-daikodo-line-watch.ps1", "scope": "kim-only", "step": null, "reason": "AI代行堂LINE監視のschtasks登録。tanom-admin.env と run-hidden.vbs に依存し、各PCの初期セットアップ時に1回実行"},
     {"path": "tools/register-roudou-evidence-task.ps1", "scope": "kim-only", "step": null, "reason": "PC000で労働審判の証拠画像を指定日時にBeeperから回収する一回限りのタスク登録"},
     {"path": "tools/register-claude-pace.ps1", "scope": "fleet", "step": "task:quota-sweep", "reason": "全PCで登録する Claude ペース管理の毎時ジョブ"},
+    {"path": "tools/register-grobo-direct-exec-audit.ps1", "scope": "fleet", "step": "task:quota-sweep", "reason": "全PCで登録するグロボ直接実行の毎時検知（GB-230）"},
+    {"path": "tools/grobo-direct-exec-audit.mjs", "scope": "fleet", "step": "task:quota-sweep", "reason": "全PCで毎時実行するグロボ直接実行の検知（GB-230）"},
     {"path": "tools/lib/claude-pace-report-core.mjs", "scope": "fleet", "step": "task:quota-sweep", "reason": "Claude ペース日次報告と配信処理が共有する参照先生成"},
     {"path": "tools/register-claude-pace-report.ps1", "scope": "fleet", "step": "task:quota-sweep", "reason": "全PCで登録する Claude ペース日次報告（実行時に担当PCを判定）"},
     {"path": "tools/register-claude-pace-report-watch.ps1", "scope": "fleet", "step": "task:quota-sweep", "reason": "毎朝7:45に Claude ペース日次報告の欠落を見張り kim-inbox に警告を積む"},

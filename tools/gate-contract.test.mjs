@@ -21,6 +21,7 @@ test('new rollout entries must declare the seven day window; legacy inventory is
   assert.deepEqual(Object.entries(manifest.gates).filter(([,v])=>v.legacy).map(([k])=>k).sort(), baseline);
   for (const name of discoverGates()) {
     const row = manifest.gates[name];
+    if (['grobo-exec-gate', 'rules-write-gate'].includes(name)) { assert.equal(row?.rollout, 'deny'); assert.equal(row.immediatePolicy, '2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否'); continue; }
     assert.ok(row, `${name}: missing rollout entry`);
     assert.ok(['warn','deny'].includes(row.rollout));
     if (name === 'hooks/rule-write-guard') {

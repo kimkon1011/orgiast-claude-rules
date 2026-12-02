@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261120210032-63da",
+  "createdAt": "2026-11-20T21:00:32.238Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T21:00:32.238Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T21:00:32.238Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "パソコンの編集ソフトで開いたままのタブが3つありますが、スマホから見える休止中のものは1つだけです（remote control 未接続）。新しいタブは開かれていません。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

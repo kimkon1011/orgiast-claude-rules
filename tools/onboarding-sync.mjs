@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { convergeRuleNotices } from './rules-canon.mjs';
 // GitHub 配布正本を CLAUDE.md の専用ブロックへ同期する。hookを壊さないため失敗は握る。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -17,7 +18,6 @@ import { installKnowledge } from './knowledge-pack.mjs';
 import { resolveConvergenceRepo } from './fleet-convergence.mjs';
 import { gitBlobSha } from './version-drift.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
-import { applyCanon, pcName } from './lib/rules-canon.mjs';
 import { dedupePreferences } from './claude-md-dedupe.mjs';
 
 const args = process.argv.slice(2);
@@ -546,7 +546,7 @@ async function syncRepository(now) {
     const agents = deployAgents(repoPath, home, { now, onError: (e) => log(`agent deployment failed: ${e.message}`) });
     if (agents.length) log(`agents updated: ${agents.join(', ')}`);
     try {
-      const memory = await installSharedMemories({ home, emit: (line) => log(line) });
+      const memory = await installSharedMemories({ home, repoRoot: repoPath, emit: (line) => log(line) });
       log(`memory-share install: generatedAt=${memory.generatedAt} installed=${memory.installed} updated=${memory.updated} removed=${memory.removed} unchanged=${memory.unchanged} (dir=${memory.dir})`);
     } catch (e) { log(`memory-share install failed(continue): ${e.message}`); }
     // 新しく配布された hook を全PCへ自動登録する(add-only・差分が無ければ何も書かない)。
@@ -1033,15 +1033,96 @@ async function main() { try {
   const now = new Date();
   if (args.includes('--knowledge-only')) { await syncKnowledge({ now }); return; }
   const plan = executionPlan(args);
-  if (!rulesOnly) { try { runSeatInvitations(); } catch { log('招待の日次確認を完了できません'); } }
+  const canonicalRepo = process.env.ORGIAST_REPO || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  if (!keysOnly && fs.existsSync(path.join(canonicalRepo, 'RULES-MASTER.md'))) {
+    if (plan.syncRepository) await syncRepository(now);
+    if (plan.provisionKeys) await provisionKeys(now);
+    console.log('[onboarding-sync] ' + JSON.stringify(convergeRuleNotices({ home, repo: canonicalRepo, preview: dryRun })));
+    return;
+  }
+  if (rulesOnly) {
+    const fetched = await fetchOnboarding();
+    if (!fetched) return;
+    const { bytes: bodyBytes, source } = fetched;
+    if (!bodyBytes?.length) { log('fetch returned empty body, skip'); return; }
+    const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
+    const body = bodyBytes.toString('utf8');
+    const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+    const result = applyOnboardingDocuments(current, body, now.toISOString().slice(0, 10));
+    const rulesPath = path.join(home, '.claude', 'orgiast-onboarding.md');
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
+      fs.writeFileSync(rulesPath, bodyBytes);
+      if (current) fs.copyFileSync(target, target + '.bak.' + now.toISOString().slice(0, 10) + '-onboarding-index');
+      fs.writeFileSync(target, result.updated, 'utf8');
+      try { mirrorAbsoluteRules(home, result.absoluteRules, { log }); } catch (e) { log('absolute rules mirror failed: ' + e.message); }
+      save(hash, now);
+      console.log('[onboarding-sync] updated CLAUDE.md (hash ' + hash.slice(0, 8) + ' / from ' + source + ' / rules-only)');
+      log('updated (hash ' + hash.slice(0, 8) + ' / from ' + source + ' / rules-only)');
+    }
+    return;
+  }
+  // 既存の全PC SessionStart 経路。同期の間引き・失敗より前に日次招待承諾を実行する。
+  try { runSeatInvitations(); }
+  catch { log('招待: 日次確認を完了できません。node tools/gh-accept-invites.mjs で再試行'); }
+  if (keysOnly) {
+    await provisionKeys(now, { quiet: true });
+    return;
+  }
+  // rules/ 配下は paths: が無いと全リクエストで自動ロードされる(実測 23,288 tok/req)。
+  // 日次ガードより前に自己修復する。削除ではなく移動にするのは、次の同期までの間
+  // 全文がローカルから消える窓を作らないため。
+  const oldRulesPath = path.join(home, '.claude', 'rules', 'orgiast-onboarding.md');
+  const rulesPath = path.join(home, '.claude', 'orgiast-onboarding.md');
+  if (!dryRun && fs.existsSync(oldRulesPath)) {
+    try {
+      if (fs.existsSync(rulesPath)) fs.rmSync(oldRulesPath, { force: true });
+      else { fs.mkdirSync(path.dirname(rulesPath), { recursive: true }); fs.renameSync(oldRulesPath, rulesPath); }
+    } catch {}
+  }
+  try { await syncMission(); } catch (e) { log(`mission sync failed: ${oneLine(e)}`); }
   if (plan.syncRepository) await syncRepository(now);
-  if (plan.provisionKeys) await provisionKeys(now, { quiet: keysOnly });
-  if (keysOnly) return;
-  if (!rulesOnly) await syncKnowledge({ now });
-  const canonRepo = resolveConvergenceRepo({ home, repo: repoPath }) || repoPath;
-  const result = applyCanon({ home, repo: canonRepo, pc: pcName(home), apply: !dryRun });
-  console.log(JSON.stringify({ component: 'onboarding-sync-canon', ...result }));
-  if (!result.ok) log('正本またはアーカイブ未確認のため元本文を保持');
+  if (plan.provisionKeys) await provisionKeys(now);
+  await syncKnowledge({ now });
+  const oldState = state();
+  // 間引きは「分」で持つ。20時間だと、片方のPCがルールへ書いた結論がもう片方へ最大20時間届かず、
+  // その間 repo 側(tools/rules/skills)の更新ログだけ出るので**同期は成功したように見える**
+  // (2026-09-02 実害: 直したはずの ONBOARDING が別PCで古いまま読まれ、同じ調査をやり直した)。
+  // 全文は 90KB 程度なので、セッション開始ごとに取り直しても実質コストは無い。
+  const minIntervalMin = Number(process.env.ORGIAST_ONBOARDING_MIN_INTERVAL_MIN ?? 15);
+  const sinceMs = oldState?.lastCheck ? now - new Date(oldState.lastCheck) : Infinity;
+  if (!force && !dryRun && Number.isFinite(minIntervalMin) && minIntervalMin > 0 && sinceMs < minIntervalMin * 60 * 1000) {
+    // 黙って return しない。スキップしたことを必ず残す（残さないと「古い版のまま」が見えない）。
+    console.log(`[onboarding-sync] ONBOARDING の取得をスキップ (前回 ${Math.round(sinceMs / 60000)} 分前 / 間引き ${minIntervalMin} 分 / 強制するなら --force)`);
+    return;
+  }
+  const fetched = await fetchOnboarding();
+  if (!fetched) return;
+  const { bytes: bodyBytes, source } = fetched;
+  if (!bodyBytes?.length) { log('fetch returned empty body, skip'); return; }
+  const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
+  const body = bodyBytes.toString('utf8');
+  const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+  const result = applyOnboardingDocuments(current ?? '', body, now.toISOString().slice(0, 10));
+  const absoluteRules = result.absoluteRules;
+  try { mirrorAbsoluteRules(home, absoluteRules, { preview: dryRun, log }); } catch (e) { log(`absolute rules mirror failed: ${e.message}`); }
+  const rulesCurrent = fs.existsSync(rulesPath) ? fs.readFileSync(rulesPath) : null;
+  if (!dryRun && current === result.updated && rulesCurrent?.equals(bodyBytes)) { save(hash, now); return; }
+  if (dryRun) {
+    console.log(`[dry-run] 対象: ${target}`);
+    console.log(`[dry-run] 変更: ${result.action}`);
+    console.log(`[dry-run] hash: ${hash.slice(0, 8)} / 書き込み・バックアップ・state更新なし`);
+  } else {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
+    fs.writeFileSync(rulesPath, bodyBytes);
+    if (current !== null) fs.copyFileSync(target, `${target}.bak.${now.toISOString().slice(0, 10)}-onboarding-index`);
+    fs.writeFileSync(target, result.updated, 'utf8');
+    save(hash, now);
+    console.log(`[onboarding-sync] updated CLAUDE.md (hash ${hash.slice(0, 8)} / from ${source})`);
+    log(`updated (hash ${hash.slice(0, 8)} / from ${source})`);
+  }
 } catch (e) { log(`unexpected error: ${e.message}`); if (args.includes('--knowledge-only')) { console.error(e.message); process.exitCode = 1; } }
 finally {
   // hook 登録（setup --converge）は CLAUDE.md を書き終えてから。早期 return した場合も必ず実行する。

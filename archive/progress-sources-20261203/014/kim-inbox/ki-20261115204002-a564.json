@@ -1,0 +1,20 @@
+{
+  "id": "ki-20261115204002-a564",
+  "createdAt": "2026-11-15T20:40:02.964Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-15T20:40:02.964Z",
+  "kind": "info",
+  "source": "delegation-ratio-watch",
+  "from": "DELL",
+  "text": "【委譲率異常】直近24時間の委譲率が閾値超過\n起きたこと:\n- quota_wait 中の呼出しが 138 件（閾値 50）\nClaude Opus 比率: 53% / 安いAI実作業: 49 件\n代替されなかった deferred: 0 件 / quota_wait 中の呼出し: 138 件\n判断してほしいこと: 不要（Claude が自動で修正を起票済み）\n返事の例: 返事不要",
+  "status": "merged",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "mergedInto": "ki-20261122204003-d69f"
+}

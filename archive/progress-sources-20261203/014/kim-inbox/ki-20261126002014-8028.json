@@ -1,0 +1,35 @@
+{
+  "id": "ki-20261126002014-8028",
+  "createdAt": "2026-11-26T00:20:14.694Z",
+  "sessionId": "912a9e7e-1ded-48b6-90e4-1a4547ca5f19",
+  "dedupeKey": "912a9e7e-1ded-48b6-90e4-1a4547ca5f19",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T00:20:14.694Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜STANDAGE 趙様の11/25返信に対する概算回答の下書き作成（通常案と65\n理由: kim の判断待ち（2案の金額で送ってよいか、値引き15%を入れてよいか、B案の照明をオプションに回してよいか）\n確認事項: kim の「このまま送って」の返事を待つ",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749",
+    "0c78df0b-9379-4885-b9af-dbef3d71de73"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-26T07:23:16.222Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "4f80889f82e208384c5759dbf13f7b563ddcdf6e5ed215750d4d74df6d5a5e4a",
+    "count": 1,
+    "lastAt": "2026-11-26T07:25:05.897Z",
+    "sessions": {
+      "0c78df0b-9379-4885-b9af-dbef3d71de73": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T07:25:05.897Z"
+      }
+    }
+  }
+}

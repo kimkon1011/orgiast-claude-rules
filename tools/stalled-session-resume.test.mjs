@@ -597,7 +597,7 @@ test('executor metadata survives timeout/failure/success and overdue prompt carr
     let prompt;
     const executorAttempts = [{ executor: 'cheap-code:deepseek', status: 'timeout' }, { executor: 'cheap-code:glm', status }];
     const result = await execute({ sessionId: 'test', cwd: '/fixture' }, { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-      executable: 'fixture', execFile: async () => { throw new Error('not installed'); }, runChild: async (_, text) => { prompt = text; return { status, executorUsed: 'cheap-code:glm', executorAttempts }; }, readReport: async () => null
+      evaluateGuard: async () => ({ blocked: false }), executable: 'fixture', execFile: async () => { throw new Error('not installed'); }, runChild: async (_, text) => { prompt = text; return { status, executorUsed: 'cheap-code:glm', executorAttempts }; }, readReport: async () => null
     });
     assert.equal(result.executor, 'cheap-code:glm'); assert.deepEqual(result.executorAttempts, executorAttempts);
     assert.match(prompt, /待機期限 09\/23 12:00/); assert.match(prompt, /node tools\/kim-inbox.mjs/); assert.match(prompt, /期限を書き換えるだけで終えない/);
@@ -974,7 +974,7 @@ test('closed ledger と古いタイトルより最新待機フッターを優先
 test('overdue invokes claude --resume and removes API credentials', async t => {
   const f = await fixture(t, 1); let size = 10; const calls = [];
   const result = await execute(f.records[0], { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-    executable: 'claude-fixture', stat: async () => ({ size }),
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'claude-fixture', stat: async () => ({ size }),
     execFile: async (exe, args, opts) => {
       calls.push(args); assert.equal(exe, 'claude-fixture');
       assert.equal(Object.hasOwn(opts.env, 'ANTHROPIC_API_KEY'), false);
@@ -1028,7 +1028,7 @@ test('hourly remains disabled when hourly resume is disabled', async t => {
 test('fallback success without transcript growth remains eligible next tick', async t => {
   const f = await fixture(t, 1); f.records[0].displayTitle = '【09/23/12:00まで】Task';
   f.io.execute = (r, opts) => execute(r, opts, {
-    executable: 'missing', execFile: async () => { throw new Error('ENOENT'); }, stat: async () => ({ size: 10 }),
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'missing', execFile: async () => { throw new Error('ENOENT'); }, stat: async () => ({ size: 10 }),
     runChild: async () => ({ status: 'success' }), readReport: async () => ({ state: 'done', evidence: 'verified' }),
   });
   const config = options(['--overdue'], {});
@@ -1049,7 +1049,7 @@ test('overdue cap overflow runs before higher scoring new work on next tick', as
 test('Claude timeout never starts fallback and cannot claim progress without transcript', async t => {
   const f = await fixture(t, 1);
   const result = await execute(f.records[0], { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-    executable: 'fixture', stat: async () => ({ size: 10 }), execFile: async (_, args) => {
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'fixture', stat: async () => ({ size: 10 }), execFile: async (_, args) => {
       if (args[0] === '--help') return { stdout: '--resume --print' };
       throw Object.assign(new Error('timeout'), { killed: true });
     }, runChild: () => assert.fail('fallback after timeout'), readReport: async () => null,

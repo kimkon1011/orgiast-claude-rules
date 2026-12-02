@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,7 +26,7 @@ test('feedback GAS INSTALL recommended kit install passes deploy',t=>{
  const home=fixture(t);fs.writeFileSync(path.join(home,'.clasp.json'),'{"rootDir":"src"}');fs.mkdirSync(path.join(home,'src/ui'),{recursive:true});
  const denied=feedback({command:'clasp push',cwd:home},{home,env:{}});assert.equal(denied.deny,true);
  assert.match(denied.reason,KIT_REMEDY,'gate remedy must show the kit install command');
- const doc=fs.readFileSync(path.join(repoDir,'tools/feedback-kit/gas/INSTALL.md'),'utf8');assert.match(doc,KIT_CMD);assert.match(doc,/src\/FeedbackRelay\.js/);
+ const doc=readCanonicalFile(path.join(repoDir,'tools/feedback-kit/gas/INSTALL.md'),'utf8');assert.match(doc,KIT_CMD);assert.match(doc,/src\/FeedbackRelay\.js/);
  const {reg}=kitInstall(home,'fixture');
  assert.ok(fs.existsSync(path.join(home,'src/FeedbackRelay.js')));
  assert.equal(feedback({command:'clasp push',cwd:home},{home,env:{},zeroRegistryFile:reg}).deny,false);
@@ -35,7 +36,7 @@ test('feedback widget INSTALL recommended kit install passes the kit check; docu
  fs.writeFileSync(path.join(home,'app/layout.tsx'),'export default function Layout({ children }) { return <html><body>{children}</body></html>; }');
  const denied=feedback({command:'vercel deploy',cwd:home},{home,env:{}});assert.equal(denied.deny,true);
  assert.match(denied.reason,KIT_REMEDY,'gate remedy must show the kit install command');
- const doc=fs.readFileSync(path.join(repoDir,'tools/feedback-kit/widget/INSTALL.md'),'utf8');assert.match(doc,KIT_CMD);
+ const doc=readCanonicalFile(path.join(repoDir,'tools/feedback-kit/widget/INSTALL.md'),'utf8');assert.match(doc,KIT_CMD);
  const {reg}=kitInstall(home,'fixture');
  const registry=path.join(home,'registry.json');fs.writeFileSync(registry,'{}');
  assert.equal(feedback({command:'vercel deploy',cwd:home},{home,registryFile:registry,env:{},zeroRegistryFile:reg}).deny,true);
@@ -46,7 +47,7 @@ test('autopilot SKILL recommended codex-do invocation passes active delegation g
  const home=fixture(t);fs.mkdirSync(path.join(home,'.claude/session-lane'),{recursive:true});fs.writeFileSync(path.join(home,'.claude/cost-enforce.json'),'{"mode":"block"}');
  fs.writeFileSync(path.join(home,'.claude/session-lane/test.json'),'{"lane":"implement","toolCalls":99}');
  const transcript=path.join(home,'transcript.jsonl');fs.writeFileSync(transcript,JSON.stringify({type:'assistant',message:{model:'claude-opus-5',content:[]}}));
- const skill=fs.readFileSync(path.join(repoDir,'skills/autopilot/SKILL.md'),'utf8');const command=skill.match(/`(node "<repo>\/tools\/codex-do\.mjs"[^`]+)`/)?.[1];assert.ok(command);
+ const skill=readCanonicalFile(path.join(repoDir,'skills/autopilot/SKILL.md'),'utf8');const command=skill.match(/`(node "<repo>\/tools\/codex-do\.mjs"[^`]+)`/)?.[1];assert.ok(command);
  for(const gate of ['pretooluse-lane-guard','pretooluse-bash-delegation','pretooluse-headless-background']) {
   const input={session_id:'test',transcript_path:transcript,tool_name:'Bash',tool_input:{command}};
   if(gate==='pretooluse-lane-guard') assert.match(hook(gate,{...input,tool_input:{command:'node arbitrary-write.mjs'}},home),/"deny"/);
@@ -56,7 +57,7 @@ test('autopilot SKILL recommended codex-do invocation passes active delegation g
 });
 test('session-close SKILL closing steps pass Stop and formatting gates',async t=>{
  const home=fixture(t);const old=process.env.ORGIAST_HOME;process.env.ORGIAST_HOME=home;t.after(()=>{if(old===undefined)delete process.env.ORGIAST_HOME;else process.env.ORGIAST_HOME=old;});
- const skill=fs.readFileSync(path.join(repoDir,'skills/session-close/SKILL.md'),'utf8');assert.match(skill,/close-session\.mjs/);
+ const skill=readCanonicalFile(path.join(repoDir,'skills/session-close/SKILL.md'),'utf8');assert.match(skill,/close-session\.mjs/);
  const text='1. 私が close-session.mjs --session fixture を実行します。\n2. 新しいタブで Enter を押してください。\n3. このタブを ✕ で閉じてください。/clear は使わないでください。';
  const r=await stop({assistant_text:text,session_id:'fixture'},{assistantText:text,humanText:'閉じて',raw:''},{mode:'off',policyOptions:{notify:async()=>({delivered:'dm'})}});
  assert.notEqual(r.decision,'block');assert.equal(findBrokenRawUrl(text).decision,'pass');assert.equal(evaluateHandoffDetail(text).decision,'pass');

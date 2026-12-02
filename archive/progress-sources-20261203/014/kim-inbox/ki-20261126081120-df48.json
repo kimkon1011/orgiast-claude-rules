@@ -1,0 +1,27 @@
+{
+  "id": "ki-20261126081120-df48",
+  "createdAt": "2026-11-26T08:11:20.959Z",
+  "sessionId": "f24b9732-3ced-4fb9-98d9-f6d9edb0fbe8",
+  "dedupeKey": "lost-prompt:f24b9732-3ced-4fb9-98d9-f6d9edb0fbe8",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T08:11:20.959Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-26T08:11:20.959Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (f24b9732-3ced-4fb9-98d9-f6d9edb0fbe8)\n1件: https://tldv.io/app/meetings/6b07c9902797c3001306ffce\n今日のL&Bさん議事録読み込んでおいて",
+  "status": "open",
+  "shownSessions": [
+    "0cd85fa7-7188-404e-8ad3-567d698a35f7",
+    "41c32102-ecf2-4d1b-93b0-84dde83e304d",
+    "ec54c3a5-d3c1-4932-ae08-a4d5bf163bbd"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-11-26T08:16:34.386Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

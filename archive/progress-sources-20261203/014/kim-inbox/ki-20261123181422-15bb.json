@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261123181422-15bb",
+  "createdAt": "2026-11-23T18:14:22.151Z",
+  "dedupeKey": "spool:d8d4f1e6d40b7959092905be944eefab",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T18:14:22.151Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-23T18:14:22.151Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "〔待機中〕の準備が足りません。目標は3個ですが、今は0個です（なし）。3個開こうとしましたが、30秒待ってもまだ足りない状態です。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

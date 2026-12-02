@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261121100637-884d",
+  "createdAt": "2026-11-21T10:06:37.243Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T10:06:37.243Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-21T10:06:37.243Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "パソコンのエディターに休憩中のタブが3つありますが、スマホから見える休憩中の作業は0件です（remote control 未接続）。新しいタブは開いていません。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

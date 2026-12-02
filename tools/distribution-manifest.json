@@ -26,7 +26,9 @@
     "manifest.json",
     "ONBOARDING.md",
     "CLAUDE.md.template",
-    "RULES-MASTER.md"
+    "RULES-MASTER.md",
+    "AGENTS.md.template",
+    "GEMINI.md.template"
   ],
   "notDistributed": {
     ".presend-verification": {
@@ -278,7 +280,8 @@
       "reason": "X-0079 EDD(評価駆動開発)の評価データセット。配布先PCの実行時参照なし"
     },
     "archive": {
-      "reason": "移行前の控え。origin/main の git show で確認する。作業用ディレクトリへは再配布しない。",
+      "reason": "原文の監査控え。指示本文として配布しない",
+      "docRefOk": true,
       "runtimeRefOk": true
     }
   }

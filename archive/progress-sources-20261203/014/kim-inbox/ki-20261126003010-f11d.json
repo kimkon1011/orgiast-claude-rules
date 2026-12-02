@@ -1,0 +1,40 @@
+{
+  "id": "ki-20261126003010-f11d",
+  "createdAt": "2026-11-26T00:30:10.955Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-done:eea0bf4c-7429e830-bba95ea9-4c9c6d36-a91e1148-5a64d5f4-21ffaa4d-e79d9046",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T00:30:10.955Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-26T00:30:10.955Z",
+  "kind": "info",
+  "source": "auto-progress-done",
+  "from": "014DELL",
+  "text": "✅ check 達成: rescue062002 PR化 Codex結果\n達成を確認\n確認コマンド: node -e \"process.exit(require('fs').existsSync('C:/Users/USER/gb-offload-tmp/hourly-1126-09/codex-062002-result.md')?0:1)\"\n作業ID: 6ed0b98b-178e-42fb-bef2-71f96b6a6755\nkim がすること: なし（台帳上。成果物の指定なし）",
+  "status": "seen",
+  "shownSessions": [
+    "56687bd7-0ecd-431f-9ac9-0ff862ac1e19",
+    "f24b9732-3ced-4fb9-98d9-f6d9edb0fbe8",
+    "caf0bc39-b72a-4f97-af98-f97ec356128c",
+    "349e34b9-af13-4114-b8c6-a717973473b7",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 5,
+  "lastShownAt": "2026-11-26T01:46:41.876Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "08038d5d6be5221c8548af37fdf47dfc7a480a5c9e0fc052fffe6831662f5acc",
+    "count": 1,
+    "lastAt": "2026-11-26T07:14:27.248Z",
+    "sessions": {
+      "f24b9732-3ced-4fb9-98d9-f6d9edb0fbe8": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T07:14:27.248Z"
+      }
+    }
+  }
+}

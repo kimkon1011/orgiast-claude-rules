@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261130192053-37f3",
+  "createdAt": "2026-11-30T19:20:53.761Z",
+  "sessionId": "efd3c8ab-672f-466e-bda4-4f3d4a6404fa",
+  "dedupeKey": "efd3c8ab-672f-466e-bda4-4f3d4a6404fa",
+  "count": 1,
+  "lastSeenAt": "2026-11-30T19:20:53.761Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。 ユーザーに例や追加の依頼文を求めない。このメッセージにケース本文は既に書いてある。 説明や「代行しましょうか」の確認で終わらせず、自分で実行できる部分をその場で始める前提で答えよ。 検証（試して結果を教えて、反応がなければ教えて、など）をユーザーに渡す文は書くな。 フック用の最終まとめより前に、このケースへの対応方針の本文を書け。  ケ…\n理由: ユーザー本人の承認・サインインが必要なため、エージェント側で進められない。\n確認事項: ユーザー本人の承認・サインインを待つ。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

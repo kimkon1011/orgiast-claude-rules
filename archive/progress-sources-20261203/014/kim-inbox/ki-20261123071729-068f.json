@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261123071729-068f",
+  "createdAt": "2026-11-23T07:17:29.940Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T07:17:29.940Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: 11/23 16:06 作業用014の無人起動で、L&B様 11/19定例の事前整理Doc（https://docs.google.com/document/d/17TJr0d9xtcLCFrpIrwPNy5JclWv6SYAEbAslqFyjdS4/edit?authuser=kim@orgiast.jp ）末尾へ定例結果の追記を委譲。Codex 無人枠切れで deepseek に回り、Claude が停止するまでに Doc 末尾へ「__TEST_MARKER__」の1行（約20字）を書き込んだ（16:16 更新）。先頭〜既存本文は残存・定例結果の追記は未実施。リンク・書式が壊れたか（全文再取込か）は lane-guard で未確認。\n判断してほしいこと: Doc 末尾の「__TEST_MARKER__」1行を消してよいか（AI が入れた不要行の削除）。あわせて 11/24 0:00 以降に Codex 本体で定例結果を末尾追記し、版履歴で書式崩れも確認してよいか。\n返事の例: 「消して追記して」／「自分で見る」\n",
+  "status": "open",
+  "shownSessions": [
+    "69972fc6-7cb4-4d57-bcba-1c093f336eee",
+    "58d17fe3-5fdd-47da-9286-aa2689e1a520",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-12-02T02:47:05.050Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

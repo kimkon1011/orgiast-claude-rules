@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261119213018-e889",
+  "createdAt": "2026-11-19T21:30:18.683Z",
+  "dedupeKey": "morning-session-sweep:DELL:2026-11-20",
+  "count": 1,
+  "lastSeenAt": "2026-11-19T21:30:18.683Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-19T21:30:18.683Z",
+  "kind": "info",
+  "source": "morning-session-sweep",
+  "from": "DELL",
+  "text": "早朝セッション巡回（DELL）: kim 待ち 1件／作業途中 4件／外部待ち 0件（計 5件）\n・014｜そしたら議事録出てくるかも｜kim 待ち｜期限: なし｜ashita\n・014｜グリーンエナジー様の次回提案を作る｜作業途中｜期限: なし｜グリーンエナジー様の次回提案を作りたい\n・014｜未確定です。着手できる候補が残りませんでした。｜作業途中｜期限: なし｜STANDAGE 送信可\n・014｜クラフトフィックス回収の引き継ぎドキュメントを読み、6章の1（大阪8件・東京の退｜作業途中｜期限: なし｜送って\n・014｜営業自動化アプリを見て、ブースでアプローチすべき先・返信すべき先・連絡すべき先を｜作業途中｜期限: なし｜スプレッドシートは全部返信文をつくって\nナレッジ同期: 昨日の吸い上げ 0件・統合 0件・ゲート化候補 0件・未同期PC 0台\n自動実行の未クローズ 52件（kim の対応不要）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

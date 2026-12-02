@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261125223018-249e",
+  "createdAt": "2026-11-25T22:30:18.274Z",
+  "progressAt": "2026-12-02T19:00:02.438Z",
+  "dedupeKey": "auto-progress-periodic:014DELL:USER:7d2c7405-d265-4ee0-a005-6dd80bf233f9:kim-PC 経費漏れチェック読取可否の返信",
+  "count": 1,
+  "lastSeenAt": "2026-11-25T22:30:01.885Z",
+  "repeatCount": 53,
+  "lastAt": "2026-12-02T19:00:02.438Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: nightly-repo ／ セッションの目的: kim-PC 経費漏れチェック読取可否の返信 ／ 作業ID: 7d2c7405\n自動進行の進捗: kim-PC 経費漏れチェック読取可否の返信（止まっている（再開上限））\nClaude の次の手: 返信の可否で案1（kim-PC集約）か案2（Drive合流）を決め Codex へ指示書を渡す\n確認結果: 未達\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "2d91f79807a0152b9b92daef137ab090d24d6e33b6f4aea8e9523d5e35376ac8",
+    "count": 1,
+    "lastAt": "2026-11-29T00:47:56.167Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T00:47:56.167Z"
+      }
+    }
+  }
+}

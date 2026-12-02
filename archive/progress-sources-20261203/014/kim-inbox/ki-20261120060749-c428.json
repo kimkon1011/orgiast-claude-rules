@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261120060749-c428",
+  "createdAt": "2026-11-20T06:07:49.899Z",
+  "sessionId": "e70231a2-f0ad-413c-be18-6380f287a3ae",
+  "dedupeKey": "lost-prompt:9101edef-13ea-4e84-9e05-1a67888162a1",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T06:07:49.899Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T06:07:49.899Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "DELL",
+  "text": "Claude Code 未達の返答 (e70231a2-f0ad-413c-be18-6380f287a3ae)\nこの見積もりを作成した見積書スプレッドシートのURL出して",
+  "status": "seen",
+  "shownSessions": [
+    "e70231a2-f0ad-413c-be18-6380f287a3ae"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-20T07:38:08.896Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "2257ef1e0f5059946b09b7e2aa433dd50db7fc58d81191ea88f2329b62c615ff",
+    "count": 1,
+    "lastAt": "2026-11-20T07:39:20.298Z",
+    "sessions": {
+      "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T07:39:20.298Z"
+      }
+    }
+  }
+}

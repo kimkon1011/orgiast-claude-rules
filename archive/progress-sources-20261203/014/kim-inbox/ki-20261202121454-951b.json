@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202121454-951b",
+  "createdAt": "2026-12-02T12:14:54.960Z",
+  "sessionId": "b2393d27-e476-4b3e-8738-24300002c112",
+  "dedupeKey": "lost-prompt:b2393d27-e476-4b3e-8738-24300002c112",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T12:14:54.960Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T12:14:54.960Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (b2393d27-e476-4b3e-8738-24300002c112)\n1件: Reply with exactly the two letters OK and nothing else.",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

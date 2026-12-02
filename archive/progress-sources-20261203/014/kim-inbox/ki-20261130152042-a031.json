@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261130152042-a031",
+  "createdAt": "2026-11-30T15:20:42.110Z",
+  "sessionId": "cff7fdc2-d3d1-442a-be50-3803908cd936",
+  "dedupeKey": "cff7fdc2-d3d1-442a-be50-3803908cd936",
+  "count": 1,
+  "lastSeenAt": "2026-11-30T15:20:42.110Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜【11/30/23:59まで・納期11/30】作業用014 の Drive GWS 403（GWS request rejec\n理由: 作業は停止中で、次のステップは kim に「はい」/「いいえ」の回答を求める必要があるため、人間の承認が必要\n確認事項: kim に対し、提示された3点の修復を進めて良いか「はい」または「いいえ」で回答を求める",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

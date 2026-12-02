@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261127152019-77e0",
+  "createdAt": "2026-11-27T15:20:19.123Z",
+  "sessionId": "0a4ffd5e-c486-4380-8139-ee7526b6ffa2",
+  "dedupeKey": "0a4ffd5e-c486-4380-8139-ee7526b6ffa2",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T15:20:19.123Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜【11/27/23:59まで・納期11/27】STANDAGE 宛の下書き（r-173464938528589188）を送信済\n理由: 送信承認チェックで止まっています。金さんの「送って」という明示的な指示が必要です。\n確認事項: 金さんから「送って」という指示を受け取ったら、送信済みを再検索し、0件の場合にのみ下書きを送信する。",
+  "status": "open",
+  "shownSessions": [
+    "b67f90fd-1b34-44a6-891f-dac05adc2405"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T06:56:57.596Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

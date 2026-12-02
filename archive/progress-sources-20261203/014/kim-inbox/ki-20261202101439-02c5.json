@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261202101439-02c5",
+  "createdAt": "2026-12-02T10:14:39.875Z",
+  "sessionId": "35e02ec6-8ddd-4643-88dc-f35f3860ce4d",
+  "dedupeKey": "lost-prompt:35e02ec6-8ddd-4643-88dc-f35f3860ce4d",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T10:14:39.875Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T10:14:39.875Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (35e02ec6-8ddd-4643-88dc-f35f3860ce4d)\n1件: # 目的\n岩田勇樹さん（保険代理店・NXA＝ネクサスエージェント、金さんのLINE）へ、今日中（12/2 24:00まで、目標20:30）に送る「保険会社×出展",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-02T10:47:05.432Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

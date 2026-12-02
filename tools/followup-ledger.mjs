@@ -2292,6 +2292,76 @@ async function cmdAlert(flags, ctxBase = {}) {
   return 0;
 }
 
+// Import only reviewed open rows. This path never invokes adapters, escalation, or jobs.
+export function validateMigration(rows, existing) {
+  const errors = [], accepted = [], skipped = [];
+  const ids = new Set(existing.map(r => r.id));
+  const fingerprint = r => `${r.caseName || ''}\n${r.task || ''}`.replace(/\s+/g, '').toLowerCase();
+  const tasks = new Set(existing.map(fingerprint));
+  for (const source of rows) {
+    const row = normalizeRow(source, { validateRequired: false });
+    if (ids.has(row.id) || tasks.has(fingerprint(row))) { skipped.push(row.id); continue; }
+    const missing = ['id', 'task', 'to', 'requestedAt', 'doneWhen', 'ownerAi', 'ownerPc', 'dueAt', 'nextCheckAt', 'requestedBy', 'note'].filter(k => !String(row[k] || '').trim());
+    if (missing.length || !['依頼中', '承認待ち', '止まった'].includes(row.status) || !row.statusReason || row.channel !== 'manual' || row.requestKind === 'automation' || row.outcomeSource || ['dueAt', 'nextCheckAt', 'requestedAt'].some(k => !Number.isFinite(Date.parse(row[k])))) {
+      errors.push({ id: row.id, missing, reason: '移行は出典・期限・担当のある未完行のみ。manual・自動実行なし。' }); continue;
+    }
+    ids.add(row.id); tasks.add(fingerprint(row)); accepted.push(row);
+  }
+  return { accepted, skipped, errors };
+}
+async function cmdMigrate(flags, ctxBase = {}) {
+  if (!flags.file) throw new Error('--file が必要です');
+  const rows = JSON.parse(fs.readFileSync(String(flags.file), 'utf8'));
+  if (!Array.isArray(rows)) throw new Error('移行入力は配列です');
+  const config = ctxBase.config || loadConfig();
+  if (await cmdDoctor({ json: true }, { ...ctxBase, config }) !== 0) return 3;
+  const loaded = await loadStore({ storeMode: 'sheet', config, sheets: ctxBase.sheets });
+  if (loaded.sheetError || !loaded.sheets) return 3;
+  if (flags['merge-into']) {
+    if (rows.length !== 1) throw new Error('merge-into は出典1件ずつ照合します');
+    const previous = loaded.store.items.find(r => r.id === String(flags['merge-into']));
+    if (!previous || previous.status === '完了') throw new Error('統合先は既存の未完行のみ');
+    const source = rows[0];
+    const merged = { ...previous, note: `${previous.note || ''}\n${source.note || ''}`.trim(), statusReason: previous.statusReason || '出典を照合して既存の未完行へ統合' };
+    for (const key of ['dueAt', 'ownerAi', 'ownerPc', 'nextCheckAt']) if (!merged[key]) merged[key] = source[key];
+    if (!Number.isFinite(Date.parse(merged.requestedAt)) && Number.isFinite(Date.parse(source.requestedAt))) merged.requestedAt = source.requestedAt;
+    if (Number.isFinite(Date.parse(source.nextCheckAt)) && Date.parse(source.nextCheckAt) < Date.parse(merged.nextCheckAt)) merged.nextCheckAt = source.nextCheckAt;
+    // Validate metadata without changing the existing execution channel or status.
+    const check = validateMigration([{ ...merged, channel: 'manual', requestKind: 'ai', outcomeSource: '' }], []);
+    if (check.errors.length || !source.note) { console.log(JSON.stringify(check)); return 2; }
+    if (flags['dry-run']) { console.log(JSON.stringify({ mergeInto: previous.id, dryRun: true, merged })); return 0; }
+    if (previous.note?.includes(source.note)) { console.log(JSON.stringify({ imported: 0, alreadyLinked: previous.id })); return 0; }
+    const freshValues = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+    const fresh = freshValues.map(valuesToRow).filter(r => r.id === previous.id);
+    if (fresh.length !== 1 || fresh[0].updatedAt !== previous.updatedAt) throw new Error('統合先が更新されました。再読して照合してください');
+    appendHistory(loaded.store, { id: merged.id, status: merged.status, reason: 'reviewed-source-merge: ' + source.note, ai: 'Codex', pc: currentPcName() });
+    await persistRow({ ...loaded, storeMode: 'sheet', config }, merged, { previousUpdatedAt: previous.updatedAt });
+    if (merged._pendingSheet) return 3;
+    const readback = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+    const found = readback.map(valuesToRow).filter(r => r.id === merged.id);
+    if (found.length !== 1 || FIELDS.some(k => String(found[0][k] ?? '') !== String(merged[k] ?? ''))) throw new Error('統合の読み戻し不一致');
+    console.log(JSON.stringify({ imported: 1, mergeInto: merged.id, externalActions: 0 })); return 0;
+  }
+  const plan = validateMigration(rows, loaded.store.items);
+  if (plan.errors.length || flags['dry-run']) { console.log(JSON.stringify({ ...plan, dryRun: true })); return plan.errors.length ? 2 : 0; }
+  let imported = 0;
+  for (const row of plan.accepted) {
+    // Re-read immediately before writing; do not overwrite a newly added peer row.
+    const fresh = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+    if (!validateMigration([row], fresh.map(valuesToRow)).accepted.length) continue;
+    loaded.store.items.push(row);
+    appendHistory(loaded.store, { id: row.id, status: row.status, reason: 'reviewed-migration: ' + row.note, ai: 'Codex', pc: currentPcName() });
+    await persistRow({ ...loaded, storeMode: 'sheet', config }, row);
+    if (row._pendingSheet) return 3;
+    const readback = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+    const found = readback.map(valuesToRow).filter(r => r.id === row.id);
+    if (found.length !== 1 || FIELDS.some(k => String(found[0][k] ?? '') !== String(row[k] ?? ''))) throw new Error('移行の読み戻し不一致: ' + row.id);
+    imported++;
+  }
+  console.log(JSON.stringify({ imported, skipped: plan.skipped, externalActions: 0 }));
+  return 0;
+}
+
 export async function main(argv = process.argv.slice(2), ctxBase = {}) {
   const parsed = parseArgs(argv);
   const cmd = parsed._[0] || 'status';
@@ -2301,6 +2371,7 @@ export async function main(argv = process.argv.slice(2), ctxBase = {}) {
     case 'init': return cmdInit(flags);
     case 'add': return cmdAdd(flags, ctx);
     case 'doctor': return cmdDoctor(flags, ctx);
+    case 'migrate': return cmdMigrate(flags, ctx);
     case 'sync': return cmdSync(flags, ctx);
     case 'run':
     case 'check': await cmdCheck(flags, ctx); return 0;

@@ -1,0 +1,39 @@
+{
+  "id": "ki-20261112213013-d4e8",
+  "createdAt": "2026-11-12T21:30:13.138Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:527b0f6e-a12801e4-e7522e45-dbe7bb9f-94b07782-a0907295-ad3fd012-a101916c",
+  "repeatCount": 1,
+  "lastAt": "2026-11-15T05:30:07.329Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "DELL",
+  "text": "途中経過: 作業用014 パソコン版ドライブ ログイン\n最終確認: 2026-11-15T05:30:01.703Z\n判定: 未達\n変化なし\n作業ID: 09a8e2aa-ad58-4edc-b73b-fb178f309ea1",
+  "status": "seen",
+  "shownSessions": [
+    "423b657f-c073-4659-b1f4-4515e405d3b6",
+    "9ba3095b-9100-46b7-8639-5565605a4f9a",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977",
+    "616d65d1-9427-408f-8025-4ae2ece57a76",
+    "5ea9dcae-7212-40fa-a8c6-8fc9dcff2e71",
+    "7e95c125-75d3-4452-a924-ddf59bcd5c33"
+  ],
+  "shownCount": 6,
+  "lastShownAt": "2026-11-15T06:00:57.792Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "ec811f23883c9d7bdca111d2a998e854b5e7a9ca48cdd0ee7ed3e75c3c86d12a",
+    "count": 1,
+    "lastAt": "2026-11-15T06:02:30.343Z",
+    "sessions": {
+      "423b657f-c073-4659-b1f4-4515e405d3b6": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T06:02:30.343Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261127223028-3a3f",
+  "createdAt": "2026-11-27T22:30:28.518Z",
+  "progressAt": "2026-12-02T19:00:02.438Z",
+  "dedupeKey": "auto-progress-periodic:014DELL:USER:d26ae22a-6bf8-4bd5-b6eb-6a621f5b91f6:codex-do 縮小ガード委譲(bopw6fbyu)の結果回収",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T22:30:02.044Z",
+  "repeatCount": 38,
+  "lastAt": "2026-12-02T19:00:02.438Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: nightly-repo ／ セッションの目的: codex-do 縮小ガード委譲(bopw6fbyu)の結果回収 ／ 作業ID: d26ae22a\n自動進行の進捗: codex-do 縮小ガード委譲(bopw6fbyu)の結果回収（止まっている（再開上限））\nClaude の次の手: check の実行ログと対象の受け口を調査し、原因を修正して再確認する\n確認結果: 未達\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "8d8b4de2420679e618f02ad0fc0b10e228848069a6c1c7cb5280ff03820bc036",
+    "count": 1,
+    "lastAt": "2026-11-29T04:47:45.556Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T04:47:45.556Z"
+      }
+    }
+  }
+}

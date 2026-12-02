@@ -327,16 +327,10 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
         settingsMigration = { item, status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
       }
     }
-    if (converge && !valueAfter('--manifest') && process.env.CI !== 'true') {
-      try {
-        const { applyCanon, pcName } = await import('./lib/rules-canon.mjs');
-        const pc = pcName(home);
-        const outcome = applyCanon({ home, repo: path.dirname(scriptDir), pc, apply: true });
-        console.log(JSON.stringify({ component: 'rules-canon', ...outcome }));
-        if (!outcome.ok) execFileSync(process.execPath, [path.join(scriptDir, 'rules-canon-apply.mjs'), '--archive-pr', '--pc', pc], {
-          env: { ...process.env, ORGIAST_HOME: home, ORGIAST_REPO: path.dirname(scriptDir), ORGIAST_CANON_SYNC: '1' }, windowsHide: true, timeout: 120000, stdio: 'pipe',
-        });
-      } catch { console.warn('[setup] rules-canon: 元本文を保持。アーカイブPRまたは正本収録を確認してください'); }
+    if (converge && !valueAfter('--manifest') && fs.existsSync(path.join(scriptDir, '../RULES-MASTER.md'))) {
+      const { convergeRuleNotices } = await import('./rules-canon.mjs');
+      const notices = convergeRuleNotices({ home, repo: path.dirname(scriptDir) });
+      console.log('[rules-canon] ' + JSON.stringify(notices));
     }
     let results = inspect(manifest.items);
     if (converge) {

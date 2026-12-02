@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261114000230-7ef0",
+  "createdAt": "2026-11-14T00:02:30.053Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-resume-failed:c9e8b779-deb8-4b2f-80b7-f010d526daa2",
+  "repeatCount": 1,
+  "lastAt": "2026-11-14T00:02:30.053Z",
+  "kind": "info",
+  "source": "auto-progress-resume-failed",
+  "from": "DELL",
+  "text": "【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: CLAUDE.md配布 ／ セッションの目的: キャトルグラースさんにお詫びメールを送っておいて。設定したのに参加できなかったので。 ／ 作業ID: c9e8b779\n🔴 自動再開が連続失敗しています\n約束: 承認が出たら、井口様のスレッドへ全員宛てで返信し、Gmail の送信済みから読み戻して、送信日時・宛先・本文を表示します\n失敗回数: 3回（上限 8回）\n最終結果: error: failure (claude exit 1):\n再開元: c9e8b779-deb8-4b2f-80b7-f010d526daa2\n次の手: kim が状況を確認し、手動でセッションを再開するか、check コマンドに切り替える",
+  "status": "open",
+  "shownSessions": [
+    "34ad93f9-7914-4c20-9156-7af31f67e745"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-14T00:21:08.411Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "1b94320a931408a428ba8487e8f733ecc5143cd046f94b2e3cc3a7057c2baa96",
+    "count": 1,
+    "lastAt": "2026-11-14T00:23:26.080Z",
+    "sessions": {
+      "34ad93f9-7914-4c20-9156-7af31f67e745": {
+        "day": "2026-11-14",
+        "at": "2026-11-14T00:23:26.080Z"
+      }
+    }
+  }
+}

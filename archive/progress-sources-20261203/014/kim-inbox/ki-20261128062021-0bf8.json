@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261128062021-0bf8",
+  "createdAt": "2026-11-28T06:20:21.338Z",
+  "sessionId": "54a85ec9-a153-44d7-8889-6a7fa60a5bb9",
+  "dedupeKey": "54a85ec9-a153-44d7-8889-6a7fa60a5bb9",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T06:20:21.338Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜セッション\n理由: Authentication failed: OAuth session expired and could not be refreshed, so the automated task cannot proceed\n確認事項: Ask a human to re‑authenticate the session or provide valid credentials so the global hourly startup task can be resumed",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T06:47:04.635Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

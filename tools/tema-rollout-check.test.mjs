@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ import { buildFleetStatus, formatFleetTable } from './fleet-status.mjs';
 import { buildTemaRollout, formatTemaRollout, main } from './tema-rollout-check.mjs';
 const now=Date.parse('2026-11-27T12:00:00+09:00');
 test('見出し定数はONBOARDING正本と一致',()=>{
- const body=fs.readFileSync(new URL('../ONBOARDING.md',import.meta.url),'utf8');
+ const body=readCanonicalFile(new URL('../ONBOARDING.md',import.meta.url),'utf8');
  for(const heading of Object.values(TEMA_RULE_HEADINGS))assert.ok(body.includes(`**${heading}（`));
 });
 test('絶対ルールのブロック内だけを読み、3見出しとカード注意欠落はfail',t=>{
@@ -42,7 +43,7 @@ test('4状態×4列、fleet-statusにも同じ結果',()=>{
 test('CLI --json --outはBOMなし、APIはモック',async t=>{
  const home=fs.mkdtempSync(path.join(os.tmpdir(),'rollout-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));const file=path.join(home,'result.json');
  const code=await main(['--json','--out',file],{pcMap:{'008':{}},fetchBeacons:async()=>({ok:true,beacons:[]}),now,stdout:()=>{}});
- assert.equal(code,0);assert.equal(JSON.parse(fs.readFileSync(file,'utf8'))[0].state,'オフライン');assert.notEqual(fs.readFileSync(file)[0],0xef);
+ assert.equal(code,0);assert.equal(JSON.parse(readCanonicalFile(file,'utf8'))[0].state,'オフライン');assert.notEqual(readCanonicalFile(file)[0],0xef);
 });
 
 test('GAS履歴を読み取り、順序に依存せず最新ビーコンとserverPollsで判定する', async t => {
@@ -50,7 +51,7 @@ test('GAS履歴を読み取り、順序に依存せず最新ビーコンとserve
  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
  fs.mkdirSync(path.join(home,'.claude'));
  fs.writeFileSync(path.join(home,'.claude','fleet-sheet.env'),'FLEET_SHEET_URL=https://fixture.invalid\nFLEET_SHEET_TOKEN=fixture\n');
- const fixture=JSON.parse(fs.readFileSync(new URL('./fixtures/tema-beacon-history.json',import.meta.url),'utf8'));
+ const fixture=JSON.parse(readCanonicalFile(new URL('./fixtures/tema-beacon-history.json',import.meta.url),'utf8'));
  const pcMap={'008XPS8300':{},'old-active':{},'old-offline':{}};
  for(const beacons of [fixture.beacons,[...fixture.beacons].reverse()]) {
   let output,requests=0;
@@ -80,7 +81,7 @@ test('CLIは既定homeを渡し、取得失敗をオフラインの表として�
   return {ok:false,reason:'unconfigured',beacons:[]};
  },stdout:()=>assert.fail('取得失敗時は表を表示しない'),stderr:s=>{error=s;}});
  assert.equal(code,3);assert.match(error,/判定できません/);
- assert.equal(fs.readFileSync(out,'utf8'),'previous readback');
+ assert.equal(readCanonicalFile(out,'utf8'),'previous readback');
 });
 
 test('24時間境界・pollだけのPC・card欠落を区別する',()=>{

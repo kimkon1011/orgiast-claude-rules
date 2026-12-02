@@ -7,7 +7,7 @@ import { redactSecrets } from '../redact-secrets.mjs';
 import { resolveFleetLabel } from './fleet-label.mjs';
 
 export const NOTICE = 'ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。\nルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。';
-export const MEMORY_NOTICE = 'この内容は正本 RULES-MASTER に移しました。ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。';
+export const MEMORY_NOTICE = NOTICE;
 export const ARCHIVE = 'archive/rules-sources-20261203';
 export const repoRoot = path.resolve(import.meta.dirname, '../..');
 export function redactSource(text) { return text.split(/\r?\n/).map(l => (/token|key|password|Bearer|sk-/i.test(l) || redactSecrets(l) !== l) ? '[REDACTED]' : l).join('\n'); }
@@ -57,7 +57,7 @@ export function archiveSources({ home = os.homedir(), repo = repoRoot, pc }) {
   return { pc, files: files.length, root };
 }
 export function readCommitted(repo, file) {
-  return execFileSync('git', ['-C', repo, 'show', `origin/main:${file}`], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  return execFileSync('git', ['-C', repo, 'show', `origin/main:${file}`], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 20 * 1024 * 1024 });
 }
 export function backup(file, dest) {
   if (!fs.existsSync(file)) return;
@@ -68,6 +68,12 @@ export function backup(file, dest) {
 }
 export function applyCanon({ home = os.homedir(), repo = repoRoot, pc = pcName(home), apply = false, read = readCommitted } = {}) {
   validatePc(pc);
+  if (fs.existsSync(path.join(repo,'config/rules-source-map.json'))) {
+    try { if(read(repo,'RULES-MASTER.md').replace(/\r\n/g,'\n')!==fs.readFileSync(path.join(repo,'RULES-MASTER.md'),'utf8').replace(/\r\n/g,'\n')) throw new Error('unmerged master'); }
+    catch { return {ok:false,exitCode:2,pc,reason:'origin/mainの正本と一致しないため元本文を保持',changed:[]}; }
+    const result=convergeRuleNotices({home,repo,preview:!apply});
+    return {ok:true,pc,partial:result.pending.length>0,preservedFeedback:result.pending,mode:apply?'apply':'dry-run',...result};
+  }
   let master;
   try {
     master = read(repo, 'RULES-MASTER.md');
@@ -103,3 +109,5 @@ export function applyCanon({ home = os.homedir(), repo = repoRoot, pc = pcName(h
   }
   return { ok: true, partial: preservedFeedback.length > 0, preservedFeedback, pc, mode: apply ? 'apply' : 'dry-run', changed };
 }
+
+import { convergeRuleNotices } from '../rules-canon.mjs';

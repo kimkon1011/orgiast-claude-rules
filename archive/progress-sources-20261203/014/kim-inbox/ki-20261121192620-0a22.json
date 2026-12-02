@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261121192620-0a22",
+  "createdAt": "2026-11-21T19:26:20.305Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T19:26:20.305Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-21T19:26:20.305Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "kimの判断が必要な停滞作業\n- 〔実行失敗〕〔：〕〔skipped〕〔不明〕〔：〕結果のファイルを1クリックで開き、3回失敗した項目をもう一度試せるか判断してください\n- 実行失敗: fallback:D:\\CLAUDE.md配布: C:\\Users\\USER\\.claude\\stall-sweeper-report.md を1クリックで開き、3回失敗した項目の再開可否を判断してください\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 1826efa179e4ae27a749）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

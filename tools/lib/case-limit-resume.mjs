@@ -27,7 +27,7 @@ export function resetTime(log, stoppedAt) {
       }
     } catch {}
   }
-  return (Math.floor(stoppedAt / HOUR) + 1) * HOUR;
+  return null;
 }
 export function discoverCases(root) {
   if (!fs.existsSync(root)) return [];
@@ -77,9 +77,9 @@ export async function sweepCases({ home = os.homedir(), root = path.join(home, '
     if (now - stoppedAt >= 6 * HOUR && !dryRun) {
       const handoff = path.join(home, '.claude/fuwa-handoff', `stalled-${id}.json`);
       fs.mkdirSync(path.dirname(handoff), { recursive: true });
-      fs.writeFileSync(handoff, JSON.stringify({ id, caseDir: dir, stoppedAt: new Date(stoppedAt).toISOString(), resetAt: new Date(resetAt).toISOString(), reason: 'upper-limit-stall-over-six-hours', nextAction: '再開状況と依頼台帳を照合' }, null, 2));
+      fs.writeFileSync(handoff, JSON.stringify({ id, caseDir: dir, stoppedAt: new Date(stoppedAt).toISOString(), resetAt: resetAt === null ? null : new Date(resetAt).toISOString(), reason: 'upper-limit-stall-over-six-hours', nextAction: '再開状況と依頼台帳を照合' }, null, 2));
     }
-    if (now < resetAt || now < Number(state.retryAt || 0)) { results.push({ id, action: 'waiting', resetAt, handoff: now - stoppedAt >= 6 * HOUR }); continue; }
+    if (resetAt === null || now < resetAt || now < Number(state.retryAt || 0)) { results.push({ id, action: 'waiting', resetAt, handoff: now - stoppedAt >= 6 * HOUR }); continue; }
     if (results.filter(row => row.action === 'resumed').length >= cap) { results.push({ id, action: 'capacity-wait' }); continue; }
     if (dryRun) { results.push({ id, action: 'would-resume', resetAt, handoff: now - stoppedAt >= 6 * HOUR }); continue; }
     fs.mkdirSync(stateDir, { recursive: true });

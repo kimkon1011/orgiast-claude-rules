@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261108191744-2df2",
+  "createdAt": "2026-11-08T19:17:44.188Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-08T19:17:44.188Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "kimの判断が必要な停滞作業\n- パソコンに保存済みの会話だけをスマホの一覧から自動でしまう機能: https://github.com/kimkon1011/orgiast-claude-rules/pull/977 を1クリックで開き、変更を確認してください\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://github.com/kimkon1011/orgiast-claude-rules/pull/977",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

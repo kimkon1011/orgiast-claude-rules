@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261128081219-5156",
+  "createdAt": "2026-11-28T08:12:19.637Z",
+  "sessionId": "36389f98-d4d9-4c9c-b44e-0373a87de6c9",
+  "dedupeKey": "lost-prompt:36389f98-d4d9-4c9c-b44e-0373a87de6c9",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T08:12:19.637Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-28T08:12:19.637Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (36389f98-d4d9-4c9c-b44e-0373a87de6c9)\n1件: あなたは 014DELL のClaude Codeです。グロボ（指示側AI）からの作業指示です。実際の作業はすべてあなたが行います。グロボは起動と、あなたが書く",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-28T08:47:04.393Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

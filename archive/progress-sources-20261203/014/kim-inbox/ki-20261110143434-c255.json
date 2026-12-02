@@ -1,0 +1,33 @@
+{
+  "id": "ki-20261110143434-c255",
+  "createdAt": "2026-11-10T14:34:34.939Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-10T14:34:34.939Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "確認 2件 / 進んだ 1 / 完了確認 0 / 人待ち 0 / 進まず 0 / 記録なし 0 / 時間切れ 0 / エラー 1 / 締切で翌晩へ 0 / 3回進捗なしで停止中 0\n待機期限切れセッション再開 (DELL)\n〔014〕｜【11/10までに対応】自動チェックでエラーが起きました\n〔014〕｜【11/10までに対応】自動チェックが進みました\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 0bf710315cd7771b6612）",
+  "status": "seen",
+  "shownSessions": [
+    "e00206aa-c627-49f5-b3c9-5fe7c9b3f303",
+    "91b78549-3b3e-4d75-acd8-fe9bbab5d336"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-13T10:12:09.148Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "77b58a4920809cb6a56dcc5ff75970f5db7ea25c597754caedf7abeaeb2ac3f3",
+    "count": 1,
+    "lastAt": "2026-11-13T10:13:43.742Z",
+    "sessions": {
+      "91b78549-3b3e-4d75-acd8-fe9bbab5d336": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T10:13:43.742Z"
+      }
+    }
+  }
+}

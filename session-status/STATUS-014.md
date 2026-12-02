@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-03 06:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-03 07:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 58
@@ -28,9 +28,9 @@
 - 014・irai-sheet-0313・停止・最終更新 12/03 03:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・irai-sheet-0314・完了・最終更新 12/03 03:18、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・irai-sheet-0328・進行中・正本PR（rules/single-canon-0328）を Codex が作成中・期限なし・次:PR の差分・テストを確認してマージ → 014 で onboarding-sync を走らせ CLAUDE.md 最上部に案内が出るか確認 → MATRIX/REPORT/DONE を書く
-- 014・irai-sheet-0345・停止・最終更新 12/03 03:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・irai-sheet-0345・停止・最終更新 12/03 07:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・iwata-hoken-list-1202・停止・最終更新 12/02 18:47、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
-- 014・kimlinetenso-bounce-0350・停止・最終更新 12/03 06:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・kimlinetenso-bounce-0350・完了・最終更新 12/03 07:02、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 014・local-seo-1125・停止・最終更新 11/25 15:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・mail12-1126・停止・最終更新 11/26 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・migalo-decline-0350・停止・最終更新 12/03 03:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -39,7 +39,7 @@
 - 014・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・rescue-review-1122-23・停止・最終更新 11/22 23:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・rules-apply-0346-014・進行中・最終更新 12/03 05:25、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 014・rules-apply-0346-014・停止・最終更新 12/03 05:25、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・rules-master-root-0354-014・停止・最終更新 12/03 03:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・sapolis-perse-fix-1126・停止・最終更新 11/29 02:01、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 014・session-cap-1126・金さん待ち・最終更新 11/26 19:22、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
@@ -51,7 +51,7 @@
 - 014・tasks・停止・最終更新 11/21 22:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・tm-reply-0330・完了・TM様向けコピーと返事案を作成済み（共有・送信なし）・期限なし・次:金さんが REPORT.md の3点（元シートの選び方・小間割りリンク・TM様への共有方法）を判断
 - 014・tm-send-0340・停止・最終更新 12/03 04:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・tm-send-0700・停止・最終更新 12/03 05:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・tm-send-0700・進行中・最終更新 12/03 07:01、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:次の手順に着手する
 - 014・unsent-ledger・停止・最終更新 11/26 19:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・x0091-gsc-cannibal・停止・最終更新 12/01 01:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・_claude-probe-0343・停止・最終更新 12/03 03:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

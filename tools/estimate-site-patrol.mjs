@@ -8,7 +8,7 @@ import { addItem } from './kim-inbox.mjs';
 import { isEntry } from './is-entry.mjs';
 import { estimateConfig, estimateQuery, classifyEstimate, businessElapsed, handledEstimate } from './lib/estimate-sites.mjs';
 
-const read = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
+const read = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT') return fallback; throw error; } };
 export async function patrolEstimates({ home = os.homedir(), now = Date.now(), dryRun = false,
   mailboxes = estimateConfig.mailboxes, search = searchGmail, inbox = addItem, maxPages = 5, signal } = {}) {
   const dir = path.join(home, '.claude', 'estimate-site-patrol');
@@ -18,6 +18,14 @@ export async function patrolEstimates({ home = os.homedir(), now = Date.now(), d
   for (const mailbox of mailboxes) {
     let pageToken = state.cursors[mailbox] || undefined, pages = 0;
     try {
+      // A historical backfill cursor must not delay today's customer message until the old pages finish.
+      if (pageToken) {
+        const latest = await search({ user: mailbox, query: estimateQuery(), max: 100, withBody: true, bodyLimit: 30000, concurrency: 5, signal });
+        for (const m of latest.messages) {
+          const item = classifyEstimate(m);
+          if (item && item.receivedAt >= (state.items[item.id]?.receivedAt || 0)) state.items[item.id] = { ...state.items[item.id], ...item, mailbox };
+        }
+      }
       do {
         const r = await search({ user: mailbox, query: estimateQuery(), max: 100, pageToken, withBody: true, bodyLimit: 30000, concurrency: 5, signal });
         for (const m of r.messages) {

@@ -93,3 +93,12 @@ test('共通ゲートのPreToolUse入口では読み取りを止めない', () =
   const r=spawnSync(process.execPath,[new URL('./progress-handoff-check.mjs',import.meta.url).pathname.replace(/^\/(\w:)/,'$1')],{input:JSON.stringify({hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command:'git status'}}),encoding:'utf8',timeout:10000});
   assert.equal(r.status,0,r.stderr);assert.doesNotMatch(r.stdout,/block|deny/);
 });
+
+test('過去通知のページ継続中でも新着ページを先に読む', async () => {
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'estimate-backfill-')),dir=path.join(home,'.claude','estimate-site-patrol');fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync(path.join(dir,'state.json'),JSON.stringify({items:{},cursors:{box:'older-page'}}));
+  const tokens=[];const r=await patrolEstimates({home,dryRun:true,mailboxes:['box'],search:async ({pageToken})=>{tokens.push(pageToken);return{messages:pageToken?[]:[mail],nextPageToken:null};}});
+  assert.deepEqual(tokens,[undefined,'older-page']);assert.equal(Object.keys(r.items).length,1);
+  fs.writeFileSync(path.join(dir,'state.json'),'{broken');
+  await assert.rejects(patrolEstimates({home,dryRun:true,mailboxes:[]}),SyntaxError);
+});

@@ -4,6 +4,7 @@
     "kim-PC"
   ],
   "gates": {
+    "progress-handoff-check": {"rollout": "deny", "distributedAt": "2026-12-02T00:00:00Z", "immediatePolicy": "2026-12-02 金さん: 停止未報告・社内連絡未送信・PC委譲先送りを差し戻す"},
     "tema-check-gate": { "rollout": "deny", "pilotDeny": true, "distributedAt": "2026-11-27T00:00:00Z", "denyAfter": "2026-12-04T00:00:00Z" },
     "user-code-input-gate": {"rollout": "deny", "immediatePolicy": "2026-11-25 kim 指示: AI で回避できるコード入力を user に頼まない"},
     "bash-cd-chain-guard": { "rollout": "deny", "pilotDeny": true, "distributedAt": "2026-11-21T00:00:00Z", "denyAfter": "2026-11-28T00:00:00Z" },

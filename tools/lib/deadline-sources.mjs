@@ -1,3 +1,4 @@
+import { classifyEstimate, estimateSender, estimateSendersQuery } from './estimate-sites.mjs';
 import { ensureKimEditor } from './kim-editor.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +14,7 @@ export function isAutomatic(mail) {
     || /Claude.*(?:報告|まとめ|通知)|【[^】]*Claude Code】/i.test(`${mail.subject || ''} ${mail.snippet || ''}`)
     || /no-?reply/i.test(mail.from || '') && /自動返信|自動応答|auto.?reply|out of office/i.test(mail.subject || '');
 }
-export const wantsBody = m => !isAutomatic(m) && KEYWORDS.test(`${m.subject || ''} ${m.snippet || ''}`);
+export const wantsBody = m => !!estimateSender(m.from) || !isAutomatic(m) && KEYWORDS.test(`${m.subject || ''} ${m.snippet || ''}`);
 function windowState(previous = {}, now, limit) {
   const day = jstDate(now);
   return { ...previous, day, used: previous.day === day ? previous.used || 0 : 0, until: previous.until || now.toISOString(), limit };
@@ -28,8 +29,9 @@ export async function collectGmail({ user, state, now, search = searchGmail, lim
   let current = windowState(state, now, limit);
   if (current.used >= limit) return { documents: [], next: current };
   const since = current.watermark ? ` after:${Math.floor(Date.parse(current.watermark) / 1000) - 1}` : '';
-  const staleQuery = current.watermark && /(?:^|\s)newer_than:/.test(current.query || '');
-  const query = !staleQuery && current.query || `${current.watermark ? '' : 'newer_than:3d '}-category:promotions -category:social -list:googlegroups-manage${since} before:${Math.ceil(Date.parse(current.until) / 1000)}`;
+  const staleQuery = current.watermark && /(?:^|\s)newer_than:/.test(current.query || '')
+    || current.query && !current.query.includes(estimateSendersQuery());
+  const query = !staleQuery && current.query || `${current.watermark ? '' : 'newer_than:3d '}{(-category:promotions -category:social -list:googlegroups-manage) (${estimateSendersQuery()})}${since} before:${Math.ceil(Date.parse(current.until) / 1000)}`;
   current.query = query;
   const documents = [], behind = isBehind(current, now);
   for (let page = 0; page < (behind ? 50 : 1); page++) {
@@ -48,7 +50,7 @@ export async function collectGmail({ user, state, now, search = searchGmail, lim
       return partial(error.message);
     }
     const messages = result.messages || [], used = messages.filter(wantsBody).length;
-    documents.push(...messages.filter(m => wantsBody(m) && m.body).map(m => ({
+    documents.push(...messages.filter(m => wantsBody(m) && m.body && (!estimateSender(m.from) || classifyEstimate(m))).map(m => ({
       source: 'Gmail', sourceRef: `gmail:${user}:${m.id}`, text: trimBytes(`${m.subject}\n${m.body}`),
       date: new Date(Number(m.internalDate) || Date.parse(m.date)).toISOString(), url: `https://mail.google.com/mail/u/${encodeURIComponent(user)}/#all/${m.threadId || m.id}`,
       mailbox: user, threadId: m.threadId, to: m.to,

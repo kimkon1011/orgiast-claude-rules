@@ -1,9 +1,9 @@
-# session-status  PC=019  host=019  updated 2026-12-03 05:10 JST
+# session-status  PC=019  host=019  updated 2026-12-03 06:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 47
+- 案件数: 49
 
-- 019・cafe-app-issues-0300・停止・最終更新 12/03 03:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・cafe-app-issues-0300・金さん待ち・原因確定（Vercel Hobby の利用上限超過・支払い不要）。Netlify 移行は金さんの はい/いいえ 待ち。ふわへは未送信（000 から送る）・期限2026-12-03 10:00 JST（金さんの判断）・次:000 でふわへ送信（SEND_RESULT.md の手順、本文は REPORT.md の結論と FUWA_MESSAGE）。金さんが「はい」なら 019 で Netlify ログイン→デプロイ→4画面確認
 - 019・cafe-migrate-free-1130・停止・最終更新 11/30 00:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cafe-migrate-hosting-20261127・金さん待ち・作業用019に Netlify の認証経路が1つも無いことを実測で確認（Netlify API 直接照会で 401、CLI にトークンのキー無し、保存トークン無し、Chrome の seisaku-team/nishi 両プロファイルとも netlify 訪問履歴0件、リポジトリに Netlify GitHub App 未接続）。Vercel も `verc・期限なし（旧 Vercel URL は HTTP 402 で停止中のため早いほどよい）・次:着陸後に金さんから「Netlify に Google ログインで入ってよい」の返信1通をもらう。019 の Chrome Default プロファイルは seisaku-team@orgiast.jp でサインイン済みなので、許可後は Claude が Chrome をデバッグポート付きで再起動して Google ログイン→サイト作成→環境変数8件の移送（O
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
@@ -14,19 +14,19 @@
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/03 05:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/03 06:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・fuwa-1946・停止・最終更新 12/02 20:07、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
+- 019・fuwa-1946・金さん待ち・調査完了・result.md 作成済み。送信は判断待ち（kim-inbox ki-20261202204041-0a90）・期限2026-12-03・次:金さんの返事に従い、古川さん・佐藤さんへ送信、未入力チェック作成、550ブロック調査
 - 019・gaprofit-audit-0124・停止・最終更新 12/03 01:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・gb340-rest-0115・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・gb341-remain-1203・完了・最終更新 12/03 00:53、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 019・illumi-kono-probe・停止・最終更新 11/25 18:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・irai-sheet-0127・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・irai-sheet-0127・完了・最終更新 12/03 05:36、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
 - 019・irai-sheet-0314・停止・最終更新 12/03 03:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・irai-sheet-0328・停止・最終更新 12/03 03:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・irai-sheet-0345・停止・最終更新 12/03 05:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・irai-sheet-0345・完了・最終更新 12/03 05:52、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 019・iwata-hoken-list-1202・停止・最終更新 12/02 18:47、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS iwata-list-0012・金さん待ち・新しいお客様用シート（保険会社の学会出展リスト）の作成・15行投入・書式設定・値の読み戻しは完了。共有設定「リンクを知っている全員が閲覧可」だけが 019 から設定できない。memoryserve の GWS プロキシが Drive permissions API を設計上 403 で拒否し、Drive コネクタの share_file は組織承認が必要で拒・期限なし（岩田さんへのリスト送付は 12/2 中の約束だったため、公開共有が済み次第ただちに送る）・次:公開共有を誰かが設定したら、未ログインで開けることを確かめ、BODY.txt の本文で岩田さんへ LINE を送る（送信前に pre-send-reply-check を通す）。金さんに決めてほしいこと: 公開共有を (a) Claude の組織設定で Drive コネクタの share_file を承認する (b) ブラウザの共有ダイアログで直接変更する 
 - 019・lane-repair・停止・最終更新 11/26 02:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -35,13 +35,15 @@
 - 019・STATUS — グロボ依頼 019（4件）・進行中・2026-11-28 04:17 JST 起動。4件（百貨店レンタル／イベント進行セット／AI人材サイト／新規事業ネタ）を調査・設計中。・期限なし（無人自走）・次:自動倉庫の比較調査・企画ネタシート読み取り・既存成果物の集約（並行実行中）の結果を受けて REPORT を書く。
 - 019・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・prevent-deadline-0500・停止・最終更新 12/03 05:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・prevent-deadline-0500・停止・最終更新 12/03 05:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・prevent-deadline-0512・停止・最終更新 12/03 05:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・rule-seiri-0130-019・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・rule-seiri-0500-019・停止・最終更新 12/03 05:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・rule-seiri-0500-019・停止・最終更新 12/03 05:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・rule-seiri-1952・停止・最終更新 12/03 00:23、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 019・session-cap-1126・完了・inventory.mjs 作成・実行完了。4ファイル出力確認済み・期限なし・次:なし（読み取り専用作業のため）
 - 019・stop-confirm-rule-1201・停止・最終更新 12/01 03:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・tangomuto-reply-1125・停止・最終更新 11/25 19:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・tm-classify-0518・完了・list-unconfirmed-019.tsv（146社）の一次情報判定が完了し、RESULT.tsv / NEW-INVESTMENT.tsv / SUMMARY.md / REPORT.md / DONE.txt を作成済み・期限なし・次:000にて、レジテンシャルマネジメント（株）の投資不動産判定の最終確認（ドメイン直接アクセス等）と、未確認4社（ディーアンドケー・バラゴン２８ジャパン・三友商事・東名プレース）の扱いを決定。シート反映・削除・共有・Messenger送信は000が実施
 - 019・tm-deadline-0054・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・完了・read-chat.mjs の作成・実行（終了コード0・20件取得）・検証・REPORT.md 作成まで全要件を実データで確認済み・期限なし・次:なし（中間ファイル `_codex-*.md` / `A_chat_err.txt` の削除可否だけ kim の許可待ち）
 - 019・unsent-ledger・停止・最終更新 12/02 19:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

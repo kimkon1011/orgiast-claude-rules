@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 12:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 13:13 JST
 
-- claude auth: auth status タイムアウト
-- 案件数: 41
+- claude auth: {"at":"2026-12-02T04:13:14.510Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 42
 
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
 - 004・beds24-rooms-1201・停止・最終更新 12/01 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -23,6 +23,7 @@
 - 004・minpaku-price-1124・停止・最終更新 11/24 09:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-plan-2026-12・停止・値下げ案は完成。価格の書き込みは、グロボ無人起動の指示（本番反映禁止）のため未実行。民泊常設方針（2026-11-27）では004が価格変更を実行してよいので、次の民泊担当の回が実行する。・期限2026-12-04 10:00（12/9 の空室に効かせるため、5日前までに反映）・次:C:\Users\kimko\gb-reports\minpaku-profit-95\price-plan-2026-12-02.md を読み、(1) TRIANGLE 12/9〜22 の 9,000円案は GAS 自動下限（getTriangleFloor 9,500/10,500円）より低く次回GAS更新で戻るため、下限側の扱いを決めてから反映 (2)
 - 004・minpaku-profit-95・進行中・11月の月次は 12/01 18:16 に確定した（赤字 ¥-314,638、稼働率 85.6%。history\month-2026-11.md）。月末タスクは 12/01 10:00 に終了コード -196608 で失敗しており、まだ直していない（起動引数が261文字で切れている疑い）・期限2027-01-01 10:00（次回の月末実行）・次:月末タスクの起動引数の全文を読み、Register-ScheduledTask で毎月1日 10:00 に登録し直す。run-monthend.ps1 に黒字判定・稼働率を自動で書く処理を足す（Codex は 12/02 05:27 以降）
+- 004・minpaku-vacancy-diag-20261202・停止・空室原因の調査を codex-do に委譲したが、Codex は無人枠の日次上限（12/3 0:00 回復）、deepseek は 180 秒で打ち切り、gemini-cli は何も書かずに exit 0。REPORT.md は作られていない（作業フォルダの変更も無し・読み戻し済み）・期限2026-12-03 12:00（12/9 からの空室に値下げ・露出の手を打つには、このあたりが限度）・次:12/3 0:00 以降に指示書 C:\Users\kimko\AppData\Local\Temp\codex-vacancy-diag-20261202.md（完了条件・既知の事実を追記済み）で codex-do を再実行し、C:\Users\kimko\nf-minpaku-automation\analysis\hourly-20261202-vac
 - 004・nf-toho-1110-1124・停止・最終更新 11/24 12:20、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・okubo-triangle-1127・停止・最終更新 11/27 23:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・opendrive-archive-1128・停止・最終更新 11/28 04:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -22,6 +22,25 @@ test('LINE送信直前の未読画像はskip-context-checkでも送信停止', a
   assert.equal(posts, 0);
 });
 
+test('LINE送信前整合性チェックへ相手スレッド照合直前のdraftReadAtを渡す', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-draft-read-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, 'body.txt'); fs.writeFileSync(file, withTema('本文です。'));
+  let checkedInput;
+  await main(['--group','C1','--text-file',file,'--skip-context-check'], {
+    home,
+    loadSecrets: async () => ({ LINE_CHANNEL_ACCESS_TOKEN: 'fixture' }),
+    resolveGroup: async () => 'C1',
+    preSendCheck: async () => ({ ok: true, findings: [] }),
+    consistencyCheck: async input => { checkedInput = input; return { ok: true, input: { scheduledSends: [] } }; },
+    cleanup: async () => ({ ok: true }),
+    fetchImpl: async url => url.endsWith('/summary')
+      ? Response.json({ groupName: 'fixture' })
+      : Response.json({ sentMessages: [{ id: 'm1' }] }),
+  });
+  assert.equal(checkedInput.channel, 'line');
+  assert.equal(Number.isFinite(Date.parse(checkedInput.draftReadAt)), true);
+});
+
 test('assertSendableText: 文字化けとプレースホルダ残りは送らない', () => {
   assert.doesNotThrow(() => assertSendableText('皆さん、お疲れさまです。'));
   assert.throws(() => assertSendableText('Ã§Ã£Ã¤Ã¥Ã¦'), /文字化け/);

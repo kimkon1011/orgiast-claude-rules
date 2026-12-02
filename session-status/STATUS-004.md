@@ -1,12 +1,12 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 07:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 08:13 JST
 
-- claude auth: {"at":"2026-12-02T22:13:17.326Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-02T23:13:14.231Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 86
 
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
 - 004・beds24-rooms-1201・停止・最終更新 12/01 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・cafe-app-issues-0300・進行中・最終更新 12/03 05:52、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
+- 004・cafe-app-issues-0300・停止・最終更新 12/03 05:52、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・chukyo-shoumei-1202・完了・中京アドサイン宛ての問い合わせ下書き（seisaku-team、ID r8437999645093563121）を作成し、白川さんへの Beeper DM を 12/2 15:14 に送信・読み戻し済み・期限中京さんへの回答希望 2026-12-04（金）・次:白川さんが下書きを確認して送る。中京さんの回答が来たら、白川さんが見積の照明器具の単価を直す
 - 004・claude-pc-switch-1202・完了・佐藤優奈さん（作業用004）・白川絵美さん（作業用019）へ 12/2 13:54 に Beeper で送信済み、読み戻し一致。担当表は PR #3091 でマージ済み（13:51）。・期限なし・次:13:54 の送信を実行したプロセスの特定と、開けていない白川さんの添付3件（55033・55034・54243）の確認は、別セッションの再発防止作業として扱う。

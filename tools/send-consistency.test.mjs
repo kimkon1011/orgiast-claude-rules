@@ -141,6 +141,18 @@ test('reply-queueの自分自身（row.id === input.draftId）はscheduledSends�
   assert.equal(data.scheduledSends.some(r => r.draftId === 'd1'), false, '自分のdraftIdは除外');
   assert.ok(data.scheduledSends.some(r => r.draftId === 'd2'), '別の項目は含まれる');
 });
+test('schtasksとreply-queueの一時失敗をそれぞれ1回だけ再試行', async t => {
+ const home=temp(t), calls={task:0,queue:0,wait:[]};
+ const deps={
+  home,
+  execFile:(_file,_args,options)=>{calls.task++;assert.equal(options.timeout,60000);if(calls.task===1)throw Error('busy');return '"task","node worker.mjs"\n';},
+  readJsonFile:()=>{calls.queue++;if(calls.queue===1)throw new SyntaxError('writing');return {items:{}};},
+  wait:async ms=>calls.wait.push(ms),
+  gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}
+ };
+ const data=await collectSendConsistency(base,deps);
+ assert.equal(calls.task,2);assert.equal(calls.queue,2);assert.deepEqual(calls.wait,[500]);assert.ok(!data.unverified.includes('scheduledSends'));
+});
 test('Discordだけは未配備のfleet収集器をunsupportedとして明示し、壊れたスナップショットは停止',async t=>{
  const home=temp(t), common={home,taskCsv:'',fetchHistory:async()=>({target:'dm',messages:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[directive],pcMap:{'008':{}}};
  let data=await collectSendConsistency({...base,channel:'discord'},common);

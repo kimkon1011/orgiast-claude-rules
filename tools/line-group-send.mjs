@@ -126,13 +126,14 @@ export async function main(argv=process.argv.slice(2), deps={}) {
     }});
   }
   const urls = [];
+  const draftReadAt = new Date().toISOString();
   assertReplyCheck(await (deps.preSendCheck || checkChannelReply)({ channel: 'line', target: groupId, draft: text, home: deps.home, fetchImpl: fetch, fetchHistory: deps.fetchHistory || fetchSendHistory }));
   for (const f of o.images) urls.push(await (deps.uploadImage ?? uploadImage)(s, f));
   const chunks = buildMessages(text, urls);
   const rawKey = o.retryKey || randomUUID();
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const baseKey = UUID_RE.test(rawKey) ? rawKey : strToUUID(rawKey);
-  const checkInput={channel:'line',to:groupId,text,draftId:o.retryKey || baseKey};
+  const checkInput={channel:'line',to:groupId,text,draftId:o.retryKey || baseKey,draftReadAt};
   const checked=await (deps.consistencyCheck ?? assertSendConsistency)(checkInput,deps);
   for (const [i, messages] of chunks.entries()) {
     const retryKey = i === 0 ? baseKey : randomUUID();

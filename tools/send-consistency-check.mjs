@@ -24,6 +24,7 @@ export function readSentRegistry(home) {
 function jsonFile(file, absent) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT' && absent !== undefined) return absent; throw error; }
 }
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const decode = p => p?.filename ? '' : p?.body?.data ? Buffer.from(p.body.data, 'base64url').toString('utf8') : (p?.parts || []).map(decode).join('\n');
 export function gmailRow(message, extra = {}) {
   const h = Object.fromEntries((message?.payload?.headers || []).map(v => [v.name.toLowerCase(), v.value]));
@@ -173,7 +174,13 @@ export async function collectSendConsistency(input, deps = {}) {
     } catch { missing('threadMessages');missing('sentHistory'); }
   }
   try {
-    const csv = decodeTaskOutput(deps.taskCsv ?? (deps.execFile ?? execFileSync)('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:20000}));
+    let taskOutput = deps.taskCsv;
+    if (taskOutput === undefined) {
+      const run = deps.execFile ?? execFileSync;
+      try { taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000}); }
+      catch { taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000}); }
+    }
+    const csv = decodeTaskOutput(taskOutput);
     const scheduled=scanScheduled(input,{home,taskCsv:csv,...deps});data.scheduledSends.push(...scheduled.rows);data.unverified.push(...scheduled.failures);
   } catch { missing('scheduledSends'); }
   try {
@@ -196,7 +203,16 @@ export async function collectSendConsistency(input, deps = {}) {
     }
   } catch { missing('followupLedger'); }
   try {
-    const queue=deps.sendQueue ?? jsonFile(path.join(home,'.claude','reply-queue','queue.json'),{items:{}});
+    let queue=deps.sendQueue;
+    if (queue === undefined) {
+      const readQueue = deps.readJsonFile ?? jsonFile;
+      try { queue=readQueue(path.join(home,'.claude','reply-queue','queue.json'),{items:{}}); }
+      catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        await (deps.wait ?? wait)(500);
+        queue=readQueue(path.join(home,'.claude','reply-queue','queue.json'),{items:{}});
+      }
+    }
     for(const row of Object.values(queue.items || {})) if(!['sent','done','rejected','expired'].includes(row.state) && row.id !== input.draftId) {
       data.scheduledSends.push({to:row.to || row.thread,subject:row.subject,draftId:row.draftId || row.id,text:row.draft?.text,where:`reply-queue:${row.id}`,status:row.state});
     }

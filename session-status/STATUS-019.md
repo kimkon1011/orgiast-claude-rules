@@ -1,8 +1,9 @@
-# session-status  PC=019  host=019  updated 2026-12-03 03:10 JST
+# session-status  PC=019  host=019  updated 2026-12-03 04:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 42
+- 案件数: 46
 
+- 019・cafe-app-issues-0300・停止・最終更新 12/03 03:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cafe-migrate-free-1130・停止・最終更新 11/30 00:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cafe-migrate-hosting-20261127・金さん待ち・作業用019に Netlify の認証経路が1つも無いことを実測で確認（Netlify API 直接照会で 401、CLI にトークンのキー無し、保存トークン無し、Chrome の seisaku-team/nishi 両プロファイルとも netlify 訪問履歴0件、リポジトリに Netlify GitHub App 未接続）。Vercel も `verc・期限なし（旧 Vercel URL は HTTP 402 で停止中のため早いほどよい）・次:着陸後に金さんから「Netlify に Google ログインで入ってよい」の返信1通をもらう。019 の Chrome Default プロファイルは seisaku-team@orgiast.jp でサインイン済みなので、許可後は Claude が Chrome をデバッグポート付きで再起動して Google ログイン→サイト作成→環境変数8件の移送（O
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
@@ -13,7 +14,7 @@
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/03 03:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/03 04:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -23,6 +24,9 @@
 - 019・gb341-remain-1203・完了・最終更新 12/03 00:53、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 019・illumi-kono-probe・停止・最終更新 11/25 18:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・irai-sheet-0127・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・irai-sheet-0314・停止・最終更新 12/03 03:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・irai-sheet-0328・停止・最終更新 12/03 03:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・irai-sheet-0345・停止・最終更新 12/03 03:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・iwata-hoken-list-1202・停止・最終更新 12/02 18:47、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS iwata-list-0012・金さん待ち・新しいお客様用シート（保険会社の学会出展リスト）の作成・15行投入・書式設定・値の読み戻しは完了。共有設定「リンクを知っている全員が閲覧可」だけが 019 から設定できない。memoryserve の GWS プロキシが Drive permissions API を設計上 403 で拒否し、Drive コネクタの share_file は組織承認が必要で拒・期限なし（岩田さんへのリスト送付は 12/2 中の約束だったため、公開共有が済み次第ただちに送る）・次:公開共有を誰かが設定したら、未ログインで開けることを確かめ、BODY.txt の本文で岩田さんへ LINE を送る（送信前に pre-send-reply-check を通す）。金さんに決めてほしいこと: 公開共有を (a) Claude の組織設定で Drive コネクタの share_file を承認する (b) ブラウザの共有ダイアログで直接変更する 
 - 019・lane-repair・停止・最終更新 11/26 02:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +36,7 @@
 - 019・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・rule-seiri-0130-019・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・rule-seiri-0500-019・停止・最終更新 12/03 02:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・rule-seiri-0500-019・停止・最終更新 12/03 03:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・rule-seiri-1952・停止・最終更新 12/03 00:23、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 019・session-cap-1126・完了・inventory.mjs 作成・実行完了。4ファイル出力確認済み・期限なし・次:なし（読み取り専用作業のため）
 - 019・stop-confirm-rule-1201・停止・最終更新 12/01 03:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -129,6 +129,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-02T12:28:08.834Z",
       "expiresAt": "2026-12-03T12:28:08.834Z"
+    },
+    {
+      "id": "prompt-20261202-152059-4793",
+      "kind": "prompt",
+      "targets": "作業用008",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 014｜待機中\n- 元PC: 014DELL\n- セッションID: 98a8b17f-4527-4f8d-b195-e139d89adf1b\n- cwd: C:\\Users\\USER\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Send the required reply: \"OK\"\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nReply with OK only ping\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "USER",
+      "createdAt": "2026-12-02T15:20:59.051Z",
+      "expiresAt": "2026-12-03T15:20:59.051Z"
     }
   ]
 }

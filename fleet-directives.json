@@ -40,16 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "prompt-20261201-232058-1474",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 現在の作業ディレクトリに WRITE_OK.txt を作成し、内容を WRITE_OK のみにしてください。ファイルを読み返して内容が一致することを確認し、結果を報告してください。\n- 元PC: 008XPS8300\n- セッションID: b78c5415-dc12-4385-8b99-347ca0a63099\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 作業ディレクトリに WRITE_OK.txt を作成し、内容が WRITE_OK であることを読み返して確認する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリに WRITE_OK.txt を作成し、内容を WRITE_OK のみにしてください。ファイルを読み返して内容が一致することを確認し、結果を報告してください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-01T23:20:58.773Z",
-      "expiresAt": "2026-12-02T23:20:58.773Z"
-    },
-    {
       "id": "prompt-20261202-043022-5474",
       "kind": "prompt",
       "targets": "008XPS8300",
@@ -149,6 +139,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-02T22:22:04.665Z",
       "expiresAt": "2026-12-04T22:22:04.665Z"
+    },
+    {
+      "id": "prompt-20261202-232150-9377",
+      "kind": "prompt",
+      "targets": "作業用014",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜Reply with OK only ping\n- 元PC: 018\n- セッションID: 57da8e95-f8f0-4d2a-b966-dc614dce46bd\n- cwd: C:\\Users\\kimko\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Send the message \"OK\"\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nReply with OK only ping\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 4, 10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-02T23:21:50.499Z",
+      "expiresAt": "2026-12-03T23:21:50.499Z"
     }
   ]
 }

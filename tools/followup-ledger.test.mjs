@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
   main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError,
+  probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
   loadLocalStore,
   decideAction,
@@ -1179,7 +1180,8 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
 test('doctor は読取専用・失敗理由を表示、run --dry-run はシートを書かない', async () => {
   await outcomeScenario('doctor', async ({ run, config, mock }) => {
     const sheet = fleetSheet();
-    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets };
+    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets,
+      probeSheetWrites: async () => [{ name: 'append', route: 'POST append', accepted: true, status: 400 }] };
     assert.equal((await capture(() => run(['doctor', '--json'], ctx))).code, 0);
     assert.equal(sheet.writes.length, 0);
     sheet.rows.push(connectorValues('DRY', 'muse'));
@@ -1202,6 +1204,26 @@ test('doctor は読取専用・失敗理由を表示、run --dry-run はシー�
     for (const s of ['dots', 'dotto', 'どっと']) assert.equal(normalizeOwnerAi(s), 'どっと');
     assert.equal(normalizeOwnerAi('Claude Code'), 'Claude Code');
   });
+});
+
+test('書き込み probe は空操作だけを送り relay 許可リスト不足の route を特定する', async () => {
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    requests.push({ url, options });
+    if (url.includes(':append')) throw Object.assign(new Error('channel gws: HTTP 403 GWS request rejected or upstream unavailable'), {
+      status: 403, responseBody: '{"error":"GWS request rejected or upstream unavailable"}',
+    });
+    return new Response('{"error":"empty operation"}', { status: 400, headers: { 'Content-Type': 'application/json' } });
+  };
+  const results = await probeSheetWrites('sheet-id', { fetchImpl, getToken: async () => 'marker' });
+  assert.equal(requests.length, 4);
+  assert.ok(requests.every(({ options }) => !JSON.stringify(JSON.parse(options.body)).includes('userEnteredValue')));
+  assert.deepEqual(JSON.parse(requests.find(({ url }) => url.includes(':append')).options.body).values, []);
+  const append = results.find((result) => result.name === 'append');
+  assert.equal(append.accepted, false);
+  assert.equal(append.category, 'relay allow-list');
+  assert.match(append.error, /POST .*:append/);
+  assert.ok(results.filter((result) => result.name !== 'append').every((result) => result.accepted));
 });
 
 

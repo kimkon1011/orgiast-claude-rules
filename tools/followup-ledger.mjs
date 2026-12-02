@@ -1168,6 +1168,41 @@ export function classifySheetError(error, config, sources = sheetCredentialSourc
   return { category, message: `${category}: ${hint}` };
 }
 
+export const SHEET_WRITE_PROBES = Object.freeze([
+  { name: 'structure', method: 'POST', suffix: ':batchUpdate', body: { requests: [] } },
+  { name: 'valuesBatchUpdate', method: 'POST', suffix: '/values:batchUpdate', body: { valueInputOption: 'RAW', data: [] } },
+  { name: 'append', method: 'POST', suffix: `/values/${encodeURIComponent("'ledger'!A:A")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, body: { range: "'ledger'!A:A", majorDimension: 'ROWS', values: [] } },
+  { name: 'update', method: 'PUT', suffix: `/values/${encodeURIComponent("'ledger'!A1:A1")}?valueInputOption=RAW`, body: { range: "'ledger'!A1:A1", majorDimension: 'ROWS', values: [] } },
+]);
+
+// Empty requests/values exercise the relay allow-list without adding a row or changing a cell.
+// Google may return 400 for an empty operation; reaching that response proves the relay accepted the route.
+export async function probeSheetWrites(spreadsheetId, { fetchImpl = gwsFetch, getToken = getDriveToken, impersonate = DEFAULT_CONFIG.owner } = {}) {
+  const token = await getToken({ scope: 'https://www.googleapis.com/auth/drive', impersonate });
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}`;
+  const results = [];
+  for (const probe of SHEET_WRITE_PROBES) {
+    const route = `${probe.method} /v4/spreadsheets/{spreadsheetId}${probe.suffix}`;
+    try {
+      const response = await fetchImpl(`${base}${probe.suffix}`, {
+        method: probe.method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(probe.body),
+      });
+      const detail = await response.text();
+      const accepted = response.ok || response.status === 400;
+      results.push({ name: probe.name, route, accepted, status: response.status,
+        ...(accepted ? {} : { error: detail.slice(0, 500) }) });
+    } catch (error) {
+      const relayRejected = error?.status === 403 && /channel gws|GWS request rejected/i.test(`${error?.message || ''} ${error?.responseBody || ''}`);
+      results.push({ name: probe.name, route, accepted: false, status: error?.status || null,
+        category: relayRejected ? 'relay allow-list' : 'request failed',
+        error: relayRejected ? `relay の許可リストに ${route} がありません` : String(error?.message || error).slice(0, 500) });
+    }
+  }
+  return results;
+}
+
 function printAddResult(row, store, loaded, config, storeMode, upsert = false) {
   const failed = storeMode === 'sheet' && (store.pendingSync || loaded.sheetError);
   const failure = failed ? (loaded.sheetFailure || classifySheetError(new Error(store.syncError || loaded.sheetError), config)) : null;
@@ -1189,11 +1224,19 @@ async function cmdDoctor(flags, ctxBase = {}) {
       const values = await sheets.get(config.spreadsheetId, `${quoteTab(tab)}!A1:${columnLetter(headers.length)}1`);
       result.headers[tab] = { readable: true, matches: headers.every((h, i) => values[0]?.[i] === h), values: values[0] || [] };
     }
-    result.ok = Object.values(result.headers).every((h) => h.matches);
-    if (!result.ok) result.message = 'シートのヘッダ不一致（doctor は修正しません）';
+    const headersOk = Object.values(result.headers).every((h) => h.matches);
+    if (!headersOk) result.message = 'シートのヘッダ不一致（doctor は修正しません）';
+    result.writes = await (ctxBase.probeSheetWrites || probeSheetWrites)(config.spreadsheetId, {
+      ...(ctxBase.fetchImpl ? { fetchImpl: ctxBase.fetchImpl } : {}),
+      ...(ctxBase.getToken ? { getToken: ctxBase.getToken } : {}),
+      impersonate: result.impersonate,
+    });
+    const blocked = result.writes.filter((probe) => !probe.accepted);
+    result.ok = headersOk && blocked.length === 0;
+    if (headersOk && blocked.length) result.message = `書き込み不可: ${blocked.map((probe) => probe.error || probe.route).join(' / ')}`;
   } catch (error) { Object.assign(result, classifySheetError(error, config, sources)); }
   if (flags.json) console.log(JSON.stringify(result, null, 2));
-  else console.log(`PC: ${result.currentPc} / hubPc: ${result.hubPc}\nconfig: ${result.configPath}\nspreadsheetId: ${result.spreadsheetId || '(未設定)'}\nimpersonate: ${result.impersonate}\n鍵パス: ${sources.keyPath}（${sources.keyExists ? 'あり' : 'なし'}）\nrelay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）\nヘッダ: ${result.ok ? '読取成功・一致' : result.message}`);
+  else console.log(`PC: ${result.currentPc} / hubPc: ${result.hubPc}\nconfig: ${result.configPath}\nspreadsheetId: ${result.spreadsheetId || '(未設定)'}\nimpersonate: ${result.impersonate}\n鍵パス: ${sources.keyPath}（${sources.keyExists ? 'あり' : 'なし'}）\nrelay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）\nヘッダ: ${Object.values(result.headers).every((h) => h.matches) ? '読取成功・一致' : result.message}\n書き込み: ${result.writes?.every((probe) => probe.accepted) ? '到達成功' : result.message || '確認失敗'}`);
   return result.ok ? 0 : 3;
 }
 

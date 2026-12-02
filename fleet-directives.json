@@ -40,16 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "prompt-20261201-232058-1474",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 現在の作業ディレクトリに WRITE_OK.txt を作成し、内容を WRITE_OK のみにしてください。ファイルを読み返して内容が一致することを確認し、結果を報告してください。\n- 元PC: 008XPS8300\n- セッションID: b78c5415-dc12-4385-8b99-347ca0a63099\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 作業ディレクトリに WRITE_OK.txt を作成し、内容が WRITE_OK であることを読み返して確認する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリに WRITE_OK.txt を作成し、内容を WRITE_OK のみにしてください。ファイルを読み返して内容が一致することを確認し、結果を報告してください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-01T23:20:58.773Z",
-      "expiresAt": "2026-12-02T23:20:58.773Z"
-    },
-    {
       "id": "prompt-20261202-043022-5474",
       "kind": "prompt",
       "targets": "008XPS8300",
@@ -149,6 +139,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-02T22:22:04.665Z",
       "expiresAt": "2026-12-04T22:22:04.665Z"
+    },
+    {
+      "id": "prompt-20261202-232132-1474",
+      "kind": "prompt",
+      "targets": "作業用014",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜待機中\n- 元PC: 018\n- セッションID: 2f95755f-f0cd-4972-8e4a-897dcf9fd0f4\n- cwd: C:\\Users\\kimko\\gb-reports\\tm-send-0410\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Start processing the copy spreadsheet: remove company names from list-investment.tsv and list-unconfirmed.tsv in the '企業名一覧' tabs, record removals in REMOVED.md, and proceed with step 1.\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは018（C:\\Users\\kimko）上の Claude Code です。この案件フォルダ C:\\Users\\kimko\\gb-reports\\tm-send-0410 で作業します。いますぐ始める。他の claude -p は終了・変更しない。パスワード・トークン・口座番号・電話番号・Teamsの会議ID・パスコードは書かない。 金さん 12/3 3:40 の指示（承認済み・送ってよい）：「企業名を入れて送ってよい。投資不動産かどうかのチェックは企業名を調べて外して。」 背景：014の tm-send-0340 が、1105社の一次情報確認と分類までは終えたあと、セッション上限（7:00 JST再開）で途中終了した。コピーの行削除・閲覧権限・送信・台帳は未実施。同じ調査を最初からやり直さない。このフォルダにコピーした分類結果を使う。元シート（1Mv1E と 1IXu）は一行も変えない。編集してよいのはコピー https://docs.google.com/spreadsheets/d/1212cXGLIjvRcotymbAfv10W_gsmc-gtggfV1jBVQTMw/edit だけ。 入力ファイル： - list-investment.tsv：投資不動産と一次情報で確定した14社（J&Pアセットマネジメントの表記違い2件を含む） - list-unconfirmed.tsv：判断がつかない440社。指示どおり外す側に寄せ、「未確認」と書く - remove-companies.tsv：上記の合算（カテゴリ・社名・URL・理由） - classify-result.json：分類の詳細（根拠URL・引用） - copy-dump.json：コピー取得時点のタブと行（削除対象の行特定に使う） - komawari-result.json / komawari-index.tsv / komawari-verification.json：小間割り110行の取得結果（成功91、失敗19は未確認として外す） - BODY.txt：送る確定稿。一字も変えない 手順： 1. コピーの「企業名一覧」「企業名一覧(あり)」など企業名があるタブから、list-investment と list-unconfirmed の社名行をすべて外す。表記ゆれ（全角半角・株式会社の有無）も同じ会社なら外す。外した社名と根拠を REMOVED.md に一覧で残す。投資不動産確定は根拠URLと引用。判断不能は「未確認」と理由。 2. 「小間割りURL」も調べる。komawari の抽出テキストに投資不動産14社が載っている行、および取得失敗・判別不能の19行は外す。根拠を REMOVED.md に書く。必要なら Drive の図を読み、一次情報で判断する。 3. 佐竹正臣様・大橋佑紀様のメールアドレスは、014がチャット履歴・既存記録・Gmail検索で見当たらなかった。改めて一次情報で見つかれば、そのアドレスに閲覧権限を付ける。見つからなければ「リンクを知っている全員が閲覧可」（anyone with the link can view）にし、個別メールは付けない。SHARE-RECORD.md に結果を書く。 4. 送る前に Messenger「オージャスト×TM」（Beeper chat id 1672）を listMessages で読み、同じ返事がまだ無いことを再確認する。014時点の自分側最終送信は 11/30 09:10。送済みなら再送しない。 5. …\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 4, 10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-02T23:21:32.879Z",
+      "expiresAt": "2026-12-03T23:21:32.879Z"
     }
   ]
 }

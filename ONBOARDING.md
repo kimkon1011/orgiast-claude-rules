@@ -1,8 +1,11 @@
+ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。
+ルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。
+
 # オージャスト Claude Code 共通ルール（圧縮版）
 
 オージャスト社内で Claude Code を使う全メンバー共通の恒久ルール。**判断基準はここに全部載せる。手続きの詳細・コードテンプレ・過去事例は各項目末尾の GitHub raw URL（`https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/rules-extracted/*.md`）を必要時に WebFetch で参照**（本ファイルは要約、詳細ファイルに情報の欠落なし）。
 
-> 追加用ルールです。既存の個人 `~/.claude/CLAUDE.md` を置き換えず追記（マージ）してください。矛盾する箇所は手動調整、不明点は kim@orgiast.jp へ。
+> 本文は RULES-MASTER の参照先です。各PCへの配布は案内だけにします。
 
 ---
 

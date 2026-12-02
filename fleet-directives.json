@@ -50,16 +50,6 @@
       "expiresAt": "2026-12-02T18:01:49.666Z"
     },
     {
-      "id": "prompt-20261201-112033-8809",
-      "kind": "prompt",
-      "targets": "カフェ用015",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜【12/01/12:00まで・納期12/01】イルミネーション案件で、事前仕込み費用をいくらで打診したかを確認する\n- 元PC: 008XPS8300\n- セッションID: 3db286ee-1eb0-4f1e-8bab-9cc66477ee5f\n- cwd: C:\\Users\\user\n- 期日: なし\n- 止まった理由: 待機期限前\n事前判定の次の手順: Discord案件部屋（1545004125454999632）や過去のやり取り・記録を検索・照会し、事前仕込み費用として打診した金額を確認する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nイルミネーションの案件、事前仕込み費用はいくらで打診してた？\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 3, 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-01T11:20:33.627Z",
-      "expiresAt": "2026-12-02T11:20:33.627Z"
-    },
-    {
       "id": "prompt-20261201-122041-5770",
       "kind": "prompt",
       "targets": "カフェ用015",
@@ -129,6 +119,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-02T10:21:35.347Z",
       "expiresAt": "2026-12-03T10:21:35.347Z"
+    },
+    {
+      "id": "prompt-20261202-112053-0872",
+      "kind": "prompt",
+      "targets": "作業用004民泊用",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜FDL案件（ボートショーAR／HBA食券）の作業をこのセッションで再開する\n- 元PC: 008XPS8300\n- セッションID: 282a5e03-cb8e-430c-85bb-b4ed213badb4\n- cwd: C:\\Users\\user\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: gmail-search.mjs で seisaku-team@ の下書き送信状況と石川様からの新着メールを確認する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nFDLの続きここで\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-02T11:20:53.988Z",
+      "expiresAt": "2026-12-03T11:20:53.988Z"
     }
   ]
 }

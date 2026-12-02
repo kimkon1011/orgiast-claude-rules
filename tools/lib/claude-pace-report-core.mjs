@@ -1,4 +1,5 @@
 import { HUB_ID } from '../portable-knowhow-push.mjs';
+export { planPaceResume } from './pace-resume.mjs';
 
 /** 通知でも省略しない参照先。Drive 未作成時は共有ハブを案内する。 */
 export function reportLocations(date, driveUrl = `https://drive.google.com/drive/folders/${HUB_ID}`) {

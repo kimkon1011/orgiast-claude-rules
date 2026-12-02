@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
+import { planPaceResume } from './lib/pace-resume.mjs';
 import { fetchClaudePlanUsage } from './claude-plan-usage.mjs';
 import { readCodexWindows } from './lib/quota-windows.mjs';
 import { getDriveToken } from './lib/drive-auth.mjs';
@@ -238,9 +239,11 @@ export function decidePace(input) {
  * @param {number} [now]
  * @returns {{hold:boolean, reason:string}}
  */
-export function readPaceHold(home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now()) {
+export function readPaceHold(home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), { account, targetAccount, targetEligible = false } = {}) {
   try {
     const raw = JSON.parse(fs.readFileSync(paceHoldPath(home), 'utf8'));
+    if (account && raw.account && account !== raw.account) return { hold: false, reason: '' };
+    if (targetEligible && targetAccount && raw.account && targetAccount !== raw.account) return { hold: false, reason: '' };
     const until = Date.parse(raw?.until);
     const active = Boolean(raw?.hold) && Number.isFinite(until) && until > now;
     return { hold: active, reason: active ? String(raw?.reason || raw?.status || 'pace-hold') : '' };
@@ -667,7 +670,11 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     sweepLeadMinutes: config.sweepLeadMinutes,
   });
 
-  const holdUntil = new Date(nowMs + HOLD_DEFAULT_MS).toISOString();
+  // Recheck no later than either reset; a 90-minute tick must never extend a reset hold.
+  const resets = [usage?.fiveHour?.resetsAt, usage?.sevenDay?.resetsAt].map(Date.parse).filter(Number.isFinite);
+  const holdUntil = planPaceResume({ now: nowMs, account,
+    resetAt: resets.length ? new Date(Math.min(...resets)).toISOString() : undefined,
+    retryAt: new Date(nowMs + HOLD_DEFAULT_MS).toISOString() }).resumeAt;
   const holdReason = decision.reasons[0] || decision.status;
   if (!opts.dryRun || io.writeHoldOnDryRun) {
     writePaceHold(home, {

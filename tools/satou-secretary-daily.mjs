@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { classifyEstimate, withEstimateSites } from './lib/estimate-sites.mjs';
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -178,19 +179,22 @@ export function extractAimitsu(ms) {
   const out = [],
     seen = new Set();
   for (const x of ms) {
-    if (!/@imitsu\.jp/i.test(x.from || "")) continue;
+    const notice = classifyEstimate(x);
+    if (!notice) continue;
     const h = `${x.subject || ""}\n${x.snippet || ""}\n${x.body || ""}`,
       no = h.match(/案件\s*(?:No|番号)\s*[:：#]?\s*([\w-]+)/i)?.[1] || "",
       company =
         h.match(/企業名\s*[:：]\s*([^\n]+)/)?.[1]?.trim() ||
         h.match(/([^\n]{1,80})様からのメッセージ/)?.[1]?.trim() ||
         "",
-      unanswered = /未回答案件|未回答|回答期限/.test(h),
+      unanswered = !!notice,
       k = `${x.threadId}|${no}|${company}`;
     if ((no || company || unanswered) && !seen.has(k)) {
       seen.add(k);
       out.push({
-        caseNo: no,
+        caseNo: notice.caseNo || no,
+        site: notice.site,
+        handlingStatus: notice.status,
         company,
         unanswered,
         subject: x.subject || "",
@@ -280,7 +284,7 @@ async function mail(deps = {}) {
       'newer_than:2d ((from:satou@orgiast.jp OR to:satou@orgiast.jp OR cc:satou@orgiast.jp OR "佐藤 優奈" OR "佐藤優奈" OR from:imitsu.jp) OR ("社内イベント百貨店" OR to:info@event-shop.jp OR from:event-shop.jp)) -from:saiyo@orgiast.jp -to:saiyo@orgiast.jp',
     r = await (deps.searchGmail || searchGmail)({
       user: USER,
-      query: q,
+      query: withEstimateSites(q),
       max: 100,
       withBody: true,
       bodyLimit: 8000,
@@ -1064,7 +1068,7 @@ export async function run({
         x.plan || x.estimate,
       ]);
   for (const x of gmail.aimitsu.filter((x) => x.unanswered))
-    actions.push(["アイミツ", "", x.subject, x.company, "未回答", x.url]);
+    actions.push([x.site || "アイミツ", "", x.subject, x.company, x.handlingStatus || "未回答", x.url]);
   const report = await buildDailyReport(
     { now, cases, messages: gmail.messages, actions, calendar: cal },
     deps,

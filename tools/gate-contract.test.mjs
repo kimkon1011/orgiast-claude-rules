@@ -23,6 +23,11 @@ test('new rollout entries must declare the seven day window; legacy inventory is
     const row = manifest.gates[name];
     assert.ok(row, `${name}: missing rollout entry`);
     assert.ok(['warn','deny'].includes(row.rollout));
+    if (name === 'progress-handoff-check') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-12-02 金さん: 停止未報告・社内連絡未送信・PC委譲先送りを差し戻す');
+      continue; // Explicit recurrence-prevention instruction, following the existing immediate-policy contract.
+    }
     if (name === 'user-code-input-gate') {
       assert.equal(row.rollout, 'deny');
       assert.equal(row.immediatePolicy, '2026-11-25 kim 指示: AI で回避できるコード入力を user に頼まない');

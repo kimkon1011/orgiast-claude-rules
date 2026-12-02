@@ -129,6 +129,16 @@
       "createdBy": "kimko",
       "createdAt": "2026-12-02T07:21:26.070Z",
       "expiresAt": "2026-12-03T07:21:26.070Z"
+    },
+    {
+      "id": "prompt-20261202-073501-2454",
+      "kind": "prompt",
+      "targets": "作業用004民泊用",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜assist-recruit-1127 の4ファイル（23:00判定・催促スクリ\n- 元PC: 000KimPC\n- セッションID: 833ea8e9-daab-4f9c-82b0-cd7fd4cfdf08\n- cwd: C:\\Users\\uers\\gb-reports\\assist-recruit-1127\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: state.jsonを編集して新しい担当者を設定する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n[headless:claude-ai-run] 回答は1つの最終メッセージに全文を出す。「前の回答のとおり」等の参照は禁止。 [headless:claude-ai-run] One final message with the full result. [CLAUDE-IMPL-OK] You are Claude Code on 000 (000KIMPC / uers). Unattended. Do not ask 金. Do not use codex-do.mjs, cheap-code, or other-model delegates. Edit files yourself with the Write/Edit tools. FILE EDITS ONLY. Do not send Discord, Beeper, or LINE in this run. A previous 360s run on this PC timed out while grepping all of C:\\Users\\uers. Do NOT search the whole profile, AppData, .claude\\projects, node_modules, or nightly-repo. Edit the four files FIRST, write the report, then if time remains do a narrow search only. # Edit first (in this order) under C:\\Users\\uers\\gb-reports\\assist-recruit-1127\\ 1. deadline-2300.mjs 2. chase.mjs 3. natchan-request.txt 4. state.json 5. Then write REPORT-000-script-fix.md # Facts already known - Seal is at Osaka office 東邦ハイツ211. Nationwide / 最寄りの法務局 is wrong. - 田中歩 (id 1456021699769139210, Toyama 射水市) was cancelled by DM 1575859934632087623 at 2026-11-27 22:04:46 JST. Do not keep her as assignee. Do not send her another DM at 23:00. - New recruitment post: 1575860109496553625 at 22:05:28 JST, https://discord.com/channels/715211007307284530/1382593470774120588/1575860109496553625 - Task OrgiastAssistRecruit1127Deadline already runs this deadline-2300.mjs at 23:00. Do not recreate the task. - 11/28 答弁書 is already assigned to なっちゃん. Do not change that. - Roster check found 0 Osaka-confirmed people among the earlier …\n\n## 最後の assistant 発言（末尾2000字）\nNow chase.mjs: replace the three 最寄りの法務局 messages.\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-02T07:35:01.605Z",
+      "expiresAt": "2026-12-03T07:35:01.605Z"
     }
   ]
 }

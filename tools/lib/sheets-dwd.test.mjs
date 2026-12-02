@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSheetsClient } from './sheets-dwd.mjs';
+import { createSheetsClient, parseA1Range, rawCellData } from './sheets-dwd.mjs';
 
 const jsonResponse = (status, body = {}, headers = new Headers()) => ({
   ok: status >= 200 && status < 300,
@@ -27,6 +27,131 @@ function clientFor(responses, options = {}) {
   });
   return { client, calls, sleeps };
 }
+
+const relay403 = () => Object.assign(new Error('channel gws: HTTP 403 {"error":"GWS request rejected or upstream unavailable"}'), {
+  status: 403, responseBody: '{"error":"GWS request rejected or upstream unavailable"}',
+});
+
+test('A1 range parser handles quoted tabs, escaped quotes, columns, and row defaults', () => {
+  assert.deepEqual(parseA1Range("'ledger'!A:AP"), { sheetTitle: 'ledger', columnIndex: 0, rowIndex: 0, endColumn: 'AP' });
+  assert.deepEqual(parseA1Range("'history'!A:G"), { sheetTitle: 'history', columnIndex: 0, rowIndex: 0, endColumn: 'G' });
+  assert.deepEqual(parseA1Range('tab!B12'), { sheetTitle: 'tab', columnIndex: 1, rowIndex: 11, endColumn: null });
+  assert.deepEqual(parseA1Range("'台帳 名'!A1:M1"), { sheetTitle: '台帳 名', columnIndex: 0, rowIndex: 0, endColumn: 'M' });
+  assert.deepEqual(parseA1Range('A2:G'), { sheetTitle: null, columnIndex: 0, rowIndex: 1, endColumn: 'G' });
+  assert.deepEqual(parseA1Range("'Kim''s tab'!C3"), { sheetTitle: "Kim's tab", columnIndex: 2, rowIndex: 2, endColumn: null });
+});
+
+test('RAW cell mapping preserves strings and maps scalar and empty values', () => {
+  assert.deepEqual(rawCellData('001'), { userEnteredValue: { stringValue: '001' } });
+  assert.deepEqual(rawCellData(12.5), { userEnteredValue: { numberValue: 12.5 } });
+  assert.deepEqual(rawCellData(true), { userEnteredValue: { boolValue: true } });
+  for (const value of [null, undefined, '']) assert.deepEqual(rawCellData(value), {});
+  assert.deepEqual(rawCellData(Infinity), { userEnteredValue: { stringValue: 'Infinity' } });
+  assert.deepEqual(rawCellData({ x: 1 }), { userEnteredValue: { stringValue: '[object Object]' } });
+});
+
+test('relay rejection falls back for append and remembers structural route', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    if (url.includes(':append')) throw relay403();
+    if (url.includes('?fields=')) return jsonResponse(200, { sheets: [{ properties: { title: 'ledger', sheetId: 7 } }] });
+    if (url.includes('/values/')) return jsonResponse(200, { values: [['old'], ['001']] });
+    return jsonResponse(200, { replies: [] });
+  };
+  const client = createSheetsClient({ fetchImpl, getToken: async () => 'token' });
+  await client.append('sheet', "'ledger'!A:AP", [['001', 2, true, null]]);
+  await client.update('sheet', "'ledger'!B12", [['next']]);
+  assert.equal(calls.filter(({ url }) => url.includes('/values/')).length, 2);
+  const bodies = calls.filter(({ url }) => url.endsWith(':batchUpdate')).map(({ options }) => JSON.parse(options.body));
+  assert.deepEqual(bodies[0].requests[0], { appendCells: { sheetId: 7, rows: [{ values: [
+    { userEnteredValue: { stringValue: '001' } }, { userEnteredValue: { numberValue: 2 } },
+    { userEnteredValue: { boolValue: true } }, {},
+  ] }], fields: 'userEnteredValue' } });
+  assert.deepEqual(bodies[1].requests[0].updateCells.start, { sheetId: 7, rowIndex: 11, columnIndex: 1 });
+});
+
+test('append fallback does not retry appendCells batchUpdate on 5xx', async () => {
+  const { client, calls, sleeps } = clientFor([
+    relay403(),
+    jsonResponse(200, { sheets: [{ properties: { title: 'expense', sheetId: 3 } }] }),
+    jsonResponse(503),
+  ]);
+  await assert.rejects(client.append('sheet', "'expense'!A:M", [['x']]), /Sheets POST HTTP 503/);
+  assert.equal(calls.filter(([url]) => url.endsWith(':batchUpdate')).length, 1);
+  assert.deepEqual(sleeps, []);
+});
+
+test('updateCells-only fallback batchUpdate still retries on 5xx', async () => {
+  const { client, calls, sleeps } = clientFor([
+    relay403(),
+    jsonResponse(200, { sheets: [{ properties: { title: 'expense', sheetId: 3 } }] }),
+    jsonResponse(503),
+    jsonResponse(200, { replies: [] }),
+  ]);
+  await client.update('sheet', "'expense'!A1", [['x']]);
+  assert.equal(calls.filter(([url]) => url.endsWith(':batchUpdate')).length, 2);
+  assert.deepEqual(sleeps, [2_000]);
+});
+
+test('append fallback returns update range derived from read-back row count', async () => {
+  const { client } = clientFor([
+    relay403(),
+    jsonResponse(200, { sheets: [{ properties: { title: 'expense', sheetId: 3 } }] }),
+    jsonResponse(200, { replies: [] }),
+    jsonResponse(200, { values: [['h'], ['old'], ['a'], ['b']] }),
+  ]);
+  const result = await client.append('sheet', "'expense'!A:M", [['a', 1], ['b', 2]]);
+  assert.deepEqual(result, {
+    spreadsheetId: 'sheet',
+    updates: { spreadsheetId: 'sheet', updatedRange: "'expense'!A3:M4", updatedRows: 2, updatedColumns: 2 },
+  });
+});
+
+test('append fallback resolves an unspecified single tab and rejects short read-back', async () => {
+  const { client } = clientFor([
+    relay403(),
+    jsonResponse(200, { sheets: [{ properties: { title: 'only tab', sheetId: 3 } }] }),
+    jsonResponse(200, { replies: [] }),
+    jsonResponse(200, { values: [['one']] }),
+  ]);
+  await assert.rejects(client.append('sheet', 'A:M', [['a'], ['b']]), /append fallback read-back shorter than appended rows/);
+});
+
+test('relay rejection falls back for update', async () => {
+  const { client, calls } = clientFor([
+    relay403(),
+    jsonResponse(200, { sheets: [{ properties: { title: 'tab', sheetId: 3 } }] }),
+    jsonResponse(200, { replies: [] }),
+  ]);
+  await client.update('sheet', 'tab!B12', [['x']]);
+  assert.match(calls[2][0], /:batchUpdate$/);
+  assert.deepEqual(JSON.parse(calls[2][1].body).requests[0].updateCells.start, { sheetId: 3, rowIndex: 11, columnIndex: 1 });
+});
+
+test('relay rejection combines values batchUpdate into one structural request', async () => {
+  const { client, calls } = clientFor([
+    relay403(),
+    jsonResponse(200, { sheets: [{ properties: { title: 'tab', sheetId: 3 } }] }),
+    jsonResponse(200, { replies: [] }),
+  ]);
+  await client.batchUpdate('sheet', [{ range: 'tab!A1', values: [['a']] }, { range: 'tab!C4', values: [[4]] }]);
+  const requests = JSON.parse(calls[2][1].body).requests;
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].updateCells.start, { sheetId: 3, rowIndex: 3, columnIndex: 2 });
+});
+
+test('Google Response 403 does not trigger structural fallback', async () => {
+  const { client, calls } = clientFor([jsonResponse(403)]);
+  await assert.rejects(client.update('sheet', 'tab!A1', [['x']]), /Sheets PUT HTTP 403/);
+  assert.equal(calls.length, 1);
+});
+
+test('append fallback refuses a non-A starting column', async () => {
+  const { client, calls } = clientFor([relay403()]);
+  await assert.rejects(client.append('sheet', 'tab!B:B', [['x']]), /requires range starting at column A/);
+  assert.equal(calls.length, 1);
+});
 
 test('GETは429から指数待機で再試行して成功する', async () => {
   const { client, calls, sleeps } = clientFor([

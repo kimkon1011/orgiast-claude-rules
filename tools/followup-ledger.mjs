@@ -1028,7 +1028,10 @@ async function persistHistory(ctx) {
   if (storeMode === 'sheet' && sheets && config.spreadsheetId) {
     const pending = store.history.filter((h) => h._pendingSheet);
     try {
-      if (pending.length) await sheets.append(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A:G`, pending.map((h) => [
+      const existing = pending.length ? await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:G`) : [];
+      const existingKeys = new Set(existing.map((row) => JSON.stringify([row[0], row[1], row[2], row[5]])));
+      const missing = pending.filter((h) => !existingKeys.has(JSON.stringify([h.at, h.id, h.status, h.pc])));
+      if (missing.length) await sheets.append(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A:G`, missing.map((h) => [
         h.at, h.id, h.status, h.reason, h.messageId, h.pc, h.ai,
       ]));
       for (const h of pending) delete h._pendingSheet;
@@ -1155,17 +1158,54 @@ export function classifySheetError(error, config, sources = sheetCredentialSourc
   const detail = messages.join(' ');
   let category;
   if (!config.spreadsheetId) category = 'spreadsheetId 未設定';
+  else if (/channel gws:.*403|GWS request rejected/i.test(detail)) category = '中継拒否';
   else if (/\b40[13]\b|権限なし/.test(detail)) category = '権限なし';
   else if (/鍵なし|credential missing|ENOENT/.test(detail)) category = '鍵なし';
   else if (/\b5\d\d\b|fetch|network|通信失敗|ECONN|ETIMEDOUT|timeout|ENOTFOUND/i.test(detail)) category = '通信失敗';
   else category = !sources.keyExists && !sources.relayAvailable ? '鍵なし' : '通信失敗';
-  const hint = category === '権限なし'
+  const hint = category === '中継拒否' ? 'memoryserve の Sheets 許可リストで values 書込経路が拒否されました。batchUpdate 経路を確認してください'
+    : category === '権限なし'
     ? `impersonate=${config.owner || DEFAULT_CONFIG.owner}。シートの共有に ${config.owner || DEFAULT_CONFIG.owner} が編集者か確認してください`
     : category === '鍵なし' ? `確認した鍵パス: ${sources.keyPath} / relay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）`
       : category === 'spreadsheetId 未設定' ? 'config/followup-ledger.json の spreadsheetId を設定してください'
         : 'シートへ到達できません。doctor で確認し、復旧後 sync を実行してください';
   // Do not expose raw upstream bodies, tokens, or credential values.
   return { category, message: `${category}: ${hint}` };
+}
+
+export const SHEET_WRITE_PROBES = Object.freeze([
+  { name: 'structure', method: 'POST', suffix: ':batchUpdate', body: { requests: [] } },
+  { name: 'valuesBatchUpdate', method: 'POST', suffix: '/values:batchUpdate', body: { valueInputOption: 'RAW', data: [] } },
+  { name: 'append', method: 'POST', suffix: `/values/${encodeURIComponent("'ledger'!A:A")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, body: { range: "'ledger'!A:A", majorDimension: 'ROWS', values: [] } },
+  { name: 'update', method: 'PUT', suffix: `/values/${encodeURIComponent("'ledger'!A1:A1")}?valueInputOption=RAW`, body: { range: "'ledger'!A1:A1", majorDimension: 'ROWS', values: [] } },
+]);
+
+// Empty requests/values exercise the relay allow-list without adding a row or changing a cell.
+// Google may return 400 for an empty operation; reaching that response proves the relay accepted the route.
+export async function probeSheetWrites(spreadsheetId, { fetchImpl = gwsFetch, getToken = getDriveToken, impersonate = DEFAULT_CONFIG.owner } = {}) {
+  const token = await getToken({ scope: 'https://www.googleapis.com/auth/drive', impersonate });
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}`;
+  const results = [];
+  for (const probe of SHEET_WRITE_PROBES) {
+    const route = `${probe.method} /v4/spreadsheets/{spreadsheetId}${probe.suffix}`;
+    try {
+      const response = await fetchImpl(`${base}${probe.suffix}`, {
+        method: probe.method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(probe.body),
+      });
+      const detail = await response.text();
+      const accepted = response.ok || response.status === 400;
+      results.push({ name: probe.name, route, accepted, status: response.status,
+        ...(accepted ? {} : { error: detail.slice(0, 500) }) });
+    } catch (error) {
+      const relayRejected = error?.status === 403 && /channel gws|GWS request rejected/i.test(`${error?.message || ''} ${error?.responseBody || ''}`);
+      results.push({ name: probe.name, route, accepted: false, status: error?.status || null,
+        category: relayRejected ? 'relay allow-list' : 'request failed',
+        error: relayRejected ? `relay の許可リストに ${route} がありません` : String(error?.message || error).slice(0, 500) });
+    }
+  }
+  return results;
 }
 
 function printAddResult(row, store, loaded, config, storeMode, upsert = false) {
@@ -1189,11 +1229,21 @@ async function cmdDoctor(flags, ctxBase = {}) {
       const values = await sheets.get(config.spreadsheetId, `${quoteTab(tab)}!A1:${columnLetter(headers.length)}1`);
       result.headers[tab] = { readable: true, matches: headers.every((h, i) => values[0]?.[i] === h), values: values[0] || [] };
     }
-    result.ok = Object.values(result.headers).every((h) => h.matches);
-    if (!result.ok) result.message = 'シートのヘッダ不一致（doctor は修正しません）';
+    const headersOk = Object.values(result.headers).every((h) => h.matches);
+    if (!headersOk) result.message = 'シートのヘッダ不一致（doctor は修正しません）';
+    result.writes = await (ctxBase.probeSheetWrites || probeSheetWrites)(config.spreadsheetId, {
+      ...(ctxBase.fetchImpl ? { fetchImpl: ctxBase.fetchImpl } : {}),
+      ...(ctxBase.getToken ? { getToken: ctxBase.getToken } : {}),
+      impersonate: result.impersonate,
+    });
+    const structureOk = result.writes.some((probe) => probe.name === 'structure' && probe.accepted);
+    const blocked = result.writes.filter((probe) => !probe.accepted && !(structureOk && probe.category === 'relay allow-list'));
+    result.ok = headersOk && blocked.length === 0;
+    if (headersOk && blocked.length) result.message = `書き込み不可: ${blocked.map((probe) => probe.error || probe.route).join(' / ')}`;
+    else if (headersOk && result.writes.some((probe) => !probe.accepted)) result.message = 'values 経路は中継で遮断・batchUpdate 経路で書込可';
   } catch (error) { Object.assign(result, classifySheetError(error, config, sources)); }
   if (flags.json) console.log(JSON.stringify(result, null, 2));
-  else console.log(`PC: ${result.currentPc} / hubPc: ${result.hubPc}\nconfig: ${result.configPath}\nspreadsheetId: ${result.spreadsheetId || '(未設定)'}\nimpersonate: ${result.impersonate}\n鍵パス: ${sources.keyPath}（${sources.keyExists ? 'あり' : 'なし'}）\nrelay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）\nヘッダ: ${result.ok ? '読取成功・一致' : result.message}`);
+  else console.log(`PC: ${result.currentPc} / hubPc: ${result.hubPc}\nconfig: ${result.configPath}\nspreadsheetId: ${result.spreadsheetId || '(未設定)'}\nimpersonate: ${result.impersonate}\n鍵パス: ${sources.keyPath}（${sources.keyExists ? 'あり' : 'なし'}）\nrelay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）\nヘッダ: ${Object.values(result.headers).every((h) => h.matches) ? '読取成功・一致' : result.message}\n書き込み: ${result.writes?.every((probe) => probe.accepted) ? '到達成功' : result.message || '確認失敗'}`);
   return result.ok ? 0 : 3;
 }
 

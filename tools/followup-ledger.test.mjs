@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
   main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError,
+  probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
   loadLocalStore,
   decideAction,
@@ -1166,6 +1167,21 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     assert.equal(await run(['sync'], ctx), 0);
     assert.equal(sheet.rows.filter((v) => v[0] === 'T16-ambiguous').length, 1);
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-ambiguous').length, 1);
+    // History append committed but its response was lost: sync reads A2:G and clears
+    // _pendingSheet instead of appending the same (at,id,status,pc) tuple again.
+    let loseHistoryResponse = true;
+    sheet.sheets.append = async (...args) => {
+      await append(...args);
+      if (loseHistoryResponse && String(args[1]).includes("'history'!")) {
+        loseHistoryResponse = false;
+        throw new Error('fetch failed after history commit');
+      }
+    };
+    assert.equal(await run(addArgs('T16-history-ambiguous', { extra: ['--store', 'sheet'] }), ctx), 3);
+    sheet.sheets.append = append;
+    assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
+    assert.equal(await run(['sync'], ctx), 0);
+    assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
     const missing = await capture(() => run(addArgs('T16-no-id', { extra: ['--store', 'sheet'] }), { ...ctx, config: { ...ctx.config, spreadsheetId: '' } }));
     assert.equal(missing.code, 3);
     assert.match(missing.output, /spreadsheetId 未設定/);
@@ -1173,13 +1189,17 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     const sources = { keyPath: 'missing-key.json', keyExists: false, relay: 'https://relay.invalid/api/gws', relayAvailable: false };
     assert.equal(classifySheetError(new Error('credential missing'), ctx.config, sources).category, '鍵なし');
     assert.equal(classifySheetError(new Error('HTTP 503'), ctx.config, sources).category, '通信失敗');
+    const relayError = Object.assign(new Error('channel gws: HTTP 403'), { status: 403, responseBody: 'GWS request rejected' });
+    assert.equal(classifySheetError(relayError, ctx.config, sources).category, '中継拒否');
+    assert.match(classifySheetError(relayError, ctx.config, sources).message, /memoryserve/);
   });
 });
 
 test('doctor は読取専用・失敗理由を表示、run --dry-run はシートを書かない', async () => {
   await outcomeScenario('doctor', async ({ run, config, mock }) => {
     const sheet = fleetSheet();
-    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets };
+    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets,
+      probeSheetWrites: async () => [{ name: 'append', route: 'POST append', accepted: true, status: 400 }] };
     assert.equal((await capture(() => run(['doctor', '--json'], ctx))).code, 0);
     assert.equal(sheet.writes.length, 0);
     sheet.rows.push(connectorValues('DRY', 'muse'));
@@ -1201,6 +1221,44 @@ test('doctor は読取専用・失敗理由を表示、run --dry-run はシー�
     for (const s of ['fuwa', 'ふわ', 'meta muse', 'muse']) assert.equal(normalizeOwnerAi(s), 'ふわ');
     for (const s of ['dots', 'dotto', 'どっと']) assert.equal(normalizeOwnerAi(s), 'どっと');
     assert.equal(normalizeOwnerAi('Claude Code'), 'Claude Code');
+  });
+});
+
+test('書き込み probe は空操作だけを送り relay 許可リスト不足の route を特定する', async () => {
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    requests.push({ url, options });
+    if (url.includes(':append')) throw Object.assign(new Error('channel gws: HTTP 403 GWS request rejected or upstream unavailable'), {
+      status: 403, responseBody: '{"error":"GWS request rejected or upstream unavailable"}',
+    });
+    return new Response('{"error":"empty operation"}', { status: 400, headers: { 'Content-Type': 'application/json' } });
+  };
+  const results = await probeSheetWrites('sheet-id', { fetchImpl, getToken: async () => 'marker' });
+  assert.equal(requests.length, 4);
+  assert.ok(requests.every(({ options }) => !JSON.stringify(JSON.parse(options.body)).includes('userEnteredValue')));
+  assert.deepEqual(JSON.parse(requests.find(({ url }) => url.includes(':append')).options.body).values, []);
+  const append = results.find((result) => result.name === 'append');
+  assert.equal(append.accepted, false);
+  assert.equal(append.category, 'relay allow-list');
+  assert.match(append.error, /POST .*:append/);
+  assert.ok(results.filter((result) => result.name !== 'append').every((result) => result.accepted));
+});
+
+test('doctor は values 中継拒否でも structure 到達なら fallback 可と判定する', async () => {
+  await outcomeScenario('doctor-fallback', async ({ run, config }) => {
+    const sheet = fleetSheet();
+    const writes = [
+      { name: 'structure', accepted: true, status: 400 },
+      { name: 'append', accepted: false, status: 403, category: 'relay allow-list', error: 'blocked' },
+      { name: 'update', accepted: false, status: 403, category: 'relay allow-list', error: 'blocked' },
+    ];
+    const result = await capture(() => run(['doctor', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, sheets: sheet.sheets, probeSheetWrites: async () => writes,
+    }));
+    assert.equal(result.code, 0);
+    const output = JSON.parse(result.output);
+    assert.equal(output.ok, true);
+    assert.match(output.message, /values 経路は中継で遮断・batchUpdate 経路で書込可/);
   });
 });
 

@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 06:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 07:13 JST
 
-- claude auth: {"at":"2026-12-02T21:13:24.741Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-02T22:13:17.326Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 86
 
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -36,7 +36,7 @@
 - 004・ishii-data-apply-1202・金さん待ち・dry-run で「写真欄に移す文は0件」「打合せ記録が0件で案の登録先が無い」と分かり、想定と違うため apply を止めた（本番DBは無変更）・期限なし・次:打合せ記録「11/25 打合せ（あつまる 石井さん）」を1件作って3案を付けてよいか、の返事を受けたら、作業ブランチ fix/ishii-workflow-pnpm-version でスクリプトを直して dry-run → apply
 - 004・iwata-hoken-list-1202・完了・リスト（スプレッドシート・CSV・LINE用テキスト）を作成。岩田さんへの送信は金さんの確認待ち（このセッションでは送らない指示）・期限2026-12-02 24:00（岩田さんへ今日中に送ると連絡済み）・次:金さんが「送ってよい」と言えば line-text.txt を岩田さんLINE（!a7Ob1DuECUMAUnUHmvCW:beeper.local）へ送信前チェックを通して送る。「先日送った企業一覧」が別にあれば、その一覧で照合し直す
 - 004・iwata-hoken-verify-1924・完了（送信はしていない）・医師のとも4行を確認済みで追加、エムエスビー・きわみフィナンシャル・ロードを要確認に分け、シート（21行読み戻し一致）・CSV・line-text・REPORT.md を更新した・期限なし（作業期限 2026-12-02 21:30 より前に完了）・次:金さんが LINE 案（REPORT.md 末尾）を岩田さんへ送るか決める。【参考】段落を残すか消すかも金さんの判断
-- 004・kimlinetenso-bounce-0350・進行中・最終更新 12/03 05:05、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
+- 004・kimlinetenso-bounce-0350・停止・最終更新 12/03 05:05、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・kitami-1127・金さん待ち・嵐様・黒崎様宛の LINE 下書きを 04-drafts.md に作成済み（未送信）。送ってよいかと、インド滞在期間の食い違い（11/29〜12/4 と 11/27〜12/6）は金さんにしか決められない。再見積の画像2枚と REAX の返信（Yahoo）はまだ読めていない・期限2026-11-28 08:00 JST 以降に送信可（承認後）・次:11/28 00:29 JST に 000 の Beeper 中継が ETIMEDOUT（05-recheck.out.txt）。まず中継を復旧し、2トークの新着を照会する。金さんの承認が出たら、11/28 8:00 JST 以降に、2つのトークの新着を読み直してから 000 の Beeper で送る。並行して、000 の beeper-gateway を更
 - 004・kitami-1127-scripts・停止・最終更新 11/28 00:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・local-seo-1125・停止・最終更新 11/25 15:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -83,7 +83,7 @@
 - 004・targetmedia-ohashi-1202-pr・完了・最終更新 12/02 05:59、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 004・tasks・停止・最終更新 11/24 09:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・timee-ishifuku-1202・完了・読み取り調査を終え REPORT.md を作成（推奨: 石福さんの修正依頼 14:39〜16:35 を承認。実施計画書の実働欄と一致）・期限なし・次:なし（承認の可否は fuwa-1202-1648 の REPORT.md で金さんに照会済み）
-- 004・tm-classify-0518・停止・最終更新 12/03 06:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・tm-classify-0518・停止・最終更新 12/03 07:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tm-send-0411・停止・このセッション（pid 121192、05:23〜）は「フォルダ内のみ・ネットワーク/Sheets API/MCP 禁止」で起動され、実行内容の本文が空だった。フォルダ内の codex-task-1-filter.md（454社・小間割り91行を除外）は POLICY-CHANGE.md（金さん 05:17）に反するため実行しなかった。方針どおりの除外データ・期限2026-12-03 午前中（POLICY-CHANGE.md「今日の午前中に送れるよう」）・次:ネットワークの使えるセッション（PID 123000 または 000）が codex-task-2-policy.md を codex-do に渡して filtered-policy-0517.json を作り、そのあと POLICY-CHANGE.md の手順3〜7（未確認の再判定、コピーへの反映、共有、二重送信を確認したうえで BODY.txt を1回送
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・trial-decline-1202・完了・最終更新 12/02 01:52、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし

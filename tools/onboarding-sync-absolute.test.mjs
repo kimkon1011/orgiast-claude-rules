@@ -45,6 +45,8 @@ assert.match(rules, /再送分も含めて通算2回まで/);
   assert.match(rules, /最上位の解釈原則/);
   assert.match(rules, /長期的利益の最大化に照らして解釈する/);
   assert.match(rules, /000は会社の業務に使う/);
+  assert.match(rules, /佐藤さんは承認者ではない/);
+  assert.ok(!rules.includes(['すべて佐藤優奈さん', 'に取る'].join('')));
   for (const heading of Object.values(TEMA_RULE_HEADINGS)) assert.ok(rules.includes(heading), `${heading} が絶対ルールの抽出結果に含まれる`);
   assert.ok(rules.includes(CARD_NOTICE), `${CARD_NOTICE} が絶対ルールの抽出結果に含まれる`);
   const mirrored = fs.readFileSync(new URL('../rules/absolute-rules.md', import.meta.url), 'utf8');

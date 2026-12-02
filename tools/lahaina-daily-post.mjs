@@ -127,7 +127,7 @@ async function runUnlocked({
   };
   if (quota && quota.until > date) return requestBeeper();
   try {
-    const stdout = await sender({ text, date, dryRun });
+    const stdout = await sender({ text, date, dryRun, home });
     if (stdout) log(stdout.trimEnd());
     if (dryRun) return 0;
     if (!/^push 1\/1: HTTP 200 sentMessages=1 ids=\S+ retryKey=/m.test(stdout ?? '')) {

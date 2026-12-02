@@ -14,6 +14,7 @@ import { convergeMobileStandby } from './mobile-standby.mjs';
 export { classifyTaskActions } from './setup-task-hidden-actions.mjs';
 import { inspectTaskHiddenActions } from './setup-task-hidden-actions.mjs';
 import { convergeDeadlineTasks } from './setup-deadline-watch.mjs';
+import { convergeGroboDirectAudit } from './setup-grobo-direct-audit.mjs';
 import { convergeNightlyReload } from './setup-nightly-reload.mjs';
 import { convergeNodeRuntimeSecurity } from './setup-node-runtime-security.mjs';
 
@@ -416,6 +417,18 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       }
       results.push({ item: { id: 'deadline-watch', severity: 'required', description: outcome.description }, ...outcome });
       diag.end('deadline-watch', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      diag.begin('grobo-direct-audit');
+      let outcome;
+      try {
+        outcome = convergeGroboDirectAudit({ home });
+      } catch (error) {
+        diag.execFileSyncFail('grobo-direct-audit', { status: error?.status, signal: error?.signal, stderr: error?.stderr });
+        outcome = { description: String(error?.message || error).split(/\r?\n/)[0], status: 'NG', checked: true, repaired: false };
+      }
+      results.push({ item: { id: 'grobo-direct-audit', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('grobo-direct-audit', outcome.status);
     }
     diag.begin('emit');
     emit(results);

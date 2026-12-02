@@ -16,8 +16,8 @@ export function guard(event, env = process.env, home = env.ORGIAST_HOME || os.ho
   if (!protectedPath) return { block: false };
   const text = [input.content, input.new_string, ...(input.edits || []).map(e => e.new_string)].filter(x => typeof x === 'string').join('\n');
   let existing = '';
-  try { existing = fs.readFileSync(path.resolve(event.cwd || process.cwd(), input.file_path || input.path), 'utf8'); } catch {}
-  const rule = /すること|しない|禁止|必ず|厳命|ルール|絶対|🔴|▶/.test(text) || /^\s*type:\s*feedback\s*$/m.test(text + '\n' + existing);
+  try { existing = fs.readFileSync(path.resolve(event.cwd || process.cwd(), rawPath.replace(/^~(?=[\\/])/, home)), 'utf8'); } catch {}
+  const rule = /すること|しない|禁止|必ず|厳命|ルール|絶対|🔴|▶/.test(text) || /^\s*type:\s*["']?feedback["']?\s*$/m.test(text + '\n' + existing);
   return rule ? { block: true, reason: '正本 RULES-MASTER への提案に回してください: node tools/rules-propose.mjs --text-file <file>' } : { block: false };
 }
 if (isEntry(import.meta.url)) {

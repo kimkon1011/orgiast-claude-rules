@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
 import { check } from './grobo-exec-gate.mjs';
 import { guard } from './hooks/rule-write-guard.mjs';
-import { applyCanon, archiveSources, NOTICE, MEMORY_NOTICE, ARCHIVE } from './lib/rules-canon.mjs';
+import { applyCanon, archiveSources, NOTICE, MEMORY_NOTICE, ARCHIVE, isFeedback } from './lib/rules-canon.mjs';
 import { sweepCases, resetTime } from './lib/case-limit-resume.mjs';
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'canon-0346-'));
@@ -58,8 +58,25 @@ test('archives redact before writing and feedback without canonical entry is pre
   const result = archiveSources({ home, repo, pc: '008' }); assert.equal(result.files, 2);
   assert.ok(!fs.readFileSync(path.join(repo, ARCHIVE, '008/projects/p/memory/a.md'), 'utf8').includes('private'));
   const read = (_r, rel) => rel === 'RULES-MASTER.md' ? '# RULES-MASTER' : fs.readFileSync(path.join(repo, rel), 'utf8');
-  assert.equal(applyCanon({ home, repo, pc: '008', read, apply: true }).exitCode, 2);
+  const applied = applyCanon({ home, repo, pc: '008', read, apply: true });
+  assert.equal(applied.partial, true);
+  assert.equal(applied.preservedFeedback.length, 1);
   assert.match(fs.readFileSync(f, 'utf8'), /type: feedback/);
+});
+test('nested and quoted feedback metadata is archived and migrated only with its canonical source', () => {
+  const home = temp(), repo = temp(), f = path.join(home, '.claude/projects/p/memory/a.md');
+  const content = '---\nname: test\nmetadata:\n  type: "feedback"\n---\n確認の教訓';
+  assert.equal(isFeedback(content), true);
+  assert.equal(isFeedback('---\ntype: project\n---\nexample:\n type: feedback'), false);
+  write(path.join(home, '.claude/CLAUDE.md'), 'original'); write(f, content);
+  assert.equal(archiveSources({ home, repo, pc: '008' }).files, 2);
+  assert.equal(guard({ tool_name: 'Write', tool_input: { file_path: f, content } }, {}, home).block, true);
+  const rel = `${ARCHIVE}/008/projects/p/memory/a.md`;
+  const read = (_r, name) => name === 'RULES-MASTER.md' ? `# Canon\n出典: ${rel}\n確認の教訓` : fs.readFileSync(path.join(repo, name), 'utf8');
+  const applied = applyCanon({ home, repo, pc: '008', read, apply: true });
+  assert.equal(applied.partial, false);
+  assert.equal(fs.readFileSync(f, 'utf8').trim(), MEMORY_NOTICE);
+  assert.equal(fs.readFileSync(path.join(home, '.claude/archive/rules-sources-20261203/projects/p/memory/a.md.bak'), 'utf8'), content);
 });
 function makeCase(home, age, now) {
   const dir = path.join(home, 'gb-reports/case');

@@ -27,11 +27,15 @@ export function walk(dir) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isSymbolicLink() ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 }
+export function isFeedback(text) {
+  const frontmatter = String(text).replace(/^\uFEFF/, '').match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
+  return !!frontmatter && /^\s*type:\s*["']?feedback["']?\s*$/m.test(frontmatter);
+}
 export function sources(home) {
   const base = path.join(home, '.claude');
   const files = [path.join(base, 'CLAUDE.md')];
   for (const p of walk(path.join(base, 'projects'))) {
-    if (/[\\/]memory[\\/][^\\/]+\.md$/i.test(p) && /^---\s*\r?\n[\s\S]*?^type:\s*feedback\s*$/m.test(fs.readFileSync(p, 'utf8'))) files.push(p);
+    if (/[\\/]memory[\\/][^\\/]+\.md$/i.test(p) && isFeedback(fs.readFileSync(p, 'utf8'))) files.push(p);
   }
   for (const p of walk(path.join(base, 'skills'))) if (path.basename(p) === 'SKILL.md') files.push(p);
   return files.filter(p => fs.existsSync(p));
@@ -73,16 +77,18 @@ export function applyCanon({ home = os.homedir(), repo = repoRoot, pc = pcName(h
     if (current && current !== pointer(home) && redactSource(current) !== archived) throw new Error('source changed after archive');
   }
   catch { return { ok: false, exitCode: 2, pc, reason: 'origin/main の正本またはPCアーカイブ未確認', changed: [] }; }
-  const entries = sources(home).filter(p => !/[\\/]skills[\\/]/.test(p));
+  let entries = sources(home).filter(p => !/[\\/]skills[\\/]/.test(p));
+  const preservedFeedback = [];
   // Each feedback must be archived and explicitly migrated before it may be replaced.
   for (const p of entries.filter(p => path.basename(p) !== 'CLAUDE.md')) {
     const rel = path.relative(path.join(home, '.claude'), p).replaceAll('\\', '/');
     try {
       const archived = read(repo, `${ARCHIVE}/${pc}/${rel}`);
       if (archived !== redactSource(fs.readFileSync(p, 'utf8')) && fs.readFileSync(p, 'utf8').trim() !== MEMORY_NOTICE) throw new Error('changed');
-      if (!master.includes(`${ARCHIVE}/${pc}/${rel}`)) throw new Error('not migrated');
+      if (!master.includes(`${ARCHIVE}/${pc}/${rel}`)) preservedFeedback.push({ path: p, reason: '正本未収録・矛盾確認待ち。元本文を保持' });
     } catch { return { ok: false, exitCode: 2, pc, reason: `feedback 未収録: ${rel}`, changed: [] }; }
   }
+  entries = entries.filter(p => !preservedFeedback.some(item => item.path === p));
   const mirrors = [['.codex', 'AGENTS.md'], ['.gemini', 'GEMINI.md']].map(parts => path.join(home, ...parts)).filter(p => fs.existsSync(path.dirname(p)));
   const changed = [];
   for (const p of [...entries, ...mirrors]) {
@@ -95,5 +101,5 @@ export function applyCanon({ home = os.homedir(), repo = repoRoot, pc = pcName(h
       fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body);
     }
   }
-  return { ok: true, pc, mode: apply ? 'apply' : 'dry-run', changed };
+  return { ok: true, partial: preservedFeedback.length > 0, preservedFeedback, pc, mode: apply ? 'apply' : 'dry-run', changed };
 }

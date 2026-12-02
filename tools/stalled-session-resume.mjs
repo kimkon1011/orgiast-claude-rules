@@ -430,6 +430,16 @@ stuck=それ以外で進められなかった。
   return { outcome, reason: outcome === 'timeout' ? result.status : reason, ...(outcome === 'waiting-human' ? { askId: report.askId.trim() } : {}), ...execution };
 }
 
+async function executeNonClaudeFallback(record, options, io = {}) {
+  return executeFallback(record, options, {
+    ...io,
+    runChild: io.runChild ?? ((executable, prompt, repoCwd, historyCwd, timeoutMs) => runChild(
+      executable, prompt, repoCwd, historyCwd, timeoutMs,
+      { executor: 'cheap-code', allowClaudeFallback: false, headlessJob: 'stalled-session-resume:non-claude-fallback' },
+    )),
+  });
+}
+
 // 夜間は対話 Claude が動かず OAuth accessToken が更新されない。usage API が 401 / expiresAt 切れのときだけ
 // Claude CLI に最小の非対話呼び出しをさせて refresh し、fetchClaudePlanUsage を1回だけ再試行する。
 // トークン値は読んでもログに出さない。.credentials.json の書き換えは CLI に任せる（APIキー経路は作らない）。
@@ -483,9 +493,19 @@ export async function executeHourlyFork(record, { timeoutMs, resultFile, previou
   const usage = await (io.fetchHourlyPlanUsage ?? fetchHourlyPlanUsage)(home, io);
   const stopPct = (io.hourlyResumePolicy ?? hourlyResumePolicy)().planUsageStopPct ?? 85;
   const percents = usage?.available ? [usage.fiveHour?.utilization, usage.sevenDay?.utilization] : [guard.weeklyPercent, guard.fiveHourPercent];
-  if (!percents.some(v => v != null && Number.isFinite(Number(v))) || percents.some(v => v != null && Number(v) >= stopPct)) {
+  if (!percents.some(v => v != null && Number.isFinite(Number(v)))) {
+    const usageReason = formatUsageUnknownSkipReason(usage);
+    if (/^usage-unknown-or-blocked: credentials:/i.test(usageReason)) {
+      if (io.hourlyStats) io.hourlyStats.seatGuard += ';plan-usage-unavailable-non-claude';
+      const fallback = await (io.runNonClaudeFallback ?? executeNonClaudeFallback)(record, { timeoutMs, resultFile, previous }, io);
+      return { ...fallback, delegatedWithoutClaudeUsage: true, usageReason };
+    }
     if (io.hourlyStats) io.hourlyStats.seatGuard += ';plan-usage-stopped';
-    return { outcome: 'skipped', executor: 'none', reason: usage?.available ? 'planUsageStopPct' : formatUsageUnknownSkipReason(usage) };
+    return { outcome: 'skipped', executor: 'none', reason: usageReason };
+  }
+  if (percents.some(v => v != null && Number(v) >= stopPct)) {
+    if (io.hourlyStats) io.hourlyStats.seatGuard += ';plan-usage-stopped';
+    return { outcome: 'skipped', executor: 'none', reason: 'planUsageStopPct' };
   }
   const forkSessionId = (io.randomUUID ?? randomUUID)();
   const acquire = io.acquireSessionLock ?? acquireSessionLock;

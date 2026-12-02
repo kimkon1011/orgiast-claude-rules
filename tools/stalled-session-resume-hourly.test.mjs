@@ -177,6 +177,28 @@ test('再試行でも usage 不明なら skip し理由に HTTP 401 を含む', 
   assert.match(result.reason, /usage-unknown-or-blocked: HTTP 401/);
 });
 
+test('Claude credentials 欠落時は対象パスを残して非Claude経路で再開する', async t => {
+  const home = homeFor(t), file = path.join(home, 'source.jsonl');
+  fs.writeFileSync(file, 'source'); fs.utimesSync(file, new Date(0), new Date(0));
+  const credentialPath = path.join(home, '.claude', '.credentials.json');
+  let fallbackCalls = 0;
+  const result = await executeHourlyFork({ sessionId: 'source', file, cwd: home, displayTitle: 'Task' }, { timeoutMs: 1000 }, {
+    home, evaluateGuard: async () => ({ blocked: false, reason: 'usage-unavailable' }), hourlyResumePolicy: policy,
+    fetchHourlyPlanUsage: async () => ({ available: false, reason: `credentials: ENOENT (${credentialPath}; provider=claude-oauth)` }),
+    runNonClaudeFallback: async () => {
+      fallbackCalls++;
+      return { outcome: 'progressed', executor: 'codex-do', executorAttempts: [{ executor: 'codex-do', status: 'success' }], reason: '実装と検証を完了' };
+    },
+    execFile: () => assert.fail('must not spawn Claude'),
+  });
+  assert.equal(fallbackCalls, 1);
+  assert.equal(result.outcome, 'progressed');
+  assert.equal(result.executor, 'codex-do');
+  assert.equal(result.delegatedWithoutClaudeUsage, true);
+  assert.match(result.usageReason, new RegExp(credentialPath.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')));
+  assert.match(result.usageReason, /provider=claude-oauth/);
+});
+
 test('expiresAt 切れでも refresh を1回試し、429は refresh せず理由を残す', async t => {
   assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'HTTP 401' }, { home: 'x', now: 10, readExpiresAt: () => 20 }), true);
   assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'HTTP 429' }, { home: 'x', now: 10, readExpiresAt: () => 5 }), true);

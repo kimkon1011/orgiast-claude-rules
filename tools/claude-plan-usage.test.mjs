@@ -36,3 +36,11 @@ test('scoped limit at 85 percent produces delegation warning', () => {
 });
 test('plan usage 401 remains unavailable', async (t) => assert.deepEqual(await fetchClaudePlanUsage({ home: home(t), fetchImpl: async () => ({ ok: false, status: 401 }) }), { available: false, reason: 'HTTP 401' }));
 test('plan usage network error remains unavailable', async (t) => { const x = await fetchClaudePlanUsage({ home: home(t), fetchImpl: async () => { throw new TypeError('offline'); } }); assert.equal(x.available, false); assert.match(x.reason, /network/); assert.equal(x.utilization, undefined); });
+test('missing credentials names the absolute path and provider', async (t) => {
+  const h = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-missing-')); t.after(() => fs.rmSync(h, { recursive: true, force: true }));
+  const result = await fetchClaudePlanUsage({ home: h, fetchImpl: async () => assert.fail('must not fetch') });
+  assert.equal(result.available, false);
+  assert.match(result.reason, /credentials: ENOENT/);
+  assert.match(result.reason, new RegExp(path.join(h, '.claude', '.credentials.json').replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')));
+  assert.match(result.reason, /provider=claude-oauth/);
+});

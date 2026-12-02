@@ -139,6 +139,16 @@
       "createdBy": "USER",
       "createdAt": "2026-12-02T15:21:15.667Z",
       "expiresAt": "2026-12-03T15:21:15.667Z"
+    },
+    {
+      "id": "prompt-20261202-162040-9741",
+      "kind": "prompt",
+      "targets": "作業用019",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜待機中\n- 元PC: 008XPS8300\n- セッションID: b93938d7-e27b-4fa5-8ff1-b5973029111b\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 作業ディレクトリに WRITE_OK.txt を作成して WRITE_OK を書き込み、一致確認後に REPORT.md に結果を記録する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリに WRITE_OK.txt を作成し、内容を WRITE_OK のみ（UTF-8 BOMなし、改行なし）にしてください。その後ファイルを読み返し、一致を確認して結果を REPORT.md に記録してください。その他の変更や送信は不要です。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-02T16:20:40.783Z",
+      "expiresAt": "2026-12-03T16:20:40.783Z"
     }
   ]
 }

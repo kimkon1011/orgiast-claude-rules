@@ -10,9 +10,9 @@ export async function resolveReset(job, { home = homeDefault() } = {}) {
   // No guessed reset: use the existing authenticated plan-usage reader for this account only.
   if (!/^claude(?:\.exe|\.cmd)?$/i.test(path.basename(job.executable || ''))) return null;
   const { fetchClaudePlanUsage } = await import('./claude-plan-usage.mjs');
-  const usage = await fetchClaudePlanUsage({ home });
+  const usage = await fetchClaudePlanUsage({ home, fetchImpl: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15000) }) });
   if (!usage?.available) return null;
-  const windows = [usage.fiveHour, usage.sevenDay].filter(w => Number(w?.utilization) >= 85);
+  const windows = [Number(usage.fiveHour?.utilization) >= 97 ? usage.fiveHour : null, Number(usage.sevenDay?.utilization) >= 95 ? usage.sevenDay : null].filter(Boolean);
   const dates = windows.map(w => Date.parse(w.resetsAt || w.resetAt)).filter(Number.isFinite);
   return dates.length ? new Date(Math.max(...dates)).toISOString() : null;
 }

@@ -810,6 +810,9 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
   if (guardVerdict.blocked) {
     const message = formatClaudeSeatGuardSkip(guardVerdict);
     (runOptions.log ?? console.log)(message);
+    if (!runOptions.usageResume && /^(?:weekly|five-hour)-threshold$/.test(guardVerdict.reason || '') && guardVerdict.resetsAt) {
+      enqueueLimit({ executable, prompt, cwd: repoCwd, historyCwd, timeoutMs, resumeSessionId: runOptions.resumeSessionId, error: 'usage_limit: ' + guardVerdict.reason, resetAt: guardVerdict.resetsAt }, { home });
+    }
     return { status: 'skipped', skippedSeatGuard: true, deferred: false, executorUsed: 'none', exitCode: 0, stdout: message, stderr: '' };
   }
   if (runOptions.resumeSessionId && !autoResumeAllowed({ source: runOptions.resumeSource })) {

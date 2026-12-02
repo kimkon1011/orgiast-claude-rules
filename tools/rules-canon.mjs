@@ -51,7 +51,7 @@ export function readRuleSource(relative, repo = repoRoot) {
   const map = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
   const entry = map.sources.find(s => s.origin === 'repo' && s.relative === relative);
   if (!entry) return fs.readFileSync(path.join(repo, relative), 'utf8');
-  const master = fs.readFileSync(path.join(repo, 'RULES-MASTER.md'), 'utf8');
+  const master = fs.readFileSync(path.join(repo, 'RULES-MASTER.md'), 'utf8').replace(/\r\n/g, '\n');
   const blocks = new Map([...master.matchAll(/<!-- rule-block:([a-f0-9]+) -->\n([\s\S]*?)\n<!-- end-rule-block -->/g)].map(m => [m[1], m[2]]));
   return entry.blocks.map(id => {
     if (!blocks.has(id)) throw new Error(`Missing canonical block ${id}`);
@@ -64,7 +64,7 @@ export function readCanonicalFile(file, options) {
   const absolute = file instanceof URL ? fileURLToPath(file) : typeof file === 'string' ? path.resolve(file) : null;
   if (absolute && absolute.startsWith(repoRoot + path.sep) && fs.existsSync(absolute)) {
     const raw = fs.readFileSync(absolute, 'utf8');
-    if (raw.includes(RULES_NOTICE.trim()) && fs.existsSync(path.join(repoRoot, 'config/rules-source-map.json'))) {
+    if (raw.replace(/\r\n/g, '\n').includes(RULES_NOTICE.trim()) && fs.existsSync(path.join(repoRoot, 'config/rules-source-map.json'))) {
       const relative = path.relative(repoRoot, absolute).replaceAll('\\', '/');
       const map = JSON.parse(fs.readFileSync(path.join(repoRoot, 'config/rules-source-map.json'), 'utf8'));
       if (map.sources.some(s => s.origin === 'repo' && s.relative === relative)) {

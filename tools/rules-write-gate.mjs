@@ -9,7 +9,7 @@ import { isEntry } from './is-entry.mjs';
 
 export function protectedRulePath(file) {
   const p = String(file).replaceAll('\\', '/');
-  return /(?:^|\/)(?:CLAUDE\.md(?:\.template)?|AGENTS\.md(?:\.template)?|GEMINI\.md|MEMORY\.md|SKILL\.md)$/i.test(p)
+  return /(?:^|\/)(?:CLAUDE\.md(?:\.template)?|AGENTS\.md(?:\.template)?|GEMINI\.md|MEMORY\.md|SKILL\.md|orgiast-mission\.md)$/i.test(p)
     || /\/(?:memory|shared-memory|skills|rules)\/.*\.md$/i.test(p);
 }
 export function ruleWriteDecision(payload) {

@@ -92,3 +92,14 @@ test('quota reset runs a harmless real job once, waits before reset, and alerts 
   await tick({ home, now: now + 6 * 3600000 + 1, execute, notify, reset: async () => null });
   assert.equal(alerts, 1); assert.equal(calls, 1);
 });
+
+test('real auto-session guard queues quota holds, while a manual pause does not schedule a restart', async () => {
+  const { runChild } = await import('./auto-session.mjs');
+  const home = temp(), resetAt = new Date(Date.now() + 60000).toISOString();
+  const result = await runChild('claude', 'fixture task', home, home, 1000, { home, log: () => {}, guardVerdict: { blocked: true, reason: 'weekly-threshold', resetsAt: resetAt } });
+  assert.equal(result.skippedSeatGuard, true);
+  const jobs = fs.readdirSync(queueDir(home)).filter(n => n.endsWith('.json'));
+  assert.equal(jobs.length, 1); assert.equal(JSON.parse(fs.readFileSync(path.join(queueDir(home), jobs[0]))).resetAt, resetAt);
+  await runChild('claude', 'manual pause fixture', home, home, 1000, { home, log: () => {}, guardVerdict: { blocked: true, reason: 'manual-pause', resetsAt: resetAt } });
+  assert.equal(fs.readdirSync(queueDir(home)).filter(n => n.endsWith('.json')).length, 1);
+});

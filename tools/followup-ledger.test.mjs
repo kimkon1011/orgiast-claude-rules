@@ -1276,3 +1276,20 @@ test('followup の6行は正本に残り、配布ブロックは正本へ案内�
   }
   assert.ok(build('', '', 'test').updated.includes(RULES_NOTICE.trim()));
 });
+
+test('reviewed migration links an existing open row once, reads it back, and never sends', async () => {
+  await outcomeScenario('source-migration', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(connectorValues('existing-case', 'Claude Code', {
+      'チャネル': 'manual', '状態': '依頼中', '状態理由': '作業中', '返答期限': '2026-12-10T09:00:00+09:00', '次回確認': '2026-12-05T09:00:00+09:00', '更新時刻': '2026-12-03T01:00:00+09:00',
+    }));
+    const input = path.join(path.dirname(config.alertFile), 'migration.json');
+    fs.writeFileSync(input, JSON.stringify([{ ownerPc: '014', nextCheckAt: '2026-12-03T09:00:00+09:00', note: 'archive fixture / session reviewed' }]));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets: sheet.sheets, probeSheetWrites: async () => [{ name: 'structure', accepted: true }] };
+    for (let i = 0; i < 2; i++) assert.equal((await capture(() => run(['migrate', '--file', input, '--merge-into', 'existing-case'], ctx))).code, 0);
+    const row = valuesToRow(sheet.rows[0]);
+    assert.equal(sheet.rows.length, 1); assert.equal(row.ownerPc, '014'); assert.equal(row.status, '依頼中');
+    assert.equal(row.note.split('archive fixture').length, 2); assert.equal(mock().sent.length, 0);
+    assert.equal(sheet.history.length, 1);
+  });
+});

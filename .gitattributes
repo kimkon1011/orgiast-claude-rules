@@ -7,3 +7,4 @@ tools/claude-md-preferences.md text eol=lf
 tools/claude-md-followup.md text eol=lf
 skills/modern-web-guidance/gen/** binary
 archive/** -text
+RULES-MASTER.md text eol=lf

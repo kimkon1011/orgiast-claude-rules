@@ -14,7 +14,7 @@
 |git diff --check|0|空白不整合なし|
 |node read-sheet.mjs|0|seisaku-team@orgiast.jpでSheets GETのみ。159行を取得|
 |node ledger-dryrun.mjs|0|6ファイルを集計、addなし。各母数等式をassert|
-|node replace-000.mjs|0|onboarding-sync --rules-only dry-run→実行とも0。8件案内化・全件読み戻し|
+|node replace-000.mjs|0|onboarding-sync --rules-only dry-run→実行とも0。初回8件のうち旧バックアップ7件を原文へ復元。稼働メモリー1件案内化・全件読み戻し|
 
 ## (a) rule-write-guard
 
@@ -46,3 +46,9 @@ Dotはconfig/agents/docs/toolsの名前探索とふわ定義のdot対象を確�
 
 ADD-TO-MASTERの9行すべてが正本に存在することを文字列一致でassert。既存「ルールはここだけに書く」は変更時の矛盾点検・長期利益点検を含むため重複追加なし。「依頼台帳は1枚だけ」に移行後archive/保管を明示。承認者は金さんだけの既存規定を維持。
 config/fuwa-canonical-audit.jsonにはledger-integrityの4項目とunregistered-requestsの会話・全メール・Beeper全サービス/個人/グループが既存。
+
+## 最終レビュー後の補強
+
+- 段落照合は部分文字列一致から、正本マーカーを除いた段落全文の一致へ変更。元の8件も全文一致で再照合し全件0欠落。
+- 過去の.memory-body-backup配下7件を原文へ復元し、今後は明示source-listでもバックアップを置換しない機械ガードを追加。最終状態は案内化1件・既存案内584件・保持1503件。
+- 最終コマンド node --test tools/rules-codex2.test.mjs tools/rules-single-canon.test.mjs tools/rules-governance.test.mjs は27/27合格（追加7件）。重複を除いた関連検証は103件。

@@ -84,9 +84,15 @@ export function noticeFor(text, file) {
 export function paragraphs(text) {
   return String(text).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split(/\n[ \t]*\n/).map(p => p.trim()).filter(Boolean);
 }
+let indexedMaster, indexedParagraphs;
 export function missingParagraphs(text, master) {
-  const canonical = String(master).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  return paragraphs(text).filter(p => !canonical.includes(p));
+  if (master !== indexedMaster) {
+    const canonical = String(master).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
+      .replace(/^<a id="rule-[a-f0-9]+"><\/a>\n/gm, '')
+      .replace(/^<!-- (?:rule-block:[a-f0-9]+|end-rule-block) -->\n?/gm, '');
+    indexedParagraphs = new Set(paragraphs(canonical)); indexedMaster = master;
+  }
+  return paragraphs(text).filter(p => !indexedParagraphs.has(p));
 }
 export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, preview = false, only, pc } = {}) {
   const master = path.join(repo, 'RULES-MASTER.md');
@@ -106,6 +112,9 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     changed.push(relative);
   }
   for (const relative of only || localSources(home)) {
+    if (relative.split(/[\\/]/).some(part => /^(?:archive|backups?|\.memory-body-backup.*)$/i.test(part))) {
+      pending.push(relative); continue;
+    }
     const file = path.join(home, relative), bytes = fs.readFileSync(file), text = bytes.toString('utf8');
     const notice = noticeFor(text, file);
     if (text === notice) continue;

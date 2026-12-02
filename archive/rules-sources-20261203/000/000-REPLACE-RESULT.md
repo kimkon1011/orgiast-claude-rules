@@ -1,27 +1,20 @@
 # 000 置換結果
-実行時刻: 2026-12-02T20:37:25.774Z（UTC、JSTは+09:00）。000のみ。
+実行時刻: 2026-12-02T20:44:24.541Z（UTC、JSTは+09:00）。000のみ。
 
 |区分|件数|
 |---|---:|
 |入力|2088|
-|今回案内2文へ置換|8|
+|今回案内2文へ置換|1|
 |既に案内2文|584|
-|元本文を保持|1496|
+|元本文を保持|1503|
 |監査後に別処理で変更|0|
 
 元本文は ~/.claude/backups/rules-sources-20261203/000/ にバイト一致のコピーを保存。秘密値検出を通った原文は正本リポ archive/rules-sources-20261203/000/ に同じバイトで保存。検出80ファイルはローカルバックアップに保持し、秘密値をGitへ載せず置換対象から外した。
-正本との段落一致・SHA-256・原文アーカイブ・バックアップを事前検査。onboarding-sync --rules-only --pc=000 --sources-file=000-ELIGIBLE-SOURCES.json をdry-run→実行。リポ同期・鍵更新・他PC操作は呼んでいない。各終了コード0、案内2文を全8件読み戻した。
+正本との段落一致・SHA-256・原文アーカイブ・バックアップを事前検査。onboarding-sync --rules-only --pc=000 --sources-file=000-ELIGIBLE-SOURCES.json をdry-run→実行。リポ同期・鍵更新・他PC操作は呼んでいない。各終了コード0、案内2文を全1件読み戻した。初回8件のうち7件は旧バックアップ内だったため、000-BACKUP-RESTORE.jsonのとおり原文へ復元し、稼働メモリー1件だけを案内化した。
 
 CLAUDE.md（未一致24段落）、C:/Users/uers/AGENTS.md（未一致16段落）、rulesの3ファイルは原文を保持。前回調査とのファイル数差は現在の実体を再列挙した結果であり削除していない。プロジェクト経緯などのメモリーも、正本未収録なら保持した。
 
 ## 今回置換したファイル
-- .claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_always_pair_id_with_name.md / SHA-256 083155caaef7e717c4498e7e50eea60e053ac092a8bb846333b2bfe4ff126a4e
-- .claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_codex_for_coding.md / SHA-256 d0d4885e1b99efe9ec5244372975d613d7d0d9ec86be4afd50bdb7177250bf9b
-- .claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gate_what_you_measured.md / SHA-256 f1f8717d6f80215ec062cf4dbd03c9030876e320fea2c9df214b3ef615bb9b52
-- .claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_office_formats_need_pdf_conversion.md / SHA-256 1d2f0a12f2ebd459537e47bca603a1900a32be5ff811642e7f802d6467ec48f3
-- .claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_sonnet_as_default.md / SHA-256 dac0f04f23350c712181dcea04908b8e44fe9ce458fca5b6dbe1966ffc859669
-- .claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_status_flag_vs_array_same_name.md / SHA-256 c3f96c0bc285bdabebe2b498d3ec62c4f39c2d393f3a3cbc1b6e9ae3d21eea88
-- .claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_rescheduled_task_first_fires_next_day.md / SHA-256 4586e0e27f38b4d1798fc1f69a4cf33a1319d3b9132df052dfc83629795ee67f
 - .claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/shared/feedback_mcp_connected_does_not_mean_tools_work.md / SHA-256 d37281839ad5d1ee95bb3a1e57dec2f7fe41de3409219e84467d9e6a26d5f63d
 
 ## 保持した本文と再開条件
@@ -157,6 +150,7 @@ CLAUDE.md（未一致24段落）、C:/Users/uers/AGENTS.md（未一致16段落�
 |.claude/projects/c--Users-uers-Downloads---------/memory/MEMORY.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_action_url_always.md|preserved-uncovered / preserved|3|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_allowlist_breaks_on_compound_command.md|preserved-uncovered / preserved|2|
+|.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_always_pair_id_with_name.md|preserved-backup / preserved|0|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_aujust_deploy_is_same_repo.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_aujust_migrations_applied_by_raw_sql.md|preserved-uncovered / preserved|2|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_aujust_vercel_main_clobbers_prod.md|preserved-uncovered / preserved|1|
@@ -170,6 +164,7 @@ CLAUDE.md（未一致24段落）、C:/Users/uers/AGENTS.md（未一致16段落�
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_claude_settings_edit_authorized.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_close_session_wrong_id.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_codex_exec_hangs_on_stdin.md|preserved-uncovered / preserved|1|
+|.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_codex_for_coding.md|preserved-backup / preserved|0|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_codex_prompt_via_file_not_argv.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_codex_reviews_out_of_scope_changes.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_codex_tests_can_hide_broken_feature.md|preserved-uncovered / preserved|1|
@@ -192,6 +187,7 @@ CLAUDE.md（未一致24段落）、C:/Users/uers/AGENTS.md（未一致16段落�
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gas_script_lock_starves_control_channel.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gas_script_run_cannot_return_date.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gas_sheet_pasted_image_unreadable.md|preserved-uncovered / preserved|1|
+|.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gate_what_you_measured.md|preserved-backup / preserved|0|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gha_billing_block_kills_private_cron.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gha_step_silent_skip_on_prior_failure.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gh_actions_empty_vars_default.md|preserved-uncovered / preserved|1|
@@ -212,6 +208,7 @@ CLAUDE.md（未一致24段落）、C:/Users/uers/AGENTS.md（未一致16段落�
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_notifications_must_carry_new_information.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_no_fable5_subagent.md|preserved-uncovered / preserved|8|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_no_mass_taskkill_chrome.md|preserved-uncovered / preserved|1|
+|.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_office_formats_need_pdf_conversion.md|preserved-backup / preserved|0|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_polling_and_session_scope_drive_token_cost.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_powershell_jp_script_pitfalls.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_processed_set_needs_own_key_space.md|preserved-uncovered / preserved|1|
@@ -223,8 +220,10 @@ CLAUDE.md（未一致24段落）、C:/Users/uers/AGENTS.md（未一致16段落�
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_shared_sheet_ui_needs_job_queue.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_slash_command_space_vs_hyphen.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_slides_via_pptx_drive_convert.md|preserved-uncovered / preserved|1|
+|.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_sonnet_as_default.md|preserved-backup / preserved|0|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_split_sessions_per_task.md|preserved-uncovered / preserved|2|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_stacked_pr_never_reaches_main.md|preserved-uncovered / preserved|1|
+|.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_status_flag_vs_array_same_name.md|preserved-backup / preserved|0|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_test_under_real_runtime_conditions.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_test_upgrade_path_not_just_fresh_install.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_udisplay_runaway_treatment.md|preserved-uncovered / preserved|1|
@@ -305,6 +304,7 @@ CLAUDE.md（未一致24段落）、C:/Users/uers/AGENTS.md（未一致16段落�
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_never_trash_docs_with_shared_urls.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_no_wikipedia_coi_edits.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_placeholder_glyph_lookup_breaks_silently.md|preserved-uncovered / preserved|1|
+|.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_rescheduled_task_first_fires_next_day.md|preserved-backup / preserved|0|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_shallow_first_folder_lookup_grabs_own_duplicate.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_sheet_column_resolution_by_header.md|preserved-uncovered / preserved|1|
 |.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_workflow_scope_deadlock_switch_account.md|preserved-uncovered / preserved|1|

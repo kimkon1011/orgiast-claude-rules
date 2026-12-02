@@ -3,12 +3,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {convergeRuleNotices, sha256, RULES_NOTICE} from './rules-canon.mjs';
+import {convergeRuleNotices, sha256, RULES_NOTICE, missingParagraphs} from './rules-canon.mjs';
 import {enqueueLimit,tick,queueDir} from './usage-reset-resume.mjs';
 import {listItems} from './kim-inbox.mjs';
 import {sweepCases} from './lib/case-limit-resume.mjs';
 const temp=()=>fs.mkdtempSync(path.join(os.tmpdir(),'codex2-'));
 const write=(p,s)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,s);};
+test('paragraph coverage is exact, not a substring of another rule',()=>{
+ assert.deepEqual(missingParagraphs('必ず確認する','毎回必ず確認すること'),['必ず確認する']);
+ assert.deepEqual(missingParagraphs('必ず確認する','<a id="rule-abc123"></a>\n<!-- rule-block:abc123 -->\n必ず確認する\n<!-- end-rule-block -->\n'),[]);
+});
+test('explicit source lists never replace historical memory backups',()=>{
+ const home=temp(),repo=temp(),relative='.claude/projects/a/memory/.memory-body-backup-20260828/a.md',original='原文\n';
+ write(path.join(home,relative),original);write(path.join(repo,'RULES-MASTER.md'),original);
+ write(path.join(repo,'config/rules-source-map.json'),JSON.stringify({sources:[{sha256:sha256(original)}]}));
+ assert.deepEqual(convergeRuleNotices({home,repo,only:[relative]}).pending,[relative]);
+ assert.equal(fs.readFileSync(path.join(home,relative),'utf8'),original);
+});
 test('source-map hash alone cannot erase a paragraph absent from master',()=>{
  const home=temp(),repo=temp(),original='固有の段落\n';
  write(path.join(home,'AGENTS.md'),original);

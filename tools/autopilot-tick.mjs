@@ -18,6 +18,10 @@ import { waitingDigest, acknowledgeWaiting } from './waiting-on-user.mjs';
 
 const API = 'https://discord.com/api/v10';
 const DEFAULTS = { maxIterPerDay: 20, maxHoursPerDay: 6, maxNoop: 3, maxTotalIter: 200 };
+export const JEV_ESCALATE_TTL_MS = (() => {
+  const configured = Number(process.env.AUTOPILOT_JEV_ESCALATE_TTL_MS);
+  return Number.isFinite(configured) && configured >= 0 ? configured : 24 * 60 * 60 * 1000;
+})();
 const readText = (file) => { try { return fs.readFileSync(file, 'utf8').trim(); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
 export function dateKey(date) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(date));
@@ -439,6 +443,30 @@ function resumeState(state) {
   state.consecutiveRunnerErrors = 0;
   state.runnerErrorRetryAt = null;
 }
+export function maybeClearJevEscalation(state, paths, now, ttlMs = JEV_ESCALATE_TTL_MS) {
+  if (state.status !== 'paused' || state.pausedReason !== 'jev_escalate') return false;
+  state.escalatedAt ||= state.lastTickAt || now.toISOString();
+  state.reason ||= 'jev_escalate';
+  const escalatedMs = Date.parse(state.escalatedAt);
+  const expired = Number.isFinite(escalatedMs) && now.getTime() - escalatedMs >= ttlMs;
+  const causeStillActive = state.jevDecision?.action === 'ESCALATE';
+  if (causeStillActive && !expired) return false;
+  const clearedAt = now.toISOString();
+  const clearReason = expired ? 'expired' : 'cause_cleared';
+  resumeState(state);
+  state.clearedAt = clearedAt;
+  state.clearedBy = 'auto';
+  fs.appendFileSync(path.join(paths.dir, 'run.log'), `${JSON.stringify({
+    ts: clearedAt,
+    event: 'jev_escalation_cleared',
+    escalatedAt: state.escalatedAt,
+    reason: state.reason,
+    clearedAt,
+    clearedBy: 'auto',
+    clearReason,
+  })}\n`, 'utf8');
+  return true;
+}
 const WATCH_DAY_MS = 24 * 3600 * 1000;
 const WATCH_FAIL_DAYS = 7;
 export function watchesDue(state, now) {
@@ -565,6 +593,7 @@ async function execute(command, args, ctx) {
         state.jevDecision = null;
       }
     }
+    maybeClearJevEscalation(state, paths, now);
     // A question that carries its own reply deadline must not freeze the run forever
     // when nobody answers by that deadline. The standing instruction attached to a
     // timed question is "do nothing if no reply arrives by then", so drop the question
@@ -680,7 +709,14 @@ async function execute(command, args, ctx) {
     if (!fired && !noop && args.tests !== 'failed') {
       const action = await decideTickWithJev({ objective: objective.objective.slice(0, 500), done: String(objective.done || '').slice(0, 500), summary: row.summary.slice(0, 1000), progress, tests: args.tests || 'unknown' }, ctx);
       if (action) state.jevDecision = { action, iteration: row.iteration };
-      if (action === 'ESCALATE') { state.status = 'paused'; state.pausedReason = 'jev_escalate'; }
+      if (action === 'ESCALATE') {
+        state.status = 'paused';
+        state.pausedReason = 'jev_escalate';
+        state.escalatedAt = now.toISOString();
+        state.reason = 'jev_escalate';
+        state.clearedAt = null;
+        state.clearedBy = null;
+      }
     }
     save();
     return { ok: true, watchdog: fired, status: state.status, noop, nextDelaySec: row.nextDelaySec, jevDecision: state.jevDecision, artifacts: freshArtifacts, staleArtifacts };

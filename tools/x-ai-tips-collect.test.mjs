@@ -152,7 +152,7 @@ test('validateStateはcreditBlockedAtの文字列・undefinedを受理し数値�
   assert.throws(() => validateState({ creditBlockedAt: 123 }), /state形式不正: creditBlockedAt/);
 });
 
-test('同日JSTの再実行はfallback失敗を捕捉し予算・通知・実行記録を更新しない', async t => {
+test('同日JSTの再実行はfallback失敗を捕捉し予算・通知を更新せず実行記録を残す', async t => {
   const logs = [];
   const ctx = setup(t, { now: new Date('2026-11-02T00:00:00Z'), log: line => logs.push(line),
     fetchFn: () => assert.fail('API禁止'), notifyFn: () => assert.fail('通知禁止') });
@@ -166,7 +166,11 @@ test('同日JSTの再実行はfallback失敗を捕捉し予算・通知・実行
   assert.equal(state.night.calls, defaults.maxCalls);
   assert.equal(state.night.costUsd, defaults.maxCostUsd);
   assert.equal(state.nextTopicIndex, 0);
-  assert.equal(fs.existsSync(ctx.file('x-ai-tips/runs.jsonl')), false);
+  const [run] = readRuns(ctx);
+  assert.equal(run.status, 'skip:支払い待ち');
+  assert.equal(run.model, 'fallback:web-search');
+  assert.equal(run.costUsd, 0);
+  assert.equal(run.creditBlocked, true);
   assert.equal(fs.existsSync(ctx.file('x-ai-tips/collect.lock')), false);
 });
 
@@ -451,6 +455,10 @@ test('当日credit-blocked済みなら現在トピック1件をfallback収集し
   assert.equal(result.calls, 0);
   assert.equal(result.cost, 0);
   assert.equal(readState(ctx).night, undefined);
+  const [run] = readRuns(ctx);
+  assert.equal(run.model, 'fallback:gemini');
+  assert.equal(run.added, result.added);
+  assert.equal(run.status, 'skip:支払い待ち');
 });
 
 test('当日credit-blocked済みのfallbackではx.ai fetchを一度も呼ばない', async t => {

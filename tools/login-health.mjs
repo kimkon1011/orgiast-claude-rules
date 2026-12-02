@@ -476,18 +476,25 @@ export async function runLoginHealth({
     for (const res of results) {
       const dedupeKey = `login-health:${host}:${res.id}`;
       const existing = existingItems.get(inboxDedupeKey(dedupeKey));
-      if (res.status === 'fail' || res.status === 'stale' || res.status === 'warn') {
-        const text = `🔑 ログイン切れ検知: ${res.id}\n状態: ${res.detail}\n直し方: ${res.remedy}`;
-        await addFn(home, {
-          kind: 'ask',
-          source: 'login-health',
-          text,
-          dedupeKey,
-          replaceExisting: true,
-          ...(existing?.status === 'dropped' && { revision: existing.answeredAt }),
-        });
-      } else if (res.status === 'ok' && ['open', 'forwarded'].includes(existing?.status)) {
-        dropFn(home, existing.id, 'ログイン状態の復旧を確認');
+      try {
+        if (res.status === 'fail' || res.status === 'stale' || res.status === 'warn') {
+          const text = `🔑 ログイン切れ検知: ${res.id}\n状態: ${res.detail}\n直し方: ${res.remedy}`;
+          await addFn(home, {
+            kind: 'ask',
+            source: 'login-health',
+            text,
+            dedupeKey,
+            replaceExisting: true,
+            ...(existing?.status === 'dropped' && { revision: existing.answeredAt }),
+          });
+        } else if (res.status === 'ok' && ['open', 'forwarded'].includes(existing?.status)) {
+          dropFn(home, existing.id, 'ログイン状態の復旧を確認');
+        }
+      } catch (error) {
+        // A busy kim-inbox must not suppress the health results or make the
+        // scheduled task look broken. addKimInboxItem keeps its spool for a
+        // later retry; retain a visible diagnostic in the task log as well.
+        console.error(`[login-health] notification deferred (${res.id}): ${error?.message || error}`);
       }
     }
 

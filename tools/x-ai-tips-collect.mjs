@@ -313,16 +313,36 @@ export async function runCollect(options = {}) {
       added += deduped.length; save(state);
       return deduped.length;
     };
-    const collectCreditBlockedFallback = async (topic, advanceTopic = true, continued = false) => {
-      if (config.fallback !== 'web-search') return skipCreditBlocked(0, continued);
+    const collectCreditBlockedFallback = async (topic, advanceTopic = true, continued = false, recordExecution = true) => {
+      let fallbackAdded = 0;
+      let fallbackSource = null;
+      const recordRun = () => {
+        if (dryRun || !recordExecution) return;
+        fs.appendFileSync(path.join(dir, 'runs.jsonl'), JSON.stringify({
+          at: now.toISOString(), night: date, topic,
+          model: fallbackSource ? `fallback:${fallbackSource}` : 'fallback:web-search',
+          costUsd: 0, estimated: false, reserved: false,
+          status: CREDIT_BLOCKED_STATUS, added: fallbackAdded,
+          nightCalls: state.night?.calls ?? 0, nightCostUsd: state.night?.costUsd ?? 0,
+          creditBlocked: true, continued,
+        }) + '\n');
+      };
+      if (config.fallback !== 'web-search') {
+        recordRun();
+        return skipCreditBlocked(0, continued);
+      }
       if (advanceTopic) state.nextTopicIndex = (state.nextTopicIndex + 1) % topicCount;
       save(state);
       try {
         const fallbackResult = await collectFallback(topic.query, topic.purpose, now, config, { fetchFn, log, searchImpl: options.searchImpl });
-        return skipCreditBlocked(appendFallbackItems(topic, fallbackResult), continued);
+        fallbackSource = fallbackResult.source;
+        fallbackAdded = appendFallbackItems(topic, fallbackResult);
+        return skipCreditBlocked(fallbackAdded, continued);
       } catch (fbError) {
         log('x-ai-tips-collect: fallback も失敗', String(fbError.message).slice(0, 200));
         return skipCreditBlocked(0, continued);
+      } finally {
+        recordRun();
       }
     };
     const blockedAt = Date.parse(state.creditBlockedAt);
@@ -386,7 +406,8 @@ export async function runCollect(options = {}) {
               state.creditBlockedAt = now.toISOString();
               save(state);
               creditBlocked = true;
-              return collectCreditBlockedFallback(topic, false);
+              // このAPI試行は外側の finally が記録するため、fallback側では重複記録しない。
+              return collectCreditBlockedFallback(topic, false, false, false);
             }
             usingOpenRouterFallback = true;
             json = { output_text: fallback.text, usage: fallback.usage };

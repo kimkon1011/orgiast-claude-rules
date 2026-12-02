@@ -218,6 +218,32 @@ test('runLoginHealth notify: dedupeKey prevents creating duplicates and a recurr
   assert.equal(beds24Items()[0].status, 'open');
 });
 
+test('runLoginHealth notify: a busy kim-inbox does not fail the scheduled health check', async t => {
+  const home = createTestHome();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const now = Date.now();
+  const mockExec = cmd => cmd === 'sc'
+    ? { status: 0, stdout: 'STATE: 4 RUNNING' }
+    : { status: 0, stdout: '' };
+
+  const result = await runLoginHealth({
+    home,
+    notify: true,
+    execImpl: mockExec,
+    token: null,
+    fetchImpl: async () => assert.fail('unexpected fetch'),
+    now,
+    io: {
+      addKimInboxItem: async () => { throw new Error('kim-inbox: 台帳が使用中です'); },
+      listKimInboxItems: () => [],
+      dropKimInboxItem: () => {},
+    },
+  });
+
+  assert.ok(result.results.length > 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, '.claude', 'login-health.json'), 'utf8')).checkedAt, new Date(now).toISOString());
+});
+
 test('loginHealthSessionStart outputs summary line when failing items exist', () => {
   const home = createTestHome();
   const now = Date.now();

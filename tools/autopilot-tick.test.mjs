@@ -994,6 +994,39 @@ test('Jev の続行・やり直し・停止を保存して次の pre へ渡す',
     assert.equal((await f.call('pre')).jevDecision.action, action);
   }
 });
+test('Jev escalate は原因条件が成立しなくなったら自動解除される', async t => {
+  const f = fixture(t, { askJevImpl: async () => ({ ok: true, answers: { action: { type: 'choice', choice: 'ESCALATE' } } }) });
+  await f.call('start', { objective: 'test' });
+  await f.call('post', { summary: 'work', progress: 10 });
+  const state = JSON.parse(fs.readFileSync(f.paths.state, 'utf8'));
+  state.jevDecision.action = 'CONTINUE';
+  fs.writeFileSync(f.paths.state, `${JSON.stringify(state, null, 2)}\n`);
+  const pre = await f.call('pre', {}, { now: new Date(NOW.getTime() + 60_000) });
+  assert.equal(pre.verdict, 'run');
+  const cleared = JSON.parse(fs.readFileSync(f.paths.state, 'utf8'));
+  assert.equal(cleared.clearedBy, 'auto');
+  assert.equal(cleared.clearedAt, new Date(NOW.getTime() + 60_000).toISOString());
+  assert.match(fs.readFileSync(path.join(f.paths.dir, 'run.log'), 'utf8'), /"clearReason":"cause_cleared"/);
+});
+test('Jev escalate は24時間未満で原因条件が続く間は解除されない', async t => {
+  const f = fixture(t, { askJevImpl: async () => ({ ok: true, answers: { action: { type: 'choice', choice: 'ESCALATE' } } }) });
+  await f.call('start', { objective: 'test' });
+  await f.call('post', { summary: 'work', progress: 10 });
+  const pre = await f.call('pre', {}, { now: new Date(NOW.getTime() + 23 * 60 * 60 * 1000) });
+  assert.equal(pre.verdict, 'pause');
+  assert.equal((await f.call('status')).state.clearedAt, null);
+});
+test('Jev escalate は24時間以上経過したら原因条件が続いていても自動解除される', async t => {
+  const f = fixture(t, { askJevImpl: async () => ({ ok: true, answers: { action: { type: 'choice', choice: 'ESCALATE' } } }) });
+  await f.call('start', { objective: 'test' });
+  await f.call('post', { summary: 'work', progress: 10 });
+  const later = new Date(NOW.getTime() + 24 * 60 * 60 * 1000);
+  const pre = await f.call('pre', {}, { now: later });
+  assert.equal(pre.verdict, 'run');
+  const cleared = (await f.call('status', {}, { now: later })).state;
+  assert.equal(cleared.clearedBy, 'auto');
+  assert.match(fs.readFileSync(path.join(f.paths.dir, 'run.log'), 'utf8'), /"clearReason":"expired"/);
+});
 test('決定論的な完了・テスト失敗・noop・上限では Jev を呼ばない', async t => {
   let calls = 0;
   const f = fixture(t, { askJevImpl: async () => { calls++; return { ok: false }; } });

@@ -163,7 +163,7 @@ function acquireInboxLock(home, key, waitMs = 60_000) {
       delay = Math.min(delay * 2, 500);
     }
   }
-  if (fd === undefined) throw new Error('kim-inbox: 台帳が使用中です');
+  if (fd === undefined) throw new Error(`kim-inbox: ロック取得失敗 key=${key} waitMs=${waitMs}`);
   return () => { fs.closeSync(fd); releaseOwnedLock(lock, process.pid); };
 }
 // Only remove locks still owned by the expected process.
@@ -238,9 +238,15 @@ const legacyInfoKey = text => text.replace(/^【[^\r\n]*】[^\S\r\n]*(?:\r?\n|$)
   .replace(/\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?/g, '#')
   .replace(/\b(?:0x[a-f0-9]+|[a-f0-9]{8,})\b/gi, '#')
   .replace(/\d+/g, '#').slice(0, 120);
-// 集約の検索と作成を同じロックで守り、同時追加も取りこぼさない。
+function addLockWaitMs(override) {
+  if (override !== undefined) return override;
+  const rawWaitMs = process.env.ORGIAST_INBOX_ADD_LOCK_WAIT_MS;
+  const waitMs = rawWaitMs?.trim() ? Number(rawWaitMs) : undefined;
+  return Number.isFinite(waitMs) && waitMs >= 0 ? waitMs : undefined;
+}
+// 新規追加同士の検索と作成を同じ専用ロックで守る。集約処理中の追加は次回の集約で拾う。
 function create(home, options, lockWaitMs) {
-  return locked(home, 'info-aggregation', () => {
+  return locked(home, 'inbox-add', () => {
     const text = options.source === 'tema-blocked-send' ? redactSecrets(String(options.text ?? '')) : clean(options.text);
     if (options.kind === 'deadline') {
       if (!options.key || !/^[A-Za-z0-9_-]+$/.test(options.key)) throw new Error('deadline には有効な --key が必要です');
@@ -318,7 +324,7 @@ function create(home, options, lockWaitMs) {
       }
     }
     return createNew(home, options);
-  }, lockWaitMs);
+  }, addLockWaitMs(lockWaitMs));
 }
 export function compactItems(home) {
   return locked(home, 'info-aggregation', () => {
@@ -818,7 +824,7 @@ function applyDeadlineOp(home, op, byKey) {
   byKey.set(op.key, [item]);
   return item;
 }
-const inboxBusy = error => String(error?.message || error) === 'kim-inbox: 台帳が使用中です';
+const inboxBusy = error => /^kim-inbox: (?:台帳が使用中です|ロック取得失敗\b)/.test(String(error?.message || error));
 function sleepSync(ms) {
   if (!(ms > 0)) return;
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);

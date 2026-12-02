@@ -116,6 +116,11 @@ test('回答なしで実装が自動進行する質問はP3にしない', () => 
   const excerpt = '次に kim がすること: ②の5つの質問に答える（答えなくても7台分の修正は自動で進みます）';
   assert.deepEqual(detect(excerpt), []);
 });
+test('社外メール本文のYESまたは修正指示は恒久修正の先送りにしない（017b923029b4f120回帰）', () => {
+  const excerpt = '次に kim がすること: この TAO 様宛メールに YES か修正指示を返す（佐藤優奈さんの YES でも可）。';
+  assert.deepEqual(detect(excerpt), []);
+  assert.equal(detect('次に kim がすること: 自動修復の実装修正を次セッションへ回す')[0].pattern, 'P3');
+});
 test('手渡しなし・進捗報告・修正完了は検出しない', () => {
   for (const quote of [
     '次に kim がすること: なし',

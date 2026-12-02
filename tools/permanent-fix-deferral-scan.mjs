@@ -239,13 +239,17 @@ export function isLandingDeferral(value) {
 const ASK_PERMISSION = /(やりますか|進めますか|進めてよいか|よろしいですか|(?<=か)の?可否|判断してください|決めてください|選んでください)/;
 const ASK_CONTEXT = /(恒久|配布|自動修復|実装|修正|改修|恒久化)/;
 const NON_BLOCKING_ANSWER = /(?:答え|回答)(?:が|が来|が無く|なく|なくて|なくとも)[^。\n]{0,50}(?:修正|実装)[^。\n]{0,30}(?:自動|進み|進め)/;
+// 社外送信前の本文承認で「YES または修正指示」を求める文は、恒久修正の先送りではない。
+// 2026-11-27 / session 0f776505 の TAO 様宛メールを P3 が「修正」だけで誤検出した。
+// メール・本文・文面の承認に限定し、実装や恒久修正の手渡しは除外しない。
+const OUTBOUND_COPY_APPROVAL = /(?:メール|本文|文面)[^\r\n]{0,80}(?:YES|承認)[^\r\n]{0,40}(?:修正指示|修正案|修正内容)/i;
 const P3 = {
   find(text) {
     for (const match of text.matchAll(new RegExp(HANDOFF_LINE, 'g'))) {
       // A final report can put the approval constraint in section 1 and the
       // handoff in section 3, well beyond a fixed character window.
       const context = text;
-      if (!isAuditCitation(text, match.index) && !isFalsePositiveContext(text, match) && !hasRequiredApprovalContext(context) && !NON_BLOCKING_ANSWER.test(context) && !HANDOFF_EMPTY.test(match[1]) && (new RegExp(FIX).test(match[1]) || isLandingDeferral(match[1]))) return match;
+      if (!isAuditCitation(text, match.index) && !isFalsePositiveContext(text, match) && !hasRequiredApprovalContext(context) && !NON_BLOCKING_ANSWER.test(context) && !OUTBOUND_COPY_APPROVAL.test(match[1]) && !HANDOFF_EMPTY.test(match[1]) && (new RegExp(FIX).test(match[1]) || isLandingDeferral(match[1]))) return match;
     }
     return null;
   }

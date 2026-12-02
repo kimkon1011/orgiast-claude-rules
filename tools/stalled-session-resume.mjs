@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Hourly classification and execution are injectable; other modes retain their policy.
+import { sweepCases } from './lib/case-limit-resume.mjs';
 import { randomUUID } from 'node:crypto';
 import { detectHourly, classifyHourly, acquireSessionLock, runningHourlyProcesses, sessionIsRunning, publishHourlyHeartbeat } from './lib/stalled-session-hourly.mjs';
 import { automationModel } from './lib/automation-model.mjs';
@@ -1222,9 +1223,11 @@ async function runInternal(config = options(), io = {}) {
   }
 }
 export async function main(argv = process.argv.slice(2), io = {}) {
-  return run(options(argv), io);
+  const config = options(argv);
+  const cases = config.hourly && (isEntry(import.meta.url) || io.sweepCases) ? await (io.sweepCases || sweepCases)({ home: io.home || process.env.ORGIAST_HOME || os.homedir(), dryRun: config.dryRun || config.list }) : [];
+  return { ...(await run(config, io)), caseLimitResume: cases };
 }
 if (isEntry(import.meta.url)) {
-  try { const config = options(process.argv.slice(2)); const result = await run(config); console.log(redactSecrets(JSON.stringify({ executor: config.hourly ? 'claude-fork-session' : autoSessionExecutor(), ...result }, null, 2))); if (result.results.some(r => r.outcome === 'error')) process.exitCode = 1; }
+  try { const config = options(process.argv.slice(2)); const result = await main(process.argv.slice(2)); console.log(redactSecrets(JSON.stringify({ executor: config.hourly ? 'claude-fork-session' : autoSessionExecutor(), ...result }, null, 2))); if (result.results.some(r => r.outcome === 'error')) process.exitCode = 1; }
   catch (error) { console.error(redactSecrets(error.message)); process.exitCode = 1; }
 }

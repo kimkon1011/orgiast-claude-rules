@@ -2921,6 +2921,20 @@
         "register-hooks.mjs",
         "--hooks-only"
       ]
+    },
+    {
+      "id": "task:case-limit-resume",
+      "type": "scheduled-task",
+      "severity": "required",
+      "spec": {
+        "name": "OrgiastCaseLimitResume",
+        "requireActionTarget": true,
+        "requiredActionPattern": "case-limit-resume\\.mjs.*--apply"
+      },
+      "description": "上限停止CaseDirの再開時刻を毎分確認（LLM判定なし）",
+      "repair": [
+        "register-case-limit-resume.mjs"
+      ]
     }
   ]
 }

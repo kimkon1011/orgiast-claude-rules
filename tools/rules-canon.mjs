@@ -16,8 +16,8 @@ export function localSources(home) {
   const files = ['.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.claude/orgiast-onboarding.md', '.codex/AGENTS.md', '.gemini/GEMINI.md'];
   files.push(...walk(path.join(home, '.claude/rules')).filter(p => p.endsWith('.md')).map(p => path.relative(home, p)));
   files.push(...walk(path.join(home, '.claude/skills')).filter(p => path.basename(p) === 'SKILL.md').map(p => path.relative(home, p)));
-  files.push(...walk(path.join(home, '.claude/projects')).filter(p => /[\\/]memory[\\/][^\\/]+\.md$/.test(p) && (path.basename(p) === 'MEMORY.md' || /(?:^|\n)(?:type|  type):\s*feedback\b/.test(fs.readFileSync(p, 'utf8')))).map(p => path.relative(home, p)));
-  files.push(...walk(path.join(home, '.claude/shared-memory')).filter(p => p.endsWith('.md') && (path.basename(p) === 'MEMORY.md' || /(?:^|\n)(?:type|  type):\s*feedback\b/.test(fs.readFileSync(p, 'utf8')))).map(p => path.relative(home, p)));
+  files.push(...walk(path.join(home, '.claude/projects')).filter(p => /[\\/]memory[\\/][^\\/]+\.md$/.test(p) && (path.basename(p) === 'MEMORY.md' || isFeedback(fs.readFileSync(p, 'utf8')))).map(p => path.relative(home, p)));
+  files.push(...walk(path.join(home, '.claude/shared-memory')).filter(p => p.endsWith('.md') && (path.basename(p) === 'MEMORY.md' || isFeedback(fs.readFileSync(p, 'utf8')))).map(p => path.relative(home, p)));
   return [...new Set(files)].filter(p => fs.existsSync(path.join(home, p))).sort();
 }
 export function archiveFile(source, destination) {
@@ -120,3 +120,5 @@ if (isEntry(import.meta.url)) {
   if (process.argv.includes('--collect')) console.log(JSON.stringify({ archived: collect().length }));
   if (process.argv.includes('--converge')) console.log(JSON.stringify(convergeRuleNotices({ preview: process.argv.includes('--dry-run') })));
 }
+
+function isFeedback(text) { const frontmatter=String(text).replace(/^\uFEFF/, '').match(/^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1]; return !!frontmatter && /^\s*type:\s*["']?feedback["']?\s*$/m.test(frontmatter); }

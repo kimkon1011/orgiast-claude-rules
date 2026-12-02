@@ -1163,7 +1163,7 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     assert.equal(sheet.history.length, 1);
     // Append committed but its response was lost: retry must retain the sheet row.
     sheet.sheets.append = async (...args) => { await append(...args); throw new Error('fetch failed'); };
-    assert.equal(await run(addArgs('T16-ambiguous', { extra: ['--store', 'sheet'] }), ctx), 3);
+    assert.equal(await run(addArgs('T16-ambiguous', { extra: ['--store', 'sheet', '--task', '別の依頼（応答紛失）'] }), ctx), 3);
     sheet.sheets.append = append;
     assert.equal(await run(['sync'], ctx), 0);
     assert.equal(sheet.rows.filter((v) => v[0] === 'T16-ambiguous').length, 1);
@@ -1178,7 +1178,7 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
         throw new Error('fetch failed after history commit');
       }
     };
-    assert.equal(await run(addArgs('T16-history-ambiguous', { extra: ['--store', 'sheet'] }), ctx), 3);
+    assert.equal(await run(addArgs('T16-history-ambiguous', { extra: ['--store', 'sheet', '--task', '別の依頼（履歴応答紛失）'] }), ctx), 3);
     sheet.sheets.append = append;
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
     assert.equal(await run(['sync'], ctx), 0);
@@ -1291,5 +1291,28 @@ test('reviewed migration links an existing open row once, reads it back, and nev
     assert.equal(sheet.rows.length, 1); assert.equal(row.ownerPc, '014'); assert.equal(row.status, '依頼中');
     assert.equal(row.note.split('archive fixture').length, 2); assert.equal(mock().sent.length, 0);
     assert.equal(sheet.history.length, 1);
+  });
+});
+
+
+test('sync --dry-run はpending行を書かず、別IDの同一依頼はsyncでも拒否する', async () => {
+  await outcomeScenario('sync-dry-dedupe', async ({ run, config, store }) => {
+    const sheet = fleetSheet();
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    const append = sheet.sheets.append;
+    sheet.sheets.append = async () => { throw new Error('offline'); };
+    assert.equal(await run(addArgs('DRY-1', { extra: ['--store', 'sheet'] }), ctx), 3);
+    sheet.sheets.append = append;
+    assert.equal(await run(['sync', '--dry-run'], ctx), 0);
+    assert.equal(sheet.rows.length, 0);
+    assert.equal(sheet.history.length, 0);
+    assert.equal(store().items[0]._pendingSheet, true);
+    assert.equal(await run(['sync'], ctx), 0);
+    sheet.sheets.append = async () => { throw new Error('offline'); };
+    assert.equal(await run(addArgs('DRY-2', { extra: ['--store', 'sheet'] }), ctx), 3);
+    sheet.sheets.append = append;
+    assert.equal(await run(['sync', '--dry-run'], ctx), 2);
+    assert.equal(await run(['sync'], ctx), 2);
+    assert.equal(sheet.rows.length, 1);
   });
 });

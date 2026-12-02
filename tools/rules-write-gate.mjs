@@ -21,7 +21,10 @@ export function ruleWriteDecision(payload) {
   // Automatic distribution uses the same exact notice, never a caller-supplied bypass flag.
   const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').replace(/\r\n/g, '\n').trim();
   if (body === RULES_NOTICE.trim()) return { deny: false };
-  const normative = /ルール|禁止|必ず|厳命|(?:する|しない|せよ|しろ|すべき|してください)(?:[。！\n]|$)|\b(?:must|shall|always|never|required|prohibited)\b/i.test(text);
+  let existing = '';
+  try { existing = fs.readFileSync(path.resolve(payload.cwd || process.cwd(), input.file_path || input.path), 'utf8'); } catch {}
+  const feedback = value => /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(value)?.[1]?.match(/^\s*type:\s*["']?feedback["']?\s*$/m);
+  const normative = !!feedback(text) || !!feedback(existing) || /ルール|禁止|必ず|厳命|(?:する|しない|せよ|しろ|すべき|してください)(?:[。！\n]|$)|\b(?:must|shall|always|never|required|prohibited)\b/i.test(text);
   return { deny: normative, text, file: String(input.file_path || input.path || '') };
 }
 export function runRuleWriteGate(payload, { home = process.env.ORGIAST_HOME || os.homedir() } = {}) {

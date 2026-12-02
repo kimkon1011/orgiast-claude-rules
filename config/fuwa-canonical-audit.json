@@ -3,9 +3,42 @@
   "canonicalSource": "RULES-MASTER.md",
   "section": "ふわの定期点検",
   "checks": [
-    { "id": "noncanonical-rule-bodies", "sources": ["fleet", "Codex", "dot", "fuwa"], "proposalQueue": "~/.claude/rule-proposals" },
-    { "id": "ledger-integrity", "spreadsheetId": "1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U", "fields": ["duplicate", "status-conflict", "due-owner-next-check", "kim-only-completion"] },
-    { "id": "unregistered-requests", "sources": ["conversations", "all-email-accounts", "Beeper-all-services-direct-and-group", "gb-reports", "project-folders"], "target": "followup-ledger" },
-    { "id": "quota-resume-over-six-hours", "source": "kim-inbox", "sourceTag": "usage-reset-resume" }
-  ]
+    {
+      "id": "noncanonical-rule-bodies",
+      "sources": [
+        "fleet",
+        "Codex",
+        "dot",
+        "fuwa"
+      ],
+      "proposalQueue": "~/.claude/rule-proposals"
+    },
+    {
+      "id": "ledger-integrity",
+      "spreadsheetId": "1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U",
+      "fields": [
+        "duplicate",
+        "status-conflict",
+        "due-owner-next-check",
+        "kim-only-completion"
+      ]
+    },
+    {
+      "id": "unregistered-requests",
+      "sources": [
+        "conversations",
+        "all-email-accounts",
+        "Beeper-all-services-direct-and-group",
+        "gb-reports",
+        "project-folders"
+      ],
+      "target": "followup-ledger"
+    },
+    {
+      "id": "quota-resume-over-six-hours",
+      "source": "kim-inbox",
+      "sourceTag": "usage-reset-resume"
+    }
+  ],
+  "caseLimitHandoff": ".claude/fuwa-handoff/stalled-*.json"
 }

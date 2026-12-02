@@ -7190,6 +7190,13 @@
       "archive": "archive/rules-sources-20261203/014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md",
       "sha256": "6cc75f4cf0cd8e273f28dd930a7acb69b85c786e4e98ae342e03d3a3d96edfdb",
       "bytes": 12969
+    },
+    {
+      "origin": "008-merged",
+      "relative": "RULES-MASTER.md",
+      "archive": "archive/rules-sources-20261203/008-merged/RULES-MASTER.md",
+      "sha256": "7445ea0ada3f18daecbd08290330c66ef1f7fe428c1544eb5808ce3874199ee9",
+      "bytes": 103205
     }
   ]
 }

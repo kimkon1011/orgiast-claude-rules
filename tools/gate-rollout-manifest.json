@@ -482,6 +482,10 @@
       "rollout": "deny",
       "distributedAt": "2026-12-03T00:00:00+09:00",
       "immediatePolicy": "2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否"
+    },
+    "hooks/rule-write-guard": {
+      "rollout": "deny",
+      "immediatePolicy": "2026-12-03 金さん承認: 正本以外へのルール本文の書き込みを止める"
     }
   },
   "pilotHostsEvidence": "fleet-pc-map.json: kim-PC.hostname (2026-08-27 recorded observation)"

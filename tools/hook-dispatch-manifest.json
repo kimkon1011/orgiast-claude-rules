@@ -208,6 +208,12 @@
         "type": "command",
         "command": "node \"${repo}/tools/knowledge-guard.mjs\" --session-start",
         "timeout": 6
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/rules-master-context.mjs\"",
+        "timeout": 10
       }
     ],
     "UserPromptSubmit": [

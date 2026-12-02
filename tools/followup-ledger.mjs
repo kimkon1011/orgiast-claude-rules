@@ -1249,14 +1249,21 @@ async function cmdDoctor(flags, ctxBase = {}) {
 
 async function cmdSync(flags, ctxBase = {}) {
   const config = ctxBase.config || loadConfig();
-  const loaded = await loadStore({ storeMode: 'sheet', config, sheets: ctxBase.sheets });
+  const loaded = await loadStore({ storeMode: 'sheet', config, sheets: ctxBase.sheets, readOnly: true });
   const { store, sheets } = loaded;
+  const key = row => JSON.stringify([String(row.to || '').normalize('NFKC').replace(/\s+/g, ''), String(row.task || '').normalize('NFKC').replace(/\s+/g, '')]);
+  const duplicates = store.items.filter((row, i, all) => all.findIndex(other => key(other) === key(row)) !== i).map(row => row.id);
+  if (flags['dry-run'] || duplicates.length) {
+    console.log(JSON.stringify({ ok: !loaded.sheetError && !duplicates.length, dryRun: true, candidateRows: store.items.filter(row => row._pendingSheet).length, duplicates, sheetError: loaded.sheetError || null }));
+    return loaded.sheetError ? 3 : duplicates.length ? 2 : 0;
+  }
   let synced = 0;
   if (sheets && !loaded.sheetError) {
     try {
       for (const row of store.items.filter((r) => r._pendingSheet)) {
         // Re-read before each append; never overwrite an existing sheet row.
         const values = await sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+        if (values.some(v => String(v[0]) !== row.id && key(valuesToRow(v)) === key(row))) throw new Error('同じ相手・同じ依頼が台帳にあります');
         if (!values.some((v) => String(v[0]) === row.id)) await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${columnLetter(HEADERS.length)}`, [rowToValues(row)]);
         delete row._pendingSheet;
         synced++;

@@ -57,3 +57,26 @@ if (isEntry(import.meta.url)) {
     catch { console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: '実行前検査に失敗しました。' } })); }
   }
 }
+
+export function allowedCommand(command) {
+  const text = String(command || '').trim().replace(/^&\s+(?=["'])/, '');
+  if (!text || /[\r\n;|&<>`$(){}\u0000]/.test(text)) return false;
+  const tokens = text.match(/"[^"\r\n]*"|'[^'\r\n]*'|[^\s"']+/g) || [];
+  if (tokens.join('') !== text.replace(/\s+(?=(?:[^"']|"[^"]*"|'[^']*')*$)/g, '')) {
+    // Validate quotes independently; spaces within quoted arguments are legitimate.
+    if (text.replace(/"[^"]*"|'[^']*'|[^\s"']+|\s+/g, '')) return false;
+  }
+  if (text.replace(/"[^"]*"|'[^']*'|[^\s"']+|\s+/g, '')) return false;
+  const args = tokens.map(t => t.replace(/^(["'])(.*)\1$/, '$2'));
+  const executable = args.shift()?.toLowerCase();
+  if (['claude', 'claude.exe', 'claude.cmd'].includes(executable)) return args[0] === '-p' && args.length > 1;
+  if (!['get-content', 'cat', 'type'].includes(executable)) return false;
+  if (args[0]?.toLowerCase() === '-literalpath') args.shift();
+  if (args.length !== 1 || /[*?\[\],]/.test(args[0])) return false;
+  return /^(?:report\.md|done\.txt|progress\.md)$/i.test(args[0].replaceAll('\\', '/').split('/').at(-1));
+}
+
+export function check(command, {home=os.homedir(), now=Date.now(), requestId=process.env.ORGIAST_REQUEST_ID||''}={}) {
+ const allowed=validUrgency(loadUrgency(home),requestId,now)||allowedCommand(command);
+ return {allowed,reason:allowed?'validated launch/readback or request-bound urgent grant':'直接実行は禁止。担当PCへ委譲してください。'};
+}

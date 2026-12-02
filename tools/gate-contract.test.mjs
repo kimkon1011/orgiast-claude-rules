@@ -24,6 +24,11 @@ test('new rollout entries must declare the seven day window; legacy inventory is
     if (['grobo-exec-gate', 'rules-write-gate'].includes(name)) { assert.equal(row?.rollout, 'deny'); assert.equal(row.immediatePolicy, '2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否'); continue; }
     assert.ok(row, `${name}: missing rollout entry`);
     assert.ok(['warn','deny'].includes(row.rollout));
+    if (name === 'hooks/rule-write-guard') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-12-03 金さん承認: 正本以外へのルール本文の書き込みを止める');
+      continue;
+    }
     if (name === 'progress-handoff-check') {
       assert.equal(row.rollout, 'deny');
       assert.equal(row.immediatePolicy, '2026-12-02 金さん: 停止未報告・社内連絡未送信・PC委譲先送りを差し戻す');

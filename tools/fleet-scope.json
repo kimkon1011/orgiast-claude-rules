@@ -2495,6 +2495,60 @@
       "scope": "fleet",
       "step": "task:usage-reset-resume",
       "reason": "2026-12-03承認の正本統合・実行前拒否・上限再開"
+    },
+    {
+      "path": "tools/rules-canon-apply.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/lib/rules-canon.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/hooks/rule-write-guard.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/hooks/rules-master-context.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/register-case-limit-resume.mjs",
+      "scope": "fleet",
+      "step": "task:case-limit-resume",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/register-case-limit-resume.ps1",
+      "scope": "fleet",
+      "step": "task:case-limit-resume",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/case-limit-resume.mjs",
+      "scope": "fleet",
+      "step": "task:case-limit-resume",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/lib/case-limit-resume.mjs",
+      "scope": "fleet",
+      "step": "task:case-limit-resume",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/rules-propose.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
     }
   ]
 }

@@ -40,16 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "prompt-20261201-232058-1474",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 現在の作業ディレクトリに WRITE_OK.txt を作成し、内容を WRITE_OK のみにしてください。ファイルを読み返して内容が一致することを確認し、結果を報告してください。\n- 元PC: 008XPS8300\n- セッションID: b78c5415-dc12-4385-8b99-347ca0a63099\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 作業ディレクトリに WRITE_OK.txt を作成し、内容が WRITE_OK であることを読み返して確認する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリに WRITE_OK.txt を作成し、内容を WRITE_OK のみにしてください。ファイルを読み返して内容が一致することを確認し、結果を報告してください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-01T23:20:58.773Z",
-      "expiresAt": "2026-12-02T23:20:58.773Z"
-    },
-    {
       "id": "prompt-20261202-043022-5474",
       "kind": "prompt",
       "targets": "008XPS8300",
@@ -149,6 +139,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-02T22:22:04.665Z",
       "expiresAt": "2026-12-04T22:22:04.665Z"
+    },
+    {
+      "id": "prompt-20261202-232104-1688",
+      "kind": "prompt",
+      "targets": "作業用014",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜【12/01/12:08まで・納期12/01】AIニュース提案 X-0061 の実装 — `tools/llm-ask.mjs\n- 元PC: 018\n- セッションID: fc24bff7-e575-4e73-a4b0-2f2090fc9a06\n- cwd: C:\\Users\\kimko\n- 期日: 2026-12-01T03:08:00.000Z\n- 止まった理由: 移管済み\n事前判定の次の手順: 利用可能レーンで実装ジョブを再実行し、完了通知を受けたらテスト・PR作成へ進む\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n<command-args>【グロボの毎時定時起動】金さんは不在の前提で、このセッションは無人で自走する。AskUserQuestion や金さんへの質問で止まらず、目的候補が複数あれば session-claims フィルタ後の最優先1件を自分で選んで宣言し、完了条件まで進めること。同じPCで他のセッションも動いているので、着手済みの目的は選ばない。社外送信・支払い・入札・購入・予約確定・削除・権限変更・課金変更・本番反映・雇用条件の決定は実行せず、kim-inbox に承認待ちとして積んで次へ進む。モデルは Opus（金さんの2026-11-17指示：基本Opus、簡単な定型作業だけSonnet）。実装や大量処理など委譲できる重い作業は外部の安いAI（codex・deepseek・gemini 等）へ委譲してよい。終わったら /session-close で締める。</command-args>\n\n## 最後の assistant 発言（末尾2000字）\nx at=2026-11-30T03:07:20.751Z direct=yes result=fail evidence=alive:false reason:quota_wait until=2026-12-02T05:27 JST]\n[LANE-PROBE: lane=glm at=2026-11-29T22:28:15.930Z direct=yes result=fail evidence=alive:false reason:quota_wait（probe記録は alive・279分前）]\n[LANE-PROBE: lane=groq at=2026-11-30T03:07:20.751Z direct=yes result=fail evidence=exit 1 reason:cooldown 復帰予定 2026-12-01 09:00 JST]\n[LANE-PROBE: lane=gemini at=2026-11-30T03:07:20.751Z direct=yes result=fail evidence=exit 1 reason:billing（残高不足・連続134回）]\n[LANE-PROBE: lane=deepseek at=2026-11-30T03:07:20.751Z direct=yes result=alive evidence=exit 0]\n[LANE-PROBE: lane=openrouter at=2026-11-30T03:07:20.751Z direct=yes result=alive evidence=exit 0]\n[LANE-PROBE: lane=mistral at=2026-11-30T03:07:20.751Z direct=yes result=alive evidence=exit 0]\n\n[LANE-REPAIR] codex: 修復不可 試行: `lane-doctor --probe` で直接実測 → `alive:false reason:quota_wait until=2026-12-02 05:27 JST`。枠の回復待ちで設定変更では解けないため、稼働中の deepseek／openrouter／mistral へ実作業を渡し直して続行中。\n[LANE-REPAIR] groq: 修復不可 試行: 同 probe で `exit 1 / cooldown`。日次枠のため 2026-12-01 09:00 JST の自動復帰待ち。\n[LANE-REPAIR] glm: 修復不可 試行: 同 probe で `quota_wait`。自動再確認待ち。\n[LANE-REPAIR] gemini / gemini-cli / grok: 修復不可 試行: 同 probe で `exit 1 / billing`（残高不足が連続134回・63回）。入金は支払い操作にあたり AI 側で実行できないため、稼働中の3レーンで吸収中。\n\n委譲の途中経過として、`cheap-code:deepseek` が `[claude-code:unrecognized_model] {\"model\":\"deepseek/deepseek-v4-flash\"}` で脱落する事象をログで実測しました。ジョブ自体は次のフォールバックへ進行中で、まだ終了していません。\n\n[NO-TEST-OK: session-candidates-1130.txt は session-claims への入力テキストで実行対象ではなく、同ツールに実際に通して4件が残ることを実測済みのため単体実行は不要]\n\n**③ kim がやること**\n\nいまこの時点で kim の操作は必要ありません。実装・テスト・PR 作成はこのセッションが最後まで行います。\n\n【kim 確認用の全文】\n\n確認事項: なし。本セッションで新たに判断を仰ぐ文面・選択肢・承認対象は発生していません。残高不足で止まっている Gemini／Grok／gemini-cli の入金可否は、すでに引き継ぎの残TODO（通知ID a80e4b5d6c2e50d689ed）として登録済みの既出案件のため、ここでは重複して出しません。\n\n次に kim がすること: なし\nこの後の自動進行: 委譲ジョブの完了通知で実装結果を読み戻し、Windows で関連テストを再実行してから PR を作成・着地させる。未達の場合は登録済みチェック（2026-12-01 12:08 JST 期限）が再開する\nこのセッション: まだ閉じない（作業中・2026-12-01 12:08 まで待つ／納期 2026-12-01 12:08・残り作業 2時間）\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-02T23:21:04.335Z",
+      "expiresAt": "2026-12-03T23:21:04.335Z"
     }
   ]
 }

@@ -9,6 +9,7 @@ import { attemptPath } from './lahaina-standing-policy.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { dailyPhotoTema } from './lib/tema-templates.mjs';
 
 export const PROJECT_DIR = join(process.env.ORGIAST_HOME || homedir(), '.claude', 'lahaina-daily-post');
 export const CALENDAR_PATH = join(PROJECT_DIR, 'calendar.json');
@@ -42,14 +43,17 @@ export function retryUuid(date) {
 
 
 
-export function invokeSender({ text, date, dryRun }) {
+export function invokeSender({ text, date, dryRun, home = process.env.ORGIAST_HOME || homedir(), exec = execFileSync }) {
   const tempPath = join(tmpdir(), `lahaina-daily-${process.pid}-${Date.now()}.txt`);
-  writeFileSync(tempPath, text, 'utf8');
+  // The child validates and strips this record. Carry it explicitly so a fresh
+  // runtime (including a read-only dry-run) does not depend on a cached record.
+  writeFileSync(tempPath, `${text}\n${dailyPhotoTema(date)}`, 'utf8');
   try {
     const args = [SEND_TOOL, '--group', GROUP_ID, '--text-file', tempPath, '--retry-key', retryUuid(date), '--skip-context-check'];
     if (dryRun) args.push('--dry-run');
-    return execFileSync(process.execPath, args, {
+    return exec(process.execPath, args, {
       cwd: NIGHTLY_REPO, encoding: 'utf8', timeout: 60000,
+      env: { ...process.env, ORGIAST_HOME: home },
       stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
     });
   } finally {
@@ -106,7 +110,7 @@ async function runUnlocked({
   };
   if (quota && quota.until > date) return requestBeeper();
   try {
-    const stdout = await sender({ text, date, dryRun });
+    const stdout = await sender({ text, date, dryRun, home });
     if (stdout) log(stdout.trimEnd());
     if (dryRun) return 0;
     if (!/^push 1\/1: HTTP 200 sentMessages=1 ids=\S+ retryKey=/m.test(stdout ?? '')) {

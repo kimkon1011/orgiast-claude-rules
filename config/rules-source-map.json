@@ -21173,6 +21173,69 @@
         "c696cfd2322f481c",
         "bd622542c8df7afc"
       ]
+    },
+    {
+      "origin": "000",
+      "relative": ".claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_always_pair_id_with_name.md",
+      "archive": "archive/rules-sources-20261203/000/.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_always_pair_id_with_name.md",
+      "sha256": "083155caaef7e717c4498e7e50eea60e053ac092a8bb846333b2bfe4ff126a4e",
+      "bytes": 1966,
+      "blocks": [],
+      "coverage": "paragraph-exact"
+    },
+    {
+      "origin": "000",
+      "relative": ".claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_codex_for_coding.md",
+      "archive": "archive/rules-sources-20261203/000/.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_codex_for_coding.md",
+      "sha256": "d0d4885e1b99efe9ec5244372975d613d7d0d9ec86be4afd50bdb7177250bf9b",
+      "bytes": 2023,
+      "blocks": [],
+      "coverage": "paragraph-exact"
+    },
+    {
+      "origin": "000",
+      "relative": ".claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gate_what_you_measured.md",
+      "archive": "archive/rules-sources-20261203/000/.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_gate_what_you_measured.md",
+      "sha256": "f1f8717d6f80215ec062cf4dbd03c9030876e320fea2c9df214b3ef615bb9b52",
+      "bytes": 7515,
+      "blocks": [],
+      "coverage": "paragraph-exact"
+    },
+    {
+      "origin": "000",
+      "relative": ".claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_office_formats_need_pdf_conversion.md",
+      "archive": "archive/rules-sources-20261203/000/.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_office_formats_need_pdf_conversion.md",
+      "sha256": "1d2f0a12f2ebd459537e47bca603a1900a32be5ff811642e7f802d6467ec48f3",
+      "bytes": 1755,
+      "blocks": [],
+      "coverage": "paragraph-exact"
+    },
+    {
+      "origin": "000",
+      "relative": ".claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_sonnet_as_default.md",
+      "archive": "archive/rules-sources-20261203/000/.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_sonnet_as_default.md",
+      "sha256": "dac0f04f23350c712181dcea04908b8e44fe9ce458fca5b6dbe1966ffc859669",
+      "bytes": 1784,
+      "blocks": [],
+      "coverage": "paragraph-exact"
+    },
+    {
+      "origin": "000",
+      "relative": ".claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_status_flag_vs_array_same_name.md",
+      "archive": "archive/rules-sources-20261203/000/.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260828-1821/feedback_status_flag_vs_array_same_name.md",
+      "sha256": "c3f96c0bc285bdabebe2b498d3ec62c4f39c2d393f3a3cbc1b6e9ae3d21eea88",
+      "bytes": 1988,
+      "blocks": [],
+      "coverage": "paragraph-exact"
+    },
+    {
+      "origin": "000",
+      "relative": ".claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_rescheduled_task_first_fires_next_day.md",
+      "archive": "archive/rules-sources-20261203/000/.claude/projects/c--Users-uers-Downloads-CLAUDE-md--/memory/.memory-body-backup-20260830-1846/feedback_rescheduled_task_first_fires_next_day.md",
+      "sha256": "4586e0e27f38b4d1798fc1f69a4cf33a1319d3b9132df052dfc83629795ee67f",
+      "bytes": 1604,
+      "blocks": [],
+      "coverage": "paragraph-exact"
     }
   ]
 }

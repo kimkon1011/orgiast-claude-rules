@@ -1037,7 +1037,10 @@ async function main() { try {
   if (!keysOnly && fs.existsSync(path.join(canonicalRepo, 'RULES-MASTER.md'))) {
     if (plan.syncRepository) await syncRepository(now);
     if (plan.provisionKeys) await provisionKeys(now);
-    console.log('[onboarding-sync] ' + JSON.stringify(convergeRuleNotices({ home, repo: canonicalRepo, preview: dryRun })));
+    const sourcesFile = args.find(x => x.startsWith('--sources-file='))?.slice(15);
+    const pc = args.find(x => x.startsWith('--pc='))?.slice(5);
+    const only = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : undefined;
+    console.log('[onboarding-sync] ' + JSON.stringify(convergeRuleNotices({ home, repo: canonicalRepo, preview: dryRun, only, pc })));
     return;
   }
   if (rulesOnly) {
@@ -1123,7 +1126,7 @@ async function main() { try {
     console.log(`[onboarding-sync] updated CLAUDE.md (hash ${hash.slice(0, 8)} / from ${source})`);
     log(`updated (hash ${hash.slice(0, 8)} / from ${source})`);
   }
-} catch (e) { log(`unexpected error: ${e.message}`); if (args.includes('--knowledge-only')) { console.error(e.message); process.exitCode = 1; } }
+} catch (e) { log(`unexpected error: ${e.message}`); console.error(e.message); process.exitCode = 1; }
 finally {
   // hook 登録（setup --converge）は CLAUDE.md を書き終えてから。早期 return した場合も必ず実行する。
   if (deferredHookRegistration && !rulesOnly) {

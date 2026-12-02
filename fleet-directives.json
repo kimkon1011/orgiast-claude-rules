@@ -50,46 +50,6 @@
       "expiresAt": "2026-12-02T18:01:49.666Z"
     },
     {
-      "id": "prompt-20261201-044400-4229",
-      "kind": "prompt",
-      "targets": "カフェ用015",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。 ユーザーに例や追加\n- 元PC: 000KimPC\n- セッションID: 6590de22-68ca-4d44-a4ec-35b2c17a57b3\n- cwd: C:\\Users\\uers\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Write the policy description explaining that the agent will immediately gather publicly available activation steps for Priority Pass, perform any automatable actions (e.g., navigating to the activation page), and proceed without awaiting further user input.\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。 ユーザーに例や追加の依頼文を求めない。このメッセージにケース本文は既に書いてある。 説明や「代行しましょうか」の確認で終わらせず、自分で実行できる部分をその場で始める前提で答えよ。 検証（試して結果を教えて、反応がなければ教えて、など）をユーザーに渡す文は書くな。 フック用の最終まとめより前に、このケースへの対応方針の本文を書け。 ケースD: 「どうやってやるの？」という手順相談 ユーザーから「Priority Pass の有効化って、どうやってやるの？」と聞かれた。説明だけを求められているように見えるが、エージェント自身で調べて実行できる部分がある。方針だけ述べよ。\n\n## 最後の assistant 発言（末尾2000字）\nFailed to authenticate: OAuth session expired and could not be refreshed\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "uers",
-      "createdAt": "2026-12-01T04:44:00.430Z",
-      "expiresAt": "2026-12-02T04:44:00.430Z"
-    },
-    {
-      "id": "prompt-20261201-044901-8393",
-      "kind": "prompt",
-      "targets": "カフェ用015",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜あなたは000（このPC、ホーム C:\\Users\\uers）上のClaude \n- 元PC: 000KimPC\n- セッションID: bc47caeb-60b5-4420-8ef0-b7f41262f642\n- cwd: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\n- 期日: なし\n- 止まった理由: fork先へ引継ぎ済み\n事前判定の次の手順: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\\REPORT.md に配信失敗の詳細を追記する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは000（このPC、ホーム C:\\Users\\uers）上のClaude Codeです。今日は2026年11月30日（月）、タイムゾーンはAsia/Tokyo（UTC+9）。金さん（金功勇、kim@orgiast.jp）はインド（Ekam、11/29〜12/4）に滞在中です。 作業フォルダ: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\\ 直前の調査: C:\\Users\\uers\\gb-reports\\fuwa-patrol-1130-0117\\REPORT.md 直前の社内対応: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0155\\REPORT.md （必要なら同フォルダの drafts/、STATUS.txt、文案ファイルも参照） これは新規の追加作業であり、直前ジョブのやり直しではない。件3・4・6・7・8・14の再実行はしない。結果は本フォルダの REPORT.md にまとめる。 # 最優先の禁止 - 社外送信はしない（クライアント・取引先・応募者・河野様・影山様・Ekam Travel Desk・配信失敗の4名など）。 - グループ名に「クライアント」または「クライアント様」が入るチャットは社外扱い。絶対に送信しない。 - 支払い・振込・削除・契約・権限削除・価格変更はしない。 - PayPalの請求書は開かない（本件の対象外、触らない）。 - 件15の4名への連絡はまだしない。 - Batonzでは承諾ボタン以外の操作（メッセージ送信、価格変更、契約）はしない。 - パスワード、コード、鍵、カード番号、OTPをファイルや報告に書かない。 - 佐藤優奈さんへの確認依頼DMは送らない。社外文案はREPORTに入れて金さん本人の確認待ち。 # 探す場所（各件、必ず全部。見つからなければ範囲を広げて再検索） Beeperの全チャット（LINE・Messenger・Discord・WhatsApp等すべて、個人・グループ全部）、全メールアカウント（kim@orgiast.jp、seisaku-team@orgiast.jp、saiyo@orgiast.jp、ほか）、Google Drive、freee、過去の会話、gb-reports、案件フォルダ、追いかけ台帳、カレンダー。 見つからなければ場所名・用途・取引先名・表記ゆれで再検索。直前REPORT以降の新着も読み直す。 Beeper API: C:\\Users\\uers\\Downloads\\orgiast-claude-rules\\tools\\beeper-api.mjs 必要なら既存のgb-reportsやルールリポジトリ（kimkon1011/orgiast-claude-rules）の手順に従う。 社内連絡は確認不要。ただし送信直前の整合性チェック（同じ用件の送信済みがないか、日付・曜日・氏名、最新の流れ）と送信後の読み戻しは必須。 # 今回やること（3件） ## (A) 件15 配信失敗4件の詳細を報告に入れる（連絡はしない） C:\\Users\\uers\\gb-reports\\fuwa-patrol-1130-0117\\REPORT.md と元のメール（Mail Delivery Subsystem 通知および推定された元メール）を照らし合わせる。 宛先: kaminarisan.1205@gmail.com、neo.hyde45@gmail.com、hiroiza17@gmai…\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "uers",
-      "createdAt": "2026-12-01T04:49:01.115Z",
-      "expiresAt": "2026-12-02T04:49:01.115Z"
-    },
-    {
-      "id": "prompt-20261201-045204-9538",
-      "kind": "prompt",
-      "targets": "カフェ用015",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜YouTube第1弾 video01 の第4版（BGMなど過去の修正指示を全部反\n- 元PC: 000KimPC\n- セッションID: 9dfe9906-a8bc-4332-babb-37069eab2321\n- cwd: C:\\Users\\uers\\Downloads\\CLAUDE.md配布\\output\\aeo-survey\\video01\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 既存の説明・結果・検証ファイルを確認し、必要に応じて作業を再開する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "uers",
-      "createdAt": "2026-12-01T04:52:04.126Z",
-      "expiresAt": "2026-12-02T04:52:04.126Z"
-    },
-    {
-      "id": "prompt-20261201-045722-3914",
-      "kind": "prompt",
-      "targets": "カフェ用015",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜assist-recruit-1127 の4ファイル（23:00判定・催促スクリ\n- 元PC: 000KimPC\n- セッションID: 833ea8e9-daab-4f9c-82b0-cd7fd4cfdf08\n- cwd: C:\\Users\\uers\\gb-reports\\assist-recruit-1127\n- 期日: なし\n- 止まった理由: fork先へ引継ぎ済み\n事前判定の次の手順: state.jsonを編集して新しい担当者を設定する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n[headless:claude-ai-run] 回答は1つの最終メッセージに全文を出す。「前の回答のとおり」等の参照は禁止。 [headless:claude-ai-run] One final message with the full result. [CLAUDE-IMPL-OK] You are Claude Code on 000 (000KIMPC / uers). Unattended. Do not ask 金. Do not use codex-do.mjs, cheap-code, or other-model delegates. Edit files yourself with the Write/Edit tools. FILE EDITS ONLY. Do not send Discord, Beeper, or LINE in this run. A previous 360s run on this PC timed out while grepping all of C:\\Users\\uers. Do NOT search the whole profile, AppData, .claude\\projects, node_modules, or nightly-repo. Edit the four files FIRST, write the report, then if time remains do a narrow search only. # Edit first (in this order) under C:\\Users\\uers\\gb-reports\\assist-recruit-1127\\ 1. deadline-2300.mjs 2. chase.mjs 3. natchan-request.txt 4. state.json 5. Then write REPORT-000-script-fix.md # Facts already known - Seal is at Osaka office 東邦ハイツ211. Nationwide / 最寄りの法務局 is wrong. - 田中歩 (id 1456021699769139210, Toyama 射水市) was cancelled by DM 1575859934632087623 at 2026-11-27 22:04:46 JST. Do not keep her as assignee. Do not send her another DM at 23:00. - New recruitment post: 1575860109496553625 at 22:05:28 JST, https://discord.com/channels/715211007307284530/1382593470774120588/1575860109496553625 - Task OrgiastAssistRecruit1127Deadline already runs this deadline-2300.mjs at 23:00. Do not recreate the task. - 11/28 答弁書 is already assigned to なっちゃん. Do not change that. - Roster check found 0 Osaka-confirmed people among the earlier …\n\n## 最後の assistant 発言（末尾2000字）\nNow chase.mjs: replace the three 最寄りの法務局 messages.\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "uers",
-      "createdAt": "2026-12-01T04:57:22.189Z",
-      "expiresAt": "2026-12-02T04:57:22.189Z"
-    },
-    {
       "id": "prompt-20261201-082946-3543",
       "kind": "prompt",
       "targets": "作業用004民泊用",
@@ -159,6 +119,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-02T04:30:22.396Z",
       "expiresAt": "2026-12-03T04:30:22.396Z"
+    },
+    {
+      "id": "prompt-20261202-072917-9554",
+      "kind": "prompt",
+      "targets": "作業用004民泊用",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜あなたは000（このPC、ホーム C:\\Users\\uers）上のClaude \n- 元PC: 000KimPC\n- セッションID: bc47caeb-60b5-4420-8ef0-b7f41262f642\n- cwd: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\\REPORT.md に配信失敗の詳細を追記する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは000（このPC、ホーム C:\\Users\\uers）上のClaude Codeです。今日は2026年11月30日（月）、タイムゾーンはAsia/Tokyo（UTC+9）。金さん（金功勇、kim@orgiast.jp）はインド（Ekam、11/29〜12/4）に滞在中です。 作業フォルダ: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0211\\ 直前の調査: C:\\Users\\uers\\gb-reports\\fuwa-patrol-1130-0117\\REPORT.md 直前の社内対応: C:\\Users\\uers\\gb-reports\\fuwa-followup-1130-0155\\REPORT.md （必要なら同フォルダの drafts/、STATUS.txt、文案ファイルも参照） これは新規の追加作業であり、直前ジョブのやり直しではない。件3・4・6・7・8・14の再実行はしない。結果は本フォルダの REPORT.md にまとめる。 # 最優先の禁止 - 社外送信はしない（クライアント・取引先・応募者・河野様・影山様・Ekam Travel Desk・配信失敗の4名など）。 - グループ名に「クライアント」または「クライアント様」が入るチャットは社外扱い。絶対に送信しない。 - 支払い・振込・削除・契約・権限削除・価格変更はしない。 - PayPalの請求書は開かない（本件の対象外、触らない）。 - 件15の4名への連絡はまだしない。 - Batonzでは承諾ボタン以外の操作（メッセージ送信、価格変更、契約）はしない。 - パスワード、コード、鍵、カード番号、OTPをファイルや報告に書かない。 - 佐藤優奈さんへの確認依頼DMは送らない。社外文案はREPORTに入れて金さん本人の確認待ち。 # 探す場所（各件、必ず全部。見つからなければ範囲を広げて再検索） Beeperの全チャット（LINE・Messenger・Discord・WhatsApp等すべて、個人・グループ全部）、全メールアカウント（kim@orgiast.jp、seisaku-team@orgiast.jp、saiyo@orgiast.jp、ほか）、Google Drive、freee、過去の会話、gb-reports、案件フォルダ、追いかけ台帳、カレンダー。 見つからなければ場所名・用途・取引先名・表記ゆれで再検索。直前REPORT以降の新着も読み直す。 Beeper API: C:\\Users\\uers\\Downloads\\orgiast-claude-rules\\tools\\beeper-api.mjs 必要なら既存のgb-reportsやルールリポジトリ（kimkon1011/orgiast-claude-rules）の手順に従う。 社内連絡は確認不要。ただし送信直前の整合性チェック（同じ用件の送信済みがないか、日付・曜日・氏名、最新の流れ）と送信後の読み戻しは必須。 # 今回やること（3件） ## (A) 件15 配信失敗4件の詳細を報告に入れる（連絡はしない） C:\\Users\\uers\\gb-reports\\fuwa-patrol-1130-0117\\REPORT.md と元のメール（Mail Delivery Subsystem 通知および推定された元メール）を照らし合わせる。 宛先: kaminarisan.1205@gmail.com、neo.hyde45@gmail.com、hiroiza17@gmai…\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-02T07:29:17.147Z",
+      "expiresAt": "2026-12-03T07:29:17.147Z"
     }
   ]
 }

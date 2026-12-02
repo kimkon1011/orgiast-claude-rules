@@ -503,3 +503,13 @@ test('送信前ガード: HUMAN-ONLY 付きの dry-run は通り、通常文面�
   ], { ORGIAST_HOME: home });
   assert.equal(ok.code, 0);
 });
+
+test('Grokの中身なしは正常抑止で送信・読戻し・receipt消費を行わない', async t => {
+  const { loadUsageConfig, usageDir } = await import('./lib/grobo-usage-guard.mjs');
+  const home=createTempDir(); t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const bodyFile=path.join(home,'body.txt'); fs.writeFileSync(bodyFile,'見回り済み、新規0件');
+  let calls=0;
+  const result=await beeperSend({home,chatID:loadUsageConfig().chatIDs[0],bodyFile,queueID:'unused',receiptID:'unused'}, {send:async()=>{calls++;},readMessages:async()=>{calls++;}});
+  assert.deepEqual(result,{ok:true,suppressed:'null_report'}); assert.equal(calls,0);
+  const log=fs.readFileSync(path.join(usageDir(home),'suppressed.jsonl'),'utf8'); assert.ok(!log.includes('見回り済み'));
+});

@@ -289,6 +289,11 @@ const diag = createConvergeDiag();
 if (converge) diag.setupProcessHandlers();
 if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acquired) { console.log(lock.reason); process.exit(0); } process.on('exit', () => lock.release()); }
 if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !valueAfter('--manifest')) {
+  // Grok wake-budget collector belongs to 000 only. Dynamic import keeps isolated setup fixtures independent.
+  if (/^(000KIMPC|DESKTOP-2D0R4LI)$/i.test(os.hostname())) {
+    const { main: registerGroboUsage } = await import('./register-grobo-usage.mjs');
+    await registerGroboUsage();
+  }
   // 2026-11-25 金さん指示: Cursor は追加料金対象のため、旧定期タスクも converge で解除する。
   for (const script of ['register-cursor-agent-run-counts-task.ps1', 'register-cursor-usage-pace-task.ps1']) {
     const scriptPath = path.join(scriptDir, script);

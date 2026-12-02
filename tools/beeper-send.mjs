@@ -13,6 +13,7 @@
 //   4: receipt 無効（期限切れ・コンテキスト変化・承認状態でない）
 
 import fs from 'node:fs';
+import { guardGroboSend, recordGroboAccepted } from './lib/grobo-usage-guard.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
@@ -168,6 +169,8 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   const rawText = fs.readFileSync(bodyFile, 'utf8');
   let text = rawText.trim();
   if (!text) throw new Error('本文が空です');
+  const nullHeld = guardGroboSend({ chatID, text, home, sender: os.hostname(), budgetCheck: false });
+  if (nullHeld) return nullHeld;
   if (!options.skipHandbackGuard) {
     try { await prepareTemaSend(text, { ...options, home, channel: 'beeper', source: 'beeper-send', to: chatID }); }
     catch (error) {
@@ -226,10 +229,15 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   const dispatchedAt = Date.now();
   const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || referenceAt};
   const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
+  const viaGateway = beeperApi.resolveBeeperTarget({ env: { ...process.env, ORGIAST_HOME: home } }).via === 'gateway';
+  const held = guardGroboSend({ chatID, text, home, sender: os.hostname(), budgetCheck: !viaGateway });
+  if (held) return held;
   writePreSendPass({ chatID, text, home });
   // 4. 送信
   const result = await send(chatID, text, replyTo ? { replyToMessageID: replyTo } : {}, { env: { ...process.env, ORGIAST_HOME: home } });
 
+  if (result?.suppressed) return result;
+  if (result?.pendingMessageID && !viaGateway) recordGroboAccepted({ chatID, text, sender: os.hostname(), messageID: result.pendingMessageID, home });
   if (!result || !result.pendingMessageID) {
     throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
   }

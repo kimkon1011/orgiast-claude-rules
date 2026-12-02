@@ -425,3 +425,10 @@ test('(13) --upload', async () => {
     fs.rmSync(tempDir, {recursive: true, force: true});
   }
 });
+
+test('000の朝報に使用量の検知停止を並べる（Beeperを呼ばない）', async t => {
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'grobo-morning-test-')); t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const lines=[];
+  const code=await main(['morning-line','--home',home,'--pc','000KIMPC','--now','2026-12-02T00:00:00Z'],{stdout:line=>lines.push(line)});
+  assert.equal(code,2); assert.ok(lines.some(line=>line.includes('グロボ起床予算:')&&line.includes('検知停止')));
+});

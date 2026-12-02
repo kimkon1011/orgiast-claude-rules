@@ -1,0 +1,11 @@
+{
+  "chatIDs": ["!wrinhfRUHrfLAwlhg7wV:beeper.local", "!hOn45ifq8ACyE9GPX5oQ:beeper.local"],
+  "weeklyBudget": 527,
+  "reset": { "day": 3, "hour": 9, "minute": 35, "offsetMinutes": 540 },
+  "provisional": true,
+  "calibration": { "start": "2026-11-25T09:35:00+09:00", "end": "2026-12-02T09:35:00+09:00", "wakes": 753, "factor": 0.7 },
+  "maxSnapshotAgeHours": 2,
+  "senderByAddress": {},
+  "humanRequestSources": [],
+  "note": "リセットは上限到達の報告時刻からの仮置き。API使用率ではなく起床候補数の予算。送信者は確認済みの経路だけ設定し、共用アカウントをkim本人と推測しない。"
+}

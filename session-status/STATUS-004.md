@@ -1,19 +1,26 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 13:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-02 15:26 JST
 
-- claude auth: {"at":"2026-12-02T04:13:14.510Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 42
+- claude auth: auth status タイムアウト
+- 案件数: 51
 
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
 - 004・beds24-rooms-1201・停止・最終更新 12/01 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・chukyo-shoumei-1202・完了・中京アドサイン宛ての問い合わせ下書き（seisaku-team、ID r8437999645093563121）を作成し、白川さんへの Beeper DM を 12/2 15:14 に送信・読み戻し済み・期限中京さんへの回答希望 2026-12-04（金）・次:白川さんが下書きを確認して送る。中京さんの回答が来たら、白川さんが見積の照明器具の単価を直す
+- 004・claude-pc-switch-1202・完了・佐藤優奈さん（作業用004）・白川絵美さん（作業用019）へ 12/2 13:54 に Beeper で送信済み、読み戻し一致。担当表は PR #3091 でマージ済み（13:51）。・期限なし・次:13:54 の送信を実行したプロセスの特定と、開けていない白川さんの添付3件（55033・55034・54243）の確認は、別セッションの再発防止作業として扱う。
 - 004・codex-redispatch・金さん待ち・渡し直すはずだった指示書（codex-hourly-change-gate.md）の実装は fix/hourly-change-gate に 86a6652c までコミット済みで、渡し直しは不要。Windows で session-cap-guard.test.mjs は 22/22 合格、diff --check も問題なし（2026-11-27 深夜3時・期限なし（元の期限 2026-11-28 07:11 の作業は完了）・次:kim-inbox ki-20261126001009-0ddc（main への反映・全PC配布）の承認が出たら、pr-land で着地させる
 - 004・codex-token-refresh・進行中・Codex のアクセストークンの期限は 2026-11-27 11:57 JST（auth.json の exp、発行は 11/17 11:57 JST）。11/27 04:07 に Windows で codex exec を実行すると rc=0（OK）だったが、Codex 0.169 は期限前には自分から更新しないため、last_refresh は 11・期限2026-11-27 12:30 JST（失効の確認）・次:11/27 12:00 JST 以降に `codex exec --skip-git-repo-check -s read-only "Reply with OK only"` を Windows で実行する（WSL でも1回）。rc=0 で、auth.json の last_refresh が 11/27 以降になっていれば完了。401 や refresh
 - 004・condition-retention-rule-cap-1202・完了・PR #3078 は CI 全5件成功・2026-12-01T16:40:47Z に auto-merge 済み（merge commit 78fe4259）・期限なし・次:なし
-- 004・doc-1arf6・金さん待ち・金さんの12/1 15:30の依頼はドキュメントURL（212coffee キャンドルWS企画書）だけで、何をしてほしいかが書かれていない。前回は週次上限で応答前に停止。ここは民泊用PC004で、カフェ案件の担当外（config上カフェは015「カフェ用015」／019）。・期限2026-12-05 12:00（12/12回の締切12/7の前に、催行判断・告知の手を打てる最後の余裕）・次:金さんの返事が「進捗確認と残作業を進めて」ならカフェ担当PCへ移して、フォーム回答数・発注・消防/保険・告知の実績確認から始める。12/12回の締切は12/7。
+- 004・doc-1arf6・完了・form-count.mjs（読み取り専用）を作り実行。form-count.json に「Forms API: GWS proxy: unsupported scope／連携シート: HTTP 403」の明確なエラーを保存。004 は DWD 鍵が無く、中継が Forms スコープを通さないため、このPCではフォームの回答数を取れない。申込管理シート（13・期限2026-12-05 12:00（12/12回の締切12/7の前に、催行判断・告知の手を打てる最後の余裕）・次:ローカルDWD鍵のあるPC（カフェ担当 015/019 など）で node C:\Users\kimko\gb-reports\doc-1arf6\form-count.mjs を実行し、フォームの実回答数を確かめる。
 - 004・fuwa-0146-1202・停止・最終更新 12/02 02:22、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
+- 004・fuwa-1202-1349・金さん待ち・3件とも調査・照合は完了。白川さん（照明器具の逆ざや）と河原木さん（送料が見積超過・送信前チェックが画像を開けず停止）は問題ありで未送信。インスタベースは確定済み・管理画面と利用案内はこのPCから未確認。・期限2026-12-03 正午（TAO様 12/4 出荷の前日）・次:REPORT.md の判断1〜4（はい・いいえ）を受けて、白川さん・河原木さん・カフェへ送る。000 の beeper-gateway に添付取得の経路を足す。グロボのブラウザでインスタベース 5291235186 の利用案内の有無を確認。
+- 004・fuwa-1202-1449・金さん待ち・(1)ギネス計測見積の3案を出してよいか、(3)ブティックス様へメールで折り返してよいか、TangoMuto見積の確認、の3点が金さんの判断待ち。(2)新通はAI作業の続きあり。・期限2026-12-03 午前（問い合わせ文）／2026-12-04 12:00（改定見積下書き）／2026-12-07（八木様への宿題回答）・次:12/3(木)午前に新通の業者問い合わせ文（フリープラネット・迷路業者）の宛先と本文を作り佐藤さんDMで送信可否を聞く。12/4(金)12:00までにv6ベースの改定見積下書きと実績写真一覧を佐藤さんDMへ。追いかけ台帳への登録は権限エラー（impersonate=seisaku-team@ の書き込み拒否、鍵ファイルなし）で未登録。
+- 004・fuwa-1202-1518・完了・最終更新 12/02 15:26、STATUS.mdなし、DONEあり、run.logあり・期限なし・次:なし
+- 004・fuwa-1202-pending・停止・倉庫あて返事（3901ワイヤー）の送信前チェックで未読画像が残り、画像10件の取得が Beeper ゲートウェイの「route not allowed by gateway（404）」で全件失敗（img-souko/list.json・DONE.txt 14:38）・期限2026-12-02 19:30・次:Beeper ゲートウェイの許可経路に添付取得を足すか、ローカル Beeper Desktop API 直で10件を取得→中身を確認→reply-souko.txt を pre-send-reply-check に再度通す→合格なら送る（社内宛てなので確認なしで送ってよい）→REPORT.md の5番に結果を書く
 - 004・gb236-handoff-1129・停止・最終更新 11/29 01:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・grobo-dispatch・停止・最終更新 11/27 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・grok-usage-1202・進行中・PR #3088（https://github.com/kimkon1011/orgiast-claude-rules/pull/3088）を作成済み。CI 待ち。Windows 再テスト 132/132 成功・git diff --check 0・期限2026-12-02 18:00・次:(1) GH_TOKEN を Windows の git credential fill（host=github.com）から取り（値は表示しない）、CI 全 green を確かめて node tools/pr-merge.mjs 3088 で着地、node tools/commit-landed.mjs で読み戻す (2) 000 で setup --co
+- 004・ishii-data-apply-1202・金さん待ち・dry-run で「写真欄に移す文は0件」「打合せ記録が0件で案の登録先が無い」と分かり、想定と違うため apply を止めた（本番DBは無変更）・期限なし・次:打合せ記録「11/25 打合せ（あつまる 石井さん）」を1件作って3案を付けてよいか、の返事を受けたら、作業ブランチ fix/ishii-workflow-pnpm-version でスクリプトを直して dry-run → apply
 - 004・kitami-1127・金さん待ち・嵐様・黒崎様宛の LINE 下書きを 04-drafts.md に作成済み（未送信）。送ってよいかと、インド滞在期間の食い違い（11/29〜12/4 と 11/27〜12/6）は金さんにしか決められない。再見積の画像2枚と REAX の返信（Yahoo）はまだ読めていない・期限2026-11-28 08:00 JST 以降に送信可（承認後）・次:11/28 00:29 JST に 000 の Beeper 中継が ETIMEDOUT（05-recheck.out.txt）。まず中継を復旧し、2トークの新着を照会する。金さんの承認が出たら、11/28 8:00 JST 以降に、2つのトークの新着を読み直してから 000 の Beeper で送る。並行して、000 の beeper-gateway を更
 - 004・kitami-1127-scripts・停止・最終更新 11/28 00:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・local-seo-1125・停止・最終更新 11/25 15:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -33,11 +40,13 @@
 - 004・reply-drafts-1125・停止・最終更新 11/25 19:09、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rescue-triage-20261202・完了・最終更新 12/02 06:16、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・rule-no-human-toil-1202・完了・PR #3079 を main にマージ済み（315d0671、CI 全件 pass）。004 の CLAUDE.md 4行目・skills 3件・AGENTS.md・GEMINI.md に反映し、新しい claude -p での読み込み確認も合格（load-check.txt）。REPORT.md の 6節に結果を追記した。・期限なし・次:なし。他PCは SessionStart・毎時の onboarding-sync が main から自動で取り込む。
+- 004・saihatsu-maedaoshi-1202・進行中・Codex が再発防止4件（アイミツ見落とし・停止作業の未報告・社内連絡の未送信・使用量段階ルールの誤適用）の調査・ルール修正・テスト・PR・配布を実行中（2026-12-02 13:40 JST 起動）・期限2026-12-02 17:00・次:Codex 完了後に REPORT.md・PR・テスト10/10・配布台数を Claude が読み戻して検証する
 - 004・shaho-print-004・停止・最終更新 11/28 13:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-1202・完了・最終更新 12/02 01:55、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tangomuto-mitsumori-1202・完了・佐藤優奈さんへの社内連絡1件を送り、読み戻しで確認した（2026-12-02 10:23 JST・id 54855）・期限2026-12-02 中（山田様へ正式見積を送る期限）・次:なし（佐藤さんが見積を送ったら同じDMに一言来る予定）
 - 004・tao-sagawa-1202・完了・料金・到着日の調査と、河原木さんへの返信文の作成が終わった（送信はグロボ側が判断する）・期限2026-12-04（金）出荷まで・次:グロボが REPORT.md の返信文を Beeper（!Rymw7inNTS9Zh9mgvtHL:beeper.local）から送る。お客様への返送方法（ヤマト→佐川）の案内を決める
+- 004・tao-soryo-1202・進行中・最終更新 12/02 14:50、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・targetmedia-ohashi-1202・停止・最終更新 12/02 01:57、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・targetmedia-ohashi-1202-b・完了・最終更新 12/02 02:03、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 004・targetmedia-ohashi-1202-c・完了・最終更新 12/02 02:05、STATUS.mdなし、DONEあり・期限なし・次:なし

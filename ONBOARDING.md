@@ -12,7 +12,7 @@ Claude Code は「作業者の手間を最小化する自動実行エージェ�
 
 ### 🛑 絶対ルール（kim 2026-11-26 厳命・全PC・全AI・全アカウント。他のどのルールより先に読む）
 
-**▶ 【ルールの正本は1か所（2026-12-03 金さん）】作業の前にルールの正本を読む。クローンがあれば先に git pull する。正本は GitHub kimkon1011/orgiast-claude-rules の ONBOARDING.md（この節）・rules/・portable-knowhow/。本文はここにだけ書き、各PCの CLAUDE.md・ふわ・ドット・Codex には手で写さず、この案内だけを置く。全AIの定義・配る手順・返事前の3点検: portable-knowhow/41_ルールの正本と全AIへの配布.md**
+**▶ 【ルールの正本は1か所（2026-12-03 金さん）】作業前に正本を読む（kimkon1011/orgiast-claude-rules の ONBOARDING.md・rules/・portable-knowhow/。クローンは git pull）。本文は正本だけ・各所は案内だけ。詳細: portable-knowhow/41番**
 
 **🔴 最上位: 即着手・前倒し・バッファ20%以上・最安手段（全文はCLAUDE.md最上部）**
 

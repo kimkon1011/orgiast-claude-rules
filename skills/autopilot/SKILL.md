@@ -7,6 +7,8 @@ description: '/autopilot start "<目的>" で自律ループ開始。/autopilot 
 
 目的を1つ受け取り、次の1施策を実行・検証・記録する。kim は Discord で継続・停止・目的変更を判断する。`<repo>` はこの skill の配布元 orgiast-claude-rules の絶対パス。`~/orgiast-claude-rules` または `~/Downloads/orgiast-claude-rules` にある `tools/autopilot-tick.mjs` を確認して解決する。
 
+判断時は、PC・人・作業を止める・待たせる・使わない方向が長期的利益を下げていないか点検し、今すぐ進められる利益最大の方を選ぶ。
+
 応答冒頭で `**[本セッションの目的]** autopilot: <目的>` を宣言する。コマンドの exit 0 は成功判定に使わず、stdout の JSON の `error` / `verdict` / `status` を読む。error があれば実装・次回予約をせず理由を報告する。
 
 ## start

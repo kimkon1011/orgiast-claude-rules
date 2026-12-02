@@ -139,6 +139,16 @@
       "createdBy": "USER",
       "createdAt": "2026-12-02T21:20:44.958Z",
       "expiresAt": "2026-12-03T21:20:44.958Z"
+    },
+    {
+      "id": "run-20261202-222204-3484",
+      "kind": "run",
+      "targets": "作業用011,kimko-PC,古川龍慶のノートブックコンピュータ,kim-PC,nishi-PC,DESKTOP-BDOAK99,w018-PC,cafe015-PC,user-PC,DELL,HP",
+      "why": "stale_report 自動復旧",
+      "task": "fleet-sheet-report",
+      "createdBy": "user",
+      "createdAt": "2026-12-02T22:22:04.665Z",
+      "expiresAt": "2026-12-04T22:22:04.665Z"
     }
   ]
 }

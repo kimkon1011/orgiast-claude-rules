@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { listMessages } from './beeper-api.mjs';
+import { sendMessage } from './beeper-api.mjs';
+import { writePreSendPass } from './lib/pre-send-marker.mjs';
 import { gate, commit, fingerprint, recordRun } from './lib/change-gate.mjs';
 import { loadUsageConfig, usageHome, usageDir, readJSON, readJSONL, writeJSON, prefixHash, isNullReport, weekWindow } from './lib/grobo-usage-guard.mjs';
 
@@ -73,8 +75,31 @@ export function renderReport(summary, now) {
     `週: ${summary.week.start} 〜 ${summary.week.end}\nリセットまで: ${Math.max(0, (Date.parse(summary.week.end) - now) / 3600_000).toFixed(1)}時間（上記確認時点）。次のリセット時刻を正本とします。\n\n` +
     `段階: ${summary.usagePercent >= 95 ? '金さん・社員の依頼かつURGENTのみ' : summary.usagePercent >= 85 ? 'URGENTのみ' : summary.usagePercent >= 70 ? '注意' : '通常'}\n\n` +
     '|送り手（確認できた経路）|起床候補|\n|---|---:|\n' + Object.entries(summary.bySender).sort(([a], [b]) => a.localeCompare(b)).map(([s, n]) => `|${s.replace(/[|\r\n]/g, ' ')}|${n}|`).join('\n') +
-    `\n\n中身なし抑止: ${summary.holds.null_report}件 / 予算抑止: ${summary.holds.budget_hold}件。\n前週の予算抑止: ${summary.previousBudgetHolds}件（自動再送なし）。\n` +
+    `\n\n中身なし抑止: ${summary.holds.null_report}件 / 予算保留: ${summary.holds.budget_hold}件。\n前週の予算保留: ${summary.previousBudgetHolds}件（リセット後に保留ファイルを順次再送）。\n` +
     `履歴と未照合の送信記録: ${summary.receiptOnly}件（安全側に加算）。共有送信者IDだけでは金さん・ふわ・各PCを区別できません。Beeper Desktop直接操作は関門を通りません。\n`;
+}
+export async function releaseHeld({ home = usageHome(), config = loadUsageConfig(), now = Date.now(), send = sendMessage, limit = 20 } = {}) {
+  const heldDir = path.join(usageDir(home), 'held');
+  let files;
+  try { files = fs.readdirSync(heldDir).filter(name => name.endsWith('.json')).sort(); }
+  catch (error) { if (error.code === 'ENOENT') return { sent: 0, suppressed: 0, pending: 0 }; throw error; }
+  let sent = 0, suppressed = 0;
+  for (const name of files) {
+    if (sent >= limit) break;
+    const file = path.join(heldDir, name), held = readJSON(file);
+    if (!held || Date.parse(held.resetAt) > now) continue;
+    if (isNullReport(held.text)) { fs.unlinkSync(file); suppressed++; continue; }
+    try {
+      writePreSendPass({ chatID: held.chatID, text: held.text, home });
+      await send(held.chatID, held.text, held.replyToMessageID ? { replyToMessageID: held.replyToMessageID } : {}, { env: { ...process.env, ORGIAST_HOME: home } });
+      fs.unlinkSync(file); sent++;
+    } catch (error) {
+      if (error?.status === 429) break;
+      throw error;
+    }
+  }
+  const pending = fs.existsSync(heldDir) ? fs.readdirSync(heldDir).filter(name => name.endsWith('.json')).length : 0;
+  return { sent, suppressed, pending };
 }
 
 export async function collectUsage({ home = usageHome(), config = loadUsageConfig(), now = Date.now(), read = listMessages,
@@ -106,6 +131,7 @@ export async function collectUsage({ home = usageHome(), config = loadUsageConfi
   }
   writeJSON(path.join(dir, 'state.json'), { ...summary, complete: true, observedAt: new Date(now).toISOString(), messages });
   writeJSON(path.join(dir, 'collector-heartbeat.json'), { ts: new Date(now).toISOString(), complete: true });
+  if (old?.week?.start && old.week.start !== week.start) await releaseHeld({ home, config, now });
   change.recordRun(job, { changed: result.changed, llmInvoked: false, items: summary.count });
   const day = new Date(now + config.reset.offsetMinutes * 60_000).toISOString().slice(0, 10);
   const todayHeld = readJSONL(path.join(dir, 'suppressed.jsonl')).some(r => new Date(Date.parse(r.ts) + config.reset.offsetMinutes * 60_000).toISOString().slice(0, 10) === day);
@@ -125,13 +151,17 @@ export function morningLine({ home = usageHome(), now = Date.now(), config = loa
   const gateAt = readJSON(path.join(dir, 'gate-heartbeat.json'))?.ts;
   const collectAt = readJSON(path.join(dir, 'collector-heartbeat.json'))?.ts;
   const recent = (ts, hours) => Number.isFinite(Date.parse(ts)) && now >= Date.parse(ts) && now - Date.parse(ts) < hours * 3600_000;
-  const stopped = !recent(gateAt, 24) || !recent(collectAt, 26) || !state?.complete || state.week?.start !== weekWindow(now, config).start;
+  const events = readJSONL(path.join(dir, 'guard-events.jsonl')).filter(event => event.ts >= weekWindow(now, config).start && Date.parse(event.ts) <= now);
+  const staleOpens = events.filter(event => event.event === 'stale_open').length;
+  const urgentOpens = events.filter(event => event.event === 'urgent_open').length;
+  const stopped = !recent(gateAt, 24) || !recent(collectAt, 26) || !state?.complete || state.week?.start !== weekWindow(now, config).start || staleOpens > 0;
   const holds = readJSONL(path.join(dir, 'suppressed.jsonl')).filter(r => r.reason === 'null_report' && r.ts >= weekWindow(now, config).start).length;
-  return { code: stopped ? 2 : 0, line: `グロボ起床予算: ${state ? state.usagePercent.toFixed(1) + '%' : '未集計'} / 中身なし抑止${holds}件 / 関門最終${gateAt || '未記録'}${stopped ? ' / 検知停止' : ''}` };
+  return { code: stopped ? 2 : 0, line: `グロボ起床予算: ${state ? state.usagePercent.toFixed(1) + '%' : '未集計'} / 中身なし抑止${holds}件 / stale-open ${staleOpens}件 / 95%以上URGENT通過${urgentOpens}件 / 関門最終${gateAt || '未記録'}${stopped ? ' / 検知停止' : ''}` };
 }
 export async function main(args = process.argv.slice(2)) {
   if (args[0] === 'morning-line') { const r = morningLine(); console.log(r.line); return r.code; }
-  if (args[0] !== 'collect') throw new Error('Usage: grobo-usage.mjs collect | morning-line');
+  if (args[0] === 'release-held') { console.log(JSON.stringify(await releaseHeld())); return 0; }
+  if (args[0] !== 'collect') throw new Error('Usage: grobo-usage.mjs collect | morning-line | release-held');
   const result = await collectUsage();
   console.log(JSON.stringify({ count: result.count, usagePercent: result.usagePercent, holds: result.holds }));
   return 0;

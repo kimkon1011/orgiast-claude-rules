@@ -171,18 +171,18 @@ test('resolveBeeperTarget: 中継設定があれば中継を優先（Beeper 本�
 });
 
 const groboConfig = { ...loadUsageConfig(), chatIDs: ['grobo'], weeklyBudget: 100 };
-for (const [text, count, expected] of [['見回り済み、新規0件', 0, 'null_report'], ['判断依頼が1件', 85, 'budget_hold'], ['[GROBO-URGENT] 復旧依頼', 95, 'budget_hold']]) {
+for (const [text, count, expected, status] of [['見回り済み、新規0件', 0, 'null_report', 200], ['判断依頼が1件', 85, 'budget_hold', 429]]) {
   test('Grok送信を中継で抑止しupstreamに渡さない: ' + expected + count, async () => {
     await withGateway(async ({base, calls, logPath}) => {
       const r = await fetch(base + '/v1/chats/grobo/messages', {method:'POST',headers:{Authorization:'Bearer gw-secret','Content-Type':'application/json'},body:JSON.stringify({text})});
-      assert.equal(r.status,200); assert.equal((await r.json()).suppressed, expected); assert.equal(calls.length,0);
+      assert.equal(r.status,status); const body = await r.json(); assert.equal(expected === 'budget_hold' ? body.error : body.suppressed, expected === 'budget_hold' ? 'grobo_budget_hold' : expected); assert.equal(calls.length,0);
       const log = fs.readFileSync(logPath,'utf8'); assert.ok(!log.includes(text));
       assert.equal(checkSendLimit({chatID:'grobo',logPath}),null);
     },{usageConfig:groboConfig,count});
   });
 }
-test('Grok本物の報告と85%の急ぎは通して計上する', async () => {
-  for (const [text,count] of [['0件だが異常報告あり',0],['[GROBO-URGENT] 復旧依頼',85]]) await withGateway(async ({base,calls,logPath}) => {
+test('Grok本物の報告・85%の急ぎ・許可リスト空の95%急ぎは通して計上する', async () => {
+  for (const [text,count] of [['0件だが異常報告あり',0],['[GROBO-URGENT] 復旧依頼',85],['[GROBO-URGENT] 復旧依頼',95]]) await withGateway(async ({base,calls,logPath}) => {
     const r=await fetch(base+'/v1/chats/grobo/messages',{method:'POST',headers:{Authorization:'Bearer gw-secret','Content-Type':'application/json'},body:JSON.stringify({text})});
     assert.equal((await r.json()).pendingMessageID,'p1'); assert.equal(calls.length,1);
     const log=fs.readFileSync(logPath,'utf8'); assert.ok(!log.includes(text)); assert.match(log,/prefixHash/);

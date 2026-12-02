@@ -199,8 +199,12 @@ export function createGatewayServer(opts) {
       try {
         groboConfig = opts.usageConfig || loadUsageConfig();
         groboSender = groboConfig.senderByAddress?.[ip] || 'gateway:' + ip;
-        const held = guardGroboSend({ chatID: route.chatID, text: parsed.text, sender: groboSender, home: usageHome, config: groboConfig, inFlight: groboInFlight });
-        if (held) { log(200, { kind: 'suppressed', chatID: route.chatID, suppressed: held.suppressed }); return send(200, held); }
+        const held = guardGroboSend({ chatID: route.chatID, text: parsed.text, sender: groboSender, home: usageHome, config: groboConfig, inFlight: groboInFlight, saveHeld: false });
+        if (held) {
+          const status = held.suppressed === 'budget_hold' ? 429 : 200;
+          log(status, { kind: 'suppressed', chatID: route.chatID, suppressed: held.suppressed });
+          return send(status, held.suppressed === 'budget_hold' ? { error: held.error, ratio: held.ratio, resetAt: held.resetAt } : held);
+        }
         groboText = parsed.text;
       } catch { log(503, { reason: 'grobo-guard-unavailable' }); return send(503, { message: 'grobo usage guard unavailable' }); }
       const limit = checkSendLimit({ chatID: route.chatID, logPath });

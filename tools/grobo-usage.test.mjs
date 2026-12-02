@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadUsageConfig, isNullReport, weekWindow, guardGroboSend, usageDir, writeJSON, readJSONL, recordGroboAccepted, budgetDecision, prefixHash } from './lib/grobo-usage-guard.mjs';
-import { safeMessage, readWakeMessages, reconcileWakes, summarize, collectUsage, morningLine } from './grobo-usage.mjs';
+import { safeMessage, readWakeMessages, reconcileWakes, summarize, collectUsage, morningLine, releaseHeld } from './grobo-usage.mjs';
 
 const now = Date.parse('2026-12-01T00:00:00Z');
 const config = { ...loadUsageConfig(), chatIDs: ['grobo'], weeklyBudget: 100, humanRequestSources: ['verified-human'] };
@@ -32,6 +32,9 @@ test('70/85/95境界と送信元、本文だけでは人と推測しない', () 
   assert.equal(check(95, '[GROBO-URGENT] 依頼', 'verified-human'), null);
   assert.equal(check(95, '依頼', 'verified-human'), 'budget_hold');
 });
+test('95%で許可リストが空ならURGENTを通す', () => {
+  assert.equal(budgetDecision({ count: 95, text: '[GROBO-URGENT] 復旧', sender: 'bot', config: { ...config, humanRequestSources: [] } }), null);
+});
 test('抑止ログは時刻・送り手・理由・先頭40字ハッシュだけ', t => {
   const home = fixture(t), text = '見回り済み、新規0件';
   assert.equal(guardGroboSend({ home, config, now, chatID: 'grobo', text, sender: 'test' }).suppressed, 'null_report');
@@ -40,14 +43,38 @@ test('抑止ログは時刻・送り手・理由・先頭40字ハッシュだけ
   assert.equal(rows[0].prefixHash, prefixHash(text)); assert.ok(!JSON.stringify(rows).includes(text));
   assert.equal(guardGroboSend({ home, config, now, chatID: 'other', text }), null);
 });
-test('未集計・古い集計・週替わり・同時送信は予算を迂回しない', t => {
+test('古い集計はfail-openで記録し、中身なしは引き続き抑止する', t => {
   const home = fixture(t, 84), args = { home, config, now, chatID: 'grobo', text: '新規1件' };
   assert.equal(guardGroboSend(args), null);
   assert.equal(guardGroboSend({ ...args, inFlight: 1 }).suppressed, 'budget_hold');
   recordGroboAccepted({ ...args, sender: 'bot', messageID: 'one' });
   assert.equal(guardGroboSend(args).suppressed, 'budget_hold');
-  assert.equal(guardGroboSend({ ...args, now: now + 3 * 3600_000 }).suppressed, 'budget_hold');
-  assert.equal(guardGroboSend({ ...args, now: now + 7 * 86400_000 }).suppressed, 'budget_hold');
+  assert.equal(guardGroboSend({ ...args, now: now + 3 * 3600_000 }), null);
+  assert.equal(readJSONL(path.join(usageDir(home), 'guard-events.jsonl')).at(-1).event, 'stale_open');
+  assert.equal(guardGroboSend({ ...args, text: '見回り済み、新規0件', now: now + 3 * 3600_000 }).suppressed, 'null_report');
+});
+test('budget_holdを本文ごと保留し、リセット前は送らず後は古い順に再送する', async t => {
+  const home = fixture(t, 85), args = { home, config, now, chatID: 'grobo', text: '判断依頼', sender: 'bot' };
+  const held = guardGroboSend(args);
+  assert.equal(held.error, 'grobo_budget_hold');
+  const heldDir = path.join(usageDir(home), 'held');
+  assert.equal(fs.readdirSync(heldDir).length, 1);
+  assert.match(fs.readFileSync(path.join(heldDir, fs.readdirSync(heldDir)[0]), 'utf8'), /判断依頼/);
+  let sent = 0;
+  assert.deepEqual(await releaseHeld({ home, config, now, send: async () => { sent++; } }), { sent: 0, suppressed: 0, pending: 1 });
+  const result = await releaseHeld({ home, config, now: Date.parse(held.resetAt) + 1, send: async () => { sent++; return { pendingMessageID: 'p' }; } });
+  assert.deepEqual(result, { sent: 1, suppressed: 0, pending: 0 }); assert.equal(sent, 1);
+  fs.writeFileSync(path.join(heldDir, 'later-null.json'), JSON.stringify({ chatID: 'grobo', text: '見回り済み、新規0件', resetAt: held.resetAt }));
+  assert.deepEqual(await releaseHeld({ home, config, now: Date.parse(held.resetAt) + 1, send: async () => { sent++; } }), { sent: 0, suppressed: 1, pending: 0 });
+  assert.equal(sent, 1);
+});
+test('95%以上で通したURGENTを日報件数に記録する', t => {
+  const home = fixture(t, 95), emptyHumanConfig = { ...config, humanRequestSources: [] };
+  assert.equal(guardGroboSend({ home, config: emptyHumanConfig, now, chatID: 'grobo', text: '[GROBO-URGENT] 復旧', sender: 'bot' }), null);
+  assert.equal(readJSONL(path.join(usageDir(home), 'guard-events.jsonl'))[0].event, 'urgent_open');
+  writeJSON(path.join(usageDir(home), 'collector-heartbeat.json'), { ts: new Date(now).toISOString(), complete: true });
+  const report = morningLine({ home, config: emptyHumanConfig, now });
+  assert.equal(report.code, 0); assert.match(report.line, /95%以上URGENT通過1件/);
 });
 test('ページ送り・重複除去・返信除外・欠けたページは失敗', async () => {
   const msg = { id: '1', timestamp: new Date(now).toISOString(), isSender: true, text: '秘密の本文' };

@@ -25,6 +25,19 @@ export function appendJSONL(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(file, JSON.stringify(value) + '\n', 'utf8');
 }
+export function appendGuardEvent({ home = usageHome(), now = Date.now(), event, ...details }) {
+  appendJSONL(path.join(usageDir(home), 'guard-events.jsonl'), { ts: new Date(now).toISOString(), event, ...details });
+}
+export function holdGroboSend({ chatID, text, sender = 'unknown', ratio, resetAt, replyToMessageID, home = usageHome(), now = Date.now() }) {
+  const dir = path.join(usageDir(home), 'held');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try { fs.chmodSync(dir, 0o700); } catch { /* Windows ACLs are inherited by the current user */ }
+  const stamp = new Date(now).toISOString().replace(/[:.]/g, '-');
+  const file = path.join(dir, `${stamp}-${prefixHash(text).slice(0, 16)}.json`);
+  fs.writeFileSync(file, JSON.stringify({ heldAt: new Date(now).toISOString(), chatID, text, sender, ratio, resetAt, ...(replyToMessageID ? { replyToMessageID } : {}) }) + '\n', { encoding: 'utf8', mode: 0o600 });
+  try { fs.chmodSync(file, 0o600); } catch { /* Windows ACLs are inherited by the current user */ }
+  return file;
+}
 export function loadUsageConfig(file = configURL) {
   const c = readJSON(file);
   if (!c || !Array.isArray(c.chatIDs) || !c.chatIDs.length || c.chatIDs.some(id => typeof id !== 'string' || !id)
@@ -61,13 +74,13 @@ export function isNullReport(text) {
 export function budgetDecision({ text, sender, count, config, stale = false }) {
   const urgent = String(text).includes('[GROBO-URGENT]');
   const human = (config.humanRequestSources || []).includes(sender);
-  if (stale) return urgent && human ? null : 'budget_hold';
+  if (stale) return null;
   const ratio = count / config.weeklyBudget;
-  if (ratio >= 0.95 && !(urgent && human)) return 'budget_hold';
+  if (ratio >= 0.95 && !(urgent && (human || (config.humanRequestSources || []).length === 0))) return 'budget_hold';
   if (ratio >= 0.85 && !urgent) return 'budget_hold';
   return null;
 }
-export function guardGroboSend({ chatID, text, sender = 'unknown', home = usageHome(), config = loadUsageConfig(), now = Date.now(), budgetCheck = true, inFlight = 0 }) {
+export function guardGroboSend({ chatID, text, sender = 'unknown', home = usageHome(), config = loadUsageConfig(), now = Date.now(), budgetCheck = true, inFlight = 0, saveHeld = true, replyToMessageID }) {
   if (!config.chatIDs.includes(chatID)) return null;
   const dir = usageDir(home), ts = new Date(now).toISOString();
   writeJSON(path.join(dir, 'gate-heartbeat.json'), { ts });
@@ -79,7 +92,18 @@ export function guardGroboSend({ chatID, text, sender = 'unknown', home = usageH
     const stale = !Number.isInteger(state?.count) || state.count < 0 || !state?.complete || state.week?.start !== window.start || !Number.isFinite(age) || age < 0 || age > config.maxSnapshotAgeHours * 3600_000;
     // Sends after the read snapshot and in-flight requests count immediately.
     const delta = readJSONL(path.join(dir, 'accepted.jsonl')).filter(e => e.ts > (state?.observedAt || window.start) && e.ts >= window.start && e.ts < window.end).length;
-    reason = budgetDecision({ text, sender, count: (state?.count || 0) + delta + inFlight, config, stale });
+    const count = (state?.count || 0) + delta + inFlight;
+    if (stale) appendGuardEvent({ home, now, event: 'stale_open', sender, prefixHash: prefixHash(text) });
+    reason = budgetDecision({ text, sender, count, config, stale });
+    if (!reason && !stale && count / config.weeklyBudget >= 0.95 && String(text).includes('[GROBO-URGENT]')) {
+      appendGuardEvent({ home, now, event: 'urgent_open', sender, ratio: count / config.weeklyBudget, prefixHash: prefixHash(text) });
+    }
+    if (reason === 'budget_hold') {
+      const result = { ok: false, suppressed: reason, error: 'grobo_budget_hold', ratio: count / config.weeklyBudget, resetAt: window.end };
+      appendJSONL(path.join(dir, 'suppressed.jsonl'), { ts, sender, reason, prefixHash: prefixHash(text) });
+      if (saveHeld) holdGroboSend({ chatID, text, sender, ratio: result.ratio, resetAt: result.resetAt, replyToMessageID, home, now });
+      return result;
+    }
   }
   if (!reason) return null;
   appendJSONL(path.join(dir, 'suppressed.jsonl'), { ts, sender, reason, prefixHash: prefixHash(text) });

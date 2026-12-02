@@ -5,11 +5,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 
 export class BeeperApiError extends Error {
-  constructor(message, code, status) {
+  constructor(message, code, status, data) {
     super(message);
     this.name = 'BeeperApiError';
     this.code = code; // 'BEEPER_UNAUTHORIZED' | 'BEEPER_DOWN' | 'BEEPER_ERROR'
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -136,11 +137,12 @@ export async function beeperFetch(endpoint, { method = 'GET', body, query, timeo
 
   if (!response.ok) {
     let msg = `Beeper API error (${response.status})`;
+    let data;
     try {
-      const data = await response.json();
+      data = await response.json();
       if (data && data.message) msg += `: ${data.message}`;
     } catch { /* ignore parse error */ }
-    throw new BeeperApiError(msg, 'BEEPER_ERROR', response.status);
+    throw new BeeperApiError(msg, 'BEEPER_ERROR', response.status, data);
   }
 
   return binary ? Buffer.from(await response.arrayBuffer()) : await response.json();

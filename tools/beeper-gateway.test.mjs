@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { loadUsageConfig, usageDir, writeJSON, weekWindow } from './lib/grobo-usage-guard.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -57,7 +58,7 @@ test('checkSendLimit: 1チャット1時間3通', () => {
   assert.equal(checkSendLimit({ chatID: 'b', logPath, now }), null);
 });
 
-async function withGateway(fn, { readOnly = false, cidrs, startedAt, codeMtimes } = {}) {
+async function withGateway(fn, { readOnly = false, cidrs, startedAt, codeMtimes, usageConfig, count } = {}) {
   const calls = [];
   const upstream = http.createServer((req, res) => {
     let body = '';
@@ -70,10 +71,11 @@ async function withGateway(fn, { readOnly = false, cidrs, startedAt, codeMtimes 
   });
   await new Promise(r => upstream.listen(0, '127.0.0.1', r));
   const dir = tmp();
+  if (count !== undefined) writeJSON(path.join(usageDir(dir), 'state.json'), { complete: true, count, observedAt: new Date().toISOString(), week: weekWindow(Date.now(), usageConfig) });
   const gw = createGatewayServer({
     gatewayToken: 'gw-secret', upstreamBase: `http://127.0.0.1:${upstream.address().port}`,
     getUpstreamToken: () => 'beeper-secret', logPath: path.join(dir, 'gw.jsonl'), readOnly, allowedCidrs: cidrs,
-    startedAt, codeMtimes,
+    startedAt, codeMtimes, usageConfig, usageHome: dir,
   });
   await new Promise(r => gw.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${gw.address().port}`;
@@ -166,4 +168,23 @@ test('resolveBeeperTarget: 中継設定があれば中継を優先（Beeper 本�
   assert.equal(resolveBeeperTarget({ env: { BEEPER_ACCESS_TOKEN: 'L' }, appData: noLocal }).via, 'local');
   assert.equal(resolveBeeperTarget({ env: {}, appData: noLocal }).via, 'none');
   assert.equal(getGatewayConfig({ env: {} }), null);
+});
+
+const groboConfig = { ...loadUsageConfig(), chatIDs: ['grobo'], weeklyBudget: 100 };
+for (const [text, count, expected, status] of [['見回り済み、新規0件', 0, 'null_report', 200], ['判断依頼が1件', 85, 'budget_hold', 429]]) {
+  test('Grok送信を中継で抑止しupstreamに渡さない: ' + expected + count, async () => {
+    await withGateway(async ({base, calls, logPath}) => {
+      const r = await fetch(base + '/v1/chats/grobo/messages', {method:'POST',headers:{Authorization:'Bearer gw-secret','Content-Type':'application/json'},body:JSON.stringify({text})});
+      assert.equal(r.status,status); const body = await r.json(); assert.equal(expected === 'budget_hold' ? body.error : body.suppressed, expected === 'budget_hold' ? 'grobo_budget_hold' : expected); assert.equal(calls.length,0);
+      const log = fs.readFileSync(logPath,'utf8'); assert.ok(!log.includes(text));
+      assert.equal(checkSendLimit({chatID:'grobo',logPath}),null);
+    },{usageConfig:groboConfig,count});
+  });
+}
+test('Grok本物の報告・85%の急ぎ・許可リスト空の95%急ぎは通して計上する', async () => {
+  for (const [text,count] of [['0件だが異常報告あり',0],['[GROBO-URGENT] 復旧依頼',85],['[GROBO-URGENT] 復旧依頼',95]]) await withGateway(async ({base,calls,logPath}) => {
+    const r=await fetch(base+'/v1/chats/grobo/messages',{method:'POST',headers:{Authorization:'Bearer gw-secret','Content-Type':'application/json'},body:JSON.stringify({text})});
+    assert.equal((await r.json()).pendingMessageID,'p1'); assert.equal(calls.length,1);
+    const log=fs.readFileSync(logPath,'utf8'); assert.ok(!log.includes(text)); assert.match(log,/prefixHash/);
+  },{usageConfig:groboConfig,count});
 });

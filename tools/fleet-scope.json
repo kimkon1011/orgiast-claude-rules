@@ -1,6 +1,11 @@
 {
   "version": 1,
   "entries": [
+{"path":"tools/grobo-usage.mjs","scope":"fleet","step":"task:quota-sweep","reason":"グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"},
+{"path":"tools/lib/grobo-usage-guard.mjs","scope":"fleet","step":"task:quota-sweep","reason":"グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"},
+{"path":"tools/register-grobo-usage.mjs","scope":"fleet","step":"task:quota-sweep","reason":"グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"},
+{"path":"tools/register-grobo-usage.ps1","scope":"fleet","step":"task:quota-sweep","reason":"グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"},
+{"path":"config/grobo-usage.json","scope":"fleet","step":"task:quota-sweep","reason":"グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"},
     {"path": "tools/beeper-send.mjs", "scope": "kim-only", "step": null, "reason": "誤検出: 先頭の「一回にまとめる」コメントで CLAUDE.md に言及しただけ。~/.claude の設定は読まず、定時タスクも登録しない（2026-11-28）"},
     {"path": "tools/brandcard-print-pdf.mjs", "scope": "kim-only", "step": null, "reason": "誤検出: 先頭の「一回にまとめる」コメントで CLAUDE.md に言及しただけ。~/.claude の設定は読まず、定時タスクも登録しない（2026-11-28）"},
     {"path": "tools/daily-beeper-approval.mjs", "scope": "kim-only", "step": null, "reason": "誤検出: 先頭の「一回にまとめる」コメントで CLAUDE.md に言及しただけ。~/.claude の設定は読まず、定時タスクも登録しない（2026-11-28）"},

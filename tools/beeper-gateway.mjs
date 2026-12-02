@@ -11,6 +11,7 @@
 //   node tools/beeper-gateway.mjs serve [--host 127.0.0.1 --port 23381]  # 中継を起動（既定 0.0.0.0:23380。LAN 側を python 転送にするときは 127.0.0.1:23381）
 //   node tools/beeper-gateway.mjs check        # このPCから中継/ローカル経由で読み取り疎通を確認（送信しない）
 import http from 'node:http';
+import { guardGroboSend, recordGroboAccepted, loadUsageConfig, prefixHash } from './lib/grobo-usage-guard.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,6 +30,8 @@ export const DEFAULT_CODE_PATHS = [
   fileURLToPath(import.meta.url),
   path.join(TOOLS_DIR, 'is-entry.mjs'),
   path.join(TOOLS_DIR, 'beeper-api.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'grobo-usage-guard.mjs'),
+  path.join(TOOLS_DIR, '..', 'config', 'grobo-usage.json'),
 ];
 
 export const ROUTES = [
@@ -163,7 +166,10 @@ export function createGatewayServer(opts) {
   } = opts;
   if (!gatewayToken) throw new Error('gateway token missing');
 
+  let groboInFlight = 0;
+  const usageHome = opts.usageHome || process.env.ORGIAST_HOME || os.homedir();
   return http.createServer(async (req, res) => {
+    let groboConfig, groboSender, groboText;
     const ip = normalizeRemote(req.socket.remoteAddress);
     const url = new URL(req.url, 'http://gateway.local');
     const send = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
@@ -190,8 +196,20 @@ export function createGatewayServer(opts) {
       let parsed;
       try { parsed = JSON.parse(body || '{}'); } catch { log(400); return send(400, { message: 'invalid json' }); }
       if (typeof parsed.text !== 'string' || !parsed.text.trim() || parsed.attachment) { log(400, { kind: 'send', reason: 'text-only' }); return send(400, { message: 'gateway sends text only' }); }
+      try {
+        groboConfig = opts.usageConfig || loadUsageConfig();
+        groboSender = groboConfig.senderByAddress?.[ip] || 'gateway:' + ip;
+        const held = guardGroboSend({ chatID: route.chatID, text: parsed.text, sender: groboSender, home: usageHome, config: groboConfig, inFlight: groboInFlight, saveHeld: false });
+        if (held) {
+          const status = held.suppressed === 'budget_hold' ? 429 : 200;
+          log(status, { kind: 'suppressed', chatID: route.chatID, suppressed: held.suppressed });
+          return send(status, held.suppressed === 'budget_hold' ? { error: held.error, ratio: held.ratio, resetAt: held.resetAt } : held);
+        }
+        groboText = parsed.text;
+      } catch { log(503, { reason: 'grobo-guard-unavailable' }); return send(503, { message: 'grobo usage guard unavailable' }); }
       const limit = checkSendLimit({ chatID: route.chatID, logPath });
       if (limit) { log(429, { kind: 'send', chatID: route.chatID }); return send(429, { message: limit }); }
+      if (groboConfig.chatIDs.includes(route.chatID)) { groboInFlight++; res.once('close', () => { groboInFlight--; }); }
     }
 
     const upstreamToken = getUpstreamToken();
@@ -234,7 +252,14 @@ export function createGatewayServer(opts) {
       log(502, { reason: 'beeper-down' }); return send(502, { message: 'Beeper Desktop on gateway host is down' });
     }
     const buf = Buffer.from(await up.arrayBuffer());
-    log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length } : {});
+    let messageID;
+    if (route.kind === 'send' && up.ok) {
+      try { messageID = JSON.parse(buf.toString('utf8')).pendingMessageID; } catch { /* retained as unmatched receipt */ }
+      try { recordGroboAccepted({ chatID: route.chatID, text: groboText, sender: groboSender, messageID, home: usageHome, config: groboConfig }); }
+      catch { log(503, { reason: 'grobo-receipt-write-failed' }); /* upstream accepted: never encourage a resend */ }
+    }
+    log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length,
+      ...(groboConfig?.chatIDs.includes(route.chatID) ? { sender: groboSender, prefixHash: prefixHash(groboText), messageID } : {}) } : {});
     res.writeHead(up.status, { 'Content-Type': up.headers.get('content-type') || 'application/json' });
     res.end(buf);
   });

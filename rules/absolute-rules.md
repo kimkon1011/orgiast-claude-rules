@@ -124,6 +124,7 @@
 **▶ グロボの直接実行は、読み取りだけでも違反（kim 2026-11-30 厳命・GB-230）。例外は金さんが『急ぎ』と言った依頼だけ。グロボが自分の判断で軽い・急ぎ扱いにしない。**
 - 実際の作業は担当PCの Claude Code に `claude -p` で頼む。グロボがしてよいのは起動の1コマンドと REPORT.md / DONE.txt / PROGRESS.md を読む1コマンドだけ。「すぐ答えたい」「読むだけ」は例外にならない。
 - 各PCのタスク `OrgiastGroboDirectExecAudit` がイベントログから毎時数え、朝報と kim-inbox に載せる。各PCの Claude Code は報告前に `node tools/grobo-direct-exec-audit.mjs morning-line` を実行し、違反か検知停止があれば次の報告で日付・件数・先頭行3件を指摘する。詳細は rules/grobo-direct-work.md。
+- 000の朝報では `node tools/grobo-usage.mjs morning-line` も並べて実行し、起床予算・抑止件数・検知停止を報告する。新着0件はグロボに送らない。詳細は portable-knowhow/37_グロボの使用量を守る.md。
 - 再発事例: 2026-11-29〜30、グロボが000で読み取り・削除・プロセス停止を直接実行した（11/30 は 0:39〜1:51 で148件）。文章のルールだけで、検査の入力を作る仕組みが無かった。
 
 <!-- BEGIN: 見回りで私的語による除外はしない (kim 2026-11-30) -->

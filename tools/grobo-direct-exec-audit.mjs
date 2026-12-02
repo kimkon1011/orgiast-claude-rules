@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import fs from 'node:fs';
+import { morningLine as groboUsageMorningLine } from './grobo-usage.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -409,6 +410,11 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       });
 
       for (const line of lines) stdout(line);
+      if (/^(000|000KIMPC|DESKTOP-2D0R4LI|kim-PC)$/i.test(ctx.pc)) {
+        const usage = groboUsageMorningLine({ home: ctx.home, now: ctx.nowMs });
+        stdout(usage.line);
+        return usage.code;
+      }
       return 0;
     }
 

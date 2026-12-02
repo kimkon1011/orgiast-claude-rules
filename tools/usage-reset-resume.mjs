@@ -23,9 +23,11 @@ export async function resumeJob(job, { home = homeDefault() } = {}) {
     job.cwd, job.historyCwd, job.timeoutMs, { home, headlessJob: 'usage-reset-resume', usageResume: true, ...(job.resumeSessionId ? { resumeSessionId: job.resumeSessionId } : {}) });
 }
 export async function notifyUnresumed(job, home) {
+  const handoff = path.join(home, '.claude/fuwa-handoff', `stalled-usage-${job.id}.json`);
+  write(handoff, { id: job.id, stoppedAt: job.stoppedAt, resetAt: job.resetAt || null, reason: job.lastReason || '上限待ち', nextAction: '再開状況と依頼台帳を照合' });
   const { addItem } = await import('./kim-inbox.mjs');
   return addItem(home, { kind: 'info', source: 'usage-reset-resume', dedupeKey: `usage-reset-resume:${job.id}`,
-    text: `上限停止後6時間未再開。ジョブ ${job.id} / 停止 ${job.stoppedAt} / 再開予定 ${job.resetAt || 'リセット時刻取得待ち'}。原因 ${job.lastReason || '上限待ち'}。ふわの点検対象。` }, { drain: false, localOnly: true });
+    text: `上限停止後6時間未再開。ジョブ ${job.id} / 停止 ${job.stoppedAt} / 再開予定 ${job.resetAt || 'リセット時刻取得待ち'}。原因 ${job.lastReason || '上限待ち'}。ふわの点検対象。` }, { drain: false, localOnly: true, lockWaitMs: 200 });
 }
 export async function tick({ home = homeDefault(), now = Date.now(), execute = resumeJob, reset = resolveReset, notify = notifyUnresumed } = {}) {
   const dir = queueDir(home); fs.mkdirSync(dir, { recursive: true });
@@ -62,9 +64,10 @@ export async function tick({ home = homeDefault(), now = Date.now(), execute = r
         }
       }
       if (job.state !== 'resumed' && now - Date.parse(job.stoppedAt) >= 6 * HOUR && !job.alertedAt) {
-        await notify(job, home); job.alertedAt = new Date(now).toISOString();
+        try { await notify(job, home); job.alertedAt = new Date(now).toISOString(); delete job.notificationError; }
+        catch (error) { job.notificationError = String(error.code || 'kim-inbox-write-failed'); }
       }
-      write(file, job); results.push({ id: job.id, state: job.state, resetAt: job.resetAt, alerted: !!job.alertedAt });
+      write(file, job); results.push({ id: job.id, state: job.state, resetAt: job.resetAt, alerted: !!job.alertedAt, ...(job.notificationError ? { notificationError: job.notificationError } : {}) });
     }
     write(path.join(dir, 'heartbeat.json'), { at: new Date(now).toISOString(), results });
     return { results };

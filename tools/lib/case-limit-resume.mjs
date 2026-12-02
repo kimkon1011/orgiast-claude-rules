@@ -48,8 +48,12 @@ export function launchCase(dir) {
     child.once('spawn', () => { child.unref(); resolve({ pid: child.pid }); });
   });
 }
+export async function notifyStalledCase(home, item) {
+  const { addItem } = await import('../kim-inbox.mjs');
+  return addItem(home, item, { drain: false, localOnly: true, lockWaitMs: 200 });
+}
 export async function sweepCases({ home = os.homedir(), root = path.join(home, 'gb-reports'), now = Date.now(), dryRun = true,
-  launch = launchCase, isAlive = alive, processes = processSnapshot, enabled = policy().caseLimitResume === true, cap = policy().caseLimitResumeCap || 4 } = {}) {
+  launch = launchCase, isAlive = alive, processes = processSnapshot, notify = notifyStalledCase, enabled = policy().caseLimitResume === true, cap = policy().caseLimitResumeCap || 4 } = {}) {
   if (!enabled) return [{ action: 'disabled' }];
   const results = [];
   // An unavailable process inventory is a reason to skip, never a reason to relaunch.
@@ -78,6 +82,14 @@ export async function sweepCases({ home = os.homedir(), root = path.join(home, '
       const handoff = path.join(home, '.claude/fuwa-handoff', `stalled-${id}.json`);
       fs.mkdirSync(path.dirname(handoff), { recursive: true });
       fs.writeFileSync(handoff, JSON.stringify({ id, caseDir: dir, stoppedAt: new Date(stoppedAt).toISOString(), resetAt: resetAt === null ? null : new Date(resetAt).toISOString(), reason: 'upper-limit-stall-over-six-hours', nextAction: '再開状況と依頼台帳を照合' }, null, 2));
+      try {
+        await notify(home, { kind: 'info', source: 'usage-reset-resume', dedupeKey: `case-limit-resume:${id}:${stoppedAt}`,
+          text: `上限停止後6時間未再開。案件 ${dir} / 停止 ${new Date(stoppedAt).toISOString()} / 再開予定 ${resetAt === null ? 'リセット時刻取得待ち' : new Date(resetAt).toISOString()}。ふわ用ファイル: ${handoff}` });
+      } catch (error) {
+        const notificationError = String(error.code || 'kim-inbox-write-failed');
+        fs.writeFileSync(handoff, JSON.stringify({ ...json(handoff), notificationError }, null, 2));
+        results.push({ id, action: 'notification-failed', reason: notificationError });
+      }
     }
     if (resetAt === null || now < resetAt || now < Number(state.retryAt || 0)) { results.push({ id, action: 'waiting', resetAt, handoff: now - stoppedAt >= 6 * HOUR }); continue; }
     if (results.filter(row => row.action === 'resumed').length >= cap) { results.push({ id, action: 'capacity-wait' }); continue; }

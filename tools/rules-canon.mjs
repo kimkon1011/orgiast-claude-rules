@@ -13,7 +13,7 @@ export function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isSymbolicLink() ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 }
 export function localSources(home) {
-  const files = ['.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.claude/orgiast-onboarding.md', '.codex/AGENTS.md', '.gemini/GEMINI.md'];
+  const files = ['AGENTS.md', '.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.claude/orgiast-onboarding.md', '.codex/AGENTS.md', '.gemini/GEMINI.md'];
   files.push(...walk(path.join(home, '.claude/rules')).filter(p => p.endsWith('.md')).map(p => path.relative(home, p)));
   files.push(...walk(path.join(home, '.claude/skills')).filter(p => path.basename(p) === 'SKILL.md').map(p => path.relative(home, p)));
   files.push(...walk(path.join(home, '.claude/projects')).filter(p => /[\\/]memory[\\/][^\\/]+\.md$/.test(p) && (path.basename(p) === 'MEMORY.md' || isFeedback(fs.readFileSync(p, 'utf8')))).map(p => path.relative(home, p)));
@@ -81,20 +81,31 @@ export function noticeFor(text, file) {
   const frontmatter = /(?:SKILL|GEMINI)\.md$/i.test(file) ? String(text).match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/)?.[0] || '' : '';
   return frontmatter + RULES_NOTICE;
 }
-export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, preview = false } = {}) {
+export function paragraphs(text) {
+  return String(text).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split(/\n[ \t]*\n/).map(p => p.trim()).filter(Boolean);
+}
+export function missingParagraphs(text, master) {
+  const canonical = String(master).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  return paragraphs(text).filter(p => !canonical.includes(p));
+}
+export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, preview = false, only, pc } = {}) {
   const master = path.join(repo, 'RULES-MASTER.md');
   if (!fs.existsSync(master)) throw new Error('RULES-MASTER.md unavailable');
   const map = JSON.parse(fs.readFileSync(path.join(repo, 'config/rules-source-map.json'), 'utf8'));
   const covered = new Set(map.sources.map(s => s.sha256));
+  const masterText = fs.readFileSync(master, 'utf8');
+  if (pc !== undefined && !/^\d{3}$/.test(pc)) throw new Error('Invalid PC number');
+  if (only && (!Array.isArray(only) || only.some(p => typeof p !== 'string' || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')))) throw new Error('Invalid source list');
   const changed = [], pending = [];
   // Fresh profiles also need the entry points; there is no original content to archive.
   for (const relative of ['.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
+    if (only) continue;
     const file = path.join(home, relative);
     if (fs.existsSync(file)) continue;
     if (!preview) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, RULES_NOTICE, { flag: 'wx' }); }
     changed.push(relative);
   }
-  for (const relative of localSources(home)) {
+  for (const relative of only || localSources(home)) {
     const file = path.join(home, relative), bytes = fs.readFileSync(file), text = bytes.toString('utf8');
     const notice = noticeFor(text, file);
     if (text === notice) continue;
@@ -102,7 +113,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     const archive = path.join(home, '.claude/rules-source-archive', hash, path.basename(file));
     if (!preview) archiveFile(file, archive);
     // Never erase a rule that has not been collected into the canonical source map.
-    if (!covered.has(hash)) {
+    if (!covered.has(hash) || missingParagraphs(text, masterText).length) {
       pending.push(relative);
       if (!preview) {
         const proposal = path.join(home, '.claude/rule-proposals', `uncaptured-${hash}.json`);
@@ -111,7 +122,13 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
       }
       continue;
     }
-    if (!preview) { fs.writeFileSync(file, notice); if (fs.readFileSync(file, 'utf8') !== notice) throw new Error(`Notice readback failed: ${relative}`); }
+    if (!preview) {
+      // Preserve original bytes before replacement; archive mismatches stop the write.
+      archiveFile(file, path.join(home, '.claude/backups/rules-canon', hash, relative));
+      if (pc) archiveFile(file, path.join(repo, 'archive/rules-sources-20261203', pc, relative));
+      if (!fs.readFileSync(file).equals(bytes)) throw new Error(`Source changed before replacement: ${relative}`);
+      fs.writeFileSync(file, notice); if (fs.readFileSync(file, 'utf8') !== notice) throw new Error(`Notice readback failed: ${relative}`);
+    }
     changed.push(relative);
   }
   return { changed, pending };

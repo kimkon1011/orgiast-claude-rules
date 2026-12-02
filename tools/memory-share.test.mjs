@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { exportMemories, installSharedMemories } from './memory-share.mjs';
+import { RULES_NOTICE } from './rules-canon.mjs';
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-share-'));
@@ -180,6 +181,27 @@ function receiver(t) {
   const noLockTools = path.join(home, 'no-lock-tools'); fs.mkdirSync(noLockTools, { recursive: true });
   return { home, dir, options: { home, env: { ORGIAST_KEYSERVE_PC: 'receiver' }, emit: () => {}, knowledgeDeps: { toolsDir: noLockTools } } };
 }
+
+test('canonical receiver archives feedback, stages unknown rules, and keeps project data updating', async t => {
+  const f = receiver(t), repoRoot = path.join(f.home, 'repo');
+  fs.mkdirSync(path.join(repoRoot, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(repoRoot, 'RULES-MASTER.md'), '# Canonical fixture');
+  fs.writeFileSync(path.join(repoRoot, 'config/rules-source-map.json'), JSON.stringify({ sources: [] }));
+  const feedback = memory('fixture rule', 'feedback', '必ず正本へ記載する。');
+  const project = memory('fixture facts', 'project', 'status: first');
+  const a = remote({ 'MEMORY.md': '# index', 'feedback.md': feedback, 'project.md': project });
+  await installSharedMemories({ ...f.options, repoRoot, fetchImpl: a.fetchImpl });
+  assert.equal(fs.readFileSync(path.join(f.dir, 'feedback.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'MEMORY.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'project.md'), 'utf8'), project);
+  assert.equal(fs.readFileSync(path.join(f.home, '.claude/rules-source-archive', digest(feedback), 'feedback.md'), 'utf8'), feedback);
+  assert.equal(fs.readdirSync(path.join(f.home, '.claude/rule-proposals')).length, 2);
+  const b = remote({ 'MEMORY.md': '# index', 'feedback.md': feedback, 'project.md': project + '\nnew fact' }, '2026-12-03T00:00:00Z');
+  await installSharedMemories({ ...f.options, repoRoot, fetchImpl: b.fetchImpl });
+  assert.equal(fs.readFileSync(path.join(f.dir, 'feedback.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'project.md'), 'utf8'), project + '\nnew fact');
+  assert.equal(fs.readFileSync(path.join(f.home, '.claude/rules-source-archive', digest(project), 'project.md'), 'utf8'), project);
+});
 test('new PC installs manifest/parts, annotates index, fetches only changed parts and prunes files', async t => {
   const f = receiver(t);
   const a = remote({ 'MEMORY.md': '# index', 'index/a.md': '# domain', 'old.md': 'old' });

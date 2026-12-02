@@ -13,10 +13,11 @@ export function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isSymbolicLink() ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 }
 export function localSources(home) {
-  const files = ['.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md'];
+  const files = ['.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.claude/orgiast-onboarding.md', '.codex/AGENTS.md', '.gemini/GEMINI.md'];
   files.push(...walk(path.join(home, '.claude/rules')).filter(p => p.endsWith('.md')).map(p => path.relative(home, p)));
   files.push(...walk(path.join(home, '.claude/skills')).filter(p => path.basename(p) === 'SKILL.md').map(p => path.relative(home, p)));
   files.push(...walk(path.join(home, '.claude/projects')).filter(p => /[\\/]memory[\\/][^\\/]+\.md$/.test(p) && (path.basename(p) === 'MEMORY.md' || /(?:^|\n)(?:type|  type):\s*feedback\b/.test(fs.readFileSync(p, 'utf8')))).map(p => path.relative(home, p)));
+  files.push(...walk(path.join(home, '.claude/shared-memory')).filter(p => p.endsWith('.md') && (path.basename(p) === 'MEMORY.md' || /(?:^|\n)(?:type|  type):\s*feedback\b/.test(fs.readFileSync(p, 'utf8')))).map(p => path.relative(home, p)));
   return [...new Set(files)].filter(p => fs.existsSync(path.join(home, p))).sort();
 }
 export function archiveFile(source, destination) {

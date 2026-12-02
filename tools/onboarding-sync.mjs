@@ -546,8 +546,7 @@ async function syncRepository(now) {
     const agents = deployAgents(repoPath, home, { now, onError: (e) => log(`agent deployment failed: ${e.message}`) });
     if (agents.length) log(`agents updated: ${agents.join(', ')}`);
     try {
-      const memory = fs.existsSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../RULES-MASTER.md'))
-        ? { installed: 0 } : await installSharedMemories({ home, emit: (line) => log(line) });
+      const memory = await installSharedMemories({ home, repoRoot: repoPath, emit: (line) => log(line) });
       log(`memory-share install: generatedAt=${memory.generatedAt} installed=${memory.installed} updated=${memory.updated} removed=${memory.removed} unchanged=${memory.unchanged} (dir=${memory.dir})`);
     } catch (e) { log(`memory-share install failed(continue): ${e.message}`); }
     // 新しく配布された hook を全PCへ自動登録する(add-only・差分が無ければ何も書かない)。

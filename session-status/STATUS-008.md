@@ -1,7 +1,7 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-02 18:08 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-02 19:08 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 74
+- 案件数: 76
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -9,6 +9,7 @@
 - 008・20261130-鹿沼ケーブルテレビ小川直久・完了・最終更新 11/30 12:42、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・20261202-新通・完了・最終更新 12/02 14:19、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・claude-auth-probe-1128・停止・最終更新 11/28 21:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・crf-tatekae-nyukin-1202・進行中・最終更新 12/02 18:38、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-1127・停止・最終更新 11/27 08:19、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-alt-1127・停止・最終更新 11/27 09:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-send-1127・停止・最終更新 11/27 08:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -35,6 +36,7 @@
 - 008・grok-handoff-1127-bigtohoku・停止・最終更新 11/28 07:02、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
 - 008・handoff-audit-verify-1127・停止・最終更新 11/27 05:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・inventory-deadlinewatch-20261124・停止・最終更新 11/24 09:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・iwata-hoken-list-1202・進行中・最終更新 12/02 18:45、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・kigen-houmon-1127・停止・最終更新 11/27 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・kyou-kigen-exec-1125・停止・最終更新 11/25 15:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・matome-1128-post4・停止・最終更新 11/28 18:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

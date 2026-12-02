@@ -10,11 +10,52 @@ const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 export const quoteTab = (title) => `'${title.replaceAll("'", "''")}'`;
 
+export function parseA1Range(range) {
+  const text = String(range);
+  let sheetTitle = null;
+  let a1 = text;
+  if (text.startsWith("'")) {
+    let title = '';
+    let i = 1;
+    for (; i < text.length; i++) {
+      if (text[i] !== "'") { title += text[i]; continue; }
+      if (text[i + 1] === "'") { title += "'"; i++; continue; }
+      if (text[i + 1] !== '!') throw new Error(`Invalid A1 range: ${range}`);
+      sheetTitle = title;
+      a1 = text.slice(i + 2);
+      break;
+    }
+    if (sheetTitle === null) throw new Error(`Invalid A1 range: ${range}`);
+  } else {
+    const bang = text.indexOf('!');
+    if (bang >= 0) {
+      sheetTitle = text.slice(0, bang);
+      a1 = text.slice(bang + 1);
+    }
+  }
+  const start = a1.split(':', 1)[0];
+  const match = /^([A-Za-z]+)(\d+)?$/.exec(start);
+  if (!match) throw new Error(`Invalid A1 range: ${range}`);
+  let columnIndex = 0;
+  for (const char of match[1].toUpperCase()) columnIndex = columnIndex * 26 + char.charCodeAt(0) - 64;
+  return { sheetTitle, columnIndex: columnIndex - 1, rowIndex: match[2] ? Number(match[2]) - 1 : 0 };
+}
+
+export function rawCellData(value) {
+  if (value === null || value === undefined || value === '') return {};
+  if (typeof value === 'string') return { userEnteredValue: { stringValue: value } };
+  if (typeof value === 'number' && Number.isFinite(value)) return { userEnteredValue: { numberValue: value } };
+  if (typeof value === 'boolean') return { userEnteredValue: { boolValue: value } };
+  return { userEnteredValue: { stringValue: String(value) } };
+}
+
 // Append POST is not retried: an ambiguous append response must be read back by id.
 // GET, PUT, and idempotent values:batchUpdate wait and retry on 429/5xx responses and transient network failures.
 export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveToken, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRetries = 5, max429Retries = 8, random = Math.random, timeoutMs = Number(process.env.DEADLINE_FETCH_TIMEOUT_MS) || 60_000, onStage = () => {}, signal, totalTimeoutMs, signalProvider } = {}) {
   let token;
   let expires = 0;
+  let relayRequiresStructuralWrites = false;
+  const sheetIds = new Map();
   async function request(id, suffix = '', method = 'GET', body, { retryablePost = false } = {}) {
     const budget = totalTimeoutMs ? AbortSignal.timeout(totalTimeoutMs) : undefined;
     const parent = signalProvider?.() || signal;
@@ -92,11 +133,54 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
   }
   const metadata = (id) => request(id, '?fields=spreadsheetId,spreadsheetUrl,sheets(properties)');
   const get = async (id, range) => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
-  const append = (id, range, rows) => request(id, `/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, 'POST', { range, majorDimension: 'ROWS', values: rows });
+  const isRelayRejection = (error) => error?.status === 403 && (/^channel gws:/i.test(error?.message || '')
+    || /GWS request rejected/i.test(error?.responseBody || ''));
+  async function resolveSheetId(id, sheetTitle) {
+    if (!sheetIds.has(id)) {
+      const meta = await metadata(id);
+      sheetIds.set(id, new Map((meta.sheets || []).map((sheet) => [sheet.properties.title, sheet.properties.sheetId])));
+    }
+    const byTitle = sheetIds.get(id);
+    const resolved = sheetTitle === null && byTitle.size === 1 ? byTitle.values().next().value : byTitle.get(sheetTitle);
+    if (resolved === undefined) throw new Error(`Sheet not found in spreadsheet metadata: ${sheetTitle ?? '(unspecified)'}`);
+    return resolved;
+  }
+  const cellRows = (rows) => rows.map((row) => ({ values: row.map(rawCellData) }));
+  async function structuralWrite(id, conversions) {
+    const requests = [];
+    for (const { range, rows, append: isAppend = false } of conversions) {
+      const parsed = parseA1Range(range);
+      if (isAppend && parsed.columnIndex !== 0) throw new Error(`append fallback requires range starting at column A: ${range}`);
+      const sheetId = await resolveSheetId(id, parsed.sheetTitle);
+      if (isAppend) requests.push({ appendCells: { sheetId, rows: cellRows(rows), fields: 'userEnteredValue' } });
+      else requests.push({ updateCells: { start: { sheetId, rowIndex: parsed.rowIndex, columnIndex: parsed.columnIndex }, rows: cellRows(rows), fields: 'userEnteredValue' } });
+    }
+    // appendCells is non-idempotent: an ambiguous response must be read back rather than retried.
+    return request(id, ':batchUpdate', 'POST', { requests }, { retryablePost: conversions.every((item) => !item.append) });
+  }
+  async function withStructuralFallback(valuesWrite, structural) {
+    if (relayRequiresStructuralWrites) return structural();
+    try { return await valuesWrite(); }
+    catch (error) {
+      if (!isRelayRejection(error)) throw error;
+      relayRequiresStructuralWrites = true;
+      return structural();
+    }
+  }
+  const append = (id, range, rows) => withStructuralFallback(
+    () => request(id, `/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, 'POST', { range, majorDimension: 'ROWS', values: rows }),
+    () => structuralWrite(id, [{ range, rows, append: true }]),
+  );
   // PUT overwrites the same range with the same values, so retrying the write is idempotent.
-  const update = (id, range, rows) => request(id, `/values/${encodeURIComponent(range)}?valueInputOption=RAW`, 'PUT', { range, majorDimension: 'ROWS', values: rows });
+  const update = (id, range, rows) => withStructuralFallback(
+    () => request(id, `/values/${encodeURIComponent(range)}?valueInputOption=RAW`, 'PUT', { range, majorDimension: 'ROWS', values: rows }),
+    () => structuralWrite(id, [{ range, rows }]),
+  );
   // Batch updates overwrite the same ranges with the same values, so POST is idempotent on this route.
-  const batchUpdate = (id, data) => request(id, '/values:batchUpdate', 'POST', { valueInputOption: 'RAW', data }, { retryablePost: true });
+  const batchUpdate = (id, data) => withStructuralFallback(
+    () => request(id, '/values:batchUpdate', 'POST', { valueInputOption: 'RAW', data }, { retryablePost: true }),
+    () => structuralWrite(id, data.map(({ range, values }) => ({ range, rows: values }))),
+  );
   async function ensure(id, title, header) {
     const meta = await metadata(id);
     let tab = meta.sheets?.find((s) => s.properties.title === title)?.properties;

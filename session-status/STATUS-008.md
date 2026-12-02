@@ -1,4 +1,4 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-02 19:08 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-02 20:08 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
 - 案件数: 76
@@ -9,7 +9,7 @@
 - 008・20261130-鹿沼ケーブルテレビ小川直久・完了・最終更新 11/30 12:42、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・20261202-新通・完了・最終更新 12/02 14:19、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・claude-auth-probe-1128・停止・最終更新 11/28 21:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 008・crf-tatekae-nyukin-1202・進行中・最終更新 12/02 18:38、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
+- 008・crf-tatekae-nyukin-1202・停止・最終更新 12/02 18:38、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-1127・停止・最終更新 11/27 08:19、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-alt-1127・停止・最終更新 11/27 09:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-send-1127・停止・最終更新 11/27 08:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -86,6 +86,13 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
   const map = JSON.parse(fs.readFileSync(path.join(repo, 'config/rules-source-map.json'), 'utf8'));
   const covered = new Set(map.sources.map(s => s.sha256));
   const changed = [], pending = [];
+  // Fresh profiles also need the entry points; there is no original content to archive.
+  for (const relative of ['.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
+    const file = path.join(home, relative);
+    if (fs.existsSync(file)) continue;
+    if (!preview) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, RULES_NOTICE, { flag: 'wx' }); }
+    changed.push(relative);
+  }
   for (const relative of localSources(home)) {
     const file = path.join(home, relative), bytes = fs.readFileSync(file), text = bytes.toString('utf8');
     const notice = noticeFor(text, file);

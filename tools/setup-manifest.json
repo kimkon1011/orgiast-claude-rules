@@ -1368,9 +1368,9 @@
       "severity": "required",
       "spec": {
         "path": ".claude/orgiast-mission.md",
-        "contains": "基本理念"
+        "contains": "RULES-MASTER"
       },
-      "description": "基本理念・判断基準取込(orgiast-mission.md)",
+      "description": "基本理念・判断基準はRULES-MASTERへ案内(orgiast-mission.md)",
       "repair": [
         "onboarding-sync.mjs",
         "--force"

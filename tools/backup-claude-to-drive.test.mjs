@@ -72,6 +72,36 @@ test('robocopy の日時付き ERROR 行からコードを取得し、ERROR 2/3 
     'ERROR 5 を消失エラーとして許容している');
 });
 
+test('空き容量は最新 zip 実寸と zip 出力先のドライブに応じて見積もる', () => {
+  assert.match(source, /Get-LatestBackupZip -LocalBackupDir \$localBackupDir/);
+  assert.match(source, /\$zipSharesStagingDrive = \[IO\.Path\]::GetPathRoot\(\$localZip\) -eq \[IO\.Path\]::GetPathRoot\(\$script:stagingDir\)/);
+  assert.match(source, /\$spaceMultiplier = if \(\$zipSharesStagingDrive\) \{ 2\.2 \} else \{ 1\.1 \}/);
+  assert.match(source, /if \(-not \$LatestZip\) \{ return 12 \}/);
+  assert.match(source, /\[Math\]::Max\(6, \[Math\]::Ceiling\(\(\$LatestZip\.Length \/ 1GB\) \* \$Multiplier\) \+ 1\)/);
+  assert.match(source, /plan space-check required=\{0\}GB basis=\{1\}/);
+  assert.match(source, /空き: \{1:N2\} GB、必要: \{2\} GB、根拠: \{3\}/);
+});
+
+test('robocopy 後かつ zip 作成前に最新 zip の 1.1 倍を基準に空きを再検査する', () => {
+  const mirrorComplete = source.indexOf("Write-Event ('mirror-complete");
+  const preZipCheck = source.indexOf('$preZipRequiredGb = Get-RequiredSpaceGb -LatestZip $latestZip -Multiplier 1.1');
+  const createZip = source.indexOf('[IO.Compression.ZipFile]::CreateFromDirectory');
+  assert.ok(mirrorComplete >= 0 && mirrorComplete < preZipCheck && preZipCheck < createZip,
+    'robocopy 完了後・zip 作成前の再検査になっていない');
+  assert.match(source, /\$zipDrive = New-Object System\.IO\.DriveInfo\(\[IO\.Path\]::GetPathRoot\(\$localZip\)\)/);
+  assert.match(source, /zip 出力先ドライブ \{0\}: の空き容量が不足しています/);
+});
+
+test('ERROR 112 は消失ファイル判定より先に空き容量不足として throw する', () => {
+  const claudeDiskFull = source.indexOf('Test-RobocopyDiskFull -Output $roboOutput');
+  const claudeVanished = source.indexOf('Test-RobocopyOnlyVanished -ExitCode $robocopyCode');
+  const codexDiskFull = source.indexOf('Test-RobocopyDiskFull -Output $codexRoboOutput');
+  const codexVanished = source.indexOf('Test-RobocopyOnlyVanished -ExitCode $codexRobocopyCode');
+  assert.ok(claudeDiskFull >= 0 && claudeDiskFull < claudeVanished);
+  assert.ok(codexDiskFull >= 0 && codexDiskFull < codexVanished);
+  assert.match(source, /空き容量不足で robocopy が失敗しました \(ERROR 112\)/);
+});
+
 // ---- rclone 経路の修正 検証テスト（backup-claude-to-drive.ps1） ----
 
 /**

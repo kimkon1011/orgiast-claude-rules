@@ -1555,3 +1555,28 @@ test('line-chat: 添付1件のダウンロード失敗（個別タイムアウ�
   assert.ok(!/保存先=/.test(page.messages[0].text));
   assert.match(page.messages[1].text, /保存先=/);
 });
+
+test('kim-only append without a parent stores locally without searching unrelated Drive documents', async t => {
+  const storeDir = makeTestHome(t);
+  const state = { files: {}, sources: {}, cases: {} };
+  const sink = createDriveSink({ token: 'mock', state, storeDir, save() {},
+    fetchImpl: async () => { assert.fail('missing parent must not query Drive'); } });
+  await sink.appendKimOnly('2026-11-01', 'a'.repeat(64), message.ts, 'private fixture');
+  const entries = parseEntries(fs.readFileSync(path.join(storeDir, 'kim-only/2026-11-01.md'), 'utf8'));
+  assert.equal(entries.length, 1);
+  assert.match(entries[0].text, /private fixture/);
+});
+
+test('ambiguous migration destination fails explicitly without exporting or overwriting a document', async t => {
+  const storeDir = makeTestHome(t);
+  const state = { files: { daily: 'parent' }, sources: {}, cases: {} };
+  const sink = createDriveSink({ token: 'mock', state, storeDir, save() {},
+    fetchImpl: async url => {
+      const u = new URL(url);
+      assert.match(u.searchParams.get('q'), /'parent' in parents/);
+      return Response.json({ files: [{ id: 'one' }, { id: 'two' }] });
+    } });
+  await assert.rejects(sink.append('daily/2026-11-01', '2026-11-01', 'a'.repeat(64), message.ts, 'fixture'),
+    /ambiguous Drive migration destination/);
+  assert.equal(fs.existsSync(path.join(storeDir, 'daily/2026-11-01.md')), false);
+});

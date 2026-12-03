@@ -334,6 +334,22 @@ test('ハートビート: orphan専用ブランチへpush、main非変更、000�
   assert.equal(retried.pushed, true, retried.line); assert.equal(pushes, 3);
 });
 
+test('ハートビート: 専用クローンのtracked変更をpatch退避してrebaseを続行する', t => {
+  const root = homeFor(t), repo = path.join(root, 'remote.git'), seed = path.join(root, 'seed');
+  const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  git(root, ['init', '--bare', repo]); git(root, ['clone', repo, seed]); git(seed, ['checkout', '--orphan', 'fleet-heartbeat']);
+  fs.writeFileSync(path.join(seed, 'seed.txt'), 'clean\n'); git(seed, ['add', '.']); git(seed, ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'seed']); git(seed, ['push', 'origin', 'fleet-heartbeat']);
+  const home = path.join(root, 'home'), other = path.join(root, 'other'); fs.mkdirSync(home); fs.mkdirSync(other);
+  const first = publishHourlyHeartbeat({ home, repo: seed, hostname: '008PC', account: 'test@example.com' }); assert.equal(first.pushed, true, first.line);
+  const clone = path.join(home, '.claude', 'fleet-heartbeat-repo'); fs.writeFileSync(path.join(clone, 'seed.txt'), 'dirty heartbeat clone\n');
+  const advanced = publishHourlyHeartbeat({ home: other, repo: seed, hostname: '004PC', account: 'other@example.com' }); assert.equal(advanced.pushed, true, advanced.line);
+  const second = publishHourlyHeartbeat({ home, repo: seed, hostname: '008PC', account: 'test@example.com' });
+  assert.equal(second.pushed, true, second.line);
+  assert.ok(second.discardedPatch);
+  assert.match(fs.readFileSync(second.discardedPatch, 'utf8'), /dirty heartbeat clone/);
+  assert.equal(git(clone, ['status', '--porcelain', '--untracked-files=no']), '');
+});
+
 test('ハートビート: rebaseにもcommitter identityを指定する', t => {
   const root = homeFor(t), repo = path.join(root, 'remote.git'), seed = path.join(root, 'seed'), home = path.join(root, 'home');
   const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();

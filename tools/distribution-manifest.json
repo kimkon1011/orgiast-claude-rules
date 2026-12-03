@@ -31,6 +31,7 @@
     "GEMINI.md.template"
   ],
   "notDistributed": {
+    "ledgers": { "reason": "停止条件の台帳は正本リポジトリで参照し、端末へ配布しない", "docRefOk": true },
     ".presend-verification": {
       "reason": "送信前照合のローカル検証記録と事故再現入力。コミット・配布対象外"
     },

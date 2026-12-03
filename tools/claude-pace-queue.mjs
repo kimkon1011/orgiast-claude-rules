@@ -47,7 +47,7 @@ function pendingForHost(tasks, host) {
  * 入力 queue は変更しない。社外送信語を含むものは rejected に入れる。
  * @returns {{ tasks: object[], queue: object, rejected: {id:string, reason:string}[] }}
  */
-export function pickTasks({ queue, host, account: _account, count = 1, now = Date.now() } = {}) {
+export function pickTasks({ queue, host, account: _account, count = 1, eligible: acceptsTask = () => true, now = Date.now() } = {}) {
   const next = cloneQueue(queue);
   const nowIso = typeof now === 'number' ? new Date(now).toISOString() : String(now);
   const rejected = [];
@@ -56,6 +56,7 @@ export function pickTasks({ queue, host, account: _account, count = 1, now = Dat
     if (!hostMatches(t.host, host)) continue;
     if (STATES_SKIP.has(t.state)) continue;
     if (t.state !== '未着手' && t.state !== '失敗') continue;
+    if (!acceptsTask(t)) continue;
     const reason = externalSendReason(t);
     if (reason) {
       rejected.push({ id: t.id, reason });

@@ -446,7 +446,10 @@ export function readOauthExpiresAt(home) {
 
 export function usageNeedsOauthRefresh(usage, { home, now = Date.now(), readExpiresAt = readOauthExpiresAt } = {}) {
   if (usage?.available) return false;
-  if (/^HTTP 401\b/i.test(String(usage?.reason || ''))) return true;
+  const reason = String(usage?.reason || '');
+  if (/^HTTP 401\b/i.test(reason)) return true;
+  // accessToken が空/未設定の場合は expiresAt の値にかかわらず refresh を試みる
+  if (reason.includes('accessToken 未設定')) return true;
   const expiresAt = readExpiresAt?.(home);
   return expiresAt != null && expiresAt < now;
 }

@@ -1,12 +1,13 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 12:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 13:13 JST
 
-- claude auth: {"at":"2026-12-03T03:13:14.768Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 103
+- claude auth: {"at":"2026-12-03T04:13:17.035Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 105
 
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
 - 004・beds24-rooms-1201・停止・最終更新 12/03 11:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・better-place-recurring-1203-004-check・停止・最終更新 12/03 10:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・better-place-recurring-1203-004-finish・停止・最終更新 12/03 13:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・cafe-app-issues-0300・停止・最終更新 12/03 05:52、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・chukyo-shoumei-1202・完了・中京アドサイン宛ての問い合わせ下書き（seisaku-team、ID r8437999645093563121）を作成し、白川さんへの Beeper DM を 12/2 15:14 に送信・読み戻し済み・期限中京さんへの回答希望 2026-12-04（金）・次:白川さんが下書きを確認して送る。中京さんの回答が来たら、白川さんが見積の照明器具の単価を直す
@@ -77,6 +78,7 @@
 - 004・remove-ai-limits-1203・進行中・004監督セッション。作業の完了確認とREPORT.md/INVENTORY.tsv作成中。テスト実行結果を待っている・期限なし・次:テスト結果を確認し、問題なければ完了報告。問題あれば修正
 - 004・reply-drafts-1125・停止・最終更新 11/25 19:09、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rescue-triage-20261202・完了・最終更新 12/02 06:16、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 004・routine-handover-1203-exclude・停止・最終更新 12/03 13:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rule-no-human-toil-1202・完了・PR #3079 を main にマージ済み（315d0671、CI 全件 pass）。004 の CLAUDE.md 4行目・skills 3件・AGENTS.md・GEMINI.md に反映し、新しい claude -p での読み込み確認も合格（load-check.txt）。REPORT.md の 6節に結果を追記した。・期限なし・次:なし。他PCは SessionStart・毎時の onboarding-sync が main から自動で取り込む。
 - 004・rule-seiri-0130-004・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rule-seiri-0500-004・停止・最終更新 12/03 05:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -9,6 +9,7 @@ import { checkChannelReply } from './lib/pre-send-reply-check.mjs';
 import { listMessages } from './beeper-api.mjs';
 import { loadSecrets, resolveGroup } from './lib/line-group-access.mjs';
 import { latestOf, readOutbound, textHash, writeContextMarker, writeKimApprovedAudit } from './lib/send-context.mjs';
+import { bodyHash, approvalFile } from './lib/send-approval.mjs';
 import { findPcoContactBan, isPcoSendLifted, PCO_CONTACT_BAN_REASON } from './lib/pco-contact-ban.mjs';
 import { mintDwdToken } from './lib/gmail-auth.mjs';
 import { resolveDiscordBotToken } from './notify-kim.mjs';
@@ -221,6 +222,29 @@ export function parseKimApprovedNote(argv) {
   return note;
 }
 
+// --kim-approved-at <ISO8601>: kim がこの本文を承認した日時。--kim-approved（出典つき根拠メモ）と併用必須。
+// 承認後に別の発言があっても、本文ハッシュと承認日時を結んだ send-approvals マーカーで送れる。
+// 宛先が社内メンバーリスト内（recipient.allowed）のときだけ書く。未来日時・7日超過は拒否。
+export function parseKimApprovedAt(argv, now = Date.now()) {
+  const i = argv.indexOf('--kim-approved-at');
+  if (i < 0) return '';
+  const raw = String(argv[i + 1] ?? '').trim();
+  const t = Date.parse(raw);
+  if (!raw || raw.startsWith('--') || !Number.isFinite(t)) throw new Error('--kim-approved-at には ISO8601 の日時（例: 2026-12-03T09:36:00+09:00）が必要です');
+  if (t > now + 60000) throw new Error('--kim-approved-at が未来日時です');
+  if (now - t > 7 * 86400000) throw new Error('--kim-approved-at が7日より古いため使えません');
+  if (!argv.includes('--kim-approved')) throw new Error('--kim-approved-at は --kim-approved（承認の根拠メモ）と併用してください');
+  return new Date(t).toISOString();
+}
+
+export function writeSendApprovalMarker({ text, approvedAt, quote, home = process.env.ORGIAST_HOME || os.homedir() }) {
+  const hash = bodyHash(text);
+  const file = approvalFile(hash, home);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ bodyHash: hash, approvedAt, kimQuote: quote, source: 'send-context-check --kim-approved-at' }, null, 2), 'utf8');
+  return file;
+}
+
 export function isInternalDiscordUser(userId, { senders = loadInternalSenders(), members = [] } = {}) {
   const id = String(userId || '');
   if (!id) return { allowed: false, source: null };
@@ -295,6 +319,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const intendedChanges = []; argv.forEach((v,i) => { if (v === '--intended-change' && argv[i+1]) intendedChanges.push(argv[i+1]); });
   if(!['line','gmail','discord','beeper'].includes(channel)||!target||!file) throw new Error('使い方: node tools/send-context-check.mjs --channel line|gmail|discord|beeper --target <宛先IDまたはメール> --text-file <送る本文> [--intended-change "<変更内容>"] [--periodic-report --recipient <宛先名>] [--kim-approved "<承認の根拠メモ>"]');
   const kimApproved = parseKimApprovedNote(argv);
+  const kimApprovedAt = parseKimApprovedAt(argv);
   const text=fs.readFileSync(file,'utf8').trim();
   const pcoBan=findPcoContactBan({target,text});
   if(pcoBan && !isPcoSendLifted(kimApproved)){
@@ -331,6 +356,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
     }
     const written=writeContextMarker({channel,target:result.target,text,latest:latestOf(result.messages),reason:verdict.reason,intendedChanges: intendedChanges.length ? intendedChanges : undefined,home:deps.home,kimApproved,llmOk:verdict.ok});
     console.log(`承認マーカー: ${written.file}`);
+    if (kimApprovedAt) console.log(`送信承認マーカー（承認日時 ${kimApprovedAt}）: ${writeSendApprovalMarker({ text, approvedAt: kimApprovedAt, quote: kimApproved, home: deps.home })}`);
     if (!verdict.ok) console.log('LLM判定はNGですが、kim承認によりマーカーを作成しました。');
     return 0;
   }

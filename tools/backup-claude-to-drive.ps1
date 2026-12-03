@@ -46,6 +46,22 @@ function Write-Event([string]$Message) {
   [IO.File]::AppendAllText($logFile, $line + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
 }
 
+function Test-RobocopyOnlyVanished([int]$ExitCode, [object[]]$Output) {
+  $errors = @($Output | ForEach-Object {
+      if ([string]$_ -match '^\s*(?:\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+)?ERROR\s+(\d+)\s+\(0x[0-9A-Fa-f]+\)') {
+        [pscustomobject]@{ Code = [int]$Matches[1]; Line = ([string]$_).Trim() }
+      }
+    })
+  # 列挙後に消えた少数の一時項目だけなら、残りのバックアップを継続する。
+  $onlyVanished = $ExitCode -ge 8 -and $errors.Count -gt 0 -and $errors.Count -le 50 -and
+    @($errors | Where-Object { $_.Code -notin @(2, 3) }).Count -eq 0
+  return [pscustomobject]@{
+    OnlyVanished = $onlyVanished
+    Count = $errors.Count
+    First = if ($errors.Count -gt 0) { $errors[0].Line } else { '' }
+  }
+}
+
 function Get-DiscordWebhook {
   $path = Join-Path $claudeDir 'discord-webhooks.json'
   if (-not (Test-Path -LiteralPath $path)) { return $null }
@@ -667,18 +683,24 @@ try {
     ForEach-Object { $_.FullName })
   Write-Event ('plan repo-dirs-excluded count={0} names={1}' -f $repoDirsToSkip.Count, (($repoDirsToSkip | Split-Path -Leaf) -join ','))
   $roboArgs = @($claudeDir, $stagingClaudeDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $excludeDirs + $repoDirsToSkip + @('/XF') + $excludeFiles
-  & robocopy @roboArgs
+  & robocopy @roboArgs 2>&1 | Tee-Object -Variable roboOutput
   $robocopyCode = $LASTEXITCODE
-  if ($robocopyCode -ge 8) { throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)" }
+  $robocopyResult = Test-RobocopyOnlyVanished -ExitCode $robocopyCode -Output $roboOutput
+  if ($robocopyResult.OnlyVanished) {
+    Write-Event ('WARN robocopy-vanished target=~/.claude exit={0} count={1} first={2}' -f $robocopyCode, $robocopyResult.Count, $robocopyResult.First)
+  } elseif ($robocopyCode -ge 8) { throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)" }
 
   if (Test-Path -LiteralPath $codexDir) {
     # 実環境を確認し、設定・認証・skills/plugins は残して、再生成可能な実行履歴だけを除外する。
     $codexExcludeDirs = $excludeDirs + @('sessions', 'tmp', 'logs')
     $codexExcludeFiles = $excludeFiles + @('logs_*.sqlite*')
     $codexRoboArgs = @($codexDir, $stagingCodexDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $codexExcludeDirs + @('/XF') + $codexExcludeFiles
-    & robocopy @codexRoboArgs
+    & robocopy @codexRoboArgs 2>&1 | Tee-Object -Variable codexRoboOutput
     $codexRobocopyCode = $LASTEXITCODE
-    if ($codexRobocopyCode -ge 8) { throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)" }
+    $codexRobocopyResult = Test-RobocopyOnlyVanished -ExitCode $codexRobocopyCode -Output $codexRoboOutput
+    if ($codexRobocopyResult.OnlyVanished) {
+      Write-Event ('WARN robocopy-vanished target=~/.codex exit={0} count={1} first={2}' -f $codexRobocopyCode, $codexRobocopyResult.Count, $codexRobocopyResult.First)
+    } elseif ($codexRobocopyCode -ge 8) { throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)" }
   } else {
     $codexRobocopyCode = 'skipped'
     if (Test-Path -LiteralPath $stagingCodexDir) { Remove-Item -LiteralPath $stagingCodexDir -Recurse -Force }

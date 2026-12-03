@@ -211,6 +211,12 @@
       "reason": "Successful poll timestamp validation shared by receipt hooks and task health checks"
     },
     {
+      "path": "tools/lib/account-scope.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "008・014のseisaku-teamアカウントをイベント営業・イベント制作だけに絞るスコープ判定。fleet-mail.mjs の実行時依存"
+    },
+    {
       "path": "tools/offboarding-watch.mjs",
       "scope": "kim-only",
       "step": "task:offboarding-watch",

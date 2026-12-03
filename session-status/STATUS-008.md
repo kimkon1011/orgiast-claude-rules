@@ -1,13 +1,14 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-03 08:09 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-03 09:09 JST
 
-- claude auth: auth status タイムアウト
-- 案件数: 89
+- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
+- 案件数: 93
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
 - 008・20261130-鹿沼ケーブルテレビ小川直久・完了・最終更新 11/30 12:42、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・20261202-新通・完了・最終更新 12/02 14:19、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 008・better-place-invoice-0814-008・完了・最終更新 12/03 08:40、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・claude-auth-probe-1128・停止・最終更新 11/28 21:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・crf-tatekae-nyukin-1202・停止・最終更新 12/02 18:38、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・curama-backup-1127・停止・最終更新 11/27 08:19、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -36,13 +37,16 @@
 - 008・grok-403-billing・停止・最終更新 11/27 06:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・grok-handoff-1127-bigtohoku・停止・最終更新 11/28 07:02、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
 - 008・handoff-audit-verify-1127・停止・最終更新 11/27 05:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・igarashi-tshirt-1203・完了・最終更新 12/03 08:30、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・inventory-deadlinewatch-20261124・停止・最終更新 11/24 09:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・irai-sheet-0314・完了・最終更新 12/03 03:22、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・irai-sheet-0328・停止・最終更新 12/03 03:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・irai-sheet-0345-transfer・完了・最終更新 12/03 07:27、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 008・ishikawa-email-1203・完了・最終更新 12/03 09:05、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 008・iwata-hoken-list-1202・停止・最終更新 12/02 18:45、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・kigen-houmon-1127・停止・最終更新 11/27 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・kyou-kigen-exec-1125・停止・最終更新 11/25 15:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・masuda-cr-gbiz-1203・完了・最終更新 12/03 08:57、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 008・matome-1128-post4・停止・最終更新 11/28 18:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・matome-1128-sync2976・停止・最終更新 11/28 17:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・meetsmore-send-1127・停止・最終更新 11/27 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -52,11 +56,11 @@
 - 008・patrol-cleanup-1128・金さん待ち・最終更新 11/28 15:16、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 008・patrol-remain-1127・停止・最終更新 11/27 15:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・plan3oku-12-freee-20261127・停止・最終更新 11/27 09:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 008・prevent-deadline-0700・進行中・最終更新 12/03 07:03、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 008・prevent-deadline-0700・停止・最終更新 12/03 07:03、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・primix-estimate-008-1127・停止・最終更新 11/27 09:46、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・reply-wait-collect-1125・停止・最終更新 11/25 09:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・resume-154-155-008-1127・金さん待ち・最終更新 11/27 08:49、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
-- 008・rules-apply-0346-008・停止・最終更新 12/03 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・rules-apply-0346-008・進行中・最終更新 12/03 08:23、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・rules-compare-0350-008・停止・最終更新 12/03 03:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・rules-master-root-0354-008・停止・最終更新 12/03 03:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

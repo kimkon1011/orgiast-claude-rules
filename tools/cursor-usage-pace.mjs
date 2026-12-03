@@ -15,6 +15,7 @@ import {
   decideCursorPace,
   extractPlanPercents,
   formatPaceLine,
+  resolveCycleWindow,
   writePaceOutputs,
   cursorUsagePaceTxtPath,
 } from './lib/cursor-usage-pace.mjs';
@@ -105,8 +106,12 @@ export async function runCursorUsagePace({
   now = Date.now(),
   fetchPlanImpl,
 } = {}) {
-  const cycleStart = argValue(args, '--cycle-start', DEFAULT_CYCLE_START);
-  const cycleEnd = argValue(args, '--cycle-end', DEFAULT_CYCLE_END);
+  const explicitCycleStart = args.includes('--cycle-start') ? argValue(args, '--cycle-start', DEFAULT_CYCLE_START) : undefined;
+  const explicitCycleEnd = args.includes('--cycle-end') ? argValue(args, '--cycle-end', DEFAULT_CYCLE_END) : undefined;
+  const { cycleStart, cycleEnd } = resolveCycleWindow(now, {
+    cycleStart: explicitCycleStart,
+    cycleEnd: explicitCycleEnd,
+  });
   const cursorArg = argValue(args, '--cursor-models', '');
   const otherArg = argValue(args, '--other-models', '');
   const sourceArg = argValue(args, '--source', '');
@@ -116,7 +121,11 @@ export async function runCursorUsagePace({
   let cursorModelsPct = cursorArg === '' ? NaN : Number(cursorArg);
   let otherModelsPct = otherArg === '' ? NaN : Number(otherArg);
   let source = sourceArg;
-  let onDemandUsed = args.includes('--on-demand');
+  const parsedOnDemandUsd = Number(argValue(args, '--on-demand-usd', ''));
+  const parsedOnDemandLimitUsd = Number(argValue(args, '--on-demand-limit-usd', ''));
+  const onDemandUsd = args.includes('--on-demand-usd') && Number.isFinite(parsedOnDemandUsd) ? parsedOnDemandUsd : null;
+  const onDemandLimitUsd = args.includes('--on-demand-limit-usd') && Number.isFinite(parsedOnDemandLimitUsd) ? parsedOnDemandLimitUsd : null;
+  let onDemandUsed = args.includes('--on-demand') || onDemandUsd !== null || onDemandLimitUsd !== null;
   if (!Number.isFinite(cursorModelsPct) || !Number.isFinite(otherModelsPct)) {
     const fetched = await (fetchPlanImpl || fetchCursorPlanUsage)({ home });
     if (fetched?.ok) {
@@ -144,6 +153,8 @@ export async function runCursorUsagePace({
     cycleEnd,
     source,
     localCursorOk: local.ok,
+    onDemandUsd,
+    onDemandLimitUsd,
   });
   const written = writePaceOutputs(home, {
     ...decided,
@@ -152,6 +163,8 @@ export async function runCursorUsagePace({
     cycleEnd,
     source,
     localCursorOk: local.ok,
+    onDemandUsd,
+    onDemandLimitUsd,
     local,
     line,
   });

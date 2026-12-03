@@ -237,8 +237,8 @@ function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure
   const client = createSheetsClient({getToken: async () => 'token', sleep: async () => {},
     fetchImpl: async (url, options) => {
       calls.push({url, method: options.method, body: options.body && JSON.parse(options.body)});
+      if (url.endsWith('?fields=developerMetadata')) return jsonResponse(200, {developerMetadata: state.lock ? [state.lock] : []});
       if (url.includes('?fields=')) return jsonResponse(200, {sheets: [{properties: {title: 'ledger', sheetId: 7, gridProperties: {rowCount}}}]});
-      if (url.includes('/developerMetadata/')) return jsonResponse(state.lock ? 200 : 404, state.lock || {});
       if (url.includes('/values/')) {
         if (readFailure && state.lock) throw readFailure;
         return jsonResponse(200, {values: structuredClone(state.values)});
@@ -247,7 +247,10 @@ function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure
       const requests = JSON.parse(options.body).requests;
       if (requests[0].createDeveloperMetadata) {
         if (createFailure) return jsonResponse(createFailure);
-        if (state.lock) return jsonResponse(400);
+        if (state.lock) {
+          state.lock.metadataId ??= requests[0].createDeveloperMetadata.developerMetadata.metadataId;
+          return jsonResponse(400);
+        }
         state.lock = requests[0].createDeveloperMetadata.developerMetadata;
         return jsonResponse(200, {replies: [{createDeveloperMetadata: {developerMetadata: state.lock}}]});
       }
@@ -289,6 +292,7 @@ test('atomic append starts at A after detached tables and preserves every existi
   assert.deepEqual(h.values().slice(initial.length), [['001', 2, true, '', '=literal'], ['second', false]]);
   assert.equal(dataWrites(h).length, 1);
   assert.ok(h.calls.filter(c => c.url.includes('/values/')).every(c => decodeURIComponent(c.url).includes("/values/'ledger'?")));
+  assert.match(h.calls.find(c => c.url.includes('/values/')).url, /valueRenderOption=FORMULA$/);
 });
 
 test('append locates its own rows when another writer appends before read-back', async () => {

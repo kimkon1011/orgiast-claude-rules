@@ -194,9 +194,11 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
         // A duplicate metadataId is rejected atomically across PCs. No TTL or
         // stealing: a paused owner may still write. Uncertain POSTs fail closed.
         if (error.message !== 'Sheets POST HTTP 400') throw error;
-        let current;
-        try { current = await request(id, `/developerMetadata/${metadataId}`); }
-        catch (readError) { if (readError.message === 'Sheets GET HTTP 404') continue; throw readError; }
+        // Use the existing spreadsheet-metadata route supported by the relay;
+        // do not require a new /developerMetadata/{id} allow-list entry.
+        const meta = await request(id, '?fields=developerMetadata');
+        const current = meta.developerMetadata?.find(item => item.metadataId === metadataId);
+        if (!current) continue; // owner released between rejection and lookup
         if (current.metadataKey !== lock.metadataKey || current.location?.sheetId !== sheetId) throw new Error(`append metadata ID collision: ${metadataId}`);
         if (attempt === 5) throw new Error(`append lock busy: ${metadataId}; reconcile owner before retrying`);
         await withAbort(signalProvider?.() || signal, () => sleep(Math.min(250 * 2 ** attempt, 2_000)));
@@ -227,7 +229,9 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     // the read to A:AN can hide a detached table to its right or a later writer.
     const readRange = quoteTab(resolved.title);
     let before;
-    try { before = await get(id, readRange); }
+    // Formula cells returning "" still occupy a row. Inspect formulas for the
+    // allocation read so an invisible trailing formula is never overwritten.
+    try { before = (await request(id, `/values/${encodeURIComponent(readRange)}?valueRenderOption=FORMULA`)).values ?? []; }
     catch (error) {
       // No data POST was started; releasing only our own lock is safe.
       await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(lock)] }, { retryablePost: true });

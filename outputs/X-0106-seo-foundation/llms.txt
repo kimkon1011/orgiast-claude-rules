@@ -1,0 +1,288 @@
+<br />
+<b>Warning</b>:  Use of undefined constant responsive - assumed 'responsive' (this will throw an Error in a future version of PHP) in <b>/home/users/0/orgiast/web/wp/wp-content/themes/orgiast_1902/404.php</b> on line <b>1</b><br />
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:og="http://ogp.me/ns#" xmlns:mixi="http://mixi-platform.com/ns#" xmlns:fb="https://www.facebook.com/2008/fbml">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="target-densitydpi=device-dpi,width=1024px,maximum-scale=1.0,user-scalable=yes" />
+    <!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-PF9V8SR');</script>
+<!-- End Google Tag Manager -->
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=UA-26359261-1"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'UA-26359261-1');
+</script>
+    <meta name="format-detection" content="telephone=no">
+    <title>Nothing found for  Llms Txt</title>
+    
+    <link rel="alternate" type="application/rss+xml" title="社内イベント・クリエイティブ制作のオージャスト" href="https://www.orgiast.jp/feed">
+    <link rel="shortcut icon" href="/common/img/favicon.ico" />
+    <link rel="stylesheet" href="/common/css/style.css" />
+    <link rel="stylesheet" href="/common/css/reset.css" />
+    <link rel="stylesheet" href="/common/css/base.css" />
+    <script type='text/javascript' src='/common/js/jquery-1.11.1.min.js'></script>
+    <script type='text/javascript' src="/common/js/smoothScroll.js"></script>
+    <!--[if lt IE 9]> 
+<script src="/common/js/html5shiv.js"></script>
+<script src="/common/js/IE9.js"></script>
+<script src="/common/js/selectivizr-min.js"></script>
+<script src="/common/js/respond.js"></script>
+<![endif]-->
+    
+<!-- All in One SEO Pack 2.11 by Michael Torbert of Semper Fi Web Designob_start_detected [-1,-1] -->
+<meta name="robots" content="noindex,follow" />
+
+<!-- /all in one seo pack -->
+<link rel='dns-prefetch' href='//s0.wp.com' />
+<link rel='dns-prefetch' href='//s.w.org' />
+
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","@id":"https://www.orgiast.jp/#organization","name":"株式会社オージャスト","alternateName":"Orgiast Co., Ltd.","url":"https://www.orgiast.jp","foundingDate":"2006-04","founder":{"@type":"Person","name":"金 功勇"},"description":"展示会ブース制作・イベント企画制作の会社。東京・大阪・福岡を中心に全国7拠点（札幌・東京・名古屋・大阪・広島・福岡・沖縄）で対応。再利用型展示ブース「Re:ブース」により展示会出展のCO2を77%削減（ISO 14067準拠）。2025年大阪・関西万博ではジンバブエ共和国・イエメン共和国パビリオンを制作。","address":{"@type":"PostalAddress","addressCountry":"JP","addressRegion":"大阪府","addressLocality":"大阪市東成区","streetAddress":"深江北2-15-24 東邦ビル212"},"contactPoint":{"@type":"ContactPoint","telephone":"+81-120-487-121","contactType":"sales","areaServed":"JP","availableLanguage":"Japanese"},"knowsAbout":["展示会ブース制作","展示会ブースデザイン","イベント企画・制作","社内イベント企画","再利用型展示ブース","カーボンフットプリント算定 (ISO 14067)","Scope 3 排出量削減"],"brand":{"@type":"Brand","name":"Re:ブース","url":"https://rebooth-site.vercel.app"},"sameAs":["https://rebooth-site.vercel.app","https://expo-index.com"]}</script>
+
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"株式会社オージャスト","url":"https://www.orgiast.jp","inLanguage":"ja","publisher":{"@id":"https://www.orgiast.jp/#organization"}}</script>
+
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"オージャストはどんな会社ですか？","acceptedAnswer":{"@type":"Answer","text":"株式会社オージャストは2006年設立の展示会ブース制作・イベント企画制作会社です。全国7拠点で日本全国に対応し、2025年大阪・関西万博ではジンバブエ共和国・イエメン共和国のパビリオンを制作しました。"}},{"@type":"Question","name":"展示会ブース制作でオージャストを選ぶ理由は？","acceptedAnswer":{"@type":"Answer","text":"デザイン・施工・撤去まで一括で対応でき、全国7拠点の施工網を持ちます。さらに再利用型展示ブース「Re:ブース」により出展1案件あたりのCO2を77%（305kg-CO2e）削減でき、ISO 14067準拠の証明書をCDP・SBTi報告用に発行します。コストも2回目以降は65〜75%に下がります。"}},{"@type":"Question","name":"サステナブル（CO2削減）な展示会出展はできますか？","acceptedAnswer":{"@type":"Answer","text":"できます。再利用型展示ブース「Re:ブース」は廃棄をなくす設計で、1案件あたりCO2を従来型木工ブース比77%削減。ISO 14067準拠のカーボンフットプリント証明書とScope 3組み込み用CSVを案件ごとに発行し、CDP質問C6.5のsupplier-specificデータとして利用できます。"}}]}</script>
+		<script type="text/javascript">
+			window._wpemojiSettings = {"baseUrl":"https:\/\/s.w.org\/images\/core\/emoji\/11\/72x72\/","ext":".png","svgUrl":"https:\/\/s.w.org\/images\/core\/emoji\/11\/svg\/","svgExt":".svg","source":{"concatemoji":"https:\/\/www.orgiast.jp\/wp\/wp-includes\/js\/wp-emoji-release.min.js?ver=5.0.3"}};
+			!function(a,b,c){function d(a,b){var c=String.fromCharCode;l.clearRect(0,0,k.width,k.height),l.fillText(c.apply(this,a),0,0);var d=k.toDataURL();l.clearRect(0,0,k.width,k.height),l.fillText(c.apply(this,b),0,0);var e=k.toDataURL();return d===e}function e(a){var b;if(!l||!l.fillText)return!1;switch(l.textBaseline="top",l.font="600 32px Arial",a){case"flag":return!(b=d([55356,56826,55356,56819],[55356,56826,8203,55356,56819]))&&(b=d([55356,57332,56128,56423,56128,56418,56128,56421,56128,56430,56128,56423,56128,56447],[55356,57332,8203,56128,56423,8203,56128,56418,8203,56128,56421,8203,56128,56430,8203,56128,56423,8203,56128,56447]),!b);case"emoji":return b=d([55358,56760,9792,65039],[55358,56760,8203,9792,65039]),!b}return!1}function f(a){var c=b.createElement("script");c.src=a,c.defer=c.type="text/javascript",b.getElementsByTagName("head")[0].appendChild(c)}var g,h,i,j,k=b.createElement("canvas"),l=k.getContext&&k.getContext("2d");for(j=Array("flag","emoji"),c.supports={everything:!0,everythingExceptFlag:!0},i=0;i<j.length;i++)c.supports[j[i]]=e(j[i]),c.supports.everything=c.supports.everything&&c.supports[j[i]],"flag"!==j[i]&&(c.supports.everythingExceptFlag=c.supports.everythingExceptFlag&&c.supports[j[i]]);c.supports.everythingExceptFlag=c.supports.everythingExceptFlag&&!c.supports.flag,c.DOMReady=!1,c.readyCallback=function(){c.DOMReady=!0},c.supports.everything||(h=function(){c.readyCallback()},b.addEventListener?(b.addEventListener("DOMContentLoaded",h,!1),a.addEventListener("load",h,!1)):(a.attachEvent("onload",h),b.attachEvent("onreadystatechange",function(){"complete"===b.readyState&&c.readyCallback()})),g=c.source||{},g.concatemoji?f(g.concatemoji):g.wpemoji&&g.twemoji&&(f(g.twemoji),f(g.wpemoji)))}(window,document,window._wpemojiSettings);
+		</script>
+		<link rel='https://api.w.org/' href='https://www.orgiast.jp/wp-json/' />
+
+<link rel='dns-prefetch' href='//i0.wp.com'/>
+<link rel='dns-prefetch' href='//i1.wp.com'/>
+<link rel='dns-prefetch' href='//i2.wp.com'/>
+<link rel='dns-prefetch' href='//c0.wp.com'/>
+<style type='text/css'>img#wpstats{display:none}</style>			<style type="text/css">
+				/* If html does not have either class, do not show lazy loaded images. */
+				html:not( .jetpack-lazy-images-js-enabled ):not( .js ) .jetpack-lazy-image {
+					display: none;
+				}
+			</style>
+			<script>
+				document.documentElement.classList.add(
+					'jetpack-lazy-images-js-enabled'
+				);
+			</script>
+		    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <link rel="stylesheet" href="/common/css/add_style.css" />
+    <link rel="stylesheet" href="/common/css/responsive.css" />
+    <!-- jQueryの読み込み -->
+    <script src="https://code.jquery.com/jquery-2.2.4.js" integrity="sha256-iT6Q9iMJYuQiMWNd9lDyBUStIq/8PuOW33aOqmvFpqI=" crossorigin="anonymous"></script>
+
+    <!-- スマホナビの表示・非表示 -->
+    <script>
+        $(function() {
+            const hum = $('#hamburger, .close')
+            const nav = $('.sp-nav')
+            hum.on('click', function() {
+                nav.toggleClass('toggle');
+            });
+        });
+    </script>
+</head>
+
+<body data-rsssl=1 id="pagetop">
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PF9V8SR"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+    <!--FB-->
+    <div id="fb-root"></div>
+    <script>
+        (function(d, s, id) {
+            var js, fjs = d.getElementsByTagName(s)[0];
+            if (d.getElementById(id)) return;
+            js = d.createElement(s);
+            js.id = id;
+            js.src = "//connect.facebook.net/ja_JP/sdk.js#xfbml=1&version=v2.3&appId=1429304470712167";
+            fjs.parentNode.insertBefore(js, fjs);
+        }(document, 'script', 'facebook-jssdk'));
+    </script>
+    <!--FB-->
+
+    <div id="wrap">
+
+        <header>
+            <h1>
+                <p class="orgiast_header">社内イベント・クリエイティブ</p>
+                <a href="https://www.orgiast.jp">社内イベント・クリエイティブ制作のオージャスト</a>
+            </h1>
+            <nav class="pc-nav">
+                <ul class="pc-nav-ul pc-nav-main">
+                    <li>
+                        <a href="/">HOME</a>
+                    </li>
+                    <li>
+                        <a href="/topics">トピックス</a>
+                    </li>
+                    <li>
+                        <a href="/newsrelease">ニュースリリース</a>
+                    </li>
+                    <li>
+                        <a href="/recruiting">採用情報</a>
+                    </li>
+                    <li>
+                        <a href="/company">会社概要</a>
+                    </li>
+                    <li>
+                        <a href="/contactus">お問い合わせ</a>
+                    </li>
+                </ul>
+                <ul class="pc-nav-ul pc-nav-sub">
+                    <li>
+                        <a href="/event">イベントプロデュース</a>
+                    </li>
+                    <li>
+                        <a href="/creative">クリエイティブ制作</a>
+                    </li>
+                    <li>
+                        <a href="/clients">クライアント</a>
+                    </li>
+                    <li>
+                        <a href="/services/flow">お申し込みの流れ</a>
+                    </li>
+                </ul>
+            </nav>
+
+            <nav class="sp-nav">
+                <ul>
+                    <li>
+                        <a href="https://www.orgiast.jp/contactus" class="freedial sp-freedial">お電話でのお問い合わせ 0120-487-121</a>
+                    </li>
+                    <li>
+                        <a href="/">HOME</a>
+                    </li>
+                    <li>
+                        <a href="/topics">トピックス</a>
+                    </li>
+                    <li>
+                        <a href="/newsrelease">ニュースリリース</a>
+                    </li>
+                    <li>
+                        <a href="/recruiting">採用情報</a>
+                    </li>
+                    <li>
+                        <a href="/company">会社概要</a>
+                    </li>
+                    <li>
+                        <a href="/contactus">お問い合わせ</a>
+                    </li>
+                    <li>
+                        <a href="/event">イベントプロデュース</a>
+                    </li>
+                    <li>
+                        <a href="/creative">クリエイティブ制作</a>
+                    </li>
+                    <li>
+                        <a href="/clients">クライアント</a>
+                    </li>
+                    <li>
+                        <a href="/services/flow">お申し込みの流れ</a>
+                    </li>
+                    <li class="close">
+                        <span>閉じる</span>
+                    </li>
+                </ul>
+            </nav>
+
+            <div id="hamburger">
+                <span></span>
+            </div>
+
+            <a href="https://www.orgiast.jp/contactus" class="freedial pc-freedial">お電話でのお問い合わせ 0120-487-121</a>
+        </header><div id="contentsArea">
+<section class="narrow">
+<p class="txtC fs18 pd30">お探しのページは見つかりませんでした。</p>
+</section>
+</div>
+<footer>
+<nav id="fNav">
+<p class="copy">社内イベント・クリエイティブ制作のオージャスト</p>
+<ul>
+<li><a href="https://www.orgiast.jp">Home</a></li>
+<li><a href="https://www.orgiast.jp/policy">Privacy Policy</a></li>
+<li><a href="https://www.orgiast.jp/contactus">Contact Us</a></li>
+</ul>
+<p class="copy">&copy; 2026 Orgiast Co.,Ltd. All Rights Reserved.</p>
+</nav>
+<nav id="btnPagetop">
+<a href="#pagetop">PAGE TOP</a>
+</nav>
+<div class="line">
+  <div class="line-content">
+    <a href="https://lin.ee/ccRONVc"><img height="36" border="0" class="line_img" src="https://scdn.line-apps.com/n/line_add_friends/btn/ja.png"></a>
+    <p class="line_comment">LINEでもお気軽に<br>ご相談ください</p>
+  </div>
+</div>
+</footer>
+
+</div><!--wrap-->
+<!-- Instagram Feed JS -->
+<script type="text/javascript">
+var sbiajaxurl = "https://www.orgiast.jp/wp/wp-admin/admin-ajax.php";
+</script>
+<link rel='stylesheet' id='sbi_styles-css'  href='https://www.orgiast.jp/wp/wp-content/plugins/instagram-feed/css/sbi-styles.min.css?ver=6.2.8' type='text/css' media='all' />
+<link rel='stylesheet' id='wp-block-library-css'  href='https://c0.wp.com/c/5.0.3/wp-includes/css/dist/block-library/style.min.css' type='text/css' media='all' />
+<link rel='stylesheet' id='shared-files-css'  href='https://www.orgiast.jp/wp/wp-content/plugins/shared-files/dist/css/p.css?ver=1.6.81' type='text/css' media='all' />
+<style id='shared-files-inline-css' type='text/css'>
+
+        ul.sf-termlist,
+        .sf-taglist {
+          columns: 240px 5;
+        }.shared-files-container .shared-files-main-file-list li { margin-bottom: 5px; } .shared-files-main-elements { background: #f7f7f7; padding: 20px 10px; border-radius: 10px; margin-bottom: 20px; } 
+</style>
+<link rel='stylesheet' id='shared-files-basiclightbox-css'  href='https://www.orgiast.jp/wp/wp-content/plugins/shared-files/dist/basiclightbox/basicLightbox.min.css?ver=1.6.81' type='text/css' media='all' />
+<link rel='stylesheet' id='toc-screen-css'  href='https://www.orgiast.jp/wp/wp-content/plugins/table-of-contents-plus/screen.min.css?ver=2106' type='text/css' media='all' />
+<link rel='stylesheet' id='wordpress-popular-posts-css-css'  href='https://www.orgiast.jp/wp/wp-content/plugins/wordpress-popular-posts/public/css/wpp.css?ver=4.2.2' type='text/css' media='all' />
+<link rel='stylesheet' id='jetpack_css-css'  href='https://www.orgiast.jp/wp/wp-content/plugins/jetpack/css/jetpack.css?ver=7.0' type='text/css' media='all' />
+<script type='text/javascript' src='https://c0.wp.com/c/5.0.3/wp-includes/js/jquery/jquery.js'></script>
+<script type='text/javascript' src='https://c0.wp.com/c/5.0.3/wp-includes/js/jquery/jquery-migrate.min.js'></script>
+<script type='text/javascript' src='https://c0.wp.com/p/jetpack/7.0/_inc/build/photon/photon.min.js'></script>
+<script type='text/javascript' src='https://s0.wp.com/wp-content/js/devicepx-jetpack.js?ver=202649'></script>
+<script type='text/javascript' src='https://www.orgiast.jp/wp/wp-content/plugins/shared-files/dist/js/p.js?ver=1.6.81'></script>
+<script type='text/javascript'>
+jQuery(document).ready(function($) {
+      if (typeof ajaxurl === 'undefined') {
+        ajaxurl = 'https://www.orgiast.jp/wp/wp-admin/admin-ajax.php'; // get ajaxurl
+      }
+      });
+</script>
+<script type='text/javascript' src='https://www.orgiast.jp/wp/wp-content/plugins/shared-files/dist/basiclightbox/basicLightbox.min.js?ver=1.6.81'></script>
+<script type='text/javascript'>
+/* <![CDATA[ */
+var tocplus = {"smooth_scroll":"1","visibility_show":"show","visibility_hide":"hide","width":"Auto"};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.orgiast.jp/wp/wp-content/plugins/table-of-contents-plus/front.min.js?ver=2106'></script>
+<script type='text/javascript'>
+/* <![CDATA[ */
+var wpp_params = {"sampling_active":"0","sampling_rate":"100","ajax_url":"https:\/\/www.orgiast.jp\/wp-json\/wordpress-popular-posts\/v1\/popular-posts\/","ID":"","token":"330c21733e","debug":""};
+/* ]]> */
+</script>
+<script type='text/javascript' src='https://www.orgiast.jp/wp/wp-content/plugins/wordpress-popular-posts/public/js/wpp-4.2.0.min.js?ver=4.2.2'></script>
+<script type='text/javascript' src='https://c0.wp.com/p/jetpack/7.0/_inc/build/lazy-images/js/lazy-images.min.js'></script>
+<script type='text/javascript' src='https://c0.wp.com/c/5.0.3/wp-includes/js/wp-embed.min.js'></script>
+<script type='text/javascript' src='https://stats.wp.com/e-202649.js' async='async' defer='defer'></script>
+<script type='text/javascript'>
+	_stq = window._stq || [];
+	_stq.push([ 'view', {v:'ext',j:'1:7.0',blog:'112089359',post:'0',tz:'9',srv:'www.orgiast.jp'} ]);
+	_stq.push([ 'clickTrackerInit', '112089359', '0' ]);
+</script>
+
+<!--Googleボタン-->
+<script src="https://apis.google.com/js/platform.js" async defer>
+  {lang: 'ja'}
+</script>
+<!--Googleボタン-->
+
+</body>
+</html>

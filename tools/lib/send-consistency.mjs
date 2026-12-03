@@ -103,6 +103,13 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     add(`${warning ? 'UNSUPPORTED' : 'UNVERIFIED'}_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '読み取り未対応', `未確認: ${field}（${input.channel}は読み取り未対応）`, warning ? { severity: 'warning' } : {});
   }
   const subjectMatches = row => Boolean(normalizeSubject(input.subject)) && normalizeSubject(row.subject) === normalizeSubject(input.subject);
+  const inboundAfter = row => {
+    const sentAt = atOf(row);
+    return Number.isFinite(sentAt) && (input.threadMessages || []).some(message => {
+      const self = message.side === 'self' || message.isSelf === true || message.isSender === true || message.direction === 'outbound';
+      return !self && atOf(message) > sentAt;
+    });
+  };
   const dedupeKey = typeof input.dedupeKey === 'string' && input.dedupeKey.length > 0 ? input.dedupeKey : undefined;
   for (const row of input.recentSent || []) {
     const at = atOf(row);
@@ -113,7 +120,9 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     const duplicateId = input.draftId && row.draftId === input.draftId;
     const at = atOf(row), recent = Number.isFinite(at) && at <= now && now-at <= 14*86400000;
     const dedupeMatch = dedupeKey ? row.dedupeKey === dedupeKey : false;
-    if (duplicateId || (recent && sameTo(input.to,row.to) && (dedupeMatch || (!dedupeKey && (subjectMatches(row) || similarity(text,bodyOf(row)) >= .8 || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash)))))) add('DUP_ALREADY_SENT',1,row.where || row.account || row.draftId || row.at,'未送信',row.subject || row.draftId || bodyOf(row),'同じ用件を送信済み');
+    const similarBody = similarity(text,bodyOf(row)) >= .8;
+    const subjectOnlyMatch = (subjectMatches(row) || (normalizeSubject(input.subject) && input.subjectHash && row.subjectHash === input.subjectHash)) && !inboundAfter(row);
+    if (duplicateId || (recent && sameTo(input.to,row.to) && (dedupeMatch || (!dedupeKey && (similarBody || subjectOnlyMatch))))) add('DUP_ALREADY_SENT',1,row.where || row.account || row.draftId || row.at,'未送信',row.subject || row.draftId || bodyOf(row),'同じ用件を送信済み');
   }
   for (const row of input.scheduledSends || []) if (!['sent','done','completed','送信済み','完了'].includes(row.status) && ((input.draftId && row.draftId === input.draftId) || (sameTo(input.to,row.to) && subjectMatches(row)))) add('DUP_SCHEDULED',2,row.where || row.path || row.draftId,'送信予定なし',row.subject || row.draftId,'別の送信予定が残っています');
   for (const row of input.otherDrafts || []) if (!(input.draftId && row.draftId === input.draftId && (!row.account || !input.account || row.account === input.account)) && sameTo(input.to,row.to) && subjectMatches(row)) add('DUP_OTHER_DRAFT',2,row.where || row.account || row.draftId,'他の下書きなし',row.draftId,'同じ用件の下書きが残っています');
@@ -123,7 +132,11 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   }
   const names = Array.isArray(input.knownNames) ? input.knownNames : Object.values(input.knownNames || {}).flat();
   const nameKey = v => String(v).replace(/[\s　様]/g,'');
-  for (const m of text.matchAll(/^\s*([^\n、。]+?)様/gm)) if (names.length && !names.some(n => nameKey(m[1]) === nameKey(n))) add('NAME_MISMATCH',3,m[0],names.join('／'),m[1],'宛名が過去の氏名と不一致');
+  const nameMatches = (salutation, known) => {
+    const actual = nameKey(salutation), expected = nameKey(known);
+    return actual === expected || (actual.length >= 1 && expected.length > actual.length && expected.startsWith(actual));
+  };
+  for (const m of text.matchAll(/^\s*([^\n、。]+?)様/gm)) if (names.length && !names.some(n => nameMatches(m[1], n))) add('NAME_MISMATCH',3,m[0],names.join('／'),m[1],'宛名が過去の氏名と不一致');
   for (const cc of addresses(input.requiredCc)) if (!addresses(input.cc).includes(cc)) add('CC_MISSING',3,'CC',cc,addresses(input.cc).join(',') || 'なし','必須CCがありません');
   for (const event of input.calendarEvents || []) {
     if (!(event.sameCase || (event.caseId && event.caseId === input.caseId) || (event.subject && normalizeSubject(event.subject) === normalizeSubject(input.subject)))) continue;

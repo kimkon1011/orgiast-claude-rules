@@ -2,6 +2,7 @@
 export const GATE_CONTRACT = {"name":"mail-send-approval-gate","remedies":[{"kind":"repo-file","ref":"tools/gate-remedies.md","section":"mail-send-approval-gate"}]};
 import { registerCard } from './lib/approval-cards.mjs';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, option, outputDecision } from './lib/approval-evidence.mjs';
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
@@ -47,7 +48,7 @@ export function sendTargets(input) {
   if (!/^(Bash|PowerShell)$/.test(input?.tool_name)) return [];
   const targets = [];
   for (const args of shellSegments(input.tool_input?.command ?? '')) {
-    if (executedScript(args, /^gmail-draft\.mjs$/i) && option(args, '--send')) targets.push({ draftId: option(args, '--send'), user: option(args, '--user') ?? 'seisaku-team@orgiast.jp' });
+    if (executedScript(args, /^gmail-draft\.mjs$/i) && option(args, '--send')) targets.push({ draftId: option(args, '--send'), user: option(args, '--user') ?? 'seisaku-team@orgiast.jp', ackConsistency: option(args, '--ack-consistency') });
     else if (executedScript(args, /^seisaku-mail\.mjs$/i) && args.includes('send')) {
       const file = option(args, '--body-file');
       targets.push({ to:option(args,'--to'),cc:option(args,'--cc'),subject:option(args,'--subject'), body: file ? fs.readFileSync(path.resolve(input.cwd ?? process.cwd(), file), 'utf8') : '' });
@@ -125,7 +126,7 @@ export function draftBody(payload) {
   walk(payload);
   return (plain.length ? plain : html).join('\n');
 }
-export async function judgeLive(input, { loadDraft, requireContext = true, consistencyCheck = assertSendConsistency, consistencyDeps = {} } = {}) {
+export async function judgeLive(input, { loadDraft, requireContext = true, consistencyCheck = assertSendConsistency, consistencyDeps = {}, appendLedger } = {}) {
   try {
     const targets = sendTargets(input);
     for (const t of targets) if (t.draftId && (!t.channel || t.channel==='gmail')) {
@@ -146,7 +147,18 @@ export async function judgeLive(input, { loadDraft, requireContext = true, consi
     // before collecting remote history so the hook cannot time out into silence.
     const approval = judge(input, { targets, requireContext });
     if (approval.decision !== 'pass') return approval;
-    for(const t of targets) await consistencyCheck({channel:t.channel || 'gmail',to:t.to,cc:t.cc,subject:t.subject,text:t.body,draftId:t.draftId,account:t.user,threadId:t.threadId},consistencyDeps);
+    for(const t of targets) {
+      try {
+        await consistencyCheck({channel:t.channel || 'gmail',to:t.to,cc:t.cc,subject:t.subject,text:t.body,draftId:t.draftId,account:t.user,threadId:t.threadId},consistencyDeps);
+      } catch (error) {
+        const blocking = (error.findings || []).filter(f=>f.severity!=='warning');
+        const ackable = t.ackConsistency && blocking.length > 0 && blocking.every(f=>f.code==='UNVERIFIED_otherPcState');
+        if (!ackable) throw error;
+        const record={t:new Date().toISOString(),draftId:t.draftId,user:t.user,reason:t.ackConsistency,findings:error.findings,source:'mail-send-approval-gate'};
+        const ledgerFile=path.join(consistencyDeps.home ?? os.homedir(),'.claude','state','mail-consistency','ack-ledger.jsonl');
+        (appendLedger ?? ((p,s)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.appendFileSync(p,s);}))(ledgerFile,JSON.stringify(record)+'\n');
+      }
+    }
     return approval;
   } catch (error) { return block(error.message); }
 }

@@ -104,11 +104,17 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   }
   const subjectMatches = row => Boolean(normalizeSubject(input.subject)) && normalizeSubject(row.subject) === normalizeSubject(input.subject);
   const inboundAfter = row => {
+    if (input.channel !== 'gmail' || !input.threadId || row.threadId !== input.threadId) return false;
+    const inThread = message => message.threadId === input.threadId && (!message.account || !input.account || message.account === input.account);
+    if (!inThread(row)) return false;
     const sentAt = atOf(row);
-    return Number.isFinite(sentAt) && (input.threadMessages || []).some(message => {
-      const self = message.side === 'self' || message.isSelf === true || message.isSender === true || message.direction === 'outbound';
-      return !self && atOf(message) > sentAt;
-    });
+    const isSelf = message => message.side === 'self' || message.isSelf === true || message.isSender === true || message.direction === 'outbound';
+    const messages = (input.threadMessages || []).filter(inThread);
+    const sentTimes = [sentAt, ...messages.filter(isSelf).map(atOf), ...(input.sentHistory || []).filter(inThread).map(atOf)];
+    if (sentTimes.some(at => !Number.isFinite(at) || at > now)) return false;
+    const lastSentAt = Math.max(...sentTimes);
+    return messages.some(message => !isSelf(message) && message.side === 'external'
+      && sameTo(message.sender, input.to) && atOf(message) > lastSentAt && atOf(message) <= now);
   };
   const dedupeKey = typeof input.dedupeKey === 'string' && input.dedupeKey.length > 0 ? input.dedupeKey : undefined;
   for (const row of input.recentSent || []) {
@@ -134,7 +140,8 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   const nameKey = v => String(v).replace(/[\s　様]/g,'');
   const nameMatches = (salutation, known) => {
     const actual = nameKey(salutation), expected = nameKey(known);
-    return actual === expected || (actual.length >= 1 && expected.length > actual.length && expected.startsWith(actual));
+    const surname = String(known).trim().match(/^([一-龠々]{1,4})[ \u3000]+[一-龠々]{1,4}(?:様)?$/u)?.[1];
+    return actual === expected || (surname !== undefined && actual === surname);
   };
   for (const m of text.matchAll(/^\s*([^\n、。]+?)様/gm)) if (names.length && !names.some(n => nameMatches(m[1], n))) add('NAME_MISMATCH',3,m[0],names.join('／'),m[1],'宛名が過去の氏名と不一致');
   for (const cc of addresses(input.requiredCc)) if (!addresses(input.cc).includes(cc)) add('CC_MISSING',3,'CC',cc,addresses(input.cc).join(',') || 'なし','必須CCがありません');

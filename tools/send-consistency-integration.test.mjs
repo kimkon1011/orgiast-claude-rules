@@ -36,6 +36,44 @@ test('Gmail --ack-consistencyでも新ゲートNGを迂回しない',async()=>{
  const result=await runCli({argv:['--send','draft','--ack-consistency','旧検査の承認','--json'],deps:{stdout:v=>output.push(v),getToken:async()=> 'mock-token',fetchImpl:async(url)=>{if(url.endsWith('/send'))sent++;return res({message:{payload:{headers:[{name:'To',value:'a@example.com'}]}}});},consistencyCheck:blocked,inspectDraft:async()=>{old++;return{ok:true};}}});
  assert.notEqual(result,0);assert.equal(sent,0);assert.equal(old,0);
 });
+test('Gmail CLI: otherPcState の理由付き承認が事前・送信直前の両検査に届く',async t=>{
+ const home=temp(t),records=[],checks=[],output=[];let posts=0;
+ const draft={message:{threadId:'fdl',payload:{mimeType:'text/plain',headers:[{name:'To',value:'customer@example.com'},{name:'Subject',value:'ご回答'}],body:{data:Buffer.from('ご質問へ回答します。').toString('base64url')}}}};
+ const result=await runCli({argv:['--send','draft','--ack-consistency','他PC収集不能を確認','--json'],deps:{
+  home,stdout:v=>output.push(v),getToken:async()=> 'mock',
+  fetchImpl:async(url,options)=>{if(options?.method==='POST'){posts++;return res({id:'sent',threadId:'fdl'});}return res(draft);},
+  consistencyDeps:{readRecentSent:async()=>[],collect:async input=>{checks.push(input);return {...input,unverified:['otherPcState']};}},
+  appendLedger:(_p,line)=>records.push(JSON.parse(line)),inspectDraft:async()=>({ok:true,findings:[]}),
+  loadLedger:()=>({domains:[],addresses:[]}),skipContextCheck:true,preSendCheck,
+  acquireDedupe:async()=>({recordSuccess(){},release(){}}),cleanup,
+ }});
+ assert.equal(result,0,output.join('\n'));assert.equal(posts,1);assert.equal(checks.length,2);
+ assert.ok(checks.every(input=>input.ackConsistency==='他PC収集不能を確認'));
+ const commonRecords=records.filter(record=>record.source==='send-consistency-check');
+ assert.equal(commonRecords.length,2);
+ assert.ok(commonRecords.every(record=>record.reason==='他PC収集不能を確認' && record.findings[0].code==='UNVERIFIED_otherPcState'));
+});
+test('otherPcState の承認は空理由・混在エラー・監査記録失敗では通らない',async t=>{
+ const home=temp(t),input={channel:'gmail',to:'customer@example.com',subject:'ご回答',text:'回答です。',draftId:'draft',now};
+ const deps={home,readRecentSent:async()=>[],collect:async i=>({...i,unverified:['otherPcState']})};
+ for(const reason of [undefined,'','   ']) await assert.rejects(assertSendConsistency({...input,ackConsistency:reason},deps),/UNVERIFIED_otherPcState/);
+ const passed=await assertSendConsistency({...input,ackConsistency:'確認済み'},deps);
+ assert.equal(passed.ok,true);assert.equal(passed.findings[0].severity,'warning');
+ for(const extra of [
+  {unverified:['otherPcState','sentHistory']},
+  {sentHistory:[{draftId:'draft'}]},
+  {otherDrafts:[{to:input.to,subject:input.subject,draftId:'another'}]},
+  {recentSent:[{to:input.to,subject:input.subject,at:now}]},
+  {text:'開催: 11/29（金）'}, {text:'期限: 11/26'},
+ ]) {
+  await assert.rejects(assertSendConsistency({...input,ackConsistency:'確認済み'},{...deps,
+   readRecentSent:async()=>extra.recentSent || [],
+   collect:async i=>({...i,unverified:['otherPcState'],...extra}),
+   appendLedger:()=>assert.fail('hard block must not be acknowledged'),
+  }));
+ }
+ await assert.rejects(assertSendConsistency({...input,ackConsistency:'確認済み'},{...deps,appendLedger:()=>{throw Error('ledger unavailable');}}),/ledger unavailable/);
+});
 test('Discord: 社内自動許可でも新検査NGは送信しない',async t=>{
  let posts=0;const options={home:temp(t),token:'mock',resolve:async()=>({id:'staff',label:'社内担当'}),noCopyKim:true,noReplyFooter:true,internalOptIn:true,assertContextApproved:async()=>{},cleanup,fetchImpl:async url=>{if(url.endsWith('/messages')){posts++;return res({id:'m1'});}return res({id:'dm1'});}};
  await assert.rejects(sendDiscordDm('staff','本文',{...options,consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(posts,0);

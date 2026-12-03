@@ -45,11 +45,11 @@ test('氏名・カレンダー・数量の不一致を検出',()=>{
  assert.match(formatConsistencyFindings(result.findings),/^送信前の整合性チェック: 送信を止めました/);
 });
 test('同一件名でも自社送信後に相手返信があれば返信下書きを再送扱いにしない',()=>{
- const result=checkSendConsistency({...base,draftId:'reply-draft',text:'石川様\nご質問へ回答します。',sentHistory:[{to:base.to,subject:'【御請求書送付】270301FDL',text:'請求書を送付します。',at:'2026-11-27T10:00:00+09:00'}],subject:'Re: 【御請求書送付】270301FDL',threadMessages:[{side:'external',at:'2026-12-01T10:00:00+09:00',text:'請求内容について質問です。'}]});
+ const result=checkSendConsistency({...base,now:'2026-12-03T12:00:00+09:00',threadId:'fdl',draftId:'reply-draft',text:'石川様\nご質問へ回答します。',sentHistory:[{to:base.to,threadId:'fdl',subject:'【御請求書送付】270301FDL',text:'請求書を送付します。',at:'2026-11-27T10:00:00+09:00'}],subject:'Re: 【御請求書送付】270301FDL',threadMessages:[{side:'external',threadId:'fdl',sender:base.to,at:'2026-12-01T10:00:00+09:00',text:'請求内容について質問です。'}]});
  assert.equal(result.findings.some(f=>f.code==='DUP_ALREADY_SENT'),false);
 });
 test('相手返信後でも同じ本文の再送と別下書き残存は従来どおり止める',()=>{
- const input={...base,draftId:'reply-draft',text:'同一本文を再送します。',sentHistory:[{to:base.to,subject:base.subject,text:'同一本文を再送します。',at:'2026-11-27T10:00:00+09:00'}],threadMessages:[{side:'external',at:'2026-11-27T11:00:00+09:00',text:'質問です。'}]};
+ const input={...base,threadId:'fdl',draftId:'reply-draft',text:'同一本文を再送します。',sentHistory:[{to:base.to,threadId:'fdl',subject:base.subject,text:'同一本文を再送します。',at:'2026-11-27T10:00:00+09:00'}],threadMessages:[{side:'external',threadId:'fdl',sender:base.to,at:'2026-11-27T11:00:00+09:00',text:'質問です。'}]};
  assert.ok(checkSendConsistency(input).findings.some(f=>f.code==='DUP_ALREADY_SENT'));
  assert.ok(checkSendConsistency({...input,otherDrafts:[{to:base.to,subject:base.subject,draftId:'other-draft'}]}).findings.some(f=>f.code==='DUP_OTHER_DRAFT'));
 });
@@ -58,6 +58,32 @@ test('相手本文の漢字姓名をknownNamesへ補完し姓だけの宛名を�
  const data=await collectSendConsistency({...base,text:'石川 様\nご質問へ回答します。'}, {home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[{side:'external',sender:'ISHIKAWA (FDL) <customer@example.com>',text:'石川 一希\nよろしくお願いいたします。',at:'2026-11-27T09:00:00+09:00'}],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}});
  assert.ok(data.knownNames.includes('石川 一希'));
  assert.equal(checkSendConsistency(data).findings.some(f=>f.code==='NAME_MISMATCH'),false);
+});
+test('返信の件名例外は同一スレッドの未回答新着だけに限定する',()=>{
+ const sent={to:base.to,subject:base.subject,threadId:'fdl',text:'以前の資料です。',at:'2026-11-27T09:00:00+09:00'};
+ const inbound={threadId:'fdl',side:'external',sender:base.to,text:'質問があります。',at:'2026-11-27T09:30:00+09:00'};
+ const input={...base,threadId:'fdl',sentHistory:[sent],threadMessages:[inbound]};
+ const duplicate=value=>checkSendConsistency(value).findings.some(f=>f.code==='DUP_ALREADY_SENT');
+ assert.equal(duplicate(input),false);
+ for(const change of [
+  {threadId:undefined},
+  {sentHistory:[{...sent,threadId:'other'}]},
+  {sentHistory:[{...sent,threadId:undefined}]},
+  {threadMessages:[{...inbound,threadId:'other'}]},
+  {threadMessages:[{...inbound,sender:'someone-else@example.com'}]},
+  {threadMessages:[{...inbound,side:undefined}]},
+  {threadMessages:[{...inbound,at:'2026-11-28T09:30:00+09:00'}]},
+  {threadMessages:[inbound,{...sent,side:'self',at:'2026-11-27T09:45:00+09:00'}]},
+  {sentHistory:[sent,{...sent,text:'回答済みです。',at:'2026-11-27T09:45:00+09:00'}]},
+  {account:'seisaku-team@orgiast.jp',sentHistory:[{...sent,account:'kim@orgiast.jp'}]},
+ ]) assert.equal(duplicate({...input,...change}),true,JSON.stringify(change));
+});
+test('氏名の省略は姓の境界だけ許し任意の前方一致は許さない',()=>{
+ for(const [known,salutation,allowed] of [
+  ['石川 一希','石川',true],['石川　一希','石川',true],['林 一郎','林',true],
+  ['石川 一希','石',false],['石川 一希','石川一',false],['石川 一希','石川二希',false],
+  ['ISHIKAWA (FDL)','I',false],['石川一希','石川一希',true],
+ ]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
 });
 test('同じ本文の類似度・ハッシュで重複、空件名は全件重複にしない',()=>{
  assert.equal(checkSendConsistency({...base,sentHistory:[{to:base.to,text:base.text,at:'2026-11-26'}]}).ok,false);

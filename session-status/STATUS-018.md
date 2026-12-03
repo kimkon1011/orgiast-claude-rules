@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-03 20:05 JST
+# session-status  PC=018  host=018  updated 2026-12-03 21:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 100
+- 案件数: 99
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -25,7 +25,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/03 20:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/03 21:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -71,7 +71,6 @@
 - 018・session-1129・停止・最終更新 11/29 07:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・X-0061（llm-ask.mjs プロンプトキャッシュ）実装レーン待ち・停止・実装レーンが全滅。codex は quota_wait（復帰 2026-11-30 08:07 JST）、deepseek / cheap-code:deepseek / cheap-code:glm / openrouter-code は codex-do 側の「直近タイムアウト冷却」でスキップ、gemini / gemini-cli は HTTP 402・期限なし（X-0061 は採否確定済みの実装のみ）・次:2026-11-30 08:10 JST 以降に `node "C:\Users\kimko\.claude\nightly-repo\tools\codex-do.mjs" --prompt-file "C:/Users/kimko/gb-reports/x0061-llm-cache/prompt.md" --cwd "D:/wt-x0061" --ki
 - 018・session-20261130-0300・停止・最終更新 11/30 03:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・STATUS・完了・作業用018 の `OrgiastSessionCapEnforce` が毎回 scan fail していた原因を直し、Windows 実機で確認し、PR #3053 が main に着地した（`9c56faf9`）。・期限なし・次:なし。次回の定時実行（毎時）で `~/.claude/logs/session-cap-enforce.log` に `scan fail` が出ないことを確認すれば完全にクローズできる。
 - 018・session-20261201・停止・最終更新 12/01 02:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・session-20261201-0300・停止・最終更新 12/01 03:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — worker HOME trust 修正（fix/worker-home-trust）・停止・実装レーンが全滅。codex-do が `status=deferred / reason=codex_cooldown` で終了（exit 75）。フォールバックも deepseek=60秒無出力で打ち切り、cheap-code:deepseek=`unrecognized_model` で180秒タイムアウト、openrouter-code=60秒無出力・期限なし（夜間作業。急ぎではない）・次:Codex 枠の復帰時刻 2026-12-01 04:12 JST（retryAt 1796065962232 / 2026-11-30T19:12:42Z）以降に、下記コマンドで同じ指示書を再委譲する。

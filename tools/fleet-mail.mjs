@@ -59,9 +59,16 @@ export function isHubSender(from, config, pcMap = {}) {
   return false;
 }
 
-export function seatSendGate({ to, kimOperated, subject = '', why = '', body = '', reason = '' }) {
+// Approved W5 file-sharing notice: match the entire original body, including its footer.
+const FILE_SHARING_NOTICE_SHA256 = '1a4ae1a1c149198cf04c4c49a938092e9568fc4447a0d0bf5b87925beef690ee';
+
+export function seatSendGate({ to, kimOperated, kind, exec, subject = '', why = '', body = '', reason = '' }) {
   const matches = /マージ|merge|push\s*権限|権限|招待|鍵|キー|token|トークン|DWD|Vercel|Supabase|kim-PC\s*(?:にしか|でしか|でないと)/i;
-  const blocked = /^kim-PC(?:$|[/:@])/i.test(String(to).trim()) && kimOperated && matches.test(`${subject}\n${why}\n${body}`);
+  const metadata = `${subject}\n${why}`;
+  const isApprovedNotice = kind === 'note' && !exec && /^kim-PC$/i.test(String(to).trim())
+    && !matches.test(metadata) && redactSecrets(metadata) === metadata
+    && createHash('sha256').update(body).digest('hex') === FILE_SHARING_NOTICE_SHA256;
+  const blocked = !isApprovedNotice && /^kim-PC(?:$|[/:@])/i.test(String(to).trim()) && kimOperated && matches.test(`${subject}\n${why}\n${body}`);
   return { allowed: !blocked || !!reason.trim(), exception: blocked && !!reason.trim() };
 }
 
@@ -1554,7 +1561,7 @@ async function runMain(argv, deps) {
   if (options['--send']) {
     const rawBody = fs.readFileSync(options['--body-file'], 'utf8');
     const exceptionReason = redactSecrets(options['--kim-pc-only-resource'] || '').trim();
-    const gate = to => seatSendGate({ to, kimOperated: isKimOperated(home), why: options['--why'], body: rawBody, reason: exceptionReason });
+    const gate = to => seatSendGate({ to, kimOperated: isKimOperated(home), kind: options['--kind'], exec: options['--exec'], why: options['--why'], body: rawBody, reason: exceptionReason });
     const denied = to => {
       if (gate(to).allowed) return false;
       err('fleet-mail: 権限・鍵・マージはこの席で解決してください。node tools/access-doctor.mjs --fix');

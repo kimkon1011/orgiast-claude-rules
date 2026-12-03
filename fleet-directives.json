@@ -149,6 +149,16 @@
       "createdBy": "kimko",
       "createdAt": "2026-12-02T23:22:06.885Z",
       "expiresAt": "2026-12-03T23:22:06.885Z"
+    },
+    {
+      "id": "prompt-20261203-002652-0046",
+      "kind": "prompt",
+      "targets": "014DELL",
+      "why": "014 Codex probe_inconclusive(12/2 21:14 UTC)の原因確定と修復を014自身で行う",
+      "body": "【014DELL の Claude Code へ：Codex レーン停止（probe_inconclusive）の原因確定と修復】\n依頼元: 000（毎時無人セッション）／2026-12-03。金さん不在の前提で自走し、金さんへの質問で止まらないこと。\n\n背景: 014 から 2026-12-02 21:14 UTC に「codex が probe_inconclusive（原因未確定）、glm・groq は quota_wait、grok は billing」と通知があった。error 欄に ONBOARDING の規則文の断片が混入している。000 では過去に同型の誤判定があり、原因は「点検の作業フォルダが古い配布リポ（main より大きく遅れたブランチ）」と「点検指示文の復唱を別レーン名として拾う」ことだった（main で修正済み）。014 の状態ファイル STATUS-014.md も 11/27 から更新が止まっている。\n\nやること（すべて 014 上で実行。削除・課金変更・社外送信はしない）:\n1. `git -C %USERPROFILE%\\.claude\\nightly-repo status -sb` と `git -C %USERPROFILE%\\.claude\\nightly-repo log -1 --format=%cI` で、nightly-repo が main の最新か確かめる。遅れていれば `git -C ... pull --ff-only`（衝突するなら止めて記録）。\n2. `node %USERPROFILE%\\.claude\\nightly-repo\\tools\\lane-doctor.mjs --probe` を nightly-repo を cwd にして実行し、codex の判定と error 全文を記録する。\n3. `node %USERPROFILE%\\.claude\\nightly-repo\\tools\\codex-auth-status.mjs` で Codex のログイン状態を記録する。\n4. 原因を次のどれかに分類する: (a) 誤判定（実呼び出しは成功）(b) usage_limit／cooldown（リセット時刻を書く）(c) ログイン切れ (d) その他。(a) は配布リポを main に揃えた後に再 probe して probe_ok を確認。(b) はリセット時刻以降に再 probe する予約を入れる。(c) は人にしかできない一点として kim-inbox に ask を積む（手順は完全な形で）。\n5. STATUS-014.md（fleet の状態ファイル）が 11/27 から止まっている原因（ビーコン用タスクの停止など）も確かめ、直せるなら直す。\n6. 結果を `%USERPROFILE%\\gb-reports\\codex-014-probe\\REPORT.md` に書き（分類・根拠のコマンド出力抜粋・直したこと・残り）、fleet-mail で 000 へ返信する。\n\n完了条件: lane-doctor --probe で codex が probe_ok になった出力、または停止理由と再開時刻の記録。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-03T00:26:52.569Z",
+      "expiresAt": "2026-12-05T00:26:52.569Z"
     }
   ]
 }

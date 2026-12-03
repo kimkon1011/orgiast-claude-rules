@@ -2949,51 +2949,10 @@ test('A: provider-limit-history で until が未来の glm は候補から外れ
   assert.equal(resolveFallbackBackends(home, { executableAvailable: () => true }).some((b) => b.provider === 'deepseek' || b.provider === 'glm'), false);
 });
 
-test('B: 当日の unattended Codex が8件あれば9件目は unattended_budget で deferred(75)、interactive は通る', (t) => {
-  const home = tmpHome(t, 'codex-budget-gate');
-  const lines = Array.from({ length: 8 }, () => unattendedRow());
-  // 数えない行: 一昨日 / interactive / deferred / 他 provider
-  lines.push(unattendedRow({ t: new Date(Date.now() - 2 * 86400000).toISOString() }));
-  lines.push(unattendedRow({ origin: 'interactive' }));
-  lines.push(unattendedRow({ status: 'deferred' }));
-  lines.push(unattendedRow({ provider: 'fallback' }));
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${lines.join('\n')}\n`);
-  const ninth = run(['--force-native', '--cwd', home, '--origin', 'unattended', '実装して'], { home });
-  assert.equal(ninth.status, 75, ninth.stderr);
-  const payload = lastJson(ninth.stdout);
-  assert.equal(payload.reason, 'unattended_budget');
-  assert.ok(payload.retryAt > Date.now());
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, '.claude', 'executor-budget.json'), 'utf8')), { codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } });
-  const interactive = run(['--force-native', '--cwd', home, '--model', 'sol', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
-  assert.equal(interactive.status, 0, interactive.stderr);
-});
-
-test('B: 無人枠到達でも代替バックエンドがあれば deferred にせずフォールバックへ回る', (t) => {
-  const home = tmpHome(t, 'codex-budget-fallback');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 8 }, () => unattendedRow()).join('\n')}\n`);
-  // モックは1件だけ。Codex を起動せず代替バックエンドに渡すことを確認する。
-  const mock = JSON.stringify([{ status: 0, output: 'Qwen Code CLI has successfully completed.', stderr: '' }]);
-  const args = ['--force-native', '--cwd', home, '--kind', 'implement', '--origin', 'unattended'];
-  const env = { CODEX_DO_MOCK_RESULTS: mock, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' };
-  const result = run([...args, '指示内容'], { home, env });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek \(理由: Codex 無人枠の日次上限に到達\)/);
-  assert.match(result.stderr, /unattended_budget.*無人枠 8\/8 件.*代替バックエンドへ回します/);
-  assert.doesNotMatch(result.stdout, /"status":"deferred"/);
-  const rows = readLedger(home);
-  assert.equal(rows.length, 9);
-  assert.equal(rows.some((row) => row.status === 'deferred'), false);
-  assert.equal(rows.at(-1).provider, 'fallback');
-  // --no-fallback の明示があれば従来どおり保留(75)。
-  const strict = run([...args, '--no-fallback', '指示内容'], { home, env });
-  assert.equal(strict.status, 75, strict.stderr);
-  assert.equal(lastJson(strict.stdout).status, 'deferred');
-  assert.equal(lastJson(strict.stdout).reason, 'unattended_budget');
-});
-
-test('B: 8件に満たなければ unattended でも通り、台帳に origin=unattended が残る', (t) => {
+test('B: 旧設定と旧日次上限を超える履歴があっても実行し、依頼元を記録する', (t) => {
   const home = tmpHome(t, 'codex-budget-under');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 7 }, () => unattendedRow()).join('\n')}\n`);
+  fs.writeFileSync(path.join(home, '.claude', 'executor-budget.json'), JSON.stringify({ codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } }));
+  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 9 }, () => unattendedRow()).join('\n')}\n`);
   const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--origin', 'unattended', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
   assert.equal(result.status, 0, result.stderr);
   const row = readLedger(home).at(-1);
@@ -3001,21 +2960,13 @@ test('B: 8件に満たなければ unattended でも通り、台帳に origin=un
   assert.equal(row.provider, 'codex');
 });
 
-test('B: 既存の executor-budget.json は尊重される(上限2なら3件目で保留)', (t) => {
-  const home = tmpHome(t, 'codex-budget-custom');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-budget.json'), JSON.stringify({ codex: { unattendedPerDay: 2 }, glm: { unattendedPerDay: 20 } }));
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${[1, 2].map(() => unattendedRow()).join('\n')}\n`);
-  assert.equal(run(['--force-native', '--cwd', home, '--origin', 'unattended', '実装して'], { home }).status, 75);
-});
-
-test('B: --budget で残り割当を表示し、Codex は起動しない', (t) => {
+test('B: --budget で日次件数上限なしを表示し、Codex は起動しない', (t) => {
   const home = tmpHome(t, 'codex-budget-show');
   fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${[1, 2, 3].map(() => unattendedRow()).join('\n')}\n`);
   const result = run(['--budget'], { home });
   assert.equal(result.status, 0, result.stderr);
   const summary = JSON.parse(result.stdout.split('\n')[0]);
-  assert.deepEqual(summary.codex, { limit: 8, used: 3, remaining: 5 });
-  assert.equal(summary.glm.limit, 20);
+  assert.deepEqual(summary, { dailyLimit: null });
 });
 
 test('B: 不正な --origin / --kind は終了コード2', () => {

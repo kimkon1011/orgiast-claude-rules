@@ -126,7 +126,7 @@ function issueCreationError(error, repo, gh) {
   return `Issue化失敗: 反映先 ${repo} を実行アカウント${login ? ` ${login}` : ''} が参照できない（招待待ち）`;
 }
 
-export async function sweep({registryFile=path.join(here,'feedback-zero-registry.json'),home=process.env.ORGIAST_HOME || os.homedir(),config=loadConfig(home),dryRun=false,fetchImpl=fetch,gh=runGh,ensureIssue=ensureFeedbackIssue,gate=decideCodexGate,execute=runCodex,notify=notifyKim,done=doneNotify,now=Date.now(),maxJobs=8}={}) {
+export async function sweep({registryFile=path.join(here,'feedback-zero-registry.json'),home=process.env.ORGIAST_HOME || os.homedir(),config=loadConfig(home),dryRun=false,fetchImpl=fetch,gh=runGh,ensureIssue=ensureFeedbackIssue,gate=decideCodexGate,execute=runCodex,notify=notifyKim,done=doneNotify,now=Date.now()}={}) {
   const registry=readJson(registryFile,null);
   if(!registry || !Array.isArray(registry.apps) || new Set(registry.apps.map(e=>e.appName)).size!==registry.apps.length)throw new Error('registry 不正または重複');
   const stateDir=path.join(home,'.claude'), stateFile=path.join(stateDir,'feedback-zero-state.json'), lock=path.join(stateDir,'feedback-zero-sweep.lock');
@@ -199,17 +199,17 @@ export async function sweep({registryFile=path.join(here,'feedback-zero-registry
           job ||= {item,issue,status:'queued',createdAt:new Date(now).toISOString()};
           state.jobs[key]=job;persist();
           if(['awaiting-review','running'].includes(job.status))continue;
-          if(job.retryAt>now){row.deferred++;continue;}
+          if(job.retryAt>now && !['unattended_budget','sweep_daily_limit'].includes(job.reason)){row.deferred++;continue;}
           const dir=appDirectory(resolveRef(entry.refs.appDir,env));
           if(!dir || !fs.existsSync(dir)){job.status='deferred';job.reason='作業ディレクトリ参照キー未設定';job.retryAt=nextLocalMidnight(now);row.deferred++;persist();continue;}
           const decision=gate({home,origin:'unattended',now});
-          if(decision.deferred || launched>=maxJobs) {
-            job.status='deferred';job.reason=decision.reason || 'sweep_daily_limit';job.retryAt=decision.retryAt || nextLocalMidnight(now);row.deferred++;persist();continue;
+          if(decision.deferred) {
+            job.status='deferred';job.reason=decision.reason;job.retryAt=decision.retryAt;row.deferred++;persist();continue;
           }
           job.status='running';persist();launched++;
           const result=await execute(job,dir,stateDir);
           const deferred=parseDeferred(result.status,result.stdout);
-          if(deferred){job.status='deferred';job.reason=deferred.reason;job.retryAt=Math.max(deferred.retryAt,nextLocalMidnight(now));row.deferred++;}
+          if(deferred){job.status='deferred';job.reason=deferred.reason;job.retryAt=deferred.retryAt;row.deferred++;}
           else if(result.status===0 && !result.error){job.status='awaiting-review';delete job.retryAt;}
           else {job.status='deferred';job.reason='実装・検証失敗';job.retryAt=nextLocalMidnight(now);row.deferred++;}
           persist();row.queued++;

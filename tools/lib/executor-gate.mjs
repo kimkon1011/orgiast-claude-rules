@@ -1,12 +1,11 @@
 // 実行レーン(Codex / GLM)の「保留」判定。I/O は引数のファイルパスだけで、時刻も注入できる。
-// 上限に当たった・無人枠を使い切った場合に、失敗ではなく deferred(終了コード 75)として返すための部品。
+// 利用上限に当たった場合に、失敗ではなく deferred(終了コード 75)として返すための部品。
 import fs from 'node:fs';
 import path from 'node:path';
 import { providerResetUntil } from '../codex-cooldown.mjs';
 
 export const EX_TEMPFAIL = 75;
 export const DAY_MS = 24 * 60 * 60 * 1000;
-export const DEFAULT_BUDGET = { codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } };
 
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 
@@ -66,17 +65,6 @@ export function providerLimitedUntil(historyFile, provider, now = Date.now()) {
   return latest > now ? latest : 0;
 }
 
-// 無ければ既定で作る。あれば尊重(足りないキーだけ既定で補う)。
-export function loadBudget(file) {
-  const existing = readJson(file, null);
-  if (!existing || typeof existing !== 'object') {
-    try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(DEFAULT_BUDGET, null, 2)}\n`, 'utf8'); } catch {}
-    return structuredClone(DEFAULT_BUDGET);
-  }
-  const pick = (name) => ({ ...DEFAULT_BUDGET[name], ...(existing[name] && typeof existing[name] === 'object' ? existing[name] : {}) });
-  return { ...existing, codex: pick('codex'), glm: pick('glm') };
-}
-
 export function localDateKey(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -104,37 +92,19 @@ export function nextLocalMidnight(now = Date.now()) {
 }
 
 // Codex を起動してよいか。deferred なら { deferred:true, reason, retryAt }。
-export function decideCodexGate({ home, origin = 'interactive', now = Date.now() }) {
+export function decideCodexGate({ home, now = Date.now() }) {
   const cooldownUntil = readCodexCooldownUntil(claudeFile(home, 'codex-cooldown.json'), now);
   const recheckFile = claudeFile(home, 'codex-cooldown-recheck.json');
   const lastRecheck = Number(readJson(recheckFile, null)?.at);
   const recheck = cooldownUntil - now > CODEX_GATE_MAX_COOLDOWN_MS
     && (!Number.isFinite(lastRecheck) || now - lastRecheck >= CODEX_RECHECK_INTERVAL_MS);
   if (cooldownUntil && !recheck) return { deferred: true, reason: 'codex_cooldown', retryAt: cooldownUntil };
-  if (origin === 'unattended') {
-    const budget = loadBudget(claudeFile(home, 'executor-budget.json'));
-    const limit = Number(budget.codex.unattendedPerDay);
-    const used = countUnattendedToday(claudeFile(home, 'executor-usage.jsonl'), 'codex', now);
-    if (Number.isFinite(limit) && used >= limit) return { deferred: true, reason: 'unattended_budget', retryAt: nextLocalMidnight(now), used, limit };
-  }
   if (recheck) {
-    // 無人予算で止まった呼び出しは、生存確認を消費しない。
     fs.mkdirSync(path.dirname(recheckFile), { recursive: true });
     fs.writeFileSync(recheckFile, `${JSON.stringify({ at: now })}\n`, 'utf8');
     return { deferred: false, recheck: true };
   }
   return { deferred: false };
-}
-
-export function budgetSummary({ home, now = Date.now() }) {
-  const budget = loadBudget(claudeFile(home, 'executor-budget.json'));
-  const ledger = claudeFile(home, 'executor-usage.jsonl');
-  const row = (name) => {
-    const limit = Number(budget[name].unattendedPerDay);
-    const used = countUnattendedToday(ledger, name, now);
-    return { limit, used, remaining: Math.max(0, limit - used) };
-  };
-  return { date: localDateKey(now), codex: row('codex'), glm: row('glm') };
 }
 
 export function deferredPayload(gate, extra = {}) {

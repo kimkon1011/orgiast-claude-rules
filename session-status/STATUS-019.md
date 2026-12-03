@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-03 13:10 JST
+# session-status  PC=019  host=019  updated 2026-12-03 14:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 67
+- 案件数: 68
 
 - 019・better-place-recurring-1203-019-check・停止・最終更新 12/03 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・better-place-recurring-1203-019-finish・停止・最終更新 12/03 13:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -11,7 +11,7 @@
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
 - 019・cc-pace-1127・停止・最終更新 12/03 11:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・chat-drafts・停止・最終更新 12/03 13:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・chat-drafts・停止・最終更新 12/03 14:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
@@ -35,6 +35,7 @@
 - 019・iwata-hoken-list-1202・停止・最終更新 12/02 18:47、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS iwata-list-0012・金さん待ち・新しいお客様用シート（保険会社の学会出展リスト）の作成・15行投入・書式設定・値の読み戻しは完了。共有設定「リンクを知っている全員が閲覧可」だけが 019 から設定できない。memoryserve の GWS プロキシが Drive permissions API を設計上 403 で拒否し、Drive コネクタの share_file は組織承認が必要で拒・期限なし（岩田さんへのリスト送付は 12/2 中の約束だったため、公開共有が済み次第ただちに送る）・次:公開共有を誰かが設定したら、未ログインで開けることを確かめ、BODY.txt の本文で岩田さんへ LINE を送る（送信前に pre-send-reply-check を通す）。金さんに決めてほしいこと: 公開共有を (a) Claude の組織設定で Drive コネクタの share_file を承認する (b) ブラウザの共有ダイアログで直接変更する 
 - 019・japanese-only-rule-1203・停止・最終更新 12/03 09:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・jp-rule-canon-1142-stage2・完了・最終更新 12/03 13:46、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 019・jp-rule-follow-1002・完了・最終更新 12/03 10:20、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 019・lane-repair・停止・最終更新 11/26 02:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・完了・MEMORY.md を 175行 → 139行へ圧縮し、完了条件3点（140行未満・トピックファイル削除0件・参照先の実在 MISSING 0件）を実測で確認した・期限なし・次:next-actions.md の推奨1位「夜間ジョブ異常調査の次施策選定」の裏取り（引き継ぎ: C:\Users\user\pending-instructions\NEXT-SESSION-HANDOFF-20261202b.md）

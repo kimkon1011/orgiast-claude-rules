@@ -224,7 +224,8 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     claimStandingAttempt(home, date, queueID, clock());
   }
   const dispatchedAt = Date.now();
-  const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || referenceAt};
+  const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || referenceAt,
+    ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {})};
   const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
   writePreSendPass({ chatID, text, home });
   // 4. 送信
@@ -335,7 +336,8 @@ export async function main(args = process.argv.slice(2), deps = {}) {
 
   try {
     const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
-    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir') }, deps);
+    const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
+    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges }, deps);
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

@@ -79,7 +79,7 @@ export function normalizeHistory(messages, { chatID, chatTitle } = {}) {
     isSender: m.isSender ?? m.side === 'self', text: m.text ?? '', attachments: m.attachments ?? [] }));
 }
 
-export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24 }) {
+export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24, targetChatID }) {
   const findings = [], sentences = splitInstructions(draft);
   const end = new Date(now).getTime(), start = end - windowHours * 3600000;
   const others = normalizeHistory(messages).filter(m => !m.isSender && (!m.at || (Date.parse(m.at) >= start && Date.parse(m.at) <= end))).sort((a,b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
@@ -92,7 +92,9 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
   for (const m of others) {
     const content = norm(readable(m));
     // 「ここ」は画像を参照するキャプションであり、場所を読み取った説明ではない。
-    if (m.attachments.some(a => !norm(a.description) && (!norm(m.text) || /ここ.*(?:入れて|置いて)/.test(m.text)))) {
+    // 2026-12-03 金さん判断: 未読画像で止めるのは送り先チャット自身のものだけ。別チャットの未読画像では止めない。
+    const inTarget = !targetChatID || String(m.chatID) === String(targetChatID);
+    if (inTarget && m.attachments.some(a => !norm(a.description) && (!norm(m.text) || /ここ.*(?:入れて|置いて)/.test(m.text)))) {
       add('UNREAD_IMAGE', '', m, `未読の画像あり: ${m.chatTitle} ${m.at} ${m.senderName}。画像を開いて説明を付けてから再チェック`);
     }
     for (const sentence of sentences) {
@@ -172,7 +174,7 @@ export async function collectBeeperContext({ chatID, now = Date.now(), windowHou
 }
 
 export async function checkBeeperReply({ draft, ...options }) {
-  return checkPreSendReply({ draft, now: options.now, messages: await collectBeeperContext(options) });
+  return checkPreSendReply({ draft, now: options.now, targetChatID: options.chatID, messages: await collectBeeperContext(options) });
 }
 export function assertReplyCheck(result) {
   if (!result?.ok) throw Object.assign(new Error(`送信前照合で停止: ${JSON.stringify(result?.findings || [])}`), { code: 'PRE_SEND_REPLY_BLOCKED', exitCode: 4, findings: result?.findings });

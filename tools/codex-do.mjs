@@ -20,7 +20,7 @@ import { classifyTaskKind, CODEX_KINDS, TASK_KINDS } from './lib/task-kind.mjs';
 import { isCursorLongTimeoutKind, shouldPreferCursorAgent } from './lib/cursor-default-lane.mjs';
 import { isCursorUsageHalted } from './lib/cursor-usage-pace.mjs';
 import { syncWslCodexAuth } from './lib/codex-wsl-auth-sync.mjs';
-import { EX_TEMPFAIL, budgetSummary, claudeFile, decideCodexGate, deferredPayload, isUsageLimitText, parseUsageLimitUntil, providerLimitedUntil, writeCodexCooldownFile } from './lib/executor-gate.mjs';
+import { EX_TEMPFAIL, claudeFile, decideCodexGate, deferredPayload, isUsageLimitText, parseUsageLimitUntil, providerLimitedUntil, writeCodexCooldownFile } from './lib/executor-gate.mjs';
 import { applyCandidateHealth, coolingBackendNames, deprioritizeRecentFailures, deprioritizeUnreliableBackends, fallbackBackendFailureDomain, readFallbackBackendHistory, recordFallbackBackendOutcome, skipCoolingBackends } from './fallback-backend-health.mjs';
 export { fallbackBackendFailureDomain };
 import { readGeminiBudgetStatus } from './gemini-budget-guard.mjs';
@@ -1663,7 +1663,7 @@ const usage = `使い方: node tools/codex-do.mjs "<指示>" [--cwd <path>] [--p
   --effort <level>     low|medium|high|xhigh|max
   --timeout <秒>       タイムアウト秒（既定: 1800）
   --dry-run            実行せずプロンプト等を表示
-  --budget             残り割当だけ表示して終了
+  --budget             日次件数の割当終了を表示
   --review             レビューモード
   --no-fallback        フォールバック抑止
   --allow-fallback     フォールバック許可
@@ -1755,11 +1755,9 @@ if ((modelIndex >= 0 && (!model || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(model))
   process.exit(2);
 }
 
-// 残り割当の表示(Codex も GLM も起動しない)。
+// 旧 --budget 呼び出しでもジョブを起動しない。
 if (showBudget) {
-  const summary = budgetSummary({ home: process.env.ORGIAST_HOME || os.homedir() });
-  console.log(JSON.stringify(summary));
-  console.log(`[codex-do] 無人ジョブの残り割当 ${summary.date}: codex ${summary.codex.remaining}/${summary.codex.limit} (使用 ${summary.codex.used}) / glm ${summary.glm.remaining}/${summary.glm.limit} (使用 ${summary.glm.used})`);
+  console.log(JSON.stringify({ dailyLimit: null }));
   process.exit(0);
 }
 
@@ -1904,9 +1902,9 @@ if (useCodex && !forceNative && !process.env.NODE_TEST_CONTEXT && process.env.CO
 }
 let cooldownRecheck = false;
 if (useCodex) {
-  const gate = decideCodexGate({ home, origin });
+  const gate = decideCodexGate({ home });
   cooldownRecheck = gate.recheck === true;
-  // 全ての deferred 理由（codex_cooldown / usage_limit / unattended_budget 等）で、
+  // 全ての deferred 理由（codex_cooldown / usage_limit 等）で、
   // --no-fallback が無ければ既定で代替バックエンドへ回す。終了コード75は代替が全滅した時だけ。
   if (gate.deferred && !noFallback && resolveFallbackBackends(home, { taskKind, cwd }).length > 0) {
     if (mentionsProtectedFile(instruction)) stopProtectedCheapLane();
@@ -1914,11 +1912,7 @@ if (useCodex) {
     skipCodexReason = gate.reason;
     launchUnavailable = true;
     const retryAt = new Date(gate.retryAt).toLocaleString();
-    if (skipCodexReason === 'unattended_budget') {
-      console.error(`[codex-do] unattended_budget（無人枠 ${gate.used}/${gate.limit} 件、${retryAt} 以降に回復）のため codex を起動せず代替バックエンドへ回します`);
-    } else {
-      console.error(`[codex-do] ${skipCodexReason}（${retryAt} まで）のため codex を起動せず代替バックエンドへ回します`);
-    }
+    console.error(`[codex-do] ${skipCodexReason}（${retryAt} まで）のため codex を起動せず代替バックエンドへ回します`);
   } else if (gate.deferred) {
     recordDeferred(gate);
     console.error(`[codex-do] 保留: ${gate.reason}（${new Date(gate.retryAt).toLocaleString()} 以降に再試行）`);
@@ -2607,8 +2601,7 @@ if (shrinkRestored.length) {
   result.status = 1;
   noFallback = true;
 }
-const fallbackReason = skipCodexReason === 'unattended_budget' ? 'Codex 無人枠の日次上限に到達'
-  : cooldownSkipCodex ? 'Codex usage limit クールダウン中'
+const fallbackReason = cooldownSkipCodex ? 'Codex usage limit クールダウン中'
   : authFailed ? 'Codex 未ログイン(認証失敗)'
   : launchUnavailable ? 'WSL 経路が無く codex を起動できない'
   : quotaCheck.matched ? 'Codex usage limit を検出' : 'Astra 昇格後も失敗';

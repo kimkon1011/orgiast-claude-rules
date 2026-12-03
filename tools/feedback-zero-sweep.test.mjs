@@ -173,16 +173,17 @@ test('取得できない intake は 0 扱いにせず「未取得」として通
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('予算ゲートが deferred なら実装せず翌日へ繰り越す', async () => {
+test('利用上限ゲートが deferred なら実測の再開時刻を残す', async () => {
   const { home, opts, calls } = setup(pending);
   try {
-    const result = await sweep({ ...opts, gate: () => ({ deferred: true, reason: 'daily_limit' }) });
+    const retryAt = Date.now() + 60_000;
+    const result = await sweep({ ...opts, gate: () => ({ deferred: true, reason: 'codex_cooldown', retryAt }) });
     assert.equal(calls.exec, 0);
     assert.equal(result.rows[0].deferred, 1);
     const state = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'feedback-zero-state.json'), 'utf8'));
     const job = Object.values(state.jobs)[0];
     assert.equal(job.status, 'deferred');
-    assert.ok(job.retryAt > Date.now());
+    assert.equal(job.retryAt, retryAt);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 

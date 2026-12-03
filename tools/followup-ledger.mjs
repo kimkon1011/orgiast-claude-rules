@@ -5,6 +5,7 @@
  * ローカル退避: ~/.claude/followup-ledger/ledger.json（FOLLOWUP_LEDGER_HOME で差し替え可）
  */
 import fs from 'node:fs';
+import { drainBlockedSends } from './lib/blocked-send-followup.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1894,6 +1895,19 @@ async function cmdCheck(flags, ctxBase = {}) {
   const now = resolveNow(ctxBase.now);
   const alerts = [];
   const quietDue = [];
+  // Import durable hook failures without sending or changing any approval state.
+  if (!flags['dry-run']) {
+    try {
+      await drainBlockedSends({ items: store.items,
+        persist: row => persistRow({ ...loaded, storeMode, config, store }, row),
+        confirmed: async id => {
+          if (!loaded.sheets || loaded.sheetError) return false;
+          const values = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+          return values.map(valuesToRow).some(r => r.id === id && r.dueAt && r.nextCheckAt);
+        },
+      });
+    } catch { alerts.push('送信拒否の追跡キュー同期失敗・次回再試行'); }
+  }
   if (loaded.sheetError || store.pendingSync) {
     alerts.push(`シート未同期（${store.syncError || loaded.sheetError || '理由不明'}）`);
   }

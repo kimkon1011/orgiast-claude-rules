@@ -40,46 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "prompt-20261202-072126-2747",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜学会アプリの情報収集通知「主催者不一致で反映skip」の意味を説明する\n- 元PC: 018\n- セッションID: b42667e9-186f-4845-a4fc-cbdfe7a35b0b\n- cwd: d:\\CLAUDE.md配布\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 主催者不一致エラーの解説を行い、保留されている判定結果の反映処理を進めます。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n■ 日本循環器学会関東甲信越地方会 [openrouter:perplexity/sonar-pro] — 反映skip(学会同一性不一致) エラー: 主催者不一致: 対象「有限会社ビジョンブリッジ」 / 取得「日本循環器学会関東甲信越支部」; row=h2:824 情報収集の通知 これはどういう意味？\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 4, 10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "kimko",
-      "createdAt": "2026-12-02T07:21:26.070Z",
-      "expiresAt": "2026-12-03T07:21:26.070Z"
-    },
-    {
-      "id": "prompt-20261202-092407-5056",
-      "kind": "prompt",
-      "targets": "カフェ用015",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜【11/30/12:00まで・納期11/30】あなたは000（受信振り分け担当PC）のClaude Codeです。途中の実装を\n- 元PC: 000KimPC\n- セッションID: bd41b2ce-322d-44fe-9d66-ef79e174601f\n- cwd: C:\\Users\\uers\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" add . && git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" commit -m \"Apply changes for privatePatterns and kimOnlyRules\" && git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" push && node \"C:\\Users\\uers\\.claude\\nightly-repo\\tools\\comms-hub-sync.test.mjs\" && if test passes then create PR via git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" push origin HEAD:refs/heads/auto-update && open PR; else record failure and wait-human\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは000（受信振り分け担当PC）のClaude Codeです。途中の実装を自分で最後まで完成させ、質問しない。金さんに作業ディレクトリの切替やガード許可を求めない。 [CLAUDE-IMPL-OK] 実装・テスト・コミット・PR・マージ後の読み戻しは自分で行う。codex-do へ委譲しない。 # シェルの制約（これが先の停止原因） 作業ツリー C:\\Users\\uers\\.claude\\wt-private-patterns-1130 をカレントディレクトリにしてはいけない。STALE-WORKTREE ガードでシェルが全拒否される。 - カレントは最初から最後まで次のいずれか: C:\\Users\\uers\\gb-reports\\private-patterns-remove-1130-cont または C:\\Users\\uers\\.claude\\nightly-repo - 作業ツリーの操作は、cd せずに絶対パスと git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" で行う - テストも作業ツリーに cd せず、絶対パスで node を呼ぶ - STALE-WORKTREE で拒否されたら、cwd を nightly-repo に戻して同じ作業をやり直し、停止しない # 作業フォルダと報告 C:\\Users\\uers\\gb-reports\\private-patterns-remove-1130-cont\\ 完了後、同フォルダに REPORT.md と DONE.txt（完了時刻 JST）。定時待ちに入る前に INTERIM.md。 先の経過: C:\\Users\\uers\\gb-reports\\private-patterns-remove-1130-impl\\INTERIM.md # 金さんの指示（2026-11-30 01:44 JST）「私的とみなす16語は全てなくして、私的も対応してよ」 1. privatePatterns を空に。私的判定の purge 削除・非公開化を止める。共有ハブ（kim@＋seisaku-team@ / cr@ / nishi@）へ個人的内容が出るなら出さず、金さん向け見回り（案件情報ハブ_kim専用、kim@のみ）にだけ入れる。 2. private で落ちた7件の processed 印だけ外し、次の定時 :15 で取り込み直す。確認する。 3. PR→テスト→マージ→ハブを使う全PC反映を読み戻しで確認。変えた行を CHANGES.md に残す。 4. 共通ルールに「見回りで私的語による除外はしない（2026-11-30 金さん）」を追記。 5. 定時実行後に、7件の成否と、ほかの新規取り込み件数を確認。 禁止：送信・返信・既読。削除は7件の processed 印の解除のみ。本番 --live の手動実行で定時の代わりをしない。 # 既にある未コミット成果（作業ツリー。レビューし、未完成なら直してからマージ） - config/comms-hub.json: privatePatterns=[]、旧16語は kimOnlyPatterns - tools/comms-hub-sync.mjs: 私的除外を削除、isKimOnly、processPage は kim 専用だけ appendKimOnly、旧墓石を再取り込み時に外す、init で「案件情報ハブ_kim専用」（kim@ 以外の権限を外す）、purge は exclude…\n\n## 最後の assistant 発言（末尾2000字）\nFailed to authenticate: OAuth session expired and could not be refreshed\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "uers",
-      "createdAt": "2026-12-02T09:24:07.884Z",
-      "expiresAt": "2026-12-03T09:24:07.884Z"
-    },
-    {
-      "id": "prompt-20261202-102135-9779",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜現在の作業ディレクトリで WRITE_OK.txt を作成し、内容を WRITE\n- 元PC: 008XPS8300\n- セッションID: 5102770c-9641-4827-bc62-8d1649140fef\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Create WRITE_OK.txt with content \"WRITE_OK\" in the current directory, read it back, write the verification result into REPORT.md, and output the result to stdout\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリで WRITE_OK.txt を作成し、内容を WRITE_OK にしてください。その後ファイルを読み返し、内容を確認した結果を REPORT.md に記録し、標準出力にも報告してください。その他の変更は加えないでください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-02T10:21:35.347Z",
-      "expiresAt": "2026-12-03T10:21:35.347Z"
-    },
-    {
-      "id": "prompt-20261202-112111-3761",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜現在の作業ディレクトリ C:\\Users\\user\\gb-offload\\lan\n- 元PC: 008XPS8300\n- セッションID: 8590602d-2935-4402-a74e-ce32152a7757\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 作業ディレクトリ C:\\Users\\user\\gb-offload\\lane-doctor-work に WRITE_OK.txt を内容 WRITE_OK で作成し、読み返して確認します。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリ C:\\Users\\user\\gb-offload\\lane-doctor-work に WRITE_OK.txt を内容 WRITE_OK で作成し、そのファイルを読み返して確認してください。他のファイルは変更しないでください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-02T11:21:11.578Z",
-      "expiresAt": "2026-12-03T11:21:11.578Z"
-    },
-    {
       "id": "prompt-20261202-122808-5236",
       "kind": "prompt",
       "targets": "作業用004民泊用",
@@ -180,6 +140,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-03T06:15:37.193Z",
       "expiresAt": "2026-12-04T06:15:37.193Z"
+    },
+    {
+      "id": "prompt-20261203-122118-9457",
+      "kind": "prompt",
+      "targets": "kim-PC",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 999｜Reply with OK only\n- 元PC: 999genba\n- セッションID: f4a357ca-265f-4dae-bb9a-f439906e5b40\n- cwd: C:\\Users\\user\\gb-reports\\jp-rule-follow-1002\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 「OK」と返信する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nReply with OK only\n\n## 最後の assistant 発言（末尾2000字）\nOK\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-03T12:21:18.705Z",
+      "expiresAt": "2026-12-04T12:21:18.705Z"
     }
   ]
 }

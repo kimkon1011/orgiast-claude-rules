@@ -1,0 +1,44 @@
+{
+  "seedKeyword": "展示会ブース 制作",
+  "measuredAt": "2026-12-04",
+  "source": "manual-serp-test-fixture",
+  "differentiation": "施工条件と納期を実績写真ごとに明示する",
+  "selectedIntent": "比較",
+  "winningFormat": "サービスページ",
+  "targetPage": "展示会ブース制作サービス",
+  "slug": "exhibition-booth-production",
+  "metaTitle": "展示会ブース制作｜施工条件・納期を実績写真で紹介",
+  "metaDescription": "展示会ブース制作の施工条件、納期、実績写真を案件ごとに確認できます。",
+  "serp": [
+    {
+      "rank": 1,
+      "url": "https://example.com/competitor-a",
+      "title": "展示会ブース制作の費用と流れ",
+      "headings": ["費用", "制作の流れ"],
+      "wordCount": 2400,
+      "intent": "比較"
+    },
+    {
+      "rank": 2,
+      "url": "https://example.com/competitor-b",
+      "title": "ブース制作会社の選び方",
+      "headings": ["費用", "制作会社の選び方"],
+      "wordCount": 3000,
+      "intent": "比較"
+    }
+  ],
+  "gsc": [
+    {
+      "query": "展示会ブース 制作",
+      "page": "/service"
+    }
+  ],
+  "internalEvidence": [
+    {
+      "id": "fixture-case-1",
+      "type": "photo-and-schedule",
+      "verified": true
+    }
+  ],
+  "gapsToVerify": ["施工条件と写真の対応", "実例ベースの納期"]
+}

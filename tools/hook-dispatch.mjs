@@ -38,12 +38,14 @@ export function mergeResults(event, results, { home, sessionId } = {}) {
     };
     if ((result.timedOut && !(result.name === 'kim-inbox.mjs' && result.contextComplete)) || result.skipped || ![0, 2].includes(result.status)) continue;
     const out = parseOutput(result.stdout), specific = out?.hookSpecificOutput;
+    const blockReason = () => [specific?.permissionDecisionReason, out?.reason, result.stderr]
+      .map(value => String(value ?? '').trim()).find(Boolean) || 'Hook blocked the operation';
     if (result.status === 2) {
-      reasons.push(String(specific?.permissionDecisionReason || out?.reason || result.stderr || 'Hook blocked the operation').trim());
+      reasons.push(blockReason());
       if (specific?.additionalContext) addContext(specific.additionalContext);
       legacyBlock = true;
     } else {
-      if (specific?.permissionDecision === 'deny' || out?.decision === 'block') reasons.push(specific?.permissionDecisionReason || out.reason || 'Hook blocked the operation');
+      if (specific?.permissionDecision === 'deny' || out?.decision === 'block') reasons.push(blockReason());
       if (specific?.additionalContext) addContext(specific.additionalContext);
       if (typeof specific?.sessionTitle === 'string' && specific.sessionTitle.trim() && ['SessionStart', 'UserPromptSubmit'].includes(event)) sessionTitle = specific.sessionTitle;
       if (!out && result.stdout?.trim() && ['SessionStart', 'UserPromptSubmit', 'PostToolUse'].includes(event)) addContext(result.stdout.trim());

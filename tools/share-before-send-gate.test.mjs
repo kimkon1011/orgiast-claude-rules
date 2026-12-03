@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { checkAnyoneOnDrive, judge, HOOK_MATCHER, checkExternalLinks, assertExternalLinks, externalBodyFileMain } from './share-before-send-gate.mjs';
 import { assertCuramaLinks } from './curama-share-gate-adapter.mjs';
+import { runHook } from './gate-hook-runner.mjs';
+import { dispatch } from './hook-dispatch.mjs';
 const url = 'https://docs.google.com/document/d/file123/edit';
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'share-gate-'));
@@ -236,8 +238,8 @@ test('external Google native documents and PDF pass all three checks', async () 
     assert.equal((await checkExternalLinks(pdfUrl, externalMocks({ mime }))).decision, 'pass');
   }
 });
-test('external Office and shortcut MIME types block', async () => {
-  for (const mime of ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/msword', 'application/vnd.google-apps.shortcut', undefined]) {
+test('external Office, video, folder and shortcut MIME types block', async () => {
+  for (const mime of ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/msword', 'video/mp4', 'application/vnd.google-apps.folder', 'application/vnd.google-apps.shortcut', undefined]) {
     const deps = externalMocks({ mime: mime ?? 'unknown' });
     deps.fetchImpl = async () => { assert.fail('must block before anonymous fetch'); };
     assert.equal((await checkExternalLinks(pdfUrl, deps)).decision, 'block');
@@ -349,4 +351,34 @@ test('hook denial for an external non-Google file keeps its reason on stdout and
   assert.equal(denial.permissionDecision, 'deny');
   assert.ok(denial.permissionDecisionReason);
   assert.match(denial.permissionDecisionReason, /https:\/\/drive\.google\.com\/file\/d\/video123\/view/);
+  // Exercise the registered policy wrapper before dispatcher aggregation: with
+  // exit 2 the wrapper used to replace the JSON reason with the empty stderr.
+  const wrapped = await runHook(path.resolve('tools/share-before-send-gate.mjs'), JSON.stringify(input), {
+    executeImpl: () => result,
+    policyOptions: { home: opts.dir, manifest: { gates: { 'share-before-send-gate': { rollout: 'deny', legacy: true } } }, notify: async () => ({ delivered: 'mock' }) },
+  });
+  const merged = await dispatch('PreToolUse', JSON.stringify(input), {
+    home: opts.dir, overloaded: false,
+    manifest: { events: { PreToolUse: [{ name: 'share-before-send-gate.mjs', matcher: HOOK_MATCHER, critical: true }] } },
+    execute: () => wrapped,
+  });
+  assert.equal(merged.status, 0);
+  assert.deepEqual(merged.payload.hookSpecificOutput, denial);
+});
+
+test('external mp4 and folder body files preserve MIME reasons for both shells', async t => {
+  const opts = fixture(t); const file = path.join(opts.dir, 'external body.txt');
+  for (const [link, mime] of [
+    ['https://drive.google.com/file/d/video123/view', 'video/mp4'],
+    ['https://drive.google.com/drive/folders/folder123', 'application/vnd.google-apps.folder'],
+  ]) {
+    fs.writeFileSync(file, link);
+    for (const tool_name of ['Bash', 'PowerShell']) {
+      const result = await judge({ tool_name, tool_input: { command: `node tools/gmail-draft.mjs --to maono@example.com --body-file "${file}"` } },
+        { ...opts, checkExternal: text => checkExternalLinks(text, externalMocks({ mime })) });
+      assert.equal(result.decision, 'block');
+      assert.equal(result.reason, `${link}: Google形式またはPDFが必要です（${mime}）`);
+      assert.equal(result.checks[0].ok, false);
+    }
+  }
 });

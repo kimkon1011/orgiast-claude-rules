@@ -316,6 +316,8 @@ export async function main() {
     if (!raw.trim()) return;
     const result = await judge(JSON.parse(raw), { checkAnyone: checkAnyoneOnDrive });
     if (result.decision === 'block') {
+      // Hook denials use stdout JSON with exit 0. Exit 2 makes the policy runner
+      // read stderr instead, discarding this reason. The standalone CLI keeps 2.
       console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: result.reason } }));
     }
   } catch (error) { console.error(`[SHARE-BEFORE-SEND] 判定をスキップ: ${String(error.message).replace(/[\r\n]+/g, ' ')}`); }

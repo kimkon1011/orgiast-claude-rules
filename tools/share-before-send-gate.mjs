@@ -20,7 +20,7 @@ export function driveUrls(text) {
   return [...new Set(String(text).match(/https?:\/\/(?:docs|drive)\.google\.com(?=[/\s]|$)[^\s<>"'\\)\]。」、]+/gi) ?? [])];
 }
 
-const EXTERNAL_MIMES = new Set(['application/pdf', ...['document', 'spreadsheet', 'presentation', 'drawing', 'form'].map(type => `application/vnd.google-apps.${type}`)]);
+const EXTERNAL_MIMES = new Set(['application/pdf', 'application/vnd.google-apps.folder', ...['document', 'spreadsheet', 'presentation', 'drawing', 'form'].map(type => `application/vnd.google-apps.${type}`)]);
 const loginUrl = url => /(?:^|\.)accounts\.google\.com$/i.test(url.hostname) || /\/ServiceLogin(?:[/?]|$)/i.test(url.pathname);
 const googleDownloadUrl = url => url.protocol === 'https:' && !url.username && !url.password && !url.port &&
   /(?:^|\.)(?:google\.com|googleusercontent\.com)$/.test(url.hostname);
@@ -54,7 +54,7 @@ export async function checkExternalLinks(text, dependencies = {}) {
       const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`;
       const meta = await json(`${base}?fields=mimeType,owners(emailAddress)&supportsAllDrives=true`, token);
       check.mimeType = meta.mimeType;
-      if (!EXTERNAL_MIMES.has(meta.mimeType)) throw Error(`Google形式またはPDFが必要です（${meta.mimeType ?? 'MIME不明'}）`);
+      if (!EXTERNAL_MIMES.has(meta.mimeType) && !meta.mimeType?.startsWith('video/')) throw Error(`Google形式・PDF・動画・フォルダのいずれかが必要です（${meta.mimeType ?? 'MIME不明'}）`);
       // A native file can still have a URL requesting an Office download.
       if (/(?:\.|\/export\/)(?:pptx?|xlsx?|docx?)(?:$|[/?#])/i.test(current.pathname) ||
           [...current.searchParams].some(([key, value]) => /^(?:format|exportFormat|mimeType)$/i.test(key) && /^(?:pptx?|xlsx?|docx?)$|officedocument|msword|ms-excel|ms-powerpoint/i.test(value))) throw Error('Office形式の書き出しURLは送れません');

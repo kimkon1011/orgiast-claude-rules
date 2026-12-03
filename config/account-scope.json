@@ -5,5 +5,5 @@
       "allowedCategories": ["event-sales", "event-production"]
     }
   },
-  "nonEventFallbackOrder": ["000", "011", "018", "004", "019", "999"]
+  "nonEventFallbackOrder": ["000", "019", "999"]
 }

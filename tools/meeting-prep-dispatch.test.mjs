@@ -114,7 +114,7 @@ test('seisaku主催/参加のイベント案件を014へ、未解決時008へ振
   assert.equal(routeCase(event(), c, config, map).requested, '作業用008');
 });
 
-test('非event・案件なし打合せは000、000未解決なら設定順で011へ', () => {
+test('非event・案件なし打合せは000、000未解決なら設定順で019へ', () => {
   const pcs = { ...map, 'kim-PC': { hostname: '000KIMPC' }, 'cr-PC': { remoteName: '作業用011' } };
   for (const [meeting, linkedCase] of [
     [event(), { ...c, name: '経理改善' }],
@@ -128,9 +128,9 @@ test('非event・案件なし打合せは000、000未解決なら設定順で011
     assert.equal(routed.category, 'other');
   }
   const next = routeCase(event(), null, config, { ...map,
-    'kimko-PC': { remoteName: '作業用004民泊用', aliases: ['作業用011(=DESKTOP-PPD5V8I)'] }, 'cr-PC': pcs['cr-PC'] });
-  assert.equal(next.requested, '011');
-  assert.equal(next.pc.label, 'cr-PC');
+    'kimko-PC': { remoteName: '作業用004民泊用', aliases: ['作業用011(=DESKTOP-PPD5V8I)'] }, 'nishi-PC': { remoteName: '作業用019' } });
+  assert.equal(next.requested, '019');
+  assert.equal(next.pc.label, 'nishi-PC');
   assert.equal(routeCase(event(), null, config, map).requested, '000');
 });
 

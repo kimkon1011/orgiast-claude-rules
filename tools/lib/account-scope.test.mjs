@@ -26,7 +26,7 @@ test('filter preserves candidate order and event routes', () => {
   const pcs = ['014', '011', '008', '000', '999'];
   assert.deepEqual(filterPcsFor('other', pcs), ['011', '000', '999']);
   assert.deepEqual(filterPcsFor('event-sales', pcs), pcs);
-  assert.deepEqual(nonEventFallbackPcs(), ['000', '011', '018', '004', '019', '999']);
+  assert.deepEqual(nonEventFallbackPcs(), ['000', '019', '999']);
 });
 
 test('missing or unreadable configuration falls back to unrestricted behavior', () => {

@@ -182,6 +182,7 @@ test('expiresAt 切れでも refresh を1回試し、429は refresh せず理由
   assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'HTTP 429' }, { home: 'x', now: 10, readExpiresAt: () => 5 }), true);
   assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'HTTP 429' }, { home: 'x', now: 10, readExpiresAt: () => 20 }), false);
   assert.equal(formatUsageUnknownSkipReason({ reason: 'HTTP 429' }), 'usage-unknown-or-blocked: HTTP 429');
+  assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'accessToken 未設定' }, { home: 'x', now: 10, readExpiresAt: () => 20 }), true, 'accessToken 未設定は expiresAt にかかわらず refresh が必要');
   const home = homeFor(t), file = path.join(home, 'source.jsonl');
   fs.writeFileSync(file, 'source'); fs.utimesSync(file, new Date(0), new Date(0));
   let refreshed = 0;

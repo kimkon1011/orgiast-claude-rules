@@ -259,7 +259,14 @@ export async function collectSendConsistency(input, deps = {}) {
     }
     data.requiredCc.push(...data.threadMessages.flatMap(m=>addresses(m.cc)).filter(a=>!ACCOUNTS.includes(a)));
   } catch { missing('requiredCc'); }
-  data.knownNames=input.knownNames ?? data.threadMessages.filter(m=>m.side!=='self' && addresses(m.sender).some(a=>addresses(input.to).includes(a))).map(m=>String(m.sender).split('<')[0].replace(/"/g,'').trim()).filter(n=>n&&!n.includes('@'));
+  data.knownNames=input.knownNames ?? [...new Set(data.threadMessages
+    .filter(m=>m.side!=='self' && addresses(m.sender).some(a=>addresses(input.to).includes(a)))
+    .flatMap(m=>{
+      const display=String(m.sender).split('<')[0].replace(/"/g,'').trim();
+      const bodyNames=[...String(m.text ?? m.body ?? '').matchAll(/(?:^|[\s、。〒])([一-龠々]{1,4})[ 　]+([一-龠々]{1,4})(?=$|[\s、。様])/gmu)].map(match=>`${match[1]} ${match[2]}`);
+      return [display,...bodyNames];
+    })
+    .filter(n=>n&&!n.includes('@')))];
   const marker=readContextMarker(input.text,home);
   // send-context-check に宣言された意図的な変更は、過去の自社送信との「矛盾」扱いにしない（2026-12-03 金さん判断）。
   data.intendedChanges=input.intendedChanges ?? (marker?.channel===input.channel && String(marker.target)===String(input.threadId || input.to) ? marker.intendedChanges : undefined);

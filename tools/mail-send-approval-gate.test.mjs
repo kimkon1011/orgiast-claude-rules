@@ -155,6 +155,21 @@ test('real draft readback is used, not a shell-supplied substitute body', async 
   assert.equal((await judgeLive(input,{loadDraft:async () => 'changed'})).decision,'block');
   assert.equal((await judgeLive(input,{loadDraft:async () => { throw Error('403'); }})).decision,'block');
 });
+test('--ack-consistency は otherPcState取得不能だけを記録付きで許容する', async () => {
+  const input={tool_name:'Bash',tool_input:{command:'node tools/gmail-draft.mjs --send draft123 --ack-consistency "全PC収集不能を確認"'},transcript:evidence('approved')};
+  const writes=[];
+  const result=await realJudgeLive(input,{requireContext:false,loadDraft:async()=>({body:'approved',to:'customer@example.com',subject:'件名',threadId:'thread1'}),consistencyCheck:async()=>{throw Object.assign(Error('blocked'),{findings:[{code:'UNVERIFIED_otherPcState'}]});},appendLedger:(file,line)=>writes.push({file,line})});
+  assert.equal(result.decision,'pass');
+  assert.equal(writes.length,1);
+  assert.equal(JSON.parse(writes[0].line).reason,'全PC収集不能を確認');
+});
+test('--ack-consistency があっても重複・日付系は止める', async () => {
+  const input={tool_name:'Bash',tool_input:{command:'node tools/gmail-draft.mjs --send draft123 --ack-consistency acknowledged'},transcript:evidence('approved')};
+  for(const code of ['DUP_SENT_BY_USER','DUP_OTHER_DRAFT','DATE_WEEKDAY_MISMATCH','DATE_PAST']) {
+    const result=await realJudgeLive(input,{requireContext:false,loadDraft:async()=>({body:'approved',to:'customer@example.com',subject:'件名'}),consistencyCheck:async()=>{throw Object.assign(Error(code),{findings:[{code}]});}});
+    assert.equal(result.decision,'block',code);
+  }
+});
 test('notifications do not exempt another send in the same shell', async () => {
   const result = await judgeLive({tool_name:'Bash',tool_input:{command:'node tools/kim-inbox.mjs --add; node tools/gmail-draft.mjs --send draft1'},transcript:[]},{loadDraft:async () => 'body'});
   assert.equal(result.decision,'block');

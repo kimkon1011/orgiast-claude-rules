@@ -152,7 +152,7 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
 }
 export async function collectSendConsistency(input, deps = {}) {
   const home = homeOf(deps), now = input.now ?? new Date().toISOString();
-  const data = { ...input, now, sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])] };
+  const data = { ...input, now, degraded:[...(input.degraded || [])], sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])] };
   const missing = key => data.unverified.push(key);
   let refreshThread=deps.refreshThread;
   if(!addresses(input.to).length) missing('to');
@@ -178,11 +178,18 @@ export async function collectSendConsistency(input, deps = {}) {
     if (taskOutput === undefined) {
       const run = deps.execFile ?? execFileSync;
       try { taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000}); }
-      catch { taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000}); }
+      catch (error) {
+        // 時間切れは再試行しても同じ（2026-12-03: このPCは schtasks /query /v が150秒超）。再試行せず警告に落とす。
+        if (error?.code === 'ETIMEDOUT' || /ETIMEDOUT|timed out/i.test(String(error?.message))) throw Object.assign(error, { schtasksTimeout: true });
+        taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000});
+      }
     }
     const csv = decodeTaskOutput(taskOutput);
     const scheduled=scanScheduled(input,{home,taskCsv:csv,...deps});data.scheduledSends.push(...scheduled.rows);data.unverified.push(...scheduled.failures);
-  } catch { missing('scheduledSends'); }
+  } catch (error) {
+    // 予約送信タスクの一覧が時間切れのときだけ警告。reply-queue・followup台帳・送信済み履歴の重複照合は残る。
+    if (error?.schtasksTimeout) data.degraded.push('scheduledSends'); else missing('scheduledSends');
+  }
   try {
     const store = deps.followupStore ?? jsonFile(path.join(home,'.claude','followup-ledger','ledger.json'),{rows:[]});
     const localRows=store.items || store.rows || [];
@@ -254,6 +261,8 @@ export async function collectSendConsistency(input, deps = {}) {
   } catch { missing('requiredCc'); }
   data.knownNames=input.knownNames ?? data.threadMessages.filter(m=>m.side!=='self' && addresses(m.sender).some(a=>addresses(input.to).includes(a))).map(m=>String(m.sender).split('<')[0].replace(/"/g,'').trim()).filter(n=>n&&!n.includes('@'));
   const marker=readContextMarker(input.text,home);
+  // send-context-check に宣言された意図的な変更は、過去の自社送信との「矛盾」扱いにしない（2026-12-03 金さん判断）。
+  data.intendedChanges=input.intendedChanges ?? (marker?.channel===input.channel && String(marker.target)===String(input.threadId || input.to) ? marker.intendedChanges : undefined);
   data.draftReadAt=input.draftReadAt ?? (marker?.channel===input.channel && String(marker.target)===String(input.threadId || input.to) ? marker.checkedAt : undefined);
   if(!data.unsupported.includes('draftReadAt') && (!Number.isFinite(Date.parse(data.draftReadAt)) || Date.parse(data.draftReadAt)>new Date(now).getTime())) missing('draftReadAt');
   if (CHANNEL_ITEM_SUPPORT[input.channel]?.otherDrafts === 'unsupported') data.unsupported.push('otherDrafts');

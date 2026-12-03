@@ -161,3 +161,12 @@ test('followup Beeper: blockは送信・マーカー・整合性確認なし、p
   assert.equal((await createBeeperAdapter(deps).send({chatId:'target'},'本文')).ok,true);
   assert.deepEqual(order,['reply','consistency','marker','send','cleanup']);
 });
+
+test('未読画像は送り先チャット自身のものだけで止め、別チャットの未読画像では止めない（2026-12-03 金さん判断）', () => {
+  const img = (chatID, id) => ({ id, chatID, chatTitle: chatID, at: '2026-12-03T00:30:00.000Z', senderName: '佐藤', isSender: false, text: '', attachments: [{ type: 'img' }] });
+  const base = { draft: '12/11のネクステージ様の件、よろしくお願いします。', now: Date.parse('2026-12-03T01:00:00.000Z') };
+  assert.equal(checkPreSendReply({ ...base, targetChatID: 'target', messages: [img('other', 'a')] }).ok, true);
+  const own = checkPreSendReply({ ...base, targetChatID: 'target', messages: [img('target', 'b')] });
+  assert.equal(own.ok, false);
+  assert.equal(own.findings[0].code, 'UNREAD_IMAGE');
+});

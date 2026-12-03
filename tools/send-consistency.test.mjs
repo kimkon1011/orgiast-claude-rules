@@ -319,3 +319,16 @@ test('dedupeKey同一: 同キーならDUP_ALREADY_SENTが出る', () => {
     'dedupeKeyが同じならDUP_ALREADY_SENTが出るべき');
   assert.equal(result.ok, false);
 });
+
+test('宣言済みの意図的変更なら過去の自社送信との矛盾で止めない。宣言が無ければ従来どおり止める（2026-12-03 金さん判断）',()=>{
+ const input={...base,channel:'beeper',text:'ネクステージ様の件、12/11は11:15ごろから参加します',threadMessages:[{side:'self',text:'ネクステージ様の12/11は10:00〜12:00です'}]};
+ assert.ok(checkSendConsistency(input).findings.some(f=>f.code==='CONTRADICTS_PAST'));
+ assert.equal(checkSendConsistency({...input,intendedChanges:['金さんの参加時刻が11:15ごろに確定']}).findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+});
+test('予約送信タスク一覧が時間切れなら警告に落とし、他の重複照合（同趣旨の送信済み）は止めたまま',()=>{
+ const warn=checkSendConsistency({...base,degraded:['scheduledSends']});
+ assert.equal(warn.ok,true);
+ assert.ok(warn.findings.some(f=>f.code==='DEGRADED_scheduledSends'&&f.severity==='warning'));
+ const dup=checkSendConsistency({...base,degraded:['scheduledSends'],sentHistory:[{draftId:'d1',at:'2026-11-27T11:55:00+09:00'}]});
+ assert.equal(dup.ok,false);
+});

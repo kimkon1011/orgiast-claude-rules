@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { checkAnyoneOnDrive, judge, HOOK_MATCHER, checkExternalLinks, assertExternalLinks, externalBodyFileMain } from './share-before-send-gate.mjs';
+import { checkAnyoneOnDrive, checkLiveLinks, judge, HOOK_MATCHER, checkExternalLinks, assertExternalLinks, externalBodyFileMain, main, sharedUrls } from './share-before-send-gate.mjs';
+import { recordEvidence, main as evidenceMain } from './share-evidence.mjs';
 import { assertCuramaLinks } from './curama-share-gate-adapter.mjs';
 import { runHook } from './gate-hook-runner.mjs';
 import { dispatch } from './hook-dispatch.mjs';
@@ -75,14 +76,15 @@ test('all requested tools match and self-only Gmail passes', async t => {
   assert.equal((await judge(input, opts)).decision, 'pass');
   input.tool_input.cc = 'other@example.com'; assert.equal((await judge(input, opts)).decision, 'block');
 });
-test('CLI malformed input and missing body file fail open; malformed or missing ledger still denies', t => {
+test('CLI malformed input retains legacy handling; unreadable body and missing ACL deny', t => {
   const opts = fixture(t);
   const run = (input, home = opts.dir) => spawnSync(process.execPath, ['--import', pathToFileURL(opts.offlinePath).href, 'tools/share-before-send-gate.mjs'], { input, encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: home } });
-  for (const raw of ['{broken', JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'node tools/discord-dm.mjs user --body-file /does-not-exist' } })]) {
+  for (const raw of ['{broken']) {
     const result = run(raw); assert.equal(result.status, 0); assert.equal(result.stdout, ''); assert.equal(result.stderr.trim().split('\n').length, 1);
   }
   fs.writeFileSync(opts.ledgerPath, 'bad json');
   const deny = r => JSON.parse(r.stdout).hookSpecificOutput.permissionDecision;
+  assert.equal(deny(run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'node tools/discord-dm.mjs user --body-file /does-not-exist' } }))), 'deny');
   assert.equal(deny(run(JSON.stringify(message()))), 'deny');
   assert.equal(deny(run(JSON.stringify(message()), path.join(opts.dir, 'no-ledger'))), 'deny');
 });
@@ -219,6 +221,7 @@ test('one deadline covers token and subsequent requests and blocks on timeout', 
 const pdfUrl = 'https://drive.google.com/file/d/pdf123/view';
 function externalMocks({ mime = 'application/pdf', permissions = [{ type: 'anyone', role: 'reader', allowFileDiscovery: false }], anonymous, apiStatus = 200 } = {}) {
   return {
+    evidence: [],
     getToken: async () => 'private-api-token',
     apiFetch: async (url, options) => {
       assert.equal(options.headers.Authorization, 'Bearer private-api-token');
@@ -407,4 +410,249 @@ test('external mp4 and folder body files pass for both shells', async t => {
       assert.equal(result.checks[0].ok, true);
     }
   }
+});
+
+test('live ACL requires every explicit Google recipient and ignores expired grants', async () => {
+  const recipients = ['first@orgiast.jp', 'second@orgiast.jp'];
+  const first = { type: 'user', emailAddress: recipients[0], role: 'reader' };
+  const second = { type: 'user', emailAddress: recipients[1].toUpperCase(), role: 'commenter' };
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions: [first, second] }))).decision, 'pass');
+  for (const permissions of [[first], [first, { ...second, expirationTime: '2000-01-01T00:00:00Z' }], [first, { ...second, deleted: true }]]) {
+    assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
+  }
+});
+test('live ACL prefers files.get permissions and applies domain grants only to that domain', async () => {
+  const calls = [];
+  const deps = externalMocks();
+  deps.apiFetch = async url => {
+    calls.push(url);
+    assert.equal(url.includes('/permissions?'), false);
+    return Response.json({
+      mimeType: 'application/pdf',
+      owners: [{ emailAddress: 'seisaku-team@orgiast.jp' }],
+      permissions: [{ type: 'domain', domain: 'ORGIAST.JP', role: 'reader' }],
+    });
+  };
+  assert.equal((await checkLiveLinks(pdfUrl, ['member@orgiast.jp'], deps)).decision, 'pass');
+  assert.equal((await checkLiveLinks(pdfUrl, ['outside@example.com'], deps)).decision, 'block');
+  assert.equal(calls.length, 2);
+});
+test('live ACL falls back to permissions list only when files.get omits permissions', async () => {
+  const calls = [];
+  const deps = externalMocks();
+  deps.apiFetch = async url => {
+    calls.push(url);
+    return Response.json(url.includes('/permissions?')
+      ? { permissions: [userPermission('a@example.com')] }
+      : { mimeType: 'application/pdf', owners: [{ emailAddress: 'seisaku-team@orgiast.jp' }] });
+  };
+  assert.equal((await checkLiveLinks(pdfUrl, ['a@example.com'], deps)).decision, 'pass');
+  assert.equal(calls.some(url => url.includes('/permissions?')), true);
+});
+
+test('live hook uses current ACL for internal recipients, even with a stale share record', async t => {
+  const opts = fixture(t);
+  fs.writeFileSync(opts.ledgerPath, JSON.stringify({ ts: new Date().toISOString(), fileId: 'file123', emails: ['anyone-with-link'] }));
+  const checkLive = (text, recipients) => checkLiveLinks(text, recipients, externalMocks({ permissions: [
+    { type: 'user', emailAddress: 'first@orgiast.jp', role: 'reader' },
+  ] }));
+  const input = { tool_name: 'mcp__claude_ai_Gmail__send_message', tool_input: { to: 'first@orgiast.jp', body: url } };
+  assert.equal((await judge(input, { ...opts, checkLive })).decision, 'pass');
+  input.tool_input.cc = 'second@orgiast.jp';
+  assert.equal((await judge(input, { ...opts, checkLive })).decision, 'block');
+  assert.equal((await judge(message(), { ...opts, checkLive })).decision, 'block');
+});
+
+const day = 86400000;
+const knownNow = Date.parse('2026-12-03T00:00:00Z');
+const evidenceRow = (recipient, age = 0, key = 'pdf123') => ({ ts: new Date(knownNow - age * day).toISOString(), key, recipient, role: 'reader', source: 'manual' });
+function liveDependencies(overrides = {}) {
+  return { ...externalMocks({ permissions: [] }), now: knownNow, chatRecipients: {}, ...overrides };
+}
+const userPermission = emailAddress => ({ type: 'user', role: 'reader', emailAddress });
+test('all email audiences use the same live ACL, including external and kim-only', async () => {
+  for (const to of ['member@orgiast.jp', 'client@example.com', 'kim@orgiast.jp']) {
+    for (const action of ['send_message', 'create_draft', 'reply', 'forward', 'update_draft']) {
+      const input = { tool_name: `mcp__claude_ai_Gmail__${action}`, tool_input: { to, body: pdfUrl } };
+      const deps = liveDependencies(externalMocks({ permissions: [userPermission(to)] }));
+      assert.equal((await judge(input, { ...deps, checkLive: checkLiveLinks })).decision, 'pass');
+      input.tool_input.cc = 'missing@example.com';
+      const result = await judge(input, { ...deps, checkLive: checkLiveLinks });
+      assert.equal(result.decision, 'block');
+      assert.match(result.reason, /開けない宛先: missing@example.com/);
+      assert.match(result.reason, /share-evidence\.mjs grant --id pdf123 --to missing@example.com --role reader/);
+      delete input.tool_input.cc;
+      input.tool_input.bcc = 'hidden@example.com';
+      assert.equal((await judge(input, { ...deps, checkLive: checkLiveLinks })).decision, 'block');
+    }
+  }
+});
+test('thread-inferred recipients are unknown; supplied reply/forward/update recipients are checked', async () => {
+  for (const action of ['reply', 'forward', 'update_draft']) {
+    const input = { tool_name: `mcp__claude_ai_Gmail__${action}`, tool_input: { thread_id: 'thread', body: pdfUrl } };
+    assert.equal((await judge(input, { ...liveDependencies(), checkLive: checkLiveLinks })).decision, 'block');
+  }
+});
+test('Iwata regression: unrelated legacy share record never proves an internal recipient', async t => {
+  const opts = fixture(t);
+  const id = '1F7a2QkntN4EeCppjghkZTqKw8EJd3NmDsUGiYWJlimM';
+  fs.writeFileSync(opts.ledgerPath, JSON.stringify({ ts: new Date().toISOString(), fileId: id, emails: ['other@orgiast.jp'] }));
+  const input = { tool_name: 'mcp__claude_ai_Gmail__send_message', tool_input: { to: 'iwata@orgiast.jp', body: `https://docs.google.com/spreadsheets/d/${id}/edit` } };
+  const result = await judge(input, { ...opts, ...liveDependencies(externalMocks({ mime: 'application/vnd.google-apps.spreadsheet', permissions: [userPermission('other@orgiast.jp')] })), checkLive: checkLiveLinks });
+  assert.equal(result.decision, 'block');
+  assert.match(result.reason, /iwata@orgiast.jp/);
+  assert.match(result.reason, /share-evidence\.mjs grant/);
+});
+test('API 500, timeout and missing authentication require evidence for every recipient within seven days', async () => {
+  const recipients = ['a@example.com', 'b@example.com'];
+  for (const failure of [
+    { apiFetch: async () => new Response('', { status: 500 }) },
+    { apiFetch: async url => url.includes('/permissions?') ? new Response('', { status: 403 }) : Response.json({ mimeType: 'application/pdf' }) },
+    { getToken: async () => null },
+    { getToken: async () => new Promise(() => {}), timeoutMs: 10 },
+    { apiFetch: async () => new Promise(() => {}), timeoutMs: 10 },
+  ]) {
+    const deps = liveDependencies(failure);
+    const blocked = await checkLiveLinks(pdfUrl, recipients, deps);
+    assert.equal(blocked.decision, 'block'); assert.match(blocked.reason, /確認できない＝止める/);
+    for (const age of [0, 7]) assert.equal((await checkLiveLinks(pdfUrl, recipients, { ...deps, evidence: recipients.map(x => evidenceRow(x, age)) })).decision, 'pass');
+    assert.equal((await checkLiveLinks(pdfUrl, recipients, { ...deps, evidence: recipients.map(x => evidenceRow(x, 8)) })).decision, 'block');
+    assert.equal((await checkLiveLinks(pdfUrl, recipients, { ...deps, evidence: [evidenceRow(recipients[0])] })).decision, 'block');
+  }
+});
+test('exhausted deadline cannot turn invalid Office URLs into an evidence pass', async () => {
+  const deps = liveDependencies({ getToken: async () => new Promise(() => {}), timeoutMs: 10, evidence: [evidenceRow('a@example.com')] });
+  const result = await checkLiveLinks(`${pdfUrl}\n${pdfUrl}?format=xlsx`, ['a@example.com'], deps);
+  assert.equal(result.decision, 'block');
+  assert.equal(result.checks[0].ok, true);
+  assert.equal(result.checks[1].ok, false);
+});
+test('live ACL rejection wins over fresh email, chat and anyone evidence', async () => {
+  for (const recipient of ['a@example.com', 'chat:beeper:test', 'anyone']) {
+    const deps = liveDependencies({ chat: 'beeper:test', evidence: [evidenceRow(recipient)] });
+    assert.equal((await checkLiveLinks(pdfUrl, ['a@example.com'], deps)).decision, 'block');
+  }
+  for (const invalid of [{ deleted: true }, { view: 'published' }, { expirationTime: '2020-01-01' }, { expirationTime: 'bad' }]) {
+    const deps = liveDependencies(externalMocks({ permissions: [{ ...userPermission('a@example.com'), ...invalid }] }));
+    assert.equal((await checkLiveLinks(pdfUrl, ['a@example.com'], deps)).decision, 'block');
+  }
+  const empty = liveDependencies({ evidence: [evidenceRow('a@example.com')], apiFetch: async url => Response.json(url.includes('/permissions?') ? {} : { mimeType: 'application/pdf' }) });
+  assert.equal((await checkLiveLinks(pdfUrl, ['a@example.com'], empty)).decision, 'block');
+});
+test('Beeper resolves a saved mapping and permits chat evidence only when live ACL is unavailable', async t => {
+  const opts = fixture(t), home = opts.dir;
+  const input = { tool_name: 'mcp__beeper__send_message', tool_input: { chatID: 'CaseID', text: pdfUrl } };
+  const deps = { ...externalMocks({ permissions: [userPermission('a@example.com')] }), home };
+  const unknown = await judge(input, { ...deps, checkLive: checkLiveLinks });
+  assert.equal(unknown.decision, 'block');
+  assert.match(unknown.reason, /相手のメールアドレスの指定が必要/);
+  assert.match(unknown.reason, /link-chat --chat "beeper:CaseID"/);
+  await evidenceMain(['link-chat', '--chat', 'beeper:CaseID', '--to', 'a@example.com'], { home });
+  assert.equal((await judge(input, { ...deps, checkLive: checkLiveLinks })).decision, 'pass');
+  recordEvidence({ id: pdfUrl, to: 'chat:beeper:CaseID' }, { home });
+  delete deps.evidence;
+  deps.getToken = async () => null;
+  assert.equal((await judge(input, { ...deps, checkLive: checkLiveLinks })).decision, 'pass');
+  input.tool_input.chatID = 'OtherID';
+  assert.equal((await judge(input, { ...deps, checkLive: checkLiveLinks })).decision, 'block');
+});
+test('public reader passes with unknown Beeper recipients; Forms stay excluded from individual ACL proof', async () => {
+  const input = { tool_name: 'mcp__beeper__send_message', tool_input: { chatID: 'unknown', text: pdfUrl } };
+  assert.equal((await judge(input, { ...liveDependencies(externalMocks()), checkLive: checkLiveLinks })).decision, 'pass');
+  // Live checks retain the pre-existing block for unverified response/short Forms URLs.
+  assert.equal((await checkLiveLinks('https://docs.google.com/forms/d/e/public/viewform https://forms.gle/test', [], { getToken: () => assert.fail('no file ID to query') })).decision, 'block');
+  const deps = liveDependencies(externalMocks({ mime: 'application/vnd.google-apps.form', permissions: [userPermission('a@example.com')] }));
+  assert.equal((await checkLiveLinks(url, ['a@example.com'], deps)).decision, 'block');
+});
+test('Dropbox, OneDrive, SharePoint and Box require scoped evidence, never an API request', async () => {
+  const links = [
+    'https://www.dropbox.com/s/abc/file.pdf', 'https://www.dropbox.com/scl/fi/abc/file.pdf?rlkey=test',
+    'https://www.dropbox.com/sh/abc', 'https://dl.dropboxusercontent.com/s/abc/file.pdf', 'https://db.tt/abc',
+    'https://1drv.ms/x/s/abc', 'https://onedrive.live.com/?id=abc', 'https://example.sharepoint.com/:x:/s/abc',
+    'https://app.box.com/s/abc', 'https://example.box.com/s/abc',
+  ];
+  const noNetwork = { getToken: () => assert.fail('no auth'), fetchImpl: () => assert.fail('no fetch'), apiFetch: () => assert.fail('no API') };
+  for (const link of links) {
+    assert.equal(sharedUrls(link).length, 1);
+    assert.equal((await checkLiveLinks(link, ['a@example.com', 'b@example.com'], { ...noNetwork, evidence: [] })).decision, 'block');
+    for (const age of [0, 30]) {
+      const evidence = ['a@example.com', 'b@example.com'].map(x => evidenceRow(x, age, link));
+      assert.equal((await checkLiveLinks(link, ['a@example.com', 'b@example.com'], { ...noNetwork, evidence, now: knownNow })).decision, 'pass');
+    }
+    assert.equal((await checkLiveLinks(link, ['a@example.com'], { ...noNetwork, evidence: [evidenceRow('a@example.com', 31, link)], now: knownNow })).decision, 'block');
+    for (const recipient of ['chat:beeper:test', 'anyone']) assert.equal((await checkLiveLinks(link, [], { ...noNetwork, evidence: [evidenceRow(recipient, 0, link)], now: knownNow, chat: 'beeper:test', chatRecipients: {} })).decision, 'pass');
+  }
+  assert.equal(sharedUrls('https://dropbox.com.attacker.test/s/abc https://box.com.attacker.test/s/abc').length, 0);
+});
+test('shell body files and actual destination arguments reach live recipient checks', async t => {
+  const opts = fixture(t); fs.writeFileSync(path.join(opts.dir, 'body text.txt'), pdfUrl);
+  const deps = liveDependencies({ chatRecipients: { 'beeper:chat': ['a@example.com'], 'line:group': ['a@example.com'], 'discord:person': ['a@example.com'] } });
+  for (const command of [
+    'node tools/beeper-send.mjs --chat chat --body-file "body text.txt"',
+    'node tools/line-group-send.mjs --group group --text-file "body text.txt"',
+    'node tools/discord-dm.mjs person --body-file "body text.txt"',
+    'powershell -File tools/discord-post.ps1 -Chat person -BodyFile "body text.txt"',
+    'node tools/gmail-draft.mjs --to a@example.com --cc b@example.com --bcc c@example.com --body-file "body text.txt"',
+    `node -e "import('./tools/beeper-api.mjs').then(m => m.sendMessage('chat', '${pdfUrl}'))"`,
+  ]) {
+    const seen = [];
+    const result = await judge({ tool_name: 'PowerShell', cwd: opts.dir, tool_input: { command } }, { ...deps, checkLive: (text, recipients, context) => { seen.push({ text, recipients, context }); return checkLiveLinks(text, recipients, context); } });
+    assert.equal(result.decision, 'block'); assert.equal(seen.length, 1);
+    assert.ok(seen[0].text.includes(pdfUrl));
+    assert.ok(seen[0].recipients.includes('a@example.com'));
+    if (command.includes('gmail-draft')) assert.deepEqual(seen[0].recipients, ['a@example.com', 'b@example.com', 'c@example.com']);
+  }
+  for (const command of [`node tools/beeper-send.mjs --body-file "body text.txt"`, `node tools/line-group-send.mjs --text-file "body text.txt"`, `node tools/discord-webhook-post.mjs --body-file "body text.txt"`, `node -e "import('./tools/beeper-api.mjs').then(m => m.sendMessage(chatID, '${pdfUrl}'))"`]) {
+    const result = await judge({ tool_name: 'Bash', cwd: opts.dir, tool_input: { command } }, { ...deps, checkLive: () => assert.fail('unknown shell target must block') });
+    assert.equal(result.decision, 'block'); assert.match(result.reason, /チャットIDを取得できません/);
+  }
+});
+test('Discord and Slack MCP resolve channel/user identifiers', async () => {
+  for (const [tool_name, tool_input, chat] of [
+    ['mcp__claude_ai_Discord__send_message', { channel_id: 'channel' }, 'discord:channel'],
+    ['mcp__claude_ai_Discord__send_dm', { user_id: 'user' }, 'discord:user'],
+    ['mcp__claude_ai_Slack_1__reply', { channel: 'channel' }, 'slack:channel'],
+  ]) {
+    const deps = liveDependencies({ ...externalMocks({ permissions: [userPermission('a@example.com')] }), chatRecipients: { [chat]: ['a@example.com'] } });
+    assert.equal((await judge({ tool_name, tool_input: { ...tool_input, text: pdfUrl } }, { ...deps, checkLive: checkLiveLinks })).decision, 'pass');
+  }
+});
+test('main denies unexpected exceptions, but keeps malformed JSON legacy handling', async () => {
+  const logs = [], errors = [];
+  const dependencies = { log: x => logs.push(JSON.parse(x)), errorLog: x => errors.push(x) };
+  await main({ ...dependencies, read: async () => JSON.stringify(message()), judgeImpl: async () => { throw Error('untrusted details'); } });
+  assert.equal(logs[0].hookSpecificOutput.permissionDecision, 'deny');
+  assert.doesNotMatch(JSON.stringify(logs), /untrusted details/);
+  logs.length = 0;
+  await main({ ...dependencies, read: async () => '{broken' });
+  assert.equal(logs.length, 0); assert.equal(errors.length, 1);
+  await main({ ...dependencies, read: async () => { throw Error('input failure'); } });
+  assert.equal(logs[0].hookSpecificOutput.permissionDecision, 'deny');
+});
+test('manifest matcher equals exported matcher and includes Beeper and Slack', () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL('./hook-dispatch-manifest.json', import.meta.url)));
+  const matches = Object.values(manifest.events).flat().filter(row => row.command?.includes('share-before-send-gate.mjs'));
+  assert.equal(matches.length, 1); assert.equal(matches[0].matcher, HOOK_MATCHER);
+  for (const name of ['mcp__beeper__send_message', 'mcp__claude_ai_Slack__send_message', 'mcp__claude_ai_Slack_2__post_message', 'mcp__claude_ai_Slack__reply']) assert.match(name, new RegExp(`^(?:${HOOK_MATCHER})$`));
+});
+
+test('Beeper sendMessage enforces the exact chat mapping before the mocked send', async t => {
+  const { sendMessage } = await import('./beeper-api.mjs');
+  const { writePreSendPass } = await import('./lib/pre-send-marker.mjs');
+  const home = fixture(t).dir;
+  const chatID = 'mock-chat';
+  await evidenceMain(['link-chat', '--chat', `beeper:${chatID}`, '--to', 'a@example.com'], { home });
+  let sent = 0;
+  const options = {
+    env: { ORGIAST_HOME: home }, token: 'mock',
+    fetchImpl: async () => { sent++; return Response.json({ id: 'mock-message' }); },
+    shareDependencies: externalMocks({ permissions: [userPermission('a@example.com')] }),
+  };
+  writePreSendPass({ chatID, text: pdfUrl, home });
+  assert.equal((await sendMessage(chatID, pdfUrl, {}, options)).id, 'mock-message');
+  assert.equal(sent, 1);
+  writePreSendPass({ chatID, text: pdfUrl, home });
+  options.shareDependencies = externalMocks({ permissions: [] });
+  await assert.rejects(sendMessage(chatID, pdfUrl, {}, options), /開けない宛先: a@example.com/);
+  assert.equal(sent, 1);
 });

@@ -55,6 +55,11 @@ test('case 12 API: 直接importする使い捨てスクリプトも通信前に�
   await assert.rejects(() => sendMessage('fixture', '本文', {}, options), { code: 'PRE_SEND_REQUIRED' }); assert.equal(calls, 0);
   writePreSendPass({ home, chatID: 'fixture', text: '本文' });
   await sendMessage('fixture', '本文', {}, options); assert.equal(calls, 1);
+  const uncheckedForm = 'https://forms.gle/unverified';
+  writePreSendPass({ home, chatID: 'fixture', text: uncheckedForm });
+  await assert.rejects(() => sendMessage('fixture', uncheckedForm, {}, options), /SHARE-BEFORE-SEND/);
+  assert.equal(calls, 1);
+
 });
 function contextApi() {
   const peer = { id: 'n', fullName: 'なっちゃん' }, self = { id: 'me', isSelf: true };

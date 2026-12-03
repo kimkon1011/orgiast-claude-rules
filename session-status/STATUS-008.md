@@ -1,7 +1,7 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-03 13:09 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-03 14:09 JST
 
-- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 108
+- claude auth: auth status タイムアウト
+- 案件数: 109
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -37,7 +37,7 @@
 - 008・gb48-night-fix-1127・停止・最終更新 11/27 23:22、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・grok-403-billing・停止・最終更新 11/27 06:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・grok-handoff-1127-bigtohoku・停止・最終更新 11/28 07:02、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
-- 008・gva-masuda-payment-1203・完了・最終更新 12/03 12:25、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 008・gva-masuda-payment-1203・完了・最終更新 12/03 13:24、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 008・handoff-audit-verify-1127・停止・最終更新 11/27 05:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・igarashi-tshirt-1203・完了・最終更新 12/03 08:30、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -61,7 +61,7 @@
 - 008・matome-1128-sync2976・停止・最終更新 11/28 17:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・meetsmore-send-1127・停止・最終更新 11/27 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・nextage-sato-ledger-1203・完了・最終更新 12/03 09:25、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
-- 008・nextage-send-shinko-0935・停止・最終更新 12/03 09:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・nextage-send-shinko-0935・完了・最終更新 12/03 13:31、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 008・opendrive-archive-1128・停止・最終更新 11/28 05:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・openrouter-ledger-1127・停止・最終更新 11/27 14:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -97,6 +97,7 @@
 - 008・standage-send-1127・停止・最終更新 11/27 22:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・stop-confirm-rule-1201・停止・最終更新 12/01 03:05、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・t1557u-1-aidoma・完了・最終更新 12/03 12:19、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 008・t1581u-kokusai-estimate-1203・完了・最終更新 12/03 14:06、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 008・t706u-1125・停止・最終更新 11/25 11:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・tasks・停止・最終更新 11/28 12:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・tema-check-1127・停止・最終更新 11/28 02:56、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める

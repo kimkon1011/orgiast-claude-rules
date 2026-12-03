@@ -1,3 +1,6 @@
+ルールの正本は https://github.com/kimkon1011/orgiast-claude-rules の RULES-MASTER.md です。
+本文の追加・修正は正本だけに書き、各所の指示ファイルは正本を読む案内だけにします。
+
 ---
 name: feedback_gates_themselves_create_user_effort
 description: Stop hook の番人を増やすと user の手間が増える（再Stop 65%・誤爆 91% を実測）。gate は1ランナーに合流し、追加前に fixture で誤爆率を測る
@@ -7,8 +10,6 @@ metadata:
   originSessionId: 4de9f108-f5be-48c7-b099-b09aa04d2b27
   modified: 2026-09-06T15:44:09.577Z
 ---
-
-2026-09-06 実測（kim-PC・7日）: Stop 304回中 198回が「gate block → 書き直し」の再Stop。handoff-quality-gate の block 78件中 71件は user への依頼が無い完了報告の誤爆（`/user.*操作/s` が「user の操作は0回」に一致）。user は同じ応答を2〜4回読まされていた。
 
 **Why:** 「手間を減らす番人」を9本別プロセスで積み上げた結果、番人自身が最大の手間源になった。gate は個別には正しくても、直列で別々に block すると書き直しが掛け算になる。
 

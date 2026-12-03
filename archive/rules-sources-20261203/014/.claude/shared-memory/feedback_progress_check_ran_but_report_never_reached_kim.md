@@ -1,3 +1,6 @@
+ルールの正本は https://github.com/kimkon1011/orgiast-claude-rules の RULES-MASTER.md です。
+本文の追加・修正は正本だけに書き、各所の指示ファイルは正本を読む案内だけにします。
+
 ---
 name: feedback-progress-check-ran-but-report-never-reached-kim
 description: auto-progress の定期確認は動いていたのに、kim 依頼の進捗が owner-dm の保留(daily-limit/digest-only)に落ちて届かず、kim が「進捗どう？」と聞く羽目になった型
@@ -9,8 +12,6 @@ metadata:
 ---
 
 kim「進捗どう？聞くのも手間。前から頼んでいるのになぜ実装されない？」（2026-11-06、tl;dv→Drive 案件 b76e7d73）。
-
-実測の原因: OrgiastAutoProgressWatch は毎時 check を実行していた。しかし通知は `tools/lib/owner-dm-policy.mjs` が kind=automatic を digest-only、1日8件超を daily-limit として `~/.claude/logs/owner-dm-deferred.jsonl` に回し、207行がほぼ status=open のまま放置されていた。朝夕のダイジェストは件数と件名だけで、kim-inbox は4,036件あり埋もれていた。さらに check の出力が `[]` だったため、報告の中身が「判定不明」になっていた。
 
 対策（PR #1616 マージ済み）: kim 本人依頼の行（owner=kim・transcriptPath・label あり）は保留の対象外にし、状態が変わったときだけ kim-inbox へ「依頼名／いまの状態／kim の次の1手／Claude の次の手」を届ける。ダイジェストには最大10件の状態と nextKim を載せる。
 

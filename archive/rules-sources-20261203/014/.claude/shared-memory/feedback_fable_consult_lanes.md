@@ -1,9 +1,5 @@
----
-name: feedback-fable-consult-lanes
-description: kim 承認(2026-09-10)の実行レーン制。Fable は相談と判定だけ、実行は 非Claude(Codex/Gemini/Groq…) → 失敗時のみ Sonnet サブエージェント → Opus は設計判断のみ。Fable 本体の直接ツール操作は 4回警告/8回停止
-metadata:
-  type: feedback
----
+ルールの正本は https://github.com/kimkon1011/orgiast-claude-rules の RULES-MASTER.md です。
+本文の追加・修正は正本だけに書き、各所の指示ファイルは正本を読む案内だけにします。
 
 **Fable 5.1 は kim の相談相手(メインループ)として使う。ただし作業は Fable 本体がやらない。**
 依頼の内容で実行先を決め、Fable は「判定・委譲・結果確認」の 3 ターン以内に収める。

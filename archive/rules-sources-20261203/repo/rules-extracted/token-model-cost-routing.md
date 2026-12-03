@@ -1,3 +1,6 @@
+ルールの正本は https://github.com/kimkon1011/orgiast-claude-rules の RULES-MASTER.md です。
+本文の追加・修正は正本だけに書き、各所の指示ファイルは正本を読む案内だけにします。
+
 # トークン効率・モデルルーティング・費用対効果 詳細
 
 ONBOARDING.compressed.md §1.13 / §1.16 / §1.17 / §1.17.1 / §1.18 の詳細。
@@ -241,18 +244,9 @@ How to apply:
 - subagent 呼び出しでも `model:"sonnet"` を明示（未指定だと親モデル継承）
 - 疑わしいときは Sonnet を先、Opus は「品質不足を確認してから」の 2 段階運用
 
-### 実行レーン制（2026-09-10 kim承認）
-| lane | 主経路 | 失敗時 |
-|---|---|---|
-| consult / design | Fable相談・判断（Opusは設計判断のみ） | Sonnetで材料整理 |
-| implement / edit-small | Codex（軽微ならGemini可） | 内蔵fallback→Sonnet |
-| verify | Codex review / Gemini | Sonnet |
-| bulk | llm-ask（20件以上・全件は夜間batch） | Sonnet |
-| mcp | Sonnetサブエージェント | Fable/Opusは結果確認のみ |
-Fable/Opus本体は直接ツール4回で警告・8回で停止。`[LANE-OK]` のみ例外。
 
-**委譲しない条件**: 単一ファイルの確認・grep 1発・数ステップのgit操作（status/diff/log/worktree）・直前の文脈を強く共有する確認は、AgentやCodexの起動コストの方が大きいため監督が直接実行してよい。独立した確認は1レスポンスにまとめて同時に投げる。
-実装本体（ファイル生成・複数ファイル編集・テスト作成）は従来どおりCodex／安い経路へ委譲する。lane-guardの閾値（4回警告/8回停止）は変更しない。
+
+
 
 ## 従量課金AIの残高とオートチャージ（2026-09-09）
 

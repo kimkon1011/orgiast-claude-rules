@@ -1,3 +1,6 @@
+ルールの正本は https://github.com/kimkon1011/orgiast-claude-rules の RULES-MASTER.md です。
+本文の追加・修正は正本だけに書き、各所の指示ファイルは正本を読む案内だけにします。
+
 # セッション起床 gate と見張り再開の調査
 
 ## 変更
@@ -66,12 +69,6 @@ empty_diff は全候補が実行不能だった末尾結果に実装用の空差
 > "t":"2026-10-27T12:07:17.041Z","provider":"codex","model":"codex-cli/default",…"status":"ok","origin":"interactive","kind":"implement","exitCode":0
 
 ## Codex が使われない理由の照合と結論
-
-executor-budget.json は codex.unattendedPerDay=8。Asia/Tokyo で当日分を独立集計した8行は、
-5095/5096/5097/5098/5107行（UTC10月26日19時台＝JST10月27日）と5700/5702/5703行（UTC10月27日07時台）。
-全8件は11時巡回より前。予算関数の再計算も used=8 / limit=8 / remaining=0 だった。
-codex-cooldown.json の期限は10月23日で、この日の Codex 本体の冷却は原因ではない。
-予算ファイルの当時スナップショットと全stderrはないため、無人枠の判定は現設定・保存台帳からの照合である。
 
 結論: 対話用 Codex の正常動作と、無人枠枯渇→代替の残高不足／冷却→全滅は両立する。
 12時の exit 1 を引数やアカウント指定だけで直せる証拠はない。

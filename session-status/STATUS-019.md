@@ -1,11 +1,13 @@
-# session-status  PC=019  host=019  updated 2026-12-03 22:10 JST
+# session-status  PC=019  host=019  updated 2026-12-03 23:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 110
+- 案件数: 112
 
-- 019・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・apps-script-browser-inv-1203・停止・最終更新 12/03 22:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・apps-script-fail-1203・停止・最終更新 12/03 14:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・apps-script-fix-019-reauth-verify-1203・金さん待ち・仕事1(単独5件のruntimeVersion再確認)は完了。仕事2(承認エラー8件の同意やり直し)は、このセッションにブラウザ操作ツール(Claude in Chrome/computer-use)が接続されておらず、かつ無人(headless)起動のため、画面操作の実行手段がない。OAuth同意はGoogleの仕様上API代行ができず人の操作が必須。・期限なし・次:金さんに、REMAINING.mdの手順(Win+Rでseisaku-team@のChromeを開き、対象8件ごとにscript.google.comで承認し直す)を実行してもらう。終わったらREAUTH.jsonの各項目をsuccess:trueに更新して報告をもらう。
 - 019・apps-script-fix-019-v8-reauth-1203・進行中・タスクA(スタンドアロン67件のV8化)はruntimeVersion読み取り完了・5件の書き換えをCodex経由で実行中。タスクB(承認エラー8件の同意やり直し)はこのセッションにブラウザ操作ツール(Claude in Chrome/computer-use)が未接続のため着手不可、kimの判断待ち。・期限なし・次:Codexの書き込みタスク(write-v8.mjs)とsendform調査タスク(investigate-untitled.mjs)の完了を待ち、FIXED.json / INVESTIGATE-RESULT.json を検証してREPORT.md・FIXED.md・VERIFY.mdを仕上げる。タスクBはkimの指示(ブラウザツール接続/別セッション移管
+- 019・apps-script-fix-999-bound-1203・停止・最終更新 12/03 22:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・apps-script-status-019-1203・完了・Chromeプロファイルの空き状況確認と、seisaku-team@ 名義のApps ScriptスクリプトID一覧（67件）の読み取りが完了。manifest書き換え・同意のやり直し・runtimeVersion変更は、004がDONEを出すまで保留のため未着手（指示通り）。・期限なし・次:004がDONEを出したら、本セッションのSCRIPT-IDS.jsonを基にmanifest書き換え・同意やり直しの着手可否を確認する。
 - 019・STATUS.md・完了・実装・テスト・PR作成・自動マージ設定まで完了・期限なし・次:なし（自動マージ待ち。PR #3197 がマージされれば次回 nightly-bootstrap 自己更新で各PCへ展開）
 - 019・better-place-recurring-1203-019-check・停止・最終更新 12/03 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

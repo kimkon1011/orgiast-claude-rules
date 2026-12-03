@@ -29,11 +29,12 @@ test('outbound: 直近72時間以内の送信記録がある → ブロック（
   const home = seat(t);
   const now = new Date();
   const recentDate = new Date(now.getTime() - 1 * 60 * 60 * 1000).toISOString(); // 1 hour ago
-  const mockSearch = async () => ({
-    messages: [
+  const mockSearch = async ({ user }) => {
+    assert.equal(user, 'seisaku-team@orgiast.jp');
+    return { messages: [
       { id: 'msg1', to: 'user@example.com', subject: '確認', date: recentDate },
-    ],
-  });
+    ] };
+  };
 
   await assert.rejects(
     async () => {
@@ -55,7 +56,7 @@ test('outbound: 73時間より前の送信記録だけ → 止まらずに記録
   const home = seat(t);
   const mockSearch = async () => ({
     messages: [
-      { id: 'msg1', to: 'user@example.com', subject: '確認', date: '2026-11-28T10:00:00Z' }, // 5 days ago
+      { id: 'msg1', to: 'user@example.com', subject: '確認', date: new Date(Date.now() - 73 * 60 * 60 * 1000).toISOString() },
     ],
   });
 

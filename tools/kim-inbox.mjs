@@ -22,7 +22,6 @@ import { looksLikeApprovalRequest } from './lib/kim-inbox-kind.mjs';
 import { isPullRequestMergeApprovalRequest, MERGE_HANDOFF_REJECTION_MESSAGE } from './lib/kim-inbox-merge-handoff.mjs';
 import { renameWithRetry } from './lib/rename-retry.mjs';
 import { extractAddresses, findRecentOutbound, buildBlockMessage, toIsoJst } from './lib/ask-outbound-check.mjs';
-import { searchGmail } from './gmail-search.mjs';
 const exec = promisify(execFile);
 const execGh = promisify(execFile);
 const PR_REF_RE = /PR\s*#(\d+)/gi;
@@ -546,9 +545,10 @@ export async function addItem(home, options, { drain = true, localOnly = false, 
       } else {
         try {
           const query = `in:sent {${addresses.map(a => `to:${a}`).join(' ')}}`;
-          const searchImpl = normalizedOptions.searchGmailImpl || searchGmail;
+          // hook の起動や受信箱の閲覧では Gmail の設定を読み込まない。
+          const searchImpl = normalizedOptions.searchGmailImpl || (await import('./gmail-search.mjs')).searchGmail;
           const sentResponse = await searchImpl({
-            user: 'seisaku-team',
+            user: 'seisaku-team@orgiast.jp',
             query,
             max: 20,
             signal: normalizedOptions.signal,

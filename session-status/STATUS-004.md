@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 16:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 17:13 JST
 
-- claude auth: {"at":"2026-12-03T07:13:16.907Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 107
+- claude auth: {"at":"2026-12-03T08:13:14.157Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 108
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -38,6 +38,7 @@
 - 004・gva-gmail・停止・最終更新 12/03 10:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gva-masuda-payment-1203・完了・最終更新 12/03 10:43、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 004・handoff-audit・完了・2026-12-03 の毎時無人起動（セッション 9c9966e2）で permanent-fix-deferral-scan を実行し、結果を 2026-12-03-deferral-scan.md に記録した（該当36件・P1 6件）・期限なし・次:次回は `--json` を付けて実行し、P1 6件がどの行かを特定する。毎時起動の空振り対策の全PC配布は、kim-inbox ki-20261126001009-0ddc の承認待ち
+- 004・hourly-unattended・完了・2026-12-03 毎時の無人起動。選べる目的は autopilot（民泊稼働95%維持）だけだったが、17:02 の周回で「連続して進捗なし」の上限（maxNoop=3）に達して止まっていた。直前の周回でも送信対象0件・返信0件。新しく着手したことはなく、送信・変更もしていない・期限なし・次:autopilot を再開するかは、金さんが「続けて」と返すかどうかで決まる（latest-digest に掲載済みのため、kim-inbox には重ねて積まない）
 - 004・igarashi-quote-ledger-1203・完了・最終更新 12/03 10:46、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・irai-sheet-0345・完了・最終更新 12/03 05:55、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし

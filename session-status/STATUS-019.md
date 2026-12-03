@@ -1,4 +1,4 @@
-# session-status  PC=019  host=019  updated 2026-12-04 01:10 JST
+# session-status  PC=019  host=019  updated 2026-12-04 02:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
 - 案件数: 123
@@ -53,7 +53,7 @@
 - 019・STATUS・完了・MEMORY.md を 175行 → 139行へ圧縮し、完了条件3点（140行未満・トピックファイル削除0件・参照先の実在 MISSING 0件）を実測で確認した・期限なし・次:next-actions.md の推奨1位「夜間ジョブ異常調査の次施策選定」の裏取り（引き継ぎ: C:\Users\user\pending-instructions\NEXT-SESSION-HANDOFF-20261202b.md）
 - 019・migalo-decline-0000・金さん待ち・2026-12-03 16:5x JST に 019 が実測したところ、三浦様宛のメールは seisaku-team@orgiast.jp の Gmail に messageId=1a237b076b5a49e3 の1通だけあり、labels=["DRAFT"]。SENT は0件で**未送信**。12/03 15:12〜15:13 に台帳 migalo-de・期限2026-12-03 中（媒体資料に「1営業日以内に返信」の記載あり。問い合わせ受付は 2026-12-02）・次:件名「学会協賛ナビ 無料相談へのご回答（ミガロホールディングス株式会社様）」・宛先 hitoshi.miura@migalo.co.jp・cc satou@orgiast.jp・本文は下書き 1a237b076b5a49e3 のまま、で送ってよいかを金さんに確認する（既存 ask: ki-20261202212110-eae6）。金さんが別経路で既にお断り済
 - 019・STATUS — ミガロ二重送信リスクの解消と、台帳登録時の再発防止検査・完了・是正（台帳3行の完了化・CRF重複の一本化）と再発防止（`outboundDuplicateGuard`）の両方が Windows 実測で検証済み。・期限CRF 坂口様への回答の承認が 2026-12-03 18:00（urgent-blocker `ub-20261203063413-500c`）・次:なし（CRF の承認が下りたら返信文作成へ進む分は auto-progress に永続チェック登録済み）
-- 019・one-at-a-time-1204・停止・最終更新 12/04 01:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・one-at-a-time-1204・進行中・最終更新 12/04 01:19、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS — グロボ依頼 019（4件）・進行中・2026-11-28 04:17 JST 起動。4件（百貨店レンタル／イベント進行セット／AI人材サイト／新規事業ネタ）を調査・設計中。・期限なし（無人自走）・次:自動倉庫の比較調査・企画ネタシート読み取り・既存成果物の集約（並行実行中）の結果を受けて REPORT を書く。
 - 019・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -110,9 +110,9 @@
 - 019・STATUS・完了報告済み・金さん確認待ち・楽天Oyado・Expediaとも、金さんが指定した控え文書2件が実際には読めず（両方とも404、類似の別文書は中身が無効化済み）、パスワード入力・登録/作成ボタンの押下まで進められなかったため。氏名欄（姓=野村、名=功勇）はすでに正しく入力済みで、今回の修正は不要だった。・期限台帳の回答期限 2026-12-04 12:00（次回確認 2026-12-04 08:00）・次:NEEDS-KIM.md の①②のどちらで進めるか、金さんの判断待ち。
 - 019・t1631u-suzuki-teishaku-zumi-1204・完了・台帳(ledger)335行目を「済」に更新し、読み戻しで反映を確認した。鈴木様への送信は行っていない（下書きのみで終了）。・期限なし・次:なし。TangoMuto様の行など他案件は対象外のため未着手のまま。
 - 019・t1631u-tangomuto-sato-send-019-1204・金さん待ち・完了報告済み・金さん確認待ち（佐藤さんへ一言共有するか/不要かの1行確認のみ。urgent-blocker ub-20261203153622-1cb4 登録済み）・期限2026-12-04T18:00:00+09:00・次:金さんの回答（はい／いいえ）が来たら、必要なら佐藤さんへDiscordで一言共有し、urgent-blocker と台帳(ledger 286行目)を解決・更新する
-- 019・t1642u-no-claude-violation-1204-019・停止・最終更新 12/04 01:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・t1644u-ipo-bell-mar-copy-trash-1204・停止・最終更新 12/04 01:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・t1647u-tetsuko-site-down-1204・停止・最終更新 12/04 01:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・t1642u-no-claude-violation-1204-019・停止・最終更新 12/04 01:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・t1644u-ipo-bell-mar-copy-trash-1204・停止・最終更新 12/04 01:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・t1647u-tetsuko-site-down-1204・停止・最終更新 12/04 01:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・tangomuto-reply-1125・停止・最終更新 11/25 19:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・tm-classify-0518・完了・list-unconfirmed-019.tsv（146社）の一次情報判定が完了し、RESULT.tsv / NEW-INVESTMENT.tsv / SUMMARY.md / REPORT.md / DONE.txt を作成済み・期限なし・次:000にて、レジテンシャルマネジメント（株）の投資不動産判定の最終確認（ドメイン直接アクセス等）と、未確認4社（ディーアンドケー・バラゴン２８ジャパン・三友商事・東名プレース）の扱いを決定。シート反映・削除・共有・Messenger送信は000が実施
 - 019・tm-deadline-0054・停止・最終更新 12/03 10:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

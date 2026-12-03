@@ -7,9 +7,12 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { resolveProvider } from './cheap-code.mjs';
 import { dayBounds, isMeeting, excludeCalendar, matchCase, routeCase, chooseTransport, eventKey, planJobs,
-  createGoogle, loadEvents, loadCases, loadCasesWithRetry, parseCases, loadMailUpdates, loadMeetEvents, inspectFleet, ensureCalendar, upsertPreparation, workspaceUrl, validateWrite, applySheetWrite, applyResult, parseAnswer, collectAnswers, dispatchJobs, renderPrompt, isKanpeMeeting, ensureKanpe, ensureKanpeAfterCaseLoad,
+  createGoogle, loadEvents, loadCases, loadCasesWithRetry, parseCases, loadMailUpdates, loadMeetEvents, inspectFleet, ensureCalendar, upsertPreparation, workspaceUrl, validateWrite, applySheetWrite, applyResult, parseAnswer, collectAnswers, dispatchJobs as actualDispatchJobs, renderPrompt, isKanpeMeeting, ensureKanpe, ensureKanpeAfterCaseLoad,
   chooseExecution, collectRun, saveRunReport, runHeadless, localWorkerArgs, localWorkerEnv, loadLocalContext, loadCaseMail, filterResultUrls, buildLocalInput, dryRunPlanningState, LOCAL_JOB_TIMEOUT_MS } from './meeting-prep-dispatch.mjs';
 import { appendCueUrlToDescription } from './meet-cue-scheduler.mjs';
+// A routing regression must fail the test, never start a real local LLM worker.
+const dispatchJobs = args => actualDispatchJobs({ runLocal: () => assert.fail('unexpected local worker'),
+  send: () => assert.fail('unexpected remote send'), ...args });
 const config = JSON.parse(fs.readFileSync(new URL('../config/meeting-prep-routing.json', import.meta.url)));
 const date = '2026-11-03';
 const event = (extra = {}) => ({ id: 'event1', iCalUID: 'ical1', calendarId: 'primary', summary: 'C1234 打合せ', start: { dateTime: `${date}T10:00:00+09:00` }, end: { dateTime: `${date}T11:00:00+09:00` }, ...extra });
@@ -100,15 +103,49 @@ test('案件照合はeventId→案件ID→案件名→顧客名・メール。�
   assert.equal(matchCase(event({ summary: c.client }), [c, { ...c, id: 'C9999' }]).case, null);
   assert.equal(matchCase(event({ summary: 'C12345 別案件' }), [c]).case, null);
 });
-test('seisaku主催/参加だけを014へ、未解決時008へ代行', () => {
+test('seisaku主催/参加のイベント案件を014へ、未解決時008へ振り分け', () => {
   const booth = event({ organizer: { email: config.teamEmail } });
   const fallback = routeCase(booth, c, config, map);
-  assert.equal(fallback.pc.label, 'pc008'); assert.equal(fallback.note, '014未解決のため008で代行');
+  assert.equal(fallback.pc.label, 'pc008'); assert.equal(fallback.note, '作業用014未解決のため作業用008へ振り分け');
   assert.equal(routeCase(booth, c, config, { ...map, pc014: { remoteName: '作業用014', hostname: 'host014' } }).pc.label, 'pc014');
   assert.equal(routeCase(booth, c, config, map, [{ label: '作業用014', hostname: 'host014' }]).pc.label, '作業用014');
   assert.equal(routeCase(event({ attendees: [{ email: config.teamEmail }] }), c, config, map).booth, true);
   assert.equal(routeCase(booth, null, config, map).booth, false);
   assert.equal(routeCase(event(), c, config, map).requested, '作業用008');
+});
+
+test('非event・案件なし打合せは000、000未解決なら設定順で011へ', () => {
+  const pcs = { ...map, 'kim-PC': { hostname: '000KIMPC' }, 'cr-PC': { remoteName: '作業用011' } };
+  for (const [meeting, linkedCase] of [
+    [event(), { ...c, name: '経理改善' }],
+    [event({ summary: 'イベント相談' }), null],
+    [event({ organizer: { email: config.teamEmail } }), { ...c, category: 'other' }],
+  ]) {
+    const routed = routeCase(meeting, linkedCase, config, pcs);
+    assert.equal(routed.requested, '000');
+    assert.equal(routed.pc.label, 'kim-PC');
+    assert.equal(routed.booth, false);
+    assert.equal(routed.category, 'other');
+  }
+  const next = routeCase(event(), null, config, { ...map,
+    'kimko-PC': { remoteName: '作業用004民泊用', aliases: ['作業用011(=DESKTOP-PPD5V8I)'] }, 'cr-PC': pcs['cr-PC'] });
+  assert.equal(next.requested, '011');
+  assert.equal(next.pc.label, 'cr-PC');
+  assert.equal(routeCase(event(), null, config, map).requested, '000');
+});
+
+test('案件の明示カテゴリ優先、一般イベント案件だけ008へ', () => {
+  const pcs = { ...map, 'kim-PC': { hostname: '000KIMPC' } };
+  for (const linkedCase of [{ ...c, name: '物産展' }, { ...c, name: '顧客打合せ', category: 'event-production' }]) {
+    const routed = routeCase(event(), linkedCase, config, pcs);
+    assert.equal(routed.pc.label, 'pc008');
+    assert.equal(routed.requested, '作業用008');
+  }
+  assert.equal(routeCase(event({ summary: '展示会の自動化' }), { ...c, category: 'other' }, config, pcs).pc.label, 'kim-PC');
+  for (const category of ['', null, undefined]) {
+    assert.equal(routeCase(event(), { ...c, category }, config, pcs).pc.label, 'kim-PC');
+  }
+  assert.equal(routeCase(event({ category: 'event-production' }), { ...c, name: '制作' }, config, pcs).pc.label, 'pc008');
 });
 test('実コードのclaude-resume承諾とhub/cwdを満たすmail優先、promptのみはdirective', () => {
   assert.equal(chooseTransport(receiver).method, 'fleet-mail');

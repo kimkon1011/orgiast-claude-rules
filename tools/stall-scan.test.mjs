@@ -11,6 +11,11 @@ const now=Date.parse('2026-10-17T01:00:00Z');
 function fixture(t){const home=fs.mkdtempSync(path.join(os.tmpdir(),'stall-scan-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));return home;}
 function put(home,file,value){writeJson(path.join(home,'.claude',file),value);}
 const opts=home=>({home,now,label:'test-PC',platform:'win32',expectations:[],taskQuery:()=>[]});
+const repoSyncOpts=home=>({...opts(home),platform:'linux',probe:async()=>({listening:true})});
+function bootstrapLog(home,date,lines,pid=''){
+ const dir=path.join(home,'.claude','logs');fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,`nightly-bootstrap-${date}${pid ? `.${pid}` : ''}.log`),lines.join('\n'));
+}
 test('aggregate actual signals with no notification or registration',async t=>{
  const home=fixture(t);
  put(home,'state/stuck-dialog-watch.json',{events:[{at:now-1000,kind:'openwith.exe'}]});
@@ -30,6 +35,28 @@ test('healthy empty scan is silent at SessionStart; no false failure for running
  const home=fixture(t);put(home,'heartbeat/stuck-dialog-watch.json',{finishedAt:new Date(now).toISOString(),ok:true});
  const result=await scan({...opts(home),save:true,taskQuery:()=>[{taskName:'OrgiastFresh',neverRun:true,status:267011,state:'Ready',t:'1999-01-01',nextRunTime:new Date(now+60000).toISOString()},{taskName:'OrgiastBusy',status:267009,running:true,t:new Date(now-3600000).toISOString()}]});
  assert.equal(result.rows.length,0);assert.equal(sessionSummary(home,now),'');
+});
+test('repo sync stuck for seven hours is reported once, including PID logs',async t=>{
+ const home=fixture(t);bootstrapLog(home,'2026-10-17',[
+  '2026-10-17 02:00:00 / リポ同期 / ok:origin/main',
+  '2026-10-17 03:00:00 / リポ同期 / skip:dirty worktree preserved'
+ ],'1234');
+ const result=await scan(repoSyncOpts(home));
+ const rows=result.rows.filter(r=>r.kind==='repo_sync_stuck');assert.equal(rows.length,1);
+ assert.match(rows[0].evidence,/最後のok=2026-10-17 02:00:00; 停止開始=2026-10-17 03:00:00; 該当行=1; 最新=skip:dirty/);
+ const relaxed=await scan({...repoSyncOpts(home),repoSyncStuckHours:8});
+ assert.equal(relaxed.rows.some(r=>r.kind==='repo_sync_stuck'),false);
+});
+test('repo sync skip followed by ok is healthy',async t=>{
+ const home=fixture(t);bootstrapLog(home,'2026-10-17',['2026-10-17 01:00:00 / リポ同期 / skip:dirty worktree preserved','2026-10-17 09:00:00 / リポ同期 / ok:origin/main']);
+ const result=await scan(repoSyncOpts(home));assert.equal(result.rows.some(r=>r.kind==='repo_sync_stuck'),false);
+});
+test('repo sync skip for only two hours is healthy',async t=>{
+ const home=fixture(t);bootstrapLog(home,'2026-10-17',['2026-10-17 08:00:00 / リポ同期 / ng:HEAD mismatch']);
+ const result=await scan(repoSyncOpts(home));assert.equal(result.rows.some(r=>r.kind==='repo_sync_stuck'),false);
+});
+test('missing repo sync logs are healthy',async t=>{
+ const home=fixture(t);const result=await scan(repoSyncOpts(home));assert.equal(result.rows.some(r=>r.kind==='repo_sync_stuck'),false);
 });
 test('log_stale respects scheduled-task registration for missing logs and keeps stale existing logs',async t=>{
  const home=fixture(t);put(home,'heartbeat/stuck-dialog-watch.json',{finishedAt:new Date(now).toISOString(),ok:true});

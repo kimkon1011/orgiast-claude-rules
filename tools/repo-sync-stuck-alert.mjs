@@ -8,6 +8,7 @@ import path from 'node:path';
 import { scan as stallScan } from './stall-scan.mjs';
 import { notifyKim as realNotifyKim } from './notify-kim.mjs';
 import { isEntry } from './is-entry.mjs';
+import { isKimDelivered } from './lib/kim-delivery.mjs';
 
 /** 検出行の evidence から「停止開始時刻」文字列を抽出 */
 export function getStoppedKey(detected) {
@@ -85,7 +86,7 @@ export async function main(args = process.argv.slice(2), {
     }
 
     const delivery = await notifyKim(alertText, { kind: 'info', source: 'repo-sync-stuck-alert' });
-    if (['dm', 'session-inbox', 'spooled'].includes(delivery.delivered) || delivery.delivered === 'webhook') {
+    if (isKimDelivered(delivery, { extra: ['webhook'] })) {
       // 通知成功→状態ファイルに追記（同じ張り付きでは再通知しない）
       const stateData = readState(stateFilePath);
       stateData.notifiedAt = stateData.notifiedAt || {};

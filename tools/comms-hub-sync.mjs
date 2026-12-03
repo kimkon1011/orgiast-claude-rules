@@ -412,6 +412,7 @@ export async function collectSource(source, ctx) {
       for (const { msg, ts } of collected) {
         if (Date.parse(ts) < sinceMs || Date.parse(ts) > end) continue;
         if (resumeTs && Date.parse(ts) < Date.parse(resumeTs)) continue;
+        if (state.processed?.[messageKey({ source, id: msg.id, channelId: chat.id, chat: chatName, ts })]) continue;
 
         let text = (msg.text || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
         if (msg.attachments?.length) {

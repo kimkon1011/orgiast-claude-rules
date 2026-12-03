@@ -200,7 +200,7 @@ export async function collectSendConsistency(input, deps = {}) {
         const {createSheetsClient}=await import('./lib/sheets-dwd.mjs');
         const {valuesToRow}=await import('./lib/followup-schema.mjs');
         const cfg=jsonFile(path.join(root,'config','followup-ledger.json'));
-        const sheets=createSheetsClient({fetchImpl:deps.fetchImpl,getToken:deps.sheetsToken,maxRetries:0,max429Retries:0});
+        const sheets=createSheetsClient({fetchImpl:deps.fetchImpl === globalThis.fetch ? undefined : deps.fetchImpl,getToken:deps.sheetsToken,maxRetries:0,max429Retries:0});
         remoteRows=(await sheets.get(cfg.spreadsheetId,"'ledger'!A2:AE")).map(valuesToRow);
       }
     }catch{missing('followupLedger');}
@@ -245,7 +245,7 @@ export async function collectSendConsistency(input, deps = {}) {
   await acquire('calendarEvents',async()=> {
     if (deps.calendarEvents) return deps.calendarEvents(input);
     const { listCalendarEvents }=await import('./calendar-events-list.mjs');
-    const result=await listCalendarEvents({from:new Date(new Date(now).getTime()-86400000).toISOString().slice(0,10),to:new Date(new Date(now).getTime()+366*86400000).toISOString().slice(0,10),fetchImpl:deps.fetchImpl,getToken:deps.calendarToken});
+    const result=await listCalendarEvents({from:new Date(new Date(now).getTime()-86400000).toISOString().slice(0,10),to:new Date(new Date(now).getTime()+366*86400000).toISOString().slice(0,10),fetchImpl:deps.fetchImpl === globalThis.fetch ? undefined : deps.fetchImpl,getToken:deps.calendarToken});
     return result.map(e=>({...e,subject:e.summary}));
   });
   // カレンダー・台帳の取得待ち中に届いた新着も、返す直前に再取得する。

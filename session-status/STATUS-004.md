@@ -1,10 +1,12 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 18:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-03 19:13 JST
 
-- claude auth: {"at":"2026-12-03T09:13:15.435Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 108
+- claude auth: {"at":"2026-12-03T10:13:33.155Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 113
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・apps-script-fix-004-1203・停止・最終更新 12/03 18:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
 - 004・beds24-rooms-1201・停止・最終更新 12/03 11:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・better-place-recurring-1203-004-check・停止・最終更新 12/03 10:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -94,6 +96,9 @@
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1552u-hikakubiz-996334・完了・最終更新 12/03 11:02、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 004・t1555u-asumeru-unpaid・完了・最終更新 12/03 11:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 004・t1610u-kokusai-list-004-1203・停止・最終更新 12/03 18:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・t1610u-kokusai-list-004b-1203・停止・最終更新 12/03 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tangomuto-mitsumori-1202・完了・佐藤優奈さんへの社内連絡1件を送り、読み戻しで確認した（2026-12-02 10:23 JST・id 54855）・期限2026-12-02 中（山田様へ正式見積を送る期限）・次:なし（佐藤さんが見積を送ったら同じDMに一言来る予定）
 - 004・tao-sagawa-1202・完了・料金・到着日の調査と、河原木さんへの返信文の作成が終わった（送信はグロボ側が判断する）・期限2026-12-04（金）出荷まで・次:グロボが REPORT.md の返信文を Beeper（!Rymw7inNTS9Zh9mgvtHL:beeper.local）から送る。お客様への返送方法（ヤマト→佐川）の案内を決める
 - 004・tao-soryo-1202・金さん待ち・調査・確認文・再発防止（PR #3093 マージ済み）は完了。TAO様へ送るか、倉庫へまとめ梱包の指示をするかは金さんの判断・期限2026-12-03 17:00（12/4 出荷の準備）・次:TAO様メールを送るか（推奨：送らず当社負担）と、倉庫へ2個口まとめ梱包を伝えるか（推奨：はい）を金さんが答える

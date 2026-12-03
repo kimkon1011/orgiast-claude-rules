@@ -130,6 +130,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-03T16:23:39.852Z",
       "expiresAt": "2026-12-04T16:23:39.852Z"
+    },
+    {
+      "id": "prompt-20261203-172335-1864",
+      "kind": "prompt",
+      "targets": "カフェ用015",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 999｜OKとだけ答えて\n- 元PC: 999genba\n- セッションID: e9c28b11-5822-4c27-b91d-8c72d4f71912\n- cwd: C:\\Users\\user\n- 期日: なし\n- 止まった理由: イベント再開の時間上限\n事前判定の次の手順: ユーザーに「OK」とだけ回答する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nOKとだけ答えて\n\n## 最後の assistant 発言（末尾2000字）\nFailed to authenticate: OAuth session expired and could not be refreshed\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-03T17:23:35.756Z",
+      "expiresAt": "2026-12-04T17:23:35.756Z"
     }
   ]
 }

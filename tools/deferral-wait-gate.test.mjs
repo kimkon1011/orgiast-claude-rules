@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { enabled, judge } from './deferral-wait-gate.mjs';
 
+test('予定欄の先延ばしを差し戻し、引用と確認日時を通す', () => {
+  assert.equal(judge('再開条件：帰国後').decision, 'block');
+  assert.equal(judge('次回確認：2026-12-03 15:00\n「帰国後に対応します」と以前は書いていた。').decision, 'pass');
+});
+
 // 陽性は 2026-10-18〜19 の実測（stop-gate-runner-ledger.jsonl）をそのまま使う。
 // 2026-11-13 再発（handoff-audit:aa6f123644833d7c / e50bea8a）: 「このセッション: まだ閉じません（kim の返信を待っています）」
 // 本番反映語も後続作業語も無い「閉じない」＋「返事待ち」の組み合わせを直接 block する。

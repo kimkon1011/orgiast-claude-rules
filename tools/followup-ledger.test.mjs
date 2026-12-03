@@ -866,6 +866,16 @@ test('T6 (a) グロボが受けた依頼が朝の報告に載る', async () => {
   });
 });
 
+test('先延ばしがある朝報告を金さん受信箱に登録しない', async () => {
+  await outcomeScenario('schedule-deferral', async ({ dir, add, run, store, mock }) => {
+    await add('F1', ['--reason', '帰国後に確認します']);
+    assert.equal(await run(['report', '--morning', '--kim-inbox']), 2);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /F1 \/ 状態理由 \/ 帰国後/);
+    assert.equal((mock().spawns || []).length, 0);
+    assert.equal(store().history.some(h => h.reason === 'morning-report'), false);
+  });
+});
+
 test('T7 (b) Claude Code が受けた依頼が同じ台帳に載り停滞が見える', async () => {
   await outcomeScenario('t7', async ({ dir, add, run, store }) => {
     await add('T7', ['--kind', 'claude-code', '--prereq', `file:${path.join(dir, 'missing')}`]);

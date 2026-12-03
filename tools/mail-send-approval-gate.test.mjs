@@ -234,6 +234,49 @@ test('headless LINE send blocks, matching marker passes, and dry-run passes', t 
   assert.equal(judge({ ...input, tool_input: { command: `${input.tool_input.command} --dry-run` } }, { env, home }).decision, 'pass');
 });
 
+test('recorded approval passes Fuwa and Dot Beeper handoffs without per-send approval', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kim-ai-handoff-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  const approvalFile = path.join(home, '.claude', 'kim-ai-handoff-approvals.json');
+  const fuwa = '!YwWznACGzuXQ7e5dcBjZ:beeper.local';
+  const dot = '!LJGzVBvBS4q30enMdUNd:beeper.local';
+  const record = overrides => ({
+    approvalId: 'handoff-test', approvedAt: '2026-12-03T09:39:00+09:00', approver: 'kim',
+    to: [fuwa, dot], source: '記録: EVIDENCE.md', expiresAt: null, revokedAt: null, ...overrides,
+  });
+  const input = chat => ({ tool_name: 'Bash', tool_input: { command: `node tools/beeper-send.mjs --chat "${chat}" --body "引き継ぎ本文"` } });
+  const write = value => fs.writeFileSync(approvalFile, JSON.stringify([value]), 'utf8');
+
+  write(record({}));
+  assert.equal(judge(input(fuwa), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'pass');
+  assert.equal(judge(input(fuwa), { env: { ORGIAST_HOME: home }, home }).decision, 'pass');
+  assert.equal(judge(input(dot), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'pass');
+
+  write(record({ revokedAt: '2026-12-03T10:00:00+09:00' }));
+  assert.equal(judge(input(fuwa), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'block');
+  write(record({ expiresAt: '2000-01-01T00:00:00Z' }));
+  assert.equal(judge(input(fuwa), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'block');
+
+  const external = '!external:beeper.local';
+  write(record({ to: [external] }));
+  assert.equal(judge(input(external), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'block');
+  assert.equal(judge(input(external), { env: { ORGIAST_HOME: home }, home }).decision, 'block');
+
+  write(record({ to: [fuwa, external] }));
+  assert.equal(judge(input(fuwa), {
+    targets: [
+      { channel: 'beeper', to: fuwa, body: '引き継ぎ本文' },
+      { channel: 'beeper', to: external, body: '社外向け本文' },
+    ],
+    env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home,
+  }).decision, 'block');
+
+  fs.rmSync(approvalFile);
+  assert.equal(judge(input(fuwa), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'block');
+  assert.equal(judge(input(fuwa), { env: { ORGIAST_HOME: home }, home }).decision, 'block');
+});
+
 test('other outbound send CLIs are covered in headless sessions', t => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'other-send-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));

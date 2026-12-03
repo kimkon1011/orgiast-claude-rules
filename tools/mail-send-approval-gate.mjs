@@ -7,6 +7,7 @@ import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, op
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { isEntry } from './is-entry.mjs';
 import { validApprovalMarker } from './lib/send-approval.mjs';
+import { hasActiveHandoffApproval } from './lib/kim-ai-handoff-approval.mjs';
 import { readContextMarker, MAX_MARKER_AGE_MS } from './lib/send-context.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { stripHumanOnly } from './lib/handback-guard.mjs';
@@ -93,6 +94,7 @@ export function judge(input, { targets, env = process.env, home = env.ORGIAST_HO
     const unattended = env.CLAUDE_HEADLESS === '1' || /^(?:auto-progress|auto-session)(?::|$)/.test(String(env.ORGIAST_HEADLESS_JOB || ''));
     const markerResults = targets.map(target => validApprovalMarker(normalize(target.body), { ...(home ? { home } : {}) }));
     if (markerResults.every(result => result.ok)) return { decision: 'pass' };
+    if (targets.length && targets.every(target => hasActiveHandoffApproval(target, { home }))) return { decision: 'pass' };
     if (unattended) return block(HEADLESS_REASON);
     const rows = readEvidence(input);
     const latestHuman = rows.findLast(human);

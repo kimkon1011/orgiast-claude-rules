@@ -1,7 +1,7 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-04 00:08 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-04 01:08 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 127
+- 案件数: 128
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -26,7 +26,7 @@
 - 008・eight-go-1201・完了・最終更新 12/03 15:32、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・eight-status-1201・完了・最終更新 12/01 01:56、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし
 - 008・event-slides-1124・停止・最終更新 11/24 17:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 008・followup-ledger・停止・最終更新 12/04 00:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・followup-ledger・停止・最終更新 12/04 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・from-015-154-155-1127・停止・最終更新 11/27 08:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・fuwa-sync-1128・停止・最終更新 11/28 22:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gakkai-tm-inquiry-008pack・停止・最終更新 11/27 22:20、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -55,6 +55,7 @@
 - 008・kigen-houmon-1127・停止・最終更新 12/03 10:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・kimlinetenso-fwd-delete-1203・停止・最終更新 12/03 09:24、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・kyou-kigen-exec-1125・停止・最終更新 11/25 15:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・lahaina-fb-find-1204・完了・最終更新 12/04 00:55、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 008・masuda-cr-gbiz-1203・完了・最終更新 12/03 08:57、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 008・masuda-followup-1203・完了・最終更新 12/03 12:29、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 008・masuda-send-1203・完了・最終更新 12/03 12:32、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし

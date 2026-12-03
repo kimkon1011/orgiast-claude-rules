@@ -85,6 +85,12 @@ test('氏名の省略は姓の境界だけ許し任意の前方一致は許さ�
   ['ISHIKAWA (FDL)','I',false],['石川一希','石川一希',true],
  ]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
 });
+test('本文中の敬称は宛名扱いせず、本物の宛名違いだけ停止する',()=>{
+ const text='石川 様\n\nお振込元のお名前が石川様個人になる場合、入金確認のためお知らせください。';
+ const knownNames=['ISHIKAWA (FDL)','石川 様','佐藤 優奈'];
+ assert.equal(checkSendConsistency({...base,text,knownNames}).findings.some(f=>f.code==='NAME_MISMATCH'),false);
+ assert.equal(checkSendConsistency({...base,text:'鈴木 様\n\nご案内します。',knownNames}).findings.some(f=>f.code==='NAME_MISMATCH'),true);
+});
 test('同じ本文の類似度・ハッシュで重複、空件名は全件重複にしない',()=>{
  assert.equal(checkSendConsistency({...base,sentHistory:[{to:base.to,text:base.text,at:'2026-11-26'}]}).ok,false);
  assert.equal(checkSendConsistency({...base,subject:'',sentHistory:[{to:base.to,subjectHash:subjectHash(''),at:'2026-11-26'}],subjectHash:subjectHash('')}).ok,true);

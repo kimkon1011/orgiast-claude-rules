@@ -30,7 +30,7 @@ export function sameFleetAddress(a, b) {
   const left = a == null ? '' : String(a);
   const right = b == null ? '' : String(b);
   if (left === right) return true;
-  return /^\d+$/.test(left) && /^\d+$/.test(right) && Number(left) === Number(right);
+  return /^\d+$/.test(left) && /^\d+$/.test(right) && left.replace(/^0+(?=\d)/, '') === right.replace(/^0+(?=\d)/, '');
 }
 
 export function isFleetHub(label, config) {
@@ -1140,7 +1140,7 @@ export async function pollOnce(deps = {}) {
       try {
         const to = raw?.to == null ? '' : String(raw.to);
         const exact = raw && (to === 'all' || sameFleetAddress(to, label) || to.toLowerCase() === identity.hostname?.toLowerCase());
-        const legacyTo = !exact && !!to && (label.includes(to) || identity.hostname?.toLowerCase().includes(to.toLowerCase()));
+        const legacyTo = !exact && !!to && !/^\d+$/.test(label) && (label.includes(to) || identity.hostname?.toLowerCase().includes(to.toLowerCase()));
         if (!/^mail-[A-Za-z0-9-]{1,180}$/.test(raw?.id || '') || (!exact && !legacyTo) || !['note', 'prompt'].includes(raw.kind)
           || typeof raw.body !== 'string' || !raw.from || !Number.isFinite(Date.parse(raw.expiresAt))) throw Object.assign(new Error('invalid incoming mail'), { code: 'INVALID_INCOMING_MAIL' });
         let created = false;

@@ -95,3 +95,4 @@
 - 型: 常設許可のある社内連絡を下書きで終了 → progress-handoff-checkで社内未送信を差戻し、明示の送信禁止は優先（2026-12-02）。
 - 型: アカウント使用量のholdをPC委譲全体へ広げ、リセットより後の見回りへずらす → pace-resumeの範囲分離／最早時刻／Stop検査（2026-12-02）。
 - 型: 見積の送料を梱包サイズ・運賃表で計算せずに置いた → shipping-fare-estimate CLI の公式運賃計算・不足時 exit 2・イベント百貨店チェックリストで停止（2026-12-02）。
+- 型: credentials ENOENT で全停滞セッションの再開がスキップ → claude-plan-usage.mjs に診断パス追加、stalled-session-resume.mjs で credentials 欠落時は非Claude経路（cheap-code/codex-do）へフォールバック（2026-12-03）。

@@ -840,6 +840,7 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
     let laneCount = 0;
     let activeLane = choice.executor === 'cheap-code' ? 'cheap-code' : 'claude';
     const codexLane = codexDoLaneEnabled();
+    const mayFallbackToClaude = runOptions.allowClaudeFallback !== false && claudeFallbackEnabled();
     const promptFile = path.join(os.tmpdir(), `orgiast-auto-session-${process.pid}-${Date.now()}.txt`);
     if (choice.executor === 'cheap-code') fs.writeFileSync(promptFile, `[headless:auto-session]\n${prompt}`, 'utf8');
     // Start the executor budget after synchronous configuration/prompt setup.
@@ -863,7 +864,7 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
       catch (error) {
         if (codex) {
           const reason = `codex-do launch failed: ${error?.message ?? error}`;
-          if (claudeFallbackEnabled()) { recordFallbackToClaude({ reason }); launch(true); return; }
+          if (mayFallbackToClaude) { recordFallbackToClaude({ reason }); launch(true); return; }
           recordSkippedNoExecutor({ reason, provider: cheapProvider });
         }
         finish(null, '', String(error?.message ?? error), true, fallback, false, codex); return;
@@ -942,7 +943,7 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
         const reason = `${codex ? 'codex-do' : `cheap-code/${cheapProvider}`} exit ${code}`;
         if (alternate) { alternateTried = true; cheapProvider = alternate; launch(false); return; }
         if (cheap && codexLane && !codexTried) { launch(false, true); return; }
-        if (claudeFallbackEnabled()) { recordFallbackToClaude({ reason }); launch(true); return; }
+        if (mayFallbackToClaude) { recordFallbackToClaude({ reason }); launch(true); return; }
         recordSkippedNoExecutor({ reason, provider: cheapProvider, stderr });
         finish(code, stdout, stderr, launchFailed, false, false, true);
         return;

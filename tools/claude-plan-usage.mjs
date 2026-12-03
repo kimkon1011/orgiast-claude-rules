@@ -16,9 +16,10 @@ export function parseRetryAfter(headerValue, now = Date.now()) {
 }
 
 export async function fetchClaudePlanUsage({ home = process.env.ORGIAST_HOME || os.homedir(), fetchImpl = fetch } = {}) {
+  const credentialPath = path.join(home, '.claude', '.credentials.json');
   let credentials;
-  try { credentials = JSON.parse(fs.readFileSync(path.join(home, '.claude', '.credentials.json'), 'utf8')); }
-  catch (error) { return { available: false, reason: `credentials: ${error.code || error.name}` }; }
+  try { credentials = JSON.parse(fs.readFileSync(credentialPath, 'utf8')); }
+  catch (error) { return { available: false, reason: `credentials: ${error.code || error.name} (${credentialPath}; provider=claude-oauth)` }; }
   const token = credentials?.claudeAiOauth?.accessToken;
   if (!token) return { available: false, reason: 'accessToken 未設定' };
   try {

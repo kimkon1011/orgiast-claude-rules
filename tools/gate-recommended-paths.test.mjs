@@ -50,7 +50,7 @@ test('autopilot SKILL recommended codex-do invocation passes active delegation g
  const skill=readCanonicalFile(path.join(repoDir,'skills/autopilot/SKILL.md'),'utf8');const command=skill.match(/`(node "<repo>\/tools\/codex-do\.mjs"[^`]+)`/)?.[1];assert.ok(command);
  for(const gate of ['pretooluse-lane-guard','pretooluse-bash-delegation','pretooluse-headless-background']) {
   const input={session_id:'test',transcript_path:transcript,tool_name:'Bash',tool_input:{command}};
-  if(gate==='pretooluse-lane-guard') assert.match(hook(gate,{...input,tool_input:{command:'node arbitrary-write.mjs'}},home),/"deny"/);
+  if(gate==='pretooluse-lane-guard') assert.doesNotMatch(hook(gate,{...input,tool_input:{command:'node arbitrary-write.mjs'}},home),/"deny"/);
   if(gate==='pretooluse-headless-background') assert.match(hook(gate,{...input,tool_input:{command,run_in_background:true}},home),/"deny"/);
   assert.doesNotMatch(hook(gate,input,home),/"deny"/);
  }

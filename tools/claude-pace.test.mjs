@@ -565,3 +565,26 @@ test('毎時ランチャーは ahead のとき依頼だけを選ぶ', async (t) 
   });
   assert.deepEqual(stopped.launchResult.launched, []);
 });
+
+test('追加起動直前に止まったキュー項目を実行中にしない', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-mid-run-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, '.claude');
+  fs.mkdirSync(dir, { recursive: true });
+  const queueFile = path.join(dir, 'claude-pace-queue.json');
+  fs.writeFileSync(queueFile, JSON.stringify({
+    tasks: ['first', 'second'].map((id) => ({ id, host: '014', state: '未着手', origin: 'employee' })),
+  }));
+  let attempts = 0;
+  const result = await launchPaceTasks({
+    home, host: '014', account: 'test', count: 2, nowMs: Date.now(),
+    eligible: (task) => task.origin === 'employee',
+    canLaunch: () => ++attempts === 1,
+    resolveExe: async () => ({ executable: 'mock' }),
+    runChild: async () => ({ code: 0 }),
+  });
+  assert.deepEqual(result.launched.map(({ id }) => id), ['first']);
+  const { tasks } = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
+  assert.equal(tasks.find(({ id }) => id === 'first').state, '完了');
+  assert.equal(tasks.find(({ id }) => id === 'second').state, '未着手');
+});

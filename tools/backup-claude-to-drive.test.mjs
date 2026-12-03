@@ -52,6 +52,26 @@ test('robocopy は ERROR 2/3 の少数消失だけを許容し、両ミラーで
   assert.match(source, /WARN robocopy-vanished target=~\/\.codex/);
 });
 
+test('robocopy の日時付き ERROR 行からコードを取得し、ERROR 2/3 以外は許容しない', () => {
+  const functionMatch = source.match(/function Test-RobocopyOnlyVanished[\s\S]*?\n\}/);
+  assert.ok(functionMatch, 'Test-RobocopyOnlyVanished 関数が見つからない');
+  const patternMatch = functionMatch[0].match(/-match '([^']+)'/);
+  assert.ok(patternMatch, 'ERROR 行の正規表現が見つからない');
+  const errorPattern = new RegExp(patternMatch[1]);
+  const lines = [
+    '2026/12/03 15:41:20 ERROR 2 (0x00000002) Copying File C:\\Users\\user\\.claude\\routing-overrides.json.31348.0949bbd9f219.tmp',
+    '2026/12/03 14:25:26 ERROR 2 (0x00000002) Accessing Destination Directory C:\\Users\\user\\.claude\\logs\\process-hygiene.log.runner-lock\\',
+  ];
+
+  assert.deepEqual(lines.map((line) => Number(errorPattern.exec(line)?.[1])), [2, 2]);
+
+  const error5 = '2026/12/03 15:41:20 ERROR 5 (0x00000005) Copying File X';
+  const codes = [...lines, error5].map((line) => Number(errorPattern.exec(line)?.[1]));
+  assert.deepEqual(codes, [2, 2, 5]);
+  assert.equal(codes.every((code) => [2, 3].includes(code)), false,
+    'ERROR 5 を消失エラーとして許容している');
+});
+
 // ---- rclone 経路の修正 検証テスト（backup-claude-to-drive.ps1） ----
 
 /**

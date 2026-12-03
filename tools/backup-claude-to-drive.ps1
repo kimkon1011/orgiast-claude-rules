@@ -48,7 +48,7 @@ function Write-Event([string]$Message) {
 
 function Test-RobocopyOnlyVanished([int]$ExitCode, [object[]]$Output) {
   $errors = @($Output | ForEach-Object {
-      if ([string]$_ -match '^\s*ERROR\s+(\d+)\s+\(0x[0-9A-Fa-f]+\)') {
+      if ([string]$_ -match '^\s*(?:\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+)?ERROR\s+(\d+)\s+\(0x[0-9A-Fa-f]+\)') {
         [pscustomobject]@{ Code = [int]$Matches[1]; Line = ([string]$_).Trim() }
       }
     })

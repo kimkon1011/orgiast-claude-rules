@@ -38,3 +38,19 @@ test('実フック入口が拒否を記録、再試行で期限を保持、正�
   assert.equal(items.length, 1); assert.equal(items[0].dueAt, '2026-12-03T00:00:00Z');
   assert.ok(fs.readdirSync(home)[0].endsWith('.synced'));
 });
+test('既存台帳チェック入口が追跡行を取り込み、催促せず保持する', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blocked-ledger-fixture-'));
+  const home = path.join(root, 'approval-block-queue');
+  queueBlockedSend(input, [input.tool_input], { home });
+  const args = ['tools/followup-ledger.mjs', 'check', '--store', 'local', '--no-scan', '--no-nudge', '--all-pcs', '--alert-file', path.join(root, 'ALERT.md')];
+  const env = { ...process.env, FOLLOWUP_LEDGER_HOME: root, ORGIAST_HOME: root, FOLLOWUP_ADAPTER: 'mock', FOLLOWUP_NO_SCAN: '1' };
+  for (let i = 0; i < 2; i++) {
+    const out = spawnSync(process.execPath, args, { encoding: 'utf8', env });
+    assert.equal(out.status, 0, out.stderr);
+    const ledger = JSON.parse(fs.readFileSync(path.join(root, 'ledger.json'), 'utf8'));
+    assert.equal(ledger.items.length, 1);
+    assert.equal(ledger.items[0].status, '止まった');
+    assert.equal(ledger.items[0].ownerAi, 'ふわ');
+    assert.equal(ledger.items[0].lastSentId, '');
+  }
+});

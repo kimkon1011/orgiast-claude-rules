@@ -484,12 +484,13 @@ export async function hookMain() {
 
 test('a timed-out kim-inbox gate with a completed context still reaches mergeResults', async t => {
   const home = fixture(t);
+  // Windows worker startup can exceed one second; the 30-second stall still times out.
   const inbox = script(home, 'kim-inbox-probe', `
 import { spawnSync } from 'node:child_process';
 export async function hookMain() {
   console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',additionalContext:'KIM-READY'}}));
   spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},30000)'], { windowsHide: true });
-}`, { name: 'kim-inbox.mjs', critical: true, timeout: 1 });
+}`, { name: 'kim-inbox.mjs', critical: true, timeout: 3 });
   const out = await dispatch('PreToolUse', '{}', { home, concurrency: 1, overloaded: false, manifest: { events: { PreToolUse: [inbox] } } });
   // The context is delivered despite the stall; only the unfinished reason is recorded.
   assert.equal(out.metrics.timedOut, 1);

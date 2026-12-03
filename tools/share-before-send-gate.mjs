@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-export const GATE_CONTRACT = {"name":"share-before-send-gate","remedies":[{"kind":"repo-file","ref":"tools/drive-share.mjs"}]};
+export const GATE_CONTRACT = {"name":"share-before-send-gate","remedies":[{"kind":"repo-file","ref":"tools/share-evidence.mjs"}]};
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendFileSync, mkdirSync } from 'node:fs';
@@ -8,8 +8,9 @@ import { extractFileId, shareLedgerPath } from './lib/drive-share.mjs';
 import { extractAddresses } from './internal-recipient-gmail-guard.mjs';
 import { readStdin } from './transcript-tail.mjs';
 import { isEntry } from './is-entry.mjs';
+import { getShareToken, activePermissions, recipientPermission, hasEvidence, chatEmails, withDeadline } from './share-evidence.mjs';
 
-export const HOOK_MATCHER = 'mcp__claude_ai_Discord[^|]*__(send_dm|send_message|reply_message)|mcp__claude_ai_Gmail(?:_\\d+)?__(send_message|create_draft|reply|forward|update_draft)|Bash|PowerShell';
+export const HOOK_MATCHER = 'mcp__claude_ai_Discord[^|]*__(send_dm|send_message|reply_message)|mcp__claude_ai_Gmail(?:_\\d+)?__(send_message|create_draft|reply|forward|update_draft)|mcp__beeper__send_message|mcp__claude_ai_Slack[^|]*__(send_message|post_message|reply)|Bash|PowerShell';
 const TARGET = new RegExp(`^(?:${HOOK_MATCHER})$`);
 const SHELL = /^(?:Bash|PowerShell)$/;
 export function fileIds(text) {
@@ -20,78 +21,122 @@ export function driveUrls(text) {
   return [...new Set(String(text).match(/https?:\/\/(?:(?:docs|drive)\.google\.com|forms\.gle)(?=[/\s]|$)[^\s<>"'\\)\]。」、]+/gi) ?? [])];
 }
 
+export function sharedUrls(text) {
+  const candidates = String(text).match(/https?:\/\/[^\s<>"'\\)\]。」、]+/gi) ?? [];
+  return [...new Set(candidates.filter(raw => {
+    const url = new URL(raw), host = url.hostname.toLowerCase();
+    if (/^(?:docs|drive)\.google\.com$/.test(host) || host === 'forms.gle') return true;
+    return (/(?:^|\.)dropbox\.com$/.test(host) && /^\/(?:s|scl\/fi|sh)\//.test(url.pathname)) ||
+      ['dl.dropboxusercontent.com', 'db.tt', '1drv.ms', 'onedrive.live.com'].includes(host) ||
+      host.endsWith('.sharepoint.com') || (/(?:^|\.)box\.com$/.test(host) && /^\/s\//.test(url.pathname));
+  }))];
+}
+
+function remediation(check, recipients, chat) {
+  const missing = check.missing?.length ? check.missing : recipients.length ? recipients : [chat ? `chat:${chat}` : '宛先不明'];
+  const target = missing.filter(x => x.includes('@')).join(',') || '<宛先メール>';
+  const action = check.google ? `node tools/share-evidence.mjs grant --id ${check.id ?? '<GoogleファイルID>'} --to ${target} --role reader（通知メールは出しません）` :
+    `相手が開けることを確認後: ${(chat ? [`chat:${chat}`] : recipients.length ? recipients : ['<宛先メール>']).map(to => `node tools/share-evidence.mjs record --id "${check.url}" --to "${to}" --role reader --source manual`).join('\n')}`;
+  return `${check.url}: ${check.reason}。開けない宛先: ${missing.join(', ')}。${!recipients.length ? `相手のメールアドレスの指定が必要。${chat ? `node tools/share-evidence.mjs link-chat --chat "${chat}" --to <宛先メール>。` : ''}` : ''}${action}`;
+}
+
 const EXTERNAL_MIMES = new Set(['application/pdf', 'application/vnd.google-apps.folder', ...['document', 'spreadsheet', 'presentation', 'drawing', 'form'].map(type => `application/vnd.google-apps.${type}`)]);
 const loginUrl = url => /(?:^|\.)accounts\.google\.com$/i.test(url.hostname) || /\/ServiceLogin(?:[/?]|$)/i.test(url.pathname);
 const googleDownloadUrl = url => url.protocol === 'https:' && !url.username && !url.password && !url.port &&
   /(?:^|\.)(?:google\.com|googleusercontent\.com)$/.test(url.hostname);
 
-/** Strict external delivery check. No ledger, individual shares or anonymous fallback prove permissions. */
+/** Unknown recipients need an existing public ACL or appropriately scoped evidence. */
 export async function checkExternalLinks(text, dependencies = {}) {
   return checkLiveLinks(text, [], dependencies);
 }
 
-const VIEW_ROLES = new Set(['reader', 'commenter', 'writer', 'fileOrganizer', 'organizer', 'owner']);
-
 export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
-  const urls = driveUrls(text);
+  const urls = sharedUrls(text);
   if (!urls.length) return { decision: 'pass', checks: [] };
-  const { getDriveToken } = await import('./lib/drive-auth.mjs');
   const { gwsFetch } = await import('./lib/gws-proxy.mjs');
-  const getToken = dependencies.getToken ?? getDriveToken;
+  const getToken = dependencies.getToken ?? getShareToken;
   const fetchImpl = dependencies.fetchImpl ?? globalThis.fetch;
   const apiFetch = dependencies.apiFetch ?? ((url, options) => gwsFetch(url, options, { fetchImpl }));
   const checks = [];
+  const now = dependencies.now ?? Date.now();
+  recipients = [...new Set(recipients.map(email => email.toLowerCase()))];
+  const chat = dependencies.chat;
+  if (chat && !recipients.length) recipients = chatEmails(chat, dependencies);
   const deadline = Date.now() + (dependencies.timeoutMs ?? 8000);
   for (const originalUrl of urls) {
-    const check = { url: originalUrl };
+    const check = { url: originalUrl, google: /^(?:(?:docs|drive)\.google\.com|forms\.gle)$/i.test(new URL(originalUrl).hostname) };
+    if (!check.google) {
+      check.ok = Boolean(hasEvidence(originalUrl, recipients, { ...dependencies, now, days: 30 }));
+      if (!check.ok) check.reason = '30日以内の宛先別共有証跡がありません';
+      checks.push(check); continue;
+    }
+    let liveKnown = false, invalidLink = false;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()));
     const signal = controller.signal;
     const json = async (url, token) => {
+      signal.throwIfAborted();
       const response = await apiFetch(url, { headers: { Authorization: `Bearer ${token}` }, signal });
       if (!response.ok) throw Error(`Drive API HTTP ${response.status}`);
-      return response.json();
+      const result = await response.json();
+      signal.throwIfAborted();
+      return result;
     };
     try {
-      if (Date.now() >= deadline) controller.abort();
-      signal.throwIfAborted();
       let current = new URL(originalUrl);
       const id = extractFileId(originalUrl);
-      if (!id || current.protocol !== 'https:') throw Error('Drive/Docs URL が不正です');
+      check.id = id;
+      invalidLink = true;
+      if (!id || current.protocol !== 'https:' || current.username || current.password || current.port) throw Error('Drive/Docs URL が不正です');
       if ([...current.searchParams].some(([key, value]) => key.toLowerCase() === 'rtpof' && value.toLowerCase() === 'true')) throw Error('rtpof=true の Office 表示URLは送れません');
-      const token = await getToken({ impersonate: 'seisaku-team@orgiast.jp', signal, fetchImpl });
-      const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`;
-      const meta = await json(`${base}?fields=mimeType,owners(emailAddress)&supportsAllDrives=true`, token);
-      check.mimeType = meta.mimeType;
-      if (!EXTERNAL_MIMES.has(meta.mimeType) && !meta.mimeType?.startsWith('video/')) throw Error(`Google形式・PDF・動画・フォルダのいずれかが必要です（${meta.mimeType ?? 'MIME不明'}）`);
-      // A native file can still have a URL requesting an Office download.
       if (/(?:\.|\/export\/)(?:pptx?|xlsx?|docx?)(?:$|[/?#])/i.test(current.pathname) ||
           [...current.searchParams].some(([key, value]) => /^(?:format|exportFormat|mimeType)$/i.test(key) && /^(?:pptx?|xlsx?|docx?)$|officedocument|msword|ms-excel|ms-powerpoint/i.test(value))) throw Error('Office形式の書き出しURLは送れません');
+      invalidLink = false;
+      if (Date.now() >= deadline) controller.abort();
+      signal.throwIfAborted();
+      // Race even a dependency that fails to honour AbortSignal (including token acquisition).
+      await withDeadline(async () => {
+      const token = await getToken({ impersonate: 'seisaku-team@orgiast.jp', signal, fetchImpl });
+      signal.throwIfAborted();
+      if (!token) throw Error('認証がないため確認できません');
+      const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`;
+      const meta = await json(`${base}?${new URLSearchParams({ fields: 'mimeType,owners(emailAddress),permissions(type,role,allowFileDiscovery,emailAddress,domain,expirationTime,deleted,view)', supportsAllDrives: 'true' })}`, token);
+      check.mimeType = meta.mimeType;
+      if (!EXTERNAL_MIMES.has(meta.mimeType) && !meta.mimeType?.startsWith('video/')) { invalidLink = true; throw Error(`Google形式・PDF・動画・フォルダのいずれかが必要です（${meta.mimeType ?? 'MIME不明'}）`); }
       const owner = meta.owners?.map(x => x.emailAddress).find(email => /@orgiast\.jp$/i.test(email));
       const ownerToken = owner && owner !== 'seisaku-team@orgiast.jp' ? await getToken({ impersonate: owner, signal, fetchImpl }) : token;
+      if (!ownerToken) throw Error('認証がないため確認できません');
       const permissions = [];
-      let pageToken;
-      do {
-        const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, ownerToken);
-        permissions.push(...(result.permissions ?? [])); pageToken = result.nextPageToken;
-      } while (pageToken);
-      const active = permissions.filter(p => !p.deleted && !p.view &&
-        (!p.expirationTime || Date.parse(p.expirationTime) > Date.now()));
+      if (Array.isArray(meta.permissions)) permissions.push(...meta.permissions);
+      else {
+        const pages = new Set();
+        let pageToken;
+        do {
+          const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,domain,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, ownerToken);
+          if (!Array.isArray(result.permissions ?? [])) throw Error('権限一覧を確認できません');
+          permissions.push(...(result.permissions ?? [])); pageToken = result.nextPageToken;
+          if (pageToken && pages.has(pageToken)) throw Error('権限一覧のページが循環しています');
+          pages.add(pageToken);
+        } while (pageToken);
+      }
+      signal.throwIfAborted();
+      liveKnown = true;
+      const active = activePermissions(permissions, now);
+      check.missing = recipients.filter(email => !recipientPermission(active, email, now));
       // Form ACLs do not prove that the recipient-facing form is published.
       if (meta.mimeType !== 'application/vnd.google-apps.form' && recipients.length &&
-          recipients.every(email => active.some(p => p.type === 'user' &&
-            p.emailAddress?.toLowerCase() === email && VIEW_ROLES.has(p.role)))) {
+          !check.missing.length) {
         check.ok = true;
-        checks.push(check);
-        continue;
+        return;
       }
       const publicPermissions = active.filter(p => p.type === 'anyone');
-      if (publicPermissions.length !== 1 || publicPermissions[0].role !== 'reader' || publicPermissions[0].allowFileDiscovery !== false) throw Error('anyoneWithLink reader（検索非公開）が必要です');
+      if (publicPermissions.length !== 1 || publicPermissions[0].role !== 'reader' || publicPermissions[0].allowFileDiscovery !== false) throw Error('宛先の閲覧権限を確認できません（anyoneWithLink reader の既存権限もありません）');
       for (let hop = 0; ; hop++) {
         if (loginUrl(current)) throw Error('ログイン画面への転送を検出しました');
         if (!googleDownloadUrl(current)) throw Error('Google以外または不正な転送先です');
         // Do not forward API headers or cookies, even across redirects.
         const response = await fetchImpl(current.href, { redirect: 'manual', credentials: 'omit', signal });
+        signal.throwIfAborted();
         const location = response.headers.get('location');
         if (location && loginUrl(new URL(location, current))) throw Error('ログイン画面への転送を検出しました');
         if ([301, 302, 303, 307, 308].includes(response.status)) {
@@ -109,18 +154,31 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
               /<form\b[^>]*action=["'][^"']*(?:accounts\.google\.com|ServiceLogin|signin)/i.test(html) ||
               /(?:location(?:\.href)?\s*=|http-equiv=["']refresh["'])[^\n]{0,300}ServiceLogin/i.test(html)) throw Error('HTTP 200 のログイン画面を検出しました');
         } else await response.body?.cancel();
+        signal.throwIfAborted();
         check.httpStatus = response.status; check.finalUrl = current.href; check.ok = true; break;
       }
+      }, Math.max(1, deadline - Date.now()));
     } catch (error) {
       // Token/network error bodies can contain private information. Return only actionable categories.
       check.ok = false;
       check.reason = controller.signal.aborted || ['AbortError', 'TimeoutError'].includes(error?.name) ? '確認がタイムアウトしました' :
-        /^(?:Drive API HTTP \d{3}|Google形式|Office形式|rtpof=true|Drive\/Docs URL|anyoneWithLink|ログイン画面|Google以外|転送回数|未ログイン取得|HTTP 200)/.test(error?.message ?? '') ? error.message : 'Drive認証・権限照会または未ログイン取得に失敗しました';
-    } finally { clearTimeout(timer); }
+        /^(?:Drive API HTTP \d{3}|Google形式|Office形式|rtpof=true|Drive\/Docs URL|宛先の閲覧権限|認証がない|ログイン画面|Google以外|転送回数|未ログイン取得|HTTP 200)/.test(error?.message ?? '') ? error.message : 'Drive認証・権限照会または未ログイン取得に失敗しました';
+      if (!liveKnown && !invalidLink) {
+        check.ok = Boolean(hasEvidence(originalUrl, recipients, { ...dependencies, now, days: 7 }));
+        if (check.ok) check.evidence = true;
+        else check.reason += '。確認できない＝止める（7日以内の宛先別証跡なし）';
+      }
+    } finally { clearTimeout(timer); controller.abort(); }
     checks.push(check);
   }
   const failures = checks.filter(x => !x.ok);
-  return { decision: failures.length ? 'block' : 'pass', checks, ...(failures.length ? { reason: failures.map(x => `${x.url}: ${x.reason}`).join('\n') } : {}) };
+  return { decision: failures.length ? 'block' : 'pass', checks, ...(failures.length ? { reason: failures.map(x => remediation(x, recipients, chat)).join('\n') } : {}) };
+}
+
+export async function assertChatLinks(text, chatID, dependencies = {}) {
+  const result = await checkLiveLinks(text, [], { ...dependencies, chat: `beeper:${chatID}` });
+  if (result.decision === 'block') throw Error(`[SHARE-BEFORE-SEND] ${result.reason}`);
+  return result;
 }
 
 export async function assertExternalLinks(text, dependencies) {
@@ -139,6 +197,61 @@ export async function externalBodyFileMain(argv, dependencies) {
 }
 function tokens(command) {
   return (command.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []).map(t => t.replace(/(["'])(.*?)\1/g, '$2'));
+}
+
+const SEND_SCRIPT = /\b(?:gmail-draft|beeper-send|line-group-send|discord-dm|discord-webhook-post|beeper-api)\.mjs\b|\bdiscord-post\.ps1\b/;
+const BODY_FLAG = /^(?:--(?:body-file|message-file|content-file|text-file)|-BodyFile)(?:=(.*))?$/i;
+function option(argv, names) {
+  for (let i = 0; i < argv.length; i++) {
+    const [key, ...rest] = argv[i].split('=');
+    if (names.some(name => name.toLowerCase() === key.toLowerCase())) return rest.length ? rest.join('=') : argv[i + 1];
+  }
+}
+async function judgeLive(input, checkLive, dependencies) {
+  const args = input.tool_input ?? {};
+  const inputText = value => typeof value === 'string' ? value : value && typeof value === 'object' ? Object.values(value).map(inputText).join('\n') : '';
+  let text = inputText(args), recipients = [], chat;
+  if (SHELL.test(input.tool_name)) {
+    const command = String(args.command ?? args.cmd ?? '');
+    if (!SEND_SCRIPT.test(command)) return { decision: 'pass' };
+    text = command;
+    const argv = tokens(command);
+    for (let i = 0; i < argv.length; i++) {
+      const match = argv[i].match(BODY_FLAG);
+      if (!match) continue;
+      const file = match[1] ?? argv[++i];
+      try { text += '\n' + fs.readFileSync(path.resolve(input.cwd || process.cwd(), file), 'utf8'); }
+      catch { return { decision: 'block', reason: '本文ファイルを読み取れないため送信を止めました' }; }
+    }
+    if (/\bgmail-draft\.mjs\b/.test(command)) {
+      recipients = extractAddresses({ to: argv.flatMap((arg, i) => /^--(?:to|cc|bcc)(?:=|$)/.test(arg) ? [arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[i + 1] ?? ''] : []) });
+    } else {
+      let channel, id;
+      if (/\bbeeper-send\.mjs\b/.test(command)) { channel = 'beeper'; id = option(argv, ['--chat']); }
+      else if (/\bline-group-send\.mjs\b/.test(command)) { channel = 'line'; id = option(argv, ['--group']); }
+      else if (/\bdiscord-dm\.mjs\b/.test(command)) {
+        channel = 'discord';
+        const index = argv.findIndex(arg => /(?:^|[\\/])discord-dm\.mjs$/.test(arg));
+        id = argv[index + 1];
+      } else if (/\bdiscord-post\.ps1\b/.test(command)) { channel = 'discord'; id = option(argv, ['-Chat']); }
+      else if (/\bbeeper-api\.mjs\b/.test(command)) {
+        channel = 'beeper'; id = /\bsendMessage\s*\(\s*['"]([^'"]+)['"]/.exec(command)?.[1];
+      }
+      // discord-webhook-post exports a function, has no CLI target argument.
+      // A webhook URL/secret is never used as a recipient identifier.
+      if (id && !/^[-$]/.test(id) && !/[;|&`]/.test(id)) chat = `${channel}:${id}`;
+      else if (sharedUrls(text).length) return { decision: 'block', reason: sharedUrls(text).map(url => `${url}: 開けない宛先: 宛先不明。送信先チャットIDを取得できません。相手のメールアドレスの指定が必要。node tools/share-evidence.mjs link-chat --chat <channel>:<chatId> --to <宛先メール> を登録し、送信先を明示してください`).join('\n') };
+    }
+  } else if (/Gmail/.test(input.tool_name)) {
+    recipients = extractAddresses(args);
+  } else {
+    const channel = /beeper/.test(input.tool_name) ? 'beeper' : /Slack/.test(input.tool_name) ? 'slack' : 'discord';
+    const id = args.chatID ?? args.chatId ?? args.channel_id ?? args.channelId ?? args.channel ?? args.recipient_id ?? args.user_id ?? args.userId ?? args.user;
+    if (typeof id === 'string' && id) chat = `${channel}:${id}`;
+  }
+  if (!sharedUrls(text).length) return { decision: 'pass', checks: [] };
+  if (chat) recipients = chatEmails(chat, dependencies);
+  return checkLive(text, recipients, { ...dependencies, chat });
 }
 function transcriptIds(raw) {
   const ids = new Set();
@@ -189,13 +302,13 @@ async function awaitOrThrow(checkFn, fileIds) {
   return { publicIds: pub, publicSet: new Set(pub), failures };
 }
 
-export async function judge(input, { ledgerPath = shareLedgerPath(), now = Date.now(), checkAnyone, checkExternal = checkExternalLinks, checkLive } = {}) {
+export async function judge(input, { ledgerPath = shareLedgerPath(), now = Date.now(), checkAnyone, checkExternal = checkExternalLinks, checkLive, ...dependencies } = {}) {
   if (!input || typeof input !== 'object') throw new Error('hook 入力が不正です');
   if (!TARGET.test(input.tool_name ?? '')) return { decision: 'pass' };
+  if (checkLive) return judgeLive(input, checkLive, { ...dependencies, now });
   const args = input.tool_input ?? {};
-  const inputText = value => typeof value === 'string' ? value :
-    value && typeof value === 'object' ? Object.values(value).map(inputText).join('\n') : '';
-  let text = checkLive ? inputText(args) : JSON.stringify(args);
+  // Legacy offline callers retain their old API; the installed hook always uses judgeLive.
+  let text = JSON.stringify(args);
   if (SHELL.test(input.tool_name)) {
     text = String(args.command ?? '');
     if (!/\b(?:discord-dm|gmail-draft)\.mjs\b/.test(text)) return { decision: 'pass' };
@@ -210,29 +323,16 @@ export async function judge(input, { ledgerPath = shareLedgerPath(), now = Date.
         if (!file) throw new Error('本文ファイル指定が不正です');
         text += '\n' + fs.readFileSync(path.resolve(input.cwd || process.cwd(), file), 'utf8');
       } catch (error) {
-        if (externalShell || checkLive) return { decision: 'block', checks: [], reason: '本文ファイルを読み取れないため送信を止めました' };
+        if (externalShell) return { decision: 'block', checks: [], reason: '本文ファイルを読み取れないため送信を止めました' };
         throw error;
       }
     }
     if (externalShell) return checkExternal(text);
-    if (checkLive) {
-      const recipients = /\bgmail-draft\.mjs\b/.test(text) ?
-        extractAddresses({ to: argv.flatMap((arg, i) => /^--(?:to|cc|bcc)(?:=|$)/.test(arg) ?
-          [arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[i + 1] ?? ''] : []) }) : [];
-      return checkLive(text, recipients);
-    }
   } else if (/Gmail/.test(input.tool_name)) {
     const recipients = extractAddresses(args);
-    if (checkLive) {
-      if (recipients.some(e => !/@orgiast\.jp$/i.test(e))) return checkExternal(text);
-      // Some mail tools infer recipients from a thread. Public access is required
-      // unless the complete recipient list is supplied by a new message.
-      return checkLive(text, /__send_message$/.test(input.tool_name) ? recipients : []);
-    }
     if (recipients.length && recipients.every(e => e === 'kim@orgiast.jp')) return { decision: 'pass' };
     if (recipients.some(e => !/@orgiast\.jp$/i.test(e))) return checkExternal(Object.values(args).filter(x => typeof x === 'string').join('\n'));
   }
-  if (checkLive) return checkLive(text, []);
   const ids = fileIds(text);
   if (!ids.length) return { decision: 'pass' };
   // Evidence files are read only after finding a target link. I/O/parse failures
@@ -344,17 +444,23 @@ export async function checkAnyoneOnDrive(fileId, dependencies = {}) {
   }
 }
 
-export async function main() {
+export async function main({ read = readStdin, judgeImpl = judge, log = console.log, errorLog = console.error } = {}) {
+  const deny = reason => log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
+  let input, raw;
+  try { raw = await read(); }
+  catch { deny('共有権限の検査入力を読み取れません。確認できない＝止める'); return; }
   try {
-    const raw = await readStdin();
     if (!raw.trim()) return;
-    const result = await judge(JSON.parse(raw), { checkLive: checkLiveLinks });
+    input = JSON.parse(raw);
+  } catch { errorLog('[SHARE-BEFORE-SEND] フック入力を処理できませんでした'); return; }
+  try {
+    const result = await judgeImpl(input, { checkLive: checkLiveLinks });
     if (result.decision === 'block') {
       // Hook denials use stdout JSON with exit 0. Exit 2 makes the policy runner
       // read stderr instead, discarding this reason. The standalone CLI keeps 2.
-      console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: result.reason } }));
+      deny(result.reason);
     }
-  } catch { console.error('[SHARE-BEFORE-SEND] フック入力を処理できませんでした'); }
+  } catch { deny('共有権限の判定中にエラーが発生しました。確認できない＝止める。宛先・本文・証跡台帳を点検して再実行してください'); }
 }
 if (isEntry(import.meta.url)) {
   if (process.argv.length > 2) process.exitCode = await externalBodyFileMain(process.argv.slice(2));

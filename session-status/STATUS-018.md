@@ -1,9 +1,10 @@
-# session-status  PC=018  host=018  updated 2026-12-03 18:05 JST
+# session-status  PC=018  host=018  updated 2026-12-03 19:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 97
+- 案件数: 100
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
+- 018・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・as8-summary-empty・停止・最終更新 11/30 10:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・autosession-fix-1128・停止・最終更新 11/28 18:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — auto-session-repo の rescue ブランチ固定の解消（018 / 2026-11-29）・完了（残り1件は次回の自動起動ログ待ち）・目的の修正は実測で完了。残るのは実ログの読み戻しだけで、次回 auto-session 起動時に確認できる。・期限なし（次回の auto-session 起動時）・次:`~/.claude/logs/auto-session-launcher.log` を tail し、「pinnedTree を更新できないため使い捨て tree …-fallback-… から起動します」が出ていないことを確認する。出ていたら `C:\Users\kimko\.claude\nightly-repo\.git\worktrees\auto
@@ -83,6 +84,8 @@
 - 018・stall-scan-seat-1128・停止・最終更新 11/28 13:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・stop-confirm-rule-1201・完了・文A・文B（全体最適原則・既存作業の無断停止禁止）をCLAUDE.md・rules/session-status.md・learning配下へローカル追記し、読み戻し確認・十通りのテスト全件PASSまで完了した。GitHub正本へのcommit/pushは008担当のため未実施（依頼範囲外）。・期限なし・次:なし。金さんの追加指示（停止済みのトライアル確認・エイト定期報告の再開可否）があれば、その指示を受けてから対応する。
 - 018・t1555u-finish-1303・停止・最終更新 12/03 13:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・t1610u-kokusai-list-018-1203・停止・最終更新 12/03 18:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t706u-1125・停止・最終更新 11/25 11:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — SessionCapEnforce の scan fail（文字化けで JSON.parse 失敗）・進行中・真因を特定し直した。委譲先（deepseek / cheap-code:deepseek / codex）はいずれも完走せず、実装が未完・期限永続チェック `sessioncap-encoding-fixed` の deadline = 2026-12-01T10:13:38Z・次:下の「真因」に沿った指示書で再委譲し、`node --test` の pass を確認して PR を着地させる
 - 018・task-workdir-1129・停止・最終更新 11/29 08:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

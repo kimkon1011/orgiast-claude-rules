@@ -72,15 +72,15 @@ test('既読 single を自動送信し本文読み戻し、kim-inboxへinfo記�
   await runOnce(f.options); assert.equal(f.sent.length, 1); assert.equal(f.inboxItems.length, 1);
 });
 
-test('自動返信: 関連チャットの未読画像を検出して送信せず保留', async t => {
+test('自動返信: 別チャットの未読画像では止めない（送り先チャット自身のみ判定・2026-12-03 金さん判断）', async t => {
   const target = chat({ participants: { items: [{ id: 'peer', fullName: '田中' }] } });
   const related = chat({ id: 'related', title: '別の会話', lastActivity: new Date(NOW - 1000).toISOString(), participants: { items: [{ id: 'peer', fullName: '田中' }] } });
   const f = fixture(t, { chats: [target, related] });
   f.data.related = [message({ id: 'unread', text: '', attachments: [{ type: 'img', srcURL: 'mxc://fixture' }] })];
   // 実物の送信前照合を通す（fixture 既定の通過スタブを外す）
   const result = await runOnce({ ...f.options, preSendCheck: undefined });
-  assert.equal(result.replied, 0); assert.equal(f.sent.length, 0);
-  assert.ok(f.inboxItems.some(item => item.text.includes('UNREAD_IMAGE')));
+  assert.equal(result.replied, 1); assert.equal(f.sent.length, 1);
+  assert.ok(!f.inboxItems.some(item => item.text.includes('UNREAD_IMAGE')));
 });
 
 test('group の空 mentions でも HTML 金功勇メンションを拾い金額は暫定回答を送信', async t => {

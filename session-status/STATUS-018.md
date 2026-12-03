@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-03 16:05 JST
+# session-status  PC=018  host=018  updated 2026-12-03 17:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 98
+- 案件数: 97
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・as8-summary-empty・停止・最終更新 11/30 10:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -78,7 +78,6 @@
 - 018・session-claims-mflag-1129・停止・最終更新 11/29 22:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・018 Cドライブ空き不足の解消・金さん待ち・主因の47GBファイルをDへ退避・検証まで終えたが、C側の元ファイル削除が承認必須（kim-inbox ki-20261128011329-8fd0）・期限なし（ただし空き12GBのままだと夜間ジョブが ENOSPC で失敗し続ける）・次:「消していい」の返事が来たら `rm /c/Users/kimko/Downloads/260224_view.zip` を実行し、`df -h /c` で空きが約59GBになることを読み戻して報告する。「待って」なら Downloads 配下・AppData 配下の次の大物を探す（du は .claude 配下30万ファイルで10分以上かかるため `fin
 - 018・session-start-1129・停止・最終更新 11/29 09:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・auto-session 枠8「2日連続失敗」の原因確定と修復・完了・2日分の run JSON・判定コード・PR 履歴を実読して真因を2つに分解し、誤報側の恒久修正が既に着地済み（PR #3040）であることを Windows 実機テスト 155件（pass 151 / fail 0）で検証した。・期限なし・次:なし。過去 run の summary 遡及補完だけは sensitive file 指定で不可のため、次回の夜間 run が成功すれば streak 通知は自然に止まる。
 - 018・shinko-image-1000・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — next-session-stale-check に delegation-health 参照を追加・停止・実装・単体テストまで完了したが、lane-guard がこのセッションの直接ツール実行を全面的に止めており（`Codex は生きている。codex-do へ渡せ`）、commit / PR 作成（`pr-land.mjs`）を実行できない。Codex 無人枠は 8/8 で 2026-11-28 0:00 JST まで回復しない。・期限なし・次:`C:\Users\kimko\.claude\wt-stale-check`（ブランチ `fix/stale-check-delegation-health`）の変更を `node tools/pr-land.mjs --title "fix(next-session-stale-check): delegation-health の finding id
 - 018・stall-scan-seat-1128・停止・最終更新 11/28 13:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -47,11 +47,28 @@ test('deny beats allow/ask, combines reasons and contexts; Stop combines block/s
   const stop = mergeResults('Stop', [{ status: 0, stdout: JSON.stringify({ decision: 'block', reason: 'one', systemMessage: 'hello' }) }, { status: 2, stderr: 'two' }, { status: 0, stdout: JSON.stringify({ systemMessage: 'world' }) }]);
   assert.deepEqual(stop.payload, { decision: 'block', reason: 'one\ntwo', systemMessage: 'hello\nworld' });
   assert.equal(mergeResults('PreToolUse', [{ status: 2, stderr: 'legacy' }]).payload.hookSpecificOutput.permissionDecision, 'deny');
+  const structuredExitTwo = mergeResults('PreToolUse', [{ status: 2, stdout: JSON.stringify({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'Drive link reason', additionalContext: 'remedy' } }), stderr: '' }]);
+  assert.deepEqual(structuredExitTwo.payload.hookSpecificOutput, { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Drive link reason', additionalContext: 'remedy' });
   assert.equal(mergeResults('SessionEnd', [{ status: 2, stderr: 'legacy' }]).status, 2);
   for (const event of ['SessionStart', 'UserPromptSubmit']) {
     assert.equal(mergeResults(event, [output({ additionalContext: 'a' }), output({ additionalContext: 'b' })]).payload.hookSpecificOutput.additionalContext, 'a\nb');
   }
 });
+test('denials always retain a nonblank reason across JSON and legacy exit codes', () => {
+  for (const status of [0, 2]) for (const [specificReason, reason, stderr, expected] of [
+    ['  MIME reason  ', 'other', 'diagnostic', 'MIME reason'],
+    [' \n ', '  top-level reason ', 'diagnostic', 'top-level reason'],
+    ['', '', ' legacy reason ', 'legacy reason'],
+    [undefined, undefined, ' \n ', 'Hook blocked the operation'],
+  ]) {
+    const result = mergeResults('PreToolUse', [{ status, stderr, stdout: JSON.stringify({ reason,
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: specificReason } }) }]);
+    assert.equal(result.status, 0);
+    assert.equal(result.payload.hookSpecificOutput.permissionDecision, 'deny');
+    assert.equal(result.payload.hookSpecificOutput.permissionDecisionReason, expected);
+  }
+});
+
 test('SessionStart emits sessionTitle without additionalContext', () => {
   const merged = mergeResults('SessionStart', [output({ sessionTitle: '999｜待機中' })]);
   assert.deepEqual(JSON.parse(merged.stdout), { hookSpecificOutput: { hookEventName: 'SessionStart', sessionTitle: '999｜待機中' } });

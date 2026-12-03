@@ -2,6 +2,7 @@
 export const GATE_CONTRACT = {"name":"mail-send-approval-gate","remedies":[{"kind":"repo-file","ref":"tools/gate-remedies.md","section":"mail-send-approval-gate"}]};
 import { registerCard } from './lib/approval-cards.mjs';
 import fs from 'node:fs';
+import { queueBlockedSend } from './lib/blocked-send-followup.mjs';
 import path from 'node:path';
 import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, option, outputDecision } from './lib/approval-evidence.mjs';
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
@@ -152,7 +153,17 @@ export async function judgeLive(input, { loadDraft, requireContext = true, consi
     return approval;
   } catch (error) { return block(error.message); }
 }
+export async function judgeAndTrack(input, { evaluate = judgeLive, record = queueBlockedSend } = {}) {
+  const decision = await evaluate(input);
+  if (decision.decision === 'block') {
+    let targets = [];
+    try { targets = sendTargets(input); } catch { /* retain unresolved attempt */ }
+    try { record(input, targets); }
+    catch { return { ...decision, reason: `${decision.reason}／送信拒否の追跡記録失敗（送信禁止のまま）` }; }
+  }
+  return decision;
+}
 if (isEntry(import.meta.url)) {
-  try { const raw = await readStdinWithTimeout(4000); if (raw.trim()) outputDecision(await judgeLive(JSON.parse(raw))); }
+  try { const raw = await readStdinWithTimeout(4000); if (raw.trim()) outputDecision(await judgeAndTrack(JSON.parse(raw))); }
   catch { outputDecision(block()); }
 }

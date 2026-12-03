@@ -1,4 +1,5 @@
 import dns from 'node:dns';
+import { createHash, randomUUID } from 'node:crypto';
 import { getDriveToken } from './drive-auth.mjs';
 import { gwsFetch } from './gws-proxy.mjs';
 import { withAbort } from './deadline-budget.mjs';
@@ -67,7 +68,7 @@ export function rawCellData(value) {
   return { userEnteredValue: { stringValue: String(value) } };
 }
 
-// Append POST is not retried: an ambiguous append response must be read back by id.
+// Append's structural POST is not retried: an ambiguous response must be read back by id.
 // GET, PUT, and idempotent values:batchUpdate wait and retry on 429/5xx responses and transient network failures.
 export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveToken, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRetries = 5, max429Retries = 8, random = Math.random, timeoutMs = Number(process.env.DEADLINE_FETCH_TIMEOUT_MS) || 60_000, onStage = () => {}, signal, totalTimeoutMs, signalProvider } = {}) {
   let token;
@@ -166,15 +167,12 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
   const cellRows = (rows) => rows.map((row) => ({ values: row.map(rawCellData) }));
   async function structuralWrite(id, conversions) {
     const requests = [];
-    for (const { range, rows, append: isAppend = false } of conversions) {
+    for (const { range, rows } of conversions) {
       const parsed = parseA1Range(range);
-      if (isAppend && parsed.columnIndex !== 0) throw new Error(`append fallback requires range starting at column A: ${range}`);
       const { sheetId } = await resolveSheetId(id, parsed.sheetTitle);
-      if (isAppend) requests.push({ appendCells: { sheetId, rows: cellRows(rows), fields: 'userEnteredValue' } });
-      else requests.push({ updateCells: { start: { sheetId, rowIndex: parsed.rowIndex, columnIndex: parsed.columnIndex }, rows: cellRows(rows), fields: 'userEnteredValue' } });
+      requests.push({ updateCells: { start: { sheetId, rowIndex: parsed.rowIndex, columnIndex: parsed.columnIndex }, rows: cellRows(rows), fields: 'userEnteredValue' } });
     }
-    // appendCells is non-idempotent: an ambiguous response must be read back rather than retried.
-    return request(id, ':batchUpdate', 'POST', { requests }, { retryablePost: conversions.every((item) => !item.append) });
+    return request(id, ':batchUpdate', 'POST', { requests }, { retryablePost: true });
   }
   async function withStructuralFallback(valuesWrite, structural) {
     if (relayRequiresStructuralWrites) return structural();
@@ -185,30 +183,92 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
       return structural();
     }
   }
-  const append = (id, range, rows) => withStructuralFallback(
-    () => request(id, `/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, 'POST', { range, majorDimension: 'ROWS', values: rows }),
-    async () => {
-      const parsed = parseA1Range(range);
-      if (parsed.columnIndex !== 0) throw new Error(`append fallback requires range starting at column A: ${range}`);
-      const resolved = await resolveSheetId(id, parsed.sheetTitle);
-      await structuralWrite(id, [{ range, rows, append: true }]);
-      const values = await get(id, range);
-      if (values.length < rows.length) throw new Error('append fallback read-back shorter than appended rows');
-      const last = values.length;
-      const first = last - rows.length + 1;
-      const updatedColumns = Math.max(0, ...rows.map((row) => row.length));
-      const lastCol = parsed.endColumn || columnLetters(updatedColumns);
-      return {
-        spreadsheetId: id,
-        updates: {
-          spreadsheetId: id,
-          updatedRange: `${quoteTab(resolved.title)}!A${first}:${lastCol}${last}`,
-          updatedRows: rows.length,
-          updatedColumns,
-        },
-      };
-    },
-  );
+  async function acquireAppendLock(id, sheetId) {
+    const metadataId = (createHash('sha256').update(`orgiast-append-v1:${id}:${sheetId}`).digest().readUInt32BE(0) & 0x7fffffff) || 1;
+    const lock = { metadataId, metadataKey: `orgiast.append.lock.v1.${sheetId}`, metadataValue: randomUUID(), location: { sheetId }, visibility: 'DOCUMENT' };
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        await request(id, ':batchUpdate', 'POST', { requests: [{ createDeveloperMetadata: { developerMetadata: lock } }] });
+        return lock;
+      } catch (error) {
+        // A duplicate metadataId is rejected atomically across PCs. No TTL or
+        // stealing: a paused owner may still write. Uncertain POSTs fail closed.
+        if (error.message !== 'Sheets POST HTTP 400') throw error;
+        let current;
+        try { current = await request(id, `/developerMetadata/${metadataId}`); }
+        catch (readError) { if (readError.message === 'Sheets GET HTTP 404') continue; throw readError; }
+        if (current.metadataKey !== lock.metadataKey || current.location?.sheetId !== sheetId) throw new Error(`append metadata ID collision: ${metadataId}`);
+        if (attempt === 5) throw new Error(`append lock busy: ${metadataId}; reconcile owner before retrying`);
+        await withAbort(signalProvider?.() || signal, () => sleep(Math.min(250 * 2 ** attempt, 2_000)));
+      }
+    }
+    throw new Error(`append lock contention: ${metadataId}`);
+  }
+  const deleteOwnedLock = lock => ({ deleteDeveloperMetadata: { dataFilter: { developerMetadataLookup: {
+    metadataId: lock.metadataId, metadataKey: lock.metadataKey, metadataValue: lock.metadataValue,
+  } } } });
+  // values.append detects a logical table, not a fixed starting column. Lock
+  // the tab across PCs, read the next row, then update at A without inserting
+  // rows. Existing row numbers stay stable for concurrent status updates.
+  const append = async (id, range, rows) => {
+    const parsed = parseA1Range(range);
+    if (parsed.columnIndex !== 0) throw new Error(`append requires range starting at column A: ${range}`);
+    if (!Array.isArray(rows) || !rows.length || rows.some(row => !Array.isArray(row) || !row.some(v => v !== '' && v != null))) {
+      throw new Error('append requires nonempty rows');
+    }
+    const updatedColumns = Math.max(...rows.map(row => row.length));
+    if (parsed.endColumn && updatedColumns > parseA1Range(parsed.endColumn).columnIndex + 1) {
+      throw new Error(`append row exceeds range width: ${range}`);
+    }
+    const resolved = await resolveSheetId(id, parsed.sheetTitle);
+    if (!Number.isInteger(resolved.sheetId) || !Number.isInteger(resolved.gridProperties?.rowCount)) throw new Error('append requires sheetId and grid rowCount metadata');
+    const lock = await acquireAppendLock(id, resolved.sheetId);
+    // Read the whole tab, including data outside the requested width. Restricting
+    // the read to A:AN can hide a detached table to its right or a later writer.
+    const readRange = quoteTab(resolved.title);
+    let before;
+    try { before = await get(id, readRange); }
+    catch (error) {
+      // No data POST was started; releasing only our own lock is safe.
+      await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(lock)] }, { retryablePost: true });
+      throw error;
+    }
+    const startIndex = before.length;
+    const endIndex = startIndex + rows.length;
+    const requests = [];
+    // A stale smaller cached grid size only adds spare blank rows at the end.
+    if (endIndex > resolved.gridProperties.rowCount) {
+      requests.push({ appendDimension: { sheetId: resolved.sheetId, dimension: 'ROWS', length: endIndex - resolved.gridProperties.rowCount } });
+    }
+    requests.push({ updateCells: { start: { sheetId: resolved.sheetId, rowIndex: startIndex, columnIndex: 0 }, rows: cellRows(rows), fields: 'userEnteredValue' } });
+    // Write and release commit together. Do not retry an ambiguous POST: the
+    // next writer may already own the tab and be using the newly appended rows.
+    requests.push(deleteOwnedLock(lock));
+    const written = await request(id, ':batchUpdate', 'POST', { requests });
+    if (written.replies?.at(-1)?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length !== 1) throw new Error('append lock release was not confirmed; reconcile before retrying');
+    const after = await get(id, readRange);
+    const normalize = row => {
+      const values = row.map(value => {
+        const raw = rawCellData(value).userEnteredValue;
+        return raw ? raw.stringValue ?? raw.numberValue ?? raw.boolValue : '';
+      });
+      while (values.length && values.at(-1) === '') values.pop();
+      return JSON.stringify(values);
+    };
+    const expected = rows.map(normalize);
+    const matches = [];
+    for (let start = before.length; start <= after.length - rows.length; start++) {
+      if (expected.every((value, i) => normalize(after[start + i] || []) === value)) matches.push(start);
+    }
+    // A later writer can append before our read-back. Locate the actual rows;
+    // never claim that our write is the last N rows or replay an uncertain POST.
+    if (matches.length !== 1) throw new Error('append read-back ambiguous or mismatched; reconcile by ID before retrying');
+    const first = matches[0] + 1;
+    const last = first + rows.length - 1;
+    const updatedRange = `${quoteTab(resolved.title)}!A${first}:${columnLetters(updatedColumns)}${last}`;
+    if (parseA1Range(updatedRange).columnIndex !== 0) throw new Error('append updatedRange must start at column A');
+    return { spreadsheetId: id, updates: { spreadsheetId: id, updatedRange, updatedRows: rows.length, updatedColumns } };
+  };
   // PUT overwrites the same range with the same values, so retrying the write is idempotent.
   const update = (id, range, rows) => withStructuralFallback(
     () => request(id, `/values/${encodeURIComponent(range)}?valueInputOption=RAW`, 'PUT', { range, majorDimension: 'ROWS', values: rows }),

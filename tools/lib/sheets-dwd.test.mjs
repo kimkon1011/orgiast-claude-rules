@@ -50,37 +50,7 @@ test('RAW cell mapping preserves strings and maps scalar and empty values', () =
   assert.deepEqual(rawCellData({ x: 1 }), { userEnteredValue: { stringValue: '[object Object]' } });
 });
 
-test('relay rejection falls back for append and remembers structural route', async () => {
-  const calls = [];
-  const fetchImpl = async (url, options) => {
-    calls.push({ url, options });
-    if (url.includes(':append')) throw relay403();
-    if (url.includes('?fields=')) return jsonResponse(200, { sheets: [{ properties: { title: 'ledger', sheetId: 7 } }] });
-    if (url.includes('/values/')) return jsonResponse(200, { values: [['old'], ['001']] });
-    return jsonResponse(200, { replies: [] });
-  };
-  const client = createSheetsClient({ fetchImpl, getToken: async () => 'token' });
-  await client.append('sheet', "'ledger'!A:AP", [['001', 2, true, null]]);
-  await client.update('sheet', "'ledger'!B12", [['next']]);
-  assert.equal(calls.filter(({ url }) => url.includes('/values/')).length, 2);
-  const bodies = calls.filter(({ url }) => url.endsWith(':batchUpdate')).map(({ options }) => JSON.parse(options.body));
-  assert.deepEqual(bodies[0].requests[0], { appendCells: { sheetId: 7, rows: [{ values: [
-    { userEnteredValue: { stringValue: '001' } }, { userEnteredValue: { numberValue: 2 } },
-    { userEnteredValue: { boolValue: true } }, {},
-  ] }], fields: 'userEnteredValue' } });
-  assert.deepEqual(bodies[1].requests[0].updateCells.start, { sheetId: 7, rowIndex: 11, columnIndex: 1 });
-});
 
-test('append fallback does not retry appendCells batchUpdate on 5xx', async () => {
-  const { client, calls, sleeps } = clientFor([
-    relay403(),
-    jsonResponse(200, { sheets: [{ properties: { title: 'expense', sheetId: 3 } }] }),
-    jsonResponse(503),
-  ]);
-  await assert.rejects(client.append('sheet', "'expense'!A:M", [['x']]), /Sheets POST HTTP 503/);
-  assert.equal(calls.filter(([url]) => url.endsWith(':batchUpdate')).length, 1);
-  assert.deepEqual(sleeps, []);
-});
 
 test('updateCells-only fallback batchUpdate still retries on 5xx', async () => {
   const { client, calls, sleeps } = clientFor([
@@ -94,29 +64,7 @@ test('updateCells-only fallback batchUpdate still retries on 5xx', async () => {
   assert.deepEqual(sleeps, [2_000]);
 });
 
-test('append fallback returns update range derived from read-back row count', async () => {
-  const { client } = clientFor([
-    relay403(),
-    jsonResponse(200, { sheets: [{ properties: { title: 'expense', sheetId: 3 } }] }),
-    jsonResponse(200, { replies: [] }),
-    jsonResponse(200, { values: [['h'], ['old'], ['a'], ['b']] }),
-  ]);
-  const result = await client.append('sheet', "'expense'!A:M", [['a', 1], ['b', 2]]);
-  assert.deepEqual(result, {
-    spreadsheetId: 'sheet',
-    updates: { spreadsheetId: 'sheet', updatedRange: "'expense'!A3:M4", updatedRows: 2, updatedColumns: 2 },
-  });
-});
 
-test('append fallback resolves an unspecified single tab and rejects short read-back', async () => {
-  const { client } = clientFor([
-    relay403(),
-    jsonResponse(200, { sheets: [{ properties: { title: 'only tab', sheetId: 3 } }] }),
-    jsonResponse(200, { replies: [] }),
-    jsonResponse(200, { values: [['one']] }),
-  ]);
-  await assert.rejects(client.append('sheet', 'A:M', [['a'], ['b']]), /append fallback read-back shorter than appended rows/);
-});
 
 test('relay rejection falls back for update', async () => {
   const { client, calls } = clientFor([
@@ -147,11 +95,6 @@ test('Google Response 403 does not trigger structural fallback', async () => {
   assert.equal(calls.length, 1);
 });
 
-test('append fallback refuses a non-A starting column', async () => {
-  const { client, calls } = clientFor([relay403()]);
-  await assert.rejects(client.append('sheet', 'tab!B:B', [['x']]), /requires range starting at column A/);
-  assert.equal(calls.length, 1);
-});
 
 test('GETは429から指数待機で再試行して成功する', async () => {
   const { client, calls, sleeps } = clientFor([
@@ -175,12 +118,6 @@ test('PUTはRetry-After秒を待って再試行する', async () => {
   assert.deepEqual(sleeps, [7_000]);
 });
 
-test('POSTは429でも再試行しない', async () => {
-  const { client, calls, sleeps } = clientFor([jsonResponse(429)]);
-  await assert.rejects(client.append('sheet', 'Tab!A1', [['value']]), /Sheets POST HTTP 429/);
-  assert.equal(calls.length, 1);
-  assert.deepEqual(sleeps, []);
-});
 
 test('429が6回続いても専用再試行枠で成功する', async () => {
   const { client, calls, sleeps } = clientFor([
@@ -259,13 +196,6 @@ test('GETは一時的な通信例外から指数待機で再試行して成功�
   assert.deepEqual(sleeps, [2_000]);
 });
 
-test('POSTは一時的な通信例外でも再試行しない', async () => {
-  const error = connectTimeout();
-  const { client, calls, sleeps } = clientFor([error]);
-  await assert.rejects(client.append('sheet', 'Tab!A1', [['value']]), (thrown) => thrown === error);
-  assert.equal(calls.length, 1);
-  assert.deepEqual(sleeps, []);
-});
 
 test('GETは通信例外でmaxRetriesを使い切ると最後の例外をそのまま投げる', async () => {
   const maxRetries = 2;
@@ -298,4 +228,173 @@ test('既定のfetchImplはgwsFetch（既存のfetchImpl注入テストは全て
   const passThrough = clientFor([jsonResponse(200, { values: [['ok']] })]);
   assert.deepEqual(await passThrough.client.get('sheet', 'Tab!A1'), [['ok']]);
   assert.equal(passThrough.calls.length, 1);
+});
+
+
+function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure} = {}) {
+  const state = shared || { values: structuredClone(initial), lock: null };
+  const calls = [];
+  const client = createSheetsClient({getToken: async () => 'token', sleep: async () => {},
+    fetchImpl: async (url, options) => {
+      calls.push({url, method: options.method, body: options.body && JSON.parse(options.body)});
+      if (url.includes('?fields=')) return jsonResponse(200, {sheets: [{properties: {title: 'ledger', sheetId: 7, gridProperties: {rowCount}}}]});
+      if (url.includes('/developerMetadata/')) return jsonResponse(state.lock ? 200 : 404, state.lock || {});
+      if (url.includes('/values/')) {
+        if (readFailure && state.lock) throw readFailure;
+        return jsonResponse(200, {values: structuredClone(state.values)});
+      }
+      assert.ok(url.endsWith(':batchUpdate'), 'must not call values.append');
+      const requests = JSON.parse(options.body).requests;
+      if (requests[0].createDeveloperMetadata) {
+        if (createFailure) return jsonResponse(createFailure);
+        if (state.lock) return jsonResponse(400);
+        state.lock = requests[0].createDeveloperMetadata.developerMetadata;
+        return jsonResponse(200, {replies: [{createDeveloperMetadata: {developerMetadata: state.lock}}]});
+      }
+      if (requests.length === 1 && requests[0].deleteDeveloperMetadata) {
+        assert.equal(requests[0].deleteDeveloperMetadata.dataFilter.developerMetadataLookup.metadataValue, state.lock.metadataValue);
+        const deleted = state.lock; state.lock = null;
+        return jsonResponse(200, {replies: [{deleteDeveloperMetadata: {deletedDeveloperMetadata: [deleted]}}]});
+      }
+      if (failure instanceof Error) throw failure;
+      if (failure) return jsonResponse(failure);
+      const write = requests.find(r => r.updateCells).updateCells;
+      assert.ok(requests.every(r => !r.insertDimension && !r.appendCells));
+      assert.equal(write.start.sheetId, 7);
+      assert.equal(write.start.columnIndex, 0);
+      assert.equal(write.fields, 'userEnteredValue');
+      const added = write.rows.map(row => row.values.map(cell => {
+        const raw = cell.userEnteredValue;
+        return raw ? raw.stringValue ?? raw.numberValue ?? raw.boolValue : '';
+      }));
+      if (beforeWrite) beforeWrite(state.values);
+      state.values.splice(write.start.rowIndex, added.length, ...added);
+      if (afterWrite) state.values = afterWrite(state.values, added);
+      const lookup = requests.at(-1).deleteDeveloperMetadata.dataFilter.developerMetadataLookup;
+      assert.equal(lookup.metadataValue, state.lock.metadataValue);
+      const deleted = state.lock; state.lock = null;
+      return jsonResponse(200, {replies: [...requests.slice(0,-1).map(() => ({})), {deleteDeveloperMetadata: {deletedDeveloperMetadata: [deleted]}}]});
+    }});
+  return {client, calls, state, values: () => state.values};
+}
+
+const dataWrites = h => h.calls.filter(c => c.body?.requests?.some(r => r.updateCells));
+
+test('atomic append starts at A after detached tables and preserves every existing cell', async () => {
+  const initial = [['id', 'value'], [], [...Array(39).fill(''), 'detached', 'right']];
+  const h = appendHarness({initial});
+  const result = await h.client.append('sheet', "'ledger'!A:AN", [['001', 2, true, null, '=literal'], ['second', false]]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A4:E5");
+  assert.deepEqual(h.values().slice(0, initial.length), initial);
+  assert.deepEqual(h.values().slice(initial.length), [['001', 2, true, '', '=literal'], ['second', false]]);
+  assert.equal(dataWrites(h).length, 1);
+  assert.ok(h.calls.filter(c => c.url.includes('/values/')).every(c => decodeURIComponent(c.url).includes("/values/'ledger'?")));
+});
+
+test('append locates its own rows when another writer appends before read-back', async () => {
+  const h = appendHarness({afterWrite: rows => [...rows, ['other writer']]});
+  const result = await h.client.append('sheet', "'ledger'!A:AN", [['mine', '', 0]]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A2:C2");
+  assert.equal(h.values().at(-1)[0], 'other writer');
+});
+
+test('append does not confuse an identical old row with the new row', async () => {
+  const h = appendHarness({initial: [['mine']]});
+  const result = await h.client.append('sheet', 'A:M', [['mine', '']]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A2:B2");
+});
+
+for (const [name, afterWrite] of [
+  ['shifted', (rows, added) => [...rows.slice(0, -added.length), ...added.map(r => ['', ...r])]],
+  ['missing', (rows, added) => rows.slice(0, -added.length)],
+  ['duplicate concurrent rows', (rows, added) => [...rows, ...added]],
+  ['wrong value', rows => [...rows.slice(0, -1), ['mine', 'changed']]],
+]) test('append rejects ' + name + ' read-back without another write', async () => {
+  const h = appendHarness({afterWrite});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:M', [['mine', 'expected']]), /read-back ambiguous or mismatched/);
+  assert.equal(dataWrites(h).length, 1);
+});
+
+for (const failure of [429, 503, connectTimeout(), putTimeout()]) test('atomic append never retries ambiguous POST: ' + (failure.message || failure), async () => {
+  const h = appendHarness({failure});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:M', [['mine']]));
+  assert.equal(dataWrites(h).length, 1);
+});
+
+test('append validates start column, width and empty rows before any request', async () => {
+  const h = appendHarness();
+  await assert.rejects(h.client.append('sheet', 'ledger!B:M', [['x']]), /starting at column A/);
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['x', 'y', 'z']]), /exceeds range width/);
+  for (const rows of [[], [[]], [['', null]], [['ok'], []]]) {
+    await assert.rejects(h.client.append('sheet', 'ledger!A:M', rows), /nonempty rows/);
+  }
+  assert.equal(h.calls.length, 0);
+});
+
+test('full grid expands without inserting or moving existing rows', async () => {
+  const h = appendHarness({initial: [['header']], rowCount: 1});
+  await h.client.append('sheet', 'ledger!A:B', [['one'], ['two']]);
+  const batch = dataWrites(h)[0].body.requests;
+  assert.deepEqual(batch[0], {appendDimension: {sheetId: 7, dimension: 'ROWS', length: 2}});
+  assert.deepEqual(batch[1].updateCells.start, {sheetId: 7, rowIndex: 1, columnIndex: 0});
+  assert.deepEqual(h.values(), [['header'], ['one'], ['two']]);
+});
+
+test('empty sheet writes row zero', async () => {
+  const h = appendHarness({initial: []});
+  const result = await h.client.append('sheet', 'ledger!A:B', [['first']]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A1:A1");
+  assert.equal(dataWrites(h)[0].body.requests[0].updateCells.start.rowIndex, 0);
+});
+
+test('independent clients acquire one shared metadata lock and never move rows', async () => {
+  const shared = { values: [['header']], lock: null };
+  const clients = [appendHarness({shared}), appendHarness({shared})];
+  const results = await Promise.all(clients.map((h, i) => h.client.append('sheet', 'ledger!A:B', [[`writer-${i}`, 'tail']])));
+  assert.deepEqual(shared.values, [['header'], ['writer-0', 'tail'], ['writer-1', 'tail']]);
+  assert.equal(shared.lock, null);
+  assert.deepEqual(new Set(results.map(r => r.updates.updatedRange)), new Set(["'ledger'!A2:B2", "'ledger'!A3:B3"]));
+});
+
+test('concurrent status update of an existing row is not moved or overwritten', async () => {
+  const h = appendHarness({initial: [['header'], ['existing-id', 'pending']], beforeWrite: rows => { rows[1][1] = 'done'; }});
+  await h.client.append('sheet', 'ledger!A:B', [['new-id', 'pending']]);
+  assert.deepEqual(h.values(), [['header'], ['existing-id', 'done'], ['new-id', 'pending']]);
+});
+
+test('busy lock is never stolen and no data write is started', async () => {
+  const shared = {values: [['header']], lock: {metadataKey: 'orgiast.append.lock.v1.7', metadataValue: 'other-owner', location: {sheetId: 7}}};
+  const h = appendHarness({shared});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /lock busy/);
+  assert.equal(dataWrites(h).length, 0);
+  assert.equal(shared.lock.metadataValue, 'other-owner');
+});
+
+test('foreign metadata ID collision fails without modifying metadata or values', async () => {
+  const shared = {values: [['header']], lock: {metadataKey: 'another-application', metadataValue: 'keep', location: {sheetId: 7}}};
+  const h = appendHarness({shared});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /metadata ID collision/);
+  assert.equal(dataWrites(h).length, 0);
+  assert.equal(shared.lock.metadataValue, 'keep');
+});
+
+test('failed read before data write releases only its owned lock', async () => {
+  const h = appendHarness({readFailure: new Error('read unavailable')});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /read unavailable/);
+  assert.equal(h.state.lock, null);
+  assert.equal(dataWrites(h).length, 0);
+});
+
+test('uncertain data POST retains the lock for reconciliation instead of stealing it', async () => {
+  const h = appendHarness({failure: 503});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /HTTP 503/);
+  assert.equal(dataWrites(h).length, 1);
+  assert.ok(h.state.lock);
+});
+
+test('lock creation failure is not retried and cannot write data', async () => {
+  const h = appendHarness({createFailure: 503});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /HTTP 503/);
+  assert.equal(h.calls.filter(c => c.body?.requests?.some(r => r.createDeveloperMetadata)).length, 1);
+  assert.equal(dataWrites(h).length, 0);
 });

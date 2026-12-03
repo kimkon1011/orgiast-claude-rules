@@ -1328,6 +1328,13 @@ async function cmdAdd(flags, ctxBase = {}) {
   assertStatusReason(row.status, row.statusReason);
   const existing = store.items.find((r) => r.id === row.id);
   if (existing && !flags.upsert) throw new Error(`同じ依頼IDが既にあります: ${row.id}（--upsert で更新）`);
+
+  const guard = outboundDuplicateGuard(row, flags, { now });
+  if (guard.blocked) {
+    console.error(guard.message);
+    return guard.code;
+  }
+
   if (existing && flags.upsert) {
     Object.assign(existing, row, { nudgeCount: existing.nudgeCount, lastSentAt: existing.lastSentAt, lastSentId: existing.lastSentId });
     appendHistory(store, { id: row.id, status: existing.status, reason: 'upsert', ai: row.ownerAi, pc: currentPcName() });

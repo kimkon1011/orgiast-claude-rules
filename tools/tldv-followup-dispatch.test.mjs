@@ -95,7 +95,7 @@ test('振分優先順位、実PC名・担当PCが未解決なら代行せず保�
   assert.equal(classifyFollowup({ meeting: meeting({ name: '相談' }), caseMatch: { case: { name: '確認案件' } }, config }).kind, 'nonEvent');
 });
 
-test('非event案件は000、000未解決なら011へ振り分け、明示categoryを優先する', async () => {
+test('非event案件は000、000未解決なら019へ振り分け、明示categoryを優先する', async () => {
   const cases = [{ ...caseRow, name: '経理改善' }];
   const meetings = [meeting({ name: '顧客株式会社 経理改善' })];
   const mapped = { ...pcMap, 'kim-PC': { hostname: '000KIMPC' } };
@@ -104,9 +104,9 @@ test('非event案件は000、000未解決なら011へ振り分け、明示catego
   assert.equal(rows[0].status, 'ready');
   assert.equal(rows[0].requestedPc, '000');
   assert.equal(rows[0].pc.label, 'kim-PC');
-  const fallback = await ready({ meetings, cases });
-  assert.equal(fallback[0].requestedPc, '011');
-  assert.equal(fallback[0].pc.label, '作業用011');
+  const fallback = await ready({ meetings, cases, pcMap: { ...pcMap, '作業用019': {} } });
+  assert.equal(fallback[0].requestedPc, '019');
+  assert.equal(fallback[0].pc.label, '作業用019');
   for (const category of ['other', '', null]) {
     const explicit = await ready({ cases: [{ ...caseRow, category }], pcMap: mapped });
     assert.equal(explicit[0].kind, 'nonEvent');

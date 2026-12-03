@@ -20,6 +20,7 @@ import { getAdapter, recordMockSpawn } from './lib/followup-adapters.mjs';
 import { buildPcIdentityIndex, pcMapEntries } from './fleet-pc-identity.mjs';
 import { checkTema, formatTemaFindings, stripTemaRecord } from './lib/tema-check.mjs';
 import { scanReports } from './ledger-open-item.mjs';
+import { auditScheduleDeferrals } from './lib/schedule-deferral.mjs';
 import {
   buildSpec, specOf, withSpecInNote, evaluateSpec, lagMinutes, isExpired, openDependents, ownUnfired,
   checkStatusAgainstLedger, OPEN_STATES,
@@ -1842,6 +1843,7 @@ async function cmdReport(flags, ctxBase = {}) {
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : (config.spreadsheetId ? 'sheet' : 'local');
   const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets });
   const { store } = loaded;
+  const scheduleFindings = auditScheduleDeferrals(store.items);
   const now = resolveNow(ctxBase.now);
   const missingOwner = missingOwnerRows(store, now, currentPcName({ hostname: ctxBase.hostname }), {
     pcMap: ctxBase.pcMap || loadFleetPcMap(), pcAliases: config.pcAliases,
@@ -1858,6 +1860,9 @@ async function cmdReport(flags, ctxBase = {}) {
     { title: '成果警告', rows: outcomeWarnings },
   ];
   const lines = ['# followup-ledger 朝の報告', `時刻: ${toIsoJst(now)}`];
+  if (scheduleFindings.length) {
+    lines.push('', '## 先延ばしの点検', '', ...scheduleFindings.map(({ id, field, phrase }) => `- ${id} / ${field} / ${phrase}`));
+  }
   if (store.pendingSync || loaded.sheetError) lines.push(`シート未同期（${store.syncError || loaded.sheetError}）`);
   for (const section of sections) lines.push('', `## ${section.title}`, '', ...(section.rows.length ? reportTable(section.rows) : ['該当なし']));
   const body = `${lines.join('\n')}\n`;
@@ -1865,7 +1870,7 @@ async function cmdReport(flags, ctxBase = {}) {
   atomicText(file, body);
   const key = `followup-morning-${toIsoJst(now).slice(0, 10).replace(/-/g, '')}`;
   const spawns = [];
-  if (flags['kim-inbox'] && !store.history.some((h) => h.id === key && h.reason === 'morning-report')) {
+  if (flags['kim-inbox'] && scheduleFindings.length === 0 && !store.history.some((h) => h.id === key && h.reason === 'morning-report')) {
     const args = [path.join(REPO_ROOT, 'tools', 'kim-inbox.mjs'), '--add', '--kind', 'info', '--force-kind', '--body-file', file, '--dedupe-key', key, '--source', 'followup-ledger'];
     const mock = process.env.FOLLOWUP_ADAPTER === 'mock';
     const dryRun = Boolean(flags['dry-run'] || ctxBase.dryRun);
@@ -1881,9 +1886,9 @@ async function cmdReport(flags, ctxBase = {}) {
       await persistHistory({ ...loaded, storeMode, config });
     }
   }
-  if (flags.json) console.log(JSON.stringify({ file, sections, spawns, pendingSync: store.pendingSync }, null, 2));
+  if (flags.json) console.log(JSON.stringify({ file, sections, scheduleFindings, spawns, pendingSync: store.pendingSync }, null, 2));
   else console.log(body);
-  return 0;
+  return scheduleFindings.length ? 2 : 0;
 }
 
 async function cmdCheck(flags, ctxBase = {}) {

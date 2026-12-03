@@ -570,6 +570,8 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
   }
   async function find(key, name, parent, mimeType) {
     if (state.files[key]) return state.files[key];
+    // Never search across unrelated folders for a document with a common date name.
+    if (mimeType === docMime && !parent) return null;
     const q = `trashed=false and name='${escape(name)}' and mimeType='${mimeType}' and ${parent ? `'${escape(parent)}' in parents` : "'me' in owners"}`;
     const found = await req(`${drive}?${new URLSearchParams({ q, fields: 'files(id)', pageSize: '100' })}`);
     if (found.files.length > 1) {
@@ -607,6 +609,7 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
     return retry(() => publishOnce(key, name, text, parent));
   }
   async function publishOnce(key, name, text, parent) {
+    if (!parent) throw new Error(`Drive parent not ready: ${key}`);
     const hash = digest(text);
     let id = await find(key, name, parent, docMime);
     if (id === AMBIGUOUS) return null;
@@ -659,6 +662,7 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
         if (e.code !== 'ENOENT') throw e;
         // Preserve an existing remote document when upgrading from the old sink.
         const id = await find(key, name, state.files[key.split('/')[0]], docMime);
+        if (id === AMBIGUOUS) throw new Error(`ambiguous Drive migration destination: ${key}`);
         if (id) {
           const response = await fetchImpl(`${drive}/${id}/export?mimeType=text%2Fplain`, { headers });
           if (!response.ok) throw new Error(`Drive migration export HTTP ${response.status}`);

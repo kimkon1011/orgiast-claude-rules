@@ -1,3 +1,5 @@
+ルールの正本は https://github.com/kimkon1011/orgiast-claude-rules の RULES-MASTER.md です。
+本文の追加・修正は正本だけに書き、各所の指示ファイルは正本を読む案内だけにします。
 # Claude Code ルール軽量化 第1段
 
 ## 配布サイズ
@@ -307,15 +309,11 @@ Discord DM 禁止と許可リスト廃止は ONBOARDING.md:152 に集約。
 
 旧 `ONBOARDING.md:1168`
 
-````text
-Fable/Opus本体の直接ツール実行は1ターン4回で警告、8回で停止（lane-guard）。例外はuser指示の `[LANE-OK]`。非Claude実装レーンが全滅してもSonnetへ自動切替せず、§1.18の順序で停止・費用提示・kim承認を守る。verify / bulkのSonnet経路を実装の代用にしない。MCPコネクタ操作は最初からSonnetサブエージェントへ渡してよいが、アプリ実装は含めない（2026-09-10承認、2026-09-15実装fallback改定）。
-````
+
 
 新 `ONBOARDING.md:1163`
 
-````text
-Fable/Opus本体の直接ツール実行は1ターン4回で警告、8回で停止（lane-guard）。例外は user 指示の `[CLAUDE-IMPL-OK]`。非Claude実装レーンが全滅してもSonnetへ自動切替せず、§1.18の順序で停止・費用提示・kim承認を守る。verify / bulkのSonnet経路を実装の代用にしない。MCPコネクタ操作は最初からSonnetサブエージェントへ渡してよいが、アプリ実装は含めない（2026-09-10承認、2026-09-15実装fallback改定）。
-````
+
 
 旧 `ONBOARDING.md:1195`
 

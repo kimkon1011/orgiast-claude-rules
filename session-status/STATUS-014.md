@@ -1,7 +1,7 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-03 14:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-03 15:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
-- 案件数: 89
+- 案件数: 92
 
 - 014・20261126-Reブース未送信フォロー・金さん待ち・4社の下書きと台帳登録は完了。13社は作業用011の返答待ち。送り手の判断は金さん・期限2026-11-28 19:00（011の照会の期限）・次:011の返答（mail-1795689677513-b3673433）を台帳に取り込む。金さんが送り手を決める
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
@@ -73,8 +73,11 @@
 - 014・stop-confirm-rule-1201・完了・014DELL の ~/.claude/CLAUDE.md へ文A・文Bを追記・読み戻し、十通りテスト全て合・期限なし・次:正本（GitHub）への反映は008。014は待ち事項なし
 - 014・T10-vehicle-app・金さん待ち・雛形完成（014ローカル 8c79e55）。非公開GitHub作成と U-1/U-10 は kim-inbox ki-20261126183436-1746 の返事待ち・期限なし・次:返事が来たら gh repo create orgiast/vehicle-management-app --private→push→読み戻し、OAuth と Sheets 実接続を Codex（lane: codex）
 - 014・t1557u-4-expomax・完了・最終更新 12/03 12:09、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
-- 014・t1581u-gakkai-shuisho-1203・停止・最終更新 12/03 14:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・t1581u-gakkai-shuisho-1203・完了・最終更新 12/03 14:09、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 014・t1581u-gakkai-shuisho-send-1203・完了・最終更新 12/03 14:50、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1581u-tao-assembly-1203・完了・最終更新 12/03 13:59、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
+- 014・t1581u-tao-sato-send-1203・完了・最終更新 12/03 14:54、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 014・t1594u-japannavi-award-1203・完了・最終更新 12/03 14:59、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
 - 014・tasks・停止・最終更新 11/21 22:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・tm-reply-0330・完了・TM様向けコピーと返事案を作成済み（共有・送信なし）・期限なし・次:金さんが REPORT.md の3点（元シートの選び方・小間割りリンク・TM様への共有方法）を判断
 - 014・tm-send-0340・停止・最終更新 12/03 04:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

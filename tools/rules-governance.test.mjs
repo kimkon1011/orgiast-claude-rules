@@ -47,7 +47,7 @@ test('convergence archives captured content and preserves unknown local rules', 
   fs.writeFileSync(path.join(home, '.claude/CLAUDE.md'), original);
   fs.writeFileSync(path.join(home, '.claude/rules/unknown.md'), '別の固有ルール');
   const result = convergeRuleNotices({ home, repo });
-  assert.equal(result.changed.length, 4); assert.equal(result.pending.length, 1);
+  assert.equal(result.changed.length, 5); assert.equal(result.pending.length, 1);
   assert.equal(fs.readFileSync(path.join(home, '.claude/CLAUDE.md'), 'utf8'), RULES_NOTICE);
   assert.equal(fs.readFileSync(path.join(home, '.claude/rules/unknown.md'), 'utf8'), '別の固有ルール');
   const archived = path.join(home, '.claude/rules-source-archive', createHash('sha256').update(original).digest('hex'), 'CLAUDE.md');

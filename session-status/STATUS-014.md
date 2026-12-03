@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-03 17:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-03 18:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 95
@@ -7,7 +7,7 @@
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
 - 014・270201FIN-design・停止・最終更新 11/26 19:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・270201FIN-mail・停止・最終更新 11/30 17:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・270203TGM・金さん待ち・簡易パースv10（展示台パネル＋展示台・控室は黒布）完成。12/3中に送る約束。送信承認待ち・期限2026-12-03 18:00・次:金さんの「送ってよい」でv10 Gemini版(1zdAVR4hnSrgvIrBVA4NhKUakz6HG-TvD)を添付し山田様へ返信
+- 014・270203TGM・金さん待ち・簡易パースv10は承認済み（12/3「送って良い」）。送信だけ止まっている。gmail-draft.mjs の下書き作成が中継サーバーで HTTP 403（GWS request rejected）となり、添付の有無に関係なく失敗する。Gmail コネクタは添付を base64 で直接渡す必要があり、画像サイズの都合でこのセッションでは送れなかった・期限2026-12-03 18:00（山田様へ「12/3中」と約束済み）・次:(1) 中継サーバーの Gmail drafts 403 を直して gmail-draft で送る、または (2) 佐藤さんが Gmail 画面から送る（本文: scratchpad/tgm-perse-1203.txt、添付: perse-v9/TGM_簡易パース_トラスなし案.jpg）
 - 014・better-place-invoice-0814・完了・最終更新 12/03 09:23、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・better-place-recurring-1203-014-run・停止・最終更新 12/03 11:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・better-place-register-1203・停止・最終更新 12/03 09:44、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -30,7 +30,7 @@
 - 014・grobo-direct-registration・金さん待ち・014 の登録と結果のPR（#3033、自動マージ有効）は完了。ただし Drive への上げが memoryserve /api/gws の許可リストで 403（全PC共通・サーバー側）・期限なし・次:memoryserve の Drive 許可リストに「hub 配下のフォルダ作成」と「既存ファイルの上書き（PATCH uploadType=media）」を足してよいかを、金さんに はい/いいえ で決めてもらう
 - 014・gva-masuda-payment-1203・完了・最終更新 12/03 15:25、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 014・igarashi-tshirt-1203・完了・最終更新 12/03 08:27、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
-- 014・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 15:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・igarashi-tshirt-rev2-1203・完了・最終更新 12/03 17:22、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・irai-sheet-0127・完了・最終更新 12/03 02:39、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手、金さん待ちの記述あり・期限なし・次:なし
 - 014・irai-sheet-0313・停止・最終更新 12/03 03:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・irai-sheet-0314・完了・最終更新 12/03 03:18、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし

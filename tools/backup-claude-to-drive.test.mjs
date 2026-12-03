@@ -22,6 +22,11 @@ test('$excludeDirs は再生成可能なキャッシュとブラウザプロフ�
   assert.equal(new Set(dirs).size, dirs.length, '$excludeDirs に重複がある');
 });
 
+test('$excludeDirs は短命な runner-lock ディレクトリを除外する', () => {
+  const dirs = parseExcludeDirs(source);
+  assert.ok(dirs.includes('*.runner-lock'), '*.runner-lock が $excludeDirs に無い');
+});
+
 test('DryRun の plan ログの excludedDirs= は $excludeDirs の実際の一覧と一致する', () => {
   const dirs = parseExcludeDirs(source);
   const plan = source.match(/plan robocopy=[^\r\n]*/);

@@ -23,7 +23,11 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     messages = normalizeHistory(history.messages, { chatID: history.target });
     messages = messages.map(m => ({ ...m, attachments: m.attachments.map((a, i) => ({ ...a, description: imageNotes[`${m.id}:${i}`] ?? imageNotes[m.id] ?? a.description })) }));
   }
-  const result = checkPreSendReply({ draft, messages, now, windowHours });
+  let targetChatID = channel === 'beeper' ? target : (messages[0]?.chatID ?? target);
+  if (channel === 'beeper' && !messages.some(m => String(m.chatID) === String(target))) {
+    try { const api = deps.api || await import('./beeper-api.mjs'); const c = await api.getChat(target); targetChatID = c?.id; } catch { targetChatID = undefined; }
+  }
+  const result = checkPreSendReply({ draft, messages, now, windowHours, targetChatID });
   // 確かめずに断定しない（kim 2026-11-30 GB-239）: 根拠のない否定・肯定は差し戻す
   const claim = judge(draft);
   if (claim.verdict === 'rejected') {
@@ -32,10 +36,6 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   }
   // 最初の一文で答える（kim 2026-11-30 再発防止フル）: 相手の未回答の質問・困りごと・同じ質問の再送
   // 送信先の相手の質問だけを数える。Beeper のメッセージは '!…:beeper.local' 形式なので、ローカルID（'1116' 等）ならルームIDに引き直す。
-  let targetChatID = channel === 'beeper' ? target : (messages[0]?.chatID ?? target);
-  if (channel === 'beeper' && !messages.some(m => String(m.chatID) === String(target))) {
-    try { const api = deps.api || await import('./beeper-api.mjs'); const c = await api.getChat(target); targetChatID = c?.id || target; } catch {}
-  }
   const first = checkFirstSentenceAnswer({ draft, messages, targetChatID });
   if (!first.ok) { result.ok = false; result.findings = [...(result.findings || []), ...first.findings]; }
   if (result.ok && argv.includes('--write-pass') && channel === 'beeper') writePreSendPass({ chatID: target, text: draft, home: deps.home, now });

@@ -13,7 +13,9 @@ const done = /書いた|書きました|記入済|記入しました|済み|済|
 const stopWords = new Set(['今日','明日','明後日','昨日','変更','訂正','正しく','大丈夫','お願い','確認','連絡','写真','画像','説明','書類','右上','手書き','記入','記入済','提出','提出済','投函','投函済','完了','窓口','ポスト','郵送','送付','法務局','郵便局','上段','下段','保管','番号','乙第','号証',
   // 人名・AI名や運用の一般語は案件対象ではない。同じ相手の別件が多いチャットで、
   // 「設定」「見回り」「グロボ」だけの一致を対象一致と扱うと、新規依頼を誤停止する。
-  '金さん','グロボ','ふわ','作業','定期','設定','入力','内容','結果','対応','対象','次回','適用','見回','見回り','引き継ぎ','返事']);
+  '金さん','グロボ','ふわ','作業','定期','設定','入力','内容','結果','対応','対象','次回','適用','見回','見回り','引き継ぎ','返事',
+  // 「引き継ぐ」の分割片や、対象名を伴わない期限・通知は案件の識別子にならない。
+  '引き','期限','通知']);
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
 function keywords(text) {
   const words = [...norm(text).matchAll(/乙第\d+号証|控え|置き場所|[\p{Script=Han}]{2,}|[\p{Script=Katakana}ー]{2,}|[A-Za-z0-9]{2,}/gu)].map(m => m[0]);
@@ -44,7 +46,7 @@ function dateParts(text, base) {
     else if (explicit) day = `${explicit[1] || y}-${explicit[2].padStart(2, '0')}-${explicit[3].padStart(2, '0')}`;
     else if (weekday) day = stamp(('日月火水木金土'.indexOf(weekday[1]) - jst.getUTCDay() + 7) % 7);
   }
-  const time = t.match(/(?:(午前|午後)\s*)?(\d{1,2})(?:時(?:(\d{1,2})分|(半))?|:(\d{2}))/);
+  const time = t.match(/(?:(午前|午後)\s*)?(\d{1,2})(?:時(?!間)(?:(\d{1,2})分|(半))?|:(\d{2}))/);
   return { day, time: time ? ((time[1] ? Number(time[2]) % 12 : Number(time[2])) + (time[1] === '午後' ? 12 : 0)) * 60 + Number(time[3] || time[5] || (time[4] ? 30 : 0)) : undefined };
 }
 function quantities(text) {

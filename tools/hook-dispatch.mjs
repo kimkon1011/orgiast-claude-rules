@@ -39,7 +39,8 @@ export function mergeResults(event, results, { home, sessionId } = {}) {
     if ((result.timedOut && !(result.name === 'kim-inbox.mjs' && result.contextComplete)) || result.skipped || ![0, 2].includes(result.status)) continue;
     const out = parseOutput(result.stdout), specific = out?.hookSpecificOutput;
     if (result.status === 2) {
-      reasons.push(String(result.stderr || out?.reason || 'Hook blocked the operation').trim());
+      reasons.push(String(specific?.permissionDecisionReason || out?.reason || result.stderr || 'Hook blocked the operation').trim());
+      if (specific?.additionalContext) addContext(specific.additionalContext);
       legacyBlock = true;
     } else {
       if (specific?.permissionDecision === 'deny' || out?.decision === 'block') reasons.push(specific?.permissionDecisionReason || out.reason || 'Hook blocked the operation');

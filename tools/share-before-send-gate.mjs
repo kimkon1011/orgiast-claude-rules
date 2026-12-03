@@ -317,7 +317,6 @@ export async function main() {
     const result = await judge(JSON.parse(raw), { checkAnyone: checkAnyoneOnDrive });
     if (result.decision === 'block') {
       console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: result.reason } }));
-      if (result.checks) process.exitCode = 2;
     }
   } catch (error) { console.error(`[SHARE-BEFORE-SEND] 判定をスキップ: ${String(error.message).replace(/[\r\n]+/g, ' ')}`); }
 }

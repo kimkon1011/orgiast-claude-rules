@@ -330,6 +330,23 @@ test('external shell body files are checked and unreadable files fail closed', a
     input.tool_input.command = 'node tools/gmail-draft.mjs --to client@example.com --body-file does-not-exist';
     assert.equal((await judge(input, opts)).decision, 'block');
   }
+  fs.writeFileSync(file, 'https://drive.google.com/file/d/video123/view');
+  const mp4 = await judge({ tool_name: 'PowerShell', cwd: process.cwd(), tool_input: { command: `node tools/gmail-draft.mjs --to maono@example.com --body-file "${file}"` } },
+    { ...opts, checkExternal: text => checkExternalLinks(text, externalMocks({ mime: 'video/mp4' })) });
+  assert.equal(mp4.decision, 'block');
+  assert.match(mp4.reason, /Google形式またはPDFが必要です（video\/mp4）/);
+  fs.writeFileSync(file, pdfUrl);
   const result = spawnSync(process.execPath, ['--import', pathToFileURL(opts.offlinePath).href, 'tools/share-before-send-gate.mjs', '--external-body-file', file], { encoding: 'utf8' });
   assert.equal(result.status, 2); assert.equal(JSON.parse(result.stdout).decision, 'block');
+});
+test('hook denial for an external non-Google file keeps its reason on stdout and exits normally', async t => {
+  const opts = fixture(t); const file = path.join(opts.dir, 'external body.txt');
+  fs.writeFileSync(file, 'https://drive.google.com/file/d/video123/view');
+  const input = { tool_name: 'PowerShell', cwd: process.cwd(), tool_input: { command: `node tools/gmail-draft.mjs --to maono@example.com --body-file "${file}"` } };
+  const result = spawnSync(process.execPath, ['--import', pathToFileURL(opts.offlinePath).href, 'tools/share-before-send-gate.mjs'], { encoding: 'utf8', input: JSON.stringify(input) });
+  assert.equal(result.status, 0, result.stderr);
+  const denial = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(denial.permissionDecision, 'deny');
+  assert.ok(denial.permissionDecisionReason);
+  assert.match(denial.permissionDecisionReason, /https:\/\/drive\.google\.com\/file\/d\/video123\/view/);
 });

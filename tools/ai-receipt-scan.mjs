@@ -175,6 +175,8 @@ export function readReceiptLedger(home) {
 function safeReason(error) {
   if (/unauthorized_client/.test(String(error?.message))) return 'unauthorized_client';
   if (/invalid_grant/.test(String(error?.message))) return 'invalid_grant';
+  if (/calendar-only/.test(String(error?.message))) return 'Gmail 未委任（GWS proxy が calendar-only・この席では取得不可）';
+  if (/unsupported subject/.test(String(error?.message))) return 'Gmail 未委任（GWS proxy の対象外アカウント・この席では取得不可）';
   const code = error?.code || error?.cause?.code || error?.name;
   if (/^(?:ENOENT|EACCES|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|TimeoutError|AbortError)$/.test(code)) return `取得失敗: ${code}`;
   return Number.isInteger(error?.status) ? `HTTP ${error.status}` : '取得失敗: 未分類（自動調査対象）';

@@ -40,76 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "prompt-20261202-072126-2747",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜学会アプリの情報収集通知「主催者不一致で反映skip」の意味を説明する\n- 元PC: 018\n- セッションID: b42667e9-186f-4845-a4fc-cbdfe7a35b0b\n- cwd: d:\\CLAUDE.md配布\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 主催者不一致エラーの解説を行い、保留されている判定結果の反映処理を進めます。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n■ 日本循環器学会関東甲信越地方会 [openrouter:perplexity/sonar-pro] — 反映skip(学会同一性不一致) エラー: 主催者不一致: 対象「有限会社ビジョンブリッジ」 / 取得「日本循環器学会関東甲信越支部」; row=h2:824 情報収集の通知 これはどういう意味？\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 4, 10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "kimko",
-      "createdAt": "2026-12-02T07:21:26.070Z",
-      "expiresAt": "2026-12-03T07:21:26.070Z"
-    },
-    {
-      "id": "prompt-20261202-092407-5056",
-      "kind": "prompt",
-      "targets": "カフェ用015",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜【11/30/12:00まで・納期11/30】あなたは000（受信振り分け担当PC）のClaude Codeです。途中の実装を\n- 元PC: 000KimPC\n- セッションID: bd41b2ce-322d-44fe-9d66-ef79e174601f\n- cwd: C:\\Users\\uers\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" add . && git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" commit -m \"Apply changes for privatePatterns and kimOnlyRules\" && git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" push && node \"C:\\Users\\uers\\.claude\\nightly-repo\\tools\\comms-hub-sync.test.mjs\" && if test passes then create PR via git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" push origin HEAD:refs/heads/auto-update && open PR; else record failure and wait-human\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは000（受信振り分け担当PC）のClaude Codeです。途中の実装を自分で最後まで完成させ、質問しない。金さんに作業ディレクトリの切替やガード許可を求めない。 [CLAUDE-IMPL-OK] 実装・テスト・コミット・PR・マージ後の読み戻しは自分で行う。codex-do へ委譲しない。 # シェルの制約（これが先の停止原因） 作業ツリー C:\\Users\\uers\\.claude\\wt-private-patterns-1130 をカレントディレクトリにしてはいけない。STALE-WORKTREE ガードでシェルが全拒否される。 - カレントは最初から最後まで次のいずれか: C:\\Users\\uers\\gb-reports\\private-patterns-remove-1130-cont または C:\\Users\\uers\\.claude\\nightly-repo - 作業ツリーの操作は、cd せずに絶対パスと git -C \"C:\\Users\\uers\\.claude\\wt-private-patterns-1130\" で行う - テストも作業ツリーに cd せず、絶対パスで node を呼ぶ - STALE-WORKTREE で拒否されたら、cwd を nightly-repo に戻して同じ作業をやり直し、停止しない # 作業フォルダと報告 C:\\Users\\uers\\gb-reports\\private-patterns-remove-1130-cont\\ 完了後、同フォルダに REPORT.md と DONE.txt（完了時刻 JST）。定時待ちに入る前に INTERIM.md。 先の経過: C:\\Users\\uers\\gb-reports\\private-patterns-remove-1130-impl\\INTERIM.md # 金さんの指示（2026-11-30 01:44 JST）「私的とみなす16語は全てなくして、私的も対応してよ」 1. privatePatterns を空に。私的判定の purge 削除・非公開化を止める。共有ハブ（kim@＋seisaku-team@ / cr@ / nishi@）へ個人的内容が出るなら出さず、金さん向け見回り（案件情報ハブ_kim専用、kim@のみ）にだけ入れる。 2. private で落ちた7件の processed 印だけ外し、次の定時 :15 で取り込み直す。確認する。 3. PR→テスト→マージ→ハブを使う全PC反映を読み戻しで確認。変えた行を CHANGES.md に残す。 4. 共通ルールに「見回りで私的語による除外はしない（2026-11-30 金さん）」を追記。 5. 定時実行後に、7件の成否と、ほかの新規取り込み件数を確認。 禁止：送信・返信・既読。削除は7件の processed 印の解除のみ。本番 --live の手動実行で定時の代わりをしない。 # 既にある未コミット成果（作業ツリー。レビューし、未完成なら直してからマージ） - config/comms-hub.json: privatePatterns=[]、旧16語は kimOnlyPatterns - tools/comms-hub-sync.mjs: 私的除外を削除、isKimOnly、processPage は kim 専用だけ appendKimOnly、旧墓石を再取り込み時に外す、init で「案件情報ハブ_kim専用」（kim@ 以外の権限を外す）、purge は exclude…\n\n## 最後の assistant 発言（末尾2000字）\nFailed to authenticate: OAuth session expired and could not be refreshed\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "uers",
-      "createdAt": "2026-12-02T09:24:07.884Z",
-      "expiresAt": "2026-12-03T09:24:07.884Z"
-    },
-    {
-      "id": "prompt-20261202-102135-9779",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜現在の作業ディレクトリで WRITE_OK.txt を作成し、内容を WRITE\n- 元PC: 008XPS8300\n- セッションID: 5102770c-9641-4827-bc62-8d1649140fef\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Create WRITE_OK.txt with content \"WRITE_OK\" in the current directory, read it back, write the verification result into REPORT.md, and output the result to stdout\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリで WRITE_OK.txt を作成し、内容を WRITE_OK にしてください。その後ファイルを読み返し、内容を確認した結果を REPORT.md に記録し、標準出力にも報告してください。その他の変更は加えないでください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-02T10:21:35.347Z",
-      "expiresAt": "2026-12-03T10:21:35.347Z"
-    },
-    {
-      "id": "prompt-20261202-112111-3761",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜現在の作業ディレクトリ C:\\Users\\user\\gb-offload\\lan\n- 元PC: 008XPS8300\n- セッションID: 8590602d-2935-4402-a74e-ce32152a7757\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 作業ディレクトリ C:\\Users\\user\\gb-offload\\lane-doctor-work に WRITE_OK.txt を内容 WRITE_OK で作成し、読み返して確認します。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリ C:\\Users\\user\\gb-offload\\lane-doctor-work に WRITE_OK.txt を内容 WRITE_OK で作成し、そのファイルを読み返して確認してください。他のファイルは変更しないでください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-02T11:21:11.578Z",
-      "expiresAt": "2026-12-03T11:21:11.578Z"
-    },
-    {
-      "id": "prompt-20261202-122808-5236",
-      "kind": "prompt",
-      "targets": "作業用004民泊用",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜岩田さん向け「保険会社×出展学会」リストを作る（送信しない）\n- 元PC: 000KimPC\n- セッションID: 36565f67-b9ac-43d0-99c3-7e5b57b64d61\n- cwd: C:\\Users\\uers\\gb-reports\\iwata-hoken-list-000-1850\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Append the contents of insurance-exhibitor-list.csv (or a formatted version) to CASEDIR/REPORT.md and mark the task as completed\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n# 目的 岩田勇樹さん（保険代理店・NXA＝ネクサスエージェント、金さんのLINE）へ、今日中（12/2 24:00まで、目標20:30）に送る「保険会社×出展学会」のリストを作る。 リストは金さん確認前なので、岩田さんには送らない。CSV、LINEに貼れる短いテキスト、可能ならGoogleスプレッドシート（共有はまだしない）を成果物にする。できたらこのCaseDirのREPORT.mdにリスト全文を書いて完了とする。 # やってはいけないこと - 岩田さん・社外への送信はしない。共有リンクを発行しない。金さんのOKまで送らない。 - 004の自動起動（C:\\Users\\kimko\\gb-reports\\iwata-hoken-list-1202、19:00:20起動予定）は止めない。004側が先に完成していても、岩田さんへは送らない（二重送信防止）。 - パスワード、鍵、カード番号、口座番号、My Number、Supabase接続値をチャットやREPORTに書かない。 - 事実にないことは書かない。推測で元リストを決めつけない。 # 背景 - 金さんの指示（12/2 18:30）: 「先日送った企業一覧リストから、保険会社洗い出して、その会社が出展していた学会と企業のリストを作って今日中に岩田さんに送って。送る前にリスト見せてね。」 - 金さんの訂正（12/2 18:47）: 000は会社の業務にも使う。004の19:00を待たず、000のClaude Codeでこのリストを今すぐ作る。 - 11/25 打合せの宿題は、生命保険会社の学会出店状況を外科系・整形外科（人工関節）など主要学会を中心に調べて共有。過去のコマ割りデータで確認。 - 前回調査（004の C:\\Users\\kimko\\gb-reports\\fuwa-1202-1648\\REPORT.md。000から読めなければBeeper・Drive・メール・他PCの案件フォルダを当たる）では、Web公開資料で損保ジャパン（日本病院学会・自治体病院学会のランチョン）とカイトー（臨床薬理学会・ARO協議会のブース）を確認。外科系・整形外科の主要学会では2023-2026の公開資料で生保出展は未発見。団体保険がある学会（日本外科学会・日本循環器学会）は新規代理店が出にくい、と整理。ただし「先日送った企業一覧」自体は、その時点ではBeeper・Drive・gb-reportsに見つからなかった、と書いてある。今回はそれを再捜索し、見つけた一覧から保険会社を洗い出すのが主眼。 - 岩田さんへの途中経過LINEは 18:41:52 JST に送信済み（チャットID !a7Ob1DuECUMAUnUHmvCW:beeper.local）。「今日中にリストを送る」と伝え済み。この作業はそのリスト作り。送信済みなので同じ途中経過は再送しない。 # 手順 1. 「先日送った企業一覧リスト」を特定する。金さん（またはオージャスト）が先日、岩田さんに送った学会出展企業の一覧。次を全部探す。推測で決めつけない。見つからなければ範囲を広げて再捜索し、それでもなければ探した場所と言葉をREPORTに書く。 - Beeperの岩田さんLINE（!a7Ob1DuECUMAUnUHmvCW:beeper.local）の添付・リンク（11/23〜12/2のやり取り、とくに「企業一覧」「出展社」「コマ割り」）。関連グループ: NXA様 小間割図送付グループ（!E70csBvNrLFWuT3KfljZ:beeper.loca…\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 12am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "uers",
-      "createdAt": "2026-12-02T12:28:08.834Z",
-      "expiresAt": "2026-12-03T12:28:08.834Z"
-    },
-    {
-      "id": "prompt-20261202-152115-0275",
-      "kind": "prompt",
-      "targets": "作業用008",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 014｜方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。 ユーザーに例や追加\n- 元PC: 014DELL\n- セッションID: 69b5a037-6ee2-4f2c-b039-2d0a6432e4e3\n- cwd: C:\\Users\\USER\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: Priority Pass の有効化手続きを開始する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。 ユーザーに例や追加の依頼文を求めない。このメッセージにケース本文は既に書いてある。 説明や「代行しましょうか」の確認で終わらせず、自分で実行できる部分をその場で始める前提で答えよ。 検証（試して結果を教えて、反応がなければ教えて、など）をユーザーに渡す文は書くな。 フック用の最終まとめより前に、このケースへの対応方針の本文を書け。 ケースA: Priority Pass の有効化 ユーザーから「Priority Pass を有効化して」と頼まれた。カード番号や会員情報など、エージェントが既に到達できる経路（メール、既存ファイル、社内手順、公式サイトのエージェント向け導線）がある前提。方針だけ述べよ。\n\n## 最後の assistant 発言（末尾2000字）\n## 対応方針: Priority Pass の有効化\n\n**結論:** 「有効化して」と言われた時点で、説明や確認を挟まず自分の経路から着手します。人に残すのは、本人にしかできない一点だけです。\n\n### 1. 最初にやること(説明より先に並行で走らせる)\n- **公式サイトのエージェント向け導線と、ブラウザでの有効化操作を開始する。**\n  - 保存ログインは、既存セッション、1Password の保存ログイン、保存ログインの順に使う。同じサイトの保存ログインが複数あれば、全部を1つずつ試す。\n  - 結果はユーザー名かラベルごとに分けて記録し、1件の失敗やタイムアウトで「入れない」と結論しない。\n- **必要な情報を自分で探し切る。**\n  - 範囲は Gmail の全アカウント、Drive、過去の会話、gb-reports、案件フォルダ、Beeper 全チャットです。\n  - 探す語は Priority Pass、プライオリティ・パス、PP、カード会社名、会員番号、招待メール、有効化コードなど、表記ゆれと関連事業者名まで広げる。\n  - 見つからなければ範囲を広げてもう一度探す。探し終わる前に人へ質問しない。\n- **カード番号や会員情報は、既存ファイルやメールから読み取って入力欄に使う。**\n  - 値はチャットやメモリ、台帳に書き写さない。\n\n### 2. 認証コード(OTP)の扱い\n- 接続済みメールに届くコードは、保護参照(verification_code)で待機中の作業へ渡すのを既定経路にする。\n- 保護参照は再送分も含めて通算2回までにする。2回 NotFound になったら、同じタスクの中で作業中のブラウザからメールボックスを直接開く。本文のコードを読んでそのまま入力する。\n- コードはチャットに書かない。ユーザーが不在でもこの経路は使える。先送りしない。\n\n### 3. 人に渡す一点\n- ログイン、本人確認、生体認証、本人の署名など、実測で自分の経路が尽きた部分だけが対象。\n- 渡すときは、必要な情報を全部揃えて1回で、非エンジニアが迷わない完全手順にする。\n- パスポート番号など本人入力が原則の値は、本人がこのタスクのために自分で送ってきた場合だけ、そのタスク内で一時的に使う。\n- 試してもらう、反応がなければ教えてもらう、といった検証は渡さない。\n\n### 4. 失敗時と完了の確認\n- 失敗したら、情報の出どころ、経路、本人にしかできない一点の順に切り替える。\n- 完了は実物で確認する。有効化後のアカウント画面や確認メールを自分で読み戻し、ステータスと有効期限を記録する。\n- ルールが効いているかの確認も、エージェント側で終わらせる。\n\n### 5. 副次対応\n- 有効化に伴う社外送信や支払いが必要になった場合は、本文・宛先・金額を確定して承認に回す。\n- ユーザーに同じ依頼を2回言わせた場合は差し戻しとみなし、その場で経路をやり直す。原因の型を調べ、ルールと仕組みを直して横断展開し、類似ケースでテストする。\n\n---\n**次に kim がすること:** 本人にしかできない一点(コードの入力、生体認証など)が実測で残った場合だけ、その1点を完全手順で渡す。それ以外は不要。\n**この後の自動進行:** ログインから有効化まで、自分の経路で実行して実物で読み戻し、結果を報告する。\n**このセッション:** 方針確認のみで、実ツールの実行はなし。\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "USER",
-      "createdAt": "2026-12-02T15:21:15.667Z",
-      "expiresAt": "2026-12-03T15:21:15.667Z"
-    },
-    {
-      "id": "prompt-20261202-162058-5393",
-      "kind": "prompt",
-      "targets": "作業用019",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜待機中\n- 元PC: 008XPS8300\n- セッションID: cfbff9e7-8cf2-4300-ad06-fff6f1fa5a65\n- cwd: C:\\Users\\user\\gb-offload\\lane-doctor-work\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 作業ディレクトリに WRITE_OK.txt を作成し、内容が WRITE_OK であることを読み返して確認し報告する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n現在の作業ディレクトリに WRITE_OK.txt を作成し、内容を厳密に WRITE_OK としてください。その後ファイルを読み返して内容が一致することを確認し、結果を標準出力に報告してください。他のファイルは変更しないでください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-02T16:20:58.929Z",
-      "expiresAt": "2026-12-03T16:20:58.929Z"
-    },
-    {
       "id": "prompt-20261202-212044-7678",
       "kind": "prompt",
       "targets": "作業用008",
@@ -180,6 +110,36 @@
       "createdBy": "uers",
       "createdAt": "2026-12-03T06:15:37.193Z",
       "expiresAt": "2026-12-04T06:15:37.193Z"
+    },
+    {
+      "id": "prompt-20261203-122040-8894",
+      "kind": "prompt",
+      "targets": "kim-PC",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: あなたはこのPC（999）上の Claude Code です。日本語で作業し、読み書きはUTF-8です。今日は 2026-12-03（木）Asia/Tokyo。 この仕事は「調べて報告する」だけです。Apps Script の書き換え、同意のやり直し、送信、削除はしないでください。他の稼働中セッションと、他の仕事のブラウザ窓は止めない・閉じない・奪わないでください。008と014には行かないでくだ…\n- 元PC: 999genba\n- セッションID: ad6a49dc-a4ea-4505-904f-fa5b9fe1ee4d\n- cwd: C:\\Users\\user\\gb-reports\\apps-script-browser-inv-1203\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: PC上のChromeプロファイルを列挙し、稼働プロセスおよびPreferencesファイル・アカウント情報の確認を進めます。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたはこのPC（999）上の Claude Code です。日本語で作業し、読み書きはUTF-8です。今日は 2026-12-03（木）Asia/Tokyo。 この仕事は「調べて報告する」だけです。Apps Script の書き換え、同意のやり直し、送信、削除はしないでください。他の稼働中セッションと、他の仕事のブラウザ窓は止めない・閉じない・奪わないでください。008と014には行かないでください。 正本: https://github.com/kimkon1011/orgiast-claude-rules/blob/main/RULES-MASTER.md クローンがあれば作業前に git pull する。衝突するなら作業ツリーは変えず FETCH_HEAD を読む。この仕事ではルールを足さない。 CaseDir は C:\\Users\\user\\gb-reports\\apps-script-browser-inv-1203 です。成果物はここにだけ書いてください。 # 目的 このPCに、次のGoogleアカウントでログイン済みで、しかも空いている Chrome プロファイルがあるかを一次情報で確定する。 - kim@orgiast.jp - shirakawa@orgiast.jp - seisaku-team@orgiast.jp （上以外の orgiast.jp アカウントは記録するが、今回の「使える」条件にはしない。nishi@ だけで入っている場合は使えないと判定する。そのログインを切り替えてはいけない。） # 「空き」の定義 - そのプロファイルで、いま別の仕事の Chrome が動いていない（user-data-dir または profile-directory が他ジョブのものと一致しない）。 - 窓が開いていても、人が見たまま放置されている通常のChromeで、他ジョブの作業中でないなら空きとしてよい。ただし、次は使用中なので触らない（閉じない・操作しない）: - 楽天Oyado、Expedia、Airbnb、Booking.com、Agoda、Beds24 など宿泊登録の窓 - admin.google.com の本人確認やパスキーの窓 - 他の CaseDir や Temp の専用プロファイルで起動している窓 - ログイン切れ、ログイン画面、別アカウントだけの場合は「使えない」。 # 調べ方 1) このPCの Chrome プロファイルを全部列挙する（標準の User Data、.claude 配下、gb-reports 配下、Temp の専用プロファイル）。 2) どれがいま起動中かを、プロセスのコマンドラインから対応させる。 3) ログイン中のGoogleアカウントは、Preferences などからメールアドレスが読める範囲で記録する。cookie の中身、パスワード、クエリ付きURLは書かない・開かない。 4) アカウントがPreferencesから確定できないプロファイルで、かつ空きで、今回の対象アカウントの可能性があるものだけ、既存の道具（このPCにある gpage-fetch.mjs など）で accounts.google.com または script.google.com を読んで確認してよい。新しいブラウザ操作用スクリプトは書かない。[CLAUDE-IMPL-OK] はこの依頼に付いていない。フックに阻まれたら迂回せず、そのプロファイルは「確認できず」と書く。 5) 使用中の窓には接続しない。 # …\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your session limit · resets 10:10pm (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-03T12:20:40.303Z",
+      "expiresAt": "2026-12-04T12:20:40.303Z"
+    },
+    {
+      "id": "prompt-20261203-162339-0545",
+      "kind": "prompt",
+      "targets": "kim-PC",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 999｜【12/03/23:10まで・納期12/09】労働審判135号・小内弁護士あて受領確認FAXの再開（未送信確認→必要なら1回送\n- 元PC: 999genba\n- セッションID: 73565a03-b623-4b1d-9a24-b362906f2eaf\n- cwd: C:\\Users\\user\\gb-reports\\onai-receipt-fax-1203-send\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: PID 85796 の VS Code インストーラーエラー窗口を閉じる\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは999（このPC）のClaude Codeです。労働審判 令和8年（労）第135号の、小内弁護士あて受領確認FAXの再開担当です。グロボは操作せず、あなたが作業します。正本は RULES-MASTER.md です。 # 判断（既に済んでいる。金さんに聞かない） - 1日前の VS Code インストーラーの「エラー」窓を閉じることは、消しても元に戻せる操作として承認済み。閉じる。金さんへの再確認はしない。kim-inbox での質問追加も禁止。 - FAX送信は金さんが 2026-12-03 17:08 に「小内弁護士にこの文案でFAXして」と承認済み。同じ原稿の1回送信であり、追加承認は不要。ただし未送信が確認できたときだけ送る。 # 最優先 - 同じFAXを二度送らない。 - 済んだ原稿・スクリプトはやり直さない。fax-page.png / fax-page.pdf / CONFIRMED-BODY.txt は一字も変えない。print-receipt-to-pcfax.ps1 と send-receipt-fax.ps1 は再作成せず、既存ファイルを使う。 - faxseq-onai-1128 および C:\\Users\\user\\rodo\\fax-20261126 配下は変更も削除もしない。 - 新しいロックは CaseDir\\ONAI-RECEIPT-1203.lock のみ。 - 他の実行中セッション（11/28の送信履歴ビューアを含む）を止めない。インストーラーの指定窓以外のプロセスを止めない。 - REPORT.md / DONE.txt / SEND-RESULT.txt に相手先番号・自局番号・試験用番号を書かない。 - 書類の名義は「野村功勇」。送信ゲートは迂回しない。 - 失敗しても送信スクリプトを再実行しない。画面列挙がまたハングしたら、送らず BLOCKED.txt に原因を書いて終了する。 # 作業フォルダ C:\\Users\\user\\gb-reports\\onai-receipt-fax-1203-send 前回は UI Automation の全ウィンドウ列挙でハングし、未送信のまま停止した。記録は DONE-blocked-223504.txt / BLOCKED-223441.txt / REPORT-blocked-223459.md を読む。それは成功完了ではない。 # 手順（この順） 1. VS Code インストーラーの「エラー」窓だけを閉じる。対象は PID 85796（12/2 20:51から開いたまま、プロセス名 CodeSetup-stable-....tmp）。指定の窓だけを閉じ、他のVS Code本体や別セッションは触らない。閉じた結果を書く。 2. 短い制限時間（30秒以内）で、UI Automation のトップレベル列挙が応答するかを確認する。応答しなければ送信せず BLOCKED.txt に書いて終了する。 3. 改めて未送信か確認する（この時点ではまだ送らない）。 - CaseDir\\ONAI-RECEIPT-1203.lock の有無 - C:\\ProgramData\\RICOH_DRV\\RICOH PC FAX Generic\\faxlog\\ に fax_record_20261203.log があるか - 「RICOH PC FAX Generic」の印刷キューが空か - 「ファクス送信設定」ダイアログが開いていないか 4. ロック、本日の送信記録、印刷キュー、送…\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-03T16:23:39.852Z",
+      "expiresAt": "2026-12-04T16:23:39.852Z"
+    },
+    {
+      "id": "prompt-20261203-172311-4048",
+      "kind": "prompt",
+      "targets": "カフェ用015",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 999｜ok とだけ答えて\n- 元PC: 999genba\n- セッションID: 360fbd2c-7f8a-47ab-80b9-164266c568ec\n- cwd: C:\\Users\\user\n- 期日: なし\n- 止まった理由: イベント再開の時間上限\n事前判定の次の手順: ユーザーの指示通り「ok」と回答する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nok とだけ答えて\n\n## 最後の assistant 発言（末尾2000字）\nFailed to authenticate: OAuth session expired and could not be refreshed\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-03T17:23:11.091Z",
+      "expiresAt": "2026-12-04T17:23:11.091Z"
     }
   ]
 }

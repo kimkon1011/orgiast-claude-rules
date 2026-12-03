@@ -23,6 +23,7 @@ import { fetchMailTargets } from './fleet-mail-targets.mjs';
 import { allowedReadonlyPrompt } from './lib/fleet-selfcheck-prompt.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { reapStalePolls } from './lib/fleet-poll-reaper.mjs';
+import { filterPcsFor, taskCategory } from './lib/account-scope.mjs';
 export { resolveFleetLabel, dailyRuleCompliance };
 export { RECLAIM_STALE_MS } from './lib/reclaim-lock.mjs';
 
@@ -344,7 +345,7 @@ const nextHop = mail => Number(mail.hop || 0) + 1;
 export function mailId(now = Date.now, random = randomBytes) {
   return `mail-${now()}-${random(4).toString('hex')}`;
 }
-export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}) {
+export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}, task = 'other') {
   const remote = resolveRemoteName(to, pcMap);
   const entries = Object.entries(pcMap || {}).filter(([key, value]) => !key.startsWith('_') && value && typeof value === 'object' && !Array.isArray(value));
   const polled = Object.entries(serverPolls || {}).filter(([, at]) => typeof at === 'string' && Number.isFinite(Date.parse(at))).map(([label]) => ({ label }));
@@ -355,7 +356,16 @@ export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}
   // Explicit aliases preserve PR #751's same-machine redirects; no substring matching.
   const alias = entries.find(([, entry]) => entry.aliases?.includes(to));
   if (alias) return { to: alias[0], resolved: true };
-  const candidates = [...new Set(known.filter(b => [b.label, b.hostname, b.remoteName].some(n => typeof n === 'string' && n.startsWith(to))).map(b => b.label))].sort().slice(0, 5);
+  const category = typeof task === 'string' ? task : taskCategory(task);
+  const candidateAllowed = candidate => {
+    const identities = known.filter(b => b.label === candidate.label
+      || (candidate.hostname && b.hostname === candidate.hostname))
+      .flatMap(b => [b.label, b.hostname, b.remoteName, ...(Array.isArray(b.aliases) ? b.aliases : [])])
+      .filter(value => typeof value === 'string');
+    return filterPcsFor(category, identities).length === identities.length;
+  };
+  const candidates = [...new Set(known.filter(b => [b.label, b.hostname, b.remoteName].some(n => typeof n === 'string' && n.startsWith(to)))
+    .filter(candidateAllowed).map(b => b.label))].sort().slice(0, 5);
   return { to, resolved: false, candidates };
 }
 function inboxPath(home, id) { return path.join(home, '.claude', 'fleet-inbox', `${validId(id)}.json`); }
@@ -1581,7 +1591,8 @@ async function runMain(argv, deps) {
       return beaconPromise;
     };
     const directory = await sharedBeacons({ home });
-    const target = resolveMailTarget(options['--to'], pcMap, directory.beacons, directory.serverPolls);
+    const target = resolveMailTarget(options['--to'], pcMap, directory.beacons, directory.serverPolls,
+      taskCategory({ title: options['--why'], prompt: rawBody }));
     if (!target.resolved) {
       const reason = directory.ok ? 'は完全一致しません（取得済みの名簿・beacons・poll 記録に該当なし）'
         : `は beacons 取得失敗のため存在を確認できません（${directory.reason || '不明'}）`;

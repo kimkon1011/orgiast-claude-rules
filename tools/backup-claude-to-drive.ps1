@@ -526,7 +526,10 @@ function Resolve-StagingDir {
   if ($localBackupDir) {
     $localBackupRoot = [IO.Path]::GetPathRoot($localBackupDir)
     if ($localBackupRoot -and (Test-Path -LiteralPath $localBackupRoot)) {
-      $candidate = Join-Path ($localBackupRoot.TrimEnd('\')) 'claude-backup-staging'
+      # Keep the working tree under the configured backup directory.  A drive-root
+      # sibling (for example C:\claude-backup-staging) can be readable while file
+      # creation beside it is denied to a limited scheduled-task principal.
+      $candidate = Join-Path $localBackupDir '.claude-backup-staging'
       try {
         if (-not (Test-Path -LiteralPath $candidate)) {
           New-Item -ItemType Directory -Path $candidate -Force -ErrorAction Stop | Out-Null
@@ -587,7 +590,14 @@ try {
   $stagingCodexDir = Join-Path $stagingHomeDir '.codex'
   # zip はステージングと同じドライブ・ただしステージングの「外」に置く。
   # 中に置くと CreateFromDirectory が作成中の zip 自身を列挙してしまう。
-  $localZip = '{0}.zip' -f $script:stagingDir.TrimEnd('\')
+  $localZip = if ($localFallback) {
+    # Write the archive once, directly at its final local-fallback path.  The old
+    # flow first created a multi-GB sibling of staging and then copied it again,
+    # requiring space for two zip files and failing on drive-root ACLs.
+    Join-Path $localBackupDir ('claude-{0}-{1}.zip' -f $hostname, (Get-Date).ToString('yyyy-MM-dd'))
+  } else {
+    '{0}.zip' -f $script:stagingDir.TrimEnd('\')
+  }
 
   # DryRun / useRclone / localFallback 時は Join-Path が実在ドライブを要求してクラッシュするため
   # プレースホルダパスを直書きで設定する（不存ドライブの H:\ では Join-Path が例外を投げる）。
@@ -732,7 +742,6 @@ try {
     New-Item -ItemType Directory -Path $localBackupDir -Force | Out-Null
     $backupFileName = 'claude-{0}-{1}.zip' -f $hostname, (Get-Date).ToString('yyyy-MM-dd')
     $localZipDest = Join-Path $localBackupDir $backupFileName
-    Copy-Item -LiteralPath $localZip -Destination $localZipDest -Force
     Copy-Item -LiteralPath $restoreSource -Destination (Join-Path $localBackupDir 'RESTORE-claude-backup.md') -Force
     foreach ($restoreFile in @($restoreScriptSource, $restoreLauncherSource)) {
       if (Test-Path -LiteralPath $restoreFile) { Copy-Item -LiteralPath $restoreFile -Destination (Join-Path $localBackupDir ([IO.Path]::GetFileName($restoreFile))) -Force }
@@ -832,7 +841,7 @@ try {
   $successState['verifiedEntries'] = $names.Count
   Write-BackupState $successState
   if ($previousSuccess -and (($nowUtc - $previousSuccess).TotalDays -ge 3)) { Send-Discord ('✅ Claude バックアップが復旧しました。PC: {0} / 前回成功: {1}' -f $hostname, $previousSuccess.ToString('yyyy-MM-dd HH:mm UTC')) }
-  Remove-Item -LiteralPath $localZip -Force
+  if (-not $localFallback) { Remove-Item -LiteralPath $localZip -Force }
   Write-Event ('complete bytes={0} entries={1} elapsedSeconds={2}' -f $zipSize, $names.Count, [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1))
   exit 0
 } catch {

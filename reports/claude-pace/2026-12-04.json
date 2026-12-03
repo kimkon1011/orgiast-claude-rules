@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-04",
+  "generatedAtJst": "2026-12-04T07:30:02.688+09:00",
+  "generatedAtIso": "2026-12-03T22:30:02.688Z",
+  "generatedByHost": "018",
+  "targetLandingPct": 90,
+  "dailyTargetPct": 12.9,
+  "accounts": [
+    {
+      "account": "cr@orgiast.jp",
+      "pcs": [
+        "011",
+        "018"
+      ],
+      "fiveHour": {
+        "usedPercent": 0,
+        "resetsAtJst": null,
+        "resetsAtIso": null
+      },
+      "sevenDay": {
+        "usedPercent": 100,
+        "resetsAtJst": "2026-12-04T09:59:59.910+09:00",
+        "resetsAtIso": "2026-12-04T00:59:59.910Z"
+      },
+      "elapsedRatio": 0.9844268402777778,
+      "previousDayConsumedPt": null,
+      "dailyTargetDeltaPt": null,
+      "targetLinePct": 88.598415625,
+      "deltaPt": 11.401584374999999,
+      "effectiveTolerancePt": 10,
+      "status": "stopped",
+      "statusJa": "停止（97%）",
+      "projectedLandingPct": 101.58195196281197,
+      "unusedForecastPt": -1.5819519628119707,
+      "todayTargetPct": 12.9,
+      "hold": true,
+      "actionsTaken": [
+        "cr@orgiast.jp（018）: 台帳にハードストップを記録"
+      ],
+      "codex": [
+        {
+          "window": "primary",
+          "usedPercent": 23
+        }
+      ]
+    }
+  ],
+  "pcs": [
+    {
+      "host": "000",
+      "account": "kim@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": true
+    },
+    {
+      "host": "004",
+      "account": "nishi@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "015",
+      "account": "nishi@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": true
+    },
+    {
+      "host": "019",
+      "account": "nishi@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": true
+    },
+    {
+      "host": "008",
+      "account": "seisaku-team@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "014",
+      "account": "seisaku-team@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": true
+    },
+    {
+      "host": "011",
+      "account": "cr@orgiast.jp",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "018",
+      "account": "cr@orgiast.jp",
+      "measured": true,
+      "reason": null,
+      "lastSnapshotAtJst": "2026-12-04T07:23:01.263+09:00",
+      "lastSnapshotAtIso": "2026-12-03T22:23:01.263Z",
+      "registered": true
+    },
+    {
+      "host": "999",
+      "account": "genbateam.toho@gmail.com",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    },
+    {
+      "host": "*",
+      "account": null,
+      "measured": false,
+      "reason": "Drive不通のためローカル台帳を使用: channel gws: HTTP 404 The page could not be found\n\nNOT_FOUND\n\nkix1::mh576-1796337003222-8979e652488d\n (request-id: kix1::mh576-1796337003222-8979e652488d)",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
+      "registered": null
+    }
+  ],
+  "grokbot": {
+    "received": false,
+    "date": null,
+    "weeklyUsedPercent": null,
+    "weeklyResetsAtJst": null,
+    "weeklyResetsAtIso": null,
+    "elapsedRatio": null,
+    "targetLinePct": null,
+    "deltaPt": null,
+    "effectiveTolerancePt": null,
+    "status": null,
+    "statusJa": null,
+    "projectedLandingPct": null,
+    "onDemandUsd": null,
+    "onDemandLimitUsd": null,
+    "onDemandResetsAtJst": null,
+    "onDemandResetsAtIso": null,
+    "selfExecutedTasks": null,
+    "delegatedTasks": null,
+    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-04.json が無い）"
+  },
+  "nextTasks": [
+    {
+      "id": "Q-008-01",
+      "host": "008",
+      "priority": 1,
+      "title": "失注・未決スコア上位10件の再提案メール下書き更新"
+    },
+    {
+      "id": "Q-008-02",
+      "host": "008",
+      "priority": 1,
+      "title": "その他イベント提案を月23件にする候補先リスト"
+    },
+    {
+      "id": "Q-011-01",
+      "host": "011",
+      "priority": 1,
+      "title": "営業自動化アプリ未対応 feedback 棚卸しと小実装"
+    }
+  ],
+  "newOfferings": [],
+  "unmeasured": [
+    {
+      "host": "000",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "004",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "015",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "019",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "008",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "014",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "011",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "999",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "*",
+      "reason": "Drive不通のためローカル台帳を使用: channel gws: HTTP 404 The page could not be found\n\nNOT_FOUND\n\nkix1::mh576-1796337003222-8979e652488d\n (request-id: kix1::mh576-1796337003222-8979e652488d)"
+    }
+  ],
+  "groboDirect": {
+    "date": null,
+    "hosts": [],
+    "totals": {
+      "violations": 0,
+      "urgentExempt": 0,
+      "launch": 0,
+      "readback": 0,
+      "staleHosts": 0
+    },
+    "error": "channel gws: HTTP 404 The page could not be found\n\nNOT_FOUND\n\nkix1::mh576-1796337003360-14444c4ba1ea\n (request-id: kix1::mh576-1796337003360-14444c4ba1ea)"
+  }
+}

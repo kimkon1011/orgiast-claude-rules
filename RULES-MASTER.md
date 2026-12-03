@@ -15310,6 +15310,16 @@ REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可�
 - 2026-11-30 佐藤担当: ミノラス不動産（261031MNR）と日本文教出版（290131NHB）は「長期フォロー」。期限切れとして件数から外さない。営業アプリの deal status を長期フォローに変更済み（kim 指示）。
 <!-- end-rule-block -->
 
+<a id="rule-d46f7dae370f638d"></a>
+<!-- rule-block:d46f7dae370f638d -->
+- 2026-11-30 鹿沼ケーブルテレビ（261219KNM）は営業アプリで受注。deal 2cff2697 を 進行中・営業架電中→受注 に変更（kim 指示）。
+<!-- end-rule-block -->
+
+<a id="rule-641a119169005208"></a>
+<!-- rule-block:641a119169005208 -->
+- 2026-11-30 案件一覧マスターに AI用アカウント orgiast-weekly-bot（SA）の編集権限を付与してよい（kim「1可」）。付与・読み戻し済み。
+<!-- end-rule-block -->
+
 
 ## 出典: repo/decisions/README.md
 

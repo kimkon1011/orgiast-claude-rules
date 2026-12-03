@@ -1,7 +1,7 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-03 14:09 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-03 15:09 JST
 
-- claude auth: auth status タイムアウト
-- 案件数: 109
+- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
+- 案件数: 112
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -97,7 +97,9 @@
 - 008・standage-send-1127・停止・最終更新 11/27 22:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・stop-confirm-rule-1201・停止・最終更新 12/01 03:05、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・t1557u-1-aidoma・完了・最終更新 12/03 12:19、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 008・t1581u-kokusai-approval-fix-1203・停止・最終更新 12/03 15:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・t1581u-kokusai-estimate-1203・完了・最終更新 12/03 14:06、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 008・t1581u-kokusai-sato-send-1203・完了・最終更新 12/03 15:04、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 008・t706u-1125・停止・最終更新 11/25 11:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・tasks・停止・最終更新 11/28 12:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・tema-check-1127・停止・最終更新 11/28 02:56、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -112,3 +114,4 @@
 - 008・_extract_7ff8a799・停止・最終更新 11/18 18:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・_handoff-r28-1127-in・停止・最終更新 11/27 09:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・_scripts-1127・停止・最終更新 11/27 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・_tmp-1203・停止・最終更新 12/03 14:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

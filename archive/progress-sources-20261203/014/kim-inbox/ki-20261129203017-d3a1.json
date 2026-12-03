@@ -1,0 +1,37 @@
+{
+  "id": "ki-20261129203017-d3a1",
+  "createdAt": "2026-11-29T20:30:17.870Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:f6d8d39d-6e6658f0-461723fb-d7c070b0-e75e418d-09682106-0b55ca52-88c82992",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T20:30:17.870Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-29T20:30:17.870Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "014DELL",
+  "text": "途中経過: サポリス様JITBOX倉庫回答の回収\n最終確認: 2026-11-29T20:30:02.188Z\n判定: 未達\n確認結果: 未達\nログ末尾: 参照先の指定なし\n作業ID: 270ed7ba-9268-47a9-80b0-37595e9bdfe4",
+  "status": "seen",
+  "shownSessions": [
+    "3a0f68c1-5277-4315-876d-d9650ed1fb7d",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-30T00:47:04.711Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "a7738ee3eb82c44ea652cdd0e5d4a590220c09fb22cd9932a2ba5efde129c3cb",
+    "count": 1,
+    "lastAt": "2026-11-30T00:47:42.179Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-30",
+        "at": "2026-11-30T00:47:42.179Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202090152-24ef",
+  "createdAt": "2026-12-02T09:01:52.269Z",
+  "dedupeKey": "estimate:38ff5fc53eca9bc0d772:19fd45f90a58aaf6",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T09:01:52.269Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T09:01:52.269Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／【PRONIアイミツ】カスタマー様へのご連絡をお願いいたします。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 19fd45f914fabeaa\nhttps://imitsu.jp/mypage/supplier/competitions/15108689\n通知ID: 19fd45f90a58aaf6",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

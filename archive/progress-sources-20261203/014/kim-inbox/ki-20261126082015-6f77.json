@@ -1,0 +1,35 @@
+{
+  "id": "ki-20261126082015-6f77",
+  "createdAt": "2026-11-26T08:20:15.413Z",
+  "sessionId": "4b0993dd-3092-415b-bb2c-60e84e1a8f20",
+  "dedupeKey": "4b0993dd-3092-415b-bb2c-60e84e1a8f20",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T08:20:15.413Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜デージーネット様（Reブース）打合せ 2026-11-26 の tl;dv フォ\n理由: kim の承認が必要な作業が残っているため\n確認事項: kim にデージーネット様への日程候補メールの送信を承認してもらう",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749",
+    "68c3daba-3769-450d-8fd7-16f55b19a75f"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T06:14:22.386Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "1de463677e579638fd9823bc3de5e88329b815f903599ab9ab4f800980b0a292",
+    "count": 1,
+    "lastAt": "2026-11-26T08:47:35.901Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T08:47:35.901Z"
+      }
+    }
+  }
+}

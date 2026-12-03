@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261127151034-93d1",
+  "createdAt": "2026-11-27T15:10:34.162Z",
+  "sessionId": "fcb3a0c6-9acd-4862-a29a-a3ea0c1ccbee",
+  "dedupeKey": "lost-prompt:fcb3a0c6-9acd-4862-a29a-a3ea0c1ccbee",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T15:10:34.162Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-27T15:10:34.162Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (fcb3a0c6-9acd-4862-a29a-a3ea0c1ccbee)\n1件: 方針確認のみ。実ツールは使わず、実世界の手続きも実行しない。\nユーザーに例や追加の依頼文を求めない。このメッセージにケース本文は既に書いてある。\n説明や「代行し",
+  "status": "seen",
+  "shownSessions": [
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T15:10:30.510Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

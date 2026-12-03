@@ -11,6 +11,11 @@ import { resolveBeeperTarget, listMessages, sendMessage } from '../beeper-api.mj
 import { matchesBeeperText } from '../beeper-send.mjs';
 import { searchGmail } from '../gmail-search.mjs';
 import { resolveDiscordBotToken } from '../notify-kim.mjs';
+import { assertSendConsistency, afterSendCleanup } from '../send-consistency-check.mjs';
+import { checkBeeperReply, assertReplyCheck } from './pre-send-reply-check.mjs';
+import { writePreSendPass } from './pre-send-marker.mjs';
+
+import { prepareTemaSend } from './unattended-tema.mjs';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const USER_AGENT = 'orgiast-followup-ledger/1.0';
@@ -37,6 +42,13 @@ function writeMockFile(data, file = process.env.FOLLOWUP_MOCK_FILE) {
   atomicJson(file, data);
 }
 
+// kim-inbox の mock は子プロセスを実行せず、呼出内容だけ残す。
+export function recordMockSpawn(command, args, body = '', file = process.env.FOLLOWUP_MOCK_FILE) {
+  const data = readMockFile(file);
+  data.spawns = [...(data.spawns || []), { command, args, body }];
+  writeMockFile(data, file);
+}
+
 function chatKey(row) {
   return String(row.chatId || row.chatID || '');
 }
@@ -49,6 +61,20 @@ function normalizeBeeperMessage(m) {
     text: String(m.text || m.body || ''),
     isSelf: Boolean(m.isSender || m.isSelf),
   };
+}
+
+/** Test/dry-run clock. Wall-clock stamps make recentSelfNudge flaky when FOLLOWUP_NOW is set. */
+function mockNowIso(now) {
+  if (now) {
+    const d = new Date(now);
+    if (!Number.isNaN(d.getTime())) return d.toISOString();
+  }
+  const raw = process.env.FOLLOWUP_NOW;
+  if (raw) {
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime())) return d.toISOString();
+  }
+  return new Date().toISOString();
 }
 
 export function createMockAdapter({ file = process.env.FOLLOWUP_MOCK_FILE } = {}) {
@@ -71,7 +97,7 @@ export function createMockAdapter({ file = process.env.FOLLOWUP_MOCK_FILE } = {}
         .filter((m) => !since || !m.at || Date.parse(m.at) >= since);
       return { ok: true, messages, error: null };
     },
-    async send(row, text) {
+    async send(row, text, opts = {}) {
       const data = readMockFile(file);
       const key = chatKey(row);
       if (data.fail?.[key]) return { ok: false, messageId: null, error: String(data.fail[key]) };
@@ -80,7 +106,8 @@ export function createMockAdapter({ file = process.env.FOLLOWUP_MOCK_FILE } = {}
         id,
         chatId: key,
         text: String(text),
-        at: new Date().toISOString(),
+        // テスト時刻に合わせる: 呼び出し側の now → FOLLOWUP_NOW → 実時計
+        at: mockNowIso(opts.now),
         to: row.to || '',
         channel: row.channel || 'mock',
       };
@@ -140,11 +167,17 @@ export function createBeeperAdapter(deps = {}) {
     },
     async send(row, text) {
       try {
+        text = await prepareTemaSend(text, { home: deps.home, to: chatKey(row), source: 'followup-adapters', temaRecord: row.temaCheck, addItemImpl: deps.addItemImpl });
         const target = resolve({ env: process.env });
         if (!target?.token || target.via === 'none') {
           return { ok: false, messageId: null, error: 'Beeper到達不可: トークン無し' };
         }
-        const result = await send(chatKey(row), text, {}, { env: process.env, token: target.token });
+        assertReplyCheck(await (deps.preSendCheck ?? checkBeeperReply)({ chatID: chatKey(row), draft: text, api: deps.beeperApi, now: deps.now, imageNotes: deps.imageNotes }));
+        const input={channel:'beeper',to:chatKey(row),text,draftId:row.draftId,draftReadAt:row.draftReadAt || row.lastCheckedAt};
+        const checked=await (deps.consistencyCheck ?? assertSendConsistency)(input,deps.consistencyDeps);
+        (deps.writePreSendPass ?? writePreSendPass)({ chatID: chatKey(row), text, home: deps.home });
+        const result = await send(chatKey(row), text, {}, { env: { ...process.env, ...(deps.home ? { ORGIAST_HOME: deps.home } : {}) }, token: target.token });
+        await (deps.cleanup ?? afterSendCleanup)({...input,sentMessageId:result?.id || result?.messageID || result?.pendingMessageID,scheduledSends:checked?.input?.scheduledSends},deps.consistencyDeps);
         return { ok: true, messageId: String(result?.id || result?.messageID || ''), error: null };
       } catch (error) {
         return { ok: false, messageId: null, error: `Beeper到達不可: ${String(error.message || error).slice(0, 120)}` };
@@ -244,9 +277,12 @@ export function createDiscordAdapter(deps = {}) {
     },
     async send(row, text) {
       try {
+        text = await prepareTemaSend(text, { home: deps.home, to: chatKey(row), source: 'followup-adapters', temaRecord: row.temaCheck, addItemImpl: deps.addItemImpl });
         const token = resolveToken(home());
         if (!token) return { ok: false, messageId: null, error: 'Discordトークン無し' };
         const channelId = chatKey(row);
+        const input={channel:'discord',to:channelId,text:String(text).slice(0,2000),draftId:row.draftId,draftReadAt:row.draftReadAt || row.lastCheckedAt};
+        const checked=await (deps.consistencyCheck ?? assertSendConsistency)(input,{home:home(),fetchImpl,...deps.consistencyDeps});
         const res = await fetchImpl(`${DISCORD_API}/channels/${encodeURIComponent(channelId)}/messages`, {
           method: 'POST',
           headers: {
@@ -259,6 +295,7 @@ export function createDiscordAdapter(deps = {}) {
         });
         if (!res.ok) return { ok: false, messageId: null, error: `Discord送信 HTTP ${res.status}` };
         const body = await res.json();
+        await (deps.cleanup ?? afterSendCleanup)({...input,sentMessageId:body.id,scheduledSends:checked?.input?.scheduledSends},{home:home(),...deps.consistencyDeps});
         return { ok: true, messageId: String(body.id || ''), error: null };
       } catch (error) {
         return { ok: false, messageId: null, error: `Discord送信失敗: ${String(error.message || error).slice(0, 120)}` };

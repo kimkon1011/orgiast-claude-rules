@@ -7,7 +7,7 @@ import { addItem, listItems, answerItem, markSeen, dropItem, selectContext, inge
 import { notifyKim } from './notify-kim.mjs';
 import { loadAllowlist, discordAllowed } from './lib/kim-discord-allowlist.mjs';
 import { backfill } from './kim-inbox-dedupe-backfill.mjs';
-import { archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool } from './kim-inbox.mjs';
+import { batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
 import { formatInboxBrief } from './lib/kim-inbox-relay-state.mjs';
 // The hook intentionally skips sdk-cli sessions; these tests exercise interactive delivery.
@@ -369,6 +369,26 @@ test('複数プロセスの info と ask はそれぞれ1件に集約する', as
   assert.equal(new Set(asks.map(r => JSON.parse(r.stdout).id)).size, 1);
   assert.equal(listItems(home).filter(i => i.kind === 'ask').length, 1);
   assert.equal(listItems(home).find(i => i.kind === 'ask').count, 4);
+});
+
+test('acquireInboxLock retries on EPERM and succeeds', async t => {
+  const home = seat(t);
+  const item = await addItem(home, { kind: 'ask', text: 'EPERM 再試行' });
+  let epermThrown = false;
+  const origOpenSync = fs.openSync.bind(fs);
+  t.mock.method(fs, 'openSync', function(...args) {
+    if (!epermThrown && typeof args[0] === 'string' && args[0].endsWith('.lock')) {
+      epermThrown = true;
+      const err = new Error('Permission denied');
+      err.code = 'EPERM'; err.errno = -4048; err.syscall = 'open';
+      throw err;
+    }
+    return origOpenSync(...args);
+  });
+  const updated = updateInboxItem(home, item.id, i => { i.text = 'EPERM retried'; });
+  assert.equal(updated.text, 'EPERM retried');
+  assert.equal(updated.id, item.id);
+  assert.ok(epermThrown);
 });
 
 test('破損・欠損フィールドのあるファイルで正常な未回収項目を隠さない', async t => {
@@ -1274,4 +1294,20 @@ test('hasFullPrUrl detects existing PR URLs', () => {
   assert.equal(hasFullPrUrl('https://github.com/kimkon1011/repo/pull/123 完了'), true);
   assert.equal(hasFullPrUrl('PR #123'), false);
   assert.equal(hasFullPrUrl(''), false);
+});
+
+test('batch-file processes mixed operations in order, isolates failure and drains once', async t => {
+  const home = seat(t), filename = path.join(home, 'batch.jsonl');
+  const add = key => ({ op: 'add', kind: 'deadline', key, due: '2026-11-27', remainingDays: 0, source: 'deadline-watch', text: '期限の確認' });
+  fs.writeFileSync(filename, [add('D-1'), { op: 'close-key', key: 'D-1' },
+    { op: 'invalid', key: 'bad' }, add('D-2')].map(x => JSON.stringify(x)).join('\n'));
+  let drains = 0;
+  const results = await batchFile(home, filename, { drain: async () => { drains++; } });
+  assert.equal(drains, 1);
+  assert.deepEqual(results.map(x => [x.key, x.ok]), [['D-1', true], ['D-1', true], ['bad', false], ['D-2', true]]);
+  assert.equal(listItems(home, { status: 'open' }).find(x => x.key === 'D-2').id, results[3].id);
+  assert.ok(!listItems(home, { status: 'open' }).some(x => x.key === 'D-1'));
+  const output = [];
+  assert.equal(await main(['--batch-file', filename], { home, stdout: x => output.push(x) }), 0);
+  assert.deepEqual(JSON.parse(output[0]).map(x => x.ok), [true, true, false, true]);
 });

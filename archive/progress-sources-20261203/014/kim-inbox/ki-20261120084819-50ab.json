@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261120084819-50ab",
+  "createdAt": "2026-11-20T08:48:19.762Z",
+  "dedupeKey": "spool:3319ac7ff680726e6698b23c6fba2a3d",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T08:48:19.762Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T08:48:19.762Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "待機セッションが足りません。目標は3つですが現在は0つ（なし）です。新たに3つ開きましたが、30秒経ってもまだ足りていません。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

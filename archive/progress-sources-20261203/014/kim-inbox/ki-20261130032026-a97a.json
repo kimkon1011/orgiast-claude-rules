@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261130032026-a97a",
+  "createdAt": "2026-11-30T03:20:26.971Z",
+  "sessionId": "11ad73b3-c9e7-4e91-9dc7-05ee1ab95193",
+  "dedupeKey": "11ad73b3-c9e7-4e91-9dc7-05ee1ab95193",
+  "count": 1,
+  "lastSeenAt": "2026-11-30T03:20:26.971Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜【11/30/12:00まで・納期11/30】`C:/Users/USER/.claude/grobo-reg-014` で、\n理由: 未実行のgit操作指示がユーザーから未提供。次のgitコマンドを1行で提示する必要あり。\n確認事項: ユーザーに「実行するgit操作を1行で返信してください」と求め、その返答を受け取って実行する。",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T04:58:26.286Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "52cb793f59c2310b90b4f2d06f4db9530e67a6753009aa619ab9413a2275c4fc",
+    "count": 1,
+    "lastAt": "2026-11-30T04:59:49.159Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-30",
+        "at": "2026-11-30T04:59:49.159Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261122113013-5e6a",
+  "createdAt": "2026-11-22T11:30:13.117Z",
+  "sessionId": "761b2313-6ca2-45b5-b609-0eceb568a0fc",
+  "dedupeKey": "auto-resume-disabled:761b2313-6ca2-45b5-b609-0eceb568a0fc",
+  "count": 1,
+  "lastSeenAt": "2026-11-22T11:30:13.117Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-22T11:30:13.117Z",
+  "kind": "info",
+  "source": "auto-progress-auto-resume-disabled",
+  "from": "014DELL",
+  "text": "自動再開は行いません。続けるときはこのセッションを開いて指示してください: claude --resume 761b2313-6ca2-45b5-b609-0eceb568a0fc",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

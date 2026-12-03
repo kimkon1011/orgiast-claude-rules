@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as beeper from './beeper-api.mjs';
+import { TRIAL_PROCEDURE_TEMA } from './lib/tema-templates.mjs';
+import { prepareTemaSend } from './lib/unattended-tema.mjs';
 import { isEntry } from './is-entry.mjs';
 import {
   DEFAULT_MAX_REPLY_AGE, classifyReply, contentFor, createLlm, ensureTaskPriority, decisionReport, sentReport,
@@ -12,8 +14,11 @@ import {
   retryForbiddenAnswer, isForbiddenReply, inventedAmounts, CANT_READ_REPLY_PTN
 } from './discord-autoreply.mjs';
 import { addItem as addKimInboxItem } from './kim-inbox.mjs';
-import { resolveDiscordLink } from './discord-beeper-link.mjs';
+import { resolveDiscordLink, extractDiscordUserID } from './discord-beeper-link.mjs';
+import { isOrgiastMember } from './lib/orgiast-member-check.mjs';
 import { collectReadableContent } from './lib/autoreply-attachments.mjs';
+import { checkBeeperReply } from './lib/pre-send-reply-check.mjs';
+import { writePreSendPass } from './lib/pre-send-marker.mjs';
 import { extractSearchTerms, searchRelated } from './lib/autoreply-related.mjs';
 import { searchDriveFacts } from './lib/autoreply-drive-facts.mjs';
 import { LEARN_SYSTEM, learningJson, appendUnique } from './lib/autoreply-learning.mjs';
@@ -73,6 +78,19 @@ export function isDiscordChat(chat, accounts) {
 export function isMessageRequest(chat) {
   return Boolean(chat.isMessageRequest === true || chat.isRequest === true || chat.messageRequest === true
     || chat.participants?.items?.some(p => p.isPending));
+}
+export function dmDiscordUserID(chat, latest, pending = []) {
+  if (chat.type !== 'single') return null;
+  const candidates = [
+    latest?.isSender === false ? latest.senderID : null,
+    ...pending.filter(m => m.isSender === false).map(m => m.senderID),
+    chat.participants?.items?.find(p => !p.isSelf)?.id,
+  ];
+  for (const candidate of candidates) {
+    const id = extractDiscordUserID(candidate);
+    if (id) return id;
+  }
+  return null;
 }
 // Only explicit native IDs, never the numeric Beeper-local chat/message IDs.
 export function messageLink(chat, message) {
@@ -280,6 +298,18 @@ export async function runOnce(options = {}) {
 
     for (const chat of result.paused ? [] : chats) {
       result.scanned++;
+      let insider = null, membershipChecked = false;
+      const checkMembership = async userId => {
+        if (!membershipChecked && userId) {
+          membershipChecked = true;
+          try {
+            insider = await (options.isOrgiastMember || isOrgiastMember)(userId, {
+              home, now, fetchImpl: options.fetchImpl || fetch, persistCache: !dryRun,
+            });
+          } catch { insider = null; }
+        }
+        return insider;
+      };
       let latest, question = '', link = `会話名: ${chat.title || chat.id}`;
       const prior = state.chats[chat.id];
       if (prior?.status !== 'sending' && (chat.preview?.isSender
@@ -307,7 +337,8 @@ export async function runOnce(options = {}) {
           latest = chat.preview; question = plainText(latest.text); link = messageLink(chat, latest);
           if (now - timestamp(latest) > maxAgeMs || timestamp(latest) > now) { result.skipped++; continue; }
           if (prior?.status !== 'skipped' && (prior?.id === latest.id || (prior?.timestamp && compare(latest, prior) <= 0))) { result.skipped++; continue; }
-          await decide('メッセージリクエスト・未承認'); continue;
+          await checkMembership(dmDiscordUserID(chat));
+          if (insider !== true) { await decide('メッセージリクエスト・未承認'); continue; }
         }
         const history = await historyFor(api, chat), all = history.items;
         latest = all.at(-1);
@@ -341,14 +372,17 @@ export async function runOnce(options = {}) {
         // 返信すべき本物メッセージがない（合成メッセージのみなど）場合はスキップ
         if (pending.length === 0) { result.skipped++; continue; }
         if (prior?.status !== 'skipped' && (prior?.id === latest.id || (prior?.timestamp && compare(latest, prior) <= 0))) { result.skipped++; continue; }
-        if (isMessageRequest(chat)) { await decide('メッセージリクエスト・未承認'); continue; }
+        if (isMessageRequest(chat) || (chat.type === 'single' && !lastSelf)) {
+          await checkMembership(dmDiscordUserID(chat, latest, pending));
+        }
+        if (isMessageRequest(chat) && insider !== true) { await decide('メッセージリクエスト・未承認'); continue; }
         if (!addressedToKim(chat, pending, all, selfIDs)) { result.skipped++; continue; }
         if (chat.isReadOnly || chat.participants?.items?.some(p => p.isSelf && p.cannotMessage)) { await decide('送信不可の会話'); continue; }
 
         const trialSelfDecline = !state.trialSelfDeclined[chat.id] && await isTrialSelfDecline(llm, question);
         const historyTexts = all.filter(m => !m.isSender).map(m => plainText(m.text));
         const trialMidpointFail = !trialSelfDecline && !state.trialMidpointFailed[chat.id] && isTrialMidpointFail(question, historyTexts);
-        if (!trialSelfDecline && !trialMidpointFail && history.complete && chat.type === 'single' && !lastSelf) { await decide('初対面または会話履歴を確認できません'); continue; }
+        if (!trialSelfDecline && !trialMidpointFail && history.complete && chat.type === 'single' && !lastSelf && insider !== true) { await decide('初対面または会話履歴を確認できません'); continue; }
 
         if (!isWithinAllowedTimeWindow(now)) { result.skipped++; continue; }
 
@@ -356,6 +390,8 @@ export async function runOnce(options = {}) {
         if (state.hourlyByChat[chat.id].length >= 3) { result.skipped++; continue; }
 
         let decision;
+        // 送信前照合へ渡す読み取り済み添付（試用辞退・中間失敗の定型文では空）
+        let collectedDocuments = [];
         if (trialSelfDecline) {
           const started = hasTrialStarted(historyTexts);
           decision = { answer: trialDeclineAnswer(started) };
@@ -375,6 +411,7 @@ export async function runOnce(options = {}) {
             await decide(`添付取得失敗: ${collected.failures.map(f => `${f.name}: ${f.reason}`).join('; ')}`);
             continue;
           }
+          collectedDocuments = collected.documents;
           // Search related conversations for context
           const docTexts = collected.documents.map(d => d.text);
           const terms = await extractSearchTerms(question, docTexts, llm);
@@ -468,7 +505,10 @@ export async function runOnce(options = {}) {
 
         }
 
-        const content = contentFor(decision.answer);
+        let cleanAnswer;
+        try { cleanAnswer = await prepareTemaSend(decision.answer, { home, channel: 'beeper', to: chat.id, source: 'discord-beeper-autoreply', requireRecord: true, temaRecord: trialSelfDecline || trialMidpointFail ? TRIAL_PROCEDURE_TEMA : undefined, dryRun, addItemImpl: options.addItemImpl }); }
+        catch (error) { if (!/^TEMA_|^HANDBACK_/.test(error.code || '')) throw error; await decide('手間チェックで止まった送信'); continue; }
+        const content = contentFor(cleanAnswer);
         state.hourly = state.hourly.filter(t => t > now - HOUR);
         if (attempts >= 5 || state.hourly.length >= 30) {
           if (state.hourly.length >= 30 && !dryRun && !fs.existsSync(path.join(dir, 'PAUSE'))) {
@@ -480,7 +520,7 @@ export async function runOnce(options = {}) {
         const current = await historyFor(api, chat), newest = current.items.at(-1);
         if (!newest || newest.id !== latest.id || newest.isSender || newest.text !== latest.text) { result.skipped++; continue; }
         const fresh = await api.getChat(chat.id);
-        if (fresh.id !== chat.id || !isDiscordChat(fresh, accounts) || isMessageRequest(fresh) || fresh.isReadOnly || fresh.participants?.items?.some(p => p.isSelf && p.cannotMessage) || fresh.draft) {
+        if (fresh.id !== chat.id || !isDiscordChat(fresh, accounts) || (isMessageRequest(fresh) && insider !== true) || fresh.isReadOnly || fresh.participants?.items?.some(p => p.isSelf && p.cannotMessage) || fresh.draft) {
           await decide('送信直前の会話条件が変わりました'); continue;
         }
 
@@ -488,6 +528,13 @@ export async function runOnce(options = {}) {
         if (fs.existsSync(path.join(dir, 'PAUSE'))) { result.paused = true; break; }
 
         const replyTarget = selectReplyTarget(pending);
+        const imageNotes = { ...options.imageNotes };
+        for (const document of collectedDocuments) {
+          if (document.messageID && document.source === 'attachment') imageNotes[`${document.messageID}:${document.attachmentIndex}`] = document.text;
+        }
+        const replyCheck = await (options.preSendCheck || checkBeeperReply)({ chatID: chat.id, draft: content, now, api, imageNotes });
+        if (!replyCheck.ok) { await decide(`送信前照合で保留: ${JSON.stringify(replyCheck.findings)}`); continue; }
+        writePreSendPass({ chatID: chat.id, text: content, home });
         // A compound group question can contain proposals or objections from several people.
         const approvalMessage = replyTarget?.id === latest.id && pending.length === 1 ? plainText(latest.text) : undefined;
         state.chats[chat.id] = { ...mark(latest), status: 'sending', content, question, senderName: latest.senderName, link, approvalMessage, ...(trialSelfDecline ? { trialSelfDecline: true } : {}), ...(trialMidpointFail ? { trialMidpointFail: true } : {}) };
@@ -498,7 +545,7 @@ export async function runOnce(options = {}) {
 
         let sent;
         // 返信先は pending の最新（本物メッセージ）、合成メッセージは避ける
-        try { sent = await api.sendMessage(chat.id, content, replyTarget ? { replyToMessageID: replyTarget.id } : {}); }
+        try { sent = await api.sendMessage(chat.id, content, replyTarget ? { replyToMessageID: replyTarget.id } : {}, { env: { ...process.env, ORGIAST_HOME: home } }); }
         catch { await decide('送信結果が不明。再送せず Discord で確認してください', 'uncertain'); continue; }
         if (sent?.chatID && sent.chatID !== chat.id) { await decide('送信結果の会話IDが一致しません', 'uncertain'); continue; }
 

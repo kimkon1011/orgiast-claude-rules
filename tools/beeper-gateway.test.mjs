@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { ipAllowed, matchRoute, tokenMatches, checkSendLimit, createGatewayServer, initToken, gatewayTokenPath } from './beeper-gateway.mjs';
+import { ipAllowed, matchRoute, tokenMatches, checkSendLimit, createGatewayServer, initToken, gatewayTokenPath, startCodeChangeMonitor } from './beeper-gateway.mjs';
 import { resolveBeeperTarget, getGatewayConfig } from './beeper-api.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-gw-test-'));
@@ -57,7 +57,7 @@ test('checkSendLimit: 1チャット1時間3通', () => {
   assert.equal(checkSendLimit({ chatID: 'b', logPath, now }), null);
 });
 
-async function withGateway(fn, { readOnly = false, cidrs } = {}) {
+async function withGateway(fn, { readOnly = false, cidrs, startedAt, codeMtimes } = {}) {
   const calls = [];
   const upstream = http.createServer((req, res) => {
     let body = '';
@@ -73,11 +73,46 @@ async function withGateway(fn, { readOnly = false, cidrs } = {}) {
   const gw = createGatewayServer({
     gatewayToken: 'gw-secret', upstreamBase: `http://127.0.0.1:${upstream.address().port}`,
     getUpstreamToken: () => 'beeper-secret', logPath: path.join(dir, 'gw.jsonl'), readOnly, allowedCidrs: cidrs,
+    startedAt, codeMtimes,
   });
   await new Promise(r => gw.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${gw.address().port}`;
   try { await fn({ base, calls, logPath: path.join(dir, 'gw.jsonl') }); } finally { gw.close(); upstream.close(); }
 }
+
+test('health は起動時刻とコード mtime を返す', async () => {
+  const startedAt = '2026-11-29T04:00:00.000Z';
+  const codeMtimes = { 'beeper-gateway.mjs': 123456789 };
+  await withGateway(async ({ base }) => {
+    const res = await fetch(`${base}/gateway/health`, { headers: { Authorization: 'Bearer gw-secret' } });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, readOnly: false, startedAt, codeMtimes });
+  }, { startedAt, codeMtimes });
+});
+
+test('コード mtime 変更で受付停止し、処理完了後に終了する', () => {
+  const file = path.join(tmp(), 'beeper-gateway.mjs');
+  let mtimeMs = 100, intervalCallback, closeCallback, exitCode;
+  const server = { close(callback) { closeCallback = callback; } };
+  const monitor = startCodeChangeMonitor({
+    server,
+    codePaths: [file],
+    initialMtimes: { 'beeper-gateway.mjs': 100 },
+    statSync: () => ({ mtimeMs }),
+    setIntervalFn: callback => { intervalCallback = callback; return { unref() {} }; },
+    clearIntervalFn() {},
+    setTimeoutFn: () => ({ unref() {} }),
+    exitFn: code => { exitCode = code; },
+  });
+  assert.equal(intervalCallback(), false);
+  assert.equal(closeCallback, undefined);
+  mtimeMs = 101;
+  assert.equal(monitor.check(), true);
+  assert.equal(typeof closeCallback, 'function');
+  assert.equal(exitCode, undefined);
+  closeCallback();
+  assert.equal(exitCode, 0);
+});
 
 test('中継: トークンなしは 401、上流トークンは中継だけが付ける', async () => {
   await withGateway(async ({ base, calls, logPath }) => {

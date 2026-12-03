@@ -416,7 +416,38 @@ test('a standalone gate declaration is allowed only as fallback and extracts one
   assert.equal(f.ledger().claims[0].source, 'purpose-gate');
   fs.writeFileSync(file, JSON.stringify({ purpose: `injected example\n**[本セッションの目的]** ${purpose}` }));
   f.run('--sync');
-  assert.deepEqual(f.ledger().claims, []);
+  assert.equal(f.ledger().claims[0].purpose, purpose);
+  assert.equal(f.ledger().claims[0].source, 'purpose-gate');
+});
+
+test('gate purpose marker on first line is extracted on its own', t => {
+  const f = fixture(t);
+  fs.mkdirSync(path.join(f.base, 'session-purpose'));
+  const file = path.join(f.base, 'session-purpose', `${other}.json`);
+  fs.writeFileSync(file, JSON.stringify({ purpose: '**[本セッションの目的]** 単独先頭行' }));
+  f.run('--sync');
+  assert.equal(f.ledger().claims[0].purpose, '単独先頭行');
+});
+
+test('gate purpose marker after preceding line (e.g. delegation judgement) is extracted', t => {
+  const f = fixture(t);
+  fs.mkdirSync(path.join(f.base, 'session-purpose'));
+  const file = path.join(f.base, 'session-purpose', `${other}.json`);
+  const text = `**[委譲判定]** 自分で実施（理由: 担当PC）\n**[本セッションの目的]** ${purpose}`;
+  fs.writeFileSync(file, JSON.stringify({ purpose: text }));
+  f.run('--sync');
+  assert.equal(f.ledger().claims[0].purpose, purpose);
+});
+
+test('gate purpose marker in middle of multi-line response only captures its own line', t => {
+  const f = fixture(t);
+  fs.mkdirSync(path.join(f.base, 'session-purpose'));
+  const file = path.join(f.base, 'session-purpose', `${other}.json`);
+  const text = `先頭行の内容\n**[本セッションの目的]** 〇〇のみ\n次の行の内容\nさらにその次の行`;
+  fs.writeFileSync(file, JSON.stringify({ purpose: text }));
+  f.run('--sync');
+  // Must capture only the declaration line text, not swallow "次の行" contents
+  assert.equal(f.ledger().claims[0].purpose, '〇〇のみ');
 });
 
 test('sync discards prior inferred noise even when there are no backing files', async t => {

@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261201002050-f01d",
+  "createdAt": "2026-12-01T00:20:50.296Z",
+  "count": 1,
+  "lastSeenAt": "2026-12-01T00:20:50.296Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-01T00:20:50.296Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "停滞セッション全件確認: 今晩は途中で失敗（理由: fleet-directive-send: push failed: remote: error: GH006: Protected branch update failed for refs/heads/main.        ）。翌晩に再試行します。\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 edcc46aa5c46e35b7bd6）",
+  "status": "seen",
+  "shownSessions": [
+    "360ad0f5-6b6e-4711-bbd7-2dc24d402829"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T04:53:35.623Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

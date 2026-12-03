@@ -7,6 +7,7 @@ import { createLlmClient, PROVIDERS } from './line-digest.mjs';
 import { getDriveToken } from './lib/drive-auth.mjs';
 import { mergeTasks, pickTop, taskToRow, sortTasks } from './discord-task-digest.mjs';
 import { isEntry } from './is-entry.mjs';
+import { classifyEstimate, withEstimateSites } from './lib/estimate-sites.mjs';
 
 const DEFAULT_USER = 'seisaku-team@orgiast.jp';
 const DEFAULT_SHEET_ID = '1WtsSiDlId8EgyzA15pJbeCGfvMHUgBqrUMmucax4A24';
@@ -31,7 +32,7 @@ export function preprocessMails(messages) {
   const latest = new Map();
   for (const message of Array.isArray(messages) ? messages : []) {
     if (!String(message?.body || '').replace(/[\s\u00a0]+/gu, '')) continue;
-    if (MAIL_NOISE_PATTERNS.some((pattern) => pattern.test(mailText(message)))) continue;
+    if (!classifyEstimate(message) && MAIL_NOISE_PATTERNS.some((pattern) => pattern.test(mailText(message)))) continue;
     const threadId = String(message?.threadId || message?.id || '');
     if (!threadId) continue;
     const prior = latest.get(threadId);
@@ -104,6 +105,16 @@ const SYSTEM_PROMPT = 'メールから未完了の実行事項だけを抽出す
 
 export async function extractMailTasks(messages, { user, provider, llm }) {
   const items = []; let held = 0;
+  const ordinary = [];
+  for (const message of messages) {
+    const notice = classifyEstimate(message);
+    if (!notice) { ordinary.push(message); continue; }
+    items.push({ type: 'タスク', title: `${notice.site} ${notice.company || message.subject}`.slice(0, 40),
+      action: '通知本文と案件の返信・対応記録を照合し、未対応なら処理する', owner: '', deadline: '',
+      urgency: 3, impact: 2, evidence: notice.body.slice(0, 120), channelId: String(message.threadId),
+      channelName: `✉ ${notice.site}`, messageId: String(message.id), link: gmailThreadLink(user, message.threadId) });
+  }
+  messages = ordinary;
   for (let offset = 0; offset < messages.length; offset += 8) {
     const batch = messages.slice(offset, offset + 8);
     const prompt = batch.map((message, i) => JSON.stringify({ i, receivedAt: message.date, from: message.from, subject: message.subject, body: message.body })).join('\n');
@@ -170,7 +181,7 @@ export async function runMailTaskDigest(options = {}) {
   const processed = new Set(readState(stateFile));
   let source;
   if (opts.fixture) source = JSON.parse(fs.readFileSync(opts.fixture, 'utf8'));
-  else source = await (options.search || searchGmail)({ user: opts.user, query: `newer_than:${opts.since}d -from:no-reply -from:noreply -from:comments-noreply -category:promotions -category:social`, max: opts.max, withBody: true, bodyLimit: 3000 });
+  else source = await (options.search || searchGmail)({ user: opts.user, query: withEstimateSites(`newer_than:${opts.since}d -from:no-reply -from:noreply -from:comments-noreply -category:promotions -category:social`), max: opts.max, withBody: true, bodyLimit: 3000 });
   const fetched = Array.isArray(source?.messages) ? source.messages.length : 0;
   const prepared = preprocessMails(source?.messages || []).filter((message) => !processed.has(String(message.id)));
   const llm = options.llm || (opts.noLlm ? null : createLlmClient({ home, fetchImpl, usageFile: path.join(home, '.claude', 'executor-usage.jsonl') }));

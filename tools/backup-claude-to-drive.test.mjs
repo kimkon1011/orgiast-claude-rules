@@ -22,6 +22,11 @@ test('$excludeDirs は再生成可能なキャッシュとブラウザプロフ�
   assert.equal(new Set(dirs).size, dirs.length, '$excludeDirs に重複がある');
 });
 
+test('$excludeDirs は短命な runner-lock ディレクトリを除外する', () => {
+  const dirs = parseExcludeDirs(source);
+  assert.ok(dirs.includes('*.runner-lock'), '*.runner-lock が $excludeDirs に無い');
+});
+
 test('DryRun の plan ログの excludedDirs= は $excludeDirs の実際の一覧と一致する', () => {
   const dirs = parseExcludeDirs(source);
   const plan = source.match(/plan robocopy=[^\r\n]*/);
@@ -152,9 +157,25 @@ test('local-fallback: local-fallback=ok のログ行がある', () => {
   assert.ok(source.includes('local-fallback=ok'), 'local-fallback=ok のログ行が見つからない');
 });
 
+test('local-fallback: staging and zip stay under the writable configured backup directory', () => {
+  assert.match(source, /\$candidate = Join-Path \$localBackupDir '\.claude-backup-staging'/);
+  assert.match(source, /\$localZip = if \(\$localFallback\)[\s\S]*?Join-Path \$localBackupDir \('claude-\{0\}-\{1\}\.zip'/);
+});
+
+test('local-fallback: does not duplicate the multi-GB zip before verification', () => {
+  const block = source.match(/# Local fallback: Drive\/rclone[^\n]*\n([\s\S]*?)\n  \} elseif \(\$useRclone\)/)?.[1] ?? '';
+  assert.ok(block, 'local-fallback block not found');
+  assert.doesNotMatch(block, /Copy-Item -LiteralPath \$localZip -Destination \$localZipDest/);
+});
+
+test('local-fallback: success cleanup does not delete the final zip', () => {
+  assert.match(source, /if \(-not \$localFallback\) \{ Remove-Item -LiteralPath \$localZip -Force \}/);
+  assert.doesNotMatch(source, /^  Remove-Item -LiteralPath \$localZip -Force$/m);
+});
+
 test('local-fallback: ローテーション（Remove-Item）を新規追加していない（Drive/rclone パスのみ）', () => {
   // retention 削除は既存の Drive パスと rclone パスのみ — local fallback ブロックに Remove-Item が無いことを確認する
-  const localFallbackBlock = source.match(/if \(\$localFallback\) \{([\s\S]*?)\} elseif \(\$useRclone\)/);
+  const localFallbackBlock = source.match(/# Local fallback: Drive\/rclone[^\n]*\n([\s\S]*?)\} elseif \(\$useRclone\)/);
   assert.ok(localFallbackBlock, 'local-fallback ブロックが見つからない');
   const block = localFallbackBlock[1];
   // ディレクトリ作成 (New-Item) と zip コピー (Copy-Item) は許容するが Remove-Item は禁止

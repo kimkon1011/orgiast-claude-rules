@@ -8,17 +8,18 @@ import { execFileSync } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
 import { readState, scopeRoots, projectDirs, vscodeDir } from './session-cap.mjs';
 import { isEntry } from './is-entry.mjs';
+import { parseJsonLoose, readJsonFile } from './lib/json-read.mjs';
 
 const MINUTE = 60_000;
 const entries = dir => {
   try { return fs.readdirSync(dir, { withFileTypes: true }); }
   catch (e) { if (e.code === 'ENOENT') return []; throw e; }
 };
-function getProcesses() {
+export function getProcesses() {
   const output = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    'Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress'],
+    '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress'],
   { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 30_000, windowsHide: true });
-  const value = JSON.parse(output), rows = Array.isArray(value) ? value : [value];
+  const value = parseJsonLoose(output, { source: 'Get-CimInstance Win32_Process' }), rows = Array.isArray(value) ? value : [value];
   if (!rows.length || rows.some(p => !Number.isInteger(p?.ProcessId))) throw new Error('invalid process list');
   return { pids: new Set(rows.map(p => p.ProcessId)), cmdlines: rows.map(p => p.CommandLine || '').join('\n') };
 }
@@ -27,7 +28,7 @@ function sessionProcesses(base, pids) {
   for (const entry of entries(path.join(base, 'sessions'))) {
     if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
     const file = path.join(base, 'sessions', entry.name);
-    const row = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const row = readJsonFile(file);
     if (!pids.has(row.pid)) continue;
     if (!bySession.has(row.sessionId)) bySession.set(row.sessionId, []);
     bySession.get(row.sessionId).push(row);

@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261110071617-0c35",
+  "createdAt": "2026-11-10T07:16:17.352Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-10T07:16:17.352Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "claude/5h\n42% → 43%\ntick: 5\n[ ] （X-0015包括版）の自動テストと統合の準備状況を確認し、統合後に本体へ正しく取り込まれるかを検証する。\n変更なし\ndeferred\n理由: 対話セッションの使用中のため次回へ延期",
+  "status": "seen",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

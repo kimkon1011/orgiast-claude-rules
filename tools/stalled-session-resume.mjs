@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Hourly classification and execution are injectable; other modes retain their policy.
+import { sweepCases } from './lib/case-limit-resume.mjs';
 import { randomUUID } from 'node:crypto';
 import { detectHourly, classifyHourly, acquireSessionLock, runningHourlyProcesses, sessionIsRunning, publishHourlyHeartbeat } from './lib/stalled-session-hourly.mjs';
 import { automationModel } from './lib/automation-model.mjs';
@@ -11,6 +12,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { listFiles, inspect } from './session-triage.mjs';
 import { runChild, resolveClaudeExe, localDate } from './auto-session.mjs';
+import { enqueueLimit } from './lib/usage-resume-queue.mjs';
 import { autoSessionExecutor } from './auto-session-executor.mjs';
 import { acquireLock } from './autopilot-tick.mjs';
 import { notifyKim } from './notify-kim.mjs';
@@ -364,11 +366,13 @@ stuck=それ以外で進められなかった。
   if (available) {
     let child;
     try {
-      await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
+      const output = await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
         cwd: record.cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
       });
+      enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(output?.stdout || '') + '\n' + String(output?.stderr || '') }, { home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir() });
       child = { status: 'success', executorUsed: 'claude' };
     } catch (error) {
+      enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(error.stdout || '') + '\n' + String(error.stderr || '') + '\n' + String(error.message || '') }, { home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir() });
       child = { status: error.killed || error.code === 'ETIMEDOUT' ? 'timeout' : 'error', executorUsed: 'claude' };
     }
     result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, { ...io, runChild: async () => child });
@@ -684,6 +688,7 @@ async function runInternal(config = options(), io = {}) {
     }
   }
   let rows = [], results = [], fatal, thrown;
+  const handoffFailures = [];
   try {
     const ledger = await readJson(ledgerFile, { version: 1, sessions: {}, nights: {} });
     if (ledger.version !== 1 || !ledger.sessions || !ledger.nights) throw new Error('Invalid resume ledger');
@@ -877,13 +882,20 @@ async function runInternal(config = options(), io = {}) {
         }
         if (!readonly && hourly && (usageBlocked || hourlyGuard.blocked) && !reason && handoffCount < hourlyPolicy.hourlyCap) {
           await loadFleetRows();
-          const handoff = (io.handoffSession ?? handoffSession)({
-            record: { ...entry, title: record.displayTitle, sessionId: record.sessionId, hostname: os.hostname(), cwd: record.cwd,
-              firstUserText: record.firstPrompt, lastAssistantText: record.lastAssistantText, due: parseWaitFooter(record.lastAssistantText).due?.toISOString(),
-              reason: `${entry.skipReason || '利用量の上限で元PCで再開できない'}\n事前判定の次の手順: ${row.decision?.nextStep || ''}\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。` },
-            fleetRows, repo: path.resolve(import.meta.dirname, '..'), home, now: now(), stopPct: hourlyPolicy.planUsageStopPct,
-            directiveSender: io.directiveSender ?? sendFleetDirective
-          });
+          let handoff;
+          try {
+            handoff = (io.handoffSession ?? handoffSession)({
+              record: { ...entry, title: record.displayTitle, sessionId: record.sessionId, hostname: os.hostname(), cwd: record.cwd,
+                firstUserText: record.firstPrompt, lastAssistantText: record.lastAssistantText, due: parseWaitFooter(record.lastAssistantText).due?.toISOString(),
+                reason: `${entry.skipReason || '利用量の上限で元PCで再開できない'}\n事前判定の次の手順: ${row.decision?.nextStep || ''}\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。` },
+              fleetRows, repo: path.resolve(import.meta.dirname, '..'), home, now: now(), stopPct: hourlyPolicy.planUsageStopPct,
+              directiveSender: io.directiveSender ?? sendFleetDirective
+            });
+          } catch (error) {
+            row.skip = '移管失敗'; row.error = redactSecrets(String(error.message)).slice(0, 200);
+            handoffFailures.push({ title: record.displayTitle, sessionId: record.sessionId, reason: row.error });
+            continue;
+          }
           if (handoff.handedOff) {
             handoffCount++;
             Object.assign(entry, { handedOffTo: handoff.target, handedOffAt: handoff.handedOffAt, skipReason: '移管済み' });
@@ -1141,6 +1153,10 @@ async function runInternal(config = options(), io = {}) {
       }
     } finally { await Promise.all([...running]); }
     if (fatal) throw fatal;
+    if (!readonly && handoffFailures.length) {
+      const msg = redactSecrets(`停滞セッション移管: ${handoffFailures.length}件失敗 (${os.hostname()})\n` + handoffFailures.map(r => `${r.title} (${r.sessionId}): ${r.reason}`).join('\n'));
+      await (io.notify ?? notifyKim)(msg, { home }).catch(() => {});
+    }
 
     if (!readonly && records.length) await save(ledger);
     if (!overdue && autoResumeAllowed() && !readonly && records.length) {
@@ -1207,9 +1223,11 @@ async function runInternal(config = options(), io = {}) {
   }
 }
 export async function main(argv = process.argv.slice(2), io = {}) {
-  return run(options(argv), io);
+  const config = options(argv);
+  const cases = config.hourly && (isEntry(import.meta.url) || io.sweepCases) ? await (io.sweepCases || sweepCases)({ home: io.home || process.env.ORGIAST_HOME || os.homedir(), dryRun: config.dryRun || config.list }) : [];
+  return { ...(await run(config, io)), caseLimitResume: cases };
 }
 if (isEntry(import.meta.url)) {
-  try { const config = options(process.argv.slice(2)); const result = await run(config); console.log(redactSecrets(JSON.stringify({ executor: config.hourly ? 'claude-fork-session' : autoSessionExecutor(), ...result }, null, 2))); if (result.results.some(r => r.outcome === 'error')) process.exitCode = 1; }
+  try { const config = options(process.argv.slice(2)); const result = await main(process.argv.slice(2)); console.log(redactSecrets(JSON.stringify({ executor: config.hourly ? 'claude-fork-session' : autoSessionExecutor(), ...result }, null, 2))); if (result.results.some(r => r.outcome === 'error')) process.exitCode = 1; }
   catch (error) { console.error(redactSecrets(error.message)); process.exitCode = 1; }
 }

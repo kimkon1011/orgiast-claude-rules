@@ -1,0 +1,37 @@
+{
+  "id": "ki-20261121191131-e903",
+  "createdAt": "2026-11-21T19:11:31.863Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T19:11:31.863Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "PR#2551（夜間ログ2件の不具合修正）をマージしてよいですか。\nhttps://github.com/kimkon1011/orgiast-claude-rules/pull/2551\n中身: ① cost-improve-loop のログファイルが他の処理に掴まれて書けないとき、退避ログへ書く ② night-watchdog のログ書き込みを標準出力に変え EBUSY エラーを避ける（タスクスケジューラ経由では同じログファイルに残ることをテストで確認済み）。\n検証: Windows の node --test 84件合格・git diff --check 合格・自動マージはオフ（autoMergeRequest=null）。CI は実行中。\n返事の例: 「2551 マージして」／「2551 待って」\n",
+  "status": "open",
+  "shownSessions": [
+    "69972fc6-7cb4-4d57-bcba-1c093f336eee",
+    "0c78df0b-9379-4885-b9af-dbef3d71de73"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-26T11:14:54.191Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "79c7501f5bc5292881a1244947c351fbfb4da379f1b496949ad610c6bc9a5bbd",
+    "count": 2,
+    "lastAt": "2026-11-26T11:15:19.404Z",
+    "sessions": {
+      "69972fc6-7cb4-4d57-bcba-1c093f336eee": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T07:27:58.157Z"
+      },
+      "0c78df0b-9379-4885-b9af-dbef3d71de73": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T11:15:19.404Z"
+      }
+    }
+  }
+}

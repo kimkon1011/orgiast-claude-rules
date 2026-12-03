@@ -6,14 +6,15 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertContextApproved, writeContextMarker } from './lib/send-context.mjs';
-import { classifyMessage, fetchHistory, labelHistory, loadInternalSenders, main, matchBeeperInternalChat, parseKimApprovedNote, resolveKimApprovedRecipient, runLlm } from './send-context-check.mjs';
+import { classifyMessage, fetchHistory, labelHistory, loadInternalSenders, main as realMain, matchBeeperInternalChat, parseKimApprovedNote, resolveKimApprovedRecipient, runLlm } from './send-context-check.mjs';
+const main = (argv, deps = {}) => realMain(argv, { preSendCheck: async () => ({ ok: true, findings: [] }), ...deps });
 
 const tmp = t => { const p=fs.mkdtempSync(path.join(os.tmpdir(),'send-context-')); t.after(()=>fs.rmSync(p,{recursive:true,force:true})); return p; };
 test('LINE履歴は実テーブルの列名を使って整形する', async t => {
   const home=tmp(t); fs.mkdirSync(path.join(home,'.claude')); fs.writeFileSync(path.join(home,'.claude','line-send.env'),'LINE_CHANNEL_ACCESS_TOKEN=test\nSUPABASE_URL=https://example.supabase.co\nSUPABASE_SERVICE_ROLE_KEY=test\n');
   let requested='';
   const result=await fetchHistory('line','C10930732da844f79c6032a40705a4d73',{home,fetchImpl:async url=>{ requested=String(url); return new Response(JSON.stringify([{id:1,external_message_id:'line-1',created_at:new Date().toISOString(),sender_display_name:'山之内さん',body:'確認しました',direction:'inbound'}]),{status:200}); }});
-  assert.match(requested,/select=id,created_at,sender_display_name,body,direction,external_message_id/);
+  assert.match(requested,/select=\*/);
   assert.deepEqual(result.messages.map(({id,side,party,sender,text})=>({id,side,party,sender,text})),[{id:'line-1',side:'inbound',party:'external',sender:'山之内さん',text:'確認しました'}]);
 });
 test('LINEのinboundでも明示設定した社員表示名は自社として分類する', () => {
@@ -148,6 +149,11 @@ test('回答済み質問を再送する判定はNGでマーカーを書かない
 });
 test('マーカー無し送信は拒否', async t => {
   await assert.rejects(()=>assertContextApproved({channel:'line',target:'C1',text:'本文',home:tmp(t),getLatest:async()=>null}),/承認マーカーがありません/);
+});
+test('社内自動許可は整合性検査へ渡すcheckedAtを返す', async t => {
+ const now=Date.parse('2026-11-28T10:00:00+09:00');
+ const result=await assertContextApproved({channel:'discord',target:'dm',text:'社内連絡',home:tmp(t),internalOptIn:true,now,getLatest:async()=>assert.fail('マーカー無し時はここでは読まない')});
+ assert.equal(result.checkedAt,new Date(now).toISOString());
 });
 test('マーカー後の新着は拒否', async t => {
   const home=tmp(t); writeContextMarker({channel:'line',target:'C1',text:'本文',latest:{id:'m1',at:'2026-11-10T00:00:00.000Z'},reason:'OK',home});
@@ -491,4 +497,14 @@ test('--kim-approved はBeeperの社内チャットIDならLLMがNGでもマー�
   assert.equal(row.resolvedUserId, NISHIDA_CHAT);
   assert.equal(row.llmOk, false);
   assert.equal(row.kimApproved, note);
+});
+
+import { parseKimApprovedAt } from './send-context-check.mjs';
+test('parseKimApprovedAt は承認日時を検証する', () => {
+  const now = Date.parse('2026-12-03T10:00:00+09:00');
+  assert.equal(parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-12-03T09:36:00+09:00'], now), '2026-12-03T00:36:00.000Z');
+  assert.equal(parseKimApprovedAt([], now), '');
+  assert.throws(() => parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-12-04T09:36:00+09:00'], now));
+  assert.throws(() => parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-11-20T09:36:00+09:00'], now));
+  assert.throws(() => parseKimApprovedAt(['--kim-approved-at', '2026-12-03T09:36:00+09:00'], now));
 });

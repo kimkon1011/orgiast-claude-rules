@@ -1,3 +1,4 @@
+import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,8 +8,24 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeContextMarker } from './lib/send-context.mjs';
+import { beeperSend } from './beeper-send.mjs';
+import { checkPreSendReply } from './lib/pre-send-reply-check.mjs';
+import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 
-const cliPath = fileURLToPath(new URL('./beeper-send.mjs', import.meta.url));
+const cliPath = fileURLToPath(new URL('./test-fixtures/beeper-consistency-cli.mjs', import.meta.url));
+
+test('送信前の再指示blockはexitCode 4で送信・合格マーカーを作らない', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const { receiptId } = setupQueue(home, 'pre-send');
+  const text = '控えを2部コピーしてください', bodyFile = path.join(home, 'body.txt'); fs.writeFileSync(bodyFile, withTema(text));
+  writeContextMarker({ channel: 'beeper', target: 'chat', text, latest: null, reason: 'fixture', home });
+  let sends = 0;
+  await assert.rejects(() => beeperSend({ home, chatID: 'chat', bodyFile, queueID: 'pre-send', receiptID: receiptId }, {
+    readMessages: async () => ({ items: [] }), send: async () => { sends++; },
+    preSendCheck: async ({ draft }) => checkPreSendReply({ draft, messages: [{ text: '控えは1部で大丈夫です', isSender: false }] }),
+  }), error => error.exitCode === 4 && error.findings[0].code === 'QUANTITY_CONFLICT');
+  assert.equal(sends, 0); assert.throws(() => assertPreSendPass({ chatID: 'chat', text, home }), { code: 'PRE_SEND_REQUIRED' });
+});
 
 function createTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-send-test-'));
@@ -457,7 +474,7 @@ test('送信前ガード: 差し戻し文面は dry-run でも exit 4', async t 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-handback-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const bodyFile = path.join(home, 'body.txt');
-  fs.writeFileSync(bodyFile, '仮押さえ先の確認をお願いします。', 'utf8');
+  fs.writeFileSync(bodyFile, withTema('仮押さえ先の確認をお願いします。'), 'utf8');
   const result = await runCli([
     '--chat', '!chat1:localhost',
     '--body-file', bodyFile,
@@ -471,7 +488,7 @@ test('送信前ガード: HUMAN-ONLY 付きの dry-run は通り、通常文面�
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-handback-ok-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const bodyFile = path.join(home, 'body.txt');
-  fs.writeFileSync(bodyFile, '[HUMAN-ONLY: 現地作業] 11/29 9:00に現場で鍵の受け取りをお願いします。', 'utf8');
+  fs.writeFileSync(bodyFile, withTema('[HUMAN-ONLY: 現地作業] 11/29 9:00に現場で鍵の受け取りをお願いします。'), 'utf8');
   const tagged = await runCli([
     '--chat', '!chat1:localhost',
     '--body-file', bodyFile,

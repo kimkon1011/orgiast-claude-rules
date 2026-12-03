@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { enqueueLimit } from './lib/usage-resume-queue.mjs';
 import { readHandoff, handoffLockEnabled } from './lib/handoff-store.mjs';
 import fs from 'node:fs';
 import { rotate, MAX_BYTES } from './next-session-rotate.mjs';
@@ -809,6 +810,9 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
   if (guardVerdict.blocked) {
     const message = formatClaudeSeatGuardSkip(guardVerdict);
     (runOptions.log ?? console.log)(message);
+    if (!runOptions.usageResume && /^(?:weekly|five-hour)-threshold$/.test(guardVerdict.reason || '') && guardVerdict.resetsAt) {
+      enqueueLimit({ executable, prompt, cwd: repoCwd, historyCwd, timeoutMs, resumeSessionId: runOptions.resumeSessionId, error: 'usage_limit: ' + guardVerdict.reason, resetAt: guardVerdict.resetsAt }, { home });
+    }
     return { status: 'skipped', skippedSeatGuard: true, deferred: false, executorUsed: 'none', exitCode: 0, stdout: message, stderr: '' };
   }
   if (runOptions.resumeSessionId && !autoResumeAllowed({ source: runOptions.resumeSource })) {
@@ -819,7 +823,6 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
   const executorRoot = runOptions.executorRoot ?? prepareExecutorRoot({ repoRoot: REPO_ROOT });
   return new Promise((resolve) => {
     const startedAt = new Date();
-    const deadline = performance.now() + 2 * timeoutMs;
     const configuredChoice = autoSessionExecutor();
     // resumeSessionId が指定されたときは claude レーン（--resume 付き）で起動する。
     // cheap-code / codex は --resume 引数を捨てるため、元のセッションに再開が届かない
@@ -839,6 +842,9 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
     const codexLane = codexDoLaneEnabled();
     const promptFile = path.join(os.tmpdir(), `orgiast-auto-session-${process.pid}-${Date.now()}.txt`);
     if (choice.executor === 'cheap-code') fs.writeFileSync(promptFile, `[headless:auto-session]\n${prompt}`, 'utf8');
+    // Start the executor budget after synchronous configuration/prompt setup.
+    // Slow local file writes must not exhaust it before any lane is launched.
+    const deadline = performance.now() + 2 * timeoutMs;
     const launch = (fallback = false, codex = false) => {
       if (performance.now() >= deadline) { finish(null, '', '', false, fallback, true); return; }
       const cheap = choice.executor === 'cheap-code' && !fallback && !codex;
@@ -947,7 +953,12 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
     };
     child.on('close', complete);
     };
-    const finish = (code, stdout, stderr, launchFailed, fallback, timedOut = false, skippedNoExecutor = false) => { try { fs.rmSync(promptFile, { force: true }); } catch {} resolve({ startedAt: startedAt.toISOString(), endedAt: new Date().toISOString(), exitCode: code, status: timedOut ? 'timeout' : code === 0 ? 'success' : 'failure', launchFailed, fallbackToClaude: Boolean(fallback), skippedNoExecutor, executorAttempts, executorUsed: activeLane === 'cheap-code' ? `cheap-code:${cheapProvider}` : activeLane, ...(activeLane === 'codex-do' && code === 75 && !timedOut ? { deferred: true } : {}), stdout, stderr }); };
+    const finish = (code, stdout, stderr, launchFailed, fallback, timedOut = false, skippedNoExecutor = false) => {
+        if (!runOptions.usageResume) {
+          try { enqueueLimit({ executable, prompt, cwd: repoCwd, historyCwd, timeoutMs, resumeSessionId: runOptions.resumeSessionId, error: String(stdout) + '\n' + String(stderr) }, { home }); }
+        catch (error) { (runOptions.log ?? console.error)('usage-reset-resume enqueue failed: ' + (error.code || 'write-error')); }
+      }
+      try { fs.rmSync(promptFile, { force: true }); } catch {} resolve({ startedAt: startedAt.toISOString(), endedAt: new Date().toISOString(), exitCode: code, status: timedOut ? 'timeout' : code === 0 ? 'success' : 'failure', launchFailed, fallbackToClaude: Boolean(fallback), skippedNoExecutor, executorAttempts, executorUsed: activeLane === 'cheap-code' ? `cheap-code:${cheapProvider}` : activeLane, ...(activeLane === 'codex-do' && code === 75 && !timedOut ? { deferred: true } : {}), stdout, stderr }); };
     // 既存の呼び出し契約: executable 自体が不正なら cheap-code の選択状態にかかわらず起動失敗として返す。
     if (String(executable).includes('\0')) { finish(null, '', 'The argument contains null bytes', true, false); return; }
     // 2026-10-27 実測: deepseek 402 + glm 上限で2日連続 success 0。
@@ -1401,6 +1412,15 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       const resumeCommand = sessionId ? `claude --resume ${sessionId}` : '';
       let summary = '';
       try { summary = fs.readFileSync(summaryFile, 'utf8'); } catch {}
+      // cheap-code レーンは transcript が無いため summary ファイルが空のままになる
+      // （実作業の報告は stdout に出力されている）。フォールバックする。
+      if (!summary && result.executorUsed?.startsWith('cheap-code:') && result.status === 'success') {
+        const stdoutText = (result.stdout ?? '').trim();
+        if (stdoutText && stdoutText.length >= 40) {
+          summary = stdoutText;
+          try { fs.writeFileSync(summaryFile, summary, 'utf8'); } catch {}
+        }
+      }
       // 完走したものだけ「閉じた」扱いにする。timeout / failure は purge に退避させると
       // claude --resume で拾えなくなり、途中まで進んだ作業を追えなくなるため残す。
       const closedRegistered = result.status === 'success'

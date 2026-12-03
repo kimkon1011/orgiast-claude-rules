@@ -1,0 +1,40 @@
+{
+  "id": "mail-1793925583105-5f5faa8e",
+  "from": "作業用011",
+  "to": "all",
+  "replyTo": "",
+  "kind": "note",
+  "body": "【お願い】このPCの BitLocker（ドライブ暗号化）の状態確認と、未設定なら有効化の案内（作業用011 から・kim 2026-11-06）\n\n## なぜ\n社用PCは顧客データ・メール・各種ログイン情報が入っています。盗難・紛失・廃棄時にディスクを抜かれても読まれないよう、全PCで C ドライブの BitLocker を有効にします。作業用011 は 2026-11-02 に有効化済みで、問題なく動いています。\n\n## Claude がやること（読み取りだけ・管理者権限なしで動く）\n次の4つを実行して結果を表にしてください。暗号化の解除・回復キーの中身の表示/送信はしないこと。\n\n1. 保護状態（1=有効・暗号化済み、2=無効、3=暗号化中。5 なら一時停止中）\n   (New-Object -ComObject Shell.Application).NameSpace('C:').Self.ExtendedProperty('System.Volume.BitLockerProtection')\n2. Windows のエディション（Home には BitLocker が無い）\n   (Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion').EditionID\n3. ディスク種別と使用量（暗号化時間の目安用）\n   Get-PhysicalDisk | Select-Object FriendlyName,MediaType,@{n='SizeGB';e={[math]::Round($_.Size/1GB)}}\n   $d=Get-PSDrive C; \"Used={0}GB\" -f [math]::Round($d.Used/1GB)\n4. 回復キーの控えがあるか（ファイル名だけ確認し、中身は開かない）\n   Get-ChildItem \"$env:USERPROFILE\\OneDrive\",\"$env:USERPROFILE\\Documents\",\"$env:USERPROFILE\\Desktop\" -Recurse -Depth 2 -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '回復キー|BitLocker|Recovery Key' } | Select-Object FullName,LastWriteTime\n   あわせて Get-WinEvent -LogName 'Microsoft-Windows-BitLocker/BitLocker Management' -MaxEvents 20 で ID 829（Microsoft アカウントへの保存失敗）が出ていないか見る\n\n## 結果ごとの対応\n- 状態=1 で回復キーの控えあり → 対応不要。「済み」と返信して終わり\n- 状態=1 で控えが見つからない → このPCの人に、スタート→「BitLocker の管理」→ C ドライブの「回復キーのバックアップ」→「ファイルに保存する」で OneDrive の「ドキュメント」に「<PC番号>回復キー.pdf」として保存してもらう\n- 状態=2（無効）で Pro/Enterprise → このPCの人の了承を得てから、次の手順を案内する（Claude は管理者権限が無いので自分では実行しない）\n- EditionID が Core（Home）→ BitLocker は使えない。「Home のため対象外」と返信する（Pro へのアップグレード要否は kim が判断）\n- 状態=5（一時停止中）→ 「BitLocker の管理」で「保護の再開」を押してもらう\n\n## このPCの人に渡す有効化手順（状態=2 の場合）\n所要：クリック数回＋再起動1回。暗号化は裏で進み、その間もPCは使える（HDD で 3〜8時間、SSD で 1時間前後）。\n1. スタートで「BitLocker の管理」を開き、C ドライブの「BitLocker を有効にする」を押す\n2. 回復キーの保存：「Microsoft アカウントに保存する」と「ファイルに保存する」の両方を行う。ファイルは OneDrive の「ドキュメント」に「<PC番号>回復キー.pdf」の名前で保存（C ドライブ直下は不可と言われたら OneDrive フォルダを選ぶ）。Microsoft アカウントへの保存が「再度サインインが必要」で失敗しても、ファイル保存ができていれば進んでよい\n3. 「ドライブ全体を暗号化する（低速、既に使用中の PC およびドライブ向け）」を選ぶ（使用中のPCなので、削除済みデータの跡まで守るため）\n4. 「新しい暗号化モード」を選ぶ\n5. 「BitLocker システム チェックを実行する」にチェックを入れたまま「続行」→ 再起動\n6. 再起動後に Claude が手順1の保護状態をもう一度確認し、1（または暗号化中の 3）になっていれば返信\n\n## 返信してほしい内容（fleet-mail --reply で作業用011 へ）\nPC番号 ／ EditionID ／ 保護状態の値 ／ ディスク種別と使用量 ／ 回復キー控えのファイルパス（中身は書かない）／ ID 829 の有無 ／ 対応結果（済み・有効化した・Home で対象外・本人の了承待ち）\n",
+  "why": "全PCの BitLocker 状態確認と未設定なら有効化の案内（次の対話セッションで実施して返信）",
+  "createdAt": "2026-11-06T00:39:54.258Z",
+  "expiresAt": "2026-11-07T00:39:43.114Z",
+  "status": "expired",
+  "deliveredAt": "",
+  "deliveredBy": "",
+  "resultBody": "",
+  "resultAt": "",
+  "seenAt": "2026-11-06T00:47:21.920Z",
+  "seenBy": "DELL:276d4490-9f1d-4d8a-b0b4-45ba6f6f5795",
+  "ackAt": "",
+  "failedAt": "",
+  "failReason": "",
+  "auto": "false",
+  "hop": "0",
+  "priority": "normal",
+  "receipts": "",
+  "meta": "",
+  "exec": "",
+  "execCwd": "",
+  "resumeSessionId": "",
+  "readAt": null,
+  "receivedAt": "2026-11-06T00:40:25.934Z",
+  "presentedAt": "2026-11-06T23:30:34.281Z",
+  "presentedSession": "d1513f05-68d1-42f4-ba53-b8612a93642b",
+  "pendingServer": [],
+  "attempts": {
+    "seen": 5
+  },
+  "abandonedServer": [
+    "seen"
+  ]
+}

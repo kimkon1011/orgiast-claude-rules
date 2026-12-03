@@ -1,0 +1,54 @@
+{
+  "id": "ki-20261113090018-3ad6",
+  "createdAt": "2026-11-13T09:00:18.918Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-14",
+  "progressVersion": 4,
+  "dailyShown": {
+    "91b78549-3b3e-4d75-acd8-fe9bbab5d336": {
+      "day": "2026-11-13",
+      "version": 1
+    },
+    "2276036b-fc58-408a-b2c0-fbebde55e09e": {
+      "day": "2026-11-13",
+      "version": 1
+    },
+    "34ad93f9-7914-4c20-9156-7af31f67e745": {
+      "day": "2026-11-14",
+      "version": 4
+    },
+    "7f14e87b-f7d1-40a1-8631-4621c5b02694": {
+      "day": "2026-11-13",
+      "version": 2
+    }
+  },
+  "dedupeKey": "auto-progress-daily:d29a69ef-6ee2-4061-a31d-9899f02c5ee1",
+  "repeatCount": 1,
+  "lastAt": "2026-11-13T15:00:17.112Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "DELL",
+  "text": "【進捗・毎朝】待機期限（2026-11-13 12:00）を過ぎると自動再開し、専用 worktree と state を作り直して \n作業ID: d29a69ef-6ee2-4061-a31d-9899f02c5ee1\n未達一覧:\n待機期限後の自動再開が見られず、途中経過のみで完了確認が不足。\n前回からの変化（解消した項目）:\n記録後17件のツール動作あり、継続中\n次に自動でやること: 待機期限（2026-11-13 12:00）を過ぎると自動再開し、専用 worktree と state を作り直して C4 の個別確認と C5 の記録を行います。",
+  "status": "seen",
+  "shownSessions": [
+    "34ad93f9-7914-4c20-9156-7af31f67e745"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-14T00:21:08.411Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "6761d2efea34c0722d5bc6e0b71a90e1411dc63cf44f97b4c54ebfe5eece791a",
+    "count": 1,
+    "lastAt": "2026-11-14T00:23:26.080Z",
+    "sessions": {
+      "34ad93f9-7914-4c20-9156-7af31f67e745": {
+        "day": "2026-11-14",
+        "at": "2026-11-14T00:23:26.080Z"
+      }
+    }
+  }
+}

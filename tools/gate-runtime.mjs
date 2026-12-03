@@ -15,6 +15,8 @@ function readRollout() { try { return JSON.parse(fs.readFileSync(path.join(tools
 const hostName = () => process.env.ORGIAST_HOSTNAME || os.hostname();
 export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), hostname = hostName(), now = Date.now() } = {}) {
   const entry = manifest?.gates?.[name];
+  if (['grobo-exec-gate', 'rules-write-gate'].includes(name) && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否') return 'deny';
+  if (name === 'progress-handoff-check' && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-02 金さん: 停止未報告・社内連絡未送信・PC委譲先送りを差し戻す') return 'deny';
   if (name === 'user-code-input-gate' && entry?.rollout === 'deny'
     && entry.immediatePolicy === '2026-11-25 kim 指示: AI で回避できるコード入力を user に頼まない') return 'deny';
   if (name === 'pdf-deliverable-visual-gate' && entry?.rollout === 'deny'

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { convergeRuleNotices } from './rules-canon.mjs';
 // GitHub 配布正本を CLAUDE.md の専用ブロックへ同期する。hookを壊さないため失敗は握る。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -545,7 +546,7 @@ async function syncRepository(now) {
     const agents = deployAgents(repoPath, home, { now, onError: (e) => log(`agent deployment failed: ${e.message}`) });
     if (agents.length) log(`agents updated: ${agents.join(', ')}`);
     try {
-      const memory = await installSharedMemories({ home, emit: (line) => log(line) });
+      const memory = await installSharedMemories({ home, repoRoot: repoPath, emit: (line) => log(line) });
       log(`memory-share install: generatedAt=${memory.generatedAt} installed=${memory.installed} updated=${memory.updated} removed=${memory.removed} unchanged=${memory.unchanged} (dir=${memory.dir})`);
     } catch (e) { log(`memory-share install failed(continue): ${e.message}`); }
     // 新しく配布された hook を全PCへ自動登録する(add-only・差分が無ければ何も書かない)。
@@ -804,9 +805,15 @@ export function makeIndex(body) {
   const conclusions = new Map();
   let previousNonempty = '';
   let currentSection;
+  let embeddedRuleBlock = false;
   const includedSubheadings = new Set();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (/^<!-- BEGIN: /.test(line)) embeddedRuleBlock = true;
+    if (embeddedRuleBlock) {
+      if (/^<!-- END: /.test(line)) embeddedRuleBlock = false;
+      continue;
+    }
     const subheading = line.match(numberedIndexHeading);
     if (subheading && indexRuleStart.test(previousNonempty) && subheading[1] !== currentSection) {
       const title = stripIndexDate(line);
@@ -897,7 +904,13 @@ export function extractAbsoluteRules(body) {
   const lines = String(body || '').replace(/\r/g, '').split('\n');
   const start = lines.findIndex(l => /^#{2,3} 🛑 絶対ルール/.test(l));
   if (start < 0) return '';
-  let end = lines.findIndex((l, i) => i > start && /^#{1,3} /.test(l));
+  let embeddedRuleBlock = false;
+  let end = -1;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^<!-- BEGIN: /.test(lines[i])) embeddedRuleBlock = true;
+    if (!embeddedRuleBlock && /^#{1,3} /.test(lines[i])) { end = i; break; }
+    if (/^<!-- END: /.test(lines[i])) embeddedRuleBlock = false;
+  }
   if (end < 0) end = lines.length;
   // 索引向けの1行要約（「全文はCLAUDE.md最上部」）は最上部ブロック自身には要らないので除く。
   return lines.slice(start, end).filter(l => !/全文はCLAUDE\.md最上部/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^#{2,3} /, '# ').trim();
@@ -960,8 +973,9 @@ export function mirrorAbsoluteRules(targetHome, rules, { preview = false, log = 
 }
 
 export function build(current, body, label) {
+  const followup = fs.readFileSync(new URL('./claude-md-followup.md', import.meta.url), 'utf8').trim();
   current = dedupePreferences(current, body);
-  const block = `${beginPrefix} (自動同期 ${label}) -->\n- 基本理念・判断基準（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md\n${body}\n- 全社共有の知見（kim 本人が操作する生存席の memory を毎日自動配布・読み取り専用）: @~/.claude/shared-memory/MEMORY.md ／ 詳細は同ディレクトリの index/*.md と各ファイルを Read で辿る\n- 制作・営業・見積・案件の着手前: ~/.claude/knowledge/production-sales/00_INDEX.md を読み、必要な節だけ Grep。全文を丸読みしない。\n${endMarker}`;
+  const block = `${beginPrefix} (自動同期 ${label}) -->\n- 基本理念・判断基準（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md\n${body}\n${followup}\n- 全社共有の知見（kim 本人が操作する生存席の memory を毎日自動配布・読み取り専用）: @~/.claude/shared-memory/MEMORY.md ／ 詳細は同ディレクトリの index/*.md と各ファイルを Read で辿る\n- 制作・営業・見積・案件の着手前: ~/.claude/knowledge/production-sales/00_INDEX.md を読み、必要な節だけ Grep。全文を丸読みしない。\n${endMarker}`;
   if (current === null) return { updated: block, action: '新規作成' };
   // 行全体が開始マーカー形式そのものである場合だけ対象にする(部分一致は自己言及文書に誤爆する)。
   // ラベル部分の形式は縛らない: 日付形式を固定すると、別形式で導入されたPCで置換に失敗し
@@ -1019,6 +1033,16 @@ async function main() { try {
   const now = new Date();
   if (args.includes('--knowledge-only')) { await syncKnowledge({ now }); return; }
   const plan = executionPlan(args);
+  const canonicalRepo = process.env.ORGIAST_REPO || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  if (!keysOnly && fs.existsSync(path.join(canonicalRepo, 'RULES-MASTER.md'))) {
+    if (plan.syncRepository) await syncRepository(now);
+    if (plan.provisionKeys) await provisionKeys(now);
+    const sourcesFile = args.find(x => x.startsWith('--sources-file='))?.slice(15);
+    const pc = args.find(x => x.startsWith('--pc='))?.slice(5);
+    const only = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : undefined;
+    console.log('[onboarding-sync] ' + JSON.stringify(convergeRuleNotices({ home, repo: canonicalRepo, preview: dryRun, only, pc })));
+    return;
+  }
   if (rulesOnly) {
     const fetched = await fetchOnboarding();
     if (!fetched) return;
@@ -1102,7 +1126,7 @@ async function main() { try {
     console.log(`[onboarding-sync] updated CLAUDE.md (hash ${hash.slice(0, 8)} / from ${source})`);
     log(`updated (hash ${hash.slice(0, 8)} / from ${source})`);
   }
-} catch (e) { log(`unexpected error: ${e.message}`); if (args.includes('--knowledge-only')) { console.error(e.message); process.exitCode = 1; } }
+} catch (e) { log(`unexpected error: ${e.message}`); console.error(e.message); process.exitCode = 1; }
 finally {
   // hook 登録（setup --converge）は CLAUDE.md を書き終えてから。早期 return した場合も必ず実行する。
   if (deferredHookRegistration && !rulesOnly) {

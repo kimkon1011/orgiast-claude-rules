@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261127185008-8daf",
+  "createdAt": "2026-11-27T18:50:08.625Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T18:50:08.625Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-27T18:50:08.625Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "〔対策効力なし警告〕引き継ぎの品質に関する問題が、4週間ずっと直っていません。今のままでは対策が効いていないので、やり方を考え直す必要があります。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

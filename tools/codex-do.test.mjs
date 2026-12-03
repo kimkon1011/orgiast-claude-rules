@@ -9,7 +9,7 @@ import { skipCoolingBackends } from './fallback-backend-health.mjs';
 import { runGeminiBudgetGuard } from './gemini-budget-guard.mjs';
 
 const tool = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
-const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort } = await import('./codex-do.mjs');
+const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
 
 const runDirs = [];
 function workDir() {
@@ -45,6 +45,129 @@ test('CLI は主経路の上限を起動時に stderr で一度だけ報告す�
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stderr.split(/\r?\n/).filter(line => line.includes('主経路の上限=')),
       [`[codex-do] 主経路の上限=${expected}秒`]);
+  }
+});
+
+test('CLI --help / -h は usage を表示してエージェントを起動せず exit 0', () => {
+  for (const flag of ['--help', '-h']) {
+    const result = run([flag], {
+      env: {
+        // モックがあっても help では使わないこと（＝エージェント起動なし）を担保する。
+        CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'should-not-run' }]),
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /使い方: node tools\/codex-do\.mjs/);
+    assert.match(result.stdout, /--help, -h/);
+    assert.match(result.stdout, /--prompt-file/);
+    assert.equal(result.stdout.includes('should-not-run'), false);
+  }
+});
+
+test('isHelpInstruction: --help/-h（前後空白可）だけをヘルプ要求とみなす', () => {
+  assert.equal(isHelpInstruction('--help'), true);
+  assert.equal(isHelpInstruction(' -h '), true);
+  assert.equal(isHelpInstruction('\n--help\n'), true);
+  assert.equal(isHelpInstruction(''), false);
+  assert.equal(isHelpInstruction('fix --help'), false);
+  assert.equal(isHelpInstruction('--help please'), false);
+});
+
+test('安いレーンは next-session.md を含む指示を protected_file_cheap_lane で保留する', () => {
+  const home = workDir();
+  const result = run(['--cwd', home, '--kind', 'implement', 'next-session.md の1行を修正する'], {
+    home,
+    env: {
+      CODEX_DO_CHEAP_FIRST: '1',
+      OPENROUTER_API_KEY: 'sk-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'must not run' }]),
+    },
+  });
+  assert.equal(result.status, 75, result.stderr + result.stdout);
+  assert.match(result.stderr, /protected_file_cheap_lane/);
+  assert.doesNotMatch(result.stdout, /must not run/);
+});
+
+test('縮小ガードは非 git cwd の100行→7行を復元して失敗にする', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  const original = Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n');
+  fs.writeFileSync(target, original);
+  const result = run(['--cwd', home, '--no-fallback', 'notes.txt を更新する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': '1\n2\n3\n4\n5\n6\n7' } }]) },
+  });
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  assert.match(result.stderr, /shrink_guard_restored:.*100→7 行/);
+  assert.equal(fs.readFileSync(target, 'utf8'), original);
+});
+
+test('--allow-shrink は明示的な縮小を復元しない', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  fs.writeFileSync(target, Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n'));
+  const shortened = '1\n2\n3\n4\n5\n6\n7';
+  const result = run(['--cwd', home, '--no-fallback', '--allow-shrink', 'notes.txt を全文置換する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': shortened } }]) },
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.equal(fs.readFileSync(target, 'utf8'), shortened);
+});
+
+test('--allow-shrink は縮小意図の明記がなければ起動前に拒否する', () => {
+  const home = workDir();
+  fs.writeFileSync(path.join(home, 'notes.txt'), 'a\nb\nc');
+  const result = run(['--cwd', home, '--allow-shrink', 'notes.txt を更新する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'must not run' }]) },
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /明示的な縮小意図/);
+  assert.doesNotMatch(result.stdout, /must not run/);
+});
+
+test('40%未満の縮小は許可する', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  fs.writeFileSync(target, Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n'));
+  const shortened = Array.from({ length: 61 }, (_, i) => `line-${i}`).join('\n');
+  const result = run(['--cwd', home, '--no-fallback', 'notes.txt を整理する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': shortened } }]) },
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.equal(fs.readFileSync(target, 'utf8'), shortened);
+});
+
+test('縮小ガード対象は絶対パス・~ 展開・cwd直下の名前を抽出する', () => {
+  const cwd = workDir();
+  const home = workDir();
+  const local = path.join(cwd, 'local.md');
+  const homeFile = path.join(home, 'home.md');
+  fs.writeFileSync(local, 'local');
+  fs.writeFileSync(homeFile, 'home');
+  const found = findShrinkGuardFiles(`local.md と ~/home.md`, { cwd, home });
+  assert.deepEqual(new Set(found), new Set([local, homeFile]));
+  assert.equal(mentionsProtectedFile('C:\\tmp\\MEMORY.md を直す'), true);
+  assert.equal(restoreShrunkFiles([], {}).length, 0);
+});
+
+test('指示本文が --help だけのときも usage を出してエージェントを起動しない', () => {
+  const home = workDir();
+  const promptFile = path.join(home, 'help-only.txt');
+  fs.writeFileSync(promptFile, '  --help  \n');
+  for (const args of [[' --help '], ['--prompt-file', promptFile]]) {
+    const result = run(args, {
+      home,
+      env: {
+        CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'should-not-run' }]),
+      },
+    });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    assert.match(result.stdout, /使い方: node tools\/codex-do\.mjs/);
+    assert.equal(result.stdout.includes('should-not-run'), false);
+    assert.equal(result.stdout.includes('## 実装指示'), false);
   }
 });
 
@@ -237,21 +360,22 @@ test('chainBackendBudgetSecs は連鎖の残り予算を超えない（全体枠
   assert.equal(chainBackendBudgetSecs(1800, 1500, { CODEX_DO_FALLBACK_BACKEND_TIMEOUT_SECS: '900' }), 300);
 });
 
-test('backendSpecificTimeoutSecs は gemini-cli に既定200秒・cheap-code:deepseek に既定400秒と正の上書きを適用する', () => {
+test('backendSpecificTimeoutSecs は gemini-cli に既定200秒・cheap-code:deepseek に既定200秒と正の上書きを適用する', () => {
   // 2026-11-09 実測: 3623件の成功の p99=241秒。200秒に設定して廃棄を削減。
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '450' }), 450);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: 'garbage' }), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '0' }), 200);
-  // 2026-11-11 再調整: chain 実測（223試行中成功46/p95=524秒）で 400 秒に引き下げ
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 400);
+  // 2026-11-28 delegation-health 実測 2件/361秒 の廃棄に基づき 400→200 秒に引き下げ
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '450' }), 450);
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: 'garbage' }), 400);
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '0' }), 400);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: 'garbage' }), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '0' }), 200);
   // qwen 直結の deepseek は同じ upstream なので同一扱い
-  assert.equal(backendSpecificTimeoutSecs('deepseek', {}), 400);
+  assert.equal(backendSpecificTimeoutSecs('deepseek', {}), 200);
   // 対象外のバックエンドは「バックエンド固有の頭打ちなし」＝null のまま
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), null);
+  // 2026-11-29: delegation-health 実測 4件/3229秒の廃棄に基づき glm も 200 秒に引き下げ
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('qwen', {}), null);
   assert.equal(backendSpecificTimeoutSecs('openrouter-free', {}), null);
 });
@@ -262,6 +386,7 @@ test('backendSpecificTimeoutSecs は kind=implement の連鎖を既定180秒に�
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'implement' }), 180);
   assert.equal(backendSpecificTimeoutSecs('deepseek', {}, { kind: 'implement' }), 180);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}, { kind: 'implement' }), 180);
 });
 
 test('deepseek 系は同じ upstream の timeout 後に連鎖内で二重実行しない', () => {
@@ -276,17 +401,32 @@ test('deepseek 系は同じ upstream の timeout 後に連鎖内で二重実行�
   assert.equal(shouldSkipFallbackBackendAfterTimeout('deepseek', [{ backend: 'cheap-code:deepseek', outcome: 'ok' }]), false);
 });
 
-test('backendSpecificTimeoutSecs は kind が無い・implement 以外の場合は従来どおり 400/200', () => {
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 400);
+test('backendSpecificTimeoutSecs は kind が無い・implement 以外の場合は 200/200 (deepseek を 400→200 に短縮)', () => {
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}), 200);
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'verify' }), 400);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'verify' }), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'verify' }), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}, { kind: 'verify' }), 200);
 });
 
 test('backendSpecificTimeoutSecs は kind=implement でも env 指定を優先する（既定180秒より env が勝つ）', () => {
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
   assert.equal(backendSpecificTimeoutSecs('deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '900' }, { kind: 'implement' }), 900);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('openrouter-code', { CODEX_DO_OPENROUTER_CODE_TIMEOUT_SECS: '240' }, { kind: 'implement' }), 240);
+});
+
+// 2026-11-28 実測: openrouter-code 成功4件は35〜124秒、timeout 1件は固有上限が無く900秒。
+test('openrouter-code は180秒の固有上限を使い、未設定 backend は従来の既定900秒を保つ', () => {
+  assert.equal(backendSpecificTimeoutSecs('openrouter-code', {}, { kind: 'implement' }), 180);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'openrouter-code', kind: 'implement' }), 180);
+  assert.equal(effectiveBackendTimeoutSecs('openrouter-code', { chainBudget: 900, env: {}, kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('unconfigured-backend', {}, { kind: 'implement' }), null);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'unconfigured-backend', kind: 'implement' }), 900);
+  assert.equal(effectiveBackendTimeoutSecs('unconfigured-backend', { chainBudget: 900, env: {}, kind: 'implement' }), 900);
 });
 
 // 2026-11-02 実測（delegation-health:fallback_chain_timeout 6件 / 捨てた秒数 合計3607秒）:
@@ -296,7 +436,7 @@ test('backendSpecificTimeoutSecs は kind=implement でも env 指定を優先�
 test('effectiveBackendTimeoutSecs は冷却中の backend を探り予算まで縮め、通常時は従来どおりの上限を返す', () => {
   // 通常時: backend 固有の上限がそのまま効く
   assert.equal(effectiveBackendTimeoutSecs('gemini-cli', { chainBudget: 720, cooling: false }), 200);
-  assert.equal(effectiveBackendTimeoutSecs('cheap-code:deepseek', { chainBudget: 720, cooling: false }), 400);
+  assert.equal(effectiveBackendTimeoutSecs('cheap-code:deepseek', { chainBudget: 720, cooling: false }), 200);
   // 冷却中: 探り予算(120秒)まで縮む＝同じ停滞を繰り返しても捨てる秒数が 3〜5 分の1になる
   assert.equal(effectiveBackendTimeoutSecs('gemini-cli', { chainBudget: 720, cooling: true }), COOLING_PROBE_TIMEOUT_SECS);
   assert.equal(effectiveBackendTimeoutSecs('cheap-code:deepseek', { chainBudget: 720, cooling: true }), COOLING_PROBE_TIMEOUT_SECS);
@@ -319,7 +459,7 @@ test('全冷却の3 backend は先頭2件が120秒、末尾は通常上限にな
     env: {},
     isLastBackend: index === backends.length - 1,
   }));
-  assert.deepEqual(budgets, [120, 120, 400]);
+  assert.deepEqual(budgets, [120, 120, 200]);
 });
 
 test('冷却なしの3 backend は末尾指定にかかわらず通常上限になる', () => {
@@ -332,7 +472,7 @@ test('冷却なしの3 backend は末尾指定にかかわらず通常上限に�
     env: {},
     isLastBackend: index === backends.length - 1,
   }));
-  assert.deepEqual(budgets, [720, 200, 400]);
+  assert.deepEqual(budgets, [720, 200, 200]);
 });
 
 test('全冷却で1 backend だけなら通常上限・環境変数・残り予算を適用する', () => {
@@ -360,12 +500,12 @@ test('全冷却で1 backend だけなら通常上限・環境変数・残り予�
 
 // 実測シナリオ（2026-11-04）: cheap-code:deepseek と gemini-cli の chain-timeout が3件発生。
 // 2026-11-09 実測の gemini p99=241s に基づき、既定を200秒に短縮して廃棄を削減。
-test('実測シナリオ: cheap-code:deepseek と gemini-cli の連鎖を400秒・200秒で頭打ちにする', () => {
+test('実測シナリオ: cheap-code:deepseek と gemini-cli の連鎖を200秒・200秒で頭打ちにする（deepseek 400→200 短縮）', () => {
   const chainBudget = () => chainBackendBudgetSecs(1800, 0, {});
   const geminiTimeout = Math.min(chainBudget(), backendSpecificTimeoutSecs('gemini-cli', {}));
   const deepseekTimeout = Math.min(chainBudget(), backendSpecificTimeoutSecs('cheap-code:deepseek', {}));
   assert.equal(geminiTimeout, 200);
-  assert.equal(deepseekTimeout, 400);
+  assert.equal(deepseekTimeout, 200);
   // 従来（deepseek が null → 既定900秒）と比べて頭打ちが短くなっていることを示す
   assert.ok(backendSpecificTimeoutSecs('cheap-code:deepseek', {}) < fallbackBackendTimeoutSecs(1800, {}));
   // 環境変数で 450 秒へ短縮もできる（0 出力停滞は待たずに切る運用例）
@@ -430,17 +570,17 @@ test('gemini-cli が連鎖の最後でタイムアウトしても廃棄は backe
   // gemini-cli は最終手段なので遅延を生むとしても被害が最小
 });
 
-test('deepseek と gemini-cli が両方 timeout しても既定の最大廃棄は600秒に収まる', () => {
+test('deepseek と gemini-cli が両方 timeout しても既定の最大廃棄は400秒に収まる（600→400 に短縮）', () => {
   const chainBudget = chainBackendBudgetSecs(1800, 0, {});
   const wastedSecs = ['cheap-code:deepseek', 'gemini-cli']
     .map((backend) => Math.min(chainBudget, backendSpecificTimeoutSecs(backend, {}) ?? Infinity))
     .reduce((sum, seconds) => sum + seconds, 0);
-  assert.equal(wastedSecs, 600);
-  assert.ok(wastedSecs < 900);
+  assert.equal(wastedSecs, 400);
+  assert.ok(wastedSecs < 500);
 });
 
 // delegation-health:fallback_chain_timeout の再発防止（2026-11-07 起票）。
-// 実測 3件/621秒 の廃棄が、gemini 200s + deepseek 400s の上限で
+// 実測 3件/621秒 の廃棄が、gemini 200s + deepseek 200s の上限で
 // 3件の timeout でも 3 × min(200, chainBudget) に抑えられることを確認する。
 test('3件の chain timeout でも gemini の timeout 廃棄は 200 秒/件に制限される', () => {
   const chainBudget = chainBackendBudgetSecs(1800, 0, {});
@@ -448,6 +588,17 @@ test('3件の chain timeout でも gemini の timeout 廃棄は 200 秒/件に�
   assert.equal(geminiPerTimeout, 200);
   // 3件の gemini timeout で 600 秒、旧 250 秒時代の 750 秒より 150 秒少ない
   assert.ok(geminiPerTimeout * 3 < 750);
+});
+
+// delegation-health:fallback_chain_timeout 再発防止（2026-11-29 起票）。
+// cheap-code:glm のタイムアウト廃棄を既定 900 秒から 200 秒に短縮したことで、
+// chain timeout 時に捨てる秒数が 4件×200=800秒以内に収まることを確認する。
+test('cheap-code:glm の chain timeout 廃棄は 200 秒/件に制限される（900→200 短縮）', () => {
+  const chainBudget = chainBackendBudgetSecs(1800, 0, {});
+  const glmPerTimeout = Math.min(chainBudget, backendSpecificTimeoutSecs('cheap-code:glm', {}) ?? Infinity);
+  assert.equal(glmPerTimeout, 200);
+  // 旧 900 秒時代は 4件で 3600 秒の廃棄可能性があったが、200 秒なら 800 秒に収まる
+  assert.equal(glmPerTimeout * 4, 800);
 });
 
 test('指示が空なら使い方を出して終了する', () => {
@@ -1762,6 +1913,45 @@ test('cheap-first: implement 既定 → fallback 全滅 → Codex が呼ばれ�
   assert.match(result.stdout, /executor=codex/);
 });
 
+test('cheap-first: 全 backend 冷却中は起動せず Codex に回る（keepAtLeastOne=false）', () => {
+  // 2026-11-29 実測: cheap-first が冷却中 backend を keepAtLeastOne で復活させて
+  // 120秒×2件を浪費。keepAtLeastOne=false の導入により、全冷却中は諦めて Codex に回す。
+  const mockResults = [
+    // cheap-first: openrouter-code 失敗（冷却中ではないが mock が必要）
+    { status: 1, output: '', stderr: 'cheap-first error' },
+    // Codex（SOL）試行1回目
+    { status: 1, output: '', stderr: 'error 1' },
+    // Codex（SOL）試行2回目（昇格→ASTRA）
+    { status: 1, output: '', stderr: 'error 2' },
+    // Codex（ASTRA）昇格後も成功
+    { status: 0, output: 'codex done', stderr: '' },
+  ];
+  const home = workDir();
+  const claude = path.join(home, '.claude');
+  fs.mkdirSync(claude, { recursive: true });
+  fs.writeFileSync(path.join(claude, 'openrouter.env'), 'OPENROUTER_API_KEY=sk-test\n', 'utf8');
+  // 両方の cheap-first 候補を冷却状態にする
+  fs.writeFileSync(path.join(claude, 'fallback-backend-history.jsonl'), [
+    JSON.stringify({ t: Date.now(), backend: 'cheap-code:deepseek', outcome: 'timeout' }),
+    JSON.stringify({ t: Date.now(), backend: 'cheap-code:glm', outcome: 'timeout' }),
+  ].join('\n') + '\n', 'utf8');
+  const result = run(['--force-native', '--cwd', home, '実装して'], {
+    home,
+    env: {
+      CODEX_DO_CHEAP_FIRST: '1',
+      CODEX_DO_SKIP_CURSOR_AGENT: '1',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults),
+      GEMINI_API_KEY: '',
+      OPENROUTER_API_KEY: 'sk-test',
+    },
+  });
+  // cheap-first で冷却中 backend を起動していないこと（keepAtLeastOne=false）
+  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:deepseek/);
+  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:glm/);
+  // Codex が実行された（冷却中 backend に浪費せずに本来のコード実行者へ回った証拠）
+  assert.match(result.stdout, /executor=codex/, `stdout: ${result.stdout}`);
+});
+
 test('cheap-first: lane:codex 記載 → Codex が先に呼ばれる（cheap-first 無効）', () => {
   // 指示に lane: codex が書いてあるので cheap-first は無効
   // Codex SOL → Codex ASTRA → fallback 連鎖まで mock を用意する
@@ -2759,51 +2949,10 @@ test('A: provider-limit-history で until が未来の glm は候補から外れ
   assert.equal(resolveFallbackBackends(home, { executableAvailable: () => true }).some((b) => b.provider === 'deepseek' || b.provider === 'glm'), false);
 });
 
-test('B: 当日の unattended Codex が8件あれば9件目は unattended_budget で deferred(75)、interactive は通る', (t) => {
-  const home = tmpHome(t, 'codex-budget-gate');
-  const lines = Array.from({ length: 8 }, () => unattendedRow());
-  // 数えない行: 一昨日 / interactive / deferred / 他 provider
-  lines.push(unattendedRow({ t: new Date(Date.now() - 2 * 86400000).toISOString() }));
-  lines.push(unattendedRow({ origin: 'interactive' }));
-  lines.push(unattendedRow({ status: 'deferred' }));
-  lines.push(unattendedRow({ provider: 'fallback' }));
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${lines.join('\n')}\n`);
-  const ninth = run(['--force-native', '--cwd', home, '--origin', 'unattended', '実装して'], { home });
-  assert.equal(ninth.status, 75, ninth.stderr);
-  const payload = lastJson(ninth.stdout);
-  assert.equal(payload.reason, 'unattended_budget');
-  assert.ok(payload.retryAt > Date.now());
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, '.claude', 'executor-budget.json'), 'utf8')), { codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } });
-  const interactive = run(['--force-native', '--cwd', home, '--model', 'sol', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
-  assert.equal(interactive.status, 0, interactive.stderr);
-});
-
-test('B: 無人枠到達でも代替バックエンドがあれば deferred にせずフォールバックへ回る', (t) => {
-  const home = tmpHome(t, 'codex-budget-fallback');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 8 }, () => unattendedRow()).join('\n')}\n`);
-  // モックは1件だけ。Codex を起動せず代替バックエンドに渡すことを確認する。
-  const mock = JSON.stringify([{ status: 0, output: 'Qwen Code CLI has successfully completed.', stderr: '' }]);
-  const args = ['--force-native', '--cwd', home, '--kind', 'implement', '--origin', 'unattended'];
-  const env = { CODEX_DO_MOCK_RESULTS: mock, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' };
-  const result = run([...args, '指示内容'], { home, env });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek \(理由: Codex 無人枠の日次上限に到達\)/);
-  assert.match(result.stderr, /unattended_budget.*無人枠 8\/8 件.*代替バックエンドへ回します/);
-  assert.doesNotMatch(result.stdout, /"status":"deferred"/);
-  const rows = readLedger(home);
-  assert.equal(rows.length, 9);
-  assert.equal(rows.some((row) => row.status === 'deferred'), false);
-  assert.equal(rows.at(-1).provider, 'fallback');
-  // --no-fallback の明示があれば従来どおり保留(75)。
-  const strict = run([...args, '--no-fallback', '指示内容'], { home, env });
-  assert.equal(strict.status, 75, strict.stderr);
-  assert.equal(lastJson(strict.stdout).status, 'deferred');
-  assert.equal(lastJson(strict.stdout).reason, 'unattended_budget');
-});
-
-test('B: 8件に満たなければ unattended でも通り、台帳に origin=unattended が残る', (t) => {
+test('B: 旧設定と旧日次上限を超える履歴があっても実行し、依頼元を記録する', (t) => {
   const home = tmpHome(t, 'codex-budget-under');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 7 }, () => unattendedRow()).join('\n')}\n`);
+  fs.writeFileSync(path.join(home, '.claude', 'executor-budget.json'), JSON.stringify({ codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } }));
+  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 9 }, () => unattendedRow()).join('\n')}\n`);
   const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--origin', 'unattended', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
   assert.equal(result.status, 0, result.stderr);
   const row = readLedger(home).at(-1);
@@ -2811,21 +2960,13 @@ test('B: 8件に満たなければ unattended でも通り、台帳に origin=un
   assert.equal(row.provider, 'codex');
 });
 
-test('B: 既存の executor-budget.json は尊重される(上限2なら3件目で保留)', (t) => {
-  const home = tmpHome(t, 'codex-budget-custom');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-budget.json'), JSON.stringify({ codex: { unattendedPerDay: 2 }, glm: { unattendedPerDay: 20 } }));
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${[1, 2].map(() => unattendedRow()).join('\n')}\n`);
-  assert.equal(run(['--force-native', '--cwd', home, '--origin', 'unattended', '実装して'], { home }).status, 75);
-});
-
-test('B: --budget で残り割当を表示し、Codex は起動しない', (t) => {
+test('B: --budget で日次件数上限なしを表示し、Codex は起動しない', (t) => {
   const home = tmpHome(t, 'codex-budget-show');
   fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${[1, 2, 3].map(() => unattendedRow()).join('\n')}\n`);
   const result = run(['--budget'], { home });
   assert.equal(result.status, 0, result.stderr);
   const summary = JSON.parse(result.stdout.split('\n')[0]);
-  assert.deepEqual(summary.codex, { limit: 8, used: 3, remaining: 5 });
-  assert.equal(summary.glm.limit, 20);
+  assert.deepEqual(summary, { dailyLimit: null });
 });
 
 test('B: 不正な --origin / --kind は終了コード2', () => {
@@ -3085,6 +3226,126 @@ test('予算が停滞判定の閾値秒以下でも、締切時に拒否3回・�
   assert.ok(gemini.policyDenials >= 3, `拒否回数が台帳に残る: ${gemini.policyDenials}`);
   assert.equal(gemini.outChars, 0);
   assert.ok(gemini.budgetSecs <= 3, `打ち切った試行の予算: ${gemini.budgetSecs}`);
+});
+
+test('deepseek は 402/401/403 の恒久 API エラーを即時打ち切り対象にする', () => {
+  assert.equal(isBackendBillingFailure('', 'HTTP 402 Payment Required: Insufficient Balance'), true);
+  assert.equal(isBackendBillingFailure('', 'HTTP status 401 Unauthorized: invalid API key'), true);
+  assert.equal(isBackendBillingFailure('', 'HTTP 403 Forbidden'), true);
+  assert.deepEqual(shouldAdvanceToNextBackend({ status: 3, aborted: true }), { advance: true, outcome: 'blocked' });
+});
+
+test('isBackendBillingFailure は output の生成本文（403 Forbidden）を billing と誤判定しない', () => {
+  // output に「403 Forbidden を返すようにしました」のような生成本文があっても
+  // stderr が空なら false を返す。HTTP ステータス行（isHttpStatusCodeLine）経由では
+  // 「403」に HTTP/status/error 文脈が無いためマッチしない。
+  assert.equal(isBackendBillingFailure('403 Forbidden を返すようにしました', ''), false);
+  assert.equal(isBackendBillingFailure('if (!authorized) throw new Error(\'Unauthorized\')', ''), false);
+  assert.equal(isBackendBillingFailure('throw new Error(\'Unauthorized\')', ''), false);
+  assert.equal(isBackendBillingFailure('unauthorized access is denied and forbidden', ''), false);
+  assert.equal(isBackendBillingFailure('invalid api key format must be sk-...', ''), false);
+});
+
+test('isBackendBillingFailure は stderr の課金エラーを正しく検出する', () => {
+  assert.equal(isBackendBillingFailure('', 'Error: 402 Payment Required'), true);
+  assert.equal(isBackendBillingFailure('', 'insufficient balance'), true);
+  assert.equal(isBackendBillingFailure('', 'HTTP 401 Unauthorized'), true);
+  assert.equal(isBackendBillingFailure('', '403 Forbidden: API key invalid'), true);
+  assert.equal(isBackendBillingFailure('', 'invalid api key'), true);
+  assert.equal(isBackendBillingFailure('', 'your prepayment credits are depleted'), true);
+  assert.equal(isBackendBillingFailure('', 'payment required for this request'), true);
+});
+
+test('deepseek first-output watchdog は無出力の閾値到達時に打ち切る', () => {
+  assert.equal(deepseekFirstOutputTimeoutSecs({ CODEX_DO_DEEPSEEK_FIRST_OUTPUT_TIMEOUT_SECS: '0.05' }), 0.05);
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, timeoutSecs: 60 }), true);
+});
+
+test('deepseek first-output watchdog は正常な出力があれば打ち切らない', () => {
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 1, timeoutSecs: 60 }), false);
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 59.9, outputChars: 0, timeoutSecs: 60 }), false);
+});
+
+test('isProgressStderrChars は空文字列・非文字列に 0 を返す', () => {
+  assert.equal(isProgressStderrChars(''), 0);
+  assert.equal(isProgressStderrChars(undefined), 0);
+  assert.equal(isProgressStderrChars(null), 0);
+});
+
+test('isProgressStderrChars は既知の警告行を進捗に数えない', () => {
+  const warningLines = [
+    'DeprecationWarning: Some feature is deprecated',
+    'ExperimentalWarning: The node:xxx module is experimental',
+    'Warning: using --strict mode is not recommended',
+    '(Use `node --trace-deprecation ... to show where the warning was thrown)',
+    'something before [claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash"}',
+    'Warning: xxxxx',
+  ];
+  for (const line of warningLines) {
+    assert.equal(isProgressStderrChars(line), 0, `警告行を進捗に数えない: ${line}`);
+  }
+});
+
+test('isProgressStderrChars は (node:NNNN) 形式の警告行を進捗に数えない', () => {
+  const nodeWarningLines = [
+    '(node:24560) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.',
+    '(node:1234) ExperimentalWarning: The Fetch API is an experimental feature.',
+    '(node:99) Warning: Something',
+  ];
+  for (const line of nodeWarningLines) {
+    assert.equal(isProgressStderrChars(line), 0, `Node 警告行を進捗に数えない: ${line}`);
+  }
+});
+
+test('isProgressStderrChars は Node 警告5行すべてをまとめて 0 と判定する', () => {
+  const allNodeWarnings = [
+    '(node:24560) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true',
+    '(node:1234) ExperimentalWarning: The Fetch API is an experimental feature.',
+    '(node:99) Warning: Something',
+    '(Use `node --trace-deprecation ...` to show where the warning was created)',
+    '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+  ].join('\n');
+  assert.equal(isProgressStderrChars(allNodeWarnings), 0);
+});
+
+test('isProgressStderrChars は Node 警告行と実出力が混在すると実出力の字数だけ返す', () => {
+  const mixed = [
+    '(node:24560) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true',
+    'real output line here',
+    '(node:99) Warning: Something',
+    'another real line for progress',
+  ].join('\n');
+  // real output line here (21 chars) + another real line for progress (30 chars) = 51
+  assert.equal(isProgressStderrChars(mixed), 51);
+});
+
+test('isProgressStderrChars は複数行混在で警告行だけ除外する', () => {
+  const mixed = 'DeprecationWarning: old api\nreal output line\n(Use `node --trace-deprecation ...)\nanother real line';
+  // real output line (16 chars) + another real line (17 chars) = 33
+  assert.equal(isProgressStderrChars(mixed), 33);
+});
+
+test('isProgressStderrChars は警告のみの複数行に 0 を返す', () => {
+  const allWarnings = 'DeprecationWarning: x\n[claude-code:unrecognized_model] deepseek\nWarning: y\n(Use `node --trace-deprecation ...)';
+  assert.equal(isProgressStderrChars(allWarnings), 0);
+});
+
+test('isProgressStderrChars は通常の stderr を全文字数進捗として数える', () => {
+  assert.equal(isProgressStderrChars('normal error message'), 20);
+  assert.equal(isProgressStderrChars('line1\nline2\n'), 10);  // newlines excluded, 5+5
+});
+
+test('isProgressStderrChars は空行のみの入力を進捗に数えない', () => {
+  assert.equal(isProgressStderrChars('\n\n\r\n'), 0);
+});
+
+test('shouldAbortFirstOutputStall は stderrProgressChars が 0 で無出力なら打ち切る', () => {
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, stderrChars: 0, timeoutSecs: 60 }), true);
+});
+
+test('shouldAbortFirstOutputStall は stderrProgressChars が 1以上なら打ち切らない', () => {
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, stderrChars: 1, timeoutSecs: 60 }), false);
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, stderrChars: 50, timeoutSecs: 60 }), false);
 });
 
 test('ポリシー停滞の打ち切りは出力400字以上・拒否3回未満・無効化指定では発火しない', () => {

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
+import { planPaceResume } from './lib/pace-resume.mjs';
 import { fetchClaudePlanUsage } from './claude-plan-usage.mjs';
 import { readCodexWindows } from './lib/quota-windows.mjs';
 import { getDriveToken } from './lib/drive-auth.mjs';
@@ -100,9 +101,15 @@ export function activePcs(pcs, lastSeenMap, nowMs, staleMs = DEFAULT_STALE_MS) {
  *   sweepLeadMinutes?: number,
  * }} input
  */
+export function isRequestedPaceWork({ origin, source } = {}) {
+  return ['user', 'employee', 'interactive'].includes(origin)
+    || (origin == null && /^kim \d{4}-\d{2}-\d{2}$/i.test(source || ''));
+}
+
 export function decidePace(input) {
   const {
     nowMs,
+    origin,
     usage,
     sessionCount = 0,
     runningPaceJobs = 0,
@@ -120,6 +127,7 @@ export function decidePace(input) {
     sweepLeadMinutes = DEFAULT_SWEEP_LEAD_MINUTES,
   } = input || {};
 
+  const requested = isRequestedPaceWork({ origin });
   const base = {
     status: 'unmeasurable',
     target: null,
@@ -136,24 +144,31 @@ export function decidePace(input) {
   };
 
   if (!usage || usage.available === false) {
-    return { ...base, launch: false, hold: false, reasons: [`measure-failed:${usage?.reason || 'unknown'}`] };
+    return { ...base, launch: requested, hold: false, reasons: [`measure-failed:${usage?.reason || 'unknown'}`] };
   }
 
   const seven = usage.sevenDay || {};
   const five = usage.fiveHour || {};
+  const actual = Number(seven.utilization);
+  const fiveUtil = Number(five.utilization);
+  const stopped = actual >= hardStop || fiveUtil >= hardStop;
+  if (requested && !stopped) {
+    return { ...base, actual, status: 'requested', launch: true };
+  }
+  const resetFailure = stopped
+    ? { ...base, actual, status: 'stopped', hold: true, reasons: ['hard-stop-97'] }
+    : { ...base, reasons: ['measure-failed:no-reset-at'] };
   const resetsAtRaw = seven.resetsAt;
   if (resetsAtRaw == null || resetsAtRaw === '') {
-    return { ...base, reasons: ['measure-failed:no-reset-at'] };
+    return resetFailure;
   }
   const resetsAtMs = Date.parse(resetsAtRaw);
   if (!Number.isFinite(resetsAtMs)) {
-    return { ...base, reasons: ['measure-failed:no-reset-at'] };
+    return resetFailure;
   }
 
   const windowStart = resetsAtMs - WINDOW_MS;
   const elapsedRatio = clamp((nowMs - windowStart) / WINDOW_MS, 0, 1);
-  const actual = Number(seven.utilization);
-  const fiveUtil = Number(five.utilization);
   const target = targetLanding * elapsedRatio;
   const deltaPt = actual - target;
   const effectiveTolerance = earlyWindowToleranceBoost
@@ -177,7 +192,7 @@ export function decidePace(input) {
   };
 
   // 4. ハードストップ
-  if (actual >= hardStop || (Number.isFinite(fiveUtil) && fiveUtil >= hardStop)) {
+  if (stopped) {
     return { ...result, status: 'stopped', launch: false, hold: true, reasons: ['hard-stop-97'] };
   }
 
@@ -238,11 +253,15 @@ export function decidePace(input) {
  * @param {number} [now]
  * @returns {{hold:boolean, reason:string}}
  */
-export function readPaceHold(home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now()) {
+export function readPaceHold(home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), { account, targetAccount, targetEligible = false, origin } = {}) {
   try {
     const raw = JSON.parse(fs.readFileSync(paceHoldPath(home), 'utf8'));
+    if (account && raw.account && account !== raw.account) return { hold: false, reason: '' };
+    if (targetEligible && targetAccount && raw.account && targetAccount !== raw.account) return { hold: false, reason: '' };
     const until = Date.parse(raw?.until);
-    const active = Boolean(raw?.hold) && Number.isFinite(until) && until > now;
+    const hardStop = raw?.status === 'stopped' || raw?.reason === 'hard-stop-97';
+    const active = Boolean(raw?.hold) && Number.isFinite(until) && until > now
+      && (hardStop || !isRequestedPaceWork({ origin }));
     return { hold: active, reason: active ? String(raw?.reason || raw?.status || 'pace-hold') : '' };
   } catch {
     return { hold: false, reason: '' };
@@ -265,11 +284,26 @@ export function writePaceHold(home, { account, host, hold, until, status, reason
   return body;
 }
 
+/** ホスト名を PC 番号（先頭3桁の数字）に正規化する。 */
+export function normalizePaceHost(x) {
+  const s = String(x ?? '').trim();
+  const m = /^(\d{3})/.exec(s);
+  return m ? m[1] : s;
+}
+
 export function resolveAccountForHost(config, host) {
   const accounts = config?.accounts || {};
+  const hostStr = String(host);
+  // 第1段: 完全一致（config に 011NEXT のような生ホスト名が書かれている場合に優先）
   for (const [account, meta] of Object.entries(accounts)) {
     const pcs = Array.isArray(meta?.pcs) ? meta.pcs.map(String) : [];
-    if (pcs.includes(String(host))) return { account, pcs };
+    if (pcs.includes(hostStr)) return { account, pcs };
+  }
+  // 第2段: normalizePaceHost で正規化して一致
+  const normHost = normalizePaceHost(hostStr);
+  for (const [account, meta] of Object.entries(accounts)) {
+    const pcs = Array.isArray(meta?.pcs) ? meta.pcs.map(String) : [];
+    if (pcs.map(normalizePaceHost).includes(normHost)) return { account, pcs };
   }
   return { account: 'unknown', pcs: [] };
 }
@@ -506,14 +540,16 @@ export async function launchPaceTasks({
   count,
   nowMs,
   dryRun,
+  eligible,
+  canLaunch = () => true,
   runChild = runBounded,
   resolveExe = resolveClaudeExecutableFromDisk,
 }) {
   const pickTasks = await loadPickTasks();
   if (!pickTasks || count <= 0) return { launched: [], queue: readQueue(home), skipped: pickTasks ? 'count-0' : 'queue-module-missing' };
   const queue = readQueue(home);
-  const picked = pickTasks({ queue, host, account, count, now: nowMs });
-  const nextQueue = picked?.queue || queue;
+  const picked = pickTasks({ queue, host, account, count, eligible, now: nowMs });
+  const nextQueue = queue;
   const tasks = Array.isArray(picked?.tasks) ? picked.tasks : [];
   const launched = [];
   if (dryRun) {
@@ -529,6 +565,7 @@ export async function launchPaceTasks({
   if (!executable) return { launched: [], queue: nextQueue, error: 'Claude executable unavailable' };
 
   for (const task of tasks) {
+    if (!await canLaunch()) break;
     const repoCwd = task.repoCwd || task.cwd || path.join(home, '.claude', 'nightly-repo');
     const historyCwd = task.historyCwd || repoCwd;
     const args = buildClaudeHeadlessArgs({ repoCwd, historyCwd, model: 'opus' });
@@ -612,7 +649,8 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   const config = io.config ?? loadPaceConfig(opts.configPath);
   const { account, pcs } = resolveAccountForHost(config, host);
 
-  const usage = io.usage ?? await fetchClaudePlanUsage({ home, fetchImpl: io.fetchImpl });
+  const measureUsage = io.measureUsage ?? (() => fetchClaudePlanUsage({ home, fetchImpl: io.fetchImpl }));
+  const usage = io.usage ?? await measureUsage();
   const sessionCount = io.sessionCount ?? countClaudeSessions({ home, spawnImpl: io.spawnImpl });
   const runningPaceJobs = io.runningPaceJobs ?? countRunningPaceJobs({ home, spawnImpl: io.spawnImpl });
   const sevenResetsAt = usage?.available ? usage.sevenDay?.resetsAt : null;
@@ -652,9 +690,14 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     sweepLeadMinutes: config.sweepLeadMinutes,
   });
 
-  const holdUntil = new Date(nowMs + HOLD_DEFAULT_MS).toISOString();
+  // Recheck no later than either reset; a 90-minute tick must never extend a reset hold.
+  const resets = [usage?.fiveHour?.resetsAt, usage?.sevenDay?.resetsAt].map(Date.parse).filter(Number.isFinite);
+  const holdUntil = planPaceResume({ now: nowMs, account,
+    resetAt: resets.length ? new Date(Math.min(...resets)).toISOString() : undefined,
+    retryAt: new Date(nowMs + HOLD_DEFAULT_MS).toISOString() }).resumeAt;
   const holdReason = decision.reasons[0] || decision.status;
-  if (!opts.dryRun || io.writeHoldOnDryRun) {
+  const alreadyStopped = !usage?.available && readPaceHold(home, nowMs, { account, origin: 'user' }).hold;
+  if ((!opts.dryRun || io.writeHoldOnDryRun) && !alreadyStopped) {
     writePaceHold(home, {
       account,
       host,
@@ -682,10 +725,10 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     ts: new Date(nowMs).toISOString(),
     host,
     account,
-    fiveHourPct: usage?.available ? usage.fiveHour.utilization : null,
-    fiveHourResetsAt: usage?.available ? usage.fiveHour.resetsAt : null,
-    sevenDayPct: usage?.available ? usage.sevenDay.utilization : null,
-    sevenDayResetsAt: usage?.available ? usage.sevenDay.resetsAt : null,
+    fiveHourPct: usage?.available ? usage.fiveHour?.utilization ?? null : null,
+    fiveHourResetsAt: usage?.available ? usage.fiveHour?.resetsAt ?? null : null,
+    sevenDayPct: usage?.available ? usage.sevenDay?.utilization ?? null : null,
+    sevenDayResetsAt: usage?.available ? usage.sevenDay?.resetsAt ?? null : null,
     target: decision.target,
     deltaPt: decision.deltaPt,
     effectiveTolerance: decision.effectiveTolerance,
@@ -715,17 +758,50 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   }
 
   let launchResult = { launched: [] };
-  if (decision.launch) {
+  let firstLaunch = true;
+  const canLaunch = async () => {
+    const measured = firstLaunch ? usage : await measureUsage();
+    firstLaunch = false;
+    if (!measured?.available && readPaceHold(home, Date.now(), { account, origin: 'user' }).hold) return false;
+    const checkedAt = Date.now();
+    const current = decidePace({ nowMs: checkedAt, usage: measured, origin: 'user', hardStop: config.hardStop });
+    if (current.hold) {
+      const currentResets = [measured?.fiveHour?.resetsAt, measured?.sevenDay?.resetsAt]
+        .map(Date.parse).filter(Number.isFinite);
+      const until = planPaceResume({ now: checkedAt, account,
+        resetAt: currentResets.length ? new Date(Math.min(...currentResets)).toISOString() : undefined,
+        retryAt: new Date(checkedAt + HOLD_DEFAULT_MS).toISOString() }).resumeAt;
+      writePaceHold(home, { account, host, hold: true, until, status: current.status,
+        reason: current.reasons[0], writtenAt: new Date(checkedAt).toISOString() });
+    }
+    return current.launch;
+  };
+  const requested = decidePace({ nowMs, usage, origin: 'user', hardStop: config.hardStop });
+  if (requested.launch) {
     launchResult = await launchPaceTasks({
+      home, host, account, nowMs,
+      count: Infinity,
+      eligible: isRequestedPaceWork,
+      canLaunch,
+      dryRun: opts.dryRun,
+      runChild: io.runChild,
+      resolveExe: io.resolveExe,
+    });
+  }
+  if (decision.launch) {
+    const autonomous = await launchPaceTasks({
       home,
       host,
       account,
       count: decision.launchSlots,
+      eligible: (task) => !isRequestedPaceWork(task),
+      canLaunch,
       nowMs,
       dryRun: opts.dryRun,
       runChild: io.runChild,
       resolveExe: io.resolveExe,
     });
+    launchResult = { ...autonomous, launched: [...launchResult.launched, ...autonomous.launched] };
   }
 
   const report = {
@@ -737,7 +813,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     sweepActive,
     row,
     driveError: drive.ok ? null : drive.driveError || null,
-    launchResult: opts.dryRun || decision.launch ? launchResult : undefined,
+    launchResult: opts.dryRun || decision.launch || launchResult.launched.length ? launchResult : undefined,
   };
 
   const print = io.print ?? console.log;

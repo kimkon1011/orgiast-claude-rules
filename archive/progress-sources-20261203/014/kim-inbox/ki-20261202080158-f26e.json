@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202080158-f26e",
+  "createdAt": "2026-12-02T08:01:58.364Z",
+  "dedupeKey": "estimate:6c0e55fe9f75d6d7c26e:1a06ac5ee084f341",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T08:01:58.364Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T08:01:58.364Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／株式会社近宣。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 42780703\nhttps://imitsu.jp/mypage/supplier/competitions/15170685#2009030\n通知ID: 1a06ac5ee084f341",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

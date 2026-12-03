@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202183033-4b60",
+  "createdAt": "2026-12-02T18:30:33.015Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-done:17ea7f81-c98500b5-f44ad96a-c036a264-55c61589-ec006a5c-8849fab1-b0e0cc60",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T18:30:33.015Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T18:30:33.015Z",
+  "kind": "info",
+  "source": "auto-progress-done",
+  "from": "014DELL",
+  "text": "✅ check 達成: 014 依頼台帳 書き込み失敗の Codex 調査結果\n達成を確認\n確認コマンド: node -e \"process.exit(require('fs').existsSync('C:/Users/USER/gb-offload-tmp/nightly-1203-03/ledger-result.md')?0:1)\"\n作業ID: 3485615d-2605-4fac-9a69-5c69c60888fa\nkim がすること: なし（台帳上。成果物の指定なし）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

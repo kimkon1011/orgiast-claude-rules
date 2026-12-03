@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261128071212-c705",
+  "createdAt": "2026-11-28T07:12:12.320Z",
+  "sessionId": "c97e24f6-5da6-4dd1-94c4-0969ce8622e9",
+  "dedupeKey": "lost-prompt:c97e24f6-5da6-4dd1-94c4-0969ce8622e9",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T07:12:12.320Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-28T07:12:12.320Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (c97e24f6-5da6-4dd1-94c4-0969ce8622e9)\n1件: あなたはPC 014（014DELL、ホーム C:\\Users\\USER）上の Claude Code です。モデルはすでに sonnet です。opus は使",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T07:21:33.149Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "f6b1419a1f57ab70ad8935436ee3e79d9c4d2875ef9ec70dfa3bd861c98deb44",
+    "count": 1,
+    "lastAt": "2026-11-30T07:22:20.803Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-30",
+        "at": "2026-11-30T07:22:20.803Z"
+      }
+    }
+  }
+}

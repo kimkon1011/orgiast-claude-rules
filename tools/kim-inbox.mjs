@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// 一回にまとめる：出す前に同じ案件・同じ相手・同じ締切の作業（直送・控え・別送・追加署名など）を全部洗い出して1回にまとめる。分けるときは理由を書く（詳細はCLAUDE.md『一回にまとめる』）
+import { registerCardFromText } from './lib/approval-cards.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +20,7 @@ import { readLedger, ledgerFile, OPEN_STATUSES } from './auto-progress-ledger.mj
 import { matchesRow, parseEscalation, syncEscalationAnswer } from './lib/escalation-answer-sync.mjs';
 import { looksLikeApprovalRequest } from './lib/kim-inbox-kind.mjs';
 import { isPullRequestMergeApprovalRequest, MERGE_HANDOFF_REJECTION_MESSAGE } from './lib/kim-inbox-merge-handoff.mjs';
+import { renameWithRetry } from './lib/rename-retry.mjs';
 const exec = promisify(execFile);
 const execGh = promisify(execFile);
 const PR_REF_RE = /PR\s*#(\d+)/gi;
@@ -139,7 +142,7 @@ export function isKimSeat(home) {
 function save(home, item) {
   const file = path.join(directory(home), `${item.id}.json`);
   const temp = `${file}.${randomBytes(8).toString('hex')}.tmp`;
-  try { fs.writeFileSync(temp, JSON.stringify(item, null, 2) + '\n', { mode: 0o600 }); fs.renameSync(temp, file); }
+  try { fs.writeFileSync(temp, JSON.stringify(item, null, 2) + '\n', { mode: 0o600 }); renameWithRetry(temp, file); }
   finally { fs.rmSync(temp, { force: true }); }
 }
 // 同じ項目の回答・表示更新を直列化し、古い表示更新が回答を上書きしない。
@@ -152,8 +155,8 @@ function acquireInboxLock(home, key, waitMs = 60_000) {
   for (;;) {
     try { fd = fs.openSync(lock, 'wx', 0o600); fs.writeFileSync(fd, String(process.pid)); break; }
     catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      if (tryReclaimLock(lock)) continue;
+      if (error.code !== 'EEXIST' && !['EPERM', 'EBUSY'].includes(error.code)) throw error;
+      if (error.code === 'EEXIST' && tryReclaimLock(lock)) continue;
       const remaining = deadline - performance.now();
       if (remaining <= 0) break;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(delay, remaining));
@@ -238,7 +241,7 @@ const legacyInfoKey = text => text.replace(/^【[^\r\n]*】[^\S\r\n]*(?:\r?\n|$)
 // 集約の検索と作成を同じロックで守り、同時追加も取りこぼさない。
 function create(home, options, lockWaitMs) {
   return locked(home, 'info-aggregation', () => {
-    const text = clean(options.text);
+    const text = options.source === 'tema-blocked-send' ? redactSecrets(String(options.text ?? '')) : clean(options.text);
     if (options.kind === 'deadline') {
       if (!options.key || !/^[A-Za-z0-9_-]+$/.test(options.key)) throw new Error('deadline には有効な --key が必要です');
       const existing = listItems(home, { status: 'open' }).find(i => i.kind === 'deadline' && i.key === options.key);
@@ -441,7 +444,7 @@ function createNew(home, { kind = 'info', text, source = '', from = resolveFleet
   const createdAt = new Date().toISOString();
   for (;;) {
     const id = `ki-${createdAt.replace(/\D/g, '').slice(0, 14)}-${randomBytes(2).toString('hex')}`;
-    const item = { id, createdAt, ...(progressAt ? { progressAt } : {}), ...(priority === 'high' ? { priority } : {}), ...(dailyProgress ? { dailyProgress: true, progressDay, progressVersion: 1, dailyShown: {} } : {}), ...(urgent ? { urgent: true } : {}), ...(sessionId ? { sessionId: clean(sessionId) } : {}), ...(kind === 'deadline' ? { key, due: due || '', remainingDays: remainingDays ?? null } : {}), ...(dedupeKey ? { dedupeKey: inboxDedupeKey(dedupeKey) } : {}), ...(['ask', 'info'].includes(kind) ? { count: 1, lastSeenAt: progressAt || createdAt } : {}), ...(kind === 'info' ? { repeatCount: 1, lastAt: progressAt || createdAt } : {}), ...(doneWhen ? { doneWhen } : {}), ...(kindPromotedFrom ? { kindPromotedFrom } : {}), ...(standingPermission ? { standingPermission } : {}), ...(mergeHandoffReason ? { mergeHandoffReason: clean(mergeHandoffReason) } : {}), kind, source: clean(source), from: clean(from), text: clean(text), status: 'open', shownSessions: [], shownCount: 0, lastShownAt: null, answeredAt: null, answer: null, answerSession: null, forwardMailId, forwardError: null };
+    const item = { id, createdAt, ...(progressAt ? { progressAt } : {}), ...(priority === 'high' ? { priority } : {}), ...(dailyProgress ? { dailyProgress: true, progressDay, progressVersion: 1, dailyShown: {} } : {}), ...(urgent ? { urgent: true } : {}), ...(sessionId ? { sessionId: clean(sessionId) } : {}), ...(kind === 'deadline' ? { key, due: due || '', remainingDays: remainingDays ?? null } : {}), ...(dedupeKey ? { dedupeKey: inboxDedupeKey(dedupeKey) } : {}), ...(['ask', 'info'].includes(kind) ? { count: 1, lastSeenAt: progressAt || createdAt } : {}), ...(kind === 'info' ? { repeatCount: 1, lastAt: progressAt || createdAt } : {}), ...(doneWhen ? { doneWhen } : {}), ...(kindPromotedFrom ? { kindPromotedFrom } : {}), ...(standingPermission ? { standingPermission } : {}), ...(mergeHandoffReason ? { mergeHandoffReason: clean(mergeHandoffReason) } : {}), kind, source: clean(source), from: clean(from), text: source === 'tema-blocked-send' ? redactSecrets(String(text ?? '')) : clean(text), status: 'open', shownSessions: [], shownCount: 0, lastShownAt: null, answeredAt: null, answer: null, answerSession: null, forwardMailId, forwardError: null };
     if (revision !== undefined) item.revision = revision;
     try { fs.writeFileSync(path.join(directory(home), `${id}.json`), JSON.stringify(item, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); return item; }
     catch (error) { if (error.code !== 'EEXIST') throw error; }
@@ -531,10 +534,13 @@ export async function addItem(home, options, { drain = true, localOnly = false, 
   }
   if (drain) await drainSpool(home, { execImpl: normalizedOptions.execImpl, signal: normalizedOptions.signal, lockWaitMs });
   if (isInboxNoise(normalizedOptions)) return { id: null, status: 'suppressed', kind: normalizedOptions.kind || 'info' };
-  if (normalizedOptions.text) {
+  // Lost-prompt notifications quote the original user input. Preserve that
+  // evidence verbatim instead of rewriting it using ambient GitHub access.
+  if (normalizedOptions.text && normalizedOptions.source !== 'lost-prompt-scan') {
     normalizedOptions = { ...normalizedOptions, text: await resolvePrRefs(normalizedOptions.text, { execImpl: normalizedOptions.execImpl, stderr: normalizedOptions.stderr || console.error }) };
   }
   const item = create(home, normalizedOptions, lockWaitMs);
+  if (item.kind === 'ask') registerCardFromText(item.text, { home, shownTo: 'kim-inbox' });
   if (localOnly || item.kind === 'deadline' || isKimSeat(home) || item.forwardMailId || ['seen', 'answered', 'dropped'].includes(item.status)) return item;
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'kim-inbox-'));
   try {
@@ -1181,6 +1187,32 @@ export function oneScreenSummary(items) {
   while (lines.length > 0 && Buffer.from(lines.join('\n'), 'utf8').length > 2000) lines.pop();
   return lines.length === 0 ? `📌 kim の返事待ち ${askCount}件` : lines.join('\n');
 }
+export async function batchFile(home, filename, { stderr = console.error, drain = drainSpool } = {}) {
+  const lines = fs.readFileSync(filename, 'utf8').split(/\r?\n/).filter(line => line.trim());
+  await drain(home, { stderr });
+  const results = [];
+  for (const line of lines) {
+    let operation;
+    try {
+      operation = JSON.parse(line);
+      const { key, op } = operation;
+      if (typeof key !== 'string' || !key.trim()) throw new Error('key is required');
+      if (op === 'add') {
+        if (typeof operation.text !== 'string') throw new Error('text is required');
+        const item = await addItem(home, { kind: operation.kind, key, due: operation.due,
+          remainingDays: operation.remainingDays, source: operation.source,
+          text: await enrichPullRequestUrls(operation.text), stderr }, { drain: false });
+        results.push({ key, op, ok: true, id: item.id });
+      } else if (op === 'close-key') {
+        closeKey(home, key);
+        results.push({ key, op, ok: true });
+      } else throw new Error('unknown operation');
+    } catch (error) {
+      results.push({ key: operation?.key ?? null, op: operation?.op ?? null, ok: false, error: clean(error.message) });
+    }
+  }
+  return results;
+}
 export async function main(args = process.argv.slice(2), { home = process.env.ORGIAST_HOME || os.homedir(), stdout = console.log, stderr = console.error, readStdin = readStdinWithTimeout } = {}) {
   const value = flag => args[args.indexOf(flag) + 1];
   try {
@@ -1240,6 +1272,8 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
       const item = readInboxItem(home, value('--show'));
       if (!item) throw new Error('指定された受信箱IDが見つかりません');
       stdout(args.includes('--json') ? JSON.stringify(item) : redactSecrets(item.text));
+    } else if (args.includes('--batch-file')) {
+      stdout(JSON.stringify(await batchFile(home, value('--batch-file'), { stderr })));
     } else if (args.includes('--add')) {
       const positionalKind = args[args.indexOf('--add') + 1];
       const kind = args.includes('--kind') ? value('--kind')

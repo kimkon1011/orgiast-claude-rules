@@ -30,10 +30,11 @@ test('fleet-agent は blocked 時に claude を解決せず codex-do を起動�
 });
 
 test('auto-session は blocked 時に spawn しない', async () => {
-  let spawned = 0;
-  const result = await runChild('claude.exe', 'x', process.cwd(), process.cwd(), 1000, { guardVerdict: blocked, spawnImpl: () => { spawned++; } });
+  let spawned = 0; const home = tempRepo();
+  const result = await runChild('claude.exe', 'x', home, home, 1000, { home, guardVerdict: blocked, spawnImpl: () => { spawned++; } });
   assert.equal(spawned, 0);
   assert.equal(result.skippedSeatGuard, true);
+  assert.equal(fs.readdirSync(path.join(home, '.claude/usage-reset-resume')).filter(n => n.endsWith('.json')).length, 1);
 });
 
 test('quota-sweep は Claude decision を blocked 時に正常見送りする', async () => {

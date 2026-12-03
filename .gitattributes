@@ -4,4 +4,7 @@
 *.ps1 text eol=crlf
 CLAUDE.md.template text eol=lf
 tools/claude-md-preferences.md text eol=lf
+tools/claude-md-followup.md text eol=lf
 skills/modern-web-guidance/gen/** binary
+archive/** -text -diff
+RULES-MASTER.md text eol=lf

@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261120023028-7e36",
+  "createdAt": "2026-11-20T02:30:28.820Z",
+  "progressAt": "2026-12-02T19:00:02.438Z",
+  "dedupeKey": "auto-progress-periodic:DELL:USER:836b8ee3-800f-453b-af4d-9b776bc89204:rescue 053206 gdoc-publish-seisaku の PR 化判定",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T02:30:02.858Z",
+  "repeatCount": 97,
+  "lastAt": "2026-12-02T19:00:02.438Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "DELL",
+  "text": "【014DELL（DELL）・seisaku-team@orgiast.jp の Claude Code】プロジェクト: nightly-repo ／ セッションの目的: rescue 053206 gdoc-publish-seisaku の PR 化判定 ／ 作業ID: 836b8ee3\n自動進行の進捗: rescue 053206 gdoc-publish-seisaku の PR 化判定（止まっている（再開上限））\nClaude の次の手: 夜間無人起動で rescue/auto-session-20261120-053206 の gdoc-publish-seisaku.mjs を PR 化するか判定（memory project-rescue-20261120-0413-0608-reviewed）\n確認結果: 未達\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "c20f9b6b18458566557e28c89c1eba96d08dba15c028b2250c35d517f29117c5",
+    "count": 1,
+    "lastAt": "2026-11-24T02:40:06.553Z",
+    "sessions": {
+      "7de061cd-731f-498a-986f-fa57a1af8780": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T02:40:06.553Z"
+      }
+    }
+  }
+}

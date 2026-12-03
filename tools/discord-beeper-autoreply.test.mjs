@@ -1,9 +1,10 @@
+import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runOnce, main, DISCORD_ACCOUNT, messageLink, isMessageRequest, isSyntheticMessage, SEND_PROMISE_PTN } from './discord-beeper-autoreply.mjs';
+import { runOnce, main, DISCORD_ACCOUNT, messageLink, isMessageRequest, isSyntheticMessage, SEND_PROMISE_PTN, dmDiscordUserID } from './discord-beeper-autoreply.mjs';
 import { trialFailAnswer } from './lib/trial-self-decline.mjs';
 import { main as guildMain } from './discord-autoreply.mjs';
 
@@ -38,14 +39,19 @@ function fixture(t, { chats = [chat()], messages, decision = reply } = {}) {
   };
   const options = {
     home, now: () => NOW, api, llm: async () => JSON.stringify(decision), sleepImpl: async () => {},
-    addItemImpl
+    addItemImpl,
+    // 既存テストは送信前照合の対象外。照合を試すテストは自分の preSendCheck で上書きする。
+    preSendCheck: async () => ({ ok: true, findings: [] }),
   };
   // Keep extraction separate from reply/retry mocks and never contact a live Beeper.
   options.beeperFetch = async () => ({ items: [] });
   let replyLlm = options.llm;
   Object.defineProperty(options, 'llm', {
     get: () => async args => args.system?.startsWith('Extract proper nouns')
-      ? JSON.stringify(['スマートエイト']) : replyLlm(args),
+      ? JSON.stringify(['スマートエイト']) : (async () => {
+        const raw = await replyLlm(args);
+        try { const data = JSON.parse(raw); if (args.category === 'jp_reply' && data.answer?.trim()) data.answer = withTema(data.answer); return JSON.stringify(data); } catch { return raw; }
+      })(),
     set: value => { replyLlm = value; },
   });
   const file = path.join(home, '.claude/discord-beeper-autoreply/state.json');
@@ -56,7 +62,7 @@ function fixture(t, { chats = [chat()], messages, decision = reply } = {}) {
 test('既読 single を自動送信し本文読み戻し、kim-inboxへinfo記録、二重返信なし', async t => {
   const f = fixture(t);
   const result = await runOnce(f.options);
-  assert.equal(result.ok, true); assert.equal(result.replied, 1);
+  assert.equal(result.ok, true, JSON.stringify(result)); assert.equal(result.replied, 1, JSON.stringify(result));
   assert.equal(f.sent.length, 1); assert.match(f.sent[0].content, /^【kimのClaudeによる代理回答】/);
   assert.equal(f.sent[0].options.replyToMessageID, 'm1');
   assert.equal(f.state().chats.chat1.status, 'sent');
@@ -64,6 +70,17 @@ test('既読 single を自動送信し本文読み戻し、kim-inboxへinfo記�
   assert.equal(f.inboxItems[0].kind, 'info');
   assert.match(f.inboxItems[0].text, /\[Discord 代理回答完了 \(dm\)\]/);
   await runOnce(f.options); assert.equal(f.sent.length, 1); assert.equal(f.inboxItems.length, 1);
+});
+
+test('自動返信: 別チャットの未読画像では止めない（送り先チャット自身のみ判定・2026-12-03 金さん判断）', async t => {
+  const target = chat({ participants: { items: [{ id: 'peer', fullName: '田中' }] } });
+  const related = chat({ id: 'related', title: '別の会話', lastActivity: new Date(NOW - 1000).toISOString(), participants: { items: [{ id: 'peer', fullName: '田中' }] } });
+  const f = fixture(t, { chats: [target, related] });
+  f.data.related = [message({ id: 'unread', text: '', attachments: [{ type: 'img', srcURL: 'mxc://fixture' }] })];
+  // 実物の送信前照合を通す（fixture 既定の通過スタブを外す）
+  const result = await runOnce({ ...f.options, preSendCheck: undefined });
+  assert.equal(result.replied, 1); assert.equal(f.sent.length, 1);
+  assert.ok(!f.inboxItems.some(item => item.text.includes('UNREAD_IMAGE')));
 });
 
 test('group の空 mentions でも HTML 金功勇メンションを拾い金額は暫定回答を送信', async t => {
@@ -123,6 +140,7 @@ test('添付のみの初対面は判断待ち', async t => {
 test('別メッセージの本文と添付名・mimeTypeをまとめてLLMへ渡す', async t => {
   const f = fixture(t);
   f.data.chat1.push(message({ id: 'image', sortKey: '3', text: '', attachments: [{ fileName: 'photo.png', mimeType: 'image/png', srcURL: 'mxc://test/photo' }, { fileName: 'notes.txt', mimeType: 'text/plain', srcURL: 'mxc://test/text' }] }));
+  f.options.imageNotes = { 'image:0': 'マニュアル一覧の画像' };
   f.api.downloadAttachment = async a => Buffer.from(a.mimeType.startsWith('text/') ? '本文テスト' : 'image');
   f.options.llm = async ({ input }) => {
     assert.equal(input.images.length, 1);
@@ -1491,3 +1509,91 @@ test('途中通過条件未達の定型文は会話ごとに一度のみ', async
   assert.equal(f.sent.length, 1);
 });
 
+
+const trialUserId = '123456789012345678';
+const trialSender = `@discordgo_${trialUserId}:beeper.local`;
+
+test('DM相手IDは最新受信・pending・参加者の順で解決しkimやローカルIDを使わない', () => {
+  const other = '@discordgo_223456789012345678:beeper.local';
+  const c = chat({ participants: { items: [{ isSelf: true, id: other }, { isSelf: false, id: trialSender }] } });
+  assert.equal(dmDiscordUserID(c, message({ senderID: other }), [message({ senderID: trialSender })]), '223456789012345678');
+  assert.equal(dmDiscordUserID(c, message({ isSender: true, senderID: other }), [message({ senderID: trialSender })]), trialUserId);
+  assert.equal(dmDiscordUserID(c), trialUserId);
+  assert.equal(dmDiscordUserID(chat(), message({ senderID: '828' })), null);
+  assert.equal(dmDiscordUserID(chat({ type: 'group' }), message({ senderID: trialSender })), null);
+});
+
+for (const mode of ['first', 'request-history', 'request-preview', 'existing']) {
+  test(`サーバー在籍・台帳未登録DM: ${mode} は既存本文でwouldSend`, async t => {
+    const incoming = message({ senderID: trialSender, senderName: '加藤愛' });
+    const c = chat({
+      ...(mode.startsWith('request') ? { isMessageRequest: true } : {}),
+      ...(mode === 'request-preview' ? { preview: incoming, participants: { items: [{ isSelf: false, id: trialSender }] } } : {}),
+    });
+    const f = fixture(t, { chats: [c], ...(mode === 'existing' ? {} : { messages: [incoming] }) });
+    let calls = 0;
+    const result = await runOnce({ ...f.options, dryRun: true, searchDriveFactsImpl: async () => [],
+      isOrgiastMember: async (id, options) => {
+        calls++;
+        assert.equal(id, trialUserId);
+        assert.equal(options.persistCache, false);
+        return true;
+      },
+    });
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    assert.equal(result.wouldSend.length, 1);
+    assert.match(result.wouldSend[0].content, /マニュアルの一覧から確認できます/);
+    assert.equal(result.decisions.length, 0);
+    assert.equal(calls, mode === 'existing' ? 0 : 1);
+    assert.equal(f.sent.length, 0);
+    assert.equal(f.inboxItems.length, 0);
+    assert.equal(fs.existsSync(f.file), false);
+  });
+}
+
+for (const membership of [false, null, 'throws']) {
+  for (const mode of ['first', 'request-history', 'request-preview']) {
+    test(`在籍=${membership} ${mode}は従来どおり判断待ち`, async t => {
+      const incoming = message({ senderID: trialSender });
+      const c = chat({
+        ...(mode.startsWith('request') ? { isMessageRequest: true } : {}),
+        ...(mode === 'request-preview' ? { preview: incoming, participants: { items: [{ isSelf: false, id: trialSender }] } } : {}),
+      });
+      const f = fixture(t, { chats: [c], messages: [incoming] });
+      let calls = 0;
+      const result = await runOnce({ ...f.options, dryRun: true,
+        isOrgiastMember: async () => { calls++; if (membership === 'throws') throw new Error('unavailable'); return membership; },
+      });
+      assert.equal(result.ok, true);
+      assert.equal(result.wouldSend.length, 0);
+      assert.equal(result.decisions.length, 1);
+      assert.match(result.decisions[0].reason, mode === 'first' ? /初対面/ : /メッセージリクエスト・未承認/);
+      assert.equal(calls, 1);
+      assert.equal(f.sent.length, 0);
+      assert.equal(f.inboxItems.length, 0);
+    });
+  }
+}
+
+test('preview経路で参加者IDが不明なら本文取得も在籍照会もしない', async t => {
+  const incoming = message({ senderID: trialSender });
+  const f = fixture(t, { chats: [chat({ isRequest: true, preview: incoming })], messages: [incoming] });
+  const result = await runOnce({ ...f.options, dryRun: true,
+    isOrgiastMember: () => assert.fail('preview sender must not be used'),
+  });
+  assert.equal(result.wouldSend.length, 0);
+  assert.match(result.decisions[0].reason, /メッセージリクエスト・未承認/);
+  assert.equal(f.reads.length, 0);
+});
+
+for (const change of [{ isReadOnly: true }, { draft: '編集中' }, { participants: { items: [{ isSelf: true, cannotMessage: true }] } }]) {
+  test(`在籍者でも送信直前の制限は解除しない: ${JSON.stringify(change)}`, async t => {
+    const c = chat({ isRequest: true });
+    const f = fixture(t, { chats: [c], messages: [message({ senderID: trialSender })] });
+    f.api.getChat = async () => ({ ...c, ...change });
+    const result = await runOnce({ ...f.options, dryRun: true, isOrgiastMember: async () => true });
+    assert.equal(result.wouldSend.length, 0);
+    assert.match(result.decisions[0].reason, /送信直前の会話条件/);
+    assert.equal(f.sent.length, 0);
+  });
+}

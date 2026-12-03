@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261120111610-6746",
+  "createdAt": "2026-11-20T11:16:10.320Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T11:16:10.320Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T11:16:10.320Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "グリーンエナジー様の提案書: 〈金額〉の項目がなく、根拠不明の面積を削除し、金額は前と同じです。空白の確認が済んでいます。表の文字の改行を修正中です。終わったら確認して、ファイルを差し替えて読み込みます。",
+  "status": "open",
+  "shownSessions": [
+    "a214763a-599d-4353-90d8-86101927d499"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-20T11:21:55.490Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

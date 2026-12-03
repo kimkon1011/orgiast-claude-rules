@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261119233029-77d5",
+  "createdAt": "2026-11-19T23:30:29.392Z",
+  "sessionId": "51e0b461-8123-4b4c-98ab-f7fe0a43ac22",
+  "dedupeKey": "auto-progress-auto-resume-disabled:DELL|USER|51e0b461-8123-4b4c-98ab-f7fe0a43ac22|2026-11-19T11:12:22.043Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-19T23:30:29.392Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-19T23:30:29.392Z",
+  "kind": "info",
+  "source": "auto-progress-auto-resume-disabled",
+  "from": "DELL",
+  "text": "自動再開は行いません。続けるときはこのセッションを開いて指示してください: claude --resume 51e0b461-8123-4b4c-98ab-f7fe0a43ac22",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -196,6 +196,7 @@ export async function saveAndReadAttachment(attachment, {
   fetchImpl,
   skipOcr = false,
   ocrReason,
+  signal,
 } = {}) {
   const type = attachmentLabel(attachment) || 'img';
   let buffer;
@@ -218,7 +219,23 @@ export async function saveAndReadAttachment(attachment, {
     buffer = fs.readFileSync(existing);
     meta = sniffImageMeta(buffer, attachment);
   } else {
-    buffer = await downloadAttachment(attachment, { fetchImpl });
+    try {
+      buffer = await downloadAttachment(attachment, { fetchImpl });
+    } catch (e) {
+      // ソース全体の制限時間による中断は呼び出し側（部分結果で再開）に任せる。
+      if (signal?.aborted) throw e;
+      // 添付1件の取得失敗（個別タイムアウト等）で収集全体を止めない。保存先なしの行は後の補完（--backfill-media）の対象になる。
+      const reason = String(e?.message || e).replace(/[\[\]\r\n]/g, ' ').slice(0, 80);
+      return {
+        text: `[添付: ${type} 取得待ち ${reason}]`,
+        savedPath: null,
+        downloaded: false,
+        usd: 0,
+        letter: '',
+        description: '',
+        error: reason,
+      };
+    }
     if (!Buffer.isBuffer(buffer)) buffer = Buffer.from(buffer);
     meta = sniffImageMeta(buffer, attachment);
     savedPath = mediaFilePath(storeDir, day, hubHash, index, meta.ext === 'bin' ? 'jpg' : meta.ext);

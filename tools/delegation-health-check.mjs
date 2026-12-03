@@ -15,6 +15,17 @@ import { pickDistro } from './lib/codex-wsl-auth-sync.mjs';
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const CLAUDE_FALLBACK_RULE = '従量課金AIはオートチャージON＋Claude側監視が全社ルール（2026-09-09）';
+// backendSpecificTimeoutSecs の最小値（gemini-cli 180〜200 / cheap-code:deepseek 180〜200）がこの水準。
+// codex-do.mjs の 2026-10-15 実測より、これ以下に下げると生産的な実行まで切るため、
+// 「上限を短くしろ」という起票は無意味になる。
+export const FALLBACK_TIMEOUT_FLOOR_SECS = 200;
+
+// その timeout 試行が、まだ短縮の余地があるか判定する。
+// budgetSecs が無い旧形式の試行は従来どおり起票可能とみなす。
+export function isActionableTimeoutAttempt(attempt) {
+  if (!attempt || typeof attempt.budgetSecs !== 'number' || !Number.isFinite(attempt.budgetSecs)) return true;
+  return attempt.budgetSecs > FALLBACK_TIMEOUT_FLOOR_SECS;
+}
 
 // 記録された上限の再開時刻(until)からこの余裕を超えて「次のレート制限ウィンドウ」へ進んでいたら、
 // codex は上限を抜けて回復している＝その低い使用率は「検出が偽陽性だった」証拠にならない。
@@ -154,12 +165,16 @@ export function readCodexUsedPercent(options = {}) {
 //  実際には 107〜311 秒で終わっている deepseek を毎晩起票していた。捨てた秒数は
 //  fallback_chain_timeout 側の症状)。chain があるときは timeout した試行を除いた各試行で、
 //  chain が無い旧形式の行は行そのもので判定する。戻り値は モデル名 → 件数。
+// 2026-11-29: outcome==='ok' の成功試行と timedOut===true の試行も除外する。
+//  成功(outcome:'ok')の out は最終メッセージのトークン数で作業量を示さないため、低成果に
+//  数えてはならない。タイムアウト(timedOut:true)は fallback_chain_timeout 側の担当であり、
+//  ここで二重に数えると timeout バックエンド宛ての低成果が誤起票される。
 export function lowYieldBackends(rows = []) {
   const counts = new Map();
   for (const row of rows) {
     if (row?.provider !== 'fallback') continue;
     const attempts = Array.isArray(row.chain) && row.chain.length
-      ? row.chain.filter((a) => a && a.outcome !== 'timeout')
+      ? row.chain.filter((a) => a && a.outcome !== 'timeout' && a.outcome !== 'ok' && !a.timedOut)
       : [row];
     for (const attempt of attempts) {
       if (!(Number(attempt.secs) > 900 && Number(attempt.out) < 300)) continue;
@@ -543,9 +558,9 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
       fixTask: `フォールバック先(${models})が長時間走って成果が無い。codex-fallback-order.json の順序と各バックエンドの実効性を見直す` });
   }
   const chainTimeout = usageRows.filter((row) => row.provider === 'fallback' && Array.isArray(row.chain)
-    && row.chain.some((a) => a && a.outcome === 'timeout'));
+    && row.chain.some((a) => a && a.outcome === 'timeout' && isActionableTimeoutAttempt(a)));
   if (chainTimeout.length >= 2) {
-    const timeoutAttempts = chainTimeout.flatMap((row) => (row.chain || []).filter((a) => a && a.outcome === 'timeout'));
+    const timeoutAttempts = chainTimeout.flatMap((row) => (row.chain || []).filter((a) => a && a.outcome === 'timeout' && isActionableTimeoutAttempt(a)));
     const backendsSet = new Set(timeoutAttempts.map((a) => a.backend).filter((b) => typeof b === 'string' && b !== ''));
     const backends = backendsSet.size > 0 ? [...backendsSet].join(', ') : '不明';
     const wastedSecs = Math.round(timeoutAttempts.reduce((sum, a) => sum + Number(a.secs || 0), 0));

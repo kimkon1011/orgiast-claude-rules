@@ -120,8 +120,20 @@ test('mail-send-approval-gate: HUMAN-ONLY tag is ignored for body display check'
   }), { decision: 'block', reason: BODY_NOT_SHOWN_REASON });
 });
 
-import { judgeLive } from './mail-send-approval-gate.mjs';
+import { judgeLive as realJudgeLive } from './mail-send-approval-gate.mjs';
+const judgeLive=(input,deps={})=>realJudgeLive(input,{consistencyCheck:async()=>({ok:true}),...deps});
 const evidence = body => [{type:'assistant',content:body},{type:'user',content:'送ってよいです。'}];
+
+test('unapproved send is denied without collecting remote consistency history', async () => {
+  let checks = 0;
+  const result = await realJudgeLive({
+    tool_name: 'mcp__claude_ai_Gmail__send_message',
+    tool_input: { to: 'fixture@example.test', body: 'unapproved' }, transcript: [],
+  }, { requireContext: false, consistencyCheck: async () => { checks++; } });
+  assert.equal(result.decision, 'block');
+  assert.equal(result.reason, APPROVAL_MISSING_REASON);
+  assert.equal(checks, 0);
+});
 test('unknown body, no transcript and draft ID without readback all block', () => {
   for (const input of [
     {tool_name:'mcp__claude_ai_Gmail__reply',tool_input:{}},
@@ -142,6 +154,21 @@ test('real draft readback is used, not a shell-supplied substitute body', async 
   assert.equal(target.user,'seisaku-team@orgiast.jp');
   assert.equal((await judgeLive(input,{loadDraft:async () => 'changed'})).decision,'block');
   assert.equal((await judgeLive(input,{loadDraft:async () => { throw Error('403'); }})).decision,'block');
+});
+test('--ack-consistency は otherPcState取得不能だけを記録付きで許容する', async () => {
+  const input={tool_name:'Bash',tool_input:{command:'node tools/gmail-draft.mjs --send draft123 --ack-consistency "全PC収集不能を確認"'},transcript:evidence('approved')};
+  const writes=[];
+  const result=await realJudgeLive(input,{requireContext:false,loadDraft:async()=>({body:'approved',to:'customer@example.com',subject:'件名',threadId:'thread1'}),consistencyDeps:{collect:async input=>({...input,unverified:['otherPcState']}),readRecentSent:async()=>[]},appendLedger:(file,line)=>writes.push({file,line})});
+  assert.equal(result.decision,'pass');
+  assert.equal(writes.length,1);
+  assert.equal(JSON.parse(writes[0].line).reason,'全PC収集不能を確認');
+});
+test('--ack-consistency があっても重複・日付系は止める', async () => {
+  const input={tool_name:'Bash',tool_input:{command:'node tools/gmail-draft.mjs --send draft123 --ack-consistency acknowledged'},transcript:evidence('approved')};
+  for(const code of ['DUP_SENT_BY_USER','DUP_OTHER_DRAFT','DATE_WEEKDAY_MISMATCH','DATE_PAST']) {
+    const result=await realJudgeLive(input,{requireContext:false,loadDraft:async()=>({body:'approved',to:'customer@example.com',subject:'件名'}),consistencyCheck:async()=>{throw Object.assign(Error(code),{findings:[{code}]});}});
+    assert.equal(result.decision,'block',code);
+  }
 });
 test('notifications do not exempt another send in the same shell', async () => {
   const result = await judgeLive({tool_name:'Bash',tool_input:{command:'node tools/kim-inbox.mjs --add; node tools/gmail-draft.mjs --send draft1'},transcript:[]},{loadDraft:async () => 'body'});
@@ -220,6 +247,49 @@ test('headless LINE send blocks, matching marker passes, and dry-run passes', t 
   fs.writeFileSync(path.join(cwd, 'body.txt'), '改変本文', 'utf8');
   assert.equal(judge(input, { env, home }).decision, 'block');
   assert.equal(judge({ ...input, tool_input: { command: `${input.tool_input.command} --dry-run` } }, { env, home }).decision, 'pass');
+});
+
+test('recorded approval passes Fuwa and Dot Beeper handoffs without per-send approval', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'kim-ai-handoff-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  const approvalFile = path.join(home, '.claude', 'kim-ai-handoff-approvals.json');
+  const fuwa = '!YwWznACGzuXQ7e5dcBjZ:beeper.local';
+  const dot = '!LJGzVBvBS4q30enMdUNd:beeper.local';
+  const record = overrides => ({
+    approvalId: 'handoff-test', approvedAt: '2026-12-03T09:39:00+09:00', approver: 'kim',
+    to: [fuwa, dot], source: '記録: EVIDENCE.md', expiresAt: null, revokedAt: null, ...overrides,
+  });
+  const input = chat => ({ tool_name: 'Bash', tool_input: { command: `node tools/beeper-send.mjs --chat "${chat}" --body "引き継ぎ本文"` } });
+  const write = value => fs.writeFileSync(approvalFile, JSON.stringify([value]), 'utf8');
+
+  write(record({}));
+  assert.equal(judge(input(fuwa), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'pass');
+  assert.equal(judge(input(fuwa), { env: { ORGIAST_HOME: home }, home }).decision, 'pass');
+  assert.equal(judge(input(dot), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'pass');
+
+  write(record({ revokedAt: '2026-12-03T10:00:00+09:00' }));
+  assert.equal(judge(input(fuwa), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'block');
+  write(record({ expiresAt: '2000-01-01T00:00:00Z' }));
+  assert.equal(judge(input(fuwa), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'block');
+
+  const external = '!external:beeper.local';
+  write(record({ to: [external] }));
+  assert.equal(judge(input(external), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'block');
+  assert.equal(judge(input(external), { env: { ORGIAST_HOME: home }, home }).decision, 'block');
+
+  write(record({ to: [fuwa, external] }));
+  assert.equal(judge(input(fuwa), {
+    targets: [
+      { channel: 'beeper', to: fuwa, body: '引き継ぎ本文' },
+      { channel: 'beeper', to: external, body: '社外向け本文' },
+    ],
+    env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home,
+  }).decision, 'block');
+
+  fs.rmSync(approvalFile);
+  assert.equal(judge(input(fuwa), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home }, home }).decision, 'block');
+  assert.equal(judge(input(fuwa), { env: { ORGIAST_HOME: home }, home }).decision, 'block');
 });
 
 test('other outbound send CLIs are covered in headless sessions', t => {

@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261124172228-b0f0",
+  "createdAt": "2026-11-24T17:22:28.032Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-24T17:22:28.032Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "【マージ承認のお願い】PR#2702 送信ガードがテスト実行を送信と誤って判定する問題の修正\nURL: https://github.com/kimkon1011/orgiast-claude-rules/pull/2702 （GitHub に kimkon1011 でログインして開いてください）\n\n起きていたこと: `node --test tools/gmail-draft.test.mjs` を実行しただけで、tools/recipient-domain-gate.mjs が「a@b.com のドメインが存在しない」と判定して止めていました。テストファイルの中のダミー宛先を、本物の送信先として読んでいたためです。\n\n変更: recipient-domain-gate.mjs と mail-consistency-gate.mjs で、`node --test`（テストの実行）を送信の判定から外しました。テスト実行と `&&` でつないだ送信コマンドと、単独の送信コマンドは、今までどおり止まります。追加したテストは2ファイル、合計で4ファイル・75行の変更です。\n\n確認したこと（Windows で修正後のガードを直接実行）:\n- node --test tools/gmail-draft.test.mjs → 通る（修正前は止められていた）\n- node --test … && node tools/gmail-draft.mjs --bcc=a@b.com → 止まる\n- node tools/gmail-draft.mjs --to a@b.com → 止まる\n- git diff --check → 問題なし\n- まだ確かめていないこと: Windows での node --test の実行。修正前の本番ガードに止められて実行できなかったため（この PR で直す症状そのもの）、マージ後に確かめます。\n\n返事の例: 「マージしてよい」→ CI がすべて合格したのを確かめてから node tools/pr-merge.mjs 2702 を実行し、mergedAt を読み戻します。／「待って」→ 保留します。\n",
+  "status": "answered",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": "2026-11-24T17:23:04.467Z",
+  "answer": "重複のため閉じる: 同じ PR#2702 のマージ承認は ki-20261124171955-0b54 で確認中。検証結果（Windows で修正後のガードを直接実行し、node --test は通る／&& でつないだ送信と単独送信は deny／git diff --check 問題なし）は memory project-pr2702-recipient-domain-test-fp に記録。\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null
+}

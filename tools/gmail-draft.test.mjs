@@ -1,3 +1,4 @@
+import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -62,6 +63,8 @@ async function cli(argv, overrides = {}) {
   let calls = 0;
   let tokens = 0;
   const code = await runCli({ argv, deps: {
+    consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }),
+    preSendCheck: async () => ({ ok: true, findings: [] }),
     stdout: text => output.push(text), loadLedger: () => ledger,
     fetchImpl: async () => { calls++; throw new Error('unexpected fetch'); },
     getToken: async () => { tokens++; throw new Error('unexpected token'); },
@@ -419,6 +422,17 @@ test('返信ヘッダと threadId を作成 API に渡す・注入を拒否す�
 const draftHeaders = (extra, to = 'Customer <customer@example.com>') => ({ message: { payload: { headers: [
   { name: 'To', value: to }, { name: 'Subject', value: '確認' }, ...extra,
 ] } } });
+
+test('送信前照合blockはdrafts/sendを呼ばずfindingsを返す', async () => {
+  let sends = 0, checked = 0;
+  const result = await cli(['--send', 'draft', '--json'], {
+    getToken: async () => 'fixture',
+    fetchImpl: async url => { if (url.endsWith('/drafts/send')) sends++; return response(draftHeaders([])); },
+    preSendCheck: async () => { checked++; return { ok: false, findings: [{ code: 'DONE_REINSTRUCTED', fix: 'その文を削る' }] }; },
+  });
+  assert.equal(result.code, 2); assert.equal(checked, 1); assert.equal(sends, 0);
+  assert.equal(JSON.parse(result.output.at(-1)).errorKind, 'pre_send_reply_blocked');
+});
 test('既存のブース営業下書きは佐藤さんのCC欠落時に送信を停止する', async () => {
   let calls = 0;
   const result = await cli(['--send', 'draft', '--json'], {
@@ -544,7 +558,7 @@ test('送信は指定アカウントの下書きを取得後 compose で送信�
   // readonly + compose（draft取得）+ compose（draftBody/整合性チェック）
   assert.equal(scopes[0], 'https://www.googleapis.com/auth/gmail.readonly');
   assert.ok(scopes.slice(1).every(s => s === 'https://www.googleapis.com/auth/gmail.compose'));
-  assert.deepEqual(JSON.parse(result.output[0]), { action: 'send', user: 'shared@orgiast.jp', ok: true, sentMessageId: 'sent', threadId: 'thread', to: 'Customer <customer@example.com>', subject: '確認' });
+  assert.deepEqual(JSON.parse(result.output[0]), { action: 'send', user: 'shared@orgiast.jp', ok: true, cleanup: { ok: true }, sentMessageId: 'sent', threadId: 'thread', to: 'Customer <customer@example.com>', subject: '確認' });
 });
 test('送信前に To/Cc/Bcc の内部宛を拒否する（表示名・大小文字・台帳アドレス）', async () => {
   for (const name of ['To', 'cC', 'BCC']) {
@@ -991,14 +1005,14 @@ test('返信先なし・Message-ID 欠落・ヘッダ注入・取得失敗なら
 
 test('送信前ガード: 人へ作業を戻す文面は止める', () => {
   assert.throws(
-    () => assertGmailBodySendable('くらしのマーケットの仮押さえ先の確認をお願いします。', { env: {} }),
+    () => assertGmailBodySendable(withTema('くらしのマーケットの仮押さえ先の確認をお願いします。'), { env: {} }),
     (error) => error.code === 'HANDBACK_BLOCKED',
   );
   assert.equal(assertGmailBodySendable('西林様へ送り先確認のメールを送済みです。', { env: {} }), '西林様へ送り先確認のメールを送済みです。');
 });
 
 test('送信前ガード: HUMAN-ONLY タグ付きは通るが、タグを外すまで送れない', () => {
-  const body = '[HUMAN-ONLY: 現地作業] 11/29 9:00に現場で鍵の受け取りをお願いします。';
+  const body = withTema('[HUMAN-ONLY: 現地作業] 11/29 9:00に現場で鍵の受け取りをお願いします。');
   assert.throws(
     () => assertGmailBodySendable(body, { env: {} }),
     (error) => error.code === 'HANDBACK_TAG_UNSTRIPPED' && error.stripped.includes('現場で鍵の受け取り'),
@@ -1012,4 +1026,28 @@ test('送信前ガード: ORGIAST_HANDBACK_GUARD=0 で無効', () => {
     assertGmailBodySendable('確認をお願いします', { env: { ORGIAST_HANDBACK_GUARD: '0' } }),
     '確認をお願いします',
   );
+});
+
+test('--send は社外顧客への質問を差し戻しと誤検知しない', async () => {
+  const draft = {
+    message: {
+      payload: {
+        headers: [
+          { name: 'To', value: 'customer@example.com' },
+          { name: 'Subject', value: '日程の確認' },
+        ],
+        body: { data: Buffer.from('ご都合を教えていただけますでしょうか。').toString('base64url') },
+      },
+    },
+  };
+  const result = await cli(['--send', 'draft-external', '--json'], {
+    fetchImpl: async (url, options = {}) => {
+      if (url.includes('/drafts/draft-external?format=full')) return response(draft);
+      if (url.endsWith('/drafts/send')) return response({ id: 'sent-external', threadId: 'thread-external' });
+      throw new Error(`unexpected fetch: ${url} ${options.method ?? 'GET'}`);
+    },
+    getToken: async () => 'token',
+  });
+  assert.equal(result.code, 0);
+  assert.equal(JSON.parse(result.output.at(-1)).sentMessageId, 'sent-external');
 });

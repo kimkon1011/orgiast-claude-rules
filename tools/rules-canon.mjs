@@ -104,7 +104,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
   if (only && (!Array.isArray(only) || only.some(p => typeof p !== 'string' || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')))) throw new Error('Invalid source list');
   const changed = [], pending = [];
   // Fresh profiles also need the entry points; there is no original content to archive.
-  for (const relative of ['.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
+  for (const relative of ['AGENTS.md', '.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
     if (only) continue;
     const file = path.join(home, relative);
     if (fs.existsSync(file)) continue;

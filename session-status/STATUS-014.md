@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-03 19:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-03 20:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 100
@@ -49,7 +49,7 @@
 - 014・masuda-exec-1203・停止・最終更新 12/03 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・masuda-followup-1203・完了・最終更新 12/03 09:49、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 014・masuda-send-1203・停止・最終更新 12/03 09:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・migalo-decline-0350・停止・最終更新 12/03 03:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・migalo-decline-0350・金さん待ち・安全チェック修正は完了（テスト51件合格・本番経路で警告化を確認）。ただ 014 の GWS プロキシでは kim@／cr@ の Gmail を読めず、送信前チェックが止まる（承認範囲外なので緩めない）。kim-inbox ki-20261203102440-2581 で、鍵のある席から送ってよいかを確認中。・期限なし（承認 2026-12-03 03:40、できるだけ早く）・次:「はい」なら修正をPRにして取り込み・全席へ配布 → 鍵のある席で、送信済み0件の再確認 → 古い下書き 1a2364d39c159dcb の削除 → 承認本文で1回送信 → 佐藤さんへ Beeper 報告。
 - 014・nextage-sato-ledger-1203・完了・最終更新 12/03 09:32、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・nextage-send-0941・完了・最終更新 12/03 09:45、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・nextage-send-0943・完了・最終更新 12/03 09:49、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
@@ -61,8 +61,8 @@
 - 014・remove-ai-limits-1203・完了・最終更新 12/03 12:24、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし
 - 014・rescue-review-1122-23・停止・最終更新 11/22 23:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・routine-handover-1203・完了・最終更新 12/03 15:34、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
-- 014・rules-apply-0346-014・停止・最終更新 12/03 05:25、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 014・rules-master-root-0354-014・停止・最終更新 12/03 03:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・rules-apply-0346-014・金さん待ち・014分は適用・再検証済み。他PC・ふわ・ドットの実設定、追跡表の全件移行、矛盾3件の正式判断が残る・期限なし・次:矛盾3件（担当PCから移す／即着手／非Claude既定）に、はい・いいえで答えてもらい、収録資料の旧文を正本から外す。他PCは復帰後のsetupで原文保全→案内適用
+- 014・rules-master-root-0354-014・金さん待ち・最終更新 12/03 19:34、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 014・sapolis-perse-fix-1126・停止・最終更新 11/29 02:01、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 014・sato-confirm-dm-0719・完了・最終更新 12/03 07:28、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・session-cap-1126・金さん待ち・最終更新 11/26 19:22、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
@@ -82,7 +82,7 @@
 - 014・t1598u-standage-foodex-1203・完了・最終更新 12/03 17:00、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1598u-tangomuto-pers-1203・完了・最終更新 12/03 17:02、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1610u-kokusai-list-014-1203・完了・最終更新 12/03 18:17、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
-- 014・t1618u-bounces-1203・進行中・最終更新 12/03 18:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 014・t1618u-bounces-1203・停止・最終更新 12/03 18:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1618u-ipo-bell-1203・完了・最終更新 12/03 18:26、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1618u-mori-expo-1203・完了・最終更新 12/03 18:26、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

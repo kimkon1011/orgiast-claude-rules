@@ -158,7 +158,7 @@ test('real draft readback is used, not a shell-supplied substitute body', async 
 test('--ack-consistency は otherPcState取得不能だけを記録付きで許容する', async () => {
   const input={tool_name:'Bash',tool_input:{command:'node tools/gmail-draft.mjs --send draft123 --ack-consistency "全PC収集不能を確認"'},transcript:evidence('approved')};
   const writes=[];
-  const result=await realJudgeLive(input,{requireContext:false,loadDraft:async()=>({body:'approved',to:'customer@example.com',subject:'件名',threadId:'thread1'}),consistencyCheck:async()=>{throw Object.assign(Error('blocked'),{findings:[{code:'UNVERIFIED_otherPcState'}]});},appendLedger:(file,line)=>writes.push({file,line})});
+  const result=await realJudgeLive(input,{requireContext:false,loadDraft:async()=>({body:'approved',to:'customer@example.com',subject:'件名',threadId:'thread1'}),consistencyDeps:{collect:async input=>({...input,unverified:['otherPcState']}),readRecentSent:async()=>[]},appendLedger:(file,line)=>writes.push({file,line})});
   assert.equal(result.decision,'pass');
   assert.equal(writes.length,1);
   assert.equal(JSON.parse(writes[0].line).reason,'全PC収集不能を確認');

@@ -289,6 +289,15 @@ export async function assertSendConsistency(input, deps = {}) {
   catch { data.unverified = [...(data.unverified || []), 'recentSent']; }
   if (input.now === undefined) data.now = new Date().toISOString();
   const result=checkSendConsistency(data, deps.opts);
+  const blocking = result.findings.filter(f => f.severity !== 'warning');
+  const reason = typeof input.ackConsistency === 'string' ? input.ackConsistency.trim() : '';
+  if (input.channel === 'gmail' && reason && blocking.length && blocking.every(f => f.code === 'UNVERIFIED_otherPcState')) {
+    const record = { t:new Date().toISOString(), draftId:input.draftId, user:input.account, reason, findings:result.findings, source:'send-consistency-check' };
+    const file = path.join(homeOf(deps), '.claude', 'state', 'mail-consistency', 'ack-ledger.jsonl');
+    (deps.appendLedger ?? ((p,s) => { fs.mkdirSync(path.dirname(p), {recursive:true}); fs.appendFileSync(p,s,'utf8'); }))(file, JSON.stringify(record)+'\n');
+    for (const finding of blocking) finding.severity = 'warning';
+    result.ok = true;
+  }
   const warnings = result.findings.filter(f => f.code.startsWith('UNSUPPORTED_'));
   if (warnings.length) {
     const file = path.join(homeOf(deps), '.claude', 'send-consistency', 'unsupported.jsonl');

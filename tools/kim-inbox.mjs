@@ -818,44 +818,39 @@ function applyDeadlineOp(home, op, byKey) {
   byKey.set(op.key, [item]);
   return item;
 }
-const inboxBusy = error => String(error?.message || error) === 'kim-inbox: 台帳が使用中です';
-function sleepSync(ms) {
-  if (!(ms > 0)) return;
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const DEADLINE_LOCK_WAIT_MS = 60_000;
+function deadlineLockWaitMs(value) {
+  const ms = String(value ?? '').trim() ? Number(value) : NaN;
+  return Number.isFinite(ms) && ms >= 0 ? Math.min(ms, DEADLINE_LOCK_WAIT_MS) : DEADLINE_LOCK_WAIT_MS;
 }
-// One aggregation lock for many deadline add/close ops. Busy lock acquisition
-// retries a few times; failed ops stay unset so the next watch can resend.
-export function batchDeadlineOps(home, ops, { attempts = 3, backoffMs = 100, sleep = sleepSync, onOpenItems } = {}) {
+// One aggregation lock for many deadline add/close ops. Wait once using
+// acquireInboxLock's backoff, leaving 30s of the worker's 90s budget for work.
+export function batchDeadlineOps(home, ops, { waitMs = process.env.KIM_INBOX_DEADLINE_LOCK_WAIT_MS, onOpenItems } = {}) {
   if (!ops.length) return [];
-  let lastError;
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    try {
-      return locked(home, 'info-aggregation', () => {
-        const items = listItems(home, { status: 'open' });
-        const byKey = new Map();
-        for (const item of items) {
-          if (item.kind !== 'deadline') continue;
-          if (!byKey.has(item.key)) byKey.set(item.key, []);
-          byKey.get(item.key).push(item);
+  try {
+    return locked(home, 'info-aggregation', () => {
+      const items = listItems(home, { status: 'open' });
+      const byKey = new Map();
+      for (const item of items) {
+        if (item.kind !== 'deadline') continue;
+        if (!byKey.has(item.key)) byKey.set(item.key, []);
+        byKey.get(item.key).push(item);
+      }
+      onOpenItems?.(items);
+      return ops.map(op => {
+        try {
+          applyDeadlineOp(home, op, byKey);
+          return { key: op.key, ok: true, markNotified: !!op.markNotified, readOnly: !!op.readOnly, notifyCount: op.notifyCount, vehicleName: op.vehicleName, plate: op.plate };
+        } catch (error) {
+          return { key: op.key, ok: false, error: clean(error.message), markNotified: false };
         }
-        onOpenItems?.(items);
-        return ops.map(op => {
-          try {
-            applyDeadlineOp(home, op, byKey);
-            return { key: op.key, ok: true, markNotified: !!op.markNotified, readOnly: !!op.readOnly, notifyCount: op.notifyCount, vehicleName: op.vehicleName, plate: op.plate };
-          } catch (error) {
-            return { key: op.key, ok: false, error: clean(error.message), markNotified: false };
-          }
-        });
-      }, 0);
-    } catch (error) {
-      lastError = error;
-      if (!inboxBusy(error) || attempt === attempts - 1) break;
-      sleep(backoffMs * (attempt + 1));
-    }
+      });
+    }, deadlineLockWaitMs(waitMs));
+  } catch (error) {
+    // Failed ops stay unset so the next watch can resend.
+    const message = clean(error?.message || 'kim-inbox: 台帳が使用中です');
+    return ops.map(op => ({ key: op.key, ok: false, error: message, markNotified: false }));
   }
-  const message = clean(lastError?.message || 'kim-inbox: 台帳が使用中です');
-  return ops.map(op => ({ key: op.key, ok: false, error: message, markNotified: false }));
 }
 // gmail-search.mjs を子プロセスとして実行する既定の検索実装。
 async function defaultGmailSearch(user, query) {

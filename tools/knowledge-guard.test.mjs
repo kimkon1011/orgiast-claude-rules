@@ -222,29 +222,43 @@ test('account-unavailable/hook-errorは契約外と断定しない', async t => 
   assert.equal((await f.hook()).reason, 'hook-error');
   assert.match(f.output, /アカウントを確認できないため/); assert.doesNotMatch(f.output, /契約外/);
 });
-test('~/.claude.json が途中で切れたJSONでも署名済み期限内キャッシュがあれば許可', async t => {
+test('~/.claude.json が5回とも読めなければ署名済みキャッシュがあっても拒否', async t => {
   const f = fixture(t);
   f.write('.claude.json', '{"oauthAccount":{"emailAddress":"user@example.test"');
   f.cache(signed());
-  const decision = await f.hook();
-  assert.equal(decision.allow, true);
-  assert.equal(decision.email, 'user@example.test');
-});
-test('~/.claude.json が1回目だけ壊れていて2回目に正しく読める', async t => {
-  const f = fixture(t);
-  let callCount = 0;
-  f.deps.readJson = (file) => {
-    if (file.endsWith('.claude.json')) {
-      callCount++;
-      if (callCount === 1) return null;
-    }
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  };
-  f.deps.sleepSync = ms => {};
+  const reads = [], sleeps = [];
+  f.deps.readJson = file => { reads.push(file); return null; };
+  f.deps.sleepSync = ms => sleeps.push(ms);
   const { readEmail } = await import('./knowledge-guard.mjs');
-  const email = readEmail(f.deps);
-  assert.equal(email, 'user@example.test');
-  assert.equal(callCount, 2);
+  assert.equal(readEmail(f.deps), '');
+  assert.deepEqual(reads, Array(5).fill(path.join(f.home, '.claude.json')));
+  assert.deepEqual(sleeps, [100, 100, 100, 100]);
+  const decision = await f.hook();
+  assert.equal(decision.allow, false);
+  assert.equal(decision.reason, 'account-unavailable');
+  assert.equal(decision.email, '');
+});
+test('~/.claude.json が1〜2回読めなくても再試行で正しく読める', async t => {
+  const f = fixture(t);
+  const { readEmail } = await import('./knowledge-guard.mjs');
+  for (const failures of [1, 2]) {
+    let callCount = 0;
+    const sleeps = [];
+    f.deps.readJson = file => {
+      assert.equal(file, path.join(f.home, '.claude.json'));
+      if (++callCount <= failures) return null;
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    };
+    f.deps.sleepSync = ms => sleeps.push(ms);
+    assert.equal(readEmail(f.deps), 'user@example.test');
+    assert.equal(callCount, failures + 1);
+    assert.deepEqual(sleeps, Array(failures).fill(100));
+  }
+});
+test('直接起動時のフック実行ブロックを維持する', () => {
+  const source = fs.readFileSync(new URL('./knowledge-guard.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('isEntry(import.meta.url)'));
+  assert.ok(source.includes('else await runRawHook(await readStdinWithTimeout(500));'));
 });
 test('~/.claude.json は正しいが oauthAccount が無い場合はキャッシュの email で補わない', async t => {
   const f = fixture(t);

@@ -60,24 +60,6 @@ export function protectedTarget(event, home = os.homedir()) {
   }
   return null;
 }
-function readEmailFromCache(ctx, readJson) {
-  try {
-    const pubFile = path.join(ctx.toolsDir, 'knowledge-lock-pubkey.pem');
-    if (!fs.existsSync(pubFile)) return '';
-    const pem = fs.readFileSync(pubFile, 'utf8');
-    const cacheFile = path.join(ctx.home, '.claude/state/knowledge-verdict.json');
-    const cached = readJson(cacheFile);
-    if (!cached?.verdict) return '';
-    let pc;
-    try { pc = requireKeyservePcId(ctx.home, ctx.env); } catch { return ''; }
-    if (!pc) return '';
-    if (verifyVerdict(cached.verdict, cached.sig, pem, pc, ctx.now(), { allowExpired: true })
-        && ctx.now() / 1000 - cached.verdict.iat <= 7 * 86400) {
-      return cached.verdict.email || '';
-    }
-  } catch { /* cache unavailable */ }
-  return '';
-}
 function readEmail(ctx) {
   const readJson = ctx.readJson || read;
   const sleepSync = ctx.sleepSync || defaultSleepSync;
@@ -95,7 +77,7 @@ function readEmail(ctx) {
     }
     if (i < 4) sleepSync(100);
   }
-  return readEmailFromCache(ctx, readJson);
+  return '';
 }
 function context(deps) {
   return { ...deps, home: deps.home || os.homedir(), toolsDir: deps.toolsDir || toolsDir,
@@ -204,3 +186,8 @@ export async function runRawHook(raw, deps = {}) {
   }
 }
 export { readEmail };
+
+if (isEntry(import.meta.url)) {
+  if (process.argv.includes('--session-start')) await sessionStart();
+  else await runRawHook(await readStdinWithTimeout(500));
+}

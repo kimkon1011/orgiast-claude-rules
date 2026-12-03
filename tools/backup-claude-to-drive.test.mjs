@@ -36,6 +36,22 @@ test('DryRun の plan ログの excludedDirs= は $excludeDirs の実際の一�
   assert.deepEqual(logged[1].split(','), dirs);
 });
 
+test('robocopy は ERROR 2/3 の少数消失だけを許容し、両ミラーで警告して継続する', () => {
+  const functionMatch = source.match(/function Test-RobocopyOnlyVanished[\s\S]*?\n\}/);
+  assert.ok(functionMatch, 'Test-RobocopyOnlyVanished 関数が見つからない');
+  const body = functionMatch[0];
+  assert.match(body, /Code -notin @\(2, 3\)/, 'ERROR 2/3 だけを許容していない');
+  assert.match(body, /errors\.Count -le 50/, '許容件数の上限 50 が無い');
+  assert.match(body, /errors\.Count -gt 0/, 'ERROR 行が無い場合を許容している');
+
+  const calls = source.match(/Test-RobocopyOnlyVanished -ExitCode/g) ?? [];
+  assert.equal(calls.length, 2, '~/.claude と ~/.codex の両方で判定関数を使っていない');
+  assert.match(source, /robocopy @roboArgs 2>&1 \| Tee-Object -Variable roboOutput/);
+  assert.match(source, /robocopy @codexRoboArgs 2>&1 \| Tee-Object -Variable codexRoboOutput/);
+  assert.match(source, /WARN robocopy-vanished target=~\/\.claude/);
+  assert.match(source, /WARN robocopy-vanished target=~\/\.codex/);
+});
+
 // ---- rclone 経路の修正 検証テスト（backup-claude-to-drive.ps1） ----
 
 /**

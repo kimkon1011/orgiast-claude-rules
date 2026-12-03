@@ -12,6 +12,14 @@ function fixture(t) {
   fs.mkdirSync(path.join(home, '.claude'));
   return home;
 }
+
+test('d7425ce4: 作り替えの完了連絡待ちも修正待ちと同じ P3 にする', () => {
+  const text = '次に kim がすること：今はなし（作り替えが終わった連絡を待つ）';
+  assert.ok(detect(text).some(hit => hit.pattern === 'P3'));
+  assert.ok(detect(text.replace('作り替え', '作り変え')).some(hit => hit.pattern === 'P3'));
+  assert.equal(detect('次に kim がすること：なし').length, 0);
+  assert.equal(detect('kim の承認待ち。承認後にのみ本番反映する。\n' + text).length, 0);
+});
 test('3台帳で先送り・待機を検出し、無関係な行を除外、sinceと日別集計を適用', t => {
   const home = fixture(t);
   const quotes = ['恒久修正は次セッションで行う', '後日に実装する', '少々お待ちください', '修正が完了しました'];

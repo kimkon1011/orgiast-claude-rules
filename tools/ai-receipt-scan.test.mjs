@@ -254,3 +254,25 @@ test('一時的な接続障害は自動再試行し、永続エラーは宛先�
   assert.match(failed.report, /kim@orgiast.jp（取得失敗: ENOENT）/);
   assert.doesNotMatch(failed.report, /secret path|認証・接続を確認/);
 });
+test('GWS proxy calendar-only は再試行せず Gmail 未委任と分類', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'receipt-gws-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  let calls = 0;
+  const options = { home, config: { ...config, accounts: ['kim@orgiast.jp'] }, now, appendLedger: false };
+  const result = await scanAiReceipts({ ...options, searchImpl: async () => {
+    calls++; throw new Error('GWS proxy: kim is calendar-only');
+  } });
+  assert.equal(calls, 1);
+  assert.deepEqual(result.errors, [{ account: 'kim@orgiast.jp', reason: 'Gmail 未委任（GWS proxy が calendar-only・この席では取得不可）' }]);
+});
+test('GWS proxy unsupported subject は再試行せず Gmail 未委任と分類', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'receipt-gws-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  let calls = 0;
+  const options = { home, config: { ...config, accounts: ['nishi@orgiast.jp'] }, now, appendLedger: false };
+  const result = await scanAiReceipts({ ...options, searchImpl: async () => {
+    calls++; throw new Error('GWS proxy: unsupported subject');
+  } });
+  assert.equal(calls, 1);
+  assert.deepEqual(result.errors, [{ account: 'nishi@orgiast.jp', reason: 'Gmail 未委任（GWS proxy の対象外アカウント・この席では取得不可）' }]);
+});

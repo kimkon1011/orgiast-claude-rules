@@ -327,6 +327,11 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
         settingsMigration = { item, status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
       }
     }
+    if (converge && !valueAfter('--manifest') && fs.existsSync(path.join(scriptDir, '../RULES-MASTER.md'))) {
+      const { convergeRuleNotices } = await import('./rules-canon.mjs');
+      const notices = convergeRuleNotices({ home, repo: path.dirname(scriptDir) });
+      console.log('[rules-canon] ' + JSON.stringify(notices));
+    }
     let results = inspect(manifest.items);
     if (converge) {
       diag.begin('manifest-repair');

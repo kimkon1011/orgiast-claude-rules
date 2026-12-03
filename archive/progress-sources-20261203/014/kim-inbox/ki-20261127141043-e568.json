@@ -1,0 +1,26 @@
+{
+  "id": "ki-20261127141043-e568",
+  "createdAt": "2026-11-27T14:10:43.871Z",
+  "sessionId": "4a0a7579-4c22-4afc-be95-880903c8955e",
+  "dedupeKey": "lost-prompt:4a0a7579-4c22-4afc-be95-880903c8955e",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T14:10:43.871Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-27T14:10:43.871Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (4a0a7579-4c22-4afc-be95-880903c8955e)\n1件: [headless:claude-ai-run] One final message with the full result. [CLAUDE-IMPL-OK",
+  "status": "seen",
+  "shownSessions": [
+    "4b3765d1-43d0-400e-a37d-1ab8a704ee4f",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-12-02T04:47:04.635Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

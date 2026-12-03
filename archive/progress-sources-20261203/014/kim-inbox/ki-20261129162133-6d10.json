@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261129162133-6d10",
+  "createdAt": "2026-11-29T16:21:33.574Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T16:21:33.574Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-29T16:21:33.574Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "スマホで待機する仕組みが足りていません。目標は3つ、今は0つです（なし）。3つ開こうとしましたが、30秒たっても足りないままです。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

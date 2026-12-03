@@ -7,6 +7,7 @@ import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, op
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { isEntry } from './is-entry.mjs';
 import { validApprovalMarker } from './lib/send-approval.mjs';
+import { hasActiveHandoffApproval } from './lib/kim-ai-handoff-approval.mjs';
 import { readContextMarker, MAX_MARKER_AGE_MS } from './lib/send-context.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { stripHumanOnly } from './lib/handback-guard.mjs';
@@ -46,7 +47,7 @@ export function sendTargets(input) {
   if (!/^(Bash|PowerShell)$/.test(input?.tool_name)) return [];
   const targets = [];
   for (const args of shellSegments(input.tool_input?.command ?? '')) {
-    if (executedScript(args, /^gmail-draft\.mjs$/i) && option(args, '--send')) targets.push({ draftId: option(args, '--send'), user: option(args, '--user') ?? 'seisaku-team@orgiast.jp' });
+    if (executedScript(args, /^gmail-draft\.mjs$/i) && option(args, '--send')) targets.push({ draftId: option(args, '--send'), user: option(args, '--user') ?? 'seisaku-team@orgiast.jp', ackConsistency: option(args, '--ack-consistency') });
     else if (executedScript(args, /^seisaku-mail\.mjs$/i) && args.includes('send')) {
       const file = option(args, '--body-file');
       targets.push({ to:option(args,'--to'),cc:option(args,'--cc'),subject:option(args,'--subject'), body: file ? fs.readFileSync(path.resolve(input.cwd ?? process.cwd(), file), 'utf8') : '' });
@@ -93,6 +94,7 @@ export function judge(input, { targets, env = process.env, home = env.ORGIAST_HO
     const unattended = env.CLAUDE_HEADLESS === '1' || /^(?:auto-progress|auto-session)(?::|$)/.test(String(env.ORGIAST_HEADLESS_JOB || ''));
     const markerResults = targets.map(target => validApprovalMarker(normalize(target.body), { ...(home ? { home } : {}) }));
     if (markerResults.every(result => result.ok)) return { decision: 'pass' };
+    if (targets.length && targets.every(target => hasActiveHandoffApproval(target, { home }))) return { decision: 'pass' };
     if (unattended) return block(HEADLESS_REASON);
     const rows = readEvidence(input);
     const latestHuman = rows.findLast(human);
@@ -123,7 +125,7 @@ export function draftBody(payload) {
   walk(payload);
   return (plain.length ? plain : html).join('\n');
 }
-export async function judgeLive(input, { loadDraft, requireContext = true, consistencyCheck = assertSendConsistency, consistencyDeps = {} } = {}) {
+export async function judgeLive(input, { loadDraft, requireContext = true, consistencyCheck = assertSendConsistency, consistencyDeps = {}, appendLedger } = {}) {
   try {
     const targets = sendTargets(input);
     for (const t of targets) if (t.draftId && (!t.channel || t.channel==='gmail')) {
@@ -144,7 +146,9 @@ export async function judgeLive(input, { loadDraft, requireContext = true, consi
     // before collecting remote history so the hook cannot time out into silence.
     const approval = judge(input, { targets, requireContext });
     if (approval.decision !== 'pass') return approval;
-    for(const t of targets) await consistencyCheck({channel:t.channel || 'gmail',to:t.to,cc:t.cc,subject:t.subject,text:t.body,draftId:t.draftId,account:t.user,threadId:t.threadId},consistencyDeps);
+    for(const t of targets) {
+      await consistencyCheck({channel:t.channel || 'gmail',to:t.to,cc:t.cc,subject:t.subject,text:t.body,draftId:t.draftId,account:t.user,threadId:t.threadId,ackConsistency:t.ackConsistency}, {...consistencyDeps, ...(appendLedger ? {appendLedger} : {})});
+    }
     return approval;
   } catch (error) { return block(error.message); }
 }

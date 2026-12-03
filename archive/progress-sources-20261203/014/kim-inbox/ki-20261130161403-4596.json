@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261130161403-4596",
+  "createdAt": "2026-11-30T16:14:03.093Z",
+  "sessionId": "8a9c1151-25f7-44ac-a1f0-1edfb805877e",
+  "dedupeKey": "lost-prompt:8a9c1151-25f7-44ac-a1f0-1edfb805877e",
+  "count": 1,
+  "lastSeenAt": "2026-11-30T16:14:03.093Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-30T16:14:03.093Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (8a9c1151-25f7-44ac-a1f0-1edfb805877e)\n1件: C:\\Users\\USER\\.claude\\auto-session-repo-fallback-20261201-003010 を担当リポジトリとして、ユーザ",
+  "status": "seen",
+  "shownSessions": [
+    "6e4e24f7-f3a4-45a2-a094-17558051ad7a"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T00:30:42.578Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

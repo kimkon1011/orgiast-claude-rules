@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261120040625-89f8",
+  "createdAt": "2026-11-20T04:06:25.437Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T04:06:25.437Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "起きたこと: SA鍵の無いPC（作業用014など）で Google Doc 公開が失敗する原因（gdoc-publish.mjs が kim@ なりすましを固定）を直す PR #2463 を作りました。Windows でテスト24件合格。\n判断してほしいこと: PR #2463 のマージ可否 https://github.com/kimkon1011/orgiast-claude-rules/pull/2463\n返事の例: 「2463 マージしてよい」／「2463 保留」\n",
+  "status": "answered",
+  "shownSessions": [
+    "e70231a2-f0ad-413c-be18-6380f287a3ae",
+    "56d2f2a6-50b8-4779-b11b-15942925a014",
+    "29943687-aaa6-470d-b258-3051238d75ae",
+    "84ce2369-c68f-4cf4-aeea-b23a2224a7c1",
+    "debc62a8-32fb-421a-994e-d45baf8bc2dc"
+  ],
+  "shownCount": 6,
+  "lastShownAt": "2026-11-20T11:14:52.983Z",
+  "answeredAt": "2026-11-23T18:01:50.238Z",
+  "answer": "PR #2463 は MERGED（2026-11-20T15:38:40Z）のため自動クローズ。判断は不要です。",
+  "answerSession": "kim-inbox-autoclose",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "e852644256a443b963968f05c213633abb6c5bef43e16c856eb57c60674db47b",
+    "count": 1,
+    "lastAt": "2026-11-20T11:16:27.649Z",
+    "sessions": {
+      "debc62a8-32fb-421a-994e-d45baf8bc2dc": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T11:16:27.649Z"
+      }
+    }
+  }
+}

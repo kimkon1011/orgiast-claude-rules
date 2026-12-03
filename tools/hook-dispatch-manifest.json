@@ -208,6 +208,12 @@
         "type": "command",
         "command": "node \"${repo}/tools/knowledge-guard.mjs\" --session-start",
         "timeout": 6
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/rules-master-context.mjs\"",
+        "timeout": 10
       }
     ],
     "UserPromptSubmit": [
@@ -382,6 +388,18 @@
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/grobo-exec-gate.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "type": "command",
+        "command": "node \"${repo}/tools/rules-write-gate.mjs\"",
+        "timeout": 5
+      },
       {
         "matcher": "SendUserFile|mcp__claude_ai_Google_Drive(?:_\\d+)?__create_file|Bash|PowerShell",
         "type": "command",

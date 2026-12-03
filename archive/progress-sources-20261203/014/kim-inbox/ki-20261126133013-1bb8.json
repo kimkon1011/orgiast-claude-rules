@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261126133013-1bb8",
+  "createdAt": "2026-11-26T13:30:13.742Z",
+  "progressAt": "2026-12-02T17:30:01.861Z",
+  "dedupeKey": "auto-progress-periodic:014DELL:USER:71ae8bab-ec5d-4548-9172-93d6b487ce55:自動登録: ﻿あなたは株式会社オージャストの014（C:\\Users\\USER）上の Claude Code です。急いで、検証可能",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T13:30:02.046Z",
+  "repeatCount": 48,
+  "lastAt": "2026-12-02T17:30:01.861Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: orgiast-claude-rules ／ セッションの目的: あなたは株式会社オージャストの014（C:\\Users\\USER）上の Claude Code です… ／ 作業ID: 71ae8bab\n自動進行の進捗: 自動登録: ﻿あなたは株式会社オージャストの014（C:\\Users\\USER）上の Claude Code です。急いで、検証可能（止まっている（再開上限））\nClaude の次の手: このセッションの未完了の約束（この後の自動進行の行）を進め、結果を kim に報告する\n確認結果: 未達\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "2b360d144362638478256c024e281fc8d29b67a06fc4e9e40e94192259a79ea8",
+    "count": 1,
+    "lastAt": "2026-11-27T02:47:42.567Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-27",
+        "at": "2026-11-27T02:47:42.567Z"
+      }
+    }
+  }
+}

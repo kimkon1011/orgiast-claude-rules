@@ -27,6 +27,31 @@ const PROVIDERS = {
 };
 export const OPENROUTER_GEMINI_MODEL = `google/${PROVIDERS.gemini.model}`;
 
+// OpenRouter 経由 Anthropic モデルでプロンプトキャッシュを効かせる。
+// system だけを content blocks 形式に変換し cache_control を付ける。user は動的で毎回ミスするため付けない。
+export function addCacheControlToMessages(msgs) {
+  return msgs.map((msg) => {
+    if (msg.role === 'system' && typeof msg.content === 'string') {
+      return { role: 'system', content: [{ type: 'text', text: msg.content, cache_control: { type: 'ephemeral' } }] };
+    }
+    return msg;
+  });
+}
+
+// プロバイダ差異を吸収してキャッシュ関連トークン数を抽出する。台帳記録・テストで共用。
+export function extractCacheTokens(usage) {
+  const result = {};
+  if (usage.prompt_cache_hit_tokens != null) result.cacheHit = usage.prompt_cache_hit_tokens;
+  if (usage.prompt_cache_miss_tokens != null) result.cacheMiss = usage.prompt_cache_miss_tokens;
+  // Gemini OpenAI 互換 endpoint は prompt_tokens_details.cached_tokens を返す
+  if (usage.prompt_tokens_details?.cached_tokens != null) result.cachedContent = usage.prompt_tokens_details.cached_tokens;
+  // Gemini native 互換 endpoint は cachedContentTokenCount を返す
+  if (usage.cachedContentTokenCount != null) result.cachedContent = usage.cachedContentTokenCount;
+  if (usage.cache_read_input_tokens != null) result.cacheRead = usage.cache_read_input_tokens;
+  if (usage.cache_creation_input_tokens != null) result.cacheCreate = usage.cache_creation_input_tokens;
+  return result;
+}
+
 if (isEntry(import.meta.url)) {
 const args = process.argv.slice(2);
 function opt(name, def) { const i = args.indexOf(name); return (i >= 0 && args[i + 1]) ? args[i + 1] : def; }
@@ -116,7 +141,8 @@ function appendAttempt(info, usage = {}, errorText = '') {
   // 区別できず、直せない全滅として毎日起票される（2026-10-22 実測: kimi の 2337 行が reason 欠落）。
   const reasonField = info.status !== 'ok' && info.reason ? { reason: String(info.reason).slice(0, 400) } : {};
   const errorField = errorText ? { error: errorText } : {};
-  const rec = { t: new Date().toISOString(), category: category || '', caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), provider: info.candidate.provider, model: info.candidate.model, ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
+  const cacheFields = extractCacheTokens(usage);
+  const rec = { t: new Date().toISOString(), category: category || '', caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), provider: info.candidate.provider, model: info.candidate.model, ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
   try { fs.mkdirSync(path.dirname(ledger), { recursive: true }); fs.appendFileSync(ledger, JSON.stringify(rec) + '\n'); } catch {}
 }
 
@@ -132,9 +158,12 @@ try {
     payloadFor(candidate) {
       const P = PROVIDERS[candidate.provider]; const key = loadKey(candidate.provider);
       if (!P || !key) return null;
+      // OpenRouter→Anthropic(claude provider) だけ cache_control を system に差し込む。
+      // 他のプロバイダ（deepseek/groq/glm 等）には付けない（400 エラーの原因になる）。
+      const msgs = candidate.provider === 'claude' ? addCacheControlToMessages(messages) : messages;
       // gemini の思考トークンは max_tokens から差し引かれる。--max 10 のプローブは本文が空・out=0 の ok 行になり、
       // delegation-health が lane_outage_unrepaired(gemini) と判定していた（2026-10-30〜11-01 実測）。
-      const payload = { model: candidate.model || P.model, messages, max_tokens: candidate.provider === 'gemini' ? Math.max(maxTok, GEMINI_MIN_MAX_TOKENS) : maxTok, stream: false };
+      const payload = { model: candidate.model || P.model, messages: msgs, max_tokens: candidate.provider === 'gemini' ? Math.max(maxTok, GEMINI_MIN_MAX_TOKENS) : maxTok, stream: false };
       Object.assign(payload, gatewayParams(payload.model));
       if (P.special === 'kimi') Object.assign(payload, { reasoning_effort: 'none', temperature: 0.6 });
       return { url: P.base, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(P.extraHeaders || {}) }, body: JSON.stringify(payload) } };
@@ -157,7 +186,15 @@ try {
   const text = json.choices?.[0]?.message?.content ?? '';
   const usage = json.usage ?? {};
   console.log(text.trim() || '(出力なし)');
-  console.error(`[${result.candidate.provider}:${result.candidate.model}] in=${usage.prompt_tokens || 0} out=${usage.completion_tokens || 0}tok`);
+  const cacheStats = [];
+  if (usage.prompt_cache_hit_tokens != null) cacheStats.push(`cacheHit=${usage.prompt_cache_hit_tokens}`);
+  if (usage.prompt_cache_miss_tokens != null) cacheStats.push(`cacheMiss=${usage.prompt_cache_miss_tokens}`);
+  if (usage.cache_read_input_tokens != null) cacheStats.push(`cacheRead=${usage.cache_read_input_tokens}`);
+  if (usage.cache_creation_input_tokens != null) cacheStats.push(`cacheCreate=${usage.cache_creation_input_tokens}`);
+  if (usage.cachedContentTokenCount != null) cacheStats.push(`cachedContent=${usage.cachedContentTokenCount}`);
+  if (usage.prompt_tokens_details?.cached_tokens != null) cacheStats.push(`cachedContent=${usage.prompt_tokens_details.cached_tokens}`);
+  const cacheSuffix = cacheStats.length ? ` ${cacheStats.join(' ')}` : '';
+  console.error(`[${result.candidate.provider}:${result.candidate.model}] in=${usage.prompt_tokens || 0} out=${usage.completion_tokens || 0}tok${cacheSuffix}`);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

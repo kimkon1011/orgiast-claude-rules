@@ -152,12 +152,13 @@ function jsonLines(file, warnings) {
 export function inspectRepo(repo) {
   const raw = git(repo, 'status', '--porcelain=v1', '-z', '--untracked-files=all');
   const parts = raw.split('\0');
-  const changes = [];
+  const changes = [], skippedNested = [];
   for (let i = 0; i < parts.length; i++) {
     if (!parts[i]) continue;
     const code = parts[i].slice(0, 2), name = parts[i].slice(3);
     const original = /R|C/.test(code) ? parts[++i] : '';
-    const file = path.join(repo, name);
+    const file = path.join(repo, name.replace(/[\\/]+$/, ''));
+    if (code === '??' && fs.existsSync(file) && fs.lstatSync(file).isDirectory() && fs.existsSync(path.join(file, '.git'))) { skippedNested.push(name); continue; }
     let mtimeMs = null, digest = '削除';
     if (fs.existsSync(file)) {
       const st = fs.lstatSync(file);
@@ -166,7 +167,7 @@ export function inspectRepo(repo) {
     }
     changes.push({ code, name, original, mtimeMs, digest });
   }
-  return { repo, changes, snapshot: hash(JSON.stringify(changes)) };
+  return { repo, changes, skippedNested, snapshot: hash(JSON.stringify(changes)) };
 }
 function taskRows() {
   return listScheduledTasks({ spawnImpl: (exe, args, options) => spawnSync(process.platform === 'win32' ? exe : '/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0/powershell.exe', args, { ...options, windowsHide: true }) });

@@ -22,6 +22,11 @@ test('$excludeDirs は再生成可能なキャッシュとブラウザプロフ�
   assert.equal(new Set(dirs).size, dirs.length, '$excludeDirs に重複がある');
 });
 
+test('$excludeDirs は短命な runner-lock ディレクトリを除外する', () => {
+  const dirs = parseExcludeDirs(source);
+  assert.ok(dirs.includes('*.runner-lock'), '*.runner-lock が $excludeDirs に無い');
+});
+
 test('DryRun の plan ログの excludedDirs= は $excludeDirs の実際の一覧と一致する', () => {
   const dirs = parseExcludeDirs(source);
   const plan = source.match(/plan robocopy=[^\r\n]*/);
@@ -29,6 +34,72 @@ test('DryRun の plan ログの excludedDirs= は $excludeDirs の実際の一�
   const logged = plan[0].match(/excludedDirs=(.*?) (?=[A-Za-z]+=)/);
   assert.ok(logged, 'plan ログに excludedDirs= が無い');
   assert.deepEqual(logged[1].split(','), dirs);
+});
+
+test('robocopy は ERROR 2/3 の少数消失だけを許容し、両ミラーで警告して継続する', () => {
+  const functionMatch = source.match(/function Test-RobocopyOnlyVanished[\s\S]*?\n\}/);
+  assert.ok(functionMatch, 'Test-RobocopyOnlyVanished 関数が見つからない');
+  const body = functionMatch[0];
+  assert.match(body, /Code -notin @\(2, 3\)/, 'ERROR 2/3 だけを許容していない');
+  assert.match(body, /errors\.Count -le 50/, '許容件数の上限 50 が無い');
+  assert.match(body, /errors\.Count -gt 0/, 'ERROR 行が無い場合を許容している');
+
+  const calls = source.match(/Test-RobocopyOnlyVanished -ExitCode/g) ?? [];
+  assert.equal(calls.length, 2, '~/.claude と ~/.codex の両方で判定関数を使っていない');
+  assert.match(source, /robocopy @roboArgs 2>&1 \| Tee-Object -Variable roboOutput/);
+  assert.match(source, /robocopy @codexRoboArgs 2>&1 \| Tee-Object -Variable codexRoboOutput/);
+  assert.match(source, /WARN robocopy-vanished target=~\/\.claude/);
+  assert.match(source, /WARN robocopy-vanished target=~\/\.codex/);
+});
+
+test('robocopy の日時付き ERROR 行からコードを取得し、ERROR 2/3 以外は許容しない', () => {
+  const functionMatch = source.match(/function Test-RobocopyOnlyVanished[\s\S]*?\n\}/);
+  assert.ok(functionMatch, 'Test-RobocopyOnlyVanished 関数が見つからない');
+  const patternMatch = functionMatch[0].match(/-match '([^']+)'/);
+  assert.ok(patternMatch, 'ERROR 行の正規表現が見つからない');
+  const errorPattern = new RegExp(patternMatch[1]);
+  const lines = [
+    '2026/12/03 15:41:20 ERROR 2 (0x00000002) Copying File C:\\Users\\user\\.claude\\routing-overrides.json.31348.0949bbd9f219.tmp',
+    '2026/12/03 14:25:26 ERROR 2 (0x00000002) Accessing Destination Directory C:\\Users\\user\\.claude\\logs\\process-hygiene.log.runner-lock\\',
+  ];
+
+  assert.deepEqual(lines.map((line) => Number(errorPattern.exec(line)?.[1])), [2, 2]);
+
+  const error5 = '2026/12/03 15:41:20 ERROR 5 (0x00000005) Copying File X';
+  const codes = [...lines, error5].map((line) => Number(errorPattern.exec(line)?.[1]));
+  assert.deepEqual(codes, [2, 2, 5]);
+  assert.equal(codes.every((code) => [2, 3].includes(code)), false,
+    'ERROR 5 を消失エラーとして許容している');
+});
+
+test('空き容量は最新 zip 実寸と zip 出力先のドライブに応じて見積もる', () => {
+  assert.match(source, /Get-LatestBackupZip -LocalBackupDir \$localBackupDir/);
+  assert.match(source, /\$zipSharesStagingDrive = \[IO\.Path\]::GetPathRoot\(\$localZip\) -eq \[IO\.Path\]::GetPathRoot\(\$script:stagingDir\)/);
+  assert.match(source, /\$spaceMultiplier = if \(\$zipSharesStagingDrive\) \{ 2\.2 \} else \{ 1\.1 \}/);
+  assert.match(source, /if \(-not \$LatestZip\) \{ return 12 \}/);
+  assert.match(source, /\[Math\]::Max\(6, \[Math\]::Ceiling\(\(\$LatestZip\.Length \/ 1GB\) \* \$Multiplier\) \+ 1\)/);
+  assert.match(source, /plan space-check required=\{0\}GB basis=\{1\}/);
+  assert.match(source, /空き: \{1:N2\} GB、必要: \{2\} GB、根拠: \{3\}/);
+});
+
+test('robocopy 後かつ zip 作成前に最新 zip の 1.1 倍を基準に空きを再検査する', () => {
+  const mirrorComplete = source.indexOf("Write-Event ('mirror-complete");
+  const preZipCheck = source.indexOf('$preZipRequiredGb = Get-RequiredSpaceGb -LatestZip $latestZip -Multiplier 1.1');
+  const createZip = source.indexOf('[IO.Compression.ZipFile]::CreateFromDirectory');
+  assert.ok(mirrorComplete >= 0 && mirrorComplete < preZipCheck && preZipCheck < createZip,
+    'robocopy 完了後・zip 作成前の再検査になっていない');
+  assert.match(source, /\$zipDrive = New-Object System\.IO\.DriveInfo\(\[IO\.Path\]::GetPathRoot\(\$localZip\)\)/);
+  assert.match(source, /zip 出力先ドライブ \{0\}: の空き容量が不足しています/);
+});
+
+test('ERROR 112 は消失ファイル判定より先に空き容量不足として throw する', () => {
+  const claudeDiskFull = source.indexOf('Test-RobocopyDiskFull -Output $roboOutput');
+  const claudeVanished = source.indexOf('Test-RobocopyOnlyVanished -ExitCode $robocopyCode');
+  const codexDiskFull = source.indexOf('Test-RobocopyDiskFull -Output $codexRoboOutput');
+  const codexVanished = source.indexOf('Test-RobocopyOnlyVanished -ExitCode $codexRobocopyCode');
+  assert.ok(claudeDiskFull >= 0 && claudeDiskFull < claudeVanished);
+  assert.ok(codexDiskFull >= 0 && codexDiskFull < codexVanished);
+  assert.match(source, /空き容量不足で robocopy が失敗しました \(ERROR 112\)/);
 });
 
 // ---- rclone 経路の修正 検証テスト（backup-claude-to-drive.ps1） ----
@@ -152,9 +223,25 @@ test('local-fallback: local-fallback=ok のログ行がある', () => {
   assert.ok(source.includes('local-fallback=ok'), 'local-fallback=ok のログ行が見つからない');
 });
 
+test('local-fallback: staging and zip stay under the writable configured backup directory', () => {
+  assert.match(source, /\$candidate = Join-Path \$localBackupDir '\.claude-backup-staging'/);
+  assert.match(source, /\$localZip = if \(\$localFallback\)[\s\S]*?Join-Path \$localBackupDir \('claude-\{0\}-\{1\}\.zip'/);
+});
+
+test('local-fallback: does not duplicate the multi-GB zip before verification', () => {
+  const block = source.match(/# Local fallback: Drive\/rclone[^\n]*\n([\s\S]*?)\n  \} elseif \(\$useRclone\)/)?.[1] ?? '';
+  assert.ok(block, 'local-fallback block not found');
+  assert.doesNotMatch(block, /Copy-Item -LiteralPath \$localZip -Destination \$localZipDest/);
+});
+
+test('local-fallback: success cleanup does not delete the final zip', () => {
+  assert.match(source, /if \(-not \$localFallback\) \{ Remove-Item -LiteralPath \$localZip -Force \}/);
+  assert.doesNotMatch(source, /^  Remove-Item -LiteralPath \$localZip -Force$/m);
+});
+
 test('local-fallback: ローテーション（Remove-Item）を新規追加していない（Drive/rclone パスのみ）', () => {
   // retention 削除は既存の Drive パスと rclone パスのみ — local fallback ブロックに Remove-Item が無いことを確認する
-  const localFallbackBlock = source.match(/if \(\$localFallback\) \{([\s\S]*?)\} elseif \(\$useRclone\)/);
+  const localFallbackBlock = source.match(/# Local fallback: Drive\/rclone[^\n]*\n([\s\S]*?)\} elseif \(\$useRclone\)/);
   assert.ok(localFallbackBlock, 'local-fallback ブロックが見つからない');
   const block = localFallbackBlock[1];
   // ディレクトリ作成 (New-Item) と zip コピー (Copy-Item) は許容するが Remove-Item は禁止

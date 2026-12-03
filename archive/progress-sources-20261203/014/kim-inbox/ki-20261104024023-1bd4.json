@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261104024023-1bd4",
+  "createdAt": "2026-11-04T02:40:23.399Z",
+  "kind": "info",
+  "source": "gate-report",
+  "from": "DELL",
+  "text": "gate pc=DELL name=lane-repair-first-gate verdict=deny remedy=tools/gate-remedies.md:available,node tools/lane-doctor.mjs --probe:available,node tools/lane-repair-log.mjs --lane <名> --tried \"<試した手段>\" --result unfixable:available",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "repeatCount": 2,
+  "lastAt": "2026-11-04T02:40:23.399Z"
+}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readCanonicalFile } from './rules-canon.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
   main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError,
+  probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
   loadLocalStore,
   decideAction,
@@ -28,6 +30,7 @@ import {
   FIELDS,
   isOffSiteTask,
   siteConstraint,
+  assertDueAt,
   CAFE_SOLO_REASON,
   isPreShiftPickupMailException,
 } from './followup-ledger.mjs';
@@ -116,6 +119,59 @@ function addArgs(id, overrides = {}) {
   ];
 }
 
+function withoutDue(args) {
+  const index = args.indexOf('--due');
+  if (index >= 0) args.splice(index, 2);
+  return args;
+}
+
+async function captureConsole(fn) {
+  const stdout = [];
+  const stderr = [];
+  const originalLog = console.log;
+  const originalError = console.error;
+  console.log = (...args) => stdout.push(args.join(' '));
+  console.error = (...args) => stderr.push(args.join(' '));
+  try {
+    const result = await fn();
+    return { result, stdout: stdout.join('\n'), stderr: stderr.join('\n') };
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+  }
+}
+
+test('期限ゲート: 空・不正日付を拒否し、有効期限で再登録でき、upsert は既存期限を保持する', async () => {
+  assert.throws(() => assertDueAt({ dueAt: '' }), /AIが期限を決めて入れ直す/);
+  assert.throws(() => assertDueAt({ dueAt: 'not-a-date' }), /AIが期限を決めて入れ直す/);
+  const dir = tmpDir('due-gate');
+  const mockFile = writeMock(dir, { replies: {}, fail: {}, sent: [] });
+  const config = baseConfig(dir);
+  await withEnv(baseEnv(dir, mockFile), async () => {
+    const empty = await captureConsole(() => main(withoutDue(addArgs('DUE-EMPTY')), { config, storeMode: 'local' }));
+    assert.equal(empty.result, 2);
+    assert.match(`${empty.stdout}\n${empty.stderr}`, /AIが期限を決めて入れ直す/);
+    assert.match(empty.stdout, /"state":"期限なしで差戻し"/);
+    assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 0);
+
+    for (const invalidDue of ['not-a-date', '2026-13-45']) {
+      const invalid = await captureConsole(() => main(addArgs(`DUE-${invalidDue}`, { due: invalidDue }), { config, storeMode: 'local' }));
+      assert.equal(invalid.result, 2);
+      assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 0);
+    }
+
+    const validDue = '2027-01-15T18:00:00+09:00';
+    assert.equal(await main(addArgs('DUE-EMPTY', { due: validDue }), { config, storeMode: 'local' }), 0);
+    assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 1);
+
+    const upsert = withoutDue(addArgs('DUE-EMPTY', { task: '更新後の依頼', extra: ['--upsert'] }));
+    assert.equal(await main(upsert, { config, storeMode: 'local' }), 0);
+    const stored = loadLocalStore(path.join(dir, 'ledger.json')).items.find((row) => row.id === 'DUE-EMPTY');
+    assert.equal(stored.dueAt, validDue);
+    assert.equal(stored.task, '更新後の依頼');
+  });
+});
+
 test('parseArgs / computeDue / decideAction basics', () => {
   const p = parseArgs(['check', '--id', 'X', '--dry-run']);
   assert.equal(p._[0], 'check');
@@ -168,7 +224,7 @@ test('A: overdue no-reply → one nudge with footer; second check no duplicate',
       config, storeMode: 'local', now, spawn: () => ({ status: 0, stdout: '[]' }),
     });
     void r1;
-    const mock1 = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock1 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock1.sent.length, 1);
     assert.match(mock1.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     const store1 = loadLocalStore(path.join(dir, 'ledger.json'));
@@ -183,7 +239,7 @@ test('A: overdue no-reply → one nudge with footer; second check no duplicate',
     await main(['check', '--store', 'local'], {
       config, storeMode: 'local', now, spawn: () => ({ status: 0, stdout: '[]' }),
     });
-    const mock2 = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock2 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock2.sent.length, 1, '二重送信しない');
     const store2 = loadLocalStore(path.join(dir, 'ledger.json'));
     assert.ok(store2.history.some((h) => h.reason === '重複のため送らず'));
@@ -303,7 +359,7 @@ test('D: max nudges exceeded → escalate without send', async () => {
     const store = loadLocalStore(path.join(dir, 'ledger.json'));
     const row = store.items.find((i) => i.id === 'D1');
     assert.equal(row.status, 'エスカレーション');
-    const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 0);
   });
 });
@@ -323,14 +379,14 @@ test('E: external → approval request; OK <ID> from approver sends', async () =
     let store = loadLocalStore(path.join(dir, 'ledger.json'));
     let row = store.items.find((i) => i.id === 'E1');
     assert.equal(row.status, '承認待ち');
-    let mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    let mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.ok(mock.sent.some((s) => s.chatId === 'approval-chan' && /OK E1/.test(s.text)));
     const approvalOnly = mock.sent.filter((s) => s.chatId === 'approval-chan');
     assert.equal(approvalOnly.length, 1);
     assert.equal(mock.sent.filter((s) => s.chatId === 'chat-ext').length, 0);
 
     // Inject OK from approver
-    mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     mock.replies['approval-chan'] = [
       ...(mock.replies['approval-chan'] || []),
       {
@@ -350,7 +406,7 @@ test('E: external → approval request; OK <ID> from approver sends', async () =
     await main(['check', '--store', 'local'], {
       config, storeMode: 'local', now, spawn: () => ({ status: 0, stdout: '[]' }),
     });
-    mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.ok(mock.sent.some((s) => s.chatId === 'chat-ext'), '承認後に本体へ送信');
     store = loadLocalStore(path.join(dir, 'ledger.json'));
     row = store.items.find((i) => i.id === 'E1');
@@ -369,7 +425,7 @@ test('G: ALERT written with timestamp even when 0 checked', async () => {
   const config = baseConfig(dir);
   await withEnv(baseEnv(dir, mockFile), async () => {
     await main(['alert', '--store', 'local'], { config, storeMode: 'local' });
-    const alert = fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8');
+    const alert = readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8');
     assert.match(alert, /時刻: \d{4}-\d{2}-\d{2}T/);
     assert.match(alert, /確認件数: 0/);
     assert.match(alert, /止まった: 0件/);
@@ -408,7 +464,7 @@ test('H: non-owner PC does not send and does not change status', async () => {
       spawn: () => ({ status: 0, stdout: '[]' }),
       hostname: 'other-pc',
     });
-    const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 0, '担当外は送らない');
     const after = loadLocalStore(path.join(dir, 'ledger.json'));
     const row = after.items.find((i) => i.id === 'H1');
@@ -436,7 +492,7 @@ test('I: non-owner stale lastCheckedAt appears in ALERT (watchdog)', async () =>
       spawn: () => ({ status: 0, stdout: '[]' }),
       hostname: 'watcher-pc',
     });
-    const alert = fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8');
+    const alert = readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8');
     assert.match(alert, /担当PC不在: 1件/);
     assert.match(alert, /担当PC test-pc がこの依頼を見ていない/);
     assert.match(alert, /I1/);
@@ -492,7 +548,7 @@ test('K: seed nudgeText is used as nudge body', async () => {
     await main(['check', '--store', 'local'], {
       config, storeMode: 'local', now, spawn: () => ({ status: 0, stdout: '[]' }),
     });
-    const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 1);
     assert.match(mock.sent[0].text, /【専用催促】K1の件です/);
     assert.match(mock.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -541,7 +597,7 @@ test('M: --all-pcs processes non-owner rows', async () => {
       spawn: () => ({ status: 0, stdout: '[]' }),
       hostname: 'other-pc',
     });
-    const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 1);
     const store = loadLocalStore(path.join(dir, 'ledger.json'));
     assert.equal(store.items[0].status, '催促済み');
@@ -629,7 +685,7 @@ test('N: scenario.ps1 equivalent (TEST-A/B/C/C2) with FOLLOWUP_NOW daytime', asy
       config, storeMode: 'local', now, spawn,
     });
 
-    const mock1 = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock1 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock1.sent.length, 1, 'TEST-A: first check sends one nudge');
     assert.match(mock1.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.equal(mock1.sent[0].chatId, 'mock-chat-A');
@@ -646,7 +702,7 @@ test('N: scenario.ps1 equivalent (TEST-A/B/C/C2) with FOLLOWUP_NOW daytime', asy
     const c1 = store1.items.find((i) => i.id === 'TEST-C');
     assert.equal(c1.status, '止まった');
     assert.match(c1.statusReason, /到達不可|unreachable/i);
-    const alert = fs.readFileSync(alertFile, 'utf8');
+    const alert = readCanonicalFile(alertFile, 'utf8');
     assert.match(alert, /TEST-C/);
     assert.match(alert, /止まった/);
 
@@ -655,7 +711,7 @@ test('N: scenario.ps1 equivalent (TEST-A/B/C/C2) with FOLLOWUP_NOW daytime', asy
     await main(['check', '--store', 'local', '--alert-file', alertFile], {
       config, storeMode: 'local', now, spawn,
     });
-    const mock2 = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock2 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock2.sent.length, 1, 'second check must not double-send');
   });
 });
@@ -683,7 +739,7 @@ test('P: cafe-solo off-site is stopped, escalated, alerted, and never nudged', a
   const bodies = [];
   const spawn = (_cmd, args) => {
     const bodyAt = args.indexOf('--body-file');
-    if (bodyAt >= 0) bodies.push(fs.readFileSync(args[bodyAt + 1], 'utf8'));
+    if (bodyAt >= 0) bodies.push(readCanonicalFile(args[bodyAt + 1], 'utf8'));
     return { status: 0, stdout: '[]', stderr: '' };
   };
   const config = baseConfig(dir, { people: { 'ほなみ': { role: 'cafe-solo', location: '大阪・東邦ハイツ211（カフェ店内・一人勤務）' } } });
@@ -694,13 +750,13 @@ test('P: cafe-solo off-site is stopped, escalated, alerted, and never nudged', a
     await main(['check', '--store', 'local'], { config, storeMode: 'local', now, spawn });
     await main(['nudge', '--store', 'local', '--id', 'P1', '--force'], { config, storeMode: 'local', now, spawn });
   });
-  const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+  const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
   const store = loadLocalStore(path.join(dir, 'ledger.json'));
   assert.equal(mock.sent.length, 0);
   assert.ok(store.items.every((r) => r.status === '止まった' && r.statusReason.includes('一人勤務')));
   assert.equal(store.items.find((r) => r.id === 'P2').assigneeRole, 'cafe-solo');
   assert.ok(bodies.some((b) => b.includes('付け替え: 店を離れられる担当')));
-  assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /付け替えが必要/);
+  assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /付け替えが必要/);
 });
 
 test('Q/R: in-store cafe and off-site remote assistant are nudged', async () => {
@@ -714,7 +770,7 @@ test('Q/R: in-store cafe and off-site remote assistant are nudged', async () => 
     await main(addArgs('R1', { task: '最寄りの法務局で登記事項証明書を受け取り、レターパックで発送', due: old, requestedAt: old, extra: ['--assignee-role', 'remote-assistant', '--location', '福岡市（最寄り: 福岡法務局）'] }), { config, storeMode: 'local', now });
     await main(['check', '--store', 'local'], { config, storeMode: 'local', now });
   });
-  const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+  const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
   const store = loadLocalStore(path.join(dir, 'ledger.json'));
   assert.equal(mock.sent.length, 2);
   assert.equal(store.items.find((r) => r.id === 'Q1').status, '催促済み');
@@ -739,7 +795,7 @@ async function outcomeScenario(name, fn, overrides = {}) {
       ...options, extra,
     }));
     const store = () => loadLocalStore(path.join(dir, 'ledger.json'));
-    const mock = () => JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = () => JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     const replies = (chat, text) => {
       const data = mock();
       data.replies[chat] = [{ id: `reply-${chat}`, text, at: '2026-11-28T12:00:00+09:00', isSelf: false }];
@@ -854,13 +910,23 @@ test('T6 (a) グロボが受けた依頼が朝の報告に載る', async () => {
     const spawn = () => { throw new Error('mockでは実行不可'); };
     await run(['report', '--morning', '--kim-inbox'], { spawn });
     await run(['report', '--morning', '--kim-inbox'], { spawn });
-    const report = fs.readFileSync(path.join(dir, 'MORNING.md'), 'utf8');
+    const report = readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8');
     assert.match(report.split('## 止まった・期限超過')[0], /T6.*グロボ.*金さん.*本人認証.*担当AI/);
     assert.equal(mock().spawns.filter((s) => s.args.includes('followup-morning-20261128')).length, 1);
     assert.equal(store().history.filter((h) => h.reason === 'morning-report').length, 1);
     assert.equal(mock().sent.length, 0);
     await run(['report', '--kim-inbox', '--dry-run'], { now: new Date('2026-11-29T07:30:00+09:00'), spawn });
     assert.equal(store().history.filter((h) => h.reason === 'morning-report').length, 1);
+  });
+});
+
+test('先延ばしがある朝報告を金さん受信箱に登録しない', async () => {
+  await outcomeScenario('schedule-deferral', async ({ dir, add, run, store, mock }) => {
+    await add('F1', ['--reason', '帰国後に確認します']);
+    assert.equal(await run(['report', '--morning', '--kim-inbox']), 2);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /F1 \/ 状態理由 \/ 帰国後/);
+    assert.equal((mock().spawns || []).length, 0);
+    assert.equal(store().history.some(h => h.reason === 'morning-report'), false);
   });
 });
 
@@ -871,8 +937,8 @@ test('T7 (b) Claude Code が受けた依頼が同じ台帳に載り停滞が見�
     assert.equal(store().items[0].status, '依頼中');
     await run(['check']);
     await run(['report']);
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /T7/);
-    assert.match(fs.readFileSync(path.join(dir, 'MORNING.md'), 'utf8'), /T7.*Claude Code/);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /T7/);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /T7.*Claude Code/);
   });
 });
 
@@ -886,9 +952,9 @@ test('T8 成果の生存確認: N日 exit 0 かつ実結果0で警告', async ()
     const snapshot = readOutcome(`json:${source}`, { now });
     assert.equal(evaluateOutcomeLiveness(store().items[0], snapshot, now).state, 'warn');
     await run(['check']);
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /## 成果警告\n- T8/);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /## 成果警告\n- T8/);
     await run(['report']);
-    assert.match(fs.readFileSync(path.join(dir, 'MORNING.md'), 'utf8'), /成果警告/);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /成果警告/);
     const later = new Date(Date.parse(requestedAt) + 2.5 * 86_400_000);
     await run(['check'], { now: later });
     assert.equal(store().items[0].status, '止まった');
@@ -945,11 +1011,11 @@ test('T10 担当PC不在を黙ってスキップしない', async () => {
     assert.ok(writes.some((w) => w.range.includes('history') && w.values.some((v) => v[3] === 'watchdog')));
     assert.equal(store().pendingSync, false);
     assert.equal(store().syncError, null);
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /担当PC不在: 1件/);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /担当PC不在: 1件/);
     await run(['check'], ctx);
     assert.equal(history.filter((h) => h[3] === 'watchdog').length, 1);
     await run(['report'], ctx);
-    assert.match(fs.readFileSync(path.join(dir, 'MORNING.md'), 'utf8'), /## 担当PC不在[\s\S]*T10/);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /## 担当PC不在[\s\S]*T10/);
     failHistory = true;
     await run(['check'], { ...ctx, now: new Date('2026-11-29T13:00:00+09:00') });
     assert.equal(store().pendingSync, true);
@@ -1029,8 +1095,8 @@ test('followup-ledger-agenda: 追加列のある台帳から従来の案件別TO
       cwd: path.dirname(__dirname), env: process.env, encoding: 'utf8', windowsHide: true,
     });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(fs.readFileSync(output, 'utf8'), /AGENDA-AI/);
-    const agenda = JSON.parse(fs.readFileSync(path.join(dir, 'agenda.json'), 'utf8'));
+    assert.match(readCanonicalFile(output, 'utf8'), /AGENDA-AI/);
+    const agenda = JSON.parse(readCanonicalFile(path.join(dir, 'agenda.json'), 'utf8'));
     assert.equal(agenda.summary.stalled, 1);
     assert.equal(agenda.stalled[0].requestKind, 'globo');
   });
@@ -1130,8 +1196,8 @@ test('T15 必須列不足の直接追加は止まった＋ALERT', async () => {
     assert.equal(row.status, '止まった');
     assert.equal(row.statusReason, '必須列不足: 完了条件・依頼元');
     await withEnv({ FOLLOWUP_PC: '008' }, () => run(['run'], ctx));
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 完了条件・依頼元/);
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 依頼ID/);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 完了条件・依頼元/);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 依頼ID/);
     assert.equal(mock().sent.length, 0);
   });
 });
@@ -1161,11 +1227,26 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     assert.equal(sheet.history.length, 1);
     // Append committed but its response was lost: retry must retain the sheet row.
     sheet.sheets.append = async (...args) => { await append(...args); throw new Error('fetch failed'); };
-    assert.equal(await run(addArgs('T16-ambiguous', { extra: ['--store', 'sheet'] }), ctx), 3);
+    assert.equal(await run(addArgs('T16-ambiguous', { extra: ['--store', 'sheet', '--task', '別の依頼（応答紛失）'] }), ctx), 3);
     sheet.sheets.append = append;
     assert.equal(await run(['sync'], ctx), 0);
     assert.equal(sheet.rows.filter((v) => v[0] === 'T16-ambiguous').length, 1);
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-ambiguous').length, 1);
+    // History append committed but its response was lost: sync reads A2:G and clears
+    // _pendingSheet instead of appending the same (at,id,status,pc) tuple again.
+    let loseHistoryResponse = true;
+    sheet.sheets.append = async (...args) => {
+      await append(...args);
+      if (loseHistoryResponse && String(args[1]).includes("'history'!")) {
+        loseHistoryResponse = false;
+        throw new Error('fetch failed after history commit');
+      }
+    };
+    assert.equal(await run(addArgs('T16-history-ambiguous', { extra: ['--store', 'sheet', '--task', '別の依頼（履歴応答紛失）'] }), ctx), 3);
+    sheet.sheets.append = append;
+    assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
+    assert.equal(await run(['sync'], ctx), 0);
+    assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
     const missing = await capture(() => run(addArgs('T16-no-id', { extra: ['--store', 'sheet'] }), { ...ctx, config: { ...ctx.config, spreadsheetId: '' } }));
     assert.equal(missing.code, 3);
     assert.match(missing.output, /spreadsheetId 未設定/);
@@ -1173,13 +1254,17 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     const sources = { keyPath: 'missing-key.json', keyExists: false, relay: 'https://relay.invalid/api/gws', relayAvailable: false };
     assert.equal(classifySheetError(new Error('credential missing'), ctx.config, sources).category, '鍵なし');
     assert.equal(classifySheetError(new Error('HTTP 503'), ctx.config, sources).category, '通信失敗');
+    const relayError = Object.assign(new Error('channel gws: HTTP 403'), { status: 403, responseBody: 'GWS request rejected' });
+    assert.equal(classifySheetError(relayError, ctx.config, sources).category, '中継拒否');
+    assert.match(classifySheetError(relayError, ctx.config, sources).message, /memoryserve/);
   });
 });
 
 test('doctor は読取専用・失敗理由を表示、run --dry-run はシートを書かない', async () => {
   await outcomeScenario('doctor', async ({ run, config, mock }) => {
     const sheet = fleetSheet();
-    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets };
+    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets,
+      probeSheetWrites: async () => [{ name: 'append', route: 'POST append', accepted: true, status: 400 }] };
     assert.equal((await capture(() => run(['doctor', '--json'], ctx))).code, 0);
     assert.equal(sheet.writes.length, 0);
     sheet.rows.push(connectorValues('DRY', 'muse'));
@@ -1204,15 +1289,94 @@ test('doctor は読取専用・失敗理由を表示、run --dry-run はシー�
   });
 });
 
+test('書き込み probe は空操作だけを送り relay 許可リスト不足の route を特定する', async () => {
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    requests.push({ url, options });
+    if (url.includes(':append')) throw Object.assign(new Error('channel gws: HTTP 403 GWS request rejected or upstream unavailable'), {
+      status: 403, responseBody: '{"error":"GWS request rejected or upstream unavailable"}',
+    });
+    return new Response('{"error":"empty operation"}', { status: 400, headers: { 'Content-Type': 'application/json' } });
+  };
+  const results = await probeSheetWrites('sheet-id', { fetchImpl, getToken: async () => 'marker' });
+  assert.equal(requests.length, 4);
+  assert.ok(requests.every(({ options }) => !JSON.stringify(JSON.parse(options.body)).includes('userEnteredValue')));
+  assert.deepEqual(JSON.parse(requests.find(({ url }) => url.includes(':append')).options.body).values, []);
+  const append = results.find((result) => result.name === 'append');
+  assert.equal(append.accepted, false);
+  assert.equal(append.category, 'relay allow-list');
+  assert.match(append.error, /POST .*:append/);
+  assert.ok(results.filter((result) => result.name !== 'append').every((result) => result.accepted));
+});
 
-test('followup の6行は配布テンプレートとconvergeブロックに残る', async () => {
+test('doctor は values 中継拒否でも structure 到達なら fallback 可と判定する', async () => {
+  await outcomeScenario('doctor-fallback', async ({ run, config }) => {
+    const sheet = fleetSheet();
+    const writes = [
+      { name: 'structure', accepted: true, status: 400 },
+      { name: 'append', accepted: false, status: 403, category: 'relay allow-list', error: 'blocked' },
+      { name: 'update', accepted: false, status: 403, category: 'relay allow-list', error: 'blocked' },
+    ];
+    const result = await capture(() => run(['doctor', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, sheets: sheet.sheets, probeSheetWrites: async () => writes,
+    }));
+    assert.equal(result.code, 0);
+    const output = JSON.parse(result.output);
+    assert.equal(output.ok, true);
+    assert.match(output.message, /values 経路は中継で遮断・batchUpdate 経路で書込可/);
+  });
+});
+
+
+test('followup の6行は正本に残り、配布ブロックは正本へ案内する', async () => {
   const { build } = await import('./onboarding-sync.mjs');
-  const guidance = fs.readFileSync(new URL('./claude-md-followup.md', import.meta.url), 'utf8');
-  const template = fs.readFileSync(new URL('../CLAUDE.md.template', import.meta.url), 'utf8');
+  const { RULES_NOTICE } = await import('./rules-canon.mjs');
+  const guidance = readCanonicalFile(new URL('./claude-md-followup.md', import.meta.url), 'utf8');
+  const template = readCanonicalFile(new URL('../CLAUDE.md.template', import.meta.url), 'utf8');
   const lines = guidance.trim().split(/\r?\n/);
   assert.equal(lines.length, 6);
   for (const line of lines) {
-    assert.ok(build('', '', 'test').updated.includes(line));
     assert.ok(template.includes(line));
   }
+  assert.ok(build('', '', 'test').updated.includes(RULES_NOTICE.trim()));
+});
+
+test('reviewed migration links an existing open row once, reads it back, and never sends', async () => {
+  await outcomeScenario('source-migration', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(connectorValues('existing-case', 'Claude Code', {
+      'チャネル': 'manual', '状態': '依頼中', '状態理由': '作業中', '返答期限': '2026-12-10T09:00:00+09:00', '次回確認': '2026-12-05T09:00:00+09:00', '更新時刻': '2026-12-03T01:00:00+09:00',
+    }));
+    const input = path.join(path.dirname(config.alertFile), 'migration.json');
+    fs.writeFileSync(input, JSON.stringify([{ ownerPc: '014', nextCheckAt: '2026-12-03T09:00:00+09:00', note: 'archive fixture / session reviewed' }]));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets: sheet.sheets, probeSheetWrites: async () => [{ name: 'structure', accepted: true }] };
+    for (let i = 0; i < 2; i++) assert.equal((await capture(() => run(['migrate', '--file', input, '--merge-into', 'existing-case'], ctx))).code, 0);
+    const row = valuesToRow(sheet.rows[0]);
+    assert.equal(sheet.rows.length, 1); assert.equal(row.ownerPc, '014'); assert.equal(row.status, '依頼中');
+    assert.equal(row.note.split('archive fixture').length, 2); assert.equal(mock().sent.length, 0);
+    assert.equal(sheet.history.length, 1);
+  });
+});
+
+
+test('sync --dry-run はpending行を書かず、別IDの同一依頼はsyncでも拒否する', async () => {
+  await outcomeScenario('sync-dry-dedupe', async ({ run, config, store }) => {
+    const sheet = fleetSheet();
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    const append = sheet.sheets.append;
+    sheet.sheets.append = async () => { throw new Error('offline'); };
+    assert.equal(await run(addArgs('DRY-1', { extra: ['--store', 'sheet'] }), ctx), 3);
+    sheet.sheets.append = append;
+    assert.equal(await run(['sync', '--dry-run'], ctx), 0);
+    assert.equal(sheet.rows.length, 0);
+    assert.equal(sheet.history.length, 0);
+    assert.equal(store().items[0]._pendingSheet, true);
+    assert.equal(await run(['sync'], ctx), 0);
+    sheet.sheets.append = async () => { throw new Error('offline'); };
+    assert.equal(await run(addArgs('DRY-2', { extra: ['--store', 'sheet'] }), ctx), 3);
+    sheet.sheets.append = append;
+    assert.equal(await run(['sync', '--dry-run'], ctx), 2);
+    assert.equal(await run(['sync'], ctx), 2);
+    assert.equal(sheet.rows.length, 1);
+  });
 });

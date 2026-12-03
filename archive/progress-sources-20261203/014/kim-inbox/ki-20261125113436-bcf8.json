@@ -1,0 +1,39 @@
+{
+  "id": "ki-20261125113436-bcf8",
+  "createdAt": "2026-11-25T11:34:36.544Z",
+  "sessionId": "77e96852-515f-4b1b-b6b0-5bbe7f7ff471",
+  "dedupeKey": "77e96852-515f-4b1b-b6b0-5bbe7f7ff471",
+  "count": 1,
+  "lastSeenAt": "2026-11-25T11:34:36.544Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜グロボからの依頼（2026-11-19 15:20 JST）の中身を特定して対応\n理由: 依頼本文が届いていないため、作業を開始できない\n確認事項: kim に依頼本文をこのセッションに貼り付けてもらう",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749",
+    "a47625f3-6ce5-4e97-a6f0-bb80a72b3fe7"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T07:20:32.924Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "3360d1c549a3285a78569378df0bfb4de91eeea666eb2faa0d190eebfd10aafb",
+    "count": 2,
+    "lastAt": "2026-11-27T07:22:01.364Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T04:48:07.860Z"
+      },
+      "a47625f3-6ce5-4e97-a6f0-bb80a72b3fe7": {
+        "day": "2026-11-27",
+        "at": "2026-11-27T07:22:01.364Z"
+      }
+    }
+  }
+}

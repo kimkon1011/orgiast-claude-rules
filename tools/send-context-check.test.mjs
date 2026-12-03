@@ -498,3 +498,13 @@ test('--kim-approved はBeeperの社内チャットIDならLLMがNGでもマー�
   assert.equal(row.llmOk, false);
   assert.equal(row.kimApproved, note);
 });
+
+import { parseKimApprovedAt } from './send-context-check.mjs';
+test('parseKimApprovedAt は承認日時を検証する', () => {
+  const now = Date.parse('2026-12-03T10:00:00+09:00');
+  assert.equal(parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-12-03T09:36:00+09:00'], now), '2026-12-03T00:36:00.000Z');
+  assert.equal(parseKimApprovedAt([], now), '');
+  assert.throws(() => parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-12-04T09:36:00+09:00'], now));
+  assert.throws(() => parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-11-20T09:36:00+09:00'], now));
+  assert.throws(() => parseKimApprovedAt(['--kim-approved-at', '2026-12-03T09:36:00+09:00'], now));
+});

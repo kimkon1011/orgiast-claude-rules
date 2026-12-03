@@ -55,6 +55,11 @@ test('case 12 API: 直接importする使い捨てスクリプトも通信前に�
   await assert.rejects(() => sendMessage('fixture', '本文', {}, options), { code: 'PRE_SEND_REQUIRED' }); assert.equal(calls, 0);
   writePreSendPass({ home, chatID: 'fixture', text: '本文' });
   await sendMessage('fixture', '本文', {}, options); assert.equal(calls, 1);
+  const uncheckedForm = 'https://forms.gle/unverified';
+  writePreSendPass({ home, chatID: 'fixture', text: uncheckedForm });
+  await assert.rejects(() => sendMessage('fixture', uncheckedForm, {}, options), /SHARE-BEFORE-SEND/);
+  assert.equal(calls, 1);
+
 });
 function contextApi() {
   const peer = { id: 'n', fullName: 'なっちゃん' }, self = { id: 'me', isSelf: true };
@@ -160,4 +165,29 @@ test('followup Beeper: blockは送信・マーカー・整合性確認なし、p
   order.length=0;deps.preSendCheck=async()=>{order.push('reply');return{ok:true,findings:[]};};
   assert.equal((await createBeeperAdapter(deps).send({chatId:'target'},'本文')).ok,true);
   assert.deepEqual(order,['reply','consistency','marker','send','cleanup']);
+});
+
+test('未読画像は送り先チャット自身のものだけで止め、別チャットの未読画像では止めない（2026-12-03 金さん判断）', () => {
+  const img = (chatID, id) => ({ id, chatID, chatTitle: chatID, at: '2026-12-03T00:30:00.000Z', senderName: '佐藤', isSender: false, text: '', attachments: [{ type: 'img' }] });
+  const base = { draft: '12/11のネクステージ様の件、よろしくお願いします。', now: Date.parse('2026-12-03T01:00:00.000Z') };
+  assert.equal(checkPreSendReply({ ...base, targetChatID: 'target', messages: [img('other', 'a')] }).ok, true);
+  const own = checkPreSendReply({ ...base, targetChatID: 'target', messages: [img('target', 'b')] });
+  assert.equal(own.ok, false);
+  assert.equal(own.findings[0].code, 'UNREAD_IMAGE');
+});
+
+test('同じAIチャットの別件にある一般語だけでは新規の定期作業移管を止めない', () => {
+  const at = new Date(now - 1000).toISOString();
+  const messages = [
+    msg('見回りの対象を変更しました。次回18:46の見回りから適用されます。', { at }),
+    msg('再設定の完了を確認しました。新しいパスワードを安全な入力カードに保存してください。', { at }),
+    msg('有効化ページを開いています。カード番号を入力したら「完了」とください。', { at }),
+  ];
+  const draft = [
+    '# 金さん指示：グロボの定期作業をふわへ移します',
+    '| 3 | 各PCの見回り結果の確認と3億円計画の進捗 | 毎日 9・15・21時 |',
+    'ゲスト1人に1時間3通までの上限を守ってください。',
+    '設定ができたら、「07は台帳の期限管理に入れた」「12/6 と 12/8 の通知を設定した」と返事してください。',
+  ].join('\n');
+  assert.deepEqual(check(draft, messages), { ok: true, findings: [] });
 });

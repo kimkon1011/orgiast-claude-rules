@@ -18,6 +18,7 @@ import { readEnvValue } from './env-kv.mjs';
 import { recordRun } from './lib/change-gate.mjs';
 import { setupCueDocument } from './lib/meet-cue-doc.mjs';
 import { appendCueUrlToDescription } from './meet-cue-scheduler.mjs';
+import { filterPcsFor, nonEventFallbackPcs, normalizePc, taskCategory } from './lib/account-scope.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USER = 'kim@orgiast.jp';
@@ -100,18 +101,33 @@ export function matchCase(event, cases, meetEvents = []) {
   return scored[0];
 }
 export function resolvePC(remoteName, pcMap, beacons = []) {
-  const entry = Object.entries(pcMap).find(([label, c]) => !label.startsWith('_') &&
-    [label, c.remoteName, c.hostname, ...(c.aliases || [])].includes(remoteName));
+  const number = (label, c) => [c.remoteName, c.sheetName, label, c.hostname].map(normalizePc).find(value => /^\d{3}$/.test(value));
+  const entries = Object.entries(pcMap).filter(([label]) => !label.startsWith('_'));
+  // Old aliases can contain another PC number; numeric routing uses the current identity first.
+  const entry = entries.find(([label, c]) => [label, c.remoteName, c.hostname, ...(c.aliases || [])].includes(remoteName)) ||
+    (/^\d{3}$/.test(remoteName) && entries.find(([label, c]) => number(label, c) === remoteName));
   if (entry) return { label: entry[0], ...entry[1], remoteName };
-  const b = beacons.find(b => [b.label, b.hostname, b.remoteName].includes(remoteName));
+  const b = beacons.find(b => [b.label, b.hostname, b.remoteName].includes(remoteName)) ||
+    (/^\d{3}$/.test(remoteName) && beacons.find(b => number(b.label, b) === remoteName));
   return b ? { ...b, remoteName } : null;
 }
 export function routeCase(event, c, config, pcMap, beacons = []) {
-  const booth = !!c && [event.organizer, ...(event.attendees || [])].some(a => a?.email?.toLowerCase() === config.teamEmail);
-  const rule = booth ? config.booth : config.other;
+  const category = c ? taskCategory({
+    ...(Object.hasOwn(c, 'category') ? { category: c.category } : Object.hasOwn(event, 'category') ? { category: event.category } : {}),
+    title: `${c.name || ''} ${event.summary || ''}`, prompt: event.description || '' }) : 'other';
+  const eventWork = ['event-sales', 'event-production'].includes(category);
+  const booth = eventWork && [event.organizer, ...(event.attendees || [])].some(a => a?.email?.toLowerCase() === config.teamEmail);
+  if (!eventWork) {
+    const candidates = nonEventFallbackPcs();
+    const names = filterPcsFor(category, candidates.length ? candidates : [config.other?.remoteName || '000']);
+    const requested = names.find(name => resolvePC(name, pcMap, beacons)) || names[0] || '000';
+    return { booth, category, pc: resolvePC(requested, pcMap, beacons), requested,
+      note: `${c ? '非イベント案件' : '案件未特定'}のため非イベント用PC ${requested}へ振り分け` };
+  }
+  const rule = booth ? config.booth : (config.event || { remoteName: '作業用008' });
   let pc = resolvePC(rule.remoteName, pcMap, beacons), note = '';
-  if (!pc && rule.fallback) { pc = resolvePC(rule.fallback, pcMap, beacons); note = '014未解決のため008で代行'; }
-  return { booth, pc, note, requested: rule.remoteName };
+  if (!pc && rule.fallback) { pc = resolvePC(rule.fallback, pcMap, beacons); note = `${rule.remoteName}未解決のため${rule.fallback}へ振り分け`; }
+  return { booth, category, pc, note, requested: rule.remoteName };
 }
 export function chooseTransport(evidence = {}, now = Date.now()) {
   const details = { source: evidence.source || '受信側実測情報なし', observedAt: evidence.observedAt || null };
@@ -1476,7 +1492,7 @@ export async function main(argv = process.argv.slice(2)) {
         meetEvents: meetEvents.length },
       gmail: { since: mail.since, scannedAt: mail.scannedAt, updatedThreads: mail.threads, updatedCases: Object.keys(mail.updates).length },
       matchedMeetings: jobs.filter(j => j.kind === 'meeting').length, targets: rows, skipped,
-      receivers: Object.fromEntries(['作業用014', '作業用008'].map(name => { const pc = resolvePC(name, pcMap, fleet.beacons); return [name, { label: pc?.label || '未解決', ...chooseTransport(fleet.receivers[pc?.label]) }]; })),
+      receivers: Object.fromEntries([...new Set(['作業用014', '作業用008', ...nonEventFallbackPcs()])].map(name => { const pc = resolvePC(name, pcMap, fleet.beacons); return [name, { label: pc?.label || '未解決', ...chooseTransport(fleet.receivers[pc?.label]) }]; })),
       beacon: { ok: fleet.ok, count: fleet.beacons.length },
       warnings: [hub.warning, !fleet.ok ? `beacon未確認: ${fleet.reason}` : null].filter(Boolean), errors };
     if (settled[0].status === 'fulfilled') {

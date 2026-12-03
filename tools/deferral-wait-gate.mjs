@@ -1,6 +1,7 @@
 export const GATE_CONTRACT = {"name": "deferral-wait-gate", "remedies": [{"kind": "repo-file", "ref": "tools/gate-remedies.md", "section": "deferral-wait-gate"}]};
 
 import { detect } from './permanent-fix-deferral-scan.mjs';
+import { findScheduleDeferral } from './lib/schedule-deferral.mjs';
 
 // 「完了を待つ」と「その完了後にやる作業」が近接しているときだけ、ターンを閉じる先送りと判定する。
 // 本文全体を見る: 実際の違反は本文の途中に「完了を待っています」があり、その後に
@@ -171,6 +172,9 @@ export function judge(text) {
         reason: '完了を待つのではなく、当ターン内に完了まで進めてください。待機が不要なら、待たずに次の作業へ進めて結果まで報告してください。',
       };
     }
+  }
+  if (findScheduleDeferral(prose)) {
+    return { decision: 'block', code: 'DEFERRAL-WAIT', reason: '今できる作業をその場で進め、必要な承認は準備完了後にその場ではい・いいえで求めてください。' };
   }
   return { decision: 'pass' };
 }

@@ -68,6 +68,7 @@ import { evaluateExternalChannelPromise } from './external-channel-unmonitored-g
 import { buildRecord, extractPromise, ledgerFile as progressLedgerFile, readLedger, writeLedger, applyPromise, latestOpenPromises, rollingSessionFields } from './auto-progress-ledger.mjs';
 import { appendInbox } from './lib/auto-progress-inbox.mjs';
 import { isUnchangedPeriodicReport } from './lib/unchanged-periodic-report.mjs';
+import { evaluateProgressHandoff } from './progress-handoff-check.mjs';
 
 
 const home = () => process.env.ORGIAST_HOME || process.env.USERPROFILE || process.cwd().match(/^(\/mnt\/[a-z]\/Users\/[^/]+)/i)?.[1] || os.homedir();
@@ -104,6 +105,7 @@ export async function evaluateGates(ctx, auditOptions = {}) {
   // This exemption concerns the final status report, not that historical text.
   const reportText = unchangedPeriodicReport ? ctx.assistantText : ctx.turnText;
   const gates = [
+    ['progress-handoff-check', () => evaluateProgressHandoff(ctx, { home: home() })],
     ['response-language-gate', () => judgeTurnLanguage([...currentTurnEntries(ctx.transcriptRaw).filter(e => e.type === 'assistant').flatMap(e => blocks([e], 'text').map(b => b.text || '')), ctx.assistantText], ctx.humanText)],
     ['past-log-search-gate', () => evaluatePastLogSearch({ text: ctx.assistantText, humanText: ctx.humanText, transcriptRaw: ctx.transcriptRaw, playbookNames: listPlaybookNames(home()) })],
     ['handoff-quality-gate', () => evaluateQuality({ ...ctx.input, assistant_text: ctx.assistantText, transcript_raw: ctx.transcriptRaw })],
@@ -308,7 +310,8 @@ async function runOtherGates(input, context, auditOptions = {}) {
   // 適用すると「ルール通りに閉じる」だけで FULL-STEPS／INVESTIGATION／USER-BURDEN が発火して余分な1ターンを強制し、
   // タブが開いている限りプロセスが会話ログを書き戻して退避済みセッションが一覧に復活する
   // （[[feedback-close-session-then-keep-talking-recreates-jsonl]]）。
-  if (reportsCloseSteps(assistantText)) {
+  if (reportsCloseSteps(assistantText) && evaluateProgressHandoff({ assistantText, transcriptRaw: context.raw,
+    humanText: context.humanText, lastUserPrompt: context.lastUserPrompt }, { home: home() }).decision === 'pass') {
     const record = { ...base, verdict: 'pass', reasonCodes: ['close-steps'], auditEvidence: 'close-steps' };
     const failure = protectAutopilot(input, assistantText, context.raw, record);
     if (failure) return failure;

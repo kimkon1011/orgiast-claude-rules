@@ -89,3 +89,10 @@
 - 型: 絶対ルールを抽出対象の見出し外に置き、全PCの CLAUDE.md に届かない → ONBOARDING.md の実ファイルから絶対ルールを抽出し、必須語を検査する回帰テストで防止する。
 - 型: 「Aが決まったらB」の条件つき次の手が台帳に無く、依存の片方クローズで落ちる（2026-11-28 内藤さん件）→ 横展開: followup-ledger の add/check/complete/wait-check、close-session、STATUS の待ち事項／ゲート: tools/conditional-next.test.mjs（10件）＋close-session の wait-check 警告（--ack-dependent）＋complete の closeGuard
 - 型: 終了時に台帳登録が無い → 終了処理（claude -p wrapper / exit ハンドラ）が gb-reports の未完了フォルダを followup-ledger に自動登録しない。横展開: ledger-open-item（check 内蔵 scan / 終了時 open CLI）／ゲート: ledger-gap.test.mjs（回帰テスト）
+
+- 型: 見積サイトの自動通知・グループ配送をノイズ扱いして依頼本文を落とす → estimate-site-senders共通設定／本文分類／180日再走査／4営業時間のkim-inbox（2026-12-02）。
+- 型: 403等の停止に再開時刻だけ決め、通知の入力を作らない → progress-handoff-checkでSTATUS/REPORT・最終通知・実inbox記録を照合（2026-12-02）。
+- 型: 常設許可のある社内連絡を下書きで終了 → progress-handoff-checkで社内未送信を差戻し、明示の送信禁止は優先（2026-12-02）。
+- 型: アカウント使用量のholdをPC委譲全体へ広げ、リセットより後の見回りへずらす → pace-resumeの範囲分離／最早時刻／Stop検査（2026-12-02）。
+- 型: 見積の送料を梱包サイズ・運賃表で計算せずに置いた → shipping-fare-estimate CLI の公式運賃計算・不足時 exit 2・イベント百貨店チェックリストで停止（2026-12-02）。
+- 型: values.append の範囲を開始列固定と誤認し、右側の表へ追記・行挿入で既存の行番号も変動 → 共通 sheets-dwd.append をタブ単位metadata排他＋A列指定書込・全値読み戻しへ統一。横展開: 台帳新規/sync/historyほか共通利用側。ゲート: sheets-dwd.test.mjs の右側表・同時追記・状態更新の行不変・曖昧POST再送禁止（2026-12-03）。

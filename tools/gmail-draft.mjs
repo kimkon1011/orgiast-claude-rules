@@ -27,6 +27,7 @@ export { mintDwdToken, classifyTokenError } from './lib/gmail-auth.mjs';
 import { loadLedger, isInternal, extractAddresses, shouldBlockInternal } from './internal-recipient-gmail-guard.mjs';
 import { bodyHash, checkConsistency, statePath, mimeText, render as renderConsistency } from './mail-consistency-check.mjs';
 import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { assertExternalLinks, checkLiveLinks } from './share-before-send-gate.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { checkChannelReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { fetchHistory as fetchSendHistory } from './send-context-check.mjs';
@@ -279,7 +280,7 @@ async function fetchDraftBody({ user, id, fetchImpl, getToken }) {
   return mimeText((await res.json())?.message?.payload).text;
 }
 
-export function fullDraftText(payload) {
+export function fullDraftText(payload, { includeAlternatives = false } = {}) {
   const plain = [], html = [];
   function walk(part) {
     if (!part || part.filename) return;
@@ -290,11 +291,11 @@ export function fullDraftText(payload) {
     for (const child of part.parts || []) walk(child);
   }
   walk(payload);
-  return (plain.length ? plain : html).join('\n');
+  return (includeAlternatives ? [...plain, ...html] : plain.length ? plain : html).join('\n');
 }
 
 /** Read the existing MIME headers before sending; include hidden Bcc recipients. */
-export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger(), fetchImpl = gwsFetch, getToken, draft: suppliedDraft, allowRepeat, home, acquireDedupe = acquireSendDedupe, env = process.env, skipHandbackGuard = false, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, draftReadAt, temaRecord }) {
+export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger(), fetchImpl = gwsFetch, getToken, draft: suppliedDraft, allowRepeat, home, acquireDedupe = acquireSendDedupe, env = process.env, skipHandbackGuard = false, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, draftReadAt, temaRecord, ackConsistency }) {
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(id)) throw configError();
   const token = await (getToken ?? (args => mintDwdToken({ ...args, fetchImpl })))({ user, scope: GMAIL_COMPOSE_SCOPE });
   const request = async (url, options = {}) => {
@@ -320,8 +321,14 @@ export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger()
   catch (error) { await parkTemaBlocked(draftBody, error, { home, to: values('to'), source: 'gmail-draft-send', ...consistencyDeps }); throw error; }
   const guard = await acquireDedupe({ recipients: values('to'), body: draftBody, allowRepeat, home });
   try {
-    const checkInput = { channel:'gmail', account:user, to:values('to'), cc:values('cc'), subject:values('subject').join(' '), text:draftBody, draftId:id, threadId:draft.message?.threadId, draftReadAt };
+    const checkInput = { channel:'gmail', account:user, to:values('to'), cc:values('cc'), subject:values('subject').join(' '), text:draftBody, draftId:id, threadId:draft.message?.threadId, draftReadAt, ackConsistency };
     const checked = await consistencyCheck(checkInput, { home, fetchImpl, getToken, ...consistencyDeps });
+    const shareText = [...values('subject'), fullDraftText(draft.message.payload, { includeAlternatives: true })].join('\n');
+    if (internal.length !== recipients.length) await assertExternalLinks(shareText);
+    else {
+      const result = await checkLiveLinks(shareText, recipients);
+      if (result.decision !== 'pass') throw Error(`[SHARE-BEFORE-SEND] ${result.reason}`);
+    }
     const sent = await request('https://gmail.googleapis.com/gmail/v1/users/me/drafts/send', {
       method: 'POST', body: JSON.stringify({ id }),
     });
@@ -399,8 +406,8 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       const draft = await draftResponse.json();
       const headers = draft?.message?.payload?.headers;
       const sendHeaders = Object.fromEntries((headers || []).map(h=>[h.name.toLowerCase(),h.value]));
-      // 旧 --ack-consistency より先に必須検査。旧承認では新検査を迂回できない。
-      await (deps.consistencyCheck ?? assertSendConsistency)({channel:'gmail',account:user,to:sendHeaders.to,cc:sendHeaders.cc,subject:sendHeaders.subject,text:mimeText(draft.message?.payload).text,draftId:args.send,threadId:draft.message?.threadId}, {home:deps.home,fetchImpl,getToken,...deps.consistencyDeps});
+      // 必須検査の理由付き例外は他PC状態の取得不能だけ。重複・日付などは停止する。
+      await (deps.consistencyCheck ?? assertSendConsistency)({channel:'gmail',account:user,to:sendHeaders.to,cc:sendHeaders.cc,subject:sendHeaders.subject,text:mimeText(draft.message?.payload).text,draftId:args.send,threadId:draft.message?.threadId,ackConsistency:args['ack-consistency']}, {home:deps.home,fetchImpl,getToken,appendLedger:deps.appendLedger,...deps.consistencyDeps});
       const isForward = Array.isArray(headers) && headers.some(header => String(header.name).toLowerCase() === 'x-orgiast-forward'
         && /^[A-Za-z0-9_-]+$/u.test(header.value));
       const inspect = deps.inspectDraft ?? (async () => {
@@ -490,7 +497,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       }
       assertReplyCheck(await (deps.preSendCheck || checkChannelReply)({ channel: 'gmail', target: contextThreadId, draft: draftText, home: deps.home, fetchImpl, fetchHistory: deps.fetchHistory || fetchSendHistory, getGmailToken: async () => readonlyToken }));
       const result = await sendDraft({ user, id: args.send, ledger: (deps.loadLedger ?? loadLedger)(), fetchImpl, getToken, draft, allowRepeat: args['allow-repeat'], home: deps.home, acquireDedupe: deps.acquireDedupe,
-        consistencyCheck:deps.consistencyCheck, cleanup:deps.cleanup, consistencyDeps:deps.consistencyDeps, temaRecord, env: deps.env, skipHandbackGuard: deps.skipHandbackGuard || externalOnly,
+        consistencyCheck:deps.consistencyCheck, cleanup:deps.cleanup, consistencyDeps:{appendLedger:deps.appendLedger,...deps.consistencyDeps}, ackConsistency:args['ack-consistency'], temaRecord, env: deps.env, skipHandbackGuard: deps.skipHandbackGuard || externalOnly,
       });
       if (!deps.skipContextCheck) recordOutbound({ channel: 'gmail', target: result.threadId, mailbox: user, text: draftText, messageId: result.sentMessageId }, deps.home);
       emit({ ok: true, ...(isForward ? { consistency } : {}), ...result }, `送信しました: ${result.sentMessageId} (${user})${result.cardNotice ? `\n${result.cardNotice}` : ''}`);

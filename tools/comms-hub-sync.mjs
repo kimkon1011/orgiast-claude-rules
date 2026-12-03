@@ -243,6 +243,8 @@ async function beeperFetch(path, token, fetchImpl, signal, base = 'http://localh
     return r.json();
   } catch (e) {
     if (e.status >= 400) throw e;
+    // ソースの制限時間による中断は接続失敗ではない（誤って「停止」と報告しない）。
+    if (signal?.aborted) throw Object.assign(new Error('Beeper scan timed out (source time limit)'), { status: 0, code: 'SCAN_TIMEOUT' });
     throw Object.assign(new Error('Beeper Desktop API unavailable'), { status: 0 });
   }
 }
@@ -368,27 +370,41 @@ export async function collectSource(source, ctx) {
       let pageCursor, pageIdx = 0;
       const collected = [];
 
-      do {
-        const url = `/v1/chats/${chatId}/messages${pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}&direction=before` : ''}`;
-        const p = await beeperFetch(url, token, fetchImpl, ctx.signal, beeperBase);
+      // 制限時間切れ: ここまでに完了したチャットの結果を返し、このチャットから再開する（広い窓の巻き戻し時に毎回失敗し続けない）。
+      // 1チャットも完了していなければ進捗がないので時間切れのまま失敗にする。
+      const timedOutPartial = () => {
+        if (!(i > startIdx || messages.length)) return null;
+        flushExcluded();
+        return { messages, partial: true, error: 'line-chat scan timed out; resumes at next run', cursor: { since: sinceMs, end, chatId: chat.id } };
+      };
+      if (ctx.signal?.aborted) { const r = timedOutPartial(); if (r) return r; }
 
-        for (const msg of (p.items || [])) {
-          if (msg.isDeleted) continue;
-          const ts = msg.timestamp || '';
-          if (!ts) continue;
-          collected.push({ msg, ts });
-        }
+      try {
+        do {
+          const url = `/v1/chats/${chatId}/messages${pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}&direction=before` : ''}`;
+          const p = await beeperFetch(url, token, fetchImpl, ctx.signal, beeperBase);
 
-        pageCursor = p.oldestCursor;
-        pageIdx++;
+          for (const msg of (p.items || [])) {
+            if (msg.isDeleted) continue;
+            const ts = msg.timestamp || '';
+            if (!ts) continue;
+            collected.push({ msg, ts });
+          }
 
-        // Stop if oldest message in this page is older than sinceMs, no more pages, or max 25 pages
-        const oldest = p.items?.length ? p.items[p.items.length - 1] : null;
-        if (!oldest || !oldest.timestamp || Date.parse(oldest.timestamp) < sinceMs || !p.hasMore || pageIdx >= 25) {
-          if (pageIdx >= 25 && p.hasMore) cappedPageCount++;
-          break;
-        }
-      } while (pageCursor);
+          pageCursor = p.oldestCursor;
+          pageIdx++;
+
+          // Stop if oldest message in this page is older than sinceMs, no more pages, or max 25 pages
+          const oldest = p.items?.length ? p.items[p.items.length - 1] : null;
+          if (!oldest || !oldest.timestamp || Date.parse(oldest.timestamp) < sinceMs || !p.hasMore || pageIdx >= 25) {
+            if (pageIdx >= 25 && p.hasMore) cappedPageCount++;
+            break;
+          }
+        } while (pageCursor);
+      } catch (e) {
+        if (e.code === 'SCAN_TIMEOUT') { const r = timedOutPartial(); if (r) return r; }
+        throw e;
+      }
 
       // Sort by timestamp ascending
       collected.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
@@ -406,17 +422,28 @@ export async function collectSource(source, ctx) {
           const hubHash = messageKey(preview);
           const day = jstDayFromTs(ts);
           const storeDir = ctx.storeDir || path.join(home, '.claude', 'comms-hub', 'store');
-          const formatted = await formatMessageAttachments(msg.attachments, {
-            hubHash,
-            day,
-            storeDir,
-            home,
-            dailyUsdLimit: ctx.mediaDailyUsd ?? DEFAULT_MEDIA_OCR_DAILY_USD,
-            downloadAttachment: ctx.downloadAttachment,
-            askImage: ctx.askImage,
-            fetchImpl,
-            forceEnrich: ctx.forceEnrichMedia === true,
-          });
+          let formatted;
+          try {
+            formatted = await formatMessageAttachments(msg.attachments, {
+              hubHash,
+              day,
+              storeDir,
+              home,
+              dailyUsdLimit: ctx.mediaDailyUsd ?? DEFAULT_MEDIA_OCR_DAILY_USD,
+              downloadAttachment: ctx.downloadAttachment,
+              askImage: ctx.askImage,
+              fetchImpl,
+              signal: ctx.signal,
+              forceEnrich: ctx.forceEnrichMedia === true,
+            });
+          } catch (e) {
+            // 添付の取得・OCR 中の時間切れ: 保存済みの添付は次回再取得しない。ここまでの結果を返し、このチャットから再開する。
+            if (ctx.signal?.aborted) {
+              flushExcluded();
+              return { messages, partial: true, error: 'line-chat scan timed out (attachments); resumes at next run', cursor: { since: sinceMs, end, chatId: chat.id } };
+            }
+            throw e;
+          }
           text += (text ? '\n' : '') + formatted.text;
         }
         const obj = {
@@ -890,6 +917,9 @@ async function runLocked(options = {}, deps = {}) {
               for (const key of Object.keys(committed)) committed[key] += counts[key];
             }); return commits;
           } : undefined });
+        // 収集が制限時間で打ち切られた（部分結果）後の保存処理は、時間切れのソース用シグナルではなく全体予算のシグナルで行う。
+        // さもないと、ローカルに無い日別ファイルの Drive 照会（sink.append の find）が即座に「aborted due to timeout」で失敗し、部分結果が保存されない。
+        activeSignal = globalSignal;
         report.sources[source] = await processPage({ source, page, state, cases, config, sink, save, live, now });
         if (committed.fetched) {
           // The final page replays already committed Gmail messages only to save its cursor.

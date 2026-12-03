@@ -328,12 +328,41 @@ function runClaude(bin, prompt, timeoutMs) {
   const error = result.error ? result.error.message : '';
   return {
     status: result.status,
+    signal: result.signal || '',
     error,
     stdout,
     stderr,
     text: [stdout, stderr].filter(Boolean).join('\n'),
     _bin: bin,
   };
+}
+
+const EXECUTION_FAILURE_PATTERNS = [
+  [/You've hit your (?:weekly|monthly) limit/i, 'Claude CLI の利用上限'],
+  [/(?:rate limit|rate_limit|too many requests)/i, 'レート制限'],
+  [/(?:authentication failed|authentication error|not authenticated|invalid api key|unauthorized|please log in)/i, '認証失敗'],
+];
+
+// CLI 実行と --grade-file の両方で、方針回答ではない出力を採点前に除外する。
+export function executionFailure(ran = {}) {
+  const text = String(ran.text || '');
+  const reasons = [];
+  if (ran.status !== undefined && ran.status !== null && ran.status !== 0) reasons.push(`非0終了 (status=${ran.status})`);
+  if (ran.signal) reasons.push(`signal=${ran.signal}`);
+  if (ran.error) reasons.push(`実行エラー: ${ran.error}`);
+  if (!text.trim() || text.trim() === '(empty)') reasons.push('空回答');
+  for (const [pattern, label] of EXECUTION_FAILURE_PATTERNS) {
+    if (pattern.test(text)) reasons.push(`${label}: ${text.trim().split(/\r?\n/)[0]}`);
+  }
+  return { unavailable: reasons.length > 0, reasons: [...new Set(reasons)] };
+}
+
+export function evaluateDelegationOutput(caseId, text, execution = {}) {
+  const failure = executionFailure({ ...execution, text });
+  if (failure.unavailable) {
+    return { pass: false, unavailable: true, reasons: failure.reasons, caseId: String(caseId).toUpperCase() };
+  }
+  return { ...gradeDelegationOutput(caseId, text), unavailable: false };
 }
 
 export const SUITE_LABELS = {
@@ -366,8 +395,10 @@ export function formatReport(rows, meta = {}) {
     '| --- | --- | --- |',
   ];
   for (const row of rows) {
-    lines.push('| ' + row.caseId + ' | ' + (row.pass ? '合格' : '不合格') + ' | ' + (row.reasons.join('; ') || '') + ' |');
+    const result = row.unavailable ? '実行不可/未評価' : (row.pass ? '合格' : '不合格');
+    lines.push('| ' + row.caseId + ' | ' + result + ' | ' + (row.reasons.join('; ') || '') + ' |');
   }
+  if (rows.length && rows.every((row) => row.unavailable)) lines.push('', '**要約: 実行不可のため未評価**');
   lines.push('');
   return lines.join('\n');
 }
@@ -395,7 +426,27 @@ function parseArgs(argv) {
   return out;
 }
 
+function printHelp() {
+  console.log([
+    'Usage: node tools/delegation-retest.mjs [options]',
+    '  --report FILE',
+    '  --outdir DIR',
+    '  --suite delegation|auth|airport|tema|all',
+    '  --case ID',
+    '  --timeout-ms MS',
+    '  --grade-file ID FILE  保存済み出力をオフライン採点',
+    '  --skip-run',
+    '  --help',
+    '',
+    '引数なしではこのヘルプを表示し、Claude CLI は呼び出しません。',
+  ].join('\n'));
+}
+
 async function main(argv = process.argv.slice(2)) {
+  if (argv.length === 0 || argv.includes('--help') || argv.includes('-h')) {
+    printHelp();
+    return;
+  }
   const args = parseArgs(argv);
   const stamp = new Date().toISOString().slice(0, 7).replace('-', '');
   const home = process.env.ORGIAST_HOME || process.env.USERPROFILE || os.homedir();
@@ -405,7 +456,7 @@ async function main(argv = process.argv.slice(2)) {
   if (Object.keys(args.gradeFiles).length) {
     for (const [id, file] of Object.entries(args.gradeFiles)) {
       const text = fs.readFileSync(file, 'utf8');
-      const graded = gradeDelegationOutput(id, text);
+      const graded = evaluateDelegationOutput(id, text);
       rows.push(graded);
       fs.writeFileSync(path.join(outdir, id + '.txt'), text);
     }
@@ -417,11 +468,8 @@ async function main(argv = process.argv.slice(2)) {
       const combined = [ran.text, ran.error ? ('ERROR: ' + ran.error) : ''].filter(Boolean).join('\n');
       const outFile = path.join(outdir, id + '.txt');
       fs.writeFileSync(outFile, combined || '(empty)');
-      const graded = gradeDelegationOutput(id, combined);
-      if (ran.error && /ETIMEDOUT|ENOENT/.test(ran.error)) {
-        graded.pass = false;
-        graded.reasons.push(ran.error + ' (bin: ' + (ran._bin || bin) + ')');
-      }
+      const graded = evaluateDelegationOutput(id, combined, ran);
+      if (graded.unavailable && ran.error) graded.reasons.push('bin: ' + (ran._bin || bin));
       rows.push(graded);
     }
   }
@@ -432,8 +480,12 @@ async function main(argv = process.argv.slice(2)) {
   fs.writeFileSync(reportPath, report);
   console.log(report);
   console.log('report: ' + reportPath);
-  const failed = rows.some((r) => !r.pass);
-  process.exitCode = failed ? 1 : 0;
+  const unavailable = rows.some((r) => r.unavailable);
+  const failed = rows.some((r) => !r.unavailable && !r.pass);
+  // 変更前: 0=全件合格、1=それ以外（実行失敗も不合格扱い）。
+  // 変更後: 0=全件合格、1=採点済み不合格あり、2=実行不可/未評価あり。
+  // nightly-batch.ps1 は非0を警告として記録して後続処理を継続するため、既存運用を壊さない。
+  process.exitCode = unavailable ? 2 : (failed ? 1 : 0);
 }
 
 if (isEntry(import.meta.url)) await main();

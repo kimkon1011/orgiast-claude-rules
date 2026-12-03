@@ -1,10 +1,11 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { extractAbsoluteRules, placeAbsoluteBlock, mirrorAbsoluteRules, build, makeIndex, applyOnboardingDocuments, COMMON_INDEX_MAX_BYTES, CLAUDE_GROWTH_MAX_BYTES, ABSOLUTE_BEGIN, ABSOLUTE_END } from './onboarding-sync.mjs';
 import { ABSOLUTE_RULES_SYSTEM } from './lib/absolute-rules.mjs';
 import { TEMA_RULE_HEADINGS } from './lib/tema-rules.mjs';
 import { CARD_NOTICE } from './lib/approval-cards.mjs';
-const onboarding = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+const onboarding = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
 test('ONBOARDING の絶対ルール節を抜き出す（スピード最重視が先頭、バッファ20%が続く）', () => {
   const rules = extractAbsoluteRules(onboarding);
   assert.match(rules, /^# 🛑 絶対ルール/);
@@ -13,8 +14,8 @@ test('ONBOARDING の絶対ルール節を抜き出す（スピード最重視が
   assert.ok(!rules.includes('人の手間はAIの効率より優先'), '次の節は含めない');
   assert.match(rules, /BEGIN: 一回にまとめる/);
   assert.match(rules, /訪問に限らず、印刷・発送・依頼・判断カードにも同じく適用する/);
-  assert.match(rules, /案件の開始・再開は、必ず担当PCのルールで決める/);
-  assert.match(rules, /担当外のPCでは再開しない/);
+  assert.match(rules, /000は会社の業務に使う/); // stale strict-PC paragraph quarantined
+  assert.doesNotMatch(rules, /担当外のPCでは再開しない/); // conflicting paragraph quarantined in CONFLICTS.md
   assert.match(rules, /手続き代行の即時開始ルール/);
   assert.match(rules, /検証をユーザーに任せること自体が差し戻しにあたる/);
   assert.match(rules, /手順相談の形でも、説明や「代行しましょうか」の確認で終わらせず/);
@@ -40,9 +41,16 @@ assert.match(rules, /再送分も含めて通算2回まで/);
   assert.match(rules, /verification_code/);
   assert.match(rules, /両経路が尽きた後の最終手段/);
   assert.match(rules, /当該タスク内でのみ一時的に使い/);
+  assert.match(rules, /条件保持ルール/);
+  assert.match(rules, /条件を満たさない選択肢は提示しない/);
+  assert.match(rules, /最上位の解釈原則/);
+  assert.match(rules, /長期的利益の最大化に照らして解釈する/);
+  assert.match(rules, /000は会社の業務に使う/);
+  assert.match(rules, /佐藤さんは承認者ではない/);
+  assert.ok(!rules.includes(['すべて佐藤優奈さん', 'に取る'].join('')));
   for (const heading of Object.values(TEMA_RULE_HEADINGS)) assert.ok(rules.includes(heading), `${heading} が絶対ルールの抽出結果に含まれる`);
   assert.ok(rules.includes(CARD_NOTICE), `${CARD_NOTICE} が絶対ルールの抽出結果に含まれる`);
-  const mirrored = fs.readFileSync(new URL('../rules/absolute-rules.md', import.meta.url), 'utf8');
+  const mirrored = readCanonicalFile(new URL('../rules/absolute-rules.md', import.meta.url), 'utf8');
   assert.match(mirrored, /追記6・2026-11-27/);
 });
 test('BEGIN/END 内の見出しでは切れず、外の見出しで切れる', () => {
@@ -79,7 +87,7 @@ test('Codex/Gemini の設定フォルダがある PC だけ AGENTS.md / GEMINI.m
   fs.writeFileSync(path.join(home, '.codex', 'AGENTS.md'), '# local codex rules\n');
   const rules = extractAbsoluteRules(onboarding);
   assert.deepEqual(mirrorAbsoluteRules(home, rules).map(f => path.basename(f)), ['AGENTS.md']);
-  const agents = fs.readFileSync(path.join(home, '.codex', 'AGENTS.md'), 'utf8');
+  const agents = readCanonicalFile(path.join(home, '.codex', 'AGENTS.md'), 'utf8');
   assert.ok(agents.startsWith(ABSOLUTE_BEGIN)); assert.match(agents, /# local codex rules/);
   assert.equal(fs.existsSync(path.join(home, '.gemini')), false);
   assert.deepEqual(mirrorAbsoluteRules(home, rules), []);

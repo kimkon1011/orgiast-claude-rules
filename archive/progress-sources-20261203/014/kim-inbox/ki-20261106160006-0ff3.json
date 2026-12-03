@@ -1,0 +1,39 @@
+{
+  "id": "ki-20261106160006-0ff3",
+  "createdAt": "2026-11-06T16:00:06.522Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:183c002e-f507ae93-19a0caea-d585f2f6-22b83a22-45d5676c-0d178ef7-992fe685",
+  "repeatCount": 1,
+  "lastAt": "2026-11-08T22:00:02.921Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "DELL",
+  "text": "途中経過: L&B 5-C 反映\n最終確認: 2026-11-08T22:00:01.834Z\n判定: 未達\n変化なし\n作業ID: d7ee3295-2532-4522-b8b5-225d64d6ba98",
+  "status": "seen",
+  "shownSessions": [
+    "79a66cba-82c1-419f-ad8e-3e2673fbf97e",
+    "d7ee3295-2532-4522-b8b5-225d64d6ba98",
+    "3ac878ff-5a56-493a-bbe8-db45750fed5e",
+    "1f2ff27b-eb9c-4d58-93c3-7b6a002bf7e5",
+    "5864afb3-2638-4362-b962-bc66eba657c0",
+    "423b657f-c073-4659-b1f4-4515e405d3b6"
+  ],
+  "shownCount": 15,
+  "lastShownAt": "2026-11-15T05:59:00.074Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "646a6e8db9d0efc9e70fe7466edddd13ff763dadb862f96c560540037b3c7314",
+    "count": 1,
+    "lastAt": "2026-11-15T06:02:30.343Z",
+    "sessions": {
+      "423b657f-c073-4659-b1f4-4515e405d3b6": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T06:02:30.343Z"
+      }
+    }
+  }
+}

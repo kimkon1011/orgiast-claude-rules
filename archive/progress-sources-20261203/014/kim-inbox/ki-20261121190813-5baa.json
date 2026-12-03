@@ -1,0 +1,26 @@
+{
+  "id": "ki-20261121190813-5baa",
+  "createdAt": "2026-11-21T19:08:13.205Z",
+  "sessionId": "283e5036-49e9-4a93-8551-c4d5de220eba",
+  "dedupeKey": "lost-prompt:11d4d865-3470-4b1d-9d30-3f8ffb60cfbb",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T19:08:13.205Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-21T19:08:13.205Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (283e5036-49e9-4a93-8551-c4d5de220eba)\n<task-notification>\n<task-id>bjfb5nxds</task-id>\n<tool-use-id>toolu_01FBGnoEm5Cf",
+  "status": "seen",
+  "shownSessions": [
+    "3bc742da-1655-40d9-8dff-d00205395586",
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T07:28:52.342Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

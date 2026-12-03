@@ -1,0 +1,26 @@
+{
+  "id": "ki-20261129192009-954e",
+  "createdAt": "2026-11-29T19:20:09.139Z",
+  "sessionId": "ffa85877-38e7-4863-bf06-817165a59989",
+  "dedupeKey": "lost-prompt:ffa85877-38e7-4863-bf06-817165a59989",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T19:20:09.139Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-29T19:20:09.139Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (ffa85877-38e7-4863-bf06-817165a59989)\n1件: グロボ直接実行の検知タスク `OrgiastGroboDirectExecAudit` を、このPCに登録してください。000 から全PCへの指示です（GB-2",
+  "status": "open",
+  "shownSessions": [
+    "00af11e3-dcd8-44d3-b7f1-8564609ac505",
+    "360ad0f5-6b6e-4711-bbd7-2dc24d402829"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-12-01T05:13:41.842Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

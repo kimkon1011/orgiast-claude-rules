@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -232,7 +233,7 @@ test('秘密値を含む本文は送信を停止する', async () => {
 
 test('新しい絶対ルール行はmakeIndexの出力に全文残る', () => {
   const repo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-  const body = fs.readFileSync(path.join(repo, 'ONBOARDING.md'), 'utf8');
+  const body = readCanonicalFile(path.join(repo, 'ONBOARDING.md'), 'utf8');
   const index = makeIndex(body).split('\n');
   const prefix = '**🔴 社内連絡はDiscord';
   const rule = body.split(/\r?\n/).find((line) => line.startsWith(prefix));

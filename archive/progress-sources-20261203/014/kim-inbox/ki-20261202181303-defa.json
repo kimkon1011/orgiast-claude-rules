@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202181303-defa",
+  "createdAt": "2026-12-02T18:13:03.105Z",
+  "sessionId": "7816bc49-3253-4143-9316-d2e0b14b4340",
+  "dedupeKey": "lost-prompt:7816bc49-3253-4143-9316-d2e0b14b4340",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T18:13:03.105Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T18:13:03.105Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (7816bc49-3253-4143-9316-d2e0b14b4340)\n1件: 検証結果が前回不足しています。C:\\Users\\USER\\.claude\\kim-req-1203-repo で、次のコマンドを省略せずそのまま実行してください",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

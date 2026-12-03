@@ -133,3 +133,17 @@ test('GAS inbox receipt is acknowledged only after durable inbox delivery', asyn
   });
   assert.deepEqual(sequence, ['inbox', 'ack']);
 });
+test('malformed GAS inbox receipt stays pending without failing permission sweep', async () => {
+  const calls = [], rows = [];
+  const result = await sweep({ map: {}, getToken: async opts => opts.impersonate, ensure: async () => ({ changed: false }),
+    api: async (account, url, options = {}) => {
+      calls.push({ url, method: options.method });
+      if (url.includes('alt=media')) return new Response('');
+      return Response.json({ files: account === 'kim@orgiast.jp' ? [{ id: 'broken', owners: [{ emailAddress: account }], properties: { orgiastKimInbox: 'pending' } }] : [] });
+    }, inbox: async (_home, item) => rows.push(item),
+  });
+  assert.equal(result.errors.length, 0);
+  assert.match(result.warnings[0], /broken.*Unexpected end of JSON input/);
+  assert.equal(calls.some(call => call.method === 'PATCH'), false);
+  assert.match(rows.at(-1).text, /失敗 0件 \/ 保留 1件/);
+});

@@ -24,6 +24,7 @@ export function readSentRegistry(home) {
 function jsonFile(file, absent) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT' && absent !== undefined) return absent; throw error; }
 }
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const decode = p => p?.filename ? '' : p?.body?.data ? Buffer.from(p.body.data, 'base64url').toString('utf8') : (p?.parts || []).map(decode).join('\n');
 export function gmailRow(message, extra = {}) {
   const h = Object.fromEntries((message?.payload?.headers || []).map(v => [v.name.toLowerCase(), v.value]));
@@ -151,7 +152,7 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
 }
 export async function collectSendConsistency(input, deps = {}) {
   const home = homeOf(deps), now = input.now ?? new Date().toISOString();
-  const data = { ...input, now, sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])] };
+  const data = { ...input, now, degraded:[...(input.degraded || [])], sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])] };
   const missing = key => data.unverified.push(key);
   let refreshThread=deps.refreshThread;
   if(!addresses(input.to).length) missing('to');
@@ -173,9 +174,22 @@ export async function collectSendConsistency(input, deps = {}) {
     } catch { missing('threadMessages');missing('sentHistory'); }
   }
   try {
-    const csv = decodeTaskOutput(deps.taskCsv ?? (deps.execFile ?? execFileSync)('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:20000}));
+    let taskOutput = deps.taskCsv;
+    if (taskOutput === undefined) {
+      const run = deps.execFile ?? execFileSync;
+      try { taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000}); }
+      catch (error) {
+        // 時間切れは再試行しても同じ（2026-12-03: このPCは schtasks /query /v が150秒超）。再試行せず警告に落とす。
+        if (error?.code === 'ETIMEDOUT' || /ETIMEDOUT|timed out/i.test(String(error?.message))) throw Object.assign(error, { schtasksTimeout: true });
+        taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000});
+      }
+    }
+    const csv = decodeTaskOutput(taskOutput);
     const scheduled=scanScheduled(input,{home,taskCsv:csv,...deps});data.scheduledSends.push(...scheduled.rows);data.unverified.push(...scheduled.failures);
-  } catch { missing('scheduledSends'); }
+  } catch (error) {
+    // 予約送信タスクの一覧が時間切れのときだけ警告。reply-queue・followup台帳・送信済み履歴の重複照合は残る。
+    if (error?.schtasksTimeout) data.degraded.push('scheduledSends'); else missing('scheduledSends');
+  }
   try {
     const store = deps.followupStore ?? jsonFile(path.join(home,'.claude','followup-ledger','ledger.json'),{rows:[]});
     const localRows=store.items || store.rows || [];
@@ -196,8 +210,17 @@ export async function collectSendConsistency(input, deps = {}) {
     }
   } catch { missing('followupLedger'); }
   try {
-    const queue=deps.sendQueue ?? jsonFile(path.join(home,'.claude','reply-queue','queue.json'),{items:{}});
-    for(const row of Object.values(queue.items || {})) if(!['sent','done','rejected','expired'].includes(row.state)) {
+    let queue=deps.sendQueue;
+    if (queue === undefined) {
+      const readQueue = deps.readJsonFile ?? jsonFile;
+      try { queue=readQueue(path.join(home,'.claude','reply-queue','queue.json'),{items:{}}); }
+      catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        await (deps.wait ?? wait)(500);
+        queue=readQueue(path.join(home,'.claude','reply-queue','queue.json'),{items:{}});
+      }
+    }
+    for(const row of Object.values(queue.items || {})) if(!['sent','done','rejected','expired'].includes(row.state) && row.id !== input.draftId) {
       data.scheduledSends.push({to:row.to || row.thread,subject:row.subject,draftId:row.draftId || row.id,text:row.draft?.text,where:`reply-queue:${row.id}`,status:row.state});
     }
   }catch{missing('scheduledSends');}
@@ -236,8 +259,17 @@ export async function collectSendConsistency(input, deps = {}) {
     }
     data.requiredCc.push(...data.threadMessages.flatMap(m=>addresses(m.cc)).filter(a=>!ACCOUNTS.includes(a)));
   } catch { missing('requiredCc'); }
-  data.knownNames=input.knownNames ?? data.threadMessages.filter(m=>m.side!=='self' && addresses(m.sender).some(a=>addresses(input.to).includes(a))).map(m=>String(m.sender).split('<')[0].replace(/"/g,'').trim()).filter(n=>n&&!n.includes('@'));
+  data.knownNames=input.knownNames ?? [...new Set(data.threadMessages
+    .filter(m=>m.side!=='self' && addresses(m.sender).some(a=>addresses(input.to).includes(a)))
+    .flatMap(m=>{
+      const display=String(m.sender).split('<')[0].replace(/"/g,'').trim();
+      const bodyNames=[...String(m.text ?? m.body ?? '').matchAll(/(?:^|[\s、。〒])([一-龠々]{1,4})[ 　]+([一-龠々]{1,4})(?=$|[\s、。様])/gmu)].map(match=>`${match[1]} ${match[2]}`);
+      return [display,...bodyNames];
+    })
+    .filter(n=>n&&!n.includes('@')))];
   const marker=readContextMarker(input.text,home);
+  // send-context-check に宣言された意図的な変更は、過去の自社送信との「矛盾」扱いにしない（2026-12-03 金さん判断）。
+  data.intendedChanges=input.intendedChanges ?? (marker?.channel===input.channel && String(marker.target)===String(input.threadId || input.to) ? marker.intendedChanges : undefined);
   data.draftReadAt=input.draftReadAt ?? (marker?.channel===input.channel && String(marker.target)===String(input.threadId || input.to) ? marker.checkedAt : undefined);
   if(!data.unsupported.includes('draftReadAt') && (!Number.isFinite(Date.parse(data.draftReadAt)) || Date.parse(data.draftReadAt)>new Date(now).getTime())) missing('draftReadAt');
   if (CHANNEL_ITEM_SUPPORT[input.channel]?.otherDrafts === 'unsupported') data.unsupported.push('otherDrafts');
@@ -257,6 +289,15 @@ export async function assertSendConsistency(input, deps = {}) {
   catch { data.unverified = [...(data.unverified || []), 'recentSent']; }
   if (input.now === undefined) data.now = new Date().toISOString();
   const result=checkSendConsistency(data, deps.opts);
+  const blocking = result.findings.filter(f => f.severity !== 'warning');
+  const reason = typeof input.ackConsistency === 'string' ? input.ackConsistency.trim() : '';
+  if (input.channel === 'gmail' && reason && blocking.length && blocking.every(f => f.code === 'UNVERIFIED_otherPcState')) {
+    const record = { t:new Date().toISOString(), draftId:input.draftId, user:input.account, reason, findings:result.findings, source:'send-consistency-check' };
+    const file = path.join(homeOf(deps), '.claude', 'state', 'mail-consistency', 'ack-ledger.jsonl');
+    (deps.appendLedger ?? ((p,s) => { fs.mkdirSync(path.dirname(p), {recursive:true}); fs.appendFileSync(p,s,'utf8'); }))(file, JSON.stringify(record)+'\n');
+    for (const finding of blocking) finding.severity = 'warning';
+    result.ok = true;
+  }
   const warnings = result.findings.filter(f => f.code.startsWith('UNSUPPORTED_'));
   if (warnings.length) {
     const file = path.join(homeOf(deps), '.claude', 'send-consistency', 'unsupported.jsonl');
@@ -272,7 +313,7 @@ export async function assertSendConsistency(input, deps = {}) {
 export async function afterSendCleanup(input, deps = {}) {
   if(!input.sentMessageId) throw Error('送信成功IDが無いため後始末できません');
   const home=homeOf(deps), at=input.sentAt || new Date().toISOString();
-  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent'};
+  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent',...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {})};
   const result={ok:true,registry:true,draft:'対象なし',scheduledSends:[],followupLedger:'sent-registryで再送抑止'};
   try {
     const file=registryPath(home);fs.mkdirSync(path.dirname(file),{recursive:true});fs.appendFileSync(file,JSON.stringify(record)+'\n','utf8');
@@ -307,9 +348,9 @@ export async function afterSendCleanup(input, deps = {}) {
 export async function main(argv=process.argv.slice(2),deps={}) {
   const args={};const out=deps.stdout ?? console.log;
   try {
-    for(let i=0;i<argv.length;i++){const key=argv[i];if(key==='--json'){args.json=true;continue;}if(!['--channel','--to','--cc','--subject','--body-file','--draft-id','--draft-read-at'].includes(key)||!argv[i+1]||argv[i+1].startsWith('--'))throw Error('引数が不正');args[key.slice(2)]=argv[++i];}
+    for(let i=0;i<argv.length;i++){const key=argv[i];if(key==='--json'){args.json=true;continue;}if(!['--channel','--to','--cc','--subject','--body-file','--draft-id','--draft-read-at','--dedupe-key'].includes(key)||!argv[i+1]||argv[i+1].startsWith('--'))throw Error('引数が不正');args[key.slice(2)]=argv[++i];}
     if(!['gmail','discord','line','beeper'].includes(args.channel)||!args.to||!args['body-file'])throw Error('--channel --to --body-file が必要');
-    const input={channel:args.channel,to:args.to,cc:args.cc,subject:args.subject,text:fs.readFileSync(args['body-file'],'utf8'),draftId:args['draft-id'],draftReadAt:args['draft-read-at']};
+    const input={channel:args.channel,to:args.to,cc:args.cc,subject:args.subject,text:fs.readFileSync(args['body-file'],'utf8'),draftId:args['draft-id'],draftReadAt:args['draft-read-at'],dedupeKey:args['dedupe-key']};
     const result=await assertSendConsistency(input,deps);out(args.json?JSON.stringify({ok:true,findings:result.findings}):'送信前の整合性チェック: 合格');return 0;
   }catch(error){out(args.json?JSON.stringify({ok:false,findings:error.findings || [],message:error.message}):error.message);return error.exitCode || 3;}
 }

@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202181309-f3b9",
+  "createdAt": "2026-12-02T18:13:09.504Z",
+  "sessionId": "5b0dd475-9976-432e-a895-0888c9dd4a10",
+  "dedupeKey": "lost-prompt:5b0dd475-9976-432e-a895-0888c9dd4a10",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T18:13:09.504Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T18:13:09.504Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (5b0dd475-9976-432e-a895-0888c9dd4a10)\n1件: C:\\Users\\USER\\gb-offload-tmp\\nightly-1203-03\\codex-task-prompt.txt",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

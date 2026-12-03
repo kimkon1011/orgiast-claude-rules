@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
+import { publishSeatPr } from './pr-land.mjs';
 
 /** 10分以上古い index.lock は残骸扱い（稼働中の git は秒単位で解放する）。 */
 export const STALE_INDEX_LOCK_MS = 10 * 60 * 1000;
@@ -12,6 +13,10 @@ export const STALE_INDEX_LOCK_MS = 10 * 60 * 1000;
 export function directiveId(kind, date = new Date(), randomInt = (max) => crypto.randomInt(max)) {
   const stamp = date.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   return `${kind}-${stamp}-${String(randomInt(10_000)).padStart(4, '0')}`;
+}
+
+export function directiveBranchName(hostname, date) {
+  return `fleet-directives/${hostname.replace(/[^A-Za-z0-9._-]/g, '-')}-${date.toISOString().replace(/\D/g, '').slice(0, 14)}`;
 }
 
 function valueAfter(argv, name) {
@@ -92,12 +97,12 @@ function git(dir, args, spawnSync = defaultSpawnSync) {
 }
 
 export function resolvePushRepo({
-  repo, home = os.homedir(), spawnSync = defaultSpawnSync, cloneUrl,
+  repo, home = os.homedir(), spawnSync = defaultSpawnSync, cloneUrl, forceDedicated = false,
   clearStaleLock = clearStaleIndexLock, now = Date.now, log, hasGitProcess,
 } = {}) {
   const reclaim = (target) => clearStaleLock(target, { spawnSync, now, log, hasGitProcess });
   try {
-    if (git(repo, ['symbolic-ref', '--short', '-q', 'HEAD'], spawnSync) === 'main'
+    if (!forceDedicated && git(repo, ['symbolic-ref', '--short', '-q', 'HEAD'], spawnSync) === 'main'
       && git(repo, ['rev-parse', '--is-inside-work-tree'], spawnSync) === 'true') {
       reclaim(repo);
       return { dir: repo, dedicated: false };
@@ -125,6 +130,7 @@ export function resolvePushRepo({
     try {
       if (fs.existsSync(dir)) {
         reclaim(dir);
+        git(dir, ['checkout', '-B', 'main', 'origin/main'], spawnSync);
         git(dir, ['reset', '--hard', 'origin/main'], spawnSync);
         git(dir, ['clean', '-fd'], spawnSync);
       }
@@ -177,8 +183,12 @@ export function main(argv = process.argv.slice(2), options = {}) {
   if (!push) {
     writeDirective(repo, directive);
   } else {
-    const { dir, dedicated } = resolvePushRepo({
-      repo, home: options.home, cloneUrl: options.cloneUrl, spawnSync,
+    const home = options.home ?? os.homedir();
+    const publishPr = options.publishPr ?? publishSeatPr;
+    const branch = directiveBranchName(options.hostname ?? os.hostname(), createdAt);
+    const title = pruneOnly ? 'fleet: prune directives' : `fleet: add directive ${directive.id}`;
+    const { dir } = resolvePushRepo({
+      repo, home, cloneUrl: options.cloneUrl, spawnSync, forceDedicated: true,
       clearStaleLock: options.clearStaleLock, now: options.now, log: options.log,
       hasGitProcess: options.hasGitProcess,
     });
@@ -187,49 +197,34 @@ export function main(argv = process.argv.slice(2), options = {}) {
       spawnSync, now: options.now || Date.now, log: options.log,
       hasGitProcess: options.hasGitProcess,
     });
-    const run = args => git(dir, args, spawnSync);
-    const commit = () => {
-      writeDirective(dir, pruneOnly ? undefined : directive);
-      run(['add', 'fleet-directives.json']);
-      run(['-c', 'user.name=Fleet Directive', '-c', 'user.email=fleet-directive@localhost',
-        'commit', '--only', '-m', pruneOnly ? 'fleet: prune directives' : `fleet: add directive ${directive.id}`, '--', 'fleet-directives.json']);
-    };
+    const runGit = args => git(dir, args, spawnSync);
     try {
-      commit();
+      runGit(['fetch', 'origin', 'main']);
+      runGit(['checkout', '-B', branch, 'origin/main']);
+      writeDirective(dir, pruneOnly ? undefined : directive);
+      runGit(['add', 'fleet-directives.json']);
+      runGit(['-c', 'user.name=Fleet Directive', '-c', 'user.email=fleet-directive@localhost',
+        'commit', '--only', '-m', title, '--', 'fleet-directives.json']);
+      let published;
       try {
-        run(['push', 'origin', 'HEAD:main']);
+        published = publishPr({ cwd: dir, home, branch, base: 'main', title,
+          body: pruneOnly ? '期限切れ・処理済みの指令を整理します。' : `指令ID: ${directive.id}\n種類: ${kind}\n対象: ${targets}\n理由: ${why}` });
       } catch (error) {
-        if (!error.nonFastForward) throw error;
-        run(['fetch', 'origin', 'main']);
-        if (dedicated) {
-          run(['reset', '--hard', 'origin/main']);
-          commit();
-        } else {
-          // A caller-owned main tree may contain unrelated staged/unstaged work.
-          // Save it before resetting to the remote, then restore its index state.
-          const dirty = run(['status', '--porcelain']);
-          if (dirty) run(['stash', 'push', '--include-untracked', '-m', 'fleet-directive-send retry']);
-          try {
-            run(['reset', '--hard', 'origin/main']);
-            commit();
-          } finally {
-            if (dirty) run(['stash', 'pop', '--index']);
-          }
-        }
-        run(['push', 'origin', 'HEAD:main']);
+        throw new Error(`protected-branch: PR 着地に失敗: ${error.message}`);
       }
+      if (!published) throw new Error('protected-branch: main へ直接 push できないため PR 着地が必要ですが publishSeatPr が null を返しました (kim 操作席ではない)');
+      runGit(['checkout', '-B', 'main', 'origin/main']);
+      runGit(['branch', '-D', branch]);
+      if (pruneOnly) return { pruned: true, branch, pr: published.url };
+      directive.branch = branch;
+      directive.pr = published.url;
     } catch (error) {
-      try {
-        if (dedicated) {
-          run(['reset', '--hard', 'origin/main']);
-          run(['clean', '-fd']);
-        } else {
-          run(['checkout', 'HEAD', '--', 'fleet-directives.json']);
-        }
-      } catch (cleanupError) {
-        error.message += ` (cleanup failed: ${cleanupError.message})`;
+      const cleanupErrors = [];
+      for (const args of [['checkout', '-B', 'main', 'origin/main'], ['reset', '--hard', 'origin/main'], ['clean', '-fd'], ['branch', '-D', branch]]) {
+        try { runGit(args); } catch (cleanupError) { cleanupErrors.push(cleanupError.message); }
       }
-      throw new Error(`fleet-directive-send: push failed: ${error.message}`);
+      if (cleanupErrors.length) error.message += ` (cleanup failed: ${cleanupErrors.join('; ')})`;
+      throw new Error(`fleet-directive-send: push failed: ${error.message}`.replace(/[\r\n]+/g, ' '));
     }
   }
   if (pruneOnly) return { pruned: true };

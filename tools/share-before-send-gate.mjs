@@ -17,16 +17,22 @@ export function fileIds(text) {
 }
 /** Keep each URL: two URLs for the same ID can have different login/Office behavior. */
 export function driveUrls(text) {
-  return [...new Set(String(text).match(/https?:\/\/(?:docs|drive)\.google\.com(?=[/\s]|$)[^\s<>"'\\)\]。」、]+/gi) ?? [])];
+  return [...new Set(String(text).match(/https?:\/\/(?:(?:docs|drive)\.google\.com|forms\.gle)(?=[/\s]|$)[^\s<>"'\\)\]。」、]+/gi) ?? [])];
 }
 
-const EXTERNAL_MIMES = new Set(['application/pdf', ...['document', 'spreadsheet', 'presentation', 'drawing', 'form'].map(type => `application/vnd.google-apps.${type}`)]);
+const EXTERNAL_MIMES = new Set(['application/pdf', 'application/vnd.google-apps.folder', ...['document', 'spreadsheet', 'presentation', 'drawing', 'form'].map(type => `application/vnd.google-apps.${type}`)]);
 const loginUrl = url => /(?:^|\.)accounts\.google\.com$/i.test(url.hostname) || /\/ServiceLogin(?:[/?]|$)/i.test(url.pathname);
 const googleDownloadUrl = url => url.protocol === 'https:' && !url.username && !url.password && !url.port &&
   /(?:^|\.)(?:google\.com|googleusercontent\.com)$/.test(url.hostname);
 
 /** Strict external delivery check. No ledger, individual shares or anonymous fallback prove permissions. */
 export async function checkExternalLinks(text, dependencies = {}) {
+  return checkLiveLinks(text, [], dependencies);
+}
+
+const VIEW_ROLES = new Set(['reader', 'commenter', 'writer', 'fileOrganizer', 'organizer', 'owner']);
+
+export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
   const urls = driveUrls(text);
   if (!urls.length) return { decision: 'pass', checks: [] };
   const { getDriveToken } = await import('./lib/drive-auth.mjs');
@@ -35,10 +41,11 @@ export async function checkExternalLinks(text, dependencies = {}) {
   const fetchImpl = dependencies.fetchImpl ?? globalThis.fetch;
   const apiFetch = dependencies.apiFetch ?? ((url, options) => gwsFetch(url, options, { fetchImpl }));
   const checks = [];
+  const deadline = Date.now() + (dependencies.timeoutMs ?? 8000);
   for (const originalUrl of urls) {
     const check = { url: originalUrl };
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), dependencies.timeoutMs ?? 15000);
+    const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()));
     const signal = controller.signal;
     const json = async (url, token) => {
       const response = await apiFetch(url, { headers: { Authorization: `Bearer ${token}` }, signal });
@@ -46,6 +53,8 @@ export async function checkExternalLinks(text, dependencies = {}) {
       return response.json();
     };
     try {
+      if (Date.now() >= deadline) controller.abort();
+      signal.throwIfAborted();
       let current = new URL(originalUrl);
       const id = extractFileId(originalUrl);
       if (!id || current.protocol !== 'https:') throw Error('Drive/Docs URL が不正です');
@@ -54,7 +63,7 @@ export async function checkExternalLinks(text, dependencies = {}) {
       const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`;
       const meta = await json(`${base}?fields=mimeType,owners(emailAddress)&supportsAllDrives=true`, token);
       check.mimeType = meta.mimeType;
-      if (!EXTERNAL_MIMES.has(meta.mimeType)) throw Error(`Google形式またはPDFが必要です（${meta.mimeType ?? 'MIME不明'}）`);
+      if (!EXTERNAL_MIMES.has(meta.mimeType) && !meta.mimeType?.startsWith('video/')) throw Error(`Google形式・PDF・動画・フォルダのいずれかが必要です（${meta.mimeType ?? 'MIME不明'}）`);
       // A native file can still have a URL requesting an Office download.
       if (/(?:\.|\/export\/)(?:pptx?|xlsx?|docx?)(?:$|[/?#])/i.test(current.pathname) ||
           [...current.searchParams].some(([key, value]) => /^(?:format|exportFormat|mimeType)$/i.test(key) && /^(?:pptx?|xlsx?|docx?)$|officedocument|msword|ms-excel|ms-powerpoint/i.test(value))) throw Error('Office形式の書き出しURLは送れません');
@@ -63,10 +72,20 @@ export async function checkExternalLinks(text, dependencies = {}) {
       const permissions = [];
       let pageToken;
       do {
-        const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, ownerToken);
+        const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, ownerToken);
         permissions.push(...(result.permissions ?? [])); pageToken = result.nextPageToken;
       } while (pageToken);
-      const publicPermissions = permissions.filter(p => p.type === 'anyone');
+      const active = permissions.filter(p => !p.deleted && !p.view &&
+        (!p.expirationTime || Date.parse(p.expirationTime) > Date.now()));
+      // Form ACLs do not prove that the recipient-facing form is published.
+      if (meta.mimeType !== 'application/vnd.google-apps.form' && recipients.length &&
+          recipients.every(email => active.some(p => p.type === 'user' &&
+            p.emailAddress?.toLowerCase() === email && VIEW_ROLES.has(p.role)))) {
+        check.ok = true;
+        checks.push(check);
+        continue;
+      }
+      const publicPermissions = active.filter(p => p.type === 'anyone');
       if (publicPermissions.length !== 1 || publicPermissions[0].role !== 'reader' || publicPermissions[0].allowFileDiscovery !== false) throw Error('anyoneWithLink reader（検索非公開）が必要です');
       for (let hop = 0; ; hop++) {
         if (loginUrl(current)) throw Error('ログイン画面への転送を検出しました');
@@ -170,11 +189,13 @@ async function awaitOrThrow(checkFn, fileIds) {
   return { publicIds: pub, publicSet: new Set(pub), failures };
 }
 
-export async function judge(input, { ledgerPath = shareLedgerPath(), now = Date.now(), checkAnyone, checkExternal = checkExternalLinks } = {}) {
+export async function judge(input, { ledgerPath = shareLedgerPath(), now = Date.now(), checkAnyone, checkExternal = checkExternalLinks, checkLive } = {}) {
   if (!input || typeof input !== 'object') throw new Error('hook 入力が不正です');
   if (!TARGET.test(input.tool_name ?? '')) return { decision: 'pass' };
   const args = input.tool_input ?? {};
-  let text = JSON.stringify(args);
+  const inputText = value => typeof value === 'string' ? value :
+    value && typeof value === 'object' ? Object.values(value).map(inputText).join('\n') : '';
+  let text = checkLive ? inputText(args) : JSON.stringify(args);
   if (SHELL.test(input.tool_name)) {
     text = String(args.command ?? '');
     if (!/\b(?:discord-dm|gmail-draft)\.mjs\b/.test(text)) return { decision: 'pass' };
@@ -189,16 +210,29 @@ export async function judge(input, { ledgerPath = shareLedgerPath(), now = Date.
         if (!file) throw new Error('本文ファイル指定が不正です');
         text += '\n' + fs.readFileSync(path.resolve(input.cwd || process.cwd(), file), 'utf8');
       } catch (error) {
-        if (externalShell) return { decision: 'block', checks: [], reason: '社外本文ファイルを読み取れないため送信を止めました' };
+        if (externalShell || checkLive) return { decision: 'block', checks: [], reason: '本文ファイルを読み取れないため送信を止めました' };
         throw error;
       }
     }
     if (externalShell) return checkExternal(text);
+    if (checkLive) {
+      const recipients = /\bgmail-draft\.mjs\b/.test(text) ?
+        extractAddresses({ to: argv.flatMap((arg, i) => /^--(?:to|cc|bcc)(?:=|$)/.test(arg) ?
+          [arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[i + 1] ?? ''] : []) }) : [];
+      return checkLive(text, recipients);
+    }
   } else if (/Gmail/.test(input.tool_name)) {
     const recipients = extractAddresses(args);
+    if (checkLive) {
+      if (recipients.some(e => !/@orgiast\.jp$/i.test(e))) return checkExternal(text);
+      // Some mail tools infer recipients from a thread. Public access is required
+      // unless the complete recipient list is supplied by a new message.
+      return checkLive(text, /__send_message$/.test(input.tool_name) ? recipients : []);
+    }
     if (recipients.length && recipients.every(e => e === 'kim@orgiast.jp')) return { decision: 'pass' };
     if (recipients.some(e => !/@orgiast\.jp$/i.test(e))) return checkExternal(Object.values(args).filter(x => typeof x === 'string').join('\n'));
   }
+  if (checkLive) return checkLive(text, []);
   const ids = fileIds(text);
   if (!ids.length) return { decision: 'pass' };
   // Evidence files are read only after finding a target link. I/O/parse failures
@@ -314,12 +348,13 @@ export async function main() {
   try {
     const raw = await readStdin();
     if (!raw.trim()) return;
-    const result = await judge(JSON.parse(raw), { checkAnyone: checkAnyoneOnDrive });
+    const result = await judge(JSON.parse(raw), { checkLive: checkLiveLinks });
     if (result.decision === 'block') {
+      // Hook denials use stdout JSON with exit 0. Exit 2 makes the policy runner
+      // read stderr instead, discarding this reason. The standalone CLI keeps 2.
       console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: result.reason } }));
-      if (result.checks) process.exitCode = 2;
     }
-  } catch (error) { console.error(`[SHARE-BEFORE-SEND] 判定をスキップ: ${String(error.message).replace(/[\r\n]+/g, ' ')}`); }
+  } catch { console.error('[SHARE-BEFORE-SEND] フック入力を処理できませんでした'); }
 }
 if (isEntry(import.meta.url)) {
   if (process.argv.length > 2) process.exitCode = await externalBodyFileMain(process.argv.slice(2));

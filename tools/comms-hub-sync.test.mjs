@@ -1428,3 +1428,130 @@ test('parseArgs: --backfill-media requires --since and --chat', () => {
     },
   );
 });
+
+test('line-chat: 広い窓で制限時間に達しても、完了チャットの結果と再開位置を返し、次回は続きから完走する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const now = Date.now();
+  const home = makeTestHome(t);
+  const chatIds = ['!a', '!b', '!c'];
+  const calls = [];
+  const mkFetch = (abortAt) => {
+    const controller = new AbortController();
+    const f = async (url, init = {}) => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/messages')) {
+        const id = decodeURIComponent(u.split('/chats/')[1].split('/messages')[0]);
+        calls.push(id);
+        if (id === abortAt) { controller.abort(); throw new DOMException('aborted', 'AbortError'); }
+        return Response.json({ items: [{ id: `m-${id}`, senderName: 'A', text: `業務 ${id}`, timestamp: new Date(now - 1000).toISOString() }], hasMore: false });
+      }
+      if (u.includes('/v1/chats')) return Response.json({ items: chatIds.map(id => ({ id, accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務' + id, lastActivity: new Date(now).toISOString() })) });
+      return Response.json({});
+    };
+    return { f, signal: controller.signal };
+  };
+  const base = { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases };
+  const r1 = mkFetch('!c');
+  const page1 = await collectSource('line-chat', { ...base, fetchImpl: r1.f, signal: r1.signal });
+  assert.equal(page1.partial, true);
+  assert.match(page1.error, /timed out/);
+  assert.deepEqual(page1.messages.map(m => m.channelId), ['!a', '!b']);
+  assert.equal(page1.cursor.chatId, '!c');
+  assert.equal(page1.cursor.since, 0);
+  calls.length = 0;
+  const r2 = mkFetch('none');
+  const page2 = await collectSource('line-chat', { ...base, cursor: page1.cursor, fetchImpl: r2.f, signal: r2.signal });
+  assert.deepEqual(calls, ['!c']);
+  assert.deepEqual(page2.messages.map(m => m.channelId), ['!c']);
+  assert.equal(page2.partial, undefined);
+  assert.equal(page2.cursor.chatId, undefined);
+});
+
+test('line-chat: 1チャットも完了しないまま時間切れなら、接続失敗ではなく時間切れとして失敗する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const controller = new AbortController();
+  const fetchImpl = async url => {
+    const u = String(url);
+    if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+    if (u.includes('/messages')) { controller.abort(); throw new DOMException('aborted', 'AbortError'); }
+    return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date().toISOString() }] });
+  };
+  await assert.rejects(collectSource('line-chat', { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, fetchImpl, signal: controller.signal }), /timed out/);
+});
+
+test('line-chat: 通常の接続失敗（abort ではない）は従来どおり Beeper 利用不可', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const fetchImpl = async () => { throw new TypeError('fetch failed'); };
+  await assert.rejects(collectSource('line-chat', { config, home, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, fetchImpl, signal: new AbortController().signal }), /Beeper Desktop API unavailable/);
+});
+
+test('line-chat: 添付の取得中に制限時間へ達したら、部分結果と再開位置を返し、保存済みの添付は次回再取得しない', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const storeDir = path.join(home, '.claude', 'comms-hub', 'store');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
+  const now = Date.now();
+  const controller = new AbortController();
+  const downloads = [];
+  let abortOn = 'img2';
+  const ctx = () => ({
+    config, home, storeDir, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, signal: controller.signal,
+    downloadAttachment: async attachment => {
+      downloads.push(attachment.srcURL);
+      if (attachment.srcURL.endsWith(abortOn)) { controller.abort(); throw new Error('Beeper API server down or unreachable'); }
+      return png;
+    },
+    askImage: async () => ({ letter: '', description: '画像', usd: 0 }),
+    fetchImpl: async url => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/v1/chats') && !u.includes('/messages')) return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date(now).toISOString() }] });
+      if (u.includes('/messages')) return Response.json({ items: [
+        { id: 'img1', senderName: 'A', text: '', timestamp: new Date(now - 2000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/img1' }] },
+        { id: 'img2', senderName: 'A', text: '', timestamp: new Date(now - 1000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/img2' }] },
+      ] });
+      return Response.json({});
+    },
+  });
+  const page1 = await collectSource('line-chat', ctx());
+  assert.equal(page1.partial, true);
+  assert.match(page1.error, /timed out/);
+  assert.deepEqual(page1.messages.map(m => m.id), ['img1']);
+  assert.equal(page1.cursor.chatId, '!a');
+  assert.equal(page1.cursor.since, 0);
+});
+
+test('line-chat: 添付1件のダウンロード失敗（個別タイムアウト）で収集全体を止めず、取得待ちの行を残して続行する', async t => {
+  const { collectSource } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const storeDir = path.join(home, '.claude', 'comms-hub', 'store');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
+  const now = Date.now();
+  const ctx = {
+    config, home, storeDir, since: 0, until: 2000000000000, state: {}, beeperToken: 'mock', cases, signal: new AbortController().signal,
+    downloadAttachment: async attachment => {
+      if (attachment.srcURL.endsWith('bad')) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      return png;
+    },
+    askImage: async () => ({ letter: '', description: '画像', usd: 0 }),
+    fetchImpl: async url => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE' }]);
+      if (u.includes('/v1/chats') && !u.includes('/messages')) return Response.json({ items: [{ id: '!a', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date(now).toISOString() }] });
+      if (u.includes('/messages')) return Response.json({ items: [
+        { id: 'bad', senderName: 'A', text: '', timestamp: new Date(now - 2000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/bad' }] },
+        { id: 'ok', senderName: 'A', text: '', timestamp: new Date(now - 1000).toISOString(), attachments: [{ type: 'img', srcURL: 'mxc://x/ok' }] },
+      ] });
+      return Response.json({});
+    },
+  };
+  const page = await collectSource('line-chat', ctx);
+  assert.equal(page.partial, undefined);
+  assert.deepEqual(page.messages.map(m => m.id), ['bad', 'ok']);
+  assert.match(page.messages[0].text, /取得待ち/);
+  assert.ok(!/保存先=/.test(page.messages[0].text));
+  assert.match(page.messages[1].text, /保存先=/);
+});

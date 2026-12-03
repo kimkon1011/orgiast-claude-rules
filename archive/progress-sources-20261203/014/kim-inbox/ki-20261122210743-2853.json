@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261122210743-2853",
+  "createdAt": "2026-11-22T21:07:43.568Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-22T21:07:43.568Z",
+  "kind": "ask",
+  "source": "pr2612-bookkeep",
+  "from": "014DELL",
+  "text": "�N��������: ���Jrepo�� rescue 20261123-031604�i�X�}�zPush ���M���s3��ŌʍČf���~�߂�E3�t�@�C���j�� PR#2612 �ɂ��܂����B��Ɨp014 �� Windows �Ńe�X�g 13/13 ���i�Adiff --check ���Ȃ��A�閧�l�Ȃ��B \r\n \r\n���f���Ăق�������: PR#2612 �� main �Ɏ�荞��ł悢���B https://github.com/kimkon1011/orgiast-claude-rules/pull/2612 \r\n \r\n�Ԏ��̗�: �u�}�[�W���āv�� CI �΂��m�F���� pr-merge.mjs 2612 �Ŏ�荞�݂܂��^�u�s�v�v�� PR ����܂��B\r\n",
+  "status": "dropped",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": "2026-11-22T21:14:26.065Z",
+  "answer": "重複（ki-20261122210930-5d62 に統合）",
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

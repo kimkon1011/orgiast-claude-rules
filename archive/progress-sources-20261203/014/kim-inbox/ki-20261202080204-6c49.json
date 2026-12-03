@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202080204-6c49",
+  "createdAt": "2026-12-02T08:02:04.626Z",
+  "dedupeKey": "estimate:d4e29868ef70ba91b901:1a03cde9ea7f5ce3",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T08:02:04.626Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T08:02:04.626Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／医療法人梅華会。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 42744024\nhttps://imitsu.jp/mypage/supplier/competitions/15154042#2006998\n通知ID: 1a03cde9ea7f5ce3",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

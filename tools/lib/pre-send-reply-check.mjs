@@ -10,7 +10,10 @@ const groups = {
   send: /送[るっり]|送付|郵送/,
 };
 const done = /書いた|書きました|記入済|記入しました|済み|済|投函しておきます|投函しました|出しました|出しておきます|提出しました|完了|入れて(?:い)?ます|入れました|置いて(?:い)?ます|置きました|しまいました|持って行きました|送りました|保管して(?:い)?ます/;
-const stopWords = new Set(['今日','明日','明後日','昨日','変更','訂正','正しく','大丈夫','お願い','確認','連絡','写真','画像','説明','書類','右上','手書き','記入','記入済','提出','提出済','投函','投函済','完了','窓口','ポスト','郵送','送付','法務局','郵便局','上段','下段','保管','番号','乙第','号証']);
+const stopWords = new Set(['今日','明日','明後日','昨日','変更','訂正','正しく','大丈夫','お願い','確認','連絡','写真','画像','説明','書類','右上','手書き','記入','記入済','提出','提出済','投函','投函済','完了','窓口','ポスト','郵送','送付','法務局','郵便局','上段','下段','保管','番号','乙第','号証',
+  // 人名・AI名や運用の一般語は案件対象ではない。同じ相手の別件が多いチャットで、
+  // 「設定」「見回り」「グロボ」だけの一致を対象一致と扱うと、新規依頼を誤停止する。
+  '金さん','グロボ','ふわ','作業','定期','設定','入力','内容','結果','対応','対象','次回','適用','見回','見回り','引き継ぎ','返事']);
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
 function keywords(text) {
   const words = [...norm(text).matchAll(/乙第\d+号証|控え|置き場所|[\p{Script=Han}]{2,}|[\p{Script=Katakana}ー]{2,}|[A-Za-z0-9]{2,}/gu)].map(m => m[0]);
@@ -70,7 +73,10 @@ function sameScope(a, b, kind) {
     return keywords(value);
   };
   const x = objects(a), y = objects(b);
-  return !x.size || !y.size || [...x].some(w => y.has(w));
+  // 両方とも対象名を省略した単純な日時変更は同一対象として扱う。
+  // 片方だけ対象名がある場合は、別件の一般的な日時発言を流用しない。
+  if (!x.size || !y.size) return !x.size && !y.size;
+  return [...x].some(w => y.has(w));
 }
 
 export function normalizeHistory(messages, { chatID, chatTitle } = {}) {
@@ -79,7 +85,7 @@ export function normalizeHistory(messages, { chatID, chatTitle } = {}) {
     isSender: m.isSender ?? m.side === 'self', text: m.text ?? '', attachments: m.attachments ?? [] }));
 }
 
-export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24 }) {
+export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24, targetChatID }) {
   const findings = [], sentences = splitInstructions(draft);
   const end = new Date(now).getTime(), start = end - windowHours * 3600000;
   const others = normalizeHistory(messages).filter(m => !m.isSender && (!m.at || (Date.parse(m.at) >= start && Date.parse(m.at) <= end))).sort((a,b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
@@ -92,7 +98,9 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
   for (const m of others) {
     const content = norm(readable(m));
     // 「ここ」は画像を参照するキャプションであり、場所を読み取った説明ではない。
-    if (m.attachments.some(a => !norm(a.description) && (!norm(m.text) || /ここ.*(?:入れて|置いて)/.test(m.text)))) {
+    // 2026-12-03 金さん判断: 未読画像で止めるのは送り先チャット自身のものだけ。別チャットの未読画像では止めない。
+    const inTarget = !targetChatID || String(m.chatID) === String(targetChatID);
+    if (inTarget && m.attachments.some(a => !norm(a.description) && (!norm(m.text) || /ここ.*(?:入れて|置いて)/.test(m.text)))) {
       add('UNREAD_IMAGE', '', m, `未読の画像あり: ${m.chatTitle} ${m.at} ${m.senderName}。画像を開いて説明を付けてから再チェック`);
     }
     for (const sentence of sentences) {
@@ -172,7 +180,7 @@ export async function collectBeeperContext({ chatID, now = Date.now(), windowHou
 }
 
 export async function checkBeeperReply({ draft, ...options }) {
-  return checkPreSendReply({ draft, now: options.now, messages: await collectBeeperContext(options) });
+  return checkPreSendReply({ draft, now: options.now, targetChatID: options.chatID, messages: await collectBeeperContext(options) });
 }
 export function assertReplyCheck(result) {
   if (!result?.ok) throw Object.assign(new Error(`送信前照合で停止: ${JSON.stringify(result?.findings || [])}`), { code: 'PRE_SEND_REPLY_BLOCKED', exitCode: 4, findings: result?.findings });

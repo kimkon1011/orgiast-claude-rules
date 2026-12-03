@@ -1,0 +1,32 @@
+{
+  "id": "ki-20261115173007-e1b1",
+  "createdAt": "2026-11-15T17:30:07.083Z",
+  "progressAt": "2026-12-02T19:00:02.438Z",
+  "dedupeKey": "auto-progress-periodic:DELL:USER:fc412954-5afc-4a6b-9223-d0404594514e:自動登録: quota-sweep X-0014(動画生成モデル比較)ループの停滞を、期限切れ後に再確認する。",
+  "repeatCount": 129,
+  "lastAt": "2026-12-02T19:00:02.438Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "DELL",
+  "text": "【014DELL（DELL）・seisaku-team@orgiast.jp の Claude Code】プロジェクト: quota-sweep-repo ／ セッションの目的: [headless:quota-sweep] Follow .loop/quota-sweep-cl… ／ 作業ID: fc412954\n自動進行の進捗: 自動登録: quota-sweep X-0014(動画生成モデル比較)ループの停滞を、期限切れ後に再確認する。（止まっている（再開上限））\nClaude の次の手: このセッションの未完了の約束（この後の自動進行の行）を進め、結果を kim に報告する\n確認結果: まだ判定できていません\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "23e9e4dd281dbdf6584d7ebd8edd6fabaafa6d8d67b3c0fc56057619c4ce7084",
+    "count": 1,
+    "lastAt": "2026-11-20T11:27:25.618Z",
+    "sessions": {
+      "ad213437-05c1-4bf0-97f2-37058dd6f734": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T11:27:25.618Z"
+      }
+    }
+  }
+}

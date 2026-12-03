@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261128203031-3aa9",
+  "createdAt": "2026-11-28T20:30:31.196Z",
+  "progressAt": "2026-12-02T19:00:02.438Z",
+  "dedupeKey": "auto-progress-periodic:014DELL:USER:0a39cafd-3955-4423-b952-9d79fea37114:014 OrgiastAutoSession failed 修復の Codex 結果回収",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T20:30:02.427Z",
+  "repeatCount": 31,
+  "lastAt": "2026-12-02T19:00:02.438Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: USER ／ セッションの目的: 014 OrgiastAutoSession failed 修復の Codex 結果回収 ／ 作業ID: 0a39cafd\n自動進行の進捗: 014 OrgiastAutoSession failed 修復の Codex 結果回収（止まっている（再開上限））\nあなたの作業待ち: 014 OrgiastAutoSession failed 修復の Codex 結果回収\n11/29 08:00 以降の毎時起動で倉庫の返信を読み直し、無ければ再確認を送ります。11/30 0:00 以降の毎時起動で、定期タスク失敗の調査を Codex へ渡し直します。\n確認結果: 未達\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "34a8409622938883c584a1f9117f533841aed07584be04b4053842e848fa3467",
+    "count": 1,
+    "lastAt": "2026-11-29T06:47:42.619Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T06:47:42.619Z"
+      }
+    }
+  }
+}

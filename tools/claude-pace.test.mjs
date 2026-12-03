@@ -369,6 +369,20 @@ test('launchPaceTasks dry-run を2回続けても同じタスクが選ばれる'
   }
 });
 
+test('launchPaceTasks は008の非eventを起動せずeventだけ選出する', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-scope-'));
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  const queueFile = path.join(home, '.claude', 'claude-pace-queue.json');
+  fs.writeFileSync(queueFile, JSON.stringify({ tasks: [
+    { id: 'scope-other', host: '008', category: 'other', state: '未着手', title: 'イベント管理アプリ' },
+    { id: 'scope-event', host: '008', category: 'event-production', state: '未着手', title: '制作' },
+  ] }));
+  const result = await launchPaceTasks({ home, host: '008', count: 20, nowMs: Date.now(), dryRun: true });
+  assert.ok(result.launched.some(({ id }) => id === 'scope-event'));
+  assert.ok(!result.launched.some(({ id }) => id === 'scope-other'));
+  assert.equal(JSON.parse(fs.readFileSync(queueFile)).tasks.find(({ id }) => id === 'scope-other').state, '未着手');
+});
+
 test('launchPaceTasks 実行失敗時はタスクが 失敗 になり 実行中 を残さない', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-pace-test-'));
   try {
@@ -541,8 +555,8 @@ test('毎時ランチャーは ahead のとき依頼だけを選ぶ', async (t) 
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'claude-pace-queue.json'), JSON.stringify({
     tasks: [
-      { id: 'employee-test', host: '014', state: '未着手', origin: 'employee' },
-      { id: 'autonomous-test', host: '014', state: '未着手', origin: 'unattended' },
+      { id: 'employee-test', host: '014', category: 'event-production', state: '未着手', origin: 'employee' },
+      { id: 'autonomous-test', host: '014', category: 'event-production', state: '未着手', origin: 'unattended' },
     ],
   }));
   const nowMs = Date.now();
@@ -573,7 +587,7 @@ test('追加起動直前に止まったキュー項目を実行中にしない',
   fs.mkdirSync(dir, { recursive: true });
   const queueFile = path.join(dir, 'claude-pace-queue.json');
   fs.writeFileSync(queueFile, JSON.stringify({
-    tasks: ['first', 'second'].map((id) => ({ id, host: '014', state: '未着手', origin: 'employee' })),
+    tasks: ['first', 'second'].map((id) => ({ id, host: '014', category: 'event-production', state: '未着手', origin: 'employee' })),
   }));
   let attempts = 0;
   const result = await launchPaceTasks({

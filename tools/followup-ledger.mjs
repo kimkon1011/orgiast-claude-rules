@@ -1324,6 +1324,15 @@ async function cmdAdd(flags, ctxBase = {}) {
   const store = loaded.store;
   const now = resolveNow(ctxBase.now);
   const row = rowFromArgs(flags, { now, config });
+  const requiredCheck = normalizeRow(row);
+  if (requiredCheck.missingRequired?.length) {
+    const originalReason = row.statusReason && !row.statusReason.startsWith('必須列不足:')
+      ? `／従来理由: ${row.statusReason}` : '';
+    row.missingRequired = requiredCheck.missingRequired;
+    row.missingRequiredLabel = requiredCheck.missingRequiredLabel;
+    row.status = '止まった';
+    row.statusReason = `${requiredCheck.missingRequiredLabel}${originalReason}`;
+  }
   if (!row.id) throw new Error('--id が必要です');
   assertStatusReason(row.status, row.statusReason);
   const existing = store.items.find((r) => r.id === row.id);

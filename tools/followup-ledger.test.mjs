@@ -1002,6 +1002,18 @@ test('追加列は末尾互換・実物検証は偽完了を拒否・公開URL�
   });
 });
 
+test('必須列不足の既存行は状態を保持し、欠落項目だけを注記する', () => {
+  const row = valuesToRow(connectorValues('READ-MISSING', 'Claude Code', {
+    '依頼元': '',
+    '状態': '依頼中',
+    '状態理由': '先方の返信待ち',
+  }));
+  assert.equal(row.status, '依頼中');
+  assert.equal(row.statusReason, '先方の返信待ち');
+  assert.deepEqual(row.missingRequired, ['requestedBy']);
+  assert.equal(row.missingRequiredLabel, '必須列不足: 依頼元');
+});
+
 test('成果ソース読取: 最終投稿・承認済み件数・読めないPCのパス', () => {
   const dir = tmpDir('read-outcome');
   const now = new Date('2026-11-28T13:00:00+09:00');
@@ -1123,17 +1135,16 @@ for (const [number, name, input] of [[12, 'グロボ', 'Grok Bot'], [13, 'ふわ
 }
 
 test('T15 必須列不足の直接追加は止まった＋ALERT', async () => {
-  await outcomeScenario('t15', async ({ run, config, dir, mock }) => {
-    const sheet = fleetSheet();
-    sheet.rows.push(connectorValues('T15', 'Grok Bot', { '完了条件': '', '依頼元': '' }));
-    sheet.rows.push(connectorValues('', 'ふわ'));
-    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets };
-    const row = valuesToRow(sheet.rows[0]);
+  await outcomeScenario('t15', async ({ run, dir, mock, store }) => {
+    const args = addArgs('T15');
+    const doneWhen = args.indexOf('--done-when');
+    if (doneWhen >= 0) args.splice(doneWhen, 2);
+    await withEnv({ FOLLOWUP_PC: '' }, () => run(args));
+    const row = store().items[0];
     assert.equal(row.status, '止まった');
-    assert.equal(row.statusReason, '必須列不足: 完了条件・依頼元');
-    await withEnv({ FOLLOWUP_PC: '008' }, () => run(['run'], ctx));
-    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 完了条件・依頼元/);
-    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 依頼ID/);
+    assert.equal(row.statusReason, '必須列不足: 完了条件');
+    await run(['run']);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 完了条件/);
     assert.equal(mock().sent.length, 0);
   });
 });

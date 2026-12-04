@@ -191,6 +191,17 @@ function coverageInMain({ git, dir, main, patch, files }) {
     : null;
 }
 
+// branch が触った全パスについて、現在の main と branch の内容が完全一致するかを
+// two-dot 相当の二点比較で確認する。判定不能時は従来の行単位判定へフォールバックする。
+function exactlyCoveredByMain({ git, dir, main, branch, names }) {
+  if (!Array.isArray(names) || names.length === 0) return false;
+  try {
+    return git(dir, ['diff', '--name-only', main, branch, '--', ...names]).trim() === '';
+  } catch {
+    return false;
+  }
+}
+
 export function scanRescueBranches({
   repo,
   main = 'origin/main',
@@ -266,6 +277,10 @@ export function scanRescueBranches({
       continue;
     }
     firstByFingerprint.set(fingerprint, branch);
+    if (exactlyCoveredByMain({ git, dir, main, branch, names })) {
+      results.push({ branch, files, added, deleted, names, fingerprint, status: 'covered-in-main', coveredInMain: { exact: true } });
+      continue;
+    }
     const coveredInMain = coverageInMain({ git, dir, main, patch, files });
     if (coveredInMain) {
       results.push({ branch, files, added, deleted, names, fingerprint, status: 'covered-in-main', coveredInMain });

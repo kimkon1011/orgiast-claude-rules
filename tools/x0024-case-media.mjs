@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 export const BOOTH_URLS = [7317,7320,7564,7384,7390,7456,7396,7354].map(id=>`https://www.orgiast.jp/event/${id}`);
 const TYPES=['Article','ImageObject','VideoObject','BreadcrumbList'];
@@ -50,4 +50,4 @@ export function compareMarkdown(x){const pct=n=>`${(n*100).toFixed(2)}%`;const h
 export const HELP=`Usage:\n  node seo/x0024-case-media.mjs audit <URL...> [--format md|json]\n  node seo/x0024-case-media.mjs audit --booth [--format md|json]\n  node seo/x0024-case-media.mjs audit --html <file> --url <URL> [--format md|json]\n  node seo/x0024-case-media.mjs generate --manifest <json> [--out <dir>] [--allow-example]\n  node seo/x0024-case-media.mjs gsc-compare [--before <csv>] --after <csv> [--filter /event/] [--format md|json]\n  node seo/x0024-case-media.mjs --help`;
 function opt(a,n){const i=a.indexOf(n);return i<0?undefined:a[i+1]}
 export async function main(argv=process.argv.slice(2)){if(!argv.length||argv.includes('--help')){console.log(HELP);return 0}const cmd=argv[0],format=opt(argv,'--format')||'md';if(cmd==='audit'){let result;if(opt(argv,'--html'))result={rows:[auditHtml(await fs.readFile(opt(argv,'--html'),'utf8'),opt(argv,'--url')||'')],exitCode:0};else{const urls=argv.includes('--booth')?BOOTH_URLS:argv.slice(1).filter((x,i,a)=>!x.startsWith('--')&&a[i-1]!=='--format');result=await auditUrls(urls)}console.log(format==='json'?JSON.stringify(result.rows,null,2):auditMarkdown(result.rows));return result.exitCode}if(cmd==='generate'){const m=JSON.parse(await fs.readFile(opt(argv,'--manifest'),'utf8'));const r=await generateManifest(m,{outDir:opt(argv,'--out')||'.',allowExample:argv.includes('--allow-example')});if(r.exitCode)console.error((r.errors||[]).join('\n'));else console.log(r.files.join('\n'));return r.exitCode}if(cmd==='gsc-compare'){const before=opt(argv,'--before')?parseGscCsv(await fs.readFile(opt(argv,'--before'),'utf8')):[];const after=parseGscCsv(await fs.readFile(opt(argv,'--after'),'utf8'));const r=compareGsc(before,after,opt(argv,'--filter')||'');console.log(format==='json'?JSON.stringify(r,null,2):compareMarkdown(r));return 0}console.error(HELP);return 2}
-if(import.meta.url===pathToFileURL(process.argv[1]||'').href)process.exitCode=await main();
+if(isEntry(import.meta.url))process.exitCode=await main();

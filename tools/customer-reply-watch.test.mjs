@@ -123,6 +123,47 @@ test('上限ページでnextPageTokenが残ると打ち切りを未確認表示�
   assert.match(toMarkdown(result), /メール未確認: .*打ち切り/);
 });
 
+test('メール一覧の検索式で自社とgoogle.comを除外する', async () => {
+  let query;
+  await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, {
+    beeper: apiFor([], {}),
+    gmailThreads: gmailWithThreads({}, { listThreads: async options => { query = options.query; return { threads: [] }; } }),
+  });
+  assert.match(query, /-from:orgiast\.jp/);
+  assert.match(query, /-from:google\.com/);
+});
+
+test('打ち切り境目は各スレッドの最新時刻のうち最小になる', async () => {
+  const message = (id, threadId, at) => ({ id, threadId, internalDate: String(new Date(at).getTime()), from: '顧客 <x@example.com>', subject: 'Re: 確認', labels: ['INBOX'] });
+  const result = await runWatch({ now, config, maxThreadPages: 1, mailUsers: ['x@orgiast.jp'] }, {
+    beeper: apiFor([], {}),
+    gmailThreads: gmailWithThreads({
+      a: [message('a-old', 'a', '2026-04-10T00:00:00Z'), message('a-new', 'a', '2026-12-01T00:00:00Z')],
+      b: [message('b-old', 'b', '2026-11-01T00:00:00Z'), message('b-new', 'b', '2026-12-02T00:00:00Z')],
+    }, { listThreads: async () => ({ threads: [{ id: 'a' }, { id: 'b' }], nextPageToken: 'more' }) }),
+  });
+  assert.match(result.mailUnchecked[0], /2026\/12\/01 9:00より前は未確認/);
+  assert.doesNotMatch(result.mailUnchecked[0], /2026\/4\/10/);
+});
+
+test('受信箱をまたぐ同じ相手と件名を新しい1件にまとめる', async () => {
+  const messages = {
+    'seisaku-team@orgiast.jp': { id: 'old', threadId: 'old-thread', internalDate: String(new Date('2026-12-02T00:00:00Z').getTime()), from: '宮本太一 <miyamoto@example.com>', subject: 'サウーナです。', snippet: '古い返答', labels: ['INBOX'] },
+    'kim@orgiast.jp': { id: 'new', threadId: 'new-thread', internalDate: String(new Date(old).getTime()), from: '宮本太一 <miyamoto@example.com>', subject: 'Re: サウーナです。', snippet: '新しい返答', labels: ['INBOX'] },
+  };
+  const result = await runWatch({ now, config, mailUsers: Object.keys(messages) }, {
+    beeper: apiFor([], {}),
+    gmailThreads: user => ({
+      listThreads: async () => ({ threads: [{ id: messages[user].threadId }] }),
+      getThread: async () => ({ messages: [messages[user]] }),
+    }),
+  });
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].summary, '新しい返答');
+  assert.deepEqual(result.items[0].mailboxes, ['seisaku-team@orgiast.jp', 'kim@orgiast.jp']);
+  assert.match(toMarkdown(result, { includeUnknown: true }), /- 受信箱: seisaku-team@orgiast\.jp, kim@orgiast\.jp/);
+});
+
 test('スレッド取得1件失敗を未確認にし、他の結果は残す', async () => {
   const message = { id: 'm', threadId: 'ok', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: 'Re: 確認', snippet: '返答待ち', labels: ['INBOX'] };
   const reader = gmailWithThreads({}, {

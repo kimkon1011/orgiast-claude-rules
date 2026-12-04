@@ -142,7 +142,7 @@ export async function collectGmail({ gmailThreads, users, since, minHours, now, 
     try {
       const days = Math.max(1, Math.ceil((now - since) / 86_400_000));
       const reader = gmailThreads(user);
-      const query = `in:anywhere -in:sent -in:drafts -in:spam -in:trash -category:promotions -category:social -category:forums -category:updates -from:orgiast.jp newer_than:${days}d`;
+      const query = `in:anywhere -in:sent -in:drafts -in:spam -in:trash -category:promotions -category:social -category:forums -category:updates -from:orgiast.jp -from:google.com newer_than:${days}d`;
       const threadIds = [];
       let pageToken;
       for (let page = 0; page < maxThreadPages; page++) {
@@ -152,17 +152,15 @@ export async function collectGmail({ gmailThreads, users, since, minHours, now, 
         if (!pageToken) break;
       }
 
-      let offset = 0, failed = 0, oldest;
+      let offset = 0, failed = 0, oldestLatest;
       async function worker() {
         while (offset < threadIds.length) {
           const threadId = threadIds[offset++];
           try {
             const thread = await reader.getThread({ threadId, withBody: false });
             const messages = arrayOf(thread?.messages ?? thread).sort((a, b) => timeOf(a) - timeOf(b));
-            for (const entry of messages) {
-              const at = timeOf(entry);
-              if (Number.isFinite(at.getTime()) && (!oldest || at < oldest)) oldest = at;
-            }
+            const threadLatest = messages.map(timeOf).filter(at => Number.isFinite(at.getTime())).at(-1);
+            if (threadLatest && (!oldestLatest || threadLatest < oldestLatest)) oldestLatest = threadLatest;
             const isDraft = entry => (entry.labels || []).includes('DRAFT');
             const hasDraft = messages.some(isDraft);
             const message = messages.filter(entry => !isDraft(entry)).at(-1);
@@ -185,17 +183,32 @@ export async function collectGmail({ gmailThreads, users, since, minHours, now, 
             if (excluded({ subject, sender, body }, config)) continue;
             const repliedByUs = messages.some(entry => !isDraft(entry) && ((entry.labels || []).includes('SENT') || /@orgiast\.jp\b/i.test(String(entry.from || ''))));
             const kind = repliedByUs || isReply ? 'customer' : 'unknown';
-            const item = finalize({ id: `crw-mail-${shortId(message.threadId || threadId)}`, source: 'gmail', channel: 'メール', conversationId: String(message.threadId || threadId), title: subject, counterpart: senderNameOnly, lastAt: timeOf(message), summary: body, chase: containsAny(body, CHASE), kind, hasDraft }, now, minHours);
+            const counterpartEmail = sender.match(/<([^<>\s]+@[^<>\s]+)>/)?.[1] || sender.match(/\b[^\s<>]+@[^\s<>]+\b/)?.[0];
+            const item = finalize({ id: `crw-mail-${shortId(message.threadId || threadId)}`, source: 'gmail', channel: 'メール', conversationId: String(message.threadId || threadId), title: subject, counterpart: senderNameOnly, counterpartEmail, lastAt: timeOf(message), summary: body, chase: containsAny(body, CHASE), kind, hasDraft, mailboxes: [user] }, now, minHours);
             if (item) results.push(item);
           } catch { failed++; }
         }
       }
       await Promise.all(Array.from({ length: Math.min(5, Math.max(1, threadIds.length)) }, worker));
-      if (pageToken) failures.push(`${user}: スレッド${threadIds.length}件で打ち切り（${oldest ? `${jst(oldest)}より前` : 'それ以前'}は未確認）`);
+      if (pageToken) failures.push(`${user}: スレッド${threadIds.length}件で打ち切り（${oldestLatest ? `${jst(oldestLatest)}より前` : 'それ以前'}は未確認）`);
       if (failed > 0) failures.push(`${user}: スレッド${failed}件の取得に失敗（未確認）`);
     } catch (error) { failures.push(`${user}: ${error.message}`); }
   }
-  return { results, failures };
+  const deduplicated = new Map();
+  for (const item of results) {
+    const counterpartKey = String(item.counterpartEmail || item.counterpart).trim().toLowerCase();
+    const subjectKey = String(item.title).replace(/^(?:(?:re|fwd|返信)\s*:\s*)+/i, '').replace(/\s+/g, '').toLowerCase();
+    const key = `${counterpartKey}\n${subjectKey}`;
+    const existing = deduplicated.get(key);
+    if (!existing) {
+      deduplicated.set(key, item);
+      continue;
+    }
+    const mailboxes = [...new Set([...existing.mailboxes, ...item.mailboxes])];
+    if (new Date(item.lastAt) > new Date(existing.lastAt)) deduplicated.set(key, { ...item, mailboxes });
+    else existing.mailboxes = mailboxes;
+  }
+  return { results: [...deduplicated.values()], failures };
 }
 
 export async function runWatch(options = {}, deps = {}) {
@@ -217,7 +230,7 @@ export function toMarkdown(result, { includeUnknown = false } = {}) {
   for (const reason of result.mailUnchecked || []) lines.push(`> メール未確認: ${reason}`, '');
   const customers = result.items.filter(item => item.kind === 'customer');
   const unknown = includeUnknown ? result.items.filter(item => item.kind !== 'customer') : [];
-  const render = (items, offset = 0) => items.forEach((item, index) => lines.push(`## ${offset + index + 1}. ${item.title}`, `- 経路: ${item.channel}`, `- 相手: ${item.counterpart}`, `- 最後の相手発言: ${jst(item.lastAt)} — ${item.summary}`, ...(item.hasDraft ? ['- 下書きあり・未送信'] : []), `- 経過時間: ${item.elapsedHours}時間`, `- 催促: ${item.chase ? 'あり' : 'なし'}`, `- 一次返事の期限: ${jst(item.dueAt)}${item.overdue ? '（期限超過）' : ''}`, `- 分類: ${item.kind}`, ''));
+  const render = (items, offset = 0) => items.forEach((item, index) => lines.push(`## ${offset + index + 1}. ${item.title}`, `- 経路: ${item.channel}`, `- 相手: ${item.counterpart}`, ...(item.mailboxes?.length ? [`- 受信箱: ${item.mailboxes.join(', ')}`] : []), `- 最後の相手発言: ${jst(item.lastAt)} — ${item.summary}`, ...(item.hasDraft ? ['- 下書きあり・未送信'] : []), `- 経過時間: ${item.elapsedHours}時間`, `- 催促: ${item.chase ? 'あり' : 'なし'}`, `- 一次返事の期限: ${jst(item.dueAt)}${item.overdue ? '（期限超過）' : ''}`, `- 分類: ${item.kind}`, ''));
   render(customers);
   if (unknown.length) lines.push('# 要確認（社外か不明）', '');
   render(unknown, customers.length);

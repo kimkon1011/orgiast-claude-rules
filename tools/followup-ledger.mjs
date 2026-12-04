@@ -1926,6 +1926,8 @@ async function cmdCheck(flags, ctxBase = {}) {
   const now = resolveNow(ctxBase.now);
   const alerts = [];
   const quietDue = [];
+  const rowErrors = [];
+  const stoppedForTema = [];
   if (loaded.sheetError || store.pendingSync) {
     alerts.push(`シート未同期（${store.syncError || loaded.sheetError || '理由不明'}）`);
   }
@@ -2006,7 +2008,30 @@ async function cmdCheck(flags, ctxBase = {}) {
     if (isQuietHours(now, config.quietHours) && dueMs <= now.getTime()) {
       quietDue.push(row);
     }
-    await processRow(row, ctx);
+    const previousUpdatedAt = row.updatedAt;
+    try {
+      await processRow(row, ctx);
+    } catch (error) {
+      const code = String(error?.code || '');
+      const message = String(error?.message || error).split(/\r?\n/, 1)[0];
+      if (/^(TEMA_|HANDBACK_)/.test(code)) {
+        const reason = `手間チェック記録不備: ${message}（add --upsert で [TEMA-CHECK] を直すと再開）`;
+        setRowStatus(row, '止まった', reason);
+        appendHistory(store, { id: row.id, status: row.status, reason, at: toIsoJst(now) });
+        stoppedForTema.push(row.id);
+        alerts.push(`手間チェック不備で停止: ${row.id}`);
+      } else {
+        const detail = `行の処理に失敗: ${row.id}: ${message}`;
+        rowErrors.push({ id: row.id, code, message });
+        alerts.push(detail);
+        console.error(detail);
+      }
+      try {
+        await persistRow(ctx, row, { previousUpdatedAt });
+      } catch (persistError) {
+        alerts.push(`行の保存に失敗: ${row.id}: ${String(persistError?.message || persistError).split(/\r?\n/, 1)[0]}`);
+      }
+    }
   }
 
   const missingOwner = [];
@@ -2066,6 +2091,8 @@ async function cmdCheck(flags, ctxBase = {}) {
     nudges: ctx.nudges,
     escalations: ctx.escalations,
     approvals: ctx.approvals,
+    rowErrors,
+    stoppedForTema,
   };
   if (flags.json) console.log(JSON.stringify(summary, null, 2));
   else {
@@ -2406,7 +2433,10 @@ export async function main(argv = process.argv.slice(2), ctxBase = {}) {
     case 'migrate': return cmdMigrate(flags, ctx);
     case 'sync': return cmdSync(flags, ctx);
     case 'run':
-    case 'check': await cmdCheck(flags, ctx); return 0;
+    case 'check': {
+      const summary = await cmdCheck(flags, ctx);
+      return summary.rowErrors.length ? 1 : 0;
+    }
     case 'nudge': return cmdNudge(flags, ctx);
     case 'complete': return cmdComplete(flags, ctx);
     case 'status': return cmdStatus(flags, ctx);

@@ -1202,6 +1202,71 @@ test('T15 必須列不足の直接追加は止まった＋ALERT', async () => {
   });
 });
 
+test('check は TEMA 行を停止して残りの行を処理し、終了コード0を返す', async () => {
+  const dir = tmpDir('row-isolation-tema');
+  const mockFile = writeMock(dir, { replies: {}, fail: {}, sent: [] });
+  const env = baseEnv(dir, mockFile);
+  const config = baseConfig(dir);
+  const due = '2026-11-28T10:00:00+09:00';
+  const requestedAt = '2026-11-28T09:00:00+09:00';
+  await withEnv(env, async () => {
+    for (const id of ['ISO-TEMA-1', 'ISO-TEMA-2', 'ISO-TEMA-3']) {
+      await main(addArgs(id, { chat: `chat-${id}`, due, requestedAt, ...(id === 'ISO-TEMA-1' ? { extra: ['--nudge-text', '確認してください'] } : {}) }), { config, storeMode: 'local' });
+    }
+    const result = await captureConsole(() => main(['check', '--store', 'local', '--json'], {
+      config,
+      storeMode: 'local',
+      adapterDeps: {
+        home: dir,
+        addItemImpl: async () => { throw Object.assign(new Error('手順数と読む量を記録してください'), { code: 'TEMA_NO_COUNT' }); },
+      },
+    }));
+    assert.equal(result.result, 0);
+    const summary = JSON.parse(result.stdout);
+    assert.deepEqual(summary.stoppedForTema, ['ISO-TEMA-1']);
+    assert.deepEqual(summary.rowErrors, []);
+    const store = loadLocalStore(path.join(dir, 'ledger.json'));
+    const first = store.items.find((row) => row.id === 'ISO-TEMA-1');
+    assert.equal(first.status, '止まった');
+    assert.match(first.statusReason, /^手間チェック記録不備:/);
+    const sent = JSON.parse(readCanonicalFile(mockFile, 'utf8')).sent;
+    assert.deepEqual(sent.map((item) => item.text.match(/ISO-TEMA-[23]/)?.[0]).filter(Boolean).sort(), ['ISO-TEMA-2', 'ISO-TEMA-3']);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /手間チェック不備で停止: ISO-TEMA-1/);
+  });
+});
+
+test('check は一般例外後も残りの行を処理し、rowErrors と終了コード1を返す', async () => {
+  const dir = tmpDir('row-isolation-error');
+  const mockFile = writeMock(dir, {
+    replies: {},
+    fail: {}, sent: [],
+  });
+  const env = baseEnv(dir, mockFile);
+  const config = baseConfig(dir);
+  const due = '2026-11-28T10:00:00+09:00';
+  const requestedAt = '2026-11-28T09:00:00+09:00';
+  await withEnv(env, async () => {
+    await main(addArgs('ISO-ERR-1', { chat: 'chat-bad', due, requestedAt, extra: ['--nudge-text', '確認してください'] }), { config, storeMode: 'local' });
+    await main(addArgs('ISO-ERR-2', { chat: 'chat-good-2', due, requestedAt }), { config, storeMode: 'local' });
+    await main(addArgs('ISO-ERR-3', { chat: 'chat-good-3', due, requestedAt }), { config, storeMode: 'local' });
+    const result = await captureConsole(() => main(['check', '--store', 'local', '--json'], {
+      config,
+      storeMode: 'local',
+      adapterDeps: {
+        home: dir,
+        addItemImpl: async () => { throw new Error('kim-inbox unavailable'); },
+      },
+    }));
+    assert.equal(result.result, 1);
+    const summary = JSON.parse(result.stdout);
+    assert.equal(summary.rowErrors.length, 1);
+    assert.equal(summary.rowErrors[0].id, 'ISO-ERR-1');
+    const sent = JSON.parse(readCanonicalFile(mockFile, 'utf8')).sent;
+    assert.deepEqual(sent.map((item) => item.text.match(/ISO-ERR-[23]/)?.[0]).filter(Boolean).sort(), ['ISO-ERR-2', 'ISO-ERR-3']);
+    assert.match(result.stderr, /行の処理に失敗: ISO-ERR-1:/);
+  });
+});
+
 test('T16 シートに書けない add は理由付きで exit 3・sync で反映', async () => {
   await outcomeScenario('t16', async ({ run, config, store }) => {
     const sheet = fleetSheet();

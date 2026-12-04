@@ -13,7 +13,7 @@ export const approvalLogFile = (home = process.env.ORGIAST_HOME || os.homedir())
 const allowedChannels = new Set(['beeper', 'line', 'discord']);
 const normalizeTarget = value => String(value ?? '').trim();
 
-function appendApprovalEvent(event, home) {
+export function appendApprovalEvent(event, home) {
   const file = approvalLogFile(home);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.appendFileSync(file, `${JSON.stringify(event)}\n`, 'utf8');

@@ -20,7 +20,18 @@ function keywords(text) {
   for (const { segment, isWordLike } of segmenter.segment(norm(text))) if (isWordLike && segment.length >= 2 && /[\p{Script=Han}\p{Script=Katakana}A-Za-z0-9]/u.test(segment)) words.push(segment);
   return new Set(words.filter(w => !stopWords.has(w) && !Object.values(groups).some(re => re.test(w)) && !/^\d+$/.test(w)));
 }
-const commonObject = (a, b) => [...keywords(a)].some(w => keywords(b).has(w));
+const sharedKeywords = (a, b) => {
+  const right = keywords(b);
+  return [...keywords(a)].filter(w => right.has(w));
+};
+const commonObject = (a, b) => sharedKeywords(a, b).length > 0;
+const caseIds = text => new Set([...norm(text).matchAll(/(?:[A-Z]{1,6}-?\d{2,}|T-\d+)/gi)].map(m => m[0].toUpperCase()));
+const addressees = text => new Set([...norm(text).matchAll(/([\p{Script=Han}\p{Script=Katakana}ー]{2,})(?:さん|様)/gu)].map(m => m[1]));
+const sameCaseOrAddressee = (a, b) => {
+  const rightIds = caseIds(b), rightNames = addressees(b);
+  return [...caseIds(a)].some(value => rightIds.has(value)) || [...addressees(a)].some(value => rightNames.has(value));
+};
+const sameCompletedObject = (a, b) => sharedKeywords(a, b).length >= 2 || sameCaseOrAddressee(a, b);
 const actions = text => Object.keys(groups).filter(key => groups[key].test(text));
 const sameAction = (a, b) => actions(a).some(g => actions(b).includes(g));
 const directive = text => /ください|くれ|お願い|してね|送ってね|しておいて|書く|記入|投函|提出|コピー|持って行|持ち帰|入れ|置[くい]|送[るっ]|出して/.test(text)
@@ -28,7 +39,14 @@ const directive = text => /ください|くれ|お願い|してね|送ってね|
 
 export function splitInstructions(draft) {
   return String(draft ?? '').replace(/[(（][^()（）\n]*AI[^()（）\n]*(?:代理|返信)[^()（）\n]*[)）]/gi, '')
-    .split(/\r?\n|。/).map(s => s.replace(/^\s*(?:\d+[.．、)]|[・●\-])\s*/, '').trim()).filter(Boolean);
+    .split(/\r?\n|。/).map(s => s.replace(/^\s*(?:\d+[.．、)]|[・●\-])\s*/, '').trim()).filter(Boolean)
+    .filter(s => !/(?:下|以下)の本文を.*(?:送って|返信して|送信して)ください|^■.*(?:ここから|送信本文)|ここから.*(?:送って|返信して|送信して)ください/.test(s));
+}
+
+export function stripQuotedEmail(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const cut = lines.findIndex(line => /^\s*(?:From:|Sent:|-----Original Message-----|On\s.+wrote:)\s*/i.test(line));
+  return (cut < 0 ? lines : lines.slice(0, cut)).join('\n');
 }
 
 function dateParts(text, base) {
@@ -93,7 +111,8 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
   const add = (code, sentence, m, reason, remove = false) => findings.push({ code, sentence,
     conflictWith: { chatID: m.chatID, chatTitle: m.chatTitle, at: m.at, senderName: m.senderName, text: readable(m) },
     fix: `${remove ? 'その文を削る' : '相手の発言に合わせる'}。${reason}` });
-  const dateMessages = [...others].reverse().filter(m => /変えて|にして|変更|ずらして|日時は/.test(readable(m)) && Object.values(dateParts(readable(m), m.at || now)).some(v => v !== undefined));
+  const dateText = m => stripQuotedEmail(readable(m));
+  const dateMessages = [...others].reverse().filter(m => /変えて|にして|変更|ずらして|日時は/.test(dateText(m)) && Object.values(dateParts(dateText(m), m.at || now)).some(v => v !== undefined));
   const addressMessages = [...others].reverse().filter(m => /住所は|正しくは|訂正|変わりました|〒/.test(readable(m)) && Object.values(address(readable(m))).some(Boolean));
   for (const m of others) {
     const content = norm(readable(m));
@@ -106,15 +125,15 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
     for (const sentence of sentences) {
       const s = norm(sentence), shared = commonObject(content, s);
       const committed = /しておきます/.test(content);
-      if (directive(s) && shared && sameAction(content, s) && done.test(content)) add('DONE_REINSTRUCTED', sentence, m, committed ? '相手が引き受け済みです' : '相手が実施済みです', true);
+      if (directive(s) && sameCompletedObject(content, s) && sameAction(content, s) && done.test(content)) add('DONE_REINSTRUCTED', sentence, m, committed ? '相手が引き受け済みです' : '相手が実施済みです', true);
       // 引受だけで対象名を省略した返答も、同系統の方法変更なら保留する。
       if (directive(s) && committed && sameAction(content, s) && (shared || keywords(content).size === 0) && /今日中|明日|窓口で|ポストで|郵便局で/.test(s)) add('METHOD_CHANGE_AFTER_COMMIT', sentence, m, `相手が引き受け済み: ${m.text}`);
       if (directive(s) && shared && /入れて|入れました|置いて|置きました|保管|置き場所|上段|下段/.test(content) && groups.place.test(s)) {
         const places = t => [...t.matchAll(/(?:[\p{Script=Han}\p{Script=Katakana}ー]{2,})(?:の(?:上段|下段))?(?=に|へ|で)|上段|下段/gu)].map(x => x[0]);
         if (/持ち帰|戻して/.test(s) || places(s).some(p => !places(content).includes(p))) add('PLACEMENT_CONFLICT', sentence, m, '記録された置き場所と異なる指示です');
       }
-      if (m === dateMessages.find(row => sameScope(readable(row), s, 'date'))) {
-        const a = dateParts(content, m.at || now), b = dateParts(s, now);
+      if (m === dateMessages.find(row => sameScope(dateText(row), s, 'date'))) {
+        const a = dateParts(dateText(m), m.at || now), b = dateParts(s, now);
         if (['day','time'].some(k => a[k] !== undefined && b[k] !== undefined && a[k] !== b[k])) add('DATETIME_CONFLICT', sentence, m, '最新の日時指定を反映してください');
       }
       if (quantities(content).some(a => quantities(s).some(b => a.unit === b.unit && a.number !== b.number && commonObject(a.object, b.object)))) add('QUANTITY_CONFLICT', sentence, m, '相手の数量指定と異なります');

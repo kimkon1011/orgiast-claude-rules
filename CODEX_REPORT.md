@@ -1,69 +1,29 @@
 # CODEX_REPORT
 
-## 変更ファイル
+## 変更したファイル
 
-- `tools/send-consistency-check.mjs`
-  - follow-up ledger の Sheets クライアント生成で `deps.fetchImpl` を流用せず、`deps.sheetsFetchImpl` のみを渡すよう変更。
-  - Calendar 取得で `deps.fetchImpl` を流用せず、`deps.calendarFetchImpl` のみを渡すよう変更。
-  - `deps.createSheetsClient` / `deps.listCalendarEvents` のテスト用注入口を追加。未指定時は従来どおり動的 import する。
-  - Gmail の `gmailData` / `readRecentSent` と `fetchHistory` の `deps.fetchImpl` 経路は変更していない。
-- `tools/send-consistency.test.mjs`
-  - Discord REST 用 `fetchImpl` が Sheets / Calendar に渡らず、両スタブが `fetchImpl: undefined` を受ける回帰テストを追加。
-  - `deps.sheetsFetchImpl` が Sheets クライアントだけへ渡る回帰テストを追加。
+- `tools/lib/followup-schema.mjs`
+- `tools/followup-ledger.mjs`
+- `tools/followup-ledger.test.mjs`
 - `CODEX_REPORT.md`
-  - 実装内容、テスト実績、差分統計を記録。
 
-`tools/` 配下の `assertSendConsistency` 呼び出し元を全件確認した。Discord 呼び出し元の `fetchImpl` は Discord REST と Gmail/履歴取得に引き続き必要であり、今回の分離によって Sheets/Calendar への伝播だけが止まるため、呼び出し元は変更していない。
+## 変更内容
+
+- `normalizeRow` は必須列不足を `missingRequired` と `missingRequiredLabel` に記録し、既存の `status` / `statusReason` を書き換えないようにした。
+- 新規登録の `add` 経路だけが必須列不足を「止まった」にし、従来の状態理由連結形式と ALERT 対象化を維持するようにした。
+- 実データファイルと外部サービスは変更していない。
+
+## 追加・更新したテスト
+
+- 追加: `必須列不足の既存行は状態を保持し、欠落項目だけを注記する`
+  - `requestedBy` が空でも `status=依頼中` と既存の `statusReason` が保持されること。
+  - `missingRequired` に `requestedBy` が入り、日本語ラベルが生成されること。
+- 更新: `T15 必須列不足の直接追加は止まった＋ALERT`
+  - `add` 経路で必須列が欠けた新規行は従来どおり「止まった」になり、`statusReason` が `必須列不足:` で始まり、ALERT に記録されること。
 
 ## テスト結果
 
-実行コマンド:
-
-```text
-node --test tools/send-consistency.test.mjs
-```
-
-実際の集計出力:
-
-```text
-tests 55
-suites 0
-pass 55
-fail 0
-cancelled 0
-skipped 0
-todo 0
-duration_ms 632.1938
-```
-
-実行コマンド:
-
-```text
-node --test tools/discord-dm.test.mjs
-```
-
-実際の集計出力:
-
-```text
-tests 24
-suites 0
-pass 24
-fail 0
-cancelled 0
-skipped 0
-todo 0
-duration_ms 3995.2707
-```
-
-## git diff --stat 89f23554..HEAD
-
-```text
- CODEX_REPORT.md                  | 69 ++++++++++++++++++++++++++++++++++++++++
- tools/send-consistency-check.mjs |  9 +++---
- tools/send-consistency.test.mjs  | 25 +++++++++++++++
- 3 files changed, 99 insertions(+), 4 deletions(-)
-```
-
-## 指示書との差異
-
-指示書で存在しないと明記された `tools/send-consistency-check.test.mjs` は作成せず、指定どおり実在する `tools/send-consistency.test.mjs` にテストを追記した。
+- 実行: `node --test tools/followup-ledger.test.mjs`
+- 結果: 47 tests / 47 pass / 0 fail / 0 skipped
+- 差分検査: `git diff --check` pass
+- followup-schema 専用の別テストファイルは存在しないため、schema の回帰は `tools/followup-ledger.test.mjs` で検証した。

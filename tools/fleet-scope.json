@@ -1512,6 +1512,12 @@
       "reason": "kim@orgiast.jp 所有の routine trig_01LmmkjNazcVuLTAYsRmJLH5 を叩くため kim-PC 専用"
     },
     {
+      "path": "tools/register-customer-reply-watch-task.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "000のお客様返事待ち見回り（GB-428）"
+    },
+    {
       "path": "tools/register-internal-audit-task.ps1",
       "scope": "kim-only",
       "step": null,

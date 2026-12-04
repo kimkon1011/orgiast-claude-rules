@@ -9,7 +9,7 @@ import { checkChannelReply } from './lib/pre-send-reply-check.mjs';
 import { listMessages } from './beeper-api.mjs';
 import { loadSecrets, resolveGroup } from './lib/line-group-access.mjs';
 import { latestOf, readOutbound, textHash, writeContextMarker, writeKimApprovedAudit } from './lib/send-context.mjs';
-import { bodyHash, approvalFile } from './lib/send-approval.mjs';
+import { bodyHash, approvalFile, findApprovalRecord, appendApprovalEvent } from './lib/send-approval.mjs';
 import { findPcoContactBan, isPcoSendLifted, PCO_CONTACT_BAN_REASON } from './lib/pco-contact-ban.mjs';
 import { mintDwdToken } from './lib/gmail-auth.mjs';
 import { resolveDiscordBotToken } from './notify-kim.mjs';
@@ -330,7 +330,19 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const result=await (deps.fetchHistory||fetchHistory)(channel,target,{home:deps.home});
   const imageNotes = deps.imageNotes || (val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {});
   const replyCheck = await (deps.preSendCheck || checkChannelReply)({ channel, target: result.target, draft: text, messages: result.messages, home: deps.home, now: deps.now, api: deps.api, imageNotes, saveDir: val('--save-dir') || undefined });
-  if (!replyCheck.ok) { console.error(JSON.stringify(replyCheck, null, 2)); return 2; }
+  if (!replyCheck.ok) {
+    const approval = kimApproved ? findApprovalRecord({ channel, target: result.target, body: text }, { home: deps.home, now: deps.now ?? Date.now() }) : null;
+    const canDowngrade = approval?.ok && approval.record.quote === kimApproved;
+    const downgraded = canDowngrade ? replyCheck.findings.filter(f => ['DONE_REINSTRUCTED','DATETIME_CONFLICT'].includes(f.code)) : [];
+    const blocking = replyCheck.findings.filter(f => !downgraded.includes(f));
+    if (downgraded.length) appendApprovalEvent({
+      event: 'reply-check-downgraded', at: new Date(deps.now ?? Date.now()).toISOString(), channel,
+      target: String(result.target), bodyHash: bodyHash(text), approvedAt: approval.record.approvedAt,
+      quote: approval.record.quote, findings: downgraded,
+    }, deps.home);
+    if (blocking.length) { console.error(JSON.stringify({ ok: false, findings: blocking, warnings: downgraded }, null, 2)); return 2; }
+    console.warn(JSON.stringify({ ok: true, warnings: downgraded }, null, 2));
+  }
   for(const line of labelHistory(result.messages)) console.log(line.slice(0, 700));
   const periodicReport=argv.includes('--periodic-report')?{recipient:val('--recipient')||'宛先本人',kind:'定期報告'}:false;
   let verdict;
@@ -345,18 +357,26 @@ export async function main(argv=process.argv.slice(2), deps={}) {
     const recipient = await (deps.resolveKimApprovedRecipient || resolveKimApprovedRecipient)(channel, target, {
       home: deps.home, fetchImpl: deps.fetchImpl, getDiscordMembersImpl: deps.getDiscordMembersImpl, getDiscordChannel: deps.getDiscordChannel, getGuildMember: deps.getGuildMember, token: deps.token, internalSenders: deps.internalSenders,
     });
+    const externalApproval = recipient.allowed ? null : findApprovalRecord({ channel, target, body: text }, { home: deps.home, now: deps.now ?? Date.now() });
+    const clientGroup = /クライアント|お客様含/.test(String(target)) || /クライアント|お客様含/.test(String(result.target));
+    const recordedApprovalAllowed = !recipient.allowed && !clientGroup && externalApproval?.ok && externalApproval.record.quote === kimApproved;
+    const allowed = recipient.allowed || recordedApprovalAllowed;
     writeKimApprovedAudit({
       channel, target: result.target, resolvedUserId: recipient.resolvedId, bodyHash: textHash(text),
       llmOk: verdict.ok, llmReason: verdict.reason, warnings: verdict.warnings, kimApproved,
-      allowed: recipient.allowed, source: recipient.source,
+      allowed, source: recipient.source || (recordedApprovalAllowed ? 'kim-approval-record' : null),
     }, deps.home);
-    if (!recipient.allowed) {
-      console.error('kim 承認でも、既存の社内メンバーリストにない宛先には使えません');
+    if (clientGroup) {
+      console.error('「クライアント」「お客様含」を含むグループは承認記録があっても下書きのみです');
       return 1;
     }
-    const written=writeContextMarker({channel,target:result.target,text,latest:latestOf(result.messages),reason:verdict.reason,intendedChanges: intendedChanges.length ? intendedChanges : undefined,home:deps.home,kimApproved,llmOk:verdict.ok});
+    if (!allowed) {
+      console.error(externalApproval?.reason || 'kim 承認でも、既存の社内メンバーリストにない宛先には使えません');
+      return 1;
+    }
+    const written=writeContextMarker({channel,target:result.target,text,latest:latestOf(result.messages),reason:verdict.reason,intendedChanges: intendedChanges.length ? intendedChanges : undefined,home:deps.home,kimApproved,llmOk:verdict.ok,approvalRecord:recordedApprovalAllowed});
     console.log(`承認マーカー: ${written.file}`);
-    if (kimApprovedAt) console.log(`送信承認マーカー（承認日時 ${kimApprovedAt}）: ${writeSendApprovalMarker({ text, approvedAt: kimApprovedAt, quote: kimApproved, home: deps.home })}`);
+    if (kimApprovedAt && recipient.allowed) console.log(`送信承認マーカー（承認日時 ${kimApprovedAt}）: ${writeSendApprovalMarker({ text, approvedAt: kimApprovedAt, quote: kimApproved, home: deps.home })}`);
     if (!verdict.ok) console.log('LLM判定はNGですが、kim承認によりマーカーを作成しました。');
     return 0;
   }

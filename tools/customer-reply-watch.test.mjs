@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectBeeper, runWatch, maskSummary, addToLedger } from './customer-reply-watch.mjs';
+import { collectBeeper, runWatch, maskSummary, addToLedger, toMarkdown } from './customer-reply-watch.mjs';
 
 const now = new Date('2026-12-04T12:00:00Z');
 const old = '2026-12-03T00:00:00Z';
@@ -39,19 +39,108 @@ test('催促表現または連投をchaseにし、一覧先頭に並べる', asy
   assert.equal(result.items[0].title, '催促'); assert.equal(result.items[0].urgency, 'chase');
 });
 
+test('短い了解と添付のみは既定で除外し、includeAckでackとして出す', async () => {
+  const chats = [{ id: 'ack', title: '顧客', lastActivity: old, accountID: 'a1' }, { id: 'image', title: '顧客2', lastActivity: old, accountID: 'a1' }];
+  const messages = { ack: [{ type: 'TEXT', isSender: false, timestamp: old, text: '承知しました' }], image: [{ type: 'IMAGE', isSender: false, timestamp: old, text: '' }] };
+  assert.equal((await scan(chats, messages)).results.length, 0);
+  const result = await collectBeeper({ api: apiFor(chats, messages), since: new Date('2026-11-20'), minHours: 24, now, config, includeAck: true });
+  assert.deepEqual(result.results.map(item => item.kind), ['ack', 'ack']);
+});
+
+test('3時間未満の連投はchaseにせず、3時間以上または催促語はchase', async () => {
+  const chats = ['rapid', 'spaced', 'word'].map(id => ({ id, title: id, lastActivity: old, accountID: 'a1' }));
+  const messages = {
+    rapid: [{ type: 'TEXT', isSender: false, timestamp: '2026-12-02T22:00:00Z', text: '一' }, { type: 'TEXT', isSender: false, timestamp: old, text: '二' }],
+    spaced: [{ type: 'TEXT', isSender: false, timestamp: '2026-12-02T18:00:00Z', text: '一' }, { type: 'TEXT', isSender: false, timestamp: old, text: '二' }],
+    word: [{ type: 'TEXT', isSender: false, timestamp: old, text: 'ご確認いただけますか' }],
+  };
+  const result = await scan(chats, messages);
+  assert.deepEqual(Object.fromEntries(result.results.map(item => [item.title, item.chase])), { rapid: false, spaced: true, word: true });
+});
+
+test('customerマーカーはチャットの社内名除外より優先し、最後が社内なら除外', async () => {
+  const markedConfig = { ...config, customerMarkers: ['クライアント'] };
+  const chats = [{ id: 'external', title: '社員A クライアント', lastActivity: old, accountID: 'a1' }, { id: 'internal', title: 'クライアント', lastActivity: old, accountID: 'a1' }];
+  const result = await collectBeeper({ api: apiFor(chats, { external: [{ type: 'TEXT', isSender: false, timestamp: old, text: '質問', senderName: '顧客' }], internal: [{ type: 'TEXT', isSender: false, timestamp: old, text: '返信済み', senderName: '社員A' }] }), since: new Date('2026-11-20'), minHours: 24, now, config: markedConfig });
+  assert.deepEqual(result.results.map(item => [item.conversationId, item.kind]), [['external', 'customer']]);
+});
+
 test('URLと6桁以上の数字をマスクする', () => assert.equal(maskSummary('URL https://example.com/x 番号1234567'), 'URL [URL] 番号[数字]'));
 
 test('--ledger相当の指定なしでは子プロセスを呼ばず、指定時だけ呼べる', async () => {
   let calls = 0;
   await runWatch({ now, config }, { beeper: apiFor([], {}), gmailSearch: async () => ({ messages: [] }), spawnLedger: async () => { calls++; } });
   assert.equal(calls, 0);
-  await addToLedger({ generatedAt: now.toISOString(), items: [{ id: 'crw-x', counterpart: '相手', channel: 'LINE', summary: '返答待ち', dueAt: old, overdue: true }] }, { spawnLedger: async () => { calls++; return { ok: true }; } });
+  await addToLedger({ generatedAt: now.toISOString(), items: [{ id: 'crw-x', counterpart: '相手', channel: 'LINE', summary: '返答待ち', dueAt: old, overdue: true, kind: 'customer' }] }, { spawnLedger: async () => { calls++; return { ok: true }; } });
   assert.equal(calls, 1);
 });
 
-test('Gmail依存を注入でき、外部差出人を拾う', async () => {
-  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async () => ({ messages: [{ id: 'm', threadId: 't', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: '確認', snippet: 'お待ちしております', labels: [] }] }) });
+test('GmailのRe:メールをcustomerとして拾う', async () => {
+  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async () => ({ messages: [{ id: 'm', threadId: 't', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: 'Re: 確認', snippet: 'お待ちしております', labels: [] }] }) });
   assert.equal(result.items.length, 1); assert.equal(result.items[0].source, 'gmail');
+});
+
+test('Gmailで同一スレッドに自社返信があればcustomerにする', async () => {
+  const messages = [
+    { id: 'sent', threadId: 't', internalDate: String(new Date('2026-12-02T00:00:00Z').getTime()), from: '担当 <staff@orgiast.jp>', subject: '確認', labels: ['SENT'] },
+    { id: 'reply', threadId: 't', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: '確認', snippet: '返答です', labels: ['INBOX'] },
+  ];
+  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async () => ({ messages }) });
+  assert.equal(result.items[0].kind, 'customer');
+});
+
+test('Gmailで受信後が下書きだけなら返事待ちに出し、下書きあり・未送信と表示する', async () => {
+  const messages = [
+    { id: 'received', threadId: 't', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: 'Re: 確認', snippet: '返答をお願いします', labels: ['INBOX'] },
+    { id: 'draft', threadId: 't', internalDate: String(new Date('2026-12-04T03:00:00Z').getTime()), from: '担当 <staff@orgiast.jp>', subject: 'Re: 確認', snippet: '未送信の返答案', labels: ['DRAFT'] },
+  ];
+  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async () => ({ messages }) });
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].hasDraft, true);
+  assert.equal(result.items[0].summary, '返答をお願いします');
+  assert.match(toMarkdown(result), /下書きあり・未送信/);
+});
+
+test('Gmailで受信後に送信済みメールがあれば返事待ちに出さない', async () => {
+  const messages = [
+    { id: 'received', threadId: 't', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: 'Re: 確認', snippet: '返答をお願いします', labels: ['INBOX'] },
+    { id: 'sent', threadId: 't', internalDate: String(new Date('2026-12-04T03:00:00Z').getTime()), from: '担当 <staff@orgiast.jp>', subject: 'Re: 確認', snippet: '送信済みの返答', labels: ['SENT'] },
+  ];
+  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async () => ({ messages }) });
+  assert.equal(result.items.length, 0);
+});
+
+test('Re:なし単発メルマガとList-Unsubscribe付きメールを除外する', async () => {
+  const messages = [
+    { id: 'news', threadId: 'news', internalDate: String(new Date(old).getTime()), from: 'ニュース事務局 <news@example.com>', subject: '今月の特集', labels: ['INBOX'] },
+    { id: 'list', threadId: 'list', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: 'Re: ご連絡', listUnsubscribe: '<mailto:off@example.com>', labels: ['INBOX'] },
+  ];
+  const result = await runWatch({ now, config, includeUnknown: true, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async () => ({ messages }) });
+  assert.equal(result.items.length, 0);
+});
+
+test('Re:なし単発メールは既定Markdownで非表示、includeUnknownで表示しledgerには流さない', async () => {
+  const message = { id: 'one', threadId: 'one', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: '確認', labels: ['INBOX'] };
+  const deps = { beeper: apiFor([], {}), gmailSearch: async () => ({ messages: [message] }) };
+  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, deps);
+  assert.equal(result.items[0].kind, 'unknown');
+  assert.doesNotMatch(toMarkdown(result), /## 1\. 確認/);
+  assert.match(toMarkdown(result, { includeUnknown: true }), /## 1\. 確認/);
+  let calls = 0;
+  await addToLedger(result, { spawnLedger: async () => { calls++; } });
+  assert.equal(calls, 0);
+});
+
+test('Gmailのmessages戻り形をページングし、検索で送信済みを除外する', async () => {
+  const calls = [];
+  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async options => {
+    calls.push(options);
+    return options.pageToken ? { messages: [{ id: 'm', threadId: 't', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: 'Re: 質問', snippet: '回答ください', labels: ['INBOX'] }] } : { messages: [], nextPageToken: 'p2' };
+  } });
+  assert.equal(result.mailCount, 1);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].query, /-in:drafts/);
+  assert.doesNotMatch(calls[0].query, /-in:sent/);
 });
 
 test('listChatsをitems形式で2ページ取得し、古いチャットはメッセージを読まない', async () => {

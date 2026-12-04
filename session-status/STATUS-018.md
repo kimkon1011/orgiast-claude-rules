@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-05 00:05 JST
+# session-status  PC=018  host=018  updated 2026-12-05 01:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 111
+- 案件数: 112
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・STATUS・完了・真因は、12/01 01:06:41 に register-stalled-session-nightly.ps1 が夜間タスクを1アクションで -Force 再登録したことによるアクション4本の消失（タスク定義ファイルの更新時刻で確認）。修正 commit 4b2f04a9、テスト 2/2 合格、タスクを1→5本に復旧、手動実行で両ログへの追記を読み戻して・期限なし・次:12/05 03:00 の定時実行後に4ログ（ai-news-triage / pricing-brief / drive-hub-mirror / expense-leak-check）の更新を確認する。ブランチ fix/ai-news-pricing-stall-20261204 の main 反映は今回の指示で禁止のため未実施。
@@ -29,7 +29,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/05 00:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/05 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 学会アイデンティティ確認（gakkai-identity-fix）・完了・委譲指示（旧名「脳サプリメント学会」を確認済みに追加）をコミットまで完了。指示に「push はしない」とあるため着地は委譲元セッションの担当。・期限なし・次:委譲元セッション（`d--CLAUDE-md--/99afb3a7-419f-41d1-96fc-08d81345d315`）が `fix/research-confirm-nousapuri` の `141c5aa` を push / PR 着地させる。
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
@@ -58,6 +58,7 @@
 - 018・STATUS・金さん待ち・Beds24 の管理画面に reCAPTCHA があり AI は入れない。API 全鍵失効。年末年始の閉塞確認も管理画面に依存。掲載用写真不足→現地撮影要。3つの判断を金さん待ち: (1) Beds24 へのアクセス方法 (2) 最初に出す予約サイト (3) 撮影依頼の送信許可・期限なし（写真不足により掲載完了は最短でも撮影後数日。前回期限 2026-11-28 は経過）・次:金さんが上記3点を決め次第、AI がログイン後 (a) 契約確認 (b) API 復旧 (c) 予約ページ表示設定 (d) 在庫確認（年末年始閉塞含む）(e) 写真掲載 を進める
 - 018・lane-guard-ps-readonly-1128・停止・実装レーンが全滅。codex-do --kind implement で deepseek / openrouter-code(qwen) / cheap-code:deepseek を順に起動したが、qwen は60秒無出力で停止・deepseek は unrecognized_model・Codex は codex_cooldown（2026-11-28・期限2026-11-29 10:20 JST・次:2026-11-28 23:12 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/kimko/codex-task-lane-guard-ps-readonly.md" --cwd <worktree> --kind implement` を再実行し、`node --test tools/pr
 - 018・STATUS・停止・018 の実装レーンが全滅（codex は 12/02 05:27 まで枠切れ、gemini-cli は残高不足402、qwen/deepseek は60秒無出力、cheap-code:glm は usage_limit、openrouter-code は実装せず empty_diff）。Claude 単独実装は §1.18 のハードブロックで禁止のため、表・期限なし（案B を選ぶ場合は 2026-12-02 05:27 に自動解消）・次:実装レーンが1本でも復活したら `node tools/codex-do.mjs --prompt-file C:/Users/kimko/gb-reports/lane-impl-probe/fix-prompt.md --cwd D:/wt-lane-impl-probe --kind implement` を実行し、`node --test D:/wt
+- 018・lost-prompt-scan・停止・最終更新 12/05 00:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・matome-1128-post4・停止・最終更新 11/28 18:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・matome-1128-post4b・停止・最終更新 11/28 18:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・matome-1128-sync2976・停止・最終更新 11/28 17:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -101,7 +102,7 @@
 - 018・t706u-1125・停止・最終更新 11/25 11:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — SessionCapEnforce の scan fail（文字化けで JSON.parse 失敗）・進行中・真因を特定し直した。委譲先（deepseek / cheap-code:deepseek / codex）はいずれも完走せず、実装が未完・期限永続チェック `sessioncap-encoding-fixed` の deadline = 2026-12-01T10:13:38Z・次:下の「真因」に沿った指示書で再委譲し、`node --test` の pass を確認して PR を着地させる
 - 018・task-workdir-1129・停止・最終更新 11/29 08:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・tm-send-0410・進行中・手順1（企業名タブから投資不動産・未確認の社名行を外す）を 2026-12-04 に完了・検証済み。手順2〜6は未着手。・期限なし（金さん 12/3 3:40 指示・承認済み。早いほど良い）・次:手順2「小間割りURL」タブ（111行）を komawari-result.json / komawari-verification.json で判定し、投資不動産掲載行と取得失敗19行を外して REMOVED.md に追記 → 手順3 閲覧権限 → 手順4 Beeper chat 1672 再確認 → 手順5 BODY.txt 送信 → 手順6 SEND-
+- 018・tm-send-0410・進行中・手順1（企業名2タブ）完了。手順2のうち、小間割りURLの取得失敗19行と判別不能5行（抽出100文字未満）を 2026-12-05 に削除（110→86行、読み戻し確認済み）。残る86行の投資不動産掲載チェックは、抽出本文（komawari\*.txt）が014の手元にしか無く未照合。・期限2026-12-05 23:59・次:残る86行の小間割図を DWD で Drive から取り直し、pdftotext／OCR で本文化して list-investment の14社と照合 → 該当行を外して REMOVED.md「## 小間割りURL」節に追記（または 014 から komawari フォルダを取り寄せる）。その後 手順3 閲覧権限 → 手順4 Beeper chat 1672
 - 018・toho-daily-exclude-1203-cont・完了・最終更新 12/03 14:56、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3281 を作成済み（automerge ラベル付き）。CI 合格後の自動マージ待ち。・期限2026-12-05 03:10 UTC（auto-progress の永続チェック期限）・次:着地を `node tools/commit-landed.mjs 72667fd5` で読み戻す。CI が落ちたら失敗テスト名を見て直す（ConsistentHashRing の確率的フレークなら再実行）。

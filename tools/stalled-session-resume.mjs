@@ -502,7 +502,13 @@ export async function executeHourlyFork(record, { timeoutMs, resultFile, previou
   try {
     releaseFork = acquire(forkSessionId, { home });
     if (!releaseFork) return { outcome: 'skipped', executor: 'none', reason: 'fork-locked' };
-    const stat = await (io.stat ?? fs.stat)(record.file);
+    let stat;
+    try {
+      stat = await (io.stat ?? fs.stat)(record.file);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return { outcome: 'skipped', executor: 'none', reason: 'transcript-missing' };
+    }
     if ((record.detectedMtimeMs != null && stat.mtimeMs !== record.detectedMtimeMs) || (stat.mtimeMs != null && Date.now() - stat.mtimeMs < 30 * 60000) ||
       sessionIsRunning(record.sessionId, await (io.runningProcesses ?? runningHourlyProcesses)())) return { outcome: 'skipped', executor: 'none', reason: 'active' };
     const prompt = `停滞セッション「${record.displayTitle}」(${record.sessionId})の承認済みの目的を1歩進めてください。

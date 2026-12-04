@@ -10,6 +10,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 import { armToFile } from './session-relaunch.mjs';
 import { alternateCheapProvider, autoSessionExecutor, buildCheapCodeArgs, buildClaudeHeadlessArgs, claudeFallbackEnabled, recordFallbackToClaude, recordSkippedNoExecutor } from './auto-session-executor.mjs';
+import { applyTrust } from './lib/claude-trust.mjs';
 
 function fallbackSanitizeClaudeSupervisorEnv(parentEnv = process.env) {
   const clean = {};

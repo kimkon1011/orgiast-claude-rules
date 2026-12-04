@@ -1,0 +1,110 @@
+[
+  {
+    "projectId": "C0056",
+    "title": "産業DXを体感できる商談重視ブース",
+    "client": "三共精機株式会社",
+    "industry": "産業機械・技術商社",
+    "service": "booth_construction",
+    "event": "ものづくりワールド東京 2026",
+    "boothSize": "3m×6m 小間",
+    "period": "2026年6月",
+    "services": ["企画設計", "空間デザイン", "グラフィック制作", "施工", "会期中運営支援"],
+    "description": "限られた3m×6mの区画で、製品展示と落ち着いた商談を両立したブースです。"
+  },
+  {
+    "projectId": "C0062",
+    "title": "循環型素材を伝えるサステナブル展示空間",
+    "client": "東都マテリアル株式会社",
+    "industry": "環境素材・化学",
+    "service": "booth_construction",
+    "event": "サステナブル マテリアル展 2026",
+    "boothSize": "6m×6m 小間",
+    "period": "2026年10月",
+    "services": ["コンセプト開発", "ブース設計", "映像コンテンツ制作", "施工", "撤去"],
+    "description": "再生素材の循環プロセスを実物サンプルと映像で伝える展示空間。"
+  },
+  {
+    "projectId": "C0068",
+    "title": "実機デモを主役にしたスマートファクトリーブース",
+    "client": "関西ロボティクス株式会社",
+    "industry": "産業用ロボット",
+    "service": "booth_construction",
+    "event": "国際ロボット展 2026",
+    "boothSize": "6m×9m 小間",
+    "period": "2026年12月",
+    "services": ["企画", "実施設計", "安全計画", "サイン制作", "施工管理", "運営マニュアル制作"],
+    "description": "協働ロボットの実機デモを安全に見られるブース。"
+  },
+  {
+    "projectId": "E0102",
+    "title": "新製品発表プレスカンファレンス",
+    "client": "テクノウェーブ株式会社",
+    "industry": "IT・通信",
+    "service": "event_planning",
+    "event": "TECH FUTURE 2026 プレス発表",
+    "boothSize": "",
+    "period": "2026年9月",
+    "services": ["会場設営", "音響照明", "配信制作", "プレス対応", "当日運営"],
+    "description": "新製品ローンチにあわせたプレス向け発表イベントの企画・運営。"
+  },
+  {
+    "projectId": "E0115",
+    "title": "協業パートナー交流会",
+    "client": "中部ケミカル株式会社",
+    "industry": "化学・素材",
+    "service": "event_planning",
+    "event": "パートナーサミット 2026 名古屋",
+    "boothSize": "",
+    "period": "2026年11月",
+    "services": ["会場選定", "催事企画", "フード", "当日運営", "アンケート集計"],
+    "description": "取引先を招いた半日形式のパートナー交流会の運営代行。"
+  },
+  {
+    "projectId": "D0023",
+    "title": "コーポレートサイトリニューアル",
+    "client": "アサヒ部品工業株式会社",
+    "industry": "製造業",
+    "service": "digital",
+    "event": "",
+    "boothSize": "",
+    "period": "2026年8月-11月",
+    "services": ["企画", "ワイヤーフレーム", "デザイン", "コーディング", "SEO対策"],
+    "description": "既存コーポレートサイトの全面リニューアル。製品カタログのWeb掲載と問い合わせ導線の改善。"
+  },
+  {
+    "projectId": "D0041",
+    "title": "展示会連動ランディングページ制作",
+    "client": "北日本精密株式会社",
+    "industry": "精密機器",
+    "service": "digital",
+    "event": "テクノロジーショーケース 2026",
+    "boothSize": "",
+    "period": "2026年10月",
+    "services": ["LPデザイン", "リスティング広告", "効果測定"],
+    "description": "展示会出展に合わせたキャンペーンLPと広告運用。"
+  },
+  {
+    "projectId": "C0090",
+    "title": "海外見本市出展コンサルティング",
+    "client": "第一金属工業株式会社",
+    "industry": "金属加工",
+    "service": "consulting",
+    "event": "AMB 2026 ミュンヘン",
+    "boothSize": "",
+    "period": "2026年7月",
+    "services": ["出展計画", "輸出書類支援", "ブース予約代行", "通訳手配"],
+    "description": "初めての海外見本市出展に向けたトータルコンサルティング。"
+  },
+  {
+    "projectId": "O0033",
+    "title": "常設ショールーム運営代行",
+    "client": "阪神エレクトロニクス株式会社",
+    "industry": "電子部品",
+    "service": "operation",
+    "event": "",
+    "boothSize": "常設 12m×6m",
+    "period": "2026年4月-2027年3月",
+    "services": ["運営スタッフ派遣", "展示入替", "来場者管理", "清掃保守"],
+    "description": "本社隣接の常設ショールームの通年運営代行。月1回の展示入替を含む。"
+  }
+]

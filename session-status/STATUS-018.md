@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-04 11:05 JST
+# session-status  PC=018  host=018  updated 2026-12-04 12:05 JST
 
-- claude auth: auth status タイムアウト
-- 案件数: 99
+- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
+- 案件数: 100
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -83,6 +83,7 @@
 - 018・shinko-image-1000・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — next-session-stale-check に delegation-health 参照を追加・停止・実装・単体テストまで完了したが、lane-guard がこのセッションの直接ツール実行を全面的に止めており（`Codex は生きている。codex-do へ渡せ`）、commit / PR 作成（`pr-land.mjs`）を実行できない。Codex 無人枠は 8/8 で 2026-11-28 0:00 JST まで回復しない。・期限なし・次:`C:\Users\kimko\.claude\wt-stale-check`（ブランチ `fix/stale-check-delegation-health`）の変更を `node tools/pr-land.mjs --title "fix(next-session-stale-check): delegation-health の finding id
 - 018・stall-scan-seat-1128・停止・最終更新 11/28 13:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・STATUS・完了・修正・回帰テスト・PR #3268 作成・auto-merge 有効化まで完了。CI 通過後に自動で着地する。着地は auto-progress の永続チェック（期限 2026-12-05 11:18）が見届ける。・期限なし・次:次セッションで `~/.claude/logs/stalled-session-sweep.jsonl` に counts 空の error 回が再発していないかを追う（今回の修正で塞いだ範囲の外に真因が残っている可能性があるため）。
 - 018・t1555u-finish-1303・停止・最終更新 12/04 10:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1610u-kokusai-list-018-1203・停止・最終更新 12/03 18:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

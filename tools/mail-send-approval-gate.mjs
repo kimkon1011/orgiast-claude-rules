@@ -7,7 +7,7 @@ import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, op
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { isEntry } from './is-entry.mjs';
 import { validApprovalMarker } from './lib/send-approval.mjs';
-import { findSignedApproval, consumeSignedApproval } from './lib/signed-approval.mjs';
+import { findSignedApproval, consumeSignedApproval, signedApprovalActive } from './lib/signed-approval.mjs';
 import { hasActiveHandoffApproval } from './lib/kim-ai-handoff-approval.mjs';
 import { readContextMarker, MAX_MARKER_AGE_MS } from './lib/send-context.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
@@ -83,7 +83,7 @@ export function sendTargets(input) {
   }
   return targets;
 }
-export function judge(input, { targets, env = process.env, home = env.ORGIAST_HOME, requireContext = false } = {}) {
+export function judge(input, { targets, env = process.env, home = env.ORGIAST_HOME, requireContext = false, lockProbe } = {}) {
   try {
     targets ??= sendTargets(input);
     if (!targets.length) return { decision: 'pass' };
@@ -96,9 +96,13 @@ export function judge(input, { targets, env = process.env, home = env.ORGIAST_HO
     const signed = targets.map(target => findSignedApproval(target, { ...(home ? { home } : {}) }));
     if (signed.every(result => result.ok)) return { decision: 'pass', signedNonces: signed.map(result => result.payload.nonce) };
     const unattended = env.CLAUDE_HEADLESS === '1' || /^(?:auto-progress|auto-session)(?::|$)/.test(String(env.ORGIAST_HEADLESS_JOB || ''));
-    const markerResults = targets.map(target => validApprovalMarker(normalize(target.body), { ...(home ? { home } : {}) }));
-    if (markerResults.every(result => result.ok)) return { decision: 'pass' };
-    if (targets.length && targets.every(target => hasActiveHandoffApproval(target, { home }))) return { decision: 'pass' };
+    // 署名承認が実運用に乗った（公開鍵登録済み＋管理者ロック済み）後は、AIが書けるこの2ファイルを承認として数えない。
+    const aiWritableApprovals = !signedApprovalActive(home, { isLocked: lockProbe });
+    if (aiWritableApprovals) {
+      const markerResults = targets.map(target => validApprovalMarker(normalize(target.body), { ...(home ? { home } : {}) }));
+      if (markerResults.every(result => result.ok)) return { decision: 'pass' };
+      if (targets.length && targets.every(target => hasActiveHandoffApproval(target, { home }))) return { decision: 'pass' };
+    }
     if (unattended) return block(HEADLESS_REASON);
     const rows = readEvidence(input);
     const latestHuman = rows.findLast(human);

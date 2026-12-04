@@ -1708,6 +1708,12 @@
       "reason": "settings:setup-converge（setup.mjs --converge）が読む converge 定義"
     },
     {
+      "path": "tools/setup-dangling-token-optimizer.mjs",
+      "scope": "fleet",
+      "step": "settings:setup-converge",
+      "reason": "converge で消え残った token-optimizer 参照を検出（読むだけ・全PC）"
+    },
+    {
       "path": "tools/setup.mjs",
       "scope": "fleet",
       "step": "settings:setup-converge",

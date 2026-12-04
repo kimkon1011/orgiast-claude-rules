@@ -69,6 +69,7 @@ export function seatSendGate({ to, kimOperated, subject = '', why = '', body = '
 const ownRepo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DELIVERABLE_POLL_FRESH_MS = 24 * 60 * 60 * 1000;
 // 宛先の最終 poll 表示用（fleet-status.mjs と同じ JST 表記・経過時間表記）。
 function jstShort(ms) {
   const date = new Date(ms + JST_OFFSET_MS);
@@ -170,8 +171,14 @@ export async function resolveDeliverableTarget({ to, home, now = Date.now, fetch
   const { buildFleetStatus } = await import('./fleet-status.mjs');
   const rows = buildFleetStatus({ pcMap: pcMap ?? {}, beacons: result.beacons, serverPolls: result.serverPolls, now: now() });
   const polled = rows.filter(row => row.pollAt);
-  if (polled.some(row => row.label === label)) return { status: 'ok', to: label };
   const twins = new Set(sameMachineLabels(label, pcMap));
+  const own = polled.find(row => row.label === label);
+  if (own && own.pollAgeMs > DELIVERABLE_POLL_FRESH_MS) {
+    const freshAlt = polled.filter(row => twins.has(row.label) && row.pollAgeMs <= DELIVERABLE_POLL_FRESH_MS)
+      .sort((a, b) => Date.parse(b.pollAt) - Date.parse(a.pollAt))[0];
+    if (freshAlt) return { status: 'redirect', to: freshAlt.label, text: `宛先 ${label} → ${freshAlt.label} に解決（同一実機・${label} は最終poll ${formatAge(own.pollAgeMs)}前）` };
+  }
+  if (own) return { status: 'ok', to: label };
   const alt = polled.filter(row => twins.has(row.label)).sort((a, b) => Date.parse(b.pollAt) - Date.parse(a.pollAt))[0];
   if (alt) return { status: 'redirect', to: alt.label, text: `宛先 ${label} → ${alt.label} に解決（同一実機）` };
   return { status: 'none', to: label, labels: polled.map(row => row.label) };

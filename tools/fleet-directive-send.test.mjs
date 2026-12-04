@@ -207,6 +207,36 @@ test('既存専用クローンの origin が不通でも残骸を消して例外
   assert.deepEqual(ids(f.bare), []);
 });
 
+test('専用クローンの tracked 変更と origin/main の更新が競合しても配信して clean に戻る', t => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.seed, 'X'), 'initial');
+  git(f.seed, 'add', 'X');
+  git(f.seed, 'commit', '-m', 'add tracked fixture');
+  git(f.seed, 'push', 'origin', 'main');
+  resolvePushRepo({ repo: f.execTree, home: f.home });
+  fs.writeFileSync(path.join(f.seed, 'X'), 'upstream');
+  git(f.seed, 'commit', '-am', 'update tracked file upstream');
+  git(f.seed, 'push', 'origin', 'main');
+  fs.writeFileSync(path.join(f.dedicated, 'X'), 'local tracked change');
+
+  const d = main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, spawnSync: checkedSpawn });
+
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+  assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
+  assert.equal(git(f.dedicated, 'rev-parse', 'HEAD'), git(f.bare, 'rev-parse', 'main'));
+});
+
+test('resolvePushRepo の fetch 失敗時も tracked 変更を捨てて clean に戻る', t => {
+  const f = fixture(t);
+  resolvePushRepo({ repo: f.execTree, home: f.home });
+  fs.writeFileSync(path.join(f.dedicated, 'fleet-directives.json'), 'local tracked change');
+  git(f.dedicated, 'remote', 'set-url', 'origin', path.join(f.root, 'missing.git'));
+
+  assert.throws(() => resolvePushRepo({ repo: f.execTree, home: f.home }), /fleet-directive-send: push failed:/);
+  assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
+  assert.equal(git(f.dedicated, 'rev-parse', 'HEAD'), git(f.bare, 'rev-parse', 'main'));
+});
+
 test('main 上でも専用クローン経由で push し他の staged/unstaged 差分を保存する', t => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.seed, 'other'), 'staged');

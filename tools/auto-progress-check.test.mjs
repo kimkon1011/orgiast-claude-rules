@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { addCheck, main } from './auto-progress.mjs';
-import { checkPromise, executeCheck, preflightCheck, hasBashEnvExpansion, hasCheckError, isNetworkCheck, isSquashUnsafeLandingCheck, CHECK_ERROR_PATTERNS, resolveCheckShell, CHECK_TIMEOUT_MS, NETWORK_CHECK_TIMEOUT_MS, MAX_CHECK_TIMEOUT_MS, CHECK_MAX_BUFFER_BYTES, pendingAction } from './auto-progress-check.mjs';
+import { checkPromise, executeCheck, preflightCheck, hasBashEnvExpansion, hasCheckError, isNetworkCheck, isFleetMailCheck, isSquashUnsafeLandingCheck, CHECK_ERROR_PATTERNS, resolveCheckShell, resolveCheckTimeout, CHECK_TIMEOUT_MS, NETWORK_CHECK_TIMEOUT_MS, FLEET_MAIL_CHECK_TIMEOUT_MS, MAX_CHECK_TIMEOUT_MS, CHECK_MAX_BUFFER_BYTES, pendingAction } from './auto-progress-check.mjs';
 import { readLedger, writeLedger, ledgerFile } from './auto-progress-ledger.mjs';
 import { run as watch } from './auto-progress-watch.mjs';
 import { run as digest } from './auto-progress-digest.mjs';
@@ -207,6 +207,30 @@ test('addCheck --timeout は MAX_CHECK_TIMEOUT_MS を超える値を上限に丸
   assert.deepEqual(probed, [MAX_CHECK_TIMEOUT_MS]);
   assert.equal(readLedger(ledgerFile(home)).at(-1).checkTimeoutMs, MAX_CHECK_TIMEOUT_MS);
 });
+test('isFleetMailCheck は auto-progress-fleet-mail-check.mjs と fleet-mail.mjs --sent-status を検出する', () => {
+  assert.equal(isFleetMailCheck('auto-progress-fleet-mail-check.mjs --mail x'), true);
+  assert.equal(isFleetMailCheck('node tools/fleet-mail.mjs --sent-status mail-1'), true);
+  assert.equal(isFleetMailCheck('node tools/fleet-mail.mjs --sent-status'), true);
+  assert.equal(isFleetMailCheck('node foo.mjs'), false);
+  assert.equal(isFleetMailCheck('fleet-mail.mjs --list'), false);
+  assert.equal(isFleetMailCheck(''), false);
+});
+
+test('resolveCheckTimeout: fleet-mail check の既定は FLEET_MAIL_CHECK_TIMEOUT_MS (210000)', () => {
+  // auto-progress-fleet-mail-check.mjs の行（checkTimeoutMs なし）→ 210000
+  assert.equal(resolveCheckTimeout({ check: 'auto-progress-fleet-mail-check.mjs --mail x' }), FLEET_MAIL_CHECK_TIMEOUT_MS);
+  // fleet-mail.mjs --sent-status → 210000
+  assert.equal(resolveCheckTimeout({ check: 'node tools/fleet-mail.mjs --sent-status mail-1' }), FLEET_MAIL_CHECK_TIMEOUT_MS);
+  // 明示 checkTimeoutMs があればそれを優先
+  assert.equal(resolveCheckTimeout({ check: 'auto-progress-fleet-mail-check.mjs --mail x', checkTimeoutMs: 45000 }), 45000);
+  // 無関係なコマンドは従来どおり 30000
+  assert.equal(resolveCheckTimeout({ check: 'node foo.mjs' }), CHECK_TIMEOUT_MS);
+});
+
+test('resolveCheckTimeout: fleet-mail check でも明示 timeout は MAX_CHECK_TIMEOUT_MS に丸められる', () => {
+  assert.equal(resolveCheckTimeout({ check: 'auto-progress-fleet-mail-check.mjs --mail x', checkTimeoutMs: 999999 }), MAX_CHECK_TIMEOUT_MS);
+});
+
 test('WeChat counts current/previous month only, inclusive since, ignores empty/invalid/unrelated data without exposing text', () => {
   const home = tmp(), dir = path.join(home, '.claude', 'line-openchat'); fs.mkdirSync(dir, { recursive: true });
   const since = '2026-09-30T12:30:00Z';

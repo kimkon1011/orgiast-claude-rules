@@ -25,6 +25,9 @@ export const CHECK_ERROR_PATTERNS = [
 
 export const CHECK_TIMEOUT_MS = 30000;
 export const NETWORK_CHECK_TIMEOUT_MS = 90000;
+// fleet-mail.mjs --sent-status は内側 spawn が 200 秒・GAS ロック待ちで最大約183秒かかる。
+// 外側の上限は内側より長く、かつ MAX_CHECK_TIMEOUT_MS 以下にする。
+export const FLEET_MAIL_CHECK_TIMEOUT_MS = 210000;
 export const MAX_CHECK_TIMEOUT_MS = 300000;
 export const NETWORK_TRANSIENT_PATTERN = /Could not resolve host|Failed to connect|timed out/i;
 // check の出力上限。64KB は gh/git 系のログ出力で簡単に超え、ENOBUFS で判定不能になっていた。
@@ -174,11 +177,16 @@ export function preflightCheck(row, { home, forceCheck = false, allowSessionStat
 export function resolveCheckTimeout(row) {
   const value = Number(row?.checkTimeoutMs);
   return Number.isFinite(value) && value > 0 ? Math.min(value, MAX_CHECK_TIMEOUT_MS)
-    : isNetworkCheck(row?.check) ? NETWORK_CHECK_TIMEOUT_MS
-      : isSessionProgressCheck(row) ? SESSION_CHECK_TIMEOUT_MS : CHECK_TIMEOUT_MS;
+    : isFleetMailCheck(row?.check) ? FLEET_MAIL_CHECK_TIMEOUT_MS
+      : isNetworkCheck(row?.check) ? NETWORK_CHECK_TIMEOUT_MS
+        : isSessionProgressCheck(row) ? SESSION_CHECK_TIMEOUT_MS : CHECK_TIMEOUT_MS;
 }
 export function isNetworkCheck(command) {
   return /(?:^|[;&|]\s*|\b)(?:git(?:\s+-[a-zA-Z0-9=\s.:\/\\\-]+)*\s+(?:fetch|ls-remote|pull|push)\b|gh\s+|curl\s+)/i.test(String(command || ''));
+}
+export function isFleetMailCheck(command) {
+  const text = String(command || '');
+  return /auto-progress-fleet-mail-check\.mjs/.test(text) || /fleet-mail\.mjs[\s\S]*--sent-status/.test(text);
 }
 export const oneLine = (value, limit = 240) => String(value || '').split(/\r?\n/, 1)[0].trim().slice(0, limit);
 export const lastLine = value => String(value || '').trim().split(/\r?\n/).at(-1)?.trim().slice(0, 240) || '';

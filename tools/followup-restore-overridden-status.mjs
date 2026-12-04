@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const TARGET_REASON_PREFIX = '必須列不足:';
 const ORIGINAL_REASON_MARKER = '／従来理由:';
@@ -132,11 +132,7 @@ export function run({ ledgerPath, apply = false, now = new Date() }) {
   return { plan, backupPath, verified, output: formatReport(plan, { applied: true, backupPath, verified }) };
 }
 
-function isEntry() {
-  return process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-}
-
-if (isEntry()) {
+if (isEntry(import.meta.url)) {
   try {
     const result = run(parseArgs(process.argv.slice(2)));
     console.log(result.output);

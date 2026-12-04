@@ -18,6 +18,7 @@ import { FOLDERS } from './hub-push.mjs';
 import { buildClaudeHeadlessArgs } from './auto-session-executor.mjs';
 import { resolveClaudeExecutableFromDisk, sanitizeClaudeSupervisorEnv } from './claude-exe.mjs';
 import { runBounded } from './lib/quota-sweep-process.mjs';
+import { isPcAllowedFor, taskCategory } from './lib/account-scope.mjs';
 
 export const PACE_VERSION = 1;
 export const WINDOW_MS = 7 * 24 * 3600 * 1000;
@@ -548,7 +549,8 @@ export async function launchPaceTasks({
   const pickTasks = await loadPickTasks();
   if (!pickTasks || count <= 0) return { launched: [], queue: readQueue(home), skipped: pickTasks ? 'count-0' : 'queue-module-missing' };
   const queue = readQueue(home);
-  const picked = pickTasks({ queue, host, account, count, eligible, now: nowMs });
+  const picked = pickTasks({ queue, host, account, count,
+    eligible: (task) => isPcAllowedFor(host, taskCategory(task)) && (!eligible || eligible(task)), now: nowMs });
   const nextQueue = queue;
   const tasks = Array.isArray(picked?.tasks) ? picked.tasks : [];
   const launched = [];

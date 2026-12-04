@@ -261,8 +261,27 @@ export function buildInboxText(result) {
   ].join('\n');
 }
 
+// kim-inbox の JSON ファイルを直読みし、指定日の delegation-ratio-watch エントリを探す。
+// 副作用なし。見つからなければ null を返す。
+export function readBackInbox(home, dateKey) {
+  const inboxDir = path.join(home, '.claude', 'kim-inbox');
+  let files;
+  try { files = fs.readdirSync(inboxDir); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  const today = dateKey.replace('delegation-ratio-', '');
+  for (const f of files) {
+    if (!f.endsWith('.json') || !f.startsWith('ki-')) continue;
+    try {
+      const item = JSON.parse(fs.readFileSync(path.join(inboxDir, f), 'utf8'));
+      if ((item.key === dateKey || item.source === 'delegation-ratio-watch') && item.createdAt && item.createdAt.startsWith(today)) {
+        return item;
+      }
+    } catch { /* 破損ファイルは無視 */ }
+  }
+  return null;
+}
+
 // kim-inbox に info を積む
-export function notifyInbox(result, home = os.homedir(), execImpl = execFileSync) {
+export function notifyInbox(result, home = os.homedir(), execImpl = execFileSync, readBackImpl = readBackInbox) {
   if (!result.alert) return null;
   const selfDir = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
   const cli = path.join(selfDir, 'kim-inbox.mjs');
@@ -279,9 +298,18 @@ export function notifyInbox(result, home = os.homedir(), execImpl = execFileSync
     const args = [cli, '--add', '--body-file', bodyFile, '--kind', 'info', '--source', 'delegation-ratio-watch', '--key', dateKey];
     // 異常の深刻度が高い（deferred ≥ 10 かつ quota_wait ≥ 50）なら urgent
     if (result.deferred.noFallback >= 10 && result.quotaWaitCalls >= 50) args.push('--urgent');
-    execImpl(process.execPath, args, { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+    execImpl(process.execPath, args, { encoding: 'utf8', windowsHide: true, timeout: 120000 });
     return text;
   } catch (e) {
+    try {
+      const confirmed = readBackImpl(home, dateKey);
+      if (confirmed) {
+        console.error(`[delegation-ratio-watch] inbox delivery failed: ${e.message} but entry ${dateKey} was confirmed registered`);
+        return text;
+      }
+    } catch (readError) {
+      console.error(`[delegation-ratio-watch] read-back also failed: ${readError.message}`);
+    }
     console.error(`[delegation-ratio-watch] inbox delivery failed: ${e.message}`);
     return null;
   } finally {

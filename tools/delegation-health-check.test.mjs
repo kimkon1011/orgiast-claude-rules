@@ -1702,6 +1702,22 @@ test('cheap-code が HTTP 402 で cooldown を張った fallback 行も外部要
   assert.equal(collectFindings({ home: dir, now: NOW }).some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false);
 });
 
+test('OpenRouter 504 server-error の fallback 行は infra_transient として全滅の high にしない', () => {
+  const dir = home();
+  const tail504 = '指定されたパターンのファイルが見つかりませんでした。Retrying provider attempt (0 buffered tool call(s) discarded) [kind=http, reason=server-error, statusCode=504]';
+  write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row({
+    t: `2026-09-09T10:${min}:10.000Z`, provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    status: 1, out: 0, secs: 120, launched: true, stderrTail: tail504,
+  })).join(''));
+  const findings = collectFindings({ home: dir, now: NOW });
+  assert.equal(findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false,
+    'OpenRouter 504 server-error は一時的なインフラ障害であり、レーン全滅として起票してはならない');
+  // 504 は benign として扱われ、provider_usage_limit (low) に落ち着く
+  assert.ok(findings.some((f) => f.id === 'provider_usage_limit' && f.provider === 'fallback') ||
+    !findings.some((f) => f.severity === 'high' && f.provider === 'fallback'),
+    '504 fallback 行は low の provider_usage_limit になるか、finding 自体を出さない');
+});
+
 test('status:ok out:0 の gemini プローブ行だけでは lane_outage_unrepaired を出さない', () => {
   const dir = home();
   const probeRows = [0, 1, 2, 3, 4, 5].map((i) => row({

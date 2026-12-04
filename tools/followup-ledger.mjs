@@ -20,6 +20,7 @@ import { getAdapter, recordMockSpawn } from './lib/followup-adapters.mjs';
 import { buildPcIdentityIndex, pcMapEntries } from './fleet-pc-identity.mjs';
 import { checkTema, formatTemaFindings, stripTemaRecord } from './lib/tema-check.mjs';
 import { scanReports } from './ledger-open-item.mjs';
+import { auditScheduleDeferrals } from './lib/schedule-deferral.mjs';
 import {
   buildSpec, specOf, withSpecInNote, evaluateSpec, lagMinutes, isExpired, openDependents, ownUnfired,
   checkStatusAgainstLedger, OPEN_STATES,
@@ -648,6 +649,17 @@ export function rowFromArgs(flags, { now = new Date(), config = DEFAULT_CONFIG }
   return row;
 }
 
+const DUE_AT_ERROR = '返答期限(--due)が空か日付として正しくありません。期限が無いことを理由に諦めず、AIが期限を決めて入れ直す（決まった期限がなければ翌営業日18:00を目安に、納期に間に合うよう前倒しで仮の期限を入れる）。';
+
+export function assertDueAt(row) {
+  if (!String(row?.dueAt || '').trim() || !Number.isFinite(Date.parse(row.dueAt))) {
+    const error = new Error(DUE_AT_ERROR);
+    error.code = 'FOLLOWUP_DUE_REQUIRED';
+    throw error;
+  }
+  return row;
+}
+
 export function assertStatusReason(status, reason) {
   if ((status === '止まった' || status === 'エスカレーション') && !String(reason || '').trim()) {
     throw new Error(`${status} には状態理由が必須です`);
@@ -1007,6 +1019,8 @@ async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
         );
       }
     } else {
+      // 新規 append は cmdAdd 以外の呼び出し元からも来るため、書込直前にも守る。
+      assertDueAt(row);
       await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${lastCol}`, [rowToValues(row)]);
     }
 
@@ -1014,6 +1028,7 @@ async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
     delete store.items.find((r) => r.id === row.id)._pendingSheet;
     await persistHistory(ctx);
   } catch (error) {
+    if (error.code === 'FOLLOWUP_DUE_REQUIRED') throw error;
     store.pendingSync = true;
     store.syncError = classifySheetError(error, config).message;
     saveLocalStore(store);
@@ -1264,7 +1279,10 @@ async function cmdSync(flags, ctxBase = {}) {
         // Re-read before each append; never overwrite an existing sheet row.
         const values = await sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
         if (values.some(v => String(v[0]) !== row.id && key(valuesToRow(v)) === key(row))) throw new Error('同じ相手・同じ依頼が台帳にあります');
-        if (!values.some((v) => String(v[0]) === row.id)) await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${columnLetter(HEADERS.length)}`, [rowToValues(row)]);
+        if (!values.some((v) => String(v[0]) === row.id)) {
+          assertDueAt(row);
+          await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${columnLetter(HEADERS.length)}`, [rowToValues(row)]);
+        }
         delete row._pendingSheet;
         synced++;
         saveLocalStore(store);
@@ -1327,6 +1345,16 @@ async function cmdAdd(flags, ctxBase = {}) {
   if (!row.id) throw new Error('--id が必要です');
   assertStatusReason(row.status, row.statusReason);
   const existing = store.items.find((r) => r.id === row.id);
+  // upsert で期限を省略した場合は、既存の有効な期限を消さずに引き継ぐ。
+  if (existing && flags.upsert && !String(row.dueAt || '').trim()) row.dueAt = existing.dueAt;
+  try {
+    assertDueAt(row);
+  } catch (error) {
+    const errors = [error.message || String(error)];
+    console.error(errors[0]);
+    console.log(JSON.stringify({ ok: false, state: '期限なしで差戻し', errors }));
+    return 2;
+  }
   if (existing && !flags.upsert) throw new Error(`同じ依頼IDが既にあります: ${row.id}（--upsert で更新）`);
   if (existing && flags.upsert) {
     Object.assign(existing, row, { nudgeCount: existing.nudgeCount, lastSentAt: existing.lastSentAt, lastSentId: existing.lastSentId });
@@ -1842,6 +1870,7 @@ async function cmdReport(flags, ctxBase = {}) {
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : (config.spreadsheetId ? 'sheet' : 'local');
   const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets });
   const { store } = loaded;
+  const scheduleFindings = auditScheduleDeferrals(store.items);
   const now = resolveNow(ctxBase.now);
   const missingOwner = missingOwnerRows(store, now, currentPcName({ hostname: ctxBase.hostname }), {
     pcMap: ctxBase.pcMap || loadFleetPcMap(), pcAliases: config.pcAliases,
@@ -1858,6 +1887,9 @@ async function cmdReport(flags, ctxBase = {}) {
     { title: '成果警告', rows: outcomeWarnings },
   ];
   const lines = ['# followup-ledger 朝の報告', `時刻: ${toIsoJst(now)}`];
+  if (scheduleFindings.length) {
+    lines.push('', '## 先延ばしの点検', '', ...scheduleFindings.map(({ id, field, phrase }) => `- ${id} / ${field} / ${phrase}`));
+  }
   if (store.pendingSync || loaded.sheetError) lines.push(`シート未同期（${store.syncError || loaded.sheetError}）`);
   for (const section of sections) lines.push('', `## ${section.title}`, '', ...(section.rows.length ? reportTable(section.rows) : ['該当なし']));
   const body = `${lines.join('\n')}\n`;
@@ -1865,7 +1897,7 @@ async function cmdReport(flags, ctxBase = {}) {
   atomicText(file, body);
   const key = `followup-morning-${toIsoJst(now).slice(0, 10).replace(/-/g, '')}`;
   const spawns = [];
-  if (flags['kim-inbox'] && !store.history.some((h) => h.id === key && h.reason === 'morning-report')) {
+  if (flags['kim-inbox'] && scheduleFindings.length === 0 && !store.history.some((h) => h.id === key && h.reason === 'morning-report')) {
     const args = [path.join(REPO_ROOT, 'tools', 'kim-inbox.mjs'), '--add', '--kind', 'info', '--force-kind', '--body-file', file, '--dedupe-key', key, '--source', 'followup-ledger'];
     const mock = process.env.FOLLOWUP_ADAPTER === 'mock';
     const dryRun = Boolean(flags['dry-run'] || ctxBase.dryRun);
@@ -1881,9 +1913,9 @@ async function cmdReport(flags, ctxBase = {}) {
       await persistHistory({ ...loaded, storeMode, config });
     }
   }
-  if (flags.json) console.log(JSON.stringify({ file, sections, spawns, pendingSync: store.pendingSync }, null, 2));
+  if (flags.json) console.log(JSON.stringify({ file, sections, scheduleFindings, spawns, pendingSync: store.pendingSync }, null, 2));
   else console.log(body);
-  return 0;
+  return scheduleFindings.length ? 2 : 0;
 }
 
 async function cmdCheck(flags, ctxBase = {}) {

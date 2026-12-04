@@ -1,44 +1,69 @@
-# followup-ledger 誤上書き status 復元ツール 実装報告
-
-## 実データ dry-run
-
-実行コマンド（`--apply` なし）:
-
-```text
-node tools/followup-restore-overridden-status.mjs --ledger %USERPROFILE%\.claude\followup-ledger\ledger.json
-```
-
-件数内訳:
-
-```text
-対象件数: 130
-復元できる件数: 4
-復元元不明の件数: 126
-```
-
-実データの `ledger.json` は書き換えていない。
+# CODEX_REPORT
 
 ## 変更ファイル
 
-- `tools/followup-restore-overridden-status.mjs`
-- `tools/followup-restore-overridden-status.test.mjs`
+- `tools/send-consistency-check.mjs`
+  - follow-up ledger の Sheets クライアント生成で `deps.fetchImpl` を流用せず、`deps.sheetsFetchImpl` のみを渡すよう変更。
+  - Calendar 取得で `deps.fetchImpl` を流用せず、`deps.calendarFetchImpl` のみを渡すよう変更。
+  - `deps.createSheetsClient` / `deps.listCalendarEvents` のテスト用注入口を追加。未指定時は従来どおり動的 import する。
+  - Gmail の `gmailData` / `readRecentSent` と `fetchHistory` の `deps.fetchImpl` 経路は変更していない。
+- `tools/send-consistency.test.mjs`
+  - Discord REST 用 `fetchImpl` が Sheets / Calendar に渡らず、両スタブが `fetchImpl: undefined` を受ける回帰テストを追加。
+  - `deps.sheetsFetchImpl` が Sheets クライアントだけへ渡る回帰テストを追加。
 - `CODEX_REPORT.md`
+  - 実装内容、テスト実績、差分統計を記録。
+
+`tools/` 配下の `assertSendConsistency` 呼び出し元を全件確認した。Discord 呼び出し元の `fetchImpl` は Discord REST と Gmail/履歴取得に引き続き必要であり、今回の分離によって Sheets/Calendar への伝播だけが止まるため、呼び出し元は変更していない。
 
 ## テスト結果
 
+実行コマンド:
+
 ```text
-node --test tools/followup-restore-overridden-status.test.mjs
-tests 5
-pass 5
-fail 0
+node --test tools/send-consistency.test.mjs
 ```
 
-確認項目:
+実際の集計出力:
 
-1. 必須列不足だけで止まった行を、誤上書き時刻より前の同一IDの最終履歴 status へ戻す。
-2. `／従来理由:` を含む行を対象外にする。
-3. 履歴が無い行を変更せず、復元元不明に数える。
-4. dry-run でファイルを1バイトも変更しない。
-5. `--apply` で同一ディレクトリにバックアップを作り、復元履歴を追記する。
+```text
+tests 55
+suites 0
+pass 55
+fail 0
+cancelled 0
+skipped 0
+todo 0
+duration_ms 632.1938
+```
 
-依頼IDが空の行は履歴との一意な対応を証明できないため、推測せず復元元不明として扱う。
+実行コマンド:
+
+```text
+node --test tools/discord-dm.test.mjs
+```
+
+実際の集計出力:
+
+```text
+tests 24
+suites 0
+pass 24
+fail 0
+cancelled 0
+skipped 0
+todo 0
+duration_ms 3995.2707
+```
+
+## git diff --stat 89f23554..HEAD
+
+```text
+ CODEX_REPORT.md                  | 69 ++++++++++++++++++++++++++++++++++++++++
+ tools/send-consistency-check.mjs |  9 +++---
+ tools/send-consistency.test.mjs  | 25 +++++++++++++++
+ 3 files changed, 99 insertions(+), 4 deletions(-)
+```
+
+## 指示書との差異
+
+指示書で存在しないと明記された `tools/send-consistency-check.test.mjs` は作成せず、指定どおり実在する `tools/send-consistency.test.mjs` にテストを追記した。

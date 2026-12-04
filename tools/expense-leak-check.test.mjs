@@ -13,7 +13,7 @@ const wallet = { id: 7, type: 'credit_card', name: '金立替／テスト' };
 const txn = (id, extra = {}) => ({ id, walletable_id: wallet.id, walletable_type: wallet.type, status: 1, date: '2026-10-01', description: 'テスト商店', amount: 1599, account: wallet.name, ...extra });
 const budget = () => ({ gmail: { 'kim@orgiast.jp': 0, 'seisaku-team@orgiast.jp': 0 }, gmailUnavailable: {}, yahoo: 0, yahooUnavailable: false, yahooUnavailableReason: '', yahooFailed: false, yahooUnverified: 0 });
 const emptySearch = async (script) => ({ code: 0, stdout: script.includes('gmail-search') ? '{"messages":[]}' : '（該当なし）' });
-const metadata = { sheets: [{ properties: { title: TAB, gridProperties: { rowCount: 1000, frozenRowCount: 1 } } }] };
+const metadata = { sheets: [{ properties: { sheetId: 7, title: TAB, gridProperties: { rowCount: 1000, frozenRowCount: 1 } } }] };
 function harness(transactions, overrides = {}) {
   const calls = { searches: 0, notify: 0, append: [], save: [] };
   let written = [];
@@ -213,14 +213,28 @@ test('Sheet error checkpoints classification for retry without another inbox sea
 });
 test('Sheets helper appends RAW and checks existing headers without rewriting', async () => {
   const requests = [];
+  let values = [HEADER];
   const client = createSheetsClient({ getToken: async () => 'fake-token', fetchImpl: async (url, init) => {
     requests.push({ url, init });
-    return { ok: true, json: async () => url.includes('fields=') ? metadata : { values: [HEADER] } };
+    if (init.method === 'POST') {
+      const batch = JSON.parse(init.body).requests;
+      if (batch[0].createDeveloperMetadata) return {ok: true, json: async () => ({replies: [{createDeveloperMetadata: batch[0].createDeveloperMetadata}]})};
+      const write = batch[0].updateCells;
+      assert.equal(write.start.columnIndex, 0);
+      values.push(...write.rows.map(row => row.values.map(cell => {
+        const raw = cell.userEnteredValue;
+        return raw ? raw.stringValue ?? raw.numberValue ?? raw.boolValue : '';
+      })));
+      return { ok: true, json: async () => ({replies: [{}, {deleteDeveloperMetadata: {deletedDeveloperMetadata: [{}]}}]}) };
+    }
+    return { ok: true, json: async () => url.includes('fields=') ? metadata : { values: structuredClone(values) } };
   } });
   await client.ensure('test', TAB, HEADER);
   assert.ok(requests.every((r) => r.init.method === 'GET'));
   await client.append('test', `'${TAB}'!A:M`, [sheetRows([{ ...txn(1), verdict: '不明(要確認)', evidence: [] }], opts().today)[0]]);
-  assert.match(requests.at(-1).url, /valueInputOption=RAW/);
+  assert.equal(requests.at(-1).init.method, 'GET');
+  assert.equal(values[0], HEADER);
+  assert.equal(values.length, 2);
 });
 test('Sheets helper resets a dragged freeze line back to one header row', async () => {
   const requests = [];

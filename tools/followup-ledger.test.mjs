@@ -30,6 +30,7 @@ import {
   FIELDS,
   isOffSiteTask,
   siteConstraint,
+  assertDueAt,
   CAFE_SOLO_REASON,
   isPreShiftPickupMailException,
 } from './followup-ledger.mjs';
@@ -117,6 +118,59 @@ function addArgs(id, overrides = {}) {
     ...(overrides.extra || []),
   ];
 }
+
+function withoutDue(args) {
+  const index = args.indexOf('--due');
+  if (index >= 0) args.splice(index, 2);
+  return args;
+}
+
+async function captureConsole(fn) {
+  const stdout = [];
+  const stderr = [];
+  const originalLog = console.log;
+  const originalError = console.error;
+  console.log = (...args) => stdout.push(args.join(' '));
+  console.error = (...args) => stderr.push(args.join(' '));
+  try {
+    const result = await fn();
+    return { result, stdout: stdout.join('\n'), stderr: stderr.join('\n') };
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+  }
+}
+
+test('期限ゲート: 空・不正日付を拒否し、有効期限で再登録でき、upsert は既存期限を保持する', async () => {
+  assert.throws(() => assertDueAt({ dueAt: '' }), /AIが期限を決めて入れ直す/);
+  assert.throws(() => assertDueAt({ dueAt: 'not-a-date' }), /AIが期限を決めて入れ直す/);
+  const dir = tmpDir('due-gate');
+  const mockFile = writeMock(dir, { replies: {}, fail: {}, sent: [] });
+  const config = baseConfig(dir);
+  await withEnv(baseEnv(dir, mockFile), async () => {
+    const empty = await captureConsole(() => main(withoutDue(addArgs('DUE-EMPTY')), { config, storeMode: 'local' }));
+    assert.equal(empty.result, 2);
+    assert.match(`${empty.stdout}\n${empty.stderr}`, /AIが期限を決めて入れ直す/);
+    assert.match(empty.stdout, /"state":"期限なしで差戻し"/);
+    assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 0);
+
+    for (const invalidDue of ['not-a-date', '2026-13-45']) {
+      const invalid = await captureConsole(() => main(addArgs(`DUE-${invalidDue}`, { due: invalidDue }), { config, storeMode: 'local' }));
+      assert.equal(invalid.result, 2);
+      assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 0);
+    }
+
+    const validDue = '2027-01-15T18:00:00+09:00';
+    assert.equal(await main(addArgs('DUE-EMPTY', { due: validDue }), { config, storeMode: 'local' }), 0);
+    assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 1);
+
+    const upsert = withoutDue(addArgs('DUE-EMPTY', { task: '更新後の依頼', extra: ['--upsert'] }));
+    assert.equal(await main(upsert, { config, storeMode: 'local' }), 0);
+    const stored = loadLocalStore(path.join(dir, 'ledger.json')).items.find((row) => row.id === 'DUE-EMPTY');
+    assert.equal(stored.dueAt, validDue);
+    assert.equal(stored.task, '更新後の依頼');
+  });
+});
 
 test('parseArgs / computeDue / decideAction basics', () => {
   const p = parseArgs(['check', '--id', 'X', '--dry-run']);
@@ -863,6 +917,16 @@ test('T6 (a) グロボが受けた依頼が朝の報告に載る', async () => {
     assert.equal(mock().sent.length, 0);
     await run(['report', '--kim-inbox', '--dry-run'], { now: new Date('2026-11-29T07:30:00+09:00'), spawn });
     assert.equal(store().history.filter((h) => h.reason === 'morning-report').length, 1);
+  });
+});
+
+test('先延ばしがある朝報告を金さん受信箱に登録しない', async () => {
+  await outcomeScenario('schedule-deferral', async ({ dir, add, run, store, mock }) => {
+    await add('F1', ['--reason', '帰国後に確認します']);
+    assert.equal(await run(['report', '--morning', '--kim-inbox']), 2);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /F1 \/ 状態理由 \/ 帰国後/);
+    assert.equal((mock().spawns || []).length, 0);
+    assert.equal(store().history.some(h => h.reason === 'morning-report'), false);
   });
 });
 

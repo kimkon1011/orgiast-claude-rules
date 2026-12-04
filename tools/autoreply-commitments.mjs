@@ -190,7 +190,13 @@ export async function auditCommitments({ home = process.env.ORGIAST_HOME || os.h
   let count = 0;
   for (const row of readLatest(home).values()) {
     if (row.status !== 'unexecuted' || !(now - Date.parse(row.ts) > DAY)) continue;
-    await report(home, row, post, `:audit:${new Date(now + JST).toISOString().slice(0, 10)}`);
+    try {
+      await report(home, row, post, `:audit:${new Date(now + JST).toISOString().slice(0, 10)}`);
+    } catch (error) {
+      if (error?.message !== 'kim-inbox: 台帳が使用中です') throw error;
+      console.error(`台帳が使用中のため今回の通知を見送りました（翌日の監査で再通知されます）: ${row.id}`);
+      continue;
+    }
     count++;
   }
   return count;

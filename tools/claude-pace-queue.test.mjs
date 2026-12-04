@@ -19,7 +19,7 @@ function baseQueue(overrides = {}) {
       },
       {
         id: 'Q-014-02', host: '014', priority: 2, weight: 'small',
-        title: '設計書', prompt: '設計する。', output: 'out/b', done: '設計書',
+        title: '設計書', category: 'event-production', prompt: '設計する。', output: 'out/b', done: '設計書',
         state: '未着手', lastRunAt: null, source: 'test',
       },
       {
@@ -65,6 +65,45 @@ test('000 は common も拾う', () => {
   assert.deepEqual(tasks.map((t) => t.id), ['Q-COM-01']);
 });
 
+test('008 は非eventを残してeventだけ選ぶ（明示categoryを優先）', () => {
+  const queue = { tasks: [
+    { id: 'Q-008-03', host: '008', title: '全社監査', category: 'other', state: '未着手' },
+    { id: 'explicit-other', host: '008', title: 'イベントの自動化基盤', category: 'other', state: '未着手' },
+    { id: 'unknown', host: '008', title: '定時作業', state: '未着手' },
+    { id: 'event', host: '008', title: 'イベント営業', state: '未着手' },
+    { id: 'production', host: '008', category: 'event-production', state: '未着手' },
+  ] };
+  const result = pickTasks({ queue, host: '008', count: 10 });
+  assert.deepEqual(result.tasks.map(({ id }) => id), ['event', 'production']);
+  assert.equal(result.queue.tasks.find(({ id }) => id === 'Q-008-03').state, '未着手');
+});
+
+test('非eventの未着手はevent補充を妨げず明示categoryを保持する', () => {
+  const result = refillFromNewOfferings({ host: '008', queue: {
+    tasks: [{ id: 'non-event', host: '008', category: 'other', state: '未着手' }],
+    newOfferings: [
+      { id: 'other', host: '008', category: 'other', rank: 1, state: '未着手' },
+      { id: 'event', host: '008', category: 'event-production', rank: 2, state: '未着手', title: '制作' },
+    ],
+  } });
+  assert.equal(result.added.offeringId, 'event');
+  assert.equal(result.added.category, 'event-production');
+});
+
+test('補充は明示された空・nullのcategoryを保持しeventへ再分類しない', () => {
+  for (const category of ['', null]) {
+    const result = refillFromNewOfferings({ host: '011', queue: {
+      tasks: [],
+      newOfferings: [{ id: 'explicit-unknown', host: '011', category, rank: 1, state: '未着手', title: 'イベントの運用基盤' }],
+    } });
+    assert.ok(result.added);
+    assert.equal(Object.hasOwn(result.added, 'category'), true);
+    assert.equal(result.added.category, category);
+    const reassigned = { tasks: [{ ...result.added, host: '008' }] };
+    assert.deepEqual(pickTasks({ host: '008', queue: reassigned }).tasks, []);
+  }
+});
+
 test('完了済み・実行中を選ばない', () => {
   const { tasks } = pickTasks({ queue: baseQueue(), host: '008', count: 3, now: 1 });
   assert.equal(tasks.length, 0);
@@ -75,9 +114,9 @@ test('完了済み・実行中を選ばない', () => {
 test('priority 昇順 → id 昇順で選ぶ', () => {
   const queue = baseQueue({
     tasks: [
-      { id: 'Q-014-09', host: '014', priority: 2, title: 'b', prompt: 'x', state: '未着手' },
-      { id: 'Q-014-08', host: '014', priority: 1, title: 'a', prompt: 'x', state: '未着手' },
-      { id: 'Q-014-07', host: '014', priority: 1, title: 'c', prompt: 'x', state: '未着手' },
+      { id: 'Q-014-09', host: '014', category: 'event-production', priority: 2, title: 'b', prompt: 'x', state: '未着手' },
+      { id: 'Q-014-08', host: '014', category: 'event-production', priority: 1, title: 'a', prompt: 'x', state: '未着手' },
+      { id: 'Q-014-07', host: '014', category: 'event-production', priority: 1, title: 'c', prompt: 'x', state: '未着手' },
     ],
   });
   const { tasks } = pickTasks({ queue, host: '014', count: 2, now: Date.parse('2026-11-27T12:00:00.000Z') });
@@ -104,11 +143,11 @@ test('社外送信を含むタスクは弾かれ rejected に入る', () => {
   const queue = baseQueue({
     tasks: [
       {
-        id: 'Q-BAD-01', host: '014', priority: 1, title: '顧客へメールを送る',
+        id: 'Q-BAD-01', host: '014', category: 'event-sales', priority: 1, title: '顧客へメールを送る',
         prompt: '完了後に送信する。', state: '未着手',
       },
       {
-        id: 'Q-014-01', host: '014', priority: 2, title: '下書きのみ',
+        id: 'Q-014-01', host: '014', category: 'event-sales', priority: 2, title: '下書きのみ',
         prompt: 'メールは下書きまで。送信は承認経路に回す。', state: '未着手',
       },
     ],

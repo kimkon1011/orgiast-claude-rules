@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { checkAnyoneOnDrive, judge, HOOK_MATCHER, checkExternalLinks, assertExternalLinks, externalBodyFileMain } from './share-before-send-gate.mjs';
+import { checkAnyoneOnDrive, checkLiveLinks, judge, HOOK_MATCHER, checkExternalLinks, assertExternalLinks, externalBodyFileMain } from './share-before-send-gate.mjs';
 import { assertCuramaLinks } from './curama-share-gate-adapter.mjs';
 import { runHook } from './gate-hook-runner.mjs';
 import { dispatch } from './hook-dispatch.mjs';
@@ -75,14 +75,15 @@ test('all requested tools match and self-only Gmail passes', async t => {
   assert.equal((await judge(input, opts)).decision, 'pass');
   input.tool_input.cc = 'other@example.com'; assert.equal((await judge(input, opts)).decision, 'block');
 });
-test('CLI malformed input and missing body file fail open; malformed or missing ledger still denies', t => {
+test('CLI malformed input retains legacy handling; unreadable body and missing ACL deny', t => {
   const opts = fixture(t);
   const run = (input, home = opts.dir) => spawnSync(process.execPath, ['--import', pathToFileURL(opts.offlinePath).href, 'tools/share-before-send-gate.mjs'], { input, encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: home } });
-  for (const raw of ['{broken', JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'node tools/discord-dm.mjs user --body-file /does-not-exist' } })]) {
+  for (const raw of ['{broken']) {
     const result = run(raw); assert.equal(result.status, 0); assert.equal(result.stdout, ''); assert.equal(result.stderr.trim().split('\n').length, 1);
   }
   fs.writeFileSync(opts.ledgerPath, 'bad json');
   const deny = r => JSON.parse(r.stdout).hookSpecificOutput.permissionDecision;
+  assert.equal(deny(run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'node tools/discord-dm.mjs user --body-file /does-not-exist' } }))), 'deny');
   assert.equal(deny(run(JSON.stringify(message()))), 'deny');
   assert.equal(deny(run(JSON.stringify(message()), path.join(opts.dir, 'no-ledger'))), 'deny');
 });
@@ -407,4 +408,27 @@ test('external mp4 and folder body files pass for both shells', async t => {
       assert.equal(result.checks[0].ok, true);
     }
   }
+});
+
+test('live ACL requires every explicit Google recipient and ignores expired grants', async () => {
+  const recipients = ['first@orgiast.jp', 'second@orgiast.jp'];
+  const first = { type: 'user', emailAddress: recipients[0], role: 'reader' };
+  const second = { type: 'user', emailAddress: recipients[1].toUpperCase(), role: 'commenter' };
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions: [first, second] }))).decision, 'pass');
+  for (const permissions of [[first], [first, { ...second, expirationTime: '2000-01-01T00:00:00Z' }], [first, { ...second, deleted: true }]]) {
+    assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
+  }
+});
+
+test('live hook uses current ACL for internal recipients, even with a stale share record', async t => {
+  const opts = fixture(t);
+  fs.writeFileSync(opts.ledgerPath, JSON.stringify({ ts: new Date().toISOString(), fileId: 'file123', emails: ['anyone-with-link'] }));
+  const checkLive = (text, recipients) => checkLiveLinks(text, recipients, externalMocks({ permissions: [
+    { type: 'user', emailAddress: 'first@orgiast.jp', role: 'reader' },
+  ] }));
+  const input = { tool_name: 'mcp__claude_ai_Gmail__send_message', tool_input: { to: 'first@orgiast.jp', body: url } };
+  assert.equal((await judge(input, { ...opts, checkLive })).decision, 'pass');
+  input.tool_input.cc = 'second@orgiast.jp';
+  assert.equal((await judge(input, { ...opts, checkLive })).decision, 'block');
+  assert.equal((await judge(message(), { ...opts, checkLive })).decision, 'block');
 });

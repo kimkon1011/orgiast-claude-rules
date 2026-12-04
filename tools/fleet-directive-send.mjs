@@ -122,7 +122,7 @@ export function resolvePushRepo({
       // This clone is exclusively for directive delivery. Never use it for other work:
       // abandoned local commits and files are deliberately discarded on each send.
       git(dir, ['fetch', 'origin', 'main'], spawnSync);
-      git(dir, ['checkout', '-B', 'main', 'origin/main'], spawnSync);
+      git(dir, ['checkout', '-f', '-B', 'main', 'origin/main'], spawnSync);
       git(dir, ['reset', '--hard', 'origin/main'], spawnSync);
       git(dir, ['clean', '-fd'], spawnSync);
     }
@@ -130,7 +130,7 @@ export function resolvePushRepo({
     try {
       if (fs.existsSync(dir)) {
         reclaim(dir);
-        git(dir, ['checkout', '-B', 'main', 'origin/main'], spawnSync);
+        git(dir, ['checkout', '-f', '-B', 'main', 'origin/main'], spawnSync);
         git(dir, ['reset', '--hard', 'origin/main'], spawnSync);
         git(dir, ['clean', '-fd'], spawnSync);
       }
@@ -220,7 +220,7 @@ export function main(argv = process.argv.slice(2), options = {}) {
       directive.pr = published.url;
     } catch (error) {
       const cleanupErrors = [];
-      for (const args of [['checkout', '-B', 'main', 'origin/main'], ['reset', '--hard', 'origin/main'], ['clean', '-fd'], ['branch', '-D', branch]]) {
+      for (const args of [['checkout', '-f', '-B', 'main', 'origin/main'], ['reset', '--hard', 'origin/main'], ['clean', '-fd'], ['branch', '-D', branch]]) {
         try { runGit(args); } catch (cleanupError) { cleanupErrors.push(cleanupError.message); }
       }
       if (cleanupErrors.length) error.message += ` (cleanup failed: ${cleanupErrors.join('; ')})`;

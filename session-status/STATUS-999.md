@@ -1,7 +1,7 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-04 20:11 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-05 00:11 JST
 
 - claude auth: auth status タイムアウト
-- 案件数: 66
+- 案件数: 69
 
 - 999・apps-script-browser-inv-1203・完了・INVENTORY.md・USABLE.txt・DONE.txt を作成済み（2026-12-03 22:28）・期限なし・次:なし（Apps Script 作業側が USABLE.txt を読んで使うプロファイルを選ぶ）
 - 999・apps-script-fix-999-bound-1203・停止・shirakawa@orgiast.jp のプロファイルはこのPCに無いことを確認済み（SHIRAKAWA.md）。197件のスクリプトID確定・V8化は、このセッションにブラウザ操作ツール（Chrome拡張・画面操作）が無く、かつ kim@/seisaku-team@ の「空き」プロファイルは実際にはGoogleへのログイン済みセッションではない（実測）た・期限なし（指示書に期限の記載なし）・次:金さんの判断待ち。REPORT.md の「金さんに判断してほしいこと」を参照（a: このPCで誰かが一度ログインする／b: 別の対話セッションでChrome拡張・画面操作を有効にして再実行、のいずれか）。ログインさえ済めば、197件の処理はPlaywright自動化スクリプト（Codex作成・本セッションで設計済み）で無人実行できる見込み。
@@ -12,8 +12,11 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/04 20:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/05 00:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・gb-reports-drive-sync-1204・完了・sync-reports-to-drive.mjs への usage.md 同期対応（buildUsageMarkdown 追加・main 先頭での usage.md 生成・targets へ usage-999.md 追加）が完了し、node --check の構文検証と全文確認で合格した・期限なし・次:なし（次回の同期実行で usage.md が生成され usage-999.md として Drive へ反映される。本番実行は未実施なので初回実行時に uploaded ログで実物確認すること）
+- 999・gb-reports-drive-sync-1204b・完了・GbReportsDriveSync999の登録・初回配置・Drive読み戻し確認まで完了した・期限なし・次:なし（15分おきの定期実行に任せる。次回は22:45頃）
+- 999・gb-reports-overwrite-1204c・完了・drive-upload-samepattern.mjs を新規作成し、node -c 構文チェックOK、実際のアップロード実行で {"id":"1ddpO76u6dkVVhezlMhzca3AXMCeHYlTL","name":"RESULT-999-overwrite-usage.md"} を確認済み（sync-reports-to-drive.mjs ・期限なし・次:なし（監督セッションへ実行結果の id・name を報告するだけ）。
 - 999・gb298-sc-check-1201・金さん待ち・セラーセントラルのログインが切れており（/ap/signin へリダイレクト）、指示どおり2FA突破・再ログインをせず停止した。項目1〜5は画面に到達できず未取得。・期限なし・次:人がブラウザで東大阪鋼材センター（日本）にログインし直す（`node C:\Users\user\.claude\sellercentral-tool\sellercentral-session.mjs login` で開くウィンドウでログイン→ホーム画面が出たら×で閉じる）。その後 check が「ログイン中」を返せば項目1〜5を同じ手順で取得する。
 - 999・gb357-codex-relogin-1227・完了・最終更新 12/03 13:18、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 999・gva-masuda-payment-1203・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-04 13:05 JST
+# session-status  PC=018  host=018  updated 2026-12-04 14:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 100
+- 案件数: 101
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -10,7 +10,8 @@
 - 018・autosession-fix-1128・停止・最終更新 11/28 18:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — auto-session-repo の rescue ブランチ固定の解消（018 / 2026-11-29）・完了（残り1件は次回の自動起動ログ待ち）・目的の修正は実測で完了。残るのは実ログの読み戻しだけで、次回 auto-session 起動時に確認できる。・期限なし（次回の auto-session 起動時）・次:`~/.claude/logs/auto-session-launcher.log` を tail し、「pinnedTree を更新できないため使い捨て tree …-fallback-… から起動します」が出ていないことを確認する。出ていたら `C:\Users\kimko\.claude\nightly-repo\.git\worktrees\auto
 - 018・STATUS・停止・第1の原因は修復・実物で確認済み。第2の原因（ランチャが `fatal: not a git repository` で worktree を作れない）の時系列確認が、実装レーン全滅（qwen 60秒無出力／deepseek・cheap-code 冷却中／codex は 2026-11-29 04:20 まで cooldown）と lane-guard の直・期限なし（ただし OrgiastAutoSession は毎日 00:30 起動なので、次回 2026-11-30 00:30 の結果で自動的に判明する）・次:`auto-session-launcher.log` の mtime を取り、`fatal: not a git repository` が修復前のものか修復後も続いているかを確定する。続いているなら `C:\Users\kimko\.claude\auto-session-repo` が git リポジトリとして壊れていないかを見る（タスクの Argum
-- 018・STATUS・進行中・2026-12-01 のセッションで再着手。11/30 の deepseek 委譲は rclone.conf を作れていなかった（`C:\Users\kimko\AppData\Roaming\rclone\` が 2026-12-01 時点で空＝remote ゼロを実測）。指示書を `TASK-1201.md` に作り直して委譲中。・期限2026-12-02 06:00・次:委譲ログ `C:\Users\kimko\gb-reports\backup-drive-route-1130\codex-1201.log` と成果物 `RESULT.md` を読み、`rclone lsl gdrive:claude-backups-018` のバイト数一致まで読み戻す。`unauthorized_client` / 403 が出ていたら
+- 018・STATUS・進行中・2026-12-04 02:5x JST のグロボ定時セッション（80dc381d）で再着手。12/01 の委譲も rclone.conf を作れていなかった（2026-12-04 時点で `C:\Users\kimko\AppData\Roaming\rclone\rclone.conf` が ENOENT ＝ remote ゼロを実測）。指示書を `TA・期限2026-12-05 06:00・次:`RESULT.md` を読み、`rclone lsl gdrive:claude-backups-018` のバイト数がローカルと一致するまで読み戻す。`unauthorized_client` / 403 が出ていたら、SA `aujust-sheets-reader` の DWD に `https://www.googleapis.com/auth/d
+- 018・STATUS・金さん待ち・rclone の設定は作れたが、018 にある唯一のサービスアカウント `gakkai-app@aujust-gakkai-automation`（client_id `109732728498012599465`）に DWD の drive スコープが無く、`rclone about gdrive:` が 401 `unauthorized_client`・期限2026-12-06 04:34（auto-progress の deadline）・次:金さんが Workspace 管理コンソールで client_id `109732728498012599465` に `https://www.googleapis.com/auth/drive` を追加したら、`rclone about gdrive:` を再実行 → 空き容量を実測 → 最新 zip 1本（`claude-018-2026-12-04.
 - 018・作業用018 バックアップの Drive 到達（2026-11-29 深夜セッション）・進行中・03:40 の自動バックアップ実行を待機中。Drive サインインは kim 待ち・期限なし（毎日 03:40 に再実行されるため）・次:03:40 実行後に backup-to-drive.log を読み、staging が D へ移ったことと complete を確認する
 - 018・better-place-register-1203-018-check・停止・最終更新 12/03 09:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・018 C ドライブ逼迫と ENOSPC（2026-11-29）・金さん待ち・C の空きを 40GB 以上にするには 48GB zip の削除が要り、削除は kim 承認必須（ki-20261128011329-8fd0 が 11/28 作成済み・shownCount=0 で未提示）。恒久対策の PR #2984 は衝突解消まで終わり CI 待ち。・期限なし（ただしバックアップの余裕は 5GB しかなく、再逼迫で ENOSPC 再発）・次:①承認が出たら C:\Users\kimko\Downloads\260224_view.zip を削除して `df -h /c` を読み戻す ②PR #2984 の CI 合格と auto-merge 着地を確認 ③codex-do の冷却リストが lane-doctor の実測生存を上書きする不具合を直す

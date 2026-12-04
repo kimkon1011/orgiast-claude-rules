@@ -141,8 +141,8 @@ export async function collectGmail({ gmailSearch, users, since, minHours, now, c
     try {
       const days = Math.max(1, Math.ceil((now - since) / 86_400_000));
       let pageToken;
-      for (let page = 0; page < 3; page++) {
-        const found = await gmailSearch({ user, query: `in:anywhere -in:drafts -in:spam -in:trash newer_than:${days}d`, max: 100, pageToken, withBody: true, bodyLimit: 2000 });
+      for (let page = 0; page < 6; page++) {
+        const found = await gmailSearch({ user, query: `in:anywhere -in:spam -in:trash -category:promotions -category:social -category:forums -category:updates newer_than:${days}d`, max: 100, pageToken, withBody: true, bodyLimit: 2000 });
         all.push(...arrayOf(found?.messages ?? found).map(message => ({ ...message, mailbox: user })));
         pageToken = found?.nextPageToken;
         if (!pageToken) break;

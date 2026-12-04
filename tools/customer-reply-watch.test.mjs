@@ -131,7 +131,7 @@ test('Re:なし単発メールは既定Markdownで非表示、includeUnknownで�
   assert.equal(calls, 0);
 });
 
-test('Gmailのmessages戻り形をページングし、検索で送信済みを除外する', async () => {
+test('Gmailのmessages戻り形をページングし、検索で広告・通知を除外する', async () => {
   const calls = [];
   const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async options => {
     calls.push(options);
@@ -139,8 +139,9 @@ test('Gmailのmessages戻り形をページングし、検索で送信済みを�
   } });
   assert.equal(result.mailCount, 1);
   assert.equal(calls.length, 2);
-  assert.match(calls[0].query, /-in:drafts/);
+  assert.doesNotMatch(calls[0].query, /-in:drafts/);
   assert.doesNotMatch(calls[0].query, /-in:sent/);
+  assert.match(calls[0].query, /-category:promotions -category:social -category:forums -category:updates/);
 });
 
 test('listChatsをitems形式で2ページ取得し、古いチャットはメッセージを読まない', async () => {

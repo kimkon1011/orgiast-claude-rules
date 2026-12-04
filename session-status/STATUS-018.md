@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-05 06:05 JST
+# session-status  PC=018  host=018  updated 2026-12-05 07:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 115
+- 案件数: 116
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・STATUS・完了・真因は、12/01 01:06:41 に register-stalled-session-nightly.ps1 が夜間タスクを1アクションで -Force 再登録したことによるアクション4本の消失（タスク定義ファイルの更新時刻で確認）。修正 commit 4b2f04a9、テスト 2/2 合格、タスクを1→5本に復旧、手動実行で両ログへの追記を読み戻して・期限なし・次:12/05 03:00 の定時実行後に4ログ（ai-news-triage / pricing-brief / drive-hub-mirror / expense-leak-check）の更新を確認する。ブランチ fix/ai-news-pricing-stall-20261204 の main 反映は今回の指示で禁止のため未実施。
@@ -10,6 +10,7 @@
 - 018・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・as8-summary-empty・停止・最終更新 11/30 10:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・auto-session「連続失敗」誤報の修正（2026-12-04）・進行中（PR #3252 の CI 待ち・auto-merge 設定済み）・実装・テスト・実データ検証は完了。GitHub の test チェック1本が実行中で、完了次第 auto-merge が着地させる・期限なし・次:PR #3252 が MERGED になったことを読み戻す。枠8（11/29〜11/30）の残1件は、週枠リセット後に枠8が成功すれば自然に消えるので、翌朝の streak-watch で確認する
+- 018・STATUS・進行中（このセッションは文脈上限で終了。作業は委譲先が継続中）・Codex 配下が `tools/rescue-policy.mjs` を編集中。commit・CODEX_REPORT.md はまだ無い・期限2026-12-05 12:00・次:`C:\Users\kimko\wt-autosession-etimedout-1205` の差分をレビューし、回帰テスト（`node --test tools/rescue-policy.test.mjs` 等）を Windows で実行して pass を実測してから commit・PR 着地
 - 018・autosession-fix-1128・停止・最終更新 11/28 18:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — auto-session-repo の rescue ブランチ固定の解消（018 / 2026-11-29）・完了（残り1件は次回の自動起動ログ待ち）・目的の修正は実測で完了。残るのは実ログの読み戻しだけで、次回 auto-session 起動時に確認できる。・期限なし（次回の auto-session 起動時）・次:`~/.claude/logs/auto-session-launcher.log` を tail し、「pinnedTree を更新できないため使い捨て tree …-fallback-… から起動します」が出ていないことを確認する。出ていたら `C:\Users\kimko\.claude\nightly-repo\.git\worktrees\auto
 - 018・STATUS・停止・第1の原因は修復・実物で確認済み。第2の原因（ランチャが `fatal: not a git repository` で worktree を作れない）の時系列確認が、実装レーン全滅（qwen 60秒無出力／deepseek・cheap-code 冷却中／codex は 2026-11-29 04:20 まで cooldown）と lane-guard の直・期限なし（ただし OrgiastAutoSession は毎日 00:30 起動なので、次回 2026-11-30 00:30 の結果で自動的に判明する）・次:`auto-session-launcher.log` の mtime を取り、`fatal: not a git repository` が修復前のものか修復後も続いているかを確定する。続いているなら `C:\Users\kimko\.claude\auto-session-repo` が git リポジトリとして壊れていないかを見る（タスクの Argum
@@ -31,7 +32,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/05 06:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/05 07:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 学会アイデンティティ確認（gakkai-identity-fix）・完了・委譲指示（旧名「脳サプリメント学会」を確認済みに追加）をコミットまで完了。指示に「push はしない」とあるため着地は委譲元セッションの担当。・期限なし・次:委譲元セッション（`d--CLAUDE-md--/99afb3a7-419f-41d1-96fc-08d81345d315`）が `fix/research-confirm-nousapuri` の `141c5aa` を push / PR 着地させる。
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。

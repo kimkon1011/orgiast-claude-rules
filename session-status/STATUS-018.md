@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-05 04:05 JST
+# session-status  PC=018  host=018  updated 2026-12-05 05:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 114
@@ -30,7 +30,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/05 04:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/05 05:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 学会アイデンティティ確認（gakkai-identity-fix）・完了・委譲指示（旧名「脳サプリメント学会」を確認済みに追加）をコミットまで完了。指示に「push はしない」とあるため着地は委譲元セッションの担当。・期限なし・次:委譲元セッション（`d--CLAUDE-md--/99afb3a7-419f-41d1-96fc-08d81345d315`）が `fix/research-confirm-nousapuri` の `141c5aa` を push / PR 着地させる。
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
@@ -48,7 +48,7 @@
 - 018・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・完了・真因確定・復旧・読み戻しまで完了。2026-12-04 17:38 JST の定期実行で `posted 11: 3301,3302,3303,3304,3305,3306,3307,3308,3309,3310,3311` を実ログで確認した。・期限なし・次:（別件として残す）2026-12-04 03:48 JST の空 Production デプロイを誰が実行したかを突き止め、空ビルドが本番 alias を奪わないガードを入れる。本番設定の変更になるため kim の承認が要る。
 - 018・STATUS・停止・作業用018 からは社内DMが1通も送れない。tools/discord-dm.mjs --internal-opt-in が送信直前の整合性チェックで毎回 SEND_CONSISTENCY_BLOCKED になる（followupLedger・calendarEvents が取得不能）。原因は tools/lib/sheets-dwd.mjs の crea・期限2026-12-04 中（最長待ちの Mie Nagasawa さんが137時間＝約5.7日待ち）・次:D:\wt-sendconsistency で動かしている Codex の第2弾（impersonate を config/followup-ledger.json の owner に合わせる修正）の結果を確認し、テスト pass とライブ取得成功を読み戻す。通ったら PR を出して着地させ、同じ手順で社内未返信15件の返事を送る。通らなければ、見回りを G
-- 018・STATUS・進行中・PR #3317（社内チャットへの一次返事が承認ゲートで送れない不具合の修正）が CI 実行中。auto-merge 設定済み。着地後に nightly-repo を ff-only で引き込み、用意済みの返事8通を送る。・期限2026-12-05 中（最長待ちの社内未返信が約6日）・次:PR #3317 が MERGED になったら `git -C ~/.claude/nightly-repo pull --ff-only` → 各チャットで `send-context-check` → `beeper-send --internal-opt-in` で送信 → `beeper-api` で読み戻し。
+- 018・STATUS・完了（次の判断は金さん待ち）・受領証が必ず404で落ちる不具合を直し PR #3321 を auto-merge 付きで着地待ちにした。残る未返信8件のうち6件は「社内か社外か」が未登録で、AIが承認なしに送れない。5名の可否は金さんしか決められないため kim-inbox ki-20261204193138-b856 に積んだ。・期限2026-12-05 18:00 JST（followup-ledger fl-20261205-internal-senders-gap。シート到達失敗のため台帳はローカル保持、復旧後に sync が必要）・次:金さんが5名（Mie Nagasawa／NIG西園寺泰道／nito／三枝由衣／小室加奈）に はい／いいえ を返したら、はいの分を config/internal-senders.json へ登録し、その回のうちに返事まで送って Beeper 履歴で読み戻す。
 - 018・irai-sheet-0127・停止・最終更新 12/03 02:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・iwata-hoken-list-1202・完了・このセッション（e5f1aeae）は 12/2 18:44 の開始直後に週の使用上限で止まり、何も作業していない。同じ目的のリストは別のセッションが作り、2026-12-03 13:30 JST に岩田さんの LINE へ送った（Beeper の実メッセージで確認）。12/3 18:10 には、アクセス権を直したリンクも送り直し済み。・期限なし（このセッション分）・次:このセッションではなし。後続は別の行で進行中。GB-iwata-nonexhibit-list（岩田さんの会社が出展しなかった学会の追加リスト、018、期限 12/5 18:00）
 - 018・iwata-list-1126・金さん待ち・最終更新 11/25 21:10、STATUS.mdなし、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ

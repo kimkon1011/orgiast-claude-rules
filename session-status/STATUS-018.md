@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-04 09:05 JST
+# session-status  PC=018  host=018  updated 2026-12-04 10:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 99
+- 案件数: 98
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -90,7 +90,6 @@
 - 018・task-workdir-1129・停止・最終更新 11/29 08:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・tm-send-0410・停止・最終更新 12/03 04:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・toho-daily-exclude-1203-cont・完了・最終更新 12/03 14:56、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
-- 018・tokai-seikei-shuisho-1201・完了・最終更新 12/01 09:09、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・trust-fix-1130・停止・最終更新 11/30 23:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

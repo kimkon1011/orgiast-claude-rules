@@ -15,7 +15,6 @@ const DEFAULT_CONFIG = {
   nexus: ['ネクサス', 'nxa'],
   nexusIncidents: ['トラブル', '障害', '不具合', 'クレーム', '遅延'],
 };
-const REAL_TYPES = new Set(['TEXT', 'FILE', 'IMAGE', 'VOICE', 'VIDEO']);
 const CHASE = ['催促', 'リマインド', 'いかがでしょうか', 'ご確認いただけましたか', 'お待ちしております', 'まだ'];
 
 const arrayOf = value => Array.isArray(value) ? value : (value?.items || value?.data || value?.chats || value?.messages || value?.accounts || []);
@@ -70,16 +69,38 @@ function finalize(item, now, minHours) {
 }
 
 export async function collectBeeper({ api, since, minHours, now, config }) {
-  const accounts = arrayOf(await api.getAccounts());
-  const accountMap = new Map(accounts.map(a => [String(a.id ?? a.accountID), String(a.network ?? a.name ?? a.service ?? 'Beeper')]));
-  const chats = arrayOf(await api.listChats({ limit: 1000, accountIDs: accounts.map(a => a.id ?? a.accountID).filter(Boolean) }));
-  const results = [];
+  const accounts = await api.getAccounts();
+  const channelOf = network => {
+    if (network === 'Facebook/Messenger') return 'Messenger';
+    if (lower(network) === 'line') return 'LINE';
+    if (network === 'Discord') return 'Discord';
+    return String(network || 'Beeper');
+  };
+  const accountMap = new Map(accounts.map(a => [String(a.accountID), channelOf(a.network)]));
+  const chats = [];
+  let cursor;
+  for (let page = 0; page < 30; page++) {
+    const response = await api.listChats({ limit: 200, cursor, direction: cursor ? 'before' : undefined });
+    chats.push(...(response.items || []));
+    if (!response.hasMore || !response.oldestCursor) break;
+    cursor = response.oldestCursor;
+  }
+  const results = [], unchecked = [];
   for (const chat of chats) {
-    if (chat.isArchived || chat.archived || lower(chat.folder) === 'archive') continue;
-    const chatAt = timeOf(chat);
-    if (rawTimeOf(chat) != null && Number.isFinite(chatAt.getTime()) && chatAt < since) continue;
-    const messages = arrayOf(await api.listMessages(String(chat.id ?? chat.chatID), { limit: 100, direction: 'before' }));
-    const real = messages.filter(m => !m.isHidden && !m.isDeleted && REAL_TYPES.has(String(m.type ?? m.messageType ?? 'TEXT').toUpperCase()))
+    if (chat.isArchived) continue;
+    const chatAt = new Date(chat.lastActivity || 0);
+    if (!Number.isFinite(chatAt.getTime()) || chatAt < since) continue;
+    let response;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await api.listMessages(String(chat.id), { limit: 50, direction: 'before' });
+        break;
+      } catch (error) {
+        if (attempt === 1) unchecked.push({ chatId: String(chat.id), title: String(chat.title || '名称不明'), reason: error.message });
+      }
+    }
+    if (!response) continue;
+    const real = (response.items || []).filter(m => !m.isHidden && !m.isDeleted && String(m.type || 'TEXT').toUpperCase() !== 'REACTION')
       .sort((a, b) => timeOf(a) - timeOf(b));
     if (!real.length) continue;
     const last = real.at(-1);
@@ -90,12 +111,12 @@ export async function collectBeeper({ api, since, minHours, now, config }) {
     if (excluded({ name, sender, body }, config)) continue;
     let consecutive = 0;
     for (let i = real.length - 1; i >= 0 && real[i].isSender !== true && real[i].isMine !== true; i--) consecutive++;
-    const accountId = String(chat.accountID ?? chat.accountId ?? last.accountID ?? '');
-    const channel = String(chat.network ?? chat.service ?? accountMap.get(accountId) ?? 'Beeper');
-    const item = finalize({ id: `crw-${shortId(channel)}-${shortId(chat.id ?? chat.chatID)}`, source: 'beeper', channel, conversationId: String(chat.id ?? chat.chatID), title: name, counterpart: sender, lastAt: timeOf(last), summary: body || `[${String(last.type || '添付')}]`, chase: containsAny(body, CHASE) || consecutive >= 2, kind: 'unknown' }, now, minHours);
+    const accountId = String(chat.accountID || '');
+    const channel = accountMap.get(accountId) || 'Beeper';
+    const item = finalize({ id: `crw-${shortId(channel)}-${shortId(chat.id)}`, source: 'beeper', channel, conversationId: String(chat.id), title: name, counterpart: sender, lastAt: timeOf(last), summary: body || `[${String(last.type || '添付')}]`, chase: containsAny(body, CHASE) || consecutive >= 2, kind: 'unknown' }, now, minHours);
     if (item) results.push(item);
   }
-  return results;
+  return { results, unchecked };
 }
 
 export async function collectGmail({ gmailSearch, users, since, minHours, now, config }) {
@@ -103,7 +124,7 @@ export async function collectGmail({ gmailSearch, users, since, minHours, now, c
   for (const user of users) {
     try {
       const days = Math.max(1, Math.ceil((now - since) / 86_400_000));
-      const found = await gmailSearch({ user, query: `in:anywhere newer_than:${days}d`, max: 500, withBody: true, bodyLimit: 2000 });
+      const found = await gmailSearch({ user, query: `in:anywhere -in:spam -in:trash newer_than:${days}d`, max: 300, withBody: true, bodyLimit: 2000 });
       all.push(...arrayOf(found?.messages).map(message => ({ ...message, mailbox: user })));
     } catch (error) { failures.push(`${user}: ${error.message}`); }
   }
@@ -133,8 +154,8 @@ export async function runWatch(options = {}, deps = {}) {
   const api = deps.beeper || { getAccounts, listChats, listMessages };
   const beeper = await collectBeeper({ api, since, minHours: options.minHours ?? 24, now, config });
   const mail = await collectGmail({ gmailSearch: deps.gmailSearch || searchGmail, users: options.mailUsers || ['seisaku-team@orgiast.jp', 'kim@orgiast.jp'], since, minHours: options.minHours ?? 24, now, config });
-  const items = [...beeper, ...mail.results].sort((a, b) => Number(b.chase) - Number(a.chase) || new Date(a.dueAt) - new Date(b.dueAt));
-  return { generatedAt: iso(now), count: items.length, chaseCount: items.filter(i => i.chase).length, mailUnchecked: mail.failures, items };
+  const items = [...beeper.results, ...mail.results].sort((a, b) => Number(b.chase) - Number(a.chase) || new Date(a.dueAt) - new Date(b.dueAt));
+  return { generatedAt: iso(now), count: items.length, chaseCount: items.filter(i => i.chase).length, mailUnchecked: mail.failures, unchecked: beeper.unchecked, items };
 }
 
 const jst = value => new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
@@ -144,6 +165,7 @@ export function toMarkdown(result) {
   result.items.forEach((item, index) => {
     lines.push(`## ${index + 1}. ${item.title}`, `- 経路: ${item.channel}`, `- 相手: ${item.counterpart}`, `- 最後の相手発言: ${jst(item.lastAt)} — ${item.summary}`, `- 経過時間: ${item.elapsedHours}時間`, `- 催促: ${item.chase ? 'あり' : 'なし'}`, `- 一次返事の期限: ${jst(item.dueAt)}${item.overdue ? '（期限超過）' : ''}`, `- 分類: ${item.kind}`, '');
   });
+  lines.push(`Beeper未確認: ${(result.unchecked || []).length}件`);
   return `${lines.join('\n').trimEnd()}\n`;
 }
 

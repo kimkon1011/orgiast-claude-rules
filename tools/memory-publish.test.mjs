@@ -19,6 +19,20 @@ function fixture({ withMemoryIndex = true } = {}) {
   return { root, home, keyserveRepo, memoryDir };
 }
 
+function deployFixture() {
+  const f = fixture();
+  fs.mkdirSync(path.join(f.keyserveRepo, '.git'));
+  fs.mkdirSync(path.join(f.keyserveRepo, 'api'));
+  fs.writeFileSync(path.join(f.keyserveRepo, 'api/memory.js'), '// fixture');
+  fs.mkdirSync(path.join(f.keyserveRepo, '.vercel'));
+  fs.writeFileSync(path.join(f.keyserveRepo, '.vercel/project.json'), '{}');
+  return f;
+}
+
+function mockGit(args) {
+  return { status: 0, stdout: args[0] === 'branch' ? 'main' : '' };
+}
+
 function feedback(body) {
   return `---\nname: sample\ndescription: test\nmetadata:\n  type: feedback\n---\n\n${body}`;
 }
@@ -108,12 +122,29 @@ test('memoryが0件でもfilesが空のモジュールを生成する', async ()
   assert.equal(Number.isNaN(Date.parse(bundle.generatedAt)), false);
 });
 
+for (const missing of ['', '.git', 'api/memory.js', '.vercel/project.json']) {
+  test(`deploy refuses missing ${missing || 'repository'} without writes or processes`, async t => {
+    const f = deployFixture();
+    t.after(() => fs.rmSync(f.root, { recursive: true, force: true }));
+    const legacy = path.join(f.keyserveRepo, 'memory-bundle.generated.js');
+    fs.writeFileSync(legacy, 'keep');
+    fs.rmSync(path.join(f.keyserveRepo, missing), { recursive: true });
+    await assert.rejects(publishMemories({
+      home: f.home, keyserveRepo: f.keyserveRepo, deploy: true, emit: () => {},
+      spawnSyncImpl: () => assert.fail('spawn'),
+    }), { message: `NG:memoryserve 配備元が不完全です（${missing || f.keyserveRepo}）。配備は中止` });
+    assert.equal(fs.existsSync(path.join(f.keyserveRepo, 'api/_memory-bundle.generated.js')), false);
+    if (missing) assert.equal(fs.readFileSync(legacy, 'utf8'), 'keep');
+    else assert.equal(fs.existsSync(f.keyserveRepo), false);
+  });
+}
+
 test('deploy state compares actual bundle hash, skips stable next-day publish, verifies HMAC', async () => {
-  const f = fixture(); const calls = [];
+  const f = deployFixture(); const calls = [];
   fs.mkdirSync(path.join(f.memoryDir, 'index')); fs.writeFileSync(path.join(f.memoryDir, 'index/a.md'), '# domain');
   const env = { ORGIAST_KEYSERVE_PC: 'publisher', ORGIAST_MEMORYSERVE_REPO: f.keyserveRepo };
   const options = { home: f.home, env, deploy: true, verify: true, platform: 'linux', emit: () => {},
-    spawnSyncImpl: (file, args, opts) => { calls.push({ file, args, opts }); return { status: 0, stdout: 'deploying\nhttps://deployment.example.invalid\n' }; },
+    spawnSyncImpl: (file, args, opts) => { if (file === 'git') return mockGit(args); calls.push({ file, args, opts }); return { status: 0, stdout: 'deploying\nhttps://deployment.example.invalid\n' }; },
     fetchImpl: async (url, options) => {
       assert.equal(new URL(url).search, '?manifest=1'); assert.equal(options.headers['x-orgiast-pc'], 'publisher'); assert.ok(options.headers['x-orgiast-auth']);
       return new Response(JSON.stringify(loadGenerated(f.keyserveRepo).bundle));
@@ -144,18 +175,18 @@ test('dry-run deploy/verify writes nothing and invokes neither process nor netwo
 });
 test('failed deployment or verification does not save successful state', async () => {
   for (const failure of ['deploy', 'verify']) {
-    const f = fixture(); let spawns = 0, fetches = 0;
+    const f = deployFixture(); let spawns = 0, fetches = 0;
     await assert.rejects(publishMemories({ home: f.home, keyserveRepo: f.keyserveRepo, deploy: true, verify: true, platform: 'linux', emit: () => {}, retryDelayMs: 0,
-      spawnSyncImpl: () => { spawns++; return { status: failure === 'deploy' ? 1 : 0, stdout: 'https://deployment.example.invalid' }; },
+      spawnSyncImpl: (file, args) => { if (file === 'git') return mockGit(args); spawns++; return { status: failure === 'deploy' ? 1 : 0, stdout: 'https://deployment.example.invalid' }; },
       fetchImpl: async () => { fetches++; return new Response(JSON.stringify({ version: 2, generatedAt: 'wrong' })); } }), /NG:/);
     assert.equal(fs.existsSync(path.join(f.home, '.claude/memory-publish-state.json')), false);
     assert.deepEqual([spawns, fetches], failure === 'deploy' ? [3, 0] : [1, 3]);
   }
 });
 test('transient deploy timeout and verify failure recover within the retry budget', async () => {
-  const f = fixture(); const logs = []; let spawns = 0, fetches = 0;
+  const f = deployFixture(); const logs = []; let spawns = 0, fetches = 0;
   const result = await publishMemories({ home: f.home, keyserveRepo: f.keyserveRepo, env: { ORGIAST_KEYSERVE_PC: 'publisher' }, deploy: true, verify: true, platform: 'linux', retryDelayMs: 0, emit: line => logs.push(line),
-    spawnSyncImpl: () => ++spawns === 1 ? { error: { code: 'ETIMEDOUT' } } : { status: 0, stdout: 'https://deployment.example.invalid' },
+    spawnSyncImpl: (file, args) => file === 'git' ? mockGit(args) : ++spawns === 1 ? { error: { code: 'ETIMEDOUT' } } : { status: 0, stdout: 'https://deployment.example.invalid' },
     fetchImpl: async () => ++fetches === 1 ? Promise.reject(new Error('The operation was aborted due to timeout'))
       : new Response(JSON.stringify(loadGenerated(f.keyserveRepo).bundle)) });
   assert.equal(result.deploy, 'yes'); assert.deepEqual([spawns, fetches], [2, 2]);
@@ -166,7 +197,7 @@ test('transient deploy timeout and verify failure recover within the retry budge
 test('nightly CLI deploy skips PCs other than kim-PC without any writes', async () => {
   const { run } = await import('./memory-publish.mjs');
   const f = fixture();
-  const result = await run(['--deploy', '--verify'], { home: f.home, env: { ORGIAST_KEYSERVE_PC: 'receiver' }, emit: () => {}, spawnSyncImpl: () => assert.fail('spawn') });
+  const result = await run(['--deploy', '--verify'], { home: f.home, fleetLabel: 'receiver', env: { ORGIAST_KEYSERVE_PC: 'receiver' }, emit: () => {}, spawnSyncImpl: () => assert.fail('spawn') });
   assert.equal(result.skipped, 'not-kim-pc');
   assert.equal(fs.existsSync(path.join(f.home, '.claude/memory-publish-state.json')), false);
 });

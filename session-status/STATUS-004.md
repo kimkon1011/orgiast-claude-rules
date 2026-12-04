@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-05 05:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-05 06:13 JST
 
-- claude auth: {"at":"2026-12-04T20:13:13.303Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 111
+- claude auth: {"at":"2026-12-04T21:13:13.834Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 110
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -104,7 +104,6 @@
 - 004・tangomuto-mitsumori-1202・完了・佐藤優奈さんへの社内連絡1件を送り、読み戻しで確認した（2026-12-02 10:23 JST・id 54855）・期限2026-12-02 中（山田様へ正式見積を送る期限）・次:なし（佐藤さんが見積を送ったら同じDMに一言来る予定）
 - 004・tao-soryo-1202・金さん待ち・調査・確認文・再発防止（PR #3093 マージ済み）は完了。TAO様へ送るか、倉庫へまとめ梱包の指示をするかは金さんの判断・期限2026-12-03 17:00（12/4 出荷の準備）・次:TAO様メールを送るか（推奨：送らず当社負担）と、倉庫へ2個口まとめ梱包を伝えるか（推奨：はい）を金さんが答える
 - 004・targetmedia-ohashi-1202・停止・最終更新 12/02 01:57、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 004・targetmedia-ohashi-1202-pr・完了・最終更新 12/02 05:59、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 004・tasks・停止・最終更新 11/24 09:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・timee-ishifuku-1202・完了・読み取り調査を終え REPORT.md を作成（推奨: 石福さんの修正依頼 14:39〜16:35 を承認。実施計画書の実働欄と一致）・期限なし・次:なし（承認の可否は fuwa-1202-1648 の REPORT.md で金さんに照会済み）
 - 004・tm-classify-0518・停止・最終更新 12/03 10:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

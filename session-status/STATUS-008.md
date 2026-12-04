@@ -1,7 +1,7 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-04 21:08 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-04 22:08 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 129
+- 案件数: 130
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,6 +31,7 @@
 - 008・fuwa-sync-1128・停止・最終更新 11/28 22:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gakkai-tm-inquiry-008pack・停止・最終更新 11/27 22:20、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gaprofit-audit-0305・停止・最終更新 12/03 09:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・gb-reports-drive-sync-1204・完了・最終更新 12/04 21:50、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 008・gb174-restore-1128・停止・最終更新 11/28 15:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gb229-ledger-gap-1128・停止・最終更新 11/28 18:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gb231-rpf-1128-sync・停止・最終更新 11/28 17:00、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める

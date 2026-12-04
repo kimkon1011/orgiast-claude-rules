@@ -191,3 +191,29 @@ test('同じAIチャットの別件にある一般語だけでは新規の定期
   ].join('\n');
   assert.deepEqual(check(draft, messages), { ok: true, findings: [] });
 });
+
+test('期間の1時間を時刻1時と解釈しない（上限という語の偶然一致）', () => {
+  assert.equal(check('ゲスト1人に1時間3通までの上限を守ってください。', [msg('航空券は20:45発、金額の上限は変更できます。')]).ok, true);
+  blocked(check('会議は14時でお願いします。', [msg('会議は15時に変えてください。')]), 'DATETIME_CONFLICT');
+});
+
+test('操作の引き継ぎ・カード有効期限・エラー通知は労働審判の期限管理と別件', () => {
+  const draft='設定ができたら、「07は台帳の期限管理に入れた」「12/6 と12/8の通知を設定した」と、見回りをどう引き継いだかを返事してください。';
+  const rows=[
+    msg('ブラウザの操作を引き継いだら、入力してください。操作を戻して「完了」とください。'),
+    msg('住所と誓約まで入れて送信しましたが、申込みは完了しませんでした。有効期限の確認はこちらで行います。'),
+    msg('契約書の修正案はエラー時の即時通知を含みます。グロボへ依頼を送りました。')
+  ];
+  assert.equal(check(draft,rows).ok,true);
+  blocked(check('労働審判の通知を送ってください。',[msg('労働審判の通知は送りました。')]),'DONE_REINSTRUCTED');
+});
+
+test('CLIも送信先を渡し別チャットの未読添付で止めない',async t=>{
+  const home=temp(t),file=path.join(home,'body.txt');fs.writeFileSync(file,'新しい依頼です。');
+  const args=['--channel','beeper','--chat','target','--text-file',file,'--json'];
+  const deps={home,now,stdout:()=>{},api:{getChat:async()=>({id:'target'})},collectBeeperContext:async()=>[msg('',{chatID:'other',attachments:[{type:'img'}]})]};
+  assert.equal(await cli(args,deps),0);
+  deps.collectBeeperContext=async()=>[msg('',{chatID:'target',attachments:[{type:'img'}]})];
+  assert.equal(await cli(args,deps),2);
+  assert.equal(await cli(['--channel','beeper','--chat','123','--text-file',file],deps),2);
+});

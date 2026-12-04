@@ -3,6 +3,8 @@
 GitHub: kimkon1011/orgiast-claude-rules / RULES-MASTER.md
 承認根拠: 金功勇さん 2026-12-03 03:42〜03:44。旧本文は archive/rules-sources-20261203 に原形保存。アーカイブは証跡であり現行指示ではない。
 
+2026-12-04 21:18 金さん指示：Cursor（IDE・cursor-agent・Cursorのクラウドエージェント）の使用は全面禁止。Cursorでやっていた作業は、Claude Codeから安いAIで行う。
+
 ## ルールはここだけに書く
 ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。
 ルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。
@@ -2157,7 +2159,7 @@ Workspace管理者がいれば、既存SAのclient_idをDWD Admin Consoleに登�
     - **長文脈・大資料の要約/整形 → Gemini Flash**（`--provider gemini`・現行 `gemini-3.7-flash`・激安1M文脈。無料枠MCPの429を回避したい量産に）
     - **安いコード補助 → Mistral/Codestral**（`--provider mistral`。Codexの下位・些末なコード）
     - **中量級の生成・推論・量産を別課金プールへ逃がす → Kimi K3**（`--provider kimi`・`reasoning_effort=none`で2〜3秒/Sonnet並・Moonshot前払い＝Claude/Teamクレジットを消費しない）。常用してよい。
-  - **APIが無い／認証壁でClaudeが触れず user に手作業が残る操作（管理画面の承認・API無しSaaSの手続き）→ Grok Bot**（§1.18.2。Cursor Pro $20/月。LLM委譲ではなく「手作業そのものを消す」レーン。実装には使わない）
+  - **APIが無い／認証壁でClaudeが触れず user に手作業が残る操作（管理画面の承認・API無しSaaSの手続き）→ Claude Code（haiku/sonnet）・999のCodex（seisaku-team@のみ）・既存のOpenRouter等の従量課金AI（月の上限15,000円）で実行する**（旧Grok BotレーンはCursor経由のため、2026-12-04 21:18のCursor使用全面禁止により停止。実装には使わない）
   - 上記で済むものをLLMの従量トークンで代替しない（§1.17.1）。実装本体はCodex、量産・分類はGroq、汎用の安い逃がしはOpenRouter、長文脈はGemini Flash、大文脈読み/検索はGemini(MCP)、と徹底的に安い/無料/定額枠へ流す
 - モデル（認知）ルーティング（費用対効果ファースト、実測ベース v2 / 2026-07）:
   - **指揮官・判断・設計 → Opus**（アーキ設計/根本原因分析/横断一貫性/経営判断/タスク分解・レビュー）
@@ -3018,7 +3020,8 @@ Claude Code・Codex・安いLLMは**APIがあるものしか触れない**。だ
 <a id="rule-fa3d6fdd9e260c1b"></a>
 <!-- rule-block:fa3d6fdd9e260c1b -->
 - **正体**: xAI の自律エージェント。アカウントごとに永続クラウドPC（Linux microVM／ブラウザ＋ファイルシステム＋ターミナル）が割り当てられ、**ローカルPCの電源が落ちていても24/7でクラウド側が動く**。API の無いサービスも人間と同じようにログインして操作する。実演1回で「スキル」として学習し、定期実行の「ルーティン」にできる。2FA・CAPTCHA・重要操作（送信／課金／本番反映）では停止して人に承認を求める。
-- **契約**: **Cursor Pro $20/月**（全有料 individual プランに Grok Bot access が含まれる。Pro+ $60 / Ultra $200 は枠が増えるだけ）。SuperGrok / SuperGrok Plus / Heavy のリンクでも可。**Cursor Teams $40/席は不要** — SSO・集中請求・Bugbot が要らないなら倍額の価値はなく、個人 Pro を kim のカードで複数件登録すれば集中請求も代替できる。
+- **【停止：2026-12-04 21:18 Cursor使用全面禁止】この節のGrok Bot（Cursor経由）は使わない。新規契約・更新・Cursor上での作業依頼をしない。代わりにClaude Code（haiku/sonnet）、999のCodex（seisaku-team@のみ）、既存のOpenRouter等の従量課金AI（月の上限15,000円）に振る。以下は履歴。**
+- **契約（履歴・使用禁止）**: **Cursor Pro $20/月**（全有料 individual プランに Grok Bot access が含まれる。Pro+ $60 / Ultra $200 は枠が増えるだけ）。SuperGrok / SuperGrok Plus / Heavy のリンクでも可。**Cursor Teams $40/席は不要** — SSO・集中請求・Bugbot が要らないなら倍額の価値はなく、個人 Pro を kim のカードで複数件登録すれば集中請求も代替できる。
 - **アカウント方針**: 1アカウント内の全 Bot が**単一のクラウドPC（＝同じブラウザセッション・同じ認証情報）を共有**する。よって**席は「作業量」ではなく「業務分離」で分ける**。その人／そのチーム自身のメール・カレンダー・管理画面を触らせるなら、その人のアカウントで契約する。kim の席で他人の業務を回さない（§1.12 のアカウント所有権と同じ考え方）。
   - kim@orgiast.jp — 2026-09-17 契約済み
   - seisaku-team@orgiast.jp — 会社リソース（GCP/Supabase/Growi/Drive共有/PC台帳/LINE公式/ChatWork）のオーナーが集中しているため必須。共有アカウントなので、パスワードを持つ社員は誰でもその Bot を動かせる点に注意し、承認者を運用で決める
@@ -3769,9 +3772,9 @@ Cursor の使用量がグロボの追加料金に加算されるため、Cursor 
 
 <a id="rule-6f86a27d50fdfd4b"></a>
 <!-- rule-block:6f86a27d50fdfd4b -->
-- **Cursor は既定停止**: `codex-do`、定期ジョブ、修復処理、セットアップは Cursor を起動・導入・ログイン対象にしない。旧互換経路は `CODEX_DO_ENABLE_CURSOR_AGENT=1` を明示した場合だけ有効になる。
+- **Cursor は全面禁止（2026-12-04 21:18）**: `codex-do`、定期ジョブ、修復処理、セットアップは Cursor を起動・導入・ログイン対象にしない。旧互換経路（`CODEX_DO_ENABLE_CURSOR_AGENT=1`）も使わない。Cursorでやっていた作業は Claude Code（haiku/sonnet）、999のCodex（seisaku-team@のみ）、既存のOpenRouter等の従量課金AI（月の上限15,000円）に振る。seisakuアカウントのClaude Code（008・014）はイベント営業と制作にだけ使う。
 - **Claude Code に残すもの**: 金さん向けの最終判断と、社外文面の最終確認だけ。指示にその旨を書くか、`lane: claude` / `[CLAUDE-FINAL]` を付ける。
-- **既存の利用量・実行件数スクリプト**: ファイルは履歴確認用に残すが、セットアップやフリート同期から定期登録しない。
+- **Cursorの利用量・実行件数の点検（cursor-usage-pace、cursor-agent-run-counts 等）は廃止（Cursor使用禁止のため）**: ファイルは履歴確認用に残すが、セットアップやフリート同期から定期登録しない。登録済みなら無効にする（削除はしない）。
 <!-- end-rule-block -->
 
 <a id="rule-0cc432e870ed3b63"></a>
@@ -5891,7 +5894,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 
 <a id="rule-464c621112c4b8a0"></a>
 <!-- rule-block:464c621112c4b8a0 -->
-kim 2026-11-18 決定。グロボ・ふわ・ドット・各PCの Claude Code・Codex・安いAI の担当とルールは、次の Google スプレッドシートを正本にする（開くアカウント: kim@orgiast.jp）。Cursor は2026-11-25 金さん指示により委譲先から除外する。
+kim 2026-11-18 決定。グロボ・ふわ・ドット・各PCの Claude Code・Codex・安いAI の担当とルールは、次の Google スプレッドシートを正本にする（開くアカウント: kim@orgiast.jp）。Cursor は2026-11-25 金さん指示により委譲先から除外し、2026-12-04 21:18 に使用を全面禁止した（作業は Claude Code の haiku/sonnet、999のCodex（seisaku-team@のみ）、既存のOpenRouter等の従量課金AI（月の上限15,000円）に振る）。
 <!-- end-rule-block -->
 
 <a id="rule-d909c71df5b0dc01"></a>
@@ -33132,7 +33135,7 @@ metadata:
 <a id="rule-298c6111ef54c069"></a>
 <!-- rule-block:298c6111ef54c069 -->
 Claude Code（MCP/CLI/hook）でできない作業に当たり、従来なら西さん(nishi@)にブラウザ手作業を頼んでいた場面では、
-**手順書ではなく Grok Bot への指示文を作って渡す**。西さんが行うのは Cursor の Grok Bot に貼る1操作だけ（2026-09-17 nishi 指示）。
+**【停止：2026-12-04 21:18 Cursor使用全面禁止】以下の「Grok Bot（Cursor）への指示文」手順は使わない。Claude Code（haiku/sonnet）、999のCodex（seisaku-team@のみ）、既存のOpenRouter等の従量課金AI（月の上限15,000円）で実行する。** 以下は履歴: 手順書ではなく Grok Bot への指示文を作って渡す（2026-09-17 nishi 指示）。
 <!-- end-rule-block -->
 
 <a id="rule-74add90308946b71"></a>

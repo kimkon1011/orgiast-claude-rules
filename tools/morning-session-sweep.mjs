@@ -7,7 +7,7 @@ import os from 'node:os';
 import readline from 'node:readline';
 import { isUnattendedRow } from './lib/unattended-session.mjs';
 import { textOf, human, roleOf } from './lib/approval-evidence.mjs';
-import { addItem } from './kim-inbox.mjs';
+import { addItem, spoolItem } from './kim-inbox.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
 import { redactSecrets } from './redact-secrets.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -139,14 +139,22 @@ export function formatDigest(sessions, label, options = {}) {
   }
   return [...lines, footer].join('\n');
 }
-export async function runSweep({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), post = addItem, label = resolveFleetLabel(home), dryRun = false } = {}) {
+export async function runSweep({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), post = addItem, spool = spoolItem, label = resolveFleetLabel(home), dryRun = false } = {}) {
   const sessions = await collectSessions({ home, now });
   const text = formatDigest(sessions, label);
   if (!dryRun) {
     await auditCommitments({ home, now, post });
     const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(now);
-    const item = await post(home, { kind: 'info', source: 'morning-session-sweep', from: label, text,
-      dedupeKey: `morning-session-sweep:${label}:${day}`, refresh: true });
+    const options = { kind: 'info', source: 'morning-session-sweep', from: label, text,
+      dedupeKey: `morning-session-sweep:${label}:${day}`, refresh: true };
+    let item;
+    try { item = await post(home, options); }
+    catch (error) {
+      if (error.message !== 'kim-inbox: 台帳が使用中です') throw error;
+      spool(home, options);
+      console.error('morning-session-sweep: 台帳が使用中のため spool に退避しました（次回 drain で登録されます）');
+      return { sessions, text, spooled: true };
+    }
     if (item.forwardError) throw new Error('kim-inbox のfleet転送が未完了です（既存キューに保持）');
   }
   return { sessions, text };

@@ -13,6 +13,7 @@ import { convergeAllowRules } from './allow-rules.mjs';
 import { convergeMobileStandby } from './mobile-standby.mjs';
 export { classifyTaskActions } from './setup-task-hidden-actions.mjs';
 import { inspectTaskHiddenActions } from './setup-task-hidden-actions.mjs';
+import { inspectDanglingTokenOptimizer } from './setup-dangling-token-optimizer.mjs';
 import { convergeDeadlineTasks } from './setup-deadline-watch.mjs';
 import { convergeNightlyReload } from './setup-nightly-reload.mjs';
 import { convergeNodeRuntimeSecurity } from './setup-node-runtime-security.mjs';
@@ -237,7 +238,7 @@ function repair(item) {
 function inspect(items) { return items.map((item) => { const outcome = check(item); return { item, status: outcome === true ? 'OK' : outcome === null ? 'NOTICE' : 'NG', checked: true, repaired: false }; }); }
 function emit(results) {
   if (jsonOutput) {
-    console.log(JSON.stringify({ items: results.map(({ item, status, checked, repaired }) => ({ id: item.id, severity: item.severity, status, checked, repaired })) }));
+    console.log(JSON.stringify({ items: results.map(({ item, status, checked, repaired, findings }) => ({ id: item.id, severity: item.severity, status, checked, repaired, ...(findings ? { findings } : {}) })) }));
     return;
   }
   for (const result of results) {
@@ -397,6 +398,20 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       // reason は fleet beacon に載る。NG のときにタスク名をリモートから特定できるようにする。
       results.push({ item: { id: 'task-hidden-actions', severity: 'optional', description: outcome.description }, ...outcome, reason: outcome.status === 'OK' ? '' : outcome.description });
       diag.end('task-hidden-actions', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      const id = 'codex:dangling-token-optimizer';
+      diag.begin(id);
+      let outcome;
+      try { outcome = inspectDanglingTokenOptimizer({ home }); }
+      catch { outcome = { status: 'notice', reason: 'inspection-failed' }; }
+      const status = outcome.status.toUpperCase();
+      // 設定内容・絶対パスはローカル出力だけに載せ、ビーコンには件数のみを送る。
+      const reason = outcome.findings ? `欠損パッケージへの参照 ${outcome.findings.length}件` : outcome.reason;
+      const details = (outcome.findings ?? []).map(({ path, line, text }) => `\n  ${path}:${line}: ${text}`).join('');
+      results.push({ item: { id, severity: 'optional', description: reason + details }, status, checked: true, repaired: false,
+        reason: status === 'OK' ? '' : reason, findings: outcome.findings });
+      diag.end(id, status);
     }
     if (converge && !valueAfter('--manifest')) {
       diag.begin('nightly-reload-vscode');

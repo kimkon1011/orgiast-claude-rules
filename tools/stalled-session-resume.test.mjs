@@ -214,6 +214,31 @@ test('missing transcript is skipped without aborting the run', async t => {
   assert.equal(f.calls(), 1); assert.equal(r.results.length, 1);
   assert.equal((await f.ledger()).sessions['session-0'].skipReason, '会話ファイル欠損');
 });
+test('transcript removed after collection skips only that hourly session', async t => {
+  const f = await fixture(t, 2);
+  f.io.execute = async record => {
+    if (record.sessionId !== 'session-0') return { outcome: 'progressed', reason: 'processed' };
+    return execute(record, { hourly: true, timeoutMs: 1000 }, {
+      hourlyResumePolicy: () => ({ hourlyResume: true, planUsageStopPct: 85 }),
+      evaluateGuard: async () => ({ blocked: false, reason: 'below-threshold', weeklyPercent: 20, fiveHourPercent: 10 }),
+      fetchHourlyPlanUsage: async () => ({ available: true, fiveHour: { utilization: 20 }, sevenDay: { utilization: 30 } }),
+      acquireSessionLock: () => () => {},
+      randomUUID: () => 'fork-session',
+      stat: async () => { throw Object.assign(new Error('missing transcript'), { code: 'ENOENT' }); },
+      runningProcesses: async () => [],
+    });
+  };
+  const result = await run(options([], {}), f.io);
+  assert.deepEqual(result.results.map(({ sessionId, outcome, reason }) => ({ sessionId, outcome, reason })), [
+    { sessionId: 'session-0', outcome: 'skipped', reason: 'transcript-missing' },
+    { sessionId: 'session-1', outcome: 'progressed', reason: 'processed' },
+  ]);
+  const logFile = path.join(f.io.home, '.claude', 'logs', 'stalled-session-sweep.jsonl');
+  const log = JSON.parse((await fs.readFile(logFile, 'utf8')).trim().split('\n').at(-1));
+  assert.equal(log.outcome, 'ran');
+  assert.equal(log.counts.progressed, 1);
+  assert.equal(log.counts.skipped, 1);
+});
 test('non-ENOENT stat errors still reject', async t => {
   const f = await fixture(t, 1);
   f.io.stat = async () => { throw Object.assign(new Error('EACCES'), { code: 'EACCES' }); };

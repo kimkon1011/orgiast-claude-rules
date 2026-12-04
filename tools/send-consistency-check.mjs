@@ -127,7 +127,7 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
   function scan(text, where, base, depth=0) {
     if(depth > 12) {failures.push('scheduledSends');return;}
     if ((input.draftId && text.includes(input.draftId)) || addresses(input.to).some(to => text.toLowerCase().includes(to))) found.push({ to:input.to, subject:input.subject, draftId:input.draftId && text.includes(input.draftId) ? input.draftId : undefined, where, status:'pending' });
-    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)))/gi)].map(m=>m[1]||m[2]||m[3]);
+    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1)(?![\p{L}\p{N}_]))"|'([^'\r\n]+\.(?:md|txt|ps1)(?![\p{L}\p{N}_]))'|([^\s"'`<>|]+\.(?:md|txt|ps1)(?![\p{L}\p{N}_])))/giu)].map(m=>m[1]||m[2]||m[3]);
     for(let file of paths) {
       file=file.replace(/^~(?=[\\/])/,home).replace(/%USERPROFILE%/gi,home);
       file=path.resolve(base,file);

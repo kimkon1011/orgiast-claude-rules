@@ -162,6 +162,22 @@ test('タスクの多段プロンプトと引用パス、読めない参照を�
  assert.equal(result.rows[0].draftId,'d1');assert.equal(result.failures.length,0);
  assert.ok(scanScheduled(base,{home:os.tmpdir(),taskCsv:'"task","claude -p missing.md"',readFile:()=>{throw Error('欠落');}}).failures.includes('scheduledSends'));
 });
+test('拡張子風のディレクトリ名をファイルとして誤抽出せず、実在しないスクリプトは停止',()=>{
+ const commands=[
+  String.raw`powershell.exe -File C:\Users\uers\Downloads\CLAUDE.md配布\tools\worker.ps1`,
+  String.raw`powershell.exe -File "C:\Users\uers\Downloads\CLAUDE.md配布\tools\worker.ps1"`,
+ ];
+ for(const command of commands){
+  const worker=path.resolve(String.raw`C:\Users\uers\Downloads\CLAUDE.md配布\tools\worker.ps1`);
+  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:`"task","${command.replaceAll('"','""')}"\n`,readFile:file=>{
+   if(file===worker)return '宛先 customer@example.com';
+   throw Object.assign(Error(`unexpected path: ${file}`),{code:'ENOENT'});
+  }});
+  assert.deepEqual(result.failures,[],command);
+ }
+ const missing=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","powershell.exe -File C:\\missing\\send.ps1"\n',readFile:()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}});
+ assert.ok(missing.failures.includes('scheduledSends'));
+});
 test('読めたタスクスクリプト内の古い資料名は全体を取得不能にしない',()=>{
  const script=path.resolve('task.ps1');
  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","powershell.exe -File task.ps1"\n',readFile:file=>{

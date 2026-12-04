@@ -1,17 +1,17 @@
-# session-status SUMMARY  updated 2026-12-04 22:18 JST
+# session-status SUMMARY  updated 2026-12-04 23:14 JST
 
 000は他PCのディスクを直接読まない。各PCが fleet-heartbeat ブランチの session-status/ に STATUS を置き、000が origin から git show で集める。鮮度はファイルの更新日時ではなく、本文の updated ... JST を使う。
 
 ## 到達（共有gitにSTATUSがあったか）
-- 000: ○ 最終更新 12/04 22:16（本文）
-- 004: ○ 最終更新 12/04 21:13（本文）
-- 008: ○ 最終更新 12/04 21:08（本文）
-- 011: ○ 最終更新 12/04 21:06（本文）
-- 014: ○ 最終更新 12/04 21:05（本文）
+- 000: ○ 最終更新 12/04 23:13（本文）
+- 004: ○ 最終更新 12/04 22:13（本文）
+- 008: ○ 最終更新 12/04 22:08（本文）
+- 011: ○ 最終更新 12/04 22:06（本文）
+- 014: ○ 最終更新 12/04 22:05（本文）
 - 015: × 古いSTATUSのみ（11/27 20:06）。原因: 60分タスク未実行かpush失敗。直し方: そのPCで session-status.ps1 を実行し、タスク GrokBot-Offload-session-status を確認する。
 - 018: × 古いSTATUSのみ（11/28 10:05）。原因: 60分タスク未実行かpush失敗。直し方: そのPCで session-status.ps1 を実行し、タスク GrokBot-Offload-session-status を確認する。
-- 019: ○ 最終更新 12/04 21:10（本文）
-- 999: ○ 最終更新 12/04 20:11（本文）
+- 019: ○ 最終更新 12/04 22:10（本文）
+- 999: × 古いSTATUSのみ（12/04 20:11）。原因: 60分タスク未実行かpush失敗。直し方: そのPCで session-status.ps1 を実行し、タスク GrokBot-Offload-session-status を確認する。
 
 ## 000の認証
 - { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\uers\\.claude\\projects", "configDirectory": "C:\\Users\\uers\\
@@ -96,7 +96,13 @@
 - 000・gaprofit-audit-0215・停止・最終更新 12/04 16:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gaprofit-audit-0305・停止・最終更新 12/04 07:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gb-reports-drive-sync-1204・完了・最終更新 12/04 22:02、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 000・gb-reports-share-browser-1204・停止・最終更新 12/04 22:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・gb-reports-drive-sync-1204b・完了・最終更新 12/04 22:44、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 000・gb-reports-drive-sync-1204c・完了・最終更新 12/04 22:41、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 000・gb-reports-drive-sync-1204d・完了・最終更新 12/04 22:46、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 000・gb-reports-drive-sync-1204e・完了・最終更新 12/04 22:58、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 000・gb-reports-drive-sync-1204f・停止・最終更新 12/04 23:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・gb-reports-ledger-1204・完了・最終更新 12/04 22:22、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 000・gb-reports-share-browser-1204・完了・最終更新 12/04 22:25、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 000・gb-reports-share-grant-1204・完了・最終更新 12/04 22:06、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 000・gb179-shaho-reply-1128・停止・最終更新 11/28 21:43、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gb230-dispatch-1130・停止・委譲レーン全滅（Codex 週上限 12/2 05:27・cooldown 11:16／deepseek・glm・openrouter-code は実装180秒打ち切り→6時間冷却）。lane-guard が Claude 直接実行も拒否・期限なし（実装・修正は完了、テスト Windows 41/41＋追加14/14 合格。作業ツリー C:\Users\uers\.claude\wt-grobo-dispatch 未コミット）・次:冷却明け（10時台）に glm-verify.md を codex-do で実行 → VERIFY.md 確認 → コミット → PR → CI → マージ → REPORT.md / DONE.txt(JST)
@@ -231,6 +237,7 @@
 - 000・lahaina-usui-check-1127・停止・最終更新 11/27 09:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・lane-demote-ocr-1204・進行中・PR #3241（comms-hub-sync：処理済みメッセージは添付OCRの前に飛ばす）は自動マージを設定済みで、CIの合格待ち・期限2026-12-06 22:00（停止の自動付け直しを止めたい目安）・次:(1) PR #3241 がマージされたことを確かめる。(2) cost-improve-loop の provider_unhealthy は直近7日の failRate で判定するため、修正後も古い OCR 失敗が残る約7日間は、毎朝07:21に gemini/openrouter を停止扱いに戻してしまう。caller=comms-hub-media-
 - 000・login-000-1201・停止・最終更新 12/01 06:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・main-ci-onb-size-1204・進行中・main CI 赤（ONBOARDING サイズ上限 354054>353085）の修正 PR #3296（automerge）を作成済み。CI 結果と取り込みを待っている。main の残り2件（isEntry・fleet-scope）は PR #3286 が直す・期限2026-12-05 12:00・次:PR #3296 の取り込みを auto-progress チェックで確認する。台帳 main-ci-onb-size-1204 は sync が既存の重複行で止まっているため、未登録のまま
 - 000・masuda-correct-1218・完了・最終更新 12/03 13:21、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・masuda-exec-1203・完了・最終更新 12/03 10:30、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:なし
 - 000・masuda-inbox・停止・最終更新 12/03 10:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -239,7 +246,7 @@
 - 000・masuda-sendfix2-1203・停止・最終更新 12/03 12:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・matome-1128-post4・停止・最終更新 11/28 18:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・matome-ikkai-1128・金さん待ち・PR #2957 の元の CI 失敗2件（fleet-scope 未登録・ONBOARDING サイズ超過）は d55fca73 で解消し手元120件合格。新たに main 由来の時限式テスト tools/followup-ledger.test.mjs「T2 人: 学会事務局の返事」が 2026-11-28 13:11 JST 以降必ず失敗（tools/l・期限2026-11-28 17:09（Codex 復帰時刻）・次:金さんが [CLAUDE-IMPL-OK] を出せば Claude が mock 1行（send に ledger の now を渡す）を直して push。出なければ 17:09 以降に node C:\Users\uers\.claude\nightly-repo\tools\codex-do.mjs --prompt-file C:\Users\uers
-- 000・meeting-homework・進行中・最終更新 12/04 22:04、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・meeting-homework・進行中・最終更新 12/04 23:04、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・memory-publish-404・金さん待ち・本番 orgiast-memoryserve の全API404（12/4 03:48 誤デプロイ erle1j8dq）。本番の正常版への戻し（vercel promote 25r42r9b2）は金さんの承認待ち（kim-inbox ki-20261204003945-90fc）。配備元は復旧済み、再発防止 PR #3244 は自動マージ待ち。・期限2026-12-05 04:30・次:「はい」なら `vercel promote https://orgiast-memoryserve-25r42r9b2-kimkon-s-projects.vercel.app --scope team_mcDbtkmTnHMubAnspR7qugEY` → 4本のAPIを curl で読み戻し → followup-ledger sync（行 memor
 - 000・memory-publish-404-1204・金さん待ち・memoryserve本番404は別セッションec747691が対応済み（配備元再clone・再発防止マージ済み）。正常版への戻し(vercel promote 25r42r9b2)が kim-inbox ki-20261204003945-90fc で回答待ち・期限2026-12-05 05:00（夜間自動復旧の確認）・次:承認が「はい」なら promote 後に /api/memory?manifest=1 を読み戻す。「いいえ」なら12/5 04時台の夜間ジョブ後に verify を確認
 - 000・memoryserve-404-20261204・停止・最終更新 12/04 12:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -298,6 +305,7 @@
 - 000・publish-check-rule-1123・停止・最終更新 11/23 19:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・rebooth-form-route・金さん待ち・山田さん宛の社内DMが送信ゲートの既知不具合（SEND_CONTEXT_REQUIRED）で無人送信できず、kim-inbox ki-20261129092158-3a8d に全文で承認待ち・期限広告140クリック到達まで（日予算1000円で11/29再開）。なるべく11/30中・次:「可」なら yamada-rebooth-route-dm.txt を山田さんへ送る（決めてほしいこと: この本文を送ってよいか）
 - 000・relogin-000-1130b・停止・最終更新 11/30 13:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・relogin-canon・停止・最終更新 12/04 22:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・remove-ai-limits-1203・完了・最終更新 12/03 10:14、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 000・reply-wait-collect-1125・停止・最終更新 11/25 09:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・roudou-evidence-collect・停止・最終更新 11/26 18:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -549,22 +557,40 @@
 - 000・t1713u-212coffee-miura-1204-cont・停止・最終更新 12/04 18:15、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1715u-1-levechy-1204・停止・最終更新 12/04 18:23、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1715u-2-hyde-delay-1204・停止・最終更新 12/04 18:23、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 000・t1715u-act-fuwa-2122・進行中・最終更新 12/04 21:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1715u-act-fuwa-2122・停止・最終更新 12/04 21:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1715u-act-ledger-2122・進行中・最終更新 12/04 21:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 000・t1715u-act-levechy-2122・進行中・最終更新 12/04 21:27、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1715u-act-levechy-2122・停止・最終更新 12/04 21:27、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1715u-act-levechy-cont-2122・進行中・最終更新 12/04 21:44、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1715u-ledger-1204・停止・最終更新 12/04 18:28、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1715u-levechy-exist-1204・進行中・最終更新 12/04 22:05、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1715u-levechy-ledger-now・進行中・最終更新 12/04 22:29、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1715u-levechy-login-1204・進行中・最終更新 12/04 22:23、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1715u-levechy-now-1204・進行中・最終更新 12/04 21:59、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1715u-levechy-run-1204・進行中・最終更新 12/04 22:17、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1716u-1-kawaragi-1204・金さん待ち・最終更新 12/04 18:52、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 000・t1716u-2-uw0729-1204・金さん待ち・最終更新 12/04 18:55、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
-- 000・t1716u-act-led-1204・進行中・最終更新 12/04 21:26、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 000・t1716u-act-ledger-1204・進行中・最終更新 12/04 21:35、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 000・t1716u-act-send-1204・進行中・最終更新 12/04 21:28、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1716u-act-led-1204・停止・最終更新 12/04 21:26、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1716u-act-ledger-1204・停止・最終更新 12/04 21:35、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1716u-act-send-1204・停止・最終更新 12/04 21:28、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1716u-ledger-1204・停止・最終更新 12/04 19:01、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1727u-kawano-v2-1204・完了・最終更新 12/04 22:50、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・t1727u-patrol-2148-1204・進行中・最終更新 12/04 22:12、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
-- 000・t1728u-212coffee-kakitani-1204・停止・最終更新 12/04 22:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1728u-212coffee-kakitani-1204・金さん待ち・最終更新 12/04 22:25、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 000・t1730u-212coffee-v2・金さん待ち・最終更新 12/04 22:38、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 000・t1734u-heiana-share-reply-1204・完了・最終更新 12/04 22:51、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1735u-approval-hook-fix-1204c・進行中・最終更新 12/04 23:04、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1735u-impl-ok-gatefix-1204・完了・最終更新 12/04 22:48、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし
+- 000・t1735u-impl-ok-gatefix-1204b・進行中・最終更新 12/04 23:06、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:次の手順に着手する
+- 000・t1735u-levechy-1p-1204・金さん待ち・最終更新 12/04 22:42、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 000・t1735u-levechy-1p-cont・金さん待ち・最終更新 12/04 22:49、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 000・t1735u-levechy-1p-ledger・進行中・最終更新 12/04 22:58、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1735u-levechy-1p-uia-1204・金さん待ち・最終更新 12/04 23:05、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 000・t1735u-levechy-1p-uia-wait・停止・最終更新 12/04 23:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1736s12139-kakitani-send-1204・完了・最終更新 12/04 22:53、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1736u-jace-fujino-send-1204・完了・最終更新 12/04 22:55、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1736u-planetarium-nationwide-1204・進行中・最終更新 12/04 22:58、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1737u-yuki-delay-1204・完了・最終更新 12/04 22:58、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1737u-yuki-delay-1204-ledgercheck・完了・最終更新 12/04 23:02、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・t706u-1125・停止・最終更新 11/25 11:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・tldv-auto-1124・停止・最終更新 11/24 16:01、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 000・tldv-followup・要確認・8件確認・下書き0件回収 / transcript未準備・取得失敗 / 案件・種別未特定 / 文字起こし準備済み（19267文字） / 案件・種別未特定 / 文字起こし準備済み（9913文字） / 複数候補・要確認 / 文字起こし準備済み（10160文字） / 案件・種別未特定 / 文字起こし準備済み（19915文字） / 案件・種別未特定のため011へ /・期限次回実行前・次:保留理由を確認しstate.heldの該当IDを解除して再実行
@@ -591,7 +617,7 @@
 - 000・ucs-freee-1124・停止・最終更新 11/24 10:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・ueno-satake-1130・停止・最終更新 11/30 08:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・unreplied-audit-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・unsent-ledger・停止・最終更新 12/04 21:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・unsent-ledger・停止・最終更新 12/04 22:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・unsent-mail-discord-1126・進行中（PR の自動マージ待ち）・2回目の Codex 実行で実装を仕上げた。テスト5件合格、export 113件。PR #2797（kimkon1011/orgiast-claude-rules）は OPEN・auto-merge 有効・期限2026-11-26 18:00・次:PR #2797 のマージを gh で読み戻す → register-unsent-ledger.ps1 を実行して毎時タスクを schtasks で読み戻す → discord-appointment-capture --backfill --days 14 を実行して backfill-14d.md を出す
 - 000・usage-audit-1203・完了・作業1（PR #3209 マージ・main で読み戻し済み）と作業2（PR #3210 マージ・cursor-usage-pace.txt 更新済み）が終わった・期限なし・次:なし（残り: 送信前点検の誤停止2件(3)(7)を止めの台帳に記録して点検を直す作業は別の依頼で）
 - 000・wait-stall-1201・停止・最終更新 12/03 10:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -605,7 +631,7 @@
 - 000・zero-sweep-suppress-pr・停止・PR 未作成。codex-do(WSL) 内の pr-land は「kim 操作席専用です」で exit 1、Windows 側から作業ツリーを cwd にした pr-land 実行は無人では承認待ちで実行不能（12/04 02:1x）。作業ツリーの無関係な書き換えは git stash に退避済み（削除なし）。・期限なし・次:対話セッションで作業ツリー %TEMP%\wt-suppress-zero-sweep を cwd に `node C:\Users\uers\.claude\nightly-repo\tools\pr-land.mjs --title "chore(next-actions): 原因確定・承認待ちの zero-sweep 失敗を推奨から除外" --body
 - 000・_copy-sawayama-1201・停止・最終更新 12/01 03:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_discord-sato-raw-1123・停止・最終更新 11/21 21:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・_drive-sync・停止・最終更新 12/04 22:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・_drive-sync・停止・最終更新 12/04 23:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_handoff-r28-1127・停止・最終更新 11/27 09:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_handoff-roudou-1123・停止・最終更新 11/23 14:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_xfer-rule-seiri-1952・停止・最終更新 12/02 19:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -647,6 +673,7 @@
 - 004・fuwa-1202-pending・停止・河原木さんへの3901ワイヤー返事の送信前チェックに要る画像10件が、000 の Beeper 中継（000KimPC:23380）が古いコードのため 404 route not allowed by gateway で取り込めない。12/3 15:23 に 000（fleet 名 kim-PC）へ中継再起動の作業依頼を送信（fleet-mail mail-・期限2026-12-02 19:30（超過）・次:kim-PC から再起動済みの返信が来たら 004 で node _run/fetch-images2.mjs → 画像10件を開いて reply-souko.txt と照合 → pre-send-reply-check 合格なら送信・読み戻し → REPORT.md 5番に記載
 - 004・fuwa-1916・停止・最終更新 12/02 20:15、STATUS.mdなし、REPORTあり、run.logあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・fuwa-1916-probe・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・gb-reports-drive-sync-1204・停止・最終更新 12/04 21:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb236-handoff-1129・停止・最終更新 11/29 01:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb340-rest-0115・停止・最終更新 12/03 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・grobo-dispatch・停止・最終更新 11/27 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -761,6 +788,7 @@
 - 008・fuwa-sync-1128・停止・最終更新 11/28 22:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gakkai-tm-inquiry-008pack・停止・最終更新 11/27 22:20、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gaprofit-audit-0305・停止・最終更新 12/03 09:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・gb-reports-drive-sync-1204・完了・最終更新 12/04 21:50、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 008・gb174-restore-1128・停止・最終更新 11/28 15:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gb229-ledger-gap-1128・停止・最終更新 11/28 18:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gb231-rpf-1128-sync・停止・最終更新 11/28 17:00、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -888,11 +916,12 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/04 21:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/04 22:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gaprofit-audit-0305・停止・最終更新 12/03 03:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・gb-reports-drive-sync-1204・停止・最終更新 12/04 21:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gb179-shaho-draft-1128・停止・最終更新 11/28 21:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gb229-rpf-1128・停止・最終更新 11/28 20:22、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gb357-claude-relogin-1227・完了・最終更新 12/03 13:21、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
@@ -956,6 +985,7 @@
 - 011・t1610u-kokusai-list-011-1203・停止・最終更新 12/03 18:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・t1618u-ledger-1203・停止・最終更新 12/03 18:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・t1715u-levechy-inv-011・停止・最終更新 12/04 22:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・tasks・停止・最終更新 11/28 10:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・tm-reply-0329・停止・最終更新 12/03 03:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・toho-daily-exclude-1203-cont・完了・最終更新 12/03 14:55、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
@@ -985,6 +1015,7 @@
 - 014・dispatch-1122-21・停止・最終更新 11/22 21:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・followup-ledger・完了・014 の台帳書き込みは batchUpdate 経路で復旧し、sync 保留0・シート読み戻しで重複なしを確認した（2026-12-03 03:4x JST）・期限なし・次:PR #3128 の着地を見届ける（CI・automerge 任せ）。memoryserve PR#14 の本番デプロイは kim-PC の memory-publish --deploy の次回実行で入る（入らなくても書き込みは動く）
 - 014・gaprofit-audit-0305・停止・最終更新 12/03 16:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・gb-reports-drive-sync-1204・完了・最終更新 12/04 21:50、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・gb230-e20-014-1128・停止・最終更新 11/28 16:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gb231-rpf-1128-sync・停止・最終更新 11/28 17:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gb236-handoff-1129・金さん待ち・項目2の「PIの修正3点」と添付ファイルが未確定。項目5は更新済み・期限2026-12-01・次:金さんの回答原文か PI の中身で3点を確定し、12/1 前に佐藤さんの了承を取る
@@ -1171,6 +1202,7 @@
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1946・金さん待ち・調査完了・result.md 作成済み。送信は判断待ち（kim-inbox ki-20261202204041-0a90）・期限2026-12-03・次:金さんの返事に従い、古川さん・佐藤さんへ送信、未入力チェック作成、550ブロック調査
 - 019・gaprofit-audit-0124・停止・最終更新 12/03 01:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・gb-reports-drive-sync-1204・停止・最終更新 12/04 21:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・gb340-rest-0115・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・gb341-remain-1203・完了・最終更新 12/03 00:53、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 019・gva-masuda-payment-1203・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -1,7 +1,7 @@
-# session-status  PC=000  host=000KIMPC  updated 2026-12-04 08:13 JST
+# session-status  PC=000  host=000KIMPC  updated 2026-12-04 11:13 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\uers\\.claude\\projects", "configDirectory": "C:\\Users\\uers\\
-- 案件数: 487
+- 案件数: 524
 
 - 000・014-codex-check・進行中（014DELL の返信待ち）・夜間推奨「014DELL Codex停止原因調査・修復」を014本体へ fleet-mail で照会済み（mail-1796291407730-b2186b94、12/3 18:5x 送信）。000 から見た 014 の 12/3 18:17 ビーコンには auth:codex / cmd:codex の失敗が無い。・期限2026-12-04 18:00（次の確認 12/4 09:00）・次:014 の返信を auto-progress が自動確認。返信で「停止なし／上限」なら追いかけ台帳 014-codex-stop-check を完了報告済みに、停止継続なら 014 上の修復結果を確認。
 - 000・1p-space-1124・停止・最終更新 11/24 11:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -163,7 +163,7 @@
 - 000・lahaina-print-1126・停止・最終更新 11/30 22:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・lahaina-stage-1203d・停止・最終更新 12/03 15:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・lahaina-usui-check-1127・停止・最終更新 11/27 09:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・lane-demote-ocr-1204・進行中・Codex が comms-hub-sync の修正（処理済みメッセージの画像を再OCRしない）を実装中・期限なし・次:Codex 結果をレビュー→Windowsでテスト再実行→pr-land で着地→routing-overrides の gemini/openrouter 降格を解除し lane-doctor --probe で生存確認
+- 000・lane-demote-ocr-1204・進行中・PR #3241（comms-hub-sync：処理済みメッセージは添付OCRの前に飛ばす）は自動マージを設定済みで、CIの合格待ち・期限2026-12-06 22:00（停止の自動付け直しを止めたい目安）・次:(1) PR #3241 がマージされたことを確かめる。(2) cost-improve-loop の provider_unhealthy は直近7日の failRate で判定するため、修正後も古い OCR 失敗が残る約7日間は、毎朝07:21に gemini/openrouter を停止扱いに戻してしまう。caller=comms-hub-media-
 - 000・login-000-1201・停止・最終更新 12/01 06:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・masuda-correct-1218・完了・最終更新 12/03 13:21、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・masuda-exec-1203・完了・最終更新 12/03 10:30、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:なし
@@ -173,7 +173,8 @@
 - 000・masuda-sendfix2-1203・停止・最終更新 12/03 12:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・matome-1128-post4・停止・最終更新 11/28 18:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・matome-ikkai-1128・金さん待ち・PR #2957 の元の CI 失敗2件（fleet-scope 未登録・ONBOARDING サイズ超過）は d55fca73 で解消し手元120件合格。新たに main 由来の時限式テスト tools/followup-ledger.test.mjs「T2 人: 学会事務局の返事」が 2026-11-28 13:11 JST 以降必ず失敗（tools/l・期限2026-11-28 17:09（Codex 復帰時刻）・次:金さんが [CLAUDE-IMPL-OK] を出せば Claude が mock 1行（send に ledger の now を渡す）を直して push。出なければ 17:09 以降に node C:\Users\uers\.claude\nightly-repo\tools\codex-do.mjs --prompt-file C:\Users\uers
-- 000・meeting-homework・進行中・最終更新 12/04 08:04、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・meeting-homework・進行中・最終更新 12/04 11:04、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・memory-publish-404・金さん待ち・本番 orgiast-memoryserve の全API404（12/4 03:48 誤デプロイ erle1j8dq）。本番の正常版への戻し（vercel promote 25r42r9b2）は金さんの承認待ち（kim-inbox ki-20261204003945-90fc）。配備元は復旧済み、再発防止 PR #3244 は自動マージ待ち。・期限2026-12-05 04:30・次:「はい」なら `vercel promote https://orgiast-memoryserve-25r42r9b2-kimkon-s-projects.vercel.app --scope team_mcDbtkmTnHMubAnspR7qugEY` → 4本のAPIを curl で読み戻し → followup-ledger sync（行 memor
 - 000・merge-kim-1122・停止・最終更新 11/22 10:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・migalo-decline-0056・完了・最終更新 12/03 02:17、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 000・migalo-decline-0140・停止・送信前の整合性チェックが送信を止めた（古い下書きが残存・送信予約と他PC状態の読み取り失敗）・期限なし・次:古い下書きを送信前に削除し、読み取り失敗を直してから1回だけ送信
@@ -202,7 +203,7 @@
 - 000・nishida-fax-line-1126・停止・最終更新 11/26 17:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・no-ai-disclaimer-1123・停止・最終更新 11/23 17:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・ojust-natchan-window-1128・金さん待ち・窓口提出版の手順・LINE文面・カフェ依頼文は完成（最新版は読み戻し側の版。000の追加分は ADDENDUM-000.md）。送信は金さんの承認待ち。・期限2026-11-30（社会保険の投函目安・資格証明書の取得日）／2026-12-02 必着（資格証明書）／2026-12-21（重任登記の申請期限）・次:金さんがOKなら line-to-natchan.txt を「東邦ハイツ301」、cafe-staff-request.txt を「カフェ（東邦ハイツ211）」へ送る。社会保険2通（11/30目安）と労働審判の資格証明書（12/2必着）は12/7訪問では間に合わないため、別に担当を決める。
-- 000・onai-receipt-fax-1203・完了・最終更新 12/03 17:45、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・onai-receipt-fax-1203・完了・最終更新 12/04 09:39、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・one-at-a-time-1204・完了・最終更新 12/04 01:56、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 000・parallel-rule-pr-0123・完了・最終更新 12/03 02:37、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 000・parallel-start-0123・停止・最終更新 12/03 01:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -308,6 +309,7 @@
 - 000・snt-kato-mail-1100・完了・最終更新 12/03 11:05、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・souko-research-1125・停止・最終更新 11/26 09:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・stop-confirm-rule-1201・停止・最終更新 12/03 09:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t-claim-cache-tmp-1204・停止・最終更新 12/04 11:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・t1552u-aimitsu-mitei-000・完了・案件No.42941613は商談中で強制画面が消え、まだ未定ボタンも無いため既回答扱い・期限なし・次:なし（12/8打合せ後の成約報告は佐藤さん担当）
 - 000・t1552u-hikakubiz-996334-000・完了・最終更新 12/03 10:51、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・t1552u-laiva-freee-000・金さん待ち・GET調査は完了（SEARCH-RESULT.md・DONE.txt）。LAIVA の登録 3951160479 の科目「外注費」が、過去の動画撮影外注の科目「仕入・外注」と違う・期限なし・次:金さんが ki-20261203212747-18bd に「はい」と答えたら、3951160479 の科目を「仕入・外注(939592554)」に直す（PUT。税区分136はそのまま）
@@ -434,12 +436,47 @@
 - 000・t1656u-igarashi-missed-pickup-1204・完了・最終更新 12/04 02:10、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 000・t1656u-igarashi-tshirt-quote-1204・完了・最終更新 12/04 06:23、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・t1657u-ishikawa-share-request-1204・完了・最終更新 12/04 01:59、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1657u-lahaina-ota-cont-1204・停止・Expedia は施設登録中に「この場所は現在サポートされていません」画面で停止。楽天Oyado は 4.部屋設定で一次情報（部屋の広さ・ベッド等）が無く停止。同意画面には両方とも未到達。・期限2026-12-04 18:00・次:Expedia は原因切り分け（ログイン状態でない新規流れか、問い合わせ経路）。楽天は Beds24 管理画面等で6室の仕様を確認して部屋設定を入力→写真・料金・許可証→同意画面。
+- 000・t1657u-lahaina-ota-cont2-1204・金さん待ち・楽天39403は入力可能な範囲まで完了（非公開）。許可書面の申請(提出)・写真・Expediaの住所特定は人の承認または原本不足で停止。同意画面には未到達。・期限2026-12-04 18:00・次:承認後に許可証画像を登録して申請／写真原本を用意／Expediaの地図ピンを手動で陸地に合わせる。
+- 000・STATUS・停止・Expediaログアウト(ログイン要)・画面操作スクリプト作成が実装ゲートで拒否・期限2026-12-04 18:00・次:金さんの可否後、Expediaログイン→施設登録手前まで
+- 000・t1657u-vita-kinoshita-pr3232-1204・停止・最終更新 12/04 09:20、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1658u-adsense-bank-prep-1204・完了・最終更新 12/04 09:08、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1658u-adsense-bank-save-1204・完了・最終更新 12/04 09:24、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 000・t1658u-adsense-screen-1204・完了・最終更新 12/04 04:07、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 000・t1658u-sawayama-fivot-adsense-1204・停止・最終更新 12/04 03:57、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1659u-muguet-freee-register-1204・完了・最終更新 12/04 09:28、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・t1659u-muguet-invoice-1204・完了・最終更新 12/04 05:57、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 000・t1660u-nito-trial-ext-1204・完了・最終更新 12/04 07:33、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 000・t1660u-sasaki-dakoku-1204・完了・最終更新 12/04 07:27、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 000・t1660u-tetsuko-price-stop-1204・金さん待ち・最終更新 12/04 07:30、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 000・t1662u-folio-sato-send-1204・完了・最終更新 12/04 09:00、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1662u-folio-tantou-1204・完了・最終更新 12/04 08:28、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1662u-sato-dairi-ai-1204・完了・最終更新 12/04 08:29、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1664u-assistant-paypay-nishibayashi-1204・完了・最終更新 12/04 08:57、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1667u-folio-nishibayashi-send-1204・完了・最終更新 12/04 09:21、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
+- 000・t1667u-igarashi-fee20-pr3233-1204・完了・最終更新 12/04 09:34、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1668u-assistant-fee-zouka-1204・完了・最終更新 12/04 09:19、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1668u-assistant-fee-zouka-update-1204・完了・最終更新 12/04 09:33、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1669u-folio-nishibayashi-send-1204・完了・最終更新 12/04 09:29、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1669u-folio-send-seisaku-1204・完了・最終更新 12/04 09:17、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1670u-fuwa-igarashi-miss-1204・完了・最終更新 12/04 09:33、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1670u-pr3243-merge-1204・完了・最終更新 12/04 09:48、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1672u-kawano-card-meta-1204・完了・最終更新 12/04 09:35、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1672u-planetarium-extract-1204・完了・最終更新 12/04 09:22、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1672u-planetarium-karasaki-msgid-1204・完了・最終更新 12/04 09:31、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1672u-sato-folia-kawano-send-1204・完了・最終更新 12/04 09:26、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1679s11675-gate-sends-1204・停止・起動指示文が文字化けで読めない・期限2026-12-04 10:30（推定）・次:UTF-8の prompt.txt で再起動されたら3件に着手
+- 000・t1679s11675-gate-sends-1204-r2・停止・最終更新 12/04 11:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1679u-pr3230-merge-fuwa-1204・完了・最終更新 12/04 09:43、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
+- 000・t1684u-ushio-send-1204・完了・最終更新 12/04 09:47、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1685u-unanswered-cards-1204・完了・最終更新 12/04 09:54、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
+- 000・t1685u-unanswered-cards-cont-1204・完了・最終更新 12/04 10:09、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
+- 000・t1686u-sasaki-trial-hyouka-1204・金さん待ち・佐々木康之さん（Discord nito）のトライアルを終えるか続けるかは金さんの判断。文面(a)(b)は作成済み・未送信・期限2026-12-04 18:00（台帳 t1686u-sasaki-trial-hyouka-1204、393行目）・次:佐々木さんのトライアルを延長せず12/7(月)の業務終了で不合格として終えてよいか（はい→案1／いいえ→案2で12/10まで延長）
+- 000・t1688u-tetsuko-global-site-1204・完了・最終更新 12/04 10:13、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
+- 000・t1689u-joujou-trial-share-1204・完了・最終更新 12/04 10:30、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
+- 000・t1690u-smn-kane-3f-1204・完了・最終更新 12/04 11:00、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 000・t1691u-folio-rule-pr-trace-1204・停止・最終更新 12/04 11:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・t1691u-folio-unauthorized-send-1204・完了・最終更新 12/04 11:11、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 000・t706u-1125・停止・最終更新 11/25 11:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・tldv-auto-1124・停止・最終更新 11/24 16:01、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 000・tldv-followup・要確認・8件確認・下書き0件回収 / transcript未準備・取得失敗 / 案件・種別未特定 / 文字起こし準備済み（19267文字） / 案件・種別未特定 / 文字起こし準備済み（9913文字） / 複数候補・要確認 / 文字起こし準備済み（10160文字） / 案件・種別未特定 / 文字起こし準備済み（19915文字） / 案件・種別未特定のため011へ /・期限次回実行前・次:保留理由を確認しstate.heldの該当IDを解除して再実行
@@ -466,7 +503,7 @@
 - 000・ucs-freee-1124・停止・最終更新 11/24 10:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・ueno-satake-1130・停止・最終更新 11/30 08:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・unreplied-audit-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・unsent-ledger・停止・最終更新 12/04 07:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・unsent-ledger・停止・最終更新 12/04 11:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・unsent-mail-discord-1126・進行中（PR の自動マージ待ち）・2回目の Codex 実行で実装を仕上げた。テスト5件合格、export 113件。PR #2797（kimkon1011/orgiast-claude-rules）は OPEN・auto-merge 有効・期限2026-11-26 18:00・次:PR #2797 のマージを gh で読み戻す → register-unsent-ledger.ps1 を実行して毎時タスクを schtasks で読み戻す → discord-appointment-capture --backfill --days 14 を実行して backfill-14d.md を出す
 - 000・usage-audit-1203・完了・作業1（PR #3209 マージ・main で読み戻し済み）と作業2（PR #3210 マージ・cursor-usage-pace.txt 更新済み）が終わった・期限なし・次:なし（残り: 送信前点検の誤停止2件(3)(7)を止めの台帳に記録して点検を直す作業は別の依頼で）
 - 000・wait-stall-1201・停止・最終更新 12/03 10:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -7,9 +7,30 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assertContextApproved, writeContextMarker } from './lib/send-context.mjs';
 import { classifyMessage, fetchHistory, labelHistory, loadInternalSenders, main as realMain, matchBeeperInternalChat, parseKimApprovedNote, resolveKimApprovedRecipient, runLlm } from './send-context-check.mjs';
+import { addApprovalRecord } from './lib/send-approval.mjs';
 const main = (argv, deps = {}) => realMain(argv, { preSendCheck: async () => ({ ok: true, findings: [] }), ...deps });
 
 const tmp = t => { const p=fs.mkdtempSync(path.join(os.tmpdir(),'send-context-')); t.after(()=>fs.rmSync(p,{recursive:true,force:true})); return p; };
+test('有効な承認記録だけが DONE_REINSTRUCTED / DATETIME_CONFLICT を警告へ降格し監査する', async t => {
+  const home=tmp(t), source=path.resolve('tools/test-fixtures/t1679-sato-discord.txt'), body=fs.readFileSync(source,'utf8'), file=path.join(home,'body.txt');
+  fs.writeFileSync(file,body); const approvedAt='2026-12-04T00:42:00.000Z', now=Date.parse('2026-12-04T01:00:00.000Z'), quote='はい、送信チェックを直して、西林さんと佐藤さんに各回送って';
+  addApprovalRecord({quote,approvedAt,channel:'discord',target:'531',body},{home,now});
+  const preSendCheck=async()=>({ok:false,findings:[{code:'DONE_REINSTRUCTED',sentence:'下の本文を送ってください'},{code:'DATETIME_CONFLICT',sentence:'12月8日（月）'}]});
+  const code=await realMain(['--channel','discord','--target','531','--text-file',file,'--kim-approved',quote],{
+    home,now,preSendCheck,fetchHistory:async()=>({target:'531',messages:[]}),runLlm:()=>({ok:true,reason:'整合',warnings:[]}),
+    resolveKimApprovedRecipient:async()=>({allowed:false,resolvedId:'531',source:null}),
+  });
+  assert.equal(code,0);
+  const events=fs.readFileSync(path.join(home,'.claude','send-approvals','approval-events.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.at(-1).event,'reply-check-downgraded'); assert.deepEqual(events.at(-1).findings.map(x=>x.code),['DONE_REINSTRUCTED','DATETIME_CONFLICT']);
+});
+test('承認記録なし・本文違い・使用済み・UNREAD_IMAGE は reply-check を降格しない', async t => {
+  const home=tmp(t), file=path.join(home,'body.txt'); fs.writeFileSync(file,'本文'); const quote='承認済み';
+  const base={home,now:Date.parse('2026-12-04T01:00:00Z'),fetchHistory:async()=>({target:'531',messages:[]}),runLlm:()=>assert.fail('LLMを呼ばない')};
+  for (const code of ['DONE_REINSTRUCTED','DATETIME_CONFLICT','UNREAD_IMAGE']) {
+    assert.equal(await realMain(['--channel','discord','--target','531','--text-file',file,'--kim-approved',quote],{...base,preSendCheck:async()=>({ok:false,findings:[{code}]})}),2);
+  }
+});
 test('LINE履歴は実テーブルの列名を使って整形する', async t => {
   const home=tmp(t); fs.mkdirSync(path.join(home,'.claude')); fs.writeFileSync(path.join(home,'.claude','line-send.env'),'LINE_CHANNEL_ACCESS_TOKEN=test\nSUPABASE_URL=https://example.supabase.co\nSUPABASE_SERVICE_ROLE_KEY=test\n');
   let requested='';

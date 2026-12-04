@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { getAccounts, listChats, listMessages } from './beeper-api.mjs';
-import { searchGmail } from './gmail-search.mjs';
+import { createGmailReader } from './gmail-search.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -136,58 +136,64 @@ export async function collectBeeper({ api, since, minHours, now, config, include
   return { results, unchecked };
 }
 
-export async function collectGmail({ gmailSearch, users, since, minHours, now, config }) {
-  const all = [], failures = [];
+export async function collectGmail({ gmailThreads, users, since, minHours, now, config, maxThreadPages = 20 }) {
+  const results = [], failures = [];
   for (const user of users) {
     try {
       const days = Math.max(1, Math.ceil((now - since) / 86_400_000));
-      const searches = [
-        { query: `in:anywhere -in:sent -in:drafts -in:spam -in:trash -category:promotions -category:social -category:forums -category:updates newer_than:${days}d`, pages: 6, withBody: true },
-        { query: `in:sent newer_than:${days}d`, pages: 6, withBody: false },
-        { query: 'in:drafts', pages: 2, withBody: false },
-      ];
-      const messages = new Map();
-      for (const search of searches) {
-        let pageToken;
-        for (let page = 0; page < search.pages; page++) {
-          const found = await gmailSearch({ user, query: search.query, max: 100, pageToken, withBody: search.withBody, ...(search.withBody ? { bodyLimit: 2000 } : {}) });
-          for (const message of arrayOf(found?.messages ?? found)) messages.set(String(message.id || message.messageId), { ...message, mailbox: user });
-          pageToken = found?.nextPageToken;
-          if (!pageToken) break;
+      const reader = gmailThreads(user);
+      const query = `in:anywhere -in:sent -in:drafts -in:spam -in:trash -category:promotions -category:social -category:forums -category:updates -from:orgiast.jp newer_than:${days}d`;
+      const threadIds = [];
+      let pageToken;
+      for (let page = 0; page < maxThreadPages; page++) {
+        const found = await reader.listThreads({ query, max: 100, pageToken });
+        threadIds.push(...arrayOf(found?.threads ?? found).map(thread => String(thread.id)));
+        pageToken = found?.nextPageToken;
+        if (!pageToken) break;
+      }
+
+      let offset = 0, failed = 0, oldest;
+      async function worker() {
+        while (offset < threadIds.length) {
+          const threadId = threadIds[offset++];
+          try {
+            const thread = await reader.getThread({ threadId, withBody: false });
+            const messages = arrayOf(thread?.messages ?? thread).sort((a, b) => timeOf(a) - timeOf(b));
+            for (const entry of messages) {
+              const at = timeOf(entry);
+              if (Number.isFinite(at.getTime()) && (!oldest || at < oldest)) oldest = at;
+            }
+            const isDraft = entry => (entry.labels || []).includes('DRAFT');
+            const hasDraft = messages.some(isDraft);
+            const message = messages.filter(entry => !isDraft(entry)).at(-1);
+            if (!message) continue;
+            const sender = String(message.from || '不明');
+            if ((message.labels || []).includes('SENT') || /@orgiast\.jp\b/i.test(sender)) continue;
+            if ((now - timeOf(message)) / 3_600_000 < minHours) continue;
+
+            const subject = String(message.subject || '件名なし');
+            const isReply = /^(?:re|返信)\s*:/i.test(subject.trim());
+            const senderNameOnly = sender.replace(/\s*<[^>]+>.*/, '');
+            const bulk = Boolean(message.listUnsubscribe)
+              || containsAny(sender, BULK_SENDERS)
+              || (!isReply && (containsAny(senderNameOnly, BULK_SENDER_NAMES) || containsAny(subject, BULK_SUBJECTS)));
+            if (bulk) continue;
+
+            const fullThread = await reader.getThread({ threadId, withBody: true, bodyLimit: 2000 });
+            const fullMessage = arrayOf(fullThread?.messages ?? fullThread).find(entry => String(entry.id) === String(message.id));
+            const body = String(fullMessage?.body || message.body || message.snippet || '');
+            if (excluded({ subject, sender, body }, config)) continue;
+            const repliedByUs = messages.some(entry => !isDraft(entry) && ((entry.labels || []).includes('SENT') || /@orgiast\.jp\b/i.test(String(entry.from || ''))));
+            const kind = repliedByUs || isReply ? 'customer' : 'unknown';
+            const item = finalize({ id: `crw-mail-${shortId(message.threadId || threadId)}`, source: 'gmail', channel: 'メール', conversationId: String(message.threadId || threadId), title: subject, counterpart: senderNameOnly, lastAt: timeOf(message), summary: body, chase: containsAny(body, CHASE), kind, hasDraft }, now, minHours);
+            if (item) results.push(item);
+          } catch { failed++; }
         }
       }
-      all.push(...messages.values());
+      await Promise.all(Array.from({ length: Math.min(5, Math.max(1, threadIds.length)) }, worker));
+      if (pageToken) failures.push(`${user}: スレッド${threadIds.length}件で打ち切り（${oldest ? `${jst(oldest)}より前` : 'それ以前'}は未確認）`);
+      if (failed > 0) failures.push(`${user}: スレッド${failed}件の取得に失敗（未確認）`);
     } catch (error) { failures.push(`${user}: ${error.message}`); }
-  }
-  const threads = new Map();
-  for (const message of all) {
-    const key = `${message.mailbox}:${String(message.threadId || message.id)}`;
-    if (!threads.has(key)) threads.set(key, []);
-    threads.get(key).push(message);
-  }
-  const results = [];
-  for (const messages of threads.values()) {
-    messages.sort((a, b) => timeOf(a) - timeOf(b));
-    const isDraft = entry => (entry.labels || []).includes('DRAFT');
-    const hasDraft = messages.some(isDraft);
-    const message = messages.filter(entry => !isDraft(entry)).at(-1);
-    if (!message) continue;
-    const sender = String(message.from || '不明');
-    const sent = (message.labels || []).includes('SENT');
-    if (sent || /@orgiast\.jp\b/i.test(sender)) continue;
-    const subject = String(message.subject || '件名なし');
-    const body = String(message.body || message.snippet || '');
-    const isReply = /^(?:re|返信)\s*:/i.test(subject.trim());
-    const senderNameOnly = sender.replace(/\s*<[^>]+>.*/, '');
-    const bulk = Boolean(message.listUnsubscribe)
-      || containsAny(sender, BULK_SENDERS)
-      || (!isReply && (containsAny(senderNameOnly, BULK_SENDER_NAMES) || containsAny(subject, BULK_SUBJECTS)));
-    if (bulk) continue;
-    if (excluded({ subject, sender, body }, config)) continue;
-    const repliedByUs = messages.some(entry => !isDraft(entry) && ((entry.labels || []).includes('SENT') || /@orgiast\.jp\b/i.test(String(entry.from || ''))));
-    const kind = repliedByUs || isReply ? 'customer' : 'unknown';
-    const item = finalize({ id: `crw-mail-${shortId(message.threadId || message.id)}`, source: 'gmail', channel: 'メール', conversationId: String(message.threadId || message.id), title: subject, counterpart: senderNameOnly, lastAt: timeOf(message), summary: body, chase: containsAny(body, CHASE), kind, hasDraft }, now, minHours);
-    if (item) results.push(item);
   }
   return { results, failures };
 }
@@ -198,7 +204,8 @@ export async function runWatch(options = {}, deps = {}) {
   const config = options.config || loadConfig(options.configFile);
   const api = deps.beeper || { getAccounts, listChats, listMessages };
   const beeper = await collectBeeper({ api, since, minHours: options.minHours ?? 24, now, config, includeAck: options.includeAck });
-  const mail = await collectGmail({ gmailSearch: deps.gmailSearch || searchGmail, users: options.mailUsers || ['seisaku-team@orgiast.jp', 'kim@orgiast.jp'], since, minHours: options.minHours ?? 24, now, config });
+  const gmailThreads = deps.gmailThreads || (user => createGmailReader({ user }));
+  const mail = await collectGmail({ gmailThreads, users: options.mailUsers || ['seisaku-team@orgiast.jp', 'kim@orgiast.jp'], since, minHours: options.minHours ?? 24, now, config, maxThreadPages: options.maxThreadPages ?? 20 });
   const items = [...beeper.results, ...mail.results].sort((a, b) => Number(a.kind !== 'customer') - Number(b.kind !== 'customer') || Number(b.chase) - Number(a.chase) || new Date(a.dueAt) - new Date(b.dueAt));
   return { generatedAt: iso(now), count: items.length, customerCount: items.filter(i => i.kind === 'customer').length, unknownCount: items.filter(i => i.kind === 'unknown').length, mailCount: items.filter(i => i.source === 'gmail').length, chaseCount: items.filter(i => i.chase).length, mailUnchecked: mail.failures, unchecked: beeper.unchecked, items };
 }
@@ -257,7 +264,7 @@ export async function addToLedger(result, deps = {}) {
 function parseArgs(argv) {
   const value = (flag, fallback) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : fallback; };
   const sinceRaw = value('--since', '14d');
-  return { out: value('--out'), json: value('--json'), ledger: argv.includes('--ledger'), notifyKim: argv.includes('--notify-kim'), includeAck: argv.includes('--include-ack'), includeUnknown: argv.includes('--include-unknown'), noLatest: argv.includes('--no-latest'), sinceDays: Number(String(sinceRaw).replace(/d$/i, '')) || 14, minHours: Number(value('--min-hours', 24)) || 24, mailUsers: String(value('--mail-users', 'seisaku-team@orgiast.jp,kim@orgiast.jp')).split(',').map(v => v.trim()).filter(Boolean) };
+  return { out: value('--out'), json: value('--json'), ledger: argv.includes('--ledger'), notifyKim: argv.includes('--notify-kim'), includeAck: argv.includes('--include-ack'), includeUnknown: argv.includes('--include-unknown'), noLatest: argv.includes('--no-latest'), sinceDays: Number(String(sinceRaw).replace(/d$/i, '')) || 14, minHours: Number(value('--min-hours', 24)) || 24, maxThreadPages: Number(value('--max-thread-pages', 20)) || 20, mailUsers: String(value('--mail-users', 'seisaku-team@orgiast.jp,kim@orgiast.jp')).split(',').map(v => v.trim()).filter(Boolean) };
 }
 
 export async function main(argv = process.argv.slice(2), deps = {}) {
@@ -270,7 +277,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     fs.mkdirSync(path.dirname(options.out), { recursive: true });
     fs.writeFileSync(options.out, markdown, 'utf8');
     if (!options.noLatest) {
-      const latest = 'C:\\Users\\uers\\gb-reports\\session-status\\customer-reply-watch-latest.md';
+      const latest = path.join(os.homedir(), 'gb-reports', 'session-status', 'customer-reply-watch-latest.md');
       fs.mkdirSync(path.dirname(latest), { recursive: true });
       fs.writeFileSync(latest, markdown, 'utf8');
     }

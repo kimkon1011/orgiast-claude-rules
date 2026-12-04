@@ -128,6 +128,64 @@ export async function searchGmail({ user, query, max = 10, withBody = false, bod
   return { user, query, ...(routed.notice ? { notice: routed.notice } : {}), estimate: Number(list.resultSizeEstimate) || results.length, messages: results, skipped, nextPageToken: list.nextPageToken || null, ...(allowPartial ? { pendingIds: [...pending], partial: pending.size > 0, error: failure?.message || (signal?.aborted ? "Gmail source budget exhausted" : undefined) } : {}) };
 }
 
+// スレッド単位の読み取り専用アクセス。トークンは reader 内でキャッシュし user ごとに取り直さない。
+export function createGmailReader({ user, fetchImpl = gwsFetch, getToken = getDriveToken, signal, timeoutMs = 8_000, sleepImpl = sleep }) {
+  let tokenPromise;
+  const mailbox = routeMailbox(user);
+
+  async function ensureToken() {
+    if (!tokenPromise) {
+      tokenPromise = (async () => {
+        const retryOptions = { signal, timeoutMs, sleepImpl };
+        try {
+          return await retryGmail(requestSignal => getToken({ scope: SCOPE, impersonate: mailbox.user, signal: requestSignal }), retryOptions);
+        } catch (error) {
+          if (/unauthorized_client/.test(error.message)) throw new Error(`${error.message}。そのアドレスはグループの可能性がある。seisaku-team@orgiast.jp で to:${user} 検索すること`);
+          throw error;
+        }
+      })();
+    }
+    return tokenPromise;
+  }
+
+  async function listThreads({ query, max = 100, pageToken } = {}) {
+    const token = await ensureToken();
+    const routed = routeMailbox(user, query);
+    const url = `/threads?q=${encodeURIComponent(routed.query)}&maxResults=${Math.min(100, max)}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+    const data = await gmail(token, url, fetchImpl, { signal, timeoutMs, sleepImpl });
+    const threads = (data.threads || []).slice(0, max).map(t => ({ id: String(t.id) }));
+    return { user: routed.user, query: routed.query, ...(routed.notice ? { notice: routed.notice } : {}), threads, nextPageToken: data.nextPageToken || null, estimate: Number(data.resultSizeEstimate) || threads.length };
+  }
+
+  async function getThread({ threadId, withBody = false, bodyLimit = 2000 } = {}) {
+    const token = await ensureToken();
+    const retryOptions = { signal, timeoutMs, sleepImpl };
+    // 常に metadata で取り、その後に最後のメッセージだけ本文を取る
+    const data = await gmail(token, `/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=Date&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe`, fetchImpl, retryOptions);
+    let messages = (data.messages || []).map(compactMessage);
+    if (withBody && messages.length > 0) {
+      const lastMsgId = data.messages?.at(-1)?.id;
+      if (lastMsgId) {
+        const full = await gmail(token, `/messages/${encodeURIComponent(lastMsgId)}?format=full`, fetchImpl, retryOptions);
+        messages[messages.length - 1] = { ...messages[messages.length - 1], body: extractBody(full.payload, bodyLimit) };
+      }
+    }
+    return { id: String(data.id || threadId), messages };
+  }
+
+  return { listThreads, getThread };
+}
+
+export async function listGmailThreads(options) {
+  const { user, query, max, pageToken, ...readerOptions } = options;
+  return createGmailReader({ user, ...readerOptions }).listThreads({ query, max, pageToken });
+}
+
+export async function getGmailThread(options) {
+  const { user, threadId, withBody, bodyLimit, ...readerOptions } = options;
+  return createGmailReader({ user, ...readerOptions }).getThread({ threadId, withBody, bodyLimit });
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const value = (flag, fallback) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : fallback; };

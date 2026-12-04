@@ -80,16 +80,38 @@ test('複数 repo は repo ごとに1回だけ scan する', () => {
     readFile: () => input,
     writeFile: (_file, text) => { written = text; },
     isDirectory: () => true,
-    scan: ({ repo, main }) => {
-      calls.push({ repo, main });
+    scan: ({ repo, main, branches }) => {
+      calls.push({ repo, main, branches });
       return repo === '/one'
         ? [{ branch: 'rescue/a', status: 'covered' }, { branch: 'rescue/b', status: 'unique' }]
         : [{ branch: 'rescue/c', status: 'ignored-only' }];
     },
   });
-  assert.deepEqual(calls, [{ repo: '/one', main: 'origin/main' }, { repo: '/two', main: 'origin/main' }]);
+  assert.deepEqual(calls, [
+    { repo: '/one', main: 'origin/main', branches: ['rescue/a', 'rescue/b'] },
+    { repo: '/two', main: 'origin/main', branches: ['rescue/c'] },
+  ]);
   assert.deepEqual(result.swept, [{ branch: 'rescue/a', status: 'covered' }, { branch: 'rescue/c', status: 'ignored-only' }]);
   assert.deepEqual(result.kept, ['rescue/b']);
   assert.match(written, /rescue\/a.*covered/);
   assert.match(written, /rescue\/c.*ignored-only/);
+});
+
+test('sweepFile は repo の TODO ブランチ名だけを注入スキャンへ渡す', () => {
+  const input = [todo(1, 'rescue/first'), todo(2, 'origin/rescue/second')].join('\n');
+  const calls = [];
+  sweepFile('/tmp/next-session.md', {
+    dryRun: true,
+    readFile: () => input,
+    isDirectory: () => true,
+    scanRescueBranches: args => {
+      calls.push(args);
+      return [];
+    },
+  });
+  assert.deepEqual(calls, [{
+    repo: '/repo',
+    main: 'origin/main',
+    branches: ['rescue/first', 'origin/rescue/second'],
+  }]);
 });

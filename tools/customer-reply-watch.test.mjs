@@ -135,13 +135,36 @@ test('Gmailのmessages戻り形をページングし、検索で広告・通知�
   const calls = [];
   const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch: async options => {
     calls.push(options);
+    if (!options.query.startsWith('in:anywhere')) return { messages: [] };
     return options.pageToken ? { messages: [{ id: 'm', threadId: 't', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: 'Re: 質問', snippet: '回答ください', labels: ['INBOX'] }] } : { messages: [], nextPageToken: 'p2' };
   } });
   assert.equal(result.mailCount, 1);
-  assert.equal(calls.length, 2);
-  assert.doesNotMatch(calls[0].query, /-in:drafts/);
-  assert.doesNotMatch(calls[0].query, /-in:sent/);
+  assert.equal(calls.length, 4);
+  assert.match(calls[0].query, /-in:drafts/);
+  assert.match(calls[0].query, /-in:sent/);
   assert.match(calls[0].query, /-category:promotions -category:social -category:forums -category:updates/);
+  assert.equal(calls[2].withBody, false);
+  assert.equal(calls[3].withBody, false);
+});
+
+test('Gmailを受信・送信済み・下書きに分けて検索し、messageIdで統合する', async () => {
+  const received = { id: 'received', threadId: 'waiting', internalDate: String(new Date(old).getTime()), from: '顧客 <x@example.com>', subject: 'Re: 確認', snippet: '返答をお願いします', labels: ['INBOX'] };
+  const replied = { id: 'replied', threadId: 'done', internalDate: String(new Date(old).getTime()), from: '顧客 <y@example.com>', subject: 'Re: 完了確認', snippet: '返答をお願いします', labels: ['INBOX'] };
+  const sent = { id: 'sent', threadId: 'done', internalDate: String(new Date('2026-12-04T03:00:00Z').getTime()), from: '担当 <staff@orgiast.jp>', subject: 'Re: 完了確認', labels: ['SENT'] };
+  const draft = { id: 'draft', threadId: 'waiting', internalDate: String(new Date('2026-12-04T03:00:00Z').getTime()), from: '担当 <staff@orgiast.jp>', subject: 'Re: 確認', labels: ['DRAFT'] };
+  const calls = [];
+  const gmailSearch = async options => {
+    calls.push(options);
+    if (options.query.startsWith('in:anywhere')) return { messages: [received, replied] };
+    if (options.query.startsWith('in:sent')) return { messages: [sent] };
+    if (options.query === 'in:drafts') return { messages: [draft] };
+    return { messages: [] };
+  };
+  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailSearch });
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].conversationId, 'waiting');
+  assert.equal(result.items[0].hasDraft, true);
+  assert.deepEqual(calls.map(call => call.withBody), [true, false, false]);
 });
 
 test('listChatsをitems形式で2ページ取得し、古いチャットはメッセージを読まない', async () => {

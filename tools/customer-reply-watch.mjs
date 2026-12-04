@@ -140,13 +140,22 @@ export async function collectGmail({ gmailSearch, users, since, minHours, now, c
   for (const user of users) {
     try {
       const days = Math.max(1, Math.ceil((now - since) / 86_400_000));
-      let pageToken;
-      for (let page = 0; page < 6; page++) {
-        const found = await gmailSearch({ user, query: `in:anywhere -in:spam -in:trash -category:promotions -category:social -category:forums -category:updates newer_than:${days}d`, max: 100, pageToken, withBody: true, bodyLimit: 2000 });
-        all.push(...arrayOf(found?.messages ?? found).map(message => ({ ...message, mailbox: user })));
-        pageToken = found?.nextPageToken;
-        if (!pageToken) break;
+      const searches = [
+        { query: `in:anywhere -in:sent -in:drafts -in:spam -in:trash -category:promotions -category:social -category:forums -category:updates newer_than:${days}d`, pages: 6, withBody: true },
+        { query: `in:sent newer_than:${days}d`, pages: 6, withBody: false },
+        { query: 'in:drafts', pages: 2, withBody: false },
+      ];
+      const messages = new Map();
+      for (const search of searches) {
+        let pageToken;
+        for (let page = 0; page < search.pages; page++) {
+          const found = await gmailSearch({ user, query: search.query, max: 100, pageToken, withBody: search.withBody, ...(search.withBody ? { bodyLimit: 2000 } : {}) });
+          for (const message of arrayOf(found?.messages ?? found)) messages.set(String(message.id || message.messageId), { ...message, mailbox: user });
+          pageToken = found?.nextPageToken;
+          if (!pageToken) break;
+        }
       }
+      all.push(...messages.values());
     } catch (error) { failures.push(`${user}: ${error.message}`); }
   }
   const threads = new Map();

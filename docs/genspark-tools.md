@@ -12,6 +12,8 @@ Genspark Pro（`seisaku-team@orgiast.jp`）の **前払いクレジット枠**�
 
 キーは `~/.claude/genspark.env` の `GSK_API_KEY`（Tool API 用 `gsk_...`）。
 LLM proxy 用の `GSK_PROXY_KEY`（`gsk-eyJ...`）とは**別物**なので混同しない。
+再ログイン後は `gsk-login-keeper.mjs` が proxy 鍵も自動更新する。
+手動更新は `node tools/gsk-proxy-key-refresh.mjs` を実行する。
 残高と消費は `gsk me` の `credit_balance` で確認する。
 
 ## 画像生成: OpenAI 従量から前払い枠へ

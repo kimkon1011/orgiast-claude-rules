@@ -14,6 +14,7 @@ import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
 import { assertContextApproved, latestOf, readOutbound, recordOutbound } from './lib/send-context.mjs';
+import { commitApprovalReservation, releaseApprovalReservation, reserveApprovalRecord } from './lib/send-approval.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
 import { checkChannelReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
@@ -116,8 +117,9 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   assertSendableText(text);
   console.log(`送信先: ${summary.groupName} (${groupId}) / 本文 ${text.length} 字 / 画像 ${o.images.length} 枚`);
   if (o.dryRun) { console.log('[dry-run] 送信しない'); return; }
+  let context = null;
   if (!o.skipContextCheck) {
-    await (deps.assertContextApproved ?? assertContextApproved)({ channel: 'line', target: groupId, text, getLatest: async () => {
+    context = await (deps.assertContextApproved ?? assertContextApproved)({ channel: 'line', target: groupId, text, getLatest: async () => {
     const url = `${s.SUPABASE_URL}/rest/v1/channel_messages?select=id,created_at,external_message_id&channel=eq.line&external_thread_id=eq.${encodeURIComponent(groupId)}&order=created_at.desc&limit=1`;
     const rows = await (await fetch(url, { headers: sbHeaders(s) })).json();
     const received = (rows || []).map(x => ({ id: x.external_message_id || x.id, at: x.created_at }));
@@ -135,14 +137,24 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const baseKey = UUID_RE.test(rawKey) ? rawKey : strToUUID(rawKey);
   const checkInput={channel:'line',to:groupId,text,draftId:o.retryKey || baseKey,draftReadAt};
   const checked=await (deps.consistencyCheck ?? assertSendConsistency)(checkInput,deps);
+  const approvalReservation = context?.approvalRecord ? reserveApprovalRecord({ channel: 'line', target: groupId, body: text }, { home: deps.home }) : null;
+  let approvalCommitted = false;
   for (const [i, messages] of chunks.entries()) {
     const retryKey = i === 0 ? baseKey : randomUUID();
-    const r = await fetch('https://api.line.me/v2/bot/message/push', {
-      method: 'POST', headers: { ...L, 'Content-Type': 'application/json', 'X-Line-Retry-Key': retryKey },
-      body: JSON.stringify({ to: groupId, messages }),
-    });
+    let r;
+    try {
+      r = await fetch('https://api.line.me/v2/bot/message/push', {
+        method: 'POST', headers: { ...L, 'Content-Type': 'application/json', 'X-Line-Retry-Key': retryKey },
+        body: JSON.stringify({ to: groupId, messages }),
+      });
+    } catch (error) { if (!approvalCommitted) releaseApprovalReservation(approvalReservation); throw error; }
     const body = await r.text();
-    assertPushSucceeded(r, body);
+    try { assertPushSucceeded(r, body); }
+    catch (error) { if (!approvalCommitted) releaseApprovalReservation(approvalReservation); throw error; }
+    if (approvalReservation && !approvalCommitted) {
+      commitApprovalReservation(approvalReservation, { home: deps.home });
+      approvalCommitted = true;
+    }
     const sent = JSON.parse(body).sentMessages || [];
     await (deps.cleanup ?? afterSendCleanup)({...checkInput,sentMessageId:sent[0]?.id || retryKey,scheduledSends:checked?.input?.scheduledSends},deps);
     for (const message of sent) recordOutbound({ channel: 'line', target: groupId, text: messages.find(m => m.type === 'text')?.text ?? '', messageId: message.id },deps.home);

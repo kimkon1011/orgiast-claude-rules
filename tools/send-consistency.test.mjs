@@ -157,10 +157,44 @@ test('後始末403・削除後残存でも送信済み記録を失わない',asy
  await assert.rejects(afterSendCleanup(base,{home}),/成功ID/);
 });
 test('タスクの多段プロンプトと引用パス、読めない参照を照合',()=>{
- const files=new Map([[path.resolve('recheck.ps1'),'node test.mjs "prompt.md"'],[path.resolve('prompt.md'),'下書き d1 を再確認']]);
+ const files=new Map([[path.resolve('test.mjs'),'recheck.ps1'],[path.resolve('recheck.ps1'),'"prompt.md"'],[path.resolve('prompt.md'),'下書き d1 を再確認']]);
  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","node test.mjs recheck.ps1"\n',readFile:f=>{if(!files.has(f))throw Error('欠落');return files.get(f);}});
  assert.equal(result.rows[0].draftId,'d1');assert.equal(result.failures.length,0);
- assert.ok(scanScheduled(base,{home:os.tmpdir(),taskCsv:'"task","claude -p missing.md"',readFile:()=>{throw Error('欠落');}}).failures.includes('scheduledSends'));
+ assert.deepEqual(scanScheduled(base,{home:os.tmpdir(),taskCsv:'"task","claude -p missing.md"',readFile:()=>{throw Error('欠落');}}).failures,[]);
+});
+test('プロンプト散文の資料・出力先パスは取得失敗にせず、日本語句読点で切る',()=>{
+ const prose=[
+  String.raw`claude -p "C:\Users\uers\gb-reports\plan3oku-21-1130.md、plan3oku-09-1201.md、plan3oku-21-1202.md を読む"`,
+  String.raw`claude -p "C:\Users\uers\gb-reports\plan3oku-09-1203\🚩要判断」（1件ずつ、選択肢と推奨付き）を必ず入れ、summary.md"`,
+  String.raw`claude -p "C:\Users\uers\gb-reports\plan3oku-09-1203\session.txt, C:\Users\uers\gb-reports\night-queue-1203\lane-watch\status.md に出力"`,
+  String.raw`claude -p "実装候補 C:\Users\uers\tools\future-worker.mjs、まだ実行しない"`,
+ ];
+ for(const command of prose){
+  const attempted=[];
+  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:`"task","${command.replaceAll('"','""')}"\n`,readFile:file=>{attempted.push(file);throw Object.assign(Error('missing'),{code:'ENOENT'});}});
+  assert.deepEqual(result.failures,[],command);
+  assert.ok(attempted.every(file=>!/[、。「」（）]/u.test(file)),JSON.stringify(attempted));
+ }
+});
+test('拡張子風のディレクトリ名をファイルとして誤抽出せず、実在しないスクリプトは停止',()=>{
+ const commands=[
+  String.raw`powershell.exe -File C:\Users\uers\Downloads\CLAUDE.md配布\tools\worker.ps1`,
+  String.raw`powershell.exe -File "C:\Users\uers\Downloads\CLAUDE.md配布\tools\worker.ps1"`,
+ ];
+ for(const command of commands){
+  const worker=path.resolve(String.raw`C:\Users\uers\Downloads\CLAUDE.md配布\tools\worker.ps1`);
+  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:`"task","${command.replaceAll('"','""')}"\n`,readFile:file=>{
+   if(file===worker)return '宛先 customer@example.com';
+   throw Object.assign(Error(`unexpected path: ${file}`),{code:'ENOENT'});
+  }});
+  assert.deepEqual(result.failures,[],command);
+ }
+ const missing=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","powershell.exe -File C:\\missing\\send.ps1"\n',readFile:()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}});
+ assert.ok(missing.failures.includes('scheduledSends'));
+ const missingNode=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","node C:\\missing\\send.mjs"\n',readFile:()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}});
+ assert.ok(missingNode.failures.includes('scheduledSends'));
+ const disabled=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"状態","実行するタスク"\n"無効","powershell.exe -File C:\\missing\\send.ps1"\n',readFile:()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}});
+ assert.deepEqual(disabled.failures,[]);
 });
 test('読めたタスクスクリプト内の古い資料名は全体を取得不能にしない',()=>{
  const script=path.resolve('task.ps1');
@@ -193,6 +227,7 @@ test('schtasksとreply-queueの一時失敗をそれぞれ1回だけ再試行', 
  const deps={
   home,
   execFile:(_file,_args,options)=>{calls.task++;assert.equal(options.timeout,60000);if(calls.task===1)throw Error('busy');return '"task","node worker.mjs"\n';},
+  readFile:file=>file.endsWith('worker.mjs')?'const worker = true;':fs.readFileSync(file,'utf8'),
   readJsonFile:()=>{calls.queue++;if(calls.queue===1)throw new SyntaxError('writing');return {items:{}};},
   wait:async ms=>calls.wait.push(ms),
   gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}

@@ -218,6 +218,7 @@ test('one deadline covers token and subsequent requests and blocks on timeout', 
 });
 
 const pdfUrl = 'https://drive.google.com/file/d/pdf123/view';
+const formUrl = 'https://docs.google.com/a/orgiast.jp/forms/d/form123/viewform';
 function externalMocks({ mime = 'application/pdf', permissions = [{ type: 'anyone', role: 'reader', allowFileDiscovery: false }], anonymous, apiStatus = 200 } = {}) {
   return {
     getToken: async () => 'private-api-token',
@@ -238,6 +239,48 @@ test('external Google native documents and PDF pass all three checks', async () 
   for (const mime of ['application/pdf', 'application/vnd.google-apps.presentation', 'application/vnd.google-apps.spreadsheet', 'application/vnd.google-apps.document']) {
     assert.equal((await checkExternalLinks(pdfUrl, externalMocks({ mime }))).decision, 'pass');
   }
+});
+test('external Google Form response URL passes on anonymous HTTP 200 without anyone ACL', async () => {
+  let permissionCalls = 0;
+  const deps = externalMocks({
+    mime: 'application/vnd.google-apps.form',
+    permissions: [],
+    anonymous: url => url === formUrl
+      ? new Response('', { status: 301, headers: { location: 'https://docs.google.com/forms/d/form123/viewform' } })
+      : new Response('<title>公開フォーム</title>', { headers: { 'content-type': 'text/html' } }),
+  });
+  const apiFetch = deps.apiFetch;
+  deps.apiFetch = async (url, options) => {
+    if (url.includes('/permissions?')) permissionCalls++;
+    return apiFetch(url, options);
+  };
+  const result = await checkExternalLinks(formUrl, deps);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].httpStatus, 200);
+  assert.equal(permissionCalls, 0);
+});
+test('external Google Form response URL blocks on anonymous login page', async () => {
+  const result = await checkExternalLinks(formUrl, externalMocks({
+    mime: 'application/vnd.google-apps.form',
+    permissions: [],
+    anonymous: () => new Response('<title>Sign in - Google Accounts</title>', { headers: { 'content-type': 'text/html' } }),
+  }));
+  assert.equal(result.decision, 'block');
+  assert.match(result.reason, /ログイン画面/);
+});
+test('external Google Form edit URL blocks before anonymous fetch', async () => {
+  const deps = externalMocks({ mime: 'application/vnd.google-apps.form', permissions: [] });
+  deps.fetchImpl = async () => assert.fail('edit URL must not be fetched anonymously');
+  const result = await checkExternalLinks('https://docs.google.com/forms/d/form123/edit', deps);
+  assert.equal(result.decision, 'block');
+  assert.match(result.reason, /応答用 viewform URL/);
+});
+test('external Docs still require anyone reader ACL', async () => {
+  const deps = externalMocks({ mime: 'application/vnd.google-apps.document', permissions: [] });
+  deps.fetchImpl = async () => assert.fail('Docs without ACL must block before anonymous fetch');
+  const result = await checkExternalLinks('https://docs.google.com/document/d/doc123/edit', deps);
+  assert.equal(result.decision, 'block');
+  assert.match(result.reason, /anyoneWithLink reader/);
 });
 test('external Office, archive, shortcut and unknown MIME types block', async () => {
   for (const mime of ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/msword', 'application/zip', 'application/vnd.google-apps.shortcut', undefined]) {

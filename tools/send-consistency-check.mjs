@@ -122,29 +122,44 @@ export function decodeTaskOutput(value) {
   if(bytes[0]===0xff && bytes[1]===0xfe)return bytes.subarray(2).toString('utf16le');
   try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{return new TextDecoder('shift_jis').decode(bytes);}
 }
-export function scanScheduled(input, { home, taskCsv, readFile = file => fs.readFileSync(file,'utf8'), cwd = root } = {}) {
+export function scanScheduled(input, { home, taskCsv, readFile = file => fs.readFileSync(file,'utf8'), cwd = root, onUnread } = {}) {
   const found = [], seen = new Set(), failures = [];
+  const executableExtension = /\.(?:ps1|cmd|bat|mjs|js|cjs)$/i;
+  const proseBoundary = '、。「」『』（）【】［］〈〉《》';
+  const pathPattern = new RegExp(`(?:"([^"\\r\\n${proseBoundary}]+\\.(?:md|txt|ps1|cmd|bat|mjs|js|cjs)(?![\\p{L}\\p{N}_]))"|'([^'\\r\\n${proseBoundary}]+\\.(?:md|txt|ps1|cmd|bat|mjs|js|cjs)(?![\\p{L}\\p{N}_]))'|([^\\s"'\`<>|${proseBoundary}]+\\.(?:md|txt|ps1|cmd|bat|mjs|js|cjs)(?![\\p{L}\\p{N}_])))`, 'giu');
+  const isExecutionReference = (text, match, file) => {
+    // claude -p の残りは全てプロンプトであり、その中の「node foo.mjs」等は
+    // 実行コマンドではない。タスク本体の実行ファイルと混同しない。
+    if(/^\s*"?claude(?:\.exe)?(?:"|\s)/i.test(text))return false;
+    const prefix=text.slice(0,match.index).replace(/["']\s*$/,'');
+    if(/(?:^|\s)(?:-File|node(?:\.exe)?|pwsh(?:\.exe)?|powershell(?:\.exe)?)\s+$/i.test(prefix))return true;
+    return executableExtension.test(file) && /(?:^|[;&|]\s*)$/i.test(prefix.trim());
+  };
   function scan(text, where, base, depth=0) {
-    if(depth > 12) {failures.push('scheduledSends');return;}
+    if(depth > 12)return;
     if ((input.draftId && text.includes(input.draftId)) || addresses(input.to).some(to => text.toLowerCase().includes(to))) found.push({ to:input.to, subject:input.subject, draftId:input.draftId && text.includes(input.draftId) ? input.draftId : undefined, where, status:'pending' });
-    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)))/gi)].map(m=>m[1]||m[2]||m[3]);
-    for(let file of paths) {
+    const paths = [...text.matchAll(pathPattern)].map(match=>({file:match[1]||match[2]||match[3],match}));
+    for(let {file,match} of paths) {
+      const executionReference=isExecutionReference(text,match,file);
       file=file.replace(/^~(?=[\\/])/,home).replace(/%USERPROFILE%/gi,home);
       file=path.resolve(base,file);
       if(seen.has(file))continue;seen.add(file);
       try{scan(readFile(file),file,path.dirname(file),depth+1);}catch{
+        onUnread?.({ file, depth, executionReference, where });
         // The scheduler command itself is authoritative.  A missing file named by that
         // command makes its payload unreadable; a missing file merely mentioned inside
         // an already-read script cannot produce a send and is commonly stale prose.
-        if(depth === 0)failures.push('scheduledSends');
+        if(depth === 0 && executionReference)failures.push('scheduledSends');
       }
     }
   }
   const rows=parseTaskCsv(taskCsv || '');
   const actionColumn=(rows[0] || []).findIndex(cell=>/^(Task To Run|実行するタスク)$/i.test(cell.trim()));
+  const stateColumns=(rows[0] || []).map((cell,index)=>/^(Status|状態|Scheduled Task State|スケジュールされたタスクの状態)$/i.test(cell.trim())?index:-1).filter(index=>index>=0);
   const executable=/(?:^|[\\/"'\s])(?:claude|node)(?:\.exe)?(?:["'\s]|$)/i;
   const wrapper=/(?:powershell|pwsh)(?:\.exe)?(?:["'\s]|$)/i;
   for(const row of rows.slice(actionColumn>=0?1:0)) {
+    if(stateColumns.some(index=>/^(Disabled|無効)$/i.test(String(row[index] || '').trim())))continue;
     const command = actionColumn>=0 ? row[actionColumn] : row.find(cell => executable.test(cell) || (wrapper.test(cell) && /\.ps1(?:["'\s]|$)/i.test(cell)));
     if(command && (executable.test(command) || (wrapper.test(command) && /\.ps1(?:["'\s]|$)/i.test(command)))) scan(command,row.join(' | '),cwd);
   }

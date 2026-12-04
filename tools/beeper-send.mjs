@@ -25,6 +25,7 @@ import { assertSendConsistency, afterSendCleanup } from './send-consistency-chec
 import { prepareTemaSend } from './lib/unattended-tema.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
+import { commitApprovalReservation, releaseApprovalReservation, reserveApprovalRecord } from './lib/send-approval.mjs';
 
 import { TITLE, assertStandingScope, claimStandingAttempt, findChat } from './lahaina-standing-policy.mjs';
 
@@ -211,7 +212,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     }
   }
 
-  await assertContextApproved({ channel: 'beeper', target: chatID, text, home, getLatest: async () => {
+  const context = await assertContextApproved({ channel: 'beeper', target: chatID, text, home, getLatest: async () => {
     const latest = await readMessages(chatID, { limit: 1 });
     return latestOf((latest.items || []).map(m => ({ id: m.id, at: m.timestamp })));
   }});
@@ -228,12 +229,19 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {})};
   const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
   writePreSendPass({ chatID, text, home });
+  const approvalReservation = context.approvalRecord ? reserveApprovalRecord({ channel: 'beeper', target: chatID, body: text }, { home, now: clock().getTime() }) : null;
   // 4. 送信
-  const result = await send(chatID, text, replyTo ? { replyToMessageID: replyTo } : {}, { env: { ...process.env, ORGIAST_HOME: home } });
+  let result;
+  try { result = await send(chatID, text, replyTo ? { replyToMessageID: replyTo } : {}, { env: { ...process.env, ORGIAST_HOME: home } }); }
+  catch (error) { releaseApprovalReservation(approvalReservation); throw error; }
 
   if (!result || !result.pendingMessageID) {
+    releaseApprovalReservation(approvalReservation);
     throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
   }
+  // 社外宛てのkim承認は1回限り。APIが送信を受け付けた時点で消費し、
+  // 読み戻し不確実時の再送にも同じ承認を使わせない。
+  if (approvalReservation) commitApprovalReservation(approvalReservation, { home, now: clock().getTime() });
   // 配信受付後の読み戻し失敗でも再送を許さないよう、受付IDを先に記録する。
   const cleaned = await cleanup({...checkInput,sentMessageId:result.pendingMessageID,scheduledSends:checked?.input?.scheduledSends},{home});
 

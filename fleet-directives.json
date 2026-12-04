@@ -131,6 +131,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-04T06:00:00.146Z",
       "expiresAt": "2026-12-05T06:00:00.146Z"
+    },
+    {
+      "id": "prompt-20261203-162410-6293",
+      "kind": "prompt",
+      "targets": "kim-PC",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 999｜労働審判 令和8年（労）第135号の小内弁護士あて受領確認FAXの再開担当として\n- 元PC: 999genba\n- セッションID: 0873e482-ee72-4a2f-abfa-f69ceaa5c209\n- cwd: C:\\Users\\user\\gb-reports\\onai-receipt-fax-1203-send\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 送信済み状況（ロックファイル、RICOH PC FAX送信ログ、印刷キュー、ダイアログ状態）を確認し、未送信であれば send-receipt-fax.ps1 を1回実行する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは999（このPC）のClaude Codeです。労働審判 令和8年（労）第135号の、小内弁護士あて受領確認FAXの再開担当です。グロボは操作せず、あなたが作業します。正本は RULES-MASTER.md です。 # 最優先 - 済んだ作業はやり直さない。原稿もスクリプトも二度作らない。同じFAXを二度送らない。 - 他の実行中セッションを止めない。 - fax-page.png / fax-page.pdf / CONFIRMED-BODY.txt は一字も変えない。 - print-receipt-to-pcfax.ps1 と send-receipt-fax.ps1 は再作成せず、既存ファイルを使う。 - faxseq-onai-1128 および C:\\Users\\user\\rodo\\fax-20261126 配下のファイル・ロックは変更も削除もしない。 - 新しいロックは CaseDir\\ONAI-RECEIPT-1203.lock のみ。 - 報告書（REPORT.md / DONE.txt / SEND-RESULT.txt）に、相手先番号・自局番号・試験用番号を書かない。 - 書類の名義は「野村功勇」。 - 送信ゲートは迂回しない。 - セッション上限に再到達したら、送信を始めずに BLOCKED.txt を書いて終了する。 # 作業フォルダ C:\\Users\\user\\gb-reports\\onai-receipt-fax-1203-send 経緯は STATUS-NOW.md と send-receipt-185055.log を読む。 # 承認 金さんが 2026-12-03 17:08 に「小内弁護士にこの文案でFAXして」と承認済み。同じ原稿の1回送信であり、追加の承認待ちは不要。ただし未送信が確認できたときだけ送る。 # 手順（この順） 1. 先に送信済みでないか確認する（確認だけ。送信しない）。 - CaseDir\\ONAI-RECEIPT-1203.lock の有無 - C:\\ProgramData\\RICOH_DRV\\RICOH PC FAX Generic\\faxlog\\ に fax_record_20261203.log があるか - 「RICOH PC FAX Generic」の印刷キュー - 「ファクス送信設定」ダイアログが開いていないか 2. すでに本日この1ページの受領確認が送信完了している、またはロックがある場合は、再送信しない。複合機の送信履歴（時刻・枚数・結果）を読み、SEND-RESULT.txt / HISTORY-AFTER / REPORT.md / DONE.txt を書く。送信完了なら手順5へ。 3. ロックも本日の送信記録もなく、ダイアログだけが開いている場合は、18:50台の中断の残りと判断してキャンセルし、ダイアログが消えたことを確認してから次へ。ロックがある状態のダイアログはキャンセルしない。判断できなければ送信せず BLOCKED.txt に書いて終了する。 4. 未送信が確認できたら、既存の send-receipt-fax.ps1 を powershell.exe でちょうど1回だけ実行する。新しい送信スクリプトを書かない。開始ボタンはスクリプト内の安全確認（宛先一致・禁止番号なし・回線G3-1・直前スクリーンショット・ロック書き込み）を経た1回だけ。失敗しても再実行しない。 5. 送信後（または既送信確認後）、複合機の送信履歴を読み戻す。SEND-RESUL…\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-03T16:24:10.468Z",
+      "expiresAt": "2026-12-04T16:24:10.468Z"
     }
   ]
 }

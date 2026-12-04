@@ -43,6 +43,8 @@ export async function patrolEstimates({ home = os.homedir(), now = Date.now(), d
     } catch (error) { state.sources[mailbox] = { ok: false, error: error.message, partial: true }; }
   }
   const overdue = [];
+  let inboxError = null;
+  let inboxDeferred = 0;
   for (const item of Object.values(state.items)) {
     if (handledEstimate(item, records)) { item.status = '対応記録あり'; continue; }
     item.status = '対応記録未確認';
@@ -51,15 +53,31 @@ export async function patrolEstimates({ home = os.homedir(), now = Date.now(), d
     if (!item.receivedAt || businessElapsed(item.receivedAt, now) < estimateConfig.businessHours.responseHours * 3600_000) continue;
     overdue.push(item);
     if (!dryRun && item.notifiedMessageId !== item.messageId) {
-      const result = await inbox(home, { kind: 'info', source: 'estimate-site-patrol', dedupeKey: `${item.id}:${item.messageId}`,
-        text: `見積サイト通知: ${item.site}／${item.company || item.subject}。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: ${item.caseNo || item.threadId}\n${item.portalUrl || `https://mail.google.com/mail/?authuser=${encodeURIComponent(item.mailbox)}#all/${item.threadId}`}\n通知ID: ${item.messageId}` }, { drain: false, localOnly: true });
-      if (result?.id) item.notifiedMessageId = item.messageId;
+      if (inboxError) {
+        // すでにエラーが発生している場合は、これ以上のinbox呼び出しを避ける
+        inboxDeferred++;
+        continue;
+      }
+      try {
+        const result = await inbox(home, { kind: 'info', source: 'estimate-site-patrol', dedupeKey: `${item.id}:${item.messageId}`,
+          text: `見積サイト通知: ${item.site}／${item.company || item.subject}。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: ${item.caseNo || item.threadId}\n${item.portalUrl || `https://mail.google.com/mail/?authuser=${encodeURIComponent(item.mailbox)}#all/${item.threadId}`}\n通知ID: ${item.messageId}` }, { drain: false, localOnly: true });
+        if (result?.id) item.notifiedMessageId = item.messageId;
+      } catch (error) {
+        inboxError = error.message || String(error);
+        inboxDeferred++;
+        // このエラー以降のアイテムは処理しない
+        continue;
+      }
     }
   }
   if (!dryRun) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(state, null, 2)); }
-  return { ...state, overdue };
+  const result = { ...state, overdue };
+  if (inboxError) result.inboxError = inboxError;
+  if (inboxDeferred) result.inboxDeferred = inboxDeferred;
+  return result;
 }
 if (isEntry(import.meta.url)) patrolEstimates({ dryRun: process.argv.includes('--dry-run') }).then(r => {
   console.log(JSON.stringify(r, null, 2));
-  if (Object.values(r.sources).some(s => !s.ok || s.partial)) process.exitCode = 2;
+  if (r.inboxError) process.exitCode = 2;
+  else if (Object.values(r.sources).some(s => !s.ok || s.partial)) process.exitCode = 2;
 }).catch(e => { console.error(e.message); process.exitCode = 2; });

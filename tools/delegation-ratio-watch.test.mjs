@@ -431,4 +431,103 @@ describe('delegation-ratio-watch', () => {
     assert.equal(r, null);
     assert.equal(called, false);
   });
+
+  test('notifyInbox: execFileSync が ETIMEDOUT を投げ、読み戻しでエントリが存在する → 本文を返す', async () => {
+    const { notifyInbox } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-inbox-timeout-entry-exists');
+    try {
+      const result = {
+        alert: true,
+        reasons: ['代替されなかった deferred が 12 件（閾値 10）'],
+        claude: { opusRatio: 80, totalWeighted: 5000, opusWeighted: 4000 },
+        cheapAi: { workCount: 5 },
+        deferred: { noFallback: 12, allBackendsFailed: 0 },
+        quotaWaitCalls: 0,
+      };
+      const execMock = () => {
+        const err = new Error('spawnSync C:\\Program Files\\nodejs\\node.exe ETIMEDOUT');
+        err.code = 'ETIMEDOUT';
+        throw err;
+      };
+      const readBackMock = (h, key) => {
+        return { id: 'ki-20261204000000-1234', source: 'delegation-ratio-watch', key };
+      };
+      const ret = notifyInbox(result, home, execMock, readBackMock);
+      assert.ok(ret, 'should return text (not null)');
+      assert.ok(ret.includes('【委譲率異常】'), 'returned text should be the inbox body text');
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
+
+  test('notifyInbox: execFileSync が ETIMEDOUT を投げ、読み戻しでエントリが存在しない → null を返す', async () => {
+    const { notifyInbox } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-inbox-timeout-entry-absent');
+    try {
+      const result = {
+        alert: true,
+        reasons: ['代替されなかった deferred が 12 件（閾値 10）'],
+        claude: { opusRatio: 80, totalWeighted: 5000, opusWeighted: 4000 },
+        cheapAi: { workCount: 5 },
+        deferred: { noFallback: 12, allBackendsFailed: 0 },
+        quotaWaitCalls: 0,
+      };
+      const execMock = () => {
+        const err = new Error('spawnSync C:\\Program Files\\nodejs\\node.exe ETIMEDOUT');
+        err.code = 'ETIMEDOUT';
+        throw err;
+      };
+      const readBackMock = () => null;
+      const ret = notifyInbox(result, home, execMock, readBackMock);
+      assert.equal(ret, null, 'should return null when entry does not exist');
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
+
+  test('notifyInbox: execFileSync が正常終了 → 従来どおり本文を返す', async () => {
+    const { notifyInbox } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-inbox-exec-success');
+    try {
+      const result = {
+        alert: true,
+        reasons: ['代替されなかった deferred が 12 件（閾値 10）'],
+        claude: { opusRatio: 80, totalWeighted: 5000, opusWeighted: 4000 },
+        cheapAi: { workCount: 5 },
+        deferred: { noFallback: 12, allBackendsFailed: 0 },
+        quotaWaitCalls: 0,
+      };
+      const execMock = () => ({ status: 0 });
+      const readBackMock = () => {
+        assert.fail('readBack should not be called when execFileSync succeeds');
+      };
+      const ret = notifyInbox(result, home, execMock, readBackMock);
+      assert.ok(ret, 'should return text (not null)');
+      assert.ok(ret.includes('【委譲率異常】'), 'returned text should be the inbox body text');
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
+
+  test('readBackInbox: 実際のファイル読み戻し動作の検証', async () => {
+    const { readBackInbox } = await import('./delegation-ratio-watch.mjs');
+    const home = tmpHome('test-readback-file');
+    const today = new Date().toISOString().slice(0, 10);
+    const dateKey = `delegation-ratio-${today}`;
+    try {
+      assert.equal(readBackInbox(home, dateKey), null, 'returns null when no inbox directory');
+
+      const itemDir = path.join(home, '.claude', 'kim-inbox');
+      fs.mkdirSync(itemDir, { recursive: true });
+      assert.equal(readBackInbox(home, dateKey), null, 'returns null when directory is empty');
+
+      const file = path.join(itemDir, 'ki-20261204000000-abcd.json');
+      const itemData = {
+        id: 'ki-20261204000000-abcd',
+        createdAt: `${today}T00:00:00.000Z`,
+        source: 'delegation-ratio-watch',
+        key: dateKey,
+        text: 'test',
+      };
+      fs.writeFileSync(file, JSON.stringify(itemData, null, 2), 'utf8');
+
+      const found = readBackInbox(home, dateKey);
+      assert.ok(found, 'should find entry');
+      assert.equal(found.id, itemData.id);
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  });
 });

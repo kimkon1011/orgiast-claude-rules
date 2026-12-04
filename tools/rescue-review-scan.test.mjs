@@ -201,6 +201,24 @@ test('戻り値はブランチ名昇順', t => {
   assert.deepEqual(names, [...names].sort());
 });
 
+test('branches を渡すと指定した rescue ブランチだけを走査する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['rescue/u3'] }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/u3']);
+});
+
+test('branches の origin/ 付き名前はローカル rescue ブランチに一致する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['origin/rescue/u1'] }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/u1']);
+});
+
+test('branches 未指定なら従来どおり全 rescue ブランチを走査する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main' }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/cov', 'rescue/u1', 'rescue/u2', 'rescue/u3']);
+});
+
 test('git 失敗は該当枝だけ status=error にし、例外を外に出さない', t => {
   const f = fixture(t);
   const stub = (dir, args) => {
@@ -414,6 +432,19 @@ test('main が同じ箇所を改訂済みなら covered-in-main に分類する'
   assert.ok(out.includes('covered-in-main\trescue/draft\t1\t5+/1-\t(added 5/5 in main, deleted 0/1 still in main)'));
   const json = JSON.parse(execFileSync(process.execPath, [...args, '--json'], { encoding: 'utf8' }));
   assert.equal(json.summary.coveredInMain, 1);
+});
+
+test('covered-in-main の対象だけなら比較 ref 一覧を取得しない', t => {
+  const f = supersededFixture(t);
+  const commands = [];
+  const git = (dir, args) => {
+    commands.push(args);
+    return realGit(dir, args);
+  };
+  const results = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['rescue/draft'], git });
+  assert.equal(results[0].status, 'covered-in-main');
+  assert.equal(commands.filter(args => args[0] === 'for-each-ref').length, 1, 'rescue ブランチ一覧以外の for-each-ref は呼ばない');
+  assert.equal(commands.some(args => args[0] === 'for-each-ref' && args[2] !== 'refs/heads/rescue/'), false);
 });
 
 test('追加行が main に存在しない新規機能は unique のまま', t => {

@@ -1,69 +1,28 @@
-# CODEX_REPORT
+# rescue scan 高速化レポート
 
-## 変更ファイル
+## 変更した関数
 
-- `tools/send-consistency-check.mjs`
-  - follow-up ledger の Sheets クライアント生成で `deps.fetchImpl` を流用せず、`deps.sheetsFetchImpl` のみを渡すよう変更。
-  - Calendar 取得で `deps.fetchImpl` を流用せず、`deps.calendarFetchImpl` のみを渡すよう変更。
-  - `deps.createSheetsClient` / `deps.listCalendarEvents` のテスト用注入口を追加。未指定時は従来どおり動的 import する。
-  - Gmail の `gmailData` / `readRecentSent` と `fetchHistory` の `deps.fetchImpl` 経路は変更していない。
-- `tools/send-consistency.test.mjs`
-  - Discord REST 用 `fetchImpl` が Sheets / Calendar に渡らず、両スタブが `fetchImpl: undefined` を受ける回帰テストを追加。
-  - `deps.sheetsFetchImpl` が Sheets クライアントだけへ渡る回帰テストを追加。
-- `CODEX_REPORT.md`
-  - 実装内容、テスト実績、差分統計を記録。
+- `scanRescueBranches`
+  - `branches` オプションを追加し、指定時は `listBranches` の順序を保ったまま対象 rescue ブランチだけに絞り込むようにした。
+  - `origin/` 付きの指定をローカル名にも一致させた。
+  - compare ref の指紋マップを初回参照時だけ作る遅延キャッシュに変更した。空の `compareRefs` では `for-each-ref` を呼ばない。
+  - `coverageInMain` を指紋マップ参照より先に判定するようにした。
+- `sweepFile`
+  - repo ごとの TODO ブランチ集合をスキャン前に作り、`branches: [...wanted]` としてスキャンへ渡すようにした。
 
-`tools/` 配下の `assertSendConsistency` 呼び出し元を全件確認した。Discord 呼び出し元の `fetchImpl` は Discord REST と Gmail/履歴取得に引き続き必要であり、今回の分離によって Sheets/Calendar への伝播だけが止まるため、呼び出し元は変更していない。
+## 判定順を入れ替えた理由
 
-## テスト結果
+`covered-in-main` と `covered-by-branch` はどちらも sweep 対象であり、TODO 掃除の結果は変わらない。先に `coverageInMain` を評価すれば、main に取り込み済みの rescue ブランチだけを処理する通常ケースで、数千 ref に対する高価な three-dot diff と指紋マップ構築を丸ごと回避できる。
 
-実行コマンド:
+## テスト
 
-```text
-node --test tools/send-consistency.test.mjs
-```
+- `node --test tools/rescue-review-scan.test.mjs`
+  - 33 tests / 33 pass / 0 fail
+- `node --test tools/rescue-todo-sweep.test.mjs`
+  - 8 tests / 8 pass / 0 fail
 
-実際の集計出力:
+追加した回帰確認は、対象ブランチ限定、`origin/` 名の正規化、未指定時の後方互換、`covered-in-main` 時に比較 ref 一覧を取得しないこと、`sweepFile` が repo ごとの TODO ブランチ名を注入スキャンへ渡すこと。
 
-```text
-tests 55
-suites 0
-pass 55
-fail 0
-cancelled 0
-skipped 0
-todo 0
-duration_ms 632.1938
-```
+## 既存テストの期待値変更
 
-実行コマンド:
-
-```text
-node --test tools/discord-dm.test.mjs
-```
-
-実際の集計出力:
-
-```text
-tests 24
-suites 0
-pass 24
-fail 0
-cancelled 0
-skipped 0
-todo 0
-duration_ms 3995.2707
-```
-
-## git diff --stat 89f23554..HEAD
-
-```text
- CODEX_REPORT.md                  | 69 ++++++++++++++++++++++++++++++++++++++++
- tools/send-consistency-check.mjs |  9 +++---
- tools/send-consistency.test.mjs  | 25 +++++++++++++++
- 3 files changed, 99 insertions(+), 4 deletions(-)
-```
-
-## 指示書との差異
-
-指示書で存在しないと明記された `tools/send-consistency-check.test.mjs` は作成せず、指定どおり実在する `tools/send-consistency.test.mjs` にテストを追記した。
+意味上の分類変更に伴う既存期待値の変更はなし。既存の複数 repo テストには、注入スキャンへ渡される `branches` の期待値を追加した。

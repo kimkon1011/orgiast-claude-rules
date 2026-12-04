@@ -195,26 +195,37 @@ export function scanRescueBranches({
   repo,
   main = 'origin/main',
   includeRemote = false,
+  branches,
   compareRefs = ['refs/heads/', 'refs/remotes/origin/'],
   ignoreCheck = true,
   git = defaultGit,
 } = {}) {
   const dir = repo || '.';
   // 重複判定はブランチ名昇順で「先に出現した方」を正とする。
-  const branches = listBranches(git, dir, includeRemote);
+  let listedBranches = listBranches(git, dir, includeRemote);
+  if (Array.isArray(branches) && branches.length > 0) {
+    const allowed = new Set(branches.flatMap(branch => [branch, branch.startsWith('origin/') ? branch.slice(7) : branch]));
+    listedBranches = listedBranches.filter(branch => allowed.has(branch) || allowed.has(branch.startsWith('origin/') ? branch.slice(7) : branch));
+  }
   // 別名の枝(feat/*, fix/* 等)に同一の変更が保全されている rescue 枝は、人間が独立に
   // レビューすべき対象ではないので covered-by-branch に落とす。
-  let coveredByFingerprint = new Map();
-  if (compareRefs && compareRefs.length > 0) {
-    try {
-      coveredByFingerprint = fingerprintMapForRefs({ git, dir, main, refs: listCompareRefs(git, dir, compareRefs) });
-    } catch {
-      coveredByFingerprint = new Map();
+  let coveredByFingerprintCache = null;
+  function getCoveredByFingerprint() {
+    if (coveredByFingerprintCache) return coveredByFingerprintCache;
+    if (!compareRefs || compareRefs.length === 0) {
+      coveredByFingerprintCache = new Map();
+      return coveredByFingerprintCache;
     }
+    try {
+      coveredByFingerprintCache = fingerprintMapForRefs({ git, dir, main, refs: listCompareRefs(git, dir, compareRefs) });
+    } catch {
+      coveredByFingerprintCache = new Map();
+    }
+    return coveredByFingerprintCache;
   }
   const firstByFingerprint = new Map();
   const results = [];
-  for (const branch of branches) {
+  for (const branch of listedBranches) {
     let patch;
     let numstat;
     try {
@@ -255,12 +266,16 @@ export function scanRescueBranches({
       continue;
     }
     firstByFingerprint.set(fingerprint, branch);
-    const coveredBy = coveredByFingerprint.get(fingerprint);
+    const coveredInMain = coverageInMain({ git, dir, main, patch, files });
+    if (coveredInMain) {
+      results.push({ branch, files, added, deleted, names, fingerprint, status: 'covered-in-main', coveredInMain });
+      continue;
+    }
+    const coveredBy = getCoveredByFingerprint().get(fingerprint);
     if (coveredBy) {
       results.push({ branch, files, added, deleted, names, fingerprint, status: 'covered-by-branch', coveredBy });
     } else {
-      const coveredInMain = coverageInMain({ git, dir, main, patch, files });
-      results.push({ branch, files, added, deleted, names, fingerprint, status: coveredInMain ? 'covered-in-main' : 'unique', ...(coveredInMain ? { coveredInMain } : {}) });
+      results.push({ branch, files, added, deleted, names, fingerprint, status: 'unique' });
     }
   }
   results.sort((a, b) => (a.branch < b.branch ? -1 : a.branch > b.branch ? 1 : 0));

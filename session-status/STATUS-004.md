@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-05 06:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-05 07:13 JST
 
-- claude auth: {"at":"2026-12-04T21:13:13.834Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 110
+- claude auth: {"at":"2026-12-04T22:13:14.016Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 109
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -84,7 +84,6 @@
 - 004・pr3166-ci-1203・停止・最終更新 12/03 11:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・remove-ai-limits-1203・進行中・004監督セッション。作業の完了確認とREPORT.md/INVENTORY.tsv作成中。テスト実行結果を待っている・期限なし・次:テスト結果を確認し、問題なければ完了報告。問題あれば修正
 - 004・reply-drafts-1125・停止・最終更新 11/25 19:09、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
-- 004・rescue-triage-20261202・完了・最終更新 12/02 06:16、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・routine-handover-1203-exclude・停止・最終更新 12/03 13:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rule-seiri-0130-004・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rule-seiri-0500-004・停止・最終更新 12/03 05:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

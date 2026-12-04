@@ -131,6 +131,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-04T06:00:00.146Z",
       "expiresAt": "2026-12-05T06:00:00.146Z"
+    },
+    {
+      "id": "prompt-20261203-162513-2158",
+      "kind": "prompt",
+      "targets": "kim-PC",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 999｜あなたは999（C:\\Users\\user）上の Claude Code です。\n- 元PC: 999genba\n- セッションID: 61587872-dd86-4a1c-9223-45f3a26be765\n- cwd: C:\\Users\\user\\gb-reports\\tm-send-0408\n- 期日: なし\n- 止まった理由: イベント再開の時間上限\n事前判定の次の手順: list-investment.tsvおよびlist-unconfirmed.tsvに基づき、コピーのスプレッドシートから対象社名行を削除し、REMOVED.mdに記録を作成します。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは999（C:\\Users\\user）上の Claude Code です。この案件フォルダ C:\\Users\\user\\gb-reports\\tm-send-0408 で作業します。いますぐ始める。他の claude -p は終了・変更しない。パスワード・トークン・口座番号・電話番号・Teamsの会議ID・パスコードは書かない。 金さん 12/3 3:40 の指示（承認済み・送ってよい）：「企業名を入れて送ってよい。投資不動産かどうかのチェックは企業名を調べて外して。」 背景：014の tm-send-0340 が、1105社の一次情報確認と分類までは終えたあと、セッション上限（7:00 JST再開）で途中終了した。コピーの行削除・閲覧権限・送信・台帳は未実施。同じ調査を最初からやり直さない。このフォルダにコピーした分類結果を使う。元シート（1Mv1E と 1IXu）は一行も変えない。編集してよいのはコピー https://docs.google.com/spreadsheets/d/1212cXGLIjvRcotymbAfv10W_gsmc-gtggfV1jBVQTMw/edit だけ。 入力ファイル： - list-investment.tsv：投資不動産と一次情報で確定した14社（J&Pアセットマネジメントの表記違い2件を含む） - list-unconfirmed.tsv：判断がつかない440社。指示どおり外す側に寄せ、「未確認」と書く - remove-companies.tsv：上記の合算（カテゴリ・社名・URL・理由） - classify-result.json：分類の詳細（根拠URL・引用） - copy-dump.json：コピー取得時点のタブと行（削除対象の行特定に使う） - komawari-result.json / komawari-index.tsv / komawari-verification.json：小間割り110行の取得結果（成功91、失敗19は未確認として外す） - BODY.txt：送る確定稿。一字も変えない 手順： 1. コピーの「企業名一覧」「企業名一覧(あり)」など企業名があるタブから、list-investment と list-unconfirmed の社名行をすべて外す。表記ゆれ（全角半角・株式会社の有無）も同じ会社なら外す。外した社名と根拠を REMOVED.md に一覧で残す。投資不動産確定は根拠URLと引用。判断不能は「未確認」と理由。 2. 「小間割りURL」も調べる。komawari の抽出テキストに投資不動産14社が載っている行、および取得失敗・判別不能の19行は外す。根拠を REMOVED.md に書く。必要なら Drive の図を読み、一次情報で判断する。 3. 佐竹正臣様・大橋佑紀様のメールアドレスは、014がチャット履歴・既存記録・Gmail検索で見当たらなかった。改めて一次情報で見つかれば、そのアドレスに閲覧権限を付ける。見つからなければ「リンクを知っている全員が閲覧可」（anyone with the link can view）にし、個別メールは付けない。SHARE-RECORD.md に結果を書く。 4. 送る前に Messenger「オージャスト×TM」（Beeper chat id 1672）を listMessages で読み、同じ返事がまだ無いことを再確認する。014時点の自分側最終送信は 11/30 09:10。送済みなら再送しない。 5. 未送…\n\n## 最後の assistant 発言（末尾2000字）\nFailed to authenticate: OAuth session expired and could not be refreshed\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-03T16:25:13.909Z",
+      "expiresAt": "2026-12-04T16:25:13.909Z"
     }
   ]
 }

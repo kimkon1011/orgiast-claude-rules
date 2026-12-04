@@ -1,13 +1,14 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-04 15:08 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-04 16:08 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 128
+- 案件数: 129
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
 - 008・20261202-新通・完了・最終更新 12/02 14:19、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・20261203-公益財団法人 安藤スポーツ･食文化振興財団・完了・最終更新 12/03 16:05、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし
+- 008・20261204-東京冷機工業株式会社・完了・最終更新 12/04 15:42、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・better-place-invoice-0814-008・完了・最終更新 12/03 08:40、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 008・better-place-recurring-1203-008-run・停止・最終更新 12/03 11:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・better-place-register-1203-008・停止・最終更新 12/03 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

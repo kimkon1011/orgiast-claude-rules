@@ -1,7 +1,7 @@
-# session-status  PC=000  host=000KIMPC  updated 2026-12-04 13:13 JST
+# session-status  PC=000  host=000KIMPC  updated 2026-12-04 14:13 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\uers\\.claude\\projects", "configDirectory": "C:\\Users\\uers\\
-- 案件数: 528
+- 案件数: 531
 
 - 000・014-codex-check・進行中（014DELL の返信待ち）・夜間推奨「014DELL Codex停止原因調査・修復」を014本体へ fleet-mail で照会済み（mail-1796291407730-b2186b94、12/3 18:5x 送信）。000 から見た 014 の 12/3 18:17 ビーコンには auth:codex / cmd:codex の失敗が無い。・期限2026-12-04 18:00（次の確認 12/4 09:00）・次:014 の返信を auto-progress が自動確認。返信で「停止なし／上限」なら追いかけ台帳 014-codex-stop-check を完了報告済みに、停止継続なら 014 上の修復結果を確認。
 - 000・1p-space-1124・停止・最終更新 11/24 11:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -103,9 +103,12 @@
 - 000・gb414-kono-1204・停止・最終更新 12/04 11:32、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gb415-mail4-1204・停止・最終更新 12/04 11:33、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gb416-four-1204・金さん待ち・4件とも調査・下書き・台帳反映まで完了。送信・振込は金さんの承認待ち・期限2026-12-04 16:00・次:金さんの回答（質問1〜6とGB-414の質問1〜3）を受けて、佐藤さん・経理・牛尾さんへの連絡を承認どおり1回ずつ
-- 000・gb417-cafe-1206・進行中・最終更新 12/04 12:22、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・gb417-cafe-1206・停止・最終更新 12/04 12:22、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gb418-impersonation-1204・進行中・最終更新 12/04 12:58、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gb419-four-1204・金さん待ち・調査・下書き・台帳記入は完了。社外送信と削除は金さんの承認が要る・期限2026-12-04 16:30 JST・次:岩田さんへの返事を送ってよいか、テスト2行を消してよいか、未通知5件をアサインチームへ知らせてよいかを金さんに決めてもらう
+- 000・gb420-gakkai-fix-1204・金さん待ち・最終更新 12/04 13:39、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 000・gb420-two-1204・進行中・最終更新 12/04 13:28、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・gb421-five-1204・停止・最終更新 12/04 14:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gcoach-keieijuku-invoices・停止・最終更新 11/30 13:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・genspark-401-0303・金さん待ち・委譲レーン障害のうち fallback は解消、openrouter は点検で生存（修復記録済み）。genspark は鍵失効(HTTP401 48件)で、再発行に人のログイン(gsk login)が必要・期限なし・次:kim-inbox ki-20261202212335-e8bd に「はい」なら kim-PC で gsk login を起動し実呼び出しで確認。「いいえ」なら delegation-health-check の 401 を認証切れ(low)扱いにする修正を Codex へ
 - 000・guild-furikomi-1124・停止・最終更新 11/24 15:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -125,7 +128,7 @@
 - 000・india-absence-announce-1127・停止・最終更新 11/27 09:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・irai-sheet-0127・停止・最終更新 12/03 03:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・irai-sheet-0220・完了・最終更新 12/03 09:58、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:なし
-- 000・irai-sheet-0232・進行中・最終更新 12/04 12:24、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
+- 000・irai-sheet-0232・停止・最終更新 12/04 12:24、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
 - 000・irai-sheet-0252・停止・最終更新 12/03 03:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・irai-sheet-0255・停止・最終更新 12/03 03:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・irai-sheet-0303・完了・最終更新 12/03 05:39、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし
@@ -176,7 +179,7 @@
 - 000・masuda-sendfix2-1203・停止・最終更新 12/03 12:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・matome-1128-post4・停止・最終更新 11/28 18:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・matome-ikkai-1128・金さん待ち・PR #2957 の元の CI 失敗2件（fleet-scope 未登録・ONBOARDING サイズ超過）は d55fca73 で解消し手元120件合格。新たに main 由来の時限式テスト tools/followup-ledger.test.mjs「T2 人: 学会事務局の返事」が 2026-11-28 13:11 JST 以降必ず失敗（tools/l・期限2026-11-28 17:09（Codex 復帰時刻）・次:金さんが [CLAUDE-IMPL-OK] を出せば Claude が mock 1行（send に ledger の now を渡す）を直して push。出なければ 17:09 以降に node C:\Users\uers\.claude\nightly-repo\tools\codex-do.mjs --prompt-file C:\Users\uers
-- 000・meeting-homework・進行中・最終更新 12/04 13:04、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・meeting-homework・進行中・最終更新 12/04 14:04、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・memory-publish-404・金さん待ち・本番 orgiast-memoryserve の全API404（12/4 03:48 誤デプロイ erle1j8dq）。本番の正常版への戻し（vercel promote 25r42r9b2）は金さんの承認待ち（kim-inbox ki-20261204003945-90fc）。配備元は復旧済み、再発防止 PR #3244 は自動マージ待ち。・期限2026-12-05 04:30・次:「はい」なら `vercel promote https://orgiast-memoryserve-25r42r9b2-kimkon-s-projects.vercel.app --scope team_mcDbtkmTnHMubAnspR7qugEY` → 4本のAPIを curl で読み戻し → followup-ledger sync（行 memor
 - 000・memory-publish-404-1204・金さん待ち・memoryserve本番404は別セッションec747691が対応済み（配備元再clone・再発防止マージ済み）。正常版への戻し(vercel promote 25r42r9b2)が kim-inbox ki-20261204003945-90fc で回答待ち・期限2026-12-05 05:00（夜間自動復旧の確認）・次:承認が「はい」なら promote 後に /api/memory?manifest=1 を読み戻す。「いいえ」なら12/5 04時台の夜間ジョブ後に verify を確認
 - 000・memoryserve-404-20261204・停止・最終更新 12/04 12:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -507,7 +510,7 @@
 - 000・ucs-freee-1124・停止・最終更新 11/24 10:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・ueno-satake-1130・停止・最終更新 11/30 08:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・unreplied-audit-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・unsent-ledger・停止・最終更新 12/04 12:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・unsent-ledger・停止・最終更新 12/04 14:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・unsent-mail-discord-1126・進行中（PR の自動マージ待ち）・2回目の Codex 実行で実装を仕上げた。テスト5件合格、export 113件。PR #2797（kimkon1011/orgiast-claude-rules）は OPEN・auto-merge 有効・期限2026-11-26 18:00・次:PR #2797 のマージを gh で読み戻す → register-unsent-ledger.ps1 を実行して毎時タスクを schtasks で読み戻す → discord-appointment-capture --backfill --days 14 を実行して backfill-14d.md を出す
 - 000・usage-audit-1203・完了・作業1（PR #3209 マージ・main で読み戻し済み）と作業2（PR #3210 マージ・cursor-usage-pace.txt 更新済み）が終わった・期限なし・次:なし（残り: 送信前点検の誤停止2件(3)(7)を止めの台帳に記録して点検を直す作業は別の依頼で）
 - 000・wait-stall-1201・停止・最終更新 12/03 10:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

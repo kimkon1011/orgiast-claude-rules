@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-04 12:05 JST
+# session-status  PC=018  host=018  updated 2026-12-04 13:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 100
@@ -93,7 +93,7 @@
 - 018・tm-send-0410・停止・最終更新 12/03 04:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・toho-daily-exclude-1203-cont・完了・最終更新 12/03 14:56、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
-- 018・trust-fix-1130・停止・最終更新 11/30 23:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・worktree `D:/wt-trust`（branch `fix/worker-home-trust`）に残る回帰テスト1件（`tools/next-session-launch.test.mjs:887` 原子的書き込み）を Codex へ委譲中。・期限なし（無人セッションの失敗が継続中のため早期着地が望ましい）・次:委譲完了後、Windows で `node --test tools/next-session-launch.test.mjs`（期待 83/83）と `tools/lib/claude-trust.test.mjs`（期待 13/13）を再実行し、合格したら PR を作成して着地させる。
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・vercel-limit-1124・停止・最終更新 11/24 17:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・wt-lost-prompt-lock・停止・最終更新 11/28 00:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { checkPreSendReply, collectBeeperContext, splitInstructions } from './lib/pre-send-reply-check.mjs';
+import { checkPreSendReply, collectBeeperContext, splitInstructions, stripQuotedEmail } from './lib/pre-send-reply-check.mjs';
 import { writePreSendPass, assertPreSendPass } from './lib/pre-send-marker.mjs';
 import { sendMessage } from './beeper-api.mjs';
 import { main as cli } from './pre-send-reply-check.mjs';
@@ -81,6 +81,23 @@ test('case 13: 同じ相手の24時間内関連チャット・空本文添付・
   assert.equal(rows[1].attachments[0].description, '控えを上段に入れました'); assert.ok(fs.existsSync(rows[0].attachments[0].savedPath));
 });
 test('splitInstructions: 箇条書きとAI注記', () => assert.deepEqual(splitInstructions('1. 控えを確認。\n・住所を確認\n（AIが代理で返信しています）'), ['控えを確認','住所を確認']));
+test('依頼文ラッパーは照合対象から外す', () => assert.deepEqual(
+  splitInstructions('下の本文を佐藤さんへ送ってください。\n■石川様への本文（ここから送信本文）\n石川様、資料を送ってください。'),
+  ['石川様、資料を送ってください']));
+test('DONE_REINSTRUCTED は共通語1語だけでは成立せず、2語または案件ID・宛名一致で成立', () => {
+  assert.equal(check('石川様へ資料を送ってください', [msg('別件の資料は送りました')]).ok, true);
+  blocked(check('石川様へ申込資料を送ってください', [msg('石川様への申込資料は送りました')]), 'DONE_REINSTRUCTED');
+  blocked(check('D-191の資料を送ってください', [msg('D-191は送りました')]), 'DONE_REINSTRUCTED');
+});
+test('DATETIME_CONFLICT はメール引用部を除外する', () => {
+  const quoted = '承知しました。\nFrom: old@example.com\nSent: 2026年11月27日\n明日15時に変えてください';
+  assert.equal(stripQuotedEmail(quoted), '承知しました。');
+  assert.equal(check('今日14時でお願いします', [msg(quoted)]).ok, true);
+});
+test('東邦ハイツ301型: 実施済み指示の再送は引き続き止める', () => {
+  const history = msg('東邦ハイツ301の控えは書類ラック上段に入れました。乙第12号証も記入済みです');
+  blocked(check('東邦ハイツ301の控えを書類ラック上段に入れて、乙第12号証と書いてください', [history]), 'DONE_REINSTRUCTED');
+});
 test('自分の発言・同じ日時住所数量・別の対象は停止しない', () => {
   assert.equal(check('控えを2部コピーしてください', [msg('控えは1部', { isSender: true }), msg('住民票は1部')]).ok, true);
   assert.equal(check('11月29日15時でお願いします', [msg('明日15時に変えてください')]).ok, true);

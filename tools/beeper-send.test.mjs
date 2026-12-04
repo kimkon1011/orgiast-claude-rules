@@ -11,6 +11,7 @@ import { writeContextMarker } from './lib/send-context.mjs';
 import { beeperSend } from './beeper-send.mjs';
 import { checkPreSendReply } from './lib/pre-send-reply-check.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
+import { addApprovalRecord, findApprovalRecord } from './lib/send-approval.mjs';
 
 const cliPath = fileURLToPath(new URL('./test-fixtures/beeper-consistency-cli.mjs', import.meta.url));
 
@@ -137,6 +138,33 @@ test('1. 正常送信: receipt 検証通過 → 送信 → 読み戻し成功', 
   assert.equal(parsed.pendingMessageID, 'pending-123');
   assert.equal(sendCount, 1);
   assert.ok(listCount >= 1);
+});
+
+test('kim承認記録はBeeper送信受付後に使用済みとなり再利用できない', async t => {
+  const home = createTempDir();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const chatID = '!approved:localhost';
+  const text = '承認済み本文';
+  const bodyFile = path.join(home, 'approved.txt');
+  fs.writeFileSync(bodyFile, text);
+  const { receiptId } = setupQueue(home, 'approved-send');
+  addApprovalRecord({ quote: 'はい、送って', approvedAt: new Date().toISOString(), channel: 'beeper', target: chatID, body: text }, { home });
+  writeContextMarker({ channel: 'beeper', target: chatID, text, latest: null, reason: 'kim承認', home, kimApproved: 'はい、送って', llmOk: false, approvalRecord: true });
+  let reads = 0;
+  const result = await beeperSend({ home, chatID, bodyFile, queueID: 'approved-send', receiptID: receiptId, skipHandbackGuard: true }, {
+    readMessages: async () => (++reads < 3 ? { items: [] } : { items: [{ id: 'sent-1', chatID, isSender: true, text, timestamp: new Date().toISOString() }] }),
+    readMessage: async () => ({ id: 'sent-1', chatID, isSender: true, text, timestamp: new Date().toISOString() }),
+    send: async () => ({ pendingMessageID: 'pending-1', chatID }),
+    preSendCheck: async () => ({ ok: true }),
+    consistencyCheck: async input => ({ input }),
+    cleanup: async () => ({ ok: true }),
+    sleep: async () => {},
+    readbackMs: 100,
+  });
+  assert.equal(result.ok, true);
+  const approval = findApprovalRecord({ channel: 'beeper', target: chatID, body: text }, { home });
+  assert.equal(approval.ok, false);
+  assert.match(approval.reason, /使用済み/);
 });
 
 test('2. receipt 無効: 期限切れ', async t => {

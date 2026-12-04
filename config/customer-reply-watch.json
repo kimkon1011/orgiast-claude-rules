@@ -1,0 +1,8 @@
+{
+  "automatic": ["noreply", "no-reply", "notifications", "MAILER-DAEMON", "Postmaster", "公式アカウント", "bot"],
+  "recruitment": ["応募", "面接", "履歴書", "トライアル雇用", "saiyo@"],
+  "noise": ["newsletter", "ニュースレター", "広告", "プロモーション", "認証コード", "verification code", "ワンタイムパスワード"],
+  "nexus": ["ネクサス", "NXA"],
+  "nexusIncidents": ["トラブル", "障害", "不具合", "クレーム", "遅延"],
+  "internalNames": []
+}

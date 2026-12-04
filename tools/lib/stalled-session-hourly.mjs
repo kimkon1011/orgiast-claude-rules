@@ -351,6 +351,7 @@ export function publishHourlyHeartbeat({ home = process.env.ORGIAST_HOME || os.h
   const dir = path.join(home, '.claude', 'fleet-heartbeat-repo');
   const git = (cwd, args) => String(exec('git', [...HEARTBEAT_GIT_GC_ARGS, ...args], { cwd, encoding: 'utf8', windowsHide: true, timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] })).trim();
   const gitIdentity = ['-c', 'user.name=Orgiast heartbeat', '-c', 'user.email=heartbeat@orgiast.jp'];
+  let discardedPatch;
   let release;
   try {
     release = acquireSessionLock('fleet-heartbeat-publish', { home, now });
@@ -401,6 +402,15 @@ export function publishHourlyHeartbeat({ home = process.env.ORGIAST_HOME || os.h
     git(dir, ['add', '--', relative]);
     let changed = true; try { git(dir, ['diff', '--cached', '--quiet']); changed = false; } catch {}
     if (changed) git(dir, [...gitIdentity, 'commit', '-m', `heartbeat ${label}`]);
+    if (git(dir, ['status', '--porcelain', '--untracked-files=no'])) {
+      const d = new Date(now), pad = n => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      const tmpDir = path.join(home, '.claude', 'tmp-s');
+      fs.mkdirSync(tmpDir, { recursive: true });
+      discardedPatch = path.join(tmpDir, `fleet-heartbeat-repo-dirty-${stamp}.patch`);
+      fs.writeFileSync(discardedPatch, git(dir, ['diff', 'HEAD']) + '\n');
+      git(dir, ['reset', '--hard', 'HEAD']);
+    }
     if (remote) rebase();
     let pushed = false;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -418,7 +428,7 @@ export function publishHourlyHeartbeat({ home = process.env.ORGIAST_HOME || os.h
       }
     }
     clearHeartbeatPublishFailure(home);
-    return { line, localFile, pushed };
+    return { line, localFile, pushed, discardedPatch };
   } catch (error) {
     if (isCorruptHeartbeatGitError(error) && fs.existsSync(dir)) {
       try { renameBrokenHeartbeatClone(dir, { now }); } catch { /* keep original error */ }

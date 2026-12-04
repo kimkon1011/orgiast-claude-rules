@@ -219,7 +219,12 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       title: options.title,
       roster: options.roster,
     });
-    if (!internal.ok) throw Object.assign(new Error(internal.reason), { exitCode: 4 });
+    if (!internal.ok) {
+      const err = new Error(internal.reason);
+      err.code = 'INTERNAL_OPT_IN_NOT_INTERNAL';
+      err.exitCode = 4;
+      throw err;
+    }
   }
   await approveContext({ channel: 'beeper', target: chatID, text, home,
     ...(options.internalOptIn === true ? { internalOptIn: true } : {}), getLatest: async () => {
@@ -318,9 +323,9 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   --reply-to <id>    返信先メッセージ ID
   --queue-id <id>    必須。reply-queue の項目 ID
   --receipt <rid>    必須。reply-queue の receipt ID
+  --internal-opt-in  社内名簿に登録済みのチャットへの一次返事
   --image-notes <path> 添付を読んで記録した説明のJSON
   --save-dir <path> 添付の保存先
-  --internal-opt-in 社内名簿に登録済みのチャットへの一次返事
 `);
     process.exit(1);
   }
@@ -331,9 +336,17 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   const replyTo = val('--reply-to', undefined);
   const queueID = val('--queue-id', '');
   const receiptID = val('--receipt', '');
+  const internalOptIn = has('--internal-opt-in');
 
   if (has('--dry-run')) {
     if (!chatID || !bodyFile) { console.error('--dry-run にも --chat と --body-file が必要です'); return 1; }
+    if (internalOptIn) {
+      const internal = resolveInternalChat({ chatID });
+      if (!internal.ok) {
+        console.error(internal.reason);
+        return 4;
+      }
+    }
     let dryText = fs.readFileSync(bodyFile, 'utf8').trim();
     try { assertNoHandback(dryText, { env: process.env }); }
     catch (error) {
@@ -349,7 +362,7 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   try {
     const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
     const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
-    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn: has('--internal-opt-in') }, deps);
+    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn }, deps);
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

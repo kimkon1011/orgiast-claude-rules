@@ -1414,7 +1414,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   
   // Inject configured providers into localState to keep evaluateFleet pure
   const provEnv = localProviderEnv(home);
-  if (localState && typeof localState === 'object') {
+  if (localState && typeof localState === 'object' && !Array.isArray(localState.configuredProviders)) {
     localState.configuredProviders = provEnv.configured;
   }
 

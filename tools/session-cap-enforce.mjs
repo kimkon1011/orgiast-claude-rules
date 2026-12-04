@@ -23,12 +23,22 @@ export function getProcesses() {
   if (!rows.length || rows.some(p => !Number.isInteger(p?.ProcessId))) throw new Error('invalid process list');
   return { pids: new Set(rows.map(p => p.ProcessId)), cmdlines: rows.map(p => p.CommandLine || '').join('\n') };
 }
-function sessionProcesses(base, pids) {
+function sessionProcesses(base, pids, logSkipped = () => {}, skipped = new Set()) {
   const bySession = new Map();
   for (const entry of entries(path.join(base, 'sessions'))) {
     if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
     const file = path.join(base, 'sessions', entry.name);
-    const row = readJsonFile(file);
+    let row;
+    try {
+      row = readJsonFile(file);
+      if (!Number.isInteger(row?.pid)) throw new Error('pid is not an integer');
+    } catch (e) {
+      if (!skipped.has(entry.name)) {
+        skipped.add(entry.name);
+        logSkipped(`skip unreadable session file: ${entry.name} (${e.message})`);
+      }
+      continue;
+    }
     if (!pids.has(row.pid)) continue;
     if (!bySession.has(row.sessionId)) bySession.set(row.sessionId, []);
     bySession.get(row.sessionId).push(row);
@@ -109,11 +119,12 @@ export async function main({ home = os.homedir(), vscodeUserDir = vscodeDir(home
   const stateFile = path.join(vscodeUserDir, 'globalStorage/state.vscdb');
   if (!fs.existsSync(vscodeUserDir) || !fs.existsSync(stateFile)) { log('skip: VS Code state missing'); return 0; }
   let hidden, dirs, pids, cmdlines, bySession;
+  const skippedSessionFiles = new Set();
   try {
     hidden = new Set(readState(stateFile).hiddenSessionIds || []);
     dirs = projectDirs(base, scopeRoots(vscodeUserDir, home));
     ({ pids, cmdlines } = await processes());
-    bySession = sessionProcesses(base, pids);
+    bySession = sessionProcesses(base, pids, log, skippedSessionFiles);
   } catch (e) { log(`scan fail ${e.message}`); return 1; }
   const rows = [];
   for (const dir of dirs) for (const entry of entries(dir)) {
@@ -131,11 +142,11 @@ export async function main({ home = os.homedir(), vscodeUserDir = vscodeDir(home
     if (dryRun) { row.archived = true; moved++; log(`DRY would ${row.why} ${row.id}`); continue; }
     try {
       // kill 直前にも status と更新時刻を読み直す。
-      const fresh = sessionProcesses(base, pids).get(row.id) || [];
+      const fresh = sessionProcesses(base, pids, log, skippedSessionFiles).get(row.id) || [];
       if (isBusy(fresh, now)) { row.busy = true; skippedBusy++; continue; }
       for (const p of fresh) { await kill(p.pid); killed++; }
       if (fresh.length) await setTimeout(4000);
-      if (isBusy(sessionProcesses(base, pids).get(row.id) || [], now)) { row.busy = true; skippedBusy++; continue; }
+      if (isBusy(sessionProcesses(base, pids, log, skippedSessionFiles).get(row.id) || [], now)) { row.busy = true; skippedBusy++; continue; }
       const stat = fs.statSync(row.file);
       if (stat.size !== row.size || stat.mtimeMs !== row.mtime) throw new Error('changed-during-scan');
       moveSession(row, base, now); row.archived = true; moved++;

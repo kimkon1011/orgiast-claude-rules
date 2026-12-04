@@ -201,6 +201,24 @@ test('戻り値はブランチ名昇順', t => {
   assert.deepEqual(names, [...names].sort());
 });
 
+test('branches を渡すと指定した rescue ブランチだけを走査する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['rescue/u3'] }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/u3']);
+});
+
+test('branches の origin/ 付き名前はローカル rescue ブランチに一致する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['origin/rescue/u1'] }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/u1']);
+});
+
+test('branches 未指定なら従来どおり全 rescue ブランチを走査する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main' }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/cov', 'rescue/u1', 'rescue/u2', 'rescue/u3']);
+});
+
 test('git 失敗は該当枝だけ status=error にし、例外を外に出さない', t => {
   const f = fixture(t);
   const stub = (dir, args) => {
@@ -416,6 +434,19 @@ test('main が同じ箇所を改訂済みなら covered-in-main に分類する'
   assert.equal(json.summary.coveredInMain, 1);
 });
 
+test('covered-in-main の対象だけなら比較 ref 一覧を取得しない', t => {
+  const f = supersededFixture(t);
+  const commands = [];
+  const git = (dir, args) => {
+    commands.push(args);
+    return realGit(dir, args);
+  };
+  const results = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['rescue/draft'], git });
+  assert.equal(results[0].status, 'covered-in-main');
+  assert.equal(commands.filter(args => args[0] === 'for-each-ref').length, 1, 'rescue ブランチ一覧以外の for-each-ref は呼ばない');
+  assert.equal(commands.some(args => args[0] === 'for-each-ref' && args[2] !== 'refs/heads/rescue/'), false);
+});
+
 test('追加行が main に存在しない新規機能は unique のまま', t => {
   const f = supersededFixture(t, { novel: true });
   const b = byBranch(scanRescueBranches({ repo: f.repo, main: 'main' }))['rescue/draft'];
@@ -433,6 +464,53 @@ test('変更ファイルが main に存在しなければ unique に残す', t =
   const f = supersededFixture(t, { missingFile: true });
   const b = byBranch(scanRescueBranches({ repo: f.repo, main: 'main' }))['rescue/draft'];
   assert.equal(b.status, 'unique');
+});
+
+function exactCoverageFixture(t, { differs = false } = {}) {
+  const f = fixture(t);
+  const target = path.join(f.repo, 'exact.js');
+  fs.writeFileSync(target, 'keep();\nshared();\nshared();\n');
+  f.git('add', 'exact.js');
+  f.git('commit', '-m', 'exact base');
+  f.git('checkout', '-b', 'rescue/exact');
+  fs.writeFileSync(target, 'keep();\nshared();\n');
+  f.git('add', 'exact.js');
+  f.git('commit', '-m', 'remove one shared line');
+  f.git('checkout', 'main');
+  fs.writeFileSync(target, differs ? 'keep();\nmainOnly();\nshared();\n' : 'keep();\nshared();\n');
+  fs.writeFileSync(path.join(f.repo, 'main-only.txt'), 'make the main patch-id distinct\n');
+  f.git('add', '.');
+  f.git('commit', '-m', 'independent main revision');
+  return f;
+}
+
+test('触ったファイルが main と完全一致なら共通の削除行が残っていても exact covered-in-main になる', t => {
+  const f = exactCoverageFixture(t);
+  assert.equal(f.git('diff', '--name-only', 'main', 'rescue/exact', '--', 'exact.js').trim(), '');
+  const b = byBranch(scanRescueBranches({ repo: f.repo, main: 'main' }))['rescue/exact'];
+  assert.equal(b.status, 'covered-in-main');
+  assert.deepEqual(b.coveredInMain, { exact: true });
+});
+
+test('触ったファイルが main と違えば exact covered-in-main にはしない', t => {
+  const f = exactCoverageFixture(t, { differs: true });
+  const b = byBranch(scanRescueBranches({ repo: f.repo, main: 'main' }))['rescue/exact'];
+  assert.equal(b.status, 'unique');
+  assert.equal(b.coveredInMain, undefined);
+});
+
+test('厳密判定の git diff は main と branch の二点比較を使う', t => {
+  const f = exactCoverageFixture(t);
+  const commands = [];
+  const git = (dir, args) => {
+    commands.push(args);
+    return realGit(dir, args);
+  };
+  const [result] = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['rescue/exact'], git });
+  assert.equal(result.coveredInMain.exact, true);
+  const exactDiff = commands.find(args => args[0] === 'diff' && args[1] === '--name-only' && args.includes('--'));
+  assert.deepEqual(exactDiff.slice(0, 5), ['diff', '--name-only', 'main', 'rescue/exact', '--']);
+  assert.equal(exactDiff.some(arg => arg === 'main...rescue/exact'), false);
 });
 
 test('isNoisePath は fleet 指令・実行時成果物・.tmp- をノイズと判定する', () => {

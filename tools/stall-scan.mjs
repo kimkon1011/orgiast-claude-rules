@@ -35,7 +35,7 @@ function expectationTask(exp) {
 }
 export async function scan({ home = process.env.ORGIAST_HOME || process.env.USERPROFILE || os.homedir(), now = Date.now(), platform = process.platform,
   expectations = readJson(new URL('./nightly-health-expectations.json',import.meta.url), []), taskQuery = listScheduledTasks, probe = probePort,
-  label = resolveFleetLabel(home), save = false } = {}) {
+  label = resolveFleetLabel(home), save = false, repoSyncStuckHours = 6 } = {}) {
   now = Number(now);
   const rows = [], observations = [], sources = [], dir = path.join(home,'.claude');
   let scheduledTasks = null;
@@ -69,6 +69,35 @@ export async function scan({ home = process.env.ORGIAST_HOME || process.env.USER
       const staleLast = Boolean(cycle) && now - Date.parse(t.t) > cycle * 60000 * 2 && !(windowed && nextScheduledAhead);
       if (!futureFirst && !t.running && (t.state === 'Disabled' || overdueNext || (t.neverRun && cycle) || staleLast)) rows.push(row('task_missed','定期タスクが未実行',`${t.taskName}: state=${t.state}, last=${t.t}, next=${t.nextRunTime}, cycle=${cycle ?? '不明'}分`,'無効化・スリープ・起動拒否','nightly-health-remediate で登録と稼働条件を確認',{expectation:exp}));
     }
+  });
+  await source('repo-sync', () => {
+    const logsDir = path.join(dir,'logs');
+    if (!fs.existsSync(logsDir)) return;
+    const recentDates = new Set();
+    const date = new Date(now);
+    for (let daysAgo = 0; daysAgo < 3; daysAgo++) {
+      const day = new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysAgo);
+      recentDates.add(`${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`);
+    }
+    const entries = [];
+    for (const file of fs.readdirSync(logsDir)) {
+      const match = file.match(/^nightly-bootstrap-(\d{4}-\d{2}-\d{2})(?:\.\d+)?\.log$/);
+      if (!match || !recentDates.has(match[1])) continue;
+      const logPath = path.join(logsDir,file);
+      for (const line of fs.readFileSync(logPath,'utf8').split(/\r?\n/)) {
+        const parsed = line.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) \/ リポ同期 \/ (.+)$/);
+        if (!parsed) continue;
+        const [,year,month,day,hour,minute,second,result] = parsed;
+        entries.push({ at: new Date(+year,+month-1,+day,+hour,+minute,+second).getTime(), stamp: `${year}-${month}-${day} ${hour}:${minute}:${second}`, result, logPath });
+      }
+    }
+    entries.sort((a,b) => a.at-b.at);
+    const lastOk = entries.filter(entry => entry.result.startsWith('ok:')).at(-1);
+    const failures = entries.filter(entry => entry.at > (lastOk?.at ?? -Infinity) && /^(?:skip:dirty|ng:HEAD)/.test(entry.result));
+    const stopped = failures[0];
+    if (!stopped || now-stopped.at < repoSyncStuckHours*3600000) return;
+    const latest = failures.at(-1);
+    rows.push(row('repo_sync_stuck','nightly-repo の main 同期が止まっている',`${stopped.logPath}: 最後のok=${lastOk?.stamp || '未確認'}; 停止開始=${stopped.stamp}; 該当行=${failures.length}; 最新=${latest.result}`,'未コミット変更で rescue ブランチに張り付き・HEAD 不一致','rescue ブランチへ退避済みか確認し、作業ツリーを origin/main に戻す（削除せず退避）'));
   });
   for (const exp of expectations.filter(e => !e.ignore && (!e.fleetLabel || e.fleetLabel === label) && (!e.platform || e.platform === platform))) {
     await source(`log:${exp.label}`, () => {

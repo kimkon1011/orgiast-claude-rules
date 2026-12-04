@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { dedupeKey, isNearDuplicate, mergeTasks } from './discord-task-digest.mjs';
 import { MAIL_NOISE_PATTERNS, gmailThreadLink, preprocessMails, runMailTaskDigest, sheetsRequest, validateExtractedItem, validatedDeadline } from './mail-task-digest.mjs';
+import { isCompletedPastEvidence } from './lib/task-evidence.mjs';
 
 const NOW = new Date('2026-09-03T03:00:00.000Z');
 const base = { id: 'm1', threadId: 'th1', date: 'Thu, 03 Sep 2026 10:00:00 +0900', from: '担当者 <staff@example.jp>', subject: '確認依頼', body: '申請内容を確認してください。' };
@@ -48,6 +49,15 @@ test('完了・御礼で終わるメールはスタブLLMが返しても捨て�
   const mail = { ...base, body: '資料を拝受いたしました。ありがとうございました。' };
   const item = { i: 0, type: 'タスク', title: '資料確認', action: '資料を確認する', deadline: '', urgency: 1, impact: 1 };
   assert.equal(validateExtractedItem(item, [mail], 'seisaku-team@orgiast.jp'), null);
+});
+
+test('実施済みの過去形evidenceは捨て、今後の予定と後続依頼は残す', () => {
+  assert.equal(isCompletedPastEvidence('タカサゴスチール・津田様へ材質確認をメールで依頼した。'), true);
+  assert.equal(isCompletedPastEvidence('明日12/4 11時過ぎにサンプルを回収に行き、タカサゴへ持ち込む予定。'), false);
+  assert.equal(isCompletedPastEvidence('資料を送付しました。ご確認ください。'), false);
+
+  const completed = { i: 0, type: 'タスク', title: '材質確認依頼メール送付', action: '材質確認を依頼する', evidence: 'タカサゴスチール・津田様へ材質確認をメールで依頼した。' };
+  assert.equal(validateExtractedItem(completed, [base], 'seisaku-team@orgiast.jp'), null);
 });
 
 test('link はユーザーを明示した #all/threadId 形式になる', () => {

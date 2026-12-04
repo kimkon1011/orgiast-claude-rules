@@ -7,7 +7,7 @@ import { addItem, listItems, answerItem, markSeen, dropItem, selectContext, inge
 import { notifyKim } from './notify-kim.mjs';
 import { loadAllowlist, discordAllowed } from './lib/kim-discord-allowlist.mjs';
 import { backfill } from './kim-inbox-dedupe-backfill.mjs';
-import { batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem } from './kim-inbox.mjs';
+import { batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem, batchDeadlineOps } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
 import { formatInboxBrief } from './lib/kim-inbox-relay-state.mjs';
 // The hook intentionally skips sdk-cli sessions; these tests exercise interactive delivery.
@@ -391,6 +391,73 @@ test('acquireInboxLock retries on EPERM and succeeds', async t => {
   assert.ok(epermThrown);
 });
 
+const deadlineBatchOps = [
+  { type: 'add', key: 'D-001', text: '期限通知1', markNotified: true },
+  { type: 'add', key: 'D-002', text: '期限通知2', markNotified: true },
+];
+test('batchDeadlineOps waits for another process to release the aggregation lock', async t => {
+  const { spawn } = await import('node:child_process');
+  const { once } = await import('node:events');
+  const home = seat(t);
+  const dir = path.join(home, '.claude/kim-inbox');
+  fs.mkdirSync(dir);
+  const lock = path.join(dir, 'info-aggregation.lock');
+  // Independent process: the synchronous lock wait blocks timers in this process.
+  const child = spawn(process.execPath, ['-e', `
+    const fs = require('node:fs');
+    const lock = process.argv[1];
+    fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+    console.log('ready');
+    setTimeout(() => fs.unlinkSync(lock), 400);
+  `, lock], { windowsHide: true });
+  const closed = once(child, 'close');
+  try {
+    await once(child.stdout, 'data');
+    assert.equal(fs.readFileSync(lock, 'utf8'), String(child.pid));
+    const results = batchDeadlineOps(home, deadlineBatchOps, { waitMs: 5_000 });
+    assert.deepEqual(results.map(r => [r.key, r.ok, r.markNotified]), [
+      ['D-001', true, true], ['D-002', true, true],
+    ]);
+    assert.equal(listItems(home, { status: 'open' }).length, 2);
+    assert.equal(fs.existsSync(lock), false);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await closed;
+  }
+});
+
+test('batchDeadlineOps returns busy for every op after the bounded lock wait', t => {
+  const home = seat(t);
+  const dir = path.join(home, '.claude/kim-inbox');
+  fs.mkdirSync(dir);
+  const lock = path.join(dir, 'info-aggregation.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  const start = performance.now();
+  const results = batchDeadlineOps(home, deadlineBatchOps, { waitMs: 50 });
+  assert.ok(performance.now() - start >= 40);
+  assert.deepEqual(results, deadlineBatchOps.map(op => ({
+    key: op.key, ok: false, error: 'kim-inbox: 台帳が使用中です', markNotified: false,
+  })));
+  assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+  assert.equal(listItems(home).length, 0);
+});
+
+test('batchDeadlineOps honors the lock wait environment override', t => {
+  const home = seat(t);
+  const dir = path.join(home, '.claude/kim-inbox');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'info-aggregation.lock'), String(process.pid));
+  const key = 'KIM_INBOX_DEADLINE_LOCK_WAIT_MS';
+  const previous = process.env[key];
+  t.after(() => {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  });
+  process.env[key] = '0';
+  const results = batchDeadlineOps(home, deadlineBatchOps);
+  assert.ok(results.every(r => !r.ok && r.error === 'kim-inbox: 台帳が使用中です'));
+});
+
 test('破損・欠損フィールドのあるファイルで正常な未回収項目を隠さない', async t => {
   const home = seat(t), item = await addItem(home, { kind: 'ask', text: '有効な依頼' });
   fs.writeFileSync(path.join(home, '.claude/kim-inbox/ki-20261027000000-0000.json'), '{bad');
@@ -652,6 +719,50 @@ test('notify CLI exits 1 when both inbox and spool writes fail', async t => {
   assert.equal(result.status, 1, result.stderr);
   assert.equal(JSON.parse(result.stdout).delivered, 'none');
   assert.match(JSON.parse(result.stdout).reason, /spool/);
+});
+
+test('spool の恒久エラーを隔離し、後続の正常記録を取り込む', async t => {
+  const home = seat(t), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  fs.mkdirSync(spoolDir, { recursive: true });
+  const rejectedName = `${'0'.repeat(32)}.json`;
+  fs.writeFileSync(path.join(spoolDir, rejectedName), JSON.stringify({ kind: 'ask', text: 'PR #123 のマージ承認', dedupeKey: 'poison' }));
+  spoolItem(home, { text: '後続の正常通知', source: 'after-poison' });
+  const errors = [];
+  await drainSpool(home, { stderr: message => errors.push(message) });
+  assert.equal(listItems(home).some(item => item.source === 'after-poison'), true);
+  assert.equal(fs.existsSync(path.join(spoolDir, 'rejected', rejectedName)), true);
+  assert.match(fs.readFileSync(path.join(spoolDir, 'rejected', `${rejectedName}.reason.txt`), 'utf8'), /PR は作った席/);
+  assert.match(errors.join('\n'), /spool の恒久エラーを隔離/);
+});
+
+test('spool の一時エラーでは処理を止めて記録を残す', async t => {
+  const home = seat(t, '作業用011'), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  spoolItem(home, { kind: 'ask', text: '一時エラーになる判断依頼' });
+  spoolItem(home, { text: '一時エラー後の通知' });
+  await drainSpool(home, { execImpl: async () => { throw new Error('offline'); }, stderr: () => {} });
+  assert.equal(fs.readdirSync(spoolDir).filter(name => name.endsWith('.json')).length, 2);
+  assert.equal(listItems(home).some(item => item.text === '一時エラー後の通知'), false);
+});
+
+test('spool は mtime の古い順に20件を処理する', async t => {
+  const home = seat(t), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  const files = [];
+  for (let index = 0; index < 21; index++) {
+    const { id } = spoolItem(home, { text: `mtime通知${index}`, dedupeKey: `mtime-${index}` });
+    files.push(path.join(spoolDir, `${id}.json`));
+  }
+  const base = Date.now() - 100_000;
+  files.forEach((file, index) => fs.utimesSync(file, new Date(base + index * 1000), new Date(base + index * 1000)));
+  await drainSpool(home);
+  assert.equal(listItems(home).length, 20);
+  assert.equal(listItems(home).some(item => item.text === 'mtime通知20'), false);
+  assert.equal(fs.existsSync(files[20]), true);
+});
+
+test('マージ承認 ask は spool に書き込まない', t => {
+  const home = seat(t);
+  assert.throws(() => spoolItem(home, { kind: 'ask', text: 'PR #123 のマージ承認' }), error => error.exitCode === 2 && /PR は作った席/.test(error.message));
+  assert.equal(fs.existsSync(path.join(home, '.claude/kim-inbox/spool')), false);
 });
 
 test('context imports spooled notifications before selecting what to show', async t => {

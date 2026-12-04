@@ -27,6 +27,7 @@ export { mintDwdToken, classifyTokenError } from './lib/gmail-auth.mjs';
 import { loadLedger, isInternal, extractAddresses, shouldBlockInternal } from './internal-recipient-gmail-guard.mjs';
 import { bodyHash, checkConsistency, statePath, mimeText, render as renderConsistency } from './mail-consistency-check.mjs';
 import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { assertExternalLinks, checkLiveLinks } from './share-before-send-gate.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { checkChannelReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { fetchHistory as fetchSendHistory } from './send-context-check.mjs';
@@ -279,7 +280,7 @@ async function fetchDraftBody({ user, id, fetchImpl, getToken }) {
   return mimeText((await res.json())?.message?.payload).text;
 }
 
-export function fullDraftText(payload) {
+export function fullDraftText(payload, { includeAlternatives = false } = {}) {
   const plain = [], html = [];
   function walk(part) {
     if (!part || part.filename) return;
@@ -290,7 +291,7 @@ export function fullDraftText(payload) {
     for (const child of part.parts || []) walk(child);
   }
   walk(payload);
-  return (plain.length ? plain : html).join('\n');
+  return (includeAlternatives ? [...plain, ...html] : plain.length ? plain : html).join('\n');
 }
 
 /** Read the existing MIME headers before sending; include hidden Bcc recipients. */
@@ -322,6 +323,12 @@ export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger()
   try {
     const checkInput = { channel:'gmail', account:user, to:values('to'), cc:values('cc'), subject:values('subject').join(' '), text:draftBody, draftId:id, threadId:draft.message?.threadId, draftReadAt, ackConsistency };
     const checked = await consistencyCheck(checkInput, { home, fetchImpl, getToken, ...consistencyDeps });
+    const shareText = [...values('subject'), fullDraftText(draft.message.payload, { includeAlternatives: true })].join('\n');
+    if (internal.length !== recipients.length) await assertExternalLinks(shareText);
+    else {
+      const result = await checkLiveLinks(shareText, recipients);
+      if (result.decision !== 'pass') throw Error(`[SHARE-BEFORE-SEND] ${result.reason}`);
+    }
     const sent = await request('https://gmail.googleapis.com/gmail/v1/users/me/drafts/send', {
       method: 'POST', body: JSON.stringify({ id }),
     });

@@ -58,9 +58,8 @@ export function normalizeRow(row = {}, { validateRequired = true } = {}) {
   if (validateRequired) {
     const missing = REQUIRED_FIELDS.filter((f) => !String(row[f] ?? '').trim());
     if (missing.length) {
-      out.status = '止まった';
-      const originalReason = out.statusReason && !out.statusReason.startsWith('必須列不足:') ? `／従来理由: ${out.statusReason}` : '';
-      out.statusReason = `必須列不足: ${missing.map((f) => HEADERS[FIELDS.indexOf(f)]).join('・')}${originalReason}`;
+      out.missingRequired = missing;
+      out.missingRequiredLabel = `必須列不足: ${missing.map((f) => HEADERS[FIELDS.indexOf(f)]).join('・')}`;
     }
   }
   if (row._pendingSheet) out._pendingSheet = true;

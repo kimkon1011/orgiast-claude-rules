@@ -27,6 +27,51 @@ test('送信前の再指示blockはexitCode 4で送信・合格マーカーを�
   assert.equal(sends, 0); assert.throws(() => assertPreSendPass({ chatID: 'chat', text, home }), { code: 'PRE_SEND_REQUIRED' });
 });
 
+async function captureContextApproval(t, { internalOptIn, registered }) {
+  const home = createTempDir();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const chatID = registered ? '!internal-test:beeper.local' : '!external-test:beeper.local';
+  const { receiptId } = setupQueue(home, 'internal-opt-in');
+  const bodyFile = path.join(home, 'body.txt');
+  fs.writeFileSync(bodyFile, '一次返事', 'utf8');
+  let approvalInput;
+  const stop = new Error('captured');
+  await assert.rejects(() => beeperSend({
+    home, chatID, bodyFile, queueID: 'internal-opt-in', receiptID: receiptId, internalOptIn, skipHandbackGuard: true,
+    resolveInternalChat: () => registered && chatID
+      ? { ok: true, entry: { chatId: chatID } }
+      : { ok: false, reason: 'このチャットは社内名簿に登録されていません' },
+  }, {
+    readMessages: async () => ({ items: [] }),
+    assertContextApproved: async input => { approvalInput = input; throw stop; },
+  }), error => error === stop || error?.code === 'INTERNAL_OPT_IN_NOT_INTERNAL');
+  return { approvalInput, chatID };
+}
+
+test('--internal-opt-inと社内chatはcontext承認へinternalOptIn trueを渡す', async t => {
+  const { approvalInput } = await captureContextApproval(t, { internalOptIn: true, registered: true });
+  assert.equal(approvalInput.internalOptIn, true);
+});
+
+test('--internal-opt-inと未登録chatはINTERNAL_OPT_IN_NOT_INTERNALで停止する', async t => {
+  const home = createTempDir();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const { receiptId } = setupQueue(home, 'external-opt-in');
+  const bodyFile = path.join(home, 'body.txt');
+  fs.writeFileSync(bodyFile, '一次返事', 'utf8');
+  await assert.rejects(() => beeperSend({
+    home, chatID: '!external:beeper.local', bodyFile, queueID: 'external-opt-in', receiptID: receiptId, internalOptIn: true, skipHandbackGuard: true,
+    resolveInternalChat: () => ({ ok: false, reason: 'このチャットは社内名簿に登録されていません' }),
+  }, {
+    readMessages: async () => ({ items: [] }),
+  }), error => error?.code === 'INTERNAL_OPT_IN_NOT_INTERNAL');
+});
+
+test('--internal-opt-in無しはcontext承認へinternalOptInを渡さない', async t => {
+  const { approvalInput } = await captureContextApproval(t, { internalOptIn: false, registered: true });
+  assert.equal(Object.hasOwn(approvalInput, 'internalOptIn'), false);
+});
+
 function createTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-send-test-'));
 }

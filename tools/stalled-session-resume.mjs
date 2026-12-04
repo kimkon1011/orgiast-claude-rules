@@ -446,7 +446,10 @@ export function readOauthExpiresAt(home) {
 
 export function usageNeedsOauthRefresh(usage, { home, now = Date.now(), readExpiresAt = readOauthExpiresAt } = {}) {
   if (usage?.available) return false;
-  if (/^HTTP 401\b/i.test(String(usage?.reason || ''))) return true;
+  const reason = String(usage?.reason || '');
+  if (/^HTTP 401\b/i.test(reason)) return true;
+  // accessToken が空/未設定の場合は expiresAt の値にかかわらず refresh を試みる
+  if (reason.includes('accessToken 未設定')) return true;
   const expiresAt = readExpiresAt?.(home);
   return expiresAt != null && expiresAt < now;
 }
@@ -499,7 +502,13 @@ export async function executeHourlyFork(record, { timeoutMs, resultFile, previou
   try {
     releaseFork = acquire(forkSessionId, { home });
     if (!releaseFork) return { outcome: 'skipped', executor: 'none', reason: 'fork-locked' };
-    const stat = await (io.stat ?? fs.stat)(record.file);
+    let stat;
+    try {
+      stat = await (io.stat ?? fs.stat)(record.file);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return { outcome: 'skipped', executor: 'none', reason: 'transcript-missing' };
+    }
     if ((record.detectedMtimeMs != null && stat.mtimeMs !== record.detectedMtimeMs) || (stat.mtimeMs != null && Date.now() - stat.mtimeMs < 30 * 60000) ||
       sessionIsRunning(record.sessionId, await (io.runningProcesses ?? runningHourlyProcesses)())) return { outcome: 'skipped', executor: 'none', reason: 'active' };
     const prompt = `停滞セッション「${record.displayTitle}」(${record.sessionId})の承認済みの目的を1歩進めてください。

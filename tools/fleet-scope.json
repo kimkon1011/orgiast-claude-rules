@@ -79,6 +79,18 @@
       "reason": "全PCで依頼追跡台帳 followup-ledger の check を15分ごとに登録する（担当PCの行だけ送受信、担当外は見張り）"
     },
     {
+      "path": "tools/register-customer-reply-watch-task.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認: 顧客返信の見張りの定時タスク登録。setup converge に未組込のため手動登録のみ（2026-12-04 main CI 未登録の修正）"
+    },
+    {
+      "path": "tools/relogin-claude.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認: ログイン切れの自動復旧スクリプト（bf1211f4）。setup converge に未組込のため配布対象に入れていない（2026-12-04 main CI 未登録の修正）"
+    },
+    {
       "path": "tools/fleet-scope.json",
       "scope": "fleet",
       "step": "settings:setup-converge",
@@ -209,6 +221,12 @@
       "scope": "fleet",
       "step": "task:fleet-mail",
       "reason": "Successful poll timestamp validation shared by receipt hooks and task health checks"
+    },
+    {
+      "path": "tools/lib/account-scope.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "008・014のseisaku-teamアカウントをイベント営業・イベント制作だけに絞るスコープ判定。fleet-mail.mjs の実行時依存"
     },
     {
       "path": "tools/offboarding-watch.mjs",
@@ -1700,6 +1718,12 @@
       "scope": "fleet",
       "step": "settings:setup-converge",
       "reason": "settings:setup-converge（setup.mjs --converge）が読む converge 定義"
+    },
+    {
+      "path": "tools/setup-dangling-token-optimizer.mjs",
+      "scope": "fleet",
+      "step": "settings:setup-converge",
+      "reason": "converge で消え残った token-optimizer 参照を検出（読むだけ・全PC）"
     },
     {
       "path": "tools/setup.mjs",

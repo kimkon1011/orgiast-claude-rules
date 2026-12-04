@@ -15,6 +15,10 @@
     "other": {
       "remoteName": "作業用008",
       "label": "ブース以外のイベント等"
+    },
+    "nonEvent": {
+      "remoteName": "000",
+      "label": "イベント以外の案件"
     }
   },
   "keywords": {

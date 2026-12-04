@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-04 16:05 JST
+# session-status  PC=018  host=018  updated 2026-12-04 17:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 102
+- 案件数: 103
 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
 - 018・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,12 +32,13 @@
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS.md・停止・gdoc-publish.mjs が Google API 認証不足で両方とも 403 失敗。018 PC に SA 鍵が無く、memoryserve proxy も GWS 認証が通らない。・期限なし・次:memoryserve の GWS DWD 認証を確認/修復。または 018 にサービスアカウント鍵を設置する（workspace-sa.env または sheets-sa.json）。
-- 018・gva-masuda-payment-1203・進行中・最終更新 12/04 15:29、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
+- 018・gva-masuda-payment-1203・停止・最終更新 12/04 15:29、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
 - 018・STATUS（handoff-audit 48c52ee0 の恒久修正）・進行中（CI 待ち）・PR #3055 を作成し auto-merge(SQUASH) を有効化済み。GitHub Actions の `test` / `test-posix` が完了すれば自動で main に着地する。CI は実測で 4〜14 分かかる。・期限なし・次:`gh pr view 3055 --repo kimkon1011/orgiast-claude-rules --json state,mergedAt` で `state=MERGED` と `mergedAt` を読み戻す。CI が FAILURE で止まったら `gh pr checks 3055 --repo kimkon1011/orgiast-
 - 018・handoff-audit-cleanup-1128・停止・最終更新 11/28 19:13、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・handoff-audit-fp・停止・最終更新 11/27 05:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・handoff-route-codexdo・停止・最終更新 11/30 13:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・STATUS・停止・作業用018 からは社内DMが1通も送れない。tools/discord-dm.mjs --internal-opt-in が送信直前の整合性チェックで毎回 SEND_CONSISTENCY_BLOCKED になる（followupLedger・calendarEvents が取得不能）。原因は tools/lib/sheets-dwd.mjs の crea・期限2026-12-04 中（最長待ちの Mie Nagasawa さんが137時間＝約5.7日待ち）・次:D:\wt-sendconsistency で動かしている Codex の第2弾（impersonate を config/followup-ledger.json の owner に合わせる修正）の結果を確認し、テスト pass とライブ取得成功を読み戻す。通ったら PR を出して着地させ、同じ手順で社内未返信15件の返事を送る。通らなければ、見回りを G
 - 018・irai-sheet-0127・停止・最終更新 12/03 02:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・iwata-hoken-list-1202・停止・最終更新 12/02 18:44、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・iwata-list-1126・金さん待ち・最終更新 11/25 21:10、STATUS.mdなし、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ

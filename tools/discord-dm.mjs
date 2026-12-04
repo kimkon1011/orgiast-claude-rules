@@ -108,7 +108,7 @@ export async function sendDiscordDm(target, body, options = {}) {
     const checked = await (options.consistencyCheck ?? assertSendConsistency)(checkInput,{home,fetchImpl,...options.consistencyDeps});
     if(options.checkOnly)return {channelId,checkOnly:true,consistencyOk:true,findings:checked.findings};
     let approvalReservation = null;
-    if (context.approvalRecord) {
+    if (context?.approvalRecord) {
       const approvalTarget = findApprovalRecord({ channel: 'discord', target: channelId, body }, { home }).ok ? channelId : recipient.id;
       approvalReservation = reserveApprovalRecord({ channel: 'discord', target: approvalTarget, body }, { home });
     }

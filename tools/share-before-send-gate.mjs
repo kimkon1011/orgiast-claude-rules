@@ -24,6 +24,8 @@ const EXTERNAL_MIMES = new Set(['application/pdf', 'application/vnd.google-apps.
 const loginUrl = url => /(?:^|\.)accounts\.google\.com$/i.test(url.hostname) || /\/ServiceLogin(?:[/?]|$)/i.test(url.pathname);
 const googleDownloadUrl = url => url.protocol === 'https:' && !url.username && !url.password && !url.port &&
   /(?:^|\.)(?:google\.com|googleusercontent\.com)$/.test(url.hostname);
+const formResponseUrl = url => url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+  url.hostname.toLowerCase() === 'docs.google.com' && /^(?:\/a\/[^/]+)?\/forms\/d\/(?:e\/)?[^/]+\/viewform\/?$/i.test(url.pathname);
 
 /** Strict external delivery check. No ledger, individual shares or anonymous fallback prove permissions. */
 export async function checkExternalLinks(text, dependencies = {}) {
@@ -67,29 +69,33 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
       // A native file can still have a URL requesting an Office download.
       if (/(?:\.|\/export\/)(?:pptx?|xlsx?|docx?)(?:$|[/?#])/i.test(current.pathname) ||
           [...current.searchParams].some(([key, value]) => /^(?:format|exportFormat|mimeType)$/i.test(key) && /^(?:pptx?|xlsx?|docx?)$|officedocument|msword|ms-excel|ms-powerpoint/i.test(value))) throw Error('Office形式の書き出しURLは送れません');
-      const owner = meta.owners?.map(x => x.emailAddress).find(email => /@orgiast\.jp$/i.test(email));
-      const ownerToken = owner && owner !== 'seisaku-team@orgiast.jp' ? await getToken({ impersonate: owner, signal, fetchImpl }) : token;
-      const permissions = [];
-      let pageToken;
-      do {
-        const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, ownerToken);
-        permissions.push(...(result.permissions ?? [])); pageToken = result.nextPageToken;
-      } while (pageToken);
-      const active = permissions.filter(p => !p.deleted && !p.view &&
-        (!p.expirationTime || Date.parse(p.expirationTime) > Date.now()));
+      const isForm = meta.mimeType === 'application/vnd.google-apps.form';
       // Form ACLs do not prove that the recipient-facing form is published.
-      if (meta.mimeType !== 'application/vnd.google-apps.form' && recipients.length &&
-          recipients.every(email => active.some(p => p.type === 'user' &&
-            p.emailAddress?.toLowerCase() === email && VIEW_ROLES.has(p.role)))) {
-        check.ok = true;
-        checks.push(check);
-        continue;
+      // Only the response URL can use an anonymous live fetch instead of ACLs.
+      if (isForm && !formResponseUrl(current)) throw Error('Googleフォームは応答用 viewform URL が必要です');
+      if (!isForm) {
+        const owner = meta.owners?.map(x => x.emailAddress).find(email => /@orgiast\.jp$/i.test(email));
+        const ownerToken = owner && owner !== 'seisaku-team@orgiast.jp' ? await getToken({ impersonate: owner, signal, fetchImpl }) : token;
+        const permissions = [];
+        let pageToken;
+        do {
+          const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, ownerToken);
+          permissions.push(...(result.permissions ?? [])); pageToken = result.nextPageToken;
+        } while (pageToken);
+        const active = permissions.filter(p => !p.deleted && !p.view &&
+          (!p.expirationTime || Date.parse(p.expirationTime) > Date.now()));
+        if (recipients.length && recipients.every(email => active.some(p => p.type === 'user' &&
+          p.emailAddress?.toLowerCase() === email && VIEW_ROLES.has(p.role)))) {
+          check.ok = true;
+          checks.push(check);
+          continue;
+        }
+        const publicPermissions = active.filter(p => p.type === 'anyone');
+        if (publicPermissions.length !== 1 || publicPermissions[0].role !== 'reader' || publicPermissions[0].allowFileDiscovery !== false) throw Error('anyoneWithLink reader（検索非公開）が必要です');
       }
-      const publicPermissions = active.filter(p => p.type === 'anyone');
-      if (publicPermissions.length !== 1 || publicPermissions[0].role !== 'reader' || publicPermissions[0].allowFileDiscovery !== false) throw Error('anyoneWithLink reader（検索非公開）が必要です');
       for (let hop = 0; ; hop++) {
         if (loginUrl(current)) throw Error('ログイン画面への転送を検出しました');
-        if (!googleDownloadUrl(current)) throw Error('Google以外または不正な転送先です');
+        if (isForm ? current.hostname.toLowerCase() !== 'docs.google.com' : !googleDownloadUrl(current)) throw Error('Google以外または不正な転送先です');
         // Do not forward API headers or cookies, even across redirects.
         const response = await fetchImpl(current.href, { redirect: 'manual', credentials: 'omit', signal });
         const location = response.headers.get('location');
@@ -115,7 +121,7 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
       // Token/network error bodies can contain private information. Return only actionable categories.
       check.ok = false;
       check.reason = controller.signal.aborted || ['AbortError', 'TimeoutError'].includes(error?.name) ? '確認がタイムアウトしました' :
-        /^(?:Drive API HTTP \d{3}|Google形式|Office形式|rtpof=true|Drive\/Docs URL|anyoneWithLink|ログイン画面|Google以外|転送回数|未ログイン取得|HTTP 200)/.test(error?.message ?? '') ? error.message : 'Drive認証・権限照会または未ログイン取得に失敗しました';
+        /^(?:Drive API HTTP \d{3}|Google形式|Googleフォーム|Office形式|rtpof=true|Drive\/Docs URL|anyoneWithLink|ログイン画面|Google以外|転送回数|未ログイン取得|HTTP 200)/.test(error?.message ?? '') ? error.message : 'Drive認証・権限照会または未ログイン取得に失敗しました';
     } finally { clearTimeout(timer); }
     checks.push(check);
   }

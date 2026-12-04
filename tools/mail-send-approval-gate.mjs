@@ -7,6 +7,7 @@ import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, op
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { isEntry } from './is-entry.mjs';
 import { validApprovalMarker } from './lib/send-approval.mjs';
+import { findSignedApproval, consumeSignedApproval } from './lib/signed-approval.mjs';
 import { hasActiveHandoffApproval } from './lib/kim-ai-handoff-approval.mjs';
 import { readContextMarker, MAX_MARKER_AGE_MS } from './lib/send-context.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
@@ -91,6 +92,9 @@ export function judge(input, { targets, env = process.env, home = env.ORGIAST_HO
         const marker = readContextMarker(normalize(target.body), home);
         if (!marker || Date.now() - Date.parse(marker.checkedAt) > MAX_MARKER_AGE_MS) return block(CONTEXT_REASON);
       }
+    // 金さんのスマホで署名された承認（WebAuthn）。宛先・本文SHA256・期限・未使用を満たすときだけ承認。
+    const signed = targets.map(target => findSignedApproval(target, { ...(home ? { home } : {}) }));
+    if (signed.every(result => result.ok)) return { decision: 'pass', signedNonces: signed.map(result => result.payload.nonce) };
     const unattended = env.CLAUDE_HEADLESS === '1' || /^(?:auto-progress|auto-session)(?::|$)/.test(String(env.ORGIAST_HEADLESS_JOB || ''));
     const markerResults = targets.map(target => validApprovalMarker(normalize(target.body), { ...(home ? { home } : {}) }));
     if (markerResults.every(result => result.ok)) return { decision: 'pass' };
@@ -149,6 +153,7 @@ export async function judgeLive(input, { loadDraft, requireContext = true, consi
     for(const t of targets) {
       await consistencyCheck({channel:t.channel || 'gmail',to:t.to,cc:t.cc,subject:t.subject,text:t.body,draftId:t.draftId,account:t.user,threadId:t.threadId,ackConsistency:t.ackConsistency}, {...consistencyDeps, ...(appendLedger ? {appendLedger} : {})});
     }
+    for (const nonce of approval.signedNonces ?? []) consumeSignedApproval(nonce, { ...(process.env.ORGIAST_HOME ? { home: process.env.ORGIAST_HOME } : {}) });
     return approval;
   } catch (error) { return block(error.message); }
 }

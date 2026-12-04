@@ -1,4 +1,4 @@
-# session-status  PC=019  host=019  updated 2026-12-04 16:10 JST
+# session-status  PC=019  host=019  updated 2026-12-04 17:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
 - 案件数: 123
@@ -18,7 +18,7 @@
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
 - 019・cc-pace-1127・停止・最終更新 12/03 11:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・chat-drafts・停止・最終更新 12/04 15:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・chat-drafts・停止・最終更新 12/04 17:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS — 条件つき次の手の台帳登録（019・グロボ毎時・2026-12-03）・完了・引き継ぎ残TODO1（crf・migalo の2件）は別セッションが 12/03 11:09／16:13 に登録済みだったことを台帳の生データで確認。代わりに `wait-check --recent-hours 6`（close-session が exit 3 を出す判定そのもの）が検出した未登録5件を登録し、警告を 5件→0件 にした。・期限なし・次:なし（ゲートは通過済み）。登録した5行は各案件の担当セッションが条件成立後に次の手を実行する。
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

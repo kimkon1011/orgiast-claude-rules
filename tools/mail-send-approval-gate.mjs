@@ -13,6 +13,7 @@ import { readContextMarker, MAX_MARKER_AGE_MS } from './lib/send-context.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { stripHumanOnly } from './lib/handback-guard.mjs';
 import { assertSendConsistency, gmailRow } from './send-consistency-check.mjs';
+import { isInternalBeeperChat } from './lib/internal-senders.mjs';
 export const HOOK_MATCHER = 'mcp__claude_ai_Gmail(?:_\\d+)?__(send_message|reply|forward)|Bash|PowerShell';
 export const BLOCK_REASON = '本文の全文をチャットに表示し、kim の『送ってよい』を得てから送信してください（組織指示11）。多数宛は mail-bulk-approve を使う';
 export const APPROVAL_MISSING_REASON = 'kim の最新の発言が送信承認として読めません（例: 送って／おくって／OK）。本文の全文を表示したうえで送信承認を得てください。';
@@ -40,7 +41,7 @@ function workflowInput(args, name) {
     if (value?.startsWith(`${name}=`)) return value.slice(name.length + 1);
   }
 }
-export function sendTargets(input) {
+export function sendTargets(input, { home = process.env.ORGIAST_HOME } = {}) {
   if (/^mcp__claude_ai_Gmail(?:_\d+)?__(send_message|reply|forward)$/.test(input?.tool_name)) {
     const a = input.tool_input ?? {};
     return [{ channel:'gmail', to:a.to, cc:a.cc, subject:a.subject, body: a.body ?? a.content ?? a.message ?? a.html_body ?? a.text ?? a.message_body }];
@@ -72,7 +73,8 @@ export function sendTargets(input) {
     else if (executedScript(args, /^beeper-send\.mjs$/i)) {
       if (args.includes('--dry-run')) continue;
       const file = option(args, '--body-file');
-      targets.push({ to:option(args,'--chat'),draftId:option(args,'--queue-id'), body: file ? fs.readFileSync(path.resolve(input.cwd ?? process.cwd(), file), 'utf8') : option(args, '--body') ?? '', channel: 'beeper' });
+      const to = option(args, '--chat');
+      targets.push({ to,draftId:option(args,'--queue-id'), body: file ? fs.readFileSync(path.resolve(input.cwd ?? process.cwd(), file), 'utf8') : option(args, '--body') ?? '', channel: 'beeper', ...(args.includes('--internal-opt-in') && isInternalBeeperChat(to, { home }) ? { internalOptIn: true } : {}) });
     }
     // Repository inventory: gmail-draft --send is the sending CLI. Never exempt a
     // whole compound command just because a notification tool also appears in it.
@@ -85,13 +87,14 @@ export function sendTargets(input) {
 }
 export function judge(input, { targets, env = process.env, home = env.ORGIAST_HOME, requireContext = false } = {}) {
   try {
-    targets ??= sendTargets(input);
+    targets ??= sendTargets(input, { home });
     if (!targets.length) return { decision: 'pass' };
     if (targets.some(target => findSecretaryBookingUrls(target.body).length)) return block(SECRETARY_BOOKING_URL_REASON);
     if (requireContext) for (const target of targets) {
         const marker = readContextMarker(normalize(target.body), home);
         if (!marker || Date.now() - Date.parse(marker.checkedAt) > MAX_MARKER_AGE_MS) return block(CONTEXT_REASON);
       }
+    if (targets.every(target => target.internalOptIn === true)) return { decision: 'pass', internalOptIn: true };
     // 金さんのスマホで署名された承認（WebAuthn）。宛先・本文SHA256・期限・未使用を満たすときだけ承認。
     const signed = targets.map(target => findSignedApproval(target, { ...(home ? { home } : {}) }));
     if (signed.every(result => result.ok)) return { decision: 'pass', signedNonces: signed.map(result => result.payload.nonce) };
@@ -129,9 +132,9 @@ export function draftBody(payload) {
   walk(payload);
   return (plain.length ? plain : html).join('\n');
 }
-export async function judgeLive(input, { loadDraft, requireContext = true, consistencyCheck = assertSendConsistency, consistencyDeps = {}, appendLedger } = {}) {
+export async function judgeLive(input, { loadDraft, requireContext = true, consistencyCheck = assertSendConsistency, consistencyDeps = {}, appendLedger, env = process.env, home = env.ORGIAST_HOME } = {}) {
   try {
-    const targets = sendTargets(input);
+    const targets = sendTargets(input, { home });
     for (const t of targets) if (t.draftId && (!t.channel || t.channel==='gmail')) {
       if (!loadDraft) {
         const { getDriveToken, driveApi } = await import('./lib/drive-auth.mjs');
@@ -148,7 +151,7 @@ export async function judgeLive(input, { loadDraft, requireContext = true, consi
     }
     // Missing approval/context already forbids the send. Return that decision
     // before collecting remote history so the hook cannot time out into silence.
-    const approval = judge(input, { targets, requireContext });
+    const approval = judge(input, { targets, requireContext, env, home });
     if (approval.decision !== 'pass') return approval;
     for(const t of targets) {
       await consistencyCheck({channel:t.channel || 'gmail',to:t.to,cc:t.cc,subject:t.subject,text:t.body,draftId:t.draftId,account:t.user,threadId:t.threadId,ackConsistency:t.ackConsistency}, {...consistencyDeps, ...(appendLedger ? {appendLedger} : {})});

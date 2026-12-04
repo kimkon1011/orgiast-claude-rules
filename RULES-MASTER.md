@@ -77308,6 +77308,13 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 4. 公開鍵ファイルを AI の実行ユーザーが書き換えられる間は、署名経路を自動で閉じる（AI が自分の鍵に差し替えて承認を偽造するのを防ぐ）。金さんが管理者権限で tools/lock-approval-signer.ps1 を1回実行すると開く。
 5. 署名のカードは tools/approval-signer-server.mjs で作る（本文全文・宛先をスマホに見せ、画面の内容と署名対象が一致しなければスマホ側が署名しない）。カードを出した AI は、署名が届くまで「承認済み」と書かない。
 6. 実装: PR #3307（tools/lib/signed-approval.mjs ほか）。既存の承認の読み元（send-approvals ほか）の扱いはこの仕組みでは変えていない。
+7. 切替（金さん 2026-12-05 2:29 承認・t1745s12253）: 公開鍵が登録済み（keys が1件以上）、かつ lock-approval-signer.ps1 による管理者ロック済み（pubFileIsLocked が真）の両方を満たしたときだけ、AIが書ける承認ファイル2つ（~/.claude/send-approvals/<hash>.json と ~/.claude/kim-ai-handoff-approvals.json）を送信承認として数えない（判定は signedApprovalActive、tools/lib/signed-approval.mjs。mail-send-approval-gate.mjs が読む）。満たすまでは従来どおり読む。条件達成の瞬間に自動で切り替わり、手作業は要らない。署名承認は引き続き通り、承認のない送信は止まる。
+8. 登録URL・公開設定: 署名ページは `tailscale serve` で /approval-signer を 127.0.0.1:8787 に出す（Tailscale 内限定。`tailscale funnel`＝インターネット公開は使わない・funnel が off であることを設定後に読み取る）。既存の serve 設定（/secretary など）は設定前に status を保存し、追加後に残っていることを読み戻す。
+
+## 同一人物の氏名の別名は食い違いとしない（金さん 2026-12-05 2:29 承認・t1745s12253・全AI共通）
+1. 「金功勇」「野村功勇」「Kongyong Kim」は同一人物の別名。契約書の正式名義は野村功勇、通称は金功勇。送信前チェック（tools/send-context-check.mjs の LLM 判定）は、別名どうしの違いを氏名の食い違いとして止めない。別名表は tools/lib/person-aliases.mjs の1か所だけ（追加も削除もここ）。
+2. 実装: 履歴・送信予定・メール原本を LLM に渡す前に別名を代表名へ置き換え、プロンプトに別名の注記を足す（送る本文そのものは変えない）。チェックは緩めない。他人の氏名への置き換え（別人との取り違え）は従来どおり必ず止まる（tools/person-aliases.test.mjs）。
+3. 再発事例: 2026-12-05 1:36 プラネタリウム佐藤さん宛 DM（Beeper 531）が「署名は野村功勇名義」を「氏名の食い違い（金功勇氏の氏名を誤記載）」として send-context-check の LLM 判定で停止。同日 1:41 の平安名さん案内の停止は別原因（送信フックが金さんの最新発言を承認として読めなかった）で、氏名ではない。後者は署名承認の実運用化（7.）で解消する。
 
 ## お客様宛ての送信前に括弧の差し込み・未記入を確かめる（金さん2026-12-04・全AI共通）
 

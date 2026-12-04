@@ -47,6 +47,18 @@ export function readSignerPub(home) {
   } catch { return null; }
 }
 
+// 署名承認が実運用に乗った状態か。公開鍵が登録済み、かつ管理者ロック済み（AIが差し替えられない）の両方が真のときだけ true。
+// true のあいだは、AIが書ける承認ファイル（~/.claude/send-approvals/<hash>.json と kim-ai-handoff-approvals.json）を承認として数えない。
+// 未達のあいだは従来どおり読む（切替は条件達成の瞬間に自動で起きる）。
+export function signedApprovalActive(home, { isLocked = pubFileIsLocked } = {}) {
+  try {
+    const f = signerPubFile(home);
+    if (!isLocked(f)) return false;
+    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    return Array.isArray(j.keys) && j.keys.length > 0 && typeof j.rpId === 'string' && j.rpId !== '';
+  } catch { return false; }
+}
+
 function readUsed(home) { try { return JSON.parse(fs.readFileSync(usedFile(home), 'utf8')); } catch { return {}; } }
 
 // 署名の検証だけを行う（宛先・本文の照合は verifyForTarget）。

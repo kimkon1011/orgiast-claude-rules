@@ -10,6 +10,7 @@ import { redactSecrets } from './webhook-health.mjs';
 import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { stripHumanOnly } from './lib/handback-guard.mjs';
+import { commitApprovalReservation, findApprovalRecord, releaseApprovalReservation, reserveApprovalRecord } from './lib/send-approval.mjs';
 
 import { prepareTemaSend } from './lib/unattended-tema.mjs';
 import { checkPreSendReply, normalizeHistory, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
@@ -106,12 +107,21 @@ export async function sendDiscordDm(target, body, options = {}) {
     const checkInput = {channel:'discord',to:channelId,text:message,draftId:options.draftId,draftReadAt:options.draftReadAt || context?.checkedAt,dedupeKey:options.dedupeKey};
     const checked = await (options.consistencyCheck ?? assertSendConsistency)(checkInput,{home,fetchImpl,...options.consistencyDeps});
     if(options.checkOnly)return {channelId,checkOnly:true,consistencyOk:true,findings:checked.findings};
+    let approvalReservation = null;
+    if (context.approvalRecord) {
+      const approvalTarget = findApprovalRecord({ channel: 'discord', target: channelId, body }, { home }).ok ? channelId : recipient.id;
+      approvalReservation = reserveApprovalRecord({ channel: 'discord', target: approvalTarget, body }, { home });
+    }
     options.onMessageAttempt?.();
-    const sent = await fetchImpl(`${API}/channels/${channelId}/messages`, {
-      method: 'POST', headers, body: JSON.stringify({ content: message }),
-    });
-    if (!sent.ok) throw Object.assign(new Error(`DM送信が HTTP ${sent.status}`), { deliveryUncertain: sent.status >= 500 });
+    let sent;
+    try {
+      sent = await fetchImpl(`${API}/channels/${channelId}/messages`, {
+        method: 'POST', headers, body: JSON.stringify({ content: message }),
+      });
+      if (!sent.ok) throw Object.assign(new Error(`DM送信が HTTP ${sent.status}`), { deliveryUncertain: sent.status >= 500 });
+    } catch (error) { releaseApprovalReservation(approvalReservation); throw error; }
     const sentMessage = await sent.json();
+    if (approvalReservation) commitApprovalReservation(approvalReservation, { home });
     const cleaned = await (options.cleanup ?? afterSendCleanup)({...checkInput,sentMessageId:sentMessage.id,scheduledSends:checked?.input?.scheduledSends},{home});
     recordOutbound({ channel: 'discord', target: channelId, text: body, messageId: sentMessage.id }, home);
     return { channelId, messageId: sentMessage.id, ...(cleaned?.cardNotice ? { cardNotice: cleaned.cardNotice } : {}) };

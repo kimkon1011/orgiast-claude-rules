@@ -497,7 +497,7 @@
         "timeout": 15
       },
       {
-        "matcher": "mcp__claude_ai_Discord[^|]*__(send_dm|send_message|reply_message)|mcp__claude_ai_Gmail(?:_\\d+)?__(send_message|create_draft|reply|forward|update_draft)|Bash|PowerShell",
+        "matcher": "mcp__claude_ai_Discord[^|]*__(send_dm|send_message|reply_message)|mcp__claude_ai_Gmail(?:_\\d+)?__([^|]*send[^|]*|create_draft|reply|forward|update_draft)|mcp__beeper__send_message|mcp__claude_ai_Slack[^|]*__.*send.*|Bash|PowerShell",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/share-before-send-gate.mjs\"",
         "timeout": 15

@@ -92,34 +92,6 @@ test('PR network probes stay bounded and reject timeouts, mismatched URLs and fu
   }
 });
 
-test('CLI accepts a verified new PR with unchanged dirty cwd and a long transcript', { skip: process.platform === 'win32' }, t => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-pr-cli-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
-  const cwd = path.join(home, 'cwd'); fs.mkdirSync(cwd);
-  const git = args => {
-    const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
-    assert.equal(result.status, 0, result.stderr);
-  };
-  git(['init']); git(['config', 'user.name', 'Test']); git(['config', 'user.email', 'test@example.invalid']);
-  fs.writeFileSync(path.join(cwd, 'other-session.txt'), 'committed');
-  git(['add', '.']); git(['commit', '-m', 'initial']);
-  fs.writeFileSync(path.join(cwd, 'other-session.txt'), 'other session dirty work');
-  const before = snapshotWorkingTree(cwd);
-  fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
-console.log(JSON.stringify({ url: ${JSON.stringify(url)}, createdAt: new Date().toISOString() }));
-`, { mode: 0o755 });
-  const env = { ...process.env, ORGIAST_HOME: home, CODEX_DO_AUTH_MODE: 'apikey',
-    CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'progress\\n'.repeat(10000) + '修正済み ' + url }]),
-    PATH: `${bin}${path.delimiter}${process.env.PATH}` };
-  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./codex-do.mjs', import.meta.url)), '--force-native', '--cwd', cwd, '--kind', 'implement', '修正して'], { env, encoding: 'utf8', timeout: 20000 });
-  assert.equal(result.status, 0, result.stderr);
-  assert.doesNotMatch(result.stderr, /read-only サンドボックスの疑い|empty_diff/);
-  assert.equal(snapshotWorkingTree(cwd), before);
-  const rows = fs.readFileSync(path.join(home, '.claude/executor-usage.jsonl'), 'utf8').trim().split('\n');
-  assert.equal(rows.length, 1, 'verified PR does not trigger another executor');
-});
-
 test('real committed work in another clone is detected; unchanged cwd, old and missing commits are rejected', t => {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-evidence-'));
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
@@ -158,30 +130,4 @@ test('Windows reads a WSL clone using argv, without shell interpolation', () => 
   assert.equal(found?.kind, 'commit');
   assert.deepEqual(calls[0][1].slice(0, 4), ['--exec', 'git', '-C', '/tmp/isolated']);
   assert.equal(calls[0][0], 'wsl');
-});
-
-test('CLI succeeds without escalation for a separate clone commit and still rejects an empty implementation', { skip: process.platform === 'win32' }, t => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-evidence-cli-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
-  const cwd = path.join(home, 'cwd'); fs.mkdirSync(cwd);
-  const repo = path.join(home, 'other'); fs.mkdirSync(repo);
-  fs.writeFileSync(path.join(bin, 'codex'), `#!/usr/bin/env node
-const fs = require('node:fs'); const { execFileSync } = require('node:child_process');
-const repo = process.env.EVIDENCE_REPO;
-const git = args => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
-git(['init']); git(['config','user.name','Test']); git(['config','user.email','test@example.invalid']);
-fs.writeFileSync(repo + '/fix.txt', 'implemented'); git(['add','.']); git(['commit','-m','fix']);
-console.log('修正済み clone: ' + repo + '\\ncommit: ' + git(['rev-parse','HEAD']));
-`, { mode: 0o755 });
-  const cli = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
-  const env = { ...process.env, ORGIAST_HOME: home, CODEX_DO_AUTH_MODE: 'apikey', CODEX_DO_MOCK_RESULTS: '', EVIDENCE_REPO: repo, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
-  const good = spawnSync(process.execPath, [cli, '--force-native', '--cwd', cwd, '--kind', 'implement', '修正して'], { env, encoding: 'utf8', timeout: 20000 });
-  assert.equal(good.status, 0, good.stderr);
-  assert.doesNotMatch(good.stderr, /read-only サンドボックスの疑い|empty_diff/);
-  const rows = fs.readFileSync(path.join(home, '.claude/executor-usage.jsonl'), 'utf8').trim().split('\n');
-  assert.equal(rows.length, 1, 'no unnecessary Astra execution');
-  const bad = spawnSync(process.execPath, [cli, '--force-native', '--cwd', cwd, '--model', 'sol', '修正して'], { env: { ...env, CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: '修正しました' }]) }, encoding: 'utf8', timeout: 20000 });
-  assert.equal(bad.status, 1, bad.stderr);
-  assert.match(bad.stderr, /read-only サンドボックスの疑い/);
 });

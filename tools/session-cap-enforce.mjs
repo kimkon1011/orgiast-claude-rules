@@ -125,7 +125,12 @@ export async function main({ home = os.homedir(), vscodeUserDir = vscodeDir(home
     dirs = projectDirs(base, scopeRoots(vscodeUserDir, home));
     ({ pids, cmdlines } = await processes());
     bySession = sessionProcesses(base, pids, log, skippedSessionFiles);
-  } catch (e) { log(`scan fail ${e.message}`); return 1; }
+  } catch (e) {
+    // This task is also installed on PCs where VS Code exists without the
+    // Claude Code extension. There are no extension sessions to cap there.
+    if (e.message === 'extension state missing') { log('skip: Claude Code extension state missing'); return 0; }
+    log(`scan fail ${e.message}`); return 1;
+  }
   const rows = [];
   for (const dir of dirs) for (const entry of entries(dir)) {
     if (!entry.isFile() || !entry.name.endsWith('.jsonl') || hidden.has(entry.name.slice(0, -6))) continue;

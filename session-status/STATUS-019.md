@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-05 09:10 JST
+# session-status  PC=019  host=019  updated 2026-12-05 10:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 124
+- 案件数: 123
 
 - 019・apps-script-browser-inv-1203・停止・最終更新 12/03 22:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・apps-script-fail-1203・停止・最終更新 12/03 14:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -18,7 +18,7 @@
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
 - 019・cc-pace-1127・停止・最終更新 12/03 11:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・chat-drafts・停止・最終更新 12/05 09:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・chat-drafts・停止・最終更新 12/05 10:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS — 条件つき次の手の台帳登録（019・グロボ毎時・2026-12-03）・完了・引き継ぎ残TODO1（crf・migalo の2件）は別セッションが 12/03 11:09／16:13 に登録済みだったことを台帳の生データで確認。代わりに `wait-check --recent-hours 6`（close-session が exit 3 を出す判定そのもの）が検出した未登録5件を登録し、警告を 5件→0件 にした。・期限なし・次:なし（ゲートは通過済み）。登録した5行は各案件の担当セッションが条件成立後に次の手を実行する。
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -26,7 +26,7 @@
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・event-shop-transfer-1204・完了・event-shop.jpをseisaku-team-5867s-projects(Hobby・停止中)からkimkon-s-projects(Pro)へVercelプロジェクト移管し、3URLとも200復旧を実測確認した・期限なし・次:000が依頼追跡台帳(ledger, 1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U)のevent-shop-402-1203行(315/317/324/325)を完了に更新する
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/03 15:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/05 10:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -51,7 +51,6 @@
 - 019・lahaina-fb-find-1204・完了・最終更新 12/04 00:54、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 019・lahaina-stage-1203d・停止・最終更新 12/03 14:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・lane-repair・停止・最終更新 11/26 02:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・STATUS・完了・MEMORY.md を 175行 → 139行へ圧縮し、完了条件3点（140行未満・トピックファイル削除0件・参照先の実在 MISSING 0件）を実測で確認した・期限なし・次:next-actions.md の推奨1位「夜間ジョブ異常調査の次施策選定」の裏取り（引き継ぎ: C:\Users\user\pending-instructions\NEXT-SESSION-HANDOFF-20261202b.md）
 - 019・migalo-decline-0000・金さん待ち・2026-12-03 16:5x JST に 019 が実測したところ、三浦様宛のメールは seisaku-team@orgiast.jp の Gmail に messageId=1a237b076b5a49e3 の1通だけあり、labels=["DRAFT"]。SENT は0件で**未送信**。12/03 15:12〜15:13 に台帳 migalo-de・期限2026-12-03 中（媒体資料に「1営業日以内に返信」の記載あり。問い合わせ受付は 2026-12-02）・次:件名「学会協賛ナビ 無料相談へのご回答（ミガロホールディングス株式会社様）」・宛先 hitoshi.miura@migalo.co.jp・cc satou@orgiast.jp・本文は下書き 1a237b076b5a49e3 のまま、で送ってよいかを金さんに確認する（既存 ask: ki-20261202212110-eae6）。金さんが別経路で既にお断り済
 - 019・STATUS — ミガロ二重送信リスクの解消と、台帳登録時の再発防止検査・完了・是正（台帳3行の完了化・CRF重複の一本化）と再発防止（`outboundDuplicateGuard`）の両方が Windows 実測で検証済み。・期限CRF 坂口様への回答の承認が 2026-12-03 18:00（urgent-blocker `ub-20261203063413-500c`）・次:なし（CRF の承認が下りたら返信文作成へ進む分は auto-progress に永続チェック登録済み）
 - 019・one-at-a-time-1204・停止・最終更新 12/04 01:19、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める

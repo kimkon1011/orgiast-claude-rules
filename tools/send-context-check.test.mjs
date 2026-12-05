@@ -511,6 +511,27 @@ test('resolveKimApprovedRecipient は社内メールでないBeeper対応を拒�
   assert.equal(result.allowed, false);
 });
 
+const FUWA_CHAT = '!YwWznACGzuXQ7e5dcBjZ:beeper.local';
+
+test('email無しのBeeper社内登録(ふわ)を matchBeeperInternalChat が許可する', () => {
+  const senders = loadInternalSenders();
+  senders.beeperInternalChats = [{ chatId: FUWA_CHAT, name: 'ふわ(meta muse)', email: '' }];
+  assert.equal(matchBeeperInternalChat(FUWA_CHAT, senders)?.chatId, FUWA_CHAT);
+  assert.equal(matchBeeperInternalChat('ふわ（Meta Muse）', senders)?.chatId, FUWA_CHAT);
+  assert.equal(matchBeeperInternalChat('!unknown:beeper.local', senders), null);
+});
+
+test('resolveKimApprovedRecipient はemail無しのBeeper社内登録を許可する', async () => {
+  const senders = loadInternalSenders();
+  senders.beeperInternalChats = [{ chatId: FUWA_CHAT, name: 'ふわ(meta muse)', email: '' }];
+  const result = await resolveKimApprovedRecipient('beeper', FUWA_CHAT, { internalSenders: senders });
+  assert.equal(result.allowed, true);
+  assert.equal(result.resolvedId, FUWA_CHAT);
+  assert.equal(result.source, 'beeper-internal-chats');
+  const denied = await resolveKimApprovedRecipient('beeper', '!unknown:beeper.local', { internalSenders: senders });
+  assert.equal(denied.allowed, false);
+});
+
 test('--kim-approved はBeeperの社内チャットIDならLLMがNGでもマーカーを作る', async t => {
   const home = tmp(t), file = path.join(home, 'body.txt');
   fs.writeFileSync(file, '004 FAX復旧報告');

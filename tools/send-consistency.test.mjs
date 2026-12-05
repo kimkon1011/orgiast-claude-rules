@@ -177,6 +177,31 @@ test('収集は全APIを注入し、他PC欠落・取得失敗を閉じる',asyn
  data=await collectSendConsistency(base,{...deps,fleetSnapshot:{...deps.fleetSnapshot,labels:[]},gmailData:async()=>{throw Error('403');}});
  assert.ok(data.unverified.includes('otherPcState'));assert.ok(data.unverified.includes('sentHistory'));
 });
+test('Discord用fetchImplをSheets・Calendarへ渡さず各クライアントの既定fetchを保つ',async t=>{
+ const home=temp(t);let sheetsOptions,calendarOptions;
+ const data=await collectSendConsistency({...base,channel:'discord'}, {
+  home,taskCsv:'',fetchImpl:async()=>{throw Error('Discord REST fetch must not reach GWS clients');},
+  fetchHistory:async()=>({target:'dm',messages:[]}),
+  createSheetsClient:options=>{sheetsOptions=options;return {get:async()=>[]};},
+  listCalendarEvents:async options=>{calendarOptions=options;return [];},
+  directives:[],pcMap:{},
+ });
+ assert.equal(sheetsOptions.fetchImpl,undefined);
+ assert.equal(calendarOptions.fetchImpl,undefined);
+ assert.ok(!data.unverified.includes('followupLedger'));
+ assert.ok(!data.unverified.includes('calendarEvents'));
+});
+test('Sheets専用fetchImplだけをSheetsクライアントへ渡す',async t=>{
+ const home=temp(t),sheetsFetchImpl=async()=>new Response('{}',{status:200});let sheetsOptions;
+ const data=await collectSendConsistency({...base,channel:'discord'}, {
+  home,taskCsv:'',fetchImpl:async()=>{throw Error('Discord REST fetch must not reach GWS clients');},sheetsFetchImpl,
+  fetchHistory:async()=>({target:'dm',messages:[]}),
+  createSheetsClient:options=>{sheetsOptions=options;return {get:async()=>[]};},
+  listCalendarEvents:async()=>[],directives:[],pcMap:{},
+ });
+ assert.equal(sheetsOptions.fetchImpl,sheetsFetchImpl);
+ assert.ok(!data.unverified.includes('followupLedger'));
+});
 test('reply-queueの自分自身（row.id === input.draftId）はscheduledSendsに入れない', async t => {
   const home = temp(t);
   fs.mkdirSync(path.join(home, '.claude', 'reply-queue'), { recursive: true });

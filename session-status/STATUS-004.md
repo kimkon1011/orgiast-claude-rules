@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-05 10:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-05 11:13 JST
 
-- claude auth: {"at":"2026-12-05T01:13:13.437Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-05T02:13:18.337Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 109
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -66,6 +66,7 @@
 - 004・minpaku-okazaki-check-1124・停止・最終更新 11/24 14:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-1124・停止・最終更新 11/24 09:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-plan-2026-12・停止・値下げ案は完成。価格の書き込みは、グロボ無人起動の指示（本番反映禁止）のため未実行。民泊常設方針（2026-11-27）では004が価格変更を実行してよいので、次の民泊担当の回が実行する。・期限2026-12-04 10:00（12/9 の空室に効かせるため、5日前までに反映）・次:C:\Users\kimko\gb-reports\minpaku-profit-95\price-plan-2026-12-02.md を読み、(1) TRIANGLE 12/9〜22 の 9,000円案は GAS 自動下限（getTriangleFloor 9,500/10,500円）より低く次回GAS更新で戻るため、下限側の扱いを決めてから反映 (2)
+- 004・minpaku-profit-1205・停止・最終更新 12/05 11:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-profit-95・金さん待ち・12/17〜23（稼働31.7%）の効く打ち手は「12/11〜24 値下げ上限50%」PR（kim-inbox ki-20261127120241-db4c）で承認待ち。12/03 の読み取り調査で、TRIANGLE は空室日に段階下限が掛からない設計（12/17〜21 の 8,000〜8,500円はそのため）と分かった。一方 db4c を入れても TRIA・期限2026-12-10 10:00・次:db4c が「可」なら本番反映し 12/17〜23 を読み戻す（メルシ分）。TRIANGLE 12/22・23 も下げるなら、PaceAdjuster.gs:391 の下限を空室日は外す修正を origin/main から PR にする（本番反映は承認後）。clasp pull で本番GASとローカル main の一致も確かめる。
 - 004・minpaku-status-0106・進行中・REPORT.md の本体（定期の仕組み・稼働率11月/12月/1月・11月収支の2系列・改善と効果・判断事項）は完成。Beeper 全チャット・freee 11月・全メールが未確認（委任が gemini 読み取り経路に回り未実行、Claude 直接実行は委譲ゲートで不可）。延泊案内タスクは手動起動でも ETIMEDOUT で再失敗し、予約96626771 ・期限2026-12-03 12:00（REPORT 仕上げ）／2026-12-20（96626771 送信）・次:(1) codex-do を --kind implement で Beeper 検索と freee 取得を実行させる（指示書 codex-beeper-freee.md に完了条件を足す）(2) gap-offer-send.mjs の spawnSync タイムアウトを Codex で直し、96626771 を送って GET /bookings/mess
 - 004・minpaku-status-0328・セッション上限で未完了・claude -p は 03:28:47 に起動したが、03:29:12 にセッション上限（5:00 JST リセット）。REPORTなし。000も 5:10 まで5時間上限。・期限2026-12-03 朝・次:5:00以降に004で同じ指示を再起動する。0150は止めない。
@@ -100,7 +101,6 @@
 - 004・t1610u-kokusai-list-004b-1203・停止・最終更新 12/03 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1647u-tetsuko-site-down-1204・停止・最終更新 12/04 01:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・tangomuto-mitsumori-1202・完了・佐藤優奈さんへの社内連絡1件を送り、読み戻しで確認した（2026-12-02 10:23 JST・id 54855）・期限2026-12-02 中（山田様へ正式見積を送る期限）・次:なし（佐藤さんが見積を送ったら同じDMに一言来る予定）
 - 004・tao-soryo-1202・金さん待ち・調査・確認文・再発防止（PR #3093 マージ済み）は完了。TAO様へ送るか、倉庫へまとめ梱包の指示をするかは金さんの判断・期限2026-12-03 17:00（12/4 出荷の準備）・次:TAO様メールを送るか（推奨：送らず当社負担）と、倉庫へ2個口まとめ梱包を伝えるか（推奨：はい）を金さんが答える
 - 004・targetmedia-ohashi-1202・停止・最終更新 12/02 01:57、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tasks・停止・最終更新 11/24 09:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -1768,6 +1768,12 @@
       "reason": "fleet-mail v2 の提示・通知・初回移行を全PCへ配布"
     },
     {
+      "path": "tools/lib/wsl-list.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "wsl -l -q のレジストリ読み取り置換（fleet-task-runner ほか実行時 import 依存）を全PCへ配布"
+    },
+    {
       "path": "tools/lib/unattended-session.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

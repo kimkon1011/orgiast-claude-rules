@@ -24,6 +24,7 @@ const FOLLOWUP_SIGNAL = /この(?:ぶん|分|件)|これ(?:です|になりま�
 const INVOICE_SIGNAL = /請求書|ご請求|請求|invoice|bill(?:ing)?/iu;
 const BANK_SIGNAL = /振込|振り込み|銀行|口座|金融機関|bank|account|transfer/iu;
 const AMOUNT_SIGNAL = /(?:¥|￥)\s?[\d,]+|[\d,]+\s?円|\bJPY\s?[\d,]+/iu;
+const INVOICE_WORDS = /請求書|ご請求|請求|invoice|見積書|納品書|領収書/iu;
 const MIME_BY_EXTENSION = {
   '.pdf': 'application/pdf',
   '.jpg': 'image/jpeg',
@@ -51,6 +52,50 @@ const safeName = (value, fallback) => {
 const isoDate = value => new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
 const getRows = value => Array.isArray(value) ? value : value?.items || [];
 const escapeQuery = value => String(value).replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+
+export function extractInvoiceLinks(text) {
+  if (!text || typeof text !== 'string') return [];
+  const rawUrls = text.match(/https?:\/\/[^\s\u3000\n\r]+/g) || [];
+  const results = [];
+  const seen = new Set();
+
+  for (const rawUrl of rawUrls) {
+    const cleanUrl = rawUrl.replace(/[。、,.)\]}）」』＞>"'`・；：:;]+$/u, '');
+    let parsed;
+    try {
+      parsed = new URL(cleanUrl);
+    } catch {
+      continue;
+    }
+    const host = parsed.hostname.toLowerCase();
+    const fullPathAndQuery = parsed.pathname + parsed.search + parsed.hash;
+
+    let isMatch = false;
+    if (host === 'misoca.jp' || host.endsWith('.misoca.jp')) {
+      isMatch = true;
+    } else if (host === 'invoice.freee.co.jp') {
+      isMatch = true;
+    } else if (host === 'freee.co.jp' || host.endsWith('.freee.co.jp')) {
+      if (/invoice|請求/i.test(fullPathAndQuery) || /invoice|請求/i.test(text)) {
+        isMatch = true;
+      }
+    } else if (host === 'board.jp' || host.endsWith('.board.jp')) {
+      isMatch = true;
+    } else if (host === 'drive.google.com' || host === 'docs.google.com') {
+      isMatch = true;
+    } else {
+      if (INVOICE_WORDS.test(cleanUrl) || INVOICE_WORDS.test(text)) {
+        isMatch = true;
+      }
+    }
+
+    if (isMatch && !seen.has(cleanUrl)) {
+      seen.add(cleanUrl);
+      results.push(cleanUrl);
+    }
+  }
+  return results;
+}
 
 export function isLikelyMissingAttachment(message, previousMessages = []) {
   const text = String(message?.text || '').trim();
@@ -240,12 +285,56 @@ export async function recordInvoiceCandidate({ key, chat, message, sender, times
   return true;
 }
 
+function linkLedgerRow({ id, chat, message, sender, timestamp, url, isQuote }) {
+  const row = Array(26).fill('');
+  row[0] = id;
+  row[1] = '経理（要確認）';
+  row[2] = 'beeper';
+  row[3] = chat.id;
+  row[4] = 'external';
+  row[5] = `Beeperメッセージ本文中の請求書リンクを受信。内容の確認と支払要否の確認が必要。自動で支払・完了処理はしない。`;
+  row[6] = new Date(timestamp).toISOString();
+  row[7] = '経理が請求書リンクを確認し、必要な処理を行う（支払・完了処理は別途）';
+  row[15] = 'copilot';
+  row[16] = '008';
+  row[17] = '依頼中';
+  row[18] = '請求書リンク受信。経理確認待ち。支払・完了処理なし。';
+  row[24] = 'Beeper受信添付';
+
+  const text = String(message?.text || '');
+  const amountMatch = text.match(AMOUNT_SIGNAL);
+  const amountNote = amountMatch ? `; 本文記載: ${amountMatch[0]}` : '';
+  const quoteNote = isQuote ? '; 引用返信の元メッセージ' : '';
+  const dateStr = isoDate(timestamp);
+
+  row[25] = `送信者: ${sender}; リンク: ${url}; message: ${message?.id || ''}; 日付: ${dateStr}${quoteNote}${amountNote}`;
+  return row;
+}
+
+export async function recordInvoiceLink({ chat, message, sender, timestamp, url, isQuote = false, sheets, cache }) {
+  const normalizedUrl = url.trim();
+  const rawHash = sha256(chat.id + normalizedUrl);
+  const linkId = `BEEPER-LNK-${rawHash.slice(0, 20)}`;
+
+  if (cache.has(linkId)) return false;
+  const ids = await sheets.get(SPREADSHEET_ID, `${SHEET}!A2:A`);
+  if (ids.some(row => row?.[0] === linkId)) {
+    cache.add(linkId);
+    return false;
+  }
+  await sheets.append(SPREADSHEET_ID, `${SHEET}!A:Z`, [
+    linkLedgerRow({ id: linkId, chat, message, sender, timestamp, url: normalizedUrl, isQuote }),
+  ]);
+  cache.add(linkId);
+  return true;
+}
+
 function readState(file) {
   try {
     const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { version: 1, files: {}, gaps: {}, ...state };
+    return { version: 1, files: {}, gaps: {}, links: {}, ...state };
   } catch (error) {
-    if (error.code === 'ENOENT') return { version: 1, files: {}, gaps: {} };
+    if (error.code === 'ENOENT') return { version: 1, files: {}, gaps: {}, links: {} };
     throw error;
   }
 }
@@ -319,11 +408,28 @@ export async function runArchive(options = {}, injected = {}) {
     createSheetsClient,
     ...injected,
   };
-  const report = { status: 'ok', scannedChats: 0, scannedMessages: 0, saved: [], gaps: [], invoiceRows: 0, failures: [] };
+  const report = {
+    status: 'ok',
+    scannedChats: 0,
+    scannedMessages: 0,
+    saved: [],
+    gaps: [],
+    invoiceRows: 0,
+    invoiceLinks: 0,
+    linkCandidates: [],
+    unresolvedQuotes: [],
+    failures: [],
+  };
   const invoiceCache = new Set();
   let driveToken;
   let rootFolder;
   let sheets;
+  const seenLinks = new Set();
+  const getSheetsClient = () => {
+    if (!sheets) sheets = deps.createSheetsClient();
+    return sheets;
+  };
+
   let chats = await collectChats({ deps, since, stop });
   if (options.chatId) chats = chats.filter(chat => chat.id === options.chatId);
   for (const chat of chats) {
@@ -345,6 +451,88 @@ export async function runArchive(options = {}, injected = {}) {
       const sender = chat.type === 'single'
         ? chat.title || message.senderName || message.senderID || chat.network
         : message.senderName || message.senderID || chat.title || chat.network;
+
+      const processMessageLinks = async (targetMsg, isQuoteMsg) => {
+        const links = extractInvoiceLinks(targetMsg.text);
+        for (const url of links) {
+          const linkKey = sha256(`${chat.id}\n${url}`);
+          if (state.links && state.links[linkKey]) continue;
+          if (seenLinks.has(linkKey)) continue;
+          seenLinks.add(linkKey);
+
+          if (options.dryRun) {
+            report.linkCandidates.push({
+              chatId: chat.id,
+              sender,
+              url,
+              messageId: targetMsg.id,
+              isQuote: isQuoteMsg,
+            });
+            continue;
+          }
+
+          try {
+            const currentSheets = getSheetsClient();
+            const recorded = await recordInvoiceLink({
+              chat,
+              message: targetMsg,
+              sender,
+              timestamp: targetMsg.__timestamp || targetMsg.timestamp || message.__timestamp,
+              url,
+              isQuote: isQuoteMsg,
+              sheets: currentSheets,
+              cache: invoiceCache,
+            });
+            if (recorded) report.invoiceLinks++;
+            if (!state.links) state.links = {};
+            state.links[linkKey] = {
+              url,
+              timestamp: new Date(targetMsg.__timestamp || targetMsg.timestamp || message.__timestamp).toISOString(),
+            };
+            saveState(stateFile, state);
+          } catch (error) {
+            report.failures.push({
+              chat: chat.id,
+              messageId: String(targetMsg.id || ''),
+              url,
+              code: String(error.code || error.message || 'link_record_failed').slice(0, 100),
+            });
+          }
+        }
+      };
+
+      await processMessageLinks(message, false);
+
+      const quoteId = message.linkedMessageID || message.linkedMessageId || message.quotedMessageId;
+      let quoteMsg = null;
+      if (quoteId) {
+        quoteMsg = messages.find(m => String(m.id || m.sortKey || '') === String(quoteId));
+        if (!quoteMsg) {
+          try {
+            if (typeof deps.getMessage === 'function') {
+              quoteMsg = await deps.getMessage(chat.id, quoteId);
+            } else if (typeof deps.listMessages === 'function') {
+              const page = await deps.listMessages(chat.id, { limit: 100 });
+              quoteMsg = getRows(page).find(m => String(m.id || m.sortKey || '') === String(quoteId));
+            }
+          } catch {
+            // ignore fetch failure
+          }
+        }
+
+        if (quoteMsg) {
+          const quoteTimestamp = timestampMs(quoteMsg.timestamp || quoteMsg.sortKey) || message.__timestamp;
+          quoteMsg.__timestamp = quoteTimestamp;
+          await processMessageLinks(quoteMsg, true);
+        } else {
+          report.unresolvedQuotes.push({
+            chatId: chat.id,
+            messageId: message.id,
+            linkedMessageID: quoteId,
+          });
+        }
+      }
+
       if (attachments.length === 0 && isLikelyMissingAttachment(message, messages.slice(Math.max(0, index - 3), index))) {
         const gapKey = sha256(`${chat.id}\n${message.id || message.sortKey}`);
         if (!state.gaps[gapKey]) {
@@ -363,56 +551,66 @@ export async function runArchive(options = {}, injected = {}) {
           if (!options.dryRun) saveState(stateFile, state);
         }
       }
-      for (let attachmentIndex = 0; attachmentIndex < attachments.length; attachmentIndex++) {
-        const attachment = attachments[attachmentIndex];
-        const key = attachmentKey(chat.id, message.id || message.sortKey, attachment, attachmentIndex);
-        if (state.files[key]) continue;
-        const originalName = safeName(attachment.fileName, 'attachment');
-        const name = monthDayFileName(message.__timestamp, originalName);
-        const folderName = safeName(sender, 'unknown-sender');
-        const mimeType = attachment.mimeType || MIME_BY_EXTENSION[path.extname(originalName).toLowerCase()] || 'application/octet-stream';
-        let content;
-        try {
-          if (options.dryRun) {
-            report.saved.push({ chat: chat.title || chat.id, sender, name, dryRun: true });
-            continue;
+
+      const processMsgAttachments = async (targetMsg) => {
+        const targetAttachments = Array.isArray(targetMsg.attachments) ? targetMsg.attachments : [];
+        for (let attachmentIndex = 0; attachmentIndex < targetAttachments.length; attachmentIndex++) {
+          const attachment = targetAttachments[attachmentIndex];
+          const key = attachmentKey(chat.id, targetMsg.id || targetMsg.sortKey, attachment, attachmentIndex);
+          if (state.files[key]) continue;
+          const originalName = safeName(attachment.fileName, 'attachment');
+          const name = monthDayFileName(targetMsg.__timestamp || message.__timestamp, originalName);
+          const folderName = safeName(sender, 'unknown-sender');
+          const mimeType = attachment.mimeType || MIME_BY_EXTENSION[path.extname(originalName).toLowerCase()] || 'application/octet-stream';
+          let content;
+          try {
+            if (options.dryRun) {
+              report.saved.push({ chat: chat.title || chat.id, sender, name, dryRun: true });
+              continue;
+            }
+            content = await deps.downloadAttachment(attachment);
+            if (!Buffer.isBuffer(content)) content = Buffer.from(content);
+            if (!content.length || content.length > MAX_FILE_BYTES) throw new Error('attachment_size_out_of_range');
+            if (!driveToken) driveToken = await deps.getDriveToken({ impersonate: 'seisaku-team@orgiast.jp' });
+            if (!rootFolder) {
+              rootFolder = await ensureInternalRoot(driveToken, deps.driveApi);
+            }
+            const currentSheets = getSheetsClient();
+            const senderFolder = await findOrCreateChildFolder(driveToken, folderName, rootFolder.id, deps.driveApi);
+            const existing = await findArchivedFile(driveToken, key, deps.driveApi);
+            const file = existing || await uploadAttachment(driveToken, {
+              key,
+              name,
+              parentId: senderFolder.id,
+              mimeType,
+              content,
+            }, deps.driveApi);
+            const fileUrl = `https://drive.google.com/file/d/${file.id}/view`;
+            const invoice = isInvoiceCandidate({ fileName: originalName, messageText: targetMsg.text });
+            if (invoice && await recordInvoiceCandidate({
+              key: sha256(`${chat.network}\n${sender.toLowerCase()}\n${sha256(content)}`),
+              chat,
+              message: targetMsg,
+              sender,
+              timestamp: targetMsg.__timestamp || message.__timestamp,
+              fileName: name,
+              fileUrl,
+              sheets: currentSheets,
+              cache: invoiceCache,
+            })) report.invoiceRows++;
+            state.files[key] = { fileId: file.id, name: file.name || name, fileUrl, timestamp: new Date(targetMsg.__timestamp || message.__timestamp).toISOString() };
+            saveState(stateFile, state);
+            report.saved.push({ chat: chat.title || chat.id, sender, name: file.name || name, fileUrl });
+          } catch (error) {
+            report.failures.push({ chat: chat.id, messageId: String(targetMsg.id || ''), name, code: String(error.code || error.message || 'archive_failed').slice(0, 100) });
           }
-          content = await deps.downloadAttachment(attachment);
-          if (!Buffer.isBuffer(content)) content = Buffer.from(content);
-          if (!content.length || content.length > MAX_FILE_BYTES) throw new Error('attachment_size_out_of_range');
-          if (!driveToken) driveToken = await deps.getDriveToken({ impersonate: 'seisaku-team@orgiast.jp' });
-          if (!rootFolder) {
-            rootFolder = await ensureInternalRoot(driveToken, deps.driveApi);
-            sheets = deps.createSheetsClient();
-          }
-          const senderFolder = await findOrCreateChildFolder(driveToken, folderName, rootFolder.id, deps.driveApi);
-          const existing = await findArchivedFile(driveToken, key, deps.driveApi);
-          const file = existing || await uploadAttachment(driveToken, {
-            key,
-            name,
-            parentId: senderFolder.id,
-            mimeType,
-            content,
-          }, deps.driveApi);
-          const fileUrl = `https://drive.google.com/file/d/${file.id}/view`;
-          const invoice = isInvoiceCandidate({ fileName: originalName, messageText: message.text });
-          if (invoice && await recordInvoiceCandidate({
-            key: sha256(`${chat.network}\n${sender.toLowerCase()}\n${sha256(content)}`),
-            chat,
-            message,
-            sender,
-            timestamp: message.__timestamp,
-            fileName: name,
-            fileUrl,
-            sheets,
-            cache: invoiceCache,
-          })) report.invoiceRows++;
-          state.files[key] = { fileId: file.id, name: file.name || name, fileUrl, timestamp: new Date(message.__timestamp).toISOString() };
-          saveState(stateFile, state);
-          report.saved.push({ chat: chat.title || chat.id, sender, name: file.name || name, fileUrl });
-        } catch (error) {
-          report.failures.push({ chat: chat.id, messageId: String(message.id || ''), name, code: String(error.code || error.message || 'archive_failed').slice(0, 100) });
         }
+      };
+
+      await processMsgAttachments(message);
+
+      if (quoteMsg && Array.isArray(quoteMsg.attachments) && quoteMsg.attachments.length > 0) {
+        await processMsgAttachments(quoteMsg);
       }
     }
   }

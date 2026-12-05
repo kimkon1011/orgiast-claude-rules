@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { getAccounts, listChats, listMessages } from './beeper-api.mjs';
-import { searchGmail } from './gmail-search.mjs';
+import { createGmailReader } from './gmail-search.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -136,51 +136,79 @@ export async function collectBeeper({ api, since, minHours, now, config, include
   return { results, unchecked };
 }
 
-export async function collectGmail({ gmailSearch, users, since, minHours, now, config }) {
-  const all = [], failures = [];
+export async function collectGmail({ gmailThreads, users, since, minHours, now, config, maxThreadPages = 20 }) {
+  const results = [], failures = [];
   for (const user of users) {
     try {
       const days = Math.max(1, Math.ceil((now - since) / 86_400_000));
+      const reader = gmailThreads(user);
+      const query = `in:anywhere -in:sent -in:drafts -in:spam -in:trash -category:promotions -category:social -category:forums -category:updates -from:orgiast.jp -from:google.com newer_than:${days}d`;
+      const threadIds = [];
       let pageToken;
-      for (let page = 0; page < 3; page++) {
-        const found = await gmailSearch({ user, query: `in:anywhere -in:drafts -in:spam -in:trash newer_than:${days}d`, max: 100, pageToken, withBody: true, bodyLimit: 2000 });
-        all.push(...arrayOf(found?.messages ?? found).map(message => ({ ...message, mailbox: user })));
+      for (let page = 0; page < maxThreadPages; page++) {
+        const found = await reader.listThreads({ query, max: 100, pageToken });
+        threadIds.push(...arrayOf(found?.threads ?? found).map(thread => String(thread.id)));
         pageToken = found?.nextPageToken;
         if (!pageToken) break;
       }
+
+      let offset = 0, failed = 0, oldestLatest;
+      async function worker() {
+        while (offset < threadIds.length) {
+          const threadId = threadIds[offset++];
+          try {
+            const thread = await reader.getThread({ threadId, withBody: false });
+            const messages = arrayOf(thread?.messages ?? thread).sort((a, b) => timeOf(a) - timeOf(b));
+            const threadLatest = messages.map(timeOf).filter(at => Number.isFinite(at.getTime())).at(-1);
+            if (threadLatest && (!oldestLatest || threadLatest < oldestLatest)) oldestLatest = threadLatest;
+            const isDraft = entry => (entry.labels || []).includes('DRAFT');
+            const hasDraft = messages.some(isDraft);
+            const message = messages.filter(entry => !isDraft(entry)).at(-1);
+            if (!message) continue;
+            const sender = String(message.from || '不明');
+            if ((message.labels || []).includes('SENT') || /@orgiast\.jp\b/i.test(sender)) continue;
+            if ((now - timeOf(message)) / 3_600_000 < minHours) continue;
+
+            const subject = String(message.subject || '件名なし');
+            const isReply = /^(?:re|返信)\s*:/i.test(subject.trim());
+            const senderNameOnly = sender.replace(/\s*<[^>]+>.*/, '');
+            const bulk = Boolean(message.listUnsubscribe)
+              || containsAny(sender, BULK_SENDERS)
+              || (!isReply && (containsAny(senderNameOnly, BULK_SENDER_NAMES) || containsAny(subject, BULK_SUBJECTS)));
+            if (bulk) continue;
+
+            const fullThread = await reader.getThread({ threadId, withBody: true, bodyLimit: 2000 });
+            const fullMessage = arrayOf(fullThread?.messages ?? fullThread).find(entry => String(entry.id) === String(message.id));
+            const body = String(fullMessage?.body || message.body || message.snippet || '');
+            if (excluded({ subject, sender, body }, config)) continue;
+            const repliedByUs = messages.some(entry => !isDraft(entry) && ((entry.labels || []).includes('SENT') || /@orgiast\.jp\b/i.test(String(entry.from || ''))));
+            const kind = repliedByUs || isReply ? 'customer' : 'unknown';
+            const counterpartEmail = sender.match(/<([^<>\s]+@[^<>\s]+)>/)?.[1] || sender.match(/\b[^\s<>]+@[^\s<>]+\b/)?.[0];
+            const item = finalize({ id: `crw-mail-${shortId(message.threadId || threadId)}`, source: 'gmail', channel: 'メール', conversationId: String(message.threadId || threadId), title: subject, counterpart: senderNameOnly, counterpartEmail, lastAt: timeOf(message), summary: body, chase: containsAny(body, CHASE), kind, hasDraft, mailboxes: [user] }, now, minHours);
+            if (item) results.push(item);
+          } catch { failed++; }
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(5, Math.max(1, threadIds.length)) }, worker));
+      if (pageToken) failures.push(`${user}: スレッド${threadIds.length}件で打ち切り（${oldestLatest ? `${jst(oldestLatest)}より前` : 'それ以前'}は未確認）`);
+      if (failed > 0) failures.push(`${user}: スレッド${failed}件の取得に失敗（未確認）`);
     } catch (error) { failures.push(`${user}: ${error.message}`); }
   }
-  const threads = new Map();
-  for (const message of all) {
-    const key = `${message.mailbox}:${String(message.threadId || message.id)}`;
-    if (!threads.has(key)) threads.set(key, []);
-    threads.get(key).push(message);
+  const deduplicated = new Map();
+  for (const item of results) {
+    const counterpartKey = String(item.counterpartEmail || item.counterpart).trim().toLowerCase();
+    const subjectKey = String(item.title).replace(/^(?:(?:re|fwd|返信)\s*:\s*)+/i, '').replace(/\s+/g, '').toLowerCase();
+    const key = `${counterpartKey}\n${subjectKey}`;
+    const existing = deduplicated.get(key);
+    if (!existing) {
+      deduplicated.set(key, item);
+      continue;
+    }
+    const mailboxes = [...new Set([...existing.mailboxes, ...item.mailboxes])];
+    if (new Date(item.lastAt) > new Date(existing.lastAt)) deduplicated.set(key, { ...item, mailboxes });
+    else existing.mailboxes = mailboxes;
   }
-  const results = [];
-  for (const messages of threads.values()) {
-    messages.sort((a, b) => timeOf(a) - timeOf(b));
-    const isDraft = entry => (entry.labels || []).includes('DRAFT');
-    const hasDraft = messages.some(isDraft);
-    const message = messages.filter(entry => !isDraft(entry)).at(-1);
-    if (!message) continue;
-    const sender = String(message.from || '不明');
-    const sent = (message.labels || []).includes('SENT');
-    if (sent || /@orgiast\.jp\b/i.test(sender)) continue;
-    const subject = String(message.subject || '件名なし');
-    const body = String(message.body || message.snippet || '');
-    const isReply = /^(?:re|返信)\s*:/i.test(subject.trim());
-    const senderNameOnly = sender.replace(/\s*<[^>]+>.*/, '');
-    const bulk = Boolean(message.listUnsubscribe)
-      || containsAny(sender, BULK_SENDERS)
-      || (!isReply && (containsAny(senderNameOnly, BULK_SENDER_NAMES) || containsAny(subject, BULK_SUBJECTS)));
-    if (bulk) continue;
-    if (excluded({ subject, sender, body }, config)) continue;
-    const repliedByUs = messages.some(entry => !isDraft(entry) && ((entry.labels || []).includes('SENT') || /@orgiast\.jp\b/i.test(String(entry.from || ''))));
-    const kind = repliedByUs || isReply ? 'customer' : 'unknown';
-    const item = finalize({ id: `crw-mail-${shortId(message.threadId || message.id)}`, source: 'gmail', channel: 'メール', conversationId: String(message.threadId || message.id), title: subject, counterpart: senderNameOnly, lastAt: timeOf(message), summary: body, chase: containsAny(body, CHASE), kind, hasDraft }, now, minHours);
-    if (item) results.push(item);
-  }
-  return { results, failures };
+  return { results: [...deduplicated.values()], failures };
 }
 
 const PENDING_MARK = /(?:返事|返信|返答|回答)[^。\n]{0,20}(?:待|未送信)|未送信|カード待ち|承認待ち|送信可否|カード(?:が)?(?:飛ばさ|スキップ|未回答)|答えがない/;
@@ -230,7 +258,8 @@ export async function runWatch(options = {}, deps = {}) {
   const config = options.config || loadConfig(options.configFile);
   const api = deps.beeper || { getAccounts, listChats, listMessages };
   const beeper = await collectBeeper({ api, since, minHours: options.minHours ?? 24, now, config, includeAck: options.includeAck });
-  const mail = await collectGmail({ gmailSearch: deps.gmailSearch || searchGmail, users: options.mailUsers || ['seisaku-team@orgiast.jp', 'kim@orgiast.jp'], since, minHours: options.minHours ?? 24, now, config });
+  const gmailThreads = deps.gmailThreads || (user => createGmailReader({ user }));
+  const mail = await collectGmail({ gmailThreads, users: options.mailUsers || ['seisaku-team@orgiast.jp', 'kim@orgiast.jp'], since, minHours: options.minHours ?? 24, now, config, maxThreadPages: options.maxThreadPages ?? 20 });
   let ledgerPending = [], ledgerError = '';
   const loadLedger = deps.ledgerRows || (deps.beeper ? null : spawnLedgerRows);
   if (options.ledgerPending !== false && loadLedger) {
@@ -251,7 +280,7 @@ export function toMarkdown(result, { includeUnknown = false } = {}) {
   if (result.ledgerError) lines.push(`> 台帳未確認: ${result.ledgerError}`, '');
   const customers = result.items.filter(isShown);
   const unknown = includeUnknown ? result.items.filter(item => !isShown(item)) : [];
-  const render = (items, offset = 0) => items.forEach((item, index) => lines.push(`## ${offset + index + 1}. ${item.title}`, `- 経路: ${item.channel}`, `- 相手: ${item.counterpart}`, `- 最後の相手発言: ${jst(item.lastAt)} — ${item.summary}`, ...(item.hasDraft ? ['- 下書きあり・未送信'] : []), `- 経過時間: ${item.elapsedHours}時間`, `- 催促: ${item.chase ? 'あり' : 'なし'}`, `- 一次返事の期限: ${jst(item.dueAt)}${item.overdue ? '（期限超過）' : ''}`, `- 分類: ${item.kind === 'pending' ? `台帳・返事待ち未送信（${item.scope === 'internal' ? '社内' : '社外'}）` : item.kind}`, ''));
+  const render = (items, offset = 0) => items.forEach((item, index) => lines.push(`## ${offset + index + 1}. ${item.title}`, `- 経路: ${item.channel}`, `- 相手: ${item.counterpart}`, ...(item.mailboxes?.length ? [`- 受信箱: ${item.mailboxes.join(', ')}`] : []), `- 最後の相手発言: ${jst(item.lastAt)} — ${item.summary}`, ...(item.hasDraft ? ['- 下書きあり・未送信'] : []), `- 経過時間: ${item.elapsedHours}時間`, `- 催促: ${item.chase ? 'あり' : 'なし'}`, `- 一次返事の期限: ${jst(item.dueAt)}${item.overdue ? '（期限超過）' : ''}`, `- 分類: ${item.kind === 'pending' ? `台帳・返事待ち未送信（${item.scope === 'internal' ? '社内' : '社外'}）` : item.kind}`, ''));
   render(customers);
   if (unknown.length) lines.push('# 要確認（社外か不明）', '');
   render(unknown, customers.length);
@@ -298,7 +327,7 @@ export async function addToLedger(result, deps = {}) {
 function parseArgs(argv) {
   const value = (flag, fallback) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : fallback; };
   const sinceRaw = value('--since', '14d');
-  return { out: value('--out'), json: value('--json'), ledger: argv.includes('--ledger'), notifyKim: argv.includes('--notify-kim'), includeAck: argv.includes('--include-ack'), includeUnknown: argv.includes('--include-unknown'), noLatest: argv.includes('--no-latest'), sinceDays: Number(String(sinceRaw).replace(/d$/i, '')) || 14, minHours: Number(value('--min-hours', 24)) || 24, mailUsers: String(value('--mail-users', 'seisaku-team@orgiast.jp,kim@orgiast.jp')).split(',').map(v => v.trim()).filter(Boolean) };
+  return { out: value('--out'), json: value('--json'), ledger: argv.includes('--ledger'), notifyKim: argv.includes('--notify-kim'), includeAck: argv.includes('--include-ack'), includeUnknown: argv.includes('--include-unknown'), noLatest: argv.includes('--no-latest'), sinceDays: Number(String(sinceRaw).replace(/d$/i, '')) || 14, minHours: Number(value('--min-hours', 24)) || 24, maxThreadPages: Number(value('--max-thread-pages', 20)) || 20, mailUsers: String(value('--mail-users', 'seisaku-team@orgiast.jp,kim@orgiast.jp')).split(',').map(v => v.trim()).filter(Boolean) };
 }
 
 export async function main(argv = process.argv.slice(2), deps = {}) {
@@ -311,7 +340,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     fs.mkdirSync(path.dirname(options.out), { recursive: true });
     fs.writeFileSync(options.out, markdown, 'utf8');
     if (!options.noLatest) {
-      const latest = 'C:\\Users\\uers\\gb-reports\\session-status\\customer-reply-watch-latest.md';
+      const latest = path.join(os.homedir(), 'gb-reports', 'session-status', 'customer-reply-watch-latest.md');
       fs.mkdirSync(path.dirname(latest), { recursive: true });
       fs.writeFileSync(latest, markdown, 'utf8');
     }

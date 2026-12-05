@@ -3,7 +3,7 @@ param([switch]$ValidateOnly)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ensure-run-hidden.ps1')
 . (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
-$repo = Resolve-RegisterRepoRoot -Fallback (Split-Path -Parent $PSScriptRoot) -RequiredPaths @('tools\stall-sweeper.mjs', 'tools\codex-do.mjs', 'tools\notify-kim.mjs')
+$repo = Resolve-RegisterRepoRoot -Fallback (Split-Path -Parent $PSScriptRoot) -RequiredPaths @('tools\stall-sweeper.mjs', 'tools\notify-kim.mjs')
 $script = Join-Path $repo 'tools\stall-sweeper.mjs'
 if (-not (Test-Path -LiteralPath $script)) { throw "実行ファイルがありません: $script" }
 if ($ValidateOnly) {

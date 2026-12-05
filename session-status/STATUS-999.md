@@ -1,7 +1,7 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-06 03:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-06 04:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "genbateam.toho@gmail.com", 
-- 案件数: 77
+- 案件数: 80
 
 - 999・apps-script-browser-inv-1203・完了・INVENTORY.md・USABLE.txt・DONE.txt を作成済み（2026-12-03 22:28）・期限なし・次:なし（Apps Script 作業側が USABLE.txt を読んで使うプロファイルを選ぶ）
 - 999・apps-script-fix-999-bound-1203・停止・shirakawa@orgiast.jp のプロファイルはこのPCに無いことを確認済み（SHIRAKAWA.md）。197件のスクリプトID確定・V8化は、このセッションにブラウザ操作ツール（Chrome拡張・画面操作）が無く、かつ kim@/seisaku-team@ の「空き」プロファイルは実際にはGoogleへのログイン済みセッションではない（実測）た・期限なし（指示書に期限の記載なし）・次:金さんの判断待ち。REPORT.md の「金さんに判断してほしいこと」を参照（a: このPCで誰かが一度ログインする／b: 別の対話セッションでChrome拡張・画面操作を有効にして再実行、のいずれか）。ログインさえ済めば、197件の処理はPlaywright自動化スクリプト（Codex作成・本セッションで設計済み）で無人実行できる見込み。
@@ -11,7 +11,7 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/06 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/06 04:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb-reports-drive-sync-1204・完了・sync-reports-to-drive.mjs への usage.md 同期対応（buildUsageMarkdown 追加・main 先頭での usage.md 生成・targets へ usage-999.md 追加）が完了し、node --check の構文検証と全文確認で合格した・期限なし・次:なし（次回の同期実行で usage.md が生成され usage-999.md として Drive へ反映される。本番実行は未実施なので初回実行時に uploaded ログで実物確認すること）
 - 999・gb-reports-drive-sync-1204b・完了・GbReportsDriveSync999の登録・初回配置・Drive読み戻し確認まで完了した・期限なし・次:なし（15分おきの定期実行に任せる。次回は22:45頃）
@@ -41,7 +41,7 @@
 - 999・order-999-1796463585993・停止・最終更新 12/05 18:39、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・order-999-1796464507731・停止・最終更新 12/05 18:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・pointer-usage-999-1206・停止・最終更新 12/06 03:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・pointer-usage-999-1206・完了・A(GB-496ポインタ)は追記・読み戻し・台帳complete済み。B(GB-489 usage-999.md)はローカル作成・取得まで完了したが、Driveアップロードが外部GWSプロキシのHTTP403で失敗したため全体はPARTIAL。・期限2026-12-07 21:00 JST（t1890u-pointer-canon-999-1206は完了済みのため実質この期限は解消。Drive配置の再試行に明示期限なし）・次:GWSプロキシ（orgiast-memoryserve.vercel.app /api/gws）復旧後、999で `node tools/drive-upload.mjs --file C:\Users\user\gb-reports\usage-999.md --folder 1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi --name
 - 999・relogin-1203・停止・最終更新 12/03 13:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・relogin-1203-device-1250・停止・最終更新 12/03 13:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・remove-ai-limits-1203・停止・最終更新 12/03 09:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -55,6 +55,9 @@
 - 999・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・session-cap-1126・金さん待ち・最終更新 11/26 19:47、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 999・share-access-notice-1203・停止・最終更新 12/03 15:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・shibui-hikari-login-999・停止・最終更新 12/06 03:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・shibui-hikari-login-999b・完了・最終更新 12/06 03:56、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 999・shibui-path-probe-1206・停止・最終更新 12/06 03:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・shibui-wifi-1202・停止・最終更新 12/02 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・shinko-image-1000・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1555u-finish-1303・停止・最終更新 12/03 13:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

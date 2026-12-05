@@ -42,6 +42,10 @@ export function isAcademicGroup(group) {
   return typeof group === 'string' && /nxa|学会/iu.test(group);
 }
 
+export function isLogisticsPickupText(text) {
+  return /集荷/u.test(String(text ?? ''));
+}
+
 export const GAKKAI_CALENDAR = 'seisaku-team@orgiast.jp';
 export const RECRUITING_CALENDAR = 'seisaku-team@orgiast.jp';
 export function isRecruitingInterview(ev = {}, { group, source } = {}) {

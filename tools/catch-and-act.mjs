@@ -14,6 +14,7 @@ import { gwsFetch } from './lib/gws-proxy.mjs';
 import { addItem, readInboxItem } from './kim-inbox.mjs';
 import { findEntry, tokyoToday } from './lahaina-daily-message.mjs';
 import { isEntry } from './is-entry.mjs';
+import { GAKKAI_CALENDAR, isLogisticsPickupText, routeCalendar } from './lib/calendar-shared.mjs';
 
 const exec = promisify(execFile), HOUR = 3600000, DAY = 24 * HOUR;
 export const KINDS = ['schedule_change', 'submission', 'reply_needed', 'request', 'none'];
@@ -201,18 +202,27 @@ export function schedulePlan(m, c, watch, now) {
   return { date, start, end, originalDate: evidence.dates.includes(c.originalDate) ? c.originalDate : null, title, eventId: pinned?.eventId };
 }
 
-export async function changeSchedule(m, c, { watch, now, calendar, key, beforeChange = () => {} }) {
+export async function changeSchedule(m, c, { watch, now, calendar, getCalendar = async () => calendar, key, beforeChange = () => {} }) {
   const plan = schedulePlan(m, c, watch, now);
   if (!plan) return { pending: true, reason: '日付・時刻・対象予定の確認が必要' };
+  const summary = plan.start ? plan.title.replace(/^【仮】/, '').replace(/[（(][^）)]*(?:未定|調整中)[^）)]*[）)]/g, '') : `【仮】${plan.title.replace(/^【仮】/, '')}（時間未定）`;
+  const pickup = !plan.eventId && (isLogisticsPickupText(m.text) || isLogisticsPickupText(plan.title));
+  const routedCalendarId = plan.eventId ? 'primary' : pickup ? GAKKAI_CALENDAR : routeCalendar({ summary, description: m.text });
+  const targetCalendar = routedCalendarId === 'primary' ? calendar : await getCalendar(routedCalendarId);
+  const calendarResult = routedCalendarId === 'primary' ? {} : { calendarId: routedCalendarId };
   let existing;
   if (plan.eventId) {
-    existing = await calendar.get(plan.eventId);
+    existing = await targetCalendar.get(plan.eventId);
     if (!existing || existing.status === 'cancelled') return { pending: true, reason: 'watch の対象予定が見つからない' };
   } else {
     const found = new Map();
     for (const date of new Set([plan.date, plan.originalDate].filter(Boolean))) {
-      const events = await calendar.list(`${date}T12:00:00+09:00`, { timeMin: `${date}T00:00:00+09:00`, end: `${dayAfter(date)}T00:00:00+09:00` });
+      const events = await targetCalendar.list(`${date}T12:00:00+09:00`, { timeMin: `${date}T00:00:00+09:00`, end: `${dayAfter(date)}T00:00:00+09:00` });
       for (const e of events) {
+        if (pickup) {
+          if (e.status !== 'cancelled' && isLogisticsPickupText(e.summary)) found.set(e.id, e);
+          continue;
+        }
         const a = normalizedTitle(e.summary), b = normalizedTitle(plan.title);
         if (e.status !== 'cancelled' && a && b && (a === b || (Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a))))) found.set(e.id, e);
       }
@@ -222,9 +232,8 @@ export async function changeSchedule(m, c, { watch, now, calendar, key, beforeCh
     if (!existing && /変更|延期|リスケ/.test(m.text) && !plan.originalDate) return { pending: true, reason: '変更元の予定が不明' };
   }
   const oldStamp = existing?.extendedProperties?.private?.catchReceivedAt;
-  if (oldStamp && Date.parse(oldStamp) >= Date.parse(m.ts)) return { done: true, action: 'calendar_already_applied', eventId: existing.id };
+  if (oldStamp && Date.parse(oldStamp) >= Date.parse(m.ts)) return { done: true, action: 'calendar_already_applied', eventId: existing.id, ...calendarResult };
   if (existing?.start?.dateTime && !plan.start && !/時間未定|時刻未定|時間は未定|時刻は未定/.test(m.text)) return { pending: true, reason: '既存の確定時刻を解除する根拠がないため確認が必要' };
-  const summary = plan.start ? plan.title.replace(/^【仮】/, '').replace(/[（(][^）)]*(?:未定|調整中)[^）)]*[）)]/g, '') : `【仮】${plan.title.replace(/^【仮】/, '')}（時間未定）`;
   let end = plan.end;
   const oldDuration = Date.parse(existing?.end?.dateTime) - Date.parse(existing?.start?.dateTime);
   if (plan.start && (!end || Date.parse(end) <= Date.parse(plan.start) || Date.parse(end) - Date.parse(plan.start) > DAY)) end = new Date(Date.parse(plan.start) + (oldDuration > 0 && oldDuration <= DAY ? oldDuration : HOUR)).toISOString();
@@ -234,11 +243,11 @@ export async function changeSchedule(m, c, { watch, now, calendar, key, beforeCh
     transparency: plan.start ? 'opaque' : 'transparent',
     extendedProperties: { private: { ...existing?.extendedProperties?.private, catchReceivedAt: m.ts, catchKey: hash(key) } } };
   await beforeChange(existing || null, body);
-  const event = existing ? await calendar.reschedule(existing.id, body) : await calendar.create({ ...body, id: `caa${hash(key)}` });
-  return { done: true, action: existing ? 'calendar_updated' : 'calendar_created', eventId: event.id };
+  const event = existing ? await targetCalendar.reschedule(existing.id, body) : await targetCalendar.create({ ...body, id: `caa${hash(key)}` });
+  return { done: true, action: existing ? 'calendar_updated' : 'calendar_created', eventId: event.id, ...calendarResult };
 }
 
-export async function act(item, key, { home, root, watch, now, calendar, inbox, download = downloadAttachment }) {
+export async function act(item, key, { home, root, watch, now, calendar, getCalendar = calendar, inbox, download = downloadAttachment }) {
   const m = item.message, c = item.classification;
   const notify = async (kind, text, suffix = '', urgent = false) => {
     const record = await inbox({ kind, text, source: 'catch-and-act', dedupeKey: `catch-and-act:${hash(key)}${suffix}`, urgent, ...(urgent ? { priority: 'high' } : {}) });
@@ -248,7 +257,7 @@ export async function act(item, key, { home, root, watch, now, calendar, inbox, 
   if (c.kind === 'none') return { status: 'done', action: 'none' };
   if (c.kind === 'schedule_change') {
     const result = schedulePlan(m, c, watch, now)
-      ? await changeSchedule(m, c, { watch, now, calendar: await calendar(), key, beforeChange: (event, proposed) => {
+      ? await changeSchedule(m, c, { watch, now, calendar: await getCalendar(), getCalendar, key, beforeChange: (event, proposed) => {
         const journal = path.join(root, 'calendar-journal', hash(key) + '.json');
         if (!fs.existsSync(journal)) save(journal, { key, at: new Date(now).toISOString(), before: event, proposed });
       } })
@@ -357,8 +366,16 @@ export async function run({ home = process.env.ORGIAST_HOME || os.homedir(), cla
     const collected = await (deps.collect || collect)({ state, checkpoint, until: now, since: state.since, stop });
     report.fetched = collected.counts; report.failures.push(...collected.failures);
     const classify = deps.classify || makeClassifier({ home, classifier });
-    let client;
-    const calendar = deps.calendar || (async () => client ||= createCalendarClient(await calendarToken({ impersonate: MAILBOXES[0] }), gwsFetch, undefined, MAILBOXES[0]));
+    const calendarClients = new Map();
+    const defaultGetCalendar = async (calendarId = MAILBOXES[0]) => {
+      const targetId = calendarId === 'primary' ? MAILBOXES[0] : calendarId;
+      if (!calendarClients.has(targetId)) {
+        const impersonate = targetId === GAKKAI_CALENDAR ? GAKKAI_CALENDAR : MAILBOXES[0];
+        calendarClients.set(targetId, createCalendarClient(await calendarToken({ impersonate }), gwsFetch, undefined, targetId));
+      }
+      return calendarClients.get(targetId);
+    };
+    const getCalendar = deps.getCalendar || deps.calendar || defaultGetCalendar;
     // Bulk automatic FYIs must not consume the action budget ahead of human messages.
     for (const item of Object.values(state.items)) {
       if (item.status !== 'new' || !item.message.automated || item.classification) continue;
@@ -382,7 +399,7 @@ export async function run({ home = process.env.ORGIAST_HOME || os.homedir(), cla
         checkpoint();
         const c = item.classification; report.classified[c.kind]++;
         if (c.method === 'keywords') report.keywordFallback++;
-        const outcome = await act(item, key, { home, root, watch, now, calendar, inbox, download: deps.download });
+        const outcome = await act(item, key, { home, root, watch, now, getCalendar, inbox, download: deps.download });
         Object.assign(item, outcome); delete item.error;
         report.actions[outcome.action] = (report.actions[outcome.action] || 0) + 1;
         if (outcome.status === 'retry') report.failures.push({ stage: 'attachment', code: 'download_failed' });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AI_CALENDAR, isAcademicGroup, isInternalEmail, isKimMeeting, loadStaffAddresses, routeCalendar, sanitizeAttendees, withCaseLabel } from './lib/calendar-shared.mjs';
+import { AI_CALENDAR, isAcademicGroup, isInternalEmail, isKimMeeting, isLogisticsPickupText, loadStaffAddresses, routeCalendar, sanitizeAttendees, withCaseLabel } from './lib/calendar-shared.mjs';
 
 test('isInternalEmail: staffAddresses も社内扱い', () => {
   const staff = ['personal@gmail.com'];
@@ -96,4 +96,11 @@ test('案件名不明は推測せず未特定と登録元を入れる', () => {
   const labeled = withCaseLabel({ summary: '作業', description: '' }, '', 'deadline-watch');
   assert.equal(labeled.summary, '【案件未特定】作業');
   assert.equal(labeled.description, '案件: 未特定（登録元: deadline-watch）');
+});
+
+test('isLogisticsPickupText は集荷を含むテキストだけを判定する', () => {
+  assert.equal(isLogisticsPickupText('集荷日時: 2026-12-05(土) 14:30'), true);
+  assert.equal(isLogisticsPickupText('集荷 (東京ビッグサイト)'), true);
+  assert.equal(isLogisticsPickupText('定例会議'), false);
+  assert.equal(isLogisticsPickupText(null), false);
 });

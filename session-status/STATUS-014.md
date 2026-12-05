@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-05 20:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-05 21:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 140
@@ -72,7 +72,7 @@
 - 014・onegai-1128-014・金さん待ち・W2あての次回提案の打診メールを作成済み・未送信。送るには社外送信の承認がいる（不在中の確認先は佐藤優奈さん）・期限2026-11-30（月）9:00 の送信を推奨（会期は 2027-04-07）・次:承認が出たら、seisaku-team@ のカレンダーの空きを取り直し、新着を確認したうえで gmail-draft.mjs --send で送る
 - 014・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・order-014-20261205-model-usage-014・停止・最終更新 12/05 19:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・order-014-20261205-model-usage-014・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・remove-ai-limits-1203・完了・最終更新 12/03 12:24、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし

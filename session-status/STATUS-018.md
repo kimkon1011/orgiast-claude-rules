@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-05 17:05 JST
+# session-status  PC=018  host=018  updated 2026-12-05 18:05 JST
 
 - claude auth: auth status タイムアウト
-- 案件数: 149
+- 案件数: 152
 
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
@@ -33,22 +33,22 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/05 17:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/05 18:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 学会アイデンティティ確認（gakkai-identity-fix）・完了・委譲指示（旧名「脳サプリメント学会」を確認済みに追加）をコミットまで完了。指示に「push はしない」とあるため着地は委譲元セッションの担当。・期限なし・次:委譲元セッション（`d--CLAUDE-md--/99afb3a7-419f-41d1-96fc-08d81345d315`）が `fix/research-confirm-nousapuri` の `141c5aa` を push / PR 着地させる。
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gas-remind-fix-018-1205・停止・最終更新 12/05 16:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・GB-477・停止・最終更新 12/05 17:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・STATUS — GB-477 倉庫引越し計画（西遊馬→古谷上）・金さん待ち・(1) 西遊馬の荷物がコンテナ12台に入り切らない（約75m³超過）ため、追加コンテナ／渋井残置／処分 の判断が要る (2) 倉庫アプリの「連続登録モード」は未実装。本番稼働中のアプリのため、検証体制を組んでから着手する判断・期限12/11（本搬出）の着手期限から逆算して 12/08 まで・次:溢れ分の方針が決まったら配置案を作り直す。並行して barcode-app の連続登録モード（置き場所を固定→備品を次々スキャン）をブランチ→PR→Layer1/Layer2検証→automerge で入れる
 - 018・STATUS・金さん待ち・Drive共有フォルダ gb-reports (ID 1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi) が「ドメイン=閲覧者のみ・編集者はkim@orgiast.jpだけ」のため、018の自動化アカウント(seisaku-team@orgiast.jp、DWDリレー経由)が書き込めない(403 insufficientParentPerm・期限2026-12-05 08:50(見回り前の保険)・次:kimがDriveフォルダの共有設定を「編集者」に変更したら、`Start-ScheduledTask -TaskName "OrgiastGbReportsDriveSync018"` を1回実行(または15分後の定期実行を待つ)→ ログ(`~/.claude/tools/gbreports-drive-sync.log`)とDrive読み戻しで成功確認す
 - 018・gb-reports-drive-sync-1204b・停止・スクリプト(`gbreports-drive-sync.mjs`)・タスク(`OrgiastGbReportsDriveSync018`)は設定済みだが、Drive共有フォルダ`gb-reports`へのseisaku-team@orgiast.jp編集権限がまだ有効化されておらず、35分間(21:56:45-22:31:45 JST)の試行が全件403で失・期限なし・次:権限が付与されたら `Start-ScheduledTask -TaskName "OrgiastGbReportsDriveSync018"` を実行し、ログ(~/.claude/tools/gbreports-drive-sync.log)とDrive読み戻しで初回配置を確認する。このPC側の追加設定作業は不要
 - 018・gb-reports-overwrite-1204c・停止・最終更新 12/04 23:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gb-reports-overwrite-1204d・完了・最終更新 12/04 23:23、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・STATUS.md・停止・gdoc-publish.mjs が Google API 認証不足で両方とも 403 失敗。018 PC に SA 鍵が無く、memoryserve proxy も GWS 認証が通らない。・期限なし・次:memoryserve の GWS DWD 認証を確認/修復。または 018 にサービスアカウント鍵を設置する（workspace-sa.env または sheets-sa.json）。
-- 018・STATUS・進行中・018(cr@アカウント)のClaude Codeでラハイナ自動応答の実装に着手。正本はRULES-MASTER.md（raw未取得・まずローカル作業優先、後で確認）。・期限2026-12-07T18:00:00+09:00（金さん確認: 本番ONの可否）・次:pack.tar/facts.tar展開 → 既存類似物の確認 → ラハイナ用GAS複製・FAQ作成 → ローカルテスト → 台帳更新 → REPORT.md作成
-- 018・STATUS・進行中・開始直後。正本読み込み・環境調査を実施中・期限2026-12-06T12:00:00+09:00（台帳 行352 返答期限）・次:Meta/Facebook ログイン状況の確認、トークン発行手順の準備
-- 018・STATUS・進行中・018で作業開始。前回報告(ota-prev.tar)を展開・読込中・期限2026-12-08T18:00:00+09:00（JST）・次:各OTAサイトのログイン状態確認 → Beds24直販の料金「お問い合わせ」原因調査 → Expedia地図ピン修正 → 各サイト下書き作成
-- 018・gb478-D-saihatsu-018-1205・進行中・開始直後。正本クローン・PR作成・見回り修正・ふわ報告・台帳修正を順に進める・期限なし・次:RULES-MASTER.md へのPR作成（再発防止ルール追加）
+- 018・STATUS・金さん待ち・ラハイナ自動応答(GAS/FAQ/escalate判定)の実装・ローカル評価(20件100%)・GAS新規独立プロジェクトへのpushまで完了。モードOFF固定・ゲストへは未送信。残りはラハイナのBeds24招待コード発行(人にしかできない操作)とSHADOW/ON切替の承認待ち。・期限2026-12-07T18:00:00+09:00（金さん確認: SHADOW接続・本番ONの可否）・次:金さんがREPORT.mdの「はい・いいえ」に回答 → (はいなら)ラハイナBeds24管理画面で招待コード発行 → exchangeLahainaInviteCode()に1回貼る → SHADOWで様子見
+- 018・STATUS・完了（部分）・018にトークン受け皿・定期タスクを構築し動作確認済みだが、Metaトークン発行は人の操作が必須なため未投稿。写真供給（承認済み6件）は015にしか実体がなく018から到達不可。・期限2026-12-06T12:00:00+09:00（台帳 行352 返答期限）・次:金さんが018デスクトップの Lahaina_Instagram_Token_Setup.cmd をダブルクリック→トークン発行→貼り付け。以後は自動（定期タスク2本が稼働開始）。
+- 018・STATUS・完了・社外送信・申請・支払い・公開はせず、調査・検証・下書き・台帳登録まで完了。REPORT.md参照・期限2026-12-08T18:00:00+09:00（JST）・次:金さんの5項目の回答待ち（REPORT.md末尾）。回答後、Beds24支払い確認→直販価格再確認、Expediaピン修正、楽天Oyado申請の順で続行
+- 018・gb478-D-saihatsu-018-1205・完了・PR #3362（RULES-MASTER追記＋台帳シリアル日付バグ修正）作成・CI全pass・自動マージ着地済み。台帳の対象3行(352/13/15)は既に修正済みを確認し備考を補記。ふわへの毎日1行報告は、ふわチャット実地確認で過去に重複なし（誤検知）と判明したが、送信前チェックの誤検知が1件残り、ゲートを迂回しないため送信は次回セッションへ送る。・期限なし・次:次回セッションで node tools/send-context-check.mjs を再実行し、通れば FUWA-LAHAINA-DAILY.txt をそのまま送信する（誤検知確認済み、金さんの判断不要）。
 - 018・GB479-anniv-018-1205・完了・最終更新 12/05 17:01、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・gbsync-403-fix・停止・最終更新 12/05 09:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gva-masuda-payment-1203・停止・最終更新 12/04 15:29、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
@@ -82,6 +82,7 @@
 - 018・OrgiastMorningSessionSweep の exit 1（早朝ダイジェスト欠落）・完了（PR 着地待ちのみ・auto-merge 設定済み）・実装・Windows 実機テスト 63/63 pass・本番経路での読み戻しまで完了。残りは CI 合格後の自動マージだけ。・期限なし・次:なし（auto-merge が CI 合格後に着地させる）。着地後は翌朝 6:30 のタスクで「前回の結果 0」になるかを確認すれば足りる。
 - 018・STATUS — next-session.md 残TODO 棚卸し（2026-11-29）・進行中・判定の実データは揃った。書き換え対象の `~/.claude/next-session.md` は保護ファイルで安いレーンへ渡せず、Codex が 04:20:33 JST までクールダウン中のため待機している。・期限なし・次:Codex 復帰後に `node tools/codex-do.mjs --prompt-file C:/Users/kimko/gb-reports/next-session-triage-1129.md --cwd C:/Users/kimko/.claude/nightly-repo --kind implement` を実行し、`cat` で読み戻し
 - 018・STATUS — nightly-health-842159・停止・diff 確定・テスト全緑・commit 完了。push/PR/merge は残っているが本セッションでは実施しない（worktree 制約）・期限なし・次:push → PR → merge
+- 018・OAuth自動更新の引数バグ修正（018 / 2026-12-05）・完了（PR 着地待ち）・真因を実機で確定し、修正・テスト・PR #3366 まで完了。auto-merge 有効で CI 通過後に自動着地する。・期限2026-12-06 09:00・次:PR #3366 が MERGED になったことを読み戻す（人の操作は不要）
 - 018・opendrive-archive-1128・停止・最終更新 11/28 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261205-1504-018-pr229・停止・最終更新 12/05 15:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-poll-018-selftest・完了・最終更新 12/05 12:00、STATUS.mdなし、DONEあり・期限なし・次:なし
@@ -136,6 +137,8 @@
 - 018・t1805u-koubaibu-rule-018-1205・停止・最終更新 12/05 14:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1807u-cal-nightly-update-018-1205・停止・最終更新 12/05 16:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・t1845u-chirashi-invest-018-1205・完了・最終更新 12/05 17:36、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 018・t1845u-gas-koubai-nega-018-1205・停止・最終更新 12/05 18:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t706u-1125・停止・最終更新 11/25 11:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — SessionCapEnforce の scan fail（文字化けで JSON.parse 失敗）・進行中・真因を特定し直した。委譲先（deepseek / cheap-code:deepseek / codex）はいずれも完走せず、実装が未完・期限永続チェック `sessioncap-encoding-fixed` の deadline = 2026-12-01T10:13:38Z・次:下の「真因」に沿った指示書で再委譲し、`node --test` の pass を確認して PR を着地させる
 - 018・task-workdir-1129・停止・最終更新 11/29 08:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

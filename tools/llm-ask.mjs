@@ -194,6 +194,10 @@ try {
   if (usage.cachedContentTokenCount != null) cacheStats.push(`cachedContent=${usage.cachedContentTokenCount}`);
   if (usage.prompt_tokens_details?.cached_tokens != null) cacheStats.push(`cachedContent=${usage.prompt_tokens_details.cached_tokens}`);
   const cacheSuffix = cacheStats.length ? ` ${cacheStats.join(' ')}` : '';
+  const finishReason = json.choices?.[0]?.finish_reason;
+  if (finishReason && finishReason !== 'stop') {
+    console.error(`[truncated] ${result.candidate.provider}:${result.candidate.model} finish_reason=${finishReason} out=${usage.completion_tokens || 0}tok — 本文が途中で切れている可能性`);
+  }
   console.error(`[${result.candidate.provider}:${result.candidate.model}] in=${usage.prompt_tokens || 0} out=${usage.completion_tokens || 0}tok${cacheSuffix}`);
 } catch (error) {
   console.error(error.message);

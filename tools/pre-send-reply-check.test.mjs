@@ -191,3 +191,35 @@ test('同じAIチャットの別件にある一般語だけでは新規の定期
   ].join('\n');
   assert.deepEqual(check(draft, messages), { ok: true, findings: [] });
 });
+
+// 2026-12-04 GB-422: 照合は同じ宛先・同じ案件に絞る。別案件の発言と人名・一般語だけで一致しても止めない。
+const other = (text, extra = {}) => msg(text, { chatID: 'other', chatTitle: '佐藤優奈 & 澤山', senderName: '佐藤優奈　確認DMへ', ...extra });
+const scoped = (draft, messages) => checkPreSendReply({ draft, messages, now, targetChatID: 'target' });
+test('GB-422 a: 別チャット別案件の日時は人名だけの一致では照合しない', () => {
+  const r = scoped('澤山さんが12/10 11:30に出られないときは、12/11 12:00〜17:00を代わりに出してください', [other('<a href="https://matrix.to/#/@x:beeper.local">澤山　貴俊</a><br>\n12/7の澤山さんMTG、別日にずらして良いですか？<br>\n12/8の12:00あたりいかがでしょう？')]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});
+test('GB-422 b: 別チャットでも同じ案件の日時食い違いは止める', () => {
+  const r = scoped('New Innovations 遠藤様の打合せは12/10 11:30でお願いします', [other('New Innovations 遠藤様の打合せは12/11 13:00に変えてください')]);
+  blocked(r, 'DATETIME_CONFLICT');
+});
+test('GB-422 c: 別チャット別案件の「実施済み」は人名・助動詞の語だけでは再指示扱いにしない', () => {
+  const r = scoped('本文のURL欄には、佐藤さんが澤山さんへ転送したMeetのURLを入れてください', [other('<a href="https://matrix.to/#/@y:beeper.local">佐藤優奈　確認DMへ</a><br>\nTAO様木製ハイカウンター集荷完了いたしました。<br>\nすみません、伝票ぼやけたものになってしまいました。', { chatID: 'warehouse', chatTitle: '倉庫リーダー×倉庫社員', senderName: '河原木智恵' })]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});
+test('GB-422 d: 別チャットでも同じ案件の実施済みを再指示したら止める', () => {
+  blocked(scoped('登記簿を法務局に持って行ってください', [other('東邦ハイツの登記簿は昨日法務局に提出済みです')]), 'DONE_REINSTRUCTED');
+  blocked(scoped('東邦ハイツの登記簿を法務局に持って行ってください', [other('東邦ハイツの登記簿は昨日法務局に提出済みです')]), 'DONE_REINSTRUCTED');
+});
+test('GB-422 e: 本文の差し込み欄（〜を入れる）は完了報告の再指示にしない', () => {
+  const draft = '宛名\n（一字一句このまま。URL欄と署名だけ佐藤さんが入れる）\n（佐藤さんが転送したURLを入れる）\n宜しくお願いします';
+  assert.equal(check(draft, [msg('URLは入れました')]).ok, true);
+  assert.equal(scoped(draft, [msg('URLは入れました')]).ok, true);
+});
+test('GB-422 f: 差し込み欄以外の同じ宛先・同じ件の実施済み再指示は今も止める', () => {
+  blocked(check('URLを入れてください', [msg('URLは入れました')]), 'DONE_REINSTRUCTED');
+  blocked(scoped('URLを入れてください', [msg('URLは入れました')]), 'DONE_REINSTRUCTED');
+});
+test('GB-422 g: 別チャットでも同じ日付・同じ人の予定の食い違いは止める', () => {
+  blocked(scoped('12/7の澤山さんMTGは12/9 10:00でお願いします', [other('12/7の澤山さんMTG、別日にずらして良いですか？12/8の12:00あたりいかがでしょう？')]), 'DATETIME_CONFLICT');
+});

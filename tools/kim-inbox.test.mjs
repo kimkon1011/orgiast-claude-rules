@@ -721,6 +721,50 @@ test('notify CLI exits 1 when both inbox and spool writes fail', async t => {
   assert.match(JSON.parse(result.stdout).reason, /spool/);
 });
 
+test('spool の恒久エラーを隔離し、後続の正常記録を取り込む', async t => {
+  const home = seat(t), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  fs.mkdirSync(spoolDir, { recursive: true });
+  const rejectedName = `${'0'.repeat(32)}.json`;
+  fs.writeFileSync(path.join(spoolDir, rejectedName), JSON.stringify({ kind: 'ask', text: 'PR #123 のマージ承認', dedupeKey: 'poison' }));
+  spoolItem(home, { text: '後続の正常通知', source: 'after-poison' });
+  const errors = [];
+  await drainSpool(home, { stderr: message => errors.push(message) });
+  assert.equal(listItems(home).some(item => item.source === 'after-poison'), true);
+  assert.equal(fs.existsSync(path.join(spoolDir, 'rejected', rejectedName)), true);
+  assert.match(fs.readFileSync(path.join(spoolDir, 'rejected', `${rejectedName}.reason.txt`), 'utf8'), /PR は作った席/);
+  assert.match(errors.join('\n'), /spool の恒久エラーを隔離/);
+});
+
+test('spool の一時エラーでは処理を止めて記録を残す', async t => {
+  const home = seat(t, '作業用011'), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  spoolItem(home, { kind: 'ask', text: '一時エラーになる判断依頼' });
+  spoolItem(home, { text: '一時エラー後の通知' });
+  await drainSpool(home, { execImpl: async () => { throw new Error('offline'); }, stderr: () => {} });
+  assert.equal(fs.readdirSync(spoolDir).filter(name => name.endsWith('.json')).length, 2);
+  assert.equal(listItems(home).some(item => item.text === '一時エラー後の通知'), false);
+});
+
+test('spool は mtime の古い順に20件を処理する', async t => {
+  const home = seat(t), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  const files = [];
+  for (let index = 0; index < 21; index++) {
+    const { id } = spoolItem(home, { text: `mtime通知${index}`, dedupeKey: `mtime-${index}` });
+    files.push(path.join(spoolDir, `${id}.json`));
+  }
+  const base = Date.now() - 100_000;
+  files.forEach((file, index) => fs.utimesSync(file, new Date(base + index * 1000), new Date(base + index * 1000)));
+  await drainSpool(home);
+  assert.equal(listItems(home).length, 20);
+  assert.equal(listItems(home).some(item => item.text === 'mtime通知20'), false);
+  assert.equal(fs.existsSync(files[20]), true);
+});
+
+test('マージ承認 ask は spool に書き込まない', t => {
+  const home = seat(t);
+  assert.throws(() => spoolItem(home, { kind: 'ask', text: 'PR #123 のマージ承認' }), error => error.exitCode === 2 && /PR は作った席/.test(error.message));
+  assert.equal(fs.existsSync(path.join(home, '.claude/kim-inbox/spool')), false);
+});
+
 test('context imports spooled notifications before selecting what to show', async t => {
   const { spoolItem } = await import('./kim-inbox.mjs');
   const home = seat(t), output = [];

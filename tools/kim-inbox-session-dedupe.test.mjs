@@ -37,7 +37,7 @@ test('同じセッションの自動再開不可通知は登録元が違って�
   assert.equal(matching.length, 1);
 });
 
-test('同じセッションの落ちた返答3件はlost-prompt-scanのinfo 1件にまとまる', async t => {
+test('同じ日の落ちた返答はlost-prompt-scanのinfo 1件にまとまる', async t => {
   const home = fixture(t);
   const sessionId = '2076fd36-ae6b-4462-ac35-e6cfc0365caf';
   const at = new Date('2026-11-20T00:00:00Z');
@@ -52,6 +52,6 @@ test('同じセッションの落ちた返答3件はlost-prompt-scanのinfo 1件
   const matching = listItems(home).filter(item =>
     ['open', 'seen'].includes(item.status) && item.source === 'lost-prompt-scan');
   assert.equal(matching.length, 1);
-  assert.equal(matching[0].dedupeKey, `lost-prompt:${sessionId}`);
-  assert.match(matching[0].text, /3件:/);
+  assert.equal(matching[0].dedupeKey, 'lost-prompt-day:2026-11-20');
+  assert.match(matching[0].text, /1セッション・3件/);
 });

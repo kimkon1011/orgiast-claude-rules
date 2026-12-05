@@ -92,6 +92,9 @@
     "report.md": {
       "reason": "作業レポート"
     },
+    "DIAGNOSE.md": {
+      "reason": "handoff ledger の一時診断レポート。配布先PCの実行時参照なし"
+    },
     "findings-auto-session-8.md": {
       "reason": "auto-session 8 の調査メモ。各PCへ配布しない"
     },
@@ -127,6 +130,9 @@
     },
     ".codex-result-fleet-mail.md": {
       "reason": "Codex 実行結果の残骸（実行時参照なし）"
+    },
+    "CODEX_REPORT.md": {
+      "reason": "Codex 実行結果のレポート。配布先PCの実行時参照なし"
     },
     "loop-iter1-msg.txt": {
       "reason": "autopilot loop の反復メッセージファイル。実行時参照なし"

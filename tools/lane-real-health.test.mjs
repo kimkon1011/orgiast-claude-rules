@@ -423,12 +423,23 @@ test('ledger filters routing and other-lane billing, quota and auth lines', t =>
 test('cached chain evidence cannot retain billing, quota, auth or alive classification', t => {
   const home = fixture(t, []);
   for (const reason of ['billing', 'quota_wait', 'auth_invalid', 'probe_ok']) {
-    const health = { lanes: { codex: { alive: reason === 'probe_ok', reason, error: 'Gemini HTTP 402 insufficient balance' } } };
+    const health = { lanes: { deepseek: { alive: reason === 'probe_ok', reason, error: 'Gemini HTTP 402 insufficient balance' } } };
     applyRealLaneHealth(health, home, now);
-    assert.equal(health.lanes.codex.reason, 'probe_inconclusive');
-    assert.equal(health.lanes.codex.alive, false);
-    assert.equal(health.lanes.codex.viaChain, true);
+    assert.equal(health.lanes.deepseek.reason, 'probe_inconclusive');
+    assert.equal(health.lanes.deepseek.alive, false);
+    assert.equal(health.lanes.deepseek.viaChain, true);
   }
+});
+
+test('collapsed cached Codex prompt echo does not hide quota_wait as probe_inconclusive', t => {
+  const home = fixture(t, []);
+  const raw = '--------\nuser\n禁止: Gemini・Groq・DeepSeek に渡さない\ncodex\nPONG';
+  const error = raw.replace(/\s+/g, ' ').trim().slice(-400);
+  assert.equal(probeViaChain(error, 'codex'), true);
+  const health = { lanes: { codex: { alive: false, reason: 'quota_wait', error } } };
+  applyRealLaneHealth(health, home, now);
+  assert.equal(health.lanes.codex.reason, 'quota_wait');
+  assert.equal(health.lanes.codex.viaChain, undefined);
 });
 
 test('[routing] 診断行に他レーン名があっても自レーンのタグで答えた probe は viaChain にしない', t => {

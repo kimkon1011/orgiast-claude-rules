@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { isAutoDisabled, readDisabledEntries, restoreExpiredDisabledLanes } from './lib/lane-disabled.mjs';
 import { wslInstalled } from './lib/wsl-present.mjs';
+import { wslListQuiet } from './lib/wsl-list.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -183,7 +184,7 @@ orders(health, home);
 // WSL の列挙失敗はディストリ無しと決めつけない。
 export function listWslDistros() {
   if (!wslInstalled()) return '';
-  const r = spawnSync('wsl', ['-l', '-q'], { encoding: 'utf16le', windowsHide: true, timeout: 15000 });
+  const r = wslListQuiet(spawnSync);
   return r.status === 0 ? String(r.stdout || '').replace(/\0/g, '').trim() : null;
 }
 // win32 かつ WSL ディストリが 0 件の PC では codex-do の WSL 経路が使えない。この場合に
@@ -194,7 +195,7 @@ export function needsNativeCodexProbe({ platform = process.platform, env = proce
   const fake = env.LANE_DOCTOR_WSL_PROBE;
   if (fake) return fake === 'absent';
   try {
-    const listed = spawn('wsl', ['-l', '-q'], { windowsHide: true, encoding: 'utf16le', timeout: 15000 });
+    const listed = wslListQuiet(spawn);
     if (listed.status !== 0) return true;
     const distros = String(listed.stdout || '').split(/\r?\n/).map(x => x.replace(/\0/g, '').trim()).filter(Boolean);
     return distros.length === 0;

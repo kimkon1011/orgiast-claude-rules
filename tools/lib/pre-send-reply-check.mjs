@@ -26,6 +26,44 @@ const sameAction = (a, b) => actions(a).some(g => actions(b).includes(g));
 const directive = text => /ください|くれ|お願い|してね|送ってね|しておいて|書く|記入|投函|提出|コピー|持って行|持ち帰|入れ|置[くい]|送[るっ]|出して/.test(text)
   && !(/ました|済み|承知|了解|ありがとう/.test(text) && !/ください|くれ|お願い|してね|送ってね|しておいて/.test(text));
 
+// 2026-12-04 GB-422: 照合は「同じ宛先 かつ 同じ案件」に絞る。
+// (1) 別チャットの発言は、人名・一般の会議語を除いた案件語が本文と共通するときだけ照合する。
+// (2) 本文の差し込み欄「（〜を入れる）」は完了報告の再指示ではないので、指示文として扱わない。
+const generalWords = new Set(['MTG','ミーティング','打ち合わせ','打合せ','日程','日時','別日','Meet','URL','https','http','href','matrix','beeper','local','noopener','noreferrer','target','blank','rel','com']);
+export function plainText(text) {
+  return String(text ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
+}
+function personTokens(m, ...texts) {
+  const names = [];
+  const raw = String(m?.text ?? '');
+  for (const x of raw.matchAll(/<a\b[^>]*>([^<]+)<\/a>/gi)) names.push(x[1]);
+  names.push(m?.senderName ?? '');
+  for (const t of texts) for (const x of norm(plainText(t)).matchAll(/([\p{Script=Han}\p{Script=Katakana}ー]{2,6})(?=さん|様|氏|君|ちゃん|くん)/gu)) names.push(x[1]);
+  const out = new Set();
+  for (const n of names) {
+    const nn = norm(plainText(n));
+    for (const w of keywords(nn)) out.add(w);
+    for (const x of nn.matchAll(/[\p{Script=Han}\p{Script=Katakana}ー]{2,}/gu)) { out.add(x[0]); for (let i = 0; i + 2 <= x[0].length; i++) out.add(x[0].slice(i, i + 2)); }
+  }
+  return out;
+}
+function caseWords(text, names) {
+  return new Set([...keywords(plainText(text))].filter(w => !names.has(w) && !generalWords.has(w) && ![...names].some(n => n.length >= 2 && w.length >= 2 && (n.includes(w) || w.includes(n)))));
+}
+// 同じ日付（12/7 と 12月7日 は同じ）を両方が挙げていれば、同じ予定の話として案件一致に数える。
+const mentionedDates = text => new Set([...norm(text).matchAll(/(?<!\d)(\d{1,2})(?:\/|月)(\d{1,2})(?!\d)/g)].map(x => `${Number(x[1])}-${Number(x[2])}`));
+export function sameCase(m, draft, content) {
+  const names = personTokens(m, draft, content);
+  const mine = caseWords(content, names), theirs = caseWords(draft, names);
+  if ([...mine].some(w => theirs.has(w))) return true;
+  const theirDates = mentionedDates(draft);
+  return [...mentionedDates(content)].some(d => theirDates.has(d));
+}
+const templateNote = /(?:入れる|入力する|記入する|貼る|貼り付ける|差し込む|挿入する|入力|記入)\s*$/;
+export function stripPlaceholders(draft) {
+  return String(draft ?? '').replace(/[(（]([^()（）\n]*)[)）]/g, (all, inner) => templateNote.test(inner.trim()) ? '' : all);
+}
+
 export function splitInstructions(draft) {
   return String(draft ?? '').replace(/[(（][^()（）\n]*AI[^()（）\n]*(?:代理|返信)[^()（）\n]*[)）]/gi, '')
     .split(/\r?\n|。/).map(s => s.replace(/^\s*(?:\d+[.．、)]|[・●\-])\s*/, '').trim()).filter(Boolean);
@@ -86,7 +124,7 @@ export function normalizeHistory(messages, { chatID, chatTitle } = {}) {
 }
 
 export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24, targetChatID }) {
-  const findings = [], sentences = splitInstructions(draft);
+  const findings = [], sentences = splitInstructions(stripPlaceholders(draft));
   const end = new Date(now).getTime(), start = end - windowHours * 3600000;
   const others = normalizeHistory(messages).filter(m => !m.isSender && (!m.at || (Date.parse(m.at) >= start && Date.parse(m.at) <= end))).sort((a,b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
   const readable = m => [m.text, ...m.attachments.map(a => a.description)].filter(Boolean).join('\n');
@@ -96,7 +134,9 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
   const dateMessages = [...others].reverse().filter(m => /変えて|にして|変更|ずらして|日時は/.test(readable(m)) && Object.values(dateParts(readable(m), m.at || now)).some(v => v !== undefined));
   const addressMessages = [...others].reverse().filter(m => /住所は|正しくは|訂正|変わりました|〒/.test(readable(m)) && Object.values(address(readable(m))).some(Boolean));
   for (const m of others) {
-    const content = norm(readable(m));
+    const content = norm(plainText(readable(m)));
+    // 別チャットの発言は、同じ案件（人名・一般語を除いた案件語が共通）のときだけ照合する。
+    if (targetChatID && String(m.chatID) !== String(targetChatID) && !sameCase(m, String(draft ?? ''), content)) continue;
     // 「ここ」は画像を参照するキャプションであり、場所を読み取った説明ではない。
     // 2026-12-03 金さん判断: 未読画像で止めるのは送り先チャット自身のものだけ。別チャットの未読画像では止めない。
     const inTarget = !targetChatID || String(m.chatID) === String(targetChatID);

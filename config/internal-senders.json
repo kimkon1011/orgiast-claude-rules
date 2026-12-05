@@ -41,6 +41,51 @@
       "chatId": "!Rymw7inNTS9Zh9mgvtHL:beeper.local",
       "name": "倉庫リーダー×倉庫社員",
       "email": "kim@orgiast.jp"
+    },
+    {
+      "chatId": "!PzK2rdTmHnnQsqRdU7HL:beeper.local",
+      "name": "佐藤優奈　確認DMへ",
+      "email": "satou@orgiast.jp"
+    },
+    {
+      "chatId": "!TZs3cdxZff4VJHaLwLW3:beeper.local",
+      "name": "高寺　奨",
+      "source": "config/customer-reply-watch.json の internalNames に「高寺」"
+    },
+    {
+      "chatId": "!NgaMUW3wVLisPpR4h0ZO:beeper.local",
+      "name": "西村　希望",
+      "source": "config/customer-reply-watch.json の internalNames に「西村 希望」"
+    },
+    {
+      "chatId": "!xFJQFzBuwzpTcbfyz6W6:beeper.local",
+      "name": "大平 沙織",
+      "source": "config/customer-reply-watch.json の internalNames に「大平沙織」"
+    },
+    {
+      "chatId": "!eHMrDYZuSrt2vYYiGrfB:beeper.local",
+      "name": "望月果乃",
+      "source": "config/customer-reply-watch.json の internalNames に「望月果乃」"
+    },
+    {
+      "chatId": "!dZmxIO9yrBk6MVqKbXtQ:beeper.local",
+      "name": "増田裕子",
+      "source": "config/staff-addresses.json の masuda.orgiast@gmail.com"
+    },
+    {
+      "chatId": "!d4LNNnRFAB0xH0zf9SXJ:beeper.local",
+      "name": "佐藤優奈 & 澤山（グループ）",
+      "source": "config/customer-reply-watch.json の internalNames に「佐藤優奈」「澤山」"
+    },
+    {
+      "chatId": "!Nh2IUbdj4xmzn3rzDS9T:beeper.local",
+      "name": "辻有香 & 白川（グループ）",
+      "source": "config/customer-reply-watch.json の internalNames に「白川」"
+    },
+    {
+      "chatId": "!G2irpwawwKLrdyuzbQSF:beeper.local",
+      "name": "獲得リーダー×社員（グループ）",
+      "source": "config/customer-reply-watch.json の internalNames に「泉弘美」「百瀬」"
     }
   ]
 }

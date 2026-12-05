@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
+import { assertExternalLinks } from './share-before-send-gate.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 
 export class BeeperApiError extends Error {
@@ -169,6 +170,8 @@ export async function listMessages(chatID, { limit, cursor, direction } = {}, op
 
 export async function sendMessage(chatID, text, { replyToMessageID, attachment } = {}, options = {}) {
   assertPreSendPass({ chatID, text, home: options.env?.ORGIAST_HOME || process.env.ORGIAST_HOME || os.homedir() });
+  // A Beeper chat ID does not identify the recipients' Google accounts.
+  await assertExternalLinks(text);
   const body = { text };
   if (replyToMessageID) body.replyToMessageID = replyToMessageID;
   if (attachment) body.attachment = attachment;

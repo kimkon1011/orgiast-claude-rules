@@ -12,6 +12,7 @@ import { displayPcNames } from './lib/pc-display.mjs';
 import { mailboxDraftLabel } from './lib/drafts-auto-cleared.mjs';
 import { active, CATEGORY, DAY } from './lib/fleet-chase-policy.mjs';
 import { externalFile, readSkips, isSkipped, addSkip, saveAnswer } from './lib/external-waiting-state.mjs';
+import { hasDwdKey } from './lib/deadline-seat.mjs';
 
 export function readJson(file, fallback = null) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
@@ -51,7 +52,7 @@ export const EXTERNAL_STALE_MS = 3 * 3600_000;
 const jstHour = now => new Date(now + 9 * 3600_000).getUTCHours();
 export const ageLabel = item => item.ageHours != null && item.ageHours < 48 ? `${item.ageHours}時間待ち` : `${item.ageDays}日待ち`;
 // 社外の人を待たせている返信。状態ファイルを読むだけ（hook の予算を守るためネットワークには行かない）。
-export function collectExternal({ home, now }) {
+export function collectExternal({ home, now, hasKey = hasDwdKey() }) {
   const state = readJson(externalFile(home), null);
   if (!state) return [];
   const skips = readSkips(home), out = [];
@@ -64,7 +65,8 @@ export function collectExternal({ home, now }) {
   });
   // 毎時 8〜21 時の巡回なので、夜間は古くて当然。日中は3時間、夜明け後は14時間を超えたら止まっているとみなす。
   const stale = !(age <= EXTERNAL_STALE_MS) && (jstHour(now) >= 9 || age > 14 * 3600_000) || Number.isNaN(age);
-  if (stale || failed.length) {
+  // DWD の鍵が無い席は external-waiting を走らせない設計なので、未走査を「止まった」と誤報しない。
+  if (hasKey && (stale || failed.length)) {
     const reason = failed.map(([mailbox, source]) => `${mailbox}: ${source.error || '取得失敗'}`).join(' / ') || 'なし';
     out.push({ id: 'ex:monitor', source: 'external', external: true, warning: true, title: `社外返信の監視が止まっています（最終更新 ${state.generatedAt || '不明'} / エラー ${reason}）`, ask: '監視を直す（Claude が対応）', waitingSince: state.generatedAt || new Date(now).toISOString(), ageDays: 0, route: {} });
   }
@@ -81,9 +83,9 @@ export function formatList(items) {
   const line = item => `・${item.title} ／ 答えてほしいこと: ${item.ask} ／ ${ageLabel(item)}${item.progress ? ` ／ ${item.progress}` : ''}`;
   return [...(external.length ? [`🔴 社外の人を待たせています ${external.filter(item => !item.warning).length} 件（古い順）`, ...external.map(line)] : []), `📌 kim の返事待ち ${internal.length} 件（古い順）`, ...internal.map(line)].join('\n');
 }
-export function collectAwaiting({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), budgetMs = Infinity, sessionId = '' } = {}) {
+export function collectAwaiting({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), budgetMs = Infinity, sessionId = '', hasKey = hasDwdKey() } = {}) {
   const started = performance.now();
-  const external = collectExternal({ home, now });
+  const external = collectExternal({ home, now, hasKey });
   const result = [];
   for (const row of latestOpenPromises(readLedger(ledgerFile(home)))) {
     const exhausted = row.status === 'stalled' && (row.resumeCount ?? 0) >= MAX_RESUMES;

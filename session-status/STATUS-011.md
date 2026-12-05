@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-06 04:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-06 05:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 131
+- 案件数: 132
 
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
@@ -29,7 +29,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/06 04:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/06 05:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -126,6 +126,7 @@
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・untried-paths-rule-011-1206・停止・最終更新 12/06 02:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・write-ok-d297833a・完了・WRITE_OK.txt を作成し、別経路の読み戻しで8バイト完全一致を確認した・期限なし・次:なし
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認
 - 011・ynakano-draft-1127・完了（残りは下書き3通の削除許可だけ）・2026-11-28 18:10 JST に seisaku-team@ を gmail-search.mjs で再読み取り。中野様が 11/26 22:36 に 12/9(水)16:00〜17:00 を確定 → 2026-11-27 21:05 JST に seisaku-team@ から Meet URL（https://meet.google.com/・期限なし（打合せ本番 2026-12-09 16:00）・次:お客様対応は不要。古い候補提示の下書き3通（1a1f88b5dae6b8cc / 1a2109178335ddb5 / 1a2111e733b26549）は削除に kim の許可が要るため残置。kim-inbox ki-20261126171146-4b95 のうち「返信を送ってよいか」は送信済みで不要。

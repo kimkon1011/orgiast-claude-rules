@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261120030747-94aa",
+  "createdAt": "2026-11-20T03:07:47.737Z",
+  "sessionId": "e70231a2-f0ad-413c-be18-6380f287a3ae",
+  "dedupeKey": "lost-prompt:e7e7af04-728b-4bd8-946c-156f46b2b4bd",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T03:07:47.737Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T03:07:47.737Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "DELL",
+  "text": "Claude Code 未達の返答 (e70231a2-f0ad-413c-be18-6380f287a3ae)\nファインステイール様へすでに提出している見積もり出して\n名古屋開催分ではなく東京開催の分で",
+  "status": "seen",
+  "shownSessions": [
+    "e70231a2-f0ad-413c-be18-6380f287a3ae"
+  ],
+  "shownCount": 4,
+  "lastShownAt": "2026-11-20T05:45:54.358Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "bae3fa0ab89907170902aef4cfbf72985d2515f7a37588e64bbeb5ba04144cd5",
+    "count": 1,
+    "lastAt": "2026-11-20T05:47:07.265Z",
+    "sessions": {
+      "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T05:47:07.265Z"
+      }
+    }
+  }
+}

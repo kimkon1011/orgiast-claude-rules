@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261123163010-4517",
+  "createdAt": "2026-11-23T16:30:10.877Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-done:e569c6c3-83d73cb4-ebfeffc0-2e49d324-14713341-f1e17134-b2ee50d2-9704fdde",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T16:30:10.877Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-23T16:30:10.877Z",
+  "kind": "info",
+  "source": "auto-progress-done",
+  "from": "014DELL",
+  "text": "✅ check 達成: ブース営業 読み取りCLI の Codex 結果\n達成を確認\n確認コマンド: node -e \"process.exit(require('fs').existsSync('C:/Users/USER/gb-offload/hourly-1123-19/result.md')?0:1)\"\n作業ID: 877bd9a8-228f-4777-8d61-be79a117ae28\nkim がすること: なし（台帳上。成果物の指定なし）",
+  "status": "seen",
+  "shownSessions": [
+    "f26d08da-bbd2-4767-a53b-fd99f47e4f68"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-23T19:18:55.525Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

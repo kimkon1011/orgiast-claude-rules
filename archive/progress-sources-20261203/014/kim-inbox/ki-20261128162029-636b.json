@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261128162029-636b",
+  "createdAt": "2026-11-28T16:20:29.073Z",
+  "sessionId": "e0f146f5-fffc-4720-8032-38028a6e8cd4",
+  "dedupeKey": "e0f146f5-fffc-4720-8032-38028a6e8cd4",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T16:20:29.073Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜【11/29/00:30まで】セッション\n理由: Codex の無人枠が切れているため、必要な操作が実行できない\n確認事項: Codex の無人枠が復活する 2026-11-29 0:00 JST を待ち、その後 lane-health の分類を直してから、014 で register-reply-notify.ps1 を実行する",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T08:47:04.670Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "347551de8afa7f49c3da2055831a4cd97d510dc83c88233e936ad79835af48ac",
+    "count": 1,
+    "lastAt": "2026-11-30T08:47:43.120Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-30",
+        "at": "2026-11-30T08:47:43.120Z"
+      }
+    }
+  }
+}

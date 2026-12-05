@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202191129-7f99",
+  "createdAt": "2026-12-02T19:11:29.459Z",
+  "sessionId": "28797a8f-fb6a-41fb-93a4-a9c4768bf2f4",
+  "dedupeKey": "lost-prompt:28797a8f-fb6a-41fb-93a4-a9c4768bf2f4",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T19:11:29.459Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T19:11:29.459Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (28797a8f-fb6a-41fb-93a4-a9c4768bf2f4)\n1件: あなたは 014（このPC、014DELL、Windowsユーザー USER、ホーム C:\\\\Users\\\\USER）上の Claude Code です。モデル",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261129102020-43ca",
+  "createdAt": "2026-11-29T10:20:20.687Z",
+  "sessionId": "f0cffe74-3ed5-4524-8215-a1bb48c25204",
+  "dedupeKey": "f0cffe74-3ed5-4524-8215-a1bb48c25204",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T10:20:20.687Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜セッション\n理由: セッションの最終クローズ (/session-close) がツール呼び出し回数制限で実行できず、手動での実行承認が必要\n確認事項: kim に /session-close コマンドの実行承認を依頼し、承認後にセッションを正式にクローズする",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-29T10:47:04.396Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "46bef7afca4ad2f90211c048bcc290e76d7514412a3f1d35127b6a38b17a9daa",
+    "count": 1,
+    "lastAt": "2026-11-29T10:47:36.782Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T10:47:36.782Z"
+      }
+    }
+  }
+}

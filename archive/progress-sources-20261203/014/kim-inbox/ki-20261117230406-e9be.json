@@ -1,0 +1,43 @@
+{
+  "id": "ki-20261117230406-e9be",
+  "createdAt": "2026-11-17T23:04:06.771Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "【作業用014・毎時自動起動 11/18】Codex 枠切れ時の代わりのAI（DeepSeek）が毎回落ちる不具合の修正 PR #2306 のマージ可否\n\n起きたこと: Codex の無人枠が切れると代わりに DeepSeek へ回す仕組みが、モデル名を受け付けないエラー（unrecognized_model）で毎回失敗していました。このため停滞スイーパーが「同じ作業が3回連続で失敗」と報告していました。\n直した内容: このエラーが出たら DeepSeek をすぐ「故障」と記録し、次からは候補から外して別の安いAIへ回します（DeepSeek 自体を使えるようにする修正ではありません）。\n検証: Windows でテスト 298件中 297件成功・失敗0件（1件は対象外でスキップ）、差分の書式チェックも問題なし。\nPR: https://github.com/kimkon1011/orgiast-claude-rules/pull/2306\n判断してほしいこと: 全PCに配布されるため、マージしてよいか。\n返事の例: 「2306 マージして」／「2306 待って」\n",
+  "status": "open",
+  "shownSessions": [
+    "202dd235-1ee0-469e-94e9-32a0ab61d5e4",
+    "e20aa9de-6bc9-4366-b79c-3fd41e7e7c82",
+    "fd960e54-d4e4-45df-a244-a167e3083d13",
+    "4be26cc7-8704-4085-9fa1-e30d4e8c69a7",
+    "1324c1dc-67f2-4494-aa77-3a385384ca0f",
+    "07d9ba11-f8cb-4b4d-9ca5-8dddda26f24c"
+  ],
+  "shownCount": 7,
+  "lastShownAt": "2026-11-27T13:24:19.020Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "58f9ff9b3aac39a8073fd47a74e68badd92d544c67916504e1fd4966434820c5",
+    "count": 4,
+    "lastAt": "2026-11-20T11:32:07.114Z",
+    "sessions": {
+      "e20aa9de-6bc9-4366-b79c-3fd41e7e7c82": {
+        "day": "2026-11-18",
+        "at": "2026-11-18T04:45:08.354Z"
+      },
+      "fd960e54-d4e4-45df-a244-a167e3083d13": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T11:32:07.114Z"
+      },
+      "1324c1dc-67f2-4494-aa77-3a385384ca0f": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T05:53:03.992Z"
+      }
+    }
+  }
+}

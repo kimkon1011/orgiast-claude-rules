@@ -1,0 +1,20 @@
+{
+  "id": "ki-20261115213006-8549",
+  "createdAt": "2026-11-15T21:30:06.790Z",
+  "dedupeKey": "morning-session-sweep:DELL:2026-11-16",
+  "repeatCount": 1,
+  "lastAt": "2026-11-15T21:30:06.790Z",
+  "kind": "info",
+  "source": "morning-session-sweep",
+  "from": "DELL",
+  "text": "早朝セッション巡回（DELL）: kim 待ち 1件／作業途中 0件／外部待ち 0件（計 1件）\n・014｜サポリス様（黒葛原様）Reブースの返信を引き継ぎ、kim の承認後に送信する｜kim 待ち｜期限: 11/15/18:00｜同じ前提にそろえ、大阪・福岡・3m×3m は別にお見積りすると明記した →これもつｋつて。\nナレッジ同期: 昨日の吸い上げ 0件・統合 0件・ゲート化候補 0件・未同期PC 0台\n自動実行の未クローズ 41件（kim の対応不要）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261127060745-6359",
+  "createdAt": "2026-11-27T06:07:45.985Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T06:07:45.985Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-27T06:07:45.985Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "スマホでの待機に必要なセッションが足りません。目標は3本ですが、今は0本（なし）です。3本を開いてみましたが、30秒たっても足りないままです。",
+  "status": "seen",
+  "shownSessions": [
+    "639df0ef-d49f-4214-b5e2-fcf25a8e5921",
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da",
+    "a47625f3-6ce5-4e97-a6f0-bb80a72b3fe7"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-11-27T07:20:32.924Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

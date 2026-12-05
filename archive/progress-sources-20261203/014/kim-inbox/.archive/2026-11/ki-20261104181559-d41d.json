@@ -1,0 +1,33 @@
+{
+  "id": "ki-20261104181559-d41d",
+  "createdAt": "2026-11-04T18:15:59.888Z",
+  "repeatCount": 6,
+  "lastAt": "2026-11-11T18:27:54.984Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "毎日のお知らせ\n\n## 📋 Googleタスク: kim の操作・判断待ち（35件 / 最終更新 00:45）\n### 送信待ちの下書き（3件）\n- **カフェのケータリング準備** — ソニー生命への見積書再送メール＋第一総合企画 北浦様への電話メモ → 下書き: `~/.claude/gtasks-drafts/NkJIRmhhYTYzV1ZZaVM2Qg.md`（**未送信*…\n- **住民票（ハンサードのため）** — 湯谷さんに提出形式（日本語原本可否・英訳要否・提出先）を確認するメール → 下書き: `~/.claude/gtasks-drafts/WndzdXRZUXhIOHhGdml2Wg.md`（**…\n- **岐阜に申し込む** — 会社情報（企業名・住所・電話・小間仕様・振込口座・事務局連絡先）の準備ができました\n### kim の操作が要る（23件）\n- **OCBC100円両替（6ヶ月しないと凍結） - 、https://drive.google.com/file/d/1TQzUtBV0XDh8-Redy_XPNopm_DVibaEQ/view?usp=drive_link** — …\n- **西遊馬解約連絡** — 3操作\n- **社内イベント百貨店の価格見直し** — 各品目の条件（送料/設営/撤去/人件費）を確認して、（リポジトリ/業者）を教えてください\n- **テグスとスリーブとカシメ機を基本セットに** —\n- **MicroUSBケーブルを出張バッグにいれる** —\n- **空也もなか買う** — 「空也もなか買う」は kim 本人の店頭購入（銀座6丁目・空也）で Claude は代行できません。購入後にこのタスクを完了にしてください。\n- **取締役 - 2030年の3月末までに取締役の再任をしないと罰金** — 東邦鋼業㈱の取締役 野村喜広・野村功勇と監査役 野村恵子は、2030年6月30日までに開催する定時株主総会で再任決議→終結日から2週間以内に重任登記（3名とも…\n- **年始挨拶、組織図作って挨拶してるしてない調べる - 名刺交換していない人は必ず自分から挨拶する** — 1操作: 実際の挨拶（訪問／連絡）。Claudeは外部送信しないため、案内文が必要なら下書きのみ用意します。下書き: ~/.c…\n- **AI使って人事評価** — 1操作: 上長に配るAI**法人プラン**をどちらにするか決める（Claude Team か ChatGPT Business）。それ以外（プロンプト雛形・社内規程ドラフト・Phase1のGAS実装）は…\n- 他23件\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://drive.google.com/file/d/1TQzUtBV0XDh8-Redy_XPNopm_DVibaEQ/view?usp=drive_link**",
+  "status": "seen",
+  "shownSessions": [
+    "d1513f05-68d1-42f4-ba53-b8612a93642b",
+    "91b78549-3b3e-4d75-acd8-fe9bbab5d336"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-13T10:01:09.781Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "326d08cbe26f3786ce6f50539409f618897e38fd4bef577d4174fd0b6c8acd2a",
+    "count": 1,
+    "lastAt": "2026-11-13T10:07:55.730Z",
+    "sessions": {
+      "91b78549-3b3e-4d75-acd8-fe9bbab5d336": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T10:07:55.730Z"
+      }
+    }
+  }
+}

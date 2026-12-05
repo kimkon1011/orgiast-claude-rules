@@ -1,0 +1,41 @@
+{
+  "id": "mail-chase-e20f926a09d4c1eb-6111461c-1",
+  "from": "kim-PC",
+  "to": "DELL",
+  "replyTo": "",
+  "kind": "note",
+  "body": "【追跡 1回目 / 原本 mail-rollout-8fd88760e20f926a09d4c1eb / 初回 2026-11-04T15:00:11.375Z】\n[作業依頼] 夜間のルール遵守報告が kim-PC に届いていません。`node tools/setup.mjs --converge` を実行し、その出力末尾 20 行を返信してください。",
+  "why": "【再送1】[作業依頼][ルール遵守] DELL 遵守報告なし（最終 なし、最終poll 2026-11-04T14:58:55.660Z）",
+  "createdAt": "2026-11-04T15:09:47.712Z",
+  "expiresAt": "2026-11-07T15:00:11.375Z",
+  "status": "expired",
+  "deliveredAt": "2026-11-04T15:10:08.260Z",
+  "deliveredBy": "DELL",
+  "resultBody": "",
+  "resultAt": "",
+  "seenAt": "2026-11-04T19:24:59.990Z",
+  "seenBy": "DELL:d7f53a1a-aa43-4d95-9e87-1294b91685d8",
+  "ackAt": "",
+  "failedAt": "",
+  "failReason": "",
+  "auto": "false",
+  "hop": "0",
+  "priority": "urgent",
+  "receipts": "",
+  "meta": "",
+  "exec": "",
+  "execCwd": "",
+  "resumeSessionId": "",
+  "readAt": null,
+  "receivedAt": "2026-11-04T15:10:11.413Z",
+  "presentedAt": "2026-11-07T10:47:54.357Z",
+  "presentedSession": "76b59c96-23ee-42ec-a8ab-012eaa591b0b",
+  "arrivalNotificationReservedAt": null,
+  "pendingServer": [],
+  "attempts": {
+    "seen": 5
+  },
+  "abandonedServer": [
+    "seen"
+  ]
+}

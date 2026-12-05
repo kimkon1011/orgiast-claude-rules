@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261128001152-a89e",
+  "createdAt": "2026-11-28T00:11:52.530Z",
+  "sessionId": "c3de29fd-8a4c-4d6d-8391-81836628b5a9",
+  "dedupeKey": "lost-prompt:c3de29fd-8a4c-4d6d-8391-81836628b5a9",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T00:11:52.530Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-28T00:11:52.530Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (c3de29fd-8a4c-4d6d-8391-81836628b5a9)\n1件: /session-start 【グロボの毎時定時起動】金さんは不在の前提で、このセッションは無人で自走する。AskUserQuestion や金さんへの質問で止",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T08:47:04.670Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "c3caa2c0e36e454383eab365ee6f35350a4e4bc01fd165d94a74ba2b16e7145e",
+    "count": 1,
+    "lastAt": "2026-11-30T08:47:43.120Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-30",
+        "at": "2026-11-30T08:47:43.120Z"
+      }
+    }
+  }
+}

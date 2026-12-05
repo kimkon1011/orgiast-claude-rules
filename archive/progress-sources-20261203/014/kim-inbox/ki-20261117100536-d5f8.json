@@ -1,0 +1,39 @@
+{
+  "id": "ki-20261117100536-d5f8",
+  "createdAt": "2026-11-17T10:05:36.410Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "【PR #2233 マージ可否】codex-do で指示書先頭が lane: codex のとき、Codex 無人枠切れ・クールダウンでも代替AI（deepseek等）へ回さず exit 75（後で再実行）にする修正。11/17 に料金表で代替AIが出典なし金額を作った事故の再発防止。https://github.com/kimkon1011/orgiast-claude-rules/pull/2233 （github.com は kimkon1011 アカウントで開いてください）。変更: tools/codex-do.mjs +25行、tools/codex-do.test.mjs。検証: Windows で関連テスト6/6合格・git diff --check クリーン・head 0a7c0a63・MERGEABLE。lane: codex が無い指示書の動作は不変。返事の例:「2233 マージしてよい」または「2233 待って <理由>」\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://github.com/kimkon1011/orgiast-claude-rules/pull/2233",
+  "status": "open",
+  "shownSessions": [
+    "empty-state-draft",
+    "202dd235-1ee0-469e-94e9-32a0ab61d5e4",
+    "fd960e54-d4e4-45df-a244-a167e3083d13",
+    "1324c1dc-67f2-4494-aa77-3a385384ca0f",
+    "61bb58dd-189e-477d-94c8-3a015af0a1f3",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 8,
+  "lastShownAt": "2026-11-28T06:47:04.426Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "44c862ad81d78112530c172823e67dcc9aeafb669b7dac8f2dd57ab3b2aff9e6",
+    "count": 2,
+    "lastAt": "2026-11-19T07:26:24.148Z",
+    "sessions": {
+      "fd960e54-d4e4-45df-a244-a167e3083d13": {
+        "day": "2026-11-18",
+        "at": "2026-11-18T10:54:56.262Z"
+      },
+      "1324c1dc-67f2-4494-aa77-3a385384ca0f": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T07:26:24.148Z"
+      }
+    }
+  }
+}

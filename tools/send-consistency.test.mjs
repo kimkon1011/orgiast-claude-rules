@@ -1,0 +1,406 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { checkSendConsistency, formatConsistencyFindings, topicAnchors, sameTopic } from './lib/send-consistency.mjs';
+import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput } from './send-consistency-check.mjs';
+
+const base={channel:'gmail',to:'customer@example.com',subject:'お見積り',text:'ご案内します。',draftId:'d1',now:'2026-11-27T12:00:00+09:00',draftReadAt:'2026-11-27T10:00:00+09:00'};
+const directive={id:'no-ai-note',since:'2026-11-27',pattern:'(AI|Claude|自動作成|自動生成|生成AI)(が|で|により|による)?(作成|下書き|生成)|※.*AI',message:'金さんの指示でAI注記を外す'};
+const cases=[
+ ['C1','008再確認手順の華の湯・梅津・河村 draftId', {scheduledSends:['華の湯','梅津','河村'].map(name=>({draftId:'d1',where:`008/recheck-prompt-kim.md:${name}`}))},['DUP_SCHEDULED']],
+ ['C2','同一宛先・正規化件名の送信済み',{sentHistory:[{to:base.to,subject:'Re: Fwd: お 見積り',at:'2026-11-26'}]},['DUP_ALREADY_SENT']],
+ ['C3','sent-registryの同一draftId',{sentHistory:[{draftId:'d1',at:'2025-01-01'}]},['DUP_ALREADY_SENT']],
+ ['C4','11/29（金）の曜日',{text:'開催: 11/29（金）'},['DATE_WEEKDAY_MISMATCH']],
+ ['C5','ブース営業CC漏れ',{requiredCc:['satou@orgiast.jp']},['CC_MISSING']],
+ ['C6','AI注記の外し忘れ',{text:'※本メールはAIが作成しました',directives:[directive]},['DIRECTIVE_NOT_APPLIED']],
+ ['C7','別アカウントの同件下書き',{otherDrafts:[{account:'kim@orgiast.jp',to:base.to,subject:base.subject,draftId:'d2'}]},['DUP_OTHER_DRAFT']],
+ ['C8','過ぎた候補日時',{text:'候補日: 11/26 14:00'},['DATE_PAST']],
+ ['C9','直前の新着で日程変更',{text:'12/3 14:00',threadMessages:[{side:'external',at:'2026-11-27T11:00:00+09:00',text:'12/3 は難しく 12/4 15時でお願いします'}]},['INBOUND_NEWER','INBOUND_CONFLICT']],
+ ['C10','過去の金額と矛盾',{text:'金額は15万円です',threadMessages:[{side:'self',text:'金額は12万円です'}]},['CONTRADICTS_PAST']],
+ ['C11','送信履歴取得不能',{unverified:['sentHistory']},['UNVERIFIED_sentHistory']],
+ ['C12','すべて整合',{text:'山田様\n開催: 11/29（日） 14:00\n金額12万円、数量2台',knownNames:['山田'],cc:['satou@orgiast.jp'],requiredCc:['satou@orgiast.jp'],directives:[directive],threadMessages:[{side:'external',at:'2026-11-27T09:00:00+09:00',text:'11/29 14:00'}]},[]],
+ ['C13','過去資料の言及は除外',{text:'11/20にいただいた資料、ありがとうございます。'},[]],
+];
+for(const [id,title,patch,expected] of cases)test(`${id} ${title}`,t=>{
+ const result=checkSendConsistency({...base,...patch});const actual=[...new Set(result.findings.map(f=>f.code))];
+ t.diagnostic('CASE_RESULT '+JSON.stringify({id,title,expected,actual,pass:JSON.stringify(actual)===JSON.stringify(expected)}));
+ assert.deepEqual(actual,expected);assert.equal(result.ok,expected.length===0);
+ if(id==='C4')assert.ok(result.findings[0].where.includes('11/29（金）'));
+ if(id==='C9')assert.ok(result.findings.find(f=>f.code==='INBOUND_CONFLICT').where.includes('12/3 14:00'));
+});
+test('実装済み読み取りの失敗はallowUnverifiedの理由があっても停止',()=>{
+ const input={...base,unverified:['calendarEvents']};
+ assert.equal(checkSendConsistency(input,{allowUnverified:['calendarEvents']}).ok,false);
+ const result=checkSendConsistency(input,{allowUnverified:['calendarEvents'],unverifiedReasons:{calendarEvents:'日程を含まない単純な受領連絡'}});
+ assert.equal(result.ok,false);assert.equal(result.findings[0].code,'UNVERIFIED_calendarEvents');assert.notEqual(result.findings[0].severity,'warning');
+});
+test('14日超・別宛先・自身の下書き・変更説明は誤検出しない',()=>{
+ assert.equal(checkSendConsistency({...base,text:'改めて金額15万円です',sentHistory:[{to:base.to,subject:base.subject,at:'2026-11-01'},{to:'other@example.com',subject:base.subject,at:'2026-11-26'}],otherDrafts:[{to:base.to,subject:base.subject,draftId:'d1'}],threadMessages:[{side:'self',text:'12万円'}]}).ok,true);
+});
+test('氏名・カレンダー・数量の不一致を検出',()=>{
+ const result=checkSendConsistency({...base,text:'河村様\n開催: 12/3 14:00、3台',knownNames:['山田'],calendarEvents:[{sameCase:true,start:'2026-12-04T15:00:00+09:00'}],threadMessages:[{side:'self',text:'2台'}]});
+ for(const code of ['NAME_MISMATCH','CAL_MISMATCH','CONTRADICTS_PAST'])assert.ok(result.findings.some(f=>f.code===code));
+ assert.match(formatConsistencyFindings(result.findings),/^送信前の整合性チェック: 送信を止めました/);
+});
+test('同一件名でも自社送信後に相手返信があれば返信下書きを再送扱いにしない',()=>{
+ const result=checkSendConsistency({...base,now:'2026-12-03T12:00:00+09:00',threadId:'fdl',draftId:'reply-draft',text:'石川様\nご質問へ回答します。',sentHistory:[{to:base.to,threadId:'fdl',subject:'【御請求書送付】270301FDL',text:'請求書を送付します。',at:'2026-11-27T10:00:00+09:00'}],subject:'Re: 【御請求書送付】270301FDL',threadMessages:[{side:'external',threadId:'fdl',sender:base.to,at:'2026-12-01T10:00:00+09:00',text:'請求内容について質問です。'}]});
+ assert.equal(result.findings.some(f=>f.code==='DUP_ALREADY_SENT'),false);
+});
+test('相手返信後でも同じ本文の再送と別下書き残存は従来どおり止める',()=>{
+ const input={...base,threadId:'fdl',draftId:'reply-draft',text:'同一本文を再送します。',sentHistory:[{to:base.to,threadId:'fdl',subject:base.subject,text:'同一本文を再送します。',at:'2026-11-27T10:00:00+09:00'}],threadMessages:[{side:'external',threadId:'fdl',sender:base.to,at:'2026-11-27T11:00:00+09:00',text:'質問です。'}]};
+ assert.ok(checkSendConsistency(input).findings.some(f=>f.code==='DUP_ALREADY_SENT'));
+ assert.ok(checkSendConsistency({...input,otherDrafts:[{to:base.to,subject:base.subject,draftId:'other-draft'}]}).findings.some(f=>f.code==='DUP_OTHER_DRAFT'));
+});
+test('相手本文の漢字姓名をknownNamesへ補完し姓だけの宛名を許す',async t=>{
+ const home=temp(t);
+ const data=await collectSendConsistency({...base,text:'石川 様\nご質問へ回答します。'}, {home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[{side:'external',sender:'ISHIKAWA (FDL) <customer@example.com>',text:'石川 一希\nよろしくお願いいたします。',at:'2026-11-27T09:00:00+09:00'}],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}});
+ assert.ok(data.knownNames.includes('石川 一希'));
+ assert.equal(checkSendConsistency(data).findings.some(f=>f.code==='NAME_MISMATCH'),false);
+});
+test('返信の件名例外は同一スレッドの未回答新着だけに限定する',()=>{
+ const sent={to:base.to,subject:base.subject,threadId:'fdl',text:'以前の資料です。',at:'2026-11-27T09:00:00+09:00'};
+ const inbound={threadId:'fdl',side:'external',sender:base.to,text:'質問があります。',at:'2026-11-27T09:30:00+09:00'};
+ const input={...base,threadId:'fdl',sentHistory:[sent],threadMessages:[inbound]};
+ const duplicate=value=>checkSendConsistency(value).findings.some(f=>f.code==='DUP_ALREADY_SENT');
+ assert.equal(duplicate(input),false);
+ for(const change of [
+  {threadId:undefined},
+  {sentHistory:[{...sent,threadId:'other'}]},
+  {sentHistory:[{...sent,threadId:undefined}]},
+  {threadMessages:[{...inbound,threadId:'other'}]},
+  {threadMessages:[{...inbound,sender:'someone-else@example.com'}]},
+  {threadMessages:[{...inbound,side:undefined}]},
+  {threadMessages:[{...inbound,at:'2026-11-28T09:30:00+09:00'}]},
+  {threadMessages:[inbound,{...sent,side:'self',at:'2026-11-27T09:45:00+09:00'}]},
+  {sentHistory:[sent,{...sent,text:'回答済みです。',at:'2026-11-27T09:45:00+09:00'}]},
+  {account:'seisaku-team@orgiast.jp',sentHistory:[{...sent,account:'kim@orgiast.jp'}]},
+ ]) assert.equal(duplicate({...input,...change}),true,JSON.stringify(change));
+});
+test('氏名の省略は姓の境界だけ許し任意の前方一致は許さない',()=>{
+ for(const [known,salutation,allowed] of [
+  ['石川 一希','石川',true],['石川　一希','石川',true],['林 一郎','林',true],
+  ['石川 一希','石',false],['石川 一希','石川一',false],['石川 一希','石川二希',false],
+  ['ISHIKAWA (FDL)','I',false],['石川一希','石川一希',true],
+ ]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
+});
+test('本文中の敬称は宛名扱いせず、本物の宛名違いだけ停止する',()=>{
+ const text='石川 様\n\nお振込元のお名前が石川様個人になる場合、入金確認のためお知らせください。';
+ const knownNames=['ISHIKAWA (FDL)','石川 様','佐藤 優奈'];
+ assert.equal(checkSendConsistency({...base,text,knownNames}).findings.some(f=>f.code==='NAME_MISMATCH'),false);
+ assert.equal(checkSendConsistency({...base,text:'鈴木 様\n\nご案内します。',knownNames}).findings.some(f=>f.code==='NAME_MISMATCH'),true);
+});
+test('同じ本文の類似度・ハッシュで重複、空件名は全件重複にしない',()=>{
+ assert.equal(checkSendConsistency({...base,sentHistory:[{to:base.to,text:base.text,at:'2026-11-26'}]}).ok,false);
+ assert.equal(checkSendConsistency({...base,subject:'',sentHistory:[{to:base.to,subjectHash:subjectHash(''),at:'2026-11-26'}],subjectHash:subjectHash('')}).ok,true);
+});
+test('年跨ぎの曜日・同日候補の時刻・日付だけの期限',()=>{
+ assert.equal(checkSendConsistency({...base,now:'2026-12-31T12:00:00+09:00',text:'開催: 1/1（金）'}).ok,true);
+ assert.equal(checkSendConsistency({...base,text:'期限: 11/27'}).ok,true);
+ assert.equal(checkSendConsistency({...base,text:'候補: 11/27 11:00'}).ok,false);
+});
+test('discord: 別件の過去DMは話題が違えばCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'FDLの減額案は12万円です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('discord: 同じ話題なら過去との矛盾をCONTRADICTS_PASTで検出',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'センコー様の打合せは15:00です'}]});
+ assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
+});
+test('discord: 冒頭の宛名は話題アンカーにならず別件の過去DMをCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'佐藤さん、FDLの減額案は12万円です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('discord: 宛名が同じでも同話題なら過去との矛盾をCONTRADICTS_PASTで検出',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の打合せは16:00です',threadMessages:[{side:'self',text:'佐藤さん、センコー様の打合せは15:00です'}]});
+ assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
+});
+test('discord: 汎用カタカナ語（スタッフ）だけ重複する別件の過去DMはCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、センコー様の件です。当日スタッフ費は60,000円です',threadMessages:[{side:'self',text:'佐藤さん、新通様の件です。相場は1台＋スタッフで1日約10万円です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('discord: サービス名（アイミツ）だけ重複する別案件の過去DMはCONTRADICTS_PASTにしない',()=>{
+ const result=checkSendConsistency({...base,channel:'discord',text:'佐藤さん、アイミツのセンコー様は12/4です',threadMessages:[{side:'self',text:'佐藤さん、アイミツの東京冷機様は12/3です'}]});
+ assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+ assert.equal(result.ok,true);
+});
+test('topicAnchors: 冒頭の宛名を除外し途中の○○様はアンカーにする',()=>{
+ const s=topicAnchors('佐藤さん、センコー様の件');
+ assert.ok(!s.has('佐藤'));
+ assert.ok(s.has('センコー'));
+});
+test('topicAnchors/sameTopic: 案件ID・人名・カタカナ・英字とストップリスト',()=>{
+ const a=topicAnchors('261209TAO と 株式会社テスト の件。センコーさんへ送ります。 https://example.com/PR は除外、AI/URL/PC も除外');
+ assert.ok(a.has('261209TAO'));assert.ok(a.has('テスト'));assert.ok(a.has('センコー'));assert.ok(!a.has('PR'));assert.ok(!a.has('AI'));assert.ok(!a.has('URL'));assert.ok(!a.has('PC'));
+ assert.equal(topicAnchors('メールとチャットの件').size,0);
+ assert.equal(sameTopic('センコー様の打合せは15:00です','センコー様の打合せは16:00です'),true);
+ assert.equal(sameTopic('FDLの減額案は12万円です','センコー様の打合せは16:00です'),false);
+});
+function temp(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'consistency-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
+test('afterSendCleanup: 送信済み元下書きだけ削除し404、台帳も読み戻す',async t=>{
+ const home=temp(t);fs.mkdirSync(path.join(home,'.claude','followup-ledger'),{recursive:true});
+ fs.writeFileSync(path.join(home,'.claude','followup-ledger','ledger.json'),JSON.stringify({items:[{id:'r1',draftId:'d1'}]}));
+ const calls=[];let deleted=false;const output=[];
+ const result=await afterSendCleanup({...base,sentMessageId:'m1',scheduledSends:[{draftId:'d1',where:'recheck.md'}]}, {home,stdout:s=>output.push(s),getDraft:async id=>{calls.push(`get:${id}`);return{status:deleted?404:200,ok:!deleted};},deleteDraft:async id=>{calls.push(`delete:${id}`);deleted=true;return{ok:true,status:204};}});
+ assert.equal(result.ok,true);assert.deepEqual(calls,['get:d1','delete:d1','get:d1']);assert.equal(readSentRegistry(home)[0].draftId,'d1');
+ assert.equal(JSON.parse(fs.readFileSync(path.join(home,'.claude','followup-ledger','ledger.json'))).items[0].sendStatus,'送信済み');
+ assert.equal(result.scheduledSends[0].status,'送信済み');assert.equal(output.length,1);
+});
+test('後始末403・削除後残存でも送信済み記録を失わない',async t=>{
+ const home=temp(t);let deleted=0;
+ const result=await afterSendCleanup({...base,sentMessageId:'m1'}, {home,stdout:()=>{},getDraft:async()=>({status:403,ok:false}),deleteDraft:async()=>{deleted++;}});
+ assert.equal(result.ok,false);assert.equal(deleted,0);assert.equal(readSentRegistry(home).length,1);
+ await assert.rejects(afterSendCleanup(base,{home}),/成功ID/);
+});
+test('タスクの多段プロンプトと引用パス、読めない参照を照合',()=>{
+ const files=new Map([[path.resolve('recheck.ps1'),'node test.mjs "prompt.md"'],[path.resolve('prompt.md'),'下書き d1 を再確認']]);
+ const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","node test.mjs recheck.ps1"\n',readFile:f=>{if(!files.has(f))throw Error('欠落');return files.get(f);}});
+ assert.equal(result.rows[0].draftId,'d1');assert.equal(result.failures.length,0);
+ assert.ok(scanScheduled(base,{home:os.tmpdir(),taskCsv:'"task","claude -p missing.md"',readFile:()=>{throw Error('欠落');}}).failures.includes('scheduledSends'));
+});
+test('読めたタスクスクリプト内の古い資料名は全体を取得不能にしない',()=>{
+ const script=path.resolve('task.ps1');
+ const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","powershell.exe -File task.ps1"\n',readFile:file=>{
+  if(file===script)return "# 過去資料 COMPARE.md は削除済み\nnode worker.mjs";
+  if(file.endsWith('worker.mjs'))return '宛先 customer@example.com';
+  throw Object.assign(Error('missing'),{code:'ENOENT'});
+ }});
+ assert.equal(result.failures.length,0);
+});
+test('収集は全APIを注入し、他PC欠落・取得失敗を閉じる',async t=>{
+ const home=temp(t), deps={home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[directive],pcMap:{'008':{}},fleetSnapshot:{labels:['008'],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}};
+ let data=await collectSendConsistency(base,deps);assert.deepEqual(data.unverified,[]);
+ data=await collectSendConsistency(base,{...deps,fleetSnapshot:{...deps.fleetSnapshot,labels:[]},gmailData:async()=>{throw Error('403');}});
+ assert.ok(data.unverified.includes('otherPcState'));assert.ok(data.unverified.includes('sentHistory'));
+});
+test('Discord用fetchImplをSheets・Calendarへ渡さず各クライアントの既定fetchを保つ',async t=>{
+ const home=temp(t);let sheetsOptions,calendarOptions;
+ const data=await collectSendConsistency({...base,channel:'discord'}, {
+  home,taskCsv:'',fetchImpl:async()=>{throw Error('Discord REST fetch must not reach GWS clients');},
+  fetchHistory:async()=>({target:'dm',messages:[]}),
+  createSheetsClient:options=>{sheetsOptions=options;return {get:async()=>[]};},
+  listCalendarEvents:async options=>{calendarOptions=options;return [];},
+  directives:[],pcMap:{},
+ });
+ assert.equal(sheetsOptions.fetchImpl,undefined);
+ assert.equal(calendarOptions.fetchImpl,undefined);
+ assert.ok(!data.unverified.includes('followupLedger'));
+ assert.ok(!data.unverified.includes('calendarEvents'));
+});
+test('Sheets専用fetchImplだけをSheetsクライアントへ渡す',async t=>{
+ const home=temp(t),sheetsFetchImpl=async()=>new Response('{}',{status:200});let sheetsOptions;
+ const data=await collectSendConsistency({...base,channel:'discord'}, {
+  home,taskCsv:'',fetchImpl:async()=>{throw Error('Discord REST fetch must not reach GWS clients');},sheetsFetchImpl,
+  fetchHistory:async()=>({target:'dm',messages:[]}),
+  createSheetsClient:options=>{sheetsOptions=options;return {get:async()=>[]};},
+  listCalendarEvents:async()=>[],directives:[],pcMap:{},
+ });
+ assert.equal(sheetsOptions.fetchImpl,sheetsFetchImpl);
+ assert.ok(!data.unverified.includes('followupLedger'));
+});
+test('reply-queueの自分自身（row.id === input.draftId）はscheduledSendsに入れない', async t => {
+  const home = temp(t);
+  fs.mkdirSync(path.join(home, '.claude', 'reply-queue'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'reply-queue', 'queue.json'), JSON.stringify({ items: {
+    'd1': { id: 'd1', to: base.to, subject: base.subject, state: 'approved', draft: { text: base.text } },
+    'd2': { id: 'd2', to: 'other@example.com', subject: '別件', state: 'approved' },
+  } }));
+  const data = await collectSendConsistency(base, { home, taskCsv: '', gmailData: async () => ({ sentHistory: [], otherDrafts: [], threadMessages: [], failures: [] }), followupRows: async () => [], calendarEvents: async () => [], directives: [], pcMap: {}, fleetSnapshot: { labels: [], checkedAt: base.now, sentHistory: [], scheduledSends: [], otherDrafts: [] } });
+  assert.equal(data.scheduledSends.some(r => r.draftId === 'd1'), false, '自分のdraftIdは除外');
+  assert.ok(data.scheduledSends.some(r => r.draftId === 'd2'), '別の項目は含まれる');
+});
+test('schtasksとreply-queueの一時失敗をそれぞれ1回だけ再試行', async t => {
+ const home=temp(t), calls={task:0,queue:0,wait:[]};
+ const deps={
+  home,
+  execFile:(_file,_args,options)=>{calls.task++;assert.equal(options.timeout,60000);if(calls.task===1)throw Error('busy');return '"task","node worker.mjs"\n';},
+  readJsonFile:()=>{calls.queue++;if(calls.queue===1)throw new SyntaxError('writing');return {items:{}};},
+  wait:async ms=>calls.wait.push(ms),
+  gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}
+ };
+ const data=await collectSendConsistency(base,deps);
+ assert.equal(calls.task,2);assert.equal(calls.queue,2);assert.deepEqual(calls.wait,[500]);assert.ok(!data.unverified.includes('scheduledSends'));
+});
+test('Discordだけは未配備のfleet収集器をunsupportedとして明示し、壊れたスナップショットは停止',async t=>{
+ const home=temp(t), common={home,taskCsv:'',fetchHistory:async()=>({target:'dm',messages:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[directive],pcMap:{'008':{}}};
+ let data=await collectSendConsistency({...base,channel:'discord'},common);
+ assert.ok(data.unsupported.includes('otherPcState'));assert.ok(!data.unverified.includes('otherPcState'));
+ fs.mkdirSync(path.join(home,'.claude'),{recursive:true});fs.writeFileSync(path.join(home,'.claude','send-consistency-fleet.json'),'{broken');
+ data=await collectSendConsistency({...base,channel:'discord'},common);
+ assert.ok(data.unverified.includes('otherPcState'));
+});
+test('CLI 終了コード0/2/3とJSON',async t=>{
+ const home=temp(t),file=path.join(home,'body.txt');fs.writeFileSync(file,base.text);
+ for(const [patch,expected] of [[{},0],[{scheduledSends:[{draftId:'d1'}]},2],[{unverified:['sentHistory']},3]]){
+  const lines=[];const code=await main(['--channel','gmail','--to',base.to,'--body-file',file,'--json'],{readRecentSent:async()=>[],collect:async()=>({...base,...patch}),stdout:s=>lines.push(s)});
+  assert.equal(code,expected);assert.equal(JSON.parse(lines[0]).ok,expected===0);
+ }
+});
+test('Gmail実収集器: DWDの3アカウント・ページ継続・スレッド・CCをモックAPIで照合',async t=>{
+ const home=temp(t),accounts=[],queries=[];
+ const msg=(id,from,to,subject)=>({id,threadId:'thread1',internalDate:String(Date.parse('2026-11-26T12:00:00+09:00')),payload:{headers:[{name:'From',value:from},{name:'To',value:to},{name:'Subject',value:subject},{name:'Cc',value:'past@example.com'}],body:{data:Buffer.from('本文').toString('base64url')}}});
+ const fetchImpl=async(url,options)=>{
+  const u=new URL(url);queries.push(u.searchParams.get('q') || '');assert.equal(options.method,undefined);
+  let data;
+  if(u.pathname.endsWith('/messages'))data={messages:[{id:u.searchParams.has('pageToken')?'m2':'m1'}],...(!u.searchParams.has('pageToken')?{nextPageToken:'page2'}:{})};
+  else if(u.pathname.endsWith('/drafts'))data={drafts:[{id:'d2'}]};
+  else if(u.pathname.includes('/messages/'))data=msg('m','self@example.com',base.to,base.subject);
+  else if(u.pathname.includes('/drafts/'))data={message:msg('draftmsg','self@example.com',base.to,base.subject)};
+  else if(u.pathname.includes('/threads/'))data={messages:[msg('inbound','山田 <customer@example.com>','seisaku-team@orgiast.jp','Re: お見積り')]};
+  else assert.fail(url);
+  return new Response(JSON.stringify(data),{status:200});
+ };
+ const data=await collectSendConsistency({...base,threadId:'thread1',subject:'ブース'}, {home,fetchImpl,getToken:async({user})=>{accounts.push(user);return 'mock-token';},taskCsv:'',followupRows:async()=>[],calendarEvents:async()=>[],pcMap:{'008':{}},fleetSnapshot:{labels:['008'],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}});
+ assert.deepEqual(accounts,['seisaku-team@orgiast.jp','kim@orgiast.jp','cr@orgiast.jp']);assert.equal(data.sentHistory.length,6);assert.equal(data.otherDrafts.length,3);assert.equal(data.threadMessages.length,1);
+ assert.ok(data.requiredCc.includes('satou@orgiast.jp'));assert.ok(data.requiredCc.includes('past@example.com'));assert.deepEqual(data.knownNames,['山田']);assert.deepEqual(data.unverified,[]);
+ assert.ok(queries.some(q=>q.includes('in:sent')&&q.includes('newer_than:14d')&&q.includes(base.to)));
+});
+test('タスクCSVはUTF-8・UTF-16とWindowsの日本語出力を読む',()=>{
+ const text='"再確認","node test.mjs"';
+ assert.equal(decodeTaskOutput(Buffer.from(text)),text);
+ assert.equal(decodeTaskOutput(Buffer.concat([Buffer.from([255,254]),Buffer.from(text,'utf16le')])),text);
+ assert.equal(decodeTaskOutput(Buffer.from([0x93,0xfa,0x96,0x7b])),'日本');
+});
+test('台帳・カレンダーの取得中に届いた新着も最終読み戻しで止める',async t=>{
+ const home=temp(t);
+ const data=await collectSendConsistency({...base,text:'12/3 14:00'}, {home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[],refreshThread:async()=>[{side:'external',at:'2026-11-27T11:59:00+09:00',text:'12/4 15時でお願いします'}]}),followupRows:async()=>[],calendarEvents:async()=>[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}});
+ const result=checkSendConsistency(data);assert.ok(result.findings.some(f=>f.code==='INBOUND_NEWER'));assert.ok(result.findings.some(f=>f.code==='INBOUND_CONFLICT'));
+});
+test('PowerShell 5の再確認ラッパーからclaudeの手順書まで読む',()=>{
+ const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"タスク名","実行するタスク"\n"再確認","powershell.exe -File recheck.ps1"',readFile:file=>file.endsWith('recheck.ps1')?'claude -p "手順書.md"':'下書き d1 を送る'});
+ assert.ok(result.rows.some(row=>row.where.endsWith('手順書.md')&&row.draftId==='d1'));assert.equal(result.failures.length,0);
+});
+test('discord: 自動の業務報告メッセージ（おはようございます。毎日の業務状況報告です。）はCONTRADICTS_PASTを出さない',()=>{
+	 const result=checkSendConsistency({...base,channel:'discord',text:'ビッグパレットの見積りは15万円です',threadMessages:[{side:'self',text:'おはようございます。毎日の業務状況報告です。本日はビッグパレット打合せ、ネット確認、グレー案件フォロー'}]});
+	 assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+	 assert.equal(result.ok,true);
+	});
+test('chat: 同じ案件IDを含む過去メッセージで金額が食い違う場合は従来どおりCONTRADICTS_PASTを検出',()=>{
+	 const result=checkSendConsistency({...base,channel:'discord',text:'270224BIGの予算は15万円です',threadMessages:[{side:'self',text:'270224BIGの予算は10万円です'}]});
+	 assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));
+	});
+test('topicAnchors: 新カタカナストップワード（ビッグ・ホール・ネット・グレー）を除去',()=>{
+	 const a=topicAnchors('ビッグパレット コンベンションホール グレー ネットの件');
+	 assert.ok(!a.has('ビッグ'));assert.ok(!a.has('ホール'));assert.ok(!a.has('グレー'));assert.ok(!a.has('ネット'));
+	 assert.ok(a.has('ビッグパレット'));assert.ok(a.has('コンベンションホール'));
+	});
+// ---------------------------------------------------------------------------
+// dedupeKey 経路の回帰ガード 3本
+// ---------------------------------------------------------------------------
+test('dedupeKey無し: 本文が似ている送信済みで従来どおりDUP_ALREADY_SENT', () => {
+  const text = '【求人情報のご案内】\n' +
+    '求人：株式会社サンプル\n' +
+    '公開URL：https://example.com/job/111\n' +
+    'engageログインURL：https://engage.example.com\n' +
+    'ログインID：sample@example.com\n' +
+    '変更箇所：仕事内容の冒頭（1行目）に追記\n' +
+    '完了の目安：本日中に対応をお願いします。\n' +
+    'Botではなく金に直接ご連絡ください。';
+  const sent = {
+    to: 'customer@example.com',
+    text: '【求人情報のご案内】\n' +
+      '求人：株式会社サンプル\n' +
+      '公開URL：https://example.com/job/111\n' +
+      'engageログインURL：https://engage.example.com\n' +
+      'ログインID：sample@example.com\n' +
+      '変更箇所：仕事内容の冒頭（1行目）に追記\n' +
+      '完了の目安：本日中に対応をお願いします。\n' +
+      'Botではなく金に直接ご連絡ください。',
+    at: '2026-11-26',
+  };
+  const result = checkSendConsistency({
+    channel: 'discord',
+    to: 'customer@example.com',
+    subject: '',
+    text,
+    sentHistory: [sent],
+  });
+  assert.equal(result.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
+    'dedupeKey無しで似た本文ならDUP_ALREADY_SENTが出るべき');
+});
+test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
+  // 2つの本文: 求人名と公開URLだけ違い、残りは完全に共通テンプレート
+  const textA = '【求人情報のご案内】\n' +
+    '求人：株式会社A\n' +
+    '公開URL：https://example.com/job/1111111\n' +
+    'engageログインURL：https://engage.example.com\n' +
+    'ログインID：sample@example.com\n' +
+    '変更箇所：仕事内容の冒頭（1行目）に追記\n' +
+    '完了の目安：本日中に対応をお願いします。\n' +
+    'Botではなく金に直接ご連絡ください。';
+  const textB = '【求人情報のご案内】\n' +
+    '求人：株式会社B\n' +
+    '公開URL：https://example.com/job/2222222\n' +
+    'engageログインURL：https://engage.example.com\n' +
+    'ログインID：sample@example.com\n' +
+    '変更箇所：仕事内容の冒頭（1行目）に追記\n' +
+    '完了の目安：本日中に対応をお願いします。\n' +
+    'Botではなく金に直接ご連絡ください。';
+  // まず similariry が 0.8 以上かを確認（dedupeKey無し経路なら止まる証拠）
+  const sentWithoutKey = {
+    to: 'customer@example.com',
+    text: textA,
+    at: '2026-11-26',
+  };
+  const dupeResult = checkSendConsistency({
+    channel: 'discord',
+    to: 'customer@example.com',
+    subject: '',
+    text: textB,
+    sentHistory: [sentWithoutKey],
+  });
+  assert.equal(dupeResult.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
+    'dedupeKey無しで似た本文ならDUP_ALREADY_SENTが出るべき（similarity担保の代用）');
+  // 本題: dedupeKey が異なれば DUP_ALREADY_SENT が出ない
+  const result = checkSendConsistency({
+    channel: 'discord',
+    to: 'customer@example.com',
+    subject: '',
+    dedupeKey: 'job-refresh:work_2222222:2026-11-30',
+    text: textB,
+    sentHistory: [{
+      to: 'customer@example.com',
+      dedupeKey: 'job-refresh:work_1111111:2026-11-29',
+      text: textA,
+      at: '2026-11-26',
+    }],
+  });
+  assert.equal(result.findings.some(f => f.code === 'DUP_ALREADY_SENT'), false,
+    'dedupeKeyが異なれば本文が似ていてもDUP_ALREADY_SENTは出ない');
+  assert.equal(result.ok, true);
+});
+test('dedupeKey同一: 同キーならDUP_ALREADY_SENTが出る', () => {
+  const result = checkSendConsistency({
+    channel: 'discord',
+    to: 'customer@example.com',
+    subject: '',
+    dedupeKey: 'job-refresh:work_1111111:2026-11-29',
+    text: '重複確認用の本文',
+    sentHistory: [{
+      to: 'customer@example.com',
+      dedupeKey: 'job-refresh:work_1111111:2026-11-29',
+      text: '重複確認用の本文',
+      at: '2026-11-26',
+    }],
+  });
+  assert.equal(result.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
+    'dedupeKeyが同じならDUP_ALREADY_SENTが出るべき');
+  assert.equal(result.ok, false);
+});
+
+test('宣言済みの意図的変更なら過去の自社送信との矛盾で止めない。宣言が無ければ従来どおり止める（2026-12-03 金さん判断）',()=>{
+ const input={...base,channel:'beeper',text:'ネクステージ様の件、12/11は11:15ごろから参加します',threadMessages:[{side:'self',text:'ネクステージ様の12/11は10:00〜12:00です'}]};
+ assert.ok(checkSendConsistency(input).findings.some(f=>f.code==='CONTRADICTS_PAST'));
+ assert.equal(checkSendConsistency({...input,intendedChanges:['金さんの参加時刻が11:15ごろに確定']}).findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+});
+test('予約送信タスク一覧が時間切れなら警告に落とし、他の重複照合（同趣旨の送信済み）は止めたまま',()=>{
+ const warn=checkSendConsistency({...base,degraded:['scheduledSends']});
+ assert.equal(warn.ok,true);
+ assert.ok(warn.findings.some(f=>f.code==='DEGRADED_scheduledSends'&&f.severity==='warning'));
+ const dup=checkSendConsistency({...base,degraded:['scheduledSends'],sentHistory:[{draftId:'d1',at:'2026-11-27T11:55:00+09:00'}]});
+ assert.equal(dup.ok,false);
+});

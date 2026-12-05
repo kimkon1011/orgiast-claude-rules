@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261115180229-9019",
+  "createdAt": "2026-11-15T18:02:29.117Z",
+  "repeatCount": 20,
+  "lastAt": "2026-12-01T20:50:04.267Z",
+  "kind": "info",
+  "source": "kim-editor-sweep",
+  "from": "DELL",
+  "text": "kim 編集権限の日次確認: DWD サービスアカウント鍵がないためスキップ（鍵のある席で実行）",
+  "status": "open",
+  "shownSessions": [
+    "a65038d5-2684-43aa-9b9b-b1b037fffc89"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-26T23:07:18.397Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "count": 20,
+  "lastSeenAt": "2026-12-01T20:50:04.267Z"
+}

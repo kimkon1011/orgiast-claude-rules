@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202080202-daa5",
+  "createdAt": "2026-12-02T08:02:02.511Z",
+  "dedupeKey": "estimate:420dec7f10fedda59f29:1a0556543af536c6",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T08:02:02.511Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T08:02:02.511Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／東京大学医学部附属病院口腔顎顔面外科・矯正歯科。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 42664906\nhttps://imitsu.jp/mypage/supplier/competitions/15118902#2007785\n通知ID: 1a0556543af536c6",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

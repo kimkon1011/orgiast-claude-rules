@@ -14,6 +14,38 @@ GitHub: kimkon1011/orgiast-claude-rules / RULES-MASTER.md
 - codex-do、codex-tasks、codex-briefs、codex-prompts を使う委任文・スクリプト・定期ジョブは新設しない。既存のものは担当PCが外す（フォルダと過去の成果物は消さない）。
 - 理由: 2026-12-05 GB-456の注文ファイル設定で000・008・014・999のClaude CodeがCodex/codex-doへ実装を渡し、014では sync-014.ps1 が一度壊れた。
 
+## GitHub Copilot を先に使い、Claude Code とグロボの使用量を減らす（2026-12-05 金さん承認）
+金さんの承認（2026-12-05 15:14）：「Pro 1席（月10ドル、追加料金0ドル）で008で試して」。同日 15:15：「どちらかというと、Claude Codeが尽きる前につかって、Claude Codeやグロボの使用量を減らすようにできないかな」。
+
+Copilot（各PCの Copilot CLI、`copilot -p`）は、Claude Code が尽きたあとの予備ではない。対象作業では、Claude Code より先に Copilot を使う。目的は Claude Code とグロボの使用量を減らすこと。Cursor と Codex の禁止は変わらない。
+
+Codex・Cursor禁止の節で「実装・調査は Claude Code で行う」とある対象のうち、この節の対象作業は Copilot を先に使い、Copilot の月次クレジットが尽きたら Claude Code を使う。Codex と Cursor には渡さない。
+
+### 対象（Copilot を先に使う）
+- コード・リポジトリ作業
+- 正本（RULES-MASTER.md 等）の PR（ワークフローファイルは触らない。既存のワークフローPR規則に従う）
+- スクリプトの修正
+- ログの読み取りや要約
+- 各PC上で完結する調査・実装のうち、送信・支払い・削除を含まないもの
+
+### 対象外（Copilot を使わない。従来どおり Claude Code と正規の送信経路）
+- 社外・社内への送信（メール、Discord、Beeper、LINE 等）。Copilot CLI は送信フックを通らないため、送信ゲートを迂回することになる
+- 支払い
+- 削除
+- 契約の確定そのもの
+
+### クレジットと切り替え
+- 契約は個人 Copilot Pro 1席（月10ドル、GitHubアカウント kimkon1011）。追加利用予算は 0 ドル（超過の従量課金はしない）
+- 月の含まれたクレジットは約 1,500（公式：基本1,000＋Flex 500）。目安は1日あたり約 50 クレジット（1,500÷30日）。月初（UTC）にリセットされ、繰り越さない
+- クレジットが尽きたら、その月は対象作業も Claude Code に戻す。追加予算を付けて使い続けない。金さんの承認なく席やプランを上げない
+- クラウドの coding agent（Issue を割り当てて GitHub 上で PR を出させるもの）は、プライベートリポジトリで GitHub Actions の計算枠を消費する。Actions の有料分数を増やさない方針のため、別途の承認があるまで使わない。各PC上の Copilot CLI は Actions 分数を消費しない
+
+### 実行の仕方
+- グロボは対象作業の中身を自分でやらず、指示と回収に徹する。各PC上で完結する作業は、そのPCの無人実行（`copilot -p`）側で振り分ける
+- 試験導入の担当は当面 008。ほかのPCへ広げるときは金さんの承認を得る
+- 無人実行は `copilot -p` に `--no-ask-user` と、必要な範囲の `--allow-tool`（または `--assisted-approval`）を付ける。`--allow-all` および `--yolo` は使わない
+- 認証は各PCの既存ブラウザで認可する。パスワード入力が本当に要るときだけ報告する。トークン・パスワードを報告やログに書かない
+
 ## ルールはここだけに書く
 ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。
 ルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。

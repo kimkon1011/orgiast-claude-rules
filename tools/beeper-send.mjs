@@ -4,7 +4,7 @@
 // Beeper Desktop API 経由でメッセージを送信し、送信結果を読み戻して JSON 出力する。
 //
 // 使い方:
-//   node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid>
+//   node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid> [--internal-opt-in]
 //
 // exit コード:
 //   0: 正常送信（stdout に JSON）
@@ -21,6 +21,7 @@ import * as beeperApi from './beeper-api.mjs';
 import { checkBeeperReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
 import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { isInternalBeeperChat } from './lib/internal-senders.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { prepareTemaSend } from './lib/unattended-tema.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
@@ -156,7 +157,7 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
     && matchesBeeperText(message.text, text);
 }
 
-export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {} } = {}) {
+export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved } = {}) {
   const { chatID, bodyFile, replyTo, queueID, receiptID, home } = options;
 
   if (!chatID) throw new Error('--chat が必要です');
@@ -211,7 +212,16 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     }
   }
 
-  await assertContextApproved({ channel: 'beeper', target: chatID, text, home, getLatest: async () => {
+  if (options.internalOptIn === true) {
+    if (!isInternalBeeperChatFn(chatID, { home })) {
+      const err = new Error(`--internal-opt-in は社内チャットだけに使えます（config/internal-senders.json の beeperInternalChats に ${chatID} がありません）。社外宛ては金さんの承認が必要です。`);
+      err.code = 'INTERNAL_OPT_IN_NOT_INTERNAL';
+      err.exitCode = 1;
+      throw err;
+    }
+  }
+
+  await assertContextApprovedFn({ channel: 'beeper', target: chatID, text, home, ...(options.internalOptIn === true ? { internalOptIn: true } : {}), getLatest: async () => {
     const latest = await readMessages(chatID, { limit: 1 });
     return latestOf((latest.items || []).map(m => ({ id: m.id, at: m.timestamp })));
   }});
@@ -300,13 +310,14 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   const has = flag => args.includes(flag);
 
   if (has('--help') || args.length === 0) {
-    console.error(`使い方: node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid>
+    console.error(`使い方: node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid> [--internal-opt-in]
 
   --chat <id>       必須。Beeper Chat ID
   --body-file <path> 必須。本文ファイル
   --reply-to <id>    返信先メッセージ ID
   --queue-id <id>    必須。reply-queue の項目 ID
   --receipt <rid>    必須。reply-queue の receipt ID
+  --internal-opt-in  config/internal-senders.json に登録済みの社内チャットだけ承認を省略
   --image-notes <path> 添付を読んで記録した説明のJSON
   --save-dir <path> 添付の保存先
 `);
@@ -319,9 +330,14 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   const replyTo = val('--reply-to', undefined);
   const queueID = val('--queue-id', '');
   const receiptID = val('--receipt', '');
+  const internalOptIn = has('--internal-opt-in');
 
   if (has('--dry-run')) {
     if (!chatID || !bodyFile) { console.error('--dry-run にも --chat と --body-file が必要です'); return 1; }
+    if (internalOptIn && !isInternalBeeperChat(chatID, { home })) {
+      console.error(`--internal-opt-in は社内チャットだけに使えます（config/internal-senders.json の beeperInternalChats に ${chatID} がありません）。社外宛ては金さんの承認が必要です。`);
+      return 1;
+    }
     let dryText = fs.readFileSync(bodyFile, 'utf8').trim();
     try { assertNoHandback(dryText, { env: process.env }); }
     catch (error) {
@@ -337,7 +353,7 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   try {
     const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
     const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
-    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges }, deps);
+    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn }, deps);
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

@@ -461,6 +461,11 @@ export function seenMatching(home, expression, kind = 'info') {
 }
 // Publish complete, redacted records atomically; never depend on the aggregation lock.
 export function spoolItem(home, options) {
+  if ((options.kind || 'info') === 'ask' && isPullRequestMergeApprovalRequest(options.text) && !String(options.mergeHandoffReason || '').trim()) {
+    const error = new Error(MERGE_HANDOFF_REJECTION_MESSAGE);
+    error.exitCode = 2;
+    throw error;
+  }
   const dir = path.join(directory(home), 'spool');
   fs.mkdirSync(dir, { recursive: true });
   const id = randomBytes(16).toString('hex');
@@ -468,6 +473,7 @@ export function spoolItem(home, options) {
   const record = { ...(options.priority === 'high' ? { priority: 'high' } : {}), kind: options.kind || 'info', text: clean(options.text), source: clean(options.source),
     ...(options.forceKind ? { forceKind: true } : {}),
     ...(options.refresh ? { refresh: true } : {}),
+    ...(options.mergeHandoffReason ? { mergeHandoffReason: clean(options.mergeHandoffReason) } : {}),
     from: clean(options.from ?? resolveFleetLabel(home, { hostname: os.hostname() })),
     ...(options.progressAt ? { progressAt: options.progressAt } : {}), ...(options.sessionId ? { sessionId: clean(options.sessionId) } : {}),
     dedupeKey: options.dedupeKey ? inboxDedupeKey(options.dedupeKey) : `spool:${id}` };
@@ -486,7 +492,12 @@ export async function drainSpool(home, { stderr = console.error, execImpl, signa
   const imported = [];
   try {
     // Bound each pass so a backlog cannot monopolize a hook or watchdog run.
-    for (const name of fs.readdirSync(dir).filter(n => /^[a-f0-9]{32}\.json$/.test(n)).sort().slice(0, 20)) {
+    const names = fs.readdirSync(dir).filter(n => /^[a-f0-9]{32}\.json$/.test(n))
+      .map(name => ({ name, mtimeMs: fs.statSync(path.join(dir, name)).mtimeMs }))
+      .sort((a, b) => a.mtimeMs - b.mtimeMs || a.name.localeCompare(b.name))
+      .slice(0, 20)
+      .map(entry => entry.name);
+    for (const name of names) {
       const file = path.join(dir, name);
       try {
         const record = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -496,7 +507,16 @@ export async function drainSpool(home, { stderr = console.error, execImpl, signa
         fs.unlinkSync(file);
         imported.push(item);
       } catch (error) {
-        stderr(`kim-inbox: spool を保持して次回再試行: ${clean(error.message)}`);
+        const reason = clean(error.message);
+        if (error.exitCode === 2 || error instanceof SyntaxError || reason === 'invalid spool record') {
+          const rejectedDir = path.join(dir, 'rejected');
+          fs.mkdirSync(rejectedDir, { recursive: true });
+          fs.renameSync(file, path.join(rejectedDir, name));
+          fs.writeFileSync(path.join(rejectedDir, `${name}.reason.txt`), `${reason}\n`, { mode: 0o600 });
+          stderr(`kim-inbox: spool の恒久エラーを隔離: ${name} (${reason})`);
+          continue;
+        }
+        stderr(`kim-inbox: spool を保持して次回再試行: ${reason}`);
         break;
       }
     }

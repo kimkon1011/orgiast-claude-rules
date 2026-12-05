@@ -18,6 +18,22 @@ test('質問と無関係な INTERIM_NO_PROMISE は残す', () => {
   assert.deepEqual(codes('今調べています。わかったらこちらから連絡します。'), []);
   assert.ok(codes('今調べています。').includes('INTERIM_NO_PROMISE'));
 });
+test('2026-12-05 中身のない受領返事は EMPTY_ACK_REPLY で止める', () => {
+  for (const d of [
+    '河原木さん、お疲れさまです。確認して、今日中に返します。',
+    '確認して返します。',
+    '承知しました。後ほど連絡します。',
+    'お疲れさまです。確認の上、ご連絡いたします。',
+  ]) assert.ok(codes(d).includes('EMPTY_ACK_REPLY'), d);
+});
+test('答え・結果のある文面は EMPTY_ACK_REPLY で止めない', () => {
+  for (const d of [
+    'キャンセルしなくて大丈夫です。',
+    '河原木さん、お疲れさまです。3862は廃棄でお願いします。',
+    'クリーナーの購入は済みました。念のため明日確認して連絡します。',
+    'ありがとうございます。',
+  ]) assert.ok(!codes(d).includes('EMPTY_ACK_REPLY'), d);
+});
 test('台帳: 回避策だけでは困りごとの行を閉じない', () => {
   const row = { task: 'なっちゃん 会社のGoogleアカウントに入れない', doneWhen: 'アカウントに入れることを確認（解消）' };
   assert.ok(workaroundCloseGuard(row, 'ほなみさんに印刷を頼みました'));

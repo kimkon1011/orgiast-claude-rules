@@ -101,11 +101,12 @@ test('別スレッド・別メールボックスから同じ件名で送信済�
   const asked = [];
   const request = async (url, o) => {
     asked.push([o.user, url]);
-    if (url.includes('/threads/')) return { messages: [{ labelIds: ['INBOX'], internalDate: String(Date.parse('2026-11-25T08:46:55Z')), payload: { headers: [{ name: 'Subject', value: 'RE: JACE問い合わせ受付' }] } }] };
+    if (url.includes('/threads/')) return { messages: [{ labelIds: ['INBOX'], internalDate: String(Date.parse('2026-11-25T08:46:55Z')), payload: { headers: [{ name: 'Subject', value: 'RE: JACE問い合わせ受付' }, { name: 'From', value: '"藤野" <fujino@jace.or.jp>' }] } }] };
     return o.user === 'seisaku-team@orgiast.jp' ? { messages: [{ id: 'sent1' }] } : {};
   };
   assert.equal(await hasSentReply(row, request, undefined, ['kim@orgiast.jp', 'seisaku-team@orgiast.jp']), true);
-  assert.ok(decodeURIComponent(asked.at(-1)[1]).includes('in:sent subject:"JACE問い合わせ受付"'));
+  // 元の送信者宛の送信だけを数える（社内への転送は返信ではない）
+  assert.ok(decodeURIComponent(asked.at(-1)[1]).includes('in:sent to:fujino@jace.or.jp subject:"JACE問い合わせ受付"'));
   // 送信が無ければ未完了のまま
   assert.equal(await hasSentReply(row, async url => url.includes('/threads/') ? { messages: [] } : {}, undefined, ['kim@orgiast.jp']), false);
 });

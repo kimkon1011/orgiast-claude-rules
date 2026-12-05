@@ -171,9 +171,12 @@ export async function hasSentReply(row, request, onGmail404, mailboxes = []) {
     const thread = await request(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}?format=metadata`, { user: meta.mailbox, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
     if ((thread.messages || []).some(m => m.labelIds?.includes('SENT') && Number(m.internalDate) > Date.parse(row.detectedAt))) return true;
     // A reply sent from a sibling mailbox / a new thread (same subject) also closes the item.
-    const subject = String(thread.messages?.[0]?.payload?.headers?.find(h => /^subject$/i.test(h.name))?.value || '').replace(/^(?:\s*(?:re|fw|fwd)\s*[:：]\s*)+/i, '').replace(/["\\]/g, '').trim();
-    if (!subject || !mailboxes.length) return false;
-    const q = encodeURIComponent(`in:sent subject:"${subject}" after:${Math.floor(Date.parse(row.detectedAt) / 1000)}`);
+    const source = thread.messages?.find(m => m.id === meta.messageId) || (thread.messages || []).filter(m => !m.labelIds?.includes('SENT')).at(-1) || thread.messages?.[0];
+    const subject = String(source?.payload?.headers?.find(h => /^subject$/i.test(h.name))?.value || '').replace(/^(?:\s*(?:re|fw|fwd)\s*[:：]\s*)+/i, '').replace(/["\\]/g, '').trim();
+    // Only a message sent back to the original sender counts; an internal forward of the same subject is not a reply.
+    const sender = String(source?.payload?.headers?.find(h => /^from$/i.test(h.name))?.value || '').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0];
+    if (!subject || !sender || !mailboxes.length) return false;
+    const q = encodeURIComponent(`in:sent to:${sender} subject:"${subject}" after:${Math.floor(Date.parse(row.detectedAt) / 1000)}`);
     for (const user of mailboxes) {
       const found = await request(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=1`, { user, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
       if (found?.messages?.length) return true;

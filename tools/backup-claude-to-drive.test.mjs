@@ -102,6 +102,35 @@ test('ERROR 112 は消失ファイル判定より先に空き容量不足とし�
   assert.match(source, /空き容量不足で robocopy が失敗しました \(ERROR 112\)/);
 });
 
+test('robocopy エラー行と次行を最大5件ログへ残し、先頭要約を throw に含める', () => {
+  assert.match(source, /function Get-RobocopyErrors/);
+  assert.match(source, /errors\.Count -lt 5/);
+  assert.match(source, /\$lines\[\$i \+ 1\]\.Trim\(\)/);
+  assert.match(source, /if \(\$summary\.Length -gt 200\)/);
+  assert.match(source, /robocopy-errors target=~\/\.claude exit=\{0\} first=\{1\}/);
+  assert.match(source, /robocopy-errors target=~\/\.codex exit=\{0\} first=\{1\}/);
+  assert.match(source, /\$robocopyErrors\[0\]\.Summary/);
+  assert.match(source, /\$codexRoboErrors\[0\]\.Summary/);
+  assert.match(source, /\(ERROR 112\)\$robocopyErrorHint/);
+  assert.match(source, /\(ERROR 112\)\$codexRoboErrorHint/);
+});
+
+test('ステージング先ディスクの直近24時間の disk Event ID 7 を数える', () => {
+  assert.match(source, /function Get-StagingDiskBadBlockCount/);
+  assert.match(source, /Get-Partition -DriveLetter \$driveLetter -ErrorAction Stop/);
+  assert.match(source, /ProviderName = 'disk'; Id = 7; StartTime = \$since/);
+  assert.match(source, /AddHours\(-24\)/);
+  assert.match(source, /Harddisk\{0\}\\\\/);
+  assert.match(source, /catch \{\s*return \$null\s*\}/);
+});
+
+test('不良ブロックがあれば失敗理由の先頭へ交換またはステージング変更の案内を付ける', () => {
+  assert.match(source, /\$badBlockCount = Get-StagingDiskBadBlockCount/);
+  assert.match(source, /\$badBlockCount -ge 1/);
+  assert.match(source, /ステージング先ディスク\(\{0\}:\)に不良ブロック 24h \{1\}件/);
+  assert.match(source, /ディスク交換かステージング先の変更（環境変数 CLAUDE_BACKUP_STAGING）が必要 \/ \{2\}/);
+});
+
 // ---- rclone 経路の修正 検証テスト（backup-claude-to-drive.ps1） ----
 
 /**

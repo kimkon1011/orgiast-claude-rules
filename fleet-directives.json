@@ -128,6 +128,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-05T21:25:37.402Z",
       "expiresAt": "2026-12-06T21:25:37.402Z"
+    },
+    {
+      "id": "prompt-20261205-232211-7514",
+      "kind": "prompt",
+      "targets": "作業用999",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜PC018でOrgiastDeadlineWatch（期限台帳→カレンダー同期）\n- 元PC: 018\n- セッションID: 50633765-5abc-4f5d-ba5f-2ffb8ef83082\n- cwd: C:\\Users\\kimko\\gb-reports\\t1807u-cal-nightly-update-018-1205\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: OrgiastDeadlineWatch タスクの実行パスを deadline-watch-guard.ps1 へ更新し、動作確認を実施する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your session limit · resets 4:40pm (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-05T23:22:11.891Z",
+      "expiresAt": "2026-12-06T23:22:11.891Z"
     }
   ]
 }

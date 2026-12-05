@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { fetchMessages, parseSince } from './discord-digest.mjs';
 import { createLlmClient, parseEnvText, PROVIDERS } from './line-digest.mjs';
 import { getDriveToken } from './lib/drive-auth.mjs';
+import { isCompletedPastEvidence, TASK_EXTRACTION_RULES } from './lib/task-evidence.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const API = 'https://discord.com/api/v10';
@@ -299,12 +300,13 @@ function validExtractedItem(item, batch, channel, guildId) {
   const index = Number(item?.i), message = batch[index];
   if (!Number.isInteger(index) || !message || !TYPES.has(item.type)) return null;
   const title = String(item.title || '').trim().slice(0, 40), action = String(item.action || '').trim();
-  if (!title || !action) return null;
+  const evidence = String(item.evidence || '').trim().slice(0, 120);
+  if (!title || !action || isCompletedPastEvidence(evidence)) return null;
   const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(item.deadline || '')) ? String(item.deadline) : '';
   return {
     type: item.type, title, action, owner: String(item.owner || '').trim(), deadline,
     urgency: Math.max(0, Math.min(3, Number(item.urgency) || 0)), impact: Math.max(0, Math.min(3, Number(item.impact) || 0)),
-    evidence: String(item.evidence || '').trim().slice(0, 120), channelId: String(channel.id), channelName: String(channel.name || channel.id),
+    evidence, channelId: String(channel.id), channelName: String(channel.name || channel.id),
     messageId: String(message.id || ''), link: `https://discord.com/channels/${guildId}/${channel.id}/${message.id}`,
   };
 }
@@ -317,7 +319,7 @@ async function extractTasks(messages, channel, { guildId, provider, llm }) {
     const prompt = batch.map((message, i) => ({ i, postedAt: message.timestamp, author: message.author?.global_name || message.author?.username || '', text: message.content })).map(JSON.stringify).join('\n');
     let parsed = null;
     for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
-      const response = await llm({ provider, messages: [{ role: 'system', content: attempt ? `${system} 前回の応答はJSONとして解釈できなかった。` : system }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      const response = await llm({ provider, messages: [{ role: 'system', content: `${system} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回の応答はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       parsed = parseItems(response.text);
     }
     if (parsed === null) { held += batch.length; continue; }

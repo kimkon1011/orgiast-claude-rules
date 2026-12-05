@@ -461,13 +461,30 @@ export function formatUsageUnknownSkipReason(usage) {
 
 const OAUTH_REFRESH_STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'];
 
+export const OAUTH_REFRESH_PROMPT = 'Reply with exactly: ok';
+
+// --tools は可変長オプション。後ろにプロンプトを置くと本文までツール名として吸い込まれ、
+// 「Input must be provided either through stdin or as a prompt argument」で必ず失敗する
+// （2026-12-05 実測: 018 で refresh が毎回失敗し、無人再開が全件 skip になった）。
+// プロンプトは -p の直後の位置引数に置き、可変長オプションは渡さない。
+export function buildOauthRefreshArgs() {
+  return ['-p', OAUTH_REFRESH_PROMPT, '--model', 'haiku', '--output-format', 'json'];
+}
+
 export async function refreshClaudeOauthViaCli({ home, executable, execFile = execFileAsync, env = process.env } = {}) {
   const clean = { ...env };
   for (const key of OAUTH_REFRESH_STRIP_ENV) delete clean[key];
   Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1' });
-  // 既存の非対話起動と同じく -p + JSON。haiku で最小の往復にし、ツール無しで認証更新だけ狙う。
-  await execFile(executable ?? resolveClaudeExe(), ['-p', '--model', 'haiku', '--output-format', 'json', '--tools', '', 'Reply with exactly: ok'],
+  // 既存の非対話起動と同じく -p + JSON。haiku で最小の往復にして認証更新だけ狙う。
+  await execFile(executable ?? resolveClaudeExe(), buildOauthRefreshArgs(),
     { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
+}
+
+// refresh の失敗を理由文に残す。握りつぶすと通知に「accessToken 未設定」しか出ず、
+// 自動更新そのものが壊れている事実が見えないまま無人再開が止まり続ける。
+export function appendOauthRefreshFailure(usage, error) {
+  const detail = String(error?.stderr || error?.message || error || '').replace(/\s+/g, ' ').trim().slice(-200);
+  return { ...usage, reason: `${String(usage?.reason || 'usage-unknown')} / oauth-refresh 失敗: ${detail || 'unknown'}` };
 }
 
 export async function fetchHourlyPlanUsage(home, io = {}) {
@@ -478,7 +495,7 @@ export async function fetchHourlyPlanUsage(home, io = {}) {
   const now = typeof io.now === 'function' ? Number(io.now()) : Number(io.now ?? Date.now());
   if (!usageNeedsOauthRefresh(usage, { home, now, readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return usage;
   try { await (io.refreshClaudeOauth ?? refreshClaudeOauthViaCli)({ home, executable: io.executable, execFile: io.execFile ?? execFileAsync, env: process.env }); }
-  catch { return usage; }
+  catch (error) { return appendOauthRefreshFailure(usage, error); }
   return await fetchUsage({ home, fetchImpl });
 }
 

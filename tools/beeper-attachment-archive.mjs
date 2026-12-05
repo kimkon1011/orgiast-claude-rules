@@ -69,6 +69,11 @@ export function extractInvoiceLinks(text) {
     }
     const host = parsed.hostname.toLowerCase();
     const fullPathAndQuery = parsed.pathname + parsed.search + parsed.hash;
+    if (host === 'matrix.to' || host === 'mail.google.com') continue;
+    // 同じ行と直前の行だけを「URLの前後の本文」とみなす（メッセージ全体だと無関係なURLまで拾う）
+    const lines = text.split('\n');
+    const lineIndex = lines.findIndex(line => line.includes(rawUrl));
+    const nearText = lines.slice(Math.max(0, lineIndex - 1), lineIndex + 1).join('\n');
 
     let isMatch = false;
     if (host === 'misoca.jp' || host.endsWith('.misoca.jp')) {
@@ -82,9 +87,10 @@ export function extractInvoiceLinks(text) {
     } else if (host === 'board.jp' || host.endsWith('.board.jp')) {
       isMatch = true;
     } else if (host === 'drive.google.com' || host === 'docs.google.com') {
-      isMatch = true;
+      // 社内の資料共有が大量に混ざるため、請求語がある時だけ拾う
+      if (INVOICE_WORDS.test(cleanUrl) || INVOICE_WORDS.test(nearText)) isMatch = true;
     } else {
-      if (INVOICE_WORDS.test(cleanUrl) || INVOICE_WORDS.test(text)) {
+      if (INVOICE_WORDS.test(cleanUrl) || INVOICE_WORDS.test(nearText)) {
         isMatch = true;
       }
     }

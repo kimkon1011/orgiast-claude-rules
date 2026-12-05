@@ -584,6 +584,11 @@ test('ChatGPT 枠切れの行は失敗ではなく quotaCalls に入り gate が
   assert.equal(repairable({ alive: false, reason: 'real_fail_rate', error: stderr }), false);
 });
 
+test('廃止済み(disabled)レーンは修復対象にならず gate が修復を要求しない', () => {
+  assert.equal(repairable({ alive: false, reason: 'disabled', error: 'codex_disabled' }), false);
+  assert.equal(repairable({ alive: false, reason: 'probe_failed', error: 'codex_disabled' }), true);
+});
+
 test('probeReason=cooldown のときは real_fail_rate ではなく quota_wait に分類する（行き止まり防止）', t => {
   const home = fixture(t, [
     ...Array.from({ length: 10 }, () => ({ provider: 'codex', status: 'error', stderr: 'all_backends_failed' })),

@@ -59,7 +59,9 @@ export function evaluateRun(run, runFile, stat, options) {
     && typeof run?.summary === 'string'
     && run.summary.trim().length > 0
     && summarySize > 0;
-  return { run, runFile, summaryPath, when, date, success };
+  // 座席ガードで実行自体を見送った run は「失敗」ではないので集計から外す。
+  const skipped = run?.skippedSeatGuard === true;
+  return { run, runFile, summaryPath, when, date, success, skipped };
 }
 
 export function formatDecisionRequest(item) {
@@ -116,6 +118,7 @@ export async function runAutoSessionStreakWatch({
   for (const [jobKey, runs] of groups) {
     const days = new Map();
     for (const run of runs) {
+      if (run.skipped) continue;
       if (!days.has(run.date)) days.set(run.date, []);
       days.get(run.date).push(run);
     }
@@ -132,7 +135,7 @@ export async function runAutoSessionStreakWatch({
       previousDate = date;
     }
     if (streak < 2) continue;
-    const failedRuns = runs.filter((run) => !run.success && ordered.slice(0, streak).some(([date]) => date === run.date));
+    const failedRuns = runs.filter((run) => !run.success && !run.skipped && ordered.slice(0, streak).some(([date]) => date === run.date));
     const latest = failedRuns.sort((a, b) => b.when - a.when)[0];
     const item = { jobKey, streak, firstFailureDate, lastSuccessDate, latest };
     item.message = formatDecisionRequest(item);

@@ -275,7 +275,7 @@ test('model-agent-guard: Write は無出力', () => {
 test('cost-routing-gate: 実装宣言', () => {
   const temp = makeTempHome('orgiast-routing-implementation-test-');
   const r = run('cost-routing-gate.mjs', { prompt: 'ログイン機能を実装して' }, [], { ORGIAST_HOME: temp });
-  JSON.parse(r.stdout); assert(r.stdout.includes('[委譲判定]'), r.stdout || r.stderr);
+  JSON.parse(r.stdout); assert(r.stdout.includes('[実装ルーティング') && !r.stdout.includes('codex-do'), r.stdout || r.stderr);
 });
 test('cost-routing-gate: 300件は夜間バッチ', () => {
   const temp = makeTempHome('orgiast-routing-batch-test-');

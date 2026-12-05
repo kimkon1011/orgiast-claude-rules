@@ -2497,6 +2497,11 @@
       "reason": "2026-12-03承認の正本統合・実行前拒否・上限再開"
     },
     {
+      "path": "tools/diagnose-handoff-ledger.mjs",
+      "scope": "kim-only",
+      "reason": "PR調査用の一時診断ツール。現在のPCのledgerとsettingsを読むだけで全PCへのconvergeは不要"
+    },
+    {
       "path": "tools/rules-write-gate.mjs",
       "scope": "fleet",
       "step": "hook:onboarding-sync",

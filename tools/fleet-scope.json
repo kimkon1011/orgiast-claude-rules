@@ -120,6 +120,11 @@
       "reason": "Beeper 本体がある 000（kim-PC）だけで中継の常駐タスクを登録する。他PCは beeper-gateway-client.ps1 を使う"
     },
     {
+      "path": "tools/register-beeper-attachment-archive.ps1",
+      "scope": "kim-only",
+      "reason": "Beeperに届いた添付をDriveへ保存する15分おきのタスク。Beeperがある操作席（いまは008）だけで登録する。全PCへの配布はしない（重複スキャンと、Beeperが無いPCでの失敗を避ける）"
+    },
+    {
       "path": "tools/register-inquiry-discord-watch.ps1",
       "scope": "kim-only",
       "reason": "問い合わせDiscord第2系統は通知重複を避けるため、このタスクを登録する運用PCだけで実行する"

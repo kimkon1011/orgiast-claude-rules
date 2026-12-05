@@ -52,10 +52,25 @@ export function addresses(sentence = '', question = '') {
 // → 未回答の質問を並べて止める判定（QUESTION_DROPPED・REPEAT_NOT_FIRST、およびその列挙に依存する
 //   FIRST_SENTENCE_NOT_ANSWER・FIRST_SENTENCE_ACK_ONLY）と、その列挙関数 openQuestions を廃止した。
 //   残すのは質問と無関係な INTERIM_NO_PROMISE（下書きだけで判定）。台帳の workaroundCloseGuard も残す。
+// 2026-12-05 18:29 金さん「中身のない受領返事は送らない。返事は答えや結果を書いて1回で出す。」
+// 再発事例: 2026-12-05 17:50 河原木さん宛て「確認して、今日中に返します。」だけを送信（msg 39170）。
+// 下書きの全文が「宛名・あいさつ・了解」と「確認して返します／後ほど連絡します」だけなら EMPTY_ACK_REPLY で止める。
+// 答えや結果の文が1つでもあれば（短い「キャンセルしなくて大丈夫です。」も）止めない。
+export const EMPTY_ACK_RX = /(確認|調べ|調査|検討|対応|相談)(して|いたしまして|します|いたします|の上|のうえ|でき次第|が済み次第)?[^。]{0,15}?(返し|返信|返事|連絡|お知らせ|ご連絡|回答|お返し|お返事|報告|ご報告)(ます|いたします|します|させていただきます)|(後ほど|のちほど|あとで|追って)[^。]{0,8}(連絡|返信|返事|ご連絡|お返事|報告|ご報告)/;
+const FILLER_RX = /^(お疲れ(様|さま)です|おつかれさまです|お世話になっております|ありがとうございます|承知(しました|いたしました)|了解(です|しました)?|かしこまりました|確認しました|拝見しました|はい|よろしくお願い(します|いたします))[!！。.\s]*$/;
+const stripAddressee = s => s.replace(/^[^。、,\s]{1,15}(さん|様|さま)[、,\s]+/, '');
+export function isEmptyAckReply(draft = '') {
+  const ss = sentences(draft);
+  if (!ss.some(s => EMPTY_ACK_RX.test(s))) return false;
+  return ss.every(s => { const t = stripAddressee(s); return !t || FILLER_RX.test(t) || EMPTY_ACK_RX.test(t); });
+}
 export function checkFirstSentenceAnswer({ draft = '' } = {}) {
   const findings = [];
   const ss = sentences(draft);
   const first = ss[0] || '';
+  if (isEmptyAckReply(draft)) {
+    findings.push({ code: 'EMPTY_ACK_REPLY', sentence: ss.find(s => EMPTY_ACK_RX.test(s)) || first, fix: '「確認して返します」「後ほど連絡します」だけの返事は送らない。確認を済ませ、答えや結果を書いて1回で出す（金さん 2026-12-05 18:29）。' });
+  }
   if (INTERIM_RX.test(first) && !INTERIM_PROMISE_RX.test(ss.slice(0, 2).join(''))) {
     findings.push({ code: 'INTERIM_NO_PROMISE', sentence: first, fix: '調べ中と伝えるときは「わかったらこちらから連絡します」まで書き、相手が送り直さなくてよいようにする。' });
   }

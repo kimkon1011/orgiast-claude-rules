@@ -9,12 +9,16 @@ test('extractInvoiceLinks extracts target links correctly and ignores general li
     Freee invoice host: https://invoice.freee.co.jp/789
     Freee path: https://secure.freee.co.jp/invoices/456
     Board: https://board.jp/estimates/1
-    Drive: https://drive.google.com/file/d/xxx/view
-    Docs: https://docs.google.com/document/d/yyy/edit
+    Drive 請求書: https://drive.google.com/file/d/xxx/view
+    Docs 請求書: https://docs.google.com/document/d/yyy/edit
     General with invoice word: https://example.com/pay 請求書
     Duplicate: https://app.misoca.jp/invoices/dummy123
   `;
   assert.deepEqual(extractInvoiceLinks('ニュースです https://example.com/news'), []);
+  assert.deepEqual(extractInvoiceLinks('資料です https://drive.google.com/file/d/zzz/view'), []);
+  assert.deepEqual(extractInvoiceLinks('請求書の件です\nあれこれ\nそれから\nhttps://example.com/news'), []);
+  assert.deepEqual(extractInvoiceLinks('請求書はこちら\nhttps://example.com/pay'), ['https://example.com/pay']);
+  assert.deepEqual(extractInvoiceLinks('請求書 https://matrix.to/#/@a:b'), []);
   const links = extractInvoiceLinks(text);
   assert.deepEqual(links, [
     'https://app.misoca.jp/invoices/dummy123',

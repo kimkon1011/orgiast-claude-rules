@@ -83,7 +83,7 @@ try {
   const directive = path.join(home, '.claude', 'cost-directive.md');
   if (fs.existsSync(directive)) {
     const txt = fs.readFileSync(directive, 'utf8');
-    const ctx = `【監督への自己指示】最優先は user の手間（往復回数・同じ指摘の繰り返し・差し戻しで長くなった応答）を減らすこと。トークン・委譲率はその次。user に手作業や手順を渡す前の調査（過去ログ・memory・playbook）は回数無制限。実装→Codex(定額) / 量産・分類→Groq / 長文脈→Gemini への委譲は、調査の深さを削らない範囲で行う。\n\n${txt}`;
+    const ctx = `【監督への自己指示】最優先は user の手間（往復回数・同じ指摘の繰り返し・差し戻しで長くなった応答）を減らすこと。トークン・委譲率はその次。user に手作業や手順を渡す前の調査（過去ログ・memory・playbook）は回数無制限。実装は Claude Code 自身（Codex は使わない） / 量産・分類→Groq / 長文脈→Gemini への委譲は、調査の深さを削らない範囲で行う。\n\n${txt}`;
     process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: ctx } })}\n`);
   }
 } catch {}

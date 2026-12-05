@@ -81,7 +81,7 @@ try {
   // (Fable 指定だけは上で deny 済み。model 無指定のまま無干渉で通す。)
   if (/^(biz-reader|statusline-setup|claude-code-guide)$/i.test(subagentType)) return;
   if (exploratory && expensiveOrImplicit) {
-    const advice = '探索/調査は `gemini -p "<質問>" --include-directories <dir>`(OAuth無料枠) または `node tools/codex-do.mjs --review --prompt-file <file>`(定額)。Claudeサブエージェントは最後の手段。使うなら model:"haiku"。';
+    const advice = '探索/調査は `gemini -p "<質問>" --include-directories <dir>`(OAuth無料枠) または `node tools/llm-ask.mjs --provider gemini`（Codex は使わない）。Claudeサブエージェントは最後の手段。使うなら model:"haiku"。';
     console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: advice } }));
     return;
   }

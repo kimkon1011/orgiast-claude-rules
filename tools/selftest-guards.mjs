@@ -241,7 +241,7 @@ test('model-agent-guard: Explore+model未指定は安経路への案内で deny 
   const r = run('model-agent-guard.mjs', { tool_name: 'Agent', tool_input: { subagent_type: 'Explore', prompt: '設定を調査して' } }, [], { ORGIAST_HOME: temp });
   const output = JSON.parse(r.stdout).hookSpecificOutput;
   assert(output.permissionDecision === 'deny', r.stdout || r.stderr);
-  assert(output.permissionDecisionReason && output.permissionDecisionReason.includes('gemini -p') && output.permissionDecisionReason.includes('codex-do.mjs --review'), r.stdout || r.stderr);
+  assert(output.permissionDecisionReason && output.permissionDecisionReason.includes('gemini -p') && output.permissionDecisionReason.includes('llm-ask.mjs'), r.stdout || r.stderr);
 });
 test('model-agent-guard: Explore+haiku と専門agent は無出力', () => {
   const temp = makeTempHome('orgiast-model-agent-quiet-test-');

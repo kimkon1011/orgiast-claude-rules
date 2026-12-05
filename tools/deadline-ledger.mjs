@@ -21,7 +21,9 @@ export const DEFAULT_CONFIG = {
   gmailDailyLimit: 400, driveDailyLimit: 150,
   lineSheets: ['1sCzmIvFmd2ZnDR2ZUMXmiIKjMJ21O9yMR6trY5e9JGo','1RRBNc_2Dvf5v0vdP2M7OHb6b9KhaNy9AoNo1MhZkUDI'],
   vehicleSheetId: '1mo8-hSCA-qDgblGBND-mjPEAF5fZ73etoz_mPeMZMLA', kimNames: ['kim','金','金功勇',''],
-  calendar: { enabled: true, calendarId: AI_CALENDAR, kimCalendarId: 'kim@orgiast.jp' },
+  // 正本の期限台帳（config/schedule-autopilot.json の ledgerSheetId と同じ）。他の台帳（各PCが作った写し）は
+  // 同じ案件の予定を作らず、正本側の行へ寄せる。空にすると各台帳が独立に予定を作る。
+  calendar: { enabled: true, calendarId: AI_CALENDAR, kimCalendarId: 'kim@orgiast.jp', canonicalSheetId: '1iR9gzpFZxPpNIlPLekkT9ls4YYJyhUmEio4sUU-5okQ' },
 };
 export const defaultHome = () => process.env.ORGIAST_HOME || os.homedir();
 export const dataPath = (home, file) => path.join(home, '.claude/deadline-watch', file);

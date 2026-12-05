@@ -109,6 +109,8 @@ test('headless flags, SDK metadata, subagents and non-kim seats never force rela
   for (const env of [{ CLAUDE_HEADLESS: '1' }, { ORGIAST_HEADLESS_JOB: 'cron' }, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }]) assert.equal(f.judge('', { env }).decision, 'pass');
   assert.equal(f.judge('', { raw: JSON.stringify({ entrypoint: 'sdk-cli' }) }).decision, 'pass');
   for (const input of [{ agent_id: 'worker' }, { entrypoint: 'sdk-ide' }, { transcript_path: '/projects/a/subagents/b.jsonl' }]) assert.equal(interactiveInboxSession(input, { home: f.home, env: {} }), false);
+  // 実機のホスト名が kim-PC でも、非 kim 席の判定を独立して検証する。
+  fs.writeFileSync(path.join(f.home, '.claude/fleet-pc-map.json'), JSON.stringify({ [os.hostname()]: { label: 'test-non-kim', account: 'employee@example.test' }, 'test-non-kim': { account: 'employee@example.test' } }));
   fs.writeFileSync(path.join(f.home, '.claude.json'), '{}');
   assert.equal(f.judge().decision, 'pass');
 });
@@ -252,8 +254,8 @@ test('long-unshown ask keeps a reserved slot when many new asks arrive', async t
 test('duplicate same workId+decide: only representative needs written; both are receipts', async t => {
   const f = fixture(t);
   const baseText = '【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: test ／ セッションの目的: 三共精機にメール送信 ／ 作業ID: c8d99e2b\n自動進行が判断待ちです: メールの送付可否\nあなたの返事待ち: 送ってよいですか';
-  const a = await addItem(f.home, { kind: 'ask', text: baseText });
-  const b = await addItem(f.home, { kind: 'ask', text: baseText });
+  const a = await addItem(f.home, { kind: 'ask', searchGmailImpl: async () => ({ messages: [] }), text: baseText });
+  const b = await addItem(f.home, { kind: 'ask', searchGmailImpl: async () => ({ messages: [] }), text: baseText });
   f.inject([a, b]);
 
   // Blocked if neither is shown
@@ -273,8 +275,8 @@ test('duplicate same workId+decide: only representative needs written; both are 
 
 test('duplicate different workId: each must appear individually', async t => {
   const f = fixture(t);
-  const a = await addItem(f.home, { kind: 'ask', text: '【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: test ／ 作業ID: c8d99e2b\n自動進行が判断待ちです: メールの送付可否\nあなたの返事待ち: 送ってよいですか' });
-  const b = await addItem(f.home, { kind: 'ask', text: '【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: test ／ 作業ID: 7f14e87b\n自動進行が判断待ちです: メールの送付可否\nあなたの返事待ち: 送ってよいですか' });
+  const a = await addItem(f.home, { kind: 'ask', searchGmailImpl: async () => ({ messages: [] }), text: '【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: test ／ 作業ID: c8d99e2b\n自動進行が判断待ちです: メールの送付可否\nあなたの返事待ち: 送ってよいですか' });
+  const b = await addItem(f.home, { kind: 'ask', searchGmailImpl: async () => ({ messages: [] }), text: '【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: test ／ 作業ID: 7f14e87b\n自動進行が判断待ちです: メールの送付可否\nあなたの返事待ち: 送ってよいですか' });
   f.inject([a, b]);
 
   // Only one in section → blocked

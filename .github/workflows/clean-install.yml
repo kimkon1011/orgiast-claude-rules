@@ -131,6 +131,8 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $claudeVersion -notmatch '\d+\.\d+\.\d+') {
             throw "claude --version did not return a semantic version: $claudeVersion"
           }
+          $codexVersion = (& codex --version 2>&1 | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $codexVersion) { throw 'codex --version failed' }
           $nodeVersion = (& node --version 2>&1 | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or -not $nodeVersion) { throw 'node --version failed' }
 

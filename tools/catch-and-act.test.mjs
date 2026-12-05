@@ -181,6 +181,13 @@ test('pickup messages with different titles route to seisaku-team and update one
   assert.equal(d.seisakuCal.calls.reschedule.length, 1);
 });
 
+test('generic meeting titles without a client name route to the hidden タスク calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '12月7日 16:00から打ち合わせをお願いします', subject: '打ち合わせ' });
+  const result = await changeSchedule(m, classification({ title: '打ち合わせ（12月7日 16:00〜17:00）', date: '2026-12-07', start: '2026-12-07T16:00:00+09:00', end: '2026-12-07T17:00:00+09:00' }), { ...d, key: messageKey(m) });
+  assert.equal(result.calendarId, AI_CALENDAR); assert.equal(result.action, 'calendar_created');
+  assert.equal(d.kimCal.calls.create.length, 0);
+  assert.equal(d.aiCal.calls.create.length, 1);
+});
 test('normal timed meeting stays on default kim calendar', async () => {
   const d = routingCalendars(), m = msg({ text: '11/25 定例会議は15時です' });
   const result = await changeSchedule(m, classification({ start: '2026-11-25T15:00:00+09:00' }), { ...d, key: messageKey(m) });

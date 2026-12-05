@@ -14,7 +14,7 @@ import { gwsFetch } from './lib/gws-proxy.mjs';
 import { addItem, readInboxItem } from './kim-inbox.mjs';
 import { findEntry, tokyoToday } from './lahaina-daily-message.mjs';
 import { isEntry } from './is-entry.mjs';
-import { GAKKAI_CALENDAR, isLogisticsPickupText, routeCalendar } from './lib/calendar-shared.mjs';
+import { GAKKAI_CALENDAR, isLogisticsPickupText, resolveCalendarTarget, routeCalendar } from './lib/calendar-shared.mjs';
 
 const exec = promisify(execFile), HOUR = 3600000, DAY = 24 * HOUR;
 export const KINDS = ['schedule_change', 'submission', 'reply_needed', 'request', 'none'];
@@ -243,6 +243,14 @@ export async function changeSchedule(m, c, { watch, now, calendar, getCalendar =
     transparency: plan.start ? 'opaque' : 'transparent',
     extendedProperties: { private: { ...existing?.extendedProperties?.private, catchReceivedAt: m.ts, catchKey: hash(key) } } };
   await beforeChange(existing || null, body);
+  if (!existing) {
+    const resolved = resolveCalendarTarget(body, routedCalendarId, { source: 'catch-and-act', creating: true });
+    if (resolved.calendarId !== routedCalendarId) {
+      routedCalendarId = resolved.calendarId;
+      targetCalendar = await getCalendar(routedCalendarId);
+      Object.assign(calendarResult, routedCalendarId === 'primary' ? { calendarId: undefined } : { calendarId: routedCalendarId });
+    }
+  }
   const event = existing ? await targetCalendar.reschedule(existing.id, body) : await targetCalendar.create({ ...body, id: `caa${hash(key)}` });
   return { done: true, action: existing ? 'calendar_updated' : 'calendar_created', eventId: event.id, ...calendarResult };
 }

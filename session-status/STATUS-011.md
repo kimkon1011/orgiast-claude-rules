@@ -1,4 +1,4 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-06 06:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-06 07:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 132
@@ -14,7 +14,7 @@
 - 011・claude-auth-011-1130・停止・最終更新 11/30 21:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-auth-probe-1128・停止・最終更新 11/28 21:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-pace-011・進行中・011 の OrgiastClaudePace（毎時:23）と OrgiastClaudePaceReport（毎朝07:30）は登録・読み戻し済み。結果を registration.json に書く PR #2922 は auto-merge 有効（SQUASH）で CI 実行中（2026-11-27 23:55 JST 時点）・期限なし・次:PR #2922 のマージを確認し、origin/main の reports/claude-pace/registration.json に "011" と "018" の両方があることを読み戻す。マージ後は worktree ~/.claude/wt-pace-011 を片付けてよい
-- 011・condition-retention-rule-1202・停止・最終更新 12/02 01:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・condition-retention-rule-1202・完了・PR #3078 は 2026-12-01 にマージ済み。現在の正本 RULES-MASTER.md の 879〜886 行に条件保持ルールが残っていることを確認した・期限なし・次:なし
 - 011・craftfix-invoice-1126・金さん待ち・福岡の請求メールは、送信ゲートが「承認前に本文の全文（末尾のAI作成表記を含む）を表示する」ことを求めて止めたため、未送信・期限2026-11-30（支払期限）。できれば 2026-11-26 14:00 の坂口様との打合せ前・次:金さんに本文全文を見てもらい、「送ってよい」の返事が来たら draftId r-7773355574643993441 を送って読み戻す
 - 011・cursor-hook-fix-1126・停止・最終更新 11/26 01:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・D-115 reブース前金: STATUS・金さん待ち・期限切れ（2026-09-30）から57日超過。前金 ¥2,077,369 の支払い完了有無を確認する手段がなく、完了／延期／不要の判断は金さんが必要。・期限なし・次:金さんが「D-115 完了」「D-115 延期 <日付>」「D-115 不要」のいずれかを答える
@@ -29,7 +29,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/06 06:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/06 07:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

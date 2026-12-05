@@ -128,6 +128,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-05T21:25:37.402Z",
       "expiresAt": "2026-12-06T21:25:37.402Z"
+    },
+    {
+      "id": "prompt-20261205-232542-3096",
+      "kind": "prompt",
+      "targets": "作業用999",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜フック LANE-REPAIR-FIRST の現状確認と、正規手順（lane-d\n- 元PC: 008XPS8300\n- セッションID: c4637dd9-0d31-4774-b9e2-a1b7cb41bac1\n- cwd: C:\\Users\\user\\gb-reports\\t1821u-hookcheck-008-1205\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: probe結果をまとめたREPORT.mdを作成し、完了ファイルDONE.txtを出力する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n【共通ルール（必ず守る）】 あなたは 008 PC の Claude Code（claude -p、model sonnet）です。Cursorは使わない。Codexは使わない（金さんの指示で廃止済み）。グロボは見に行かない（グロボのブラウザも使わない）。作業はこのPCの既存ログインと既存ツール（Beeper、C:\\Users\\user\\.claude\\nightly-repo\\tools、gh、git）で行う。金さんに画面操作や入力を頼む案は出さない。AskUserQuestionで止まらない。先延ばし・「確認待ち」で止めない。最後までやり切る。 最初に正本を読む：https://github.com/kimkon1011/orgiast-claude-rules/blob/main/RULES-MASTER.md（だめならローカル複製。読んだ方法と時刻を書く）。 依頼者は オージャスト 金 功勇。報告は日本語のみ、結論を先に。 - フック・送信ゲートの迂回・無効化・例外フラグ・自作の承認印・許可ファイルの手編集・偽の承認ファイルは禁止。フックに止められたら迂回せず、正規の入口（lane-doctor --probe、lane-repair-log.mjs など正本に書かれた手順）で通す。 - 社外宛ての送信、金さんの判断がまだ出ていない文面の送信、支払い、削除、契約はしない。ワークフローファイル（.github/workflows）は触らない。PRはマージしない（マージは別の手順）。 - パスワード・コード・鍵・OTP・cookie・トークン・電話番号・口座番号・webhook URLは報告に書かない。 - 結果は REPORT.md（UTF-8 BOMなし）に CaseDir へ保存し標準出力にも出す。終わったら DONE.txt を作る。根拠時刻は実際の作業時刻（JST、Get-Date）。15分以内に最終報告する。 - 同じPCで他のジョブが動いている。他のジョブ・フォルダ・セッションは止めない。 CaseDir は C:\\Users\\user\\gb-reports\\t1821u-hookcheck-008-1205（このフォルダ）。今日は 2026-12-05（土）15:45頃。 【目的】フック LANE-REPAIR-FIRST の現状確認と、正規の手順での解消確認。 背景：Codex は廃止済みで、正本の PR #3350（lane-doctor が codex_disabled を「disabled」とし修復対象から外す）が 2026-12-05 15:34 に main へマージされ、このPCの nightly-repo にも取り込まれている（確認すること）。このPCの ~/.claude/lane-health.json の codex は古い状態（probe_inconclusive や real_fail_rate）のまま残っている可能性がある。 やること： 1) このPCの nightly-repo の HEAD（git log -1）が #3350（2a11f7c1）以降であることを確認。そうでなければ正規の同期手順（onboarding-sync / knowledge-upstream --sync-down 等、正本に書かれたもの）で取り込む。 2) 正規の診断 node tools/lane-doctor.mjs --probe を nightly-repo で実行し、codex の状態が disabled…\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your session limit · resets 4:40pm (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-05T23:25:42.675Z",
+      "expiresAt": "2026-12-06T23:25:42.675Z"
     }
   ]
 }

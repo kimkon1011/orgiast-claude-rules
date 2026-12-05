@@ -41,7 +41,7 @@ try {
   if ($lineCount -lt 60 -and $charCount -lt 2500) { exit 0 }
 
   $name = [System.IO.Path]::GetFileName($fp)
-  $msg = "⚠️ 委譲規律(§1.18): アプリ実装コード($name) を $lineCount 行 直接書き込もうとしています。この規模は Codex(定額枠)へ委譲すべき規模です。監督(main loop)は実装を手打ちせず、`codex exec` に投げて結果を verify してください。"
+  $msg = "⚠️ 委譲規律(§1.18): アプリ実装コード($name) を $lineCount 行 直接書き込もうとしています。この規模は別セッション／別PCの Claude Code に分けて進めてください（Codex は金さん方針 2026-12-05 により使わない。RULES-MASTER「Codex（ChatGPT・codex-do）は使わない」）。"
   $out = @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; additionalContext = $msg } } | ConvertTo-Json -Compress -Depth 5
   Write-Output $out
 } catch {

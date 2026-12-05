@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { wslListQuiet } from './wsl-list.mjs';
 
 export function accountOf(text) {
   if (!text) return null;
@@ -30,7 +31,7 @@ export function syncWslCodexAuth({
   try { winText = readFile(path.join(homeDir, '.codex', 'auth.json')); } catch { return { action: 'skip', reason: 'no-windows-auth' }; }
   const win = accountOf(winText);
   if (!win) return { action: 'skip', reason: 'windows-auth-unreadable' };
-  const listed = spawnImpl('wsl', ['-l', '-q'], { encoding: 'utf16le', windowsHide: true, timeout: 60_000 });
+  const listed = wslListQuiet(spawnImpl);
   const distro = listed?.status === 0 ? pickDistro(listed.stdout) : null;
   if (!distro) return { action: 'skip', reason: 'no-wsl' };
   const cur = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'cat "$HOME/.codex/auth.json" 2>/dev/null'], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });

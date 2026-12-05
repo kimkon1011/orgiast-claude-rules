@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-05 14:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-05 15:13 JST
 
-- claude auth: {"at":"2026-12-05T05:13:13.547Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 109
+- claude auth: {"at":"2026-12-05T06:13:13.872Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 108
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -15,7 +15,6 @@
 - 004・cafe-app-issues-0300・停止・最終更新 12/03 05:52、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・chukyo-shoumei-1202・完了・中京アドサイン宛ての問い合わせ下書き（seisaku-team、ID r8437999645093563121）を作成し、白川さんへの Beeper DM を 12/2 15:14 に送信・読み戻し済み・期限中京さんへの回答希望 2026-12-04（金）・次:白川さんが下書きを確認して送る。中京さんの回答が来たら、白川さんが見積の照明器具の単価を直す
-- 004・claude-pc-switch-1202・完了・佐藤優奈さん（作業用004）・白川絵美さん（作業用019）へ 12/2 13:54 に Beeper で送信済み、読み戻し一致。担当表は PR #3091 でマージ済み（13:51）。・期限なし・次:13:54 の送信を実行したプロセスの特定と、開けていない白川さんの添付3件（55033・55034・54243）の確認は、別セッションの再発防止作業として扱う。
 - 004・codex-redispatch・金さん待ち・渡し直すはずだった指示書（codex-hourly-change-gate.md）の実装は fix/hourly-change-gate に 86a6652c までコミット済みで、渡し直しは不要。Windows で session-cap-guard.test.mjs は 22/22 合格、diff --check も問題なし（2026-11-27 深夜3時・期限なし（元の期限 2026-11-28 07:11 の作業は完了）・次:kim-inbox ki-20261126001009-0ddc（main への反映・全PC配布）の承認が出たら、pr-land で着地させる
 - 004・codex-token-refresh・進行中・Codex のアクセストークンの期限は 2026-11-27 11:57 JST（auth.json の exp、発行は 11/17 11:57 JST）。11/27 04:07 に Windows で codex exec を実行すると rc=0（OK）だったが、Codex 0.169 は期限前には自分から更新しないため、last_refresh は 11・期限2026-11-27 12:30 JST（失効の確認）・次:11/27 12:00 JST 以降に `codex exec --skip-git-repo-check -s read-only "Reply with OK only"` を Windows で実行する（WSL でも1回）。rc=0 で、auth.json の last_refresh が 11/27 以降になっていれば完了。401 や refresh
 - 004・crf-tatekae-nyukin-1202・停止・最終更新 12/02 18:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -86,6 +86,11 @@
       "chatId": "!G2irpwawwKLrdyuzbQSF:beeper.local",
       "name": "獲得リーダー×社員（グループ）",
       "source": "config/customer-reply-watch.json の internalNames に「泉弘美」「百瀬」"
+    },
+    {
+      "chatId": "!YwWznACGzuXQ7e5dcBjZ:beeper.local",
+      "name": "ふわ（Meta Muse）",
+      "source": "通常のBeeper「ふわ」個人チャット。金さんが承認した支払いのふわへの依頼を送信ゲートで正規に許可する（pt1805u）"
     }
   ]
 }

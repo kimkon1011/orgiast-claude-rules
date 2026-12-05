@@ -118,6 +118,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-05T19:21:23.540Z",
       "expiresAt": "2026-12-06T19:21:23.540Z"
+    },
+    {
+      "id": "prompt-20261205-202552-3681",
+      "kind": "prompt",
+      "targets": "作業用999",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜あなたはこのPC（000 / 000KimPC / kim@）上の Claude\n- 元PC: 000KimPC\n- セッションID: 686e0996-f38f-4f8d-b169-e750bced7f8b\n- cwd: C:\\Users\\uers\\gb-reports\\t1563u-sawayama-followup\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: CaseDir（C:\\Users\\uers\\gb-reports\\t1563u-sawayama-followup）内に REPORT.md を作成し、DONE.txt に完了時刻を記録する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたはこのPC（000 / 000KimPC / kim@）上の Claude Code です。日本語で作業し、読み書きはUTF-8です。今日は 2026-12-03（木）Asia/Tokyo。 グロボはメール・Discord・シート・カレンダーを直接見ません。実行はあなたがする。金さんへの聞き直しは禁止。この指示で実行する。 使うアカウントは最初に `claude auth status` で確かめる。kim@ であること。seisaku-team@・nishi@ は使わない。Codex（このPCの kim@ / Pro）を補助に使ってよい。008・014・004・019では作業しない。 CaseDir は C:\\Users\\uers\\gb-reports\\t1563u-sawayama-followup です。作業が終わったら指定の成果物をこの CaseDir に書き、DONE.txt に完了時刻（Asia/Tokyo）を書いて終了してください。途中で止めないでください。他の稼働中の claude セッション・待機プロセス・予約タスクは止めない・触らないでください（とくに C:\\Users\\uers\\gb-reports\\t1557u-3-tamura および t1557u-3-tamura-hojokin、既存の t1556u-sawayama-1203 のプロセス）。空き待ちもしないでください。 # 最初に必ずやること 作業の前に、ルール正本を読む。クローンがある場合は読む前に git pull する。 正本: https://github.com/kimkon1011/orgiast-claude-rules/blob/main/RULES-MASTER.md （リポジトリ kimkon1011/orgiast-claude-rules の RULES-MASTER.md。正しいURLはこれ。http://RULES-MASTER.md は実在しない） 「PC・アカウントの割り当て」が未マージなら PR #3170 の差分で読む。 ルールを足す・直す必要があっても、この仕事では正本以外に書かない（この仕事ではルール追加もしない）。 # 絶対禁止 - パスワード、トークン、鍵、OTP、カード番号、銀行口座番号、秘密値、マイナンバーを成果物やログに書かない。電話番号も書かない。 - メール本文中のリンクやトークンは開かない。 - 依頼台帳を「済」にしない。他の行は変更・削除しない。同じ件の行が既にあれば二重に作らない。 - 新しい送り口は作らない。他セッションを止めない。 - 推測で数字や判断を埋めない。見つからない項目は「未確認」と、探した場所を書く。 - 「ない」と書くのは、下の探す場所の標準リストを全部探し終えてから。 # 探す場所の標準リスト Beeper全チャット（LINE・Messenger・Discord・WhatsAppなど全サービス、個人・グループすべて）／全メールアカウント（kim@・seisaku-team@・saiyo@・orgiast.remote@ほか、この組織で使う各Gmail。使える正規アカウントのみ）／Google Drive／freee／過去の会話／gb-reports／案件フォルダ／依頼台帳（https://docs.google.com/spreadsheets/d/1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U）／営業進捗・展示会の営業記録・打刻・勤務記…\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your 5-hour limit · resets 3:10pm (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-05T20:25:52.316Z",
+      "expiresAt": "2026-12-06T20:25:52.316Z"
     }
   ]
 }

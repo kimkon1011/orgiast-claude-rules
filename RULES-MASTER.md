@@ -5,6 +5,8 @@ GitHub: kimkon1011/orgiast-claude-rules / RULES-MASTER.md
 
 2026-12-04 21:18 金さん指示：Cursor（IDE・cursor-agent・Cursorのクラウドエージェント）の使用は全面禁止。Cursorでやっていた作業は、Claude Codeから安いAIで行う。
 
+【§1.18 [CLAUDE-IMPL-OK] 常時許可の決定記録】2026-12-05 11:35 JST、金さん本人がカード t1779s12513「比較ビズの操作の許可をどうしますか？」に回答：「正本§1.18を変えて、ずっと許可にして」。同日 11:11 JST の原文：「60分限定にせず、ずっと許可できる仕組みを作って。現状無理なら切れるまででオッケーです。」この決定により §1.18 の [CLAUDE-IMPL-OK] は常時許可（無期限）に改定した。社外送信・支払い・削除・契約の承認ゲートおよび送信フックは対象外で変更していない。
+
 ## Codex（ChatGPT・codex-do）は使わない（最上位・2026-12-05）
 金さんの方針（2026-11-25 Cursor全面禁止、2026-12-05 Codexも使わない）：Codex（codex-do、codex exec、ChatGPT定額のCodex、999のCodexを含む）には作業を渡さない。実装・調査・作業はClaude Codeで行う。Claudeで足りない・上限のときは別PCのClaude Code（担当PCのルール・アカウント区分に従う）へ回す。
 - 本文のほかの節にある「実装は Codex に委譲」「codex-do を使う」「Claude単独実装は不可のためCodexへ」「999のCodex（seisaku-team@のみ）で実行」などの記述は、すべてこの節が優先して無効とする（過去の経緯として残る旧記述）。
@@ -2990,20 +2992,20 @@ Astra クールダウン中は Sol を使う。明示の `--model astra`（ま�
 
 <a id="rule-2fe6432fd7b3517e"></a>
 <!-- rule-block:2fe6432fd7b3517e -->
-**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] によるセッション限定60分だけ、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止める。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
+**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] による常時許可（無期限・解除はkimの許可ファイル削除だけ）、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止め、[API-BILLING-OK] は60分限定。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
 <!-- end-rule-block -->
 
 <a id="rule-6ddaa541f46c6f6f"></a>
 <!-- rule-block:6ddaa541f46c6f6f -->
 **方針（2026-08-06 管理者kim決定・既定変更）: 既定の"監督(main loop)"は Opus。監督は最小限しか動かず、実働を Codex/Sonnet/Gemini にうまく流すことでコストを下げ品質を上げる。**（旧「既定Sonnet」から変更。真のコストレバーは Opus/Sonnet の別ではなく「監督が実装を自分で手打ちせず委譲しているか」＝この長大セッションで Opus が委譲せず直接編集・pushを挽いたのが高騰の主因＝反面教師。）
 - **監督(既定・指揮官)＝Opus**：設計/根本原因/横断一貫性/経営判断/タスク分解/レビュー/verify という"頭"。ただし**最小限＝考える・分解する・指示する・検証するだけ。大きな実装は絶対に自分で書かない**（挽きそうになったら即Codexへ）。この規律が崩れるとOpus既定は高コスト化するので per-PC コストレポーターで常時監視し逸脱を検知する。
-- **実装本体＝Codex(WSL・定額枠)** に必ず委譲（§1.17）。**生成・返信・要約・量産・分類抽出＝Sonnet/Haiku**（subagentは`model:"sonnet"`等を明示）。**超大規模文脈・Web検索＝Gemini(無料枠)**。定型・軽作業は監督が抱えず用途別レーンへ流す。コード実装・軽微編集のSonnet / Opusへの切替は禁止。他AI全滅時は停止・費用提示。Claude 実装は kim が [CLAUDE-IMPL-OK] と書いた同一セッション60分だけ。
+- **実装本体＝Codex(WSL・定額枠)** に必ず委譲（§1.17）。**生成・返信・要約・量産・分類抽出＝Sonnet/Haiku**（subagentは`model:"sonnet"`等を明示）。**超大規模文脈・Web検索＝Gemini(無料枠)**。定型・軽作業は監督が抱えず用途別レーンへ流す。コード実装・軽微編集のSonnet / Opusへの切替は禁止。他AI全滅時は停止・費用提示。Claude 実装は kim が [CLAUDE-IMPL-OK] と書けば常時許可（無期限）。
 - verify は監督の責務（§1.2・§1.4／Opusの判断が最も効く所）。**作った/変えたものは必ず"実行して"動作確認してから完了と言う（2026-08-12 kim厳命・初歩的エラー多発への対策）**: スクリプトは実際に走らせ出力を目視（文字化け・構文エラー・二重実行/重複送信・空出力が無いか）、UIはブラウザ描画、送信・DB系はread-back。Codexに実装させた場合もClaude側で実行テストして結果を見て直すまでが1タスク。「たぶん動く」で完了報告しない。
 - **委譲規律の"仕組み化"**: 監督が実装を抱えていないか(Opus高消費×Codex未使用)を per-PC の tool-adoption-check が日次で🚨検知（§3.0.4）。🚨が出たら即、実装をCodexへ移す。監視だけで是正しないのは違反。
 - 効果は per-PC コストレポーターのモデル別内訳で実測して調整（憶測で決めない）。
 - ※各PCの既定モデルは settings.json `"model"` と claude.ai 組織設定の両方が効く。組織設定側の「既定モデル/カスタム指示」も管理者kimが Opus 監督方針に合わせて更新すること（配布ルールだけでは system-prompt 側の旧記述は変わらない）。
 - **この規律は hook で機械的に強制される**: UserPromptSubmit の cost-routing-gate が実装依頼を検知し、応答冒頭での `[委譲判定]` 宣言を要求する（宣言せず実装を書き始めるのは違反）。PreToolUse の pretooluse-delegation-warn / pretooluse-bash-delegation / pretooluse-lane-guard は、まとまった実装コードの直接書き込み・900字以上の使い捨てインラインプログラム（書き込みを伴うもの）・1ターン8回超の直接ツール実行を **モデルを問わず（Fable/Opus/Sonnet/Haiku 全部）常に deny する**（2026-10-17 kim 厳命「Claude だけで絶対に行わない」）。
-- **解除できるのは user のプロンプトだけ**: user が同じ指示に `[CLAUDE-IMPL-OK]` と書いたとき、UserPromptSubmit の `claude-impl-approval` が **そのセッション・60分限り**の許可を発行する。`~/.claude/cost-enforce-override` ファイル・委譲率の観測・Codex クールダウン中の自動解除は **廃止**（Claude 自身が作れる抜け道は全部塞ぐ）。Codex が上限中でも `codex-do` は deepseek/glm/gemini へ内蔵フォールバックするので、そのまま委譲する。全滅なら実装を止めて費用見込みを kim に提示し、承認マーカーを待つ。
+- **解除できるのは user のプロンプトだけ**: user が同じ指示に `[CLAUDE-IMPL-OK]` と書いたとき、UserPromptSubmit の `claude-impl-approval` が **無期限の常時許可**を発行する。解除は kim の `~/.claude/claude-impl-allow.json` 削除だけ。`~/.claude/cost-enforce-override` ファイル・委譲率の観測・Codex クールダウン中の自動解除は **廃止**（Claude 自身が作れる抜け道は全部塞ぐ）。Codex が上限中でも `codex-do` は deepseek/glm/gemini へ内蔵フォールバックするので、そのまま委譲する。全滅なら実装を止めて費用見込みを kim に提示し、承認マーカーを待つ。
 - **実装サブエージェントも禁止**: `model-agent-guard` は Fable 指定に加え、実装依頼を Explore/Plan 以外のサブエージェントへ渡す Agent 呼び出しを deny する（例外は同じ `[CLAUDE-IMPL-OK]`）。
 - **1セッション=1目的は hook で機械的に担保する**: SessionStart の `session-purpose-gate` が「このセッションの目的を1行宣言せよ」と要求し、最初の依頼をそのセッションの目的として記録する。以後 UserPromptSubmit で**目的ドリフト**（別目的の依頼＝キーワードの重なりが薄い／「別件」「ところで」「次は」等）を検知したら、**着手前に**『ここで /session-close して新セッションで』と1行提案することを強制する（ブロックはしない。userが「続けて」と言えばそのまま継続）。16ターンを超えたセッションには区切り提案のナッジも出る。判定は純ローカル（API課金ゼロ・状態は `~/.claude/session-purpose/<session_id>.json`）。
 - **kim-inbox の【受信箱】節とその返答記録は目的外ではない**。kim 操作席の最終応答で「何の件／起きたこと／判断してほしいこと／返事の例」を1件4行で伝える。別セッションへの移動を要求しない。Stop の `kim-inbox-relay` が注入と実際の配達を区別し、配達後の同セッション ask は JST 1日1回に抑える。受信箱の報告は、その作業自体への着手承認とは区別する。
@@ -3017,7 +3019,7 @@ Astra クールダウン中は Sol を使う。明示の `--model astra`（ま�
 
 <a id="rule-4dc65c9da9f31383"></a>
 <!-- rule-block:4dc65c9da9f31383 -->
-- ③それも不可なら無人セッションでも実装を停止する。`next-session.md` に「レーン全滅・費用見込み（トークン概算）・選択肢（WSL導入でCodex復旧 / llm-ask / Sonnet承認）」を記録する。④他AI全滅時は停止・費用見込みを kim に提示して待つ。Claude 実装は kim が [CLAUDE-IMPL-OK] と書いた同一セッション60分だけ。hookのフォールバック文言を免責にしない。
+- ③それも不可なら無人セッションでも実装を停止する。`next-session.md` に「レーン全滅・費用見込み（トークン概算）・選択肢（WSL導入でCodex復旧 / llm-ask / Sonnet承認）」を記録する。④他AI全滅時は停止・費用見込みを kim に提示して待つ。Claude 実装は kim が [CLAUDE-IMPL-OK] と書けば常時許可（無期限）。hookのフォールバック文言を免責にしない。
 - WindowsでCodexが書けないPCは、Claude がその場でWSL経路を復旧する: `wsl --install -d Ubuntu --no-launch` → `wsl -d Ubuntu -u root -- bash -lc "<NodeSource で node 22>; npm i -g @openai/codex"` → `%USERPROFILE%\.codex\auth.json` を WSL の `/root/.codex/` へコピー → `codex login status` → codex-do で1ファイル作成を実測（2026-10-09 nishi-PC 実測: WSL 本体が入っていれば管理者権限・再起動とも不要）。
 <!-- end-rule-block -->
 
@@ -4486,7 +4488,7 @@ Codex実装、Claude設計・指示・レビュー・検証、追加費用ゼロ
 ### 1.18 監督と実行レーン
 監督は実働抑制・用途別委譲、検証責任・1セッション1目的を厳守。
 **🔴 安いAIの利用状況（PC×Claudeアカウント×AI×契約アカウント）はクラウド台帳の「PCログイン」「クラウド契約」タブを正本とし、`fleet-sheet-report` が全PCから自動記録する。鍵の追加・差し替え時は `config/ai-key-owners.json` に鍵末尾4文字と契約アカウントを追記する。**
-**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] によるセッション限定60分だけ、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止める。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
+**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] による常時許可（無期限・解除はkimの許可ファイル削除だけ）、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止め、[API-BILLING-OK] は60分限定。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
 ### 1.18.2 Grok Bot にブラウザ実操作を委譲
 Claude Code・Codex・安いLLMは**APIがあるものしか触れない**。
 ### 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則
@@ -20866,7 +20868,7 @@ Codex実装、Claude設計・指示・レビュー・検証、追加費用ゼロ
 ### 1.18 監督と実行レーン
 監督は実働抑制・用途別委譲、検証責任・1セッション1目的を厳守。
 **🔴 安いAIの利用状況（PC×Claudeアカウント×AI×契約アカウント）はクラウド台帳の「PCログイン」「クラウド契約」タブを正本とし、`fleet-sheet-report` が全PCから自動記録する。鍵の追加・差し替え時は `config/ai-key-owners.json` に鍵末尾4文字と契約アカウントを追記する。**
-**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] によるセッション限定60分だけ、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止める。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
+**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] による常時許可（無期限・解除はkimの許可ファイル削除だけ）、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止め、[API-BILLING-OK] は60分限定。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
 ### 1.18.2 Grok Bot にブラウザ実操作を委譲
 Claude Code・Codex・安いLLMは**APIがあるものしか触れない**。
 ### 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則
@@ -29477,7 +29479,7 @@ Codex実装、Claude設計・指示・レビュー・検証、追加費用ゼロ
 ### 1.18 監督と実行レーン
 監督は実働抑制・用途別委譲、検証責任・1セッション1目的を厳守。
 **🔴 安いAIの利用状況（PC×Claudeアカウント×AI×契約アカウント）はクラウド台帳の「PCログイン」「クラウド契約」タブを正本とし、`fleet-sheet-report` が全PCから自動記録する。鍵の追加・差し替え時は `config/ai-key-owners.json` に鍵末尾4文字と契約アカウントを追記する。**
-**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] によるセッション限定60分だけ、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止める。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
+**🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] による常時許可（無期限・解除はkimの許可ファイル削除だけ）、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止め、[API-BILLING-OK] は60分限定。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
 ### 1.18.2 Grok Bot にブラウザ実操作を委譲
 Claude Code・Codex・安いLLMは**APIがあるものしか触れない**。
 ### 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則
@@ -38229,7 +38231,7 @@ metadata:
 1. AI 費用の監視・報告は、Admin API/台帳（使った額）と Gmail 領収書台帳（払った額、`tools/ai-receipt-scan.mjs`、`~/.claude/ai-receipts.jsonl`）の**両方**を見る。片方しか見ていない報告を「問題なし」と言わない。新しいベンダー・組織・アカウントの領収書が出たら、それ自体が異常として 管理者 へ DM。
 2. Anthropic Console 組織を見つけたら Admin キーを keyserve（`ANTHROPIC_ADMIN_KEY_<LABEL>`）に入れて `cost-report` の合算対象にする。月間上限と上限付き auto-reload を必ず設定する。共有アカウント（seisaku-team@ 等）の Console にカードを登録しない。
 3. Claude Code は Team シートでしか動かさない。`api-billing-guard` が API キー／Console ログインを検知したら全ツール deny。復旧は `claude /login` で subscription を選ぶ。
-4. 委譲ガード（delegation-warn / bash-delegation / lane-guard / model-agent-guard）はモデルを問わず常時 deny。解除は user がプロンプトに `[CLAUDE-IMPL-OK]`（実装）または `[API-BILLING-OK]`（従量ログイン）と書いた60分・同一セッションだけ。`~/.claude/cost-enforce-override` と Codex クールダウンの自動解除は廃止＝Claude 自身が作れる抜け道を提案しない。
+4. 委譲ガード（delegation-warn / bash-delegation / lane-guard / model-agent-guard）はモデルを問わず常時 deny。解除は user がプロンプトに `[CLAUDE-IMPL-OK]`（実装）と書けば常時許可（無期限）、`[API-BILLING-OK]`（従量ログイン）は60分・同一セッションだけ。`~/.claude/cost-enforce-override` と Codex クールダウンの自動解除は廃止＝Claude 自身が作れる抜け道を提案しない。
 5. 「絶対に破れない」と言うときは、(a) hook（converge で全PC）、(b) 組織指示（claude.ai Team 設定、hook の無いPCにも効く）、(c) 課金側の上限（上限付き auto-reload・spend limit、未登録PCにも効く）の3層をそろえる。1層だけで「絶対」と言わない。
 <!-- end-rule-block -->
 

@@ -126,3 +126,70 @@ export async function timedDuplicates(row, due, customer, config, request) {
   const events = await listCalendarEvents(request, calendarIds(config).kim, { timeMin: `${shift(-1)}T00:00:00+09:00`, timeMax: `${shift(2)}T00:00:00+09:00`, singleEvents: 'true' });
   return events.filter(e => e.start?.dateTime && sameCase(row, e, customer));
 }
+// --- Cross-ledger / cross-source duplicate guard (2026-12-05) ---
+// Several PCs each own a ledger copy (different sheetId) and detect the same mail, so ids
+// derived from sheetId alone never collide. Match on the mail message-id and on a loose
+// "same hearing/case" signature instead of exact customer names.
+const COURT_ALIASES = [[/さいたま地方裁判所|さいたま地裁|埼玉地方裁判所|埼玉地裁|埼玉裁判所|さいたま裁判所/u, 'court:さいたま']];
+const HEARING = /労働審判|期日|出頭|出席|審判|裁判|公判|口頭弁論/u;
+export function caseSignature(text) {
+  const t = String(text || '').normalize('NFKC');
+  const tokens = new Set();
+  for (const [re, token] of COURT_ALIASES) if (re.test(t)) tokens.add(token);
+  if (/労働審判/u.test(t)) tokens.add('labor-tribunal');
+  if (HEARING.test(t)) tokens.add('hearing');
+  return tokens;
+}
+/** Same hearing under different wording: shares a court alias and both mention a hearing/appearance. */
+export function looseSameCase(row, event) {
+  const a = caseSignature([row.title, row.action, row.company, row.caseName].join('\n'));
+  const b = caseSignature(`${event.summary || ''}\n${event.description || ''}`);
+  return [...a].some(t => t.startsWith('court:') && b.has(t)) && a.has('hearing') && b.has('hearing');
+}
+/** Gmail message-id of a ledger row, accepting mailbox-qualified and forwarded ids. */
+export function messageIdOf(row) {
+  let meta = {};
+  try { meta = JSON.parse(String(row.notes || '{}').split('\n')[0]) || {}; } catch { /* plain notes */ }
+  const candidates = [meta.messageId, String(row.sourceId || '').split(':').pop()];
+  return candidates.map(x => String(x || '').trim().toLowerCase()).find(x => /^[0-9a-f]{12,}$/.test(x)) || '';
+}
+/** One id per mail+date shared by every ledger, so a second creator gets a 409 instead of a twin. */
+export const mailEventId = (messageId, due) => createHash('sha256').update(`mail:${messageId}:${due}`).digest('hex');
+const eventDate = e => String(e.start?.date || e.start?.dateTime || '').slice(0, 10);
+/**
+ * Existing events that already represent this row's case on the same date.
+ * Hand-entered timed events match by customer name or hearing signature; D-events written by
+ * any ledger match only by mail message-id or hearing signature (a shared customer name alone
+ * is not the same deadline).
+ */
+export function matchDuplicateEvents(row, due, customer, events, config) {
+  const mid = messageIdOf(row);
+  return events.filter(e => {
+    if (e.status === 'cancelled' || e.extendedProperties?.private?.deadlineArchive) return false;
+    if (eventDate(e) !== due || isDeadlineOwnedEvent(e, row, config)) return false;
+    if (mid && String(e.description || '').toLowerCase().includes(mid)) return true;
+    if (looseSameCase(row, e)) return true;
+    return !e.extendedProperties?.private?.deadlineId && Boolean(e.start?.dateTime) && sameCase(row, e, customer);
+  });
+}
+export async function findDuplicateEvents(row, due, customer, config, request) {
+  const shift = n => new Date(Date.parse(due) + n * 86400000).toISOString().slice(0, 10);
+  const range = { timeMin: `${shift(-1)}T00:00:00+09:00`, timeMax: `${shift(2)}T00:00:00+09:00`, singleEvents: 'true' };
+  const ids = calendarIds(config);
+  const found = [];
+  for (const calendar of new Set([ids.kim, ids.task])) found.push(...matchDuplicateEvents(row, due, customer, await listCalendarEvents(request, calendar, range), config));
+  return found;
+}
+/**
+ * Only the canonical ledger creates calendar events for a case. A non-canonical copy defers
+ * to the canonical row (same mail+date, or same title+date) and never creates its own event.
+ */
+export function canonicalTwin(row, due, config, canonicalRows = []) {
+  const sheet = config.calendar?.canonicalSheetId;
+  if (!sheet || sheet === config.sheetId || !canonicalRows) return null;
+  const mid = messageIdOf(row);
+  return canonicalRows.find(r => r.due === due && !['完了', '不要', '見送り', '候補'].includes(r.status)
+    && ((mid && messageIdOf(r) === mid) || (normalizeCase(r.title) && normalizeCase(r.title) === normalizeCase(row.title)))) || null;
+}
+/** Written by the cleanup tooling after a deliberate delete: never recreate that event. */
+export const eventDeletedNote = row => /予定削除済み/.test(String(row.notes || ''));

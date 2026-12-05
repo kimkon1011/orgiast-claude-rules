@@ -74,10 +74,10 @@ test('予定の台帳URLはauthuserでkimアカウントを指定',()=>{
   assert.match(label.description,/期限台帳: https:\/\/docs\.google\.com\/spreadsheets\/d\/ledger-ID_123\/edit\?authuser=kim@orgiast\.jp\n/);
   assert.doesNotMatch(label.description,/\/a\/orgiast\.jp\//);
 });
-test('時間付き同一案件はタスクへ、手入力予定を更新しない',async()=>{
+test('時間付き同一案件は新しい終日予定を作らず、手入力予定を更新しない',async()=>{
   const mock=calendarMock([{calendar:'kim@orgiast.jp',event:{id:'meeting',summary:'M: 株式会社 テスト商事様',start:{dateTime:'2026-11-06T10:00:00+09:00'}}}]);
-  await syncCalendar(base,{config:calendarConfig,state:{},request:mock.request});
-  assert.equal(mock.entries[1].calendar,AI_CALENDAR);
+  const result=await syncCalendar(base,{config:calendarConfig,state:{},request:mock.request});
+  assert.equal(mock.entries.length,1);assert.equal(result.skipped,'duplicate');assert.equal(result.eventId,'meeting');
   assert.ok(mock.calls.some(x=>x.url.includes('timeMin=')&&x.url.includes('singleEvents=true')));
   assert.equal(mock.calls.filter(x=>x.method==='PATCH').length,0);
 });

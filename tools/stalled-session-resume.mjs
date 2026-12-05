@@ -482,8 +482,13 @@ export async function refreshClaudeOauthViaCli({ home, executable, execFile = ex
 
 // refresh の失敗を理由文に残す。握りつぶすと通知に「accessToken 未設定」しか出ず、
 // 自動更新そのものが壊れている事実が見えないまま無人再開が止まり続ける。
+// stdin 待ちの警告は失敗理由ではない。これだけが残ると本当の原因が 200 字から押し出される。
+const OAUTH_REFRESH_NOISE = /Warning: no stdin data received[^\r\n]*/g;
+
 export function appendOauthRefreshFailure(usage, error) {
-  const detail = String(error?.stderr || error?.message || error || '').replace(/\s+/g, ' ').trim().slice(-200);
+  const detail = [error?.stderr, error?.stdout, error?.message, typeof error === 'string' ? error : '']
+    .map(value => String(value ?? '').replace(OAUTH_REFRESH_NOISE, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean).join(' | ').slice(-200);
   return { ...usage, reason: `${String(usage?.reason || 'usage-unknown')} / oauth-refresh 失敗: ${detail || 'unknown'}` };
 }
 

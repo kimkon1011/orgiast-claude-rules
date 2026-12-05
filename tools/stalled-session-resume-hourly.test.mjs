@@ -222,6 +222,11 @@ test('oauth refresh が失敗したら理由に残す（握りつぶさない）
   assert.match(appendOauthRefreshFailure({ available: false, reason: 'accessToken 未設定' }, new Error('Input must be provided')).reason,
     /accessToken 未設定 \/ oauth-refresh 失敗: Input must be provided/);
   assert.match(appendOauthRefreshFailure({ available: false, reason: 'HTTP 401' }, { stderr: 'boom\n  boom2' }).reason, /oauth-refresh 失敗: boom boom2/);
+  // stdin 警告だけで本当の原因が押し出されないこと
+  const noisy = appendOauthRefreshFailure({ available: false, reason: 'accessToken 未設定' },
+    { stderr: 'Warning: no stdin data received in 3s, proceeding without it.\nInvalid API key', message: 'Command failed' }).reason;
+  assert.match(noisy, /Invalid API key/);
+  assert.equal(/no stdin data received/.test(noisy), false, 'stdin 警告は理由から除く');
   const home = homeFor(t), file = path.join(home, 'source.jsonl');
   fs.writeFileSync(file, 'source'); fs.utimesSync(file, new Date(0), new Date(0));
   const result = await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, {

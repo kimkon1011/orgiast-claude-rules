@@ -1524,12 +1524,6 @@
       "reason": "kim@orgiast.jp 所有の routine trig_01LmmkjNazcVuLTAYsRmJLH5 を叩くため kim-PC 専用"
     },
     {
-      "path": "tools/register-customer-reply-watch-task.ps1",
-      "scope": "kim-only",
-      "step": null,
-      "reason": "000のお客様返事待ち見回り（GB-428）"
-    },
-    {
       "path": "tools/register-internal-audit-task.ps1",
       "scope": "kim-only",
       "step": null,
@@ -2501,6 +2495,11 @@
       "scope": "fleet",
       "step": "task:usage-reset-resume",
       "reason": "2026-12-03承認の正本統合・実行前拒否・上限再開"
+    },
+    {
+      "path": "tools/diagnose-handoff-ledger.mjs",
+      "scope": "kim-only",
+      "reason": "PR調査用の一時診断ツール。現在のPCのledgerとsettingsを読むだけで全PCへのconvergeは不要"
     },
     {
       "path": "tools/rules-write-gate.mjs",

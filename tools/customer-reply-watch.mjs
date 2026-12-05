@@ -211,6 +211,47 @@ export async function collectGmail({ gmailThreads, users, since, minHours, now, 
   return { results: [...deduplicated.values()], failures };
 }
 
+const PENDING_MARK = /(?:返事|返信|返答|回答)[^。\n]{0,20}(?:待|未送信)|未送信|カード待ち|承認待ち|送信可否|カード(?:が)?(?:飛ばさ|スキップ|未回答)|答えがない/;
+const INTERNAL_SCOPES = ['internal', '社内'];
+
+export function spawnLedgerRows({ spawnImpl = spawn } = {}) {
+  return new Promise(resolve => {
+    const child = spawnImpl(process.execPath, [path.join(HERE, 'followup-ledger.mjs'), 'status', '--json'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    child.stdout?.on('data', chunk => { out += chunk; });
+    child.stderr?.on('data', chunk => { err += chunk; });
+    child.on('error', error => resolve({ rows: [], error: error.message }));
+    child.on('close', code => {
+      if (code !== 0) return resolve({ rows: [], error: err.trim() || `exit ${code}` });
+      try { resolve({ rows: JSON.parse(out), error: '' }); } catch (error) { resolve({ rows: [], error: `台帳JSON解析失敗: ${error.message}` }); }
+    });
+  });
+}
+
+// 台帳の「返事待ち・未送信」行を、約束した期限の2時間前を過ぎたら社内・社外を問わず拾う。
+export function collectLedgerPending({ rows = [], now }) {
+  const results = [];
+  for (const row of rows) {
+    if (!row || row.status === '完了' || !row.id) continue;
+    if (row.lastSentAt) continue;
+    const text = [row.task, row.statusReason, row.note, row.doneWhen].join(' ');
+    if (row.status !== '承認待ち' && !PENDING_MARK.test(text)) continue;
+    const due = new Date(row.dueAt);
+    if (!Number.isFinite(due.getTime())) continue;
+    if (new Date(due.getTime() - 2 * 3_600_000) > now) continue;
+    const since = new Date(row.requestedAt || row.updatedAt || due);
+    const internal = INTERNAL_SCOPES.includes(String(row.scope || '').toLowerCase());
+    results.push({
+      id: `crw-ledger-${shortId(row.id)}`, ledgerId: String(row.id), source: 'ledger', channel: String(row.channel || '台帳'),
+      conversationId: String(row.chatId || ''), title: String(row.task || row.id), counterpart: String(row.to || '不明'),
+      lastAt: iso(since), summary: maskSummary(`${row.status}: ${row.task || ''} ${row.statusReason || ''}`),
+      elapsedHours: Math.floor(((now - since) / 3_600_000) * 10) / 10 || 0,
+      chase: true, urgency: 'chase', dueAt: iso(due), overdue: due < now, kind: 'pending', scope: internal ? 'internal' : 'external',
+    });
+  }
+  return results;
+}
+
 export async function runWatch(options = {}, deps = {}) {
   const now = new Date(options.now || Date.now());
   const since = new Date(now.getTime() - (options.sinceDays ?? 14) * 86_400_000);
@@ -219,18 +260,27 @@ export async function runWatch(options = {}, deps = {}) {
   const beeper = await collectBeeper({ api, since, minHours: options.minHours ?? 24, now, config, includeAck: options.includeAck });
   const gmailThreads = deps.gmailThreads || (user => createGmailReader({ user }));
   const mail = await collectGmail({ gmailThreads, users: options.mailUsers || ['seisaku-team@orgiast.jp', 'kim@orgiast.jp'], since, minHours: options.minHours ?? 24, now, config, maxThreadPages: options.maxThreadPages ?? 20 });
-  const items = [...beeper.results, ...mail.results].sort((a, b) => Number(a.kind !== 'customer') - Number(b.kind !== 'customer') || Number(b.chase) - Number(a.chase) || new Date(a.dueAt) - new Date(b.dueAt));
-  return { generatedAt: iso(now), count: items.length, customerCount: items.filter(i => i.kind === 'customer').length, unknownCount: items.filter(i => i.kind === 'unknown').length, mailCount: items.filter(i => i.source === 'gmail').length, chaseCount: items.filter(i => i.chase).length, mailUnchecked: mail.failures, unchecked: beeper.unchecked, items };
+  let ledgerPending = [], ledgerError = '';
+  const loadLedger = deps.ledgerRows || (deps.beeper ? null : spawnLedgerRows);
+  if (options.ledgerPending !== false && loadLedger) {
+    const loaded = await loadLedger();
+    ledgerError = loaded.error || '';
+    ledgerPending = collectLedgerPending({ rows: loaded.rows || [], now });
+  }
+  const items = [...beeper.results, ...mail.results, ...ledgerPending].sort((a, b) => Number(!['customer', 'pending'].includes(a.kind)) - Number(!['customer', 'pending'].includes(b.kind)) || Number(b.chase) - Number(a.chase) || new Date(a.dueAt) - new Date(b.dueAt));
+  return { generatedAt: iso(now), count: items.length, customerCount: items.filter(i => i.kind === 'customer').length, pendingCount: items.filter(i => i.kind === 'pending').length, ledgerError, unknownCount: items.filter(i => i.kind === 'unknown').length, mailCount: items.filter(i => i.source === 'gmail').length, chaseCount: items.filter(i => i.chase).length, mailUnchecked: mail.failures, unchecked: beeper.unchecked, items };
 }
 
 const jst = value => new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 export function toMarkdown(result, { includeUnknown = false } = {}) {
-  const shown = result.items.filter(item => item.kind === 'customer' || includeUnknown);
+  const isShown = item => item.kind === 'customer' || item.kind === 'pending';
+  const shown = result.items.filter(item => isShown(item) || includeUnknown);
   const lines = [`# お客様返事待ち ${shown.length}件（催促あり ${shown.filter(item => item.chase).length}件）`, ''];
   for (const reason of result.mailUnchecked || []) lines.push(`> メール未確認: ${reason}`, '');
-  const customers = result.items.filter(item => item.kind === 'customer');
-  const unknown = includeUnknown ? result.items.filter(item => item.kind !== 'customer') : [];
-  const render = (items, offset = 0) => items.forEach((item, index) => lines.push(`## ${offset + index + 1}. ${item.title}`, `- 経路: ${item.channel}`, `- 相手: ${item.counterpart}`, ...(item.mailboxes?.length ? [`- 受信箱: ${item.mailboxes.join(', ')}`] : []), `- 最後の相手発言: ${jst(item.lastAt)} — ${item.summary}`, ...(item.hasDraft ? ['- 下書きあり・未送信'] : []), `- 経過時間: ${item.elapsedHours}時間`, `- 催促: ${item.chase ? 'あり' : 'なし'}`, `- 一次返事の期限: ${jst(item.dueAt)}${item.overdue ? '（期限超過）' : ''}`, `- 分類: ${item.kind}`, ''));
+  if (result.ledgerError) lines.push(`> 台帳未確認: ${result.ledgerError}`, '');
+  const customers = result.items.filter(isShown);
+  const unknown = includeUnknown ? result.items.filter(item => !isShown(item)) : [];
+  const render = (items, offset = 0) => items.forEach((item, index) => lines.push(`## ${offset + index + 1}. ${item.title}`, `- 経路: ${item.channel}`, `- 相手: ${item.counterpart}`, ...(item.mailboxes?.length ? [`- 受信箱: ${item.mailboxes.join(', ')}`] : []), `- 最後の相手発言: ${jst(item.lastAt)} — ${item.summary}`, ...(item.hasDraft ? ['- 下書きあり・未送信'] : []), `- 経過時間: ${item.elapsedHours}時間`, `- 催促: ${item.chase ? 'あり' : 'なし'}`, `- 一次返事の期限: ${jst(item.dueAt)}${item.overdue ? '（期限超過）' : ''}`, `- 分類: ${item.kind === 'pending' ? `台帳・返事待ち未送信（${item.scope === 'internal' ? '社内' : '社外'}）` : item.kind}`, ''));
   render(customers);
   if (unknown.length) lines.push('# 要確認（社外か不明）', '');
   render(unknown, customers.length);
@@ -239,10 +289,10 @@ export function toMarkdown(result, { includeUnknown = false } = {}) {
 }
 
 export function notifyKim(result, { spawnImpl = spawn, tempDir = os.tmpdir() } = {}) {
-  const targets = result.items.filter(item => item.kind === 'customer' && (item.chase || item.overdue));
+  const targets = result.items.filter(item => (item.kind === 'customer' || item.kind === 'pending') && (item.chase || item.overdue));
   if (!targets.length) return Promise.resolve({ ok: true, skipped: true });
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(new Date(result.generatedAt));
-  const title = `お客様返事待ち ${targets.length}件（催促あり ${targets.filter(item => item.chase).length}件）`;
+  const title = `返事待ち ${targets.length}件（催促あり ${targets.filter(item => item.chase).length}件）`;
   const body = [title, '', ...targets.slice(0, 10).map(item => `- ${item.channel} / ${item.counterpart} / ${item.elapsedHours}時間 / ${item.title}`)].join('\n');
   const file = path.join(tempDir, `customer-reply-watch-${process.pid}.md`);
   fs.writeFileSync(file, body, 'utf8');
@@ -267,7 +317,7 @@ export function spawnLedger(args, { spawnImpl = spawn } = {}) {
 
 export async function addToLedger(result, deps = {}) {
   const now = new Date(result.generatedAt);
-  for (const item of result.items.filter(item => item.kind === 'customer')) {
+  for (const item of result.items.filter(item => item.kind === 'customer' && item.source !== 'ledger')) {
     const due = item.overdue ? new Date(now.getTime() + 4 * 3_600_000) : new Date(item.dueAt);
     const next = new Date(Math.max(now.getTime(), new Date(item.dueAt).getTime() - 2 * 3_600_000));
     await (deps.spawnLedger || spawnLedger)(['--id', item.id, '--to', item.counterpart, '--channel', item.channel, '--scope', 'external', '--task', `お客様返事待ち: ${item.summary}`, '--done-when', 'こちらから返事を送った（送信済みの読み戻し）', '--due', iso(due), '--next-check-at', iso(next), '--kind', 'human', '--requested-by', 'customer-reply-watch', '--tema-check', '[TEMA-CHECK] AIが見回り・台帳化し、人には返信判断だけをまとめて求める。[/TEMA-CHECK]']);

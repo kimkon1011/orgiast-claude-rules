@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { collectBeeper, runWatch, maskSummary, addToLedger, toMarkdown } from './customer-reply-watch.mjs';
+import { collectBeeper, collectLedgerPending, runWatch, maskSummary, addToLedger, toMarkdown } from './customer-reply-watch.mjs';
 
 const now = new Date('2026-12-04T12:00:00Z');
 const old = '2026-12-03T00:00:00Z';
@@ -214,4 +214,32 @@ test('listMessages失敗は1回リトライし、再失敗ならuncheckedに残�
   const result = await collectBeeper({ api, since: new Date('2026-11-20'), minHours: 24, now, config });
   assert.equal(attempts, 2);
   assert.deepEqual(result.unchecked, [{ chatId: 'broken', title: '取得失敗', reason: 'timeout' }]);
+});
+
+test('台帳: 社内の返事待ち・未送信は期限2時間前を過ぎたら拾い、前なら拾わない', async () => {
+  const mk = over => ({ id: 'L1', to: '大平', scope: 'internal', channel: 'discord', status: '承認待ち', task: '大平さんへ返事（カード待ち・未送信）', requestedAt: '2026-12-04T10:00:00Z', dueAt: '2026-12-04T13:00:00Z', lastSentAt: '', ...over });
+  const hit = collectLedgerPending({ rows: [mk()], now });
+  assert.equal(hit.length, 1); assert.equal(hit[0].kind, 'pending'); assert.equal(hit[0].scope, 'internal');
+  assert.equal(collectLedgerPending({ rows: [mk({ dueAt: '2026-12-04T15:00:00Z' })], now }).length, 0);
+});
+
+test('台帳: 送信済み・完了・無関係な行は拾わず、社外の返事待ちは拾う', async () => {
+  const base = { scope: 'external', status: '依頼中', requestedAt: '2026-12-04T00:00:00Z', dueAt: '2026-12-04T11:00:00Z', lastSentAt: '' };
+  const rows = [
+    { ...base, id: 'sent', task: '返事待ち 未送信', lastSentAt: '2026-12-04T05:00:00Z' },
+    { ...base, id: 'done', task: '返事待ち 未送信', status: '完了' },
+    { ...base, id: 'other', task: '書類を印刷する' },
+    { ...base, id: 'ext', task: 'お客様への返事が未送信（送信可否カードの答えがない）' },
+  ];
+  assert.deepEqual(collectLedgerPending({ rows, now }).map(v => v.ledgerId), ['ext']);
+});
+
+test('runWatch: 台帳の返事待ちが一覧・通知対象に入り、台帳へ再追加しない', async () => {
+  const rows = [{ id: 'L2', to: '古川', scope: 'internal', channel: 'beeper', status: '承認待ち', task: '返事待ち 未送信', requestedAt: '2026-12-04T09:00:00Z', dueAt: '2026-12-04T13:00:00Z' }];
+  let ledgerCalls = 0;
+  const result = await runWatch({ now, config, mailUsers: ['x@orgiast.jp'] }, { beeper: apiFor([], {}), gmailThreads: emptyGmail, ledgerRows: async () => ({ rows, error: '' }), spawnLedger: async () => { ledgerCalls++; } });
+  assert.equal(result.pendingCount, 1);
+  assert.match(toMarkdown(result), /社内/);
+  await addToLedger(result, { spawnLedger: async () => { ledgerCalls++; } });
+  assert.equal(ledgerCalls, 0);
 });

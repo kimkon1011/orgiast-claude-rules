@@ -132,7 +132,7 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   for (const row of input.threadMessages || []) {
     const body = bodyOf(row), self = row.side === 'self' || row.isSelf === true || row.isSender === true || row.direction === 'outbound';
     const chatTopicFilter = ['discord', 'line', 'beeper'].includes(input.channel);
-    if (self && !/変更|訂正|改めて/.test(text) && (!chatTopicFilter || (sameTopic(body, text) && !body.startsWith('おはようございます。毎日の業務状況報告です。'))) && conflict(body,text,now).length) add('CONTRADICTS_PAST',4,`過去: ${body}\n本文: ${text}`,body,text,'変更の説明がありません');
+    if (self && !/変更|訂正|改めて/.test(text) && (!chatTopicFilter || (sameTopic(body, text) && !body.startsWith('おはようございます。毎日の業務状況報告です。') && !body.startsWith('【今日のインスタ用 写真のお願い】'))) && conflict(body,text,now).length) add('CONTRADICTS_PAST',4,`過去: ${body}\n本文: ${text}`,body,text,'変更の説明がありません');
     if (!self && atOf(row) > Date.parse(input.draftReadAt)) {
       add('INBOUND_NEWER',7,body,input.draftReadAt,row.at || row.timestamp,'下書き確認後に新着があります');
       if (conflict(body,text,now).length) add('INBOUND_CONFLICT',7,`新着: ${body}\n本文: ${text}`,body,text,'新着と本文が不一致');

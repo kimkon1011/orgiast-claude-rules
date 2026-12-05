@@ -195,6 +195,11 @@ test('discord: 自動の業務報告メッセージ（おはようございま�
 	 assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
 	 assert.equal(result.ok,true);
 	});
+test('line: 日次写真依頼メッセージ（【今日のインスタ用 写真のお願い】）はCONTRADICTS_PASTを出さない',()=>{
+	 const result=checkSendConsistency({...base,channel:'line',text:'【今日のインスタ用 写真のお願い】12/4（金）\nテーマ：ワンドリンクで乾杯\nお願い：ドリンクを2〜3種類並べて1枚。',threadMessages:[{side:'self',text:'【今日のインスタ用 写真のお願い】12/3（木）\nテーマ：午後のテラス\nお願い：午後のテラスと海を1枚。'}]});
+	 assert.equal(result.findings.some(f=>f.code==='CONTRADICTS_PAST'),false);
+	 assert.equal(result.ok,true);
+	});
 test('chat: 同じ案件IDを含む過去メッセージで金額が食い違う場合は従来どおりCONTRADICTS_PASTを検出',()=>{
 	 const result=checkSendConsistency({...base,channel:'discord',text:'270224BIGの予算は15万円です',threadMessages:[{side:'self',text:'270224BIGの予算は10万円です'}]});
 	 assert.ok(result.findings.some(f=>f.code==='CONTRADICTS_PAST'));

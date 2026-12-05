@@ -1293,17 +1293,6 @@
       "repairHint": "winget install Anthropic.ClaudeCode"
     },
     {
-      "id": "cmd:codex",
-      "type": "command",
-      "severity": "required",
-      "spec": {
-        "command": "codex",
-        "versionRegex": ".+"
-      },
-      "description": "Codex CLI 導入",
-      "repairHint": "npm install -g @openai/codex"
-    },
-    {
       "id": "repo:rules",
       "type": "file-nonempty",
       "severity": "required",
@@ -2581,18 +2570,6 @@
       "repair": [
         "register-fleet-mail.mjs"
       ]
-    },
-    {
-      "id": "auth:codex",
-      "type": "json-valid",
-      "severity": "manual",
-      "spec": {
-        "path": ".codex/auth.json",
-        "requiredPath": "tokens.id_token",
-        "bom": false
-      },
-      "description": "Codexログイン済(auth.jsonにトークン)",
-      "repairHint": "codex login"
     },
     {
       "id": "settings:case-handoff-sessionstart",

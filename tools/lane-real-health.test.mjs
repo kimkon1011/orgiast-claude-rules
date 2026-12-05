@@ -35,6 +35,23 @@ test('inclusive threshold excludes quota failures from numerator', t => {
   applyRealLaneHealth(h, home, now); assert.equal(h.lanes.deepseek.reason, 'real_fail_rate');
   assert.match(h.lanes.deepseek.error, /spawn sdk ENOENT/);
 });
+test('codex_disabled failures are not counted and never become real_fail_rate', t => {
+  const home = fixture(t, Array.from({ length: 14 }, () => ({ provider: 'codex', status: 'error', reason: 'codex_disabled' })));
+  const s = realLaneStats(home, now).codex;
+  assert.equal(s.calls, 0); assert.equal(s.failures, 0); assert.equal(s.failRate, 0); assert.equal(s.disabledCalls, 14);
+  const h = { lanes: { codex: { alive: false, reason: 'disabled', error: 'codex_disabled' } } };
+  applyRealLaneHealth(h, home, now);
+  assert.equal(h.lanes.codex.reason, 'disabled');
+  assert.equal(repairable('codex', h.lanes.codex), false);
+});
+test('real codex failures still become real_fail_rate; other lanes unaffected by codex_disabled', t => {
+  const home = fixture(t, [...Array.from({ length: 5 }, () => ({ provider: 'codex', status: 'error', reason: 'spawn codex ENOENT' })), ...Array.from({ length: 5 }, () => ({ provider: 'codex', status: 'error', reason: 'codex_disabled' })), ...Array.from({ length: 5 }, () => ({ status: '500', reason: 'HTTP 500' }))]);
+  const h = { lanes: { codex: { alive: true, reason: 'probe_ok' }, deepseek: { alive: true, reason: 'probe_ok' } } };
+  applyRealLaneHealth(h, home, now);
+  assert.equal(h.lanes.codex.reason, 'real_fail_rate');
+  assert.equal(h.lanes.codex.real24h.failures, 5);
+  assert.equal(h.lanes.deepseek.reason, 'real_fail_rate');
+});
 test('old, future, invalid and unrouted records cannot reach five-call threshold', t => {
   const home = fixture(t, [...Array.from({ length: 4 }, () => ({ status: '500' })), { status: '500', t: new Date(now - 86400_001).toISOString() }, { status: '500', t: new Date(now + 1).toISOString() }, { status: '500', t: 'invalid' }, { status: 'no-cheap-executor' }]);
   const h = { lanes: { deepseek: { alive: true, reason: 'probe_ok' } } };

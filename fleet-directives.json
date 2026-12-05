@@ -78,6 +78,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-05T08:44:20.427Z",
       "expiresAt": "2026-12-06T08:44:20.427Z"
+    },
+    {
+      "id": "prompt-20261205-122345-3096",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜<task-notification> <task-id>bt9lurwfh</task-id> <tool-use-i\n- 元PC: 000KimPC\n- セッションID: 21e4d49b-94e0-4009-8c68-04acea806a33\n- cwd: C:\\Users\\uers\\gb-reports\\t1760u-wsl-pr-remain-1205\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: テスト完了結果を確認し、後続の確認および取り込み作業を進めます。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 10, 12am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-05T12:23:45.529Z",
+      "expiresAt": "2026-12-06T12:23:45.529Z"
     }
   ]
 }

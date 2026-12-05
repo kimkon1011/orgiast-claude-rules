@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 00:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 01:13 JST
 
-- claude auth: {"at":"2026-12-05T15:13:13.720Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 110
+- claude auth: {"at":"2026-12-05T16:13:14.587Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 109
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -70,7 +70,6 @@
 - 004・minpaku-status-0328・セッション上限で未完了・claude -p は 03:28:47 に起動したが、03:29:12 にセッション上限（5:00 JST リセット）。REPORTなし。000も 5:10 まで5時間上限。・期限2026-12-03 朝・次:5:00以降に004で同じ指示を再起動する。0150は止めない。
 - 004・STATUS・進行中・11月収支の実額日割り検証と承認済み3件の反映を実施中（2026-12-03 05:0x 起動）・期限2026-12-03 09:00・次:Beds24 invoiceItems で泊別料金を確認、メルシcap50%・TRIANGLE下限8000を反映
 - 004・minpaku-vacancy-diag-20261202・金さん待ち・空室原因の診断は完了（REPORT: C:\Users\kimko\nf-minpaku-automation\analysis\hourly-20261203-vacancy\REPORT.md・全6節）。TRIANGLE の値下げ下限の変更は価格変更なので kim-inbox（key triangle-floor-1210-1223）で承認待ち・期限2026-12-05 12:00（12/10 宿泊分に効かせる限度）・次:kim が「TRIANGLE 12/10〜23 の下限を 8,000円に下げる（A）／据え置き（B）／先に客側画面で総額確認（C）」のどれかを答える。A なら GAS の段階床を期間限定で変更→ verify-live で客側価格を読み戻す。C なら Windows 側で verify-live を実行（WSL では Playwright の Chromiu
-- 004・mitsukura-keiyaku-0002・完了・REPORT.md を書き終えた（結論: 業務委託・深夜割増は契約上不要）・期限なし・次:なし（freee の勘定科目確認だけ未確認・freee を読めるPCで実施）
 - 004・naibu-1202-1830・停止・最終更新 12/02 18:25、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・nf-toho-1110-1124・停止・最終更新 11/24 12:20、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・okubo-triangle-1127・停止・最終更新 11/27 23:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める

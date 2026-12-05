@@ -1,1 +1,0 @@
-- [秘書アプリ v1 状態](project_secretary_app_state.md) — 3 スキル設置済 + GAS Command Queue 雛形まで完成。bot 招待・user_id 入力・▶1クリックがブロッカー

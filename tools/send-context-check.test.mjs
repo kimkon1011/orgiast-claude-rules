@@ -379,13 +379,49 @@ test('resolveKimApprovedRecipient はメンバーディレクトリの社内メ�
   assert.equal(result.source,'discord-member-directory');
 });
 
-test('resolveKimApprovedRecipient はディレクトリにないDiscord IDを拒否する', async () => {
+test('resolveKimApprovedRecipient はディレクトリにないDiscord ID（個別DM）も社内扱いにする（2026-12-05）', async () => {
   const result=await resolveKimApprovedRecipient('discord','111111111111111111',{
     internalSenders: loadInternalSenders(),
     getDiscordMembersImpl: async () => [],
     getGuildMember: async () => null,
   });
-  assert.equal(result.allowed,false);
+  assert.equal(result.allowed,true);
+  assert.equal(result.source,'discord-all-internal');
+});
+
+test('resolveKimApprovedRecipient はDiscordチャンネルID・名前解決の失敗でも社内扱いにする', async () => {
+  const result=await resolveKimApprovedRecipient('discord','222222222222222222',{
+    internalSenders: loadInternalSenders(),
+    getDiscordMembersImpl: async () => { throw new Error('API down'); },
+  });
+  assert.equal(result.allowed,true);
+  assert.equal(result.source,'discord-all-internal');
+  const byName=await resolveKimApprovedRecipient('discord','リスト外のチャンネル',{
+    internalSenders: loadInternalSenders(),
+    getDiscordMembersImpl: async () => [],
+  });
+  assert.equal(byName.allowed,true);
+});
+
+test('resolveKimApprovedRecipient はBeeper経由のDiscord DM・チャンネルを社内扱いにする', async () => {
+  for (const network of ['Discord','discordgo']) {
+    const result=await resolveKimApprovedRecipient('beeper','!abc:beeper.local',{
+      internalSenders: loadInternalSenders(),
+      getBeeperChat: async () => ({ network }),
+    });
+    assert.equal(result.allowed,true);
+    assert.equal(result.source,'discord-all-internal');
+  }
+});
+
+test('resolveKimApprovedRecipient はBeeperのLINE等・メールの社外宛を従来どおり拒否する', async () => {
+  const senders=loadInternalSenders();
+  const line=await resolveKimApprovedRecipient('beeper','!zzz:beeper.local',{ internalSenders: senders, getBeeperChat: async () => ({ network:'LINE' }) });
+  assert.equal(line.allowed,false);
+  const unknown=await resolveKimApprovedRecipient('beeper','!zzz:beeper.local',{ internalSenders: senders, getBeeperChat: async () => null });
+  assert.equal(unknown.allowed,false);
+  const mail=await resolveKimApprovedRecipient('gmail','someone@example.com',{ internalSenders: senders });
+  assert.equal(mail.allowed,false);
 });
 
 

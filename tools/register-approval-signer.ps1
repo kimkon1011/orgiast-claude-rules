@@ -1,4 +1,4 @@
-param([string]$ToolsDir=$PSScriptRoot, [int]$Port=8787)
+﻿param([string]$ToolsDir=$PSScriptRoot, [int]$Port=8787)
 # 署名承認の受け口（tools/approval-signer-server.mjs serve）を常駐させる。管理者権限は不要。
 # 既存の OrgiastFunnelProbe と同じ方式（ログオン時＋5分ごと、wscript の run-hidden.vbs 経由、MultipleInstances=IgnoreNew）。
 # Tailscale への公開は別手順: tailscale serve --bg --set-path /approval-signer http://127.0.0.1:8787 （funnel は使わない）。

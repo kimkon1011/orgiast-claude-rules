@@ -271,7 +271,7 @@ async function main(args) {
   const key = process.env[config.keyName] || readEnvValue(path.join(home, '.claude', config.envFile), config.keyName);
   const prompt = `[headless:cheap-code]\n${buildPrompt(instruction, cwd, home)}`;
   // 実行役の子に渡す専用設定ディレクトリ。settings.json は毎回作り直す(古い deny を残さない)。
-  const configDir = prepareWorkerConfigDir({ home });
+  const configDir = prepareWorkerConfigDir({ home, cwd });
   // プロンプトは stdin で渡す。CLI 引数だと Windows のコマンドライン長上限で spawn ENAMETOOLONG になる (2026-09-21 実測)。
   const childArgs = ['-p', '--model', model];
   if (parsed.dryRun) {

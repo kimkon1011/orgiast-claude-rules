@@ -56,7 +56,9 @@ export function matchBeeperInternalChat(raw, senders) {
   if (!rawTrim) return null;
   const rawNorm = normalize(rawTrim);
   const match = chats.find(row => (row.chatId && row.chatId === rawTrim) || (row.name && row.name === rawNorm));
-  if (!match || !isInternalEmail(match.email, senders)) return null;
+  if (!match) return null;
+  // email 無しの登録は beeperInternalChats への登録自体が社内許可。email があるときだけ社内メールを要求する。
+  if (match.email && !isInternalEmail(match.email, senders)) return null;
   return match;
 }
 export function classifyMessage(message, channel, config = loadInternalSenders()) {

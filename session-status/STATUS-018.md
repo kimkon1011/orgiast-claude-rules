@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-05 16:05 JST
+# session-status  PC=018  host=018  updated 2026-12-05 17:05 JST
 
 - claude auth: auth status タイムアウト
-- 案件数: 141
+- 案件数: 149
 
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
@@ -33,16 +33,23 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/05 16:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/05 17:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 学会アイデンティティ確認（gakkai-identity-fix）・完了・委譲指示（旧名「脳サプリメント学会」を確認済みに追加）をコミットまで完了。指示に「push はしない」とあるため着地は委譲元セッションの担当。・期限なし・次:委譲元セッション（`d--CLAUDE-md--/99afb3a7-419f-41d1-96fc-08d81345d315`）が `fix/research-confirm-nousapuri` の `141c5aa` を push / PR 着地させる。
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・gas-remind-fix-018-1205・停止・最終更新 12/05 16:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・GB-477・停止・最終更新 12/05 17:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・Drive共有フォルダ gb-reports (ID 1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi) が「ドメイン=閲覧者のみ・編集者はkim@orgiast.jpだけ」のため、018の自動化アカウント(seisaku-team@orgiast.jp、DWDリレー経由)が書き込めない(403 insufficientParentPerm・期限2026-12-05 08:50(見回り前の保険)・次:kimがDriveフォルダの共有設定を「編集者」に変更したら、`Start-ScheduledTask -TaskName "OrgiastGbReportsDriveSync018"` を1回実行(または15分後の定期実行を待つ)→ ログ(`~/.claude/tools/gbreports-drive-sync.log`)とDrive読み戻しで成功確認す
 - 018・gb-reports-drive-sync-1204b・停止・スクリプト(`gbreports-drive-sync.mjs`)・タスク(`OrgiastGbReportsDriveSync018`)は設定済みだが、Drive共有フォルダ`gb-reports`へのseisaku-team@orgiast.jp編集権限がまだ有効化されておらず、35分間(21:56:45-22:31:45 JST)の試行が全件403で失・期限なし・次:権限が付与されたら `Start-ScheduledTask -TaskName "OrgiastGbReportsDriveSync018"` を実行し、ログ(~/.claude/tools/gbreports-drive-sync.log)とDrive読み戻しで初回配置を確認する。このPC側の追加設定作業は不要
 - 018・gb-reports-overwrite-1204c・停止・最終更新 12/04 23:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gb-reports-overwrite-1204d・完了・最終更新 12/04 23:23、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・STATUS.md・停止・gdoc-publish.mjs が Google API 認証不足で両方とも 403 失敗。018 PC に SA 鍵が無く、memoryserve proxy も GWS 認証が通らない。・期限なし・次:memoryserve の GWS DWD 認証を確認/修復。または 018 にサービスアカウント鍵を設置する（workspace-sa.env または sheets-sa.json）。
+- 018・STATUS・進行中・018(cr@アカウント)のClaude Codeでラハイナ自動応答の実装に着手。正本はRULES-MASTER.md（raw未取得・まずローカル作業優先、後で確認）。・期限2026-12-07T18:00:00+09:00（金さん確認: 本番ONの可否）・次:pack.tar/facts.tar展開 → 既存類似物の確認 → ラハイナ用GAS複製・FAQ作成 → ローカルテスト → 台帳更新 → REPORT.md作成
+- 018・STATUS・進行中・開始直後。正本読み込み・環境調査を実施中・期限2026-12-06T12:00:00+09:00（台帳 行352 返答期限）・次:Meta/Facebook ログイン状況の確認、トークン発行手順の準備
+- 018・STATUS・進行中・018で作業開始。前回報告(ota-prev.tar)を展開・読込中・期限2026-12-08T18:00:00+09:00（JST）・次:各OTAサイトのログイン状態確認 → Beds24直販の料金「お問い合わせ」原因調査 → Expedia地図ピン修正 → 各サイト下書き作成
+- 018・gb478-D-saihatsu-018-1205・進行中・開始直後。正本クローン・PR作成・見回り修正・ふわ報告・台帳修正を順に進める・期限なし・次:RULES-MASTER.md へのPR作成（再発防止ルール追加）
+- 018・GB479-anniv-018-1205・完了・最終更新 12/05 17:01、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・gbsync-403-fix・停止・最終更新 12/05 09:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gva-masuda-payment-1203・停止・最終更新 12/04 15:29、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
 - 018・STATUS（handoff-audit 48c52ee0 の恒久修正）・進行中（CI 待ち）・PR #3055 を作成し auto-merge(SQUASH) を有効化済み。GitHub Actions の `test` / `test-posix` が完了すれば自動で main に着地する。CI は実測で 4〜14 分かかる。・期限なし・次:`gh pr view 3055 --repo kimkon1011/orgiast-claude-rules --json state,mergedAt` で `state=MERGED` と `mergedAt` を読み戻す。CI が FAILURE で止まったら `gh pr checks 3055 --repo kimkon1011/orgiast-
@@ -124,10 +131,11 @@
 - 018・t1781u-order-path-1205・完了・最終更新 12/05 12:01、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 018・t1785u-mochizuki-paypay-16000-1205・停止・最終更新 12/05 12:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1795u-sato-jisshi-keikaku-ai-dm-1205・停止・最終更新 12/05 14:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・t1801u-souko-sawada-send-018-1205・進行中・最終更新 12/05 14:48、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 018・t1801u-souko-sawada-send-018-1205・停止・最終更新 12/05 14:48、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1805u-fuwa-koubaibu-018-1205・停止・最終更新 12/05 14:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1805u-koubaibu-rule-018-1205・停止・最終更新 12/05 14:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・t1807u-cal-nightly-update-018-1205・停止・最終更新 12/05 16:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・t1807u-cal-nightly-update-018-1205・停止・最終更新 12/05 16:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t706u-1125・停止・最終更新 11/25 11:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — SessionCapEnforce の scan fail（文字化けで JSON.parse 失敗）・進行中・真因を特定し直した。委譲先（deepseek / cheap-code:deepseek / codex）はいずれも完走せず、実装が未完・期限永続チェック `sessioncap-encoding-fixed` の deadline = 2026-12-01T10:13:38Z・次:下の「真因」に沿った指示書で再委譲し、`node --test` の pass を確認して PR を着地させる
 - 018・task-workdir-1129・停止・最終更新 11/29 08:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

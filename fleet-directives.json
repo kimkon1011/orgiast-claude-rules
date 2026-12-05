@@ -128,6 +128,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-05T21:25:37.402Z",
       "expiresAt": "2026-12-06T21:25:37.402Z"
+    },
+    {
+      "id": "prompt-20261205-232056-4287",
+      "kind": "prompt",
+      "targets": "作業用999",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜Read the file C:\\Users\\kimko\\gb-work\\rul\n- 元PC: 018\n- セッションID: 9573e32a-dbb1-4bb1-a36a-92efd8dc5044\n- cwd: C:\\Users\\kimko\\.claude\\projects\\C--Users-kimko\\memory\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: C:\\Users\\kimko\\.claude\\rule-proposals ディレクトリ内で、削除待ちファイルの原文を `claude-md-snapshot-source-text.md` として平坦化保存する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-05T23:20:56.351Z",
+      "expiresAt": "2026-12-06T23:20:56.351Z"
     }
   ]
 }

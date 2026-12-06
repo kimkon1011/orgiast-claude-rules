@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 11:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 12:13 JST
 
-- claude auth: {"at":"2026-12-06T02:13:14.817Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 106
+- claude auth: {"at":"2026-12-06T03:13:13.478Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 104
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -38,7 +38,6 @@
 - 004・grobo-dispatch・停止・最終更新 11/27 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・grok-usage-1202・進行中・PR #3088（https://github.com/kimkon1011/orgiast-claude-rules/pull/3088）を作成済み。CI 待ち。Windows 再テスト 132/132 成功・git diff --check 0・期限2026-12-02 18:00・次:(1) GH_TOKEN を Windows の git credential fill（host=github.com）から取り（値は表示しない）、CI 全 green を確かめて node tools/pr-merge.mjs 3088 で着地、node tools/commit-landed.mjs で読み戻す (2) 000 で setup --co
 - 004・gva-gmail・停止・最終更新 12/03 10:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・handoff-audit・完了・2026-12-03 の毎時無人起動（セッション 9c9966e2）で permanent-fix-deferral-scan を実行し、結果を 2026-12-03-deferral-scan.md に記録した（該当36件・P1 6件）・期限なし・次:次回は `--json` を付けて実行し、P1 6件がどの行かを特定する。毎時起動の空振り対策の全PC配布は、kim-inbox ki-20261126001009-0ddc の承認待ち
 - 004・hourly-unattended・完了・2026-12-03 毎時の無人起動。選べる目的は autopilot（民泊稼働95%維持）だけだったが、17:02 の周回で「連続して進捗なし」の上限（maxNoop=3）に達して止まっていた。直前の周回でも送信対象0件・返信0件。新しく着手したことはなく、送信・変更もしていない・期限なし・次:autopilot を再開するかは、金さんが「続けて」と返すかどうかで決まる（latest-digest に掲載済みのため、kim-inbox には重ねて積まない）
 - 004・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・ishii-data-apply-1202・金さん待ち・dry-run で「写真欄に移す文は0件」「打合せ記録が0件で案の登録先が無い」と分かり、想定と違うため apply を止めた（本番DBは無変更）・期限なし・次:打合せ記録「11/25 打合せ（あつまる 石井さん）」を1件作って3案を付けてよいか、の返事を受けたら、作業ブランチ fix/ishii-workflow-pnpm-version でスクリプトを直して dry-run → apply
@@ -90,7 +89,6 @@
 - 004・shibui-path-probe-1206・停止・最終更新 12/06 03:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・t1555u-asumeru-unpaid・完了・最終更新 12/03 11:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・t1610u-kokusai-list-004-1203・停止・最終更新 12/03 18:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1610u-kokusai-list-004b-1203・停止・最終更新 12/03 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

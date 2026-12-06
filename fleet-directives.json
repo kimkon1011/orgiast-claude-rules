@@ -158,6 +158,16 @@
       "createdBy": "kimko",
       "createdAt": "2026-12-06T01:21:49.824Z",
       "expiresAt": "2026-12-07T01:21:49.824Z"
+    },
+    {
+      "id": "prompt-20261206-042622-4126",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜あなたは000（000KimPC、C:\\Users\\uers）上の Claude\n- 元PC: 000KimPC\n- セッションID: bc161db4-5045-4973-ab4b-da9e36a2ae29\n- cwd: C:\\Users\\uers\\gb-reports\\gb340-sato-0800-fix-0300\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: BODY.txtの文面修正およびimage-notes.jsonの作成を行い、send-context-check.mjsの再点検を実行する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは000（000KimPC、C:\\Users\\uers）上の Claude Code です。日本語で作業し、読み書きはUTF-8です。 # 目的 12/3 8:00ちょうどに、佐藤さんの確認DM（Beeper `!PzK2rdTmHnnQsqRdU7HL:beeper.local`）へ報酬訂正＋満倉さんの終了時刻の質問を送る準備を完成させる。今は送らない。 本文は既にある: C:\\Users\\uers\\gb-reports\\gb340-sato-0800-0246\\BODY.txt 待機スクリプト: 同フォルダの send-at-0800.ps1（PowerShell PID 42736 が 8:00 まで待機中。予約タスク GB340-Sato-0800-0246 も 8:00 に同じスクリプトを走る）。 # 禁止 - 今は送らない。8:00より前に佐藤さんへ送ってはならない。 - claude プロセス、gb340-rest-0115 の PID 76268 は止めない。 - あなたが起動し直してよいのは、この8:00用の PowerShell 待機（PID 42736）だけである。スクリプトを直したあとに限り、42736を止めて新しい待機をかけ直してよい。予約タスクは残す（二重送信はスクリプト内の mutex と SENT.flag で防ぐ）。 - ネクステージ・福田・DNS は触れない。 - パスワード、トークン、鍵は REPORT に書かない。 - 新しい送り口は作らない。 # 問題 2026-12-03 02:52 に send-context-check.mjs を本文で試したところ不合格だった（送信はしていない）。 - DATETIME_CONFLICT が、本文の 12/2・22:07・01:25 などの日付と、12/2 09:43ごろの「019で008の業務を引き継ぐ」という無関係な発言を衝突と判定している。 - UNREAD_IMAGE が 2026-12-02T06:51:11.861Z（JST 15:51ごろ）の画像で止まっている（同じ時刻の指摘が複数）。 このままだと 8:00 の送信が send-context-check で落ちる。 # やること 1. 不合格の画像を既存ツールで開き、内容を説明した image-notes の JSON を C:\\Users\\uers\\gb-reports\\gb340-sato-0800-0246\\image-notes.json に書く（キーはツールの仕様どおり messageId または messageId:index）。saveDir が必要ならこの CaseDir か 0800 のフォルダに置く。 2. DATETIME_CONFLICT は、本文の意味を変えずに、検査が通る書き方へ直す。確定メールの「9:00〜18:00・15,000円（税別）」、延長単価が確定メールに無く 1,300円は仮の数字であること、長尾様 19,008円、満倉様は 22:00なら20,200円・22:05なら20,308円、01:25は西林様の施工完了で満倉様は22:05に「退勤します」と書いていること、頭は「AIによる代理返信です。」は残す。「金さんにも確認します」は本文に入れない。 3. 直した BODY.txt と image-notes で、cwd C:\\Users\\uers\\.claude\\nightly-repo から次を再点検する（送信しない）。 - node tools/…\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your 5-hour limit · resets 5:10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-06T04:26:22.665Z",
+      "expiresAt": "2026-12-07T04:26:22.665Z"
     }
   ]
 }

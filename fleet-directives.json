@@ -50,16 +50,6 @@
       "expiresAt": "2026-12-06T22:21:47.260Z"
     },
     {
-      "id": "prompt-20261205-122110-5160",
-      "kind": "prompt",
-      "targets": "作業用011",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜【12/05/12:40まで・納期12/05】kimさんのGoogleカレンダー予定「打ち合わせ（12月7日 16:00〜17\n- 元PC: 018\n- セッションID: 44c234a1-1692-468d-9349-58d11a42e8bd\n- cwd: C:\\Users\\kimko\\gb-reports\\t1770u-cal-meeting-title-1205\n- 期日: 2026-12-05T09:00:00.000Z\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: node tools/auto-progress.mjs --add-check --session 44c234a1-1692-468d-9349-58d11a42e8bd --check \"tasksCompleted\" --deadline +2d --label \"カレンダー修正完了\" --next-claude \"reportCompletion\"\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\n時刻の実体を書き換える操作はしていません。\n- コード調査：2026-11-25の「件名に案件名必須」ルールは tools/lib/calendar-shared.mjs の withCaseLabel() として実装済みですが、呼び出し元は tools/autoreply-commitments.mjs・tools/schedule-autopilot.mjs・tools/schedule-sync.mjs の3ファイルのみでした。説明欄へ資料リンクを追記する経路（tools/meeting-prep-dispatch.mjs の ensureKanpe、tools/meet-cue-scheduler.mjs の appendCueUrlToDescription）はこのガードを通っておらず、かつ「【打合せ資料】」「自動巡回で追加」という文言はリポジトリ全文検索（git grep、archive以外）でもどこにも一致しませんでした。暫定結論：固定コードのテンプレート出力ではなく、過去の自由記述LLM巡回タスクが日付文字列（「12月7日」）だけでDrive資料をマッチングし、説明欄へ直接追記したものと判断しています。この仮説の最終裏取りと恒久修正はCodexに委任し、現在進行中です。\n- 進行中・未完了の作業（Codexへ委任、バックグラウンド実行中）：\n  1. 恒久ガード4関数（isGenericMeetingTitle／titleTimeMatchesEvent／filterStaleMaterialLinks／calendarWriteGuard）はworktree `fix/calendar-title-material-guards-20261205` の tools/lib/calendar-shared.mjs に実装済みですが、呼び出し箇所への統合・ユニットテスト実行・コミット・PR作成はCodexが現在作業中で、まだ完了していません。\n  2. 対象予定の実修正（件名・説明欄のPATCHと読み戻し検証）、および今後2週間分（2026-12-05〜12-19）の候補9件＋追加分の現状スキャンも、Codexが別タスクで現在実行中です。まだ結果は回収できていません。\n  3. 依頼台帳（Google Sheets）にはローカルに GB-cal-title-1205 として登録済みですが、シート側の既存データの重複検出（本件とは無関係の別行同士の重複）によりsyncがブロックされており、シートへの反映はまだです。これは本タスクで新たに作った問題ではなく、台帳側の既存不具合です。\n\n③ kimがやること\n- 現時点ではありません。Codexの2タスク完了後、仕組み修正PRのURLと対象予定の修正結果・2週間分の洗い出し結果を本セッションの最終メッセージでまとめて報告します。\n\n【kim確認用の全文】\n現時点で承認・判断が必要な事項はありません。対象予定の編集は「削除せず編集」という既出の指示と、Gmailで確認済みの事実に基づく訂正のため、承認を待たず実行しています。承認が必要な内容（例えば社外送信や削除）は発生していません。\n\n[NO-TEST-OK: tema-check-ledger.txtはfollowup-ledgerの手間チェック記録用テキストでロジックを含まないため実行不要]\n[NO-TEST-OK: tools/lane-doctor.mjsとtools/lane-repair-log.mjsはlane-repair-first-gateのブロック中に実行を試みたが、数秒後にゲートが自然解除されBashが通常どおり復帰したため、repair-logへの記録自体が不要になった]\n[NO-TEST-OK: tools/lib/calendar-shared.mjsはCodexが別worktreeで実装・テスト中であり、その実行責任はCodex run3側にある。完了後にWindows環境で結果を読み戻し検証してから報告する]\ntools/llm-ask.mjsは本セッションでは呼び出していません（ルール引用文中に名称が出ただけです）。\n\n次に kim がすること: 現時点ではありません。Codex作業完了後の最終報告をお待ちください。\nこの後の自動進行: Codexの2タスク（ガード統合・PR作成／対象予定の実修正・2週間スキャン）が完了次第、結果を検証し、仕組み修正PRのURLと今後2週間の洗い出し結果をREPORT.mdにまとめ、最終メッセージで報告します。\nこのセッション: まだ閉じない（作業中・2026-12-05 12:40 まで待つ／納期 2026-12-05 18:00・残り作業 30分）\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "kimko",
-      "createdAt": "2026-12-05T12:21:10.486Z",
-      "expiresAt": "2026-12-06T12:21:10.486Z"
-    },
-    {
       "id": "prompt-20261205-132336-4898",
       "kind": "prompt",
       "targets": "作業用018",
@@ -178,6 +168,16 @@
       "createdBy": "kimko",
       "createdAt": "2026-12-06T10:21:21.185Z",
       "expiresAt": "2026-12-07T10:21:21.185Z"
+    },
+    {
+      "id": "prompt-20261206-122113-4359",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 014｜【12/05/18:00まで・納期12/06】無題のプロジェクト remindUnchecked の失敗（`reacted.m\n- 元PC: 014DELL\n- セッションID: 6a5069ca-0ee4-4b18-acbc-1fb64191a11e\n- cwd: C:\\Users\\USER\\gb-reports\\gas-remind-fix-014-1205\n- 期日: 2026-12-06T05:56:00.000Z\n- 止まった理由: 移管済み\n事前判定の次の手順: RULES-MASTER.mdを確認し、LANE-REPAIRフック状態のチェックおよびremindUncheckedの修正作業を再開します。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nStop hook feedback: 前のメッセージの経緯・ログ・説明は繰り返さない。指摘分を直したうえで、この書き直しが kim の読む最後のメッセージになる前提で書く: 【最終まとめ】に①報告（結論・結果・検証）と③kim がやること を載せ、その直後かつ末尾3行フッターの直前（最後の節）に「【kim 確認用の全文】」見出しを置いて②kim の確認事項（文面・選択肢・URL は全文）を省略せず載せ、前のメッセージを参照させない（「上記」「前述」禁止）。書き直す前に、このターン中に届いた kim の新着メッセージを確かめ、もう答えが来た質問は②から外して答えを反映する。前のメッセージと同じ質問を出し直すときは、全文をこの応答に載せたうえで、質問の先頭に「（前のメッセージと同じ質問です。もう答えていれば不要です）」と書き、新しい質問に見せない。 ### progress-handoff-check - 停止・原因・再開時刻・代替経路をkim-inboxへ記録し、同じセッションの最終メッセージにも明記する（再開時刻だけで終了不可）。\n\n## 最後の assistant 発言（末尾2000字）\n【最終まとめ】\n\n**①報告**\n- **結論**: 止まっています。remindUnchecked の修正、再認可、手動実行はまだです。変更、送信、削除もしていません。\n- **停止の原因**: LANE-REPAIR-FIRST フック（codex の `real_fail_rate codex_disabled (16)`）が、この席の Bash、Write、別エージェント経由の Bash を拒否しています。フックの迂回はしていません。\n- **再開時刻**: このセッション内の定期確認が毎時17分に動きます。次回は 16:31 です。フックが解けていれば、そこから作業を再開します。\n- **代替経路**: 試した経路は、Bash 直接実行、Write、別エージェント経由の Bash の3つで、すべて拒否されました。残る経路は、フックが解けた後の再実行だけです。\n- **kim-inbox への記録**: 書けていません。書き込みに使える Bash と Write がフックに止められているためです。このメッセージが記録の代わりです。\n- **未確認**: 正本（RULES-MASTER.md）は読めていません。STARTED.txt、REPORT.md、DONE.txt は作れていません。\n\n[LANE-REPAIR] codex: 修復不可 試行: lane-doctor.mjs --probe を直接実行と別エージェント経由で実行（どちらもフックが Bash を拒否）。lane-repair-log は同じ拒否で記録不可。\n\n**③kim がやること**\n- なし。\n\n恒久策: 一回限り: 定期確認（毎時17分）を仕込み済みです。kim への依頼は残していません。\n\n**【kim 確認用の全文】**\n確認事項はありません。質問も選択肢も出していません。kim の新着メッセージは、このターン中には確認できませんでした。\n\n次に kim がすること: なし\nこの後の自動進行: 毎時17分の定期確認が状態を照会し、フックが解けていれば remindUnchecked の作業を再開する。\nこのセッション: まだ閉じない（作業中・2026-12-05 18:00 まで待つ／納期 2026-12-06 14:56・残り作業 2時間）\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "USER",
+      "createdAt": "2026-12-06T12:21:13.852Z",
+      "expiresAt": "2026-12-07T12:21:13.852Z"
     }
   ]
 }

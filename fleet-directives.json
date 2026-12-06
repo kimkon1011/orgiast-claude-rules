@@ -168,6 +168,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-06T04:26:22.665Z",
       "expiresAt": "2026-12-07T04:26:22.665Z"
+    },
+    {
+      "id": "prompt-20261206-052652-7069",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜008のGAS「Project1」「Trig」の承認エラーを、seisaku-t\n- 元PC: 008XPS8300\n- セッションID: 1f930353-fbc3-4826-8d48-6484c0b3cc36\n- cwd: C:\\Users\\user\\gb-reports\\t1824u-gas-reauth-008-1205\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Gmail検索結果の画面確認からGASの再承認手続き（認証フロー）を継続して進めます。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your session limit · resets 4:40pm (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-06T05:26:52.708Z",
+      "expiresAt": "2026-12-07T05:26:52.708Z"
     }
   ]
 }

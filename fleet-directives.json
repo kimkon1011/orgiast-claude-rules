@@ -40,16 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "run-20261204-222147-4264",
-      "kind": "run",
-      "targets": "004minpaku,015CAFE",
-      "why": "stale_report 自動復旧",
-      "task": "fleet-sheet-report",
-      "createdBy": "user",
-      "createdAt": "2026-12-04T22:21:47.260Z",
-      "expiresAt": "2026-12-06T22:21:47.260Z"
-    },
-    {
       "id": "prompt-20261205-232211-7514",
       "kind": "prompt",
       "targets": "作業用999",
@@ -179,6 +169,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-06T22:07:18.859Z",
       "expiresAt": "2026-12-07T22:07:18.859Z"
+    },
+    {
+      "id": "prompt-20261206-232118-1259",
+      "kind": "prompt",
+      "targets": "カフェ用015",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 014｜GB-479 aisalesレーンの日次実行（実績を数える→外販とレンタルの提案\n- 元PC: 014DELL\n- セッションID: a9ddc63c-8da3-4b57-bbf5-28512ab1be64\n- cwd: C:\\Users\\USER\\gb-reports\\GB479-aisales-014-1205\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: RULES-MASTERの内容を取得し、指示されたGB-479 aisalesレーンの日次実行手順を続行する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 10, 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "USER",
+      "createdAt": "2026-12-06T23:21:18.654Z",
+      "expiresAt": "2026-12-07T23:21:18.654Z"
     }
   ]
 }

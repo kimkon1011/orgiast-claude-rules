@@ -15,10 +15,35 @@ const stopWords = new Set(['今日','明日','明後日','昨日','変更','訂�
   // 「設定」「見回り」「グロボ」だけの一致を対象一致と扱うと、新規依頼を誤停止する。
   '金さん','グロボ','ふわ','作業','定期','設定','入力','内容','結果','対応','対象','次回','適用','見回','見回り','引き継ぎ','返事']);
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
+// 2026-12-06 t1896u: 「ID」「PR」のような運用の一般語や、長いカタカナ語を分かち書きした断片
+// （「シミュレーション」→「ション」、「コンバージョン」→「コン」）だけの一致で、
+// 別件の完了報告を同じ案件と誤認して停止していた。これらは案件語として数えない。
+const genericTokens = new Set(['ID','PR','PC','AI','OK','DM','CC','PDF','MTG','JST','UTC','API','CLI','MCP','LLM','CSV',
+  'ション','メント','ティング','ング','ルール','セッション','メッセージ','チャット','ファイル','フォルダ','リンク','ドキュメント','チェック','テスト','ツール','データ','シート','メール','レポート','タスク','メモ','リスト','ページ','ログ','キュー','ゲート','フック','マージ','ブランチ']);
+const katakanaOrLatinRun = /[\p{Script=Katakana}ー]{2,}|[A-Za-z0-9]{2,}/gu;
 function keywords(text) {
-  const words = [...norm(text).matchAll(/乙第\d+号証|控え|置き場所|[\p{Script=Han}]{2,}|[\p{Script=Katakana}ー]{2,}|[A-Za-z0-9]{2,}/gu)].map(m => m[0]);
-  for (const { segment, isWordLike } of segmenter.segment(norm(text))) if (isWordLike && segment.length >= 2 && /[\p{Script=Han}\p{Script=Katakana}A-Za-z0-9]/u.test(segment)) words.push(segment);
-  return new Set(words.filter(w => !stopWords.has(w) && !Object.values(groups).some(re => re.test(w)) && !/^\d+$/.test(w)));
+  const t = norm(text);
+  const runs = new Set([...t.matchAll(katakanaOrLatinRun)].map(m => m[0]));
+  const words = [...t.matchAll(/乙第\d+号証|控え|置き場所|[\p{Script=Han}]{2,}|[\p{Script=Katakana}ー]{2,}|[A-Za-z0-9]{2,}/gu)].map(m => m[0]);
+  for (const { segment, isWordLike } of segmenter.segment(t)) {
+    if (!(isWordLike && segment.length >= 2 && /[\p{Script=Han}\p{Script=Katakana}A-Za-z0-9]/u.test(segment))) continue;
+    // 分かち書きの断片（本文中ではもっと長いカタカナ語・英数字列の一部）で、3文字以下のものは案件語にしない。
+    if (/^(?:[\p{Script=Katakana}ー]+|[A-Za-z0-9]+)$/u.test(segment) && !runs.has(segment) && segment.length <= 3) continue;
+    words.push(segment);
+  }
+  return new Set(words.filter(w => !stopWords.has(w) && !genericTokens.has(w) && !genericTokens.has(w.toUpperCase()) && !Object.values(groups).some(re => re.test(w)) && !/^\d+$/.test(w)));
+}
+// --intended-change で送り手が明示した変更・新規依頼に当たる文は、規則段の指摘を止めずに警告へ回す。
+// 当たるとみなすのは、変更メモと文が案件語を共有するか、どちらかがもう一方を含むときだけ。未読画像は対象外。
+function coveredByIntended(sentence, intendedChanges) {
+  const s = norm(sentence);
+  return (intendedChanges || []).some(c => {
+    const n = norm(c);
+    if (!n) return false;
+    if (n.length >= 4 && (s.includes(n) || n.includes(s))) return true;
+    const k = keywords(n);
+    return [...keywords(s)].some(w => k.has(w));
+  });
 }
 const commonObject = (a, b) => [...keywords(a)].some(w => keywords(b).has(w));
 const actions = text => Object.keys(groups).filter(key => groups[key].test(text));
@@ -123,7 +148,7 @@ export function normalizeHistory(messages, { chatID, chatTitle } = {}) {
     isSender: m.isSender ?? m.side === 'self', text: m.text ?? '', attachments: m.attachments ?? [] }));
 }
 
-export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24, targetChatID }) {
+export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24, targetChatID, intendedChanges }) {
   const findings = [], sentences = splitInstructions(stripPlaceholders(draft));
   const end = new Date(now).getTime(), start = end - windowHours * 3600000;
   const others = normalizeHistory(messages).filter(m => !m.isSender && (!m.at || (Date.parse(m.at) >= start && Date.parse(m.at) <= end))).sort((a,b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
@@ -164,7 +189,11 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
       }
     }
   }
-  return { ok: findings.length === 0, findings };
+  const declared = Array.isArray(intendedChanges) ? intendedChanges.filter(c => norm(c)) : [];
+  if (!declared.length) return { ok: findings.length === 0, findings };
+  const blocking = [], waived = [];
+  for (const f of findings) (f.code !== 'UNREAD_IMAGE' && f.sentence && coveredByIntended(f.sentence, declared) ? waived : blocking).push(f);
+  return { ok: blocking.length === 0, findings: blocking, waived };
 }
 
 const items = result => Array.isArray(result) ? result : result?.items || [];
@@ -219,8 +248,8 @@ export async function collectBeeperContext({ chatID, now = Date.now(), windowHou
   return messages;
 }
 
-export async function checkBeeperReply({ draft, ...options }) {
-  return checkPreSendReply({ draft, now: options.now, targetChatID: options.chatID, messages: await collectBeeperContext(options) });
+export async function checkBeeperReply({ draft, intendedChanges, ...options }) {
+  return checkPreSendReply({ draft, now: options.now, targetChatID: options.chatID, intendedChanges, messages: await collectBeeperContext(options) });
 }
 export function assertReplyCheck(result) {
   if (!result?.ok) throw Object.assign(new Error(`送信前照合で停止: ${JSON.stringify(result?.findings || [])}`), { code: 'PRE_SEND_REPLY_BLOCKED', exitCode: 4, findings: result?.findings });
@@ -237,5 +266,5 @@ export async function checkChannelReply({ channel, target, draft, messages, now,
   const notes = options.imageNotes || {};
   const normalized = normalizeHistory(messages, { chatID: target }).map(m => ({ ...m,
     attachments: m.attachments.map((a, i) => ({ ...a, description: notes[`${m.id}:${i}`] ?? notes[m.id] ?? a.description })) }));
-  return checkPreSendReply({ draft, now, messages: normalized });
+  return checkPreSendReply({ draft, now, messages: normalized, intendedChanges: options.intendedChanges });
 }

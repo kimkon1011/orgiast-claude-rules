@@ -1,7 +1,7 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-06 08:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-06 09:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
-- 案件数: 136
+- 案件数: 135
 
 - 014・20261126-Reブース未送信フォロー・金さん待ち・4社の下書きと台帳登録は完了。13社は作業用011の返答待ち。送り手の判断は金さん・期限2026-11-28 19:00（011の照会の期限）・次:011の返答（mail-1795689677513-b3673433）を台帳に取り込む。金さんが送り手を決める
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
@@ -40,7 +40,6 @@
 - 014・greenenergy-interview-1127・停止・最終更新 11/27 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・grobo-direct-registration・金さん待ち・014 の登録と結果のPR（#3033、自動マージ有効）は完了。ただし Drive への上げが memoryserve /api/gws の許可リストで 403（全PC共通・サーバー側）・期限なし・次:memoryserve の Drive 許可リストに「hub 配下のフォルダ作成」と「既存ファイルの上書き（PATCH uploadType=media）」を足してよいかを、金さんに はい/いいえ で決めてもらう
 - 014・gva-masuda-payment-1203・完了・最終更新 12/03 15:25、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
-- 014・igarashi-tshirt-1203・完了・最終更新 12/03 08:27、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・igarashi-tshirt-rev2-1203・完了・最終更新 12/03 17:22、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・irai-sheet-0313・停止・最終更新 12/03 03:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・ishikawa-ledger-116-1203・完了・最終更新 12/03 09:44、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし

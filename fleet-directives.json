@@ -148,6 +148,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-06T00:21:27.681Z",
       "expiresAt": "2026-12-07T00:21:27.681Z"
+    },
+    {
+      "id": "prompt-20261206-012134-0955",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜Dec 4, 10am (Asia/Tokyo) になったら始めてください。\n- 元PC: 018\n- セッションID: cb8bdca2-6863-4c41-a8ec-61d64dc6e4e7\n- cwd: d:\\CLAUDE.md配布\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 架電アプリの架電前チェックの設定および実行ログを確認し、エラーの有無を調査する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n架電アプリ 架電前チェックがエラーになっていないか調べて。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 4, 10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-06T01:21:34.259Z",
+      "expiresAt": "2026-12-07T01:21:34.259Z"
     }
   ]
 }

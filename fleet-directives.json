@@ -158,6 +158,16 @@
       "createdBy": "kimko",
       "createdAt": "2026-12-06T01:21:49.824Z",
       "expiresAt": "2026-12-07T01:21:49.824Z"
+    },
+    {
+      "id": "prompt-20261206-042604-5559",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜このフォルダの COMMON.md と BRIEF-INV.md を読み、その指\n- 元PC: 000KimPC\n- セッションID: e5f3cc4a-0707-46ce-a532-0420e27db539\n- cwd: C:\\Users\\uers\\gb-reports\\gaprofit-audit-0305\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: COMMON.mdとBRIEF-INV.mdを読み込み、Bash/Read/Grep等を用いて調査を進め、REPORT-INV.md、STATUS-INV.md、DONE-INV.txtを更新・作成する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nこのフォルダの COMMON.md と BRIEF-INV.md を読み、その指示どおりに調査して REPORT-INV.md / STATUS-INV.md / DONE-INV.txt を書いてください。バックグラウンド実行のサブエージェントは使わないでください。自分で Bash/Read/Grep/git を使って最後まで調べ、まず途中結果を REPORT に書き、進むたびに上書きして完成版にしてください。調査だけで、ルール・スクリプト・設定の変更、削除、社外送信はしないでください。直し方は proposals フォルダに案として書くだけにしてください。終わるまで続けてください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your 5-hour limit · resets 5:10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-06T04:26:04.070Z",
+      "expiresAt": "2026-12-07T04:26:04.070Z"
     }
   ]
 }

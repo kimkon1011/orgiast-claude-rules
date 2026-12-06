@@ -1,7 +1,7 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-07 03:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-07 04:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "genbateam.toho@gmail.com", 
-- 案件数: 77
+- 案件数: 76
 
 - 999・apps-script-fix-999-bound-1203・停止・shirakawa@orgiast.jp のプロファイルはこのPCに無いことを確認済み（SHIRAKAWA.md）。197件のスクリプトID確定・V8化は、このセッションにブラウザ操作ツール（Chrome拡張・画面操作）が無く、かつ kim@/seisaku-team@ の「空き」プロファイルは実際にはGoogleへのログイン済みセッションではない（実測）た・期限なし（指示書に期限の記載なし）・次:金さんの判断待ち。REPORT.md の「金さんに判断してほしいこと」を参照（a: このPCで誰かが一度ログインする／b: 別の対話セッションでChrome拡張・画面操作を有効にして再実行、のいずれか）。ログインさえ済めば、197件の処理はPlaywright自動化スクリプト（Codex作成・本セッションで設計済み）で無人実行できる見込み。
 - 999・better-place-register-1203-999-check・停止・最終更新 12/03 09:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -10,7 +10,7 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/07 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/07 04:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb-reports-drive-sync-1204・完了・sync-reports-to-drive.mjs への usage.md 同期対応（buildUsageMarkdown 追加・main 先頭での usage.md 生成・targets へ usage-999.md 追加）が完了し、node --check の構文検証と全文確認で合格した・期限なし・次:なし（次回の同期実行で usage.md が生成され usage-999.md として Drive へ反映される。本番実行は未実施なので初回実行時に uploaded ログで実物確認すること）
 - 999・gb-reports-drive-sync-1204b・完了・GbReportsDriveSync999の登録・初回配置・Drive読み戻し確認まで完了した・期限なし・次:なし（15分おきの定期実行に任せる。次回は22:45頃）
@@ -64,7 +64,6 @@
 - 999・t1613u-ledger-fill-1203・停止・最終更新 12/03 18:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1618u-ledger-1203・停止・最終更新 12/03 18:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・t1647u-tetsuko-site-down-1204・完了・最終更新 12/04 03:25、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
 - 999・t1665u-tetsuko-amazon-ikou-1204・進行中・資料作成(INVENTORY.md・PLAN.md・Q-SUZUKI.md・Driveドキュメント)は完了。ただしkim@orgiast.jpへのDrive共有と、依頼台帳(followup-ledger)のライブスプレッドシートへの反映が、共有リレー(orgiast-memoryserve.vercel.app /api/gws、HTTP 404)の書き込・期限準備案確認 2026-12-11 18:00 Asia/Tokyo（移行目安2027-02-05は参考）・次:リレー復旧後に `node tools/drive-share.mjs --id 1esX_MUHm3jtpdG_4QFtHEcQcq1A3V8DnJilttp4DKiM --to kim@orgiast.jp --role writer` と `node tools/followup-ledger.mjs sync` を再実行する。金さん待ちの判断事項はP
 - 999・STATUS・金さん待ち・999の通常Chrome（Default・kim@orgiast.jp）でFacebook 2段階認証を進行中。パスキー経路はWindowsがUSBキー要求のみでQR読み取りに進めず（2回試行・同結果）。「他のデバイスでの通知」を選択すると「Windows PCとLinuxに通知」と表示され、スマホのFacebookアプリでの承認待ち状態にして待機中。AUT・期限2026-12-04 18:00 (Asia/Tokyo)・次:金さんがスマホのFacebookアプリで承認通知の有無を確認（AUTH-READY.md参照）。999側は最大15分待機し、進まなければ保存ログインから1回だけ再試行。承認後はラハイナIG自動投稿の接続確認（テスト投稿なし）へ。
 - 999・t1688u-tetsuko-global-site-1204・完了（草稿）・/en /zh の問い合わせ（contact・trade）をDB保存＋受領確認自動返信（既定OFF）に対応する実装を終え、ブランチにコミット・push・PR作成・ローカル画面確認まで完了した。台帳（ledgerタブ）の状態理由欄の更新のみ、Google Sheets 接続の権限不足で未実施。・期限初稿 2026-12-05 18:00 Asia/Tokyo（達成済み、12/4 14:0x 完了）・次:金さんがQUESTIONS.mdの3問に回答し、PR https://github.com/genbateamtoho-ctrl/tetsuko-unified/pull/35 の内容とローカル画面確認結果を確認する。マージ・DBマイグレーション適用・AUTO_REPLY_ENABLED有効化・本番デプロイは、回答と承認が揃ってから別作業で行う。

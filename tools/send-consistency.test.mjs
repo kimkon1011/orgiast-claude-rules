@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkSendConsistency, formatConsistencyFindings, topicAnchors, sameTopic } from './lib/send-consistency.mjs';
-import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput } from './send-consistency-check.mjs';
+import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput, parseTaskCsv } from './send-consistency-check.mjs';
 
 const base={channel:'gmail',to:'customer@example.com',subject:'お見積り',text:'ご案内します。',draftId:'d1',now:'2026-11-27T12:00:00+09:00',draftReadAt:'2026-11-27T10:00:00+09:00'};
 const directive={id:'no-ai-note',since:'2026-11-27',pattern:'(AI|Claude|自動作成|自動生成|生成AI)(が|で|により|による)?(作成|下書き|生成)|※.*AI',message:'金さんの指示でAI注記を外す'};
@@ -161,6 +161,23 @@ test('タスクの多段プロンプトと引用パス、読めない参照を�
  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","node test.mjs recheck.ps1"\n',readFile:f=>{if(!files.has(f))throw Error('欠落');return files.get(f);}});
  assert.equal(result.rows[0].draftId,'d1');assert.equal(result.failures.length,0);
  assert.ok(scanScheduled(base,{home:os.tmpdir(),taskCsv:'"task","claude -p missing.md"',readFile:()=>{throw Error('欠落');}}).failures.includes('scheduledSends'));
+});
+test('schtasks /v の閉じていない引用符（約260字で切れたタスク）が後続の全行をのみ込まない',()=>{
+ const row=(name,cmd,desc)=>['"008"','"'+name+'"','"x"','"y"','"z"','"w"','"0"','"N/A"','"'+cmd+'"','"C:\\"','"N/A"','"'+desc+'"'].join(',');
+ const csv=[
+  '"HostName","TaskName","a","b","c","d","e","f","Task To Run","Start In","Comment","Desc"',
+  row('\\Cut','wscript.exe //nologo "C:\\x\\run.vbs" "powershell.exe" "-File" "C:\\Users\\u\\.','d1'),
+  row('\\Next','node C:\\x\\poll.mjs','Drive gb-reports order-008.md every 15 minutes'),
+  row('\\Third','node C:\\x\\other.mjs','third'),
+ ].join('\r\n')+'\r\n';
+ const rows=parseTaskCsv(csv);
+ assert.equal(rows.length,4);assert.ok(rows.every(r=>r.length===12));
+ assert.equal(rows[2][1],'\\Next');assert.equal(rows[2][11],'Drive gb-reports order-008.md every 15 minutes');
+ assert.equal(rows[1][8].startsWith('wscript.exe //nologo "C:'),true);
+ assert.equal(parseTaskCsv('"a","b""c","d"\n')[0][1],'b"c');
+ assert.equal(parseTaskCsv('"","x"\n')[0][0],'');
+ const r=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:csv,readFile:f=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}});
+ assert.equal(r.failures.length,0);
 });
 test('読めたタスクスクリプト内の古い資料名は全体を取得不能にしない',()=>{
  const script=path.resolve('task.ps1');

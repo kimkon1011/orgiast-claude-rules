@@ -1,4 +1,4 @@
-# session-status  PC=019  host=019  updated 2026-12-06 09:10 JST
+# session-status  PC=019  host=019  updated 2026-12-06 10:10 JST
 
 - claude auth: { "loggedIn": false, "authMethod": "none", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects" }
 - 案件数: 130
@@ -26,7 +26,7 @@
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・event-shop-transfer-1204・完了・event-shop.jpをseisaku-team-5867s-projects(Hobby・停止中)からkimkon-s-projects(Pro)へVercelプロジェクト移管し、3URLとも200復旧を実測確認した・期限なし・次:000が依頼追跡台帳(ledger, 1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U)のevent-shop-402-1203行(315/317/324/325)を完了に更新する
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/06 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/06 10:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -54,7 +54,7 @@
 - 019・STATUS — グロボ依頼 019（4件）・進行中・2026-11-28 04:17 JST 起動。4件（百貨店レンタル／イベント進行セット／AI人材サイト／新規事業ネタ）を調査・設計中。・期限なし（無人自走）・次:自動倉庫の比較調査・企画ネタシート読み取り・既存成果物の集約（並行実行中）の結果を受けて REPORT を書く。
 - 019・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order・停止・最終更新 12/05 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・order-019-20261205-model-usage-019・停止・最終更新 12/06 08:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・order-019-20261205-model-usage-019・停止・最終更新 12/06 09:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・完了・依頼の4点（アカウント／枠の使用率とリセット／稼働セッションと定時タスク／受け入れ可否の判断）をすべてこのPCで実測し、REPORT.md と DONE.txt に記録した・期限なし・次:なし。移し先を決めるなら cr@orgiast.jp の席（東邦2階HP / 作業用011 / 作業用018）で REPORT.md §4 の3コマンドを実行する
 - 019・pr3166-ci-1203・停止・最終更新 12/03 11:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

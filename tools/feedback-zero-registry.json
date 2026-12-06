@@ -138,6 +138,17 @@
         "repo": "EXHIBITION_OVERLAP_REPO",
         "appDir": "EXHIBITION_OVERLAP_APP_DIR"
       }
+    },
+    {
+      "appName": "アシスタント報酬_確定ボタン",
+      "kind": "gas",
+      "intake": "relay",
+      "refs": {
+        "url": "FEEDBACK_RELAY_URL",
+        "secret": "FEEDBACK_RELAY_SECRET",
+        "repo": "FEEDBACK_28E0124BF71F_REPO",
+        "appDir": "FEEDBACK_28E0124BF71F_APP_DIR"
+      }
     }
   ]
 }

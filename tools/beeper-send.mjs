@@ -227,7 +227,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   }});
 
   // Recheck after all asynchronous context checks, then reserve the date durably.
-  assertReplyCheck(await preSendCheck({ chatID, draft: text, now: clock(), imageNotes: options.imageNotes, saveDir: options.saveDir }));
+  assertReplyCheck(await preSendCheck({ chatID, draft: text, now: clock(), imageNotes: options.imageNotes, saveDir: options.saveDir, ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {}) }));
   if (standing) {
     const date = await validateStanding();
     verifyReceipt(home, queueID, receiptID);

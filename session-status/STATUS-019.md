@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-07 00:10 JST
+# session-status  PC=019  host=019  updated 2026-12-07 01:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 102
+- 案件数: 99
 
 - 019・apps-script-browser-inv-1203・停止・最終更新 12/03 22:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・apps-script-fail-1203・停止・最終更新 12/03 14:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -21,9 +21,8 @@
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
-- 019・event-shop-transfer-1204・完了・event-shop.jpをseisaku-team-5867s-projects(Hobby・停止中)からkimkon-s-projects(Pro)へVercelプロジェクト移管し、3URLとも200復旧を実測確認した・期限なし・次:000が依頼追跡台帳(ledger, 1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U)のevent-shop-402-1203行(315/317/324/325)を完了に更新する
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/07 00:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/07 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -40,7 +39,6 @@
 - 019・STATUS iwata-list-0012・金さん待ち・新しいお客様用シート（保険会社の学会出展リスト）の作成・15行投入・書式設定・値の読み戻しは完了。共有設定「リンクを知っている全員が閲覧可」だけが 019 から設定できない。memoryserve の GWS プロキシが Drive permissions API を設計上 403 で拒否し、Drive コネクタの share_file は組織承認が必要で拒・期限なし（岩田さんへのリスト送付は 12/2 中の約束だったため、公開共有が済み次第ただちに送る）・次:公開共有を誰かが設定したら、未ログインで開けることを確かめ、BODY.txt の本文で岩田さんへ LINE を送る（送信前に pre-send-reply-check を通す）。金さんに決めてほしいこと: 公開共有を (a) Claude の組織設定で Drive コネクタの share_file を承認する (b) ブラウザの共有ダイアログで直接変更する 
 - 019・japanese-only-rule-1203・停止・最終更新 12/03 09:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・kim-inbox 承認 ask の二重依頼防止（019・グロボ毎時）・進行中（CI 待ち）・PR #3203 を作成し CI 完了待ち。実装・検証は完了済み。・期限なし・次:CI が緑ならこの席で自分でマージする（正本ルール「PR は作った席が自分でマージする」）。赤なら失敗ジョブのログを読んで直す。
-- 019・lahaina-fb-find-1204・完了・最終更新 12/04 00:54、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 019・lahaina-stage-1203d・停止・最終更新 12/03 14:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・lane-repair・停止・最終更新 11/26 02:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・migalo-decline-0000・金さん待ち・2026-12-03 16:5x JST に 019 が実測したところ、三浦様宛のメールは seisaku-team@orgiast.jp の Gmail に messageId=1a237b076b5a49e3 の1通だけあり、labels=["DRAFT"]。SENT は0件で**未送信**。12/03 15:12〜15:13 に台帳 migalo-de・期限2026-12-03 中（媒体資料に「1営業日以内に返信」の記載あり。問い合わせ受付は 2026-12-02）・次:件名「学会協賛ナビ 無料相談へのご回答（ミガロホールディングス株式会社様）」・宛先 hitoshi.miura@migalo.co.jp・cc satou@orgiast.jp・本文は下書き 1a237b076b5a49e3 のまま、で送ってよいかを金さんに確認する（既存 ask: ki-20261202212110-eae6）。金さんが別経路で既にお断り済
@@ -82,7 +80,6 @@
 - 019・t1620u-ipo-bell-plan-quote-1203・停止・最終更新 12/03 18:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・金さん待ち・楽天Oyado・Expediaとも、パスワード入力に必要な控え文書が実際には読めず（詳細はREPORT.md）、パスワード入力・登録/作成ボタンの押下を0回のまま停止したため。・期限2026-12-04 12:00（台帳の回答期限）／次回確認 2026-12-04 08:00・次:金さんに、実際のパスワードを格納したkim@限定のGoogleドキュメントを用意し直してもらうか、従来どおりkimが手動で入力・押下まで行うかを決めてもらう（NEEDS-KIM.md参照）。
 - 019・STATUS・完了報告済み・金さん確認待ち・楽天Oyado・Expediaとも、金さんが指定した控え文書2件が実際には読めず（両方とも404、類似の別文書は中身が無効化済み）、パスワード入力・登録/作成ボタンの押下まで進められなかったため。氏名欄（姓=野村、名=功勇）はすでに正しく入力済みで、今回の修正は不要だった。・期限台帳の回答期限 2026-12-04 12:00（次回確認 2026-12-04 08:00）・次:NEEDS-KIM.md の①②のどちらで進めるか、金さんの判断待ち。
-- 019・t1631u-suzuki-teishaku-zumi-1204・完了・台帳(ledger)335行目を「済」に更新し、読み戻しで反映を確認した。鈴木様への送信は行っていない（下書きのみで終了）。・期限なし・次:なし。TangoMuto様の行など他案件は対象外のため未着手のまま。
 - 019・t1631u-tangomuto-sato-send-019-1204・金さん待ち・完了報告済み・金さん確認待ち（佐藤さんへ一言共有するか/不要かの1行確認のみ。urgent-blocker ub-20261203153622-1cb4 登録済み）・期限2026-12-04T18:00:00+09:00・次:金さんの回答（はい／いいえ）が来たら、必要なら佐藤さんへDiscordで一言共有し、urgent-blocker と台帳(ledger 286行目)を解決・更新する
 - 019・t1642u-no-claude-violation-1204-019・停止・最終更新 12/04 01:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・t1644u-ipo-bell-mar-copy-trash-1204・停止・最終更新 12/04 01:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

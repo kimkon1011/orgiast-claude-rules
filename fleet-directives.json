@@ -50,16 +50,6 @@
       "expiresAt": "2026-12-06T22:21:47.260Z"
     },
     {
-      "id": "prompt-20261205-084420-9656",
-      "kind": "prompt",
-      "targets": "作業用018",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜待機中\n- 元PC: 008XPS8300\n- セッションID: 74f41c4b-f2d5-4d3d-93a4-8fe245f875b5\n- cwd: C:\\Users\\user\\gb-reports\\gb478-C-ota-008-1205\\prev\\gb478-ota\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: 取得した価格データ等のAPIレスポンス結果を解析し、検証・集計処理を継続する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nBeds24の公開料金APIを直接叩いて、「お問い合わせ」表示の原因が curl の限界か実際の設定不備かを切り分けています。\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-05T08:44:20.427Z",
-      "expiresAt": "2026-12-06T08:44:20.427Z"
-    },
-    {
       "id": "prompt-20261205-122110-5160",
       "kind": "prompt",
       "targets": "作業用011",
@@ -178,6 +168,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-06T05:22:39.727Z",
       "expiresAt": "2026-12-07T05:22:39.727Z"
+    },
+    {
+      "id": "prompt-20261206-102626-2150",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜あなたは000（C:\\Users\\uers）上の Claude Code です。\n- 元PC: 000KimPC\n- セッションID: 3166e019-75bd-45b0-bc37-f9e1eb4a4073\n- cwd: C:\\Users\\uers\\gb-reports\\prevent-deadline-0310\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: C:\\Users\\uers\\gb-reports\\prevent-deadline-0253 配下に worktree を作成し、ルール追加のコミットおよび PR 作成を進める。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nあなたは000（C:\\Users\\uers）上の Claude Code です。この案件フォルダ C:\\Users\\uers\\gb-reports\\prevent-deadline-0253 で作業し、結果を REPORT.md に書いてください。いますぐ始める。他の claude -p を終了・変更しない。パスワード・トークン・口座番号・電話番号・Teamsの会議ID・パスコードは書かない。TM様・社外へは何も送らない。シートの共有もしない。 金さん 12/3 2:51 の再発防止フルです。 ルール（これを正本に入れる）： - お客様から学会の出展確認を頼まれたら、その日のうちに各学会の申込締切を台帳に書く。 - 締切の7日前と3日前には金さんと担当者に知らせる。 - お客様への返事は締切より前に出す。 - こちらの落ち度で締切を逃したときは、「枠が埋まってしまった」と書く（「申込締切」「間に合わなかった」とは書かない）。 やること： 1. 公式リポジトリ kimkon1011/orgiast-claude-rules に、このルールをPRで入れる。 - C:\\Users\\uers\\orgiast-claude-rules の本体（feat/meet-recorder-shadow、dirty）には触れない。reset / checkout / 破棄をしない。 - origin/main からきれいな git worktree をこの案件フォルダ配下（例: wt）に切って作業する。 - 既存の未マージPR https://github.com/kimkon1011/orgiast-claude-rules/pull/3125（claude -p 即時並行起動）とは別件。混ぜない。上書きしない。 - ルールファイルを新規または既存の適切な rules / portable-knowhow / ONBOARDING から参照される形で追加する。日本語。一文で分かる見出しをつける。 - コミット、テスト（既存のサイズ上限など関連テスト）、push、gh pr create。PR_URL.txt にURLを書く。 2. PRをマージする。ブランチ保護でブロックされたら、理由をREPORTに書き、できる範囲のレビュー・自動マージ設定を試し、それでも無理なら未マージと明記する（無理に保護を外さない）。 3. マージできたら、リポジトリの正規の配布手順で全PC（000/004/008/011/014/015/018/019/999）に配る。015がオフラインならその旨を書く。配れたPCと配れなかったPCをREPORTに列挙する。マージ前に無理に配らない（正本がmainに入ってから）。 4. ふわの点検項目にも入れる。 - ふわのBeeperチャットは `!YwWznACGzuXQ7e5dcBjZ:beeper.local`。 - 先に listMessages で、同じ趣旨がすでに送られていないか確かめる。送済みなら再送しない。 - 未送信なら、点検項目としてずっと残る形で書き込んでもらい、「反映しました」と返してもらう短文を、既存手順（cwd C:\\Users\\uers\\.claude\\nightly-repo、pre-send-reply-check → このチャットに限定した send-context-check → tools/beeper-send.mjs）で送る。別経路では送らない。チェックを迂回しない。 - 直前に fuwa-zero-000…\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your 5-hour limit · resets 5:10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-06T10:26:26.721Z",
+      "expiresAt": "2026-12-07T10:26:26.721Z"
     }
   ]
 }

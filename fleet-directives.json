@@ -50,16 +50,6 @@
       "expiresAt": "2026-12-06T22:21:47.260Z"
     },
     {
-      "id": "prompt-20261205-132336-4898",
-      "kind": "prompt",
-      "targets": "作業用018",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜株式会社ラハイナの給与計算で、こちらが巻き取れる部分を一次情報から進める。\n- 元PC: 008XPS8300\n- セッションID: 457b2eef-a605-43da-bf5d-9da24607fc62\n- cwd: C:\\Users\\user\\gb-reports\\gb472-payroll-008e-1205\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Retry the Gmail search_threads tool with an increased timeout setting\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "user",
-      "createdAt": "2026-12-05T13:23:36.489Z",
-      "expiresAt": "2026-12-06T13:23:36.489Z"
-    },
-    {
       "id": "prompt-20261205-152131-9805",
       "kind": "prompt",
       "targets": "作業用011",
@@ -188,6 +178,16 @@
       "createdBy": "USER",
       "createdAt": "2026-12-06T13:20:51.182Z",
       "expiresAt": "2026-12-07T13:20:51.182Z"
+    },
+    {
+      "id": "prompt-20261206-142431-0746",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜<task-notification> <task-id>bt9lurwfh</task-id> <tool-use-i\n- 元PC: 000KimPC\n- セッションID: 21e4d49b-94e0-4009-8c68-04acea806a33\n- cwd: C:\\Users\\uers\\gb-reports\\t1760u-wsl-pr-remain-1205\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: テスト完了結果を確認し、後続の確認および取り込み作業を進めます。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 10, 12am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-06T14:24:31.009Z",
+      "expiresAt": "2026-12-07T14:24:31.009Z"
     }
   ]
 }

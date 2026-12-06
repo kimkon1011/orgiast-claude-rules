@@ -31,3 +31,12 @@ schtasks /delete /tn OrgiastLoginHealth /f
 ```powershell
 schtasks /delete /tn OrgiastWslFix /f
 ```
+## 事前点検と自動再ログイン（OrgiastAuthPrecheck・2026-12-05）
+既存の `OrgiastLoginHealth`（2時間ごとの点検・kim-inbox通知）は残す。加えて、Claudeを使わない `tools/auth-precheck.ps1` を予約タスク `OrgiastAuthPrecheck` で数時間おき（2:20起算の3時間ごと。9時・15時・21時の見回りの前を含む）に動かす。
+
+- Claude Code が切れていたら、そのPCの中で `tools/relogin-claude.ps1` を走らせて自動再ログインする。
+- 結果は `%USERPROFILE%\gb-reports\auth-status-<PC>.md` と Drive フォルダ「gb-reports」へ置く。要対応時は `auth-alert-<PC>.md` も置き、ふわが読む。
+- パスワード・トークン・認可コードは書かない。グロボの使用量を使う定期実行は作らない。
+- 登録: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/register-auth-precheck.ps1`（スクリプトを `%USERPROFILE%\gb-tools\` に置いたうえで実行）。
+- 正本: RULES-MASTER の「ログイン切れは各PCの予約タスクで事前に拾い、自動で再ログインする（グロボの使用量を使わない）」の節。
+

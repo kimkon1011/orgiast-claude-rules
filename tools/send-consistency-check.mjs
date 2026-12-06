@@ -109,7 +109,18 @@ export function parseTaskCsv(csv) {
   const rows = []; let row = [], cell = '', quoted = false;
   for (let i=0;i<csv.length;i++) {
     const c=csv[i];
-    if (c === '"') { if (quoted && csv[i+1] === '"') {cell+='"';i++;} else quoted=!quoted; }
+    if (c === '"') {
+      // schtasks /v は「実行するタスク」を約260字で切り、引用符を閉じずに出すことがある（RFC 4180 違反）。
+      // 引用中の " は、直後が「,"」「,」+行末・行末・終端のときだけセルの終わりとして扱い、それ以外は本文の引用符にする。
+      // これを守らないと、1行の切れた引用符が後続の全行をのみ込み、別タスクの説明文のパスを誤って読んで「取得不能」になる（2026-12-06 008）。
+      if (quoted) {
+        const n1 = csv[i+1], n2 = csv[i+2];
+        if (n1 === '"' && !(n2 === ',' || n2 === '\r' || n2 === '\n' || n2 === undefined)) { cell+='"'; i++; }
+        else if (n1 === undefined || n1 === '\r' || n1 === '\n' || (n1 === ',' && (n2 === '"' || n2 === '\r' || n2 === '\n' || n2 === undefined))) quoted=false;
+        else if (n1 === '"') { cell+='"'; i++; }
+        else cell+='"';
+      } else quoted=true;
+    }
     else if (!quoted && (c === ',' || c === '\n')) {row.push(cell.replace(/\r$/, ''));cell='';if(c==='\n'){rows.push(row);row=[];}}
     else cell+=c;
   }

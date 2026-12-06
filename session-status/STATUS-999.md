@@ -1,7 +1,7 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-06 18:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-06 19:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "genbateam.toho@gmail.com", 
-- 案件数: 81
+- 案件数: 78
 
 - 999・apps-script-browser-inv-1203・完了・INVENTORY.md・USABLE.txt・DONE.txt を作成済み（2026-12-03 22:28）・期限なし・次:なし（Apps Script 作業側が USABLE.txt を読んで使うプロファイルを選ぶ）
 - 999・apps-script-fix-999-bound-1203・停止・shirakawa@orgiast.jp のプロファイルはこのPCに無いことを確認済み（SHIRAKAWA.md）。197件のスクリプトID確定・V8化は、このセッションにブラウザ操作ツール（Chrome拡張・画面操作）が無く、かつ kim@/seisaku-team@ の「空き」プロファイルは実際にはGoogleへのログイン済みセッションではない（実測）た・期限なし（指示書に期限の記載なし）・次:金さんの判断待ち。REPORT.md の「金さんに判断してほしいこと」を参照（a: このPCで誰かが一度ログインする／b: 別の対話セッションでChrome拡張・画面操作を有効にして再実行、のいずれか）。ログインさえ済めば、197件の処理はPlaywright自動化スクリプト（Codex作成・本セッションで設計済み）で無人実行できる見込み。
@@ -11,7 +11,7 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/06 18:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/06 19:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb-reports-drive-sync-1204・完了・sync-reports-to-drive.mjs への usage.md 同期対応（buildUsageMarkdown 追加・main 先頭での usage.md 生成・targets へ usage-999.md 追加）が完了し、node --check の構文検証と全文確認で合格した・期限なし・次:なし（次回の同期実行で usage.md が生成され usage-999.md として Drive へ反映される。本番実行は未実施なので初回実行時に uploaded ログで実物確認すること）
 - 999・gb-reports-drive-sync-1204b・完了・GbReportsDriveSync999の登録・初回配置・Drive読み戻し確認まで完了した・期限なし・次:なし（15分おきの定期実行に任せる。次回は22:45頃）
@@ -21,9 +21,7 @@
 - 999・gva-masuda-payment-1203・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・irai-sheet-0313・停止・最終更新 12/03 03:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・irai-sheet-0314・完了・最終更新 12/03 18:31、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 999・japanese-only-rule-1203・停止・最終更新 12/03 09:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・jp-rule-follow-1002・完了・最終更新 12/03 18:26、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 999・juunin-masuda-codex-1218・停止・最終更新 12/03 12:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・STATUS・金さん待ち・LINE デスクトップアプリがログイン画面のままでトーク一覧に到達できず、川村さんの鋼板見積の中身（品名・材質・板厚・寸法・数量・単価・納期）を1件も読めていない。Gmail・Drive・見積依頼システム・ローカル・過去ログも全て照合したが川村×鋼板の記録はゼロ。指示によりログイン操作は実施していない。・期限2026-11-26 中（金さんが 11/27 09:25 MH53 で出発、12/5 まで不在のため、翌日以降は 12/8 まで社内判断が止まる）・次:金さんのスマホのLINEで該当トークのスクリーンショットか要点を本セッションへ送ってもらう。または REPORT.md の文案A（テキストでの再送依頼）の送信を承認してもらう。どちらも 2026-11-26 中が望ましい。
 - 999・STATUS・完了（金さん確認待ちの項目あり・送信はしていない）・見積書PDF（1ページ・目視確認済み）と REPORT.md、LINE返信文案まで作成完了。社外送信は指示どおり一切していない。送付には金さんの承認と、めっき種類の前提・担当者名の確認が必要。・期限2026-11-26 中（金さんが 2026-11-27 09:25 出発・12/5まで不在のため）・次:金さんに ①めっき前提を「溶融亜鉛めっき SGCC相当」でよいか ②担当者名「西田」でよいか ③LINE返信文案を送ってよいか を確認する。OKが出たら、見積No.を社内台帳へ正式採番し、PDFの「（案）」と最下部の社内注記を削除して送付する。
@@ -64,7 +62,6 @@
 - 999・t1555u-finish-1303-codex・停止・最終更新 12/03 13:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1556u-toho-anonimal・停止・最終更新 12/03 11:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1556u-toho-okuno・停止・最終更新 12/03 11:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・t1610u-kokusai-list-999-1203・完了・最終更新 12/03 18:24、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 999・t1613u-ledger-fill-1203・停止・最終更新 12/03 18:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1618u-ledger-1203・停止・最終更新 12/03 18:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

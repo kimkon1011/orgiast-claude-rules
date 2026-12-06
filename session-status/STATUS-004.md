@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 14:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 15:13 JST
 
-- claude auth: {"at":"2026-12-06T05:13:13.854Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 104
+- claude auth: {"at":"2026-12-06T06:13:13.710Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 103
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -103,7 +103,6 @@
 - 004・tm-classify-0518・停止・最終更新 12/03 10:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tm-send-0411・停止・09:40 の停止連絡で、004 は判定だけの担当になった（行の削除・戻しと送信は 000 のまとめ役）。05:00 のセッション（PID 123000）は 05:57 に使用量の上限で終わり、コピーへの書き込みは 403 で失敗、送信もしていない。004 の判定は 07:09 に完了し、10:25 に引き継ぎ記録 HANDOFF-TO-000-1025.m・期限2026-12-03 12:00（午前中に送る予定）・次:000 のまとめ役が HANDOFF-TO-000-1025.md を使い、外す社（22語＋レオンワークス）をコピーから外したあと、chat 1672 を確認して BODY.txt を1回だけ送る。004 側ですることはない。
 - 004・tm-stop-old-0926・進行中・手順1〜3・5を実測で記録した（止める対象は既に終了済み・予約0件のため停止なし）。手順6の台帳記入と REPORT.md・DONE.txt が未着手。・期限2026-12-03 12:00（TM様への送信は 000 のまとめ役が午前中予定）・次:台帳（1-aTeXKH…）の TM様の行に経過を足して LEDGER.md を書き、REPORT.md と DONE.txt を書く。
-- 004・toho-daily-exclude-1203-cont・完了・最終更新 12/03 14:55、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・_claude-probe-0128・停止・最終更新 12/03 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-2011・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

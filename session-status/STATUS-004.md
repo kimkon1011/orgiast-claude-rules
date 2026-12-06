@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 10:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 11:13 JST
 
-- claude auth: {"at":"2026-12-06T01:13:14.512Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 112
+- claude auth: {"at":"2026-12-06T02:13:14.817Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 106
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -38,16 +38,13 @@
 - 004・grobo-dispatch・停止・最終更新 11/27 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・grok-usage-1202・進行中・PR #3088（https://github.com/kimkon1011/orgiast-claude-rules/pull/3088）を作成済み。CI 待ち。Windows 再テスト 132/132 成功・git diff --check 0・期限2026-12-02 18:00・次:(1) GH_TOKEN を Windows の git credential fill（host=github.com）から取り（値は表示しない）、CI 全 green を確かめて node tools/pr-merge.mjs 3088 で着地、node tools/commit-landed.mjs で読み戻す (2) 000 で setup --co
 - 004・gva-gmail・停止・最終更新 12/03 10:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・gva-masuda-payment-1203・完了・最終更新 12/03 10:43、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 004・handoff-audit・完了・2026-12-03 の毎時無人起動（セッション 9c9966e2）で permanent-fix-deferral-scan を実行し、結果を 2026-12-03-deferral-scan.md に記録した（該当36件・P1 6件）・期限なし・次:次回は `--json` を付けて実行し、P1 6件がどの行かを特定する。毎時起動の空振り対策の全PC配布は、kim-inbox ki-20261126001009-0ddc の承認待ち
 - 004・hourly-unattended・完了・2026-12-03 毎時の無人起動。選べる目的は autopilot（民泊稼働95%維持）だけだったが、17:02 の周回で「連続して進捗なし」の上限（maxNoop=3）に達して止まっていた。直前の周回でも送信対象0件・返信0件。新しく着手したことはなく、送信・変更もしていない・期限なし・次:autopilot を再開するかは、金さんが「続けて」と返すかどうかで決まる（latest-digest に掲載済みのため、kim-inbox には重ねて積まない）
-- 004・igarashi-quote-ledger-1203・完了・最終更新 12/03 10:46、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・ishii-data-apply-1202・金さん待ち・dry-run で「写真欄に移す文は0件」「打合せ記録が0件で案の登録先が無い」と分かり、想定と違うため apply を止めた（本番DBは無変更）・期限なし・次:打合せ記録「11/25 打合せ（あつまる 石井さん）」を1件作って3案を付けてよいか、の返事を受けたら、作業ブランチ fix/ishii-workflow-pnpm-version でスクリプトを直して dry-run → apply
 - 004・iwata-hoken-verify-1924・完了（送信はしていない）・医師のとも4行を確認済みで追加、エムエスビー・きわみフィナンシャル・ロードを要確認に分け、シート（21行読み戻し一致）・CSV・line-text・REPORT.md を更新した・期限なし（作業期限 2026-12-02 21:30 より前に完了）・次:金さんが LINE 案（REPORT.md 末尾）を岩田さんへ送るか決める。【参考】段落を残すか消すかも金さんの判断
 - 004・japanese-only-rule-1203・停止・成果物は作成済み。Codex/Gemini用の案内は、004の正本の写し（nightly-repo）が退避ブランチのまま36コミット遅れで、新しい同期が動かないため未反映・期限なし・次:nightly-repo の未コミット変更9件の持ち主を確かめ、退避してから main に戻し、onboarding-sync を流して .codex\AGENTS.md に案内が入ったか読み戻す
 - 004・jp-rule-canon-1142・停止・最終更新 12/03 11:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・jp-rule-follow-1002・完了・最終更新 12/03 10:49、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手・期限なし・次:なし
 - 004・jp-rule-follow-1002-repo・停止・最終更新 12/03 11:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・kimlinetenso-bounce-0350・停止・最終更新 12/03 05:05、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・kitami-1127・金さん待ち・嵐様・黒崎様宛の LINE 下書きを 04-drafts.md に作成済み（未送信）。送ってよいかと、インド滞在期間の食い違い（11/29〜12/4 と 11/27〜12/6）は金さんにしか決められない。再見積の画像2枚と REAX の返信（Yahoo）はまだ読めていない・期限2026-11-28 08:00 JST 以降に送信可（承認後）・次:11/28 00:29 JST に 000 の Beeper 中継が ETIMEDOUT（05-recheck.out.txt）。まず中継を復旧し、2トークの新着を照会する。金さんの承認が出たら、11/28 8:00 JST 以降に、2つのトークの新着を読み直してから 000 の Beeper で送る。並行して、000 の beeper-gateway を更
@@ -77,7 +74,6 @@
 - 004・order-004-20261205-model-usage-004・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・pc008-scope-1203・完了・004(nishi@)の移し先候補の確認を終え REPORT.md に記載・期限なし・次:なし（判断はグロボ/金さん側。nishi@は今週受けられない）
 - 004・STATUS・金さん待ち・物件別損益のスプレッドシート（6タブ）と価格・清掃費の変更案は完成。価格変更の承認が未回答（kim-inbox ki-20261126122609-f9dc）。あわせて、成果物への kim@orgiast.jp 編集権限の付与が3経路とも拒否され、3億円計画シート（1Qa5bPpvjgpm2lFPfeG08jVMem1FWk1QkbsCHSf5eS4o）も読・期限なし（打ち手13のシート上の期限は 2026-11-20 で経過済み）・次:「2（A＋B）」など承認が返ったら、設定シート B2（メルシアター上限価格 14,100→15,500）と Beds24 roomTypes 554789 の cleaningFee（5,000→12,000）を書き換え、pricing-decisions.json に決定・reviewBy を追記し、Beds24 と Airbnb の実表示で読み戻す。決め
 - 004・plan3oku-13-minpaku-1126・停止・最終更新 11/26 21:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・pr3166-ci-1203・停止・最終更新 12/03 11:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -93,9 +89,7 @@
 - 004・shibui-hikari-login-004・停止・最終更新 12/06 02:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-path-probe-1206・停止・最終更新 12/06 03:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・shinko-image-1000・完了・依頼された画像4枚（msgID 55255-55258）の特定・文脈確認は実アクセスで完了。画像本体は000KimPC側Beeperゲートウェイの既知障害（route not allowed by gateway）で取得不可だったが、取得不可であること自体を検証済み。成果物（REPORT.md / IMAGE.md / DONE.txt）作成済み。送信は行っ・期限なし・次:画像のピクセル内容そのものが必要な場合、000KimPC上のBeeperゲートウェイプロセスの再起動・コード更新が必要（別PC・別セッションの対応のため、ここでは実施していない）。それ以外の追加作業はなし。
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・t1552u-hikakubiz-996334・完了・最終更新 12/03 11:02、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 004・t1555u-asumeru-unpaid・完了・最終更新 12/03 11:38、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・t1610u-kokusai-list-004-1203・停止・最終更新 12/03 18:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1610u-kokusai-list-004b-1203・停止・最終更新 12/03 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

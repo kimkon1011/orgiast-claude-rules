@@ -18,10 +18,6 @@ if (-not (Have claude)) {
   }
 }
 $env:Path = (@([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'), $env:Path) | Where-Object { $_ }) -join ';'
-if (-not (Have codex)) {
-  if (-not (Have npm)) { throw 'npm is required to install codex' }
-  npm install -g @openai/codex --no-fund --no-audit | Out-Null
-}
 if (-not (Test-Path (Join-Path $Repo '.git'))) {
   git clone --depth 1 --quiet $Base $Repo
   if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $Repo 'tools'))) { throw 'repo clone failed' }

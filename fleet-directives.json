@@ -158,6 +158,16 @@
       "createdBy": "kimko",
       "createdAt": "2026-12-06T01:21:49.824Z",
       "expiresAt": "2026-12-07T01:21:49.824Z"
+    },
+    {
+      "id": "prompt-20261206-042637-1587",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜brief.md を読んで、書かれた指示のとおりに実行してください。結果は RE\n- 元PC: 000KimPC\n- セッションID: eff10013-6181-43b1-9f53-cbb86004bada\n- cwd: C:\\Users\\uers\\gb-reports\\migalo-decline-0323\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: brief.md を読み込み、指示に従って作業を実行して REPORT.md に結果を記録する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nbrief.md を読んで、書かれた指示のとおりに実行してください。結果は REPORT.md に書き、全文を標準出力にも出してください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your 5-hour limit · resets 5:10am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-06T04:26:37.895Z",
+      "expiresAt": "2026-12-07T04:26:37.895Z"
     }
   ]
 }

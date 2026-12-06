@@ -168,6 +168,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-06T20:27:34.756Z",
       "expiresAt": "2026-12-07T20:27:34.756Z"
+    },
+    {
+      "id": "prompt-20261206-212139-3115",
+      "kind": "prompt",
+      "targets": "kim-PC",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜Reply with exactly: ok\n- 元PC: 018\n- セッションID: 3865a487-8541-4bc6-89d1-059e5046e22f\n- cwd: C:\\Users\\kimko\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: ユーザーに対して「ok」と返答します。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nReply with exactly: ok\n\n## 最後の assistant 発言（末尾2000字）\nok\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-06T21:21:39.802Z",
+      "expiresAt": "2026-12-07T21:21:39.802Z"
     }
   ]
 }

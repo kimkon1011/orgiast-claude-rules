@@ -1106,7 +1106,9 @@ export function renderAlert({
     lines.push('| 依頼ID | 依頼先 | 担当者区分 | 居住地・最寄り | 状態 | 理由 | 次回確認 |');
     lines.push('| --- | --- | --- | --- | --- | --- | --- |');
     for (const r of tableRows) {
-      const reason = r._alertReason || r.statusReason || '';
+      const reason = (r.status === '止まった' || r.status === 'エスカレーション')
+        ? (r.statusReason || '')
+        : (r._alertReason || r.statusReason || '');
       lines.push(`| ${r.id || ''} | ${r.to || ''} | ${r.assigneeRole || ''} | ${r.assigneeLocation || ''} | ${r.status || ''} | ${reason} | ${r.nextCheckAt || ''} |`);
     }
   }

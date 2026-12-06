@@ -569,8 +569,8 @@ test('L: add --nudge-text sets nudgeText; renderAlert table has counts', async (
   const md = renderAlert({
     now: new Date('2026-11-27T12:00:00+09:00'),
     checked: 2,
-    stalled: [{ id: 'S1', to: 'a', status: '止まった', statusReason: 'x', nextCheckAt: 't1' }],
-    escalated: [{ id: 'E1', to: 'b', status: 'エスカレーション', statusReason: 'y', nextCheckAt: 't2' }],
+    stalled: [{ id: 'S1', to: 'a', status: '止まった', statusReason: 'x', _alertReason: 'watchdog-stalled', nextCheckAt: 't1' }],
+    escalated: [{ id: 'E1', to: 'b', status: 'エスカレーション', statusReason: 'y', _alertReason: 'watchdog-escalated', nextCheckAt: 't2' }],
     awaitingApproval: [{ id: 'A1', to: 'c', status: '承認待ち', statusReason: 'z', nextCheckAt: 't3' }],
     missingOwner: [{ id: 'M1', to: 'd', status: '依頼中', _alertReason: '担当PC 000 がこの依頼を見ていない（最終確認 なし）', nextCheckAt: 't4' }],
   });
@@ -581,6 +581,9 @@ test('L: add --nudge-text sets nudgeText; renderAlert table has counts', async (
   assert.match(md, /\| 依頼ID \| 依頼先 \| 担当者区分 \| 居住地・最寄り \| 状態 \| 理由 \| 次回確認 \|/);
   assert.match(md, /\| S1 \|/);
   assert.match(md, /\| M1 \|/);
+  assert.match(md, /\| S1 \| a \|.*\| 止まった \| x \| t1 \|/);
+  assert.match(md, /\| E1 \| b \|.*\| エスカレーション \| y \| t2 \|/);
+  assert.doesNotMatch(md, /watchdog-(?:stalled|escalated)/);
 });
 
 test('M: --all-pcs processes non-owner rows', async () => {

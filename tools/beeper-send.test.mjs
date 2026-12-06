@@ -36,9 +36,13 @@ async function captureContextApproval(t, { internalOptIn, registered }) {
   fs.writeFileSync(bodyFile, '一次返事', 'utf8');
   let approvalInput;
   const stop = new Error('captured');
-  await assert.rejects(() => beeperSend({ home, chatID, bodyFile, queueID: 'internal-opt-in', receiptID: receiptId, internalOptIn, skipHandbackGuard: true }, {
+  await assert.rejects(() => beeperSend({
+    home, chatID, bodyFile, queueID: 'internal-opt-in', receiptID: receiptId, internalOptIn, skipHandbackGuard: true,
+    resolveInternalChat: () => registered && chatID
+      ? { ok: true, entry: { chatId: chatID } }
+      : { ok: false, reason: 'このチャットは社内名簿に登録されていません' },
+  }, {
     readMessages: async () => ({ items: [] }),
-    isInternalBeeperChat: id => registered && id === chatID,
     assertContextApproved: async input => { approvalInput = input; throw stop; },
   }), error => error === stop || error?.code === 'INTERNAL_OPT_IN_NOT_INTERNAL');
   return { approvalInput, chatID };
@@ -55,8 +59,11 @@ test('--internal-opt-inと未登録chatはINTERNAL_OPT_IN_NOT_INTERNALで停止�
   const { receiptId } = setupQueue(home, 'external-opt-in');
   const bodyFile = path.join(home, 'body.txt');
   fs.writeFileSync(bodyFile, '一次返事', 'utf8');
-  await assert.rejects(() => beeperSend({ home, chatID: '!external:beeper.local', bodyFile, queueID: 'external-opt-in', receiptID: receiptId, internalOptIn: true, skipHandbackGuard: true }, {
-    readMessages: async () => ({ items: [] }), isInternalBeeperChat: () => false,
+  await assert.rejects(() => beeperSend({
+    home, chatID: '!external:beeper.local', bodyFile, queueID: 'external-opt-in', receiptID: receiptId, internalOptIn: true, skipHandbackGuard: true,
+    resolveInternalChat: () => ({ ok: false, reason: 'このチャットは社内名簿に登録されていません' }),
+  }, {
+    readMessages: async () => ({ items: [] }),
   }), error => error?.code === 'INTERNAL_OPT_IN_NOT_INTERNAL');
 });
 
@@ -120,6 +127,68 @@ function runCli(args, env) {
     child.on('close', code => resolve({ code, stdout, stderr }));
   });
 }
+
+async function runInternalOptInCase(t, optionOverrides = {}) {
+  const home = createTempDir();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const queueID = `internal-${Math.random().toString(36).slice(2)}`;
+  const { receiptId } = setupQueue(home, queueID, { receivedAt: undefined });
+  const bodyFile = path.join(home, 'body.txt');
+  fs.writeFileSync(bodyFile, '受け取りました。確認して本日17時までに返します。', 'utf8');
+  let approvedInput;
+  let sends = 0;
+  const promise = beeperSend({
+    home, chatID: '!internal', bodyFile, queueID, receiptID: receiptId,
+    skipHandbackGuard: true,
+    ...optionOverrides,
+  }, {
+    assertContextApproved: async input => { approvedInput = input; return { reason: 'test' }; },
+    readMessages: async () => ({ items: [{ id: 'sent', chatID: '!internal', senderID: '@kimkon1011:beeper.com', isSender: true, text: '受け取りました。確認して本日17時までに返します。', timestamp: new Date().toISOString() }] }),
+    preSendCheck: async () => ({ ok: true, findings: [] }),
+    consistencyCheck: async () => ({ ok: true }),
+    cleanup: async () => ({ ok: true }),
+    send: async () => { sends += 1; return { chatID: '!internal', pendingMessageID: 'pending' }; },
+    sleep: async () => {},
+    readbackMs: 100,
+  });
+  return { promise, getApprovedInput: () => approvedInput, getSends: () => sends };
+}
+
+test('--internal-opt-in + 名簿登録済みは承認検査へ internalOptIn: true を渡す', async t => {
+  const run = await runInternalOptInCase(t, {
+    internalOptIn: true,
+    resolveInternalChat: () => ({ ok: true, entry: { chatId: '!internal' } }),
+  });
+  await run.promise;
+  assert.equal(run.getApprovedInput().internalOptIn, true);
+  assert.equal(run.getSends(), 1);
+});
+
+test('--internal-opt-in + 名簿未登録は exitCode 4 で送信しない', async t => {
+  const run = await runInternalOptInCase(t, {
+    internalOptIn: true,
+    resolveInternalChat: () => ({ ok: false, reason: 'このチャットは社内名簿に登録されていません' }),
+  });
+  await assert.rejects(run.promise, error => error.exitCode === 4 && /社内名簿/.test(error.message));
+  assert.equal(run.getSends(), 0);
+});
+
+test('--internal-opt-in + クライアントタイトルは名簿登録済みでも exitCode 4', async t => {
+  const run = await runInternalOptInCase(t, {
+    internalOptIn: true,
+    title: '重要クライアント',
+    roster: { beeperInternalChats: [{ chatId: '!internal' }] },
+  });
+  await assert.rejects(run.promise, error => error.exitCode === 4 && /社外・要承認/.test(error.message));
+  assert.equal(run.getSends(), 0);
+});
+
+test('--internal-opt-in 無しは承認検査の引数に internalOptIn キーを渡さない', async t => {
+  const run = await runInternalOptInCase(t);
+  await run.promise;
+  assert.equal(Object.hasOwn(run.getApprovedInput(), 'internalOptIn'), false);
+  assert.equal(run.getSends(), 1);
+});
 
 test('1. 正常送信: receipt 検証通過 → 送信 → 読み戻し成功', async t => {
   const home = createTempDir();

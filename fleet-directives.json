@@ -168,6 +168,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-06T20:27:34.756Z",
       "expiresAt": "2026-12-07T20:27:34.756Z"
+    },
+    {
+      "id": "prompt-20261206-212400-7944",
+      "kind": "prompt",
+      "targets": "kim-PC",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜（この指示は order-008.md 経由で Drive の gb-repor\n- 元PC: 008XPS8300\n- セッションID: 902e4713-a31d-4bc7-8055-8114ed63c7be\n- cwd: C:\\Users\\user\\gb-reports\\order-008-20261205-ledger-008-1\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: レートリミットのリセット (2026-12-10 02:00 JST) を待機し、リセット後に同じ作業を再開する\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 10, 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-06T21:24:00.957Z",
+      "expiresAt": "2026-12-07T21:24:00.957Z"
     }
   ]
 }

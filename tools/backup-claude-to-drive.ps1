@@ -66,6 +66,36 @@ function Test-RobocopyDiskFull([object[]]$Output) {
   return @($Output | Where-Object { [string]$_ -match '(?i)\bERROR\s+112\b' }).Count -gt 0
 }
 
+function Get-RobocopyErrors([object[]]$Output) {
+  $lines = @($Output | ForEach-Object { [string]$_ })
+  $errors = @()
+  for ($i = 0; $i -lt $lines.Count -and $errors.Count -lt 5; $i++) {
+    if ($lines[$i] -notmatch '(?i)\bERROR\s+(\d+)\s+\(0x[0-9A-F]+\)') { continue }
+    $code = $Matches[1]
+    $detail = if ($i + 1 -lt $lines.Count) { $lines[$i + 1].Trim() } else { '' }
+    $summary = (($lines[$i].Trim(), $detail | Where-Object { $_ }) -join ' / ') -replace '[\r\n]+', ' '
+    if ($summary.Length -gt 200) { $summary = $summary.Substring(0, 200) }
+    $errors += [pscustomobject]@{ Code = $code; Summary = $summary }
+  }
+  return $errors
+}
+
+function Get-StagingDiskBadBlockCount {
+  try {
+    if (-not $script:stagingDir) { return $null }
+    $driveLetter = [IO.Path]::GetPathRoot($script:stagingDir).TrimEnd('\').TrimEnd(':')
+    if (-not $driveLetter) { return $null }
+    $partition = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop
+    $diskNumber = [int]$partition.DiskNumber
+    $since = (Get-Date).AddHours(-24)
+    $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'disk'; Id = 7; StartTime = $since } -ErrorAction Stop |
+      Where-Object { $_.Message -match ('Harddisk{0}\\' -f $diskNumber) })
+    return $events.Count
+  } catch {
+    return $null
+  }
+}
+
 function Get-LatestBackupZip([string]$LocalBackupDir, [string]$StagingDir, [string]$HostName) {
   $searchDirs = @()
   if ($LocalBackupDir -and (Test-Path -LiteralPath $LocalBackupDir)) { $searchDirs += $LocalBackupDir }
@@ -712,11 +742,21 @@ try {
   $roboArgs = @($claudeDir, $stagingClaudeDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $excludeDirs + $repoDirsToSkip + @('/XF') + $excludeFiles
   & robocopy @roboArgs 2>&1 | Tee-Object -Variable roboOutput
   $robocopyCode = $LASTEXITCODE
-  if (Test-RobocopyDiskFull -Output $roboOutput) { throw '~/.claude の空き容量不足で robocopy が失敗しました (ERROR 112)' }
+  $robocopyErrors = @(Get-RobocopyErrors -Output $roboOutput)
+  foreach ($robocopyError in $robocopyErrors) {
+    Write-Event ('robocopy-errors target=~/.claude exit={0} first={1}' -f $robocopyCode, $robocopyError.Summary)
+  }
+  if (Test-RobocopyDiskFull -Output $roboOutput) {
+    $robocopyErrorHint = if ($robocopyErrors.Count -gt 0) { ' / {0}' -f $robocopyErrors[0].Summary } else { '' }
+    throw "~/.claude の空き容量不足で robocopy が失敗しました (ERROR 112)$robocopyErrorHint"
+  }
   $robocopyResult = Test-RobocopyOnlyVanished -ExitCode $robocopyCode -Output $roboOutput
   if ($robocopyResult.OnlyVanished) {
     Write-Event ('WARN robocopy-vanished target=~/.claude exit={0} count={1} first={2}' -f $robocopyCode, $robocopyResult.Count, $robocopyResult.First)
-  } elseif ($robocopyCode -ge 8) { throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)" }
+  } elseif ($robocopyCode -ge 8) {
+    $robocopyErrorHint = if ($robocopyErrors.Count -gt 0) { ' / {0}' -f $robocopyErrors[0].Summary } else { '' }
+    throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)$robocopyErrorHint"
+  }
 
   if (Test-Path -LiteralPath $codexDir) {
     # 実環境を確認し、設定・認証・skills/plugins は残して、再生成可能な実行履歴だけを除外する。
@@ -725,11 +765,21 @@ try {
     $codexRoboArgs = @($codexDir, $stagingCodexDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $codexExcludeDirs + @('/XF') + $codexExcludeFiles
     & robocopy @codexRoboArgs 2>&1 | Tee-Object -Variable codexRoboOutput
     $codexRobocopyCode = $LASTEXITCODE
-    if (Test-RobocopyDiskFull -Output $codexRoboOutput) { throw '~/.codex の空き容量不足で robocopy が失敗しました (ERROR 112)' }
+    $codexRoboErrors = @(Get-RobocopyErrors -Output $codexRoboOutput)
+    foreach ($codexRoboError in $codexRoboErrors) {
+      Write-Event ('robocopy-errors target=~/.codex exit={0} first={1}' -f $codexRobocopyCode, $codexRoboError.Summary)
+    }
+    if (Test-RobocopyDiskFull -Output $codexRoboOutput) {
+      $codexRoboErrorHint = if ($codexRoboErrors.Count -gt 0) { ' / {0}' -f $codexRoboErrors[0].Summary } else { '' }
+      throw "~/.codex の空き容量不足で robocopy が失敗しました (ERROR 112)$codexRoboErrorHint"
+    }
     $codexRobocopyResult = Test-RobocopyOnlyVanished -ExitCode $codexRobocopyCode -Output $codexRoboOutput
     if ($codexRobocopyResult.OnlyVanished) {
       Write-Event ('WARN robocopy-vanished target=~/.codex exit={0} count={1} first={2}' -f $codexRobocopyCode, $codexRobocopyResult.Count, $codexRobocopyResult.First)
-    } elseif ($codexRobocopyCode -ge 8) { throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)" }
+    } elseif ($codexRobocopyCode -ge 8) {
+      $codexRoboErrorHint = if ($codexRoboErrors.Count -gt 0) { ' / {0}' -f $codexRoboErrors[0].Summary } else { '' }
+      throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)$codexRoboErrorHint"
+    }
   } else {
     $codexRobocopyCode = 'skipped'
     if (Test-Path -LiteralPath $stagingCodexDir) { Remove-Item -LiteralPath $stagingCodexDir -Recurse -Force }
@@ -906,6 +956,11 @@ try {
   exit 0
 } catch {
   $reason = $_.Exception.Message
+  $badBlockCount = Get-StagingDiskBadBlockCount
+  if ($null -ne $badBlockCount -and $badBlockCount -ge 1) {
+    $stagingDriveLetter = [IO.Path]::GetPathRoot($script:stagingDir).TrimEnd('\').TrimEnd(':')
+    $reason = 'ステージング先ディスク({0}:)に不良ブロック 24h {1}件・ディスク交換かステージング先の変更（環境変数 CLAUDE_BACKUP_STAGING）が必要 / {2}' -f $stagingDriveLetter, $badBlockCount, $reason
+  }
   Write-Event ('ERROR failed reason={0} elapsedSeconds={1}' -f $reason, [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1))
   # 検証に落ちた成果物を成功世代として残さない。
   if (-not $DryRun -and $script:driveBackup -and $script:driveZipWritten) {

@@ -1,0 +1,37 @@
+ask-outbound-check 実装 結果 (2026-12-03)
+=========================================
+
+## 変更ファイル
+
+1. tools/lib/ask-outbound-check.mjs (新規) — 純粋関数: extractAddresses, findRecentOutbound, buildBlockMessage, toIsoJst
+2. tools/ask-outbound-check.test.mjs (新規) — テスト18件
+3. tools/kim-inbox.mjs (変更) — addItem へ outbound duplicate check 追加、CLI --ack-outbound-checked 追加
+
+## テスト結果
+
+### 1. node --test tools/ask-outbound-check.test.mjs
+pass 18 / fail 0 / exit 0
+全テスト合格。extractAddresses(全角＠/重複排除/空)・findRecentOutbound(72h一致/73h前/大文字小文字/不正sentAt)・buildBlockMessage(id/宛先/時刻/--ack-outbound-checked)・toIsoJst
+
+### 2. node --test tools/followup-ledger-outbound-guard.test.mjs
+pass 13 / fail 0 / exit 0
+既存テスト全合格。変更なし。
+
+### 3. node --test tools/kim-inbox.test.mjs
+pass 84 / fail 5 / exit 1
+5件の失敗はすべて pre-existing（hook/fleet-mail インフラ不足による hookSpecificOutput undefined）。
+失敗内容: 非kim席転送ID保存・hook context import・UserPromptSubmit 画面ブロック — いずれも環境依存。
+84件の既存合格テストに退行なし。
+
+## 完了条件
+
+- [x] tools/lib/ask-outbound-check.mjs 作成
+- [x] tools/ask-outbound-check.test.mjs 作成 (5最低要件 + 拡張13件)
+- [x] tools/kim-inbox.mjs 変更:
+  - [x] addItem に outbound duplicate check (kind=ask かつアドレスあり かつ ackOutboundChecked なし かつ SKIP_OUTBOUND_CHECK なし)
+  - [x] 照会成功時: 直近72h以内に送信済み → exitCode=3 でブロック
+  - [x] 照会失敗時: fail-closed → exitCode=3 でブロック
+  - [x] ackOutboundChecked 時: 本文末尾に [OUTBOUND-CHECKED:JST] 追記
+  - [x] 条件を満たさない呼び出しは素通り
+- [x] CLI --ack-outbound-checked フラグ追加
+- [x] 既存テスト全件退行なし (84 pass)

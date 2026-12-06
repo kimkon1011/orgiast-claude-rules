@@ -1,7 +1,7 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-06 13:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-06 14:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
-- 案件数: 124
+- 案件数: 123
 
 - 014・20261126-Reブース未送信フォロー・金さん待ち・4社の下書きと台帳登録は完了。13社は作業用011の返答待ち。送り手の判断は金さん・期限2026-11-28 19:00（011の照会の期限）・次:011の返答（mail-1795689677513-b3673433）を台帳に取り込む。金さんが送り手を決める
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
@@ -73,7 +73,6 @@
 - 014・t1581u-gakkai-shuisho-1203・完了・最終更新 12/03 14:09、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1581u-gakkai-shuisho-send-1203・完了・最終更新 12/03 14:50、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1581u-scc-revert-pr-1203・完了・最終更新 12/03 15:13、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
-- 014・t1581u-tao-assembly-1203・完了・最終更新 12/03 13:59、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1581u-tao-sato-send-1203・完了・最終更新 12/03 14:54、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1594u-japannavi-award-1203・完了・最終更新 12/03 14:59、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1598u-standage-foodex-1203・完了・最終更新 12/03 17:00、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし

@@ -273,3 +273,4 @@
 {"at":"2026-12-06T18:21:46.075Z","label":"015","account":"nishi@orgiast.jp","candidates":57,"resume":0,"waiting-human":17,"done":7,"skip":33,"unlinked":1,"seatGuard":"blocked:weekly-threshold;usage-100","dryRun":false,"error":""}
 {"at":"2026-12-06T19:21:17.188Z","label":"015","account":"nishi@orgiast.jp","candidates":57,"resume":0,"waiting-human":17,"done":7,"skip":33,"unlinked":1,"seatGuard":"blocked:weekly-threshold;usage-100","dryRun":false,"error":"heartbeat-sync: spawnSync git ETIMEDOUT"}
 {"at":"2026-12-06T20:20:33.566Z","label":"015","account":"nishi@orgiast.jp","candidates":57,"resume":0,"waiting-human":17,"done":7,"skip":33,"unlinked":1,"seatGuard":"blocked:weekly-threshold;usage-100","dryRun":false,"error":""}
+{"at":"2026-12-06T21:20:33.334Z","label":"015","account":"nishi@orgiast.jp","candidates":57,"resume":0,"waiting-human":17,"done":7,"skip":33,"unlinked":1,"seatGuard":"blocked:weekly-threshold;usage-100","dryRun":false,"error":""}

@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 16:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-06 17:13 JST
 
-- claude auth: {"at":"2026-12-06T07:13:13.889Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-06T08:13:14.172Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 103
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -38,7 +38,6 @@
 - 004・grobo-dispatch・停止・最終更新 11/27 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・grok-usage-1202・進行中・PR #3088（https://github.com/kimkon1011/orgiast-claude-rules/pull/3088）を作成済み。CI 待ち。Windows 再テスト 132/132 成功・git diff --check 0・期限2026-12-02 18:00・次:(1) GH_TOKEN を Windows の git credential fill（host=github.com）から取り（値は表示しない）、CI 全 green を確かめて node tools/pr-merge.mjs 3088 で着地、node tools/commit-landed.mjs で読み戻す (2) 000 で setup --co
 - 004・gva-gmail・停止・最終更新 12/03 10:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・hourly-unattended・完了・2026-12-03 毎時の無人起動。選べる目的は autopilot（民泊稼働95%維持）だけだったが、17:02 の周回で「連続して進捗なし」の上限（maxNoop=3）に達して止まっていた。直前の周回でも送信対象0件・返信0件。新しく着手したことはなく、送信・変更もしていない・期限なし・次:autopilot を再開するかは、金さんが「続けて」と返すかどうかで決まる（latest-digest に掲載済みのため、kim-inbox には重ねて積まない）
 - 004・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・ishii-data-apply-1202・金さん待ち・dry-run で「写真欄に移す文は0件」「打合せ記録が0件で案の登録先が無い」と分かり、想定と違うため apply を止めた（本番DBは無変更）・期限なし・次:打合せ記録「11/25 打合せ（あつまる 石井さん）」を1件作って3案を付けてよいか、の返事を受けたら、作業ブランチ fix/ishii-workflow-pnpm-version でスクリプトを直して dry-run → apply
 - 004・iwata-hoken-verify-1924・完了（送信はしていない）・医師のとも4行を確認済みで追加、エムエスビー・きわみフィナンシャル・ロードを要確認に分け、シート（21行読み戻し一致）・CSV・line-text・REPORT.md を更新した・期限なし（作業期限 2026-12-02 21:30 より前に完了）・次:金さんが LINE 案（REPORT.md 末尾）を岩田さんへ送るか決める。【参考】段落を残すか消すかも金さんの判断
@@ -97,6 +96,7 @@
 - 004・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1889u-usage-sim-5q-004-1206・停止・最終更新 12/06 01:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1891u-window-close-rule-004-1206・完了・最終更新 12/06 01:59、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 004・t1914u-window-cleanup・停止・最終更新 12/06 17:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tao-soryo-1202・金さん待ち・調査・確認文・再発防止（PR #3093 マージ済み）は完了。TAO様へ送るか、倉庫へまとめ梱包の指示をするかは金さんの判断・期限2026-12-03 17:00（12/4 出荷の準備）・次:TAO様メールを送るか（推奨：送らず当社負担）と、倉庫へ2個口まとめ梱包を伝えるか（推奨：はい）を金さんが答える
 - 004・targetmedia-ohashi-1202・停止・最終更新 12/02 01:57、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tasks・停止・最終更新 11/24 09:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

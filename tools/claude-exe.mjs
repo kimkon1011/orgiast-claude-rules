@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ensureClaudeJsonTrust } from './lib/claude-trust.mjs';
 
 export { isClaudeCodeCliProcess } from './lib/windows-process.mjs';
 
@@ -235,7 +236,7 @@ export function sanitizeClaudeSupervisorEnv(parentEnv = process.env) {
 // lane-guard だけ例外にしても他ゲートで同じ型が再発し、ゲート側に「env 変数で素通り」の穴を増やすことになる。
 // 委譲先は監督ではなく実行役なので監督向けゲートは原理的に対象外。
 // 専用設定ディレクトリなら全社 hook と監督向け CLAUDE.md を一括で外せ、監督側の gate には一切穴を開けない。
-export function prepareWorkerConfigDir({ home = process.env.ORGIAST_HOME || os.homedir(), userSettingsPath } = {}) {
+export function prepareWorkerConfigDir({ home = process.env.ORGIAST_HOME || os.homedir(), userSettingsPath, cwd } = {}) {
   const workerDir = path.join(home, '.claude', 'cheap-code-worker');
   const settingsFile = path.join(workerDir, 'settings.json');
   const userSettings = userSettingsPath || path.join(home, '.claude', 'settings.json');
@@ -258,5 +259,11 @@ export function prepareWorkerConfigDir({ home = process.env.ORGIAST_HOME || os.h
 
   fs.mkdirSync(workerDir, { recursive: true });
   fs.writeFileSync(settingsFile, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+
+  // worker HOME の .claude.json にワークスペース信頼を追加する。
+  // これがないと Claude Code が「このワークスペースは信頼されていません」と114件の
+  // permissions.allow をすべて無視する（2026-11-30 実測）。
+  ensureClaudeJsonTrust({ configDir: workerDir, cwd, home });
+
   return workerDir;
 }

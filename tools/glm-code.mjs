@@ -85,7 +85,7 @@ if (instruction) {
       let outputChars = 0;
       // Windows の claude.bat は shell 無しで起動できない(cheap-code と同じ実測)。
       const { executable } = await resolveClaudeExecutableFromDisk(process);
-      const configDir = prepareWorkerConfigDir({ home });
+      const configDir = prepareWorkerConfigDir({ home, cwd });
       const child = spawn(executable, ['-p', prompt, '--model', model], { windowsHide: true,
         cwd,
         stdio: ['ignore', 'pipe', 'pipe'],

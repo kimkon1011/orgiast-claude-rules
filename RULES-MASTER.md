@@ -77552,6 +77552,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 6. 実装: PR #3307（tools/lib/signed-approval.mjs ほか）。既存の承認の読み元（send-approvals ほか）の扱いはこの仕組みでは変えていない。
 7. 切替（金さん 2026-12-05 2:29 承認・t1745s12253）: 公開鍵が登録済み（keys が1件以上）、かつ lock-approval-signer.ps1 による管理者ロック済み（pubFileIsLocked が真）の両方を満たしたときだけ、AIが書ける承認ファイル2つ（~/.claude/send-approvals/<hash>.json と ~/.claude/kim-ai-handoff-approvals.json）を送信承認として数えない（判定は signedApprovalActive、tools/lib/signed-approval.mjs。mail-send-approval-gate.mjs が読む）。満たすまでは従来どおり読む。条件達成の瞬間に自動で切り替わり、手作業は要らない。署名承認は引き続き通り、承認のない送信は止まる。
 8. 登録URL・公開設定: 署名ページは `tailscale serve` で /approval-signer を 127.0.0.1:8787 に出す（Tailscale 内限定。`tailscale funnel`＝インターネット公開は使わない・funnel が off であることを設定後に読み取る）。既存の serve 設定（/secretary など）は設定前に status を保存し、追加後に残っていることを読み戻す。
+9. 受け口の常駐: tools/register-approval-signer.ps1（管理者不要）が OrgiastApprovalSigner タスク（ログオン時＋5分ごと・127.0.0.1:8787 のみ）を登録して起動し、/approval-signer/register が 200 を返すまで確認する。2026-12-05 に 000 で登録・200 確認済み。ただし 000 の Tailscale は 11/21 から「Logged out」で、`tailscale serve` は「Logged out」で失敗する（公開URLも名前解決できない）。金さんが 000 の Tailscale にログインし直したあと、8. の serve コマンドを1回実行して初めてスマホから開ける。`tailscale up --reset` や logout は実行しない。
 
 ## 同一人物の氏名の別名は食い違いとしない（金さん 2026-12-05 2:29 承認・t1745s12253・全AI共通）
 1. 「金功勇」「野村功勇」「Kongyong Kim」は同一人物の別名。契約書の正式名義は野村功勇、通称は金功勇。送信前チェック（tools/send-context-check.mjs の LLM 判定）は、別名どうしの違いを氏名の食い違いとして止めない。別名表は tools/lib/person-aliases.mjs の1か所だけ（追加も削除もここ）。

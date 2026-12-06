@@ -21,6 +21,7 @@ import { matchesRow, parseEscalation, syncEscalationAnswer } from './lib/escalat
 import { looksLikeApprovalRequest } from './lib/kim-inbox-kind.mjs';
 import { isPullRequestMergeApprovalRequest, MERGE_HANDOFF_REJECTION_MESSAGE } from './lib/kim-inbox-merge-handoff.mjs';
 import { renameWithRetry } from './lib/rename-retry.mjs';
+import { extractAddresses, findRecentOutbound, buildBlockMessage, toIsoJst } from './lib/ask-outbound-check.mjs';
 const exec = promisify(execFile);
 const execGh = promisify(execFile);
 const PR_REF_RE = /PR\s*#(\d+)/gi;
@@ -552,6 +553,53 @@ export async function addItem(home, options, { drain = true, localOnly = false, 
       throw error;
     }
     normalizedOptions = { ...normalizedOptions, mergeHandoffReason: reason };
+  }
+  // Outbound duplicate check: kind=ask でアドレスがある項目は、直近72時間以内に
+  // 同じ宛先へ送信済みでないか Gmail SENT を照会する。
+  if ((normalizedOptions.kind || 'info') === 'ask'
+    && process.env.KIM_INBOX_SKIP_OUTBOUND_CHECK !== '1') {
+    const addresses = extractAddresses(normalizedOptions.text);
+    if (addresses.length > 0) {
+      if (normalizedOptions.ackOutboundChecked) {
+        const tag = `\n[OUTBOUND-CHECKED:${toIsoJst(new Date())}]`;
+        normalizedOptions = { ...normalizedOptions, text: (normalizedOptions.text || '') + tag };
+      } else {
+        try {
+          const query = `in:sent {${addresses.map(a => `to:${a}`).join(' ')}}`;
+          // hook の起動や受信箱の閲覧では Gmail の設定を読み込まない。
+          const searchImpl = normalizedOptions.searchGmailImpl || (await import('./gmail-search.mjs')).searchGmail;
+          const sentResponse = await searchImpl({
+            user: 'seisaku-team@orgiast.jp',
+            query,
+            max: 20,
+            signal: normalizedOptions.signal,
+          });
+          const sentMessages = sentResponse?.messages || [];
+          const sentItems = sentMessages.map(m => ({
+            id: m.id,
+            to: m.to,
+            subject: m.subject,
+            sentAt: m.date,
+          }));
+          const result = findRecentOutbound({ addresses, sentMessages: sentItems });
+          if (result.matched) {
+            const msg = buildBlockMessage(result.hits);
+            (options.stderr || console.error)(msg);
+            const error = new Error('送信済みの宛先への登録をブロックしました');
+            error.exitCode = 3;
+            throw error;
+          }
+        } catch (error) {
+          if (error.exitCode === 3) throw error; // 自前のブロック
+          // Fail-closed: 照会失敗もブロックする
+          const msg = `送信履歴を確認できませんでした（${clean(error.message)}）。--ack-outbound-checked でスキップしてください。`;
+          (options.stderr || console.error)(msg);
+          const blockError = new Error(msg);
+          blockError.exitCode = 3;
+          throw blockError;
+        }
+      }
+    }
   }
   if (drain) await drainSpool(home, { execImpl: normalizedOptions.execImpl, signal: normalizedOptions.signal, lockWaitMs });
   if (isInboxNoise(normalizedOptions)) return { id: null, status: 'suppressed', kind: normalizedOptions.kind || 'info' };
@@ -1302,7 +1350,7 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
         if (pipe === -1) throw new Error('--done-when-gmail は "user|query" 形式で指定してください');
         doneWhen = { gmail: { user: raw.slice(0, pipe).trim(), query: raw.slice(pipe + 1).trim() } };
       }
-      const item = await addItem(home, { urgent: args.includes('--urgent'), text: body, kind, forceKind: args.includes('--force-kind'), stderr, key: args.includes('--key') ? value('--key') : undefined, dedupeKey: args.includes('--dedupe-key') ? value('--dedupe-key') : undefined, replaceExisting: args.includes('--replace-existing'), due: args.includes('--due') ? value('--due') : undefined, remainingDays: args.includes('--remaining-days') ? Number(value('--remaining-days')) : undefined, source: args.includes('--source') ? value('--source') : '', mergeHandoffReason: args.includes('--merge-handoff-ok') ? value('--merge-handoff-ok') : undefined, ...(doneWhen ? { doneWhen } : {}) });
+      const item = await addItem(home, { urgent: args.includes('--urgent'), text: body, kind, forceKind: args.includes('--force-kind'), stderr, key: args.includes('--key') ? value('--key') : undefined, dedupeKey: args.includes('--dedupe-key') ? value('--dedupe-key') : undefined, replaceExisting: args.includes('--replace-existing'), due: args.includes('--due') ? value('--due') : undefined, remainingDays: args.includes('--remaining-days') ? Number(value('--remaining-days')) : undefined, source: args.includes('--source') ? value('--source') : '', mergeHandoffReason: args.includes('--merge-handoff-ok') ? value('--merge-handoff-ok') : undefined, ackOutboundChecked: args.includes('--ack-outbound-checked'), ...(doneWhen ? { doneWhen } : {}) });
       stdout(JSON.stringify({ id: item.id, status: item.status, forwarded: item.status === 'forwarded' }));
     } else if (args.includes('--answer')) stdout(JSON.stringify(answerItem(home, value('--answer'), fs.readFileSync(value('--body-file'), 'utf8'), process.env.CLAUDE_SESSION_ID || '')));
     else if (args.includes('--lookup')) stdout(JSON.stringify(lookupAnswers(home, value('--lookup')), null, 2));

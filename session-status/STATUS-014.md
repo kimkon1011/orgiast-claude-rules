@@ -1,7 +1,7 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-06 15:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-06 16:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
-- 案件数: 119
+- 案件数: 116
 
 - 014・20261126-Reブース未送信フォロー・金さん待ち・4社の下書きと台帳登録は完了。13社は作業用011の返答待ち。送り手の判断は金さん・期限2026-11-28 19:00（011の照会の期限）・次:011の返答（mail-1795689677513-b3673433）を台帳に取り込む。金さんが送り手を決める
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
@@ -38,7 +38,6 @@
 - 014・GB479-gakkai-014-1205・完了・最終更新 12/05 16:52、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・greenenergy-interview-1127・停止・最終更新 11/27 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・grobo-direct-registration・金さん待ち・014 の登録と結果のPR（#3033、自動マージ有効）は完了。ただし Drive への上げが memoryserve /api/gws の許可リストで 403（全PC共通・サーバー側）・期限なし・次:memoryserve の Drive 許可リストに「hub 配下のフォルダ作成」と「既存ファイルの上書き（PATCH uploadType=media）」を足してよいかを、金さんに はい/いいえ で決めてもらう
-- 014・gva-masuda-payment-1203・完了・最終更新 12/03 15:25、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 014・igarashi-tshirt-rev2-1203・完了・最終更新 12/03 17:22、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・irai-sheet-0313・停止・最終更新 12/03 03:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・iwata-hoken-list-1202・停止・最終更新 12/02 18:47、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -59,7 +58,6 @@
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・pointer-canon-014-1206・完了・最終更新 12/06 02:19、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・rescue-review-1122-23・停止・最終更新 11/22 23:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・routine-handover-1203・完了・最終更新 12/03 15:34、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・rules-apply-0346-014・金さん待ち・014分は適用・再検証済み。他PC・ふわ・ドットの実設定、追跡表の全件移行、矛盾3件の正式判断が残る・期限なし・次:矛盾3件（担当PCから移す／即着手／非Claude既定）に、はい・いいえで答えてもらい、収録資料の旧文を正本から外す。他PCは復帰後のsetupで原文保全→案内適用
 - 014・rules-master-root-0354-014・金さん待ち・最終更新 12/03 19:34、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 014・sapolis-perse-fix-1126・停止・最終更新 11/29 02:01、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -70,7 +68,6 @@
 - 014・standage-1126・金さん待ち・概算2案の返信下書き・内訳・報告が完成（送信・Gmail下書きは未実施）・期限2026-11-27（金）趙様へ概算回答・次:金さんが「2案の金額・値引き15%・B案の照明」を決め、「送ってよい」と返事したら seisaku-team@ から送信して読み戻す
 - 014・standage-send-1127・停止・2026-11-27 の再実行で趙様宛メールは未送信。送信済み検索は0件（in:sent to:zhao-y@standage.co.jp after:2026/11/25）。gmail-draft.mjs --send は送信承認フックで実行前に止まった（「kim の最新の発言が送信承認として読めません（例: 送って／おくって／OK）」）。依頼文の「送信し・期限2026-11-27（趙様が希望した概算の期限は 11/27（金）中）・次:「送って」を含む承認発言が入ったセッションで、直前に送信済みを再検索し、0件なら gmail-draft.mjs --send r-173464938528589188 --user seisaku-team@orgiast.jp --booth --json を実行し、送信済みフォルダから読み戻す。前回止まった gws 中継の HTTP 403 が再発した
 - 014・T10-vehicle-app・金さん待ち・雛形完成（014ローカル 8c79e55）。非公開GitHub作成と U-1/U-10 は kim-inbox ki-20261126183436-1746 の返事待ち・期限なし・次:返事が来たら gh repo create orgiast/vehicle-management-app --private→push→読み戻し、OAuth と Sheets 実接続を Codex（lane: codex）
-- 014・t1581u-scc-revert-pr-1203・完了・最終更新 12/03 15:13、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1598u-standage-foodex-1203・完了・最終更新 12/03 17:00、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1598u-tangomuto-pers-1203・完了・最終更新 12/03 17:02、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
 - 014・t1610u-kokusai-list-014-1203・完了・最終更新 12/03 18:17、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし

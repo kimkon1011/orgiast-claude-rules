@@ -60,7 +60,8 @@ const KATAKANA_STOPWORDS = new Set(['ドキュメント', 'メール', 'メッ�
 const KATAKANA_PREFIX_STOPWORDS = new Set([
   'ビッグ', 'ホール', 'ネット', 'ホテル', 'グレー', 'パート',
 ]);
-const LATIN_STOPWORDS = new Set(['AI', 'PR', 'DM', 'URL', 'PC', 'OK', 'CC', 'PDF']);
+// 2026-12-06 t1896u: 「ID」「JST」だけの一致で別件を同話題と判定していたため追加。
+const LATIN_STOPWORDS = new Set(['AI', 'PR', 'DM', 'URL', 'PC', 'OK', 'CC', 'PDF', 'ID', 'JST', 'UTC', 'API', 'CLI', 'MCP', 'LLM', 'CSV']);
 // 社内チャットの本文は「佐藤さん、」のように宛名で始まるため、宛名は同じ相手との全メッセージで共通となり話題を絞れない。
 // 先頭の宛名だけを取り除いてから抽出する（1回だけ・先頭だけ。途中の「○○様」は従来どおりアンカーにする）。
 // 様/さんの直後に区切り（空白・読点・カンマ・句点）か文末が続くときだけ宛名とみなす。

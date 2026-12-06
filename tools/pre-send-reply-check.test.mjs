@@ -223,3 +223,31 @@ test('GB-422 f: 差し込み欄以外の同じ宛先・同じ件の実施済み�
 test('GB-422 g: 別チャットでも同じ日付・同じ人の予定の食い違いは止める', () => {
   blocked(scoped('12/7の澤山さんMTGは12/9 10:00でお願いします', [other('12/7の澤山さんMTG、別日にずらして良いですか？12/8の12:00あたりいかがでしょう？')]), 'DATETIME_CONFLICT');
 });
+// 2026-12-06 t1896u: 一般語・分かち書きの断片だけの一致で止めない／--intended-change を規則段にも効かせる
+test('「ID」や「ション」の断片だけが共通する別件の完了報告では止めない', () => {
+  const seg = new Intl.Segmenter('ja', { granularity: 'word' });
+  const now = Date.parse('2026-12-06T09:00:00Z');
+  const messages = [
+    { id: 'a', chatID: 'fuwa', at: '2026-12-06T08:00:00Z', senderName: 'ふわ', text: '承認IDは台帳に書きました。シミュレーションの返事も送りました。' },
+  ];
+  const draft = 'メッセージIDと時刻を書いてください。プレゼンテーションの件も送ってください。';
+  const r = checkPreSendReply({ draft, messages, now, targetChatID: 'fuwa' });
+  assert.equal(r.ok, true, JSON.stringify(r.findings));
+  void seg;
+});
+test('案件語が本当に共通する完了報告は従来どおり止める', () => {
+  const now = Date.parse('2026-12-06T09:00:00Z');
+  const messages = [{ id: 'b', chatID: 'c1', at: '2026-12-06T08:00:00Z', senderName: '佐藤', text: '請求書は郵便局で投函しました。' }];
+  const r = checkPreSendReply({ draft: '請求書を投函してください。', messages, now, targetChatID: 'c1' });
+  assert.equal(r.ok, false);
+  assert.equal(r.findings[0].code, 'DONE_REINSTRUCTED');
+});
+test('--intended-change で明示した文は規則段で止めず waived に回す', () => {
+  const now = Date.parse('2026-12-06T09:00:00Z');
+  const messages = [{ id: 'b', chatID: 'c1', at: '2026-12-06T08:00:00Z', senderName: '佐藤', text: '請求書は郵便局で投函しました。' }];
+  const r = checkPreSendReply({ draft: '請求書を投函してください。', messages, now, targetChatID: 'c1', intendedChanges: ['請求書は再発行分の新規依頼'] });
+  assert.equal(r.ok, true);
+  assert.equal(r.waived.length, 1);
+  const r2 = checkPreSendReply({ draft: '請求書を投函してください。', messages, now, targetChatID: 'c1', intendedChanges: ['日程の変更'] });
+  assert.equal(r2.ok, false, '無関係な変更メモでは止める');
+});

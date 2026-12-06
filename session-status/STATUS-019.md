@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-06 16:10 JST
+# session-status  PC=019  host=019  updated 2026-12-06 17:10 JST
 
-- claude auth: { "loggedIn": false, "authMethod": "none", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects" }
-- 案件数: 114
+- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
+- 案件数: 113
 
 - 019・apps-script-browser-inv-1203・停止・最終更新 12/03 22:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・apps-script-fail-1203・停止・最終更新 12/03 14:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -9,7 +9,6 @@
 - 019・apps-script-fix-019-v8-reauth-1203・進行中・タスクA(スタンドアロン67件のV8化)はruntimeVersion読み取り完了・5件の書き換えをCodex経由で実行中。タスクB(承認エラー8件の同意やり直し)はこのセッションにブラウザ操作ツール(Claude in Chrome/computer-use)が未接続のため着手不可、kimの判断待ち。・期限なし・次:Codexの書き込みタスク(write-v8.mjs)とsendform調査タスク(investigate-untitled.mjs)の完了を待ち、FIXED.json / INVESTIGATE-RESULT.json を検証してREPORT.md・FIXED.md・VERIFY.mdを仕上げる。タスクBはkimの指示(ブラウザツール接続/別セッション移管
 - 019・apps-script-fix-999-bound-1203・停止・最終更新 12/03 22:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・apps-script-status-019-1203・完了・Chromeプロファイルの空き状況確認と、seisaku-team@ 名義のApps ScriptスクリプトID一覧（67件）の読み取りが完了。manifest書き換え・同意のやり直し・runtimeVersion変更は、004がDONEを出すまで保留のため未着手（指示通り）。・期限なし・次:004がDONEを出したら、本セッションのSCRIPT-IDS.jsonを基にmanifest書き換え・同意やり直しの着手可否を確認する。
-- 019・STATUS.md・完了・実装・テスト・PR作成・自動マージ設定まで完了・期限なし・次:なし（自動マージ待ち。PR #3197 がマージされれば次回 nightly-bootstrap 自己更新で各PCへ展開）
 - 019・better-place-recurring-1203-019-check・停止・最終更新 12/03 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・better-place-recurring-1203-019-finish・停止・最終更新 12/03 13:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cafe-app-issues-0300・金さん待ち・原因確定（Vercel Hobby の利用上限超過・支払い不要）。Netlify 移行は金さんの はい/いいえ 待ち。ふわへは未送信（000 から送る）・期限2026-12-03 10:00 JST（金さんの判断）・次:000 でふわへ送信（SEND_RESULT.md の手順、本文は REPORT.md の結論と FUWA_MESSAGE）。金さんが「はい」なら 019 で Netlify ログイン→デプロイ→4画面確認
@@ -26,7 +25,7 @@
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・event-shop-transfer-1204・完了・event-shop.jpをseisaku-team-5867s-projects(Hobby・停止中)からkimkon-s-projects(Pro)へVercelプロジェクト移管し、3URLとも200復旧を実測確認した・期限なし・次:000が依頼追跡台帳(ledger, 1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U)のevent-shop-402-1203行(315/317/324/325)を完了に更新する
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/06 16:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/06 17:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -51,7 +50,7 @@
 - 019・STATUS — グロボ依頼 019（4件）・進行中・2026-11-28 04:17 JST 起動。4件（百貨店レンタル／イベント進行セット／AI人材サイト／新規事業ネタ）を調査・設計中。・期限なし（無人自走）・次:自動倉庫の比較調査・企画ネタシート読み取り・既存成果物の集約（並行実行中）の結果を受けて REPORT を書く。
 - 019・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order・停止・最終更新 12/05 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・order-019-20261205-model-usage-019・停止・最終更新 12/06 15:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・order-019-20261205-model-usage-019・停止・最終更新 12/06 16:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・pr3166-ci-1203・停止・最終更新 12/03 11:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・pr3170-3196-put-1203・完了・最終更新 12/03 17:25、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
@@ -62,6 +61,7 @@
 - 019・prevent-deadline-0500・停止・最終更新 12/03 05:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・prevent-deadline-0512・金さん待ち・ふわへの点検項目送信が pre-send-reply-check で停止（未読画像＋誤検知）。PR #3137 マージ・台帳登録は完了、配布は一部PC未反映・期限なし（血管外科学会の回答期限 2026-12-11 17:00 は台帳登録済み）・次:kim-inbox ki-20261203012650-6d67 の返答が「送ってよい」なら、未読画像を確認してチェックを通し beeper-send で送信。未反映PCは次回受領記録で再確認
 - 019・領収書スキャンの「未分類（自動調査対象）」恒久修正（019席・無人セッション）・完了・PR #3207 は 4283198f で origin/main へマージ済み。worktree 削除済み。kim-inbox は不具合報告(info)の登録完了、承認依頼(ask)は台帳ロックのため再試行中で auto-progress に完了チェック登録済み（期限 2026-12-04 11:29Z）。・期限なし・次:なし（kim が委任範囲の方針を決めたら反映）
+- 019・relogin-019-watch・停止・最終更新 12/06 17:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・routine-handover-1203・金さん待ち・最終更新 12/03 11:43、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 019・rule-seiri-0130-019・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・rule-seiri-0500-019・停止・最終更新 12/03 05:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -78,8 +78,6 @@
 - 019・t1552u-laiva-261125TUM・金さん待ち・請求書内容の確認・金額照合・freee記帳準備・文面下書きは完了（DONE.txt記載）。残るのは金さんの承認（社外送信2件の可否・freee未払い登録の実施方法）のみで、urgent-blocker（ub-20261203013953-9bd0）に登録済み。・期限なし・次:金さんがREPORT.md末尾の3点（DRAFT-INANUMA送信可否／DRAFT-KINOSHITA送信可否・宛先／freee登録を誰がどこで行うか）を決める。決まり次第、担当AIが送信・転送を実行する。
 - 019・t1556u-sawayama-1203・金さん待ち・調査と返事案の作成は完了。返事はまだ送っていない・期限2026-12-04 15:30（撤去開始）より前。早退の判断があるため、12/3中が望ましい・次:金さんが NEED-KIM-DECISION.txt の Q1〜Q3（返事を送ってよいか、明日の早退をどこまで認めるか、誰の名前で送るか）に答える
 - 019・STATUS・金さん待ち・OTA5社とも「利用規約への同意」「CAPTCHA」「パスワード入力」「入金方法の決定」という、人にしかできない1操作の手前で止めたため（指示どおり1クリック手前で停止）。・期限2026-12-03 19:00（次の確認）／台帳の期限は 2026-12-10 18:00・次:金さんに NEEDS-KIM.md の5件を、このPCで開いたままの Chrome から上から順に操作してもらう。Airbnb の CAPTCHA 通過後のメールコード入力、Agoda の残り4ステップ（画像・詳細・プロフィール）は、承認後こちらで続行できる。
-- 019・t1597u-kokyuryoho-1203・完了・依頼の調査・下書き・台帳記録を完了し、金さんの確認待ち・期限なし・次:NEED-KIM-DECISION.txt の3問に回答。推奨は全て「現状維持・追加送信なし」
-- 019・t1598u-finella-aimitsu-1203・完了・最終更新 12/03 17:08、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 019・t1599u-lahaina-ota-submit-1203・完了・最終更新 12/03 17:36、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 019・t1599u-lahaina-oyado-register-1203・金さん待ち・パスワード保管用Googleドキュメントをkim@限定の権限で作る手段がこのPCに無く、加えて作業中に実パスワード入りの別ドキュメントが社内ドメイン全体に検索可能な状態で残存していることが判明したため（NEEDS-KIM.md参照、緊急）・期限項目①は緊急（実害継続中）。項目②は特になし。・次:NEEDS-KIM.mdの2項目（①seisaku-team@所有の該当ドキュメント削除／共有解除、②パスワード保管方法a/b/cの選択）への回答を受け、(a)なら保管状態を確定したうえで楽天Oyadoのパスワード入力・「登録」クリックへ進む。(b)(c)ならその経路に切り替えて再開する。
 - 019・t1599u-ota-register-1203・完了・最終更新 12/03 19:18、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
@@ -108,6 +106,7 @@
 - 019・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・t1889u-usage-sim-5q-019-1206・停止・最終更新 12/06 01:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・t1891u-window-close-rule-019-1206・完了・最終更新 12/06 01:59、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 019・t1914u-window-cleanup・停止・最終更新 12/06 17:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・tangomuto-reply-1125・停止・最終更新 11/25 19:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・tm-deadline-0054・停止・最終更新 12/03 10:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・toho-daily-exclude-1203-cont・停止・最終更新 12/03 14:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

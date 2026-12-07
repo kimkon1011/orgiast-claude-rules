@@ -1,11 +1,10 @@
-# session-status  PC=018  host=018  updated 2026-12-07 23:05 JST
+# session-status  PC=018  host=018  updated 2026-12-08 00:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 160
+- 案件数: 158
 
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
-- 018・STATUS・完了・真因は、12/01 01:06:41 に register-stalled-session-nightly.ps1 が夜間タスクを1アクションで -Force 再登録したことによるアクション4本の消失（タスク定義ファイルの更新時刻で確認）。修正 commit 4b2f04a9、テスト 2/2 合格、タスクを1→5本に復旧、手動実行で両ログへの追記を読み戻して・期限なし・次:12/05 03:00 の定時実行後に4ログ（ai-news-triage / pricing-brief / drive-hub-mirror / expense-leak-check）の更新を確認する。ブランチ fix/ai-news-pricing-stall-20261204 の main 反映は今回の指示で禁止のため未実施。
 - 018・STATUS・完了・目的（ロック競合で ask 登録が止まる障害の真因特定・滞留解消・登録の実測）を達成。・期限なし（元の割り込み期限 2026-12-05 12:00 は達成済み）・次:lost-prompt-scan.mjs が集約ロックを長時間握らないよう Codex で修正し PR を出す（副題: 夜間 kim-inbox-autoclose が archiveClosed を呼ばない件も同時に）。
 - 018・STATUS・進行中・主目的（kim-inbox 滞留の解消と再発停止）は達成。残りは報告と締め。・期限なし・次:kim-inbox への要約登録、next-session.md の残TODO更新、学びの記録、/session-close。
 - 018・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +31,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/07 23:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/08 00:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -41,7 +40,6 @@
 - 018・STATUS・金さん待ち・Drive共有フォルダ gb-reports (ID 1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi) が「ドメイン=閲覧者のみ・編集者はkim@orgiast.jpだけ」のため、018の自動化アカウント(seisaku-team@orgiast.jp、DWDリレー経由)が書き込めない(403 insufficientParentPerm・期限2026-12-05 08:50(見回り前の保険)・次:kimがDriveフォルダの共有設定を「編集者」に変更したら、`Start-ScheduledTask -TaskName "OrgiastGbReportsDriveSync018"` を1回実行(または15分後の定期実行を待つ)→ ログ(`~/.claude/tools/gbreports-drive-sync.log`)とDrive読み戻しで成功確認す
 - 018・gb-reports-drive-sync-1204b・停止・スクリプト(`gbreports-drive-sync.mjs`)・タスク(`OrgiastGbReportsDriveSync018`)は設定済みだが、Drive共有フォルダ`gb-reports`へのseisaku-team@orgiast.jp編集権限がまだ有効化されておらず、35分間(21:56:45-22:31:45 JST)の試行が全件403で失・期限なし・次:権限が付与されたら `Start-ScheduledTask -TaskName "OrgiastGbReportsDriveSync018"` を実行し、ログ(~/.claude/tools/gbreports-drive-sync.log)とDrive読み戻しで初回配置を確認する。このPC側の追加設定作業は不要
 - 018・gb-reports-overwrite-1204c・停止・最終更新 12/04 23:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・gb-reports-overwrite-1204d・完了・最終更新 12/04 23:23、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・STATUS.md・停止・gdoc-publish.mjs が Google API 認証不足で両方とも 403 失敗。018 PC に SA 鍵が無く、memoryserve proxy も GWS 認証が通らない。・期限なし・次:memoryserve の GWS DWD 認証を確認/修復。または 018 にサービスアカウント鍵を設置する（workspace-sa.env または sheets-sa.json）。
 - 018・STATUS・金さん待ち・ラハイナ自動応答(GAS/FAQ/escalate判定)の実装・ローカル評価(20件100%)・GAS新規独立プロジェクトへのpushまで完了。モードOFF固定・ゲストへは未送信。残りはラハイナのBeds24招待コード発行(人にしかできない操作)とSHADOW/ON切替の承認待ち。・期限2026-12-07T18:00:00+09:00（金さん確認: SHADOW接続・本番ONの可否）・次:金さんがREPORT.mdの「はい・いいえ」に回答 → (はいなら)ラハイナBeds24管理画面で招待コード発行 → exchangeLahainaInviteCode()に1回貼る → SHADOWで様子見
 - 018・STATUS・完了（部分）・018にトークン受け皿・定期タスクを構築し動作確認済みだが、Metaトークン発行は人の操作が必須なため未投稿。写真供給（承認済み6件）は015にしか実体がなく018から到達不可。・期限2026-12-06T12:00:00+09:00（台帳 行352 返答期限）・次:金さんが018デスクトップの Lahaina_Instagram_Token_Setup.cmd をダブルクリック→トークン発行→貼り付け。以後は自動（定期タスク2本が稼働開始）。

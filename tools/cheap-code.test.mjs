@@ -317,3 +317,32 @@ exit 0
   assert.equal(result.stdout.trim(), 'OK');
   assert.ok(result.stderr.split(/\r?\n/).includes(warning));
 });
+
+// Windows 以外でしか動かない (fake shell script)
+test('cheap-code は unrecognized_model 警告を stderr で検知して早期 kill する', { skip: process.platform === 'win32' }, t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-code-early-kill-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const cli = path.join(home, 'fake-claude');
+  const warning = '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash"}';
+  // fake claude: 警告を stderr に出した後、exit せずにハングする(sleep 60)。
+  // 実際の claude SDK は unrecognized_model を出した後も API 接続を試みてハングする(2026-12-05 実測)。
+  fs.writeFileSync(cli, `#!/bin/sh
+cat >/dev/null
+printf '%s\\n' '${warning}' >&2
+sleep 60
+exit 0
+`, { mode: 0o755 });
+  const started = Date.now();
+  const result = spawnSync(process.execPath, [tool, '--provider', 'deepseek', '--cwd', home, 'テスト'], {
+    encoding: 'utf8',
+    timeout: 30000, // これより前に早期 kill されるはず
+    env: { ...process.env, ORGIAST_HOME: home, OPENROUTER_API_KEY: 'test-key', CLAUDE_CLI: cli, CHEAP_CODE_MODEL_WARN_GRACE_MS: '500' },
+  });
+  const elapsed = Date.now() - started;
+  // ハングしていれば timeout 30s まで待つが、早期 kill が効けば ~1s で終わる。
+  // 安全側で 10s 未満を合格とする（grace 500ms + SIGTERM→SIGKILL 1000ms + 余裕）。
+  assert.ok(elapsed < 10000, `elapsed ${elapsed}ms should be under 10000ms (early kill expected)`);
+  // SIGTERM/SIGKILL で kill されたのでステータスは 0 ではない(SIGTERM=143 or SIGKILL=137)
+  assert.notEqual(result.status, 0);
+  assert.ok(result.stderr.includes('早期 kill'), result.stderr);
+});

@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { readEnvValue } from './env-kv.mjs';
 import { isEntry } from './is-entry.mjs';
 import { providerResetUntil, providerInCooldown } from './codex-cooldown.mjs';
+import { hasModelWarning } from './lib/lane-incompatible.mjs';
 import {
   isUnspawnable,
   listStrippedClaudeChildEnvKeys,
@@ -59,6 +60,16 @@ export function resolveProvider(name = 'deepseek') {
 // 900s の cap 内で再試行に入れず timeout になる(delegation-health fallback_chain_timeout)。
 // 短縮するとハング時に SDK 再試行へ早く回れる(識別実験: 5000ms 指定で 5s ごとに再送を確認)。
 export const DEFAULT_CHILD_API_TIMEOUT_MS = 240000;
+
+// unrecognized_model 警告を stderr で検知してから子を kill する猶予(ms)。
+// 警告直後に回答が来るモデル(実測あり)と、ハングするモデルを区別するための待ち時間。
+// 2026-12-05 実測: cheap-code:deepseek が unrecognized_model のまま 180s ハングして
+// delegation-health の lane_outage_unrepaired(no_output) になった。
+// CHEAP_CODE_MODEL_WARN_GRACE_MS 環境変数でテスト上書き可能。
+export function resolveModelWarningGraceMs(parentEnv = process.env) {
+  const value = Number(parentEnv.CHEAP_CODE_MODEL_WARN_GRACE_MS);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 5000;
+}
 
 export function resolveChildApiTimeoutMs(parentEnv = process.env) {
   const value = Number(parentEnv.CHEAP_CODE_API_TIMEOUT_MS);
@@ -326,10 +337,35 @@ async function main(args) {
     });
     child.stdin.on('error', () => {});   // 子が先に死んだときの EPIPE で親を落とさない
     child.stdin.end(prompt);
-    child.stdout.on('data', (chunk) => { outputChars += chunk.length; stdoutText += String(chunk); process.stdout.write(chunk); });
-    child.stderr.on('data', (chunk) => { stderrText += String(chunk); process.stderr.write(chunk); });
+    let unrecognizedModelTimer = null;
+    child.stdout.on('data', (chunk) => {
+      outputChars += chunk.length;
+      stdoutText += String(chunk);
+      process.stdout.write(chunk);
+      // 出力が出た＝モデルが認識されて処理中。unrecognized_model 猶予タイマーを解除する。
+      if (unrecognizedModelTimer) { clearTimeout(unrecognizedModelTimer); unrecognizedModelTimer = null; }
+    });
+    child.stderr.on('data', (chunk) => {
+      stderrText += String(chunk);
+      process.stderr.write(chunk);
+      // モデル非対応の警告を検知したら、猶予後に子を kill する。
+      // claude-code SDK はモデル名を認識しない場合、unrecognized_model 警告を stderr に
+      // 出してからも API 接続を試み、ハングする(180s のタイムアウトまで戻らない)。
+      // このハングが delegation-health に no_output 連続全滅として検出される
+      // (2026-12-05 実測: cheap-code:deepseek が unrecognized_model で 180s ハング)。
+      if (!unrecognizedModelTimer && hasModelWarning(String(chunk))) {
+        unrecognizedModelTimer = setTimeout(() => {
+          console.error(`[cheap-code] ${config.provider} のモデル "${model}" は SDK が認識しません。早期 kill します。`);
+          child.kill('SIGTERM');
+          setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 1000);
+        }, resolveModelWarningGraceMs(process.env));
+      }
+    });
     child.on('error', (error) => { console.error(`claude CLI を起動できません: ${error.message}`); resolve(1); });
-    child.on('close', (code) => resolve(code ?? 1));
+    child.on('close', (code) => {
+      if (unrecognizedModelTimer) { clearTimeout(unrecognizedModelTimer); unrecognizedModelTimer = null; }
+      resolve(code ?? 1);
+    });
   });
   const secs = (Date.now() - started) / 1000;
 

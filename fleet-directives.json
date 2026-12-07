@@ -40,16 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "prompt-20261206-102121-2273",
-      "kind": "prompt",
-      "targets": "作業用011",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜待機中\n- 元PC: 018\n- セッションID: e476c28f-fefb-4838-ae67-e90bc027e9f4\n- cwd: C:\\Users\\kimko\\orgiast-claude-rules\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: C:\\Users\\kimko\\gb-work\\rules-inventory-1206\\send\\brief-v2.md を UTF-8 で読み込み、記載された指示をすべて実行する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 10, 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "kimko",
-      "createdAt": "2026-12-06T10:21:21.185Z",
-      "expiresAt": "2026-12-07T10:21:21.185Z"
-    },
-    {
       "id": "prompt-20261206-122113-4359",
       "kind": "prompt",
       "targets": "作業用011",
@@ -215,6 +205,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-07T08:25:13.957Z",
       "expiresAt": "2026-12-08T08:25:13.957Z"
+    },
+    {
+      "id": "prompt-20261207-102427-1723",
+      "kind": "prompt",
+      "targets": "作業用011",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: [headless:claude-ai-run] 回答は1つの最終メッセージに全文を出す。「前の回答のとおり」等の参照は禁止。 claude.ai コネクタの RemoteTrigger ツールを、次の JSON を引数としてそのまま1回だけ呼び出してください。値の改変・追加・推測は禁止。  {\"action\":\"run\",\"trigger_id\":\"trig_01LmmkjNazcVuLTAYs…\n- 元PC: 000KimPC\n- セッションID: a048ee24-7efb-4dc7-9019-0e93bc8b05af\n- cwd: C:\\Users\\uers\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: claude.ai コネクタの RemoteTrigger ツールを引数 {\"action\":\"run\",\"trigger_id\":\"trig_01LmmkjNazcVuLTAYsRmJLH5\",\"body\":{\"text\":\"【まとめ】前回から 2件（同じ先頭行は件数でまとめ）\\n・**【週次経営指示 2026-12-07】**（×1、最新 12/7 10:16）\\n・⚠️ **リスク**（×1、最新 12/7 10:16）\"}} で1回呼び出します。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n[headless:claude-ai-run] 回答は1つの最終メッセージに全文を出す。「前の回答のとおり」等の参照は禁止。 claude.ai コネクタの RemoteTrigger ツールを、次の JSON を引数としてそのまま1回だけ呼び出してください。値の改変・追加・推測は禁止。 {\"action\":\"run\",\"trigger_id\":\"trig_01LmmkjNazcVuLTAYsRmJLH5\",\"body\":{\"text\":\"【まとめ】前回から 2件（同じ先頭行は件数でまとめ）\\n・**【週次経営指示 2026-12-07】**（×1、最新 12/7 10:16）\\n・⚠️ **リスク**（×1、最新 12/7 10:16）\"}} 呼び出し後、ツールの戻り値だけを最終メッセージとして出力してください。前後の説明・挨拶・Markdown コードフェンスは付けないでください。 ツールが使えない場合は {\"error\":\"remote_trigger_unavailable\",\"detail\":\"<理由>\"} の1行だけを出力してください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 10, 12am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-07T10:24:27.037Z",
+      "expiresAt": "2026-12-08T10:24:27.037Z"
     }
   ]
 }

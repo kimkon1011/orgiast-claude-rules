@@ -1,7 +1,7 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-07 14:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-07 15:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "genbateam.toho@gmail.com", 
-- 案件数: 76
+- 案件数: 75
 
 - 999・apps-script-fix-999-bound-1203・停止・shirakawa@orgiast.jp のプロファイルはこのPCに無いことを確認済み（SHIRAKAWA.md）。197件のスクリプトID確定・V8化は、このセッションにブラウザ操作ツール（Chrome拡張・画面操作）が無く、かつ kim@/seisaku-team@ の「空き」プロファイルは実際にはGoogleへのログイン済みセッションではない（実測）た・期限なし（指示書に期限の記載なし）・次:金さんの判断待ち。REPORT.md の「金さんに判断してほしいこと」を参照（a: このPCで誰かが一度ログインする／b: 別の対話セッションでChrome拡張・画面操作を有効にして再実行、のいずれか）。ログインさえ済めば、197件の処理はPlaywright自動化スクリプト（Codex作成・本セッションで設計済み）で無人実行できる見込み。
 - 999・better-place-register-1203-999-check・停止・最終更新 12/03 09:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -10,7 +10,7 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/07 14:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/07 15:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb-reports-drive-sync-1204・完了・sync-reports-to-drive.mjs への usage.md 同期対応（buildUsageMarkdown 追加・main 先頭での usage.md 生成・targets へ usage-999.md 追加）が完了し、node --check の構文検証と全文確認で合格した・期限なし・次:なし（次回の同期実行で usage.md が生成され usage-999.md として Drive へ反映される。本番実行は未実施なので初回実行時に uploaded ログで実物確認すること）
 - 999・gb-reports-drive-sync-1204b・完了・GbReportsDriveSync999の登録・初回配置・Drive読み戻し確認まで完了した・期限なし・次:なし（15分おきの定期実行に任せる。次回は22:45頃）
@@ -31,7 +31,6 @@
 - 999・onai-receipt-fax-1203・停止・最終更新 12/03 17:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・onai-receipt-fax-1203-codex・停止・最終更新 12/03 17:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・onai-receipt-fax-1203-login・停止・最終更新 12/03 18:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・onai-receipt-fax-1203-send・完了・受領確認FAX（労働審判135号・小内克浩弁護士あて）を2026-12-04 13:55:58にPC-FAXあて先表の登録宛先から1回だけ本番送信し、複合機の送信履歴データベース（FAXHistory.rfh）で同13:56:03にstatus=success / statusdetail=fax_send_completeを確認した。二重送信なし。foll・期限なし（第1回期日は2026-12-09 10:00だが、本件FAX送信自体の期限は過ぎていない）・次:なし。金さんは SEND-RESULT.txt / REPORT.md / DONE.txt で確認可能。followup-ledgerのシート反映が遅れている場合は後続セッションでsyncを再実行する。
 - 999・onegai-1128-999・完了（金さんの判断待ちの項目あり）・3件の調査と成果物作成が完了した。件1（川村様見積）は未送信を確認し実仕入値が出ていることを報告済み。件2（Amazon新規出品）は未出品材質12種を特定しGALVA-COLORを最優先候補として提案済み。件3（電飾工業）は手がかりPDFが鋼材注文書だったことを確認し、別途実在するパネル入稿データを特定済み。いずれも社外送信・出品・本番編集・支払いは一切行っ・期限なし。ただし件1は11/27 08:42受付から約20時間超過しており、早急な判断を推奨。・次:金さんの返答に応じて各件を進める。件1は秋山シャーリングへの単位確認から。件2はSeller Central出品レポート取得の優先判断。件3は「電飾工業」が会社名かLEDパネルかの前提確認とオージャスト側Gmailの照会。
 - 999・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・order-999-1796463585993・停止・最終更新 12/05 18:39、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

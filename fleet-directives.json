@@ -40,16 +40,6 @@
       "expiresAt": "2026-12-07T23:59:59.000Z"
     },
     {
-      "id": "prompt-20261206-012149-0221",
-      "kind": "prompt",
-      "targets": "作業用011",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜kim@orgiast.jp カレンダーの指定イベント1件を既存DWD経路でPA\n- 元PC: 018\n- セッションID: 1b780123-7d7e-40ae-b3ba-e83fd6e80305\n- cwd: C:\\Users\\kimko\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: calendar-events-list.mjs を用いて対象期間のイベント一覧を取得・確認する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\n取得できず\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "kimko",
-      "createdAt": "2026-12-06T01:21:49.824Z",
-      "expiresAt": "2026-12-07T01:21:49.824Z"
-    },
-    {
       "id": "prompt-20261206-042622-4126",
       "kind": "prompt",
       "targets": "作業用011",
@@ -170,6 +160,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-07T00:59:53.140Z",
       "expiresAt": "2026-12-08T00:59:53.140Z"
+    },
+    {
+      "id": "prompt-20261207-012243-2321",
+      "kind": "prompt",
+      "targets": "kim-PC",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 018｜reply with just: ok\n- 元PC: 018\n- セッションID: 9d9917bc-955b-46bf-a893-556b67abac0b\n- cwd: C:\\Users\\kimko\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: 「ok」と返信する。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\nreply with just: ok\n\n## 最後の assistant 発言（末尾2000字）\nok\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "kimko",
+      "createdAt": "2026-12-07T01:22:43.257Z",
+      "expiresAt": "2026-12-08T01:22:43.257Z"
     }
   ]
 }

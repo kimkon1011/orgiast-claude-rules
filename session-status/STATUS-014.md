@@ -1,7 +1,7 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-07 10:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-07 11:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
-- 案件数: 110
+- 案件数: 108
 
 - 014・20261126-Reブース未送信フォロー・金さん待ち・4社の下書きと台帳登録は完了。13社は作業用011の返答待ち。送り手の判断は金さん・期限2026-11-28 19:00（011の照会の期限）・次:011の返答（mail-1795689677513-b3673433）を台帳に取り込む。金さんが送り手を決める
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
@@ -68,8 +68,6 @@
 - 014・T10-vehicle-app・金さん待ち・雛形完成（014ローカル 8c79e55）。非公開GitHub作成と U-1/U-10 は kim-inbox ki-20261126183436-1746 の返事待ち・期限なし・次:返事が来たら gh repo create orgiast/vehicle-management-app --private→push→読み戻し、OAuth と Sheets 実接続を Codex（lane: codex）
 - 014・t1618u-bounces-1203・停止・最終更新 12/03 18:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・t1689u-finesteel-layout-1204・完了・最終更新 12/04 10:29、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
-- 014・t1690u-perenk-finesteel-1204・完了・最終更新 12/04 10:56、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1760u-subline-chrome-014-1205・完了・最終更新 12/05 11:42、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1777u-codex-ban-check-1205・完了・最終更新 12/05 12:08、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1777u-codex-leftover-3341-1205・停止・最終更新 12/05 14:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

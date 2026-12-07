@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-07 19:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-07 21:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 108
@@ -18,7 +18,7 @@
 - 014・dispatch-1122-21・停止・最終更新 11/22 21:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gaprofit-audit-0305・停止・最終更新 12/03 16:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gas-remind-auth-014-1205・停止・最終更新 12/05 15:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・gas-remind-fix-014-1205・停止・最終更新 12/05 15:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・gas-remind-fix-014-1205・進行中・最終更新 12/07 20:59、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gb-assign-script-auth-014-1205・停止・最終更新 12/05 13:29、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gb-assign-script-auth-014-disable-1205・完了・最終更新 12/05 14:14、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:なし
 - 014・gb-reports-delete-1204d・完了・最終更新 12/05 01:25、STATUS.mdなし、DONEあり・期限なし・次:なし
@@ -76,7 +76,7 @@
 - 014・t1787s12595-hikakubiz-996415-submit-014-1205・停止・最終更新 12/05 14:19、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1788u-patrol-1346-1205・停止・最終更新 12/05 13:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1793u-aimitsu-fuseiyaku-1205・停止・最終更新 12/05 14:37、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
-- 014・t1793u-aimitsu-ledger-followup-1205・停止・最終更新 12/05 14:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・t1793u-aimitsu-ledger-followup-1205・完了・最終更新 12/07 20:41、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1796u-payment-rule-pr-014-1205・停止・最終更新 12/05 14:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1802u-hikakubiz-plan-014-1205・完了・最終更新 12/05 14:36、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1805u-koubaibu-git-014-1205・停止・最終更新 12/05 15:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -85,7 +85,7 @@
 - 014・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1809u-hikakubiz-login-014-1205・停止・最終更新 12/05 15:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1820u-stalledC-014-1205・停止・最終更新 12/05 15:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・t1821u-hookcheck-014-1205・完了・最終更新 12/05 16:41、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
+- 014・t1821u-hookcheck-014-1205・完了・最終更新 12/07 20:39、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 014・t1824u-gas-reauth-014-1205・停止・最終更新 12/05 16:51、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1827u-kazuaki-yayoi-014-1205・停止・最終更新 12/05 16:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・t1828u-lb-pm-sheet-014-1205・完了・最終更新 12/05 16:49、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし

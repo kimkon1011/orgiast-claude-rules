@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-08 03:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-08 04:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 103

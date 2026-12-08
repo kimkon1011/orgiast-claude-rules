@@ -1235,6 +1235,11 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/event-claude-md-review.mjs",
+      "scope": "kim-only",
+      "reason": "SessionStop Hook — セッション終了時にCLAUDE.md更新案を提案。ローカル開発補助。fleet配布対象外（各PCの.claude/settings.jsonに手動追加が必要）"
+    },
+    {
       "path": "tools/gate-remedies.md",
       "scope": "kim-only",
       "step": null,

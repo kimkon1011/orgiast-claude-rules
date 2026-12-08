@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { registerCard } from './lib/approval-cards.mjs';
 // 返信キュー: kim 宛の未返信を耐久キューで管理し、状態遷移を守る。
 import fs from 'node:fs';
 import os from 'node:os';
@@ -222,6 +223,7 @@ export function present(home, id, { now = new Date() } = {}) {
     validateTransition(item.state, 'presented');
     item.state = 'presented';
     item.history.push({ at: now.toISOString(), state: 'presented' });
+    registerCard({ draftId: id, to: item.thread, subject: item.subject, channel: item.channel, shownTo: 'user', at: now.toISOString() }, { home });
   });
 }
 
@@ -329,6 +331,40 @@ export function issueReceipt(home, id, { fetchLatest, now = new Date(), allowDra
     writeQueue(home, data);
     return { ok: true, receipt };
   });
+}
+
+const DISCORD_SNOWFLAKE_RE = /^\d{17,20}$/;
+
+function normalizeReceiptMessage(message) {
+  return {
+    id: String(message?.id || ''),
+    authorId: message?.author?.id || message?.senderID || '',
+    authorName: message?.author?.username || message?.senderName || '',
+    ts: message?.timestamp || message?.id || '',
+    content: message?.content || message?.text || '',
+    bot: message?.author?.bot === true || message?.bot === true,
+  };
+}
+
+export async function fetchReceiptMessages(item, { fetchDiscordMessages, listBeeperMessages } = {}) {
+  if (DISCORD_SNOWFLAKE_RE.test(String(item.thread))) {
+    const messages = await fetchDiscordMessages(item);
+    return Array.isArray(messages) ? messages.map(normalizeReceiptMessage) : [];
+  }
+
+  try {
+    const result = await listBeeperMessages(String(item.thread), { limit: 50, direction: 'before' });
+    const messages = Array.isArray(result) ? result : result?.items;
+    if (!Array.isArray(messages)) throw new Error('メッセージ一覧が配列ではありません');
+    return messages.map(normalizeReceiptMessage);
+  } catch (error) {
+    throw new Error(
+      `reply-queue: receipt の最新メッセージを取得できませんでした ` +
+      `(channel=${item.channel}, thread=${item.thread} [Beeper localChatID], ` +
+      `message=${item.message} [Beeper message ID]): ${error.message}`,
+      { cause: error },
+    );
+  }
 }
 
 export function markSent(home, id, { receiptId, messageId, now = new Date() }) {
@@ -483,22 +519,26 @@ async function replyQueueCli(args = process.argv.slice(2), { home = process.env.
       if (!result.ok && result.reason === 'context_changed') { stderr(JSON.stringify(result)); process.exit(3); }
       stdout(JSON.stringify(result));
     } else if (item.channel === 'discord') {
-      const { readToken } = await import('./discord-task-digest.mjs');
-      // 一時 home（ORGIAST_HOME）で検証するときもトークンは実 home から読めるようにする。
-      let auth = readToken(home);
-      if (!auth.token && home !== os.homedir()) auth = readToken(os.homedir());
-      if (!auth.token) throw new Error('Discord Bot トークンが設定されていません');
-      const after = item.draft?.basedOnMessageId || item.message;
-      const response = await fetch(`https://discord.com/api/v10/channels/${encodeURIComponent(item.thread)}/messages?after=${encodeURIComponent(after)}&limit=50`, {
-        headers: { Authorization: `Bot ${auth.token}`, 'User-Agent': 'DiscordBot (orgiast-reply-queue, 1.0)' },
-        signal: AbortSignal.timeout(20_000),
+      const latest = await fetchReceiptMessages(item, {
+        fetchDiscordMessages: async currentItem => {
+          const { readToken } = await import('./discord-task-digest.mjs');
+          // 一時 home（ORGIAST_HOME）で検証するときもトークンは実 home から読めるようにする。
+          let auth = readToken(home);
+          if (!auth.token && home !== os.homedir()) auth = readToken(os.homedir());
+          if (!auth.token) throw new Error('Discord Bot トークンが設定されていません');
+          const after = currentItem.draft?.basedOnMessageId || currentItem.message;
+          const response = await fetch(`https://discord.com/api/v10/channels/${encodeURIComponent(currentItem.thread)}/messages?after=${encodeURIComponent(after)}&limit=50`, {
+            headers: { Authorization: `Bot ${auth.token}`, 'User-Agent': 'DiscordBot (orgiast-reply-queue, 1.0)' },
+            signal: AbortSignal.timeout(20_000),
+          });
+          if (!response.ok) throw new Error(`Discord API ${response.status}`);
+          return await response.json();
+        },
+        listBeeperMessages: async (...params) => {
+          const { listMessages } = await import('./beeper-api.mjs');
+          return await listMessages(...params);
+        },
       });
-      if (!response.ok) throw new Error(`Discord API ${response.status}`);
-      const messages = await response.json();
-      const latest = Array.isArray(messages) ? messages.map(m => ({
-        id: m.id, authorId: m.author?.id || '', authorName: m.author?.username || '',
-        ts: m.id, content: m.content || '', bot: m.author?.bot || false,
-      })) : [];
       const result = issueReceipt(home, id, { fetchLatest: () => latest, allowDrafted });
       if (!result.ok && result.reason === 'already_sent') { stderr(JSON.stringify(result)); process.exit(4); }
       if (!result.ok && result.reason === 'context_changed') { stderr(JSON.stringify(result)); process.exit(3); }

@@ -1,0 +1,41 @@
+{
+  "id": "ki-20261118160921-bb8b",
+  "createdAt": "2026-11-18T16:09:21.618Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "【PR#2340 マージ承認のお願い】イベント百貨店の問合せ判定で、お客様側の自動返信（不在通知など）を「お客様の返信」と数えないようにする修正です。\n起きたこと: 作業用014の毎時無人セッションが修正を作り、テスト28件すべて合格しました（変更は判定ツールとそのテストの2ファイルだけ）。\n判断してほしいこと: 全PCへ配布されるルールリポジトリへのマージ可否。 https://github.com/kimkon1011/orgiast-claude-rules/pull/2340\n返事の例: 「2340 マージしてよい」／「2340 見送り」\n",
+  "status": "answered",
+  "shownSessions": [
+    "1324c1dc-67f2-4494-aa77-3a385384ca0f",
+    "fd960e54-d4e4-45df-a244-a167e3083d13",
+    "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee",
+    "e70231a2-f0ad-413c-be18-6380f287a3ae"
+  ],
+  "shownCount": 6,
+  "lastShownAt": "2026-11-20T11:25:30.630Z",
+  "answeredAt": "2026-11-20T11:27:17.556Z",
+  "answer": "PR#2340 は 2026-11-19 01:09Z にマージ済み（gh pr view で確認）",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "b8d63fb962a34025049b7b642c87ebcc73c1d9f871f43e7c077d00f2e8ab3a8c",
+    "count": 3,
+    "lastAt": "2026-11-19T07:30:29.540Z",
+    "sessions": {
+      "1324c1dc-67f2-4494-aa77-3a385384ca0f": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T05:12:45.935Z"
+      },
+      "fd960e54-d4e4-45df-a244-a167e3083d13": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T06:22:30.302Z"
+      },
+      "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T07:30:29.540Z"
+      }
+    }
+  }
+}

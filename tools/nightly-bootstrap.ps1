@@ -220,6 +220,13 @@ try {
                 $shortRemote = $remoteSha.Substring(0, [Math]::Min(7, $remoteSha.Length))
                 if ($script:blockedNightlyTrees.ContainsKey($repo)) {
                     Write-NightlyLog 'リポ同期' 'skip:dirty worktree preserved'
+                    # 早期通知: 同期停止を kim-inbox へ（ベストエフォート・数秒で終わる）
+                    try {
+                        $alertScript = Join-Path $repo 'tools\repo-sync-stuck-alert.mjs'
+                        if (Test-Path -LiteralPath $alertScript -PathType Leaf) {
+                            & $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) $alertScript 2>$null | Out-Null
+                        }
+                    } catch { }
                 } elseif ($headSha -ne $remoteSha) {
                     Write-NightlyLog 'リポ同期' ("ng:HEAD " + $shortHead + " != origin/main " + $shortRemote + " 既存版で続行")
                 } else {
@@ -332,6 +339,13 @@ try {
     $forwardArgs = @($TargetArguments)
     if ($forwardArgs.Count -gt 0 -and [string]$forwardArgs[0] -eq '--') {
         if ($forwardArgs.Count -eq 1) { $forwardArgs = @() } else { $forwardArgs = @($forwardArgs[1..($forwardArgs.Count - 1)]) }
+    }
+    if ([string]::IsNullOrWhiteSpace($env:ORGIAST_JOB)) {
+        $jobName = [IO.Path]::GetFileNameWithoutExtension($targetPath)
+        if ($forwardArgs.Count -gt 0 -and [string]$forwardArgs[0] -match '^:?([A-Za-z0-9][A-Za-z0-9_-]*)$') {
+            $jobName += ':' + $Matches[1]
+        }
+        $env:ORGIAST_JOB = $jobName
     }
 
     try {

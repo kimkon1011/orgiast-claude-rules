@@ -1,0 +1,25 @@
+{
+  "id": "ki-20261122123608-ec2e",
+  "createdAt": "2026-11-22T12:36:08.371Z",
+  "dedupeKey": "rescue-review-delete",
+  "count": 48,
+  "lastSeenAt": "2026-11-24T02:15:11.423Z",
+  "kind": "ask",
+  "source": "nightly-bootstrap",
+  "from": "014DELL",
+  "text": "rescue ブランチのレビュー・削除承認待ち（最新: rescue/auto-session-20261124-111503 ／ 計 48 件）\n対象ブランチ:\n- rescue/auto-session-20261124-111503\n- rescue/auto-session-20261122-213602\n- rescue/auto-session-20261122-213802\n- rescue/auto-session-20261123-180602\n- rescue/auto-session-20261123-181202",
+  "status": "open",
+  "shownSessions": [
+    "69972fc6-7cb4-4d57-bcba-1c093f336eee",
+    "5ac2c9fe-3c75-4046-a7ce-edfd3ad2f611",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-12-01T08:47:04.926Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "lastAt": "2026-11-24T02:15:11.423Z"
+}

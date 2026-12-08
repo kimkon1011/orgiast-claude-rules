@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261118053957-5005",
+  "createdAt": "2026-11-18T05:39:57.240Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-18T05:39:57.240Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "サイトを英語にする作業：rebooth.co.jp の英語版は、公開中の /en/ の場所に「検索結果に出さない設定」で置いてある（200・lang=en 実測）。www.orgiast.jp は225ページ分できているがまだ置いていないので、次回に回す。次回への引き継ぎメモあり（next-session.md の編集が権限で拒否されたため）。作業用の記録は保存済み。",
+  "status": "open",
+  "shownSessions": [
+    "98d079c8-e0f3-4b70-b435-b06156e622e7"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-18T05:56:12.341Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

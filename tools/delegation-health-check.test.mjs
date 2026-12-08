@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseHandoff } from './auto-session.mjs';
-import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
+import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, FALLBACK_TIMEOUT_FLOOR_SECS, isActionableTimeoutAttempt, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
 import { TIMEOUT_KILL_FIX_MERGED_AT } from './timeout-waste-judge.mjs';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
@@ -516,6 +516,53 @@ test('authRestoredAfter は有効な t が無ければ false、statImpl 注入�
   }), false);
 });
 
+test('authRestoredAfter は Windows auth.json が古くても WSL に新しい auth があれば true を返す', () => {
+  const oldMtime = Date.parse('2026-09-10T00:00:00Z');
+  const failureTime = '2026-11-21T12:00:00Z';
+  const recentSec = Math.floor(Date.parse('2026-11-22T01:45:00Z') / 1000);
+  let spawnCalls = [];
+  const spawnImpl = (cmd, args) => {
+    spawnCalls.push({ cmd, args });
+    if (args[0] === '-l') return { status: 0, stdout: 'Ubuntu\r\n' };
+    return { status: 0, stdout: `${recentSec}\n${JSON.stringify({ tokens: { id_token: 'valid-wsl-token' } })}` };
+  };
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"old-token"}}',
+    spawnImpl,
+    checkWsl: true,
+  }), true);
+  assert.equal(spawnCalls.length, 2);
+  assert.equal(spawnCalls[0].args[0], '-l');
+  assert.equal(spawnCalls[1].args[0], '-d');
+  // WSL mtime older than failure → false
+  spawnCalls = [];
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"old-token"}}',
+    spawnImpl: (cmd, args) => {
+      spawnCalls.push({ cmd, args });
+      if (args[0] === '-l') return { status: 0, stdout: 'Ubuntu\r\n' };
+      return { status: 0, stdout: `${Math.floor(Date.parse('2026-09-09T00:00:00Z') / 1000)}\n${JSON.stringify({ tokens: { id_token: 'old-wsl-token' } })}` };
+    },
+    checkWsl: true,
+  }), false);
+  // No WSL distro → false
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"old-token"}}',
+    spawnImpl: () => ({ status: 0, stdout: '' }),
+    checkWsl: true,
+  }), false);
+  // WSL cat fails → false
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"old-token"}}',
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 1 },
+    checkWsl: true,
+  }), false);
+});
+
 test('認証失敗と本物の出力ゼロが混在しても codex_empty_output は本物だけを数える', () => {
   const dir = home();
   write(dir, 'executor-usage.jsonl',
@@ -576,6 +623,32 @@ test('数値 exit の本物の出力ゼロ行は従来どおり codex_empty_outp
   const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
   assert.deepEqual(findings.map((item) => item.id), ['codex_empty_output']);
   assert.equal(findings.some((item) => item.id === 'codex_spawn_failed'), false);
+});
+
+test('作業後に final 応答だけ欠けた実台帳行は codex_empty_output に数えず low で分離する', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', row({
+    t: '2026-11-25T07:31:14.245Z', provider: 'codex', status: 'error', exitCode: 1,
+    out: 0, secs: 318.621, timedOut: false, launched: true, reason: 'work_completed_no_final',
+    stderrTail: 'delegation-health-check 147/147 pass; codex-cooldown 20/20 pass',
+  }));
+  const findings = collectFindings({ home: dir, now: new Date('2026-11-25T08:00:00Z') });
+  assert.equal(findings.some((item) => item.id === 'codex_empty_output'), false);
+  const incomplete = findings.find((item) => item.id === 'codex_incomplete_final_response');
+  assert.equal(incomplete?.severity, 'low');
+  assert.deepEqual(incomplete?.evidence, ['1件', 'incomplete_final_response(1件)']);
+});
+
+test('reason 未記録の旧実台帳行も長時間の進捗 stderr から final 欠落へ分類する', () => {
+  assert.equal(emptyOutputReason({
+    provider: 'codex', status: 'error', exitCode: 1, out: 0, secs: 318.621,
+    timedOut: false, launched: true,
+    stderrTail: '/codex-cooldown.mjs 38 0 tools/delegation-health-check.test.mjs 48 2',
+  }), 'incomplete_final_response');
+  assert.equal(emptyOutputReason({
+    provider: 'codex', status: 'error', exitCode: 1, out: 0, secs: 39,
+    timedOut: false, launched: true, stderrTail: 'something else went wrong',
+  }), 'no_output');
 });
 
 // 実測 2026-11-08 起票: 1件/no_output(1件) の実体は、sol が 240s で timeout(124) した後の
@@ -890,6 +963,77 @@ test('chain のタイムアウトが1件だけなら fallback_chain_timeout を�
   );
   const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
   assert.equal(findings.some((item) => item.id === 'fallback_chain_timeout'), false);
+});
+
+test('isActionableTimeoutAttempt: budgetSecs 未設定 → true', () => {
+  assert.equal(isActionableTimeoutAttempt(undefined), true);
+  assert.equal(isActionableTimeoutAttempt(null), true);
+  assert.equal(isActionableTimeoutAttempt({}), true);
+  assert.equal(isActionableTimeoutAttempt({ outcome: 'timeout', secs: 600 }), true);
+});
+
+test('isActionableTimeoutAttempt: budgetSecs 200 → false（下限到達）', () => {
+  assert.equal(isActionableTimeoutAttempt({ outcome: 'timeout', secs: 180, budgetSecs: 200 }), false);
+});
+
+test('isActionableTimeoutAttempt: budgetSecs 201 → true（まだ短縮余地あり）', () => {
+  assert.equal(isActionableTimeoutAttempt({ outcome: 'timeout', secs: 201, budgetSecs: 201 }), true);
+});
+
+test('isActionableTimeoutAttempt: budgetSecs の型が不正（文字列）→ true', () => {
+  assert.equal(isActionableTimeoutAttempt({ outcome: 'timeout', secs: 400, budgetSecs: '400' }), true);
+});
+
+test('budgetSecs が 180 と 200 の timeout 試行だけでは fallback_chain_timeout を出さない', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T11:00:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 180,
+      chain: [{ backend: 'gemini-cli', secs: 180, outcome: 'timeout', budgetSecs: 180 }] },
+    { t: '2026-09-09T11:10:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 200,
+      chain: [{ backend: 'gemini-cli', secs: 200, outcome: 'timeout', budgetSecs: 200 }] },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.equal(findings.some((item) => item.id === 'fallback_chain_timeout'), false);
+});
+
+test('budgetSecs が 400 の timeout 試行を持つ2行で fallback_chain_timeout が出る', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T11:00:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 400,
+      chain: [{ backend: 'gemini-cli', secs: 400, outcome: 'timeout', budgetSecs: 400 }] },
+    { t: '2026-09-09T11:10:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 500,
+      chain: [{ backend: 'gemini-cli', secs: 500, outcome: 'timeout', budgetSecs: 400 }] },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  const target = findings.find((item) => item.id === 'fallback_chain_timeout');
+  assert.ok(target, 'fallback_chain_timeout が出ること');
+  assert.equal(target.evidence[0], '2件');
+  assert.equal(target.evidence[2], '捨てた秒数 合計900秒');
+});
+
+test('budgetSecs 200 と 600 の timeout が混在し、600 の試行だけで2行に達すれば finding が出て200は除外される', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T11:00:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 200,
+      chain: [
+        { backend: 'gemini-cli', secs: 200, outcome: 'timeout', budgetSecs: 200 },
+        { backend: 'cheap-code:deepseek', secs: 600, outcome: 'timeout', budgetSecs: 600 },
+      ] },
+    { t: '2026-09-09T11:10:00Z', provider: 'fallback', model: 'x', out: 0, status: 'timeout', secs: 640,
+      chain: [
+        { backend: 'cheap-code:deepseek', secs: 640, outcome: 'timeout', budgetSecs: 600 },
+      ] },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  const target = findings.find((item) => item.id === 'fallback_chain_timeout');
+  assert.ok(target, 'fallback_chain_timeout が出ること');
+  assert.match(target.evidence[1], /backend cheap-code:deepseek/);
+  assert.doesNotMatch(target.evidence[1], /backend gemini-cli/);
+  assert.equal(target.evidence[2], '捨てた秒数 合計1240秒');
+});
+
+test('FALLBACK_TIMEOUT_FLOOR_SECS の値は 200', () => {
+  assert.equal(FALLBACK_TIMEOUT_FLOOR_SECS, 200);
 });
 
 test('最終成功でも spawn 失敗が chain にあるだけでは fallback_spawn_failed を出さない', () => {
@@ -1292,7 +1436,7 @@ test('低成果は実際に秒数を使ったバックエンドへ帰属する�
 
 test('低成果の帰属先は実際に長時間だったバックエンドになる', () => {
   const slow = (secs) => ({ provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash', secs, out: 5,
-    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', secs, out: 5, outcome: 'ok' }] }); // 過去ログの旧名を保持して履歴集計を検証。
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', secs, out: 5, outcome: 'no_changes' }] }); // 過去ログの旧名を保持して履歴集計を検証。
   const counts = lowYieldBackends([slow(1200), slow(1300), { provider: 'codex', model: 'gpt-5', secs: 5000, out: 0 }]);
   assert.equal(counts.get('deepseek-v4-flash'), 2); // 過去ログの旧名を保持して履歴集計を検証。
   assert.equal(counts.size, 1);
@@ -1448,8 +1592,33 @@ test('policy 停滞の起票境界は #1436 のマージ時刻で、その前後
 
 test('新名 Flash も過去ログと同様に低成果バックエンドとして集計する', () => {
   const counts = lowYieldBackends([{ provider: 'fallback', model: 'cheap-code:deepseek/deepseek-flash',
-    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-flash', secs: 1000, out: 5, outcome: 'ok' }] }]);
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-flash', secs: 1000, out: 5, outcome: 'no_changes' }] }]);
   assert.equal(counts.get('deepseek-flash'), 1);
+});
+
+test('低成果に outcome:ok の成功試行を数えない（実例1: chain outcome:ok, secs:1058, out:175）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 175, secs: 1058, outcome: 'ok', status: 0, timedOut: false }],
+  }]);
+  assert.equal(counts.size, 0, '成功試行を低成果に数えてはいけない');
+});
+
+test('低成果に timedOut:true のタイムアウト試行を数えない（実例2: chain timedOut, secs:1500, out:0）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 0, secs: 1500, status: 124, timedOut: true, outcome: 'blocked' }],
+  }]);
+  assert.equal(counts.size, 0, 'タイムアウト試行を低成果に数えてはいけない');
+});
+
+test('低成果に outcome:no_changes の長時間無成果試行は数え続ける（実例3: chain secs:1200, out:100）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 100, secs: 1200, outcome: 'no_changes', status: 0, timedOut: false }],
+  }]);
+  assert.equal(counts.get('deepseek-v4-flash'), 1, 'no_changes は低成果として数えるべき');
+  assert.equal(counts.size, 1);
 });
 
 const CODEX_DO_SKIPPED_WITH_TAIL = (min, code, stderrTail) => ({ ...CODEX_DO_SKIPPED(min, code), stderrTail });
@@ -1531,6 +1700,22 @@ test('cheap-code が HTTP 402 で cooldown を張った fallback 行も外部要
   const tail402 = '[cheap-code] deepseek は利用不可(402)。provider-cooldown.json に 2026-10-29T05:00:24.892Z まで記録しました。';
   write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row(FALLBACK_COOLDOWN_ROW(min, { chain: [{ ...FALLBACK_COOLDOWN_ROW(min).chain[0], stderrTail: tail402 }, ...FALLBACK_COOLDOWN_ROW(min).chain] }))).join(''));
   assert.equal(collectFindings({ home: dir, now: NOW }).some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false);
+});
+
+test('OpenRouter 504 server-error の fallback 行は infra_transient として全滅の high にしない', () => {
+  const dir = home();
+  const tail504 = '指定されたパターンのファイルが見つかりませんでした。Retrying provider attempt (0 buffered tool call(s) discarded) [kind=http, reason=server-error, statusCode=504]';
+  write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row({
+    t: `2026-09-09T10:${min}:10.000Z`, provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    status: 1, out: 0, secs: 120, launched: true, stderrTail: tail504,
+  })).join(''));
+  const findings = collectFindings({ home: dir, now: NOW });
+  assert.equal(findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false,
+    'OpenRouter 504 server-error は一時的なインフラ障害であり、レーン全滅として起票してはならない');
+  // 504 は benign として扱われ、provider_usage_limit (low) に落ち着く
+  assert.ok(findings.some((f) => f.id === 'provider_usage_limit' && f.provider === 'fallback') ||
+    !findings.some((f) => f.severity === 'high' && f.provider === 'fallback'),
+    '504 fallback 行は low の provider_usage_limit になるか、finding 自体を出さない');
 });
 
 test('status:ok out:0 の gemini プローブ行だけでは lane_outage_unrepaired を出さない', () => {
@@ -1631,4 +1816,36 @@ test('deferred 行に本物の失敗（上限以外の exit_1）が混ざれば�
   assert.ok(outage, '上限以外の実失敗が3件以上残れば high の全滅 finding を出す');
   assert.equal(outage.provider, 'codex');
   assert.equal(outage.severity, 'high');
+});
+
+test('isGeminiBillingProbeRow は gemini の予算ガード行のみ true にする', () => {
+  // gemini 予算ガード行: provider=gemini, status無し, in=0, out=0, secs<0.01
+  assert.equal(isGeminiBillingProbeRow({ provider: 'gemini', in: 0, out: 0, secs: 0.001 }), true);
+  assert.equal(isGeminiBillingProbeRow({ provider: 'gemini', in: 0, out: 0, secs: 0.001, status: undefined }), true);
+  // 対照群: 他の provider は false
+  assert.equal(isGeminiBillingProbeRow({ provider: 'deepseek', in: 0, out: 0, secs: 0.001 }), false);
+  // 実 API 失敗を含む行は false
+  assert.equal(isGeminiBillingProbeRow({ provider: 'gemini', in: 0, out: 0, secs: 0.585, status: 'http_402' }), false);
+  assert.equal(isGeminiBillingProbeRow({ provider: 'gemini', in: 7, out: 2, secs: 1.737, status: 'ok' }), false);
+  // status: ''（空文字）は undefined/null と同じく予算ガード行と判定する
+  assert.equal(isGeminiBillingProbeRow({ provider: 'gemini', in: 0, out: 0, secs: 0.001, status: '' }), true);
+  assert.equal(isGeminiBillingProbeRow({}), false);
+  assert.equal(isGeminiBillingProbeRow(null), false);
+});
+
+test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage_unrepaired でなく low の可視化にする', () => {
+  const dir = home();
+  // gemini 予算ガード行2件 + http_402 12件（実測 2026-11-21〜11-22 の再現）
+  const billingRows = [0, 1].map((i) => ({ t: `2026-11-21T16:0${i}:00.000Z`, provider: 'gemini', model: 'gemini-3.6-flash', in: 0, out: 0, secs: 0.001 }));
+  const quotaRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => ({
+    t: `2026-11-21T19:2${i}:00.000Z`, provider: 'gemini', model: 'gemini-3.6-flash', status: 'http_402', in: null, out: null, secs: 0.5,
+  }));
+  write(dir, 'executor-usage.jsonl', [...billingRows, ...quotaRows].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: new Date('2026-11-22T00:00:00.000Z'), codexUsedPercent: null });
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired'), JSON.stringify(findings.map((f) => f.id)));
+  // 全件が quota_limited なので provider_usage_limit (low) になる
+  const limitFinding = findings.find((f) => f.id === 'provider_usage_limit');
+  assert.ok(limitFinding, 'provider_usage_limit が出ること');
+  assert.equal(limitFinding.severity, 'low');
+  assert.equal(limitFinding.fixTask, undefined);
 });

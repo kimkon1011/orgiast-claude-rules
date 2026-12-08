@@ -1,0 +1,33 @@
+{
+  "id": "ki-20261119173025-5fb7",
+  "createdAt": "2026-11-19T17:30:25.331Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-19T17:30:25.331Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: USER ／ セッションの目的: expense-leak-check skip修正の委譲結果 ／ 作業ID: 51e0b461\n未達: expense-leak-check skip修正の委譲結果\n未達\nあなたの作業待ち: expense-leak-check skip修正の委譲結果\nマージの承認が来たら、次の毎時セッションが pr-merge を実行して MERGED を読み戻し、翌晩の夜間サマリで expense-leak の失敗が消えたことを確かめる",
+  "status": "open",
+  "shownSessions": [
+    "e70231a2-f0ad-413c-be18-6380f287a3ae",
+    "7f11d6d2-08f6-4f4b-83a3-d7aadc009bf0"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T07:38:40.470Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "b9d54a3db8bfce5c6f586913f303da5e4ba64a57abf7f787e08ea295fd88f636",
+    "count": 1,
+    "lastAt": "2026-11-20T07:39:20.298Z",
+    "sessions": {
+      "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T07:39:20.298Z"
+      }
+    }
+  }
+}

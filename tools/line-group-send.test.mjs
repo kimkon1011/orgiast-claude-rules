@@ -1,9 +1,45 @@
+import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseArgs, buildMessages, loadSecrets, resolveGroup, assertSendableText, assertPushSucceeded, strToUUID, normalizeGroupName } from './line-group-send.mjs';
+import { main, parseArgs, buildMessages, loadSecrets, resolveGroup, assertSendableText, assertPushSucceeded, strToUUID, normalizeGroupName, applyLineHandbackGuard } from './line-group-send.mjs';
+
+test('LINE送信直前の未読画像はskip-context-checkでも送信停止', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-presend-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, 'body.txt'); fs.writeFileSync(file, withTema('本日の発送が完了しました。追跡番号は後ほど共有します。'));
+  fs.mkdirSync(path.join(home, '.claude')); fs.writeFileSync(path.join(home, '.claude', 'line-send.env'), 'SUPABASE_URL=https://fixture.invalid\nSUPABASE_SERVICE_ROLE_KEY=fixture\nLINE_CHANNEL_ACCESS_TOKEN=fixture');
+  let posts = 0;
+  await assert.rejects(() => main(['--group','C10930732da844f79c6032a40705a4d73','--text-file',file,'--skip-context-check'], {
+    home, loadSecrets: async () => ({ LINE_CHANNEL_ACCESS_TOKEN: 'fixture' }), resolveGroup: async () => 'C10930732da844f79c6032a40705a4d73',
+    fetchImpl: async (url, init = {}) => {
+      if (init.method === 'POST') posts++;
+      if (url.endsWith('/summary')) return Response.json({ groupName: 'fixture' });
+      return Response.json([{ id: 'm', created_at: new Date().toISOString(), direction: 'inbound', body: '', attachments: [{ type: 'img' }] }]);
+    },
+  }), { code: 'PRE_SEND_REPLY_BLOCKED' });
+  assert.equal(posts, 0);
+});
+
+test('LINE送信前整合性チェックへ相手スレッド照合直前のdraftReadAtを渡す', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-draft-read-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, 'body.txt'); fs.writeFileSync(file, withTema('本文です。'));
+  let checkedInput;
+  await main(['--group','C1','--text-file',file,'--skip-context-check'], {
+    home,
+    loadSecrets: async () => ({ LINE_CHANNEL_ACCESS_TOKEN: 'fixture' }),
+    resolveGroup: async () => 'C1',
+    preSendCheck: async () => ({ ok: true, findings: [] }),
+    consistencyCheck: async input => { checkedInput = input; return { ok: true, input: { scheduledSends: [] } }; },
+    cleanup: async () => ({ ok: true }),
+    fetchImpl: async url => url.endsWith('/summary')
+      ? Response.json({ groupName: 'fixture' })
+      : Response.json({ sentMessages: [{ id: 'm1' }] }),
+  });
+  assert.equal(checkedInput.channel, 'line');
+  assert.equal(Number.isFinite(Date.parse(checkedInput.draftReadAt)), true);
+});
 
 test('assertSendableText: 文字化けとプレースホルダ残りは送らない', () => {
   assert.doesNotThrow(() => assertSendableText('皆さん、お疲れさまです。'));
@@ -121,4 +157,17 @@ test('resolveGroup: 見つからない場合は部分一致候補を最大5件�
       return true;
     },
   );
+});
+
+test('送信前ガード: 差し戻し文面は止め、HUMAN-ONLY はタグを外して通す', () => {
+  assert.throws(
+    () => applyLineHandbackGuard(withTema('仮押さえ先の確認をお願いします。'), { env: {} }),
+    (error) => error.code === 'HANDBACK_BLOCKED',
+  );
+  assert.equal(
+    applyLineHandbackGuard(withTema('[HUMAN-ONLY: 現地作業] 11/29 9:00に現場で鍵の受け取りをお願いします。'), { env: {} }),
+    '11/29 9:00に現場で鍵の受け取りをお願いします。',
+  );
+  assert.equal(applyLineHandbackGuard('皆さん、お疲れさまです。', { env: {} }), '皆さん、お疲れさまです。');
+  assert.equal(applyLineHandbackGuard('確認をお願いします', { env: { ORGIAST_HANDBACK_GUARD: '0' } }), '確認をお願いします');
 });

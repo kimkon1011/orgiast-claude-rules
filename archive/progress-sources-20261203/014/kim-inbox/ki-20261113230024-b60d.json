@@ -1,0 +1,38 @@
+{
+  "id": "ki-20261113230024-b60d",
+  "createdAt": "2026-11-13T23:00:24.704Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-resume-failed:7e95c125-75d3-4452-a924-ddf59bcd5c33",
+  "repeatCount": 1,
+  "lastAt": "2026-11-13T23:00:24.704Z",
+  "kind": "info",
+  "source": "auto-progress-resume-failed",
+  "from": "DELL",
+  "text": "【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: CLAUDE.md配布 ／ セッションの目的: 下記対応して ↓ 金功勇 お疲れ様です。 現状リモートのURLなどメール送付出来ていなさそうな企業様… ／ 作業ID: 7e95c125\n🔴 自動再開が連続失敗しています\n約束: 返事が来たら、ケイ低温フーズの下書きを上の文面で作り直して送信し、富士工業はMeet付きの予定と案内メールを作る（どちらも送信済みフォルダで読み戻して報告する）\n失敗回数: 3回（上限 8回）\n最終結果: error: failure (claude exit 1):\n再開元: 7e95c125-75d3-4452-a924-ddf59bcd5c33\n次の手: kim が状況を確認し、手動でセッションを再開するか、check コマンドに切り替える",
+  "status": "open",
+  "shownSessions": [
+    "4788f6e2-a225-4e59-95b1-5badd7e9bac8",
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "2a4b2932-daec-4c80-8b42-1288ecb36eba",
+    "423b657f-c073-4659-b1f4-4515e405d3b6",
+    "34ad93f9-7914-4c20-9156-7af31f67e745"
+  ],
+  "shownCount": 5,
+  "lastShownAt": "2026-11-14T02:21:10.674Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "ba56b0561a203bf37404e8c87533ea1e1e378d2c3ffc81b2b2a866dbdb7269d2",
+    "count": 1,
+    "lastAt": "2026-11-14T02:21:54.125Z",
+    "sessions": {
+      "34ad93f9-7914-4c20-9156-7af31f67e745": {
+        "day": "2026-11-14",
+        "at": "2026-11-14T02:21:54.125Z"
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "id": "ki-20261130000027-8473",
+  "createdAt": "2026-11-30T00:00:27.801Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-30",
+  "progressVersion": 1,
+  "dailyShown": {
+    "d78447f8-d282-4313-8407-a81adb362749": {
+      "day": "2026-11-30",
+      "version": 1
+    }
+  },
+  "dedupeKey": "auto-progress-daily:706411a5-1fab-48ee-86f7-44e6cae56288",
+  "count": 1,
+  "lastSeenAt": "2026-11-30T00:00:27.801Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-30T00:00:27.801Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "014DELL",
+  "text": "【進捗・毎朝】次の毎時起動で、中継サーバー・定期タスク・タイムアウトの修正3件を順に Codex に渡す\n作業ID: 706411a5-1fab-48ee-86f7-44e6cae56288\n未達一覧:\n判定AIが使えず様子見\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: check を再実行し、進捗を確認する",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T00:47:04.711Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "c0e0aa09538754fb0fa9c8c55786dda74c79d8c56215335e33d0b72427c4da81",
+    "count": 1,
+    "lastAt": "2026-11-30T00:47:42.179Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-30",
+        "at": "2026-11-30T00:47:42.179Z"
+      }
+    }
+  }
+}

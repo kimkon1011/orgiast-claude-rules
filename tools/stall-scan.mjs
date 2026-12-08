@@ -6,7 +6,8 @@ import net from 'node:net';
 import { isEntry } from './is-entry.mjs';
 import { dialogMetrics, readJson, writeJson } from './lib/stuck-dialog-state.mjs';
 import { listScheduledTasks } from './lib/scheduled-task.mjs';
-import { expectationLog, logIsStale } from './lib/health-signals.mjs';
+import { expectationLog, expectationSuccess, logIsStale } from './lib/health-signals.mjs';
+import { sessionEvidence, resumeEvidence } from './lib/stall-session-evidence.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
 import { providerCooldownMs } from './codex-cooldown.mjs';
 import { detectFailedJob } from './stall-sweeper.mjs';
@@ -25,11 +26,19 @@ function jsonLines(file) {
   if (!fs.existsSync(file)) return [];
   return fs.readFileSync(file,'utf8').split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
 }
+function expectationTask(exp) {
+  if (exp.task) return exp.task;
+  // Registration scripts consistently name log-backed jobs Orgiast + the
+  // kebab-case log basename in PascalCase (for example fleet-agent.log).
+  if (!exp.log?.endsWith('.log')) return null;
+  return `Orgiast${exp.log.slice(0, -4).split('-').filter(Boolean).map(part => part[0].toUpperCase() + part.slice(1)).join('')}`;
+}
 export async function scan({ home = process.env.ORGIAST_HOME || process.env.USERPROFILE || os.homedir(), now = Date.now(), platform = process.platform,
   expectations = readJson(new URL('./nightly-health-expectations.json',import.meta.url), []), taskQuery = listScheduledTasks, probe = probePort,
-  label = resolveFleetLabel(home), save = false } = {}) {
+  label = resolveFleetLabel(home), save = false, repoSyncStuckHours = 6 } = {}) {
   now = Number(now);
-  const rows = [], sources = [], dir = path.join(home,'.claude');
+  const rows = [], observations = [], sources = [], dir = path.join(home,'.claude');
+  let scheduledTasks = null;
   const source = async (name, fn) => {
     try { await fn(); sources.push({ name, ok: true }); }
     catch(e) { rows.push(row('scan_error','診断できない項目',`${name}: ${e.message}`,'設定破損・権限不足・照会失敗','nightly-health-remediate で照会失敗を調査')); sources.push({name,ok:false}); }
@@ -44,19 +53,60 @@ export async function scan({ home = process.env.ORGIAST_HOME || process.env.USER
   await source('scheduled-tasks', async () => {
     if (platform !== 'win32') return;
     const tasks = (await taskQuery()).filter(t => /(?:^|\\)Orgiast/.test(t.taskName));
+    scheduledTasks = tasks;
     for (const failure of detectFailedJob(tasks, now)) rows.push(row('task_failed',failure.title,`${failure.reason}; ${failure.eventTime}; ${failure.location}`,'前回実行が異常終了','nightly-health-remediate でログと終了コードを調査',{expectation: expectations.find(e => failure.taskName.endsWith(e.task || '\0'))}));
     for (const t of tasks) {
       const exp = expectations.find(e => t.taskName.endsWith(e.task || '\0'));
+      if (exp && (exp.ignore === true || (exp.fleetLabel && exp.fleetLabel !== label) || (exp.platform && exp.platform !== platform))) {
+        observations.push(row('task_skipped','この席の担当ではないため無効（設計どおり）',`${t.taskName}: state=${t.state}; fleetLabel=${exp.fleetLabel ?? 'なし'}, label=${label}`,'fleetLabel 不一致のため無効化','設計どおり無効なので対応不要'));
+        continue;
+      }
       const cycle = t.cycleMinutes || (exp?.maxAgeHours ? exp.maxAgeHours*60 : null);
       const futureFirst = t.neverRun && Date.parse(t.nextRunTime) > now;
       const overdueNext = Date.parse(t.nextRunTime) > Date.UTC(2000,0,1) && now - Date.parse(t.nextRunTime) > 600000;
-      if (!futureFirst && !t.running && (t.state === 'Disabled' || overdueNext || (t.neverRun && cycle) || (cycle && now - Date.parse(t.t) > cycle * 60000 * 2))) rows.push(row('task_missed','定期タスクが未実行',`${t.taskName}: state=${t.state}, last=${t.t}, next=${t.nextRunTime}, cycle=${cycle ?? '不明'}分`,'無効化・スリープ・起動拒否','nightly-health-remediate で登録と稼働条件を確認',{expectation:exp}));
+      const windowed = Number.isFinite(t.windowMinutes) && t.windowMinutes > 0 && t.windowMinutes < 1440;
+      const nextScheduledAhead = Number.isFinite(Date.parse(t.nextRunTime)) && Date.parse(t.nextRunTime) > Date.UTC(2000,0,1) && Date.parse(t.nextRunTime) > now;
+      const staleLast = Boolean(cycle) && now - Date.parse(t.t) > cycle * 60000 * 2 && !(windowed && nextScheduledAhead);
+      if (!futureFirst && !t.running && (t.state === 'Disabled' || overdueNext || (t.neverRun && cycle) || staleLast)) rows.push(row('task_missed','定期タスクが未実行',`${t.taskName}: state=${t.state}, last=${t.t}, next=${t.nextRunTime}, cycle=${cycle ?? '不明'}分`,'無効化・スリープ・起動拒否','nightly-health-remediate で登録と稼働条件を確認',{expectation:exp}));
     }
+  });
+  await source('repo-sync', () => {
+    const logsDir = path.join(dir,'logs');
+    if (!fs.existsSync(logsDir)) return;
+    const recentDates = new Set();
+    const date = new Date(now);
+    for (let daysAgo = 0; daysAgo < 3; daysAgo++) {
+      const day = new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysAgo);
+      recentDates.add(`${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`);
+    }
+    const entries = [];
+    for (const file of fs.readdirSync(logsDir)) {
+      const match = file.match(/^nightly-bootstrap-(\d{4}-\d{2}-\d{2})(?:\.\d+)?\.log$/);
+      if (!match || !recentDates.has(match[1])) continue;
+      const logPath = path.join(logsDir,file);
+      for (const line of fs.readFileSync(logPath,'utf8').split(/\r?\n/)) {
+        const parsed = line.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) \/ リポ同期 \/ (.+)$/);
+        if (!parsed) continue;
+        const [,year,month,day,hour,minute,second,result] = parsed;
+        entries.push({ at: new Date(+year,+month-1,+day,+hour,+minute,+second).getTime(), stamp: `${year}-${month}-${day} ${hour}:${minute}:${second}`, result, logPath });
+      }
+    }
+    entries.sort((a,b) => a.at-b.at);
+    const lastOk = entries.filter(entry => entry.result.startsWith('ok:')).at(-1);
+    const failures = entries.filter(entry => entry.at > (lastOk?.at ?? -Infinity) && /^(?:skip:dirty|ng:HEAD)/.test(entry.result));
+    const stopped = failures[0];
+    if (!stopped || now-stopped.at < repoSyncStuckHours*3600000) return;
+    const latest = failures.at(-1);
+    rows.push(row('repo_sync_stuck','nightly-repo の main 同期が止まっている',`${stopped.logPath}: 最後のok=${lastOk?.stamp || '未確認'}; 停止開始=${stopped.stamp}; 該当行=${failures.length}; 最新=${latest.result}`,'未コミット変更で rescue ブランチに張り付き・HEAD 不一致','rescue ブランチへ退避済みか確認し、作業ツリーを origin/main に戻す（削除せず退避）'));
   });
   for (const exp of expectations.filter(e => !e.ignore && (!e.fleetLabel || e.fleetLabel === label) && (!e.platform || e.platform === platform))) {
     await source(`log:${exp.label}`, () => {
       const log = expectationLog(home,exp);
-      if (!log || logIsStale(log.mtimeMs,exp.maxAgeHours,now)) rows.push(row('log_stale',`${exp.label}のログ停止`,`${log?.file || exp.log || exp.pattern}: 更新=${log ? new Date(log.mtimeMs).toISOString() : '未作成'}; 期待=${exp.maxAgeHours}時間以内`,'未実行・起動直後の停止・出力先変更','nightly-health の既存ログ修復経路で確認',{expectation:exp}));
+      const task = expectationTask(exp);
+      if (!log && task && scheduledTasks && !scheduledTasks.some(t => t.taskName.endsWith(task))) return;
+      const success = expectationSuccess(home, exp), stamp = Date.parse(success?.at);
+      const stateFresh = Number.isFinite(stamp) && stamp <= now && !logIsStale(stamp, exp.maxAgeHours, now);
+      if ((!log || logIsStale(log.mtimeMs,exp.maxAgeHours,now)) && !stateFresh) rows.push(row('log_stale',`${exp.label}の稼働確認が古い`,`${log?.file || exp.log || exp.pattern}: 更新=${log ? new Date(log.mtimeMs).toISOString() : '未作成'}; 成功state=${success?.at || '未確認'}; 期待=${exp.maxAgeHours}時間以内`,'ログと成功stateの両方が古い・未確認','nightly-health の既存ログ修復経路で確認',{expectation:exp}));
     });
   }
   await source('heartbeats', () => {
@@ -79,18 +129,23 @@ export async function scan({ home = process.env.ORGIAST_HOME || process.env.USER
     const file = path.join(dir,'provider-cooldown.json');
     for (const [provider, state] of Object.entries(readJson(file))) {
       if (providerCooldownMs(provider, now, file) <= 0) continue;
-      rows.push(row('cooldown',`${provider}の利用待ち`,`${file}: until=${new Date(Number(state.until)).toISOString()}; reason=${state.reason || 'limit'}`,'利用枠の上限','既存 executor-gate が期限まで保留し、利用可能な別レーンへ回す',{remediate:false}));
+      observations.push(row('cooldown',`${provider}の利用待ち`,`${file}: until=${new Date(Number(state.until)).toISOString()}; reason=${state.reason || 'limit'}`,'利用制限（故障とは別）','既存 executor-gate が期限まで保留し、利用可能な別レーンへ回す',{remediate:false}));
     }
   });
-  await source('stalled-sessions', () => {
+  await source('stalled-sessions', async () => {
     const ledger=readJson(path.join(dir,'stalled-session-resume.json'));
     const closed=readJson(path.join(dir,'session-closed-ledger.json'),{sessions:{}});
-    for (const [id,s] of Object.entries(ledger.sessions || {})) if (!closed.sessions?.[id] && (s.noProgress>0 || s.attempts?.at(-1)?.outcome==='error')) rows.push(row('session_stalled','再開しても進まない会話',`session=${id}; noProgress=${s.noProgress}; last=${JSON.stringify(s.attempts?.at(-1) || {})}`,'再開先の失敗・会話の進展なし','stalled-session-resume の台帳と停止条件を確認'));
+    const candidates = Object.entries(ledger.sessions || {}).filter(([id,s]) => !closed.sessions?.[id] && (s.noProgress>0 || s.attempts?.at(-1)?.outcome==='error'));
+    const transcripts = await sessionEvidence(home, candidates.map(([id]) => id));
+    for (const [id,s] of candidates) {
+      const evidence = resumeEvidence(s, transcripts.get(id));
+      (evidence.stalled ? rows : observations).push(row(evidence.kind,evidence.stalled ? '再開しても進まない会話' : '再開履歴の照合',`session=${id}; noProgress=${s.noProgress}; ${evidence.reason}; last=${JSON.stringify(s.attempts?.at(-1) || {})}`,'再開履歴と現在の会話を照合','履歴だけで現在の停滞・完了を断定しない',{remediate:evidence.stalled}));
+    }
     const file=path.join(dir,'stall-sweeper-log.jsonl'), latest=new Map();
     for (const s of jsonLines(file)) latest.set(s.id,s);
     for (const s of latest.values()) if (s.kind==='stalled_session' && (s.result==='失敗' || (s.result==='実行中' && now-Date.parse(s.t)>3600000))) rows.push(row('session_stalled','停滞会話の処理が未完了',`${file}: ${s.id} ${s.t} ${s.result} ${s.error || ''}`,'再開失敗・処理中断','stall-sweeper が次回の巡回で再確認'));
   });
-  const result={ at:new Date(now).toISOString(), rows, sources };
+  const result={ at:new Date(now).toISOString(), rows, observations, sources };
   if(save) writeJson(path.join(dir,'stall-scan.json'),result);
   return result;
 }
@@ -100,13 +155,14 @@ export function asAnomalies(result) {
 export function sessionSummary(home, now=Date.now()) {
   try {
     const cached=readJson(path.join(home,'.claude','stall-scan.json'));
-    if (!cached.rows?.length) return '';
+    if (!cached.rows?.length && !cached.observations?.length) return '';
     const age=now-Date.parse(cached.at);
-    return `停滞診断${age>30*3600000?'（古い結果・再確認が必要）':''}: ${cached.rows.length}件 / ${cached.rows.slice(0,3).map(r=>r.symptom).join('、')}。node tools/stall-scan.mjs で根拠を確認。`;
+    const rows = (cached.rows || []).filter(r => r.remediate !== false);
+    return `停滞診断${age>30*3600000?'（古い結果・再確認が必要）':''}: ${rows.length}件 / ${rows.slice(0,3).map(r=>r.symptom).join('、')}。参考情報=${(cached.observations?.length || 0) + (cached.rows?.length || 0) - rows.length}件。node tools/stall-scan.mjs で根拠を確認。`;
   } catch { return '停滞診断: 保存結果を読めません。node tools/stall-scan.mjs で再確認。'; }
 }
 export function formatTable(result) {
   const cell=s=>String(s).replace(/[\r\n|]/g,' ');
-  return ['| 症状 | 根拠(実データ) | 原因候補 | 自動で次にやること |','| --- | --- | --- | --- |',...result.rows.map(r=>`| ${[r.symptom,r.evidence,r.cause,r.nextAction].map(cell).join(' | ')} |`)].join('\n');
+  return ['| 症状 | 根拠(実データ) | 原因候補 | 自動で次にやること |','| --- | --- | --- | --- |',...[...result.rows, ...(result.observations || []).map(r => ({...r, symptom:`参考（停滞件数外）: ${r.symptom}`}))].map(r=>`| ${[r.symptom,r.evidence,r.cause,r.nextAction].map(cell).join(' | ')} |`)].join('\n');
 }
 if(isEntry(import.meta.url)) scan({save:true}).then(r=>console.log(process.argv.includes('--json')?JSON.stringify(r,null,2):formatTable(r))).catch(e=>{console.error(e.message);process.exitCode=1;});

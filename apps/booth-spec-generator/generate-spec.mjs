@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { save } from './spec-cache.mjs';
 import { assemblePrompt, specSkeleton, printSummary, printBatchComparison } from './spec-display.mjs';
+import { sortObjectKeys } from '../../tools/sort-json-keys.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CACHE_DIR = process.env.BOOTH_SPEC_CACHE_DIR || join(process.env.HOME || process.env.USERPROFILE || '.', '.claude', 'booth-spec-cache');
@@ -161,7 +162,7 @@ async function main() {
       const outputPath = args.output.replace('{case_id}', spec.case_id);
       const dir = dirname(outputPath);
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-      writeFileSync(outputPath, JSON.stringify(spec, null, 2), 'utf-8');
+      writeFileSync(outputPath, JSON.stringify(sortObjectKeys(spec), null, 2), 'utf-8');
     }
   }
 

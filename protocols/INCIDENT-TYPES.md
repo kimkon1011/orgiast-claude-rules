@@ -15,6 +15,12 @@
 ## カタログ
 | 型 | 症状（初出） | 横展開の検索 | ゲート |
 |---|---|---|---|
+| 補助処理失敗の本体失敗混同型 | 元メール404・指示書更新timeout・通知先の旧表記で無人ジョブが毎回失敗（2026-11-26） | deadline-watch auto-close / cost-improve-loop runEntry / internal-audit notify / user-rework・user-burden JSONL再走査 | 3ジョブの回帰テスト＋2集計の永続キャッシュ更新・期限切れテスト（HTTP認証・5xx・本体・通知記録失敗は失敗を維持） |
+| 定期実行の無変化LLM確認型 | 定期実行が新着なしでもLLMを起動して枠とトークンを消費する | スケジュール登録される tools/*.mjs の llm-ask / codex-do / claude-ai-run / chat/completions 呼出 | change-gate ＋ routine-usage-weekly |
+| マージ可否の人頼み型 | PR #2460 のマージ承認が kim-inbox 経由で kim に届き、マージ後も3日残った（2026-11-20〜25 カフェ用015） | マージしてよい・マージ承認 | tools/kim-inbox.mjs、tools/lib/kim-inbox-relay-state.mjs、tools/kim-inbox-autoclose.mjs |
+| AI で回避できるコード入力を user に回し、Claude 側の遅延で期限切れを繰り返す | WSL device-auth の提示遅延で3回期限切れ（2026-11-25） | device-auth・login/device・ワンタイムコード | user-code-input-gate／pretooluse-codex-invocation |
+| 代理返答の約束が実行経路なしで消える | Discord の代理返答が予定変更・会議URL送付を約束したが実行も記録もなかった（2026-11-23） | 代理返答の送信経路、設定します・送ります・運用化しました | 送信前の完了主張チェック、約束台帳、Calendar 読み戻し、24時間超の監査 |
+| 社外共有リンクの検証不足型 | 手順書リンクが相手側で開けない（2026-11-19 大庭様。共有成功ログ・送信文字列に異常なし、端末側原因は未確定） | `drive.google.com` / `docs.google.com` / `rtpof=true` / curama送信クリック | share-before-send-gate の社外本文モードでMIME・anyoneWithLink reader・未ログインHTTPを毎回確認。curama-share-gate-adapterを送信直前にawait |
 | 共有作業ツリーの Git 全体操作 | 共有作業ツリーで index/stash を全体操作して他セッション作業を巻き込む | `git add -A`、パススペック無しの `git commit`、書き込みを伴う `git stash` | shared-worktree-git-guard |
 | paid-option-before-free-route | 無料の既存経路を調べず費用案を先頭に提示（2026-11-18）。横展開11箇所（通知10＋日次配信1） | tools/ の quota・429・枠切れ・残高不足 と 有料・課金・入金・チャージ | decision-research-gate（無料案先頭＋FREE-ALT-CHECKED）、daily-beeper-approval / lahaina-daily-post の回帰テスト |
 | 本番常駐サーバーの開発モード起動型 | kim-PC のログオン後に SessionStart フックが秘書アプリを `next dev` で起動し、認証付き一覧 API に28.6秒（2026-11-19、`secretary-pc-ensure.log`） | タスクの Actions・WorkingDirectory、Startup、Run キー、SessionStart フック、起動スクリプトの `npm run dev`・`next dev`・`3940` | `tools/secretary-registration.test.mjs` で管理下の本番起動コマンドを検証し、実機のログオン後に 3940 番の待受プロセスと親コマンドを照合 |
@@ -41,6 +47,7 @@
 | 外部チャネル未監視型 | セッションが「返信が届いたら」と宣言した外部チャネル（LINEグループ等）を自動照会する仕組みがなく、resumeSession の連続 timeout で沈黙。kim が「進捗どう？」と聞く羽目に（2026-11-12 e50bea8a LINE エイト様グループ）。Gmail は external-waiting.mjs がカバー済みだが LINE/Discord/Beeper は未対応。再開失敗も kim-inbox に通知されず握りつぶされていた | 「返信待ち」「返事待ち」「返信が届いたら」の promise を持つ auto-progress 行。Supabase channel_messages を読みに行く check が未登録のセッション。resumeOutcome が error/timeout で failureCount>=3 の行 | `auto-progress-external-check.mjs`（新設: LINE Supabase 新着照会 check ツール）。watch の resume-failed 通知（連続3回失敗で kim-inbox🔴）。`auto-progress.mjs --add-check` 登録時に外部チャネル ID を埋め込む標準手順 |
 | 再開レーン誤配送型 | セッション再開（auto-progress-watch / stalled-session-resume が runChild に resumeSessionId を渡す）が、既定の実行者 cheap-code に流れて --resume が捨てられ、元の会話に何も届かず「blocked: 成果記録なし」のまま放置された（2026-11-09 セッション 834dfc9c） | runChild の resumeSessionId 分岐（auto-progress-watch.mjs、stalled-session-resume.mjs）。--resume を無視する実行レーン | runChild は resumeSessionId 指定時に claude レーンへ固定（PR #1879、2026-11-11 マージ）。結果 JSON 欠落は error 扱いで再試行。auto-session.test.mjs / auto-progress-watch.test.mjs のテスト |
 | 短い返事＋巨大な注入で人の入力を無視して無応答終了 | 短い返事への応答が空、または `No response requested.` のみで終了した（2026-11-19 kim 集計） | transcript 末尾の応答と直前の user エントリ | no-response-gate |
+| 常設許可の広すぎる一致型 | 価格変更の承認依頼が施設名「メルシ」1語で延泊案内の常設許可に一致し info へ格下げ、kim に再提示されず（2026-11-27 004民泊） | config/standing-send-permissions.json の match・grep -rn "new RegExp(item.match" tools | match を固有語（延泊・前倒し・1日待ち・フォローアップ）に限定＋kim-inbox-standing-permission.test.mjs の非一致テスト |
 
 追記ルール: 型名は構造を表す語にする。症状は1行、日付と出典を付ける。ゲート列が空の行は未完了として扱い、埋まるまで消さない。
 
@@ -66,6 +73,26 @@
 - 型: hook 注入の一覧を毎ターン冒頭表示させ同一セッションで大量再掲 → 新着差分・最終メッセージのみ・loop抑止を inbox-display-policy で強制
 - 型: コマンドラインの引用符の違いで正規のプロセスを別物と判定し、再起動を拒否する（2026-11-19 kim-PC、secretary-restart.ps1 の 3939/3940 実測） → 対策: 引数単位でパスとポートを照合し、Next.js の子プロセスは親も確認する。ゲート: tools/secretary-server-process.test.ps1
 | 送信ゲート経路漏れ型 | ゲートをコマンド名に結びつけ、同じ操作をする別経路を見落とす | 送信 API・Actions の `mode=send`・送信関数の呼び出しを `tools/` 全体で走査 | 送信ツール本体で防御＋送信経路の網羅テスト |
+| 営業メールの社内同報漏れ型 | ブース営業の社外メールで担当社員へのCCが抜け、進行状況を共有できない | gmail-draft・seisaku-mail・営業専用送信スクリプトを横断 | config/booth-sales-cc.json による自動CC＋既存下書き送信時の欠落停止 |
+| 請求書メールの経理CC漏れ | 請求書メールで経理（keiri2@orgiast.jp）へのCCが抜け、経理が請求を把握できない | gmail-draft・seisaku-mail・請求書送信スクリプトを横断 | config/invoice-cc.json による自動CC＋既存下書き送信時の欠落停止（errorKind: invoice_cc_missing） |
 - 型: 故障レーンの修理を「次のセッションで直します」と最終応答で先送りする型（2026-11-15 kim 指摘: deepseek・qwen の故障を次セッションへ回した。deferral-wait-gate に「次のセッション／明日／後で＋直す」の型が無く、lane-repair-first-gate は PreToolUse でツール実行しか止めないため最終文面を素通り。原因の実体は codex-do が警告行 [claude-code:unrecognized_model] だけで失敗判定していた誤判定と、qwen 0.22.3 が自動メモリ抽出で終了しない不具合） → 横展開の検索: deferral-wait-gate の全先送りパターン、codex-do の isLaneIncompatible・cheapFirstFailureReason の呼出し全箇所、buildQwenArgs → ゲート: deferral-wait-gate NEXT_SESSION_DEFERRAL（Stop・人待ち例外つき）+ isLaneIncompatible の警告行除外判定 + buildQwenArgs に --bare
 - 型: 手間依頼の回避策未検討型（2026-11-16 同日2回目。kim「何回言ったらわかるのかな」）→ 横展開の検索: user へ電話・操作を依頼する報告文・手順書 → ゲート: user-burden-gate の「Claude で回避できる策:」検査
 - 型: 数字だけの識別子を表計算が数値化し、先頭0が消えて厳密比較から脱落する（2026-11-20 fleet-mail `018`→`18` 未配達）→ 横展開の検索: Sheets 経由の ID・ラベル保存と `to` の厳密比較 → ゲート: 宛先列をプレーンテキスト書式に固定、読み出しを文字列化、数字ラベルは数値同値比較（tools/fleet-mail-address.test.mjs / fleet-mail-gas-v2.test.mjs）
+- 型: 通知の配信結果を呼び出し側の許可リストで判定し、新しい成功値（spooled）を失敗扱い → lib/kim-delivery.mjs の isKimDelivered に統一、kim-delivery-allowlist テストで検出。
+- 型: 照会できる事実（注文内容・届いた物）を記録を読まずに推測で断言する型（2026-11-24 VBM 部品「Oリングは注文していない」→実際はOリングを注文、店の確認メールへの返信も下書きのまま。kim「こういう嘘は二度とつくな」）→ 横展開の検索: 注文・配送・相手の返信に関する断言文 → ゲート: 未追加（Codex で Stop ゲート「注文/届いた/返信に関する断定文に確認元の記載が無ければ差し戻す」を実装予定）
+- 型: 手間比較なしの依頼・提案（紙前提／順番飛ばし／訂正連絡追加／所在未確認／サインイン出どころ未運搬）→ tema-check ゲート
+
+- 型: ゲート間の書式要求の矛盾／末尾付加行でフッター未検出→後段ゲート未評価。2026-11-25 015CAFE
+- 型: テストの相対fixtureが起動cwdに依存し、通知抑止だけでは提案経由の画面起動が残る → internal-audit/deadline-watchのfixtureはfileURLToPathで解決、cost-improve-loopは提案launcherを注入モック化 → ゲート: リポ外cwdで失敗5件の再検証＋kim席・非dry-runのlauncher呼出テスト。
+
+- 型: 送信済み下書きが再確認タスクに残る／日付・CC・最新指示・新着との不一致 → send-consistency共通入口で7項目を照合し、sent-registryと下書き404を読み戻す。
+- 型: 絶対ルールを抽出対象の見出し外に置き、全PCの CLAUDE.md に届かない → ONBOARDING.md の実ファイルから絶対ルールを抽出し、必須語を検査する回帰テストで防止する。
+- 型: 「Aが決まったらB」の条件つき次の手が台帳に無く、依存の片方クローズで落ちる（2026-11-28 内藤さん件）→ 横展開: followup-ledger の add/check/complete/wait-check、close-session、STATUS の待ち事項／ゲート: tools/conditional-next.test.mjs（10件）＋close-session の wait-check 警告（--ack-dependent）＋complete の closeGuard
+- 型: 終了時に台帳登録が無い → 終了処理（claude -p wrapper / exit ハンドラ）が gb-reports の未完了フォルダを followup-ledger に自動登録しない。横展開: ledger-open-item（check 内蔵 scan / 終了時 open CLI）／ゲート: ledger-gap.test.mjs（回帰テスト）
+
+- 型: 見積サイトの自動通知・グループ配送をノイズ扱いして依頼本文を落とす → estimate-site-senders共通設定／本文分類／180日再走査／4営業時間のkim-inbox（2026-12-02）。
+- 型: 403等の停止に再開時刻だけ決め、通知の入力を作らない → progress-handoff-checkでSTATUS/REPORT・最終通知・実inbox記録を照合（2026-12-02）。
+- 型: 常設許可のある社内連絡を下書きで終了 → progress-handoff-checkで社内未送信を差戻し、明示の送信禁止は優先（2026-12-02）。
+- 型: アカウント使用量のholdをPC委譲全体へ広げ、リセットより後の見回りへずらす → pace-resumeの範囲分離／最早時刻／Stop検査（2026-12-02）。
+- 型: 見積の送料を梱包サイズ・運賃表で計算せずに置いた → shipping-fare-estimate CLI の公式運賃計算・不足時 exit 2・イベント百貨店チェックリストで停止（2026-12-02）。
+- 型: values.append の範囲を開始列固定と誤認し、右側の表へ追記・行挿入で既存の行番号も変動 → 共通 sheets-dwd.append をタブ単位metadata排他＋A列指定書込・全値読み戻しへ統一。横展開: 台帳新規/sync/historyほか共通利用側。ゲート: sheets-dwd.test.mjs の右側表・同時追記・状態更新の行不変・曖昧POST再送禁止（2026-12-03）。

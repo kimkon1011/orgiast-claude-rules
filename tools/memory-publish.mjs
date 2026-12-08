@@ -3,21 +3,40 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { exportMemories } from './memory-share.mjs';
 import { keyserveAuthHeaders, requireKeyservePcId, keyserveSecret } from './keyserve-auth.mjs';
 import { isEntry } from './is-entry.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
+import { fetchBeacons } from './fleet-beacon.mjs';
 
 function argValue(argv, name) { const at = argv.indexOf(name); return at >= 0 ? argv[at + 1] : undefined; }
 function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const serialize = bundle => '// 自動生成。編集しない。コミットしない。\nmodule.exports = ' + JSON.stringify(bundle, null, 2) + ';\n';
 
+export function selectMemoryPublisher({ beacons = [], pcMap = {}, now = Date.now(), maxAgeMs = 24 * 60 * 60 * 1000 } = {}) {
+  const kim = pcMap['kim-PC'] || {};
+  const names = new Set(['kim-PC', kim.hostname, ...(kim.aliases || [])].filter(Boolean).map(value => String(value).toLowerCase()));
+  return beacons.filter(beacon => [beacon.label, beacon.hostname, beacon.reporterLabel].filter(Boolean).some(value => names.has(String(value).toLowerCase())))
+    .map(beacon => ({ ...beacon, at: Date.parse(beacon.reportedAt || '') }))
+    .filter(beacon => Number.isFinite(beacon.at) && Number(now) - beacon.at <= maxAgeMs)
+    .sort((a, b) => b.at - a.at)[0] || null;
+}
+
+function assertDeployRepo(repo) {
+  for (const required of ['', '.git', 'api/memory.js', '.vercel/project.json']) {
+    if (!fs.existsSync(path.join(repo, required))) {
+      throw new Error(`NG:memoryserve 配備元が不完全です（${required || repo}）。配備は中止`);
+    }
+  }
+}
+
 export function syncServerBeforeDeploy(repo, run = spawnSync) {
   // The trusted nightly checkout must follow merged server code, otherwise a
   // memory-only deploy can silently remove newly added API routes.
-  if (!fs.existsSync(path.join(repo, '.git'))) return;
+  assertDeployRepo(repo);
   const git = args => {
     const result = run('git', args, { cwd: repo, shell: false, encoding: 'utf8', windowsHide: true, timeout: 60000 });
     if (result.error || result.status !== 0) throw new Error('NG:memoryserve main の同期に失敗（配備は中止）');
@@ -47,6 +66,7 @@ export async function publishMemories(options = {}) {
   const repo = options.keyserveRepo || env.ORGIAST_MEMORYSERVE_REPO || path.join(home, 'Downloads', 'orgiast-memoryserve');
   const emit = options.emit || console.log;
   const dryRun = Boolean(options.dryRun);
+  if (options.deploy && !dryRun) assertDeployRepo(repo);
   // Collect entirely in memory: dry-run must not create even a temporary export.
   const exported = exportMemories({ home, dryRun: true, channel: 'private', includeContents: true, emit: line => { if (line.startsWith('除外')) emit(line); } });
   const files = exported.contents || {};
@@ -60,13 +80,16 @@ export async function publishMemories(options = {}) {
   if (!unchanged) { bundle.generatedAt = (options.now || new Date()).toISOString(); content = serialize(bundle); }
   const result = { exported: exported.exported, files: Object.keys(files).length, bytes: Buffer.byteLength(content), deploy: 'skip', removedLegacyDirectory: false, removedLegacyPath: false };
   if (dryRun) { emit(`dry-run: memory bundle: files=${result.files} bytes=${result.bytes}`); return result; }
-  if (options.deploy && !unchanged) syncServerBeforeDeploy(repo, options.spawnSyncImpl || spawnSync);
+  if (options.deploy && !unchanged) {
+    syncServerBeforeDeploy(repo, options.spawnSyncImpl || spawnSync);
+    assertDeployRepo(repo);
+  }
   for (const [name, field] of [['memory-bundle', 'removedLegacyDirectory'], ['memory-bundle.generated.js', 'removedLegacyPath']]) {
     const legacy = path.join(repo, name);
     if (fs.existsSync(legacy)) { fs.rmSync(legacy, { recursive: true }); result[field] = true; emit(`旧 ${name}${field === 'removedLegacyDirectory' ? '/ ディレクトリを削除' : ' を削除'}: ${legacy}`); }
   }
   const destination = path.join(repo, 'api', '_memory-bundle.generated.js');
-  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  if (!options.deploy) fs.mkdirSync(path.dirname(destination), { recursive: true });
   if (!fs.existsSync(destination) || fs.readFileSync(destination, 'utf8') !== content) fs.writeFileSync(destination, content);
   // 夜間の Vercel デプロイ/取得は一時的なタイムアウトで落ちる（2026-10 に4夜 ETIMEDOUT）。1回の失敗で丸1日配布を止めない。
   const attempts = Math.max(1, options.attempts ?? 3);
@@ -116,11 +139,22 @@ export async function publishMemories(options = {}) {
   return result;
 }
 
-export function run(argv = process.argv.slice(2), options = {}) {
+export async function run(argv = process.argv.slice(2), options = {}) {
   const home = options.home || process.env.ORGIAST_HOME || os.homedir();
   if (argv.includes('--deploy') && (options.fleetLabel ?? resolveFleetLabel(home)) !== 'kim-PC') {
     (options.emit || console.log)('memory-publish: files=0 deploy=skip (発信元 kim-PC 以外)');
     return { files: 0, deploy: 'skip', skipped: 'not-kim-pc' };
+  }
+  if (argv.includes('--deploy')) {
+    const pcMap = options.pcMap || readJson(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fleet-pc-map.json')) || {};
+    const fleet = options.beacons ? { ok: true, beacons: options.beacons } : await (options.fetchBeaconsImpl || fetchBeacons)({ home, fetchImpl: options.fetchImpl });
+    const publisher = fleet.ok && selectMemoryPublisher({ beacons: fleet.beacons, pcMap, now: options.nowMs || Date.now() });
+    const hostname = String(options.hostname || process.env.COMPUTERNAME || os.hostname()).toLowerCase();
+    const selectedNames = [publisher?.hostname, publisher?.reporterLabel].filter(Boolean).map(value => String(value).toLowerCase());
+    if (!publisher || !selectedNames.includes(hostname)) {
+      (options.emit || console.log)(`memory-publish: files=0 deploy=skip (最新の kim 本人席=${publisher?.hostname || '取得不能'})`);
+      return { files: 0, deploy: 'skip', skipped: 'not-latest-kim-seat' };
+    }
   }
   return publishMemories({ ...options, keyserveRepo: argValue(argv, '--keyserve-repo'), dryRun: argv.includes('--dry-run'), deploy: argv.includes('--deploy'), verify: argv.includes('--verify') });
 }

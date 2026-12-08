@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { wslInstalled } from './lib/wsl-present.mjs';
+import { wslListQuiet } from './lib/wsl-list.mjs';
 // 委譲台帳の症状を実測と照合し、即時修復と次回 auto-session への根本修正起票を行う。
 import fs from 'node:fs';
 import { writeHandoff } from './next-session-rotate.mjs';
@@ -10,10 +11,22 @@ import { normalizeExecutorStatus } from './executor-status.mjs';
 import { isEntry } from './is-entry.mjs';
 import { judgeTimeoutRows } from './timeout-waste-judge.mjs';
 import { isPermanentBillingDetail } from './llm-fallback.mjs';
+import { pickDistro } from './lib/codex-wsl-auth-sync.mjs';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const CLAUDE_FALLBACK_RULE = '従量課金AIはオートチャージON＋Claude側監視が全社ルール（2026-09-09）';
+// backendSpecificTimeoutSecs の最小値（gemini-cli 180〜200 / cheap-code:deepseek 180〜200）がこの水準。
+// codex-do.mjs の 2026-10-15 実測より、これ以下に下げると生産的な実行まで切るため、
+// 「上限を短くしろ」という起票は無意味になる。
+export const FALLBACK_TIMEOUT_FLOOR_SECS = 200;
+
+// その timeout 試行が、まだ短縮の余地があるか判定する。
+// budgetSecs が無い旧形式の試行は従来どおり起票可能とみなす。
+export function isActionableTimeoutAttempt(attempt) {
+  if (!attempt || typeof attempt.budgetSecs !== 'number' || !Number.isFinite(attempt.budgetSecs)) return true;
+  return attempt.budgetSecs > FALLBACK_TIMEOUT_FLOOR_SECS;
+}
 
 // 記録された上限の再開時刻(until)からこの余裕を超えて「次のレート制限ウィンドウ」へ進んでいたら、
 // codex は上限を抜けて回復している＝その低い使用率は「検出が偽陽性だった」証拠にならない。
@@ -74,15 +87,37 @@ export function authRestoredAfter(home, failures, options = {}) {
   const lastFailureTime = Math.max(...failureTimes);
   const statImpl = options.statImpl || fs.statSync;
   const readFile = options.readFile || fs.readFileSync;
+  const spawnImpl = options.spawnImpl || spawnSync;
+  const checkWsl = options.checkWsl === true || (options.checkWsl !== false && process.platform === 'win32' && home === os.homedir());
+  // Check Windows auth.json first (mtime must be newer than last failure).
   try {
     const authFile = path.join(home, '.codex', 'auth.json');
-    if (!(statImpl(authFile).mtimeMs > lastFailureTime)) return false;
-    const auth = JSON.parse(String(readFile(authFile, 'utf8')).replace(/^\uFEFF/, ''));
-    return [auth?.tokens?.id_token, auth?.tokens?.access_token]
-      .some((token) => typeof token === 'string' && token.length > 0);
-  } catch {
-    return false;
+    if (statImpl(authFile).mtimeMs > lastFailureTime) {
+      const auth = JSON.parse(String(readFile(authFile, 'utf8')).replace(/^\uFEFF/, ''));
+      if ([auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0)) {
+        return true;
+      }
+    }
+  } catch {}
+  // Fallback: check WSL auth.json. codex-do runs in WSL and syncs auth at startup,
+  // so WSL may have a current auth.json even when Windows auth.json mtime is stale
+  // (2026-11-22: Windows auth.json from Sep, WSL auth.json from today).
+  // Only check WSL when home matches the real user home (avoids test interference).
+  if (checkWsl) {
+    try {
+      const listed = wslListQuiet(spawnImpl);
+      const distro = listed?.status === 0 ? pickDistro(listed.stdout) : null;
+      if (!distro) return false;
+      const result = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'stat -c "%Y" "$HOME/.codex/auth.json" && cat "$HOME/.codex/auth.json"'], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+      if (result?.status !== 0) return false;
+      const lines = String(result.stdout).split('\n');
+      const mtimeSec = Number(lines[0]);
+      if (!Number.isFinite(mtimeSec) || mtimeSec * 1000 <= lastFailureTime) return false;
+      const auth = JSON.parse(lines.slice(1).join('\n').replace(/^\uFEFF/, ''));
+      return [auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0);
+    } catch {}
   }
+  return false;
 }
 
 function measured(value) {
@@ -131,12 +166,16 @@ export function readCodexUsedPercent(options = {}) {
 //  実際には 107〜311 秒で終わっている deepseek を毎晩起票していた。捨てた秒数は
 //  fallback_chain_timeout 側の症状)。chain があるときは timeout した試行を除いた各試行で、
 //  chain が無い旧形式の行は行そのもので判定する。戻り値は モデル名 → 件数。
+// 2026-11-29: outcome==='ok' の成功試行と timedOut===true の試行も除外する。
+//  成功(outcome:'ok')の out は最終メッセージのトークン数で作業量を示さないため、低成果に
+//  数えてはならない。タイムアウト(timedOut:true)は fallback_chain_timeout 側の担当であり、
+//  ここで二重に数えると timeout バックエンド宛ての低成果が誤起票される。
 export function lowYieldBackends(rows = []) {
   const counts = new Map();
   for (const row of rows) {
     if (row?.provider !== 'fallback') continue;
     const attempts = Array.isArray(row.chain) && row.chain.length
-      ? row.chain.filter((a) => a && a.outcome !== 'timeout')
+      ? row.chain.filter((a) => a && a.outcome !== 'timeout' && a.outcome !== 'ok' && !a.timedOut)
       : [row];
     for (const attempt of attempts) {
       if (!(Number(attempt.secs) > 900 && Number(attempt.out) < 300)) continue;
@@ -158,7 +197,7 @@ function reasonTop(rows) {
 // 2026-09-11 実測: 404秒/487秒で打ち切られた実行は rollout ログ上は tsc 実行など実作業の途中だった。
 // codex は WSL の名前解決失敗などで、セッションを作る前に exit 1 / 出力ゼロで死ぬことがある。
 // これは codex 本体の故障ではなく一過性のインフラ障害で、codex-do 側の再試行で回復する。
-const INFRA_TRANSIENT = /failed to lookup address information|failed to connect to websocket|stream error|connection reset|i\/o timeout|dns|failed to record rollout items|thread [0-9a-f-]{8,} not found|workspace routing discovery (?:failed|timed out)/i;
+const INFRA_TRANSIENT = /failed to lookup address information|failed to connect to websocket|stream error|connection reset|i\/o timeout|dns|failed to record rollout items|thread [0-9a-f-]{8,} not found|workspace routing discovery (?:failed|timed out)|statusCode=5\d{2}|server-error/i;
 
 // WSL のディストリが1つも無い PC では codex レーンを環境修復する必要がある。
 // 「そもそも走っていない」の中でも、コードで直せる起動失敗(codex_launch_failed)と分けて扱う
@@ -173,9 +212,23 @@ export function isQuotaLimitedRow(row = {}) {
   return /^(?:http_?)?(402|429)$/.test(String(row?.status ?? '').toLowerCase());
 }
 
+// Gemini 予算ガードのプローブ行は、status が無く in=0/out=0/secs~0.001 の記録行。
+// これらは API の失敗ではなく、予算超過による呼出抑制の痕跡なので全滅判定に
+// 含めると billing が lane_outage_unrepaired になる（2026-11-23 実測: gemini 14件中
+// 2件がこれに該当し、残り12件の http_402 と混ざって high の修理タスクになった）。
+export function isGeminiBillingProbeRow(row = {}) {
+  if (row?.provider !== 'gemini') return false;
+  // status が無い・in=0/out=0・secs < 0.01 が gemini 予算ガードの特徴
+  if (row.status != null && row.status !== '') return false;
+  if (row.in !== 0 || row.out !== 0) return false;
+  return typeof row.secs === 'number' && row.secs < 0.01;
+}
+
 export function isBillingSuspendedRow(row = {}) {
-  return /^(?:http_?)?(402|429)$/.test(String(row?.status ?? '').toLowerCase())
-    && isPermanentBillingDetail(row?.reason);
+  // 2026-11-27 実測: grok 6件の xAI クレジット切れは status HTTP403 で、
+  // 文言は reason ではなく stderrTail に入っていた（権限エラーの素の 403 は除外）。
+  return /^(?:http_?)?(402|429|403)$/.test(String(row?.status ?? '').toLowerCase())
+    && isPermanentBillingDetail(row?.reason || row?.stderrTail);
 }
 
 // cooldown の行は「上限/レート制限中なのでリクエストを投げなかった」記録(cheap-code.mjs が
@@ -325,6 +378,15 @@ export function emptyOutputReason(row) {
   if (CODEX_USAGE_LIMIT.test(String(row?.stderrTail || ''))) return 'usage_limit';
   if (CODEX_MODEL_CAPACITY.test(String(row?.stderrTail || ''))) return 'model_capacity';
   if (INFRA_TRANSIENT.test(String(row?.stderrTail || ''))) return 'infra_transient';
+  // Codex が編集・テストまで進めたものの final 応答だけを残さず exit 1 になった行。
+  // 新形式は codex-do が reason を明記する。旧形式でも、即死ではない実行時間と進捗 stderr が
+  // 揃う狭い形を分離する（2026-11-25 実測: 318.621秒、exit 1、rollout に編集とテスト成功）。
+  if (row?.reason === 'work_completed_no_final'
+    || (Number(row?.exitCode) === 1 && row?.timedOut === false && row?.launched === true
+      && Number(row?.out) === 0 && Number(row?.secs) >= 60
+      && /\btools[\\/][^\s]+(?:\s+\d+){2}/.test(String(row?.stderrTail || '')))) {
+    return 'incomplete_final_response';
+  }
   // 台帳の status は数値(終了コード)だけではない。llm-fallback / cheap-code は失敗の種類を
   // そのまま文字列で書く(http_429 / http_402 / cooldown)。これを知らずに catch-all の
   // no_output へ落とすと、証拠が「no_output(11件)」になり、上限到達が原因不明のレーン故障に見える
@@ -497,9 +559,9 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
       fixTask: `フォールバック先(${models})が長時間走って成果が無い。codex-fallback-order.json の順序と各バックエンドの実効性を見直す` });
   }
   const chainTimeout = usageRows.filter((row) => row.provider === 'fallback' && Array.isArray(row.chain)
-    && row.chain.some((a) => a && a.outcome === 'timeout'));
+    && row.chain.some((a) => a && a.outcome === 'timeout' && isActionableTimeoutAttempt(a)));
   if (chainTimeout.length >= 2) {
-    const timeoutAttempts = chainTimeout.flatMap((row) => (row.chain || []).filter((a) => a && a.outcome === 'timeout'));
+    const timeoutAttempts = chainTimeout.flatMap((row) => (row.chain || []).filter((a) => a && a.outcome === 'timeout' && isActionableTimeoutAttempt(a)));
     const backendsSet = new Set(timeoutAttempts.map((a) => a.backend).filter((b) => typeof b === 'string' && b !== ''));
     const backends = backendsSet.size > 0 ? [...backendsSet].join(', ') : '不明';
     const wastedSecs = Math.round(timeoutAttempts.reduce((sum, a) => sum + Number(a.secs || 0), 0));
@@ -519,7 +581,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     const lastFailureTime = Math.max(...failures.map((row) => Date.parse(row.t)));
     return codexSuccessTimes.some((time) => time > lastFailureTime);
   };
-  const realEmpty = empty.filter((item) => !['infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed'].includes(item.reason));
+  const realEmpty = empty.filter((item) => !['infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
   const launchFailed = empty.filter((item) => item.reason === 'launch_failed');
   const authFailed = empty.filter((item) => item.reason === 'auth_failed');
   const modelAuthMismatch = empty.filter((item) => item.reason === 'model_auth_mismatch');
@@ -531,6 +593,8 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
   if (laneAbsent.length && !repairedAfter(laneAbsent)) findings.push({ id: 'codex_lane_unavailable', severity: 'high', title: 'codex レーンは WSL 不在のため使用不可（要修理）', evidence: [`${laneAbsent.length}件`, 'WSL ディストリ 0 件'], fixTask: "WSL にディストリが無い。wsl --install -d Ubuntu --no-launch → wsl -d Ubuntu -u root -- bash -lc 'curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; apt-get install -y nodejs; npm i -g @openai/codex' → Windows の %USERPROFILE%\\.codex\\auth.json を WSL の /root/.codex/auth.json にコピー → codex login status で確認 → codex-do で1ファイル作成を試し実測" });
   // 上限到達は欠陥ではないので fixTask を付けない low の可視化 finding とする。
   if (usageLimit.length) findings.push({ id: 'codex_usage_limit', severity: 'low', title: 'Codex は上限到達で停止（欠陥ではない）', evidence: [`${usageLimit.length}件`, ...reasonTop(usageLimit)] });
+  const incompleteFinal = empty.filter((item) => item.reason === 'incomplete_final_response');
+  if (incompleteFinal.length) findings.push({ id: 'codex_incomplete_final_response', severity: 'low', title: 'Codex は作業後の最終応答を残さず終了', evidence: [`${incompleteFinal.length}件`, ...reasonTop(incompleteFinal)] });
   // 起動前ゲートが止めた行も事実として残す。原因は codex 側ではなく指示(spec)側なので
   // codex_launch_failed とは別 id にし、fixTask を付けない(low)＝毎日の起票対象にしない。
   const preflightBlocked = empty.filter((item) => item.reason === 'preflight_blocked');
@@ -608,7 +672,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
           || /クールダウン中|起動を省略しました/.test(String(other.stderrTail || ''));
       });
     };
-    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked');
+    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
 	    // status:'ok' は API 呼出成功。out=0 でもレーン障害ではない（gemini プローブ行実測 2026-10-30〜11-01）。
 	    const attempts = allNonSkipped.filter((row) => emptyOutputReason(row) !== 'ok');
     // 24h 窓が cooldown だけで埋まる＝上限中で一度も試行していない。レーンは止まっているが
@@ -643,7 +707,9 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     // 上限・課金切れ・一過性ネットワークだけで全滅した行は「レーンが壊れている」証拠ではない。
     // 実測 2026-10-22: kimi の 24h 449 行 = http_429 440 + status:'network' 9(10.7秒で
     // タイムアウト) で、network を no_output 扱いしていたため毎日 high になっていた。
-    const benign = attempts.filter((row) => isQuotaLimitedRow(row) || emptyOutputReason(row) === 'infra_transient' || emptyOutputReason(row) === 'usage_limit');
+    // 課金切れの 403（isBillingSuspendedRow）も benign に含め、lane_outage_unrepaired へ落とさない
+    // （2026-11-27 実測: grok 6件 = xAI クレジット切れ HTTP403）。
+    const benign = attempts.filter((row) => isQuotaLimitedRow(row) || isBillingSuspendedRow(row) || emptyOutputReason(row) === 'infra_transient' || emptyOutputReason(row) === 'usage_limit');
     const billingSuspended = attempts.filter(isBillingSuspendedRow);
     // 行に reason が無い旧記録でも、llm-fallback が残した 24h の恒久課金切れ cooldown で判別できる。
     const billingCooldown = cooldown[provider]?.permanentBilling === true && Number(cooldown[provider]?.until) > nowMs;

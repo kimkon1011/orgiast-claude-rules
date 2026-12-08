@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202060212-6552",
+  "createdAt": "2026-12-02T06:02:12.083Z",
+  "dedupeKey": "estimate:306aa9675c61b7b83423:1a1f14b890624595",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T06:02:12.083Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T06:02:12.083Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／株式会社光明製作所。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 43025431\nhttps://imitsu.jp/mypage/supplier/competitions/15305687#2024806\n通知ID: 1a1f14b890624595",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

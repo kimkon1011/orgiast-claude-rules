@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { enqueueLimit } from './lib/usage-resume-queue.mjs';
 import { readHandoff, handoffLockEnabled } from './lib/handoff-store.mjs';
 import fs from 'node:fs';
 import { rotate, MAX_BYTES } from './next-session-rotate.mjs';
@@ -11,8 +12,39 @@ import { autoResumeAllowed } from './lib/auto-resume-policy.mjs';
 import { DEFAULT_REPO_MAP, parseRepoMap } from './feedback-to-issues.mjs';
 import { ledgerRows, runTaskLedger } from './task-ledger.mjs';
 import { alternateCheapProvider, autoSessionExecutor, buildClaudeHeadlessArgs, buildCheapCodeArgs, buildCodexDoArgs, cheapProvidersAllCooling, codexDoLaneEnabled, claudeFallbackEnabled, prepareExecutorRoot, recordFallbackToClaude, recordSkippedNoExecutor } from './auto-session-executor.mjs';
-import { findClaudeInVersionedDir, sanitizeClaudeSupervisorEnv } from './claude-exe.mjs';
+import { isLaneIncompatible } from './lib/lane-incompatible.mjs';
 import { sweepFile as sweepRescueTodoFile } from './rescue-todo-sweep.mjs';
+import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
+
+function fallbackSanitizeClaudeSupervisorEnv(parentEnv = process.env) {
+  const clean = {};
+  for (const [key, value] of Object.entries(parentEnv || {})) {
+    const upper = String(key || '').toUpperCase();
+    const retained = upper === 'CLAUDE_CODE_GIT_BASH_PATH' || upper === 'CLAUDE_CLI'
+      || upper === 'CLAUDE_CLI_PATH' || upper === 'CLAUDE_BIN';
+    const inherited = upper.startsWith('ANTHROPIC_') || upper === 'CLAUDE_CONFIG_DIR';
+    const leaked = !retained && (upper === 'CLAUDECODE' || upper.startsWith('CLAUDE_CODE_')
+      || upper.startsWith('CLAUDE_AGENT_SDK_') || upper === 'CLAUDE_PID'
+      || upper.startsWith('CLAUDE_PREVIEW_') || upper.startsWith('MCP_'));
+    if (inherited || !leaked) clean[key] = value;
+  }
+  return clean;
+}
+
+export async function loadClaudeExeHelpers(importModule = (specifier) => import(specifier), warn = console.error) {
+  try {
+    const helpers = await importModule('./claude-exe.mjs');
+    if (typeof helpers.findClaudeInVersionedDir !== 'function' || typeof helpers.sanitizeClaudeSupervisorEnv !== 'function') {
+      throw new Error('必要な export がありません');
+    }
+    return helpers;
+  } catch (error) {
+    warn(`[auto-session] claude-exe.mjs を読み込めないため実体探索だけスキップします: ${String(error?.message || error).split(/\r?\n/)[0]}`);
+    return { findClaudeInVersionedDir: () => null, sanitizeClaudeSupervisorEnv: fallbackSanitizeClaudeSupervisorEnv };
+  }
+}
+
+const { findClaudeInVersionedDir, sanitizeClaudeSupervisorEnv } = await loadClaudeExeHelpers();
 
 export { autoSessionExecutor } from './auto-session-executor.mjs';
 
@@ -20,6 +52,7 @@ const __dirname = import.meta.dirname;
 const REPO_ROOT = path.resolve(__dirname, '..');
 const MARKER = '<!-- NEXT-SESSION v1 -->';
 const SIX_HOURS = 6 * 60 * 60 * 1000;
+let seatGuardCache = null;
 export const ROLE_NAMES = ['tester', 'system-review', 'cost-check'];
 export const DEFAULT_REPO = path.resolve(import.meta.dirname, '..');
 export const BUILTIN_REPO_BY_KEYWORD = {
@@ -553,9 +586,9 @@ export function buildPrompt(todo, sections, repoCwd, summaryFile, timeoutMin = 6
     `## 固定の作業規約
 - セッションの作業ディレクトリは履歴を揃えるためのフォルダであり、実際の作業対象リポジトリは ${repoCwd} である。git は必ず \`git -C "${repoCwd}"\` の形で実行し、codex-do.mjs は \`--cwd "${repoCwd}"\` を付ける。裸の \`git status\` / \`git checkout\` は使わない。
 - Windows パスをシェルに渡すときは必ずダブルクォートで囲む。bash はクォート無しの \\ を食うため、--cwd C:\\... は壊れた相対パスになる（2026-10-20 に spawn_failed 6件の実害）。
-- 実装本体は \`node tools/codex-do.mjs "<指示>" --cwd "${repoCwd}" --origin unattended\` で Codex に委譲する（§1.18）。監督は設計・レビュー・検証だけ。調査・分類・要約だけの作業は \`--kind investigate|classify|summarize\` を付けて llm-ask(gemini/deepseek/groq)へ回し、Codex は実装・テスト実行だけに使う。終了コード75（stdout が \`{"status":"deferred"}\`）は失敗ではなく保留（Codex 上限中または無人割当超過）なので、\`retryAt\` 以降まで同じ項目を再試行せず、${summaryFile} に「保留」と記録して次の項目へ進む。
-- このセッションは \`claude -p\` の1回きりのヘッドレス実行である。ターンを終えた瞬間にプロセスごと終了し、起動中の子プロセスはすべて kill される。\`run_in_background: true\` と \`ScheduleWakeup\` は使用禁止で、フックでも deny される。「バックグラウンドで走らせて完了を待つ」と書いてターンを終えてはいけない。
-- \`codex-do.mjs\` は必ず前景で実行し、\`--timeout <秒>\` にセッションの残り時間より短い秒数を渡す。時間内に終わらない見込みなら待たず、そこまでの状態を ${summaryFile} に書き、作りかけのブランチを push して draft PR にするか、次回へ引き継いで終了する。
+- 実装本体は \`node tools/codex-do.mjs "<指示>" --cwd "${repoCwd}" --origin unattended\` で安いAI（Codex は使わない・kim 2026-12-05）へ委譲し、全滅（終了コード75）なら Claude Code 自身が実施する（§1.18）。監督は設計・レビュー・検証だけ。調査・分類・要約だけの作業は \`--kind investigate|classify|summarize\` を付けて llm-ask(gemini/deepseek/groq)へ回す。終了コード75（stdout が \`{"status":"deferred"}\`）は失敗ではなく保留（Codex 上限中または無人割当超過）なので、\`retryAt\` 以降まで同じ項目を再試行せず、${summaryFile} に「保留」と記録して次の項目へ進む。
+- このセッションは \`claude -p\` の1回きりのヘッドレス実行である。ターンを終えた瞬間にプロセスごと終了し、起動中の子プロセスはすべて kill される。\`run_in_background: true\` と \`ScheduleWakeup\` は使用禁止で、フックでも deny される。codex-doや他AIの委譲結果が得られなかったときに「待つ/待ち/完了を待って/結果を待っています」と書いてターンを終えてはいけない。それらの文を残すと stop-gate が W 型（委譲完了待ち）として記録し、毎晩の再発検証で恒久未解決扱いになる。代わりに「【継続】<説明>（次セッションで再実行）」の形式で ${summaryFile} に記録する。
+- \`codex-do.mjs\` は必ず前景で実行し、\`--timeout <秒>\` にセッションの残り時間より短い秒数を渡す。codex-doを起動する前に残り時間を確認する。まとめ開始（開始から${Math.max(0, timeoutMin - 10)}分）まで30分未満ならcodex-doを起動しない。代わりに継続項目として${summaryFile}に「【継続】codex-do: <説明>（残り時間不足のため次セッションで実行）」と記録し、次のTODOへ進む。時間内に終わらない見込みなら待たず、そこまでの状態を ${summaryFile} に書き、作りかけのブランチを push して draft PR にするか、次回へ引き継いで終了する。
 - 他セッションと作業ツリーを共有している。\`git add -A\` / \`git commit -a\` / \`git stash\` / \`git checkout -- .\` は禁止。自分が作成・変更したファイルだけをパス指定で \`git add\` する。着手前とコミット直前に \`git status --porcelain\` を撮り、差分が自分の変更だけであることを確認する。
 - ブランチは必ず main から切る。ブランチ名は \`auto/${day}-<短いスラグ>\`。
 - \`node --test tools/*.test.mjs\` が緑になるまで直す。
@@ -614,8 +647,8 @@ ${issue.body || '（本文なし）'}
 
 ## 実行環境
 - 実リポジトリは ${repoCwd}。git は \`git -C "${repoCwd}"\`、実装委譲は \`node tools/codex-do.mjs "<指示>" --cwd "${repoCwd}" --origin unattended\`（調査・分類・要約だけなら \`--kind investigate|classify|summarize\`）のように対象を明示する。終了コード75は失敗ではなく保留で、\`retryAt\` まで再試行しない。
-- このセッションは \`claude -p\` の1回きりのヘッドレス実行である。ターンを終えた瞬間にプロセスごと終了し、起動中の子プロセスはすべて kill される。\`run_in_background: true\` と \`ScheduleWakeup\` は使用禁止で、フックでも deny される。「バックグラウンドで走らせて完了を待つ」と書いてターンを終えてはいけない。
-- \`codex-do.mjs\` は必ず前景で実行し、\`--timeout <秒>\` にセッションの残り時間より短い秒数を渡す。時間内に終わらない見込みなら待たず、そこまでの状態を ${summaryFile} に書き、作りかけのブランチを push して draft PR にするか、次回へ引き継いで終了する。
+- このセッションは \`claude -p\` の1回きりのヘッドレス実行である。ターンを終えた瞬間にプロセスごと終了し、起動中の子プロセスはすべて kill される。\`run_in_background: true\` と \`ScheduleWakeup\` は使用禁止で、フックでも deny される。codex-doや他AIの委譲結果が得られなかったときに「待つ/待ち/完了を待って/結果を待っています」と書いてターンを終えてはいけない。代わりに「【継続】<説明>（次セッションで再実行）」の形式で ${summaryFile} に記録する。
+- \`codex-do.mjs\` は必ず前景で実行し、\`--timeout <秒>\` にセッションの残り時間より短い秒数を渡す。codex-doを起動する前に残り時間を確認する。まとめ開始（開始から${Math.max(1, timeoutMin - 10)}分）まで30分未満ならcodex-doを起動しない。代わりに継続項目として${summaryFile}に「【継続】codex-do: <説明>（残り時間不足のため次セッションで実行）」と記録し、次のTODOへ進む。時間内に終わらない見込みなら待たず、そこまでの状態を ${summaryFile} に書き、次回へ引き継いで終了する。
 - 作業経過を ${summaryFile} に逐次追記する。PR URL・PRタイトル・CI結果を必ず最後に記録する。
 - 5分を超える長時間ポーリングをしてはいけない。開始から ${Math.max(1, timeoutMin - 10)} 分でまとめに入る。
 
@@ -764,6 +797,24 @@ function extensionExecutables() {
 }
 
 export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutMs, runOptions = {}) {
+  const home = runOptions.home ?? process.env.ORGIAST_HOME ?? os.homedir();
+  let guardVerdict = runOptions.guardVerdict;
+  if (!guardVerdict) {
+    if (runOptions.evaluateGuard) guardVerdict = await runOptions.evaluateGuard({ home, env: process.env, caller: runOptions.headlessJob ?? 'auto-session' });
+    else {
+      const now = Date.now();
+      if (!seatGuardCache || seatGuardCache.home !== home || now - seatGuardCache.at > 60_000) seatGuardCache = { home, at: now, promise: evaluateClaudeSeatGuard({ home, env: process.env, caller: runOptions.headlessJob ?? 'auto-session' }) };
+      guardVerdict = await seatGuardCache.promise;
+    }
+  }
+  if (guardVerdict.blocked) {
+    const message = formatClaudeSeatGuardSkip(guardVerdict);
+    (runOptions.log ?? console.log)(message);
+    if (!runOptions.usageResume && /^(?:weekly|five-hour)-threshold$/.test(guardVerdict.reason || '') && guardVerdict.resetsAt) {
+      enqueueLimit({ executable, prompt, cwd: repoCwd, historyCwd, timeoutMs, resumeSessionId: runOptions.resumeSessionId, error: 'usage_limit: ' + guardVerdict.reason, resetAt: guardVerdict.resetsAt }, { home });
+    }
+    return { status: 'skipped', skippedSeatGuard: true, deferred: false, executorUsed: 'none', exitCode: 0, stdout: message, stderr: '' };
+  }
   if (runOptions.resumeSessionId && !autoResumeAllowed({ source: runOptions.resumeSource })) {
     return { status: 'skipped', skippedAutoResume: true, deferred: false, executorUsed: 'none', exitCode: null, stdout: '', stderr: 'auto-resume disabled by config/auto-resume.json' };
   }
@@ -772,7 +823,6 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
   const executorRoot = runOptions.executorRoot ?? prepareExecutorRoot({ repoRoot: REPO_ROOT });
   return new Promise((resolve) => {
     const startedAt = new Date();
-    const deadline = performance.now() + 2 * timeoutMs;
     const configuredChoice = autoSessionExecutor();
     // resumeSessionId が指定されたときは claude レーン（--resume 付き）で起動する。
     // cheap-code / codex は --resume 引数を捨てるため、元のセッションに再開が届かない
@@ -792,6 +842,9 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
     const codexLane = codexDoLaneEnabled();
     const promptFile = path.join(os.tmpdir(), `orgiast-auto-session-${process.pid}-${Date.now()}.txt`);
     if (choice.executor === 'cheap-code') fs.writeFileSync(promptFile, `[headless:auto-session]\n${prompt}`, 'utf8');
+    // Start the executor budget after synchronous configuration/prompt setup.
+    // Slow local file writes must not exhaust it before any lane is launched.
+    const deadline = performance.now() + 2 * timeoutMs;
     const launch = (fallback = false, codex = false) => {
       if (performance.now() >= deadline) { finish(null, '', '', false, fallback, true); return; }
       const cheap = choice.executor === 'cheap-code' && !fallback && !codex;
@@ -876,8 +929,12 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      executorAttempts.push({ executor: activeLane === 'cheap-code' ? `cheap-code:${cheapProvider}` : activeLane, status: timedOut ? 'timeout' : code === 0 ? 'success' : 'failure' });
-      if (cheap && timedOut && performance.now() < deadline) {
+      // cheap-code が unrecognized_model で exit 0 の空振りをすると、終了コードだけでは
+      // success になり次レーンへ進まない（2026-11-27 実測: runs/2026-11-27-8.json）。
+      // isLaneIncompatible は tools/lib/lane-incompatible.mjs の共有実装（codex-do からも re-export）。
+      const laneIncompatible = Boolean(cheap) && isLaneIncompatible(stdout, stderr, code);
+      executorAttempts.push({ executor: activeLane === 'cheap-code' ? `cheap-code:${cheapProvider}` : activeLane, status: timedOut ? 'timeout' : laneIncompatible ? 'incompatible' : code === 0 ? 'success' : 'failure' });
+      if (cheap && (timedOut || laneIncompatible) && performance.now() < deadline) {
         if (alternate) { alternateTried = true; cheapProvider = alternate; launch(false); return; }
         if (codexLane && !codexTried) { launch(false, true); return; }
       }
@@ -890,11 +947,18 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
         finish(code, stdout, stderr, launchFailed, false, false, true);
         return;
       }
-      finish(timedOut ? null : code, stdout, stderr, launchFailed, fallback, timedOut);
+      // 全レーン incompatible のまま code 0 で終わると通知が「成功」扱いになるため、
+      // 終了コードだけ非 0 にして status=failure にする（finish の契約は変えない）。
+      finish(timedOut ? null : (laneIncompatible && code === 0 ? 1 : code), stdout, stderr, launchFailed, fallback, timedOut);
     };
     child.on('close', complete);
     };
-    const finish = (code, stdout, stderr, launchFailed, fallback, timedOut = false, skippedNoExecutor = false) => { try { fs.rmSync(promptFile, { force: true }); } catch {} resolve({ startedAt: startedAt.toISOString(), endedAt: new Date().toISOString(), exitCode: code, status: timedOut ? 'timeout' : code === 0 ? 'success' : 'failure', launchFailed, fallbackToClaude: Boolean(fallback), skippedNoExecutor, executorAttempts, executorUsed: activeLane === 'cheap-code' ? `cheap-code:${cheapProvider}` : activeLane, ...(activeLane === 'codex-do' && code === 75 && !timedOut ? { deferred: true } : {}), stdout, stderr }); };
+    const finish = (code, stdout, stderr, launchFailed, fallback, timedOut = false, skippedNoExecutor = false) => {
+        if (!runOptions.usageResume) {
+          try { enqueueLimit({ executable, prompt, cwd: repoCwd, historyCwd, timeoutMs, resumeSessionId: runOptions.resumeSessionId, error: String(stdout) + '\n' + String(stderr) }, { home }); }
+        catch (error) { (runOptions.log ?? console.error)('usage-reset-resume enqueue failed: ' + (error.code || 'write-error')); }
+      }
+      try { fs.rmSync(promptFile, { force: true }); } catch {} resolve({ startedAt: startedAt.toISOString(), endedAt: new Date().toISOString(), exitCode: code, status: timedOut ? 'timeout' : code === 0 ? 'success' : 'failure', launchFailed, fallbackToClaude: Boolean(fallback), skippedNoExecutor, executorAttempts, executorUsed: activeLane === 'cheap-code' ? `cheap-code:${cheapProvider}` : activeLane, ...(activeLane === 'codex-do' && code === 75 && !timedOut ? { deferred: true } : {}), stdout, stderr }); };
     // 既存の呼び出し契約: executable 自体が不正なら cheap-code の選択状態にかかわらず起動失敗として返す。
     if (String(executable).includes('\0')) { finish(null, '', 'The argument contains null bytes', true, false); return; }
     // 2026-10-27 実測: deepseek 402 + glm 上限で2日連続 success 0。
@@ -1348,6 +1412,15 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       const resumeCommand = sessionId ? `claude --resume ${sessionId}` : '';
       let summary = '';
       try { summary = fs.readFileSync(summaryFile, 'utf8'); } catch {}
+      // cheap-code レーンは transcript が無いため summary ファイルが空のままになる
+      // （実作業の報告は stdout に出力されている）。フォールバックする。
+      if (!summary && result.executorUsed?.startsWith('cheap-code:') && result.status === 'success') {
+        const stdoutText = (result.stdout ?? '').trim();
+        if (stdoutText && stdoutText.length >= 40) {
+          summary = stdoutText;
+          try { fs.writeFileSync(summaryFile, summary, 'utf8'); } catch {}
+        }
+      }
       // 完走したものだけ「閉じた」扱いにする。timeout / failure は purge に退避させると
       // claude --resume で拾えなくなり、途中まで進んだ作業を追えなくなるため残す。
       const closedRegistered = result.status === 'success'

@@ -4,7 +4,15 @@
 
 # Codex CLI が作業ごとに置く一時ファイル(コミット対象外)
 .codex-task.md
+# ~/.codex/agents の写し。リポジトリ内に置かれると夜間の退避ブランチになる(2026-11-21 rescue/auto-session-20261121-203005)
+/.codex/agents/
 memory-shared/
+
+# assign-app の clone と feedback-history-link の clone。repo 直下に置かれると
+# git add -A が submodule (mode 160000) として拾い、rescue ブランチを作る
+# (2026-11-22 rescue/auto-session-20261122-082606 = これら2ファイルのみ)。
+/_assign-app-clone/
+/assign-wip-feedback-history-link/
 
 # gpage-fetch.mjs 用の playwright-core をローカルで npm install したときの成果物
 node_modules/
@@ -25,6 +33,9 @@ tmp-*/
 
 # $env:LOCALAPPDATA が未設定のまま PowerShell を起動すると repo 直下に掘られるキャッシュ
 /Microsoft/
+
+# PowerShell ModuleAnalysisCache file should be ignored at any level
+**/Microsoft/Windows/PowerShell/ModuleAnalysisCache
 
 # AWS CLI/SDK が cwd=repo で起動されたときに掘る空の既定設定ディレクトリ（機械ローカル）
 /.aws/
@@ -119,3 +130,16 @@ PR_BODY.md
 # PR本文の一時ファイル（rescue コミットへの混入防止）
 /.pr-body.md
 /pr-body*.md
+
+# Git Bash で区切りが失われ、repo 直下へ落ちた Windows 一時パス
+/[A-Za-z]:*
+/[A-Za-z]*
+gb-reports/
+
+# nightly-repo で毎晩 rescue/auto-session-* ブランチが生える再発を止めるための対応
+/task/
+/tpl/
+
+# auto-session-rescue が一時スキャン出力 .scan-out/*.json を拾って
+# rescue ブランチへ commit するのを防ぐ（2026-11-27 実測）
+.scan-out/

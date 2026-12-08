@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261106000514-aaa7",
+  "createdAt": "2026-11-06T00:05:14.231Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-06T00:05:14.231Z",
+  "kind": "info",
+  "source": "hook-budget-check",
+  "from": "hook-dispatch",
+  "text": "hook 過負荷を検知しました（直近1時間）。\nUserPromptSubmit: 打ち切り 0回/時、1呼出あたりhook合計平均 4.26秒、間引き 0本\nSessionStart: 打ち切り 0回/時、1呼出あたりhook合計平均 10.30秒、間引き 0本",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

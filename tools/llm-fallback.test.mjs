@@ -146,6 +146,73 @@ function temporaryFiles(t) {
   return { cooldownFile: path.join(dir, 'cooldown.json'), ledgerFile: path.join(dir, 'ledger.jsonl'), budgetFile: path.join(dir, 'budget.json'), laneHealthFile: path.join(dir, 'lane-health.json') };
 }
 
+function disabledRoutingFiles(t, entries) {
+  const files = temporaryFiles(t);
+  const home = path.dirname(files.cooldownFile);
+  fs.writeFileSync(path.join(home, 'lanes-disabled.json'), JSON.stringify(entries));
+  const previousProbe = process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER;
+  delete process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER;
+  t.after(() => {
+    if (previousProbe === undefined) delete process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER;
+    else process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER = previousProbe;
+  });
+  return files;
+}
+
+test('OpenRouter の有効な自動停止は経由候補のスキップ理由に出る', async (t) => {
+  const timestamp = 1_700_000_000_000;
+  const files = disabledRoutingFiles(t, { openrouter: { reason: 'failure_rate', until: timestamp + 60_000 } });
+  await assert.rejects(callWithFallback({
+    start: { provider: 'deepseek' }, chain: [{ provider: 'mistral' }],
+    ...files, now: () => timestamp,
+    payloadFor: () => assert.fail('disabled candidate must not build a request'),
+    fetchImpl: async () => assert.fail('disabled gateway must not be called'),
+  }), error => {
+    assert.match(error.message, /スキップ: openrouter\(disabled:failure_rate\)/);
+    assert.deepEqual(error.failures, []);
+    assert.deepEqual(error.skipped.map(({ provider, reason }) => ({ provider, reason })), [
+      { provider: 'openrouter', reason: 'disabled:failure_rate' },
+      { provider: 'openrouter', reason: 'disabled:failure_rate' },
+    ]);
+    return true;
+  });
+});
+
+test('OpenRouter の停止期限が過去なら経由候補を使える', async (t) => {
+  const timestamp = 1_700_000_000_000;
+  const files = disabledRoutingFiles(t, { openrouter: { reason: 'failure_rate', until: timestamp - 1 } });
+  let calls = 0;
+  const result = await callWithFallback({
+    start: { provider: 'deepseek' }, chain: [], ...files, now: () => timestamp,
+    payloadFor: requestFor,
+    fetchImpl: async () => { calls++; return new Response('{}'); },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.candidate.provider, 'openrouter');
+});
+
+test('DeepSeek の probe は元レーンの自動停止だけを解除する', async (t) => {
+  const timestamp = 1_700_000_000_000;
+  const entries = { deepseek: { reason: 'failure_rate', until: timestamp + 60_000 } };
+  const files = disabledRoutingFiles(t, entries);
+  const options = {
+    start: { provider: 'deepseek', model: 'deepseek-v4-pro' }, chain: [],
+    ...files, now: () => timestamp, payloadFor: requestFor,
+    fetchImpl: async () => new Response('{}'),
+  };
+  await assert.rejects(callWithFallback(options), /disabled:failure_rate/);
+  process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER = 'deepseek';
+  const result = await callWithFallback(options);
+  assert.equal(result.candidate.provider, 'openrouter');
+  assert.equal(result.candidate.model, 'deepseek/deepseek-v4-pro');
+  const file = path.join(path.dirname(files.cooldownFile), 'lanes-disabled.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), entries);
+  fs.writeFileSync(file, JSON.stringify({ ...entries, openrouter: entries.deepseek }));
+  await assert.rejects(callWithFallback(options), /openrouter\(disabled:failure_rate\)/);
+  fs.writeFileSync(file, JSON.stringify({ deepseek: { reason: 'manual' } }));
+  await assert.rejects(callWithFallback(options), /disabled:manual/);
+});
+
 test('本文に billing を含むだけの通常429は日次上限と誤判定せず短時間クールダウンにする', async (t) => {
   const files = temporaryFiles(t), timestamp = 1_700_000_000_000; let calls = 0;
   const body = 'Rate limit reached for model `openai/gpt-oss-120b`. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing';
@@ -201,6 +268,49 @@ test('lane-health.json の quota_wait 中のプロバイダは隔離ディレク
   assert.equal(result.candidate.provider, 'openrouter');
 });
 
+test('routing 先頭が quota_wait 中なら次の健全な候補を最初に呼ぶ', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000, attempted = [];
+  fs.writeFileSync(files.laneHealthFile, JSON.stringify({ lanes: { groq: { alive: false, reason: 'quota_wait', until: timestamp + 300_000 } } }));
+  const result = await callWithFallback({
+    start, chain: [second], ...files, now: () => timestamp,
+    payloadFor(candidate) { attempted.push(candidate.provider); return requestFor(); },
+    fetchImpl: async () => new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(attempted, ['openrouter']);
+  assert.equal(result.candidate.provider, 'openrouter');
+});
+
+test('全候補が quota_wait 中でも候補を復活させて呼ぶ', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000, attempted = [];
+  fs.writeFileSync(files.laneHealthFile, JSON.stringify({ lanes: {
+    groq: { alive: false, reason: 'quota_wait', until: timestamp + 300_000 },
+    openrouter: { alive: false, reason: 'quota_wait', until: timestamp + 300_000 },
+  } }));
+  const result = await callWithFallback({
+    start, chain: [second], ...files, now: () => timestamp,
+    payloadFor(candidate) { attempted.push(candidate.provider); return requestFor(); },
+    fetchImpl: async () => new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(attempted, ['groq']);
+  assert.equal(result.candidate.provider, 'groq');
+});
+
+test('明示指定した先頭候補は quota_wait 中でも警告して試行する', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000, attempted = [], errors = [];
+  fs.writeFileSync(files.laneHealthFile, JSON.stringify({ lanes: { groq: { alive: false, reason: 'quota_wait', until: timestamp + 300_000 } } }));
+  const original = console.error;
+  console.error = message => errors.push(String(message));
+  t.after(() => { console.error = original; });
+  const result = await callWithFallback({
+    start, chain: [second], explicitStart: true, ...files, now: () => timestamp,
+    payloadFor(candidate) { attempted.push(candidate.provider); return requestFor(); },
+    fetchImpl: async () => new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(attempted, ['groq']);
+  assert.equal(result.candidate.provider, 'groq');
+  assert.equal(errors.filter(line => line.includes('明示指定された groq は quota_wait 中')).length, 1);
+});
+
 test('429 で reset 時刻が本文から取れた場合 lane-health.json に quota_wait を書く', async (t) => {
   const files = temporaryFiles(t), timestamp = 1_700_000_000_000; let calls = 0;
   await callWithFallback({
@@ -214,6 +324,36 @@ test('429 で reset 時刻が本文から取れた場合 lane-health.json に qu
   assert.equal(health.lanes.groq.reason, 'quota_wait');
   assert.equal(health.lanes.groq.alive, false);
   assert.ok(health.lanes.groq.until > timestamp);
+});
+
+test('reset 時刻付きの枯渇系429は同一プロバイダを再試行しない', async (t) => {
+  const files = temporaryFiles(t), timestamp = 1_700_000_000_000, attempted = [], waits = [];
+  const result = await callWithFallback({
+    start, chain: [second], ...files, now: () => timestamp,
+    payloadFor(candidate) { attempted.push(candidate.provider); return requestFor(); },
+    sleepImpl: async ms => waits.push(ms),
+    fetchImpl: async () => attempted.length === 1
+      ? new Response('{"error":{"message":"Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-11-26 19:53:29"}}', { status: 429 })
+      : new Response('{}', { status: 200 }),
+  });
+  assert.deepEqual(attempted, ['groq', 'openrouter']);
+  assert.deepEqual(waits, []);
+  assert.equal(result.candidate.provider, 'openrouter');
+});
+
+test('一時的な429は従来どおり同一プロバイダを再試行する', async (t) => {
+  const files = temporaryFiles(t); let calls = 0; const waits = [];
+  const result = await callWithFallback({
+    start, chain: [second], ...files,
+    payloadFor: requestFor, sleepImpl: async ms => waits.push(ms),
+    fetchImpl: async () => ++calls === 1
+      ? new Response('rate limit; retry shortly', { status: 429, headers: { 'Retry-After': '1' } })
+      : new Response('{}', { status: 200 }),
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1000]);
+  assert.equal(result.candidate.provider, 'groq');
+  assert.equal(result.attempt, 1);
 });
 
 test('402 はプロバイダを24時間クールダウンに記録する', async (t) => {

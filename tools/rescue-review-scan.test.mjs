@@ -27,8 +27,8 @@ test('dirOf の解決結果は絶対パスで実在し cwd に依存しない', 
 });
 
 // 実 git を叩く既定実装と同じシグネチャ (dir, args) の関数。
-function realGit(dir, args) {
-  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+function realGit(dir, args, stdio) {
+  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: stdio ?? ['ignore', 'pipe', 'pipe'] });
 }
 
 function fixture(t, { featureBranch = false, squashedMerge = false, cherryPickedFirst = false, ignoredArtifact = false } = {}) {
@@ -36,79 +36,80 @@ function fixture(t, { featureBranch = false, squashedMerge = false, cherryPicked
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const repo = path.join(root, 'repo');
   fs.mkdirSync(repo);
+  const gitRun = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-b', 'main');
-  git('config', 'user.name', 'Test');
-  git('config', 'user.email', 'test@example.invalid');
+  gitRun('init', '-b', 'main');
+  gitRun('config', 'user.name', 'Test');
+  gitRun('config', 'user.email', 'test@example.invalid');
   fs.writeFileSync(path.join(repo, 'a.txt'), 'base');
-  git('add', '.');
-  git('commit', '-m', 'base');
+  gitRun('add', '.');
+  gitRun('commit', '-m', 'base');
 
   if (ignoredArtifact) {
     fs.writeFileSync(path.join(repo, '.gitignore'), '.stall-sweeper/\n');
-    git('add', '.gitignore');
-    git('commit', '-m', 'ignore runtime artifacts');
-    git('checkout', '-b', 'rescue/ignored', 'main');
+    gitRun('add', '.gitignore');
+    gitRun('commit', '-m', 'ignore runtime artifacts');
+    gitRun('checkout', '-b', 'rescue/ignored', 'main');
     fs.mkdirSync(path.join(repo, '.stall-sweeper'));
     fs.writeFileSync(path.join(repo, '.stall-sweeper', 'probe.evidence.md'), 'runtime evidence\n');
-    git('add', '-f', '.stall-sweeper/probe.evidence.md');
-    git('commit', '-m', 'rescue ignored artifact');
-    git('checkout', 'main');
+    gitRun('add', '-f', '.stall-sweeper/probe.evidence.md');
+    gitRun('commit', '-m', 'rescue ignored artifact');
+    gitRun('checkout', 'main');
   }
 
   // rescue/u1: a.txt を x に変更
-  git('checkout', '-b', 'rescue/u1', 'main');
+  gitRun('checkout', '-b', 'rescue/u1', 'main');
   fs.writeFileSync(path.join(repo, 'a.txt'), 'x');
-  git('add', '.');
-  git('commit', '-m', 'u1 change');
-  git('checkout', 'main');
+  gitRun('add', '.');
+  gitRun('commit', '-m', 'u1 change');
+  gitRun('checkout', 'main');
 
   // rescue/u2: u1 と同一変更(内容が同じなのでパッチが一致し duplicate になる)
-  git('checkout', '-b', 'rescue/u2', 'main');
+  gitRun('checkout', '-b', 'rescue/u2', 'main');
   fs.writeFileSync(path.join(repo, 'a.txt'), 'x');
-  git('add', '.');
-  git('commit', '-m', 'u2 same change');
-  git('checkout', 'main');
+  gitRun('add', '.');
+  gitRun('commit', '-m', 'u2 same change');
+  gitRun('checkout', 'main');
 
   // rescue/cov: main と同一位置(変更コミット無し)
-  git('branch', 'rescue/cov', 'main');
+  gitRun('branch', 'rescue/cov', 'main');
 
   // rescue/u3: b.txt を新規追加
-  git('checkout', '-b', 'rescue/u3', 'main');
+  gitRun('checkout', '-b', 'rescue/u3', 'main');
   fs.writeFileSync(path.join(repo, 'b.txt'), 'new');
-  git('add', '.');
-  git('commit', '-m', 'u3 add b');
-  git('checkout', 'main');
+  gitRun('add', '.');
+  gitRun('commit', '-m', 'u3 add b');
+  gitRun('checkout', 'main');
 
   // feat/f1: u3 と同一変更(別名の枝に保全されている = covered-by-branch の材料)
   if (featureBranch) {
-    git('checkout', '-b', 'feat/f1', 'main');
+    gitRun('checkout', '-b', 'feat/f1', 'main');
     fs.writeFileSync(path.join(repo, 'b.txt'), 'new');
-    git('add', '.');
-    git('commit', '-m', 'f1 same as u3');
-    git('checkout', 'main');
+    gitRun('add', '.');
+    gitRun('commit', '-m', 'f1 same as u3');
+    gitRun('checkout', 'main');
   }
 
   if (squashedMerge) {
-    git('checkout', '-b', 'rescue/squashed', 'main');
+    gitRun('checkout', '-b', 'rescue/squashed', 'main');
     fs.writeFileSync(path.join(repo, 'a.txt'), 'squashed');
-    git('add', '.');
-    git('commit', '-m', 'squashed change');
-    git('checkout', 'main');
-    git('merge', '--squash', 'rescue/squashed');
-    git('commit', '-m', 'squash merged');
+    gitRun('add', '.');
+    gitRun('commit', '-m', 'squashed change');
+    gitRun('checkout', 'main');
+    gitRun('merge', '--squash', 'rescue/squashed');
+    gitRun('commit', '-m', 'squash merged');
   }
   if (cherryPickedFirst) {
-    git('checkout', '-b', 'rescue/partial', 'main');
+    gitRun('checkout', '-b', 'rescue/partial', 'main');
     fs.writeFileSync(path.join(repo, 'a.txt'), 'p1');
-    git('add', '.');
-    git('commit', '-m', 'partial first');
+    gitRun('add', '.');
+    gitRun('commit', '-m', 'partial first');
     const first = git('rev-parse', 'HEAD').trim();
     fs.writeFileSync(path.join(repo, 'c.txt'), 'p2');
-    git('add', '.');
-    git('commit', '-m', 'partial second');
-    git('checkout', 'main');
-    git('cherry-pick', first);
+    gitRun('add', '.');
+    gitRun('commit', '-m', 'partial second');
+    gitRun('checkout', 'main');
+    gitRun('cherry-pick', first);
   }
 
   return { root, repo, git };
@@ -200,6 +201,24 @@ test('戻り値はブランチ名昇順', t => {
   assert.deepEqual(names, [...names].sort());
 });
 
+test('branches を渡すと指定した rescue ブランチだけを走査する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['rescue/u3'] }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/u3']);
+});
+
+test('branches の origin/ 付き名前はローカル rescue ブランチに一致する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['origin/rescue/u1'] }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/u1']);
+});
+
+test('branches 未指定なら従来どおり全 rescue ブランチを走査する', t => {
+  const f = fixture(t);
+  const names = scanRescueBranches({ repo: f.repo, main: 'main' }).map(b => b.branch);
+  assert.deepEqual(names, ['rescue/cov', 'rescue/u1', 'rescue/u2', 'rescue/u3']);
+});
+
 test('git 失敗は該当枝だけ status=error にし、例外を外に出さない', t => {
   const f = fixture(t);
   const stub = (dir, args) => {
@@ -248,30 +267,31 @@ test('unique でも全ファイルがノイズなら既定出力にレビュー�
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const repo = path.join(root, 'repo');
   fs.mkdirSync(repo);
+  const gitRun = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-b', 'main');
-  git('config', 'user.name', 'Test');
-  git('config', 'user.email', 'test@example.invalid');
+  gitRun('init', '-b', 'main');
+  gitRun('config', 'user.name', 'Test');
+  gitRun('config', 'user.email', 'test@example.invalid');
   fs.writeFileSync(path.join(repo, 'a.txt'), 'base');
-  git('add', '.');
-  git('commit', '-m', 'base');
+  gitRun('add', '.');
+  gitRun('commit', '-m', 'base');
 
   // ノイズのみ: tools/handoff-audit-knowledge.json
-  git('checkout', '-b', 'rescue/knowledge-only', 'main');
+  gitRun('checkout', '-b', 'rescue/knowledge-only', 'main');
   fs.mkdirSync(path.join(repo, 'tools'));
   fs.writeFileSync(path.join(repo, 'tools', 'handoff-audit-knowledge.json'), '[]\n');
-  git('add', '.');
-  git('commit', '-m', 'knowledge only');
-  git('checkout', 'main');
+  gitRun('add', '.');
+  gitRun('commit', '-m', 'knowledge only');
+  gitRun('checkout', 'main');
 
   // ノイズ + 通常ファイル: 印を付けてはいけない
-  git('checkout', '-b', 'rescue/mixed', 'main');
+  gitRun('checkout', '-b', 'rescue/mixed', 'main');
   fs.mkdirSync(path.join(repo, 'tools'), { recursive: true });
   fs.writeFileSync(path.join(repo, 'tools', 'handoff-audit-knowledge.json'), '[1]\n');
   fs.writeFileSync(path.join(repo, 'a.txt'), 'changed');
-  git('add', '.');
-  git('commit', '-m', 'mixed');
-  git('checkout', 'main');
+  gitRun('add', '.');
+  gitRun('commit', '-m', 'mixed');
+  gitRun('checkout', 'main');
 
   const script = path.join(dirOf(import.meta.url), 'rescue-review-scan.mjs');
   const out = execFileSync(process.execPath, [script, '--repo', repo, '--main', 'main'], { encoding: 'utf8' });
@@ -414,6 +434,19 @@ test('main が同じ箇所を改訂済みなら covered-in-main に分類する'
   assert.equal(json.summary.coveredInMain, 1);
 });
 
+test('covered-in-main の対象だけなら比較 ref 一覧を取得しない', t => {
+  const f = supersededFixture(t);
+  const commands = [];
+  const git = (dir, args) => {
+    commands.push(args);
+    return realGit(dir, args);
+  };
+  const results = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['rescue/draft'], git });
+  assert.equal(results[0].status, 'covered-in-main');
+  assert.equal(commands.filter(args => args[0] === 'for-each-ref').length, 1, 'rescue ブランチ一覧以外の for-each-ref は呼ばない');
+  assert.equal(commands.some(args => args[0] === 'for-each-ref' && args[2] !== 'refs/heads/rescue/'), false);
+});
+
 test('追加行が main に存在しない新規機能は unique のまま', t => {
   const f = supersededFixture(t, { novel: true });
   const b = byBranch(scanRescueBranches({ repo: f.repo, main: 'main' }))['rescue/draft'];
@@ -431,6 +464,53 @@ test('変更ファイルが main に存在しなければ unique に残す', t =
   const f = supersededFixture(t, { missingFile: true });
   const b = byBranch(scanRescueBranches({ repo: f.repo, main: 'main' }))['rescue/draft'];
   assert.equal(b.status, 'unique');
+});
+
+function exactCoverageFixture(t, { differs = false } = {}) {
+  const f = fixture(t);
+  const target = path.join(f.repo, 'exact.js');
+  fs.writeFileSync(target, 'keep();\nshared();\nshared();\n');
+  f.git('add', 'exact.js');
+  f.git('commit', '-m', 'exact base');
+  f.git('checkout', '-b', 'rescue/exact');
+  fs.writeFileSync(target, 'keep();\nshared();\n');
+  f.git('add', 'exact.js');
+  f.git('commit', '-m', 'remove one shared line');
+  f.git('checkout', 'main');
+  fs.writeFileSync(target, differs ? 'keep();\nmainOnly();\nshared();\n' : 'keep();\nshared();\n');
+  fs.writeFileSync(path.join(f.repo, 'main-only.txt'), 'make the main patch-id distinct\n');
+  f.git('add', '.');
+  f.git('commit', '-m', 'independent main revision');
+  return f;
+}
+
+test('触ったファイルが main と完全一致なら共通の削除行が残っていても exact covered-in-main になる', t => {
+  const f = exactCoverageFixture(t);
+  assert.equal(f.git('diff', '--name-only', 'main', 'rescue/exact', '--', 'exact.js').trim(), '');
+  const b = byBranch(scanRescueBranches({ repo: f.repo, main: 'main' }))['rescue/exact'];
+  assert.equal(b.status, 'covered-in-main');
+  assert.deepEqual(b.coveredInMain, { exact: true });
+});
+
+test('触ったファイルが main と違えば exact covered-in-main にはしない', t => {
+  const f = exactCoverageFixture(t, { differs: true });
+  const b = byBranch(scanRescueBranches({ repo: f.repo, main: 'main' }))['rescue/exact'];
+  assert.equal(b.status, 'unique');
+  assert.equal(b.coveredInMain, undefined);
+});
+
+test('厳密判定の git diff は main と branch の二点比較を使う', t => {
+  const f = exactCoverageFixture(t);
+  const commands = [];
+  const git = (dir, args) => {
+    commands.push(args);
+    return realGit(dir, args);
+  };
+  const [result] = scanRescueBranches({ repo: f.repo, main: 'main', branches: ['rescue/exact'], git });
+  assert.equal(result.coveredInMain.exact, true);
+  const exactDiff = commands.find(args => args[0] === 'diff' && args[1] === '--name-only' && args.includes('--'));
+  assert.deepEqual(exactDiff.slice(0, 5), ['diff', '--name-only', 'main', 'rescue/exact', '--']);
+  assert.equal(exactDiff.some(arg => arg === 'main...rescue/exact'), false);
 });
 
 test('isNoisePath は fleet 指令・実行時成果物・.tmp- をノイズと判定する', () => {
@@ -529,19 +609,20 @@ test('CLI --todo は実対象が無ければ (なし) を出す', t => {
   // 全 unique がノイズ相当になる枝だけのリポジトリ
   const g = fs.mkdtempSync(path.join(os.tmpdir(), 'rescue-review-scan-todo-'));
   t.after(() => fs.rmSync(g, { recursive: true, force: true }));
+  const gitRun = (...args) => execFileSync('git', ['-C', g, ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
   const git = (...args) => execFileSync('git', ['-C', g, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-b', 'main');
-  git('config', 'user.name', 'Test');
-  git('config', 'user.email', 'test@example.invalid');
+  gitRun('init', '-b', 'main');
+  gitRun('config', 'user.name', 'Test');
+  gitRun('config', 'user.email', 'test@example.invalid');
   fs.writeFileSync(path.join(g, 'a.txt'), 'base');
-  git('add', '.');
-  git('commit', '-m', 'base');
-  git('checkout', '-b', 'rescue/onlynoise', 'main');
+  gitRun('add', '.');
+  gitRun('commit', '-m', 'base');
+  gitRun('checkout', '-b', 'rescue/onlynoise', 'main');
   fs.mkdirSync(path.join(g, '.work'));
   fs.writeFileSync(path.join(g, '.work', 'scratch.md'), 'x\n');
-  git('add', '-f', '.');
-  git('commit', '-m', 'only noise');
-  git('checkout', 'main');
+  gitRun('add', '-f', '.');
+  gitRun('commit', '-m', 'only noise');
+  gitRun('checkout', 'main');
   const empty = execFileSync(process.execPath, [script, '--repo', g, '--main', 'main', '--todo'], { encoding: 'utf8' });
   assert.deepEqual(empty.trim().split('\n'), ['## rescue レビュー TODO (unique 1 → 実対象 0)', '- (なし)']);
 });

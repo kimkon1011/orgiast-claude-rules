@@ -25,6 +25,22 @@ export { codexSessionDirs, collectCodexUsage } from './usage-stats.mjs';
 export const EXECUTOR_PRICING = COST_PER_MILLION;
 
 // Legacy consumers also use ledger USD; old token-only rows are unmeasured.
+export function buildCronFlags(results) {
+  const flags = [];
+  for (const result of results || []) {
+    if (result.status === 'ok' || result.status === 'skip' || result.status === 'unknown') continue;
+    const isGitHubWorkflow = !result.key?.startsWith('local#') && !result.key?.endsWith('#delivery');
+    if (isGitHubWorkflow) {
+      if (result.status === 'never') flags.push(`🚨 cron停止: ${result.label} — schedule の成功履歴なし。gh run list --event=schedule で確認し permissions:{actions:read} を点検`);
+      else if (result.status === 'stale') flags.push(`🚨 cron停止: ${result.label} — schedule の最終成功 ${String(result.lastSuccess).slice(0, 10)}(${Math.floor(result.ageDays)}日前)。gh run list --event=schedule で確認し permissions:{actions:read} を点検`);
+      else flags.push(result.line || `🚨 ${result.label}: 状態 ${result.status}`);
+    } else {
+      flags.push(result.line || `🚨 ${result.label}: 状態 ${result.status}`);
+    }
+  }
+  return flags;
+}
+
 export function summarizeGeminiMonth(rows, { now = new Date(), usdJpy = 150 } = {}) {
   const status = summarizeGeminiBudget(rows, { now, usdJpy });
   const searches = rows.filter((r) => r?.provider === 'gemini' && Number.isFinite(Date.parse(r.t)) && new Date(r.t).getTime() <= new Date(now).getTime() && new Date(Date.parse(r.t) + 9 * 3600000).toISOString().slice(0, 7) === status.month).reduce((n, r) => n + (r.searches ?? (r.grounded ? 1 : 0)), 0);
@@ -124,10 +140,7 @@ const cronCheckedAt = Date.parse(cronLiveness?.t || '');
 if (!Number.isFinite(cronCheckedAt) || Date.now() - cronCheckedAt >= 2 * 864e5) {
   flags.push('⚠️ cron生存点検が未実行(node tools/cron-liveness-check.mjs)');
 } else {
-  for (const result of cronLiveness?.results || []) {
-    if (result.status === 'never') flags.push(`🚨 cron停止: ${result.label} — schedule の成功履歴なし。gh run list --event=schedule で確認し permissions:{actions:read} を点検`);
-    if (result.status === 'stale') flags.push(`🚨 cron停止: ${result.label} — schedule の最終成功 ${String(result.lastSuccess).slice(0, 10)}(${Math.floor(result.ageDays)}日前)。gh run list --event=schedule で確認し permissions:{actions:read} を点検`);
-  }
+  flags.push(...buildCronFlags(cronLiveness?.results || []));
 }
 const TARGET_DELEG = 0.50;
 const TARGET_LINES = 0.50;
@@ -141,10 +154,9 @@ if (claudeByModel.fable > 0) {
     flags.push(`🚨 Fable5使用を検出(out ${(claudeByModel.fable / 1000).toFixed(0)}k tok)=§1.16 全用途禁止(別課金枠)。発生元: ${topFableSource?.sessionId || '特定不能'}（最終 ${latestText}）— そのセッションで /model opus か /session-close。user明示指定が無ければ即停止`);
   }
 }
-if (claudeOut >= 1e6 && typeof linesRatio === 'number' && Number.isFinite(linesRatio) && linesRatio < TARGET_LINES) flags.push(`🚨 実装の委譲不足: 行ベース委譲率${(linesRatio * 100).toFixed(0)}%(目標${TARGET_LINES * 100}%↑)。実装→Codex/量産→Groq/汎用安→OpenRouter/中量級→Kimi K3 へ回す`);
+if (claudeOut >= 1e6 && typeof linesRatio === 'number' && Number.isFinite(linesRatio) && linesRatio < TARGET_LINES) flags.push(`🚨 実装の委譲不足: 行ベース委譲率${(linesRatio * 100).toFixed(0)}%(目標${TARGET_LINES * 100}%↑)。量産→Groq/汎用安→OpenRouter/中量級→Kimi K3 へ回す`);
 else if (claudeOut >= 1e6 && typeof linesRatio === 'number' && Number.isFinite(linesRatio) && linesRatio >= TARGET_LINES && delegRatio < TARGET_DELEG) flags.push(`ℹ️ 実装は委譲できている(行ベース${(linesRatio * 100).toFixed(0)}%)が、監督の出力量自体が大きい(トークン委譲率${(delegRatio * 100).toFixed(0)}% / 監督out ${(claudeOut / 1000).toFixed(0)}k tok)。thinking と報告文が主因で、これは品質を削らない限り下がらない — 判定には使わない`);
-else if (claudeOut >= 1e6 && delegRatio < TARGET_DELEG) flags.push(`🚨 委譲不足: Claude出力${(claudeOut / 1000).toFixed(0)}k tokなのに委譲率${(delegRatio * 100).toFixed(0)}%(目標${TARGET_DELEG * 100}%↑、Codex分は計上済み。行ベース算出不能のためフォールバック)。実装→Codex/量産→Groq/汎用安→OpenRouter/中量級の生成・推論→Kimi K3(別課金プール) へ回す`);
-if (codexSessions === 0) flags.push('⚠️ Codex未使用=実装を監督が抱えている疑い。実装はCodexへ委譲する');
+else if (claudeOut >= 1e6 && delegRatio < TARGET_DELEG) flags.push(`🚨 委譲不足: Claude出力${(claudeOut / 1000).toFixed(0)}k tokなのに委譲率${(delegRatio * 100).toFixed(0)}%(目標${TARGET_DELEG * 100}%↑、Codex分は計上済み。行ベース算出不能のためフォールバック)。量産→Groq/汎用安→OpenRouter/中量級の生成・推論→Kimi K3(別課金プール) へ回す`);
 if (prev && typeof prev.claudeOut === 'number' && claudeOut > prev.claudeOut * 1.15 && work <= prev.work) flags.push(`🚨 利用効率悪化: Claude出力 ${(prev.claudeOut / 1000).toFixed(0)}k→${(claudeOut / 1000).toFixed(0)}k tok 増だが作業量(${workKind}) ${prev.work}→${work} 増えず。誤ルーティング/やり直し/呼びすぎを点検`);
 if (claudeByModel.opus && claudeOut && (claudeByModel.opus / claudeOut) > 0.5) flags.push(`⚠️ Opus比率高(${((claudeByModel.opus / claudeOut) * 100).toFixed(0)}%)。監督は最小限に、実装/生成は委譲(§1.18)`);
 const unused = [];

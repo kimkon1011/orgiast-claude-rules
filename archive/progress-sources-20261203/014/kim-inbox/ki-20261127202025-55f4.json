@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261127202025-55f4",
+  "createdAt": "2026-11-27T20:20:25.955Z",
+  "sessionId": "ec6735de-ce25-4330-864a-1e91ece01042",
+  "dedupeKey": "ec6735de-ce25-4330-864a-1e91ece01042",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T20:20:25.955Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜W2株式会社（森下様）の既存作業に合流し、現状の要約と次の連絡の下書きを作る（何\n理由: 送信の承認が必要\n確認事項: 佐藤優奈さんの「送ってよい」の承認を得る",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T02:47:05.440Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "8f0fb2276bcbe98cca9482c97d80012db70897d1947a92da8b1f1d18de32dbd2",
+    "count": 1,
+    "lastAt": "2026-12-01T02:47:43.896Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-12-01",
+        "at": "2026-12-01T02:47:43.896Z"
+      }
+    }
+  }
+}

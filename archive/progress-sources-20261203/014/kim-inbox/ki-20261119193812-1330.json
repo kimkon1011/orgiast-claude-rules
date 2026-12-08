@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261119193812-1330",
+  "createdAt": "2026-11-19T19:38:12.276Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-19T19:38:12.276Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-19T19:38:12.276Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "夜間の初期設定で問題が起きたため、変更を安全な場所に退避しました。確認が必要です。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

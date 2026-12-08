@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appendTodo, applyTriageResult, parseArgs, parseVerdict, rewritePendingSection, runTriage } from './ai-news-triage.mjs';
+import { appendTodo, applyTriageResult, isSelfPublishing, parseArgs, parseVerdict, rewritePendingSection, runTriage } from './ai-news-triage.mjs';
 
 function fixture(t, records, digest = '前\n### 未処理の提案 1件\n- [P-0001] 旧 — 確認（確度: high / 要検証）\n<!-- AI-NEWS-END -->\n後') {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-news-triage-'));
@@ -176,6 +176,65 @@ test('判定JSONの解析失敗ログに応答model / attemptを残す', async (
   assert.equal(failure.model, 'openai/gpt-oss-120b');
   assert.equal(failure.attempt, 1);
   assert.equal(failure.failover, true);
+});
+
+test('isSelfPublishing が自社PR TIMESを検出する', () => {
+  assert.ok(isSelfPublishing('https://prtimes.jp/main/html/rd/p/000000038.000055979.html'));
+  assert.ok(!isSelfPublishing('https://prtimes.jp/main/html/rd/p/000000001.000000002.html'));
+});
+
+test('isSelfPublishing が自社ドメインを検出する', () => {
+  assert.ok(isSelfPublishing('https://orgiast.jp/news'));
+  assert.ok(isSelfPublishing('https://sub.orgiast.jp/page'));
+  assert.ok(isSelfPublishing('https://www.event-shop.jp/booth'));
+  assert.ok(isSelfPublishing('https://event-shop.jp/'));
+  assert.ok(!isSelfPublishing('https://example.com/news'));
+  assert.ok(!isSelfPublishing('https://prtimes.jp/main/html/rd/p/000000003.000000004.html'));
+});
+
+test('isSelfPublishing がタイトルから株式会社オージャストを検出する', () => {
+  assert.ok(isSelfPublishing('https://external.test', '株式会社オージャスト、新サービス発表'));
+  assert.ok(!isSelfPublishing('https://external.test', '他社のニュース'));
+});
+
+test('isSelfPublishing が空値やnullを安全に扱う', () => {
+  assert.equal(isSelfPublishing(''), false);
+  assert.equal(isSelfPublishing(null), false);
+  assert.equal(isSelfPublishing(undefined), false);
+});
+
+test('自社発信のみの検索結果はLLMを呼ばずunclearを返す', async (t) => {
+  const { home } = fixture(t, [proposal]);
+  let llmCalled = false;
+  const result = await runTriage({
+    home,
+    args: ['--dry-run'],
+    search: async () => ({ answer: 'オージャストのプレスリリース', urls: [{ title: '新サービス発表', url: 'https://prtimes.jp/main/html/rd/p/000000038.000055979.html' }, { title: '会社案内', url: 'https://orgiast.jp/company' }] }),
+    llm: async () => { llmCalled = true; return { text: '{"verdict":"confirmed","adopt":true}', provider: 'groq' }; },
+    log() {},
+  });
+  assert.equal(llmCalled, false);
+  assert.equal(result.processed, 1);
+  assert.equal(result.records[0].verdict, 'unclear');
+  assert.equal(result.records[0].adopt, false);
+});
+
+test('自社発信と外部URLが混在すると自社のみ除外される', async (t) => {
+  const { home } = fixture(t, [proposal]);
+  let passedUrls;
+  const result = await runTriage({
+    home,
+    args: ['--dry-run'],
+    search: async () => ({ answer: '複数の情報', urls: [{ title: '自社PR', url: 'https://prtimes.jp/main/html/rd/p/000000038.000055979.html' }, { title: '外部記事', url: 'https://example.test/news' }] }),
+    llm: async (req) => {
+      passedUrls = req.messages[1].content;
+      return { text: '{"verdict":"confirmed","finding":"確認済み","adopt":true,"reason":"有用"}', provider: 'groq' };
+    },
+    log() {},
+  });
+  assert.equal(result.processed, 1);
+  assert.ok(passedUrls.includes('example.test'));
+  assert.ok(!passedUrls.includes('prtimes.jp'));
 });
 
 function readSaved(base) {

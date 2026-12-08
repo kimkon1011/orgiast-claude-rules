@@ -4,8 +4,29 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { skipReason, run, options, execute, main, resumedParentId, saveJson } from './stalled-session-resume.mjs';
+import { skipReason, run, options, execute, main, resumedParentId, saveJson, deferredPhrase, hourlyEventLimit } from './stalled-session-resume.mjs';
 import { buildClaudeHeadlessArgs } from './auto-session-executor.mjs';
+
+test('hourly の先送り表現と上限を判定する', () => {
+  for (const text of ['次回やる', '次の起動で対応', '17:02以降に再開', '上限解除待ち']) assert.equal(deferredPhrase(text), true);
+  assert.equal(deferredPhrase('調査は完了した'), false);
+  const now = new Date(2026, 10, 25, 12).getTime();
+  assert.equal(hourlyEventLimit([{ sessionId: 'a', at: now - 1 }, { sessionId: 'b', at: now - 2 }], 'c', now, { hourlyCap: 2, perSessionDailyCap: 6 }), 'global');
+  assert.equal(hourlyEventLimit([{ sessionId: 'a', at: now - 2 * 3600000 }, { sessionId: 'a', at: now - 3 * 3600000 }], 'a', now, { hourlyCap: 4, perSessionDailyCap: 2 }), 'daily');
+});
+
+test('hourlyEventLimit は起動しなかった disabled/no-executor を数えない', () => {
+  const now = Date.parse('2026-11-25T03:00:00Z');
+  const disabledAttempts = Array.from({ length: 4 }, (_, index) => ({
+    sessionId: `disabled-${index}`,
+    at: now - (index + 1) * 1000,
+    outcome: 'disabled',
+  }));
+  assert.equal(hourlyEventLimit(disabledAttempts, 'target', now), null);
+
+  const noExecutorAttempts = disabledAttempts.map((attempt) => ({ ...attempt, outcome: 'no-executor' }));
+  assert.equal(hourlyEventLimit(noExecutorAttempts, 'target', now), null);
+});
 
 async function fixture(t, count = 5) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'stalled-test-'));
@@ -14,6 +35,9 @@ async function fixture(t, count = 5) {
   let calls = 0, notices = 0;
   const records = Array.from({ length: count }, (_, i) => ({ sessionId: `session-${i}`, displayTitle: `Task ${i}`, file: `file-${i}`, cwd: home, status: '要対応', score: 100 - i, ageDays: 1 }));
   const io = { home, openChecks: () => [{ check: "fixture" }], executeCheck: () => ({ code: 0 }), addItem: async () => ({ id: 'test-ask' }), now: () => time, detect: async () => records, stat: async () => ({ mtimeMs: time - 86400000 }),
+    classifyHourly: async () => ({ action: 'resume', reason: 'fixture', nextStep: '検証を実行', fingerprint: 'fixture' }),
+    evaluateGuard: async () => ({ blocked: false, reason: 'below-threshold', weeklyPercent: 20, fiveHourPercent: 10 }),
+    publishHeartbeat: async () => ({ pushed: true }),
     execute: async () => { calls++; return { outcome: 'no-progress' }; }, notify: async () => { notices++; return { delivered: 'dm' }; } };
   const file = path.join(home, '.claude/stalled-session-resume.json');
   return { io, file, records, next: () => { time += 86400000; }, calls: () => calls, notices: () => notices, ledger: async () => JSON.parse(await fs.readFile(file, 'utf8')) };
@@ -59,7 +83,7 @@ test('saveJson cleans up and preserves the original error when rename fails', as
 test('0 stalled: no execution or notification', async t => {
   const f = await fixture(t, 0); await run(options([], {}), f.io); assert.equal(f.calls(), 0); assert.equal(f.notices(), 0);
 });
-test('自動再開無効時は起動せず同じセッションを1回だけ通知する', async t => {
+test('自動再開無効時（恒久設定）は起動せず kim-inbox 通知も行わない', async t => {
   const f = await fixture(t, 1);
   await fs.mkdir(path.dirname(f.file), { recursive: true });
   await fs.writeFile(f.file, JSON.stringify({ version: 1, nights: {}, sessions: { 'session-0': { attempts: [], noProgress: 3 } } }));
@@ -71,7 +95,7 @@ test('自動再開無効時は起動せず同じセッションを1回だけ通�
     await run(options(['--limit', '0'], {}), f.io);
     await run(options([], {}), f.io);
     assert.equal(f.calls(), 0);
-    assert.equal(inbox, 1);
+    assert.equal(inbox, 0);
     assert.ok((await f.ledger()).autoResumeDisabledNotified['session-0']);
   } finally { process.env.ORGIAST_AUTO_RESUME = before; }
 });
@@ -189,6 +213,31 @@ test('missing transcript is skipped without aborting the run', async t => {
   assert.equal(r.rows[0].skip, '会話ファイル欠損'); assert.equal(r.rows[1].skip, '');
   assert.equal(f.calls(), 1); assert.equal(r.results.length, 1);
   assert.equal((await f.ledger()).sessions['session-0'].skipReason, '会話ファイル欠損');
+});
+test('transcript removed after collection skips only that hourly session', async t => {
+  const f = await fixture(t, 2);
+  f.io.execute = async record => {
+    if (record.sessionId !== 'session-0') return { outcome: 'progressed', reason: 'processed' };
+    return execute(record, { hourly: true, timeoutMs: 1000 }, {
+      hourlyResumePolicy: () => ({ hourlyResume: true, planUsageStopPct: 85 }),
+      evaluateGuard: async () => ({ blocked: false, reason: 'below-threshold', weeklyPercent: 20, fiveHourPercent: 10 }),
+      fetchHourlyPlanUsage: async () => ({ available: true, fiveHour: { utilization: 20 }, sevenDay: { utilization: 30 } }),
+      acquireSessionLock: () => () => {},
+      randomUUID: () => 'fork-session',
+      stat: async () => { throw Object.assign(new Error('missing transcript'), { code: 'ENOENT' }); },
+      runningProcesses: async () => [],
+    });
+  };
+  const result = await run(options([], {}), f.io);
+  assert.deepEqual(result.results.map(({ sessionId, outcome, reason }) => ({ sessionId, outcome, reason })), [
+    { sessionId: 'session-0', outcome: 'skipped', reason: 'transcript-missing' },
+    { sessionId: 'session-1', outcome: 'progressed', reason: 'processed' },
+  ]);
+  const logFile = path.join(f.io.home, '.claude', 'logs', 'stalled-session-sweep.jsonl');
+  const log = JSON.parse((await fs.readFile(logFile, 'utf8')).trim().split('\n').at(-1));
+  assert.equal(log.outcome, 'ran');
+  assert.equal(log.counts.progressed, 1);
+  assert.equal(log.counts.skipped, 1);
 });
 test('non-ENOENT stat errors still reject', async t => {
   const f = await fixture(t, 1);
@@ -464,12 +513,13 @@ test('dedicated sweep registration and required converge manifest', async () => 
   assert.match(ps, /& \$node --check \$sweepScript\s+if \(\$LASTEXITCODE -ne 0\) \{ throw "node --check failed: \$sweepScript" \}/);
   assert.ok(ps.indexOf('& $node --check $sweepScript') < ps.indexOf('Register-ScheduledTask'));
   assert.match(ps, /New-HiddenScheduledTaskAction -Execute \$node -ChildArgument @\(\$sweepScript\) -WorkingDirectory \$repo/);
+  assert.match(ps, /Disable-ScheduledTask -TaskName 'OrgiastStalledSessionSweep'/);
   assert.match(ps, /-At 3:05am -RandomDelay \(New-TimeSpan -Minutes 2\)/);
   assert.match(ps, /-StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit \(New-TimeSpan -Hours 5\)/);
   const manifest = JSON.parse(await fs.readFile(new URL('./setup-manifest.json', import.meta.url), 'utf8'));
   const sweep = manifest.items.find(i => i.id === 'task:stalled-session-sweep');
   assert.equal(sweep.severity, 'required'); assert.equal(sweep.type, 'scheduled-task');
-  assert.deepEqual(sweep.spec, { requireActionTarget: true, maxRunAgeHours: 50, name: 'OrgiastStalledSessionSweep' });
+  assert.deepEqual(sweep.spec, { requireActionTarget: true, maxRunAgeHours: 50, expectDisabled: true, name: 'OrgiastStalledSessionSweep' });
   assert.deepEqual(sweep.repair, ['register-stalled-session-nightly.mjs']);
 });
 
@@ -572,7 +622,7 @@ test('executor metadata survives timeout/failure/success and overdue prompt carr
     let prompt;
     const executorAttempts = [{ executor: 'cheap-code:deepseek', status: 'timeout' }, { executor: 'cheap-code:glm', status }];
     const result = await execute({ sessionId: 'test', cwd: '/fixture' }, { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-      executable: 'fixture', execFile: async () => { throw new Error('not installed'); }, runChild: async (_, text) => { prompt = text; return { status, executorUsed: 'cheap-code:glm', executorAttempts }; }, readReport: async () => null
+      evaluateGuard: async () => ({ blocked: false }), executable: 'fixture', execFile: async () => { throw new Error('not installed'); }, runChild: async (_, text) => { prompt = text; return { status, executorUsed: 'cheap-code:glm', executorAttempts }; }, readReport: async () => null
     });
     assert.equal(result.executor, 'cheap-code:glm'); assert.deepEqual(result.executorAttempts, executorAttempts);
     assert.match(prompt, /待機期限 09\/23 12:00/); assert.match(prompt, /node tools\/kim-inbox.mjs/); assert.match(prompt, /期限を書き換えるだけで終えない/);
@@ -583,14 +633,15 @@ test('exceptions retain explicit not-started executor in persisted attempt', asy
   await run(options([], {}), f.io);
   assert.equal((await f.ledger()).sessions['session-0'].attempts[0].executor, 'not-started');
 });
-test('overdue task uses hidden runner, 15 minute trigger and verified settings with required repair', async () => {
+test('hourly task uses hidden runner, hourly :20 trigger and verified settings with required repair', async () => {
   const ps = await fs.readFile(new URL('./register-stalled-session-nightly.ps1', import.meta.url), 'utf8');
-  assert.match(ps, /New-HiddenScheduledTaskAction -Execute \$node -ChildArgument @\(\$sweepScript, '--overdue'\)/);
-  assert.match(ps, /-RepetitionInterval \(New-TimeSpan -Minutes 15\)/);
+  assert.match(ps, /New-HiddenScheduledTaskAction -Execute 'powershell.exe'.*\$nb, '-Target', 'tools\\stalled-session-resume.mjs', '--hourly'/);
+  assert.match(ps, /AddMinutes\(20\)/);
+  assert.match(ps, /-RepetitionInterval \(New-TimeSpan -Hours 1\)/);
   assert.match(ps, /-MultipleInstances IgnoreNew -ExecutionTimeLimit \(New-TimeSpan -Hours 2\)/);
   assert.match(ps, /Get-ScheduledTask -TaskName 'OrgiastWaitDeadlineResume'/);
   assert.match(ps, /\$waitTask.Actions.Arguments -ne \$waitAction.Arguments/);
-  assert.match(ps, /\$waitTask.Triggers\[0\].Repetition.Interval -ne 'PT15M'/);
+  assert.match(ps, /\$waitTask.Triggers\[0\].Repetition.Interval -ne 'PT1H'/);
   assert.match(ps, /\$waitTask.Settings.StartWhenAvailable/);
   const manifest = JSON.parse(await fs.readFile(new URL('./setup-manifest.json', import.meta.url), 'utf8'));
   const item = manifest.items.find(i => i.id === 'task:wait-deadline-resume');
@@ -740,25 +791,25 @@ test('overdue 3rd attempt progressed does not notify and does not block retry', 
   time += 61 * 60000;
   assert.equal((await run(config, f.io)).results.length, 0);
 });
-test('overdue 3 no-progress attempts retire and notify exactly once', async t => {
-  const f = await fixture(t, 1); let time = new Date(2026, 8, 23, 22, 40).getTime(); let notices = []; let callCount = 0;
+test('overdue 3 no-progress attempts retire and add one kim-inbox ask', async t => {
+  const f = await fixture(t, 1); let time = new Date(2026, 8, 23, 22, 40).getTime(); let asks = []; let callCount = 0;
   f.io.now = () => time;
   f.records[0].displayTitle = '【09/23/12:00まで】Task';
   f.io.execute = async () => { callCount++; return { outcome: 'no-progress', reason: 'done' }; };
-  f.io.notify = async msg => { notices.push(msg); return { delivered: 'dm' }; };
+  f.io.addItem = async (_home, item) => { asks.push(item); return item; };
   const config = options(['--overdue'], {});
   await run(config, f.io); time += 61 * 60000;
   await run(config, f.io); time += 61 * 60000;
   const r3 = await run(config, f.io);
   assert.equal(r3.results[0].outcome, 'no-progress');
   assert.equal(callCount, 3);
-  const stopped = notices.filter(n => n.includes('期限切れ再開を3回試しても進まないため自動再開を止めました'));
+  const stopped = asks.filter(n => n.source === 'stall-hourly-no-progress');
   assert.equal(stopped.length, 1);
   time += 61 * 60000;
   const r4 = await run(config, f.io);
   assert.equal(r4.results.length, 0);
   assert.equal(r4.rows[0].skip, '3回進捗なし');
-  assert.equal(notices.filter(n => n.includes('期限切れ再開を3回試しても進まないため自動再開を止めました')).length, 1);
+  assert.equal(asks.filter(n => n.source === 'stall-hourly-no-progress').length, 1);
 });
 
 test('overdue limit 2 rotates fairly through five candidates in three runs', async t => {
@@ -948,7 +999,7 @@ test('closed ledger と古いタイトルより最新待機フッターを優先
 test('overdue invokes claude --resume and removes API credentials', async t => {
   const f = await fixture(t, 1); let size = 10; const calls = [];
   const result = await execute(f.records[0], { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-    executable: 'claude-fixture', stat: async () => ({ size }),
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'claude-fixture', stat: async () => ({ size }),
     execFile: async (exe, args, opts) => {
       calls.push(args); assert.equal(exe, 'claude-fixture');
       assert.equal(Object.hasOwn(opts.env, 'ANTHROPIC_API_KEY'), false);
@@ -960,10 +1011,49 @@ test('overdue invokes claude --resume and removes API credentials', async t => {
   });
   assert.equal(calls.length, 2); assert.equal(result.outcome, 'progressed'); assert.equal(result.resumedInSession, true);
 });
+test('hourly with wait invokes claude --resume when hourly resume is enabled', async t => {
+  const f = await fixture(t, 1); let size = 10; const calls = [];
+  const result = await execute(f.records[0], { timeoutMs: 1000, event: 'hourly', wait: { key: 'deadline', label: '09/23 12:00' } }, {
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, fetchClaudePlanUsage: async () => ({ available: false }), runningProcesses: () => [], verifyFork: async () => true,
+    hourlyResumePolicy: () => ({ hourlyResume: true }), executable: 'claude-fixture', stat: async () => ({ size }),
+    execFile: async (_, args) => {
+      calls.push(args);
+      if (args[0] === '--help') return { stdout: '--resume --print' };
+      size++;
+      return { stdout: '' };
+    },
+    runChild: () => assert.fail('fallback forbidden'), readReport: async () => ({ state: 'progressed', evidence: 'verified' }),
+  });
+  assert.deepEqual(calls[0].slice(0, 3), ['--resume', 'session-0', '--fork-session']);
+  assert.equal(result.outcome, 'progressed');
+});
+test('hourly without wait invokes claude --resume with a natural deferred prompt', async t => {
+  const f = await fixture(t, 1); let size = 10; let prompt;
+  const result = await execute(f.records[0], { timeoutMs: 1000, event: 'hourly' }, {
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, fetchClaudePlanUsage: async () => ({ available: false }), runningProcesses: () => [], verifyFork: async () => true,
+    hourlyResumePolicy: () => ({ hourlyResume: true }), executable: 'claude-fixture', stat: async () => ({ size }),
+    execFile: async (_, args) => {
+      if (args[0] === '--help') return { stdout: '--resume --print' };
+      prompt = args.at(-1); size++;
+      return { stdout: '' };
+    },
+    runChild: () => assert.fail('fallback forbidden'), readReport: async () => ({ state: 'progressed', evidence: 'verified' }),
+  });
+  assert.match(prompt, /先送りしたまま止まっています/);
+  assert.doesNotMatch(prompt, /待機期限 .* を過ぎました/);
+  assert.equal(result.outcome, 'progressed');
+});
+test('hourly remains disabled when hourly resume is disabled', async t => {
+  const f = await fixture(t, 1);
+  const result = await execute(f.records[0], { timeoutMs: 1000, event: 'hourly', wait: { key: 'deadline', label: '09/23 12:00' } }, {
+    hourlyResumePolicy: () => ({ hourlyResume: false }), execFile: () => assert.fail('no CLI'), runChild: () => assert.fail('no child'),
+  });
+  assert.equal(result.outcome, 'disabled');
+});
 test('fallback success without transcript growth remains eligible next tick', async t => {
   const f = await fixture(t, 1); f.records[0].displayTitle = '【09/23/12:00まで】Task';
   f.io.execute = (r, opts) => execute(r, opts, {
-    executable: 'missing', execFile: async () => { throw new Error('ENOENT'); }, stat: async () => ({ size: 10 }),
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'missing', execFile: async () => { throw new Error('ENOENT'); }, stat: async () => ({ size: 10 }),
     runChild: async () => ({ status: 'success' }), readReport: async () => ({ state: 'done', evidence: 'verified' }),
   });
   const config = options(['--overdue'], {});
@@ -984,7 +1074,7 @@ test('overdue cap overflow runs before higher scoring new work on next tick', as
 test('Claude timeout never starts fallback and cannot claim progress without transcript', async t => {
   const f = await fixture(t, 1);
   const result = await execute(f.records[0], { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-    executable: 'fixture', stat: async () => ({ size: 10 }), execFile: async (_, args) => {
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'fixture', stat: async () => ({ size: 10 }), execFile: async (_, args) => {
       if (args[0] === '--help') return { stdout: '--resume --print' };
       throw Object.assign(new Error('timeout'), { killed: true });
     }, runChild: () => assert.fail('fallback after timeout'), readReport: async () => null,
@@ -1124,4 +1214,36 @@ test('台帳の対象セッションの open check が達成されたときだ�
     return { outcome: 'progressed' };
   };
   assert.equal((await run(options(['--overdue'], {}), f.io)).results[0].outcome, 'progressed');
+});
+
+test('hourly は利用上限時に余裕のあるPCへ秘密を除いて移管し、24時間内は再送しない', async t => {
+  const f = await fixture(t, 1);
+  Object.assign(f.records[0], { firstPrompt: 'token=secret-value-1234567890', lastAssistantText: '次回に再開', cwd: f.io.home });
+  f.io.fetchClaudePlanUsage = async () => ({ available: true, fiveHour: { utilization: 90 }, sevenDay: { utilization: 10 } });
+  f.io.hourlyResumePolicy = () => ({ hourlyResume: true, hourlyCap: 4, perSessionDailyCap: 6, planUsageStopPct: 85 });
+  f.io.fleetRows = [{ label: '011-PC', hasBeacon: true, beaconAt: new Date(f.io.now()).toISOString(), planFiveHourPct: 10, planSevenDayPct: 20 }];
+  const bodies = [];
+  f.io.directiveSender = argv => { bodies.push(argv); return { id: 'directive-1' }; };
+  const first = await run(options(['--hourly'], {}), f.io);
+  assert.equal(first.rows[0].skip, '移管済み');
+  assert.equal(bodies.length, 1);
+  const bodyFile = bodies[0][bodies[0].indexOf('--body-file') + 1];
+  assert.doesNotMatch(await fs.readFile(bodyFile, 'utf8'), /secret-value/);
+  const second = await run(options(['--hourly'], {}), f.io);
+  assert.equal(bodies.length, 1);
+  assert.notEqual(second.rows[0].skip, '');
+});
+
+test('hourly は7日以内の常設許可セッションを最優先にし、許可名を再開に渡す', async t => {
+  const f = await fixture(t, 2);
+  for (const record of f.records) Object.assign(record, { firstPrompt: '依頼', lastAssistantText: '次回に再開' });
+  const ledgerDir = path.join(f.io.home, '.claude', 'stall-ledger');
+  await fs.mkdir(ledgerDir, { recursive: true });
+  await fs.writeFile(path.join(ledgerDir, 'standing-sends.jsonl'), `${JSON.stringify({ at: new Date(f.io.now()).toISOString(), sessionId: 'session-1', permissionId: 'sales-1day-followup' })}\n`);
+  f.io.fetchClaudePlanUsage = async () => ({ available: true, fiveHour: { utilization: 10 }, sevenDay: { utilization: 10 } });
+  f.io.hourlyResumePolicy = () => ({ hourlyResume: true, hourlyCap: 4, perSessionDailyCap: 6, planUsageStopPct: 85 });
+  const order = [];
+  f.io.execute = async (record, opts) => { order.push([record.sessionId, opts.standingPermission]); return { outcome: 'progressed' }; };
+  await run(options(['--hourly'], {}), f.io);
+  assert.deepEqual(order[0], ['session-1', '営業の1日待ち後の送信']);
 });

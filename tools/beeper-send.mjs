@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Beeper メッセージ送信 CLI。
+// 一回にまとめる：出す前に同じ案件・同じ相手・同じ締切の作業（直送・控え・別送・追加署名など）を全部洗い出して1回にまとめる。分けるときは理由を書く（詳細はCLAUDE.md『一回にまとめる』）
 // Beeper Desktop API 経由でメッセージを送信し、送信結果を読み戻して JSON 出力する。
 //
 // 使い方:
-//   node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid>
+//   node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid> [--internal-opt-in]
 //
 // exit コード:
 //   0: 正常送信（stdout に JSON）
@@ -17,7 +18,13 @@ import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { BeeperApiError, sendMessage, listMessages, listChats } from './beeper-api.mjs';
 import * as beeperApi from './beeper-api.mjs';
+import { checkBeeperReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
+import { writePreSendPass } from './lib/pre-send-marker.mjs';
 import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { isInternalBeeperChat } from './lib/internal-senders.mjs';
+import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
+import { prepareTemaSend } from './lib/unattended-tema.mjs';
+import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 
 import { TITLE, assertStandingScope, claimStandingAttempt, findChat } from './lahaina-standing-policy.mjs';
@@ -150,7 +157,7 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
     && matchesBeeperText(message.text, text);
 }
 
-export async function beeperSend(options, { readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000 } = {}) {
+export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved } = {}) {
   const { chatID, bodyFile, replyTo, queueID, receiptID, home } = options;
 
   if (!chatID) throw new Error('--chat が必要です');
@@ -160,7 +167,16 @@ export async function beeperSend(options, { readMessages = listMessages, readCha
 
   // 本文は必ずファイルから
   const rawText = fs.readFileSync(bodyFile, 'utf8');
-  const text = rawText.trim();
+  let text = rawText.trim();
+  if (!text) throw new Error('本文が空です');
+  if (!options.skipHandbackGuard) {
+    try { await prepareTemaSend(text, { ...options, home, channel: 'beeper', source: 'beeper-send', to: chatID }); }
+    catch (error) {
+      if (error?.code === 'HANDBACK_BLOCKED') throw Object.assign(error, { exitCode: 4 });
+      throw error;
+    }
+  }
+  text = stripHumanOnly(text).trim();
   if (!text) throw new Error('本文が空です');
   if (findSecretaryBookingUrls(text).length) throw Object.assign(new Error(SECRETARY_BOOKING_URL_REASON), { exitCode: 1 });
 
@@ -196,24 +212,40 @@ export async function beeperSend(options, { readMessages = listMessages, readCha
     }
   }
 
-  await assertContextApproved({ channel: 'beeper', target: chatID, text, home, getLatest: async () => {
+  if (options.internalOptIn === true) {
+    if (!isInternalBeeperChatFn(chatID, { home })) {
+      const err = new Error(`--internal-opt-in は社内チャットだけに使えます（config/internal-senders.json の beeperInternalChats に ${chatID} がありません）。社外宛ては金さんの承認が必要です。`);
+      err.code = 'INTERNAL_OPT_IN_NOT_INTERNAL';
+      err.exitCode = 1;
+      throw err;
+    }
+  }
+
+  await assertContextApprovedFn({ channel: 'beeper', target: chatID, text, home, ...(options.internalOptIn === true ? { internalOptIn: true } : {}), getLatest: async () => {
     const latest = await readMessages(chatID, { limit: 1 });
     return latestOf((latest.items || []).map(m => ({ id: m.id, at: m.timestamp })));
   }});
 
   // Recheck after all asynchronous context checks, then reserve the date durably.
+  assertReplyCheck(await preSendCheck({ chatID, draft: text, now: clock(), imageNotes: options.imageNotes, saveDir: options.saveDir, ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {}) }));
   if (standing) {
     const date = await validateStanding();
     verifyReceipt(home, queueID, receiptID);
     claimStandingAttempt(home, date, queueID, clock());
   }
   const dispatchedAt = Date.now();
+  const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || referenceAt,
+    ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {})};
+  const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
+  writePreSendPass({ chatID, text, home });
   // 4. 送信
-  const result = await send(chatID, text, replyTo ? { replyToMessageID: replyTo } : {});
+  const result = await send(chatID, text, replyTo ? { replyToMessageID: replyTo } : {}, { env: { ...process.env, ORGIAST_HOME: home } });
 
   if (!result || !result.pendingMessageID) {
     throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
   }
+  // 配信受付後の読み戻し失敗でも再送を許さないよう、受付IDを先に記録する。
+  const cleaned = await cleanup({...checkInput,sentMessageId:result.pendingMessageID,scheduledSends:checked?.input?.scheduledSends},{home});
 
   // 5. 読み戻し（最大 15 秒待つ）
   let messageID = null;
@@ -250,6 +282,7 @@ export async function beeperSend(options, { readMessages = listMessages, readCha
     return {
       ok: false,
       uncertain: true,
+      ...(cleaned?.cardNotice ? { cardNotice: cleaned.cardNotice } : {}),
       pendingMessageID: result.pendingMessageID,
       chatID: result.chatID || chatID,
       reason: '送信は完了しましたが、メッセージIDを読み戻せませんでした',
@@ -263,6 +296,7 @@ export async function beeperSend(options, { readMessages = listMessages, readCha
   return {
     ok: true,
     messageID,
+    ...(cleaned?.cardNotice ? { cardNotice: cleaned.cardNotice } : {}),
     sentAt,
     pendingMessageID: result.pendingMessageID,
     chatID: result.chatID || chatID,
@@ -271,18 +305,21 @@ export async function beeperSend(options, { readMessages = listMessages, readCha
 
 // ── CLI ──────────────────────────────────────────────────────────────
 
-async function main(args = process.argv.slice(2)) {
+export async function main(args = process.argv.slice(2), deps = {}) {
   const val = (flag, fallback) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : fallback; };
   const has = flag => args.includes(flag);
 
   if (has('--help') || args.length === 0) {
-    console.error(`使い方: node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid>
+    console.error(`使い方: node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid> [--internal-opt-in]
 
   --chat <id>       必須。Beeper Chat ID
   --body-file <path> 必須。本文ファイル
   --reply-to <id>    返信先メッセージ ID
   --queue-id <id>    必須。reply-queue の項目 ID
   --receipt <rid>    必須。reply-queue の receipt ID
+  --internal-opt-in  config/internal-senders.json に登録済みの社内チャットだけ承認を省略
+  --image-notes <path> 添付を読んで記録した説明のJSON
+  --save-dir <path> 添付の保存先
 `);
     process.exit(1);
   }
@@ -293,17 +330,30 @@ async function main(args = process.argv.slice(2)) {
   const replyTo = val('--reply-to', undefined);
   const queueID = val('--queue-id', '');
   const receiptID = val('--receipt', '');
+  const internalOptIn = has('--internal-opt-in');
 
   if (has('--dry-run')) {
     if (!chatID || !bodyFile) { console.error('--dry-run にも --chat と --body-file が必要です'); return 1; }
-    const dryText = fs.readFileSync(bodyFile, 'utf8').trim();
+    if (internalOptIn && !isInternalBeeperChat(chatID, { home })) {
+      console.error(`--internal-opt-in は社内チャットだけに使えます（config/internal-senders.json の beeperInternalChats に ${chatID} がありません）。社外宛ては金さんの承認が必要です。`);
+      return 1;
+    }
+    let dryText = fs.readFileSync(bodyFile, 'utf8').trim();
+    try { assertNoHandback(dryText, { env: process.env }); }
+    catch (error) {
+      if (error?.code === 'HANDBACK_BLOCKED') { console.error(error.message); return 4; }
+      throw error;
+    }
+    dryText = stripHumanOnly(dryText).trim();
     if (findSecretaryBookingUrls(dryText).length) { console.error(SECRETARY_BOOKING_URL_REASON); return 1; }
     console.log(JSON.stringify({ dryRun: true, chatID, textLength: dryText.length }));
     return 0;
   }
 
   try {
-    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home });
+    const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
+    const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
+    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn }, deps);
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

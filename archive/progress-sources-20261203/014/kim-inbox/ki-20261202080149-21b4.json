@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202080149-21b4",
+  "createdAt": "2026-12-02T08:01:49.753Z",
+  "dedupeKey": "estimate:2988d4b27a5d0d0ed84d:1a09d43268406866",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T08:01:49.753Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T08:01:49.753Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／日本文教出版。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 42713418\nhttps://imitsu.jp/mypage/supplier/competitions/15146085#2010721\n通知ID: 1a09d43268406866",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -12,7 +12,7 @@ import { redactForShare } from './lib/share-secrets.mjs';
 import { parseEnvText } from './env-kv.mjs';
 import { machineIdentity } from './machine-identity.mjs';
 import { addDecision, listDecisions } from './pending-decisions.mjs';
-import { loadOptin, redactSecrets, consentCommand, validExecCwd, truncateAnswer } from './fleet-agent.mjs';
+import { loadOptin, redactSecrets, consentCommand, validExecCwd, resolveExecCwd, truncateAnswer } from './fleet-agent.mjs';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { relayQuestions, readQuestion, clearResume, reconcileResumes, collectQuestions, validSessionId, RESUME_LIMIT_MS, HUB_LABEL } from './fleet-question-relay.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
@@ -23,6 +23,7 @@ import { fetchMailTargets } from './fleet-mail-targets.mjs';
 import { allowedReadonlyPrompt } from './lib/fleet-selfcheck-prompt.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { reapStalePolls } from './lib/fleet-poll-reaper.mjs';
+import { filterPcsFor, taskCategory } from './lib/account-scope.mjs';
 export { resolveFleetLabel, dailyRuleCompliance };
 export { RECLAIM_STALE_MS } from './lib/reclaim-lock.mjs';
 
@@ -37,6 +38,28 @@ export function isFleetHub(label, config) {
   return label === (config.FLEET_HUB || HUB_LABEL);
 }
 
+/**
+ * 送信元ラベルが FLEET_HUB の PC からのものかを判定（別名対応）。
+ * @param {string} from - 送信元ラベル（mail.from）
+ * @param {object} config - fleet-sheet.env のパース結果（FLEET_HUB を含む）
+ * @param {object} [pcMap] - fleet-pc-map.json の内容（別名解決に使用）
+ * @returns {boolean}
+ */
+export function isHubSender(from, config, pcMap = {}) {
+  if (!config.FLEET_HUB) return false;
+  if (from === config.FLEET_HUB) return true;
+  // FLEET_HUB が HUB_LABEL（kim-PC）の場合、pcMap の別名も許容（大小文字無視）
+  if (config.FLEET_HUB === HUB_LABEL && pcMap && typeof pcMap === 'object') {
+    const hubEntry = pcMap[HUB_LABEL];
+    if (!hubEntry || typeof hubEntry !== 'object') return false;
+    const hostname = String(hubEntry.hostname || '').toLowerCase();
+    const aliases = (Array.isArray(hubEntry.aliases) ? hubEntry.aliases : []).map(a => String(a).toLowerCase());
+    const fromLower = String(from).toLowerCase();
+    return fromLower === hostname || aliases.includes(fromLower);
+  }
+  return false;
+}
+
 export function seatSendGate({ to, kimOperated, subject = '', why = '', body = '', reason = '' }) {
   const matches = /マージ|merge|push\s*権限|権限|招待|鍵|キー|token|トークン|DWD|Vercel|Supabase|kim-PC\s*(?:にしか|でしか|でないと)/i;
   const blocked = /^kim-PC(?:$|[/:@])/i.test(String(to).trim()) && kimOperated && matches.test(`${subject}\n${why}\n${body}`);
@@ -46,6 +69,7 @@ export function seatSendGate({ to, kimOperated, subject = '', why = '', body = '
 const ownRepo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DELIVERABLE_POLL_FRESH_MS = 24 * 60 * 60 * 1000;
 // 宛先の最終 poll 表示用（fleet-status.mjs と同じ JST 表記・経過時間表記）。
 function jstShort(ms) {
   const date = new Date(ms + JST_OFFSET_MS);
@@ -147,8 +171,14 @@ export async function resolveDeliverableTarget({ to, home, now = Date.now, fetch
   const { buildFleetStatus } = await import('./fleet-status.mjs');
   const rows = buildFleetStatus({ pcMap: pcMap ?? {}, beacons: result.beacons, serverPolls: result.serverPolls, now: now() });
   const polled = rows.filter(row => row.pollAt);
-  if (polled.some(row => row.label === label)) return { status: 'ok', to: label };
   const twins = new Set(sameMachineLabels(label, pcMap));
+  const own = polled.find(row => row.label === label);
+  if (own && own.pollAgeMs > DELIVERABLE_POLL_FRESH_MS) {
+    const freshAlt = polled.filter(row => twins.has(row.label) && row.pollAgeMs <= DELIVERABLE_POLL_FRESH_MS)
+      .sort((a, b) => Date.parse(b.pollAt) - Date.parse(a.pollAt))[0];
+    if (freshAlt) return { status: 'redirect', to: freshAlt.label, text: `宛先 ${label} → ${freshAlt.label} に解決（同一実機・${label} は最終poll ${formatAge(own.pollAgeMs)}前）` };
+  }
+  if (own) return { status: 'ok', to: label };
   const alt = polled.filter(row => twins.has(row.label)).sort((a, b) => Date.parse(b.pollAt) - Date.parse(a.pollAt))[0];
   if (alt) return { status: 'redirect', to: alt.label, text: `宛先 ${label} → ${alt.label} に解決（同一実機）` };
   return { status: 'none', to: label, labels: polled.map(row => row.label) };
@@ -322,7 +352,7 @@ const nextHop = mail => Number(mail.hop || 0) + 1;
 export function mailId(now = Date.now, random = randomBytes) {
   return `mail-${now()}-${random(4).toString('hex')}`;
 }
-export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}) {
+export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}, task = 'other') {
   const remote = resolveRemoteName(to, pcMap);
   const entries = Object.entries(pcMap || {}).filter(([key, value]) => !key.startsWith('_') && value && typeof value === 'object' && !Array.isArray(value));
   const polled = Object.entries(serverPolls || {}).filter(([, at]) => typeof at === 'string' && Number.isFinite(Date.parse(at))).map(([label]) => ({ label }));
@@ -333,7 +363,16 @@ export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}
   // Explicit aliases preserve PR #751's same-machine redirects; no substring matching.
   const alias = entries.find(([, entry]) => entry.aliases?.includes(to));
   if (alias) return { to: alias[0], resolved: true };
-  const candidates = [...new Set(known.filter(b => [b.label, b.hostname, b.remoteName].some(n => typeof n === 'string' && n.startsWith(to))).map(b => b.label))].sort().slice(0, 5);
+  const category = typeof task === 'string' ? task : taskCategory(task);
+  const candidateAllowed = candidate => {
+    const identities = known.filter(b => b.label === candidate.label
+      || (candidate.hostname && b.hostname === candidate.hostname))
+      .flatMap(b => [b.label, b.hostname, b.remoteName, ...(Array.isArray(b.aliases) ? b.aliases : [])])
+      .filter(value => typeof value === 'string');
+    return filterPcsFor(category, identities).length === identities.length;
+  };
+  const candidates = [...new Set(known.filter(b => [b.label, b.hostname, b.remoteName].some(n => typeof n === 'string' && n.startsWith(to)))
+    .filter(candidateAllowed).map(b => b.label))].sort().slice(0, 5);
   return { to, resolved: false, candidates };
 }
 function inboxPath(home, id) { return path.join(home, '.claude', 'fleet-inbox', `${validId(id)}.json`); }
@@ -1197,7 +1236,7 @@ export async function pollOnce(deps = {}) {
             }
             updateInbox(mail.id, current => current && ({ ...current, decisionRegisteredAt: new Date(now()).toISOString(), decisionId: record.id }), { home });
             log('decision-request-skipped', { id: mail.id, from: mail.from });
-            if (mail.kind === 'prompt') writeJson(path.join(dir, 'fleet-agent-results', `${mail.id}.json`), { exitCode: null, outputTail: '判断依頼を含むためヘッドレス実行では回答しません（decision-request-skipped）。kim の判断待ちです。' });
+            if (mail.kind === 'prompt') writeJson(path.join(dir, 'fleet-agent-results', `${mail.id}.json`), { exitCode: null, reason: 'decision-request-skipped', outputTail: '判断依頼を含むためヘッドレス実行では回答しません（decision-request-skipped）。kim の判断待ちです。' });
           }
           const latest = readJson(fileOf(mail.id));
           if (!latest.decisionAckAt && !automatic(mail) && nextHop(mail) < 3) {
@@ -1243,12 +1282,13 @@ export async function pollOnce(deps = {}) {
         if (deps.executePrompts === false || automatic(mail) || nextHop(mail) >= 3) continue;
         const marked = parseExecMarkers(mail.body);
         const exec = { ...marked, exec: mail.exec || marked.exec, cwd: mail.execCwd || marked.cwd, resumeSessionId: mail.resumeSessionId || marked.resumeSessionId };
+        exec.cwd = resolveExecCwd(exec.cwd);
         const hubExecution = exec.exec === 'claude';
         if (exec.resumeSessionId) validSessionId(exec.resumeSessionId);
         const resultFile = path.join(dir, 'fleet-agent-results', `${validId(mail.id)}.json`);
         let result = readJson(resultFile);
         if (hubExecution && !result && !mail.executionStartedAt) {
-          const reason = !config.FLEET_HUB || mail.from !== config.FLEET_HUB ? 'not-hub' : !validExecCwd(exec.cwd) ? 'bad-cwd' : null;
+          const reason = !isHubSender(mail.from, config, fleetMembers) ? 'not-hub' : !validExecCwd(exec.cwd) ? 'bad-cwd' : null;
           if (reason) result = { exitCode: null, reason, outputTail: `reason: ${reason}` };
         }
         if (mail.executionStartedAt && !result) {
@@ -1259,7 +1299,7 @@ export async function pollOnce(deps = {}) {
         if (!result) {
           if (mail.executionStartedAt) continue; // Never start an interrupted execution a second time.
           const kind = hubExecution ? 'claude-resume' : exec.exec === 'codex' ? 'codex' : 'prompt';
-          if (!loadOptin(path.join(dir, 'fleet-agent-optin.json')).includes(kind)) result = { exitCode: null, outputTail: `未オプトイン。承諾コマンド: ${consentCommand(kind)}` };
+          if (!loadOptin(path.join(dir, 'fleet-agent-optin.json')).includes(kind)) result = { exitCode: null, reason: 'not-opted-in', outputTail: `未オプトイン。承諾コマンド: ${consentCommand(kind)}` };
           else {
             if (promptHandled) continue;
             if (hubExecution && exec.resumeSessionId) {
@@ -1272,7 +1312,7 @@ export async function pollOnce(deps = {}) {
             if (!hubExecution) await state(mail.id, 'seen', { seenBy: 'headless' });
             const runnerArgs = [path.join(ownRepo, 'tools', 'fleet-task-runner.mjs'), '--id', mail.id, '--home', home];
             const failedStart = () => {
-              writeJson(resultFile, { exitCode: null, outputTail: '実行失敗: runner 起動失敗' });
+              writeJson(resultFile, { exitCode: null, reason: 'runner-start-failed', outputTail: '実行失敗: runner 起動失敗' });
               err('fleet-mail: runner 起動失敗=1');
             };
             try {
@@ -1449,6 +1489,10 @@ async function runMain(argv, deps) {
     }
     const statusFile = path.join(dir, 'fleet-mail-sent-status.json');
     const showStatus = mail => out([`id: ${mail.id || id}`, ...['to', 'status', 'createdAt', 'expiresAt', 'deliveredAt', 'deliveredBy', 'seenAt', 'seenBy', 'resultAt', 'ackAt', 'failedAt', 'failReason'].map(key => `${key}: ${redactSecrets(String(mail[key] || '(なし)'))}`)].join('\n'));
+    // 終端状態（done/failed/expired）はローカル送信記録に残っていれば確定しており、以後変わらない。
+    // 毎回の GAS 照会（ロック待ちで数十秒）を省き、auto-progress の check が既定30秒上限で「判定不能」になるのを防ぐ。
+    const cached = readJson(statusFile, {})[id];
+    if (cached && terminal(cached)) { showStatus(cached); return 0; }
     let result;
     try { result = await request('mail-get', { id }, 60_000, { retries: 2 }); }
     catch (error) {
@@ -1540,6 +1584,12 @@ async function runMain(argv, deps) {
       catch { /* Beacon labels can still resolve exact targets when the roster is unavailable. */ }
     }
 
+    if (options['--exec'] === 'claude' && !options['--force'] && config.FLEET_HUB
+        && !isHubSender(label, config, pcMap || {})) {
+      err(`fleet-mail: --exec claude はハブ席（FLEET_HUB=${config.FLEET_HUB}）からのみ実行されます。この席（${label}）から送ると宛先で not-hub として実行されません。相談は --kind note、意図的に送るときだけ --force`);
+      return 7;
+    }
+
     // 再試行・キャッシュを含む同じスナップショットを解決と鮮度表示で共有する。
     let beaconPromise;
     const sharedBeacons = async args => {
@@ -1548,7 +1598,8 @@ async function runMain(argv, deps) {
       return beaconPromise;
     };
     const directory = await sharedBeacons({ home });
-    const target = resolveMailTarget(options['--to'], pcMap, directory.beacons, directory.serverPolls);
+    const target = resolveMailTarget(options['--to'], pcMap, directory.beacons, directory.serverPolls,
+      taskCategory({ title: options['--why'], prompt: rawBody }));
     if (!target.resolved) {
       const reason = directory.ok ? 'は完全一致しません（取得済みの名簿・beacons・poll 記録に該当なし）'
         : `は beacons 取得失敗のため存在を確認できません（${directory.reason || '不明'}）`;

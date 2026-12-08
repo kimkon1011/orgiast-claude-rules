@@ -13,6 +13,7 @@ import { convergeAllowRules } from './allow-rules.mjs';
 import { convergeMobileStandby } from './mobile-standby.mjs';
 export { classifyTaskActions } from './setup-task-hidden-actions.mjs';
 import { inspectTaskHiddenActions } from './setup-task-hidden-actions.mjs';
+import { inspectDanglingTokenOptimizer } from './setup-dangling-token-optimizer.mjs';
 import { convergeDeadlineTasks } from './setup-deadline-watch.mjs';
 import { convergeNightlyReload } from './setup-nightly-reload.mjs';
 import { convergeNodeRuntimeSecurity } from './setup-node-runtime-security.mjs';
@@ -78,6 +79,12 @@ function readNonempty(target, kind) {
 }
 function nested(value, dotted) { return dotted.split('.').reduce((v, key) => v?.[key], value); }
 function checkTaskDetails(spec, info) {
+  // expectDisabled: Disabled 以外は NG。state 未取得（undefined/空）は誤検知回避のため判定スキップ（unknown）。
+  if (spec.expectDisabled) {
+    const state = typeof info.state === 'string' ? info.state.trim() : '';
+    if (state && state !== 'Disabled') return false;
+  }
+  if (spec.requiredActionPattern && !(info.actions || []).some(action => new RegExp(spec.requiredActionPattern, 'i').test(String(action)))) return false;
   if (spec.maxIntervalMinutes && (!info.intervals?.length || !info.intervals.some(n => n > 0 && n <= spec.maxIntervalMinutes) || !(info.executionMinutes > 0 && info.executionMinutes < spec.maxIntervalMinutes))) return false;
   if (spec.requireActionTarget) {
     for (const action of info.actions || []) {
@@ -90,7 +97,8 @@ function checkTaskDetails(spec, info) {
       }
     }
   }
-  if (typeof spec.maxRunAgeHours === 'number') {
+  // 意図的に無効化する必須タスクは実行されないため、最終実行の古さは見ない。
+  if (typeof spec.maxRunAgeHours === 'number' && !spec.expectDisabled) {
     const lastRun = Date.parse(info.lastRunTime);
     // 初回実行前は登録直後にも起こるため、修復対象ではなく NOTICE にする。
     if (!Number.isFinite(lastRun) || lastRun < Date.UTC(2000, 0, 1)) return null;
@@ -100,7 +108,7 @@ function checkTaskDetails(spec, info) {
 }
 function readTaskDetails(name) {
   const quotedName = "'" + name.replaceAll("'", "''") + "'";
-  const command = `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='Stop'; $task=Get-ScheduledTask -TaskName ${quotedName}; $info=$task | Get-ScheduledTaskInfo; [pscustomobject]@{actions=@($task.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }); intervals=@($task.Triggers | Where-Object { $_.Enabled -ne $false -and $_.Repetition.Interval } | ForEach-Object { [Xml.XmlConvert]::ToTimeSpan($_.Repetition.Interval).TotalMinutes }); executionMinutes=[Xml.XmlConvert]::ToTimeSpan($task.Settings.ExecutionTimeLimit).TotalMinutes; lastRunTime=$info.LastRunTime.ToUniversalTime().ToString('o')} | ConvertTo-Json -Compress`;
+  const command = `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='Stop'; $task=Get-ScheduledTask -TaskName ${quotedName}; $info=$task | Get-ScheduledTaskInfo; [pscustomobject]@{state=[string]$task.State; actions=@($task.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments }); intervals=@($task.Triggers | Where-Object { $_.Enabled -ne $false -and $_.Repetition.Interval } | ForEach-Object { [Xml.XmlConvert]::ToTimeSpan($_.Repetition.Interval).TotalMinutes }); executionMinutes=[Xml.XmlConvert]::ToTimeSpan($task.Settings.ExecutionTimeLimit).TotalMinutes; lastRunTime=$info.LastRunTime.ToUniversalTime().ToString('o')} | ConvertTo-Json -Compress`;
   try {
     return JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
       encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: 15000,
@@ -127,9 +135,7 @@ function check(item) {
       const candidates = (spec.paths || [spec.path]).map(resolveHome);
       if (spec.ifPresent && !candidates.some(fs.existsSync)) return null;
       const exists = candidates.some((target) => readNonempty(target, spec.kind));
-      // Cursor アプリ/CLI は実機では required。clean-install CI で毎回 winget と公式
-      // インストーラ（数十MB）まで走らせると不安定なため、CI では欠席を NOTICE にする。
-      if (!exists && process.env.CI === 'true' && (item.severity !== 'required' || item.id === 'cmd:cursor' || item.id === 'cmd:cursor-agent')) return null;
+      if (!exists && process.env.CI === 'true' && item.severity !== 'required') return null;
       return exists;
     }
     if (item.type === 'git-origin') {
@@ -232,7 +238,7 @@ function repair(item) {
 function inspect(items) { return items.map((item) => { const outcome = check(item); return { item, status: outcome === true ? 'OK' : outcome === null ? 'NOTICE' : 'NG', checked: true, repaired: false }; }); }
 function emit(results) {
   if (jsonOutput) {
-    console.log(JSON.stringify({ items: results.map(({ item, status, checked, repaired }) => ({ id: item.id, severity: item.severity, status, checked, repaired })) }));
+    console.log(JSON.stringify({ items: results.map(({ item, status, checked, repaired, findings }) => ({ id: item.id, severity: item.severity, status, checked, repaired, ...(findings ? { findings } : {}) })) }));
     return;
   }
   for (const result of results) {
@@ -283,6 +289,20 @@ function createConvergeDiag() {
 const diag = createConvergeDiag();
 if (converge) diag.setupProcessHandlers();
 if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acquired) { console.log(lock.reason); process.exit(0); } process.on('exit', () => lock.release()); }
+if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !valueAfter('--manifest')) {
+  // 2026-11-25 金さん指示: Cursor は追加料金対象のため、旧定期タスクも converge で解除する。
+  for (const script of ['register-cursor-agent-run-counts-task.ps1', 'register-cursor-usage-pace-task.ps1']) {
+    const scriptPath = path.join(scriptDir, script);
+    if (!fs.existsSync(scriptPath)) continue;
+    try {
+      execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
+        stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,
+      });
+    } catch (error) {
+      console.warn(`[setup] Cursor legacy task cleanup failed: ${script} (${error?.status ?? 'unknown'})`);
+    }
+  }
+}
 
   let manifest;
   try { manifest = loadManifest(); } catch (error) { invalid(String(error?.message || error).split(/\r?\n/)[0]); }
@@ -307,6 +327,11 @@ if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acqui
         diag.execFileSyncFail('classifier-settings register-hooks', { status: error?.status, signal: error?.signal, stderr: error?.stderr });
         settingsMigration = { item, status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
       }
+    }
+    if (converge && !valueAfter('--manifest') && fs.existsSync(path.join(scriptDir, '../RULES-MASTER.md'))) {
+      const { convergeRuleNotices } = await import('./rules-canon.mjs');
+      const notices = convergeRuleNotices({ home, repo: path.dirname(scriptDir) });
+      console.log('[rules-canon] ' + JSON.stringify(notices));
     }
     let results = inspect(manifest.items);
     if (converge) {
@@ -373,6 +398,20 @@ if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acqui
       // reason は fleet beacon に載る。NG のときにタスク名をリモートから特定できるようにする。
       results.push({ item: { id: 'task-hidden-actions', severity: 'optional', description: outcome.description }, ...outcome, reason: outcome.status === 'OK' ? '' : outcome.description });
       diag.end('task-hidden-actions', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      const id = 'codex:dangling-token-optimizer';
+      diag.begin(id);
+      let outcome;
+      try { outcome = inspectDanglingTokenOptimizer({ home }); }
+      catch { outcome = { status: 'notice', reason: 'inspection-failed' }; }
+      const status = outcome.status.toUpperCase();
+      // 設定内容・絶対パスはローカル出力だけに載せ、ビーコンには件数のみを送る。
+      const reason = outcome.findings ? `欠損パッケージへの参照 ${outcome.findings.length}件` : outcome.reason;
+      const details = (outcome.findings ?? []).map(({ path, line, text }) => `\n  ${path}:${line}: ${text}`).join('');
+      results.push({ item: { id, severity: 'optional', description: reason + details }, status, checked: true, repaired: false,
+        reason: status === 'OK' ? '' : reason, findings: outcome.findings });
+      diag.end(id, status);
     }
     if (converge && !valueAfter('--manifest')) {
       diag.begin('nightly-reload-vscode');

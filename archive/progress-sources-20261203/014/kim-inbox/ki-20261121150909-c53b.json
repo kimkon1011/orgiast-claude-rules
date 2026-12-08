@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261121150909-c53b",
+  "createdAt": "2026-11-21T15:09:09.873Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T15:09:09.873Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: L&B様 11/26定例向けの「全体管理シート×タスク表 連携案」の補足Docを作りました（既存Docの不足3点を補足: 七種社長が見たいもの／比較表に経費の見え方・自動化度／定例で聞くこと3問）。kim@orgiast.jp の編集権限は読み戻し済み、L&B様には未共有です。\n補足Doc（kim@orgiast.jp で開いてください）: https://docs.google.com/document/d/1fq_jA_WiNQdqwUx4aO8BhdDzDyY18IwcYJEcZTvcvTI/edit?authuser=kim@orgiast.jp\n既存の連携案Doc: https://docs.google.com/document/d/1qUV4uvs3O6vzqQs9RetkkHwXjOvtATv-QxhOgbueyxE/edit?authuser=kim@orgiast.jp\n推奨: 案A（全体管理シートを七種社長の閲覧用1枚にし、タスク表「1119_修正」を IMPORTRANGE＋QUERY で参照。経費は正本未特定のため「未確認」表示）。確認事項シート9件は 11/22 0時時点で全件未回答。\n判断してほしいこと: (1) この案で定例に出してよいか (2) 作成途中にできた同内容の重複Doc https://docs.google.com/document/d/1wPqNl964LLG3rb-xCtVJFNvIoLMbqfYewLNBDNdxiNk/edit?authuser=kim@orgiast.jp をゴミ箱へ移してよいか（削除は承認後のみ行います）\n返事の例: 「1 OK、2 削除OK」／「1 経費の正本は○○シート」\n",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

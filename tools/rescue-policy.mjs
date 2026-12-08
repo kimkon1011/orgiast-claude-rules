@@ -5,12 +5,18 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { notifyKim } from './notify-kim.mjs';
+import { listItems } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
 
 import { formatKimNotice } from './lib/kim-notice.mjs';
 import { clearStaleIndexLock } from './dirty-worktree-guard.mjs';
+import { scanRescuePaths } from './lib/secret-scan.mjs';
+import { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
+
+export { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
 
 const RETRY_MS = 6 * 60 * 60 * 1000;
+const RESCUE_REVIEW_KEY = 'rescue-branch-review';
 export const WORK_DIRECTORY_EXCLUDES = ['scratch/', '.work/', '.work-*/', '.fleet-mail-work/'];
 const excluded = name => WORK_DIRECTORY_EXCLUDES.some(pattern => {
   const root = name.split('/')[0];
@@ -26,6 +32,18 @@ function git(tree, args, input, env = process.env) {
   }
   return r.stdout;
 }
+function currentBranch(tree) {
+  const r = spawnSync('git', ['-C', tree, 'symbolic-ref', '--short', '-q', 'HEAD'], {
+    encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
+  });
+  // Detached HEAD is the normal state of sync-orgiast-main and has no branch name.
+  if (r.status === 1 && !r.error) return '';
+  if (r.error || r.status !== 0) {
+    const first = (r.stderr || r.error?.message || `exit ${r.status}`).trim().split(/\r?\n/)[0];
+    throw new Error(`symbolic-ref: ${redactSecrets(first)}`);
+  }
+  return r.stdout.trim();
+}
 function nestedRoot(tree, name) {
   const parts = name.replace(/\/$/, '').split('/');
   for (let i = 1; i <= parts.length; i++) {
@@ -33,24 +51,6 @@ function nestedRoot(tree, name) {
     if (fs.existsSync(path.join(tree, prefix, '.git'))) return prefix;
   }
   return null;
-}
-// `status` と `git add` の間に作られた入れ子クローンは gitlink (mode 160000) として
-// index に入る。宣言済み submodule ではない gitlink が rescue コミットに入ると、その
-// ブランチの checkout が以後すべて壊れる（2026-11-17 rescue/auto-session-20261117-153005）。
-// staging 後の index を実測して落とす後段ガード。
-export function unstageUndeclaredGitlinks(tree, env = process.env) {
-  const stagedLinks = git(tree, ['ls-files', '--stage'], undefined, env)
-    .split(/\r?\n/).filter(Boolean)
-    .filter(line => line.startsWith('160000 '))
-    .map(line => line.slice(line.indexOf('\t') + 1));
-  if (!stagedLinks.length) return [];
-  // HEAD に既にある gitlink は正規の submodule。落とすのは新規に入った分だけ。
-  const known = new Set(git(tree, ['ls-tree', '-r', 'HEAD'], undefined, env)
-    .split(/\r?\n/).filter(line => line.startsWith('160000 '))
-    .map(line => line.slice(line.indexOf('\t') + 1)));
-  const drop = stagedLinks.filter(p => !known.has(p));
-  if (drop.length) git(tree, ['rm', '--cached', '-f', '-q', '--', ...drop], undefined, env);
-  return drop;
 }
 export function dirtyStatus(tree) {
   const records = git(tree, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=all']).split('\0');
@@ -61,7 +61,8 @@ export function dirtyStatus(tree) {
     const name = entry.slice(3);
     const from = /[RC]/.test(entry.slice(0, 2)) ? records[++i] : null;
     const nested = entry.startsWith('?? ') && nestedRoot(tree, name);
-    if (excluded(name) || nested) continue;
+    const temporary = entry.startsWith('?? ') && path.posix.basename(name).startsWith('_');
+    if (excluded(name) || nested || temporary) continue;
     snapshotPaths.push(name);
     if (from && !excluded(from)) snapshotPaths.push(from);
     kept.push(entry + (from == null ? '' : `\0${from}`));
@@ -208,11 +209,39 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
     if (!preserveTree) await checkLoop();
     const status = dirtyStatus(tree);
     dirtyCount = status.count;
+    const branchAtStart = currentBranch(tree);
+    if (branchAtStart.startsWith('rescue/')) {
+      log('RESCUE_SKIP_ON_RESCUE_BRANCH', `current branch is ${branchAtStart}; nested rescue skipped`);
+      return { clean: false, dirtyCount, events };
+    }
+    // Detached HEAD on a rescue commit: currentBranch returns '', so the branch
+    // guard above passes through.  Check the HEAD commit subject to avoid
+    // chaining a new rescue onto a previous rescue commit (observed with
+    // auto-session-rescue-20261123-231404 on 2026-11-23).
+    let headSubject;
+    try { headSubject = git(tree, ['log', '-1', '--format=%s', 'HEAD']).trim(); } catch { headSubject = ''; }
+    if (headSubject.startsWith('auto-session-rescue-')) {
+      log('RESCUE_SKIP_ON_RESCUE_COMMIT', `HEAD commit is ${headSubject}; detached rescue skipped`);
+      return { clean: false, dirtyCount, events };
+    }
     const key = path.resolve(tree);
     state.dirtySince ||= {};
     if (status.clean) {
       if (key in state.dirtySince) { delete state.dirtySince[key]; save(); }
       return { clean: true, dirtyCount, events };
+    }
+    const scan = scanRescuePaths(tree, status.snapshotPaths);
+    const excludedPaths = new Set(scan.excluded.map(item => item.path));
+    status.snapshotPaths = scan.safePaths;
+    status.paths = status.paths.filter(filePath => !excludedPaths.has(filePath));
+    if (scan.excluded.length) {
+      const summary = scan.excluded.map(item => `${item.path} (${item.types.join(',')})`).join(', ');
+      log('RESCUE_SECRET_EXCLUDED', summary);
+      await sendOnce(`secret-scan:${key}:${day}`, `nightly-bootstrap: rescue から秘密値候補を除外しました。\n対象: ${summary}\nローカルファイルは変更していません。`);
+    }
+    if (!status.snapshotPaths.length) {
+      log('RESCUE_EMPTY_AFTER_SECRET_SCAN', 'all dirty paths excluded; commit and push skipped');
+      return { clean: false, dirtyCount, events };
     }
     if (preserveTree) {
       state.dirtySince[key] ??= now;
@@ -267,7 +296,16 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
       catch (e) { log('RESCUE_HANDOFF_FAILED', e.message); }
       try { git(tree, ['push', '-u', 'origin', branch]); }
       catch { log('RESCUE_PUSH_FAILED_LOCAL_SAVED', branch); }
-      if (!preserveTree) await sendOnce(`rescue:${day}`, `nightly-bootstrap: 変更を ${branch} に退避しました。レビューが必要です。`);
+      if (!preserveTree) {
+        const existing = listItems(home).find(item => item.dedupeKey === RESCUE_REVIEW_KEY);
+        const known = String(existing?.text || '').match(/rescue\/auto-session-\d{8}-\d{6}(?:-\d+)?/g) || [];
+        state.rescueBranches = [...new Set([...(state.rescueBranches || []), ...known, branch])].sort();
+        state.rescueCount = (state.rescueCount ?? existing?.count ?? existing?.repeatCount ?? 0) + 1;
+        save();
+        const all = state.rescueBranches;
+        const message = `rescue ブランチのレビュー・削除承認待ち（最新: ${branch} ／ 計 ${all.length} 件）\n対象ブランチ:\n${all.map(name => `- ${name}`).join('\n')}`;
+        await notify(message, { home, kind: 'ask', kimActionRequired: true, source: 'nightly-bootstrap', dedupeKey: RESCUE_REVIEW_KEY, replaceExisting: true, incrementExisting: true, plainJa: false });
+      }
     } catch (e) {
       // A shared index lock (or a timed-out commit hook) must not prevent a
       // snapshot. Preserve the real index/HEAD and commit with a private index.

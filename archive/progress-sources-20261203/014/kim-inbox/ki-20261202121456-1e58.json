@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202121456-1e58",
+  "createdAt": "2026-12-02T12:14:56.008Z",
+  "sessionId": "98a8b17f-4527-4f8d-b195-e139d89adf1b",
+  "dedupeKey": "lost-prompt:98a8b17f-4527-4f8d-b195-e139d89adf1b",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T12:14:56.008Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T12:14:56.008Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (98a8b17f-4527-4f8d-b195-e139d89adf1b)\n1件: Reply with OK only\nping\n",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

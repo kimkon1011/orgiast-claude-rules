@@ -1,0 +1,48 @@
+{
+  "id": "ki-20261113230027-66ec",
+  "createdAt": "2026-11-13T23:00:27.124Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-resume-failed:c8d99e2b-e350-43c3-926b-952b7b543f36",
+  "repeatCount": 1,
+  "lastAt": "2026-11-13T23:00:27.124Z",
+  "kind": "info",
+  "source": "auto-progress-resume-failed",
+  "from": "DELL",
+  "text": "【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: CLAUDE.md配布 ／ セッションの目的: Bで。ただし、作り方などはこれまでの蓄積を完全に引き継いでいるかチェックして。引き継がれていないなら… ／ 作業ID: c8d99e2b\n🔴 自動再開が連続失敗しています\n約束: kim の承認と三共精機様の資料メールの着信を待ちます。承認があれば送信と読み戻しを行い、資料が届けば提案書に反映して共有します。\n失敗回数: 3回（上限 8回）\n最終結果: error: failure (claude exit 1):\n再開元: c8d99e2b-e350-43c3-926b-952b7b543f36\n次の手: kim が状況を確認し、手動でセッションを再開するか、check コマンドに切り替える",
+  "status": "open",
+  "shownSessions": [
+    "4788f6e2-a225-4e59-95b1-5badd7e9bac8",
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "2a4b2932-daec-4c80-8b42-1288ecb36eba",
+    "423b657f-c073-4659-b1f4-4515e405d3b6",
+    "34ad93f9-7914-4c20-9156-7af31f67e745",
+    "f13802ad-f8af-439a-80db-8a833e0c73eb",
+    "a8f5b6eb-a67c-471c-b362-c5b9abff49ea",
+    "60c6db56-74e2-402e-a6ac-7006ec6254bb",
+    "6c1bb25e-cc88-4f69-a10d-044c2039eef8",
+    "220f7fd3-a86a-46b9-8d1d-05f80f6f7d80",
+    "43bd6dc3-9fda-4637-9c8d-32ce84547577",
+    "616d65d1-9427-408f-8025-4ae2ece57a76",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977",
+    "428feace-7500-4539-949b-58565156b8ca",
+    "e20aa9de-6bc9-4366-b79c-3fd41e7e7c82"
+  ],
+  "shownCount": 20,
+  "lastShownAt": "2026-11-15T07:00:35.758Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "f5cfea7f38d77fa980285127272cf82eed53a93263391e35d957928c196d993a",
+    "count": 1,
+    "lastAt": "2026-11-15T07:02:30.367Z",
+    "sessions": {
+      "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T07:02:30.367Z"
+      }
+    }
+  }
+}

@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { budgetVerdict, estimateTokens, noteResponse, readBudget, writeBudget } from './rate-budget.mjs';
 import { isDailyQuotaResponse, nextUtcMidnight } from './lib/provider-daily-cooldown.mjs';
 import { providerLimitedUntil } from './lib/executor-gate.mjs';
-import { isAutoDisabled, readDisabledEntries } from './lib/lane-disabled.mjs';
-import { applyCandidateHealth } from './fallback-backend-health.mjs';
+import { isAutoDisabled, readDisabledEntries, disabledLanes } from './lib/lane-disabled.mjs';
+import { applyCandidateHealth, isClientRequestOutcome } from './fallback-backend-health.mjs';
+import { redactSecrets } from './redact-secrets.mjs';
+import { injectAbsoluteRules } from './lib/absolute-rules.mjs';
 
 export const FALLBACK_CHAIN = Object.freeze([
   { provider: 'groq', model: 'openai/gpt-oss-120b' },
@@ -129,7 +131,9 @@ export function classifyFailure(status) {
 }
 
 export function isPermanentBillingDetail(detail) {
-  return /prepayment credits are depleted|insufficient_quota|exceeded your current quota|insufficient balance|insufficient_balance|exceeded_current_quota|is suspended due to|please recharge your account/i.test(String(detail || ''));
+  // 2026-11-27 実測: xAI/grok のクレジット切れは HTTP 403 で
+  // "used all available credits" / "reached its monthly spending limit" / "purchase more credits" を返す。
+  return /prepayment credits are depleted|insufficient_quota|exceeded your current quota|insufficient balance|insufficient_balance|exceeded_current_quota|is suspended due to|please recharge your account|used all available credits|reached its monthly spending limit|purchase more credits/i.test(String(detail || ''));
 }
 
 function retryAfterMs(response, now = Date.now()) {
@@ -167,6 +171,11 @@ export function parseQuotaResetTime(text, now = Date.now()) {
     if (Number.isFinite(parsed) && parsed > now) return parsed;
   }
   return null;
+}
+
+function isQuotaExhaustedUntilReset(status, detail, now) {
+  if (status !== 429 || parseQuotaResetTime(detail, now) == null) return false;
+  return /(?:limit\s+exhausted|usage\s+limit|quota|weekly\s+limit|monthly\s+limit)/i.test(String(detail || ''));
 }
 
 // lane-health.json に quota_wait を書き込む（上限中レーンを他からも避けさせる）。
@@ -228,8 +237,9 @@ function claudeHomeFrom(file) {
   return path.basename(dir) === '.claude' ? path.dirname(dir) : '';
 }
 
-export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category = '', caller = 'llm-fallback', allowGatewayFallback = true, payloadFor, fetchImpl = fetch, onAttempt, onFailover, validateResponse, sleepImpl = defaultSleep, cooldownFile, ledgerFile, budgetFile, laneHealthFile, persistState = true, perProviderTimeoutMs, now = () => Date.now() }) {
+export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category = '', caller = 'llm-fallback', allowGatewayFallback = true, explicitStart = false, payloadFor, fetchImpl = fetch, onAttempt, onFailover, validateResponse, sleepImpl = defaultSleep, cooldownFile, ledgerFile, budgetFile, laneHealthFile, persistState = true, perProviderTimeoutMs, now = () => Date.now() }) {
   if (perProviderTimeoutMs != null && (!Number.isSafeInteger(perProviderTimeoutMs) || perProviderTimeoutMs <= 0 || perProviderTimeoutMs > 2147483647)) throw new Error('perProviderTimeoutMs must be a positive timer-safe integer');
+  const originalProviders = [start, ...chain].map(candidate => candidate?.provider);
   start = routeCandidate(start);
   chain = chain.map(routeCandidate);
   const home = process.env.ORGIAST_HOME || os.homedir();
@@ -261,21 +271,40 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
     } catch {}
   }
   // lanes-disabled.json に載った provider は start でも候補から外す。課金・回数制限は cooldown で一時退避し、回復後は自動で戻す。
+  // disabledLanes() は until が過去のエントリを自動除外する（lane-disabled.mjs）。
   let disabled = new Set();
+  let disabledEntries = {};
   if (cooldownFile != null || !process.env.NODE_TEST_CONTEXT) {
-    try { disabled = new Set(Object.keys(JSON.parse(fs.readFileSync(cooldownFile ? path.join(path.dirname(cooldownFile), 'lanes-disabled.json') : path.join(home, '.claude', 'lanes-disabled.json'), 'utf8').replace(/^\uFEFF/, '')) || {}).map(p => p.toLowerCase())); } catch {}
+    try {
+      disabledEntries = readDisabledEntries(home, cooldownFile ? path.join(path.dirname(cooldownFile), 'lanes-disabled.json') : undefined);
+      disabled = disabledLanes(home, timestamp, disabledEntries);
+    } catch {}
   }
   // A lane-doctor probe may measure its own automatically disabled provider.
+  // start は routeCandidate で変換済みのため、元の provider で比較する。
   const probeProvider = process.env.ORGIAST_LANE_DOCTOR_PROBE_PROVIDER;
-  if (probeProvider && !chain.length && start?.provider === probeProvider &&
-      isAutoDisabled(readDisabledEntries(home)[probeProvider])) disabled.delete(probeProvider);
+  if (probeProvider && !chain.length) {
+    if (originalProviders[0] === probeProvider && isAutoDisabled(disabledEntries[probeProvider])) disabled.delete(probeProvider);
+  }
+  const skipped = [];
   const candidates = [];
   const seen = new Set();
   // Gateway selection is routing, not failover; --no-fallback still uses OpenRouter.
   const expanded = [start, ...chain];
-  for (const candidate of expanded.filter(Boolean)) {
-    if (!allowedForCategory(candidate, category)) continue;
-    if (disabled.has(String(candidate.provider).toLowerCase())) { console.error(`[routing] ${candidate.provider} は lanes-disabled.json で無効化されているため使いません`); continue; }
+  for (const [index, candidate] of expanded.entries()) {
+    if (!candidate || !allowedForCategory(candidate, category)) continue;
+    // 元のレーンと実際の接続先の両方を尊重する。元レーンの probe でも gateway の停止は解除しない。
+    const blockedProvider = [candidate.provider, originalProviders[index]]
+      .map(provider => String(provider).toLowerCase()).find(provider => disabled.has(provider));
+    if (blockedProvider) {
+      const aliasOf = blockedProvider === 'gemini-cli' ? 'gemini'
+        : ['openrouter-free', 'openrouter-code'].includes(blockedProvider) ? 'openrouter' : '';
+      const entry = disabledEntries[blockedProvider] || disabledEntries[aliasOf];
+      const reason = entry?.reason || 'manual';
+      skipped.push({ provider: blockedProvider, model: candidate.model, reason: `disabled:${reason}` });
+      console.error(`[routing] ${blockedProvider} は lanes-disabled.json で無効化されているため使いません (${reason})`);
+      continue;
+    }
     const identity = `${candidate.provider}:${candidate.model}`;
     if (seen.has(identity)) continue;
     seen.add(identity);
@@ -327,6 +356,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
   }
   const available = useCooldown
     ? candidates.filter(({ provider }) => {
+        if (explicitStart && provider === start.provider) return true;
         const p = String(provider).toLowerCase();
         if (Number(cooldowns?.[p]?.until) > timestamp) return false;
         if (quotaWaitProviders.includes(p)) return false;
@@ -337,10 +367,15 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
   // 全滅時は非直APIだけ再開する。glm / kimi直 / deepseek直は履歴・cooldown の間は呼ばない。
   const revived = (available.length ? available : candidates).filter(({ provider }) => !directBlockedUntil(provider));
   const selectedCandidates = available.length ? available : (revived.length ? revived : (considerDirect ? revived : candidates));
-  const skipped = [];
+  if (explicitStart) {
+    const p = String(start.provider).toLowerCase();
+    const reason = Number(cooldowns?.[p]?.until) > timestamp ? 'cooldown' : quotaWaitProviders.includes(p) ? 'quota_wait' : '';
+    if (reason) console.error(`[routing] 明示指定された ${start.provider} は ${reason} 中ですがスキップせず試行します`);
+  }
   if ((useCooldown && (available.length || quotaWaitProviders.length)) || candidates.some((candidate) => directBlockedUntil(candidate.provider))) {
     for (const candidate of candidates) {
       const p = String(candidate.provider).toLowerCase();
+      if (explicitStart && candidate.provider === start.provider && candidate.model === start.model) continue;
       const cd = cooldowns?.[p];
       if (Number(cd?.until) > timestamp && useCooldown) {
         const minutes = Math.max(1, Math.ceil((cd.until - timestamp) / 60000));
@@ -405,6 +440,9 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
 
   async function noteAttempt(info) {
     await onAttempt?.(info);
+    if (isClientRequestOutcome(info.status)) {
+      console.error(`[request] caller=${caller} provider=${info.candidate.provider} model=${info.candidate.model} status=${info.status}`);
+    }
     if (!ledgerFile || !persistState) return;
     let usage = {};
     if (info.status === 'ok' && info.response?.clone) usage = (await info.response.clone().json().catch(() => ({}))).usage || {};
@@ -414,6 +452,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
       status: info.status, attempt: info.attempt, failover: Boolean(info.failover), ok: info.status === 'ok',
       secs: Number(Number(info.secs || 0).toFixed(3)), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0,
       ...usageCostFields(usage),
+      ...(info.reason ? { error: reasonForLog(redactSecrets(info.reason), 400) } : {}),
     };
     try { fs.mkdirSync(path.dirname(ledgerFile), { recursive: true }); fs.appendFileSync(ledgerFile, `${JSON.stringify(row)}\n`); } catch {}
   }
@@ -438,7 +477,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
   const requests = new Map();
   async function requestAt(index) {
     if (!requests.has(index)) {
-      const request = await payloadFor(selectedCandidates[index]);
+      const request = injectAbsoluteRules(await payloadFor(selectedCandidates[index]));
       requests.set(index, request);
       if (!request) {
         const candidate = selectedCandidates[index];
@@ -491,7 +530,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
             const json = await response.clone().json().catch(() => null);
             const validation = await validateResponse(json, candidate);
             if (validation !== true) {
-              const validationReason = typeof validation === 'string' ? validation : 'unusable response';
+              const validationReason = typeof validation === 'string' ? validation : validation?.reason || 'unusable response';
               lastReason = `unusable: ${validationReason}`;
               attempted++;
               await noteAttempt({ candidate, attempt, status: 'unusable', response, reason: lastReason, secs: (Date.now() - began) / 1000, failover: (candidate.provider !== start.provider || candidate.model !== start.model) });
@@ -520,7 +559,8 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
       if (timedOut) break; // A hung candidate must not consume three timeout windows.
       const kind = classifyFailure(status);
       const dailyQuota = status === 429 && isDailyQuotaResponse(status, detail);
-      if (permanentBilling || dailyQuota || kind !== 'retry' || attempt === 2) break;
+      const exhaustedUntilReset = isQuotaExhaustedUntilReset(status, detail, now());
+      if (permanentBilling || dailyQuota || exhaustedUntilReset || kind !== 'retry' || attempt === 2) break;
       const specified = retryAfterMs(response);
       if (specified != null && specified > 60000) break;
       const delay = specified ?? 1000 * 2 ** attempt;

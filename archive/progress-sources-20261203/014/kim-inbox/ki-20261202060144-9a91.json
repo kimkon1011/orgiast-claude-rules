@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202060144-9a91",
+  "createdAt": "2026-12-02T06:01:44.053Z",
+  "dedupeKey": "estimate:6a38786c874437d46051:1a21be12dea1fa38",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T06:01:44.053Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T06:01:44.053Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: PRONIアイミツ／東京冷機工業株式会社。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 43123925\nhttps://imitsu.jp/mypage/supplier/competitions/15361410#2026722\n通知ID: 1a21be12dea1fa38",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

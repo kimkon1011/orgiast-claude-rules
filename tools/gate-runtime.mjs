@@ -15,6 +15,10 @@ function readRollout() { try { return JSON.parse(fs.readFileSync(path.join(tools
 const hostName = () => process.env.ORGIAST_HOSTNAME || os.hostname();
 export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), hostname = hostName(), now = Date.now() } = {}) {
   const entry = manifest?.gates?.[name];
+  if (['grobo-exec-gate', 'rules-write-gate'].includes(name) && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否') return 'deny';
+  if (name === 'progress-handoff-check' && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-02 金さん: 停止未報告・社内連絡未送信・PC委譲先送りを差し戻す') return 'deny';
+  if (name === 'user-code-input-gate' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === '2026-11-25 kim 指示: AI で回避できるコード入力を user に頼まない') return 'deny';
   if (name === 'pdf-deliverable-visual-gate' && entry?.rollout === 'deny'
     && entry.immediatePolicy === '2026-11-15 user 指示: 全席でPDF納品前に描画後の全ページ目視を必須化') return 'deny';
 if (name === 'mail-send-approval-gate' && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-11-05 kim 承認: 組織指示11 メール送信は本文確認＋明示承認後のみ') return 'deny';
@@ -94,7 +98,7 @@ export async function reportGate(contract, verdict, statuses, { home = homeDir()
   try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ name, verdict, statuses, delivery: 'pending' }), { flag: 'wx', mode: 0o600 }); }
   catch { return { delivered: 'suppressed' }; }
   let result;
-  try { result = await notify(line, { home, userId: KIM_DISCORD_USER_ID, plainJa: false, source: 'gate-report', signal: AbortSignal.timeout(2000), fleetFallback: true }); }
+  try { result = await notify(line, { home, userId: KIM_DISCORD_USER_ID, kind: 'info', plainJa: false, source: 'gate-report', signal: AbortSignal.timeout(2000), fleetFallback: true }); }
   catch { result = { delivered: 'none' }; }
   try { fs.writeFileSync(file, JSON.stringify({ name, verdict, statuses, delivery: result.delivered }), { mode: 0o600 }); } catch {}
   if (result.delivered === 'none') process.stderr.write(`[gate-report] ${name}: 通報未達（ローカル記録済み）。node tools/keyserve-status.mjs --json\n`);

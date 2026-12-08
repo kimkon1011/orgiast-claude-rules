@@ -190,6 +190,66 @@ test('定時ダイジェストは失敗語を含んでも起票しない', async
   assert.equal(fs.existsSync(path.join(dir, '.claude/next-session.md')), false);
 });
 
+test('判断不要と明記した完了報告は題名にタイムアウトを含んでも起票しない', async () => {
+  const dir = home(), s = sender(dir);
+  const report = '2つの変更をまとめて取り込みました（DeadlineDetect Gmail タイムアウト対策）（X-0032 案件ダッシュボード）。すべての確認とWindowsでのテストに合格しています（a590b7c4 / 758028e9）。あなたが決めることはありません。';
+  assert.equal((await notifyKim(report, s.options)).delivered, 'dm');
+  assert.equal(fs.existsSync(path.join(dir, '.claude/next-session.md')), false);
+});
+
+test('判断不要と書いてあっても失敗状態の報告は起票する', async () => {
+  const dir = home(), s = sender(dir);
+  await notifyKim('夜間ジョブが失敗しました。判断不要です。', s.options);
+  assert.match(fs.readFileSync(path.join(dir, '.claude/next-session.md'), 'utf8'), /通知の原因調査・修復:/);
+});
+
+test('判断不要の明記がないタイムアウト報告は起票する', async () => {
+  const dir = home(), s = sender(dir);
+  await notifyKim('Gmail API がタイムアウトしました', s.options);
+  assert.match(fs.readFileSync(path.join(dir, '.claude/next-session.md'), 'utf8'), /通知の原因調査・修復:/);
+});
+
+test('否定された失敗語を含む成功報告は修復TODOを起票しない', async () => {
+  for (const report of [
+    'カフェ用の棚卸し回収依頼に対して、報告書をすべて返信済み（sent-status resultAt 2026-11-24T01:10:00Z・failedAt なし・秘密値なし）。やりとりは終了しました。',
+    '失敗0件・エラーなし',
+  ]) {
+    const dir = home(), s = sender(dir);
+    await notifyKim(report, { ...s.options, kind: 'info' });
+    assert.equal(fs.existsSync(path.join(dir, '.claude/next-session.md')), false);
+  }
+});
+
+test('判断待ち・照合済み報告は譲歩の失敗語があっても修復TODOを起票しない', async () => {
+  const dir = home(), s = sender(dir);
+  const report = [
+    '下書きが3件あるので内容を確認しました（Codex 委譲プロセスは時間切れで停止したが RESULT.md は 21:25 に完成済み）。',
+    'あなたの判断を待っているメールが1件あります。',
+    '確認した結果はhttps://docs.google.com/document/d/1Lrb3QZY92TqGtv84PMVG-9FWueSSkf9MZiCoVOTEb30/edit?authuser=kim%40orgiast.jp に書いてあります。',
+  ].join('');
+  assert.equal((await notifyKim(report, { ...s.options, kind: 'info' })).delivered, 'dm');
+  assert.equal(fs.existsSync(path.join(dir, '.claude/next-session.md')), false);
+  assert.doesNotMatch(s.messages[0], /原因:|自動起票:/);
+  assert.match(s.messages[0], /開くアカウント: \*\*kim@orgiast\.jp\*\*/);
+  assert.doesNotMatch(s.messages[0], /開くアカウント: 未登録/);
+});
+
+test('障害通知は従来どおり修復TODOを起票する', async () => {
+  const dir = home(), s = sender(dir);
+  await notifyKim('夜間ジョブが停止しました', { ...s.options, kind: 'info' });
+  assert.match(fs.readFileSync(path.join(dir, '.claude/next-session.md'), 'utf8'), /通知の原因調査・修復:/);
+  assert.match(s.messages[0], /原因:.*未確定（実ログの調査を起票）/);
+  assert.match(s.messages[0], /自動起票:/);
+});
+
+test('否定されていない失敗語は従来どおり修復TODOを起票する', async () => {
+  for (const report of ['送信に失敗しました', 'failedAt: 2026-11-24T01:00:00Z']) {
+    const dir = home(), s = sender(dir);
+    await notifyKim(report, { ...s.options, kind: 'info' });
+    assert.match(fs.readFileSync(path.join(dir, '.claude/next-session.md'), 'utf8'), /通知の原因調査・修復:/);
+  }
+});
+
 test('起票済みマーカーを含む本文を再通知しても二重起票しない', async () => {
   const dir = home(), s = sender(dir);
   await notifyKim('収集失敗', { ...s.options, cause: '一次原因' });
@@ -304,6 +364,8 @@ test('PRマージ依頼はDiscordに送信せず同じ本文をinboxへ保存す
     const dir = home(); fs.mkdirSync(path.join(dir, '.claude')); fs.writeFileSync(path.join(dir, '.claude/cost-reporter.env'), 'REPORTER_LABEL=kim-PC');
     const result = await realNotifyKim('PR #943 をマージしてください', { home: dir,
       fetchImpl: async () => { fetches += 1; throw new Error('unexpected fetch'); },
+      execImpl: async () => { throw new Error('no gh'); },
+      stderr: () => {},
     });
     assert.equal(result.delivered, 'session-inbox'); assert.equal(result.discordBlocked, true);
     const saved = JSON.parse(fs.readFileSync(path.join(dir, '.claude/kim-inbox', result.id + '.json'), 'utf8'));

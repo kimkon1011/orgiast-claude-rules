@@ -1,3 +1,4 @@
+import { withTema } from './test-fixtures/tema-record.mjs';
 import { EventEmitter } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -7,6 +8,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { runOnce, main, createDiscord, discordRequest, ensureTaskPriority, createLlm, contentFor, parseJson, combinePermissions, inventedAmounts, isReportOnly, FORBIDDEN_REPLY_PTN } from './discord-autoreply.mjs';
 
+test('REPLY_SYSTEMはDrive一意回答と金額捏造禁止を両方指示する', () => {
+  const source = fs.readFileSync(new URL('./discord-autoreply.mjs', import.meta.url), 'utf8');
+  assert.match(source, /Driveを検索すれば分かる事実/);
+  assert.match(source, /候補が一意なら確定/);
+  assert.match(source, /無い金額・単価・見積額を書かない/);
+});
+
 const NOW = Date.parse('2026-10-09T03:00:00Z');
 const KIM = '715210673642012733';
 const json = data => new Response(JSON.stringify(data), { status: 200 });
@@ -15,7 +23,7 @@ function message(overrides = {}) {
   return { id: '100', channel_id: 'channel', content: `<@${KIM}> 資料を確認してもらえますか？`,
     timestamp: new Date(NOW - 1000).toISOString(), author: { id: 'member', username: '田中', bot: false }, ...overrides };
 }
-function fixture(t, { initial = true, messages = [message()], reply = [], after = [], llmResult = decision, ...extra } = {}) {
+function fixture(t, { initial = true, messages = [message()], reply = [], after = [], llmResult = decision, temaRecord = true, ...extra } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'discord-autoreply-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const dir = path.join(home, '.claude', 'discord-autoreply');
@@ -50,7 +58,10 @@ function fixture(t, { initial = true, messages = [message()], reply = [], after 
   let replyLlm = options.llm;
   Object.defineProperty(options, 'llm', {
     get: () => async args => args.system?.startsWith('Extract proper nouns')
-      ? JSON.stringify(['スマートエイト']) : replyLlm(args),
+      ? JSON.stringify(['スマートエイト']) : (async () => {
+        const raw = await replyLlm(args);
+        try { const data = JSON.parse(raw); if (temaRecord && args.category === 'jp_reply' && data.answer?.trim()) data.answer = withTema(data.answer); return JSON.stringify(data); } catch { return raw; }
+      })(),
     set: value => { replyLlm = value; },
   });
   return { options, home, dir, file, calls, notifications, llmCalls, state,
@@ -291,11 +302,22 @@ test('生成中にkimが発言したら送信直前に止める', async t => {
   const f = fixture(t, { after: () => ++count === 1 ? [] : [kim()] });
   await runOnce(f.options); assert.equal(f.posts().length, 0); assert.equal(f.readState().handled['100'].reason, 'kim_replied');
 });
-test('parse失敗をhandledに記録し再試行・通知しない', async t => {
+test('parse失敗は再試行状態を保存し即時再実行・通知しない', async t => {
   const f = fixture(t); f.options.llm = async () => 'not json';
   await runOnce(f.options); await runOnce(f.options);
-  assert.equal(f.readState().handled['100'].reason, 'llm_parse_error');
+  assert.equal(f.readState().handled['100'].attempts, 1);
   assert.equal(f.posts().length, 0); assert.equal(f.notifications.length, 0);
+});
+test('同じメッセージのLLM失敗は指数バックオフ後も3回でgaveUpになる', async t => {
+  const f = fixture(t); let calls = 0; let now = NOW;
+  f.options.now = () => now;
+  f.options.llm = async () => { calls++; throw new Error('timeout'); };
+  await runOnce(f.options);
+  now += 60_001; await runOnce(f.options);
+  now += 5 * 60_000 + 1; await runOnce(f.options);
+  now += 31 * 60_000; await runOnce(f.options);
+  const entry = f.readState().handled['100'];
+  assert.equal(calls, 3); assert.equal(entry.attempts, 3); assert.equal(entry.gaveUp, true);
 });
 test('JSONの周囲に説明があっても抽出、不正なboolは拒否', async t => {
   assert.deepEqual(parseJson('説明```json\n{"a":1}\n```'), { a: 1 });
@@ -469,14 +491,14 @@ test('50件を超える会話でもkim返信を見落とさない', async t => {
   assert.equal(result.skipped.kim_replied, 1); assert.equal(f.posts().length, 0);
   assert.ok(f.calls.some(c => c.query.get('after') === '150'));
 });
-test('knowledge全文・rules全文・直近30件の正負例をプロンプトに渡す', async t => {
+test('knowledge全文・rules全文・直近10件の正負例をプロンプトに渡す', async t => {
   const f = fixture(t);
   fs.writeFileSync(f.file('knowledge.md'), '追記事実'); fs.writeFileSync(f.file('rules.md'), '- 学習ルール\n');
   fs.writeFileSync(f.file('corrections.jsonl'), Array.from({ length: 40 }, (_, i) => JSON.stringify({ msgId: String(i), outcome: i % 2 ? 'corrected' : 'confirmed', rule: null })).join('\n'));
   await runOnce(f.options);
   const input = f.llmCalls[0].input;
   assert.equal(input.knowledge, '追記事実'); assert.equal(input.rules, '- 学習ルール\n');
-  assert.equal(input.corrections.length, 30); assert.equal(input.corrections[0].msgId, '10');
+  assert.equal(input.corrections.length, 10); assert.equal(input.corrections[0].msgId, '30');
   assert.equal(input.corrections[0].outcome, 'confirmed');
 });
 test('同じruleは重複追記しない', async t => {
@@ -502,7 +524,7 @@ test('LLMは既存envとfallbackを使い返信textと利用記録を返す', as
     return json({ choices: [{ message: { content: JSON.stringify(decision) } }], usage: { prompt_tokens: 10, completion_tokens: 20 } });
   } });
   assert.deepEqual(JSON.parse(await llm({ category: 'jp_reply', system: '方針', input: { question: '質問' } })), decision);
-  assert.equal(requests.length, 1); assert.equal(requests[0].messages[0].content, '方針');
+  assert.equal(requests.length, 1); assert.match(requests[0].messages[0].content, /^【絶対ルール】[\s\S]*\n\n方針$/);
   const usage = JSON.parse(fs.readFileSync(path.join(f.home, '.claude', 'executor-usage.jsonl'), 'utf8'));
   assert.equal(usage.tool, 'discord-autoreply'); assert.equal(usage.in, 10); assert.equal(usage.out, 20);
 });
@@ -1337,4 +1359,13 @@ for (const safeRetry of [false, true]) test(`11/17 社外招待指示: 再生成
   assert.equal(calls, 2);
   assert.equal(f.posts().length, safeRetry ? 1 : 0);
   if (!safeRetry) assert.deepEqual(items.map(i => i.kind), ['ask']);
+});
+
+
+test('無人LLM返信の記録欠落はPOSTせずkim-inboxへ全文と理由を退避', async t => {
+  const parked = [];
+  const f = fixture(t, { temaRecord: false, addItemImpl: async (_home, item) => { parked.push(item); return { id: 'tema-blocked' }; } });
+  await runOnce(f.options);
+  assert.equal(f.posts().length, 0);
+  assert.ok(parked.some(item => item.source === 'tema-blocked-send' && item.text.includes(decision.answer) && item.text.includes('検証記録')));
 });

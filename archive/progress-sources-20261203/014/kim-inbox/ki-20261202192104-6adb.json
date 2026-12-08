@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261202192104-6adb",
+  "createdAt": "2026-12-02T19:21:04.709Z",
+  "sessionId": "7bec11af-d0d8-4380-b3c6-1d290c56843c",
+  "dedupeKey": "7bec11af-d0d8-4380-b3c6-1d290c56843c",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T19:21:04.709Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜待機中\n理由: Codex background task \"byl6axjfn\" is still running; results not yet available for verification and completion\n確認事項: Monitor the background task output file and, once completed, verify REPORT.md, diff, tests, perform sync read-back, then create DONE.txt and finalize",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

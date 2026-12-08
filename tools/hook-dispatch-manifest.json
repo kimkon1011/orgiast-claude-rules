@@ -5,6 +5,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/shared-memory-context.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/lost-prompt-context.mjs\"",
         "timeout": 5
       },
@@ -202,6 +208,12 @@
         "type": "command",
         "command": "node \"${repo}/tools/knowledge-guard.mjs\" --session-start",
         "timeout": 6
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/rules-master-context.mjs\"",
+        "timeout": 10
       }
     ],
     "UserPromptSubmit": [
@@ -377,6 +389,18 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/grobo-exec-gate.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "type": "command",
+        "command": "node \"${repo}/tools/rules-write-gate.mjs\"",
+        "timeout": 5
+      },
+      {
         "matcher": "SendUserFile|mcp__claude_ai_Google_Drive(?:_\\d+)?__create_file|Bash|PowerShell",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/pdf-deliverable-visual-gate.mjs\"",
@@ -386,6 +410,12 @@
         "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/session-claim-collision.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/unrequested-automation-gate.mjs\"",
         "timeout": 15
       },
       {
@@ -487,7 +517,19 @@
       {
         "matcher": "Bash|PowerShell",
         "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/tema-check-gate.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/outbound-claim-evidence-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/oneoff-send-gate.mjs\"",
         "timeout": 15
       },
       {
@@ -507,6 +549,12 @@
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/shared-worktree-git-guard.mjs\"",
         "timeout": 15
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/gemini-api-budget-gate.mjs\"",
+        "timeout": 45
       },
       {
         "matcher": "Bash",

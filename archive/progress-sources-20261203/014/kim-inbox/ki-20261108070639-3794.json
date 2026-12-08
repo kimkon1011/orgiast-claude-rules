@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261108070639-3794",
+  "createdAt": "2026-11-08T07:06:39.560Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-08T07:06:39.560Z",
+  "kind": "info",
+  "source": "auto-progress-resume-4e0a0aa2",
+  "from": "DELL",
+  "text": "前回の作業の続きから再開：下書きは3件完成済み。実際に書き込む操作とメール送信については、まだ許可や承認がもらえていないため待機中です。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

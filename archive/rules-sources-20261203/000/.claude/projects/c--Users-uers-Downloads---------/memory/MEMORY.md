@@ -1,0 +1,1 @@
+- [MCP Connected はツールが動く保証ではない](feedback_mcp_connected_does_not_mean_tools_work.md) — 疎通確認は tools/call を1回実叩きする。設定を直したら自己修復側も同時に直す

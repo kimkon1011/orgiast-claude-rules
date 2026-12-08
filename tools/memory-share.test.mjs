@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { exportMemories, installSharedMemories } from './memory-share.mjs';
+import { exportMemories, installFromDriveMaster, installSharedMemories } from './memory-share.mjs';
+import { sharedMemoryFreshness } from './lib/shared-memory-freshness.mjs';
+import { RULES_NOTICE } from './rules-canon.mjs';
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-share-'));
@@ -180,6 +182,78 @@ function receiver(t) {
   const noLockTools = path.join(home, 'no-lock-tools'); fs.mkdirSync(noLockTools, { recursive: true });
   return { home, dir, options: { home, env: { ORGIAST_KEYSERVE_PC: 'receiver' }, emit: () => {}, knowledgeDeps: { toolsDir: noLockTools } } };
 }
+
+function driveReceiver(t, files) {
+  const f = receiver(t);
+  const entries = Object.entries(files).map(([name, content], index) => ({
+    id: `file-${index}`,
+    name,
+    modifiedTime: '2026-12-04T00:00:00.000Z',
+    content,
+  }));
+  return {
+    ...f,
+    options: {
+      home: f.home,
+      sharedDir: f.dir,
+      emit: () => {},
+      getDriveTokenFn: async () => 'token',
+      findOrCreateFolderFn: async () => ({ id: 'master-folder' }),
+      listFilesFn: async () => entries,
+      downloadFileContentFn: async (_token, id) => Buffer.from(entries.find(file => file.id === id).content),
+    },
+  };
+}
+
+test('Drive master install writes freshness state with installed content hashes', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a', 'b.md': '# b' });
+  const result = await installFromDriveMaster(f.options);
+  const state = JSON.parse(fs.readFileSync(path.join(f.dir, '.state.json'), 'utf8'));
+  assert.ok(Number.isFinite(Date.parse(state.generatedAt)));
+  assert.equal(state.generatedAt, result.generatedAt);
+  assert.deepEqual(state.source, { kind: 'drive-master', folderId: 'master-folder' });
+  assert.equal(state.files['a.md'], digest(fs.readFileSync(path.join(f.dir, 'a.md'), 'utf8')));
+  assert.equal(state.files['b.md'], digest(fs.readFileSync(path.join(f.dir, 'b.md'), 'utf8')));
+  assert.equal(sharedMemoryFreshness(f.home).stale, false);
+});
+
+test('Drive master dry-run does not write freshness state', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a' });
+  await installFromDriveMaster({ ...f.options, dryRun: true });
+  assert.equal(fs.existsSync(path.join(f.dir, '.state.json')), false);
+});
+
+test('Drive master download failure leaves state untouched and reports failed count', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a', 'b.md': '# b' });
+  f.options.downloadFileContentFn = async (_token, id) => {
+    if (id === 'file-1') throw new Error('secret failure detail');
+    return Buffer.from('# a');
+  };
+  const result = await installFromDriveMaster(f.options);
+  assert.equal(result.failed, 1);
+  assert.equal(fs.existsSync(path.join(f.dir, '.state.json')), false);
+});
+
+test('canonical receiver archives feedback, stages unknown rules, and keeps project data updating', async t => {
+  const f = receiver(t), repoRoot = path.join(f.home, 'repo');
+  fs.mkdirSync(path.join(repoRoot, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(repoRoot, 'RULES-MASTER.md'), '# Canonical fixture');
+  fs.writeFileSync(path.join(repoRoot, 'config/rules-source-map.json'), JSON.stringify({ sources: [] }));
+  const feedback = memory('fixture rule', 'feedback', '必ず正本へ記載する。');
+  const project = memory('fixture facts', 'project', 'status: first');
+  const a = remote({ 'MEMORY.md': '# index', 'feedback.md': feedback, 'project.md': project });
+  await installSharedMemories({ ...f.options, repoRoot, fetchImpl: a.fetchImpl });
+  assert.equal(fs.readFileSync(path.join(f.dir, 'feedback.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'MEMORY.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'project.md'), 'utf8'), project);
+  assert.equal(fs.readFileSync(path.join(f.home, '.claude/rules-source-archive', digest(feedback), 'feedback.md'), 'utf8'), feedback);
+  assert.equal(fs.readdirSync(path.join(f.home, '.claude/rule-proposals')).length, 2);
+  const b = remote({ 'MEMORY.md': '# index', 'feedback.md': feedback, 'project.md': project + '\nnew fact' }, '2026-12-03T00:00:00Z');
+  await installSharedMemories({ ...f.options, repoRoot, fetchImpl: b.fetchImpl });
+  assert.equal(fs.readFileSync(path.join(f.dir, 'feedback.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'project.md'), 'utf8'), project + '\nnew fact');
+  assert.equal(fs.readFileSync(path.join(f.home, '.claude/rules-source-archive', digest(project), 'project.md'), 'utf8'), project);
+});
 test('new PC installs manifest/parts, annotates index, fetches only changed parts and prunes files', async t => {
   const f = receiver(t);
   const a = remote({ 'MEMORY.md': '# index', 'index/a.md': '# domain', 'old.md': 'old' });

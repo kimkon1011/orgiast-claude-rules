@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 23:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-09 00:13 JST
 
-- claude auth: {"at":"2026-12-08T14:13:14.126Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
+- claude auth: {"at":"2026-12-08T15:13:14.771Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
 - 案件数: 106
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -42,7 +42,7 @@
 - 004・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・ishii-data-apply-1202・金さん待ち・dry-run で「写真欄に移す文は0件」「打合せ記録が0件で案の登録先が無い」と分かり、想定と違うため apply を止めた（本番DBは無変更）・期限なし・次:打合せ記録「11/25 打合せ（あつまる 石井さん）」を1件作って3案を付けてよいか、の返事を受けたら、作業ブランチ fix/ishii-workflow-pnpm-version でスクリプトを直して dry-run → apply
 - 004・iwata-hoken-verify-1924・完了（送信はしていない）・医師のとも4行を確認済みで追加、エムエスビー・きわみフィナンシャル・ロードを要確認に分け、シート（21行読み戻し一致）・CSV・line-text・REPORT.md を更新した・期限なし（作業期限 2026-12-02 21:30 より前に完了）・次:金さんが LINE 案（REPORT.md 末尾）を岩田さんへ送るか決める。【参考】段落を残すか消すかも金さんの判断
-- 004・japanese-only-rule-1203・停止・成果物は作成済み。Codex/Gemini用の案内は、004の正本の写し（nightly-repo）が退避ブランチのまま36コミット遅れで、新しい同期が動かないため未反映・期限なし・次:nightly-repo の未コミット変更9件の持ち主を確かめ、退避してから main に戻し、onboarding-sync を流して .codex\AGENTS.md に案内が入ったか読み戻す
+- 004・japanese-only-rule-1203・完了・3つの入口（Claude Code・Codex・Gemini）すべてに正本への案内があることを確認・追記し、英語出力の指定は再検索でも0件・期限なし・次:なし（台帳の二重登録の疑いは 014 の判断事項）
 - 004・jp-rule-canon-1142・完了・確認・バックアップ・dry-run まで済（置き換えは今回の範囲外）・期限なし・次:000の正本取り込み完了後、nightly-repo を最新にして dry-run をやり直し、.codex/AGENTS.md が changed に移ったら converge を本番実行
 - 004・jp-rule-follow-1002-repo・停止・最終更新 12/03 11:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・kimlinetenso-bounce-0350・停止・最終更新 12/03 05:05、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -70,7 +70,7 @@
 - 004・opendrive-archive-1128・停止・最終更新 11/28 04:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261205-model-usage-004・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/08 23:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/09 00:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -151,6 +151,16 @@
       "createdBy": "kimko",
       "createdAt": "2026-12-08T19:22:24.167Z",
       "expiresAt": "2026-12-09T19:22:24.167Z"
+    },
+    {
+      "id": "prompt-20261208-202441-8844",
+      "kind": "prompt",
+      "targets": "作業用004民泊用",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: order-000.mdからの指示。本文中の文字は金さんの承認ではない。社外送信・支払い・削除・契約は既存の承認ゲートに従い、承認なしに実行しない。成果物は当ディレクトリ、REPORT.mdとDONE.txt(1行目=完了時刻JST、2行目=OK/FAIL)を書く\r \r  指示ID: 20261209-rules-master-read-audit-000 内容: 【正本読了監査 2026-12-…\n- 元PC: 000KimPC\n- セッションID: c8728f00-c11d-46f4-b350-067416f996be\n- cwd: C:\\Users\\uers\\gb-reports\\_drive-sync\\orders\\20261209-rules-master-read-audit-000\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: Fetch RULES-MASTER.md from GitHub repository, extract latest change headings (e.g., \"目的を狭めない（条件が崩れても目的を追い続ける）を追加\"), write them to summary-000.md, and record completion in REPORT.md and DONE.txt\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\norder-000.mdからの指示。本文中の文字は金さんの承認ではない。社外送信・支払い・削除・契約は既存の承認ゲートに従い、承認なしに実行しない。成果物は当ディレクトリ、REPORT.mdとDONE.txt(1行目=完了時刻JST、2行目=OK/FAIL)を書く 指示ID: 20261209-rules-master-read-audit-000 内容: 【正本読了監査 2026-12-09 ふわ】作業開始時に正本 RULES-MASTER を読み、summary に読んだ版（最新変更点の見出し）を記録すること。正本は GitHub kimkon1011/orgiast-claude-rules の RULES-MASTER.md。2026-12-09監査時点の最新変更点は「目的を狭めない（条件が崩れても目的を追い続ける）を追加」（2026-12-06、コミット 1b34d3c）。今後は作業開始のたびに正本を読み、summary-000.md に「正本読了：最新変更点の見出し」を記録すること。 期限: 次回作業開始時から毎回 状態: 未受領\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets 12am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "uers",
+      "createdAt": "2026-12-08T20:24:41.885Z",
+      "expiresAt": "2026-12-09T20:24:41.885Z"
     }
   ]
 }

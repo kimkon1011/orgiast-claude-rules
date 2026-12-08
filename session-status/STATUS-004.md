@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 22:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 23:13 JST
 
-- claude auth: {"at":"2026-12-08T13:13:14.495Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
-- 案件数: 105
+- claude auth: {"at":"2026-12-08T14:13:14.126Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
+- 案件数: 106
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -11,7 +11,7 @@
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
 - 004・beds24-rooms-1201・停止・最終更新 12/03 11:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・better-place-recurring-1203-004-check・停止・最終更新 12/03 10:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・better-place-recurring-1203-004-finish・停止・最終更新 12/03 13:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・better-place-recurring-1203-004-finish・金さん待ち・004にオージャストfreeeのログイン済み画面・API接続情報が無く、定期取引を登録できない・期限2026-12-10（木下さん返信期限）・次:金さんが000のChromeでfreeeにログイン後、000で既存確認→定期1件登録→読み戻し
 - 004・cafe-app-issues-0300・停止・最終更新 12/03 05:52、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・chukyo-shoumei-1202・進行中・12/7 にお客様の依頼が1台ずつのミニマム導入に変わり、照明器具（投光器）が項目から外れた。中京さん宛ての照明5台の下書き（未送信）は今の依頼と合わない。白川さんへの「送らなくて大丈夫」の連絡は、送信前チェックが別チャットの未読画像で止まり、未送信・期限お客様への回答 2026-12-10（木）AM・次:Beeper の添付取得が直ったら、残りの画像14件（辻さん7・倉庫×プロデューサー4・増田さん3）を開いて image-notes.json に足し、pre-send-reply-check を通して dm-shirakawa-1208.txt を白川さんへ送る（送信障害: 添付取得が 400 Matrix media URL required）
@@ -43,7 +43,7 @@
 - 004・ishii-data-apply-1202・金さん待ち・dry-run で「写真欄に移す文は0件」「打合せ記録が0件で案の登録先が無い」と分かり、想定と違うため apply を止めた（本番DBは無変更）・期限なし・次:打合せ記録「11/25 打合せ（あつまる 石井さん）」を1件作って3案を付けてよいか、の返事を受けたら、作業ブランチ fix/ishii-workflow-pnpm-version でスクリプトを直して dry-run → apply
 - 004・iwata-hoken-verify-1924・完了（送信はしていない）・医師のとも4行を確認済みで追加、エムエスビー・きわみフィナンシャル・ロードを要確認に分け、シート（21行読み戻し一致）・CSV・line-text・REPORT.md を更新した・期限なし（作業期限 2026-12-02 21:30 より前に完了）・次:金さんが LINE 案（REPORT.md 末尾）を岩田さんへ送るか決める。【参考】段落を残すか消すかも金さんの判断
 - 004・japanese-only-rule-1203・停止・成果物は作成済み。Codex/Gemini用の案内は、004の正本の写し（nightly-repo）が退避ブランチのまま36コミット遅れで、新しい同期が動かないため未反映・期限なし・次:nightly-repo の未コミット変更9件の持ち主を確かめ、退避してから main に戻し、onboarding-sync を流して .codex\AGENTS.md に案内が入ったか読み戻す
-- 004・jp-rule-canon-1142・停止・最終更新 12/03 11:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・jp-rule-canon-1142・完了・確認・バックアップ・dry-run まで済（置き換えは今回の範囲外）・期限なし・次:000の正本取り込み完了後、nightly-repo を最新にして dry-run をやり直し、.codex/AGENTS.md が changed に移ったら converge を本番実行
 - 004・jp-rule-follow-1002-repo・停止・最終更新 12/03 11:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・kimlinetenso-bounce-0350・停止・最終更新 12/03 05:05、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・kitami-1127・金さん待ち・嵐様・黒崎様宛の LINE 下書きを 04-drafts.md に作成済み（未送信）。送ってよいかと、インド滞在期間の食い違い（11/29〜12/4 と 11/27〜12/6）は金さんにしか決められない。再見積の画像2枚と REAX の返信（Yahoo）はまだ読めていない・期限2026-11-28 08:00 JST 以降に送信可（承認後）・次:11/28 00:29 JST に 000 の Beeper 中継が ETIMEDOUT（05-recheck.out.txt）。まず中継を復旧し、2トークの新着を照会する。金さんの承認が出たら、11/28 8:00 JST 以降に、2つのトークの新着を読み直してから 000 の Beeper で送る。並行して、000 の beeper-gateway を更
@@ -70,13 +70,13 @@
 - 004・opendrive-archive-1128・停止・最終更新 11/28 04:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261205-model-usage-004・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/08 22:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/08 23:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・STATUS・金さん待ち・物件別損益のスプレッドシート（6タブ）と価格・清掃費の変更案は完成。価格変更の承認が未回答（kim-inbox ki-20261126122609-f9dc）。あわせて、成果物への kim@orgiast.jp 編集権限の付与が3経路とも拒否され、3億円計画シート（1Qa5bPpvjgpm2lFPfeG08jVMem1FWk1QkbsCHSf5eS4o）も読・期限なし（打ち手13のシート上の期限は 2026-11-20 で経過済み）・次:「2（A＋B）」など承認が返ったら、設定シート B2（メルシアター上限価格 14,100→15,500）と Beds24 roomTypes 554789 の cleaningFee（5,000→12,000）を書き換え、pricing-decisions.json に決定・reviewBy を追記し、Beds24 と Airbnb の実表示で読み戻す。決め
 - 004・plan3oku-13-minpaku-1126・停止・最終更新 11/26 21:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・pr3166-ci-1203・停止・最終更新 12/03 11:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・pr3166-ci-1203・完了・PR #3166 は 2026-12-03 11:57 JST に main へマージ済み（38e285c6a）。2026-12-08 に main で対象試験 215件・beeper-send 17件・PCO 禁止 6件が全て成功・期限なし・次:なし
 - 004・remove-ai-limits-1203・進行中・004監督セッション。作業の完了確認とREPORT.md/INVENTORY.tsv作成中。テスト実行結果を待っている・期限なし・次:テスト結果を確認し、問題なければ完了報告。問題あれば修正
 - 004・reply-drafts-1125・停止・最終更新 11/25 19:09、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・routine-handover-1203-exclude・停止・最終更新 12/03 13:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -90,6 +90,7 @@
 - 004・shibui-path-probe-1206・停止・最終更新 12/06 03:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・stalled-715bc4d9・完了・WRITE_OK.txt（8バイト・改行なし）を作成し読み返しで一致、REPORT.md に記録済み・期限なし・次:なし
 - 004・t1610u-kokusai-list-004-1203・停止・最終更新 12/03 18:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1610u-kokusai-list-004b-1203・停止・最終更新 12/03 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1619u-sato-claude-limit-1203・完了・Claude(nishi@orgiast.jp)・Codex(kim@orgiast.jp) のログインメールを確認し ACCOUNT.txt/REPORT.md/DONE.txt を作成済み・期限なし・次:なし

@@ -1,13 +1,13 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 20:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 21:13 JST
 
-- claude auth: {"at":"2026-12-08T11:13:16.092Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
-- 案件数: 104
+- claude auth: {"at":"2026-12-08T12:13:13.794Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
+- 案件数: 105
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・apps-script-browser-inv-1203・停止・最終更新 12/03 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・apps-script-browser-inv-1203・完了・棚卸し完了（INVENTORY.md / USABLE.txt / DONE.txt）。seisaku-team@ は Profile 12 が空き、kim@ は該当なし、shirakawa@ はログイン切れ・期限なし・次:なし（Web ログイン有効性の実地確認が要るなら、Profile 12 を開いている人の Chrome で script.google.com を見る別ジョブ）
 - 004・STATUS・金さん待ち・scriptID 確定・V8化・承認エラー8件の同意やり直しは、いずれもログイン済みブラウザが前提。・期限2026-12-04 12:00 Asia/Tokyo・次:金さんが Chrome の Profile 8（shirakawa@orgiast.jp）にログインし直す（2FA まで人の操作）。
-- 004・apps-script-fix-004-cont3-1203・金さん待ち・scriptId 確定に必要なブラウザログインがブロック中（Profile 8=shirakawa@ のログイン切れ、・期限なし・次:金さんが Profile 8（shirakawa@orgiast.jp）に Chrome でログインし直したら、
+- 004・apps-script-fix-004-cont3-1203・停止・自動セッション完了。直近の成果検証と次の1施策選定を実施。db4c承認待ちのため実作業は停止・期限2026-12-10 10:00・次:【夜間】db4c承認期限(12/10 10:00)を監視。承認→本番反映＋価格読み戻し。未承認→期限超過報告＋代替案提案
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
 - 004・beds24-rooms-1201・停止・最終更新 12/03 11:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・better-place-recurring-1203-004-check・停止・最終更新 12/03 10:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +32,7 @@
 - 004・fuwa-1202-pending・停止・河原木さんへの3901ワイヤー返事の送信前チェックに要る画像10件が、000 の Beeper 中継（000KimPC:23380）が古いコードのため 404 route not allowed by gateway で取り込めない。12/3 15:23 に 000（fleet 名 kim-PC）へ中継再起動の作業依頼を送信（fleet-mail mail-・期限2026-12-02 19:30（超過）・次:kim-PC から再起動済みの返信が来たら 004 で node _run/fetch-images2.mjs → 画像10件を開いて reply-souko.txt と照合 → pre-send-reply-check 合格なら送信・読み戻し → REPORT.md 5番に記載
 - 004・fuwa-1916・停止・最終更新 12/02 20:15、STATUS.mdなし、REPORTあり、run.logあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・fuwa-1916-probe・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・gb-reports-drive-sync-1204・進行中・テスト完了待ち（`node --test tools/fleet-directive-send.test.mjs` が時間不足で未完）・期限なし（次回自動セッションで続行）・次:テスト完了確認 → PR作成・マージ
+- 004・gb-reports-drive-sync-1204・停止・セッション完了。rescue/auto-session-20261203-153025 レビュー完了、サマリ作成、next-session.md更新・期限なし・次:次セッションでrescueブランチからコード変更抽出＋現mainへrebaseしたPR作成。budget cap撤廃の承認依頼をkim-inboxに追加
 - 004・gb236-handoff-1129・停止・最終更新 11/29 01:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb340-rest-0115・停止・最終更新 12/03 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb478・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -58,7 +58,7 @@
 - 004・minpaku-okazaki-check-1124・停止・最終更新 11/24 14:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-1124・停止・最終更新 11/24 09:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-plan-2026-12・停止・値下げ案は完成。価格の書き込みは、グロボ無人起動の指示（本番反映禁止）のため未実行。民泊常設方針（2026-11-27）では004が価格変更を実行してよいので、次の民泊担当の回が実行する。・期限2026-12-04 10:00（12/9 の空室に効かせるため、5日前までに反映）・次:C:\Users\kimko\gb-reports\minpaku-profit-95\price-plan-2026-12-02.md を読み、(1) TRIANGLE 12/9〜22 の 9,000円案は GAS 自動下限（getTriangleFloor 9,500/10,500円）より低く次回GAS更新で戻るため、下限側の扱いを決めてから反映 (2)
-- 004・minpaku-profit-1205・停止・最終更新 12/05 11:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・minpaku-profit-1205・完了・停滞セッション da3b1196 の依頼（ping に OK と返す）は、2026-12-08 の再実行で応答を返して完了。12/05 は週上限で止まっていた。・期限なし・次:なし（結果は ~/.claude/stalled-result-da3b1196-d9a1-416b-bc25-a4c9f9a80eb8-2026-12-08.json）
 - 004・minpaku-profit-95・金さん待ち・12/17〜23（稼働31.7%）の効く打ち手は「12/11〜24 値下げ上限50%」PR（kim-inbox ki-20261127120241-db4c）で承認待ち。12/03 の読み取り調査で、TRIANGLE は空室日に段階下限が掛からない設計（12/17〜21 の 8,000〜8,500円はそのため）と分かった。一方 db4c を入れても TRIA・期限2026-12-10 10:00・次:db4c が「可」なら本番反映し 12/17〜23 を読み戻す（メルシ分）。TRIANGLE 12/22・23 も下げるなら、PaceAdjuster.gs:391 の下限を空室日は外す修正を origin/main から PR にする（本番反映は承認後）。clasp pull で本番GASとローカル main の一致も確かめる。
 - 004・minpaku-status-0106・進行中・REPORT.md の本体（定期の仕組み・稼働率11月/12月/1月・11月収支の2系列・改善と効果・判断事項）は完成。Beeper 全チャット・freee 11月・全メールが未確認（委任が gemini 読み取り経路に回り未実行、Claude 直接実行は委譲ゲートで不可）。延泊案内タスクは手動起動でも ETIMEDOUT で再失敗し、予約96626771 ・期限2026-12-03 12:00（REPORT 仕上げ）／2026-12-20（96626771 送信）・次:(1) codex-do を --kind implement で Beeper 検索と freee 取得を実行させる（指示書 codex-beeper-freee.md に完了条件を足す）(2) gap-offer-send.mjs の spawnSync タイムアウトを Codex で直し、96626771 を送って GET /bookings/mess
 - 004・minpaku-status-0328・セッション上限で未完了・claude -p は 03:28:47 に起動したが、03:29:12 にセッション上限（5:00 JST リセット）。REPORTなし。000も 5:10 まで5時間上限。・期限2026-12-03 朝・次:5:00以降に004で同じ指示を再起動する。0150は止めない。
@@ -70,7 +70,8 @@
 - 004・opendrive-archive-1128・停止・最終更新 11/28 04:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261205-model-usage-004・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 19:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/08 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・STATUS・金さん待ち・物件別損益のスプレッドシート（6タブ）と価格・清掃費の変更案は完成。価格変更の承認が未回答（kim-inbox ki-20261126122609-f9dc）。あわせて、成果物への kim@orgiast.jp 編集権限の付与が3経路とも拒否され、3億円計画シート（1Qa5bPpvjgpm2lFPfeG08jVMem1FWk1QkbsCHSf5eS4o）も読・期限なし（打ち手13のシート上の期限は 2026-11-20 で経過済み）・次:「2（A＋B）」など承認が返ったら、設定シート B2（メルシアター上限価格 14,100→15,500）と Beds24 roomTypes 554789 の cleaningFee（5,000→12,000）を書き換え、pricing-decisions.json に決定・reviewBy を追記し、Beds24 と Airbnb の実表示で読み戻す。決め
@@ -85,13 +86,13 @@
 - 004・sakaguchi-reply-0012・停止・最終更新 12/03 00:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・send-004-1943・金さん待ち・ネクステージは送信承認ゲート（金さんの発言の原文・承認マーカーが004に無い）で停止、FDLは keiri2@ の請求書CCが自動追加され承認CCと不一致のため停止。2通とも未送信。・期限2026-12-02 20:30 JST（本作業の期限）。ネクステージのプレゼンは 2026-12-11 10:00。・次:金さんが「ネクステージ送って」「FDLは keiri2@ 付きで送って」と返したら、下書き r-4570337552673586841 を --send、FDL は下書き作成→context-check→送信→読み戻し。
 - 004・shaho-print-004・停止・最終更新 11/28 13:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・shibui-hikari-login-004・進行中（自動セッション終了）・AIニュース提案 X-0110 の文書作成と PR #3569 作成まで完了。上限時間到達のため停止。・期限なし・次:PR #3569 の CI確認と自動マージ確認。X-0110提案の実データによる検証（GSCエクスポート・ChatGPT引用スキャン）。
+- 004・shibui-hikari-login-004・完了・全TODO完了（rescueブランチPR作成・kim-inbox承認依頼追加）・期限なし・次:なし（朝のセッションでPR #3602のCI結果確認と、kimのbudget cap回答確認）
 - 004・shibui-path-probe-1206・停止・最終更新 12/06 03:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1610u-kokusai-list-004-1203・停止・最終更新 12/03 18:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1610u-kokusai-list-004b-1203・停止・最終更新 12/03 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・t1619u-sato-claude-limit-1203・完了・Claude(nishi@orgiast.jp)・Codex(kim@orgiast.jp) のログインメールを確認し ACCOUNT.txt/REPORT.md/DONE.txt を作成済み・期限なし・次:なし
 - 004・t1647u-tetsuko-site-down-1204・停止・最終更新 12/04 01:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1807u-cal-nightly-update-004-1205・停止・最終更新 12/05 16:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

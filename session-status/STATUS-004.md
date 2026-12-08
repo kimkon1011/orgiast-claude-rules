@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-09 06:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-09 07:13 JST
 
-- claude auth: {"at":"2026-12-08T21:13:14.416Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
+- claude auth: {"at":"2026-12-08T22:13:19.898Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
 - 案件数: 108
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -30,7 +30,7 @@
 - 004・fuwa-1202-1717・金さん待ち・3件のうち社内返事・Wi-Fi復旧・配信遅延（採用関係）は済み。阡周会様への延長分の追加請求をするかだけ未決・期限なし（精算書の作成まで）・次:阡周会様（261102IRY）に12/2延長分9,208円（税別）を追加清算するか、はい・いいえで決めてほしい（推奨: いいえ）
 - 004・fuwa-1202-1748・停止・最終更新 12/02 17:49、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・fuwa-1202-1818・停止・最終更新 12/02 18:19、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
-- 004・fuwa-1202-pending・停止・河原木さんへの3901ワイヤー返事の送信前チェックに要る画像10件が、000 の Beeper 中継（000KimPC:23380）が古いコードのため 404 route not allowed by gateway で取り込めない。12/3 15:23 に 000（fleet 名 kim-PC）へ中継再起動の作業依頼を送信（fleet-mail mail-・期限2026-12-02 19:30（超過）・次:kim-PC から再起動済みの返信が来たら 004 で node _run/fetch-images2.mjs → 画像10件を開いて reply-souko.txt と照合 → pre-send-reply-check 合格なら送信・読み戻し → REPORT.md 5番に記載
+- 004・fuwa-1202-pending・完了・12/9 に 000 の Beeper 中継が復旧しており、未読画像10件を取得・確認した（img-souko/image-notes.json）。3901 ワイヤーの件は 12/6 に河原木さん自身がアクセサリーバッグへ電源コード1・ワイヤー2・鴨居フック2を入れ、備品管理表3901の備考も記入済み。返事案 reply-souko.txt は古くなったため・期限なし・次:なし（REPORT.md の金さん判断4件は別途 kim-inbox／REPORT で扱う）
 - 004・fuwa-1916・金さん待ち・社内返事と原価記録は済み。残る3点（12/11途中参加・1/17コミュニティ返事の送信・orgiast.jpのDNS認証修正）は金さんの判断が要る。kim-inbox ki-20261208174749-0564 に積んである。・期限2026-12-10（コミュニティ側の目安日）。12/11 10:00 はネクステージ様プレゼン当日。・次:kim-inbox の ask に答えてもらう。12/11 ネクステージ様プレゼンに途中参加するかを決める。
 - 004・fuwa-1916-probe・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb-reports-drive-sync-1204・完了・handoff-audit:5d4b8e402c8b45bb（f751a361 / CI完了待ち先送り）の再発検証を実施。再発なしを確認しサマリに記録・期限なし・次:なし（本検証は完了）。次セッションでは autopilot（民泊稼働95%維持）に戻る
@@ -71,7 +71,7 @@
 - 004・opendrive-archive-1128・停止・最終更新 11/28 04:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261205-model-usage-004・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/09 06:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/09 07:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

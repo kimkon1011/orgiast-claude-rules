@@ -83,6 +83,9 @@ test('氏名の省略は姓の境界だけ許し任意の前方一致は許さ�
   ['石川 一希','石川',true],['石川　一希','石川',true],['林 一郎','林',true],
   ['石川 一希','石',false],['石川 一希','石川一',false],['石川 一希','石川二希',false],
   ['ISHIKAWA (FDL)','I',false],['石川一希','石川一希',true],
+  ['株式会社イベント21グエン カン リン','グエン カン リン',true],['株式会社イベント21グエン カン リン','リン',false],
+  ['株式会社イベント21グエン カン リン','カン リン',true],['イベント21グエン カン リン','グエン カン リン',false],
+  ['株式会社イベント21グエン カン リン','山田 太郎',false],
  ]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
 });
 test('本文中の敬称は宛名扱いせず、本物の宛名違いだけ停止する',()=>{

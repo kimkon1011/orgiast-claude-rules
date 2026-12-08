@@ -10,14 +10,14 @@ test('missing key routes only fixed account and approved scopes without token re
  assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'seisaku-team@orgiast.jp',scope:'https://www.googleapis.com/auth/drive'}),GWS_MARKER);
  assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'seisaku-team@orgiast.jp',scope:'https://www.googleapis.com/auth/gmail.modify'}),GWS_MARKER);
  assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:'https://www.googleapis.com/auth/drive'}));
- // kim@・cr@ の Gmail 読み取りは 014DELL だけ（送信前の整合性チェック用・2026-12-08 kim 承認）
+ // kim@・cr@ の Gmail 読み取りは作業用014（keyserve PC名 DELL）だけ（送信前の整合性チェック用・2026-12-08 kim 承認）
  const ro='https://www.googleapis.com/auth/gmail.readonly';
- assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:ro,pcId:'014DELL'}),GWS_KIM_MARKER);
- assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'cr@orgiast.jp',scope:ro,pcId:'014DELL'}),GWS_CR_MARKER);
+ assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:ro,pcId:'DELL'}),GWS_KIM_MARKER);
+ assert.equal(proxyCredential({keyPath:'nonexistent',impersonate:'cr@orgiast.jp',scope:ro,pcId:'DELL'}),GWS_CR_MARKER);
  assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:ro,pcId:'WORK008'}),/kim is calendar-only/);
  assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'cr@orgiast.jp',scope:ro,pcId:'WORK008'}),/unsupported subject/);
- assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:'https://www.googleapis.com/auth/gmail.compose',pcId:'014DELL'}),/kim is calendar-only/);
- assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'cr@orgiast.jp',scope:'https://www.googleapis.com/auth/gmail.send',pcId:'014DELL'}));
+ assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'kim@orgiast.jp',scope:'https://www.googleapis.com/auth/gmail.compose',pcId:'DELL'}),/kim is calendar-only/);
+ assert.throws(()=>proxyCredential({keyPath:'nonexistent',impersonate:'cr@orgiast.jp',scope:'https://www.googleapis.com/auth/gmail.send',pcId:'DELL'}));
  assert.equal(googleRoute('https://gmail.googleapis.com/gmail/v1/users/me/messages?q=x',GWS_KIM_MARKER).service,'gmail-kim');
  assert.equal(googleRoute('https://gmail.googleapis.com/gmail/v1/users/me/messages?q=x',GWS_CR_MARKER).service,'gmail-cr');
  assert.equal(googleRoute('https://gmail.googleapis.com/gmail/v1/users/me/messages?q=x').service,'gmail');

@@ -142,7 +142,10 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   const nameMatches = (salutation, known) => {
     const actual = nameKey(salutation), expected = nameKey(known);
     const surname = String(known).trim().match(/^([一-龠々]{1,4})[ \u3000]+[一-龠々]{1,4}(?:様)?$/u)?.[1];
-    return actual === expected || (surname !== undefined && actual === surname);
+    // 表示名が「株式会社イベント21グエン カン リン」のように会社名＋氏名になっている場合は、氏名部分の完全一致だけ許す。
+    const companyPrefixed = actual.length >= 3 && expected.length > actual.length && expected.endsWith(actual)
+      && /(株式会社|有限会社|合同会社|一般社団法人|一般財団法人|[（(]株[)）]|[（(]有[)）])/u.test(expected.slice(0, -actual.length));
+    return actual === expected || (surname !== undefined && actual === surname) || companyPrefixed;
   };
   // Only a short, standalone salutation is an addressee. A sentence that happens
   // to mention "...様" (for example a payer's name) must not become a name check.

@@ -161,6 +161,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-08T20:23:07.931Z",
       "expiresAt": "2026-12-09T20:23:07.931Z"
+    },
+    {
+      "id": "prompt-20261208-213131-6717",
+      "kind": "prompt",
+      "targets": "作業用004民泊用",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜【共通ルール（必ず守る）】 あなたは 008 PC の Claude Code（\n- 元PC: 008XPS8300\n- セッションID: f549b9e8-961c-4c29-a436-0e29a4c837a7\n- cwd: C:\\Users\\user\\gb-reports\\t1821u-rulepr-008-1205\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: 新ブランチを作成し、RULES-MASTER.mdへのルール節追加とPR作成作業を進めます。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n【共通ルール（必ず守る）】 あなたは 008 PC の Claude Code（claude -p、model sonnet）です。Cursorは使わない。Codexは使わない（金さんの指示で廃止済み）。グロボは見に行かない（グロボのブラウザも使わない）。作業はこのPCの既存ログインと既存ツール（Beeper、C:\\Users\\user\\.claude\\nightly-repo\\tools、gh、git）で行う。金さんに画面操作や入力を頼む案は出さない。AskUserQuestionで止まらない。先延ばし・「確認待ち」で止めない。最後までやり切る。 最初に正本を読む：https://github.com/kimkon1011/orgiast-claude-rules/blob/main/RULES-MASTER.md（だめならローカル複製。読んだ方法と時刻を書く）。 依頼者は オージャスト 金 功勇。報告は日本語のみ、結論を先に。 - フック・送信ゲートの迂回・無効化・例外フラグ・自作の承認印・許可ファイルの手編集・偽の承認ファイルは禁止。フックに止められたら迂回せず、正規の入口（lane-doctor --probe、lane-repair-log.mjs など正本に書かれた手順）で通す。 - 社外宛ての送信、金さんの判断がまだ出ていない文面の送信、支払い、削除、契約はしない。ワークフローファイル（.github/workflows）は触らない。PRはマージしない（マージは別の手順）。 - パスワード・コード・鍵・OTP・cookie・トークン・電話番号・口座番号・webhook URLは報告に書かない。 - 結果は REPORT.md（UTF-8 BOMなし）に CaseDir へ保存し標準出力にも出す。終わったら DONE.txt を作る。根拠時刻は実際の作業時刻（JST、Get-Date）。15分以内に最終報告する。 - 同じPCで他のジョブが動いている。他のジョブ・フォルダ・セッションは止めない。 CaseDir は C:\\Users\\user\\gb-reports\\t1821u-rulepr-008-1205（このフォルダ）。今日は 2026-12-05（土）15:45頃。 【目的】再発防止の正本PR（後半分）を出す。金さんの指示（2026-12-05 15:13「このあたりの未読も放置してないかな？…再発防止フル」）の範囲内の作業。 参照する案文：C:\\Users\\user\\gb-reports\\t1820u-unreadD2-008-1205\\PROPOSED-RULE.md（後半の案）と、PR #3356（前半分。gh pr view 3356 -R kimkon1011/orgiast-claude-rules で内容を確認。重複しない）。 やること： 1) kimkon1011/orgiast-claude-rules の最新 main から新しいブランチ（例 rules/unread-watch-internal-bot-20261205）を、別の作業ツリー（git worktree か別フォルダのクローン。既存のクローンの未コミット変更を壊さない・stashしない）で作る。 2) RULES-MASTER.md に、PROPOSED-RULE.md の節を追加する。ただし次の修正を入れる： - 「ふわの見回り」節の直後に置く。#3356 と重複する項目（24時間超の個別カード化、返事済み判定、Beeper未読とSLA表…\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your session limit · resets 4:40pm (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-08T21:31:31.229Z",
+      "expiresAt": "2026-12-09T21:31:31.229Z"
     }
   ]
 }

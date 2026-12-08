@@ -1,0 +1,33 @@
+[
+  {
+    "id": 3950929500,
+    "company_id": 11975741,
+    "issue_date": "2026-12-03",
+    "due_date": "2026-12-27",
+    "amount": 5500,
+    "due_amount": 5500,
+    "type": "expense",
+    "partner_id": 128770252,
+    "partner_code": null,
+    "ref_number": "KS_20261227_26014_1",
+    "status": "unsettled",
+    "deal_origin_name": "手動",
+    "details": [
+      {
+        "id": 10792646994,
+        "account_item_id": 934547319,
+        "tax_code": 136,
+        "partner_id": 128770252,
+        "partner_code": null,
+        "item_id": null,
+        "section_id": null,
+        "tag_ids": [],
+        "amount": 5500,
+        "vat": 500,
+        "description": "株式会社ベター・プレイス はぐくみ企業年金 基本料金（10名分継続サポート料込）KS_20261227_26014_1",
+        "entry_side": "debit"
+      }
+    ],
+    "receipts": []
+  }
+]

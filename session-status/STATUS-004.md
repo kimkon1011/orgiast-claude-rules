@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 12:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 13:13 JST
 
-- claude auth: {"at":"2026-12-08T03:13:14.744Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
-- 案件数: 101
+- claude auth: {"at":"2026-12-08T04:13:14.334Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
+- 案件数: 102
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -47,6 +47,7 @@
 - 004・kimlinetenso-bounce-0350・停止・最終更新 12/03 05:05、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・kitami-1127・金さん待ち・嵐様・黒崎様宛の LINE 下書きを 04-drafts.md に作成済み（未送信）。送ってよいかと、インド滞在期間の食い違い（11/29〜12/4 と 11/27〜12/6）は金さんにしか決められない。再見積の画像2枚と REAX の返信（Yahoo）はまだ読めていない・期限2026-11-28 08:00 JST 以降に送信可（承認後）・次:11/28 00:29 JST に 000 の Beeper 中継が ETIMEDOUT（05-recheck.out.txt）。まず中継を復旧し、2トークの新着を照会する。金さんの承認が出たら、11/28 8:00 JST 以降に、2つのトークの新着を読み直してから 000 の Beeper で送る。並行して、000 の beeper-gateway を更
 - 004・kitami-1127-scripts・停止・最終更新 11/28 00:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・lahaina-fb-test-1208・完了・ラハイナ Facebook ページでテスト投稿→表示確認→ゴミ箱→完全削除まで実施。記録は Drive gb-reports/summary-004.md の lahaina-fb-test 行と latest-lahaina-fb-test-004.md・期限なし・次:なし（再開のご挨拶の本投稿は、文面と日時の指示が来たら同じ経路で実施）
 - 004・local-seo-1125・停止・最終更新 11/25 15:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・loop-check-1125・金さん待ち・最終更新 11/25 15:44、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 004・loop-check-1125-lahaina・金さん待ち・最終更新 11/25 15:43、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ

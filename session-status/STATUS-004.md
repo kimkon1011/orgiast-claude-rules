@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-09 00:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-09 01:13 JST
 
-- claude auth: {"at":"2026-12-08T15:13:14.771Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
+- claude auth: {"at":"2026-12-08T16:13:14.591Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
 - 案件数: 106
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -12,7 +12,7 @@
 - 004・beds24-rooms-1201・停止・最終更新 12/03 11:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・better-place-recurring-1203-004-check・停止・最終更新 12/03 10:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・better-place-recurring-1203-004-finish・金さん待ち・004にオージャストfreeeのログイン済み画面・API接続情報が無く、定期取引を登録できない・期限2026-12-10（木下さん返信期限）・次:金さんが000のChromeでfreeeにログイン後、000で既存確認→定期1件登録→読み戻し
-- 004・cafe-app-issues-0300・停止・最終更新 12/03 05:52、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
+- 004・cafe-app-issues-0300・進行中・民泊稼働95%維持の自動セッション。直近成果検証・次施策選定を実施。db4c 期限監視が次の一手。・期限2026-12-10 10:00（db4c 期限）・次:db4c 承認有無確認（ki-20261127120241-db4c）。期限 2026-12-10 10:00。承認あり→価格反映、承認なし→代替案提案。
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・chukyo-shoumei-1202・進行中・12/7 にお客様の依頼が1台ずつのミニマム導入に変わり、照明器具（投光器）が項目から外れた。中京さん宛ての照明5台の下書き（未送信）は今の依頼と合わない。白川さんへの「送らなくて大丈夫」の連絡は、送信前チェックが別チャットの未読画像で止まり、未送信・期限お客様への回答 2026-12-10（木）AM・次:Beeper の添付取得が直ったら、残りの画像14件（辻さん7・倉庫×プロデューサー4・増田さん3）を開いて image-notes.json に足し、pre-send-reply-check を通して dm-shirakawa-1208.txt を白川さんへ送る（送信障害: 添付取得が 400 Matrix media URL required）
 - 004・codex-redispatch・金さん待ち・渡し直すはずだった指示書（codex-hourly-change-gate.md）の実装は fix/hourly-change-gate に 86a6652c までコミット済みで、渡し直しは不要。Windows で session-cap-guard.test.mjs は 22/22 合格、diff --check も問題なし（2026-11-27 深夜3時・期限なし（元の期限 2026-11-28 07:11 の作業は完了）・次:kim-inbox ki-20261126001009-0ddc（main への反映・全PC配布）の承認が出たら、pr-land で着地させる
@@ -52,7 +52,7 @@
 - 004・local-seo-1125・停止・最終更新 11/25 15:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・loop-check-1125・金さん待ち・最終更新 11/25 15:44、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 004・loop-check-1125-lahaina・金さん待ち・最終更新 11/25 15:43、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
-- 004・migalo-decline-0254・停止・最終更新 12/03 02:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・migalo-decline-0254・金さん待ち・12/3承認のお断りメールは未送信（下書きのまま）。004は送信前の整合性チェックで kim@・cr@ を読めず必ず止まる。承認から6日たったため送ってよいかを再確認中・期限なし・次:金さんが kim-inbox ki-20261208154110-09d5 に「はい、000で送って」か「いいえ」を返す
 - 004・migalo-decline-0502・停止・最終更新 12/03 05:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・STATUS（2026-12-03 05:45 JST・毎時無人起動 eb32b65c）・停止・004 の負荷でファイル検索（gap-offer-send.mjs の場所探し）が 120 秒でタイムアウト、Glob も 20 秒でタイムアウト。lane-guard の直接実行回数の上限が近く、再スキャンと返信照合を実行できなかった。送信・予約変更・価格変更はしていない。・期限なし（12/9〜22 の空室は値下げ承認 ki-20261127120241-db4c が別途承認待ち）・次:次の毎時起動では、最初の1コマンドで gap-offer-send.mjs の絶対パスを使い（D:/ や */*/ の全体検索をしない）、空き夜の再スキャンと案内11通の返信照合（gap-offer-replies.mjs）を実行する。前回の結果（12/02 22:34Z）は返信0・日程変更0・キャンセル0、新しい送信対象なし。
 - 004・minpaku-okazaki-check-1124・停止・最終更新 11/24 14:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -70,18 +70,18 @@
 - 004・opendrive-archive-1128・停止・最終更新 11/28 04:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261205-model-usage-004・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/09 00:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/09 01:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・STATUS・金さん待ち・物件別損益のスプレッドシート（6タブ）と価格・清掃費の変更案は完成。価格変更の承認が未回答（kim-inbox ki-20261126122609-f9dc）。あわせて、成果物への kim@orgiast.jp 編集権限の付与が3経路とも拒否され、3億円計画シート（1Qa5bPpvjgpm2lFPfeG08jVMem1FWk1QkbsCHSf5eS4o）も読・期限なし（打ち手13のシート上の期限は 2026-11-20 で経過済み）・次:「2（A＋B）」など承認が返ったら、設定シート B2（メルシアター上限価格 14,100→15,500）と Beds24 roomTypes 554789 の cleaningFee（5,000→12,000）を書き換え、pricing-decisions.json に決定・reviewBy を追記し、Beds24 と Airbnb の実表示で読み戻す。決め
 - 004・plan3oku-13-minpaku-1126・停止・最終更新 11/26 21:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・pr3166-ci-1203・完了・PR #3166 は 2026-12-03 11:57 JST に main へマージ済み（38e285c6a）。2026-12-08 に main で対象試験 215件・beeper-send 17件・PCO 禁止 6件が全て成功・期限なし・次:なし
-- 004・remove-ai-limits-1203・進行中・004監督セッション。作業の完了確認とREPORT.md/INVENTORY.tsv作成中。テスト実行結果を待っている・期限なし・次:テスト結果を確認し、問題なければ完了報告。問題あれば修正
+- 004・remove-ai-limits-1203・完了・004 の洗い出し・修正・成果物（REPORT.md / INVENTORY.tsv / VERIFY.md / DONE.txt）は 12/3 に完了。12/9 に再確認し、正本 4c3ca24fd が反映済みで、制限が戻っていないことを確かめた・期限なし・次:なし（(4)(5)(6) の正本追記は 014 担当）
 - 004・reply-drafts-1125・停止・最終更新 11/25 19:09、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・routine-handover-1203-exclude・停止・最終更新 12/03 13:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rule-seiri-0130-004・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・rule-seiri-0500-004・停止・最終更新 12/03 05:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・rule-seiri-0500-004・金さん待ち・依頼1〜6は完了（REPORT.md）。依頼7の一時worktree・Tempフォルダの削除が削除ガードで止まり、許可待ち（kim-inbox ki-20261208152718-3818）・期限なし・次:「消してよい」なら git -C nightly-repo worktree remove <Temp>\rs004-pwM9cA\wt → Temp\rs004-pwM9cA 削除 → worktree list で確認 → DONE.txt 作成
 - 004・saihatsu-maedaoshi-1202・進行中・ルール正本（RULES-MASTER）への反映・004 のコード反映・見積通知一覧の Drive 化は完了。稼働中の5台（作業用008・011NEXT・18・19・014DELL）へ fleet-mail の状態照会を 2026-12-08 18:2x に送信済みで、返信待ち。会話が長くなったためセッションを締めた・期限2026-12-10 18:30・次:node tools/fleet-mail.mjs --inbox --json で返信（HAS_4738a8f8 / NO_4738a8f8）を集計し REPORT.md 第8節に台数を書く。スプレッドシート 131XONyeI6j7pJ1pGE7UY9HmRuGlREWV403XWAdGH6kA の kim@orgiast.jp writer 権限を読み
 - 004・sakaguchi-reply-0012・停止・最終更新 12/03 00:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・send-004-1943・金さん待ち・ネクステージは送信承認ゲート（金さんの発言の原文・承認マーカーが004に無い）で停止、FDLは keiri2@ の請求書CCが自動追加され承認CCと不一致のため停止。2通とも未送信。・期限2026-12-02 20:30 JST（本作業の期限）。ネクステージのプレゼンは 2026-12-11 10:00。・次:金さんが「ネクステージ送って」「FDLは keiri2@ 付きで送って」と返したら、下書き r-4570337552673586841 を --send、FDL は下書き作成→context-check→送信→読み戻し。

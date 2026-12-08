@@ -1,13 +1,13 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 21:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 22:13 JST
 
-- claude auth: {"at":"2026-12-08T12:13:13.794Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
+- claude auth: {"at":"2026-12-08T13:13:14.495Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
 - 案件数: 105
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・apps-script-browser-inv-1203・完了・棚卸し完了（INVENTORY.md / USABLE.txt / DONE.txt）。seisaku-team@ は Profile 12 が空き、kim@ は該当なし、shirakawa@ はログイン切れ・期限なし・次:なし（Web ログイン有効性の実地確認が要るなら、Profile 12 を開いている人の Chrome で script.google.com を見る別ジョブ）
 - 004・STATUS・金さん待ち・scriptID 確定・V8化・承認エラー8件の同意やり直しは、いずれもログイン済みブラウザが前提。・期限2026-12-04 12:00 Asia/Tokyo・次:金さんが Chrome の Profile 8（shirakawa@orgiast.jp）にログインし直す（2FA まで人の操作）。
-- 004・apps-script-fix-004-cont3-1203・停止・自動セッション完了。直近の成果検証と次の1施策選定を実施。db4c承認待ちのため実作業は停止・期限2026-12-10 10:00・次:【夜間】db4c承認期限(12/10 10:00)を監視。承認→本番反映＋価格読み戻し。未承認→期限超過報告＋代替案提案
+- 004・apps-script-fix-004-cont3-1203・停止・自動セッション完了。autopilot は noop_streak（maxNoop=3到達）により paused。作業なし・期限なし（kim の「続けて」待ち）・次:kim が Discord で「続けて」と送信するまで autopilot は再開しない。db4c承認期限(12/10 10:00)は runner 側監視に委ねる
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
 - 004・beds24-rooms-1201・停止・最終更新 12/03 11:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・better-place-recurring-1203-004-check・停止・最終更新 12/03 10:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +32,7 @@
 - 004・fuwa-1202-pending・停止・河原木さんへの3901ワイヤー返事の送信前チェックに要る画像10件が、000 の Beeper 中継（000KimPC:23380）が古いコードのため 404 route not allowed by gateway で取り込めない。12/3 15:23 に 000（fleet 名 kim-PC）へ中継再起動の作業依頼を送信（fleet-mail mail-・期限2026-12-02 19:30（超過）・次:kim-PC から再起動済みの返信が来たら 004 で node _run/fetch-images2.mjs → 画像10件を開いて reply-souko.txt と照合 → pre-send-reply-check 合格なら送信・読み戻し → REPORT.md 5番に記載
 - 004・fuwa-1916・停止・最終更新 12/02 20:15、STATUS.mdなし、REPORTあり、run.logあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・fuwa-1916-probe・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・gb-reports-drive-sync-1204・停止・セッション完了。rescue/auto-session-20261203-153025 レビュー完了、サマリ作成、next-session.md更新・期限なし・次:次セッションでrescueブランチからコード変更抽出＋現mainへrebaseしたPR作成。budget cap撤廃の承認依頼をkim-inboxに追加
+- 004・gb-reports-drive-sync-1204・完了・handoff-audit:5d4b8e402c8b45bb（f751a361 / CI完了待ち先送り）の再発検証を実施。再発なしを確認しサマリに記録・期限なし・次:なし（本検証は完了）。次セッションでは autopilot（民泊稼働95%維持）に戻る
 - 004・gb236-handoff-1129・停止・最終更新 11/29 01:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb340-rest-0115・停止・最終更新 12/03 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb478・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -70,7 +70,7 @@
 - 004・opendrive-archive-1128・停止・最終更新 11/28 04:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261205-model-usage-004・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/08 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止・最終更新 12/08 22:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

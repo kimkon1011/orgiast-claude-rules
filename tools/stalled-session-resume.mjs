@@ -497,6 +497,10 @@ export async function fetchHourlyPlanUsage(home, io = {}) {
   const fetchImpl = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
   let usage = await fetchUsage({ home, fetchImpl });
   if (usage?.available) return usage;
+  // credentials: ENOENT = .credentials.json が存在しない（このPCはClaude APIを直接使わない）。
+  // シートガードも blocked:false で通しているので、使用量チェックでブロックしない。
+  // EACCES などは設定ミスの可能性があるので ENOENT だけを許容する。
+  if (String(usage?.reason ?? '').endsWith(': ENOENT') && !usageNeedsOauthRefresh(usage, { home, now: Date.now(), readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return { available: true, fiveHour: { utilization: 0 }, sevenDay: { utilization: 0 } };
   const now = typeof io.now === 'function' ? Number(io.now()) : Number(io.now ?? Date.now());
   if (!usageNeedsOauthRefresh(usage, { home, now, readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return usage;
   try { await (io.refreshClaudeOauth ?? refreshClaudeOauthViaCli)({ home, executable: io.executable, execFile: io.execFile ?? execFileAsync, env: process.env }); }

@@ -30,16 +30,6 @@
       "createdAt": "2026-11-27T15:39:32.337Z"
     },
     {
-      "id": "prompt-20261207-122439-0849",
-      "kind": "prompt",
-      "targets": "作業用011",
-      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
-      "body": "# 停滞セッション引き継ぎ\n\n- 件名: KimPC｜[headless:claude-ai-run] 回答は1つの最終メッセージに全\n- 元PC: 000KimPC\n- セッションID: a1c3e591-3228-45ab-9aac-a19a90f38737\n- cwd: C:\\Users\\uers\\.claude\\nightly-repo\n- 期日: なし\n- 止まった理由: 利用量の上限で元PCで再開できない\n事前判定の次の手順: claude.ai コネクタの RemoteTrigger ツールを引数 {\"action\":\"run\",\"trigger_id\":\"trig_01LmmkjNazcVuLTAYsRmJLH5\",\"body\":{\"text\":\"【まとめ】前回から 2件（同じ先頭行は件数でまとめ）\\n・**【週次経営指示 2026-12-07】**（×1、最新 12/7 10:16）\\n・⚠️ **リスク**（×1、最新 12/7 10:16）\"}} で1回呼び出す。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n[headless:claude-ai-run] 回答は1つの最終メッセージに全文を出す。「前の回答のとおり」等の参照は禁止。 claude.ai コネクタの RemoteTrigger ツールを、次の JSON を引数としてそのまま1回だけ呼び出してください。値の改変・追加・推測は禁止。 {\"action\":\"run\",\"trigger_id\":\"trig_01LmmkjNazcVuLTAYsRmJLH5\",\"body\":{\"text\":\"【まとめ】前回から 2件（同じ先頭行は件数でまとめ）\\n・**【週次経営指示 2026-12-07】**（×1、最新 12/7 10:16）\\n・⚠️ **リスク**（×1、最新 12/7 10:16）\"}} 呼び出し後、ツールの戻り値だけを最終メッセージとして出力してください。前後の説明・挨拶・Markdown コードフェンスは付けないでください。 ツールが使えない場合は {\"error\":\"remote_trigger_unavailable\",\"detail\":\"<理由>\"} の1行だけを出力してください。\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 10, 12am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
-      "createdBy": "uers",
-      "createdAt": "2026-12-07T12:24:39.192Z",
-      "expiresAt": "2026-12-08T12:24:39.192Z"
-    },
-    {
       "id": "prompt-20261207-222320-1511",
       "kind": "prompt",
       "targets": "作業用011",
@@ -121,6 +111,16 @@
       "createdBy": "kimko",
       "createdAt": "2026-12-08T11:20:46.837Z",
       "expiresAt": "2026-12-09T11:20:46.837Z"
+    },
+    {
+      "id": "prompt-20261208-132804-9490",
+      "kind": "prompt",
+      "targets": "カフェ用015",
+      "why": "停滞セッションを利用枠に余裕のあるPCへ移管",
+      "body": "# 停滞セッション引き継ぎ\n\n- 件名: 008｜（この指示は order-008.md 経由で Drive の gb-repor\n- 元PC: 008XPS8300\n- セッションID: 73880bf7-7b99-4a06-85b2-4476448dd598\n- cwd: C:\\Users\\user\\gb-reports\\order-008-20261205-ledger-008-1\n- 期日: なし\n- 止まった理由: 移管済み\n事前判定の次の手順: order-008.mdの指示に従い、中断された作業を再開して進めます。\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。\n\n## 元の依頼（最初の発言）\n(プロンプトなし)\n\n## 最後の assistant 発言（末尾2000字）\nYou've hit your weekly limit · resets Dec 10, 2am (Asia/Tokyo)\n\n## 指示\nこの件を引き継いで完了まで進め、終わったら完了を返信せよ。\n",
+      "createdBy": "user",
+      "createdAt": "2026-12-08T13:28:04.749Z",
+      "expiresAt": "2026-12-09T13:28:04.749Z"
     }
   ]
 }

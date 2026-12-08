@@ -5,6 +5,7 @@ import { readEnvValue } from './env-kv.mjs';
 import { allowedForCategory, callWithFallback, FALLBACK_CHAIN, preferredForCategory } from './llm-fallback.mjs';
 import { geminiUsage, recordGeminiUsage } from './gemini-usage-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
+import { RATE_CAP_EXIT, takeSlot } from './lib/llm-rate-cap.mjs';
 
 const PROVIDERS = {
   // 実測で精度が高く、llama-3.3-70b より安価な共通既定モデル。
@@ -111,6 +112,11 @@ const routedGeminiStart = start.provider === 'gemini' && routeMissingGemini(star
 const effectiveStart = routeMissingGemini(start);
 const effectiveChain = FALLBACK_CHAIN.map(routeMissingGemini);
 if (routedGeminiStart) console.error(`[routing] gemini 鍵なし → openrouter/${OPENROUTER_GEMINI_MODEL}`);
+
+if (!args.includes('--no-persist') && !args.includes('--usage-file')) {
+  const slot = takeSlot({ category, file: path.join(home, '.claude', 'llm-rate-cap.json') });
+  if (!slot.ok) { console.error(`[rate-cap] category=${category} は 1 時間あたり上限 ${slot.cap} 回(${slot.used}回使用済み)に達したため実行しません。ORGIAST_LLM_CAP_${category.toUpperCase()}_PER_HOUR で変更可`); process.exit(RATE_CAP_EXIT); }
+}
 
 const messages = [];
 if (system) messages.push({ role: 'system', content: system });

@@ -10,6 +10,34 @@ import { publishSeatPr } from './pr-land.mjs';
 /** 10分以上古い index.lock は残骸扱い（稼働中の git は秒単位で解放する）。 */
 export const STALE_INDEX_LOCK_MS = 10 * 60 * 1000;
 
+/**
+ * 専用クローンへの排他アクセスを確保する（同一PCで同時に fleet-directive-send --push が
+ * 起動しないようにする）。ロックファイル ~/.claude/fleet-directives.lock を使う。
+ * 所有者プロセスが死んでいる場合は回収する。
+ * @returns {Function|null} release() 関数、取得できなければ null
+ */
+export function acquireDirectiveLock(home = os.homedir(), {
+  lockFile: customLockFile, pid = process.pid, kill = process.kill,
+} = {}) {
+  const file = customLockFile || path.join(home, '.claude', 'fleet-directives.lock');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const fd = fs.openSync(file, 'wx', 0o600);
+      try { fs.writeFileSync(fd, String(pid)); } finally { fs.closeSync(fd); }
+      return () => { try { fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const raw = (() => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } })();
+      const owner = Number(raw);
+      if (!(owner > 0)) return null;
+      try { kill(owner, 0); return null; } catch (err) { if (err.code !== 'ESRCH') throw err; }
+      try { fs.unlinkSync(file); } catch (err) { if (err.code === 'ENOENT') continue; throw err; }
+    }
+  }
+  return null;
+}
+
 export function directiveId(kind, date = new Date(), randomInt = (max) => crypto.randomInt(max)) {
   const stamp = date.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   return `${kind}-${stamp}-${String(randomInt(10_000)).padStart(4, '0')}`;
@@ -187,6 +215,9 @@ export function main(argv = process.argv.slice(2), options = {}) {
     const publishPr = options.publishPr ?? publishSeatPr;
     const branch = directiveBranchName(options.hostname ?? os.hostname(), createdAt);
     const title = pruneOnly ? 'fleet: prune directives' : `fleet: add directive ${directive.id}`;
+    const acquireLock = options.acquireLock === undefined ? acquireDirectiveLock : options.acquireLock;
+    const releaseDirectiveLock = acquireLock ? acquireLock(home, { pid: process.pid, kill: process.kill }) : null;
+    try {
     const { dir } = resolvePushRepo({
       repo, home, cloneUrl: options.cloneUrl, spawnSync, forceDedicated: true,
       clearStaleLock: options.clearStaleLock, now: options.now, log: options.log,
@@ -200,7 +231,7 @@ export function main(argv = process.argv.slice(2), options = {}) {
     const runGit = args => git(dir, args, spawnSync);
     try {
       runGit(['fetch', 'origin', 'main']);
-      runGit(['checkout', '-B', branch, 'origin/main']);
+      runGit(['checkout', '-f', '-B', branch, 'origin/main']);
       writeDirective(dir, pruneOnly ? undefined : directive);
       runGit(['add', 'fleet-directives.json']);
       runGit(['-c', 'user.name=Fleet Directive', '-c', 'user.email=fleet-directive@localhost',
@@ -213,7 +244,7 @@ export function main(argv = process.argv.slice(2), options = {}) {
         throw new Error(`protected-branch: PR 着地に失敗: ${error.message}`);
       }
       if (!published) throw new Error('protected-branch: main へ直接 push できないため PR 着地が必要ですが publishSeatPr が null を返しました (kim 操作席ではない)');
-      runGit(['checkout', '-B', 'main', 'origin/main']);
+      runGit(['checkout', '-f', '-B', 'main', 'origin/main']);
       runGit(['branch', '-D', branch]);
       if (pruneOnly) return { pruned: true, branch, pr: published.url };
       directive.branch = branch;
@@ -225,6 +256,9 @@ export function main(argv = process.argv.slice(2), options = {}) {
       }
       if (cleanupErrors.length) error.message += ` (cleanup failed: ${cleanupErrors.join('; ')})`;
       throw new Error(`fleet-directive-send: push failed: ${error.message}`.replace(/[\r\n]+/g, ' '));
+    }
+    } finally {
+      if (releaseDirectiveLock) releaseDirectiveLock();
     }
   }
   if (pruneOnly) return { pruned: true };

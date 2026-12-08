@@ -1,164 +1,49 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-08",
-  "generatedAtJst": "2026-12-08T07:30:02.285+09:00",
-  "generatedAtIso": "2026-12-07T22:30:02.285Z",
-  "generatedByHost": "011NEXT",
+  "generatedAtJst": "2026-12-08T20:33:42.221+09:00",
+  "generatedAtIso": "2026-12-08T11:33:42.221Z",
+  "generatedByHost": "004minpaku",
   "targetLandingPct": 90,
   "dailyTargetPct": 12.9,
   "accounts": [
-    {
-      "account": "cr@orgiast.jp",
-      "pcs": [
-        "011",
-        "018",
-        "011NEXT"
-      ],
-      "fiveHour": {
-        "usedPercent": 0,
-        "resetsAtJst": null,
-        "resetsAtIso": null
-      },
-      "sevenDay": {
-        "usedPercent": 52,
-        "resetsAtJst": "2026-12-11T10:00:00.176+09:00",
-        "resetsAtIso": "2026-12-11T01:00:00.176Z"
-      },
-      "elapsedRatio": 0.5261122751322751,
-      "previousDayConsumedPt": null,
-      "dailyTargetDeltaPt": null,
-      "targetLinePct": 47.35010476190476,
-      "deltaPt": 4.64989523809524,
-      "effectiveTolerancePt": 10,
-      "status": "onpace",
-      "statusJa": "ちょうど",
-      "projectedLandingPct": 98.83821849039003,
-      "unusedForecastPt": 1.1617815096099662,
-      "todayTargetPct": 12.9,
-      "hold": false,
-      "actionsTaken": [
-        "cr@orgiast.jp（011NEXT）: 予定どおり（起動なし）"
-      ],
-      "codex": [
-        {
-          "window": "primary",
-          "usedPercent": 18
-        },
-        {
-          "window": "secondary",
-          "usedPercent": 39
-        }
-      ]
-    },
-    {
-      "account": "kim@orgiast.jp",
-      "pcs": [
-        "000",
-        "000KimPC"
-      ],
-      "fiveHour": {
-        "usedPercent": 0,
-        "resetsAtJst": null,
-        "resetsAtIso": null
-      },
-      "sevenDay": {
-        "usedPercent": 100,
-        "resetsAtJst": "2026-12-09T23:59:59.514+09:00",
-        "resetsAtIso": "2026-12-09T14:59:59.514Z"
-      },
-      "elapsedRatio": 0.7582388657407407,
-      "previousDayConsumedPt": null,
-      "dailyTargetDeltaPt": null,
-      "targetLinePct": 68.24149791666666,
-      "deltaPt": 31.75850208333334,
-      "effectiveTolerancePt": 10,
-      "status": "stopped",
-      "statusJa": "停止（97%）",
-      "projectedLandingPct": 131.884561077343,
-      "unusedForecastPt": -31.884561077342994,
-      "todayTargetPct": 12.9,
-      "hold": true,
-      "actionsTaken": [
-        "kim@orgiast.jp（000KimPC）: 台帳にハードストップを記録"
-      ],
-      "codex": []
-    },
     {
       "account": "nishi@orgiast.jp",
       "pcs": [
         "004",
         "015",
         "019",
-        "015CAFE"
+        "004minpaku"
       ],
       "fiveHour": {
-        "usedPercent": 0,
-        "resetsAtJst": null,
-        "resetsAtIso": null
+        "usedPercent": 17,
+        "resetsAtJst": "2026-12-08T22:59:59.673+09:00",
+        "resetsAtIso": "2026-12-08T13:59:59.673Z"
       },
       "sevenDay": {
-        "usedPercent": 100,
-        "resetsAtJst": "2026-12-08T17:59:59.989+09:00",
-        "resetsAtIso": "2026-12-08T08:59:59.989Z"
+        "usedPercent": 2,
+        "resetsAtJst": "2026-12-15T17:59:59.673+09:00",
+        "resetsAtIso": "2026-12-15T08:59:59.673Z"
       },
-      "elapsedRatio": 0.9368087566137566,
+      "elapsedRatio": 0.008237542989417989,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 84.31278809523809,
-      "deltaPt": 15.68721190476191,
-      "effectiveTolerancePt": 10,
-      "status": "stopped",
-      "statusJa": "停止（97%）",
-      "projectedLandingPct": 106.74537283518336,
-      "unusedForecastPt": -6.74537283518336,
+      "targetLinePct": 0.741378869047619,
+      "deltaPt": 1.2586211309523812,
+      "effectiveTolerancePt": 19.83524914021164,
+      "status": "onpace",
+      "statusJa": "ちょうど",
+      "projectedLandingPct": null,
+      "unusedForecastPt": null,
       "todayTargetPct": 12.9,
-      "hold": true,
+      "hold": false,
       "actionsTaken": [
-        "nishi@orgiast.jp（015CAFE）: 台帳にハードストップを記録"
+        "nishi@orgiast.jp（004minpaku）: 予定どおり（起動なし）"
       ],
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 10
-        }
-      ]
-    },
-    {
-      "account": "seisaku-team@orgiast.jp",
-      "pcs": [
-        "008",
-        "014",
-        "008XPS8300"
-      ],
-      "fiveHour": {
-        "usedPercent": 0,
-        "resetsAtJst": null,
-        "resetsAtIso": null
-      },
-      "sevenDay": {
-        "usedPercent": 100,
-        "resetsAtJst": "2026-12-10T01:59:59.901+09:00",
-        "resetsAtIso": "2026-12-09T16:59:59.901Z"
-      },
-      "elapsedRatio": 0.7463305588624338,
-      "previousDayConsumedPt": null,
-      "dailyTargetDeltaPt": null,
-      "targetLinePct": 67.16975029761905,
-      "deltaPt": 32.830249702380954,
-      "effectiveTolerancePt": 10,
-      "status": "stopped",
-      "statusJa": "停止（97%）",
-      "projectedLandingPct": 133.98888577257406,
-      "unusedForecastPt": -33.988885772574065,
-      "todayTargetPct": 12.9,
-      "hold": true,
-      "actionsTaken": [
-        "seisaku-team@orgiast.jp（008XPS8300）: 台帳にハードストップを記録"
-      ],
-      "codex": [
-        {
-          "window": "primary",
-          "usedPercent": 44
+          "usedPercent": 46
         }
       ]
     }
@@ -167,10 +52,10 @@
     {
       "host": "000",
       "account": "kim@orgiast.jp",
-      "measured": true,
-      "reason": null,
-      "lastSnapshotAtJst": "2026-12-08T07:23:02.380+09:00",
-      "lastSnapshotAtIso": "2026-12-07T22:23:02.380Z",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
       "registered": true
     },
     {
@@ -178,17 +63,17 @@
       "account": "nishi@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-11-28T00:23:00.579+09:00",
-      "lastSnapshotAtIso": "2026-11-27T15:23:00.579Z",
+      "lastSnapshotAtJst": "2026-12-08T20:23:01.733+09:00",
+      "lastSnapshotAtIso": "2026-12-08T11:23:01.733Z",
       "registered": null
     },
     {
       "host": "015",
       "account": "nishi@orgiast.jp",
-      "measured": true,
-      "reason": null,
-      "lastSnapshotAtJst": "2026-12-08T07:23:01.925+09:00",
-      "lastSnapshotAtIso": "2026-12-07T22:23:01.925Z",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
       "registered": true
     },
     {
@@ -196,17 +81,17 @@
       "account": "nishi@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-11-28T00:23:00.790+09:00",
-      "lastSnapshotAtIso": "2026-11-27T15:23:00.790Z",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
       "registered": true
     },
     {
       "host": "008",
       "account": "seisaku-team@orgiast.jp",
-      "measured": true,
-      "reason": null,
-      "lastSnapshotAtJst": "2026-12-08T07:23:00.623+09:00",
-      "lastSnapshotAtIso": "2026-12-07T22:23:00.623Z",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
       "registered": null
     },
     {
@@ -214,8 +99,8 @@
       "account": "seisaku-team@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-11-28T00:23:00.449+09:00",
-      "lastSnapshotAtIso": "2026-11-27T15:23:00.449Z",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
       "registered": true
     },
     {
@@ -223,8 +108,8 @@
       "account": "cr@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-12-08T07:23:01.798+09:00",
-      "lastSnapshotAtIso": "2026-12-07T22:23:01.798Z",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
       "registered": null
     },
     {
@@ -232,8 +117,8 @@
       "account": "cr@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-11-28T00:23:00.575+09:00",
-      "lastSnapshotAtIso": "2026-11-27T15:23:00.575Z",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
       "registered": true
     },
     {
@@ -241,8 +126,8 @@
       "account": "genbateam.toho@gmail.com",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-11-28T00:23:01.271+09:00",
-      "lastSnapshotAtIso": "2026-11-27T15:23:01.271Z",
+      "lastSnapshotAtJst": null,
+      "lastSnapshotAtIso": null,
       "registered": null
     }
   ],
@@ -290,11 +175,23 @@
   "newOfferings": [],
   "unmeasured": [
     {
+      "host": "000",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
       "host": "004",
       "reason": "台帳に当日のスナップショットが無い"
     },
     {
+      "host": "015",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
       "host": "019",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
+      "host": "008",
       "reason": "台帳に当日のスナップショットが無い"
     },
     {
@@ -329,7 +226,7 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-07T21:47:01.754Z",
+        "heartbeatLastRun": "2026-12-08T10:47:02.290Z",
         "stale": false,
         "reason": "",
         "lines": [
@@ -367,7 +264,7 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-07T21:47:01.487Z",
+        "heartbeatLastRun": "2026-12-08T10:47:00.559Z",
         "stale": false,
         "reason": "",
         "lines": [
@@ -386,7 +283,7 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-07T21:47:02.501Z",
+        "heartbeatLastRun": "2026-12-08T10:47:01.518Z",
         "stale": false,
         "reason": "",
         "lines": [
@@ -425,7 +322,7 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-07T21:47:01.893Z",
+        "heartbeatLastRun": "2026-12-08T10:47:01.944Z",
         "stale": false,
         "reason": "",
         "lines": [

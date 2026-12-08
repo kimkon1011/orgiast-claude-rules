@@ -10,8 +10,25 @@ import { api, command, pages, repositoryTarget, repairOrigin, OWNER,
   originReachability, repairUnreachableOrigin, makeRepoRun } from './lib/seat-github.mjs';
 import { getSyncedRepoRoot } from './resolve-synced-repo.mjs';
 
+function repairGhAuth({ run, fix, out }) {
+  if (!fix) return;
+  try { run('gh', ['auth', 'status']); return; } catch { /* 未認証 */ }
+  try {
+    const token = String(run('bash', ['-c',
+      `printf 'protocol=https\\nhost=github.com\\n' | git credential fill 2>/dev/null | sed -n 's/^password=//p'`
+    ])).trim();
+    if (!token) { out('gh: git credential cache にトークンなし'); return; }
+    process.env.GH_TOKEN = token;
+    run('gh', ['auth', 'status']);
+    out('gh: git credential cache からトークン抽出・認証成功');
+  } catch (e) {
+    out(`gh: 認証修復失敗: ${String(e.message || e).split(/\r?\n/)[0]}`);
+  }
+}
+
 export function diagnose({ fix = false, home = process.env.ORGIAST_HOME || os.homedir(), cwd = process.cwd(),
   run = (file, args) => command(file, args, cwd), status, out = console.log } = {}) {
+  repairGhAuth({ run, fix, out });
   const rows = [], add = (resource, ok, repair) => rows.push({ resource, ok, repair });
   const kim = isKimOperated(home);
   let pending = [];

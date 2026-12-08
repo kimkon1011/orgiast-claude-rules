@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 18:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-08 19:13 JST
 
-- claude auth: {"at":"2026-12-08T09:13:13.919Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
-- 案件数: 103
+- claude auth: {"at":"2026-12-08T10:13:15.707Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} claude.exe not found under "C:\Users\kimko\AppData\Local\Package
+- 案件数: 104
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -14,6 +14,7 @@
 - 004・better-place-recurring-1203-004-finish・停止・最終更新 12/03 13:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・cafe-app-issues-0300・停止・最終更新 12/03 05:52、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・chukyo-shoumei-1202・進行中・12/7 にお客様の依頼が1台ずつのミニマム導入に変わり、照明器具（投光器）が項目から外れた。中京さん宛ての照明5台の下書き（未送信）は今の依頼と合わない。白川さんへの「送らなくて大丈夫」の連絡は、送信前チェックが別チャットの未読画像で止まり、未送信・期限お客様への回答 2026-12-10（木）AM・次:Beeper の添付取得が直ったら、残りの画像14件（辻さん7・倉庫×プロデューサー4・増田さん3）を開いて image-notes.json に足し、pre-send-reply-check を通して dm-shirakawa-1208.txt を白川さんへ送る（送信障害: 添付取得が 400 Matrix media URL required）
 - 004・codex-redispatch・金さん待ち・渡し直すはずだった指示書（codex-hourly-change-gate.md）の実装は fix/hourly-change-gate に 86a6652c までコミット済みで、渡し直しは不要。Windows で session-cap-guard.test.mjs は 22/22 合格、diff --check も問題なし（2026-11-27 深夜3時・期限なし（元の期限 2026-11-28 07:11 の作業は完了）・次:kim-inbox ki-20261126001009-0ddc（main への反映・全PC配布）の承認が出たら、pr-land で着地させる
 - 004・codex-token-refresh・進行中・Codex のアクセストークンの期限は 2026-11-27 11:57 JST（auth.json の exp、発行は 11/17 11:57 JST）。11/27 04:07 に Windows で codex exec を実行すると rc=0（OK）だったが、Codex 0.169 は期限前には自分から更新しないため、last_refresh は 11・期限2026-11-27 12:30 JST（失効の確認）・次:11/27 12:00 JST 以降に `codex exec --skip-git-repo-check -s read-only "Reply with OK only"` を Windows で実行する（WSL でも1回）。rc=0 で、auth.json の last_refresh が 11/27 以降になっていれば完了。401 や refresh
 - 004・crf-tatekae-nyukin-1202・停止・最終更新 12/02 18:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,7 +32,7 @@
 - 004・fuwa-1202-pending・停止・河原木さんへの3901ワイヤー返事の送信前チェックに要る画像10件が、000 の Beeper 中継（000KimPC:23380）が古いコードのため 404 route not allowed by gateway で取り込めない。12/3 15:23 に 000（fleet 名 kim-PC）へ中継再起動の作業依頼を送信（fleet-mail mail-・期限2026-12-02 19:30（超過）・次:kim-PC から再起動済みの返信が来たら 004 で node _run/fetch-images2.mjs → 画像10件を開いて reply-souko.txt と照合 → pre-send-reply-check 合格なら送信・読み戻し → REPORT.md 5番に記載
 - 004・fuwa-1916・停止・最終更新 12/02 20:15、STATUS.mdなし、REPORTあり、run.logあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 004・fuwa-1916-probe・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・gb-reports-drive-sync-1204・停止・最終更新 12/04 21:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・gb-reports-drive-sync-1204・進行中・テスト完了待ち（`node --test tools/fleet-directive-send.test.mjs` が時間不足で未完）・期限なし（次回自動セッションで続行）・次:テスト完了確認 → PR作成・マージ
 - 004・gb236-handoff-1129・停止・最終更新 11/29 01:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb340-rest-0115・停止・最終更新 12/03 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb478・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -69,7 +70,7 @@
 - 004・opendrive-archive-1128・停止・最終更新 11/28 04:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261205-model-usage-004・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 18:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止・最終更新 12/08 19:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・STATUS・金さん待ち・物件別損益のスプレッドシート（6タブ）と価格・清掃費の変更案は完成。価格変更の承認が未回答（kim-inbox ki-20261126122609-f9dc）。あわせて、成果物への kim@orgiast.jp 編集権限の付与が3経路とも拒否され、3億円計画シート（1Qa5bPpvjgpm2lFPfeG08jVMem1FWk1QkbsCHSf5eS4o）も読・期限なし（打ち手13のシート上の期限は 2026-11-20 で経過済み）・次:「2（A＋B）」など承認が返ったら、設定シート B2（メルシアター上限価格 14,100→15,500）と Beds24 roomTypes 554789 の cleaningFee（5,000→12,000）を書き換え、pricing-decisions.json に決定・reviewBy を追記し、Beds24 と Airbnb の実表示で読み戻す。決め
@@ -80,11 +81,11 @@
 - 004・routine-handover-1203-exclude・停止・最終更新 12/03 13:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rule-seiri-0130-004・停止・最終更新 12/03 01:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・rule-seiri-0500-004・停止・最終更新 12/03 05:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・saihatsu-maedaoshi-1202・進行中・実装・PR #3092 のマージ・テスト10/10（新規25/25を再実行で確認）・必須CIは完了。他13台への反映は、夜間処理（03:00）とセッション開始時のルール同期を待ってから実測で確かめる・期限2026-12-03 15:23・次:2026-12-03 09:00 JST 以降、各PCに fleet-mail の状態照会を送り、nightly-repo に 4738a8f8 が入ったかと CLAUDE.md の新ルール4行を確かめて台数を数える
+- 004・saihatsu-maedaoshi-1202・進行中・ルール正本（RULES-MASTER）への反映・004 のコード反映・見積通知一覧の Drive 化は完了。稼働中の5台（作業用008・011NEXT・18・19・014DELL）へ fleet-mail の状態照会を 2026-12-08 18:2x に送信済みで、返信待ち。会話が長くなったためセッションを締めた・期限2026-12-10 18:30・次:node tools/fleet-mail.mjs --inbox --json で返信（HAS_4738a8f8 / NO_4738a8f8）を集計し REPORT.md 第8節に台数を書く。スプレッドシート 131XONyeI6j7pJ1pGE7UY9HmRuGlREWV403XWAdGH6kA の kim@orgiast.jp writer 権限を読み
 - 004・sakaguchi-reply-0012・停止・最終更新 12/03 00:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・send-004-1943・金さん待ち・ネクステージは送信承認ゲート（金さんの発言の原文・承認マーカーが004に無い）で停止、FDLは keiri2@ の請求書CCが自動追加され承認CCと不一致のため停止。2通とも未送信。・期限2026-12-02 20:30 JST（本作業の期限）。ネクステージのプレゼンは 2026-12-11 10:00。・次:金さんが「ネクステージ送って」「FDLは keiri2@ 付きで送って」と返したら、下書き r-4570337552673586841 を --send、FDL は下書き作成→context-check→送信→読み戻し。
 - 004・shaho-print-004・停止・最終更新 11/28 13:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・shibui-hikari-login-004・停止・最終更新 12/06 02:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・shibui-hikari-login-004・進行中（自動セッション終了）・AIニュース提案 X-0110 の文書作成と PR #3569 作成まで完了。上限時間到達のため停止。・期限なし・次:PR #3569 の CI確認と自動マージ確認。X-0110提案の実データによる検証（GSCエクスポート・ChatGPT引用スキャン）。
 - 004・shibui-path-probe-1206・停止・最終更新 12/06 03:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -94,7 +95,7 @@
 - 004・t1647u-tetsuko-site-down-1204・停止・最終更新 12/04 01:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1807u-cal-nightly-update-004-1205・停止・最終更新 12/05 16:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・t1889u-usage-sim-5q-004-1206・停止・最終更新 12/06 01:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・t1889u-usage-sim-5q-004-1206・完了・使う場面シミュレーション5問を ~/.claude/CLAUDE.md に追記し、読み戻しと一字一句の照合まで済んだ（2026-12-08 18:40 JST）・期限なし・次:なし（正本 RULES-MASTER への反映はふわ担当）
 - 004・t1891u-window-close-rule-004-1206・完了・最終更新 12/06 01:59、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 004・t1914u-window-cleanup・停止・最終更新 12/06 17:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tao-soryo-1202・金さん待ち・調査・確認文・再発防止（PR #3093 マージ済み）は完了。TAO様へ送るか、倉庫へまとめ梱包の指示をするかは金さんの判断・期限2026-12-03 17:00（12/4 出荷の準備）・次:TAO様メールを送るか（推奨：送らず当社負担）と、倉庫へ2個口まとめ梱包を伝えるか（推奨：はい）を金さんが答える

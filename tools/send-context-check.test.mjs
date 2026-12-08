@@ -253,7 +253,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-sent',
               labelIds: ['SENT'],
-              internalDate: '1794132000000', // 2026-11-08T10:00:00Z
+              internalDate: '1794477600000', // 2026-11-12T10:00:00Z
               payload: {
                 headers: [
                   { name: 'From', value: 'seisaku-team@orgiast.jp' },
@@ -265,7 +265,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-recv',
               labelIds: ['INBOX'],
-              internalDate: '1794218400000', // 2026-11-09T10:00:00Z
+              internalDate: '1794564000000', // 2026-11-13T10:00:00Z
               payload: {
                 headers: [
                   { name: 'From', value: 'client@example.com' },
@@ -277,7 +277,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-draft',
               labelIds: ['DRAFT'],
-              internalDate: '1794304800000', // 2026-11-10T10:00:00Z
+              internalDate: '1794650400000', // 2026-11-14T10:00:00Z
               payload: {
                 headers: [
                   { name: 'From', value: 'seisaku-team@orgiast.jp' },

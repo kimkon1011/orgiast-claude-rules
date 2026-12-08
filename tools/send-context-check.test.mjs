@@ -253,7 +253,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-sent',
               labelIds: ['SENT'],
-              internalDate: '1794132000000', // 2026-11-08T10:00:00Z
+              internalDate: String(Date.now() - 25 * 86400000), // 25 days ago (within 30-day window)
               payload: {
                 headers: [
                   { name: 'From', value: 'seisaku-team@orgiast.jp' },
@@ -265,7 +265,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-recv',
               labelIds: ['INBOX'],
-              internalDate: '1794218400000', // 2026-11-09T10:00:00Z
+              internalDate: String(Date.now() - 24 * 86400000), // 24 days ago
               payload: {
                 headers: [
                   { name: 'From', value: 'client@example.com' },
@@ -277,7 +277,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-draft',
               labelIds: ['DRAFT'],
-              internalDate: '1794304800000', // 2026-11-10T10:00:00Z
+              internalDate: String(Date.now() - 23 * 86400000), // 23 days ago
               payload: {
                 headers: [
                   { name: 'From', value: 'seisaku-team@orgiast.jp' },
@@ -379,13 +379,49 @@ test('resolveKimApprovedRecipient はメンバーディレクトリの社内メ�
   assert.equal(result.source,'discord-member-directory');
 });
 
-test('resolveKimApprovedRecipient はディレクトリにないDiscord IDを拒否する', async () => {
+test('resolveKimApprovedRecipient はディレクトリにないDiscord ID（個別DM）も社内扱いにする（2026-12-05）', async () => {
   const result=await resolveKimApprovedRecipient('discord','111111111111111111',{
     internalSenders: loadInternalSenders(),
     getDiscordMembersImpl: async () => [],
     getGuildMember: async () => null,
   });
-  assert.equal(result.allowed,false);
+  assert.equal(result.allowed,true);
+  assert.equal(result.source,'discord-all-internal');
+});
+
+test('resolveKimApprovedRecipient はDiscordチャンネルID・名前解決の失敗でも社内扱いにする', async () => {
+  const result=await resolveKimApprovedRecipient('discord','222222222222222222',{
+    internalSenders: loadInternalSenders(),
+    getDiscordMembersImpl: async () => { throw new Error('API down'); },
+  });
+  assert.equal(result.allowed,true);
+  assert.equal(result.source,'discord-all-internal');
+  const byName=await resolveKimApprovedRecipient('discord','リスト外のチャンネル',{
+    internalSenders: loadInternalSenders(),
+    getDiscordMembersImpl: async () => [],
+  });
+  assert.equal(byName.allowed,true);
+});
+
+test('resolveKimApprovedRecipient はBeeper経由のDiscord DM・チャンネルを社内扱いにする', async () => {
+  for (const network of ['Discord','discordgo']) {
+    const result=await resolveKimApprovedRecipient('beeper','!abc:beeper.local',{
+      internalSenders: loadInternalSenders(),
+      getBeeperChat: async () => ({ network }),
+    });
+    assert.equal(result.allowed,true);
+    assert.equal(result.source,'discord-all-internal');
+  }
+});
+
+test('resolveKimApprovedRecipient はBeeperのLINE等・メールの社外宛を従来どおり拒否する', async () => {
+  const senders=loadInternalSenders();
+  const line=await resolveKimApprovedRecipient('beeper','!zzz:beeper.local',{ internalSenders: senders, getBeeperChat: async () => ({ network:'LINE' }) });
+  assert.equal(line.allowed,false);
+  const unknown=await resolveKimApprovedRecipient('beeper','!zzz:beeper.local',{ internalSenders: senders, getBeeperChat: async () => null });
+  assert.equal(unknown.allowed,false);
+  const mail=await resolveKimApprovedRecipient('gmail','someone@example.com',{ internalSenders: senders });
+  assert.equal(mail.allowed,false);
 });
 
 
@@ -475,6 +511,27 @@ test('resolveKimApprovedRecipient は社内メールでないBeeper対応を拒�
   assert.equal(result.allowed, false);
 });
 
+const FUWA_CHAT = '!YwWznACGzuXQ7e5dcBjZ:beeper.local';
+
+test('email無しのBeeper社内登録(ふわ)を matchBeeperInternalChat が許可する', () => {
+  const senders = loadInternalSenders();
+  senders.beeperInternalChats = [{ chatId: FUWA_CHAT, name: 'ふわ(meta muse)', email: '' }];
+  assert.equal(matchBeeperInternalChat(FUWA_CHAT, senders)?.chatId, FUWA_CHAT);
+  assert.equal(matchBeeperInternalChat('ふわ（Meta Muse）', senders)?.chatId, FUWA_CHAT);
+  assert.equal(matchBeeperInternalChat('!unknown:beeper.local', senders), null);
+});
+
+test('resolveKimApprovedRecipient はemail無しのBeeper社内登録を許可する', async () => {
+  const senders = loadInternalSenders();
+  senders.beeperInternalChats = [{ chatId: FUWA_CHAT, name: 'ふわ(meta muse)', email: '' }];
+  const result = await resolveKimApprovedRecipient('beeper', FUWA_CHAT, { internalSenders: senders });
+  assert.equal(result.allowed, true);
+  assert.equal(result.resolvedId, FUWA_CHAT);
+  assert.equal(result.source, 'beeper-internal-chats');
+  const denied = await resolveKimApprovedRecipient('beeper', '!unknown:beeper.local', { internalSenders: senders });
+  assert.equal(denied.allowed, false);
+});
+
 test('--kim-approved はBeeperの社内チャットIDならLLMがNGでもマーカーを作る', async t => {
   const home = tmp(t), file = path.join(home, 'body.txt');
   fs.writeFileSync(file, '004 FAX復旧報告');
@@ -497,4 +554,14 @@ test('--kim-approved はBeeperの社内チャットIDならLLMがNGでもマー�
   assert.equal(row.resolvedUserId, NISHIDA_CHAT);
   assert.equal(row.llmOk, false);
   assert.equal(row.kimApproved, note);
+});
+
+import { parseKimApprovedAt } from './send-context-check.mjs';
+test('parseKimApprovedAt は承認日時を検証する', () => {
+  const now = Date.parse('2026-12-03T10:00:00+09:00');
+  assert.equal(parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-12-03T09:36:00+09:00'], now), '2026-12-03T00:36:00.000Z');
+  assert.equal(parseKimApprovedAt([], now), '');
+  assert.throws(() => parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-12-04T09:36:00+09:00'], now));
+  assert.throws(() => parseKimApprovedAt(['--kim-approved', 'x', '--kim-approved-at', '2026-11-20T09:36:00+09:00'], now));
+  assert.throws(() => parseKimApprovedAt(['--kim-approved-at', '2026-12-03T09:36:00+09:00'], now));
 });

@@ -12,6 +12,7 @@ import { isEntry } from './is-entry.mjs';
 import { assertNoHandback } from './lib/handback-guard.mjs';
 import { saveTemaRecord } from './lib/tema-record-store.mjs';
 import { parseTemaRecord } from './lib/tema-check.mjs';
+import { dailyPhotoTema } from './lib/tema-templates.mjs';
 
 export const PROJECT_DIR = join(process.env.ORGIAST_HOME || homedir(), '.claude', 'lahaina-daily-post');
 export const CALENDAR_PATH = join(PROJECT_DIR, 'calendar.json');
@@ -62,15 +63,18 @@ export function registerDailyTema(text, { home = process.env.ORGIAST_HOME || hom
   return saveTemaRecord(text, parseTemaRecord(DAILY_PHOTO_TEMA), { home, channel: 'line' });
 }
 
-export function invokeSender({ text, date, dryRun, home = process.env.ORGIAST_HOME || homedir() }) {
-  registerDailyTema(text, { home });
+export function invokeSender({ text, date, dryRun, home = process.env.ORGIAST_HOME || homedir(), exec = execFileSync }) {
+  if (!dryRun) registerDailyTema(text, { home });
   const tempPath = join(tmpdir(), `lahaina-daily-${process.pid}-${Date.now()}.txt`);
-  writeFileSync(tempPath, text, 'utf8');
+  // The child validates and strips this record. Carry it explicitly so a fresh
+  // runtime (including a read-only dry-run) does not depend on a cached record.
+  writeFileSync(tempPath, `${text}\n${dailyPhotoTema(date)}`, 'utf8');
   try {
     const args = [SEND_TOOL, '--group', GROUP_ID, '--text-file', tempPath, '--retry-key', retryUuid(date), '--skip-context-check'];
     if (dryRun) args.push('--dry-run');
-    return execFileSync(process.execPath, args, {
+    return exec(process.execPath, args, {
       cwd: NIGHTLY_REPO, encoding: 'utf8', timeout: 60000,
+      env: { ...process.env, ORGIAST_HOME: home },
       stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
     });
   } finally {

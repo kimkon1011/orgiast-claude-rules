@@ -10,7 +10,7 @@ export const GWS_SA_SELF_MARKER = 'orgiast-server-side-gws-sa-self';
 export const GWS_CR_MARKER = 'orgiast-server-side-gws-cr';
 const GMAIL_READONLY = 'https://www.googleapis.com/auth/gmail.readonly';
 // kim@・cr@ の Gmail 読み取り（送信前の整合性チェック用）を使える PC。サーバー側 MAIL_READ_PCS と同じ値にする。
-export const MAIL_READ_PCS = ['014DELL'];
+export const MAIL_READ_PCS = ['DELL'];
 export function proxyCredential({ keyPath, impersonate, scope, pcId }) {
   if (keyPath && fs.existsSync(keyPath)) return null;
   if (impersonate === 'sa-self') {
@@ -20,7 +20,7 @@ export function proxyCredential({ keyPath, impersonate, scope, pcId }) {
   if (![GWS_USER,'kim@orgiast.jp','cr@orgiast.jp'].includes(impersonate)) throw Error('GWS proxy: unsupported subject');
   if (!String(scope).split(/\s+/).every(s => /^https:\/\/www\.googleapis\.com\/auth\/(drive|spreadsheets|calendar\.readonly|gmail\.(readonly|compose|modify|send))$/.test(s))) throw Error('GWS proxy: unsupported scope');
   // kim@ はカレンダー読み取りと、送信前の整合性チェック用の Gmail 読み取りだけ。cr@ は Gmail 読み取りだけ。
-  // Gmail 読み取りはサーバー側で許可された PC（2026-12-08 時点は 014DELL）からしか通らない。
+  // Gmail 読み取りはサーバー側で許可された PC（2026-12-08 時点は作業用014。keyserve の PC 名は DELL）からしか通らない。
   const mailReadPc = MAIL_READ_PCS.includes(pcId ?? keyservePcId(process.env.ORGIAST_HOME || os.homedir()));
   if (impersonate === 'kim@orgiast.jp' && !(scope === 'https://www.googleapis.com/auth/calendar.readonly' || (scope === GMAIL_READONLY && mailReadPc))) throw Error('GWS proxy: kim is calendar-only');
   if (impersonate === 'cr@orgiast.jp' && !(scope === GMAIL_READONLY && mailReadPc)) throw Error('GWS proxy: unsupported subject');

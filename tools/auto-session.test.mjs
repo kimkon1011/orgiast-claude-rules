@@ -52,6 +52,16 @@ test('todoDoneDecision は指定された未完語すべてを理由に残す', 
   }
 });
 
+test('todoDoneDecision は座席ガードのスキップを新しい理由で拒否する', () => {
+  assert.deepEqual(todoDoneDecision({ status: 'skipped', summary: '', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
+});
+
+test('todoDoneDecision は座席ガードスキップ時、status 失敗や空サマリより優先する', () => {
+  // skippedSeatGuard が true なら status や summary の内容にかかわらず座席ガード理由を返す
+  assert.deepEqual(todoDoneDecision({ status: 'skipped', summary: '途中までやった', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
+  assert.deepEqual(todoDoneDecision({ status: 'failure', summary: '', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
+});
+
 test('boundedCount は all と数値を12件以内に制限する', () => {
   assert.equal(boundedCount('all'), 12);
   assert.equal(boundedCount(13), 12);

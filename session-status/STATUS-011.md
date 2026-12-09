@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-10 05:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-10 06:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 155
+- 案件数: 159
 
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
@@ -29,7 +29,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/10 05:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/10 06:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -87,7 +87,7 @@
 - 011・order-011-20261207-011-answer-asked-question・金さん待ち・PR #3738 を作成済み（RULES-MASTER.md +12行・MERGEABLE）。マージは承認待ち・期限2026-12-08 18:00・次:PR #3738 をマージしてよいか金さんが決める（https://github.com/kimkon1011/orgiast-claude-rules/pull/3738）
 - 011・order-011-20261207-011-deadline-ledger-system-fix・完了・台帳一本化・2値化・カレンダー停止まで実施、PR #3727 automerge待ち・期限なし・次:マージ後の翌朝実行でプッシュ到達を確認
 - 011・order-011-20261207-011-master-perf-12-approved・停止・最終更新 12/10 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・order-011-20261207-011-represent-in-full・停止・最終更新 12/10 04:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261207-011-represent-in-full・停止・最終更新 12/10 05:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261207-011-rules-master-case-by-name・停止・最終更新 12/10 04:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261207-011-rules-master-chase-to-completion・停止・最終更新 12/10 03:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261207-011-rules-master-external-send・停止・最終更新 12/10 01:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -99,6 +99,10 @@
 - 011・order-011-20261207-011-rules-master-travel-manual-miles・停止・最終更新 12/10 04:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261207-011-rules-master-verify-on-my-side・停止・最終更新 12/10 02:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261207-1500-011-backlog-resume・金さん待ち・処理可能分は完了。stop系4件は所有アカウントのログイン席が必要、plan11は承認待ち、PR #3697 は自動マージ待ち・期限2026-12-08 12:00（超過済み）・次:所有アカウント席の指定を受けたらトリガーを一括削除。#3697 のマージを読み戻す
+- 011・order-011-20261207-2322-011-design-tone-whole・金さん待ち・RULES-MASTER への追記PR #3743 を作成済み（MERGEABLE・+6行）。正本への取り込み（マージ）は未実施・期限2026-12-09 18:00（指示の期限・超過済み）・次:PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3743 をマージするか判断してほしい（ルール追記のみ・削除なし）
+- 011・order-011-20261207-pace-011・完了・指示20261207-pace-011（AIリミット過速: 実績51%/ペース線約44%/差+7、リセット2026-12-11 10:00 JST）を受領。方針の記録のみで、実装作業は無い。・期限2026-12-11 10:00 JST（リセット）・次:リセットまで、(1)新規の重いジョブは翌日以降へ延期 (2)定型作業は安いモデル(llm-ask: gemini/deepseek/groq)へ寄せる (3)監視・集計系は間引く。対象は緊急対応・判断業務・summary/usage生成のみ。残量は予備として温存する。
+- 011・order-011-20261208-011-overall-optimum-additions・停止・最終更新 12/10 05:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261208-011-time-cost-takeover・完了・「時間コストの原則と停止時の引き取り」は正本 RULES-MASTER.md に PR #3672（2026-12-09 マージ済み）で反映済み。PR番号は summary-011.md に記録済み。・期限なし・次:なし（文案ファイルとの逐語照合のみ未確認。文案が見つかれば照合する）
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

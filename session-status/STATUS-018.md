@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-10 02:05 JST
+# session-status  PC=018  host=018  updated 2026-12-10 03:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 135
+- 案件数: 136
 
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
@@ -30,7 +30,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/10 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/10 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -74,7 +74,8 @@
 - 018・opendrive-archive-1128・停止・最終更新 11/28 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order・停止・最終更新 12/05 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261205-1504-018-pr229・完了（DONE.txt書き込み済み）・order-018.md の6指示のうち、PR229マージ確認・監視ジョブ停止確認・model-usage記録の恒久化・pace遵守は完了。plan06はシート書込みがseisaku-team@orgiast.jpの権限不足(reader止まり)で止まっており、kim-inboxに二択ask(ki-20261205135126-b7aa)を登録して回答待ち(・期限2026-12-08 18:00（ledger-354）／2026-12-09 18:00（plan06・参考、急がず）・次:(1) kim-inbox ki-20261205135126-b7aa の回答を待つ→編集権限付与ならI7:K7を直接更新、付与しないならkim側セッションでの反映を確認。(2) 使用率が下がるかリセット(2026-12-10 02:00)後、ledger-354の学会出展企業調査に着手。(3) 以後の実行では usage-018-log.mjs で毎回モ
-- 018・order-018-20261209-2240-018-standard-poller・停止・最終更新 12/10 02:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・order-018-20261209-2240-018-standard-poller・完了・指示1(standard-poller差し替え)は全項目完了・テストPASS。指示2(bihin-script-reauth)はコード変更不可・ブラウザ操作不可の制約下で、所有者(白川絵美さん)へDiscord DM送信・kim-inbox追跡まで実施。残りは白川さんの返信待ち(人にしかできない操作)。・期限なし（指示2の期限2026-12-10 12:00はkim-inbox側で追跡）・次:白川さんの返信を待つ(kim-inbox ki-20261209174650-feeb)。返信なしなら2026-12-10 09:00頃に次セッションでkim@への案内切替を検討。
+- 018・order-018-20261209-2255-018-bihin-script-reauth・完了・order-poll-018.mjsのバグにより重複起動されたセッション。実作業はorder-018-20261209-2240-018-standard-poller側で完了済みのため、プロセスを安全側で停止しDONE.txtを置いた。・期限なし・次:なし（重複のため）
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・patrol-cleanup-1128・停止・最終更新 11/28 15:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -109,7 +110,7 @@
 - 018・t1760u-wsl-remain-018-1205・停止・最終更新 12/05 13:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1770u-cal-auto-stop-1205・停止・最終更新 12/05 12:13、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1770u-cal-impl-1205・停止・最終更新 12/05 12:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・t1770u-cal-meeting-title-1205・停止・最終更新 12/05 12:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・t1770u-cal-meeting-title-1205・進行中・仕組み修正PR #3709 を出した（automerge・OPEN）。説明欄に「自動巡回で追加」と書く巡回スクリプトがまだ見つからない（018 とリポジトリには無い。12/6 にも再発）・期限2026-12-12 15:00（納期18:00−残作業2h−予備1h）・次:他PC（000/008/014）で「自動巡回で追加」「違う資料は消して正しいリンクに差し替え」を検索して巡回の所在を特定し、ガードを入れるか止めるかを金さんに確認。12/10〜12/19 の予定を洗い出す。#3709 の着地を確認
 - 018・t1777u-codex-leftover-3341-1205・停止・最終更新 12/05 12:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1780u-aimitsu-5reports-1205・停止・最終更新 12/05 12:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1780u-aimitsu-sync-1205・停止・最終更新 12/05 11:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -126,7 +127,7 @@
 - 018・t706u-1125・停止・最終更新 11/25 11:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — SessionCapEnforce の scan fail（文字化けで JSON.parse 失敗）・進行中・真因を特定し直した。委譲先（deepseek / cheap-code:deepseek / codex）はいずれも完走せず、実装が未完・期限永続チェック `sessioncap-encoding-fixed` の deadline = 2026-12-01T10:13:38Z・次:下の「真因」に沿った指示書で再委譲し、`node --test` の pass を確認して PR を着地させる
 - 018・task-workdir-1129・停止・最終更新 11/29 08:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・tm-send-0410・進行中・手順1（企業名2タブ）完了。手順2のうち、小間割りURLの取得失敗19行と判別不能5行（抽出100文字未満）を 2026-12-05 に削除（110→86行、読み戻し確認済み）。残る86行の投資不動産掲載チェックは、抽出本文（komawari\*.txt）が014の手元にしか無く未照合。・期限2026-12-05 23:59・次:残る86行の小間割図を DWD で Drive から取り直し、pdftotext／OCR で本文化して list-investment の14社と照合 → 該当行を外して REMOVED.md「## 小間割りURL」節に追記（または 014 から komawari フォルダを取り寄せる）。その後 手順3 閲覧権限 → 手順4 Beeper chat 1672
+- 018・tm-send-0410・進行中・手順1（企業名2タブ）完了。手順2のうち取得失敗19行と判別不能5行は 2026-12-05 に削除済み（110→86行）。2026-12-10、残る86行の小間割図を seisaku-team@ 名義で Drive から取り直し、83件をフォルダ komawari\ に保存（3件は大きすぎて取得経路が HTTP 413：行2・15・41）。ただし日本語の文・期限なし（照合と送信は早いほど良い）・次:日本語を読める経路で komawari\*.pdf を文字起こし → 14社照合 → 該当行を外して REMOVED.md に追記し『投資不動産照合 完了』と書く。経路の候補: (1) OpenRouter の画像対応モデルに1ページずつ画像化して送る (2) WSL に poppler-utils と poppler-data を入れる (3) Windo
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3281 を作成済み（automerge ラベル付き）。CI 合格後の自動マージ待ち。・期限2026-12-05 03:10 UTC（auto-progress の永続チェック期限）・次:着地を `node tools/commit-landed.mjs 72667fd5` で読み戻す。CI が落ちたら失敗テスト名を見て直す（ConsistentHashRing の確率的フレークなら再実行）。
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -7,7 +7,9 @@ import { hasJournalMarker, journalDir, journalHome, markJournal, promptText, tra
 
 const GRACE_MS = 2 * 60_000;
 const TRANSCRIPT_CLOCK_SKEW_MS = 30_000;
-const journalDate = /^\d{4}-\d\d-\d\d\.jsonl$/;
+const MAX_DAYS = 7;
+const SCAN_TIMEOUT_MS = 10 * 60_000;
+const journalDate = /^(\d{4}-\d\d-\d\d)\.jsonl$/;
 
 function entries(dir) {
   try { return fs.readdirSync(dir, { withFileTypes: true }); }
@@ -49,10 +51,13 @@ function submittedText(row, session) {
   }
 }
 
-export async function findLostPrompts({ home = journalHome(), now = Date.now(), sessionId, transcript, graceMs = GRACE_MS, pendingOnly = false } = {}) {
+export async function findLostPrompts({ home = journalHome(), now = Date.now(), sessionId, transcript, graceMs = GRACE_MS, pendingOnly = false, maxDays = MAX_DAYS } = {}) {
   const dir = journalDir(home);
+  const cutoff = new Date(+now - maxDays * 86400_000).toISOString().slice(0, 10);
   const sessions = new Map();
   for (const file of entries(dir).filter(file => file.isFile() && journalDate.test(file.name))) {
+    const fileDate = journalDate.exec(file.name)?.[1];
+    if (fileDate && fileDate < cutoff) continue;
     for await (const row of rows(path.join(dir, file.name))) {
       if (!validId(row?.session_id) || !validId(row.id) || typeof row.prompt !== 'string'
         || !Number.isFinite(Date.parse(row.at)) || (sessionId && row.session_id !== sessionId)) continue;
@@ -152,6 +157,19 @@ export async function scanLostPrompts({ home = journalHome(), ...options } = {})
 }
 
 if (isEntry(import.meta.url)) {
-  try { console.log(`lost-prompt-scan: ${await scanLostPrompts()} unmatched`); }
-  catch (error) { console.error(`lost-prompt-scan: scan failed: ${error?.stack || error}`); process.exitCode = 1; }
+  try {
+    const count = await Promise.race([
+      scanLostPrompts(),
+      new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'TIMEOUT' })), SCAN_TIMEOUT_MS)),
+    ]);
+    console.log(`lost-prompt-scan: ${count} unmatched`);
+  } catch (error) {
+    if (error.code === 'TIMEOUT') {
+      console.error(`lost-prompt-scan: timed out after ${SCAN_TIMEOUT_MS / 60000} min, will resume next hour`);
+      process.exitCode = 1;
+    } else {
+      console.error(`lost-prompt-scan: scan failed: ${error?.stack || error}`);
+      process.exitCode = 1;
+    }
+  }
 }

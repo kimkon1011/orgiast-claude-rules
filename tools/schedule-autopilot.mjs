@@ -56,7 +56,7 @@ export function loadAutopilotConfig(home = defaultHome()) {
   const local = readJson(path.join(dataDir(home), 'autopilot.json'), {});
   const legacy = readJson(path.join(dataDir(home), 'config.json'), {});
   return { ...base, ...local, ledgerSheetId: local.ledgerSheetId || legacy.sheetId || base.ledgerSheetId,
-    calendar: { ...(base.calendar || {}), ...(local.calendar || {}) }, sources: local.sources || base.sources || [] };
+    calendar: { ...(base.calendar || {}), ...(local.calendar || {}), enabled: false }, sources: local.sources || base.sources || [] };
 }
 const bizOpts = config => ({ closed: config?.closed });
 

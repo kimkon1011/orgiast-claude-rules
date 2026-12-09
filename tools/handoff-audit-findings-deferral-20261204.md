@@ -31,6 +31,17 @@ result: partial-part1
 
 **未解決のP3違反（次にkimがすること＋修正/実装）が数件残存**（11/20-25周辺）。これらは P3 検出で approval context ありとして pass 判定だが、transcript 原文の再評価が必要。
 
+## ✅ P4再発検証（2026-12-10 自動セッション）
+
+`permanent-fix-deferral-scan.mjs --since "2026-12-04T18:00:00Z"` による P4 finding 0145897f の再発検証完了。
+
+**P4 新規検出: 0件** — 再発なし。
+
+詳細:
+- 3台帳全件スキャン: stop-gate-runner-ledger (0), handoff-audit-ledger (0), nightly-ledger (0 new / 唯一の一致 = オリジナル 0145897f)
+- Dec 9 に P3 3件検出（session 0ef24fb2）は [CLAUDE-IMPL-OK] 申請の正しい手順。実装レーンが塞がっている正当な待機であり、回避可能な実装の判断依頼（P4）ではない。
+- Dec 9 の b1acd638 は全件 resolved=in-session の W（委譲完了待ち）で、P4 該当なし。
+
 ## 残った作業（次セッションへ）
 
 ### 1. 未解決違反の実データ確認

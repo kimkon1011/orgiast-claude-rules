@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-10 01:10 JST
+# session-status  PC=019  host=019  updated 2026-12-10 02:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 103
+- 案件数: 105
 
 - 019・apps-script-browser-inv-1203・停止・最終更新 12/03 22:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・apps-script-fail-1203・停止・最終更新 12/03 14:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -22,7 +22,7 @@
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/10 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/10 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -51,6 +51,8 @@
 - 019・order-019-20261205-stop-monitoring-019・停止・最終更新 12/09 22:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261206-019-upload-line-drafts・停止・最終更新 12/10 00:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261206-0900-019-usage-recovery・停止・最終更新 12/10 00:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・order-019-20261206-data-to-drive-019・停止・最終更新 12/10 01:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・order-019-20261207-019-r1-priority3・停止・最終更新 12/10 01:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・pr3166-ci-1203・停止・最終更新 12/03 11:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・pr3196-fix-put-1203・停止・最終更新 12/03 18:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

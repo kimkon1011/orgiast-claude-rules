@@ -2,6 +2,7 @@
 // 019型ループ再現テスト: 完了済みorder + 終了コード空 + 失敗継続 の3ケースで
 // 標準ポーラーが「再実行しない / 上限で止めて次へ進む / 記録なしでは起動しない」ことを検証する
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'order-poll-test-'));
@@ -26,7 +27,8 @@ exit 0
 `);
 fs.chmodSync(mock, 0o755);
 
-const poller = path.join(process.cwd(), 'order-poll-standard.mjs');
+// リポジトリ直下から node --test で回しても見つかるよう、テストファイル自身の場所を基準にする
+const poller = path.join(path.dirname(fileURLToPath(import.meta.url)), 'order-poll-standard.mjs');
 function runPoll() {
   const r = spawnSync('node', [poller, '--pc', '019', '--order-file', orderFile, '--state-dir', state], { encoding: 'utf8', env: { ...process.env, ORDER_POLL_LAUNCHER: `bash ${mock}` } });
   return r.stdout || '';

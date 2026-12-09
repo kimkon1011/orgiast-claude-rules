@@ -18,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { isEntry } from './is-entry.mjs';
 
 const args = process.argv.slice(2);
 function opt(name, def = '') { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1] : def; }
@@ -106,7 +107,7 @@ function main() {
     if (launcher) {
       const caseDir = path.join(STATE_DIR, 'cases', order.id);
       fs.mkdirSync(caseDir, { recursive: true });
-      const r = spawnSync(launcher, [], { shell: true, encoding: 'utf8', env: { ...process.env, ORDER_ID: order.id, ORDER_MODEL: lane.model, ORDER_LANE: lane.lane, ORDER_CASE_DIR: caseDir } });
+      const r = spawnSync(launcher, [], { shell: true, encoding: 'utf8', windowsHide: true, env: { ...process.env, ORDER_ID: order.id, ORDER_MODEL: lane.model, ORDER_LANE: lane.lane, ORDER_CASE_DIR: caseDir } });
       exitCode = r.status;
       doneTxt = fs.existsSync(path.join(caseDir, 'DONE.txt'));
     }
@@ -129,4 +130,4 @@ function main() {
   return results;
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('order-poll-standard.mjs')) main();
+if (isEntry(import.meta.url)) main();

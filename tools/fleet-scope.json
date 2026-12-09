@@ -1055,6 +1055,18 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/cheap-ai-rollout-README.md",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "ドキュメントで実行体なし（~/.claude/settings.json の記載による誤検出を許容。2026-12-09 #3671 の追加分）"
+    },
+    {
+      "path": "tools/cheap-ai-settings-snippet.json",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認"
+    },
+    {
       "path": "tools/claude-cost-reporter.mjs",
       "scope": "fleet",
       "step": "settings:cost-reporter",

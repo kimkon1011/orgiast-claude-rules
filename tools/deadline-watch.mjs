@@ -6,6 +6,8 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { withAbort, budgetMs } from './lib/deadline-budget.mjs';
+import { appendMobilePush } from './lib/mobile-push-queue.mjs';
+import { resolveOwner } from './lib/fleet-owner.mjs';
 import { fileURLToPath } from 'node:url';
 import { releaseDeadlineWorkerLock } from './kim-inbox.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -55,14 +57,14 @@ export function startPlan(row, config = DEFAULT_CONFIG) {
 }
 export function evaluate(row, today, config = DEFAULT_CONFIG) {
   const due = effectiveDue(row), remainingDays = due ? daysUntil(today, due) : null;
-  const stages = row.status === '対応中' ? [3,1,0] : STAGES[row.kind] || STAGES.default;
+  const stages = STAGES[row.kind] || STAGES.default;
   const eligible = !closed(row) && row.status !== '候補' && remainingDays !== null;
   const plan = eligible ? startPlan(row, config) : null;
   const startDays = plan ? daysUntil(today, plan.startBy) : null;
   // 未着手は着手期限の3日前・当日・超過（毎日）で知らせる。期限日の段階通知も残す。
-  const startAlert = !!plan && row.status !== '対応中' && remainingDays >= 0 && (startDays <= 0 || [3, 0].includes(startDays));
+  const startAlert = !!plan && remainingDays >= 0 && (startDays <= 0 || [3, 0].includes(startDays));
   return { due, remainingDays, startBy: plan?.startBy || null, startDays, leadDays: plan?.totalDays ?? null, method: plan?.method || null,
-    startOverdue: !!plan && row.status !== '対応中' && startDays < 0,
+    startOverdue: !!plan && startDays < 0,
     stage: eligible && (remainingDays < 0 || stages.includes(remainingDays) || startAlert),
     kim: eligible && (config.kimNames.includes(String(row.assignee || '')) || remainingDays <= 3 || (startAlert && startDays <= 0)) };
 }
@@ -77,11 +79,11 @@ export function notificationLine(row, decision, config) {
 }
 export function formatDigest(rows, today, config) {
   const entries = rows.map(row => ({ row, ...evaluate(row, today, config) })).filter(x => !closed(x.row) && x.row.status !== '候補' && x.remainingDays !== null && (x.remainingDays <= 14 || (x.startDays !== null && x.startDays <= 7))).sort((a, b) => (a.startDays ?? a.remainingDays) - (b.startDays ?? b.remainingDays));
-  return ['今週の期限（着手期限＝期限日−所要日数×1.2 の早い順）', ...entries.map(x => `${x.row.id} ${x.due}（${x.remainingDays < 0 ? `${-x.remainingDays}日超過` : `あと${x.remainingDays}日`}${x.startBy && x.row.status !== '対応中' ? `／着手期限 ${x.startBy}${x.startDays < 0 ? ' 超過' : ''}` : ''}）${x.row.title}｜担当 ${x.row.assignee || 'kim'}`), entries.length ? '' : '14日以内・超過の期限はありません。', `期限台帳: ${sheetUrl(config)}`].filter(Boolean).join('\n');
+  return ['今週の期限（着手期限＝期限日−所要日数×1.2 の早い順）', ...entries.map(x => `${x.row.id} ${x.due}（${x.remainingDays < 0 ? `${-x.remainingDays}日超過` : `あと${x.remainingDays}日`}${x.startBy ? `／着手期限 ${x.startBy}${x.startDays < 0 ? ' 超過' : ''}` : ''}）${x.row.title}｜担当 ${x.row.assignee || 'kim'}`), entries.length ? '' : '14日以内・超過の期限はありません。', `期限台帳: ${sheetUrl(config)}`].filter(Boolean).join('\n');
 }
 export function vehicleRows(values, config) {
   return parseVehicles(values).map(v => ({ id: v.id, vehicleName: v.name, plate: v.plate, title: `${v.name} 車検`, kind: '車検', company: v.company, assignee: v.assignee || 'kim', due: v.expiry,
-    status: ['完了','売却済'].includes(v.status) ? '完了' : ['予約済','入庫中'].includes(v.status) ? '対応中' : '未着手',
+    status: ['完了','売却済'].includes(v.status) ? '完了' : '未完了',
     action: v.status === '完了' && !v.nextExpiry ? '次回満了日を車検台帳に記録' : '入庫手配・更新確認',
     quote: `https://docs.google.com/spreadsheets/d/${config.vehicleSheetId}/edit`, source: '車検台帳', sourceId: v.id, readOnly: true }));
 }
@@ -316,7 +318,7 @@ export async function manualOperation({ operation, id, until, note, ledger, home
       if (!parseSheetDate(row.due)) { actions.push({ id: row.id, skipped: '期限未確認' }); continue; }
       if (!dryRun) {
         if (!mainRows.some(r => r.id === row.id) && !isDuplicate(row, mainRows)) {
-          await ledger.append([{ ...row, status: '未着手' }]); if (!mainRows.some(r => r.id === row.id)) mainRows.push(row);
+          await ledger.append([{ ...row, status: '未完了' }]); if (!mainRows.some(r => r.id === row.id)) mainRows.push(row);
         }
         await ledger.patch(row.id, { status: '完了', notes: `${row.notes || ''}\n期限台帳へ承認済み` }, '候補');
         await notify({ home, row, config, close: true });
@@ -437,6 +439,8 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
         const shouldNotify = decision.stage && decision.kim && priorDate !== today;
         decisions.push({ id: row.id, title: row.title, status: row.status, ...decision, notify: !!shouldNotify, ...(shouldNotify ? { line: notificationLine(row, decision, config) } : {}) });
         if (!dryRun) {
+          // 期限の知らせはチャットへのプッシュ（カレンダー予定は作らない・2026-12-07 金さん決定）
+          if (shouldNotify && !row.readOnly) { try { const line = notificationLine(row, decision, config); appendMobilePush(home, { owner: resolveOwner({ home }), title: line.slice(0, 80), body: line.slice(0, 900) }); } catch (e) { warnings.push({ id: row.id, phase: 'mobile-push', warning: e.message }); } }
           if ((closed(row) || !decision.kim) && openKeys.has(row.id)) inboxOps.push(buildInboxOp({ row, config, close: true }));
           else if (shouldNotify || openKeys.has(row.id)) inboxOps.push(buildInboxOp({ row, decision, config, markNotified: shouldNotify }));
           const synced = await attempt(row.id, 'Calendar sync', async () => syncCalendar(row, { config, state, request, persist, log: stderr, warnings, canonical: await canonicalRows() }));

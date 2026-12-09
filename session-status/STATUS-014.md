@@ -1,7 +1,7 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-10 02:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-10 03:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
-- 案件数: 109
+- 案件数: 111
 
 - 014・20261126-Reブース未送信フォロー・金さん待ち・4社の下書きと台帳登録は完了。13社は作業用011の返答待ち。送り手の判断は金さん・期限2026-11-28 19:00（011の照会の期限）・次:011の返答（mail-1795689677513-b3673433）を台帳に取り込む。金さんが送り手を決める
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
@@ -59,6 +59,8 @@
 - 014・order-014-20261208-pace-fix-014・完了・最終更新 12/10 00:47、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261209-1320-014-shared-list・完了・最終更新 12/10 01:44、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261209-1330-014-session-start-rules・完了・最終更新 12/10 02:00、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261209-1815-014-stuck-session-recovery・完了・最終更新 12/10 02:18、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261209-pace-014・完了・最終更新 12/10 02:29、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261209-rules-master-read-audit-014・完了・最終更新 12/10 01:28、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

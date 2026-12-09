@@ -239,7 +239,8 @@ export function collectLedgerPending({ rows = [], now }) {
     const due = new Date(row.dueAt);
     if (!Number.isFinite(due.getTime())) continue;
     if (new Date(due.getTime() - 2 * 3_600_000) > now) continue;
-    const since = new Date(row.requestedAt || row.updatedAt || due);
+    // requestedAt/updatedAt が日付として読めない行でも全体を止めない（2026-12-10 Invalid time value で exit 2）。
+    const since = [row.requestedAt, row.updatedAt].map(v => new Date(v || NaN)).find(d => Number.isFinite(d.getTime())) || due;
     const internal = INTERNAL_SCOPES.includes(String(row.scope || '').toLowerCase());
     results.push({
       id: `crw-ledger-${shortId(row.id)}`, ledgerId: String(row.id), source: 'ledger', channel: String(row.channel || '台帳'),

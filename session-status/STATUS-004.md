@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-10 00:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-10 01:13 JST
 
-- claude auth: {"at":"2026-12-09T15:13:14.578Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-09T16:13:14.574Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 121
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -104,7 +104,7 @@
 - 004・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・stalled-715bc4d9・完了・WRITE_OK.txt（8バイト・改行なし）を作成し読み返しで一致、REPORT.md に記録済み・期限なし・次:なし
-- 004・standard-poller-launch-1209・完了・指示ID 20261209-2240-004-standard-poller の全項目（ポーラー差し替え・テストPASS・cheap-ai-routing組み込み・既定モデルsonnet化・summary記録）を実機検証込みで完了した。・期限なし・次:次回15分おきのスケジュールタスク（OrgiastOrderPoll004）で新ポーラーの本番実行を見届けること（本セッションでは実データでのID抽出・ブロック分割・乾式呼び出しまでは検証済みだが、実際のDrive指示での本番起動は未確認）。
+- 004・standard-poller-launch-1209・完了・autopilot objective「直近の成果を検証し、目的に向けた次の1施策を選ぶ」を完了。Beds24 API診断・gap-offerシステム状態確認・次施策選定（per-room gap-scanツール作成）を実施・期限なし・次:次セッションで Per-room gap-scanツールを作成し実行する（詳細は ~/.claude/next-session.md の残TODO参照）
 - 004・t1610u-kokusai-list-004-1203・停止・最終更新 12/03 18:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1610u-kokusai-list-004b-1203・停止・最終更新 12/03 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1619u-sato-claude-limit-1203・完了・Claude(nishi@orgiast.jp)・Codex(kim@orgiast.jp) のログインメールを確認し ACCOUNT.txt/REPORT.md/DONE.txt を作成済み・期限なし・次:なし

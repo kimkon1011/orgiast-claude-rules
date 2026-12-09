@@ -161,6 +161,19 @@ export function scanProjects(projectsDir) {
     return results;
   }
 
+  // ルートディレクトリの.jsonlファイルもスキャン
+  const rootFiles = fs.readdirSync(projectsDir).filter(f => f.endsWith('.jsonl'));
+  for (const file of rootFiles) {
+    const filePath = path.join(projectsDir, file);
+    try {
+      const result = analyzeSession(filePath);
+      results.push(result);
+    } catch (err) {
+      console.error(`解析エラー ${filePath}: ${err.message}`);
+    }
+  }
+
+  // サブディレクトリ内の.jsonlファイルをスキャン
   const dirs = fs.readdirSync(projectsDir);
   for (const dir of dirs) {
     const dirPath = path.join(projectsDir, dir);

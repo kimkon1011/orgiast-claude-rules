@@ -223,6 +223,13 @@ test('台帳: 社内の返事待ち・未送信は期限2時間前を過ぎた�
   assert.equal(collectLedgerPending({ rows: [mk({ dueAt: '2026-12-04T15:00:00Z' })], now }).length, 0);
 });
 
+test('台帳: 受付日時が日付として読めない行でも例外を投げず期限を起点にする', async () => {
+  const row = { id: 'bad', to: '八島', scope: 'external', status: '承認待ち', task: '返事待ち 未送信', requestedAt: '12/4 昼ごろ', updatedAt: '不明', dueAt: '2026-12-04T13:00:00Z', lastSentAt: '' };
+  const hit = collectLedgerPending({ rows: [row], now });
+  assert.equal(hit.length, 1);
+  assert.equal(hit[0].lastAt, '2026-12-04T13:00:00.000Z');
+});
+
 test('台帳: 送信済み・完了・無関係な行は拾わず、社外の返事待ちは拾う', async () => {
   const base = { scope: 'external', status: '依頼中', requestedAt: '2026-12-04T00:00:00Z', dueAt: '2026-12-04T11:00:00Z', lastSentAt: '' };
   const rows = [

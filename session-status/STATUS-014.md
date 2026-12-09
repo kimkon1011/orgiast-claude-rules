@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-09 10:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-09 11:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 92
@@ -8,7 +8,7 @@
 - 014・20261208-不二化成・完了・最終更新 12/08 15:32、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手、金さん待ちの記述あり・期限なし・次:なし
 - 014・20261208-澤山・完了・最終更新 12/08 16:17、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手、金さん待ちの記述あり・期限なし・次:なし
 - 014・20261208-📋 準備 M新興機械工業・完了・最終更新 12/08 17:36、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
-- 014・20261209-澤山さん・停止・最終更新 12/09 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・20261209-澤山さん・完了・最終更新 12/09 10:14、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、次の手順が未着手、金さん待ちの記述あり・期限なし・次:なし
 - 014・270201FIN-design・停止・最終更新 11/26 19:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・270201FIN-mail・停止・最終更新 11/30 17:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・270203TGM・金さん待ち・簡易パースv10は承認済み（12/3「送って良い」）。送信だけ止まっている。gmail-draft.mjs の下書き作成が中継サーバーで HTTP 403（GWS request rejected）となり、添付の有無に関係なく失敗する。Gmail コネクタは添付を base64 で直接渡す必要があり、画像サイズの都合でこのセッションでは送れなかった・期限2026-12-03 18:00（山田様へ「12/3中」と約束済み）・次:(1) 中継サーバーの Gmail drafts 403 を直して gmail-draft で送る、または (2) 佐藤さんが Gmail 画面から送る（本文: scratchpad/tgm-perse-1203.txt、添付: perse-v9/TGM_簡易パース_トラスなし案.jpg）

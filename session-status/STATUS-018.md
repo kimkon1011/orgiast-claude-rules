@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-10 07:05 JST
+# session-status  PC=018  host=018  updated 2026-12-10 08:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 136
@@ -30,7 +30,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/10 07:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/10 08:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -113,7 +113,7 @@
 - 018・t1770u-cal-meeting-title-1205・進行中・仕組み修正PR #3709 を出した（automerge・OPEN）。説明欄に「自動巡回で追加」と書く巡回スクリプトがまだ見つからない（018 とリポジトリには無い。12/6 にも再発）・期限2026-12-12 15:00（納期18:00−残作業2h−予備1h）・次:他PC（000/008/014）で「自動巡回で追加」「違う資料は消して正しいリンクに差し替え」を検索して巡回の所在を特定し、ガードを入れるか止めるかを金さんに確認。12/10〜12/19 の予定を洗い出す。#3709 の着地を確認
 - 018・t1777u-codex-leftover-3341-1205・停止・最終更新 12/05 12:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1780u-aimitsu-5reports-1205・停止・最終更新 12/05 12:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・t1780u-aimitsu-sync-1205・停止・最終更新 12/05 11:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・t1780u-aimitsu-sync-1205・完了・PR #229 はマージ済みで、PRONI同期は 2026-12-05 21:49 JST から毎日成功している（最新は 2026-12-10 06:33 JST、202件）。報告ファイル一式を書いた・期限なし・次:なし（KSP・ココクエストの2社が案件一覧に入ったかの社名確認だけ未確認。REPORT.md の「未確認」節を参照）
 - 018・t1781u-impl-ok-permanent-018-1205・停止・最終更新 12/05 12:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1785u-mochizuki-paypay-16000-1205・停止・最終更新 12/05 12:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・t1795u-sato-jisshi-keikaku-ai-dm-1205・停止・最終更新 12/05 14:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

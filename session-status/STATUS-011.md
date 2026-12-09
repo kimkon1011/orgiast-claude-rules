@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-09 22:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-09 23:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 123
+- 案件数: 131
 
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・20261126-クラフト坂口・金さん待ち・クラフト坂口様 宿題7件の成果物は完成。精算の計算方法・福岡請求書の作り直し・先払い承認・いなば様への送信時期の判断待ち・期限2026-12-03（坂口様への精算金額の返答）・次:金さんの判断に沿って、坂口様への返信・福岡請求書の作り直し・Discord送信を進める（送信は承認後のみ）
@@ -28,7 +28,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/09 22:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/09 23:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -67,10 +67,17 @@
 - 011・onegai-1128-011・金さん待ち・試作（図面6枚・収益シミュレーション・REPORT）は完成。次の一手は金さんの判断・期限なし・次:手持ちのAlibaba LEDビジョンセットで社内試験をするか、レンタルで試すか、購入するか、見送るかを決めていただく
 - 011・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261205-011-stop-key-script・停止・最終更新 12/09 22:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261205-1500-011-relogin・停止・最終更新 12/05 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261205-2100-011-plan11・停止・最終更新 12/09 22:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261205-2100-011-recovery-backlog・停止・最終更新 12/05 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261205-model-usage-011・停止・最終更新 12/09 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261205-pace-011・停止・最終更新 12/09 21:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261206-011-rules-master-pr・停止・最終更新 12/09 23:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261206-011-stop-all-apps-scripts・金さん待ち・対象3プロジェクトが cr@ から見えず、トリガー削除は所有アカウントのログインが必要（summary-011.md 参照）・期限2026-12-06 18:00（超過済み）・次:所有アカウントのログイン済みブラウザ席で script.google.com/home/triggers から全削除。決めてほしいこと: どのアカウント席で実施するか
+- 011・order-011-20261206-0900-011-relogin2・停止・最終更新 12/09 22:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・plan3oku-09-nexus-and-daily-1128・金さん待ち・作業はすべて完了（2026-11-29 00:25・作業用011）。入力案タブ（gid=1771317648・24行・合計 3,450,000円）と8件確度タブ（gid=720765944・12行）を読み戻し不一致0、A1:J45/A1:J30 の再読込で旧版の残り行なし（20〜23行目の旧比較行は新版で上書き済み）、kim@ canEdit=true。日次・期限2026-11-30（11月分合算請求の請求日）・次:金さん（不在中は佐藤優奈さん確認）の返事で、案件一覧16行へ誰が 3,450,000円を入れるかを決める。推奨は「佐藤さん確認→経理の木下真弓さんが 11/30 までに入力」。報告: C:\Users\kimko\gb-reports\latest-plan3oku-09-nexus-and-daily.md
@@ -100,6 +107,7 @@
 - 011・staff-location-1127・停止・最終更新 11/28 15:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・staff-location-1127-followup・停止・最終更新 11/28 15:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・stale-drafts-1126・金さん待ち・放置下書き3件の照合が終わり、kim-inbox ask ki-20261126122734-8029 で送信・修正・削除の判断を待っている（next-session.md への追記は無人起動の権限で拒否された）・期限サポリス様は 2026-11-27 中に返信が望ましい（11/10 に先方の条件提示を受けてから16日経過）・次:返事を受けたら、サポリス様の下書きの候補日を差し替え、gmail-draft.mjs --send のチェックを通して送る／鹿沼CATV様は直すか佐藤さんに任せる／A-DINING様の下書き2件は削除の承認後に消す。決めてほしいこと: 3件それぞれ送る・直す・削除のどれにするか
+- 011・standard-poller-launch-1209・完了・指示ID 20261209-2240-011-standard-poller の差し替え・テスト・settings.json の sonnet 化・summary-011.md 記録まで完了・期限なし・次:予約タスク OrgiastOrderPoll011 の次回実行（22:58台）で order-poll-011.log に「標準ポーラーで指示ID=...」が出るか確認（未確認）
 - 011・T10-vehicle-app・金さん待ち・雛形完成（014ローカル 8c79e55）。非公開GitHub作成と U-1/U-10 は kim-inbox ki-20261126183436-1746 の返事待ち・期限なし・次:返事が来たら gh repo create orgiast/vehicle-management-app --private→push→読み戻し、OAuth と Sheets 実接続を Codex（lane: codex）
 - 011・t1610u-kokusai-list-011-1203・停止・最終更新 12/03 18:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

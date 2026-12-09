@@ -105,10 +105,28 @@ test('終了コードは正常な0件を成功とし、実際の失敗を維持�
     ['0件・DM以外', { notification: { delivered: 'webhook' } }, 1],
     ['dry-run・残件あり・通知なし', { dryRun: true, remaining: 2, notification: { delivered: 'none' } }, 0],
     ['dry-run・取得失敗', { dryRun: true, unknown: 1 }, 1],
+    ['Issue完了・原票更新待ちのみはexit 0', { remaining: 3, unknown: 0 }, 0],
   ];
   for(const [name, overrides, expected] of cases) {
     assert.equal(sweepExitCode({ ...empty, ...overrides }), expected, name);
   }
+});
+
+test('Issue完了・原票の完了更新待ち のみの error は unknown に含めない', async () => {
+  const { home, opts } = setup([]);
+  try {
+    const app = { appName: 'test', status: '取得済', remaining: 3, errors: ['Issue完了・原票の完了更新待ち', 'Issue完了・原票の完了更新待ち'], queued: 0, deferred: 0 };
+    const result = { dryRun: false, remaining: 3, unknown: 0, rows: [app], notification: { delivered: 'dm' }, unassigned: false };
+    assert.equal(sweepExitCode(result), 0, '純粋な原票更新待ちは failure でない');
+    result.unknown = 1;
+    result.rows[0].errors = ['Issue完了・原票の完了更新待ち', '別のエラー'];
+    assert.equal(sweepExitCode(result), 1, '別のエラーが混在すれば failure');
+    result.remaining = 0;
+    result.unknown = 0;
+    result.rows[0].errors = [];
+    result.notification = { delivered: 'dm' };
+    assert.equal(sweepExitCode(result), 0, '残0かつunknown0かつDM成功ならexit 0');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
 test('0件でも必須設定欠落・完了通知の例外は失敗になる', async () => {

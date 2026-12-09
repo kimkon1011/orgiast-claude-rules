@@ -227,7 +227,8 @@ export async function sweep({registryFile=path.join(here,'feedback-zero-registry
     }
     const remaining=rows.reduce((n,r)=>n+(r.remaining || 0),0);
     // repo_unreachable は設定/権限の既知スキップ。Issue化失敗や要修復 unknown に積まない。
-    const unknown=unassigned?0:rows.filter(r=>r.status!=='repo_unreachable' && (r.status!=='取得済' || r.errors.length)).length;
+    // Issue完了・原票の完了更新待ち は Issue が既に CLOSED 済みのため failure 扱いにしない。
+    const unknown=unassigned?0:rows.filter(r=>r.status!=='repo_unreachable' && (r.status!=='取得済' || r.errors.some(e=>!e.includes('Issue完了・原票の完了更新待ち')))).length;
     let notification={delivered:'none'};
     if(!dryRun && !unassigned && (remaining>0 || unknown>0)) {
       // 宛先は FEEDBACK_KIM_DISCORD_ID を優先し、未設定なら notify-kim の既定解決（環境変数 or txt）に任せる。

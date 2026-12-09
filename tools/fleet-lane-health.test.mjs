@@ -33,17 +33,17 @@ test('deadLanes: codex は常に、他は未設定以外の停止だけ', () => 
   assert.deepEqual(parseLaneDoctorOutput(`log\n${health({ codex: alive })}`).lanes.codex, alive);
 });
 
-test('dead があれば kim-PC へ [lane-health] note を送り fix-now -NoLogin を起動する', async t => {
-  const r = run(t, { codex: { alive: false, reason: 'dead:oauth_consent' }, gemini: alive });
+test('dead があれば kim-PC へ [lane-health] note を送る', async t => {
+  const r = run(t, { deepseek: { alive: false, reason: 'auth_invalid' }, gemini: alive });
   const result = await r.call();
   assert.equal(r.sent.length, 1);
   const { payload } = r.sent[0];
   assert.equal(r.sent[0].kind, 'mail-send'); assert.equal(payload.to, 'kim-PC'); assert.equal(payload.messageKind, 'note');
-  assert.equal(payload.why, '[lane-health] nishi-PC codex dead: dead:oauth_consent');
+  assert.equal(payload.why, '[lane-health] nishi-PC deepseek dead: auth_invalid');
   assert.ok(r.spawns[0].args.includes('--probe') && r.spawns[0].args.includes('--json') && r.spawns[0].opts.windowsHide === true);
-  assert.equal(r.launched.length, 1); assert.ok(r.launched[0].args.includes('-NoLogin'));
-  assert.equal(result.autoFix, 'launched');
-  assert.equal(parseLaneHealthMail({ ...payload, createdAt: 'c' }).autoFix, 'launched');
+  assert.equal(r.launched.length, 0); // fixNow は codex 廃止で全無効
+  assert.equal(result.autoFix, 'none');
+  assert.equal(parseLaneHealthMail({ ...payload, createdAt: 'c' }).autoFix, 'none');
 });
 
 test('全部生きていれば送らない・起動しない', async t => {
@@ -73,15 +73,16 @@ test('FLEET_NO_SELF_HEAL=1 で無効、kim-PC 自身は mail を送らない、�
 });
 
 test('repairAdvice: 自動修復と人の操作の区別', () => {
-  assert.equal(repairAdvice('codex', 'native_failed:wsl').auto, true);
-  assert.equal(repairAdvice('codex', 'dead:oauth_consent').auto, false);
+  // Codex は廃止済み（kim 2026-12-05）→ 全 reason silent
+  assert.deepEqual(repairAdvice('codex', 'native_failed:wsl'), { fixNow: false, auto: true, silent: true, human: null, note: 'Codex は廃止済み（kim 2026-12-05）。無効化は意図的で操作不要' });
+  assert.deepEqual(repairAdvice('codex', 'dead:oauth_consent'), { fixNow: false, auto: true, silent: true, human: null, note: 'Codex は廃止済み（kim 2026-12-05）。無効化は意図的で操作不要' });
+  assert.deepEqual(repairAdvice('codex', 'disabled'), { fixNow: false, auto: true, silent: true, human: null, note: 'Codex は廃止済み（kim 2026-12-05）。無効化は意図的で操作不要' });
+  assert.deepEqual(repairAdvice('codex', 'probe_inconclusive'), { fixNow: false, auto: true, silent: true, human: null, note: 'Codex は廃止済み（kim 2026-12-05）。無効化は意図的で操作不要' });
+  assert.deepEqual(repairAdvice('codex', 'oauth_consent', { via: 'x' }), { fixNow: false, auto: true, silent: true, human: null, note: 'Codex は廃止済み（kim 2026-12-05）。無効化は意図的で操作不要' });
   assert.equal(repairAdvice('gemini', 'probe_failed:stale').silent, true);
   assert.equal(repairAdvice('gemini', 'probe_failed:stale').human, null);
   assert.equal(repairAdvice('gemini', 'auth_invalid').auto, false);
-  assert.equal(repairAdvice('codex', 'dead:oauth_consent').fixNow, true);
-  assert.match(repairAdvice('codex', 'dead:physical_operation').human, /wsl/);
   assert.equal(repairAdvice('deepseek', 'dead:payment_required').fixNow, false);
-  assert.match(repairAdvice('codex', 'oauth_consent', { via: 'x' }).human, /OAuth/);
   for (const reason of ['quota_wait', 'usage_limit:daily', 'rate_limit:retry', 'daily_limit', 'lane_doctor_usage_limit']) {
     assert.deepEqual(repairAdvice('codex', reason), {
       fixNow: false, auto: true, silent: true, human: null,
@@ -134,11 +135,10 @@ test('代替稼働と一時待ちは集計表に残し、対応が必要な停�
   }
   assert.match(table, /openrouter 経由で代替稼働中/);
   assert.match(table, /groq \| dead \| quota_wait/);
-  assert.match(codex.human, /OAuth/);
+  assert.equal(codex.silent, true); // Codex 廃止済み
   assert.equal(unbacked.silent, false);
   assert.ok(unbacked.human);
-  assert.equal(dms.length, 2);
-  assert.ok(dms.some(dm => dm.startsWith('nishi-PC の codex')));
+  assert.equal(dms.length, 1); // cr-PC deepseek のみ DM（codex は silent）
   assert.ok(dms.some(dm => dm.startsWith('cr-PC の deepseek')));
 });
 
@@ -158,25 +158,22 @@ test('集計表: PC×レーン×状態×理由×推奨対処、最新報告の�
   const { rows, table } = buildReport({ home, now, selfLabel: 'kim-PC', pcMap, readInboxImpl });
   assert.deepEqual(rows.map(r => `${r.pc}/${r.lane}`).sort(), ['nishi-PC/codex', 'w018-PC/codex']);
   assert.match(table, /\| PC \| レーン \| 状態 \| 理由 \| 推奨対処 \|/);
-  assert.match(table, /\| nishi-PC \| codex \| dead \| dead:oauth_consent \| 人の操作が要る: .*OAuth/);
+  assert.match(table, /\| nishi-PC \| codex \| dead \| dead:oauth_consent \| 自動修復済み/);
   assert.match(table, /\| w018-PC \| codex \| dead \| probe_failed \| 自動修復済み/);
   const dms = [];
   const notify = async text => { dms.push(text); return { delivered: 'dm' }; };
   const first = await runLaneHealthWatch({ home, now, notify, selfLabel: 'kim-PC', pcMap, readInboxImpl });
-  assert.equal(first.notified.length, 2); assert.equal(dms.length, 2);
-  const nishi = dms.find(d => d.startsWith('nishi-PC'));
-  assert.match(nishi, /nishi@orgiast\.jp/); assert.match(nishi, /nishi-PC に接続/);
-  assert.match(dms.find(d => d.startsWith('w018-PC')), /操作は不要/);
+  assert.equal(first.notified.length, 0); assert.equal(dms.length, 0); // codex は全 silent
   await runLaneHealthWatch({ home, now, notify, selfLabel: 'kim-PC', pcMap, readInboxImpl });
-  assert.equal(dms.length, 2); // 1件1回
+  assert.equal(dms.length, 0);
   await runLaneHealthWatch({ home, now, notify, selfLabel: 'kim-PC', pcMap, readInboxImpl: () => [] });
   await runLaneHealthWatch({ home, now, notify, selfLabel: 'kim-PC', pcMap, readInboxImpl });
-  assert.equal(dms.length, 4); // 解消後の再発は再通知
+  assert.equal(dms.length, 0); // 全て silent なので DM無し
 });
 
 test('配信失敗(delivered:none)は未通知のまま残り次回再試行する', async t => {
   const home = tmp(t); fs.mkdirSync(path.join(home, '.claude'));
-  const readInboxImpl = () => [mailFor('cr-PC', [{ lane: 'codex', reason: 'dead:oauth_consent' }], '2026-10-15T10:00:00Z')];
+  const readInboxImpl = () => [mailFor('cr-PC', [{ lane: 'deepseek', reason: 'auth_invalid' }], '2026-10-15T10:00:00Z')];
   const now = () => Date.parse('2026-10-15T13:00:00Z'); let n = 0;
   const notify = async () => ({ delivered: n++ ? 'dm' : 'none' });
   assert.equal((await runLaneHealthWatch({ home, now, notify, selfLabel: 'kim-PC', pcMap: {}, readInboxImpl })).notified.length, 0);
@@ -198,20 +195,24 @@ test('同日でもstaleがあればprobeを再実行する', async t => {
   assert.equal(r.spawns[1].opts.env.ORGIAST_HOME, path.dirname(r.dir));
 });
 
-test('staleで同日再probeし停止理由が変わってもfix-nowは1回だけ起動する', async t => {
-  const r = run(t, { codex: { alive: false, reason: 'probe_failed' } });
-  assert.equal((await r.call()).autoFix, 'launched');
-  fs.writeFileSync(path.join(r.dir, 'lane-health.json'), health({ codex: { alive: false, reason: 'probe_failed:stale' } }));
-  const result = await r.call({ spawnSyncImpl: () => ({ status: 0, stdout: health({ codex: { alive: false, reason: 'native_failed:wsl' } }) }) });
-  assert.equal(result.autoFix, 'none');
+test('staleで同日再probeし停止理由が変わってもsendは1回だけ', async t => {
+  const r = run(t, { deepseek: { alive: false, reason: 'auth_invalid' } });
+  assert.equal(r.sent.length, 0);
+  const first = await r.call();
+  assert.equal(first.reported.length, 1);
+  assert.equal(r.sent.length, 1);
+  fs.writeFileSync(path.join(r.dir, 'lane-health.json'), health({ deepseek: { alive: false, reason: 'auth_invalid:stale' } }));
+  const second = await r.call({ spawnSyncImpl: () => ({ status: 0, stdout: health({ deepseek: { alive: false, reason: 'billing' } }) }) });
+  assert.equal(second.reported.length, 1);
+  assert.equal(second.reported[0].reason, 'billing'); // 理由が変わったので再通知
   assert.equal(r.sent.length, 2);
-  assert.equal(r.launched.length, 1);
+  assert.equal(r.launched.length, 0); // fixNow は全無効
 });
 
 test('watchdog notification batch is bounded and resumes unnotified rows next run', async t => {
   const home = tmp(t); fs.mkdirSync(path.join(home, '.claude'));
   const now = () => Date.parse('2026-10-15T13:00:00Z');
-  const mails = Array.from({ length: 12 }, (_, n) => mailFor(`batch-${n}-PC`, [{ lane: 'codex', reason: 'dead:oauth_consent' }], '2026-10-15T10:00:00Z'));
+  const mails = Array.from({ length: 12 }, (_, n) => mailFor(`batch-${n}-PC`, [{ lane: 'deepseek', reason: 'auth_invalid' }], '2026-10-15T10:00:00Z'));
   const calls = [];
   const opts = { home, now, selfLabel: 'kim-PC', pcMap: {}, readInboxImpl: () => mails,
     notify: async text => { calls.push(text); return { delivered: 'spooled' }; } };

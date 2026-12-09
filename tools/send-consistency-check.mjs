@@ -135,29 +135,31 @@ export function decodeTaskOutput(value) {
 }
 export function scanScheduled(input, { home, taskCsv, readFile = file => fs.readFileSync(file,'utf8'), cwd = root } = {}) {
   const found = [], seen = new Set(), failures = [];
-  function scan(text, where, base, depth=0) {
-    if(depth > 12) {failures.push('scheduledSends');return;}
+  function scan(text, where, base, depth=0, failSink=failures) {
+    if(seen.size > 20000) {failSink.push('scheduledSends');return;}
     if ((input.draftId && text.includes(input.draftId)) || addresses(input.to).some(to => text.toLowerCase().includes(to))) found.push({ to:input.to, subject:input.subject, draftId:input.draftId && text.includes(input.draftId) ? input.draftId : undefined, where, status:'pending' });
-    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)))/gi)].map(m=>m[1]||m[2]||m[3]);
+    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)(?![\p{L}\p{N}_])))/giu)].map(m=>m[1]||m[2]||m[3]);
     for(let file of paths) {
       file=file.replace(/^~(?=[\\/])/,home).replace(/%USERPROFILE%/gi,home);
       file=path.resolve(base,file);
       if(seen.has(file))continue;seen.add(file);
-      try{scan(readFile(file),file,path.dirname(file),depth+1);}catch{
+      try{scan(readFile(file),file,path.dirname(file),depth+1,failSink);}catch{
         // The scheduler command itself is authoritative.  A missing file named by that
         // command makes its payload unreadable; a missing file merely mentioned inside
         // an already-read script cannot produce a send and is commonly stale prose.
-        if(depth === 0)failures.push('scheduledSends');
+        if(depth === 0)failSink.push('scheduledSends');
       }
     }
   }
   const rows=parseTaskCsv(taskCsv || '');
   const actionColumn=(rows[0] || []).findIndex(cell=>/^(Task To Run|実行するタスク)$/i.test(cell.trim()));
+  const stateColumns=(rows[0] || []).map((cell,i)=>/^(Status|Scheduled Task State|ステータス|スケジュールされたタスクの状態)$/i.test(cell.trim())?i:-1).filter(i=>i>=0);
+  const isDisabled=row=>stateColumns.some(i=>/^(無効|disabled)$/i.test(String(row[i]||'').trim()));
   const executable=/(?:^|[\\/"'\s])(?:claude|node)(?:\.exe)?(?:["'\s]|$)/i;
   const wrapper=/(?:powershell|pwsh)(?:\.exe)?(?:["'\s]|$)/i;
   for(const row of rows.slice(actionColumn>=0?1:0)) {
     const command = actionColumn>=0 ? row[actionColumn] : row.find(cell => executable.test(cell) || (wrapper.test(cell) && /\.ps1(?:["'\s]|$)/i.test(cell)));
-    if(command && (executable.test(command) || (wrapper.test(command) && /\.ps1(?:["'\s]|$)/i.test(command)))) scan(command,row.join(' | '),cwd);
+    if(command && (executable.test(command) || (wrapper.test(command) && /\.ps1(?:["'\s]|$)/i.test(command)))) scan(command,row.join(' | '),cwd,0,isDisabled(row)?[]:failures);
   }
   return { rows:found, failures };
 }

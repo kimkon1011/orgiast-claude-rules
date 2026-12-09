@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { GAKKAI_CALENDAR, isAcademicEvent, PREPARATION_PREFIX, sanitizeAttendees } from './lib/calendar-shared.mjs';
+import { filterStaleMaterialLinks, GAKKAI_CALENDAR, isAcademicEvent, PREPARATION_PREFIX, sanitizeAttendees } from './lib/calendar-shared.mjs';
 import { ensureKimEditor } from './lib/kim-editor.mjs';
 import { INQUIRY_SHEET, INQUIRY_TAB, matchMeetingInquiries } from './lib/inquiry-sheet.mjs';
 import fs from 'node:fs';
@@ -375,8 +375,11 @@ export async function ensureKanpe({ events, cases = [], meetEvents = [], dates, 
       const info = await setupDoc({ title: event.summary || '打合せ', impersonate: 'seisaku-team@orgiast.jp' });
       docId = info.docId; docUrl = info.staffUrl.replace(/\?authuser=.*$/, ''); created = true;
       const token = await getToken({ impersonate: USER, scope: `${AUTH}calendar.events`, signal });
-      const patch = await appendUrl({ token, calendarId: event.calendarId, event, docUrl, signal });
-      patched = patch.appended;
+      const [cueLink] = filterStaleMaterialLinks([{ label: 'カンペ（社内用）', url: docUrl }]);
+      if (cueLink) {
+        const patch = await appendUrl({ token, calendarId: event.calendarId, event, docUrl: cueLink.url, signal });
+        patched = patch.appended;
+      }
     }
     const doc = await google.request('documents', `${DOCS}/${enc(docId)}`);
     if (kanpeDocText(doc).includes(KANPE_MARKER)) {
@@ -470,7 +473,7 @@ export async function upsertPreparation(g, calendarId, job, result = {}, now = n
   const eventsUrl = `${CAL}/calendars/${enc(academic ? GAKKAI_CALENDAR : calendarId)}/events`;
   let url = `${eventsUrl}/${id}`;
   const status = result.status === 'ready' ? (result.skipped?.length ? `一部完了（skip ${result.skipped.length}件: ${result.skipped.map(s => s.reason).join('; ')}）` : '完了') : ['failed', 'needsReview'].includes(result.status) ? `失敗: ${result.summary || '要確認'}` : '準備中';
-  const links = new Map([...(job.materialLinks || []), ...(result.links || [])].map(link => [link.label, link]));
+  const links = new Map(filterStaleMaterialLinks([...(job.materialLinks || []), ...(result.links || [])]).map(link => [link.label, link]));
   const folder = job.case?.projectFolderId || job.case?.folderId;
   if (folder) links.set('制作フォルダ', { label: '制作フォルダ', url: `https://drive.google.com/drive/folders/${folder}` });
   const description = [`状態: ${job.retryAttempt ? `再試行 ${job.retryAttempt}/3・` : ''}${status}`, result.summary, ...(result.notes || []),

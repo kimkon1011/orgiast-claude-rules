@@ -3,7 +3,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isEntry } from './is-entry.mjs';
-import { answerItem, listItems, updateInboxItem } from './kim-inbox.mjs';
+import { answerItem, listItems, updateInboxItem, archiveClosed } from './kim-inbox.mjs';
 import { isPullRequestMergeApprovalRequest } from './lib/kim-inbox-merge-handoff.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -285,7 +285,9 @@ export async function runAutoclose({
       closed.push(candidate.id);
     }
   }
-  return { ...prResult, apply, closed, sourceCandidates };
+  // answered 項目を archive に移動（apply 時のみ実行、dry-run でも対象数を表示）
+  const archiveResult = archiveClosed(home, { apply, olderThanDays: 3, daily: true });
+  return { ...prResult, apply, closed, sourceCandidates, archiveResult };
 }
 
 export function formatResult(result, { json = false } = {}) {
@@ -298,7 +300,9 @@ export function formatResult(result, { json = false } = {}) {
   for (const row of result.sourceCandidates || []) {
     lines.push(`${row.id} [自動通知] ${row.reason} | ${row.text}`);
   }
+  const arch = result.archiveResult || {};
   lines.push(`kim-inbox autoclose ${result.apply ? '(apply)' : '(dry-run)'}: PR対象 ${result.candidates.length}件 / 自動通知 ${(result.sourceCandidates || []).length}件 / PR取得 ${result.fetchedPrCount}件 / 取得失敗 ${result.failures.length}件 / 承認待ちのため除外 ${result.approvalRequestExcludedCount || 0}件`);
+  lines.push(`archive: eligible ${arch.eligible || 0}件 / moved ${arch.moved || 0}件${arch.debrisMoved ? ` / lock debris ${arch.debrisMoved}件` : ''}`);
   return lines.join('\n');
 }
 

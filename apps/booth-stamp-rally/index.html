@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>展示ブース周遊スタンプラリー</title>
+<style>
+/* ====== Reset & Base ====== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#1a73e8;--primary-dark:#1557b0;--primary-light:#e8f0fe;
+  --accent:#f9ab00;--success:#0f9d58;--danger:#ea4335;--text:#202124;
+  --text-secondary:#5f6368;--bg:#ffffff;--bg-gray:#f8f9fa;--border:#dadce0;
+  --radius:12px;--shadow:0 2px 8px rgba(0,0,0,.08);--shadow-lg:0 8px 24px rgba(0,0,0,.12);
+  --font:'Segoe UI',system-ui,-apple-system,sans-serif;
+  --max-width:480px;
+}
+html{font-size:16px}
+body{font-family:var(--font);background:var(--bg-gray);color:var(--text);min-height:100dvh;display:flex;justify-content:center}
+#app{width:100%;max-width:var(--max-width);min-height:100dvh;background:var(--bg);position:relative;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.05)}
+
+/* ====== Header ====== */
+.app-header{background:var(--primary);color:#fff;padding:16px 20px;position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:12px}
+.app-header h1{font-size:18px;font-weight:600;flex:1}
+.back-btn{background:none;border:none;color:#fff;font-size:24px;cursor:pointer;padding:4px;display:flex;align-items:center;opacity:.85;transition:opacity .15s}
+.back-btn:hover{opacity:1}
+
+/* ====== Screen ====== */
+.screen{display:none;padding:20px;animation:fadeIn .25s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ====== Typography ====== */
+h2{font-size:22px;font-weight:700;margin-bottom:8px}
+h3{font-size:17px;font-weight:600;margin-bottom:12px}
+p{color:var(--text-secondary);line-height:1.6;margin-bottom:16px;font-size:14px}
+
+/* ====== Form ====== */
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text-secondary)}
+.form-group input{width:100%;padding:14px 16px;border:2px solid var(--border);border-radius:var(--radius);font-size:16px;transition:border-color .2s;background:var(--bg)}
+.form-group input:focus{outline:none;border-color:var(--primary)}
+
+/* ====== Buttons ====== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 24px;border:none;border-radius:var(--radius);font-size:16px;font-weight:600;cursor:pointer;transition:all .15s;width:100%;text-decoration:none}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-dark);transform:translateY(-1px);box-shadow:var(--shadow)}
+.btn-primary:disabled{background:var(--border);color:var(--text-secondary);cursor:not-allowed;transform:none;box-shadow:none}
+.btn-accent{background:var(--accent);color:#202124}
+.btn-accent:hover{background:#f8a000;transform:translateY(-1px);box-shadow:var(--shadow)}
+.btn-outline{background:transparent;border:2px solid var(--border);color:var(--text)}
+.btn-outline:hover{background:var(--bg-gray)}
+.btn-success{background:var(--success);color:#fff}
+.btn-success:hover{background:#0b8043}
+.btn-sm{padding:10px 16px;font-size:14px;width:auto}
+.btn-icon{width:48px;height:48px;padding:0;border-radius:50%}
+
+/* ====== Cards ====== */
+.card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;transition:all .15s}
+.card:hover{box-shadow:var(--shadow)}
+.card.completed{border-color:var(--success);background:#f0faf4}
+.card.completed .stamp-icon{color:var(--success)}
+.card-header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.card-header .booth-icon{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.card-body{font-size:14px;color:var(--text-secondary);padding-left:52px}
+.stamp-icon{font-size:24px;margin-left:auto;flex-shrink:0}
+
+/* ====== Passport ====== */
+.passport{background:linear-gradient(135deg,#e8f0fe,#f0e8ff);border:2px solid var(--primary-light);border-radius:var(--radius);padding:20px;text-align:center;margin-bottom:20px}
+.passport .passport-id{font-size:12px;color:var(--text-secondary);margin-top:8px;font-family:monospace}
+.passport .passport-name{font-size:20px;font-weight:700;margin-top:4px}
+.passport .passport-stamps{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.passport .stamp-dot{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid var(--border);background:var(--bg)}
+.passport .stamp-dot.filled{border-color:var(--success);background:var(--success);color:#fff}
+.passport .stamp-dot.current{border-color:var(--primary);background:var(--primary-light);color:var(--primary)}
+
+/* ====== Progress Bar ====== */
+.progress-bar{background:var(--bg-gray);border-radius:20px;height:12px;overflow:hidden;margin:12px 0;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--success));border-radius:20px;transition:width .4s ease}
+.progress-label{font-size:13px;text-align:center;color:var(--text-secondary);margin-bottom:4px}
+
+/* ====== QR Scanner ====== */
+#scanner-container{position:relative;width:100%;aspect-ratio:1;max-height:360px;background:#000;border-radius:var(--radius);overflow:hidden;margin-bottom:16px}
+#scanner-container video{width:100%;height:100%;object-fit:cover}
+#scanner-container .scanner-overlay{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:200px;height:200px;border:3px solid var(--accent);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.3);pointer-events:none}
+#scanner-container .scanner-line{position:absolute;top:calc(50% - 2px);left:calc(50% - 90px);width:180px;height:4px;background:var(--accent);border-radius:2px;animation:scanLine 2s ease-in-out infinite;box-shadow:0 0 12px var(--accent)}
+@keyframes scanLine{0%,100%{transform:translateY(-80px)}50%{transform:translateY(80px)}}
+.scan-result{text-align:center;padding:16px;border-radius:var(--radius);margin-top:12px}
+.scan-result.success{background:#f0faf4;color:var(--success)}
+.scan-result.error{background:#fce8e6;color:var(--danger)}
+.scan-result.duplicate{background:#fef7e0;color:#e37400}
+
+/* ====== Lottery ====== */
+.lottery-container{text-align:center;padding:40px 20px}
+.lottery-wheel{width:240px;height:240px;border-radius:50%;background:conic-gradient(var(--primary) 0deg 60deg,var(--accent) 60deg 120deg,var(--success) 120deg 180deg,var(--danger) 180deg 240deg,#9334e6 240deg 300deg,#ff6d01 300deg 360deg);margin:0 auto 24px;display:flex;align-items:center;justify-content:center;position:relative;transition:transform 3s cubic-bezier(.17,.67,.12,.99)}
+.lottery-wheel.spinning{animation:spin 3s cubic-bezier(.17,.67,.12,.99)}
+@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(1440deg)}}
+.lottery-wheel-inner{width:100px;height:100px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:36px;z-index:1;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.lottery-result{font-size:28px;font-weight:700;margin-top:20px;animation:fadeIn .5s ease}
+.lottery-result .prize-name{font-size:20px;color:var(--text-secondary);margin-top:4px}
+
+/* ====== Dashboard ====== */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.stat-card{background:var(--bg-gray);border-radius:var(--radius);padding:16px;text-align:center}
+.stat-card .stat-number{font-size:28px;font-weight:700;color:var(--primary)}
+.stat-card .stat-label{font-size:12px;color:var(--text-secondary);margin-top:4px}
+.booth-stat{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.booth-stat:last-child{border-bottom:none}
+.booth-stat .stat-bar{flex:1;height:8px;background:var(--bg-gray);border-radius:4px;overflow:hidden}
+.booth-stat .stat-bar-fill{height:100%;background:var(--primary);border-radius:4px;transition:width .4s}
+
+/* ====== Stamp Animation ====== */
+.stamp-flash{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:1000;animation:fadeIn .2s ease}
+.stamp-flash-inner{background:#fff;border-radius:24px;padding:40px;text-align:center;animation:bounceIn .4s ease}
+@keyframes bounceIn{0%{transform:scale(.3);opacity:0}50%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.stamp-flash .stamp-emoji{font-size:72px;margin-bottom:12px}
+.stamp-flash .stamp-text{font-size:20px;font-weight:700}
+.stamp-flash .stamp-sub{font-size:14px;color:var(--text-secondary);margin-top:8px}
+
+/* ====== QR Code Display ====== */
+.qr-display{text-align:center;padding:20px}
+.qr-display canvas{margin:0 auto 16px;border-radius:8px;padding:16px;background:#fff;border:1px solid var(--border)}
+.qr-display .booth-name{font-size:18px;font-weight:600;margin-bottom:4px}
+.qr-display .booth-id{font-size:13px;color:var(--text-secondary);font-family:monospace}
+.qr-code-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.qr-code-item{text-align:center;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+.qr-code-item canvas{margin:0 auto 8px;display:block}
+.qr-code-item .label{font-size:12px;color:var(--text-secondary)}
+.qr-code-item .name{font-size:13px;font-weight:600;margin-top:2px}
+
+/* ====== Navigation ====== */
+.bottom-nav{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--border);display:flex;padding:8px 0;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:100}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border:none;background:none;cursor:pointer;font-size:11px;color:var(--text-secondary);transition:color .15s}
+.nav-item.active{color:var(--primary)}
+.nav-item .nav-icon{font-size:22px;line-height:1}
+.nav-item .nav-label{font-weight:500}
+
+/* ====== Misc ====== */
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.badge-primary{background:var(--primary-light);color:var(--primary)}
+.badge-success{background:#f0faf4;color:var(--success)}
+.text-center{text-align:center}
+.mt-8{margin-top:8px}
+.mt-16{margin-top:16px}
+.mt-24{margin-top:24px}
+.mb-16{margin-bottom:16px}
+.gap-8{display:flex;gap:8px}
+.flex-center{display:flex;align-items:center;justify-content:center}
+.hidden{display:none!important}
+
+/* ====== Admin ====== */
+.admin-panel{background:var(--bg-gray);border-radius:var(--radius);padding:16px;margin-top:16px}
+.admin-panel h4{font-size:14px;margin-bottom:8px}
+.admin-panel input{margin-bottom:8px}
+.admin-panel .btn{margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Header -->
+  <header class="app-header" id="appHeader">
+    <button class="back-btn hidden" id="backBtn" onclick="goBack()">‹</button>
+    <h1 id="headerTitle">スタンプラリー</h1>
+  </header>
+
+  <!-- Screen: Reception -->
+  <div class="screen active" id="screen-reception">
+    <div style="text-align:center;padding:40px 0 20px">
+      <div style="font-size:64px;margin-bottom:16px">🎪</div>
+      <h2>ブース周遊スタンプラリー</h2>
+      <p>各ブースのQRコードをスキャンして<br>デジタルパスポートにスタンプを集めよう！</p>
+      <p style="font-size:13px;background:var(--bg-gray);border-radius:8px;padding:12px;margin-top:16px">
+        <strong>全ブース達成で抽選に参加できます！</strong>
+      </p>
+    </div>
+    <div class="form-group">
+      <label>お名前</label>
+      <input type="text" id="inputName" placeholder="例：山田 太郎" maxlength="30">
+    </div>
+    <div class="form-group">
+      <label>会社名（任意）</label>
+      <input type="text" id="inputCompany" placeholder="例：株式会社オージャスト" maxlength="60">
+    </div>
+    <button class="btn btn-primary" id="btnStart" onclick="startPassport()">デジタルパスポートを発行する</button>
+    <div style="text-align:center;margin-top:20px">
+      <button class="btn btn-sm btn-outline" onclick="showScreen('dashboard')">出展者ダッシュボード</button>
+    </div>
+  </div>
+
+  <!-- Screen: Main (Booth List) -->
+  <div class="screen" id="screen-main">
+    <div id="passportDisplay" class="passport"></div>
+    <div class="progress-label" id="progressLabel">0 / 0 ブース達成</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <div id="boothList"></div>
+    <div class="mt-16" id="lotteryEntry" style="display:none">
+      <button class="btn btn-accent" onclick="showScreen('lottery')">🎉 全ブース達成！抽選に参加する</button>
+    </div>
+  </div>
+
+  <!-- Screen: QR Scanner -->
+  <div class="screen" id="screen-scanner">
+    <p style="font-size:14px;text-align:center">各ブースに掲示されたQRコードを<br>スマホのカメラで読み取ってください</p>
+    <div id="scanner-container">
+      <div class="scanner-overlay"></div>
+      <div class="scanner-line"></div>
+      <video id="scanner-video" autoplay playsinline></video>
+    </div>
+    <div id="scanResult" class="hidden"></div>
+    <button class="btn btn-outline mt-16" onclick="stopScanner();showScreen('main')">一覧に戻る</button>
+  </div>
+
+  <!-- Screen: Lottery -->
+  <div class="screen" id="screen-lottery">
+    <div class="lottery-container">
+      <div style="font-size:48px;margin-bottom:16px">🎰</div>
+      <h2>抽選コーナー</h2>
+      <p>全ブース達成おめでとうございます！<br>抽選を回して景品をゲットしましょう！</p>
+      <div class="lottery-wheel" id="lotteryWheel">
+        <div class="lottery-wheel-inner">🎁</div>
+      </div>
+      <div id="lotteryResult" class="hidden"></div>
+      <button class="btn btn-accent" id="btnSpin" onclick="spinLottery()">抽選を回す</button>
+      <button class="btn btn-outline mt-16" onclick="showScreen('main')">一覧に戻る</button>
+    </div>
+  </div>
+
+  <!-- Screen: Dashboard -->
+  <div class="screen" id="screen-dashboard">
+    <div class="stats-grid" id="statsGrid"></div>
+    <h3>ブース別訪問数</h3>
+    <div id="boothStats"></div>
+    <h3 class="mt-24">来場者一覧</h3>
+    <div id="visitorList"></div>
+    <div class="mt-16">
+      <button class="btn btn-outline" onclick="exportData()">📊 データをエクスポート</button>
+    </div>
+    <div class="admin-panel mt-24">
+      <h4>管理機能</h4>
+      <input type="text" id="adminPrizeName" placeholder="景品名" class="form-group" style="margin-bottom:8px">
+      <input type="number" id="adminPrizeStock" placeholder="在庫数" class="form-group" style="margin-bottom:8px" value="10">
+      <button class="btn btn-sm btn-primary" onclick="addPrize()">景品を追加</button>
+      <button class="btn btn-sm btn-outline mt-8" onclick="resetAll()">🗑 全データをリセット</button>
+    </div>
+    <div class="mt-16 text-center">
+      <button class="btn btn-sm btn-outline" onclick="showScreen('reception')">受付画面に戻る</button>
+      <button class="btn btn-sm btn-outline mt-8" onclick="showScreen('qrcodes')">📱 ブースQRコード一覧</button>
+    </div>
+  </div>
+
+  <!-- Screen: QR Codes for printing -->
+  <div class="screen" id="screen-qrcodes">
+    <h2>ブースQRコード一覧</h2>
+    <p>各ブースに掲示するQRコードです。印刷してご利用ください。</p>
+    <div class="qr-code-grid" id="qrCodeGrid"></div>
+    <button class="btn btn-outline mt-16" onclick="showScreen('dashboard')">戻る</button>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" id="bottomNav" style="display:none">
+    <button class="nav-item active" data-screen="main" onclick="showScreen('main')">
+      <span class="nav-icon">🏠</span><span class="nav-label">ブース一覧</span>
+    </button>
+    <button class="nav-item" data-screen="scanner" onclick="showScreen('scanner')">
+      <span class="nav-icon">📷</span><span class="nav-label">QRスキャン</span>
+    </button>
+    <button class="nav-item" data-screen="dashboard" onclick="showScreen('dashboard')">
+      <span class="nav-icon">📊</span><span class="nav-label">ダッシュボード</span>
+    </button>
+  </nav>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script>
+// ====== Data ======
+const BOOTHS = [
+  { id: 'booth-a', name: '株式会社A', description: '最新AI技術の展示', icon: '🤖', color: '#e8f0fe' },
+  { id: 'booth-b', name: '株式会社B', description: '次世代クラウドソリューション', icon: '☁️', color: '#f0faf4' },
+  { id: 'booth-c', name: '株式会社C', description: 'セキュリティプラットフォーム', icon: '🔒', color: '#fce8e6' },
+  { id: 'booth-d', name: '株式会社D', description: 'データ分析ダッシュボード', icon: '📊', color: '#fef7e0' },
+  { id: 'booth-e', name: '株式会社E', description: 'IoTデバイスショーケース', icon: '📡', color: '#f3e8fd' },
+];
+
+const PRIZES = [
+  { id: 'prize-1', name: '特製エコバッグ', stock: 50 },
+  { id: 'prize-2', name: 'オリジナルノベルティセット', stock: 30 },
+  { id: 'prize-3', name: 'QUOカード 500円分', stock: 20 },
+  { id: 'prize-4', name: 'ワイヤレスイヤホン', stock: 5 },
+  { id: 'prize-5', name: '◯◯賞（特別ご招待）', stock: 3 },
+];
+
+let state = loadState();
+
+function defaultState() {
+  return {
+    visitors: [],
+    boothVisits: {},
+    prizes: JSON.parse(JSON.stringify(PRIZES)),
+    currentVisitorId: null,
+    lotteryHistory: [],
+  };
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('boothStampRally');
+    if (saved) {
+      const s = JSON.parse(saved);
+      // Ensure boothVisits exists for all booths
+      if (!s.boothVisits) s.boothVisits = {};
+      BOOTHS.forEach(b => { if (!s.boothVisits[b.id]) s.boothVisits[b.id] = 0; });
+      if (!s.prizes || s.prizes.length === 0) s.prizes = JSON.parse(JSON.stringify(PRIZES));
+      if (!s.lotteryHistory) s.lotteryHistory = [];
+      return s;
+    }
+  } catch(e) { console.warn('State load error', e); }
+  return defaultState();
+}
+
+function saveState() {
+  localStorage.setItem('boothStampRally', JSON.stringify(state));
+}
+
+function getVisitor() {
+  if (!state.currentVisitorId) return null;
+  return state.visitors.find(v => v.id === state.currentVisitorId) || null;
+}
+
+// ====== Screen Navigation ======
+let screenStack = [];
+
+function showScreen(id) {
+  // Hide all screens
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const screen = document.getElementById('screen-' + id);
+  if (screen) screen.classList.add('active');
+
+  // Header
+  const titles = {
+    reception: 'スタンプラリー',
+    main: 'ブース一覧',
+    scanner: 'QRコードをスキャン',
+    lottery: '抽選',
+    dashboard: 'ダッシュボード',
+    qrcodes: 'ブースQRコード',
+  };
+  document.getElementById('headerTitle').textContent = titles[id] || 'スタンプラリー';
+  document.getElementById('backBtn').classList.toggle('hidden', id === 'reception' || id === 'main');
+
+  // Bottom nav
+  const nav = document.getElementById('bottomNav');
+  if (id === 'reception' || id === 'qrcodes') {
+    nav.style.display = 'none';
+  } else {
+    nav.style.display = 'flex';
+    document.querySelectorAll('.nav-item').forEach(n => {
+      n.classList.toggle('active', n.dataset.screen === id);
+    });
+  }
+
+  // Render
+  if (id === 'main') renderMain();
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'qrcodes') renderQRCodes();
+  if (id === 'lottery') renderLottery();
+
+  // Stop scanner when leaving
+  if (id !== 'scanner') stopScanner();
+}
+
+function goBack() {
+  if (screenStack.length > 0) {
+    showScreen(screenStack.pop());
+  }
+}
+
+// ====== Reception ======
+function startPassport() {
+  const name = document.getElementById('inputName').value.trim();
+  if (!name) {
+    document.getElementById('inputName').focus();
+    document.getElementById('inputName').style.borderColor = 'var(--danger)';
+    setTimeout(() => document.getElementById('inputName').style.borderColor = '', 1000);
+    return;
+  }
+  const company = document.getElementById('inputCompany').value.trim();
+  const visitorId = 'v-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6);
+  state.visitors.push({
+    id: visitorId,
+    name: name,
+    company: company || '(個人参加)',
+    stamps: [],
+    completed: false,
+    hasLottery: false,
+    createdAt: new Date().toISOString(),
+  });
+  state.currentVisitorId = visitorId;
+  saveState();
+
+  // Initialize booth visit counts
+  BOOTHS.forEach(b => {
+    if (!state.boothVisits[b.id]) state.boothVisits[b.id] = 0;
+  });
+
+  screenStack = ['main'];
+  showScreen('main');
+  showStampFlash('🎫', 'パスポート発行完了！', `${name}さんのデジタルパスポート`);
+}
+
+// ====== Main Screen (Booth List) ======
+function renderMain() {
+  const visitor = getVisitor();
+  if (!visitor) { showScreen('reception'); return; }
+
+  // Passport display
+  const pd = document.getElementById('passportDisplay');
+  const stampsHtml = BOOTHS.map(b => {
+    const stamped = visitor.stamps.includes(b.id);
+    return `<div class="stamp-dot ${stamped ? 'filled' : ''}">${stamped ? '✓' : b.icon}</div>`;
+  }).join('');
+  pd.innerHTML = `
+    <div class="passport-stamps">${stampsHtml}</div>
+    <div class="passport-name">${visitor.name}</div>
+    <div style="font-size:13px;color:var(--text-secondary)">${visitor.company}</div>
+    <div class="passport-id">ID: ${visitor.id}</div>
+  `;
+
+  // Progress
+  const total = BOOTHS.length;
+  const done = visitor.stamps.length;
+  document.getElementById('progressLabel').textContent = `${done} / ${total} ブース達成`;
+  document.getElementById('progressFill').style.width = `${(done / total) * 100}%`;
+
+  // Lottery entry
+  document.getElementById('lotteryEntry').style.display = done >= total && !visitor.hasLottery ? 'block' : 'none';
+
+  // Booth list
+  const list = document.getElementById('boothList');
+  list.innerHTML = BOOTHS.map(b => {
+    const stamped = visitor.stamps.includes(b.id);
+    return `<div class="card ${stamped ? 'completed' : ''}" onclick="${stamped ? '' : "showScreen('scanner')"}">
+      <div class="card-header">
+        <div class="booth-icon" style="background:${b.color}">${b.icon}</div>
+        <div>
+          <div style="font-weight:600">${b.name}</div>
+          <div style="font-size:13px;color:var(--text-secondary)">${b.description}</div>
+        </div>
+        <div class="stamp-icon">${stamped ? '✅' : '○'}</div>
+      </div>
+      <div class="card-body">
+        ${stamped ? '✓ 訪問済み' : 'タップしてQRコードをスキャン'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ====== QR Scanner ======
+let scannerStream = null;
+let scannerActive = false;
+
+function startScanner() {
+  const video = document.getElementById('scanner-video');
+  if (scannerStream) stopScanner();
+
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+    .then(stream => {
+      scannerStream = stream;
+      video.srcObject = stream;
+      scannerActive = true;
+
+      // Use QR code detection via canvas polling (works without external lib)
+      scanWithCanvas();
+    })
+    .catch(err => {
+      document.getElementById('scanResult').className = 'scan-result error';
+      document.getElementById('scanResult').innerHTML = '⚠️ カメラへのアクセスができませんでした。<br>カメラ権限を許可してください。';
+      document.getElementById('scanResult').classList.remove('hidden');
+    });
+}
+
+function stopScanner() {
+  scannerActive = false;
+  if (scannerStream) {
+    scannerStream.getTracks().forEach(t => t.stop());
+    scannerStream = null;
+  }
+  const video = document.getElementById('scanner-video');
+  if (video) video.srcObject = null;
+}
+
+function scanWithCanvas() {
+  if (!scannerActive) return;
+
+  const video = document.getElementById('scanner-video');
+  if (!video || video.readyState < 2) {
+    setTimeout(scanWithCanvas, 500);
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth || 320;
+  canvas.height = video.videoHeight || 240;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  // Use BarcodeDetector API if available
+  if ('BarcodeDetector' in window) {
+    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+    detector.detect(canvas)
+      .then(codes => {
+        if (codes.length > 0) {
+          const code = codes[0].rawValue;
+          handleScanResult(code);
+          return;
+        }
+        setTimeout(scanWithCanvas, 500);
+      })
+      .catch(() => setTimeout(scanWithCanvas, 500));
+  } else {
+    // Fallback: manual QR input
+    document.getElementById('scanResult').className = 'scan-result';
+    document.getElementById('scanResult').innerHTML = `
+      <div style="font-size:14px;margin-bottom:8px">📱 お使いのブラウザではカメラQR読み取りに対応していません</div>
+      <div class="form-group" style="margin-bottom:8px">
+        <input type="text" id="manualQRInput" placeholder="ブースIDを入力（例: booth-a）" style="font-size:14px;padding:10px">
+      </div>
+      <button class="btn btn-sm btn-primary" onclick="handleScanResult(document.getElementById('manualQRInput').value)">確認</button>
+    `;
+    document.getElementById('scanResult').classList.remove('hidden');
+    scannerActive = false;
+  }
+}
+
+function handleScanResult(value) {
+  const resultDiv = document.getElementById('scanResult');
+  const booth = BOOTHS.find(b => b.id === value || b.name === value || value.includes(b.id));
+
+  if (!booth) {
+    resultDiv.className = 'scan-result error';
+    resultDiv.innerHTML = `❌ 認識できませんでした。「${value}」<br>もう一度お試しください。`;
+    resultDiv.classList.remove('hidden');
+    // Try scanning again after a delay
+    if ('BarcodeDetector' in window) {
+      setTimeout(() => {
+        resultDiv.classList.add('hidden');
+        scannerActive = true;
+        scanWithCanvas();
+      }, 2000);
+    }
+    return;
+  }
+
+  const visitor = getVisitor();
+  if (!visitor) { showScreen('reception'); return; }
+
+  if (visitor.stamps.includes(booth.id)) {
+    resultDiv.className = 'scan-result duplicate';
+    resultDiv.innerHTML = `⚠️ 「${booth.name}」はすでに訪問済みです！`;
+    resultDiv.classList.remove('hidden');
+    setTimeout(() => {
+      resultDiv.classList.add('hidden');
+      if ('BarcodeDetector' in window) { scannerActive = true; scanWithCanvas(); }
+    }, 1500);
+    return;
+  }
+
+  // Add stamp!
+  visitor.stamps.push(booth.id);
+  state.boothVisits[booth.id] = (state.boothVisits[booth.id] || 0) + 1;
+  if (visitor.stamps.length >= BOOTHS.length) {
+    visitor.completed = true;
+  }
+  saveState();
+
+  stopScanner();
+  showStampFlash('✅', `${booth.name} のスタンプを獲得！`,
+    `${visitor.stamps.length} / ${BOOTHS.length} ブース達成`);
+
+  // Show success
+  resultDiv.className = 'scan-result success';
+  resultDiv.innerHTML = `✅ 「${booth.name}」のスタンプを獲得しました！`;
+  resultDiv.classList.remove('hidden');
+
+  setTimeout(() => showScreen('main'), 1500);
+}
+
+// ====== Stamp Flash Animation ======
+function showStampFlash(emoji, text, sub) {
+  const div = document.createElement('div');
+  div.className = 'stamp-flash';
+  div.innerHTML = `<div class="stamp-flash-inner">
+    <div class="stamp-emoji">${emoji}</div>
+    <div class="stamp-text">${text}</div>
+    <div class="stamp-sub">${sub || ''}</div>
+  </div>`;
+  document.body.appendChild(div);
+  setTimeout(() => { div.remove(); }, 1800);
+}
+
+// ====== Lottery ======
+function renderLottery() {
+  const visitor = getVisitor();
+  if (!visitor || !visitor.completed) { showScreen('main'); return; }
+  if (visitor.hasLottery) {
+    document.getElementById('lotteryResult').className = 'lottery-result';
+    document.getElementById('lotteryResult').innerHTML = '🎁 抽選はすでに終了しています';
+    document.getElementById('lotteryResult').classList.remove('hidden');
+    document.getElementById('btnSpin').style.display = 'none';
+  } else {
+    document.getElementById('lotteryResult').classList.add('hidden');
+    document.getElementById('btnSpin').style.display = 'block';
+  }
+}
+
+function spinLottery() {
+  const visitor = getVisitor();
+  if (!visitor || visitor.hasLottery) return;
+
+  const wheel = document.getElementById('lotteryWheel');
+  const btn = document.getElementById('btnSpin');
+  btn.disabled = true;
+  btn.textContent = '抽選中...';
+
+  // Spin animation
+  const spins = 3 + Math.random() * 2;
+  const degrees = spins * 360 + Math.random() * 360;
+  wheel.style.transform = `rotate(${degrees}deg)`;
+
+  // Select prize
+  const available = state.prizes.filter(p => p.stock > 0);
+  const wonPrize = available.length > 0
+    ? available[Math.floor(Math.random() * available.length)]
+    : null;
+
+  setTimeout(() => {
+    visitor.hasLottery = true;
+    if (wonPrize) {
+      wonPrize.stock--;
+      state.lotteryHistory.push({
+        visitorId: visitor.id,
+        visitorName: visitor.name,
+        prizeId: wonPrize.id,
+        prizeName: wonPrize.name,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    saveState();
+
+    const resultDiv = document.getElementById('lotteryResult');
+    resultDiv.className = 'lottery-result';
+    if (wonPrize) {
+      resultDiv.innerHTML = `
+        🎉 おめでとうございます！<br>
+        <span class="prize-name">「${wonPrize.name}」が当たりました！</span>
+        <div style="font-size:14px;color:var(--text-secondary);margin-top:12px">
+          受付でスタッフにお声がけください
+        </div>
+      `;
+    } else {
+      resultDiv.innerHTML = `
+        残念！またの機会に挑戦してください 🙏<br>
+        <div style="font-size:14px;color:var(--text-secondary);margin-top:12px">
+          ご来場ありがとうございました！
+        </div>
+      `;
+    }
+    resultDiv.classList.remove('hidden');
+    btn.style.display = 'none';
+    wheel.classList.remove('spinning');
+  }, 3500);
+}
+
+// ====== Dashboard ======
+function renderDashboard() {
+  const totalVisitors = state.visitors.length;
+  const completedVisitors = state.visitors.filter(v => v.completed).length;
+  const totalStamps = state.visitors.reduce((sum, v) => sum + v.stamps.length, 0);
+  const avgStamps = totalVisitors > 0 ? (totalStamps / totalVisitors).toFixed(1) : '0';
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card"><div class="stat-number">${totalVisitors}</div><div class="stat-label">来場者数</div></div>
+    <div class="stat-card"><div class="stat-number">${completedVisitors}</div><div class="stat-label">全達成者</div></div>
+    <div class="stat-card"><div class="stat-number">${totalStamps}</div><div class="stat-label">総スタンプ数</div></div>
+    <div class="stat-card"><div class="stat-number">${avgStamps}</div><div class="stat-label">平均訪問数</div></div>
+  `;
+
+  // Booth stats
+  const maxVisits = Math.max(...BOOTHS.map(b => state.boothVisits[b.id] || 0), 1);
+  document.getElementById('boothStats').innerHTML = BOOTHS.map(b => {
+    const visits = state.boothVisits[b.id] || 0;
+    const pct = (visits / maxVisits) * 100;
+    return `<div class="booth-stat">
+      <div style="font-size:20px;width:32px;text-align:center">${b.icon}</div>
+      <div style="width:100px;font-size:13px;font-weight:500">${b.name}</div>
+      <div class="stat-bar"><div class="stat-bar-fill" style="width:${pct}%"></div></div>
+      <div style="font-size:14px;font-weight:700;min-width:32px;text-align:right">${visits}</div>
+    </div>`;
+  }).join('');
+
+  // Visitor list
+  const vl = document.getElementById('visitorList');
+  if (totalVisitors === 0) {
+    vl.innerHTML = '<p style="text-align:center;padding:20px">まだ来場者がいません</p>';
+  } else {
+    vl.innerHTML = state.visitors.slice().reverse().map(v => `
+      <div class="card" style="padding:12px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="font-size:24px">${v.completed ? '🏆' : '🔄'}</div>
+          <div>
+            <div style="font-weight:600;font-size:14px">${v.name}</div>
+            <div style="font-size:12px;color:var(--text-secondary)">${v.company} · ${v.stamps.length}/${BOOTHS.length} ブース</div>
+          </div>
+          <div style="margin-left:auto;font-size:12px;color:var(--text-secondary)">
+            ${new Date(v.createdAt).toLocaleTimeString('ja-JP', {hour:'2-digit',minute:'2-digit'})}
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+// ====== QR Code Display ======
+function renderQRCodes() {
+  const grid = document.getElementById('qrCodeGrid');
+  grid.innerHTML = BOOTHS.map(b => `
+    <div class="qr-code-item">
+      <div style="font-size:28px;margin-bottom:4px">${b.icon}</div>
+      <div class="name">${b.name}</div>
+      <div class="label">ID: ${b.id}</div>
+      <div style="margin-top:8px;font-family:monospace;font-size:11px;word-break:break-all;color:var(--text-secondary)">
+        ${window.location.origin}${window.location.pathname}?scan=${b.id}
+      </div>
+    </div>
+  `).join('');
+
+  // Generate QR codes if QRCode library is loaded
+  if (typeof QRCode !== 'undefined') {
+    setTimeout(() => {
+      BOOTHS.forEach((b, i) => {
+        const items = grid.querySelectorAll('.qr-code-item');
+        if (items[i]) {
+          const container = document.createElement('div');
+          container.style.margin = '0 auto 8px';
+          container.style.width = '100px';
+          container.style.height = '100px';
+          items[i].insertBefore(container, items[i].firstChild);
+          new QRCode(container, {
+            text: b.id,
+            width: 100,
+            height: 100,
+            colorDark: '#202124',
+            colorLight: '#ffffff',
+          });
+        }
+      });
+    }, 200);
+  }
+}
+
+// ====== Admin Functions ======
+function addPrize() {
+  const name = document.getElementById('adminPrizeName').value.trim();
+  const stock = parseInt(document.getElementById('adminPrizeStock').value) || 10;
+  if (!name) return;
+  state.prizes.push({
+    id: 'prize-' + Date.now().toString(36),
+    name: name,
+    stock: stock,
+  });
+  saveState();
+  document.getElementById('adminPrizeName').value = '';
+  renderDashboard();
+  showStampFlash('🎁', '景品を追加しました', name);
+}
+
+function resetAll() {
+  if (!confirm('全てのデータをリセットします。よろしいですか？')) return;
+  localStorage.removeItem('boothStampRally');
+  state = defaultState();
+  saveState();
+  showScreen('reception');
+}
+
+function exportData() {
+  const data = {
+    exportedAt: new Date().toISOString(),
+    totalVisitors: state.visitors.length,
+    completedVisitors: state.visitors.filter(v => v.completed).length,
+    boothStats: state.boothVisits,
+    visitors: state.visitors,
+    lotteryHistory: state.lotteryHistory,
+    prizes: state.prizes,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `booth-stamp-rally-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ====== Init ======
+// Check for deep link with scan param
+function init() {
+  const params = new URLSearchParams(window.location.search);
+  const scanId = params.get('scan');
+  if (scanId) {
+    // Auto-scan from URL (for testing)
+    handleScanResult(scanId);
+    return;
+  }
+
+  // Resume session
+  if (state.currentVisitorId && getVisitor()) {
+    screenStack = ['main'];
+    showScreen('main');
+  } else {
+    showScreen('reception');
+  }
+}
+
+// Scanner init when screen shown
+const origShowScreen = showScreen;
+showScreen = function(id) {
+  origShowScreen(id);
+  if (id === 'scanner') startScanner();
+};
+
+init();
+</script>
+</body>
+</html>

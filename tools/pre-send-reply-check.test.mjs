@@ -251,3 +251,16 @@ test('--intended-change で明示した文は規則段で止めず waived に回
   const r2 = checkPreSendReply({ draft: '請求書を投函してください。', messages, now, targetChatID: 'c1', intendedChanges: ['日程の変更'] });
   assert.equal(r2.ok, false, '無関係な変更メモでは止める');
 });
+
+// 2026-12-09 指示ID 20261209-2205-000-beeper-gate-fix: 決定・記録の日時と、無関係な別件の時刻を食い違いにしない
+test('GB-fix a: 同じ予定で時刻が違う → 今も止める', () => {
+  blocked(check('打合せは15時にしてください', [msg('打合せは16時にしてください')]), 'DATETIME_CONFLICT');
+  blocked(check('では今日14時でお願いします', [msg('明日15時に変えてください')]), 'DATETIME_CONFLICT');
+  blocked(scoped('12/7の澤山さんMTGは12/9 10:00でお願いします', [other('12/7の澤山さんMTG、別日にずらして良いですか？12/8の12:00あたりいかがでしょう？')]), 'DATETIME_CONFLICT');
+});
+test('GB-fix b: 決定・記録の日時（括弧内）と、無関係な別件の時刻 → 通す', () => {
+  const draft = '急ぎなど金さんから特に指示がある場合だけ、グロボが見に行ってよい（2026-12-09 21:00 金さん、使用量削減のため）';
+  const fuwa = '実物で確認しました。グロボの言っている「21:31にふわから3億円プランの連絡が来た」は、裏が取れません。グロボ自身の21:56の続報では…AIの効率のために、ユーザーや人の手間を犠牲にしていないか？';
+  const r = check(draft, [msg(fuwa)]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});

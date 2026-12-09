@@ -124,6 +124,13 @@ function address(text) {
   return { postal: t.match(/〒?(\d{3}-\d{4})/)?.[1], street: t.match(/(?:東京都|北海道|(?:京都|大阪)府|[^。、:「」]{2,3}県)[^。、「」]*?\d+(?:丁目|番地?|号|-)\d+(?:(?:番地?|号|-)[\d]+)?/)?.[0] };
 }
 
+// 2026-12-09 指示ID 20261209-2205-000-beeper-gate-fix:
+// 本文中の「（2026-12-09 21:00 金さん、…）」のような、決定・記録の日時（過去の出来事）は予定・約束の日時ではない。
+// 日時の食い違い照合からは外す。予定を述べる括弧（記録語がない）は外さない。
+const DECISION_STAMP = /[（(][^（）()]*?(?:\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?|\d{1,2}[\/月]\d{1,2}日?|(?:午前|午後)?\d{1,2}(?:時|:\d{2}))[^（）()]*?(?:金さん|決定|記録|承認|指示)[^（）()]*?[）)]/g;
+const stripDecisionStamps = text => String(text ?? '').replace(DECISION_STAMP, '');
+// 「にして」は「犠牲にしていない」のような動詞の一部にも現れる。日時の語の直後（「15時にして」「明日にして」）だけ日時変更の合図とみなす。
+const DATE_CHANGE_CUE = /変えて|変更|ずらして|日時は|(?:(?:午前|午後)?\d{1,2}(?:時(?:\d{1,2}分|半)?|:\d{2})|\d{1,2}[\/月]\d{1,2}日?|今日|明日|明後日|[日月火水木金土]曜日?)\s*に\s*して/;
 function sameScope(a, b, kind) {
   const objects = text => {
     let value = norm(text).replace(/\s/g, '').replace(/[‐‑‒–—―−ー]/g, '-');
@@ -156,7 +163,7 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
   const add = (code, sentence, m, reason, remove = false) => findings.push({ code, sentence,
     conflictWith: { chatID: m.chatID, chatTitle: m.chatTitle, at: m.at, senderName: m.senderName, text: readable(m) },
     fix: `${remove ? 'その文を削る' : '相手の発言に合わせる'}。${reason}` });
-  const dateMessages = [...others].reverse().filter(m => /変えて|にして|変更|ずらして|日時は/.test(readable(m)) && Object.values(dateParts(readable(m), m.at || now)).some(v => v !== undefined));
+  const dateMessages = [...others].reverse().filter(m => DATE_CHANGE_CUE.test(stripDecisionStamps(readable(m))) && Object.values(dateParts(stripDecisionStamps(readable(m)), m.at || now)).some(v => v !== undefined));
   const addressMessages = [...others].reverse().filter(m => /住所は|正しくは|訂正|変わりました|〒/.test(readable(m)) && Object.values(address(readable(m))).some(Boolean));
   for (const m of others) {
     const content = norm(plainText(readable(m)));
@@ -178,8 +185,8 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
         const places = t => [...t.matchAll(/(?:[\p{Script=Han}\p{Script=Katakana}ー]{2,})(?:の(?:上段|下段))?(?=に|へ|で)|上段|下段/gu)].map(x => x[0]);
         if (/持ち帰|戻して/.test(s) || places(s).some(p => !places(content).includes(p))) add('PLACEMENT_CONFLICT', sentence, m, '記録された置き場所と異なる指示です');
       }
-      if (m === dateMessages.find(row => sameScope(readable(row), s, 'date'))) {
-        const a = dateParts(content, m.at || now), b = dateParts(s, now);
+      if (m === dateMessages.find(row => sameScope(stripDecisionStamps(readable(row)), stripDecisionStamps(s), 'date'))) {
+        const a = dateParts(stripDecisionStamps(content), m.at || now), b = dateParts(stripDecisionStamps(s), now);
         if (['day','time'].some(k => a[k] !== undefined && b[k] !== undefined && a[k] !== b[k])) add('DATETIME_CONFLICT', sentence, m, '最新の日時指定を反映してください');
       }
       if (quantities(content).some(a => quantities(s).some(b => a.unit === b.unit && a.number !== b.number && commonObject(a.object, b.object)))) add('QUANTITY_CONFLICT', sentence, m, '相手の数量指定と異なります');

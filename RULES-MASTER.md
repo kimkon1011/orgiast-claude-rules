@@ -54,8 +54,9 @@ Codex・Cursor禁止の節で「実装・調査は Claude Code で行う」と�
 3. Fable の指定があるときは Fable でよい。
 4. 各PCの既定値（settings.json の model、ポーラーの既定、起動cmdの雛形、予約ジョブ）も opus にそろえる。ポーラーにモデルの振り分けがある場合は「基本は opus、簡単な作業だけ sonnet や安いAI」にする。
 5. 対象は全PC・全アカウント・全AI。
+6. 既定（指定のないときのモデル）は opus。定型・単純な処理（毎日の決まったジョブ、集計・転記・整形・使用量チェック・報告の書き出しなど）は haiku でよい。ポーラーの振り分けは「既定は opus。kind: routine と model: haiku の明示は haiku を通す。model: opus / fable の明示はそのまま通す」。判断・文面づくり・設計・お客様向けの作業は opus。（2026-12-10 21:58、金功勇指示）
 - 既存規定との関係（指示 20261210-2130-011-rule-opus-base）：本文の「1.18 Opus vs Sonnet の default は Sonnet」、優先順位表の「Opus（品質差が実測されたタスクのみ）・要正当化」、グロボ直接作業ルールの「既定モデルは sonnet、opus は理由必須」、収録資料 feedback_sonnet_as_default は、この節と矛盾するため金さんの明示指示によりこの節に合わせて改めた。ほかの節にある「既定は Opus」「迷ったら Opus」（1.13・モデル節）はこの節と同じ趣旨。ほかの既存規定は緩めない（Fable の使用条件 §1.16、安いAIへの委譲、送信ゲート等はそのまま）。
-- 仕組み：グロボ用ランチャー雛形（templates/run-cc.template.ps1）と tools/lib/cc-model-policy.mjs は、既定 opus、sonnet・haiku は切り出した作業の内容を -ModelReason（10文字以上）に書いたときだけ通す。tools/cc-launcher-audit.mjs は run-cc*.ps1 の sonnet・haiku 固定を検出する。
+- 仕組み：グロボ用ランチャー雛形（templates/run-cc.template.ps1）と tools/lib/cc-model-policy.mjs は、既定 opus。-Kind routine（kind: routine）と -Model haiku の明示は haiku を理由なしで通し、opus・fable の明示はそのまま通す。sonnet は切り出した作業の内容を -ModelReason（10文字以上）に書いたときだけ通す。tools/cc-launcher-audit.mjs は run-cc*.ps1 の sonnet 固定を検出する（定型ジョブの haiku 固定は違反にしない。6 に合わせて指示 20261210-2215-011-rule-default-opus-routine-haiku で整合）。
 
 ## グロボは指示のみ、結果はクラウドのファイル（2026-12-09 21:00 金さん・使用量削減のため）
 - グロボは、特に指示がない限り、各PC・各AIへは指示を出すだけにし、PCを見に行って確認・修正はしない。結果は各PC・各AIがクラウドのファイル（gb-reportsまたはGitHub）に書き、ふわ・ドットはそれを読む。急ぎなど金さんから特に指示がある場合だけ、グロボが見に行ってよい（2026-12-09 21:00 金さん、使用量削減のため）

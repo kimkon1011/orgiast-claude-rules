@@ -1,8 +1,9 @@
 /**
  * CC モデルポリシー。
  * グロボが起動する claude -p のモデルを検証・記録する。
- * 既定 opus（基本）、fable 可。sonnet・haiku は opus が切り出した簡単な作業だけで、reason 10 文字以上が必要。
- * （RULES-MASTER「Claude Codeのセッションはopusを基本にする」2026-12-10）
+ * 既定 opus（基本）、fable 可。kind: routine（定型・単純な処理）と model: haiku の明示は haiku を通す。
+ * sonnet は opus が切り出した簡単な作業だけで、reason 10 文字以上が必要。
+ * （RULES-MASTER「Claude Codeのセッションはopusを基本にする」6、2026-12-10 21:58）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,16 +14,20 @@ const ALLOWED = new Set(['opus', 'fable', 'sonnet', 'haiku']);
 /** 既定モデル。 */
 export const DEFAULT_MODEL = 'opus';
 
+/** 定型・単純な処理（kind: routine）の既定モデル。 */
+export const ROUTINE_MODEL = 'haiku';
+
 /** 理由が必要なモデル名のリスト（前方一致）。 */
-const REASON_REQUIRED = ['sonnet', 'haiku'];
+const REASON_REQUIRED = ['sonnet'];
 
 /**
  * モデルを解決する。
- * @param {{model?:string, reason?:string}} opts
+ * @param {{model?:string, reason?:string, kind?:string}} opts
  * @returns {{model:string, reason:string, rejected:boolean}}
  */
-export function resolveModel({ model, reason } = {}) {
-  const m = String(model ?? '').toLowerCase().trim() || DEFAULT_MODEL;
+export function resolveModel({ model, reason, kind } = {}) {
+  const k = String(kind ?? '').toLowerCase().trim();
+  const m = String(model ?? '').toLowerCase().trim() || (k === 'routine' ? ROUTINE_MODEL : DEFAULT_MODEL);
   const r = String(reason ?? '').trim();
 
   if (!ALLOWED.has(m)) {

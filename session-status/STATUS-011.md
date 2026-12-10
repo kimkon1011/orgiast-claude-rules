@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-10 22:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-10 23:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 208
+- 案件数: 212
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -11,6 +11,7 @@
 - 011・atsumaru-ishii-concept-1202・停止・最終更新 12/06 19:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・better-place-register-1203-011-check・停止・最終更新 12/03 09:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・cc-usage-standard・停止・最終更新 12/10 22:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-auth-011-1130・停止・最終更新 11/30 21:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-auth-probe-1128・停止・最終更新 11/28 21:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・claude-pace-011・進行中・011 の OrgiastClaudePace（毎時:23）と OrgiastClaudePaceReport（毎朝07:30）は登録・読み戻し済み。結果を registration.json に書く PR #2922 は auto-merge 有効（SQUASH）で CI 実行中（2026-11-27 23:55 JST 時点）・期限なし・次:PR #2922 のマージを確認し、origin/main の reports/claude-pace/registration.json に "011" と "018" の両方があることを読み戻す。マージ後は worktree ~/.claude/wt-pace-011 を片付けてよい
@@ -30,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/10 22:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/10 22:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -148,12 +149,15 @@
 - 011・order-011-20261210-2105-011-rules-no-thinking-limits・停止・最終更新 12/10 21:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261210-2130-011-rule-opus-base・完了・PR #3785 マージ済み（b00b8f34）、正本の読み戻しで確認済み・期限なし・次:なし（011 の nightly-repo は rescue ブランチの未コミット差分が片付けば自動で新版になる）
 - 011・order-011-20261210-2135-011-rules-frontload-and-multi-limit・停止・最終更新 12/10 21:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261210-2205-011-rules-whole-optimum-gate-amendment・完了・PR #3787 を作成・CI全合格後にマージ（8a085ebcf, 2026-12-10 22:34 JST）。#3786 はマージ済み（af175d84f, 22:12）を確認。summary-011.md に12件の一覧を記録済み・期限2026-12-11 12:00（期限内に完了）・次:なし（#3738 は別指示で OPEN のまま。この指示の範囲外）
+- 011・order-011-20261210-2215-011-cc-usage-pc-standard・完了・標準収集スクリプトと usage-<PC>.md 書式を作成し Drive gb-reports/cc-usage-standard/ へ配置、summary-011 に記録済み・期限2026-12-11 18:00（達成済み）・次:なし（各PCへの展開はふわ）
+- 011・order-011-20261210-2230-011-cc-usage-self-collect・完了・30分おきの自己取得（OrgiastCcUsageSelfCollect011＋drive-sync 経由）を設定し、初回取得成功・Drive 反映・summary-011 記録済み・期限2026-12-11 12:00（達成済み）・次:なし（標準書式の統一は 20261210-2215 側で後日）
 - 011・order-011-20261210-pace-011・停止・最終更新 12/10 20:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261210-rules-origin-migration-011・停止・最終更新 12/10 12:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・origuchi-toppage-1210・停止・最終更新 12/10 19:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・origuchi-toppage-1210・停止・最終更新 12/10 22:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・plan3oku-09-nexus-and-daily-1128・金さん待ち・作業はすべて完了（2026-11-29 00:25・作業用011）。入力案タブ（gid=1771317648・24行・合計 3,450,000円）と8件確度タブ（gid=720765944・12行）を読み戻し不一致0、A1:J45/A1:J30 の再読込で旧版の残り行なし（20〜23行目の旧比較行は新版で上書き済み）、kim@ canEdit=true。日次・期限2026-11-30（11月分合算請求の請求日）・次:金さん（不在中は佐藤優奈さん確認）の返事で、案件一覧16行へ誰が 3,450,000円を入れるかを決める。推奨は「佐藤さん確認→経理の木下真弓さんが 11/30 までに入力」。報告: C:\Users\kimko\gb-reports\latest-plan3oku-09-nexus-and-daily.md
 - 011・plan3oku-09-nexus-and-daily-1128b・金さん待ち・2タブは修正版で書き込み・全行の読み戻し一致まで完了。11月合算請求の入力案（3,400,000円）の承認と、案件一覧へ誰が入力するかの決定待ち。kim@ の個別の編集権限は無し（05:50 のスイープ待ち・未確認）・期限2026-11-30（11月分合算請求の請求日）・次:承認が出たら入力担当に入力案タブの URL を渡す。販促用品・成功報酬・出展料差額の根拠データを探す。臨床皮膚科医会近畿（確定リスト19行）の前金が請求漏れでないか確かめる

@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-10 08:05 JST
+# session-status  PC=018  host=018  updated 2026-12-10 09:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 136
@@ -30,7 +30,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/10 08:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/10 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -73,7 +73,7 @@
 - 018・OAuth自動更新の引数バグ修正（018 / 2026-12-05）・完了（PR 着地待ち）・真因を実機で確定し、修正・テスト・PR #3366 まで完了。auto-merge 有効で CI 通過後に自動着地する。・期限2026-12-06 09:00・次:PR #3366 が MERGED になったことを読み戻す（人の操作は不要）
 - 018・opendrive-archive-1128・停止・最終更新 11/28 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order・停止・最終更新 12/05 18:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・order-018-20261205-1504-018-pr229・完了・元目的（stop-monitoring-018 patrol/watch分類判断）は stale。next-session.md 残TODO を全件精査した結果、項目5（fleet-directive-send disk space）は解消確認済み、項目4（9 PRs）は kim レビュー待ち継続、項目1-2 は 018 権限不足で対応不可。018 で対応可・期限なし・次:朝の見回りで項目4（9 PRs）の kim レビュー促し、項目1-2 の共有設定依頼
+- 018・order-018-20261205-1504-018-pr229・金さん待ち・「3億円 実行計画」打ち手!I7:K7 更新は kim-inbox ki-20261205135126-b7aa 未回答のまま期限（12/9 18:00）経過。018 はシート書込権限不足のため対応不可。打ち手6 Doc 更新も 018 GWS proxy 403 継続のため 000（SA鍵+DWD）が必要。・期限経過済み（2026-12-09 18:00）・次:朝の見回りで kim-inbox ki-20261205135126-b7aa への回答促し。（A）シートを seisaku-team@orgiast.jp に編集者共有するか、（B）kim 自身で I7:K7 に貼り付け
 - 018・order-018-20261209-2240-018-standard-poller・完了・指示1(standard-poller差し替え)は全項目完了・テストPASS。指示2(bihin-script-reauth)はコード変更不可・ブラウザ操作不可の制約下で、所有者(白川絵美さん)へDiscord DM送信・kim-inbox追跡まで実施。残りは白川さんの返信待ち(人にしかできない操作)。・期限なし（指示2の期限2026-12-10 12:00はkim-inbox側で追跡）・次:白川さんの返信を待つ(kim-inbox ki-20261209174650-feeb)。返信なしなら2026-12-10 09:00頃に次セッションでkim@への案内切替を検討。
 - 018・order-018-20261209-2255-018-bihin-script-reauth・完了・order-poll-018.mjsのバグにより重複起動されたセッション。実作業はorder-018-20261209-2240-018-standard-poller側で完了済みのため、プロセスを安全側で停止しDONE.txtを置いた。・期限なし・次:なし（重複のため）
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。

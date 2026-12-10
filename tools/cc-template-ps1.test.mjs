@@ -106,7 +106,7 @@ test('PS1: 既定 opus は理由なしで通る (exit 0)', { skip: !ps5Available
   assert.equal(parsed.model, 'opus');
 });
 
-test('PS1: 理由なし haiku は拒否 (exit 2)', { skip: !ps5Available() }, (t) => {
+test('PS1: haiku 明示は理由なしで通る (exit 0)', { skip: !ps5Available() }, (t) => {
   const dir = tempDir(t);
   const scriptPath = path.join(dir, 'test-run4.ps1');
   const template = fs.readFileSync(
@@ -121,7 +121,28 @@ test('PS1: 理由なし haiku は拒否 (exit 2)', { skip: !ps5Available() }, (t
     USERPROFILE: dir,
   });
 
-  assert.equal(result.exitCode, 2, `expected exit 2 got ${result.exitCode}: ${result.stdout}`);
-  const status = fs.readFileSync(path.join(dir, 'STATUS-LAUNCH.txt'), 'utf8').trim();
-  assert.match(status, /REJECTED haiku/);
+  assert.equal(result.exitCode, 0, `expected exit 0 got ${result.exitCode}: ${result.stdout}`);
+  assert.equal(fs.existsSync(path.join(dir, 'STATUS-LAUNCH.txt')), false);
+  const parsed = JSON.parse(fs.readFileSync(path.join(dir, 'model-usage.jsonl'), 'utf8').replace(/^\uFEFF/, '').trim());
+  assert.equal(parsed.model, 'haiku');
+});
+
+test('PS1: -Kind routine は haiku、-Model opus 明示はそのまま (exit 0)', { skip: !ps5Available() }, (t) => {
+  const dir = tempDir(t);
+  const scriptPath = path.join(dir, 'test-run5.ps1');
+  const template = fs.readFileSync(
+    path.join(import.meta.dirname, '..', 'templates', 'run-cc.template.ps1'),
+    'utf8'
+  );
+  fs.writeFileSync(scriptPath, template, 'utf8');
+  const usageFile = path.join(dir, 'model-usage.jsonl');
+  const env = { CC_CLAUDE_EXE: 'echo', CC_MODEL_USAGE_FILE: usageFile, USERPROFILE: dir };
+
+  const routine = runPs1(scriptPath, '-Kind routine', env);
+  assert.equal(routine.exitCode, 0, `expected exit 0 got ${routine.exitCode}: ${routine.stdout}`);
+  const explicit = runPs1(scriptPath, '-Kind routine -Model opus', env);
+  assert.equal(explicit.exitCode, 0, `expected exit 0 got ${explicit.exitCode}: ${explicit.stdout}`);
+  const models = fs.readFileSync(usageFile, 'utf8').trim().split(/\r?\n/)
+    .map((l) => JSON.parse(l.replace(/^\uFEFF/, '')).model);
+  assert.deepEqual(models, ['haiku', 'opus']);
 });

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * cc-launcher-audit.mjs
- * --root 配下の run-cc*.ps1 を走査し、sonnet / haiku 固定 ('--model' の直後が sonnet / haiku) を検出。
- * 既定は opus（RULES-MASTER「Claude Codeのセッションはopusを基本にする」2026-12-10）。
+ * --root 配下の run-cc*.ps1 を走査し、sonnet 固定 ('--model' の直後が sonnet) を検出。
+ * 既定は opus、定型ジョブの haiku 固定は違反にしない（RULES-MASTER「Claude Codeのセッションはopusを基本にする」6、2026-12-10）。
  * 固定が残っていれば exit 1、JSON で件数・ファイル一覧を出力。
  */
 import fs from 'node:fs';
@@ -29,8 +29,8 @@ export function auditRunCcScripts(root) {
         result.total++;
         const filePath = path.join(dirPath, fileName);
         const content = fs.readFileSync(filePath, 'utf8');
-        // '--model','sonnet' / 'haiku'（'-*' 付きを含む）パターンを検出
-        const match = content.match(/'--model'\s*,\s*'((?:sonnet|haiku)(?:-\w+)?)'/i);
+        // '--model','sonnet'（'-*' 付きを含む）パターンを検出。haiku は定型ジョブで可
+        const match = content.match(/'--model'\s*,\s*'(sonnet(?:-\w+)?)'/i);
         if (match) {
           result.nonOpusHardcoded++;
           result.files.push({ file: filePath, model: match[1] });

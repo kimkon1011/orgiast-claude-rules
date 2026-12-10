@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-10 10:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-10 11:13 JST
 
-- claude auth: {"at":"2026-12-10T01:13:16.295Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 124
+- claude auth: {"at":"2026-12-10T02:13:14.514Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 125
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -82,6 +82,7 @@
 - 004・order-004-20261209-1330-004-session-start-rules・完了（(2) SessionStart フックは意図的に未実施）・(1) CLAUDE.md 設置と表示スクリプトまで完了。settings.json は setup --converge が配布・上書きする正本管理のため直接編集せず、既存の SessionStart（hook-dispatch）はそのまま。order は「フックが使えない環境では (1) のみでよい」。・期限なし・次:新しいセッション冒頭で CLAUDE.md の読み込みが走るかを次回起動時に確認する。フック化が必要なら setup --converge 側へ依頼。
 - 004・order-004-20261209-2100-004-order-status-fix・完了・4件の原因と次アクションを RESULT.md に記録、再試行ループ停止(skip登録)・期限2026-12-10 12:00・次:22時頃の order-status で表示が消えるか確認。recovery-backlog 再開要否は判断待ち
 - 004・order-004-20261209-rules-master-read-audit-004・完了（投稿は他セッションで実施済みのため重複投稿せず）・2026-12-09 の確認時点で FB 再開投稿・FB/IG 牡蠣ポスター・IG 再開カルーセル(18:31)は投稿済み。再実行は重複になる。・期限なし・次:IGワンドリンク案内が未投稿なら素材確認後に1本投稿。
+- 004・order-004-20261210-1100-004-minpaku-pl-improvement・停止・最終更新 12/10 11:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261210-rules-origin-migration-004・完了（記録は gb-reports\summary-004.md）・正本を GitHub raw URL から直接取得して読了（最新コミット 2562967d70c1・2026-12-09T23:03:41Z）。手元の写しの所在を summary-004.md に列挙（削除なし）。・期限2026-12-11 12:00 JST・次:ふわの確認後に写しの削除指示が出たら対応。全文読了は冒頭約80行まで（以降は未確認）。
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-posts-20261209・完了・最終更新 12/09 19:54、STATUS.mdなし、DONEあり・期限なし・次:なし

@@ -422,7 +422,6 @@ test('resolveKimApprovedRecipient はBeeperのLINE等・メールの社外宛を
   assert.equal(unknown.allowed,false);
   const mail=await resolveKimApprovedRecipient('gmail','someone@example.com',{ internalSenders: senders });
   assert.equal(mail.allowed,false);
->>>>>>> main
 });
 
 

@@ -724,7 +724,7 @@ export async function runSweep(decision, context) {
           try {
             prUrl = run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'url', '--jq', '.[0].url // empty'], tree);
           } catch (ghError) {
-            if (!/ENOENT/.test(ghError.message)) throw ghError;
+            if (!/ENOENT/.test(ghError.message) && !/\(exit 4[,\s)]/.test(ghError.message)) throw ghError;
           }
           if (!prUrl || isKimOperated(home)) prUrl = await createPullRequest({ run, tree, branch, log, spawnImpl, fetchImpl: context.fetchImpl, home });
         }

@@ -5,7 +5,7 @@
 // 使い方: node tools/order-append.mjs --file <order-PC.md> --body-file <新指示.md>
 //   新指示は「指示ID: <ID>」を含むこと。--- 区切りで末尾に足す。
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const ID_RE = /指示ID\s*[:：]\s*([A-Za-z0-9._-]+)/g;
 
@@ -38,7 +38,7 @@ export function appendOrder(file, block) {
   return { newId: ids[0], problems: verifyAppend(before, after, ids[0]) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   const args = process.argv.slice(2);
   const get = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
   const file = get('--file'); const bodyFile = get('--body-file');

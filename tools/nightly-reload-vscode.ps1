@@ -338,6 +338,7 @@ try {
         $activatedVersion = Get-ActivatedExtVersion $activatedMarker
         $updatePending = Test-ExtensionUpdatePending $diskVersion $activatedVersion
         
+        $since = if (Test-Path $marker) { (Get-Item $marker).LastWriteTime } else { (Get-Date).AddDays(-1) }
         $moved = 0
         $purgeLog = Join-Path $claude 'purge-hidden-sessions.log'
         if (Test-Path $purgeLog) {

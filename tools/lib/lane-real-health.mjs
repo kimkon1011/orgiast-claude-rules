@@ -123,6 +123,14 @@ export function realLaneStats(home, now = Date.now()) {
     s.events.push(event);
     if (status === 'ok') { s.lastOkAt = Math.max(s.lastOkAt, at); continue; }
     const detail = laneErrorText([row.status, row.httpStatus, row.http_status, row.reason, row.error, row.stderr, row.stderrTail, row.spawnError].filter(Boolean).join('\n'), row.provider);
+    // Codex は廃止済み（kim 2026-12-05）で codex-do が常に codex_disabled を返す。故障ではないので
+    // 呼び出し数・失敗数のどちらにも数えず、real_fail_rate にしない（lane-doctor の disabled 分類と揃える）。
+    if (row.provider === 'codex' && /codex_disabled/.test(detail)) {
+      s.calls--;
+      s.events.pop();
+      s.disabledCalls = (s.disabledCalls || 0) + 1;
+      continue;
+    }
     const authFailure = authFailurePattern.test(detail);
     // 認証切れを先に判定し、それ以外の cooldown は quota 扱い（実機: glm が 70 件の cooldown 行を持ち real_fail_rate と誤判定）。
     // 402 は RESOURCE_EXHAUSTED を伴うことがある。429 も同居する場合だけ quota を優先する。
@@ -157,7 +165,7 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     // A fresh probe of an auto-disabled lane supersedes the events that disabled it.
     if (classifiedAutoProbes?.has(lane)) continue;
     if (state.reason === 'model_retired') { state.alive = false; continue; }
-    if (state.error && probeViaChain(state.error, lane)) { state.viaChain = true; state.reason = 'probe_inconclusive'; }
+    if (lane !== 'codex' && state.error && probeViaChain(state.error, lane)) { state.viaChain = true; state.reason = 'probe_inconclusive'; }
     if (state.error !== undefined) state.error = laneErrorText(state.error, lane);
     if (state.reason === 'billing' && s?.billingCalls === 0 && s.lastOkAt >= now - 6 * 3600_000 && s.lastOkAt <= now && (state.billingProbeStreak || 0) < 2) state.reason = 'probe_inconclusive';
     if (state.viaChain || state.reason === 'probe_inconclusive') {

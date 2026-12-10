@@ -155,7 +155,7 @@ export function evidencedDue(quote, date, proposed) {
 export function candidateRow(item, document, now) {
   if (!document.text.includes(item.quote) || !item.quote.trim()) return { row: null, reason: 'quote-not-found' };
   const due = evidencedDue(item.quote, document.date, item.due);
-  const status = item.confidence >= 0.8 && due ? '未着手' : HIGH_RISK.has(item.kind) || item.confidence >= 0.5 ? '候補' : null;
+  const status = item.confidence >= 0.8 && due ? '未完了' : HIGH_RISK.has(item.kind) || item.confidence >= 0.5 ? '候補' : null;
   if (!status) return { row: null, reason: 'low-confidence-or-no-evidence' };
   const defaultAssignee = item.kind === '支払' ? '経理' : 'kim';
   const assignee = typeof item.assignee === 'string' && item.assignee.trim() && document.text.includes(item.assignee.trim()) ? item.assignee.trim().slice(0,80) : defaultAssignee;
@@ -165,7 +165,7 @@ export function candidateRow(item, document, now) {
 }
 export async function runDetect({ home, config, ledger, state, sources, now, dryRun, ask, notify = addItem, stage = () => {}, sleepImpl = sleep, nowMs = Date.now, deadlineMs = Infinity, processSignal, finishSignal }) {
   stage('source ledger read start');
-  const all = [...await withAbort(finishSignal, () => ledger.read()), ...await withAbort(finishSignal, () => ledger.read('候補'))];
+  const all = await withAbort(finishSignal, () => ledger.read());
   stage('source ledger read end');
   const result = { at: now.toISOString(), dryRun, added: 0, candidates: 0, items: [], errors: [], skipped: [], partial: [], completedSources: 0 };
   const persist = () => {
@@ -238,7 +238,8 @@ export async function runDetect({ home, config, ledger, state, sources, now, dry
           row.id = nextId(all);
           if (!dryRun) {
             stage(`write ${source.key} start`);
-            try { await withAbort(finishSignal, () => ledger.append([row], row.status === '候補' ? '候補' : '期限台帳')); }
+            try { await withAbort(finishSignal, () => ledger.append([{ ...row, status: '未完了', ...(row.status === '候補' ? { notes: `【候補・要確認】
+${row.notes || ''}`.trim() } : {}) }], '期限台帳')); }
             catch (error) { throw Object.assign(new Error(`台帳書込失敗: ${errorReason(error)}`, { cause: error }), { fatal: true }); }
             stage(`write ${source.key} end`);
           }

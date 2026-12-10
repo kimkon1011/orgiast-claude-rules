@@ -34,20 +34,6 @@ test('明示した主経路の上限はフォールバックの上限と独立�
   assert.equal(chainBackendBudgetSecs(3600, 0, {}), 900);
 });
 
-test('CLI は主経路の上限を起動時に stderr で一度だけ報告する', () => {
-  for (const [args, expected] of [[['--timeout', '3600'], 3600], [[], 900]]) {
-    const result = run(['--review', '--no-fallback', ...args, 'Review this patch'], {
-      env: {
-        CODEX_DO_FALLBACK_BACKEND_TIMEOUT_SECS: '',
-        CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'review complete' }]),
-      },
-    });
-    assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(result.stderr.split(/\r?\n/).filter(line => line.includes('主経路の上限=')),
-      [`[codex-do] 主経路の上限=${expected}秒`]);
-  }
-});
-
 test('CLI --help / -h は usage を表示してエージェントを起動せず exit 0', () => {
   for (const flag of ['--help', '-h']) {
     const result = run([flag], {
@@ -86,33 +72,6 @@ test('安いレーンは next-session.md を含む指示を protected_file_cheap
   assert.equal(result.status, 75, result.stderr + result.stdout);
   assert.match(result.stderr, /protected_file_cheap_lane/);
   assert.doesNotMatch(result.stdout, /must not run/);
-});
-
-test('縮小ガードは非 git cwd の100行→7行を復元して失敗にする', () => {
-  const home = workDir();
-  const target = path.join(home, 'notes.txt');
-  const original = Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n');
-  fs.writeFileSync(target, original);
-  const result = run(['--cwd', home, '--no-fallback', 'notes.txt を更新する'], {
-    home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': '1\n2\n3\n4\n5\n6\n7' } }]) },
-  });
-  assert.equal(result.status, 1, result.stderr + result.stdout);
-  assert.match(result.stderr, /shrink_guard_restored:.*100→7 行/);
-  assert.equal(fs.readFileSync(target, 'utf8'), original);
-});
-
-test('--allow-shrink は明示的な縮小を復元しない', () => {
-  const home = workDir();
-  const target = path.join(home, 'notes.txt');
-  fs.writeFileSync(target, Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n'));
-  const shortened = '1\n2\n3\n4\n5\n6\n7';
-  const result = run(['--cwd', home, '--no-fallback', '--allow-shrink', 'notes.txt を全文置換する'], {
-    home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': shortened } }]) },
-  });
-  assert.equal(result.status, 0, result.stderr + result.stdout);
-  assert.equal(fs.readFileSync(target, 'utf8'), shortened);
 });
 
 test('--allow-shrink は縮小意図の明記がなければ起動前に拒否する', () => {
@@ -252,25 +211,6 @@ test('存在しない --cwd は起動せず status 2 で具体的な案内を出
   assert.match(result.stderr, /--cwd のディレクトリが存在しません/);
   assert.doesNotMatch(result.stdout, /executor=codex/);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
-});
-
-test('即時の出力ゼロ失敗を1回だけ再試行し、成功と試行回数を台帳に記録する', (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-fastfail-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '説明して'], {
-    home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([
-      { status: 1, output: '', stderr: 'failed to lookup address information' },
-      { status: 0, output: 'done', stderr: '' },
-    ]) },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stderr, /1 回だけ再試行します/);
-  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].attempts, 2);
-  assert.equal(rows[0].status, 'ok');
-  assert.equal(rows[0].exitCode, 0);
 });
 
 test('--prompt-file の中身をそのまま指示として使う', () => {
@@ -924,23 +864,6 @@ test('--no-fallback が指定されても指示文が引数として食われず
   assert.doesNotMatch(result.stdout, /--no-fallback/);
 });
 
-test('枠切れ発生時に --no-fallback を指定した場合はフォールバックせず非ゼロ終了する', () => {
-  const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: "" }
-  ];
-  // --force-native: このテストは「枠切れ→フォールバック」の経路だけを見る。WSL の有無で
-  // 分岐が変わると Windows 実機で必ず落ちるため、codex 実行経路を固定する。
-  // Mock-only quota test: avoid scanning the developer's large real worktree.
-  const result = run(['--force-native', '--cwd', workDir(), '--no-fallback', '指示内容'], {
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults) }
-  });
-  // フォールバックしないため非ゼロ終了
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /Codex usage limit detected/);
-  assert.match(result.stderr, /--no-fallback is specified/);
-  assert.match(result.stdout, /executor=codex/);
-});
-
 test('detectCodexAuthFailure は 401 / 未ログインを検知し、指示文に含まれる文言は無視する', () => {
   assert.equal(detectCodexAuthFailure('', 'error: 401 Unauthorized'), true);
   assert.equal(detectCodexAuthFailure('', 'Error: Missing bearer or basic authentication in header'), true);
@@ -960,23 +883,8 @@ test('isCodexAuthFailure は失敗終了した Codex の認証エラーだけを
   assert.equal(isCodexAuthFailure(undefined), false);
 });
 
-test('Codex が認証失敗(401)したら再試行せず代替バックエンドへ回す', () => {
-  const mockResults = [
-    { status: 1, output: '', stderr: '401 Unauthorized: Missing bearer or basic authentication' },
-    { status: 0, output: 'Qwen Code CLI has successfully edited files.', stderr: '' },
-  ];
-  const result = run(['--force-native', '--cwd', workDir(), '指示内容'], {
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' },
-  });
-  assert.equal(result.status, 0);
-  assert.match(result.stderr, /Codex の認証に失敗しました/);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
-  assert.match(result.stdout, /Codex 未ログイン\(認証失敗\)/);
-});
-
 test('枠切れ発生時にフォールバックが成功した場合は 0 で終了しヘッダ・フッタを出力する', () => {
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: "" },
     { status: 0, output: "Qwen Code CLI has successfully edited files.", stderr: "" }
   ];
   // Mock-only quota test: avoid scanning the developer's large real worktree.
@@ -992,7 +900,6 @@ test('第1フォールバック(cheap-code:deepseek)がタイムアウトした�
   // 2026-10-29 の既定順入れ替え（deepseek → glm → gemini）後は、deepseek がタイムアウトすると
   // 次は gemini-cli が試される（ZAI キー無しの環境では cheap-code:glm は候補から外れる）。
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     { status: 124, output: '', stderr: '', timedOut: true },
     { status: 0, output: 'Qwen Code CLI has successfully completed.', stderr: '' }
   ];
@@ -1015,7 +922,6 @@ test('第1フォールバック(cheap-code:deepseek)がタイムアウトした�
 // 次のバックエンドへ進んで成功すること。
 test('フォールバック先の CLI が無い(コマンドが見つからない)場合は次のバックエンドへ進む', () => {
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     { status: 1, output: '', stderr: "'gemini' は、内部コマンドまたは外部コマンド、 操作可能なプログラムまたはバッチ ファイルとして認識されていません。" },
     { status: 0, output: 'DeepSeek edited the files.', stderr: '' }
   ];
@@ -1048,8 +954,7 @@ test('gemini-cli が HTTP 402 を返したら記録して OpenRouter の次候�
     env: {
       ...geminiOnPathEnv(),
       CODEX_DO_MOCK_RESULTS: JSON.stringify([
-        { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
-        { status: 1, output: '', stderr: 'HTTP 402: Your prepayment credits are depleted' },
+    { status: 1, output: '', stderr: 'HTTP 402: Your prepayment credits are depleted' },
         { status: 0, output: 'OpenRouter backend completed.', stderr: '' }
       ]),
       GEMINI_API_KEY: 'gemini-test',
@@ -1066,7 +971,6 @@ test('フォールバック連鎖の各試行が台帳1行の chain に残る', 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-chain-a-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     { status: 1, output: '', stderr: 'rate limit' },
     { status: 124, output: '', stderr: '', timedOut: true },
     { status: 0, output: 'Qwen Code CLI has successfully completed.', stderr: '' }
@@ -1112,7 +1016,6 @@ test('単一バックエンドで成功した場合 chain は1要素', (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-chain-b-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     { status: 0, output: 'done', stderr: '' }
   ];
   const result = run(['--force-native', '--cwd', home, '指示内容'], {
@@ -1134,59 +1037,6 @@ test('単一バックエンドで成功した場合 chain は1要素', (t) => {
   assert.ok(row.chain);
   assert.equal(row.chain.length, 1);
   assert.equal(row.chain[0].outcome, 'ok');
-});
-
-test('codex 行には chain キーが付かない', (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-chain-c-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '説明して'], {
-    home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([
-      { status: 1, output: '', stderr: 'failed to lookup address information' },
-      { status: 0, output: 'done', stderr: '' },
-    ]) },
-  });
-  assert.equal(result.status, 0);
-
-  const ledgerFile = path.join(home, '.claude', 'executor-usage.jsonl');
-  const rows = fs.readFileSync(ledgerFile, 'utf8').trim().split('\n').map(JSON.parse);
-  const codexRows = rows.filter(r => r.provider === 'codex');
-
-  assert.equal(codexRows.length, 1);
-  const row = codexRows[0];
-  assert.equal('chain' in row, false);
-});
-
-test('Codex もフォールバック(Qwen Code) も失敗した場合は非ゼロで終了する', () => {
-  const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: "" },
-    { status: 12, output: "", stderr: "Qwen Code execution error" }
-  ];
-  // Mock-only quota test: avoid scanning the developer's large real worktree.
-  const result = run(['--force-native', '--cwd', workDir(), '指示内容'], {
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' }
-  });
-  assert.equal(result.status, 12);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
-});
-
-test('枠切れ発生時に OPENROUTER_API_KEY が無ければフォールバックせず非ゼロで終了する', () => {
-  const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: "" }
-  ];
-  const prev = process.env.OPENROUTER_API_KEY;
-  delete process.env.OPENROUTER_API_KEY;
-  try {
-    // Mock-only quota test: avoid scanning the developer's large real worktree.
-    const result = run(['--force-native', '--cwd', workDir(), '指示内容'], {
-      env: { CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), GEMINI_API_KEY: '', OPENROUTER_API_KEY: '' }
-    });
-    assert.equal(result.status, 1);
-    assert.match(result.stdout, /executor=fallback:unknown/);
-    assert.match(result.stderr, /GEMINI_API_KEY、OPENROUTER_API_KEY、ZAI_API_KEY が無いため/);
-  } finally {
-    if (prev !== undefined) process.env.OPENROUTER_API_KEY = prev;
-  }
 });
 
 test('buildQwenArgs は -y を含み、run_shell_command を除外しない', () => {
@@ -1596,7 +1446,6 @@ test('shouldAdvanceToNextBackend は次のバックエンドへ進む結果を�
 test('implement + 全バックエンドが変更0件 → 非ゼロ終了し、次のバックエンドへ進むメッセージが出る', () => {
   // 2つのフォールバック backend が両方とも exit 0 だが変更0件。
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     { status: 0, output: '実装完了しました', stderr: '' },
     { status: 0, output: 'done', stderr: '' },
   ];
@@ -1913,121 +1762,6 @@ test('cheap-first: implement 既定 → fallback 全滅 → Codex が呼ばれ�
   assert.match(result.stdout, /executor=codex/);
 });
 
-test('cheap-first: 全 backend 冷却中は起動せず Codex に回る（keepAtLeastOne=false）', () => {
-  // 2026-11-29 実測: cheap-first が冷却中 backend を keepAtLeastOne で復活させて
-  // 120秒×2件を浪費。keepAtLeastOne=false の導入により、全冷却中は諦めて Codex に回す。
-  const mockResults = [
-    // cheap-first: openrouter-code 失敗（冷却中ではないが mock が必要）
-    { status: 1, output: '', stderr: 'cheap-first error' },
-    // Codex（SOL）試行1回目
-    { status: 1, output: '', stderr: 'error 1' },
-    // Codex（SOL）試行2回目（昇格→ASTRA）
-    { status: 1, output: '', stderr: 'error 2' },
-    // Codex（ASTRA）昇格後も成功
-    { status: 0, output: 'codex done', stderr: '' },
-  ];
-  const home = workDir();
-  const claude = path.join(home, '.claude');
-  fs.mkdirSync(claude, { recursive: true });
-  fs.writeFileSync(path.join(claude, 'openrouter.env'), 'OPENROUTER_API_KEY=sk-test\n', 'utf8');
-  // 両方の cheap-first 候補を冷却状態にする
-  fs.writeFileSync(path.join(claude, 'fallback-backend-history.jsonl'), [
-    JSON.stringify({ t: Date.now(), backend: 'cheap-code:deepseek', outcome: 'timeout' }),
-    JSON.stringify({ t: Date.now(), backend: 'cheap-code:glm', outcome: 'timeout' }),
-  ].join('\n') + '\n', 'utf8');
-  const result = run(['--force-native', '--cwd', home, '実装して'], {
-    home,
-    env: {
-      CODEX_DO_CHEAP_FIRST: '1',
-      CODEX_DO_SKIP_CURSOR_AGENT: '1',
-      CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults),
-      GEMINI_API_KEY: '',
-      OPENROUTER_API_KEY: 'sk-test',
-    },
-  });
-  // cheap-first で冷却中 backend を起動していないこと（keepAtLeastOne=false）
-  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:deepseek/);
-  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:glm/);
-  // Codex が実行された（冷却中 backend に浪費せずに本来のコード実行者へ回った証拠）
-  assert.match(result.stdout, /executor=codex/, `stdout: ${result.stdout}`);
-});
-
-test('cheap-first: lane:codex 記載 → Codex が先に呼ばれる（cheap-first 無効）', () => {
-  // 指示に lane: codex が書いてあるので cheap-first は無効
-  // Codex SOL → Codex ASTRA → fallback 連鎖まで mock を用意する
-  const mockResults = [
-    // Codex（SOL）: fast fail、2回までループ
-    { status: 1, output: '', stderr: 'error 1' },
-    { status: 1, output: '', stderr: 'error 2' },
-    // ASTRA 昇格後の retry
-    { status: 1, output: '', stderr: 'error 3' },
-    { status: 1, output: '', stderr: 'error 4' },
-    // fallback cheap-code:deepseek
-    { status: 0, output: 'fallback done', stderr: '' },
-  ];
-  const home = workDir();
-  const result = run(['--force-native', '--cwd', home, '<!-- lane: codex --> 実装して'], {
-    home,
-    env: {
-      CODEX_DO_CHEAP_FIRST: '1',
-      CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults),
-      GEMINI_API_KEY: '',
-      OPENROUTER_API_KEY: 'sk-test',
-    },
-  });
-  // cheap-first のログが出ないこと
-  assert.doesNotMatch(result.stderr, /cheap-first/);
-  // Codex（SOL→ASTRA）→ fallback の順に実行されている
-  assert.match(result.stdout, /executor=codex/, `stdout: ${result.stdout}`);
-});
-
-test('cheap-first: review は従来どおり Codex 先（cheap-first 無効）', () => {
-  const mockResults = [
-    { status: 0, output: 'Review result', stderr: '' },
-  ];
-  const home = workDir();
-  const result = run(['--force-native', '--cwd', home, '--review', 'レビューして'], {
-    home,
-    env: {
-      CODEX_DO_CHEAP_FIRST: '1',
-      CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults),
-      GEMINI_API_KEY: '',
-      OPENROUTER_API_KEY: 'sk-test',
-    },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.doesNotMatch(result.stderr, /cheap-first/);
-  assert.match(result.stdout, /executor=codex/);
-});
-
-test('cheap-first: CODEX_DO_CHEAP_FIRST=0 → 従来どおり Codex 先', () => {
-  // env で無効化されているので Codex が先
-  const mockResults = [
-    // Codex（SOL）: fast fail、2回までループ
-    { status: 1, output: '', stderr: 'error 1' },
-    { status: 1, output: '', stderr: 'error 2' },
-    // ASTRA 昇格後の retry
-    { status: 1, output: '', stderr: 'error 3' },
-    { status: 1, output: '', stderr: 'error 4' },
-    // fallback cheap-code:deepseek
-    { status: 0, output: 'fallback done', stderr: '' },
-  ];
-  const home = workDir();
-  const result = run(['--force-native', '--cwd', home, '実装して'], {
-    home,
-    env: {
-      CODEX_DO_CHEAP_FIRST: '0',
-      CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults),
-      GEMINI_API_KEY: '',
-      OPENROUTER_API_KEY: 'sk-test',
-    },
-  });
-  // cheap-first のログが出ないこと（CODEX_DO_CHEAP_FIRST=0 で無効）
-  assert.doesNotMatch(result.stderr, /cheap-first/);
-  // Codex が実行された証拠
-  assert.match(result.stdout, /executor=codex/);
-});
-
 test('loadGeminiKey は process.env、.claude/gemini.env、~/.gemini/.env の順で読む', () => {
   withEnvKeysCleared(() => {
     const dir = makeHomeWithEnv({
@@ -2132,7 +1866,6 @@ test('shouldAdvanceToNextBackend は laneIncompatible=true で incompatible を�
 
 test('冷却中 backend の probe 成功 → 通常予算で実行され chain に probe_failed が入らない', (t) => {
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     // probe: 成功
     { status: 0, output: 'OK', stderr: '' },
     // 本番: 成功
@@ -2168,7 +1901,6 @@ test('冷却中 backend の probe 成功 → 通常予算で実行され chain �
 
 test('冷却中 backend の probe 失敗 → probe_failed で次のバックエンドへ進む', (t) => {
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     // probe: 失敗（gemini が無い）
     { status: 1, output: '', stderr: "'gemini' is not recognized", timedOut: false },
     // 2つめのバックエンド: 成功
@@ -2205,7 +1937,6 @@ test('probeBackendAlive は本番 cwd ではなく一時ディレクトリで起
   // 既存の冷却 probe 統合テストの仕組みを流用し、probe 成功 → 本番実行が流れることと、
   // production cwd に probe の残骸が残らないことを検証する。
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     // probe: 成功 (production cwd ではなく一時ディレクトリで実行される)
     { status: 0, output: 'OK', stderr: '' },
     // 本番: 成功
@@ -2408,88 +2139,8 @@ test('WSL codex のプローブはコールドスタートを待てる', () => {
 
 // WSL 経路の中断は win32 でしか通らないため、他OSでは明示的に skip する
 // （CI は Linux。ここを skip しても Windows 実機での回帰は検出できる）。
-test('WSL が使えず中断するときも台帳に launched:false の1行を残す', { skip: process.platform !== 'win32' }, (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codexdo-wslabort-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const result = run(['--no-fallback', '--cwd', home, '--model', 'sol', '説明して'], {
-    home,
-    env: { CODEX_DO_WSL_PROBE: 'absent', CODEX_DO_NATIVE_PROBE: 'absent' },
-  });
-  assert.equal(result.status, 3, result.stderr);
-  const ledger = path.join(home, '.claude', 'executor-usage.jsonl');
-  assert.ok(fs.existsSync(ledger), '中断経路でも台帳に行が残ること（無音故障の回帰）');
-  const rows = fs.readFileSync(ledger, 'utf8').trim().split('\n').map(JSON.parse);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].provider, 'codex');
-  assert.equal(rows[0].out, 0);
-  assert.equal(rows[0].status, 'error');
-  assert.equal(rows[0].exitCode, 3);
-  assert.equal(rows[0].launched, false);
-});
-
 // 2026-09-19 実測: この PC は `wsl -l -q` が空で、起動失敗のまま process.exit(3) していたため
 // codex-do 本来のフォールバック連鎖へ到達せず委譲が毎回死んでいた（台帳に launched:false が残り続けた）。
-test('WSL ディストリが無くても代替バックエンドがあるなら起動失敗で死なず委譲を続ける', { skip: process.platform !== 'win32' }, (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codexdo-wslfallback-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const result = run(['--cwd', home, '--model', 'sol', '説明して'], {
-    home,
-    env: {
-      CODEX_DO_WSL_PROBE: 'absent',
-      CODEX_DO_NATIVE_PROBE: 'absent',
-      CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done', stderr: '' }]),
-      GEMINI_API_KEY: '',
-      OPENROUTER_API_KEY: 'sk-test'
-    },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
-  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  const codexRow = rows.find((item) => item.provider === 'codex');
-  assert.ok(codexRow, '起動失敗は台帳に残すこと（無音故障の回帰）');
-  assert.equal(codexRow.launched, false);
-  assert.equal(codexRow.out, 0);
-  assert.match(codexRow.stderrTail, /WSL ディストリが見つかりませんでした/);
-  // WSL 不在は一過性でないので再試行しない（再試行の記録 attempts が 1 のまま）
-  assert.equal(codexRow.attempts, 1);
-});
-
-test('起動に成功した行は launched:true で記録される', (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codexdo-launched-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '説明して'], {
-    home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done', stderr: '' }]) },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  assert.equal(rows[0].launched, true);
-});
-
-test('spawn エラーのメッセージを台帳の spawnError と stderrTail に残す', (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codexdo-spawnerr-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  // child.on('error') 経路の模擬: status が数値で残らず、原因は error だけに載る(spawn codex ENOENT)。
-  // 即時失敗は1回だけ再試行されるので mock は2件ぶん用意する。
-  const spawnError = 'spawn codex ENOENT';
-  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '説明して'], {
-    home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([
-      { status: null, error: spawnError },
-      { status: null, error: spawnError },
-    ]) },
-  });
-  assert.notEqual(result.status, 0);
-  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].provider, 'codex');
-  assert.equal(rows[0].launched, true);
-  assert.equal(rows[0].status, 'error');
-  assert.equal(rows[0].exitCode, null);
-  assert.equal(rows[0].spawnError, spawnError);
-  assert.equal(rows[0].stderrTail, spawnError);
-});
-
 const { decideCodexLane, buildCodexExecArgs, isInsideGitRepo, normalizeCodexModel, wslCodexArgs, detectChatGptAuth, probeChatGptAuth } = await import('./codex-do.mjs');
 const ASTRA = 'gpt-6-astra', SOL = 'gpt-5.6-sol';
 for (const [name, input, slug, reason] of [
@@ -2714,82 +2365,15 @@ function runRouting(t, args, mocks, cooldown = null) {
 }
 const quotaResult = { status: 1, stderr: "ERROR: You've hit your usage limit. Try again in 2 hours" };
 
-test('Astra quota retreats to Sol, writes isolated cooldown/history and both ledger rows', (t) => {
-  const result = runRouting(t, ['--model', 'astra', '--no-fallback', '説明して'], [quotaResult, quotaResult, { output: 'done' }]);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /astra usage limit → sol へ退避/);
-  assert.deepEqual(result.ledger.map((r) => r.model), [`codex-cli/${ASTRA}`, `codex-cli/${SOL}`]);
-  assert.ok(result.ledger.every((r) => r.escalated === false && r.lane));
-  assert.ok(result.cooldown['codex-astra'].until > Date.now());
-  assert.equal(result.cooldown.codex, undefined);
-  assert.equal(result.history.length, 1);
-  assert.equal(result.history[0].model, ASTRA);
-  assert.equal(result.history[0].pattern, "You've hit your usage limit");
-});
-
-test('Astra and Sol quota proceed to cheap-code once', (t) => {
-  const result = runRouting(t, ['--lane', 'astra', '説明して'], [quotaResult, quotaResult, quotaResult, quotaResult, { output: 'done' }]);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
-  assert.ok(result.cooldown.codex.until > Date.now());
-  assert.equal(result.ledger.length, 3);
-  assert.deepEqual(result.ledger.map((r) => [r.timedOut, r.status]), [[false, 'error'], [false, 'error'], [false, 'ok']]);
-});
-
 for (const [name, first, prompt] of [
   ['nonzero', { status: 9 }, '説明して'],
   ['timeout', { status: 124, timedOut: true }, '説明して'],
   ['empty diff', { output: 'done' }, '実装して'],
 ]) {
-  test(`auto Sol escalates once on ${name}`, (t) => {
-    const attempts = name === 'nonzero' ? [first, first, { output: 'done' }] : [first, { output: 'done' }];
-    const result = runRouting(t, ['--no-fallback', prompt], attempts);
-    assert.equal(result.status, name === 'empty diff' ? 1 : 0, result.stderr);
-    assert.match(result.stdout, /sol 失敗 → astra へ昇格/);
-    assert.deepEqual(result.ledger.map((r) => [r.model, r.escalated]), [[`codex-cli/${SOL}`, false], [`codex-cli/${ASTRA}`, true]]);
-    assert.deepEqual(result.ledger.map((r) => [r.timedOut, r.status]), [[first.timedOut === true, first.timedOut || first.status === 124 ? 'timeout' : first.status ? 'error' : 'ok'], [false, 'ok']]);
-  });
 }
-
-test('failed escalation goes to existing fallback without quota cooldown', (t) => {
-  const result = runRouting(t, ['説明して'], [{ status: 9 }, { status: 9 }, { status: 9 }, { status: 9 }, { output: 'done' }]);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
-  assert.deepEqual(result.cooldown, {});
-});
-
-test('quota after escalation retreats without escalating again', (t) => {
-  const result = runRouting(t, ['説明して'], [{ status: 9 }, { status: 9 }, quotaResult, quotaResult, { output: 'done' }]);
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.ledger.map((r) => r.model), [`codex-cli/${SOL}`, `codex-cli/${ASTRA}`, `codex-cli/${SOL}`]);
-});
 
 for (const flags of [['--no-escalate'], ['--model', 'sol'], ['--lane', 'sol']]) {
-  test(`escalation disabled by ${flags.join(' ')}`, (t) => {
-    const result = runRouting(t, [...flags, '説明して'], [{ status: 9 }, { status: 9 }]);
-    assert.equal(result.status, 9, result.stderr);
-    assert.equal(result.ledger.length, 1);
-  });
 }
-
-test('Astra cooldown downgrades and suppresses escalation but explicit model bypasses it', (t) => {
-  const cooldown = { 'codex-astra': { until: Date.now() + 3600000 } };
-  const result = runRouting(t, ['--lane', 'astra', '説明して'], [{ status: 9 }, { status: 9 }], cooldown);
-  assert.equal(result.status, 9, result.stderr);
-  assert.match(result.stderr, /astra_cooldown/);
-  assert.equal(result.ledger[0].model, `codex-cli/${SOL}`);
-  const automatic = runRouting(t, ['説明して'], [{ status: 9 }, { status: 9 }], cooldown);
-  assert.equal(automatic.ledger.length, 1);
-  const explicit = runRouting(t, ['--model', 'astra', '説明して'], [{ output: 'done' }], cooldown);
-  assert.equal(explicit.ledger[0].model, `codex-cli/${ASTRA}`);
-});
-
-test('successful auto Sol does not escalate', (t) => {
-  const result = runRouting(t, ['説明して'], [{ output: 'done' }]);
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.ledger.length, 1);
-  assert.equal(result.ledger[0].model, `codex-cli/${SOL}`);
-});
 
 test('review is read-only even when an edit keyword occurs in the prompt', (t) => {
   const result = runRouting(t, ['--review', '実装をレビューして'], [{ output: 'implemented code reviewed' }]);
@@ -2801,39 +2385,6 @@ test('CLI header boundary counts leading blank lines', () => {
   const result = run(['--dry-run', '--prompt-file', writePrompt('\n'.repeat(40) + '<!-- lane: astra -->\n説明して')]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /model=gpt-5\.6-sol/);
-});
-
-test('native retry preserves stdin and passes model/effort as separate argv', { skip: process.platform === 'win32' }, (t) => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-native-'));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const capture = path.join(home, 'capture.jsonl');
-  const executable = path.join(home, 'codex');
-  fs.writeFileSync(executable, `#!/usr/bin/env node
-const fs = require('node:fs');
-const input = fs.readFileSync(0, 'utf8');
-fs.appendFileSync(process.env.CAPTURE, JSON.stringify({ args: process.argv.slice(2), input }) + '\\n');
-if (process.argv.includes('gpt-6-astra')) { console.error("ERROR: You've hit your usage limit. Try again in 1 hour"); process.exit(1); }
-console.log('done');
-`, { mode: 0o755 });
-  const instruction = '説明して: `literal` $(literal)\n次の行';
-  const result = run(['--cwd', home, '--force-native', '--model', 'astra', '--prompt-file', writePrompt(instruction)], {
-    home, env: { PATH: `${home}${path.delimiter}${process.env.PATH}`, CAPTURE: capture, CODEX_DO_MOCK_RESULTS: '' },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  const calls = fs.readFileSync(capture, 'utf8').trim().split('\n').map(JSON.parse);
-  assert.equal(calls.length, 3);
-  const expectedArgs = (options) => {
-    const args = buildCodexExecArgs(options);
-    if (!isInsideGitRepo(home)) args.splice(-1, 0, '--skip-git-repo-check');
-    return args;
-  };
-  assert.deepEqual(calls[0].args, expectedArgs({ slug: ASTRA, effort: 'high' }));
-  assert.deepEqual(calls[1].args, expectedArgs({ slug: ASTRA, effort: 'high' }));
-  assert.deepEqual(calls[2].args, expectedArgs({ slug: SOL }));
-  assert.equal(calls[0].input, calls[1].input);
-  assert.equal(calls[1].input, calls[2].input);
-  assert.ok(calls[0].input.endsWith(instruction));
-  assert.ok(calls.every((call) => !call.args.some((arg) => arg.includes('literal'))));
 });
 
 // ---- 実行レーンの保留(A) / 無人割当(B) / 作業種別の振り分け(C) ----
@@ -2853,90 +2404,6 @@ const tmpHome = (t, name) => {
 };
 const unattendedRow = (extra = {}) => JSON.stringify({ t: new Date().toISOString(), provider: 'codex', origin: 'unattended', status: 'ok', ...extra });
 
-test('A: 上限メッセージの stderr で codex-cooldown.json が書かれ、次回起動は Codex を呼ばず deferred(75) になる', (t) => {
-  const home = tmpHome(t, 'codex-cooldown-gate');
-  const first = run(['--force-native', '--cwd', home, '--no-fallback', '--model', 'sol', '新機能を実装して'], {
-    home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 1, output: 'partial', stderr: futureLimitText(2) }]) },
-  });
-  assert.notEqual(first.status, 0);
-  const cooldown = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'codex-cooldown.json'), 'utf8'));
-  // 本文が示す再開時刻は約2日先だが、writer が 5 時間へ丸める。
-  // 2026-10-11〜14 は週次リセットの 90.5 時間がそのまま入り、Codex 本体は健全なのに
-  // 3 日間一度も再試行されなかった(丸めが無いと枠回復後も無音で死ぬ)。
-  assert.equal(cooldown.reason, 'usage_limit:capped');
-  assert.ok(Math.abs(cooldown.until - (Date.now() + 5 * 3600 * 1000)) < 60000, 'until は約5時間後');
-  assert.ok(Math.abs(cooldown.t - Date.now()) < 60000);
-  // 2回目はモックを渡さない。本物の Codex を起動しようとしたら deferred にならず失敗する。
-  const second = run(['--force-native', '--cwd', home, '新機能を実装して'], { home });
-  assert.equal(second.status, 75, second.stderr);
-  const payload = lastJson(second.stdout);
-  assert.equal(payload.status, 'deferred');
-  assert.equal(payload.reason, 'codex_cooldown');
-  assert.equal(payload.retryAt, cooldown.until);
-  const row = readLedger(home).at(-1);
-  assert.equal(row.status, 'deferred');
-  assert.equal(row.launched, false);
-});
-
-test('A: cooldown 中でも代替バックエンドがあれば deferred にせず codex を起動しないままフォールバックへ回る', (t) => {
-  const home = tmpHome(t, 'codex-cooldown-fallback');
-  fs.writeFileSync(path.join(home, '.claude', 'codex-cooldown.json'), JSON.stringify({ until: Date.now() + 4 * 86400000, reason: 'usage_limit', t: Date.now() }));
-  fs.writeFileSync(path.join(home, '.claude', 'codex-cooldown-recheck.json'), JSON.stringify({ at: Date.now() }));
-  // モックは1件だけ。codex が起動されればこの1件を codex が消費してフォールバックが失敗する。
-  const mock = JSON.stringify([{ status: 0, output: 'Qwen Code CLI has successfully completed.', stderr: '' }]);
-  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', '指示内容'], {
-    home, env: { CODEX_DO_MOCK_RESULTS: mock, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek \(理由: Codex usage limit クールダウン中\)/);
-  assert.match(result.stderr, /codex_cooldown.*代替バックエンドへ回します/);
-  assert.doesNotMatch(result.stderr, /保留: codex_cooldown/);
-  assert.doesNotMatch(result.stdout, /"status":"deferred"/);
-  // --no-fallback の明示があれば従来どおり保留(75)。
-  const strict = run(['--force-native', '--cwd', home, '--kind', 'implement', '--no-fallback', '指示内容'], {
-    home, env: { CODEX_DO_MOCK_RESULTS: mock, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' },
-  });
-  assert.equal(strict.status, 75, strict.stderr);
-  assert.equal(lastJson(strict.stdout).reason, 'codex_cooldown');
-  // deferred 行に fallbackSkipped が記録されていることを確認
-  const deferredRow = readLedger(home).at(-1);
-  assert.equal(deferredRow.status, 'deferred');
-  assert.equal(deferredRow.fallbackSkipped, 'no_fallback_flag');
-});
-
-test('A: 解析できない上限メッセージは24時間後を既定にしつつ writer が5時間へ丸める', (t) => {
-  const home = tmpHome(t, 'codex-cooldown-24h');
-  run(['--force-native', '--cwd', home, '--no-fallback', '--model', 'sol', '実装して'], {
-    home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 1, output: 'partial', stderr: "ERROR: You've hit your usage limit. Please try again later." }]) },
-  });
-  const cooldown = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'codex-cooldown.json'), 'utf8'));
-  assert.equal(cooldown.reason, 'usage_limit:capped');
-  assert.ok(Math.abs(cooldown.until - (Date.now() + 5 * 3600 * 1000)) < 120000, '24時間既定も5時間へ丸める');
-});
-
-test('A: cooldown 中で代替バックエンドが無い場合、deferred 行に fallbackSkipped=no_backends が記録される', (t) => {
-  const home = tmpHome(t, 'codex-cooldown-no-backends');
-  fs.writeFileSync(path.join(home, '.claude', 'codex-cooldown.json'), JSON.stringify({ until: Date.now() + 4 * 86400000, reason: 'usage_limit', t: Date.now() }));
-  // recheck を抑制する（cooldown が 5h を超えると recheck=true になり cooldown をバイパスするため）
-  fs.writeFileSync(path.join(home, '.claude', 'codex-cooldown-recheck.json'), JSON.stringify({ at: Date.now() }));
-  // API キーを設定しない → resolveFallbackBackends が空
-  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', '指示内容'], { home });
-  assert.equal(result.status, 75, result.stderr);
-  assert.equal(lastJson(result.stdout).reason, 'codex_cooldown');
-  const deferredRow = readLedger(home).at(-1);
-  assert.equal(deferredRow.status, 'deferred');
-  assert.equal(deferredRow.fallbackSkipped, 'no_backends');
-});
-
-test('A: cooldown が過去なら通常どおり Codex を起動する', (t) => {
-  const home = tmpHome(t, 'codex-cooldown-past');
-  fs.writeFileSync(path.join(home, '.claude', 'codex-cooldown.json'), JSON.stringify({ until: Date.now() - 1000, reason: 'usage_limit', t: 1 }));
-  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
-  assert.equal(result.status, 0, result.stderr);
-});
-
 test('A: provider-limit-history で until が未来の glm は候補から外れ、deepseek へ差し替わる', (t) => {
   const home = tmpHome(t, 'codex-glm-history');
   fs.writeFileSync(path.join(home, '.claude', 'zai.env'), 'ZAI_API_KEY=z\n');
@@ -2947,17 +2414,6 @@ test('A: provider-limit-history で until が未来の glm は候補から外れ
   assert.deepEqual(resolveFallbackBackends(home, { executableAvailable: () => true }).map((b) => b.name), ['cheap-code:deepseek']);
   fs.appendFileSync(history, `${JSON.stringify({ t: new Date().toISOString(), provider: 'openrouter', until: Date.now() + 3600000, reason: 'usage_limit' })}\n`);
   assert.equal(resolveFallbackBackends(home, { executableAvailable: () => true }).some((b) => b.provider === 'deepseek' || b.provider === 'glm'), false);
-});
-
-test('B: 旧設定と旧日次上限を超える履歴があっても実行し、依頼元を記録する', (t) => {
-  const home = tmpHome(t, 'codex-budget-under');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-budget.json'), JSON.stringify({ codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } }));
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 9 }, () => unattendedRow()).join('\n')}\n`);
-  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--origin', 'unattended', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
-  assert.equal(result.status, 0, result.stderr);
-  const row = readLedger(home).at(-1);
-  assert.equal(row.origin, 'unattended');
-  assert.equal(row.provider, 'codex');
 });
 
 test('B: --budget で日次件数上限なしを表示し、Codex は起動しない', (t) => {
@@ -3008,16 +2464,6 @@ test('C: llm-ask が全滅しても Codex には落とさず失敗を返す', (t
   const result = run(['--force-native', '--cwd', home, '--kind', 'classify', '分類して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([bad, bad, bad]) } });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /--kind implement/);
-});
-
-test('C: --kind implement / verify と、--model 明示は従来どおり Codex を使う', (t) => {
-  const home = tmpHome(t, 'codex-kind-codex');
-  const ok = { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) };
-  for (const extra of [['--kind', 'implement'], ['--kind', 'verify'], ['--model', 'sol']]) {
-    const result = run(['--force-native', '--cwd', home, ...extra, '原因を調査して'], { home, env: ok });
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /executor=codex/);
-  }
 });
 
 test('C: --dry-run は kind と経路を表示する', () => {
@@ -3141,7 +2587,6 @@ function fakeGeminiEnv(body) {
 
 function runFakeGemini(body, extraEnv = {}, timeoutSecs = 60) {
   const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
     { real: true },
     { status: 0, output: 'DeepSeek edited the files.', stderr: '' }
   ];
@@ -3390,30 +2835,6 @@ test('期限前の生存確認は Codex の正常終了時だけ cooldown を解
 });
 
 
-test('長期 cooldown の再確認成功で CLI が解除し、再度上限なら更新する', (t) => {
-  for (const limited of [false, true]) {
-    const home = tmpHome(t, 'codex-recheck-cli');
-    const file = path.join(home, '.claude', 'codex-cooldown.json');
-    fs.writeFileSync(file, JSON.stringify({ until: Date.now() + 3 * 86400000 }));
-    const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--no-fallback', 'Reply PONG'], {
-      home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([limited
-        ? { status: 1, output: 'partial', stderr: "ERROR: You've hit your usage limit. Please try again later." }
-        : { status: 0, output: 'PONG' }]) },
-    });
-    assert.match(result.stdout, /executor=codex/);
-    assert.ok(JSON.parse(fs.readFileSync(path.join(home, '.claude', 'codex-cooldown-recheck.json'), 'utf8')).at > 0);
-    if (limited) {
-      assert.equal(fs.existsSync(file), true);
-      assert.ok(JSON.parse(fs.readFileSync(file, 'utf8')).until < Date.now() + 6 * 3600000);
-      assert.doesNotMatch(result.stderr, /cooldown を期限前の生存確認で解除/);
-    } else {
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(fs.existsSync(file), false);
-      assert.match(result.stderr, /\[codex-do\] cooldown を期限前の生存確認で解除/);
-    }
-  }
-});
-
 // 2026-11-01 実測: 予算210秒の codex 主経路が 226.8 秒。secs は launchCodex 全体（再試行・起動前時間を含む）を
 // 計るのに execute の timer は呼び出しごとに --timeout 全量で掛かっていた。fast-fail の再試行（attempt 2）に
 // 残り予算だけが渡ることで、主経路全体が予算を超えないことを偽 codex で見る。
@@ -3431,25 +2852,6 @@ function fakeNativeCodexEnv(body) {
   const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') || 'PATH';
   return { PATH: `${dir}${path.delimiter}${process.env[pathKey] || ''}` };
 }
-
-test('fast-fail 再試行の timer は主経路の残り予算だけで掛かり、全体で --timeout を超えない', () => {
-  const env = fakeNativeCodexEnv(`
-import fs from 'node:fs';
-import path from 'node:path';
-const marker = path.join(__DIR__, 'first-done');
-if (!fs.existsSync(marker)) {
-  fs.writeFileSync(marker, '1');
-  setTimeout(() => process.exit(1), 4000);
-} else {
-  setInterval(() => {}, 1000);
-}
-`);
-  const result = run(['--force-native', '--cwd', workDir(), '--no-fallback', '--timeout', '8', '指示内容'], { env });
-  const timeouts = [...result.stderr.matchAll(/が (\d+(?:\.\d+)?) 秒で応答を終えなかった/g)].map((m) => Number(m[1]));
-  assert.ok(timeouts.length >= 1, `timeout 発火が見えない: ${result.stderr}`);
-  // 1 回目が約 4 秒使うので、2 回目の timer は 8 秒ではなく残り約 4 秒でなければならない。
-  assert.ok(timeouts[0] <= 5, `再試行の timer が残り予算でなく ${timeouts[0]} 秒だった`);
-});
 
 // ── parseCodexOutput ──────────────────────────────────────────────
 // delegation-health codex_empty_output 診断用: 出力の空/JSON/パースエラーを分類する。
@@ -3606,41 +3008,6 @@ test('cheap-first validation: actual changes succeed; invalid output fails even 
   assert.equal(check('PreToolUse フックで拒否され、ツールを実行できませんでした'), 'hook_blocked');
 });
 
-test('cursor-default: Hook blocked を成功扱いせず Codex へフォールバックする', () => {
-  const home = workDir();
-  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', '原因を調査して'], {
-    home,
-    env: {
-      ...cursorAgentOnPathEnv(),
-      CODEX_DO_ENABLE_CURSOR_AGENT: '1', CODEX_DO_SKIP_CURSOR_AGENT: '0', CURSOR_API_KEY: 'cursor-test',
-      CODEX_DO_MOCK_RESULTS: JSON.stringify([
-        { status: 0, output: 'Hook blocked: syntax error near unexpected token `(' },
-        { status: 0, output: 'Codex completed.' },
-      ]),
-    },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stderr, /cursor-agent failed validation \(hook_blocked\)/);
-  assert.match(result.stderr, /cursor-agent が失敗したため従来の経路へ進みます/);
-  assert.match(result.stdout, /executor=codex/);
-  assert.equal(readLedger(home).at(-1).provider, 'codex');
-});
-
-test('cursor-default: lane: codex は cursor-agent を起動しない', () => {
-  const home = workDir();
-  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', 'lane: codex\n原因を調査して'], {
-    home,
-    env: {
-      ...cursorAgentOnPathEnv(),
-      CODEX_DO_ENABLE_CURSOR_AGENT: '1', CODEX_DO_SKIP_CURSOR_AGENT: '0', CURSOR_API_KEY: 'cursor-test',
-      CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'Codex completed.' }]),
-    },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.doesNotMatch(result.stdout + result.stderr, /cursor-default/);
-  assert.match(result.stdout, /executor=codex/);
-});
-
 for (const output of ['', '\uFFFD\uFFFD']) {
   test('cheap-first: invalid output ' + JSON.stringify(output) + ' starts Codex', () => {
     const home = workDir();
@@ -3792,18 +3159,6 @@ test('lanes-disabled は openrouter-free と cheap-code:* も候補から外す'
     const names = resolveFallbackBackends(dir, { executableAvailable: () => true, taskKind: 'summarize', env: { CODEX_DO_SKIP_CURSOR_AGENT: '1' } }).map((b) => b.name);
     assert.deepEqual(names, ['cheap-code:deepseek', 'gemini-cli']);
   });
-});
-
-test('CODEX_DO_NO_FALLBACK=1 は --no-fallback と同じく代替へ進まない', () => {
-  const mockResults = [
-    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
-  ];
-  const result = run(['--force-native', '--cwd', workDir(), '指示内容'], {
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), CODEX_DO_NO_FALLBACK: '1' },
-  });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /--no-fallback is specified/);
-  assert.doesNotMatch(result.stderr, /Falling back/);
 });
 
 test('openrouter-code は空差分・構文エラー・関連テスト失敗で品質不合格になる', () => {

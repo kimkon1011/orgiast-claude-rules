@@ -79,6 +79,18 @@
       "reason": "全PCで依頼追跡台帳 followup-ledger の check を15分ごとに登録する（担当PCの行だけ送受信、担当外は見張り）"
     },
     {
+      "path": "tools/register-customer-reply-watch-task.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認: 顧客返信の見張りの定時タスク登録。setup converge に未組込のため手動登録のみ（2026-12-04 main CI 未登録の修正）"
+    },
+    {
+      "path": "tools/relogin-claude.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認: ログイン切れの自動復旧スクリプト（bf1211f4）。setup converge に未組込のため配布対象に入れていない（2026-12-04 main CI 未登録の修正）"
+    },
+    {
       "path": "tools/fleet-scope.json",
       "scope": "fleet",
       "step": "settings:setup-converge",
@@ -106,6 +118,11 @@
       "path": "tools/register-beeper-gateway.ps1",
       "scope": "kim-only",
       "reason": "Beeper 本体がある 000（kim-PC）だけで中継の常駐タスクを登録する。他PCは beeper-gateway-client.ps1 を使う"
+    },
+    {
+      "path": "tools/register-beeper-attachment-archive.ps1",
+      "scope": "kim-only",
+      "reason": "Beeperに届いた添付をDriveへ保存する15分おきのタスク。Beeperがある操作席（いまは008）だけで登録する。全PCへの配布はしない（重複スキャンと、Beeperが無いPCでの失敗を避ける）"
     },
     {
       "path": "tools/register-inquiry-discord-watch.ps1",
@@ -1038,6 +1055,18 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/cheap-ai-rollout-README.md",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "ドキュメントで実行体なし（~/.claude/settings.json の記載による誤検出を許容。2026-12-09 #3671 の追加分）"
+    },
+    {
+      "path": "tools/cheap-ai-settings-snippet.json",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認"
+    },
+    {
       "path": "tools/claude-cost-reporter.mjs",
       "scope": "fleet",
       "step": "settings:cost-reporter",
@@ -1216,6 +1245,11 @@
       "scope": "kim-only",
       "step": null,
       "reason": "要確認"
+    },
+    {
+      "path": "tools/event-claude-md-review.mjs",
+      "scope": "kim-only",
+      "reason": "SessionStop Hook — セッション終了時にCLAUDE.md更新案を提案。ローカル開発補助。fleet配布対象外（各PCの.claude/settings.jsonに手動追加が必要）"
     },
     {
       "path": "tools/gate-remedies.md",
@@ -1754,6 +1788,12 @@
       "scope": "fleet",
       "step": "task:fleet-mail",
       "reason": "fleet-mail v2 の提示・通知・初回移行を全PCへ配布"
+    },
+    {
+      "path": "tools/lib/wsl-list.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "wsl -l -q のレジストリ読み取り置換（fleet-task-runner ほか実行時 import 依存）を全PCへ配布"
     },
     {
       "path": "tools/lib/unattended-session.mjs",
@@ -2483,6 +2523,11 @@
       "scope": "fleet",
       "step": "task:usage-reset-resume",
       "reason": "2026-12-03承認の正本統合・実行前拒否・上限再開"
+    },
+    {
+      "path": "tools/diagnose-handoff-ledger.mjs",
+      "scope": "kim-only",
+      "reason": "PR調査用の一時診断ツール。現在のPCのledgerとsettingsを読むだけで全PCへのconvergeは不要"
     },
     {
       "path": "tools/rules-write-gate.mjs",

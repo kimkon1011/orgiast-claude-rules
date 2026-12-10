@@ -5,6 +5,7 @@ import { readEnvValue } from './env-kv.mjs';
 import { allowedForCategory, callWithFallback, FALLBACK_CHAIN, preferredForCategory } from './llm-fallback.mjs';
 import { geminiUsage, recordGeminiUsage } from './gemini-usage-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
+import { RATE_CAP_EXIT, takeSlot } from './lib/llm-rate-cap.mjs';
 
 const PROVIDERS = {
   // 実測で精度が高く、llama-3.3-70b より安価な共通既定モデル。
@@ -112,6 +113,11 @@ const effectiveStart = routeMissingGemini(start);
 const effectiveChain = FALLBACK_CHAIN.map(routeMissingGemini);
 if (routedGeminiStart) console.error(`[routing] gemini 鍵なし → openrouter/${OPENROUTER_GEMINI_MODEL}`);
 
+if (!args.includes('--no-persist') && !args.includes('--usage-file')) {
+  const slot = takeSlot({ category, file: path.join(home, '.claude', 'llm-rate-cap.json') });
+  if (!slot.ok) { console.error(`[rate-cap] category=${category} は 1 時間あたり上限 ${slot.cap} 回(${slot.used}回使用済み)に達したため実行しません。ORGIAST_LLM_CAP_${category.toUpperCase()}_PER_HOUR で変更可`); process.exit(RATE_CAP_EXIT); }
+}
+
 const messages = [];
 if (system) messages.push({ role: 'system', content: system });
 messages.push({ role: 'user', content: prompt });
@@ -194,6 +200,10 @@ try {
   if (usage.cachedContentTokenCount != null) cacheStats.push(`cachedContent=${usage.cachedContentTokenCount}`);
   if (usage.prompt_tokens_details?.cached_tokens != null) cacheStats.push(`cachedContent=${usage.prompt_tokens_details.cached_tokens}`);
   const cacheSuffix = cacheStats.length ? ` ${cacheStats.join(' ')}` : '';
+  const finishReason = json.choices?.[0]?.finish_reason;
+  if (finishReason && finishReason !== 'stop') {
+    console.error(`[truncated] ${result.candidate.provider}:${result.candidate.model} finish_reason=${finishReason} out=${usage.completion_tokens || 0}tok — 本文が途中で切れている可能性`);
+  }
   console.error(`[${result.candidate.provider}:${result.candidate.model}] in=${usage.prompt_tokens || 0} out=${usage.completion_tokens || 0}tok${cacheSuffix}`);
 } catch (error) {
   console.error(error.message);

@@ -983,6 +983,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
       }
     } catch (e) {
       if (e.code === 'ENOENT') { result.rcAvailable = false; return result; }
+      result.apiError = e.message;
       throw e;
     }
     try {

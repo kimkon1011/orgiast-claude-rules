@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkSendConsistency, formatConsistencyFindings, topicAnchors, sameTopic } from './lib/send-consistency.mjs';
-import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput } from './send-consistency-check.mjs';
+import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput, parseTaskCsv } from './send-consistency-check.mjs';
 
 const base={channel:'gmail',to:'customer@example.com',subject:'お見積り',text:'ご案内します。',draftId:'d1',now:'2026-11-27T12:00:00+09:00',draftReadAt:'2026-11-27T10:00:00+09:00'};
 const directive={id:'no-ai-note',since:'2026-11-27',pattern:'(AI|Claude|自動作成|自動生成|生成AI)(が|で|により|による)?(作成|下書き|生成)|※.*AI',message:'金さんの指示でAI注記を外す'};
@@ -83,6 +83,9 @@ test('氏名の省略は姓の境界だけ許し任意の前方一致は許さ�
   ['石川 一希','石川',true],['石川　一希','石川',true],['林 一郎','林',true],
   ['石川 一希','石',false],['石川 一希','石川一',false],['石川 一希','石川二希',false],
   ['ISHIKAWA (FDL)','I',false],['石川一希','石川一希',true],
+  ['株式会社イベント21グエン カン リン','グエン カン リン',true],['株式会社イベント21グエン カン リン','リン',false],
+  ['株式会社イベント21グエン カン リン','カン リン',true],['イベント21グエン カン リン','グエン カン リン',false],
+  ['株式会社イベント21グエン カン リン','山田 太郎',false],
  ]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
 });
 test('本文中の敬称は宛名扱いせず、本物の宛名違いだけ停止する',()=>{
@@ -162,6 +165,23 @@ test('タスクの多段プロンプトと引用パス、読めない参照を�
  assert.equal(result.rows[0].draftId,'d1');assert.equal(result.failures.length,0);
  assert.ok(scanScheduled(base,{home:os.tmpdir(),taskCsv:'"task","claude -p missing.md"',readFile:()=>{throw Error('欠落');}}).failures.includes('scheduledSends'));
 });
+test('schtasks /v の閉じていない引用符（約260字で切れたタスク）が後続の全行をのみ込まない',()=>{
+ const row=(name,cmd,desc)=>['"008"','"'+name+'"','"x"','"y"','"z"','"w"','"0"','"N/A"','"'+cmd+'"','"C:\\"','"N/A"','"'+desc+'"'].join(',');
+ const csv=[
+  '"HostName","TaskName","a","b","c","d","e","f","Task To Run","Start In","Comment","Desc"',
+  row('\\Cut','wscript.exe //nologo "C:\\x\\run.vbs" "powershell.exe" "-File" "C:\\Users\\u\\.','d1'),
+  row('\\Next','node C:\\x\\poll.mjs','Drive gb-reports order-008.md every 15 minutes'),
+  row('\\Third','node C:\\x\\other.mjs','third'),
+ ].join('\r\n')+'\r\n';
+ const rows=parseTaskCsv(csv);
+ assert.equal(rows.length,4);assert.ok(rows.every(r=>r.length===12));
+ assert.equal(rows[2][1],'\\Next');assert.equal(rows[2][11],'Drive gb-reports order-008.md every 15 minutes');
+ assert.equal(rows[1][8].startsWith('wscript.exe //nologo "C:'),true);
+ assert.equal(parseTaskCsv('"a","b""c","d"\n')[0][1],'b"c');
+ assert.equal(parseTaskCsv('"","x"\n')[0][0],'');
+ const r=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:csv,readFile:f=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}});
+ assert.equal(r.failures.length,0);
+});
 test('読めたタスクスクリプト内の古い資料名は全体を取得不能にしない',()=>{
  const script=path.resolve('task.ps1');
  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","powershell.exe -File task.ps1"\n',readFile:file=>{
@@ -176,6 +196,31 @@ test('収集は全APIを注入し、他PC欠落・取得失敗を閉じる',asyn
  let data=await collectSendConsistency(base,deps);assert.deepEqual(data.unverified,[]);
  data=await collectSendConsistency(base,{...deps,fleetSnapshot:{...deps.fleetSnapshot,labels:[]},gmailData:async()=>{throw Error('403');}});
  assert.ok(data.unverified.includes('otherPcState'));assert.ok(data.unverified.includes('sentHistory'));
+});
+test('Discord用fetchImplをSheets・Calendarへ渡さず各クライアントの既定fetchを保つ',async t=>{
+ const home=temp(t);let sheetsOptions,calendarOptions;
+ const data=await collectSendConsistency({...base,channel:'discord'}, {
+  home,taskCsv:'',fetchImpl:async()=>{throw Error('Discord REST fetch must not reach GWS clients');},
+  fetchHistory:async()=>({target:'dm',messages:[]}),
+  createSheetsClient:options=>{sheetsOptions=options;return {get:async()=>[]};},
+  listCalendarEvents:async options=>{calendarOptions=options;return [];},
+  directives:[],pcMap:{},
+ });
+ assert.equal(sheetsOptions.fetchImpl,undefined);
+ assert.equal(calendarOptions.fetchImpl,undefined);
+ assert.ok(!data.unverified.includes('followupLedger'));
+ assert.ok(!data.unverified.includes('calendarEvents'));
+});
+test('Sheets専用fetchImplだけをSheetsクライアントへ渡す',async t=>{
+ const home=temp(t),sheetsFetchImpl=async()=>new Response('{}',{status:200});let sheetsOptions;
+ const data=await collectSendConsistency({...base,channel:'discord'}, {
+  home,taskCsv:'',fetchImpl:async()=>{throw Error('Discord REST fetch must not reach GWS clients');},sheetsFetchImpl,
+  fetchHistory:async()=>({target:'dm',messages:[]}),
+  createSheetsClient:options=>{sheetsOptions=options;return {get:async()=>[]};},
+  listCalendarEvents:async()=>[],directives:[],pcMap:{},
+ });
+ assert.equal(sheetsOptions.fetchImpl,sheetsFetchImpl);
+ assert.ok(!data.unverified.includes('followupLedger'));
 });
 test('reply-queueの自分自身（row.id === input.draftId）はscheduledSendsに入れない', async t => {
   const home = temp(t);

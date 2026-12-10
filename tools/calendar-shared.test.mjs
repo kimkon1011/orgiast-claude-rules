@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AI_CALENDAR, isAcademicGroup, isInternalEmail, isKimMeeting, loadStaffAddresses, routeCalendar, sanitizeAttendees, withCaseLabel } from './lib/calendar-shared.mjs';
+import { AI_CALENDAR, calendarWriteGuard, filterStaleMaterialLinks, isAcademicGroup, isGenericMeetingTitle, isInternalEmail, isKimMeeting, isLogisticsPickupText, loadStaffAddresses, logCalendarGuardSkip, resolveCalendarTarget, routeCalendar, sanitizeAttendees, titleTimeMatchesEvent, withCaseLabel } from './lib/calendar-shared.mjs';
 
 test('isInternalEmail: staffAddresses も社内扱い', () => {
   const staff = ['personal@gmail.com'];
@@ -96,4 +96,60 @@ test('案件名不明は推測せず未特定と登録元を入れる', () => {
   const labeled = withCaseLabel({ summary: '作業', description: '' }, '', 'deadline-watch');
   assert.equal(labeled.summary, '【案件未特定】作業');
   assert.equal(labeled.description, '案件: 未特定（登録元: deadline-watch）');
+});
+
+test('isLogisticsPickupText は集荷を含むテキストだけを判定する', () => {
+  assert.equal(isLogisticsPickupText('集荷日時: 2026-12-05(土) 14:30'), true);
+  assert.equal(isLogisticsPickupText('集荷 (東京ビッグサイト)'), true);
+  assert.equal(isLogisticsPickupText('定例会議'), false);
+  assert.equal(isLogisticsPickupText(null), false);
+});
+
+test('isGenericMeetingTitle: 日時だけの打ち合わせは汎用、案件名付きは固有', () => {
+  assert.equal(isGenericMeetingTitle('打ち合わせ（12月7日 16:00〜17:00）'), true);
+  assert.equal(isGenericMeetingTitle('打ち合わせ（いなばペットフード株式会社様）16:00〜17:00'), false);
+  assert.equal(isGenericMeetingTitle('ご訪問のお打ち合わせ'), true);
+  assert.equal(isGenericMeetingTitle('株式会社ベストワン（影山様・新横浜）ご訪問'), false);
+});
+
+test('routeCalendar: 相手が特定できない打合せはタスクカレンダーへ', () => {
+  assert.equal(routeCalendar({ summary: '打ち合わせ（12月7日 16:00〜17:00）' }), AI_CALENDAR);
+  assert.equal(routeCalendar({ summary: 'ご訪問のお打ち合わせ' }), AI_CALENDAR);
+  assert.equal(routeCalendar({ summary: 'いなばペットフード株式会社様 打ち合わせ（Reブース・大阪支店 杉山和様）' }), 'primary');
+});
+
+test('titleTimeMatchesEvent: JSTの件名時刻と予定時刻を照合する', () => {
+  const end = { dateTime: '2026-12-07T17:00:00+09:00' };
+  assert.equal(titleTimeMatchesEvent('打ち合わせ（12月7日 16:00〜17:00）', { dateTime: '2026-12-07T16:00:00+09:00' }, end), true);
+  assert.equal(titleTimeMatchesEvent('打ち合わせ（12月7日 16:00〜17:00）', { dateTime: '2026-12-07T17:00:00+09:00' }, end), false);
+});
+
+test('filterStaleMaterialLinks: 旧版候補を除外し、有効候補を保持する', () => {
+  const active = { label: 'A', url: 'https://example.test/active' };
+  assert.deepEqual(filterStaleMaterialLinks([active, { label: '【旧・使わない】B' }]), [active]);
+  assert.deepEqual(filterStaleMaterialLinks(null), []);
+});
+
+test('resolveCalendarTarget: 汎用件名と時刻食い違いはタスクへ送り、正常予定は通す', () => {
+  const logs = [];
+  const log = (reason, source) => logs.push({ reason, source });
+  const generic = resolveCalendarTarget({
+    summary: '打ち合わせ（12月7日 16:00〜17:00）',
+    start: { dateTime: '2026-12-07T16:00:00+09:00' },
+    end: { dateTime: '2026-12-07T17:00:00+09:00' },
+  }, 'primary', { log, source: 'test' });
+  assert.equal(generic.calendarId, AI_CALENDAR);
+  assert.equal(generic.reason, 'generic-meeting-title');
+  const mismatch = resolveCalendarTarget({
+    summary: 'いなばペットフード株式会社様 打ち合わせ 16:00〜17:00',
+    start: { dateTime: '2026-12-07T12:30:00+09:00' },
+    end: { dateTime: '2026-12-07T13:30:00+09:00' },
+  }, 'primary', { log, source: 'test' });
+  assert.equal(mismatch.calendarId, AI_CALENDAR);
+  assert.equal(mismatch.reason, 'title-time-mismatch');
+  assert.equal(resolveCalendarTarget({
+    summary: 'いなばペットフード株式会社様 打ち合わせ 16:00〜17:00',
+    start: { dateTime: '2026-12-07T16:00:00+09:00' },
+    end: { dateTime: '2026-12-07T17:00:00+09:00' },
+  }, 'primary', { log: () => assert.fail('正常予定をログしない') }).calendarId, 'primary');
 });

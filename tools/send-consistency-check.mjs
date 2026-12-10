@@ -109,7 +109,18 @@ export function parseTaskCsv(csv) {
   const rows = []; let row = [], cell = '', quoted = false;
   for (let i=0;i<csv.length;i++) {
     const c=csv[i];
-    if (c === '"') { if (quoted && csv[i+1] === '"') {cell+='"';i++;} else quoted=!quoted; }
+    if (c === '"') {
+      // schtasks /v は「実行するタスク」を約260字で切り、引用符を閉じずに出すことがある（RFC 4180 違反）。
+      // 引用中の " は、直後が「,"」「,」+行末・行末・終端のときだけセルの終わりとして扱い、それ以外は本文の引用符にする。
+      // これを守らないと、1行の切れた引用符が後続の全行をのみ込み、別タスクの説明文のパスを誤って読んで「取得不能」になる（2026-12-06 008）。
+      if (quoted) {
+        const n1 = csv[i+1], n2 = csv[i+2];
+        if (n1 === '"' && !(n2 === ',' || n2 === '\r' || n2 === '\n' || n2 === undefined)) { cell+='"'; i++; }
+        else if (n1 === undefined || n1 === '\r' || n1 === '\n' || (n1 === ',' && (n2 === '"' || n2 === '\r' || n2 === '\n' || n2 === undefined))) quoted=false;
+        else if (n1 === '"') { cell+='"'; i++; }
+        else cell+='"';
+      } else quoted=true;
+    }
     else if (!quoted && (c === ',' || c === '\n')) {row.push(cell.replace(/\r$/, ''));cell='';if(c==='\n'){rows.push(row);row=[];}}
     else cell+=c;
   }
@@ -124,29 +135,31 @@ export function decodeTaskOutput(value) {
 }
 export function scanScheduled(input, { home, taskCsv, readFile = file => fs.readFileSync(file,'utf8'), cwd = root } = {}) {
   const found = [], seen = new Set(), failures = [];
-  function scan(text, where, base, depth=0) {
-    if(depth > 12) {failures.push('scheduledSends');return;}
+  function scan(text, where, base, depth=0, failSink=failures) {
+    if(seen.size > 20000) {failSink.push('scheduledSends');return;}
     if ((input.draftId && text.includes(input.draftId)) || addresses(input.to).some(to => text.toLowerCase().includes(to))) found.push({ to:input.to, subject:input.subject, draftId:input.draftId && text.includes(input.draftId) ? input.draftId : undefined, where, status:'pending' });
-    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)))/gi)].map(m=>m[1]||m[2]||m[3]);
+    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)(?![\p{L}\p{N}_])))/giu)].map(m=>m[1]||m[2]||m[3]);
     for(let file of paths) {
       file=file.replace(/^~(?=[\\/])/,home).replace(/%USERPROFILE%/gi,home);
       file=path.resolve(base,file);
       if(seen.has(file))continue;seen.add(file);
-      try{scan(readFile(file),file,path.dirname(file),depth+1);}catch{
+      try{scan(readFile(file),file,path.dirname(file),depth+1,failSink);}catch{
         // The scheduler command itself is authoritative.  A missing file named by that
         // command makes its payload unreadable; a missing file merely mentioned inside
         // an already-read script cannot produce a send and is commonly stale prose.
-        if(depth === 0)failures.push('scheduledSends');
+        if(depth === 0)failSink.push('scheduledSends');
       }
     }
   }
   const rows=parseTaskCsv(taskCsv || '');
   const actionColumn=(rows[0] || []).findIndex(cell=>/^(Task To Run|実行するタスク)$/i.test(cell.trim()));
+  const stateColumns=(rows[0] || []).map((cell,i)=>/^(Status|Scheduled Task State|ステータス|スケジュールされたタスクの状態)$/i.test(cell.trim())?i:-1).filter(i=>i>=0);
+  const isDisabled=row=>stateColumns.some(i=>/^(無効|disabled)$/i.test(String(row[i]||'').trim()));
   const executable=/(?:^|[\\/"'\s])(?:claude|node)(?:\.exe)?(?:["'\s]|$)/i;
   const wrapper=/(?:powershell|pwsh)(?:\.exe)?(?:["'\s]|$)/i;
   for(const row of rows.slice(actionColumn>=0?1:0)) {
     const command = actionColumn>=0 ? row[actionColumn] : row.find(cell => executable.test(cell) || (wrapper.test(cell) && /\.ps1(?:["'\s]|$)/i.test(cell)));
-    if(command && (executable.test(command) || (wrapper.test(command) && /\.ps1(?:["'\s]|$)/i.test(command)))) scan(command,row.join(' | '),cwd);
+    if(command && (executable.test(command) || (wrapper.test(command) && /\.ps1(?:["'\s]|$)/i.test(command)))) scan(command,row.join(' | '),cwd,0,isDisabled(row)?[]:failures);
   }
   return { rows:found, failures };
 }
@@ -197,10 +210,11 @@ export async function collectSendConsistency(input, deps = {}) {
     try {
       if(deps.followupRows) remoteRows=await deps.followupRows();
       else {
-        const {createSheetsClient}=await import('./lib/sheets-dwd.mjs');
+        const {createSheetsClient}=deps.createSheetsClient?{createSheetsClient:deps.createSheetsClient}:await import('./lib/sheets-dwd.mjs');
         const {valuesToRow}=await import('./lib/followup-schema.mjs');
         const cfg=jsonFile(path.join(root,'config','followup-ledger.json'));
-        const sheets=createSheetsClient({fetchImpl:deps.fetchImpl === globalThis.fetch ? undefined : deps.fetchImpl,getToken:deps.sheetsToken,maxRetries:0,max429Retries:0});
+        // Discord REST 用 fetch を Google Workspace クライアントへ混入させない。
+        const sheets=createSheetsClient({fetchImpl:deps.sheetsFetchImpl,getToken:deps.sheetsToken,maxRetries:0,max429Retries:0});
         remoteRows=(await sheets.get(cfg.spreadsheetId,"'ledger'!A2:AE")).map(valuesToRow);
       }
     }catch{missing('followupLedger');}
@@ -244,8 +258,8 @@ export async function collectSendConsistency(input, deps = {}) {
   await acquire('directives',async()=>deps.directives ?? jsonFile(path.join(root,'config','send-directives.json')));
   await acquire('calendarEvents',async()=> {
     if (deps.calendarEvents) return deps.calendarEvents(input);
-    const { listCalendarEvents }=await import('./calendar-events-list.mjs');
-    const result=await listCalendarEvents({from:new Date(new Date(now).getTime()-86400000).toISOString().slice(0,10),to:new Date(new Date(now).getTime()+366*86400000).toISOString().slice(0,10),fetchImpl:deps.fetchImpl === globalThis.fetch ? undefined : deps.fetchImpl,getToken:deps.calendarToken});
+    const {listCalendarEvents}=deps.listCalendarEvents?{listCalendarEvents:deps.listCalendarEvents}:await import('./calendar-events-list.mjs');
+    const result=await listCalendarEvents({from:new Date(new Date(now).getTime()-86400000).toISOString().slice(0,10),to:new Date(new Date(now).getTime()+366*86400000).toISOString().slice(0,10),fetchImpl:deps.calendarFetchImpl,getToken:deps.calendarToken});
     return result.map(e=>({...e,subject:e.summary}));
   });
   // カレンダー・台帳の取得待ち中に届いた新着も、返す直前に再取得する。

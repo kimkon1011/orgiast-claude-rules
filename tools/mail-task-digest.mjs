@@ -8,6 +8,7 @@ import { getDriveToken } from './lib/drive-auth.mjs';
 import { mergeTasks, pickTop, taskToRow, sortTasks } from './discord-task-digest.mjs';
 import { isEntry } from './is-entry.mjs';
 import { classifyEstimate, withEstimateSites } from './lib/estimate-sites.mjs';
+import { isCompletedPastEvidence, TASK_EXTRACTION_RULES } from './lib/task-evidence.mjs';
 
 const DEFAULT_USER = 'seisaku-team@orgiast.jp';
 const DEFAULT_SHEET_ID = '1WtsSiDlId8EgyzA15pJbeCGfvMHUgBqrUMmucax4A24';
@@ -89,13 +90,14 @@ export function validateExtractedItem(item, batch, user) {
   if (!Number.isInteger(index) || !message || !TYPES.has(item?.type)) return null;
   const title = String(item.title || '').trim().slice(0, 40);
   const action = String(item.action || '').trim();
-  if (!title || !action || COMPLETION_END.test(String(message.body || '').trim())) return null;
+  const evidence = String(item.evidence || '').trim().slice(0, 120);
+  if (!title || !action || COMPLETION_END.test(String(message.body || '').trim()) || isCompletedPastEvidence(evidence)) return null;
   return {
     type: item.type, title, action, owner: String(item.owner || '').trim(),
     deadline: validatedDeadline(item.deadline, message),
     urgency: Math.max(0, Math.min(3, Number(item.urgency) || 0)),
     impact: Math.max(0, Math.min(3, Number(item.impact) || 0)),
-    evidence: String(item.evidence || '').trim().slice(0, 120),
+    evidence,
     channelId: String(message.threadId), channelName: `✉ ${displayName(message.from)}`,
     messageId: String(message.id || ''), link: gmailThreadLink(user, message.threadId),
   };
@@ -120,7 +122,7 @@ export async function extractMailTasks(messages, { user, provider, llm }) {
     const prompt = batch.map((message, i) => JSON.stringify({ i, receivedAt: message.date, from: message.from, subject: message.subject, body: message.body })).join('\n');
     let parsed = null;
     for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
-      const response = await llm({ provider, messages: [{ role: 'system', content: attempt ? `${SYSTEM_PROMPT} 前回はJSONとして解釈できなかった。` : SYSTEM_PROMPT }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      const response = await llm({ provider, messages: [{ role: 'system', content: `${SYSTEM_PROMPT} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       parsed = parseItems(response.text);
     }
     if (parsed === null) { held += batch.length; continue; }

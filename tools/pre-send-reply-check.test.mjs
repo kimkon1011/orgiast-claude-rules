@@ -191,3 +191,76 @@ test('同じAIチャットの別件にある一般語だけでは新規の定期
   ].join('\n');
   assert.deepEqual(check(draft, messages), { ok: true, findings: [] });
 });
+
+// 2026-12-04 GB-422: 照合は同じ宛先・同じ案件に絞る。別案件の発言と人名・一般語だけで一致しても止めない。
+const other = (text, extra = {}) => msg(text, { chatID: 'other', chatTitle: '佐藤優奈 & 澤山', senderName: '佐藤優奈　確認DMへ', ...extra });
+const scoped = (draft, messages) => checkPreSendReply({ draft, messages, now, targetChatID: 'target' });
+test('GB-422 a: 別チャット別案件の日時は人名だけの一致では照合しない', () => {
+  const r = scoped('澤山さんが12/10 11:30に出られないときは、12/11 12:00〜17:00を代わりに出してください', [other('<a href="https://matrix.to/#/@x:beeper.local">澤山　貴俊</a><br>\n12/7の澤山さんMTG、別日にずらして良いですか？<br>\n12/8の12:00あたりいかがでしょう？')]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});
+test('GB-422 b: 別チャットでも同じ案件の日時食い違いは止める', () => {
+  const r = scoped('New Innovations 遠藤様の打合せは12/10 11:30でお願いします', [other('New Innovations 遠藤様の打合せは12/11 13:00に変えてください')]);
+  blocked(r, 'DATETIME_CONFLICT');
+});
+test('GB-422 c: 別チャット別案件の「実施済み」は人名・助動詞の語だけでは再指示扱いにしない', () => {
+  const r = scoped('本文のURL欄には、佐藤さんが澤山さんへ転送したMeetのURLを入れてください', [other('<a href="https://matrix.to/#/@y:beeper.local">佐藤優奈　確認DMへ</a><br>\nTAO様木製ハイカウンター集荷完了いたしました。<br>\nすみません、伝票ぼやけたものになってしまいました。', { chatID: 'warehouse', chatTitle: '倉庫リーダー×倉庫社員', senderName: '河原木智恵' })]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});
+test('GB-422 d: 別チャットでも同じ案件の実施済みを再指示したら止める', () => {
+  blocked(scoped('登記簿を法務局に持って行ってください', [other('東邦ハイツの登記簿は昨日法務局に提出済みです')]), 'DONE_REINSTRUCTED');
+  blocked(scoped('東邦ハイツの登記簿を法務局に持って行ってください', [other('東邦ハイツの登記簿は昨日法務局に提出済みです')]), 'DONE_REINSTRUCTED');
+});
+test('GB-422 e: 本文の差し込み欄（〜を入れる）は完了報告の再指示にしない', () => {
+  const draft = '宛名\n（一字一句このまま。URL欄と署名だけ佐藤さんが入れる）\n（佐藤さんが転送したURLを入れる）\n宜しくお願いします';
+  assert.equal(check(draft, [msg('URLは入れました')]).ok, true);
+  assert.equal(scoped(draft, [msg('URLは入れました')]).ok, true);
+});
+test('GB-422 f: 差し込み欄以外の同じ宛先・同じ件の実施済み再指示は今も止める', () => {
+  blocked(check('URLを入れてください', [msg('URLは入れました')]), 'DONE_REINSTRUCTED');
+  blocked(scoped('URLを入れてください', [msg('URLは入れました')]), 'DONE_REINSTRUCTED');
+});
+test('GB-422 g: 別チャットでも同じ日付・同じ人の予定の食い違いは止める', () => {
+  blocked(scoped('12/7の澤山さんMTGは12/9 10:00でお願いします', [other('12/7の澤山さんMTG、別日にずらして良いですか？12/8の12:00あたりいかがでしょう？')]), 'DATETIME_CONFLICT');
+});
+// 2026-12-06 t1896u: 一般語・分かち書きの断片だけの一致で止めない／--intended-change を規則段にも効かせる
+test('「ID」や「ション」の断片だけが共通する別件の完了報告では止めない', () => {
+  const seg = new Intl.Segmenter('ja', { granularity: 'word' });
+  const now = Date.parse('2026-12-06T09:00:00Z');
+  const messages = [
+    { id: 'a', chatID: 'fuwa', at: '2026-12-06T08:00:00Z', senderName: 'ふわ', text: '承認IDは台帳に書きました。シミュレーションの返事も送りました。' },
+  ];
+  const draft = 'メッセージIDと時刻を書いてください。プレゼンテーションの件も送ってください。';
+  const r = checkPreSendReply({ draft, messages, now, targetChatID: 'fuwa' });
+  assert.equal(r.ok, true, JSON.stringify(r.findings));
+  void seg;
+});
+test('案件語が本当に共通する完了報告は従来どおり止める', () => {
+  const now = Date.parse('2026-12-06T09:00:00Z');
+  const messages = [{ id: 'b', chatID: 'c1', at: '2026-12-06T08:00:00Z', senderName: '佐藤', text: '請求書は郵便局で投函しました。' }];
+  const r = checkPreSendReply({ draft: '請求書を投函してください。', messages, now, targetChatID: 'c1' });
+  assert.equal(r.ok, false);
+  assert.equal(r.findings[0].code, 'DONE_REINSTRUCTED');
+});
+test('--intended-change で明示した文は規則段で止めず waived に回す', () => {
+  const now = Date.parse('2026-12-06T09:00:00Z');
+  const messages = [{ id: 'b', chatID: 'c1', at: '2026-12-06T08:00:00Z', senderName: '佐藤', text: '請求書は郵便局で投函しました。' }];
+  const r = checkPreSendReply({ draft: '請求書を投函してください。', messages, now, targetChatID: 'c1', intendedChanges: ['請求書は再発行分の新規依頼'] });
+  assert.equal(r.ok, true);
+  assert.equal(r.waived.length, 1);
+  const r2 = checkPreSendReply({ draft: '請求書を投函してください。', messages, now, targetChatID: 'c1', intendedChanges: ['日程の変更'] });
+  assert.equal(r2.ok, false, '無関係な変更メモでは止める');
+});
+
+// 2026-12-09 指示ID 20261209-2205-000-beeper-gate-fix: 決定・記録の日時と、無関係な別件の時刻を食い違いにしない
+test('GB-fix a: 同じ予定で時刻が違う → 今も止める', () => {
+  blocked(check('打合せは15時にしてください', [msg('打合せは16時にしてください')]), 'DATETIME_CONFLICT');
+  blocked(check('では今日14時でお願いします', [msg('明日15時に変えてください')]), 'DATETIME_CONFLICT');
+  blocked(scoped('12/7の澤山さんMTGは12/9 10:00でお願いします', [other('12/7の澤山さんMTG、別日にずらして良いですか？12/8の12:00あたりいかがでしょう？')]), 'DATETIME_CONFLICT');
+});
+test('GB-fix b: 決定・記録の日時（括弧内）と、無関係な別件の時刻 → 通す', () => {
+  const draft = '急ぎなど金さんから特に指示がある場合だけ、グロボが見に行ってよい（2026-12-09 21:00 金さん、使用量削減のため）';
+  const fuwa = '実物で確認しました。グロボの言っている「21:31にふわから3億円プランの連絡が来た」は、裏が取れません。グロボ自身の21:56の続報では…AIの効率のために、ユーザーや人の手間を犠牲にしていないか？';
+  const r = check(draft, [msg(fuwa)]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});

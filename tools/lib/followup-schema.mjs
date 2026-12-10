@@ -30,10 +30,32 @@ export function normalizeOwnerAi(s) {
   if (['dots', 'dotto', 'どっと'].includes(key)) return 'どっと';
   return value;
 }
+// Google Sheets/Excel のシリアル日付（1899-12-30 起点）を ISO+09:00 に変換する。
+// 日付セルがプレーン数値として読めてしまう（書式崩れ・手入力）と、返答期限の見回りが
+// Date.parse(NaN) で静かに素通りする事故があったため、normalizeDate 側で検出・復元する。
+function serialDateToIso(num) {
+  const epochMs = Date.UTC(1899, 11, 30);
+  const d = new Date(epochMs + num * 86400000);
+  const y = d.getUTCFullYear();
+  const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const da = String(d.getUTCDate()).padStart(2, '0');
+  const h = String(d.getUTCHours()).padStart(2, '0');
+  const mi = String(d.getUTCMinutes()).padStart(2, '0');
+  const se = String(d.getUTCSeconds()).padStart(2, '0');
+  return `${y}-${mo}-${da}T${h}:${mi}:${se}+09:00`;
+}
+
 export function normalizeDate(s) {
   const value = String(s ?? '').trim();
   const match = value.match(/^(\d{4})[-/](\d{2})[-/](\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
-  return match ? `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6] || '00'}+09:00` : value;
+  if (match) return `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6] || '00'}+09:00`;
+  // 4〜6桁(+小数)の素の数値は、1954〜2119年に収まるシリアル日付とみなして復元する。
+  // 単なる西暦4桁（"2026" 等）は 20000 未満なので対象外。
+  if (/^\d{4,6}(?:\.\d+)?$/.test(value)) {
+    const num = Number(value);
+    if (Number.isFinite(num) && num >= 20000 && num < 80000) return serialDateToIso(num);
+  }
+  return value;
 }
 export function normalizeRow(row = {}, { validateRequired = true } = {}) {
   const out = {};
@@ -58,9 +80,8 @@ export function normalizeRow(row = {}, { validateRequired = true } = {}) {
   if (validateRequired) {
     const missing = REQUIRED_FIELDS.filter((f) => !String(row[f] ?? '').trim());
     if (missing.length) {
-      out.status = '止まった';
-      const originalReason = out.statusReason && !out.statusReason.startsWith('必須列不足:') ? `／従来理由: ${out.statusReason}` : '';
-      out.statusReason = `必須列不足: ${missing.map((f) => HEADERS[FIELDS.indexOf(f)]).join('・')}${originalReason}`;
+      out.missingRequired = missing;
+      out.missingRequiredLabel = `必須列不足: ${missing.map((f) => HEADERS[FIELDS.indexOf(f)]).join('・')}`;
     }
   }
   if (row._pendingSheet) out._pendingSheet = true;

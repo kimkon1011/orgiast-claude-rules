@@ -1,12 +1,53 @@
 {
   "schemaVersion": 1,
-  "date": "2026-12-04",
-  "generatedAtJst": "2026-12-04T07:30:01.887+09:00",
-  "generatedAtIso": "2026-12-03T22:30:01.887Z",
+  "date": "2026-12-10",
+  "generatedAtJst": "2026-12-10T07:30:06.009+09:00",
+  "generatedAtIso": "2026-12-09T22:30:06.009Z",
   "generatedByHost": "011NEXT",
   "targetLandingPct": 90,
   "dailyTargetPct": 12.9,
   "accounts": [
+    {
+      "account": "cr@orgiast.jp",
+      "pcs": [
+        "011",
+        "018",
+        "011NEXT"
+      ],
+      "fiveHour": {
+        "usedPercent": 13,
+        "resetsAtJst": "2026-12-10T03:59:59.682+09:00",
+        "resetsAtIso": "2026-12-09T18:59:59.682Z"
+      },
+      "sevenDay": {
+        "usedPercent": 60,
+        "resetsAtJst": "2026-12-11T09:59:59.682+09:00",
+        "resetsAtIso": "2026-12-11T00:59:59.682Z"
+      },
+      "elapsedRatio": 0.817762457010582,
+      "previousDayConsumedPt": null,
+      "dailyTargetDeltaPt": null,
+      "targetLinePct": 73.59862113095238,
+      "deltaPt": -13.598621130952381,
+      "effectiveTolerancePt": 10,
+      "status": "behind",
+      "statusJa": "遅れ",
+      "projectedLandingPct": 73.37093979507986,
+      "unusedForecastPt": 26.629060204920137,
+      "todayTargetPct": 12.9,
+      "hold": false,
+      "actionsTaken": [],
+      "codex": [
+        {
+          "window": "primary",
+          "usedPercent": 18
+        },
+        {
+          "window": "secondary",
+          "usedPercent": 39
+        }
+      ]
+    },
     {
       "account": "kim@orgiast.jp",
       "pcs": [
@@ -14,76 +55,31 @@
         "000KimPC"
       ],
       "fiveHour": {
-        "usedPercent": 13,
-        "resetsAtJst": "2026-12-04T11:09:59.949+09:00",
-        "resetsAtIso": "2026-12-04T02:09:59.949Z"
+        "usedPercent": 18,
+        "resetsAtJst": "2026-12-10T10:19:59.653+09:00",
+        "resetsAtIso": "2026-12-10T01:19:59.653Z"
       },
       "sevenDay": {
-        "usedPercent": 55,
-        "resetsAtJst": "2026-12-09T23:59:59.949+09:00",
-        "resetsAtIso": "2026-12-09T14:59:59.949Z"
+        "usedPercent": 6,
+        "resetsAtJst": "2026-12-16T23:59:59.654+09:00",
+        "resetsAtIso": "2026-12-16T14:59:59.654Z"
       },
-      "elapsedRatio": 0.18681330522486772,
+      "elapsedRatio": 0.04395469411375661,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 16.813197470238094,
-      "deltaPt": 38.186802529761906,
-      "effectiveTolerancePt": 16.263733895502646,
-      "status": "ahead",
-      "statusJa": "進みすぎ",
-      "projectedLandingPct": 294.4115780928791,
-      "unusedForecastPt": -194.4115780928791,
+      "targetLinePct": 3.955922470238095,
+      "deltaPt": 2.044077529761905,
+      "effectiveTolerancePt": 19.120906117724868,
+      "status": "onpace",
+      "statusJa": "ちょうど",
+      "projectedLandingPct": 136.5041918952216,
+      "unusedForecastPt": -36.504191895221595,
       "todayTargetPct": 12.9,
-      "hold": true,
+      "hold": false,
       "actionsTaken": [
-        "kim@orgiast.jp（000KimPC）: 台帳に hold を記録（理由: ahead）"
+        "kim@orgiast.jp（000KimPC）: 予定どおり（起動なし）"
       ],
-      "codex": [
-        {
-          "window": "primary",
-          "usedPercent": 22
-        }
-      ]
-    },
-    {
-      "account": "nishi@orgiast.jp",
-      "pcs": [
-        "004",
-        "015",
-        "019",
-        "015CAFE"
-      ],
-      "fiveHour": {
-        "usedPercent": 0,
-        "resetsAtJst": null,
-        "resetsAtIso": null
-      },
-      "sevenDay": {
-        "usedPercent": 100,
-        "resetsAtJst": "2026-12-08T17:59:59.721+09:00",
-        "resetsAtIso": "2026-12-08T08:59:59.721Z"
-      },
-      "elapsedRatio": 0.3653809738756614,
-      "previousDayConsumedPt": null,
-      "dailyTargetDeltaPt": null,
-      "targetLinePct": 32.884287648809526,
-      "deltaPt": 67.11571235119047,
-      "effectiveTolerancePt": 12.692380522486772,
-      "status": "stopped",
-      "statusJa": "停止（97%）",
-      "projectedLandingPct": 273.6869381546666,
-      "unusedForecastPt": -173.68693815466662,
-      "todayTargetPct": 12.9,
-      "hold": true,
-      "actionsTaken": [
-        "nishi@orgiast.jp（015CAFE）: 台帳にハードストップを記録"
-      ],
-      "codex": [
-        {
-          "window": "primary",
-          "usedPercent": 2
-        }
-      ]
+      "codex": []
     },
     {
       "account": "seisaku-team@orgiast.jp",
@@ -93,34 +89,34 @@
         "008XPS8300"
       ],
       "fiveHour": {
-        "usedPercent": 4,
-        "resetsAtJst": "2026-12-04T10:19:59.721+09:00",
-        "resetsAtIso": "2026-12-04T01:19:59.721Z"
+        "usedPercent": 2,
+        "resetsAtJst": "2026-12-10T12:20:00.283+09:00",
+        "resetsAtIso": "2026-12-10T03:20:00.283Z"
       },
       "sevenDay": {
-        "usedPercent": 55,
-        "resetsAtJst": "2026-12-10T01:59:59.721+09:00",
-        "resetsAtIso": "2026-12-09T16:59:59.721Z"
+        "usedPercent": 7,
+        "resetsAtJst": "2026-12-17T02:00:00.283+09:00",
+        "resetsAtIso": "2026-12-16T17:00:00.283Z"
       },
-      "elapsedRatio": 0.17490211970899472,
+      "elapsedRatio": 0.03204487103174603,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 15.741190773809524,
-      "deltaPt": 39.25880922619048,
-      "effectiveTolerancePt": 16.501957605820106,
-      "status": "ahead",
-      "statusJa": "進みすぎ",
-      "projectedLandingPct": 314.46159767251527,
-      "unusedForecastPt": -214.46159767251527,
+      "targetLinePct": 2.8840383928571427,
+      "deltaPt": 4.115961607142857,
+      "effectiveTolerancePt": 19.35910257936508,
+      "status": "onpace",
+      "statusJa": "ちょうど",
+      "projectedLandingPct": 218.4436939398283,
+      "unusedForecastPt": -118.44369393982831,
       "todayTargetPct": 12.9,
-      "hold": true,
+      "hold": false,
       "actionsTaken": [
-        "seisaku-team@orgiast.jp（008XPS8300）: 台帳に hold を記録（理由: ahead）"
+        "seisaku-team@orgiast.jp（008XPS8300）: 予定どおり（起動なし）"
       ],
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 23
+          "usedPercent": 44
         }
       ]
     }
@@ -131,8 +127,8 @@
       "account": "kim@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-12-04T07:23:04.636+09:00",
-      "lastSnapshotAtIso": "2026-12-03T22:23:04.636Z",
+      "lastSnapshotAtJst": "2026-12-10T07:23:03.453+09:00",
+      "lastSnapshotAtIso": "2026-12-09T22:23:03.453Z",
       "registered": true
     },
     {
@@ -147,10 +143,10 @@
     {
       "host": "015",
       "account": "nishi@orgiast.jp",
-      "measured": true,
-      "reason": null,
-      "lastSnapshotAtJst": "2026-12-04T07:23:02.134+09:00",
-      "lastSnapshotAtIso": "2026-12-03T22:23:02.134Z",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": "2026-12-09T22:23:01.838+09:00",
+      "lastSnapshotAtIso": "2026-12-09T13:23:01.838Z",
       "registered": true
     },
     {
@@ -167,8 +163,8 @@
       "account": "seisaku-team@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-12-04T07:23:00.523+09:00",
-      "lastSnapshotAtIso": "2026-12-03T22:23:00.523Z",
+      "lastSnapshotAtJst": "2026-12-10T07:23:01.021+09:00",
+      "lastSnapshotAtIso": "2026-12-09T22:23:01.021Z",
       "registered": null
     },
     {
@@ -185,8 +181,8 @@
       "account": "cr@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-12-04T07:23:02.163+09:00",
-      "lastSnapshotAtIso": "2026-12-03T22:23:02.163Z",
+      "lastSnapshotAtJst": "2026-12-10T07:23:16.345+09:00",
+      "lastSnapshotAtIso": "2026-12-09T22:23:16.345Z",
       "registered": null
     },
     {
@@ -227,7 +223,7 @@
     "onDemandResetsAtIso": null,
     "selfExecutedTasks": null,
     "delegatedTasks": null,
-    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-04.json が無い）"
+    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-10.json が無い）"
   },
   "nextTasks": [
     {
@@ -256,6 +252,10 @@
       "reason": "台帳に当日のスナップショットが無い"
     },
     {
+      "host": "015",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
       "host": "019",
       "reason": "台帳に当日のスナップショットが無い"
     },
@@ -277,66 +277,66 @@
     }
   ],
   "groboDirect": {
-    "date": "2026-12-03",
+    "date": "2026-12-09",
     "hosts": [
       {
         "host": "000",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
-          "total": 2055,
-          "direct": 2018,
+          "total": 515,
+          "direct": 515,
           "urgentExempt": 0,
-          "violations": 2018,
-          "launch": 32,
-          "readback": 5
+          "violations": 515,
+          "launch": 0,
+          "readback": 0
         },
         "entries": [
           {
-            "ts": "2026-12-02T15:04:42.7059751Z",
+            "ts": "2026-12-09T09:49:48.4369356Z",
             "kind": "direct",
             "exempt": null,
-            "first": "Get-Content 'C:\\Users\\uers\\work\\gb296-sato-dm-1201\\run-cc.unattended.ps1' -ErrorAction SilentlyContinue; if (-not $?) { Write-Host 'not in work' }; echo '======= PROCESSES ======='; Get-CimInstance Wi…"
+            "first": "Get-Process | Where-Object { $_.ProcessName -like '*discord*' } | Select-Object ProcessName,Id | Format-Table -AutoSize | Out-String; 'APPDATA discord: ' + (Test-Path (Join-Path $env:APPDATA 'discord'…"
           },
           {
-            "ts": "2026-12-02T15:05:20.0764776Z",
+            "ts": "2026-12-09T09:50:03.7882223Z",
             "kind": "direct",
             "exempt": null,
-            "first": "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and ($_.CommandLine -match 'claude.*-p' -or $_.CommandLine -match 'claude\\.EXE.*-p' -or $_.CommandLine -match 'dangerously-skip-permissio…"
+            "first": "Get-ChildItem -Path $env:USERPROFILE -Filter 'discord-dm.mjs' -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object FullName,LastWriteTime | Format-Table -AutoSize | Out-String -Width 300"
           },
           {
-            "ts": "2026-12-02T15:06:01.9240193Z",
+            "ts": "2026-12-09T09:50:27.9118466Z",
             "kind": "direct",
             "exempt": null,
-            "first": "$pid70244 = Get-Process -Id 70244 -ErrorAction SilentlyContinue"
+            "first": "foreach ($t in 'OrgiastMeetingPrep','OrgiastMeetingPrepCollect') { $x = Get-ScheduledTask -TaskName $t; \"=== $t\"; $x.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments + ' wd=' + $_.WorkingDir…"
           },
           {
-            "ts": "2026-12-02T15:06:41.9490136Z",
+            "ts": "2026-12-09T09:50:39.2746670Z",
             "kind": "direct",
             "exempt": null,
-            "first": "echo '======= lock ======='"
+            "first": "cd C:\\Users\\uers\\.claude\\nightly-repo; git log -15 --format='%h %ci %s' -- tools/meeting-prep-dispatch.mjs; git status --short | Select-Object -First 20; rg -l --no-messages '自動巡回で追加' . C:\\Users\\uers\\…"
           },
           {
-            "ts": "2026-12-02T15:07:46.6795524Z",
+            "ts": "2026-12-09T09:50:46.0282172Z",
             "kind": "direct",
             "exempt": null,
-            "first": "# Fast check of 000 copy only"
+            "first": "$d = Join-Path $env:APPDATA 'discord\\Cache\\Cache_Data'; Get-ChildItem $d -File -ErrorAction SilentlyContinue | Measure-Object | Select-Object Count | Out-String; $hits = Get-ChildItem $d -File -ErrorA…"
           }
         ],
-        "heartbeatLastRun": "2026-12-03T21:47:03.484Z",
+        "heartbeatLastRun": "2026-12-09T19:47:02.717Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行 000 2026-12-03: 違反 2018件（例外(急ぎ) 0件）",
-          "  - 00:04 Get-Content 'C:\\Users\\uers\\work\\gb296-sato-dm-1201\\run-cc.unattended.ps1' -ErrorAction SilentlyContinue; if (-not $?) { Write-Host 'not in work' }; echo '======= PROCESSES ======='; Get-CimInstance Wi…",
-          "  - 00:05 Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and ($_.CommandLine -match 'claude.*-p' -or $_.CommandLine -match 'claude\\.EXE.*-p' -or $_.CommandLine -match 'dangerously-skip-permissio…",
-          "  - 00:06 $pid70244 = Get-Process -Id 70244 -ErrorAction SilentlyContinue",
-          "  - 00:06 echo '======= lock ======='",
-          "  - 00:07 # Fast check of 000 copy only"
+          "⚠️ グロボ直接実行 000 2026-12-09: 違反 515件（例外(急ぎ) 0件）",
+          "  - 18:49 Get-Process | Where-Object { $_.ProcessName -like '*discord*' } | Select-Object ProcessName,Id | Format-Table -AutoSize | Out-String; 'APPDATA discord: ' + (Test-Path (Join-Path $env:APPDATA 'discord'…",
+          "  - 18:50 Get-ChildItem -Path $env:USERPROFILE -Filter 'discord-dm.mjs' -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object FullName,LastWriteTime | Format-Table -AutoSize | Out-String -Width 300",
+          "  - 18:50 foreach ($t in 'OrgiastMeetingPrep','OrgiastMeetingPrepCollect') { $x = Get-ScheduledTask -TaskName $t; \"=== $t\"; $x.Actions | ForEach-Object { $_.Execute + ' ' + $_.Arguments + ' wd=' + $_.WorkingDir…",
+          "  - 18:50 cd C:\\Users\\uers\\.claude\\nightly-repo; git log -15 --format='%h %ci %s' -- tools/meeting-prep-dispatch.mjs; git status --short | Select-Object -First 20; rg -l --no-messages '自動巡回で追加' . C:\\Users\\uers\\…",
+          "  - 18:50 $d = Join-Path $env:APPDATA 'discord\\Cache\\Cache_Data'; Get-ChildItem $d -File -ErrorAction SilentlyContinue | Measure-Object | Select-Object Count | Out-String; $hits = Get-ChildItem $d -File -ErrorA…"
         ]
       },
       {
         "host": "004",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -355,117 +355,89 @@
       },
       {
         "host": "008",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
-          "total": 21,
-          "direct": 20,
+          "total": 2,
+          "direct": 2,
           "urgentExempt": 0,
-          "violations": 20,
-          "launch": 1,
+          "violations": 2,
+          "launch": 0,
           "readback": 0
         },
         "entries": [
           {
-            "ts": "2026-12-02T18:44:59.302Z",
+            "ts": "2026-12-09T12:00:20.634Z",
             "kind": "direct",
             "exempt": null,
-            "first": "powershell -NoProfile -Command \"Start-Sleep -Seconds 720; Get-ChildItem 'C:\\Users\\user\\gb-reports\\gaprofit-audit-0305' -File | Where-Object Name -match 'REPORT|DONE|EXIT|STATUS-|claude-' | Format-Tabl…"
+            "first": "$ErrorActionPreference='Continue'"
           },
           {
-            "ts": "2026-12-02T18:45:37.9613351Z",
+            "ts": "2026-12-09T12:45:18.2378805Z",
             "kind": "direct",
             "exempt": null,
-            "first": "$probe='C:\\Users\\user\\gb-reports\\_claude-probe-0345'"
-          },
-          {
-            "ts": "2026-12-02T18:46:37.1915915Z",
-            "kind": "direct",
-            "exempt": null,
-            "first": "$bases=@('C:\\Users\\user\\gb-reports','C:\\Users\\uers\\gb-reports','C:\\Users\\user')"
-          },
-          {
-            "ts": "2026-12-02T18:46:50.9311974Z",
-            "kind": "direct",
-            "exempt": null,
-            "first": "cmd /c \"echo USERPROFILE=%USERPROFILE% && echo now=%DATE% %TIME% && dir /-c C:\\ | findstr /i bytes\""
-          },
-          {
-            "ts": "2026-12-02T18:47:00.1814146Z",
-            "kind": "direct",
-            "exempt": null,
-            "first": "$d='C:\\Users\\user\\gb-reports\\rules-apply-0346-008'"
+            "first": "[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ('008' -ne '999') { '--- log'; Get-Content -LiteralPath 'C:\\Users\\user\\.claude\\tools\\order-poll-008.log' -Tail 2 -Encoding UTF8 }; '--- latest'; Get…"
           }
         ],
-        "heartbeatLastRun": "2026-12-03T21:47:01.447Z",
+        "heartbeatLastRun": "2026-12-09T21:47:00.894Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行 008 2026-12-03: 違反 20件（例外(急ぎ) 0件）",
-          "  - 03:44 powershell -NoProfile -Command \"Start-Sleep -Seconds 720; Get-ChildItem 'C:\\Users\\user\\gb-reports\\gaprofit-audit-0305' -File | Where-Object Name -match 'REPORT|DONE|EXIT|STATUS-|claude-' | Format-Tabl…",
-          "  - 03:45 $probe='C:\\Users\\user\\gb-reports\\_claude-probe-0345'",
-          "  - 03:46 $bases=@('C:\\Users\\user\\gb-reports','C:\\Users\\uers\\gb-reports','C:\\Users\\user')",
-          "  - 03:46 cmd /c \"echo USERPROFILE=%USERPROFILE% && echo now=%DATE% %TIME% && dir /-c C:\\ | findstr /i bytes\"",
-          "  - 03:47 $d='C:\\Users\\user\\gb-reports\\rules-apply-0346-008'"
+          "⚠️ グロボ直接実行 008 2026-12-09: 違反 2件（例外(急ぎ) 0件）",
+          "  - 21:00 $ErrorActionPreference='Continue'",
+          "  - 21:45 [Console]::OutputEncoding=[Text.Encoding]::UTF8; if ('008' -ne '999') { '--- log'; Get-Content -LiteralPath 'C:\\Users\\user\\.claude\\tools\\order-poll-008.log' -Tail 2 -Encoding UTF8 }; '--- latest'; Get…"
         ]
       },
       {
         "host": "011",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
-          "total": 9,
-          "direct": 8,
+          "total": 4,
+          "direct": 4,
           "urgentExempt": 0,
-          "violations": 8,
-          "launch": 1,
+          "violations": 4,
+          "launch": 0,
           "readback": 0
         },
         "entries": [
           {
-            "ts": "2026-12-03T00:38:34.8787094Z",
+            "ts": "2026-12-09T12:00:20.592Z",
             "kind": "direct",
             "exempt": null,
-            "first": "powershell -NoProfile -Command \"Get-Content 'C:\\Users\\kimko\\gb-reports\\igarashi-tshirt-rev2-1203\\STATUS-LAUNCH.txt' -ErrorAction SilentlyContinue; '---LOG---'; if (Test-Path 'C:\\Users\\kimko\\gb-reports…"
+            "first": "$ErrorActionPreference='Continue'"
           },
           {
-            "ts": "2026-12-03T01:46:30.6517226Z",
+            "ts": "2026-12-09T12:31:29.4954453Z",
             "kind": "direct",
             "exempt": null,
-            "first": "powershell -NoProfile -Command '(Get-Content \"$env:USERPROFILE\\.claude.json\" -Raw | ConvertFrom-Json).oauthAccount | Select-Object emailAddress,organizationName | Format-List | Out-String'"
+            "first": "[Console]::OutputEncoding=[Text.Encoding]::UTF8; node 'C:\\Users\\kimko\\.claude\\tools\\zz-dry-20261209.mjs' 011 'C:\\Users\\kimko\\.claude\\tools' 'C:\\Users\\kimko\\.claude\\tools\\zz-dry-orders'; '--- poll log …"
           },
           {
-            "ts": "2026-12-03T03:32:19.8567146Z",
+            "ts": "2026-12-09T12:31:57.8813606Z",
             "kind": "direct",
             "exempt": null,
-            "first": "cmd /c dir /T:W \"C:\\Users\\kimko\\gb-reports\\gb357-claude-relogin-1227\""
+            "first": "Remove-Item -LiteralPath 'C:\\Users\\kimko\\.claude\\tools\\zz-dry-20261209.mjs' -ErrorAction SilentlyContinue; Remove-Item -LiteralPath 'C:\\Users\\kimko\\.claude\\tools\\zz-dry-orders' -Recurse -ErrorAction S…"
           },
           {
-            "ts": "2026-12-03T03:34:00.6106421Z",
+            "ts": "2026-12-09T12:45:17.9393690Z",
             "kind": "direct",
             "exempt": null,
-            "first": "cmd /c \"claude auth status\""
-          },
-          {
-            "ts": "2026-12-03T03:34:58.1171955Z",
-            "kind": "direct",
-            "exempt": null,
-            "first": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"C:\\Users\\kimko\\gb-reports\\gb357-claude-relogin-1227\\start-local-login.ps1\""
+            "first": "[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ('011' -ne '999') { '--- log'; Get-Content -LiteralPath 'C:\\Users\\kimko\\.claude\\tools\\order-poll-011.log' -Tail 2 -Encoding UTF8 }; '--- latest'; Ge…"
           }
         ],
-        "heartbeatLastRun": "2026-12-03T21:47:01.387Z",
+        "heartbeatLastRun": "2026-12-09T21:47:01.868Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行 011 2026-12-03: 違反 8件（例外(急ぎ) 0件）",
-          "  - 09:38 powershell -NoProfile -Command \"Get-Content 'C:\\Users\\kimko\\gb-reports\\igarashi-tshirt-rev2-1203\\STATUS-LAUNCH.txt' -ErrorAction SilentlyContinue; '---LOG---'; if (Test-Path 'C:\\Users\\kimko\\gb-reports…",
-          "  - 10:46 powershell -NoProfile -Command '(Get-Content \"$env:USERPROFILE\\.claude.json\" -Raw | ConvertFrom-Json).oauthAccount | Select-Object emailAddress,organizationName | Format-List | Out-String'",
-          "  - 12:32 cmd /c dir /T:W \"C:\\Users\\kimko\\gb-reports\\gb357-claude-relogin-1227\"",
-          "  - 12:34 cmd /c \"claude auth status\"",
-          "  - 12:34 powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"C:\\Users\\kimko\\gb-reports\\gb357-claude-relogin-1227\\start-local-login.ps1\""
+          "⚠️ グロボ直接実行 011 2026-12-09: 違反 4件（例外(急ぎ) 0件）",
+          "  - 21:00 $ErrorActionPreference='Continue'",
+          "  - 21:31 [Console]::OutputEncoding=[Text.Encoding]::UTF8; node 'C:\\Users\\kimko\\.claude\\tools\\zz-dry-20261209.mjs' 011 'C:\\Users\\kimko\\.claude\\tools' 'C:\\Users\\kimko\\.claude\\tools\\zz-dry-orders'; '--- poll log …",
+          "  - 21:31 Remove-Item -LiteralPath 'C:\\Users\\kimko\\.claude\\tools\\zz-dry-20261209.mjs' -ErrorAction SilentlyContinue; Remove-Item -LiteralPath 'C:\\Users\\kimko\\.claude\\tools\\zz-dry-orders' -Recurse -ErrorAction S…",
+          "  - 21:45 [Console]::OutputEncoding=[Text.Encoding]::UTF8; if ('011' -ne '999') { '--- log'; Get-Content -LiteralPath 'C:\\Users\\kimko\\.claude\\tools\\order-poll-011.log' -Tail 2 -Encoding UTF8 }; '--- latest'; Ge…"
         ]
       },
       {
         "host": "014",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -480,67 +452,46 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:15:48.381Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（014・理由: 最終実行が26時間より前（2026-11-29T18:15:48.381Z））",
-          "グロボ直接実行 014 2026-12-03: 0件"
+          "グロボ直接実行 014 2026-12-09: 0件"
         ]
       },
       {
         "host": "015",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
-          "total": 6,
-          "direct": 6,
+          "total": 2,
+          "direct": 2,
           "urgentExempt": 0,
-          "violations": 6,
+          "violations": 2,
           "launch": 0,
           "readback": 0
         },
         "entries": [
           {
-            "ts": "2026-12-03T03:28:47.6781425Z",
+            "ts": "2026-12-09T12:00:21.006Z",
             "kind": "direct",
             "exempt": null,
-            "first": "New-Item -ItemType Directory -Force -Path 'C:\\Users\\kimko\\gb-reports\\t1566u-lahaina-listing-1203' | Out-Null"
+            "first": "$ErrorActionPreference='Continue'"
           },
           {
-            "ts": "2026-12-03T03:28:58.3696943Z",
+            "ts": "2026-12-09T12:45:17.9083244Z",
             "kind": "direct",
             "exempt": null,
-            "first": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\\Users\\kimko\\gb-reports\\t1566u-lahaina-listing-1203\\start.ps1'"
-          },
-          {
-            "ts": "2026-12-03T03:30:05.9806235Z",
-            "kind": "direct",
-            "exempt": null,
-            "first": "Get-ChildItem 'C:\\Users\\kimko\\gb-reports\\t1566u-lahaina-listing-1203' | Format-Table Name, Length, LastWriteTime"
-          },
-          {
-            "ts": "2026-12-03T04:36:31.1899594Z",
-            "kind": "direct",
-            "exempt": null,
-            "first": "cmd.exe /c \"mkdir C:\\Users\\kimko\\gb-reports\\jp-rule-canon-1142-stage2 2>nul & dir /b C:\\Users\\kimko\\gb-reports\\jp-rule-canon-1142-stage2\""
-          },
-          {
-            "ts": "2026-12-03T04:37:04.5822033Z",
-            "kind": "direct",
-            "exempt": null,
-            "first": "cmd.exe /c \"type C:\\Users\\kimko\\gb-reports\\jp-rule-canon-1142-stage2\\STATUS-LAUNCH.txt & echo ---LOG--- & type C:\\Users\\kimko\\gb-reports\\jp-rule-canon-1142-stage2\\claude.log & echo ---ERR--- & type C:…"
+            "first": "[Console]::OutputEncoding=[Text.Encoding]::UTF8; if ('015' -ne '999') { '--- log'; Get-Content -LiteralPath 'C:\\Users\\kimko\\.claude\\tools\\order-poll-015.log' -Tail 2 -Encoding UTF8 }; '--- latest'; Ge…"
           }
         ],
-        "heartbeatLastRun": "2026-12-03T21:47:02.100Z",
+        "heartbeatLastRun": "2026-12-09T12:47:01.799Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行 015 2026-12-03: 違反 6件（例外(急ぎ) 0件）",
-          "  - 12:28 New-Item -ItemType Directory -Force -Path 'C:\\Users\\kimko\\gb-reports\\t1566u-lahaina-listing-1203' | Out-Null",
-          "  - 12:28 powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\\Users\\kimko\\gb-reports\\t1566u-lahaina-listing-1203\\start.ps1'",
-          "  - 12:30 Get-ChildItem 'C:\\Users\\kimko\\gb-reports\\t1566u-lahaina-listing-1203' | Format-Table Name, Length, LastWriteTime",
-          "  - 13:36 cmd.exe /c \"mkdir C:\\Users\\kimko\\gb-reports\\jp-rule-canon-1142-stage2 2>nul & dir /b C:\\Users\\kimko\\gb-reports\\jp-rule-canon-1142-stage2\"",
-          "  - 13:37 cmd.exe /c \"type C:\\Users\\kimko\\gb-reports\\jp-rule-canon-1142-stage2\\STATUS-LAUNCH.txt & echo ---LOG--- & type C:\\Users\\kimko\\gb-reports\\jp-rule-canon-1142-stage2\\claude.log & echo ---ERR--- & type C:…"
+          "⚠️ グロボ直接実行 015 2026-12-09: 違反 2件（例外(急ぎ) 0件）",
+          "  - 21:00 $ErrorActionPreference='Continue'",
+          "  - 21:45 [Console]::OutputEncoding=[Text.Encoding]::UTF8; if ('015' -ne '999') { '--- log'; Get-Content -LiteralPath 'C:\\Users\\kimko\\.claude\\tools\\order-poll-015.log' -Tail 2 -Encoding UTF8 }; '--- latest'; Ge…"
         ]
       },
       {
         "host": "018",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -555,12 +506,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:17:01.275Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（018・理由: 最終実行が26時間より前（2026-11-29T18:17:01.275Z））",
-          "グロボ直接実行 018 2026-12-03: 0件"
+          "グロボ直接実行 018 2026-12-09: 0件"
         ]
       },
       {
         "host": "019",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -575,12 +526,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:18:53.877Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（019・理由: 最終実行が26時間より前（2026-11-29T18:18:53.877Z））",
-          "グロボ直接実行 019 2026-12-03: 0件"
+          "グロボ直接実行 019 2026-12-09: 0件"
         ]
       },
       {
         "host": "999",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -595,12 +546,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:09:07.513Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（999・理由: 最終実行が26時間より前（2026-11-29T18:09:07.513Z））",
-          "グロボ直接実行 999 2026-12-03: 0件"
+          "グロボ直接実行 999 2026-12-09: 0件"
         ]
       },
       {
         "host": "HP",
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -615,15 +566,15 @@
         "reason": "最終実行が26時間より前（2026-12-01T15:42:12.277Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（HP・理由: 最終実行が26時間より前（2026-12-01T15:42:12.277Z））",
-          "グロボ直接実行 HP 2026-12-03: 0件"
+          "グロボ直接実行 HP 2026-12-09: 0件"
         ]
       }
     ],
     "totals": {
-      "violations": 2052,
+      "violations": 523,
       "urgentExempt": 0,
-      "launch": 34,
-      "readback": 5,
+      "launch": 0,
+      "readback": 0,
       "staleHosts": 6
     }
   }

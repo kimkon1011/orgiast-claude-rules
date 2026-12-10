@@ -31,7 +31,7 @@ test('Jev の信頼度0.7以上を採用し助言も再計算', async t => {
     assert.deepEqual(Object.keys(request.questions.lane.criteria), ['consult', 'implement', 'edit-small', 'verify', 'bulk', 'mcp', 'design']);
     return { ok: true, answers: { lane: { type: 'choice', choice: 'implement', confidence: 0.7 } } };
   } });
-  assert.equal(result.lane, 'implement'); assert.match(result.primary, /codex-do/); assert.equal(result.decision, 'jev(conf 0.70)');
+  assert.equal(result.lane, 'implement'); assert.match(result.primary, /Claude Code 自身/); assert.doesNotMatch(result.primary, /codex-do/); assert.equal(result.decision, 'jev(conf 0.70)');
   for (const answer of [{ ok: false }, { ok: true, answers: { lane: { type: 'choice', choice: 'bulk', confidence: 0.69 } } }, { ok: true, answers: { lane: { type: 'choice', choice: 'invalid', confidence: 1 } } }]) {
     const fallback = await classifyWithJev('確認して', { askJevImpl: async () => answer });
     assert.deepEqual(fallback, { ...classifyRequest('確認して'), decision: 'rule' });

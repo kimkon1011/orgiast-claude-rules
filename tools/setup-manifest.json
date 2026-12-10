@@ -706,6 +706,18 @@
       ]
     },
     {
+      "id": "task:grobo-direct-exec-audit",
+      "type": "scheduled-task",
+      "severity": "required",
+      "spec": {
+        "name": "OrgiastGroboDirectExecAudit"
+      },
+      "description": "全PC: Cursor IDE (Grok Bot) の PowerShell 直接実行を毎時検知・Drive へアップロード",
+      "repair": [
+        "register-grobo-direct-exec-audit.mjs"
+      ]
+    },
+    {
       "id": "task:reply-learning-nightly",
       "type": "scheduled-task",
       "severity": "optional",

@@ -100,6 +100,17 @@ test('live busy and recent idle/waiting stay; only old idle/waiting are killed',
   for (const id of [idle, waiting, dead]) assert.equal(f.exists(id), false);
   assert.deepEqual(new Set(f.killed), new Set([200, 201]));
 });
+test('empty session process file is skipped once while valid process remains in bySession', async t => {
+  const f = fixture(t), id = f.session({ title: '【閉じて可】完了' });
+  f.proc(id, 310, 'busy', 2);
+  fs.writeFileSync(path.join(f.base, 'sessions/30212.json'), '');
+  assert.equal(await main(f.options), 0);
+  assert.ok(f.exists(id));
+  assert.deepEqual(f.killed, []);
+  const history = fs.readFileSync(path.join(f.base, 'logs/session-cap-enforce-history.log'), 'utf8');
+  assert.equal(history.match(/skip unreadable session file: 30212\.json/g)?.length, 1);
+  assert.match(history, /files 1 -> 1 moved=0 killedIdle=0 skippedBusy=1 interactiveLeft=1/);
+});
 test('hidden, ordinary interactive, recent sdk and sdk with live command line stay', async t => {
   const f = fixture(t), ordinary = f.session(), hidden = f.session({ title: '【閉じて可】完了' });
   const recent = f.session({ entrypoint: 'sdk', age: 0.25 }), running = f.session({ entrypoint: 'sdk' });

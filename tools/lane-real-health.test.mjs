@@ -35,6 +35,23 @@ test('inclusive threshold excludes quota failures from numerator', t => {
   applyRealLaneHealth(h, home, now); assert.equal(h.lanes.deepseek.reason, 'real_fail_rate');
   assert.match(h.lanes.deepseek.error, /spawn sdk ENOENT/);
 });
+test('codex_disabled failures are not counted and never become real_fail_rate', t => {
+  const home = fixture(t, Array.from({ length: 14 }, () => ({ provider: 'codex', status: 'error', reason: 'codex_disabled' })));
+  const s = realLaneStats(home, now).codex;
+  assert.equal(s.calls, 0); assert.equal(s.failures, 0); assert.equal(s.failRate, 0); assert.equal(s.disabledCalls, 14);
+  const h = { lanes: { codex: { alive: false, reason: 'disabled', error: 'codex_disabled' } } };
+  applyRealLaneHealth(h, home, now);
+  assert.equal(h.lanes.codex.reason, 'disabled');
+  assert.equal(repairable('codex', h.lanes.codex), false);
+});
+test('real codex failures still become real_fail_rate; other lanes unaffected by codex_disabled', t => {
+  const home = fixture(t, [...Array.from({ length: 5 }, () => ({ provider: 'codex', status: 'error', reason: 'spawn codex ENOENT' })), ...Array.from({ length: 5 }, () => ({ provider: 'codex', status: 'error', reason: 'codex_disabled' })), ...Array.from({ length: 5 }, () => ({ status: '500', reason: 'HTTP 500' }))]);
+  const h = { lanes: { codex: { alive: true, reason: 'probe_ok' }, deepseek: { alive: true, reason: 'probe_ok' } } };
+  applyRealLaneHealth(h, home, now);
+  assert.equal(h.lanes.codex.reason, 'real_fail_rate');
+  assert.equal(h.lanes.codex.real24h.failures, 5);
+  assert.equal(h.lanes.deepseek.reason, 'real_fail_rate');
+});
 test('old, future, invalid and unrouted records cannot reach five-call threshold', t => {
   const home = fixture(t, [...Array.from({ length: 4 }, () => ({ status: '500' })), { status: '500', t: new Date(now - 86400_001).toISOString() }, { status: '500', t: new Date(now + 1).toISOString() }, { status: '500', t: 'invalid' }, { status: 'no-cheap-executor' }]);
   const h = { lanes: { deepseek: { alive: true, reason: 'probe_ok' } } };
@@ -423,12 +440,23 @@ test('ledger filters routing and other-lane billing, quota and auth lines', t =>
 test('cached chain evidence cannot retain billing, quota, auth or alive classification', t => {
   const home = fixture(t, []);
   for (const reason of ['billing', 'quota_wait', 'auth_invalid', 'probe_ok']) {
-    const health = { lanes: { codex: { alive: reason === 'probe_ok', reason, error: 'Gemini HTTP 402 insufficient balance' } } };
+    const health = { lanes: { deepseek: { alive: reason === 'probe_ok', reason, error: 'Gemini HTTP 402 insufficient balance' } } };
     applyRealLaneHealth(health, home, now);
-    assert.equal(health.lanes.codex.reason, 'probe_inconclusive');
-    assert.equal(health.lanes.codex.alive, false);
-    assert.equal(health.lanes.codex.viaChain, true);
+    assert.equal(health.lanes.deepseek.reason, 'probe_inconclusive');
+    assert.equal(health.lanes.deepseek.alive, false);
+    assert.equal(health.lanes.deepseek.viaChain, true);
   }
+});
+
+test('collapsed cached Codex prompt echo does not hide quota_wait as probe_inconclusive', t => {
+  const home = fixture(t, []);
+  const raw = '--------\nuser\n禁止: Gemini・Groq・DeepSeek に渡さない\ncodex\nPONG';
+  const error = raw.replace(/\s+/g, ' ').trim().slice(-400);
+  assert.equal(probeViaChain(error, 'codex'), true);
+  const health = { lanes: { codex: { alive: false, reason: 'quota_wait', error } } };
+  applyRealLaneHealth(health, home, now);
+  assert.equal(health.lanes.codex.reason, 'quota_wait');
+  assert.equal(health.lanes.codex.viaChain, undefined);
 });
 
 test('[routing] 診断行に他レーン名があっても自レーンのタグで答えた probe は viaChain にしない', t => {
@@ -571,6 +599,11 @@ test('ChatGPT 枠切れの行は失敗ではなく quotaCalls に入り gate が
   assert.equal(stats.codex.failures, 0);
   assert.equal(stats.codex.quotaCalls, 6);
   assert.equal(repairable({ alive: false, reason: 'real_fail_rate', error: stderr }), false);
+});
+
+test('廃止済み(disabled)レーンは修復対象にならず gate が修復を要求しない', () => {
+  assert.equal(repairable({ alive: false, reason: 'disabled', error: 'codex_disabled' }), false);
+  assert.equal(repairable({ alive: false, reason: 'probe_failed', error: 'codex_disabled' }), true);
 });
 
 test('probeReason=cooldown のときは real_fail_rate ではなく quota_wait に分類する（行き止まり防止）', t => {

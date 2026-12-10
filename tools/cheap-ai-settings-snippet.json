@@ -1,0 +1,1 @@
+{"_note":"各PCの ~/.claude/settings.json へマージする設定。既定モデルを opus から sonnet (統括・判断用) へ下げ、定型は cheap-ai-routing.json の安いAIレーンへ回す。opus の単独使用はポーラー側で reason 必須として機械的に止める","env":{"CHEAP_AI_ROUTING_CONFIG":"cheap-ai-routing.json","ORDER_POLL_MAX_ATTEMPTS":"3"},"model":"sonnet"}

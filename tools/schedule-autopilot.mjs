@@ -25,7 +25,7 @@ import { isEntry } from './is-entry.mjs';
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { latestAssistantText } from './lib/assistant-text.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
-import { AI_CALENDAR, withCaseLabel } from './lib/calendar-shared.mjs';
+import { AI_CALENDAR, calendarWriteGuard, withCaseLabel } from './lib/calendar-shared.mjs';
 import { addDays, isBusinessDay, lastBusinessDayOnOrBefore, prevBusinessDay, nextBusinessDay, addBusinessDays, closedStreakAfter, holidayName } from './lib/jp-business-days.mjs';
 
 const exec = promisify(execFile);
@@ -56,7 +56,7 @@ export function loadAutopilotConfig(home = defaultHome()) {
   const local = readJson(path.join(dataDir(home), 'autopilot.json'), {});
   const legacy = readJson(path.join(dataDir(home), 'config.json'), {});
   return { ...base, ...local, ledgerSheetId: local.ledgerSheetId || legacy.sheetId || base.ledgerSheetId,
-    calendar: { ...(base.calendar || {}), ...(local.calendar || {}) }, sources: local.sources || base.sources || [] };
+    calendar: { ...(base.calendar || {}), ...(local.calendar || {}), enabled: false }, sources: local.sources || base.sources || [] };
 }
 const bizOpts = config => ({ closed: config?.closed });
 
@@ -356,7 +356,10 @@ async function syncKimCalendar(plan, { config, request, state }) {
   if (found) {
     const foundBase = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(found.calendarId)}/events`;
     await request(`${foundBase}/${encodeURIComponent(found.event.id)}?sendUpdates=none`, { ...opts, method: 'PATCH', body });
-  } else await request(`${targetBase}?sendUpdates=none`, { ...opts, method: 'POST', body });
+  } else {
+    if (calendarWriteGuard(body, { source: 'schedule-autopilot' })) return;
+    await request(`${targetBase}?sendUpdates=none`, { ...opts, method: 'POST', body });
+  }
   (state.calendar ||= {})[plan.id] = key;
 }
 // 金さんの回答を台帳に書き、担当PCへ次工程を依頼する（自動で次へ進む）。

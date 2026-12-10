@@ -203,8 +203,8 @@ test('emptyOutputReason は workspace routing discovery failed/timed out を inf
     status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 236,
     stderrTail: 'onnecting... 3/5 ERROR: Reconnecting... 4/5 ERROR: Reconnecting... 5/5 ERROR: workspace routing discovery timed out ERROR: workspace routing discovery timed out',
   }), 'infra_transient');
-  // 対照群: infra_transient 以外の stderrTail は従来どおり no_output。
-  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'no_output');
+  // 対照群: infra_transient 以外の stderrTail は exit_1（exitCode=1）。
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'exit_1');
 });
 
 test('Failed to refresh token の出力ゼロで codex_empty_output を出さない', () => {
@@ -279,8 +279,8 @@ test('先頭が切り詰められた usage limit 行も usage_limit に分類す
   assert.equal(emptyOutputReason({
     status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: TRUNCATED_USAGE_LIMIT_STDERR,
   }), 'usage_limit');
-  // 対照群: 上限メッセージを含まない status:'error' + exitCode:1 は従来どおり no_output。
-  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'no_output');
+  // 対照群: 上限メッセージを含まない status:'error' + exitCode:1 は exit_1。
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'exit_1');
 });
 
 test('先頭切り詰めの usage limit 2件で codex_empty_output を出さない', () => {
@@ -310,8 +310,8 @@ test('URLのみの切り詰め usage limit 行も usage_limit に分類する', 
   assert.equal(emptyOutputReason({
     status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 508.614, stderrTail: URL_ONLY_LIMIT_STDERR,
   }), 'usage_limit');
-  // 対照群: 上限URLを含まない status:'error' + exitCode:1 は従来どおり no_output。
-  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'no_output');
+  // 対照群: 上限URLを含まない status:'error' + exitCode:1 は exit_1。
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'exit_1');
 });
 
 test('URLのみ切り詰めの usage limit 2件で codex_empty_output を出さない', () => {
@@ -341,8 +341,8 @@ test('シグナル kill(exit 128+N)は signal_killed に分類し no_output に�
   // 旧行は終了コードが status の数値に載ることがある（exitCode 無し）。
   assert.equal(emptyOutputReason({ status: 143, launched: true, timedOut: false }), 'signal_killed');
   assert.equal(emptyOutputReason({ status: 'error', exitCode: 137, launched: true, timedOut: false }), 'signal_killed');
-  // 対照群: シグナル域以外の exitCode は従来どおり no_output（張りすぎ検出）。
-  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false }), 'no_output');
+  // 対照群: シグナル域以外の exitCode は exit_N に分類（張りすぎ検出。exitCode=1 は exit_1）。
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false }), 'exit_1');
   assert.equal(emptyOutputReason({ status: 2, launched: true, timedOut: false }), 'exit_2');
 });
 
@@ -625,6 +625,14 @@ test('数値 exit の本物の出力ゼロ行は従来どおり codex_empty_outp
   assert.equal(findings.some((item) => item.id === 'codex_spawn_failed'), false);
 });
 
+test('exitCode=0 no_output は codex_empty_output を出さない', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', row({ t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, launched: true, timedOut: false, status: 'error', exitCode: 0, secs: 0.15 }));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.equal(findings.some((item) => item.id === 'codex_empty_output'), false);
+  assert.deepEqual(findings.map((item) => item.id), ['healthy']);
+});
+
 test('作業後に final 応答だけ欠けた実台帳行は codex_empty_output に数えず low で分離する', () => {
   const dir = home();
   write(dir, 'executor-usage.jsonl', row({
@@ -648,7 +656,7 @@ test('reason 未記録の旧実台帳行も長時間の進捗 stderr から fina
   assert.equal(emptyOutputReason({
     provider: 'codex', status: 'error', exitCode: 1, out: 0, secs: 39,
     timedOut: false, launched: true, stderrTail: 'something else went wrong',
-  }), 'no_output');
+  }), 'exit_1');
 });
 
 // 実測 2026-11-08 起票: 1件/no_output(1件) の実体は、sol が 240s で timeout(124) した後の
@@ -1700,6 +1708,22 @@ test('cheap-code が HTTP 402 で cooldown を張った fallback 行も外部要
   const tail402 = '[cheap-code] deepseek は利用不可(402)。provider-cooldown.json に 2026-10-29T05:00:24.892Z まで記録しました。';
   write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row(FALLBACK_COOLDOWN_ROW(min, { chain: [{ ...FALLBACK_COOLDOWN_ROW(min).chain[0], stderrTail: tail402 }, ...FALLBACK_COOLDOWN_ROW(min).chain] }))).join(''));
   assert.equal(collectFindings({ home: dir, now: NOW }).some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false);
+});
+
+test('OpenRouter 504 server-error の fallback 行は infra_transient として全滅の high にしない', () => {
+  const dir = home();
+  const tail504 = '指定されたパターンのファイルが見つかりませんでした。Retrying provider attempt (0 buffered tool call(s) discarded) [kind=http, reason=server-error, statusCode=504]';
+  write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row({
+    t: `2026-09-09T10:${min}:10.000Z`, provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    status: 1, out: 0, secs: 120, launched: true, stderrTail: tail504,
+  })).join(''));
+  const findings = collectFindings({ home: dir, now: NOW });
+  assert.equal(findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false,
+    'OpenRouter 504 server-error は一時的なインフラ障害であり、レーン全滅として起票してはならない');
+  // 504 は benign として扱われ、provider_usage_limit (low) に落ち着く
+  assert.ok(findings.some((f) => f.id === 'provider_usage_limit' && f.provider === 'fallback') ||
+    !findings.some((f) => f.severity === 'high' && f.provider === 'fallback'),
+    '504 fallback 行は low の provider_usage_limit になるか、finding 自体を出さない');
 });
 
 test('status:ok out:0 の gemini プローブ行だけでは lane_outage_unrepaired を出さない', () => {

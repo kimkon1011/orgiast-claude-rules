@@ -502,7 +502,7 @@ test('引用不一致1件混ざってもdryRun:falseでnextが保存される', 
   // Good item was appended to rows
   assert.equal(rows.length, 1);
   assert.equal(rows[0].sourceId, 'mail:good');
-  assert.equal(rows[0].status, '未着手');
+  assert.equal(rows[0].status, '未完了');
 });
 
 test('鍵持ちのkim席はfixtureモードで通常動作（fixtureはseat checkをスキップ）', async t => {

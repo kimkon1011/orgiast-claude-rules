@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-10 18:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-10 19:13 JST
 
-- claude auth: {"at":"2026-12-10T09:13:13.801Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 127
+- claude auth: {"at":"2026-12-10T10:13:13.576Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 130
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -85,8 +85,11 @@
 - 004・order-004-20261210-004-minpaku-profit・停止・最終更新 12/10 11:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261210-1100-004-minpaku-pl-improvement・金さん待ち・初回分析完了（REPORT-2026-12-10.md）。価格は既に下限で追加調整なし。コスト・手数料・清掃料の方針は金さん判断が必要・期限2026-12-12 JST 初回報告・次:決めてほしいこと＝REPORT §3 の A（Booking手数料確認）・B（TRIANGLE清掃料）・C（見直してよい固定費の費目）。判断なしで進める分は固定費実額確認とOTA掲載の一覧化
 - 004・order-004-20261210-1130-004-order-append-only・完了・確認のみの指示（実行作業なし）。実ファイル order-004.md の見出し22件とローカル実行記録を照合し、結果を summary-004.md に追記した。・期限2026-12-11 12:00 JST・次:(1) 20261208-1805-p0-model-guard の完了証跡を確認する。(2) 実行済みID台帳 order-poll-skip-004.json の所在を特定する。(3) 2026-12-09 消失2件の特定（当時の控えが無く未確認）。
+- 004・order-004-20261210-1835-004-lahaina-jimoty-register・金さん待ち・ジモティー登録済み。投稿に生年月日・性別・本人確認(電話)が必須で未入力・期限2026-12-11 12:00 JST・次:金さんが担当者の生年月日・性別・認証用電話を決める→004が投稿
+- 004・order-004-20261210-1900-004-lahaina-pc-order-loop・停止・最終更新 12/10 19:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261210-rules-origin-migration-004・完了（記録は gb-reports\summary-004.md）・正本を GitHub raw URL から直接取得して読了（最新コミット 2562967d70c1・2026-12-09T23:03:41Z）。手元の写しの所在を summary-004.md に列挙（削除なし）。・期限2026-12-11 12:00 JST・次:ふわの確認後に写しの削除指示が出たら対応。全文読了は冒頭約80行まで（以降は未確認）。
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
+- 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-posts-20261209・完了・最終更新 12/09 19:54、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

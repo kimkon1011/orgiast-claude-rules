@@ -292,6 +292,7 @@ test('dedupeKey無し: 本文が似ている送信済みで従来どおりDUP_AL
     to: 'customer@example.com',
     subject: '',
     text,
+    now: '2026-12-04T00:00:00+09:00',
     sentHistory: [sent],
   });
   assert.equal(result.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
@@ -326,6 +327,7 @@ test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
     to: 'customer@example.com',
     subject: '',
     text: textB,
+    now: '2026-12-04T00:00:00+09:00',
     sentHistory: [sentWithoutKey],
   });
   assert.equal(dupeResult.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
@@ -337,6 +339,7 @@ test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
     subject: '',
     dedupeKey: 'job-refresh:work_2222222:2026-11-30',
     text: textB,
+    now: '2026-12-04T00:00:00+09:00',
     sentHistory: [{
       to: 'customer@example.com',
       dedupeKey: 'job-refresh:work_1111111:2026-11-29',
@@ -355,6 +358,7 @@ test('dedupeKey同一: 同キーならDUP_ALREADY_SENTが出る', () => {
     subject: '',
     dedupeKey: 'job-refresh:work_1111111:2026-11-29',
     text: '重複確認用の本文',
+    now: '2026-12-04T00:00:00+09:00',
     sentHistory: [{
       to: 'customer@example.com',
       dedupeKey: 'job-refresh:work_1111111:2026-11-29',

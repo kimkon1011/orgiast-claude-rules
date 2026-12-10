@@ -1,4 +1,4 @@
-# session-status  PC=015  host=015CAFE  updated 2026-12-10 11:44 JST
+# session-status  PC=015  host=015CAFE  updated 2026-12-10 11:45 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 76
@@ -50,7 +50,7 @@
 - 015・order-015-20261209-1518-015-unstick-and-lahaina・停止・最終更新 12/10 11:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261209-2240-015-standard-poller・完了・最終更新 12/10 10:17、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 015・order-015-20261209-rules-master-read-audit-015・停止・最終更新 12/10 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-015-20261210-1130-015-session-status-restore・停止・最終更新 12/10 11:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-015-20261210-1130-015-session-status-restore・停止・最終更新 12/10 11:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261210-rules-origin-migration-015・停止・最終更新 12/10 11:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-poll-state-015・停止・最終更新 12/10 11:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・primix-proposal-1125・金さん待ち・提案書の原稿 v2 と送付文 v2 は完成（未送信）。【要確認】は差出人名だけ。送付期限 12/4 が金さんの不在（11/27〜12/5）と重なるため、送ってよいかと差出人を kim-inbox ki-20261126231652-745d に登録済み。Google スライド化は未着手（社内に作成ツールがなく、design-deck は PDF 出力）。案件・期限2026-12-03 18:00（12/4 の送付に間に合わせるための判断期限）・次:金さんか佐藤さんが送付を決めたら、原稿を PDF 化して添付し seisaku-team@ から送る。並行して、スライド化と案件一覧への登録（仮ID 270417PRMX）を進める

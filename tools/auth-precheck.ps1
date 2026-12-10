@@ -1,4 +1,4 @@
-﻿<#
+<#
 auth-precheck.ps1
 各PCで Claude を使わずにログイン状態を事前点検し、切れていれば自動再ログインする。
 結果は %USERPROFILE%\gb-reports\auth-status-<PC>.md と Drive の gb-reports へ書く。
@@ -179,6 +179,17 @@ function Remove-AlertIfAny([string]$PcId, [string]$LocalDir) {
   }
 }
 
+function Test-AccessTokenPresent {
+  $credPath = Join-Path $env:USERPROFILE '.claude\.credentials.json'
+  if (-not (Test-Path -LiteralPath $credPath)) { return $false }
+  try {
+    $obj = Get-Content -LiteralPath $credPath -Raw -ErrorAction Stop | ConvertFrom-Json
+    $present = -not [string]::IsNullOrWhiteSpace([string]$obj.claudeAiOauth.accessToken)
+    return [bool]$present
+  } catch {
+    return $false
+  }
+}
 $pc = Get-PcId
 $now = Get-Date
 $nowText = $now.ToString('yyyy-MM-dd HH:mm:ss')
@@ -188,6 +199,11 @@ if (-not (Test-Path -LiteralPath $localDir)) { New-Item -ItemType Directory -Pat
 $claude = Get-ClaudeStatus
 $gh = Get-GhStatus
 $beeper = Get-BeeperStatus
+$tokenPresent = Test-AccessTokenPresent
+if ($claude.ok -and -not $tokenPresent) {
+  $claude.ok = $false
+  if (-not $claude.error) { $claude.error = 'accessToken_missing' }
+}
 
 $reloginRan = $false
 $reloginExit = $null
@@ -238,6 +254,7 @@ $md = @"
 - PC: $pc（$($env:COMPUTERNAME)）
 - 総合: $overall
 - Claude Code: $claudeLabel
+- 使用量トークン: $(if ($tokenPresent) { 'あり' } else { 'なし' })
 - Claude アカウント: $(if ($claude.email) { $claude.email } else { '（表示なし）' })
 - gh: $ghLabel
 - Beeper: $beeperLabel
@@ -276,6 +293,7 @@ if ($overall -eq '成功') {
 
 - 確認時刻: $nowText（Asia/Tokyo）
 - Claude Code: $claudeLabel
+- 使用量トークン: $(if ($tokenPresent) { 'あり' } else { 'なし' })
 - 再ログイン: $reloginResult$(if ($windowTitle) { "（ウィンドウ見出し: $windowTitle）" } else { '' })
 - gh: $ghLabel
 - Beeper: $beeperLabel
@@ -298,3 +316,4 @@ Write-Output ("DRIVE_PUBLISHED=" + $pub.published)
 Write-Output ("LOCAL=" + $localPath)
 Write-Output 'AUTH_PRECHECK_DONE'
 if ($overall -eq '成功') { exit 0 } elseif ($overall -eq 'パスワードが要る') { exit 2 } else { exit 3 }
+

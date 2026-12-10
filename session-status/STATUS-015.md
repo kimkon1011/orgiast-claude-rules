@@ -1,4 +1,4 @@
-# session-status  PC=015  host=015CAFE  updated 2026-12-10 11:43 JST
+# session-status  PC=015  host=015CAFE  updated 2026-12-10 11:44 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 76

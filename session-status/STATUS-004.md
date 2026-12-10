@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-10 09:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-10 10:13 JST
 
-- claude auth: {"at":"2026-12-10T00:13:13.576Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 123
+- claude auth: {"at":"2026-12-10T01:13:16.295Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 124
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -14,7 +14,7 @@
 - 004・better-place-recurring-1203-004-finish・金さん待ち・004にオージャストfreeeのログイン済み画面・API接続情報が無く、定期取引を登録できない・期限2026-12-10（木下さん返信期限）・次:金さんが000のChromeでfreeeにログイン後、000で既存確認→定期1件登録→読み戻し
 - 004・cafe-app-issues-0300・進行中・民泊稼働95%維持の自動セッション。直近成果検証・次施策選定を実施。db4c 期限監視が次の一手。・期限2026-12-10 10:00（db4c 期限）・次:db4c 承認有無確認（ki-20261127120241-db4c）。期限 2026-12-10 10:00。承認あり→価格反映、承認なし→代替案提案。
 - 004・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・chukyo-shoumei-1202・進行中・12/7 にお客様の依頼が1台ずつのミニマム導入に変わり、照明器具（投光器）が項目から外れた。中京さん宛ての照明5台の下書き（未送信）は今の依頼と合わない。白川さんへの「送らなくて大丈夫」の連絡は、送信前チェックが別チャットの未読画像で止まり、未送信・期限お客様への回答 2026-12-10（木）AM・次:Beeper の添付取得が直ったら、残りの画像14件（辻さん7・倉庫×プロデューサー4・増田さん3）を開いて image-notes.json に足し、pre-send-reply-check を通して dm-shirakawa-1208.txt を白川さんへ送る（送信障害: 添付取得が 400 Matrix media URL required）
+- 004・chukyo-shoumei-1202・進行中・12/7 にお客様の依頼が1台ずつのミニマム導入に変わり、照明器具（投光器）が項目から外れた。中京さん宛ての照明5台の下書き（未送信）は今の依頼と合わない。白川さんへの「送らなくて大丈夫」の連絡は、送信前チェックが別チャットの未読画像で止まり、未送信・期限お客様への回答 2026-12-10（木）AM・次:倉庫×プロデューサー 66182 の画像を開いて説明を足す（中継がローカルファイルを取れず保存できない）か、2026-12-10 18:27 JST 以降に pre-send-reply-check を再実行し、合格したら dm-shirakawa-1208.txt を白川さんへ送って読み戻す
 - 004・claude-pc-switch-1202・完了・監査を完了した。12/9 に listMessages のみで取り直し、佐藤さん 55159（7行）と白川さん 55160（6行）は保存した文面と差分0。04:54Z 以降の相手の投稿は REPORT.md に記録済み。・期限なし・次:なし（この監査として）。送信元プロセスの特定と、白川さんの添付3件（55033・55034・54243、中継404）の確認は、別セッションの再発防止作業として扱う。
 - 004・codex-redispatch・金さん待ち・渡し直すはずだった指示書（codex-hourly-change-gate.md）の実装は fix/hourly-change-gate に 86a6652c までコミット済みで、渡し直しは不要。Windows で session-cap-guard.test.mjs は 22/22 合格、diff --check も問題なし（2026-11-27 深夜3時・期限なし（元の期限 2026-11-28 07:11 の作業は完了）・次:kim-inbox ki-20261126001009-0ddc（main への反映・全PC配布）の承認が出たら、pr-land で着地させる
 - 004・codex-token-refresh・進行中・Codex のアクセストークンの期限は 2026-11-27 11:57 JST（auth.json の exp、発行は 11/17 11:57 JST）。11/27 04:07 に Windows で codex exec を実行すると rc=0（OK）だったが、Codex 0.169 は期限前には自分から更新しないため、last_refresh は 11・期限2026-11-27 12:30 JST（失効の確認）・次:11/27 12:00 JST 以降に `codex exec --skip-git-repo-check -s read-only "Reply with OK only"` を Windows で実行する（WSL でも1回）。rc=0 で、auth.json の last_refresh が 11/27 以降になっていれば完了。401 や refresh
@@ -82,7 +82,8 @@
 - 004・order-004-20261209-1330-004-session-start-rules・完了（(2) SessionStart フックは意図的に未実施）・(1) CLAUDE.md 設置と表示スクリプトまで完了。settings.json は setup --converge が配布・上書きする正本管理のため直接編集せず、既存の SessionStart（hook-dispatch）はそのまま。order は「フックが使えない環境では (1) のみでよい」。・期限なし・次:新しいセッション冒頭で CLAUDE.md の読み込みが走るかを次回起動時に確認する。フック化が必要なら setup --converge 側へ依頼。
 - 004・order-004-20261209-2100-004-order-status-fix・完了・4件の原因と次アクションを RESULT.md に記録、再試行ループ停止(skip登録)・期限2026-12-10 12:00・次:22時頃の order-status で表示が消えるか確認。recovery-backlog 再開要否は判断待ち
 - 004・order-004-20261209-rules-master-read-audit-004・完了（投稿は他セッションで実施済みのため重複投稿せず）・2026-12-09 の確認時点で FB 再開投稿・FB/IG 牡蠣ポスター・IG 再開カルーセル(18:31)は投稿済み。再実行は重複になる。・期限なし・次:IGワンドリンク案内が未投稿なら素材確認後に1本投稿。
-- 004・order-004-20261210-rules-origin-migration-004・停止・最終更新 12/10 09:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-20261210-rules-origin-migration-004・完了（記録は gb-reports\summary-004.md）・正本を GitHub raw URL から直接取得して読了（最新コミット 2562967d70c1・2026-12-09T23:03:41Z）。手元の写しの所在を summary-004.md に列挙（削除なし）。・期限2026-12-11 12:00 JST・次:ふわの確認後に写しの削除指示が出たら対応。全文読了は冒頭約80行まで（以降は未確認）。
+- 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-posts-20261209・完了・最終更新 12/09 19:54、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

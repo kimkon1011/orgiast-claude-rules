@@ -1,4 +1,4 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-10 11:49 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-10 11:50 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
 - 案件数: 197

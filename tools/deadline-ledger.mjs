@@ -15,7 +15,11 @@ export { parseSheetDate, jstDate, daysUntil };
 export const HEADERS = ['ID','件名','種別','会社','期限日','残日数','状態','担当','やること','根拠','出典','出典ID','検出日','最終通知日','通知回数','完了日','備考'];
 export const FIELDS = ['id','title','kind','company','due','remainingDays','status','assignee','action','quote','source','sourceId','detectedAt','lastNotified','notifyCount','completedAt','notes'];
 export const KINDS = ['車検','訴訟・法務','行政・消防','補助金・申請','契約更新','支払','回答・返信','提出','その他'];
-export const STATUSES = ['候補','未着手','対応中','完了','不要','見送り','延期'];
+export const STATUSES = ['未完了','完了'];
+export const ARCHIVE_TAB = '完了アーカイブ';
+// 2026-12-07 金さん決定: 状態は未完了／完了のみ。旧値は読み込み時に寄せる（書き戻しは新値）。
+const LEGACY_DONE = ['完了','不要','見送り','売却済'];
+export const normalizeStatus = status => LEGACY_DONE.includes(status) ? '完了' : '未完了';
 export const DEFAULT_CONFIG = {
   sheetId: '', mailboxes: ['kim@orgiast.jp','seisaku-team@orgiast.jp'], driveUsers: ['kim@orgiast.jp','seisaku-team@orgiast.jp'],
   gmailDailyLimit: 400, driveDailyLimit: 150,
@@ -23,7 +27,7 @@ export const DEFAULT_CONFIG = {
   vehicleSheetId: '1mo8-hSCA-qDgblGBND-mjPEAF5fZ73etoz_mPeMZMLA', kimNames: ['kim','金','金功勇',''],
   // 正本の期限台帳（config/schedule-autopilot.json の ledgerSheetId と同じ）。他の台帳（各PCが作った写し）は
   // 同じ案件の予定を作らず、正本側の行へ寄せる。空にすると各台帳が独立に予定を作る。
-  calendar: { enabled: true, calendarId: AI_CALENDAR, kimCalendarId: 'kim@orgiast.jp', canonicalSheetId: '1iR9gzpFZxPpNIlPLekkT9ls4YYJyhUmEio4sUU-5okQ' },
+  calendar: { enabled: false, calendarId: AI_CALENDAR, kimCalendarId: 'kim@orgiast.jp', canonicalSheetId: '1iR9gzpFZxPpNIlPLekkT9ls4YYJyhUmEio4sUU-5okQ' },
 };
 export const defaultHome = () => process.env.ORGIAST_HOME || os.homedir();
 export const dataPath = (home, file) => path.join(home, '.claude/deadline-watch', file);
@@ -40,7 +44,8 @@ export function saveJson(file, value) {
 }
 export function loadConfig(home) {
   const saved = readJson(dataPath(home, 'config.json'), {});
-  return { ...DEFAULT_CONFIG, ...saved, calendar: { ...DEFAULT_CONFIG.calendar, ...saved.calendar } };
+  // 台帳からのカレンダー予定の自動生成は停止（2026-12-07 金さん決定）。保存済み設定で再開させない。
+  return { ...DEFAULT_CONFIG, ...saved, calendar: { ...DEFAULT_CONFIG.calendar, ...saved.calendar, enabled: false } };
 }
 // All three tools share a local lock, including the candidate/ID allocation step.
 // Preserve lock generations; exclusive claim files serialize stale takeovers.
@@ -137,7 +142,7 @@ export function parseRows(values, tab = '期限台帳') {
   return values.slice(1).flatMap((cells, i) => {
     if (!cells[header.indexOf('ID')] && !cells[header.indexOf('件名')]) return [];
     const row = Object.fromEntries(FIELDS.map((key, j) => [key, cells[header.indexOf(HEADERS[j])] ?? '']));
-    return [{ ...row, due: parseSheetDate(row.due), notifyCount: Number(row.notifyCount) || 0, rowNumber: i + 2, tab, header }];
+    return [{ ...row, status: normalizeStatus(row.status), due: parseSheetDate(row.due), notifyCount: Number(row.notifyCount) || 0, rowNumber: i + 2, tab, header }];
   });
 }
 export function serializeRow(row) { return FIELDS.map(k => row[k] ?? ''); }
@@ -205,7 +210,7 @@ export function normalizeSeed(input, today = jstDate()) {
   }
   row.due = parseSheetDate(row.due); row.kind = KINDS.includes(row.kind) ? row.kind : 'その他';
   row.assignee ||= row.kind === '支払' ? '経理' : 'kim'; row.detectedAt ||= today;
-  row.status = STATUSES.includes(row.status) ? row.status : row.due ? '未着手' : '候補'; row.notifyCount = 0;
+  row.status = normalizeStatus(row.status); row.notifyCount = 0;
   if (!row.title || !row.sourceId) throw new Error('初期データには件名と出典IDが必要です');
   return row;
 }
@@ -231,10 +236,10 @@ export async function initialize({ home = defaultHome(), sheets = createSheetsCl
     else if (JSON.stringify(existing[0]) !== JSON.stringify(expected)) throw new Error(`${tab}: 見出しが異なります`);
   }
   await sheets.update(config.sheetId, "'使い方'!A2", [
-    ['期限日・担当・やること・根拠を確認。状態は未着手→対応中→完了。不要は不要へ。'],
+    ['期限日・担当・やること・根拠を確認。状態は「未完了」「完了」の2つだけ。完了した行は「完了アーカイブ」シートへ移す。'],
     ['候補は確認後 node tools/deadline-watch.mjs --approve <候補行番号|全部>。期限未確認の候補は期限日を入力してから承認。'],
     ['延期は --defer D-003 --until YYYY-MM-DD、完了は --done D-003、不要は --drop D-003。'],
-    ['残日数と通知履歴は毎朝自動更新。担当がkim以外でも3日前からkimに提示。'],
+    ['残日数と通知履歴は毎朝自動更新。期限の知らせはチャットへのプッシュ（カレンダー予定は作らない）。担当がkim以外でも3日前からkimに提示。'],
   ]);
   const permissionsUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(config.sheetId)}/permissions`;
   const permissions = await request(`${permissionsUrl}?fields=permissions(id,emailAddress,role)`);

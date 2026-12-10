@@ -1,4 +1,4 @@
-# session-status  PC=019  host=019  updated 2026-12-10 18:10 JST
+# session-status  PC=019  host=019  updated 2026-12-10 19:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
 - 案件数: 124
@@ -16,14 +16,14 @@
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
 - 019・cc-pace-1127・停止・最終更新 12/03 11:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・chat-drafts・停止・最終更新 12/10 18:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・chat-drafts・停止・最終更新 12/10 19:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
 - 019・data-019・停止・最終更新 12/10 15:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/10 18:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/10 19:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -57,9 +57,9 @@
 - 019・order-019-20261207-019-r1-priority3・金さん待ち（一部は進行中）・優先度3の3件のうち③PR#1マージは完了・テスト/ビルド緑。①②は人の一度だけのOAuth承認待ち（③のNetlifyデプロイも同じNetlifyログイン待ちに依存）。①はさらに想定より対象が大きいことが判明（cafe-checklist-appではなく別Vercelプロジェクト anniversary-mail、Supabase/Anthropic連携の・期限なし（followup-ledger cafe-netlify-login-1210 / cafe-gas-clasp-default-1210 ともに2026-12-10 23:00 JST）・次:(1) nishi@がNetlifyログインチケット(ticket 41d216da83745ac3e2fe3dae39edb639)をブラウザで承認 (2) nishi@がclasp login(既定ユーザー)をブラウザで承認 → 両方完了後、次回セッションでNetlifyデプロイ・GAS push・4画面確認・記念日メール翌7:00確認まで進める。①はa
 - 019・order-019-20261208-1615-019-shirakawa-send・金さん待ち・指示20261208-1615-019-shirakawa-sendの前提（白川さんemi宛「費用内訳」返信のDRYRUN下書き）が実在しない。実データ確認の結果、該当やり取りはGmailではなくLINE(Beeper)で、chat-drafts配下の全60件超が「下書き未作成」。返信文を書くには(1)大平さん費用1件500円の了承可否 (2)木下さんのPa・期限なし（kimの回答待ち、新しい期限指定なし）・次:ub-20261210073515-8557が解消(kimから3点の回答)されたら、その回答どおりにLINE返信文を作成し送信する。なお重複して登録されていた誤前提（Gmail再認証待ち）のub-20261210074721-dd11は本セッションでanswered処理し8557に一本化した。
 - 019・order-019-20261208-1718-019-rules-master-push・停止・最終更新 12/10 18:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・order-019-20261208-1805-019-p0-model-guard・停止・最終更新 12/10 05:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・order-019-20261208-1939-019-stop-model-usage-rerun・停止・最終更新 12/10 06:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・order-019-20261208-2100-019-recovery-backlog・停止・最終更新 12/10 06:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・order-019-20261208-1805-019-p0-model-guard・完了・P0指示（20261208-1805-019-p0-model-guard）の3項目のうち(2)(3)は既存実装で充足済みを確認、(1)はorder-poll-019.mjsのlaunchCase()がmodelを'sonnet'固定で渡していた実機不一致バグを発見・修正・検証済み。詳細はsummary-019.md「指示ID: 20261208-1805-・期限なし・次:次回order-poll実行時に20261210-1130-019-order-append-only（model: haiku指定）が起動された際、model-usage.jsonlの記録と実際の起動モデルがhaikuで一致することを読み戻して最終確認する。「安いAIに回したか」欄の恒久対応（セッション終了時のcheapAI実績自動記録）は未着手で持ち越し
+- 019・order-019-20261208-1939-019-stop-model-usage-rerun・完了・本orderが求める(a)実行済み登録(b)order-pollモデル修正(c)記録、の3点はいずれも直前セッション（20261208-1805-019-p0-model-guard）で既に実施済みであることを本セッションで独立に実機再検証（executed-order-ids-019.json / order-poll-skip-019.json 登録確認・期限なし・次:次回ポーリングでこのcaseがEXIT.txt=0で終了し実行済み登録されることを確認する（人の操作は不要）。
+- 019・order-019-20261208-2100-019-recovery-backlog・完了・指示対象の4件（rules-master-push・shirakawa-send・p0-model-guard・stop-model-usage-rerun）を実機検証。3件は完了確認、shirakawa-sendはurgent-blocker(ub-20261210082445-1ec5)でkim回答待ちとして正しく待機中。・期限なし・次:kimがub-20261210082445-1ec5の3点に回答したら、次セッションがLINE返信文を作成し送信する。
 - 019・order-019-20261209-1320-019-shared-list・停止・最終更新 12/10 08:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261209-1330-019-session-start-rules・停止・最終更新 12/10 09:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261209-1505-019-stop-rerun-poller-fix・停止・最終更新 12/10 09:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -67,7 +67,7 @@
 - 019・order-019-20261209-1825-019-priority3-execute-now・停止・最終更新 12/10 11:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261209-1827-019-netlify-login-approved・停止・最終更新 12/10 12:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261209-1835-019-rules-jikki-kakunin・停止・最終更新 12/10 12:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・order-019-20261209-rules-master-read-audit-019・停止・最終更新 12/10 07:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・order-019-20261209-rules-master-read-audit-019・停止・最終更新 12/10 19:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261210-1100-019-event-hyakka-mass-listing・停止・最終更新 12/10 14:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261210-rules-origin-migration-019・停止・最終更新 12/10 13:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo・停止・最終更新 12/10 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-10 23:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-11 00:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 212
+- 案件数: 213
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/10 22:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/10 23:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -152,6 +152,7 @@
 - 011・order-011-20261210-2205-011-rules-whole-optimum-gate-amendment・完了・PR #3787 を作成・CI全合格後にマージ（8a085ebcf, 2026-12-10 22:34 JST）。#3786 はマージ済み（af175d84f, 22:12）を確認。summary-011.md に12件の一覧を記録済み・期限2026-12-11 12:00（期限内に完了）・次:なし（#3738 は別指示で OPEN のまま。この指示の範囲外）
 - 011・order-011-20261210-2215-011-cc-usage-pc-standard・完了・標準収集スクリプトと usage-<PC>.md 書式を作成し Drive gb-reports/cc-usage-standard/ へ配置、summary-011 に記録済み・期限2026-12-11 18:00（達成済み）・次:なし（各PCへの展開はふわ）
 - 011・order-011-20261210-2230-011-cc-usage-self-collect・完了・30分おきの自己取得（OrgiastCcUsageSelfCollect011＋drive-sync 経由）を設定し、初回取得成功・Drive 反映・summary-011 記録済み・期限2026-12-11 12:00（達成済み）・次:なし（標準書式の統一は 20261210-2215 側で後日）
+- 011・order-011-20261210-2335-011-gate-amendment-moved-to-014・完了・差し止め対象(2205-011)は22:34に完了済み。証跡をsummary-011に記録・期限なし・次:なし
 - 011・order-011-20261210-pace-011・停止・最終更新 12/10 20:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261210-rules-origin-migration-011・停止・最終更新 12/10 12:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

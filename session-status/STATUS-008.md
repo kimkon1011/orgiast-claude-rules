@@ -1,4 +1,4 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-10 11:51 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-10 11:52 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
 - 案件数: 197
@@ -105,7 +105,7 @@
 - 008・order-008-20261210-0900-008-recovery-backlog・停止・最終更新 12/10 09:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・order-008-20261210-0900-008-recovery-backlog2026-12-10-20261210091523・停止・最終更新 12/10 09:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・order-008-20261210-1130-008-order-append-only-20261210114514・停止・最終更新 12/10 11:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 008・order-008-20261210-1130-008-session-status-restore・停止・最終更新 12/10 11:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・order-008-20261210-1130-008-session-status-restore・停止・最終更新 12/10 11:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・order-008-20261210-1130-008-session-status-restore2026-12-10-20261210113017・停止・最終更新 12/10 11:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・order-008-20261210-rules-origin-migration-0082026-12-10-20261210091523・停止・最終更新 12/10 09:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・order-008-order-008-20261205184514・停止・最終更新 12/05 18:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

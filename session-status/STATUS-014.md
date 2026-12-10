@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-10 13:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-10 14:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 113
@@ -20,7 +20,7 @@
 - 014・codex-014-probe・停止・最終更新 12/03 12:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 014・codex-takeover-1125・停止・最終更新 12/01 16:29、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・D-115 reブース前金: STATUS・金さん待ち・期限切れ（2026-09-30）から57日超過。前金 ¥2,077,369 の支払い完了有無を確認する手段がなく、完了／延期／不要の判断は金さんが必要。・期限なし・次:金さんが「D-115 完了」「D-115 延期 <日付>」「D-115 不要」のいずれかを答える
-- 014・data-014・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・data-014・停止・最終更新 12/10 13:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・dispatch-1122-21・停止・最終更新 11/22 21:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gaprofit-audit-0305・停止・最終更新 12/03 16:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・gas-remind-auth-014-1205・停止・最終更新 12/05 15:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

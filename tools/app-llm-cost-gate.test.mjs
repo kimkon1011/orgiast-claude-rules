@@ -29,6 +29,12 @@ for (const marker of ['@anthropic-ai/sdk', 'new Anthropic(', 'api.anthropic.com'
   test(`new provider marker blocked: ${marker}`, t => assert.equal(fixture(t).run('Edit', { ...edit, new_string: marker }), 'deny'));
 }
 test('Twilio client.messages.create is not treated as Anthropic', t => assert.equal(fixture(t).run('Edit', { ...edit, new_string: 'client.messages.create({ to, body })' }), undefined));
+// Plan-status endpoints under /api/oauth/ consume no tokens and are not billed, so they are outside §2.8.0.
+for (const url of ['https://api.anthropic.com/api/oauth/usage', "fetch('https://api.anthropic.com/api/oauth/profile')"]) {
+  test(`oauth status endpoint passes: ${url}`, t => assert.equal(fixture(t).run('Edit', { ...edit, new_string: url }), undefined));
+}
+test('inference endpoint on the same host is still blocked', t => assert.equal(fixture(t).run('Edit', { ...edit, new_string: 'https://api.anthropic.com/v1/messages' }), 'deny'));
+test('mixing an oauth status URL with an inference URL is blocked', t => assert.equal(fixture(t).run('Edit', { ...edit, new_string: 'const a = "https://api.anthropic.com/api/oauth/usage";\nconst b = "https://api.anthropic.com/v1/messages";' }), 'deny'));
 test('reason naming 3 other AIs passes', t => assert.equal(fixture(t).run('Edit', { ...edit, new_string: '// LLM-PROVIDER-REASON: Gemini 一致1/3, Perplexity 一致2/5, Grok 一致1/5 で品質不足\nnew Anthropic(' }), undefined));
 test('reason naming only 1 other AI is blocked', t => assert.equal(fixture(t).run('Edit', { ...edit, new_string: '// LLM-PROVIDER-REASON: Gemini で品質不足\nnew Anthropic(' }), 'deny'));
 test('reason without other AI names is blocked', t => assert.equal(fixture(t).run('Edit', { ...edit, new_string: '// LLM-PROVIDER-REASON: required feature\nnew Anthropic(' }), 'deny'));

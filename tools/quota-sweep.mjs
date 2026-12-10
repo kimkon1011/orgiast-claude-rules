@@ -533,9 +533,10 @@ export async function createPullRequest({ run, tree, branch, log, spawnImpl, fet
   try {
     return run('gh', args, tree);
   } catch (error) {
-    // gh not installed: fall back to GitHub REST API via credential fill.
-    if (/ENOENT/.test(error.message)) {
-      log(`quota-sweep: gh not found; falling back to GitHub API: ${error.message}`);
+    // gh not installed or not authenticated: fall back to GitHub REST API via credential fill.
+    // exit 4 = gh CLI is present but not logged in (2026-12-10 実測: codex worktree で gh auth 未設定).
+    if (/ENOENT/.test(error.message) || /\(exit 4[,\s)]/.test(error.message)) {
+      log(`quota-sweep: gh not found or not authenticated; falling back to GitHub API: ${error.message}`);
       try {
         return await createPullRequestViaApi({ run, tree, branch, log, spawnImpl, fetchImpl });
       } catch (apiError) {

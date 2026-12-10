@@ -235,6 +235,7 @@ try {
     known.add('rule-write-guard');
     known.add('rules-master-context');
     known.add('discord-drafts-context'); // nested tools/hooks entry is also managed
+    known.add('open-work-shared-context'); // nested tools/hooks entry is also managed
     const managed = command => {
       const text = String(command || '').replace(/\\/g, '/');
       return [...text.matchAll(/(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s"']+))/g)].some(match => {

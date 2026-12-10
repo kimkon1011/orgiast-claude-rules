@@ -697,7 +697,10 @@ try {
     # 他ツールの短命ロックディレクトリ。コピー中に消えて robocopy が exit 9 になる。
     '*.runner-lock',
     # browser profile Session Storage dir (locked while Chrome running)
-    'Session Storage')
+    'Session Storage',
+    # plugins/synced と skills/synced は marketplace 自動同期ファイルで260字越えパスが存在し、
+    # Windows CreateFromDirectory の MAX_PATH 制限(260字)に抵触する。再起動時に再ダウンロードされるためバックアップ不要。
+    'synced')
   # fleet-mail removes its transient request file after each poll; copying it races with that removal.
   $excludeFiles = @('*.tmp', '*.lock', '*.tmp[0-9]*', '*.heartbeat', '.fleet-mail-poll.json',
     'LocalStorage', 'SessionStorage', 'SessionStorage-wal')
@@ -793,7 +796,15 @@ try {
 
   if (Test-Path -LiteralPath $localZip) { Remove-Item -LiteralPath $localZip -Force }
   Add-Type -AssemblyName System.IO.Compression.FileSystem
-  [IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $localZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+  try {
+    [IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $localZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+  } catch {
+    Write-Event ('WARN CreateFromDirectory failed with default path, retrying with long-path prefix: {0}' -f $_)
+    # Windows MAX_PATH(260字) 制限回避のため \\?\ 拡張パスで再試行
+    $longPathStaging = [IO.Path]::GetPathRoot($stagingDir).Replace('\', '\\') + $stagingDir.Substring(2)
+    $longPathZip = [IO.Path]::GetPathRoot($localZip).Replace('\', '\\') + $localZip.Substring(2)
+    [IO.Compression.ZipFile]::CreateFromDirectory($longPathStaging, $longPathZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+  }
   $zipSize = (Get-Item -LiteralPath $localZip).Length
   Write-Event ('zip-created bytes={0}' -f $zipSize)
 

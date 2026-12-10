@@ -103,7 +103,7 @@ test('DiscordユーザーIDは404時にDMチャンネルを作って履歴を読
     calls.push({url:String(url),init});
     if(calls.length===1) return new Response('not found',{status:404});
     if(calls.length===2) return Response.json({id:'dm-1'});
-    return Response.json([{id:'m1',timestamp:'2026-11-10T00:00:00.000Z',author:{bot:false,username:'satou'},content:'了解です'}]);
+    return Response.json([{id:'m1',timestamp:'2026-11-25T00:00:00.000Z',author:{bot:false,username:'satou'},content:'了解です'}]);
   }});
   assert.equal(result.target,'dm-1');
   assert.equal(JSON.parse(calls[1].init.body).recipient_id,'1423319951980232744');
@@ -253,7 +253,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-sent',
               labelIds: ['SENT'],
-              internalDate: '1794477600000', // 2026-11-12T10:00:00Z
+internalDate: '1794564000000', // 2026-11-13T10:00:00Z (30日以内)
               payload: {
                 headers: [
                   { name: 'From', value: 'seisaku-team@orgiast.jp' },
@@ -265,7 +265,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-recv',
               labelIds: ['INBOX'],
-              internalDate: '1794564000000', // 2026-11-13T10:00:00Z
+internalDate: '1794650400000', // 2026-11-14T10:00:00Z (30日以内)
               payload: {
                 headers: [
                   { name: 'From', value: 'client@example.com' },
@@ -277,7 +277,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-draft',
               labelIds: ['DRAFT'],
-              internalDate: '1794650400000', // 2026-11-14T10:00:00Z
+internalDate: '1794736800000', // 2026-11-15T10:00:00Z (30日以内)
               payload: {
                 headers: [
                   { name: 'From', value: 'seisaku-team@orgiast.jp' },
@@ -379,7 +379,7 @@ test('resolveKimApprovedRecipient はメンバーディレクトリの社内メ�
   assert.equal(result.source,'discord-member-directory');
 });
 
-test('resolveKimApprovedRecipient はディレクトリにないDiscord ID（個別DM）も社内扱いにする（2026-12-05）', async () => {
+test('resolveKimApprovedRecipient はディレクトリにないDiscord IDも社内扱いで許可する（全てのDiscordは社内: 2026-12-05 変更）', async () => {
   const result=await resolveKimApprovedRecipient('discord','111111111111111111',{
     internalSenders: loadInternalSenders(),
     getDiscordMembersImpl: async () => [],

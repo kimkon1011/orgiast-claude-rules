@@ -1,6 +1,6 @@
-# session-status  PC=018  host=018  updated 2026-12-10 19:05 JST
+# session-status  PC=018  host=018  updated 2026-12-10 20:05 JST
 
-- claude auth: auth status タイムアウト
+- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 142
 
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -30,7 +30,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/10 19:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/10 20:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -80,7 +80,7 @@
 - 018・order-018-20261210-0900-018-recovery-backlog・完了（kim待ちの残作業あり）・指示1(bihin-script-reauth 12:00期限)は白川さんの無応答を実機確認し、kim-inboxへ緊急ask(ki-20261210011121-9ddd、期限12:00、全文自己完結の手順)として一本化済み。指示2(期限超過の依頼台帳処理)は018担当分(lahaina IGトークン受け皿)を実機再確認し、台帳更新は中継拒否の既知不良で書・期限2026-12-10 18:00 JST（備品管理表の件はkim対応待ちで12:00）・次:kimがki-20261210011121-9ddd(緊急・期限12:00)に沿って備品管理表の両GASトリガーを再設定→次回018セッションで承認エラー解消を実地確認。
 - 018・order-018-20261210-1130-018-order-append-only・停止・最終更新 12/10 12:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261210-1130-018-orderfile-incident-and-hsr-reissue・完了・指示ID 20261210-1130-018-orderfile-incident-and-hsr-reissue は、同時刻（2026-12-10 11:48 JST台）に起動した別セッション（w018-PC、同一指示ID）が既に実体作業（order-018.md消失事故の照合、261220HSR体制10名の現状整理、佐藤優奈さんへのDiscord DM送・期限2026-12-11 18:00 JST（佐藤さん無回答時の金さんへの報告期限）・次:佐藤優奈さんからの回答（261220HSR体制の確定人数・不足役割、リストバンド7,500本への増量可否）待ち。回答が無ければ次回018セッションで再確認し、期限2026-12-11 18:00 JSTまでに金さんへ報告する。executed-order-ids-018.jsonに本指示IDを追記済みのため、この指示自体の再起動は発生しない見込み。
-- 018・order-018-20261210-1852-018-furuyakami-9layout-and-disposal-list・停止・最終更新 12/10 19:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・order-018-20261210-1852-018-furuyakami-9layout-and-disposal-list・進行中（一部未完了・次セッションへ引き継ぎ）・指示の2点（9台版レイアウト確定、処分対象リストB案）はスプレッドシート3タブ（9台版配置サマリー／現場番号対応表／処分対象リストB案、ID 1-kiTzMfdsuG222vHXWDxhY60FLZxRgVWihy_jAYxF9I）に実データで完成・read-back確認済み。処分候補47件・45.06m³の確認依頼は kim-inbox（ki-202612・期限本日2026-12-10 22:00（スプレッドシート・補足Docは期限内完成。スライド反映のみ残作業）・次:次セッションでスライド6「コンテナ9台の配置」・8「12台の計画を9台に落とし込む考え方」を確定内容（現場番号対応表タブの想定対応＋現地確認手順、9台版配置サマリーの容量再計算、処分候補97件の状況）で更新し、更新後にふわへ現場Discord再共有を依頼する。金さん判断待ち: 処分候補47件の実行可否・営業確認要否（kim-inbox ki-20261210
 - 018・order-018-20261210-rules-origin-migration-018・停止・最終更新 12/10 09:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

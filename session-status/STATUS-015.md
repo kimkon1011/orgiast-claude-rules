@@ -1,4 +1,4 @@
-# session-status  PC=015  host=015CAFE  updated 2026-12-11 02:06 JST
+# session-status  PC=015  host=015CAFE  updated 2026-12-11 03:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 77
@@ -12,7 +12,7 @@
 - 015・data-015・停止・最終更新 12/08 10:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fleet-directive-gh006・停止・最終更新 12/01 19:39、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fleet-inbound-router-lahaina・進行中・kim-PC からの fleet-mail 催促2件（inbound-router lahaina）には返信済み（status=done を読み戻し済み）。恒久修正の PR #2873（fleet-chase の再送で旧 execCwd を @rules-repo へ置き換え）は automerge で CI 待ち・期限なし・次:PR #2873 が MERGED になったことを gh pr view で読み戻す。CI が失敗したら Codex に修正を戻す
-- 015・followup-ledger・停止・最終更新 12/11 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・followup-ledger・停止・最終更新 12/11 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・gb-reports-drive-sync-1204・完了・自動配置タスクが稼働中、Drive API の読み戻しで確認済み、ふわ向けの記載を summary-015.md に反映済み・期限なし・次:なし（古い latest-order-poll-015.md の重複を消すかどうかは、承認が出た場合だけ対応）
 - 015・gb478・停止・最終更新 12/05 16:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・gemini-usage-202611・停止・最終更新 11/26 06:09、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -53,7 +53,7 @@
 - 015・order-015-20261210-1130-015-order-append-only・停止・最終更新 12/10 12:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261210-1130-015-session-status-restore・停止・最終更新 12/11 01:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・order-015-20261210-rules-origin-migration-015・停止・最終更新 12/10 11:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・order-poll-state-015・停止・最終更新 12/11 01:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・order-poll-state-015・停止・最終更新 12/11 02:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・primix-proposal-1125・金さん待ち・提案書の原稿 v2 と送付文 v2 は完成（未送信）。【要確認】は差出人名だけ。送付期限 12/4 が金さんの不在（11/27〜12/5）と重なるため、送ってよいかと差出人を kim-inbox ki-20261126231652-745d に登録済み。Google スライド化は未着手（社内に作成ツールがなく、design-deck は PDF 出力）。案件・期限2026-12-03 18:00（12/4 の送付に間に合わせるための判断期限）・次:金さんか佐藤さんが送付を決めたら、原稿を PDF 化して添付し seisaku-team@ から送る。並行して、スライド化と案件一覧への登録（仮ID 270417PRMX）を進める
 - 015・reply-wait-collect-1125・停止・最終更新 11/25 09:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・resume-154-155-1127・停止・最終更新 11/27 08:17、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する

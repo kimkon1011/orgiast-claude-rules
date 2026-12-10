@@ -31,7 +31,7 @@ function runPs1(scriptPath, args, env) {
   }
 }
 
-test('PS1: 理由なし opus を拒否 (exit 2)', { skip: !ps5Available() }, (t) => {
+test('PS1: 理由なし sonnet を拒否 (exit 2)', { skip: !ps5Available() }, (t) => {
   const dir = tempDir(t);
   const scriptPath = path.join(dir, 'test-run.ps1');
   const template = fs.readFileSync(
@@ -40,15 +40,15 @@ test('PS1: 理由なし opus を拒否 (exit 2)', { skip: !ps5Available() }, (t)
   );
   fs.writeFileSync(scriptPath, template, 'utf8');
 
-  const result = runPs1(scriptPath, '-Model opus', { CC_CLAUDE_EXE: 'echo' });
+  const result = runPs1(scriptPath, '-Model sonnet', { CC_CLAUDE_EXE: 'echo' });
   assert.equal(result.exitCode, 2, `expected exit 2 got ${result.exitCode}: ${result.stdout}`);
   const statusFile = path.join(dir, 'STATUS-LAUNCH.txt');
   assert.ok(fs.existsSync(statusFile), 'STATUS-LAUNCH.txt should exist');
   const status = fs.readFileSync(statusFile, 'utf8').trim();
-  assert.match(status, /REJECTED opus/);
+  assert.match(status, /REJECTED sonnet/);
 });
 
-test('PS1: 理由つき opus が通る (exit 0)', { skip: !ps5Available() }, (t) => {
+test('PS1: 理由つき sonnet が通る (exit 0)', { skip: !ps5Available() }, (t) => {
   const dir = tempDir(t);
   const scriptPath = path.join(dir, 'test-run2.ps1');
   const template = fs.readFileSync(
@@ -57,7 +57,7 @@ test('PS1: 理由つき opus が通る (exit 0)', { skip: !ps5Available() }, (t)
   );
   fs.writeFileSync(scriptPath, template, 'utf8');
 
-  const result = runPs1(scriptPath, '-Model opus -ModelReason "this is a long enough reason for opus use"', {
+  const result = runPs1(scriptPath, '-Model sonnet -ModelReason "copy 300 rows of fixed-format data"', {
     CC_CLAUDE_EXE: 'echo',
     CC_MODEL_USAGE_FILE: path.join(dir, 'model-usage.jsonl'),
     USERPROFILE: dir,
@@ -75,12 +75,12 @@ test('PS1: 理由つき opus が通る (exit 0)', { skip: !ps5Available() }, (t)
     const content = fs.readFileSync(logFile, 'utf8').trim();
     assert.ok(content);
     const parsed = JSON.parse(content);
-    assert.equal(parsed.model, 'opus');
+    assert.equal(parsed.model, 'sonnet');
     assert.ok(parsed.reason.length >= 10);
   }
 });
 
-test('PS1: sonnet 既定は通る (exit 0)', { skip: !ps5Available() }, (t) => {
+test('PS1: 既定 opus は理由なしで通る (exit 0)', { skip: !ps5Available() }, (t) => {
   const dir = tempDir(t);
   const scriptPath = path.join(dir, 'test-run3.ps1');
   const template = fs.readFileSync(
@@ -89,7 +89,7 @@ test('PS1: sonnet 既定は通る (exit 0)', { skip: !ps5Available() }, (t) => {
   );
   fs.writeFileSync(scriptPath, template, 'utf8');
 
-  const result = runPs1(scriptPath, '-Model sonnet', {
+  const result = runPs1(scriptPath, '', {
     CC_CLAUDE_EXE: 'echo',
     CC_MODEL_USAGE_FILE: path.join(dir, 'model-usage.jsonl'),
     USERPROFILE: dir,
@@ -101,10 +101,12 @@ test('PS1: sonnet 既定は通る (exit 0)', { skip: !ps5Available() }, (t) => {
   }
 
   const statusFile = path.join(dir, 'STATUS-LAUNCH.txt');
-  assert.equal(fs.existsSync(statusFile), false, 'STATUS-LAUNCH.txt should not exist for sonnet');
+  assert.equal(fs.existsSync(statusFile), false, 'STATUS-LAUNCH.txt should not exist for default opus');
+  const parsed = JSON.parse(fs.readFileSync(path.join(dir, 'model-usage.jsonl'), 'utf8').replace(/^﻿/, '').trim());
+  assert.equal(parsed.model, 'opus');
 });
 
-test('PS1: haiku も通る', { skip: !ps5Available() }, (t) => {
+test('PS1: 理由なし haiku は拒否 (exit 2)', { skip: !ps5Available() }, (t) => {
   const dir = tempDir(t);
   const scriptPath = path.join(dir, 'test-run4.ps1');
   const template = fs.readFileSync(
@@ -119,7 +121,7 @@ test('PS1: haiku も通る', { skip: !ps5Available() }, (t) => {
     USERPROFILE: dir,
   });
 
-  if (result.exitCode !== 0) return;
-  const statusFile = path.join(dir, 'STATUS-LAUNCH.txt');
-  assert.equal(fs.existsSync(statusFile), false);
+  assert.equal(result.exitCode, 2, `expected exit 2 got ${result.exitCode}: ${result.stdout}`);
+  const status = fs.readFileSync(path.join(dir, 'STATUS-LAUNCH.txt'), 'utf8').trim();
+  assert.match(status, /REJECTED haiku/);
 });

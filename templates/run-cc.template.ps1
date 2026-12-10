@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
 グロボ用 claude -p ランチャーテンプレート。PowerShell 5.0+ 互換。
-既定モデルは sonnet。opus は -ModelReason 10 文字以上必須。
+既定モデルは opus（fable 可）。sonnet / haiku は切り出した簡単な作業だけで -ModelReason 10 文字以上必須。
 #>
 param(
-  [string]$Model = 'sonnet',
+  [string]$Model = 'opus',
   [string]$ModelReason = '',
   [string]$CaseDir = ''
 )
@@ -13,9 +13,9 @@ $ErrorActionPreference = 'Stop'
 
 # ---- model policy ----
 $rejected = $false
-if ($Model -eq 'sonnet' -or $Model -eq 'haiku') {
+if ($Model -eq 'opus' -or $Model -eq 'fable') {
   # 許可
-} elseif ($Model -eq 'opus' -or $Model -like 'opus-*') {
+} elseif ($Model -eq 'sonnet' -or $Model -eq 'haiku') {
   if ([string]::IsNullOrEmpty($ModelReason) -or $ModelReason.Length -lt 10) {
     $rejected = $true
   }

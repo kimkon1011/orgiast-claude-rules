@@ -136,6 +136,16 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
       archiveFile(file, path.join(home, '.claude/backups/rules-canon', hash, relative));
       if (pc) archiveFile(file, path.join(repo, 'archive/rules-sources-20261203', pc, relative));
       if (!fs.readFileSync(file).equals(bytes)) throw new Error(`Source changed before replacement: ${relative}`);
+
+      // SKILL.md body shrink guard: abort if notice would shrink body by >50%
+      if (/SKILL\.md$/i.test(file)) {
+        const origLen = String(text).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').length;
+        const noticeLen = notice.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').length;
+        if (origLen > 0 && noticeLen < origLen * 0.5) {
+          throw new Error(`SKILL.md body would shrink by >50% (${origLen}→${noticeLen} bytes): ${relative}`);
+        }
+      }
+
       fs.writeFileSync(file, notice); if (fs.readFileSync(file, 'utf8') !== notice) throw new Error(`Notice readback failed: ${relative}`);
     }
     changed.push(relative);

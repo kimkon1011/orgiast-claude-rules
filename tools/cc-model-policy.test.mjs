@@ -8,34 +8,37 @@ import { auditRunCcScripts } from './cc-launcher-audit.mjs';
 import { dailySummary, defaultUsageFile } from './cc-model-usage-daily.mjs';
 import { classifyCommand, dailyCheck, dailyFromFile } from './grobo-direct-check.mjs';
 
-// T1: opus固定の旧テンプレ相当(fixture)が audit で検出され、新テンプレは opus 理由なしで拒否
-test('T1 opus固定の旧テンプレを audit が検出し、理由なし opus を拒否', () => {
+// T1: sonnet / haiku 固定の旧テンプレ相当(fixture)が audit で検出され、opus 固定は違反にならない
+test('T1 sonnet・haiku 固定の旧テンプレを audit が検出し、opus 固定は検出しない', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-test-t1-'));
-  const runDir = path.join(home, 'gb-reports', 'old-task');
-  fs.mkdirSync(runDir, { recursive: true });
-  // opus 固定の旧テンプレ相当
-  fs.writeFileSync(path.join(runDir, 'run-cc.ps1'), "@('-p','--model','opus')");
+  const oldDir = path.join(home, 'gb-reports', 'old-task');
+  const haikuDir = path.join(home, 'gb-reports', 'haiku-task');
+  const newDir = path.join(home, 'gb-reports', 'new-task');
+  for (const d of [oldDir, haikuDir, newDir]) fs.mkdirSync(d, { recursive: true });
+  // sonnet 固定の旧テンプレ相当
+  fs.writeFileSync(path.join(oldDir, 'run-cc.ps1'), "@('-p','--model','sonnet')");
+  fs.writeFileSync(path.join(haikuDir, 'run-cc-task.ps1'), "@('-p','--model','haiku')");
+  // opus 固定は基本どおりなので違反ではない
+  fs.writeFileSync(path.join(newDir, 'run-cc.ps1'), "@('-p','--model','opus')");
   const result = auditRunCcScripts(path.join(home, 'gb-reports'));
-  assert.equal(result.total, 1);
-  assert.equal(result.opusHardcoded, 1);
-  assert.equal(result.files.length, 1);
-  assert.match(result.files[0].file, /run-cc\.ps1$/);
-
-  // 新テンプレ: 理由なし opus は rejected
-  const emptyReason = resolveModel({ model: 'opus', reason: '' });
-  assert.equal(emptyReason.rejected, true);
-  const shortReason = resolveModel({ model: 'opus', reason: 'short' });
-  assert.equal(shortReason.rejected, true);
-  const goodReason = resolveModel({ model: 'opus', reason: 'because this task needs higher quality output for review' });
-  assert.equal(goodReason.rejected, false);
-  assert.equal(goodReason.model, 'opus');
-  assert.equal(goodReason.reason, 'because this task needs higher quality output for review');
+  assert.equal(result.total, 3);
+  assert.equal(result.nonOpusHardcoded, 2);
+  assert.deepEqual(result.files.map((f) => f.model).sort(), ['haiku', 'sonnet']);
+  assert.ok(result.files.every((f) => /run-cc.*\.ps1$/.test(f.file)));
 });
 
-// T2: 理由つき opus が通りログに理由
-test('T2 理由つき opus が通りログに理由を記録', () => {
-  const resolved = resolveModel({ model: 'opus', reason: 'because this is a complex review task' });
-  assert.equal(resolved.rejected, false);
+// T2: 既定は opus。理由なしで通りログに記録
+test('T2 既定 opus は理由なしで通りログに記録', () => {
+  const unset = resolveModel({});
+  assert.equal(unset.rejected, false);
+  assert.equal(unset.model, 'opus');
+  const empty = resolveModel({ model: '  ' });
+  assert.equal(empty.model, 'opus');
+  assert.equal(empty.rejected, false);
+  const opus = resolveModel({ model: 'opus' });
+  assert.equal(opus.rejected, false);
+  const fable = resolveModel({ model: 'fable' });
+  assert.equal(fable.rejected, false);
 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-test-t2-'));
   const logFile = path.join(home, 'model-usage.jsonl');
@@ -49,14 +52,18 @@ test('T2 理由つき opus が通りログに理由を記録', () => {
   assert.ok(parsed.ts);
 });
 
-// T3: 理由なし opus 拒否
-test('T3 理由なし opus 拒否', () => {
-  const noReason = resolveModel({ model: 'opus' });
-  assert.equal(noReason.rejected, true);
-  const emptyReason = resolveModel({ model: 'opus', reason: '' });
-  assert.equal(emptyReason.rejected, true);
-  const whitespaceReason = resolveModel({ model: 'opus', reason: '   ' });
-  assert.equal(whitespaceReason.rejected, true);
+// T3: sonnet / haiku は切り出した作業の理由（10文字以上）が無ければ拒否
+test('T3 理由なし sonnet・haiku 拒否、理由つきは通る、未知モデルは拒否', () => {
+  for (const model of ['sonnet', 'haiku']) {
+    assert.equal(resolveModel({ model }).rejected, true);
+    assert.equal(resolveModel({ model, reason: '' }).rejected, true);
+    assert.equal(resolveModel({ model, reason: '   ' }).rejected, true);
+    assert.equal(resolveModel({ model, reason: 'short' }).rejected, true);
+    const good = resolveModel({ model, reason: 'CSV 300 行の定型転記だけを切り出し' });
+    assert.equal(good.rejected, false);
+    assert.equal(good.model, model);
+  }
+  assert.equal(resolveModel({ model: 'gpt-5' }).rejected, true);
 });
 
 // T5: 日次集計と pace レポート opus 比率

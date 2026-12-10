@@ -1,16 +1,20 @@
 /**
  * CC モデルポリシー。
  * グロボが起動する claude -p のモデルを検証・記録する。
- * 既定 sonnet、haiku 可。opus は reason 10 文字以上が必要。
+ * 既定 opus（基本）、fable 可。sonnet・haiku は opus が切り出した簡単な作業だけで、reason 10 文字以上が必要。
+ * （RULES-MASTER「Claude Codeのセッションはopusを基本にする」2026-12-10）
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** 許可するモデル名。opus は制限付き。 */
-const ALLOWED = new Set(['sonnet', 'haiku', 'opus']);
+/** 許可するモデル名。sonnet・haiku は制限付き。 */
+const ALLOWED = new Set(['opus', 'fable', 'sonnet', 'haiku']);
 
-/** opus と判定するモデル名のリスト（前方一致）。 */
-const OPUS_NAMES = ['opus'];
+/** 既定モデル。 */
+export const DEFAULT_MODEL = 'opus';
+
+/** 理由が必要なモデル名のリスト（前方一致）。 */
+const REASON_REQUIRED = ['sonnet', 'haiku'];
 
 /**
  * モデルを解決する。
@@ -18,14 +22,14 @@ const OPUS_NAMES = ['opus'];
  * @returns {{model:string, reason:string, rejected:boolean}}
  */
 export function resolveModel({ model, reason } = {}) {
-  const m = String(model ?? '').toLowerCase().trim();
+  const m = String(model ?? '').toLowerCase().trim() || DEFAULT_MODEL;
   const r = String(reason ?? '').trim();
 
   if (!ALLOWED.has(m)) {
-    return { model: m || '(empty)', reason: r, rejected: true };
+    return { model: m, reason: r, rejected: true };
   }
 
-  if (OPUS_NAMES.some((n) => m.startsWith(n))) {
+  if (REASON_REQUIRED.some((n) => m.startsWith(n))) {
     const rejected = r.length < 10;
     return { model: m, reason: r, rejected };
   }

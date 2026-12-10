@@ -46,6 +46,17 @@ Codex・Cursor禁止の節で「実装・調査は Claude Code で行う」と�
 - 無人実行は `copilot -p` に `--no-ask-user` と、必要な範囲の `--allow-tool`（または `--assisted-approval`）を付ける。`--allow-all` および `--yolo` は使わない
 - 認証は各PCの既存ブラウザで認可する。パスワード入力が本当に要るときだけ報告する。トークン・パスワードを報告やログに書かない
 
+## Claude Codeのセッションはopusを基本にする（2026-12-10、金功勇指示）
+事故の型：各PCのポーラー・起動cmd・予約ジョブ・settings の既定モデルがsonnetになっており、指揮・判断・本作業までsonnetで走っていた。
+ルール：
+1. Claude Codeのセッションは、手動・ポーラー・起動cmd・予約ジョブ・グロボやふわが起動する -p のすべてで、opus を基本（指揮・判断・本作業）として起動する。
+2. sonnet や安いAIは、opus のセッションが切り出した簡単な作業（定型の書き出し・転記・整形・大量の単純処理）にだけ使う。sonnet を基本にしてセッションを起動しない。
+3. Fable の指定があるときは Fable でよい。
+4. 各PCの既定値（settings.json の model、ポーラーの既定、起動cmdの雛形、予約ジョブ）も opus にそろえる。ポーラーにモデルの振り分けがある場合は「基本は opus、簡単な作業だけ sonnet や安いAI」にする。
+5. 対象は全PC・全アカウント・全AI。
+- 既存規定との関係（指示 20261210-2130-011-rule-opus-base）：本文の「1.18 Opus vs Sonnet の default は Sonnet」、優先順位表の「Opus（品質差が実測されたタスクのみ）・要正当化」、グロボ直接作業ルールの「既定モデルは sonnet、opus は理由必須」、収録資料 feedback_sonnet_as_default は、この節と矛盾するため金さんの明示指示によりこの節に合わせて改めた。ほかの節にある「既定は Opus」「迷ったら Opus」（1.13・モデル節）はこの節と同じ趣旨。ほかの既存規定は緩めない（Fable の使用条件 §1.16、安いAIへの委譲、送信ゲート等はそのまま）。
+- 仕組み：グロボ用ランチャー雛形（templates/run-cc.template.ps1）と tools/lib/cc-model-policy.mjs は、既定 opus、sonnet・haiku は切り出した作業の内容を -ModelReason（10文字以上）に書いたときだけ通す。tools/cc-launcher-audit.mjs は run-cc*.ps1 の sonnet・haiku 固定を検出する。
+
 ## グロボは指示のみ、結果はクラウドのファイル（2026-12-09 21:00 金さん・使用量削減のため）
 - グロボは、特に指示がない限り、各PC・各AIへは指示を出すだけにし、PCを見に行って確認・修正はしない。結果は各PC・各AIがクラウドのファイル（gb-reportsまたはGitHub）に書き、ふわ・ドットはそれを読む。急ぎなど金さんから特に指示がある場合だけ、グロボが見に行ってよい（2026-12-09 21:00 金さん、使用量削減のため）
 
@@ -6707,8 +6718,8 @@ function dropNulls(o) {
 <a id="rule-f36b3122f351e0a1"></a>
 <!-- rule-block:f36b3122f351e0a1 -->
 1. **claude -p 起動の1コマンド**（run-cc.ps1 経由を含む）
-   - 既定モデルは `sonnet`。
-   - `opus` を使用する場合は `-ModelReason` に10文字以上の理由を必須とする。
+   - 既定モデルは `opus`（2026-12-10 金功勇指示で改定。旧: 既定 sonnet・opus は理由必須）。`fable` の指定があるときは `fable` でよい。
+   - `sonnet`・`haiku` は opus のセッションが切り出した簡単な作業にだけ使い、`-ModelReason` に10文字以上で作業内容を書く。
    - モデルポリシー違反は起動前に STATUS-LAUNCH.txt に記録され exit 2 で終了する。
 <!-- end-rule-block -->
 
@@ -6738,7 +6749,7 @@ function dropNulls(o) {
 
 <a id="rule-3b91d76a2346fd92"></a>
 <!-- rule-block:3b91d76a2346fd92 -->
-- `cc-launcher-audit.mjs --root <path>`: 既存 run-cc*.ps1 の opus 固定を検出する。
+- `cc-launcher-audit.mjs --root <path>`: 既存 run-cc*.ps1 の sonnet・haiku 固定を検出する（2026-12-10 改定。旧: opus 固定を検出）。
 - `cc-model-usage-daily.mjs --file <jsonl> --date <date>`: モデル使用の日次集計。
 - `grobo-direct-check.mjs --file <path> | --date <date>`: グロボ直接コマンドの違反検査。違反0で PASS。
 <!-- end-rule-block -->
@@ -10600,18 +10611,19 @@ Bash tool から `codex exec` サブコマンド（あるいはインストー�
 | 2 | Codex（コード実装）/ 定額枠内のツール | 定額内 |
 | 3 | Haiku（分類・抽出・軽処理） | 最小従量 |
 | 4 | Sonnet（量産・ドラフト・調査） | 低従量 |
-| 5 | Opus（品質差が実測されたタスクのみ） | 高従量・要正当化 |
+| 5 | Opus（セッションの基本。指揮・判断・本作業。2026-12-10 改定で正当化は不要。上の行は Opus のセッションが切り出した簡単な作業の行き先） | 高従量 |
 | 禁止 | 実装・量産・分類・サブエージェントへの Fable 指定（§1.16） | Opus の2倍単価 |
 <!-- end-rule-block -->
 
 <a id="rule-5474d252ffd659c8"></a>
 <!-- rule-block:5474d252ffd659c8 -->
-## 1.18 Opus vs Sonnet の default は Sonnet（品質差が無いタスクは全部 Sonnet）
+## 1.18 Opus vs Sonnet の default は Opus（2026-12-10 金功勇指示で改定。旧「default は Sonnet」）
 <!-- end-rule-block -->
 
 <a id="rule-421812526daa4335"></a>
 <!-- rule-block:421812526daa4335 -->
-コスト意識として Sonnet を default モデル とする。Opus は「Sonnet では品質が明らかに落ちる」と実測で判明したタスクにだけ使う。
+【2026-12-10 改定】Claude Code のセッションは Opus を基本（指揮・判断・本作業）として起動する。Sonnet・安いAIは、Opus のセッションが切り出した簡単な作業（定型の書き出し・転記・整形・大量の単純処理）にだけ使う。正本冒頭の「Claude Codeのセッションはopusを基本にする」が優先する。
+以下の判定プロトコル・Why・How to apply は旧方針（2026-06-06「Sonnet を default」）の記録で、Sonnet からセッションを始める手順としては使わない。「Sonnet で十分な例」は、切り出してよい簡単な作業の参考としてだけ使う。
 <!-- end-rule-block -->
 
 <a id="rule-6b9e1f7c9373b9c1"></a>
@@ -69853,7 +69865,8 @@ metadata:
 
 <a id="rule-cc163797483ac1b8"></a>
 <!-- rule-block:cc163797483ac1b8 -->
-**Sonnet を default モデル**とする。Opus は「Sonnet で品質が明らかに落ちる」と実測で判明したタスクにだけ使う。
+【2026-12-10 引退】この記録は旧方針。現行は正本冒頭「Claude Codeのセッションはopusを基本にする」（Opus が基本、Sonnet・安いAIは切り出した簡単な作業だけ）。
+旧本文: **Sonnet を default モデル**とする。Opus は「Sonnet で品質が明らかに落ちる」と実測で判明したタスクにだけ使う。
 <!-- end-rule-block -->
 
 <a id="rule-4ddcb4c73f134de1"></a>

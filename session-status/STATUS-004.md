@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-11 19:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-11 20:13 JST
 
-- claude auth: {"at":"2026-12-11T10:13:14.651Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 134
+- claude auth: {"at":"2026-12-11T11:13:13.943Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 135
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -91,6 +91,7 @@
 - 004・order-004-20261211-0915-004-lahaina-jimoty-result・金さん待ち・ジモティー求人投稿は本人確認（生年月日・性別＋携帯SMS認証）が必須で停止。18:43の結果とDrive同期の修正・モデル記録の設定は完了し、Drive の summary-004.md / usage-004.md を読み戻し済み・期限2026-12-11 12:00 JST・次:金さんが担当者の生年月日・性別・SMSが届く携帯番号と、コードを伝える人を決める→004が入力・投稿・URLを summary-004 に記録
 - 004・order-004-20261211-1130-004-lahaina-jimoty-cause・完了・3項目（summary-004 の Drive 同期検証、認証要件の事前確認手順、exit=0 の完了誤表示）を調査し、修正と実物検証まで済ませた。報告は summary-004.md の「20261211-1130-004-lahaina-jimoty-cause」。・期限なし・次:（PR #3812 はマージ済み）次回以降の order で STATUS-LAUNCH.txt に OUTCOME 行が出ることを確認。
 - 004・order-004-20261211-1500-004-pace-minpaku-listings・金さん待ち・照合表（11か所・正の値）は完成し、summary-004 に記録した。Beds24 の申込みは金さんの承認が必要なので、承認パックを記録して止めた。駐車台数と定休日は公式に記載がなく、宿側の確認待ち。照合表への kim の編集権限付与は、組織の承認が必要で止まった。・期限2026-12-11 21:00（order 期限）・次:承認と、スマホ番号・許可種別をもらったら、Co-Reception で1か月の無料トライアルを申し込み、管理画面の見積りを読み戻す。宿側の回答が来たら、照合表の駐車・定休日を確定にする。
+- 004・order-004-20261211-1948-004-lahaina-jimoty-submit・金さん待ち・ジモティー法人認証の提出直前で停止。ファイルを選んだ時点で印鑑証明書がジモティーへ送られる（社外送信・取り消し不可）が、金さん本人の承認原文が見つからない。・期限提出 2026-12-12 12:00 JST・次:金さんが「はい」なら、Chrome「牛窓」で upload\lahaina-inkan-shomeisho-1.jpg を1枚目に選択→法人番号3260001041700→「画像提出」→文言を summary-004 へ記録→審査完了後に求人投稿しURL記録。金さん待ち：①印鑑証明書画像を提出してよいか ②投稿時の生年月日・性別に代表取締役の値を使ってよいか
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

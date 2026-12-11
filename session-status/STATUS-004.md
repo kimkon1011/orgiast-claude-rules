@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-11 21:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-11 22:13 JST
 
-- claude auth: {"at":"2026-12-11T12:13:13.483Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 131
+- claude auth: {"at":"2026-12-11T13:13:13.730Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 130
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -33,7 +33,6 @@
 - 004・fuwa-1202-pending・完了・12/9 に 000 の Beeper 中継が復旧しており、未読画像10件を取得・確認した（img-souko/image-notes.json）。3901 ワイヤーの件は 12/6 に河原木さん自身がアクセサリーバッグへ電源コード1・ワイヤー2・鴨居フック2を入れ、備品管理表3901の備考も記入済み。返事案 reply-souko.txt は古くなったため・期限なし・次:なし（REPORT.md の金さん判断4件は別途 kim-inbox／REPORT で扱う）
 - 004・fuwa-1916・金さん待ち・社内返事と原価記録は済み。残る3点（12/11途中参加・1/17コミュニティ返事の送信・orgiast.jpのDNS認証修正）は金さんの判断が要る。kim-inbox ki-20261208174749-0564 に積んである。・期限2026-12-10（コミュニティ側の目安日）。12/11 10:00 はネクステージ様プレゼン当日。・次:kim-inbox の ask に答えてもらう。12/11 ネクステージ様プレゼンに途中参加するかを決める。
 - 004・fuwa-1916-probe・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・gb-reports-drive-sync-1204・完了・handoff-audit:5d4b8e402c8b45bb（f751a361 / CI完了待ち先送り）の再発検証を実施。再発なしを確認しサマリに記録・期限なし・次:なし（本検証は完了）。次セッションでは autopilot（民泊稼働95%維持）に戻る
 - 004・gb236-handoff-1129・停止・最終更新 11/29 01:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb340-rest-0115・停止・最終更新 12/03 01:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・gb478・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

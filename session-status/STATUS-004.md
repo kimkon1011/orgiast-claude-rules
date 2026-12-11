@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 02:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 03:13 JST
 
-- claude auth: {"at":"2026-12-11T17:13:16.077Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 125
+- claude auth: {"at":"2026-12-11T18:13:15.690Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 123
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -99,9 +99,7 @@
 - 004・plan3oku-13-minpaku-1126・停止・最終更新 11/26 21:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・reply-drafts-1125・停止・最終更新 11/25 19:09、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 004・routine-handover-1203-exclude・停止・最終更新 12/03 13:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・rule-seiri-0130-004・完了・調査と REPORT.md は完了。session-cap-guard は正本の金さん決定(t1634u)と整合しており、金さんの判断は不要・期限なし・次:なし（8台の配布確認は000の統合担当）
 - 004・rule-seiri-0500-004・金さん待ち・依頼1〜6は完了（REPORT.md）。依頼7の一時worktree・Tempフォルダの削除が削除ガードで止まり、許可待ち（kim-inbox ki-20261208152718-3818）・期限なし・次:「消してよい」なら git -C nightly-repo worktree remove <Temp>\rs004-pwM9cA\wt → Temp\rs004-pwM9cA 削除 → worktree list で確認 → DONE.txt 作成
-- 004・saihatsu-kaishaku-1950・完了・保護11件を退避しorigin/mainへ揃え、setup --converge exit=0・fleet-agent import解消を確認（restore-protected/RESULT.md）・期限なし・次:なし（moved-aside 5件のPR化/破棄は未決、削除はしていない）
 - 004・saihatsu-maedaoshi-1202・進行中・ルール正本（RULES-MASTER）への反映・004 のコード反映・見積通知一覧の Drive 化は完了。稼働中の5台（作業用008・011NEXT・18・19・014DELL）へ fleet-mail の状態照会を 2026-12-08 18:2x に送信済みで、返信待ち。会話が長くなったためセッションを締めた・期限2026-12-10 18:30・次:node tools/fleet-mail.mjs --inbox --json で返信（HAS_4738a8f8 / NO_4738a8f8）を集計し REPORT.md 第8節に台数を書く。スプレッドシート 131XONyeI6j7pJ1pGE7UY9HmRuGlREWV403XWAdGH6kA の kim@orgiast.jp writer 権限を読み
 - 004・sakaguchi-reply-0012・停止・最終更新 12/03 00:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・send-004-1943・金さん待ち・ネクステージは送信承認ゲート（金さんの発言の原文・承認マーカーが004に無い）で停止、FDLは keiri2@ の請求書CCが自動追加され承認CCと不一致のため停止。2通とも未送信。・期限2026-12-02 20:30 JST（本作業の期限）。ネクステージのプレゼンは 2026-12-11 10:00。・次:金さんが「ネクステージ送って」「FDLは keiri2@ 付きで送って」と返したら、下書き r-4570337552673586841 を --send、FDL は下書き作成→context-check→送信→読み戻し。

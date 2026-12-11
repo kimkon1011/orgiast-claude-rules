@@ -112,6 +112,11 @@ test('new rollout entries must declare the seven day window; legacy inventory is
       assert.equal(row.immediatePolicy, '2026-11-28 kim 指示: 使い捨てスクリプトからの送信禁止');
       continue;
     }
+    if (name === 'vercel-deploy-target-guard') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-12-10 実害: 学会アプリ本番が別アプリ（assign-app）のビルドで約14時間上書きされた');
+      continue; // 本番の取り違えは業務直結かつ事故席が pilot 外のため、全PCで即時適用。
+    }
     if (name === 'outbound-claim-evidence-gate') {
       assert.equal(row.rollout, 'deny');
       assert.equal(row.immediatePolicy, '2026-10-27 TimeRex 実害: 社外送信の完了主張に読み戻し証拠を要求');

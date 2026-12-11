@@ -486,6 +486,11 @@
     "hooks/rule-write-guard": {
       "rollout": "deny",
       "immediatePolicy": "2026-12-03 金さん承認: 正本以外へのルール本文の書き込みを止める"
+    },
+    "vercel-deploy-target-guard": {
+      "rollout": "deny",
+      "distributedAt": "2026-12-11T00:00:00+09:00",
+      "immediatePolicy": "2026-12-10 実害: 学会アプリ本番が別アプリ（assign-app）のビルドで約14時間上書きされた"
     }
   },
   "pilotHostsEvidence": "fleet-pc-map.json: kim-PC.hostname (2026-08-27 recorded observation)"

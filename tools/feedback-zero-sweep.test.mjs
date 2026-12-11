@@ -3,7 +3,52 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sweep, sweepExitCode, unknownRowsLine, fetchPending, normalizeItem, appConfig, appDirectory, issueState } from './feedback-zero-sweep.mjs';
+import { save, sweep, sweepExitCode, unknownRowsLine, fetchPending, normalizeItem, appConfig, appDirectory, issueState } from './feedback-zero-sweep.mjs';
+
+test('save は rename が1回目だけ EPERM ならリトライ後に成功する', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  const realRename=fs.renameSync;
+  try {
+    const file=path.join(dir,'test.json');let callCount=0;
+    save(file,{key:'value'},(src,dst)=>{callCount++;if(callCount===1){const e=new Error('EPERM');e.code='EPERM';throw e;}realRename(src,dst);});
+    assert.equal(callCount,2);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({key:'value'},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('save は rename が常に EPERM なら例外を投げる', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  try {
+    const file=path.join(dir,'test.json');
+    const error=Object.assign(new Error('EPERM'),{code:'EPERM'});
+    let callCount=0;
+    const stub=()=>{callCount++;throw error;};
+    assert.throws(()=>save(file,{x:1},stub),e=>e===error);
+    assert.equal(callCount,3);
+    assert.equal(fs.readFileSync(file+'.'+process.pid+'.tmp','utf8'),JSON.stringify({x:1},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('save は EBUSY と EACCES も再試行し、対象外のエラーは即時に投げる', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  try {
+    const file=path.join(dir,'test.json');
+    let callCount=0;
+    save(file,{x:1},(src,dst)=>{
+      callCount++;
+      if(callCount<3)throw Object.assign(new Error('locked'),{code:callCount===1?'EBUSY':'EACCES'});
+      fs.renameSync(src,dst);
+    });
+    assert.equal(callCount,3);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({x:1},null,2)+'\n');
+    const error=Object.assign(new Error('EIO'),{code:'EIO'});
+    callCount=0;
+    assert.throws(()=>save(file,{x:2},()=>{callCount++;throw error;}),e=>e===error);
+    assert.equal(callCount,1);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({x:1},null,2)+'\n');
+    assert.equal(fs.readFileSync(file+'.'+process.pid+'.tmp','utf8'),JSON.stringify({x:2},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
 
 test('Issue状態は一時失敗後に再試行して成功する', () => {
   const calls = [], sleeps = [];

@@ -39,8 +39,8 @@
       "model": "claude-max (fuwa)",
       "fallback": {
         "lane": "llm-ask",
-        "model": "gemini-3.6-flash",
-        "provider": "gemini"
+        "model": "openai/gpt-oss-120b",
+        "provider": "openrouter"
       }
     },
     "summarize": {

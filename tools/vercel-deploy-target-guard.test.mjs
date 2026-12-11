@@ -42,6 +42,31 @@ test('finds a production deploy after a shell operator', () => {
   finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });
 
+for (const [name, command] of [
+  ['ignores a deployment description in a heredoc body', "cat <<'EOF' > report.md\nvercel promote を実行\nEOF\nnode tools/foo.mjs"],
+  ['ignores a production deployment description in a quoted argument', 'node tools/foo.mjs --title "vercel --prod の説明"'],
+  ['ignores rollback text quoted for echo', 'echo "vercel rollback"'],
+  ['ignores production deployment text quoted for grep', 'grep -r "vercel --prod" .'],
+  ['ignores a quoted command name', "'vercel' --prod"],
+]) {
+  test(name, () => assert.equal(run(command, os.tmpdir()), ''));
+}
+
+for (const command of [
+  'vercel --prod',
+  'npx vercel --prod',
+  'env VERCEL_ORG_ID=team vercel --prod',
+  'pnpm exec vercel --prod',
+  'yarn vercel --prod',
+  'echo ready && vercel --prod',
+]) {
+  test(`recognizes an executable production deployment: ${command}`, () => {
+    const directory = fixture('assign-app');
+    try { assert.equal(JSON.parse(run(command, directory)).hookSpecificOutput.permissionDecision, 'deny'); }
+    finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  });
+}
+
 test('allows a production deploy linked to the expected project', () => {
   const directory = fixture('assign-app', 'assign-app');
   try { assert.equal(run('vercel --prod', directory), ''); }

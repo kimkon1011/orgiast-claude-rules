@@ -11,24 +11,82 @@ import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const bindingsPath = path.join(repoRoot, 'config', 'vercel-project-bindings.json');
 
-function shellWords(command) {
-  const words = [];
+function withoutHeredocBodies(command) {
+  const lines = command.split(/\r?\n/);
+  const kept = [];
+  let heredoc;
+  for (const line of lines) {
+    if (heredoc) {
+      const candidate = heredoc.stripTabs ? line.replace(/^\t+/, '') : line;
+      if (candidate.trimEnd() === heredoc.delimiter) heredoc = undefined;
+      continue;
+    }
+    kept.push(line);
+    const match = line.match(/<<(-)?\s*(?:'([^']+)'|"([^"]+)"|\\?([A-Za-z0-9_]+))/);
+    if (match) heredoc = { stripTabs: Boolean(match[1]), delimiter: match[2] ?? match[3] ?? match[4] };
+  }
+  return kept.join('\n');
+}
+
+function shellSegments(command) {
+  const segments = [[]];
   let word = '';
   let quote = '';
+  let quoted = false;
+  const pushWord = () => {
+    if (!word && !quoted) return;
+    segments.at(-1).push({ value: word, quoted });
+    word = '';
+    quoted = false;
+  };
+  const pushSegment = () => {
+    pushWord();
+    if (segments.at(-1).length) segments.push([]);
+  };
   for (let index = 0; index < command.length; index += 1) {
     const char = command[index];
     if (quote) {
       if (char === quote) quote = '';
       else if (char === '\\' && quote === '"' && index + 1 < command.length) word += command[++index];
       else word += char;
-    } else if (char === '"' || char === "'") quote = char;
-    else if (/\s/.test(char) || /[;&|()]/.test(char)) {
-      if (word) words.push(word), word = '';
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      quoted = true;
+    } else if (char === '\n' || char === ';' || char === '|' || (char === '&' && command[index + 1] === '&')) {
+      pushSegment();
+      if ((char === '|' || char === '&') && command[index + 1] === char) index += 1;
+    } else if (/\s/.test(char)) {
+      pushWord();
     } else if (char === '\\' && index + 1 < command.length) word += command[++index];
     else word += char;
   }
-  if (word) words.push(word);
-  return words;
+  pushWord();
+  return segments.filter((segment) => segment.length);
+}
+
+function executableIndex(words) {
+  let index = 0;
+  while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index].value)) index += 1;
+  const wrapper = words[index]?.value.toLowerCase();
+  if (wrapper === 'env') {
+    index += 1;
+    while (index < words.length && (words[index].value.startsWith('-') || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index].value))) index += 1;
+  } else if (wrapper === 'npx') {
+    index += 1;
+    while (index < words.length && words[index].value.startsWith('-')) index += 1;
+  } else if (wrapper === 'pnpm') {
+    index += 1;
+    while (index < words.length && words[index].value.startsWith('-')) index += 1;
+    if (words[index]?.value.toLowerCase() !== 'exec') return -1;
+    index += 1;
+    while (index < words.length && words[index].value.startsWith('-')) index += 1;
+  } else if (wrapper === 'yarn') {
+    index += 1;
+    while (index < words.length && words[index].value.startsWith('-')) index += 1;
+    if (words[index]?.value.toLowerCase() === 'exec') index += 1;
+    while (index < words.length && words[index].value.startsWith('-')) index += 1;
+  }
+  return index;
 }
 
 function optionValue(words, names) {
@@ -52,10 +110,13 @@ function positionalArgs(words) {
 }
 
 function vercelInvocation(command) {
-  const words = shellWords(command);
-  const start = words.findIndex((word) => /^(?:vercel|vercel\.cmd)$/i.test(word));
-  if (start < 0) return;
-  const args = words.slice(start + 1);
+  const segment = shellSegments(withoutHeredocBodies(command)).find((words) => {
+    const start = executableIndex(words);
+    return start >= 0 && !words[start]?.quoted && /^(?:vercel|vercel\.cmd)$/i.test(words[start]?.value);
+  });
+  if (!segment) return;
+  const start = executableIndex(segment);
+  const args = segment.slice(start + 1).map((word) => word.value);
   const operation = args.find((word) => !word.startsWith('-'))?.toLowerCase();
   const production = args.includes('--prod') || args.includes('--production');
   const mutatingOperation = ['promote', 'rollback', 'redeploy'].includes(operation);

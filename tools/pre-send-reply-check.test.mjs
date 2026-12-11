@@ -264,3 +264,18 @@ test('GB-fix b: 決定・記録の日時（括弧内）と、無関係な別件�
   const r = check(draft, [msg(fuwa)]);
   assert.equal(r.ok, true, JSON.stringify(r));
 });
+
+// 2026-12-11: classifyMessage（tools/send-context-check.mjs）が付ける party:'internal'（自社の別アドレス）は
+// 相手の発言ではない。side は 'external' のままなので、party も自社発の判定に使う。
+// 既存の msg() は isSender:false を明示するため、?? が短絡しないよう isSender キー自体を持たせない。
+test('internal: 自社別アドレス（party:internal・side:external）の発言は照合対象にしない', () => {
+  const internal = { chatID: 'target', chatTitle: 'スレッド', id: 'i1', at: new Date(now - 1000).toISOString(),
+    senderName: 'kim@orgiast.jp', side: 'external', party: 'internal', text: '登記簿は昨日法務局に提出済みです', attachments: [] };
+  const r = check('登記簿を法務局に持って行ってください', [internal]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});
+test('external: 相手（party:external）の実施済み発言は従来どおり止める', () => {
+  const external = { chatID: 'target', chatTitle: 'スレッド', id: 'e1', at: new Date(now - 1000).toISOString(),
+    senderName: 'torihikisaki@example.com', side: 'external', party: 'external', text: '登記簿は昨日法務局に提出済みです', attachments: [] };
+  blocked(check('登記簿を法務局に持って行ってください', [external]), 'DONE_REINSTRUCTED');
+});

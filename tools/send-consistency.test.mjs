@@ -436,7 +436,7 @@ test('委任されていないアカウントはunavailable（警告）になり
  assert.equal(data.unverified.length,0);
  const result=checkSendConsistency(data);
  assert.equal(result.ok,true);
- assert.ok(result.findings.some(f=>f.code==='UNAVAILABLE_sentHistory'));
+ assert.ok(result.findings.some(f=>f.code==='UNAVAILABLE_Gmail'));
  assert.ok(result.findings.some(f=>f.code.startsWith('UNAVAILABLE_')&&f.severity==='warning'));
 });
 test('読めるはずのアカウントが失敗したら従来どおりUNVERIFIED',async t=>{

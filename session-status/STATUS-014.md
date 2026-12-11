@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-11 09:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-11 10:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 120
@@ -16,7 +16,7 @@
 - 014・270203TGM・金さん待ち・簡易パースv10は承認済み（12/3「送って良い」）。送信だけ止まっている。gmail-draft.mjs の下書き作成が中継サーバーで HTTP 403（GWS request rejected）となり、添付の有無に関係なく失敗する。Gmail コネクタは添付を base64 で直接渡す必要があり、画像サイズの都合でこのセッションでは送れなかった・期限2026-12-03 18:00（山田様へ「12/3中」と約束済み）・次:(1) 中継サーバーの Gmail drafts 403 を直して gmail-draft で送る、または (2) 佐藤さんが Gmail 画面から送る（本文: scratchpad/tgm-perse-1203.txt、添付: perse-v9/TGM_簡易パース_トラスなし案.jpg）
 - 014・better-place-recurring-1203-014-run・停止・最終更新 12/03 11:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・better-place-register-1203・停止・最終更新 12/03 09:44、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 014・cc-usage-014・停止・最終更新 12/11 08:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・cc-usage-014・停止・最終更新 12/11 09:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-1128・停止・最終更新 11/28 23:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-probe-1128・停止・最終更新 11/28 21:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・codex-014-probe・停止・最終更新 12/03 12:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -72,7 +72,7 @@
 - 014・order-014-20261210-2330-014-extra-usage-off・完了・最終更新 12/10 23:30、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261210-pace-014・完了・最終更新 12/10 20:13、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261210-rules-origin-migration-014・完了・最終更新 12/10 09:17、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261211-1000-014-formation-rollout-check・停止・最終更新 12/11 08:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・order-014-20261211-1000-014-formation-rollout-check・完了・最終更新 12/11 10:03、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・rescue-review-1122-23・停止・最終更新 11/22 23:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

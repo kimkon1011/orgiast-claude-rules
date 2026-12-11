@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-11 16:05 JST
+# session-status  PC=018  host=018  updated 2026-12-11 17:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 150
@@ -30,7 +30,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/11 16:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/11 17:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -85,9 +85,9 @@
 - 018・STATUS・完了・指示ファイル20261210-2050-018-furuyakami-slides-fixの最優先事項（手順書スライド6・8に残る撤回済み確定表記の是正、10・14の同種矛盾も含む）を22:00期限内に完了。新スライド https://docs.google.com/presentation/d/1YLBAOPDrNf4lRtuXV_6WglSkDwnuLY・期限なし（本指示の期限2026-12-10 22:00 JSTは本パスで達成済み）・次:(1) 現場（澤田さん・河原木さん）からDiscord照会への回答が届いたら、新スライド6・コンテナ管理表「現場表示①〜⑨」・補足ドキュメントを更新する。(2) 新スライドへのkim@orgiast.jp編集者権限付与（組織承認待ち・SA経由も403で不可）を金さんに対応いただく。(3) 旧スライド（18HGW8vNrh7vT1sP0gBghINvQc2mk
 - 018・order-018-20261210-2230-018-cc-usage-self-collect・完了・自動セッション 2026-12-11-9。実動作検証完了。収集スクリプト正常、タスクスケジューラ稼働中、出力ファイルに実データ記録済み。・期限なし（継続稼働）・次:なし（30分ごとの自動収集継続中。summary-018.mdへの記録は前セッションで完了）
 - 018・order-018-20261210-rules-origin-migration-018・停止・最終更新 12/10 09:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・order-018-20261211-0900-018-usage-token-recovery・停止・最終更新 12/11 16:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・order-018-20261211-0925-018-fuwa-lane・停止・最終更新 12/11 10:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・order-018-20261211-1115-018-illumination-1217-staffing・停止・最終更新 12/11 11:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・order-018-20261211-0900-018-usage-token-recovery・完了・使用量の自己取得が止まって見えた真因（gbreports-drive-sync.mjs が15分ごとに usage-018.md を全文上書きし、5時間枠・モデル別枠・モデル使用記録を消していた）を特定し、Codex へ委譲して恒久修正。テスト12件 pass と本番タスクの手動発火で検証済み。usage-018.md の記録欄を復活させ、summary-0・期限2026-12-11 12:00（使用量の復旧／16:12 に完了・超過）／ plan06 2026-12-11 18:00（16:00 に期限内で完了）・次:金さんの回答待ち5件。(1) ki-20261211070053-3ff9 株式会社TAO 中田様への折り返し電話とメール送信の可否（本日15:33・15:49の2回入電、会場で佐川の集荷待ち、当社が集荷手配を約束していた） (2) ki-20261211071512-5abd 当社から佐川急便 広島営業所 0120-99-4500 へ集荷を手配してよいか 
+- 018・STATUS・完了・指示ID 20261211-0925-018-fuwa-lane の全項目を実施・検証済み（設定マージ／summary追記／Drive読み戻し）・期限なし・次:なし。ただし共有リポジトリ main の cheap-ai-routing.json は supervisorModel=sonnet のままで 12/10 の opus 既定指示が入っていない。他PCが取り込むと退行するため、ふわ側での main 修正が望ましい（summary-018.md §10 に記録済み）
+- 018・order-018-20261211-1115-018-illumination-1217-staffing・停止・最終更新 12/11 17:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261211-1500-018-summary-resume-plan06・完了・summary-018.md の更新停止の真因（本日09:48〜11:48のOAuth失効で無人セッション3件が全滅し、さらに一時障害なのに恒久失敗フラグが立っていた）を特定し、応急復旧と恒久修正（Windows実測で検証）を実施。018担当の期限超過台帳行を超過日数順に実測し3件を完了処理。打ち手6の状態を summary-018.md に記録しDrive・期限2026-12-11 18:00（期限前に完了）・次:金さんの回答待ち2件（打ち手6の送付可否 ki-20261210013108-c2c0 / 計画シート編集権限 ki-20261205135126-b7aa）。本日17:00開始の学会勤務の人員差し替え（辻有香さん 09:41）が5時間超未返信のため、最終報告で金さんへ上げた。
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -149,7 +149,7 @@
 - 018・x0061-llm-cache・停止・最終更新 12/01 00:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_cafe-link・停止・最終更新 11/27 23:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_claude-probe-2012・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・_codex・停止・最終更新 12/11 15:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・_codex・停止・最終更新 12/11 16:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_handoff-r28-1127・停止・最終更新 11/27 09:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_scratch・停止・最終更新 11/30 00:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・大阪事務所LINEに届く学会郵送物の写真を学会アプリの獲得進行へ自動取込・金さん待ち・学会DB（Supabase project `sdsuucphkzklznlnqhnn`）に migration `0007_postal.sql` が未適用で、`postal_items` / `postal_ingest_state` が 404。適用に必要な DDL 経路が3つとも塞がっている（Management API は org 未加入で 403・期限なし（招待が下り次第着手）・次:招待が通ったら `D:\repos\aujust-gakkai-automation` で `supabase db push` して 0007 を適用 → 表の作成を read-back で確認 → 11/11 に届いた郵送物2件を取り込んで検証。migration 適用は本番反映なので承認後に実行する。決めてほしいこと: https://supabase

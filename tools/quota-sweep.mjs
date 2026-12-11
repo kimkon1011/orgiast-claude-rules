@@ -19,7 +19,7 @@ import { discoverWsl, passiveWslHomes, wslPath, interactiveCodex, nativeCommand 
 import { syncWslCodexAuth } from './lib/codex-wsl-auth-sync.mjs';
 import { runBounded } from './lib/quota-sweep-process.mjs';
 import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
-import { readPaceHold } from './claude-pace.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
 
 export const DEFAULT_GOAL = 'このリポで node --test tools/*.test.mjs を実行し、失敗しているテスト・壊れた import・node --check で落ちるファイルを直す。全部緑なら docs/ 内のリンク切れ（相対パスの実在）を直す。受け入れ基準: node --test tools/*.test.mjs が緑、変更は git commit -F msg -- <paths> で小さくコミット';
 export const MAX_TICKS = 8;
@@ -829,8 +829,8 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       if (await active(decision.provider)) { log(`skip: interactive ${decision.provider}`); continue; }
       // claude-pace が ahead/stopped のとき無人の追加起動だけ止める（対話セッションは触らない）
       if (decision.provider === 'claude') {
-        const paceHold = (io.readPaceHold ?? readPaceHold)(home, now());
-        if (paceHold.hold) { log(`skip: claude-pace hold (${paceHold.reason})`); continue; }
+        const paceGate = (io.shouldSkipForPace ?? shouldSkipForPace)({ home, job: 'quota-sweep', detail: `${decision.provider}:${decision.window}` });
+        if (paceGate.skip) { log(`skip: claude-pace hold (${paceGate.why})`); continue; }
       }
       await runSweep(decision, { ...io, leadMinutes: options.leadMinutes, minRemainingPercent: options.minRemainingPercent, home, state, save: () => atomic(stateFile, state), windows: currentWindows, active, log, env, now, spawnImpl, wsl });
     }

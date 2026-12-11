@@ -20,6 +20,7 @@ import { redactSecrets } from './redact-secrets.mjs';
 import { isEntry } from './is-entry.mjs';
 import { autoResumeAllowed, eventResumeAllowed, hourlyResumePolicy, autoResumeDisabledByConfig } from './lib/auto-resume-policy.mjs';
 import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
 
 import { latestSafeStart, parseWaitFooter } from './lib/wait-deadline.mjs';
 import { executeCheck, isTimeOnlyCheck } from './auto-progress-check.mjs';
@@ -364,18 +365,23 @@ stuck=それ以外で進められなかった。
   } catch { /* Only unavailable CLI permits the fallback. */ }
   let result;
   if (available) {
-    let child;
-    try {
-      const output = await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
-        cwd: record.cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
-      });
-      enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(output?.stdout || '') + '\n' + String(output?.stderr || '') }, { home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir() });
-      child = { status: 'success', executorUsed: 'claude' };
-    } catch (error) {
-      enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(error.stdout || '') + '\n' + String(error.stderr || '') + '\n' + String(error.message || '') }, { home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir() });
-      child = { status: error.killed || error.code === 'ETIMEDOUT' ? 'timeout' : 'error', executorUsed: 'claude' };
+    const paceHome = io.home ?? process.env.ORGIAST_HOME ?? os.homedir();
+    const paceGate = shouldSkipForPace({ home: paceHome, job: 'stalled-session-resume:overdue', detail: record.sessionId });
+    if (paceGate.skip) { result = { outcome: 'skipped', executor: 'none', reason: `pace-hold:${paceGate.why}` }; }
+    else {
+      let child;
+      try {
+        const output = await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
+          cwd: record.cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
+        });
+        enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(output?.stdout || '') + '\n' + String(output?.stderr || '') }, { home: paceHome });
+        child = { status: 'success', executorUsed: 'claude' };
+      } catch (error) {
+        enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(error.stdout || '') + '\n' + String(error.stderr || '') + '\n' + String(error.message || '') }, { home: paceHome });
+        child = { status: error.killed || error.code === 'ETIMEDOUT' ? 'timeout' : 'error', executorUsed: 'claude' };
+      }
+      result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, { ...io, runChild: async () => child });
     }
-    result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, { ...io, runChild: async () => child });
   } else {
     result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, io);
   }
@@ -547,6 +553,8 @@ ${standingPermission ? `既存の常設許可: ${standingPermission}。今回の
     const env = { ...process.env };
     for (const key of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']) delete env[key];
     await io.beforeForkLaunch?.({ forkSessionId, forkFile: path.join(path.dirname(record.file), `${forkSessionId}.jsonl`) });
+    const hourlyPaceGate = shouldSkipForPace({ home, job: 'stalled-session-resume:hourly', detail: record.sessionId });
+    if (hourlyPaceGate.skip) return { outcome: 'skipped', executor: 'none', reason: `pace-hold:${hourlyPaceGate.why}` };
     let child;
     try {
       await (io.execFile ?? execFileAsync)(io.executable ?? resolveClaudeExe(), ['--resume', record.sessionId, '--fork-session', '--session-id', forkSessionId, '-p', '--model', automationModel(), '--output-format', 'json', prompt],

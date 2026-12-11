@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-11 18:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-11 19:13 JST
 
-- claude auth: {"at":"2026-12-11T09:13:13.838Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-11T10:13:14.651Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 134
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -94,6 +94,7 @@
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-lahaina-daily-20261211-1835・停止・投稿画面に到達できず、別の窓・別のアカウントの画面を誤って操作したため GUI 操作を止めた。FB・IG への公開は0件。Gmail コネクタの認証切れで Beds24 誤操作の確認もできていない。・期限なし・次:(1) 人の確認1件: Beds24 に登録のメールボックスで「ログイン用メール」が届いていないか見る。 (2) claude.ai Gmail の再認証。 (3) 牛窓の Facebook 窓を前面にしてから、web-03 の投稿を再開する（写真は lahaina-posts\img\web-03.jpg 取得済み）。
 - 004・order-004-lahaina-posts-20261209・完了・最終更新 12/09 19:54、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -123,7 +124,6 @@
 - 004・t1647u-tetsuko-site-down-1204・停止・最終更新 12/04 01:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1807u-cal-nightly-update-004-1205・停止・最終更新 12/05 16:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・t1889u-usage-sim-5q-004-1206・完了・使う場面シミュレーション5問を ~/.claude/CLAUDE.md に追記し、読み戻しと一字一句の照合まで済んだ（2026-12-08 18:40 JST）・期限なし・次:なし（正本 RULES-MASTER への反映はふわ担当）
 - 004・t1914u-window-cleanup・停止・最終更新 12/06 17:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・tao-soryo-1202・金さん待ち・調査・確認文・再発防止（PR #3093 マージ済み）は完了。TAO様へ送るか、倉庫へまとめ梱包の指示をするかは金さんの判断・期限2026-12-03 17:00（12/4 出荷の準備）・次:TAO様メールを送るか（推奨：送らず当社負担）と、倉庫へ2個口まとめ梱包を伝えるか（推奨：はい）を金さんが答える
 - 004・targetmedia-ohashi-1202・停止・最終更新 12/02 01:57、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める

@@ -387,3 +387,4 @@
 {"at":"2026-12-11T12:23:13.619Z","label":"011","account":"cr@orgiast.jp","candidates":249,"resume":0,"waiting-human":73,"done":16,"skip":160,"unlinked":7,"seatGuard":"allowed:usage-unavailable;plan-usage-stopped","dryRun":false,"error":""}
 {"at":"2026-12-11T13:26:37.484Z","label":"011","account":"cr@orgiast.jp","candidates":244,"resume":1,"waiting-human":72,"done":16,"skip":155,"unlinked":7,"seatGuard":"allowed:below-threshold","dryRun":false,"error":""}
 {"at":"2026-12-11T14:23:02.816Z","label":"011","account":"cr@orgiast.jp","candidates":243,"resume":0,"waiting-human":71,"done":16,"skip":156,"unlinked":7,"seatGuard":"allowed:below-threshold;usage-6","dryRun":false,"error":""}
+{"at":"2026-12-11T15:25:40.970Z","label":"011","account":"cr@orgiast.jp","candidates":242,"resume":0,"waiting-human":72,"done":16,"skip":154,"unlinked":7,"seatGuard":"allowed:usage-unavailable;usage-6","dryRun":false,"error":""}

@@ -4,6 +4,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { chooseLane, validateLane } from './order-poll-standard.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'order-poll-test-'));
 const state = path.join(root, 'state'); fs.mkdirSync(state, { recursive: true });
@@ -40,11 +41,17 @@ const launches = fs.existsSync(path.join(root, 'launches.log')) ? fs.readFileSyn
 const count = id => launches.filter(l => l.startsWith(id)).length;
 const failed = JSON.parse(fs.readFileSync(path.join(state, 'failed-order-ids-019.json'), 'utf8'));
 const usage = fs.readFileSync(path.join(state, 'model-usage.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+const routing = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'cheap-ai-routing.json'), 'utf8'));
+const defaultLane = chooseLane({ kind: undefined, body: '内容: 統括判断' }, routing);
 const checks = [
   ['完了済み 20261205-model-usage-019 は1回も再実行されない', count('20261205-model-usage-019') === 0],
   ['定型ジョブは安いAIレーン (cheap-code/deepseek) で1回だけ実行され完了登録される', count('20261209-routine-classify') === 1 && launches.find(l => l.startsWith('20261209-routine'))?.includes('deepseek')],
   ['失敗ケースは最大3回で止まり failure flag が立つ (無限リトライしない)', count('20261209-always-fails') === 3 && failed.includes('20261209-always-fails')],
   ['全起動にモデル記録がある (launches数 = model-usage行数)', launches.length === usage.length],
+  ['明示モデルなしの非routine orderは理由不要のopusになる', defaultLane.model === 'opus' && validateLane(defaultLane) === null],
+  ['sonnetはreasonなしでは拒否される', validateLane({ lane: 'claude', model: 'sonnet', reason: '' }) === 'sonnet は reason 10文字以上が必要です'],
+  ['sonnetは10文字以上のreasonがあれば許可される', validateLane({ lane: 'claude', model: 'sonnet', reason: '切り出した簡単な分類作業のため' }) === null],
+  ['opusはreasonなしで許可される', validateLane({ lane: 'claude', model: 'opus', reason: '' }) === null],
 ];
 let ok = true;
 for (const [name, pass] of checks) { console.log(`${pass ? 'PASS' : 'FAIL'}: ${name}`); if (!pass) ok = false; }

@@ -8,7 +8,7 @@
 //  4. DONE.txt が出たケースは、そのケースの全IDを実行済みへ自動登録する
 //  5. 起動前に model-usage.jsonl へ「使ったモデル」を必ず追記する。追記に失敗したら起動しない
 //     (記録なし = 実行しない)。--model に渡す値と記録値は同じ変数を使う
-//  6. opus は reason 10文字未満なら拒否する
+//  6. sonnet は reason 10文字未満なら拒否する（既定は opus・理由不要。2026-12-10 金さん指示）
 //  7. 定型ジョブ (kind: routine) は安いAIレーン (cheap-code/llm-ask) へ振り分ける。
 //     ルーティングは cheap-ai-routing.json (設定ファイル) で決まり、指示文では決めない
 //
@@ -29,9 +29,6 @@ const ROUTING_FILE = opt('--routing-file', path.join(path.dirname(new URL(import
 const DRY = args.includes('--dry-run');
 const MAX_ATTEMPTS = 3;
 
-if (!ORDER_FILE) { console.error('order-poll: --order-file が必要です'); process.exit(2); }
-fs.mkdirSync(STATE_DIR, { recursive: true });
-
 const executedFile = path.join(STATE_DIR, `executed-order-ids-${PC}.json`);
 const attemptsFile = path.join(STATE_DIR, `attempts-${PC}.json`);
 const usageLogFile = path.join(STATE_DIR, 'model-usage.jsonl');
@@ -40,7 +37,7 @@ const failedFile = path.join(STATE_DIR, `failed-order-ids-${PC}.json`);
 function readJson(file, def) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return def; } }
 function writeJson(file, v) { fs.writeFileSync(file, JSON.stringify(v, null, 2) + '\n', 'utf8'); }
 
-let routing = { routineLane: 'cheap-code', routineProvider: 'deepseek', supervisorModel: 'sonnet' };
+let routing = { routineLane: 'cheap-code', routineProvider: 'deepseek', supervisorModel: 'opus' };
 try { routing = { ...routing, ...JSON.parse(fs.readFileSync(ROUTING_FILE, 'utf8')) }; } catch {}
 
 // orderファイルを --- 区切りで指示IDごとに分割する
@@ -56,23 +53,25 @@ export function parseOrders(text) {
   return orders;
 }
 
-// 起動モデルを決める: 定型は安いAIレーン、統括・判断は supervisorModel。opusは理由必須
+// 起動モデルを決める: 定型は安いAIレーン、統括・判断は supervisorModel。sonnetは理由必須
 export function chooseLane(order, routingCfg = routing) {
   if (order.kind === 'routine') return { lane: routingCfg.routineLane, model: routingCfg.routineProvider, reason: 'routine job routed to cheap AI lane (config)' };
-  const explicit = order.body.match(/model\s*[:：]\s*(opus|sonnet|haiku)/i);
+  const explicit = order.body.match(/model\s*[:：]\s*(opus|sonnet|haiku|fable)/i);
   const model = explicit ? explicit[1].toLowerCase() : routingCfg.supervisorModel;
   const reason = (order.body.match(/reason\s*[:：]\s*(.+)/i) || [])[1] || '';
   return { lane: 'claude', model, reason: reason.trim() };
 }
 
 export function validateLane(lane) {
-  if (lane.model === 'opus' && (!lane.reason || lane.reason.length < 10)) {
-    return 'opus は reason 10文字以上が必要です';
+  if (lane.model === 'sonnet' && (!lane.reason || lane.reason.length < 10)) {
+    return 'sonnet は reason 10文字以上が必要です';
   }
   return null;
 }
 
 function main() {
+  if (!ORDER_FILE) { console.error('order-poll: --order-file が必要です'); process.exit(2); }
+  fs.mkdirSync(STATE_DIR, { recursive: true });
   const text = fs.readFileSync(ORDER_FILE, 'utf8');
   const orders = parseOrders(text);
   const executed = new Set(readJson(executedFile, []));

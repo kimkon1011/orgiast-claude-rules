@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-11 18:05 JST
+# session-status  PC=018  host=018  updated 2026-12-11 19:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 152
@@ -30,7 +30,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/11 18:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/11 19:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -44,7 +44,7 @@
 - 018・STATUS・完了（部分）・018にトークン受け皿・定期タスクを構築し動作確認済みだが、Metaトークン発行は人の操作が必須なため未投稿。写真供給（承認済み6件）は015にしか実体がなく018から到達不可。・期限2026-12-06T12:00:00+09:00（台帳 行352 返答期限）・次:金さんが018デスクトップの Lahaina_Instagram_Token_Setup.cmd をダブルクリック→トークン発行→貼り付け。以後は自動（定期タスク2本が稼働開始）。
 - 018・gb478-E-token-018-1206・停止・最終更新 12/06 16:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gbsync-403-fix・停止・最終更新 12/05 09:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・gva-masuda-payment-1203・停止・最終更新 12/04 15:29、STATUS.mdなし、REPORTあり、次の手順が未着手・期限なし・次:次の手順に着手する
+- 018・gva-masuda-payment-1203・完了・最終更新 12/11 18:22、STATUS.mdなし、DONEあり、REPORTあり・期限なし・次:なし
 - 018・STATUS（handoff-audit 48c52ee0 の恒久修正）・進行中（CI 待ち）・PR #3055 を作成し auto-merge(SQUASH) を有効化済み。GitHub Actions の `test` / `test-posix` が完了すれば自動で main に着地する。CI は実測で 4〜14 分かかる。・期限なし・次:`gh pr view 3055 --repo kimkon1011/orgiast-claude-rules --json state,mergedAt` で `state=MERGED` と `mergedAt` を読み戻す。CI が FAILURE で止まったら `gh pr checks 3055 --repo kimkon1011/orgiast-
 - 018・handoff-audit-cleanup-1128・停止・最終更新 11/28 19:13、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・handoff-audit-fp・停止・最終更新 11/27 05:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -90,7 +90,7 @@
 - 018・STATUS・金さん待ち・候補者の特定と打診メール3通の下書き作成まで完了。社外送信のため、送信には金さんの承認が必要（絶対ルール：社外送信は金さん本人の承認後のみ）。・期限2026-12-15（月）18:00（サポート1名の確定）／勤務日 2026-12-17（木）18:00〜22:00・次:承認が出たら draftId r1738611656113009684 / r-3695297981707340333 / r-5559965194462942911 を送信し、返信を12/13中に回収。12/13までに1名も確保できなければ、12/2急募と同じ大阪の登録スタッフ252名（messageId 1a227453ea1b8250 のBCCリスト）
 - 018・order-018-20261211-1500-018-summary-resume-plan06・完了・summary-018.md の更新停止の真因（本日09:48〜11:48のOAuth失効で無人セッション3件が全滅し、さらに一時障害なのに恒久失敗フラグが立っていた）を特定し、応急復旧と恒久修正（Windows実測で検証）を実施。018担当の期限超過台帳行を超過日数順に実測し3件を完了処理。打ち手6の状態を summary-018.md に記録しDrive・期限2026-12-11 18:00（期限前に完了）・次:金さんの回答待ち2件（打ち手6の送付可否 ki-20261210013108-c2c0 / 計画シート編集権限 ki-20261205135126-b7aa）。本日17:00開始の学会勤務の人員差し替え（辻有香さん 09:41）が5時間超未返信のため、最終報告で金さんへ上げた。
 - 018・STATUS・完了・指示 20261211-1615-018-tm-society-monthly-list の範囲（月次リストの作成体制づくりと初回分の作成）をすべて実施し、実データで検証済み。社外送信は指示どおり行っていない。・期限2027-02-05（2027年2月提供分）・次:金さんが大橋様へのご提供を承認された時点で、「出典・データ源」タブを外した共有用コピーを作り、Drive共有＋メール案内を作成する（送信は承認後）。次回の作成は 2027-02-05 まで（追いかけ台帳 tm-gakkai-monthly-list）。
-- 018・STATUS・進行中・学会アプリ本番の復旧は実データで確認済み。再発防止ゲートを Codex が実装中・期限2026-12-11 中・次:ゲートの実装完了を確認し、テスト実行 → nightly-repo へ PR で着地 → summary-018 に記録
+- 018・STATUS・完了・指示4項目すべて完了。学会アプリ本番は正常稼働。再発防止ゲートは PR #3825 でマージ済みだが実配置の hook 経路が warn 止まりだったため、即時deny分岐を追加して deny を実測（未着地の追補あり・下表 #3）・期限なし・次:fix/vercel-deploy-target-immediate-deny（commit 1a374a162）を main へ取り込む。push・PR は今回の指示で禁止のため未実施。（アサイン自動化アプリの本番デプロイは別件として辻さん・kim の判断待ち）
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・patrol-cleanup-1128・停止・最終更新 11/28 15:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める

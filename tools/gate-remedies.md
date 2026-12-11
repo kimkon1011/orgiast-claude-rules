@@ -201,6 +201,12 @@ node tools/codex-do.mjs --prompt-file <指示> --cwd <対象> で実装を依頼
 
 ONBOARDING §1.20 に従い、絶対パス、`git -C <dir>`、`npm --prefix <dir>`、またはツールの `--cwd` を使う。
 
+## vercel-deploy-target-guard
+
+- 正しい作業ディレクトリへ移動して、対象アプリのディレクトリから実行する。
+- `.vercel/project.json` のリンク先が誤っている場合は、`vercel link --project <名>` で正しい Vercel プロジェクトへリンクし直す。
+- Git リポジトリ名と Vercel プロジェクト名が異なる正当な構成は、`config/vercel-project-bindings.json` に正しい対応を追記する。
+
 ## shared-worktree-git-guard
 
 - `git add <自分のパス>` → `git commit -F <msg> -- <自分のパス>` で自分の変更を確定する。

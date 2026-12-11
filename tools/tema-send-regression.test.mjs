@@ -140,7 +140,7 @@ test('T8b 17秒前にカードから送信済み、独立したno-cache検索で
     if (url.includes('/messages?')) { const q = new URL(url).searchParams.get('q'); assert.match(q, /in:sent to:customer@example.com after:\d+/); assert.doesNotMatch(q, /14d/); return res({ messages: [{ id: 'sent17' }] }); }
     return res({ id: 'sent17', internalDate: String(Date.parse(sentAt)), payload: { headers: [{ name: 'From', value: '金 <kim@orgiast.jp>' }, { name: 'To', value: input.to }, { name: 'Subject', value: input.subject }] } });
   };
-  await assert.rejects(assertSendConsistency(input, { home, collect: async () => ({ ...input, sentHistory: [] }), getToken: async () => 'mock-token', fetchImpl }), error => {
+  await assert.rejects(assertSendConsistency(input, { home, collect: async () => ({ ...input, sentHistory: [] }), getToken: async () => 'mock-token', fetchImpl, isGmailUnavailable: () => null }), error => {
     const finding = error.findings.find(f => f.code === 'DUP_SENT_BY_USER');
     assert.equal(finding.item, 8); assert.match(finding.where, /14:05:40.*kim@orgiast.jp/); return true;
   });

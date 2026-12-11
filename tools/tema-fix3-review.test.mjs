@@ -88,7 +88,7 @@ test('T8b Gmail直前検索で17秒前のユーザー送信を検出する', asy
     const u = new URL(url); if (u.pathname.endsWith('/messages')) { queries.push(u.searchParams.get('q')); return response({ messages: [{ id: 'user-sent' }] }); }
     return response({ internalDate: String(Date.parse(now) - 17000), payload: { headers: [{ name: 'To', value: to }, { name: 'Subject', value: subject }, { name: 'From', value: 'kim@orgiast.jp' }] } });
   };
-  let caught; try { await assertSendConsistency(base, { home, getToken: async () => 'mock', fetchImpl, collect: async () => ({ ...base }) }); } catch (error) { caught = error; }
+  let caught; try { await assertSendConsistency(base, { home, getToken: async () => 'mock', fetchImpl, collect: async () => ({ ...base }), isGmailUnavailable: () => null }); } catch (error) { caught = error; }
   const hit = caught?.findings.find(f => f.code === 'DUP_SENT_BY_USER');
   assert.ok(hit?.where.includes('kim@orgiast.jp')); assert.ok(hit.where.includes('2026-11-27T14:59:43.000Z'));
   assert.equal(queries.length, 3); assert.ok(queries.every(q => q.includes('in:sent to:') && q.includes('after:')));

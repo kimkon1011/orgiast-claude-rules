@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
-import { gwsFetch } from './lib/gws-proxy.mjs';
+import { gwsFetch, proxyCredential } from './lib/gws-proxy.mjs';
 import { readContextMarker } from './lib/send-context.mjs';
 import { checkSendConsistency, formatConsistencyFindings, normalizeSubject, addresses, CHANNEL_ITEM_SUPPORT } from './lib/send-consistency.mjs';
 
@@ -14,6 +14,14 @@ import { markCardSent, CARD_NOTICE } from './lib/approval-cards.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const ACCOUNTS = ['seisaku-team@orgiast.jp', 'kim@orgiast.jp', 'cr@orgiast.jp'];
+export function isGmailUnavailable(account) {
+  try {
+    proxyCredential({ impersonate: account, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
+    return null;
+  } catch (error) {
+    return { account, reason: error.message };
+  }
+}
 const homeOf = deps => deps.home ?? process.env.ORGIAST_HOME ?? os.homedir();
 export const subjectHash = subject => createHash('sha256').update(normalizeSubject(subject)).digest('hex');
 export const registryPath = home => path.join(home, '.claude', 'sent-registry.jsonl');
@@ -33,9 +41,12 @@ export function gmailRow(message, extra = {}) {
 async function gmailData(input, deps) {
   const fetchImpl = deps.fetchImpl ?? gwsFetch;
   const getToken = deps.getToken ?? (await import('./lib/gmail-auth.mjs')).mintDwdToken;
-  const sentHistory = [], otherDrafts = [], threadMessages = [], failures = [];
+  const isUnavailable = deps.isGmailUnavailable ?? isGmailUnavailable;
+  const sentHistory = [], otherDrafts = [], threadMessages = [], failures = [], unavailable = [];
   let refreshThread;
   for (const account of new Set([...ACCOUNTS, ...(input.account ? [input.account] : [])])) {
+    const unavail = isUnavailable(account);
+    if (unavail) { unavailable.push(unavail); continue; }
     try {
       const token = await getToken({ user: account, scope: 'https://www.googleapis.com/auth/gmail.readonly', fetchImpl });
       const get = async suffix => {
@@ -75,16 +86,18 @@ async function gmailData(input, deps) {
       }
     } catch { failures.push('sentHistory','otherDrafts', ...(account === (input.account || ACCOUNTS[0]) ? ['threadMessages'] : [])); }
   }
-  return { sentHistory, otherDrafts, threadMessages, failures, refreshThread };
+  return { sentHistory, otherDrafts, threadMessages, failures, refreshThread, unavailable };
 }
 
 // 14日照合とは別の最終検索。キャッシュを使用せず、全送信アカウントを読む。
 export async function readRecentSent(input, deps = {}) {
   const fetchImpl = deps.fetchImpl ?? gwsFetch;
   const getToken = deps.getToken ?? (await import('./lib/gmail-auth.mjs')).mintDwdToken;
+  const isUnavailable = deps.isGmailUnavailable ?? isGmailUnavailable;
   const now = new Date(input.now ?? Date.now()).getTime();
   const rows = [];
   for (const account of new Set([...ACCOUNTS, ...(input.account ? [input.account] : [])])) {
+    if (isUnavailable(account)) continue;
     const token = await getToken({ user: account, scope: 'https://www.googleapis.com/auth/gmail.readonly', fetchImpl });
     const get = async suffix => {
       const res = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/${suffix}`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(25000) });
@@ -165,7 +178,7 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
 }
 export async function collectSendConsistency(input, deps = {}) {
   const home = homeOf(deps), now = input.now ?? new Date().toISOString();
-  const data = { ...input, now, degraded:[...(input.degraded || [])], sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])] };
+  const data = { ...input, now, degraded:[...(input.degraded || [])], sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])], unavailable:[...(input.unavailable || [])] };
   const missing = key => data.unverified.push(key);
   let refreshThread=deps.refreshThread;
   if(!addresses(input.to).length) missing('to');
@@ -173,7 +186,7 @@ export async function collectSendConsistency(input, deps = {}) {
   try { data.sentHistory.push(...readSentRegistry(home)); } catch { missing('sentHistory'); }
   data.subjectHash = subjectHash(input.subject);
   if (deps.gmailData || input.channel === 'gmail') {
-    try { const g = await (deps.gmailData ?? gmailData)(input,deps); data.sentHistory.push(...g.sentHistory);data.otherDrafts.push(...g.otherDrafts);data.threadMessages=g.threadMessages;data.unverified.push(...g.failures);refreshThread ??= g.refreshThread; } catch { ['sentHistory','otherDrafts','threadMessages'].forEach(missing); }
+    try { const g = await (deps.gmailData ?? gmailData)(input,deps); data.sentHistory.push(...g.sentHistory);data.otherDrafts.push(...g.otherDrafts);data.threadMessages=g.threadMessages;data.unverified.push(...g.failures);if(g.unavailable)data.unavailable.push(...g.unavailable);refreshThread ??= g.refreshThread; } catch { ['sentHistory','otherDrafts','threadMessages'].forEach(missing); }
   } else if (deps.fetchHistory === null && CHANNEL_ITEM_SUPPORT[input.channel]?.threadMessages === 'optional') {
     // readerを持たない接続経路を明示的に表す。通信失敗からここへフォールバックしない。
     data.unsupported.push('threadMessages', 'draftReadAt');
@@ -244,8 +257,12 @@ export async function collectSendConsistency(input, deps = {}) {
     let fleet;
     try { fleet=deps.fleetSnapshot ?? jsonFile(fleetFile); }
     catch(error) {
-      if(error.code === 'ENOENT' && CHANNEL_ITEM_SUPPORT[input.channel]?.otherPcState === 'unsupported') {
-        data.unsupported.push('otherPcState');
+      if(error.code === 'ENOENT') {
+        if(CHANNEL_ITEM_SUPPORT[input.channel]?.otherPcState === 'unsupported') {
+          data.unsupported.push('otherPcState');
+        } else {
+          data.unavailable.push({ field:'otherPcState', reason:'~/.claude/send-consistency-fleet.json がありません。このファイルを生成する仕組みがリポジトリに存在しないため、他PCの状態を照合できません。' });
+        }
         fleet=null;
       } else throw error;
     }
@@ -289,6 +306,7 @@ export async function collectSendConsistency(input, deps = {}) {
   if (CHANNEL_ITEM_SUPPORT[input.channel]?.otherDrafts === 'unsupported') data.unsupported.push('otherDrafts');
   data.unsupported=[...new Set(data.unsupported)];
   data.unverified=[...new Set(data.unverified)];
+  data.unavailable=[...new Map(data.unavailable.map(u=>[u.account||u.field,u])).values()];
   if(input.now===undefined)data.now=new Date().toISOString();
   return data;
 }
@@ -312,7 +330,7 @@ export async function assertSendConsistency(input, deps = {}) {
     for (const finding of blocking) finding.severity = 'warning';
     result.ok = true;
   }
-  const warnings = result.findings.filter(f => f.code.startsWith('UNSUPPORTED_'));
+  const warnings = result.findings.filter(f => f.code.startsWith('UNSUPPORTED_') || f.code.startsWith('UNAVAILABLE_'));
   if (warnings.length) {
     const file = path.join(homeOf(deps), '.claude', 'send-consistency', 'unsupported.jsonl');
     fs.mkdirSync(path.dirname(file), { recursive: true });

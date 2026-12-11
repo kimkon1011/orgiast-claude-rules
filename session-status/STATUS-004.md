@@ -1,11 +1,10 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-11 20:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-11 21:13 JST
 
-- claude auth: {"at":"2026-12-11T11:13:13.943Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 135
+- claude auth: {"at":"2026-12-11T12:13:13.483Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 131
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・apps-script-browser-inv-1203・完了・棚卸し完了（INVENTORY.md / USABLE.txt / DONE.txt）。seisaku-team@ は Profile 12 が空き、kim@ は該当なし、shirakawa@ はログイン切れ・期限なし・次:なし（Web ログイン有効性の実地確認が要るなら、Profile 12 を開いている人の Chrome で script.google.com を見る別ジョブ）
 - 004・STATUS・金さん待ち・scriptID 確定・V8化・承認エラー8件の同意やり直しは、いずれもログイン済みブラウザが前提。・期限2026-12-04 12:00 Asia/Tokyo・次:金さんが Chrome の Profile 8（shirakawa@orgiast.jp）にログインし直す（2FA まで人の操作）。
 - 004・apps-script-fix-004-cont3-1203・停止・自動セッション完了。autopilot は noop_streak（maxNoop=3到達）により paused。作業なし・期限なし（kim の「続けて」待ち）・次:kim が Discord で「続けて」と送信するまで autopilot は再開しない。db4c承認期限(12/10 10:00)は runner 側監視に委ねる
 - 004・atsumaru-ishii-concept-1202・金さん待ち・キャッチコピー原文の発見・コンセプト案3つの作成・アプリ所在特定までは完了。残り（アプリ登録・写真欄コード修正・データ移行・確認）は、(1)アプリのソース/Supabase接続情報が004から特定できないこと、(2)本依頼「Codexへ渡さない」と組織ルール「Claude単独実装は[CLAUDE-IMPL-OK]無しに不可(§1.18)」が衝突していること、・期限なし・次:金さんに次のいずれかを決めていただく — [CLAUDE-IMPL-OK]を付与して004に直接実装させる／Codexへの委譲を今回に限り許可する／eo-learning-plannerのソース・Supabase接続情報の所在を教える／011のOAuthを復旧する。REPORT.mdの「kimの判断が必要なこと」参照。
@@ -59,7 +58,6 @@
 - 004・minpaku-okazaki-check-1124・停止・最終更新 11/24 14:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-1124・停止・最終更新 11/24 09:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-plan-2026-12・停止・値下げ案は完成。価格の書き込みは、グロボ無人起動の指示（本番反映禁止）のため未実行。民泊常設方針（2026-11-27）では004が価格変更を実行してよいので、次の民泊担当の回が実行する。・期限2026-12-04 10:00（12/9 の空室に効かせるため、5日前までに反映）・次:C:\Users\kimko\gb-reports\minpaku-profit-95\price-plan-2026-12-02.md を読み、(1) TRIANGLE 12/9〜22 の 9,000円案は GAS 自動下限（getTriangleFloor 9,500/10,500円）より低く次回GAS更新で戻るため、下限側の扱いを決めてから反映 (2)
-- 004・minpaku-profit-1205・完了・停滞セッション da3b1196 の依頼（ping に OK と返す）は、2026-12-08 の再実行で応答を返して完了。12/05 は週上限で止まっていた。・期限なし・次:なし（結果は ~/.claude/stalled-result-da3b1196-d9a1-416b-bc25-a4c9f9a80eb8-2026-12-08.json）
 - 004・minpaku-profit-95・金さん待ち・12/17〜23（稼働31.7%）の効く打ち手は「12/11〜24 値下げ上限50%」PR（kim-inbox ki-20261127120241-db4c）で承認待ち。12/03 の読み取り調査で、TRIANGLE は空室日に段階下限が掛からない設計（12/17〜21 の 8,000〜8,500円はそのため）と分かった。一方 db4c を入れても TRIA・期限2026-12-10 10:00・次:db4c が「可」なら本番反映し 12/17〜23 を読み戻す（メルシ分）。TRIANGLE 12/22・23 も下げるなら、PaceAdjuster.gs:391 の下限を空室日は外す修正を origin/main から PR にする（本番反映は承認後）。clasp pull で本番GASとローカル main の一致も確かめる。
 - 004・minpaku-status-0106・進行中・REPORT.md の本体（定期の仕組み・稼働率11月/12月/1月・11月収支の2系列・改善と効果・判断事項）は完成。Beeper 全チャット・freee 11月・全メールが未確認（委任が gemini 読み取り経路に回り未実行、Claude 直接実行は委譲ゲートで不可）。延泊案内タスクは手動起動でも ETIMEDOUT で再失敗し、予約96626771 ・期限2026-12-03 12:00（REPORT 仕上げ）／2026-12-20（96626771 送信）・次:(1) codex-do を --kind implement で Beeper 検索と freee 取得を実行させる（指示書 codex-beeper-freee.md に完了条件を足す）(2) gap-offer-send.mjs の spawnSync タイムアウトを Codex で直し、96626771 を送って GET /bookings/mess
 - 004・minpaku-status-0328・進行中・実費日割りの検証（混在・赤字判定不変）と価格2件の本番反映を確認済み。PR作成・main反映は gh 未ログインで未、入金との差の原本照合も未。・期限なし（価格ブランチの main 未反映は、main からの clasp push で上書きされる危険があるため早めに）・次:価格ブランチ feat/approved-price-20261203 と正本ルール rule/minpaku-profit-basis-20261203 の PR を作って main へ反映し、Drive「収支報告」原本で入金との差を項目別に照合する。
@@ -91,7 +89,7 @@
 - 004・order-004-20261211-0915-004-lahaina-jimoty-result・金さん待ち・ジモティー求人投稿は本人確認（生年月日・性別＋携帯SMS認証）が必須で停止。18:43の結果とDrive同期の修正・モデル記録の設定は完了し、Drive の summary-004.md / usage-004.md を読み戻し済み・期限2026-12-11 12:00 JST・次:金さんが担当者の生年月日・性別・SMSが届く携帯番号と、コードを伝える人を決める→004が入力・投稿・URLを summary-004 に記録
 - 004・order-004-20261211-1130-004-lahaina-jimoty-cause・完了・3項目（summary-004 の Drive 同期検証、認証要件の事前確認手順、exit=0 の完了誤表示）を調査し、修正と実物検証まで済ませた。報告は summary-004.md の「20261211-1130-004-lahaina-jimoty-cause」。・期限なし・次:（PR #3812 はマージ済み）次回以降の order で STATUS-LAUNCH.txt に OUTCOME 行が出ることを確認。
 - 004・order-004-20261211-1500-004-pace-minpaku-listings・金さん待ち・照合表（11か所・正の値）は完成し、summary-004 に記録した。Beds24 の申込みは金さんの承認が必要なので、承認パックを記録して止めた。駐車台数と定休日は公式に記載がなく、宿側の確認待ち。照合表への kim の編集権限付与は、組織の承認が必要で止まった。・期限2026-12-11 21:00（order 期限）・次:承認と、スマホ番号・許可種別をもらったら、Co-Reception で1か月の無料トライアルを申し込み、管理画面の見積りを読み戻す。宿側の回答が来たら、照合表の駐車・定休日を確定にする。
-- 004・order-004-20261211-1948-004-lahaina-jimoty-submit・金さん待ち・ジモティー法人認証の提出直前で停止。ファイルを選んだ時点で印鑑証明書がジモティーへ送られる（社外送信・取り消し不可）が、金さん本人の承認原文が見つからない。・期限提出 2026-12-12 12:00 JST・次:金さんが「はい」なら、Chrome「牛窓」で upload\lahaina-inkan-shomeisho-1.jpg を1枚目に選択→法人番号3260001041700→「画像提出」→文言を summary-004 へ記録→審査完了後に求人投稿しURL記録。金さん待ち：①印鑑証明書画像を提出してよいか ②投稿時の生年月日・性別に代表取締役の値を使ってよいか
+- 004・order-004-20261211-1948-004-lahaina-jimoty-submit・金さん待ち・ジモティー法人認証の提出直前で停止中（20:13 の再起動はポーラーの誤判定によるもので、ポーラーは修正済み）。印鑑証明書の画像を選んだ時点でジモティーへ送られ取り消せないため、金さん本人の承認が要る。20:30 時点でも承認は見つからない。・期限提出 2026-12-12 12:00 JST・次:金さんが「はい」なら、Chrome「牛窓」で upload\lahaina-inkan-shomeisho-1.jpg を1枚目に選ぶ→法人番号 3260001041700→「画像提出」→表示文言を summary-004 へ記録→審査完了後に求人を投稿し URL を記録。金さん待ち：①印鑑証明書画像の提出可否 ②投稿時の生年月日・性別に代表取締役の値を使っ
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -113,7 +111,6 @@
 - 004・sakaguchi-reply-0012・停止・最終更新 12/03 00:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・send-004-1943・金さん待ち・ネクステージは送信承認ゲート（金さんの発言の原文・承認マーカーが004に無い）で停止、FDLは keiri2@ の請求書CCが自動追加され承認CCと不一致のため停止。2通とも未送信。・期限2026-12-02 20:30 JST（本作業の期限）。ネクステージのプレゼンは 2026-12-11 10:00。・次:金さんが「ネクステージ送って」「FDLは keiri2@ 付きで送って」と返したら、下書き r-4570337552673586841 を --send、FDL は下書き作成→context-check→送信→読み戻し。
 - 004・shaho-print-004・停止・最終更新 11/28 13:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・shibui-hikari-login-004・完了・全TODO完了（rescueブランチPR作成・kim-inbox承認依頼追加）・期限なし・次:なし（朝のセッションでPR #3602のCI結果確認と、kimのbudget cap回答確認）
 - 004・shibui-path-probe-1206・停止・最終更新 12/06 03:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・stalled-380da36c・停止・最終更新 12/01 18:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -121,7 +118,6 @@
 - 004・standard-poller-launch-1209・完了・autopilot objective「直近の成果を検証し、目的に向けた次の1施策を選ぶ」を完了。Beds24 API診断・gap-offerシステム状態確認・次施策選定（per-room gap-scanツール作成）を実施・期限なし・次:次セッションで Per-room gap-scanツールを作成し実行する（詳細は ~/.claude/next-session.md の残TODO参照）
 - 004・t1610u-kokusai-list-004-1203・停止・最終更新 12/03 18:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1610u-kokusai-list-004b-1203・停止・最終更新 12/03 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・t1619u-sato-claude-limit-1203・完了・Claude(nishi@orgiast.jp)・Codex(kim@orgiast.jp) のログインメールを確認し ACCOUNT.txt/REPORT.md/DONE.txt を作成済み・期限なし・次:なし
 - 004・t1647u-tetsuko-site-down-1204・停止・最終更新 12/04 01:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1807u-cal-nightly-update-004-1205・停止・最終更新 12/05 16:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

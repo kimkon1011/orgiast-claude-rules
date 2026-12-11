@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { detectHourly, hourlyStopSignal, sessionIsRunning, runningHourlyProcesses, acquireSessionLock, classifyHourly, HOURLY_CLASSIFIERS, HOURLY_EXCLUDED_PROVIDERS, heartbeatLine, publishHourlyHeartbeat, readHourlyTail, HEARTBEAT_GIT_GC_ARGS, heartbeatPublishStatusPath } from './lib/stalled-session-hourly.mjs';
+import { detectHourly, hourlyStopSignal, sessionIsRunning, runningHourlyProcesses, acquireSessionLock, classifyHourly, HOURLY_CLASSIFIERS, HOURLY_EXCLUDED_PROVIDERS, heartbeatLine, publishHourlyHeartbeat, readHourlyTail, HEARTBEAT_GIT_GC_ARGS, heartbeatPublishStatusPath, hourlyCooldownMinutes, resetHourlyRunBudget } from './lib/stalled-session-hourly.mjs';
 import { executeHourlyFork, run, options, usageNeedsOauthRefresh, formatUsageUnknownSkipReason, buildOauthRefreshArgs, OAUTH_REFRESH_PROMPT, appendOauthRefreshFailure, refreshClaudeOauthViaCli } from './stalled-session-resume.mjs';
 import { buildBeacon } from './fleet-beacon.mjs';
 
@@ -120,7 +120,8 @@ test('fork: 元と先のロックが起動前に存在し、引数とnextStepが
   assert.deepEqual(fs.readdirSync(path.join(home, '.claude', 'stalled-resume-locks')), []);
 });
 
-test('429のモデルは次候補から10分待機し、他の安価モデルを使う', async t => {
+test('429の無料枠モデルは6時間待機し（次の毎時実行でも再試行しない）、他の安価モデルを使う', async t => {
+  resetHourlyRunBudget();
   const home = homeFor(t), cache = memoryCache(), starts = [];
   const call = async opts => {
     starts.push(opts.start.model);
@@ -129,8 +130,26 @@ test('429のモデルは次候補から10分待機し、他の安価モデルを
     }
     return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) };
   };
+  const before = Date.now();
   for (const sessionId of ['one', 'two']) await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call });
   assert.deepEqual(starts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
+  const until = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stalled-hourly-provider-health.json'), 'utf8'))['openrouter/google/gemma-4-31b-it:free'];
+  assert.ok(until - before >= 359 * 60_000, '無料枠の429は6時間待機');
+  assert.equal(hourlyCooldownMinutes('http_429', 'openai/gpt-oss-120b'), 60);
+  assert.equal(hourlyCooldownMinutes('http_402', 'google/gemma-4-31b-it:free'), 60);
+});
+
+test('1実行あたりの呼び出し上限に達したら呼ばずに skip し、台帳へ run_cap を1行だけ残す', async t => {
+  resetHourlyRunBudget();
+  const home = homeFor(t), cache = memoryCache(); let calls = 0;
+  const call = async () => { calls++; return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) }; };
+  const results = [];
+  for (const sessionId of ['a', 'b', 'c', 'd']) results.push(await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call, runCap: 2, loadKey: () => 'fixture' }));
+  assert.equal(calls, 2);
+  assert.deepEqual(results.map(r => Boolean(r.runCap)), [false, false, true, true]);
+  const capRows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').split('\n').filter(l => l.includes('"run_cap"'));
+  assert.equal(capRows.length, 1);
+  resetHourlyRunBudget();
 });
 
 test('seat-guard/85%/使用量不明/実行中の各停止でClaudeを起動しない', async t => {

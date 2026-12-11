@@ -60,11 +60,11 @@
     "payment",
     "contract"
   ],
-  "opusRule": "opus は reason 10文字以上が必須。記録できない場合は起動しない",
+  "opusRule": "既定は opus（理由不要）。sonnet は切り出した簡単な作業だけで reason 10文字以上が必須。記録できない場合は起動しない",
   "routineLane": "cheap-code",
   "routineModel": "deepseek/deepseek-v4-flash",
   "routineProvider": "deepseek",
-  "supervisorModel": "sonnet",
+  "supervisorModel": "opus",
   "usageLog": "全起動は model-usage.jsonl と executor-usage.jsonl (安いAI台帳) に記録し、gb-reports usage-<PC>.md の実行ログへ同期する",
   "lanes": {
     "fuwa": {

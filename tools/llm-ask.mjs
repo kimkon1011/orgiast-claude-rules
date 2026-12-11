@@ -5,7 +5,7 @@ import { readEnvValue } from './env-kv.mjs';
 import { allowedForCategory, callWithFallback, FALLBACK_CHAIN, preferredForCategory } from './llm-fallback.mjs';
 import { geminiUsage, recordGeminiUsage } from './gemini-usage-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
-import { RATE_CAP_EXIT, takeSlot } from './lib/llm-rate-cap.mjs';
+import { RATE_CAP_EXIT, takeSlot, takeRunSlot, runKeyFrom } from './lib/llm-rate-cap.mjs';
 
 const PROVIDERS = {
   // 実測で精度が高く、llama-3.3-70b より安価な共通既定モデル。
@@ -116,6 +116,13 @@ if (routedGeminiStart) console.error(`[routing] gemini 鍵なし → openrouter/
 if (!args.includes('--no-persist') && !args.includes('--usage-file')) {
   const slot = takeSlot({ category, file: path.join(home, '.claude', 'llm-rate-cap.json') });
   if (!slot.ok) { console.error(`[rate-cap] category=${category} は 1 時間あたり上限 ${slot.cap} 回(${slot.used}回使用済み)に達したため実行しません。ORGIAST_LLM_CAP_${category.toUpperCase()}_PER_HOUR で変更可`); process.exit(RATE_CAP_EXIT); }
+  const run = runKeyFrom(process.env);
+  const runSlot = takeRunSlot({ run, job: process.env.ORGIAST_JOB, file: path.join(home, '.claude', 'llm-run-cap.json') });
+  if (!runSlot.ok) {
+    if (runSlot.first) { try { fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), category: category || '', caller: 'llm-ask', job: process.env.ORGIAST_JOB || '', run, provider: 'none', model: 'none', status: 'run_cap', cap: runSlot.cap, calls: runSlot.used }) + '\n'); } catch {} }
+    console.error(`[run-cap] ${run} は 1実行あたり上限 ${runSlot.cap} 回に達したため実行しません。ORGIAST_LLM_RUN_CAP で変更可`);
+    process.exit(RATE_CAP_EXIT);
+  }
 }
 
 const messages = [];

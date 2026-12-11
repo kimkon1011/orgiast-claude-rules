@@ -39,9 +39,10 @@ function routedBulkProvider(category, home = process.env.ORGIAST_HOME || os.home
   return 'openrouter';
 }
 export function laneAdvice(lane, repoDir = repoRoot(), options = {}) {
-  if (lane === 'implement') return { primary: 'Claude Code 自身が実装（Codex は使わない・kim 2026-12-05）', fallback: 'Agent(model:"sonnet")' };
-  if (lane === 'edit-small') return { primary: 'Claude Code 自身が小修正（または gemini -p）', fallback: 'Agent(model:"sonnet")' };
-  if (lane === 'verify') return { primary: 'Claude Code 自身が検証・レビュー（または gemini -p --include-directories <dir>）', fallback: 'Agent(model:"sonnet")' };
+  const codex = `node "${path.join(repoDir, 'tools', 'codex-do.mjs')}"`;
+  if (lane === 'implement') return { primary: `${codex} --prompt-file <指示> --cwd <対象> --timeout 1800`, fallback: 'codex-do 内蔵 Gemini/DeepSeek → Agent(model:"sonnet")' };
+  if (lane === 'edit-small') return { primary: `${codex} --prompt-file <指示> --cwd <対象> --timeout 600（または gemini -p）`, fallback: 'Agent(model:"sonnet")' };
+  if (lane === 'verify') return { primary: `${codex} --review --prompt-file <file>（または gemini -p --include-directories <dir>）`, fallback: 'Agent(model:"sonnet")' };
   if (lane === 'bulk') { const cat = options.category || 'summarize', provider = options.provider || routedBulkProvider(cat, options.home); return { primary: `node "${path.join(repoDir, 'tools', 'llm-ask.mjs')}" --category ${cat} --provider ${provider} "指示"`, fallback: 'Agent(model:"sonnet")' }; }
   if (lane === 'mcp') return { primary: 'Agent(model:"sonnet") で MCP コネクタ操作', fallback: 'Fable/Opus 本体が結果確認' };
   if (lane === 'design') return { primary: 'Fable 本体で判断（複数仮説の検証時だけ Agent(model:"opus")）', fallback: 'Sonnet で材料整理' };
@@ -129,6 +130,7 @@ try {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, `${input.session_id}.json`), `${JSON.stringify({ userFacing, lane: route.lane, category: route.category, at: new Date().toISOString(), prompt: prompt.slice(0, 120), toolCalls: 0, laneOk: prompt.includes('[LANE-OK]'), primary: route.primary }, null, 2)}\n`);
   } catch {}
+  const codex = `node "${path.join(repo, 'tools', 'codex-do.mjs')}" "指示"`;
   const ask = `node "${path.join(repo, 'tools', 'llm-ask.mjs')}"`;
   const enqueue = `node "${path.join(repo, 'tools', 'batch-enqueue.mjs')}"`;
   const parts = userFacing ? [RESEARCH_FIRST_CONTEXT, `[実行レーン] ${route.lane}（理由: ${route.reason}、判定=${route.decision}）→ 主: ${route.lane === 'consult' ? 'Fable 本体' : route.primary} ／ 失敗時: ${route.lane === 'consult' ? '必要に応じて該当レーンへ委譲' : route.fallback}`] : [`[実行レーン] ${route.lane}（理由: ${route.reason}、判定=${route.decision}）→ 主: ${route.primary} ／ 失敗時: ${route.fallback} ／ Fable/Opus 本体は「判定・委譲・結果確認」の 3 ターン以内。Sonnet は非Claude が全部落ちた時だけ、Opus は設計判断だけ。${route.lane === 'consult' ? ' ツールを使わず、または Read/Grep 数回で答える。実装・調査に踏み込むなら委譲。' : ''}`];
@@ -151,8 +153,15 @@ try {
   const implementationPattern = /実装|作って|作成して|書いて|追加して|直して|修正|治して|リファクタ|refactor|バグ|bug|fix|implement|コード|関数|スクリプト|hook作|ツール作|アプリ作|新規作成|作り直|置き換え|移行|デバッグ|debug|エラーを|動かない|動くように/i;
   const questionPattern = /どう思う|教えて|説明して|とは|なぜ|理由|どっち|比較|調べて|確認して|見て/i;
   const strongImplementation = /実装|作って|書いて|直して|修正|fix|implement/i;
+  let suggestCodexDelegation = null;
   if (!prompt.includes('[委譲判定]') && implementationPattern.test(prompt) && (!questionPattern.test(prompt) || strongImplementation.test(prompt))) {
-    parts.push('[実装ルーティング §1.18] 実装・検証は Claude Code 自身が行う（Codex は使わない・kim 2026-12-05）。調査・分類・要約・量産は llm-ask へ。');
+    const codexCmd = `node "${path.join(repo, 'tools', 'codex-do.mjs')}" "prompt: user指示\ncontext: 自動委譲"`;
+    suggestCodexDelegation = {
+      action: 'suggest_codex_delegation',
+      command: codexCmd,
+      reason: '実装タスク=Codex に委譲（定額枠）'
+    };
+    parts.push(`[実装ルーティング §1.18] 応答冒頭に必ず1行で \`**[委譲判定]** 実装=Codex（理由: …）\` または \`**[委譲判定]** 自分で実施（理由: 数行/設定/設計試行錯誤中）\` と宣言。推奨: \`${codex}\``);
   }
   if (/分類|抽出|仕分け|タグ付け|整形|正規化|一括|まとめて|全部の|それぞれの|各社|各件/.test(prompt)) {
     parts.push(`[量産ルーティング] 分類・抽出・整形は \`${ask} --provider groq "指示"\` (0.6秒級/激安)、汎用の安い逃がしは \`--provider openrouter\`。`);
@@ -161,7 +170,7 @@ try {
     parts.push(`[生成ルーティング] 中量級の生成・推論・下書きは \`${ask} --provider kimi "指示"\` (Kimi K3・別課金プール、reasoning_effort=noneで2〜3秒)。長文脈の要約/整形は \`--provider gemini\`。Claude(監督)が自分で書くのは最後の手段。`);
   }
   if (/全体を読|コードベース全部|横断で調べ|ログ全部|PDF|検索して|調べて/.test(prompt)) {
-    parts.push('[長文脈ルーティング] 探索・全文読み・レビューは `gemini -p "<質問>" --include-directories <dir>` へ委譲。');
+    parts.push('[長文脈ルーティング] 探索・全文読み・レビューは `gemini -p "<質問>" --include-directories <dir>` または `node tools/codex-do.mjs --review --prompt-file <file>` へ委譲。');
   }
   const countMatch = prompt.match(/(\d{2,})\s*(件|社|行|本|通|人|個|ファイル)/);
   if (!prompt.includes('[夜間判定]') && ((countMatch && Number(countMatch[1]) >= 20) || /一括生成|全件|バックフィル|エンリッチ|洗い出して全部|棚卸し|全部に対して|再生成/.test(prompt))) {
@@ -180,9 +189,12 @@ try {
     }
   }
   // "codex" という語だけでは処理全体をバイパスしない。分類なしの場合も監督責務を注入する。
-  parts.push('[監督の担当] 設計・分解・指示・verify。調査・分類・要約は llm-ask(gemini/deepseek/groq)、実装・検証は Claude Code 自身が行う（Codex は使わない・§1.18）。\nただし user への聞き直し・やり直しを1回でも増やす形での削減は禁止。調査のツール呼び出し10回は、user への聞き直し1回より安い。削減は委譲・キャッシュ・出力長で行い、調査の深さと判断の質では行わない。');
+  parts.push('[監督の担当] 設計・分解・指示・verify。調査・分類・要約は llm-ask(gemini/deepseek/groq)、実装・検証(コマンド実行を伴うテスト・レビュー)だけ Codex へ流す(§1.18)。\nただし user への聞き直し・やり直しを1回でも増やす形での削減は禁止。調査のツール呼び出し10回は、user への聞き直し1回より安い。削減は委譲・キャッシュ・出力長で行い、調査の深さと判断の質では行わない。');
   for (const line of measuredRoutingLines(prompt)) parts.push(line);
   const output = { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: parts.join('\n') } };
+  if (suggestCodexDelegation) {
+    output.hookSpecificOutput.suggestCodexDelegation = suggestCodexDelegation;
+  }
   console.log(JSON.stringify(output));
 } catch {}
 }

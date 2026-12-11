@@ -1902,10 +1902,8 @@ if (useCodex && !forceNative && !process.env.NODE_TEST_CONTEXT && process.env.CO
 }
 let cooldownRecheck = false;
 if (useCodex) {
-  // Codex は使わない（kim 2026-12-05）。codex を起動する分岐は常に「保留→代替バックエンド」へ回し、
-  // 代替が全滅したら Claude Code 自身が実施する（下の exit 75 で呼び出し側へ返す）。
-  const gate = { deferred: true, reason: 'codex_disabled', retryAt: Date.now() + 3600000, recheck: false };
-  cooldownRecheck = false;
+  const gate = decideCodexGate({ home });
+  cooldownRecheck = gate.recheck === true;
   // 全ての deferred 理由（codex_cooldown / usage_limit 等）で、
   // --no-fallback が無ければ既定で代替バックエンドへ回す。終了コード75は代替が全滅した時だけ。
   if (gate.deferred && !noFallback && resolveFallbackBackends(home, { taskKind, cwd }).length > 0) {
@@ -1914,10 +1912,10 @@ if (useCodex) {
     skipCodexReason = gate.reason;
     launchUnavailable = true;
     const retryAt = new Date(gate.retryAt).toLocaleString();
-    console.error(`[codex-do] ${skipCodexReason}（${retryAt} まで）のため codex を起動せず代替バックエンドへ回します（Codex は使わない・kim 2026-12-05）`);
+    console.error(`[codex-do] ${skipCodexReason}（${retryAt} まで）のため codex を起動せず代替バックエンドへ回します`);
   } else if (gate.deferred) {
     recordDeferred(gate);
-    console.error(`[codex-do] 保留: ${gate.reason}。Codex は使わないので、Claude Code 自身が実施してください`);
+    console.error(`[codex-do] 保留: ${gate.reason}（${new Date(gate.retryAt).toLocaleString()} 以降に再試行）`);
     console.log(JSON.stringify(deferredPayload(gate, { origin, kind: taskKind })));
     process.exit(EX_TEMPFAIL);
   }
@@ -2603,7 +2601,7 @@ if (shrinkRestored.length) {
   result.status = 1;
   noFallback = true;
 }
-const fallbackReason = cooldownSkipCodex ? 'Codex は使わない（kim 2026-12-05）'
+const fallbackReason = cooldownSkipCodex ? 'Codex usage limit クールダウン中'
   : authFailed ? 'Codex 未ログイン(認証失敗)'
   : launchUnavailable ? 'WSL 経路が無く codex を起動できない'
   : quotaCheck.matched ? 'Codex usage limit を検出' : 'Astra 昇格後も失敗';
@@ -2941,7 +2939,7 @@ if (executorName === 'fallback' && !cheapFirstFallbackDone) {
 if (cooldownSkipCodex && executorName === 'fallback' && result?.status !== 0 && !fallbackBackend) {
   const gateForDeferred = { reason: skipCodexReason, retryAt: Date.now() + 3600000 };
   recordDeferred({ reason: 'all_backends_failed', retryAt: Date.now() + 3600000 });
-  console.error(`[codex-do] 代替バックエンドが全て失敗しました（${skipCodexReason}）。Claude Code 自身が実施してください（Codex は使わない）`);
+  console.error(`[codex-do] 代替バックエンドが全て失敗しました（${skipCodexReason}）。保留にします`);
   console.log(JSON.stringify(deferredPayload({ reason: skipCodexReason, retryAt: Date.now() + 3600000 }, { origin, kind: taskKind })));
   process.exit(EX_TEMPFAIL);
 }

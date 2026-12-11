@@ -15,6 +15,7 @@
 // 使い方:
 //   node order-poll-standard.mjs --pc 019 --order-file <path> --state-dir <path> [--once] [--dry-run]
 // 環境変数: ORDER_POLL_LAUNCHER = 実際にClaude Code等を起動するコマンド (テストではモックを渡す)
+// ORDER_POLL_AUTH_COMMAND = ログイン確認コマンド (既定: claude auth status)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -40,17 +41,39 @@ function writeJson(file, v) { fs.writeFileSync(file, JSON.stringify(v, null, 2) 
 let routing = { routineLane: 'cheap-code', routineProvider: 'deepseek', supervisorModel: 'opus' };
 try { routing = { ...routing, ...JSON.parse(fs.readFileSync(ROUTING_FILE, 'utf8')) }; } catch {}
 
-// orderファイルを --- 区切りで指示IDごとに分割する
+// orderファイルを --- または日付付きIDを含む見出しで分割する
 export function parseOrders(text) {
-  const blocks = text.split(/^---\s*$/m).map(b => b.trim()).filter(Boolean);
-  const orders = [];
+  const blocks = text.split(/^---\s*$|(?=^#{1,3}[ \t]+[^\r\n]*20\d{6}-[A-Za-z0-9._-]+)/m).map(b => b.trim()).filter(Boolean);
+  const orders = new Map();
   for (const block of blocks) {
-    const m = block.match(/指示ID\s*[:：]\s*([A-Za-z0-9._-]+)/) || block.match(/ID\s*[:：]\s*([A-Za-z0-9._-]+)/);
+    const heading = block.match(/^#{1,3}[ \t]+[^\r\n]*20\d{6}-[A-Za-z0-9._-]+[^\r\n]*/)?.[0];
+    // 見出しが指示の境界なら、本文内の他IDへの言及より見出しを優先する。
+    const source = heading || block;
+    const m = source.match(/指示ID(?:[ \t]*[:：][ \t]*|[ \t]+)([A-Za-z0-9._-]+)/)
+      || source.match(/(?:^|[ \t#])指示[ \t]+([A-Za-z0-9._-]+)/m)
+      || source.match(/常設指示[ \t]+([A-Za-z0-9._-]+)/)
+      || heading?.match(/(20\d{6}-[A-Za-z0-9._-]+)/)
+      || block.match(/ID\s*[:：]\s*([A-Za-z0-9._-]+)/);
     if (!m) continue;
+    const id = m[1];
+    if (orders.has(id)) {
+      orders.get(id).body += `\n\n${block}`;
+      continue;
+    }
     const kind = /kind\s*[:：]\s*routine/i.test(block) ? 'routine' : 'supervise';
-    orders.push({ id: m[1], kind, body: block });
+    orders.set(id, { id, kind, body: block });
   }
-  return orders;
+  return [...orders.values()];
+}
+
+// 明示的なログアウトだけを保留する。確認不能なら従来の起動処理へ進む。
+export function isClaudeLoggedOut(command = process.env.ORDER_POLL_AUTH_COMMAND || 'claude auth status', exec = spawnSync) {
+  try {
+    const result = exec(command, [], { shell: true, encoding: 'utf8', windowsHide: true, timeout: 20_000 });
+    // CLI は未ログインを非ゼロ終了で通知する場合もあるため、明示的なJSONを優先する。
+    if (result.error || result.signal) return false;
+    return JSON.parse(result.stdout)?.loggedIn === false;
+  } catch { return false; }
 }
 
 // 起動モデルを決める: 定型は安いAIレーン、統括・判断は supervisorModel。sonnetは理由必須
@@ -91,6 +114,12 @@ function main() {
     const err = validateLane(lane);
     if (err) { results.push(`${order.id}: rejected (${err})`); failed.add(order.id); continue; }
 
+    const launcher = process.env.ORDER_POLL_LAUNCHER || '';
+    if (!DRY && launcher && lane.lane === 'claude' && isClaudeLoggedOut()) {
+      results.push(`${order.id}: ログイン切れのため起動を保留（確認時刻: ${new Date().toISOString()}）`);
+      continue;
+    }
+
     // (5) モデル記録が書けなければ起動しない
     const record = { ts: new Date().toISOString(), pc: PC, id: order.id, lane: lane.lane, model: lane.model, reason: lane.reason || null };
     try { fs.appendFileSync(usageLogFile, JSON.stringify(record) + '\n', 'utf8'); }
@@ -101,7 +130,6 @@ function main() {
 
     if (DRY) { results.push(`${order.id}: dry-run launch lane=${lane.lane} model=${lane.model} attempt=${attempts[order.id]}`); continue; }
 
-    const launcher = process.env.ORDER_POLL_LAUNCHER || '';
     let exitCode = null; let doneTxt = false;
     if (launcher) {
       const caseDir = path.join(STATE_DIR, 'cases', order.id);

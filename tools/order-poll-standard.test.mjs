@@ -4,7 +4,9 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { chooseLane, validateLane } from './order-poll-standard.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chooseLane, validateLane, parseOrders, isClaudeLoggedOut } from './order-poll-standard.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'order-poll-test-'));
 const state = path.join(root, 'state'); fs.mkdirSync(state, { recursive: true });
@@ -27,11 +29,23 @@ if [ "$ORDER_ID" = "20261209-always-fails" ]; then exit 1; fi
 exit 0
 `);
 fs.chmodSync(mock, 0o755);
+const authMock = path.join(root, 'auth.sh');
+fs.writeFileSync(authMock, `#!/bin/bash
+echo check >> "${root}/auth.log"
+case "$MOCK_AUTH" in
+  logged-out) echo '{"loggedIn":false}' ;;
+  logged-out-exit1) echo '{"loggedIn":false}'; exit 1 ;;
+  error) exit 1 ;;
+  invalid) echo 'not JSON' ;;
+  *) echo '{"loggedIn":true}' ;;
+esac
+`);
 
 // リポジトリ直下から node --test で回しても見つかるよう、テストファイル自身の場所を基準にする
 const poller = path.join(path.dirname(fileURLToPath(import.meta.url)), 'order-poll-standard.mjs');
-function runPoll() {
-  const r = spawnSync('node', [poller, '--pc', '019', '--order-file', orderFile, '--state-dir', state], { encoding: 'utf8', env: { ...process.env, ORDER_POLL_LAUNCHER: `bash ${mock}` } });
+function runPoll({ file = orderFile, dir = state, auth = 'logged-in' } = {}) {
+  const r = spawnSync(process.execPath, [poller, '--pc', '019', '--order-file', file, '--state-dir', dir], { encoding: 'utf8', env: { ...process.env, ORDER_POLL_LAUNCHER: `bash "${mock}"`, ORDER_POLL_AUTH_COMMAND: `bash "${authMock}"`, MOCK_AUTH: auth } });
+  assert.equal(r.status, 0, r.stderr);
   return r.stdout || '';
 }
 // 019のポーラーは15分ごとに回る想定で5回回す
@@ -53,7 +67,98 @@ const checks = [
   ['sonnetは10文字以上のreasonがあれば許可される', validateLane({ lane: 'claude', model: 'sonnet', reason: '切り出した簡単な分類作業のため' }) === null],
   ['opusはreasonなしで許可される', validateLane({ lane: 'claude', model: 'opus', reason: '' }) === null],
 ];
-let ok = true;
-for (const [name, pass] of checks) { console.log(`${pass ? 'PASS' : 'FAIL'}: ${name}`); if (!pass) ok = false; }
-console.log(ok ? 'ALL PASS' : 'SOME FAILED');
-process.exit(ok ? 0 : 1);
+for (const [name, pass] of checks) test(name, () => assert.ok(pass));
+
+const headings = [
+  ['## 指示 20261210-2230-015-cc-usage-self-collect', '20261210-2230-015-cc-usage-self-collect'],
+  ['## 指示ID 20261210-2030-015-full-throttle（2026-12-10 20:30 ふわ…）', '20261210-2030-015-full-throttle'],
+  ['## 20261211-pace-015（ふわ・AIリミット日次報告）', '20261211-pace-015'],
+  ['## 常設指示 20261211-fuwa-knowledge-sheet（…）', '20261211-fuwa-knowledge-sheet'],
+  ['## 指示ID: 20261211-next', '20261211-next'],
+];
+for (const [heading, id] of headings) {
+  test(`見出しからIDを取得: ${heading}`, () => {
+    const orders = parseOrders(`指示ID: previous\n内容: 前の指示\n${heading}\n内容: 本文`);
+    assert.deepEqual(orders.map(o => o.id), ['previous', id]);
+    assert.equal(orders[1].body, `${heading}\n内容: 本文`);
+  });
+}
+
+test('従来の区切りとID書式は本文・kindも変わらない', () => {
+  const a = '指示ID: old-id\nkind: routine\n内容: 定型';
+  const b = 'ID： other_id\n内容: 統括';
+  assert.deepEqual(parseOrders(`${a}\n---\n${b}`), [
+    { id: 'old-id', kind: 'routine', body: a },
+    { id: 'other_id', kind: 'supervise', body: b },
+  ]);
+});
+
+test('重複IDは初出の順序とkindを維持し、後続本文を連結する', () => {
+  const a = '# 指示ID： 20261211-repeat\nkind: routine';
+  const b = '### 20261211-other\n内容: 20261211-mentioned を参照';
+  const c = '## 指示 20261211-repeat\n追記';
+  assert.deepEqual(parseOrders(`${a}\n${b}\n---\n${c}`), [
+    { id: '20261211-repeat', kind: 'routine', body: `${a}\n\n${c}` },
+    { id: '20261211-other', kind: 'supervise', body: b },
+  ]);
+});
+
+test('本文内の別指示IDへの言及は分割もID上書きもしない', () => {
+  const body = '## 20261211-own\n参照: 指示ID: 20261211-other\n#### 20261211-subheading';
+  assert.deepEqual(parseOrders(body), [{ id: '20261211-own', kind: 'supervise', body }]);
+});
+
+test('ログイン切れでは起動・試行・失敗フラグ・モデル記録を消費せず、復旧後に起動する', () => {
+  const dir = path.join(root, 'auth-state');
+  const file = path.join(root, 'auth-order.md');
+  const id = '20261211-auth-resume';
+  fs.mkdirSync(dir);
+  fs.writeFileSync(file, `指示ID: ${id}\n内容: 統括判断`);
+  const attemptsPath = path.join(dir, 'attempts-019.json');
+  fs.writeFileSync(attemptsPath, JSON.stringify({ [id]: 2 }));
+  const authCount = () => fs.readFileSync(path.join(root, 'auth.log'), 'utf8').trim().split('\n').length;
+  const before = authCount();
+  for (let i = 0; i < 4; i++) {
+    assert.match(runPoll({ file, dir, auth: i === 0 ? 'logged-out-exit1' : 'logged-out' }), /ログイン切れのため起動を保留（確認時刻: \d{4}-/);
+  }
+  assert.equal(authCount(), before + 4);
+  assert.deepEqual(JSON.parse(fs.readFileSync(attemptsPath)), { [id]: 2 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'failed-order-ids-019.json'))), []);
+  assert.equal(fs.existsSync(path.join(dir, 'model-usage.jsonl')), false);
+  assert.equal(fs.readFileSync(path.join(root, 'launches.log'), 'utf8').includes(id), false);
+  assert.match(runPoll({ file, dir }), /completed/);
+  assert.equal(authCount(), before + 5);
+  assert.deepEqual(JSON.parse(fs.readFileSync(attemptsPath)), { [id]: 3 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'executed-order-ids-019.json'))), [id]);
+});
+
+test('Claudeログイン切れでも定型ジョブは安いAIレーンで起動する', () => {
+  const file = path.join(root, 'routine.md');
+  const dir = path.join(root, 'routine-state');
+  fs.writeFileSync(file, '指示ID: 20261211-auth-routine\nkind: routine');
+  const before = fs.readFileSync(path.join(root, 'auth.log'), 'utf8');
+  assert.match(runPoll({ file, dir, auth: 'logged-out' }), /completed/);
+  assert.equal(fs.readFileSync(path.join(root, 'auth.log'), 'utf8'), before);
+});
+
+for (const auth of ['error', 'invalid']) {
+  test(`ログイン確認不能 (${auth}) は従来どおり起動する`, () => {
+    const file = path.join(root, `${auth}.md`);
+    const dir = path.join(root, `${auth}-state`);
+    fs.writeFileSync(file, `指示ID: 20261211-auth-${auth}`);
+    assert.match(runPoll({ file, dir, auth }), /completed/);
+  });
+}
+
+test('ログイン確認は20秒でタイムアウトし、起動を保留しない', () => {
+  let calls = 0;
+  let timeout;
+  const held = isClaudeLoggedOut('claude auth status', (_command, _args, options) => {
+    calls++;
+    timeout = options.timeout;
+    return { error: Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }), stdout: '{"loggedIn":false}' };
+  });
+  assert.equal(calls, 1);
+  assert.equal(timeout, 20_000);
+  assert.equal(held, false);
+});

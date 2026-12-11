@@ -16,7 +16,8 @@
     "playbooks",
     "templates",
     "seo",
-    "portable-knowhow"
+    "portable-knowhow",
+    "recurrence-prevention"
   ],
   "files": [
     "HANDOVER.md",

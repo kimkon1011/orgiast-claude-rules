@@ -332,7 +332,7 @@ export async function assertSendConsistency(input, deps = {}) {
   }
   const warnings = result.findings.filter(f => f.code.startsWith('UNSUPPORTED_') || f.code.startsWith('UNAVAILABLE_'));
   if (warnings.length) {
-    const file = path.join(homeOf(deps), '.claude', 'send-consistency', 'warnings.jsonl');
+    const file = path.join(homeOf(deps), '.claude', 'send-consistency', 'unsupported.jsonl');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     for (const finding of warnings) {
       fs.appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), channel: input.channel, to: input.to, ...finding }) + '\n', 'utf8');

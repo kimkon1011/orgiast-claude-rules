@@ -149,10 +149,14 @@ function sameScope(a, b, kind) {
   return [...x].some(w => y.has(w));
 }
 
+// 2026-12-11: send-context-check の classifyMessage は、自社の別アドレス（kim@orgiast.jp など）からの
+// 発言に party:'internal' を付けるが side は 'external' のまま。これを相手発言として照合すると、
+// 自社側の完了報告を「相手が実施済み」と誤認して送信を止めていた。party も自社発の判定に使い、
+// normalize 後も party を保持する（スプレッドで引き継ぐ）。相手（party:'external'）の照合は従来どおり。
 export function normalizeHistory(messages, { chatID, chatTitle } = {}) {
   return messages.map(m => ({ ...m, chatID: m.chatID ?? chatID, chatTitle: m.chatTitle ?? chatTitle ?? chatID,
     at: m.at ?? m.timestamp, senderID: m.senderID ?? m.senderId, senderName: m.senderName ?? m.sender,
-    isSender: m.isSender ?? m.side === 'self', text: m.text ?? '', attachments: m.attachments ?? [] }));
+    isSender: m.isSender ?? (m.side === 'self' || m.party === 'internal'), text: m.text ?? '', attachments: m.attachments ?? [] }));
 }
 
 export function checkPreSendReply({ draft, messages = [], now = Date.now(), windowHours = 24, targetChatID, intendedChanges }) {

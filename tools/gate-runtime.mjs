@@ -53,6 +53,9 @@ if (name === 'mail-send-approval-gate' && entry?.rollout === 'deny' && entry.imm
     && entry.immediatePolicy === '2026-11-17 user 指示: 組織指示案の全体字数実測を Stop で必須化') return 'deny';
   if (name === 'shared-worktree-git-guard' && entry?.rollout === 'deny'
     && entry.immediatePolicy === '2026-11-21 user 指示: 共有作業ツリーで他セッションの変更を巻き込む Git 操作を拒否') return 'deny';
+  // 本番の取り違えは業務直結かつ事故席が pilot 外のため、初受信・非pilot PC も即時deny。
+  if (name === 'vercel-deploy-target-guard' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === '2026-12-10 実害: 学会アプリ本番が別アプリ（assign-app）のビルドで約14時間上書きされた') return 'deny';
   if (entry?.legacy === true && entry.rollout === 'deny') return 'deny';
   const isPilot = Array.isArray(manifest?.pilotHosts) && manifest.pilotHosts.some(host => sameFleetPc(host, hostname));
   if (entry?.pilotDeny === true && isPilot) return 'deny';

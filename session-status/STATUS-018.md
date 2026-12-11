@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-12 00:05 JST
+# session-status  PC=018  host=018  updated 2026-12-12 01:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 159
+- 案件数: 162
 
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
 - 018・STATUS・金さん待ち・ターゲットメディア 大橋様へ渡す資料一式（宿題10件中8件）が完成し、Google ドライブに反映済み。残り2件（98回コマ割りの提供可否、大橋様のExcel入手）と、大橋様への送付・学会事務局への送信の承認が金さんの判断待ち。第99回日本胃癌学会総会の申込締切が 2026-11-30 のため、11/27中の判断が必要。・期限2026-11-27（判断）／ 2026-11-30（胃癌学会の申込締切）・次:金さんの承認が出たら、①Driveフォルダを大橋様へ共有設定 ②フォローメール送信（大橋様のメールアドレスの提供が必要）③胃癌学会事務局へ確認メール送信。承認がない間は送信しない。
@@ -25,12 +25,13 @@
 - 018・STATUS — C ドライブ満杯の解消（018 / 2026-11-28）・停止・lane-guard が直接 Bash を 8 回で打ち切り、委譲先（Codex→llm-ask）はコマンドを実行せず出力を捏造した。D 側の退避コピーを実測できていない。・期限なし（ただし ENOSPC で夜間ジョブが落ちているため優先度は高い）・次:新セッションで D ドライブに `260224_view.zip` の実コピー（約 50,529,165,312 バイト）があるかを **実コマンドで** 確認する。あれば kim の削除承認（ki-20261128011329-8fd0）へ進む。無ければ先に D へコピーしてから承認を取る。
 - 018・claude-auth-probe-1128・停止・最終更新 11/28 21:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — codex-do cheap-first 候補0件の修正（作業用018）・完了（PR 着地待ち）・修正・実測・PR作成まで完了。PR #3051 は automerge 設定済みで CI pending。・期限なし・次:`gh pr view 3051 --repo kimkon1011/orgiast-claude-rules --json state,mergedAt` が MERGED になっているか確認。なっていなければ CI 失敗か衝突かを切り分けて着地させる。
+- 018・cr-login・停止・最終更新 12/12 01:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・CUserskimkogb-reports・停止・最終更新 11/26 21:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・decide-1128・停止・最終更新 11/28 21:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/12 00:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/12 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -96,7 +97,8 @@
 - 018・order-018-20261211-1848-018-fuwa-regression-check・完了・最終更新 12/11 21:39、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・STATUS — 20261211-1930-018-gakkai-overwrite-impact-check・完了・誤上書き区間の実害確認・復旧の重複有無・アサインアプリ本番デプロイ後の学会側無影響確認を実データで終え、summary-018 に記録した・期限2026-12-12 18:00 — 達成・次:なし（遅延検知スクリプト inbox-lag-watch.mjs を作成・実行済み。定期実行への登録だけ kim の判断待ち）
 - 018・order-018-20261211-2100-018-hsr-frontload・金さん待ち・261220HSR の人員募集開始・リストバンド本数（7,500本/6,500本）・特急手配の担当・カメラマンの埋め方の4点が金さんの判断待ち。調査・資料作成は完了。社外送信と発注は未実施（承認前のため）。・期限判断材料・チェックリストは 2026-12-12 18:00（達成済み）。人員確定の内部締切 2026-12-18。本番 2026-12-20。・次:Q1〜Q4 の回答を受けたら、assign-app に募集要件4件＋求人を作成し、近畿78名への打診文を用意する（送信は承認後）。並行してリストバンドの特急確認内容を確定する。
-- 018・STATUS・進行中・打診3通は未送信のまま。送信前ゲート send-context-check が、自社の別アドレス（assing@orgiast.jp）が送った別案件の一斉メールを「相手の発言」と誤認して DONE_REINSTRUCTED で止めている。真因を特定し、修正を Codex へ委譲中。・期限返信期限 12/13（日）／サポート1名の確定 12/15（月）18:00／勤務日 12/17（木）18:00・次:Codex の修正（normalizeHistory が party:'internal' を自社発として扱う）がマージされたら、send-context-check → gmail-draft --send で3通を送信し、送信済みを読み戻して確認する。
+- 018・STATUS.md・完了・すべてのTODOがnext-session.mdで完了済み。依頼台帳書き込み(b054)のfixは origin/main にマージ済み（`sheets-dwd.mjs` の `withStructuralFallback` がmemoryserve中継のvalues書込拒否時、自動でbatchUpdate経路にフォールバック）。未マージの `origin/・期限なし・次:なし（次回夜間セッションで new-session.md の未完了行があれば再開）
+- 018・STATUS・金さん待ち・cr@orgiast.jp への切替は Claude Code の OAuth 承認が必要。018 で自動化を実測したが、・期限2026-12-12 18:00・次:金さんが 018 のデスクトップで「018をcr アカウントに切り替える.cmd」をダブルクリック →
 - 018・STATUS — order-018-20261211-pace-018（AIリミット日次報告・ペース是正）・金さん待ち・設定是正とペースゲートは完了・検証済み。既定モデルを opus のままにするか sonnet へ下げるかだけ判断待ち。・期限7日枠リセット 2026-12-17 02:00 JST・次:settings-quality-guard に high / [1m] 検知を追加（指示書 codex-guard.md 作成済み、auto-progress の永続チェックに登録済み）。
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -159,6 +161,7 @@
 - 018・_cafe-link・停止・最終更新 11/27 23:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_claude-probe-2012・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_codex・停止・最終更新 12/11 16:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・_crprofile・停止・最終更新 12/12 00:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_handoff-r28-1127・停止・最終更新 11/27 09:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・_scratch・停止・最終更新 11/30 00:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・大阪事務所LINEに届く学会郵送物の写真を学会アプリの獲得進行へ自動取込・金さん待ち・学会DB（Supabase project `sdsuucphkzklznlnqhnn`）に migration `0007_postal.sql` が未適用で、`postal_items` / `postal_ingest_state` が 404。適用に必要な DDL 経路が3つとも塞がっている（Management API は org 未加入で 403・期限なし（招待が下り次第着手）・次:招待が通ったら `D:\repos\aujust-gakkai-automation` で `supabase db push` して 0007 を適用 → 表の作成を read-back で確認 → 11/11 に届いた郵送物2件を取り込んで検証。migration 適用は本番反映なので承認後に実行する。決めてほしいこと: https://supabase

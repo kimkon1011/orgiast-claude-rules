@@ -16,6 +16,7 @@ import { BLOCK_KINDS, classifyMessage, createLlmJudge, regexJudge } from './lib/
 import { messageItems, messageTime, redactSecrets, resolveNeed } from './lib/need-resolver.mjs';
 import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
 import { acquireLock } from './lib/progress-file-lock.mjs';
+import { plainText } from './lib/plain-text.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -44,7 +45,8 @@ export function defaultDeps(config) {
   return {
     listMessages, searchBeeper: searchMessages, gmailSearch: searchGmail,
     opList: async () => JSON.parse((await promisify(execFile)('op', ['item', 'list', '--categories', 'Login', '--format', 'json'], { timeout: 60_000, windowsHide: true })).stdout),
-    llm: createLlmJudge(config.llmProvider), llm2: createLlmJudge(config.llm2Provider),
+    llm: createLlmJudge(config.llmProvider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
+    llm2: createLlmJudge(config.llm2Provider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
     readApprovals: readHandoffApprovals, beeperSend,
   };
 }
@@ -102,11 +104,13 @@ export async function run(options = {}, injected) {
         const sender = m.senderName || m.sender?.name || m.sender?.displayName || m.sender;
         if (m.isSender !== false || !chat.aiSenderNames.includes(sender) || !m.id || saved.processed.includes(String(m.id))) continue;
         counts.read++;
-        const result = await (deps.classifyMessage || classifyMessage)(m.text || '', { llm: deps.llm ?? null, llm2: deps.llm2 ?? null });
-        if (result.judges.llm === 'unavailable' || result.judges.llm2 === 'unavailable') llmStatus = 'unavailable';
+        const text = plainText(m.text || '');
+        const result = await (deps.classifyMessage || classifyMessage)(text, { llm: deps.llm ?? null, llm2: deps.llm2 ?? null });
+        if (result.judges.llm === 'rate_cap' || result.judges.llm2 === 'rate_cap') llmStatus = 'rate_cap';
+        else if (llmStatus !== 'rate_cap' && (result.judges.llm === 'unavailable' || result.judges.llm2 === 'unavailable')) llmStatus = 'unavailable';
         if (result.flagged) {
           counts.flagged++;
-          const input = { need: result.need, service: result.service, chatID: chat.chatID, at: new Date(messageTime(m)).toISOString(), text: m.text || '' };
+          const input = { need: result.need, service: result.service, chatID: chat.chatID, at: new Date(messageTime(m)).toISOString(), text };
           const resolution = await (deps.resolveNeed || resolveNeed)(input, resolverDeps);
           if (resolution.resolved) counts.resolved++;
           const row = { ts: now.toISOString(), chatID: chat.chatID, messageId: String(m.id), at: input.at,
@@ -117,7 +121,7 @@ export async function run(options = {}, injected) {
         } else if (result.vetoed) {
           counts.vetoed++;
           vetoedRows.push({ ts: now.toISOString(), chatID: chat.chatID, messageId: String(m.id), at: new Date(messageTime(m)).toISOString(),
-            quote: redactSecrets(m.text || '').slice(0, 200), kinds: result.kinds, need: result.need, service: redactSecrets(result.service),
+            quote: redactSecrets(text).slice(0, 200), kinds: result.kinds, need: result.need, service: redactSecrets(result.service),
             judges: judgeStatus(result.judges), routes: [], resolved: false, masked: '', vetoed: true, posted: false, reason: 'AIが見送り' });
         }
         saved.processed.push(String(m.id));
@@ -168,7 +172,7 @@ export async function run(options = {}, injected) {
 
 export async function evaluate(file, { live = false, llm, llm2, repeat = 1, fixtures = false, sample } = {}) {
   const counts = Object.fromEntries(BLOCK_KINDS.map(kind => [kind, 0]));
-  const decidedBy = Object.fromEntries(['hard', 'llm', 'llm2', 'regex-fallback', 'none'].map(x => [x, 0]));
+  const decidedBy = Object.fromEntries(['hard', 'llm', 'llm2', 'draft-veto', 'regex-fallback', 'none'].map(x => [x, 0]));
   let rows;
   if (fixtures) {
     const data = readJson(file || path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json'));
@@ -188,14 +192,15 @@ export async function evaluate(file, { live = false, llm, llm2, repeat = 1, fixt
   const worker = async () => {
     while (cursor < jobs.length) {
       const { row, pass } = jobs[cursor++];
-      const verdict = await classifyMessage(row.text || '', live ? { llm, llm2 } : { llm: null, llm2: null });
+      const text = plainText(row.text || '');
+      const verdict = await classifyMessage(text, live ? { llm, llm2 } : { llm: null, llm2: null });
       decidedBy[verdict.judges.decidedBy]++;
       const id = row.id || row.ts || String(cursor);
       flaggedById[id] = (flaggedById[id] || 0) + Number(verdict.flagged);
       if (row.fixture && row.expect?.flag === true && !verdict.flagged) misses.push(`${id}#${pass + 1}`);
       if (!verdict.flagged) continue;
       for (const kind of verdict.kinds) counts[kind]++;
-      findings.push(`${id} ${verdict.kinds.join(',')} ${verdict.need} ${redactSecrets(row.text).replace(/[\r\n]+/g, ' ')}`);
+      findings.push(`${id} ${verdict.kinds.join(',')} ${verdict.need} ${redactSecrets(text).replace(/[\r\n]+/g, ' ')}`);
     }
   };
   await Promise.all(Array.from({ length: live ? Math.min(3, jobs.length || 1) : 1 }, worker));

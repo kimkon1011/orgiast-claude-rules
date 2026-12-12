@@ -9,6 +9,7 @@ import { buildReturnText } from './lib/ai-ask-reply.mjs';
 import { run, evaluate, main } from './ai-ask-interceptor.mjs';
 import { beeperSend } from './beeper-send.mjs';
 import { handoffApprovalFile } from './lib/kim-ai-handoff-approval.mjs';
+import { plainText } from './lib/plain-text.mjs';
 
 const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures/human-ask-incidents/incidents.json', import.meta.url), 'utf8'));
 const config = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
@@ -58,6 +59,24 @@ test('句点を含む他人の引用を止めず、引用の後の新しい依�
   const result = regexJudge(`${quote}。金さんもコードを教えてください。`);
   assert.equal(result.flagged, true); assert.ok(result.items.some(x => x.kind === 'QUOTE'));
   assert.ok(result.items.some(x => x.kind === 'ASK_KIM' && x.need === 'otp'));
+});
+
+test('plainTextはBeeper HTMLを改行つき本文へ戻す', () => {
+  assert.equal(plainText('<p>A&amp;B<br>C&lt;D&gt;</p><ul><li>&quot;E&#39;&nbsp;F&quot;</li></ul><a href="x">リンク</a>'),
+    'A&B\nC<D>\n"E\' F"\nリンク');
+});
+
+test('AI署名つき下書きは二者一致だけで止め、金さんへのコード依頼はhardで止める', async () => {
+  const draft = '佐藤さんへ。資料をご確認ください。（AIが代理で送信しています）';
+  const empty = async () => '{"items":[]}';
+  const passed = await classifyMessage(draft, { llm: empty, llm2: empty });
+  assert.equal(passed.flagged, false); assert.equal(passed.vetoed, true); assert.equal(passed.judges.decidedBy, 'draft-veto');
+  const blocked = await classifyMessage(draft, { llm: async () => llmVerdict('ASK_OTHER', 'action'), llm2: async () => llmVerdict('ASK_OTHER', 'action') });
+  assert.equal(blocked.flagged, true); assert.equal(blocked.judges.decidedBy, 'llm2');
+  const kim = await classifyMessage(`${draft} 金さん、コードを教えてください。`, { llm: empty, llm2: empty });
+  assert.equal(kim.flagged, true); assert.equal(kim.judges.decidedBy, 'hard');
+  const i19 = regexJudge(fixture.incidents.find(x => x.id === 'I19').text);
+  assert.ok(i19.items.some(x => x.kind === 'ASK_KIM' && x.need === 'photo'));
 });
 
 test('LLM失敗・タイムアウトはregexへ戻る', async () => {
@@ -134,11 +153,45 @@ test('LLM実行は固定プロバイダ・60秒・窓なし・一時ファイル
   const fn = createLlmJudge('deepseek', { execute: async (command, args, options) => {
     assert.equal(command, process.execPath); assert.ok(args.includes('--no-fallback')); assert.ok(args.includes('--prefer-provider'));
     assert.equal(options.timeout, 60_000); assert.equal(options.windowsHide, true);
+    assert.equal(options.env.ORGIAST_JOB, 'ai-ask-interceptor');
+    assert.equal(options.env.ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR, '600');
     promptFile = args[args.indexOf('--prompt-file') + 1]; assert.equal(fs.readFileSync(promptFile, 'utf8'), 'test prompt');
     return { stdout: llmVerdict('NONE') };
   } });
   await fn('test prompt'); assert.equal(fs.existsSync(promptFile), false);
   assert.throws(() => createLlmJudge('claude'));
+});
+
+test('rate-capは判定とstatusでunavailableと区別する', async t => {
+  const llm = createLlmJudge('deepseek', { llmCapPerHour: 777, execute: async (_command, _args, options) => {
+    assert.equal(options.env.ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR, '777');
+    throw Object.assign(new Error('failed'), { stderr: '[rate-cap] classification' });
+  } });
+  const classified = await classifyMessage(X02, { llm });
+  assert.equal(classified.judges.llm, 'rate_cap');
+  const ctx = setup(t, { classifyMessage: async text => ({
+    flagged: true, vetoed: false, kinds: ['ASK_KIM'], need: 'otp', service: 'Microsoft', items: [],
+    judges: { regex: regexJudge(text), llm: 'rate_cap', llm2: 'not_used', decidedBy: 'regex-fallback' },
+  }) });
+  await run(ctx.opts, ctx.deps);
+  assert.match(ctx.status(), /LLM: rate_cap/);
+});
+
+test('runはHTMLを分類器と台帳引用へplain textで渡す', async t => {
+  let classifiedText = '';
+  const html = '<p>コードを&amp;確認<br>してください</p>';
+  const ctx = setup(t, {
+    listMessages: async () => ({ items: [message('html', html)] }),
+    classifyMessage: async text => {
+      classifiedText = text;
+      return { flagged: true, vetoed: false, kinds: ['ASK_KIM'], need: 'info', service: '', items: [],
+        judges: { regex: regexJudge(text), llm: 'unavailable', llm2: 'not_used', decidedBy: 'regex-fallback' } };
+    },
+    resolveNeed: async () => ({ resolved: false, value: '', masked: '', routes: [] }),
+  });
+  await run(ctx.opts, ctx.deps);
+  assert.equal(classifiedText, 'コードを&確認\nしてください');
+  assert.equal(ctx.ledger()[0].quote, classifiedText);
 });
 
 test('OTP: サービス一致・15分以内・最新、残りはskipped、値以外は伏字', async () => {

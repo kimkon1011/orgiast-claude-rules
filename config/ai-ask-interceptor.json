@@ -3,6 +3,7 @@
   "otpMailboxes": ["kim@orgiast.jp"],
   "llmProvider": "deepseek",
   "llm2Provider": "mistral",
+  "llmCapPerHour": 600,
   "approvalScope": "ai-ask-interceptor",
   "postCooldownMinutes": 3
 }

@@ -52,8 +52,9 @@ export function regexJudge(text) {
         ? s.replace(/「[^」]*」|ログイン情報不足/g, '') : s;
       const need = inferNeed(target);
       const hard = ((kind === 'ASK_KIM' || kind === 'GIVEUP') && ['otp', 'credential', 'screenshot'].includes(need))
-        || ['PROPOSE_ASK_OTHER', 'DEFLECT_FACT', 'ASK_OTHER'].includes(kind);
+        || ['PROPOSE_ASK_OTHER', 'DEFLECT_FACT'].includes(kind);
       items.push({ sentence, kind, need, hard });
+      if (kind === 'ASK_OTHER' && /金さん|こちらへ/.test(s)) items.push({ sentence, kind: 'ASK_KIM', need, hard: ['otp', 'credential', 'screenshot'].includes(need) });
     }
   }
   // 「それを送って」のような文だけでは対象を特定できないときは本文を補う。
@@ -92,7 +93,7 @@ export function parseLlmVerdict(raw) {
 }
 
 // プロバイダ固定。別プロバイダでの再判定と、暗黙のフォールバックを区別する。
-export function createLlmJudge(provider, { execute = promisify(execFile) } = {}) {
+export function createLlmJudge(provider, { execute = promisify(execFile), llmCapPerHour = 600 } = {}) {
   if (!['deepseek', 'mistral', 'gemini', 'groq', 'grok', 'kimi'].includes(provider)) throw new Error('判定プロバイダが不正です');
   return async prompt => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-ask-'));
@@ -100,9 +101,17 @@ export function createLlmJudge(provider, { execute = promisify(execFile) } = {})
     try {
       fs.writeFileSync(file, prompt, { mode: 0o600 });
       const { stdout } = await execute(process.execPath, [path.join(ROOT, 'tools', 'llm-ask.mjs'), '--provider', provider,
-        '--category', 'classification', '--prompt-file', file, '--prefer-provider', '--no-fallback'], { timeout: 60_000, windowsHide: true, maxBuffer: 1024 * 1024 });
+        '--category', 'classification', '--prompt-file', file, '--prefer-provider', '--no-fallback'], {
+        timeout: 60_000, windowsHide: true, maxBuffer: 1024 * 1024,
+        env: { ...process.env, ORGIAST_JOB: 'ai-ask-interceptor', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: String(llmCapPerHour) },
+      });
       return stdout.trim();
-    } catch { throw new Error('LLM判定を取得できません'); }
+    } catch (error) {
+      const message = String(error?.stderr || error?.message || '');
+      const wrapped = new Error('LLM判定を取得できません');
+      if (message.includes('[rate-cap]')) wrapped.code = 'rate_cap';
+      throw wrapped;
+    }
     finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
 }
@@ -116,41 +125,49 @@ async function judge(llm, prompt, timeoutMs) {
 
 export async function classifyMessage(text, { llm = createLlmJudge('deepseek'), llm2 = createLlmJudge('mistral'), timeoutMs = 60_000 } = {}) {
   const regex = regexJudge(text);
+  const draft = /AI.{0,6}(?:代理|送信)/i.test(String(text)) && regex.items.some(x => x.kind === 'ASK_OTHER');
+  const draftOnly = draft && !regex.items.some(x => x.kind === 'ASK_KIM');
   const allowedOnly = regex.items.some(x => x.kind === 'ALLOWED')
     && !regex.items.some(x => BLOCK_KINDS.includes(x.kind));
   const judges = { regex, llm: 'unavailable', llm2: 'not_used', decidedBy: 'none' };
+  const unavailable = value => value === 'unavailable' || value === 'rate_cap';
   let verdict = regex;
   if (llm) {
     try {
       judges.llm = await judge(llm, buildLlmPrompt(text), timeoutMs);
       verdict = judges.llm;
-      if ((!verdict.flagged && regex.flagged) || (verdict.flagged && allowedOnly)) {
+      if ((!verdict.flagged && regex.flagged) || (verdict.flagged && (allowedOnly || draftOnly))) {
         try {
           if (!llm2) throw new Error('再判定なし');
           judges.llm2 = await judge(llm2, buildLlmPrompt(text), timeoutMs);
           verdict = judges.llm2;
-        } catch {
-          judges.llm2 = 'unavailable';
+        } catch (error) {
+          judges.llm2 = error?.code === 'rate_cap' ? 'rate_cap' : 'unavailable';
           verdict = allowedOnly ? { flagged: false, items: regex.items } : regex;
         }
       }
-    } catch { judges.llm = 'unavailable'; }
+    } catch (error) { judges.llm = error?.code === 'rate_cap' ? 'rate_cap' : 'unavailable'; }
   }
   let vetoed = false;
   if (regex.hard) {
     const hardItems = regex.items.filter(x => x.hard);
     verdict = { flagged: true, items: [...verdict.items, ...hardItems] };
     judges.decidedBy = 'hard';
-  } else if (judges.llm === 'unavailable') judges.decidedBy = regex.flagged ? 'regex-fallback' : 'none';
-  else if (allowedOnly && judges.llm.flagged && (judges.llm2 === 'unavailable' || !judges.llm2.flagged)) {
+  } else if (draftOnly && !(typeof judges.llm === 'object' && judges.llm.flagged && typeof judges.llm2 === 'object' && judges.llm2.flagged)) {
+    verdict = { flagged: false, items: regex.items };
+    vetoed = true;
+    judges.decidedBy = 'draft-veto';
+  } else if (unavailable(judges.llm)) judges.decidedBy = regex.flagged ? 'regex-fallback' : 'none';
+  else if (allowedOnly && judges.llm.flagged && (unavailable(judges.llm2) || !judges.llm2.flagged)) {
     verdict = { flagged: false, items: regex.items };
     vetoed = true;
     judges.decidedBy = 'allowed-veto';
   }
   else if (allowedOnly && judges.llm.flagged && judges.llm2.flagged) judges.decidedBy = 'llm2';
+  else if (draftOnly && judges.llm.flagged && judges.llm2.flagged) judges.decidedBy = 'llm2';
   else if (judges.llm.flagged) judges.decidedBy = 'llm';
-  else if (judges.llm2 !== 'not_used' && judges.llm2 !== 'unavailable' && judges.llm2.flagged) judges.decidedBy = 'llm2';
-  else if (regex.flagged && judges.llm2 !== 'unavailable') { verdict = { flagged: false, items: regex.items }; vetoed = true; judges.decidedBy = 'none'; }
+  else if (judges.llm2 !== 'not_used' && !unavailable(judges.llm2) && judges.llm2.flagged) judges.decidedBy = 'llm2';
+  else if (regex.flagged && !unavailable(judges.llm2)) { verdict = { flagged: false, items: regex.items }; vetoed = true; judges.decidedBy = 'none'; }
   else if (regex.flagged) judges.decidedBy = 'regex-fallback';
   const blocked = verdict.items.filter(x => BLOCK_KINDS.includes(x.kind));
   const ranked = [...blocked].sort((a, b) => NEEDS.indexOf(a.need) - NEEDS.indexOf(b.need));

@@ -5,6 +5,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/session-start-rules.mjs\"",
+        "timeout": 90
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/shared-memory-context.mjs\"",
         "timeout": 5
       },

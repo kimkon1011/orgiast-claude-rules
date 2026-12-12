@@ -1,0 +1,99 @@
+{
+  "$schema": "x0091-booth-price-table/1",
+  "purpose": "X-0091 価格表から見積が出る短いデモ の部材単価正本。Reブース（レンタル部材）と木工ブースの典型構成を.coveredする。",
+  "source": {
+    "type": "google-sheets",
+    "spreadsheetId": "18Z6KHgEKNq1Okqx-fvoFmTgMVIBcmmMajhExk7csBWI",
+    "spreadsheetName": "制作物価格表テンプレート（単価の正本）",
+    "tabs": ["Reブース初回価格表（2025.9）", "新）展示会ブース（木工パターン）"],
+    "observedAt": "2026-12-13",
+    "observedBy": "auto-session 2026-12-13-6（DWD: seisaku-team@orgiast.jp で実読み）",
+    "notes": [
+      "設営/撤去スタッフは小間数ティア択一（0.5小間=3×3m/9㎡、1小間=3×6m/18㎡まで、以下シート定義どおり）。トラス高所作業が必要な場合は×1.5。",
+      "管理手数料は「全体見積の20%」。木工パターンタブで実検証: 3,850,000+833,000=4,683,000×20%=936,600（シート値と一致）。初回限定割引は管理手数料を15%へ（=管理手数料×0.75）。"
+    ]
+  },
+  "setup": {
+    "setupTeardown": {
+      "label": "設営/撤去スタッフ 3日分",
+      "unit": "式",
+      "tiersByKomakan": {
+        "0.5": 221400,
+        "1": 239400,
+        "2": 288900,
+        "3": 393300,
+        "4": 442800,
+        "5": 646200,
+        "6": 682200,
+        "7": 800100,
+        "8": 849600,
+        "9": 885600,
+        "10": 1089000
+      },
+      "note": "0.5〜2小間は単価×1.5、3小間以上は式。※トラス高所作業必要な場合は1.5倍"
+    },
+    "electricalWork": { "label": "電気工事作業（2次工事）", "unit": "式", "unitPrice": 30000 },
+    "lighting": { "label": "照明", "unit": "個", "unitPrice": 1000, "note": "3日毎" },
+    "floorPanel": { "label": "床パネル", "unit": "㎡", "unitPrice": 800 },
+    "carpet91": { "label": "パンチカーペット（幅91cm）", "unit": "㎡", "unitPrice": 2145 },
+    "carpet182": { "label": "パンチカーペット（幅182cm）", "unit": "㎡", "unitPrice": 4125 }
+  },
+  "graphics": {
+    "wallFull": { "label": "印刷物・出力物 作成（壁一面の場合）", "unit": "式", "unitPrice": 240000, "note": "LED UPのみの場合は外す" },
+    "perPiece": { "label": "印刷物・出力物 作成（1枚の場合）", "unit": "枚", "unitPrice": 26000, "note": "N枚はこの単価×N（導出）" },
+    "tarporin": { "label": "全面ターポリン", "unit": "㎡", "unitPrice": 7000 },
+    "tromat": { "label": "防炎トロマット", "unit": "㎡", "unitPrice": 9000 },
+    "styrene": { "label": "スチレンボード", "unit": "㎡", "unitPrice": 16000 },
+    "channelSign": { "label": "チャンネルサイン（1200×1000程度 1枚）", "unit": "式", "unitPrice": 607000 },
+    "designFixFull": { "label": "デザイン修正費用（全体）", "unit": "枚", "unitPrice": 5000, "note": "サイズ調整含む" },
+    "designFixPartial": { "label": "デザイン修正費用（一部・ロゴだけなど）", "unit": "枚", "unitPrice": 3000 },
+    "ledPrint": { "label": "LED UP 印刷物", "unit": "㎡", "unitPrice": 27000 },
+    "ledFrame": { "label": "パネル用骨組み（LEDUP）", "unit": "セット", "unitPrice": 36000, "note": "3m×3mまでが1セット。設営が必要な場合は1日あたり3万円" },
+    "ledInstallLabor": { "label": "LED UP 設営人件費", "unit": "日", "unitPrice": 30000, "note": "人単位" }
+  },
+  "planning": {
+    "withPers": { "label": "企画運営（パースデザイン含む）", "unit": "式", "unitPrice": 150000 },
+    "withoutPers": { "label": "企画運営（パースデザイン含まない）", "unit": "式", "unitPrice": 80000 },
+    "persDesigner": { "label": "パース図面作成費（デザイナー）", "unit": "式", "unitPrice": 70000 },
+    "persAi": { "label": "パース図面作成費（AI）", "unit": "式", "unitPrice": 40000 }
+  },
+  "staff": {
+    "director": { "label": "当日ディレクター", "unit": "名日", "unitPrice": 66000 },
+    "assistantDirector": { "label": "当日アシスタントディレクター", "unit": "名日", "unitPrice": 44000 },
+    "companion": { "label": "当日コンパニオン人件費", "unit": "名日", "unitPrice": 50000 },
+    "caller": { "label": "当日声掛けスタッフ", "unit": "名日", "unitPrice": 30000 }
+  },
+  "equipment": {
+    "monitor42": { "label": "42インチモニター（会期中3日間）", "unit": "台", "unitPrice": 24000 },
+    "monitor55": { "label": "55インチモニター（会期中3日間）", "unit": "台", "unitPrice": 30000 },
+    "meetingSet": { "label": "商談セット（机1＋椅子2）会期中3日間", "unit": "セット", "unitPrice": 10000 },
+    "wifi": { "label": "Wi-Fiレンタル（テザリングスマホ・設営〜会期1週間）", "unit": "台", "unitPrice": 10000 },
+    "logoBox": { "label": "ロゴボックス（w900×h900×d500）", "unit": "台", "unitPrice": 6000, "note": "3日毎" }
+  },
+  "transport": {
+    "label": "運搬（チャーター2回分）",
+    "unit": "式",
+    "byRegion": { "東京": 160000, "名古屋": 300000, "大阪": 400000, "広島": 500000, "福岡": 600000 }
+  },
+  "managementFee": {
+    "label": "管理手数料（全体見積の20%）",
+    "rate": 0.2,
+    "firstTimeDiscount": { "label": "初回限定割引（管理手数料15%へ）", "discountedRate": 0.15 }
+  },
+  "tax": { "label": "消費税", "rate": 0.1 },
+  "boothLumpSum": {
+    "label": "ブース制作費一式（木工・概算）",
+    "unit": "式",
+    "bySize": {
+      "2x2": 1100000,
+      "2x4": 1980000,
+      "3x3": 2090000,
+      "4x4": 2750000,
+      "6x3": 3025000,
+      "6x4": 3300000,
+      "6x6": 3575000,
+      "6x9": 3850000
+    },
+    "note": "小間費用・電気利用申込み等は別途。設営・撤去・電気・床・A1パネル加工印刷は含む"
+  }
+}

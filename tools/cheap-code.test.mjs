@@ -213,6 +213,17 @@ test('402/Insufficient Balance と 429/Usage limit を分類し失敗台帳とco
   assert.equal(JSON.parse(fs.readFileSync(path.join(claude, 'provider-cooldown.json'))).deepseek.until, now + 86400000);
 });
 
+test('ORDER_ID を executor-usage に付与し hook 由来は除外する', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-code-order-'));
+  process.env.ORDER_ID = 'order-123'; delete process.env.ORDER_VIA_HOOK;
+  let row = appendUsageLedger({ home, provider:'deepseek', model:'x', promptChars:4, outputChars:4, secs:1, ok:true });
+  assert.equal(row.order, 'order-123');
+  process.env.ORDER_VIA_HOOK = '1';
+  row = appendUsageLedger({ home, provider:'deepseek', model:'x', promptChars:4, outputChars:4, secs:1, ok:true });
+  assert.equal(row.order, undefined);
+  delete process.env.ORDER_ID; delete process.env.ORDER_VIA_HOOK;
+});
+
 test('401/403 の恒久認証エラーも課金停止系として分類する', () => {
   assert.equal(detectBillingFailure('HTTP 401 Unauthorized: invalid API key'), 401);
   assert.equal(detectBillingFailure('HTTP 403 Forbidden'), 403);

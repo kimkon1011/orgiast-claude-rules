@@ -120,6 +120,7 @@ export function appendUsageLedger({ home, provider, model, promptChars, outputCh
   const file = path.join(home, '.claude', 'executor-usage.jsonl');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const row = { t: now.toISOString(), provider, model, in: Math.ceil(promptChars / 4), out: Math.ceil(outputChars / 4), secs: Number(secs.toFixed(3)), ok };
+  if (process.env.ORDER_ID && process.env.ORDER_VIA_HOOK !== '1') row.order = process.env.ORDER_ID;
   if (status !== null) row.status = status;
   fs.appendFileSync(file, `${JSON.stringify(row)}\n`, 'utf8');
   return row;

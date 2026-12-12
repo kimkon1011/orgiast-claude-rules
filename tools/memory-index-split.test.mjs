@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { run } from './memory-index-split.mjs';
 import { fix, verify } from './memory-index-split-verify.mjs';
+import { run as derive } from './memory-index-domains.mjs';
 
 const splitScript = fileURLToPath(new URL('./memory-index-split.mjs', import.meta.url));
 const verifyScript = fileURLToPath(new URL('./memory-index-split-verify.mjs', import.meta.url));
@@ -34,6 +35,27 @@ function generatedSnapshot(directory) {
   for (const name of fs.readdirSync(path.join(directory, 'index')).sort()) result.set(`index/${name}`, fs.readFileSync(path.join(directory, 'index', name)));
   return result;
 }
+
+test('角括弧タグを含むタイトルを導出・再生成・独立検証で保持する', () => {
+  const title = '★[LANE-OK]や画面確認を頼む前に仕様を見る';
+  const item = fixture({
+    memory: `<!-- MEMORY-INDEX v2 split -->\n## 常に効くルール\n- [${title}](feedback_gateway.md)\n\n## ドメイン索引\n- [biz](index/biz.md)\n`,
+    files: { 'feedback_gateway.md': '---\ndescription: fallback title\n---\n' },
+    pins: '',
+  });
+  fs.mkdirSync(path.join(item.directory, 'index'));
+  fs.writeFileSync(path.join(item.directory, 'index', 'biz.md'), `- [${title}](../feedback_gateway.md)\n`);
+  const derived = derive(['--dir', item.directory, '--fallback', 'reference',
+    '--out-domains', item.domainsFile, '--out-pins', item.pinsFile]);
+  assert.deepEqual(derived.assignments, { 'feedback_gateway.md': 'biz' });
+  assert.deepEqual(derived.pins, ['feedback_gateway.md']);
+  run(args(item));
+  assert.ok(fs.readFileSync(path.join(item.directory, 'index', 'biz.md'), 'utf8').includes(`[${title}](../feedback_gateway.md)`));
+  assert.deepEqual(verify(item.directory), {
+    problems: [], stats: { memoryBytes: fs.statSync(path.join(item.directory, 'MEMORY.md')).size, memories: 1, indexes: 1, pins: 1 },
+  });
+  assert.equal(run(args(item)).changed, false);
+});
 
 test('生成して独立 verify が通り、2回目は1バイトも変わらない', () => {
   const item = fixture({

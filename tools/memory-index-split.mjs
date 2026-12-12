@@ -21,7 +21,8 @@ export const DOMAINS = Object.freeze({
   reference: ['外部リソース', 'URL/ダッシュボード/連絡先/外部仕様'],
 });
 
-const LINK_RE = /\[([^\]]+)\]\(([^)]+\.md)\)/g;
+// Link labels can contain tags such as [LANE-OK]. Keep the full label.
+const LINK_RE = /\[((?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])+)\]\(([^)]+\.md)\)/g;
 
 function optionValue(argv, name, required = false) {
   const index = argv.indexOf(name);

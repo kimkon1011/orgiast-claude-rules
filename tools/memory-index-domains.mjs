@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DOMAINS, V2_MARKER } from './memory-index-split.mjs';
 import { isEntry } from './is-entry.mjs';
 
-const LINK_RE = /\[[^\]]+\]\(([^)]+\.md)\)/g;
+const LINK_RE = /\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])+\]\(([^)]+\.md)\)/g;
 
 function optionValue(argv, name) {
   const index = argv.indexOf(name);

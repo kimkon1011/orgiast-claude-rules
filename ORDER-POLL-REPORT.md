@@ -1,5 +1,44 @@
 # normalizeToStandardBlocks 連続同一ID分割バグの修正報告
 
+## 2026-12-12 18:28 JST 再検証（この節が最新）
+
+既存の修正済み専用worktree（HEAD `61d7024a9`）と018への反映を確認し、再実行した。
+`normalizeToStandardBlocks.toString()` は正本と018で完全一致。
+今回の追加変更は `verify/normalize-check.mjs` の検証強化のみ。
+正本の `parseOrders` による重複IDの結合で不具合が隠れないよう、正規化直後の境界も検査する。
+重複・本文欠落・lane異常はassertで失敗させ、実物のinbound-router全7件について全項目行の保持を検査する。
+
+- `node --test tools/order-poll-standard.test.mjs`: 36 pass / 0 fail。
+- 既存の `gb-reports/order-018-20261209-2240-018-standard-poller/verify/normalize-check.mjs`: exit 0、count=2。
+- 018の `order-poll-018-normalize-regression.test.mjs`: 全通過。
+- 強化した `verify/normalize-check.mjs` を正本と018それぞれで実行: ともにexit 0。
+
+両実装の実出力:
+
+```text
+総指示ID数: 41 / 本文が落ちるID: 0
+同一IDが2ブロック以上: 0
+inbound-router 本文・全項目保持: 7件
+```
+
+依頼時の40件に含まれていなかった常設指示 `20261211-fuwa-knowledge-sheet` が、
+既存コミット `61d7024a9` で認識対象になっているため全体は41件。
+その1件を除く依頼時の集合も別途assertで検証し、両実装で次を確認した:
+
+```text
+総指示ID数: 40 / 本文が落ちるID: 0
+```
+
+境界抑止をメモリ上で無効化したバグ再導入試験では、両実装で重複IDを7件検出。
+注文ファイル・inbound-routerは変更していない。スナップショットの読み戻し前後のSHA256は一致:
+`64f34f4f70c9239f0771c6b343e510686ab91d2c4a8f793fe79b423d3ead041e`。
+
+ルール確認: GitHub mainのRULES-MASTERとRULES-INDEXを取得し、実装委譲・LLM・テスト・worktree関連節を参照。
+取得したRULES-MASTERのblob SHA: `e5a18f6308bfa67e602685fd2ac9ec4be192f920`。
+修正はローカルブランチに保存。mainへのマージはこの再検証では実施していない。
+
+以下は作業履歴（古い件数・申し送りは上の最新結果で更新済み）。
+
 作成: 2026-12-12 / 作業席: cr@orgiast.jp（nightly-repo 専用 worktree）
 
 > ファイル名について: リポジトリ直下に既存の `report.md` があり、Windows は大文字小文字を区別しないため

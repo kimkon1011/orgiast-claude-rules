@@ -1,5 +1,5 @@
 {
-"updatedAt": "2026-11-29T16:49:07Z",
+"updatedAt": "2026-12-10T02:17:51Z",
   "hosts": {
     "000": {
       "registered": true,
@@ -9,6 +9,15 @@
       "repetition": "PT1H",
       "reportTaskRegistered": false,
       "note": ""
+    },
+    "011": {
+      "registered": true,
+      "checkedAtJst": "2026-11-27T23:47:47+09:00",
+      "taskState": "Ready",
+      "startMinute": 23,
+      "repetition": "PT1H",
+      "reportTaskRegistered": true,
+      "note": "手動起動1回 LastTaskResult=0。OrgiastClaudePaceReport は毎朝07:30・Ready"
     },
     "014": {
       "registered": true,

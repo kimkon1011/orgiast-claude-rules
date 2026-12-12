@@ -213,14 +213,15 @@ test('402/Insufficient Balance と 429/Usage limit を分類し失敗台帳とco
   assert.equal(JSON.parse(fs.readFileSync(path.join(claude, 'provider-cooldown.json'))).deepseek.until, now + 86400000);
 });
 
-test('ORDER_ID を executor-usage に付与し hook 由来は除外する', () => {
+test('ORDER_ID と hook 由来を executor-usage に付与する', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-code-order-'));
   process.env.ORDER_ID = 'order-123'; delete process.env.ORDER_VIA_HOOK;
   let row = appendUsageLedger({ home, provider:'deepseek', model:'x', promptChars:4, outputChars:4, secs:1, ok:true });
   assert.equal(row.order, 'order-123');
   process.env.ORDER_VIA_HOOK = '1';
   row = appendUsageLedger({ home, provider:'deepseek', model:'x', promptChars:4, outputChars:4, secs:1, ok:true });
-  assert.equal(row.order, undefined);
+  assert.equal(row.order, 'order-123');
+  assert.equal(row.via, 'hook');
   delete process.env.ORDER_ID; delete process.env.ORDER_VIA_HOOK;
 });
 

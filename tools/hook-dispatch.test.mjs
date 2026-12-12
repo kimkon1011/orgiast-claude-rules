@@ -27,6 +27,10 @@ function script(home, name, body, extra = {}) {
 }
 const output = specific => ({ status: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...specific } }) });
 
+test('dispatcher marks all hook descendants in the environment', () => {
+  assert.equal(process.env.ORDER_VIA_HOOK, '1');
+});
+
 test('manifest-based registration retains exit-code and helper-based gates in the contract inventory', () => {
   const gates = discoverGates();
   for (const name of ['askuser-selfcheck-gate', 'verify-before-done-detector']) assert.ok(gates.includes(name), name);

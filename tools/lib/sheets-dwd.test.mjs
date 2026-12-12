@@ -95,6 +95,31 @@ test('Google Response 403 does not trigger structural fallback', async () => {
   assert.equal(calls.length, 1);
 });
 
+test('relay rejection with undefined status triggers structural fallback', async () => {
+  // Simulate the actual error observed: status undefined + relay message
+  const relayError = Object.assign(new Error('Sheets POST HTTP 400'), {
+    message: 'Sheets POST HTTP 400',
+    responseBody: 'channel gws: HTTP 403 {"error":"GWS request rejected or upstream unavailable"}'
+    // Note: no status property, mimicking the real error
+  });
+  
+  const { client, calls } = clientFor([
+    relayError,
+    jsonResponse(200, { sheets: [{ properties: { title: 'tab', sheetId: 3 } }] }),
+    jsonResponse(200, { replies: [] }),
+  ]);
+  await client.update('sheet', 'tab!B12', [['x']]);
+  // Should have called fallback structural write
+  assert.match(calls[2][0], /:batchUpdate$/);
+});
+
+test('normal 400 error does not trigger structural fallback', async () => {
+  const { client, calls } = clientFor([jsonResponse(400, { error: { message: 'Requested entity was not found.' } })]);
+  await assert.rejects(client.update('sheet', 'tab!A1', [['x']]), /Sheets PUT HTTP 400/);
+  // Should NOT call fallback, only the initial request
+  assert.equal(calls.length, 1);
+});
+
 
 test('GETは429から指数待機で再試行して成功する', async () => {
   const { client, calls, sleeps } = clientFor([

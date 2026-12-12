@@ -152,8 +152,25 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
   }
   const metadata = (id) => request(id, '?fields=spreadsheetId,spreadsheetUrl,sheets(properties)');
   const get = async (id, range) => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
-  const isRelayRejection = (error) => error?.status === 403 && (/^channel gws:/i.test(error?.message || '')
-    || /GWS request rejected/i.test(error?.responseBody || ''));
+  const isRelayRejection = (error) => {
+    // Traverse the error chain to check for relay rejection indicators
+    for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
+      const status = e?.status || e?.code;
+      const message = String(e?.message || e?.responseBody || e?.stack || '');
+      
+      // Check for relay rejection indicators
+      if ((status === 403 || status === undefined) && 
+          (/channel gws:/i.test(message) || /GWS request rejected/i.test(message) || /allowlist/i.test(message))) {
+        return true;
+      }
+      
+      // Also check for 400 errors with relay-specific messages
+      if (status === 400 && /GWS|rejected|allowlist/i.test(message)) {
+        return true;
+      }
+    }
+    return false;
+  };
   async function resolveSheetId(id, sheetTitle) {
     if (!sheetIds.has(id)) {
       const meta = await metadata(id);

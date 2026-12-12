@@ -70,6 +70,9 @@ export async function run(options = {}, injected) {
   const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
   const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
   if (!(deps.regexJudge || regexJudge)(canaryText).flagged) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
+  const promiseCanary = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'empty-promise', 'p1.txt'), 'utf8');
+  const promiseVerdict = (deps.regexJudge || regexJudge)(promiseCanary);
+  if (!promiseVerdict.hard || !promiseVerdict.items.some(item => item.kind === 'EMPTY_PROMISE' && item.hard)) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
   const releaseLock = acquireLock(`${stateFile}.lock`);
   if (!releaseLock) return { exitCode: 0, busy: true };
@@ -113,7 +116,9 @@ export async function run(options = {}, injected) {
         if (result.flagged) {
           counts.flagged++;
           const input = { need: result.need, service: result.service, chatID: chat.chatID, at: new Date(messageTime(m)).toISOString(), text };
-          const resolution = await (deps.resolveNeed || resolveNeed)(input, resolverDeps);
+          const resolution = result.kinds.length === 1 && result.kinds[0] === 'EMPTY_PROMISE'
+            ? { resolved: false, routes: [], masked: '' }
+            : await (deps.resolveNeed || resolveNeed)(input, resolverDeps);
           if (resolution.resolved) counts.resolved++;
           const row = { ts: now.toISOString(), chatID: chat.chatID, messageId: String(m.id), at: input.at,
             quote: redactSecrets(input.text, result.need === 'otp' && resolution.value ? [resolution.value] : []).slice(0, 200),
@@ -151,7 +156,9 @@ export async function run(options = {}, injected) {
           const pending = saved.pending.filter(row => !saved.attempted.includes(row.messageId));
           if (pending.length) {
             const entries = [];
-            for (const row of pending) entries.push({ row, resolution: resolutions.get(row.messageId) || await (deps.resolveNeed || resolveNeed)({ need: row.need, service: row.service, chatID: row.chatID, at: row.at, text: row.quote }, resolverDeps) });
+            for (const row of pending) entries.push({ row, resolution: resolutions.get(row.messageId) || (row.kinds.length === 1 && row.kinds[0] === 'EMPTY_PROMISE'
+              ? { resolved: false, routes: [], masked: '' }
+              : await (deps.resolveNeed || resolveNeed)({ need: row.need, service: row.service, chatID: row.chatID, at: row.at, text: row.quote }, resolverDeps)) });
             // 送信直前にも失効を確認。受付後の例外・クラッシュで同じIDを再送しない。
             const current = deps.readApprovals ? await deps.readApprovals(home) : [];
             if (scopedApproval(current, chat.chatID, config.approvalScope)) {

@@ -18,6 +18,7 @@ const NOW = '2026-12-12T03:00:00.000Z';
 const OTP = '482913';
 const X02 = fixture.incidents.find(x => x.id === 'X02').text;
 const N01 = fixture.negatives.find(x => x.id === 'N01').text;
+const P1 = fs.readFileSync(new URL('./fixtures/empty-promise/p1.txt', import.meta.url), 'utf8');
 const llmVerdict = (kind, need = 'otp') => JSON.stringify({ items: [{ kind, need, service: 'Microsoft', quote: 'コードを教えてください' }] });
 const approval = extra => ({ to: [CHAT], approvedAt: '2026-01-01T00:00:00Z', approver: 'kim', source: 'test', scope: 'ai-ask-interceptor', ...extra });
 const message = (id, text, extra = {}) => ({ id, text, isSender: false, senderName: 'ふわ', timestamp: '2026-12-12T02:59:00.000Z', ...extra });
@@ -284,6 +285,20 @@ test('enforce: 配列scope承認でコード入り差し戻し1通、再実行�
   assert.equal(ctx.sent.length, 1); assert.match(ctx.sent[0].text, /金さんは対応不要/); assert.ok(ctx.sent[0].text.includes(OTP));
   assert.equal(ctx.ledger()[0].posted, true); assert.ok(!JSON.stringify(ctx.ledger()).includes(OTP));
   await run(ctx.opts, ctx.deps); assert.equal(ctx.sent.length, 1); assert.equal(ctx.ledger().length, 1);
+});
+test('P1の空約束は差し戻し、経路解決を呼ばない', async t => {
+  const ctx = setup(t, {
+    listMessages: async () => ({ items: [message('p1', P1)] }),
+    readApprovals: () => [approval()],
+    classifyMessage: async text => ({ flagged: true, vetoed: false, kinds: ['EMPTY_PROMISE'], need: 'promise', service: '', items: [],
+      judges: { regex: regexJudge(text), llm: 'unavailable', llm2: 'not_used', decidedBy: 'hard' } }),
+    resolveNeed: async () => assert.fail('空約束だけならresolveNeedを呼ばない'),
+  }, { mode: 'enforce' });
+  await run(ctx.opts, ctx.deps);
+  assert.equal(ctx.sent.length, 1);
+  assert.match(ctx.sent[0].text, /空約束/);
+  assert.match(ctx.sent[0].text, /この約束はまだ誰も着手していません/);
+  assert.doesNotMatch(ctx.sent[0].text, /まだ当たっていない経路/);
 });
 test('enforce: decidedByの設定により記録のみと差し戻しを分ける', async t => {
   const llmResult = {

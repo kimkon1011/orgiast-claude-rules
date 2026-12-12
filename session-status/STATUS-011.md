@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-13 00:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-13 01:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 250
+- 案件数: 248
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/13 00:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/13 01:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -78,8 +78,6 @@
 - 011・order-011-20261205-model-usage-011・停止・最終更新 12/09 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261205-pace-011・停止・最終更新 12/09 21:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261206-011-rules-master-pr・停止・最終更新 12/09 23:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・order-011-20261206-011-rules-master-report-destination・完了・正本 RULES-MASTER.md への追記を PR #3685 でマージ済み（2026-12-09T15:48:57Z、CI全件 SUCCESS、main で節見出しを読み戻し確認）。summary-011.md に記録済み・期限なし・次:なし（RULES-INDEX.md の行番号更新は未対応。別セッション 9072fe4d の yardstick 追記と同じ末尾でマージ競合が出る可能性あり）
-- 011・STATUS.md・完了・グロボ直接実行検知停止の原因調査・根本修正を完了。PR #3692 作成・automerge 設定済み・期限なし・次:6台のPC（004, 014, 018, 019, 999, HP）の検知再開確認は次セッション。各PCで `register-grobo-direct-exec-audit.ps1` の再登録が必要
 - 011・order-011-20261206-011-stop-all-apps-scripts・金さん待ち・対象3プロジェクトが cr@ から見えず、トリガー削除は所有アカウントのログインが必要（summary-011.md 参照）・期限2026-12-06 18:00（超過済み）・次:所有アカウントのログイン済みブラウザ席で script.google.com/home/triggers から全削除。決めてほしいこと: どのアカウント席で実施するか
 - 011・order-011-20261206-011-stop-project1・金さん待ち・Project1 は cr@ から編集できず（所有者は shirakawa@ の可能性が高い）、トリガー削除は所有アカウントのログインが必要・期限2026-12-06 18:00（超過済み）・次:shirakawa@ でログイン済みの席から script.google.com/home/triggers で Project1 の YearOnYear_rate のトリガーを全削除。決めてほしいこと: その席はどれか（stop-trig・stop-all-apps-scripts と同じ作業に相乗り可）
 - 011・order-011-20261206-011-stop-trig・金さん待ち・Trig は cr@ から見えず、トリガー削除は所有アカウント（shirakawa@ の可能性）のログインが必要・期限2026-12-06 18:00（超過済み）・次:shirakawa@ でログイン済みの席から script.google.com/home/triggers で main のトリガーを全削除。決めてほしいこと: その席はどれか
@@ -188,7 +186,7 @@
 - 011・order-011-20261212-1956-011-inbound-sales-c979d1・完了・1件を判定（不要）して summary-011.md に記入した・期限なし・次:なし
 - 011・order-011-20261212-2026-011-inbound-sales-dec146・金さん待ち・Huawei 曹様あての返信下書き（seisaku-team@）が送信承認待ち。KCT の LINE は Beeper が起動しておらず前後を読めていない・期限2026-12-13 23:59（打合せ 12/14 16:00）・次:Huawei 曹様への下書きを送ってよいか一言もらう（OK なら Meet 付き社内予定を作り URL を同じスレッドで送る）
 - 011・order-011-20261212-2041-011-inbound-sales-d3b0af・完了・対象1件は、当社（佐藤さん）から送った発注見送りの連絡で、返信は不要と判定した。summary-011.md に記入済み・期限なし・次:なし（大興印刷から返信が来たら、新しい受信として扱う）
-- 011・order-011-20261212-2100-011-cheap-ai-record-offload・完了（計測のみ自動で継続）・記録・事前振り分けを起動経路へ適用し、実起動で確認済み。割合はタスク OrgiastOffloadRatio011-Interim（12/13 11:50）と -24h（12/13 23:15）が summary-011.md へ自動追記・期限2026-12-13 12:00・次:12/13 11:55 以降に gb-reports\summary-011.md 末尾の「途中値」節を確認。PR #3870 は CI 通過後に自動マージ
+- 011・STATUS.md・完了・AIニュース提案 [X-0137] の確認。内容は X-0095 更新（PR #3873）に吸収済みで origin/main 着地済み。TODO に取り消し線＋完了記入。PR #3875/#3876 も origin/main 着地済み。・期限なし・次:なし（X-0137 は X-0095 更新でカバー済み。次の残TODOは次セッションで継続）
 - 011・order-011-20261212-2111-011-inbound-sales-0190cb・完了・1件を確認して summary-011.md に「不要」と記録した（小川様宛てのメールは 12/12 21:06 に送信済み）・期限なし・次:なし
 - 011・order-011-20261212-2331-011-offload-e2etest2・完了・3行要約を e2e-summary.txt に書いた（安いAI=OpenRouter経由 deepseek-v4-flash）・期限なし・次:なし（usage-011.md への記録はセッション終了時に追記される想定）
 - 011・order-011-20261212-2332-011-offload-e2etest3・完了・e2e-summary.txt 作成完了・期限なし・次:なし（テスト用定型処理の完了）

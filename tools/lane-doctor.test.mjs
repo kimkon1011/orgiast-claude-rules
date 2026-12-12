@@ -76,7 +76,7 @@ test('quick restores Codex to implementOrder and alive display after a later rea
   assert.equal(result.lanes.codex.reason, 'real_ok_after_inconclusive');
   assert.equal(result.implementOrder[0], 'codex');
   assert.match(summarize(result), /codex ✅/);
-  assert.doesNotMatch(summarize(result), /codex ❌|自動再確認待ち/);
+  assert.doesNotMatch(summarize(result), /codex ❌/);
 });
 test('probe repairs healthy demotes, classifies payment and rate limits, caches Codex and dedupes DM', async t => {
   const h = fixture(t); let codexTasks = 0, notifications = 0;

@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 22:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 23:13 JST
 
-- claude auth: {"at":"2026-12-12T13:13:13.833Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 124
+- claude auth: {"at":"2026-12-12T14:13:13.540Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 125
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -88,6 +88,7 @@
 - 004・order-004-20261212-1742-004-inbound-minpaku-30ff9c・金さん待ち・受信24件の振り分けは完了（返信案あり1件／次の行動0件／不要23件）、summary-004.md と Drive に記録済み。返信案 rq-6bce34676b（yurie さんへ・キーボード不調）の送信承認が残っている。・期限なし・次:金さんが「6bce34676b 送ってよい」と返したら返信キューから送り、送信済みを読み戻す。
 - 004・order-004-20261212-1742-004-inbound-minpaku-665f9b・金さん待ち・受信25件はすべて判定し summary-004.md に記録済み（返信案あり3件分＝rq-3c966f3685・rq-f2ac469807、不要22）。返信案2件は reply-queue に drafted で保存し未送信。送信の承認が残る。・期限なし・次:金さんが rq-3c966f3685（伊藤さんへ・HPの新経営陣挨拶）と rq-f2ac469807（河本さんへ・info@lahaina.jp の Gmail 転送をキズナさんへ依頼）の送信可否を決める。承認後に送信し、転送設定後は求人の応募が Gmail に届くかを実物で確認する。
 - 004・order-004-20261212-1742-004-inbound-minpaku-90fbe0・完了・受信25件すべてについて、チャットを開いて対応済みかを確認し、summary-004.md に項目ごとの判定を書いた（不要24件／返信案あり1件）。返信案は reply-queue rq-fe403e1011 に drafted で保存し、未送信（指示どおり承認経由）。・期限なし・次:金さんが rq-fe403e1011（河本さんへ：Googleのセキュリティ通知は正式なもので迷惑メールではない／ログイン元を確認中）の送信可否を決める。12/07 14:12 の Linux ログイン元（他PC・クラウドAIか）は未確認。
+- 004・order-004-20261212-2226-004-inbound-minpaku-8a1cae・完了・受信1件（河本さん 12/12 13:21「髙木さんと相談します」）を確認し「不要」（こちらの依頼への了承で、返事が要る内容なし）と判定。summary-004.md に記録済み。・期限なし・次:なし（河本さん・髙木さんの軽食メニュー案が届いたら、次の受信振り分けで扱う）
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -642,6 +642,12 @@
       "reason": "kim-inbox の通知・回収・許可リストを全PCへ配布する実行時依存"
     },
     {
+      "path": "tools/lib/ask-outbound-check.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "kim-inbox の送信済み照会の実行時依存"
+    },
+    {
       "path": "tools/lib/kim-inbox-kind.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

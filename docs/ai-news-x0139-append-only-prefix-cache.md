@@ -239,7 +239,7 @@ LLMのKVキャッシュは位置依存であり、先頭1トークンの変更�
 
 ### 関連文書
 
-- [X-0136: 不変部分を先頭にしてプロンプトキャッシュ](ai-news-x0136-exhibition-ai-business-efficiency.md) — 配置戦略
+- [X-0136: 不変部分を先頭にしてプロンプトキャッシュ](ai-news-x0136-prompt-cache-invariant-first.md) — 配置戦略
 - [X-0138: Anthropic API プロンプトキャッシュ実装手順](ai-news-x0138-anthropic-prompt-cache.md) — コードレベルの実装手順
 - [X-0117: プレフィックス連続性の維持](ai-news-x0117-prefix-continuity.md) — 時刻・ツール順・履歴編集
 - [X-0033: プレフィックス安定化でGemini 12時間SSDキャッシュ95%割引](ai-news-x0033-prefix-stabilization.md)

@@ -53,6 +53,21 @@ test('保存漏れの送信条件：enforceとscope承認のみ、再掲間隔�
   }
 });
 
+test('メール単独候補は記録のみ、同一domainのチャット事象があれば統合して送信する', async t => {
+  const mail = { id: 'mail-only', from: 'no-reply@mock-signup.test', subject: 'Welcome to TurboScribe! 🚀', timestamp: '2026-12-12T04:00:00Z' };
+  const only = accountSetup(t, { listMessages: async () => ({ items: [] }), gmailSearch: async () => ({ messages: [mail] }), readApprovals: () => [approval()] }, { mode: 'enforce' });
+  await run(only.opts, only.deps);
+  assert.equal(only.sent.length, 0); assert.equal(accountRows(only).length, 1);
+  assert.equal(accountRows(only)[0].mailOnly, true); assert.match(accountRows(only)[0].reason, /メール由来の作成候補/);
+  assert.match(only.status(), /メール由来の作成候補: 1/);
+
+  const chat = message('chat-created', 'アカウントを作成しました https://mock-signup.test/', { timestamp: '2026-12-12T04:01:00Z' });
+  const merged = accountSetup(t, { listMessages: async () => ({ items: [chat] }), gmailSearch: async () => ({ messages: [mail] }), readApprovals: () => [approval()] }, { mode: 'enforce' });
+  await run(merged.opts, merged.deps);
+  assert.equal(merged.sent.length, 1); assert.equal(Object.keys(accountState(merged).chats[CHAT].accountEvents).length, 1);
+  assert.deepEqual(Object.values(accountState(merged).chats[CHAT].accountEvents)[0].sources.map(x => x.kind).sort(), ['chat', 'mail']);
+});
+
 test('保存漏れの解消：完全カードでresolvedAt、不足証拠と時刻逆転は未解消', async t => {
   const s = accountSetup(t, { readApprovals: () => [approval()] }, { mode: 'enforce' });
   await run(s.opts, s.deps);

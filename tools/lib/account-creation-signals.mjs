@@ -12,12 +12,9 @@ const creation = /アカウント(?:は|を|が|の)?\s*(?:作成|開設|登録)
 export function detectCreationInText(text, config = {}) {
   const body = String(text || '').replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi, '$1 ').replace(/<\/(?:p|li|div)>|<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '');
   const events = [];
-  // Browser の汎用完了は本文の肯定文と混ぜず、文脈だけで補強する。
+  // Browser 行の題名は依頼名であって実行結果ではない。文脈補完は watch 側で行う。
   const browser = /Browser:\s*([^\n]*?)\s*\(完了\)\s*(https?:\/\/[^\s<>]+)/gi;
-  const remainder = body.replace(browser, (all, title, url) => {
-    if (/アカウント作成|アカウント登録|会員登録|新規登録|sign ?up|register/i.test(title) && !negative.test(title)) events.push({ domain: registrableDomain(url), service: null, username: null, quote: redactSecrets(plainText(all)) });
-    return '';
-  });
+  const remainder = body.replace(browser, '');
   const urls = [];
   const protectedText = remainder.replace(/https?:\/\/[^\s<>"'「」）)]+/gi, url => { urls.push(url); return `\uE000${urls.length - 1}\uE001`; });
   for (const part of protectedText.split(/[。！!？?]|\.(?=\s|$)|\r?\n/)) {
@@ -47,7 +44,9 @@ export function mergeWithRecentContext(events, recentMessages) {
 export function detectCreationInMail({ from, subject }) {
   const text = String(subject || '');
   if (/sale|offer|newsletter|セール|キャンペーン/i.test(text)) return null;
-  if (!/welcome to\s+\S|(?:verify|confirm) your (?:email|account|registration)|your account (?:has been|is) (?:created|ready)|login details|アカウント(?:の)?(?:作成|登録|開設)|会員登録|ご登録(?:ありがとう|完了)|登録完了|仮登録|本登録|初期パスワード/i.test(text)) return null;
+  const general = /welcome to\s+\S|(?:verify|confirm) your (?:email|account|registration)|your account (?:has been|is) (?:created|ready)|login details|アカウント(?:の)?(?:作成|登録|開設)|会員登録|ご登録(?:ありがとう|完了)|初期パスワード/i.test(text);
+  const scopedRegistration = /(?:アカウント|ID|会員|ユーザー).{0,6}(?:登録完了|仮登録|本登録)/i.test(text);
+  if (!general && !scopedRegistration) return null;
   const host = String(from || '').match(/[^\s<>@]+@([A-Za-z0-9.-]+)/)?.[1];
   return host ? { domain: registrableDomain(host), subject: redactSecrets(text) } : null;
 }

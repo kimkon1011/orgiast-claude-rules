@@ -5,5 +5,6 @@
   "graceMinutes": 15,
   "repostMinutes": 30,
   "mailScanMinutes": 10,
+  "mailEventsPost": false,
   "serviceAliases": { "beds24": "beds24.com", "ジモティー": "jmty.jp", "plaud": "plaud.ai", "netlify": "netlify.com", "cursor": "cursor.com" }
 }

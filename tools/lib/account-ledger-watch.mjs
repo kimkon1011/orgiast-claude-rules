@@ -36,7 +36,7 @@ export function collectChatAccounts(saved, messages, chat, config) {
     const event = addEvent(saved.accountEvents, signal, { kind: 'chat', messageId: signal.messageId, at: signal.at });
     for (const m of recent) {
       if (senderOf(m) !== signal.senderName || Math.abs(messageTime(m) - Date.parse(signal.at)) > 10 * 60_000) continue;
-      if (!/Browser:\s*タスクが完了しました\s*\(完了\)/i.test(m.text)) continue;
+      if (!/Browser:\s*[^\n]*?\s*\(完了\)\s*https?:\/\//i.test(m.text)) continue;
       if (urlsInText(m.text).some(url => matchDomain(url, event.domain))) addSource(event, { kind: 'chat', messageId: String(m.id), at: iso(messageTime(m)) });
     }
   }
@@ -76,9 +76,10 @@ export function accountFindings(saved, entries, { config, now, chatID }) {
       { id: 'ai-account-ledger', label: '台帳カード', status: readProblems.length ? 'error' : matches.length ? 'incomplete' : 'none', evidence: matches.length || readProblems.length ? `不完全（不足: ${missing.join('、')}）` : 'なし' },
       { id: 'account-creation', label: '作成の証拠', status: 'found', evidence: event.sources.map(s => s.kind === 'mail' ? `メール ${s.subject}` : `チャット ${clock(s.at)}`).join('／') },
     ];
+    const mailOnly = event.sources.every(source => source.kind === 'mail');
     const row = redactSecrets({ ts: now.toISOString(), kinds: ['UNSTORED_ACCOUNT'], need: 'credential', messageId: `account:${key}`, at: event.firstAt, quote: event.quote,
       chatID, domain: event.domain, service: event.service, username: event.username, filename: cardFilename(event), missing: missing.length ? missing : ['台帳カード'],
-      judges: { decidedBy: 'hard' }, routes, resolved: false, masked: null, posted: false, reason: 'shadow' });
+      judges: { decidedBy: 'hard' }, routes, resolved: false, masked: null, posted: false, mailOnly, reason: 'shadow' });
     findings.push({ event, row, resolution: { routes: row.routes, resolved: false, masked: null } });
   }
   return findings;

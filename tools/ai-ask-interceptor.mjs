@@ -71,7 +71,8 @@ export async function run(options = {}, injected) {
   const postDecidedBy = new Set(config.postDecidedBy ?? ['hard']);
   const canPost = row => row.kinds.includes('UNSTORED_ACCOUNT') || postDecidedBy.has(row.judges.decidedBy);
   let llmStatus = 'ok';
-  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
+  let mailEventCandidates = 0;
+  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\nメール由来の作成候補: ${unmeasured ? '未計測' : mailEventCandidates}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
   const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
   if (!(deps.regexJudge || regexJudge)(canaryText).flagged) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
@@ -150,6 +151,11 @@ export async function run(options = {}, injected) {
         accounts = accountFindings(saved, ledgerEntries, { config: accountConfig, now, chatID: chat.chatID });
         for (const { row, resolution } of accounts) {
           counts.flagged++; row.reason = mode === 'shadow' ? 'shadow' : '承認記録なし';
+          if (row.mailOnly && !accountConfig.mailEventsPost) {
+            mailEventCandidates++;
+            row.reason = '記録のみ（メール由来の作成候補）';
+            counts.recordOnly++;
+          }
           fresh.push(row); resolutions.set(row.messageId, resolution);
         }
       }
@@ -157,6 +163,7 @@ export async function run(options = {}, injected) {
       const approved = mode === 'enforce' && scopedApproval(approvals, chat.chatID, config.approvalScope);
       const postableFresh = fresh.filter(row => canPost(row) && !row.kinds.includes('UNSTORED_ACCOUNT'));
       const accountDue = accounts.filter(({ event, row }) => {
+        if (row.mailOnly && !accountConfig.mailEventsPost) return false;
         const last = event.posts.at(-1);
         const due = !last || now - Date.parse(last.at || last) >= accountConfig.repostMinutes * 60_000;
         if (approved && !due) row.reason = '再掲間隔内';

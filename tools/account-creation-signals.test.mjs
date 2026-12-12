@@ -22,18 +22,19 @@ test('否定・失敗・依頼・予定・条件文・施設登録は作成に�
   for (const text of ['アカウント作成はできませんでした', 'アカウントを作成してください', '明日アカウントを作成する予定です', 'アカウントを作成しましたが失敗しました', 'アカウントを作成しましたか、確認をお願いします', 'アカウントを作成します。', 'アカウントを作成すれば使えます', '施設登録が完了しました', '法人認証の提出を完了しました', '申込を開始しました']) assert.equal(detectCreationInText(text, config).length, 0, text);
 });
 
-test('日本語・英語の肯定文、href、ユーザー名、明示的なBrowser登録完了を検知する', () => {
+test('日本語・英語の肯定文、href、ユーザー名を検知しBrowser行単独は検知しない', () => {
   for (const text of ['アカウントは作成できました', 'アカウントを作成しました', '会員登録が完了しました', 'ユーザー登録しました', 'トライアルアカウントを開設しました', 'サインアップ完了', 'account created', 'signed up']) assert.equal(detectCreationInText(text, config).length, 1, text);
   const event = detectCreationInText('<p><a href="https://control.beds24.com/signup">アカウントを作成しました</a>（ログインID: "user+1@example.com"）</p>', config)[0];
   assert.equal(event.domain, 'beds24.com'); assert.equal(event.username, 'user+1@example.com');
-  assert.equal(detectCreationInText('Browser: アカウント作成 (完了) https://beds24.com/', config)[0].domain, 'beds24.com');
+  assert.equal(detectCreationInText('Browser: Xアカウント作成とインスタ定期配信設定 (完了) https://search.google.com/x', config).length, 0);
   assert.equal(detectCreationInText('Beds24のアカウントを作成しました（ユーザー名「testowner01」）', config)[0].username, 'testowner01');
 });
 
 test('メールは強い件名だけを検知し広告を除外する', () => {
   const mail = subject => detectCreationInMail({ from: 'Mock <no-reply@mail.mock-signup.test>', subject });
   for (const subject of ['Welcome to our December sale', 'ニュースレター登録のご案内（キャンペーン）', 'Welcome to X newsletter', '今週のお知らせ']) assert.equal(mail(subject), null);
-  for (const subject of ['Your account has been created', 'メールアドレスの確認（verify your email）', '会員登録が完了しました', 'Welcome to Example', 'confirm your registration', 'your account is ready', 'login details', 'アカウント登録完了のお知らせ', 'ご登録ありがとう', '仮登録', '本登録', '初期パスワード']) assert.equal(mail(subject).domain, 'mock-signup.test', subject);
+  for (const subject of ['ファイル登録完了', '予約登録完了', '利用登録完了', 'パートナーシップ登録完了']) assert.equal(mail(subject), null, subject);
+  for (const subject of ['【弥生】弥生ID登録完了のお知らせ', '【TOYOTAアカウント】登録完了のお知らせ', 'Welcome to TurboScribe! 🚀', 'Your account has been created', 'メールアドレスの確認（verify your email）', '会員登録が完了しました', 'confirm your registration', 'your account is ready', 'login details', 'アカウント登録完了のお知らせ', 'ご登録ありがとう', '初期パスワード']) assert.equal(mail(subject).domain, 'mock-signup.test', subject);
 });
 
 test('ブラウザ系tool_useのsignup URLだけを拾いクエリは残さない', () => {

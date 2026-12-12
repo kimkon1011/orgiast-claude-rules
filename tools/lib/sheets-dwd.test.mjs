@@ -89,6 +89,41 @@ test('relay rejection combines values batchUpdate into one structural request', 
   assert.deepEqual(requests[1].updateCells.start, { sheetId: 3, rowIndex: 3, columnIndex: 2 });
 });
 
+const relayRejectionWithoutStatus = method => new Error(`Sheets ${method} HTTP 400`, {
+  cause: {
+    responseBody: 'channel gws: HTTP 403 {"error":"GWS request rejected by allowlist"}',
+  },
+});
+
+test('status未設定の中継拒否ではupdateが構造化batchUpdateへフォールバックする', async () => {
+  const { client, calls } = clientFor([
+    relayRejectionWithoutStatus('PUT'),
+    jsonResponse(200, { sheets: [{ properties: { title: 'tab', sheetId: 3 } }] }),
+    jsonResponse(200, { replies: [] }),
+  ]);
+  await client.update('sheet', 'tab!B12', [['x']]);
+  assert.match(calls[0][0], /\/values\//);
+  assert.match(calls[2][0], /:batchUpdate$/);
+});
+
+test('status未設定の中継拒否ではvalues batchUpdateが構造化batchUpdateへフォールバックする', async () => {
+  const { client, calls } = clientFor([
+    relayRejectionWithoutStatus('POST'),
+    jsonResponse(200, { sheets: [{ properties: { title: 'tab', sheetId: 3 } }] }),
+    jsonResponse(200, { replies: [] }),
+  ]);
+  await client.batchUpdate('sheet', [{ range: 'tab!A1', values: [['x']] }]);
+  assert.match(calls[0][0], /\/values:batchUpdate$/);
+  assert.match(calls[2][0], /:batchUpdate$/);
+});
+
+test('通常の400は構造化フォールバックせず元のエラーをthrowする', async () => {
+  const ordinary400 = Object.assign(new Error('Sheets PUT HTTP 400: Sheet not found'), { status: 400 });
+  const { client, calls } = clientFor([ordinary400]);
+  await assert.rejects(client.update('sheet', 'missing!A1', [['x']]), error => error === ordinary400);
+  assert.equal(calls.length, 1);
+});
+
 test('Google Response 403 does not trigger structural fallback', async () => {
   const { client, calls } = clientFor([jsonResponse(403)]);
   await assert.rejects(client.update('sheet', 'tab!A1', [['x']]), /Sheets PUT HTTP 403/);

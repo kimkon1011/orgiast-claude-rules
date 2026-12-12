@@ -239,6 +239,22 @@ test('local-fallback: success cleanup does not delete the final zip', () => {
   assert.doesNotMatch(source, /^  Remove-Item -LiteralPath \$localZip -Force$/m);
 });
 
+test('success: staging is cleared after backup completion and before the complete event', () => {
+  const clear = source.indexOf("Clear-StagingContents -Path $script:stagingDir -Context 'post-run'");
+  const complete = source.indexOf("Write-Event ('complete bytes=");
+  assert.ok(clear >= 0, 'post-run staging cleanup が見つからない');
+  assert.ok(complete >= 0, 'complete イベントが見つからない');
+  assert.ok(clear < complete, 'post-run staging cleanup は complete イベントより前でなければならない');
+});
+
+test('failure: catch clears staging only outside DryRun', () => {
+  const catchStart = source.lastIndexOf('} catch {\r\n  $reason');
+  assert.ok(catchStart >= 0, 'top-level catch block が見つからない');
+  const catchBlock = source.slice(catchStart);
+  assert.match(catchBlock, /if \(-not \$DryRun -and \$script:stagingDir\) \{[\s\S]*?Clear-StagingContents -Path \$script:stagingDir -Context 'post-run-failed'/);
+  assert.match(catchBlock, /WARN clear-staging-post-run=failed reason=/);
+});
+
 test('local-fallback: ローテーション（Remove-Item）を新規追加していない（Drive/rclone パスのみ）', () => {
   // retention 削除は既存の Drive パスと rclone パスのみ — local fallback ブロックに Remove-Item が無いことを確認する
   const localFallbackBlock = source.match(/# Local fallback: Drive\/rclone[^\n]*\n([\s\S]*?)\} elseif \(\$useRclone\)/);

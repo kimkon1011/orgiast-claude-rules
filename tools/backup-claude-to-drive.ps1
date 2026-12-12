@@ -913,6 +913,7 @@ try {
   Write-BackupState $successState
   if ($previousSuccess -and (($nowUtc - $previousSuccess).TotalDays -ge 3)) { Send-Discord ('✅ Claude バックアップが復旧しました。PC: {0} / 前回成功: {1}' -f $hostname, $previousSuccess.ToString('yyyy-MM-dd HH:mm UTC')) }
   if (-not $localFallback) { Remove-Item -LiteralPath $localZip -Force }
+  Clear-StagingContents -Path $script:stagingDir -Context 'post-run'
   Write-Event ('complete bytes={0} entries={1} elapsedSeconds={2}' -f $zipSize, $names.Count, [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1))
   exit 0
 } catch {
@@ -922,6 +923,13 @@ try {
   if (-not $DryRun -and $script:driveBackup -and $script:driveZipWritten) {
     $failedZip = Join-Path $script:driveBackup ('claude-{0}-{1}.zip' -f $hostname, (Get-Date).ToString('yyyy-MM-dd'))
     if (Test-Path -LiteralPath $failedZip) { Remove-Item -LiteralPath $failedZip -Force; Write-Event ('invalid-zip-deleted file={0}' -f $failedZip) }
+  }
+  if (-not $DryRun -and $script:stagingDir) {
+    try {
+      Clear-StagingContents -Path $script:stagingDir -Context 'post-run-failed'
+    } catch {
+      Write-Event ('WARN clear-staging-post-run=failed reason={0}' -f $_.Exception.Message)
+    }
   }
   if (-not $DryRun) { Send-Discord ('🚨 Claude の Google Drive バックアップに失敗しました。PC: {0} / 理由: {1}' -f $hostname, $reason) }
   exit 1

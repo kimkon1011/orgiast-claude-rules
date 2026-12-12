@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { getAccounts, listChats, listMessages } from './beeper-api.mjs';
 import { searchGmail } from './gmail-search.mjs';
 import { isEntry } from './is-entry.mjs';
+import { appendDriveOrder, findOrderDriveFile, getOrderDriveToken } from './lib/drive-order-append.mjs';
 import { recordRun } from './lib/change-gate.mjs';
 
 export const MAILBOXES = ['kim@orgiast.jp', 'seisaku-team@orgiast.jp'];
@@ -192,7 +194,32 @@ export function buildClassifyPrompt(item, config) {
   return `次の受信を担当分類してください。説明に明確に当てはまる業務の連絡だけ route を返してください。個人・家族・友人・雑談・判断がつかないものは unknown としてください。JSON {"route":"...","confidence":0.0} のみを返し、confidence は 0-1 の数値にしてください。\n\n利用可能なルート:\n${routes}\n\n件名:${item.title}\n送信者:${item.sender}\n本文:${item.text.slice(0, 3000)}`;
 }
 
-export function makeRuntimeDeps({ home, root = repoRoot } = {}) {
+// Keep received text on a single Markdown line and prevent accidental order ID markers.
+const orderField = value => String(value ?? '').replace(/\s+/g, ' ').trim().replace(/(指示ID) *[:：]/g, '$1＝');
+
+function orderBlock({ id, route, routeConfig, body, pc, intendedPc, jst }) {
+  const lines = body.map(item => {
+    const source = item.kind === 'beeper' ? item.network || 'Beeper' : item.mailbox;
+    const reference = item.kind === 'beeper'
+      ? `chatID: ${orderField(item.chatId)}`
+      : `mailbox: ${orderField(item.mailbox)} / threadId: ${orderField(item.threadId)}`;
+    const excerpt = Array.from(orderField(item.text)).slice(0, 400).join('');
+    return `- [${orderField(source)}] ${orderField(item.title) || '(件名なし)'} / ${orderField(item.sender) || '(送信者不明)'} / ${orderField(item.time)}  ${reference}\n  ${excerpt}`;
+  });
+  const fallback = pc === intendedPc ? [] : [`担当PC ${intendedPc} のポーラー停止のため ${pc} で代行。${intendedPc} 復旧後は ${intendedPc} に引き継ぐ`];
+  return [
+    `## 指示 ${id}（${jst} inbound-router 自動振り分け）`,
+    `指示ID: ${id}`,
+    ...fallback,
+    `- 種別: 受信の振り分け（${route}: ${orderField(routeConfig.description)}）／件数 ${body.length}`,
+    '- 作業: 各項目について、まずそのチャット・スレッドを開き、すでに返信・対応済みか確認する（済みなら「不要」）。未対応なら経緯を確認し、返信案または次の行動を作る。社外への送信はしない（reply-queue / gmail-draft の下書き・承認経由）。社内宛ては既存ルールどおり。',
+    `- 完了報告: summary-${pc}.md に「指示ID・項目ごとの 返信案あり/次の行動/不要」を書く。`,
+    '### 項目',
+    ...lines,
+  ].join('\n');
+}
+
+export function makeRuntimeDeps({ home, root = repoRoot, driveDeps = {} } = {}) {
   const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', windowsHide: true, timeout: 90_000, ...opts });
   return {
     getAccounts, listChats, listMessages, searchGmail,
@@ -211,43 +238,193 @@ export function makeRuntimeDeps({ home, root = repoRoot } = {}) {
         try { fs.unlinkSync(file); } catch {}
       }
     },
+    sendOrder: async ({ route, routeConfig, body, now, config }) => {
+      const intendedPc = routeConfig.pc;
+      const token = await getOrderDriveToken(driveDeps);
+      const heartbeat = await findOrderDriveFile({ name: `latest-order-poll-${intendedPc}.md`, token, deps: driveDeps });
+      const fresh = Date.parse(heartbeat?.modifiedTime) >= now - (config.orderStaleMinutes ?? 180) * 60_000;
+      const pc = fresh ? intendedPc : (config.orderFallbackPc ?? '000');
+      const jst = new Date(now + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
+      const stamp = jst.replaceAll('-', '').replace(' ', '-').replace(':', '');
+      const suffix = createHash('sha256').update(JSON.stringify([now, body.map(itemKey)])).digest('hex').slice(0, 6);
+      const id = `${stamp}-${pc}-inbound-${route}-${suffix}`;
+      const block = orderBlock({ id, route, routeConfig, body, pc, intendedPc, jst });
+      const result = await appendDriveOrder({ pc, block, deps: { ...driveDeps, getDriveToken: () => token } });
+      return { id: result.orderId, method: 'order', fileId: result.fileId, pc, intendedPc };
+    },
     sendFleet: ({ route, routeConfig, bodyFile }) => { const args = [path.join(root, 'tools', 'fleet-mail.mjs'), '--send', '--to', routeConfig.target, '--kind', 'prompt', '--exec', 'claude', '--exec-cwd', routeConfig.cwd, '--body-file', bodyFile, '--why', `[作業依頼] inbound-router ${route}`]; if (routeConfig.session) args.push('--resume', routeConfig.session); const r = run(process.execPath, args); if (r.status !== 0) throw new Error(`fleet_mail_${r.status}: ${String(r.stderr || '').slice(0, 200)}`); const id = r.stdout.match(/送信済み:\s*([A-Za-z0-9._-]+)/)?.[1]; if (!id) throw new Error('fleet_mail_id_missing'); return { id, method: 'fleet-mail' }; },
     statusFleet: id => { const r = run(process.execPath, [path.join(root, 'tools', 'fleet-mail.mjs'), '--sent-status', id]); if (r.status !== 0) return 'failed'; if (/^reply:/m.test(r.stdout) || /^status:\s*done\s*$/mi.test(r.stdout)) return 'done'; if (/^status:\s*expired\s*$/mi.test(r.stdout)) return 'expired'; if (/^status:\s*failed\s*$/mi.test(r.stdout)) return 'failed'; return 'pending'; }
   };
 }
 
+const dispatchMethod = config => config.dispatchMethod ?? 'order';
+
+function dispatchChunks(items, config) {
+  const size = config.orderChunkSize ?? 25;
+  if (!Number.isSafeInteger(size) || size < 1) throw new Error('invalid_order_chunk_size');
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
 function dispatchDue(d, now) {
-  return !['done', 'abandoned'].includes(d.status) && d.sentAt !== now
+  return !['done', 'abandoned', 'delivered', 'redispatched'].includes(d.status) && d.sentAt !== now
     && (['failed', 'expired'].includes(d.status) || now - d.sentAt >= 60 * 60_000);
 }
 
-export async function retryDispatches(state, { now, deps, config, dryRun, plans, failures = [] }) {
-  for (const d of state.dispatches) {
-    if (!dispatchDue(d, now)) continue;
-    let status = await deps.statusFleet(d.id);
+function applyDelivery(record, sent) {
+  Object.assign(record, sent, { status: sent.method === 'order' ? 'delivered' : 'sent' });
+  delete record.lastError;
+}
+
+function newDispatch(route, items, { config, now }) {
+  const method = dispatchMethod(config);
+  const pc = config.routes[route].pc;
+  const itemKeys = items.map(itemKey);
+  const suffix = createHash('sha256').update(JSON.stringify(itemKeys)).digest('hex').slice(0, 6);
+  return {
+    id: `pending-${route}-${now}-${suffix}`, method, route, pc, itemKeys, items,
+    ...(method === 'order' ? { intendedPc: pc } : {}),
+    sentAt: now, attempts: 0, status: 'failed',
+  };
+}
+
+export async function retryDispatches(state, { now, deps, config, dryRun, plans, failures = [], checkpoint = () => {} }) {
+  for (const d of [...state.dispatches]) {
+    if (!dispatchDue(d, now) || config.routes[d.route]?.dispatch === false) continue;
+    const status = d.method === 'order' ? d.status : await deps.statusFleet(d.id);
     if (status === 'done') { d.status = 'done'; continue; }
     if (now - d.sentAt < 60 * 60_000 && status !== 'failed' && status !== 'expired') continue;
-    if (d.attempts >= 3) { d.status = 'abandoned'; state.unknown.push({ id: `abandoned:${d.id}`, reason: '渡したが未着手', route: d.route, itemKeys: d.itemKeys, time: new Date(now).toISOString() }); continue; }
-    plans.push({ type: 'retry', route: d.route, itemKeys: d.itemKeys });
-    if (!dryRun) {
-      try {
-        const sent = await dispatchGroup(d.route, d.items, { state, config, deps, now });
-        d.id = sent.id; d.method = sent.method; d.sentAt = now; d.attempts++; d.status = 'sent';
-      } catch (e) {
-        d.attempts++;
-        d.status = 'failed';
-        d.lastError = String(e.message || e).slice(0, 200);
-        d.sentAt = now;
-        failures.push({ source: `retry:${d.route}`, code: safeCode(e) });
+    if (d.attempts >= 3) {
+      d.status = 'abandoned';
+      state.unknown.push({ id: `abandoned:${d.id}`, reason: '渡したが未着手', route: d.route, itemKeys: d.itemKeys, time: new Date(now).toISOString() });
+      continue;
+    }
+    const chunks = dispatchMethod(config) === 'order' ? dispatchChunks(d.items ?? [], config) : [d.items];
+    for (const items of chunks) plans.push({ type: 'retry', route: d.route, itemKeys: items.map(itemKey) });
+    if (dryRun) continue;
+
+    const records = [d];
+    if (chunks.length > 1) {
+      Object.assign(d, { items: chunks[0], itemKeys: chunks[0].map(itemKey) });
+      for (const items of chunks.slice(1)) {
+        const record = newDispatch(d.route, items, { config, now });
+        record.attempts = d.attempts;
+        records.push(record);
+        state.dispatches.push(record);
       }
+      checkpoint();
+    }
+    for (const record of records) {
+      try {
+        if (!chunks.length) throw new Error('dispatch_items_missing');
+        applyDelivery(record, await dispatchGroup(record.route, record.items, { state, config, deps, now }));
+      } catch (e) {
+        record.status = 'failed';
+        record.lastError = String(e.message || e).slice(0, 200);
+        failures.push({ source: `retry:${record.route}`, code: safeCode(e) });
+      }
+      record.attempts++;
+      record.sentAt = now;
+      checkpoint();
     }
   }
 }
 
-async function dispatchGroup(route, items, { state, config, deps, now, root = repoRoot }) {
-  const rc = config.routes[route], dir = path.join(path.dirname(state.__file), 'prompts'); fs.mkdirSync(dir, { recursive: true }); const bodyFile = path.join(dir, `${route}-${now}-${process.pid}.txt`); fs.writeFileSync(bodyFile, dispatchBody(route, items));
-  const sent = await deps.sendFleet({ route, routeConfig: rc, bodyFile });
-  return sent;
+async function dispatchGroup(route, items, { state, config, deps, now }) {
+  const routeConfig = config.routes[route];
+  if (dispatchMethod(config) === 'order') return deps.sendOrder({ route, routeConfig, body: items, now, config });
+  const dir = path.join(path.dirname(state.__file), 'prompts');
+  fs.mkdirSync(dir, { recursive: true });
+  const bodyFile = path.join(dir, `${route}-${now}-${process.pid}.txt`);
+  fs.writeFileSync(bodyFile, dispatchBody(route, items));
+  return deps.sendFleet({ route, routeConfig, bodyFile });
+}
+
+export async function redispatchAbandoned(state, { config, deps, now, sinceDays = 7, dryRun, checkpoint = () => {} }) {
+  if (!Number.isFinite(sinceDays) || sinceDays < 0) throw new Error('invalid_since_days');
+  const cutoff = now - sinceDays * 86400_000;
+  const groups = new Map();
+  const completed = new Set();
+  for (const record of state.dispatches) {
+    if (['done', 'delivered'].includes(record.status)) {
+      for (const key of record.itemKeys ?? []) completed.add(key);
+    }
+    if (record.status !== 'abandoned' || !(ts(record.sentAt) >= cutoff && ts(record.sentAt) <= now)) continue;
+    if (!config.routes[record.route] || config.routes[record.route].dispatch === false) continue;
+    if (!groups.has(record.route)) groups.set(record.route, []);
+    groups.get(record.route).push(record);
+  }
+  const previouslyCompleted = new Set(completed);
+  const claimed = new Set();
+  const originalKeys = new Map();
+  const originalsByKey = new Map();
+  for (const originals of groups.values()) {
+    for (const original of originals) {
+      const keys = new Set(original.itemKeys ?? (original.items ?? []).map(itemKey));
+      originalKeys.set(original, keys);
+      for (const key of keys) {
+        if (!originalsByKey.has(key)) originalsByKey.set(key, []);
+        originalsByKey.get(key).push(original);
+      }
+    }
+  }
+  const orderConfig = { ...config, dispatchMethod: 'order' };
+  const report = {
+    status: 'ok', routes: {},
+    totals: { abandonedDispatches: 0, uniqueItems: 0, excludedDone: 0, sent: 0, orderIds: [] },
+    failures: [],
+  };
+  for (const [route, originals] of groups) {
+    const items = new Map();
+    const excluded = new Set();
+    for (const original of originals) {
+      const originalItems = new Map((original.items ?? []).map(item => [itemKey(item), item]));
+      const keys = originalKeys.get(original);
+      for (const key of keys) {
+        if (previouslyCompleted.has(key)) excluded.add(key);
+        else if (!claimed.has(key) && originalItems.has(key)) items.set(key, originalItems.get(key));
+      }
+    }
+    const stats = {
+      abandonedDispatches: originals.length, uniqueItems: items.size, excludedDone: excluded.size,
+      sent: 0, orderIds: [], targetPc: config.routes[route].pc,
+    };
+    report.routes[route] = stats;
+    for (const key of items.keys()) claimed.add(key);
+    if (!dryRun) {
+      for (const chunk of dispatchChunks([...items.values()], orderConfig)) {
+        const record = newDispatch(route, chunk, { config: orderConfig, now });
+        let sent;
+        try {
+          sent = await dispatchGroup(route, chunk, { state, config: orderConfig, deps, now });
+        } catch (e) {
+          report.failures.push({ source: `redispatch:${route}`, code: safeCode(e) });
+          continue;
+        }
+        applyDelivery(record, sent);
+        record.attempts = 1;
+        state.dispatches.push(record);
+        stats.sent += chunk.length;
+        stats.orderIds.push(sent.id);
+        stats.targetPc = sent.pc ?? stats.targetPc;
+        const affected = new Set();
+        for (const key of record.itemKeys) {
+          completed.add(key);
+          for (const original of originalsByKey.get(key)) affected.add(original);
+        }
+        for (const original of affected) {
+          (original.redispatchedAs ??= []).push(sent.id);
+          if ([...originalKeys.get(original)].every(key => completed.has(key))) original.status = 'redispatched';
+        }
+        checkpoint();
+      }
+    }
+    for (const key of ['abandonedDispatches', 'uniqueItems', 'excludedDone', 'sent']) report.totals[key] += stats[key];
+    report.totals.orderIds.push(...stats.orderIds);
+  }
+  if (report.failures.length) report.status = 'partial';
+  return report;
 }
 
 function digestSlot(now) { const d = new Date(now + 9 * 3600_000); const h = d.getUTCHours(); const slot = [21, 15, 9].find(x => h >= x); if (!slot) return null; return `${d.toISOString().slice(0, 10)}-${String(slot).padStart(2, '0')}`; }
@@ -354,7 +531,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
 
 export async function run(options = {}, injected = {}) {
   const started = Date.now(), now = options.now ?? started, home = options.home || process.env.ORGIAST_HOME || os.homedir(), root = options.root || repoRoot;
-  const dir = path.join(home, '.claude', 'inbound-router'), stateFile = options.stateFile || path.join(dir, 'state.json'), logFile = path.join(home, '.claude', 'logs', 'inbound-router.log'), config = options.config || readJson(path.join(root, 'config', 'inbound-router.json'), {}), deps = { ...makeRuntimeDeps({ home, root }), ...injected };
+  const dir = path.join(home, '.claude', 'inbound-router'), stateFile = options.stateFile || path.join(dir, 'state.json'), logFile = path.join(home, '.claude', 'logs', 'inbound-router.log'), config = options.config || readJson(path.join(root, 'config', 'inbound-router.json'), {}), deps = { ...makeRuntimeDeps({ home, root, driveDeps: injected }), ...injected };
   const calls = { classify: 0, fleetSend: 0, fleetStatus: 0 };
   for (const [method, counter] of [['classify', 'classify'], ['sendFleet', 'fleetSend'], ['statusFleet', 'fleetStatus']]) {
     const original = deps[method];
@@ -366,6 +543,7 @@ export async function run(options = {}, injected = {}) {
   const state = readJson(stateFile, initialState()); state.__file = stateFile; const save = () => { const clean = { ...state }; delete clean.__file; writeJson(stateFile, clean); }; const deadline = started + 13 * 60_000; const stop = () => { if (Date.now() > deadline) throw Object.assign(new Error('budget'), { code: 'budget' }); };
   const plans = [];
   try {
+    if (options.redispatchAbandoned) return await redispatchAbandoned(state, { config, deps, now, sinceDays: options.sinceDays, dryRun: options.dryRun, checkpoint: save });
     const since = now - (options.sinceMinutes || 60) * 60_000;
     if (Number.isFinite(options.sinceMinutes) && options.sinceMinutes > 0) {
       for (const source of ['beeper', ...MAILBOXES.map(mailbox => `gmail:${mailbox}`)]) {
@@ -386,16 +564,31 @@ export async function run(options = {}, injected = {}) {
     }
     const routed = await routeItems(collected.items, { config, state, classify: deps.classify, stop });
     for (const item of routed.unknown) state.unknown.push({ id: itemKey(item), item, candidates: Object.keys(config.routes), time: item.time });
+    const pending = [];
     for (const [route, items] of Object.entries(routed.groups)) {
-      plans.push({ type: 'dispatch', route, pc: config.routes[route].pc, count: items.length, itemKeys: items.map(itemKey) });
-      if (!options.dryRun) {
-        const record = { id: `pending-${route}-${now}`, method: 'fleet-mail', route, pc: config.routes[route].pc, itemKeys: items.map(itemKey), items, sentAt: now, attempts: 0, status: 'failed' }; state.dispatches.push(record); save();
-        try { const sent = await dispatchGroup(route, items, { state, config, deps, now, root }); Object.assign(record, { id: sent.id, method: sent.method, attempts: 1, status: 'sent' }); save(); }
-        catch (e) { collected.failures.push({ source: `dispatch:${route}`, code: safeCode(e) }); save(); }
+      const chunks = dispatchMethod(config) === 'order' ? dispatchChunks(items, config) : [items];
+      for (const chunk of chunks) {
+        plans.push({ type: 'dispatch', route, pc: config.routes[route].pc, count: chunk.length, itemKeys: chunk.map(itemKey) });
+        if (!options.dryRun) pending.push(newDispatch(route, chunk, { config, now }));
       }
     }
+    if (pending.length) {
+      state.dispatches.push(...pending);
+      save();
+    }
+    for (const record of pending) {
+      try {
+        applyDelivery(record, await dispatchGroup(record.route, record.items, { state, config, deps, now }));
+        record.attempts = 1;
+      } catch (e) {
+        if (record.method === 'order') record.attempts = 1;
+        record.lastError = String(e.message || e).slice(0, 200);
+        collected.failures.push({ source: `dispatch:${record.route}`, code: safeCode(e) });
+      }
+      save();
+    }
     const failures = collected.failures;
-    await retryDispatches(state, { now, deps, config, dryRun: options.dryRun, plans, failures });
+    await retryDispatches(state, { now, deps, config, dryRun: options.dryRun, plans, failures, checkpoint: save });
     let digestFile = null; if (!options.dryRun) digestFile = writeDigest({ state, now, reportDir: options.reportDir || path.join(home, 'gb-reports'), force: options.digestNow });
     const preview = options.dryRun ? collected.items.map(item => ({ route: routed.routesByItem.get(item), title: item.title.slice(0, 30), sender: item.sender.slice(0, 20) })) : undefined;
     const report = { status: collected.failures.length ? 'partial' : 'ok', new: collected.counts, routed: Object.fromEntries(Object.entries(routed.groups).map(([k,v]) => [k,v.length])), dispatches: plans.length, unknown: routed.unknown.length, failures: collected.failures, digestFile: digestFile ? path.basename(digestFile) : null, durationMs: Date.now() - started, calls, plans, ...(preview ? { preview } : {}) };
@@ -411,5 +604,5 @@ export async function run(options = {}, injected = {}) {
 
 if (isEntry(import.meta.url)) {
   const args = process.argv.slice(2), value = (f, d) => { const i = args.indexOf(f); return i >= 0 ? Number(args[i + 1]) : d; };
-  run({ dryRun: args.includes('--dry-run'), runnerLog: args.includes('--runner-log'), digestNow: args.includes('--digest-now'), sinceMinutes: value('--since-minutes', undefined) }).then(r => { console.log(JSON.stringify(r)); if (!['ok', 'locked'].includes(r.status)) process.exitCode = 1; }).catch(e => { console.error(`inbound-router failed: ${safeCode(e)}`); process.exitCode = 1; });
+  run({ dryRun: args.includes('--dry-run'), runnerLog: args.includes('--runner-log'), digestNow: args.includes('--digest-now'), redispatchAbandoned: args.includes('--redispatch-abandoned'), sinceDays: value('--since-days', 7), sinceMinutes: value('--since-minutes', undefined) }).then(r => { console.log(JSON.stringify(r)); if (!['ok', 'locked'].includes(r.status)) process.exitCode = 1; }).catch(e => { console.error(`inbound-router failed: ${safeCode(e)}`); process.exitCode = 1; });
 }

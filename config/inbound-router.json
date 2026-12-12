@@ -1,4 +1,8 @@
 {
+  "dispatchMethod": "order",
+  "orderFallbackPc": "000",
+  "orderStaleMinutes": 180,
+  "orderChunkSize": 25,
   "excludeNetworks": ["ChatGPT Dots", "Grok Bot", "Muse"],
   "noiseSenders": [
     "notifications@github\\.com",

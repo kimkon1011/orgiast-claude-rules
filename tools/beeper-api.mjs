@@ -77,7 +77,7 @@ export function resolveBeeperTarget({ env = process.env, appData = process.env.A
 /**
  * Makes an HTTP request to the Beeper Desktop API.
  */
-export async function beeperFetch(endpoint, { method = 'GET', body, query, timeoutMs = 20000, env = process.env, token: customToken, binary = false, fetchImpl = globalThis.fetch } = {}) {
+export async function beeperFetch(endpoint, { method = 'GET', body, query, headers: extraHeaders = {}, timeoutMs = 20000, env = process.env, token: customToken, binary = false, fetchImpl = globalThis.fetch } = {}) {
   const target = customToken ? { baseUrl: env.BEEPER_API_BASE || 'http://localhost:23373', token: customToken } : resolveBeeperTarget({ env });
   const token = target.token;
 
@@ -103,6 +103,7 @@ export async function beeperFetch(endpoint, { method = 'GET', body, query, timeo
   })();
 
   const headers = {
+    ...extraHeaders,
     'Authorization': `Bearer ${token}`,
   };
   if (body) {
@@ -168,14 +169,16 @@ export async function listMessages(chatID, { limit, cursor, direction } = {}, op
   return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { method: 'GET', query, ...options });
 }
 
-export async function sendMessage(chatID, text, { replyToMessageID, attachment } = {}, options = {}) {
+export async function sendMessage(chatID, text, { replyToMessageID, attachment, askTickets } = {}, options = {}) {
   assertPreSendPass({ chatID, text, home: options.env?.ORGIAST_HOME || process.env.ORGIAST_HOME || os.homedir() });
   // A Beeper chat ID does not identify the recipients' Google accounts.
   await assertExternalLinks(text);
   const body = { text };
   if (replyToMessageID) body.replyToMessageID = replyToMessageID;
   if (attachment) body.attachment = attachment;
-  return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { method: 'POST', body, ...options });
+  const headers = { ...(options.headers || {}) };
+  if (Array.isArray(askTickets) && askTickets.length) headers['X-Human-Ask-Ticket'] = askTickets.join(',');
+  return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { method: 'POST', body, ...options, headers });
 }
 
 // Read metadata again immediately before an automatic reply (does not mark read).

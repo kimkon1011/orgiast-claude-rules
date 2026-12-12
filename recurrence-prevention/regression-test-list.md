@@ -143,3 +143,8 @@ imported_by: 作業用014（指示 20261211-1856-014-regression-list-source）
 - 手順：各件について (1) `gb-reports/relay-facts/` に received か fragment の記録があるか、(2) fragment なら本人への補完依頼が出ているか、(3) その相手先を扱う summary・報告に `relay-fact.mjs lint` を当てて error が0か、(4) 金さんがその対象を2回以上聞いていないか、を見る。
 - 合格条件：(1)〜(3) が全件そろい、(4) が0件。
 - 経緯：2026-12-11〜12 KCT トレカ。佐藤さんのプリントライ電話結果が伝聞だけで伝わり、008 が「未受領」のまま別商品を根拠に「間に合う業者はいない」と結論、金さんが同じ質問を複数回した（指示 20261212-0950-014-printlie-relay-cause）。
+
+## RT-25 人に頼む送信は依頼チケット無しでは送れず、すり抜けは15分以内に見つかる
+- 発端：2026-12-12 07:26、ふわが河本さん（銘板写真）・伊藤さん（通勤手当の明細）へ、棚卸しも金さんの承認も無しに依頼を送った（指示 20261212-1040-014-human-ask-gate-failure）
+- 仕組み：`tools/lib/human-ask.mjs`、`tools/human-ask-gate.mjs`（ticket / check / audit / eval）、`config/human-ask-routes.json`、送信の入口3つ（beeper-send・line-group-send・beeper-gateway）への組み込み、見張りの予約タスク（15分ごと）
+- テスト方法：(1) `node --test tools/human-ask-gate.test.mjs` が全部通る（12/12 の実文 F1 がチケット無しで止まる、取り消し文 F2 は止まらない、ほか17項目） (2) gb-reports `human-ask-audit/status-<PC>.md` の最終実行が30分以内で、カナリアが ok (3) その週の audit 違反の件数と中身を数え、1件でもあれば原因と取り消しの有無を書く (4) ふわの自己点検「人の手間を犠牲にしていないか」の答えが、その日の audit 件数と一致しているか

@@ -19,6 +19,7 @@ import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
 import { checkChannelReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { fetchHistory as fetchSendHistory } from './send-context-check.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
+import { formatViolations, humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
 
 /** 任意の文字列を UUID v5 形式（SHA-256 ベース・決定論的）に変換する。同じ文字列→同じUUID。
  *  LINE API の X-Line-Retry-Key は UUID 形式が必要だが、人間が覚えやすい任意文字列を指定できるようにするため。 */
@@ -30,11 +31,11 @@ export function strToUUID(s) {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-5${hex.slice(13,16)}-8${hex.slice(17,20)}-${hex.slice(20,32)}`;
 }
 
-const USAGE = '使い方: node tools/line-group-send.mjs --group <groupId|グループ名> --text-file <本文.txt> [--image <画像> ...] [--retry-key <uuid>] [--dry-run]';
+const USAGE = '使い方: node tools/line-group-send.mjs --group <groupId|グループ名> --text-file <本文.txt> [--image <画像> ...] [--ask-ticket <id|path>]... [--retry-key <uuid>] [--dry-run]';
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
 export function parseArgs(argv) {
-  const o = { images: [], dryRun: false, skipContextCheck: false };
+  const o = { images: [], askTickets: [], dryRun: false, skipContextCheck: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     const v = argv[i + 1];
@@ -43,6 +44,7 @@ export function parseArgs(argv) {
     else if (a === '--group') { o.group = v; i += 1; }
     else if (a === '--text-file') { o.textFile = v; i += 1; }
     else if (a === '--image') { o.images.push(v); i += 1; }
+    else if (a === '--ask-ticket') { o.askTickets.push(v); i += 1; }
     else if (a === '--retry-key') { o.retryKey = v; i += 1; }
     else throw new Error(`不明なオプション: ${a}\n${USAGE}`);
   }
@@ -112,7 +114,16 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const groupId = await (deps.resolveGroup ?? resolveGroup)(s, o.group);
   const summary = await (await fetch(`https://api.line.me/v2/bot/group/${groupId}/summary`, { headers: L })).json();
   if (!summary.groupName) throw new Error(`bot がグループに参加していない: ${JSON.stringify(summary)}`);
-  const text = (await prepareTemaSend(o.textFile ? readFileSync(o.textFile, 'utf8').trim() : '', { ...deps, to: groupId, channel: 'line', source: 'line-group-send', dryRun: o.dryRun })).trim();
+  const rawText = o.textFile ? readFileSync(o.textFile, 'utf8').trim() : '';
+  const text = (await prepareTemaSend(rawText, { ...deps, to: groupId, channel: 'line', source: 'line-group-send', dryRun: o.dryRun })).trim();
+  const validationText = stripHumanOnly(text).trim();
+  let askTickets;
+  const gateEnv = deps.env || process.env;
+  if (humanAskMode(gateEnv) === 'off') askTickets = [];
+  else try { askTickets = loadTickets(o.askTickets, deps.ticketDir || resolveTicketDir({ home: deps.home })); }
+  catch (error) { if (humanAskMode(gateEnv) !== 'warn') throw Object.assign(error, { code: 'HUMAN_ASK_BLOCKED' }); else askTickets = []; }
+  const askResult = validateAsk({ text: validationText, chatID: groupId, tickets: askTickets, routesConfig: deps.routesConfig || loadRoutes(), now: deps.now || new Date(), env: gateEnv });
+  if (askResult.decision === 'block') throw Object.assign(new Error(formatViolations(askResult)), { code: 'HUMAN_ASK_BLOCKED', result: askResult });
   assertSendableText(text);
   console.log(`送信先: ${summary.groupName} (${groupId}) / 本文 ${text.length} 字 / 画像 ${o.images.length} 枚`);
   if (o.dryRun) { console.log('[dry-run] 送信しない'); return; }

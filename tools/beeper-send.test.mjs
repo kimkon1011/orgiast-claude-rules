@@ -522,7 +522,7 @@ test('送信前ガード: 差し戻し文面は dry-run でも exit 4', async t 
   assert.match(result.stderr, /送信を止めました/);
 });
 
-test('送信前ガード: HUMAN-ONLY 付きの dry-run は通り、通常文面も通る', async t => {
+test('送信前ガード: HUMAN-ONLY 付き依頼も human-ask-gate で止まり、通常文面は通る', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-handback-ok-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const bodyFile = path.join(home, 'body.txt');
@@ -532,7 +532,7 @@ test('送信前ガード: HUMAN-ONLY 付きの dry-run は通り、通常文面�
     '--body-file', bodyFile,
     '--dry-run',
   ], { ORGIAST_HOME: home });
-  assert.equal(tagged.code, 0);
+  assert.equal(tagged.code, 5);
   fs.writeFileSync(bodyFile, 'はい、承知しました', 'utf8');
   const ok = await runCli([
     '--chat', '!chat1:localhost',

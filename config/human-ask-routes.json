@@ -1,0 +1,46 @@
+{
+  "photo": [
+    { "id": "beeper-media", "label": "Beeper の添付", "hint": "Beeper の添付をダウンロード" },
+    { "id": "drive-inbound-archive", "label": "Drive 受信添付", "hint": "Drive「受信添付」/<送り主> フォルダ" },
+    { "id": "drive-fulltext-ocr", "label": "Drive 全文検索（OCR）", "hint": "画像内の文字も含めて検索" },
+    { "id": "gmail-attachments", "label": "Gmail 添付", "hint": "接続済みメールの添付を検索" },
+    { "id": "gb-reports", "label": "gb-reports", "hint": "各PCの報告・作業フォルダ" },
+    { "id": "meeting-records", "label": "会議記録", "hint": "tl;dv・議事録・文字起こし" },
+    { "id": "official-spec", "label": "メーカー公式仕様", "hint": "公式の仕様書・取説・カタログ" },
+    { "id": "other-pcs", "label": "他PC", "hint": "他PCのローカル・キャッシュ" }
+  ],
+  "document": [
+    { "id": "drive-fulltext-ocr", "label": "Drive 全文検索（OCR）", "hint": "本文と画像内文字を検索" },
+    { "id": "drive-inbound-archive", "label": "Drive 受信添付", "hint": "受信添付フォルダを検索" },
+    { "id": "gmail-attachments", "label": "Gmail 添付", "hint": "接続済みメールの添付を検索" },
+    { "id": "beeper-media", "label": "Beeper の添付", "hint": "Beeper の添付をダウンロード" },
+    { "id": "beeper-search", "label": "Beeper 本文検索", "hint": "全チャット本文を検索" },
+    { "id": "gb-reports", "label": "gb-reports", "hint": "各PCの報告・作業フォルダ" },
+    { "id": "ledgers", "label": "台帳・スプレッドシート", "hint": "正本の台帳を検索" },
+    { "id": "other-pcs", "label": "他PC", "hint": "他PCのローカル・キャッシュ" }
+  ],
+  "info": [
+    { "id": "ledgers", "label": "台帳・スプレッドシート", "hint": "正本の台帳を検索" },
+    { "id": "gmail", "label": "Gmail", "hint": "接続済みメールを検索" },
+    { "id": "drive-fulltext-ocr", "label": "Drive 全文検索（OCR）", "hint": "本文と画像内文字を検索" },
+    { "id": "beeper-search", "label": "Beeper 本文検索", "hint": "全チャット本文を検索" },
+    { "id": "gb-reports", "label": "gb-reports", "hint": "各PCの報告・作業フォルダ" },
+    { "id": "meeting-records", "label": "会議記録", "hint": "tl;dv・議事録・文字起こし" },
+    { "id": "accounting", "label": "会計サービス", "hint": "freee 等を確認" },
+    { "id": "other-pcs", "label": "他PC", "hint": "他PCのローカル・キャッシュ" }
+  ],
+  "action": [
+    { "id": "api-connector", "label": "API・コネクタ", "hint": "利用可能なAPI・コネクタで実行" },
+    { "id": "browser", "label": "ブラウザ", "hint": "保存ログインを含むブラウザ操作" },
+    { "id": "other-pcs", "label": "他PC", "hint": "他PCの接続・ローカルを確認" },
+    { "id": "fuwa", "label": "ふわ", "hint": "ふわが届く経路を試す" },
+    { "id": "gb-reports", "label": "gb-reports", "hint": "既存の報告・作業結果を検索" }
+  ],
+  "aiChats": [
+    "!YwWznACGzuXQ7e5dcBjZ:beeper.local",
+    "!wrinhfRUHrfLAwlhg7wV:beeper.local",
+    "!LJGzVBvBS4q30enMdUNd:beeper.local"
+  ],
+  "staleDays": 7,
+  "ticketMaxAgeHours": 24
+}

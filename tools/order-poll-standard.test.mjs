@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseLane, validateLane, parseOrders, isClaudeLoggedOut } from './order-poll-standard.mjs';
+import { chooseLane, validateLane, parseOrders, isClaudeLoggedOut, normalizeToStandardBlocks, headingOrderId } from './order-poll-standard.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'order-poll-test-'));
 const state = path.join(root, 'state'); fs.mkdirSync(state, { recursive: true });
@@ -161,4 +161,120 @@ test('ログイン確認は20秒でタイムアウトし、起動を保留しな
   assert.equal(calls, 1);
   assert.equal(timeout, 20_000);
   assert.equal(held, false);
+});
+
+// ── normalizeToStandardBlocks: 連続同一IDで境界を二重に作らない（本文の黙った欠落の再発防止）──
+// 実害: inbound-router が書く「見出し行＋同一IDの平文『指示ID: X』行」で境界が2つでき、
+// 本文（種別・作業・### 項目）が2ブロック目に分離していた。
+const inboundOrder = [
+  '## 指示 20261212-1742-018-inbound-gakkai-d81adb（2026-12-12 17:42 inbound-router 自動振り分け）',
+  '指示ID: 20261212-1742-018-inbound-gakkai-d81adb',
+  '- 種別: 受信の振り分け（gakkai）／件数 25',
+  '- 作業: 各項目について対応',
+  '### 項目',
+  '- [line] 最初の項目',
+  '- [mail] 2件目の項目',
+].join('\n');
+
+test('見出し＋同一IDの平文行が続いても、そのIDは1ブロックだけになる', () => {
+  const orders = parseOrders(normalizeToStandardBlocks(inboundOrder));
+  const id = '20261212-1742-018-inbound-gakkai-d81adb';
+  assert.deepEqual(orders.map(o => o.id), [id]);
+  assert.equal(orders.filter(o => o.id === id).length, 1);
+});
+
+test('見出し＋同一IDの平文行が続いても、本文（### 項目と最初の項目行）が残る', () => {
+  const [order] = parseOrders(normalizeToStandardBlocks(inboundOrder));
+  assert.ok(order.body.includes('### 項目'), order.body);
+  assert.ok(order.body.includes('- [line] 最初の項目'), order.body);
+  assert.ok(order.body.includes('- 種別: 受信の振り分け（gakkai）／件数 25'), order.body);
+});
+
+test('IDが変われば従来どおり境界を作り、後続の本文も落ちない', () => {
+  const text = [
+    inboundOrder,
+    '## 指示 20261212-1742-018-inbound-gakkai-42ae33（2026-12-12 17:42 inbound-router 自動振り分け）',
+    '指示ID: 20261212-1742-018-inbound-gakkai-42ae33',
+    '### 項目',
+    '- [mail] 別IDの項目',
+  ].join('\n');
+  const orders = parseOrders(normalizeToStandardBlocks(text));
+  assert.deepEqual(orders.map(o => o.id), [
+    '20261212-1742-018-inbound-gakkai-d81adb',
+    '20261212-1742-018-inbound-gakkai-42ae33',
+  ]);
+  assert.ok(orders[1].body.includes('- [mail] 別IDの項目'), orders[1].body);
+});
+
+test('同一IDでも間に別IDが入れば境界を作る', () => {
+  const text = [
+    '## 指示ID: 20261212-a-018',
+    '内容: A',
+    '## 指示ID: 20261212-b-018',
+    '内容: B',
+    '## 指示ID: 20261212-a-018',
+    '内容: Aの追記',
+  ].join('\n');
+  assert.equal((normalizeToStandardBlocks(text).match(/^---$/gm) || []).length, 3);
+});
+
+// 既存記法（追加指示・訂正指示・裸ID・依頼ID・本文中の言及）の挙動は変えない
+for (const [line, expected] of [
+  ['## 追加指示 20261210-2013-018-furuyakami-layout-verify（ふわ）', '20261210-2013-018-furuyakami-layout-verify'],
+  ['## 訂正指示2 20261210-2052-018-pace-not-fullthrottle', '20261210-2052-018-pace-not-fullthrottle'],
+  ['## 20261211-pace-018（ふわ・AIリミット日次報告）', '20261211-pace-018'],
+  ['## 【緊急】指示 20261211-1720-018-gakkai-app-restore', '20261211-1720-018-gakkai-app-restore'],
+  ['依頼ID： 20261212-1742-018-inbound-gakkai-42ae33', '20261212-1742-018-inbound-gakkai-42ae33'],
+  ['## 常設指示 20261211-fuwa-knowledge-sheet（ふわ発、2026-12-11）', '20261211-fuwa-knowledge-sheet'],
+  ['指示 20261210-2030-018-full-throttle（フル稼働）は取り消す。', null],
+  ['指示ID 20261210-2030-018-full-throttle の「…」', null],
+]) {
+  test(`headingOrderId の既存挙動を維持: ${line.slice(0, 44)}`, () => {
+    assert.equal(headingOrderId(line), expected);
+  });
+}
+
+// 正本の parseOrders は同一IDを連結するため、上の2件だけではバグ版も通ってしまう。
+// 境界そのもの（--- と canonical「指示ID: X」の重複）を直接見て、欠落の原因を固定する。
+// 018 の派生実装（parseOrders が連結しない）では、この重複が本文の欠落そのものになる。
+test('見出し＋同一IDの平文行では --- 境界を二重に作らない', () => {
+  const normalized = normalizeToStandardBlocks(inboundOrder);
+  assert.equal((normalized.match(/^---$/gm) || []).length, 1, normalized);
+  // 2ブロック目に本文だけが取り残されていないこと
+  const blocks = normalized.split(/^---$/m).map(b => b.trim()).filter(Boolean);
+  assert.equal(blocks.length, 1, normalized);
+});
+
+// 境界の抑止は「直前の非空行が同じIDの見出し／指示ID: 行」のときだけ。
+// 本文を挟んで同じIDが再び出てきたら、従来どおり境界を作る（抑止を広げると後続の本文を
+// 前の指示の続きとして飲み込み、取り違えの元になる）。
+test('同一IDでも本文を挟んで再出現すれば従来どおり境界を作る', () => {
+  const text = [
+    '## 指示ID: 20261212-far-018',
+    '内容: 最初の本文',
+    '',
+    '## 指示ID: 20261212-far-018',
+    '内容: 追記の本文',
+  ].join('\n');
+  const normalized = normalizeToStandardBlocks(text);
+  assert.equal((normalized.match(/^---$/gm) || []).length, 2, normalized);
+  const orders = parseOrders(normalized);
+  assert.deepEqual(orders.map(o => o.id), ['20261212-far-018']);
+  assert.ok(orders[0].body.includes('内容: 最初の本文'), orders[0].body);
+  assert.ok(orders[0].body.includes('内容: 追記の本文'), orders[0].body);
+});
+
+test('空行だけを挟んだ同一IDの平文行は隣接とみなして境界を作らない', () => {
+  const text = [
+    '## 指示 20261212-blank-018（inbound-router 自動振り分け）',
+    '',
+    '指示ID: 20261212-blank-018',
+    '### 項目',
+    '- [line] 本文',
+  ].join('\n');
+  const normalized = normalizeToStandardBlocks(text);
+  assert.equal((normalized.match(/^---$/gm) || []).length, 1, normalized);
+  const orders = parseOrders(normalized);
+  assert.deepEqual(orders.map(o => o.id), ['20261212-blank-018']);
+  assert.ok(orders[0].body.includes('- [line] 本文'), orders[0].body);
 });

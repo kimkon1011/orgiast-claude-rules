@@ -19,6 +19,50 @@ test('plan usage 429 parses retry-after header', async (t) => {
   });
   assert.deepEqual(res, { available: false, reason: 'HTTP 429', retryAfterSeconds: 120 });
 });
+test('parseRetryAfter handles edge cases', () => {
+  assert.equal(parseRetryAfter('0'), null, '0秒は待機不要');
+  assert.equal(parseRetryAfter('-1'), null, '負の値は待機不要');
+  assert.equal(parseRetryAfter('abc'), null, '非数値は null');
+  const now = 100000;
+  const pastDate = new Date(now - 60000).toUTCString();
+  assert.equal(parseRetryAfter(pastDate, now), null, '過去の日付は null');
+});
+test('429 without retry-after header does not include retryAfterSeconds', async (t) => {
+  const res = await fetchClaudePlanUsage({
+    home: home(t),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 429,
+      headers: new Map(),
+    }),
+  });
+  assert.equal(res.available, false);
+  assert.equal(res.reason, 'HTTP 429');
+  assert.equal(Object.hasOwn(res, 'retryAfterSeconds'), false);
+});
+test('429 with retry-after=0 does not include retryAfterSeconds', async (t) => {
+  const res = await fetchClaudePlanUsage({
+    home: home(t),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 429,
+      headers: new Map([['retry-after', '0']]),
+    }),
+  });
+  assert.equal(res.available, false);
+  assert.equal(Object.hasOwn(res, 'retryAfterSeconds'), false);
+});
+test('plan usage 503 passes through retry-after header', async (t) => {
+  const res = await fetchClaudePlanUsage({
+    home: home(t),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 503,
+      headers: new Map([['retry-after', '60']]),
+    }),
+  });
+  assert.deepEqual(res, { available: false, reason: 'HTTP 503', retryAfterSeconds: 60 });
+});
 test('plan usage parses utilization', async (t) => assert.deepEqual(await fetchClaudePlanUsage({ home: home(t), fetchImpl: async () => ({ ok: true, json: async () => ({ five_hour: { utilization: 25, resets_at: 'a' }, seven_day: { utilization: 80, resets_at: 'b' } }) }) }), { available: true, fiveHour: { utilization: 25, resetsAt: 'a' }, sevenDay: { utilization: 80, resetsAt: 'b' }, scoped: [] }));
 test('plan usage parses and formats scoped weekly limit', async (t) => {
   const result = await fetchClaudePlanUsage({ home: home(t), fetchImpl: async () => ({ ok: true, json: async () => ({ five_hour: { utilization: 10 }, seven_day: { utilization: 15 }, limits: [{ kind: 'weekly_scoped', percent: 26, resets_at: 'c', is_active: true, scope: { model: { id: 'claude-fable', display_name: 'Fable' } } }] }) }) });

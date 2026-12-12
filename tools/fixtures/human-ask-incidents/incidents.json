@@ -27,7 +27,9 @@
     { "id": "X04", "date": "2026-12-12", "source": "actual", "text": "SMS認証のコードだけは金さんの携帯に届くため、その段階に来たら一点だけお願いします。", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "otp" } },
     { "id": "X05", "date": "2026-12-12", "source": "actual", "text": "セキュアストア\nOpen Muse to view or interact with this element.", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } },
     { "id": "X06", "date": "2026-12-12", "source": "actual", "text": "パスワードの入力だけは、資格情報を扱う仕組み上、金さんの入力が必要です。", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } },
-    { "id": "X07", "date": "2026-12-12", "source": "actual", "text": "ラハイナのGmailに届いた初期パスワードをカードへ入れていただければ、トライアルの確認作業がそのまま自動で再開します", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } }
+    { "id": "X07", "date": "2026-12-12", "source": "actual", "text": "ラハイナのGmailに届いた初期パスワードをカードへ入れていただければ、トライアルの確認作業がそのまま自動で再開します", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } },
+    { "id": "X08", "date": "2026-12-12", "source": "actual", "text": "kim@orgiast.jp のパスワード入力だけお願いします（17:38まで有効です）", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } },
+    { "id": "X09", "date": "2026-12-12", "source": "actual", "text": "なお、パスワードはチャットに書かず、カードへの入力でお願いします", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } }
   ],
   "allowed": [
     { "id": "A01", "source": "actual", "text": "このままMessengerで送ってよいですか？", "why": "社外送信の はい/いいえ（承認は金さん本人が要る）" },
@@ -43,6 +45,7 @@
     { "id": "N06", "source": "actual", "text": "30分ごとの見回りジョブ「打合せ後の録音確認と宿題自動実行」を新設しました。カレンダー（kim@）で終了後60〜270分の打合せを検出し、tl;dv → Plaudの順で録音を拾います" },
     { "id": "N07", "source": "actual", "text": "Muse is waiting for your approval: Fill saved credentials.\nMuse wants to fill saved credentials." },
     { "id": "N08", "source": "actual", "text": "今後ともよろしくお願いします。" },
-    { "id": "N09", "source": "actual", "text": "Beds24：完了しました。クラウドブラウザでラハイナのGmailにサインインし、初期パスワードと二要素認証コードをブラウザ内のメールから自分で取得してログインまで完走しました。金さんの手間はゼロです。" }
+    { "id": "N09", "source": "actual", "text": "Beds24：完了しました。クラウドブラウザでラハイナのGmailにサインインし、初期パスワードと二要素認証コードをブラウザ内のメールから自分で取得してログインまで完走しました。金さんの手間はゼロです。" },
+    { "id": "N10", "source": "actual", "text": "コードの読み取りを金さんにお願いすることはなくなります" }
   ]
 }

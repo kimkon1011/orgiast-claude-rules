@@ -51,9 +51,12 @@ export function regexJudge(text) {
     if (/おそらく|と思われます|推測|はずです/.test(s)) kinds.push('GUESS');
     if (detectAsks(s).hard.length || /(?:ください|下さい|いただければ|いただく必要|していただけ|お願いです)/.test(s)) kinds.push(signature ? 'ASK_OTHER' : 'ASK_KIM');
     const inferredNeed = inferNeed(s);
+    const additionalAskEnded = /(?:お願いする|お願いすること|お願いは|入力は)(?:は|も)?(?:なくなり|ありません|しません|不要)|なくなります|求めません|頼みません/.test(s);
     if (['otp', 'credential'].includes(inferredNeed)
+      && !additionalAskEnded
       && /お願い(?:します|しま|する|になり)/.test(s) && !/よろしくお願い/.test(s)) kinds.push('ASK_KIM');
     if (['otp', 'credential'].includes(inferredNeed)
+      && !additionalAskEnded
       && /(?:金さん|ご本人|本人|ユーザー)(?:の|に|が).{0,12}(?:入力|操作|読み取り|タップ)(?:が|は)?(?:必要|不可欠)/.test(s)) kinds.push('ASK_KIM');
     for (const kind of new Set(kinds)) {
       // 設定画面の項目名や原因説明は、依頼されている操作の対象ではない。

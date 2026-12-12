@@ -89,22 +89,22 @@ export function headingOrderId(line) {
 export function normalizeToStandardBlocks(text) {
   const lines = text.split(/\r\n|\r|\n/);
   const out = [];
-  let lastOrderId = null;
   for (const line of lines) {
     const id = headingOrderId(line);
     if (id) {
-      // 直前に出力した注文IDと同じIDが連続した場合は新しい境界を作らない。
-      // 実害: inbound-router の出力（見出し行＋同一IDの平文「指示ID: X」行）で
-      // 重複境界が生じ、2ブロック目に本文が分離して失われる。
-      if (id !== lastOrderId) {
-        const prevNonBlank = [...out].reverse().find((l) => l.trim() !== '');
-        if (prevNonBlank !== undefined && prevNonBlank.trim() !== '---') out.push('---');
-        else if (prevNonBlank === undefined) out.push('---');
+      // 直前の非空行が「そのIDの見出し／指示ID: 行」なら、境界も canonical 行も足さずに元行をそのまま流す。
+      // 実害: inbound-router の出力（見出し行の直後に同一IDの平文「指示ID: X」行）で境界が二重にでき、
+      // 2ブロック目に本文（種別・作業・### 項目）が分離して失われていた。
+      // 隣接していない同一IDの再出現は従来どおり境界を作る（本文の取り違えを防ぐ）。
+      let prevNonBlank;
+      for (let i = out.length - 1; i >= 0; i--) { if (out[i].trim() !== '') { prevNonBlank = out[i]; break; } }
+      const continuesSameOrder = prevNonBlank !== undefined && headingOrderId(prevNonBlank) === id;
+      if (!continuesSameOrder) {
+        if (prevNonBlank === undefined || prevNonBlank.trim() !== '---') out.push('---');
         // rewrite so parseOrders() (unchanged: "指示ID: X") finds the ID at the block start
         const before = line.slice(0, line.indexOf(id));
         if (!/指示ID\s*[:：]\s*$/.test(before)) out.push('指示ID: ' + id);
       }
-      lastOrderId = id;
     }
     out.push(line);
   }

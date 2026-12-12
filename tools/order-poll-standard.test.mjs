@@ -243,3 +243,37 @@ test('見出し＋同一IDの平文行では --- 境界を二重に作らない'
   const blocks = normalized.split(/^---$/m).map(b => b.trim()).filter(Boolean);
   assert.equal(blocks.length, 1, normalized);
 });
+
+// 境界の抑止は「直前の非空行が同じIDの見出し／指示ID: 行」のときだけ。
+// 本文を挟んで同じIDが再び出てきたら、従来どおり境界を作る（抑止を広げると後続の本文を
+// 前の指示の続きとして飲み込み、取り違えの元になる）。
+test('同一IDでも本文を挟んで再出現すれば従来どおり境界を作る', () => {
+  const text = [
+    '## 指示ID: 20261212-far-018',
+    '内容: 最初の本文',
+    '',
+    '## 指示ID: 20261212-far-018',
+    '内容: 追記の本文',
+  ].join('\n');
+  const normalized = normalizeToStandardBlocks(text);
+  assert.equal((normalized.match(/^---$/gm) || []).length, 2, normalized);
+  const orders = parseOrders(normalized);
+  assert.deepEqual(orders.map(o => o.id), ['20261212-far-018']);
+  assert.ok(orders[0].body.includes('内容: 最初の本文'), orders[0].body);
+  assert.ok(orders[0].body.includes('内容: 追記の本文'), orders[0].body);
+});
+
+test('空行だけを挟んだ同一IDの平文行は隣接とみなして境界を作らない', () => {
+  const text = [
+    '## 指示 20261212-blank-018（inbound-router 自動振り分け）',
+    '',
+    '指示ID: 20261212-blank-018',
+    '### 項目',
+    '- [line] 本文',
+  ].join('\n');
+  const normalized = normalizeToStandardBlocks(text);
+  assert.equal((normalized.match(/^---$/gm) || []).length, 1, normalized);
+  const orders = parseOrders(normalized);
+  assert.deepEqual(orders.map(o => o.id), ['20261212-blank-018']);
+  assert.ok(orders[0].body.includes('- [line] 本文'), orders[0].body);
+});

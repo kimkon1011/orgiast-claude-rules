@@ -85,5 +85,6 @@
     "!LJGzVBvBS4q30enMdUNd:beeper.local"
   ],
   "staleDays": 7,
-  "ticketMaxAgeHours": 24
+  "ticketMaxAgeHours": 24,
+  "tool": [{"id": "error-scope", "label": "エラーの帰属（どのアカウント・ワークスペース・ホストか）"}, {"id": "other-account", "label": "別アカウント（seisaku-team@ 等）"}, {"id": "existing-session", "label": "既存のブラウザセッション・保存ログイン"}, {"id": "auth-copy", "label": "別PC・別環境で生きている認証の複製"}, {"id": "admin-setting", "label": "設定画面・管理コンソールを自分で開く"}, {"id": "api-or-alt", "label": "API・公式ヘルプの別方式"}]
 }

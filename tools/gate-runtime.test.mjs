@@ -9,6 +9,15 @@ import { rolloutMode, applyGatePolicy, remedyStatus, reportGate } from './gate-r
 import { runHook, wrapRegisteredGates } from './gate-hook-runner.mjs';
 import { repoDir, toolsDir } from './gate-contracts.mjs';
 const DAY=86400000;
+test('tool-stall-park-gateの配布契約は7日後にdenyへ昇格する', t => {
+  const home = temp(t);
+  const manifest = JSON.parse(fs.readFileSync(path.join(toolsDir, 'gate-rollout-manifest.json'), 'utf8'));
+  const name = 'tool-stall-park-gate', first = Date.parse('2026-12-12T12:00:00Z');
+  assert.equal(manifest.gates[name].denyAfter, '2026-12-19T12:00:00Z');
+  assert.equal(rolloutMode(name, { home, manifest, hostname: 'member-PC', now: first }), 'warn');
+  assert.equal(rolloutMode(name, { home, manifest, hostname: 'member-PC', now: first + 7 * DAY - 1 }), 'warn');
+  assert.equal(rolloutMode(name, { home, manifest, hostname: 'member-PC', now: first + 7 * DAY }), 'deny');
+});
 const start=Date.parse('2026-10-09T00:00:00Z');
 const contract={name:'new-gate',remedies:[{kind:'keyserve-key',ref:'example.env#KEY'}]};
 function temp(t){const h=fs.mkdtempSync(path.join(os.tmpdir(),'gate-runtime-'));t.after(()=>fs.rmSync(h,{recursive:true,force:true}));return h;}

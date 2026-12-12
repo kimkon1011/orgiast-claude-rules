@@ -19,6 +19,8 @@ import { acquireLock } from './lib/progress-file-lock.mjs';
 import { plainText } from './lib/plain-text.mjs';
 import { loadAccountConfig, resolveLedgerDir, readLedger } from './lib/ai-account-ledger.mjs';
 import { collectChatAccounts, scanAccountMail, accountFindings } from './lib/account-ledger-watch.mjs';
+import { collectToolStalls, detectToolStall, loadToolStallConfig, toolStallFindings } from './lib/tool-stall-watch.mjs';
+import { addItem } from './kim-inbox.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -49,7 +51,7 @@ export function defaultDeps(config) {
     opList: async () => JSON.parse((await promisify(execFile)('op', ['item', 'list', '--categories', 'Login', '--format', 'json'], { timeout: 60_000, windowsHide: true })).stdout),
     llm: createLlmJudge(config.llmProvider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
     llm2: createLlmJudge(config.llm2Provider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
-    readApprovals: readHandoffApprovals, beeperSend,
+    readApprovals: readHandoffApprovals, beeperSend, addInbox: addItem,
   };
 }
 
@@ -62,6 +64,7 @@ export async function run(options = {}, injected) {
   const mode = options.mode || 'shadow';
   if (!['shadow', 'enforce'].includes(mode)) throw new Error('mode は shadow または enforce');
   const home = options.home || env.ORGIAST_HOME || os.homedir();
+  const toolConfig = { ...loadToolStallConfig(), ...options.toolStallConfig };
   const accountConfig = { ...loadAccountConfig(), ...options.accountConfig };
   const ledgerDir = () => resolveLedgerDir({ dir: options.ledgerDir, home, env, config: accountConfig });
   const stateFile = options.state || path.join(home, '.claude', 'ai-ask-interceptor', 'state.json');
@@ -69,10 +72,10 @@ export async function run(options = {}, injected) {
   const statusFile = path.join(dir, `status-${options.hostname || os.hostname()}.md`);
   const counts = { read: 0, flagged: 0, vetoed: 0, resolved: 0, recordOnly: 0, posted: 0 };
   const postDecidedBy = new Set(config.postDecidedBy ?? ['hard']);
-  const canPost = row => row.kinds.includes('UNSTORED_ACCOUNT') || postDecidedBy.has(row.judges.decidedBy);
+  const canPost = row => row.kinds.some(kind => ['UNSTORED_ACCOUNT', 'TOOL_STALL'].includes(kind)) || postDecidedBy.has(row.judges.decidedBy);
   let llmStatus = 'ok';
-  let mailEventCandidates = 0;
-  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\nメール由来の作成候補: ${unmeasured ? '未計測' : mailEventCandidates}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
+  let mailEventCandidates = 0, toolOpen = 0, toolPosted = 0;
+  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\nメール由来の作成候補: ${unmeasured ? '未計測' : mailEventCandidates}\n差し戻した件数: ${counts.posted}\n道具の停止：未解消 ${toolOpen} 件／今回差し戻し ${toolPosted} 件\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
   const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
   if (!(deps.regexJudge || regexJudge)(canaryText).flagged) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
@@ -105,6 +108,7 @@ export async function run(options = {}, injected) {
     for (const { chat, saved, messages } of batches) {
       state.chats[chat.chatID] = saved;
       collectChatAccounts(saved, messages, chat, accountConfig);
+      collectToolStalls(saved, messages, chat, toolConfig);
     }
     const mailStatus = await scanAccountMail(state, batches, deps, accountConfig, now);
     let sendFailed = false;
@@ -159,9 +163,24 @@ export async function run(options = {}, injected) {
           fresh.push(row); resolutions.set(row.messageId, resolution);
         }
       }
+      const stalls = toolStallFindings(saved, { config: toolConfig, now, chatID: chat.chatID });
+      toolOpen += Object.values(saved.toolStalls).filter(event => !event.resolvedAt).length;
+      // 同じ本文から拾ったPARKは見張りの事象へ統合し、再掲間隔と解消を一元管理する。
+      for (let i = fresh.length - 1; i >= 0; i--) {
+        const row = fresh[i];
+        if (!row.kinds.includes('PARK')) continue;
+        const message = messages.find(m => String(m.id) === row.messageId);
+        if (detectToolStall(message?.text || row.quote, toolConfig).some(signal => saved.toolStalls[signal.tool])) {
+          fresh.splice(i, 1); resolutions.delete(row.messageId); counts.flagged--;
+        }
+      }
+      for (const { row, resolution } of stalls) {
+        counts.flagged++; row.reason = mode === 'shadow' ? 'shadow' : '承認記録なし';
+        fresh.push(row); resolutions.set(row.messageId, resolution);
+      }
       const approvals = deps.readApprovals ? await deps.readApprovals(home) : [];
       const approved = mode === 'enforce' && scopedApproval(approvals, chat.chatID, config.approvalScope);
-      const postableFresh = fresh.filter(row => canPost(row) && !row.kinds.includes('UNSTORED_ACCOUNT'));
+      const postableFresh = fresh.filter(row => canPost(row) && !row.kinds.some(kind => ['UNSTORED_ACCOUNT', 'TOOL_STALL'].includes(kind)));
       const accountDue = accounts.filter(({ event, row }) => {
         if (row.mailOnly && !accountConfig.mailEventsPost) return false;
         const last = event.posts.at(-1);
@@ -169,6 +188,7 @@ export async function run(options = {}, injected) {
         if (approved && !due) row.reason = '再掲間隔内';
         return due;
       });
+      const toolDue = stalls;
       if (mode === 'enforce') for (const row of fresh.filter(row => !canPost(row))) {
         row.reason = `記録のみ（decidedBy=${row.judges.decidedBy}）`;
         counts.recordOnly++;
@@ -185,27 +205,28 @@ export async function run(options = {}, injected) {
         if (coolingDown) {
           for (const row of postableFresh) row.reason = 'クールダウン（まとめて次回送信）';
         }
-        if (!coolingDown || accountDue.length) {
-          const pending = [...(coolingDown ? [] : saved.pending.filter(row => !saved.attempted.includes(row.messageId))), ...accountDue.map(x => x.row)];
+        if (!coolingDown || accountDue.length || toolDue.length) {
+          const pending = [...(coolingDown ? [] : saved.pending.filter(row => !saved.attempted.includes(row.messageId))), ...accountDue.map(x => x.row), ...toolDue.map(x => x.row)];
           if (pending.length) {
             const entries = [];
             for (const row of pending) entries.push({ row, resolution: resolutions.get(row.messageId) || await (deps.resolveNeed || resolveNeed)({ need: row.need, service: row.service, chatID: row.chatID, at: row.at, text: row.quote }, resolverDeps) });
             // 送信直前にも失効を確認。受付後の例外・クラッシュで同じIDを再送しない。
             const current = deps.readApprovals ? await deps.readApprovals(home) : [];
             if (scopedApproval(current, chat.chatID, config.approvalScope)) {
-              saved.attempted.push(...pending.filter(row => !row.kinds.includes('UNSTORED_ACCOUNT')).map(row => row.messageId));
-              for (const { event } of accountDue) event.posts.push({ at: now.toISOString(), status: 'attempted' });
+              saved.attempted.push(...pending.filter(row => !row.kinds.some(kind => ['UNSTORED_ACCOUNT', 'TOOL_STALL'].includes(kind))).map(row => row.messageId));
+              for (const { event } of [...accountDue, ...toolDue]) event.posts.push({ at: now.toISOString(), status: 'attempted' });
               saved.lastPostAt = now.toISOString();
               saveState(stateFile, state);
               try {
                 const sent = await deps.beeperSend({ chatID: chat.chatID, text: buildReturnText(entries), home, interceptor: { scope: config.approvalScope, entries } });
                 if (!sent?.ok && !sent?.pendingMessageID) throw new Error('送信受付なし');
                 counts.posted++;
-                for (const { event } of accountDue) event.posts.at(-1).status = 'accepted';
+                toolPosted += toolDue.length;
+                for (const { event } of [...accountDue, ...toolDue]) event.posts.at(-1).status = 'accepted';
                 for (const row of pending) { row.posted = true; row.reason = sent.uncertain ? '配信受付済み・読み戻し未確認' : '送信済み'; }
               } catch {
                 sendFailed = true;
-                for (const row of pending) row.reason = row.kinds.includes('UNSTORED_ACCOUNT') ? '送信結果未確認（再掲間隔内の重複送信を防止）' : '送信結果未確認（重複防止のため自動再送しない）';
+                for (const row of pending) row.reason = row.kinds.some(kind => ['UNSTORED_ACCOUNT', 'TOOL_STALL'].includes(kind)) ? '送信結果未確認（再掲間隔内の重複送信を防止）' : '送信結果未確認（重複防止のため自動再送しない）';
               }
               for (const row of pending) if (!fresh.includes(row)) appendRecord(dir, now, { ...row, ts: now.toISOString() });
               saved.pending = saved.pending.filter(row => !pending.includes(row));
@@ -216,6 +237,17 @@ export async function run(options = {}, injected) {
         // 承認取り消し・shadowへの変更後は、待機していた差し戻しも送らない。
         for (const row of saved.pending) appendRecord(dir, now, { ...row, ts: now.toISOString(), posted: false, reason: mode === 'shadow' ? 'shadow' : '承認記録なし' });
         saved.pending = [];
+      }
+      for (const { event, row } of stalls.filter(({ row }) => row.escalate)) {
+        if (event.lastEscalatedDay === day(now)) continue;
+        if (mode === 'shadow' || !approved) { row.escalation = '記録のみ'; continue; }
+        const text = `道具の停止 ${event.tool}：${new Date(event.firstAt).toLocaleString('sv-SE', { timeZone: 'Asia/Tokyo' })} JST から止まっている。ふわへ ${event.posts.length} 回差し戻したが、1時間進展なし。最後の発言：${event.quote}`;
+        try {
+          if (!deps.addInbox) throw new Error('inbox未接続');
+          await deps.addInbox(home, { kind: 'info', forceKind: true, source: 'tool-stall-watch',
+            dedupeKey: `tool-stall:${chat.chatID}:${event.tool}:${event.firstAt}:${day(now)}`, text });
+          event.lastEscalatedDay = day(now); row.escalation = '登録済み';
+        } catch { row.escalation = '登録失敗'; sendFailed = true; }
       }
       for (const row of fresh) appendRecord(dir, now, row);
       for (const row of vetoedRows) appendRecord(dir, now, row);

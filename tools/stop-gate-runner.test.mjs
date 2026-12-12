@@ -9,6 +9,26 @@ import { fileURLToPath } from 'node:url';
 import { run, advisoryOnlyReason, RETRY_INSTRUCTION, LIGHT_GATES } from './stop-gate-runner.mjs';
 import { writeCard } from './lib/ai-account-ledger.mjs';
 
+test('tool-stall-park-gateは実runnerでwarn・block・経路証拠による解除まで動く', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-tool-stall-'));
+  const previous = { home: process.env.ORGIAST_HOME, mode: process.env.TOOL_STALL_PARK_GATE };
+  process.env.ORGIAST_HOME = home; delete process.env.TOOL_STALL_PARK_GATE;
+  t.after(() => {
+    if (previous.home === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = previous.home;
+    if (previous.mode === undefined) delete process.env.TOOL_STALL_PARK_GATE; else process.env.TOOL_STALL_PARK_GATE = previous.mode;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const text = 'Codex は 401 で止まっています。金さんが codex login を実行するまで、実装は保留します。';
+  const context = { assistantText: '', humanText: '', raw: '' };
+  const options = now => ({ mode: 'off', now: Date.parse(now), policyOptions: { home, now: Date.parse(now), hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } });
+  const warning = await run({ session_id: 'tool-warn', last_assistant_message: text }, context, options('2026-12-13T12:00:00Z'));
+  assert.ok(!warning.record.blockedBy.includes('tool-stall-park-gate')); assert.match(warning.systemMessage, /tool-stall-park-gate/);
+  const blocked = await run({ session_id: 'tool-block', last_assistant_message: text }, context, options('2026-12-20T12:00:00Z'));
+  assert.ok(blocked.record.blockedBy.includes('tool-stall-park-gate')); assert.ok(blocked.record.reasonCodes.includes('TOOL-STALL-PARK'));
+  const repaired = await run({ session_id: 'tool-repaired', last_assistant_message: `${text}\n[TOOL-STALL-ROUTES: 別アカウント=失敗; 認証の複製=失敗]` }, context, options('2026-12-20T12:00:00Z'));
+  assert.ok(!repaired.record.blockedBy.includes('tool-stall-park-gate')); assert.doesNotMatch(repaired.systemMessage || '', /tool-stall-park-gate/);
+});
+
 test('account-ledger-gateは実runnerで現在ターンだけをblockし、完全カードで解消する', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-account-'));
   const ledgerDir = path.join(home, 'accounts');

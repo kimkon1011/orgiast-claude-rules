@@ -2,6 +2,11 @@
 
 値そのものは記載しない。取得: `node tools/onboarding-sync.mjs --keys-only --force`。
 
+## tool-stall-park-gate
+
+エラーのアカウント・ワークスペース・ホストを確認し、別アカウント・既存セッション・別PCの認証の複製・APIを試す。試した結果を本文に `[TOOL-STALL-ROUTES: 別アカウント=失敗; 認証の複製=失敗]` のように2件以上記載する。
+2026-12-19 21:00 JSTまでは警告。その後はStopで差し戻す。`TOOL_STALL_PARK_GATE=off` で無効にできる。
+
 ## account-ledger-gate
 
 Stop gate: そのターンにブラウザ操作または登録画面 URL とアカウント作成文があり、保存・別環境サインイン・台帳のカードが揃っていない場合に停止する。他の AI によるアカウント作成を報告するだけなら warn とする。

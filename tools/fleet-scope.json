@@ -2,6 +2,12 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/tool-stall-park-gate.mjs",
+      "scope": "fleet",
+      "step": "settings:stop-gate-runner",
+      "reason": "Stop runnerから道具の停止を人待ちにする文を検査する"
+    },
+    {
       "path": "tools/beeper-send.mjs",
       "scope": "kim-only",
       "step": null,

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isInternalBeeperChat } from './internal-senders.mjs';
+import { detectPromises, promiseFixHint } from './empty-promise.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_CONFIG = path.join(ROOT, 'config', 'human-ask-routes.json');
@@ -94,22 +95,32 @@ export function humanAskMode(env = process.env) {
   return 'enforce';
 }
 
+export function emptyPromiseMode(env = process.env) {
+  if (env.EMPTY_PROMISE_GATE === 'warn') return 'warn';
+  if (env.EMPTY_PROMISE_GATE === 'off') return 'off';
+  return 'enforce';
+}
+
 export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRoutes(), now = new Date(), env = process.env, home, isInternalChat = isInternalBeeperChat, standing } = {}) {
   const asks = detectAsks(text);
   const mode = humanAskMode(env);
-  if (mode === 'off') return { decision: 'pass', asks, violations: [] };
-  if (!asks.hard.length || (routesConfig.aiChats || []).includes(chatID)) return { decision: 'pass', asks, violations: [] };
+  const promiseMode = emptyPromiseMode(env);
+  const aiChat = (routesConfig.aiChats || []).includes(chatID);
+  const promiseViolations = !aiChat && promiseMode !== 'off'
+    ? detectPromises(text, { outbound: true }).empty.map(item => violation('EMPTY_PROMISE', promiseFixHint(item), { sentence: item.sentence })) : [];
+  if ((mode === 'off' || !asks.hard.length) && !promiseViolations.length) return { decision: 'pass', asks, violations: [] };
+  if (aiChat) return { decision: 'pass', asks, violations: [] };
   const bodySha256 = createHash('sha256').update(String(text ?? '')).digest('hex');
   if (standing?.id && standing.approvedBy === 'kim' && standing.bodySha256 === bodySha256) {
     return { decision: 'pass', asks, violations: [], standing: standing.id };
   }
-  const violations = [];
+  const violations = [...promiseViolations];
   const used = new Map();
   const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
   const maxAgeMs = Number(routesConfig.ticketMaxAgeHours ?? 24) * 3_600_000;
   const internalChat = isInternalChat(chatID, { home });
 
-  for (const ask of asks.hard) {
+  for (const ask of mode === 'off' ? [] : asks.hard) {
     const matches = tickets.filter(ticket => covers(ticket, ask.sentence));
     if (!matches.length) {
       violations.push(violation('NO_TICKET', '人に頼む前に経路の棚卸しチケットを作る：node tools/human-ask-ticket.mjs ticket new …', { sentence: ask.sentence }));
@@ -119,7 +130,7 @@ export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRou
     used.set(ticket, [...(used.get(ticket) || []), ask]);
   }
 
-  for (const ticket of tickets.filter(item => !used.has(item))) {
+  for (const ticket of (mode === 'off' ? [] : tickets.filter(item => !used.has(item)))) {
     const created = validDate(ticket.createdAt);
     if (ticket.chatID !== chatID || !compact(text).includes(compact(ticket.askText)) || !created || nowMs - created > maxAgeMs || created - nowMs > 60_000) {
       violations.push(violation('TICKET_MISMATCH', '宛先・依頼原文・作成時刻が一致する24時間以内のチケットを作り直す。', { ticketId: ticket.id }));
@@ -165,8 +176,10 @@ export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRou
     }
   }
   const blocked = violations.length > 0;
-  if (blocked && mode === 'warn') return { decision: 'pass', warned: true, asks, violations };
-  return { decision: blocked ? 'block' : 'pass', asks, violations };
+  const enforceBlocked = violations.some(item => item.code !== 'EMPTY_PROMISE' || promiseMode === 'enforce');
+  if (blocked && !enforceBlocked) return { decision: 'pass', warned: true, asks, violations, warnings: violations };
+  if (enforceBlocked && mode === 'warn' && !violations.some(item => item.code === 'EMPTY_PROMISE' && promiseMode === 'enforce')) return { decision: 'pass', warned: true, asks, violations, warnings: violations };
+  return { decision: enforceBlocked ? 'block' : 'pass', asks, violations };
 }
 
 export function formatViolations(result) {

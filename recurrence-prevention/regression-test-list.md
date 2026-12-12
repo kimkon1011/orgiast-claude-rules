@@ -153,3 +153,8 @@ imported_by: 作業用014（指示 20261211-1856-014-regression-list-source）
 - テスト：`node --test tools/ai-ask-interceptor.test.mjs`。過去19件を基にした事故fixture全23文・許可3文・非該当6文が既存CI（tools/*.test.mjs）で毎回走る。
 - 自動解決（OTP・ログイン候補・画像遡及）、秘密の伏字、scope承認・再送防止・カナリアNG・Beeper未計測も外部通信なしで検証する。
 - 運用確認：`gb-reports/human-ask-intercepts/status-<hostname>.md` の時刻・件数・LLM可否・カナリアを読む。
+
+## RT-27 空約束（未着手の「確認して返します」）が文案に入らず、送信でも止まる
+- 発端：2026-12-12 11:18、ふわが KCT 案件の返信案に「確認してすぐこちらから返します」を入れた。誰も着手しておらず、11:28 に金さんの指摘で発覚（指示 20261212-1135-014-empty-reply-recurrence）
+- 仕組み：`tools/lib/empty-promise.mjs`、`tools/empty-promise.mjs`（check / scan）、ai-ask-interceptor の判定種別 EMPTY_PROMISE（文案内は差し戻し）、送信の入口3つ（beeper-send・line-group-send・beeper-gateway）の EMPTY_PROMISE 違反
+- テスト方法：(1) `node --test tools/empty-promise.test.mjs tools/ai-ask-interceptor.test.mjs` が全部通る（12/12 11:18 の実文 P1 が hard で止まる、着手済み・期限つきの約束 N1〜N5 は止まらない） (2) `gb-reports/human-ask-intercepts/status-<PC>.md` のカナリアが ok (3) その週のふわ↔金さんチャットの書き出しに `node tools/empty-promise.mjs scan` を当て、文案内の空約束の件数を数える（目標0）。1件でもあれば、差し戻しが金さんより先に出たか、金さんの指摘で発覚したかを書く (4) 金さんが「確認してるの？」「どうなった？」と約束の中身を聞いた回数（目標0）

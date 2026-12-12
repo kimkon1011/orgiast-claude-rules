@@ -41,6 +41,18 @@ test('LINE送信前整合性チェックへ相手スレッド照合直前のdraf
   assert.equal(Number.isFinite(Date.parse(checkedInput.draftReadAt)), true);
 });
 
+test('LINE入口は空約束を止め、具体期限つき約束を通す', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-empty-promise-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const deps = { home, loadSecrets: async () => ({ LINE_CHANNEL_ACCESS_TOKEN: 'fixture' }), resolveGroup: async () => 'C1',
+    routesConfig: { aiChats: [] }, fetchImpl: async url => url.endsWith('/summary') ? Response.json({ groupName: 'fixture' }) : Response.json({ sentMessages: [{ id: 'm1' }] }) };
+  const file = path.join(home, 'body.txt');
+  fs.writeFileSync(file, 'ありがとうございます。届け先の住所は確認してすぐこちらから返します。（AIが代理で送信しています）');
+  await assert.rejects(() => main(['--group', 'C1', '--text-file', file, '--dry-run'], deps),
+    error => error.code === 'HUMAN_ASK_BLOCKED' && error.result.violations.some(item => item.code === 'EMPTY_PROMISE'));
+  fs.writeFileSync(file, withTema('届け先は本社（栃木県鹿沼市上野町281-4）でお願いします。12月12日15時までに作業届の控えをお送りします。'));
+  await assert.doesNotReject(() => main(['--group', 'C1', '--text-file', file, '--dry-run'], deps));
+});
+
 test('assertSendableText: 文字化けとプレースホルダ残りは送らない', () => {
   assert.doesNotThrow(() => assertSendableText('皆さん、お疲れさまです。'));
   assert.throws(() => assertSendableText('Ã§Ã£Ã¤Ã¥Ã¦'), /文字化け/);

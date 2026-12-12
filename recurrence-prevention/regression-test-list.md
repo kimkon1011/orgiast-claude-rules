@@ -153,3 +153,7 @@ imported_by: 作業用014（指示 20261211-1856-014-regression-list-source）
 - テスト：`node --test tools/ai-ask-interceptor.test.mjs`。過去19件を基にした事故fixture全23文・許可3文・非該当6文が既存CI（tools/*.test.mjs）で毎回走る。
 - 自動解決（OTP・ログイン候補・画像遡及）、秘密の伏字、scope承認・再送防止・カナリアNG・Beeper未計測も外部通信なしで検証する。
 - 運用確認：`gb-reports/human-ask-intercepts/status-<hostname>.md` の時刻・件数・LLM可否・カナリアを読む。
+
+## RT-27 事故リストの全番号が再発防止に接続されている
+- テスト：`node --test tools/incident-coverage.test.mjs`。対応表の連番と fixture・テスト・RT の実在、全状態、CLI と受信箱の経路を外部通信なしで検証する。
+- 運用確認：`gb-reports/incident-coverage/status-<hostname>.md` の時刻・件数・番号ごとの状態と根拠を読む。

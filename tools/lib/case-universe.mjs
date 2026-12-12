@@ -1,9 +1,15 @@
 const DAY = 86_400_000;
 const str = value => String(value ?? '').trim();
 const unique = values => [...new Set(values.filter(Boolean))];
+const EDGE_PUNCTUATION = /^[\s　／/・、。]+|[\s　／/・、。]+$/gu;
+
+export function cleanName(value) {
+  const trimmed = str(value).normalize('NFKC').replace(EDGE_PUNCTUATION, '').trim();
+  return trimmed.split(/[／/]/u, 1)[0].replace(EDGE_PUNCTUATION, '').trim();
+}
 
 export function normalizeName(value) {
-  return str(value).normalize('NFKC').replace(/\s+/gu, '')
+  return cleanName(value).replace(/\s+/gu, '')
     .replace(/株式会社|\(株\)|有限会社|合同会社|一般社団法人|様|さま|御中/gu, '')
     .replace(/アンド|＆/gu, '&').toLowerCase();
 }
@@ -24,8 +30,19 @@ export function extractNames(text) {
   const names = [];
   for (const match of input.matchAll(new RegExp(`株式会社(${part}{2,15})`, 'gu'))) names.push(match[1]);
   for (const match of input.matchAll(new RegExp(`(${part}{2,15}?)株式会社`, 'gu'))) names.push(match[1]);
+  for (const match of input.matchAll(new RegExp(`(${part}{2,15}?)(?:合同会社|有限会社)`, 'gu'))) names.push(match[1]);
   for (const match of input.matchAll(/(?<![A-Za-z0-9ァ-ヺー・])([ァ-ヺー・]{4,})[\p{Script=Han}]{0,3}様/gu)) names.push(match[1]);
   return unique(names);
+}
+
+export function isCompanyLike(value, config = {}) {
+  const name = cleanName(value);
+  const normalized = normalizeName(name);
+  const ignored = new Set(['', '不明', ...(config.selfNames ?? []), ...(config.ignoreNames ?? [])].map(normalizeName));
+  if (name.length < 2 || name.length > 30 || name.includes('\\') || [...ignored].some(item => item && normalized.includes(item))) return false;
+  if (/^(?:GB-?\d|t\d{3,4}[a-z]?\b|fleet|test|lane|main-|grobo|cafe-app|igarashi|deadline|task-|onegai|irai|internal-|ports\/|C\d{3,})/iu.test(name)) return false;
+  if (/^mailから/u.test(name)) return false;
+  return !/^[a-z\d_-]+$/iu.test(name);
 }
 
 export function serialToIso(value) {
@@ -60,9 +77,10 @@ export function buildUniverse({ now, master = [], deadline = [], ledger = [], op
   const names = new Map();
   const codeMap = new Map();
   const root = node => node.parent ? (node.parent = root(node.parent)) : node;
-  const validName = name => !ignored.has(normalizeName(name)) && !/^\d{6}[a-z]{3,5}(?:_\d+)?$/i.test(str(name));
+  const validName = name => !ignored.has(normalizeName(name)) && !/^\d{6}[a-z]{3,5}(?:_\d+)?$/i.test(cleanName(name));
   function register(name, preferred) {
     if (!validName(name)) return null;
+    name = cleanName(name);
     const aliases = aliasesOf(name).filter(alias => !ignored.has(alias));
     let node = preferred ? root(preferred) : aliases.map(alias => names.get(alias)).find(Boolean);
     node = node ? root(node) : { key: normalizeName(name), displayName: str(name), aliases: new Set(), codes: new Set(), sources: [], reasons: new Set(), owners: new Set(), masterRegistered: false };
@@ -92,8 +110,10 @@ export function buildUniverse({ now, master = [], deadline = [], ledger = [], op
       else register(alias, node);
     }
   }
-  // 過去のマスタ行は名前・コードの辞書にだけ使う。
-  for (const row of master.slice(1)) {
+  const masterRows = master.slice(1).map((row, index) => ({ row, index, state: str(row[1]), due: serialToIso(row[12]) }))
+    .filter(item => item.state === '確定' && inRange(item.due, -7, 90));
+  // 今回のマスタ取り込み対象だけを案件・コードの辞書にする。
+  for (const { row } of masterRows) {
     const companyNames = [row[2], row[9]].filter(validName);
     let node = companyNames.length ? register(companyNames[0]) : null;
     for (const name of companyNames.slice(1)) node = register(name, node);
@@ -101,13 +121,21 @@ export function buildUniverse({ now, master = [], deadline = [], ledger = [], op
   }
   const deadlines = records(deadline).filter(row => str(row['状態']) === '未完了');
   const requests = records(ledger).filter(row => !['完了', '済', '完了報告済み・金さん確認待ち'].includes(str(row['状態'])));
-  function seed(explicit, text) {
+  function seedCompanyNames(explicit, text) {
     const plain = str(explicit).replace(/\b\d{6}[A-Z]{3,5}(?:_\d+)?\b/g, '').trim();
-    if (plain) register(plain);
-    for (const name of extractNames(text)) register(name);
+    if (/(?:株式会社|合同会社|有限会社)/u.test(plain) && isCompanyLike(plain, config)) register(plain);
+    for (const name of extractNames(text)) if (isCompanyLike(name, config)) register(name);
   }
-  for (const row of deadlines) seed(row['会社'], `${row['件名']} ${row['やること']}`);
-  for (const row of requests) seed(row['案件'], row['依頼内容']);
+  for (const row of deadlines) {
+    const due = serialToIso(row['期限日']);
+    const company = cleanName(row['会社']);
+    if (inRange(due, -14, 14) && (/(?:株式会社|合同会社|有限会社)/u.test(company) || /^[ァ-ヺー・]{4,}様$/u.test(company))) seedCompanyNames(company, company);
+  }
+  for (const row of requests) {
+    const due = serialToIso(row['返答期限']);
+    const project = cleanName(row['案件']);
+    if (inRange(due, -14, 14) && /(?:株式会社|合同会社|有限会社)/u.test(project)) seedCompanyNames('', project);
+  }
 
   function resolve(text) {
     const found = new Set();
@@ -125,10 +153,7 @@ export function buildUniverse({ now, master = [], deadline = [], ledger = [], op
       node.masterRegistered ||= registered;
     }
   }
-  for (const [i, row] of master.slice(1).entries()) {
-    const state = str(row[1]), due = serialToIso(row[12]), issued = serialToIso(row[11]);
-    if (!['確定', 'アプローチリスト', 'Aヨミ'].includes(state)) continue;
-    if (!(due ? days(due) >= -7 : !str(row[12]) && issued && days(issued) >= -90)) continue;
+  for (const { row, index: i, state, due } of masterRows) {
     const nodes = resolve(`${row[2]} ${row[9]} ${row[8]}`);
     attach(nodes, { kind: 'master', id: String(i + 2), text: `${str(row[2])} ${str(row[8])} ${str(row[10])} ${state}`, due },
       state === '確定' && inRange(due, -7, 90) ? `マスタ 確定：納品日 ${due}` : null, null, true);
@@ -139,12 +164,12 @@ export function buildUniverse({ now, master = [], deadline = [], ledger = [], op
     const nodes = resolve(text), due = serialToIso(row['期限日']);
     if (!nodes.length) unmatchedDeadlineRows++;
     attach(nodes, { kind: 'deadline', id: str(row['ID']), text, due },
-      inRange(due, -60, 14) ? `期限台帳 ${str(row['ID'])}：期限 ${due}` : null);
+      inRange(due, -30, 14) ? `期限台帳 ${str(row['ID'])}：期限 ${due}` : null);
   }
   for (const row of requests) {
     const text = [row['案件'], row['依頼内容']].map(str).join(' '), due = serialToIso(row['返答期限']);
     const state = str(row['状態']);
-    const must = inRange(due, -60, 14) || (due && days(due) <= 90 && ['依頼中', 'エスカレーション', '止まった', '承認待ち'].includes(state));
+    const must = inRange(due, -30, 14);
     attach(resolve(text), { kind: 'ledger', id: str(row['依頼ID']), text, due },
       must ? `依頼台帳 ${str(row['依頼ID'])}：${state}／返答期限 ${due}` : null, row['担当PC']);
   }
@@ -165,8 +190,10 @@ export function buildUniverse({ now, master = [], deadline = [], ledger = [], op
       const date = match ? serialToIso(`${match[1]}-${match[2]}-${match[3]}`) : null;
       if (!date || days(date) < -7) continue;
       const nodes = resolve(section.text).filter(node => node.sources.length);
-      attach(nodes, { kind: 'summary', id: `summary-${pc}：${section.heading}`, text: section.text, due: null },
-        `summary-${pc} 直近言及：${section.heading}`, pc);
+      const mustText = [section.heading, ...section.text.split(/\r?\n/u).filter(line => /^\s*\|/u.test(line))].join('\n');
+      const mustNodes = new Set(resolve(mustText).map(root));
+      for (const node of nodes) attach([node], { kind: 'summary', id: `summary-${pc}：${section.heading}`, text: section.text, due: null },
+        mustNodes.has(root(node)) ? `summary-${pc} 見出し・表の直近言及：${section.heading}` : null, pc);
     }
   }
   const cases = [...new Set([...names.values()].map(root))].filter(node => node.sources.length).map(node => ({

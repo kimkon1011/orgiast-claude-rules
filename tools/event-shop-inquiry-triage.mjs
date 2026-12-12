@@ -6,6 +6,8 @@ import { GMAIL_READONLY_SCOPE, mintDwdToken } from './gmail-draft.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
 import { listItems } from './kim-inbox.mjs';
 
+process.env.ORDER_VIA_HOOK = '1';
+
 const DAY = 86400000;
 const freeMail = /^(gmail\.com|googlemail\.com|yahoo\.(com|co\.jp)|ymail\.com|icloud\.com|me\.com|mac\.com|outlook\.(com|jp)|hotmail\.(com|co\.jp)|live\.(com|jp)|msn\.com|aol\.com)$/i;
 const dateKey = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date(value));

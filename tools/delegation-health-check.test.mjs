@@ -1044,6 +1044,34 @@ test('FALLBACK_TIMEOUT_FLOOR_SECS の値は 200', () => {
   assert.equal(FALLBACK_TIMEOUT_FLOOR_SECS, 200);
 });
 
+// 2026-11-28 delegation-health:fallback_chain_timeout の修正(deepseek 400→200 短縮)に伴い、
+// budgetSecs=200 の試行は isActionableTimeoutAttempt で false になることを確認する。
+// 既存の budgetSecs 180/200 テスト(987行目)は同じ行内に2件の timeout chain が含まれる形だったが、
+// このテストは2行の cheap-code:deepseek タイムアウト（各 budgetSecs=200）を別々の行で作り、
+// fallback_chain_timeout が出ず healthy になることをエンドツーエンドで検証する。
+test('budgetSecs=200 の cheap-code:deepseek が2件 timeout しても fallback_chain_timeout を出さない（400→200 短縮の回帰防止）', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl',
+    row({
+      t: '2026-09-09T11:00:00Z', provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+      out: 0, status: 'timeout', secs: 200, stderrTail: '',
+      chain: [
+        { backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', status: 124, timedOut: true, spawnFailed: false, out: 0, secs: 200, stderrTail: '', outcome: 'timeout', budgetSecs: 200 },
+      ]
+    }) +
+    row({
+      t: '2026-09-09T11:10:00Z', provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+      out: 0, status: 'timeout', secs: 200, stderrTail: '',
+      chain: [
+        { backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', status: 124, timedOut: true, spawnFailed: false, out: 0, secs: 200, stderrTail: '', outcome: 'timeout', budgetSecs: 200 },
+      ]
+    })
+  );
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.equal(findings.some((item) => item.id === 'fallback_chain_timeout'), false);
+  assert.equal(findings[0].id, 'healthy');
+});
+
 test('最終成功でも spawn 失敗が chain にあるだけでは fallback_spawn_failed を出さない', () => {
   const dir = home();
   write(dir, 'executor-usage.jsonl', row({

@@ -1,18 +1,27 @@
 DONE 2026-12-12
 normalizeToStandardBlocks の連続同一ID分割バグを修正し、回帰テスト追加と実物スナップショットでの read-back を完了。
-ブランチ fix/order-poll-split-same-id / 最終 commit 9044c9157（worktree は残置）。
+ブランチ fix/order-poll-split-same-id（worktree C:\Users\kimko\.claude\wt-order-poll-split-fix は残置）。
+実装の最終 commit は 9044c9157（以降は報告の追記）。
 
 詳細レポート: ORDER-POLL-REPORT.md
   （リポジトリ直下に既存の report.md があり Windows では REPORT.md と同一視されるため、本件は
     ORDER-POLL-REPORT.md に置いた）
 
+修正の要点
+- 直前の非空行が「そのIDの見出し／指示ID: 行」のときだけ --- と canonical 行を足さずに元行を流す（隣接判定）。
+- 本文を挟んだ同一IDの再出現は従来どおり境界を作る。既存記法（追加指示・訂正指示・裸ID・依頼ID）は変更なし。
+- 正本 tools/order-poll-standard.mjs と 018 派生 C:\Users\kimko\.claude\tools\order-poll-018.mjs の
+  normalizeToStandardBlocks 本文は完全一致（25 行、機械照合済み）。
+
 検証結果
 - 正本テスト: node --test tools/order-poll-standard.test.mjs -> 35 pass / 0 fail
-- ミューテーション試験: 抑止なし版は 2 fail、lastOrderId 版（抑止が広い）は 1 fail -> テストが両方向の誤りを検出
+- ミューテーション試験: 抑止なし版は 2 fail、lastOrderId 版（抑止が広い）は 1 fail -> 両方向の誤りを検出
 - 018 回帰テスト: 全通過（実物スナップショット: 総指示ID数: 40 / 本文が落ちるID: 0）
-- verify/normalize-check.mjs: count=2・エラーなし
+- verify/normalize-check.mjs: count=2・エラーなし（worktree からも元の場所からも同じ）
 - 実物 read-back 正本: 総指示ID数: 41 / 本文が落ちるID: 0
 - 実物 read-back 018: 総指示ID数: 40 / 本文が落ちるID: 0
 - 修正前（境界抑止なし）の 018: 本文が落ちるID 7 件 -> 修正後 0 件
+- 正本の 41 と 018 の 40 の差は、正本だけが「常設指示 X」記法を拾うため（20261211-fuwa-knowledge-sheet）。
+  018 側の取りこぼしで、本件の分割バグとは別件（申し送り）。
 
 注文ファイル（order-018.md / _order018-snapshot.md）は未変更。nightly-repo 直下も未編集。

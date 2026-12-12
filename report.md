@@ -100,3 +100,17 @@ tests 6, pass 6, fail 0
 - `tools/rule-compliance-loop.test.mjs`
 
 Claude API / `@anthropic-ai/sdk` / `api.anthropic.com` / `claude-*` モデルの新規利用は追加していない。
+
+---
+
+# order-poll 連続同一ID分割の修正報告（2026-12-12）
+
+本文は同じディレクトリの `ORDER-POLL-REPORT.md` にあります。
+（Windows は大文字小文字を区別しないため、依頼で指定された `REPORT.md` はこの `report.md` と同一パスになります。
+既存の内容を壊さないよう、本件の報告は別ファイルに置き、ここから案内しています。）
+
+- ブランチ: `fix/order-poll-split-same-id`（worktree `C:\Users\kimko\.claude\wt-order-poll-split-fix`・残置）
+- 対象: `tools/order-poll-standard.mjs`（正本）と `C:\Users\kimko\.claude\tools\order-poll-018.mjs`（018 派生）の
+  `normalizeToStandardBlocks`
+- 結果: 正本テスト 35 pass / 0 fail、018 回帰テスト全通過、
+  実物 read-back で「総指示ID数: 40 / 本文が落ちるID: 0」（018）・「41 / 0」（正本）

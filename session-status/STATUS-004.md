@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-13 06:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-13 07:13 JST
 
-- claude auth: {"at":"2026-12-12T21:13:13.926Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 132
+- claude auth: {"at":"2026-12-12T22:13:14.159Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 133
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -97,6 +97,7 @@
 - 004・order-004-20261212-2145-004-lahaina-dayuse-listing-r1・完了・元の指示 20261212-2145 は、後続指示 20261212-2155 に置き換わった（洗い出しはふわのリストで代替。実行の範囲と期限 2026-12-14 12:00 も 2155 に引き継がれた）。この order でやることは残っていない。summary-004 に元ID・再発行IDの両方で記録した。・期限なし（2155 の期限は 2026-12-14 12:00）・次:なし（日帰りドッグラン＆カフェの掲載は 20261212-2155-004-lahaina-dayuse-listing-master-r1 で行う：先決の修正2件→Googleビジネスプロフィール→休日いぬ部→わんすけ）
 - 004・order-004-20261212-2155-004-lahaina-dayuse-listing-master-r1・金さん待ち・先決の修正2件と優先順1〜3（GBP・休日いぬ部・わんすけ）は、送信・登録の直前まで準備した。どれも社外送信・登録に当たり、金さん本人の承認が要る。イヌトミィはサイト全体が停止中（HTTP 503）。カフェの飲食店営業許可の有無が未確認。・期限2026-12-14 12:00（先決の修正2件と優先順1〜3の着手結果を summary-004 へ）・次:金さんに6問を1回で聞く（実行パック Doc 1aNLqx1YN7AeteDWFs3zcGjuGUtcxu-aP9zytq5UVtvM の4節）。承認が出たら、004 が Chrome「牛窓」で次の順に実行し、画面の表示を summary-004 に記録する：おでかけわんこ部→休日いぬ部→わんすけ→GBP。イヌトミィは復旧後に送る。
 - 004・状態・完了・直近の成果を検証（gap-offer返信確認・shifted-gapスキャン・在庫スキャン）を実行。返信0承諾、新飛び地なし、稼働率高。次の1施策を定期モニタリングに決定・期限なし・次:次セッションで定期モニタリング（gap-offer-replies + shifted-gap-watch）
+- 004・order-004-20261213-0645-004-cheap-ai-aggregate・完了・usage-004.md に安いAIの直近24時間・3軸の内訳を初回記録（Drive 読み戻し済み）。集計方法と乖離・是正案を summary-004.md に記録。定期同期（15分おき）で毎回取り直す。・期限なし・次:なし（是正案1〜3は共通リポジトリの変更なので、別の指示が出たら行う。Gemini は OpenRouter 経由で代替できているため、課金の依頼は不要）
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

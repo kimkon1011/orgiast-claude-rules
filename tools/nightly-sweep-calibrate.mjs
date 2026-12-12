@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve, join, basename } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { buildUniverse, findCoverage } from './lib/case-universe.mjs';
+import { isEntry } from './is-entry.mjs';
 
 const NOW = '2026-12-12T21:00:00+09:00';
 const DATE = '2026-12-12';
@@ -52,4 +52,4 @@ async function main() {
   console.log(render(await calibrate(folder)));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main().catch(error => { console.error(error.stack ?? error); process.exitCode = 1; });
+if (isEntry(import.meta.url)) main().catch(error => { console.error(error.stack ?? error); process.exitCode = 1; });

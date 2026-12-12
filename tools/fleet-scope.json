@@ -49,6 +49,12 @@
       "reason": "014で顧客返信を監視し佐藤さんへ一度だけ通知するタスク。複数PC登録は重複通知になるため運用PC限定"
     },
     {
+      "path": "tools/register-nightly-sweep-coverage.ps1",
+      "scope": "kim-only",
+      "step": "task:nightly-sweep-coverage",
+      "reason": "014で毎晩の案件一覧の作成と抜けの照合を行い gb-reports と kim-inbox へ書くタスク。複数PC登録は同じファイルの上書き競合と kim-inbox の重複になるため運用PC限定"
+    },
+    {
       "path": "tools/register-catch-and-act.ps1",
       "scope": "kim-only",
       "step": "task:catch-and-act",

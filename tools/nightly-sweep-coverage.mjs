@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { buildUniverse, findCoverage, jstDate, renderUniverseMd, renderCoverageMd, serialToIso } from './lib/case-universe.mjs';
+import { isEntry } from './is-entry.mjs';
 
 export const FOLDER_ID = '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
 export const OPEN_WORK_ID = '1Z7qqpimqgW9Gz7k4iSJeYaHqAbQwCSag';
@@ -183,7 +184,7 @@ export async function createDefaultDeps() {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isEntry(import.meta.url)) {
   try { process.exitCode = await run(parseOptions(process.argv.slice(2)), await createDefaultDeps()); }
   catch (error) { console.error(error.message); process.exitCode = 2; }
 }

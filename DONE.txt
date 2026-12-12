@@ -1,27 +1,33 @@
 DONE 2026-12-12
 normalizeToStandardBlocks の連続同一ID分割バグを修正し、回帰テスト追加と実物スナップショットでの read-back を完了。
+あわせて「常設指示 X」記法の取りこぼし（正本41 / 018 40 のずれ）も解消し、両実装を一致させた。
 ブランチ fix/order-poll-split-same-id（worktree C:\Users\kimko\.claude\wt-order-poll-split-fix は残置）。
-実装の最終 commit は 9044c9157（以降は報告の追記）。
 
 詳細レポート: ORDER-POLL-REPORT.md
   （リポジトリ直下に既存の report.md があり Windows では REPORT.md と同一視されるため、本件は
-    ORDER-POLL-REPORT.md に置いた）
+    ORDER-POLL-REPORT.md に置いた。report.md の末尾からも案内している）
 
 修正の要点
 - 直前の非空行が「そのIDの見出し／指示ID: 行」のときだけ --- と canonical 行を足さずに元行を流す（隣接判定）。
 - 本文を挟んだ同一IDの再出現は従来どおり境界を作る。既存記法（追加指示・訂正指示・裸ID・依頼ID）は変更なし。
+- KW_SRC に「常設」を追加し、## 常設指示 X を両実装で拾えるようにした。
 - 正本 tools/order-poll-standard.mjs と 018 派生 C:\Users\kimko\.claude\tools\order-poll-018.mjs の
-  normalizeToStandardBlocks 本文は完全一致（25 行、機械照合済み）。
+  normalizeToStandardBlocks 本文は完全一致。
 
-検証結果
-- 正本テスト: node --test tools/order-poll-standard.test.mjs -> 35 pass / 0 fail
-- ミューテーション試験: 抑止なし版は 2 fail、lastOrderId 版（抑止が広い）は 1 fail -> 両方向の誤りを検出
-- 018 回帰テスト: 全通過（実物スナップショット: 総指示ID数: 40 / 本文が落ちるID: 0）
-- verify/normalize-check.mjs: count=2・エラーなし（worktree からも元の場所からも同じ）
-- 実物 read-back 正本: 総指示ID数: 41 / 本文が落ちるID: 0
-- 実物 read-back 018: 総指示ID数: 40 / 本文が落ちるID: 0
+検証結果（すべて最終状態での実測）
+- 正本テスト: node --test tools/order-poll-standard.test.mjs -> 36 pass / 0 fail
+- ミューテーション試験: 境界の抑止を外した版は 2 fail -> テストが欠落を検出できることを確認
+- 018 回帰テスト: 全通過（実物スナップショット: 総指示ID数: 41 / 本文が落ちるID: 0）
+- verify/normalize-check.mjs（worktree の配置場所から実行）
+    正本   : count=41 / 総指示ID数: 41 / 本文が落ちるID: 0
+    018派生: count=41 / 総指示ID数: 41 / 本文が落ちるID: 0
+  既存の gb-reports 側 normalize-check.mjs（prompt.txt 入力・その場で実行）: count=2・エラーなし
 - 修正前（境界抑止なし）の 018: 本文が落ちるID 7 件 -> 修正後 0 件
-- 正本の 41 と 018 の 40 の差は、正本だけが「常設指示 X」記法を拾うため（20261211-fuwa-knowledge-sheet）。
-  018 側の取りこぼしで、本件の分割バグとは別件（申し送り）。
 
 注文ファイル（order-018.md / _order018-snapshot.md）は未変更。nightly-repo 直下も未編集。
+
+18:26 追記（常設指示 記法の取りこぼし解消後の実測・ORDER-POLL-REPORT.md 10 を参照）
+- 正本・018 とも KW_SRC に 常設 を追加し、総指示ID数 41 / 本文が落ちるID 0 で一致。
+- 正本テスト 36 pass / 0 fail、018 回帰テスト 全通過（期待件数 41）。
+- 上の「正本の 41 と 018 の 40 の差」は解消済み。分割バグの結論（本文が落ちるID 0）は変わらない。
+- このブランチには並行セッション（65285f87）のコミットも混在している。

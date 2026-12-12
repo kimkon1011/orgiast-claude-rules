@@ -152,8 +152,19 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
   }
   const metadata = (id) => request(id, '?fields=spreadsheetId,spreadsheetUrl,sheets(properties)');
   const get = async (id, range) => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
-  const isRelayRejection = (error) => error?.status === 403 && (/^channel gws:/i.test(error?.message || '')
-    || /GWS request rejected/i.test(error?.responseBody || ''));
+  const isRelayRejection = (error) => {
+    for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
+      const statusValues = [e?.status, e?.code].filter(value => value !== undefined && value !== null);
+      const details = [...statusValues, e?.message, e?.responseBody]
+        .filter(value => value !== undefined && value !== null).join('\n');
+      const hasRelayMarker = /channel gws:|GWS request rejected|allowlist/i.test(details);
+      const has403 = /\b403\b/.test(details);
+      const has400 = /\b400\b/.test(details);
+      const hasHttpStatus = statusValues.some(value => /^\d{3}$/.test(String(value)));
+      if (hasRelayMarker && (has403 || has400 || !hasHttpStatus)) return true;
+    }
+    return false;
+  };
   async function resolveSheetId(id, sheetTitle) {
     if (!sheetIds.has(id)) {
       const meta = await metadata(id);

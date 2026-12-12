@@ -16,6 +16,8 @@
 | `504d4cd9a` | test(order-poll): 連続同一IDで境界が二重にできる回帰を固定する |
 | `80b5847cf` | docs(order-poll): 修正と検証の報告を残す（DONE.txt 初版） |
 | `9044c9157` | fix(order-poll): 境界の抑止を隣接判定に絞る（離れた同一IDは従来どおり分割） |
+| `16af7b726` | docs(order-poll): 修正と検証の報告を ORDER-POLL-REPORT.md にまとめる |
+| `bf0a468e8` | docs(order-poll): report.md を誤って上書きした件と復元を申し送りに追記 |
 
 ## 2. 変更ファイル
 

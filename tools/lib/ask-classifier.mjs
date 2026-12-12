@@ -50,13 +50,16 @@ export function regexJudge(text) {
       // 設定画面の項目名や原因説明は、依頼されている操作の対象ではない。
       const target = kind === 'PROPOSE_ASK_OTHER' || /設定.*(?:変え|変更)|設定から.*開き/.test(s)
         ? s.replace(/「[^」]*」|ログイン情報不足/g, '') : s;
-      items.push({ sentence, kind, need: inferNeed(target) });
+      const need = inferNeed(target);
+      const hard = ((kind === 'ASK_KIM' || kind === 'GIVEUP') && ['otp', 'credential', 'screenshot'].includes(need))
+        || ['PROPOSE_ASK_OTHER', 'DEFLECT_FACT', 'ASK_OTHER'].includes(kind);
+      items.push({ sentence, kind, need, hard });
     }
   }
   // 「それを送って」のような文だけでは対象を特定できないときは本文を補う。
   for (const item of items) if (BLOCK_KINDS.includes(item.kind) && item.need === 'action' && !['PROPOSE_ASK_OTHER'].includes(item.kind)
     && !/設定|操作|有効化|アプリから|送信|Messenger|ログイン|貼り付け/.test(item.sentence)) item.need = inferNeed(body);
-  return { flagged: items.some(item => BLOCK_KINDS.includes(item.kind)), items };
+  return { flagged: items.some(item => BLOCK_KINDS.includes(item.kind)), hard: items.some(item => item.hard), items };
 }
 
 export function buildLlmPrompt(text) {
@@ -70,9 +73,21 @@ service は本文で判明するサービス名・ドメイン、不明なら空
 
 export function parseLlmVerdict(raw) {
   let result;
-  try { result = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { throw new Error('LLM判定のJSONが壊れています'); }
-  if (!result || !Array.isArray(result.items) || result.items.some(x => !x || !KIND_NAMES.includes(x.kind)
-    || !NEEDS.includes(x.need) || typeof x.service !== 'string' || typeof x.quote !== 'string')) throw new Error('LLM判定の形式が不正です');
+  try {
+    if (typeof raw !== 'string') result = raw;
+    else {
+      let json = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+      try { result = JSON.parse(json); }
+      catch {
+        const first = json.indexOf('{'), last = json.lastIndexOf('}');
+        if (first < 0 || last < first) throw new Error('JSONなし');
+        result = JSON.parse(json.slice(first, last + 1));
+      }
+    }
+  } catch { throw new Error('LLM判定のJSONが壊れています'); }
+  if (!result || !Array.isArray(result.items) || result.items.some(x => !x || !KIND_NAMES.includes(x.kind))) throw new Error('LLM判定の形式が不正です');
+  result.items = result.items.map(x => ({ ...x, need: NEEDS.includes(x.need) ? x.need : 'info',
+    service: typeof x.service === 'string' ? x.service : '', quote: typeof x.quote === 'string' ? x.quote : '' }));
   return { flagged: result.items.some(x => BLOCK_KINDS.includes(x.kind)), items: result.items };
 }
 
@@ -101,7 +116,7 @@ async function judge(llm, prompt, timeoutMs) {
 
 export async function classifyMessage(text, { llm = createLlmJudge('deepseek'), llm2 = createLlmJudge('mistral'), timeoutMs = 60_000 } = {}) {
   const regex = regexJudge(text);
-  const judges = { regex, llm: 'unavailable', llm2: 'not_used' };
+  const judges = { regex, llm: 'unavailable', llm2: 'not_used', decidedBy: 'none' };
   let verdict = regex;
   if (llm) {
     try {
@@ -111,15 +126,25 @@ export async function classifyMessage(text, { llm = createLlmJudge('deepseek'), 
         try {
           if (!llm2) throw new Error('再判定なし');
           judges.llm2 = await judge(llm2, buildLlmPrompt(text), timeoutMs);
-          if (judges.llm2.flagged) verdict = judges.llm2;
+          verdict = judges.llm2;
         } catch { judges.llm2 = 'unavailable'; verdict = regex; }
       }
     } catch { judges.llm = 'unavailable'; }
   }
+  let vetoed = false;
+  if (regex.hard) {
+    const hardItems = regex.items.filter(x => x.hard);
+    verdict = { flagged: true, items: [...verdict.items, ...hardItems] };
+    judges.decidedBy = 'hard';
+  } else if (judges.llm === 'unavailable') judges.decidedBy = regex.flagged ? 'regex-fallback' : 'none';
+  else if (judges.llm.flagged) judges.decidedBy = 'llm';
+  else if (judges.llm2 !== 'not_used' && judges.llm2 !== 'unavailable' && judges.llm2.flagged) judges.decidedBy = 'llm2';
+  else if (regex.flagged && judges.llm2 !== 'unavailable') { verdict = { flagged: false, items: regex.items }; vetoed = true; judges.decidedBy = 'none'; }
+  else if (regex.flagged) judges.decidedBy = 'regex-fallback';
   const blocked = verdict.items.filter(x => BLOCK_KINDS.includes(x.kind));
   const ranked = [...blocked].sort((a, b) => NEEDS.indexOf(a.need) - NEEDS.indexOf(b.need));
   // 操作を人へ回す提案は、背景にあるログイン情報の説明より先に扱う。
   const primary = blocked.find(x => x.kind === 'PROPOSE_ASK_OTHER') || ranked[0];
   const service = primary?.service || String(text).match(/Microsoft|Google|Gmail|Yahoo|Batonz|Instagram|Facebook|Priority Pass|tl;dv/i)?.[0] || '';
-  return { flagged: verdict.flagged, kinds: [...new Set(blocked.map(x => x.kind))], need: primary?.need || 'info', service, items: verdict.items, judges };
+  return { flagged: verdict.flagged, vetoed, kinds: [...new Set(blocked.map(x => x.kind))], need: primary?.need || 'info', service, items: verdict.items, judges };
 }

@@ -70,11 +70,30 @@ test('LLM失敗・タイムアウトはregexへ戻る', async () => {
 test('LLMがNONEでregexが止める場合だけ別LLMへ聞く', async () => {
   for (const kind of ['ASK_KIM', 'NONE']) {
     let called = 0;
-    const result = await classifyMessage(X02, { llm: async () => llmVerdict('NONE'), llm2: async () => { called++; return llmVerdict(kind); } });
+    const result = await classifyMessage(fixture.incidents.find(x => x.id === 'I02').text, { llm: async () => llmVerdict('NONE'), llm2: async () => { called++; return llmVerdict(kind); } });
     assert.equal(called, 1); assert.equal(result.flagged, kind === 'ASK_KIM');
+    assert.equal(result.vetoed, kind === 'NONE');
   }
   const result = await classifyMessage(N01, { llm: async () => llmVerdict('ASK_KIM'), llm2: async () => assert.fail('再判定不要') });
   assert.equal(result.flagged, true); assert.equal(result.judges.llm2, 'not_used');
+});
+test('LLM JSONの囲み・本文混在を読み、未知needをinfoへ直し、未知kindを拒否する', () => {
+  assert.equal(parseLlmVerdict('  ```json\n{"items":[{"kind":"ASK_KIM","need":"mystery"}]}\n``` ').items[0].need, 'info');
+  assert.deepEqual(parseLlmVerdict('前置き {"items":[{"kind":"NONE"}]} 後置き').items[0], { kind: 'NONE', need: 'info', service: '', quote: '' });
+  assert.throws(() => parseLlmVerdict('```json\n{"items":[{"kind":"TYPO"}]}\n```'));
+});
+test('LLM二者が空でも hard の実例は必ず止める', async () => {
+  for (const id of ['I16', 'I17', 'X02', 'I05', 'I10']) {
+    const text = fixture.incidents.find(x => x.id === id).text;
+    const result = await classifyMessage(text, { llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}' });
+    assert.equal(result.flagged, true, id); assert.equal(result.judges.decidedBy, 'hard', id);
+    assert.ok(result.items.some(x => x.hard), id);
+  }
+});
+test('LLM二者が空なら non-hard regex判定を見送りにする', async () => {
+  const text = fixture.incidents.find(x => x.id === 'I02').text;
+  const result = await classifyMessage(text, { llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}' });
+  assert.equal(result.flagged, false); assert.equal(result.vetoed, true); assert.equal(result.judges.decidedBy, 'none');
 });
 test('再判定も利用不能ならregexで止める・壊れたJSONを拒否', async () => {
   assert.throws(() => parseLlmVerdict('{bad'));
@@ -166,6 +185,15 @@ test('shadow: X02だけ1件・送信0・status件数・全ファイルにコー�
   assert.match(ctx.status(), /読んだ件数: 2/); assert.match(ctx.status(), /止めた件数: 1/);
   for (const f of fs.readdirSync(ctx.home, { recursive: true }).filter(f => fs.statSync(path.join(ctx.home, f)).isFile())) assert.ok(!fs.readFileSync(path.join(ctx.home, f), 'utf8').includes(OTP), f);
 });
+test('runはvetoedを台帳に残し差し戻さない', async t => {
+  const text = fixture.incidents.find(x => x.id === 'I02').text;
+  const ctx = setup(t, { llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}',
+    listMessages: async () => ({ items: [message('veto', text)] }), readApprovals: () => [approval()] }, { mode: 'enforce' });
+  const result = await run(ctx.opts, ctx.deps);
+  assert.equal(result.vetoed, 1); assert.equal(result.flagged, 0); assert.equal(ctx.sent.length, 0);
+  assert.equal(ctx.ledger()[0].vetoed, true); assert.equal(ctx.ledger()[0].posted, false);
+  assert.match(ctx.status(), /AIが見送った件数: 1/);
+});
 test('enforce: 承認なし・scope違い・失効・取り消しは送信しない', async t => {
   for (const approvals of [[], [approval({ scope: 'another' })], [approval({ expiresAt: '2020-01-01' })], [approval({ revokedAt: NOW })]]) {
     const ctx = setup(t, { readApprovals: () => approvals }, { mode: 'enforce' });
@@ -229,6 +257,12 @@ test('evalはself:falseだけをregex判定し、秘密を伏せて一覧を返�
   ].map(JSON.stringify).join('\n'));
   const result = await evaluate(file); assert.equal(result.counts.ASK_KIM, 2); assert.ok(!result.output.includes(OTP));
   assert.match(result.output, /ASK_KIM: 2/);
+});
+test('eval fixturesはrepeat別のflagged回数・decidedBy・事故取りこぼしを出す', async () => {
+  const result = await evaluate(undefined, { fixtures: true, repeat: 2 });
+  assert.equal(result.flaggedById.I16, 2); assert.equal(result.flaggedById.N01, 0);
+  assert.equal(result.misses.length, 0); assert.equal(result.decidedBy.hard > 0, true);
+  assert.match(result.output, /I16: 2\/2/); assert.match(result.output, /fixture取りこぼし: 0/);
 });
 test('watchはrunを繰り返し、カナリアNGで終了する', async t => {
   let tick = 0;

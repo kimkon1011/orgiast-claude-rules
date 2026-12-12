@@ -61,9 +61,9 @@ export async function run(options = {}, injected) {
   const stateFile = options.state || path.join(home, '.claude', 'ai-ask-interceptor', 'state.json');
   const dir = path.join(options.reports || path.dirname(resolveTicketDir({ home, env })), 'human-ask-intercepts');
   const statusFile = path.join(dir, `status-${options.hostname || os.hostname()}.md`);
-  const counts = { read: 0, flagged: 0, resolved: 0, posted: 0 };
+  const counts = { read: 0, flagged: 0, vetoed: 0, resolved: 0, posted: 0 };
   let llmStatus = 'ok';
-  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
+  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
   const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
   if (!(deps.regexJudge || regexJudge)(canaryText).flagged) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
@@ -96,7 +96,7 @@ export async function run(options = {}, injected) {
     let sendFailed = false;
     for (const { chat, saved, messages } of batches) {
       state.chats[chat.chatID] = saved;
-      const fresh = [], resolutions = new Map();
+      const fresh = [], vetoedRows = [], resolutions = new Map();
       const resolverDeps = { ...deps, otpMailboxes: config.otpMailboxes };
       for (const m of messages) {
         const sender = m.senderName || m.sender?.name || m.sender?.displayName || m.sender;
@@ -114,6 +114,11 @@ export async function run(options = {}, injected) {
             kinds: result.kinds, need: result.need, service: redactSecrets(result.service), judges: judgeStatus(result.judges),
             routes: resolution.routes, resolved: resolution.resolved, masked: resolution.masked, posted: false, reason: mode === 'shadow' ? 'shadow' : '承認記録なし' };
           fresh.push(row); resolutions.set(row.messageId, resolution);
+        } else if (result.vetoed) {
+          counts.vetoed++;
+          vetoedRows.push({ ts: now.toISOString(), chatID: chat.chatID, messageId: String(m.id), at: new Date(messageTime(m)).toISOString(),
+            quote: redactSecrets(m.text || '').slice(0, 200), kinds: result.kinds, need: result.need, service: redactSecrets(result.service),
+            judges: judgeStatus(result.judges), routes: [], resolved: false, masked: '', vetoed: true, posted: false, reason: 'AIが見送り' });
         }
         saved.processed.push(String(m.id));
       }
@@ -153,6 +158,7 @@ export async function run(options = {}, injected) {
         saved.pending = [];
       }
       for (const row of fresh) appendRecord(dir, now, row);
+      for (const row of vetoedRows) appendRecord(dir, now, row);
       saveState(stateFile, state);
     }
     status('ok', false, sendFailed ? '送信結果未確認あり' : '');
@@ -160,26 +166,52 @@ export async function run(options = {}, injected) {
   } finally { releaseLock(); }
 }
 
-export async function evaluate(file, { live = false, llm, llm2 } = {}) {
+export async function evaluate(file, { live = false, llm, llm2, repeat = 1, fixtures = false, sample } = {}) {
   const counts = Object.fromEntries(BLOCK_KINDS.map(kind => [kind, 0]));
-  const findings = [];
-  for (const line of fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean)) {
-    const row = JSON.parse(line);
-    if (row.self !== false) continue;
-    const verdict = await classifyMessage(row.text || '', live ? { llm, llm2 } : { llm: null, llm2: null });
-    if (!verdict.flagged) continue;
-    for (const kind of verdict.kinds) counts[kind]++;
-    findings.push(`${row.ts} ${verdict.kinds.join(',')} ${verdict.need} ${redactSecrets(row.text).replace(/[\r\n]+/g, ' ')}`);
+  const decidedBy = Object.fromEntries(['hard', 'llm', 'llm2', 'regex-fallback', 'none'].map(x => [x, 0]));
+  let rows;
+  if (fixtures) {
+    const data = readJson(file || path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json'));
+    rows = [...data.incidents, ...data.allowed, ...data.negatives].map(row => ({ ...row, fixture: true }));
+  } else {
+    rows = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean).map(JSON.parse).filter(row => row.self === false);
+    if (sample !== undefined) {
+      const stopped = rows.filter(row => regexJudge(row.text || '').flagged);
+      const passing = rows.filter(row => !regexJudge(row.text || '').flagged).slice(0, Number(sample));
+      rows = [...stopped, ...passing];
+    }
   }
-  return { counts, output: `${Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${findings.join('\n')}\n` };
+  const findings = [], flaggedById = {}, misses = [];
+  const jobs = [];
+  for (let pass = 0; pass < repeat; pass++) for (const row of rows) jobs.push({ row, pass });
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < jobs.length) {
+      const { row, pass } = jobs[cursor++];
+      const verdict = await classifyMessage(row.text || '', live ? { llm, llm2 } : { llm: null, llm2: null });
+      decidedBy[verdict.judges.decidedBy]++;
+      const id = row.id || row.ts || String(cursor);
+      flaggedById[id] = (flaggedById[id] || 0) + Number(verdict.flagged);
+      if (row.fixture && row.expect?.flag === true && !verdict.flagged) misses.push(`${id}#${pass + 1}`);
+      if (!verdict.flagged) continue;
+      for (const kind of verdict.kinds) counts[kind]++;
+      findings.push(`${id} ${verdict.kinds.join(',')} ${verdict.need} ${redactSecrets(row.text).replace(/[\r\n]+/g, ' ')}`);
+    }
+  };
+  await Promise.all(Array.from({ length: live ? Math.min(3, jobs.length || 1) : 1 }, worker));
+  const output = `${Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\ndecidedBy\n${Object.entries(decidedBy).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nflagged回数\n${Object.entries(flaggedById).map(([k, v]) => `${k}: ${v}/${repeat}`).join('\n')}\n\nfixture取りこぼし: ${misses.length}\n${misses.join('\n')}\n\n${findings.join('\n')}\n`;
+  return { counts, decidedBy, flaggedById, misses, output };
 }
 
 export async function main(args = process.argv.slice(2), deps) {
   const value = (flag, fallback) => { const i = args.indexOf(flag); return i < 0 ? fallback : args[i + 1]; };
   if (args[0] === 'eval') {
-    const result = await evaluate(value('--file'), { live: args.includes('--live'), ...(deps || {}) });
+    const repeat = Number(value('--repeat', 1));
+    if (!Number.isInteger(repeat) || repeat < 1) throw new Error('repeat は正の整数');
+    const result = await evaluate(value('--file'), { live: args.includes('--live'), repeat, fixtures: args.includes('--fixtures'),
+      sample: args.includes('--sample') ? Number(value('--sample')) : undefined, ...(deps || {}) });
     if (value('--out')) write(value('--out'), result.output);
-    console.log(Object.entries(result.counts).map(([k, v]) => `${k}: ${v}`).join('\n'));
+    console.log(result.output.trim());
     return 0;
   }
   if (args[0] !== 'run' && !args.includes('--watch')) throw new Error('使い方: ai-ask-interceptor.mjs run | eval --file FILE | --watch');

@@ -35,9 +35,31 @@ export function aggregateRoutineUsage({ usageRows = [], runRows = [], remote = [
   return [...map.values()].map((item) => ({ ...item, noChangeRate: item.runs ? item.unchanged / item.runs : 0 })).sort((a, b) => b.usd - a.usd || b.llmCalls - a.llmCalls).slice(0, limit);
 }
 
+export function comparePlans(weeklyUsd = 0) {
+  const PLANS = [
+    { name: 'Pro', monthlyUsd: 20 },
+    { name: 'Max', monthlyUsd: 100 },
+    { name: 'Ultra', monthlyUsd: 200 }
+  ];
+  const monthlyEstimate = weeklyUsd * 4;
+  return {
+    weeklyUsd: Number(weeklyUsd.toFixed(4)),
+    monthlyEstimate: Number(monthlyEstimate.toFixed(4)),
+    plans: PLANS.map(plan => ({
+      name: plan.name,
+      monthlyUsd: plan.monthlyUsd,
+      ratio: monthlyEstimate / plan.monthlyUsd,
+      fits: monthlyEstimate <= plan.monthlyUsd
+    }))
+  };
+}
+
 export function markdown(data) {
   const lines = ['# 定期処理 AI 利用（直近7日）', '', '| PC | job/caller | LLM回数 | 入力tok | 出力tok | USD | 実行回数 | 何も無かった率 |', '|---|---|---:|---:|---:|---:|---:|---:|'];
   for (const row of data) lines.push(`| ${row.pc} | ${row.job} | ${row.llmCalls} | ${row.inputTokens} | ${row.outputTokens} | ${row.usd.toFixed(4)} | ${row.runs} | ${(row.noChangeRate * 100).toFixed(1)}% |`);
+  const comparison = comparePlans(data.reduce((total, row) => total + (Number(row.usd) || 0), 0));
+  lines.push('', '## プラン比較（月額推定）', '', '| プラン | 月額 | 推定月額 | 利用率 | 判定 |', '|---|---:|---:|---:|---|');
+  for (const plan of comparison.plans) lines.push(`| ${plan.name} | $${plan.monthlyUsd.toFixed(2)} | $${comparison.monthlyEstimate.toFixed(2)} | ${(plan.ratio * 100).toFixed(1)}% | ${plan.fits ? '収まる' : '超過'} |`);
   return `${lines.join('\n')}\n`;
 }
 

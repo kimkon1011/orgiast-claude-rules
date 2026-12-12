@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 14:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 15:13 JST
 
-- claude auth: {"at":"2026-12-12T05:13:13.641Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 121
+- claude auth: {"at":"2026-12-12T06:13:14.030Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 122
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -85,6 +85,7 @@
 - 004・order-004-20261211-1500-004-pace-minpaku-listings・金さん待ち・照合表（11か所・正の値）は完成し、summary-004 に記録した。Beds24 の申込みは金さんの承認が必要なので、承認パックを記録して止めた。駐車台数と定休日は公式に記載がなく、宿側の確認待ち。照合表への kim の編集権限付与は、組織の承認が必要で止まった。・期限2026-12-11 21:00（order 期限）・次:承認と、スマホ番号・許可種別をもらったら、Co-Reception で1か月の無料トライアルを申し込み、管理画面の見積りを読み戻す。宿側の回答が来たら、照合表の駐車・定休日を確定にする。
 - 004・order-004-20261211-1948-004-lahaina-jimoty-submit・金さん待ち・ジモティー法人認証の提出直前で停止中（20:13 の再起動はポーラーの誤判定によるもので、ポーラーは修正済み）。印鑑証明書の画像を選んだ時点でジモティーへ送られ取り消せないため、金さん本人の承認が要る。20:30 時点でも承認は見つからない。・期限提出 2026-12-12 12:00 JST・次:金さんが「はい」なら、Chrome「牛窓」で upload\lahaina-inkan-shomeisho-1.jpg を1枚目に選ぶ→法人番号 3260001041700→「画像提出」→表示文言を summary-004 へ記録→審査完了後に求人を投稿し URL を記録。金さん待ち：①印鑑証明書画像の提出可否 ②投稿時の生年月日・性別に代表取締役の値を使っ
 - 004・order-004-20261212-0820-004-gb479-minpaku-daily・金さん待ち・指示1〜4・6 は完了（12/11 と2週の実績、延泊・前倒しの洗い出し＝送信対象0件、価格食い違いの原因特定＝点検側の誤り、autopilot の resume、Drive に latest-gb479-minpaku-004-daily.md を配置・読み戻し）。指示5 は金さんの回答が無いので適用0件。新たに はい／いいえ の質問が3件ある（問A 延泊・期限2026-12-12 18:00（問A は 804 12/13 の夜があるので、12/12 中の回答が必要）・次:問A が「はい」なら用意済みの gap-offer-24h-fallback.patch（テスト済み・いったん元に戻した）を当て、送信フックを通して5通を送り、読み戻す。問B・問C が「はい」なら点検コードを直して再試験する。明朝も同じ集計を1行追記する。autopilot の 9:01 以降の周回が running で回るかは未確認。
+- 004・order-004-20261212-1500-004-pace-minpaku-listings・停止・最終更新 12/12 15:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

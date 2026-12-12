@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { parseCard, validateCard, readLedger, matchDomain, findAccount, registrableDomain, renderCard, writeCard, resolveLedgerDir } from './lib/ai-account-ledger.mjs';
 import { main } from './ai-account-ledger.mjs';
 
@@ -36,7 +37,7 @@ test('秘密キーは読取時に値を捨て、render/write/CLIでも拒否す�
     assert.throws(() => renderCard({ ...complete, [key]: secret }), e => !e.message.includes(secret));
     assert.throws(() => writeCard(dir, { ...complete, extra: { [key]: secret } }), e => !e.message.includes(secret));
   }
-  const result = spawnSync(process.execPath, ['tools/ai-account-ledger.mjs', 'add', '--password', 'abc', '--dir', dir], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./ai-account-ledger.mjs', import.meta.url)), 'add', '--password', 'abc', '--dir', dir], { encoding: 'utf8' });
   assert.equal(result.status, 64); assert.ok(!(result.stdout + result.stderr).includes('abc'));
   assert.throws(() => renderCard({ ...complete, storeProof: `ok\npassword: ${secret}` }), e => !e.message.includes(secret));
 });

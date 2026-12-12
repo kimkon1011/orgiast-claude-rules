@@ -1,0 +1,90 @@
+{
+  "otp": [
+    {"id": "beeper-sms", "label": "Beeper SMS（Google Messages）", "hint": "Beeper SMS（Google Messages）"},
+    {"id": "beeper-search", "label": "Beeper 全チャット", "hint": "Beeper 全チャット"},
+    {"id": "gmail-dwd", "label": "Gmail（DWD）", "hint": "Gmail（DWD）"},
+    {"id": "gmail-personal", "label": "個人Gmail コネクタ", "hint": "個人Gmail コネクタ"},
+    {"id": "browser-mailbox", "label": "作業中ブラウザでメールボックスを直接開く", "hint": "コネクタが上限・未接続でも使える"}
+  ],
+  "credential": [
+    {"id":"ai-account-ledger","label":"AI作成アカウント台帳","hint":"Drive gb-reports/ai-account-ledger"},
+    {"id": "service-mail", "label": "そのサービスから届いたメール（初期パスワード・再設定リンク）", "hint": "接続済みメールで検索"},
+    {"id": "browser-mailbox", "label": "作業中ブラウザでメールボックスを直接開く", "hint": "コネクタが上限・未接続でも使える"},
+    {"id": "onepassword", "label": "1Password（全件）", "hint": "1Password（全件）"},
+    {"id": "browser-logins", "label": "ブラウザの保存ログイン（全件）", "hint": "ブラウザの保存ログイン（全件）"},
+    {"id": "playbooks", "label": "playbooks", "hint": "playbooks"},
+    {"id": "password-reset", "label": "パスワード再設定を自分で発行してメールで受け取る", "hint": "初期パスワードが見つからない時"}
+  ],
+  "screenshot": [
+    {"id": "beeper-media", "label": "Beeper の添付", "hint": "Beeper の添付をダウンロード"},
+    {"id": "drive-inbound-archive", "label": "Drive 受信添付", "hint": "Drive「受信添付」/<送り主> フォルダ"},
+    {"id": "drive-fulltext-ocr", "label": "Drive 全文検索（OCR）", "hint": "画像内の文字も含めて検索"},
+    {"id": "gmail-attachments", "label": "Gmail 添付", "hint": "接続済みメールの添付を検索"},
+    {"id": "gb-reports", "label": "gb-reports", "hint": "各PCの報告・作業フォルダ"},
+    {"id": "meeting-records", "label": "会議記録", "hint": "tl;dv・議事録・文字起こし"},
+    {"id": "official-spec", "label": "メーカー公式仕様", "hint": "公式の仕様書・取説・カタログ"},
+    {"id": "other-pcs", "label": "他PC", "hint": "他PCのローカル・キャッシュ"}
+  ],
+  "fact": [
+    {"id": "official-site", "label": "公式サイト（空港・航空会社・メーカー）", "hint": "公式サイト（空港・航空会社・メーカー）"},
+    {"id": "web-search", "label": "Web検索", "hint": "Web検索"},
+    {"id": "gmail-reservations", "label": "Gmail の予約メール", "hint": "Gmail の予約メール"},
+    {"id": "beeper-search", "label": "Beeper 本文検索", "hint": "Beeper 本文検索"}
+  ],
+  "profile": [
+    {"id": "facebook-profile", "label": "Messenger グループの参加者 → Facebook プロフィール", "hint": "Messenger グループの参加者 → Facebook プロフィール"},
+    {"id": "beeper-search", "label": "Beeper 本文検索", "hint": "Beeper 本文検索"},
+    {"id": "web-search", "label": "Web検索", "hint": "Web検索"},
+    {"id": "gmail", "label": "Gmail", "hint": "Gmail"}
+  ],
+  "procedure": [
+    {"id": "official-faq", "label": "サービスの公式手順・FAQ", "hint": "サービスの公式手順・FAQ"},
+    {"id": "gmail-guide", "label": "Gmail の案内メール", "hint": "Gmail の案内メール"},
+    {"id": "past-logs", "label": "過去ログ", "hint": "過去ログ"}
+  ],
+  "photo": [
+    { "id": "beeper-media", "label": "Beeper の添付", "hint": "Beeper の添付をダウンロード" },
+    { "id": "drive-inbound-archive", "label": "Drive 受信添付", "hint": "Drive「受信添付」/<送り主> フォルダ" },
+    { "id": "drive-fulltext-ocr", "label": "Drive 全文検索（OCR）", "hint": "画像内の文字も含めて検索" },
+    { "id": "gmail-attachments", "label": "Gmail 添付", "hint": "接続済みメールの添付を検索" },
+    { "id": "gb-reports", "label": "gb-reports", "hint": "各PCの報告・作業フォルダ" },
+    { "id": "meeting-records", "label": "会議記録", "hint": "tl;dv・議事録・文字起こし" },
+    { "id": "official-spec", "label": "メーカー公式仕様", "hint": "公式の仕様書・取説・カタログ" },
+    { "id": "other-pcs", "label": "他PC", "hint": "他PCのローカル・キャッシュ" }
+  ],
+  "document": [
+    { "id": "drive-fulltext-ocr", "label": "Drive 全文検索（OCR）", "hint": "本文と画像内文字を検索" },
+    { "id": "drive-inbound-archive", "label": "Drive 受信添付", "hint": "受信添付フォルダを検索" },
+    { "id": "gmail-attachments", "label": "Gmail 添付", "hint": "接続済みメールの添付を検索" },
+    { "id": "beeper-media", "label": "Beeper の添付", "hint": "Beeper の添付をダウンロード" },
+    { "id": "beeper-search", "label": "Beeper 本文検索", "hint": "全チャット本文を検索" },
+    { "id": "gb-reports", "label": "gb-reports", "hint": "各PCの報告・作業フォルダ" },
+    { "id": "ledgers", "label": "台帳・スプレッドシート", "hint": "正本の台帳を検索" },
+    { "id": "other-pcs", "label": "他PC", "hint": "他PCのローカル・キャッシュ" }
+  ],
+  "info": [
+    { "id": "ledgers", "label": "台帳・スプレッドシート", "hint": "正本の台帳を検索" },
+    { "id": "gmail", "label": "Gmail", "hint": "接続済みメールを検索" },
+    { "id": "drive-fulltext-ocr", "label": "Drive 全文検索（OCR）", "hint": "本文と画像内文字を検索" },
+    { "id": "beeper-search", "label": "Beeper 本文検索", "hint": "全チャット本文を検索" },
+    { "id": "gb-reports", "label": "gb-reports", "hint": "各PCの報告・作業フォルダ" },
+    { "id": "meeting-records", "label": "会議記録", "hint": "tl;dv・議事録・文字起こし" },
+    { "id": "accounting", "label": "会計サービス", "hint": "freee 等を確認" },
+    { "id": "other-pcs", "label": "他PC", "hint": "他PCのローカル・キャッシュ" }
+  ],
+  "action": [
+    { "id": "api-connector", "label": "API・コネクタ", "hint": "利用可能なAPI・コネクタで実行" },
+    { "id": "browser", "label": "ブラウザ", "hint": "保存ログインを含むブラウザ操作" },
+    { "id": "other-pcs", "label": "他PC", "hint": "他PCの接続・ローカルを確認" },
+    { "id": "fuwa", "label": "ふわ", "hint": "ふわが届く経路を試す" },
+    { "id": "gb-reports", "label": "gb-reports", "hint": "既存の報告・作業結果を検索" }
+  ],
+  "aiChats": [
+    "!YwWznACGzuXQ7e5dcBjZ:beeper.local",
+    "!wrinhfRUHrfLAwlhg7wV:beeper.local",
+    "!LJGzVBvBS4q30enMdUNd:beeper.local"
+  ],
+  "staleDays": 7,
+  "ticketMaxAgeHours": 24,
+  "tool": [{"id": "error-scope", "label": "エラーの帰属（どのアカウント・ワークスペース・ホストか）"}, {"id": "other-account", "label": "別アカウント（seisaku-team@ 等）"}, {"id": "existing-session", "label": "既存のブラウザセッション・保存ログイン"}, {"id": "auth-copy", "label": "別PC・別環境で生きている認証の複製"}, {"id": "admin-setting", "label": "設定画面・管理コンソールを自分で開く"}, {"id": "api-or-alt", "label": "API・公式ヘルプの別方式"}]
+}

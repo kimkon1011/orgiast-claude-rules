@@ -49,7 +49,7 @@ export function invokeSender({ text, date, dryRun, home = process.env.ORGIAST_HO
   // runtime (including a read-only dry-run) does not depend on a cached record.
   writeFileSync(tempPath, `${text}\n${dailyPhotoTema(date)}`, 'utf8');
   try {
-    const args = [SEND_TOOL, '--group', GROUP_ID, '--text-file', tempPath, '--retry-key', retryUuid(date), '--skip-context-check'];
+    const args = [SEND_TOOL, '--group', GROUP_ID, '--text-file', tempPath, '--retry-key', retryUuid(date), '--standing-date', date, '--skip-context-check'];
     if (dryRun) args.push('--dry-run');
     return exec(process.execPath, args, {
       cwd: NIGHTLY_REPO, encoding: 'utf8', timeout: 60000,

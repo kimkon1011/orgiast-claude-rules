@@ -1,0 +1,6 @@
+{
+  "staleMinutes": 15,
+  "repostMinutes": 15,
+  "escalateAfterPosts": 4,
+  "tools": ["Codex", "codex", "Gemini", "DeepSeek", "Groq", "GLM", "Mistral", "Grok", "OpenRouter", "Claude Code", "Cursor", "Antigravity", "clasp", "Beeper", "1Password", "コネクタ", "レーン", "CLI", "API", "AI", "道具", "連携", "端末サインイン", "サインイン", "ログイン", "PC", "\\b0\\d{2}\\b"]
+}

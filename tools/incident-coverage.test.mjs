@@ -66,6 +66,36 @@ test('CLI --list は別cwdからstatusを書ける', t => {
   assert.match(fs.readFileSync(status, 'utf8'), /\| 28 \|/);
 });
 
+test('--status-out 無しでは既定パスへ書き、cwdにフラグ名のファイルを作らない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'incident-default-status-'));
+  const cwd = path.join(dir, 'cwd');
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(cwd, { recursive: true });
+  const previous = process.cwd();
+  process.chdir(cwd);
+  t.after(() => {
+    process.chdir(previous);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const coverage = { source: { name: '架空' }, entries: { 1: { label: '接続済み', covers: [{ type: 'test', path: 'exists.test.mjs' }] } } };
+  fs.writeFileSync(path.join(cwd, 'exists.test.mjs'), '');
+  const listPath = path.join(dir, 'list.md');
+  fs.writeFileSync(listPath, '1. 2026-12-12、架空：本文');
+  const code = await main(['--list', listPath], { coverage, home, hostname: 'test-host', repoRoot: cwd, now: '2026-12-12T00:00:00Z' });
+  assert.equal(code, 0);
+  assert.ok(fs.existsSync(path.join(home, 'gb-reports', 'incident-coverage', 'status-test-host.md')));
+  assert.equal(fs.existsSync(path.join(cwd, '--list')), false);
+  assert.equal(fs.existsSync(path.join(cwd, '--drive')), false);
+});
+
+test('値が必要なフラグの直後が別フラグなら未計測にする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'incident-missing-value-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const code = await main(['--drive', '--status-out', '--inbox'], { home: dir, hostname: 'test-host' });
+  assert.equal(code, 2);
+  assert.match(fs.readFileSync(path.join(dir, 'gb-reports', 'incident-coverage', 'status-test-host.md'), 'utf8'), /未計測（--status-out に値を指定してください）/);
+});
+
 test('Drive取得失敗は未計測を書いてexit 2', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'incident-fail-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -73,6 +103,35 @@ test('Drive取得失敗は未計測を書いてexit 2', async t => {
   const code = await main(['--drive', '--status-out', status], { readDrive: async () => { throw new Error('架空の取得失敗'); } });
   assert.equal(code, 2);
   assert.match(fs.readFileSync(status, 'utf8'), /未計測（架空の取得失敗）/);
+});
+
+test('番号付きの行が無い本文は未計測を書いてexit 2', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'incident-unreadable-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const status = path.join(dir, 'status.md');
+  const code = await main(['--drive', '--status-out', status], {
+    coverage: { source: { name: '架空' }, entries: {} },
+    readDrive: async () => ({ text: '<html>形式が違います</html>', modifiedTime: '2026-12-12T00:00:00Z' }),
+  });
+  assert.equal(code, 2);
+  assert.match(fs.readFileSync(status, 'utf8'), /未計測（事故リストから番号付きの行を読めません）/);
+});
+
+test('リストの最大番号が対応表より小さいとexit 1', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'incident-truncated-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const status = path.join(dir, 'status.md');
+  const coverage = { source: { name: '架空' }, entries: {
+    1: { label: '接続済み1', covers: [{ type: 'test', path: 'exists.test.mjs' }] },
+    2: { label: '接続済み2', covers: [{ type: 'test', path: 'exists.test.mjs' }] },
+  } };
+  fs.writeFileSync(path.join(dir, 'exists.test.mjs'), '');
+  const code = await main(['--drive', '--status-out', status], {
+    coverage, repoRoot: dir,
+    readDrive: async () => ({ text: '1. 2026-12-12、架空：本文', modifiedTime: '2026-12-12T00:00:00Z' }),
+  });
+  assert.equal(code, 1);
+  assert.match(fs.readFileSync(status, 'utf8'), /\| 2 \| 接続済み2 \| orphan \|/);
 });
 
 test('--inbox はoverdueだけを番号別dedupeキーで積む', async t => {
@@ -91,4 +150,5 @@ test('--inbox はoverdueだけを番号別dedupeキーで積む', async t => {
   });
   assert.equal(code, 1);
   assert.deepEqual(added.map(x => x.options.dedupeKey), ['incident-coverage:1']);
+  assert.equal(added[0].options.text, '事故リスト 1 番の再発防止が期限（2026-12-12 09:00）を過ぎても未接続です（ORDER-1）。担当席が指示の結果を確認し、未了なら担当が再開します。');
 });

@@ -12,8 +12,10 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONFIG = path.join(ROOT, 'config', 'incident-coverage.json');
 const sharedReports = 'G:\\.shortcut-targets-by-id\\1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi\\gb-reports';
 
-export function defaultStatusPath({ home = os.homedir(), hostname = os.hostname() } = {}) {
-  const reports = fs.existsSync(sharedReports) ? sharedReports : path.join(home, 'gb-reports');
+export function defaultStatusPath(options = {}) {
+  const home = options.home ?? os.homedir();
+  const hostname = options.hostname ?? os.hostname();
+  const reports = options.home === undefined && fs.existsSync(sharedReports) ? sharedReports : path.join(home, 'gb-reports');
   return path.join(reports, 'incident-coverage', `status-${hostname}.md`);
 }
 
@@ -38,12 +40,33 @@ function renderUnmeasured(now, reason) {
   return `# 事故リスト再発防止 接続状況\n\n計測時刻: ${now.toISOString()}\n\n未計測（${String(reason).replace(/[\r\n]+/g, ' ')}）\n`;
 }
 
+function formatJst(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '期限不明';
+  const jst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+  const pad = number => String(number).padStart(2, '0');
+  return `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
+}
+
+function inboxText(row) {
+  const due = row.orders.map(x => formatJst(x.due)).join('、') || '期限不明';
+  const ids = row.orders.map(x => x.id).filter(Boolean).join('、') || '指示IDなし';
+  return `事故リスト ${row.no} 番の再発防止が期限（${due}）を過ぎても未接続です（${ids}）。担当席が指示の結果を確認し、未了なら担当が再開します。`;
+}
+
 export async function main(args = process.argv.slice(2), deps = {}) {
-  const value = flag => args[args.indexOf(flag) + 1];
+  const value = flag => {
+    const index = args.indexOf(flag);
+    if (index === -1) return undefined;
+    const next = args[index + 1];
+    if (!next || next.startsWith('--')) throw new Error(`${flag} に値を指定してください`);
+    return next;
+  };
   const now = deps.now ? new Date(deps.now) : new Date();
-  const statusPath = value('--status-out') || defaultStatusPath({ home: deps.home, hostname: deps.hostname });
+  let statusPath = defaultStatusPath({ home: deps.home, hostname: deps.hostname });
   const writeStatus = text => { fs.mkdirSync(path.dirname(statusPath), { recursive: true }); fs.writeFileSync(statusPath, text); };
   try {
+    statusPath = value('--status-out') || statusPath;
     const config = deps.coverage || JSON.parse(fs.readFileSync(CONFIG, 'utf8'));
     let input;
     if (args.includes('--list')) {
@@ -55,14 +78,15 @@ export async function main(args = process.argv.slice(2), deps = {}) {
       input = { ...loaded, source: config.source.name };
     } else throw new Error('--list <file> または --drive を指定してください');
     const list = parseIncidentList(input.text);
+    if (list.length === 0) throw new Error('事故リストから番号付きの行を読めません');
     const result = checkCoverage({ list, coverage: config, repoRoot: deps.repoRoot || ROOT, now, listModifiedTime: input.modifiedTime });
     writeStatus(render(result, { now, source: input.source, warnings: list.warnings }));
     if (args.includes('--inbox')) {
-      const enqueue = deps.addInbox || (async row => addItem(deps.home || process.env.ORGIAST_HOME || os.homedir(), {
+      const enqueue = deps.addInbox || (async (row, options) => addItem(deps.home || process.env.ORGIAST_HOME || os.homedir(), {
         kind: 'info', forceKind: true, source: 'incident-coverage', dedupeKey: `incident-coverage:${row.no}`,
-        text: `事故リスト ${row.no} 番の再発防止が期限を過ぎても未接続（${row.orders.map(x => x.id).filter(Boolean).join('、') || '指示IDなし'}）。担当へ再依頼する／期限を延ばす、のどちらか`,
+        text: options.text,
       }));
-      for (const row of result.rows.filter(x => x.status === 'overdue')) await enqueue(row, { dedupeKey: `incident-coverage:${row.no}` });
+      for (const row of result.rows.filter(x => x.status === 'overdue')) await enqueue(row, { dedupeKey: `incident-coverage:${row.no}`, text: inboxText(row) });
     }
     return result.ok ? 0 : 1;
   } catch (error) {

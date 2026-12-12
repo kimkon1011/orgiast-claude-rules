@@ -59,5 +59,8 @@ export function checkCoverage({ list, coverage, repoRoot, now = new Date(), list
   for (const [no, entry] of Object.entries(coverage.entries || {})) if (!present.has(no)) rows.push({ no: Number(no), label: entry.label, status: 'orphan', evidence: ['事故リストに番号なし'], orders: [] });
   rows.sort((a, b) => a.no - b.no || a.status.localeCompare(b.status));
   const counts = Object.fromEntries(['covered', 'pending', 'overdue', 'uncovered', 'broken', 'orphan'].map(status => [status, rows.filter(x => x.status === status).length]));
-  return { rows, counts, ok: counts.overdue === 0 && counts.broken === 0 };
+  const listMax = list.length ? Math.max(...list.map(x => x.no)) : 0;
+  const coverageNumbers = Object.keys(coverage.entries || {}).map(Number).filter(Number.isFinite);
+  const coverageMax = coverageNumbers.length ? Math.max(...coverageNumbers) : 0;
+  return { rows, counts, ok: counts.overdue === 0 && counts.broken === 0 && listMax >= coverageMax };
 }

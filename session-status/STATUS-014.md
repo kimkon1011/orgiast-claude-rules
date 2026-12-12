@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-13 00:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-13 01:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 169
@@ -13,7 +13,7 @@
 - 014・270203TGM・金さん待ち・簡易パースv10は承認済み（12/3「送って良い」）。送信だけ止まっている。gmail-draft.mjs の下書き作成が中継サーバーで HTTP 403（GWS request rejected）となり、添付の有無に関係なく失敗する。Gmail コネクタは添付を base64 で直接渡す必要があり、画像サイズの都合でこのセッションでは送れなかった・期限2026-12-03 18:00（山田様へ「12/3中」と約束済み）・次:(1) 中継サーバーの Gmail drafts 403 を直して gmail-draft で送る、または (2) 佐藤さんが Gmail 画面から送る（本文: scratchpad/tgm-perse-1203.txt、添付: perse-v9/TGM_簡易パース_トラスなし案.jpg）
 - 014・better-place-recurring-1203-014-run・停止・最終更新 12/03 11:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・better-place-register-1203・停止・最終更新 12/03 09:44、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 014・cc-usage-014・停止・最終更新 12/12 23:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・cc-usage-014・停止・最終更新 12/13 00:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-1128・停止・最終更新 11/28 23:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-probe-1128・停止・最終更新 11/28 21:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・codex-014-probe・停止・最終更新 12/03 12:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -48,11 +48,7 @@
 - 014・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・order-014-20261206-pace-014・停止・最終更新 12/09 22:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・order-014-20261207-2306-014-green-energy-booth・停止・最終更新 12/09 23:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・order-014-20261208-1615-014-receipt-and-reset・完了・最終更新 12/10 00:13、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261208-1805-014-p0-model-guard・完了・最終更新 12/10 00:31、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261208-1939-014-usage-401・完了・最終更新 12/10 01:00、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261208-2133-014-shintsu-estimate-send・完了・最終更新 12/10 01:16、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261208-pace-fix-014・完了・最終更新 12/10 00:47、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261209-1320-014-shared-list・完了・最終更新 12/10 01:44、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261209-1330-014-session-start-rules・完了・最終更新 12/10 02:00、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261209-1815-014-stuck-session-recovery・完了・最終更新 12/10 02:18、STATUS.mdなし、DONEあり・期限なし・次:なし
@@ -97,6 +93,7 @@
 - 014・order-014-20261212-1120-014-list-inbox-toriage・完了・最終更新 12/12 13:01、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-1135-014-empty-reply-recurrence・完了・最終更新 12/12 13:45、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-1310-014-kct-print-single-source・完了・最終更新 12/12 14:07、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261212-1320-014-report-only-recurrence・停止・最終更新 12/13 01:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・order-014-20261212-1330-014-beds24-password-self-fetch・完了・最終更新 12/12 14:37、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-1345-014-coordination-transfer-design・完了・最終更新 12/12 14:53、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-1400-014-design-inputs・完了・最終更新 12/12 15:04、STATUS.mdなし、DONEあり・期限なし・次:なし
@@ -119,8 +116,11 @@
 - 014・order-014-20261212-1835-014-gmail-session-persistence・完了・最終更新 12/12 20:25、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-1945-014-credential-storage-recurrence・完了・最終更新 12/12 21:50、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-1950-014-kct-print-update・完了・最終更新 12/12 22:06、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261212-2000-014-codex-stall-recurrence・停止・最終更新 12/12 23:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・order-014-20261212-2000-014-codex-stall-recurrence・完了・最終更新 12/13 00:11、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-2005-014-sashimodoshi-procedure-change・完了・最終更新 12/12 22:58、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261212-2030-014-kct-print-update・完了・最終更新 12/13 00:15、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261212-2035-014-kct-print-update・完了・最終更新 12/13 00:46、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261212-2045-014-delegate-to-person-recurrence・完了・最終更新 12/13 00:46、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・relay-facts・停止・最終更新 12/12 10:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

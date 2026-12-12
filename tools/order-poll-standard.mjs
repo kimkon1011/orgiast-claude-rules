@@ -67,7 +67,7 @@ export function parseOrders(text) {
 }
 
 const ORDER_ID_SRC = String.raw`(20\d{6}-[A-Za-z0-9][A-Za-z0-9._-]*)`;
-const KW_SRC = String.raw`(?:(?:追加|訂正|再発行|再|緊急|新規)\s*)*(?:指示ID|依頼ID|指示|依頼|ID)\s*\d*\s*[:：]?\s*`;
+const KW_SRC = String.raw`(?:(?:追加|訂正|再発行|再|緊急|新規|常設)\s*)*(?:指示ID|依頼ID|指示|依頼|ID)\s*\d*\s*[:：]?\s*`;
 const HEADING_KW_RE = new RegExp(String.raw`^[ \t]*(?:【[^】\n]*】[ \t]*)?` + KW_SRC + ORDER_ID_SRC);
 const HEADING_MD_RE = new RegExp(String.raw`^[ \t]*#{1,6}[ \t]*(?:【[^】\n]*】[ \t]*)?(?:` + KW_SRC + String.raw`)?` + ORDER_ID_SRC);
 // After the ID only end-of-line, whitespace, or an opening bracket may follow (rejects body sentences

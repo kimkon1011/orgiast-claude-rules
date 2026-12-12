@@ -225,6 +225,7 @@ for (const [line, expected] of [
   ['## 20261211-pace-018（ふわ・AIリミット日次報告）', '20261211-pace-018'],
   ['## 【緊急】指示 20261211-1720-018-gakkai-app-restore', '20261211-1720-018-gakkai-app-restore'],
   ['依頼ID： 20261212-1742-018-inbound-gakkai-42ae33', '20261212-1742-018-inbound-gakkai-42ae33'],
+  ['## 常設指示 20261211-fuwa-knowledge-sheet（ふわ発、2026-12-11）', '20261211-fuwa-knowledge-sheet'],
   ['指示 20261210-2030-018-full-throttle（フル稼働）は取り消す。', null],
   ['指示ID 20261210-2030-018-full-throttle の「…」', null],
 ]) {

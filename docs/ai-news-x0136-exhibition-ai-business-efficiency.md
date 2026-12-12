@@ -206,7 +206,7 @@ Octanormが2026年5月発表。長さ・幅・高さを指定するだけで**3D
 
 | 資産 | 関係 |
 |------|------|
-| `docs/ai-news-x0134-ai-dev-automation-seo-llmo-ui-improvement.md` | AI開発自動化の一般論（本稿は展示会業界特化の実例集） |
+| `docs/ai-news-x0143-ai-dev-automation-seo-llmo-ui-improvement.md` | AI開発自動化の一般論（本稿は展示会業界特化の実例集） |
 | `docs/ai-news-p0011-external-cooperation.md` | 外部連携・協力会社とのAI連携（本稿の購買管理の拡張） |
 | `docs/ai-news-x0005-ai-web-design-8site-workflow.md` | AIによるWeb制作ワークフロー |
 | `docs/ai-news-x0032-ai-seo-agent.md` | AI SEOエージェント設計（本稿のLP改善と補完関係） |

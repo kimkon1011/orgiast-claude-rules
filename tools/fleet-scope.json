@@ -2327,6 +2327,12 @@
       "reason": "AI代行堂LINE監視のschtasks登録。tanom-admin.env と run-hidden.vbs に依存し、各PCの初期セットアップ時に1回実行"
     },
     {
+      "path": "tools/register-relay-fact-watch.ps1",
+      "scope": "kim-only",
+      "step": "task:relay-fact-watch",
+      "reason": "014 で Drive gb-reports の全PCの summary を確認記録（relay-facts）と照合する見張り。複数PCで登録すると通知が重複するため運用PC限定"
+    },
+    {
       "path": "tools/register-roudou-evidence-task.ps1",
       "scope": "kim-only",
       "step": null,

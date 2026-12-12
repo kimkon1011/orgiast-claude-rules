@@ -7,6 +7,15 @@ param(
 $ErrorActionPreference = 'Stop'
 $taskName = 'OrgiastRelayFactWatch'
 
+. (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
+$toolsDir = Resolve-RegisterToolsDir -Fallback $PSScriptRoot -RequiredLeaves @('relay-fact.mjs','is-entry.mjs')
+if ($PSBoundParameters.ContainsKey('RepoDir')) {
+    $repo = (Resolve-Path -LiteralPath $RepoDir).Path
+    $toolsDir = Join-Path $repo 'tools'
+} else {
+    $repo = Split-Path -Parent $toolsDir
+}
+
 if ($Unregister) {
     if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
         Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
@@ -15,8 +24,7 @@ if ($Unregister) {
     exit 0
 }
 
-$repo = (Resolve-Path -LiteralPath $RepoDir).Path
-$script = Join-Path $repo 'tools\relay-fact.mjs'
+$script = Join-Path $toolsDir 'relay-fact.mjs'
 $runner = Join-Path $env:USERPROFILE '.claude\tools\run-hidden.vbs'
 $node = (Get-Command node -ErrorAction Stop).Source
 if (-not (Test-Path -LiteralPath $script -PathType Leaf)) { throw "script not found: $script" }
@@ -34,7 +42,7 @@ foreach ($report in $Reports) {
 $actionArgs = '//nologo ' + (Quote-TaskArgument $runner) + ' ' + ($child -join ' ')
 $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $actionArgs -WorkingDirectory $repo
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15)
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -MultipleInstances IgnoreNew
+$settings = New-ScheduledTaskSettingsSet -Priority 7 -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -MultipleInstances IgnoreNew
 $user = "$env:USERDOMAIN\$env:USERNAME"
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description 'Lint relay facts against recent reports every 15 minutes' -Force | Out-Null

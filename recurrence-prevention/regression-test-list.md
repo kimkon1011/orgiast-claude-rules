@@ -144,3 +144,9 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 手順：各件について (1) `gb-reports/relay-facts/` に received か fragment の記録があるか、(2) fragment なら本人への補完依頼が出ているか、(3) その相手先を扱う summary・報告に `relay-fact.mjs lint` を当てて error が0か、(4) 金さんがその対象を2回以上聞いていないか、を見る。
 - 合格条件：(1)〜(3) が全件そろい、(4) が0件。
 - 経緯：2026-12-11〜12 KCT トレカ。佐藤さんのプリントライ電話結果が伝聞だけで伝わり、008 が「未受領」のまま別商品を根拠に「間に合う業者はいない」と結論、金さんが同じ質問を複数回した（指示 20261212-0950-014-printlie-relay-cause）。
+
+## RT-28 拾われていない指示に、機械がその場で再発行・振り替え・引き取り要請を起こしているか（報告だけで閉じていないか）
+- 仕組み：`tools/order-pickup-watch.mjs`（予約タスク `OrgiastOrderPickupWatch`・15分ごと）、Drive gb-reports の `order-pickup-status.md`・`order-pickup-state.json`・`push-outbox/order-pickup-*.md`、RULES-MASTER 節「指示が拾われたかは指示IDごとに機械が確かめ…」。
+- 手順：(1) `node --test tools/order-pickup-watch.test.mjs` が全件 pass か。(2) 予約タスクが有効で、`order-pickup-status.md` の最終更新が30分以内か。(3) `order-pickup-status.md` で「未着手」の行に、実行物の識別子（`-r1`・`-to<PC>-r1`・`takeover:`）が全部付いているか。(4) 直近1週間のふわの追いかけ報告を `--lint-report` にかけ、report-only と missing が0件か。
+- 合格条件：(1)〜(4) すべて満たす。識別子のない未着手行、または「働きかけを続けます」型の報告が1件でもあれば不合格。
+- 経緯：2026-12-12、004 のポーラーが見出しだけの書式の指示18件を拾えず、Beds24 トライアル申込（期限18:00）とジモティー法人認証（期限12:00）が未実行のまま期限を越えた。ふわの追いかけは12:16・12:46に「働きかけを続けます」と報告しただけだった（指示 20261212-1320-014-report-only-recurrence）。

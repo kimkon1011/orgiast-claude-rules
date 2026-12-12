@@ -1,0 +1,20 @@
+{
+  "pcs": ["004", "014"],
+  "pickupMinutes": 30,
+  "takeoverMinutes": 120,
+  "staleMinutes": 45,
+  "backlogMinutes": 43200,
+  "maxActionsPerRun": 6,
+  "maxReassignPerTargetPerRun": 2,
+  "maxTakeoverPerRun": 3,
+  "fallback": {
+    "004": "011",
+    "008": "011",
+    "011": "014",
+    "014": "011",
+    "000": "014",
+    "017": "014",
+    "018": "014"
+  },
+  "lookbackHours": 24
+}

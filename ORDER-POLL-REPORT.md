@@ -27,7 +27,7 @@
 | `tools/order-poll-standard.test.mjs` | worktree（git 管理） | 回帰テスト 5 本を追加（+ `normalizeToStandardBlocks` / `headingOrderId` を import） |
 | `ORDER-POLL-REPORT.md` / `DONE.txt` | worktree（git 管理） | 本報告 |
 | `C:\Users\kimko\.claude\tools\order-poll-018.mjs` | **リポジトリ外**（018 派生） | 同じ `normalizeToStandardBlocks` 本文へ差し替え（§6 に差分要約） |
-| `verify/_probe.mjs` / `verify/_apply-adjacent.mjs` | worktree（untracked・検証用） | 実物 read-back 計測、2ファイルへ同一本文を当てるパッチ |
+| `verify/` 4本（`normalize-check.mjs` / `_probe.mjs` / `_ids.mjs` / `_apply-adjacent.mjs`） | worktree（untracked・検証用） | normalize→parse→lane の通し確認、実物 read-back 計測、ID 一覧、2ファイルへ同一本文を当てるパッチ |
 
 注文ファイル（Drive の order-018.md、`_order018-snapshot.md`）は読むだけで、一切変更していない。
 
@@ -133,6 +133,10 @@ count=2
 
 エラーなし・2 件とも本文長あり。
 
+worktree 側の `verify/normalize-check.mjs` は、元が相対パス前提（`../prompt.txt`）で worktree からは動かなかったため、
+入力 `prompt.txt` と 018 実装を絶対パスで固定した。worktree から `node verify/normalize-check.mjs` を実行しても
+同じ `count=2`・同じ 2 件（bodyLen 793 / 1010）になることを実測済み。
+
 ## 5. 実物スナップショットでの read-back（正確な出力）
 
 対象: `C:\Users\kimko\gb-reports\order-018-20261212-1742-018-inbound-gakkai-d81adb\_order018-snapshot.md`
@@ -230,10 +234,11 @@ count=2
 
 ```
 $ git -C C:/Users/kimko/.claude/wt-order-poll-split-fix diff --stat 1566ce658..HEAD
- DONE.txt                           |   7 ++
- ORDER-POLL-REPORT.md               | (本ファイル)
- tools/order-poll-standard.mjs      |  45 +++++++++++++
- tools/order-poll-standard.test.mjs | 113 +++++++++++++++++++++++++++++-
+ DONE.txt                           |  18 +++
+ ORDER-POLL-REPORT.md               | 262 +++++++++++++++++++++++++++++++++++++
+ tools/order-poll-standard.mjs      |  45 +++++++
+ tools/order-poll-standard.test.mjs | 117 ++++++++++++++++-
+ 4 files changed, 441 insertions(+), 1 deletion(-)
 ```
 
 ```
@@ -241,7 +246,7 @@ $ git -C C:/Users/kimko/.claude/wt-order-poll-split-fix status --porcelain
 ?? verify/
 ```
 
-`verify/` は検証用スクリプト（`_probe.mjs` / `_apply-adjacent.mjs`）と一時ファイルで untracked のまま。
+`verify/` は検証用スクリプト4本と一時ファイルで untracked のまま（`normalize-check.mjs` は worktree から実行可能）。
 `.tmp-before/` にはミューテーション試験用の実装コピー（抑止なし版・`lastOrderId` 版・018 バグ版）を残してある。
 
 ## 8. nightly-repo 直下について

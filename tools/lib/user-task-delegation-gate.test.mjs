@@ -52,6 +52,12 @@ test('purpose にその動詞があれば TOPIC_MIXED にしない', () => {
   assert.equal(result.ok, true);
 });
 
+test('用件がずれていても結果報告だけなら TOPIC_MIXED にしない', () => {
+  const body = 'テグスは当方で追加発注しました。12/16 に倉庫へ届く予定です。費用は当方で負担します。';
+  const result = checkUserTaskDelegation({ draft: body, purpose: '残り資材の返却時期の確認' });
+  assert.equal(result.ok, true, `誤検知: ${JSON.stringify(result.findings)}`);
+});
+
 test('purpose 未指定なら TOPIC_MIXED は検知しない', () => {
   const result = checkUserTaskDelegation({ draft: 'テグスの購入は当方で進めます。' });
   assert.deepEqual(codes(result), []);

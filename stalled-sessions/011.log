@@ -407,3 +407,4 @@
 {"at":"2026-12-12T08:22:44.118Z","label":"011","account":"cr@orgiast.jp","candidates":201,"resume":0,"waiting-human":57,"done":15,"skip":129,"unlinked":7,"seatGuard":"allowed:usage-unavailable;usage-8","dryRun":false,"error":""}
 {"at":"2026-12-12T09:23:29.397Z","label":"011","account":"cr@orgiast.jp","candidates":193,"resume":0,"waiting-human":53,"done":15,"skip":125,"unlinked":7,"seatGuard":"allowed:usage-unavailable;usage-9","dryRun":false,"error":"heartbeat-sync: spawnSync git ETIMEDOUT"}
 {"at":"2026-12-12T10:22:24.752Z","label":"011","account":"cr@orgiast.jp","candidates":133,"resume":0,"waiting-human":48,"done":13,"skip":72,"unlinked":7,"seatGuard":"allowed:below-threshold;usage-15","dryRun":false,"error":""}
+{"at":"2026-12-12T11:22:52.835Z","label":"011","account":"cr@orgiast.jp","candidates":79,"resume":0,"waiting-human":50,"done":13,"skip":16,"unlinked":8,"seatGuard":"allowed:usage-unavailable;usage-unknown:HTTP 429","dryRun":false,"error":""}

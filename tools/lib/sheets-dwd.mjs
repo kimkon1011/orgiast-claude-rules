@@ -9,6 +9,7 @@ dns.setDefaultResultOrder('ipv4first');
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+const GET_ROW_CHUNK_SIZE = 2_000;
 export const quoteTab = (title) => `'${title.replaceAll("'", "''")}'`;
 
 export function parseA1Range(range) {
@@ -46,6 +47,7 @@ export function parseA1Range(range) {
     columnIndex: columnIndex - 1,
     rowIndex: match[2] ? Number(match[2]) - 1 : 0,
     endColumn: endMatch?.[1].toUpperCase() ?? null,
+    endRowIndex: endMatch?.[2] ? Number(endMatch[2]) - 1 : null,
   };
 }
 
@@ -151,7 +153,53 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     }
   }
   const metadata = (id) => request(id, '?fields=spreadsheetId,spreadsheetUrl,sheets(properties)');
-  const get = async (id, range) => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
+  const getValues = async (id, range) => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
+  const isPayloadTooLarge = (error) => {
+    for (let current = error, depth = 0; current && depth < 5; current = current.cause, depth++) {
+      if (current.status === 413 || current.code === 413 || /\b(?:HTTP\s*)?413\b/i.test(current.message || '')) return true;
+    }
+    return false;
+  };
+  const get = async (id, range) => {
+    try { return await getValues(id, range); }
+    catch (error) {
+      if (!isPayloadTooLarge(error)) throw error;
+      const originalError = error;
+      const parsed = parseA1Range(range);
+      const startRow = parsed.rowIndex + 1;
+      let endRow = parsed.endRowIndex === null ? null : parsed.endRowIndex + 1;
+      if (endRow === null) {
+        const meta = await metadata(id);
+        const tab = parsed.sheetTitle === null && meta.sheets?.length === 1
+          ? meta.sheets[0]?.properties
+          : meta.sheets?.find(sheet => sheet.properties?.title === parsed.sheetTitle)?.properties;
+        if (!tab || !Number.isInteger(tab.gridProperties?.rowCount)) {
+          throw new Error(`Cannot resolve row count for 413 range: ${range}`, { cause: originalError });
+        }
+        endRow = tab.gridProperties.rowCount;
+      }
+      if (endRow < startRow) return [];
+      const tabPrefix = parsed.sheetTitle === null ? '' : `${quoteTab(parsed.sheetTitle)}!`;
+      const startColumn = columnLetters(parsed.columnIndex + 1);
+      const endColumn = parsed.endColumn ?? startColumn;
+      const readChunk = async (firstRow, lastRow) => {
+        const chunkRange = `${tabPrefix}${startColumn}${firstRow}:${endColumn}${lastRow}`;
+        try { return await getValues(id, chunkRange); }
+        catch (chunkError) {
+          if (!isPayloadTooLarge(chunkError)) throw chunkError;
+          if (firstRow === lastRow) throw originalError;
+          const middle = Math.floor((firstRow + lastRow) / 2);
+          return [...await readChunk(firstRow, middle), ...await readChunk(middle + 1, lastRow)];
+        }
+      };
+      const rows = [];
+      for (let firstRow = startRow; firstRow <= endRow; firstRow += GET_ROW_CHUNK_SIZE) {
+        const lastRow = Math.min(firstRow + GET_ROW_CHUNK_SIZE - 1, endRow);
+        rows.push(...await readChunk(firstRow, lastRow));
+      }
+      return rows;
+    }
+  };
   const isRelayRejection = (error) => {
     for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
       const statusValues = [e?.status, e?.code].filter(value => value !== undefined && value !== null);

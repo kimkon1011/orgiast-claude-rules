@@ -369,13 +369,22 @@ test('既定のfetchImplはgwsFetch（既存のfetchImpl注入テストは全て
 });
 
 
-function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure} = {}) {
+function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false} = {}) {
   const state = shared || { values: structuredClone(initial), lock: null };
   const calls = [];
   const client = createSheetsClient({getToken: async () => 'token', sleep: async () => {},
     fetchImpl: async (url, options) => {
       calls.push({url, method: options.method, body: options.body && JSON.parse(options.body)});
-      if (url.endsWith('?fields=developerMetadata')) return jsonResponse(200, {developerMetadata: state.lock ? [state.lock] : []});
+      if (url.endsWith('?fields=sheets.developerMetadata')) {
+        if (releaseOnLookup) {
+          state.lock = null;
+          releaseOnLookup = false;
+        }
+        return jsonResponse(200, {
+          developerMetadata: [],
+          sheets: [{developerMetadata: []}, {developerMetadata: state.lock ? [state.lock] : []}],
+        });
+      }
       if (url.includes('?fields=')) return jsonResponse(200, {sheets: [{properties: {title: 'ledger', sheetId: 7, gridProperties: {rowCount}}}]});
       if (url.includes('/values/')) {
         if (readFailure && state.lock) throw readFailure;
@@ -504,12 +513,18 @@ test('concurrent status update of an existing row is not moved or overwritten', 
   assert.deepEqual(h.values(), [['header'], ['existing-id', 'done'], ['new-id', 'pending']]);
 });
 
-test('busy lock is never stolen and no data write is started', async () => {
+test('sheet-scoped busy lock is found even when spreadsheet-scoped metadata is empty', async () => {
   const shared = {values: [['header']], lock: {metadataKey: 'orgiast.append.lock.v1.7', metadataValue: 'other-owner', location: {sheetId: 7}}};
   const h = appendHarness({shared});
-  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /lock busy/);
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), error => {
+    assert.match(error.message, /append lock busy/);
+    assert.doesNotMatch(error.message, /append lock contention/);
+    return true;
+  });
   assert.equal(dataWrites(h).length, 0);
   assert.equal(shared.lock.metadataValue, 'other-owner');
+  assert.ok(h.calls.some(c => c.url.endsWith('?fields=sheets.developerMetadata')));
+  assert.ok(!h.calls.some(c => c.url.endsWith('?fields=developerMetadata')));
 });
 
 test('foreign metadata ID collision fails without modifying metadata or values', async () => {
@@ -518,6 +533,16 @@ test('foreign metadata ID collision fails without modifying metadata or values',
   await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /metadata ID collision/);
   assert.equal(dataWrites(h).length, 0);
   assert.equal(shared.lock.metadataValue, 'keep');
+});
+
+test('append acquires the lock on the next attempt when the owner releases it after a duplicate rejection', async () => {
+  const shared = {values: [['header']], lock: {metadataKey: 'orgiast.append.lock.v1.7', metadataValue: 'previous-owner', location: {sheetId: 7}}};
+  const h = appendHarness({shared, releaseOnLookup: true});
+  const result = await h.client.append('sheet', 'ledger!A:B', [['new']]);
+  assert.equal(result.updates.updatedRange, "'ledger'!A2:A2");
+  assert.deepEqual(shared.values, [['header'], ['new']]);
+  assert.equal(shared.lock, null);
+  assert.equal(h.calls.filter(c => c.body?.requests?.some(r => r.createDeveloperMetadata)).length, 2);
 });
 
 test('failed read before data write releases only its owned lock', async () => {

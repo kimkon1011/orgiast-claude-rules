@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 21:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 22:13 JST
 
-- claude auth: {"at":"2026-12-12T12:13:13.649Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 126
+- claude auth: {"at":"2026-12-12T13:13:13.833Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 124
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -69,9 +69,7 @@
 - 004・order-004-20261208-1805-004-p0-model-guard・停止・最終更新 12/09 20:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261208-2100-004-recovery-backlog_2026-12-08・停止（保留）・12/9 18:43まで毎15分再試行。毎回 claude.exe not found（起動2秒で終了、終了コード空）。ふわ指示1255で保留、skip登録済み・期限2026-12-10 12:00・次:ラハイナ投稿完了(12/9 19:51 FB/IG確認済)後。再開するなら skip から外す判断を kim/ふわに仰ぐ（summary生成は再開済み、台帳超過行は未処理）
 - 004・order-004-20261209-1255-004-lahaina-posts-now・完了（一部は他orderへ移管）・FB再開投稿は投稿済みを確認(RESULT.md)。IGは order-004-lahaina-posts-20261209 で DONE(12/9 19:51 Business Suite経由)。終了コード空はポーラーの ExitCode 取得不具合(下記)で、実際は正常終了・期限なし・次:なし。IG直リンク未取得のみ任意
-- 004・order-004-20261209-1320-004-shared-list・完了・失敗4件の原因と次アクションをRESULT.mdに記録。共通リスト行1は更新対象・期限なし・次:recovery-backlogをラハイナ投稿後に1回だけ実行。IG直リンク取得とトークン発行は共通リスト行1で継続
 - 004・order-004-20261209-1330-004-session-start-rules・完了（(2) SessionStart フックは意図的に未実施）・(1) CLAUDE.md 設置と表示スクリプトまで完了。settings.json は setup --converge が配布・上書きする正本管理のため直接編集せず、既存の SessionStart（hook-dispatch）はそのまま。order は「フックが使えない環境では (1) のみでよい」。・期限なし・次:新しいセッション冒頭で CLAUDE.md の読み込みが走るかを次回起動時に確認する。フック化が必要なら setup --converge 側へ依頼。
-- 004・order-004-20261209-2100-004-order-status-fix・完了・4件の原因と次アクションを RESULT.md に記録、再試行ループ停止(skip登録)・期限2026-12-10 12:00・次:22時頃の order-status で表示が消えるか確認。recovery-backlog 再開要否は判断待ち
 - 004・order-004-20261209-rules-master-read-audit-004・完了（投稿は他セッションで実施済みのため重複投稿せず）・2026-12-09 の確認時点で FB 再開投稿・FB/IG 牡蠣ポスター・IG 再開カルーセル(18:31)は投稿済み。再実行は重複になる。・期限なし・次:IGワンドリンク案内が未投稿なら素材確認後に1本投稿。
 - 004・order-004-20261210-004-minpaku-profit・停止・最終更新 12/10 11:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-20261210-1100-004-minpaku-pl-improvement・金さん待ち・初回分析完了（REPORT-2026-12-10.md）。価格は既に下限で追加調整なし。コスト・手数料・清掃料の方針は金さん判断が必要・期限2026-12-12 JST 初回報告・次:決めてほしいこと＝REPORT §3 の A（Booking手数料確認）・B（TRIANGLE清掃料）・C（見直してよい固定費の費目）。判断なしで進める分は固定費実額確認とOTA掲載の一覧化

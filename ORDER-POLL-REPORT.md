@@ -253,3 +253,8 @@ $ git -C C:/Users/kimko/.claude/wt-order-poll-split-fix status --porcelain
 
 1. 018 の `parseOrders` は `常設指示 X` 記法を拾わず、`20261211-fuwa-knowledge-sheet` を 1 件取りこぼしている（正本は拾う）。別件として要対応。
 2. 本ブランチは未 push・未 PR。main への着地は未実施。
+3. 前回の中断時に、このレポートを `REPORT.md` として書こうとして既存の `report.md`
+   （「Grok X Live Search 実装レポート」）を上書きしていた。Windows は大文字小文字を区別しないため。
+   `git checkout -- report.md` で元の内容へ復元済み（`git status` が clean であることを確認）。
+   そのとき作られた退避ファイル `report-original-1566ce658.md`（HEAD の report.md と同一内容）は
+   untracked のまま残してある（削除は kim の許可が要るため）。不要なら削除してよい。

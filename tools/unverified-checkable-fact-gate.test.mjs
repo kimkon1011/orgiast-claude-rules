@@ -11,6 +11,16 @@ test('事故1: 未確認は探索なしで block', () => {
 });
 test('事故2: 第三者への確認文も block', () => assert.equal(judge({ text: '臼井さんへの確認文に、大同生命の契約が今も続いているかを入れましょう。' }).triggered, true));
 test('表のセルも block', () => assert.equal(judge({ text: '| 大同生命 保険契約の存続 | 未確認 |' }).triggered, true));
+test('過去の経緯報告は pass', () => {
+  for (const text of [
+    '共済の加入時期と保険契約の存続を未確認とした。',
+    'ふわは大同生命の契約を未確認と提示し、臼井さんへの確認文に入れる提案をした。',
+    '税理士への確認文に入れようとした（事故26）。',
+  ]) assert.equal(evaluate({ text }).decision, 'pass', text);
+});
+test('現在の未確認と確認提案は block', () => {
+  assert.equal(evaluate({ text: '保険契約の存続は未確認のため、臼井さんに確認しましょう。' }).decision, 'block');
+});
 test('実在する Drive 検索記録で pass', () => {
   const text = '小規模企業共済の加入開始時期は未確認です。\n探した場所: Drive「掛金納付状況」3件';
   assert.equal(evaluate({ text, transcriptRaw: row('Google_Drive__search_files', { query: "fullText contains '掛金納付状況'" }) }).decision, 'pass');

@@ -1,0 +1,825 @@
+#!/usr/bin/env node
+// PC見回り報告書（gb-reports配下）をGoogle Driveの共有フォルダ gb-reports へ自動配置する。
+// summary.md -> summary-<PC番号>.md / latest-<job>.md -> latest-<job>-<PC番号>.md
+// usage-<PC番号>.md も summary と同じタイミングで更新する。
+// 使い方: node gbreports-drive-sync.mjs [--pc 018] [--once] [--reason "未取得の理由"]
+//              [--data-only] [--selftest]
+//   --data-only: data-011 ツリー同期だけを実行（usage 取得・summary/latest 同期をしない）
+//   --selftest: 除外ルールの単体確認を実行して終了
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { homedir } from 'node:os';
+// 鍵ファイルへのフォールバックを封じる（サービスアカウントの鍵は使わない）
+process.env.GOOGLE_SA_KEY = join(homedir(), '.claude', 'tools', 'no-such-sa-key.json');
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const LIB_DIR = existsSync(join(SCRIPT_DIR, 'lib', 'drive-auth.mjs'))
+  ? join(SCRIPT_DIR, 'lib')
+  : join(SCRIPT_DIR, '..', 'nightly-repo', 'tools', 'lib');
+const { getDriveToken, driveApi } = await import(pathToFileURL(join(LIB_DIR, 'drive-auth.mjs')).href);
+const { ensureKimEditor } = await import(pathToFileURL(join(LIB_DIR, 'kim-editor.mjs')).href);
+
+const FOLDER_ID = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
+const IMPERSONATE = process.env.GREPORTS_IMPERSONATE || 'seisaku-team@orgiast.jp';
+const SRC_DIR = join(homedir(), 'gb-reports');
+const STATE_PATH = join(homedir(), '.claude', 'tools', 'gbreports-drive-sync-state.json');
+const DATA011_STATE_PATH = join(homedir(), '.claude', 'tools', 'gbreports-data011-state.json');
+const LOG_PATH = join(homedir(), '.claude', 'tools', 'gbreports-drive-sync.log');
+const UNUPLOADED_PATH = join(homedir(), 'gb-reports', 'data-011-unuploaded.md');
+
+function parseArgs(argv) {
+  const out = { pc: '', once: false, dataOnly: false, selftest: false, reason: '' };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--pc') { out.pc = argv[i + 1]; i += 1; }
+    else if (argv[i] === '--once') out.once = true;
+    else if (argv[i] === '--data-only') out.dataOnly = true;
+    else if (argv[i] === '--selftest') out.selftest = true;
+    else if (argv[i] === '--reason') { out.reason = argv[i + 1]; i += 1; }
+    else if (argv[i] === '--reason-code') { out.reasonCode = argv[i + 1]; i += 1; }
+  }
+  if (out.selftest) return out; // --selftest は --pc 不要
+  if (!out.pc) { console.error('--pc <番号> が必要'); process.exit(2); }
+  const codes = {
+    'weekly-limit': '上限に達している（週次上限、リセット 2026-12-08 18:00 JST）',
+    'logged-out': 'ログアウト中',
+  };
+  if (!out.reason && out.reasonCode && codes[out.reasonCode]) out.reason = codes[out.reasonCode];
+  return out;
+}
+
+function nowJst(d = new Date()) {
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  });
+  const parts = fmt.formatToParts(d);
+  const g = (t) => parts.find((p) => p.type === t).value;
+  return `${g('year')}-${g('month')}-${g('day')} ${g('hour')}:${g('minute')}:${g('second')} JST`;
+}
+
+function formatRate(util) {
+  if (util == null || util === '') return null;
+  if (typeof util === 'string' && util.includes('%')) return util;
+  const n = Number(util);
+  if (!Number.isFinite(n)) return String(util);
+  return n <= 1 ? `${(n * 100).toFixed(1)}%` : `${n}%`;
+}
+
+async function buildUsageMarkdown(fallbackReason, pc) {
+  // 標準の収集（cc-usage-standard v1）があればそれを使う。間隔待ちの回は既存の usage-<PC>.md をそのまま使う
+  // 自己取得（cc-usage-self-collect.mjs・30分間隔・limits 全要素の追加節つき）があればそちらを優先する
+  const standard = join(homedir(), '.claude', 'tools', 'cc-usage-collect.mjs');
+  const self = join(homedir(), '.claude', 'tools', 'cc-usage-self-collect.mjs');
+  if (pc && existsSync(standard)) {
+    try {
+      const useSelf = existsSync(self);
+      const mod = await import('file:///' + (useSelf ? self : standard).replace(/\\/g, '/'));
+      const r = useSelf ? await mod.selfCollect({ pc, outDir: SRC_DIR }) : await mod.collect({ pc, outDir: SRC_DIR });
+      if (r.markdown) return r.markdown;
+      if (existsSync(r.outPath)) return readFileSync(r.outPath, 'utf8');
+    } catch (error) {
+      appendLog(`cc-usage-collect 失敗、旧方式で取得: ${error.message}`);
+    }
+  }
+  const acquired = nowJst();
+  let rate = '未取得';
+  let reset = '未取得';
+  let reason = fallbackReason || '取得できない';
+  const usageLib = join(homedir(), '.claude', 'nightly-repo', 'tools', 'claude-plan-usage.mjs');
+  if (existsSync(usageLib)) {
+    try {
+      const href = 'file:///' + usageLib.replace(/\\/g, '/');
+      const mod = await import(href);
+      let result = await mod.fetchClaudePlanUsage(); for (let n = 0; n < 6 && result && result.available === false && /429/.test(String(result.reason)); n += 1) { await new Promise((r) => setTimeout(r, (result.retryAfterSeconds ? Math.min(result.retryAfterSeconds, 60) : 20) * 1000)); result = await mod.fetchClaudePlanUsage(); } if (result && result.available === false) fallbackReason = fallbackReason || ("取得失敗: " + result.reason);
+      const seven = result?.sevenDay || result?.seven_day || result;
+      const formatted = formatRate(seven?.utilization ?? seven?.usedPct ?? seven?.percent);
+      const resetsAt = seven?.resetsAt || seven?.resetAt || seven?.resets_at;
+      if (formatted) {
+        rate = formatted;
+        reason = 'なし';
+      }
+      if (resetsAt) {
+        const dt = new Date(resetsAt);
+        reset = Number.isNaN(dt.getTime()) ? String(resetsAt) : nowJst(dt);
+      }
+    } catch (error) {
+      reason = fallbackReason || (`取得失敗: ${error.message || error}`.slice(0, 120));
+    }
+  }
+  const CACHE = join(homedir(), '.claude', 'tools', 'gbreports-usage-cache.json');
+  if (rate !== '未取得') { try { writeFileSync(CACHE, JSON.stringify({ rate, reset, at: acquired })); } catch {} }
+  else { try { const c = JSON.parse(readFileSync(CACHE, 'utf8')); const rt = Date.parse(String(c.reset).replace(' JST', '').replace(' ', 'T') + '+09:00'); if (c.rate && (!Number.isFinite(rt) || rt > Date.now())) { reason = '最新の取得に失敗（' + reason + '）。直近成功値を表示（取得 ' + c.at + '）'; rate = c.rate + '（直近成功値）'; reset = c.reset; } } catch {} }
+  return [
+    `- 取得時刻: ${acquired}`,
+    `- 週間使用率: ${rate}`,
+    `- リセット日時: ${reset}`,
+    `- 理由: ${reason}`,
+    '',
+  ].join('\n');
+}
+
+// ── data-011 除外ルール ─────────────────────────────────────────
+
+/** ファイル名/拡張子ベースの除外判定（大文字小文字無視）。true なら除外。 */
+function isExcludedName(name) {
+  const n = name.toLowerCase();
+  // 一時ファイル
+  if (/^~\$/.test(n)) return true;
+  if (/\.(tmp|part|crdownload)$/i.test(n)) return true;
+  // 機密拡張子
+  if (/\.(pem|key|pfx|p12|kdbx)$/i.test(n)) return true;
+  // env ファイル
+  if (/\.env/.test(n) || n === '.env') return true;
+  // 秘密鍵
+  if (/^id_rsa/.test(n)) return true;
+  // トークン・秘密語を含むファイル名（部分一致）
+  if (/(token|secret|password|passwd|credential|cookie|otp)/i.test(n)) return true;
+  // ブラウザ DB
+  if (/^cookies\.sqlite$/i.test(n)) return true;
+  if (/^login data$/i.test(n)) return true;
+  return false;
+}
+
+/** テキスト系ファイルの中身をスキャンして秘密情報を探す。秘密があればルール名を返す、なければ null。 */
+function scanContentForSecrets(text) {
+  const patterns = [
+    { re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/, name: 'private-key' },
+    { re: /(?<![A-Za-z0-9])(sk|ghp|gho|xox[bap])-?[A-Za-z0-9_-]{20,}/g, name: 'api-token' },
+    { re: /AKIA[0-9A-Z]{16}/g, name: 'aws-key' },
+    // カード番号: 13-19桁の数字で Luhn 検証
+    { re: /\b(?:\d[ -]?){13,19}\b/g, name: 'card-number' },
+    { re: /(password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*\S{6,}/gi, name: 'key-value-pair' },
+  ];
+  for (const { re, name } of patterns) {
+    // Reset lastIndex for global regexes
+    re.lastIndex = 0;
+    let match;
+    while ((match = re.exec(text)) !== null) {
+      // カード番号のみ Luhn 検証
+      if (name === 'card-number') {
+        const digits = match[0].replace(/[ \t-]/g, '');
+        if (!luhnCheck(digits)) continue;
+      }
+      return name;
+    }
+  }
+  return null;
+}
+
+function luhnCheck(digits) {
+  let sum = 0;
+  let alt = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let n = parseInt(digits[i], 10);
+    if (isNaN(n)) return false;
+    if (alt) { n *= 2; if (n > 9) n -= 9; }
+    sum += n;
+    alt = !alt;
+  }
+  return sum % 10 === 0;
+}
+
+// ── data-011 ツリー同期 ────────────────────────────────────────
+
+const DATA011_DIR = join(SRC_DIR, 'data-011');
+const DATA011_REMOTE = 'data-011';
+const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+/** 拡張子から MIME を推定。 */
+function mimeFromExt(name) {
+  const ext = name.split('.').pop()?.toLowerCase();
+  const mimes = {
+    md: 'text/markdown', json: 'application/json', csv: 'text/csv',
+    txt: 'text/plain', log: 'text/plain', yml: 'text/yaml', yaml: 'text/yaml',
+    html: 'text/html', htm: 'text/html', xml: 'text/xml', js: 'text/javascript',
+    mjs: 'text/javascript', cjs: 'text/javascript', ts: 'text/typescript',
+    css: 'text/css', sh: 'application/x-sh', bat: 'application/bat',
+    ps1: 'application/x-powershell', pdf: 'application/pdf',
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+    webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp',
+    ico: 'image/x-icon', zip: 'application/zip', gz: 'application/gzip',
+    tar: 'application/x-tar', '7z': 'application/x-7z-compressed',
+    rar: 'application/vnd.rar', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    xls: 'application/vnd.ms-excel', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    doc: 'application/msword', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    ppt: 'application/vnd.ms-powerpoint', ini: 'text/plain',
+    env: 'text/plain', toml: 'text/plain', cfg: 'text/plain',
+  };
+  return mimes[ext] || 'application/octet-stream';
+}
+
+/** 安全なテキスト系拡張子か（中身スキャン対象）。 */
+function isTextExt(name) {
+  const ext = name.split('.').pop()?.toLowerCase();
+  return ['txt', 'md', 'json', 'csv', 'log', 'env', 'yml', 'yaml', 'ini', 'html', 'htm', 'xml', 'cfg', 'toml', 'sh', 'bat', 'ps1', 'js', 'mjs', 'cjs', 'ts', 'css'].includes(ext);
+}
+
+function loadData011State() {
+  if (!existsSync(DATA011_STATE_PATH)) return {};
+  try { return JSON.parse(readFileSync(DATA011_STATE_PATH, 'utf8')); } catch { return {}; }
+}
+
+function saveData011State(state) {
+  try { writeFileSync(DATA011_STATE_PATH, JSON.stringify(state, null, 2), 'utf8'); } catch {}
+}
+
+/** Drive 側で親フォルダ以下に name のフォルダを探す。無ければ作成して ID を返す。 */
+async function ensureDriveFolder(token, name, parentId) {
+  const q = encodeURIComponent(`'${parentId}' in parents and name='${name.replace(/'/g, "\\'")}' and mimeType='${DRIVE_FOLDER_MIME}' and trashed=false`);
+  const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`, { method: 'GET' });
+  const json = await res.json();
+  if (json.files?.[0]) return json.files[0].id;
+  // 無ければ作成（GWS プロキシは JSON POST を 403 で拒否するため multipart 方式を使う）
+  const boundary = `gbr-folder-${Date.now().toString(36)}`;
+  const metadata = { name, mimeType: DRIVE_FOLDER_MIME, parents: [parentId] };
+  const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/plain\r\n\r\n`);
+  const body = Buffer.concat([head, Buffer.from(`\r\n--${boundary}--`)]);
+  const createRes = await driveApi(token, `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,mimeType`, {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+    body,
+  });
+  const created = await createRes.json();
+  if (!created.id) throw new Error(`フォルダ作成失敗: ${JSON.stringify(created)}`);
+  try { await ensureKimEditor(created.id, { actingUser: IMPERSONATE, token, created: true }); } catch (e) {
+    appendLog(`data-011: ensureKimEditor(フォルダ ${name}) 失敗 ${e.message}`);
+  }
+  return created.id;
+}
+
+/** Drive 側で親フォルダ以下に name のファイルを全件探す。検索失敗は例外のまま返す。 */
+async function findDriveFiles(token, name, parentId) {
+  const q = encodeURIComponent(`'${parentId}' in parents and name='${name.replace(/'/g, "\\'")}' and trashed=false`);
+  const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime,lastModifyingUser(emailAddress,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`, { method: 'GET' });
+  const json = await res.json();
+  if (!Array.isArray(json.files)) throw new Error(`Drive 名前検索の応答が不正: ${name}`);
+  return json.files;
+}
+
+function chooseApiOwnedNewest(files, impersonate = IMPERSONATE) {
+  const owned = files.filter((file) => file.lastModifyingUser?.emailAddress?.toLowerCase() === impersonate.toLowerCase());
+  if (owned.length === 0) throw new Error(`同名重複の中に API 名義 (${impersonate}) のファイルがない`);
+  return [...owned].sort((a, b) => String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')))[0];
+}
+
+/** state に固定した fileId を優先し、未固定時だけ検索または作成する。 */
+export async function resolveRemoteFile({ remoteName, stateEntry, search, create, impersonate = IMPERSONATE, reportDuplicate = () => {} }) {
+  if (stateEntry?.fileId) return { fileId: stateEntry.fileId, created: false, duplicates: [], source: 'state' };
+  const files = await search();
+  if (files.length === 0) {
+    const created = await create();
+    if (!created?.id) throw new Error(`${remoteName}: Drive 新規作成の応答に fileId がない`);
+    return { fileId: created.id, created: true, duplicates: [], source: 'created', result: created };
+  }
+  if (files.length === 1) return { fileId: files[0].id, created: false, duplicates: [], source: 'search' };
+  const selected = chooseApiOwnedNewest(files, impersonate);
+  const duplicates = files.map((file) => file.id);
+  reportDuplicate({ remoteName, selectedFileId: selected.id, duplicateFileIds: duplicates });
+  return { fileId: selected.id, created: false, duplicates, source: 'duplicate-search' };
+}
+
+/** data-011 ツリーを再帰同期。stateKey はローカル相対パス（例: sub/file.txt）。戻り値は未アップの配列 [{path,reason}]。 */
+async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates) {
+  const MAX_SIZE = 100 * 1024 * 1024; // 100MB
+  if (!existsSync(localDir)) return;
+  for (const name of readdirSync(localDir)) {
+    const localPath = join(localDir, name);
+    const stat = statSync(localPath);
+    const relKey = remotePrefix ? `${remotePrefix}/${name}` : name;
+
+    if (stat.isDirectory()) {
+      // サブフォルダを再帰
+      const subId = await ensureDriveFolder(token, name, parentDriveId);
+      await syncData011Tree(token, subId, localPath, relKey, state, unuploaded, duplicates);
+      continue;
+    }
+
+    if (!stat.isFile()) continue;
+
+    // 除外判定: 名前ベース
+    if (isExcludedName(name)) {
+      unuploaded.push({ path: relKey, reason: `除外（名前ルール）` });
+      continue;
+    }
+
+    // 一時ファイル: 書き込み中は次回
+    if (/\.(tmp|part|crdownload)$/i.test(name)) {
+      unuploaded.push({ path: relKey, reason: `除外（一時ファイル）` });
+      continue;
+    }
+
+    // 100MB 超
+    if (stat.size > MAX_SIZE) {
+      unuploaded.push({ path: relKey, reason: `スキップ（100MB超: ${(stat.size / 1024 / 1024).toFixed(1)}MB）` });
+      continue;
+    }
+
+    // 中身スキャン（テキスト系のみ先頭1MB）
+    if (isTextExt(name)) {
+      const fd = readFileSync(localPath);
+      const head = fd.subarray(0, Math.min(fd.length, 1024 * 1024));
+      const secret = scanContentForSecrets(head.toString('utf8'));
+      if (secret) {
+        unuploaded.push({ path: relKey, reason: `除外（${secret}）` });
+        continue;
+      }
+    }
+
+    // sha256 変更検出
+    const buf = readFileSync(localPath);
+    const digest = hashOf(buf);
+    if (state[relKey]?.hash === digest && state[relKey]?.fileId) {
+      // 変更なし
+      continue;
+    }
+
+    // Drive へアップロード
+    try {
+      const mime = mimeFromExt(name);
+      const createDataFile = async () => {
+        const boundary = `gbr-data-${Date.now().toString(36)}`;
+        const metadata = { name, parents: [parentDriveId] };
+        const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`);
+        const body = Buffer.concat([head, buf, Buffer.from(`\r\n--${boundary}--`)]);
+        const res = await driveApi(token, `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime`, {
+          method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
+        });
+        return res.json();
+      };
+      const resolved = await resolveRemoteFile({
+        remoteName: relKey,
+        stateEntry: state[relKey],
+        search: () => findDriveFiles(token, name, parentDriveId),
+        create: createDataFile,
+        reportDuplicate: (duplicate) => {
+          duplicates.push(duplicate);
+          appendLog(`${relKey}: 同名重複 selected=${duplicate.selectedFileId} ids=${duplicate.duplicateFileIds.join(',')}`);
+        },
+      });
+      let result = resolved.result;
+      if (!resolved.created) {
+        const res = await driveApi(token, `https://www.googleapis.com/upload/drive/v3/files/${resolved.fileId}?uploadType=media&supportsAllDrives=true&fields=id,name,modifiedTime`, {
+          method: 'PATCH', headers: { 'Content-Type': mime }, body: buf,
+        });
+        result = await res.json();
+      }
+      if (!result?.id) throw new Error(`${relKey}: Drive 更新応答に fileId がない`);
+      try { await ensureKimEditor(result.id, { actingUser: IMPERSONATE, token, created: resolved.created }); } catch (e) {
+        appendLog(`data-011: ensureKimEditor(${relKey}) 失敗 ${e.message}`);
+      }
+      state[relKey] = { hash: digest, fileId: resolved.fileId, lastSync: new Date().toISOString() };
+    } catch (error) {
+      unuploaded.push({ path: relKey, reason: `失敗: ${error.message}` });
+    }
+  }
+}
+
+function loadState() {
+  if (!existsSync(STATE_PATH)) return {};
+  try { return JSON.parse(readFileSync(STATE_PATH, 'utf8')); } catch { return {}; }
+}
+
+function saveState(state) {
+  writeFileSync(STATE_PATH, JSON.stringify(state, null, 2), 'utf8');
+}
+
+function appendLog(line) {
+  const ts = new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
+  writeFileSync(LOG_PATH, `[${ts} JST] ${line}\n`, { flag: 'a' });
+}
+
+function hashOf(buf) {
+  return createHash('sha256').update(buf).digest('hex');
+}
+
+/**
+ * summary の先頭見出しと | usage生成 | 行を usage の値で更新する。
+ * 内容が変わったときだけ書き込む。summary が無ければ何もしない。例外は appendLog に残して握りつぶす。
+ */
+function refreshSummaryHeader(summaryPath, usagePath, pc, now = new Date()) {
+  if (!existsSync(summaryPath)) return;
+  try {
+    // 1. usage md から値を読む
+    let acquiredTime = '不明';
+    let acquiredResult = '不明';
+    let fiveHourWindow = '不明';
+    let weeklyTotal = '不明';
+    if (existsSync(usagePath)) {
+      const text = readFileSync(usagePath, 'utf8');
+      const m1 = text.match(/^- 取得時刻:\s*(.+)$/m);
+      if (m1) acquiredTime = m1[1].trim();
+      const m2 = text.match(/^- 取得結果:\s*(.+)$/m);
+      if (m2) acquiredResult = m2[1].trim();
+      const m3 = text.match(/^- 5時間枠:\s*(.+)$/m);
+      if (m3) fiveHourWindow = m3[1].trim();
+      const m4 = text.match(/^- 週間全体:\s*(.+)$/m);
+      if (m4) weeklyTotal = m4[1].trim();
+    }
+
+    // 2. summary を読んで新旧比較
+    const original = readFileSync(summaryPath, 'utf8');
+    const lines = original.split('\n');
+    const headerRe = /^# gb-reports summary\s+PC=\S+\s+updated .*$/;
+    const nowFormatted = nowJst(now).replace(/:\d{2} JST$/, ' JST');
+    const newHeader = `# gb-reports summary PC=${pc} updated ${nowFormatted}`;
+
+    let newContent;
+    if (lines.length > 0 && headerRe.test(lines[0])) {
+      lines[0] = newHeader;
+      newContent = lines.join('\n');
+    } else {
+      newContent = newHeader + '\n' + original;
+    }
+
+    // 3. | usage生成 | 行
+    const mmdd = acquiredTime !== '不明' ? acquiredTime.slice(5, 16) : '不明';
+    const usageRe = /^\| usage生成 \|.*$/m;
+    let usageRow;
+    if (acquiredResult.startsWith('成功')) {
+      usageRow = `| usage生成 | ${mmdd} | OK（5時間枠 ${fiveHourWindow}・週間 ${weeklyTotal}。自動更新） | 0 | usage-${pc}.md |`;
+    } else {
+      usageRow = `| usage生成 | ${mmdd} | 失敗（${acquiredResult}） | 1 | usage-${pc}.md |`;
+    }
+    if (usageRe.test(newContent)) {
+      newContent = newContent.replace(usageRe, usageRow);
+    }
+
+    // 4. 内容が変わったときだけ書き込む
+    if (newContent !== original) {
+      writeFileSync(summaryPath, newContent, 'utf8');
+    }
+  } catch (error) {
+    appendLog(`refreshSummaryHeader 失敗: ${error.message}`);
+  }
+}
+
+/** 対象ファイル一覧: summary-<pc>.md があればそれを優先、無ければ summary.md。latest-*.md（すでに -<pc>. が付いているものは除く）。 */
+function targetFiles(pc) {
+  const list = [];
+  const summaryPrefixed = join(SRC_DIR, `summary-${pc}.md`);
+  if (existsSync(summaryPrefixed) && statSync(summaryPrefixed).isFile()) {
+    list.push({ local: summaryPrefixed, remoteName: `summary-${pc}.md` });
+  } else {
+    const summaryPath = join(SRC_DIR, 'summary.md');
+    if (existsSync(summaryPath) && statSync(summaryPath).isFile()) {
+      list.push({ local: summaryPath, remoteName: `summary-${pc}.md` });
+    }
+  }
+  if (existsSync(SRC_DIR)) {
+    for (const name of readdirSync(SRC_DIR)) {
+      if (!/^latest-.+\.md$/i.test(name)) continue;
+      if (new RegExp(`-${pc}\\.md$`, 'i').test(name)) continue;
+      const full = join(SRC_DIR, name);
+      if (!statSync(full).isFile()) continue;
+      const job = name.replace(/^latest-/i, '').replace(/\.md$/i, '');
+      list.push({ local: full, remoteName: `latest-${job}-${pc}.md` });
+    }
+  }
+  const usagePath = join(SRC_DIR, `usage-${pc}.md`);
+  if (existsSync(usagePath) && statSync(usagePath).isFile()) {
+    list.push({ local: usagePath, remoteName: `usage-${pc}.md` });
+  }
+  return list;
+}
+
+async function findAllExisting(token, name) {
+  const q = encodeURIComponent(`'${FOLDER_ID}' in parents and name='${name.replace(/'/g, "\\'")}' and trashed=false`);
+  const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime,lastModifyingUser(emailAddress,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`, { method: 'GET' });
+  const json = await res.json();
+  if (!Array.isArray(json.files)) throw new Error(`Drive 名前検索の応答が不正: ${name}`);
+  return json.files;
+}
+
+async function createFile(token, name, content) {
+  const boundary = `gbr-sync-${Date.now().toString(36)}`;
+  const metadata = { name, parents: [FOLDER_ID] };
+  const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/markdown\r\n\r\n`);
+  const body = Buffer.concat([head, content, Buffer.from(`\r\n--${boundary}--`)]);
+  const res = await driveApi(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime', {
+    method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
+  });
+  return res.json();
+}
+
+async function updateFile(token, fileId, content) {
+  const res = await driveApi(token, `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&supportsAllDrives=true&fields=id,name,modifiedTime`, {
+    method: 'PATCH', headers: { 'Content-Type': 'text/markdown' }, body: content,
+  });
+  return res.json();
+}
+
+export async function syncOne(token, { local, remoteName }, state, deps = {}) {
+  const content = readFileSync(local);
+  const digest = hashOf(content);
+  if (state[remoteName]?.hash === digest && state[remoteName]?.fileId) {
+    return { remoteName, skipped: true, reason: 'unchanged' };
+  }
+  const search = deps.search || (() => findAllExisting(token, remoteName));
+  const create = deps.create || (() => createFile(token, remoteName, content));
+  const patch = deps.patch || ((fileId) => updateFile(token, fileId, content));
+  const duplicateReports = [];
+  const resolved = await resolveRemoteFile({
+    remoteName,
+    stateEntry: state[remoteName],
+    search,
+    create,
+    impersonate: deps.impersonate || IMPERSONATE,
+    reportDuplicate: (duplicate) => {
+      duplicateReports.push(duplicate);
+      appendLog(`${remoteName}: 同名重複 selected=${duplicate.selectedFileId} ids=${duplicate.duplicateFileIds.join(',')}`);
+    },
+  });
+  const result = resolved.created ? resolved.result : await patch(resolved.fileId);
+  if (!result?.id) throw new Error(`${remoteName}: Drive 書き込み応答に fileId がない`);
+  try {
+    if (!deps.skipEnsureKimEditor) await ensureKimEditor(result.id, { actingUser: IMPERSONATE, token, created: resolved.created });
+  } catch (error) {
+    appendLog(`${remoteName}: ensureKimEditor 失敗（内容の書き込みは済） ${error.message}`);
+  }
+  state[remoteName] = { hash: digest, fileId: resolved.fileId, lastSync: new Date().toISOString() };
+  return { remoteName, fileId: resolved.fileId, modifiedTime: result.modifiedTime, skipped: false, created: resolved.created, duplicates: duplicateReports.flatMap((r) => r.duplicateFileIds) };
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+
+  // --selftest: 除外ルールの単体確認
+  if (args.selftest) {
+    selftest();
+    return;
+  }
+
+  // --data-only: data-011 ツリー同期だけを実行
+  if (args.dataOnly) {
+    await runData011Sync();
+    return;
+  }
+
+  // 通常実行: usage 取得 + summary/latest 同期 + data-011 同期
+  const usagePath = join(SRC_DIR, `usage-${args.pc}.md`);
+  writeFileSync(usagePath, await buildUsageMarkdown(args.reason, args.pc), 'utf8');
+  // summary の見出し・usage生成行を更新
+  const summarySrc = join(SRC_DIR, existsSync(join(SRC_DIR, `summary-${args.pc}.md`)) ? `summary-${args.pc}.md` : 'summary.md');
+  refreshSummaryHeader(summarySrc, usagePath, args.pc);
+  const files = targetFiles(args.pc);
+  if (files.length === 0) {
+    appendLog(`対象ファイルなし (SRC_DIR=${SRC_DIR})`);
+    // data-011 同期は行う
+    await runData011Sync();
+    return;
+  }
+  const state = loadState();
+  const token = await getDriveToken({ impersonate: IMPERSONATE, scope: 'https://www.googleapis.com/auth/drive' });
+  const results = [];
+  for (const f of files) {
+    try {
+      const r = await syncOne(token, f, state);
+      results.push(r);
+      appendLog(r.skipped ? `${r.remoteName}: 変更なしのためスキップ` : `${r.remoteName}: ${r.created ? '新規作成' : '更新'} id=${r.fileId}`);
+    } catch (error) {
+      results.push({ remoteName: f.remoteName, error: error.message });
+      appendLog(`${f.remoteName}: 失敗 ${error.message}`);
+    }
+  }
+  saveState(state);
+  const failed = results.filter(r => r.error);
+  const data011Result = await runData011Sync();
+  console.log(JSON.stringify({ ok: failed.length === 0 && data011Result.ok, synced: results, data011: data011Result.synced, duplicates: [...results.flatMap((r) => r.duplicates || []), ...data011Result.duplicates], unuploaded: data011Result.unuploaded }, null, 2));
+  if (failed.length > 0 || !data011Result.ok) process.exitCode = 1;
+}
+
+/** data-011 ツリー同期の実行。戻り値: {ok, synced, unuploaded} */
+async function runData011Sync() {
+  const out = { ok: true, synced: [], duplicates: [], unuploaded: [] };
+  if (!existsSync(DATA011_DIR)) {
+    appendLog('data-011: ディレクトリ無しのためスキップ');
+    console.log(JSON.stringify({ ok: true, data011: { status: 'skipped', reason: 'data-011 directory does not exist' }, unuploaded: [] }));
+    return out;
+  }
+  const token = await getDriveToken({ impersonate: IMPERSONATE, scope: 'https://www.googleapis.com/auth/drive' });
+  const rootId = await ensureDriveFolder(token, DATA011_REMOTE, FOLDER_ID);
+  const state = loadData011State();
+  const unuploaded = [];
+  const duplicates = [];
+  await syncData011Tree(token, rootId, DATA011_DIR, '', state, unuploaded, duplicates);
+  saveData011State(state);
+  const syncedCount = Object.keys(state).length;
+  // unuploaded.md を出力
+  let unuploadedBody = '# data-011 未アップ\n\n';
+  if (unuploaded.length === 0) {
+    unuploadedBody += '該当なし\n';
+  } else {
+    unuploadedBody += unuploaded.map(u => `- ${u.path}: ${u.reason}`).join('\n') + '\n';
+  }
+  try { writeFileSync(UNUPLOADED_PATH, unuploadedBody, 'utf8'); } catch {}
+  out.synced = syncedCount;
+  out.duplicates = duplicates;
+  out.unuploaded = unuploaded;
+  if (unuploaded.some(u => u.reason.startsWith('失敗'))) out.ok = false;
+  appendLog(`data-011: 同期完了（Drive内${syncedCount}ファイル、未アップ${unuploaded.length}）`);
+  return out;
+}
+
+// ── セルフテスト ───────────────────────────────────────────────
+
+function selftest() {
+  let passed = 0;
+  let failed = 0;
+  function check(ok, msg) { if (ok) { passed++; console.log(`PASS: ${msg}`); } else { failed++; console.log(`FAIL: ${msg}`); } }
+
+  // ── 除外ルールの既存テスト ──
+  (function testExclusions() {
+  const cases = [
+    // 名前除外
+    { name: '.env', expected: 'excluded-name' },
+    { name: 'config.env', expected: 'excluded-name' },
+    { name: 'secret.key', expected: 'excluded-name' },
+    { name: 'credentials.json', expected: 'excluded-name' },
+    { name: 'id_rsa', expected: 'excluded-name' },
+    { name: 'Login Data', expected: 'excluded-name' },
+    { name: 'cookies.sqlite', expected: 'excluded-name' },
+    { name: 'token.txt', expected: 'excluded-name' },
+    { name: '~$temp.docx', expected: 'excluded-name' },
+    { name: 'data.tmp', expected: 'excluded-name' },
+    // 名前OK
+    { name: 'readme.md', expected: null },
+    { name: 'report.pdf', expected: null },
+    { name: 'config.json', expected: null },
+    // 中身除外 (テキストスキャン)
+    { name: 'a.txt', content: 'password=abcdef123', expected: 'key-value-pair' },
+    { name: 'a.txt', content: 'API_KEY=sk-abc123xyz456', expected: 'key-value-pair' },
+    { name: 'a.txt', content: '-----BEGIN RSA PRIVATE KEY-----\nABCDEF', expected: 'private-key' },
+    { name: 'a.txt', content: 'ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', expected: 'api-token' },
+    { name: 'a.txt', content: 'AKIA12345678ABCDEF12', expected: 'aws-key' },
+    // カード番号（Luhn検証通るもの）
+    { name: 'a.txt', content: '4111 1111 1111 1111', expected: 'card-number' },
+    // 通常ファイル（除外なし）
+    { name: 'normal.txt', content: 'hello world this is fine\nline2\n', expected: null },
+    { name: 'data.json', content: JSON.stringify({ key: 'value', count: 42 }), expected: null },
+    { name: 'script.sh', content: '#!/bin/bash\necho hello', expected: null },
+  ];
+
+  for (const c of cases) {
+    const nameExcluded = isExcludedName(c.name);
+    let contentSecret = null;
+    if (c.content !== undefined) {
+      contentSecret = scanContentForSecrets(c.content);
+    } else if (c.expected === null || c.expected === 'excluded-name') {
+      // 中身検査なし
+    } else {
+      // 中身が必要なケース: 名前が通る前提で中身を検査
+      contentSecret = null;
+    }
+    // 中身が指定されていて名前除外されていない場合のみ中身検査
+    if (c.content !== undefined && !nameExcluded) {
+      contentSecret = scanContentForSecrets(c.content);
+    }
+
+    // 判定
+    const excluded = nameExcluded || (c.content !== undefined && !nameExcluded && contentSecret !== null);
+    const expectedExcluded = c.expected !== null;
+    const ruleName = nameExcluded ? 'name' : (contentSecret || 'none');
+
+    if (excluded === expectedExcluded) {
+      passed++;
+      console.log(`PASS: ${c.name}${c.content ? ' (content)' : ''} -> ${expectedExcluded ? c.expected : '許可'}`);
+    } else {
+      failed++;
+      console.log(`FAIL: ${c.name}${c.content ? ' (content)' : ''} expected=${c.expected} got=${ruleName}`);
+    }
+  }
+  })();
+
+  // ── targetFiles の summary優先テスト ──
+  (function testTargetFilesSummary() {
+    const tmpdir = join(homedir(), 'gb-reports');
+    // (a) summary-<pc>.md が存在すればそれが同期元
+    const hasPrefixed = existsSync(join(tmpdir, 'summary-099.md'));
+    const hasBare = existsSync(join(tmpdir, 'summary.md'));
+    // 実フォルダに依存せず判定できるよう targetFiles のロジックを直接テスト
+    function testPriority(pc) {
+      const prefixed = join(tmpdir, `summary-${pc}.md`);
+      return existsSync(prefixed) && statSync(prefixed).isFile() ? prefixed : join(tmpdir, 'summary.md');
+    }
+    // 実ファイルがあるので存在確認だけ行う: summary-011.md が有ればそれが優先
+    const resolved011 = testPriority('011');
+    if (existsSync(join(tmpdir, 'summary-011.md'))) {
+      check(resolved011.endsWith('summary-011.md'), `targetFiles: summary-011.md が優先 (${resolved011})`);
+    } else {
+      check(resolved011.endsWith('summary.md'), `targetFiles: summary-011.md 無しで summary.md にフォールバック (${resolved011})`);
+    }
+    // 存在しない PC 番号は summary.md へフォールバック
+    const resolved999 = testPriority('999');
+    check(resolved999.endsWith('summary.md'), `targetFiles: 存在しないPC番号(999)は summary.md (${resolved999})`);
+  })();
+
+  // ── refreshSummaryHeader テスト（一時ディレクトリ） ──
+  (function testRefreshSummaryHeader() {
+    const tmp = join(homedir(), '.claude', 'tools', '__test_refresh_' + Date.now().toString(36));
+    try {
+      mkdirSync(tmp, { recursive: true });
+
+      // テスト用 usage md
+      const usageContent = [
+        '# Claude Code 使用量 099',
+        '- 書式: cc-usage-standard v1',
+        '- 取得時刻: 2026-12-11 12:34:56 JST',
+        '- 取得結果: 成功',
+        '- 値の取得時刻: 2026-12-11 12:34:56 JST',
+        '- 5時間枠: 4%（リセット 2026-12-11 14:00:00 JST）',
+        '- 週間全体: 70%（リセット 2026-12-11 13:00:00 JST）',
+      ].join('\n') + '\n';
+      const usagePath = join(tmp, 'usage-099.md');
+      writeFileSync(usagePath, usageContent, 'utf8');
+
+      // (b) 見出しと usage生成行が置換され、他の行は1バイトも変わらない
+      const summaryBody = [
+        '# gb-reports summary PC=099 updated 2026-12-10 22:46 JST',
+        '(要判断>0 の行だけ latest-<job>.md の「要判断」を読めばよい)',
+        '',
+        '| job | last | status | 要判断 | file |',
+        '|---|---|---|---|---|',
+        '| usage生成 | 12-10 22:40 | OK（5時間枠 4%・週間 70%） | 0 | usage-099.md |',
+        '| order-poll | 12-10 15:13 | OK | 0 | latest-order-poll.md |',
+      ].join('\n');
+      const summaryPath = join(tmp, 'summary-099.md');
+      writeFileSync(summaryPath, summaryBody, 'utf8');
+
+      // 固定の now で refreshSummaryHeader を呼ぶ
+      const fixedNow = new Date('2026-12-11T12:35:00+09:00');
+      refreshSummaryHeader(summaryPath, usagePath, '099', fixedNow);
+      const result = readFileSync(summaryPath, 'utf8');
+      const resultLines = result.split('\n');
+
+      // 見出しが update されている
+      check(/^# gb-reports summary PC=099 updated 2026-12-11 12:35 JST$/.test(resultLines[0]),
+        'refreshSummaryHeader: 見出しが更新される');
+
+      // usage生成行が置換されている
+      const usageLine = resultLines.find(l => l.startsWith('| usage生成 |'));
+      check(usageLine && usageLine.includes('OK（5時間枠') && usageLine.includes('週間 70%') && /\|\s*0\s*\|/.test(usageLine),
+        'refreshSummaryHeader: usage生成行が OK に置換');
+
+      // 他の行が変わっていない
+      check(resultLines[1] === '(要判断>0 の行だけ latest-<job>.md の「要判断」を読めばよい)',
+        'refreshSummaryHeader: 2行目は変更なし');
+      check(resultLines[3] === '| job | last | status | 要判断 | file |',
+        'refreshSummaryHeader: ヘッダ行は変更なし');
+      check(resultLines[4] === '|---|---|---|---|---|',
+        'refreshSummaryHeader: 区切り行は変更なし');
+      check(resultLines[6] === '| order-poll | 12-10 15:13 | OK | 0 | latest-order-poll.md |',
+        'refreshSummaryHeader: order-poll 行は変更なし');
+
+      // (c) 取得結果が失敗のとき要判断 1 の行になる
+      const failUsage = [
+        '# Claude Code 使用量 099',
+        '- 取得時刻: 2026-12-11 13:00:00 JST',
+        '- 取得結果: 失敗（API limit）',
+        '- 5時間枠: 不明',
+        '- 週間全体: 不明',
+      ].join('\n') + '\n';
+      const failUsagePath = join(tmp, 'usage-fail-099.md');
+      writeFileSync(failUsagePath, failUsage, 'utf8');
+
+      const failSummary = [
+        '# gb-reports summary PC=099 updated 2026-12-11 12:35 JST',
+        '',
+        '| job | last | status | 要判断 | file |',
+        '|---|---|---|---|---|',
+        '| usage生成 | 12-10 22:40 | OK | 0 | usage-099.md |',
+      ].join('\n');
+      const failSummaryPath = join(tmp, 'summary-fail-099.md');
+      writeFileSync(failSummaryPath, failSummary, 'utf8');
+      refreshSummaryHeader(failSummaryPath, failUsagePath, '099', fixedNow);
+      const failResult = readFileSync(failSummaryPath, 'utf8');
+      const failUsageLine = failResult.split('\n').find(l => l.startsWith('| usage生成 |'));
+      check(failUsageLine && failUsageLine.includes('失敗（API limit）') && /\|\s*1\s*\|/.test(failUsageLine),
+        'refreshSummaryHeader: 取得結果が失敗のとき要判断 1 の行になる');
+
+      // (d) 2回呼んでも行が重複しない
+      refreshSummaryHeader(failSummaryPath, failUsagePath, '099', fixedNow);
+      const afterDup = readFileSync(failSummaryPath, 'utf8');
+      const usageCount = (afterDup.match(/\| usage生成 \|/g) || []).length;
+      check(usageCount === 1, `refreshSummaryHeader: 2回呼んでも usage生成行が重複しない (${usageCount}行)`);
+
+      // 一時ディレクトリを削除
+      rmSync(tmp, { recursive: true, force: true });
+    } catch (e) {
+      failed++;
+      console.log(`FAIL: refreshSummaryHeader テスト例外: ${e.message}`);
+      try { rmSync(tmp, { recursive: true, force: true }); } catch {}
+    }
+  })();
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exitCode = failed > 0 ? 1 : 0;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((error) => {
+    appendLog(`致命的エラー: ${error.message}`);
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

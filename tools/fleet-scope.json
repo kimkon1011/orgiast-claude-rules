@@ -2626,6 +2626,18 @@
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
     },
     {
+      "path": "tools/incident-coverage.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "事故リスト（Drive正本）の番号と再発防止の接続を1時間ごとに突き合わせる。担当席だけ登録する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-incident-coverage.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "事故リスト（Drive正本）の番号と再発防止の接続を1時間ごとに突き合わせる。担当席だけ登録する（登録は別作業）"
+    },
+    {
       "path": "tools/register-ai-ask-interceptor.ps1",
       "scope": "fleet",
       "step": "classifier-settings",

@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-12 22:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-12 23:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 246
+- 案件数: 249
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/12 22:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/12 23:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -187,6 +187,10 @@
 - 011・order-011-20261212-1926-011-inbound-sales-ab50df・完了・4件とも社内（佐藤さん→早川さん）のやり取りで kim の対応不要。summary-011.md 記入済み・期限なし・次:なし（B&P の判断待ち4バッチは佐藤さんの取り下げ指示で解消。kim が前払い発注を望む場合だけ連絡）
 - 011・order-011-20261212-1941-011-inbound-sales-6e95d0・完了・4件とも社内のやり取りで、早川さんが B&P へ電話して対応中。kim の対応は不要（summary-011.md 記載）・期限なし・次:なし（Beeper 中継の復旧後、電話結果の LINE を次バッチで確認）
 - 011・order-011-20261212-1956-011-inbound-sales-c979d1・完了・1件を判定（不要）して summary-011.md に記入した・期限なし・次:なし
+- 011・order-011-20261212-2026-011-inbound-sales-dec146・金さん待ち・Huawei 曹様あての返信下書き（seisaku-team@）が送信承認待ち。KCT の LINE は Beeper が起動しておらず前後を読めていない・期限2026-12-13 23:59（打合せ 12/14 16:00）・次:Huawei 曹様への下書きを送ってよいか一言もらう（OK なら Meet 付き社内予定を作り URL を同じスレッドで送る）
+- 011・order-011-20261212-2041-011-inbound-sales-d3b0af・完了・対象1件は、当社（佐藤さん）から送った発注見送りの連絡で、返信は不要と判定した。summary-011.md に記入済み・期限なし・次:なし（大興印刷から返信が来たら、新しい受信として扱う）
+- 011・order-011-20261212-2100-011-cheap-ai-record-offload・進行中・Codex が起動経路への記録・事前振り分けを実装中（codex-spec.md）・期限2026-12-13 12:00・次:Codex 結果を検証→usage-011.md の実行ログ節を読み戻し→summary-011.md に適用記録。24時間後に安いAI割合を summary-011.md へ追記
+- 011・order-011-20261212-2111-011-inbound-sales-0190cb・完了・1件を確認して summary-011.md に「不要」と記録した（小川様宛てのメールは 12/12 21:06 に送信済み）・期限なし・次:なし
 - 011・order-011-20261212-decision-tiers・停止・最終更新 12/12 06:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -220,7 +224,6 @@
 - 011・staff-location-1127・停止・最終更新 11/28 15:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・staff-location-1127-followup・停止・最終更新 11/28 15:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・stale-drafts-1126・金さん待ち・放置下書き3件の照合が終わり、kim-inbox ask ki-20261126122734-8029 で送信・修正・削除の判断を待っている（next-session.md への追記は無人起動の権限で拒否された）・期限サポリス様は 2026-11-27 中に返信が望ましい（11/10 に先方の条件提示を受けてから16日経過）・次:返事を受けたら、サポリス様の下書きの候補日を差し替え、gmail-draft.mjs --send のチェックを通して送る／鹿沼CATV様は直すか佐藤さんに任せる／A-DINING様の下書き2件は削除の承認後に消す。決めてほしいこと: 3件それぞれ送る・直す・削除のどれにするか
-- 011・standard-poller-launch-1209・完了・指示ID 20261209-2240-011-standard-poller の差し替え・テスト・settings.json の sonnet 化・summary-011.md 記録まで完了・期限なし・次:予約タスク OrgiastOrderPoll011 の次回実行（22:58台）で order-poll-011.log に「標準ポーラーで指示ID=...」が出るか確認（未確認）
 - 011・T10-vehicle-app・金さん待ち・雛形完成（014ローカル 8c79e55）。非公開GitHub作成と U-1/U-10 は kim-inbox ki-20261126183436-1746 の返事待ち・期限なし・次:返事が来たら gh repo create orgiast/vehicle-management-app --private→push→読み戻し、OAuth と Sheets 実接続を Codex（lane: codex）
 - 011・t1610u-kokusai-list-011-1203・停止・最終更新 12/03 18:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

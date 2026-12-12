@@ -291,8 +291,8 @@ export function injectForText({ text, facts }) {
   return [...matchedCases].map((caseId) => cardForFact(selectCardFact(facts.filter((fact) => fact.caseId === caseId)))).filter(Boolean).join('\n\n');
 }
 
-function reportFiles(directories, hours) {
-  const cutoff = Date.now() - hours * 60 * 60 * 1000;
+function reportFiles(directories, hours, now) {
+  const cutoff = now.getTime() - hours * 60 * 60 * 1000;
   const found = [];
   for (const dir of directories) {
     if (!fs.existsSync(dir)) continue;
@@ -357,18 +357,20 @@ export function watchFacts({ root, reports, hours = 48, now = new Date() }) {
   const day = stamp(now).slice(0, 8);
   const logFile = path.join(root, '_lint', `${day}.md`);
   const notices = [];
-  for (const file of reportFiles(reports, hours)) {
+  for (const file of reportFiles(reports, hours, now)) {
     const text = fs.readFileSync(file, 'utf8');
     const chunks = String(text).split(/(?=^##\s+)/m);
     for (const chunk of chunks) {
       if (!chunk.trim()) continue;
       const heading = chunk.match(/^##\s+([^\r\n]+)/m)?.[1] || '(先頭)';
       const hDate = headingDate(heading, now);
+      let sectionVersion = '';
       if (hDate) {
         const ageHours = (now.getTime() - hDate.getTime()) / (60 * 60 * 1000);
-        if (ageHours > hours) continue;
+        if (ageHours < 0 || ageHours > hours) continue;
       } else {
         const hHash = contentHash(chunk);
+        sectionVersion = `\t${hHash}`;
         const seenKey = `${path.resolve(file)}\t${heading}`;
         const prev = seen[`_hash_${seenKey}`];
         if (!prev) {
@@ -382,7 +384,7 @@ export function watchFacts({ root, reports, hours = 48, now = new Date() }) {
         const relevant = [fact.caseId, fact.vendor, fact.subject].filter(Boolean).some((word) => chunk.includes(word));
         if (!relevant) continue;
         for (const item of lintText({ text: chunk, facts: [fact], watch: true })) {
-          const key = `${path.resolve(file)}\t${heading}\t${item.code}`;
+          const key = `${path.resolve(file)}\t${heading}${sectionVersion}\t${item.code}`;
           if (seen[key]) continue;
           seen[key] = isoJst(now);
           const description = `${path.basename(file)}の${heading}で${item.code}：${item.message}`;

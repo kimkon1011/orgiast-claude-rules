@@ -195,6 +195,20 @@ test('D3 watch: 日付の無い節は初回通知せず、2回目に内容が変
   fs.writeFileSync(path.join(reports, 'summary-008.md'), changedText);
   const third = watchFacts({ root, reports: [reports], hours: 48, now: new Date('2026-12-12T11:10:00+09:00') });
   assert.equal(third.notices.length, 1, '内容が変わったら通知する');
+  fs.writeFileSync(path.join(reports, 'summary-008.md'), `${changedText}追記\n`);
+  const fourth = watchFacts({ root, reports: [reports], hours: 48, now: new Date('2026-12-12T11:15:00+09:00') });
+  assert.equal(fourth.notices.length, 1, '再度内容が変わった場合も通知する');
+});
+
+test('D4 watch: --now より未来の日付の節は通知しない', () => {
+  const base = temporary('d4');
+  const root = path.join(base, 'relay-facts');
+  const reports = path.join(base, 'reports');
+  fs.mkdirSync(reports);
+  saved(root);
+  fs.writeFileSync(path.join(reports, 'summary-008.md'), '## 2026-12-13 09:00 予定\nプリントライの結果は未受領\n');
+  const result = watchFacts({ root, reports: [reports], hours: 48, now: new Date('2026-12-12T11:00:00+09:00') });
+  assert.equal(result.notices.length, 0);
 });
 
 test('E3 detect: 調査の結論（否定）は候補にしない（order-008.md L391）', () => {

@@ -22,7 +22,7 @@ test('account-ledger-gateは実runnerで現在ターンだけをblockし、完�
   });
   const tool = { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'browser_navigate', input: { url: 'https://mock-signup.test/signup' } }] } };
   const user = { type: 'user', message: { role: 'user', content: '次の作業です' } };
-  const options = { mode: 'off', policyOptions: { home, hostname: 'test-non-pilot', notify: async () => ({ delivered: 'test' }) } };
+  const options = { mode: 'off', policyOptions: { home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
   const context = { assistantText: '', humanText: '', raw: [user, tool].map(JSON.stringify).join('\n') };
   const result = await run({ session_id: 'account-block', last_assistant_message: 'アカウントを作成しました。' }, context, options);
   assert.ok(result.record.blockedBy.includes('account-ledger-gate')); assert.ok(result.record.reasonCodes.includes('ACCOUNT-LEDGER'));

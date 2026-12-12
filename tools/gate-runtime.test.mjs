@@ -135,6 +135,25 @@ test('pilotDenyはpilotだけ即denyとし他PCは観測期間を守る', t => {
   assert.equal(rolloutMode('past-log-search-gate', { ...opts, hostname: 'kim-PC' }), 'deny');
 });
 
+test('account-ledger-gateはmanifestのpilotDenyとdenyAfterに従う', t => {
+  const home = temp(t);
+  const manifest = {
+    pilotHosts: ['kim-PC'],
+    gates: {
+      'account-ledger-gate': {
+        rollout: 'deny',
+        distributedAt: '2026-12-12T12:00:00Z',
+        denyAfter: '2026-12-19T12:00:00Z',
+        pilotDeny: true,
+      },
+    },
+  };
+  const now = Date.parse('2026-12-12T12:00:00Z');
+  assert.equal(rolloutMode('account-ledger-gate', { home, manifest, hostname: 'kim-PC', now }), 'deny');
+  assert.equal(rolloutMode('account-ledger-gate', { home, manifest, hostname: 'member-PC', now }), 'warn');
+  assert.equal(rolloutMode('account-ledger-gate', { home, manifest, hostname: 'member-PC', now: Date.parse('2026-12-19T12:00:00Z') }), 'deny');
+});
+
 test('mail account policy denies immediately on a new non-pilot PC', t => {
   const home = temp(t);
   assert.equal(rolloutMode('mail-draft-account-gate', { home, hostname: 'new-pc' }), 'deny');

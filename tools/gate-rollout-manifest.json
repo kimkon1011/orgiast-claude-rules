@@ -496,6 +496,11 @@
       "rollout": "deny",
       "distributedAt": "2026-12-11T00:00:00+09:00",
       "immediatePolicy": "2026-12-10 実害: 学会アプリ本番が別アプリ（assign-app）のビルドで約14時間上書きされた"
+    },
+    "user-task-delegation-stop-gate": {
+      "rollout": "deny",
+      "distributedAt": "2026-12-13T00:00:00+09:00",
+      "denyAfter": "2026-12-20T00:00:00+09:00"
     }
   },
   "pilotHostsEvidence": "fleet-pc-map.json: kim-PC.hostname (2026-08-27 recorded observation)"

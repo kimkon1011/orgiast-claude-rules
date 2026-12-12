@@ -1,4 +1,4 @@
-export const GATE_CONTRACT = {"name":"user-task-delegation-stop-gate","remedies":[]};
+export const GATE_CONTRACT = {"name": "user-task-delegation-stop-gate", "remedies": [{"kind": "repo-file", "ref": "tools/gate-remedies.md", "section": "user-task-delegation-stop-gate"}]};
 
 import { checkUserTaskDelegation } from './lib/user-task-delegation-gate.mjs';
 

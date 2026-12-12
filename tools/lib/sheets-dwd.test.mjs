@@ -369,20 +369,20 @@ test('既定のfetchImplはgwsFetch（既存のfetchImpl注入テストは全て
 });
 
 
-function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false} = {}) {
+function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false, metadataScope = 'sheet'} = {}) {
   const state = shared || { values: structuredClone(initial), lock: null };
   const calls = [];
   const client = createSheetsClient({getToken: async () => 'token', sleep: async () => {},
     fetchImpl: async (url, options) => {
       calls.push({url, method: options.method, body: options.body && JSON.parse(options.body)});
-      if (url.endsWith('?fields=sheets.developerMetadata')) {
+      if (url.endsWith('?fields=developerMetadata,sheets.developerMetadata')) {
         if (releaseOnLookup) {
           state.lock = null;
           releaseOnLookup = false;
         }
         return jsonResponse(200, {
-          developerMetadata: [],
-          sheets: [{developerMetadata: []}, {developerMetadata: state.lock ? [state.lock] : []}],
+          developerMetadata: metadataScope === 'spreadsheet' && state.lock ? [state.lock] : [],
+          sheets: [{developerMetadata: []}, {developerMetadata: metadataScope === 'sheet' && state.lock ? [state.lock] : []}],
         });
       }
       if (url.includes('?fields=')) return jsonResponse(200, {sheets: [{properties: {title: 'ledger', sheetId: 7, gridProperties: {rowCount}}}]});
@@ -523,8 +523,23 @@ test('sheet-scoped busy lock is found even when spreadsheet-scoped metadata is e
   });
   assert.equal(dataWrites(h).length, 0);
   assert.equal(shared.lock.metadataValue, 'other-owner');
-  assert.ok(h.calls.some(c => c.url.endsWith('?fields=sheets.developerMetadata')));
-  assert.ok(!h.calls.some(c => c.url.endsWith('?fields=developerMetadata')));
+  assert.ok(h.calls.some(c => c.url.endsWith('?fields=developerMetadata,sheets.developerMetadata')));
+});
+
+test('spreadsheet-scoped busy lock is still found from top-level developer metadata', async () => {
+  const shared = {values: [['header']], lock: {metadataKey: 'orgiast.append.lock.v1.7', metadataValue: 'other-owner', location: {sheetId: 7}}};
+  const h = appendHarness({shared, metadataScope: 'spreadsheet'});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /append lock busy/);
+  assert.equal(dataWrites(h).length, 0);
+  assert.equal(shared.lock.metadataValue, 'other-owner');
+});
+
+test('duplicate lock absent from both metadata scopes remains not found', async () => {
+  const shared = {values: [['header']], lock: {metadataKey: 'orgiast.append.lock.v1.7', metadataValue: 'other-owner', location: {sheetId: 7}}};
+  const h = appendHarness({shared, metadataScope: 'none'});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /append lock contention/);
+  assert.equal(dataWrites(h).length, 0);
+  assert.equal(shared.lock.metadataValue, 'other-owner');
 });
 
 test('foreign metadata ID collision fails without modifying metadata or values', async () => {

@@ -1,0 +1,7 @@
+DONE 2026-12-12
+normalizeToStandardBlocks の連続同一ID分割バグの修正・回帰テスト追加・実物スナップショットでの read-back を完了。
+ブランチ fix/order-poll-split-same-id（worktree は残置）。詳細は REPORT.md。
+- 正本テスト: node --test tools/order-poll-standard.test.mjs -> 33 pass / 0 fail
+- 018 回帰テスト: 全通過（実物スナップショット: 総指示ID数: 40 / 本文が落ちるID: 0）
+- verify/normalize-check.mjs: count=2・エラーなし
+- 018 バグ版での read-back: 本文が落ちるID 7 -> 修正後 0

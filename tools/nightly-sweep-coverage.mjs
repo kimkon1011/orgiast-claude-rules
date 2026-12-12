@@ -113,18 +113,43 @@ export async function run(options, deps) {
   const outputNames = [`${prefix}-${date}.md`, `${prefix}-latest.md`];
   const render = () => options.check ? renderCoverageMd({ universe, coverage, date, sourcesMeta, fetchErrors })
     : renderUniverseMd({ universe, date, sourcesMeta }).replace(/(# 今夜の案件一覧)/, fetchErrors.length ? `判定不能\n${fetchErrors.map(error => `取得失敗：${error.name}`).join('\n')}\n\n$1` : '$1');
-  let markdown = render();
+  const markdown = render();
   if (options.dryRun) deps.stdout(markdown);
   else {
+    const writeStatuses = [];
     for (const name of outputNames) {
-      // 出力失敗でも不完全な結果を成功扱いにしない。ローカルには判定不能の結果を残す。
-      if (token && listingAvailable) await attempt(`Drive 出力 ${name}`, () => deps.uploadFileContent(token, {
-        fileId: files.get(name)?.id, name, parentId: FOLDER_ID, content: markdown,
-        mimeType: 'text/markdown', contentType: 'text/markdown; charset=utf-8',
-      }), null);
-      markdown = render();
+      if (!token || !listingAvailable) {
+        writeStatuses.push(`${name}：失敗（Drive の一覧を取得できません）`);
+        continue;
+      }
+      let uploadError = null;
+      try {
+        await deps.uploadFileContent(token, {
+          fileId: files.get(name)?.id, name, parentId: FOLDER_ID, content: markdown,
+          mimeType: 'text/markdown', contentType: 'text/markdown; charset=utf-8',
+        });
+      } catch (error) {
+        uploadError = error;
+      }
+      try {
+        const refreshed = latestFiles(await deps.listFiles(token, FOLDER_ID));
+        const written = refreshed.get(name);
+        if (!written) throw new Error('読み戻す同名ファイルが見つかりません');
+        const readBack = await deps.downloadFileContent(token, written.id);
+        const text = (typeof readBack === 'string' || Buffer.isBuffer(readBack)) ? readBack.toString('utf8') : null;
+        if (text === null) throw new Error('読み戻したファイルに本文がありません');
+        if (text !== markdown) throw new Error('読み戻した本文が書き込み内容と一致しません');
+        writeStatuses.push(`${name}：Drive：一致を確認（id ${written.id}）`);
+        if (uploadError) deps.stderr(`書き込み時に ${uploadError.message} が出たが、読み戻しで一致を確認`);
+      } catch (error) {
+        const reason = uploadError ? `${uploadError.message}／${error.message}` : error.message;
+        fetchErrors.push({ name: `Drive 出力 ${name}`, message: reason });
+        deps.stderr(`取得失敗：Drive 出力 ${name}：${reason}`);
+        writeStatuses.push(`${name}：失敗（${reason}）`);
+      }
     }
     for (const name of outputNames) await attempt(`ローカル出力 ${name}`, () => deps.writeLocal(name, markdown), null);
+    await attempt(`ローカル出力 write-status-${date}.md`, () => deps.writeLocal(`write-status-${date}.md`, `${writeStatuses.join('\n')}\n`), null);
   }
   if (options.check && options.final && !options.dryRun && !fetchErrors.length && coverage.uncovered.length) {
     const text = [`夜間の前倒し指示に抜け ${coverage.uncovered.length} 件（${date}）`,

@@ -89,18 +89,26 @@ function fakeDeps({ repaired = false, nightlyMissing = false } = {}) {
   if (!nightlyMissing) add(`nightly-orders-${date}.md`, fixture('nightly-orders.md'));
   add('nightly-sweep-coverage-latest.md', 'old cache', '2026-12-11T12:00:00Z', 'latest-output');
   add('nightly-sweep-coverage-latest.md', 'older cache', '2026-11-01T12:00:00Z', 'older-output');
-  const calls = { uploads: [], locals: [], inbox: [], stdout: [], downloads: [] };
+  const calls = { uploads: [], locals: [], inbox: [], stdout: [], stderr: [], downloads: [] };
   const deps = {
     now: () => now,
     sheetsGet: async id => source[Object.keys(SHEETS).find(name => SHEETS[name].id === id)],
     getDriveToken: async options => { assert.equal(options.impersonate, 'seisaku-team@orgiast.jp'); return 'fake-token'; },
     listFiles: async (token, folder) => { assert.equal(folder, FOLDER_ID); return files; },
     downloadFileContent: async (token, id) => { calls.downloads.push(id); assert.ok(contents.has(id)); return Buffer.from(contents.get(id)); },
-    uploadFileContent: async (token, options) => { calls.uploads.push(options); return { id: options.fileId ?? 'created' }; },
+    uploadFileContent: async (token, options) => {
+      calls.uploads.push(options);
+      const id = options.fileId ?? `created-${options.name}`;
+      const existing = files.find(file => file.id === id);
+      if (existing) existing.modifiedTime = '2026-12-13T00:00:00Z';
+      else files.push({ name: options.name, id, modifiedTime: '2026-12-13T00:00:00Z' });
+      contents.set(id, options.content);
+      return { id };
+    },
     readFile: async file => file.endsWith('nightly-case-aliases.json') ? configText : fixture('nightly-orders.md'),
     writeLocal: async (name, text) => { calls.locals.push({ name, text }); },
     addInbox: async item => { calls.inbox.push(item); return { id: 'inbox' }; },
-    stdout: text => calls.stdout.push(text), stderr: () => {},
+    stdout: text => calls.stdout.push(text), stderr: text => calls.stderr.push(text),
   };
   return { deps, calls };
 }
@@ -113,7 +121,7 @@ test('取得失敗は終了2、判定不能・取得失敗を表示し抜け0を
   assert.match(calls.stdout.at(-1), /取得失敗：/);
   assert.doesNotMatch(calls.stdout.at(-1), /抜け 0 件/);
   assert.equal(calls.inbox.length, 0);
-  assert.ok(calls.locals.every(item => item.text.includes('判定不能')));
+  assert.ok(calls.locals.filter(item => !item.name.startsWith('write-status-')).every(item => item.text.includes('判定不能')));
 });
 
 test('自社・仕入先は案件にしない', () => {
@@ -154,6 +162,7 @@ test('最新同名ファイルだけを読み、日付版とlatestを同じ本�
   assert.equal(calls.uploads[1].fileId, 'latest-output');
   assert.equal(calls.uploads[0].content, calls.uploads[1].content);
   assert.equal(calls.locals[0].text, calls.uploads[0].content);
+  assert.match(calls.locals.find(item => item.name === `write-status-${date}.md`).text, /Drive：一致を確認/);
   assert.match(calls.stdout.at(-1), /000、014/);
 });
 
@@ -185,6 +194,37 @@ test('配列以外や欠けた見出し・認証・ダウンロード失敗・�
     assert.equal(calls.inbox.length, 0);
     if (key === 'listFiles' || key === 'getDriveToken') assert.equal(calls.uploads.length, 0);
   }
+});
+
+test('upload が403でも読み戻し一致なら成功扱いにし、再送しない', async () => {
+  const { deps, calls } = fakeDeps({ repaired: true });
+  const upload = deps.uploadFileContent;
+  deps.uploadFileContent = async (token, options) => {
+    await upload(token, options);
+    throw new Error('channel gws: HTTP 403');
+  };
+  assert.equal(await run({ build: true, date }, deps), 0);
+  assert.equal(calls.uploads.length, 2);
+  assert.ok(calls.locals.filter(item => !item.name.startsWith('write-status-')).every(item => !item.text.includes('取得失敗：Drive 出力')));
+  assert.match(calls.locals.find(item => item.name === `write-status-${date}.md`).text, /Drive：一致を確認/);
+  assert.ok(calls.stderr.every(line => /書き込み時に channel gws: HTTP 403 が出たが、読み戻しで一致を確認/.test(line)));
+});
+
+test('upload 成功でも読み戻し不一致なら書き込み失敗にする', async () => {
+  const { deps, calls } = fakeDeps({ repaired: true });
+  const download = deps.downloadFileContent;
+  deps.downloadFileContent = async (token, id) => id.startsWith('created-nightly-case-universe') ? Buffer.from('different') : download(token, id);
+  assert.equal(await run({ build: true, date }, deps), 2);
+  assert.match(calls.stdout.at(-1), /取得失敗：Drive 出力/);
+  assert.match(calls.locals.find(item => item.name === `write-status-${date}.md`).text, /失敗（読み戻した本文が書き込み内容と一致しません）/);
+});
+
+test('既存の同名ファイルは最新 id で上書きし、新規作成しない', async () => {
+  const { deps, calls } = fakeDeps({ repaired: true });
+  assert.equal(await run({ check: true, date }, deps), 0);
+  const latest = calls.uploads.find(item => item.name === 'nightly-sweep-coverage-latest.md');
+  assert.equal(latest.fileId, 'latest-output');
+  assert.ok(calls.uploads.every(item => item.name !== 'nightly-sweep-coverage-latest.md' || item.fileId));
 });
 
 test('マスタ・期限・summaryの日付境界とコードのみの行を照合する', () => {

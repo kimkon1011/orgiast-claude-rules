@@ -77,6 +77,31 @@ test('LLMがNONEでregexが止める場合だけ別LLMへ聞く', async () => {
   const result = await classifyMessage(N01, { llm: async () => llmVerdict('ASK_KIM'), llm2: async () => assert.fail('再判定不要') });
   assert.equal(result.flagged, true); assert.equal(result.judges.llm2, 'not_used');
 });
+test('regexがALLOWEDだけならLLM二者一致時だけ止める', async () => {
+  for (const text of ['このままMessengerで送ってよいですか？', 'スマホに出ているGoogleのサインイン承認をタップしてください。']) {
+    for (const llm2 of [async () => '{"items":[]}', async () => { throw Error('offline'); }]) {
+      const result = await classifyMessage(text, { llm: async () => llmVerdict('ASK_KIM', 'action'), llm2 });
+      assert.equal(result.flagged, false, text);
+      assert.equal(result.vetoed, true, text);
+      assert.equal(result.judges.decidedBy, 'allowed-veto', text);
+    }
+    const agreed = await classifyMessage(text, {
+      llm: async () => llmVerdict('ASK_KIM', 'action'), llm2: async () => llmVerdict('ASK_KIM', 'action')
+    });
+    assert.equal(agreed.flagged, true, text);
+    assert.equal(agreed.vetoed, false, text);
+    assert.equal(agreed.judges.decidedBy, 'llm2', text);
+  }
+});
+test('ALLOWED文にコード依頼が混ざれば従来どおり最初のLLMで止める', async () => {
+  const text = 'このままMessengerで送ってよいですか？ 確認コードを教えてください。';
+  const result = await classifyMessage(text, {
+    llm: async () => llmVerdict('ASK_KIM'), llm2: async () => assert.fail('再判定不要')
+  });
+  assert.equal(result.flagged, true);
+  assert.equal(result.vetoed, false);
+  assert.equal(result.judges.llm2, 'not_used');
+});
 test('LLM JSONの囲み・本文混在を読み、未知needをinfoへ直し、未知kindを拒否する', () => {
   assert.equal(parseLlmVerdict('  ```json\n{"items":[{"kind":"ASK_KIM","need":"mystery"}]}\n``` ').items[0].need, 'info');
   assert.deepEqual(parseLlmVerdict('前置き {"items":[{"kind":"NONE"}]} 後置き').items[0], { kind: 'NONE', need: 'info', service: '', quote: '' });

@@ -116,18 +116,23 @@ async function judge(llm, prompt, timeoutMs) {
 
 export async function classifyMessage(text, { llm = createLlmJudge('deepseek'), llm2 = createLlmJudge('mistral'), timeoutMs = 60_000 } = {}) {
   const regex = regexJudge(text);
+  const allowedOnly = regex.items.some(x => x.kind === 'ALLOWED')
+    && !regex.items.some(x => BLOCK_KINDS.includes(x.kind));
   const judges = { regex, llm: 'unavailable', llm2: 'not_used', decidedBy: 'none' };
   let verdict = regex;
   if (llm) {
     try {
       judges.llm = await judge(llm, buildLlmPrompt(text), timeoutMs);
       verdict = judges.llm;
-      if (!verdict.flagged && regex.flagged) {
+      if ((!verdict.flagged && regex.flagged) || (verdict.flagged && allowedOnly)) {
         try {
           if (!llm2) throw new Error('再判定なし');
           judges.llm2 = await judge(llm2, buildLlmPrompt(text), timeoutMs);
           verdict = judges.llm2;
-        } catch { judges.llm2 = 'unavailable'; verdict = regex; }
+        } catch {
+          judges.llm2 = 'unavailable';
+          verdict = allowedOnly ? { flagged: false, items: regex.items } : regex;
+        }
       }
     } catch { judges.llm = 'unavailable'; }
   }
@@ -137,6 +142,12 @@ export async function classifyMessage(text, { llm = createLlmJudge('deepseek'), 
     verdict = { flagged: true, items: [...verdict.items, ...hardItems] };
     judges.decidedBy = 'hard';
   } else if (judges.llm === 'unavailable') judges.decidedBy = regex.flagged ? 'regex-fallback' : 'none';
+  else if (allowedOnly && judges.llm.flagged && (judges.llm2 === 'unavailable' || !judges.llm2.flagged)) {
+    verdict = { flagged: false, items: regex.items };
+    vetoed = true;
+    judges.decidedBy = 'allowed-veto';
+  }
+  else if (allowedOnly && judges.llm.flagged && judges.llm2.flagged) judges.decidedBy = 'llm2';
   else if (judges.llm.flagged) judges.decidedBy = 'llm';
   else if (judges.llm2 !== 'not_used' && judges.llm2 !== 'unavailable' && judges.llm2.flagged) judges.decidedBy = 'llm2';
   else if (regex.flagged && judges.llm2 !== 'unavailable') { verdict = { flagged: false, items: regex.items }; vetoed = true; judges.decidedBy = 'none'; }

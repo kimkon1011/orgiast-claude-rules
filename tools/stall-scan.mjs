@@ -143,7 +143,7 @@ export async function scan({ home = process.env.ORGIAST_HOME || process.env.USER
     }
     const file=path.join(dir,'stall-sweeper-log.jsonl'), latest=new Map();
     for (const s of jsonLines(file)) latest.set(s.id,s);
-    for (const s of latest.values()) if (s.kind==='stalled_session' && (s.result==='失敗' || (s.result==='実行中' && now-Date.parse(s.t)>3600000))) rows.push(row('session_stalled','停滞会話の処理が未完了',`${file}: ${s.id} ${s.t} ${s.result} ${s.error || ''}`,'再開失敗・処理中断','stall-sweeper が次回の巡回で再確認'));
+    for (const s of latest.values()) if (s.kind==='stalled_session' && !closed.sessions?.[s.id] && (s.result==='失敗' || (s.result==='実行中' && now-Date.parse(s.t)>3600000))) rows.push(row('session_stalled','停滞会話の処理が未完了',`${file}: ${s.id} ${s.t} ${s.result} ${s.error || ''}`,'再開失敗・処理中断','stall-sweeper が次回の巡回で再確認'));
   });
   const result={ at:new Date(now).toISOString(), rows, observations, sources };
   if(save) writeJson(path.join(dir,'stall-scan.json'),result);

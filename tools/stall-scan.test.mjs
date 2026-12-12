@@ -120,6 +120,20 @@ test('closed sessions and cleared provider cooldowns are not reported as still s
  const result=await scan(opts(home));assert.equal(result.rows.length,0);
 });
 
+test('closed sessions in stall-sweeper-log are not reported stalled; open ones still are',async t=>{
+ const home=fixture(t);put(home,'heartbeat/stuck-dialog-watch.json',{finishedAt:new Date(now).toISOString(),ok:true});
+ const dir=path.join(home,'.claude');fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,'stall-sweeper-log.jsonl'),[
+  JSON.stringify({t:new Date(now-3600000).toISOString(),kind:'stalled_session',id:'done',action:'終了',result:'失敗',error:'codex budget'}),
+  JSON.stringify({t:new Date(now-3600000).toISOString(),kind:'stalled_session',id:'live',action:'終了',result:'失敗',error:'codex budget'}),
+ ].join('\n')+'\n');
+ put(home,'session-closed-ledger.json',{sessions:{done:{at:now}}});
+ const result=await scan(opts(home));
+ const stalled=result.rows.filter(r=>r.kind==='session_stalled');
+ assert.equal(stalled.length,1);
+ assert.match(stalled[0].evidence,/live/);
+});
+
 test('corrupt dialog state does not prevent the existing fleet beacon',t=>{
  const home=fixture(t);put(home,'state/stuck-dialog-watch.json',{});fs.writeFileSync(path.join(home,'.claude/state/stuck-dialog-watch.json'),'broken');
  const beacon=buildBeacon({home,label:'test',now,identity:{},pcMap:{}});

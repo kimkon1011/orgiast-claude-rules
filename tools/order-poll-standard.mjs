@@ -66,6 +66,51 @@ export function parseOrders(text) {
   return [...orders.values()];
 }
 
+const ORDER_ID_SRC = String.raw`(20\d{6}-[A-Za-z0-9][A-Za-z0-9._-]*)`;
+const KW_SRC = String.raw`(?:(?:追加|訂正|再発行|再|緊急|新規)\s*)*(?:指示ID|依頼ID|指示|依頼|ID)\s*\d*\s*[:：]?\s*`;
+const HEADING_KW_RE = new RegExp(String.raw`^[ \t]*(?:【[^】\n]*】[ \t]*)?` + KW_SRC + ORDER_ID_SRC);
+const HEADING_MD_RE = new RegExp(String.raw`^[ \t]*#{1,6}[ \t]*(?:【[^】\n]*】[ \t]*)?(?:` + KW_SRC + String.raw`)?` + ORDER_ID_SRC);
+// After the ID only end-of-line, whitespace, or an opening bracket may follow (rejects body sentences
+// such as "指示 20261210-2030-018-full-throttle（フル稼働）は取り消す。").
+function boundaryOk(line, endIdx) {
+  const rest = line.slice(endIdx).replace(/^\s+/, '');
+  return rest === '' || /^[（(【\[「]/.test(rest);
+}
+const PLAIN_KW_RE = new RegExp(String.raw`^[ \t]*(?:【[^】\n]*】[ \t]*)?(?:指示ID|依頼ID)\s*[:：]\s*` + ORDER_ID_SRC);
+export function headingOrderId(line) {
+  const isMd = /^\s*#{1,6}\s/.test(line);
+  // markdown headings: all notations incl. bare ID. Plain lines: only "指示ID: X" / "依頼ID: X" (colon required),
+  // so body sentences like "指示 20261210-2030-018-full-throttle（フル稼働）は取り消す。" are not treated as new orders.
+  const m = isMd ? line.match(HEADING_MD_RE) : line.match(PLAIN_KW_RE);
+  if (!m) return null;
+  if (!boundaryOk(line, m.index + m[0].length)) return null;
+  return m[1];
+}
+export function normalizeToStandardBlocks(text) {
+  const lines = text.split(/\r\n|\r|\n/);
+  const out = [];
+  let lastOrderId = null;
+  for (const line of lines) {
+    const id = headingOrderId(line);
+    if (id) {
+      // 直前に出力した注文IDと同じIDが連続した場合は新しい境界を作らない。
+      // 実害: inbound-router の出力（見出し行＋同一IDの平文「指示ID: X」行）で
+      // 重複境界が生じ、2ブロック目に本文が分離して失われる。
+      if (id !== lastOrderId) {
+        const prevNonBlank = [...out].reverse().find((l) => l.trim() !== '');
+        if (prevNonBlank !== undefined && prevNonBlank.trim() !== '---') out.push('---');
+        else if (prevNonBlank === undefined) out.push('---');
+        // rewrite so parseOrders() (unchanged: "指示ID: X") finds the ID at the block start
+        const before = line.slice(0, line.indexOf(id));
+        if (!/指示ID\s*[:：]\s*$/.test(before)) out.push('指示ID: ' + id);
+      }
+      lastOrderId = id;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
 // 明示的なログアウトだけを保留する。確認不能なら従来の起動処理へ進む。
 export function isClaudeLoggedOut(command = process.env.ORDER_POLL_AUTH_COMMAND || 'claude auth status', exec = spawnSync) {
   try {

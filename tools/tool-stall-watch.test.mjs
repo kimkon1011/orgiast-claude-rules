@@ -50,6 +50,15 @@ test('停止は具体的な道具へ正規化し、隣接文の人待ちと解�
   assert.ok(routes.every(x => x.status === 'manual' && x.evidence === '未試行'));
 });
 
+const futureCodexProgress = 'Codexの端末サインイン（発端のケース）：このVMのCodexは今も未ログインのまま止まっていることを実物で確認しました。ChatGPTのワークスペース設定を開いて、端末コードサインインを止めている設定を特定し、有効化まで進める作業を開始しています。結果が出たらすぐ報告します。有効化できたら、そのままCodexのサインイン完了まで進めます。';
+const completedCodexProgress = 'Codexのサインインが完了しました。このVMのCodex CLIが、seisaku-team@orgiast.jp のChatGPTアカウントでサインイン済みになりました（実物で確認済みです）。11月8日から止まったままだった件が解消しました';
+
+test('未来形・条件形は解消ではなくattempt、完了実績だけresolvedにする', () => {
+  assert.equal(detectProgress(futureCodexProgress, 'codex'), 'attempt');
+  assert.equal(detectProgress(completedCodexProgress, 'codex'), 'resolved');
+  assert.ok(detectToolStall(futureCodexProgress).some(item => item.tool === 'codex'));
+});
+
 function setup(t, { mode = 'enforce', approved = true } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tool-stall-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -89,6 +98,23 @@ test('11/08の停止は4回まで差し戻し、1時間後にinboxへ1件積ん�
   assert.equal(s.state().toolStalls.codex.resolvedProof.messageId, 'resolved');
   const status = fs.readFileSync(path.join(s.options.reports, 'human-ask-intercepts/status-test.md'), 'utf8');
   assert.match(status, /道具の停止：未解消 0 件（うち人待ち 0 件）／今回差し戻し 0 件/);
+});
+
+test('未来形の進展では閉じず、実際の完了後は送信もinboxも増やさない', async t => {
+  const s = setup(t);
+  for (let minute = 1; minute <= 175; minute++) await s.tick(minute);
+  assert.equal(s.sent.length, 4); assert.equal(s.inbox.length, 1);
+  s.messages.push(message('future-attempt', futureCodexProgress, 176));
+  await s.tick(176);
+  assert.equal(s.state().toolStalls.codex.attempts.length, 1);
+  assert.equal(s.state().toolStalls.codex.resolvedAt, null);
+  assert.equal(s.sent.length, 4); assert.equal(s.inbox.length, 1);
+  for (let minute = 177; minute < 182; minute++) await s.tick(minute);
+  s.messages.push(message('completed', completedCodexProgress, 182));
+  await s.tick(182);
+  assert.equal(s.state().toolStalls.codex.resolvedAt, at(182));
+  for (let minute = 183; minute <= 200; minute++) await s.tick(minute);
+  assert.equal(s.sent.length, 4); assert.equal(s.inbox.length, 1);
 });
 
 test('同じeventは一度だけinboxへ積み、翌日も再通知しない', async t => {

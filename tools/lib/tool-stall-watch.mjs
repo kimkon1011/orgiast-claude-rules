@@ -6,13 +6,16 @@ import { senderOf } from './account-creation-signals.mjs';
 export const loadToolStallConfig = () => JSON.parse(fs.readFileSync(new URL('../../config/tool-stall.json', import.meta.url), 'utf8'));
 const WAIT = /(?:金さん|ユーザー|ご本人|本人|管理者|社長)(?:が|の側で|に)[^。]{0,30}(?:しないと|するまで|しない限り|しなければ)|前提条件|(?:金さん|ご本人|本人|ユーザー)の(?:有効化|設定|操作|承認|対応)(?:が|を)?(?:必要|待ち|お待ち)|(?:有効化|設定変更|ログイン|サインイン)待ち/;
 const STOP = /止まったまま|止まって|停止|無効|未ログイン|未サインイン|使えな|動いていな|動かな|失敗|エラー|切れ/;
-const NEGATION = /置かず|ではなく|ではありません|しません|解消|完了しました|サインイン済み|復旧しました|復旧を確認|不要/;
+const NEGATION = /置かず|ではなく|ではありません|しません|不要/;
 const RESOLVED = /サインイン(?:が)?完了|サインイン済み|復旧しました|復旧を確認|解消しました|動作を確認|rc=0/;
-const ATTEMPT = /試し|再試行|切り替え|発行|承認|進めています|開始し|再起動|複製|指示を出し/;
+const ATTEMPT = /試し|再試行|切り替え|発行|承認|進めています|進めます|進める作業|開始し|再起動|複製|指示を出し/;
+const COMPLETED = /しました|済み(?:です)?|できました|確認しました|確認済み|復旧を確認|動作を確認|rc=0/;
+const FUTURE_OR_CONDITIONAL = /まで進め(?:ます)?|したら|できたら|次第|予定|見込み|目指|ます(?:[。．.!！?？])?$/;
 const GENERIC = /^(?:コネクタ|レーン|cli|api|ai|道具|連携|端末サインイン|サインイン|ログイン|pc)$/;
 const APPROVAL_ACTION = /送付|送信|送る|支払|削除|権限|契約/;
 const APPROVAL_WAIT = /承認待ち|承認が必要|承認を/;
 const withoutQuotes = text => String(text || '').replace(/[「『][^」』]*[」』]/g, '');
+const isResolved = sentence => RESOLVED.test(sentence) && COMPLETED.test(sentence) && !FUTURE_OR_CONDITIONAL.test(sentence);
 const normalize = name => /^0\d{2}$/.test(name) ? `pc:${name}` : name.toLowerCase();
 function names(text, config = loadToolStallConfig()) {
   const pattern = config.tools.map(name => name === '\\b0\\d{2}\\b' ? name : name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
@@ -33,7 +36,7 @@ export function detectToolStall(text, config = loadToolStallConfig()) {
   const sentences = splitSentences(text), found = new Map();
   for (const [index, s] of sentences.entries()) {
     const p = sentences[index - 1] || '', plainS = withoutQuotes(s), plainP = withoutQuotes(p);
-    if (NEGATION.test(plainS) || RESOLVED.test(plainS)) continue;
+    if (NEGATION.test(plainS) || isResolved(plainS)) continue;
     const park = detectPark(plainS, plainP);
     if (!park && !STOP.test(plainS)) continue;
     const current = targets(plainS, config).filter(name => !GENERIC.test(name));
@@ -46,7 +49,7 @@ export function detectToolStall(text, config = loadToolStallConfig()) {
 
 export function detectProgress(text, tool) {
   const sentences = splitSentences(text).filter(s => names(s).includes(normalize(tool.replace(/^pc:/, ''))));
-  if (sentences.some(s => RESOLVED.test(s))) return 'resolved';
+  if (sentences.some(isResolved)) return 'resolved';
   if (sentences.some(s => ATTEMPT.test(s))) return 'attempt';
   return null;
 }

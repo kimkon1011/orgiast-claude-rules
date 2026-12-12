@@ -74,8 +74,8 @@ export async function run(options = {}, injected) {
   const postDecidedBy = new Set(config.postDecidedBy ?? ['hard']);
   const canPost = row => row.kinds.some(kind => ['UNSTORED_ACCOUNT', 'TOOL_STALL'].includes(kind)) || postDecidedBy.has(row.judges.decidedBy);
   let llmStatus = 'ok';
-  let mailEventCandidates = 0, toolOpen = 0, toolPosted = 0;
-  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\nメール由来の作成候補: ${unmeasured ? '未計測' : mailEventCandidates}\n差し戻した件数: ${counts.posted}\n道具の停止：未解消 ${toolOpen} 件／今回差し戻し ${toolPosted} 件\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
+  let mailEventCandidates = 0, toolOpen = 0, toolPark = 0, toolPosted = 0;
+  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\nメール由来の作成候補: ${unmeasured ? '未計測' : mailEventCandidates}\n差し戻した件数: ${counts.posted}\n道具の停止：未解消 ${toolOpen} 件（うち人待ち ${toolPark} 件）／今回差し戻し ${toolPosted} 件\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
   const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
   if (!(deps.regexJudge || regexJudge)(canaryText).flagged) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
@@ -165,6 +165,7 @@ export async function run(options = {}, injected) {
       }
       const stalls = toolStallFindings(saved, { config: toolConfig, now, chatID: chat.chatID });
       toolOpen += Object.values(saved.toolStalls).filter(event => !event.resolvedAt).length;
+      toolPark += Object.values(saved.toolStalls).filter(event => !event.resolvedAt && event.park).length;
       // 同じ本文から拾ったPARKは見張りの事象へ統合し、再掲間隔と解消を一元管理する。
       for (let i = fresh.length - 1; i >= 0; i--) {
         const row = fresh[i];
@@ -176,6 +177,7 @@ export async function run(options = {}, injected) {
       }
       for (const { row, resolution } of stalls) {
         counts.flagged++; row.reason = mode === 'shadow' ? 'shadow' : '承認記録なし';
+        if (row.recordOnly) { row.reason = '記録のみ（人待ちではない停止、または差し戻し上限到達）'; counts.recordOnly++; }
         fresh.push(row); resolutions.set(row.messageId, resolution);
       }
       const approvals = deps.readApprovals ? await deps.readApprovals(home) : [];
@@ -188,7 +190,7 @@ export async function run(options = {}, injected) {
         if (approved && !due) row.reason = '再掲間隔内';
         return due;
       });
-      const toolDue = stalls;
+      const toolDue = stalls.filter(({ row }) => !row.recordOnly);
       if (mode === 'enforce') for (const row of fresh.filter(row => !canPost(row))) {
         row.reason = `記録のみ（decidedBy=${row.judges.decidedBy}）`;
         counts.recordOnly++;
@@ -239,14 +241,13 @@ export async function run(options = {}, injected) {
         saved.pending = [];
       }
       for (const { event, row } of stalls.filter(({ row }) => row.escalate)) {
-        if (event.lastEscalatedDay === day(now)) continue;
         if (mode === 'shadow' || !approved) { row.escalation = '記録のみ'; continue; }
         const text = `道具の停止 ${event.tool}：${new Date(event.firstAt).toLocaleString('sv-SE', { timeZone: 'Asia/Tokyo' })} JST から止まっている。ふわへ ${event.posts.length} 回差し戻したが、1時間進展なし。最後の発言：${event.quote}`;
         try {
           if (!deps.addInbox) throw new Error('inbox未接続');
           await deps.addInbox(home, { kind: 'info', forceKind: true, source: 'tool-stall-watch',
             dedupeKey: `tool-stall:${chat.chatID}:${event.tool}:${event.firstAt}:${day(now)}`, text });
-          event.lastEscalatedDay = day(now); row.escalation = '登録済み';
+          event.escalatedAt = now.toISOString(); row.escalation = '登録済み';
         } catch { row.escalation = '登録失敗'; sendFailed = true; }
       }
       for (const row of fresh) appendRecord(dir, now, row);

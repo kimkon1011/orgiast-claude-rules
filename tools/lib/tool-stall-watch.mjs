@@ -10,6 +10,9 @@ const NEGATION = /置かず|ではなく|ではありません|しません|解�
 const RESOLVED = /サインイン(?:が)?完了|サインイン済み|復旧しました|復旧を確認|解消しました|動作を確認|rc=0/;
 const ATTEMPT = /試し|再試行|切り替え|発行|承認|進めています|開始し|再起動|複製|指示を出し/;
 const GENERIC = /^(?:コネクタ|レーン|cli|api|ai|道具|連携|端末サインイン|サインイン|ログイン|pc)$/;
+const APPROVAL_ACTION = /送付|送信|送る|支払|削除|権限|契約/;
+const APPROVAL_WAIT = /承認待ち|承認が必要|承認を/;
+const withoutQuotes = text => String(text || '').replace(/[「『][^」』]*[」』]/g, '');
 const normalize = name => /^0\d{2}$/.test(name) ? `pc:${name}` : name.toLowerCase();
 function names(text, config = loadToolStallConfig()) {
   const pattern = config.tools.map(name => name === '\\b0\\d{2}\\b' ? name : name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
@@ -21,18 +24,21 @@ function targets(text, config) {
 }
 
 export function detectPark(sentence, prevSentence = '') {
-  const s = String(sentence || ''), p = String(prevSentence || '');
+  const s = withoutQuotes(sentence), p = withoutQuotes(prevSentence);
+  if (APPROVAL_ACTION.test(s) && APPROVAL_WAIT.test(s)) return false;
   return WAIT.test(s) && !NEGATION.test(s) && [s, p].some(text => names(text).length && STOP.test(text));
 }
 
 export function detectToolStall(text, config = loadToolStallConfig()) {
   const sentences = splitSentences(text), found = new Map();
   for (const [index, s] of sentences.entries()) {
-    if (NEGATION.test(s) || RESOLVED.test(s)) continue;
-    const p = sentences[index - 1] || '', park = detectPark(s, p);
-    if (!park && !STOP.test(s)) continue;
-    const current = targets(s, config), previous = targets(p, config);
-    const tools = park && !current.some(name => !GENERIC.test(name)) && previous.some(name => !GENERIC.test(name)) ? previous : current.length ? current : park ? previous : [];
+    const p = sentences[index - 1] || '', plainS = withoutQuotes(s), plainP = withoutQuotes(p);
+    if (NEGATION.test(plainS) || RESOLVED.test(plainS)) continue;
+    const park = detectPark(plainS, plainP);
+    if (!park && !STOP.test(plainS)) continue;
+    const current = targets(plainS, config).filter(name => !GENERIC.test(name));
+    const previous = targets(plainP, config).filter(name => !GENERIC.test(name));
+    const tools = current.length ? current : park && previous.length ? previous : park ? ['unknown-tool'] : [];
     for (const tool of tools) found.set(tool, { tool, quote: s, park: park || found.get(tool)?.park || false });
   }
   return [...found.values()];
@@ -93,8 +99,9 @@ export function toolStallFindings(saved, { config = loadToolStallConfig(), now, 
     const row = { ts: now.toISOString(), chatID, messageId: `tool-stall:${key}`, at: event.firstAt, quote: event.quote,
       kinds: event.park ? ['PARK', 'TOOL_STALL'] : ['TOOL_STALL'], need: 'tool', tool: event.tool, service: event.tool,
       firstAt: event.firstAt, lastProgressAt, posts: event.posts.length, judges: { decidedBy: 'hard' }, routes,
-      resolved: false, masked: null, posted: false, reason: 'shadow' };
-    if (event.posts.length >= config.escalateAfterPosts && elapsed >= 60 * 60_000) row.escalate = true;
+      resolved: false, masked: null, posted: false, reason: 'shadow', recordOnly: !event.park || Boolean(event.escalatedAt) || event.posts.length >= config.escalateAfterPosts };
+    const firstPostAt = event.posts[0]?.at || event.posts[0];
+    if (event.park && !event.escalatedAt && event.posts.length >= config.escalateAfterPosts && firstPostAt && now - Date.parse(firstPostAt) >= 60 * 60_000) row.escalate = true;
     findings.push({ event, row, resolution: { routes, resolved: false, masked: null } });
   }
   return findings;

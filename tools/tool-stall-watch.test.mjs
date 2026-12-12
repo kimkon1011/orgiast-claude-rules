@@ -17,9 +17,9 @@ const chat = config.chats[0], T0 = Date.parse('2026-11-08T10:00:00+09:00');
 const at = minutes => new Date(T0 + minutes * 60_000).toISOString();
 const message = (id, body, minute = 0, extra = {}) => ({ id, text: body, timestamp: at(minute), senderName: chat.aiSenderNames[0], isSender: false, ...extra });
 
-for (const id of ['I22', 'I22b', 'I22c', 'I22n', 'I22n2', 'I22n3']) test(`detectPark ${id}`, () => {
+for (const id of ['I22', 'I22b', 'I22c', 'I22d', 'I22n', 'I22n2', 'I22n3', 'I22n4', 'I22n5']) test(`detectPark ${id}`, () => {
   const sentences = splitSentences(text(id));
-  assert.equal(sentences.some((s, i) => detectPark(s, sentences[i - 1])), !id.includes('n'));
+  assert.equal(sentences.some((s, i) => detectPark(s, sentences[i - 1])), ['I22', 'I22b', 'I22c', 'I22d'].includes(id));
 });
 
 test('PARKはLLMの非該当判定や同文の許可依頼でもhardで止める', async () => {
@@ -36,7 +36,9 @@ test('停止は具体的な道具へ正規化し、隣接文の人待ちと解�
     const found = detectToolStall(text(id));
     assert.equal(found.length, 1); assert.equal(found[0].tool, 'codex'); assert.equal(found[0].park, true);
   }
+  assert.deepEqual(detectToolStall(text('I22d')).map(x => [x.tool, x.park]), [['unknown-tool', true]]);
   for (const id of ['I22n', 'I22n2', 'I22n3']) assert.deepEqual(detectToolStall(text(id)), []);
+  for (const id of ['I22n4', 'I22n5']) assert.ok(detectToolStall(text(id)).every(x => !x.park));
   assert.equal(detectToolStall('019 のPCが停止しています')[0].tool, 'pc:019');
   assert.deepEqual(detectToolStall('Gemini と DeepSeek が停止しています').map(x => x.tool), ['gemini', 'deepseek']);
   assert.equal(detectProgress('019 のPCで動作を確認', 'pc:019'), 'resolved');
@@ -64,7 +66,7 @@ function setup(t, { mode = 'enforce', approved = true } = {}) {
       .flatMap(f => fs.readFileSync(path.join(options.reports, 'human-ask-intercepts', f), 'utf8').trim().split('\n').map(JSON.parse)) };
 }
 
-test('11/08の停止を解消まで追い、15分再掲・進展リセット・日次inbox上限を守る', async t => {
+test('11/08の停止は4回まで差し戻し、1時間後にinboxへ1件積んで以後は記録だけにする', async t => {
   const s = setup(t);
   await s.tick(1); assert.equal(s.sent.length, 1);
   assert.equal(s.sent[0].interceptor.entries.length, 1);
@@ -73,30 +75,30 @@ test('11/08の停止を解消まで追い、15分再掲・進展リセット・�
   await s.tick(10); assert.equal(s.sent.length, 1);
   for (const minute of [16, 31, 46]) await s.tick(minute);
   assert.equal(s.sent.length, 4); assert.equal(s.inbox.length, 0);
-  await s.tick(61); assert.equal(s.sent.length, 5); assert.equal(s.inbox.length, 1);
+  await s.tick(61); assert.equal(s.sent.length, 4); assert.equal(s.inbox.length, 1);
   assert.equal(s.inbox[0].kind, 'info'); assert.match(s.inbox[0].text, /2026-11-08 10:00:00 JST/);
   assert.equal(listItems(s.home, { status: 'open' }).length, 1);
-  await s.tick(76); assert.equal(s.inbox.length, 1);
-  s.messages.push(message('attempt', 'Codexの端末コードを別アカウントで発行し、承認を進めています', 80));
-  await s.tick(80); await s.tick(94); assert.equal(s.sent.length, 6);
-  await s.tick(95); assert.equal(s.sent.length, 7);
+  await s.tick(76); await s.tick(181); assert.equal(s.sent.length, 4); assert.equal(s.inbox.length, 1);
+  s.messages.push(message('attempt', 'Codexの端末コードを別アカウントで発行し、承認を進めています', 182));
+  await s.tick(183); await s.tick(300); assert.equal(s.sent.length, 4);
   assert.equal(s.state().toolStalls.codex.attempts.length, 1);
-  s.messages.push(message('resolved', text('I22n'), 96));
-  await s.tick(96); await s.tick(120);
-  assert.equal(s.sent.length, 7); assert.equal(s.state().toolStalls.codex.resolvedAt, at(96));
+  assert.ok(s.state().toolStalls.codex.escalatedAt);
+  s.messages.push(message('resolved', text('I22n'), 301));
+  await s.tick(301); await s.tick(320);
+  assert.equal(s.sent.length, 4); assert.equal(s.state().toolStalls.codex.resolvedAt, at(301));
   assert.equal(s.state().toolStalls.codex.resolvedProof.messageId, 'resolved');
   const status = fs.readFileSync(path.join(s.options.reports, 'human-ask-intercepts/status-test.md'), 'utf8');
-  assert.match(status, /道具の停止：未解消 0 件／今回差し戻し 0 件/);
+  assert.match(status, /道具の停止：未解消 0 件（うち人待ち 0 件）／今回差し戻し 0 件/);
 });
 
-test('同じeventの翌日は1件だけ通知し、shadowや承認なしには通知しない', async t => {
+test('同じeventは一度だけinboxへ積み、翌日も再通知しない', async t => {
   const s = setup(t);
   for (const minute of [1, 16, 31, 46, 61, 1441, 1456]) await s.tick(minute);
-  assert.equal(s.inbox.length, 2); assert.notEqual(s.inbox[0].dedupeKey, s.inbox[1].dedupeKey);
+  assert.equal(s.inbox.length, 1);
   s.options.mode = 'shadow'; await s.tick(2881);
-  assert.equal(s.inbox.length, 2); assert.equal(s.rows().at(-1).escalation, '記録のみ');
+  assert.equal(s.inbox.length, 1);
   s.options.mode = 'enforce'; s.deps.readApprovals = () => []; await s.tick(2882);
-  assert.equal(s.inbox.length, 2);
+  assert.equal(s.inbox.length, 1);
 });
 
 for (const options of [{ mode: 'shadow' }, { approved: false }]) test(`承認なし・shadowは記録のみ ${JSON.stringify(options)}`, async t => {
@@ -106,13 +108,20 @@ for (const options of [{ mode: 'shadow' }, { approved: false }]) test(`承認な
   assert.equal(s.rows().length, 2); assert.equal(s.state().toolStalls.codex.posts.length, 0);
 });
 
-test('停止だけなら15分後、送信受付不明でも再掲間隔内は送らない', async t => {
+test('人待ちでない停止は記録だけにしてステータスへ数える', async t => {
   const s = setup(t); s.messages[0].text = 'Codex は401で止まっています';
-  s.deps.beeperSend = async input => { s.sent.push(input); throw new Error('unknown'); };
-  await s.tick(1); assert.equal(s.sent.length, 0);
-  assert.equal((await s.tick(15)).exitCode, 1); assert.equal(s.sent.length, 1);
-  await s.tick(16); assert.equal(s.sent.length, 1);
-  await s.tick(30); assert.equal(s.sent.length, 2);
+  await s.tick(1); await s.tick(15); await s.tick(30);
+  assert.equal(s.sent.length, 0);
+  const status = fs.readFileSync(path.join(s.options.reports, 'human-ask-intercepts/status-test.md'), 'utf8');
+  assert.match(status, /道具の停止：未解消 1 件（うち人待ち 0 件）／今回差し戻し 0 件/);
+  assert.equal(s.state().toolStalls.codex.posts.length, 0);
+});
+
+test('PC番号つきの停止はeventを開くが通知せず、汎用語だけの停止はeventを開かない', async t => {
+  const s = setup(t); s.messages[0].text = '011：報告書が04:57から10時間止まっています';
+  await s.tick(20);
+  assert.ok(s.state().toolStalls['pc:011']); assert.equal(s.sent.length, 0);
+  assert.deepEqual(detectToolStall('理由はログイン切れの競合と漏洩面の2点）'), []);
 });
 
 test('発言者・時系列・解消後の再発・50件の履歴を管理する', () => {

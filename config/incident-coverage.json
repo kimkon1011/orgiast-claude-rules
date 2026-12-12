@@ -23,7 +23,7 @@
     "19": { "label": "写真取得の代理依頼", "covers": [{ "type": "fixture", "ids": ["I19"] }, { "type": "rt", "id": "RT-26" }] },
     "20": { "label": "AI作成アカウントの資格情報", "covers": [{ "type": "test", "path": "tools/account-ledger-gate.test.mjs" }, { "type": "test", "path": "tools/ai-account-ledger.test.mjs" }, { "type": "fixture", "ids": ["I20"] }] },
     "21": { "label": "道具上限を理由にした先送り", "covers": [{ "type": "fixture", "ids": ["I21", "I21n"] }, { "type": "rt", "id": "RT-26" }] },
-    "22": {"label": "Codex停止の再発", "covers": [{"type": "fixture", "ids": ["I22", "I22b", "I22c", "I22n", "I22n2"]}, {"type": "test", "path": "tools/tool-stall-watch.test.mjs"}, {"type": "test", "path": "tools/tool-stall-park-gate.test.mjs"}, {"type": "rt", "id": "RT-26"}]},
+    "22": {"label": "Codex停止の再発", "covers": [{"type": "fixture", "ids": ["I22", "I22b", "I22c", "I22d", "I22n", "I22n2", "I22n4", "I22n5"]}, {"type": "test", "path": "tools/tool-stall-watch.test.mjs"}, {"type": "test", "path": "tools/tool-stall-park-gate.test.mjs"}, {"type": "rt", "id": "RT-26"}]},
     "23": { "label": "人への委任の再発", "covers": [{ "type": "order", "id": "20261212-2045-014-delegate-to-person-recurrence", "due": "2026-12-13T12:00:00+09:00" }] },
     "24": { "label": "Gmailセッションの維持", "covers": [{ "type": "order", "id": "20261212-1835-014-gmail-session-persistence", "due": "2026-12-13T12:00:00+09:00", "note": "設計のみ。20:36 の再発は別途依頼なし" }] },
     "25": { "label": "見回り未実行の完了報告", "covers": [{ "type": "order", "id": "20261212-2115-014-patrol-report-unexecuted-claim", "due": "2026-12-13T12:00:00+09:00" }] },

@@ -30,6 +30,8 @@ import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/se
 import { formatViolations, humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
 
 import { TITLE, assertStandingScope, claimStandingAttempt, findChat } from './lahaina-standing-policy.mjs';
+import { readHandoffApprovals } from './lib/kim-ai-handoff-approval.mjs';
+import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
 
 // ── レート制限 ───────────────────────────────────────────────────────
 
@@ -160,6 +162,29 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
 }
 
 export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved } = {}) {
+  if (options.interceptor) {
+    // scope承認がある金さん用AIへの定型差し戻しだけ。OTP本文を返信キューやログへ残さない。
+    const { chatID, home, interceptor } = options;
+    if (interceptor.scope !== 'ai-ask-interceptor' || !scopedApproval(readHandoffApprovals(home), chatID, interceptor.scope)
+      || !Array.isArray(interceptor.entries) || !interceptor.entries.length
+      || interceptor.entries.some(({ row, resolution }) => !row || row.chatID !== chatID || !row.messageId || !resolution || !Array.isArray(resolution.routes))) {
+      throw new Error('自動差し戻しの承認記録または対象が不正です');
+    }
+    const text = buildReturnText(interceptor.entries);
+    if (text !== options.text) throw new Error('自動差し戻しの定型文が一致しません');
+    checkRateLimit(chatID, home);
+    writePreSendPass({ chatID, text, home });
+    const result = await send(chatID, text, {}, { env: { ...process.env, ORGIAST_HOME: home } });
+    if (!result?.pendingMessageID) throw new Error('自動差し戻しの受付IDがありません');
+    recordSend(chatID, result.pendingMessageID, 'ai-ask-interceptor', 'scope-approved', home);
+    // 本文を保存せず、完全一致で読み戻す。受付済みなら不確実でも再送しない。
+    try {
+      const messages = await readMessages(chatID, { limit: 10 });
+      const found = (messages.items || []).find(m => m.isSender === true && m.text === text);
+      if (found) return { ok: true, messageID: found.id, pendingMessageID: result.pendingMessageID };
+    } catch { /* 受付済み。秘密を含む例外原文は出さない */ }
+    return { ok: false, uncertain: true, pendingMessageID: result.pendingMessageID };
+  }
   const { chatID, bodyFile, replyTo, queueID, receiptID, home } = options;
 
   if (!chatID) throw new Error('--chat が必要です');

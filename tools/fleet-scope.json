@@ -2618,6 +2618,54 @@
       "scope": "fleet",
       "step": "classifier-settings",
       "reason": "依頼チケット監査の15分ごとの予約タスクを全PCで登録する"
+    },
+    {
+      "path": "tools/ai-ask-interceptor.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-ai-ask-interceptor.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/lib/ask-classifier.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/lib/need-resolver.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/lib/ai-ask-reply.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/ai-ask-interceptor.test.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/fixtures/human-ask-incidents/incidents.json",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "config/ai-ask-interceptor.json",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
     }
   ]
 }

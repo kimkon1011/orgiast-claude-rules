@@ -1,0 +1,198 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
+import { listMessages, searchMessages } from './beeper-api.mjs';
+import { searchGmail } from './gmail-search.mjs';
+import { beeperSend } from './beeper-send.mjs';
+import { resolveTicketDir } from './lib/human-ask.mjs';
+import { readHandoffApprovals } from './lib/kim-ai-handoff-approval.mjs';
+import { BLOCK_KINDS, classifyMessage, createLlmJudge, regexJudge } from './lib/ask-classifier.mjs';
+import { messageItems, messageTime, redactSecrets, resolveNeed } from './lib/need-resolver.mjs';
+import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
+import { acquireLock } from './lib/progress-file-lock.mjs';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+const defaultConfig = () => readJson(path.join(ROOT, 'config', 'ai-ask-interceptor.json'));
+const day = date => date.toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }).replaceAll('-', '');
+function write(file, text) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode: 0o600 }); }
+function saveState(file, state) { write(`${file}.tmp`, JSON.stringify(state, null, 2)); fs.renameSync(`${file}.tmp`, file); }
+function appendRecord(dir, now, row) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.appendFileSync(path.join(dir, `${day(now)}.jsonl`), JSON.stringify(row) + '\n', { mode: 0o600 });
+  const oneLine = text => String(text).replace(/[\r\n]+/g, ' ');
+  fs.appendFileSync(path.join(dir, `${day(now)}.md`), [
+    `- ${row.ts} ${row.chatID} ${row.messageId}：${row.kinds.join('、')}`,
+    `  引用：${oneLine(row.quote)}`,
+    `  自動解決：${row.resolved ? 'あり' : 'なし'} ${oneLine(JSON.stringify(row.masked))}／${oneLine(row.routes.map(r => `${r.label}=${r.status} ${r.evidence}`).join('、'))}`,
+    `  差し戻し：${row.posted ? '送信済み' : row.reason}`,
+  ].join('\n') + '\n', { mode: 0o600 });
+}
+function judgeStatus(judges) {
+  return Object.fromEntries(Object.entries(judges).map(([key, value]) => [key, typeof value === 'string' ? value : { flagged: value.flagged, kinds: [...new Set(value.items.map(x => x.kind))] }]));
+}
+
+// 外部I/Oはこの境界だけ。テストでは各関数を差し替える。
+export function defaultDeps(config) {
+  if (config.llmProvider === config.llm2Provider) throw new Error('再判定は別プロバイダにしてください');
+  return {
+    listMessages, searchBeeper: searchMessages, gmailSearch: searchGmail,
+    opList: async () => JSON.parse((await promisify(execFile)('op', ['item', 'list', '--categories', 'Login', '--format', 'json'], { timeout: 60_000, windowsHide: true })).stdout),
+    llm: createLlmJudge(config.llmProvider), llm2: createLlmJudge(config.llm2Provider),
+    readApprovals: readHandoffApprovals, beeperSend,
+  };
+}
+
+export async function run(options = {}, injected) {
+  const env = options.env || process.env;
+  if (env.AI_ASK_INTERCEPTOR === 'off') return { exitCode: 0, disabled: true };
+  const config = options.config || defaultConfig();
+  const deps = injected === undefined ? defaultDeps(config) : injected;
+  const now = new Date(options.now || Date.now());
+  const mode = options.mode || 'shadow';
+  if (!['shadow', 'enforce'].includes(mode)) throw new Error('mode は shadow または enforce');
+  const home = options.home || env.ORGIAST_HOME || os.homedir();
+  const stateFile = options.state || path.join(home, '.claude', 'ai-ask-interceptor', 'state.json');
+  const dir = path.join(options.reports || path.dirname(resolveTicketDir({ home, env })), 'human-ask-intercepts');
+  const statusFile = path.join(dir, `status-${options.hostname || os.hostname()}.md`);
+  const counts = { read: 0, flagged: 0, resolved: 0, posted: 0 };
+  let llmStatus = 'ok';
+  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
+  const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
+  if (!(deps.regexJudge || regexJudge)(canaryText).flagged) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+  const releaseLock = acquireLock(`${stateFile}.lock`);
+  if (!releaseLock) return { exitCode: 0, busy: true };
+  try {
+    let state = { chats: {} };
+    try { state = readJson(stateFile); if (!state.chats || typeof state.chats !== 'object') throw new Error('状態形式不正'); }
+    catch (error) { if (error.code !== 'ENOENT') { status('ok', true, '状態ファイルを読めません'); return { exitCode: 4 }; } }
+    const batches = [];
+    // 途中で読めなくなった回は、全チャットの読み取りを終えるまで処理しない。
+    try {
+      for (const chat of config.chats) {
+        const saved = state.chats[chat.chatID] || { processed: [], attempted: [], pending: [], lastAt: null, lastPostAt: null };
+        const since = options.since ? Date.parse(options.since) : (Date.parse(saved.lastAt) || now.getTime()) - 30 * 60_000;
+        if (!Number.isFinite(since)) throw new Error('since が不正');
+        const messages = [], cursors = new Set();
+        let cursor;
+        while (true) {
+          const result = await deps.listMessages(chat.chatID, { limit: 100, ...(cursor ? { cursor, direction: 'before' } : {}) });
+          const items = messageItems(result);
+          messages.push(...items.filter(m => Number.isFinite(messageTime(m)) && messageTime(m) >= since && messageTime(m) <= now.getTime()));
+          if (!result.hasMore || items.some(m => messageTime(m) < since)) break;
+          if (!result.oldestCursor || cursors.has(result.oldestCursor)) throw new Error('遡及が途中で停止');
+          cursors.add(result.oldestCursor); cursor = result.oldestCursor;
+        }
+        batches.push({ chat, saved, messages: messages.sort((a, b) => messageTime(a) - messageTime(b)) });
+      }
+    } catch { status('ok', true, 'Beeper 読み取り失敗'); return { exitCode: 4 }; }
+    let sendFailed = false;
+    for (const { chat, saved, messages } of batches) {
+      state.chats[chat.chatID] = saved;
+      const fresh = [], resolutions = new Map();
+      const resolverDeps = { ...deps, otpMailboxes: config.otpMailboxes };
+      for (const m of messages) {
+        const sender = m.senderName || m.sender?.name || m.sender?.displayName || m.sender;
+        if (m.isSender !== false || !chat.aiSenderNames.includes(sender) || !m.id || saved.processed.includes(String(m.id))) continue;
+        counts.read++;
+        const result = await (deps.classifyMessage || classifyMessage)(m.text || '', { llm: deps.llm ?? null, llm2: deps.llm2 ?? null });
+        if (result.judges.llm === 'unavailable' || result.judges.llm2 === 'unavailable') llmStatus = 'unavailable';
+        if (result.flagged) {
+          counts.flagged++;
+          const input = { need: result.need, service: result.service, chatID: chat.chatID, at: new Date(messageTime(m)).toISOString(), text: m.text || '' };
+          const resolution = await (deps.resolveNeed || resolveNeed)(input, resolverDeps);
+          if (resolution.resolved) counts.resolved++;
+          const row = { ts: now.toISOString(), chatID: chat.chatID, messageId: String(m.id), at: input.at,
+            quote: redactSecrets(input.text, result.need === 'otp' && resolution.value ? [resolution.value] : []).slice(0, 200),
+            kinds: result.kinds, need: result.need, service: redactSecrets(result.service), judges: judgeStatus(result.judges),
+            routes: resolution.routes, resolved: resolution.resolved, masked: resolution.masked, posted: false, reason: mode === 'shadow' ? 'shadow' : '承認記録なし' };
+          fresh.push(row); resolutions.set(row.messageId, resolution);
+        }
+        saved.processed.push(String(m.id));
+      }
+      // 最終処理時刻は保存するが、次回は重複排除付きで30分重ねて遅着を拾う。
+      saved.lastAt = now.toISOString();
+      const approvals = deps.readApprovals ? await deps.readApprovals(home) : [];
+      const approved = mode === 'enforce' && scopedApproval(approvals, chat.chatID, config.approvalScope);
+      if (approved) {
+        saved.pending.push(...fresh);
+        if (saved.lastPostAt && now.getTime() - Date.parse(saved.lastPostAt) < config.postCooldownMinutes * 60_000) {
+          for (const row of fresh) row.reason = 'クールダウン（まとめて次回送信）';
+        } else {
+          const pending = saved.pending.filter(row => !saved.attempted.includes(row.messageId));
+          if (pending.length) {
+            const entries = [];
+            for (const row of pending) entries.push({ row, resolution: resolutions.get(row.messageId) || await (deps.resolveNeed || resolveNeed)({ need: row.need, service: row.service, chatID: row.chatID, at: row.at, text: row.quote }, resolverDeps) });
+            // 送信直前にも失効を確認。受付後の例外・クラッシュで同じIDを再送しない。
+            const current = deps.readApprovals ? await deps.readApprovals(home) : [];
+            if (scopedApproval(current, chat.chatID, config.approvalScope)) {
+              saved.attempted.push(...pending.map(row => row.messageId));
+              saved.lastPostAt = now.toISOString();
+              saveState(stateFile, state);
+              try {
+                const sent = await deps.beeperSend({ chatID: chat.chatID, text: buildReturnText(entries), home, interceptor: { scope: config.approvalScope, entries } });
+                if (!sent?.ok && !sent?.pendingMessageID) throw new Error('送信受付なし');
+                counts.posted++;
+                for (const row of pending) { row.posted = true; row.reason = sent.uncertain ? '配信受付済み・読み戻し未確認' : '送信済み'; }
+              } catch { sendFailed = true; for (const row of pending) row.reason = '送信結果未確認（重複防止のため自動再送しない）'; }
+              for (const row of pending) if (!fresh.includes(row)) appendRecord(dir, now, { ...row, ts: now.toISOString() });
+              saved.pending = [];
+            }
+          }
+        }
+      } else {
+        // 承認取り消し・shadowへの変更後は、待機していた差し戻しも送らない。
+        for (const row of saved.pending) appendRecord(dir, now, { ...row, ts: now.toISOString(), posted: false, reason: mode === 'shadow' ? 'shadow' : '承認記録なし' });
+        saved.pending = [];
+      }
+      for (const row of fresh) appendRecord(dir, now, row);
+      saveState(stateFile, state);
+    }
+    status('ok', false, sendFailed ? '送信結果未確認あり' : '');
+    return { exitCode: sendFailed ? 1 : 0, ...counts };
+  } finally { releaseLock(); }
+}
+
+export async function evaluate(file, { live = false, llm, llm2 } = {}) {
+  const counts = Object.fromEntries(BLOCK_KINDS.map(kind => [kind, 0]));
+  const findings = [];
+  for (const line of fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean)) {
+    const row = JSON.parse(line);
+    if (row.self !== false) continue;
+    const verdict = await classifyMessage(row.text || '', live ? { llm, llm2 } : { llm: null, llm2: null });
+    if (!verdict.flagged) continue;
+    for (const kind of verdict.kinds) counts[kind]++;
+    findings.push(`${row.ts} ${verdict.kinds.join(',')} ${verdict.need} ${redactSecrets(row.text).replace(/[\r\n]+/g, ' ')}`);
+  }
+  return { counts, output: `${Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${findings.join('\n')}\n` };
+}
+
+export async function main(args = process.argv.slice(2), deps) {
+  const value = (flag, fallback) => { const i = args.indexOf(flag); return i < 0 ? fallback : args[i + 1]; };
+  if (args[0] === 'eval') {
+    const result = await evaluate(value('--file'), { live: args.includes('--live'), ...(deps || {}) });
+    if (value('--out')) write(value('--out'), result.output);
+    console.log(Object.entries(result.counts).map(([k, v]) => `${k}: ${v}`).join('\n'));
+    return 0;
+  }
+  if (args[0] !== 'run' && !args.includes('--watch')) throw new Error('使い方: ai-ask-interceptor.mjs run | eval --file FILE | --watch');
+  if (process.env.AI_ASK_INTERCEPTOR === 'off') return 0;
+  const interval = Number(value('--interval', 30));
+  if (!Number.isFinite(interval) || interval <= 0) throw new Error('interval は正の秒数');
+  do {
+    const result = await run({ mode: value('--mode', 'shadow'), since: value('--since'), state: value('--state'), reports: value('--reports') }, deps);
+    if (!args.includes('--watch') || result.exitCode === 3) return result.exitCode;
+    await (deps?.sleep || sleep)(interval * 1000);
+  } while (true);
+}
+
+if (isEntry(import.meta.url)) {
+  try { process.exitCode = await main(); } catch { console.error('ai-ask-interceptor: 実行に失敗しました（秘密保護のため例外原文は出力しません）'); process.exitCode = 1; }
+}

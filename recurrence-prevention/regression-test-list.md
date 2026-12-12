@@ -148,3 +148,8 @@ imported_by: 作業用014（指示 20261211-1856-014-regression-list-source）
 - 発端：2026-12-12 07:26、ふわが河本さん（銘板写真）・伊藤さん（通勤手当の明細）へ、棚卸しも金さんの承認も無しに依頼を送った（指示 20261212-1040-014-human-ask-gate-failure）
 - 仕組み：`tools/lib/human-ask.mjs`、`tools/human-ask-ticket.mjs`（ticket / check / audit / eval）、`config/human-ask-routes.json`、送信の入口3つ（beeper-send・line-group-send・beeper-gateway）への組み込み、見張りの予約タスク（15分ごと）
 - テスト方法：(1) `node --test tools/human-ask-ticket.test.mjs` が全部通る（12/12 の実文 F1 がチケット無しで止まる、取り消し文 F2 は止まらない、ほか17項目） (2) gb-reports `human-ask-audit/status-<PC>.md` の最終実行が30分以内で、カナリアが ok (3) その週の audit 違反の件数と中身を数え、1件でもあれば原因と取り消しの有無を書く (4) ふわの自己点検「人の手間を犠牲にしていないか」の答えが、その日の audit 件数と一致しているか
+
+## RT-26 ふわの依頼・断念・丸投げを機械が差し戻す
+- テスト：`node --test tools/ai-ask-interceptor.test.mjs`。過去19件を基にした事故fixture全23文・許可3文・非該当6文が既存CI（tools/*.test.mjs）で毎回走る。
+- 自動解決（OTP・ログイン候補・画像遡及）、秘密の伏字、scope承認・再送防止・カナリアNG・Beeper未計測も外部通信なしで検証する。
+- 運用確認：`gb-reports/human-ask-intercepts/status-<hostname>.md` の時刻・件数・LLM可否・カナリアを読む。

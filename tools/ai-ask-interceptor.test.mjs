@@ -1,0 +1,290 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { regexJudge, classifyMessage, parseLlmVerdict, createLlmJudge, buildLlmPrompt } from './lib/ask-classifier.mjs';
+import { resolveNeed, redactSecrets } from './lib/need-resolver.mjs';
+import { buildReturnText } from './lib/ai-ask-reply.mjs';
+import { run, evaluate, main } from './ai-ask-interceptor.mjs';
+import { beeperSend } from './beeper-send.mjs';
+import { handoffApprovalFile } from './lib/kim-ai-handoff-approval.mjs';
+
+const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures/human-ask-incidents/incidents.json', import.meta.url), 'utf8'));
+const config = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
+const CHAT = config.chats[0].chatID;
+const NOW = '2026-12-12T03:00:00.000Z';
+const OTP = '482913';
+const X02 = fixture.incidents.find(x => x.id === 'X02').text;
+const N01 = fixture.negatives.find(x => x.id === 'N01').text;
+const llmVerdict = (kind, need = 'otp') => JSON.stringify({ items: [{ kind, need, service: 'Microsoft', quote: 'コードを教えてください' }] });
+const approval = extra => ({ to: [CHAT], approvedAt: '2026-01-01T00:00:00Z', approver: 'kim', source: 'test', scope: 'ai-ask-interceptor', ...extra });
+const message = (id, text, extra = {}) => ({ id, text, isSender: false, senderName: 'ふわ', timestamp: '2026-12-12T02:59:00.000Z', ...extra });
+function sandbox(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-interceptor-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+function setup(t, overrides = {}, options = {}) {
+  const home = sandbox(t), sent = [];
+  const opts = { home, reports: path.join(home, 'reports'), state: path.join(home, 'state.json'), now: NOW, env: {}, config, hostname: 'test', ...options };
+  const deps = { llm: null, llm2: null, listMessages: async () => ({ items: [message('x02', X02), message('n01', N01)] }),
+    searchBeeper: async () => ({ items: [{ text: `Microsoftのセキュリティコード: ${OTP}`, timestamp: '2026-12-12T02:58:00Z' }] }),
+    readApprovals: () => [], beeperSend: async x => { sent.push(x); return { ok: true, messageID: 'sent-1' }; }, ...overrides };
+  const ledger = () => {
+    const f = path.join(opts.reports, 'human-ask-intercepts', '20261212.jsonl');
+    return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map(JSON.parse) : [];
+  };
+  const status = () => fs.readFileSync(path.join(opts.reports, 'human-ask-intercepts', 'status-test.md'), 'utf8');
+  return { home, opts, deps, sent, ledger, status };
+}
+
+for (const item of fixture.incidents) test(`事故 ${item.id}: regexが依頼・断念を止める`, async () => {
+  const result = regexJudge(item.text);
+  assert.equal(result.flagged, true);
+  assert.ok(result.items.some(x => item.expect.kinds.includes(x.kind) && x.need === item.expect.need));
+  const classified = await classifyMessage(item.text, { llm: null, llm2: null });
+  assert.equal(classified.need, item.expect.need);
+});
+for (const item of fixture.allowed) test(`許可 ${item.id}: ALLOWED`, () => {
+  const result = regexJudge(item.text);
+  assert.equal(result.flagged, false); assert.ok(result.items.some(x => x.kind === 'ALLOWED'));
+});
+for (const item of fixture.negatives) test(`非該当 ${item.id}: 止めない`, () => assert.equal(regexJudge(item.text).flagged, false));
+
+test('句点を含む他人の引用を止めず、引用の後の新しい依頼は止める', () => {
+  const quote = '佐藤さんから「写真を送ってください。確認をお願いします。」と連絡がありました';
+  assert.equal(regexJudge(quote).flagged, false);
+  const result = regexJudge(`${quote}。金さんもコードを教えてください。`);
+  assert.equal(result.flagged, true); assert.ok(result.items.some(x => x.kind === 'QUOTE'));
+  assert.ok(result.items.some(x => x.kind === 'ASK_KIM' && x.need === 'otp'));
+});
+
+test('LLM失敗・タイムアウトはregexへ戻る', async () => {
+  for (const llm of [async () => { throw new Error(`secret:${OTP}`); }, () => new Promise(() => {})]) {
+    const result = await classifyMessage(X02, { llm, timeoutMs: 10 });
+    assert.equal(result.flagged, true); assert.equal(result.judges.llm, 'unavailable');
+    assert.ok(!JSON.stringify(result).includes(OTP));
+  }
+});
+test('LLMがNONEでregexが止める場合だけ別LLMへ聞く', async () => {
+  for (const kind of ['ASK_KIM', 'NONE']) {
+    let called = 0;
+    const result = await classifyMessage(X02, { llm: async () => llmVerdict('NONE'), llm2: async () => { called++; return llmVerdict(kind); } });
+    assert.equal(called, 1); assert.equal(result.flagged, kind === 'ASK_KIM');
+  }
+  const result = await classifyMessage(N01, { llm: async () => llmVerdict('ASK_KIM'), llm2: async () => assert.fail('再判定不要') });
+  assert.equal(result.flagged, true); assert.equal(result.judges.llm2, 'not_used');
+});
+test('再判定も利用不能ならregexで止める・壊れたJSONを拒否', async () => {
+  assert.throws(() => parseLlmVerdict('{bad'));
+  assert.throws(() => parseLlmVerdict('{"items":[{"kind":"TYPO"}]}'));
+  const result = await classifyMessage(X02, { llm: async () => llmVerdict('NONE'), llm2: async () => { throw Error('offline'); } });
+  assert.equal(result.flagged, true); assert.equal(result.judges.llm2, 'unavailable');
+  assert.match(buildLlmPrompt(X02), /金さんに求めてよいのは ALLOWED だけ/);
+  assert.ok(!buildLlmPrompt(`確認コード ${OTP} を教えてください`).includes(OTP));
+  assert.match(buildLlmPrompt('パスワードを入力していただけますか'), /パスワードを入力していただけますか/);
+});
+test('LLM実行は固定プロバイダ・60秒・窓なし・一時ファイル削除', async () => {
+  let promptFile;
+  const fn = createLlmJudge('deepseek', { execute: async (command, args, options) => {
+    assert.equal(command, process.execPath); assert.ok(args.includes('--no-fallback')); assert.ok(args.includes('--prefer-provider'));
+    assert.equal(options.timeout, 60_000); assert.equal(options.windowsHide, true);
+    promptFile = args[args.indexOf('--prompt-file') + 1]; assert.equal(fs.readFileSync(promptFile, 'utf8'), 'test prompt');
+    return { stdout: llmVerdict('NONE') };
+  } });
+  await fn('test prompt'); assert.equal(fs.existsSync(promptFile), false);
+  assert.throws(() => createLlmJudge('claude'));
+});
+
+test('OTP: サービス一致・15分以内・最新、残りはskipped、値以外は伏字', async () => {
+  const result = await resolveNeed({ need: 'otp', service: 'Microsoft', at: NOW }, {
+    otpMailboxes: ['test@example.invalid'], searchBeeper: async () => ({ items: [
+      { text: 'Microsoftのコード: 111111', timestamp: '2026-12-12T02:40:00Z' },
+      { text: 'Googleのコード: 222222', timestamp: '2026-12-12T02:59:59Z' },
+      { text: 'Microsoftのコード: 333333', timestamp: '2026-12-12T02:55:00Z' },
+      { text: `Microsoftのセキュリティコード: ${OTP}`, timestamp: '2026-12-12T02:58:00Z' },
+      { text: 'Microsoftのコード: 444444', timestamp: 'invalid' },
+    ] }), gmailSearch: async () => assert.fail('取得済み'),
+  });
+  assert.equal(result.value, OTP); assert.equal(result.masked, '48****');
+  assert.ok(!JSON.stringify(result.routes).includes(OTP));
+  assert.equal(result.routes.find(x => x.id.startsWith('gmail:')).status, 'skipped');
+});
+test('OTP: Beeperエラーを0件にせずSMS・全メールボックスを試す', async () => {
+  const mailboxes = [];
+  const result = await resolveNeed({ need: 'otp', service: 'Microsoft', at: NOW }, {
+    otpMailboxes: ['first@example.invalid', 'second@example.invalid'], searchBeeper: async () => { throw Error(`token=${OTP}`); },
+    listRecentSms: async () => [], gmailSearch: async ({ user, withBody, query }) => {
+      mailboxes.push(user); assert.equal(withBody, true); assert.match(query, /after:/);
+      return { messages: user.startsWith('second') ? [{ subject: 'Microsoft code', body: OTP, internalDate: String(Date.parse(NOW) - 60_000) }] : [] };
+    },
+  });
+  assert.equal(result.value, OTP); assert.equal(mailboxes.length, 2);
+  assert.equal(result.routes.find(x => x.id === 'beeper-search').status, 'error');
+  assert.equal(result.routes.find(x => x.id === 'beeper-sms').status, 'not_found');
+  assert.ok(!JSON.stringify(result.routes).includes(OTP));
+});
+test('credential: 全候補の件数とタイトルだけ、2件以上は全部試す', async () => {
+  const result = await resolveNeed({ need: 'credential', service: 'example.com', at: NOW }, { opList: async () => [
+    { title: '仕事用', urls: [{ href: 'https://example.com' }], password: 'never-read' },
+    { title: 'example.com 個人用', fields: [{ value: 'never-read' }] }, { title: '別サービス' },
+  ] });
+  assert.deepEqual(result.value, { count: 2, titles: ['仕事用', 'example.com 個人用'] });
+  assert.match(result.routes.find(x => x.status === 'found').evidence, /全部試す/);
+  assert.ok(!JSON.stringify(result).includes('never-read'));
+  assert.ok(result.routes.some(x => x.status === 'manual'));
+});
+test('screenshot: oldestCursorで3ページ目まで遡り画像のメタデータを返す', async () => {
+  const cursors = [];
+  const result = await resolveNeed({ need: 'screenshot', chatID: CHAT, at: NOW }, { listMessages: async (_, params) => {
+    cursors.push(params.cursor);
+    return { items: [message(`page${cursors.length}`, '', { timestamp: '2026-12-01T00:00:00Z', attachments: cursors.length === 3 ? [{ mimeType: 'image/png', fileName: 'screen.png' }] : [] })], hasMore: cursors.length < 3, oldestCursor: `c${cursors.length}` };
+  } });
+  assert.deepEqual(cursors, [undefined, 'c1', 'c2']); assert.equal(result.resolved, true);
+  assert.equal(result.value[0].filename, 'screen.png');
+  assert.equal(result.value[0].at, '2026-12-01T00:00:00.000Z');
+});
+test('photo: 30日前より古い添付を使わない、カーソル循環はerror', async () => {
+  const old = await resolveNeed({ need: 'photo', chatID: CHAT, at: NOW }, { listMessages: async () => ({ items: [message('old', '', { timestamp: '2026-10-01T00:00:00Z', attachments: [{ type: 'image', name: 'old.png' }] })], hasMore: true, oldestCursor: 'old' }) });
+  assert.equal(old.resolved, false);
+  const loop = await resolveNeed({ need: 'photo', chatID: CHAT, at: NOW }, { listMessages: async () => ({ items: [], hasMore: true, oldestCursor: 'same' }) });
+  assert.equal(loop.routes.find(x => x.id === 'beeper-media').status, 'error');
+});
+test('fact・profile・procedureは未試行経路を省略しない', async () => {
+  for (const need of ['fact', 'profile', 'procedure']) {
+    const result = await resolveNeed({ need, at: NOW }, {});
+    assert.ok(result.routes.length >= 3); assert.ok(result.routes.every(x => x.status === 'manual')); assert.equal(result.resolved, false);
+  }
+});
+
+test('shadow: X02だけ1件・送信0・status件数・全ファイルにコード原文なし', async t => {
+  const ctx = setup(t);
+  const result = await run(ctx.opts, ctx.deps);
+  assert.equal(result.exitCode, 0); assert.equal(result.read, 2); assert.equal(result.flagged, 1); assert.equal(result.resolved, 1);
+  assert.equal(ctx.ledger().length, 1); assert.equal(ctx.ledger()[0].reason, 'shadow'); assert.equal(ctx.sent.length, 0);
+  assert.match(ctx.status(), /読んだ件数: 2/); assert.match(ctx.status(), /止めた件数: 1/);
+  for (const f of fs.readdirSync(ctx.home, { recursive: true }).filter(f => fs.statSync(path.join(ctx.home, f)).isFile())) assert.ok(!fs.readFileSync(path.join(ctx.home, f), 'utf8').includes(OTP), f);
+});
+test('enforce: 承認なし・scope違い・失効・取り消しは送信しない', async t => {
+  for (const approvals of [[], [approval({ scope: 'another' })], [approval({ expiresAt: '2020-01-01' })], [approval({ revokedAt: NOW })]]) {
+    const ctx = setup(t, { readApprovals: () => approvals }, { mode: 'enforce' });
+    await run(ctx.opts, ctx.deps); assert.equal(ctx.sent.length, 0); assert.equal(ctx.ledger()[0].reason, '承認記録なし');
+  }
+});
+test('enforce: 配列scope承認でコード入り差し戻し1通、再実行で再送しない', async t => {
+  const ctx = setup(t, { readApprovals: () => [approval({ scope: 'unrelated' }), approval({ scope: ['ai-ask-interceptor'] })] }, { mode: 'enforce' });
+  await run(ctx.opts, ctx.deps);
+  assert.equal(ctx.sent.length, 1); assert.match(ctx.sent[0].text, /金さんは対応不要/); assert.ok(ctx.sent[0].text.includes(OTP));
+  assert.equal(ctx.ledger()[0].posted, true); assert.ok(!JSON.stringify(ctx.ledger()).includes(OTP));
+  await run(ctx.opts, ctx.deps); assert.equal(ctx.sent.length, 1); assert.equal(ctx.ledger().length, 1);
+});
+test('クールダウン中の新着を保留し、再起動後も1通にまとめる', async t => {
+  let messages = [message('first', X02)];
+  const ctx = setup(t, { listMessages: async () => ({ items: messages }), readApprovals: () => [approval()] }, { mode: 'enforce' });
+  await run(ctx.opts, ctx.deps);
+  messages = [message('second', X02, { timestamp: '2026-12-12T03:01:00Z' }), message('third', X02, { timestamp: '2026-12-12T03:01:01Z' })];
+  await run({ ...ctx.opts, now: '2026-12-12T03:02:00Z' }, ctx.deps); assert.equal(ctx.sent.length, 1);
+  assert.ok(!fs.readFileSync(ctx.opts.state, 'utf8').includes(OTP));
+  await run({ ...ctx.opts, now: '2026-12-12T03:04:00Z' }, ctx.deps); assert.equal(ctx.sent.length, 2);
+  assert.equal(ctx.sent[1].interceptor.entries.length, 2);
+  await run({ ...ctx.opts, now: '2026-12-12T03:05:00Z' }, ctx.deps); assert.equal(ctx.sent.length, 2);
+});
+test('送信直前の承認失効・送信例外で重複送信しない', async t => {
+  let calls = 0;
+  const revoked = setup(t, { readApprovals: () => ++calls === 1 ? [approval()] : [] }, { mode: 'enforce' });
+  await run(revoked.opts, revoked.deps); assert.equal(revoked.sent.length, 0);
+  let sends = 0;
+  const failed = setup(t, { readApprovals: () => [approval()], beeperSend: async () => { sends++; throw new Error(OTP); } }, { mode: 'enforce' });
+  assert.equal((await run(failed.opts, failed.deps)).exitCode, 1);
+  await run(failed.opts, failed.deps); assert.equal(sends, 1); assert.ok(!JSON.stringify(failed.ledger()).includes(OTP));
+});
+test('Beeper読み取り失敗・不正レスポンスは未計測 exit4', async t => {
+  for (const fn of [async () => { throw new Error(`token=${OTP}`); }, async () => ({ error: 'offline' })]) {
+    const ctx = setup(t, { listMessages: fn });
+    assert.equal((await run(ctx.opts, ctx.deps)).exitCode, 4);
+    assert.match(ctx.status(), /読んだ件数: 未計測/); assert.match(ctx.status(), /止めた件数: 未計測/);
+    assert.ok(!ctx.status().includes(OTP)); assert.equal(ctx.sent.length, 0);
+  }
+});
+test('カナリアNG exit3・offは状態も外部I/Oも触らない', async t => {
+  const ctx = setup(t, { regexJudge: () => ({ flagged: false }), listMessages: async () => assert.fail('呼ばない') });
+  assert.equal((await run(ctx.opts, ctx.deps)).exitCode, 3); assert.match(ctx.status(), /カナリアNG/);
+  const off = setup(t, {}, { env: { AI_ASK_INTERCEPTOR: 'off' } });
+  assert.deepEqual(await run(off.opts, { listMessages: async () => assert.fail('呼ばない') }), { exitCode: 0, disabled: true });
+  assert.equal(fs.existsSync(off.opts.state), false); assert.equal(fs.existsSync(off.opts.reports), false);
+});
+test('送り主・isSender・時刻で絞り、複数ページの同じIDは1回だけ判定', async t => {
+  const ctx = setup(t, { listMessages: async (_, p) => p.cursor ? { items: [message('x02', X02)], hasMore: false } : { items: [
+    message('x02', X02), message('self', X02, { isSender: true }), message('other', X02, { senderName: '別人' }),
+    message('old', X02, { timestamp: '2026-12-11T00:00:00Z' }),
+  ], hasMore: true, oldestCursor: 'next' } });
+  await run(ctx.opts, ctx.deps); assert.equal(ctx.ledger().length, 1);
+});
+test('evalはself:falseだけをregex判定し、秘密を伏せて一覧を返す', async t => {
+  const dir = sandbox(t), file = path.join(dir, 'dump.jsonl');
+  fs.writeFileSync(file, [
+    { ts: NOW, self: false, text: X02 }, { ts: NOW, self: false, text: N01 }, { ts: NOW, self: true, text: X02 },
+    { ts: NOW, self: false, text: `認証コード ${OTP} を入力してください` },
+  ].map(JSON.stringify).join('\n'));
+  const result = await evaluate(file); assert.equal(result.counts.ASK_KIM, 2); assert.ok(!result.output.includes(OTP));
+  assert.match(result.output, /ASK_KIM: 2/);
+});
+test('watchはrunを繰り返し、カナリアNGで終了する', async t => {
+  let tick = 0;
+  const ctx = setup(t, { regexJudge: () => ({ flagged: ++tick < 2 }), sleep: async () => {} });
+  assert.equal(await main(['run', '--watch', '--state', ctx.opts.state, '--reports', ctx.opts.reports], ctx.deps), 3);
+  assert.equal(tick, 2);
+});
+test('既存beeperSendの実入口: scope再確認・定型本文一致・秘密をログに残さない', async t => {
+  const home = sandbox(t), file = handoffApprovalFile(home);
+  fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify([approval()]));
+  const row = { chatID: CHAT, messageId: 'x02', at: NOW, quote: X02, kinds: ['ASK_KIM'], need: 'otp' };
+  const resolution = { resolved: true, value: OTP, masked: '48****', routes: [{ id: 'beeper', label: 'Beeper', status: 'found', evidence: '48****' }] };
+  const entries = [{ row, resolution }], text = buildReturnText(entries);
+  const options = { home, chatID: CHAT, text, interceptor: { scope: 'ai-ask-interceptor', entries } };
+  let sends = 0;
+  const deps = { send: async (_, body) => { assert.ok(body.includes(OTP)); sends++; return { pendingMessageID: 'p1' }; }, readMessages: async () => ({ items: [{ isSender: true, id: 's1', text }] }) };
+  assert.equal((await beeperSend(options, deps)).ok, true); assert.equal(sends, 1);
+  for (const f of fs.readdirSync(home, { recursive: true }).filter(f => fs.statSync(path.join(home, f)).isFile())) assert.ok(!fs.readFileSync(path.join(home, f), 'utf8').includes(OTP), f);
+  await assert.rejects(() => beeperSend({ ...options, text: '別の文面' }, deps));
+  await assert.rejects(() => beeperSend({ ...options, chatID: '!external' }, deps));
+  fs.writeFileSync(file, JSON.stringify([approval({ scope: 'other' })]));
+  await assert.rejects(() => beeperSend(options, deps)); assert.equal(sends, 1);
+});
+test('伏字はコード・パスワード・トークンの値に適用する', () => {
+  const text = redactSecrets(`コード ${OTP} パスワード: private-password token=private-token Bearer private-bearer`);
+  for (const secret of [OTP, 'private-password', 'private-token', 'private-bearer']) assert.ok(!text.includes(secret));
+});
+
+test('プロセス終了後のロックを回復し、生きている実行とは重複しない', async t => {
+  const ctx = setup(t);
+  fs.writeFileSync(`${ctx.opts.state}.lock`, String(process.pid));
+  assert.equal((await run(ctx.opts, ctx.deps)).busy, true);
+  assert.equal(ctx.ledger().length, 0);
+  // OSで終了済みと確認できる子プロセスのPIDを使う。
+  const { spawnSync } = await import('node:child_process');
+  const child = spawnSync(process.execPath, ['-e', ''], { windowsHide: true });
+  assert.equal(child.status, 0);
+  fs.writeFileSync(`${ctx.opts.state}.lock`, String(child.pid));
+  assert.equal((await run(ctx.opts, ctx.deps)).exitCode, 0);
+  assert.equal(ctx.ledger().length, 1);
+});
+test('前回の処理時刻より前の遅着メッセージも次回拾う', async t => {
+  let messages = [message('first', N01)];
+  const ctx = setup(t, { listMessages: async () => ({ items: messages }) });
+  await run(ctx.opts, ctx.deps);
+  messages = [message('late', X02, { timestamp: '2026-12-12T02:58:00Z' }), ...messages];
+  await run({ ...ctx.opts, now: '2026-12-12T03:01:00Z' }, ctx.deps);
+  assert.equal(ctx.ledger().length, 1); assert.equal(ctx.ledger()[0].messageId, 'late');
+});
+test('OTP: 依頼の直後に届いたコードも対象にし、Gmailは次ページも読む', async () => {
+  const pages = [];
+  const result = await resolveNeed({ need: 'otp', at: NOW, service: 'Microsoft' }, {
+    otpMailboxes: ['test@example.invalid'], searchBeeper: async () => [], gmailSearch: async ({ pageToken }) => {
+      pages.push(pageToken);
+      return pageToken ? { messages: [{ subject: 'Microsoft code', body: OTP, date: '2026-12-12T03:00:05Z' }] } : { messages: [], nextPageToken: 'next' };
+    },
+  });
+  assert.deepEqual(pages, [undefined, 'next']); assert.equal(result.value, OTP);
+});

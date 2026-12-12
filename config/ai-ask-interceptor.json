@@ -1,0 +1,8 @@
+{
+  "chats": [{ "chatID": "!YwWznACGzuXQ7e5dcBjZ:beeper.local", "name": "ふわ", "aiSenderNames": ["ふわ"] }],
+  "otpMailboxes": ["kim@orgiast.jp"],
+  "llmProvider": "deepseek",
+  "llm2Provider": "mistral",
+  "approvalScope": "ai-ask-interceptor",
+  "postCooldownMinutes": 3
+}

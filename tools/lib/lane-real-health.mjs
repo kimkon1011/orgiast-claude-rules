@@ -98,6 +98,7 @@ export const billingFailure = text => {
 };
 // 文言に 429 を含む billing は偽の billing（実際は quota）。判定補助。
 export const billingWithQuotaHint = text => billingFailure(text) && (http429(text) || chatgptUsageLimit(text) || /rate[_ .-]?limit|cooldown/i.test(String(text)));
+export const transientNetworkFailure = text => /network:\s*fetch failed|\bfetch failed\b|\btimeout(?: after)?\b|\btimed out\b|ETIMEDOUT|ECONNRESET|ENETUNREACH|EAI_AGAIN/i.test(String(text));
 // Provider timestamps without an offset are interpreted in the host timezone.
 export function quotaReset(text) {
   return Date.parse(String(text).match(/(?:reset(?:s|ting)?(?: at)?|retry at)\s*[:=]?\s*(\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)?)/i)?.[1]);
@@ -117,7 +118,7 @@ export function realLaneStats(home, now = Date.now()) {
     if (!Number.isFinite(at) || at < now - 86400_000 || at > now) continue;
     const status = normalizeExecutorStatus(row);
     if (status === 'unrouted' || !row.provider) continue;
-    const s = providers[row.provider] ||= { calls: 0, failures: 0, quotaCalls: 0, billingCalls: 0, lastBillingAt: 0, failRate: 0, reasons: {}, until: null, lastOkAt: 0, lastQuotaAt: 0, events: [] };
+    const s = providers[row.provider] ||= { calls: 0, failures: 0, transientNetworkCalls: 0, quotaCalls: 0, billingCalls: 0, lastBillingAt: 0, failRate: 0, reasons: {}, until: null, lastOkAt: 0, lastQuotaAt: 0, events: [] };
     s.calls++;
     const event = { at };
     s.events.push(event);
@@ -146,6 +147,13 @@ export function realLaneStats(home, now = Date.now()) {
       if (Number.isFinite(until) && (!s.until || until > s.until)) s.until = until;
       continue;
     }
+    // A host/network outage affects several lanes at once and is not a provider-local
+    // fault. Do not let transport-only failures trip the repair-first gate.
+    if (!authFailure && transientNetworkFailure(detail)) {
+      s.transientNetworkCalls++;
+      event.transientNetwork = true;
+      continue;
+    }
     s.failures++;
     const http = detail.match(/(?:HTTP[ _:]*|(?:^|\s))([45]\d\d)\b/i)?.[1];
     const reason = authFailure && /\b401\b/.test(detail) ? 'HTTP 401' : redactAll(http ? `HTTP ${http}` : laneErrorText(row.reason || row.stderr || row.stderrTail || row.spawnError || row.status, row.provider).split(/\r?\n/)[0]).slice(0, 180);
@@ -159,6 +167,8 @@ export function realLaneStats(home, now = Date.now()) {
 
 export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAutoProbes) {
   const stats = realLaneStats(home, now);
+  let cooldowns = {};
+  try { cooldowns = JSON.parse(fs.readFileSync(path.join(home, '.claude/provider-cooldown.json'), 'utf8').replace(/^\uFEFF/, '')); } catch {}
   for (const [lane, state] of Object.entries(health.lanes)) {
     const s = stats[lane];
     if (s) state.real24h = s;
@@ -175,6 +185,10 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     }
     const errorQuota = quotaFailure(state.error) && !(billingFailure(state.error) && !billingWithQuotaHint(state.error));
     const errorUntil = quotaReset(state.error);
+    const providerCooldown = cooldowns[lane];
+    const providerCooldownUntil = millis(providerCooldown?.until);
+    const activeUsageCooldown = Number.isFinite(providerCooldownUntil) && providerCooldownUntil > now
+      && /^(?:daily_limit|usage_limit(?:_no_fallback)?|lane_doctor_usage_limit|quota_wait)$/.test(String(providerCooldown?.reason || ''));
     // A direct probe success after the last 429 proves the quota window is over.
     const probeOkAt = millis(state.lastProbeOkAt) || 0;
     const ledgerQuota = s?.quotaCalls && (!s.until || s.until > now) && s.lastQuotaAt > Math.max(s.lastOkAt || 0, probeOkAt);
@@ -182,8 +196,8 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     const stateUntil = millis(state.until);
     const cooldownQuota = !state.alive && quotaFailure(state.reason)
       && Number.isFinite(stateUntil) && stateUntil > now;
-    const quota = ledgerQuota || (errorQuota && (!Number.isFinite(errorUntil) || errorUntil > now)) || cooldownQuota;
-    const until = Math.max(ledgerQuota ? s.until || 0 : 0,
+    const quota = activeUsageCooldown || ledgerQuota || (errorQuota && (!Number.isFinite(errorUntil) || errorUntil > now)) || cooldownQuota;
+    const until = Math.max(activeUsageCooldown ? providerCooldownUntil : 0, ledgerQuota ? s.until || 0 : 0,
       errorQuota && errorUntil > now ? errorUntil : 0, cooldownQuota ? stateUntil : 0) || null;
     // Evaluate only calls after the latest proven recovery, independent of ledger order.
     const lastOkAt = Math.max(s?.lastOkAt || 0, probeOkAt);
@@ -197,6 +211,10 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     if (freshAuth) {
       state.reason = lane === 'codex' ? 'dead:oauth_consent' : 'auth_invalid';
       delete state.until;
+    } else if (activeUsageCooldown) {
+      state.alive = false;
+      state.reason = 'quota_wait';
+      state.until = providerCooldownUntil;
     } else if (calls.length >= 5 && failures.length / calls.length >= .5) {
       const authFailures = failures.filter(isAuth);
       const authDominant = authFailures.length >= AUTH_MIN_FAILURES && authFailures.length / failures.length >= AUTH_DOMINANT_RATIO;

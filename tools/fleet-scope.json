@@ -155,6 +155,11 @@
       "reason": "000（kim-PC）だけで受信ルーターを登録し、同じ新着の重複配送を防ぐ"
     },
     {
+      "path": "tools/register-approval-signer.ps1",
+      "scope": "kim-only",
+      "reason": "kim-PC(000)の署名承認の受け口(127.0.0.1:8787)を常駐させるタスク登録。他PCには登録しない"
+    },
+    {
       "path": "tools/register-secretary-uptime.ps1",
       "scope": "kim-only",
       "reason": "kim-PCの秘書ゲートウェイ3939と秘書3940を監視するタスク登録。他PCには登録しない"

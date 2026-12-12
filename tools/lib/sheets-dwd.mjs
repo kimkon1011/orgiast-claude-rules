@@ -310,10 +310,12 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
         { updateSheetProperties: { properties: { sheetId: tab.sheetId, gridProperties: { frozenRowCount: 1 } }, fields: 'gridProperties.frozenRowCount' } },
       ] });
     }
-    const range = `${quoteTab(title)}!A1:M1`;
+    const range = `${quoteTab(title)}!A1:${columnLetters(header.length)}1`;
     const existing = await get(id, range);
     if (!existing.length) await request(id, `/values/${encodeURIComponent(range)}?valueInputOption=RAW`, 'PUT', { range, majorDimension: 'ROWS', values: [header] });
-    else if (JSON.stringify(existing[0]) !== JSON.stringify(header)) throw new Error('Output tab header mismatch; no rows changed');
+    else if (existing[0].length < header.length || header.some((cell, i) => String(existing[0][i] ?? '') !== String(cell ?? ''))) {
+      throw new Error('Output tab header mismatch; no rows changed');
+    }
     return tab;
   }
   return { metadata, get, append, update, batchUpdate, ensure };

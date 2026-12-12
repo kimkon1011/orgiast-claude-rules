@@ -31,9 +31,10 @@ export function assertNoHandback(text, { env = process.env, temaMode = 'block', 
     fs.appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), channel, source, text: body, findings: tema.findings }) + '\n', 'utf8');
   }
   if (!tema.ok) { const error = new Error(formatTemaFindings(tema.findings)); error.code = 'TEMA_BLOCKED'; error.findings = tema.findings; throw error; }
-  // ユーザーから受けた依頼の横流し（kim 2026-12-13）は handback 判定より先に止める。
-  assertNoUserTaskDelegation(text, { env, purpose });
   const humanOnly = hasHumanOnly(text) || Boolean(record?.humanOnly);
+  // ユーザーから受けた依頼の横流し（kim 2026-12-13）は handback 判定より先に止める。
+  // 免除の基準は handback と揃える（本文のタグだけでなく、保存済み tema record の humanOnly も免除）。
+  if (!humanOnly) assertNoUserTaskDelegation(text, { env, purpose });
   const hits = humanOnly ? [] : findHandback(body);
   if (!hits.length) {
     if (!dryRun && record && !tema.findings.length) saveTemaRecord(body, { ...parseTemaRecord(inspection), ...(humanOnly ? { humanOnly: true } : {}) }, { home, channel });

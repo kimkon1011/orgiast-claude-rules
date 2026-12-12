@@ -154,7 +154,7 @@ export async function main(args = process.argv.slice(2), deps = {}) {
     const result = evaluateJsonl(value(args, '--jsonl'));
     console.log(JSON.stringify(result, null, 2)); return 0;
   }
-  console.error('使い方: human-ask-gate.mjs ticket new|validate / check / audit / eval'); return 1;
+  console.error('使い方: human-ask-ticket.mjs ticket new|validate / check / audit / eval'); return 1;
 }
 
 if (isEntry(import.meta.url)) {

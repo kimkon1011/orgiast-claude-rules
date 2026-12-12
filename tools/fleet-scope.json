@@ -2612,6 +2612,12 @@
       "scope": "fleet",
       "step": "classifier-settings",
       "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/register-human-ask-audit.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "依頼チケット監査の15分ごとの予約タスクを全PCで登録する"
     }
   ]
 }

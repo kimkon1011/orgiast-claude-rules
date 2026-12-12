@@ -5,10 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { detectAsks, loadRoutes, validateAsk } from './lib/human-ask.mjs';
 import { createGatewayServer } from './beeper-gateway.mjs';
-import { evaluateJsonl, runAudit } from './human-ask-gate.mjs';
+import { evaluateJsonl, runAudit } from './human-ask-ticket.mjs';
 import { main as lineMain } from './line-group-send.mjs';
 import { withTema } from './test-fixtures/tema-record.mjs';
 
@@ -21,6 +22,17 @@ const CHAT = '!group:beeper.local';
 const asks = detectAsks(F1).hard;
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'human-ask-test-'));
 const codes = result => result.violations.map(item => item.code);
+
+test('standing は本文sha256一致で pass、1文字違いは通常どおり block', () => {
+  const bodySha256 = createHash('sha256').update(F1).digest('hex');
+  const standing = { id: 'standing-fixture', approvedBy: 'kim', approvedOn: '2026-11-19', bodySha256 };
+  const passed = validateAsk({ text: F1, chatID: CHAT, tickets: [], routesConfig, now: NOW, env: {}, standing });
+  assert.equal(passed.decision, 'pass');
+  assert.equal(passed.standing, standing.id);
+  const blocked = validateAsk({ text: `${F1}。`, chatID: CHAT, tickets: [], routesConfig, now: NOW, env: {}, standing });
+  assert.equal(blocked.decision, 'block');
+  assert.ok(codes(blocked).includes('NO_TICKET'));
+});
 
 function goodTicket(ask, id, overrides = {}, text = F1, now = NOW) {
   return {

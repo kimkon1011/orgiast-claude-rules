@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isInternalBeeperChat } from './internal-senders.mjs';
 
@@ -93,11 +94,15 @@ export function humanAskMode(env = process.env) {
   return 'enforce';
 }
 
-export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRoutes(), now = new Date(), env = process.env, home, isInternalChat = isInternalBeeperChat } = {}) {
+export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRoutes(), now = new Date(), env = process.env, home, isInternalChat = isInternalBeeperChat, standing } = {}) {
   const asks = detectAsks(text);
   const mode = humanAskMode(env);
   if (mode === 'off') return { decision: 'pass', asks, violations: [] };
   if (!asks.hard.length || (routesConfig.aiChats || []).includes(chatID)) return { decision: 'pass', asks, violations: [] };
+  const bodySha256 = createHash('sha256').update(String(text ?? '')).digest('hex');
+  if (standing?.id && standing.approvedBy === 'kim' && standing.bodySha256 === bodySha256) {
+    return { decision: 'pass', asks, violations: [], standing: standing.id };
+  }
   const violations = [];
   const used = new Map();
   const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
@@ -107,7 +112,7 @@ export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRou
   for (const ask of asks.hard) {
     const matches = tickets.filter(ticket => covers(ticket, ask.sentence));
     if (!matches.length) {
-      violations.push(violation('NO_TICKET', '人に頼む前に経路の棚卸しチケットを作る：node tools/human-ask-gate.mjs ticket new …', { sentence: ask.sentence }));
+      violations.push(violation('NO_TICKET', '人に頼む前に経路の棚卸しチケットを作る：node tools/human-ask-ticket.mjs ticket new …', { sentence: ask.sentence }));
       continue;
     }
     const ticket = matches[0];

@@ -4,7 +4,7 @@
 
 ## 1. 人に頼む前（毎回）
 1. 頼みたい文を1依頼ずつに分ける（2件を1通に相乗りさせない）。
-2. 1依頼ごとに、gb-reports `human-ask-tickets/<id>.json` を置く。雛形は `node tools/human-ask-gate.mjs ticket new --need <photo|document|info|action> --chat <chatID> --recipient <名> --ask "<依頼の原文>"`（node が使えない場合は既存チケットを写して書く）。
+2. 1依頼ごとに、gb-reports `human-ask-tickets/<id>.json` を置く。雛形は `node tools/human-ask-ticket.mjs ticket new --need <photo|document|info|action> --chat <chatID> --recipient <名> --ask "<依頼の原文>"`（node が使えない場合は既存チケットを写して書く）。
 3. 雛形に並んだ経路（例：写真なら Beeper の添付／Drive「受信添付」／Drive 全文検索（画像の文字も引ける）／Gmail 添付／gb-reports／会議記録／メーカー公式仕様／他PC）を全部試し、結果と証跡（どこを・いつ・何で調べ・何が出たか）を書く。1つでも見つかれば頼まない。
 4. 「それが無くても決定を実行できるか」に はい なら頼まずに実行する。「前提が自分で足したもの」なら、前提を外して進める。本当に危険なら金さんに はい/いいえ を1回だけ出す。
 5. それでも頼むとき、宛先が社外の人を含むチャットなら、送る本文の全文を金さんに見せ、「送ってよい」の原文と時刻をチケットの kimApproval に書く。

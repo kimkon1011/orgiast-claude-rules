@@ -173,11 +173,30 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   if (!text) throw new Error('本文が空です');
   // Strip HUMAN-ONLY tag for validation but still validate regardless of its presence
   const validationText = stripHumanOnly(text).trim();
+  let item;
+  let standingEvidence;
+  try {
+    const queue = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'reply-queue', 'queue.json'), 'utf8'));
+    const candidate = queue.items?.[queueID];
+    if (candidate?.decision?.reason?.includes('"type":"standing-approval"')) {
+      item = verifyReceipt(home, queueID, receiptID);
+      const date = item.message?.replace(/^daily-post:/, '');
+      const chat = await findChat(TITLE, readChats);
+      const { evidence } = assertStandingScope({ home, date, text: validationText, now: clock() });
+      if (item.category !== 'daily-post' || item.channel !== 'line' || item.from?.name !== TITLE || chat.id !== chatID || item.thread !== chatID
+        || item.body !== validationText || item.draft?.text !== validationText || item.decision?.finalText !== validationText || item.decision?.reason !== evidence) {
+        throw new Error('常設承認の本文・宛先・根拠が一致しません');
+      }
+      standingEvidence = JSON.parse(evidence);
+    }
+  } catch (error) {
+    if (item || error?.message === '常設承認の本文・宛先・根拠が一致しません') throw error;
+  }
   if (humanAskMode(options.env || process.env) !== 'off') {
     let askTickets;
     try { askTickets = loadTickets(options.askTickets || [], options.ticketDir || resolveTicketDir({ home })); }
     catch (error) { if (humanAskMode(options.env || process.env) !== 'warn') throw Object.assign(error, { exitCode: 5 }); else askTickets = []; }
-    const askResult = validateAsk({ text: validationText, chatID, tickets: askTickets, routesConfig: options.routesConfig || loadRoutes(), now: clock(), env: options.env || process.env });
+    const askResult = validateAsk({ text: validationText, chatID, tickets: askTickets, routesConfig: options.routesConfig || loadRoutes(), now: clock(), env: options.env || process.env, standing: standingEvidence });
     if (askResult.decision === 'block') throw Object.assign(new Error(formatViolations(askResult)), { exitCode: 5, result: askResult });
   }
   if (!options.skipHandbackGuard) {
@@ -192,7 +211,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   if (findSecretaryBookingUrls(text).length) throw Object.assign(new Error(SECRETARY_BOOKING_URL_REASON), { exitCode: 1 });
 
   // 1. Receipt 検証
-  const item = verifyReceipt(home, queueID, receiptID);
+  item ||= verifyReceipt(home, queueID, receiptID);
   const standing = item.decision?.reason?.includes('"type":"standing-approval"');
   if (standing && rawText !== text) throw new Error('常設承認の本文が変更されています');
   const validateStanding = async () => {
@@ -205,7 +224,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     }
     return date;
   };
-  if (standing) await validateStanding();
+  if (standing && !standingEvidence) await validateStanding();
 
   // 2. レート制限チェック
   checkRateLimit(chatID, home);

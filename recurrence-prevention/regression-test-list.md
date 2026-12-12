@@ -146,5 +146,5 @@ imported_by: 作業用014（指示 20261211-1856-014-regression-list-source）
 
 ## RT-25 人に頼む送信は依頼チケット無しでは送れず、すり抜けは15分以内に見つかる
 - 発端：2026-12-12 07:26、ふわが河本さん（銘板写真）・伊藤さん（通勤手当の明細）へ、棚卸しも金さんの承認も無しに依頼を送った（指示 20261212-1040-014-human-ask-gate-failure）
-- 仕組み：`tools/lib/human-ask.mjs`、`tools/human-ask-gate.mjs`（ticket / check / audit / eval）、`config/human-ask-routes.json`、送信の入口3つ（beeper-send・line-group-send・beeper-gateway）への組み込み、見張りの予約タスク（15分ごと）
-- テスト方法：(1) `node --test tools/human-ask-gate.test.mjs` が全部通る（12/12 の実文 F1 がチケット無しで止まる、取り消し文 F2 は止まらない、ほか17項目） (2) gb-reports `human-ask-audit/status-<PC>.md` の最終実行が30分以内で、カナリアが ok (3) その週の audit 違反の件数と中身を数え、1件でもあれば原因と取り消しの有無を書く (4) ふわの自己点検「人の手間を犠牲にしていないか」の答えが、その日の audit 件数と一致しているか
+- 仕組み：`tools/lib/human-ask.mjs`、`tools/human-ask-ticket.mjs`（ticket / check / audit / eval）、`config/human-ask-routes.json`、送信の入口3つ（beeper-send・line-group-send・beeper-gateway）への組み込み、見張りの予約タスク（15分ごと）
+- テスト方法：(1) `node --test tools/human-ask-ticket.test.mjs` が全部通る（12/12 の実文 F1 がチケット無しで止まる、取り消し文 F2 は止まらない、ほか17項目） (2) gb-reports `human-ask-audit/status-<PC>.md` の最終実行が30分以内で、カナリアが ok (3) その週の audit 違反の件数と中身を数え、1件でもあれば原因と取り消しの有無を書く (4) ふわの自己点検「人の手間を犠牲にしていないか」の答えが、その日の audit 件数と一致しているか

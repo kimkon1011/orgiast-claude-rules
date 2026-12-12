@@ -1,13 +1,14 @@
 param(
-  [string]$Repo = (Split-Path -Parent $PSScriptRoot),
+  [string]$Repo,
   [string]$GbReports,
   [ValidateRange(1, 1440)][int]$IntervalMinutes = 15,
   [switch]$WhatIf
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
 $taskName = 'OrgiastHumanAskAudit'
-$repoPath = [IO.Path]::GetFullPath($Repo)
+$repoPath = if ($Repo) { [IO.Path]::GetFullPath($Repo) } else { Resolve-RegisterRepoRoot -Fallback (Split-Path -Parent $PSScriptRoot) -RequiredPaths @('tools\human-ask-ticket.mjs', 'tools\run-hidden.vbs') }
 $sharedReports = 'G:\.shortcut-targets-by-id\1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi\gb-reports'
 if (-not $GbReports) {
   $GbReports = if (Test-Path -LiteralPath $sharedReports -PathType Container) {
@@ -18,9 +19,9 @@ if (-not $GbReports) {
 }
 $reportsPath = [IO.Path]::GetFullPath($GbReports)
 $runner = Join-Path $repoPath 'tools\run-hidden.vbs'
-$audit = Join-Path $repoPath 'tools\human-ask-gate.mjs'
+$audit = Join-Path $repoPath 'tools\human-ask-ticket.mjs'
 if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw "run-hidden.vbs not found: $runner" }
-if (-not (Test-Path -LiteralPath $audit -PathType Leaf)) { throw "human-ask-gate.mjs not found: $audit" }
+if (-not (Test-Path -LiteralPath $audit -PathType Leaf)) { throw "human-ask-ticket.mjs not found: $audit" }
 $node = (Get-Command node -ErrorAction Stop).Source
 $wscript = Join-Path $env:WINDIR 'System32\wscript.exe'
 $quoted = @($runner, $node, $audit, 'audit', '--hours', '2', '--gb-reports', $reportsPath) |
@@ -40,6 +41,6 @@ if ($WhatIf) { return }
 $action = New-ScheduledTaskAction -Execute $wscript -Argument $arguments -WorkingDirectory $repoPath
 $trigger = New-ScheduledTaskTrigger -Once -At $startAt -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
 $principal = New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$settings = New-ScheduledTaskSettingsSet -Priority 4 -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Get-ScheduledTask -TaskName $taskName | Select-Object TaskName, State

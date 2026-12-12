@@ -65,6 +65,19 @@ test('quick removes expired demote/cooldown atomically, preserves unrelated prov
   assert.deepEqual(result.implementOrder.slice(0,2), ['codex','deepseek']);
   assert.ok(!JSON.stringify(result).includes('test-fixture'));
 });
+test('quick restores Codex to implementOrder and alive display after a later real success', t => {
+  const h = fixture(t);
+  const probedAt = now - 10 * 60_000;
+  const lastOkAt = now - 5 * 60_000;
+  write(h, 'lane-health.json', { lanes: { codex: { alive: false, reason: 'probe_inconclusive', viaChain: true, probedAt: new Date(probedAt).toISOString(), probeResult: 'inconclusive' } } });
+  fs.writeFileSync(path.join(h, '.claude/executor-usage.jsonl'), JSON.stringify({ provider: 'codex', t: lastOkAt, status: 'ok' }) + '\n');
+  const result = laneDoctorQuick({ home: h, now, save: false });
+  assert.equal(result.lanes.codex.alive, true);
+  assert.equal(result.lanes.codex.reason, 'real_ok_after_inconclusive');
+  assert.equal(result.implementOrder[0], 'codex');
+  assert.match(summarize(result), /codex ✅/);
+  assert.doesNotMatch(summarize(result), /codex ❌|自動再確認待ち/);
+});
 test('probe repairs healthy demotes, classifies payment and rate limits, caches Codex and dedupes DM', async t => {
   const h = fixture(t); let codexTasks = 0, notifications = 0;
   write(h,'routing-overrides.json',{demote:{codex:new Date(now+100000).toISOString(),groq:new Date(now+100000).toISOString()}});

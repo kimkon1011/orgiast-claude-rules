@@ -28,3 +28,17 @@ test('ORGIAST_USER_TASK_GATE=0 で通る', t => {
   t.after(() => previous === undefined ? delete process.env.ORGIAST_USER_TASK_GATE : process.env.ORGIAST_USER_TASK_GATE = previous);
   assert.deepEqual(judge(incident), { triggered: false, missing: [] });
 });
+
+test('目印のないコードフェンス・引用ブロックは下書きとして扱わない', () => {
+  for (const text of [
+    '技術例です。\n```text\n購入していただけますでしょうか。\n```',
+    '過去ログの引用です。\n> 購入していただけますでしょうか。',
+  ]) assert.deepEqual(judge(text), { triggered: false, missing: [] });
+});
+
+test('目印付きのコードフェンス・引用ブロックは検査する', () => {
+  for (const text of [
+    '```text\n【送信文】\n西林様\nテグスを購入していただけますでしょうか。\n```',
+    '> 返信案\n> 西林様\n> テグスを購入していただけますでしょうか。',
+  ]) assert.equal(judge(text).triggered, true);
+});

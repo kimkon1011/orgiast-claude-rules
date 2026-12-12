@@ -6,6 +6,10 @@ const DRAFT_MARKER = /(?:下書き|文面|送信案|返信案|以下(?:の内容
 const RECIPIENT_LINE = /^\s*(?:宛\s*[:：].+|\S.{0,80}様)\s*$/;
 const STOP_HEADING = /^\s*(?:#{1,6}\s+|【)(?:報告|結果|検証|次に|この後|このセッション|注記|補足)/;
 
+function looksLikeDraft(text) {
+  return String(text || '').split(/\r?\n/).some(line => DRAFT_MARKER.test(line) || RECIPIENT_LINE.test(line));
+}
+
 function pushUnique(chunks, value) {
   const text = String(value || '').trim();
   if (text && !chunks.includes(text)) chunks.push(text);
@@ -17,10 +21,14 @@ export function extractDrafts(text) {
   const chunks = [];
 
   for (const match of source.matchAll(/```[^\n]*\n([\s\S]*?)```|~~~[^\n]*\n([\s\S]*?)~~~/g)) {
-    pushUnique(chunks, match[1] ?? match[2]);
+    const fenced = match[1] ?? match[2];
+    if (looksLikeDraft(fenced)) pushUnique(chunks, fenced);
   }
   const quoted = source.split(/\r?\n/).filter(line => /^\s*>/.test(line));
-  if (quoted.length) pushUnique(chunks, quoted.map(line => line.replace(/^\s*>\s?/, '')).join('\n'));
+  if (quoted.length) {
+    const quote = quoted.map(line => line.replace(/^\s*>\s?/, '')).join('\n');
+    if (looksLikeDraft(quote)) pushUnique(chunks, quote);
+  }
 
   const lines = source.split(/\r?\n/);
   for (let index = 0; index < lines.length; index++) {

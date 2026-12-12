@@ -121,19 +121,26 @@ export function requestFact({ root, caseId, vendor, askedBy, subject, items = []
   return { ...result, block };
 }
 
-const RELAY_RE = /(さん|が)(が)?[^\n]{0,25}(電話|確認|問い合わせ|聞い)(した|して|たら|たところ)|とおっしゃって(い)?た|電話結果|(電話|確認)したら.{0,20}(行ける|いける|大丈夫|OK|できる|可能|間に合う)|経由で確認/;
+const PERSON_RE = /(?:[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{1,12}(?:さん|様|氏)|佐藤優奈|早川[^\s、。]{0,8}|金功勇)/u;
+const PERSON_RELAY_RE = new RegExp(`${PERSON_RE.source}(?:が|に|の)?[^\\n]{0,20}(?:電話|確認|問い合わせ|聞い)(?:した|して|たら|たところ|た)`, 'u');
+const HEARSAY_RE = /とおっしゃって(い)?た|経由で確認/;
+const RESULT_TERM_RE = /電話結果|確認結果/;
+const RESULT_PREDICATE_RE = /行ける|いける|大丈夫|OK|できる|可能|間に合う|不可|無理|ダメ/i;
+const WAIT_MENTION_RE = /(?:電話結果|確認結果)(?:は|を)[^\n]{0,20}(?:待|受け取|統合|未受領|まだ)/;
+const INSTRUCTION_END_RE = /(?:ください|すること|こと。|してください。)\s*$/;
 const MONEY_RE = /\d[\d,]*円|金額[:：]|\d[\d,]*\+送料/;
 const DATE_RE = /\d{1,2}\/\d{1,2}|\d{1,2}日|納期|発送|着/;
 const SPEC_RE = /\d+\s*[×x]\s*\d+|上質紙|\d+\s*k(?:g)?|角丸|PP/i;
 
-function inferVendor(line, facts) {
+function inferVendor(line, facts, relayIndex = -1) {
+  const nearby = relayIndex < 0 ? line : line.slice(Math.max(0, relayIndex - 20), relayIndex + 20);
   for (const fact of facts) {
-    for (const name of [fact.vendor, ...(fact.vendorAliases || [])].filter(Boolean)) if (line.toLowerCase().includes(name.toLowerCase())) return fact.vendor;
+    for (const name of [fact.vendor, ...(fact.vendorAliases || [])].filter(Boolean)) if (nearby.toLowerCase().includes(name.toLowerCase())) return fact.vendor;
   }
   const known = ['プリントライ', 'アクセア', 'グラフィック', 'スプリント', 'プリントアース', 'トヨシコー'];
-  const hit = known.find((name) => line.includes(name));
+  const hit = known.find((name) => nearby.includes(name));
   if (hit) return hit;
-  const explicit = line.match(/([\p{L}\p{N}ー・]+?)(?:社|印刷|さん)(?:へ|に)電話/u);
+  const explicit = nearby.match(/([\p{L}\p{N}ー・]+?)(?:社|印刷|さん)(?:へ|に)電話/u);
   return explicit?.[1] || '';
 }
 
@@ -142,9 +149,17 @@ export function detectText({ text, caseId, facts = [] }) {
   for (const [index, raw] of String(text).split(/\r?\n/).entries()) {
     const line = raw.trim();
     const labelledAnswer = /納期[:：].*(金額|価格)[:：].*(紙|用紙)[:：]/.test(line);
-    if (!line || /[？?]\s*$/.test(line) || (!RELAY_RE.test(line) && !labelledAnswer)) continue;
-    const vendor = inferVendor(line, facts);
+    const personRelay = line.match(PERSON_RELAY_RE);
+    const hearsay = line.match(HEARSAY_RE);
+    const resultTerm = line.match(RESULT_TERM_RE);
+    const relayMatch = personRelay || hearsay || resultTerm;
     const kinds = [MONEY_RE.test(line), DATE_RE.test(line), SPEC_RE.test(line)].filter(Boolean).length;
+    const hasResult = RESULT_PREDICATE_RE.test(line) || kinds >= 2;
+    if (!line || /[？?]\s*$/.test(line) || WAIT_MENTION_RE.test(line)) continue;
+    if (!labelledAnswer && (!relayMatch || (resultTerm && !hasResult))) continue;
+    const relayIndex = labelledAnswer ? -1 : relayMatch.index;
+    const vendor = inferVendor(line, facts, relayIndex);
+    if (INSTRUCTION_END_RE.test(line) && !(vendor && kinds >= 2)) continue;
     const missing = [];
     if (!vendor) missing.push('相手先');
     if (kinds < 2) missing.push('回答項目');

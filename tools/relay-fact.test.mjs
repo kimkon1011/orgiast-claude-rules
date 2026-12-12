@@ -144,3 +144,33 @@ test('D1 watch: 関係節だけ lint し通知を重複させない', () => {
   assert.equal(fs.readdirSync(path.join(base, 'push-outbox')).length, count);
   assert.doesNotMatch(fs.readFileSync(first.logFile, 'utf8'), /無関係な節/);
 });
+
+test('E1 detect: 作業手順・指示・電話結果待ちを候補にしない', () => {
+  const lines = [
+    '- 内容: 正本ルールは GitHub の正本URL（https://github.com/kimkon1011/orgiast-claude-rules/blob/main/RULES-MASTER.md）から作業開始',
+    '008の18:00中間報告は、(1) Web・メールで確認できる他社の納期可否、(2) 代替案（ブランク用紙＋EP-887A自社印刷）の用紙候補、の2点に絞ってください。佐藤さんの電話結果はふわが受け取って統合します。',
+    '- 電話確認は佐藤さんと早川さんが並行して行います（重複可）。008は電話結果を待たず、自分の経路の調査を18:00中間報告へ入れてください。',
+    '- 完成後は全ページを書き出し画像で目視確認し、崩れ・はみ出しが無いことを確認してから、スライドのリンクを summary-008 へ記録すること。期限は2026-12-12 18:00。',
+  ];
+  assert.deepEqual(detectText({ text: lines.join('\n'), caseId: '261219KNM' }), []);
+});
+
+test('E2 detect: 実データの確認結果4種を拾い、断片の missing を埋める', () => {
+  const lines = [
+    '- 金功勇の指定（2026-12-12、佐藤優奈確認DM経由で確認）：鹿沼プリンター用の上質紙は「上質紙 180k、500枚＋予備」。',
+    fixture('case1-hub-1211-1615-fragment.txt').trim(),
+    '[2026-12-11 19:51:39][line-chat] アクセア500枚裏面カラー納期：最短15日（火）金額：4,000+送料（紙変更するなら金額変わる）紙：上質紙が良いのでは。',
+    '佐藤さんが電話したところで行ける',
+  ];
+  const result = detectText({ text: lines.join('\n'), caseId: '261219KNM' });
+  assert.equal(result.length, 4);
+  assert.equal(result[0].status, 'fragment');
+  assert.ok(result[0].missing.includes('相手先'));
+  assert.equal(result[1].status, 'fragment');
+  assert.deepEqual(result[1].missing, ['相手先']);
+  assert.equal(result[2].status, 'received');
+  assert.equal(result[2].vendor, 'アクセア');
+  assert.equal(result[3].status, 'fragment');
+  assert.deepEqual(result[3].missing, ['相手先', '回答項目']);
+  assert.ok(result.filter((candidate) => candidate.status === 'fragment').every((candidate) => candidate.missing.length > 0));
+});

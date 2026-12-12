@@ -27,7 +27,8 @@
 | `tools/order-poll-standard.test.mjs` | worktree（git 管理） | 回帰テスト 5 本を追加（+ `normalizeToStandardBlocks` / `headingOrderId` を import） |
 | `ORDER-POLL-REPORT.md` / `DONE.txt` | worktree（git 管理） | 本報告 |
 | `C:\Users\kimko\.claude\tools\order-poll-018.mjs` | **リポジトリ外**（018 派生） | 同じ `normalizeToStandardBlocks` 本文へ差し替え（§6 に差分要約） |
-| `verify/` 4本（`normalize-check.mjs` / `_probe.mjs` / `_ids.mjs` / `_apply-adjacent.mjs`） | worktree（untracked・検証用） | normalize→parse→lane の通し確認、実物 read-back 計測、ID 一覧、2ファイルへ同一本文を当てるパッチ |
+| `verify/_probe.mjs` / `verify/_ids.mjs` | worktree（git 管理・検証用） | 実物 read-back の計測と ID 一覧（結果の再現用に commit した） |
+| `verify/normalize-check.mjs` / `_apply-adjacent.mjs` / `_fix-report*.mjs` | worktree（untracked・検証用） | normalize→parse→lane の通し確認、2ファイルへ同一本文を当てるパッチ、本レポートの整形 |
 
 注文ファイル（Drive の order-018.md、`_order018-snapshot.md`）は読むだけで、一切変更していない。
 
@@ -251,7 +252,11 @@ $ git -C C:/Users/kimko/.claude/wt-order-poll-split-fix status --porcelain
 
 read-back の計測スクリプト `verify/_probe.mjs` と `verify/_ids.mjs` は再現できるよう追跡済み（commit b266146b9）。
 `report-original-1566ce658.md` は report.md を上書きした際に原本を書き出したもの（復元後は不要だが、削除は user の許可が要るため残置）。
-残りの `verify/` は検証用スクリプト4本と一時ファイルで untracked のまま（`normalize-check.mjs` は worktree から実行可能）。
+残りの `verify/_probe.mjs` と `verify/_ids.mjs` は read-back の再現用に commit 済み。
+`verify/normalize-check.mjs`（worktree から実行できるよう絶対パス化したもの）と `_apply-adjacent.mjs`、
+本レポート整形用の `_fix-report*.mjs` は untracked のまま。
+`.tmp-before/` は `.gitignore` 対象で、ミューテーション試験用の実装コピー
+（抑止なし版・`lastOrderId` 版・018 バグ版とそれぞれのテスト）を残してある。
 `.tmp-before/` にはミューテーション試験用の実装コピー（抑止なし版・`lastOrderId` 版・018 バグ版）を残してある。
 
 ## 8. nightly-repo 直下について

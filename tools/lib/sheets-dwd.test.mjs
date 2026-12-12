@@ -32,13 +32,53 @@ const relay403 = () => Object.assign(new Error('channel gws: HTTP 403 {"error":"
   status: 403, responseBody: '{"error":"GWS request rejected or upstream unavailable"}',
 });
 
+const ledgerHeader = Array.from({ length: 42 }, (_, i) => `column-${i + 1}`);
+const ledgerTab = { title: 'ledger', sheetId: 7, gridProperties: { frozenRowCount: 1 } };
+
+for (const [name, header, existing, matches] of [
+  ['42列の同一ヘッダ', ledgerHeader, ledgerHeader, true],
+  ['末尾の未知列を保持', ledgerHeader, [...ledgerHeader, '金さん依頼の状態'], true],
+  ['13列より後ろの不一致', ledgerHeader, [...ledgerHeader.slice(0, -1), 'wrong'], false],
+  ['短いヘッダ', ledgerHeader, ledgerHeader.slice(0, -1), false],
+  ['空セルとスカラーを文字列へ正規化', ['1', '', null, undefined, true], [1, undefined, '', null, 'true'], true],
+  ['期待する末尾が空でも短いヘッダは拒否', ['id', ''], ['id'], false],
+]) test(`ensure: ${name}`, async () => {
+  const { client, calls } = clientFor([
+    jsonResponse(200, { sheets: [{ properties: ledgerTab }] }),
+    jsonResponse(200, { values: [existing] }),
+  ]);
+  if (matches) assert.deepEqual(await client.ensure('sheet', 'ledger', header), ledgerTab);
+  else await assert.rejects(client.ensure('sheet', 'ledger', header), /Output tab header mismatch; no rows changed/);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(([, options]) => options.method === 'GET'), 'existing headers must never be overwritten');
+  const url = new URL(calls[1][0]);
+  const lastColumn = header.length === 42 ? 'AP' : header.length === 5 ? 'E' : 'B';
+  assert.equal(decodeURIComponent(url.pathname), `/v4/spreadsheets/sheet/values/'ledger'!A1:${lastColumn}1`);
+  assert.equal(url.searchParams.get('valueRenderOption'), 'UNFORMATTED_VALUE');
+});
+
+test('ensure: 空のヘッダ行には42列の範囲でPUTする', async () => {
+  const { client, calls } = clientFor([
+    jsonResponse(200, { sheets: [{ properties: ledgerTab }] }),
+    jsonResponse(200, { values: [] }),
+    jsonResponse(200),
+  ]);
+  await client.ensure('sheet', 'ledger', ledgerHeader);
+  assert.equal(calls.length, 3);
+  const [url, options] = calls[2];
+  assert.equal(options.method, 'PUT');
+  assert.equal(decodeURIComponent(new URL(url).pathname), "/v4/spreadsheets/sheet/values/'ledger'!A1:AP1");
+  assert.equal(new URL(url).searchParams.get('valueInputOption'), 'RAW');
+  assert.deepEqual(JSON.parse(options.body), { range: "'ledger'!A1:AP1", majorDimension: 'ROWS', values: [ledgerHeader] });
+});
+
 test('A1 range parser handles quoted tabs, escaped quotes, columns, and row defaults', () => {
-  assert.deepEqual(parseA1Range("'ledger'!A:AP"), { sheetTitle: 'ledger', columnIndex: 0, rowIndex: 0, endColumn: 'AP' });
-  assert.deepEqual(parseA1Range("'history'!A:G"), { sheetTitle: 'history', columnIndex: 0, rowIndex: 0, endColumn: 'G' });
-  assert.deepEqual(parseA1Range('tab!B12'), { sheetTitle: 'tab', columnIndex: 1, rowIndex: 11, endColumn: null });
-  assert.deepEqual(parseA1Range("'台帳 名'!A1:M1"), { sheetTitle: '台帳 名', columnIndex: 0, rowIndex: 0, endColumn: 'M' });
-  assert.deepEqual(parseA1Range('A2:G'), { sheetTitle: null, columnIndex: 0, rowIndex: 1, endColumn: 'G' });
-  assert.deepEqual(parseA1Range("'Kim''s tab'!C3"), { sheetTitle: "Kim's tab", columnIndex: 2, rowIndex: 2, endColumn: null });
+  assert.deepEqual(parseA1Range("'ledger'!A:AP"), { sheetTitle: 'ledger', columnIndex: 0, rowIndex: 0, endColumn: 'AP', endRowIndex: null });
+  assert.deepEqual(parseA1Range("'history'!A:G"), { sheetTitle: 'history', columnIndex: 0, rowIndex: 0, endColumn: 'G', endRowIndex: null });
+  assert.deepEqual(parseA1Range('tab!B12'), { sheetTitle: 'tab', columnIndex: 1, rowIndex: 11, endColumn: null, endRowIndex: null });
+  assert.deepEqual(parseA1Range("'台帳 名'!A1:M1"), { sheetTitle: '台帳 名', columnIndex: 0, rowIndex: 0, endColumn: 'M', endRowIndex: 0 });
+  assert.deepEqual(parseA1Range('A2:G'), { sheetTitle: null, columnIndex: 0, rowIndex: 1, endColumn: 'G', endRowIndex: null });
+  assert.deepEqual(parseA1Range("'Kim''s tab'!C3"), { sheetTitle: "Kim's tab", columnIndex: 2, rowIndex: 2, endColumn: null, endRowIndex: null });
 });
 
 test('RAW cell mapping preserves strings and maps scalar and empty values', () => {
@@ -89,34 +129,44 @@ test('relay rejection combines values batchUpdate into one structural request', 
   assert.deepEqual(requests[1].updateCells.start, { sheetId: 3, rowIndex: 3, columnIndex: 2 });
 });
 
-test('Google Response 403 does not trigger structural fallback', async () => {
-  const { client, calls } = clientFor([jsonResponse(403)]);
-  await assert.rejects(client.update('sheet', 'tab!A1', [['x']]), /Sheets PUT HTTP 403/);
-  assert.equal(calls.length, 1);
+const relayRejectionWithoutStatus = method => new Error(`Sheets ${method} HTTP 400`, {
+  cause: {
+    responseBody: 'channel gws: HTTP 403 {"error":"GWS request rejected by allowlist"}',
+  },
 });
 
-test('relay rejection with undefined status triggers structural fallback', async () => {
-  // Simulate the actual error observed: status undefined + relay message
-  const relayError = Object.assign(new Error('Sheets POST HTTP 400'), {
-    message: 'Sheets POST HTTP 400',
-    responseBody: 'channel gws: HTTP 403 {"error":"GWS request rejected or upstream unavailable"}'
-    // Note: no status property, mimicking the real error
-  });
-  
+test('status未設定の中継拒否ではupdateが構造化batchUpdateへフォールバックする', async () => {
   const { client, calls } = clientFor([
-    relayError,
+    relayRejectionWithoutStatus('PUT'),
     jsonResponse(200, { sheets: [{ properties: { title: 'tab', sheetId: 3 } }] }),
     jsonResponse(200, { replies: [] }),
   ]);
   await client.update('sheet', 'tab!B12', [['x']]);
-  // Should have called fallback structural write
+  assert.match(calls[0][0], /\/values\//);
   assert.match(calls[2][0], /:batchUpdate$/);
 });
 
-test('normal 400 error does not trigger structural fallback', async () => {
-  const { client, calls } = clientFor([jsonResponse(400, { error: { message: 'Requested entity was not found.' } })]);
-  await assert.rejects(client.update('sheet', 'tab!A1', [['x']]), /Sheets PUT HTTP 400/);
-  // Should NOT call fallback, only the initial request
+test('status未設定の中継拒否ではvalues batchUpdateが構造化batchUpdateへフォールバックする', async () => {
+  const { client, calls } = clientFor([
+    relayRejectionWithoutStatus('POST'),
+    jsonResponse(200, { sheets: [{ properties: { title: 'tab', sheetId: 3 } }] }),
+    jsonResponse(200, { replies: [] }),
+  ]);
+  await client.batchUpdate('sheet', [{ range: 'tab!A1', values: [['x']] }]);
+  assert.match(calls[0][0], /\/values:batchUpdate$/);
+  assert.match(calls[2][0], /:batchUpdate$/);
+});
+
+test('通常の400は構造化フォールバックせず元のエラーをthrowする', async () => {
+  const ordinary400 = Object.assign(new Error('Sheets PUT HTTP 400: Sheet not found'), { status: 400 });
+  const { client, calls } = clientFor([ordinary400]);
+  await assert.rejects(client.update('sheet', 'missing!A1', [['x']]), error => error === ordinary400);
+  assert.equal(calls.length, 1);
+});
+
+test('Google Response 403 does not trigger structural fallback', async () => {
+  const { client, calls } = clientFor([jsonResponse(403)]);
+  await assert.rejects(client.update('sheet', 'tab!A1', [['x']]), /Sheets PUT HTTP 403/);
   assert.equal(calls.length, 1);
 });
 
@@ -130,6 +180,68 @@ test('GETは429から指数待機で再試行して成功する', async () => {
   assert.deepEqual(await client.get('sheet', 'Tab!A1'), [['ok']]);
   assert.equal(calls.length, 3);
   assert.deepEqual(sleeps, [2_000, 4_000]);
+});
+
+const payloadTooLarge = (label = 'original') => Object.assign(
+  new Error(`channel gws: HTTP 413 ${label}`),
+  { status: 413 },
+);
+
+test('GETの413は行チャンクに分割し、全行を順番どおり連結する', async () => {
+  const { client, calls } = clientFor([
+    payloadTooLarge(),
+    jsonResponse(200, { values: [['row-2'], ['row-2001']] }),
+    jsonResponse(200, { values: [['row-2002'], ['row-4001']] }),
+    jsonResponse(200, { values: [['row-4002']] }),
+  ]);
+  assert.deepEqual(await client.get('sheet', "'history'!A2:G4002"), [
+    ['row-2'], ['row-2001'], ['row-2002'], ['row-4001'], ['row-4002'],
+  ]);
+  assert.deepEqual(calls.slice(1).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
+    "'history'!A2:G2001", "'history'!A2002:G4001", "'history'!A4002:G4002",
+  ]);
+});
+
+test('413になった行チャンクは半分ずつに再分割する', async () => {
+  const { client, calls } = clientFor([
+    payloadTooLarge(),
+    payloadTooLarge('chunk'),
+    jsonResponse(200, { values: [['first-half']] }),
+    jsonResponse(200, { values: [['second-half']] }),
+  ]);
+  assert.deepEqual(await client.get('sheet', 'history!A2:G2001'), [['first-half'], ['second-half']]);
+  assert.deepEqual(calls.slice(1).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
+    "'history'!A2:G2001", "'history'!A2:G1001", "'history'!A1002:G2001",
+  ]);
+});
+
+test('1行まで分割しても413なら最初のエラーをthrowする', async () => {
+  const original = payloadTooLarge();
+  const { client, calls } = clientFor([original, payloadTooLarge('chunk'), payloadTooLarge('single')]);
+  await assert.rejects(client.get('sheet', 'history!A2:G3'), error => error === original);
+  assert.deepEqual(calls.map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
+    'history!A2:G3', "'history'!A2:G3", "'history'!A2:G2",
+  ]);
+});
+
+test('終了行なしの413範囲はmetadataのrowCountを終端にして分割する', async () => {
+  const { client, calls } = clientFor([
+    payloadTooLarge(),
+    jsonResponse(200, { sheets: [{ properties: { title: 'history', gridProperties: { rowCount: 2002 } } }] }),
+    jsonResponse(200, { values: [['first']] }),
+    jsonResponse(200, { values: [['last']] }),
+  ]);
+  assert.deepEqual(await client.get('sheet', "'history'!A2:G"), [['first'], ['last']]);
+  assert.match(calls[1][0], /\?fields=spreadsheetId/);
+  assert.deepEqual(calls.slice(2).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
+    "'history'!A2:G2001", "'history'!A2002:G2002",
+  ]);
+});
+
+for (const status of [400, 403, 500]) test(`GETの${status}は413分割をしない`, async () => {
+  const { client, calls } = clientFor([jsonResponse(status)], { maxRetries: 0 });
+  await assert.rejects(client.get('sheet', 'history!A2:G'), new RegExp(`Sheets GET HTTP ${status}`));
+  assert.equal(calls.length, 1);
 });
 
 test('PUTはRetry-After秒を待って再試行する', async () => {
@@ -231,7 +343,8 @@ test('GETは通信例外でmaxRetriesを使い切ると最後の例外をその�
   assert.deepEqual(sleeps, [2_000, 4_000]);
 });
 
-test('既定のfetchImplはgwsFetch（既存のfetchImpl注入テストは全てそのまま合格する）', async () => {
+test('既定のfetchImplはgwsFetch（既存のfetchImpl注入テストは全てそのまま合格する）', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline test: network disabled'); });
   // fetchImplを注入しないcreateSheetsClient()の既定値がgwsFetchであること、
   // かつ既存テストのようにfetchImplを明示すれば完全にオーバーライドできることを確認する。
   // 既定値へのアクセス手段がないので、gwsFetch経由でマーカーが渡ると

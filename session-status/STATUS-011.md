@@ -1,4 +1,4 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-13 07:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-13 08:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 253
@@ -31,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/13 07:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/13 07:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -102,7 +102,6 @@
 - 011・order-011-20261208-011-ask-with-inventory・停止・正本追加の文案ファイル addition-20261208-ask-with-inventory.md が作業用011 にも Drive にも無い（確認済み・summary-011.md 参照）・期限2026-12-09 18:00（超過）・次:ふわ席が文案を Drive gb-reports に置いたら、RULES-MASTER.md へ全文反映して PR を作り、PR番号を summary-011.md に記録する
 - 011・order-011-20261208-011-full-ownership・停止・最終更新 12/10 07:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261208-011-overall-optimum-additions・停止・最終更新 12/10 05:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・order-011-20261208-1805-011-p0-model-guard・完了・P0 の (0)〜(3) を011実機で確認・適用し summary-011.md に記録した。settings.json の既定モデル opus[1m] と共有側 auto-session-launcher のモデル指定は未変更（金さん判断）・期限なし・次:金さんが settings.json の既定モデルを sonnet へ変えるか決める（setup --converge で全PC配布）
 - 011・order-011-20261208-2100-011-recovery-backlog・停止・最終更新 12/10 08:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261208-pace-fix-011・停止・最終更新 12/10 08:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261209-0725-011-supabase-rls・金さん待ち・nspxlrptbrhapvasejuf は RLS 有効化・検証済み。残り2プロジェクト(+他1表)は Supabase の Personal Access Token / 警告メール本文が無く未着手・期限2026-12-09 中（超過）・次:kim が Supabase の Personal Access Token を発行して keyserve/env-kv に登録、または警告メール本文を共有 → 残りを特定して RLS 有効化
@@ -187,6 +186,7 @@
 - 011・order-011-20261212-2100-014-hcj-send-package-to011-r1・金さん待ち・送付パッケージは最終形まで完成（社外送信は承認後）・期限2026-12-16 18:00（先方送付期限 12/18）・次:金さん/佐藤さんが (a)予算超過・値引き (b)カーペット m(推奨)/㎡ (c)推計2点 を決めたら本文案Docどおり seisaku-team@ から送付。送付前に会期（3/16〜19か2月か）を先方メールで照合
 - 011・order-011-20261212-2100-014-kct-print-update-to011-r1・完了・014 が KCT-PRINT-STATE に要点を反映済みだったため、記録だけ残した・期限なし・次:なし（細目3点は 014 のポーラーが戻れば書き足す）
 - 011・STATUS・金さん待ち・文案・整理は完了。送信（経理宛て・ファインスティール様宛て）と古い下書きの削除は承認が必要・期限ペレンク 2026-12-15 18:00 ／ FIN 2026-12-23 18:00・次:決めてほしいこと＝経理宛て確認メール／FIN素材依頼の送信可否と、ペレンク旧下書きの削除可否
+- 011・order-011-20261212-2110-014-browser-login-park-recurrence-to011-r1・完了・#28 は後続指示 20261213-0655-014-rakuten-password-flow（014）に統合済みのため移管して閉じた・期限なし・次:なし（014 が 0655 を回答する時に #28 も閉じる）
 - 011・order-011-20261212-2111-011-inbound-sales-0190cb・完了・1件を確認して summary-011.md に「不要」と記録した（小川様宛てのメールは 12/12 21:06 に送信済み）・期限なし・次:なし
 - 011・order-011-20261212-2112-004-lahaina-beds24-form-route-to011-r1・停止・011 からはラハイナの Gmail と Beds24 のログイン情報が使えず、フォームも 403 になる（summary-011.md の 1955 の節で 02:21 に確認済み）・期限2026-12-12 23:00（過ぎている）・次:004 の牛窓プロファイルからリクエストフォームで送る（004 の復旧待ち）
 - 011・order-011-20261212-2120-004-lahaina-ota-direct-registration-to011-r1・停止・011 の Chrome にラハイナ（牛窓）のプロファイルがなく、ラハイナの Gmail にも入れないため、OTA のアカウントを作れない。全体計画だけ summary-011.md に記録済み。料金表の指示 20261212-1828 が見つからない。・期限2026-12-13 12:00（全体計画の記録。011 の分は記録済み）・次:004 のポーラーを復旧するか、ふわが実行する。ふわに料金表 1828 の再掲を求める。
@@ -214,9 +214,9 @@
 - 011・rescue-review-1128・停止・followup-ledger の historySynced 修正は main 未着地で、本体は PR #2931（OPEN）。無人セッションの直接ツール上限（lane-guard）で PR の CI・マージ可否を照会できなかった。・期限なし・次:`gh pr view 2931 -R kimkon1011/orgiast-claude-rules --json mergeable,mergeStateStatus,statusCheckRollup` → CONFLICTING なら codex-do で rebase、CLEAN・CI緑なら automerge で着地（詳細 RESULT-hist
 - 011・routine-handover-1203-exclude・停止・最終更新 12/03 13:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・sales-followup・停止・最終更新 12/12 07:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・sales-followup・停止・最終更新 12/13 07:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-hourly-ratelimit-20261129・進行中・毎時営業チェックの 403 修正（第2版）は本番の ~/gb-jobs/sales-followup-daily/collect.mjs に入っている。古い側から12時間ずつ進め、失敗したアカウントはカーソルを進めない。目視レビューは済んだ。本番の実行での確認がまだ。・期限なし（本番の失敗はカーソルを進めないので、データは失わない）・次:①21:00 以降の hourly ログの diff 行で、errors が空になり cursorStaleHours が減っていくことを確かめる（auto-progress チェックを登録済み、期限 11/30 02:07）。②`SNC_DRYRUN=1 node <絶対パス>/collect.mjs diff` が出力なしで exit 1 になった。ho
-- 011・sales-next-contact・金さん待ち・最終更新 12/12 22:03、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・sales-next-contact・金さん待ち・最終更新 12/13 08:04、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-cap-1126・金さん待ち・最終更新 11/26 19:36、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-scratch・停止・最終更新 11/29 21:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

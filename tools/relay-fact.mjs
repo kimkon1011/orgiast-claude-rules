@@ -149,10 +149,12 @@ export function detectText({ text, caseId, facts = [] }) {
   for (const [index, raw] of String(text).split(/\r?\n/).entries()) {
     const line = raw.trim();
     const labelledAnswer = /納期[:：].*(金額|価格)[:：].*(紙|用紙)[:：]/.test(line);
+    const answerLabel = /(?:納期|金額|価格|用紙|紙|サイズ|数量|仕様)[:：]/.test(line);
     const personRelay = line.match(PERSON_RELAY_RE);
     const hearsay = line.match(HEARSAY_RE);
     const resultTerm = line.match(RESULT_TERM_RE);
-    const relayMatch = personRelay || hearsay || resultTerm;
+    // 電話結果/確認結果の語だけでは人づての確認結果とみなさない（回答ラベルが付く行のみ）
+    const relayMatch = personRelay || hearsay || (resultTerm && answerLabel ? resultTerm : null);
     const kinds = [MONEY_RE.test(line), DATE_RE.test(line), SPEC_RE.test(line)].filter(Boolean).length;
     const hasResult = RESULT_PREDICATE_RE.test(line) || kinds >= 2;
     if (!line || /[？?]\s*$/.test(line) || WAIT_MENTION_RE.test(line)) continue;
@@ -166,7 +168,7 @@ export function detectText({ text, caseId, facts = [] }) {
     candidates.push({
       line: index + 1,
       text: raw,
-      status: vendor && kinds >= 2 && !/どちらの会社でしょうか/.test(line) ? 'received' : 'fragment',
+      status: vendor && kinds >= 2 && answerLabel && !/どちらの会社でしょうか/.test(line) ? 'received' : 'fragment',
       missing,
       vendor,
       id: `${caseId}-${crypto.createHash('sha256').update(raw).digest('hex').slice(0, 10)}`,
@@ -314,6 +316,40 @@ function relevantSections(text, fact) {
   });
 }
 
+/**
+ * Extract a date from a heading line using the first matching pattern:
+ * - YYYYMMDD-HHMM  (指示ID形式)
+ * - YYYY-MM-DD HH:MM
+ * - YYYY-MM-DD
+ * - MM/DD HH:MM
+ * Returns a Date object (JST) or null.
+ */
+function headingDate(heading, now = new Date()) {
+  const jstYear = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', year: 'numeric' }).format(now));
+  const patterns = [
+    { re: /\b(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})\b/, parse: (m) => new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+09:00`) },
+    { re: /\b(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})\b/, parse: (m) => new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+09:00`) },
+    { re: /\b(\d{4})-(\d{2})-(\d{2})\b/, parse: (m) => new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00+09:00`) },
+    { re: /\b(\d{2})\/(\d{2})[T ](\d{2}):(\d{2})\b/, parse: (m) => {
+      const d = new Date(`${jstYear}-${m[1]}-${m[2]}T${m[3]}:${m[4]}:00+09:00`);
+      if (d.getTime() - now.getTime() > 7 * 24 * 60 * 60 * 1000) d.setUTCFullYear(jstYear - 1);
+      return d;
+    } },
+  ];
+  const found = patterns.flatMap(({ re, parse }) => {
+    const match = heading.match(re);
+    if (!match) return [];
+    const date = parse(match);
+    return Number.isNaN(date.getTime()) ? [] : [{ index: match.index, date }];
+  });
+  found.sort((a, b) => a.index - b.index);
+  return found[0]?.date ?? null;
+}
+
+function contentHash(text) {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}
+
 export function watchFacts({ root, reports, hours = 48, now = new Date() }) {
   const facts = listFacts(root);
   const seenFile = path.join(root, '_lint', 'seen.json');
@@ -323,13 +359,33 @@ export function watchFacts({ root, reports, hours = 48, now = new Date() }) {
   const notices = [];
   for (const file of reportFiles(reports, hours)) {
     const text = fs.readFileSync(file, 'utf8');
-    for (const fact of facts) {
-      for (const section of relevantSections(text, fact)) {
-        for (const item of lintText({ text: section.text, facts: [fact], watch: true })) {
-          const key = `${path.resolve(file)}\t${section.heading}\t${item.code}`;
+    const chunks = String(text).split(/(?=^##\s+)/m);
+    for (const chunk of chunks) {
+      if (!chunk.trim()) continue;
+      const heading = chunk.match(/^##\s+([^\r\n]+)/m)?.[1] || '(先頭)';
+      const hDate = headingDate(heading, now);
+      if (hDate) {
+        const ageHours = (now.getTime() - hDate.getTime()) / (60 * 60 * 1000);
+        if (ageHours > hours) continue;
+      } else {
+        const hHash = contentHash(chunk);
+        const seenKey = `${path.resolve(file)}\t${heading}`;
+        const prev = seen[`_hash_${seenKey}`];
+        if (!prev) {
+          seen[`_hash_${seenKey}`] = hHash;
+          continue;
+        }
+        if (prev === hHash) continue;
+        seen[`_hash_${seenKey}`] = hHash;
+      }
+      for (const fact of facts) {
+        const relevant = [fact.caseId, fact.vendor, fact.subject].filter(Boolean).some((word) => chunk.includes(word));
+        if (!relevant) continue;
+        for (const item of lintText({ text: chunk, facts: [fact], watch: true })) {
+          const key = `${path.resolve(file)}\t${heading}\t${item.code}`;
           if (seen[key]) continue;
           seen[key] = isoJst(now);
-          const description = `${path.basename(file)}の${section.heading}で${item.code}：${item.message}`;
+          const description = `${path.basename(file)}の${heading}で${item.code}：${item.message}`;
           fs.mkdirSync(path.dirname(logFile), { recursive: true });
           fs.appendFileSync(logFile, `- ${isoJst(now)} ${description}\n`, 'utf8');
           const notice = path.join(outboxDir(root), `${stamp(now)}-relay-lint-${crypto.createHash('sha256').update(key).digest('hex').slice(0, 10)}.md`);
@@ -396,7 +452,8 @@ export async function main(args = process.argv.slice(2)) {
     return 0;
   }
   if (command === 'watch') {
-    watchFacts({ root, reports: options(args, '--reports'), hours: Number(option(args, '--hours', 48)) });
+    const nowArg = option(args, '--now');
+    watchFacts({ root, reports: options(args, '--reports'), hours: Number(option(args, '--hours', 48)), now: nowArg ? new Date(nowArg) : new Date() });
     return 0;
   }
   throw new Error('subcommand は add / request / detect / lint / card / inject / watch のいずれかです');

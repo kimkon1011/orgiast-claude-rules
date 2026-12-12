@@ -155,6 +155,62 @@ test('E1 detect: 作業手順・指示・電話結果待ちを候補にしない
   assert.deepEqual(detectText({ text: lines.join('\n'), caseId: '261219KNM' }), []);
 });
 
+test('D2a watch: --now 2026-12-11T18:00:00+09:00 なら17時台の節を通知する', () => {
+  const base = temporary('d2a');
+  const root = path.join(base, 'relay-facts');
+  const reports = path.join(base, 'reports');
+  fs.mkdirSync(reports);
+  saved(root);
+  const text = `## 追撃 20261211-1650-008-kct-card-deadline-chase 中間（2026-12-11 17:2x JST・REPORT.md が詳細）\n\n| 項目 | 結果 |\n|---|---|\n| プリントライ電話 | 008は実施せず（17:05指示で佐藤さん・早川さん担当）。結果は未受領 |\n`;
+  fs.writeFileSync(path.join(reports, 'summary-008.md'), text);
+  const result = watchFacts({ root, reports: [reports], hours: 48, now: new Date('2026-12-11T18:00:00+09:00') });
+  assert.ok(result.notices.length >= 1);
+});
+
+test('D2 watch: --now 2026-12-14T09:00:00+09:00 なら古い節を通知しない', () => {
+  const base = temporary('d2');
+  const root = path.join(base, 'relay-facts');
+  const reports = path.join(base, 'reports');
+  fs.mkdirSync(reports);
+  saved(root);
+  const text = `## 追撃 20261211-1650-008-kct-card-deadline-chase 中間（2026-12-11 17:2x JST・REPORT.md が詳細）\n\n| 項目 | 結果 |\n|---|---|\n| プリントライ電話 | 008は実施せず（17:05指示で佐藤さん・早川さん担当）。結果は未受領 |\n`;
+  fs.writeFileSync(path.join(reports, 'summary-008.md'), text);
+  const result = watchFacts({ root, reports: [reports], hours: 48, now: new Date('2026-12-14T09:00:00+09:00') });
+  assert.equal(result.notices.length, 0);
+});
+
+test('D3 watch: 日付の無い節は初回通知せず、2回目に内容が変わったら通知', () => {
+  const base = temporary('d3');
+  const root = path.join(base, 'relay-facts');
+  const reports = path.join(base, 'reports');
+  fs.mkdirSync(reports);
+  saved(root);
+  const initialText = `## 口頭確認メモ\nプリントライに佐藤さんが電話したところで行ける\n`;
+  fs.writeFileSync(path.join(reports, 'summary-008.md'), initialText);
+  const first = watchFacts({ root, reports: [reports], hours: 48, now: new Date('2026-12-12T11:00:00+09:00') });
+  assert.equal(first.notices.length, 0, '初回は通知しない');
+  const second = watchFacts({ root, reports: [reports], hours: 48, now: new Date('2026-12-12T11:05:00+09:00') });
+  assert.equal(second.notices.length, 0, '内容が同じなら2回目も通知しない');
+  const changedText = `## 口頭確認メモ\nプリントライに佐藤さんが電話したところで行ける。結果は未受領\n`;
+  fs.writeFileSync(path.join(reports, 'summary-008.md'), changedText);
+  const third = watchFacts({ root, reports: [reports], hours: 48, now: new Date('2026-12-12T11:10:00+09:00') });
+  assert.equal(third.notices.length, 1, '内容が変わったら通知する');
+});
+
+test('E3 detect: 調査の結論（否定）は候補にしない（order-008.md L391）', () => {
+  const line = '2. トレカ500枚：12/16リハまでに届く印刷社は現時点で無し。自前印刷の代替用紙（クリスピア等）の注文期限は 2026-12-12（必要日12/14 − リードタイム実測で逆算）…';
+  const result = detectText({ text: line, caseId: '261219KNM' });
+  assert.deepEqual(result, []);
+});
+
+test('E4 detect: 電話結果の語だけでは候補にせず、回答ラベル付きは received にする', () => {
+  assert.deepEqual(detectText({ text: '電話結果：プリントライ 12/15着 4,000円', caseId: '261219KNM' }), []);
+  const labelled = detectText({ text: '電話結果：プリントライ 納期：12/15着 金額：4,000円', caseId: '261219KNM' });
+  assert.equal(labelled.length, 1);
+  assert.equal(labelled[0].status, 'received');
+  assert.equal(labelled[0].vendor, 'プリントライ');
+});
+
 test('E2 detect: 実データの確認結果4種を拾い、断片の missing を埋める', () => {
   const lines = [
     '- 金功勇の指定（2026-12-12、佐藤優奈確認DM経由で確認）：鹿沼プリンター用の上質紙は「上質紙 180k、500枚＋予備」。',

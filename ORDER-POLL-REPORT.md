@@ -243,10 +243,15 @@ $ git -C C:/Users/kimko/.claude/wt-order-poll-split-fix diff --stat 1566ce658..H
 
 ```
 $ git -C C:/Users/kimko/.claude/wt-order-poll-split-fix status --porcelain
-?? verify/
+?? report-original-1566ce658.md
+?? verify/_apply-adjacent.mjs
+?? verify/_fix-report.mjs
+?? verify/normalize-check.mjs
 ```
 
-`verify/` は検証用スクリプト4本と一時ファイルで untracked のまま（`normalize-check.mjs` は worktree から実行可能）。
+read-back の計測スクリプト `verify/_probe.mjs` と `verify/_ids.mjs` は再現できるよう追跡済み（commit b266146b9）。
+`report-original-1566ce658.md` は report.md を上書きした際に原本を書き出したもの（復元後は不要だが、削除は user の許可が要るため残置）。
+残りの `verify/` は検証用スクリプト4本と一時ファイルで untracked のまま（`normalize-check.mjs` は worktree から実行可能）。
 `.tmp-before/` にはミューテーション試験用の実装コピー（抑止なし版・`lastOrderId` 版・018 バグ版）を残してある。
 
 ## 8. nightly-repo 直下について

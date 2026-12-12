@@ -255,9 +255,11 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
         if (error.message !== 'Sheets POST HTTP 400') throw error;
         // Use the existing spreadsheet-metadata route supported by the relay;
         // do not require a new /developerMetadata/{id} allow-list entry.
-        const meta = await request(id, '?fields=sheets.developerMetadata');
-        const current = (meta.sheets || [])
-          .flatMap(sheet => sheet.developerMetadata || [])
+        const meta = await request(id, '?fields=developerMetadata,sheets.developerMetadata');
+        const current = [
+          ...(meta.developerMetadata || []),
+          ...(meta.sheets || []).flatMap(sheet => sheet.developerMetadata || []),
+        ]
           .find(item => item.metadataId === metadataId);
         if (!current) continue; // owner released between rejection and lookup
         if (current.metadataKey !== lock.metadataKey || current.location?.sheetId !== sheetId) throw new Error(`append metadata ID collision: ${metadataId}`);

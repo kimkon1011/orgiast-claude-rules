@@ -63,3 +63,22 @@ test('ORGIAST_USER_TASK_GATE=0 で無効', () => {
   assert.equal(result.ok, true);
   assert.deepEqual(result.findings, []);
 });
+
+test('assertNoHandback 経由でも横流しを先に止める（HANDBACK_BLOCKED ではなく USER_TASK_DELEGATION_BLOCKED）', async () => {
+  const { assertNoHandback } = await import('./handback-guard.mjs');
+  const body = 'テグスを追加で購入していただけますでしょうか。費用はご請求いただければお支払いいたします。';
+  let error;
+  try { assertNoHandback(body, { env: {}, temaMode: 'warn', dryRun: true }); } catch (e) { error = e; }
+  assert.equal(error?.code, 'USER_TASK_DELEGATION_BLOCKED');
+});
+
+test('assertNoHandback の purpose 省略時は TOPIC_MIXED を出さない（既存呼び出しを壊さない）', async () => {
+  const { assertNoHandback } = await import('./handback-guard.mjs');
+  assert.equal(assertNoHandback('テグスの購入は当方で進めます。', { env: {}, temaMode: 'warn', dryRun: true }).ok, true);
+});
+
+test('[HUMAN-ONLY] 付きは assertNoHandback 経由でも通る', async () => {
+  const { assertNoHandback } = await import('./handback-guard.mjs');
+  const body = '[HUMAN-ONLY: 現物の状態確認] 倉庫のテグスの残量を目視で数えて、購入が必要かを教えてください。';
+  assert.equal(assertNoHandback(body, { env: {}, temaMode: 'warn', dryRun: true }).ok, true);
+});

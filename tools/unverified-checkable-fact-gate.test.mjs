@@ -21,6 +21,16 @@ test('過去の経緯報告は pass', () => {
 test('現在の未確認と確認提案は block', () => {
   assert.equal(evaluate({ text: '保険契約の存続は未確認のため、臼井さんに確認しましょう。' }).decision, 'block');
 });
+test('これから先の不確かさは pass', () => {
+  for (const text of [
+    '期限 12/13 12:00 に全部間に合うかは、まだ分かりません。',
+    '日曜に注文した場合の発送日は未確認。12/13 の試験に間に合わない可能性がある',
+    '日曜に追加注文した場合、いつ発送されるかは分かりません。',
+  ]) assert.equal(evaluate({ text }).decision, 'pass', text);
+});
+test('現在の契約存続の不確かさは block', () => {
+  assert.equal(evaluate({ text: '大同生命の契約が今も存続しているかは分かりません。' }).decision, 'block');
+});
 test('実在する Drive 検索記録で pass', () => {
   const text = '小規模企業共済の加入開始時期は未確認です。\n探した場所: Drive「掛金納付状況」3件';
   assert.equal(evaluate({ text, transcriptRaw: row('Google_Drive__search_files', { query: "fullText contains '掛金納付状況'" }) }).decision, 'pass');

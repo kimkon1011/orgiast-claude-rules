@@ -1,6 +1,8 @@
-import { loadAccountConfig, resolveLedgerDir, readLedger, findAccount } from './ai-account-ledger.mjs';
-import { detectCreationInText, detectCreationInToolUses } from './account-creation-signals.mjs';
-import { redactSecrets } from './need-resolver.mjs';
+export const GATE_CONTRACT = {"name": "account-ledger-gate", "remedies": [{"kind": "repo-file", "ref": "tools/gate-remedies.md", "section": "account-ledger-gate"}]};
+
+import { loadAccountConfig, resolveLedgerDir, readLedger, findAccount } from './lib/ai-account-ledger.mjs';
+import { detectCreationInText, detectCreationInToolUses } from './lib/account-creation-signals.mjs';
+import { redactSecrets } from './lib/need-resolver.mjs';
 
 export function evaluateAccountLedger({ assistantText = '', toolUses = [], home, ledgerDir, config = loadAccountConfig() } = {}) {
   if (process.env.ACCOUNT_LEDGER_GATE === 'off') return { decision: 'pass' };

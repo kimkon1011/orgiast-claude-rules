@@ -13,7 +13,7 @@ import { plainText } from './lib/plain-text.mjs';
 import http from 'node:http';
 import { writeCard, readLedger, loadAccountConfig } from './lib/ai-account-ledger.mjs';
 import { main as ledgerCli } from './ai-account-ledger.mjs';
-import { evaluateAccountLedger } from './lib/account-ledger-gate.mjs';
+import { evaluateAccountLedger } from './account-ledger-gate.mjs';
 
 const accountFixture = JSON.parse(fs.readFileSync(new URL('./fixtures/account-ledger/fuwa-20261212.json', import.meta.url), 'utf8')).messages;
 const accountConfig = { ...loadAccountConfig(), ledgerDirs: [], mailboxes: ['mock@example.test'] };

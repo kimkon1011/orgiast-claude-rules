@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { evaluateAccountLedger } from './lib/account-ledger-gate.mjs';
+import { evaluateAccountLedger } from './account-ledger-gate.mjs';
 import { main } from './ai-account-ledger.mjs';
 
 test('Stopゲートは無関係ならpass、signupのみwarn、signup＋作成文でblock、add→prove後pass', t => {

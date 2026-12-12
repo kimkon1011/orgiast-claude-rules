@@ -49,7 +49,7 @@ import { evaluatePrHandoff } from './pr-handoff-gate.mjs';
 import { evaluateMergeHandoff } from './merge-handoff-gate.mjs';
 import { currentTurnEntries, blocks } from './state-claim-evidence.mjs';
 import { judgeSideEffectLeft } from './side-effect-left-gate.mjs';
-import { evaluateAccountLedger } from './lib/account-ledger-gate.mjs';
+import { evaluateAccountLedger } from './account-ledger-gate.mjs';
 import { judgeAnswerCanonical } from './answer-canonical-gate.mjs';
 import { judge as judgeDeferralWait } from './deferral-wait-gate.mjs';
 import { judge as judgeUrgentBlockerWait } from './urgent-blocker-wait-gate.mjs';

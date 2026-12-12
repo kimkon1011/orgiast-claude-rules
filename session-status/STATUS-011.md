@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-12 23:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-13 00:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 249
+- 案件数: 250
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/12 23:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/13 00:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -86,7 +86,6 @@
 - 011・order-011-20261206-0900-011-relogin2・停止・最終更新 12/09 22:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261206-2100-011-relogin3・停止・最終更新 12/10 00:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261206-data-to-drive-011・停止・最終更新 12/10 00:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・order-011-20261206-pace-011・完了・ペース管理指示 20261206-pace-011（週間使用率49%／ペース線約31%で過速）を受領。この席では新規の重いジョブ・監視集計の追加実行を行わず、緊急対応・判断が必要な既存指示・summary/usage生成のみ残す運用とした。実行した作業は無し（指示は運用方針の通達）。・期限2026-12-11 10:00・次:2026-12-11 10:00 の期限まで新規の重いジョブは翌日以降へずらし、定型作業は安いモデル（llm-ask の deepseek/openrouter 等）へ寄せる。使用率がペース線内に戻ったら通常運用へ。
 - 011・order-011-20261207-011-answer-asked-question・金さん待ち・PR #3738 を作成済み（RULES-MASTER.md +12行・MERGEABLE）。マージは承認待ち・期限2026-12-08 18:00・次:PR #3738 をマージしてよいか金さんが決める（https://github.com/kimkon1011/orgiast-claude-rules/pull/3738）
 - 011・order-011-20261207-011-deadline-ledger-system-fix・完了・台帳一本化・2値化・カレンダー停止まで実施、PR #3727 automerge待ち・期限なし・次:マージ後の翌朝実行でプッシュ到達を確認
 - 011・order-011-20261207-011-master-perf-12-approved・停止・最終更新 12/10 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -189,8 +188,10 @@
 - 011・order-011-20261212-1956-011-inbound-sales-c979d1・完了・1件を判定（不要）して summary-011.md に記入した・期限なし・次:なし
 - 011・order-011-20261212-2026-011-inbound-sales-dec146・金さん待ち・Huawei 曹様あての返信下書き（seisaku-team@）が送信承認待ち。KCT の LINE は Beeper が起動しておらず前後を読めていない・期限2026-12-13 23:59（打合せ 12/14 16:00）・次:Huawei 曹様への下書きを送ってよいか一言もらう（OK なら Meet 付き社内予定を作り URL を同じスレッドで送る）
 - 011・order-011-20261212-2041-011-inbound-sales-d3b0af・完了・対象1件は、当社（佐藤さん）から送った発注見送りの連絡で、返信は不要と判定した。summary-011.md に記入済み・期限なし・次:なし（大興印刷から返信が来たら、新しい受信として扱う）
-- 011・order-011-20261212-2100-011-cheap-ai-record-offload・進行中・Codex が起動経路への記録・事前振り分けを実装中（codex-spec.md）・期限2026-12-13 12:00・次:Codex 結果を検証→usage-011.md の実行ログ節を読み戻し→summary-011.md に適用記録。24時間後に安いAI割合を summary-011.md へ追記
+- 011・order-011-20261212-2100-011-cheap-ai-record-offload・完了（計測のみ自動で継続）・記録・事前振り分けを起動経路へ適用し、実起動で確認済み。割合はタスク OrgiastOffloadRatio011-Interim（12/13 11:50）と -24h（12/13 23:15）が summary-011.md へ自動追記・期限2026-12-13 12:00・次:12/13 11:55 以降に gb-reports\summary-011.md 末尾の「途中値」節を確認。PR #3870 は CI 通過後に自動マージ
 - 011・order-011-20261212-2111-011-inbound-sales-0190cb・完了・1件を確認して summary-011.md に「不要」と記録した（小川様宛てのメールは 12/12 21:06 に送信済み）・期限なし・次:なし
+- 011・order-011-20261212-2331-011-offload-e2etest2・完了・3行要約を e2e-summary.txt に書いた（安いAI=OpenRouter経由 deepseek-v4-flash）・期限なし・次:なし（usage-011.md への記録はセッション終了時に追記される想定）
+- 011・order-011-20261212-2332-011-offload-e2etest3・完了・e2e-summary.txt 作成完了・期限なし・次:なし（テスト用定型処理の完了）
 - 011・order-011-20261212-decision-tiers・停止・最終更新 12/12 06:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -7,7 +7,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { detectAsks, loadRoutes, validateAsk } from './lib/human-ask.mjs';
+import { detectAsks, formatViolations, loadRoutes, validateAsk } from './lib/human-ask.mjs';
 import { createGatewayServer } from './beeper-gateway.mjs';
 import { evaluateJsonl, runAudit } from './human-ask-ticket.mjs';
 import { main as lineMain } from './line-group-send.mjs';
@@ -234,4 +234,113 @@ test('17. eval はF1〜F6から hard 3件を出す', t => {
   const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const file = path.join(dir, 'eval.jsonl');
   fs.writeFileSync(file, [F1, F2, F3, F4, F5, F6].map((text, i) => JSON.stringify({ ts: NOW.toISOString(), chatID: CHAT, chat: 'fixture', text: i === 4 ? `${text}（AIが代理で送信しています）` : i === 5 ? `${text}（AIが代理で送信しています）` : text })).join('\n'));
   const result = evaluateJsonl(file); assert.equal(result.hard, 3);
+});
+
+const incidentFixture = JSON.parse(fs.readFileSync(new URL('./fixtures/human-ask-incidents/incidents.json', import.meta.url), 'utf8'));
+const incident23 = id => [...incidentFixture.incidents, ...incidentFixture.negatives].find(item => item.id === id).text;
+const actionText = '早川さん、今夜の入稿をお願いできますか。';
+const actionTicket = overrides => goodTicket(detectAsks(actionText).hard[0], 'I23-action', { recipient: '早川さん', ...overrides }, actionText);
+const checkAction = ticket => validateAsk({ text: actionText, chatID: CHAT, tickets: [ticket], routesConfig, now: NOW, env: {}, isInternalChat: () => false });
+
+test('事故23：AI実行可能な作業は経路の検索だけでは SELF_EXECUTABLE', () => {
+  const result = checkAction(actionTicket());
+  assert.equal(result.decision, 'block');
+  assert.deepEqual(codes(result), ['SELF_EXECUTABLE']);
+  assert.match(formatViolations(result), /AI が自分で実行できる作業です。自分のブラウザ・API で実行してください/);
+  assert.match(formatViolations(result), /証跡をチケットの routes に書く/);
+});
+
+test('事故23：browser/APIのfailed/blockedと証跡が揃えば通る', () => {
+  for (const route of ['browser', 'api-connector']) for (const status of ['failed', 'blocked']) {
+    const ticket = actionTicket();
+    Object.assign(ticket.routes.find(item => item.route === route), { status, evidence: 'スプリントの注文画面で入稿を実行したがHTTP 403で拒否された' });
+    assert.equal(checkAction(ticket).decision, 'pass', `${route}: ${status}`);
+  }
+});
+
+test('事故23：空の証跡・別経路・todo・証跡日時なしでは通らない', () => {
+  for (const change of [
+    { route: 'browser', status: 'failed', evidence: '' },
+    { route: 'browser', status: 'blocked', evidence: '   ' },
+    { route: 'other-pcs', status: 'failed', evidence: '他PCの記録を探したが、入稿の実行証跡は無かった' },
+    { route: 'browser', status: 'todo', evidence: '入稿のブラウザ操作はこれから試す予定である' },
+    { route: 'browser', status: 'failed', evidence: 'スプリントへ入稿を実行したがHTTP 403で拒否された', at: '' },
+  ]) {
+    const ticket = actionTicket();
+    Object.assign(ticket.routes.find(item => item.route === change.route), change);
+    const result = checkAction(ticket);
+    assert.equal(result.decision, 'block', JSON.stringify(change));
+    assert.ok(codes(result).includes(change.at === '' ? 'ROUTE_NO_EVIDENCE' : 'SELF_EXECUTABLE'));
+  }
+});
+
+test('事故23：金さんの24時間以内の原文指示だけが SELF_EXECUTABLE を免除する', () => {
+  const directive = { quote: '早川さんに今夜の入稿をしてもらってください', at: NOW.toISOString() };
+  assert.equal(checkAction(actionTicket({ kimDirective: directive })).decision, 'pass');
+  assert.equal(checkAction(actionTicket({ kimDirective: { ...directive, at: new Date(NOW.getTime() - 24 * 3_600_000).toISOString() } })).decision, 'pass');
+  for (const kimDirective of [
+    { ...directive, quote: '佐藤さんに今夜の入稿をしてもらってください' },
+    { ...directive, quote: '早川さんが入稿する予定です' },
+    { ...directive, quote: '早川さんに入稿をお願いしたいと佐藤さんが言っていました' },
+    { ...directive, quote: '佐藤さん：早川さんに入稿をしてもらってください' },
+    { ...directive, by: 'sato' },
+    { ...directive, quote: '' },
+    { ...directive, at: new Date(NOW.getTime() - 25 * 3_600_000).toISOString() },
+    { ...directive, at: new Date(NOW.getTime() + 3_600_000).toISOString() },
+    { ...directive, at: '日時不明' },
+  ]) {
+    assert.ok(codes(checkAction(actionTicket({ kimDirective }))).includes('SELF_EXECUTABLE'), JSON.stringify(kimDirective));
+  }
+  const noApproval = checkAction(actionTicket({ kimDirective: directive, kimApproval: undefined }));
+  assert.ok(codes(noApproval).includes('NO_KIM_APPROVAL'));
+  assert.ok(!codes(noApproval).includes('SELF_EXECUTABLE'));
+  const pending = actionTicket({ kimDirective: directive }); pending.routes[0].status = 'todo';
+  assert.ok(codes(checkAction(pending)).includes('ROUTE_NO_EVIDENCE'));
+});
+
+test('I23c：取り消しに続く新しい依頼は1件。取り消しだけなら0件', () => {
+  const text = incident23('I23c');
+  assert.equal(detectAsks(text).hard.length, 1);
+  assert.deepEqual(codes(validateAsk({ text, chatID: CHAT, now: NOW, env: {} })), ['NO_TICKET']);
+  for (const text of ['お願いする形を取り消します', '入稿はふわ側で行います', '早川さんに入稿をお願いする形を取り消しました', '早川さんに入稿をお願いできますかという依頼は不要です']) {
+    assert.equal(detectAsks(text).hard.length, 0, text);
+  }
+  for (const text of ['入稿の依頼は不要ですので、住所を教えてください', '住所を教えてください、入稿のお願いを取り消します', '入稿のお願いを取り消しましたが、住所を共有いただけると助かります']) {
+    assert.equal(detectAsks(text).hard.length, 1, text);
+  }
+});
+
+test('I23n・I23n4：本人アドレス送信・電話は通常のチケットと承認が必要', () => {
+  for (const id of ['I23n', 'I23n4']) {
+    const text = incident23(id);
+    const check = tickets => validateAsk({ text, chatID: CHAT, tickets, now: NOW, env: {}, isInternalChat: () => false });
+    assert.deepEqual(codes(check([])), ['NO_TICKET'], id);
+    const tickets = detectAsks(text).hard.map(ask => goodTicket(ask, id, {
+      recipient: '早川さん',
+      kimDirective: { quote: 'それから小川さんあてのメールを作って早川さんに送ってもらってください', at: NOW.toISOString() },
+    }, text));
+    assert.equal(check(tickets).decision, 'pass', id);
+    tickets[0].kimApproval = undefined;
+    assert.deepEqual(codes(check(tickets)), ['NO_KIM_APPROVAL'], id);
+  }
+  for (const id of ['I23n2', 'I23n3']) assert.equal(validateAsk({ text: incident23(id), chatID: CHAT, now: NOW, env: {} }).decision, 'pass', id);
+});
+
+test('事故23：送信入口は承認だけの入稿依頼を止め、実行失敗の証跡つきだけ転送する', async t => {
+  const now = new Date();
+  const ticket = goodTicket(detectAsks(actionText).hard[0], 'I23-gateway', { recipient: '早川さん' }, actionText, now);
+  const attempted = structuredClone(ticket); attempted.id = 'I23-gateway-failed';
+  Object.assign(attempted.routes.find(item => item.route === 'browser'), { status: 'failed', evidence: '注文サイトで入稿を実行したがHTTP 403で拒否された' });
+  await withGateway(t, [ticket, attempted], async ({ base, calls }) => {
+    const send = item => fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, {
+      method: 'POST', headers: { Authorization: 'Bearer secret', 'Content-Type': 'application/json', 'X-Human-Ask-Ticket': item.id },
+      body: JSON.stringify({ text: actionText }),
+    });
+    const blocked = await send(ticket);
+    assert.equal(blocked.status, 403);
+    assert.match(await blocked.text(), /SELF_EXECUTABLE/);
+    assert.equal(calls.length, 0);
+    assert.equal((await send(attempted)).status, 200);
+    assert.equal(calls.length, 1);
+  });
 });

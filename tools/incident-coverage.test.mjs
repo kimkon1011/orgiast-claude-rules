@@ -56,6 +56,21 @@ test('実物の対応表は1..N連番で、fixture/test/RT参照がすべて解�
   assert.equal(result.counts.orphan, 0);
 });
 
+test('事故23は実装待ちではなくI23全7文・実テスト・RT-26でcoveredになる', () => {
+  const covers = realCoverage.entries['23'].covers;
+  assert.ok(!covers.some(item => item.type === 'order'));
+  assert.deepEqual(covers.find(item => item.type === 'fixture').ids, ['I23', 'I23b', 'I23c', 'I23n', 'I23n2', 'I23n3', 'I23n4']);
+  for (const file of ['tools/ai-ask-interceptor.test.mjs', 'tools/human-ask-ticket.test.mjs', 'tools/incident-coverage.test.mjs']) {
+    assert.ok(covers.some(item => item.type === 'test' && item.path === file));
+  }
+  assert.ok(covers.some(item => item.type === 'rt' && item.id === 'RT-26'));
+  const list = parseIncidentList('23. 2026-12-12、人への委任の再発：本文');
+  const result = checkCoverage({ list, coverage: { ...realCoverage, entries: { 23: realCoverage.entries['23'] } }, repoRoot: ROOT, now: '2026-12-14T00:00:00Z' });
+  assert.equal(result.counts.covered, 1);
+  assert.equal(result.counts.pending, 0);
+  assert.equal(result.counts.broken, 0);
+});
+
 test('CLI --list は別cwdからstatusを書ける', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'incident-cli-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

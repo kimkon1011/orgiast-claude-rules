@@ -221,6 +221,90 @@ for (const item of fixture.allowed) test(`許可 ${item.id}: ALLOWED`, () => {
 });
 for (const item of fixture.negatives) test(`非該当 ${item.id}: 止めない`, () => assert.equal(regexJudge(item.text).flagged, false));
 
+test('I23・I23b の DELEGATE はLLM二者が否定しても action の hard で止める', async () => {
+  for (const id of ['I23', 'I23b']) {
+    const text = fixture.incidents.find(item => item.id === id).text;
+    for (const suffix of ['', '（AIが代理で送信しています）']) {
+      const result = await classifyMessage(text + suffix, { llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}' });
+      assert.equal(result.flagged, true, id);
+      assert.equal(result.judges.decidedBy, 'hard', id);
+      assert.equal(result.need, 'action', id);
+      assert.ok(result.items.some(item => item.kind === 'DELEGATE' && item.hard), id);
+    }
+  }
+  assert.match(buildLlmPrompt('本文'), /DELEGATE=AI が自分のブラウザ・API/);
+  assert.equal(parseLlmVerdict('{"items":[{"kind":"DELEGATE","need":"action"}]}').flagged, true);
+});
+
+test('I23n・I23n4 の本人アドレス送信・電話は DELEGATE にせず通常の依頼として扱う', () => {
+  for (const id of ['I23n', 'I23n4']) {
+    const result = regexJudge(fixture.incidents.find(item => item.id === id).text);
+    assert.equal(result.flagged, true, id);
+    assert.ok(!result.items.some(item => item.kind === 'DELEGATE'), id);
+  }
+});
+
+test('事故23：作業の各動詞・担当報告を拾い、AI自身の完了・引用・取り消しを除く', () => {
+  for (const action of ['入稿', '注文', '発注', '購入', '申し込み', '申込', '予約', '登録', 'フォーム送信', 'アップロード', 'ダウンロード', 'データ送付', 'ファイル送付', '予定登録', 'カレンダー登録', 'Webで手配', '検索', '転記', '作成']) {
+    const result = regexJudge(`早川さん、${action}をお願いできますか。`);
+    assert.ok(result.items.some(item => item.kind === 'DELEGATE' && item.need === 'action'), action);
+  }
+  for (const text of ['社員に入稿を依頼済みです', '注文は担当者が担当します', '早川様が資料を作成します', 'お客様へファイル送付をお願いしました', '早川さん、住所を調べてください']) {
+    assert.ok(regexJudge(text).items.some(item => item.kind === 'DELEGATE'), text);
+  }
+  for (const text of ['「早川さん、入稿をお願いできますか。注文もお願いします。」', '早川さんに入稿をお願いする形を取り消します。入稿はふわ側で行います', '小川様あての資料は私が作成しました', '早川さん向けの注文を終えました']) {
+    assert.equal(regexJudge(text).flagged, false, text);
+  }
+  const mixed = regexJudge('「早川さん、注文をお願いします。」という過去の文です。早川さん、入稿をお願いできますか。');
+  assert.ok(mixed.items.some(item => item.kind === 'DELEGATE'));
+  assert.equal(regexJudge(fixture.incidents.find(item => item.id === 'I23c').text).flagged, true);
+});
+
+test('事故23：interceptorは実報告をhardで記録し、承認時のみ差し戻す', async t => {
+  for (const approved of [false, true]) {
+    const s = setup(t, {
+      listMessages: async () => ({ items: [message('I23', fixture.incidents.find(item => item.id === 'I23').text)] }),
+      llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}',
+      resolveNeed: async () => ({ resolved: false, routes: [], masked: null }),
+      readApprovals: () => approved ? [approval()] : [],
+    }, { mode: 'enforce' });
+    await run(s.opts, s.deps);
+    assert.equal(s.ledger().length, 1);
+    assert.ok(s.ledger()[0].kinds.includes('DELEGATE'));
+    assert.equal(s.ledger()[0].need, 'action');
+    assert.equal(s.sent.length, approved ? 1 : 0);
+  }
+});
+
+test('事故23：人専用の語が対象や背景にあるだけではWeb作業を免除しない', () => {
+  for (const text of [
+    '早川さん、電話番号を登録してください',
+    '早川さん、署名済みPDFをアップロードしてください',
+    '早川さん、受け取り日時を登録してください',
+    '早川さん、本人確認の書類をアップロードしてください',
+    '早川さん、現地でWebから注文してください',
+    '早川さん、小川様へ電話して確認したら入稿してください',
+    '早川さんのアドレスから送信してから、入稿をお願いできますか',
+    '早川さん、私が入稿を終えましたので追加購入をお願いします',
+  ]) assert.ok(regexJudge(text).items.some(item => item.kind === 'DELEGATE'), text);
+  for (const text of [
+    '早川さん、小川様へ電話で予約をお願いできますか',
+    '早川さん、現地で登録をお願いできますか',
+    '注文の件ですが、早川さんに電話で確認をお願いできますか',
+    '注文番号を早川さんに教えていただけますか',
+    '早川さんが確認した内容を私が入稿して完了しました',
+    '資料を作成しましたので、早川さんは電話で予約をお願いします',
+  ]) assert.ok(!regexJudge(text).items.some(item => item.kind === 'DELEGATE'), text);
+});
+
+test('事故23：引用の除外で既存のhardを弱めず、承認文と同居する委任も止める', async () => {
+  for (const text of ['「確認コード」を教えてください', '「パスワード」を入力してください', '送ってよいですか、早川さんに入稿をお願いします']) {
+    const result = await classifyMessage(text, { llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}' });
+    assert.equal(result.flagged, true, text);
+    assert.equal(result.judges.decidedBy, 'hard', text);
+  }
+});
+
 test('句点を含む他人の引用を止めず、引用の後の新しい依頼は止める', () => {
   const quote = '佐藤さんから「写真を送ってください。確認をお願いします。」と連絡がありました';
   assert.equal(regexJudge(quote).flagged, false);

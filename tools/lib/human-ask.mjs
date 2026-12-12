@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isInternalBeeperChat } from './internal-senders.mjs';
+import { activeRequestText, selfExecutableAction } from './ai-executable-actions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_CONFIG = path.join(ROOT, 'config', 'human-ask-routes.json');
@@ -16,6 +17,7 @@ const REQUEST_RE = new RegExp([
   'お願いできますか',
   'ご(?:確認|連絡|返信|共有|手配)(?:を)?(?:お願い|いただけ|ください)',
   '(?<!よろしく)(?:[一-龠ぁ-んァ-ヶA-Za-z0-9）)]+(?:を|の))お願い(?:します|いたします)',
+  '(?:入稿|注文|発注|購入|申込|申し込|予約|登録|送信|アップロード|ダウンロード|送付|検索|転記|作成)(?:し|して|んで)?(?:ください|下さい|いただけ|頂け|もらえ|ほしい)',
 ].join('|'));
 
 export function splitSentences(text) {
@@ -37,11 +39,12 @@ export function detectAsks(text) {
   const hard = [];
   const soft = [];
   for (const sentence of splitSentences(text)) {
-    if (CANCEL_RE.test(sentence)) continue;
+    const active = activeRequestText(sentence);
+    if (CANCEL_RE.test(sentence) && !REQUEST_RE.test(active)) continue;
     if (SOFT_RE.test(sentence)) { soft.push({ sentence }); continue; }
     if (/^(?:よろしく)?お願い(?:します|いたします)$/.test(sentence)) continue;
     if (/^(?:ありがとう|ありがとうございました|承知|了解|報告)/.test(sentence)) continue;
-    if (REQUEST_RE.test(sentence)) hard.push({ sentence, needType: needType(sentence) });
+    if (REQUEST_RE.test(active)) hard.push({ sentence, needType: needType(active) });
   }
   return { hard, soft };
 }
@@ -87,6 +90,23 @@ function covers(ticket, sentence) {
 }
 function validDate(value) { const n = Date.parse(value); return Number.isFinite(n) ? n : null; }
 function violation(code, message, extra = {}) { return { code, message, ...extra }; }
+
+const SELF_EXECUTABLE_MESSAGE = 'AI が自分で実行できる作業です。自分のブラウザ・API で実行してください。試して失敗した場合は、その証跡をチケットの routes に書く';
+function hasKimDirective(ticket, nowMs) {
+  const directive = ticket.kimDirective;
+  const at = validDate(directive?.at);
+  const quote = String(directive?.quote || '').trim();
+  const recipient = String(ticket.recipient || '').trim().replace(/(?:さん|様)$/, '');
+  // kimDirective は金さん本人の原文の記録。第三者の発言・伝聞は指示と数えない。
+  const speaker = quote.match(/^([^「」：:\n]{1,30})[：:「]/)?.[1]?.trim();
+  if (speaker && !['金', '金さん', '金功勇', '金功勇さん', 'kim'].includes(speaker)) return false;
+  if (directive?.by && !['kim', '金さん', '金功勇'].includes(directive.by)) return false;
+  const escaped = recipient.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const namedRecipient = recipient && new RegExp(`(?<![一-龠ァ-ヶA-Za-z])${escaped}(?:さん|様|に|へ|から)`).test(quote);
+  return Boolean(at && Number.isFinite(nowMs) && nowMs >= at && nowMs - at <= 86_400_000 && namedRecipient
+    && /(?:して|送って|進めて|行って|頼んで|やって)もら|お願い|依頼|担当させ/.test(quote)
+    && !/とのこと|と[^。]{0,30}(?:言って|話して)|そうです|らしい|という報告|取り消|頼まない|依頼しない|お願いしない/.test(quote));
+}
 
 export function humanAskMode(env = process.env) {
   if (env.HUMAN_ASK_GATE === 'warn') return 'warn';
@@ -137,11 +157,19 @@ export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRou
     if (ticket.needType !== expectedType) violations.push(violation('TICKET_MISMATCH', '依頼種類が本文と一致するチケットを作り直す。', { ticketId }));
     const required = routesConfig[expectedType] || [];
     const routeMap = new Map((ticket.routes || []).map(item => [item.route, item]));
+    const executable = covered.some(ask => selfExecutableAction(ask.sentence));
+    const attempted = (ticket.routes || []).some(item => ['browser', 'api-connector'].includes(item.route)
+      && ['failed', 'blocked'].includes(item.status) && String(item.evidence || '').trim());
+    if (executable && !attempted && !hasKimDirective(ticket, nowMs)) {
+      violations.push(violation('SELF_EXECUTABLE', SELF_EXECUTABLE_MESSAGE, { ticketId }));
+    }
     const missing = required.filter(route => !routeMap.has(route.id));
     if (missing.length) violations.push(violation('ROUTES_MISSING', `必須経路をすべて試して記録する：${missing.map(x => `${x.id}（${x.label}）`).join('、')}`, { ticketId }));
     for (const item of ticket.routes || []) {
       const bad = item.status === 'not-found' ? (!item.at || String(item.evidence || '').length < 15)
         : item.status === 'na' ? String(item.reason || '').length < 10
+          : ['failed', 'blocked'].includes(item.status) && ['browser', 'api-connector'].includes(item.route)
+            ? (!validDate(item.at) || String(item.evidence || '').trim().length < 15)
           : item.status === 'todo' || !['found', 'not-found', 'na'].includes(item.status);
       if (bad) violations.push(violation('ROUTE_NO_EVIDENCE', `経路 ${item.route} に日時と十分な証跡（該当なしは理由）を記録する。`, { ticketId }));
     }
@@ -171,5 +199,5 @@ export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRou
 
 export function formatViolations(result) {
   if (!result?.violations?.length) return '違反なし';
-  return result.violations.map(item => `- ${item.code}${item.ticketId ? ` [${item.ticketId}]` : ''}: ${item.message}${item.sentence ? `\n  ${item.sentence}` : ''}`).join('\n');
+  return result.violations.map(item => `- ${item.code}${item.ticketId ? ` [${item.ticketId}]` : ''}: ${item.code === 'SELF_EXECUTABLE' ? SELF_EXECUTABLE_MESSAGE : item.message}${item.sentence ? `\n  ${item.sentence}` : ''}`).join('\n');
 }

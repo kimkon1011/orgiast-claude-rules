@@ -16,6 +16,7 @@ import { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
 export { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
 
 const RETRY_MS = 6 * 60 * 60 * 1000;
+const NESTED_RESCUE_WAIT_MS = 2 * 60 * 60 * 1000;
 const RESCUE_REVIEW_KEY = 'rescue-branch-review';
 export const WORK_DIRECTORY_EXCLUDES = ['scratch/', '.work/', '.work-*/', '.fleet-mail-work/'];
 const excluded = name => WORK_DIRECTORY_EXCLUDES.some(pattern => {
@@ -157,6 +158,21 @@ function snapshotRescue(tree, status, branch, stamp, log) {
   return { sha, branch };
 }
 
+function restoreSnapshotPaths(tree, paths) {
+  if (!paths.length) return;
+  const input = paths.map(p => `:(top,literal)${p}\0`).join('');
+  const tracked = paths.filter(p => git(tree, ['ls-files', '--cached', '--', `:(top,literal)${p}`]).trim());
+  // Restore only paths that were safely snapshotted. Secret-excluded paths are
+  // deliberately absent, so neither their worktree contents nor index entries
+  // are changed.
+  if (tracked.length) {
+    const trackedInput = tracked.map(p => `:(top,literal)${p}\0`).join('');
+    git(tree, ['reset', '-q', 'HEAD', '--pathspec-from-file=-', '--pathspec-file-nul'], trackedInput);
+    git(tree, ['checkout', '--pathspec-from-file=-', '--pathspec-file-nul'], trackedInput);
+  }
+  for (const filePath of paths) git(tree, ['clean', '-qf', '--', `:(top,literal)${filePath}`]);
+}
+
 export async function rescueTree(tree, home, { now = Date.now(), notify = notifyKim, preserveTree = false, pc = os.hostname() } = {}) {
   const events = [];
   let dirtyCount;
@@ -209,38 +225,59 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
     if (!preserveTree) await checkLoop();
     const status = dirtyStatus(tree);
     dirtyCount = status.count;
-    const branchAtStart = currentBranch(tree);
-    if (branchAtStart.startsWith('rescue/')) {
-      log('RESCUE_SKIP_ON_RESCUE_BRANCH', `current branch is ${branchAtStart}; nested rescue skipped`);
-      return { clean: false, dirtyCount, events };
-    }
-    // Detached HEAD on a rescue commit: currentBranch returns '', so the branch
-    // guard above passes through.  Check the HEAD commit subject to avoid
-    // chaining a new rescue onto a previous rescue commit (observed with
-    // auto-session-rescue-20261123-231404 on 2026-11-23).
-    let headSubject;
-    try { headSubject = git(tree, ['log', '-1', '--format=%s', 'HEAD']).trim(); } catch { headSubject = ''; }
-    if (headSubject.startsWith('auto-session-rescue-')) {
-      log('RESCUE_SKIP_ON_RESCUE_COMMIT', `HEAD commit is ${headSubject}; detached rescue skipped`);
-      return { clean: false, dirtyCount, events };
-    }
     const key = path.resolve(tree);
     state.dirtySince ||= {};
     if (status.clean) {
       if (key in state.dirtySince) { delete state.dirtySince[key]; save(); }
       return { clean: true, dirtyCount, events };
     }
+    const branchAtStart = currentBranch(tree);
+    // Detached HEAD on a rescue commit: currentBranch returns '', so the branch
+    // guard above passes through.  Check the HEAD commit subject to avoid
+    // chaining a new rescue onto a previous rescue commit (observed with
+    // auto-session-rescue-20261123-231404 on 2026-11-23).
+    let headSubject;
+    try { headSubject = git(tree, ['log', '-1', '--format=%s', 'HEAD']).trim(); } catch { headSubject = ''; }
+    const nestedRescue = branchAtStart.startsWith('rescue/') || headSubject.startsWith('auto-session-rescue-');
+    if (nestedRescue) {
+      if (state.dirtySince[key] == null) {
+        state.dirtySince[key] = now;
+        save();
+      }
+      if (now - state.dirtySince[key] < NESTED_RESCUE_WAIT_MS) {
+        const step = branchAtStart.startsWith('rescue/') ? 'RESCUE_SKIP_ON_RESCUE_BRANCH' : 'RESCUE_SKIP_ON_RESCUE_COMMIT';
+        const subject = branchAtStart || headSubject;
+        log(step, `${subject}; dirty for less than two hours, rescue skipped`);
+        return { clean: false, dirtyCount, events };
+      }
+    }
     const scan = scanRescuePaths(tree, status.snapshotPaths);
     const excludedPaths = new Set(scan.excluded.map(item => item.path));
     status.snapshotPaths = scan.safePaths;
     status.paths = status.paths.filter(filePath => !excludedPaths.has(filePath));
+    const notifySecretBlocked = async () => {
+      if (!scan.excluded.length) return;
+      const paths = scan.excluded.map(item => item.path);
+      const dedupeKey = `rescue-secret-blocked:${createHash('sha256').update(key).digest('hex').slice(0, 16)}`;
+      const noticeKey = `secret-blocked:${key}`;
+      if (state.notifications[noticeKey]) return;
+      state.notifications[noticeKey] = now;
+      save();
+      try {
+        await notify(`除外ファイルが残り同期できません。\nPC: ${pc}\nTree: ${tree}\nPaths:\n${paths.map(name => `- ${name}`).join('\n')}`, {
+          home, kind: 'ask', kimActionRequired: true, source: 'nightly-bootstrap', dedupeKey,
+          replaceExisting: true, plainJa: false,
+        });
+      } catch (e) { log('RESCUE_NOTIFY_FAILED', redactSecrets(e.message)); }
+    };
     if (scan.excluded.length) {
       const summary = scan.excluded.map(item => `${item.path} (${item.types.join(',')})`).join(', ');
       log('RESCUE_SECRET_EXCLUDED', summary);
-      await sendOnce(`secret-scan:${key}:${day}`, `nightly-bootstrap: rescue から秘密値候補を除外しました。\n対象: ${summary}\nローカルファイルは変更していません。`);
+      if (!nestedRescue) await sendOnce(`secret-scan:${key}:${day}`, `nightly-bootstrap: rescue から秘密値候補を除外しました。\n対象: ${summary}\nローカルファイルは変更していません。`);
     }
     if (!status.snapshotPaths.length) {
       log('RESCUE_EMPTY_AFTER_SECRET_SCAN', 'all dirty paths excluded; commit and push skipped');
+      if (nestedRescue) await notifySecretBlocked();
       return { clean: false, dirtyCount, events };
     }
     if (preserveTree) {
@@ -268,7 +305,7 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
     while (branches.has(branch)) branch = `${base}-${++n}`;
     try {
       let sha;
-      if (preserveTree) {
+      if (preserveTree || nestedRescue) {
         ({ sha } = snapshotRescue(tree, status, branch, stamp, log));
         if (!sha) return { clean: false, dirtyCount, events };
       } else {
@@ -295,7 +332,20 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
       try { fs.appendFileSync(path.join(dir, 'next-session.md'), `\n- [ ] rescue ブランチ ${branch} に退避した変更のレビューが必要（${tree}; ${sha}）${landedNote}\n`); }
       catch (e) { log('RESCUE_HANDOFF_FAILED', e.message); }
       try { git(tree, ['push', '-u', 'origin', branch]); }
-      catch { log('RESCUE_PUSH_FAILED_LOCAL_SAVED', branch); }
+      catch (e) {
+        log('RESCUE_PUSH_FAILED_LOCAL_SAVED', branch);
+        if (nestedRescue) throw e;
+      }
+      if (nestedRescue) {
+        restoreSnapshotPaths(tree, status.snapshotPaths);
+        const remaining = dirtyStatus(tree);
+        await notifySecretBlocked();
+        if (remaining.clean) {
+          delete state.dirtySince[key];
+          save();
+        }
+        return { clean: remaining.clean, dirtyCount: remaining.count, events };
+      }
       if (!preserveTree) {
         const existing = listItems(home).find(item => item.dedupeKey === RESCUE_REVIEW_KEY);
         const known = String(existing?.text || '').match(/rescue\/auto-session-\d{8}-\d{6}(?:-\d+)?/g) || [];

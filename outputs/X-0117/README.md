@@ -16,4 +16,4 @@ GitHub Actions × Claude API による完全自律改善型サイトの構築事
 ## 参考リンク
 
 - https://zenn.dev/makena/articles/autonomous-site-dev — 自律改善サイト構築事例
-- https://docs/ai-news-x0134-ai-dev-automation-seo-llmo-ui-improvement.md — 連携提案X-0134（docs/）
+- https://docs/ai-news-x0143-ai-dev-automation-seo-llmo-ui-improvement.md — 連携提案X-0143（docs/）

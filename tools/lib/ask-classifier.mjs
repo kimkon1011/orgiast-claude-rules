@@ -25,6 +25,10 @@ export function regexJudge(text) {
   const body = String(text ?? '');
   const signature = /AI.{0,6}(?:代理|送信)/i.test(body);
   const items = [];
+  const trimmed = body.trim();
+  if (/^(?:セキュアストア|Secure Vault|Secure Store)/i.test(trimmed)) {
+    items.push({ sentence: trimmed.split(/\r?\n/, 1)[0], kind: 'ASK_KIM', need: 'credential', hard: true });
+  }
   // 引用内の句点で依頼だけが切り出されないよう、文分割の間だけ保護する。
   const quotes = [];
   const source = body.replace(/「[^」]*」(?:と(?:だけ)?来ています|との依頼|と連絡があり(?:ました|ます)?|とのこと)/g, quote => {
@@ -46,6 +50,11 @@ export function regexJudge(text) {
     if (/(?:で|を)ご?確認してください/.test(s) && /出発ボード|公式サイト|搭乗口|ゲート|運航|営業時間/.test(body)) kinds.push('DEFLECT_FACT');
     if (/おそらく|と思われます|推測|はずです/.test(s)) kinds.push('GUESS');
     if (detectAsks(s).hard.length || /(?:ください|下さい|いただければ|いただく必要|していただけ|お願いです)/.test(s)) kinds.push(signature ? 'ASK_OTHER' : 'ASK_KIM');
+    const inferredNeed = inferNeed(s);
+    if (['otp', 'credential'].includes(inferredNeed)
+      && /お願い(?:します|しま|する|になり)/.test(s) && !/よろしくお願い/.test(s)) kinds.push('ASK_KIM');
+    if (['otp', 'credential'].includes(inferredNeed)
+      && /(?:金さん|ご本人|本人|ユーザー)(?:の|に|が).{0,12}(?:入力|操作|読み取り|タップ)(?:が|は)?(?:必要|不可欠)/.test(s)) kinds.push('ASK_KIM');
     for (const kind of new Set(kinds)) {
       // 設定画面の項目名や原因説明は、依頼されている操作の対象ではない。
       const target = kind === 'PROPOSE_ASK_OTHER' || /設定.*(?:変え|変更)|設定から.*開き/.test(s)

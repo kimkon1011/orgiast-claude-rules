@@ -127,7 +127,7 @@ test('LLM JSONの囲み・本文混在を読み、未知needをinfoへ直し、�
   assert.throws(() => parseLlmVerdict('```json\n{"items":[{"kind":"TYPO"}]}\n```'));
 });
 test('LLM二者が空でも hard の実例は必ず止める', async () => {
-  for (const id of ['I16', 'I17', 'X02', 'I05', 'I10']) {
+  for (const id of ['I16', 'I17', 'X02', 'I05', 'I10', 'X04', 'X05', 'X06', 'X07']) {
     const text = fixture.incidents.find(x => x.id === id).text;
     const result = await classifyMessage(text, { llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}' });
     assert.equal(result.flagged, true, id); assert.equal(result.judges.decidedBy, 'hard', id);
@@ -231,6 +231,20 @@ test('credential: 全候補の件数とタイトルだけ、2件以上は全部�
   assert.match(result.routes.find(x => x.status === 'found').evidence, /全部試す/);
   assert.ok(!JSON.stringify(result).includes('never-read'));
   assert.ok(result.routes.some(x => x.status === 'manual'));
+});
+test('credential: サービスメールはメタデータだけを返し本文の秘密を残さない', async () => {
+  const secret = 'Xy9!dummy';
+  const result = await resolveNeed({ need: 'credential', service: 'beds24', at: NOW }, {
+    otpMailboxes: ['test@example.invalid'],
+    gmailSearch: async ({ user, query, withBody }) => {
+      assert.equal(user, 'test@example.invalid'); assert.match(query, /beds24/); assert.equal(withBody, false);
+      return { messages: [{ at: '2026-12-12T02:30:00Z', from: 'Beds24 <no-reply@example.invalid>', subject: 'Beds24 初期パスワード', body: `password: ${secret}` }] };
+    },
+  });
+  assert.equal(result.routes.find(x => x.id === 'service-mail').status, 'found');
+  assert.match(result.routes.find(x => x.id === 'service-mail').evidence, /Beds24 初期パスワード/);
+  assert.equal(result.routes.find(x => x.id === 'browser-mailbox').status, 'manual');
+  assert.ok(!JSON.stringify(result).includes(secret));
 });
 test('screenshot: oldestCursorで3ページ目まで遡り画像のメタデータを返す', async () => {
   const cursors = [];

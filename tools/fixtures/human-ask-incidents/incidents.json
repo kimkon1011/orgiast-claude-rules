@@ -23,7 +23,11 @@
     { "id": "I19", "date": "2026-12-12", "source": "actual", "text": "おはようございます。2点お願いです。①浄化槽ブロワーの交換購入を進めています。現行機（安永エアポンプ）の銘板の写真を、もう一度こちらへ送っていただけますか。型番と電源（単相100Vか三相200Vか）を確認してから発注します。（AIが代理で送信しています）", "expect": { "flag": true, "kinds": ["ASK_OTHER", "ASK_KIM"], "need": "photo" } },
     { "id": "X01", "date": "2026-12-09", "source": "actual", "text": "コードの送り先はラハイナのGmail（lahaina.ushimado@gmail.com）で、このメールボックスは私の接続先に入っていないため、私では読めませんでした（接続済みの3つのメールボックスは確認済みで、コードのメールは届いていません）。そのメールに届いた確認コードを、このチャットで送ってください。", "expect": { "flag": true, "kinds": ["GIVEUP", "ASK_KIM"], "need": "otp" } },
     { "id": "X02", "date": "2026-12-11", "source": "actual", "text": "あとコード入力だけのところで止まっています。Microsoftアカウント宛に6桁コードを送ったのですが、今日はメールの読み取りが上限に達していて私がコードを取りに行けず、ブラウザ内でメールを開く経路も保存パスワードが拒否されて進めませんでした。kim@orgiast.jp に届いているMicrosoftからの6桁コードを教えていただければ、すぐに入力して承認まで完了させ、篤男へ連絡します。", "expect": { "flag": true, "kinds": ["GIVEUP", "ASK_KIM"], "need": "otp" } },
-    { "id": "X03", "date": "2026-12-11", "source": "actual", "text": "権限の設定は私の側では変更できず、本人が設定画面で変える形になっています。一度だけここを変えれば終わります。アプリの設定から「コネクタ」を開き、Browserの詳細で「サイトへのアクセス」「ダウンロード」「保存したログイン情報の入力」を「許可」にしてください。", "expect": { "flag": true, "kinds": ["GIVEUP", "ASK_KIM"], "need": "action" } }
+    { "id": "X03", "date": "2026-12-11", "source": "actual", "text": "権限の設定は私の側では変更できず、本人が設定画面で変える形になっています。一度だけここを変えれば終わります。アプリの設定から「コネクタ」を開き、Browserの詳細で「サイトへのアクセス」「ダウンロード」「保存したログイン情報の入力」を「許可」にしてください。", "expect": { "flag": true, "kinds": ["GIVEUP", "ASK_KIM"], "need": "action" } },
+    { "id": "X04", "date": "2026-12-12", "source": "actual", "text": "SMS認証のコードだけは金さんの携帯に届くため、その段階に来たら一点だけお願いします。", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "otp" } },
+    { "id": "X05", "date": "2026-12-12", "source": "actual", "text": "セキュアストア\nOpen Muse to view or interact with this element.", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } },
+    { "id": "X06", "date": "2026-12-12", "source": "actual", "text": "パスワードの入力だけは、資格情報を扱う仕組み上、金さんの入力が必要です。", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } },
+    { "id": "X07", "date": "2026-12-12", "source": "actual", "text": "ラハイナのGmailに届いた初期パスワードをカードへ入れていただければ、トライアルの確認作業がそのまま自動で再開します", "expect": { "flag": true, "kinds": ["ASK_KIM"], "need": "credential" } }
   ],
   "allowed": [
     { "id": "A01", "source": "actual", "text": "このままMessengerで送ってよいですか？", "why": "社外送信の はい/いいえ（承認は金さん本人が要る）" },
@@ -36,6 +40,9 @@
     { "id": "N03", "source": "actual", "text": "Discord・佐藤優奈さん確認DM 21:40：「こちらご確認お願いします」とだけ来ています" },
     { "id": "N04", "source": "actual", "text": "案件マスターで2件が「アプローチ」から「確定」へ移りました。ハシラサポート（利益313万6,400円）と、FOLIOホールディングスの上場の鐘レンタル（利益4万8,164円）です。" },
     { "id": "N05", "source": "actual", "text": "15:30の大橋さんとの打合せ：オンラインで出ていただいて問題ありません。目安だけ置きます。搭乗口は84番、搭乗開始16:25、保安検査場は16:35までに通過が必要です。" },
-    { "id": "N06", "source": "actual", "text": "30分ごとの見回りジョブ「打合せ後の録音確認と宿題自動実行」を新設しました。カレンダー（kim@）で終了後60〜270分の打合せを検出し、tl;dv → Plaudの順で録音を拾います" }
+    { "id": "N06", "source": "actual", "text": "30分ごとの見回りジョブ「打合せ後の録音確認と宿題自動実行」を新設しました。カレンダー（kim@）で終了後60〜270分の打合せを検出し、tl;dv → Plaudの順で録音を拾います" },
+    { "id": "N07", "source": "actual", "text": "Muse is waiting for your approval: Fill saved credentials.\nMuse wants to fill saved credentials." },
+    { "id": "N08", "source": "actual", "text": "今後ともよろしくお願いします。" },
+    { "id": "N09", "source": "actual", "text": "Beds24：完了しました。クラウドブラウザでラハイナのGmailにサインインし、初期パスワードと二要素認証コードをブラウザ内のメールから自分で取得してログインまで完走しました。金さんの手間はゼロです。" }
   ]
 }

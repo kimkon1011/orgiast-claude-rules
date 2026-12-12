@@ -94,6 +94,31 @@ export async function resolveNeed({ need, service = '', chatID, at, text }, deps
       gmail.evidence = 'メールボックス別の経路を参照';
     }
   } else if (need === 'credential') {
+    const browserMailbox = route('browser-mailbox', '作業中ブラウザでメールボックスを直接開く');
+    browserMailbox.status = 'manual';
+    browserMailbox.evidence = 'AI が作業中ブラウザで開く経路（人の作業ではない）';
+    const mailboxes = deps.otpMailboxes || JSON.parse(fs.readFileSync(new URL('../../config/ai-ask-interceptor.json', import.meta.url), 'utf8')).otpMailboxes;
+    await attempt(route('service-mail', 'そのサービスから届いたメール（初期パスワード・再設定リンク）'), deps.gmailSearch && (async () => {
+      const messages = [];
+      const since = Math.floor((Date.parse(at) - 24 * 60 * 60_000) / 1000);
+      const terms = '{パスワード password 仮パスワード 初期パスワード temporary ログイン情報 "login details"}';
+      for (const user of mailboxes) {
+        const result = await deps.gmailSearch({ user, query: `after:${since} ${terms}${service ? ` ${service}` : ''}`, max: 100, withBody: false });
+        messages.push(...messageItems(result));
+      }
+      return messages;
+    }), result => {
+      const cutoff = Date.parse(at) - 24 * 60 * 60_000;
+      const messages = messageItems(result).flatMap(message => {
+        const time = messageTime(message);
+        if (!Number.isFinite(time) || time < cutoff) return [];
+        return [{ at: new Date(time).toISOString(), from: redactSecrets(message.from || ''), subject: redactSecrets(message.subject || '件名なし') }];
+      }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      if (!messages.length) return null;
+      const summary = { count: messages.length, messages };
+      const first = messages[0];
+      return { value: summary, evidence: `メールあり：${first.subject}（${first.at}）。本文の値は台帳に書かない。作業中ブラウザでこのメールを開いて取得` };
+    });
     await attempt(route('onepassword', '1Password（全件）'), deps.opList, result => {
       const all = typeof result === 'string' ? JSON.parse(result) : result;
       if (!Array.isArray(all)) throw new Error('一覧形式不正');

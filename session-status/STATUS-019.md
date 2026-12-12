@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-12 22:10 JST
+# session-status  PC=019  host=019  updated 2026-12-12 23:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 144
+- 案件数: 143
 
 - 019・anniv-netlify-work・停止・最終更新 12/11 07:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・anniversary-mail-recovered-src・停止・最終更新 12/11 01:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -25,7 +25,7 @@
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/12 22:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/12 23:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -109,7 +109,6 @@
 - 019・share-perm-prevent-1203・金さん待ち・W1b の全5項目を実行済み。PR #3195 のマージ可否、対象シートの権限切替、ふわへの送信承認（または beeper-send への --internal-opt-in 実装）の3点が金さんの判断待ち。・期限なし・次:金さんの回答後、(1) PR #3195 をマージ or クローズ、(2) 岩田さんのアドレス確認のうえ個別権限へ切替、(3) ふわへ案内送信、(4) LINE 送信の台帳記録と共有台帳の空振り検知を実装。
 - 019・shibui-path-probe-1206・停止・最終更新 12/06 03:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・shibui-wifi-restore-1206・停止・最終更新 12/06 01:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・STATUS・完了・指示ID 20261209-2240-019-standard-poller の(1)(2)とも実施し、実機（本番同条件の実行2回）で動作確認済み。summary-019.md に記録済み。・期限なし・次:15分おきのスケジュールタスク OrgiastOrderPoll019 がバックログ（order-019.md 上の未処理18件）を順次処理していく。各orderの処理結果は各指示が指定する summary-019.md への追記で今後反映される。GitHub正本 PR #3671 の order-poll-standard.mjs ライブラリ利用時クラッシ
 - 019・stop-confirm-rule-1201・停止・最終更新 12/01 03:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・t1552u-laiva-261125TUM・金さん待ち・請求書内容の確認・金額照合・freee記帳準備・文面下書きは完了（DONE.txt記載）。残るのは金さんの承認（社外送信2件の可否・freee未払い登録の実施方法）のみで、urgent-blocker（ub-20261203013953-9bd0）に登録済み。・期限なし・次:金さんがREPORT.md末尾の3点（DRAFT-INANUMA送信可否／DRAFT-KINOSHITA送信可否・宛先／freee登録を誰がどこで行うか）を決める。決まり次第、担当AIが送信・転送を実行する。
 - 019・t1556u-sawayama-1203・金さん待ち・調査と返事案の作成は完了。返事はまだ送っていない・期限2026-12-04 15:30（撤去開始）より前。早退の判断があるため、12/3中が望ましい・次:金さんが NEED-KIM-DECISION.txt の Q1〜Q3（返事を送ってよいか、明日の早退をどこまで認めるか、誰の名前で送るか）に答える

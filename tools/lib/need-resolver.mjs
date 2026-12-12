@@ -1,5 +1,6 @@
 import { loadRoutes } from './human-ask.mjs';
 import fs from 'node:fs';
+import { loadAccountConfig, resolveLedgerDir, readLedger, findAccount, normalizeHost } from './ai-account-ledger.mjs';
 
 export const maskCode = value => String(value).slice(0, 2) + '*'.repeat(Math.max(2, String(value).length - 2));
 // 台帳には原文・証跡・LLMの引用にも秘密を残さない。例外メッセージは保存しない。
@@ -94,6 +95,20 @@ export async function resolveNeed({ need, service = '', chatID, at, text }, deps
       gmail.evidence = 'メールボックス別の経路を参照';
     }
   } else if (need === 'credential') {
+    const ledgerRoute = route('ai-account-ledger', 'AI作成アカウント台帳');
+    routes.splice(routes.indexOf(ledgerRoute), 1); routes.unshift(ledgerRoute);
+    try {
+      const accountConfig = deps.accountConfig || loadAccountConfig();
+      const alias = Object.entries(accountConfig.serviceAliases || {}).find(([name]) => name.toLowerCase() === service.toLowerCase());
+      const domain = alias?.[1] || (/\.|:\/\//.test(service) ? normalizeHost(service) : null);
+      const query = { domain, service };
+      const entries = await (deps.readLedger || readLedger)(resolveLedgerDir({ dir: deps.ledgerDir, home: deps.home, env: deps.env, config: accountConfig }), accountConfig);
+      const found = findAccount(entries, query)[0];
+      const events = findAccount(Object.values(deps.accountEvents || {}).map(card => ({ card })), query);
+      ledgerRoute.status = found || events.length ? 'found' : 'none';
+      ledgerRoute.evidence = found ? `AI が作成したアカウント（作成 ${found.card.createdAt || '不明'} ${found.card.createdBy || '不明'}・台帳 ${found.file}）。金さんはこのパスワードを持っていない。保存先 ${found.card.store || '未記入'}：保存ログインを全部試す`
+        : events.length ? 'AI が作成したアカウントで台帳なし＝保存漏れ。金さんはこのパスワードを持っていない。初期パスワードのメール → 再設定を自分で発行 → 保存 → 台帳記入' : '該当なし';
+    } catch { ledgerRoute.status = 'error'; ledgerRoute.evidence = '台帳を読めません'; }
     const browserMailbox = route('browser-mailbox', '作業中ブラウザでメールボックスを直接開く');
     browserMailbox.status = 'manual';
     browserMailbox.evidence = 'AI が作業中ブラウザで開く経路（人の作業ではない）';

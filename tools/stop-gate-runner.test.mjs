@@ -7,6 +7,33 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { run, advisoryOnlyReason, RETRY_INSTRUCTION, LIGHT_GATES } from './stop-gate-runner.mjs';
+import { writeCard } from './lib/ai-account-ledger.mjs';
+
+test('account-ledger-gateは実runnerで現在ターンだけをblockし、完全カードで解消する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-account-'));
+  const ledgerDir = path.join(home, 'accounts');
+  const previous = { home: process.env.ORGIAST_HOME, ledger: process.env.AI_ACCOUNT_LEDGER_DIR, mode: process.env.ACCOUNT_LEDGER_GATE };
+  process.env.ORGIAST_HOME = home; process.env.AI_ACCOUNT_LEDGER_DIR = ledgerDir; delete process.env.ACCOUNT_LEDGER_GATE;
+  t.after(() => {
+    for (const [key, value] of [['ORGIAST_HOME', previous.home], ['AI_ACCOUNT_LEDGER_DIR', previous.ledger], ['ACCOUNT_LEDGER_GATE', previous.mode]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const tool = { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'browser_navigate', input: { url: 'https://mock-signup.test/signup' } }] } };
+  const user = { type: 'user', message: { role: 'user', content: '次の作業です' } };
+  const options = { mode: 'off', policyOptions: { home, hostname: 'test-non-pilot', notify: async () => ({ delivered: 'test' }) } };
+  const context = { assistantText: '', humanText: '', raw: [user, tool].map(JSON.stringify).join('\n') };
+  const result = await run({ session_id: 'account-block', last_assistant_message: 'アカウントを作成しました。' }, context, options);
+  assert.ok(result.record.blockedBy.includes('account-ledger-gate')); assert.ok(result.record.reasonCodes.includes('ACCOUNT-LEDGER'));
+  const warning = await run({ session_id: 'account-warn', last_assistant_message: '画面を開きました。' }, context, options);
+  assert.match(warning.systemMessage, /account-ledger-gate/);
+  const oldTurn = await run({ session_id: 'account-old', last_assistant_message: '次に kim がすること: なし' }, { ...context, raw: [tool, user].map(JSON.stringify).join('\n') }, options);
+  assert.ok(!oldTurn.record.blockedBy.includes('account-ledger-gate')); assert.doesNotMatch(oldTurn.systemMessage || '', /account-ledger-gate/);
+  writeCard(ledgerDir, { service: 'Mock', domain: 'mock-signup.test', username: 'mockuser', createdBy: 'agent', createdAt: '2026-12-12T04:00:00Z', store: 'secure-vault', storedAt: '2026-12-12T04:01:00Z', storeProof: '一覧に1件', freshSigninAt: '2026-12-12T04:02:00Z', freshSigninContext: '新規ブラウザで成功' });
+  const repaired = await run({ session_id: 'account-repaired', last_assistant_message: 'アカウントを作成しました。' }, context, options);
+  assert.ok(!repaired.record.blockedBy.includes('account-ledger-gate')); assert.doesNotMatch(repaired.systemMessage || '', /account-ledger-gate/);
+});
 
 const runner = fileURLToPath(new URL('./stop-gate-runner.mjs', import.meta.url));
 

@@ -12,6 +12,11 @@ export const NEEDS = ['otp', 'credential', 'screenshot', 'photo', 'document', 'f
 const KIND_NAMES = [...BLOCK_KINDS, 'ALLOWED', 'QUOTE', 'NONE'];
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
+export function credentialService(text) {
+  const encoded = String(text).match(/agent\.meta\.ai\/connect\/browser-credentials#page_url=([^&\s"'<>]+)/i)?.[1];
+  try { return encoded ? new URL(decodeURIComponent(encoded)).hostname : ''; } catch { return ''; }
+}
+
 export function inferNeed(text) {
   const patterns = [/コード|認証コード|確認コード|桁|ワンタイム|\bOTP\b|SMS/i, /パスワード|ログイン情報|保存ログイン|サインイン/i,
     /スクショ|スクリーンショット/, /写真|画像|銘板/, /資料|書類|PDF|請求書|領収書|明細書/i,
@@ -26,8 +31,8 @@ export function regexJudge(text) {
   const signature = /AI.{0,6}(?:代理|送信)/i.test(body);
   const items = [];
   const trimmed = body.trim();
-  if (/^(?:セキュアストア|Secure Vault|Secure Store)/i.test(trimmed)) {
-    items.push({ sentence: trimmed.split(/\r?\n/, 1)[0], kind: 'ASK_KIM', need: 'credential', hard: true });
+  if (credentialService(body) || /^(?:セキュアストア|Secure Vault|Secure Store)/i.test(trimmed)) {
+    items.push({ sentence: credentialService(body) ? 'セキュアストア' : trimmed.split(/\r?\n/, 1)[0], kind: 'ASK_KIM', need: 'credential', hard: true });
   }
   // 引用内の句点で依頼だけが切り出されないよう、文分割の間だけ保護する。
   const quotes = [];
@@ -185,6 +190,6 @@ export async function classifyMessage(text, { llm = createLlmJudge('deepseek'), 
   const ranked = [...blocked].sort((a, b) => NEEDS.indexOf(a.need) - NEEDS.indexOf(b.need));
   // 操作を人へ回す提案は、背景にあるログイン情報の説明より先に扱う。
   const primary = blocked.find(x => x.kind === 'PROPOSE_ASK_OTHER') || ranked[0];
-  const service = primary?.service || String(text).match(/Microsoft|Google|Gmail|Yahoo|Batonz|Instagram|Facebook|Priority Pass|tl;dv/i)?.[0] || '';
+  const service = credentialService(text) || primary?.service || String(text).match(/Microsoft|Google|Gmail|Yahoo|Batonz|Instagram|Facebook|Priority Pass|tl;dv/i)?.[0] || '';
   return { flagged: verdict.flagged, vetoed, kinds: [...new Set(blocked.map(x => x.kind))], need: primary?.need || 'info', service, items: verdict.items, judges };
 }

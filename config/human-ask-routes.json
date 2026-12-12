@@ -7,6 +7,7 @@
     {"id": "browser-mailbox", "label": "作業中ブラウザでメールボックスを直接開く", "hint": "コネクタが上限・未接続でも使える"}
   ],
   "credential": [
+    {"id":"ai-account-ledger","label":"AI作成アカウント台帳","hint":"Drive gb-reports/ai-account-ledger"},
     {"id": "service-mail", "label": "そのサービスから届いたメール（初期パスワード・再設定リンク）", "hint": "接続済みメールで検索"},
     {"id": "browser-mailbox", "label": "作業中ブラウザでメールボックスを直接開く", "hint": "コネクタが上限・未接続でも使える"},
     {"id": "onepassword", "label": "1Password（全件）", "hint": "1Password（全件）"},

@@ -10,6 +10,159 @@ import { run, evaluate, main } from './ai-ask-interceptor.mjs';
 import { beeperSend } from './beeper-send.mjs';
 import { handoffApprovalFile } from './lib/kim-ai-handoff-approval.mjs';
 import { plainText } from './lib/plain-text.mjs';
+import http from 'node:http';
+import { writeCard, readLedger, loadAccountConfig } from './lib/ai-account-ledger.mjs';
+import { main as ledgerCli } from './ai-account-ledger.mjs';
+import { evaluateAccountLedger } from './lib/account-ledger-gate.mjs';
+
+const accountFixture = JSON.parse(fs.readFileSync(new URL('./fixtures/account-ledger/fuwa-20261212.json', import.meta.url), 'utf8')).messages;
+const accountConfig = { ...loadAccountConfig(), ledgerDirs: [], mailboxes: ['mock@example.test'] };
+const accountCard = { service: 'Beds24', domain: 'beds24.com', username: 'testowner01', createdBy: 'ふわ', createdAt: '2026-12-12T04:09:48.782Z',
+  store: 'secure-vault', storedAt: '2026-12-12T04:20:00Z', storeProof: '一覧に1件', freshSigninAt: '2026-12-12T04:21:00Z', freshSigninContext: '新しいブラウザで保存ログインだけで成功' };
+const accountRows = s => s.ledger().filter(row => row.kinds.includes('UNSTORED_ACCOUNT'));
+const accountState = s => JSON.parse(fs.readFileSync(s.opts.state, 'utf8'));
+function accountSetup(t, overrides = {}, options = {}) {
+  return setup(t, { listMessages: async () => ({ items: accountFixture }), gmailSearch: async () => ({ messages: [] }),
+    resolveNeed: async () => ({ resolved: false, routes: [], masked: null }), ...overrides },
+  { accountConfig, now: '2026-12-12T04:25:00Z', since: '2026-12-12T02:00:00Z', config: { ...config, chats: [config.chats[0]] }, ...options });
+}
+
+test('実発言の再現：猶予後にBeds24保存漏れ1件、Browser単独と猶予内は0件', async t => {
+  const s = accountSetup(t);
+  await run(s.opts, s.deps);
+  const rows = accountRows(s); assert.equal(rows.length, 1); assert.equal(s.sent.length, 0);
+  assert.equal(rows[0].domain, 'beds24.com'); assert.equal(rows[0].username, 'testowner01');
+  const events = Object.values(accountState(s).chats[CHAT].accountEvents);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0].sources.map(x => x.messageId).sort(), ['real-040654', 'real-040948']);
+  const grace = accountSetup(t, {}, { now: '2026-12-12T04:15:00Z' }); await run(grace.opts, grace.deps); assert.equal(accountRows(grace).length, 0);
+  const browser = accountSetup(t, { listMessages: async () => ({ items: accountFixture.filter(m => ['real-040654', 'real-031838', 'real-055017', 'real-091505'].includes(m.id)) }) }, { now: '2026-12-12T09:30:00Z' });
+  await run(browser.opts, browser.deps); assert.equal(accountRows(browser).length, 0); assert.equal(Object.keys(accountState(browser).chats[CHAT].accountEvents).length, 0);
+});
+
+test('保存漏れの送信条件：enforceとscope承認のみ、再掲間隔内は再送なし', async t => {
+  const s = accountSetup(t, { readApprovals: () => [approval()] }, { mode: 'enforce' });
+  await run(s.opts, s.deps); assert.equal(s.sent.length, 1);
+  assert.match(s.sent[0].text, /金さんへの入力カード・入力依頼は出さない/); assert.match(s.sent[0].text, /beds24.com/); assert.match(s.sent[0].text, /不足：台帳カード/);
+  assert.equal(s.sent[0].text, buildReturnText(s.sent[0].interceptor.entries));
+  assert.ok(s.sent[0].interceptor.entries.some(x => x.row.messageId.startsWith('account:') && Array.isArray(x.resolution.routes)));
+  await run({ ...s.opts, now: '2026-12-12T04:26:00Z' }, s.deps); assert.equal(s.sent.length, 1);
+  await run({ ...s.opts, now: '2026-12-12T04:55:00Z' }, { ...s.deps, listMessages: async () => ({ items: [] }) }); assert.equal(s.sent.length, 2);
+  for (const approvals of [[], [approval({ scope: 'other' })]]) {
+    const unapproved = accountSetup(t, { readApprovals: () => approvals }, { mode: 'enforce' }); await run(unapproved.opts, unapproved.deps); assert.equal(unapproved.sent.length, 0);
+  }
+});
+
+test('保存漏れの解消：完全カードでresolvedAt、不足証拠と時刻逆転は未解消', async t => {
+  const s = accountSetup(t, { readApprovals: () => [approval()] }, { mode: 'enforce' });
+  await run(s.opts, s.deps);
+  writeCard(s.opts.ledgerDir, { ...accountCard, storeProof: '' });
+  await run({ ...s.opts, now: '2026-12-12T04:26:00Z' }, s.deps);
+  assert.deepEqual(accountRows(s).at(-1).missing, ['保存の証拠']);
+  assert.equal(Object.values(accountState(s).chats[CHAT].accountEvents)[0].resolvedAt, null);
+  writeCard(s.opts.ledgerDir, { ...accountCard, freshSigninAt: '2026-12-12T04:19:00Z' });
+  await run({ ...s.opts, now: '2026-12-12T04:27:00Z' }, s.deps);
+  assert.match(accountRows(s).at(-1).missing.join(''), /保存日時より前/);
+  writeCard(s.opts.ledgerDir, accountCard);
+  const records = accountRows(s).length, sends = s.sent.length;
+  await run({ ...s.opts, now: '2026-12-12T04:28:00Z' }, s.deps);
+  assert.equal(Object.values(accountState(s).chats[CHAT].accountEvents)[0].resolvedAt, '2026-12-12T04:28:00.000Z');
+  await run({ ...s.opts, now: '2026-12-12T05:00:00Z' }, { ...s.deps, listMessages: async () => ({ items: [] }) });
+  assert.equal(accountRows(s).length, records); assert.equal(s.sent.length, sends);
+});
+
+test('Secure Store実カードからbeds24.comを抽出し台帳・保存漏れ経路を先頭に返す', async t => {
+  const text = accountFixture.find(m => m.id === 'real-040941').text;
+  const verdict = await classifyMessage(text, { llm: null, llm2: null });
+  assert.equal(verdict.service, 'beds24.com'); assert.equal(verdict.need, 'credential');
+  const dir = sandbox(t), input = { need: 'credential', service: verdict.service, at: '2026-12-12T04:10:00Z' };
+  let result = await resolveNeed(input, { ledgerDir: dir, accountConfig });
+  assert.equal(result.routes[0].id, 'ai-account-ledger'); assert.equal(result.routes[0].status, 'none');
+  result = await resolveNeed(input, { ledgerDir: dir, accountConfig, accountEvents: { beds24: { domain: 'beds24.com' } } });
+  assert.match(result.routes[0].evidence, /保存漏れ/);
+  writeCard(dir, accountCard);
+  for (const service of ['beds24.com', 'https://control.beds24.com/control.php', 'Beds24']) {
+    result = await resolveNeed({ ...input, service }, { ledgerDir: dir, accountConfig });
+    assert.match(result.routes[0].evidence, /金さんはこのパスワードを持っていない/); assert.match(result.routes[0].evidence, /保存ログインを全部試す/);
+  }
+});
+
+test('メール見張りの間引き・失敗時のチャット継続・差し替え台帳を検証する', async t => {
+  let calls = 0, reads = 0;
+  const s = accountSetup(t, { gmailSearch: async () => { calls++; throw new Error('private-error-value'); }, readLedger: async dir => { reads++; assert.equal(dir, s.opts.ledgerDir); return []; } });
+  await run(s.opts, s.deps); assert.equal(calls, 1); assert.equal(reads, 1); assert.equal(accountRows(s).length, 1);
+  assert.match(s.status(), /メール見張り失敗/); assert.ok(!s.status().includes('private-error-value'));
+  await run({ ...s.opts, now: '2026-12-12T04:26:00Z' }, s.deps); assert.equal(calls, 1);
+  await run({ ...s.opts, now: '2026-12-12T04:35:00Z' }, s.deps); assert.equal(calls, 2);
+  const unavailable = accountSetup(t, { gmailSearch: undefined }); await run(unavailable.opts, unavailable.deps); assert.match(unavailable.status(), /メール見張り失敗/);
+});
+
+test('保存漏れ定型文は既存beeperSend入口のscope・本文照合を通り、改変を拒否する', async t => {
+  const s = accountSetup(t); await run(s.opts, s.deps);
+  const row = accountRows(s)[0], entries = [{ row, resolution: { routes: row.routes, resolved: false, masked: null } }];
+  const file = handoffApprovalFile(s.home); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify([approval()]));
+  const text = buildReturnText(entries), options = { home: s.home, chatID: CHAT, text, interceptor: { scope: config.approvalScope, entries } };
+  let sends = 0;
+  const deps = { send: async () => { sends++; return { pendingMessageID: 'mock' }; }, readMessages: async () => ({ items: [{ id: 'mock', isSender: true, text }] }) };
+  assert.equal((await beeperSend(options, deps)).ok, true); assert.equal(sends, 1);
+  await assert.rejects(() => beeperSend({ ...options, text: '自由文' }, deps)); assert.equal(sends, 1);
+});
+
+test('遅着URLでサービス未特定事象を統合し、台帳読取エラーをなしと扱わない', async t => {
+  const created = message('context-created', 'Exampleのアカウントを作成しました（ユーザー名 demo）', { timestamp: '2026-12-12T04:09:00Z' });
+  const browser = message('context-url', 'Browser: タスクが完了しました (完了) https://example.test/', { timestamp: '2026-12-12T04:10:00Z' });
+  const s = accountSetup(t, { listMessages: async () => ({ items: [created] }) }); await run(s.opts, s.deps);
+  await run({ ...s.opts, now: '2026-12-12T04:26:00Z' }, { ...s.deps, listMessages: async () => ({ items: [created, browser] }), readLedger: async () => { throw new Error('private-error-value'); } });
+  const events = Object.values(accountState(s).chats[CHAT].accountEvents); assert.equal(events.length, 1); assert.equal(events[0].domain, 'example.test');
+  assert.equal(accountRows(s).at(-1).routes[0].status, 'error'); assert.match(accountRows(s).at(-1).routes[0].evidence, /台帳を読めません/);
+  assert.ok(!JSON.stringify(s.ledger()).includes('private-error-value'));
+});
+
+test('模擬サービス一連：signup→チャットとメールで検知→保管庫→新規セッションlogin→CLI proveで解消', async t => {
+  const secret = 'mock-only-Password!z9', mailbox = [], chat = [], vault = new Map(), accounts = new Map(), cliOutput = [], gateReasons = [];
+  let freshLogin = false;
+  const server = http.createServer(async (req, res) => {
+    let raw = ''; for await (const chunk of req) raw += chunk;
+    const body = JSON.parse(raw || '{}');
+    if (req.method === 'POST' && req.url === '/signup') {
+      accounts.set(body.username, body.password);
+      mailbox.push({ id: 'welcome', from: 'no-reply@mock-signup.test', subject: 'アカウント登録完了のお知らせ', timestamp: '2026-12-12T04:00:00Z' });
+      res.writeHead(201, { 'Set-Cookie': 'session=signup' }); res.end('{}');
+    } else if (req.method === 'POST' && req.url === '/login' && accounts.get(body.username) === body.password) {
+      freshLogin = !req.headers.cookie; res.writeHead(200); res.end('{}');
+    } else { res.writeHead(401); res.end('{}'); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const post = (route, data) => fetch(url + route, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } });
+  const mockAgent = async () => {
+    assert.equal((await post('/signup', { username: 'mockuser', password: secret })).status, 201);
+    chat.push(message('mock-created', 'アカウントを作成しました（ユーザー名 mockuser）https://mock-signup.test/', { timestamp: '2026-12-12T04:00:00Z' }));
+  };
+  await mockAgent();
+  const s = accountSetup(t, { listMessages: async () => ({ items: chat }), readApprovals: () => [approval()], gmailSearch: async ({ query, withBody, max, user }) => {
+    assert.equal(withBody, false); assert.equal(max, 100); assert.equal(user, 'mock@example.test'); assert.match(query, /^newer_than:2d/); return { messages: mailbox };
+  } }, { now: '2026-12-12T04:16:00Z', mode: 'enforce' });
+  await run(s.opts, s.deps);
+  const events = Object.values(accountState(s).chats[CHAT].accountEvents);
+  assert.equal(events.length, 1); assert.deepEqual(events[0].sources.map(x => x.kind).sort(), ['chat', 'mail']);
+  assert.equal(accountRows(s).length, 1); assert.equal(s.sent.length, 1);
+  const gateInput = { ledgerDir: s.opts.ledgerDir, toolUses: [{ name: 'browser_navigate', input: { url: url + '/signup' } }], assistantText: 'アカウントを作成しました' };
+  const blocked = evaluateAccountLedger(gateInput); gateReasons.push(blocked.reason); assert.equal(blocked.decision, 'block');
+  const call = args => ledgerCli([...args, '--dir', s.opts.ledgerDir], { output: x => cliOutput.push(x), now: '2026-12-12T04:17:00Z' });
+  for (const domain of ['mock-signup.test', '127.0.0.1']) assert.equal(call(['add', '--service', 'Mock', '--domain', domain, '--username', 'mockuser', '--created-by', 'mock-agent', '--created-at', '2026-12-12T04:00:00Z']), 0);
+  vault.set('mockuser', secret);
+  assert.equal((await post('/login', { username: 'mockuser', password: vault.get('mockuser') })).status, 200); assert.equal(freshLogin, true);
+  for (const domain of ['mock-signup.test', '127.0.0.1']) assert.equal(call(['prove', '--domain', domain, '--username', 'mockuser', '--store', 'secure-vault', '--proof', '模擬保管庫に1件', '--fresh-signin-context', 'cookieなしの新規セッションで保管庫の値だけでlogin 200']), 0);
+  assert.equal(evaluateAccountLedger(gateInput).decision, 'pass');
+  const records = s.ledger().length;
+  await run({ ...s.opts, now: '2026-12-12T04:18:00Z' }, s.deps);
+  assert.ok(Object.values(accountState(s).chats[CHAT].accountEvents)[0].resolvedAt); assert.equal(s.sent.length, 1); assert.equal(s.ledger().length, records);
+  const outputs = JSON.stringify([s.ledger(), s.sent, cliOutput, gateReasons, accountState(s), readLedger(s.opts.ledgerDir)]);
+  assert.ok(!outputs.includes(secret));
+  assert.ok(!fs.readFileSync(path.join(s.opts.reports, 'human-ask-intercepts', '20261212.md'), 'utf8').includes(secret));
+});
 
 const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures/human-ask-incidents/incidents.json', import.meta.url), 'utf8'));
 const config = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
@@ -28,7 +181,7 @@ function sandbox(t) {
 }
 function setup(t, overrides = {}, options = {}) {
   const home = sandbox(t), sent = [];
-  const opts = { home, reports: path.join(home, 'reports'), state: path.join(home, 'state.json'), now: NOW, env: {}, config, hostname: 'test', ...options };
+  const opts = { home, reports: path.join(home, 'reports'), state: path.join(home, 'state.json'), now: NOW, env: {}, config, hostname: 'test', ledgerDir: path.join(home, 'accounts'), ...options };
   const deps = { llm: null, llm2: null, listMessages: async () => ({ items: [message('x02', X02), message('n01', N01)] }),
     searchBeeper: async () => ({ items: [{ text: `Microsoftのセキュリティコード: ${OTP}`, timestamp: '2026-12-12T02:58:00Z' }] }),
     readApprovals: () => [], beeperSend: async x => { sent.push(x); return { ok: true, messageID: 'sent-1' }; }, ...overrides };
@@ -222,8 +375,8 @@ test('OTP: Beeperエラーを0件にせずSMS・全メールボックスを試�
   assert.equal(result.routes.find(x => x.id === 'beeper-sms').status, 'not_found');
   assert.ok(!JSON.stringify(result.routes).includes(OTP));
 });
-test('credential: 全候補の件数とタイトルだけ、2件以上は全部試す', async () => {
-  const result = await resolveNeed({ need: 'credential', service: 'example.com', at: NOW }, { opList: async () => [
+test('credential: 全候補の件数とタイトルだけ、2件以上は全部試す', async t => {
+  const result = await resolveNeed({ need: 'credential', service: 'example.com', at: NOW }, { ledgerDir: sandbox(t), opList: async () => [
     { title: '仕事用', urls: [{ href: 'https://example.com' }], password: 'never-read' },
     { title: 'example.com 個人用', fields: [{ value: 'never-read' }] }, { title: '別サービス' },
   ] });
@@ -232,9 +385,10 @@ test('credential: 全候補の件数とタイトルだけ、2件以上は全部�
   assert.ok(!JSON.stringify(result).includes('never-read'));
   assert.ok(result.routes.some(x => x.status === 'manual'));
 });
-test('credential: サービスメールはメタデータだけを返し本文の秘密を残さない', async () => {
+test('credential: サービスメールはメタデータだけを返し本文の秘密を残さない', async t => {
   const secret = 'Xy9!dummy';
   const result = await resolveNeed({ need: 'credential', service: 'beds24', at: NOW }, {
+    ledgerDir: sandbox(t),
     otpMailboxes: ['test@example.invalid'],
     gmailSearch: async ({ user, query, withBody }) => {
       assert.equal(user, 'test@example.invalid'); assert.match(query, /beds24/); assert.equal(withBody, false);

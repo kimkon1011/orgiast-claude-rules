@@ -12,11 +12,13 @@ import { searchGmail } from './gmail-search.mjs';
 import { beeperSend } from './beeper-send.mjs';
 import { resolveTicketDir } from './lib/human-ask.mjs';
 import { readHandoffApprovals } from './lib/kim-ai-handoff-approval.mjs';
-import { BLOCK_KINDS, classifyMessage, createLlmJudge, regexJudge } from './lib/ask-classifier.mjs';
+import { BLOCK_KINDS, classifyMessage, createLlmJudge, regexJudge, credentialService } from './lib/ask-classifier.mjs';
 import { messageItems, messageTime, redactSecrets, resolveNeed } from './lib/need-resolver.mjs';
 import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
 import { acquireLock } from './lib/progress-file-lock.mjs';
 import { plainText } from './lib/plain-text.mjs';
+import { loadAccountConfig, resolveLedgerDir, readLedger } from './lib/ai-account-ledger.mjs';
+import { collectChatAccounts, scanAccountMail, accountFindings } from './lib/account-ledger-watch.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -60,12 +62,14 @@ export async function run(options = {}, injected) {
   const mode = options.mode || 'shadow';
   if (!['shadow', 'enforce'].includes(mode)) throw new Error('mode は shadow または enforce');
   const home = options.home || env.ORGIAST_HOME || os.homedir();
+  const accountConfig = { ...loadAccountConfig(), ...options.accountConfig };
+  const ledgerDir = () => resolveLedgerDir({ dir: options.ledgerDir, home, env, config: accountConfig });
   const stateFile = options.state || path.join(home, '.claude', 'ai-ask-interceptor', 'state.json');
   const dir = path.join(options.reports || path.dirname(resolveTicketDir({ home, env })), 'human-ask-intercepts');
   const statusFile = path.join(dir, `status-${options.hostname || os.hostname()}.md`);
   const counts = { read: 0, flagged: 0, vetoed: 0, resolved: 0, recordOnly: 0, posted: 0 };
   const postDecidedBy = new Set(config.postDecidedBy ?? ['hard']);
-  const canPost = row => postDecidedBy.has(row.judges.decidedBy);
+  const canPost = row => row.kinds.includes('UNSTORED_ACCOUNT') || postDecidedBy.has(row.judges.decidedBy);
   let llmStatus = 'ok';
   const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
   const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
@@ -97,17 +101,25 @@ export async function run(options = {}, injected) {
         batches.push({ chat, saved, messages: messages.sort((a, b) => messageTime(a) - messageTime(b)) });
       }
     } catch { status('ok', true, 'Beeper 読み取り失敗'); return { exitCode: 4 }; }
+    for (const { chat, saved, messages } of batches) {
+      state.chats[chat.chatID] = saved;
+      collectChatAccounts(saved, messages, chat, accountConfig);
+    }
+    const mailStatus = await scanAccountMail(state, batches, deps, accountConfig, now);
     let sendFailed = false;
     for (const { chat, saved, messages } of batches) {
       state.chats[chat.chatID] = saved;
       const fresh = [], vetoedRows = [], resolutions = new Map();
-      const resolverDeps = { ...deps, otpMailboxes: config.otpMailboxes };
+      const resolverDeps = { ...deps, otpMailboxes: config.otpMailboxes, home, env, accountConfig, accountEvents: saved.accountEvents,
+        // 解決器が必要になった時だけ台帳の場所を調べる。
+        get ledgerDir() { return ledgerDir(); } };
       for (const m of messages) {
         const sender = m.senderName || m.sender?.name || m.sender?.displayName || m.sender;
         if (m.isSender !== false || !chat.aiSenderNames.includes(sender) || !m.id || saved.processed.includes(String(m.id))) continue;
         counts.read++;
         const text = plainText(m.text || '');
         const result = await (deps.classifyMessage || classifyMessage)(text, { llm: deps.llm ?? null, llm2: deps.llm2 ?? null });
+        result.service = credentialService(m.text) || result.service;
         if (result.judges.llm === 'rate_cap' || result.judges.llm2 === 'rate_cap') llmStatus = 'rate_cap';
         else if (llmStatus !== 'rate_cap' && (result.judges.llm === 'unavailable' || result.judges.llm2 === 'unavailable')) llmStatus = 'unavailable';
         if (result.flagged) {
@@ -130,9 +142,26 @@ export async function run(options = {}, injected) {
       }
       // 最終処理時刻は保存するが、次回は重複排除付きで30分重ねて遅着を拾う。
       saved.lastAt = now.toISOString();
+      let accounts = [];
+      if (Object.values(saved.accountEvents).some(e => !e.resolvedAt)) {
+        let ledgerEntries;
+        try { ledgerEntries = await (deps.readLedger || readLedger)(ledgerDir(), accountConfig); }
+        catch { ledgerEntries = [{ card: {}, validation: { complete: false, missing: [], problems: ['台帳を読めません'] } }]; }
+        accounts = accountFindings(saved, ledgerEntries, { config: accountConfig, now, chatID: chat.chatID });
+        for (const { row, resolution } of accounts) {
+          counts.flagged++; row.reason = mode === 'shadow' ? 'shadow' : '承認記録なし';
+          fresh.push(row); resolutions.set(row.messageId, resolution);
+        }
+      }
       const approvals = deps.readApprovals ? await deps.readApprovals(home) : [];
       const approved = mode === 'enforce' && scopedApproval(approvals, chat.chatID, config.approvalScope);
-      const postableFresh = fresh.filter(canPost);
+      const postableFresh = fresh.filter(row => canPost(row) && !row.kinds.includes('UNSTORED_ACCOUNT'));
+      const accountDue = accounts.filter(({ event, row }) => {
+        const last = event.posts.at(-1);
+        const due = !last || now - Date.parse(last.at || last) >= accountConfig.repostMinutes * 60_000;
+        if (approved && !due) row.reason = '再掲間隔内';
+        return due;
+      });
       if (mode === 'enforce') for (const row of fresh.filter(row => !canPost(row))) {
         row.reason = `記録のみ（decidedBy=${row.judges.decidedBy}）`;
         counts.recordOnly++;
@@ -145,27 +174,34 @@ export async function run(options = {}, injected) {
           appendRecord(dir, now, { ...row, ts: now.toISOString(), posted: false, reason: `記録のみ（decidedBy=${row.judges.decidedBy}）` });
         }
         saved.pending = saved.pending.filter(canPost);
-        if (saved.lastPostAt && now.getTime() - Date.parse(saved.lastPostAt) < config.postCooldownMinutes * 60_000) {
+        const coolingDown = saved.lastPostAt && now.getTime() - Date.parse(saved.lastPostAt) < config.postCooldownMinutes * 60_000;
+        if (coolingDown) {
           for (const row of postableFresh) row.reason = 'クールダウン（まとめて次回送信）';
-        } else {
-          const pending = saved.pending.filter(row => !saved.attempted.includes(row.messageId));
+        }
+        if (!coolingDown || accountDue.length) {
+          const pending = [...(coolingDown ? [] : saved.pending.filter(row => !saved.attempted.includes(row.messageId))), ...accountDue.map(x => x.row)];
           if (pending.length) {
             const entries = [];
             for (const row of pending) entries.push({ row, resolution: resolutions.get(row.messageId) || await (deps.resolveNeed || resolveNeed)({ need: row.need, service: row.service, chatID: row.chatID, at: row.at, text: row.quote }, resolverDeps) });
             // 送信直前にも失効を確認。受付後の例外・クラッシュで同じIDを再送しない。
             const current = deps.readApprovals ? await deps.readApprovals(home) : [];
             if (scopedApproval(current, chat.chatID, config.approvalScope)) {
-              saved.attempted.push(...pending.map(row => row.messageId));
+              saved.attempted.push(...pending.filter(row => !row.kinds.includes('UNSTORED_ACCOUNT')).map(row => row.messageId));
+              for (const { event } of accountDue) event.posts.push({ at: now.toISOString(), status: 'attempted' });
               saved.lastPostAt = now.toISOString();
               saveState(stateFile, state);
               try {
                 const sent = await deps.beeperSend({ chatID: chat.chatID, text: buildReturnText(entries), home, interceptor: { scope: config.approvalScope, entries } });
                 if (!sent?.ok && !sent?.pendingMessageID) throw new Error('送信受付なし');
                 counts.posted++;
+                for (const { event } of accountDue) event.posts.at(-1).status = 'accepted';
                 for (const row of pending) { row.posted = true; row.reason = sent.uncertain ? '配信受付済み・読み戻し未確認' : '送信済み'; }
-              } catch { sendFailed = true; for (const row of pending) row.reason = '送信結果未確認（重複防止のため自動再送しない）'; }
+              } catch {
+                sendFailed = true;
+                for (const row of pending) row.reason = row.kinds.includes('UNSTORED_ACCOUNT') ? '送信結果未確認（再掲間隔内の重複送信を防止）' : '送信結果未確認（重複防止のため自動再送しない）';
+              }
               for (const row of pending) if (!fresh.includes(row)) appendRecord(dir, now, { ...row, ts: now.toISOString() });
-              saved.pending = [];
+              saved.pending = saved.pending.filter(row => !pending.includes(row));
             }
           }
         }
@@ -178,7 +214,7 @@ export async function run(options = {}, injected) {
       for (const row of vetoedRows) appendRecord(dir, now, row);
       saveState(stateFile, state);
     }
-    status('ok', false, sendFailed ? '送信結果未確認あり' : '');
+    status('ok', false, [mailStatus, sendFailed ? '送信結果未確認あり' : ''].filter(Boolean).join('\n'));
     return { exitCode: sendFailed ? 1 : 0, ...counts };
   } finally { releaseLock(); }
 }

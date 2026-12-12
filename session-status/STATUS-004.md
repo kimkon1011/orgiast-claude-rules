@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 09:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-12 10:13 JST
 
-- claude auth: {"at":"2026-12-12T00:13:13.886Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 120
+- claude auth: {"at":"2026-12-12T01:13:15.291Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 121
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -89,6 +89,7 @@
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-1835・停止・投稿画面に到達できず、別の窓・別のアカウントの画面を誤って操作したため GUI 操作を止めた。FB・IG への公開は0件。Gmail コネクタの認証切れで Beds24 誤操作の確認もできていない。・期限なし・次:(1) 人の確認1件: Beds24 に登録のメールボックスで「ログイン用メール」が届いていないか見る。 (2) claude.ai Gmail の再認証。 (3) 牛窓の Facebook 窓を前面にしてから、web-03 の投稿を再開する（写真は lahaina-posts\img\web-03.jpg 取得済み）。
+- 004・order-004-lahaina-daily-20261212-0935・停止・ラハイナ FB ページの Facebook 窓（牛窓プロファイル）を前面に出せず、投稿画面に到達できなかった。前面は別プロファイルの Beds24 窓。キー入力はしていない。投稿0件。・期限なし・次:次回起動で牛窓の Facebook 窓を前面に出しスクショ確認してから投稿（候補: web-03、写真は img\web-03.jpg 取得済み・人物なし）。前面にできなければ入力せず止めて記録する。
 - 004・order-004-lahaina-posts-20261209・完了・最終更新 12/09 19:54、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

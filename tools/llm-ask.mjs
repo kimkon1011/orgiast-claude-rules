@@ -119,7 +119,7 @@ if (!args.includes('--no-persist') && !args.includes('--usage-file')) {
   const run = runKeyFrom(process.env);
   const runSlot = takeRunSlot({ run, job: process.env.ORGIAST_JOB, file: path.join(home, '.claude', 'llm-run-cap.json') });
   if (!runSlot.ok) {
-    if (runSlot.first) { try { fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), category: category || '', caller: 'llm-ask', job: process.env.ORGIAST_JOB || '', run, provider: 'none', model: 'none', status: 'run_cap', cap: runSlot.cap, calls: runSlot.used }) + '\n'); } catch {} }
+    if (runSlot.first) { try { fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), category: category || '', caller: 'llm-ask', job: process.env.ORGIAST_JOB || '', ...(process.env.ORDER_ID && process.env.ORDER_VIA_HOOK !== '1' ? { order: process.env.ORDER_ID } : {}), run, provider: 'none', model: 'none', status: 'run_cap', cap: runSlot.cap, calls: runSlot.used }) + '\n'); } catch {} }
     console.error(`[run-cap] ${run} は 1実行あたり上限 ${runSlot.cap} 回に達したため実行しません。ORGIAST_LLM_RUN_CAP で変更可`);
     process.exit(RATE_CAP_EXIT);
   }
@@ -155,7 +155,7 @@ function appendAttempt(info, usage = {}, errorText = '') {
   const reasonField = info.status !== 'ok' && info.reason ? { reason: String(info.reason).slice(0, 400) } : {};
   const errorField = errorText ? { error: errorText } : {};
   const cacheFields = extractCacheTokens(usage);
-  const rec = { t: new Date().toISOString(), category: category || '', caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), provider: info.candidate.provider, model: info.candidate.model, ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
+  const rec = { t: new Date().toISOString(), category: category || '', caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), ...(process.env.ORDER_ID && process.env.ORDER_VIA_HOOK !== '1' ? { order: process.env.ORDER_ID } : {}), provider: info.candidate.provider, model: info.candidate.model, ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
   try { fs.mkdirSync(path.dirname(ledger), { recursive: true }); fs.appendFileSync(ledger, JSON.stringify(rec) + '\n'); } catch {}
 }
 

@@ -63,9 +63,11 @@ export async function run(options = {}, injected) {
   const stateFile = options.state || path.join(home, '.claude', 'ai-ask-interceptor', 'state.json');
   const dir = path.join(options.reports || path.dirname(resolveTicketDir({ home, env })), 'human-ask-intercepts');
   const statusFile = path.join(dir, `status-${options.hostname || os.hostname()}.md`);
-  const counts = { read: 0, flagged: 0, vetoed: 0, resolved: 0, posted: 0 };
+  const counts = { read: 0, flagged: 0, vetoed: 0, resolved: 0, recordOnly: 0, posted: 0 };
+  const postDecidedBy = new Set(config.postDecidedBy ?? ['hard']);
+  const canPost = row => postDecidedBy.has(row.judges.decidedBy);
   let llmStatus = 'ok';
-  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
+  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\n差し戻した件数: ${counts.posted}\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
   const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
   if (!(deps.regexJudge || regexJudge)(canaryText).flagged) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
@@ -130,10 +132,21 @@ export async function run(options = {}, injected) {
       saved.lastAt = now.toISOString();
       const approvals = deps.readApprovals ? await deps.readApprovals(home) : [];
       const approved = mode === 'enforce' && scopedApproval(approvals, chat.chatID, config.approvalScope);
+      const postableFresh = fresh.filter(canPost);
+      if (mode === 'enforce') for (const row of fresh.filter(row => !canPost(row))) {
+        row.reason = `記録のみ（decidedBy=${row.judges.decidedBy}）`;
+        counts.recordOnly++;
+      }
       if (approved) {
-        saved.pending.push(...fresh);
+        saved.pending.push(...postableFresh);
+        const recordOnlyPending = saved.pending.filter(row => !canPost(row));
+        for (const row of recordOnlyPending) {
+          counts.recordOnly++;
+          appendRecord(dir, now, { ...row, ts: now.toISOString(), posted: false, reason: `記録のみ（decidedBy=${row.judges.decidedBy}）` });
+        }
+        saved.pending = saved.pending.filter(canPost);
         if (saved.lastPostAt && now.getTime() - Date.parse(saved.lastPostAt) < config.postCooldownMinutes * 60_000) {
-          for (const row of fresh) row.reason = 'クールダウン（まとめて次回送信）';
+          for (const row of postableFresh) row.reason = 'クールダウン（まとめて次回送信）';
         } else {
           const pending = saved.pending.filter(row => !saved.attempted.includes(row.messageId));
           if (pending.length) {

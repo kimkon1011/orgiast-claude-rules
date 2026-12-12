@@ -78375,4 +78375,5 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 ### ふわ→金さんのチャットは機械が読み、依頼・断念・丸投げを差し戻す（ai-ask-interceptor）
 `tools/ai-ask-interceptor.mjs run` が毎分、ふわの依頼・断念・丸投げ・未確認の推測を判定し、`need-resolver` で経路を先に当たり、結果を `gb-reports/human-ask-intercepts/` に記録する。
 差し戻しの送信は enforce かつ対象チャットの有効な承認記録の scope に `ai-ask-interceptor` がある場合だけ。承認が無ければ記録だけとし、秘密は台帳に伏せる。
+差し戻しを送るのは既定で必ず止める型（コード・パスワード・スクショの依頼と断念、人へ回す提案、事実の丸投げ）だけ。AI 判定分は記録し、週次 RT-26 で見て広げる。
 停止は `AI_ASK_INTERCEPTOR=off`。予約タスク `OrgiastAiAskInterceptor` の登録スクリプトは `tools/register-ai-ask-interceptor.ps1`。

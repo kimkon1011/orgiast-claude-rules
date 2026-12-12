@@ -285,6 +285,37 @@ test('enforce: 配列scope承認でコード入り差し戻し1通、再実行�
   assert.equal(ctx.ledger()[0].posted, true); assert.ok(!JSON.stringify(ctx.ledger()).includes(OTP));
   await run(ctx.opts, ctx.deps); assert.equal(ctx.sent.length, 1); assert.equal(ctx.ledger().length, 1);
 });
+test('enforce: decidedByの設定により記録のみと差し戻しを分ける', async t => {
+  const llmResult = {
+    flagged: true, vetoed: false, kinds: ['ASK_OTHER'], need: 'judgment', service: '',
+    judges: { regex: { flagged: false, items: [] }, llm: 'flagged', llm2: 'not_used', decidedBy: 'llm' },
+  };
+  const llmOnly = setup(t, {
+    classifyMessage: async () => llmResult,
+    listMessages: async () => ({ items: [message('llm', '金さんの判断をお願いします')] }),
+    readApprovals: () => [approval()],
+  }, { mode: 'enforce' });
+  const recorded = await run(llmOnly.opts, llmOnly.deps);
+  assert.equal(llmOnly.sent.length, 0);
+  assert.equal(recorded.recordOnly, 1);
+  assert.equal(llmOnly.ledger()[0].posted, false);
+  assert.equal(llmOnly.ledger()[0].reason, '記録のみ（decidedBy=llm）');
+  assert.match(llmOnly.status(), /記録のみ件数: 1/);
+
+  const hard = setup(t, { readApprovals: () => [approval()] }, { mode: 'enforce' });
+  await run(hard.opts, hard.deps);
+  assert.equal(hard.sent.length, 1);
+  assert.equal(hard.ledger()[0].posted, true);
+
+  const llmEnabled = setup(t, {
+    classifyMessage: async () => llmResult,
+    listMessages: async () => ({ items: [message('llm-enabled', '金さんの判断をお願いします')] }),
+    readApprovals: () => [approval()],
+  }, { mode: 'enforce', config: { ...config, postDecidedBy: ['hard', 'llm'] } });
+  await run(llmEnabled.opts, llmEnabled.deps);
+  assert.equal(llmEnabled.sent.length, 1);
+  assert.equal(llmEnabled.ledger()[0].posted, true);
+});
 test('クールダウン中の新着を保留し、再起動後も1通にまとめる', async t => {
   let messages = [message('first', X02)];
   const ctx = setup(t, { listMessages: async () => ({ items: messages }), readApprovals: () => [approval()] }, { mode: 'enforce' });

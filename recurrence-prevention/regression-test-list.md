@@ -184,3 +184,8 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 手順：(1) `node --test tools/order-pickup-watch.test.mjs` が全件 pass か。(2) 予約タスクが有効で、`order-pickup-status.md` の最終更新が30分以内か。(3) `order-pickup-status.md` で「未着手」の行に、実行物の識別子（`-r1`・`-to<PC>-r1`・`takeover:`）が全部付いているか。(4) 直近1週間のふわの追いかけ報告を `--lint-report` にかけ、report-only と missing が0件か。
 - 合格条件：(1)〜(4) すべて満たす。識別子のない未着手行、または「働きかけを続けます」型の報告が1件でもあれば不合格。
 - 経緯：2026-12-12、004 のポーラーが見出しだけの書式の指示18件を拾えず、Beds24 トライアル申込（期限18:00）とジモティー法人認証（期限12:00）が未実行のまま期限を越えた。ふわの追いかけは12:16・12:46に「働きかけを続けます」と報告しただけだった（指示 20261212-1320-014-report-only-recurrence）。
+
+## RT-30 空約束（未着手の「確認して返します」）が文案に入らず、送信でも止まる
+- 発端：2026-12-12 11:18、ふわが KCT 案件の返信案に「確認してすぐこちらから返します」を入れた。誰も着手しておらず、11:28 に金さんの指摘で発覚（指示 20261212-1135-014-empty-reply-recurrence）
+- 仕組み：`tools/lib/empty-promise.mjs`、`tools/empty-promise.mjs`（check / scan）、ai-ask-interceptor の判定種別 EMPTY_PROMISE（文案内は差し戻し）、送信の入口3つ（beeper-send・line-group-send・beeper-gateway）の EMPTY_PROMISE 違反
+- テスト方法：(1) `node --test tools/empty-promise.test.mjs tools/ai-ask-interceptor.test.mjs` が全部通る（12/12 11:18 の実文 P1 が hard で止まる、着手済み・期限つきの約束 N1〜N5 は止まらない） (2) `gb-reports/human-ask-intercepts/status-<PC>.md` のカナリアが ok (3) その週のふわ↔金さんチャットの書き出しに `node tools/empty-promise.mjs scan` を当て、文案内の空約束の件数を数える（目標0）。1件でもあれば、差し戻しが金さんより先に出たか、金さんの指摘で発覚したかを書く (4) 金さんが「確認してるの？」「どうなった？」と約束の中身を聞いた回数（目標0）

@@ -65,6 +65,22 @@ test('--internal-opt-in無しはcontext承認へinternalOptInを渡さない', a
   assert.equal(Object.hasOwn(approvalInput, 'internalOptIn'), false);
 });
 
+test('空約束はチケット無しでexit 5、具体期限つき約束はゲートを通る', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const chatID = '!external-empty-promise:beeper.local';
+  const run = async (id, text) => {
+    const { receiptId } = setupQueue(home, id);
+    const bodyFile = path.join(home, `${id}.txt`); fs.writeFileSync(bodyFile, text);
+    return beeperSend({ home, chatID, bodyFile, queueID: id, receiptID: receiptId, skipHandbackGuard: true }, {
+      readMessages: async () => ({ items: [] }), assertContextApproved: async () => { throw Object.assign(new Error('gate passed'), { code: 'GATE_PASSED' }); },
+    });
+  };
+  await assert.rejects(() => run('promise-p3', 'ありがとうございます。届け先の住所は確認してすぐこちらから返します。（AIが代理で送信しています）'),
+    error => error.exitCode === 5 && error.result.violations.some(item => item.code === 'EMPTY_PROMISE') && !error.result.violations.some(item => item.code === 'NO_TICKET'));
+  await assert.rejects(() => run('promise-n9', '届け先は本社（栃木県鹿沼市上野町281-4）でお願いします。12月12日15時までに作業届の控えをお送りします。'),
+    error => error.code === 'GATE_PASSED');
+});
+
 function createTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-send-test-'));
 }

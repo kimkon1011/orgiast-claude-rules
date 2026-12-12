@@ -7,6 +7,7 @@ import { isInternalBeeperChat } from './internal-senders.mjs';
 import { activeRequestText, selfExecutableAction } from './ai-executable-actions.mjs';
 import { detectClaims } from './action-claim.mjs';
 import { parseEvidenceTags } from './action-evidence.mjs';
+import { detectPromises, promiseFixHint } from './empty-promise.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_CONFIG = path.join(ROOT, 'config', 'human-ask-routes.json');
@@ -121,26 +122,41 @@ export function unbackedClaimMode(env = process.env, now = new Date()) {
   return new Date(now).getTime() < Date.parse('2026-12-19T21:00:00+09:00') ? 'warn' : 'block';
 }
 
+export function emptyPromiseMode(env = process.env) {
+  if (env.EMPTY_PROMISE_GATE === 'warn') return 'warn';
+  if (env.EMPTY_PROMISE_GATE === 'off') return 'off';
+  return 'enforce';
+}
+
 export function validateAsk({ text, chatID, tickets = [], routesConfig = loadRoutes(), now = new Date(), env = process.env, home, isInternalChat = isInternalBeeperChat, standing, evidence = [] } = {}) {
   const asks = detectAsks(text);
   const mode = humanAskMode(env);
+  const promiseMode = emptyPromiseMode(env);
+  const aiChat = (routesConfig.aiChats || []).includes(chatID);
+  const promiseFindings = !aiChat && promiseMode !== 'off'
+    ? detectPromises(text, { outbound: true }).empty.map(item => violation('EMPTY_PROMISE', promiseFixHint(item), { sentence: item.sentence })) : [];
+  const promiseViolations = promiseMode === 'enforce' ? promiseFindings : [];
   const claimMode = unbackedClaimMode(env, now);
   const claimed = detectClaims(text, { outbound: true }).claims.filter(claim => claim.targets.length);
   const declared = [...parseEvidenceTags(text), ...(evidence || []).filter(Boolean).map(raw => ({ raw }))];
   const claimFindings = claimMode !== 'off' && claimed.length && !declared.length
     ? [violation('UNBACKED_CLAIM', '進行形・完了形の作業には [証跡: order-<PC>#<指示ID>] または [証跡: beeper#<id>] を付ける。', { sentence: claimed[0].sentence })] : [];
   const claimViolations = claimMode === 'block' ? claimFindings : [];
-  const warnings = claimMode === 'warn' ? claimFindings : [];
+  const warnings = [
+    ...(claimMode === 'warn' ? claimFindings : []),
+    ...(promiseMode === 'warn' ? promiseFindings : []),
+  ];
   if (mode === 'off') {
-    if (!claimViolations.length) return { decision: 'pass', warned: warnings.length > 0, warnings, asks, violations: [] };
-    return { decision: 'block', asks, violations: claimViolations };
+    const independentViolations = [...claimViolations, ...promiseViolations];
+    if (!independentViolations.length) return { decision: 'pass', warned: warnings.length > 0, warnings, asks, violations: [] };
+    return { decision: 'block', warned: warnings.length > 0, warnings, asks, violations: independentViolations };
   }
-  if ((!asks.hard.length || (routesConfig.aiChats || []).includes(chatID)) && !claimViolations.length) return { decision: 'pass', warned: warnings.length > 0, warnings, asks, violations: [] };
+  if ((!asks.hard.length || aiChat) && !claimViolations.length && !promiseViolations.length) return { decision: 'pass', warned: warnings.length > 0, warnings, asks, violations: [] };
   const bodySha256 = createHash('sha256').update(String(text ?? '')).digest('hex');
   if (standing?.id && standing.approvedBy === 'kim' && standing.bodySha256 === bodySha256) {
     return { decision: 'pass', asks, violations: [], standing: standing.id };
   }
-  const violations = [...claimViolations];
+  const violations = [...claimViolations, ...promiseViolations];
   const used = new Map();
   const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
   const maxAgeMs = Number(routesConfig.ticketMaxAgeHours ?? 24) * 3_600_000;

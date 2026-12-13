@@ -84,7 +84,7 @@ async function searchQuestion(q, index, total) {
   return new Promise((resolve, reject) => {
     let stdout = '';
     let stderr = '';
-    const child = spawn('node', [webSearchPath, q.question, '--provider', 'openrouter', '--json', '--timeout', '90'], {
+    const child = spawn(process.execPath, [webSearchPath, q.question, '--provider', 'openrouter', '--json', '--timeout', '90'], {
       cwd: REPO_DIR,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -210,7 +210,6 @@ async function main() {
 
 async function execVerify() {
   console.error('\n=== Running scoreboard summary ===');
-  const scoreboardCmd = 'node';
   const triageMdPath = path.join(REPO_DIR, 'ai-visibility', 'x0086', 'triage.md');
   const scoreboardArgs = [
     path.join(REPO_DIR, 'tools', 'x0086-gsc-triage.mjs'),
@@ -219,7 +218,7 @@ async function execVerify() {
     '--out', path.join(REPO_DIR, 'ai-visibility', 'x0086', 'scoreboard.md'),
   ];
   await new Promise((resolve) => {
-    const child = spawn(scoreboardCmd, scoreboardArgs, {
+    const child = spawn(process.execPath, scoreboardArgs, {
       cwd: REPO_DIR, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env },
     });
@@ -244,7 +243,7 @@ async function execVerify() {
     '--results', path.join(REPO_DIR, RESULTS_CSV),
   ];
   await new Promise((resolve) => {
-    const child = spawn('node', verifyArgs, {
+    const child = spawn(process.execPath, verifyArgs, {
       cwd: REPO_DIR, windowsHide: true, stdio: ['inherit', 'pipe', 'inherit'],
       env: { ...process.env },
     });

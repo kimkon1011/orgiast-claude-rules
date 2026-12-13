@@ -317,6 +317,9 @@ test('AI判定プロンプトに全routeの説明・unknown条件・confidence�
 test('common.ps1がある時はGB-WriteReport経由でレポートを書き、二重ヘッダーにならない', { skip: process.platform !== 'win32' }, () => {
   const home = temp(), reportDir = path.join(home, 'gb-reports'), offloadDir = path.join(home, 'gb-offload');
   fs.mkdirSync(offloadDir);
+  fs.mkdirSync(reportDir);
+  const summary = '<!-- inbound-router-summary:start -->\n実行結果\n<!-- inbound-router-summary:end -->';
+  fs.writeFileSync(path.join(reportDir, 'latest-inbound-router.md'), summary + '\n\n古いdigest\n');
   // Mock GB-WriteReport: saves Body to received.txt, writes a report file with its own header + Body, outputs the path
   fs.writeFileSync(path.join(offloadDir, 'common.ps1'), `
 function GB-WriteReport {
@@ -324,6 +327,7 @@ function GB-WriteReport {
   [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'received.txt'), $Body, (New-Object Text.UTF8Encoding($false)))
   $reportFile = Join-Path $reportDir 'inbound-router-20990101-0000.md'
   "# inbound-router  PC=  x  status=x  要判断=0\`r\`n\`r\`n" + $Body | Out-File -FilePath $reportFile -Encoding utf8
+  Copy-Item -LiteralPath $reportFile -Destination (Join-Path $reportDir "latest-$Job.md")
   Write-Output $reportFile
 }
 `.replace('$reportDir', reportDir.replace(/\\/g, '\\\\')));
@@ -337,6 +341,7 @@ function GB-WriteReport {
   assert.doesNotMatch(received, /^# inbound-router /);
   // latest and returned file should have single header with PC and flags
   const latest = fs.readFileSync(path.join(reportDir, 'latest-inbound-router.md'), 'utf8');
+  assert.ok(latest.startsWith(summary + '\n\n# inbound-router '));
   const headerLines = latest.split(/\r?\n/).filter(l => l.startsWith('# inbound-router '));
   assert.equal(headerLines.length, 1);
   assert.match(headerLines[0], /PC=/);
@@ -609,8 +614,8 @@ test('読み取り失敗と不正なmodeを先頭の1枚で更新し既存の本
   fs.mkdirSync(offload);
   fs.writeFileSync(path.join(offload, 'pc-label.txt'), '000');
   fs.mkdirSync(reportDir);
-  const file = path.join(reportDir, 'latest-inbound-router-000.md');
-  const existing = '# 既存の内容\n\n保持する行\n';
+  const file = path.join(reportDir, 'latest-inbound-router.md');
+  const existing = '# inbound-router  PC=000\r\n\r\n## 🚩要判断\r\n\r\n保持する行\r\n';
   fs.writeFileSync(file, existing);
   const opts = { ...options(home), dryRun: false, config: {
     ...testOrderConfig, sources: { beeper: { mode: 'on' }, [entrances[1]]: { mode: 'invalid' } },
@@ -632,6 +637,37 @@ test('読み取り失敗と不正なmodeを先頭の1枚で更新し既存の本
     assert.equal(summary.match(/inbound-router-summary:start/g).length, 1);
     assert.ok(summary.endsWith(existing));
   }
+});
+
+test('digestを再生成しても結果ブロックを先頭に1つ保持する', async () => {
+  const home = temp();
+  const reportDir = path.join(home, 'gb-reports');
+  const file = path.join(reportDir, 'latest-inbound-router.md');
+  const opts = { home, digestNow: true, config: { ...config, sources: {} } };
+  for (const now of [NOW, NOW + 60_000]) {
+    const result = await run({ ...opts, now }, baseDeps());
+    assert.equal(result.status, 'ok');
+    const digest = fs.readFileSync(path.join(reportDir, result.digestFile), 'utf8');
+    assert.match(digest, /^# inbound-router /);
+    const latest = fs.readFileSync(file, 'utf8');
+    assert.match(latest, /^<!-- inbound-router-summary:start -->\n/);
+    assert.equal(latest.match(/inbound-router-summary:start/g).length, 1);
+    assert.ok(latest.endsWith('<!-- inbound-router-summary:end -->\n\n' + digest));
+  }
+  const block = fs.readFileSync(file, 'utf8').split('\n\n# inbound-router ')[0];
+  assert.ok(writeDigest({ state: initialState(), now: NOW + 120_000, reportDir, force: true }));
+  assert.ok(fs.readFileSync(file, 'utf8').startsWith(block + '\n\n# inbound-router '));
+});
+
+test('summaryFileで結果の書き込み先を上書きする', async () => {
+  const home = temp();
+  const result = await run({ home, now: NOW, seat: 'fuwa', config: {
+    ...config, sources: {}, summaryFile: 'custom/result.md',
+  } }, baseDeps());
+  assert.equal(result.status, 'ok');
+  const reportDir = path.join(home, 'gb-reports');
+  assert.match(fs.readFileSync(path.join(reportDir, 'custom', 'result.md'), 'utf8'), /^<!-- inbound-router-summary:start -->/);
+  assert.equal(fs.existsSync(path.join(reportDir, 'latest-inbound-router-fuwa.md')), false);
 });
 
 test('Beeperの後続自社発言と直前の本文付き重複を除外し、単独の画像は送る', async () => {
@@ -730,12 +766,18 @@ test('fuwaの上書き設定・個別state・shadowログを使い、000は旧st
     sendOrder: async () => ({ id: 'order-1', method: 'order' }),
   });
   const common = { home, root: home, now: NOW };
-  const vm = await run({ ...common, seat: 'fuwa' }, deps);
+  const reportDir = path.join(home, 'gb-reports');
+  const defaultReport = path.join(reportDir, 'latest-inbound-router.md');
+  fs.mkdirSync(reportDir);
+  fs.writeFileSync(defaultReport, 'default report');
+  const vm = await run({ ...common, seat: 'fuwa', digestNow: true }, deps);
   assert.deepEqual(vm.failures, []);
   assert.equal(vm.dispatches, 0);
   const vmDir = path.join(stateDir, 'fuwa');
   assert.equal(JSON.parse(fs.readFileSync(path.join(vmDir, 'state.json'), 'utf8')).sources.beeper, NOW);
-  assert.ok(fs.existsSync(path.join(home, 'gb-reports', 'latest-inbound-router-fuwa.md')));
+  assert.ok(vm.digestFile);
+  assert.match(fs.readFileSync(path.join(reportDir, 'latest-inbound-router-fuwa.md'), 'utf8'), /^<!-- inbound-router-summary:start -->/);
+  assert.equal(fs.readFileSync(defaultReport, 'utf8'), 'default report');
   const row = JSON.parse(fs.readFileSync(path.join(vmDir, 'shadow-log', jstDate + '.jsonl'), 'utf8'));
   assert.equal(row.caseRoute.caseId, 'C0042');
   assert.equal(row.route, 'case-C0042');
@@ -747,7 +789,7 @@ test('fuwaの上書き設定・個別state・shadowログを使い、000は旧st
   assert.equal(fs.existsSync(path.join(stateDir, '000')), false);
 });
 
-test('000KimPC のラベルは旧 state と 000 の結果ファイルを使う', async () => {
+test('000KimPC のラベルは旧 state と既定の結果ファイルを使う', async () => {
   const home = temp();
   const stateRoot = path.join(home, '.claude', 'inbound-router');
   const reportDir = path.join(home, 'gb-reports');
@@ -757,6 +799,8 @@ test('000KimPC のラベルは旧 state と 000 の結果ファイルを使う',
   fs.writeFileSync(path.join(home, 'gb-offload', 'pc-label.txt'), '000KimPC\n');
   const oldReport = path.join(reportDir, 'latest-inbound-router-000KimPC.md');
   fs.writeFileSync(oldReport, 'previous report');
+  const oldSeatReport = path.join(reportDir, 'latest-inbound-router-000.md');
+  fs.writeFileSync(oldSeatReport, 'previous seat report');
   const legacy = path.join(stateRoot, 'state.json');
   fs.writeFileSync(legacy, JSON.stringify({ ...initialState(), seen: { legacy: NOW } }));
 
@@ -764,7 +808,8 @@ test('000KimPC のラベルは旧 state と 000 の結果ファイルを使う',
   assert.equal(result.status, 'ok');
   assert.equal(JSON.parse(fs.readFileSync(legacy)).seen.legacy, NOW);
   assert.deepEqual(fs.readdirSync(stateRoot), ['state.json']);
-  assert.ok(fs.existsSync(path.join(reportDir, 'latest-inbound-router-000.md')));
+  assert.ok(fs.existsSync(path.join(reportDir, 'latest-inbound-router.md')));
+  assert.equal(fs.readFileSync(oldSeatReport, 'utf8'), 'previous seat report');
   assert.equal(fs.readFileSync(oldReport, 'utf8'), 'previous report');
 });
 

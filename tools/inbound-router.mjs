@@ -597,24 +597,28 @@ function escapePsQuote(s) {
   return s.replace(/'/g, "''");
 }
 
-export function writeDigest({ state, now, reportDir, force = false }) {
+export function writeDigest({ state, now, reportDir, force = false, alternateSeat }) {
   const slot = force ? `forced-${now}` : digestSlot(now); if (!slot || state.digests[slot]) return null;
   const pending = state.unknown.filter(x => !x.reportedAt); if (!pending.length && !force) { state.digests[slot] = now; return null; }
   fs.mkdirSync(reportDir, { recursive: true });
   const stamp = new Date(now + 9 * 3600_000).toISOString().replace(/[-:T]/g, '').slice(0, 12);
-  const name = `inbound-router-${stamp.slice(0,8)}-${stamp.slice(8)}.md`;
+  const job = alternateSeat ? `inbound-router-${alternateSeat}` : 'inbound-router';
+  const name = `${job}-${stamp.slice(0,8)}-${stamp.slice(8)}.md`;
   const file = path.join(reportDir, name);
   const jst = new Date(now + 9 * 3600_000), pad = n => String(n).padStart(2, '0');
   const short = `${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
   const full = `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
-  const pc = resolvePc(reportDir);
+  const pc = alternateSeat ?? resolvePc(reportDir);
   const rows = pending.map(x => {
     const i = x.item || x;
     return `### ${i.title || i.reason || '要判断'}\n- 送信元: ${i.kind === 'gmail' ? i.mailbox : i.network || i.source || ''}\n- 送信者: ${i.sender || ''}\n- 時刻: ${i.time || ''}\n- 本文: ${String(i.text || '').slice(0, 200)}\n- 候補ルート: ${x.candidates?.join(', ') || x.route || 'unknown'}${candidateLine(i)}`;
   });
   const status = pending.length ? '要判断' : 'OK';
   const body = buildDigestBody(pc, full, status, pending.length, rows);
-  const latest = path.join(reportDir, 'latest-inbound-router.md');
+  const latest = path.join(reportDir, `latest-${job}.md`);
+  // GB-WriteReport also replaces latest, so read the block before calling it.
+  const { block } = splitRunSummary(latest);
+  const latestBody = block ? block + '\n\n' + body : body;
 
   // Try to use PowerShell mutex locking if common.ps1 exists
   const commonPs1 = path.join(path.dirname(reportDir), 'gb-offload', 'common.ps1');
@@ -625,7 +629,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
     const tempBodyFile = path.join(os.tmpdir(), `inbound-router-body-${process.pid}.txt`);
     fs.writeFileSync(tempBodyFile, sectionsOnly, 'utf8');
     try {
-      const psCmd = `& { . '${escapePsQuote(commonPs1)}'; GB-WriteReport -Job 'inbound-router' -Body (Get-Content -LiteralPath '${escapePsQuote(tempBodyFile)}' -Raw -Encoding UTF8) -Flags ${pending.length} -Status '${status}' }`;
+      const psCmd = `& { . '${escapePsQuote(commonPs1)}'; GB-WriteReport -Job '${escapePsQuote(job)}' -Body (Get-Content -LiteralPath '${escapePsQuote(tempBodyFile)}' -Raw -Encoding UTF8) -Flags ${pending.length} -Status '${status}' }`;
       const psResult = run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd]);
       if (psResult.status === 0) {
         // Extract report path from last non-empty line of stdout
@@ -634,7 +638,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
         const targetFile = reportPath && fs.existsSync(reportPath) ? reportPath : file;
         // Write the correct body (single header + sections) to both target and latest
         fs.writeFileSync(targetFile, body, 'utf8');
-        fs.writeFileSync(latest, body, 'utf8');
+        fs.writeFileSync(latest, latestBody, 'utf8');
         // Verify latest
         const verifyContent = fs.readFileSync(latest, 'utf8');
         const headerLines = verifyContent.split(/\r?\n/).filter(l => l.startsWith('# inbound-router '));
@@ -657,7 +661,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
 
   // Fallback: write directly (no common.ps1)
   fs.writeFileSync(file, body, 'utf8');
-  fs.writeFileSync(latest, body, 'utf8');
+  fs.writeFileSync(latest, latestBody, 'utf8');
   const summary = path.join(reportDir, 'summary.md');
   withFileLock(`${summary}.lock`, () => {
     const old = fs.existsSync(summary) ? fs.readFileSync(summary, 'utf8') : '';
@@ -666,7 +670,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
       const match = line.match(/^\|\s*([a-z][\w-]*)\s*\|/);
       if (match && match[1] !== 'job') summaryRows.set(match[1], line);
     }
-    summaryRows.set('inbound-router', `| inbound-router | ${short} | ${status} | ${pending.length} | ${name} |`);
+    summaryRows.set(job, `| ${job} | ${short} | ${status} | ${pending.length} | ${name} |`);
     const next = `# gb-reports summary  PC=${pc}  updated ${full} JST\n(要判断>0 の行だけ latest-<job>.md の「🚩要判断」を読めばよい)\n\n| job | last | status | 要判断 | file |\n|---|---|---|---|---|\n${[...summaryRows].sort(([a],[b]) => a.localeCompare(b)).map(([,line]) => line).join('\n')}\n`;
     const tmp = `${summary}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, next, 'utf8');
@@ -748,12 +752,17 @@ function writeShadowLog(dir, now, items, collected, routed, cases, config) {
 const SUMMARY_START = '<!-- inbound-router-summary:start -->';
 const SUMMARY_END = '<!-- inbound-router-summary:end -->';
 
-function writeRunSummary({ reportDir, pc, now, state, failures, sources, readCounts, exclusions }) {
-  fs.mkdirSync(reportDir, { recursive: true });
-  const file = path.join(reportDir, `latest-inbound-router-${pc}.md`);
+function splitRunSummary(file) {
   const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   const end = old.startsWith(SUMMARY_START) ? old.indexOf(SUMMARY_END) : -1;
-  const rest = end < 0 ? old : old.slice(end + SUMMARY_END.length).replace(/^\r?\n(?:\r?\n)?/, '');
+  if (end < 0) return { block: '', rest: old };
+  const boundary = end + SUMMARY_END.length;
+  return { block: old.slice(0, boundary), rest: old.slice(boundary).replace(/^\r?\n(?:\r?\n)?/, '') };
+}
+
+function writeRunSummary({ file, now, state, failures, sources, readCounts, exclusions }) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const { rest } = splitRunSummary(file);
   const current = exclusionCounts();
   for (const category of exclusions.values()) current[category]++;
   const today = state.excluded?.daily[jstTime(now).slice(0, 10)] ?? {};
@@ -784,21 +793,27 @@ export async function run(options = {}, injected = {}) {
   const logFile = path.join(home, '.claude', 'logs', 'inbound-router.log');
   const calls = { classify: 0, fleetSend: 0, fleetStatus: 0 };
   const plans = [];
-  let state = initialState(), config = {}, seat, lock, fd, mergedSeatState;
+  let state = initialState(), config = {}, lock, fd, mergedSeatState;
+  let summaryFile = path.join(reportDir, 'latest-inbound-router.md');
   const migrationResult = () => mergedSeatState ? { mergedSeatState } : {};
   let failures = [], readCounts = {}, exclusions = new Map();
   const deadline = started + 13 * 60_000;
   const stop = () => { if (Date.now() > deadline) throw Object.assign(new Error('budget'), { code: 'budget' }); };
   try {
-    const rawSeat = options.seat ?? process.env.INBOUND_ROUTER_SEAT ?? resolvePc(reportDir);
+    const pc = resolvePc(reportDir);
+    const rawSeat = options.seat ?? process.env.INBOUND_ROUTER_SEAT ?? pc;
     if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(rawSeat)) throw new Error('invalid_seat');
-    seat = rawSeat.match(/^\d{3}/)?.[0] ?? rawSeat;
+    const seat = rawSeat.match(/^\d{3}/)?.[0] ?? rawSeat;
+    const defaultSeat = pc.match(/^\d{3}/)?.[0] ?? pc;
+    const alternateSeat = seat === defaultSeat ? undefined : seat;
+    if (alternateSeat) summaryFile = path.join(reportDir, `latest-inbound-router-${alternateSeat}.md`);
     const stateRoot = path.join(home, '.claude', 'inbound-router');
     const legacy = path.join(stateRoot, 'state.json');
     const seatFile = path.join(stateRoot, seat, 'state.json');
     const stateFile = options.stateFile || (seat === '000' && !fs.existsSync(seatFile) && fs.existsSync(legacy) ? legacy : seatFile);
     const dir = path.dirname(stateFile);
     config = options.config ? { ...options.config } : loadConfig(root, seat);
+    if (config.summaryFile) summaryFile = path.resolve(reportDir, config.summaryFile);
     config.routes = { ...config.routes };
     const deps = { ...makeRuntimeDeps({ home, root, stateDir: dir, driveDeps: injected }), ...injected };
     for (const [method, counter] of [['classify', 'classify'], ['sendFleet', 'fleetSend'], ['statusFleet', 'fleetStatus']]) {
@@ -894,7 +909,7 @@ export async function run(options = {}, injected = {}) {
       save();
     }
     await retryDispatches(state, { now, deps, config, dryRun: options.dryRun, plans, failures, checkpoint: save });
-    let digestFile = null; if (!options.dryRun) digestFile = writeDigest({ state, now, reportDir, force: options.digestNow });
+    let digestFile = null; if (!options.dryRun) digestFile = writeDigest({ state, now, reportDir, force: options.digestNow, alternateSeat });
     const preview = options.dryRun ? collected.items.map(item => ({ route: (isShadow(item) ? shadow : routed).routesByItem.get(item), title: item.title.slice(0, 30), sender: item.sender.slice(0, 20) })) : undefined;
     const report = { status: collected.failures.length ? 'partial' : 'ok', new: collected.counts, routed: Object.fromEntries(Object.entries(routed.groups).map(([k,v]) => [k,v.length])), dispatches: plans.length, unknown: routed.unknown.length, failures: collected.failures, digestFile: digestFile ? path.basename(digestFile) : null, durationMs: Date.now() - started, calls, plans, ...migrationResult(), ...(preview ? { preview } : {}) };
     if (!options.dryRun) { save(); fs.mkdirSync(path.dirname(logFile), { recursive: true }); if (!options.runnerLog) fs.appendFileSync(logFile, `${JSON.stringify(report)}\n`); }
@@ -908,7 +923,7 @@ export async function run(options = {}, injected = {}) {
   } finally {
     try {
       if (!options.dryRun && (fd !== undefined || failures.length)) {
-        writeRunSummary({ reportDir, pc: seat ?? os.hostname(), now, state, failures, sources: sourceSettings(config), readCounts, exclusions });
+        writeRunSummary({ file: summaryFile, now, state, failures, sources: sourceSettings(config), readCounts, exclusions });
       }
     } finally {
       if (fd !== undefined) {

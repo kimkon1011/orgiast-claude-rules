@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-13 18:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-13 19:13 JST
 
-- claude auth: {"at":"2026-12-13T09:13:13.928Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-13T10:13:13.914Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 147
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -112,12 +112,12 @@
 - 004・order-004-20261213-1256-004-inbound-minpaku-66a689・完了・受信1件（東邦ハイツ301 / なっちゃん / 12-13 03:52 スタンプ）を Beeper の実物で確認し「不要」と判定、summary-004.md に記録した（送信0件）・期限なし・次:なし（振り分けの誤りは PR #3929 で修正・マージ済み）
 - 004・order-004-20261213-1500-004-pace-fill・進行中・文脈の上限で 15:35 に区切った。(3) 翌日分の判断は summary-004 に記録済み。(1) Beds24 はサインインでき客室6室登録済みを確認したが、部屋タイプ3つの分け方と料金は未確認。(2) OTA はアカウント0件を実物で確認し、楽天会員登録(06:52)を発見。入力は未着手。・期限2026-12-14 12:00・次:Chrome「牛窓」の Beds24 タブ（サインイン済み）で 設定→物件→客室 を開き、部屋タイプと料金を読み、3タイプ（デラックスツイン1・スタンダードツイン4・大部屋1）と公式料金に合わせる（ふわが着手済みなら重ねない）。続けて Booking.com を Agreement の直前まで入力。usage-004 に今回分を追記。
 - 004・order-004-20261213-1511-004-inbound-minpaku-523f5c・完了・受信2件（東邦ハイツ301 / なっちゃん / 12-13 06:00・06:04）を Beeper の実物で確認し、どちらも「次の行動＝金さん本人の私的な返事」と判定して summary-004.md に記録した（送信0件）・期限なし・次:なし（振り分けの誤りの再発は 000 へ反映を依頼済み mail-1797144567524-a416f5b7。返信は 000 から届く）
-- 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-1835・停止・投稿画面に到達できず、別の窓・別のアカウントの画面を誤って操作したため GUI 操作を止めた。FB・IG への公開は0件。Gmail コネクタの認証切れで Beds24 誤操作の確認もできていない。・期限なし・次:(1) 人の確認1件: Beds24 に登録のメールボックスで「ログイン用メール」が届いていないか見る。 (2) claude.ai Gmail の再認証。 (3) 牛窓の Facebook 窓を前面にしてから、web-03 の投稿を再開する（写真は lahaina-posts\img\web-03.jpg 取得済み）。
 - 004・order-004-lahaina-daily-20261212-0935・停止・ラハイナ FB ページの Facebook 窓（牛窓プロファイル）を前面に出せず、投稿画面に到達できなかった。前面は別プロファイルの Beds24 窓。キー入力はしていない。投稿0件。・期限なし・次:次回起動で牛窓の Facebook 窓を前面に出しスクショ確認してから投稿（候補: web-03、写真は img\web-03.jpg 取得済み・人物なし）。前面にできなければ入力せず止めて記録する。
 - 004・STATUS（order-004-lahaina-daily-20261212-1835）・停止・投稿先 Facebook ページの操作者切り替えで停止。Facebook 窓が別プロファイルの窓の後ろに隠れ、切り替え直後に別アカウントの窓（Booking.com）が前面に出た。別アカウントへの入力を避けるため投稿せず。・期限なし・次:次回起動の最初に Facebook 窓を前面化し（前面を塞ぐ他窓は最小化のみ・閉じない）、スクショで確認してからページ操作者へ切り替える。切り替え後は投稿画面を確認して、web-03 を FB・IG に投稿する。
 - 004・STATUS（lahaina-posts 2026-12-13 09:35 起動）・完了・FB・IG に web-03（デラックスツインルーム・人物なし）を1件ずつ投稿し、読み戻しまで完了。記録（posted-history.jsonl・stock-queue.json・latest-lahaina-posts.md・summary.md）と Drive 同期も済み。・期限なし・次:次回の起動（翌日 09:35）で、stock-queue.json の FB・IG 未投稿の先頭（残り FB 23件・IG 23件）を選ぶ。補充は不要（5件以下ではない）。
+- 004・order-004-lahaina-daily-20261213-1835・停止・最終更新 12/13 18:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

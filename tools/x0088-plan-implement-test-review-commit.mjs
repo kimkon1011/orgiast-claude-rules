@@ -27,7 +27,7 @@
  *   --interactive         エディタを開いてタスク入力
  */
 
-// eslint-disable-next-line import/unambiguous
+import { isEntry } from './is-entry.mjs';
 const DEFAULT_PHASES = ['plan', 'implement', 'test', 'review', 'commit'];
 
 /**
@@ -243,14 +243,7 @@ async function readInteractive() {
   });
 }
 
-// Detect whether running as CLI (invoked directly, not imported for test)
-// When `node script.mjs --flag` is used, argv[1] is the script path
-// When imported, argv[1] is --test or something else
-import { pathToFileURL } from 'node:url';
-const isMain = process.argv[1] !== undefined &&
-  !process.argv[1].startsWith('--') &&
-  pathToFileURL(process.argv[1]).href === import.meta.url;
-if (isMain) {
+if (isEntry(import.meta.url)) {
   async function main() {
     const args = process.argv.slice(1);
     if (args.includes('--help') || args.length === 0) {

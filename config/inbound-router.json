@@ -40,13 +40,13 @@
   "rules": [
     { "route": "personal", "chatIds": ["!s1KqeEy97DR7RxGgUclh:beeper.local", "!oSOhbcrEGrSdAa0cLMfo:beeper.local", "!6s2UH20XGSIGWcx1RUqB:beeper.local"] },
     { "route": "discord-existing", "networks": ["Discord"] },
-    { "route": "gakkai", "includes": ["学会", "学術集会", "研究会", "例会", "医学会", "総会"] },
+    { "route": "gakkai", "includes": ["学会", "学術集会", "学術総会", "研究会", "例会", "医学会"] },
     { "route": "learning", "chatIds": ["!ChIBuV99wU4lPhmKYZzu:beeper.local"], "includes": ["石井塾"], "matchBody": true },
     { "route": "lahaina", "includes": ["ラハイナ"] },
     { "route": "toho", "includes": ["東邦鋼業"] },
     { "route": "booth", "includes": ["展示会", "Reブース", "ブース"] },
     { "route": "minpaku", "includes": ["民泊"] },
-    { "route": "event", "includes": ["イベント", "運営", "式典"] },
+    { "route": "event", "includes": ["イベント", "運営", "式典", "総会", "発表会", "周年"] },
     { "route": "sales", "includes": ["問い合わせ", "問合せ", "見積", "商談"] }
   ]
 }

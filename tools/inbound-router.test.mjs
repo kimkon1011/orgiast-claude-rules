@@ -302,6 +302,14 @@ test('件名・チャット名・送信者だけで学会をboothより優先し
   assert.equal(ruleRoute({ kind: 'gmail', mailbox: 'x', threadId: '3', title: '連絡', sender: '講師', text: '石井塾の日程' }, routingConfig, state), 'learning');
 });
 
+test('会社の総会・発表会はgakkaiではなくeventへ振る（2026-12-13 SNT様映像制作の誤配送）', () => {
+  const cfg = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  assert.equal(ruleRoute({ kind: 'beeper', network: 'LINE', chatId: 'c1', threadId: 't1', title: 'SNT様_総会・経営指針発表会向け映像制作', sender: 'nobuu', text: '' }, cfg, state), 'event');
+  assert.equal(ruleRoute({ kind: 'gmail', mailbox: 'x', threadId: 't2', title: '第55回日本血管外科学会総会のご案内', sender: '事務局', text: '' }, cfg, state), 'gakkai');
+  assert.equal(ruleRoute({ kind: 'gmail', mailbox: 'x', threadId: 't3', title: '第20回日本○○学術総会 企業展示', sender: '事務局', text: '' }, cfg, state), 'gakkai');
+});
+
 test('同一threadのルール不一致項目はAI判定を1回だけ呼ぶ', async () => {
   const items = [1, 2].map(id => ({ kind: 'gmail', source: 'gmail:x', id: String(id), mailbox: 'x', threadId: 'same', title: '無題', sender: 'a', text: `本文${id}` }));
   let calls = 0; const routed = await routeItems(items, { config, state: initialState(), classify: async () => { calls++; return '{"route":"sales","confidence":0.9}'; } });

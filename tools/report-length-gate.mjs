@@ -64,7 +64,7 @@ export function classifyAmbiguousReport(humanText, assistantText, ask) {
   const run = ask || ((args, opts) => spawnSync(process.execPath, args, { windowsHide: true, ...opts }));
   const llmAsk = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
   const prompt = `直前の user 発言:\n${String(humanText || '').slice(0, 500)}\n\nassistant 応答:\n${String(assistantText || '').slice(0, 1200)}`;
-  const r = run([llmAsk, '--provider', 'deepseek', '--no-fallback', '--max', '10', '--system', AMBIGUOUS_REPORT_SYSTEM_PROMPT, prompt], { timeout: 3000, encoding: 'utf8' });
+  const r = run([llmAsk, '--category', 'classification', '--provider', 'deepseek', '--no-fallback', '--max', '10', '--system', AMBIGUOUS_REPORT_SYSTEM_PROMPT, prompt], { timeout: 3000, encoding: 'utf8' });
   const out = String(r?.stdout || '');
   if (r?.status !== 0 || !out.trim()) return { llm: 'error', raw: String(r?.stderr || '').slice(0, 200) };
   if (/\bPASS\b/.test(out) && !/\bBLOCK\b/.test(out)) return { llm: 'pass', raw: out.slice(0, 200) };

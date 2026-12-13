@@ -240,7 +240,7 @@ async function runTask(providerKey, task, timeoutMs = DEFAULT_TIMEOUT_MS) {
   const start = Date.now();
   try {
     const args = [
-      LLM_ASK, '--provider', p.provider, '--model', p.model,
+      LLM_ASK, '--category', 'general', '--prefer-provider', '--provider', p.provider, '--model', p.model,
       '--max', '800', '--no-fallback',
       task.prompt,
     ];

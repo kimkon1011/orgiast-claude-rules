@@ -804,7 +804,7 @@ test('台帳行には category と caller が必ず入る', async (t) => {
     fetchImpl: async () => new Response(JSON.stringify({ usage: { prompt_tokens: 3, completion_tokens: 4 } }), { status: 200 }),
   });
   const row = JSON.parse(fs.readFileSync(files.ledgerFile, 'utf8'));
-  assert.equal(row.category, 'jp_reply');
+  assert.equal(row.category, 'jp_reply_draft');
   assert.equal(row.caller, 'unit');
   assert.equal(row.tool, 'unit');
   assert.equal(row.in, 3);

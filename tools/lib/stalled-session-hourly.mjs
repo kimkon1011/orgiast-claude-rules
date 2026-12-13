@@ -199,7 +199,7 @@ export async function classifyHourly(record, { home = process.env.ORGIAST_HOME |
   if (hourlyRun.calls >= runCap) {
     if (!hourlyRun.capLogged) {
       hourlyRun.capLogged = true;
-      try { fs.mkdirSync(path.join(home, '.claude'), { recursive: true }); fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), category: 'classification', caller: 'stalled-session-hourly', provider: 'none', model: 'none', status: 'run_cap', cap: runCap, calls: hourlyRun.calls }) + '\n'); } catch {}
+      try { fs.mkdirSync(path.join(home, '.claude'), { recursive: true }); fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), category: 'classification', categorySource: 'flag', caller: 'stalled-session-hourly', cwd: process.cwd(), provider: 'none', model: 'none', status: 'run_cap', cap: runCap, calls: hourlyRun.calls }) + '\n'); } catch {}
     }
     return { action: 'skip', reason: `1実行あたりの安いAI呼び出し上限 ${runCap} 回に達したため次回へ回す`, nextStep: '', fingerprint, error: true, runCap: true };
   }

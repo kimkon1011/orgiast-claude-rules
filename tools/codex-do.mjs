@@ -3,6 +3,7 @@
 // 通常実装は Sol、長時間・高難度・auto の失敗時は Astra（既定 effort high）。
 // --lane sol|astra|auto / --model astra|sol|<slug> / --effort で指定する。
 // 先頭40行の <!-- lane: astra --> でも指定可。Astra 上限時は Sol へ退避する。
+import { usageCategory, isHealthPrompt } from './llm-category.mjs';
 import { disabledLanes } from './lib/lane-disabled.mjs';
 import { hasModelWarning, isLaneIncompatible, modelWarningRemainder } from './lib/lane-incompatible.mjs';
 export { isLaneIncompatible } from './lib/lane-incompatible.mjs';
@@ -1607,9 +1608,15 @@ export function wslCodexLaunchPlan({ distroFound, codexPresent, versionOk, insta
 // timeoutSecs は「この実行に与えた全体の --timeout」。これが無い旧行を 900 秒固定で
 // 判定すると、主経路の既定 1800 秒を「上限破り」と誤検出する（2026-10-20 実測:
 // provider=codex / secs=1800.28 / chain 無し = 既定 --timeout 1800 秒を予定どおり使い切った行）。
+export function codexCategory(kind, prompt = '', env = process.env) {
+  if (env.ORGIAST_LLM_CATEGORY) return env.ORGIAST_LLM_CATEGORY;
+  if (isHealthPrompt(prompt) || prompt.trim() === 'Reply with exactly: PONG. Do not modify any files.' || prompt.trim() === 'OK とだけ返答。ファイルを変更しない') return 'health_probe';
+  return { classify: 'classification', summarize: 'summarize', investigate: 'web_research' }[kind] || 'implement';
+}
+
 export function buildUsageRow({
   result, model, seconds, provider = 'codex', attempts = 1, chain = null,
-  timeoutSecs = null, lane = null, escalated = false, promptChars = 0,
+  timeoutSecs = null, lane = null, escalated = false, promptChars = 0, promptText = '',
   origin = null, kind = null, cwd = null, reason = '', job = process.env.ORGIAST_JOB || null, order = process.env.ORDER_ID || null, now = new Date()
 } = {}) {
   // child.on('error') で spawn 自体に失敗した行は status が数値で残らず、原因は result.error にしか無い。
@@ -1619,7 +1626,7 @@ export function buildUsageRow({
   const backendTail = String(result?.stderr || spawnError || '').replace(/\s+/g, ' ').trim().slice(-160);
   const stderrTail = [reason, backendTail].filter(Boolean).join(' | ').slice(-200);
   return {
-    t: now.toISOString(), provider, model,
+    t: now.toISOString(), ...usageCategory({ category: codexCategory(kind, promptText), caller: 'codex-do' }), provider, model,
     lane, escalated,
     in: Math.ceil(promptChars / 4), out: Math.ceil((result?.outputChars || 0) / 4),
     launched: result?.launched !== false,
@@ -1884,7 +1891,7 @@ function recordDeferred(gate) {
     } else {
       fallbackSkipped = resolveFallbackBackends(home, { taskKind, cwd }).length === 0 ? 'no_backends' : undefined;
     }
-    fs.appendFileSync(ledger, `${JSON.stringify({ t: new Date().toISOString(), provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}`, status: 'deferred', reason: gate.reason, retryAt: gate.retryAt, origin, kind: taskKind, launched: false, cwd, ...(fallbackSkipped ? { fallbackSkipped } : {}) })}\n`, 'utf8');
+    fs.appendFileSync(ledger, `${JSON.stringify({ t: new Date().toISOString(), ...usageCategory({ category: codexCategory(taskKind, instruction), caller: 'codex-do' }), provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}`, status: 'deferred', reason: gate.reason, retryAt: gate.retryAt, origin, kind: taskKind, launched: false, cwd, ...(fallbackSkipped ? { fallbackSkipped } : {}) })}\n`, 'utf8');
   } catch {}
 }
 function stopProtectedCheapLane() {
@@ -2131,7 +2138,7 @@ function recordUsage(result, modelName, seconds, provider = 'codex', attempts = 
     const row = buildUsageRow({
       result, model: modelName, seconds, provider, attempts, chain,
       timeoutSecs: timeoutSeconds, lane: selectedLane.reason, escalated,
-      promptChars: prompt.length, origin, kind: taskKind, cwd,
+      promptChars: prompt.length, promptText: instruction, origin, kind: taskKind, cwd,
       reason: reasonOverride || ledgerReason
     });
     fs.appendFileSync(ledger, `${JSON.stringify(row)}\n`, 'utf8');
@@ -2140,13 +2147,13 @@ function recordUsage(result, modelName, seconds, provider = 'codex', attempts = 
 // investigate / classify / summarize は Codex を使わず llm-ask(gemini → deepseek → groq)へ回す。
 async function runLlmAsk() {
   const llmAsk = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
-  const category = taskKind === 'classify' ? 'classification' : taskKind === 'summarize' ? 'summarize' : '';
+  const category = codexCategory(taskKind, instruction);
   const chain = [];
   let last = null;
   for (const provider of ['gemini', 'deepseek', 'groq']) {
     const attemptStarted = Date.now();
     console.log(`[codex-do] kind=${taskKind} → llm-ask provider=${provider}`);
-    const res = await execute(process.execPath, [llmAsk, '--provider', provider, ...(category ? ['--category', category] : []), '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
+    const res = await execute(process.execPath, [llmAsk, '--provider', provider, '--category', category, '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
     last = res;
     const ok = res.status === 0 && String(res.output || '').trim().length > 0;
     chain.push({ backend: provider, status: res.status ?? null, out: Math.ceil((res.outputChars || 0) / 4), secs: Number(((Date.now() - attemptStarted) / 1000).toFixed(3)), outcome: ok ? 'ok' : 'failed' });
@@ -2659,7 +2666,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
             try {
               fs.writeFileSync(promptFile, pingPrompt, 'utf8');
               const cheapCode = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cheap-code.mjs');
-              return await execute(process.execPath, [cheapCode, '--provider', backend.provider, '--prompt-file', promptFile, '--cwd', probeDir], { cwd: probeDir, timeoutSecs, promptText: pingPrompt });
+              return await execute(process.execPath, [cheapCode, '--provider', backend.provider, '--prompt-file', promptFile, '--cwd', probeDir], { cwd: probeDir, timeoutSecs, promptText: pingPrompt, env: { ...process.env, ORGIAST_LLM_CATEGORY: 'health_probe' } });
             } finally {
               try { fs.rmSync(promptFile, { force: true }); } catch {}
             }

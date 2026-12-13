@@ -4,12 +4,13 @@
 // 終了コード3 = 別インスタンス実行中のためスキップ。
 // kind=eval-harness のジョブは LLM に渡さず「node tools/eval-harness.mjs --all」へ変換する
 // (eval自体が複数providerを叩くローカル計測なので、ここでLLM呼び出しすると二重課金になる)。
+import { usageCategory, isMeteredBlockedCategory } from './llm-category.mjs';
 import { gatewayConfig, gatewayParams, usageCostFields } from './provider-routing.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readEnvValue } from './env-kv.mjs';
-import { callWithFallback, classifyFailure, FALLBACK_CHAIN } from './llm-fallback.mjs';
+import { callWithFallback, classifyFailure, chainForCategory } from './llm-fallback.mjs';
 import { batchDeadline } from './lib/batch-deadline.mjs';
 import { runEvalHarnessJobs } from './lib/eval-harness-coalesce.mjs';
 import { acquireLock } from './lib/single-instance.mjs';
@@ -31,6 +32,9 @@ if (!batchLock.acquired) {
 }
 
 const PROVIDERS = {
+  glm: { base: 'https://api.z.ai/api/coding/paas/v4/chat/completions', keyEnv: 'ZAI_API_KEY', keyFile: 'zai.env', model: 'glm-5.3' },
+  cerebras: { base: 'https://api.cerebras.ai/v1/chat/completions', keyEnv: 'CEREBRAS_API_KEY', keyFile: 'cerebras.env', model: 'zai-glm-4.7' },
+  genspark: { base: 'https://www.genspark.ai/api/llm_proxy/v1/chat/completions', keyEnv: 'GSK_PROXY_KEY', keyFile: 'genspark-proxy.env', model: 'gpt-5.6-luna' },
   deepseek: gatewayConfig('deepseek'),
   gemini: { base: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', keyEnv: 'GEMINI_API_KEY', keyFile: 'gemini.env', model: 'gemini-3.6-flash' },
   openrouter: { base: 'https://openrouter.ai/api/v1/chat/completions', keyEnv: 'OPENROUTER_API_KEY', keyFile: 'openrouter.env', model: 'meta-llama/llama-3.3-70b-instruct', extraHeaders: { 'HTTP-Referer': 'https://orgiast.jp', 'X-Title': 'orgiast' } },
@@ -79,7 +83,9 @@ function messages(job) {
   out.push({ role: 'user', content: job.prompt });
   return out;
 }
+function jobCategory(job) { return job.category || (job.kind === 'eval-harness' ? 'code_routine' : 'general'); }
 function usageRecord(provider, model, usage = {}, extra = {}) {
+  extra = { ...usageCategory({ category: extra.category, caller: 'batch-run' }), ...extra };
   if (provider === 'gemini') {
     const measured = geminiUsage(usage.promptTokenCount !== undefined ? { usageMetadata: usage } : { usage });
     const mode = extra.mode === 'batch' ? 'batch' : 'standard';
@@ -100,7 +106,8 @@ async function runStandard(job) {
   if (deadlineReached()) throw new Error('batch wall-clock deadline reached');
   const start = { provider: job.provider, model: job.model || PROVIDERS[job.provider].model };
   const result = await callWithFallback({
-    start, chain: FALLBACK_CHAIN,
+    messages: messages(job),
+    start, chain: chainForCategory(jobCategory(job)), category: jobCategory(job), caller: 'batch-run',
     payloadFor(candidate) {
       const P = PROVIDERS[candidate.provider]; const key = P && loadKey(candidate.provider);
       if (!P || !key) return null;
@@ -112,7 +119,7 @@ async function runStandard(job) {
     async onAttempt(info) {
       let usage = {};
       if (info.status === 'ok') usage = (await info.response.clone().json().catch(() => ({}))).usage || {};
-      usageRecord(info.candidate.provider, info.candidate.model, usage, { status: info.status, attempt: info.attempt, failover: info.failover, secs: Number(info.secs.toFixed(3)) });
+      usageRecord(info.candidate.provider, info.candidate.model, usage, { category: jobCategory(job), status: info.status, attempt: info.attempt, failover: info.failover, secs: Number(info.secs.toFixed(3)) });
 
       // 404エラーを受け取った場合、モデルを廃止として記録
       if (info.status === 'error' && info.response?.status === 404) {
@@ -184,7 +191,7 @@ for (const line of raw.split(/\r?\n/).filter(Boolean)) {
   catch (e) { console.error(`不正な行を保持します: ${e.message}`); }
 }
 if (!jobs.length) { console.log('pendingジョブはありません'); process.exit(0); }
-const runnable = jobs.filter((job) => job.provider !== 'deepseek' || force || offPeak());
+let runnable = jobs.filter((job) => job.provider !== 'deepseek' || force || offPeak());
 const skipped = jobs.filter((job) => !runnable.includes(job));
 for (const job of skipped) console.log(`SKIP ${job.id} deepseek off-peak時間外`);
 if (dry) {
@@ -209,34 +216,38 @@ async function runEvalHarnessJob(job) {
   console.log(`OK ${job.id} eval-harness`);
 }
 const geminiGroups = new Map();
-for (const job of runnable.filter((j) => j.provider === 'gemini' && j.kind !== 'eval-harness')) {
+const batchRunnable = runnable.filter(j => !isMeteredBlockedCategory(jobCategory(j)));
+for (const job of batchRunnable.filter((j) => j.provider === 'gemini' && j.kind !== 'eval-harness')) {
   const key = job.model || PROVIDERS.gemini.model;
   if (!geminiGroups.has(key)) geminiGroups.set(key, []);
   geminiGroups.get(key).push(job);
 }
+const allRunnable = runnable;
+runnable = batchRunnable;
 const anthropicGroups = new Map();
 for (const job of runnable.filter((j) => j.provider === 'anthropic' && j.kind !== 'eval-harness')) { const key = job.model || PROVIDERS.anthropic.model; if (!anthropicGroups.has(key)) anthropicGroups.set(key, []); anthropicGroups.get(key).push(job); }
-for (const jobsOfModel of anthropicGroups.values()) for (let start = 0; start < jobsOfModel.length; start += 100) { const group = jobsOfModel.slice(start, start + 100); try { const outputs = await runAnthropicBatch(group); for (let i = 0; i < group.length; i++) { const job = group[i], out = outputs[i]; if (out.error) { console.error(`FAIL ${job.id}: ${out.error}`); continue; } const usage = usageRecord(job.provider, job.model, out.usage); saveResult(job, out.text, usage, 'batch'); completed.add(job.id); console.log(`OK ${job.id} batch`); } } catch (e) { console.error(`Anthropic Batch失敗: ${e.message}`); if (fallbackStandard) { console.error('Anthropic通常APIへ切替'); for (const job of group) { try { const out = await runAnthropicStandard(job); const usage = usageRecord(job.provider, job.model, out.usage); saveResult(job, out.text, usage, out.mode); completed.add(job.id); console.log(`OK ${job.id} standard`); } catch (err) { console.error(`FAIL ${job.id}: ${err.message}`); } } } } }
+for (const jobsOfModel of anthropicGroups.values()) for (let start = 0; start < jobsOfModel.length; start += 100) { const group = jobsOfModel.slice(start, start + 100); try { const outputs = await runAnthropicBatch(group); for (let i = 0; i < group.length; i++) { const job = group[i], out = outputs[i]; if (out.error) { console.error(`FAIL ${job.id}: ${out.error}`); continue; } const usage = usageRecord(job.provider, job.model, out.usage, { category: jobCategory(job) }); saveResult(job, out.text, usage, 'batch'); completed.add(job.id); console.log(`OK ${job.id} batch`); } } catch (e) { console.error(`Anthropic Batch失敗: ${e.message}`); if (fallbackStandard) { console.error('Anthropic通常APIへ切替'); for (const job of group) { try { const out = await runAnthropicStandard(job); const usage = usageRecord(job.provider, job.model, out.usage, { category: jobCategory(job) }); saveResult(job, out.text, usage, out.mode); completed.add(job.id); console.log(`OK ${job.id} standard`); } catch (err) { console.error(`FAIL ${job.id}: ${err.message}`); } } } } }
 for (const group of geminiGroups.values()) {
   try {
     const outputs = await runGeminiBatch(group);
     for (let i = 0; i < outputs.length; i++) {
       const job = group[i]; const out = outputs[i];
       if (out.error) {
-        try { const fallback = await runStandard(job); const usage = usageRecord(job.provider, job.model, fallback.usage); saveResult(job, fallback.text, usage, fallback.mode, fallback); completed.add(job.id); console.log(`OK ${job.id} standard`); }
+        try { const fallback = await runStandard(job); const usage = usageRecord(job.provider, job.model, fallback.usage, { category: jobCategory(job) }); saveResult(job, fallback.text, usage, fallback.mode, fallback); completed.add(job.id); console.log(`OK ${job.id} standard`); }
         catch (err) { console.error(`FAIL ${job.id}: ${out.error}; fallback: ${err.message}`); }
       } else {
-        const usage = usageRecord(job.provider, job.model, out.usage, { mode: 'batch' }); saveResult(job, out.text, usage, out.mode); completed.add(job.id); console.log(`OK ${job.id} gemini-batch`);
+        const usage = usageRecord(job.provider, job.model, out.usage, { category: jobCategory(job), mode: 'batch' }); saveResult(job, out.text, usage, out.mode); completed.add(job.id); console.log(`OK ${job.id} gemini-batch`);
       }
     }
   } catch (e) {
     console.error(`Gemini Batch不可、通常APIへ切替: ${e.message}`);
     for (const job of group) {
-      try { const out = await runStandard(job); const usage = usageRecord(job.provider, job.model, out.usage); saveResult(job, out.text, usage, out.mode, out); completed.add(job.id); console.log(`OK ${job.id} standard`); }
+      try { const out = await runStandard(job); const usage = usageRecord(job.provider, job.model, out.usage, { category: jobCategory(job) }); saveResult(job, out.text, usage, out.mode, out); completed.add(job.id); console.log(`OK ${job.id} standard`); }
       catch (err) { console.error(`FAIL ${job.id}: ${err.message}`); }
     }
   }
 }
+runnable = allRunnable;
 const evalHarnessJobs = runnable.filter((j) => j.kind === 'eval-harness');
 if (evalHarnessJobs.length) {
   try {
@@ -244,8 +255,8 @@ if (evalHarnessJobs.length) {
     if (evalHarnessJobs.length > 1) console.log(`eval-harness を1回に集約: ${evalHarnessJobs.length}件を完了 (実行1回)`);
   } catch (e) { console.error(`FAIL eval-harness (${evalHarnessJobs.length}件): ${e.message}`); }
 }
-for (const job of runnable.filter((j) => j.provider !== 'gemini' && j.provider !== 'anthropic' && j.kind !== 'eval-harness')) {
-  try { const out = await runStandard(job); const usage = usageRecord(job.provider, job.model, out.usage); saveResult(job, out.text, usage, out.mode, out); completed.add(job.id); console.log(`OK ${job.id} standard`); }
+for (const job of runnable.filter((j) => (!['gemini', 'anthropic'].includes(j.provider) || isMeteredBlockedCategory(jobCategory(j))) && j.kind !== 'eval-harness')) {
+  try { const out = await runStandard(job); const usage = usageRecord(job.provider, job.model, out.usage, { category: jobCategory(job) }); saveResult(job, out.text, usage, out.mode, out); completed.add(job.id); console.log(`OK ${job.id} standard`); }
   catch (e) { console.error(`FAIL ${job.id}: ${e.message}`); }
 }
 

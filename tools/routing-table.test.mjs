@@ -40,13 +40,15 @@ test('同率(同一 usdPerTask)なら最速を選ぶ', () => {
   assert.equal(chosen.model, 'm2');
 });
 
-test('成功率 90% 未満の候補しか無いカテゴリは載せない', () => {
+test('成功率 90% 未満の従量禁止カテゴリには実測値を捏造せず非従量既定を載せる', () => {
   const rows = [
-    rec('bad', 'm1', 'summarize', ['pass', 'fail', 'fail'], { costUsd: 0.001, ms: 10, t: T0 }),
-    rec('bad', 'm1', 'summarize', ['pass', 'fail', 'fail'], { costUsd: 0.001, ms: 10, t: T1 }),
+    rec('bad', 'm1', 'digest', ['pass', 'fail', 'fail'], { costUsd: 0.001, ms: 10, t: T0 }),
+    rec('bad', 'm1', 'digest', ['pass', 'fail', 'fail'], { costUsd: 0.001, ms: 10, t: T1 }),
   ];
   const table = buildRoutingTable(rows);
-  assert.equal(table.categories.summarize, undefined);
+  assert.equal(table.categories.digest.provider, 'groq');
+  assert.equal(table.categories.digest.rate, null);
+  assert.equal(table.categories.digest.policy, 'non-metered');
 });
 
 test('計測1回しか無いカテゴリは provisional:true で載る', () => {
@@ -83,8 +85,8 @@ test('aggregateMeasurements は直近2回までを集計する', () => {
   assert.ok(Math.abs(agg[0].rate - 5 / 6) < 0.0001, `rate=${agg[0].rate}`); // pass 3+2 / graded 6
 });
 
-test('5カテゴリが表の対象', () => {
-  assert.deepEqual(ROUTING_CATEGORIES, ['classification', 'extraction', 'summarize', 'jp_reply', 'code']);
+test('既存5カテゴリとdigest・jp_reply_draftが表の対象', () => {
+  assert.deepEqual(ROUTING_CATEGORIES, ['classification', 'extraction', 'summarize', 'jp_reply', 'code', 'digest', 'jp_reply_draft']);
 });
 
 
@@ -93,4 +95,16 @@ test('単価不明の計測を無料にせず、自動費用ルーティング�
     byCategory: { code: { n: 10, graded: 10, pass: 10, errors: 0, truncated: 0, costUsd: null } } }];
   assert.equal(aggregateMeasurements(rows, 'code')[0].usdPerTask, null);
   assert.equal(buildRoutingTable(rows).categories.code, undefined);
+});
+
+test('rebuilding routing table never promotes paid models only for blocked categories', () => {
+  const categories = ['digest', 'jp_reply_draft', 'jp_reply', 'summarize', 'extraction'];
+  const rows = categories.flatMap(category => [T0, T1].map(t => rec('openrouter', 'deepseek/deepseek-v4-flash', category, ['pass', 'pass'], { costUsd: 0.000001, t })));
+  const table = buildRoutingTable(rows);
+  for (const category of ['digest', 'jp_reply_draft', 'jp_reply']) {
+    assert.equal(table.categories[category].provider, 'groq');
+    assert.equal(table.categories[category].policy, 'non-metered');
+    assert.equal(table.categories[category].rate, null);
+  }
+  for (const category of ['summarize', 'extraction']) assert.equal(table.categories[category].provider, 'openrouter');
 });

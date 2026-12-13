@@ -46,7 +46,7 @@ test('LLM CLI reads a long UTF-8 prompt file verbatim without interpreting its c
   assert.equal(fs.existsSync(path.join(dir, '.claude')), false);
 });
 
-test('CLI pins Gemini despite extraction routing and falls back when it hangs', async t => {
+test('CLI pins Gemini for classification and falls back when it hangs', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-timeout-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const mock = path.join(dir, 'mock.mjs');
@@ -58,7 +58,7 @@ test('CLI pins Gemini despite extraction routing and falls back when it hangs', 
       return new Response(JSON.stringify({ choices: [{ message: { content: prompt } }] }));
     };
   `);
-  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--category', 'extraction', '--prefer-provider', '--per-provider-timeout-ms', '40', '--no-persist', 'exact prompt'];
+  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--category', 'classification', '--prefer-provider', '--per-provider-timeout-ms', '40', '--no-persist', 'exact prompt'];
   const options = { timeout: 10000, env: { ...process.env, ORGIAST_HOME: dir, GEMINI_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' } };
   const { stdout, stderr } = await execute(process.execPath, base, options);
   assert.equal(stdout.trim(), 'exact prompt');
@@ -176,4 +176,69 @@ test('print-key-status reports native Gemini key status without OpenRouter subst
     assert.doesNotMatch(error.stderr, /\[routing\]/);
     return error.code === 2;
   });
+});
+
+test('CLI category sources and unknown-category enforcement reach the actual ledger (including Gemini)', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-category-cli-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));`);
+  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url))];
+  for (const [i, row] of [
+    { flags: ['--category', 'classification'], category: 'classification', source: 'flag' },
+    { env: { ORGIAST_LLM_CATEGORY: 'classification' }, category: 'classification', source: 'env' },
+    { prompt: 'Reply with exactly: ok', category: 'health_probe', source: 'probe' },
+    { env: { ORGIAST_CALLER: 'gtasks-loop.mjs' }, category: 'classification', source: 'caller-default' },
+    { category: '', source: 'none' },
+  ].entries()) {
+    const ledger = path.join(dir, `usage-${i}.jsonl`);
+    const options = { env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_LLM_CATEGORY: '', ORGIAST_CALLER: 'unknown.mjs', ORGIAST_LLM_REQUIRE_CATEGORY: '', GEMINI_API_KEY: 'fixture', ...row.env } };
+    const { stderr } = await execute(process.execPath, [...base, '--provider', 'gemini', '--prefer-provider', '--no-fallback', '--usage-file', ledger, ...(row.flags || []), row.prompt || 'test'], options);
+    const record = JSON.parse(fs.readFileSync(ledger, 'utf8').trim());
+    assert.equal(record.category, row.category); assert.equal(record.categorySource, row.source); assert.equal(record.caller, 'llm-ask');
+    assert.ok(record.cwd); assert.ok(record.callerScript);
+    if (!row.category) assert.match(stderr, /\[category-required\]/);
+  }
+  await assert.rejects(execute(process.execPath, [...base, '--provider', 'gemini', '--no-persist', 'test'], { env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_CALLER: 'unknown.mjs', ORGIAST_LLM_CATEGORY: '', ORGIAST_LLM_REQUIRE_CATEGORY: '1' } }), e => e.code === 2 && /category-required/.test(e.stderr));
+});
+
+test('fuwa overrides explicit metered provider even with no-fallback, and defers with zero paid requests', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-fuwa-cli-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; cp.spawn = () => { throw new Error('fixture codex unavailable'); }; syncBuiltinESMExports(); globalThis.fetch = async url => { console.error('FETCH ' + new URL(url).hostname); return new Response('unavailable', { status: 400 }); };`);
+  const script = path.join(dir, '.claude', 'tools', 'fuwa-lane-log.mjs');
+  fs.mkdirSync(path.dirname(script), { recursive: true });
+  fs.writeFileSync(script, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(path.join(dir, 'overflow.json'))}, JSON.stringify(process.argv.slice(2)));`);
+  for (const category of ['digest', 'jp_reply_draft']) {
+    const ledger = path.join(dir, `${category}.jsonl`);
+    await assert.rejects(execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', category, '--prefer-provider', '--no-fallback', '--no-persist', '--usage-file', ledger, 'test'], { env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_CALLER: 'caller.mjs', GROQ_API_KEY: 'fixture', ZAI_API_KEY: 'fixture', CEREBRAS_API_KEY: 'fixture', GSK_PROXY_KEY: 'fixture', OPENROUTER_API_KEY: 'fixture' } }), error => {
+      assert.equal(error.code, 75); assert.match(error.stderr, /従量プロバイダを使いません/);
+      const calls = error.stderr.split('\n').filter(x => x.startsWith('FETCH'));
+      assert.deepEqual(calls, ['FETCH api.groq.com', 'FETCH api.z.ai', 'FETCH api.cerebras.ai', 'FETCH www.genspark.ai']);
+      return true;
+    });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'overflow.json'), 'utf8')), ['--category', category, '--task', 'caller.mjs の溢れ', '--status', 'requested']);
+    const rows = fs.readFileSync(ledger, 'utf8').trim().split('\n').map(JSON.parse);
+    assert.ok(rows.length); assert.ok(rows.every(row => row.category === category && row.provider !== 'openrouter'));
+  }
+});
+
+test('CLI rejects explicit non-X grok before requesting credentials or network', async () => {
+  for (const category of ['health_probe', 'digest', 'web_research']) {
+    await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'grok', '--category', category, '--no-persist', 'test']), e => e.code === 2 && /X 関連カテゴリ/.test(e.stderr));
+  }
+});
+
+test('explicit Codex CLI returns only final message and records provider/model/category', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-codex-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs'), ledger = path.join(dir, 'usage.jsonl');
+  fs.writeFileSync(mock, `import fs from 'node:fs'; import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; import { EventEmitter } from 'node:events'; import { Writable } from 'node:stream';
+    cp.spawn = (cmd, args) => { const child = new EventEmitter(); child.kill = () => {}; child.stdin = new Writable({ write(chunk, _, cb) { cb(); }, final(cb) { cb(); fs.writeFileSync(args[args.indexOf('--output-last-message') + 1], 'final answer'); queueMicrotask(() => child.emit('close', 0)); } }); return child; }; syncBuiltinESMExports();
+    globalThis.fetch = () => { throw new Error('must not fetch'); };`);
+  const result = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'codex', '--category', 'digest', '--prefer-provider', '--no-fallback', '--no-persist', '--usage-file', ledger, '--system', 'system', 'prompt'], { env: { ...process.env, ORGIAST_HOME: dir } });
+  assert.equal(result.stdout.trim(), 'final answer');
+  const row = JSON.parse(fs.readFileSync(ledger, 'utf8').trim());
+  assert.equal(row.provider, 'codex'); assert.equal(row.model, 'codex-cli/default'); assert.equal(row.category, 'digest');
 });

@@ -135,7 +135,7 @@ async function runTask(model, task, timeoutMs = 30000) {
   const start = Date.now();
   try {
     const { stdout, stderr } = await execute(process.execPath, [
-      LLM_ASK, '--provider', spec.providerName, '--model', spec.apiModel,
+      LLM_ASK, '--category', 'general', '--prefer-provider', '--provider', spec.providerName, '--model', spec.apiModel,
       '--max', '500', '--no-fallback', '--no-persist',
       ...task.prompt.split(/\n/).filter(l => l.trim()),
     ], { env: process.env, maxBuffer: 1024 * 50, timeout: timeoutMs });

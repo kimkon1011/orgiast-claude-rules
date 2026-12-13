@@ -682,3 +682,25 @@ test('probe classifies missing candidate keys without requiring repair', async t
   assert.equal(health.lanes.mistral.error, error);
   assert.ok(!pendingRepairs(health, home, now).some(row => row.lane === 'mistral'));
 });
+
+test('grok is excluded from default probes and included only when explicitly requested', async t => {
+  const home = fixture(t);
+  fs.writeFileSync(path.join(home, '.claude', 'xai.env'), 'XAI_API_KEY=fixture');
+  const seen = [];
+  const options = { home, now, platform: 'linux', probe: async provider => { seen.push(provider); return { code: 0, text: 'PONG' }; }, notify: async () => ({ delivered: 'test' }) };
+  await laneDoctorProbe(options);
+  assert.ok(!seen.includes('grok')); assert.ok(seen.includes('groq'));
+  seen.length = 0;
+  await laneDoctorProbe({ ...options, providers: ['grok'] });
+  assert.deepEqual(seen, ['grok']);
+});
+
+test('runProbe labels ordinary and Codex health checks; explicit grok probes use X category', async () => {
+  for (const provider of ['groq', 'codex', 'grok']) {
+    let captured;
+    await runProbe(provider, { home: '/tmp', timeoutMs: 1000, execFileImpl(command, args, options, done) { captured = { args, options }; done(null, 'PONG', ''); } });
+    const expected = provider === 'grok' ? 'x_research' : 'health_probe';
+    if (provider !== 'codex') assert.equal(captured.args[captured.args.indexOf('--category') + 1], expected);
+    assert.equal(captured.options.env.ORGIAST_LLM_CATEGORY, expected);
+  }
+});

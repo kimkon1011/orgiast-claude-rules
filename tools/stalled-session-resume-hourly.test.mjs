@@ -644,3 +644,16 @@ test('hourly: GPT-OSS reasoning は low、400/unusable はモデル単位で休�
   assert.deepEqual(attempts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'gemini-3.6-flash', 'gemini-3.6-flash']);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
 });
+
+test('OAuth refresh logs health_probe on success and failure without credentials', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-category-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  await refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async (_exe, _args, options) => {
+    assert.equal(options.env.ORGIAST_LLM_CATEGORY, 'health_probe');
+    return { stdout: JSON.stringify({ usage: { input_tokens: 1, output_tokens: 1 } }) };
+  } });
+  await assert.rejects(refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async () => { throw new Error('fixture-failure'); } }), /fixture-failure/);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows.map(row => row.status), ['ok', 'error']);
+  assert.ok(rows.every(row => row.category === 'health_probe' && row.caller === 'stalled-session-resume'));
+});

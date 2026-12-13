@@ -30,6 +30,7 @@ test('llm-ask Gemini compatible response is recorded once with USD', (t) => {
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /answer/);
   const rows = f.rows(); assert.equal(rows.length, 1);
+  assert.equal(rows[0].category, ''); assert.equal(rows[0].categorySource, 'none'); assert.equal(rows[0].caller, 'llm-ask');
   assert.equal(rows[0].in, 12); assert.equal(rows[0].out, 34); assert.equal(typeof rows[0].usd, 'number');
 });
 test('llm-ask missing usage is null, never a zero-cost success', (t) => {
@@ -41,11 +42,12 @@ test('llm-ask missing usage is null, never a zero-cost success', (t) => {
 test('native Gemini batch records usageMetadata once with batch rate and thinking', (t) => {
   const f = fixture(t, { name: 'batches/test', state: 'JOB_STATE_SUCCEEDED', output: { inlinedResponses: { inlinedResponses: [{ response: { candidates: [{ content: { parts: [{ text: 'answer' }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 30, thoughtsTokenCount: 4 } } }] } } });
   const queue = path.join(f.dir, 'batch-queue'); fs.mkdirSync(queue);
-  fs.writeFileSync(path.join(queue, 'pending.jsonl'), JSON.stringify({ id: 'test', provider: 'gemini', model: 'gemini-3.7-flash', prompt: 'question' }) + '\n');
+  fs.writeFileSync(path.join(queue, 'pending.jsonl'), JSON.stringify({ id: 'test', provider: 'gemini', model: 'gemini-3.7-flash', category: 'classification', prompt: 'classify question' }) + '\n');
   const result = f.run('batch-run.mjs', ['--force']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /OK test gemini-batch/, result.stderr);
   const rows = f.rows(); assert.equal(rows.length, 1);
+  assert.equal(rows[0].category, 'classification'); assert.equal(rows[0].caller, 'batch-run');
   assert.equal(rows[0].in, 12); assert.equal(rows[0].out, 34); assert.equal(rows[0].mode, 'batch');
   assert.equal(rows[0].usd, (12 * 0.75 + 34 * 3.75) / 1e6 * 0.5);
 });

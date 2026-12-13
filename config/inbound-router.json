@@ -2,7 +2,12 @@
   "dispatchMethod": "order",
   "orderFallbackPc": "000",
   "orderStaleMinutes": 180,
-  "orderChunkSize": 25,
+  "orderChunkSize": 10,
+  "sources": { "beeper": {"mode":"on"}, "gmail:kim@orgiast.jp": {"mode":"on"}, "gmail:seisaku-team@orgiast.jp": {"mode":"on"} },
+  "selfSenders": ["@orgiast\\.jp$"],
+  "selfMailboxes": ["kim@orgiast.jp", "seisaku-team@orgiast.jp"],
+  "selfBeeperNames": [],
+  "notificationPatterns": ["(?:ネットプリント|networkprint).{0,40}登録完了", "カレンダー通知", "calendar-notification", "no-?reply[^\\s@]*@"],
   "excludeNetworks": ["ChatGPT Dots", "Grok Bot", "Muse"],
   "noiseSenders": [
     "notifications@github\\.com",

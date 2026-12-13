@@ -515,3 +515,233 @@ test('再振り分けの一部が失敗しても他ルートを送り、次回�
   assert.deepEqual(saved.dispatches[0].redispatchedAs, ['order-a', 'order-b']);
   assert.equal(saved.dispatches[0].status, 'redispatched');
 });
+
+const entrances = ['beeper', 'gmail:kim@orgiast.jp', 'gmail:seisaku-team@orgiast.jp'];
+const jstDate = '2026-11-23';
+const message = (id, text, time = NOW, extra = {}) => ({
+  id, text, timestamp: new Date(time).toISOString(), senderName: 'Client', ...extra,
+});
+const inboxMessage = (id, internalDate = NOW, extra = {}) => ({
+  id, internalDate, threadId: id, from: 'client@example.com', subject: '石井塾', body: '日程の相談', ...extra,
+});
+const testOrderConfig = { ...config, dispatchMethod: 'order' };
+
+for (const source of entrances) {
+  for (const mode of ['on', 'shadow', 'off']) {
+    test(`${source} ${mode} の読み取り・注文・シャドーログ`, async () => {
+      const home = temp();
+      const opts = { ...options(home), dryRun: false, sinceMinutes: 120, config: {
+        ...testOrderConfig, sources: Object.fromEntries(entrances.map(key => [key, { mode: key === source ? mode : 'off' }])),
+      } };
+      const reads = [], sends = [];
+      const result = await run(opts, baseDeps({
+        getAccounts: async () => { reads.push('beeper'); return []; },
+        listChats: async () => ({ items: [{ id: 'chat', title: '石井塾', lastActivity: NOW }] }),
+        listMessages: async () => ({ items: [message('1', '予定の相談')] }),
+        searchGmail: async ({ user }) => { reads.push(`gmail:${user}`); return { messages: [inboxMessage('1')] }; },
+        sendOrder: async payload => { sends.push(payload); return { id: 'order-1', method: 'order' }; },
+      }));
+      assert.deepEqual(result.failures, []);
+      assert.deepEqual(reads, mode === 'off' ? [] : [source]);
+      assert.equal(sends.length, mode === 'on' ? 1 : 0);
+      const state = JSON.parse(fs.readFileSync(opts.stateFile, 'utf8'));
+      assert.deepEqual(state.sources, mode === 'off' ? {} : { [source]: NOW });
+      const shadowFile = path.join(path.dirname(opts.stateFile), 'shadow-log', jstDate + '.jsonl');
+      assert.equal(fs.existsSync(shadowFile), mode === 'shadow');
+      if (mode === 'shadow') {
+        const row = JSON.parse(fs.readFileSync(shadowFile, 'utf8'));
+        assert.equal(row.source, source);
+        assert.equal(row.route, 'learning');
+        assert.equal(row.exclusionCategory, null);
+        assert.deepEqual(row.caseRoute, { status: 'none' });
+      }
+    });
+  }
+}
+
+test('Gmailのシャドーログは社員メールの除外結果と宛先区分を記録する', async () => {
+  const home = temp();
+  const source = entrances[1];
+  const opts = { ...options(home), dryRun: false, config: {
+    ...testOrderConfig, sources: { [source]: { mode: 'shadow' } },
+    selfSenders: ['@orgiast\\.jp$', '@example\\.net$'],
+  } };
+  const staff = 'shirakawa.e@orgiast.jp';
+  const messages = [
+    inboxMessage('internal', NOW, { from: staff, to: 'kim@orgiast.jp', cc: 'colleague@example.net' }),
+    inboxMessage('customer', NOW, { from: staff, to: 'x@example.co.jp', cc: 'seisaku-team@orgiast.jp' }),
+    inboxMessage('external-cc', NOW, { from: staff, to: 'kim@orgiast.jp', cc: 'x@example.co.jp' }),
+    inboxMessage('shared', NOW, { from: 'seisaku-team@orgiast.jp' }),
+    inboxMessage('unknown', NOW, { from: staff }),
+  ];
+  const result = await run(opts, baseDeps({
+    searchGmail: async () => ({ messages }),
+    sendOrder: async () => assert.fail('shadow sent an order'),
+  }));
+  assert.deepEqual(result.failures, []);
+  const log = fs.readFileSync(path.join(path.dirname(opts.stateFile), 'shadow-log', jstDate + '.jsonl'), 'utf8');
+  const rows = log.trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows.map(row => [row.exclusionCategory, row.recipients, row.route]), [
+    [null, 'internal', 'learning'],
+    ['self-sent', 'external', null],
+    ['self-sent', 'external', null],
+    ['self-sent', 'unknown', null],
+    [null, 'unknown', 'learning'],
+  ]);
+  assert.doesNotMatch(log, /x@example\.co\.jp|colleague@example\.net/);
+  assert.ok(rows.every(row => !('to' in row) && !('cc' in row)));
+});
+
+test('sourcesを省略すると既定の3入口がonになる', async () => {
+  const reads = [];
+  const result = await collectNew({ state: initialState(), config, since: NOW - 60_000, until: NOW, deps: baseDeps({
+    getAccounts: async () => { reads.push('beeper'); return []; },
+    searchGmail: async ({ user }) => { reads.push(`gmail:${user}`); return { messages: [] }; },
+  }) });
+  assert.deepEqual(result.failures, []);
+  assert.deepEqual(reads, entrances);
+});
+
+test('読み取り失敗と不正なmodeを先頭の1枚で更新し既存の本文を保持する', async () => {
+  const home = temp();
+  const reportDir = path.join(home, 'gb-reports');
+  const offload = path.join(home, 'gb-offload');
+  fs.mkdirSync(offload);
+  fs.writeFileSync(path.join(offload, 'pc-label.txt'), '000');
+  fs.mkdirSync(reportDir);
+  const file = path.join(reportDir, 'latest-inbound-router-000.md');
+  const existing = '# 既存の内容\n\n保持する行\n';
+  fs.writeFileSync(file, existing);
+  const opts = { ...options(home), dryRun: false, config: {
+    ...testOrderConfig, sources: { beeper: { mode: 'on' }, [entrances[1]]: { mode: 'invalid' } },
+  } };
+  const deps = baseDeps({
+    getAccounts: async () => { throw Object.assign(new Error('down'), { code: 'DOWN' }); },
+    searchGmail: async () => assert.fail('invalid source was read'),
+  });
+  for (const now of [NOW, NOW + 1000]) {
+    const report = await run({ ...opts, now }, deps);
+    assert.deepEqual(report.failures, [
+      { source: entrances[1], code: 'invalid_source_mode' }, { source: 'beeper', code: 'DOWN' },
+    ]);
+    const summary = fs.readFileSync(file, 'utf8');
+    assert.ok(summary.startsWith('<!-- inbound-router-summary:start -->'));
+    assert.match(summary, /結果: 失敗/);
+    assert.match(summary, /beeper \(DOWN\)/);
+    assert.match(summary, /gmail:kim@orgiast.jp \(invalid_source_mode\)/);
+    assert.equal(summary.match(/inbound-router-summary:start/g).length, 1);
+    assert.ok(summary.endsWith(existing));
+  }
+});
+
+test('Beeperの後続自社発言と直前の本文付き重複を除外し、単独の画像は送る', async () => {
+  const home = temp();
+  const sent = [];
+  const opts = { ...options(home), dryRun: false, config: {
+    ...testOrderConfig, sources: { beeper: { mode: 'on' } },
+  } };
+  const result = await run(opts, baseDeps({
+    listChats: async () => ({ items: ['chat', 'other'].map(id => ({ id, title: '石井塾', lastActivity: NOW })) }),
+    listMessages: async chatId => ({ items: chatId === 'chat' ? [
+      message('duplicate-image', '[画像]', NOW - 10_000),
+      message('new-text', '次のご依頼', NOW - 40_000),
+      message('old-text', '以前のご依頼', NOW - 120_000),
+      message('self-reply', '回答しました', NOW - 90_000, { isSender: true }),
+    ] : [message('standalone-image', '（スタンプ）')] }),
+    sendOrder: async payload => { sent.push(...payload.body); return { id: 'order-1', method: 'order' }; },
+  }));
+  assert.deepEqual(result.failures, []);
+  assert.deepEqual(sent.map(item => item.id), ['new-text', 'standalone-image']);
+  const state = JSON.parse(fs.readFileSync(opts.stateFile, 'utf8'));
+  assert.deepEqual(state.excluded.daily[jstDate], {
+    'self-sent': 1, handled: 1, notification: 0, 'sticker-image-empty': 1,
+  });
+  assert.deepEqual(state.excluded.recent.map(x => x.category), ['handled', 'self-sent', 'sticker-image-empty']);
+});
+
+test('GmailのSENTを後続返信として同じ箱の同じthreadIdにだけ適用する', async () => {
+  const state = initialState();
+  const result = await collectNew({ state, config, since: NOW - 120_000, until: NOW, deps: baseDeps({
+    searchGmail: async ({ user, query, pageToken }) => {
+      assert.doesNotMatch(query, /-in:sent/);
+      if (user !== 'kim@orgiast.jp') return { messages: [inboxMessage('b', NOW - 60_000, { threadId: 'thread-a' })] };
+      if (pageToken) return { messages: [inboxMessage('sent', NOW, { threadId: 'thread-a', labels: ['SENT'] })] };
+      return {
+        messages: [
+          inboxMessage('a', NOW - 60_000, { threadId: 'thread-a' }),
+          inboxMessage('still-new', NOW, { threadId: 'thread-a' }),
+        ],
+        nextPageToken: 'next',
+      };
+    },
+  }) });
+  assert.deepEqual(result.items.map(item => item.id), ['still-new', 'b']);
+  assert.deepEqual(state.excluded.recent.map(x => x.category), ['handled', 'self-sent']);
+});
+
+test('case-routeの確定担当をルールより優先し、複数候補を従来ルートに添える', async () => {
+  const home = temp();
+  const dir = path.join(home, '.claude', 'case-route');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'catalog.json'), JSON.stringify([
+    { id: 'C0042', name: '展示会案件', pc: '014', session: 'booth-session' },
+    { id: 'C0043', name: '別の案件', pc: '018' },
+  ]));
+  const sent = [];
+  const result = await run({ ...options(home), dryRun: false, config: testOrderConfig }, baseDeps({
+    searchGmail: async ({ user }) => ({ messages: user === 'kim@orgiast.jp' ? [
+      inboxMessage('unique', NOW, { body: 'C0042の打ち合わせ' }),
+      inboxMessage('multiple', NOW, { body: '展示会案件と別の案件' }),
+    ] : [] }),
+    sendOrder: async payload => { sent.push(payload); return { id: payload.route, method: 'order' }; },
+  }));
+  assert.deepEqual(result.failures, []);
+  assert.deepEqual(sent.map(x => [x.route, x.routeConfig.pc, x.routeConfig.session]), [
+    ['case-C0042', '014', 'booth-session'], ['learning', '000', 'session-1'],
+  ]);
+  assert.deepEqual(sent[1].body[0].caseCandidates, ['C0042', 'C0043']);
+});
+
+test('fuwaの上書き設定・個別state・shadowログを使い、000は旧stateを引き継ぐ', async () => {
+  const home = temp();
+  const configDir = path.join(home, 'config');
+  const stateDir = path.join(home, '.claude', 'inbound-router');
+  const offload = path.join(home, 'gb-offload');
+  fs.mkdirSync(offload);
+  fs.writeFileSync(path.join(offload, 'pc-label.txt'), '000');
+  fs.mkdirSync(configDir);
+  fs.mkdirSync(stateDir, { recursive: true });
+  const legacy = path.join(stateDir, 'state.json');
+  const old = initialState();
+  old.sources.beeper = NOW - 600_000;
+  fs.writeFileSync(legacy, JSON.stringify(old));
+  fs.writeFileSync(path.join(configDir, 'inbound-router.json'), JSON.stringify({
+    ...testOrderConfig, sources: { beeper: { mode: 'on' }, [entrances[1]]: { mode: 'off' } },
+    caseRoute: { catalogFile: 'config/missing-catalog.json', contactsFile: 'config/contacts.json' },
+  }));
+  fs.writeFileSync(path.join(configDir, 'inbound-router.fuwa.json'), JSON.stringify({
+    sources: { beeper: { mode: 'shadow' } }, caseRoute: { catalogFile: 'config/fuwa-catalog.json' },
+  }));
+  fs.writeFileSync(path.join(configDir, 'fuwa-catalog.json'), JSON.stringify([{ id: 'C0042', name: '展示会案件', pc: '014' }]));
+  const deps = baseDeps({
+    searchGmail: async () => assert.fail('off source was read'),
+    listChats: async () => ({ items: [{ id: 'chat', title: '石井塾', lastActivity: NOW }] }),
+    listMessages: async () => ({ items: [message('1', 'C0042')] }),
+    sendOrder: async () => ({ id: 'order-1', method: 'order' }),
+  });
+  const common = { home, root: home, now: NOW };
+  const vm = await run({ ...common, seat: 'fuwa' }, deps);
+  assert.deepEqual(vm.failures, []);
+  assert.equal(vm.dispatches, 0);
+  const vmDir = path.join(stateDir, 'fuwa');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(vmDir, 'state.json'), 'utf8')).sources.beeper, NOW);
+  const row = JSON.parse(fs.readFileSync(path.join(vmDir, 'shadow-log', jstDate + '.jsonl'), 'utf8'));
+  assert.equal(row.caseRoute.caseId, 'C0042');
+  assert.equal(row.route, 'case-C0042');
+  assert.equal(JSON.parse(fs.readFileSync(legacy, 'utf8')).sources.beeper, old.sources.beeper);
+  const original = await run({ ...common, seat: '000' }, deps);
+  assert.deepEqual(original.failures, []);
+  assert.equal(original.dispatches, 1);
+  assert.equal(JSON.parse(fs.readFileSync(legacy, 'utf8')).sources.beeper, NOW);
+  assert.equal(fs.existsSync(path.join(stateDir, '000')), false);
+});

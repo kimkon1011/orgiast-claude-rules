@@ -278,3 +278,39 @@ test('空行だけを挟んだ同一IDの平文行は隣接とみなして境界
   assert.deepEqual(orders.map(o => o.id), ['20261212-blank-018']);
   assert.ok(orders[0].body.includes('- [line] 本文'), orders[0].body);
 });
+
+test('相談の見出しだけにIDがあっても正規化とパースで本文を拾う', () => {
+  const id = '20261212-1655-014-fuwa-routing-design';
+  const text = `## 相談 ${id}（ふわ）\n受付の相談本文`;
+  const normalized = normalizeToStandardBlocks(text);
+  assert.ok(normalized.includes(`指示ID: ${id}`));
+  for (const input of [text, normalized]) {
+    const orders = parseOrders(input);
+    assert.equal(orders.length, 1);
+    assert.equal(orders[0].id, id);
+    assert.match(orders[0].body, /受付の相談本文/);
+  }
+});
+
+test('直接の指示が先で同じ回に受付を起動せず、次回は受付を最大1束起動する', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'order-priority-'));
+  const file = path.join(dir, 'order.md');
+  const direct = '20261213-1530-000-direct';
+  const bundles = Array.from({ length: 8 }, (_, i) => (
+    i === 0 ? '## 20261213-1530-000-intake（inbound-router 自動振り分け）'
+      : `## 20261213-1530-000-inbound-${i}`
+  ));
+  fs.writeFileSync(file, [...bundles, `## 相談 ${direct}（ふわ）`].join('\n---\n'));
+  const poll = () => {
+    const result = spawnSync(process.execPath, [poller, '--pc', '019', '--order-file', file, '--state-dir', dir, '--dry-run'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.split('\n').filter(line => line.includes('dry-run launch'));
+  };
+  const first = poll();
+  assert.equal(first.length, 1);
+  assert.ok(first[0].startsWith(direct));
+  fs.writeFileSync(path.join(dir, 'executed-order-ids-019.json'), JSON.stringify([direct]));
+  const second = poll();
+  assert.equal(second.length, 1);
+  assert.match(second[0], /^20261213-1530-000-intake:/);
+});

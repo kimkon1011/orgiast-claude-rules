@@ -800,6 +800,13 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $localZip, [IO.Compression.CompressionLevel]::Optimal, $false)
   } catch {
     Write-Event ('WARN CreateFromDirectory failed with default path, retrying with long-path prefix: {0}' -f $_)
+    # CreateFromDirectory leaves a partial archive when a transient file vanishes.
+    # Move it aside before retrying; otherwise the retry always fails with "already exists".
+    if (Test-Path -LiteralPath $localZip) {
+      $failedZip = '{0}.failed-{1}' -f $localZip, (Get-Date).ToString('yyyyMMdd-HHmmssfff')
+      Move-Item -LiteralPath $localZip -Destination $failedZip -Force
+      Write-Event ('WARN partial-zip=moved path={0}' -f $failedZip)
+    }
     # Windows MAX_PATH(260字) 制限回避のため \\?\ 拡張パスで再試行
     $longPathStaging = [IO.Path]::GetPathRoot($stagingDir).Replace('\', '\\') + $stagingDir.Substring(2)
     $longPathZip = [IO.Path]::GetPathRoot($localZip).Replace('\', '\\') + $localZip.Substring(2)

@@ -429,6 +429,25 @@ test('一時障害でない窓情報不足は従来どおり failed(window-info)
   const row = JSON.parse(fs.readFileSync(path.join(ctx.home, '.claude/quota-sweep.jsonl'), 'utf8').trim());
   assert.equal(row.outcome, 'failed'); assert.equal(row.failureKey, 'window-info'); assert.match(row.reason, /HTTP 401/);
 });
+test('429→429→200: 2回読み取り失敗から3回目で成功し子プロセスが動く', async t => {
+  let reads = 0, calls = 0;
+  const ctx = context(t, async () => { calls++; return { code: 0, stdout: JSON.stringify({ result: 'FINAL' }) }; });
+  ctx.windows = async () => {
+    const n = ++reads;
+    if (n <= 2) return Object.assign([], { reasons: { claude: 'HTTP 429' } });
+    return windows;
+  };
+  await runSweep(decision, ctx);
+  const row = JSON.parse(fs.readFileSync(path.join(ctx.home, '.claude/quota-sweep.jsonl'), 'utf8').trim());
+  assert.equal(row.outcome, 'final'); assert.ok(reads >= 3); assert.ok(calls >= 1);
+});
+test('Retry-After が10分超のときは待たずに deferred にして API 呼び出しを節約する', async t => {
+  const ctx = context(t, () => assert.fail('child started'));
+  ctx.windows = async () => Object.assign([], { reasons: { claude: 'HTTP 429' }, retryAfterMs: 11 * 60_000 });
+  await runSweep(decision, ctx);
+  const row = JSON.parse(fs.readFileSync(path.join(ctx.home, '.claude/quota-sweep.jsonl'), 'utf8').trim());
+  assert.equal(row.outcome, 'deferred'); assert.match(row.reason, /HTTP 429/);
+});
 test('一時障害の判定は 429/5xx/network だけで、認証・形式不一致は再試行しない', () => {
   for (const reason of ['HTTP 429', 'HTTP 503', 'HTTP 408', 'network: TimeoutError']) assert.equal(isTransientWindowReadError(reason), true);
   for (const reason of ['HTTP 401', 'HTTP 403', 'accessToken 未設定', 'credentials: ENOENT', 'usage response の形式が未対応', '', undefined]) assert.equal(isTransientWindowReadError(reason), false);

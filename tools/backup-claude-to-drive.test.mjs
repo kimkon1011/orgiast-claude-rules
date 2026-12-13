@@ -252,3 +252,14 @@ test('local-fallback: 不存ドライブなら従来どおり失敗（Stop-Drive
   const match = source.match(/localFallback = \$false[\s\S]*?Stop-DriveNotAvailable/);
   assert.ok(match, 'ドライブ不在時の Stop-DriveNotAvailable へのフォールスルーが見つからない');
 });
+
+test('zip retry: 1回目が残した不完全ZIPを退避してから再試行する', () => {
+  const retryBlock = source.match(/WARN CreateFromDirectory failed[\s\S]*?\[IO\.Compression\.ZipFile\]::CreateFromDirectory\(\$longPathStaging/);
+  assert.ok(retryBlock, 'zip再試行ブロックが見つからない');
+  assert.match(retryBlock[0], /Test-Path -LiteralPath \$localZip/);
+  assert.match(retryBlock[0], /Move-Item -LiteralPath \$localZip -Destination \$failedZip -Force/);
+  assert.ok(
+    retryBlock[0].indexOf('Move-Item -LiteralPath $localZip') < retryBlock[0].lastIndexOf('CreateFromDirectory($longPathStaging'),
+    '不完全ZIPの退避は再試行より前でなければならない',
+  );
+});

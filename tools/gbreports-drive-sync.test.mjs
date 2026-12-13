@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncOne } from './gbreports-drive-sync.mjs';
+import { syncOne, validatePinnedParent } from './gbreports-drive-sync.mjs';
+import { createHash } from 'node:crypto';
+
+const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'gbreports-sync-'));
@@ -20,6 +23,7 @@ function deps(overrides = {}) {
       skipEnsureKimEditor: true,
       log: (line) => { calls.logs.push(line); },
       impersonate: 'seisaku-team@orgiast.jp',
+      get: async id => ({ id, parents: [parent], trashed: false }),
       search: async () => { calls.search += 1; return []; },
       create: async () => { calls.create += 1; return { id: 'created-id', modifiedTime: '2026-12-12T00:00:00Z' }; },
       patch: async (fileId) => { calls.patch.push(fileId); return { id: fileId, modifiedTime: '2026-12-12T00:00:00Z' }; },
@@ -82,4 +86,63 @@ test('PATCH 失敗でも別名や新規ファイルを作らない', async (t) =
   assert.equal(d.calls.search, 0);
   assert.equal(d.calls.create, 0);
   assert.deepEqual(d.calls.patch, ['fixed-id']);
+});
+
+test('退避された固定 ID は内容が同じでも解除して名前検索からやり直す', async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'archived', hash: createHash('sha256').update('# current\n').digest('hex') } };
+  const d = deps({ get: async () => ({ parents: ['archive'] }), search: async () => { d.calls.search++; return [{ id: 'canonical' }]; } });
+  await syncOne('token', f, state, d.value);
+  assert.equal(d.calls.search, 1);
+  assert.deepEqual(d.calls.patch, ['canonical']);
+  assert.equal(d.calls.create, 0);
+  assert.equal(state[f.remoteName].fileId, 'canonical');
+});
+
+for (const mode of ['moved', 'trashed', '404']) test(`固定 ID の ${mode} 後、検索0件なら作成`, async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'old' } };
+  const d = deps({ get: async () => {
+    if (mode === '404') throw new Error('404 not found');
+    return { parents: mode === 'moved' ? ['archive'] : [parent], trashed: mode === 'trashed' };
+  } });
+  await syncOne('token', f, state, d.value);
+  assert.equal(d.calls.create, 1);
+  assert.equal(state[f.remoteName].fileId, 'created-id');
+});
+
+test('親取得エラーでは状態を消さず、検索・作成・PATCH しない', async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'old' } };
+  const d = deps({ get: async () => { throw new Error('403 forbidden'); } });
+  await assert.rejects(syncOne('token', f, state, d.value), /403/);
+  assert.equal(state[f.remoteName].fileId, 'old');
+  assert.equal(d.calls.search + d.calls.create + d.calls.patch.length, 0);
+});
+
+test('退避後に検索が失敗しても古い固定 ID は状態から除外される', async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'old' } };
+  const d = deps({ get: async () => ({ parents: ['archive'] }), search: async () => { throw new Error('503'); } });
+  await assert.rejects(syncOne('token', f, state, d.value), /503/);
+  assert.equal(state[f.remoteName], undefined);
+  assert.equal(d.calls.create, 0);
+});
+
+test('直下で内容も同じなら GET 後スキップ、PATCH しない', async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'fixed', hash: createHash('sha256').update('# current\n').digest('hex') } };
+  let gets = 0;
+  const d = deps({ get: async () => { gets++; return { parents: [parent] }; } });
+  assert.equal((await syncOne('token', f, state, d.value)).skipped, true);
+  assert.equal(gets, 1);
+  assert.equal(d.calls.search + d.calls.create + d.calls.patch.length, 0);
+});
+
+test('data 同期の親は gb-reports 直下ではなく、そのファイルの同期先', async () => {
+  const state = { 'sub/data.json': { fileId: 'data-file' } };
+  await validatePinnedParent('token', state, 'sub/data.json', 'data-subfolder', { get: async () => ({ parents: ['data-subfolder'] }) });
+  assert.equal(state['sub/data.json'].fileId, 'data-file');
+  await validatePinnedParent('token', state, 'sub/data.json', 'data-subfolder', { get: async () => ({ parents: [parent] }) });
+  assert.equal(state['sub/data.json'], undefined);
 });

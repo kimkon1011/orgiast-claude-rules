@@ -283,6 +283,20 @@ export async function resolveRemoteFile({ remoteName, stateEntry, search, create
   return { fileId: selected.id, created: false, duplicates, source: 'duplicate-search' };
 }
 
+/** A pinned ID may have been archived since the last sync, even if content is unchanged. */
+export async function validatePinnedParent(token, state, key, parentId, { get = async (id) => {
+  const response = await driveApi(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,parents,trashed`, { method: 'GET' });
+  return response.json();
+} } = {}) {
+  const id = state[key]?.fileId;
+  if (!id) return;
+  let file;
+  try { file = await get(id); } catch (error) {
+    if (error.status !== 404 && !/^404\b/.test(error.message)) throw error;
+  }
+  if (!file || file.trashed || !file.parents?.includes(parentId)) delete state[key];
+}
+
 /** data-011 ツリーを再帰同期。stateKey はローカル相対パス（例: sub/file.txt）。戻り値は未アップの配列 [{path,reason}]。 */
 async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates) {
   const MAX_SIZE = 100 * 1024 * 1024; // 100MB
@@ -333,13 +347,10 @@ async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, sta
     // sha256 変更検出
     const buf = readFileSync(localPath);
     const digest = hashOf(buf);
-    if (state[relKey]?.hash === digest && state[relKey]?.fileId) {
-      // 変更なし
-      continue;
-    }
-
     // Drive へアップロード
     try {
+      await validatePinnedParent(token, state, relKey, parentDriveId);
+      if (state[relKey]?.hash === digest && state[relKey]?.fileId) continue;
       const mime = mimeFromExt(name);
       const createDataFile = async () => {
         const boundary = `gbr-data-${Date.now().toString(36)}`;
@@ -516,6 +527,7 @@ async function updateFile(token, fileId, content) {
 export async function syncOne(token, { local, remoteName }, state, deps = {}) {
   const content = readFileSync(local);
   const digest = hashOf(content);
+  await validatePinnedParent(token, state, remoteName, FOLDER_ID, { get: deps.get });
   if (state[remoteName]?.hash === digest && state[remoteName]?.fileId) {
     return { remoteName, skipped: true, reason: 'unchanged' };
   }

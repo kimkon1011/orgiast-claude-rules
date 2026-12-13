@@ -2,7 +2,12 @@
   "dispatchMethod": "order",
   "orderFallbackPc": "000",
   "orderStaleMinutes": 180,
-  "orderChunkSize": 25,
+  "orderChunkSize": 10,
+  "sources": { "beeper": {"mode":"on"}, "gmail:kim@orgiast.jp": {"mode":"on"}, "gmail:seisaku-team@orgiast.jp": {"mode":"on"} },
+  "selfSenders": ["@orgiast\\.jp$"],
+  "selfMailboxes": ["kim@orgiast.jp", "seisaku-team@orgiast.jp"],
+  "selfBeeperNames": [],
+  "notificationPatterns": ["(?:ネットプリント|networkprint).{0,40}登録完了", "カレンダー通知", "calendar-notification", "no-?reply[^\\s@]*@"],
   "excludeNetworks": ["ChatGPT Dots", "Grok Bot", "Muse"],
   "noiseSenders": [
     "notifications@github\\.com",
@@ -21,6 +26,7 @@
     "領収書|返却証|お支払いを受領|ご利用明細"
   ],
   "routes": {
+    "personal": { "pc": "000", "target": "000KimPC", "cwd": "@rules-repo", "description": "金さん個人・家族・友人のチャット（業務ではないので配送しない）", "dispatch": false },
     "learning": { "pc": "000", "target": "000KimPC", "session": "c63e6dd3-e36f-4242-8f55-95383c7b5088", "cwd": "C:\\Users\\uers\\Downloads\\CLAUDE.md配布", "description": "あつまる石井塾 ラーニング勉強会（陽介さん・健作さん）" },
     "sales": { "pc": "011", "target": "作業用011", "cwd": "@rules-repo", "description": "新規問い合わせ・見積（ブース以外の営業案件）" },
     "booth": { "pc": "014", "target": "作業用014", "cwd": "@rules-repo", "description": "展示会ブース・Reブースの出展" },
@@ -32,14 +38,15 @@
     "discord-existing": { "pc": "000", "target": "000KimPC", "cwd": "C:\\Users\\uers\\Downloads\\CLAUDE.md配布", "description": "Discord の既存自動応答（OrgiastDiscordAutoReply が全件対応、二重配送防止のため dispatch:false）", "dispatch": false }
   },
   "rules": [
+    { "route": "personal", "chatIds": ["!s1KqeEy97DR7RxGgUclh:beeper.local", "!oSOhbcrEGrSdAa0cLMfo:beeper.local", "!6s2UH20XGSIGWcx1RUqB:beeper.local"] },
     { "route": "discord-existing", "networks": ["Discord"] },
-    { "route": "gakkai", "includes": ["学会", "学術集会", "研究会", "例会", "医学会", "総会"] },
+    { "route": "gakkai", "includes": ["学会", "学術集会", "学術総会", "研究会", "例会", "医学会"] },
     { "route": "learning", "chatIds": ["!ChIBuV99wU4lPhmKYZzu:beeper.local"], "includes": ["石井塾"], "matchBody": true },
     { "route": "lahaina", "includes": ["ラハイナ"] },
     { "route": "toho", "includes": ["東邦鋼業"] },
     { "route": "booth", "includes": ["展示会", "Reブース", "ブース"] },
     { "route": "minpaku", "includes": ["民泊"] },
-    { "route": "event", "includes": ["イベント", "運営", "式典"] },
+    { "route": "event", "includes": ["イベント", "運営", "式典", "総会", "発表会", "周年"] },
     { "route": "sales", "includes": ["問い合わせ", "問合せ", "見積", "商談"] }
   ]
 }

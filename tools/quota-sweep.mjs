@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { usageCategory } from './llm-category.mjs';
 import { publishSeatPr } from './pr-land.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { repositoryTarget } from './lib/seat-github.mjs';
@@ -744,7 +745,7 @@ export async function runSweep(decision, context) {
     // 停止理由と failureKey は executor-usage 側にも残す。quota-sweep.jsonl だけに置いていたため、
     // executor-usage しか読まない delegation-health では全滅行が no_output と表示され、原因
     // （EPERM・窓情報不足・対話検出）が見えなかった（2026-10-21 の codex 6連続 failed が該当）。
-    const usageRow = { t: row.ts, provider: `quota-sweep:${provider}`, model: provider === 'claude' ? env.ORGIAST_QUOTA_SWEEP_MODEL || 'sonnet' : 'codex', in: inputTokens, out: outputTokens, tokens: inputTokens + outputTokens, secs: row.durationSec, status: outcome, attempt: record.attempts, failover: false };
+    const usageRow = { t: row.ts, ...usageCategory({ category: 'implement', caller: 'quota-sweep' }), provider: `quota-sweep:${provider}`, model: provider === 'claude' ? env.ORGIAST_QUOTA_SWEEP_MODEL || 'sonnet' : 'codex', in: inputTokens, out: outputTokens, tokens: inputTokens + outputTokens, secs: row.durationSec, status: outcome, attempt: record.attempts, failover: false };
     if (reason) usageRow.reason = reason;
     if (failureKey) usageRow.failureKey = failureKey;
     fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify(usageRow) + '\n');

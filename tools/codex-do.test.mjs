@@ -4080,3 +4080,12 @@ test('readCodexFallbackOrder は UTF-8 BOM 付きの順序ファイルを読め�
   fs.writeFileSync(path.join(claude, 'codex-fallback-order.json'), '\uFEFF' + JSON.stringify(['cursor-agent', 'qwen']) + '\n');
   assert.deepEqual(readCodexFallbackOrder(dir), ['cursor-agent', 'qwen']);
 });
+
+test('executor ledger labels implementation and PONG/ok probes separately', () => {
+  for (const promptText of ['Reply with exactly: PONG', 'Reply with exactly: ok', 'Reply with exactly: PONG. Do not modify any files.']) {
+    const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'test', seconds: 1, kind: 'implement', promptText });
+    assert.equal(row.category, 'health_probe'); assert.equal(row.caller, 'codex-do');
+    assert.ok(row.categorySource);
+  }
+  assert.equal(buildUsageRow({ result: { status: 0 }, model: 'test', seconds: 1, kind: 'implement', promptText: 'Implement feature' }).category, 'implement');
+});

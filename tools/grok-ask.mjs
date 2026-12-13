@@ -1,6 +1,7 @@
 // grok-ask.mjs — xAI Grok(定額枠/API)へ問い合わせるCLIヘルパー。対話・最新情報向け(開発ROIは低め)。
 // 使い方: node grok-ask.mjs "質問"  [--model grok-3] [--system "..."] [--max 4000]
 // 認証: XAI_API_KEY (env もしくは ~/.claude/xai.env)。
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { readEnvValue } from './env-kv.mjs';
 const BASE = 'https://api.x.ai/v1/chat/completions';
@@ -40,6 +41,6 @@ messages.push({ role: 'user', content: prompt });
     const u = j.usage ?? {};
     console.log(text.trim() || '(出力なし)');
     console.error(`[grok ${model}] in=${u.prompt_tokens || 0} out=${u.completion_tokens || 0}`);
-    try { fs.appendFileSync(path.join(os.homedir(), '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), provider: 'grok', model, in: u.prompt_tokens || 0, out: u.completion_tokens || 0 }) + '\n'); } catch {}
+    try { fs.appendFileSync(path.join(os.homedir(), '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), ...usageCategory({ category: 'x_research', caller: 'grok-ask' }), provider: 'grok', model, in: u.prompt_tokens || 0, out: u.completion_tokens || 0 }) + '\n'); } catch {}
   } catch (e) { console.error('Grok例外:', e.message); process.exitCode = 1; }
 })();

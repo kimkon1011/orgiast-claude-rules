@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { callWithFallback, FALLBACK_CHAIN, preferredForCategory } from '../llm-fallback.mjs';
+import { callWithFallback, chainForCategory, FALLBACK_CHAIN, preferredForCategory } from '../llm-fallback.mjs';
 import { PROVIDERS, parseEnvText } from '../line-digest.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -37,18 +37,20 @@ export const IMAGE_REPLY_CHAIN = Object.freeze([
   { provider: 'kimi', model: 'kimi-k3' },
 ]);
 
-export function createLlm({ home, fetchImpl, sleepImpl = sleep, env = process.env }) {
+export function createLlm({ home, fetchImpl, sleepImpl = sleep, spawnImpl, env = process.env }) {
   return async ({ category, system, input }) => {
-    const isReply = category === 'jp_reply';
+    const isReply = ['jp_reply', 'jp_reply_draft'].includes(category);
     const hasImages = Array.isArray(input?.images) && input.images.length > 0;
+    if (hasImages) category = 'extraction';
     const forced = env.DISCORD_AUTOREPLY_PROVIDER && LLM_PROVIDERS[env.DISCORD_AUTOREPLY_PROVIDER]
       ? { provider: env.DISCORD_AUTOREPLY_PROVIDER, model: LLM_PROVIDERS[env.DISCORD_AUTOREPLY_PROVIDER].model } : null;
     const replyChain = hasImages ? IMAGE_REPLY_CHAIN : REPLY_CHAIN;
     const routed = hasImages ? IMAGE_REPLY_CHAIN[0] : isReply ? (forced || replyChain[0]) : preferredForCategory(category);
-    const chain = hasImages ? IMAGE_REPLY_CHAIN : isReply ? replyChain : FALLBACK_CHAIN;
+    const chain = chainForCategory(category, hasImages ? IMAGE_REPLY_CHAIN : isReply ? [...replyChain, ...FALLBACK_CHAIN] : FALLBACK_CHAIN);
     const start = routed && LLM_PROVIDERS[routed.provider] ? routed : chain[0];
     const result = await callWithFallback({
-      start, chain, fetchImpl, sleepImpl,
+      start, chain, category, fetchImpl, sleepImpl, spawnImpl, hasImages,
+      messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(input) }],
       caller: 'discord-autoreply',
       cooldownFile: path.join(home, '.claude', 'provider-cooldown.json'),
       ledgerFile: path.join(home, '.claude', 'executor-usage.jsonl'),

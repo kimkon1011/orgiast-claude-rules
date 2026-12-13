@@ -29,7 +29,8 @@ export function buildAppended(before, block) {
 }
 
 export function appendOrder(file, block) {
-  const ids = extractIds(block);
+  const ids = [...block.matchAll(/^[ \t]*指示ID[ \t]*[:：][ \t]*([A-Za-z0-9._-]+)[ \t]*\r?$/gm)].map(match => match[1]);
+  if (!ids.length) throw new Error('指示ID: 行が必要');
   if (ids.length !== 1) throw new Error(`新指示には「指示ID:」がちょうど1つ必要(検出 ${ids.length})`);
   const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   if (extractIds(before).includes(ids[0])) throw new Error(`指示ID ${ids[0]} は既に存在する`);

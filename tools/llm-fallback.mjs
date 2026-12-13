@@ -255,7 +255,7 @@ function claudeHomeFrom(file) {
   return path.basename(dir) === '.claude' ? path.dirname(dir) : '';
 }
 
-export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category = '', caller = 'llm-fallback', allowGatewayFallback = true, explicitStart = false, payloadFor, messages, hasImages = false, spawnImpl, fetchImpl = fetch, onAttempt, onFailover, validateResponse, sleepImpl = defaultSleep, cooldownFile, ledgerFile, budgetFile, laneHealthFile, persistState = true, perProviderTimeoutMs, now = () => Date.now() }) {
+export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category = '', caller = 'llm-fallback', allowGatewayFallback = true, explicitStart = false, payloadFor, messages, hasImages = false, spawnImpl, fetchImpl = fetch, onAttempt, onFailover, validateResponse, sleepImpl = defaultSleep, cooldownFile, ledgerFile, budgetFile, laneHealthFile, persistState = true, perProviderTimeoutMs, now = () => Date.now(), lane } = {}) {
   if (perProviderTimeoutMs != null && (!Number.isSafeInteger(perProviderTimeoutMs) || perProviderTimeoutMs <= 0 || perProviderTimeoutMs > 2147483647)) throw new Error('perProviderTimeoutMs must be a positive timer-safe integer');
   const categoryMeta = usageCategory({ category, caller });
   category = categoryMeta.category;
@@ -314,7 +314,14 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
   // Gateway selection is routing, not failover; --no-fallback still uses OpenRouter.
   const expanded = [start, ...chain];
   for (const [index, candidate] of expanded.entries()) {
-    if (!candidate || !allowedForCategory(candidate, category)) continue;
+    if (!candidate) continue;
+    if (isGrokCandidate(candidate) && category && !isXCategory(category)) {
+      skipped.push({ provider: candidate.provider, model: candidate.model, reason: 'category_not_x' });
+      continue;
+    }
+    // --prefer-provider / --no-fallback の明示開始候補はベンチ・evalで固定する。
+    // grok の非X制限だけは上の category_not_x で常に維持する。
+    if (!allowedForCategory(candidate, category) && !(explicitStart && index === 0)) continue;
     // 元のレーンと実際の接続先の両方を尊重する。元レーンの probe でも gateway の停止は解除しない。
     const blockedProvider = [candidate.provider, originalProviders[index]]
       .map(provider => String(provider).toLowerCase()).find(provider => disabled.has(provider));
@@ -478,6 +485,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
       secs: Number(Number(info.secs || 0).toFixed(3)), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0,
       ...usageCostFields(usage),
       ...(info.reason ? { error: reasonForLog(redactSecrets(info.reason), 400) } : {}),
+      ...(lane !== undefined ? { lane } : {}),
     };
     try { fs.mkdirSync(path.dirname(ledgerFile), { recursive: true }); fs.appendFileSync(ledgerFile, `${JSON.stringify(row)}\n`); } catch {}
   }
@@ -563,11 +571,11 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
               const validationReason = typeof validation === 'string' ? validation : validation?.reason || 'unusable response';
               lastReason = `unusable: ${validationReason}`;
               attempted++;
-              await noteAttempt({ candidate, attempt, status: 'unusable', response, reason: lastReason, secs: (Date.now() - began) / 1000, failover: (candidate.provider !== start?.provider || candidate.model !== start?.model) });
+              await noteAttempt({ candidate, attempt, status: 'unusable', response, reason: lastReason, secs: (Date.now() - began) / 1000, failover: (candidate.provider !== start?.provider || candidate.model !== start?.model), ...(lane !== undefined ? { lane } : {}) });
               break;
             }
           }
-          await noteAttempt({ candidate, attempt, status: 'ok', response, secs: (Date.now() - began) / 1000, failover: (candidate.provider !== start?.provider || candidate.model !== start?.model) });
+          await noteAttempt({ candidate, attempt, status: 'ok', response, secs: (Date.now() - began) / 1000, failover: (candidate.provider !== start?.provider || candidate.model !== start?.model), ...(lane !== undefined ? { lane } : {}) });
           clearCooldown(candidate.provider);
           saveCooldowns();
           noteCandidateHealth();
@@ -580,7 +588,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
         lastReason = timedOut ? `timeout after ${perProviderTimeoutMs ?? 120000}ms` : `network: ${error?.message || String(error)}`;
       }
       attempted++;
-      await noteAttempt({ candidate, attempt, status: timedOut ? 'timeout' : statusName(status), response, reason: lastReason, secs: (Date.now() - began) / 1000, failover: (candidate.provider !== start?.provider || candidate.model !== start?.model) });
+      await noteAttempt({ candidate, attempt, status: timedOut ? 'timeout' : statusName(status), response, reason: lastReason, secs: (Date.now() - began) / 1000, failover: (candidate.provider !== start?.provider || candidate.model !== start?.model), ...(lane !== undefined ? { lane } : {}) });
       // groq の通常429の本文には `https://console.groq.com/settings/billing` が含まれるため、
       // 素の `billing` で判定すると日次上限(TPD)を恒久障害と誤判定する。恒久障害の文面だけを拾う。
       const permanentBilling = status === 429 && isPermanentBillingDetail(detail);

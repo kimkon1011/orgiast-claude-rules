@@ -46,7 +46,7 @@ test('成功率 90% 未満の従量禁止カテゴリには実測値を捏造せ
     rec('bad', 'm1', 'digest', ['pass', 'fail', 'fail'], { costUsd: 0.001, ms: 10, t: T1 }),
   ];
   const table = buildRoutingTable(rows);
-  assert.equal(table.categories.digest.provider, 'groq');
+  assert.equal(table.categories.digest.provider, 'openrouter');
   assert.equal(table.categories.digest.rate, null);
   assert.equal(table.categories.digest.policy, 'non-metered');
 });
@@ -102,7 +102,7 @@ test('rebuilding routing table never promotes paid models only for blocked categ
   const rows = categories.flatMap(category => [T0, T1].map(t => rec('openrouter', 'deepseek/deepseek-v4-flash', category, ['pass', 'pass'], { costUsd: 0.000001, t })));
   const table = buildRoutingTable(rows);
   for (const category of ['digest', 'jp_reply_draft', 'jp_reply']) {
-    assert.equal(table.categories[category].provider, 'groq');
+    assert.equal(table.categories[category].provider, category === 'digest' ? 'openrouter' : 'groq');
     assert.equal(table.categories[category].policy, 'non-metered');
     assert.equal(table.categories[category].rate, null);
   }

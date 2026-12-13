@@ -7,6 +7,8 @@ import { allowedForCategory, callWithFallback, chainForCategory, FALLBACK_CHAIN,
 import { geminiUsage, recordGeminiUsage } from './gemini-usage-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
 import { RATE_CAP_EXIT, takeSlot, takeRunSlot, runKeyFrom } from './lib/llm-rate-cap.mjs';
+import { isLlmCategory, LLM_CATEGORIES, normalizeCategory } from './lib/llm-categories.mjs';
+import { laneForCategory } from './lib/cheap-ai-routing.mjs';
 
 const PROVIDERS = {
   codex: { model: 'codex-cli/default' },
@@ -60,7 +62,7 @@ const args = process.argv.slice(2);
 function opt(name, def) { const i = args.indexOf(name); return (i >= 0 && args[i + 1]) ? args[i + 1] : def; }
 const provider = (opt('--provider', '') || '').toLowerCase();
 const selected = PROVIDERS[provider];
-if (!selected) { console.error('使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral|codex> "指示" [--model X] [--system S] [--max N] [--category <classification|extraction|summarize|jp_reply|code|transcript>] [--prompt-file PATH] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]'); process.exit(2); }
+if (!selected) { console.error(`使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral|codex> "指示" [--model X] [--system S] [--max N] --category <${LLM_CATEGORIES.join('|')}> [--prompt-file PATH] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]`); process.exit(2); }
 const model = opt('--model', selected.model);
 // claude-fable-5 系は別課金枠のため組織ルールで全用途禁止。
 if (/fable/i.test(model)) { console.error('fable を含むモデルは組織ルールにより使用できません'); process.exit(2); }
@@ -75,22 +77,35 @@ const promptFile = opt('--prompt-file', '');
 if (args.includes('--prompt-file') && (!promptFile || promptFile.startsWith('--'))) { console.error('--prompt-file requires a path'); process.exit(2); }
 const prompt = promptFile ? fs.readFileSync(promptFile, 'utf8') : args.filter((arg, i) => !arg.startsWith('--') && !skip.has(i)).join(' ').trim();
 const home = process.env.ORGIAST_HOME || os.homedir();
-const categoryMeta = resolveCategory({ flag: opt('--category', ''), prompt });
-const { category } = categoryMeta;
-if (!category && !args.includes('--print-key-status')) {
-  console.error(`[category-required] --category がありません caller=${categoryMeta.callerScript || 'unknown'}`);
-  if (process.env.ORGIAST_LLM_REQUIRE_CATEGORY === '1') process.exit(2);
+// CLI の明示指定を優先する。--category が明示された場合、空値でも環境変数へ逃がさない。
+const categoryExplicit = args.includes('--category');
+const rawCategory = categoryExplicit ? opt('--category', '') : process.env.ORGIAST_LLM_CATEGORY || '';
+const categoryOptional = args.includes('--print-key-status') || args.includes('--usage-file');
+const inferredCategoryMeta = resolveCategory({ flag: rawCategory, prompt });
+const category = normalizeCategory(rawCategory || (categoryOptional ? inferredCategoryMeta.category : ''));
+if (!categoryOptional && !isLlmCategory(category)) {
+  console.error('--category は必須です。指定可能: ' + LLM_CATEGORIES.join('|'));
+  process.exit(2);
 }
+if (categoryOptional && !category) console.error(`[category-required] --category がありません caller=${inferredCategoryMeta.callerScript || 'unknown'}`);
+const categoryMeta = {
+  ...inferredCategoryMeta,
+  category,
+  categorySource: rawCategory ? (categoryExplicit ? 'flag' : 'env') : inferredCategoryMeta.categorySource,
+};
+const lane = laneForCategory(category)?.lane;
 if (isGrokCandidate({ provider, model }) && !isXCategory(category)) {
   console.error('[routing] grok は X 関連カテゴリ (x_research・x_fetch・x_post・x_trend) だけで使用できます'); process.exit(2);
 }
-const meteredBlocked = isMeteredBlockedCategory(category);
+// ベンチ・eval が --prefer-provider で明示固定した候補は比較対象として維持する。
+const preferProvider = args.includes('--prefer-provider');
+const pinnedEvaluation = preferProvider && args.includes('--no-persist') && !args.includes('--usage-file');
+const meteredBlocked = isMeteredBlockedCategory(category) && !pinnedEvaluation;
 const replacedMetered = meteredBlocked && !allowedForCategory({ provider, model }, category);
 if (replacedMetered) console.error(`[routing] ${category} は従量プロバイダを使いません`);
 
 // --category 指定時は eval 実測のルーティング表(routing-table.json)の最安候補を先頭にする。
 // 表に無い・暫定の場合は指定された provider をそのまま使い、フォールバック連鎖は維持する。
-const preferProvider = args.includes('--prefer-provider');
 const routedStart = category && !preferProvider ? preferredForCategory(category) : null;
 let start = routedStart && PROVIDERS[routedStart.provider] && (isXCategory(category) || !isGrokCandidate(routedStart))
   ? { provider: routedStart.provider, model: routedStart.model || selected.model }
@@ -162,6 +177,7 @@ function appendAttempt(info, usage = {}, errorText = '') {
         ...(process.env.ORDER_ID ? { order: process.env.ORDER_ID } : {}),
         ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}),
         status: info.status,
+        ...(info.lane !== undefined ? { lane: info.lane } : {}),
         attempt: info.attempt,
         failover: info.failover,
         secs: Number(info.secs.toFixed(3)),
@@ -175,7 +191,7 @@ function appendAttempt(info, usage = {}, errorText = '') {
   const reasonField = info.status !== 'ok' && info.reason ? { reason: String(info.reason).slice(0, 400) } : {};
   const errorField = errorText ? { error: errorText } : {};
   const cacheFields = extractCacheTokens(usage);
-  const rec = { t: new Date().toISOString(), ...categoryMeta, caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), ...(process.env.ORDER_ID ? { order: process.env.ORDER_ID } : {}), ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}), provider: info.candidate.provider, model: info.candidate.model, ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
+  const rec = { t: new Date().toISOString(), ...categoryMeta, caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), ...(process.env.ORDER_ID ? { order: process.env.ORDER_ID } : {}), ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}), provider: info.candidate.provider, model: info.candidate.model, ...(info.lane !== undefined ? { lane: info.lane } : {}), ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
   try { fs.mkdirSync(path.dirname(ledger), { recursive: true }); fs.appendFileSync(ledger, JSON.stringify(rec) + '\n'); } catch {}
 }
 
@@ -185,6 +201,7 @@ try {
     start: effectiveStart,
     explicitStart: preferProvider || args.includes('--no-fallback'),
     category,
+    lane,
     messages,
     perProviderTimeoutMs,
     chain: args.includes('--no-fallback') && !replacedMetered ? [] : effectiveChain,

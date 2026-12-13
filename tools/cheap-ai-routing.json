@@ -19,7 +19,7 @@
       "model": "claude-max (fuwa)",
       "fallback": {
         "lane": "llm-ask",
-        "provider": "groq",
+        "provider": "openrouter",
         "model": "openai/gpt-oss-120b",
         "chain": "non-metered"
       }

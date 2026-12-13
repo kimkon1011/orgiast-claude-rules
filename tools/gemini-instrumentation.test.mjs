@@ -26,16 +26,16 @@ globalThis.fetch = async () => new Response(JSON.stringify(${JSON.stringify(body
 }
 test('llm-ask Gemini compatible response is recorded once with USD', (t) => {
   const f = fixture(t, { choices: [{ message: { content: 'answer' } }], usage: { prompt_tokens: 12, completion_tokens: 34 } });
-  const result = f.run('llm-ask.mjs', ['--provider', 'gemini', '--no-fallback', 'question']);
+  const result = f.run('llm-ask.mjs', ['--category', 'other', '--provider', 'gemini', '--no-fallback', 'question']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /answer/);
   const rows = f.rows(); assert.equal(rows.length, 1);
-  assert.equal(rows[0].category, ''); assert.equal(rows[0].categorySource, 'none'); assert.equal(rows[0].caller, 'llm-ask');
+  assert.equal(rows[0].category, 'other'); assert.equal(rows[0].categorySource, 'flag'); assert.equal(rows[0].caller, 'llm-ask');
   assert.equal(rows[0].in, 12); assert.equal(rows[0].out, 34); assert.equal(typeof rows[0].usd, 'number');
 });
 test('llm-ask missing usage is null, never a zero-cost success', (t) => {
   const f = fixture(t, { choices: [{ message: { content: 'answer' } }] });
-  const result = f.run('llm-ask.mjs', ['--provider', 'gemini', '--no-fallback', 'question']);
+  const result = f.run('llm-ask.mjs', ['--category', 'other', '--provider', 'gemini', '--no-fallback', 'question']);
   assert.equal(result.status, 0, result.stderr);
   const [row] = f.rows(); assert.equal(row.in, null); assert.equal(row.out, null); assert.equal(row.usd, null); assert.equal(row.estimated, true);
 });

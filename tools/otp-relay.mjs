@@ -85,7 +85,8 @@ export async function runTick(deps = {}) {
       const result = await search(term, { limit: 20 });
       for (const raw of arrayOf(result)) {
         const message = normalizeMessage(raw);
-        if (config.aiSenderNames.includes(message.senderName) && messageTime(message) >= now.getTime() - config.lookbackMinutes * 60_000 && isOtpAsk(message.text)) discovered.set(message.id, message);
+        const timestamp = messageTime(message);
+        if (config.aiSenderNames.includes(message.senderName) && timestamp >= now.getTime() - config.lookbackMinutes * 60_000 && timestamp <= now.getTime() && isOtpAsk(message.text)) discovered.set(message.id, message);
       }
     }
   } catch (error) {
@@ -104,7 +105,7 @@ export async function runTick(deps = {}) {
     let decision = 'pending', selected = null, reply;
     try {
       const chatMessages = arrayOf(await list(ask.chatID, { limit: 30 })).map(normalizeMessage);
-      const after = chatMessages.filter(message => messageTime(message) > askAt.getTime());
+      const after = chatMessages.filter(message => messageTime(message) > askAt.getTime() && messageTime(message) <= now.getTime());
       if (alreadyAnswered(after, config.kimSenderIDs) || after.some(message => config.aiSenderNames.includes(message.senderName) && /(?:受け取り|受け取った|入力しました|入力画面へ渡し)/.test(message.text))) {
         decision = 'answered_by_kim';
       } else {
@@ -114,6 +115,8 @@ export async function runTick(deps = {}) {
             const mails = arrayOf(await gmail(mailbox, { after: Math.floor((askAt.getTime() - config.lookbackMinutes * 60_000) / 1000), now }));
             let mailboxFound = 0;
             for (const mail of mails) {
+              const receivedAt = new Date(Number(mail.internalDate) || mail.internalDate).getTime();
+              if (!Number.isFinite(receivedAt) || receivedAt > now.getTime()) continue;
               const otp = extractOtp(mail, config.senders, { allowUnknownSenders: config.allowUnknownSenders });
               if (otp) { extracted.push(otp); mailboxFound++; }
             }

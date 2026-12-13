@@ -65,6 +65,19 @@ test('quick removes expired demote/cooldown atomically, preserves unrelated prov
   assert.deepEqual(result.implementOrder.slice(0,2), ['codex','deepseek']);
   assert.ok(!JSON.stringify(result).includes('test-fixture'));
 });
+test('quick restores Codex to implementOrder and alive display after a later real success', t => {
+  const h = fixture(t);
+  const probedAt = now - 10 * 60_000;
+  const lastOkAt = now - 5 * 60_000;
+  write(h, 'lane-health.json', { lanes: { codex: { alive: false, reason: 'probe_inconclusive', viaChain: true, probedAt: new Date(probedAt).toISOString(), probeResult: 'inconclusive' } } });
+  fs.writeFileSync(path.join(h, '.claude/executor-usage.jsonl'), JSON.stringify({ provider: 'codex', t: lastOkAt, status: 'ok' }) + '\n');
+  const result = laneDoctorQuick({ home: h, now, save: false });
+  assert.equal(result.lanes.codex.alive, true);
+  assert.equal(result.lanes.codex.reason, 'real_ok_after_inconclusive');
+  assert.equal(result.implementOrder[0], 'codex');
+  assert.match(summarize(result), /codex ✅/);
+  assert.doesNotMatch(summarize(result), /codex ❌/);
+});
 test('probe repairs healthy demotes, classifies payment and rate limits, caches Codex and dedupes DM', async t => {
   const h = fixture(t); let codexTasks = 0, notifications = 0;
   write(h,'routing-overrides.json',{demote:{codex:new Date(now+100000).toISOString(),groq:new Date(now+100000).toISOString()}});
@@ -267,10 +280,10 @@ test('ネイティブ書き込み probe の一過性失敗は再試行で吸収�
   const h=fixture(t);let calls=0;const opts={home:h,now,platform:'win32',listWsl:()=>'',nativeWriteProbe:async()=>{calls++;return calls===1?{code:1,text:'起動失敗'}:{code:0};},probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})};
   const r=await laneDoctorProbe(opts);assert.equal(calls,2);assert.equal(r.lanes.codex.alive,true);assert.equal(r.lanes.codex.reason,'native_ok');assert.equal(r.deadNeedsUser.filter(x=>x.provider==='codex').length,0);
 });
-test('ネイティブ書き込み probe のタイムアウトは再試行せず物理操作を通知しない',async t=>{
+test('ネイティブ書き込み probe のタイムアウトは再試行せず物理操作を通知する',async t=>{
   const h=fixture(t);let calls=0;const sent=[];
   const r=await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>'',nativeWriteProbe:async()=>{calls++;return {code:1,timedOut:true,text:'タイムアウト(180s)'};},probe:async()=>({code:0,text:'PONG'}),notify:async text=>{sent.push(text);return {delivered:'dm'};}});
-  assert.equal(calls,1);assert.equal(r.lanes.codex.reason,'probe_failed:timeout');assert.equal(r.lanes.codex.userFix,undefined);assert.ok(sent.every(text=>!text.includes('wsl')));
+  assert.equal(calls,1);assert.equal(r.lanes.codex.reason,'dead:physical_operation');assert.match(r.lanes.codex.userFix,/管理者権限.*WSL サービス.*再起動/);assert.ok(sent.some(text=>text.includes('WSL')));
 });
 test('ネイティブ書き込み probe は全失敗本文を残す',async t=>{
   const h=fixture(t);let calls=0;

@@ -9,9 +9,32 @@ import { getAccounts, listChats, listMessages } from './beeper-api.mjs';
 import { searchGmail } from './gmail-search.mjs';
 import { isEntry } from './is-entry.mjs';
 import { appendDriveOrder, findOrderDriveFile, getOrderDriveToken } from './lib/drive-order-append.mjs';
+import { caseRoute, readCaseRoutes } from './lib/case-route.mjs';
+import { classifyExclusion, EXCLUSION_CATEGORIES, hasMessageText, isSelfSent, recipientCategory, senderEmail } from './lib/inbound-exclude.mjs';
 import { recordRun } from './lib/change-gate.mjs';
 
-export const MAILBOXES = ['kim@orgiast.jp', 'seisaku-team@orgiast.jp'];
+const DEFAULT_SOURCES = {
+  beeper: { mode: 'on' },
+  'gmail:kim@orgiast.jp': { mode: 'on' },
+  'gmail:seisaku-team@orgiast.jp': { mode: 'on' },
+};
+const sourceSettings = config => config.sources ?? DEFAULT_SOURCES;
+const isGmailSource = source => /^gmail:[^:\s]+$/.test(source);
+const mailboxNames = sources => Object.keys(sources).filter(isGmailSource).map(source => source.slice(6));
+export const MAILBOXES = mailboxNames(DEFAULT_SOURCES);
+const entrance = item => item.kind === 'beeper' ? 'beeper' : item.source;
+const modeOf = (sources, source) => sources[source]?.mode;
+const canRead = mode => mode === 'on' || mode === 'shadow';
+const jstTime = now => new Date(now + 9 * 3600_000).toISOString();
+const exclusionCounts = () => Object.fromEntries(EXCLUSION_CATEGORIES.map(category => [category, 0]));
+
+function rememberExclusion(state, now, item, category) {
+  const excluded = state.excluded ??= { daily: {}, recent: [] };
+  const today = excluded.daily[jstTime(now).slice(0, 10)] ??= exclusionCounts();
+  today[category]++;
+  excluded.recent.push({ itemKey: itemKey(item), category });
+  if (excluded.recent.length > 200) excluded.recent.shift();
+}
 const repoRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return structuredClone(fallback); throw e; } };
 export function writeJson(file, value) { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`); fs.renameSync(tmp, file); }
@@ -20,8 +43,62 @@ const arr = v => Array.isArray(v) ? v : v?.items || [];
 const ts = v => Number.isFinite(Number(v)) ? Number(v) : Date.parse(v);
 const safeCode = e => String(e?.status || e?.code || e?.message || 'read_failed').slice(0, 80);
 const itemKey = i => `${i.source}:${i.id}`;
-const threadKey = i => i.kind === 'beeper' ? `beeper:${i.chatId}` : `gmail:${i.mailbox}:${i.threadId}`;
-export const initialState = () => ({ version: 1, sources: {}, seen: {}, threadRoutes: {}, dispatches: [], unknown: [], digests: {} });
+const threadKey = i => {
+  if (i.kind === 'beeper' && i.chatId) return `beeper:${i.chatId}`;
+  if (i.kind === 'gmail' && i.threadId) return `gmail:${i.mailbox}:${i.threadId}`;
+  return `item:${itemKey(i)}`;
+};
+export const initialState = () => ({ version: 1, sources: {}, seen: {}, threadRoutes: {}, dispatches: [], unknown: [], digests: {}, excluded: { daily: {}, recent: [] } });
+
+function mergeSeatState(state, incoming) {
+  for (const field of ['seen', 'sources']) {
+    for (const [key, value] of Object.entries(incoming[field] ?? {})) {
+      if (!Object.hasOwn(state[field], key) || ts(value) > ts(state[field][key])) {
+        state[field][key] = value;
+      }
+    }
+  }
+  state.threadRoutes = { ...incoming.threadRoutes, ...state.threadRoutes };
+  state.digests = { ...incoming.digests, ...state.digests };
+  for (const field of ['dispatches', 'unknown']) {
+    const records = new Map();
+    for (const record of [...state[field], ...(incoming[field] ?? [])]) {
+      if (!records.has(record.id)) records.set(record.id, record);
+    }
+    state[field] = [...records.values()];
+  }
+  const excluded = state.excluded ??= { daily: {}, recent: [] };
+  for (const [date, counts] of Object.entries(incoming.excluded?.daily ?? {})) {
+    const daily = excluded.daily[date] ??= exclusionCounts();
+    for (const [category, count] of Object.entries(counts)) {
+      daily[category] = (daily[category] ?? 0) + count;
+    }
+  }
+  excluded.recent = [...excluded.recent, ...(incoming.excluded?.recent ?? [])].slice(-200);
+}
+
+function migrateSeatState({ state, source, rawSeat, now, dryRun, save }) {
+  if (!fs.existsSync(source)) return;
+  const contents = fs.readFileSync(source);
+  const fingerprint = createHash('sha256').update(contents).digest('hex');
+  // Save the fingerprint with the merge so an interrupted rename cannot double the counts.
+  if (state.seatStateMigrations?.[rawSeat] !== fingerprint) {
+    mergeSeatState(state, JSON.parse(contents));
+    if (!dryRun) {
+      state.seatStateMigrations = { ...state.seatStateMigrations, [rawSeat]: fingerprint };
+      save();
+    }
+  }
+  if (dryRun) return;
+  for (let minute = now; ; minute += 60_000) {
+    const timestamp = jstTime(minute).slice(0, 16).replace(/\D/g, '');
+    const archive = `${source}.merged-${timestamp}`;
+    if (!fs.existsSync(archive)) {
+      fs.renameSync(source, archive);
+      return source;
+    }
+  }
+}
 
 // Clean up old state entries
 export function cleanupState(state, now) {
@@ -31,6 +108,10 @@ export function cleanupState(state, now) {
     if (timestamp < fourteenDaysAgo) {
       delete state.seen[key];
     }
+  }
+
+  for (const date of Object.keys(state.excluded?.daily ?? {})) {
+    if (date < jstTime(fourteenDaysAgo).slice(0, 10)) delete state.excluded.daily[date];
   }
 
   // Remove unknown entries older than 14 days based on reportedAt
@@ -79,10 +160,30 @@ export function isGmailNoise(m, config) {
 }
 
 export async function collectNew({ state, config, since, until, deps, checkpoint = () => {}, stop = () => {} }) {
-  const items = [], failures = [], counts = { beeper: 0, gmail: 0, noise: 0 };
-  const add = item => { const key = itemKey(item); if (!state.seen[key]) { state.seen[key] = until; items.push(item); counts[item.kind === 'beeper' ? 'beeper' : 'gmail']++; } };
+  const items = [], read = [], exclusions = new Map(), failures = [];
+  const counts = { beeper: 0, gmail: 0, noise: 0 };
+  const sources = sourceSettings(config);
+  const readCounts = Object.fromEntries(Object.keys(sources).map(source => [source, 0]));
+  for (const [source, entry] of Object.entries(sources)) {
+    if (!canRead(entry?.mode) && entry?.mode !== 'off') failures.push({ source, code: 'invalid_source_mode' });
+    else if (source !== 'beeper' && !isGmailSource(source)) failures.push({ source, code: 'invalid_source' });
+  }
+  const latestSelf = new Map();
+  const add = item => {
+    const key = itemKey(item);
+    readCounts[entrance(item)]++;
+    const selfReply = item.kind === 'beeper' ? isSelfSent(item, config) : item.labels?.includes('SENT');
+    if ((item.chatId || item.threadId) && selfReply) {
+      const thread = threadKey(item);
+      latestSelf.set(thread, Math.max(latestSelf.get(thread) ?? -Infinity, Date.parse(item.time)));
+    }
+    if (!state.seen[key]) {
+      state.seen[key] = until;
+      read.push(item);
+    }
+  };
   const beeperFrom = state.sources.beeper ?? since;
-  try {
+  if (canRead(modeOf(sources, 'beeper'))) try {
     stop(); const accounts = arr(await deps.getAccounts());
     const excluded = new Set(config.excludeNetworks || []), isExcluded = value => excluded.has(String(value || ''));
     const excludedIds = new Set(accounts.filter(a => [a.network, a.bridge?.type, a.name, a.displayName].some(isExcluded)).map(a => a.accountID || a.id).filter(Boolean));
@@ -101,8 +202,8 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
             stop(); const mp = await deps.listMessages(chat.id, { limit: 100, cursor: mc, direction: 'before' }); const rows = arr(mp);
             for (const m of rows) {
               const at = ts(m.timestamp || m.sortKey);
-              if (m.isSender || m.isDeleted || !Number.isFinite(at) || at < beeperFrom - 60_000 || at > until) continue;
-              add({ kind: 'beeper', source: `beeper:${chat.id}`, id: String(m.id || m.sortKey), chatId: chat.id, network, title: chat.title || '', sender: m.senderName || m.senderID || '', time: new Date(at).toISOString(), text: String(m.text || '') });
+              if (m.isDeleted || !Number.isFinite(at) || at < beeperFrom - 60_000 || at > until) continue;
+              add({ kind: 'beeper', source: `beeper:${chat.id}`, id: String(m.id || m.sortKey), chatId: chat.id, network, isSender: m.isSender, senderId: m.senderID, title: chat.title || '', sender: m.senderName || m.senderID || '', time: new Date(at).toISOString(), text: String(m.text || '') });
             }
             if (!mp.hasMore || rows.some(m => ts(m.timestamp || m.sortKey) < beeperFrom - 60_000)) break;
             mc = mp.oldestCursor; if (!mc || seenCursors.has(mc)) throw new Error('invalid_message_cursor'); seenCursors.add(mc);
@@ -111,38 +212,61 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
       }
       if (!page.hasMore) break; cursor = page.oldestCursor; if (!cursor || cursors.has(cursor)) throw new Error('invalid_chat_cursor'); cursors.add(cursor);
     } while (cursor);
-    if (!beeperFailed) { state.sources.beeper = until; checkpoint(); }
+    if (!beeperFailed) { state.sources.beeper = until; }
   } catch (e) { failures.push({ source: 'beeper', code: safeCode(e) }); }
 
-  for (const mailbox of MAILBOXES) {
+  for (const mailbox of mailboxNames(sources)) {
     const source = `gmail:${mailbox}`, from = state.sources[source] ?? since;
+    if (!canRead(modeOf(sources, source))) continue;
     try {
       let pageToken; const pageTokens = new Set();
       do {
-        stop(); const result = await deps.searchGmail({ user: mailbox, query: `after:${Math.floor((from - 60_000) / 1000)} -in:sent -in:chats -in:spam -in:trash`, max: 100, pageToken, withBody: true, bodyLimit: 12000, concurrency: 5, skipId: id => !!state.seen[`${source}:${id}`] });
+        stop(); const result = await deps.searchGmail({ user: mailbox, query: `after:${Math.floor((from - 60_000) / 1000)} -in:chats -in:spam -in:trash`, max: 100, pageToken, withBody: true, bodyLimit: 12000, concurrency: 5, skipId: id => !!state.seen[`${source}:${id}`] });
         for (const m of result.messages || []) {
           const at = Number(m.internalDate) || Date.parse(m.date); if (!Number.isFinite(at) || at < from - 60_000 || at > until) continue;
-          const base = { kind: 'gmail', source, id: m.id, mailbox, threadId: m.threadId, title: m.subject || '', sender: m.from || '', time: new Date(at).toISOString(), text: String(m.body || m.snippet || '') };
-          state.seen[itemKey(base)] = until;
-          if (isGmailNoise(m, config)) counts.noise++; else { items.push(base); counts.gmail++; }
+          add({ kind: 'gmail', source, id: m.id, mailbox, threadId: m.threadId, title: m.subject || '',
+            sender: m.from || '', to: m.to || '', cc: m.cc || '', labels: m.labels, listUnsubscribe: m.listUnsubscribe,
+            time: new Date(at).toISOString(), text: String(m.body || m.snippet || '') });
         }
-        checkpoint(); pageToken = result.nextPageToken;
+        pageToken = result.nextPageToken;
         if (pageToken && pageTokens.has(pageToken)) throw new Error('repeated_gmail_cursor');
         if (pageToken) pageTokens.add(pageToken);
       } while (pageToken);
-      state.sources[source] = until; checkpoint();
+      state.sources[source] = until;
     } catch (e) { failures.push({ source, code: safeCode(e) }); }
   }
-  return { items, failures, counts };
+  for (const item of read) {
+    const result = classifyExclusion(item, {
+      config,
+      laterSelfReply: row => (latestSelf.get(threadKey(row)) ?? -Infinity) > Date.parse(row.time),
+      isNotification: row => row.kind === 'gmail' && isGmailNoise({ ...row, from: row.sender, subject: row.title }, config),
+    });
+    if (result.exclude) {
+      exclusions.set(item, result.category);
+      rememberExclusion(state, until, item, result.category);
+      if (result.category === 'notification') counts.noise++;
+    } else {
+      items.push(item);
+      counts[item.kind]++;
+    }
+  }
+  checkpoint();
+  return { items, read, exclusions, failures, counts, readCounts };
 }
 
 export function ruleRoute(item, config, state) {
+  // Explicit chat assignments override stale thread classifications.
+  for (const rule of config.rules || []) {
+    if (rule.networks?.length && !rule.networks.some(v => String(v).toLowerCase() === String(item.network || '').toLowerCase())) continue;
+    if ((rule.chatIds || []).includes(item.chatId)) return rule.route;
+  }
   const known = state.threadRoutes[threadKey(item)]; if (known && config.routes[known]) return known;
   const titleAndSender = `${item.title}\n${item.sender}`.toLowerCase();
   const fullText = `${item.title}\n${item.sender}\n${item.text}`.toLowerCase();
   for (const rule of config.rules || []) {
     if (rule.networks?.length && !rule.networks.some(v => String(v).toLowerCase() === String(item.network || '').toLowerCase())) continue;
     if ((rule.chatIds || []).includes(item.chatId)) return rule.route;
+    if (rule.chatIds?.length && !(rule.includes || []).length) continue;
     const haystack = rule.matchBody ? fullText : titleAndSender;
     if (!(rule.includes || []).length || rule.includes.some(v => haystack.includes(String(v).toLowerCase()))) return rule.route;
   }
@@ -154,15 +278,28 @@ export function parseRoute(raw, config) {
     const data = JSON.parse(String(raw).match(/\{[\s\S]*\}/)?.[0] || raw);
     // Check confidence level - if less than 0.7, treat as unknown
     if (!Number.isFinite(Number(data.confidence)) || Number(data.confidence) < 0.7) return 'unknown';
-    return config.routes[data.route] ? data.route : 'unknown';
+    return Object.hasOwn(config.routes, data.route) && !config.routes[data.route].caseId ? data.route : 'unknown';
   } catch { return 'unknown'; }
 }
 
-export async function routeItems(items, { config, state, classify, stop = () => {} }) {
+export async function routeItems(items, { config, state, classify, cases, stop = () => {} }) {
   const groups = {}, unknown = [];
-  const threadGroups = {}, routesByItem = new Map();
+  const threadGroups = {}, routesByItem = new Map(), casesByItem = new Map();
   for (const item of items) {
     stop();
+    const result = caseRoute(item, cases);
+    casesByItem.set(item, result);
+    if (result.status === 'unique' && result.pc && /^[A-Za-z0-9_-]+$/.test(result.pc)) {
+      const route = `case-${result.caseId}`;
+      if (!config.routes[route]) config.routes[route] = {
+        pc: result.pc, session: result.session, caseId: result.caseId,
+        description: `案件: ${result.caseId}`, cwd: '@rules-repo',
+        target: Object.values(config.routes).find(route => route.pc === result.pc && route.target)?.target ?? result.pc,
+      };
+      routesByItem.set(item, route);
+      continue;
+    }
+    if (result.status === 'multiple') item.caseCandidates = result.candidates;
     const route = ruleRoute(item, config, state);
     if (route) { routesByItem.set(item, route); continue; }
     const key = threadKey(item);
@@ -181,16 +318,19 @@ export async function routeItems(items, { config, state, classify, stop = () => 
     if (config.routes[route]?.dispatch === false) continue;
     (groups[route] ||= []).push(item);
   }
-  return { groups, unknown, routesByItem };
+  return { groups, unknown, routesByItem, casesByItem };
 }
 
-export function dispatchBody(route, items) {
-  const lines = items.map(i => `- [${i.kind === 'beeper' ? i.network || 'Beeper' : i.mailbox}] ${i.title || '(件名なし)'} / ${i.sender || '(送信者不明)'} / ${i.time}\n  ${i.text.slice(0, 1500)}\n  ${i.kind === 'beeper' ? `chatID: ${i.chatId}` : `mailbox: ${i.mailbox} / threadId: ${i.threadId}`}`);
-  return `受信ルーターが ${route} 宛ての新着を検出しました。\n\n${lines.join('\n\n')}\n\n経緯を確認し、返信案または次の行動を作る。社外への送信はしない（既存ルールどおり reply-queue / gmail-draft の下書き・承認経由。AI作成の一文は送信ツールが自動付与）。社内連絡も既存ルールに従う。完了したら fleet-mail の返信で「返信案あり/次の行動/不要」を1行で返す。\n`;
+const candidateLine = item => item.caseCandidates?.length ? `\n  案件候補: ${item.caseCandidates.join(', ')}` : '';
+
+export function dispatchBody(route, items, routeConfig = {}) {
+  const caseHeading = routeConfig.caseId ? `案件: ${routeConfig.caseId} / 担当セッション: ${routeConfig.session ?? '未指定'}\n\n` : '';
+  const lines = items.map(i => `- [${i.kind === 'beeper' ? i.network || 'Beeper' : i.mailbox}] ${i.title || '(件名なし)'} / ${i.sender || '(送信者不明)'} / ${i.time}\n  ${i.text.slice(0, 1500)}\n  ${i.kind === 'beeper' ? `chatID: ${i.chatId}` : `mailbox: ${i.mailbox} / threadId: ${i.threadId}`}${candidateLine(i)}`);
+  return `${caseHeading}受信ルーターが ${route} 宛ての新着を検出しました。\n\n${lines.join('\n\n')}\n\n経緯を確認し、返信案または次の行動を作る。社外への送信はしない（既存ルールどおり reply-queue / gmail-draft の下書き・承認経由。AI作成の一文は送信ツールが自動付与）。社内連絡も既存ルールに従う。完了したら fleet-mail の返信で「返信案あり/次の行動/不要」を1行で返す。\n`;
 }
 
 export function buildClassifyPrompt(item, config) {
-  const routes = Object.entries(config.routes).map(([name, route]) => `${name}: ${route.description}`).join('\n');
+  const routes = Object.entries(config.routes).filter(([, route]) => !route.caseId).map(([name, route]) => `${name}: ${route.description}`).join('\n');
   return `次の受信を担当分類してください。説明に明確に当てはまる業務の連絡だけ route を返してください。個人・家族・友人・雑談・判断がつかないものは unknown としてください。JSON {"route":"...","confidence":0.0} のみを返し、confidence は 0-1 の数値にしてください。\n\n利用可能なルート:\n${routes}\n\n件名:${item.title}\n送信者:${item.sender}\n本文:${item.text.slice(0, 3000)}`;
 }
 
@@ -204,11 +344,11 @@ function orderBlock({ id, route, routeConfig, body, pc, intendedPc, jst }) {
       ? `chatID: ${orderField(item.chatId)}`
       : `mailbox: ${orderField(item.mailbox)} / threadId: ${orderField(item.threadId)}`;
     const excerpt = Array.from(orderField(item.text)).slice(0, 400).join('');
-    return `- [${orderField(source)}] ${orderField(item.title) || '(件名なし)'} / ${orderField(item.sender) || '(送信者不明)'} / ${orderField(item.time)}  ${reference}\n  ${excerpt}`;
+    return `- [${orderField(source)}] ${orderField(item.title) || '(件名なし)'} / ${orderField(item.sender) || '(送信者不明)'} / ${orderField(item.time)}  ${reference}\n  ${excerpt}${candidateLine(item)}`;
   });
   const fallback = pc === intendedPc ? [] : [`担当PC ${intendedPc} のポーラー停止のため ${pc} で代行。${intendedPc} 復旧後は ${intendedPc} に引き継ぐ`];
   return [
-    `## 指示 ${id}（${jst} inbound-router 自動振り分け）`,
+    `## 指示 ${id}（${jst} inbound-router 自動振り分け${routeConfig.caseId ? ` / 案件: ${routeConfig.caseId} / 担当セッション: ${orderField(routeConfig.session) || '未指定'}` : ''}）`,
     `指示ID: ${id}`,
     ...fallback,
     `- 種別: 受信の振り分け（${route}: ${orderField(routeConfig.description)}）／件数 ${body.length}`,
@@ -219,12 +359,12 @@ function orderBlock({ id, route, routeConfig, body, pc, intendedPc, jst }) {
   ].join('\n');
 }
 
-export function makeRuntimeDeps({ home, root = repoRoot, driveDeps = {} } = {}) {
+export function makeRuntimeDeps({ home, root = repoRoot, driveDeps = {}, stateDir = path.join(home, '.claude', 'inbound-router') } = {}) {
   const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { encoding: 'utf8', windowsHide: true, timeout: 90_000, ...opts });
   return {
     getAccounts, listChats, listMessages, searchGmail,
     classify: (item, config) => {
-      const dir = path.join(home, '.claude', 'inbound-router', 'prompts');
+      const dir = path.join(stateDir, 'prompts');
       fs.mkdirSync(dir, { recursive: true });
       const file = path.join(dir, `classify-${process.pid}.txt`);
       fs.writeFileSync(file, buildClassifyPrompt(item, config));
@@ -284,14 +424,21 @@ function newDispatch(route, items, { config, now }) {
   const suffix = createHash('sha256').update(JSON.stringify(itemKeys)).digest('hex').slice(0, 6);
   return {
     id: `pending-${route}-${now}-${suffix}`, method, route, pc, itemKeys, items,
+    ...(config.routes[route].caseId ? { caseTarget: config.routes[route] } : {}),
     ...(method === 'order' ? { intendedPc: pc } : {}),
     sentAt: now, attempts: 0, status: 'failed',
   };
 }
 
+function canDeliverRecord(record, config) {
+  const sources = sourceSettings(config);
+  return (record.items ?? []).every(item => !entrance(item) || modeOf(sources, entrance(item)) === 'on');
+}
+
 export async function retryDispatches(state, { now, deps, config, dryRun, plans, failures = [], checkpoint = () => {} }) {
   for (const d of [...state.dispatches]) {
-    if (!dispatchDue(d, now) || config.routes[d.route]?.dispatch === false) continue;
+    if (d.caseTarget && !config.routes[d.route]) config.routes[d.route] = d.caseTarget;
+    if (!dispatchDue(d, now) || config.routes[d.route]?.dispatch === false || !canDeliverRecord(d, config)) continue;
     const status = d.method === 'order' ? d.status : await deps.statusFleet(d.id);
     if (status === 'done') { d.status = 'done'; continue; }
     if (now - d.sentAt < 60 * 60_000 && status !== 'failed' && status !== 'expired') continue;
@@ -337,7 +484,7 @@ async function dispatchGroup(route, items, { state, config, deps, now }) {
   const dir = path.join(path.dirname(state.__file), 'prompts');
   fs.mkdirSync(dir, { recursive: true });
   const bodyFile = path.join(dir, `${route}-${now}-${process.pid}.txt`);
-  fs.writeFileSync(bodyFile, dispatchBody(route, items));
+  fs.writeFileSync(bodyFile, dispatchBody(route, items, routeConfig));
   return deps.sendFleet({ route, routeConfig, bodyFile });
 }
 
@@ -350,7 +497,8 @@ export async function redispatchAbandoned(state, { config, deps, now, sinceDays 
     if (['done', 'delivered'].includes(record.status)) {
       for (const key of record.itemKeys ?? []) completed.add(key);
     }
-    if (record.status !== 'abandoned' || !(ts(record.sentAt) >= cutoff && ts(record.sentAt) <= now)) continue;
+    if (record.caseTarget && !config.routes[record.route]) config.routes[record.route] = record.caseTarget;
+    if (!canDeliverRecord(record, config) || record.status !== 'abandoned' || !(ts(record.sentAt) >= cutoff && ts(record.sentAt) <= now)) continue;
     if (!config.routes[record.route] || config.routes[record.route].dispatch === false) continue;
     if (!groups.has(record.route)) groups.set(record.route, []);
     groups.get(record.route).push(record);
@@ -449,24 +597,28 @@ function escapePsQuote(s) {
   return s.replace(/'/g, "''");
 }
 
-export function writeDigest({ state, now, reportDir, force = false }) {
+export function writeDigest({ state, now, reportDir, force = false, alternateSeat }) {
   const slot = force ? `forced-${now}` : digestSlot(now); if (!slot || state.digests[slot]) return null;
   const pending = state.unknown.filter(x => !x.reportedAt); if (!pending.length && !force) { state.digests[slot] = now; return null; }
   fs.mkdirSync(reportDir, { recursive: true });
   const stamp = new Date(now + 9 * 3600_000).toISOString().replace(/[-:T]/g, '').slice(0, 12);
-  const name = `inbound-router-${stamp.slice(0,8)}-${stamp.slice(8)}.md`;
+  const job = alternateSeat ? `inbound-router-${alternateSeat}` : 'inbound-router';
+  const name = `${job}-${stamp.slice(0,8)}-${stamp.slice(8)}.md`;
   const file = path.join(reportDir, name);
   const jst = new Date(now + 9 * 3600_000), pad = n => String(n).padStart(2, '0');
   const short = `${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
   const full = `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())} ${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
-  const pc = resolvePc(reportDir);
+  const pc = alternateSeat ?? resolvePc(reportDir);
   const rows = pending.map(x => {
     const i = x.item || x;
-    return `### ${i.title || i.reason || '要判断'}\n- 送信元: ${i.kind === 'gmail' ? i.mailbox : i.network || i.source || ''}\n- 送信者: ${i.sender || ''}\n- 時刻: ${i.time || ''}\n- 本文: ${String(i.text || '').slice(0, 200)}\n- 候補ルート: ${x.candidates?.join(', ') || x.route || 'unknown'}`;
+    return `### ${i.title || i.reason || '要判断'}\n- 送信元: ${i.kind === 'gmail' ? i.mailbox : i.network || i.source || ''}\n- 送信者: ${i.sender || ''}\n- 時刻: ${i.time || ''}\n- 本文: ${String(i.text || '').slice(0, 200)}\n- 候補ルート: ${x.candidates?.join(', ') || x.route || 'unknown'}${candidateLine(i)}`;
   });
   const status = pending.length ? '要判断' : 'OK';
   const body = buildDigestBody(pc, full, status, pending.length, rows);
-  const latest = path.join(reportDir, 'latest-inbound-router.md');
+  const latest = path.join(reportDir, `latest-${job}.md`);
+  // GB-WriteReport also replaces latest, so read the block before calling it.
+  const { block } = splitRunSummary(latest);
+  const latestBody = block ? block + '\n\n' + body : body;
 
   // Try to use PowerShell mutex locking if common.ps1 exists
   const commonPs1 = path.join(path.dirname(reportDir), 'gb-offload', 'common.ps1');
@@ -477,7 +629,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
     const tempBodyFile = path.join(os.tmpdir(), `inbound-router-body-${process.pid}.txt`);
     fs.writeFileSync(tempBodyFile, sectionsOnly, 'utf8');
     try {
-      const psCmd = `& { . '${escapePsQuote(commonPs1)}'; GB-WriteReport -Job 'inbound-router' -Body (Get-Content -LiteralPath '${escapePsQuote(tempBodyFile)}' -Raw -Encoding UTF8) -Flags ${pending.length} -Status '${status}' }`;
+      const psCmd = `& { . '${escapePsQuote(commonPs1)}'; GB-WriteReport -Job '${escapePsQuote(job)}' -Body (Get-Content -LiteralPath '${escapePsQuote(tempBodyFile)}' -Raw -Encoding UTF8) -Flags ${pending.length} -Status '${status}' }`;
       const psResult = run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd]);
       if (psResult.status === 0) {
         // Extract report path from last non-empty line of stdout
@@ -486,7 +638,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
         const targetFile = reportPath && fs.existsSync(reportPath) ? reportPath : file;
         // Write the correct body (single header + sections) to both target and latest
         fs.writeFileSync(targetFile, body, 'utf8');
-        fs.writeFileSync(latest, body, 'utf8');
+        fs.writeFileSync(latest, latestBody, 'utf8');
         // Verify latest
         const verifyContent = fs.readFileSync(latest, 'utf8');
         const headerLines = verifyContent.split(/\r?\n/).filter(l => l.startsWith('# inbound-router '));
@@ -509,7 +661,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
 
   // Fallback: write directly (no common.ps1)
   fs.writeFileSync(file, body, 'utf8');
-  fs.writeFileSync(latest, body, 'utf8');
+  fs.writeFileSync(latest, latestBody, 'utf8');
   const summary = path.join(reportDir, 'summary.md');
   withFileLock(`${summary}.lock`, () => {
     const old = fs.existsSync(summary) ? fs.readFileSync(summary, 'utf8') : '';
@@ -518,7 +670,7 @@ export function writeDigest({ state, now, reportDir, force = false }) {
       const match = line.match(/^\|\s*([a-z][\w-]*)\s*\|/);
       if (match && match[1] !== 'job') summaryRows.set(match[1], line);
     }
-    summaryRows.set('inbound-router', `| inbound-router | ${short} | ${status} | ${pending.length} | ${name} |`);
+    summaryRows.set(job, `| ${job} | ${short} | ${status} | ${pending.length} | ${name} |`);
     const next = `# gb-reports summary  PC=${pc}  updated ${full} JST\n(要判断>0 の行だけ latest-<job>.md の「🚩要判断」を読めばよい)\n\n| job | last | status | 要判断 | file |\n|---|---|---|---|---|\n${[...summaryRows].sort(([a],[b]) => a.localeCompare(b)).map(([,line]) => line).join('\n')}\n`;
     const tmp = `${summary}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, next, 'utf8');
@@ -529,41 +681,210 @@ export function writeDigest({ state, now, reportDir, force = false }) {
   return file;
 }
 
+function loadConfig(root, seat) {
+  const base = readJson(path.join(root, 'config', 'inbound-router.json'), {});
+  const override = readJson(path.join(root, 'config', `inbound-router.${seat}.json`), {});
+  const sources = { ...sourceSettings(base) };
+  for (const [source, entry] of Object.entries(override.sources ?? {})) {
+    sources[source] = entry && typeof entry === 'object' ? { ...sources[source], ...entry } : entry;
+  }
+  return { ...base, ...override, sources, caseRoute: { ...base.caseRoute, ...override.caseRoute } };
+}
+
+function loadCases(home, root, config) {
+  const caseFile = (key, name) => {
+    const file = config.caseRoute?.[key];
+    if (!file) return path.join(home, '.claude', 'case-route', name);
+    return file.startsWith('~/') ? path.resolve(home, file.slice(2)) : path.resolve(root, file);
+  };
+  return readCaseRoutes({
+    catalogFile: caseFile('catalogFile', 'catalog.json'),
+    contactsFile: caseFile('contactsFile', 'contacts.json'),
+  });
+}
+
+function excludeAdjacentAttachments(routed, collected, state, now, config) {
+  const prior = new Map();
+  const delivered = new Set(Object.values(routed.groups).flat());
+  const items = [...routed.routesByItem.keys()].filter(item => item.chatId && item.sender)
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  for (const item of items) {
+    const key = JSON.stringify([item.chatId, item.senderId || item.sender]);
+    const time = Date.parse(item.time);
+    const result = classifyExclusion(item, {
+      config,
+      priorTextDelivered: () => prior.has(key) && time > prior.get(key) && time - prior.get(key) <= 60_000,
+    });
+    if (result.exclude) {
+      collected.exclusions.set(item, result.category);
+      rememberExclusion(state, now, item, result.category);
+      collected.counts[item.kind]--;
+    } else if (delivered.has(item) && hasMessageText(item)) {
+      prior.set(key, time);
+    }
+  }
+  routed.unknown = routed.unknown.filter(item => !collected.exclusions.has(item));
+  for (const [route, group] of Object.entries(routed.groups)) {
+    const kept = group.filter(item => !collected.exclusions.has(item));
+    if (kept.length) routed.groups[route] = kept;
+    else delete routed.groups[route];
+  }
+}
+
+function writeShadowLog(dir, now, items, collected, routed, cases, config) {
+  if (!items.length) return;
+  const logDir = path.join(dir, 'shadow-log');
+  fs.mkdirSync(logDir, { recursive: true });
+  const file = path.join(logDir, `${jstTime(now).slice(0, 10)}.jsonl`);
+  const logged = new Set(fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').flatMap(line => {
+    try { return [JSON.parse(line).itemKey]; } catch { return []; }
+  }) : []);
+  const rows = items.filter(item => !logged.has(itemKey(item))).map(item => JSON.stringify({
+    source: entrance(item), itemKey: itemKey(item), time: item.time, sender: item.sender,
+    title: [...item.title].slice(0, 80).join(''), exclusionCategory: collected.exclusions.get(item) ?? null,
+    caseRoute: routed.casesByItem.get(item) ?? caseRoute(item, cases),
+    route: collected.exclusions.has(item) ? null : routed.routesByItem.get(item) ?? null,
+    recipients: item.kind === 'gmail' ? recipientCategory(item, config) : undefined,
+  }));
+  if (rows.length) fs.appendFileSync(file, rows.join('\n') + '\n');
+}
+
+const SUMMARY_START = '<!-- inbound-router-summary:start -->';
+const SUMMARY_END = '<!-- inbound-router-summary:end -->';
+
+function splitRunSummary(file) {
+  const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const end = old.startsWith(SUMMARY_START) ? old.indexOf(SUMMARY_END) : -1;
+  if (end < 0) return { block: '', rest: old };
+  const boundary = end + SUMMARY_END.length;
+  return { block: old.slice(0, boundary), rest: old.slice(boundary).replace(/^\r?\n(?:\r?\n)?/, '') };
+}
+
+function writeRunSummary({ file, now, state, failures, sources, readCounts, exclusions }) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const { rest } = splitRunSummary(file);
+  const current = exclusionCounts();
+  for (const category of exclusions.values()) current[category]++;
+  const today = state.excluded?.daily[jstTime(now).slice(0, 10)] ?? {};
+  const pending = state.dispatches.filter(record => ['pending', 'sent', 'failed', 'expired'].includes(record.status));
+  const rows = [
+    SUMMARY_START,
+    '## inbound-router 実行結果',
+    `- 最終実行: ${jstTime(now).slice(0, 19).replace('T', ' ')} JST`,
+    `- 結果: ${failures.length ? '失敗' : 'ok'}`,
+    `- 失敗: ${failures.map(({ source, code }) => `${orderField(source)} (${orderField(code)})`).join('、') || 'なし'}`,
+    `- 要判断: ${state.unknown.filter(item => !item.reportedAt).length}件`,
+    `- 未着手の束: ${pending.length}件${pending.length ? `（${pending.slice(0, 3).map(record => record.id).join('、')}）` : ''}`,
+    '- 除外件数（今回 / 本日）',
+    ...EXCLUSION_CATEGORIES.map(category => `  - ${category}: ${current[category]} / ${today[category] ?? 0}`),
+    '- 入口ごとの mode と読み取り件数',
+    ...Object.entries(sources).map(([source, entry]) => `  - ${source}: ${orderField(entry?.mode) || '未設定'} / ${readCounts[source] ?? 0}件`),
+    SUMMARY_END,
+    '',
+  ];
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, rows.join('\n') + (rest ? '\n' + rest : ''));
+  fs.renameSync(tmp, file);
+}
+
 export async function run(options = {}, injected = {}) {
   const started = Date.now(), now = options.now ?? started, home = options.home || process.env.ORGIAST_HOME || os.homedir(), root = options.root || repoRoot;
-  const dir = path.join(home, '.claude', 'inbound-router'), stateFile = options.stateFile || path.join(dir, 'state.json'), logFile = path.join(home, '.claude', 'logs', 'inbound-router.log'), config = options.config || readJson(path.join(root, 'config', 'inbound-router.json'), {}), deps = { ...makeRuntimeDeps({ home, root, driveDeps: injected }), ...injected };
+  const reportDir = options.reportDir || path.join(home, 'gb-reports');
+  const logFile = path.join(home, '.claude', 'logs', 'inbound-router.log');
   const calls = { classify: 0, fleetSend: 0, fleetStatus: 0 };
-  for (const [method, counter] of [['classify', 'classify'], ['sendFleet', 'fleetSend'], ['statusFleet', 'fleetStatus']]) {
-    const original = deps[method];
-    deps[method] = (...args) => { calls[counter]++; return original(...args); };
-  }
-  fs.mkdirSync(dir, { recursive: true }); const lock = path.join(dir, '.lock'); let fd;
-  for (let attempt = 0; attempt < 2; attempt++) { try { fd = fs.openSync(lock, 'wx', 0o600); fs.writeFileSync(fd, String(process.pid)); break; } catch (e) { if (e.code !== 'EEXIST') throw e; let pid; try { pid = Number(fs.readFileSync(lock, 'utf8')); process.kill(pid, 0); return { status: 'locked' }; } catch (check) { if (check.code === 'ESRCH' || !Number.isSafeInteger(pid)) { try { fs.unlinkSync(lock); } catch {} continue; } throw check; } } }
-  if (fd === undefined) return { status: 'locked' };
-  const state = readJson(stateFile, initialState()); state.__file = stateFile; const save = () => { const clean = { ...state }; delete clean.__file; writeJson(stateFile, clean); }; const deadline = started + 13 * 60_000; const stop = () => { if (Date.now() > deadline) throw Object.assign(new Error('budget'), { code: 'budget' }); };
   const plans = [];
+  let state = initialState(), config = {}, lock, fd, mergedSeatState;
+  let summaryFile = path.join(reportDir, 'latest-inbound-router.md');
+  const migrationResult = () => mergedSeatState ? { mergedSeatState } : {};
+  let failures = [], readCounts = {}, exclusions = new Map();
+  const deadline = started + 13 * 60_000;
+  const stop = () => { if (Date.now() > deadline) throw Object.assign(new Error('budget'), { code: 'budget' }); };
   try {
-    if (options.redispatchAbandoned) return await redispatchAbandoned(state, { config, deps, now, sinceDays: options.sinceDays, dryRun: options.dryRun, checkpoint: save });
+    const pc = resolvePc(reportDir);
+    const rawSeat = options.seat ?? process.env.INBOUND_ROUTER_SEAT ?? pc;
+    if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(rawSeat)) throw new Error('invalid_seat');
+    const seat = rawSeat.match(/^\d{3}/)?.[0] ?? rawSeat;
+    const defaultSeat = pc.match(/^\d{3}/)?.[0] ?? pc;
+    const alternateSeat = seat === defaultSeat ? undefined : seat;
+    if (alternateSeat) summaryFile = path.join(reportDir, `latest-inbound-router-${alternateSeat}.md`);
+    const stateRoot = path.join(home, '.claude', 'inbound-router');
+    const legacy = path.join(stateRoot, 'state.json');
+    const seatFile = path.join(stateRoot, seat, 'state.json');
+    const stateFile = options.stateFile || (seat === '000' && !fs.existsSync(seatFile) && fs.existsSync(legacy) ? legacy : seatFile);
+    const dir = path.dirname(stateFile);
+    config = options.config ? { ...options.config } : loadConfig(root, seat);
+    if (config.summaryFile) summaryFile = path.resolve(reportDir, config.summaryFile);
+    config.routes = { ...config.routes };
+    const deps = { ...makeRuntimeDeps({ home, root, stateDir: dir, driveDeps: injected }), ...injected };
+    for (const [method, counter] of [['classify', 'classify'], ['sendFleet', 'fleetSend'], ['statusFleet', 'fleetStatus']]) {
+      const original = deps[method];
+      deps[method] = (...args) => { calls[counter]++; return original(...args); };
+    }
+    fs.mkdirSync(dir, { recursive: true });
+    lock = path.join(dir, '.lock');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        fd = fs.openSync(lock, 'wx', 0o600);
+        fs.writeFileSync(fd, String(process.pid));
+        break;
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+        try {
+          const pid = Number(fs.readFileSync(lock, 'utf8'));
+          // A newly created lock may still be empty while its owner writes its PID.
+          if (!Number.isSafeInteger(pid) || pid <= 0) return { status: 'locked' };
+          process.kill(pid, 0);
+          return { status: 'locked' };
+        } catch (check) {
+          if (check.code === 'ENOENT') continue;
+          if (check.code !== 'ESRCH') throw check;
+          try { fs.unlinkSync(lock); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+        }
+      }
+    }
+    if (fd === undefined) return { status: 'locked' };
+    state = readJson(stateFile, initialState());
+    state.__file = stateFile;
+    const save = () => {
+      const clean = { ...state };
+      delete clean.__file;
+      writeJson(stateFile, clean);
+    };
+    if (seat === '000' && stateFile === legacy && rawSeat !== seat) {
+      mergedSeatState = migrateSeatState({
+        state, source: path.join(stateRoot, rawSeat, 'state.json'), rawSeat, now, dryRun: options.dryRun, save,
+      });
+    }
+    if (options.redispatchAbandoned) {
+      const report = await redispatchAbandoned(state, { config, deps, now, sinceDays: options.sinceDays, dryRun: options.dryRun, checkpoint: save });
+      failures = report.failures;
+      return { ...report, ...migrationResult() };
+    }
     const since = now - (options.sinceMinutes || 60) * 60_000;
+    const sources = sourceSettings(config);
     if (Number.isFinite(options.sinceMinutes) && options.sinceMinutes > 0) {
-      for (const source of ['beeper', ...MAILBOXES.map(mailbox => `gmail:${mailbox}`)]) {
-        state.sources[source] = Math.min(state.sources[source] ?? since, since);
+      for (const [source, entry] of Object.entries(sources)) {
+        if (canRead(entry?.mode)) state.sources[source] = Math.min(state.sources[source] ?? since, since);
       }
     }
 
-    // Clean up old state entries
     cleanupState(state, now);
-
-    const collected = await collectNew({ state, config, since, until: now, deps, checkpoint: options.dryRun ? () => {} : save, stop });
-    if (collected.items.length === 0 && !state.dispatches.some(d => dispatchDue(d, now))) {
-      let digestFile = null; if (!options.dryRun) digestFile = writeDigest({ state, now, reportDir: options.reportDir || path.join(home, 'gb-reports'), force: options.digestNow });
-      const report = { status: collected.failures.length ? 'partial' : 'ok', new: collected.counts, routed: {}, dispatches: 0, unknown: 0, failures: collected.failures, digestFile: digestFile ? path.basename(digestFile) : null, durationMs: Date.now() - started, calls, plans };
-      if (!options.dryRun) { save(); fs.mkdirSync(path.dirname(logFile), { recursive: true }); if (!options.runnerLog) fs.appendFileSync(logFile, `${JSON.stringify(report)}\n`); }
-      recordRun('inbound-router', { changed: false, llmInvoked: false, items: 0, note: report.status });
-      return report;
-    }
-    const routed = await routeItems(collected.items, { config, state, classify: deps.classify, stop });
-    for (const item of routed.unknown) state.unknown.push({ id: itemKey(item), item, candidates: Object.keys(config.routes), time: item.time });
+    // Commit cursors together with the resulting dispatch records, after routing.
+    const collected = await collectNew({ state, config, since, until: now, deps, stop });
+    ({ failures, readCounts, exclusions } = collected);
+    const isShadow = item => modeOf(sources, entrance(item)) === 'shadow';
+    const cases = loadCases(home, root, config);
+    const routeOptions = { config, state, cases, classify: deps.classify, stop };
+    const routed = await routeItems(collected.items.filter(item => !isShadow(item)), routeOptions);
+    const shadow = await routeItems(collected.items.filter(isShadow), {
+      ...routeOptions, config: { ...config, routes: { ...config.routes } },
+      state: { threadRoutes: { ...state.threadRoutes } },
+    });
+    excludeAdjacentAttachments(routed, collected, state, now, config);
+    excludeAdjacentAttachments(shadow, collected, state, now, config);
+    if (!options.dryRun) writeShadowLog(dir, now, collected.read.filter(isShadow), collected, shadow, cases, config);
+    const generalRoutes = Object.keys(config.routes).filter(route => !config.routes[route].caseId);
+    for (const item of routed.unknown) state.unknown.push({ id: itemKey(item), item, candidates: generalRoutes, time: item.time });
     const pending = [];
     for (const [route, items] of Object.entries(routed.groups)) {
       const chunks = dispatchMethod(config) === 'order' ? dispatchChunks(items, config) : [items];
@@ -587,22 +908,33 @@ export async function run(options = {}, injected = {}) {
       }
       save();
     }
-    const failures = collected.failures;
     await retryDispatches(state, { now, deps, config, dryRun: options.dryRun, plans, failures, checkpoint: save });
-    let digestFile = null; if (!options.dryRun) digestFile = writeDigest({ state, now, reportDir: options.reportDir || path.join(home, 'gb-reports'), force: options.digestNow });
-    const preview = options.dryRun ? collected.items.map(item => ({ route: routed.routesByItem.get(item), title: item.title.slice(0, 30), sender: item.sender.slice(0, 20) })) : undefined;
-    const report = { status: collected.failures.length ? 'partial' : 'ok', new: collected.counts, routed: Object.fromEntries(Object.entries(routed.groups).map(([k,v]) => [k,v.length])), dispatches: plans.length, unknown: routed.unknown.length, failures: collected.failures, digestFile: digestFile ? path.basename(digestFile) : null, durationMs: Date.now() - started, calls, plans, ...(preview ? { preview } : {}) };
+    let digestFile = null; if (!options.dryRun) digestFile = writeDigest({ state, now, reportDir, force: options.digestNow, alternateSeat });
+    const preview = options.dryRun ? collected.items.map(item => ({ route: (isShadow(item) ? shadow : routed).routesByItem.get(item), title: item.title.slice(0, 30), sender: item.sender.slice(0, 20) })) : undefined;
+    const report = { status: collected.failures.length ? 'partial' : 'ok', new: collected.counts, routed: Object.fromEntries(Object.entries(routed.groups).map(([k,v]) => [k,v.length])), dispatches: plans.length, unknown: routed.unknown.length, failures: collected.failures, digestFile: digestFile ? path.basename(digestFile) : null, durationMs: Date.now() - started, calls, plans, ...migrationResult(), ...(preview ? { preview } : {}) };
     if (!options.dryRun) { save(); fs.mkdirSync(path.dirname(logFile), { recursive: true }); if (!options.runnerLog) fs.appendFileSync(logFile, `${JSON.stringify(report)}\n`); }
     recordRun('inbound-router', { changed: collected.items.length > 0, llmInvoked: calls.classify > 0, items: collected.items.length, note: report.status });
     return report;
   } catch (e) {
-    const report = { status: 'failed', new: { beeper: 0, gmail: 0, noise: 0 }, routed: {}, dispatches: 0, unknown: 0, failures: [{ source: 'run', code: safeCode(e) }], digestFile: null, durationMs: Date.now() - started, calls, plans };
-    if (!options.dryRun) { try { save(); } catch {} try { fs.mkdirSync(path.dirname(logFile), { recursive: true }); if (!options.runnerLog) fs.appendFileSync(logFile, `${JSON.stringify(report)}\n`); } catch {} }
+    failures.push({ source: 'run', code: safeCode(e) });
+    const report = { status: 'failed', new: { beeper: 0, gmail: 0, noise: 0 }, routed: {}, dispatches: 0, unknown: 0, failures, digestFile: null, durationMs: Date.now() - started, calls, plans, ...migrationResult() };
+    if (!options.dryRun) { try { fs.mkdirSync(path.dirname(logFile), { recursive: true }); if (!options.runnerLog) fs.appendFileSync(logFile, `${JSON.stringify(report)}\n`); } catch {} }
     return report;
-  } finally { if (fd !== undefined) fs.closeSync(fd); try { fs.unlinkSync(lock); } catch {} }
+  } finally {
+    try {
+      if (!options.dryRun && (fd !== undefined || failures.length)) {
+        writeRunSummary({ file: summaryFile, now, state, failures, sources: sourceSettings(config), readCounts, exclusions });
+      }
+    } finally {
+      if (fd !== undefined) {
+        fs.closeSync(fd);
+        try { fs.unlinkSync(lock); } catch {}
+      }
+    }
+  }
 }
 
 if (isEntry(import.meta.url)) {
   const args = process.argv.slice(2), value = (f, d) => { const i = args.indexOf(f); return i >= 0 ? Number(args[i + 1]) : d; };
-  run({ dryRun: args.includes('--dry-run'), runnerLog: args.includes('--runner-log'), digestNow: args.includes('--digest-now'), redispatchAbandoned: args.includes('--redispatch-abandoned'), sinceDays: value('--since-days', 7), sinceMinutes: value('--since-minutes', undefined) }).then(r => { console.log(JSON.stringify(r)); if (!['ok', 'locked'].includes(r.status)) process.exitCode = 1; }).catch(e => { console.error(`inbound-router failed: ${safeCode(e)}`); process.exitCode = 1; });
+  run({ seat: args.includes('--seat') ? (args[args.indexOf('--seat') + 1] ?? '') : undefined, dryRun: args.includes('--dry-run'), runnerLog: args.includes('--runner-log'), digestNow: args.includes('--digest-now'), redispatchAbandoned: args.includes('--redispatch-abandoned'), sinceDays: value('--since-days', 7), sinceMinutes: value('--since-minutes', undefined) }).then(r => { console.log(JSON.stringify(r)); if (!['ok', 'locked'].includes(r.status)) process.exitCode = 1; }).catch(e => { console.error(`inbound-router failed: ${safeCode(e)}`); process.exitCode = 1; });
 }

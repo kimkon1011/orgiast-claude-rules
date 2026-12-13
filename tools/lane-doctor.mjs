@@ -439,6 +439,12 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       }
       const wslServiceFailure = p === 'codex' && /Wsl\/Service|ERROR_SERVICE_DISABLED|LxssManager|\bHCS\b|サービスは無効|cannot be started|要素が見つかりません/i.test(text);
       const missingWslWithShortError = p === 'codex' && String(result.probeErrorText ?? text).trim().length < 5 && (result.wslDistros == null || result.wslDistros === '');
+      const unresponsiveWslProbe = platform === 'win32' && p === 'codex' && (result.timedOut || /(?:WSL|wsl\.exe|LxssManager).{0,160}(?:timed?\s*out|unresponsive|not responding|hung|hang|frozen|stuck|無応答|応答(?:が)?(?:ありません|なし)|固着)|(?:timed?\s*out|unresponsive|not responding|hung|hang|frozen|stuck|無応答|応答(?:が)?(?:ありません|なし)|固着).{0,160}(?:WSL|wsl\.exe|LxssManager)/is.test(text));
+      if (unresponsiveWslProbe && (health.lanes[p].reason === 'probe_failed' || health.lanes[p].reason === 'probe_failed:timeout')) Object.assign(health.lanes[p], {
+        reason: 'dead:physical_operation',
+        tried: 'Codex probe のタイムアウト・出力から WSL サービスの無応答または固着を確認',
+        userFix: '管理者権限で WSL サービスを再起動する。必要なら管理者 PowerShell で wsl.exe --shutdown 後に WSL を再起動する。'
+      });
       if (health.lanes[p].reason === 'probe_failed' && (wslServiceFailure || missingWslWithShortError)) Object.assign(health.lanes[p], {
         reason: 'dead:physical_operation',
         tried: 'Codex probe と WSL ディストリビューション列挙で WSL サービス状態を確認',

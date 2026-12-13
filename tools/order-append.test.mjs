@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // order-append: 既存ID残存で合格 / 既存ID欠落で失敗 / 新ID不在で失敗
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { appendOrder, verifyAppend, buildAppended } from './order-append.mjs';
@@ -39,4 +41,17 @@ test('既存と同じIDの追記は拒否する', () => {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'order-append-')), 'order-018.md');
   fs.writeFileSync(f, BEFORE);
   assert.throws(() => appendOrder(f, '指示ID: A-1\n内容: 重複'), /既に存在/);
+});
+
+test('見出しにしか指示IDがない新指示はCLIがexit 1で拒否する', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'order-append-'));
+  const file = path.join(dir, 'order.md');
+  const body = path.join(dir, 'body.md');
+  fs.writeFileSync(file, BEFORE);
+  fs.writeFileSync(body, '## 相談 指示ID: 20261212-1655-014-fuwa-routing-design（ふわ）\n内容');
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./order-append.mjs', import.meta.url)),
+    '--file', file, '--body-file', body], { encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /指示ID: 行が必要/);
+  assert.equal(fs.readFileSync(file, 'utf8'), BEFORE);
 });

@@ -2,6 +2,23 @@
 
 値そのものは記載しない。取得: `node tools/onboarding-sync.mjs --keys-only --force`。
 
+## tool-stall-park-gate
+
+エラーのアカウント・ワークスペース・ホストを確認し、別アカウント・既存セッション・別PCの認証の複製・APIを試す。試した結果を本文に `[TOOL-STALL-ROUTES: 別アカウント=失敗; 認証の複製=失敗]` のように2件以上記載する。
+2026-12-19 21:00 JSTまでは警告。その後はStopで差し戻す。`TOOL_STALL_PARK_GATE=off` で無効にできる。
+
+## account-ledger-gate
+
+Stop gate: そのターンにブラウザ操作または登録画面 URL とアカウント作成文があり、保存・別環境サインイン・台帳のカードが揃っていない場合に停止する。他の AI によるアカウント作成を報告するだけなら warn とする。
+
+- パスワードを正規の保存先へ保存し、credentials 一覧で対象ドメインが1件以上あることを確認する。
+- 作成時のセッションを使わない新しいブラウザで、保存ログインだけでサインインできることを確認する。
+- `node tools/ai-account-ledger.mjs add …` を実行し、続けて `prove …` で保存証拠と別環境サインインの証拠を記録する。
+- `node tools/ai-account-ledger.mjs check` が exit 0 になることを確認してから終了する。
+- 停止するには `ACCOUNT_LEDGER_GATE=off`、警告だけにするには `ACCOUNT_LEDGER_GATE=warn` を設定する。
+
+正本: RULES-MASTER「AI が外部アカウントを作ったら、同じ作業の中で『保存 → 別環境サインイン → 台帳』まで終える」。
+
 ## unrequested-automation-gate
 
 PreToolUse gate: 人へ自動で届く通知と定期実行を同時に新設する変更を、依頼元の記録がない場合に block する。
@@ -468,3 +485,15 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 ## progress-handoff-check
 
 停止理由・再開確認時刻・代替経路をkim-inboxと最終メッセージへ。決定済み社内連絡は整合性チェック後に送信・読み戻し。明示的送信禁止時は本文案をREPORTに残す。別アカウントの担当PCへ委譲可能なら即時実行し、再開確認はリセットより遅らせない。
+
+## unverified-checkable-fact-gate
+
+未確認と書く前や第三者への確認文へ入れる前に、Drive と Gmail を検索して結果を書く。
+同じ応答に `探した場所: Drive「<検索語>」n件、Gmail「<検索語>」n件` と記載する。
+文書・メールに存在しない種類の情報だけ `[UNVERIFIED-OK: <8文字以上の理由>]` で除外できる。
+
+## user-task-delegation-stop-gate
+
+購入・手配・支払い・予約・調査は相手に頼まず、AI が自分で行って結果だけを伝える文面へ直す。
+人にしかできないこと（現物の状態確認・現地作業・本人確認）だけ、`[HUMAN-ONLY: 理由]` を付けて依頼する。
+用件が混ざっている場合は、調達・購入・支払いの件を本文から外し、AI 側で片付けてから結果を伝える。

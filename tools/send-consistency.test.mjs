@@ -334,6 +334,7 @@ test('dedupeKey無し: 本文が似ている送信済みで従来どおりDUP_AL
   };
   const result = checkSendConsistency({
     channel: 'discord',
+    now: base.now,
     to: 'customer@example.com',
     subject: '',
     text,
@@ -369,6 +370,7 @@ test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
   };
   const dupeResult = checkSendConsistency({
     channel: 'discord',
+    now: base.now,
     to: 'customer@example.com',
     subject: '',
     text: textB,
@@ -380,6 +382,7 @@ test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
   // 本題: dedupeKey が異なれば DUP_ALREADY_SENT が出ない
   const result = checkSendConsistency({
     channel: 'discord',
+    now: base.now,
     to: 'customer@example.com',
     subject: '',
     dedupeKey: 'job-refresh:work_2222222:2026-11-30',
@@ -399,6 +402,7 @@ test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
 test('dedupeKey同一: 同キーならDUP_ALREADY_SENTが出る', () => {
   const result = checkSendConsistency({
     channel: 'discord',
+    now: base.now,
     to: 'customer@example.com',
     subject: '',
     dedupeKey: 'job-refresh:work_1111111:2026-11-29',

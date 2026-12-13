@@ -1,7 +1,7 @@
-# session-status  PC=008  host=008XPS8300  updated 2026-12-13 11:08 JST
+# session-status  PC=008  host=008XPS8300  updated 2026-12-13 12:08 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "configDirectory": "C:\\Users\\user\\
-- 案件数: 246
+- 案件数: 245
 
 - 008・.stall-sweeper・停止・最終更新 12/02 04:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・20261126-エイト・停止・最終更新 11/26 15:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -23,7 +23,7 @@
 - 008・data-008・停止・最終更新 12/10 05:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・deadline-sweep-1124・停止・最終更新 11/24 10:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・event-slides-1124・停止・最終更新 11/24 17:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 008・followup-ledger・停止・最終更新 12/13 11:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 008・followup-ledger・停止・最終更新 12/13 11:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・from-015-154-155-1127・停止・最終更新 11/27 08:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・fuwa-sync-1128・停止・最終更新 11/28 22:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・gakkai-tm-inquiry-008pack・停止・最終更新 11/27 22:20、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -214,7 +214,6 @@
 - 008・t1824u-gas-bounce-008-1205・金さん待ち・最終更新 12/10 02:24、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 008・t1824u-gas-reauth-008-1205・停止・最終更新 12/10 09:53、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 008・t1824u-gas-reauth-008b-1205・停止・最終更新 12/05 17:07、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
-- 008・t1827u-kazuaki-yayoi-008-1205・完了・最終更新 12/10 11:26、STATUS.mdなし、DONEあり、REPORTあり、次の手順が未着手・期限なし・次:なし
 - 008・t1827u-kazuaki-yayoi-008b-1205・停止・最終更新 12/05 16:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 008・t1828u-eight-line-send-008-1205・停止・最終更新 12/05 16:13、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 008・t1828u-lb-pm-sheet-008-1205・停止・最終更新 12/05 16:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

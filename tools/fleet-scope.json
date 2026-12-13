@@ -324,6 +324,18 @@
       "reason": "全PCの同期hookをイベント単位で1本に集約するディスパッチャ（PC過負荷対策 #1568）"
     },
     {
+      "path": "tools/approval-waiting-feed.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "各PCの Stop hook で承認待ちフィードを更新する CLI"
+    },
+    {
+      "path": "tools/lib/approval-waiting-feed.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "承認待ちフィードの実行時依存"
+    },
+    {
       "path": "tools/hook-dispatch-benchmark.mjs",
       "scope": "fleet",
       "step": "classifier-settings",

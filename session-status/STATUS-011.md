@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-13 10:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-13 11:07 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 259
+- 案件数: 261
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/13 09:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/13 10:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -191,7 +191,7 @@
 - 011・order-011-20261212-2112-004-lahaina-beds24-form-route-to011-r1・停止・011 からはラハイナの Gmail と Beds24 のログイン情報が使えず、フォームも 403 になる（summary-011.md の 1955 の節で 02:21 に確認済み）・期限2026-12-12 23:00（過ぎている）・次:004 の牛窓プロファイルからリクエストフォームで送る（004 の復旧待ち）
 - 011・order-011-20261212-2120-004-lahaina-ota-direct-registration-to011-r1・停止・011 の Chrome にラハイナ（牛窓）のプロファイルがなく、ラハイナの Gmail にも入れないため、OTA のアカウントを作れない。全体計画だけ summary-011.md に記録済み。料金表の指示 20261212-1828 が見つからない。・期限2026-12-13 12:00（全体計画の記録。011 の分は記録済み）・次:004 のポーラーを復旧するか、ふわが実行する。ふわに料金表 1828 の再掲を求める。
 - 011・order-011-20261212-2135-004-lahaina-ota-scope-extension-to011-r1・停止・同じ件を order-011-20261212-2120-004-lahaina-ota-direct-registration-to011-r1 が扱い済み（主要OTA全体の計画を summary-011.md に記録）。011 には牛窓プロファイルがなく、登録できない。・期限なし・次:2120 側で kim が実行先（004/ふわ）を選んだあと、その席で登録する。この席で追加の作業はない。
-- 011・order-011-20261212-2135-014-approval-waiting-stall-to011-r1・進行中・未対応を確認（014 は nightly-sweep-omission のみ PR #3904 で対応）。設計確定、Codex へ実装依頼中・期限2026-12-13 12:00・次:Codex の結果を検証→PR→マージ→011 に定期照合タスク登録→summary-011 へ報告
+- 011・order-011-20261212-2135-014-approval-waiting-stall-to011-r1・完了・014 が PR #3911 で対応済み（CI 4本 pass・未マージ）。011 は重複PRを出さず DONE.txt と summary-011 に記録・期限なし・次:なし（PR #3911 のマージは金さん判断。011 のローカルブランチ feat/approval-waiting-feed-011 は参考として残置）
 - 011・order-011-20261212-2145-004-lahaina-dayuse-listing-to011-r1・金さん待ち・2145 は 2155 のリストで代替済み（DONE）。2155 の掲載実行には、ラハイナ名義での登録（牛窓プロファイルが必要）と、社外への修正依頼の承認が必要。011 にはその経路がない。・期限2026-12-14 12:00（2155 の記録期限）・次:金さんが「004 で実行」と決めたら、004 が 2155 の優先順で登録する。修正依頼（おでかけわんこ部のフォーム・イヌトミィ）は、金さんの「送ってよい」の後に送る。
 - 011・order-011-20261212-2155-004-lahaina-dayuse-listing-master-to011-r1・完了・最終更新 12/13 03:32、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 011・order-011-20261212-2331-011-offload-e2etest2・完了・3行要約を e2e-summary.txt に書いた（安いAI=OpenRouter経由 deepseek-v4-flash）・期限なし・次:なし（usage-011.md への記録はセッション終了時に追記される想定）
@@ -199,9 +199,11 @@
 - 011・order-011-20261212-decision-tiers・停止・最終更新 12/12 06:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261213-0655-004-lahaina-dayuse-go-to011-r1・進行中（完了間近）・X-0142の評価レポート作成・PR #3916作成済み、CIテストpending。docs only変更で通過見込み・期限なし・次:CI通過後、自動マージを確認。PR #3916がマージされたら、次の残TODO（X-0141）へ進む
 - 011・order-011-20261213-0700-004-lahaina-dayuse-url-report-to011-r1・完了・元の指示 20261213-0700-004-lahaina-dayuse-url-report は、summary-011 の 12/13 08:50 の節（0655 と一緒）で処理済み。新しく作業することはない・期限なし・次:なし（掲載完了URLは、実際に掲載する 004 が summary-004 に書く）
-- 011・order-011-20261213-0911-011-inbound-sales-6354dd・金さん待ち・スプリントへの片面続行了承メールの送信承認待ち（下書き作成・読み戻し済み）・期限2026-12-13 中（12/14出荷・12/15必着のため）・次:「送ってよい」なら node tools/gmail-draft.mjs --send r-5018945562644790096 --user seisaku-team@orgiast.jp
+- 011・order-011-20261213-0911-011-inbound-sales-6354dd・金さん待ち・スプリントへの片面続行了承メールの送信承認待ち（下書き作成・読み戻し済み）・期限2026-12-13 中（12/14出荷・12/15必着のため）・次:差し替え済み。送るのは 1011 の修正版 r6441050956473112710（旧 r-5018945562644790096 は送らない）
 - 011・order-011-20261213-0926-011-inbound-sales-594403・完了・振り分けられた項目は自社の未送信下書きで、先行指示 20261213-0911-011 と重複・期限なし・次:なし（送信承認は 0911 側で kim 待ち）
-- 011・order-011-20261213-1023-011-rules-pointer-and-dup-cleanup・停止・最終更新 12/13 10:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261213-1011-011-inbound-sales-bdce8b・金さん待ち・スプリントへの片面続行の返信（佐藤さん指示の「裏面真っ白・加工なし」入りの修正版下書き r6441050956473112710）の送信承認待ち・期限2026-12-13 23:59（12/14出荷）・次:「送ってよい」なら gmail-draft --send r6441050956473112710、旧下書き r-5018945562644790096 は送らず削除可否を聞く
+- 011・order-011-20261213-1023-011-rules-pointer-and-dup-cleanup・進行中・調査と設計（依頼書A・B）まで完了。セッション上限のため区切り。実装（Codex）は未着手・期限2026-12-16 18:00・次:短いパス（例 C:\wt011a・C:\wt011b）に origin/main から worktree を2つ作る（$W/repo は長いパスで展開に失敗した残骸。使わない）→ spec-A を codex-do で実装→PR→CI→マージ／spec-B も同様→マージ後に全PCの fleet-beacon で convergeGbReportsSync=
+- 011・order-011-20261213-1026-011-inbound-sales-282c95・金さん待ち・スプリント返信の修正版下書き（r6441050956473112710）の送信承認待ち。この指示は自社下書きの重複振り分けで、対応不要・期限2026-12-13 中（12/14 出荷のため）・次:kim が「スプリント 送ってよい」と言ったら修正版を送る（0911 側のセッションで管理）
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -39,6 +39,14 @@ const PROVIDERS = {
   claude_haiku: { provider: 'openrouter', model: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5' },
 };
 
+const ROUTING_CATEGORY = { creative: 'other', extraction: 'extraction', document: 'summarize', operations: 'other' };
+export function llmArgsForTask(provider, task) {
+  const p = PROVIDERS[provider];
+  return [LLM_ASK, '--provider', p.provider, '--model', p.model,
+    '--category', ROUTING_CATEGORY[task.category] || 'other', '--prefer-provider',
+    '--max', '800', '--no-fallback', task.prompt];
+}
+
 const DEFAULT_PROVIDERS = ['gemini', 'groq', 'deepseek', 'kimi'];
 
 // ============================================================
@@ -239,11 +247,7 @@ async function runTask(providerKey, task, timeoutMs = DEFAULT_TIMEOUT_MS) {
 
   const start = Date.now();
   try {
-    const args = [
-      LLM_ASK, '--provider', p.provider, '--model', p.model,
-      '--max', '800', '--no-fallback',
-      task.prompt,
-    ];
+    const args = llmArgsForTask(providerKey, task);
     const { stdout, stderr } = await execute(process.execPath, args, {
       env: process.env, maxBuffer: 1024 * 100, timeout: timeoutMs,
     });

@@ -166,7 +166,7 @@ export async function execute(argv, {
     let fallback = false;
     if (sources.length) {
       const prompt = buildPrompt(options, sources);
-      const response = await runChild('llm-ask.mjs', ['--provider', 'gemini', '--system', SYSTEM, prompt], { spawnFn, timeout: options.timeout });
+      const response = await runChild('llm-ask.mjs', ['--category', 'extraction', '--provider', 'gemini', '--system', SYSTEM, prompt], { spawnFn, timeout: options.timeout });
       try {
         candidates = extractCandidates(response);
         const sourceUrls = new Set(sources.map((item) => item.url));

@@ -98,6 +98,10 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     add(`UNVERIFIED_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '取得不能', '実装済みの読み取りに失敗したため停止');
   }
   for (const field of input.degraded || []) add(`DEGRADED_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '取得が時間切れ', `未確認: ${field}（取得が時間切れ。他の重複照合は実施済み）`, { severity: 'warning' });
+  for (const item of input.unavailable || []) {
+    const field = item.field || 'Gmail';
+    add(`UNAVAILABLE_${field}`, CONSISTENCY_ITEM[field] || 3, `${item.account ? `${item.account} ` : ''}${field}`, '照合済み', item.reason, `この席では取得できません: ${item.reason}`, { severity: 'warning' });
+  }
   for (const field of input.unsupported || []) {
     const support = CHANNEL_ITEM_SUPPORT[input.channel]?.[field];
     const warning = support === 'optional' || support === 'unsupported';

@@ -1,1 +1,153 @@
-{"_note":"安いAI振り分けの設定 (指示文ではなく設定で固定する。2026-12-08 金さん定義: 安いAI = Claude内モデル切替だけではなく Gemini/DeepSeek 等の外部AIを役割分担で使うこと)","categories":{"classification":{"aggregate":true,"lane":"llm-ask","maxCallsPerRun":200,"model":"deepseek/deepseek-v4-flash","provider":"deepseek"},"code_routine":{"lane":"cheap-code","model":"deepseek/deepseek-v4-flash","provider":"deepseek"},"digest":{"lane":"llm-ask","model":"openai/gpt-oss-120b","provider":"openrouter"},"extraction":{"lane":"llm-ask","model":"deepseek/deepseek-v4-flash","provider":"deepseek"},"jp_reply_draft":{"lane":"llm-ask","model":"openai/gpt-oss-120b","provider":"openrouter"},"summarize":{"lane":"llm-ask","model":"openai/gpt-oss-120b","provider":"openrouter"}},"claudeOnly":["final_judgment","external_send_approval","payment","contract"],"opusRule":"opus は reason 10文字以上が必須。記録できない場合は起動しない","routineLane":"cheap-code","routineModel":"deepseek/deepseek-v4-flash","routineProvider":"deepseek","supervisorModel":"sonnet","usageLog":"全起動は model-usage.jsonl と executor-usage.jsonl (安いAI台帳) に記録し、gb-reports usage-<PC>.md の実行ログへ同期する"}
+{
+  "_note": "安いAI振り分けの設定 (指示文ではなく設定で固定する。2026-12-08 金さん定義: 安いAI = Claude内モデル切替だけではなく Gemini/DeepSeek 等の外部AIを役割分担で使うこと。2026-12-11 追加: ふわ (Muse) が Max プランになり定額で相当量が使えるため、作業量あたりのコストは現行AIの中で最安級。ふわを有力な振り分け先として組み込む)",
+  "categories": {
+    "classification": {
+      "aggregate": true,
+      "lane": "llm-ask",
+      "maxCallsPerRun": 200,
+      "model": "deepseek/deepseek-v4-flash",
+      "provider": "deepseek"
+    },
+    "code_routine": {
+      "lane": "cheap-code",
+      "model": "deepseek/deepseek-v4-flash",
+      "provider": "deepseek"
+    },
+    "digest": {
+      "lane": "fuwa",
+      "provider": "fuwa",
+      "model": "claude-max (fuwa)",
+      "fallback": {
+        "lane": "llm-ask",
+        "provider": "openrouter",
+        "model": "openai/gpt-oss-120b",
+        "chain": "non-metered"
+      }
+    },
+    "extraction": {
+      "lane": "fuwa",
+      "provider": "fuwa",
+      "model": "claude-max (fuwa)",
+      "fallback": {
+        "lane": "llm-ask",
+        "provider": "deepseek",
+        "model": "deepseek/deepseek-v4-flash"
+      }
+    },
+    "jp_reply_draft": {
+      "lane": "fuwa",
+      "provider": "fuwa",
+      "model": "claude-max (fuwa)",
+      "fallback": {
+        "lane": "llm-ask",
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b",
+        "chain": "non-metered"
+      }
+    },
+    "summarize": {
+      "lane": "fuwa",
+      "provider": "fuwa",
+      "model": "claude-max (fuwa)",
+      "fallback": {
+        "lane": "llm-ask",
+        "provider": "openrouter",
+        "model": "openai/gpt-oss-120b"
+      }
+    },
+    "health_probe": {
+      "lane": "any",
+      "description": "死活確認・出力数トークン・集計で区別するため"
+    },
+    "web_research": {
+      "lane": "llm-ask"
+    },
+    "x_research": {
+      "lane": "grok",
+      "provider": "grok"
+    },
+    "implement": {
+      "lane": "codex"
+    },
+    "general": {
+      "lane": "llm-ask"
+    }
+  },
+  "claudeOnly": [
+    "final_judgment",
+    "external_send_approval",
+    "payment",
+    "contract"
+  ],
+  "opusRule": "既定は opus（理由不要）。sonnet は切り出した簡単な作業だけで reason 10文字以上が必須。記録できない場合は起動しない",
+  "routineLane": "cheap-code",
+  "routineModel": "deepseek/deepseek-v4-flash",
+  "routineProvider": "deepseek",
+  "supervisorModel": "opus",
+  "usageLog": "全起動は model-usage.jsonl と executor-usage.jsonl (安いAI台帳) に記録し、gb-reports usage-<PC>.md の実行ログへ同期する",
+  "lanes": {
+    "fuwa": {
+      "what": "ふわ (Muse / Muse, Maxプラン・定額)",
+      "costNote": "定額のため追加コストほぼゼロで相当量を処理できる。作業量あたり単価は現行の選択肢の中で最安級 (2026-12-11 金さん判断)",
+      "delegateVia": "gb-reports の order またはグロボ経由の受け渡しで ふわ へ依頼し、結果は gb-reports / GitHub へ戻す",
+      "goodFor": [
+        "summarize",
+        "digest",
+        "jp_reply_draft",
+        "extraction",
+        "bulk_processing",
+        "overflow_when_other_lanes_capped"
+      ],
+      "recordAs": "executor-usage.jsonl に lane=fuwa として記録する"
+    }
+  },
+  "meteredProviders": [
+    "openrouter",
+    "deepseek",
+    "gemini",
+    "grok",
+    "kimi",
+    "mistral",
+    "claude",
+    "anthropic"
+  ],
+  "callerDefaults": {
+    "autopilot-tick.mjs": "classification",
+    "batch-run.mjs": "general",
+    "benchmark-20tasks.mjs": "general",
+    "benchmark-model-routing.mjs": "general",
+    "cheap-code.mjs": "code_routine",
+    "codex-do.mjs": "implement",
+    "context-retention-bench.mjs": "general",
+    "cost-weekly-improve.mjs": "summarize",
+    "customer-data-local-vs-cloud.mjs": "extraction",
+    "deepseek-ask.mjs": "general",
+    "discord-dm-drafts.mjs": "jp_reply_draft",
+    "gemini-mcp-usage-hook.mjs": "general",
+    "glm-code.mjs": "code_routine",
+    "grok-ask.mjs": "x_research",
+    "grok-research.mjs": "x_research",
+    "grok-x-fetch.mjs": "x_fetch",
+    "gtasks-loop.mjs": "classification",
+    "handoff-audit-gate.mjs": "classification",
+    "lane-doctor.mjs": "health_probe",
+    "leak-search.mjs": "classification",
+    "line-digest.mjs": "digest",
+    "meet-cue.mjs": "general",
+    "ollama-ask.mjs": "general",
+    "plain-ja.mjs": "general",
+    "report-length-gate.mjs": "classification",
+    "session-triage.mjs": "classification",
+    "stalled-session-resume.mjs": "health_probe",
+    "tetsuko-growth-loop.mjs": "general",
+    "venue-search.mjs": "extraction",
+    "web-search.mjs": "web_research",
+    "x0057-ai-news-pipeline.mjs": "general",
+    "autoreply-llm.mjs": "jp_reply_draft"
+  },
+  "meteredBlockedCategories": [
+    "digest",
+    "jp_reply_draft",
+    "jp_reply"
+  ]
+}

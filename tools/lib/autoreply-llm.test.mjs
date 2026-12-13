@@ -30,17 +30,17 @@ test('REPLY_CHAIN は gpt-oss → OpenRouter deepseek → gemini → kimi', () =
   ]);
 });
 
-test('直APIが402でも gpt-oss を kimi-k3 より先に使う', async () => {
+test('groq が402でも前払いgensparkを使い従量へ流さない', async () => {
   const home = homeWithKeys();
   const calls = [];
   const llm = createLlm({
-    home, sleepImpl: async () => {},
+    home, sleepImpl: async () => {}, spawnImpl: () => { throw new Error('fixture unavailable'); },
     fetchImpl: async (url, init) => {
       const body = JSON.parse(init.body);
       calls.push({ url: String(url), model: body.model });
       if (/googleapis/.test(url) || /api\.deepseek\.com/.test(url)) return new Response('no balance', { status: 402 });
       if (/groq/.test(url)) return new Response('no balance', { status: 402 });
-      if (body.model === 'openai/gpt-oss-120b') return new Response(JSON.stringify({ choices: [{ message: { content: '日本語の返信です' } }] }), { status: 200 });
+      if (/genspark/.test(url)) return new Response(JSON.stringify({ choices: [{ message: { content: '日本語の返信です' } }] }), { status: 200 });
       if (/kimi/.test(body.model)) return new Response(JSON.stringify({ choices: [{ message: { content: 'kimi' } }] }), { status: 200 });
       return new Response('no', { status: 402 });
     },
@@ -48,15 +48,16 @@ test('直APIが402でも gpt-oss を kimi-k3 より先に使う', async () => {
   assert.equal(await llm({ category: 'jp_reply', system: 'sys', input: { question: '質問' } }), '日本語の返信です');
   assert.match(calls[0].url, /groq/);
   assert.equal(calls.some((call) => /kimi/.test(call.model)), false);
-  assert.ok(calls.some((call) => call.model === 'openai/gpt-oss-120b' && /openrouter/.test(call.url)));
+  assert.ok(calls.some((call) => /genspark/.test(call.url)));
+  assert.equal(calls.some((call) => /openrouter|googleapis/.test(call.url)), false);
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-test('gpt-oss が失敗しても deepseek-v4-flash を kimi-k3 より先に使う', async () => {
+test('非従量が全滅したらdeepseek・kimiへ流さず保留', async () => {
   const home = homeWithKeys();
   const calls = [];
   const llm = createLlm({
-    home, sleepImpl: async () => {},
+    home, sleepImpl: async () => {}, spawnImpl: () => { throw new Error('fixture unavailable'); },
     fetchImpl: async (url, init) => {
       const body = JSON.parse(init.body);
       calls.push({ url: String(url), model: body.model });
@@ -67,12 +68,22 @@ test('gpt-oss が失敗しても deepseek-v4-flash を kimi-k3 より先に使�
       return new Response('no', { status: 402 });
     },
   });
-  assert.equal(await llm({ category: 'jp_reply', system: 'sys', input: { question: '質問' } }), 'deepseek返信');
-  assert.equal(calls.some((call) => /kimi/.test(call.model)), false);
-  assert.ok(calls.some((call) => /deepseek-v4-flash/.test(call.model) && /openrouter/.test(call.url)));
-  const deepseekAt = calls.findIndex((call) => /deepseek-v4-flash/.test(call.model));
-  const geminiAt = calls.findIndex((call) => /googleapis/.test(call.url));
-  assert.ok(deepseekAt >= 0);
-  assert.ok(geminiAt === -1 || deepseekAt < geminiAt);
+  await assert.rejects(llm({ category: 'jp_reply', system: 'sys', input: { question: '質問' } }), error => error.exitCode === 75);
+  assert.deepEqual(calls.map(call => new URL(call.url).hostname), ['api.groq.com', 'www.genspark.ai']);
   fs.rmSync(home, { recursive: true, force: true });
+});
+
+test('image reply draft uses extraction and preserves image payload', async t => {
+  const home = homeWithKeys(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  let requests = 0;
+  const llm = createLlm({ home, spawnImpl: () => { throw new Error('must not spawn'); }, fetchImpl: async (url, init) => {
+    requests++;
+    assert.match(url, /googleapis/);
+    assert.equal(JSON.parse(init.body).messages.at(-1).content[1].type, 'image_url');
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'OCR' } }] }));
+  } });
+  assert.equal(await llm({ category: 'jp_reply_draft', system: 'test', input: { images: [{ dataUrl: 'data:image/png;base64,aW1hZ2U=' }] } }), 'OCR');
+  assert.equal(requests, 1);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows[0].category, 'extraction');
 });

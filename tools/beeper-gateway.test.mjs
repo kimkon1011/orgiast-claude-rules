@@ -153,6 +153,19 @@ test('中継: 送信はテキストのみ・本文はログに残さない・上
   });
 });
 
+test('gateway入口は空約束を403で止め、具体期限つき約束を通す', async () => {
+  await withGateway(async ({ base, calls }) => {
+    const h = { Authorization: 'Bearer gw-secret', 'Content-Type': 'application/json' };
+    const post = text => fetch(`${base}/v1/chats/external/messages`, { method: 'POST', headers: h, body: JSON.stringify({ text }) });
+    const blocked = await post('ありがとうございます。届け先の住所は確認してすぐこちらから返します。（AIが代理で送信しています）');
+    assert.equal(blocked.status, 403);
+    assert.ok((await blocked.json()).violations.some(item => item.code === 'EMPTY_PROMISE'));
+    assert.equal(calls.length, 0);
+    assert.equal((await post('届け先は本社（栃木県鹿沼市上野町281-4）でお願いします。12月12日15時までに作業届の控えをお送りします。')).status, 200);
+    assert.equal(calls.length, 1);
+  });
+});
+
 test('resolveBeeperTarget: 中継設定があれば中継を優先（Beeper 本体は 000 だけ）', () => {
   const dir = tmp();
   const cfg = path.join(dir, 'gw.json');

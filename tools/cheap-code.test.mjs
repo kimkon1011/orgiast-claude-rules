@@ -213,6 +213,18 @@ test('402/Insufficient Balance と 429/Usage limit を分類し失敗台帳とco
   assert.equal(JSON.parse(fs.readFileSync(path.join(claude, 'provider-cooldown.json'))).deepseek.until, now + 86400000);
 });
 
+test('ORDER_ID と hook 由来を executor-usage に付与する', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-code-order-'));
+  process.env.ORDER_ID = 'order-123'; delete process.env.ORDER_VIA_HOOK;
+  let row = appendUsageLedger({ home, provider:'deepseek', model:'x', promptChars:4, outputChars:4, secs:1, ok:true });
+  assert.equal(row.order, 'order-123');
+  process.env.ORDER_VIA_HOOK = '1';
+  row = appendUsageLedger({ home, provider:'deepseek', model:'x', promptChars:4, outputChars:4, secs:1, ok:true });
+  assert.equal(row.order, 'order-123');
+  assert.equal(row.via, 'hook');
+  delete process.env.ORDER_ID; delete process.env.ORDER_VIA_HOOK;
+});
+
 test('401/403 の恒久認証エラーも課金停止系として分類する', () => {
   assert.equal(detectBillingFailure('HTTP 401 Unauthorized: invalid API key'), 401);
   assert.equal(detectBillingFailure('HTTP 403 Forbidden'), 403);
@@ -316,4 +328,13 @@ exit 0
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), 'OK');
   assert.ok(result.stderr.split(/\r?\n/).includes(warning));
+});
+
+test('direct cheap-code ledger records categories for work and exact probes', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-category-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  for (const [prompt, expected] of [['Implement this', 'code_routine'], ['Reply with exactly: ok', 'health_probe']]) {
+    const row = appendUsageLedger({ home, provider: 'deepseek', model: 'test', prompt, promptChars: prompt.length, outputChars: 4, secs: 1, ok: true });
+    assert.equal(row.category, expected); assert.equal(row.caller, 'cheap-code.mjs');
+  }
 });

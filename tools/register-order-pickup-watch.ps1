@@ -1,5 +1,5 @@
 ﻿param(
-  [string]$RepoDir = "$env:USERPROFILE\.claude\nightly-repo",
+  [string]$RepoDir,
   [ValidateSet('Watch', 'Ack')]
   [string]$Mode = 'Watch',
   [string]$Pc,
@@ -7,6 +7,10 @@
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
+if (-not $RepoDir) {
+  $RepoDir = Resolve-RegisterRepoRoot -Fallback (Split-Path -Parent $PSScriptRoot) -RequiredPaths @('tools\order-pickup-watch.mjs', 'tools\order-pickup-ack.mjs')
+}
 $taskName = if ($Mode -eq 'Ack') { 'OrgiastOrderPickupAck' } else { 'OrgiastOrderPickupWatch' }
 $node = (Get-Command node.exe -ErrorAction Stop).Source
 $script = Join-Path $RepoDir $(if ($Mode -eq 'Ack') { 'tools\order-pickup-ack.mjs' } else { 'tools\order-pickup-watch.mjs' })
@@ -31,6 +35,6 @@ if ($WhatIf) { Write-Output 'WhatIf: 登録しません'; return }
 $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $arguments -WorkingDirectory $RepoDir
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15)
 $principal = New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew
+$settings = New-ScheduledTaskSettingsSet -Priority 4 -StartWhenAvailable -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Write-Output "登録完了: $taskName"

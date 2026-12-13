@@ -41,7 +41,7 @@ test('LLM CLI reads a long UTF-8 prompt file verbatim without interpreting its c
   fs.writeFileSync(promptFile, prompt);
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.parse(init.body).messages.at(-1).content } }], usage: {} }));`);
-  const { stdout } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-fallback', '--no-persist', '--prompt-file', promptFile], { env: { ...process.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' }, maxBuffer: 1024 * 1024 });
+  const { stdout } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', 'groq', '--no-fallback', '--no-persist', '--prompt-file', promptFile], { env: { ...process.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' }, maxBuffer: 1024 * 1024 });
   assert.equal(stdout.trimEnd(), prompt);
   assert.equal(fs.existsSync(path.join(dir, '.claude')), false);
 });
@@ -75,7 +75,7 @@ test('CLI pins Gemini despite extraction routing and falls back when it hangs', 
 
 test('CLI rejects invalid per-provider timeout values before making requests', async () => {
   for (const value of ['0', '-1', '1.2', 'NaN', '2147483648', undefined]) {
-    await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--per-provider-timeout-ms', ...(value === undefined ? [] : [value])]), error => {
+    await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', 'gemini', '--per-provider-timeout-ms', ...(value === undefined ? [] : [value])]), error => {
       assert.match(error.stderr, /requires a positive timer-safe integer/);
       return error.code === 2;
     });
@@ -105,7 +105,7 @@ test('DeepSeek Flash は推論なしで送信し、Proの推論設定には触�
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => new Response(JSON.stringify({ choices: [{ message: { content: init.body } }] }));`);
   for (const model of ['deepseek-flash', 'deepseek-v4-pro']) {
-    const { stdout } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'deepseek', '--model', model, '--no-fallback', '--no-persist', '確認'], { env: { ...process.env, ORGIAST_HOME: dir, OPENROUTER_API_KEY: 'test-only' } });
+    const { stdout } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', 'deepseek', '--model', model, '--no-fallback', '--no-persist', '確認'], { env: { ...process.env, ORGIAST_HOME: dir, OPENROUTER_API_KEY: 'test-only' } });
     const body = JSON.parse(stdout);
     assert.equal(body.model, model === 'deepseek-flash' ? 'deepseek/deepseek-v4-flash' : 'deepseek/deepseek-v4-pro');
     assert.deepEqual(body.reasoning, model === 'deepseek-flash' ? { enabled: false } : undefined);
@@ -118,7 +118,7 @@ test('Gemini は --max が小さくても思考トークン分の下限を確保
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => { console.error('MAX ' + new URL(url).hostname + ' ' + JSON.parse(init.body).max_tokens); return new Response(JSON.stringify({ choices: [{ message: { content: 'PONG' } }], usage: {} })); };`);
-  const run = async provider => (await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', provider, '--no-fallback', '--no-persist', '--max', '10', 'Reply with exactly: PONG'], { env: { ...process.env, ORGIAST_HOME: dir, GEMINI_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' }, timeout: 10000 })).stderr;
+  const run = async provider => (await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', provider, '--no-fallback', '--no-persist', '--max', '10', 'Reply with exactly: PONG'], { env: { ...process.env, ORGIAST_HOME: dir, GEMINI_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' }, timeout: 10000 })).stderr;
   const sent = provider => run(provider).then(err => Number(err.match(/MAX \S+ (\d+)/)[1]));
   assert.ok(await sent('gemini') >= 256, 'gemini max_tokens が思考分の下限を満たさない');
   assert.equal(await sent('groq'), 10);
@@ -129,7 +129,7 @@ test('missing Gemini key routes explicit Gemini request through OpenRouter Gemin
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => { const body = JSON.parse(init.body); console.error('REQUEST ' + new URL(url).hostname + ' ' + body.model); return new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }], usage: {} })); };`);
-  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--no-fallback', '--no-persist', '確認'], { env: { ...process.env, ORGIAST_HOME: dir, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'test-only' } });
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', 'gemini', '--no-fallback', '--no-persist', '確認'], { env: { ...process.env, ORGIAST_HOME: dir, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'test-only' } });
   assert.equal(stdout.trim(), 'OK');
   assert.ok(stderr.includes(`[routing] gemini 鍵なし → openrouter/${OPENROUTER_GEMINI_MODEL}`));
   assert.ok(stderr.includes(`REQUEST openrouter.ai ${OPENROUTER_GEMINI_MODEL}`));
@@ -140,7 +140,7 @@ test('fallback chain replaces keyless Gemini candidate with OpenRouter Gemini', 
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => { const model = JSON.parse(init.body).model; console.error('MODEL ' + model); return model === ${JSON.stringify(OPENROUTER_GEMINI_MODEL)} ? new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }], usage: {} })) : new Response('unavailable', { status: 400 }); };`);
-  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-persist', '確認'], { env: { ...process.env, ORGIAST_HOME: dir, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'test-only' } });
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', 'groq', '--no-persist', '確認'], { env: { ...process.env, ORGIAST_HOME: dir, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'test-only' } });
   assert.equal(stdout.trim(), 'OK');
   assert.ok(stderr.includes(`MODEL ${OPENROUTER_GEMINI_MODEL}`));
   assert.ok(stderr.includes(`[openrouter:${OPENROUTER_GEMINI_MODEL}]`));
@@ -151,7 +151,7 @@ test('finish_reason=length で [truncated] 警告を stderr に出力する', as
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => new Response(JSON.stringify({ choices: [{ message: { content: '短い' }, finish_reason: 'length' }], usage: { completion_tokens: 10 } }));`);
-  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-fallback', '--no-persist', 'test'], { env: { ...process.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' } });
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', 'groq', '--no-fallback', '--no-persist', 'test'], { env: { ...process.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' } });
   assert.equal(stdout.trim(), '短い');
   assert.match(stderr, /\[truncated\]/);
   assert.match(stderr, /finish_reason=length/);
@@ -163,7 +163,7 @@ test('finish_reason=stop では [truncated] 警告を出力しない', async t =
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => new Response(JSON.stringify({ choices: [{ message: { content: '全文' }, finish_reason: 'stop' }], usage: {} }));`);
-  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-fallback', '--no-persist', 'test'], { env: { ...process.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' } });
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', 'groq', '--no-fallback', '--no-persist', 'test'], { env: { ...process.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' } });
   assert.equal(stdout.trim(), '全文');
   assert.doesNotMatch(stderr, /\[truncated\]/);
 });

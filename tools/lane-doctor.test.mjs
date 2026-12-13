@@ -588,11 +588,15 @@ test('Codex probe bypasses cheap-first and task routing with no fallback', async
   assert.equal(result.code, 0);
 });
 
-test('non-Codex probe does not skip cursor-agent through its environment', async () => {
+for (const [provider, category] of [['gemini', 'other'], ['grok', 'x_analysis']]) {
+test(`${provider} probe retains its provider and category without skipping cursor-agent`, async () => {
   const previous = process.env.CODEX_DO_SKIP_CURSOR_AGENT;
   process.env.CODEX_DO_SKIP_CURSOR_AGENT = '1';
   try {
-    const result = await runProbe('gemini', { home: '/tmp/unused', timeoutMs: 1000, execFileImpl(exe, args, options, done) {
+    const result = await runProbe(provider, { home: '/tmp/unused', timeoutMs: 1000, execFileImpl(exe, args, options, done) {
+      assert.equal(args[args.indexOf('--category') + 1], category);
+      assert.equal(args[args.indexOf('--provider') + 1], provider);
+      assert.ok(args.includes('--prefer-provider'));
       assert.equal(options.env.CODEX_DO_CHEAP_FIRST, '0');
       assert.equal(options.env.CODEX_DO_SKIP_CURSOR_AGENT, undefined);
       done(null, 'PONG', '');
@@ -603,6 +607,7 @@ test('non-Codex probe does not skip cursor-agent through its environment', async
     else process.env.CODEX_DO_SKIP_CURSOR_AGENT = previous;
   }
 });
+}
 
 test('chain success and quota cannot prove the requested Codex lane is alive or quota-limited', async t => {
   for (const code of [0, 1]) {

@@ -2140,13 +2140,13 @@ function recordUsage(result, modelName, seconds, provider = 'codex', attempts = 
 // investigate / classify / summarize は Codex を使わず llm-ask(gemini → deepseek → groq)へ回す。
 async function runLlmAsk() {
   const llmAsk = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
-  const category = taskKind === 'classify' ? 'classification' : taskKind === 'summarize' ? 'summarize' : '';
+  const category = taskKind === 'classify' ? 'classification' : taskKind === 'summarize' ? 'summarize' : 'research';
   const chain = [];
   let last = null;
   for (const provider of ['gemini', 'deepseek', 'groq']) {
     const attemptStarted = Date.now();
     console.log(`[codex-do] kind=${taskKind} → llm-ask provider=${provider}`);
-    const res = await execute(process.execPath, [llmAsk, '--provider', provider, ...(category ? ['--category', category] : []), '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
+    const res = await execute(process.execPath, [llmAsk, '--provider', provider, '--category', category, '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
     last = res;
     const ok = res.status === 0 && String(res.output || '').trim().length > 0;
     chain.push({ backend: provider, status: res.status ?? null, out: Math.ceil((res.outputChars || 0) / 4), secs: Number(((Date.now() - attemptStarted) / 1000).toFixed(3)), outcome: ok ? 'ok' : 'failed' });

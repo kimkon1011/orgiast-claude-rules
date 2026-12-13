@@ -119,7 +119,7 @@ async function defaultAsk(prompt, { timeoutMs = 30_000 } = {}) {
     if (remaining <= 0) break;
     try {
       const stdout = await new Promise((resolve, reject) => {
-        execFile(process.execPath, [cli, '--provider', provider, '--no-fallback', '--max', '1500', prompt],
+        execFile(process.execPath, [cli, '--category', 'jp_reply_draft', '--provider', provider, '--no-fallback', '--max', '1500', prompt],
           { timeout: remaining, maxBuffer: 64 * 1024, windowsHide: true },
           (error, out) => (error ? reject(error) : resolve(out)));
       });

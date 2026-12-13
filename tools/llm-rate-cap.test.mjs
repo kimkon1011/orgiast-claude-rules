@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { capFor, takeSlot } from './lib/llm-rate-cap.mjs';
+import { capFor, takeSlot, takeRunSlot, runCapFor, runKeyFrom } from './lib/llm-rate-cap.mjs';
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rate-cap-')), 'cap.json');
 
@@ -31,4 +31,31 @@ test('category 未指定・上限なしは state を書かず許可', () => {
   assert.equal(takeSlot({ category: '', file, env: {} }).ok, true);
   assert.equal(takeSlot({ category: 'extraction', file, env: {} }).ok, true);
   assert.equal(fs.existsSync(file), false);
+});
+
+test('1実行あたりの上限: 既定20回、nightly-batch は200回、env で変更・0で無効', () => {
+  assert.equal(runCapFor('fleet-mail', {}), 20);
+  assert.equal(runCapFor('nightly-batch', {}), 200);
+  assert.equal(runCapFor('nightly-batch:extra', {}), 200);
+  assert.equal(runCapFor('fleet-mail', { ORGIAST_LLM_RUN_CAP: '5' }), 5);
+  assert.equal(runCapFor('fleet-mail', { ORGIAST_LLM_RUN_CAP: '0' }), 0);
+});
+
+test('実行の識別子: ORGIAST_JOB_RUN 優先、ORGIAST_JOB は親プロセス単位、どちらも無い対話は対象外', () => {
+  assert.equal(runKeyFrom({ ORGIAST_JOB_RUN: 'fleet-mail:1:2', ORGIAST_JOB: 'fleet-mail' }, 9), 'fleet-mail:1:2');
+  assert.equal(runKeyFrom({ ORGIAST_JOB: 'fleet-mail' }, 9), 'fleet-mail:ppid:9');
+  assert.equal(runKeyFrom({}, 9), '');
+});
+
+test('1実行の上限到達で拒否し、到達の記録は1回だけ、別の実行は数え直す、古い実行は捨てる', () => {
+  const file = tmp(), env = { ORGIAST_LLM_RUN_CAP: '2' }, t0 = 1_000_000;
+  assert.equal(takeRunSlot({ run: 'r1', job: 'x', file, now: t0, env }).ok, true);
+  assert.equal(takeRunSlot({ run: 'r1', job: 'x', file, now: t0, env }).ok, true);
+  const capped = takeRunSlot({ run: 'r1', job: 'x', file, now: t0, env });
+  assert.equal(capped.ok, false); assert.equal(capped.first, true);
+  assert.equal(takeRunSlot({ run: 'r1', job: 'x', file, now: t0, env }).first, false);
+  assert.equal(takeRunSlot({ run: 'r2', job: 'x', file, now: t0, env }).ok, true);
+  takeRunSlot({ run: 'r3', job: 'x', file, now: t0 + 7 * 3_600_000, env });
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8'))), ['r3']);
+  assert.equal(takeRunSlot({ run: '', job: 'x', file, env }).ok, true);
 });

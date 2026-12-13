@@ -249,20 +249,27 @@ function require_hash(file) { return createHash('sha256').update(fs.readFileSync
 // 1日1回、そのPCの AI レーンを実測し、dead があれば kim-PC へ note で報告する（2026-10-15 事故: codex 不在PCが無言で退避し続けた）。
 // 既知の原因は fleet-fix-now.ps1 -NoLogin を同PCで起動して自動修復を試みる。全部生きていれば送らない。
 // 復旧したら一度だけ recovered を送り、集計表から消す。同内容は24時間に1回まで。
+// stale による同日の再 probe は前回 probe から6時間以上空いた時だけ（2026-12-11 指示 014-cheap-ai-root-cause:
+// lane-doctor は30分で :stale を付けるため、2分ごとの poll が約35分ごとに全レーン probe＝1日約200回の安いAI呼び出しになっていた）。
+export const STALE_REPROBE_MS = 6 * 3600_000;
 export async function dailyLaneHealth({ dir, label, request, now = Date.now, platform = process.platform, spawnSyncImpl = spawnSync, launch = launchDetachedWin, repo = ownRepo }) {
   if (process.env.FLEET_NO_SELF_HEAL === '1') return { skipped: 'disabled' };
   const marker = path.join(dir, '.fleet-lane-health-day');
+  const probedMarker = path.join(dir, '.fleet-lane-health-probed-at');
   const day = new Date(now()).toISOString().slice(0, 10);
   let last = ''; try { last = fs.readFileSync(marker, 'utf8').trim(); } catch {}
+  let lastProbedAt = 0; try { lastProbedAt = Number(fs.readFileSync(probedMarker, 'utf8').trim()) || 0; } catch {}
   const cached = readJson(path.join(dir, 'lane-health.json'), {});
   const stale = Object.values(cached?.lanes || {}).some(lane => /:stale$/.test(lane.reason || ''));
   if (last === day && !stale) return { skipped: 'today' };
+  if (last === day && now() - lastProbedAt < STALE_REPROBE_MS) return { skipped: 'stale-recent' };
   const doctor = path.join(repo, 'tools', 'lane-doctor.mjs');
   if (!fs.existsSync(doctor)) return { skipped: 'no-script' };
   const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir) }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
   const health = parseLaneDoctorOutput(r?.stdout);
   if (!health || r.error || r.status !== 0) return { skipped: 'probe-failed' };
   fs.writeFileSync(marker, day);
+  fs.writeFileSync(probedMarker, String(now()));
   const dead = deadLanes(health);
   const stateFile = path.join(dir, '.fleet-lane-health-sent.json');
   const state = readJson(stateFile, {}) || {};

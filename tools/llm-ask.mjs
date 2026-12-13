@@ -200,7 +200,9 @@ try {
     persistState: !args.includes('--no-persist'),
     start: effectiveStart,
     explicitStart: preferProvider || args.includes('--no-fallback'),
-    category,
+    // 固定プロバイダのベンチは候補選択ではなく受理確認。台帳の category は上で保持する。
+    // 通常実行は元カテゴリを渡し、fuwa の従量除外を callWithFallback 側でも必ず適用する。
+    category: pinnedEvaluation ? '' : category,
     lane,
     messages,
     perProviderTimeoutMs,

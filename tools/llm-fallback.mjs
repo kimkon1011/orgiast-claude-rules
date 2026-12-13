@@ -102,7 +102,12 @@ export function allowedForCategory(candidate, category) {
 // 表が無い・カテゴリが無い・暫定計測(provisional)のどれでも null を返し、既定の連鎖を使わせる。
 export function preferredForCategory(category) {
   const name = canonicalCategory(category);
-  if (isMeteredBlockedCategory(name)) return { ...categoryConfig.categories[name].fallback };
+  // fuwa 系カテゴリは routing JSON の fallback より既存の非従量制約を優先する。
+  // JSON 上の lane/fallback は台帳・経路情報であり、候補選択はフィルタ後の先頭を使う。
+  if (isMeteredBlockedCategory(name)) {
+    const [preferred] = chainForCategory(name);
+    return preferred ? { ...preferred } : null;
+  }
   if (isXCategory(name)) return { provider: 'grok', model: 'grok-3' };
   if (!name) return null;
   try {
@@ -319,9 +324,8 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
       skipped.push({ provider: candidate.provider, model: candidate.model, reason: 'category_not_x' });
       continue;
     }
-    // --prefer-provider / --no-fallback の明示開始候補はベンチ・evalで固定する。
-    // grok の非X制限だけは上の category_not_x で常に維持する。
-    if (!allowedForCategory(candidate, category) && !(explicitStart && index === 0)) continue;
+    // 明示開始候補もカテゴリ制約を迂回しない。特に fuwa 系では従量候補を常に除外する。
+    if (!allowedForCategory(candidate, category)) continue;
     // 元のレーンと実際の接続先の両方を尊重する。元レーンの probe でも gateway の停止は解除しない。
     const blockedProvider = [candidate.provider, originalProviders[index]]
       .map(provider => String(provider).toLowerCase()).find(provider => disabled.has(provider));

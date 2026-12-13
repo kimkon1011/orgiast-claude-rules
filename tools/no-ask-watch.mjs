@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn, execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isEntry } from './is-entry.mjs';
+import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { captureFromOrderFolders, captureFromScheduledTasks, evaluate, jstTime, parseScheduledTasksCsv, renderReport, stateLabel } from './lib/no-ask-core.mjs';
 
 const execFile = promisify(execFileCallback);
@@ -135,7 +136,7 @@ export async function probeDefault(item, { gbReports, scheduledTasks = [] } = {}
 
 export async function fireDefault(item) {
   if (item.fallback.kind === 'command') {
-    const child = spawn(item.fallback.ref, { shell: true, detached: true, windowsHide: true, stdio: 'ignore' });
+    const child = spawn(item.fallback.ref, { ...backgroundSpawnOptions(), shell: true, stdio: 'ignore' });
     child.unref();
     return { pid: child.pid };
   }

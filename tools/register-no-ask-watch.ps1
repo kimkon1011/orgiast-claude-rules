@@ -1,5 +1,5 @@
-param(
-  [string]$Repo = "$env:USERPROFILE\.claude\nightly-repo",
+﻿param(
+  [string]$Repo,
   [string]$GbReports = $(if ($env:GB_REPORTS_DIR) { $env:GB_REPORTS_DIR } else { "$env:USERPROFILE\gb-reports" }),
   [string]$SharedDir,
   [switch]$HostUnowned,
@@ -7,6 +7,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'resolve-synced-repo.ps1')
+if (-not $Repo) {
+  $Repo = Resolve-RegisterRepoRoot -Fallback (Split-Path -Parent $PSScriptRoot) -RequiredPaths @('tools\no-ask-watch.mjs', 'tools\status-ask-count.mjs')
+}
 $hostName = [System.Net.Dns]::GetHostName()
 $pc = if ($env:ORGIAST_PC) { $env:ORGIAST_PC } elseif ($hostName -match '^\d{3}') { $Matches[0] } else { $hostName }
 $node = (Get-Command node).Source
@@ -27,7 +31,7 @@ $watchAction = New-ScheduledTaskAction -Execute $node -Argument "`"$watchScript`
 $watchTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 15)
 $countAction = New-ScheduledTaskAction -Execute $node -Argument "`"$countScript`" --since 24h --json --append-metrics `"$metrics`"" -WorkingDirectory $Repo
 $countTrigger = New-ScheduledTaskTrigger -Daily -At '07:50'
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1) -Hidden
+$settings = New-ScheduledTaskSettingsSet -Priority 4 -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1) -Hidden
 
 if ($WhatIf) {
   [pscustomobject]@{ Name = 'OrgiastNoAskWatch'; Execute = $node; Arguments = $watchAction.Arguments; Trigger = '15分ごと'; HiddenWindow = $true }

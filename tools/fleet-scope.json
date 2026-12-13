@@ -1635,6 +1635,30 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/no-ask-watch.mjs",
+      "scope": "fleet",
+      "step": "task:no-ask-watch",
+      "reason": "各PCの約束台帳と受け皿を監視"
+    },
+    {
+      "path": "tools/lib/no-ask-core.mjs",
+      "scope": "fleet",
+      "step": "task:no-ask-watch",
+      "reason": "約束台帳の監視で共用する実行時依存"
+    },
+    {
+      "path": "tools/register-no-ask-watch.ps1",
+      "scope": "fleet",
+      "step": "task:no-ask-watch",
+      "reason": "見張りと測定のタスクを各PCで手動登録"
+    },
+    {
+      "path": "tools/status-ask-count.mjs",
+      "scope": "fleet",
+      "step": "task:status-ask-count",
+      "reason": "進捗を聞かれた回数を各PCで測定"
+    },
+    {
       "path": "tools/register-stall-sweeper.ps1",
       "scope": "fleet",
       "step": "task:stall-sweeper",

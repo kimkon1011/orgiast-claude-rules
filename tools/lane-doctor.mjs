@@ -444,6 +444,19 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         tried: 'Codex probe と WSL ディストリビューション列挙で WSL サービス状態を確認',
         userFix: '管理者 PowerShell で LxssManager サービスを開始するか、wsl.exe --install --no-distribution を実行して Windows を再起動する。'
       });
+      // WSL が固着（wsl --status が無応答）している場合、レジストリには distro が存在するため
+      // missingWslWithShortError が成立せず、probe のタイムアウトだけが手がかりになる。
+      // result.wslDistros が truthy（レジストリに distro あり）かつ probe がタイムアウトしている場合のみ
+      // WSL 固着と判断する。distro 不在時の nativeWriteProbe タイムアウトは対象外（既存動作維持）。
+      const wslFrozenOnWin32 = p === 'codex' && platform === 'win32' && result.wslDistros && (
+        result.timedOut ||
+        /タイムアウト|timed?[- ]?out/i.test(text)
+      );
+      if (/^probe_failed(?::timeout)?$/.test(health.lanes[p].reason) && wslFrozenOnWin32) Object.assign(health.lanes[p], {
+        reason: 'dead:physical_operation',
+        tried: 'Codex probe がタイムアウト、WSL が無応答の可能性',
+        userFix: '管理者 PowerShell を管理者として開き、wsl.exe --shutdown を実行後、wsl.exe --status で応答を確認する。それでも応答がなければ Windows を再起動する。'
+      });
       if (health.lanes[p].reason === 'probe_failed' && missingKeyPattern.test(text)) health.lanes[p].reason = 'missing_key';
       if (deferred && cooldown[p]?.until) health.lanes[p].until = cooldown[p].until;
       if (limited && !payment) { const daily = isDailyQuotaResponse(429, text); const until = daily ? nextUtcMidnight(new Date(now)) : providerResetUntil(text, now); cooldown[p] = { until, at: now, reason: daily ? 'daily_limit' : 'lane_doctor_usage_limit' }; cooldownChanged = true; health.lanes[p].until = until; }

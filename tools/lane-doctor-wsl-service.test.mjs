@@ -52,3 +52,27 @@ for (const provider of ['deepseek', 'openrouter']) test(`${provider} は同じ�
   assert.equal(result.lanes[provider].reason, 'probe_failed');
   assert.equal(result.lanes[provider].tried, undefined);
 });
+
+test('Codex の通常 probe タイムアウトを物理操作に分類（WSL 固着・レジストリには distro あり）', async t => {
+  // レジストリに distro が存在する（listWsl=Ubuntu）が WSL は固着している状況。
+  // 通常 probe 経路で text に timeout を示す文言が含まれる。
+  const result = await classify(t, 'codex', 'Command timed out: WSL execution');
+  assert.equal(result.lanes.codex.reason, 'dead:physical_operation');
+  assert.match(result.lanes.codex.tried, /タイムアウト/);
+  assert.match(result.lanes.codex.userFix, /wsl\.exe --shutdown/);
+});
+
+test('Codex 以外のプロバイダーはタイムアウト文言でも物理操作に誤分類しない', async t => {
+  const result = await classify(t, 'deepseek', 'Command timed out');
+  assert.equal(result.lanes.deepseek.reason, 'probe_failed');
+  assert.equal(result.lanes.deepseek.tried, undefined);
+});
+
+test('ネイティブ書き込み probe のタイムアウト（WSL distro なし）は probe_failed:timeout のまま（既存動作維持）', async t => {
+  // distro 不在時の nativeWriteProbe タイムアウトは WSL 固着ではなく単なる native probe の失敗。
+  // 既存動作: probe_failed:timeout のまま。dead:physical_operation にしない。
+  const result = await classify(t, 'codex', '', () => null, async () => ({ code: 1, text: '', timedOut: true }));
+  assert.equal(result.lanes.codex.reason, 'probe_failed:timeout');
+  assert.equal(result.lanes.codex.tried, undefined);
+  assert.equal(result.lanes.codex.userFix, undefined);
+});

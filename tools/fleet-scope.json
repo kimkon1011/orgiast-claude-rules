@@ -2369,6 +2369,11 @@
       "reason": "全PCで登録する Claude ペース日次報告（実行時に担当PCを判定）"
     },
     {
+      "path": "tools/register-mail-watch-dwd.ps1",
+      "scope": "kim-only",
+      "reason": "DWD鍵を使う制作メール監視の定期タスクは担当PC 014でのみ登録し、全PCでの重複実行を防ぐ"
+    },
+    {
       "path": "tools/register-claude-pace-report-watch.ps1",
       "scope": "fleet",
       "step": "task:quota-sweep",

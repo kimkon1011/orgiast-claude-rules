@@ -13,6 +13,8 @@ import { dedupeContext } from './lib/context-dedupe.mjs';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { createReclaimDirectory, removeReclaimDirectory } from './lib/reclaim-lock.mjs';
 
+process.env.ORDER_VIA_HOOK = '1';
+
 export function matches(matcher, event, input) {
   if (!matcher || matcher === '*') return true;
   const value = ['PreToolUse', 'PostToolUse'].includes(event) ? input.tool_name

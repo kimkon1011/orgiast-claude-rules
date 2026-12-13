@@ -1174,11 +1174,13 @@ export function classifySheetError(error, config, sources = sheetCredentialSourc
   let category;
   if (!config.spreadsheetId) category = 'spreadsheetId 未設定';
   else if (/channel gws:.*403|GWS request rejected/i.test(detail)) category = '中継拒否';
+  else if (/Output tab header mismatch/i.test(detail)) category = 'ヘッダ不一致';
   else if (/\b40[13]\b|権限なし/.test(detail)) category = '権限なし';
   else if (/鍵なし|credential missing|ENOENT/.test(detail)) category = '鍵なし';
   else if (/\b5\d\d\b|fetch|network|通信失敗|ECONN|ETIMEDOUT|timeout|ENOTFOUND/i.test(detail)) category = '通信失敗';
   else category = !sources.keyExists && !sources.relayAvailable ? '鍵なし' : '通信失敗';
   const hint = category === '中継拒否' ? 'memoryserve の Sheets 許可リストで values 書込経路が拒否されました。batchUpdate 経路を確認してください'
+    : category === 'ヘッダ不一致' ? 'シートのヘッダ行とコードの HEADERS が食い違っています。ledger タブの1行目を確認してください'
     : category === '権限なし'
     ? `impersonate=${config.owner || DEFAULT_CONFIG.owner}。シートの共有に ${config.owner || DEFAULT_CONFIG.owner} が編集者か確認してください`
     : category === '鍵なし' ? `確認した鍵パス: ${sources.keyPath} / relay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）`

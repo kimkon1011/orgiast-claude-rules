@@ -326,10 +326,10 @@ export async function dispatch(event, raw, options = {}) {
     return { ...mergeResults(event, []), metrics, results: [] };
   }
   if (event === 'PostToolUse') recordScheduledWake(input, { home });
-  const journalId = event === 'UserPromptSubmit' ? journalPrompt(input, { home }) : undefined;
   // The CLI event is authoritative, even if a client omitted hook_event_name.
   // Consume once before fan-out so every child sees the same classification.
   if (event === 'UserPromptSubmit') input.scheduledWake = isScheduledWake(input, { home });
+  const journalId = event === 'UserPromptSubmit' && !input.scheduledWake ? journalPrompt(input, { home }) : undefined;
   raw = JSON.stringify({ ...input, hook_event_name: event });
   const start = Date.now();
   const repo = options.repo || defaultRepo;

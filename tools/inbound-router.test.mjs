@@ -33,6 +33,48 @@ test('実設定は learning と discord-existing 以外を @rules-repo にする
   }
 });
 
+test('私的チャット3件はminpakuキャッシュよりpersonalを優先し配送しない', async () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  const items = ['!s1KqeEy97DR7RxGgUclh:beeper.local', '!oSOhbcrEGrSdAa0cLMfo:beeper.local', '!6s2UH20XGSIGWcx1RUqB:beeper.local'].map(chatId => ({ kind: 'beeper', chatId, network: 'LINE', title: '民泊', sender: '友人', text: '連絡' }));
+  for (const item of items) state.threadRoutes[`beeper:${item.chatId}`] = 'minpaku';
+  let calls = 0;
+  const routed = await routeItems(items, { config: actual, state, classify: async () => { calls++; return '{"route":"minpaku","confidence":1}'; } });
+  for (const item of items) {
+    assert.equal(ruleRoute(item, actual, state), 'personal');
+    assert.equal(routed.routesByItem.get(item), 'personal');
+    assert.equal(state.threadRoutes[`beeper:${item.chatId}`], 'minpaku');
+  }
+  assert.equal(calls, 0);
+  assert.deepEqual(routed.groups, {});
+  assert.deepEqual(routed.unknown, []);
+});
+
+test('chatIds不一致ではキャッシュがincludesより優先され未キャッシュは既存ルールへ進む', async () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const item = { kind: 'beeper', chatId: 'other-chat', title: '問い合わせ', sender: '取引先', text: '' };
+  const state = initialState();
+  state.threadRoutes['beeper:other-chat'] = 'minpaku';
+  let calls = 0;
+  const routed = await routeItems([item], { config: actual, state, classify: async () => { calls++; return '{"route":"unknown"}'; } });
+  assert.equal(routed.routesByItem.get(item), 'minpaku');
+  assert.deepEqual(routed.groups.minpaku, [item]);
+  assert.equal(calls, 0);
+  assert.equal(ruleRoute(item, actual, initialState()), 'sales');
+  assert.equal(ruleRoute({ ...item, title: '雑談' }, actual, initialState()), null);
+});
+
+test('chatIdsのキャッシュ優先にはnetworks条件も必要で大文字小文字は区別しない', () => {
+  const scoped = { routes: { personal: { dispatch: false }, minpaku: {} }, rules: [{ route: 'personal', chatIds: ['private-chat'], networks: ['LINE'] }] };
+  const state = initialState();
+  state.threadRoutes['beeper:private-chat'] = 'minpaku';
+  const item = { kind: 'beeper', chatId: 'private-chat', title: '', sender: '', text: '' };
+  assert.equal(ruleRoute({ ...item, network: 'line' }, scoped, state), 'personal');
+  assert.equal(ruleRoute({ ...item, network: 'Messenger' }, scoped, state), 'minpaku');
+  assert.equal(ruleRoute(item, scoped, state), 'minpaku');
+  assert.equal(ruleRoute({ ...item, network: 'Messenger' }, scoped, initialState()), null);
+});
+
 test('新着0件で llm-ask と fleet-mail を呼ばない', async () => {
   let classify = 0, fleet = 0; const home = temp();
   const result = await run(options(home), baseDeps({ classify: async () => { classify++; }, sendFleet: async () => { fleet++; }, statusFleet: async () => { fleet++; return 'pending'; } }));

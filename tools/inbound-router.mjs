@@ -137,12 +137,18 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
 }
 
 export function ruleRoute(item, config, state) {
+  // Explicit chat assignments override stale thread classifications.
+  for (const rule of config.rules || []) {
+    if (rule.networks?.length && !rule.networks.some(v => String(v).toLowerCase() === String(item.network || '').toLowerCase())) continue;
+    if ((rule.chatIds || []).includes(item.chatId)) return rule.route;
+  }
   const known = state.threadRoutes[threadKey(item)]; if (known && config.routes[known]) return known;
   const titleAndSender = `${item.title}\n${item.sender}`.toLowerCase();
   const fullText = `${item.title}\n${item.sender}\n${item.text}`.toLowerCase();
   for (const rule of config.rules || []) {
     if (rule.networks?.length && !rule.networks.some(v => String(v).toLowerCase() === String(item.network || '').toLowerCase())) continue;
     if ((rule.chatIds || []).includes(item.chatId)) return rule.route;
+    if (rule.chatIds?.length && !(rule.includes || []).length) continue;
     const haystack = rule.matchBody ? fullText : titleAndSender;
     if (!(rule.includes || []).length || rule.includes.some(v => haystack.includes(String(v).toLowerCase()))) return rule.route;
   }

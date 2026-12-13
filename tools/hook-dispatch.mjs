@@ -12,6 +12,7 @@ import { acknowledgeRecovery, journalPrompt, markJournal } from './prompt-journa
 import { dedupeContext } from './lib/context-dedupe.mjs';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { createReclaimDirectory, removeReclaimDirectory } from './lib/reclaim-lock.mjs';
+import { isScheduledWake, recordScheduledWake } from './lib/inbox-display-policy.mjs';
 
 process.env.ORDER_VIA_HOOK = '1';
 
@@ -324,8 +325,11 @@ export async function dispatch(event, raw, options = {}) {
     appendMetrics(home, metrics);
     return { ...mergeResults(event, []), metrics, results: [] };
   }
+  if (event === 'PostToolUse') recordScheduledWake(input, { home });
   const journalId = event === 'UserPromptSubmit' ? journalPrompt(input, { home }) : undefined;
   // The CLI event is authoritative, even if a client omitted hook_event_name.
+  // Consume once before fan-out so every child sees the same classification.
+  if (event === 'UserPromptSubmit') input.scheduledWake = isScheduledWake(input, { home });
   raw = JSON.stringify({ ...input, hook_event_name: event });
   const start = Date.now();
   const repo = options.repo || defaultRepo;

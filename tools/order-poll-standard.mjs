@@ -18,6 +18,7 @@
 // ORDER_POLL_AUTH_COMMAND = ログイン確認コマンド (既定: claude auth status)
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 
@@ -26,7 +27,7 @@ function opt(name, def = '') { const i = args.indexOf(name); return i >= 0 && ar
 const PC = opt('--pc', process.env.PC_ID || 'unknown');
 const ORDER_FILE = opt('--order-file');
 const STATE_DIR = opt('--state-dir', path.join(process.cwd(), 'order-poll-state'));
-const ROUTING_FILE = opt('--routing-file', path.join(path.dirname(new URL(import.meta.url).pathname), 'cheap-ai-routing.json'));
+const ROUTING_FILE = opt('--routing-file', path.join(path.dirname(fileURLToPath(import.meta.url)), 'cheap-ai-routing.json'));
 const DRY = args.includes('--dry-run');
 const MAX_ATTEMPTS = 3;
 

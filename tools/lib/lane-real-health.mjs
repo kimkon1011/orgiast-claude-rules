@@ -161,7 +161,12 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
   const stats = realLaneStats(home, now);
   for (const [lane, state] of Object.entries(health.lanes)) {
     const s = stats[lane];
-    let recentRealOk = false;
+    const probedAt = millis(state.probedAt);
+    const realOkAt = s?.lastOkAt || 0;
+    const failuresAfterRealOk = s?.events.filter(event => event.at > realOkAt && event.reason !== undefined) || [];
+    const realOkAfterProbe = Number.isFinite(probedAt) && realOkAt > probedAt && realOkAt <= now;
+    const recoveredAfterProbe = realOkAfterProbe && failuresAfterRealOk.length === 0;
+    const recentRealOk = recoveredAfterProbe && realOkAt >= now - 2 * 3600_000;
     if (s) state.real24h = s;
     // A fresh probe of an auto-disabled lane supersedes the events that disabled it.
     if (classifiedAutoProbes?.has(lane)) continue;
@@ -170,12 +175,6 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     if (state.error !== undefined) state.error = laneErrorText(state.error, lane);
     if (state.reason === 'billing' && s?.billingCalls === 0 && s.lastOkAt >= now - 6 * 3600_000 && s.lastOkAt <= now && (state.billingProbeStreak || 0) < 2) state.reason = 'probe_inconclusive';
     if (state.viaChain || state.reason === 'probe_inconclusive') {
-      const probedAt = millis(state.probedAt);
-      const realOkAt = s?.lastOkAt || 0;
-      const failuresAfterRealOk = s?.events.filter(event => event.at > realOkAt && event.reason !== undefined) || [];
-      recentRealOk = Number.isFinite(probedAt) && realOkAt > probedAt
-        && realOkAt >= now - 2 * 3600_000 && realOkAt <= now
-        && failuresAfterRealOk.length === 0;
       if (recentRealOk) {
         state.alive = true;
         state.reason = 'real_ok_after_inconclusive';
@@ -187,7 +186,7 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
         continue;
       }
     }
-    const errorQuota = !recentRealOk && quotaFailure(state.error) && !(billingFailure(state.error) && !billingWithQuotaHint(state.error));
+    const errorQuota = !realOkAfterProbe && quotaFailure(state.error) && !(billingFailure(state.error) && !billingWithQuotaHint(state.error));
     const errorUntil = errorQuota ? quotaReset(state.error) : null;
     // A direct probe success after the last 429 proves the quota window is over.
     const probeOkAt = millis(state.lastProbeOkAt) || 0;
@@ -251,6 +250,12 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
       state.alive = false;
       state.reason = 'quota_wait';
       state.until = until;
+    } else if (recoveredAfterProbe && !state.alive && state.reason === 'quota_wait'
+      && (!Number.isFinite(stateUntil) || stateUntil <= now)) {
+      state.alive = true;
+      state.reason = 'real_ok_after_inconclusive';
+      state.realOkAt = new Date(realOkAt).toISOString();
+      delete state.until;
     } else if (state.until && stateUntil <= now) {
       delete state.until;
     }

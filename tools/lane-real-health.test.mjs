@@ -14,7 +14,7 @@ function fixture(t, rows) {
   fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'), rows.map(r => JSON.stringify({ t: new Date(now - 1000).toISOString(), provider: 'deepseek', ...r })).join('\n') + '\n{partial');
   return home;
 }
-function inconclusiveFixture(t, { provider = 'codex', probedAt, lastOkAt, now: testNow, rows = [], error }) {
+function inconclusiveFixture(t, { provider = 'codex', reason = 'probe_inconclusive', probedAt, lastOkAt, now: testNow, rows = [], error }) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-real-inconclusive-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   fs.mkdirSync(path.join(home, '.claude'));
@@ -22,7 +22,7 @@ function inconclusiveFixture(t, { provider = 'codex', probedAt, lastOkAt, now: t
     { provider, t: lastOkAt, status: 'ok' },
     ...rows.map(row => ({ provider, ...row })),
   ].map(row => JSON.stringify(row)).join('\n'));
-  const health = { lanes: { [provider]: { alive: false, reason: 'probe_inconclusive', viaChain: true, probedAt, error } } };
+  const health = { lanes: { [provider]: { alive: false, reason, viaChain: reason === 'probe_inconclusive', probedAt, error } } };
   applyRealLaneHealth(health, home, testNow);
   return health.lanes[provider];
 }
@@ -47,6 +47,42 @@ test('later real Codex success ignores quota words echoed in inconclusive probe 
   });
   assert.equal(state.alive, true);
   assert.equal(state.reason, 'real_ok_after_inconclusive');
+});
+test('cached quota_wait is revived when a later real success supersedes echoed quota output', t => {
+  const state = inconclusiveFixture(t, {
+    reason: 'quota_wait',
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+    error: 'RULES-MASTER 本文: 上限停止では HTTP 429 を確認する',
+  });
+  assert.equal(state.alive, true);
+  assert.notEqual(state.reason, 'quota_wait');
+  assert.equal(state.reason, 'real_ok_after_inconclusive');
+});
+test('cached quota_wait remains when ledger quota follows the later real success', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    reason: 'quota_wait',
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: testNow,
+    error: 'RULES-MASTER 本文: 上限停止では HTTP 429 を確認する',
+    rows: [{ t: '2026-12-12T13:33:35.676Z', status: '429', retryAt: testNow + 3600_000 }],
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'quota_wait');
+});
+test('cached quota_wait still uses echoed quota output when real success predates the probe', t => {
+  const state = inconclusiveFixture(t, {
+    reason: 'quota_wait',
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:27:04.526Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+    error: 'RULES-MASTER 本文: 上限停止では HTTP 429 を確認する',
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'quota_wait');
 });
 test('ledger quota after a later real Codex success still becomes quota_wait', t => {
   const testNow = Date.parse('2026-12-12T14:13:07.672Z');

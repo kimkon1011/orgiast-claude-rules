@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2026-12-13T00:34:34.256Z",
+  "sites": [
+    {
+      "label": "オージャスト（自社）",
+      "url": "https://orgiast.jp",
+      "totalUrls": 1,
+      "scraped": 1,
+      "valid": 1,
+      "noTitle": 0,
+      "noDesc": 0
+    },
+    {
+      "label": "博展",
+      "url": "https://www.hakuten.co.jp",
+      "totalUrls": 1,
+      "scraped": 1,
+      "valid": 1,
+      "noTitle": 0,
+      "noDesc": 0
+    },
+    {
+      "label": "トーガシ",
+      "url": "https://www.tohgashi.co.jp",
+      "totalUrls": 1,
+      "scraped": 1,
+      "valid": 1,
+      "noTitle": 0,
+      "noDesc": 0
+    }
+  ]
+}

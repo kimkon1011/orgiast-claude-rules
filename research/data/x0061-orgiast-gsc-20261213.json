@@ -1,0 +1,211 @@
+{
+  "generatedAt": "2026-12-12T17:30:20.369Z",
+  "source": "Google Search Console Search Analytics API (dataState=all)",
+  "site": "https://www.orgiast.jp/",
+  "windows": {
+    "before": {
+      "start": "2026-12-06",
+      "end": "2026-12-08"
+    },
+    "after": {
+      "start": "2026-12-09",
+      "end": "2026-12-11"
+    }
+  },
+  "rowCounts": {
+    "before": 620,
+    "after": 608
+  },
+  "topClickLosses": [
+    {
+      "page": "https://www.orgiast.jp/topics/6430",
+      "before": {
+        "clicks": 24,
+        "impressions": 532,
+        "ctr": 0.045112781954887216,
+        "position": 5.2330827067669174
+      },
+      "after": {
+        "clicks": 8,
+        "impressions": 354,
+        "ctr": 0.022598870056497175,
+        "position": 5.9858757062146895
+      },
+      "clickDelta": -16,
+      "impressionDelta": -178,
+      "ctrDelta": -0.02251391189839004,
+      "positionDelta": 0.752792999447772
+    },
+    {
+      "page": "https://www.orgiast.jp/topics/6452",
+      "before": {
+        "clicks": 21,
+        "impressions": 369,
+        "ctr": 0.056910569105691054,
+        "position": 3.8915989159891597
+      },
+      "after": {
+        "clicks": 7,
+        "impressions": 219,
+        "ctr": 0.0319634703196347,
+        "position": 5.867579908675799
+      },
+      "clickDelta": -14,
+      "impressionDelta": -150,
+      "ctrDelta": -0.024947098786056353,
+      "positionDelta": 1.975980992686639
+    },
+    {
+      "page": "https://www.orgiast.jp/topics/6693",
+      "before": {
+        "clicks": 30,
+        "impressions": 431,
+        "ctr": 0.06960556844547564,
+        "position": 4.1368909512761025
+      },
+      "after": {
+        "clicks": 18,
+        "impressions": 253,
+        "ctr": 0.07114624505928854,
+        "position": 4.786561264822135
+      },
+      "clickDelta": -12,
+      "impressionDelta": -178,
+      "ctrDelta": 0.001540676613812908,
+      "positionDelta": 0.6496703135460322
+    },
+    {
+      "page": "https://www.orgiast.jp/topics/6965",
+      "before": {
+        "clicks": 41,
+        "impressions": 787,
+        "ctr": 0.052096569250317665,
+        "position": 3.783989834815756
+      },
+      "after": {
+        "clicks": 29,
+        "impressions": 473,
+        "ctr": 0.0613107822410148,
+        "position": 3.2093023255813953
+      },
+      "clickDelta": -12,
+      "impressionDelta": -314,
+      "ctrDelta": 0.009214212990697135,
+      "positionDelta": -0.5746875092343608
+    },
+    {
+      "page": "https://www.orgiast.jp/topics/6544",
+      "before": {
+        "clicks": 23,
+        "impressions": 320,
+        "ctr": 0.071875,
+        "position": 4.5625
+      },
+      "after": {
+        "clicks": 14,
+        "impressions": 234,
+        "ctr": 0.05982905982905983,
+        "position": 7.538461538461538
+      },
+      "clickDelta": -9,
+      "impressionDelta": -86,
+      "ctrDelta": -0.012045940170940163,
+      "positionDelta": 2.9759615384615383
+    },
+    {
+      "page": "https://www.orgiast.jp/topics/6610",
+      "before": {
+        "clicks": 18,
+        "impressions": 376,
+        "ctr": 0.047872340425531915,
+        "position": 4.659574468085106
+      },
+      "after": {
+        "clicks": 9,
+        "impressions": 227,
+        "ctr": 0.039647577092511016,
+        "position": 6.546255506607929
+      },
+      "clickDelta": -9,
+      "impressionDelta": -149,
+      "ctrDelta": -0.008224763333020899,
+      "positionDelta": 1.8866810385228234
+    },
+    {
+      "page": "https://www.orgiast.jp/topics/6862",
+      "before": {
+        "clicks": 29,
+        "impressions": 613,
+        "ctr": 0.04730831973898858,
+        "position": 5.047308319738988
+      },
+      "after": {
+        "clicks": 20,
+        "impressions": 386,
+        "ctr": 0.05181347150259067,
+        "position": 4.8782383419689115
+      },
+      "clickDelta": -9,
+      "impressionDelta": -227,
+      "ctrDelta": 0.00450515176360209,
+      "positionDelta": -0.16906997777007682
+    },
+    {
+      "page": "https://www.orgiast.jp/",
+      "before": {
+        "clicks": 30,
+        "impressions": 135,
+        "ctr": 0.2222222222222222,
+        "position": 5.896296296296296
+      },
+      "after": {
+        "clicks": 22,
+        "impressions": 154,
+        "ctr": 0.14285714285714285,
+        "position": 3.9285714285714284
+      },
+      "clickDelta": -8,
+      "impressionDelta": 19,
+      "ctrDelta": -0.07936507936507936,
+      "positionDelta": -1.967724867724868
+    },
+    {
+      "page": "https://www.orgiast.jp/topics/6479",
+      "before": {
+        "clicks": 15,
+        "impressions": 353,
+        "ctr": 0.042492917847025496,
+        "position": 6.062322946175637
+      },
+      "after": {
+        "clicks": 7,
+        "impressions": 227,
+        "ctr": 0.030837004405286344,
+        "position": 7.770925110132159
+      },
+      "clickDelta": -8,
+      "impressionDelta": -126,
+      "ctrDelta": -0.011655913441739153,
+      "positionDelta": 1.7086021639565212
+    },
+    {
+      "page": "https://www.orgiast.jp/topics/6722",
+      "before": {
+        "clicks": 34,
+        "impressions": 629,
+        "ctr": 0.05405405405405406,
+        "position": 3.12241653418124
+      },
+      "after": {
+        "clicks": 26,
+        "impressions": 514,
+        "ctr": 0.05058365758754864,
+        "position": 4.490272373540856
+      },
+      "clickDelta": -8,
+      "impressionDelta": -115,
+      "ctrDelta": -0.0034703964665054182,
+      "positionDelta": 1.367855839359616
+    }
+  ]
+}

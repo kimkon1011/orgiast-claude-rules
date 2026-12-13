@@ -1,0 +1,211 @@
+{
+  "generatedAt": "2026-12-12T17:30:20.355Z",
+  "source": "Google Search Console Search Analytics API (dataState=all)",
+  "site": "https://rebooth.co.jp/",
+  "windows": {
+    "before": {
+      "start": "2026-12-06",
+      "end": "2026-12-08"
+    },
+    "after": {
+      "start": "2026-12-09",
+      "end": "2026-12-11"
+    }
+  },
+  "rowCounts": {
+    "before": 49,
+    "after": 49
+  },
+  "topClickLosses": [
+    {
+      "page": "https://rebooth.co.jp/exhibition/1334/",
+      "before": {
+        "clicks": 1,
+        "impressions": 2,
+        "ctr": 0.5,
+        "position": 25
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 1,
+        "ctr": 0,
+        "position": 4
+      },
+      "clickDelta": -1,
+      "impressionDelta": -1,
+      "ctrDelta": -0.5,
+      "positionDelta": -21
+    },
+    {
+      "page": "https://rebooth.co.jp/exhibition/1336/",
+      "before": {
+        "clicks": 1,
+        "impressions": 61,
+        "ctr": 0.01639344262295082,
+        "position": 13.327868852459016
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 53,
+        "ctr": 0,
+        "position": 15.169811320754716
+      },
+      "clickDelta": -1,
+      "impressionDelta": -8,
+      "ctrDelta": -0.01639344262295082,
+      "positionDelta": 1.8419424682957004
+    },
+    {
+      "page": "https://rebooth.co.jp/exhibition/1354/",
+      "before": {
+        "clicks": 1,
+        "impressions": 35,
+        "ctr": 0.02857142857142857,
+        "position": 29.485714285714284
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 39,
+        "ctr": 0,
+        "position": 20.71794871794872
+      },
+      "clickDelta": -1,
+      "impressionDelta": 4,
+      "ctrDelta": -0.02857142857142857,
+      "positionDelta": -8.767765567765565
+    },
+    {
+      "page": "https://rebooth.co.jp/exhibition/1563/",
+      "before": {
+        "clicks": 1,
+        "impressions": 37,
+        "ctr": 0.02702702702702703,
+        "position": 14.243243243243244
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 29,
+        "ctr": 0,
+        "position": 13.758620689655173
+      },
+      "clickDelta": -1,
+      "impressionDelta": -8,
+      "ctrDelta": -0.02702702702702703,
+      "positionDelta": -0.48462255358807127
+    },
+    {
+      "page": "https://rebooth.co.jp/exhibition/1615/",
+      "before": {
+        "clicks": 1,
+        "impressions": 5,
+        "ctr": 0.2,
+        "position": 9
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 4,
+        "ctr": 0,
+        "position": 19.5
+      },
+      "clickDelta": -1,
+      "impressionDelta": -1,
+      "ctrDelta": -0.2,
+      "positionDelta": 10.5
+    },
+    {
+      "page": "https://rebooth.co.jp/exhibition/1629/",
+      "before": {
+        "clicks": 1,
+        "impressions": 15,
+        "ctr": 0.06666666666666667,
+        "position": 3.8
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 3,
+        "ctr": 0,
+        "position": 4.666666666666666
+      },
+      "clickDelta": -1,
+      "impressionDelta": -12,
+      "ctrDelta": -0.06666666666666667,
+      "positionDelta": 0.8666666666666663
+    },
+    {
+      "page": "https://rebooth.co.jp/exhibition/1693/",
+      "before": {
+        "clicks": 1,
+        "impressions": 3,
+        "ctr": 0.3333333333333333,
+        "position": 6
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 8,
+        "ctr": 0,
+        "position": 15.5
+      },
+      "clickDelta": -1,
+      "impressionDelta": 5,
+      "ctrDelta": -0.3333333333333333,
+      "positionDelta": 9.5
+    },
+    {
+      "page": "https://rebooth.co.jp/works/",
+      "before": {
+        "clicks": 1,
+        "impressions": 1,
+        "ctr": 1,
+        "position": 3
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 1,
+        "ctr": 0,
+        "position": 1
+      },
+      "clickDelta": -1,
+      "impressionDelta": 0,
+      "ctrDelta": -1,
+      "positionDelta": -2
+    },
+    {
+      "page": "https://rebooth.co.jp/about/",
+      "before": {
+        "clicks": 0,
+        "impressions": 7,
+        "ctr": 0,
+        "position": 6.571428571428571
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 12,
+        "ctr": 0,
+        "position": 5.416666666666667
+      },
+      "clickDelta": 0,
+      "impressionDelta": 5,
+      "ctrDelta": 0,
+      "positionDelta": -1.1547619047619042
+    },
+    {
+      "page": "https://rebooth.co.jp/booth_size/size-3m-6m/",
+      "before": {
+        "clicks": 0,
+        "impressions": 1,
+        "ctr": 0,
+        "position": 20
+      },
+      "after": {
+        "clicks": 0,
+        "impressions": 0,
+        "ctr": 0,
+        "position": null
+      },
+      "clickDelta": 0,
+      "impressionDelta": -1,
+      "ctrDelta": 0,
+      "positionDelta": null
+    }
+  ]
+}

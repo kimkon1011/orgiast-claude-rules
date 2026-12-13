@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-13 22:10 JST
+# session-status  PC=019  host=019  updated 2026-12-13 23:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 140
+- 案件数: 139
 
 - 019・anniv-netlify-work・停止・最終更新 12/13 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・anniv-sb-migration・完了・apply-schema.mjs と compare-schema.mjs の2ファイルを作成完了（実装指示に基づくNode.js ESMスクリプト）・期限なし・次:特になし。必要時は env NEW_DB_URL OLD_DB_URL MIGRATIONS_DIR を設定して各スクリプトを実行
@@ -26,7 +26,7 @@
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/13 22:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/13 23:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -70,7 +70,6 @@
 - 019・STATUS・完了・指示 20261210-2230-019-cc-usage-self-collect の要件9項目を実測で突合し、仕様未達だった limits の kind 表示を修正、テストが本番台帳を汚す構造も是正。summary-019.md とDrive実物への反映まで読み戻しで確認済み。・期限なし（元の期限 2026-12-11 12:00 は達成済み）・次:なし。30分ごとの `OrgiastCcUsageCollect019`（次回 03:35:35）が自動で継続。書式の011標準（指示 20261210-2215-011）への統一は、011の標準が確定してから合わせる。
 - 019・STATUS — order 20261210-2330-019-netlify-method-b・完了・記念日メールの Netlify 移行（方式(b) 外部cron）が本番稼働。2026-12-11 07:00 JST の自動発火を cron-job.org 履歴（2026-12-10T22:00:39Z・status=1・HTTP 202）で実測し、完走を audit_logs の cron.completed（elapsedSec 7.6・errors ・期限2026-12-11 23:00（達成）・次:残る依頼は Supabase gjptreogsybqmfxhkgpz の Redirect URLs に新URLを追加する1件のみ（019は4経路すべてで到達不可を直接照会済み・kim-inbox へ記録済み）。明日以降の継続発火は auto-progress の自動判定（期限 2026-12-11T23:03Z）が鳴らす。
 - 019・order-019-20261210-pace-019・停止・最終更新 12/11 02:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・STATUS — order 20261210-rules-origin-migration-019（正本URLからの直読み）・完了・本orderの3要求をすべて実測で満たした。(1) 正本URL `raw.githubusercontent.com/.../RULES-MASTER.md` から直接HTTP取得し、GitHub API の blob SHA と一致を確認（`62f0f0a64f…`）(2) 手元の写し112件＋別名の全文控え1件を棚卸しし、パス・サイズ・更新日時・正本との・期限2026-12-11 12:00 JST（本order）。上記(a)(b)はふわの指示待ちのため期限なし。・次:ふわの判断待ちが2件。(a) 写しの削除指示（112件＋1件は未削除のまま待機）(b) `rules-master-context.mjs` を正本URL直取得＋ローカルフォールバックへ変える案の可否（全PC共通の挙動変更のため単独でPRを出していない）。あわせて `seisaku-team@orgiast.jp` への open-work-shared.m
 - 019・STATUS・完了・order 20261211-0925-019-fuwa-lane（ふわレーン組み込み）は先行セッション 8ea56883 が 2026-12-11 09:40 JST に実施済み。本セッション（0026051e）が実物の読み戻しで再検証し、先行が残した「PR #3810 マージ未確認」を解消（09:59 JST マージ済みを確認）。summary-019.・期限なし（本 order は完了。ふわの戻し待ちのみ 2026-12-12 12:00 JST）・次:ふわからの戻し `fuwa-result-20261211-0940-summarize.md`（期限 2026-12-12 12:00 JST）を受領したら `node ~/.claude/tools/fuwa-delegate.mjs --done 20261211-0940-summarize` で executor-usage.jsonl に sta
 - 019・STATUS — 指示 20261211-1215-019-stop-bulk-retry・完了・ポーラーの再実行条件を「新規・変更のあった指示だけ」に限定し実測で検証（単体テスト12/12合格／旧実装60回→新実装0回／実データ33指示で起動0件／配置場所から実機実行し launched=false・判定「対象なし」）。原則は RULES-MASTER A245 として PR #3814 が 2026-12-11 12:38 JST にマージ済み（me・期限なし（元の期限 2026-12-12 18:00 より前に完了）・次:なし（kim の判断待ちが2件: 共通リストの編集権限をどうするか／一時ファイルと worktree の削除許可）
 - 019・STATUS — order 20261211-1500-019-pace-hyakka-netlify・完了・割当2件とも実測で完了し、summary-019.md と Drive 実物への反映まで確認した。・期限なし（本orderの期限 2026-12-11 21:00 JST は達成）・次:金さんの承認が要る2点（①記念日メールの滞留30件の送信可否 ②百貨店318点の公開・出品）の回答待ち。承認が出たら送信/公開の実行へ進む。

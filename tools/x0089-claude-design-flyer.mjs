@@ -28,6 +28,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { isEntry } from './is-entry.mjs';
 
 const SAMPLE_TEXT = `第10回 展示会マーケティングセミナー
 
@@ -136,7 +137,7 @@ function readInteractive() {
       `x0089-announcement-${Date.now()}.txt`
     );
     const editor = process.env.EDITOR || 'vim';
-    const child = spawn(editor, [tmpFile], { stdio: 'inherit' });
+    const child = spawn(editor, [tmpFile], { stdio: 'inherit', windowsHide: true });
     child.on('exit', (code) => {
       if (code !== 0) {
         reject(new Error(`エディタがコード ${code} で終了しました`));
@@ -289,13 +290,7 @@ async function main() {
 }
 
 // 直接実行されたときだけ main() を呼ぶ（テストから import されたときは呼ばない）
-const isMainModule = process.argv[1] && (
-  process.argv[1] === import.meta.url ||
-  process.argv[1].replace(/\\/g, '/') === import.meta.url.replace(/\\/g, '/') ||
-  process.argv[1].endsWith('x0089-claude-design-flyer.mjs')
-);
-
-if (isMainModule) {
+if (isEntry(import.meta.url)) {
   main().catch((err) => {
     console.error(err.message);
     process.exit(1);

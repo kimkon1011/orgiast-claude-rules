@@ -1,11 +1,10 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-13 15:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-13 16:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 193
 
 - 014・20261126-Reブース未送信フォロー・金さん待ち・4社の下書きと台帳登録は完了。13社は作業用011の返答待ち。送り手の判断は金さん・期限2026-11-28 19:00（011の照会の期限）・次:011の返答（mail-1795689677513-b3673433）を台帳に取り込む。金さんが送り手を決める
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
-- 014・20261210-株式会社STANDAGE・完了・最終更新 12/10 15:26、STATUS.mdなし、DONEあり、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:なし
 - 014・20261211-メトロエンジン株式会社・完了・最終更新 12/11 15:25、STATUS.mdなし、DONEあり、REPORTあり、金さん待ちの記述あり・期限なし・次:なし
 - 014・20261211-事前ペレンクSTジャパン株式会社・停止・最終更新 12/11 12:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・270201FIN-design・停止・最終更新 11/26 19:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -13,7 +12,7 @@
 - 014・270203TGM・金さん待ち・簡易パースv10は承認済み（12/3「送って良い」）。送信だけ止まっている。gmail-draft.mjs の下書き作成が中継サーバーで HTTP 403（GWS request rejected）となり、添付の有無に関係なく失敗する。Gmail コネクタは添付を base64 で直接渡す必要があり、画像サイズの都合でこのセッションでは送れなかった・期限2026-12-03 18:00（山田様へ「12/3中」と約束済み）・次:(1) 中継サーバーの Gmail drafts 403 を直して gmail-draft で送る、または (2) 佐藤さんが Gmail 画面から送る（本文: scratchpad/tgm-perse-1203.txt、添付: perse-v9/TGM_簡易パース_トラスなし案.jpg）
 - 014・better-place-recurring-1203-014-run・停止・最終更新 12/03 11:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・better-place-register-1203・停止・最終更新 12/03 09:44、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 014・cc-usage-014・停止・最終更新 12/13 14:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・cc-usage-014・停止・最終更新 12/13 15:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-1128・停止・最終更新 11/28 23:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-probe-1128・停止・最終更新 11/28 21:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・codex-014-probe・停止・最終更新 12/03 12:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -142,9 +141,10 @@
 - 014・order-014-20261212-2150-014-green-energy-proposal-from-tldv・完了・最終更新 12/13 10:33、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261213-0655-014-rakuten-password-flow・完了・最終更新 12/13 12:57、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261213-0740-014-otp-ask-recurrence・完了・最終更新 12/13 13:57、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261213-1020-014-pr-merge-standing-approval・完了・最終更新 12/13 14:39、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261213-1020-014-pr-merge-standing-approval・完了・最終更新 12/13 15:15、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261213-1021-014-session-persistence-approved・完了・最終更新 12/13 14:54、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261213-1022-014-mail-routing-full-migration・完了・最終更新 12/13 15:04、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261213-1050-014-recurrence-list-master-merge・完了・最終更新 12/13 15:28、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・relay-facts・停止・最終更新 12/12 10:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

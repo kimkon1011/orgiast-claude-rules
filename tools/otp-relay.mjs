@@ -2,9 +2,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { searchMessages, listMessages, sendMessage } from './beeper-api.mjs';
 import { searchGmail } from './gmail-search.mjs';
+import { isEntry } from './is-entry.mjs';
 import { isOtpAsk, askHints, extractOtp, pickOtp, buildReply, maskCode, alreadyAnswered, activeScopedApproval } from './lib/otp-relay.mjs';
 import { checkPreSendReply, normalizeHistory, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { checkFirstSentenceAnswer } from './lib/first-sentence-answer.mjs';
@@ -226,6 +227,6 @@ async function main() {
   console.log(results.length ? results.map(item => `${item.decision} ask=${item.askId || '-'} code=${item.codeMasked || '-'}`).join('; ') : 'no matching asks');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (isEntry(import.meta.url)) {
   main().catch(error => { console.error(safeError(error)); process.exitCode = error.inputError ? 2 : 0; });
 }

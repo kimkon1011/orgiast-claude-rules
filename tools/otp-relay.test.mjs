@@ -87,7 +87,7 @@ test('replay closes when Kim answered after the ask', async () => {
 
 test('tick never persists or prints a raw code and sends the same ask once', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'otp-relay-test-'));
-  const home = path.join(root, 'home'), reports = path.join(root, 'reports');
+  const home = path.join(root, 'home'), reports = path.join(root, 'reports-out');
   const sent = [];
   const deps = {
     config, home, gbReports: reports, now: '2026-12-13T07:35:40+09:00', approvals: [approval], env: {},
@@ -109,7 +109,7 @@ test('tick ignores asks after now', async () => {
   try {
     const futureAsk = { ...ask, id: 'future-ask', timestamp: '2026-12-13T07:39:42+09:00' };
     const result = await runTick({
-      config, home: path.join(root, 'home'), gbReports: path.join(root, 'reports'), now: '2026-12-13T07:36:00+09:00', dryRun: true,
+      config, home: path.join(root, 'home'), gbReports: path.join(root, 'reports-out'), now: '2026-12-13T07:36:00+09:00', dryRun: true,
       searchMessages: async () => ({ messages: [futureAsk] }),
     });
     assert.deepEqual(result, []);
@@ -121,7 +121,7 @@ test('tick does not count Kim answers after now as already answered', async () =
   try {
     const futureAnswer = { id: 'kim-future', chatID: ask.chatID, senderName: '金', senderID: '@kimkon1011:beeper.com', timestamp: '2026-12-13T07:42:36+09:00', text: '482913' };
     const result = await runTick({
-      config, home: path.join(root, 'home'), gbReports: path.join(root, 'reports'), now: '2026-12-13T07:36:00+09:00', dryRun: true,
+      config, home: path.join(root, 'home'), gbReports: path.join(root, 'reports-out'), now: '2026-12-13T07:36:00+09:00', dryRun: true,
       searchMessages: async () => ({ messages: [ask] }), listMessages: async () => ({ messages: [ask, futureAnswer] }),
       gmailSearch: async () => [mail],
     });
@@ -134,7 +134,7 @@ test('tick does not select mail received after now', async () => {
   try {
     const futureMail = { ...mail, internalDate: '2026-12-13T07:37:00+09:00' };
     const result = await runTick({
-      config, home: path.join(root, 'home'), gbReports: path.join(root, 'reports'), now: '2026-12-13T07:36:00+09:00', dryRun: true,
+      config, home: path.join(root, 'home'), gbReports: path.join(root, 'reports-out'), now: '2026-12-13T07:36:00+09:00', dryRun: true,
       searchMessages: async () => ({ messages: [ask] }), listMessages: async () => ({ messages: [ask] }),
       gmailSearch: async () => [futureMail],
     });

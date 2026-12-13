@@ -2618,6 +2618,12 @@
       "scope": "fleet",
       "step": "classifier-settings",
       "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/register-otp-relay-task.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "常時稼働の1台（000 または 014）だけで動かす予約タスク"
     }
   ]
 }

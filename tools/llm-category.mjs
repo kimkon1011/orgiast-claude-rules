@@ -7,6 +7,7 @@ export const canonicalCategory = value => ({ jp_reply: 'jp_reply_draft' }[String
 export const isFuwaCategory = category => categoryConfig.categories[canonicalCategory(category)]?.lane === 'fuwa';
 export const isMeteredBlockedCategory = category => categoryConfig.meteredBlockedCategories.some(value => canonicalCategory(value) === canonicalCategory(category));
 export const isXCategory = category => ['x_research', 'x_fetch', 'x_post', 'x_trend'].includes(canonicalCategory(category));
+export const isGrokCandidate = candidate => candidate?.provider === 'grok' || /^x-ai\/grok/i.test(candidate?.model || '');
 export const isHealthPrompt = prompt => ['Reply with exactly: PONG', 'Reply with exactly: ok', 'Reply with OK only'].includes(String(prompt || '').trim());
 
 export function scriptName(command) {

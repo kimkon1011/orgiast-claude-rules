@@ -19,8 +19,8 @@ test('every fuwa category excludes metered candidates, including gateway aliases
   }
 });
 
-test('grok is available only to the four X categories; gateway grok is also filtered', async () => {
-  for (const category of ['', 'health_probe', 'classification', 'web_research', ...fuwa]) {
+test('explicit non-X task categories exclude native and gateway grok', async () => {
+  for (const category of ['health_probe', 'classification', 'web_research', ...fuwa]) {
     assert.ok(!chainForCategory(category).some(x => x.provider === 'grok'));
     let calls = 0;
     await assert.rejects(callWithFallback({ category, start: { provider: 'openrouter', model: 'x-ai/grok-4.6' }, chain: [], persistState: false,
@@ -35,6 +35,26 @@ test('grok is available only to the four X categories; gateway grok is also filt
   }
   assert.ok(FALLBACK_CHAIN.some(x => x.provider === 'grok'), 'filter must not mutate the shared chain');
   assert.ok(chainForCategory('classification').some(x => x.provider === 'openrouter'));
+});
+
+test('general category (batch-run default) never reaches grok', () => {
+  assert.ok(!chainForCategory('general').some(x => x.provider === 'grok' || /^x-ai\/grok/i.test(x.model || '')));
+  assert.ok(chainForCategory('x_research').some(x => x.provider === 'grok'));
+});
+
+test('provider evaluation with empty category can call native and gateway grok', async () => {
+  for (const category of ['']) {
+    assert.ok(chainForCategory(category).some(x => x.provider === 'grok'));
+    for (const start of [{ provider: 'grok', model: 'grok-3' }, { provider: 'openrouter', model: 'x-ai/grok-4.6' }]) {
+      let calls = 0;
+      const result = await callWithFallback({ category, start, chain: [], persistState: false,
+        payloadFor: () => ({ url: 'https://test.invalid', init: {} }),
+        fetchImpl: async () => { calls++; return new Response('{}'); } });
+      assert.equal(calls, 1);
+      assert.equal(result.candidate.provider, start.provider);
+      assert.equal(result.candidate.model, start.model);
+    }
+  }
 });
 
 test('Groq 429 exhaustion moves digest to a subscription provider and never OpenRouter', async () => {

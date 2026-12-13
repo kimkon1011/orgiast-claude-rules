@@ -1,6 +1,6 @@
 import { runCodex, hasImageInput } from './lib/codex-llm.mjs';
 import { withAbsoluteRules } from './lib/absolute-rules.mjs';
-import { categoryConfig, canonicalCategory, isMeteredBlockedCategory, isXCategory, usageCategory } from './llm-category.mjs';
+import { categoryConfig, canonicalCategory, isMeteredBlockedCategory, isXCategory, isGrokCandidate, usageCategory } from './llm-category.mjs';
 import { routeCandidate, usageCostFields } from './provider-routing.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -89,7 +89,10 @@ export function chainForCategory(category, chain = FALLBACK_CHAIN) {
 export function allowedForCategory(candidate, category) {
   if (!candidate) return false;
   if (candidate.provider === 'codex' && !isMeteredBlockedCategory(category)) return false;
-  if ((candidate.provider === 'grok' || /^x-ai\/grok/i.test(candidate.model || '')) && !isXCategory(category)) return false;
+  // Explicit provider evaluations without a task category retain access to grok.
+  const name = canonicalCategory(category);
+  // general（batch-run の既定など）は grok を使わない。空カテゴリ＝明示 provider の評価だけ許す。
+  if (isGrokCandidate(candidate) && name && !isXCategory(name)) return false;
   if (isMeteredBlockedCategory(category) && categoryConfig.meteredProviders.includes(candidate.provider)) return false;
   return String(category || '').trim().toLowerCase() !== 'transcript'
     || (candidate?.provider !== 'deepseek' && !String(candidate?.model || '').startsWith('deepseek/'));

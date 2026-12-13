@@ -225,8 +225,36 @@ test('fuwa overrides explicit metered provider even with no-fallback, and defers
 });
 
 test('CLI rejects explicit non-X grok before requesting credentials or network', async () => {
-  for (const category of ['health_probe', 'digest', 'web_research']) {
-    await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'grok', '--category', category, '--no-persist', 'test']), e => e.code === 2 && /X 関連カテゴリ/.test(e.stderr));
+  for (const category of ['', 'general', 'health_probe', 'digest', 'web_research']) {
+    for (const providerArgs of [['--provider', 'grok'], ['--provider', 'openrouter', '--model', 'x-ai/grok-4.6']]) {
+      await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), ...providerArgs, '--category', category, '--no-persist', 'test'], {
+        env: { ...process.env, ORGIAST_LLM_CATEGORY: '', ORGIAST_CALLER: 'unknown.mjs', ORGIAST_LLM_REQUIRE_CATEGORY: '' },
+      }), e => e.code === 2 && /X 関連カテゴリ/.test(e.stderr));
+    }
+  }
+});
+
+test('CLI default fallback excludes grok even for empty/general category', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-no-x-fallback-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => {
+    console.error('FETCH ' + new URL(url).hostname);
+    return new Response('fixture unavailable', { status: 400 });
+  };`);
+  for (const category of ['', 'general', 'classification']) {
+    await assert.rejects(execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)),
+      '--provider', 'groq', '--prefer-provider', ...(category ? ['--category', category] : []), '--no-persist', 'test'], {
+      env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_LLM_CATEGORY: '', ORGIAST_CALLER: 'unknown.mjs', ORGIAST_LLM_REQUIRE_CATEGORY: '',
+        GROQ_API_KEY: 'fixture', XAI_API_KEY: 'fixture', OPENROUTER_API_KEY: 'fixture' },
+    }), error => {
+      assert.equal(error.code, 1);
+      const calls = error.stderr.split('\n').filter(x => x.startsWith('FETCH '));
+      assert.ok(calls.includes('FETCH api.groq.com'));
+      assert.ok(calls.includes('FETCH openrouter.ai'));
+      assert.ok(!calls.includes('FETCH api.x.ai'));
+      return true;
+    });
   }
 });
 

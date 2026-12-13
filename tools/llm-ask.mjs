@@ -1,4 +1,4 @@
-import { resolveCategory, isMeteredBlockedCategory, isXCategory, requestFuwaOverflow } from './llm-category.mjs';
+import { resolveCategory, isMeteredBlockedCategory, isXCategory, isGrokCandidate, requestFuwaOverflow } from './llm-category.mjs';
 // 複数プロバイダのLLMを1本で叩く統合CLIヘルパー。
 import { gatewayConfig, gatewayParams, usageCostFields } from './provider-routing.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -81,7 +81,7 @@ if (!category && !args.includes('--print-key-status')) {
   console.error(`[category-required] --category がありません caller=${categoryMeta.callerScript || 'unknown'}`);
   if (process.env.ORGIAST_LLM_REQUIRE_CATEGORY === '1') process.exit(2);
 }
-if (provider === 'grok' && !isXCategory(category)) {
+if (isGrokCandidate({ provider, model }) && !isXCategory(category)) {
   console.error('[routing] grok は X 関連カテゴリ (x_research・x_fetch・x_post・x_trend) だけで使用できます'); process.exit(2);
 }
 const meteredBlocked = isMeteredBlockedCategory(category);
@@ -92,7 +92,7 @@ if (replacedMetered) console.error(`[routing] ${category} は従量プロバイ�
 // 表に無い・暫定の場合は指定された provider をそのまま使い、フォールバック連鎖は維持する。
 const preferProvider = args.includes('--prefer-provider');
 const routedStart = category && !preferProvider ? preferredForCategory(category) : null;
-let start = routedStart && PROVIDERS[routedStart.provider]
+let start = routedStart && PROVIDERS[routedStart.provider] && (isXCategory(category) || !isGrokCandidate(routedStart))
   ? { provider: routedStart.provider, model: routedStart.model || selected.model }
   : { provider, model };
 if (meteredBlocked) start = chainForCategory(category, [start, ...FALLBACK_CHAIN])[0];
@@ -126,7 +126,9 @@ const routeMissingGemini = candidate => candidate.provider === 'gemini' && !load
   : candidate;
 const routedGeminiStart = start.provider === 'gemini' && routeMissingGemini(start).provider === 'openrouter';
 const effectiveStart = routeMissingGemini(start);
-const effectiveChain = chainForCategory(category, FALLBACK_CHAIN.map(routeMissingGemini));
+// CLI defaults stay X-only even when the shared evaluation path allows general/empty.
+const effectiveChain = chainForCategory(category, FALLBACK_CHAIN.map(routeMissingGemini))
+  .filter(candidate => isXCategory(category) || !isGrokCandidate(candidate));
 if (routedGeminiStart) console.error(`[routing] gemini 鍵なし → openrouter/${OPENROUTER_GEMINI_MODEL}`);
 
 if (!args.includes('--no-persist') && !args.includes('--usage-file')) {

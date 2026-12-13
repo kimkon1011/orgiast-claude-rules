@@ -2,6 +2,18 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/llm-category.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "fleet の LLM 呼び出しでカテゴリ制御と利用記録に使う共通依存"
+    },
+    {
+      "path": "tools/cheap-ai-routing.json",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "llm-category.mjs が読み込むカテゴリ別の課金制御と呼び出し元設定"
+    },
+    {
       "path": "tools/tool-stall-park-gate.mjs",
       "scope": "fleet",
       "step": "settings:stop-gate-runner",

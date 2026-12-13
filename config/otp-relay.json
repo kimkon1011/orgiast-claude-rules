@@ -1,0 +1,16 @@
+{
+  "aiSenderNames": ["ふわ"],
+  "kimSenderIDs": ["@kimkon1011:beeper.com"],
+  "mailboxes": ["kim@orgiast.jp"],
+  "lookbackMinutes": 20,
+  "pendingRetryMinutes": 10,
+  "askSearchTerms": ["コード", "ワンタイムパスワード", "認証番号", "確認番号", "OTP", "verification code"],
+  "senders": [
+    {"id": "jcb-jsecure", "label": "JCB J/Secure", "match": ["jcb.co.jp", "J/Secure"], "hints": ["JCB", "J/Secure", "ジェイセキュア"]},
+    {"id": "google", "label": "Google", "match": ["accounts.google.com", "google.com"], "hints": ["Google", "Gmail"]},
+    {"id": "microsoft", "label": "Microsoft", "match": ["accountprotection.microsoft.com", "microsoft.com"], "hints": ["Microsoft", "マイクロソフト"]},
+    {"id": "plaud", "label": "Plaud", "match": ["plaud.ai"], "hints": ["Plaud"]}
+  ],
+  "allowUnknownSenders": true,
+  "approvalScope": "otp-relay"
+}

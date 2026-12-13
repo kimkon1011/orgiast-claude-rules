@@ -16,7 +16,8 @@
     "playbooks",
     "templates",
     "seo",
-    "portable-knowhow"
+    "portable-knowhow",
+    "recurrence-prevention"
   ],
   "files": [
     "HANDOVER.md",
@@ -27,6 +28,7 @@
     "ONBOARDING.md",
     "CLAUDE.md.template",
     "RULES-MASTER.md",
+    "RULES-INDEX.md",
     "AGENTS.md.template",
     "GEMINI.md.template"
   ],

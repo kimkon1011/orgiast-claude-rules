@@ -143,3 +143,7 @@ gb-reports/
 # auto-session-rescue が一時スキャン出力 .scan-out/*.json を拾って
 # rescue ブランチへ commit するのを防ぐ（2026-11-27 実測）
 .scan-out/
+
+# rules-master-cache: RULES-MASTER.md の作業用コピー。各種ツールが生成する使い捨て。
+# 追跡しない（2026-12-07 rescue/auto-session-20261205-153004 のみ持つ生成物）
+/.rules-master-cache.md

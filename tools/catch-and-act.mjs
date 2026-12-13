@@ -101,7 +101,11 @@ title: 短い予定名/件名。draft: 返信案(約束・実行済みの断定�
           // An actual photo in the designated group must not disappear due to an AI mistake.
           if (m.chat === '株式会社ラハイナ' && (m.attachments || []).some(isPhoto)) result.kind = 'submission';
           return { ...result, method: provider };
-        } catch { failed.add(provider); }
+        } catch (e) {
+          // llm-ask の時間あたり上限(exit 75)は失敗扱いにせず、キーワード分類で固定せず次回に回す。
+          if (e?.code === 75) throw Object.assign(new Error('llm rate cap'), { code: 'rate_capped' });
+          failed.add(provider);
+        }
       }
       return fallback;
     } finally { fs.rmSync(temp, { recursive: true, force: true }); }

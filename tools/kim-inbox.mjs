@@ -460,6 +460,31 @@ export function seenMatching(home, expression, kind = 'info') {
     .map(i => markSeen(home, i.id));
 }
 // Publish complete, redacted records atomically; never depend on the aggregation lock.
+// 2026-12-09 指示ID 20261209-2205-000-beeper-gate-fix: spool の処理順は mtime だが、Windows では
+// 連続して書いた2件の mtime が同じ値になることがあり、その場合ファイル名（乱数）順になって後の通知が先に処理された。
+// 書き込み時に単調増加の spoolOrder を記録し、mtime が同じときの並び順に使う。
+function nextSpoolOrder(dir) {
+  const counter = path.join(path.dirname(dir), 'spool-order');
+  const lock = path.join(path.dirname(dir), 'spool-order.lock');
+  let fd;
+  for (let i = 0; i < 200; i++) {
+    try { fd = fs.openSync(lock, 'wx'); break; }
+    catch (error) {
+      if (error.code !== 'EEXIST') break;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10000) fs.rmSync(lock, { force: true }); } catch {}
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+  try {
+    let last = 0;
+    try { last = Number(fs.readFileSync(counter, 'utf8')) || 0; } catch {}
+    const next = Math.max(last + 1, Date.now() * 1000);
+    fs.writeFileSync(counter, String(next));
+    return next;
+  } finally {
+    if (fd !== undefined) { try { fs.closeSync(fd); } catch {} fs.rmSync(lock, { force: true }); }
+  }
+}
 export function spoolItem(home, options) {
   if ((options.kind || 'info') === 'ask' && isPullRequestMergeApprovalRequest(options.text) && !String(options.mergeHandoffReason || '').trim()) {
     const error = new Error(MERGE_HANDOFF_REJECTION_MESSAGE);
@@ -470,7 +495,8 @@ export function spoolItem(home, options) {
   fs.mkdirSync(dir, { recursive: true });
   const id = randomBytes(16).toString('hex');
   const file = path.join(dir, `${id}.json`), temp = `${file}.tmp`;
-  const record = { ...(options.priority === 'high' ? { priority: 'high' } : {}), kind: options.kind || 'info', text: clean(options.text), source: clean(options.source),
+  const spoolOrder = nextSpoolOrder(dir);
+  const record = { spoolOrder, ...(options.priority === 'high' ? { priority: 'high' } : {}), kind: options.kind || 'info', text: clean(options.text), source: clean(options.source),
     ...(options.forceKind ? { forceKind: true } : {}),
     ...(options.refresh ? { refresh: true } : {}),
     ...(options.mergeHandoffReason ? { mergeHandoffReason: clean(options.mergeHandoffReason) } : {}),
@@ -493,8 +519,13 @@ export async function drainSpool(home, { stderr = console.error, execImpl, signa
   try {
     // Bound each pass so a backlog cannot monopolize a hook or watchdog run.
     const names = fs.readdirSync(dir).filter(n => /^[a-f0-9]{32}\.json$/.test(n))
-      .map(name => ({ name, mtimeMs: fs.statSync(path.join(dir, name)).mtimeMs }))
-      .sort((a, b) => a.mtimeMs - b.mtimeMs || a.name.localeCompare(b.name))
+      .map(name => {
+        const full = path.join(dir, name);
+        let spoolOrder;
+        try { const v = JSON.parse(fs.readFileSync(full, 'utf8')).spoolOrder; if (Number.isFinite(v)) spoolOrder = v; } catch {}
+        return { name, mtimeMs: fs.statSync(full).mtimeMs, spoolOrder };
+      })
+      .sort((a, b) => { if (a.mtimeMs !== b.mtimeMs) return a.mtimeMs - b.mtimeMs; if (a.spoolOrder !== undefined && b.spoolOrder !== undefined && a.spoolOrder !== b.spoolOrder) return a.spoolOrder - b.spoolOrder; return a.name.localeCompare(b.name); })
       .slice(0, 20)
       .map(entry => entry.name);
     for (const name of names) {

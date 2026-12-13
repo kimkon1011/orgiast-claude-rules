@@ -7,6 +7,7 @@ import { hasJournalMarker, journalDir, journalHome, markJournal, promptText, tra
 
 const GRACE_MS = 2 * 60_000;
 const TRANSCRIPT_CLOCK_SKEW_MS = 30_000;
+const MAX_DURATION_MS = 5 * 60_000; // 最大処理時間（5分）
 const journalDate = /^\d{4}-\d\d-\d\d\.jsonl$/;
 
 function entries(dir) {
@@ -49,10 +50,16 @@ function submittedText(row, session) {
   }
 }
 
-export async function findLostPrompts({ home = journalHome(), now = Date.now(), sessionId, transcript, graceMs = GRACE_MS, pendingOnly = false } = {}) {
+export async function findLostPrompts({ home = journalHome(), now = Date.now(), sessionId, transcript, graceMs = GRACE_MS, pendingOnly = false, maxDurationMs = MAX_DURATION_MS } = {}) {
   const dir = journalDir(home);
   const sessions = new Map();
-  for (const file of entries(dir).filter(file => file.isFile() && journalDate.test(file.name))) {
+  const started = performance.now();
+  const journalFiles = entries(dir).filter(file => file.isFile() && journalDate.test(file.name));
+  for (const file of journalFiles) {
+    if (maxDurationMs > 0 && (performance.now() - started) > maxDurationMs) {
+      console.error(`lost-prompt-scan: 処理時間制限（${maxDurationMs}ms）を超えたため中断します（${journalFiles.length}ファイル中処理済み）`);
+      break;
+    }
     for await (const row of rows(path.join(dir, file.name))) {
       if (!validId(row?.session_id) || !validId(row.id) || typeof row.prompt !== 'string'
         || !Number.isFinite(Date.parse(row.at)) || (sessionId && row.session_id !== sessionId)) continue;
@@ -121,6 +128,7 @@ export async function scanLostPrompts({ home = journalHome(), ...options } = {})
   const bySession = new Map();
   for (const row of lost) {
     if (hasJournalMarker(home, row.session_id, row.id, 'handled')) continue;
+    if (hasJournalMarker(home, row.session_id, row.id, 'pending')) continue; // 既に pending のものはスキップ（再実行時の重複防止）
     if (!bySession.has(row.session_id)) bySession.set(row.session_id, []);
     bySession.get(row.session_id).push(row);
     // Per-prompt pending marker so findLostPrompts still accounts for them.

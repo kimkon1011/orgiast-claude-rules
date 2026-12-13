@@ -4,6 +4,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { backgroundSpawnOptions } from './background-spawn.mjs';
 import { spawn, execFileSync } from 'node:child_process';
+import { shouldSkipForPace } from './pace-gate.mjs';
 
 const HOUR = 3600_000;
 const policy = () => { try { return JSON.parse(fs.readFileSync(new URL('../../config/auto-resume.json', import.meta.url), 'utf8')); } catch { return {}; } };
@@ -107,6 +108,8 @@ export async function sweepCases({ home = os.homedir(), root = path.join(home, '
       // Check persisted state again while holding the exclusive lock.
       const latest = json(stateFile);
       if (latest.resumedFor === stoppedAt || (latest.pid && isAlive(latest.pid))) { results.push({ id, action: 'already-launched' }); continue; }
+      const paceGate = shouldSkipForPace({ home, job: 'case-limit-resume', detail: id });
+      if (paceGate.skip) { results.push({ id, action: 'pace-skip', reason: paceGate.why }); continue; }
       const result = await launch(dir);
       if (!Number.isSafeInteger(result.pid) || result.pid <= 0) throw new Error('no pid');
       fs.writeFileSync(stateFile, JSON.stringify({ id, pid: result.pid, resumedFor: stoppedAt, resumedAt: now }));

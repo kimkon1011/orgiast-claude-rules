@@ -350,7 +350,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   }
   const result=await (deps.fetchHistory||fetchHistory)(channel,target,{home:deps.home});
   const imageNotes = deps.imageNotes || (val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {});
-  const replyCheck = await (deps.preSendCheck || checkChannelReply)({ channel, target: result.target, draft: text, messages: result.messages, home: deps.home, now: deps.now, api: deps.api, imageNotes, saveDir: val('--save-dir') || undefined });
+  const replyCheck = await (deps.preSendCheck || checkChannelReply)({ channel, target: result.target, draft: text, messages: result.messages, home: deps.home, now: deps.now, api: deps.api, imageNotes, saveDir: val('--save-dir') || undefined, intendedChanges: intendedChanges.length ? intendedChanges : undefined });
   if (!replyCheck.ok) { console.error(JSON.stringify(replyCheck, null, 2)); return 2; }
   for(const line of labelHistory(result.messages)) console.log(line.slice(0, 700));
   const periodicReport=argv.includes('--periodic-report')?{recipient:val('--recipient')||'宛先本人',kind:'定期報告'}:false;

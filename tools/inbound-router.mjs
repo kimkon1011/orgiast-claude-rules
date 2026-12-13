@@ -50,6 +50,56 @@ const threadKey = i => {
 };
 export const initialState = () => ({ version: 1, sources: {}, seen: {}, threadRoutes: {}, dispatches: [], unknown: [], digests: {}, excluded: { daily: {}, recent: [] } });
 
+function mergeSeatState(state, incoming) {
+  for (const field of ['seen', 'sources']) {
+    for (const [key, value] of Object.entries(incoming[field] ?? {})) {
+      if (!Object.hasOwn(state[field], key) || ts(value) > ts(state[field][key])) {
+        state[field][key] = value;
+      }
+    }
+  }
+  state.threadRoutes = { ...incoming.threadRoutes, ...state.threadRoutes };
+  state.digests = { ...incoming.digests, ...state.digests };
+  for (const field of ['dispatches', 'unknown']) {
+    const records = new Map();
+    for (const record of [...state[field], ...(incoming[field] ?? [])]) {
+      if (!records.has(record.id)) records.set(record.id, record);
+    }
+    state[field] = [...records.values()];
+  }
+  const excluded = state.excluded ??= { daily: {}, recent: [] };
+  for (const [date, counts] of Object.entries(incoming.excluded?.daily ?? {})) {
+    const daily = excluded.daily[date] ??= exclusionCounts();
+    for (const [category, count] of Object.entries(counts)) {
+      daily[category] = (daily[category] ?? 0) + count;
+    }
+  }
+  excluded.recent = [...excluded.recent, ...(incoming.excluded?.recent ?? [])].slice(-200);
+}
+
+function migrateSeatState({ state, source, rawSeat, now, dryRun, save }) {
+  if (!fs.existsSync(source)) return;
+  const contents = fs.readFileSync(source);
+  const fingerprint = createHash('sha256').update(contents).digest('hex');
+  // Save the fingerprint with the merge so an interrupted rename cannot double the counts.
+  if (state.seatStateMigrations?.[rawSeat] !== fingerprint) {
+    mergeSeatState(state, JSON.parse(contents));
+    if (!dryRun) {
+      state.seatStateMigrations = { ...state.seatStateMigrations, [rawSeat]: fingerprint };
+      save();
+    }
+  }
+  if (dryRun) return;
+  for (let minute = now; ; minute += 60_000) {
+    const timestamp = jstTime(minute).slice(0, 16).replace(/\D/g, '');
+    const archive = `${source}.merged-${timestamp}`;
+    if (!fs.existsSync(archive)) {
+      fs.renameSync(source, archive);
+      return source;
+    }
+  }
+}
+
 // Clean up old state entries
 export function cleanupState(state, now) {
   // Remove seen entries older than 14 days
@@ -734,14 +784,15 @@ export async function run(options = {}, injected = {}) {
   const logFile = path.join(home, '.claude', 'logs', 'inbound-router.log');
   const calls = { classify: 0, fleetSend: 0, fleetStatus: 0 };
   const plans = [];
-  let state = initialState(), config = {}, pc, lock, fd;
+  let state = initialState(), config = {}, seat, lock, fd, mergedSeatState;
+  const migrationResult = () => mergedSeatState ? { mergedSeatState } : {};
   let failures = [], readCounts = {}, exclusions = new Map();
   const deadline = started + 13 * 60_000;
   const stop = () => { if (Date.now() > deadline) throw Object.assign(new Error('budget'), { code: 'budget' }); };
   try {
-    pc = resolvePc(reportDir);
-    const seat = options.seat ?? process.env.INBOUND_ROUTER_SEAT ?? pc;
-    if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(seat)) throw new Error('invalid_seat');
+    const rawSeat = options.seat ?? process.env.INBOUND_ROUTER_SEAT ?? resolvePc(reportDir);
+    if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(rawSeat)) throw new Error('invalid_seat');
+    seat = rawSeat.match(/^\d{3}/)?.[0] ?? rawSeat;
     const stateRoot = path.join(home, '.claude', 'inbound-router');
     const legacy = path.join(stateRoot, 'state.json');
     const seatFile = path.join(stateRoot, seat, 'state.json');
@@ -784,10 +835,15 @@ export async function run(options = {}, injected = {}) {
       delete clean.__file;
       writeJson(stateFile, clean);
     };
+    if (seat === '000' && stateFile === legacy && rawSeat !== seat) {
+      mergedSeatState = migrateSeatState({
+        state, source: path.join(stateRoot, rawSeat, 'state.json'), rawSeat, now, dryRun: options.dryRun, save,
+      });
+    }
     if (options.redispatchAbandoned) {
       const report = await redispatchAbandoned(state, { config, deps, now, sinceDays: options.sinceDays, dryRun: options.dryRun, checkpoint: save });
       failures = report.failures;
-      return report;
+      return { ...report, ...migrationResult() };
     }
     const since = now - (options.sinceMinutes || 60) * 60_000;
     const sources = sourceSettings(config);
@@ -840,19 +896,19 @@ export async function run(options = {}, injected = {}) {
     await retryDispatches(state, { now, deps, config, dryRun: options.dryRun, plans, failures, checkpoint: save });
     let digestFile = null; if (!options.dryRun) digestFile = writeDigest({ state, now, reportDir, force: options.digestNow });
     const preview = options.dryRun ? collected.items.map(item => ({ route: (isShadow(item) ? shadow : routed).routesByItem.get(item), title: item.title.slice(0, 30), sender: item.sender.slice(0, 20) })) : undefined;
-    const report = { status: collected.failures.length ? 'partial' : 'ok', new: collected.counts, routed: Object.fromEntries(Object.entries(routed.groups).map(([k,v]) => [k,v.length])), dispatches: plans.length, unknown: routed.unknown.length, failures: collected.failures, digestFile: digestFile ? path.basename(digestFile) : null, durationMs: Date.now() - started, calls, plans, ...(preview ? { preview } : {}) };
+    const report = { status: collected.failures.length ? 'partial' : 'ok', new: collected.counts, routed: Object.fromEntries(Object.entries(routed.groups).map(([k,v]) => [k,v.length])), dispatches: plans.length, unknown: routed.unknown.length, failures: collected.failures, digestFile: digestFile ? path.basename(digestFile) : null, durationMs: Date.now() - started, calls, plans, ...migrationResult(), ...(preview ? { preview } : {}) };
     if (!options.dryRun) { save(); fs.mkdirSync(path.dirname(logFile), { recursive: true }); if (!options.runnerLog) fs.appendFileSync(logFile, `${JSON.stringify(report)}\n`); }
     recordRun('inbound-router', { changed: collected.items.length > 0, llmInvoked: calls.classify > 0, items: collected.items.length, note: report.status });
     return report;
   } catch (e) {
     failures.push({ source: 'run', code: safeCode(e) });
-    const report = { status: 'failed', new: { beeper: 0, gmail: 0, noise: 0 }, routed: {}, dispatches: 0, unknown: 0, failures, digestFile: null, durationMs: Date.now() - started, calls, plans };
+    const report = { status: 'failed', new: { beeper: 0, gmail: 0, noise: 0 }, routed: {}, dispatches: 0, unknown: 0, failures, digestFile: null, durationMs: Date.now() - started, calls, plans, ...migrationResult() };
     if (!options.dryRun) { try { fs.mkdirSync(path.dirname(logFile), { recursive: true }); if (!options.runnerLog) fs.appendFileSync(logFile, `${JSON.stringify(report)}\n`); } catch {} }
     return report;
   } finally {
     try {
       if (!options.dryRun && (fd !== undefined || failures.length)) {
-        writeRunSummary({ reportDir, pc: pc ?? os.hostname(), now, state, failures, sources: sourceSettings(config), readCounts, exclusions });
+        writeRunSummary({ reportDir, pc: seat ?? os.hostname(), now, state, failures, sources: sourceSettings(config), readCounts, exclusions });
       }
     } finally {
       if (fd !== undefined) {

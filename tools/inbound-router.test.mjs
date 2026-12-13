@@ -735,6 +735,7 @@ test('fuwaの上書き設定・個別state・shadowログを使い、000は旧st
   assert.equal(vm.dispatches, 0);
   const vmDir = path.join(stateDir, 'fuwa');
   assert.equal(JSON.parse(fs.readFileSync(path.join(vmDir, 'state.json'), 'utf8')).sources.beeper, NOW);
+  assert.ok(fs.existsSync(path.join(home, 'gb-reports', 'latest-inbound-router-fuwa.md')));
   const row = JSON.parse(fs.readFileSync(path.join(vmDir, 'shadow-log', jstDate + '.jsonl'), 'utf8'));
   assert.equal(row.caseRoute.caseId, 'C0042');
   assert.equal(row.route, 'case-C0042');
@@ -744,4 +745,99 @@ test('fuwaの上書き設定・個別state・shadowログを使い、000は旧st
   assert.equal(original.dispatches, 1);
   assert.equal(JSON.parse(fs.readFileSync(legacy, 'utf8')).sources.beeper, NOW);
   assert.equal(fs.existsSync(path.join(stateDir, '000')), false);
+});
+
+test('000KimPC のラベルは旧 state と 000 の結果ファイルを使う', async () => {
+  const home = temp();
+  const stateRoot = path.join(home, '.claude', 'inbound-router');
+  const reportDir = path.join(home, 'gb-reports');
+  fs.mkdirSync(stateRoot, { recursive: true });
+  fs.mkdirSync(path.join(home, 'gb-offload'));
+  fs.mkdirSync(reportDir);
+  fs.writeFileSync(path.join(home, 'gb-offload', 'pc-label.txt'), '000KimPC\n');
+  const oldReport = path.join(reportDir, 'latest-inbound-router-000KimPC.md');
+  fs.writeFileSync(oldReport, 'previous report');
+  const legacy = path.join(stateRoot, 'state.json');
+  fs.writeFileSync(legacy, JSON.stringify({ ...initialState(), seen: { legacy: NOW } }));
+
+  const result = await run({ home, now: NOW, config: { ...config, sources: {} } }, baseDeps());
+  assert.equal(result.status, 'ok');
+  assert.equal(JSON.parse(fs.readFileSync(legacy)).seen.legacy, NOW);
+  assert.deepEqual(fs.readdirSync(stateRoot), ['state.json']);
+  assert.ok(fs.existsSync(path.join(reportDir, 'latest-inbound-router-000.md')));
+  assert.equal(fs.readFileSync(oldReport, 'utf8'), 'previous report');
+});
+
+test('旧 state にラベル付き state を統合しアーカイブする', async () => {
+  const home = temp();
+  const stateRoot = path.join(home, '.claude', 'inbound-router');
+  const incomingDir = path.join(stateRoot, '000KimPC');
+  const source = path.join(incomingDir, 'state.json');
+  const legacy = path.join(stateRoot, 'state.json');
+  fs.mkdirSync(incomingDir, { recursive: true });
+  fs.writeFileSync(legacy, JSON.stringify({
+    ...initialState(),
+    seen: { a: NOW - 1, both: NOW - 2, newerLegacy: NOW },
+    sources: { beeper: NOW - 100, 'gmail:kim@orgiast.jp': NOW - 20 },
+    threadRoutes: { both: 'learning' },
+    dispatches: [{ id: 'both', status: 'done' }],
+    unknown: [{ id: 'both', reportedAt: new Date(NOW).toISOString() }],
+    digests: { '2026-11-23-15': NOW },
+    excluded: { daily: { [jstDate]: { spam: 2 } }, recent: Array.from({ length: 200 }, (_, i) => ({ itemKey: String(i), category: 'spam' })) },
+  }));
+  fs.writeFileSync(source, JSON.stringify({
+    ...initialState(),
+    seen: { b: NOW, both: NOW - 1, newerLegacy: NOW - 1 },
+    sources: { beeper: NOW - 50, 'gmail:kim@orgiast.jp': NOW - 30 },
+    threadRoutes: { both: 'sales', new: 'sales' },
+    dispatches: [{ id: 'both', status: 'abandoned' }, { id: 'new', status: 'done' }],
+    unknown: [{ id: 'both' }, { id: 'new' }],
+    digests: { '2026-11-23-09': NOW },
+    excluded: { daily: { [jstDate]: { spam: 3 } }, recent: [{ itemKey: 'new', category: 'spam' }] },
+  }));
+
+  const opts = { home, seat: '000KimPC', now: NOW, config: { ...config, sources: {} } };
+  const deps = baseDeps();
+  const dry = await run({ ...opts, dryRun: true }, deps);
+  assert.equal(dry.status, 'ok');
+  assert.equal(dry.mergedSeatState, undefined);
+  assert.ok(fs.existsSync(source));
+  assert.equal(JSON.parse(fs.readFileSync(legacy)).excluded.daily[jstDate].spam, 2);
+
+  const first = await run(opts, deps);
+  assert.equal(first.status, 'ok');
+  assert.equal(first.mergedSeatState, source);
+  const log = path.join(home, '.claude', 'logs', 'inbound-router.log');
+  assert.equal(JSON.parse(fs.readFileSync(log, 'utf8')).mergedSeatState, source);
+  assert.deepEqual(fs.readdirSync(incomingDir), ['state.json.merged-202611231510']);
+  const merged = JSON.parse(fs.readFileSync(legacy));
+  assert.deepEqual(merged.seen, { a: NOW - 1, both: NOW - 1, newerLegacy: NOW, b: NOW });
+  assert.deepEqual(merged.sources, { beeper: NOW - 50, 'gmail:kim@orgiast.jp': NOW - 20 });
+  assert.deepEqual(merged.threadRoutes, { both: 'learning', new: 'sales' });
+  assert.deepEqual(merged.dispatches, [{ id: 'both', status: 'done' }, { id: 'new', status: 'done' }]);
+  assert.deepEqual(merged.unknown, [{ id: 'both', reportedAt: new Date(NOW).toISOString() }, { id: 'new' }]);
+  assert.deepEqual(merged.digests, { '2026-11-23-09': NOW, '2026-11-23-15': NOW });
+  assert.equal(merged.excluded.daily[jstDate].spam, 5);
+  assert.equal(merged.excluded.recent.length, 200);
+  assert.equal(merged.excluded.recent[0].itemKey, '1');
+  assert.equal(merged.excluded.recent.at(-1).itemKey, 'new');
+
+  const second = await run(opts, deps);
+  assert.equal(second.status, 'ok');
+  assert.equal(second.mergedSeatState, undefined);
+  assert.deepEqual(JSON.parse(fs.readFileSync(legacy)), merged);
+});
+
+test('INBOUND_ROUTER_SEAT の 014DELL は 014 の state と結果ファイルを使う', async t => {
+  const home = temp();
+  const previous = process.env.INBOUND_ROUTER_SEAT;
+  t.after(() => {
+    if (previous === undefined) delete process.env.INBOUND_ROUTER_SEAT;
+    else process.env.INBOUND_ROUTER_SEAT = previous;
+  });
+  process.env.INBOUND_ROUTER_SEAT = '014DELL';
+  const result = await run({ home, now: NOW, config: { ...config, sources: {} } }, baseDeps());
+  assert.equal(result.status, 'ok');
+  assert.ok(fs.existsSync(path.join(home, '.claude', 'inbound-router', '014', 'state.json')));
+  assert.ok(fs.existsSync(path.join(home, 'gb-reports', 'latest-inbound-router-014.md')));
 });

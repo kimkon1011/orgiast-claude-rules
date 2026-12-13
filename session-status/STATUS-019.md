@@ -1,4 +1,4 @@
-# session-status  PC=019  host=019  updated 2026-12-13 15:10 JST
+# session-status  PC=019  host=019  updated 2026-12-13 16:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
 - 案件数: 144
@@ -19,14 +19,14 @@
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
 - 019・cc-pace-1127・停止・最終更新 12/03 11:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・chat-drafts・停止・最終更新 12/13 14:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・chat-drafts・停止・最終更新 12/13 16:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
-- 019・data-019・停止・最終更新 12/12 20:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・data-019・停止・最終更新 12/13 16:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/13 15:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/13 16:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -52,7 +52,6 @@
 - 019・order-019-20261205-model-usage-019・停止・最終更新 12/09 21:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261205-stop-monitoring-019・停止・最終更新 12/09 22:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261206-019-upload-line-drafts・停止・最終更新 12/10 14:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・order-019-20261206-data-to-drive-019・完了・data-019即時同期(5分間隔)・配置規約・テストアップ→Drive確認→ローカル削除・summary記録の4点は前回セッションで実機確認済み。本セッションはregression無しを再確認した（同期ロジック現存・タスク間隔PT5M維持）。・期限なし・次:なし（次回order-pollでDONE.txt検知→executed-order-ids-019.jsonへ自動登録される想定）。残課題はkim承認待ちとしてsummary-019.mdに集約済み（ローカル4件の削除可否、Drive重複2件の手動ゴミ箱送り、kim編集権限付与、open-work-shared.md反映）。
 - 019・order-019-20261207-019-event-hyakka-project・停止・最終更新 12/10 16:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-20261207-019-r1-priority3・金さん待ち（一部は進行中）・優先度3の3件のうち③PR#1マージは完了・テスト/ビルド緑。①②は人の一度だけのOAuth承認待ち（③のNetlifyデプロイも同じNetlifyログイン待ちに依存）。①はさらに想定より対象が大きいことが判明（cafe-checklist-appではなく別Vercelプロジェクト anniversary-mail、Supabase/Anthropic連携の・期限なし（followup-ledger cafe-netlify-login-1210 / cafe-gas-clasp-default-1210 ともに2026-12-10 23:00 JST）・次:(1) nishi@がNetlifyログインチケット(ticket 41d216da83745ac3e2fe3dae39edb639)をブラウザで承認 (2) nishi@がclasp login(既定ユーザー)をブラウザで承認 → 両方完了後、次回セッションでNetlifyデプロイ・GAS push・4画面確認・記念日メール翌7:00確認まで進める。①はa
 - 019・order-019-20261208-1615-019-shirakawa-send・金さん待ち・指示20261208-1615-019-shirakawa-sendの前提（白川さんemi宛「費用内訳」返信のDRYRUN下書き）が実在しない。実データ確認の結果、該当やり取りはGmailではなくLINE(Beeper)で、chat-drafts配下の全60件超が「下書き未作成」。返信文を書くには(1)大平さん費用1件500円の了承可否 (2)木下さんのPa・期限なし（kimの回答待ち、新しい期限指定なし）・次:ub-20261210073515-8557が解消(kimから3点の回答)されたら、その回答どおりにLINE返信文を作成し送信する。なお重複して登録されていた誤前提（Gmail再認証待ち）のub-20261210074721-dd11は本セッションでanswered処理し8557に一本化した。
@@ -89,6 +88,7 @@
 - 019・STATUS・完了（次回ポーリングでの実経路の実測のみ確認中）・指示 20261212-2100-019-cheap-ai-noblank-record の原因特定・修正・検証・記録を完了。Drive の usage-019.md に「安いAI欄の未記載: N件」が出ることまで実物で確認済み。・期限2026-12-13 12:00・次:次回の order-poll 起動行に cheapAI が入ることを実測し、翌日（2026-12-13）の usage-019.md で未記載0件を確認する。
 - 019・STATUS・完了・指示 20261213-0645-019-cheap-ai-aggregate の4要件（3軸集計の記録・2台帳の照合・ルーティング乖離の記録・初回分と集計方法の記録）をすべて実施し、Drive の実物（usage-019.md / summary-019.md）で読み戻して確認した。・期限なし（指示の期限 2026-12-14 12:00 に対し 2026-12-13 06:50 完了）・次:金さんの判断2件（①ふわレーン逸脱39件を正常な fallback とみなすか ②llm-ask の --category 必須化の横断改修に着手してよいか）。回答が出たら該当の改修へ入る。
 - 019・STATUS（指示 20261213-0950-019-anniversary-supabase-freetier）・進行中（主要部分は完了。最後の1点のみ ふわ待ち）・Supabase の新プロジェクト作成・データ移行・認証設定・Netlify env 切替・本番デプロイ・ログイン実測まで完了。残るのは Google Cloud の OAuth クライアントへ新しい戻り先URL（`https://psegzhafvbwnkvehofao.supabase.co/auth/v1/callback`）を1行追加する作業で、Go・期限2026-12-14 18:00・次:EC-019-001 の完了連絡を受けたら、`/auth/v1/authorize?provider=google` で `redirect_uri_mismatch` が出ないことを実測し、ログイン画面の「移行作業中」の案内文を外して再デプロイする。あわせて翌 07:00 JST の日次バッチが新DBの `audit_logs` に `cron.compl
+- 019・order-019-20261213-1500-019-pace-fill・停止・最終更新 12/13 15:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo・停止・最終更新 12/10 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo2・停止・最終更新 12/10 13:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

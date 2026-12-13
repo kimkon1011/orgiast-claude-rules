@@ -744,6 +744,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/approval-waiting-feed.mjs\" --hook",
+        "timeout": 10
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/session-wait-title.mjs\"",
         "timeout": 15
       },

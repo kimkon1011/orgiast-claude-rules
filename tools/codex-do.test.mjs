@@ -3124,6 +3124,16 @@ test('buildUsageRow は ORGIAST_JOB 相当のjobを台帳へ残す', () => {
   const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'm', seconds: 1, job: 'messenger-watch:watch-dm' });
   assert.equal(row.job, 'messenger-watch:watch-dm');
 });
+test('buildUsageRow は hook 由来の order を via とともに台帳へ残す', () => {
+  process.env.ORDER_VIA_HOOK = '1';
+  try {
+    const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'm', seconds: 1, order: 'order-123' });
+    assert.equal(row.order, 'order-123');
+    assert.equal(row.via, 'hook');
+  } finally {
+    delete process.env.ORDER_VIA_HOOK;
+  }
+});
 
 // 2026-10-23 実測: gemini が拒否を3回出して以後無音のまま600秒 timeout になった（打ち切り未発火3件）。
 // chunk 到着時だけの判定では再評価されないため、周期タイマーで無音停滞も打ち切る。

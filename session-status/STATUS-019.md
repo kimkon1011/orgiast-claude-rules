@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-14 00:10 JST
+# session-status  PC=019  host=019  updated 2026-12-14 01:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 139
+- 案件数: 138
 
 - 019・anniv-netlify-work・停止・最終更新 12/13 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・anniv-sb-migration・完了・apply-schema.mjs と compare-schema.mjs の2ファイルを作成完了（実装指示に基づくNode.js ESMスクリプト）・期限なし・次:特になし。必要時は env NEW_DB_URL OLD_DB_URL MIGRATIONS_DIR を設定して各スクリプトを実行
@@ -26,7 +26,7 @@
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/14 00:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/14 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -64,7 +64,6 @@
 - 019・order-019-20261209-rules-master-read-audit-019・停止・最終更新 12/10 19:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS — order 20261210-1100-019-event-hyakka-mass-listing（統合オーダー）・金さん待ち・第一弾の出品候補リスト（201点）・重点30点・承認用資料をDrive実物で確認済み。公開・出品・購入は承認制のため、金さんの判断を待っている・期限出品候補リスト第一弾 2026-12-12 18:00 JST（本体は2026-12-10 23:3x に完了済み）・次:承認が出たら (A)楽天で20点を¥325,251で購入しレンタル在庫化 (B)候補201点をevent-shop.jpへ追加。否なら候補の絞り込みをやり直す
 - 019・order-019-20261210-1130-019-order-append-only・停止・最終更新 12/11 00:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・STATUS — order 20261210-1230-019-hyakka-status-escalation・完了・ふわ指定の5件（20261209-1735／20261210-1100／20261210-019-hyakka-bulk-listing／20261209-1825／20261209-1827）について「完了・実行中・未着手＋理由」を summary-019.md へ記録し、Drive実物（fileId 1bOcw5OVsVQg5Kt9GoEE_JF4icZ・期限なし（本order自体は完了。期限は指定なしで「最優先・即時記録」だった）・次:019側の次の作業は (1) Netlify認可の完了とcafe-checklist-appの本番デプロイ＋4画面確認 (2) order 20261210-2330-019-netlify-method-b（記念日メールの外部cron方式での移行、期限2026-12-11 23:00） (3) order 20261210-2230-019-cc-usag
 - 019・STATUS・金さん待ち（指示3は完了、指示1・2は金さんの判断が要る段階）・- 指示3（Netlifyログイン＋cafe-app本番デプロイ）= ✅完了。人のクリック0回でログインからデプロイ・4画面実機確認まで到達（https://cafe-checklist-app.netlify.app）。・期限指示2の方式b移行は 2026-12-11 23:00（order 20261210-2330）。日報GASは金さん判断後すぐ。・次:金さんの判断を待つ
 - 019・STATUS（order 20261210-2030-019-full-throttle）・金さん待ち・今夜の本体作業（199点の投入可能データ化・楽天RMS登録CSV・改善ロードマップ初版・引き合いの実測と優先順位づけ）はすべて完了し、Driveへ反映して実物確認済み。ここから先（サイトへの追加・公開・楽天出店・楽天での購入）はすべて金さんの承認が要る。・期限出品候補リスト第一弾・ロードマップ初版とも 2026-12-12 18:00 JST → **どちらも前倒しで提出済み**・次:承認が出たら 199件を非公開で投入 → 優先60点（映像表示12・式典演出11・什器18・運営7・音響12）から画像を付けて公開。承認を待たずに進められるのはアクセス解析の設置提案のみ（コード変更とデプロイは event-shop.jp の運用担当が008のため、勝手に行わない）。
 - 019・STATUS・完了・指示 20261210-2230-019-cc-usage-self-collect の要件9項目を実測で突合し、仕様未達だった limits の kind 表示を修正、テストが本番台帳を汚す構造も是正。summary-019.md とDrive実物への反映まで読み戻しで確認済み。・期限なし（元の期限 2026-12-11 12:00 は達成済み）・次:なし。30分ごとの `OrgiastCcUsageCollect019`（次回 03:35:35）が自動で継続。書式の011標準（指示 20261210-2215-011）への統一は、011の標準が確定してから合わせる。

@@ -2731,6 +2731,18 @@
       "scope": "fleet",
       "step": "classifier-settings",
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-otp-relay-task.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "常時稼働の1台（000 または 014）だけで動かす予約タスク"
+    },
+    {
+      "path": "tools/register-order-pickup-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "全PCの指示取得を監視する Watch は重複処理を避けるため常時稼働の1台だけで登録し、Ack も対象PCへ明示登録する"
     }
   ]
 }

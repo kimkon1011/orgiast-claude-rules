@@ -5,5 +5,6 @@ if (-not (Test-Path -LiteralPath $script)) {
   Write-Error "gbreports-drive-sync.mjs not found: $script"
   exit 2
 }
-& node $script --pc $Pc --once
+$nodeExe = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source
+& $nodeExe $script --pc $Pc --once
 exit $LASTEXITCODE

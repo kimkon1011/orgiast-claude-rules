@@ -13,11 +13,12 @@ function fixture() {
 }
 
 function deps(overrides = {}) {
-  const calls = { search: 0, create: 0, patch: [] };
+  const calls = { search: 0, create: 0, patch: [], logs: [] };
   return {
     calls,
     value: {
       skipEnsureKimEditor: true,
+      log: (line) => { calls.logs.push(line); },
       impersonate: 'seisaku-team@orgiast.jp',
       search: async () => { calls.search += 1; return []; },
       create: async () => { calls.create += 1; return { id: 'created-id', modifiedTime: '2026-12-12T00:00:00Z' }; },
@@ -70,6 +71,7 @@ test('同名複数では API 名義の最新だけを固定して PATCH する',
   assert.deepEqual(d.calls.patch, ['api-new']);
   assert.equal(state[f.remoteName].fileId, 'api-new');
   assert.deepEqual(result.duplicates, ['other-new', 'api-old', 'api-new']);
+  assert.deepEqual(d.calls.logs, ['summary-011.md: 同名重複 selected=api-new ids=other-new,api-old,api-new']);
 });
 
 test('PATCH 失敗でも別名や新規ファイルを作らない', async (t) => {

@@ -6,17 +6,21 @@
 //              [--data-only] [--selftest]
 //   --data-only: data-011 ツリー同期だけを実行（usage 取得・summary/latest 同期をしない）
 //   --selftest: 除外ルールの単体確認を実行して終了
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 // 鍵ファイルへのフォールバックを封じる（サービスアカウントの鍵は使わない）
 process.env.GOOGLE_SA_KEY = join(homedir(), '.claude', 'tools', 'no-such-sa-key.json');
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const LIB_DIR = existsSync(join(SCRIPT_DIR, 'lib', 'drive-auth.mjs'))
   ? join(SCRIPT_DIR, 'lib')
   : join(SCRIPT_DIR, '..', 'nightly-repo', 'tools', 'lib');
+const ENTRY_PATH = existsSync(join(SCRIPT_DIR, 'is-entry.mjs'))
+  ? join(SCRIPT_DIR, 'is-entry.mjs')
+  : join(SCRIPT_DIR, '..', 'nightly-repo', 'tools', 'is-entry.mjs');
+const { isEntry } = await import(pathToFileURL(ENTRY_PATH).href);
 const { getDriveToken, driveApi } = await import(pathToFileURL(join(LIB_DIR, 'drive-auth.mjs')).href);
 const { ensureKimEditor } = await import(pathToFileURL(join(LIB_DIR, 'kim-editor.mjs')).href);
 
@@ -518,6 +522,7 @@ export async function syncOne(token, { local, remoteName }, state, deps = {}) {
   const search = deps.search || (() => findAllExisting(token, remoteName));
   const create = deps.create || (() => createFile(token, remoteName, content));
   const patch = deps.patch || ((fileId) => updateFile(token, fileId, content));
+  const log = deps.log ?? appendLog;
   const duplicateReports = [];
   const resolved = await resolveRemoteFile({
     remoteName,
@@ -527,7 +532,7 @@ export async function syncOne(token, { local, remoteName }, state, deps = {}) {
     impersonate: deps.impersonate || IMPERSONATE,
     reportDuplicate: (duplicate) => {
       duplicateReports.push(duplicate);
-      appendLog(`${remoteName}: 同名重複 selected=${duplicate.selectedFileId} ids=${duplicate.duplicateFileIds.join(',')}`);
+      log(`${remoteName}: 同名重複 selected=${duplicate.selectedFileId} ids=${duplicate.duplicateFileIds.join(',')}`);
     },
   });
   const result = resolved.created ? resolved.result : await patch(resolved.fileId);
@@ -535,7 +540,7 @@ export async function syncOne(token, { local, remoteName }, state, deps = {}) {
   try {
     if (!deps.skipEnsureKimEditor) await ensureKimEditor(result.id, { actingUser: IMPERSONATE, token, created: resolved.created });
   } catch (error) {
-    appendLog(`${remoteName}: ensureKimEditor 失敗（内容の書き込みは済） ${error.message}`);
+    log(`${remoteName}: ensureKimEditor 失敗（内容の書き込みは済） ${error.message}`);
   }
   state[remoteName] = { hash: digest, fileId: resolved.fileId, lastSync: new Date().toISOString() };
   return { remoteName, fileId: resolved.fileId, modifiedTime: result.modifiedTime, skipped: false, created: resolved.created, duplicates: duplicateReports.flatMap((r) => r.duplicateFileIds) };
@@ -716,9 +721,8 @@ function selftest() {
 
   // ── refreshSummaryHeader テスト（一時ディレクトリ） ──
   (function testRefreshSummaryHeader() {
-    const tmp = join(homedir(), '.claude', 'tools', '__test_refresh_' + Date.now().toString(36));
+    const tmp = mkdtempSync(join(tmpdir(), 'gbreports-refresh-'));
     try {
-      mkdirSync(tmp, { recursive: true });
 
       // テスト用 usage md
       const usageContent = [
@@ -816,7 +820,7 @@ function selftest() {
   process.exitCode = failed > 0 ? 1 : 0;
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isEntry(import.meta.url)) {
   main().catch((error) => {
     appendLog(`致命的エラー: ${error.message}`);
     console.error(error);

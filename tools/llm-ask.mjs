@@ -61,11 +61,17 @@ const args = process.argv.slice(2);
 function opt(name, def) { const i = args.indexOf(name); return (i >= 0 && args[i + 1]) ? args[i + 1] : def; }
 const provider = (opt('--provider', '') || '').toLowerCase();
 const selected = PROVIDERS[provider];
-if (!selected) { console.error(`使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral> "指示" [--model X] [--system S] [--max N] [--category <${LLM_CATEGORIES.join('|')}>] [--prompt-file PATH] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]`); process.exit(2); }
+if (!selected) { console.error(`使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral> "指示" [--model X] [--system S] [--max N] --category <${LLM_CATEGORIES.join('|')}> [--prompt-file PATH] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]`); process.exit(2); }
 const model = opt('--model', selected.model);
 // claude-fable-5 系は別課金枠のため組織ルールで全用途禁止。
 if (/fable/i.test(model)) { console.error('fable を含むモデルは組織ルールにより使用できません'); process.exit(2); }
-const category = (opt('--category', '') || '').toLowerCase();
+// CLI の明示指定を優先する。未指定時だけジョブの環境変数を引き継ぐ。
+const category = String(args.includes('--category') ? opt('--category', '') : process.env.ORGIAST_LLM_CATEGORY || '').trim().toLowerCase();
+const categoryOptional = args.includes('--print-key-status') || args.includes('--usage-file');
+if (!categoryOptional && !isLlmCategory(category)) {
+  console.error('--category は必須です。指定可能: ' + LLM_CATEGORIES.join('|'));
+  process.exit(2);
+}
 const system = opt('--system', '');
 const maxTok = parseInt(opt('--max', '4000'), 10) || 4000;
 const timeoutArg = opt('--per-provider-timeout-ms', '');

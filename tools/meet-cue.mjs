@@ -189,6 +189,7 @@ ${brief}`;
   try {
     const { stdout } = await execFileAsync(process.execPath, [
       getLlmAskPath(),
+      '--category', 'jp_reply_draft',
       '--provider', 'gemini',
       '--prompt-file', promptFile,
     ], { timeout: 15000, windowsHide: true });
@@ -244,6 +245,7 @@ ${captionsText}`;
   try {
     const { stdout } = await execFileAsync(process.execPath, [
       getLlmAskPath(),
+      '--category', 'jp_reply_draft',
       '--provider', 'groq',
       '--prompt-file', promptFile,
     ], { timeout: 8000, windowsHide: true });

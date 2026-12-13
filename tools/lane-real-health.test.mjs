@@ -14,6 +14,69 @@ function fixture(t, rows) {
   fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'), rows.map(r => JSON.stringify({ t: new Date(now - 1000).toISOString(), provider: 'deepseek', ...r })).join('\n') + '\n{partial');
   return home;
 }
+function inconclusiveFixture(t, { provider = 'codex', probedAt, lastOkAt, now: testNow, rows = [] }) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-real-inconclusive-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'), [
+    { provider, t: lastOkAt, status: 'ok' },
+    ...rows.map(row => ({ provider, ...row })),
+  ].map(row => JSON.stringify(row)).join('\n'));
+  const health = { lanes: { [provider]: { alive: false, reason: 'probe_inconclusive', viaChain: true, probedAt } } };
+  applyRealLaneHealth(health, home, testNow);
+  return health.lanes[provider];
+}
+test('inconclusive probe is revived by the measured later real Codex success', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: testNow,
+  });
+  assert.equal(state.alive, true);
+  assert.equal(state.reason, 'real_ok_after_inconclusive');
+  assert.equal(state.viaChain, false);
+  assert.equal(state.realOkAt, '2026-12-12T13:32:35.676Z');
+});
+test('real success before an inconclusive probe does not revive the lane', t => {
+  const state = inconclusiveFixture(t, {
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:27:04.526Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'probe_inconclusive');
+});
+test('a failure after the real success keeps an inconclusive lane stopped', t => {
+  const state = inconclusiveFixture(t, {
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+    rows: [{ t: '2026-12-12T13:33:35.676Z', status: 'error', reason: 'HTTP 500' }],
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'probe_inconclusive');
+});
+test('a real success three hours old does not revive an inconclusive lane', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    probedAt: new Date(testNow - 4 * 3600_000).toISOString(),
+    lastOkAt: new Date(testNow - 3 * 3600_000).toISOString(),
+    now: testNow,
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'probe_inconclusive');
+});
+test('a future real success does not revive an inconclusive lane', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    probedAt: new Date(testNow - 60_000).toISOString(),
+    lastOkAt: new Date(testNow + 60_000).toISOString(),
+    now: testNow,
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'probe_inconclusive');
+});
 test('24h failures override successful probe, preserve ranking and routing', t => {
   const home = fixture(t, [...Array.from({ length: 5 }, () => ({ status: '500', reason: 'HTTP 500' })), { status: 'ok', t: now - 2000 }]);
   fs.writeFileSync(path.join(home, '.claude/openrouter.env'), 'OPENROUTER_API_KEY=test-only');

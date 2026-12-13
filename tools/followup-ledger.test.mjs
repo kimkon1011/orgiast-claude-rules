@@ -37,6 +37,27 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+test('classifySheetError はヘッダ不一致を分類し既存分類の優先順位を保つ', () => {
+  const config = { spreadsheetId: 'mock' };
+  const sources = { keyExists: false, relayAvailable: false, keyPath: 'missing-key.json', relay: 'https://relay.invalid/api/gws' };
+  const mismatch = new Error('Output tab header mismatch; no rows changed');
+  const result = classifySheetError(mismatch, config, sources);
+  assert.equal(result.category, 'ヘッダ不一致');
+  assert.match(result.message, /シートのヘッダ行とコードの HEADERS/);
+  assert.match(result.message, /ledger タブの1行目/);
+  for (const [message, category] of [
+    ['channel gws: HTTP 403', '中継拒否'],
+    ['GWS request rejected', '中継拒否'],
+    ['HTTP 403', 'ヘッダ不一致'],
+    ['credential missing', 'ヘッダ不一致'],
+    ['fetch failed', 'ヘッダ不一致'],
+  ]) {
+    assert.equal(classifySheetError(new Error(message, { cause: mismatch }), config, sources).category, category);
+  }
+  assert.equal(classifySheetError(mismatch, { spreadsheetId: '' }, sources).category, 'spreadsheetId 未設定');
+  assert.equal(classifySheetError(new Error('HTTP 401'), config, sources).category, '権限なし');
+});
+
 function tmpDir(name) {
   const dir = fs.mkdtempSync(path.join(path.dirname(__dirname), `.followup-test-${name}-`));
   test.after(() => fs.rmSync(dir, { recursive: true, force: true }));

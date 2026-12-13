@@ -468,3 +468,15 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 ## progress-handoff-check
 
 停止理由・再開確認時刻・代替経路をkim-inboxと最終メッセージへ。決定済み社内連絡は整合性チェック後に送信・読み戻し。明示的送信禁止時は本文案をREPORTに残す。別アカウントの担当PCへ委譲可能なら即時実行し、再開確認はリセットより遅らせない。
+
+## unverified-checkable-fact-gate
+
+未確認と書く前や第三者への確認文へ入れる前に、Drive と Gmail を検索して結果を書く。
+同じ応答に `探した場所: Drive「<検索語>」n件、Gmail「<検索語>」n件` と記載する。
+文書・メールに存在しない種類の情報だけ `[UNVERIFIED-OK: <8文字以上の理由>]` で除外できる。
+
+## user-task-delegation-stop-gate
+
+購入・手配・支払い・予約・調査は相手に頼まず、AI が自分で行って結果だけを伝える文面へ直す。
+人にしかできないこと（現物の状態確認・現地作業・本人確認）だけ、`[HUMAN-ONLY: 理由]` を付けて依頼する。
+用件が混ざっている場合は、調達・購入・支払いの件を本文から外し、AI 側で片付けてから結果を伝える。

@@ -7,6 +7,7 @@ import { buildClassifyPrompt, cleanupState, collectNew, initialState, isGmailNoi
 
 const NOW = Date.parse('2026-11-23T06:10:00.000Z');
 const config = {
+  dispatchMethod: 'fleet-mail',
   excludeNetworks: ['ChatGPT Dots', 'Grok Bot', 'Muse'],
   routes: {
     learning: { pc: '000', target: '000KimPC', session: 'session-1', cwd: 'C:\\work', description: 'あつまる石井塾 ラーニング勉強会（陽介さん・健作さん）' },
@@ -30,6 +31,48 @@ test('実設定は learning と discord-existing 以外を @rules-repo にする
   for (const [name, route] of Object.entries(actual.routes)) {
     if (!['learning', 'discord-existing'].includes(name)) assert.equal(route.cwd, '@rules-repo', name);
   }
+});
+
+test('私的チャット3件はminpakuキャッシュよりpersonalを優先し配送しない', async () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  const items = ['!s1KqeEy97DR7RxGgUclh:beeper.local', '!oSOhbcrEGrSdAa0cLMfo:beeper.local', '!6s2UH20XGSIGWcx1RUqB:beeper.local'].map(chatId => ({ kind: 'beeper', chatId, network: 'LINE', title: '民泊', sender: '友人', text: '連絡' }));
+  for (const item of items) state.threadRoutes[`beeper:${item.chatId}`] = 'minpaku';
+  let calls = 0;
+  const routed = await routeItems(items, { config: actual, state, classify: async () => { calls++; return '{"route":"minpaku","confidence":1}'; } });
+  for (const item of items) {
+    assert.equal(ruleRoute(item, actual, state), 'personal');
+    assert.equal(routed.routesByItem.get(item), 'personal');
+    assert.equal(state.threadRoutes[`beeper:${item.chatId}`], 'minpaku');
+  }
+  assert.equal(calls, 0);
+  assert.deepEqual(routed.groups, {});
+  assert.deepEqual(routed.unknown, []);
+});
+
+test('chatIds不一致ではキャッシュがincludesより優先され未キャッシュは既存ルールへ進む', async () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const item = { kind: 'beeper', chatId: 'other-chat', title: '問い合わせ', sender: '取引先', text: '' };
+  const state = initialState();
+  state.threadRoutes['beeper:other-chat'] = 'minpaku';
+  let calls = 0;
+  const routed = await routeItems([item], { config: actual, state, classify: async () => { calls++; return '{"route":"unknown"}'; } });
+  assert.equal(routed.routesByItem.get(item), 'minpaku');
+  assert.deepEqual(routed.groups.minpaku, [item]);
+  assert.equal(calls, 0);
+  assert.equal(ruleRoute(item, actual, initialState()), 'sales');
+  assert.equal(ruleRoute({ ...item, title: '雑談' }, actual, initialState()), null);
+});
+
+test('chatIdsのキャッシュ優先にはnetworks条件も必要で大文字小文字は区別しない', () => {
+  const scoped = { routes: { personal: { dispatch: false }, minpaku: {} }, rules: [{ route: 'personal', chatIds: ['private-chat'], networks: ['LINE'] }] };
+  const state = initialState();
+  state.threadRoutes['beeper:private-chat'] = 'minpaku';
+  const item = { kind: 'beeper', chatId: 'private-chat', title: '', sender: '', text: '' };
+  assert.equal(ruleRoute({ ...item, network: 'line' }, scoped, state), 'personal');
+  assert.equal(ruleRoute({ ...item, network: 'Messenger' }, scoped, state), 'minpaku');
+  assert.equal(ruleRoute(item, scoped, state), 'minpaku');
+  assert.equal(ruleRoute({ ...item, network: 'Messenger' }, scoped, initialState()), null);
 });
 
 test('新着0件で llm-ask と fleet-mail を呼ばない', async () => {
@@ -346,4 +389,129 @@ function GB-WriteReport {
   assert.match(latest, /テスト件名です/);
   const returned = fs.readFileSync(result, 'utf8');
   assert.equal(returned, latest);
+});
+
+test('停止PCの26件を000へ2分割で渡し、deliveredを再送しない', async () => {
+  const opts = { ...options(temp()), dryRun: false, config: { ...config, dispatchMethod: undefined } };
+  const messages = Array.from({ length: 26 }, (_, i) => ({
+    id: `mail-${i}`, threadId: `thread-${i}`, internalDate: NOW,
+    from: 'client@example.com', subject: '見積', body: 'あ'.repeat(401),
+  }));
+  let order = '指示ID: 20261122-existing\n';
+  const uploads = [];
+  const deps = baseDeps({
+    searchGmail: async ({ user, skipId }) => ({ messages: user === 'kim@orgiast.jp' ? messages.filter(m => !skipId(m.id)) : [] }),
+    classify: async () => '{"route":"sales","confidence":0.9}',
+    sendFleet: async () => assert.fail('unexpected fleet send'),
+    statusFleet: async () => assert.fail('unexpected fleet status'),
+    getDriveToken: async () => 'token',
+    driveApi: async (_token, raw, init = {}) => {
+      const url = new URL(raw);
+      const query = url.searchParams.get('q');
+      if (query?.includes('latest-order-poll-011.md')) {
+        return Response.json({ files: [{ modifiedTime: new Date(NOW - 181 * 60_000).toISOString() }] });
+      }
+      if (query?.includes('order-000.md')) return Response.json({ files: [{ id: 'order-file' }] });
+      assert.match(url.pathname, /\/order-file$/);
+      if (init.method === 'PATCH') {
+        order = init.body;
+        uploads.push(order);
+      }
+      return new Response(order);
+    },
+  });
+
+  const first = await run(opts, deps);
+  assert.deepEqual(first.failures, []);
+  assert.equal(uploads.length, 2);
+  const { dispatches } = JSON.parse(fs.readFileSync(opts.stateFile, 'utf8'));
+  assert.deepEqual(dispatches.map(d => d.items.length), [25, 1]);
+  assert.equal(new Set(dispatches.map(d => d.id)).size, 2);
+  for (const d of dispatches) {
+    assert.match(d.id, /^20261123-1510-000-inbound-sales-[a-f0-9]{6}$/);
+    assert.deepEqual([d.pc, d.intendedPc, d.status, d.method, d.fileId], ['000', '011', 'delivered', 'order', 'order-file']);
+  }
+  assert.match(order, /担当PC 011 のポーラー停止のため 000 で代行。011 復旧後は 011 に引き継ぐ/);
+  assert.match(order, /summary-000\.md/);
+  assert.ok(order.includes('あ'.repeat(400)));
+  assert.ok(!order.includes('あ'.repeat(401)));
+  const second = await run({ ...opts, now: NOW + 2 * 3600_000 }, deps);
+  assert.deepEqual(second.failures, []);
+  assert.equal(second.dispatches, 0);
+  assert.equal(uploads.length, 2);
+});
+
+const redispatchItem = id => ({ kind: 'beeper', source: 'beeper:chat', chatId: 'chat', id, text: '' });
+const oldDispatch = (id, status, route, ids, sentAt = NOW - 3600_000) => ({
+  id, status, route, sentAt, method: 'fleet-mail', items: ids.map(redispatchItem),
+  itemKeys: ids.map(key => `beeper:chat:${key}`),
+});
+
+test('再振り分けは範囲・完了・配送済み・停止ルートを確認し、項目を一度だけ送る', async () => {
+  const opts = { ...options(temp()), redispatchAbandoned: true, config: { ...config, orderChunkSize: 1 } };
+  const state = initialState();
+  state.dispatches.push(
+    oldDispatch('first', 'abandoned', 'sales', ['a', 'b', 'done']),
+    oldDispatch('second', 'abandoned', 'sales', ['b', 'delivered']),
+    oldDispatch('done', 'done', 'learning', ['done']),
+    oldDispatch('delivered', 'delivered', 'learning', ['delivered']),
+    oldDispatch('old', 'abandoned', 'sales', ['old'], NOW - 8 * 86400_000),
+    oldDispatch('disabled', 'abandoned', 'discord-existing', ['disabled']),
+  );
+  fs.mkdirSync(path.dirname(opts.stateFile), { recursive: true });
+  fs.writeFileSync(opts.stateFile, JSON.stringify(state));
+  const sentItems = [];
+  const deps = {
+    getAccounts: () => assert.fail('unexpected collection'),
+    getDriveToken: () => assert.fail('unexpected authentication'),
+    sendOrder: async ({ body }) => {
+      sentItems.push(...body.map(i => i.id));
+      return { id: `order-${sentItems.length}`, method: 'order', pc: '000', intendedPc: '011' };
+    },
+  };
+  const dry = await run(opts, deps);
+  assert.deepEqual(dry.routes.sales, {
+    abandonedDispatches: 2, uniqueItems: 2, excludedDone: 2, sent: 0, orderIds: [], targetPc: '011',
+  });
+  assert.deepEqual(JSON.parse(fs.readFileSync(opts.stateFile, 'utf8')), state);
+  const result = await run({ ...opts, dryRun: false }, deps);
+  assert.deepEqual(sentItems, ['a', 'b']);
+  assert.deepEqual(result.routes.sales.orderIds, ['order-1', 'order-2']);
+  assert.equal(result.routes.sales.targetPc, '000');
+  const saved = JSON.parse(fs.readFileSync(opts.stateFile, 'utf8'));
+  assert.deepEqual(saved.dispatches.slice(0, 2).map(d => [d.status, d.redispatchedAs]), [
+    ['redispatched', ['order-1', 'order-2']], ['redispatched', ['order-2']],
+  ]);
+  assert.ok(saved.dispatches.slice(-2).every(d => d.status === 'delivered' && d.method === 'order'));
+  const second = await run({ ...opts, dryRun: false }, deps);
+  assert.equal(second.totals.sent, 0);
+  assert.deepEqual(sentItems, ['a', 'b']);
+});
+
+test('再振り分けの一部が失敗しても他ルートを送り、次回は未配送分だけを送る', async () => {
+  const opts = { ...options(temp()), redispatchAbandoned: true, dryRun: false, config: { ...config, orderChunkSize: 1 } };
+  const state = initialState();
+  state.dispatches.push(
+    oldDispatch('sales', 'abandoned', 'sales', ['a', 'b']),
+    oldDispatch('learning', 'abandoned', 'learning', ['c']),
+  );
+  fs.mkdirSync(path.dirname(opts.stateFile), { recursive: true });
+  fs.writeFileSync(opts.stateFile, JSON.stringify(state));
+  let fail = true;
+  const deps = {
+    sendOrder: async ({ body: [item] }) => {
+      if (item.id === 'b' && fail) throw new Error('upload_failed');
+      return { id: `order-${item.id}`, method: 'order' };
+    },
+  };
+  const first = await run(opts, deps);
+  assert.equal(first.status, 'partial');
+  assert.deepEqual(first.failures, [{ source: 'redispatch:sales', code: 'upload_failed' }]);
+  assert.deepEqual(first.totals.orderIds, ['order-a', 'order-c']);
+  fail = false;
+  const second = await run(opts, deps);
+  assert.deepEqual(second.totals.orderIds, ['order-b']);
+  const saved = JSON.parse(fs.readFileSync(opts.stateFile, 'utf8'));
+  assert.deepEqual(saved.dispatches[0].redispatchedAs, ['order-a', 'order-b']);
+  assert.equal(saved.dispatches[0].status, 'redispatched');
 });

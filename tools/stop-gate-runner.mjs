@@ -29,6 +29,8 @@ import { judge as judgeGhHandoff, formatReason as ghHandoffReason } from './gh-h
 import { judge as judgeUrlAccount, formatReason as urlAccountReason } from './url-account-gate.mjs';
 import { judge as judgeMessageLocator, formatReason as messageLocatorReason } from './message-locator-gate.mjs';
 import { judge as judgeDecisionResearch, formatReason as decisionResearchReason } from './decision-research-gate.mjs';
+import { evaluate as evaluateUnverifiedCheckable } from './unverified-checkable-fact-gate.mjs';
+import { judge as judgeUserTaskDelegation, formatReason as userTaskDelegationReason } from './user-task-delegation-stop-gate.mjs';
 import { configuredMode, evaluateNegativeClaimFromRaw } from './negative-claim-gate.mjs';
 import { configuredMode as externalStateMode, evaluateExternalStateClaimFromRaw } from './external-state-claim-gate.mjs';
 import { evaluateReportedSymptomFromRaw } from './reported-symptom-gate.mjs';
@@ -121,6 +123,8 @@ export async function evaluateGates(ctx, auditOptions = {}) {
     ['url-account-gate', () => { const result = judgeUrlAccount(reportText); return result.triggered && result.missing.length ? { decision: 'block', reason: urlAccountReason(result.missing), code: 'URL-ACCOUNT' } : { decision: 'pass' }; }],
     ['message-locator-gate', () => { const result = judgeMessageLocator(ctx.assistantText); return result.triggered ? { decision: 'block', reason: messageLocatorReason(result.missing, result.line), code: 'MSG-LOCATOR' } : { decision: 'pass' }; }],
     ['decision-research-gate', () => { const result = judgeDecisionResearch(ctx.assistantText); return result.triggered ? { decision: 'block', reason: decisionResearchReason(result.missing), code: 'RESEARCH-FIRST' } : { decision: 'pass' }; }],
+    ['unverified-checkable-fact-gate', () => evaluateUnverifiedCheckable({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw })],
+    ['user-task-delegation', () => { const result = judgeUserTaskDelegation(ctx.assistantText); return result.triggered ? { decision: 'block', reason: userTaskDelegationReason(result.missing), code: 'USER-TASK-DELEGATION' } : { decision: 'pass' }; }],
     ['negative-claim-gate', () => { const result = evaluateNegativeClaimFromRaw({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw }); return result.decision === 'block' && configuredMode() !== 'block' ? { ...result, decision: 'warn' } : result; }],
     ['external-state-claim-gate', () => { const result = evaluateExternalStateClaimFromRaw({ text: ctx.assistantText, transcriptRaw: ctx.transcriptRaw }); return result.decision === 'block' && externalStateMode() !== 'block' ? { ...result, decision: 'warn' } : result; }],
     ['silent-check-failure-gate', () => evaluateSilentCheckFailure(ctx.assistantText)],

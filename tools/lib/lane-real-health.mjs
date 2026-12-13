@@ -169,9 +169,22 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     if (state.error !== undefined) state.error = laneErrorText(state.error, lane);
     if (state.reason === 'billing' && s?.billingCalls === 0 && s.lastOkAt >= now - 6 * 3600_000 && s.lastOkAt <= now && (state.billingProbeStreak || 0) < 2) state.reason = 'probe_inconclusive';
     if (state.viaChain || state.reason === 'probe_inconclusive') {
-      state.alive = false;
-      state.reason = 'probe_inconclusive';
-      continue;
+      const probedAt = millis(state.probedAt);
+      const realOkAt = s?.lastOkAt || 0;
+      const failuresAfterRealOk = s?.events.filter(event => event.at > realOkAt && event.reason !== undefined) || [];
+      const recentRealOk = Number.isFinite(probedAt) && realOkAt > probedAt
+        && realOkAt >= now - 2 * 3600_000 && realOkAt <= now
+        && failuresAfterRealOk.length === 0;
+      if (recentRealOk) {
+        state.alive = true;
+        state.reason = 'real_ok_after_inconclusive';
+        state.viaChain = false;
+        state.realOkAt = new Date(realOkAt).toISOString();
+      } else {
+        state.alive = false;
+        state.reason = 'probe_inconclusive';
+        continue;
+      }
     }
     const errorQuota = quotaFailure(state.error) && !(billingFailure(state.error) && !billingWithQuotaHint(state.error));
     const errorUntil = quotaReset(state.error);

@@ -15,7 +15,25 @@ import { main as doneNotify } from './feedback-done-notify.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DONE = new Set(['done','closed','rejected','完了','対応済','却下']);
 function readJson(file, fallback) {try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch(e){if(e.code==='ENOENT')return fallback;throw e;}}
-function save(file, data) {fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(data,null,2)+'\n');fs.renameSync(tmp,file);}
+export function save(file, data, renameSync=fs.renameSync) {
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  const tmp=file+'.'+process.pid+'.tmp';
+  fs.writeFileSync(tmp,JSON.stringify(data,null,2)+'\n');
+  // fs.renameSync による EPERM/EBUSY/EACCES のリトライロジックを追加
+  const retryCodes = new Set(['EPERM', 'EBUSY', 'EACCES']);
+  for (let i = 0; i < 3; i++) {
+    try {
+      renameSync(tmp, file);
+      return;
+    } catch (e) {
+      if (!retryCodes.has(e.code) || i === 2) {
+        throw e; // 他のエラーまたは最終リトライでも失敗した場合は再スロー
+      }
+      // 200ms 待機 (同期)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+    }
+  }
+}
 export function loadConfig(home, env = process.env, localFile = path.join(here,'.feedback-zero-local.json')) {
   const config = {};
   const dir=path.join(home,'.claude');
@@ -126,7 +144,7 @@ function issueCreationError(error, repo, gh) {
   return `Issue化失敗: 反映先 ${repo} を実行アカウント${login ? ` ${login}` : ''} が参照できない（招待待ち）`;
 }
 
-export async function sweep({registryFile=path.join(here,'feedback-zero-registry.json'),home=process.env.ORGIAST_HOME || os.homedir(),config=loadConfig(home),dryRun=false,fetchImpl=fetch,gh=runGh,ensureIssue=ensureFeedbackIssue,gate=decideCodexGate,execute=runCodex,notify=notifyKim,done=doneNotify,now=Date.now()}={}) {
+export async function sweep({registryFile=path.join(here,'feedback-zero-registry.json'),home=process.env.ORGIAST_HOME || os.homedir(),config=loadConfig(home),dryRun=false,fetchImpl=fetch,gh=runGh,ensureIssue=ensureFeedbackIssue,gate=decideCodexGate,execute=runCodex,notify=notifyKim,done=doneNotify,now=Date.now(),renameSync=fs.renameSync}={}) {
   const registry=readJson(registryFile,null);
   if(!registry || !Array.isArray(registry.apps) || new Set(registry.apps.map(e=>e.appName)).size!==registry.apps.length)throw new Error('registry 不正または重複');
   const stateDir=path.join(home,'.claude'), stateFile=path.join(stateDir,'feedback-zero-state.json'), lock=path.join(stateDir,'feedback-zero-sweep.lock');
@@ -156,7 +174,7 @@ export async function sweep({registryFile=path.join(here,'feedback-zero-registry
     };
     for(const entry of registry.apps) {
       const row={appName:entry.appName,remaining:null,status:'未取得',errors:[],queued:0,deferred:0};rows.push(row);
-      const persist=()=>{if(!dryRun)save(stateFile,state);};
+      const persist=()=>{if(!dryRun)save(stateFile,state,renameSync);};
       try {
         const env=appConfig(entry,config), intake=await fetchPending(entry,env,fetchImpl);
         row.status=intake.partial?'未取得（取得上限・一部のみ）':'取得済';

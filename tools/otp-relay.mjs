@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { searchMessages, listMessages, sendMessage } from './beeper-api.mjs';
 import { searchGmail } from './gmail-search.mjs';
 import { isOtpAsk, askHints, extractOtp, pickOtp, buildReply, maskCode, alreadyAnswered, activeScopedApproval } from './lib/otp-relay.mjs';
@@ -11,10 +11,13 @@ import { checkFirstSentenceAnswer } from './lib/first-sentence-answer.mjs';
 import { judge } from './unverified-claim-check.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
 
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const repoDir = path.dirname(scriptDir);
+const defaultConfigPath = path.join(repoDir, 'config', 'otp-relay.json');
 const arrayOf = value => Array.isArray(value) ? value : value?.messages || value?.items || value?.data || [];
 const messageText = message => message?.text || message?.content?.text || message?.body || '';
 const messageTime = message => new Date(message?.timestamp || message?.date || message?.createdAt).getTime();
-const safeError = error => String(error?.message || error || 'unknown error').replace(/\b\d{4,8}\b/g, value => maskCode(value));
+const safeError = error => String(error?.message || error || 'unknown error');
 const readJson = (io, file, fallback) => { try { return JSON.parse(io.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return fallback; } };
 const ensureDir = (io, dir) => io.mkdirSync(dir, { recursive: true });
 
@@ -46,7 +49,7 @@ export async function runTick(deps = {}) {
   const now = new Date(deps.now || new Date());
   const home = deps.home || process.env.ORGIAST_HOME || os.homedir();
   const gbReports = deps.gbReports || path.join(home, 'gb-reports');
-  const config = deps.config || readJson(io, deps.configPath || path.join(process.cwd(), 'config', 'otp-relay.json'), null);
+  const config = deps.config || readJson(io, deps.configPath || defaultConfigPath, null);
   if (!config) throw Object.assign(new Error('config を読めません'), { inputError: true });
   const stateFile = deps.stateFile || path.join(home, '.claude', 'otp-relay', 'state.json');
   const approvalFile = deps.approvalFile || path.join(home, '.claude', 'kim-ai-handoff-approvals.json');
@@ -188,7 +191,7 @@ function parseArgs(argv) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const configPath = path.resolve(options.config || path.join(process.cwd(), 'config', 'otp-relay.json'));
+  const configPath = options.config ? path.resolve(options.config) : defaultConfigPath;
   let config;
   try { config = JSON.parse(fs.readFileSync(configPath, 'utf8')); }
   catch (error) { throw Object.assign(new Error(`config を読めません: ${error.message}`), { inputError: true }); }

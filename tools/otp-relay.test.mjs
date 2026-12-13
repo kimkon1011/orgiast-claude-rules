@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { isOtpAsk, askHints, extractOtp, pickOtp, buildReply, maskCode, alreadyAnswered, activeScopedApproval } from './lib/otp-relay.mjs';
 import { runReplay, runTick } from './otp-relay.mjs';
 
@@ -60,6 +62,15 @@ const replay = (overrides = {}, env = {}) => runReplay({ now: '2026-12-13T07:35:
 
 test('replay sends the incident reply with approval', async () => {
   const result = await replay(); assert.equal(result.decision, 'sent'); assert.match(result.reply, /金さんは対応不要/); assert.match(result.reply, /730152/);
+});
+test('CLI replay resolves repository files outside the repository cwd', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'otp-relay-cwd-'));
+  const cli = fileURLToPath(new URL('./otp-relay.mjs', import.meta.url));
+  const fixture = fileURLToPath(new URL('./fixtures/otp-relay/incident-20261213.json', import.meta.url));
+  try {
+    const output = execFileSync(process.execPath, [cli, 'replay', '--file', fixture], { cwd, encoding: 'utf8' });
+    assert.equal(JSON.parse(output).decision, 'sent');
+  } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 });
 test('replay without approval or with OTP_RELAY off would send', async () => {
   assert.equal((await replay({ approvals: [] })).decision, 'would_send');

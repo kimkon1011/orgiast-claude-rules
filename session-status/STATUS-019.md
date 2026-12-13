@@ -1,7 +1,7 @@
-# session-status  PC=019  host=019  updated 2026-12-13 19:10 JST
+# session-status  PC=019  host=019  updated 2026-12-13 20:11 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
-- 案件数: 141
+- 案件数: 142
 
 - 019・anniv-netlify-work・停止・最終更新 12/13 10:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・anniv-sb-migration・完了・apply-schema.mjs と compare-schema.mjs の2ファイルを作成完了（実装指示に基づくNode.js ESMスクリプト）・期限なし・次:特になし。必要時は env NEW_DB_URL OLD_DB_URL MIGRATIONS_DIR を設定して各スクリプトを実行
@@ -19,14 +19,14 @@
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
 - 019・cc-pace-1127・停止・最終更新 12/03 11:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・chat-drafts・停止・最終更新 12/13 19:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・chat-drafts・停止・最終更新 12/13 19:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
 - 019・data-019・停止・最終更新 12/13 16:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/13 19:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/13 20:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -86,6 +86,7 @@
 - 019・STATUS・完了・指示 20261213-0645-019-cheap-ai-aggregate の4要件（3軸集計の記録・2台帳の照合・ルーティング乖離の記録・初回分と集計方法の記録）をすべて実施し、Drive の実物（usage-019.md / summary-019.md）で読み戻して確認した。・期限なし（指示の期限 2026-12-14 12:00 に対し 2026-12-13 06:50 完了）・次:金さんの判断2件（①ふわレーン逸脱39件を正常な fallback とみなすか ②llm-ask の --category 必須化の横断改修に着手してよいか）。回答が出たら該当の改修へ入る。
 - 019・STATUS（指示 20261213-0950-019-anniversary-supabase-freetier）・進行中（主要部分は完了。最後の1点のみ ふわ待ち）・Supabase の新プロジェクト作成・データ移行・認証設定・Netlify env 切替・本番デプロイ・ログイン実測まで完了。残るのは Google Cloud の OAuth クライアントへ新しい戻り先URL（`https://psegzhafvbwnkvehofao.supabase.co/auth/v1/callback`）を1行追加する作業で、Go・期限2026-12-14 18:00・次:EC-019-001 の完了連絡を受けたら、`/auth/v1/authorize?provider=google` で `redirect_uri_mismatch` が出ないことを実測し、ログイン画面の「移行作業中」の案内文を外して再デプロイする。あわせて翌 07:00 JST の日次バッチが新DBの `audit_logs` に `cron.compl
 - 019・STATUS（order-019-20261213-1500-019-pace-fill）・金さん待ち・指示(1)(2)の処理は完了し summary-019.md / usage-019.md へ記録・Drive反映済み。残る作業（Product構造化データのimage修正）は次セッションへ引き継ぎ済み。公開・マージは金さんの承認が要る。・期限2026-12-16 18:00 JST（承認待ち） / 2026-12-14 12:00 JST（image修正）・次:金さんの可否が出たら、可のものを実行する（PR #3936 のマージ／event-shop.jp への反映と4画面の実機確認／撮影手配）。承認を待たずにできる Product構造化データの image 修正は次セッションで `_es-schema-task-019.md` を委譲する。
+- 019・order-019-20261213-1939-019-cheap-ai-optimize・進行中・Codex がリポジトリ全体テスト(node --test)を実行中。完了後に是正パッチ(同期呼び出し保護・jp_reply エイリアス削除・callWithFallback のカテゴリ付与)を当て、PR 作成とマージまで進める・期限2026-12-14 12:00 JST・次:codex-do 完了 → 是正パッチを Codex へ委譲 → node --test 通過を確認 → PR 作成・CI 通過後マージ → nightly-repo へ反映 → 24時間後の集計を usage-019.md / summary-019.md へ記録
 - 019・order-019-launchtest-grobo・停止・最終更新 12/10 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo2・停止・最終更新 12/10 13:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

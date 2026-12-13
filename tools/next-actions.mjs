@@ -484,11 +484,11 @@ export async function runNextActions(options = {}) {
   });
   const inputs = { prs, todo, errors, p1 }, prompt = makePrompt(inputs);
   let actions, usedProvider = 'fallback', lastError;
-  const llm = options.llm || createLlmClient({ home, usageFile: path.join(base, 'executor-usage.jsonl') });
+  const llm = options.llm || createLlmClient({ home, caller: 'next-actions', usageFile: path.join(base, 'executor-usage.jsonl') });
   const system = '優先順位付けを行い、指定されたJSONのみを返す。';
   for (let attempt = 0; attempt < 2 && !actions; attempt++) {
     try {
-      const response = await llm({ provider: cli.provider, messages: [{ role: 'system', content: attempt ? `${system} 前回の応答はJSONとして解釈できなかった。` : system }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      const response = await llm({ category: 'classification', provider: cli.provider, messages: [{ role: 'system', content: attempt ? `${system} 前回の応答はJSONとして解釈できなかった。` : system }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       actions = parseLlmActions(response?.text ?? response); usedProvider = response?.provider || cli.provider;
     } catch (error) { lastError = error; }
   }

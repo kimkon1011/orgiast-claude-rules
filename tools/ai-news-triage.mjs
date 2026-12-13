@@ -152,7 +152,7 @@ export async function runTriage(options = {}) {
   if (!targets.length) return { status: 'skip:対象なし', processed: 0 };
 
   const search = options.search || ((query) => webSearch(query, { provider: 'auto', homeDir: home, fetchImpl: options.fetchImpl, geminiApiKey: options.geminiApiKey, groqApiKey: options.groqApiKey, appendUsage: options.appendUsage }));
-  const llm = options.llm || createLlmClient({ home, fetchImpl: options.fetchImpl, usageFile: path.join(base, 'executor-usage.jsonl') });
+  const llm = options.llm || createLlmClient({ home, caller: 'ai-news-triage', fetchImpl: options.fetchImpl, usageFile: path.join(base, 'executor-usage.jsonl') });
   const now = options.now || (() => new Date());
   const updates = new Map();
   const adopted = [];
@@ -185,7 +185,7 @@ export async function runTriage(options = {}) {
         continue;
       }
 
-      const response = await llm({ provider: cli.provider, messages: [{ role: 'system', content: system }, { role: 'user', content: `提案: ${JSON.stringify({ title: record.title, action: record.action, evidence: record.evidence })}\n検索結果: ${formatSearch(filteredFound)}` }], maxTokens: 1600, responseFormat: { type: 'json_object' } });
+      const response = await llm({ category: 'classification', provider: cli.provider, messages: [{ role: 'system', content: system }, { role: 'user', content: `提案: ${JSON.stringify({ title: record.title, action: record.action, evidence: record.evidence })}\n検索結果: ${formatSearch(filteredFound)}` }], maxTokens: 1600, responseFormat: { type: 'json_object' } });
       provider = response.provider || cli.provider;
       meta = { provider: response.provider || '', model: response.model || '', attempt: Number(response.attempt ?? 0), failover: Boolean(response.failover) };
       const result = parseVerdict(response.text);

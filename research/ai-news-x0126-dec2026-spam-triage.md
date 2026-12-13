@@ -27,19 +27,17 @@ Google Search Console API から以下をエクスポートする:
 | 項目 | 詳細 |
 |------|------|
 | 期間比較 | 更新前（11/24〜12/7） vs 更新後（12/8〜12/21） |
-| ディメンション | query + page |
+| ディメンション | query と page を別々に集計 |
 | 対象サイト | sc-domain:orgiast.jp（全サブドメイン含む） |
 
 **ツール**: `node seo/export-search-console.mjs --site "sc-domain:orgiast.jp" --days 28`
 **出力**: `seo/Queries.csv`, `seo/Pages.csv`
 
-**ブロッカー**: Google Service Account 鍵（sheets-sa.json）がこのPCに存在しない。
-- 配置パス: `~/Downloads/CLAUDE.md配布/aujust-sales-automation/.gcp/sheets-sa.json`
-- 配置後に `--key <path>` で再実行可能
+指定期間全体の集計を出力する。前後のクリック差分は、GSC の「パフォーマンス」で表の2期間を比較し、ページ別の比較データをエクスポートして求める。更新後の期間のデータが揃う前に比較する場合は、両期間を同じ日数に揃える。
 
 ### Step 2: クリック減上位10ページの抽出（所要: 2分）
 
-1. Pages.csv を 更新前→更新後 のクリック差分で降順ソート
+1. ページ別の比較データを、更新前のクリック数から更新後のクリック数を引いた値で降順ソート
 2. クリック減が大きい上位10ページを抽出
 3. 各ページのクリック減・表示減・順位変動を記録
 
@@ -51,7 +49,7 @@ Google Search Console API から以下をエクスポートする:
 |------|------|-----------------------------------|
 | **keep** | 施工写真・寸法・会期・会場制約など、オージャストにしか書けない固有情報がある | /event/* 事例、施工写真豊富な /topics/* |
 | **rebuild** | テーマは良いが内容が薄い／古い／汎用的すぎる → 実績数値を追加して再構成 | /creative/* の薄いポートフォリオ、本文が短い /event/* |
-| **merge** | 「展示会のコツ」系の汎用記事で独自性が薄い → 関連ページへ統合し301 | 汎用ノウハウ系 /topics/*、テンプレート量産に近いもの |
+| **merge** | 「展示会のコツ」系の汎用記事で独自性が薄い → 関連ページへ統合し、元ページは削除せず維持 | 汎用ノウハウ系 /topics/*、テンプレート量産に近いもの |
 
 **判定の問いかけ**:
 > このページのうち、「オージャストにしか書けない」部分を全部消したら、何が残りますか？
@@ -71,22 +69,16 @@ Google Search Console API から以下をエクスポートする:
 次アクション:
 - keep: 現状維持（モニタリング継続）
 - rebuild: 実績数値を追加して再構成 → PR作成
-- merge: 統合先を決定して301設定 → 統合PR
+- merge: 統合先を決定 → 統合PR。元ページは削除せず、変更後の影響を観測する
 ```
 
 ---
 
 ## 3. Search Console データ取得ブロッカー
 
-**問題**: Google Service Account 鍵（sheets-sa.json）がこのPCに存在しない。
-**出口**: `node seo/export-search-console.mjs --site "sc-domain:orgiast.jp" --days 28` が exit 75 で終了する。
-
-### 解消手順
-
-1. kim が sheets-sa.json をこのPCに配置（既定パス or --key で指定）
-2. SAに Search Console の owner/reader 権限が付与されていることを確認
-3. 再実行: `node seo/export-search-console.mjs --site "sc-domain:orgiast.jp" --days 28`
-4. 出力された Queries.csv, Pages.csv を使って Step 2〜4 を実行
+1. 鍵が見つからず終了コード 75 が出た場合は、既定パスに鍵を配置するか、`GOOGLE_SA_KEY` または `--key <path>` で鍵を指定する。
+2. サイトアクセスエラーが出た場合は、Search Console の「設定 → ユーザーと権限」で、認証に使うアカウントに対象プロパティの読み取り権限があることを確認する。既定の代理アカウントは `kim@orgiast.jp` で、`GOOGLE_IMPERSONATE` または `--impersonate <email>` で指定できる。
+3. 再実行し、期間全体の集計を確認する。Step 2 のクリック差分には、Step 1 の期間比較データを使う。
 
 ### 代替策（SA鍵がない場合）
 
@@ -96,7 +88,7 @@ GSC 管理者がブラウザからデータをエクスポートし、CSV を Go
 
 ## 4. プロンプト（既存AIへの依頼文）
 
-Search Console 書き出しと一緒に以下のプロンプトを既存AIへ渡す:
+ページ別の期間比較データと一緒に以下のプロンプトを既存AIへ渡す:
 
 ```
 以下のSearch Consoleデータをもとに、2026年12月のGoogleスパムアップデート（12/8実施）による影響をトリアージしてください。
@@ -107,7 +99,7 @@ Search Console 書き出しと一緒に以下のプロンプトを既存AIへ渡
 - 判定基準：「オージャストにしか書けない固有情報（施工写真・寸法・会期・会場制約・顧客名・金額）がある」= keep、「内容が薄いがテーマは良い」= rebuild、「汎用情報のみ」= merge
 
 ## 入力データ
-{Search Console Pages.csv の内容をここに貼る}
+{Search Console のページ別の期間比較データをここに貼る}
 
 ## 出力形式
 | ページURL | クリック減 | 判定 | 変更内容（案） |
@@ -128,6 +120,6 @@ Search Console 書き出しと一緒に以下のプロンプトを既存AIへ渡
 ## 6. 初回トリアージ結果
 
 **Search Console データ未取得のため未実施**。
-SA鍵配置後に再実行し、以下のファイルを生成する:
+比較データを取得してトリアージを実施し、以下のファイルに記録する。
 - `research/ai-news-x0126-dec2026-spam-triage-results.md` — トリアージ結果（keep/rebuild/merge）
 - `research/ai-news-x0126-dec2026-spam-triage-prompt.md` — 既存AIへ渡すプロンプト（実データ入り）

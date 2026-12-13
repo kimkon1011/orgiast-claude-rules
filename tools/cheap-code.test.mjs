@@ -329,3 +329,12 @@ exit 0
   assert.equal(result.stdout.trim(), 'OK');
   assert.ok(result.stderr.split(/\r?\n/).includes(warning));
 });
+
+test('direct cheap-code ledger records categories for work and exact probes', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-category-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  for (const [prompt, expected] of [['Implement this', 'code_routine'], ['Reply with exactly: ok', 'health_probe']]) {
+    const row = appendUsageLedger({ home, provider: 'deepseek', model: 'test', prompt, promptChars: prompt.length, outputChars: 4, secs: 1, ok: true });
+    assert.equal(row.category, expected); assert.equal(row.caller, 'cheap-code.mjs');
+  }
+});

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Hourly classification and execution are injectable; other modes retain their policy.
+import { usageCategory } from './llm-category.mjs';
 import { sweepCases } from './lib/case-limit-resume.mjs';
 import { randomUUID } from 'node:crypto';
 import { detectHourly, classifyHourly, acquireSessionLock, runningHourlyProcesses, sessionIsRunning, publishHourlyHeartbeat } from './lib/stalled-session-hourly.mjs';
@@ -480,10 +481,26 @@ export function buildOauthRefreshArgs() {
 export async function refreshClaudeOauthViaCli({ home, executable, execFile = execFileAsync, env = process.env } = {}) {
   const clean = { ...env };
   for (const key of OAUTH_REFRESH_STRIP_ENV) delete clean[key];
-  Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1' });
+  Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1', ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'stalled-session-resume.mjs' });
   // 既存の非対話起動と同じく -p + JSON。haiku で最小の往復にして認証更新だけ狙う。
-  await execFile(executable ?? resolveClaudeExe(), buildOauthRefreshArgs(),
-    { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
+  const started = Date.now();
+  let status = 'error', usage = {};
+  try {
+    const result = await execFile(executable ?? resolveClaudeExe(), buildOauthRefreshArgs(),
+      { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
+    status = 'ok';
+    try { usage = JSON.parse(result?.stdout || '{}').usage || {}; } catch {}
+  } finally {
+    try {
+      const dir = path.join(home, '.claude');
+      await fs.mkdir(dir, { recursive: true });
+      await fs.appendFile(path.join(dir, 'executor-usage.jsonl'), JSON.stringify({
+        t: new Date().toISOString(), ...usageCategory({ prompt: OAUTH_REFRESH_PROMPT, caller: 'stalled-session-resume', env: {} }),
+        provider: 'claude-cli', model: 'haiku', status, secs: (Date.now() - started) / 1000,
+        in: usage.input_tokens ?? 0, out: usage.output_tokens ?? 0,
+      }) + '\n');
+    } catch {}
+  }
 }
 
 // refresh の失敗を理由文に残す。握りつぶすと通知に「accessToken 未設定」しか出ず、

@@ -68,7 +68,7 @@ export function parseOrders(text) {
 }
 
 const ORDER_ID_SRC = String.raw`(20\d{6}-[A-Za-z0-9][A-Za-z0-9._-]*)`;
-const KW_SRC = String.raw`(?:(?:追加|訂正|再発行|再|緊急|新規|常設)\s*)*(?:指示ID|依頼ID|指示|依頼|ID)\s*\d*\s*[:：]?\s*`;
+const KW_SRC = String.raw`(?:(?:追加|訂正|再発行|再|緊急|新規|常設)\s*)*(?:指示ID|依頼ID|指示|依頼|相談|ID)\s*\d*\s*[:：]?\s*`;
 const HEADING_KW_RE = new RegExp(String.raw`^[ \t]*(?:【[^】\n]*】[ \t]*)?` + KW_SRC + ORDER_ID_SRC);
 const HEADING_MD_RE = new RegExp(String.raw`^[ \t]*#{1,6}[ \t]*(?:【[^】\n]*】[ \t]*)?(?:` + KW_SRC + String.raw`)?` + ORDER_ID_SRC);
 // After the ID only end-of-line, whitespace, or an opening bracket may follow (rejects body sentences
@@ -138,6 +138,10 @@ export function validateLane(lane) {
   return null;
 }
 
+function isInboundOrder(order) {
+  return order.id.includes('-inbound-') || order.body.includes('inbound-router 自動振り分け');
+}
+
 function main() {
   if (!ORDER_FILE) { console.error('order-poll: --order-file が必要です'); process.exit(2); }
   fs.mkdirSync(STATE_DIR, { recursive: true });
@@ -148,7 +152,12 @@ function main() {
   const attempts = readJson(attemptsFile, {});
   const results = [];
 
-  for (const order of orders) {
+  const direct = orders.filter(order => !isInboundOrder(order));
+  const inbound = orders.filter(isInboundOrder);
+  const directPending = direct.some(order => !executed.has(order.id) && !failed.has(order.id)
+    && (attempts[order.id] || 0) < MAX_ATTEMPTS);
+  let inboundLaunched = false;
+  for (const order of [...direct, ...inbound]) {
     if (executed.has(order.id)) { results.push(`${order.id}: skip (executed)`); continue; }
     if (failed.has(order.id)) { results.push(`${order.id}: skip (failed, flag set)`); continue; }
     if ((attempts[order.id] || 0) >= MAX_ATTEMPTS) {
@@ -156,6 +165,8 @@ function main() {
       results.push(`${order.id}: attempts>=${MAX_ATTEMPTS} -> failure flag, move on`);
       continue;
     }
+    const inboundOrder = isInboundOrder(order);
+    if (inboundOrder && (directPending || inboundLaunched)) continue;
     const lane = chooseLane(order);
     const err = validateLane(lane);
     if (err) { results.push(`${order.id}: rejected (${err})`); failed.add(order.id); continue; }
@@ -174,6 +185,7 @@ function main() {
     attempts[order.id] = (attempts[order.id] || 0) + 1;
     writeJson(attemptsFile, attempts);
 
+    if (inboundOrder) inboundLaunched = true;
     if (DRY) { results.push(`${order.id}: dry-run launch lane=${lane.lane} model=${lane.model} attempt=${attempts[order.id]}`); continue; }
 
     let exitCode = null; let doneTxt = false;

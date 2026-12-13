@@ -2394,6 +2394,24 @@
       ]
     },
     {
+      "id": "task:no-ask-watch",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "spec": {
+        "name": "OrgiastNoAskWatch"
+      },
+      "description": "約束台帳の見張り（各PC・15分ごと。手動登録）"
+    },
+    {
+      "id": "task:status-ask-count",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "spec": {
+        "name": "OrgiastStatusAskCount"
+      },
+      "description": "進捗を聞かれた回数の測定（各PC・毎日07:50。手動登録）"
+    },
+    {
       "id": "task:stall-sweeper",
       "type": "scheduled-task",
       "severity": "required",

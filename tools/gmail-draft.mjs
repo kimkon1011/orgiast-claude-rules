@@ -213,9 +213,14 @@ async function getReplyHeaders({ user, threadId, fetchImpl, getToken }) {
   const res = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${threadId}?${query}`, {
     method: 'GET', signal: AbortSignal.timeout(25000), headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) throw Object.assign(new Error('Gmail API 失敗'), {
-    errorKind: res.status === 403 ? 'forbidden_no_access' : res.status === 401 ? 'unauthorized' : 'error',
-  });
+  if (!res.ok) {
+    let apiDetail = '';
+    try { const bodyText = await res.text(); try { const errBody = JSON.parse(bodyText); apiDetail = errBody?.error?.message || bodyText.slice(0, 500); } catch { apiDetail = bodyText.slice(0, 500); } } catch {}
+    throw Object.assign(new Error('Gmail API 失敗'), {
+      errorKind: res.status === 403 ? 'forbidden_no_access' : res.status === 401 ? 'unauthorized' : 'error',
+      httpStatus: res.status, apiDetail,
+    });
+  }
   const thread = await res.json();
   const parent = thread.messages?.findLast(message => !message.labelIds?.includes('DRAFT'));
   const headers = parent?.payload?.headers;
@@ -246,15 +251,27 @@ export async function createDraft({ user = DEFAULT_USER, raw, threadId, fetchImp
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: { raw, ...(threadId ? { threadId } : {}) } }),
     });
-    if (!res.ok) throw Object.assign(new Error('Gmail API 失敗'), {
-      errorKind: res.status === 403 ? 'forbidden_no_access' : res.status === 401 ? 'unauthorized' : 'error',
-    });
+    if (!res.ok) {
+      let apiDetail = '';
+      try { const bodyText = await res.text(); try { const errBody = JSON.parse(bodyText); apiDetail = errBody?.error?.message || bodyText.slice(0, 500); } catch { apiDetail = bodyText.slice(0, 500); } } catch {}
+      throw Object.assign(new Error('Gmail API 失敗'), {
+        errorKind: res.status === 403 ? 'forbidden_no_access' : res.status === 401 ? 'unauthorized' : 'error',
+        httpStatus: res.status, apiDetail,
+      });
+    }
     const json = await res.json();
     if (typeof json?.id !== 'string' || !json.id) throw new Error('下書き ID がありません');
     const headers = parseHeaders(source.split(/\r?\n\r?\n/)[0]);
     registerCard({ draftId: json.id, to: headers.get('to'), subject: decodeHeader(headers.get('subject')), channel: 'gmail', shownTo: user }, { home });
     return { id: json.id, messageId: json.message?.id, threadId: json.message?.threadId };
-  } catch (error) { if (/^TEMA_|^HANDBACK_/.test(error.code || '')) throw error; throw Object.assign(new Error(safeFailure(error).error), safeFailure(error)); }
+  } catch (error) { 
+    if (/^TEMA_|^HANDBACK_/.test(error.code || '')) throw error; 
+    const safe = safeFailure(error); 
+    // Include HTTP status and API details in the error for debugging
+    const httpStatus = error.httpStatus || (error.cause && error.cause.httpStatus);
+    const apiDetail = error.apiDetail || (error.cause && error.cause.apiDetail);
+    throw Object.assign(new Error(safe.error), safe, { httpStatus, apiDetail }); 
+  }
 }
 
 export async function deleteDraft({ user = DEFAULT_USER, id, fetchImpl = gwsFetch, getToken }) {

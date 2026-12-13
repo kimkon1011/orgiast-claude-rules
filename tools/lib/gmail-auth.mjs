@@ -30,7 +30,8 @@ export function safeFailure(error) {
   const httpStatus = error?.httpStatus;
   const suffix = httpStatus !== undefined ? `（HTTP ${httpStatus}）` : '';
   const result = { errorKind, error: `${messages[errorKind]}${suffix}` };
-  if (error?.httpStatus !== undefined) result.detail = `threads.get ${error.httpStatus}`;
+  if (error?.apiDetail) result.detail = error.apiDetail;
+  else if (error?.httpStatus !== undefined) result.detail = `threads.get ${error.httpStatus}`;
   return result;
 }
 

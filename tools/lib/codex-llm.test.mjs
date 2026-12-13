@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { Writable } from 'node:stream';
+import { resolveNativeCodex } from './codex-native.mjs';
 import { runCodex } from './codex-llm.mjs';
 import { callWithFallback, FALLBACK_CHAIN } from '../llm-fallback.mjs';
 
@@ -37,8 +38,8 @@ test('blocked categories reach Codex after API failure, record usage, and remove
     assert.deepEqual(fetched.map(url => new URL(url).hostname), ['groq.invalid', 'glm.invalid', 'cerebras.invalid', 'genspark.invalid']);
     assert.equal(result.candidate.provider, 'codex');
     assert.equal((await result.response.json()).choices[0].message.content, '最終回答');
-    assert.equal(calls.length, 1); assert.equal(calls[0].command, 'codex');
-    assert.deepEqual(calls[0].args.slice(0, 4), ['exec', '--skip-git-repo-check', '-s', 'read-only']);
+    assert.equal(calls.length, 1); assert.equal(calls[0].command, resolveNativeCodex().command);
+    assert.deepEqual(calls[0].args.slice(resolveNativeCodex().prefixArgs.length, resolveNativeCodex().prefixArgs.length + 4), ['exec', '--skip-git-repo-check', '-s', 'read-only']);
     assert.ok(calls[0].input.indexOf('system instructions') < calls[0].input.indexOf('input text'));
     assert.equal(fs.existsSync(calls[0].output), false);
     const row = JSON.parse(fs.readFileSync(ledgerFile, 'utf8').trim().split('\n').at(-1));
@@ -76,4 +77,19 @@ test('Codex works without API keys when Groq and GLM are quota-waiting', async t
     spawnImpl: fakeSpawn('ok', calls), payloadFor: candidate => { payloads.push(candidate.provider); return null; } });
   assert.equal(result.candidate.provider, 'codex'); assert.equal(calls.length, 1);
   assert.deepEqual(payloads, ['cerebras', 'genspark']);
+});
+
+for (const platform of ['win32', 'linux', 'darwin']) test(`Codex native launch on ${platform} avoids a shell`, async () => {
+  const calls = [];
+  const appData = path.join(os.tmpdir(), 'App Data');
+  const codexJs = path.join(appData, 'npm', 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+  const result = await runCodex({ messages, platform, env: { APPDATA: appData },
+    existsImpl: candidate => candidate === codexJs, spawnImpl: fakeSpawn('ok', calls) });
+  assert.equal((await result.json()).choices[0].message.content, '最終回答');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, platform === 'win32' ? process.execPath : 'codex');
+  const prefix = platform === 'win32' ? [codexJs] : [];
+  assert.deepEqual(calls[0].args, [...prefix, 'exec', '--skip-git-repo-check', '-s', 'read-only', '--output-last-message', calls[0].output, '-']);
+  assert.ok(!calls[0].options.shell);
+  assert.equal(fs.existsSync(calls[0].output), false);
 });

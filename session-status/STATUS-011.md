@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-13 08:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-13 09:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 253
+- 案件数: 255
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/13 07:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/13 08:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -196,6 +196,8 @@
 - 011・order-011-20261212-2331-011-offload-e2etest2・完了・3行要約を e2e-summary.txt に書いた（安いAI=OpenRouter経由 deepseek-v4-flash）・期限なし・次:なし（usage-011.md への記録はセッション終了時に追記される想定）
 - 011・order-011-20261212-2332-011-offload-e2etest3・完了・e2e-summary.txt 作成完了・期限なし・次:なし（テスト用定型処理の完了）
 - 011・order-011-20261212-decision-tiers・停止・最終更新 12/12 06:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261213-0655-004-lahaina-dayuse-go-to011-r1・停止・011 では実行できない。手順1は、フォームの見えない CAPTCHA で HTTP 400 になり送れていない。手順2〜6は、Chrome「牛窓」（ラハイナのアカウント）が必要で、011 にはない。送信・登録は0件。・期限2026-12-13 中（最初の1件）・次:ふわが実行カード EC-011-LH1（summary-011）でおでかけわんこ部のフォームを送る。004 が order-004 の -r1 で手順2〜6を実行する（fleet-mail で 004 に連絡済み）。
+- 011・order-011-20261213-0700-004-lahaina-dayuse-url-report-to011-r1・完了・元の指示 20261213-0700-004-lahaina-dayuse-url-report は、summary-011 の 12/13 08:50 の節（0655 と一緒）で処理済み。新しく作業することはない・期限なし・次:なし（掲載完了URLは、実際に掲載する 004 が summary-004 に書く）
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -216,7 +218,7 @@
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 12/13 07:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-hourly-ratelimit-20261129・進行中・毎時営業チェックの 403 修正（第2版）は本番の ~/gb-jobs/sales-followup-daily/collect.mjs に入っている。古い側から12時間ずつ進め、失敗したアカウントはカーソルを進めない。目視レビューは済んだ。本番の実行での確認がまだ。・期限なし（本番の失敗はカーソルを進めないので、データは失わない）・次:①21:00 以降の hourly ログの diff 行で、errors が空になり cursorStaleHours が減っていくことを確かめる（auto-progress チェックを登録済み、期限 11/30 02:07）。②`SNC_DRYRUN=1 node <絶対パス>/collect.mjs diff` が出力なしで exit 1 になった。ho
-- 011・sales-next-contact・金さん待ち・最終更新 12/13 08:04、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・sales-next-contact・金さん待ち・最終更新 12/13 09:04、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-cap-1126・金さん待ち・最終更新 11/26 19:36、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-scratch・停止・最終更新 11/29 21:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

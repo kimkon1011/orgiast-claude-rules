@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-14 00:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-14 01:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 255
+- 案件数: 256
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +32,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/14 00:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/14 01:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -197,7 +197,8 @@
 - 011・order-011-20261213-1939-011-cheap-ai-aggregate・完了・cheap-ai-aggregate.mjs を定期実行（cc-usage-self-collect／order-exec-ledger）に組み込み、usage-011.md・summary-011.md（Drive 反映済み）に集計を記録・期限なし・次:なし（残る軽微な表示不具合: digest の乖離欄「fallback 経由」に件数表記なし）
 - 011・order-011-20261213-2100-011-plan3oku-no7-approval-pack・金さん待ち・30社リスト（実在確認済み）・提案10件全文・送付経路の確認まで完了。社外送信は承認が必要・期限2026-12-15 18:00・次:承認を受けたら、フォーム9件とメール1件を送り、読み戻して summary-011.md に追記。決めてほしいこと: 提案10件を送ってよいか（外す社・差出人を金名義にするか）
 - 011・order-011-20261213-2326-011-inbound-sales-22006a・完了・受信1件（KCT案件_制作グループ 濱川さん 到着報告）を「返信不要＋社内の次の行動1つ」と判定し summary-011.md に記入済み。LINE 本体は Beeper ゲートウェイ停止で未確認・期限なし・次:なし（000KimPC の Beeper ゲートウェイが復旧したら、LINE の前後を読み戻してよい）
-- 011・order-011-20261213-2341-011-inbound-sales-655901・完了・受信2件（KCT案件_制作グループ 濱川さん：プリンター接続方法の質問／届いた物の一覧）を「返信案あり」「次の行動」と判定し summary-011.md に記入済み。LINE 本体は Beeper 中継停止で未確認・期限12/14 中に会場あて発送（12/15 鹿沼着・12/16 事前確認）・次:なし（Beeper 復旧後、だれかが既に答えたか LINE を読み戻してよい）
+- 011・order-011-20261213-2341-011-inbound-sales-655901・完了・PR #3919 のCI通過と自動マージを確認。既にマージ済み（全CI SUCCESS）。合わせて #3922/#3923/#3924/#3925 のマージも確認。・期限なし・次:特になし（夜間自動セッションの通常確認で完了）
+- 011・order-011-20261214-0041-011-inbound-sales-35c5c8・完了・指示 20261214-0041-011（KCT 濱川さん「無地のトレカはテスト印刷を沢山しても問題ないか」）を判定し、summary-011.md に返信案（社内）を書いた・期限なし・次:なし（Beeper が直ったら、LINE で既に誰かが返事したかを確かめるだけ）
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

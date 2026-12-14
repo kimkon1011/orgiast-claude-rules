@@ -6,6 +6,7 @@ import { readEnvValue } from './env-kv.mjs';
 import { allowedForCategory, callWithFallback, chainForCategory, FALLBACK_CHAIN, preferredForCategory } from './llm-fallback.mjs';
 import { geminiUsage, recordGeminiUsage } from './gemini-usage-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
+import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { RATE_CAP_EXIT, takeSlot, takeRunSlot, runKeyFrom } from './lib/llm-rate-cap.mjs';
 import { isLlmCategory, LLM_CATEGORIES, normalizeCategory } from './lib/llm-categories.mjs';
 import { laneForCategory, readCheapAiRouting, extractionFallback } from './lib/cheap-ai-routing.mjs';
@@ -175,6 +176,13 @@ const effectiveChain = chainForCategory(category, (category === 'extraction'
   .filter(candidate => isXCategory(category) || !isGrokCandidate(candidate));
 if (routedGeminiStart) console.error(`[routing] gemini 鍵なし → openrouter/${OPENROUTER_GEMINI_MODEL}`);
 
+const probeCandidate = routeCandidate(effectiveStart);
+const probeProvider = probeCandidate.provider;
+const probeFile = path.join(home, '.claude', 'health-probe-budget.json');
+const probeAccounting = (category === 'health_probe' || args.includes('--health-probe'))
+  && !args.includes('--no-persist') && !args.includes('--usage-file');
+let measuredProbe = false;
+
 function checkLegacyCaps() {
   if (args.includes('--no-persist') || args.includes('--usage-file')) return;
   const slot = takeSlot({ category, file: path.join(home, '.claude', 'llm-rate-cap.json') });
@@ -187,6 +195,20 @@ function checkLegacyCaps() {
   if (runSlot.ok) return;
   if (runSlot.first) {
     appendRow({ run, provider: 'none', model: 'none', status: 'run_cap', cap: runSlot.cap, calls: runSlot.used });
+    if (run.startsWith('order:') && process.env.ORGIAST_ORDER_SUMMARY_FILE) {
+      try {
+        const summary = process.env.ORGIAST_ORDER_SUMMARY_FILE;
+        if (fs.existsSync(summary)) {
+          const stamp = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+          fs.appendFileSync(summary, `
+### 安いAI上限到達（指示ID ${run.slice(6)}・${stamp} JST）
+- 1指示あたりの安いAI呼び出しが上限 ${runSlot.cap} 件に達したため、以降の呼び出しを止めた（llm-ask run-cap）。
+- 止めた時点の呼び出し元: job=${process.env.ORGIAST_JOB || ''} category=${category} caller=${process.env.ORGIAST_CALLER || 'llm-ask'}
+- 続ける場合は複数件を1回の呼び出しにまとめる（バッチ集約）か、ORGIAST_LLM_RUN_CAP を明示して再実行する。
+`);
+        }
+      } catch {}
+    }
   }
   throw Object.assign(new Error(`[run-cap] ${run} は1実行あたり上限 ${runSlot.cap} 回に達しました`), { exitCode: RATE_CAP_EXIT });
 }
@@ -243,6 +265,12 @@ async function ask(prompt, items) {
       return answer;
     }
   }
+  if (probeAccounting) {
+    const direct = args.includes('--model') || modelLaneBlock(path.join(home, '.claude'), probeCandidate) === 'suspended';
+    const env = direct ? { ...process.env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } : process.env;
+    const code = reportProbeDecision(decideProbe({ provider: probeProvider, file: probeFile, env }), { provider: probeProvider, home });
+    if (code !== null) process.exit(code);
+  }
   checkLegacyCaps();
   const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }];
   const probeResult = (category === 'health_probe' || args.includes('--health-probe')) && prompt.trim() === 'Reply with exactly: PONG';
@@ -278,6 +306,7 @@ async function ask(prompt, items) {
       return { url: P.base, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(P.extraHeaders || {}) }, body: JSON.stringify(payload) } };
     },
     async onAttempt(info) {
+      if (info.candidate.provider === probeProvider && info.candidate.model === probeCandidate.model) measuredProbe = true;
       if (args.includes('--no-persist') && !usageFile) return;
       let usage = {};
       let errorText = '';
@@ -294,6 +323,11 @@ async function ask(prompt, items) {
   const json = await result.response.json();
   const text = json.choices?.[0]?.message?.content ?? '';
   const usage = json.usage ?? {};
+  if (probeAccounting && measuredProbe && !args.includes('--model')) {
+    const direct = result.candidate.provider === probeProvider && result.candidate.model === probeCandidate.model;
+    recordProbeResult({ provider: probeProvider, file: probeFile, ok: direct, text: direct ? text.trim() : '',
+      error: direct ? '' : `fallback: ${result.candidate.provider}/${result.candidate.model} が応答（${probeProvider} は失敗）` });
+  }
 
   const cacheStats = [];
   if (usage.prompt_cache_hit_tokens != null) cacheStats.push(`cacheHit=${usage.prompt_cache_hit_tokens}`);
@@ -322,6 +356,7 @@ try {
     }
   }
 } catch (error) {
+  if (probeAccounting && measuredProbe && !args.includes('--model')) recordProbeResult({ provider: probeProvider, ok: false, error: error.message, file: probeFile });
   console.error(error.message);
   process.exitCode = error.exitCode || (meteredBlocked ? 75 : 1);
   if (meteredBlocked && !error.message.startsWith('[daily-cap]')) {

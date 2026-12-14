@@ -272,3 +272,132 @@ test('explicit Codex CLI returns only final message and records provider/model/c
   const row = JSON.parse(fs.readFileSync(ledger, 'utf8').trim());
   assert.equal(row.provider, 'codex'); assert.equal(row.model, 'codex-cli/default'); assert.equal(row.category, 'digest');
 });
+import { decideProbe, recordProbeResult } from './lib/health-probe-budget.mjs';
+
+function probeCliFixture(t) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-probe-cli-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, '.claude', 'health-probe-budget.json');
+  const ledger = path.join(home, '.claude', 'executor-usage.jsonl');
+  const mock = path.join(home, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async () => { console.error('MOCK_API_CALL'); return new Response(JSON.stringify({choices:[{message:{content:'PONG'}}],usage:{}})); };`);
+  const env = { ...process.env, ORGIAST_HOME: home, GROQ_API_KEY: 'test-only', ORGIAST_JOB: '', ORGIAST_JOB_RUN: '', ORGIAST_LLM_RUN_CAP: '0', ORGIAST_HEALTH_PROBE_DAILY_CAP: '100', ORGIAST_HEALTH_PROBE_SHARE_MIN: '120', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_ORDER_SUMMARY_FILE: '' };
+  const run = async (extra = [], overrides = {}, { noFallback = true } = {}) => {
+    try { return { code: 0, ...await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--prefer-provider', ...(noFallback ? ['--no-fallback'] : []), '--category', 'health_probe', 'PONG', ...extra], { env: { ...env, ...overrides }, timeout: 10000 }) }; }
+    catch (error) { return error; }
+  };
+  return { home, file, ledger, env, run };
+}
+
+test('health_probe shares success without API, ledger or rate-cap writes and preserves timestamp', async t => {
+  const f = probeCliFixture(t), at = Date.now() - 60000;
+  recordProbeResult({ provider: 'groq', file: f.file, now: at, ok: true, text: '' });
+  const r = await f.run();
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'PONG');
+  assert.match(r.stderr, /\[probe-shared\] groq/);
+  assert.doesNotMatch(r.stderr, /MOCK_API_CALL/);
+  assert.equal(fs.existsSync(f.ledger), false);
+  assert.equal(fs.existsSync(path.join(f.home, '.claude', 'llm-rate-cap.json')), false);
+  assert.equal(JSON.parse(fs.readFileSync(f.file)).last.groq.at, at);
+});
+
+test('health_probe shares failure with exit 1 and no API/ledger writes', async t => {
+  const f = probeCliFixture(t);
+  recordProbeResult({ provider: 'groq', file: f.file, ok: false, error: 'cached error' });
+  const r = await f.run();
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /cached error/);
+  assert.doesNotMatch(r.stderr, /MOCK_API_CALL/);
+  assert.equal(fs.existsSync(f.ledger), false);
+});
+
+test('health_probe refuses with exit 75 and records probe_budget once per day', async t => {
+  const f = probeCliFixture(t);
+  decideProbe({ provider: 'groq', file: f.file, env: {} });
+  for (let i = 0; i < 2; i++) {
+    const r = await f.run([], { ORGIAST_HEALTH_PROBE_DAILY_CAP: '1' });
+    assert.equal(r.code, 75, r.stderr);
+    assert.match(r.stderr, /\[probe-budget\]/);
+    assert.doesNotMatch(r.stderr, /MOCK_API_CALL/);
+  }
+  const rows = fs.readFileSync(f.ledger, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].provider, rows[0].status, rows[0].cap, rows[0].calls], ['none', 'probe_budget', 1, 1]);
+});
+
+test('real mocked probe records its result; no-persist and usage-file bypass the probe gate', async t => {
+  const f = probeCliFixture(t);
+  const first = await f.run();
+  assert.equal(first.code, 0, first.stderr);
+  assert.match(first.stderr, /MOCK_API_CALL/);
+  const state = JSON.parse(fs.readFileSync(f.file));
+  assert.equal(state.last.groq.text, 'PONG');
+  assert.equal(state.count, 1);
+  for (const extra of [['--no-persist'], ['--usage-file', path.join(f.home, 'custom.jsonl')]]) {
+    const r = await f.run(extra, { ORGIAST_HEALTH_PROBE_DAILY_CAP: '1' });
+    assert.equal(r.code, 0, r.stderr);
+    assert.match(r.stderr, /MOCK_API_CALL/);
+    assert.doesNotMatch(r.stderr, /\[probe-shared\]|\[probe-budget\]/);
+  }
+  assert.deepEqual(JSON.parse(fs.readFileSync(f.file)), state);
+});
+
+for (const summaryMode of ['existing', 'unset', 'missing']) {
+  test(`order run-cap appends summary only once when summary is ${summaryMode}`, async t => {
+    const f = probeCliFixture(t), summary = path.join(f.home, 'summary-014.md');
+    fs.mkdirSync(path.dirname(f.file), { recursive: true });
+    fs.writeFileSync(path.join(f.home, '.claude', 'llm-run-cap.json'), JSON.stringify({ 'order:test-id': { n: 50, t: Date.now() } }));
+    if (summaryMode === 'existing') fs.writeFileSync(summary, 'existing\n');
+    for (let i = 0; i < 2; i++) {
+      const r = await f.run([], { ORGIAST_JOB_RUN: 'order:test-id', ORGIAST_JOB: 'ai-ask-interceptor', ORGIAST_CALLER: 'test-caller', ORGIAST_LLM_RUN_CAP: '50', ORGIAST_ORDER_SUMMARY_FILE: summaryMode === 'unset' ? '' : summary });
+      assert.equal(r.code, 75, r.stderr);
+      assert.match(r.stderr, /\[run-cap\]/);
+      assert.doesNotMatch(r.stderr, /MOCK_API_CALL/);
+    }
+    if (summaryMode === 'existing') {
+      const body = fs.readFileSync(summary, 'utf8');
+      assert.equal(body.match(/### 安いAI上限到達/g).length, 1);
+      assert.match(body, /指示ID test-id・\d{4}-\d\d-\d\d \d\d:\d\d JST/);
+      assert.match(body, /上限 50 件/);
+      assert.match(body, /job=ai-ask-interceptor category=health_probe caller=test-caller/);
+      assert.ok(body.startsWith('existing\n'));
+    } else assert.equal(fs.existsSync(summary), false);
+  });
+}
+
+test('health_probe failure is recorded from a mocked real attempt', async t => {
+  const f = probeCliFixture(t);
+  fs.writeFileSync(path.join(f.home, 'mock.mjs'), `globalThis.fetch = async () => { console.error('MOCK_API_CALL'); return new Response('mock unauthorized', {status:401}); };`);
+  const result = await f.run();
+  assert.notEqual(result.code, 0);
+  assert.match(result.stderr, /MOCK_API_CALL/);
+  const state = JSON.parse(fs.readFileSync(f.file));
+  assert.equal(state.count, 1);
+  assert.equal(state.last.groq.ok, false);
+  assert.match(state.last.groq.error, /401|unauthorized/);
+  const shared = await f.run();
+  assert.equal(shared.code, 1);
+  assert.match(shared.stderr, /\[probe-shared\]/);
+  assert.doesNotMatch(shared.stderr, /MOCK_API_CALL/);
+  assert.equal(JSON.parse(fs.readFileSync(f.file)).last.groq.at, state.last.groq.at);
+});
+
+test('health_probe fallback response records the probed provider as failed', async t => {
+  const f = probeCliFixture(t);
+  fs.writeFileSync(path.join(f.home, 'mock.mjs'), `globalThis.fetch = async url => {
+    const host = new URL(url).hostname;
+    console.error('FETCH ' + host);
+    return host === 'api.groq.com'
+      ? new Response('groq unavailable', { status: 400 })
+      : new Response(JSON.stringify({ choices: [{ message: { content: 'PONG' } }], usage: {} }));
+  };`);
+  const result = await f.run([], { ZAI_API_KEY: 'test-only' }, { noFallback: false });
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stderr, /FETCH api\.groq\.com/);
+  assert.match(result.stderr, /FETCH api\.z\.ai/);
+  const state = JSON.parse(fs.readFileSync(f.file));
+  assert.equal(state.last.groq.ok, false);
+  assert.match(state.last.groq.error, /^fallback: glm\/.+ が応答（groq は失敗）$/);
+  assert.equal(state.last.groq.text, '');
+});

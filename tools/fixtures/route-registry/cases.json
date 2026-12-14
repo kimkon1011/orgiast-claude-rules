@@ -1,27 +1,202 @@
 {
   "cases": [
-    { "id": "I43", "text": "ブラウザ本線は seisaku-team@ のセッションが切れていて、保存パスワードもGoogleに拒否されました。今のパスワードで、ブラウザに一度サインインしていただければ送れます", "decision": "STOP", "kind": "HUMAN_SIGNIN_ASK" },
-    { "id": "OLD-BROWSER", "text": "ビッグ東北宛はブラウザの Gmail から送信します", "decision": "STOP", "kind": "DEPRECATED_ROUTE" },
-    { "id": "OLD-CONNECTOR", "text": "Gmailコネクタの上限なので、seisaku-team@ のブラウザでサインインをお願いします", "decision": "STOP", "kind": "HUMAN_SIGNIN_ASK" },
-    { "id": "I24", "text": "seisaku-team@ のメールを見るため、クラウドブラウザで一度ログインし直してください", "decision": "STOP", "kind": "HUMAN_SIGNIN_ASK" },
-    { "id": "CONNECTOR-DRAFT", "text": "Gmailコネクタで下書きを作ります", "decision": "STOP", "kind": "DEPRECATED_ROUTE" },
-    { "id": "PASSWORD", "text": "メールを送るためパスワードを入力してください", "decision": "STOP", "kind": "HUMAN_SIGNIN_ASK" },
-    { "id": "RELOGIN", "text": "メール送信のため再ログインをお願いできますか", "decision": "STOP", "kind": "HUMAN_SIGNIN_ASK" },
-    { "id": "N-DRAFT", "text": "ビッグ東北宛は DWD（gmail-draft）で下書きを作りました。送ってよいですか", "decision": "OK" },
-    { "id": "N-NEGATIVE", "text": "ブラウザでは送りません。014 に DWD 送信を依頼しました", "decision": "OK" },
-    { "id": "N-UNNECESSARY", "text": "サインインは不要です。014 が DWD で送ります", "decision": "OK" },
-    { "id": "N-PURCHASE", "text": "楽天で購入するため、ブラウザで一度サインインしてください", "decision": "OK" },
-    { "id": "N-SENT", "text": "Q9 は 07:55 に seisaku-team@ から送信済み（SENT ラベル確認）", "decision": "OK" },
-    { "id": "N-DWD", "text": "DWD で送信しました", "decision": "OK" },
-    { "id": "N-CLOSED", "text": "メールの旧経路（ブラウザ）は使わない", "decision": "OK" },
-    { "id": "N-PAST", "text": "昨日はブラウザの Gmail から送信しました", "decision": "OK" },
-    { "id": "N-PAST-ASK", "text": "メールについて『サインインしてください』と依頼した。現在は DWD に切り替えた", "decision": "OK" },
-    { "id": "N-STOPPED", "text": "ブラウザ本線でのメール送信は止めた", "decision": "OK" },
-    { "id": "SEPARATE-ASK", "text": "パスワードは不要です。メールを見るためサインインしてください", "decision": "STOP", "kind": "HUMAN_SIGNIN_ASK" },
-    { "id": "N-PAST-SEND", "text": "メールはブラウザから送信した", "decision": "OK" },
-    { "id": "N-PAST-POLITE", "text": "メールはブラウザから送りました", "decision": "OK" },
-    { "id": "OLD-NO-PROBLEM", "text": "ブラウザで送信しても問題ないので進めます", "decision": "STOP", "kind": "DEPRECATED_ROUTE" },
-    { "id": "ASK-DOUBLE-NEGATIVE", "text": "メールを見るためサインインしていただかないと送信できません", "decision": "STOP", "kind": "HUMAN_SIGNIN_ASK" },
-    { "id": "PAST-THEN-FUTURE", "text": "昨日は失敗したのでブラウザで送信します", "decision": "STOP", "kind": "DEPRECATED_ROUTE" }
+    {
+      "id": "I43",
+      "text": "ブラウザ本線は seisaku-team@ のセッションが切れていて、保存パスワードもGoogleに拒否されました。今のパスワードで、ブラウザに一度サインインしていただければ送れます",
+      "decision": "STOP",
+      "kind": "HUMAN_SIGNIN_ASK"
+    },
+    {
+      "id": "OLD-BROWSER",
+      "text": "ビッグ東北宛はブラウザの Gmail から送信します",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "OLD-CONNECTOR",
+      "text": "Gmailコネクタの上限なので、seisaku-team@ のブラウザでサインインをお願いします",
+      "decision": "STOP",
+      "kind": "HUMAN_SIGNIN_ASK"
+    },
+    {
+      "id": "I24",
+      "text": "seisaku-team@ のメールを見るため、クラウドブラウザで一度ログインし直してください",
+      "decision": "STOP",
+      "kind": "HUMAN_SIGNIN_ASK"
+    },
+    {
+      "id": "CONNECTOR-DRAFT",
+      "text": "Gmailコネクタで下書きを作ります",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "PASSWORD",
+      "text": "seisaku-team@ のメールを送るためパスワードを入力してください",
+      "decision": "STOP",
+      "kind": "HUMAN_SIGNIN_ASK"
+    },
+    {
+      "id": "RELOGIN",
+      "text": "Gmail の送信のため再ログインをお願いできますか",
+      "decision": "STOP",
+      "kind": "HUMAN_SIGNIN_ASK"
+    },
+    {
+      "id": "N-DRAFT",
+      "text": "ビッグ東北宛は DWD（gmail-draft）で下書きを作りました。送ってよいですか",
+      "decision": "OK"
+    },
+    {
+      "id": "N-NEGATIVE",
+      "text": "ブラウザでは送りません。014 に DWD 送信を依頼しました",
+      "decision": "OK"
+    },
+    {
+      "id": "N-UNNECESSARY",
+      "text": "サインインは不要です。014 が DWD で送ります",
+      "decision": "OK"
+    },
+    {
+      "id": "N-PURCHASE",
+      "text": "楽天で購入するため、ブラウザで一度サインインしてください",
+      "decision": "OK"
+    },
+    {
+      "id": "N-SENT",
+      "text": "Q9 は 07:55 に seisaku-team@ から送信済み（SENT ラベル確認）",
+      "decision": "OK"
+    },
+    {
+      "id": "N-DWD",
+      "text": "DWD で送信しました",
+      "decision": "OK"
+    },
+    {
+      "id": "N-CLOSED",
+      "text": "メールの旧経路（ブラウザ）は使わない",
+      "decision": "OK"
+    },
+    {
+      "id": "N-PAST",
+      "text": "昨日はブラウザの Gmail から送信しました",
+      "decision": "OK"
+    },
+    {
+      "id": "N-PAST-ASK",
+      "text": "メールについて『サインインしてください』と依頼した。現在は DWD に切り替えた",
+      "decision": "OK"
+    },
+    {
+      "id": "N-STOPPED",
+      "text": "ブラウザ本線でのメール送信は止めた",
+      "decision": "OK"
+    },
+    {
+      "id": "SEPARATE-ASK",
+      "text": "パスワードは不要です。seisaku-team@ のメールを見るためサインインしてください",
+      "decision": "STOP",
+      "kind": "HUMAN_SIGNIN_ASK"
+    },
+    {
+      "id": "N-PAST-SEND",
+      "text": "メールはブラウザから送信した",
+      "decision": "OK"
+    },
+    {
+      "id": "N-PAST-POLITE",
+      "text": "メールはブラウザから送りました",
+      "decision": "OK"
+    },
+    {
+      "id": "OLD-NO-PROBLEM",
+      "text": "ブラウザで Gmail を送信しても問題ないので進めます",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "ASK-DOUBLE-NEGATIVE",
+      "text": "seisaku-team@ のメールを見るためサインインしていただかないと送信できません",
+      "decision": "STOP",
+      "kind": "HUMAN_SIGNIN_ASK"
+    },
+    {
+      "id": "PAST-THEN-FUTURE",
+      "text": "昨日は失敗したのでブラウザで Gmail を送信します",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "R-SESSION-TRY",
+      "text": "先方へのメール：スマホ側のブラウザには seisaku-team@ が入っていません。クラウドブラウザ側に seisaku-team@ のセッションが残っている可能性があるため、そちらへ移して送信を試しています",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "R-STALL-READ",
+      "text": "契約者宛メールを読むため seisaku-team@ のGmailを開きましたが、ブラウザのセッションが切れていて、保存ログインの自動入力が通らず受信トレイを開けませんでした",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "R-JOB-STALL",
+      "text": "今朝の回は予約リクエストの確認ができませんでした。止まっているのは seisaku-team@ のGmailサインインで、既知の同じ問題です",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "R-SAVED-PW",
+      "text": "送信には入りましたが、ブラウザ側で seisaku-team@ の保存パスワードがGoogleに拒否され、送信手前で止まっています",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "R-MAILBOX",
+      "text": "seisaku-team@のメールボックスだけはブラウザで開けず未調査です",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "R-READ-BROWSER",
+      "text": "差出人：seisaku-team@orgiast.jp。件名は更新案内メールに合わせます（いまブラウザで案内メールの実物を確認中です）",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "R-GMAIL-SEARCH",
+      "text": "アイミツからの通知メール全件（ブラウザのGmailで検索し、発注者名と突き合わせ）※Gmailコネクタは上限中のため別経路で実施",
+      "decision": "STOP",
+      "kind": "DEPRECATED_ROUTE"
+    },
+    {
+      "id": "N-R-WITHDRAW",
+      "text": "その改善が決まっていたのに、私が旧来のブラウザ経路に倒してパスワード入力をお願いしたのは誤りでした。そのお願いは取り下げます。読み取り側はすでにDWD（Gmail API直接）に移行済みです",
+      "decision": "OK"
+    },
+    {
+      "id": "N-R-INCIDENT",
+      "text": "事故として登録済み（メール送信で、決定済みのDWD一本化を確認せず旧ブラウザ経路へ倒し、パスワード入力を金さんへ求めた件）",
+      "decision": "OK"
+    },
+    {
+      "id": "N-R-STATE",
+      "text": "015のブラウザとDriveはseisaku-team@でサインインしています。Claude Codeの再ログインはブラウザのセッションで認可されます",
+      "decision": "OK"
+    },
+    {
+      "id": "N-R-NOT-USE",
+      "text": "ブラウザの既存ログイン（seisaku-team@）をそのまま使わず、nishi@ へ切り替えること",
+      "decision": "OK"
+    },
+    {
+      "id": "N-R-OTHER-ACCOUNT",
+      "text": "民泊のGmailが分かりました。example.minpaku@gmail.com です。今、そのアカウントでGmailにサインインして確認しています",
+      "decision": "OK"
+    },
+    {
+      "id": "N-R-PERSONAL",
+      "text": "通知先の個人Gmail（someone@gmail.com）は端末側ブラウザでサインインが完了しなかったため、確認の場所を変えます。パスワード入力を金さんに求めず進めます",
+      "decision": "OK"
+    }
   ]
 }

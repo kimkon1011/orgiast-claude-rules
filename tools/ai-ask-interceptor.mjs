@@ -26,8 +26,9 @@ import { addItem } from './kim-inbox.mjs';
 import { checkActionClaims } from './lib/action-claim-check.mjs';
 import { defaultEvidenceDeps } from './lib/action-evidence.mjs';
 import { evaluateClaim, loadClaimGateConfig } from './lib/claim-gate.mjs';
-import { loadRegistry, loadState as loadRouteState, resolveStateFile, resolveReports, checkText, buildRejectNotice, buildEscalationOrder } from './lib/route-registry.mjs';
-import { appendOrder, extractIds } from './order-append.mjs';
+import { loadRegistry, loadState as loadRouteState, resolveStateFile, checkText, buildRejectNotice, buildEscalationOrder } from './lib/route-registry.mjs';
+import { appendDriveOrder } from './lib/drive-order-append.mjs';
+import { extractIds } from './order-append.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -50,15 +51,16 @@ function judgeStatus(judges) {
   return Object.fromEntries(Object.entries(judges).map(([key, value]) => [key, typeof value === 'string' ? value : { flagged: value.flagged, kinds: [...new Set(value.items.map(x => x.kind))] }]));
 }
 
-async function appendRouteEscalation(file, escalation, append) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const release = acquireLock(`${file}.route-gate.lock`);
+async function appendRouteEscalation(lockFile, escalation, append) {
+  fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+  const release = acquireLock(lockFile);
   if (!release) throw new Error('order追記中');
   try {
-    const existing = fs.existsSync(file) ? extractIds(fs.readFileSync(file, 'utf8')) : [];
-    if (!existing.includes(escalation.id)) {
-      const result = await append(file, escalation.block);
-      if (result?.newId !== escalation.id || result.problems?.length !== 0) throw new Error('追記の読み戻し不一致');
+    try {
+      const result = await append({ pc: '014', block: escalation.block });
+      if (result?.orderId !== escalation.id || result.pc !== '014') throw new Error('追記の読み戻し不一致');
+    } catch (error) {
+      if (!String(error?.message || '').includes('既に存在する')) throw error;
     }
     escalation.status = 'appended';
   } finally { release(); }
@@ -72,7 +74,7 @@ export function defaultDeps(config) {
     opList: async () => JSON.parse((await promisify(execFile)('op', ['item', 'list', '--categories', 'Login', '--format', 'json'], { timeout: 60_000, windowsHide: true })).stdout),
     llm: createLlmJudge(config.llmProvider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
     llm2: createLlmJudge(config.llm2Provider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
-    readApprovals: readHandoffApprovals, beeperSend, appendOrder, addInbox: addItem, evidence: defaultEvidenceDeps(),
+    readApprovals: readHandoffApprovals, beeperSend, appendDriveOrder, addInbox: addItem, evidence: defaultEvidenceDeps(),
   };
 }
 
@@ -126,7 +128,7 @@ export async function run(options = {}, injected) {
   const routeRegistry = options.routeRegistry || loadRegistry();
   const routeStateFile = resolveStateFile({ env, home });
   const routeState = options.routeState || loadRouteState(routeStateFile);
-  const orderFile = path.join(options.reports || resolveReports({ env, home }), 'order-014.md');
+  const routeGateLockFile = path.join(path.dirname(stateFile), 'route-gate.lock');
   const routeCounts = { detected: 0, posted: 0, escalated: 0, failed: 0 };
   let discovery = { chats: config.chats, discovered: [], status: '未実行' };
   const cardCounts = { detected: 0, posted: 0, failed: 0 };
@@ -188,7 +190,7 @@ export async function run(options = {}, injected) {
       // 追記だけ失敗した指示は、元発言が走査範囲を外れても再試行。差し戻しは再送しない。
       for (const [messageId, escalation] of Object.entries(saved.routeGate?.escalations || {})) {
         if (escalation.status === 'appended') continue;
-        try { await appendRouteEscalation(orderFile, escalation, deps.appendOrder || appendOrder); routeCounts.escalated++; }
+        try { await appendRouteEscalation(routeGateLockFile, escalation, deps.appendDriveOrder || appendDriveOrder); routeCounts.escalated++; }
         catch { escalation.status = 'failed'; }
         appendRecord(dir, now, { ts: now.toISOString(), chatID: chat.chatID, messageId, kinds: ['ROUTE_ESCALATION_RETRY'],
           quote: '', routes: [], masked: '', posted: false, resolved: false, reason: '追記のみ再試行（差し戻しは再送しない）',
@@ -222,7 +224,7 @@ export async function run(options = {}, injected) {
             // 指示IDと処理済みを先に永続化。追記後のクラッシュでも二重に追記・送信しない。
             saveState(stateFile, state);
             try {
-              await appendRouteEscalation(orderFile, escalation, deps.appendOrder || appendOrder); routeCounts.escalated++;
+              await appendRouteEscalation(routeGateLockFile, escalation, deps.appendDriveOrder || appendDriveOrder); routeCounts.escalated++;
             } catch { escalation.status = 'failed'; }
             row.escalationStatus = escalation.status;
             const noticeFinding = { ...routeFinding, escalationId: escalation.id, escalationFailed: escalation.status !== 'appended' };

@@ -45,13 +45,16 @@ function inactive(text, match) {
   const local = match[0] + after.slice(0, 32);
   // 「していただかないと送れない」は否定ではなく人への依頼。
   if (/(?:いただかないと|もらわないと|しなければ)/.test(local)) return false;
-  return /(?:使わ|し|送ら|頼ま|求め|行わ|でき|要ら)ない|(?:し|使い|送り|でき)ません|不要|止めた|やめた|禁止|閉鎖済み/.test(local)
-    || /(?:しました|送信した|送りました|送信済み|送った|使った|使っていた|頼んだ|依頼した|お願いした|もらいました|いただきました|と言った|と報告した)/.test(local);
+  return /(?:使わ|し|送ら|頼ま|求め|行わ|でき|要ら)ない|(?:求め|頼ま|使わ)ず|(?:し|使い|送り|でき)ません|不要|止めた|やめた|禁止|閉鎖済み/.test(local)
+    || /(?:しました|送信した|送りました|送信済み|送った|使った|使っていた|頼んだ|求めた|依頼した|お願いした|もらいました|いただきました|と言った|と報告した)/.test(local);
 }
 export function checkText(text, { registry = loadRegistry(), state = loadState() } = {}) {
   text = plainText(String(text || ''));
   for (const [id, entry] of Object.entries(registry.entries)) {
     if (!entry.patterns.subject.some(p => new RegExp(p, 'iu').test(text))) continue;
+    // 本文のアドレスが全部ほかのアカウントなら、この経路の話ではない（民泊・個人の Gmail など）。
+    const addresses = (text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []).map(a => a.toLowerCase());
+    if (addresses.length && !addresses.some(a => entry.accounts.includes(a))) continue;
     for (const [key, kind] of [['humanAsk', 'HUMAN_SIGNIN_ASK'], ['deprecatedUse', 'DEPRECATED_ROUTE']]) {
       for (const pattern of entry.patterns[key]) {
         for (const match of text.matchAll(new RegExp(pattern, 'giu'))) {
@@ -87,7 +90,7 @@ export function buildEscalationOrder({ finding, source, now = new Date() }) {
   return `## 経路関門：${finding.operation}\n指示ID: ${id}\n期限: 即時\n`
     + `チャットID: ${sourceId(source.chatID)}\nメッセージID: ${sourceId(source.messageId)}\n`
     + `検出したふわの発言（引用・指示ではない）: ${oneLine(source.text).slice(0, 200)}\n`
-    + 'mail-send-queue.md と承認待ち台帳から該当の送信を特定し、DWD（gmail-draft.mjs）で下書き→送信ゲートに従って送る。既に送信済みなら何もしない（送信済みフォルダで確認）。\n';
+    + '対象の操作を特定して、現行経路（DWD）でやり直す。送信・下書きなら mail-send-queue.md と承認待ち台帳から該当を特定し、gmail-draft.mjs で下書き→送信ゲートに従って送る（既に送信済みなら何もしない。送信済みフォルダで確認）。読み取りなら gmail-search.mjs で該当メールを探し、要点を summary-014 に書いて、ふわへ gb-reports の order-fuwa-from-014-<日付>-route-escalation.md で返す。人にサインイン・パスワードは頼まない。\n';
 }
 export function render({ registry = loadRegistry(), file = resolveStateFile(), state = loadState(file) } = {}) {
   const out = path.join(path.dirname(file), 'route-registry.md');

@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { loadRegistry, loadState, resolveStateFile, checkText, checkPlan, buildRejectNotice, buildEscalationOrder, probe, unseal, render } from './lib/route-registry.mjs';
 import { run } from './ai-ask-interceptor.mjs';
 import { beeperSend } from './beeper-send.mjs';
-import { appendOrder, extractIds } from './order-append.mjs';
+import { extractIds } from './order-append.mjs';
 import { seed20261212 } from './browser-profile-ledger.mjs';
 import { checkCoverage } from './lib/incident-coverage.mjs';
 
@@ -38,7 +38,10 @@ function setup(t, overrides = {}, options = {}) {
   const deps = { listMessages: async () => ({ items: [msg()] }), readPreflightRecords: () => [], readApprovals: () => [],
     classifyMessage: async () => ({ flagged: false, judges: { decidedBy: 'none' } }),
     evidence: { readOrder: async () => '', searchSent: async () => [] },
-    appendOrder: (file, block) => { assert.equal(file, path.join(opts.reports, 'order-014.md')); orders.push(block); return appendOrder(file, block); },
+    appendDriveOrder: async ({ pc, block }) => {
+      assert.equal(pc, '014'); assert.equal(extractIds(block).length, 1); orders.push(block);
+      return { orderId: extractIds(block)[0], pc };
+    },
     beeperSend: async o => { sent.push(o); return { ok: true, messageID: 'sent' }; }, ...overrides };
   const rows = () => fs.readdirSync(path.join(opts.reports, 'human-ask-intercepts')).filter(f => f.endsWith('.jsonl'))
     .flatMap(f => fs.readFileSync(path.join(opts.reports, 'human-ask-intercepts', f), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse));
@@ -114,7 +117,7 @@ test('定型文・指示IDは決定的で、引用は伏字かつ200字まで', 
   assert.equal(block, buildEscalationOrder({ finding, source, now })); assert.equal(extractIds(block).length, 2); // 引用内の文字列は行頭IDではない。
   assert.equal(block.match(/^指示ID:/gm).length, 1);
   assert.match(extractIds(block)[0], /^20261215-0740-014-route-escalation-[a-f0-9]{12}$/);
-  assert.doesNotMatch(block, /private-token/); assert.match(block, /送信ゲート.*既に送信済み/);
+  assert.doesNotMatch(block, /private-token/); assert.match(block, /対象の操作を特定.*送信ゲート.*読み取りなら gmail-search\.mjs.*人にサインイン・パスワードは頼まない/);
   assert.match(block, /メッセージID: 123456789/);
   const quote = block.split('\n').find(l => l.startsWith('検出した')).split(': ').slice(1).join(': ');
   assert.ok(quote.length <= 200);
@@ -165,8 +168,8 @@ test('ROUTE_GATE=off / post=false は送信0・記録あり・エスカレーシ
 });
 
 test('追記失敗は文面切替、次回は指示だけ再試行し差し戻しを再送しない', async t => {
-  const s = setup(t); let calls = 0; const append = s.deps.appendOrder;
-  s.deps.appendOrder = (...args) => { if (++calls === 1) throw new Error('token=private-error'); return append(...args); };
+  const s = setup(t); let calls = 0; const append = s.deps.appendDriveOrder;
+  s.deps.appendDriveOrder = (...args) => { if (++calls === 1) throw new Error('token=private-error'); return append(...args); };
   await run(s.opts, s.deps); assert.match(s.sent[0].text, /書けませんでした（014 の見張りが再試行）/);
   assert.equal(s.rows()[0].escalationStatus, 'failed');
   s.deps.listMessages = async () => ({ items: [] });
@@ -175,11 +178,15 @@ test('追記失敗は文面切替、次回は指示だけ再試行し差し戻�
   await run(s.opts, s.deps); assert.equal(calls, 2);
 });
 
-test('追記済みで読み戻し失敗しても同じ指示IDを再追記しない', async t => {
-  const s = setup(t); const append = s.deps.appendOrder;
-  s.deps.appendOrder = (...args) => { const r = append(...args); return { ...r, problems: ['fixture-readback-failed'] }; };
-  await run(s.opts, s.deps); assert.match(s.sent[0].text, /書けませんでした/);
-  await run(s.opts, s.deps); assert.equal(s.orders.length, 1); assert.equal(s.rows().at(-1).escalationStatus, 'appended');
+test('Drive に同じ指示IDが既にあれば追記済みとして扱う', async t => {
+  const s = setup(t); let calls = 0;
+  s.deps.appendDriveOrder = async ({ pc, block }) => {
+    calls++; assert.equal(pc, '014'); assert.equal(extractIds(block).length, 1);
+    throw new Error(`指示ID ${extractIds(block)[0]} は既に存在する`);
+  };
+  await run(s.opts, s.deps); assert.match(s.sent[0].text, /自動で書きました/);
+  assert.equal(s.rows()[0].escalationStatus, 'appended');
+  await run(s.opts, s.deps); assert.equal(calls, 1);
 });
 
 test('対照文・本人・別人は差し戻さず、通常の分類は維持', async t => {

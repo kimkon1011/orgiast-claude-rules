@@ -2,25 +2,68 @@
   "entries": {
     "mail-seisaku": {
       "operation": "seisaku-team@ のメール（送信・下書き・読み取り）",
-      "accounts": ["seisaku-team@orgiast.jp"],
-      "ops": ["send", "draft", "read"],
+      "accounts": [
+        "seisaku-team@orgiast.jp"
+      ],
+      "ops": [
+        "send",
+        "draft",
+        "read"
+      ],
       "current": {
         "route": "dwd",
         "how": "tools/gmail-draft.mjs（送信・下書き）／gmail-search.mjs・mail-watch（読み取り）。SA 鍵のある席（014）へ order-014 で依頼",
         "owner": "014"
       },
       "deprecated": [
-        { "route": "browser-gmail", "label": "ブラウザの Gmail セッション（クラウドブラウザ・各PCの Chrome）" },
-        { "route": "gmail-connector", "label": "Gmail コネクタ（日次上限で止まる）" }
+        {
+          "route": "browser-gmail",
+          "label": "ブラウザの Gmail セッション（クラウドブラウザ・各PCの Chrome）"
+        },
+        {
+          "route": "gmail-connector",
+          "label": "Gmail コネクタ（日次上限で止まる）"
+        }
       ],
       "status": "migrating",
       "interim": "旧経路が止まっても人にサインイン・パスワードを頼まない。order-014 に『DWD で送って』と書いて014へ即エスカレーションし、送信は承認ゲートに従う",
-      "completion": { "probe": "gmail-dwd-scopes", "account": "seisaku-team@orgiast.jp", "needScopes": ["send", "compose", "readonly"] },
-      "decision": { "date": "2026-12-14", "by": "金さん", "source": "order-014 指示 20261214-0836（見回りを止めDWDに一本化）・事故43" },
+      "completion": {
+        "probe": "gmail-dwd-scopes",
+        "account": "seisaku-team@orgiast.jp",
+        "needScopes": [
+          "send",
+          "compose",
+          "readonly"
+        ]
+      },
+      "decision": {
+        "date": "2026-12-14",
+        "by": "金さん",
+        "source": "order-014 指示 20261214-0836（見回りを止めDWDに一本化）・事故43"
+      },
       "patterns": {
-        "humanAsk": ["(?:サインイン|再ログイン|ログインし直し?)(?:を)?(?:一度)?(?:して|し直して|お願い|をお願い)", "ログインし直して", "パスワード(?:を|の)?(?:入力|教えて|教え|入れて)", "(?:サインイン|再ログイン)(?:を)?お願いします"],
-        "deprecatedUse": ["ブラウザ(?:で|から|の).{0,12}(?:送信|送り|Gmail)", "Gmail ?コネクタ(?:で|から).{0,8}(?:送信|下書き)", "ブラウザ本線", "本線のブラウザ"],
-        "subject": ["メール", "Gmail", "seisaku-team", "送信", "下書き"]
+        "humanAsk": [
+          "(?:サインイン|再ログイン|ログインし直し?)(?:を)?(?:一度)?(?:して(?!います|いる|いました|いて|おり|いた(?!だ))|し直して|お願い|をお願い)",
+          "ログインし直して",
+          "パスワード(?:を|の)?(?:入力|教えて|教え|入れて)",
+          "(?:サインイン|再ログイン)(?:を)?お願いします"
+        ],
+        "deprecatedUse": [
+          "ブラウザ(?:で|から|の).{0,12}(?:送信|送り|Gmail)",
+          "Gmail ?コネクタ(?:で|から).{0,8}(?:送信|下書き)",
+          "ブラウザ本線",
+          "本線のブラウザ",
+          "ブラウザ(?:の|で)?\\s*(?:セッション|サインイン|自動入力|保存ログイン)(?:が|で|は)?.{0,8}(?:切れ|止ま|通ら|拒否|詰ま)",
+          "seisaku-team@?\\s*の\\s*(?:Gmail\\s*)?(?:サインイン|セッション|ログイン|保存パスワード)",
+          "ブラウザ(?:側)?で\\s*seisaku-team@?\\s*の\\s*(?:保存パスワード|パスワード|セッション|Gmail|メール)",
+          "seisaku-team@?\\s*の\\s*(?:メールボックス|受信トレイ|Gmail)[^。]{0,12}ブラウザで",
+          "ブラウザで[^。]{0,12}(?:メール|受信トレイ|メールボックス)[^。]{0,6}(?:確認|開|読|検索)"
+        ],
+        "subject": [
+          "seisaku-team",
+          "Gmail",
+          "制作チームのメール"
+        ]
       }
     }
   }

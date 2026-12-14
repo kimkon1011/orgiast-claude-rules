@@ -489,9 +489,9 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       if (health.lanes[provider].reason === 'billing') recovered.add(provider);
     }
   }
+  for (const [provider, state] of preservedProbes) health.lanes[provider] = state;
   restoreExpiredDisabledLanes(health, home, now, recovered);
   applyDisabledLanes(health, home, now);
-  for (const [provider, state] of preservedProbes) health.lanes[provider] = state;
   orders(health, home);
   demoteBilling(health, home, now);
   await notifyLaneStops(health, { home, now, notify, budgetMs, started, platform, spawnImpl });

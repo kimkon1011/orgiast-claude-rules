@@ -13,7 +13,7 @@ const requestFor = () => ({ url: 'https://example.invalid', init: {} });
 
 test('フォールバック候補は指定された順序である', () => {
   const providers = FALLBACK_CHAIN.map(({ provider }) => provider);
-  assert.deepEqual(providers, ['groq', 'glm', 'cerebras', 'genspark', 'openrouter', 'deepseek', 'gemini', 'grok', 'kimi']);
+  assert.deepEqual(providers, ['groq', 'glm', 'cerebras', 'genspark', 'openrouter', 'deepseek', 'mistral', 'gemini', 'grok', 'kimi']);
   assert.ok(providers.indexOf('genspark') < providers.indexOf('openrouter'), 'Genspark Pro の前払いクレジットは従量課金より先に使う');
   assert.equal(providers[1], 'glm', '無料のGroqの次に定額のGLMを試す');
   assert.equal(providers[2], 'cerebras', '定額のCerebrasは従量プロバイダより先に試す');
@@ -804,7 +804,7 @@ test('台帳行には category と caller が必ず入る', async (t) => {
     fetchImpl: async () => new Response(JSON.stringify({ usage: { prompt_tokens: 3, completion_tokens: 4 } }), { status: 200 }),
   });
   const row = JSON.parse(fs.readFileSync(files.ledgerFile, 'utf8'));
-  assert.equal(row.category, 'jp_reply');
+  assert.equal(row.category, 'jp_reply_draft');
   assert.equal(row.caller, 'unit');
   assert.equal(row.tool, 'unit');
   assert.equal(row.in, 3);

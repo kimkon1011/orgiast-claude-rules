@@ -30,6 +30,7 @@ export function compactMessage(message) {
     date: headerValue(message?.payload, 'date'),
     from: headerValue(message?.payload, 'from'),
     to: headerValue(message?.payload, 'to'),
+    cc: headerValue(message?.payload, 'cc'),
     subject: headerValue(message?.payload, 'subject'),
     listUnsubscribe: headerValue(message?.payload, 'list-unsubscribe'),
     snippet: String(message?.snippet || '').replace(/\s+/g, ' ').trim(),
@@ -104,7 +105,7 @@ export async function searchGmail({ user, query, max = 10, withBody = false, bod
       try {
         if (skipId(stub.id)) { pending.delete(stub.id); continue; }
         const metadata = !withBody || !!shouldFetchBody;
-        let message = await gmail(token, `/messages/${stub.id}?format=${metadata ? 'metadata' : 'full'}${metadata ? '&metadataHeaders=Date&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe' : ''}`, fetchImpl, retryOptions);
+        let message = await gmail(token, `/messages/${stub.id}?format=${metadata ? 'metadata' : 'full'}${metadata ? '&metadataHeaders=Date&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe' : ''}`, fetchImpl, retryOptions);
         let compact = compactMessage(message);
         if (withBody && (!shouldFetchBody || shouldFetchBody(compact))) {
           if (metadata) message = await gmail(token, `/messages/${stub.id}?format=full`, fetchImpl, retryOptions);

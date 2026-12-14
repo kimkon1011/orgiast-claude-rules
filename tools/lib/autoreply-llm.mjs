@@ -5,7 +5,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { callWithFallback, FALLBACK_CHAIN, preferredForCategory } from '../llm-fallback.mjs';
+import { callWithFallback, chainForCategory, FALLBACK_CHAIN, preferredForCategory } from '../llm-fallback.mjs';
+import { batchPrompt, batchResults, BATCH_SIZE } from './llm-batch.mjs';
+import { extractionFallback, laneForCategory } from './cheap-ai-routing.mjs';
+import { categoryConfig } from '../llm-category.mjs';
+import { gatewayParams } from '../provider-routing.mjs';
 import { PROVIDERS, parseEnvText } from '../line-digest.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -30,51 +34,59 @@ export const REPLY_CHAIN = Object.freeze([
   { provider: 'kimi', model: 'kimi-k3' },
   { provider: 'genspark', model: 'gpt-5.6-luna' },
 ]);
-// 画像・添付がある場合の連鎖。Gemini 直 → OpenRouter の画像対応 Gemini → Kimi。
-export const IMAGE_REPLY_CHAIN = Object.freeze([
-  { provider: 'gemini', model: 'gemini-3.6-flash' },
-  { provider: 'openrouter', model: 'google/gemini-3.7-flash' },
-  { provider: 'kimi', model: 'kimi-k3' },
-]);
+// 画像も extraction ルートを使い、画像を受け付けるモデルを設定から選ぶ。
+export const IMAGE_REPLY_CHAIN = Object.freeze([extractionFallback({ hasImages: true })]);
 
-export function createLlm({ home, fetchImpl, sleepImpl = sleep, env = process.env }) {
-  return async ({ category, system, input }) => {
-    const isReply = category === 'jp_reply';
+export function createLlm({ home, fetchImpl, sleepImpl = sleep, spawnImpl, env = process.env }) {
+  const llm = async ({ category, system, input, batch }) => {
+    const isReply = ['jp_reply', 'jp_reply_draft'].includes(category);
     const hasImages = Array.isArray(input?.images) && input.images.length > 0;
+    if (hasImages) category = 'extraction';
     const forced = env.DISCORD_AUTOREPLY_PROVIDER && LLM_PROVIDERS[env.DISCORD_AUTOREPLY_PROVIDER]
       ? { provider: env.DISCORD_AUTOREPLY_PROVIDER, model: LLM_PROVIDERS[env.DISCORD_AUTOREPLY_PROVIDER].model } : null;
-    const replyChain = hasImages ? IMAGE_REPLY_CHAIN : REPLY_CHAIN;
-    const routed = hasImages ? IMAGE_REPLY_CHAIN[0] : isReply ? (forced || replyChain[0]) : preferredForCategory(category);
-    const chain = hasImages ? IMAGE_REPLY_CHAIN : isReply ? replyChain : FALLBACK_CHAIN;
+    const extraction = category === 'extraction';
+    const routed = extraction ? extractionFallback({ hasImages }) : isReply ? (forced || REPLY_CHAIN[0])
+      : preferredForCategory(category, { home }) || (category === 'classification' ? laneForCategory(category) : null);
+    const chain = extraction ? [] : chainForCategory(category, isReply ? [...REPLY_CHAIN, ...FALLBACK_CHAIN] : FALLBACK_CHAIN);
     const start = routed && LLM_PROVIDERS[routed.provider] ? routed : chain[0];
+    const text = batch ? batchPrompt(batch) : JSON.stringify(input);
+    const userContent = hasImages
+      ? [{ type: 'text', text: JSON.stringify({ ...input, images: undefined }) },
+        ...input.images.slice(0, 4).map(img => ({ type: 'image_url', image_url: { url: img.dataUrl } }))]
+      : text;
+    const messages = [{ role: 'system', content: system }, { role: 'user', content: userContent }];
     const result = await callWithFallback({
-      start, chain, fetchImpl, sleepImpl,
+      start, chain, category, fetchImpl, sleepImpl, spawnImpl, hasImages, env, messages,
       caller: 'discord-autoreply',
+      ...(extraction && { lane: 'fuwa-fallback' }),
+      ...(batch && { items: batch.length }),
       cooldownFile: path.join(home, '.claude', 'provider-cooldown.json'),
       ledgerFile: path.join(home, '.claude', 'executor-usage.jsonl'),
       budgetFile: path.join(home, '.claude', 'provider-budget.json'),
       payloadFor(candidate) {
         const p = LLM_PROVIDERS[candidate.provider];
-        // The shared router canonicalizes the Kimi alias to OpenRouter.
-        const imageCapable = IMAGE_REPLY_CHAIN.some(x => x.provider === candidate.provider)
-          || (candidate.provider === 'openrouter' && /^moonshotai\/kimi-/.test(candidate.model || ''));
-        if (hasImages && !imageCapable) return null;
         if (!p || /claude|anthropic|fable/i.test(candidate.model || '')) return null;
         const files = [path.join(home, '.claude', p.file)];
         if (candidate.provider === 'gemini') files.unshift(path.join(home, '.gemini', '.env'));
-        const key = process.env[p.env] || files.map(f => parseEnvText(read(f))[p.env]).find(Boolean);
+        const key = env[p.env] || files.map(f => parseEnvText(read(f))[p.env]).find(Boolean);
         if (!key) return null;
-        const body = { model: candidate.model || p.model, stream: false, max_tokens: 6000,
-          messages: [{ role: 'system', content: system }, { role: 'user', content: hasImages
-            ? [{ type: 'text', text: JSON.stringify({ ...input, images: undefined }) },
-              ...input.images.slice(0, 4).map(img => ({ type: 'image_url', image_url: { url: img.dataUrl } }))]
-            : JSON.stringify(input) }] };
-        if (candidate.provider === 'deepseek' && /deepseek-flash|deepseek-v4-flash/.test(body.model || '')) body.thinking = { type: 'disabled' };
-        if (String(candidate.model || '').includes('deepseek-v4-flash')) body.reasoning = { enabled: false };
+        const body = { model: candidate.model || p.model, stream: false, max_tokens: 6000, messages };
+        Object.assign(body, gatewayParams(body.model));
+        if (extraction && /deepseek-v4\.1-flash/.test(body.model)) body.reasoning = { enabled: false };
         if (p.special === 'kimi') Object.assign(body, { reasoning_effort: 'none', temperature: 0.6 });
         return { url: p.url, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...p.extraHeaders }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) } };
       },
     });
     return (await result.response.json()).choices?.[0]?.message?.content || '';
   };
+  if (categoryConfig.categories.classification.aggregate) llm.classifyBatch = async ({ system, inputs }) => {
+    const items = inputs.map((input, id) => ({ id, text: JSON.stringify(input) }));
+    const results = [];
+    for (let i = 0; i < items.length; i += BATCH_SIZE) {
+      const batch = items.slice(i, i + BATCH_SIZE);
+      results.push(...batchResults(await llm({ category: 'classification', system, batch }), batch));
+    }
+    return results;
+  };
+  return llm;
 }

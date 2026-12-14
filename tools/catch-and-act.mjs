@@ -96,7 +96,7 @@ title: 短い予定名/件名。draft: 返信案(約束・実行済みの断定�
         try {
           const command = process.execPath;
           const args = [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', provider, '--prefer-provider', '--no-fallback', '--category', 'classification', '--max', '1000', '--per-provider-timeout-ms', '18000', '--prompt-file', file];
-          const { stdout } = await execute(command, args, { cwd: temp, windowsHide: true, timeout: 22000, maxBuffer: 1024 * 1024, env: { ...process.env, ORGIAST_HOME: home } });
+          const { stdout } = await execute(command, args, { cwd: temp, windowsHide: true, timeout: 22000, maxBuffer: 1024 * 1024, env: { ...process.env, ORGIAST_CALLER: 'catch-and-act.mjs', ORGIAST_HOME: home } });
           const result = parseClassification(stdout);
           // An actual photo in the designated group must not disappear due to an AI mistake.
           if (m.chat === '株式会社ラハイナ' && (m.attachments || []).some(isPhoto)) result.kind = 'submission';

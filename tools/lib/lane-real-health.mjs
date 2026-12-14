@@ -171,6 +171,12 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
   try { cooldowns = JSON.parse(fs.readFileSync(path.join(home, '.claude/provider-cooldown.json'), 'utf8').replace(/^\uFEFF/, '')); } catch {}
   for (const [lane, state] of Object.entries(health.lanes)) {
     const s = stats[lane];
+    const probedAt = millis(state.probedAt);
+    const realOkAt = s?.lastOkAt || 0;
+    const failuresAfterRealOk = s?.events.filter(event => event.at > realOkAt && event.reason !== undefined) || [];
+    const realOkAfterProbe = Number.isFinite(probedAt) && realOkAt > probedAt && realOkAt <= now;
+    const recoveredAfterProbe = realOkAfterProbe && failuresAfterRealOk.length === 0;
+    const recentRealOk = recoveredAfterProbe && realOkAt >= now - 2 * 3600_000;
     if (s) state.real24h = s;
     // A fresh probe of an auto-disabled lane supersedes the events that disabled it.
     if (classifiedAutoProbes?.has(lane)) continue;
@@ -179,13 +185,20 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     if (state.error !== undefined) state.error = laneErrorText(state.error, lane);
     if (state.reason === 'billing' && s?.billingCalls === 0 && s.lastOkAt >= now - 6 * 3600_000 && s.lastOkAt <= now && (state.billingProbeStreak || 0) < 2) state.reason = 'probe_inconclusive';
     if (state.viaChain || state.reason === 'probe_inconclusive') {
-      state.alive = false;
-      state.reason = 'probe_inconclusive';
-      continue;
+      if (recentRealOk) {
+        state.alive = true;
+        state.reason = 'real_ok_after_inconclusive';
+        state.viaChain = false;
+        state.realOkAt = new Date(realOkAt).toISOString();
+      } else {
+        state.alive = false;
+        state.reason = 'probe_inconclusive';
+        continue;
+      }
     }
-    const errorQuota = quotaFailure(state.error) && !(billingFailure(state.error) && !billingWithQuotaHint(state.error));
-    const errorUntil = quotaReset(state.error);
-    const providerCooldown = cooldowns[lane];
+    const errorQuota = !realOkAfterProbe && quotaFailure(state.error) && !(billingFailure(state.error) && !billingWithQuotaHint(state.error));
+    const errorUntil = errorQuota ? quotaReset(state.error) : null;
+    const providerCooldown = cooldowns?.[lane];
     const providerCooldownUntil = millis(providerCooldown?.until);
     const activeUsageCooldown = Number.isFinite(providerCooldownUntil) && providerCooldownUntil > now
       && /^(?:daily_limit|usage_limit(?:_no_fallback)?|lane_doctor_usage_limit|quota_wait)$/.test(String(providerCooldown?.reason || ''));
@@ -196,8 +209,8 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     const stateUntil = millis(state.until);
     const cooldownQuota = !state.alive && quotaFailure(state.reason)
       && Number.isFinite(stateUntil) && stateUntil > now;
-    const quota = activeUsageCooldown || ledgerQuota || (errorQuota && (!Number.isFinite(errorUntil) || errorUntil > now)) || cooldownQuota;
-    const until = Math.max(activeUsageCooldown ? providerCooldownUntil : 0, ledgerQuota ? s.until || 0 : 0,
+    const quota = ledgerQuota || (errorQuota && (!Number.isFinite(errorUntil) || errorUntil > now)) || cooldownQuota;
+    const until = Math.max(ledgerQuota ? s.until || 0 : 0,
       errorQuota && errorUntil > now ? errorUntil : 0, cooldownQuota ? stateUntil : 0) || null;
     // Evaluate only calls after the latest proven recovery, independent of ledger order.
     const lastOkAt = Math.max(s?.lastOkAt || 0, probeOkAt);
@@ -208,16 +221,17 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
       failures.some(isAuth)
       || (authFailurePattern.test(String(state.error || '')) && (!lastOkAt || millis(state.probedAt) > lastOkAt))
     );
+    const authFailures = failures.filter(isAuth);
+    const highFailureRate = calls.length >= 5 && failures.length / calls.length >= .5;
+    const authDominant = authFailures.length >= AUTH_MIN_FAILURES && authFailures.length / failures.length >= AUTH_DOMINANT_RATIO;
     if (freshAuth) {
       state.reason = lane === 'codex' ? 'dead:oauth_consent' : 'auth_invalid';
       delete state.until;
-    } else if (activeUsageCooldown) {
+    } else if (activeUsageCooldown && !(highFailureRate && authDominant)) {
       state.alive = false;
       state.reason = 'quota_wait';
       state.until = providerCooldownUntil;
-    } else if (calls.length >= 5 && failures.length / calls.length >= .5) {
-      const authFailures = failures.filter(isAuth);
-      const authDominant = authFailures.length >= AUTH_MIN_FAILURES && authFailures.length / failures.length >= AUTH_DOMINANT_RATIO;
+    } else if (highFailureRate) {
       if (authDominant) {
         state.alive = false;
         state.reason = lane === 'codex' ? 'dead:oauth_consent' : 'auth_invalid';
@@ -255,6 +269,12 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
       state.alive = false;
       state.reason = 'quota_wait';
       state.until = until;
+    } else if (recoveredAfterProbe && !state.alive && state.reason === 'quota_wait'
+      && (!Number.isFinite(stateUntil) || stateUntil <= now)) {
+      state.alive = true;
+      state.reason = 'real_ok_after_inconclusive';
+      state.realOkAt = new Date(realOkAt).toISOString();
+      delete state.until;
     } else if (state.until && stateUntil <= now) {
       delete state.until;
     }

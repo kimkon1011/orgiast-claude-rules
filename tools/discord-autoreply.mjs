@@ -753,9 +753,17 @@ export async function runOnce(options = {}) {
           : (m.mentions?.some(x => x.id === reply.authorId) || new RegExp(`<@!?${reply.authorId}>`).test(m.content)) ? 1 : 2;
         const candidates = after.filter(m => m.author?.id === kimId && !(reply.evaluatedKimIds || []).includes(m.id))
           .sort((a, b) => rank(a) - rank(b) || millis(a.timestamp) - millis(b.timestamp));
-        for (const kim of candidates) {
-          const learned = learningJson(await llm({ category: 'classification', system: LEARN_SYSTEM,
-            input: { question: reply.question, autoAnswer: reply.answer, kimAnswer: kim.content } }));
+        const inputFor = kim => ({ question: reply.question, autoAnswer: reply.answer, kimAnswer: kim.content });
+        const batch = candidates.length > 1 && llm.classifyBatch
+          ? await llm.classifyBatch({ system: LEARN_SYSTEM, inputs: candidates.map(inputFor) }) : null;
+        for (const [index, kim] of candidates.entries()) {
+          if (batch?.[index]?.error) {
+            result.errors.push(`${kim.id}: ${batch[index].error}`);
+            if (!dryRun) { (reply.evaluatedKimIds ??= []).push(kim.id); save(); }
+            continue;
+          }
+          const raw = batch ? batch[index].result : await llm({ category: 'classification', system: LEARN_SYSTEM, input: inputFor(kim) });
+          const learned = learningJson(typeof raw === 'string' ? raw : JSON.stringify(raw));
           if (!learned.is_correction && !learned.is_confirmation) {
             if (!dryRun) { (reply.evaluatedKimIds ??= []).push(kim.id); save(); }
             continue;

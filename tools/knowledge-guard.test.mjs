@@ -186,14 +186,21 @@ test('保護パスでフック例外ならdeny、非保護パスならアカウ�
 
 test('verify-account の通信は4秒で中断し、安全側へ判定する', async t => {
   const f = fixture(t);
-  f.deps.fetch = async (_url, { signal }) => new Promise((resolve, reject) => {
+  const timeout = t.mock.method(AbortSignal, 'timeout');
+  let aborted = false;
+  f.deps.fetch = async (_url, { signal }) => new Promise((_resolve, reject) => {
     const keepAlive = setTimeout(() => reject(Error('timeout was not enforced')), 5500);
-    signal.addEventListener('abort', () => { clearTimeout(keepAlive); reject(signal.reason); }, { once: true });
+    signal.addEventListener('abort', () => {
+      clearTimeout(keepAlive);
+      aborted = true;
+      reject(signal.reason);
+    }, { once: true });
   });
-  const start = Date.now();
   const result = await f.hook();
+  assert.deepEqual(timeout.mock.calls.map(call => call.arguments), [[4000]]);
+  assert.equal(aborted, true);
   assert.equal(result.allow, false);
-  assert.ok(Date.now() - start < 5400);
+  assert.equal(result.reason, 'account-unavailable');
 });
 
 test('stdin不正/タイムアウト: 公開鍵とrawの保護キーワードが揃う場合のみ拒否', async t => {

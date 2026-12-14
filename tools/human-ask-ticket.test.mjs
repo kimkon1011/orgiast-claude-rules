@@ -13,6 +13,10 @@ import { evaluateJsonl, runAudit } from './human-ask-ticket.mjs';
 import { main as lineMain } from './line-group-send.mjs';
 import { withTema } from './test-fixtures/tema-record.mjs';
 
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-human-ask-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = n => fs.readFileSync(path.join(here, 'fixtures', 'human-ask', `f${n}.txt`), 'utf8').trim();
 const [F1, F2, F3, F4, F5, F6] = [1, 2, 3, 4, 5, 6].map(fixture);

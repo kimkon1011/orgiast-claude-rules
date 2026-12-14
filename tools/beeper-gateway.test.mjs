@@ -7,6 +7,10 @@ import http from 'node:http';
 import { ipAllowed, matchRoute, tokenMatches, checkSendLimit, createGatewayServer, initToken, gatewayTokenPath, startCodeChangeMonitor } from './beeper-gateway.mjs';
 import { resolveBeeperTarget, getGatewayConfig } from './beeper-api.mjs';
 
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-beeper-gateway-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
+
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-gw-test-'));
 
 test('ipAllowed: 社内LAN・Tailscale・自PCだけ通す', () => {

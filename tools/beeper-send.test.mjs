@@ -12,6 +12,10 @@ import { beeperSend } from './beeper-send.mjs';
 import { checkPreSendReply } from './lib/pre-send-reply-check.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-beeper-send-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
+
 const cliPath = fileURLToPath(new URL('./test-fixtures/beeper-consistency-cli.mjs', import.meta.url));
 
 test('送信前の再指示blockはexitCode 4で送信・合格マーカーを作らない', async t => {

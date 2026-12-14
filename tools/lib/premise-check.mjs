@@ -75,10 +75,12 @@ export function createPremiseJudge({ execute = promisify(execFile), timeoutMs = 
     const file = path.join(dir, 'prompt.txt');
     try {
       fs.writeFileSync(file, userPrompt, { mode: 0o600 });
+      const bodyHash = crypto.createHash('sha256').update(String(userPrompt)).digest('hex').slice(0, 12);
       const { stdout } = await execute(process.execPath, [path.join(ROOT, 'tools', 'llm-ask.mjs'), '--provider', provider,
         '--category', 'general', '--system', systemPrompt, '--prompt-file', file, '--max', '4000', '--no-fallback'], {
         timeout: timeoutMs, windowsHide: true, maxBuffer: 1024 * 1024,
-        env: { ...process.env, ORGIAST_CALLER: 'premise-check.mjs' },
+        env: { ...process.env, ORGIAST_CALLER: 'premise-check.mjs', ORGIAST_JOB: 'premise-check',
+          ORGIAST_JOB_RUN: `premise-check:${bodyHash}:${Date.now()}` },
       });
       return stdout.trim();
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -109,10 +111,10 @@ export function premiseMode(env = process.env) {
 }
 
 export function premiseLogPath({ env = process.env, home = os.homedir(), hostname = os.hostname() } = {}) {
-  const root = env.PREMISE_LOG_DIR ? path.dirname(env.PREMISE_LOG_DIR)
-    : fs.existsSync(SHARED_REPORTS) ? SHARED_REPORTS : path.join(home, 'gb-reports');
-  return env.PREMISE_LOG_DIR ? path.join(env.PREMISE_LOG_DIR, `log-${hostname}.jsonl`)
-    : path.join(root, 'premise-check', `log-${hostname}.jsonl`);
+  if (env.PREMISE_LOG_DIR) return path.join(env.PREMISE_LOG_DIR, `log-${hostname}.jsonl`);
+  if (env.NODE_TEST_CONTEXT) return path.join(os.tmpdir(), 'premise-check-test', `log-${hostname}.jsonl`);
+  const root = fs.existsSync(SHARED_REPORTS) ? SHARED_REPORTS : path.join(home, 'gb-reports');
+  return path.join(root, 'premise-check', `log-${hostname}.jsonl`);
 }
 
 export function recordPremise(result, { entry, chatID, text, rechecked = '', now = new Date(), env = process.env, home, hostname } = {}) {

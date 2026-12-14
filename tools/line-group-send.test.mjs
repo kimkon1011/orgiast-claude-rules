@@ -6,6 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { main, parseArgs, buildMessages, loadSecrets, resolveGroup, assertSendableText, assertPushSucceeded, strToUUID, normalizeGroupName, applyLineHandbackGuard } from './line-group-send.mjs';
 
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-line-send-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
+
 test('LINE送信直前の未読画像はskip-context-checkでも送信停止', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-presend-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = path.join(home, 'body.txt'); fs.writeFileSync(file, withTema('本日の発送が完了しました。追跡番号は後ほど共有します。'));

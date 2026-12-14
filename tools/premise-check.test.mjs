@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildPrompt, checkPremise, formatThread, parseVerdict, premiseMode, runPremiseGate } from './lib/premise-check.mjs';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { buildPrompt, checkPremise, createPremiseJudge, formatThread, parseVerdict, premiseLogPath, premiseMode, runPremiseGate } from './lib/premise-check.mjs';
+
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-test-suite-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
 
 test('parseVerdict は囲い・前置きの最後の判定を読む', () => {
   assert.deepEqual(parseVerdict('前置き\n```json\n{"verdict":"STOP","reason":"古い","instead":"読む"}\n```'), { verdict: 'STOP', reason: '古い', instead: '読む' });
@@ -54,6 +60,25 @@ test('runPremiseGate は対象外・再照合・取得失敗を記録する', as
 
 test('premiseMode の既定は block', () => {
   assert.equal(premiseMode({}), 'block'); assert.equal(premiseMode({ PREMISE_GATE: 'warn' }), 'warn');
+});
+
+test('NODE_TEST_CONTEXT あり・PREMISE_LOG_DIR なしは tmpdir 配下へ記録する', () => {
+  const file = premiseLogPath({ env: { NODE_TEST_CONTEXT: 'child-v8' }, home: 'G:\\shared', hostname: 'test-host' });
+  assert.equal(file, path.join(os.tmpdir(), 'premise-check-test', 'log-test-host.jsonl'));
+});
+
+test('createPremiseJudge は前提照合専用のジョブ環境を渡す', async () => {
+  let options;
+  const userPrompt = '本文';
+  const judge = createPremiseJudge({ execute: async (_command, _args, received) => {
+    options = received;
+    return { stdout: '{"verdict":"PASS"}' };
+  }});
+  await judge('deepseek', 'system', userPrompt);
+  const hash = crypto.createHash('sha256').update(userPrompt).digest('hex').slice(0, 12);
+  assert.equal(options.env.ORGIAST_JOB, 'premise-check');
+  assert.match(options.env.ORGIAST_JOB_RUN, new RegExp(`^premise-check:${hash}:\\d+$`));
+  assert.equal(options.env.PATH, process.env.PATH);
 });
 
 test('fixtures cases.json の全 id に txt がある', () => {

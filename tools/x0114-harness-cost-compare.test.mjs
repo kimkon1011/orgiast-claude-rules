@@ -111,7 +111,7 @@ function runTool(...args) {
 // 6. 複数モデルでの比較
 {
   const tools = scanTools(__dirname);
-  for (const model of ['deepseek-v4-flash', 'claude-haiku-5.5', 'grok-4.7']) {
+  for (const model of ['deepseek-v4-flash', 'claude-haiku-5.5', 'gemini-3-flash', 'grok-4.7']) {
     const result = compareHarnessCosts(tools, model);
     assert.ok(result.cost.fullInputCost > 0);
     assert.ok(result.cost.loopCostRatio >= 1);

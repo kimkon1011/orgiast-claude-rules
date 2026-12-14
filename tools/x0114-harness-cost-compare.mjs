@@ -173,16 +173,9 @@ export function scanTools(toolsDir = null) {
  * モデル別の 1M トークンあたりコスト（USD）。
  * キャッシュ読取 / 通常入力の両方を記載。
  */
-export const MODEL_COST_PER_1M = {
-  'claude-sonnet-4.6':   { input: 3.00, cacheRead: 0.30 },
-  'claude-opus-5.5':     { input: 4.00, cacheRead: 0.20 },
-  'claude-haiku-5.5':    { input: 0.10, cacheRead: 0.01 },
-  'deepseek-v4-flash':   { input: 0.30, cacheRead: 0.006 },
-  'deepseek-v4-pro':     { input: 0.66, cacheRead: 0.022 },
-  'gemini-4-neon':       { input: 3.00, cacheRead: 0.15 },
-  'gemini-3-flash':      { input: 0.50, cacheRead: 0.05 },
-  'grok-4.7':            { input: 2.00, cacheRead: 0.50 },
-};
+export const MODEL_COST_PER_1M = JSON.parse(
+  fs.readFileSync(new URL('../config/x0114-model-costs.json', import.meta.url), 'utf8'),
+);
 
 export function compareHarnessCosts(tools, modelKey = 'claude-sonnet-4.6') {
   const model = MODEL_COST_PER_1M[modelKey];

@@ -96,3 +96,17 @@ test('T11 CLIは違反で2、前提変更で3', t => {
   assert.equal(premise.status, 3, premise.stderr);
   assert.match(premise.stdout, /PREMISE_CHANGED/);
 });
+
+test('T12 説明つきの未確認は空として扱う', () => {
+  const line = '【発送計画】状態=発送済／便=トレカ本体／宛先=鹿沼ケーブルテレビ 本社（小川直久様）／受取人=小川直久様（本社）／受取可能=12/15（本社の営業時間内）／その先=未確認（本社から会場へ、誰がいつ運ぶか）／根拠=小川様 12/13 18:36「鹿沼市の本社で大丈夫です」（summary-008）／発送予定=12/14／到着見込み=12/15／伝票=ヤマト 303272020446';
+  const result = checkPlan(parsePlanLine(line));
+  assert.equal(result.verdict, 'VIOLATION');
+  assert.deepEqual(result.missing, ['その先']);
+
+  assert.equal(checkPlan(parsePlanLine(line.replace('その先=未確認（本社から会場へ、誰がいつ運ぶか）', 'その先=12/16 小川様が車で会場へ'))).verdict, 'OK');
+  assert.equal(checkPlan(parsePlanLine(line.replace('その先=未確認（本社から会場へ、誰がいつ運ぶか）', 'その先=不要（届け先＝会場）'))).verdict, 'OK');
+
+  const pending = checkPlan(parsePlanLine(line.replace('状態=発送済', '状態=案').replace('受取人=小川直久様（本社）', '受取人=未確認')));
+  assert.equal(pending.verdict, 'PENDING');
+  assert.ok(pending.missing.includes('受取人'));
+});

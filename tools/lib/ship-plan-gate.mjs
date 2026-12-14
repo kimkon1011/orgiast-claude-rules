@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 
 const KEYS = new Set(['状態', '便', '宛先', '受取人', '受取可能', 'その先', '根拠', '発送予定', '到着見込み', '伝票', '変更']);
 const REQUIRED = ['受取人', '受取可能', 'その先', '根拠'];
-const EMPTY = new Set(['', '未確認', 'なし', '不明', '?', '？', 'tbd', '未定']);
-
-const isEmpty = value => EMPTY.has(String(value ?? '').normalize('NFKC').trim().toLowerCase());
+const isEmpty = value => {
+  const normalized = String(value ?? '').normalize('NFKC').trim().toLowerCase();
+  return normalized === '' || normalized === '?' || /^(?:未確認|不明|未定|なし|tbd)(?:$|[（(\s、。])/u.test(normalized);
+};
 
 export function parsePlanLine(text) {
   const line = String(text ?? '').split(/\r?\n/).find(value => value.trim().startsWith('【発送計画】'));

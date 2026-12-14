@@ -103,7 +103,7 @@ export async function sendDiscordDm(target, body, options = {}) {
       return checkPreSendReply({ draft: message, messages: normalizeHistory(messages, { chatID: channelId }), now: options.now });
     });
     assertReplyCheck(await preSendCheck({ channel: 'discord', target: channelId, draft: message }));
-    const checkInput = {channel:'discord',to:channelId,text:message,draftId:options.draftId,draftReadAt:options.draftReadAt || context?.checkedAt};
+    const checkInput = {channel:'discord',to:channelId,text:message,draftId:options.draftId,draftReadAt:options.draftReadAt || context?.checkedAt,dedupeKey:options.dedupeKey};
     const checked = await (options.consistencyCheck ?? assertSendConsistency)(checkInput,{home,fetchImpl,...options.consistencyDeps});
     if(options.checkOnly)return {channelId,checkOnly:true,consistencyOk:true,findings:checked.findings};
     options.onMessageAttempt?.();
@@ -140,6 +140,7 @@ function parseArgs(args) {
   let noReplyFooter = false;
   let internalOptIn = false;
   let checkOnly = false;
+  let dedupeKey;
   for (let i = 1; i < args.length; i += 1) {
     if (args[i] === '--body') body = args[++i];
     else if (args[i] === '--body-file') bodyFile = args[++i];
@@ -149,12 +150,13 @@ function parseArgs(args) {
     else if (args[i] === '--no-reply-footer') noReplyFooter = true;
     else if (args[i] === '--internal-opt-in') internalOptIn = true;
     else if (args[i] === '--check-only') checkOnly = true;
+    else if (args[i] === '--dedupe-key') dedupeKey = args[++i];
     else throw new Error(`不明な引数です: ${args[i]}`);
   }
   if (!target || (body === undefined) === (bodyFile === undefined)) {
-    throw new Error('usage: discord-dm.mjs <名前 or メール> (--body <本文> | --body-file <path>) [--dry-run] [--check-only] [--no-copy-kim] [--no-reply-footer] [--kim-action-required] [--internal-opt-in]');
+    throw new Error('usage: discord-dm.mjs <名前 or メール> (--body <本文> | --body-file <path>) [--dry-run] [--check-only] [--no-copy-kim] [--no-reply-footer] [--kim-action-required] [--internal-opt-in] [--dedupe-key <値>]');
   }
-  return { target, body: bodyFile === undefined ? body : fs.readFileSync(bodyFile, 'utf8'), dryRun, checkOnly, noCopyKim, noReplyFooter, kimActionRequired, internalOptIn };
+  return { target, body: bodyFile === undefined ? body : fs.readFileSync(bodyFile, 'utf8'), dryRun, checkOnly, noCopyKim, noReplyFooter, kimActionRequired, internalOptIn, dedupeKey };
 }
 
 export async function main(args = process.argv.slice(2), options = {}) {
@@ -162,7 +164,7 @@ export async function main(args = process.argv.slice(2), options = {}) {
   try { parsed = parseArgs(args); }
   catch (error) { console.error(`discord-dm: ${error.message}`); return 1; }
   try {
-    const result = await sendDiscordDm(parsed.target, parsed.body, { ...options, dryRun: parsed.dryRun, checkOnly: parsed.checkOnly, noCopyKim: parsed.noCopyKim, noReplyFooter: parsed.noReplyFooter, kimActionRequired: parsed.kimActionRequired, internalOptIn: parsed.internalOptIn });
+    const result = await sendDiscordDm(parsed.target, parsed.body, { ...options, dryRun: parsed.dryRun, checkOnly: parsed.checkOnly, noCopyKim: parsed.noCopyKim, noReplyFooter: parsed.noReplyFooter, kimActionRequired: parsed.kimActionRequired, internalOptIn: parsed.internalOptIn, dedupeKey: parsed.dedupeKey });
     console.log(JSON.stringify(result));
     return result.delivered === 'blocked' ? 3 : 0;
   } catch (error) {

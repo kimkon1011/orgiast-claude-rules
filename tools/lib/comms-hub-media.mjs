@@ -1,6 +1,6 @@
 /**
  * LINE/Beeper 画像添付のローカル保存と他AIによる文字起こし。
- * Claude API は使わない（Gemini / OpenRouter Gemini / Kimi）。
+ * 画像対応の extraction ルートを使用する。
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { callWithFallback, executorCostUsd } from '../llm-fallback.mjs';
 import { IMAGE_REPLY_CHAIN } from './autoreply-llm.mjs';
+import { routeCandidate } from '../provider-routing.mjs';
 import { PROVIDERS, parseEnvText } from '../line-digest.mjs';
 import { downloadAttachment as beeperDownloadAttachment, getChat as beeperGetChat } from '../beeper-api.mjs';
 
@@ -129,18 +130,20 @@ export async function askImageOcr({ buffer, mime, home, fetchImpl = fetch, chain
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error('empty image buffer');
   const dataUrl = `data:${mime || 'image/jpeg'};base64,${buffer.toString('base64')}`;
   const start = chain[0];
+  const imageRoute = routeCandidate(IMAGE_REPLY_CHAIN[0]);
   const result = await callWithFallback({
     start,
     chain,
     fetchImpl,
-    caller: 'comms-hub-media-ocr',
+    caller: 'comms-hub-media-ocr', category: 'extraction', hasImages: true, lane: 'fuwa-fallback',
     cooldownFile: path.join(home, '.claude', 'provider-cooldown.json'),
     ledgerFile: path.join(home, '.claude', 'executor-usage.jsonl'),
     budgetFile: path.join(home, '.claude', 'provider-budget.json'),
     payloadFor(candidate) {
       const p = LLM_PROVIDERS[candidate.provider];
       if (!p || /claude|anthropic|fable/i.test(candidate.model || '')) return null;
-      const imageCapable = IMAGE_REPLY_CHAIN.some(x => x.provider === candidate.provider)
+      const imageCapable = (imageRoute.provider === candidate.provider && imageRoute.model === candidate.model)
+        || candidate.provider === 'gemini'
         || (candidate.provider === 'openrouter' && /gemini|kimi|gpt-4o|vision/i.test(candidate.model || ''));
       if (!imageCapable) return null;
       const files = [path.join(home, '.claude', p.file)];
@@ -159,6 +162,7 @@ export async function askImageOcr({ buffer, mime, home, fetchImpl = fetch, chain
           ],
         }],
       };
+      if (candidate.model === imageRoute.model) body.reasoning = { enabled: false };
       if (p.special === 'kimi') Object.assign(body, { reasoning_effort: 'none', temperature: 0.2 });
       return {
         url: p.url,
@@ -196,6 +200,7 @@ export async function saveAndReadAttachment(attachment, {
   fetchImpl,
   skipOcr = false,
   ocrReason,
+  signal,
 } = {}) {
   const type = attachmentLabel(attachment) || 'img';
   let buffer;
@@ -218,7 +223,23 @@ export async function saveAndReadAttachment(attachment, {
     buffer = fs.readFileSync(existing);
     meta = sniffImageMeta(buffer, attachment);
   } else {
-    buffer = await downloadAttachment(attachment, { fetchImpl });
+    try {
+      buffer = await downloadAttachment(attachment, { fetchImpl });
+    } catch (e) {
+      // ソース全体の制限時間による中断は呼び出し側（部分結果で再開）に任せる。
+      if (signal?.aborted) throw e;
+      // 添付1件の取得失敗（個別タイムアウト等）で収集全体を止めない。保存先なしの行は後の補完（--backfill-media）の対象になる。
+      const reason = String(e?.message || e).replace(/[\[\]\r\n]/g, ' ').slice(0, 80);
+      return {
+        text: `[添付: ${type} 取得待ち ${reason}]`,
+        savedPath: null,
+        downloaded: false,
+        usd: 0,
+        letter: '',
+        description: '',
+        error: reason,
+      };
+    }
     if (!Buffer.isBuffer(buffer)) buffer = Buffer.from(buffer);
     meta = sniffImageMeta(buffer, attachment);
     savedPath = mediaFilePath(storeDir, day, hubHash, index, meta.ext === 'bin' ? 'jpg' : meta.ext);

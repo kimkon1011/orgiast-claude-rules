@@ -210,20 +210,8 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
     const status = dirtyStatus(tree);
     dirtyCount = status.count;
     const branchAtStart = currentBranch(tree);
-    if (branchAtStart.startsWith('rescue/')) {
-      log('RESCUE_SKIP_ON_RESCUE_BRANCH', `current branch is ${branchAtStart}; nested rescue skipped`);
-      return { clean: false, dirtyCount, events };
-    }
-    // Detached HEAD on a rescue commit: currentBranch returns '', so the branch
-    // guard above passes through.  Check the HEAD commit subject to avoid
-    // chaining a new rescue onto a previous rescue commit (observed with
-    // auto-session-rescue-20261123-231404 on 2026-11-23).
-    let headSubject;
-    try { headSubject = git(tree, ['log', '-1', '--format=%s', 'HEAD']).trim(); } catch { headSubject = ''; }
-    if (headSubject.startsWith('auto-session-rescue-')) {
-      log('RESCUE_SKIP_ON_RESCUE_COMMIT', `HEAD commit is ${headSubject}; detached rescue skipped`);
-      return { clean: false, dirtyCount, events };
-    }
+    const headSubject = git(tree, ['log', '-1', '--format=%s', 'HEAD']).trim();
+    const nested = branchAtStart.startsWith('rescue/') || headSubject.startsWith('auto-session-rescue-');
     const key = path.resolve(tree);
     state.dirtySince ||= {};
     if (status.clean) {
@@ -262,13 +250,46 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
     attempts[status.hash] = now;
     save();
     const stamp = `${day.replaceAll('-', '')}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-    const base = `rescue/${preserveTree ? 'sync-orgiast-main' : 'auto-session'}-${stamp}`;
+    const base = `rescue/${preserveTree && !nested ? 'sync-orgiast-main' : 'auto-session'}-${stamp}`;
     const branches = new Set(git(tree, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']).trim().split('\n'));
     let branch = base, n = 0;
     while (branches.has(branch)) branch = `${base}-${++n}`;
     try {
       let sha;
-      if (preserveTree) {
+      if (nested) {
+        const parent = git(tree, ['rev-parse', 'HEAD']).trim();
+        const snapshot = snapshotTree(tree, status);
+        const target = git(tree, ['rev-parse', '--verify', 'origin/main^{commit}']).trim();
+        sha = git(tree, ['-c', 'user.name=Auto Session Rescue', '-c', 'user.email=auto-session-rescue@localhost',
+          'commit-tree', snapshot, '-p', parent, '-m', `auto-session-rescue-${stamp}`,
+          '-m', `RESCUE_NESTED: ${branchAtStart || headSubject} (${parent})`]).trim();
+        log('RESCUE_NESTED', `${branchAtStart || parent} → ${branch}`);
+        // Push directly from the private snapshot. A failed push leaves the
+        // branch, working files and real index untouched.
+        try { git(tree, ['push', 'origin', `${sha}:refs/heads/${branch}`]); }
+        catch (error) {
+          log('RESCUE_PUSH_FAILED', error.message);
+          return { clean: false, dirtyCount, events };
+        }
+        git(tree, ['update-ref', `refs/heads/${branch}`, sha]);
+        const current = dirtyStatus(tree);
+        if (scan.excluded.length || current.hash !== status.hash || snapshotTree(tree, current) !== snapshot) {
+          log('RESCUE_NESTED_PRESERVED', 'working files changed or contain excluded paths; remote snapshot saved');
+          return { clean: false, dirtyCount, events };
+        }
+        const staged = git(tree, ['diff', '--cached', '--name-only', '-z']).split('\0').filter(Boolean);
+        if (staged.some(file => !status.snapshotPaths.includes(file))) {
+          log('RESCUE_NESTED_PRESERVED', 'excluded staged paths; remote snapshot saved');
+          return { clean: false, dirtyCount, events };
+        }
+        // Move HEAD and index to the saved tree without rewriting any files.
+        // A normal checkout can then protect changes made during the push.
+        git(tree, ['update-ref', '--no-deref', 'HEAD', sha, parent]);
+        git(tree, ['reset', '--mixed', sha]);
+        git(tree, ['checkout', '--detach', target]);
+        log('RESCUE_LOCAL_OK', `${tree} ${branch} ${sha}`);
+        return { clean: dirtyStatus(tree).clean, dirtyCount, events };
+      } else if (preserveTree) {
         ({ sha } = snapshotRescue(tree, status, branch, stamp, log));
         if (!sha) return { clean: false, dirtyCount, events };
       } else {

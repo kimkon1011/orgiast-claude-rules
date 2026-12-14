@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261128063008-c207",
+  "createdAt": "2026-11-28T06:30:08.512Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T06:30:08.512Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-28T06:30:08.512Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: gb-presend-dist-1128-retry ／ セッションの目的: [CLAUDE-IMPL-OK] このPC（014）の Claude Code。依頼文に [CLAU… ／ 作業ID: 47bc8fc0\nエラーで止まっていた依頼を見つけ、自動で再開します。\n依頼: [CLAUDE-IMPL-OK] このPC（014）の Claude Code。依頼文に [CLAUDE-IMPL-OK] がある。今回は配布だけ。Codexに委譲しない。社外送信・削除・支払いはしない。送信スクリプトやプリンタには触れない。 PR #2964 (https://github.com/kimkon1011/orgiast-claude-rules/pull/2964) は main にマージ済み（merge commit [REDACTED]）。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

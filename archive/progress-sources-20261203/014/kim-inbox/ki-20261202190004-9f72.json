@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261202190004-9f72",
+  "createdAt": "2026-12-02T19:00:04.777Z",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T19:00:04.777Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T19:00:04.777Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "【014DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: rules-master-root-0354-014 ／ セッションの目的: あなたは 014 の Claude Code です。同じフォルダの brief.md を読み、その指… ／ 作業ID: b5bdc4c3\nエラーで止まっていた依頼を見つけ、自動で再開します。\n依頼: あなたは 014 の Claude Code です。同じフォルダの brief.md を読み、その指示を最後まで実行してください。途中経過は progress.md、最終報告は REPORT.md。完了したら progress.md の最後に DONE。 CaseDir: C:\\Users\\USER\\gb-reports\\rules-master-root-0354-014 このPCの識別名は 0",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

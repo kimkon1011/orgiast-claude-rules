@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261128072024-7ebd",
+  "createdAt": "2026-11-28T07:20:24.991Z",
+  "sessionId": "c97e24f6-5da6-4dd1-94c4-0969ce8622e9",
+  "dedupeKey": "c97e24f6-5da6-4dd1-94c4-0969ce8622e9",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T07:20:24.991Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜あなたはPC 014（014DELL、ホーム C:\\Users\\USER）上の \n理由: 必要なセッション e20aa9de の記録や下書き本文を含むファイルにアクセスできないため、情報抽出ができません。\n確認事項: PC 014 上の C:\\Users\\USER\\gb-reports\\patrol-cleanup-1128 フォルダ内で、~/.claude 配下のプロジェクトや gb-reports ディレクトリにある e20aa9de 関連のファイル（PROGRESS.md、セッションログ、未送信下書き等）を確認し、必要情報を提供してください。",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-02T10:47:05.432Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

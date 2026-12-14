@@ -1,4 +1,13 @@
 {
+  "dispatchMethod": "order",
+  "orderFallbackPc": "000",
+  "orderStaleMinutes": 180,
+  "orderChunkSize": 10,
+  "sources": { "beeper": {"mode":"on"}, "gmail:kim@orgiast.jp": {"mode":"on"}, "gmail:seisaku-team@orgiast.jp": {"mode":"on"} },
+  "selfSenders": ["@orgiast\\.jp$"],
+  "selfMailboxes": ["kim@orgiast.jp", "seisaku-team@orgiast.jp"],
+  "selfBeeperNames": [],
+  "notificationPatterns": ["(?:ネットプリント|networkprint).{0,40}登録完了", "カレンダー通知", "calendar-notification", "no-?reply[^\\s@]*@"],
   "excludeNetworks": ["ChatGPT Dots", "Grok Bot", "Muse"],
   "noiseSenders": [
     "notifications@github\\.com",
@@ -9,14 +18,21 @@
     "notification",
     "no-?reply",
     "@accounts\\.google\\.com",
-    "calendar-notification"
+    "calendar-notification",
+    "公式LINE$",
+    "^ハッピーご招待$"
   ],
   "noiseSubjects": [
     "^Delivery Status Notification",
+    "MAILMAGAZINE",
+    "^【povo】.*購入完了",
     "^\\[.*\\] PR run",
     "領収書|返却証|お支払いを受領|ご利用明細"
   ],
+  "noiseBodies": ["MAILMAGAZINE"],
   "routes": {
+    "keiri": { "pc": "000", "target": "000KimPC", "cwd": "@rules-repo", "description": "経理（振込承認・資金移動の連絡）。銀行の承認完了メールで承認済みかを確かめ、未承認なら振込日・金額・受付番号つきで kim-inbox に ask（期限=振込日の朝）を積み、河原木さんへ社内の一次返事を送る。支払いの承認そのものは金さん本人だけ" },
+    "personal": { "pc": "000", "target": "000KimPC", "cwd": "@rules-repo", "description": "金さん個人・家族・友人のチャット（業務ではないので配送しない）", "dispatch": false },
     "learning": { "pc": "000", "target": "000KimPC", "session": "c63e6dd3-e36f-4242-8f55-95383c7b5088", "cwd": "C:\\Users\\uers\\Downloads\\CLAUDE.md配布", "description": "あつまる石井塾 ラーニング勉強会（陽介さん・健作さん）" },
     "sales": { "pc": "011", "target": "作業用011", "cwd": "@rules-repo", "description": "新規問い合わせ・見積（ブース以外の営業案件）" },
     "booth": { "pc": "014", "target": "作業用014", "cwd": "@rules-repo", "description": "展示会ブース・Reブースの出展" },
@@ -28,14 +44,18 @@
     "discord-existing": { "pc": "000", "target": "000KimPC", "cwd": "C:\\Users\\uers\\Downloads\\CLAUDE.md配布", "description": "Discord の既存自動応答（OrgiastDiscordAutoReply が全件対応、二重配送防止のため dispatch:false）", "dispatch": false }
   },
   "rules": [
+    { "route": "personal", "chatIds": ["!s1KqeEy97DR7RxGgUclh:beeper.local", "!oSOhbcrEGrSdAa0cLMfo:beeper.local", "!6s2UH20XGSIGWcx1RUqB:beeper.local"] },
+    { "route": "personal", "senders": ["野村篤男"] },
+    { "route": "keiri", "senders": ["河原木"] },
+    { "route": "keiri", "senderDomains": ["paypay-bank.co.jp", "rakuten-bank.co.jp"], "subjects": ["承認依頼", "総振"] },
     { "route": "discord-existing", "networks": ["Discord"] },
-    { "route": "gakkai", "includes": ["学会", "学術集会", "研究会", "例会", "医学会", "総会"] },
+    { "route": "gakkai", "includes": ["学会", "学術集会", "学術総会", "研究会", "例会", "医学会"] },
     { "route": "learning", "chatIds": ["!ChIBuV99wU4lPhmKYZzu:beeper.local"], "includes": ["石井塾"], "matchBody": true },
     { "route": "lahaina", "includes": ["ラハイナ"] },
     { "route": "toho", "includes": ["東邦鋼業"] },
     { "route": "booth", "includes": ["展示会", "Reブース", "ブース"] },
     { "route": "minpaku", "includes": ["民泊"] },
-    { "route": "event", "includes": ["イベント", "運営", "式典"] },
+    { "route": "event", "includes": ["イベント", "運営", "式典", "総会", "発表会", "周年"] },
     { "route": "sales", "includes": ["問い合わせ", "問合せ", "見積", "商談"] }
   ]
 }

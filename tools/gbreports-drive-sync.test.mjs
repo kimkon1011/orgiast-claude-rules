@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncOne, validatePinnedParent } from './gbreports-drive-sync.mjs';
+import { syncOne, validatePinnedParent, appendUsageSections } from './gbreports-drive-sync.mjs';
 import { createHash } from 'node:crypto';
 
 const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
@@ -145,4 +145,38 @@ test('data 同期の親は gb-reports 直下ではなく、そのファイルの
   assert.equal(state['sub/data.json'].fileId, 'data-file');
   await validatePinnedParent('token', state, 'sub/data.json', 'data-subfolder', { get: async () => ({ parents: [parent] }) });
   assert.equal(state['sub/data.json'], undefined);
+});
+
+// ── appendUsageSections tests ──
+
+test('appendUsageSections: 節ファイルが2つともあるとき、本文の後ろに指定の順で連結される', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-14 12:00:00 JST\n- 週間使用率: 50%\n- リセット日時: 2026-12-15 00:00:00 JST\n- 理由: なし\n';
+  writeFileSync(join(dir, 'cc-usage-099-section.md'), '## Claude Code 使用量\n| 項目 | 値 |\n|---|---|\n| 最大 | 80% |\n', 'utf8');
+  writeFileSync(join(dir, 'cheap-ai-aggregate-099-section.md'), '## 安いAI 24時間集計\n| モデル | 回数 |\n|---|---|\n| deepseek | 10 |\n', 'utf8');
+  const result = appendUsageSections(base, '099', dir);
+  assert.ok(result.includes('## Claude Code 使用量'));
+  assert.ok(result.includes('## 安いAI 24時間集計'));
+  const ccIdx = result.indexOf('## Claude Code 使用量');
+  const cheapIdx = result.indexOf('## 安いAI 24時間集計');
+  assert.ok(ccIdx < cheapIdx, 'cc-usage が cheap-ai-aggregate より先に出現する');
+});
+
+test('appendUsageSections: 節ファイルが1つも無いとき、本文がそのまま返る', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-14 12:00:00 JST\n- 週間使用率: 50%\n- リセット日時: 2026-12-15 00:00:00 JST\n- 理由: なし\n';
+  const result = appendUsageSections(base, '099', dir);
+  assert.equal(result, base);
+});
+
+test('appendUsageSections: 本文に既に同じ見出しがあるとき、その節が二重に足されない', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-14 12:00:00 JST\n## Claude Code 使用量\n| 項目 | 値 |\n';
+  writeFileSync(join(dir, 'cc-usage-099-section.md'), '## Claude Code 使用量\n| 項目 | 値 |\n| 最大 | 80% |\n', 'utf8');
+  const result = appendUsageSections(base, '099', dir);
+  const matches = result.match(/## Claude Code 使用量/g);
+  assert.equal(matches.length, 1);
 });

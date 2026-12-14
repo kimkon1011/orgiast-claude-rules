@@ -47,7 +47,7 @@ function probeHistory(state = {}) {
   const lastProbeOkAt = state.lastProbeOkAt ||
     (state.alive && /^(?:auth_ok:)?probe_ok(?::stale)?$/.test(state.reason) ? state.probedAt : undefined);
   return {
-    ...Object.fromEntries(['viaChain', 'probeResult', 'probeEvidence', 'billingProbeStreak'].filter(key => state[key] !== undefined).map(key => [key, state[key]])),
+    ...Object.fromEntries(['viaChain', 'probeResult', 'probeEvidence', 'probeModel', 'billingProbeStreak'].filter(key => state[key] !== undefined).map(key => [key, state[key]])),
     ...(state.probedAt ? { probedAt: state.probedAt } : {}),
     ...(lastProbeOkAt ? { lastProbeOkAt } : {}),
     ...(state.probeReason || state.probedAt ? { probeReason: state.probeReason || state.reason } : {}),
@@ -174,6 +174,9 @@ const paymentFresh = old.lanes?.[p]?.reason === 'dead:payment_required' && Numbe
     else if (configured && evidence.probedAt) state = previous.until && time(previous.until) <= now
       ? { alive: true, reason: 'probe_expired' } : { ...previous };
     health.lanes[p] = { ...state, ...evidence };
+    if (p === 'openrouter' && /^(?:probe_failed(?::stale)?|model_retired)$/.test(state.reason)) {
+      health.lanes[p].probeModel ??= state.model || llmProbeCandidate(p).model;
+    }
   }
   applyRealLaneHealth(health, home, now);
   // API key の生存と CLI の有無は別条件。CLI が無い場合は実装候補にしない。
@@ -423,8 +426,9 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
     if (result.cached && !result.cached.alive) { health.lanes[p] = { ...result.cached, ...probeHistory(result.cached) }; continue; }
     const rawText = result.text || '', text = laneErrorText(rawText, p), stamp = new Date(now).toISOString();
     const model = retiredModel(rawText, p);
+    const probeModel = p === 'openrouter' ? { probeModel: model || result.probeCandidate?.model } : {};
     if (model) {
-      health.lanes[p] = { ...probeHistory(previous.lanes?.[p]), alive: false, reason: 'model_retired', model, probedAt: stamp, viaChain: false, probeResult: 'fail', probeEvidence: `HTTP 404: ${model}`, billingProbeStreak: 0, probeReason: 'model_retired', error: `HTTP 404: ${model} is unavailable` };
+      health.lanes[p] = { ...probeHistory(previous.lanes?.[p]), alive: false, reason: 'model_retired', model, probedAt: stamp, viaChain: false, probeResult: 'fail', probeEvidence: `HTTP 404: ${model}`, billingProbeStreak: 0, probeReason: 'model_retired', ...probeModel, error: `HTTP 404: ${model} is unavailable` };
       continue;
     }
     const viaChain = Boolean(result.viaChain || probeViaChain(rawText, p));
@@ -439,7 +443,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       if (autoProbes.has(p)) classifiedAutoProbes.add(p);
       health.lanes[p] = result.cached
         ? { ...result.cached, ...probeHistory(result.cached) }
-        : { alive: true, reason: result.nativeRepair ? 'native_ok' : p === 'codex' ? 'auth_ok:probe_ok' : 'probe_ok', probedAt: stamp, viaChain: false, probeResult: 'alive', probeEvidence: 'exit 0', billingProbeStreak: 0, lastProbeOkAt: stamp, probeReason: result.nativeRepair ? 'native_ok' : p === 'codex' ? 'auth_ok:probe_ok' : 'probe_ok' };
+        : { alive: true, reason: result.nativeRepair ? 'native_ok' : p === 'codex' ? 'auth_ok:probe_ok' : 'probe_ok', probedAt: stamp, viaChain: false, probeResult: 'alive', probeEvidence: /\[probe-reachable\]/.test(rawText) ? 'HTTP 2xx: finish_reason=length (本文なし)' : 'exit 0', billingProbeStreak: 0, lastProbeOkAt: stamp, probeReason: result.nativeRepair ? 'native_ok' : p === 'codex' ? 'auth_ok:probe_ok' : 'probe_ok' };
       if (!result.cached && result.probeCandidate) {
         try { rememberProbe(dir, result.probeCandidate, health.lanes[p], now); }
         catch (error) { console.error(`[probe-cache] ${error.message}`); }
@@ -459,7 +463,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       // Codex は使わない方針（kim 2026-12-05）で codex-do が codex_disabled を返す。故障ではなく廃止済みレーンなので修復対象にしない。
       const disabled = p === 'codex' && /codex_disabled/.test(text);
       const authText = text.split(/\r?\n/).filter(line => line.length <= 2000).join('\n');
-      health.lanes[p] = { ...probeHistory(previous.lanes?.[p]), alive: false, reason: disabled ? 'disabled' : uncertain ? 'probe_inconclusive' : payment ? 'billing' : (limited || deferred) ? 'cooldown' : /HTTP\s*401|unauthorized|login required|token.*expired/i.test(authText) ? (p === 'codex' ? 'dead:oauth_consent' : 'auth_invalid') : /Read-only file system|EROFS/i.test(text) ? 'execution_unavailable:read_only' : 'probe_failed', probedAt: stamp, viaChain: false, probeResult: uncertain ? 'inconclusive' : 'fail', probeEvidence: `exit ${result.code}`, billingProbeStreak: streak, ...(result.authOk ? { authOk: true } : {}) };
+      health.lanes[p] = { ...probeHistory(previous.lanes?.[p]), alive: false, reason: disabled ? 'disabled' : uncertain ? 'probe_inconclusive' : payment ? 'billing' : (limited || deferred) ? 'cooldown' : /HTTP\s*401|unauthorized|login required|token.*expired/i.test(authText) ? (p === 'codex' ? 'dead:oauth_consent' : 'auth_invalid') : /Read-only file system|EROFS/i.test(text) ? 'execution_unavailable:read_only' : 'probe_failed', probedAt: stamp, viaChain: false, probeResult: uncertain ? 'inconclusive' : 'fail', probeEvidence: `exit ${result.code}`, ...probeModel, billingProbeStreak: streak, ...(result.authOk ? { authOk: true } : {}) };
       // 失敗の中身を必ず残す（2026-10-15 作業用011: 理由が記録されず原因を追えなかった）
       health.lanes[p].error = String(text || '').replace(/(sk-|eyJ)[A-Za-z0-9._-]{8,}/g, '$1***').replace(/\s+/g, ' ').trim().slice(-400);
       // native の失敗でも、認証・上限・課金が原因なら physical_operation（再起動が要る）と誤判定しない
@@ -500,7 +504,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   if (routingChanged && !persist(path.join(dir, 'routing-overrides.json'), routing, health)) health.repairs = health.repairs.filter(r => r.action !== 'demote_removed' || r.detail !== '実測成功');
   if (cooldownChanged && !persist(path.join(dir, 'provider-cooldown.json'), cooldown, health)) health.repairs = health.repairs.filter(r => r.action !== 'cooldown_removed' || r.detail !== '実測成功');
   health.probedAt = new Date(now).toISOString();
-  applyRealLaneHealth(health, home, now, classifiedAutoProbes);
+  applyRealLaneHealth(health, home, now + (Date.now() - started), classifiedAutoProbes);
   for (const [provider, state] of preservedProbes) health.lanes[provider] = state;
   health.lanes['gemini-cli'] = directGeminiCliState(health.lanes.gemini, executable('gemini'));
   // billing は既存の OpenRouter 代替経路を使う。設定済みだけの状態では解除しない。
@@ -510,6 +514,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
     }
   }
   for (const [provider, state] of preservedProbes) health.lanes[provider] = state;
+  if (health.lanes.openrouter?.reason === 'real_ok_other_model') recovered.add('openrouter');
   restoreExpiredDisabledLanes(health, home, now, recovered);
   applyDisabledLanes(health, home, now);
   orders(health, home);

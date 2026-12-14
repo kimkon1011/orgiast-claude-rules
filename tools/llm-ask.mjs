@@ -218,6 +218,11 @@ function checkLegacyCaps() {
 }
 
 const GEMINI_MIN_MAX_TOKENS = 256;
+const GPT_OSS_PROBE_MIN_MAX_TOKENS = 256;
+
+function probeTokenLimitReached(choice) {
+  return choice?.finish_reason === 'length' && !String(choice.message?.content ?? '').trim();
+}
 const usageFile = opt('--usage-file', '');
 if (args.includes('--usage-file') && (!usageFile || usageFile.startsWith('--'))) { console.error('--usage-file requires a path'); process.exit(2); }
 const ledger = usageFile || path.join(home, '.claude', 'executor-usage.jsonl');
@@ -292,7 +297,11 @@ async function ask(prompt, items) {
     usageCategoryOverride: probeResult ? 'health_probe' : category,
     attemptLedger: persist ? ledger : undefined,
     items,
-    ...(probeResult && { validateResponse: json => /^PONG[.!]?$/i.test(String(json?.choices?.[0]?.message?.content || '').trim()) || 'PONG 応答がありません' }),
+    ...(probeResult && { validateResponse(json) {
+      const choice = json?.choices?.[0];
+      if (!json?.error && !choice?.error && (/^PONG[.!]?$/i.test(String(choice?.message?.content ?? '').trim()) || probeTokenLimitReached(choice))) return true;
+      return 'PONG 応答がありません';
+    } }),
     start: effectiveStart,
     explicitStart: preferProvider || args.includes('--no-fallback'),
     // 固定プロバイダのベンチは候補選択ではなく受理確認。台帳の category は上で保持する。
@@ -313,6 +322,10 @@ async function ask(prompt, items) {
       // delegation-health が lane_outage_unrepaired(gemini) と判定していた（2026-10-30〜11-01 実測）。
       const payload = { model: candidate.model || P.model, messages: msgs, max_tokens: candidate.provider === 'gemini' ? Math.max(maxTok, GEMINI_MIN_MAX_TOKENS) : maxTok, stream: false };
       Object.assign(payload, gatewayParams(payload.model));
+      if (probeResult && candidate.provider === 'openrouter' && payload.model.startsWith('openai/gpt-oss-')) {
+        payload.max_tokens = Math.max(maxTok, GPT_OSS_PROBE_MIN_MAX_TOKENS);
+        payload.reasoning = { effort: 'low' };
+      }
       if (P.special === 'kimi') Object.assign(payload, { reasoning_effort: 'none', temperature: 0.6 });
       return { url: P.base, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(P.extraHeaders || {}) }, body: JSON.stringify(payload) } };
     },
@@ -332,11 +345,14 @@ async function ask(prompt, items) {
     onFailover({ from, to, reason }) { console.error(`[failover] ${from.provider}:${from.model} ${reason} → ${to.provider}:${to.model}`); },
   });
   const json = await result.response.json();
-  const text = json.choices?.[0]?.message?.content ?? '';
+  const choice = json.choices?.[0];
+  const text = choice?.message?.content ?? '';
   const usage = json.usage ?? {};
+  const reached = probeResult && probeTokenLimitReached(choice)
+    ? 'finish_reason=length: API 到達確認、生成上限で本文なし' : '';
   if (probeAccounting && measuredProbe && !args.includes('--model')) {
     const direct = result.candidate.provider === probeProvider && result.candidate.model === probeCandidate.model;
-    recordProbeResult({ provider: probeProvider, file: probeFile, ok: direct, text: direct ? text.trim() : '',
+    recordProbeResult({ provider: probeProvider, file: probeFile, ok: direct, text: direct ? reached || text.trim() : '',
       error: direct ? '' : `fallback: ${result.candidate.provider}/${result.candidate.model} が応答（${probeProvider} は失敗）` });
   }
 
@@ -348,8 +364,10 @@ async function ask(prompt, items) {
   if (usage.cachedContentTokenCount != null) cacheStats.push(`cachedContent=${usage.cachedContentTokenCount}`);
   if (usage.prompt_tokens_details?.cached_tokens != null) cacheStats.push(`cachedContent=${usage.prompt_tokens_details.cached_tokens}`);
   const cacheSuffix = cacheStats.length ? ` ${cacheStats.join(' ')}` : '';
-  const finishReason = json.choices?.[0]?.finish_reason;
-  if (finishReason && finishReason !== 'stop') {
+  const finishReason = choice?.finish_reason;
+  if (reached) {
+    console.error(`[probe-reachable] ${reached}`);
+  } else if (finishReason && finishReason !== 'stop') {
     console.error(`[truncated] ${result.candidate.provider}:${result.candidate.model} finish_reason=${finishReason} out=${usage.completion_tokens || 0}tok — 本文が途中で切れている可能性`);
   }
   console.error(`[${result.candidate.provider}:${result.candidate.model}] in=${usage.prompt_tokens || 0} out=${usage.completion_tokens || 0}tok${cacheSuffix}`);

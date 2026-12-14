@@ -27,13 +27,21 @@ import { readFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
 
 const require = createRequire(import.meta.url);
-let pi;
-try {
-  pi = require('@firecrawl/pdf-inspector');
-} catch {
-  console.error('Error: @firecrawl/pdf-inspector がインストールされていません。');
-  console.error('  npm install @firecrawl/pdf-inspector');
-  process.exit(1);
+let _pi = null;
+
+function loadPdfInspector() {
+  if (_pi) return _pi;
+  _pi = require('@firecrawl/pdf-inspector');
+  return _pi;
+}
+
+export function pdfInspectorAvailable() {
+  try {
+    loadPdfInspector();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function parseArgs() {
@@ -108,6 +116,7 @@ export function inspectPdf(pdfPath) {
     throw new Error(`ファイルが見つかりません: ${pdfPath}`);
   }
 
+  const pi = loadPdfInspector();
   const buf = readFileSync(pdfPath);
   const detect = pi.detectPdf(buf);
   const classify = pi.classifyPdf(buf);
@@ -169,6 +178,11 @@ export function inspectPdf(pdfPath) {
 
 function main() {
   const { pdfPath, flags } = parseArgs();
+  if (!pdfInspectorAvailable()) {
+    console.error('Error: @firecrawl/pdf-inspector がインストールされていません。');
+    console.error('  npm install @firecrawl/pdf-inspector');
+    process.exit(1);
+  }
   try {
     const result = inspectPdf(pdfPath);
 

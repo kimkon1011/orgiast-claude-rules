@@ -1,18 +1,19 @@
-import { describe, it } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert';
-import { inspectPdf } from './pdf-inspector.mjs';
-import { writeFileSync, existsSync, mkdirSync } from 'fs';
-import { resolve, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { inspectPdf, pdfInspectorAvailable } from './pdf-inspector.mjs';
+import { writeFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
+import { join } from 'path';
+import { tmpdir } from 'os';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const FIXTURE_DIR = resolve(__dirname, '..', 'tests', 'fixtures', 'pdf');
+let tmpDir;
 
-function ensureFixtureDir() {
-  if (!existsSync(FIXTURE_DIR)) {
-    mkdirSync(FIXTURE_DIR, { recursive: true });
-  }
-}
+before(() => {
+  tmpDir = mkdtempSync(join(tmpdir(), 'pdf-inspector-test-'));
+});
+
+after(() => {
+  rmSync(tmpDir, { recursive: true, force: true });
+});
 
 /**
  * 単純なテキストベースの最小PDFを生成する。
@@ -59,14 +60,15 @@ function createMinimalTextPdf(text = 'Hello World') {
 }
 
 function createSamplePdfFile(name, buffer) {
-  ensureFixtureDir();
-  const filePath = resolve(FIXTURE_DIR, name);
+  const filePath = join(tmpDir, name);
   writeFileSync(filePath, buffer);
   return filePath;
 }
 
+const pkgSkip = !pdfInspectorAvailable() && '@firecrawl/pdf-inspector 未インストール';
+
 describe('pdf-inspector', () => {
-  it('should detect a text-based PDF', () => {
+  it('should detect a text-based PDF', { skip: pkgSkip }, () => {
     const buf = createMinimalTextPdf('Test content for inspection');
     const filePath = createSamplePdfFile('test-text.pdf', buf);
     const result = inspectPdf(filePath);
@@ -78,7 +80,7 @@ describe('pdf-inspector', () => {
     assert.ok(Array.isArray(result.warnings));
   });
 
-  it('should return page count correctly', () => {
+  it('should return page count correctly', { skip: pkgSkip }, () => {
     const buf = createMinimalTextPdf('Page 1');
     const filePath = createSamplePdfFile('test-pagecount.pdf', buf);
     const result = inspectPdf(filePath);
@@ -87,11 +89,11 @@ describe('pdf-inspector', () => {
 
   it('should report error for non-existent file', () => {
     assert.throws(() => {
-      inspectPdf(resolve(FIXTURE_DIR, 'non-existent.pdf'));
+      inspectPdf(join(tmpDir, 'non-existent.pdf'));
     }, /ファイルが見つかりません/);
   });
 
-  it('should have correct result structure', () => {
+  it('should have correct result structure', { skip: pkgSkip }, () => {
     const buf = createMinimalTextPdf('Structure test');
     const filePath = createSamplePdfFile('test-structure.pdf', buf);
     const result = inspectPdf(filePath);
@@ -106,7 +108,7 @@ describe('pdf-inspector', () => {
     assert.ok(Array.isArray(result.warnings));
   });
 
-  it('should handle real Amazon invoice PDF', () => {
+  it('should handle real Amazon invoice PDF', { skip: pkgSkip }, () => {
     const realPdf = 'C:\\Users\\test\\Desktop\\ClaudeCode\\keiri-hub\\scratch\\amazon-invoices\\Amazon_0522_13320_Amazfit_249-1050650-7904613.pdf';
     if (!existsSync(realPdf)) {
       console.log('Skipping: real PDF not found');

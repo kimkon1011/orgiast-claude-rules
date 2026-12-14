@@ -4,6 +4,7 @@ import { existsSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { parsePagesSpec } from './pdf-local-convert.mjs';
+import { pdfInspectorAvailable } from './pdf-inspector.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_DIR = resolve(__dirname, '..', 'tests', 'fixtures', 'pdf');
@@ -36,19 +37,21 @@ describe('pdf-local-convert', () => {
   });
 
   describe('integration', () => {
-    it('should inspect a PDF without converting (check-only)', () => {
-      const realPdf = 'C:\\Users\\test\\Desktop\\ClaudeCode\\keiri-hub\\scratch\\amazon-invoices\\Amazon_0522_13320_Amazfit_249-1050650-7904613.pdf';
-      if (!existsSync(realPdf)) {
-        console.log('Skipping integration test: real PDF not found');
+    it('should inspect a PDF without converting (check-only)', async (t) => {
+      if (!pdfInspectorAvailable()) {
+        t.skip('@firecrawl/pdf-inspector 未インストール');
         return;
       }
-      // Use the module
-      import('./pdf-local-convert.mjs').then(mod => {
-        const result = mod.convertPdf(realPdf, { checkOnly: true });
-        assert.ok(result.inspection);
-        assert.strictEqual(result.converted, null);
-        assert.strictEqual(result.inspection.pdfType, 'TextBased');
-      });
+      const realPdf = 'C:\\Users\\test\\Desktop\\ClaudeCode\\keiri-hub\\scratch\\amazon-invoices\\Amazon_0522_13320_Amazfit_249-1050650-7904613.pdf';
+      if (!existsSync(realPdf)) {
+        t.skip('テスト用PDFが見つかりません');
+        return;
+      }
+      const mod = await import('./pdf-local-convert.mjs');
+      const result = mod.convertPdf(realPdf, { checkOnly: true });
+      assert.ok(result.inspection);
+      assert.strictEqual(result.converted, null);
+      assert.strictEqual(result.inspection.pdfType, 'TextBased');
     });
   });
 });

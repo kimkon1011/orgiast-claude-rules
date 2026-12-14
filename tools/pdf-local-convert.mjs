@@ -85,7 +85,7 @@ function parseArgs() {
 function convertWithAnydoc(pdfPath) {
   const cmd = `anydoc "${pdfPath}" 2>/dev/null`;
   try {
-    return execSync(cmd, { encoding: 'utf-8', maxBuffer: 50 * 1024 * 1024 });
+    return execSync(cmd, { encoding: 'utf-8', maxBuffer: 50 * 1024 * 1024, windowsHide: true });
   } catch (err) {
     // anydoc exit code 3 = needs OCR
     if (err.status === 3) {
@@ -101,7 +101,7 @@ function convertWithAnydoc(pdfPath) {
  */
 function convertPagesWithPymupdf(pdfPath, pagesSpec) {
   try {
-    execSync('python3 -c "import pymupdf4llm"', { encoding: 'utf-8', stdio: 'pipe' });
+    execSync('python3 -c "import pymupdf4llm"', { encoding: 'utf-8', stdio: 'pipe', windowsHide: true });
   } catch {
     throw new Error(
       'pymupdf4llm がインストールされていません。 pip install pymupdf4llm を実行してください。'
@@ -122,6 +122,7 @@ print(md)
     return execSync(`python3 -c "${script.replace(/"/g, '\\"').replace(/\n/g, ' ')}"`, {
       encoding: 'utf-8',
       maxBuffer: 50 * 1024 * 1024,
+      windowsHide: true,
     });
   } catch (err) {
     throw new Error(`pymupdf4llm変換エラー: ${err.message}`);

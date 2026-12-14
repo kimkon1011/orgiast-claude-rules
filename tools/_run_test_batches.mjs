@@ -14,6 +14,7 @@ function runNodeTest(batch) {
   return new Promise((resolve, reject) => {
     const proc = spawn(process.execPath, ['--test', '--test-reporter=spec', ...batch], {
       cwd: repoRoot,
+      windowsHide: true,
     });
     let output = '';
     proc.stdout.on('data', d => { output += d.toString(); });

@@ -112,6 +112,37 @@ test('中継: 並行する同じ承認の送信は一度だけ上流へ進む', 
   release(); assert.equal((await first).status, 200);
   assert.equal(f.calls.filter(c => c.init.method === 'POST').length, 1); assert.equal(readConsumed(f.ledger).length, 1);
 });
+test('承認台帳ロック: 120秒超の非preserveだけ引き取り、120秒以内は止める', async t => {
+  const stale = fixture(t);
+  fs.mkdirSync(path.dirname(stale.ledger), { recursive: true });
+  fs.writeFileSync(stale.ledger + '.lock', JSON.stringify({ pid: 1, at: at('14:49:59'), preserve: false }));
+  let warning = '';
+  const originalWarn = console.warn;
+  console.warn = message => { warning += message; };
+  t.after(() => { console.warn = originalWarn; });
+  assert.equal((await stale.post()).status, 200);
+  assert.match(warning, /STALE_LOCK_TAKEN/);
+  assert.match(fs.readFileSync(path.join(path.dirname(stale.ledger), 'send-approval-gate.jsonl'), 'utf8'), /STALE_LOCK_TAKEN/);
+  assert.equal(fs.existsSync(stale.ledger + '.lock'), false);
+
+  const fresh = fixture(t);
+  fs.mkdirSync(path.dirname(fresh.ledger), { recursive: true });
+  fs.writeFileSync(fresh.ledger + '.lock', JSON.stringify({ pid: 1, at: at('14:50:01'), preserve: false }));
+  const response = await fresh.post();
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, 'APPROVAL_LEDGER_FAILED');
+  assert.equal(fresh.calls.filter(c => c.init.method === 'POST').length, 0);
+});
+test('承認台帳ロック: preserveは時間に関係なく止め、照合案内とパスを返す', async t => {
+  const f = fixture(t);
+  fs.mkdirSync(path.dirname(f.ledger), { recursive: true });
+  fs.writeFileSync(f.ledger + '.lock', JSON.stringify({ pid: 1, at: at('12:00:00'), preserve: true }));
+  const response = await f.post(); const result = await response.json();
+  assert.equal(response.status, 403); assert.equal(result.code, 'APPROVAL_LEDGER_FAILED');
+  assert.match(result.reasons.join(' '), /送信後の台帳書込に失敗したロックがあります/);
+  assert.ok(result.reasons.join(' ').includes(f.ledger + '.lock'));
+  assert.equal(f.calls.filter(c => c.init.method === 'POST').length, 0);
+});
 test('共通判定: Museは社内、壊れた応答は読取失敗', async t => {
   const f = fixture(t);
   const shared = { chatID: 'x', text: 'text', config, consumedPath: f.ledger, env: {}, isInternal: () => false };
@@ -151,7 +182,9 @@ test('中継: 送信失敗は未消費・ロック解放、台帳書込失敗は
   const broken = fixture(t, { onPost: async () => fs.mkdirSync(broken.ledger) });
   assert.equal((await broken.post()).status, 502);
   assert.equal(fs.existsSync(broken.ledger + '.lock'), true);
-  assert.equal((await broken.post()).status, 403);
+  assert.equal(JSON.parse(fs.readFileSync(broken.ledger + '.lock', 'utf8')).preserve, true);
+  const blocked = await broken.post(); assert.equal(blocked.status, 403);
+  assert.ok((await blocked.json()).reasons.join(' ').includes(broken.ledger + '.lock'));
   assert.equal(broken.calls.filter(c => c.init.method === 'POST').length, 1);
 });
 test('共通判定: 消費台帳の破損は未消費扱いに戻さない', async t => {

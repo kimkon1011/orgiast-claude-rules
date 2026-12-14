@@ -41,11 +41,37 @@ export function approvalMessages(response, chatID) {
 }
 
 // 外部送信のチェックから成功台帳の追記まで、両入口・別プロセス間で同じロックを保持する。
-function lockLedger(file) {
+function lockLedger(file, now = Date.now()) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const lock = `${file}.lock`;
-  const fd = fs.openSync(lock, 'wx');
+  const nowMs = typeof now === 'number' ? now : Date.parse(now);
+  const metadata = { pid: process.pid, at: new Date(nowMs).toISOString(), preserve: false };
+  let fd;
+  try { fd = fs.openSync(lock, 'wx'); }
+  catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    let existing;
+    try { existing = JSON.parse(fs.readFileSync(lock, 'utf8')); } catch { throw error; }
+    if (existing?.preserve === true) {
+      throw Object.assign(new Error('送信後の台帳書込に失敗したロックがあります'), { lockReason:
+        `送信後の台帳書込に失敗したロックがあります。中継ログと送信履歴を照合してから ${lock} を消してください` });
+    }
+    const age = nowMs - Date.parse(existing?.at);
+    if (existing?.preserve !== false || !Number.isFinite(age) || age <= 120_000) throw error;
+    fs.unlinkSync(lock);
+    fd = fs.openSync(lock, 'wx');
+    try { fs.appendFileSync(path.join(path.dirname(file), 'send-approval-gate.jsonl'),
+      JSON.stringify({ at: new Date(nowMs).toISOString(), code: 'STALE_LOCK_TAKEN', lock }) + '\n'); } catch { /* ロック取得はログ書込失敗で止めない */ }
+    console.warn(`STALE_LOCK_TAKEN ${lock}`);
+  }
+  fs.writeSync(fd, JSON.stringify(metadata), null, 'utf8');
+  fs.fsyncSync(fd);
   return ({ preserve = false } = {}) => {
+    if (preserve) {
+      fs.ftruncateSync(fd, 0);
+      fs.writeSync(fd, JSON.stringify({ ...metadata, preserve: true }), 0, 'utf8');
+      fs.fsyncSync(fd);
+    }
     fs.closeSync(fd);
     // 送信成功後の台帳書込失敗は、履歴を照合して復旧するまで再送させない。
     if (!preserve) fs.unlinkSync(lock);
@@ -74,8 +100,8 @@ export async function checkSendApproval({ chatID, text, readChat, readMessages, 
     return finish({ ok: false, code: 'STANDING_PERMISSION_MISMATCH', reasons: ['指定した常設許可と本文が一致しません'], replyKinds: [] });
   }
   let release;
-  try { release = lockLedger(consumedPath); }
-  catch { return finish({ ok: false, code: 'APPROVAL_LEDGER_FAILED', reasons: ['承認消費台帳が使用中、または開けません'], replyKinds: [] }); }
+  try { release = lockLedger(consumedPath, now); }
+  catch (error) { return finish({ ok: false, code: 'APPROVAL_LEDGER_FAILED', reasons: [error.lockReason || '承認消費台帳が使用中、または開けません'], replyKinds: [] }); }
   try {
     const messages = [];
     for (const id of config.approvalChatIDs) messages.push(...approvalMessages(await readMessages(id, config.approvalReadLimit), id));

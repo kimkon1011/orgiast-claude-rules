@@ -23,9 +23,11 @@ export function makeRecords(audit, cards = []) {
 }
 
 function claimsIn(sentence) {
+  // 過去発言の引用は現在の送信状態の主張ではない。位置を保ったまま伏せて経路判定の index を維持する。
+  const unquoted = sentence.replace(/「[^」]*」|『[^』]*』/g, quoted => ' '.repeat(quoted.length));
   // 否定表現を先に丸ごと拾い、内部の「承認を得」を肯定として二重計上しない。
   const re = /承認を経ず|承認なし|承認を得ず|承認を得ないまま|事前承認を経ずに|未承認|承認を経ていません|承認(?:済|を得|あり|され|の上|がありました|はありました)|確認カードで(?:の)?承認|カードの承認|着信(?:まで)?(?:を)?確認|確認済み|届いています/g;
-  return [...sentence.matchAll(re)].map(match => ({ index: match.index, text: match[0], kind:
+  return [...unquoted.matchAll(re)].map(match => ({ index: match.index, text: match[0], kind:
     /経ず|なし|得ず|得ない|未承認|経ていません/.test(match[0]) ? 'none' : /着信|確認済み|届いて/.test(match[0]) ? 'delivered' : 'approved' }));
 }
 
@@ -49,7 +51,9 @@ export function checkClaims(report, records) {
       .some(name => normalizeRecipient(name) && normalized.includes(normalizeRecipient(name)))).map(r => r.recipient))];
     if (!recipients.length && generalized) recipients = [...new Set(records.map(r => r.recipient))];
     if (!recipients.length) {
-      violations.push({ code: 'NO_RECORD', sentence, recipient: sentence.split(/[:：]/)[0], records: [] });
+      // 宛先（または「全員」等のひとまとめの語）がない文は送信状態の主張として扱わない。
+      const named = sentence.match(/(?:^|[※\s])([\p{L}\p{N}・　 ]{1,30}(?:さん|様|氏))(?:へ|に|[:：])/u)?.[1]?.trim();
+      if (named) violations.push({ code: 'NO_RECORD', sentence, recipient: named, records: [] });
       continue;
     }
     for (const claim of claims) {

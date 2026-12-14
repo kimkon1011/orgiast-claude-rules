@@ -1,7 +1,7 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-14 19:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-14 20:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
-- 案件数: 197
+- 案件数: 198
 
 - 014・20261126-Reブース未送信フォロー・金さん待ち・4社の下書きと台帳登録は完了。13社は作業用011の返答待ち。送り手の判断は金さん・期限2026-11-28 19:00（011の照会の期限）・次:011の返答（mail-1795689677513-b3673433）を台帳に取り込む。金さんが送り手を決める
 - 014・20261126-ファインスティール-LB定例・金さん待ち・ファインスティールエンジニアリング様 AW東京2027 ブースの宿題は下書きまで完了。申込書の残金請求日（2027/2/30 誤記）の訂正日付と、案件Driveフォルダへの seisaku-team@ 編集権限が必要・期限2026-11-27 18:00（小林様へデザイン案）・次:11/27 夕方に v4 PDF を Drive 共有→小林様送り文を台帳から承認送信。期限台帳へ「ファインスティールエンジニアリング様 デザイン案確認 11/27」「事務局床確認 12/3」「申込書送付 12/4」を登録
@@ -12,7 +12,7 @@
 - 014・270203TGM・金さん待ち・簡易パースv10は承認済み（12/3「送って良い」）。送信だけ止まっている。gmail-draft.mjs の下書き作成が中継サーバーで HTTP 403（GWS request rejected）となり、添付の有無に関係なく失敗する。Gmail コネクタは添付を base64 で直接渡す必要があり、画像サイズの都合でこのセッションでは送れなかった・期限2026-12-03 18:00（山田様へ「12/3中」と約束済み）・次:(1) 中継サーバーの Gmail drafts 403 を直して gmail-draft で送る、または (2) 佐藤さんが Gmail 画面から送る（本文: scratchpad/tgm-perse-1203.txt、添付: perse-v9/TGM_簡易パース_トラスなし案.jpg）
 - 014・better-place-recurring-1203-014-run・停止・最終更新 12/03 11:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・better-place-register-1203・停止・最終更新 12/03 09:44、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 014・cc-usage-014・停止・最終更新 12/14 18:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・cc-usage-014・停止・最終更新 12/14 19:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-1128・停止・最終更新 11/28 23:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-probe-1128・停止・最終更新 11/28 21:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・codex-014-probe・停止・最終更新 12/03 12:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -49,8 +49,6 @@
 - 014・order-014-20261206-pace-014・停止・最終更新 12/09 22:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・order-014-20261207-2306-014-green-energy-booth・停止・最終更新 12/09 23:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・order-014-20261210-2042-014-final-push-priorities・停止・最終更新 12/10 21:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・order-014-20261211-1848-014-fuwa-regression-check・完了・最終更新 12/11 19:13、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261211-1853-014-fuwa-recurrence-design・完了・最終更新 12/11 19:33、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261211-1856-014-regression-list-source・完了・最終更新 12/11 20:07、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261211-1857-014-fuwa-judgment-design・完了・最終更新 12/11 20:18、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261211-1910-014-familysafety-recurrence-consult・完了・最終更新 12/11 20:32、STATUS.mdなし、DONEあり・期限なし・次:なし
@@ -149,6 +147,9 @@
 - 014・order-014-20261214-1700-014-send-failure-unreported-r1・完了・最終更新 12/14 18:48、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261214-1710-014-send-failure-design-decided-r1・完了・最終更新 12/14 18:59、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261214-1711-014-inbound-booth-c56250・完了・最終更新 12/14 17:20、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261214-1715-014-finella-m2-followup-r1・完了・最終更新 12/14 19:48、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261214-1826-014-inbound-booth-78d9c9・完了・最終更新 12/14 19:32、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 014・order-014-20261214-1939-014-cheap-ai-optimize・停止・最終更新 12/14 20:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・relay-facts・停止・最終更新 12/12 10:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

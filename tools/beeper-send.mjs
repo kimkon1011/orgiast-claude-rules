@@ -11,6 +11,7 @@
 //   2: Beeper 停止・認証エラー
 //   3: 送信したが読み戻せなかった（uncertain）
 //   4: receipt 無効（期限切れ・コンテキスト変化・承認状態でない）
+//   5: human-ask-gate 違反
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,8 +27,13 @@ import { assertSendConsistency, afterSendCleanup } from './send-consistency-chec
 import { prepareTemaSend } from './lib/unattended-tema.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
+import { formatViolations, humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
+import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
 
 import { TITLE, assertStandingScope, claimStandingAttempt, findChat } from './lahaina-standing-policy.mjs';
+import { readHandoffApprovals } from './lib/kim-ai-handoff-approval.mjs';
+import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
+import { stripEvidenceTags } from './lib/action-evidence.mjs';
 
 // ── レート制限 ───────────────────────────────────────────────────────
 
@@ -157,7 +163,30 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
     && matchesBeeperText(message.text, text);
 }
 
-export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved } = {}) {
+export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
+  if (options.interceptor) {
+    // scope承認がある金さん用AIへの定型差し戻しだけ。OTP本文を返信キューやログへ残さない。
+    const { chatID, home, interceptor } = options;
+    if (interceptor.scope !== 'ai-ask-interceptor' || !scopedApproval(readHandoffApprovals(home), chatID, interceptor.scope)
+      || !Array.isArray(interceptor.entries) || !interceptor.entries.length
+      || interceptor.entries.some(({ row, resolution }) => !row || row.chatID !== chatID || !row.messageId || !resolution || !Array.isArray(resolution.routes))) {
+      throw new Error('自動差し戻しの承認記録または対象が不正です');
+    }
+    const text = buildReturnText(interceptor.entries);
+    if (text !== options.text) throw new Error('自動差し戻しの定型文が一致しません');
+    checkRateLimit(chatID, home);
+    writePreSendPass({ chatID, text, home });
+    const result = await send(chatID, text, {}, { env: { ...process.env, ORGIAST_HOME: home } });
+    if (!result?.pendingMessageID) throw new Error('自動差し戻しの受付IDがありません');
+    recordSend(chatID, result.pendingMessageID, 'ai-ask-interceptor', 'scope-approved', home);
+    // 本文を保存せず、完全一致で読み戻す。受付済みなら不確実でも再送しない。
+    try {
+      const messages = await readMessages(chatID, { limit: 10 });
+      const found = (messages.items || []).find(m => m.isSender === true && m.text === text);
+      if (found) return { ok: true, messageID: found.id, pendingMessageID: result.pendingMessageID };
+    } catch { /* 受付済み。秘密を含む例外原文は出さない */ }
+    return { ok: false, uncertain: true, pendingMessageID: result.pendingMessageID };
+  }
   const { chatID, bodyFile, replyTo, queueID, receiptID, home } = options;
 
   if (!chatID) throw new Error('--chat が必要です');
@@ -169,6 +198,34 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   const rawText = fs.readFileSync(bodyFile, 'utf8');
   let text = rawText.trim();
   if (!text) throw new Error('本文が空です');
+  // Strip HUMAN-ONLY tag for validation but still validate regardless of its presence
+  const validationText = stripHumanOnly(text).trim();
+  let item;
+  let standingEvidence;
+  try {
+    const queue = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'reply-queue', 'queue.json'), 'utf8'));
+    const candidate = queue.items?.[queueID];
+    if (candidate?.decision?.reason?.includes('"type":"standing-approval"')) {
+      item = verifyReceipt(home, queueID, receiptID);
+      const date = item.message?.replace(/^daily-post:/, '');
+      const chat = await findChat(TITLE, readChats);
+      const { evidence } = assertStandingScope({ home, date, text: validationText, now: clock() });
+      if (item.category !== 'daily-post' || item.channel !== 'line' || item.from?.name !== TITLE || chat.id !== chatID || item.thread !== chatID
+        || item.body !== validationText || item.draft?.text !== validationText || item.decision?.finalText !== validationText || item.decision?.reason !== evidence) {
+        throw new Error('常設承認の本文・宛先・根拠が一致しません');
+      }
+      standingEvidence = JSON.parse(evidence);
+    }
+  } catch (error) {
+    if (item || error?.message === '常設承認の本文・宛先・根拠が一致しません') throw error;
+  }
+  if (humanAskMode(options.env || process.env) !== 'off') {
+    let askTickets;
+    try { askTickets = loadTickets(options.askTickets || [], options.ticketDir || resolveTicketDir({ home })); }
+    catch (error) { if (humanAskMode(options.env || process.env) !== 'warn') throw Object.assign(error, { exitCode: 5 }); else askTickets = []; }
+    const askResult = validateAsk({ text: validationText, chatID, tickets: askTickets, routesConfig: options.routesConfig || loadRoutes(), now: clock(), env: options.env || process.env, standing: standingEvidence });
+    if (askResult.decision === 'block') throw Object.assign(new Error(formatViolations(askResult)), { exitCode: 5, result: askResult });
+  }
   if (!options.skipHandbackGuard) {
     try { await prepareTemaSend(text, { ...options, home, channel: 'beeper', source: 'beeper-send', to: chatID }); }
     catch (error) {
@@ -176,12 +233,12 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       throw error;
     }
   }
-  text = stripHumanOnly(text).trim();
+  text = stripEvidenceTags(stripHumanOnly(text)).trim();
   if (!text) throw new Error('本文が空です');
   if (findSecretaryBookingUrls(text).length) throw Object.assign(new Error(SECRETARY_BOOKING_URL_REASON), { exitCode: 1 });
 
   // 1. Receipt 検証
-  const item = verifyReceipt(home, queueID, receiptID);
+  item ||= verifyReceipt(home, queueID, receiptID);
   const standing = item.decision?.reason?.includes('"type":"standing-approval"');
   if (standing && rawText !== text) throw new Error('常設承認の本文が変更されています');
   const validateStanding = async () => {
@@ -194,7 +251,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     }
     return date;
   };
-  if (standing) await validateStanding();
+  if (standing && !standingEvidence) await validateStanding();
 
   // 2. レート制限チェック
   checkRateLimit(chatID, home);
@@ -237,9 +294,31 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || referenceAt,
     ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {})};
   const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
+  const routesConfig = options.routesConfig || loadRoutes();
+  let premiseMessages = [], premiseSources = [], retrievalFailed = false;
+  try {
+    premiseMessages = normalizeBeeperMessages(await premiseReadMessages(chatID, { limit: 60 }));
+  } catch { retrievalFailed = true; }
+  for (const sourceID of options.premiseSources || []) {
+    try {
+      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadSource(sourceID, { limit: 60 })), { now: clock() }) });
+    } catch {
+      premiseSources.push({ title: sourceID, text: '（読み込み失敗）' });
+    }
+  }
+  const premise = await runPremiseGate({ action: text, chatID, messages: premiseMessages, sources: premiseSources, routesConfig,
+    rechecked: options.premiseRechecked, entry: 'beeper-send', env: options.env || process.env, home, judge: premiseJudge,
+    logger: premiseLogger, now: clock(), retrievalFailed });
+  if (premise.decision === 'stop' && premiseMode(options.env || process.env) === 'block') {
+    throw Object.assign(new Error(premiseStopMessage(premise)), { exitCode: 6, result: premise });
+  }
+  if ((premise.decision === 'stop' && premiseMode(options.env || process.env) === 'warn') || premise.decision === 'warn' || premise.warned) {
+    console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
+  }
   writePreSendPass({ chatID, text, home });
   // 4. 送信
-  const result = await send(chatID, text, replyTo ? { replyToMessageID: replyTo } : {}, { env: { ...process.env, ORGIAST_HOME: home } });
+  const result = await send(chatID, text, { ...(replyTo ? { replyToMessageID: replyTo } : {}), askTickets: options.askTickets || [],
+    premiseSources: options.premiseSources || [], premiseRechecked: options.premiseRechecked }, { env: { ...process.env, ORGIAST_HOME: home } });
 
   if (!result || !result.pendingMessageID) {
     throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
@@ -310,7 +389,7 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   const has = flag => args.includes(flag);
 
   if (has('--help') || args.length === 0) {
-    console.error(`使い方: node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid> [--internal-opt-in]
+    console.error(`使い方: node tools/beeper-send.mjs --chat <chatID> --body-file <本文.txt> [--reply-to <messageID>] --queue-id <id> --receipt <rid> [--ask-ticket <id|path>]... [--internal-opt-in]
 
   --chat <id>       必須。Beeper Chat ID
   --body-file <path> 必須。本文ファイル
@@ -318,8 +397,11 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   --queue-id <id>    必須。reply-queue の項目 ID
   --receipt <rid>    必須。reply-queue の receipt ID
   --internal-opt-in  config/internal-senders.json に登録済みの社内チャットだけ承認を省略
+  --ask-ticket <id|path> 人への依頼の棚卸しチケット（複数可）
   --image-notes <path> 添付を読んで記録した説明のJSON
   --save-dir <path> 添付の保存先
+  --premise-source <chatID> 追加で照合するチャット（複数可）
+  --premise-rechecked <理由> スレッドを再読した理由（10字以上）
 `);
     process.exit(1);
   }
@@ -331,6 +413,9 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   const queueID = val('--queue-id', '');
   const receiptID = val('--receipt', '');
   const internalOptIn = has('--internal-opt-in');
+  const askTickets = args.flatMap((v, i) => v === '--ask-ticket' && args[i + 1] ? [args[i + 1]] : []);
+  const premiseSources = args.flatMap((v, i) => v === '--premise-source' && args[i + 1] ? [args[i + 1]] : []);
+  const premiseRechecked = val('--premise-rechecked', '');
 
   if (has('--dry-run')) {
     if (!chatID || !bodyFile) { console.error('--dry-run にも --chat と --body-file が必要です'); return 1; }
@@ -344,16 +429,22 @@ export async function main(args = process.argv.slice(2), deps = {}) {
       if (error?.code === 'HANDBACK_BLOCKED') { console.error(error.message); return 4; }
       throw error;
     }
-    dryText = stripHumanOnly(dryText).trim();
-    if (findSecretaryBookingUrls(dryText).length) { console.error(SECRETARY_BOOKING_URL_REASON); return 1; }
-    console.log(JSON.stringify({ dryRun: true, chatID, textLength: dryText.length }));
+    const validationText = stripHumanOnly(dryText).trim();
+    if (findSecretaryBookingUrls(validationText).length) { console.error(SECRETARY_BOOKING_URL_REASON); return 1; }
+    if (humanAskMode(process.env) !== 'off') {
+      try {
+        const result = validateAsk({ text: validationText, chatID, tickets: loadTickets(askTickets, resolveTicketDir({ home })), routesConfig: loadRoutes() });
+        if (result.decision === 'block') { console.error(formatViolations(result)); return 5; }
+      } catch (error) { if (humanAskMode(process.env) !== 'warn') { console.error(error.message); return 5; } }
+    }
+    console.log(JSON.stringify({ dryRun: true, chatID, textLength: validationText.length }));
     return 0;
   }
 
   try {
     const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
     const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
-    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn }, deps);
+    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn, askTickets, premiseSources, premiseRechecked }, deps);
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

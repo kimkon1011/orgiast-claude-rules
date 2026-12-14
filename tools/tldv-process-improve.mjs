@@ -78,7 +78,7 @@ export function isTimeTight(deadline) {
 export function runNode(args, { timeout = 120000, execFileImpl } = {}) {
   return new Promise(resolve => {
     const fn = execFileImpl || execFile;
-    fn(process.execPath, args, { timeout, maxBuffer: 10 * 1024 * 1024, windowsHide: true, encoding: 'utf8' }, (err, stdout, stderr) => {
+    fn(process.execPath, args, { timeout, env: { ...process.env, ORGIAST_CALLER: 'tldv-process-improve.mjs' }, maxBuffer: 10 * 1024 * 1024, windowsHide: true, encoding: 'utf8' }, (err, stdout, stderr) => {
       resolve({ exitCode: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') });
     });
   });

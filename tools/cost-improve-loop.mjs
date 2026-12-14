@@ -1052,7 +1052,7 @@ export function runAutoCodexIsolated({ acts, specFile, dryRun = false, repoPath,
     const remainingMs = remainingBudget();
     if (remainingMs === null) return;
     const timeoutSeconds = Math.max(300, Math.min(1800, Math.floor(remainingMs / 1000) - 600));
-    res = spawnSync(process.execPath, [path.join(tempTree, 'tools/codex-do.mjs'), '--prompt-file', specFile, '--cwd', tempTree, '--timeout', String(timeoutSeconds), '--origin', 'unattended', '--kind', kind], { windowsHide: true, cwd: tempTree, encoding: 'utf8' });
+    res = spawnSync(process.execPath, [path.join(tempTree, 'tools/codex-do.mjs'), '--prompt-file', specFile, '--cwd', tempTree, '--timeout', String(timeoutSeconds), '--origin', 'unattended', '--kind', kind], { env: { ...process.env, ORGIAST_CALLER: 'cost-improve-loop.mjs' }, windowsHide: true, cwd: tempTree, encoding: 'utf8' });
     const deferred = parseDeferred(res.status, res.stdout);
     if (deferred) {
       // 終了コード75: 上限中/無人割当超過。失敗に数えず、retryAt まで再試行しない。

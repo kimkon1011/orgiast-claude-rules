@@ -37,6 +37,45 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+test('classifySheetError はヘッダ不一致を分類し既存分類の優先順位を保つ', () => {
+  const config = { spreadsheetId: 'mock' };
+  const sources = { keyExists: false, relayAvailable: false, keyPath: 'missing-key.json', relay: 'https://relay.invalid/api/gws' };
+  const mismatch = new Error('Output tab header mismatch; no rows changed');
+  const result = classifySheetError(mismatch, config, sources);
+  assert.equal(result.category, 'ヘッダ不一致');
+  assert.match(result.message, /シートのヘッダ行とコードの HEADERS/);
+  assert.match(result.message, /ledger タブの1行目/);
+  for (const [message, category] of [
+    ['channel gws: HTTP 403', '中継拒否'],
+    ['GWS request rejected', '中継拒否'],
+    ['HTTP 403', 'ヘッダ不一致'],
+    ['credential missing', 'ヘッダ不一致'],
+    ['fetch failed', 'ヘッダ不一致'],
+  ]) {
+    assert.equal(classifySheetError(new Error(message, { cause: mismatch }), config, sources).category, category);
+  }
+  assert.equal(classifySheetError(mismatch, { spreadsheetId: '' }, sources).category, 'spreadsheetId 未設定');
+  assert.equal(classifySheetError(new Error('HTTP 401'), config, sources).category, '権限なし');
+});
+
+test('classifySheetError は元エラーを伏字にして表示し、未知の例外を通信失敗にしない', () => {
+  const config = { spreadsheetId: 'mock' };
+  const sources = { keyExists: false, relayAvailable: false };
+  const cause = Object.assign(new Error('invalid row https://example.test/?query=hidden-query Authorization: Bearer hidden-bearer "access_token": "hidden-token"'), { status: 422, code: 'BAD_ROW' });
+  const error = new Error('ledger read rejected', { cause });
+  const { category, message } = classifySheetError(error, config, sources);
+  assert.match(category, /^不明（元エラー: ledger read rejected ← 422 BAD_ROW invalid row/);
+  assert.ok(message.endsWith(category.slice(2)));
+  assert.doesNotMatch(category + message, /hidden-|example\.test|通信失敗/);
+  const long = classifySheetError(new Error('a '.repeat(150)), config, sources);
+  assert.equal(long.category.match(/元エラー: (.*)）/)[1].length, 200);
+  for (const [status, expected] of [[413, '応答サイズ超過'], [429, 'リクエスト制限']]) {
+    const failure = classifySheetError(new Error('sheet read', { cause: Object.assign(new Error('request rejected'), { status }) }), config, sources);
+    assert.equal(failure.category, expected);
+    assert.match(failure.message, /元エラー: sheet read ← \d+ request rejected）$/);
+  }
+});
+
 function tmpDir(name) {
   const dir = fs.mkdtempSync(path.join(path.dirname(__dirname), `.followup-test-${name}-`));
   test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -1310,6 +1349,16 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-ambiguous').length, 1);
     // History append committed but its response was lost: sync reads A2:G and clears
     // _pendingSheet instead of appending the same (at,id,status,pc) tuple again.
+    const get = sheet.sheets.get;
+    sheet.sheets.get = async (id, range) => {
+      assert.notEqual(range, "'history'!A2:G");
+      return get(id, range);
+    };
+    const beforeDryRun = sheet.writes.length;
+    const dry = await capture(() => run(addArgs('T16-dry', { extra: ['--store', 'sheet', '--dry-run'] }), ctx));
+    assert.equal(dry.code, 0);
+    assert.equal(sheet.writes.length, beforeDryRun);
+    assert.ok(!store().items.some((r) => r.id === 'T16-dry'));
     let loseHistoryResponse = true;
     sheet.sheets.append = async (...args) => {
       await append(...args);
@@ -1320,6 +1369,7 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     };
     assert.equal(await run(addArgs('T16-history-ambiguous', { extra: ['--store', 'sheet', '--task', '別の依頼（履歴応答紛失）'] }), ctx), 3);
     sheet.sheets.append = append;
+    sheet.sheets.get = get;
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
     assert.equal(await run(['sync'], ctx), 0);
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);

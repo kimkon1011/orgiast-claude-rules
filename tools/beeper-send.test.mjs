@@ -1,3 +1,4 @@
+import { bridgeMockFetch } from '../tests/fixtures/send-approval/offline-http.mjs';
 import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -130,9 +131,10 @@ function setupQueue(home, id, overrides = {}) {
 function runCli(args, env) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [cliPath, ...args], {
-      env: { ...process.env, ...env },
-      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, ...env, SEND_APPROVAL_GATE: 'off', PREMISE_GATE: 'off' },
+      stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     });
+    bridgeMockFetch(child);
     let stdout = '', stderr = '';
     child.stdout.on('data', c => stdout += c);
     child.stderr.on('data', c => stderr += c);

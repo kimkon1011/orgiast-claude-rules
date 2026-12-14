@@ -1,3 +1,4 @@
+import '../tests/fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -77,7 +78,7 @@ async function withGateway(fn, { readOnly = false, cidrs, startedAt, codeMtimes 
   const gw = createGatewayServer({
     gatewayToken: 'gw-secret', upstreamBase: `http://127.0.0.1:${upstream.address().port}`,
     getUpstreamToken: () => 'beeper-secret', logPath: path.join(dir, 'gw.jsonl'), readOnly, allowedCidrs: cidrs,
-    startedAt, codeMtimes,
+    startedAt, codeMtimes, sendApproval: { env: { SEND_APPROVAL_GATE: 'off' } },
   });
   await new Promise(r => gw.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${gw.address().port}`;

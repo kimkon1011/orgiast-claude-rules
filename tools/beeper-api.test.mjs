@@ -1,3 +1,4 @@
+import '../tests/fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -162,7 +163,7 @@ test('8. sendMessage: 正常系', async t => {
   t.after(() => new Promise(resolve => server.close(resolve)));
   const port = server.address().port;
   const result = await sendMessage('!line_1:localhost', 'こんにちは', { replyToMessageID: '101' }, {
-    env: { BEEPER_API_BASE: `http://127.0.0.1:${port}`, BEEPER_ACCESS_TOKEN: 'test', ORGIAST_HOME: home },
+    env: { BEEPER_API_BASE: `http://127.0.0.1:${port}`, BEEPER_ACCESS_TOKEN: 'test', ORGIAST_HOME: home, SEND_APPROVAL_GATE: 'off' },
   });
   assert.equal(requestBody.text, 'こんにちは');
   assert.equal(requestBody.replyToMessageID, '101');

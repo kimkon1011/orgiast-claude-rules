@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "date": "2026-12-09",
-  "generatedAtJst": "2026-12-09T07:30:02.347+09:00",
-  "generatedAtIso": "2026-12-08T22:30:02.347Z",
+  "date": "2026-12-14",
+  "generatedAtJst": "2026-12-14T07:30:01.980+09:00",
+  "generatedAtIso": "2026-12-13T22:30:01.980Z",
   "generatedByHost": "011NEXT",
   "targetLandingPct": 90,
   "dailyTargetPct": 12.9,
@@ -14,69 +14,32 @@
         "000KimPC"
       ],
       "fiveHour": {
-        "usedPercent": 0,
-        "resetsAtJst": null,
-        "resetsAtIso": null
+        "usedPercent": 1,
+        "resetsAtJst": "2026-12-14T11:50:00.253+09:00",
+        "resetsAtIso": "2026-12-14T02:50:00.253Z"
       },
       "sevenDay": {
-        "usedPercent": 100,
-        "resetsAtJst": "2026-12-10T00:00:00.293+09:00",
-        "resetsAtIso": "2026-12-09T15:00:00.293Z"
+        "usedPercent": 29,
+        "resetsAtJst": "2026-12-17T00:00:00.253+09:00",
+        "resetsAtIso": "2026-12-16T15:00:00.253Z"
       },
-      "elapsedRatio": 0.9010959027777777,
+      "elapsedRatio": 0.6153808382936508,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 81.09863125,
-      "deltaPt": 18.901368750000003,
+      "targetLinePct": 55.38427544642857,
+      "deltaPt": -26.384275446428568,
       "effectiveTolerancePt": 10,
-      "status": "stopped",
-      "statusJa": "停止（97%）",
-      "projectedLandingPct": 110.97597901814157,
-      "unusedForecastPt": -10.975979018141572,
-      "todayTargetPct": 12.9,
-      "hold": true,
-      "actionsTaken": [
-        "kim@orgiast.jp（000KimPC）: 台帳にハードストップを記録"
-      ],
-      "codex": []
-    },
-    {
-      "account": "nishi@orgiast.jp",
-      "pcs": [
-        "004",
-        "015",
-        "019",
-        "015CAFE"
-      ],
-      "fiveHour": {
-        "usedPercent": 15,
-        "resetsAtJst": "2026-12-09T09:19:59.618+09:00",
-        "resetsAtIso": "2026-12-09T00:19:59.618Z"
-      },
-      "sevenDay": {
-        "usedPercent": 9,
-        "resetsAtJst": "2026-12-15T17:59:59.618+09:00",
-        "resetsAtIso": "2026-12-15T08:59:59.618Z"
-      },
-      "elapsedRatio": 0.07966662202380953,
-      "previousDayConsumedPt": null,
-      "dailyTargetDeltaPt": null,
-      "targetLinePct": 7.169995982142858,
-      "deltaPt": 1.8300040178571422,
-      "effectiveTolerancePt": 18.406667559523807,
-      "status": "onpace",
-      "statusJa": "ちょうど",
-      "projectedLandingPct": 112.97077460257094,
-      "unusedForecastPt": -12.970774602570941,
+      "status": "behind",
+      "statusJa": "遅れ",
+      "projectedLandingPct": 47.12528924431934,
+      "unusedForecastPt": 52.87471075568066,
       "todayTargetPct": 12.9,
       "hold": false,
-      "actionsTaken": [
-        "nishi@orgiast.jp（015CAFE）: 予定どおり（起動なし）"
-      ],
+      "actionsTaken": [],
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 1
+          "usedPercent": 7
         }
       ]
     },
@@ -94,19 +57,19 @@
       },
       "sevenDay": {
         "usedPercent": 100,
-        "resetsAtJst": "2026-12-10T02:00:00.055+09:00",
-        "resetsAtIso": "2026-12-09T17:00:00.055Z"
+        "resetsAtJst": "2026-12-17T02:00:00.223+09:00",
+        "resetsAtIso": "2026-12-16T17:00:00.223Z"
       },
-      "elapsedRatio": 0.8891878224206349,
+      "elapsedRatio": 0.6034735763888889,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 80.02690401785713,
-      "deltaPt": 19.973095982142866,
+      "targetLinePct": 54.312621875,
+      "deltaPt": 45.687378125,
       "effectiveTolerancePt": 10,
       "status": "stopped",
       "statusJa": "停止（97%）",
-      "projectedLandingPct": 112.46217894411794,
-      "unusedForecastPt": -12.462178944117937,
+      "projectedLandingPct": 165.70733817110536,
+      "unusedForecastPt": -65.70733817110536,
       "todayTargetPct": 12.9,
       "hold": true,
       "actionsTaken": [
@@ -115,7 +78,7 @@
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 44
+          "usedPercent": 23
         }
       ]
     }
@@ -126,8 +89,8 @@
       "account": "kim@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-12-09T07:23:03.095+09:00",
-      "lastSnapshotAtIso": "2026-12-08T22:23:03.095Z",
+      "lastSnapshotAtJst": "2026-12-14T07:23:02.584+09:00",
+      "lastSnapshotAtIso": "2026-12-13T22:23:02.584Z",
       "registered": true
     },
     {
@@ -142,10 +105,10 @@
     {
       "host": "015",
       "account": "nishi@orgiast.jp",
-      "measured": true,
-      "reason": null,
-      "lastSnapshotAtJst": "2026-12-09T07:23:01.991+09:00",
-      "lastSnapshotAtIso": "2026-12-08T22:23:01.991Z",
+      "measured": false,
+      "reason": "台帳に当日のスナップショットが無い",
+      "lastSnapshotAtJst": "2026-12-14T07:23:01.311+09:00",
+      "lastSnapshotAtIso": "2026-12-13T22:23:01.311Z",
       "registered": true
     },
     {
@@ -162,8 +125,8 @@
       "account": "seisaku-team@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-12-09T07:23:00.850+09:00",
-      "lastSnapshotAtIso": "2026-12-08T22:23:00.850Z",
+      "lastSnapshotAtJst": "2026-12-14T07:23:01.042+09:00",
+      "lastSnapshotAtIso": "2026-12-13T22:23:01.042Z",
       "registered": null
     },
     {
@@ -180,8 +143,8 @@
       "account": "cr@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-12-09T07:23:02.065+09:00",
-      "lastSnapshotAtIso": "2026-12-08T22:23:02.065Z",
+      "lastSnapshotAtJst": "2026-12-14T07:23:01.966+09:00",
+      "lastSnapshotAtIso": "2026-12-13T22:23:01.966Z",
       "registered": null
     },
     {
@@ -222,7 +185,7 @@
     "onDemandResetsAtIso": null,
     "selfExecutedTasks": null,
     "delegatedTasks": null,
-    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-09.json が無い）"
+    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-14.json が無い）"
   },
   "nextTasks": [
     {
@@ -251,6 +214,10 @@
       "reason": "台帳に当日のスナップショットが無い"
     },
     {
+      "host": "015",
+      "reason": "台帳に当日のスナップショットが無い"
+    },
+    {
       "host": "019",
       "reason": "台帳に当日のスナップショットが無い"
     },
@@ -272,11 +239,11 @@
     }
   ],
   "groboDirect": {
-    "date": "2026-12-08",
+    "date": "2026-12-13",
     "hosts": [
       {
         "host": "000",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -286,16 +253,16 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-08T21:47:02.455Z",
+        "heartbeatLastRun": "2026-12-13T21:47:02.332Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 000 2026-12-08: 0件"
+          "グロボ直接実行 000 2026-12-13: 0件"
         ]
       },
       {
         "host": "004",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -305,16 +272,17 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": null,
+        "heartbeatLastRun": "2026-12-09T22:47:01.569Z",
         "stale": true,
-        "reason": "検知ファイルなし（未導入または停止）",
+        "reason": "最終実行が26時間より前（2026-12-09T22:47:01.569Z）",
         "lines": [
-          "⚠️ グロボ直接実行の検知が止まっています（004・理由: 検知ファイルなし（未導入または停止）)"
+          "⚠️ グロボ直接実行の検知が止まっています（004・理由: 最終実行が26時間より前（2026-12-09T22:47:01.569Z））",
+          "グロボ直接実行 004 2026-12-13: 0件"
         ]
       },
       {
         "host": "008",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -324,16 +292,16 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-08T21:47:00.648Z",
+        "heartbeatLastRun": "2026-12-13T21:47:01.157Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 008 2026-12-08: 0件"
+          "グロボ直接実行 008 2026-12-13: 0件"
         ]
       },
       {
         "host": "011",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -343,16 +311,16 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-08T21:47:01.609Z",
+        "heartbeatLastRun": "2026-12-13T21:47:01.626Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 011 2026-12-08: 0件"
+          "グロボ直接実行 011 2026-12-13: 0件"
         ]
       },
       {
         "host": "014",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -367,12 +335,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:15:48.381Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（014・理由: 最終実行が26時間より前（2026-11-29T18:15:48.381Z））",
-          "グロボ直接実行 014 2026-12-08: 0件"
+          "グロボ直接実行 014 2026-12-13: 0件"
         ]
       },
       {
         "host": "015",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -382,16 +350,16 @@
           "readback": 0
         },
         "entries": [],
-        "heartbeatLastRun": "2026-12-08T21:47:02.104Z",
+        "heartbeatLastRun": "2026-12-13T21:47:01.387Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 015 2026-12-08: 0件"
+          "グロボ直接実行 015 2026-12-13: 0件"
         ]
       },
       {
         "host": "018",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -406,12 +374,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:17:01.275Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（018・理由: 最終実行が26時間より前（2026-11-29T18:17:01.275Z））",
-          "グロボ直接実行 018 2026-12-08: 0件"
+          "グロボ直接実行 018 2026-12-13: 0件"
         ]
       },
       {
         "host": "019",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -426,12 +394,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:18:53.877Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（019・理由: 最終実行が26時間より前（2026-11-29T18:18:53.877Z））",
-          "グロボ直接実行 019 2026-12-08: 0件"
+          "グロボ直接実行 019 2026-12-13: 0件"
         ]
       },
       {
         "host": "999",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -446,12 +414,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:09:07.513Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（999・理由: 最終実行が26時間より前（2026-11-29T18:09:07.513Z））",
-          "グロボ直接実行 999 2026-12-08: 0件"
+          "グロボ直接実行 999 2026-12-13: 0件"
         ]
       },
       {
         "host": "HP",
-        "date": "2026-12-08",
+        "date": "2026-12-13",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -466,7 +434,7 @@
         "reason": "最終実行が26時間より前（2026-12-01T15:42:12.277Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（HP・理由: 最終実行が26時間より前（2026-12-01T15:42:12.277Z））",
-          "グロボ直接実行 HP 2026-12-08: 0件"
+          "グロボ直接実行 HP 2026-12-13: 0件"
         ]
       }
     ],

@@ -347,6 +347,10 @@ try {
         }
         $env:ORGIAST_JOB = $jobName
     }
+    # 1実行の識別子。llm-ask が「1実行あたりの安いAI呼び出し上限」をこの単位で数える（2026-12-11 指示 014-cheap-ai-root-cause）。
+    if ([string]::IsNullOrWhiteSpace($env:ORGIAST_JOB_RUN)) {
+        $env:ORGIAST_JOB_RUN = '{0}:{1}:{2}' -f $env:ORGIAST_JOB, $PID, [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    }
 
     try {
         $heartbeatScript = Join-Path $repo 'tools\lib\heartbeat.mjs'

@@ -47,10 +47,11 @@ test('covered/pending/overdue/uncovered/broken/orphan を判定する', t => {
   assert.equal(fresh.counts.uncovered, 2);
 });
 
-test('実物の対応表は別案件29〜31を除いて連番で、fixture/test/RT参照がすべて解決する', () => {
+test('実物の対応表は別案件29〜31と未登録34を除いて連番で、fixture/test/RT参照がすべて解決する', () => {
   const keys = Object.keys(realCoverage.entries).map(Number);
-  // HANDOFF: 29〜31 は別案件のため、この変更では登録しない。後で登録された場合も検査する。
-  assert.deepEqual(keys.filter(no => no < 29 || no > 31), Array.from({ length: Math.max(...keys) }, (_, i) => i + 1).filter(no => no < 29 || no > 31));
+  // HANDOFF: 34 は別案件で未登録。後で登録された場合も検査する。
+  const excluded = new Set([29, 30, 31, 34]);
+  assert.deepEqual(keys.filter(no => !excluded.has(no)), Array.from({ length: Math.max(...keys) }, (_, i) => i + 1).filter(no => !excluded.has(no)));
   assert.deepEqual(realCoverage.entries['32'].covers, [
     { type: 'test', path: 'tools/confidential-attachment.test.mjs' },
     { type: 'test', path: 'tools/confidential-attachment-watch.test.mjs' },

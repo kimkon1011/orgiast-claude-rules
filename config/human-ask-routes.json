@@ -6,6 +6,12 @@
     {"id": "gmail-personal", "label": "個人Gmail コネクタ", "hint": "個人Gmail コネクタ"},
     {"id": "browser-mailbox", "label": "作業中ブラウザでメールボックスを直接開く", "hint": "コネクタが上限・未接続でも使える"}
   ],
+  "payment": [
+    {"id": "credential-plan", "label": "段取り表 purchase を引く", "hint": "credential-plan plan --flow purchase"},
+    {"id": "site-saved-card", "label": "買い先の保存カード", "hint": "保存カードの有無とセキュリティコードの要否を見る（値は読まない）"},
+    {"id": "payer-vault", "label": "会社の支払い保管庫・サービスアカウント", "hint": "credential-plan payment-inventory --payer <会社キー>"},
+    {"id": "payment-setup", "label": "整備の段取り", "hint": "不足分を整備し、READY になるまでカートへ進まない。次から：何を・どこに・誰が一度だけ行うかを書く"}
+  ],
   "credential": [
     {"id":"ai-account-ledger","label":"AI作成アカウント台帳","hint":"Drive gb-reports/ai-account-ledger"},
     {"id": "service-mail", "label": "そのサービスから届いたメール（初期パスワード・再設定リンク）", "hint": "接続済みメールで検索"},

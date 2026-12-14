@@ -36,6 +36,7 @@
     "33": { "label": "人が直接入力したパスワードの保存漏れ", "covers": [{ "type": "test", "path": "tools/ai-account-ledger.test.mjs" }, { "type": "test", "path": "tools/credential-plan.test.mjs" }, { "type": "test", "path": "tools/credential-plan.e2e.test.mjs" }, { "type": "test", "path": "tools/credential-card-gate.test.mjs" }] },
     "35": { "label": "発送計画の受取未確認と変更の未記録", "covers": [{ "type": "test", "path": "tools/premise-check.test.mjs" }, { "type": "test", "path": "tools/ship-plan-gate.test.mjs" }, { "type": "rt", "id": "RT-31" }] },
     "36": {"label": "付与エントリへのカード発行（マリオット）", "covers": [{"type": "test", "path": "tools/credential-card-gate.test.mjs"}, {"type": "fixture", "path": "tools/fixtures/credential-card-gate/cases.json", "ids": ["C07", "M07"]}]},
-    "40": {"label": "同（ユナイテッド）の再発", "covers": [{"type": "test", "path": "tools/credential-card-gate.test.mjs"}, {"type": "fixture", "path": "tools/fixtures/credential-card-gate/cases.json", "ids": ["C08", "M08"]}]}
+    "40": {"label": "同（ユナイテッド）の再発", "covers": [{"type": "test", "path": "tools/credential-card-gate.test.mjs"}, {"type": "fixture", "path": "tools/fixtures/credential-card-gate/cases.json", "ids": ["C08", "M08"]}]},
+    "42": { "label": "支払い手段の未整備で人に入力させて止まり、改善案も出さなかった", "covers": [{ "type": "test", "path": "tools/payment-readiness.test.mjs" }] }
   }
 }

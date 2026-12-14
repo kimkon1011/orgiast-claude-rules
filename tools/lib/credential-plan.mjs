@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { normalizeHost, registrableDomain, findAccount, secretKey } from './ai-account-ledger.mjs';
+import { CredentialPlanError, decidePaymentReadiness } from './payment-readiness.mjs';
 
 export const loadPlanConfig = () => JSON.parse(fs.readFileSync(new URL('../../config/credential-plan.json', import.meta.url), 'utf8'));
-export class CredentialPlanError extends Error {}
+export { CredentialPlanError } from './payment-readiness.mjs';
 const lower = value => String(value || '').toLowerCase();
 const maskNames = (value, names) => names.filter(Boolean).reduce((text, name) => text.split(name).join(maskUsername(name)), String(value || ''));
 export const maskUsername = value => {
@@ -72,6 +73,26 @@ function cardPrediction(flow, sameSite, actor) {
 }
 
 export function buildPlan(input, config) {
+  if (input.flow === 'purchase') {
+    if (!Object.hasOwn(config.payers || {}, input.payer)) throw new CredentialPlanError('purchase には payer が必要です');
+    const plan = buildPlan({ ...input, flow: 'signin' }, config);
+    const payment = decidePaymentReadiness({ payer: config.payers[input.payer], actor: config.actors[input.actor], actorName: input.actor,
+      inventory: input.paymentInventory, domain: plan.site.host, now: input.now });
+    const gate = '支払いの点検（判定が READY でなければ、ここで止めて整備の段取りを先に行う）';
+    const setupText = payment.setup.map(step => `${step.n}. ${step.who}：${step.what}（人の操作${step.humanTouches}回・${step.oneTime ? '一度きり' : '都度'}）`).join('\n');
+    plan.flow = 'purchase'; plan.payer = input.payer; plan.payment = payment;
+    plan.steps = [{ who: 'ai', what: gate }, ...plan.steps.map(step => ({ ...step, what: step.what.replace('氏名・住所・カート・規約', '氏名・住所・規約') })),
+      { who: 'ai', what: '支払いの判定が READY であることを確認してから商品をカートへ入れ、段取り表の支払い手段で入力する' },
+      { who: 'ai', what: '注文の確定は承認ゲート（承認がある時だけ押す）' }].map((step, i) => ({ ...step, n: i + 1 }));
+    plan.checks.push({ q: '支払い手段', a: payment.method || '未整備' }, { q: '支払いの判定', a: payment.verdict });
+    plan.unknowns.push(...payment.unknowns);
+    // サインインの出どころ・置き場所は再利用し、実行手順は点検からの1列にする。
+    const signinInstructions = plan.delegation.slice(0, plan.delegation.indexOf('4. 段取り表の手順を実行する。'));
+    plan.delegation = `${gate}。判定：${payment.verdict}\n整備の段取り\n${setupText || 'なし'}\n${signinInstructions}`
+      + `購入の手順（支払いの点検から順に実行）\n${plan.steps.map(step => `${step.n}. ${step.what}`).join('\n')}`
+      + `\nサインインの完了条件：ai-account-ledger check --domain ${plan.site.domain} --username ${plan.account} が終了コード 0。購入は注文の承認がある時だけ確定する。`;
+    return plan;
+  }
   const { flow, url, actor: actorName } = input;
   const actor = Object.hasOwn(config.actors || {}, actorName) && config.actors[actorName];
   if (!['signup', 'signin', 'reset'].includes(flow) || !actor || typeof input.account !== 'string' || !input.account.trim()) throw new CredentialPlanError('段取り表の入力が不正です');
@@ -184,6 +205,7 @@ export function buildPlan(input, config) {
 
 export function renderPlan(plan) {
   return [`${plan.service}の段取り表（${plan.flow}）`, ...plan.checks.map(({ q, a }) => `${q}：${a}`),
+    ...(plan.payment ? ['支払いの整備', ...plan.payment.setup.map(step => `${step.n}. ${step.who}：${step.what}（人の操作${step.humanTouches}回・${step.oneTime ? '一度きり' : '都度'}）`)] : []),
     '手順', ...plan.steps.map(({ n, who, what }) => `${n}. ${who === 'ai' ? 'AI' : '人'}：${what}`),
     `人への依頼：${plan.human.message || 'なし'}`, '委任文', plan.delegation, '未確認事項', ...plan.unknowns].join('\n');
 }

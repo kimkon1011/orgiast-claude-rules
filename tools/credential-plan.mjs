@@ -5,6 +5,7 @@ import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { secretKey, resolveLedgerDir, readLedger } from './lib/ai-account-ledger.mjs';
 import { CredentialPlanError, loadPlanConfig, normalizeInventory, maskUsername, buildPlan, renderPlan, savePlan, loadPlans, findPlan, predictCard } from './lib/credential-plan.mjs';
+import { collectPaymentInventory, paymentPayer } from './lib/payment-inventory.mjs';
 
 export const INVENTORY_SQL = 'SELECT origin_url, username_value FROM logins';
 export async function readChromeInventory(file, { importSqlite = () => import('node:sqlite') } = {}) {
@@ -33,14 +34,15 @@ export async function readChromeInventory(file, { importSqlite = () => import('n
 }
 
 const flags = {
-  plan: ['flow', 'url', 'account', 'actor', 'service', 'inventory', 'chrome-login-data', 'self-store', 'ledger-dir', 'write', 'json'],
+  plan: ['flow', 'url', 'account', 'actor', 'service', 'inventory', 'chrome-login-data', 'self-store', 'ledger-dir', 'write', 'json', 'payer', 'payment-inventory'],
   card: ['card-url', 'inventory', 'chrome-login-data', 'plan-dir', 'json'],
   inventory: ['chrome-login-data'],
+  'payment-inventory': ['payer', 'json'],
 };
-export async function main(args = process.argv.slice(2), { output = console.log, config = loadPlanConfig(), env = process.env, home, now = new Date().toISOString(), importSqlite } = {}) {
+export async function main(args = process.argv.slice(2), { output = console.log, config = loadPlanConfig(), env = process.env, home, now = new Date().toISOString(), importSqlite, executeOp } = {}) {
   if (args.some(arg => arg.startsWith('--') && secretKey(arg.split('=')[0]))) { output('秘密の引数は受け付けません'); return 64; }
   const command = args[0], options = {};
-  if (!Object.hasOwn(flags, command)) { output('使い方: plan | card | inventory'); return 64; }
+  if (!Object.hasOwn(flags, command)) { output('使い方: plan | card | inventory | payment-inventory'); return 64; }
   for (let i = 1; i < args.length; i++) {
     const key = args[i].slice(2);
     if (!args[i].startsWith('--') || !flags[command].includes(key) || Object.hasOwn(options, key)) { output('引数が不正です'); return 64; }
@@ -52,6 +54,10 @@ export async function main(args = process.argv.slice(2), { output = console.log,
     }
   }
   try {
+    if (command === 'payment-inventory') {
+      const result = await collectPaymentInventory(paymentPayer(config, options.payer), { env, executeOp, now });
+      output(JSON.stringify(result, null, 2)); return 0;
+    }
     const inventoryInput = options.inventory ? JSON.parse(fs.readFileSync(options.inventory, 'utf8')) : [];
     let inventory = normalizeInventory(Array.isArray(inventoryInput) ? inventoryInput : inventoryInput?.items);
     let chromeSkipped = { nonWeb: 0, invalid: 0 };
@@ -81,7 +87,8 @@ export async function main(args = process.argv.slice(2), { output = console.log,
       ledger = ledger.filter(entry => !entry.validation.problems.some(problem => /読めません/.test(problem)));
     } catch { ledgerUnreadable = true; }
     const plan = buildPlan({ flow: options.flow, url: options.url, account: options.account, actor: options.actor, service: options.service,
-      inventory, inventorySkipped: chromeSkipped, ledger, selfStore: options['self-store'], now }, config);
+      inventory, inventorySkipped: chromeSkipped, ledger, selfStore: options['self-store'], now, payer: options.payer,
+      paymentInventory: options['payment-inventory'] ? JSON.parse(fs.readFileSync(options['payment-inventory'], 'utf8')) : null }, config);
     if (ledgerUnreadable) {
       plan.checks[2].a += '。台帳を読めなかったため、読み取れた台帳だけで計画（読めたものが無ければ空）';
       plan.unknowns.push('台帳未確認：読めなかった台帳を確認してから実行する');
@@ -92,8 +99,10 @@ export async function main(args = process.argv.slice(2), { output = console.log,
       if (!dir) { output('保存できる段取り表ディレクトリがありません'); return 3; }
       written = savePlan(dir, plan);
     }
+    const blocked = plan.payment && plan.payment.verdict !== 'READY';
+    if (blocked) output(`支払い未整備：${plan.payment.verdict}（${plan.payment.reasons.map(reason => reason.code).join('・')}）— カートへ進まない`);
     output(options.json ? JSON.stringify(written ? { ...plan, written } : plan, null, 2) : renderPlan(plan) + (written ? `\n保存先：${written}` : ''));
-    return 0;
+    return blocked ? 2 : 0;
   } catch (error) {
     if (error?.code === 'SQLITE_UNAVAILABLE') { output('この Node では読めない'); return 3; }
     if (error instanceof CredentialPlanError) { output(`credential-plan: ${error.message}`); return error.exitCode || 64; }

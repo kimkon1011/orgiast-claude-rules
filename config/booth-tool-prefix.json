@@ -1,0 +1,31 @@
+{
+  "compactionEpoch": 0,
+  "coreTools": [
+    "booth.estimate",
+    "booth.drawing",
+    "booth.materials",
+    "tool.search"
+  ],
+  "deferredTools": [
+    "drive.search",
+    "gmail.search",
+    "calendar.read",
+    "vendor.catalog",
+    "shipping.rate"
+  ],
+  "sessionDeclarations": [
+    [
+      "booth.estimate",
+      "booth.drawing",
+      "booth.materials",
+      "tool.search"
+    ],
+    [
+      "booth.estimate",
+      "booth.drawing",
+      "booth.materials",
+      "tool.search"
+    ]
+  ]
+}
+

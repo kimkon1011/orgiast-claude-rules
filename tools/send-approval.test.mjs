@@ -1,8 +1,8 @@
-import '../tests/fixtures/send-approval/offline-http.mjs';
+import './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { htmlToText, extractShownBlocks, classifyKimReply, findApproval, isExternalChat } from './lib/send-approval.mjs';
-import { bodyB, message, at, kim, fuwa, config, approvals, granted, shown } from '../tests/fixtures/send-approval/incident.mjs';
+import { bodyB, message, at, kim, fuwa, config, approvals, granted, shown } from './test-fixtures/send-approval/incident.mjs';
 
 const find = (messages = granted(), extra = {}) => findApproval({ chatID: 'B', chatTitle: '受信者Bさん', channel: 'Facebook', body: bodyB,
   approvalMessages: messages, now: at('14:52:00'), ...config, ...extra });

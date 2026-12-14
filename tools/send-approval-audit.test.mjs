@@ -1,11 +1,11 @@
-import '../tests/fixtures/send-approval/offline-http.mjs';
+import './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { auditSends, main } from './send-approval-audit.mjs';
-import { approvals, sends, records, chats, config, at, granted, bodyB } from '../tests/fixtures/send-approval/incident.mjs';
+import { approvals, sends, records, chats, config, at, granted, bodyB } from './test-fixtures/send-approval/incident.mjs';
 
 const audit = extra => auditSends({ chats, messages: sends, approvalMessages: approvals, records, now: at('15:05:00'), config,
   isInternal: () => false, ...extra });

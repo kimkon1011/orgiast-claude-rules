@@ -1,4 +1,4 @@
-import '../tests/fixtures/send-approval/offline-http.mjs';
+import './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { checkClaims, makeRecords, main, readRecords } from './send-claim-check.mjs';
 import { auditSends } from './send-approval-audit.mjs';
-import { falseReport, correctedReport, records, sends, approvals, chats, config, at } from '../tests/fixtures/send-approval/incident.mjs';
+import { falseReport, correctedReport, records, sends, approvals, chats, config, at } from './test-fixtures/send-approval/incident.mjs';
 
 const full1500 = `そのとおりです。私の誤りです。
 金さんの「bくんは受信者Bさん」という返答は、本人を特定する確認だったのに、私はそれを「送信してよい」という承認と取り違えました。

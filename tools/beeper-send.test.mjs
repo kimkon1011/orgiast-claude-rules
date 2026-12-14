@@ -1,4 +1,4 @@
-import { bridgeMockFetch } from '../tests/fixtures/send-approval/offline-http.mjs';
+import { bridgeMockFetch } from './test-fixtures/send-approval/offline-http.mjs';
 import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

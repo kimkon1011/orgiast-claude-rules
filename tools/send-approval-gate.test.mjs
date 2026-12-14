@@ -1,4 +1,4 @@
-import { requestServer } from '../tests/fixtures/send-approval/offline-http.mjs';
+import { requestServer } from './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { sendMessage } from './beeper-api.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
 import { checkSendApproval, readConsumed } from './lib/send-approval-gate.mjs';
 import { loadInternalSenders } from './lib/internal-senders.mjs';
-import { approvals, granted, config, bodyB, bodyC, at, chats, approvalChatID } from '../tests/fixtures/send-approval/incident.mjs';
+import { approvals, granted, config, bodyB, bodyC, at, chats, approvalChatID } from './test-fixtures/send-approval/incident.mjs';
 
 process.env.PREMISE_GATE = 'off';
 function fixture(t, options = {}) {

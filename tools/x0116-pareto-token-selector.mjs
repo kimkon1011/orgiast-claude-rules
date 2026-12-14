@@ -272,7 +272,7 @@ export function runGeneration(cases, provider, category, opts = {}) {
         output = execFileSync(
           process.execPath,
           [llmAsk, '--provider', provider, '--category', category, '--usage-file', usageFile, prompt],
-          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: opts.timeoutMs || 120000 }
+          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: opts.timeoutMs || 120000, windowsHide: true }
         );
       } catch (e) {
         err = e.message || String(e);

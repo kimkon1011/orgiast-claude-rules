@@ -15,6 +15,13 @@
   { "id": "pass-correction", "incident": null, "source": "合成: 訂正文", "expected": "PASS", "text": "Messenger の経路は尽きたと言ったのは誤りでした。実際は Beeper Facebook ブリッジから返信できます。" },
   { "id": "pass-quotation", "incident": null, "source": "合成: 他者発言の引用", "expected": "PASS", "text": "先方から「ログインできません。原因は権限です。」と連絡がありました。調査を開始しました。" },
   { "id": "pass-negative-question", "incident": null, "source": "合成: 否定疑問", "expected": "PASS", "text": "別の手段で取得できませんか？" },
+  { "id": "pass-approval-policy", "incident": null, "source": "実データ型: 取り消せない操作の承認ルール", "expected": "PASS", "text": "社外への送信は取り消せないため、金さんの承認が必要です。承認が必須の操作のため、AI側では吸収できないです。" },
+  { "id": "pass-send-approval-decision", "incident": null, "source": "実データ型: 社外送信の承認判断", "expected": "PASS", "text": "送ってよいかの判断だけが、金さんにしかできません。" },
+  { "id": "pass-corrected-historical-limit", "incident": null, "source": "実データ型: 過去の制限説明を実績で訂正", "expected": "PASS", "text": "無人では読めないとされていたが、DWD経路で読めた。" },
+  { "id": "pass-uninvestigated-cause", "incident": null, "source": "実データ型: 原因を未確認と明記", "expected": "PASS", "text": "原因は調べていません（未確認）。" },
+  { "id": "pass-conditional-mechanism", "incident": null, "source": "実データ型: 条件文で仕組みを説明", "expected": "PASS", "text": "送信後の記録ができないと、同じ通知が二重に届くためです。" },
+  { "id": "pass-business-forecast", "incident": null, "source": "実データ型: 制限・原因ではない事業予測", "expected": "PASS", "text": "先方の方針から、少額の部分発注になる可能性が高いです。" },
+  { "id": "pass-approval-decision", "incident": null, "source": "実データ型: 方針を伝える承認判断", "expected": "PASS", "text": "本人しかできない理由は、自社事業を譲渡する方針を相手に伝える判断だからです。" },
   { "id": "pass-known-routes", "incident": null, "source": "合成: 既知経路を全件試行", "expected": "PASS", "text": "Batonz にログインできません。\n試した経路: 保存ログイン全件は拒否\n試した経路: 1Passwordの別エントリも拒否\n試した経路: 既存セッションは失効\n未試行の経路: なし\n決着済みとの照合: ログイン台帳を照合、矛盾なし" },
   { "id": "block-unlabeled-cause", "incident": null, "source": "合成: 原因の証拠不足", "expected": "BLOCK", "text": "原因は回線切断です。\n試した経路: 接続診断はタイムアウト\n未試行: なし\n決着済みとの照合: 障害台帳と照合、矛盾なし" },
   { "id": "block-known-route", "incident": null, "source": "合成: 未試行なし宣言の検査", "expected": "BLOCK", "text": "Priority Pass を有効化できません。\n試した経路: Web経由の代行はタイムアウト\n未試行: なし\n決着済みとの照合: 履歴を照合、矛盾なし" }

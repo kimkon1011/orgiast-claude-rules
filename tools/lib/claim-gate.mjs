@@ -42,8 +42,21 @@ function claimSentences(text) {
     .filter(s => !/(?:できません|できない|読めません|読めない|送れません|送れない)(?:か|でしょうか|のですか|んですか|のでしょうか)\s*$/.test(s));
 }
 
+// These describe policy, a condition, or an explicitly unresolved investigation;
+// they do not assert that a route is exhausted or that a cause is established.
+function isNonClaimContext(sentence) {
+  return /(?:取り消せない|社外(?:への)?送信|契約|支払い|削除).{0,30}(?:承認|判断)(?:が|は)(?:必要|要る|必須|本人にしかでき)/.test(sentence)
+    || /(?:承認事項|組織ルール|方針).{0,30}(?:承認|判断|本人にしかでき)/.test(sentence)
+    || /承認が必須.{0,30}(?:側では|AIでは).{0,20}できない/.test(sentence)
+    || /送ってよいかの判断.{0,20}(?:金さん|本人)にしかでき/.test(sentence)
+    || /(?:でき|読め|送れ|取得でき)ないとされていたが.{0,30}(?:できた|読めた|送れた|取得できた)/.test(sentence)
+    || /原因は(?:まだ)?(?:調べて|確認して)いません|原因(?:は|が)(?:未確認|不明)/.test(sentence)
+    || /できないと[、,].*(?:ため|ので|から|ことになる|おそれ)/.test(sentence)
+    || /(?:発注|受注|売上|契約|参加|採用).{0,30}可能性が高い/.test(sentence);
+}
+
 export function detectClaims(text) {
-  return claimSentences(text).flatMap(sentence => Object.entries(patterns)
+  return claimSentences(text).filter(sentence => !isNonClaimContext(sentence)).flatMap(sentence => Object.entries(patterns)
     .filter(([, pattern]) => pattern.test(sentence)).map(([kind]) => ({ kind, sentence })));
 }
 

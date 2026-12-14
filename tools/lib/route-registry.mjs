@@ -6,7 +6,10 @@ import { redactSecrets } from './need-resolver.mjs';
 import { plainText } from './plain-text.mjs';
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-export const resolveReports = options => path.dirname(resolveTicketDir(options));
+// 状態と写しは全席・ふわが読む Drive の gb-reports に置く。無い席だけ従来の置き場所へ。
+const SHARED_GB_REPORTS = 'G:\\.shortcut-targets-by-id\\1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi\\gb-reports';
+export const resolveReports = (options = {}) => (!options.env?.HUMAN_ASK_TICKET_DIR && fs.existsSync(SHARED_GB_REPORTS))
+  ? SHARED_GB_REPORTS : path.dirname(resolveTicketDir(options));
 export function resolveStateFile({ file, env = process.env, home } = {}) {
   return file || env.ROUTE_REGISTRY_STATE || path.join(resolveReports({ env, home }), 'route-registry', 'state.json');
 }

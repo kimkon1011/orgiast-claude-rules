@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncOne, validatePinnedParent, appendUsageSections } from './gbreports-drive-sync.mjs';
+import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection } from './gbreports-drive-sync.mjs';
 import { createHash } from 'node:crypto';
 
 const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
@@ -179,4 +179,49 @@ test('appendUsageSections: 本文に既に同じ見出しがあるとき、そ�
   const result = appendUsageSections(base, '099', dir);
   const matches = result.match(/## Claude Code 使用量/g);
   assert.equal(matches.length, 1);
+});
+
+// ── buildModelUsageSection tests ──
+
+test('buildModelUsageSection: 当日の記録があるとき、節が作られて行が出る', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","cheapAI":"はい: DeepSeek","reason":"テスト作業1"}',
+    '{"ts":"2026-12-14T11:00:00+09:00","model":"opus","cheapAI":"はい: DeepSeek","reason":"テスト作業2"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('## 実行モデル記録（当日）'), '見出しがある');
+  assert.ok(result.includes('- 件数: 2'), '件数2');
+  assert.ok(result.includes('モデル=opus'), 'モデル表記が出る');
+  assert.ok(result.includes('安いAIに回した: はい: DeepSeek'), '安いAI行が出る');
+});
+
+test('buildModelUsageSection: cheapAI が空の行は「未記載」として数えられる', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","cheapAI":"はい: DeepSeek","reason":"テスト"}',
+    '{"ts":"2026-12-14T11:00:00+09:00","model":"opus","cheapAI":"","reason":"テスト"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回したか: この記録には未記載'), '未記載行が出る');
+  assert.ok(result.includes('安いAI欄の未記載: 1件'), '未記載1件と出る');
+});
+
+test('buildModelUsageSection: 前日の記録は当日の節に出ない', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-13T23:00:00+09:00","model":"opus","cheapAI":"はい: DeepSeek","reason":"昨日の作業"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(!result.includes('昨日の作業'), '前日の行は含まれない');
+  assert.ok(result.includes('- 件数: 0'), '件数0で行が出る');
 });

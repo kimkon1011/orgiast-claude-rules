@@ -71,6 +71,50 @@ function formatRate(util) {
 }
 
 /**
+ * model-usage.jsonl から当日の実行モデル記録節を生成する。
+ * 出力形式は旧生産版（bak-20261214-2355）と1文字も変えない。
+ * @param {string} acquired - nowJst() の出力（YYYY-MM-DD HH:MM:SS JST）。日付判定に使う。
+ * @returns {string} "## 実行モデル記録（当日）" + 各行 の形。末尾に改行は含まない。
+ */
+export function buildModelUsageSection(acquired, jsonlPath) {
+  const today = acquired.slice(0, 10);
+  const jsonl = jsonlPath || join(homedir(), 'gb-reports', 'model-usage.jsonl');
+  const lines = [];
+  lines.push('## 実行モデル記録（当日）');
+  let count = 0; let blankCount = 0;
+  if (existsSync(jsonl)) {
+    for (const line of readFileSync(jsonl, 'utf8').split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      let row;
+      try { row = JSON.parse(line.replace(/^﻿/, '').replace(/"case":"[^"]*"/g, '"case":""')); } catch { continue; }
+      const dt = row.ts ? nowJst(new Date(row.ts)) : '';
+      if (!dt.startsWith(today)) continue;
+      count += 1;
+      const model = row.model || '不明';
+      const cheap = row.cheapAI || row.delegatedTo || row.cheap;
+      if (!cheap || String(cheap).trim() === '') blankCount++;
+      const cheapText = cheap ? `安いAIに回した: ${String(cheap).slice(0, 80)}` : '安いAIに回したか: この記録には未記載';
+      const why = row.reason ? ` 作業=${String(row.reason).slice(0, 80)}` : '';
+      lines.push(`- ${dt} モデル=${model} ${cheapText}${why}`);
+    }
+  }
+  lines.push(`- 件数: ${count}`);
+  lines.push(`- 安いAI欄の未記載: ${blankCount}件${blankCount === 0 ? '（0件）' : '（起動時記録に理由が入っていない行がある）'}`);
+  return lines.join('\n');
+}
+
+/**
+ * markdown の "- 理由:" 行直後に model-usage 節を挿入する。
+ * @param {string} markdown - 元の markdown
+ * @param {string} acquired - nowJst() の出力
+ * @returns {string} 挿入後の markdown
+ */
+function insertModelUsageSection(markdown, acquired) {
+  const section = buildModelUsageSection(acquired);
+  return markdown.replace(/^(- 理由: .+)$/m, '$1\n' + section);
+}
+
+/**
  * usage-<PC>.md の末尾に詳細節ファイルを連結する。
  * 節ファイルが存在しない場合、または pc が falsy の場合は何も追加しない。
  * 節ファイルの1行目（見出し）が既に本文に含まれている場合は二重に追加しない。
@@ -110,18 +154,18 @@ async function buildUsageMarkdown(fallbackReason, pc) {
   // 自己取得（cc-usage-self-collect.mjs・30分間隔・limits 全要素の追加節つき）があればそちらを優先する
   const standard = join(homedir(), '.claude', 'tools', 'cc-usage-collect.mjs');
   const self = join(homedir(), '.claude', 'tools', 'cc-usage-self-collect.mjs');
+  const acquired = nowJst();
   if (pc && existsSync(standard)) {
     try {
       const useSelf = existsSync(self);
       const mod = await import('file:///' + (useSelf ? self : standard).replace(/\\/g, '/'));
       const r = useSelf ? await mod.selfCollect({ pc, outDir: SRC_DIR }) : await mod.collect({ pc, outDir: SRC_DIR });
-      if (r.markdown) return appendUsageSections(r.markdown, pc);
-      if (existsSync(r.outPath)) return appendUsageSections(readFileSync(r.outPath, 'utf8'), pc);
+      if (r.markdown) return appendUsageSections(insertModelUsageSection(r.markdown, acquired), pc);
+      if (existsSync(r.outPath)) return appendUsageSections(insertModelUsageSection(readFileSync(r.outPath, 'utf8'), acquired), pc);
     } catch (error) {
       appendLog(`cc-usage-collect 失敗、旧方式で取得: ${error.message}`);
     }
   }
-  const acquired = nowJst();
   let rate = '未取得';
   let reset = '未取得';
   let reason = fallbackReason || '取得できない';
@@ -155,6 +199,7 @@ async function buildUsageMarkdown(fallbackReason, pc) {
     `- リセット日時: ${reset}`,
     `- 理由: ${reason}`,
     '',
+    buildModelUsageSection(acquired),
   ].join('\n'), pc);
 }
 

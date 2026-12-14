@@ -121,7 +121,11 @@ export function realLaneStats(home, now = Date.now()) {
     s.calls++;
     const event = { at };
     s.events.push(event);
-    if (status === 'ok') { s.lastOkAt = Math.max(s.lastOkAt, at); continue; }
+    if (status === 'ok') {
+      s.lastOkAt = Math.max(s.lastOkAt, at);
+      if (row.provider === 'openrouter' && row.model) event.okModel = row.model;
+      continue;
+    }
     const detail = laneErrorText([row.status, row.httpStatus, row.http_status, row.reason, row.error, row.stderr, row.stderrTail, row.spawnError].filter(Boolean).join('\n'), row.provider);
     // Codex は廃止済み（kim 2026-12-05）で codex-do が常に codex_disabled を返す。故障ではないので
     // 呼び出し数・失敗数のどちらにも数えず、real_fail_rate にしない（lane-doctor の disabled 分類と揃える）。
@@ -170,6 +174,15 @@ export function applyRealLaneHealth(health, home, now = Date.now(), classifiedAu
     if (s) state.real24h = s;
     // A fresh probe of an auto-disabled lane supersedes the events that disabled it.
     if (classifiedAutoProbes?.has(lane)) continue;
+    if (lane === 'openrouter' && state.probeModel) {
+      const probeFailure = state.reason === 'real_ok_other_model' ? state.probeReason : state.reason;
+      if (/^(?:probe_failed(?::stale)?|model_retired)$/.test(probeFailure)) {
+        // A successful request on another model is provider evidence. Preserve the failed model's probe.
+        state.alive = Boolean(s?.events.some(event =>
+          event.okModel && event.okModel !== state.probeModel && event.at > now - 30 * 60_000));
+        state.reason = state.alive ? 'real_ok_other_model' : probeFailure;
+      }
+    }
     if (state.reason === 'model_retired') { state.alive = false; continue; }
     if (lane !== 'codex' && state.error && probeViaChain(state.error, lane)) { state.viaChain = true; state.reason = 'probe_inconclusive'; }
     if (state.error !== undefined) state.error = laneErrorText(state.error, lane);

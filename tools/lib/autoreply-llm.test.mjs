@@ -92,7 +92,7 @@ test('複数の学習対象を1回で分類し、欠落の個別呼び出しを�
   const home = homeWithKeys();
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   let calls = 0;
-  const llm = createLlm({ home, fetchImpl: async (_url, init) => {
+  const llm = createLlm({ home, env: {}, fetchImpl: async (_url, init) => {
     calls++;
     assert.match(JSON.parse(init.body).messages.at(-1).content, /one.*two.*three/);
     return Response.json({ choices: [{ message: { content: '[{"id":0,"result":"ok"},{"id":2,"result":"ok"}]' } }] });

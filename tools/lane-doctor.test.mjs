@@ -314,7 +314,9 @@ test('WSL 列挙失敗(null)でも書き込み修復成功 → native_ok', async
 });
 test('WSL 列挙失敗(null)＋ネイティブ書き込み失敗 → dead:physical_operation', async t => {
   const h = fixture(t);
-  const r = await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>null,nativeWriteProbe:async()=>({code:1,text:''}),probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})});
+  const r = await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>null,
+    nativeWriteProbe:async()=>({code:1,text:''}),runWsl:()=>({status:1,stderr:'WSL service unavailable'}),
+    probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})});
   assert.equal(r.lanes.codex.alive,false);
   assert.equal(r.lanes.codex.reason,'dead:physical_operation');
 });
@@ -731,6 +733,36 @@ test('runProbe labels ordinary and Codex health checks; explicit grok probes use
     if (provider !== 'codex') assert.equal(captured.args[captured.args.indexOf('--category') + 1], expected);
     assert.equal(captured.options.env.ORGIAST_LLM_CATEGORY, expected);
   }
+});
+
+test('本文のない length 応答でも OpenRouter は生存し、到達の根拠を記録する', async t => {
+  const home = fixture(t);
+  const result = await laneDoctorProbe({ home, now, platform: 'linux', providers: ['openrouter'],
+    probe: async () => ({ code: 0, text: '(出力なし)\n[probe-reachable] finish_reason=length\n[openrouter:openai/gpt-oss-120b]' }),
+    notify: async () => ({ delivered: 'test' }) });
+  assert.equal(result.lanes.openrouter.alive, true);
+  assert.equal(result.lanes.openrouter.probeResult, 'alive');
+  assert.match(read(home, 'lane-health.json').lanes.openrouter.probeEvidence, /HTTP 2xx.*finish_reason=length/);
+});
+
+test('OpenRouter の別モデルに直近の成功があれば、個別 probe の失敗でレーンを停止しない', async t => {
+  const home = fixture(t);
+  const failed = 'openai/gpt-oss-120b';
+  const ledger = path.join(home, '.claude', 'executor-usage.jsonl');
+  write(home, 'lanes-disabled.json', { openrouter: { reason: 'failure_rate', until: now + 3600_000 } });
+  fs.writeFileSync(ledger, JSON.stringify({ t: now - 1000, provider: 'openrouter', model: 'deepseek/deepseek-v4-flash', status: 'ok' }) + '\n');
+  const result = await laneDoctorProbe({ home, now, platform: 'linux', providers: ['openrouter'],
+    probe: async () => ({ code: 1, text: `フォールバック全滅: openrouter:${failed} unusable: PONG 応答がありません` }),
+    notify: async () => ({ delivered: 'test' }) });
+  const state = result.lanes.openrouter;
+  assert.equal(state.alive, true);
+  assert.equal(state.reason, 'real_ok_other_model');
+  assert.equal(state.probeReason, 'probe_failed');
+  assert.equal(state.probeModel, failed);
+  assert.ok(result.askOrder.includes('openrouter'));
+  assert.equal(read(home, 'lanes-disabled.json').openrouter, undefined);
+  assert.equal(laneDoctorQuick({ home, now, save: false, platform: 'linux' }).lanes.openrouter.alive, true);
+  assert.equal(laneDoctorQuick({ home, now: now + 30 * 60_000, save: false, platform: 'linux' }).lanes.openrouter.alive, false);
 });
 
 test('OpenRouter の成功 probe は同じモデルで30分だけ再利用する', async t => {

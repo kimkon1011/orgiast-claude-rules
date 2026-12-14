@@ -124,6 +124,46 @@ test('Gemini は --max が小さくても思考トークン分の下限を確保
   assert.equal(await sent('groq'), 10);
 });
 
+test('OpenRouter gpt-oss health probe accepts empty length but rejects unusable responses and HTTP errors', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-openrouter-probe-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const mock = path.join(home, 'mock.mjs');
+  fs.writeFileSync(mock, `import assert from 'node:assert/strict';
+    globalThis.fetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      assert.equal(new URL(url).hostname, 'openrouter.ai');
+      assert.equal(body.model, 'openai/gpt-oss-120b');
+      assert.ok(body.max_tokens >= 256);
+      assert.deepEqual(body.reasoning, { effort: 'low' });
+      console.error('MOCK_API_CALL');
+      const status = Number(process.env.FIXTURE_HTTP_STATUS);
+      return Response.json({ provider: 'BaseTen', choices: [{ message: { content: '' },
+        finish_reason: process.env.FIXTURE_FINISH_REASON }], usage: { completion_tokens: 256 } }, { status });
+    };`);
+  const args = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)),
+    '--provider', 'openrouter', '--model', 'openai/gpt-oss-120b', '--category', 'health_probe',
+    '--max', '64', '--no-fallback', '--no-persist', 'Reply with exactly: PONG'];
+  const ledger = path.join(home, 'usage.jsonl');
+  const run = (status, finishReason) => execute(process.execPath, [...args, '--usage-file', ledger], { env: {
+    ...process.env, ORGIAST_HOME: home, OPENROUTER_API_KEY: 'test-only',
+    FIXTURE_HTTP_STATUS: String(status), FIXTURE_FINISH_REASON: finishReason,
+  }, timeout: 10000 });
+
+  const { stderr } = await run(200, 'length');
+  assert.match(stderr, /\[probe-reachable\] finish_reason=length/);
+  assert.equal(JSON.parse(fs.readFileSync(ledger, 'utf8')).status, 'ok');
+  for (const [status, finishReason, failure] of [[200, 'stop', /PONG 応答がありません/],
+    ...[401, 402, 404].map(status => [status, 'length', new RegExp(`HTTP${status}`)])]) {
+    await assert.rejects(run(status, finishReason), error => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, failure);
+      assert.doesNotMatch(error.stderr, /\[probe-reachable\]/);
+      assert.equal(error.stderr.match(/MOCK_API_CALL/g)?.length, 1);
+      return true;
+    });
+  }
+});
+
 test('missing Gemini key routes explicit Gemini request through OpenRouter Gemini', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-gemini-openrouter-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -211,15 +251,23 @@ test('fuwa overrides explicit metered provider even with no-fallback, and defers
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const mock = path.join(dir, 'mock.mjs');
   fs.writeFileSync(mock, `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; cp.spawn = () => { throw new Error('fixture codex unavailable'); }; syncBuiltinESMExports(); globalThis.fetch = async url => { console.error('FETCH ' + new URL(url).hostname); return new Response('unavailable', { status: 400 }); };`);
+  const queue = path.join(dir, 'gb-reports', 'fuwa-lane');
+  const env = {
+    ...process.env,
+    ORGIAST_HOME: dir, ORGIAST_FUWA_DIR: queue, ORGIAST_CALLER: 'caller.mjs',
+    ORGIAST_JOB: '', ORDER_ID: '', ORDER_VIA_HOOK: '',
+    GROQ_API_KEY: 'fixture', ZAI_API_KEY: 'fixture', CEREBRAS_API_KEY: 'fixture',
+    GSK_PROXY_KEY: 'fixture', OPENROUTER_API_KEY: 'fixture',
+  };
   for (const category of ['digest', 'jp_reply_draft']) {
     const ledger = path.join(dir, `${category}.jsonl`);
-    await assert.rejects(execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', category, '--prefer-provider', '--no-fallback', '--no-persist', '--usage-file', ledger, 'test'], { env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_CALLER: 'caller.mjs', GROQ_API_KEY: 'fixture', ZAI_API_KEY: 'fixture', CEREBRAS_API_KEY: 'fixture', GSK_PROXY_KEY: 'fixture', OPENROUTER_API_KEY: 'fixture' } }), error => {
+    await assert.rejects(execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', category, '--prefer-provider', '--no-fallback', '--no-persist', '--usage-file', ledger, 'test'], { env }), error => {
       assert.equal(error.code, 75); assert.match(error.stderr, /従量プロバイダを使いません/);
       const calls = error.stderr.split('\n').filter(x => x.startsWith('FETCH'));
       assert.deepEqual(calls, ['FETCH api.groq.com', 'FETCH api.z.ai', 'FETCH api.cerebras.ai', 'FETCH www.genspark.ai']);
       return true;
     });
-    const requests = fs.readFileSync(path.join(dir, 'gb-reports', 'fuwa-lane', 'requests-000.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+    const requests = fs.readFileSync(path.join(queue, 'requests-000.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
     assert.ok(requests.some(row => row.category === category && row.job === 'bg:caller' && row.prompt === 'test'));
     const rows = fs.readFileSync(ledger, 'utf8').trim().split('\n').map(JSON.parse);
     assert.ok(rows.length); assert.ok(rows.every(row => row.category === category && row.provider !== 'openrouter'));

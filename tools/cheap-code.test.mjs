@@ -338,3 +338,26 @@ test('direct cheap-code ledger records categories for work and exact probes', t 
     assert.equal(row.category, expected); assert.equal(row.caller, 'cheap-code.mjs');
   }
 });
+import { decideProbe, recordProbeResult } from './lib/health-probe-budget.mjs';
+
+test('health probe shares or refuses before starting cheap-code and does not write API usage', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cheap-probe-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, '.claude', 'health-probe-budget.json');
+  const at = Date.now() - 60000;
+  recordProbeResult({ provider: 'glm', file, now: at, ok: true, text: 'PONG' });
+  const env = { ...process.env, ORGIAST_HOME: home, ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_DAILY_CAP: '1', ORGIAST_HEALTH_PROBE_SHARE_MIN: '120' };
+  const invoke = overrides => spawnSync(process.execPath, [tool, '--provider', 'glm', '--cwd', home, 'PONG'], { env: { ...env, ...overrides }, encoding: 'utf8', timeout: 10000 });
+  const shared = invoke({});
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.equal(shared.stdout.trim(), 'PONG');
+  assert.match(shared.stderr, /\[probe-shared\]/);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+  assert.equal(JSON.parse(fs.readFileSync(file)).last.glm.at, at);
+  recordProbeResult({ provider: 'glm', file, now: at, ok: false, error: 'cached error' });
+  assert.equal(invoke({}).status, 1);
+  decideProbe({ provider: 'glm', file, env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  const refused = invoke({ ORGIAST_HEALTH_PROBE_CYCLE: '1' });
+  assert.equal(refused.status, 75, refused.stderr);
+  assert.match(refused.stderr, /\[probe-budget\]/);
+});

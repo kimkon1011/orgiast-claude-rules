@@ -732,3 +732,34 @@ test('runProbe labels ordinary and Codex health checks; explicit grok probes use
     assert.equal(captured.options.env.ORGIAST_LLM_CATEGORY, expected);
   }
 });
+
+test('budget refusal and shared probes preserve the previous lane without refreshing probedAt', async t => {
+  for (const [code, marker, skipped] of [[75, '[probe-budget]', 'probe_budget'], [0, '[probe-shared]', 'probe_shared'], [1, '[probe-shared]', 'probe_shared']]) {
+    const h = fixture(t);
+    const before = { alive: true, reason: 'probe_ok', probedAt: new Date(now - 60000).toISOString(), lastProbeOkAt: new Date(now - 60000).toISOString(), probeResult: 'alive', custom: 'preserve' };
+    write(h, 'lane-health.json', { lanes: { groq: before } });
+    const result = await laneDoctorProbe({ home: h, now, platform: 'linux', providers: ['groq'], probe: async () => ({ code, text: marker }), notify: async () => ({ delivered: 'none' }) });
+    assert.deepEqual(result.lanes.groq, before);
+    assert.deepEqual(read(h, 'lane-health.json').lanes.groq, before);
+    assert.equal(result.probeResults.groq.skipped, skipped);
+  }
+});
+
+test('native write probe preserves budget and shared markers even without read-back', () => {
+  for (const result of [{ code: 75, text: '[probe-budget] cap' }, { code: 0, text: '[probe-shared] codex PONG' }]) {
+    assert.deepEqual(nativeWriteProbeResult(result, false), result);
+  }
+});
+
+test('Windows native probe budget/shared failures are not retried or rewritten as dead', async t => {
+  for (const [code, text, skipped] of [[75, '[probe-budget] capped', 'probe_budget'], [1, '[probe-shared] cached failure', 'probe_shared']]) {
+    const h = fixture(t);
+    const before = { alive: true, reason: 'native_ok', probedAt: new Date(now - 60000).toISOString(), lastProbeOkAt: new Date(now - 60000).toISOString() };
+    write(h, 'lane-health.json', { lanes: { codex: before } });
+    let calls = 0;
+    const result = await laneDoctorProbe({ home: h, now, platform: 'win32', providers: ['codex'], listWsl: () => '', nativeWriteProbe: async () => { calls++; return { code, text }; }, notify: async () => ({ delivered: 'none' }) });
+    assert.equal(calls, 1);
+    assert.deepEqual(result.lanes.codex, before);
+    assert.equal(result.probeResults.codex.skipped, skipped);
+  }
+});

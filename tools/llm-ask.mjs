@@ -6,6 +6,7 @@ import { readEnvValue } from './env-kv.mjs';
 import { allowedForCategory, callWithFallback, chainForCategory, FALLBACK_CHAIN, preferredForCategory } from './llm-fallback.mjs';
 import { geminiUsage, recordGeminiUsage } from './gemini-usage-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
+import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { RATE_CAP_EXIT, takeSlot, takeRunSlot, runKeyFrom } from './lib/llm-rate-cap.mjs';
 import { isLlmCategory, LLM_CATEGORIES, normalizeCategory } from './lib/llm-categories.mjs';
 import { laneForCategory } from './lib/cheap-ai-routing.mjs';
@@ -146,6 +147,15 @@ const effectiveChain = chainForCategory(category, FALLBACK_CHAIN.map(routeMissin
   .filter(candidate => isXCategory(category) || !isGrokCandidate(candidate));
 if (routedGeminiStart) console.error(`[routing] gemini 鍵なし → openrouter/${OPENROUTER_GEMINI_MODEL}`);
 
+const probeProvider = effectiveStart.provider;
+const probeFile = path.join(home, '.claude', 'health-probe-budget.json');
+const healthProbe = category === 'health_probe' && !args.includes('--no-persist') && !args.includes('--usage-file');
+if (healthProbe) {
+  const decision = decideProbe({ provider: probeProvider, file: probeFile });
+  const exitCode = reportProbeDecision(decision, { provider: probeProvider, home });
+  if (exitCode !== null) process.exit(exitCode);
+}
+
 if (!args.includes('--no-persist') && !args.includes('--usage-file')) {
   const slot = takeSlot({ category, file: path.join(home, '.claude', 'llm-rate-cap.json') });
   if (!slot.ok) { console.error(`[rate-cap] category=${category} は 1 時間あたり上限 ${slot.cap} 回(${slot.used}回使用済み)に達したため実行しません。ORGIAST_LLM_CAP_${category.toUpperCase()}_PER_HOUR で変更可`); process.exit(RATE_CAP_EXIT); }
@@ -153,6 +163,20 @@ if (!args.includes('--no-persist') && !args.includes('--usage-file')) {
   const runSlot = takeRunSlot({ run, job: process.env.ORGIAST_JOB, file: path.join(home, '.claude', 'llm-run-cap.json') });
   if (!runSlot.ok) {
     if (runSlot.first) { try { fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), ...categoryMeta, caller: 'llm-ask', job: process.env.ORGIAST_JOB || '', ...(process.env.ORDER_ID ? { order: process.env.ORDER_ID } : {}), ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}), run, provider: 'none', model: 'none', status: 'run_cap', cap: runSlot.cap, calls: runSlot.used }) + '\n'); } catch {} }
+    if (runSlot.first && run.startsWith('order:') && process.env.ORGIAST_ORDER_SUMMARY_FILE) {
+      try {
+        const summary = process.env.ORGIAST_ORDER_SUMMARY_FILE;
+        if (fs.existsSync(summary)) {
+          const stamp = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+          fs.appendFileSync(summary, `
+### 安いAI上限到達（指示ID ${run.slice(6)}・${stamp} JST）
+- 1指示あたりの安いAI呼び出しが上限 ${runSlot.cap} 件に達したため、以降の呼び出しを止めた（llm-ask run-cap）。
+- 止めた時点の呼び出し元: job=${process.env.ORGIAST_JOB || ''} category=${category} caller=${process.env.ORGIAST_CALLER || 'llm-ask'}
+- 続ける場合は複数件を1回の呼び出しにまとめる（バッチ集約）か、ORGIAST_LLM_RUN_CAP を明示して再実行する。
+`);
+        }
+      } catch {}
+    }
     console.error(`[run-cap] ${run} は 1実行あたり上限 ${runSlot.cap} 回に達したため実行しません。ORGIAST_LLM_RUN_CAP で変更可`);
     process.exit(RATE_CAP_EXIT);
   }
@@ -238,6 +262,11 @@ try {
   const json = await result.response.json();
   const text = json.choices?.[0]?.message?.content ?? '';
   const usage = json.usage ?? {};
+  if (healthProbe) {
+    const probeProviderAnswered = result.candidate.provider === probeProvider;
+    recordProbeResult({ provider: probeProvider, ok: probeProviderAnswered, text: probeProviderAnswered ? text.trim() : '',
+      error: probeProviderAnswered ? '' : `fallback: ${result.candidate.provider}/${result.candidate.model} が応答（${probeProvider} は失敗）`, file: probeFile });
+  }
   console.log(text.trim() || '(出力なし)');
   const cacheStats = [];
   if (usage.prompt_cache_hit_tokens != null) cacheStats.push(`cacheHit=${usage.prompt_cache_hit_tokens}`);
@@ -253,6 +282,7 @@ try {
   }
   console.error(`[${result.candidate.provider}:${result.candidate.model}] in=${usage.prompt_tokens || 0} out=${usage.completion_tokens || 0}tok${cacheSuffix}`);
 } catch (error) {
+  if (healthProbe) recordProbeResult({ provider: probeProvider, ok: false, error: error.message, file: probeFile });
   console.error(error.message);
   process.exitCode = meteredBlocked ? 75 : 1;
   if (meteredBlocked) {

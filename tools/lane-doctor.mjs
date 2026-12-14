@@ -261,6 +261,7 @@ export function releaseLaneProbeLock(lock) {
 // Codex の書き込み結果を read-back の成否で評価する。exit code が 0 でなくても
 // read-back が成功していれば生存と判定する（2026-11-18 PR#2331）。
 export function nativeWriteProbeResult(result, readBackOk) {
+  if ((result.code === 75 && /\[probe-budget\]/.test(result.text || '')) || /\[probe-shared\]/.test(result.text || '')) return result;
   if (readBackOk) return { viaChain: false, code: 0, text: `WRITE_OK${result.code === 0 ? '' : ` exit=${result.code}`}` };
   return { viaChain: probeViaChain(result.text, 'codex'), code: 1, text: `書き込み確認失敗 ${result.text || ''}` };
 }
@@ -271,7 +272,7 @@ export async function runNativeWriteProbe({ home, timeoutMs, workDir = laneProbe
   const run = (cmd, args) => new Promise(resolve => execFile(cmd, args, { cwd, env: { ...process.env, ORGIAST_HOME: home, ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'lane-doctor.mjs', CODEX_DO_CHEAP_FIRST: '0', CODEX_DO_SKIP_CURSOR_AGENT: '1' }, timeout: timeoutMs, windowsHide: true, maxBuffer: 256 * 1024 }, (e, stdout, stderr) => {
     const output = `${stdout || ''}\n${stderr || ''}`.trim();
     if (e?.killed || e?.signal) return resolve({ code: 1, timedOut: true, text: `タイムアウト(${Math.ceil(timeoutMs / 1000)}s) ${output}`.trim() });
-    resolve({ code: e ? 1 : 0, text: output });
+    resolve({ code: e ? e.code || 1 : 0, text: output });
   }));
   try {
     cwd = resetLaneProbeWorkDir(workDir);
@@ -367,13 +368,13 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
           if (i) await sleep(1500);
           try { result = await nativeWriteProbe({ home, timeoutMs: nativeTimeoutMs }); }
           catch { result = { code: 1, text: 'ネイティブ書き込み probe 起動失敗' }; }
-          if (result.code === 0) break;
+          if (result.code === 0 || (result.code === 75 && /\[probe-budget\]/.test(result.text || '')) || /\[probe-shared\]/.test(result.text || '')) break;
           if (result.busy) break;
           failures.push(result.text || '(出力なし)');
           if (result.timedOut) break;
         }
         const probeErrorText = result.text || '';
-        if (result.code !== 0 && !result.busy) result.text = `ネイティブ書き込み probe ${failures.length}回失敗(最終) ${failures.map((text, i) => `${i + 1}回目: ${text}`).join(' / ')}`;
+        if (result.code !== 0 && !result.busy && !/\[probe-budget\]|\[probe-shared\]/.test(result.text || '')) result.text = `ネイティブ書き込み probe ${failures.length}回失敗(最終) ${failures.map((text, i) => `${i + 1}回目: ${text}`).join(' / ')}`;
         return [p, { ...result, nativeRepair: true, probeErrorText, wslDistros }];
       }
       const dry = await probe(p, { home, timeoutMs: Math.min(15000, probeBudget), dryRun: true });
@@ -391,10 +392,18 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   const cooldown = readJson(path.join(dir, 'provider-cooldown.json')), routing = readJson(path.join(dir, 'routing-overrides.json'));
   let cooldownChanged = false, routingChanged = false;
   const recovered = new Set(), classifiedAutoProbes = new Set();
+  const preservedProbes = new Map();
   for (const [p, result] of results) {
     if (!result) continue;
     // 同じ固定フォルダーの点検中は今回の判定を見送り、稼働中レーンを停止扱いにしない。
     if (result.busy) continue;
+    const budgetSkipped = result.code === 75 && /\[probe-budget\]/.test(result.stderr || result.text || '');
+    const probeShared = /\[probe-shared\]/.test(result.stderr || result.text || '');
+    if (budgetSkipped || probeShared) {
+      preservedProbes.set(p, previous.lanes?.[p] || health.lanes[p]);
+      (health.probeResults ||= {})[p] = { skipped: budgetSkipped ? 'probe_budget' : 'probe_shared' };
+      continue;
+    }
     if (result.cached && !result.cached.alive) { health.lanes[p] = { ...result.cached, ...probeHistory(result.cached) }; continue; }
     const rawText = result.text || '', text = laneErrorText(rawText, p), stamp = new Date(now).toISOString();
     const model = retiredModel(rawText, p);
@@ -472,6 +481,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   if (cooldownChanged && !persist(path.join(dir, 'provider-cooldown.json'), cooldown, health)) health.repairs = health.repairs.filter(r => r.action !== 'cooldown_removed' || r.detail !== '実測成功');
   health.probedAt = new Date(now).toISOString();
   applyRealLaneHealth(health, home, now, classifiedAutoProbes);
+  for (const [provider, state] of preservedProbes) health.lanes[provider] = state;
   health.lanes['gemini-cli'] = directGeminiCliState(health.lanes.gemini, executable('gemini'));
   // billing は既存の OpenRouter 代替経路を使う。設定済みだけの状態では解除しない。
   if (health.lanes.openrouter?.alive && freshProbe(health.lanes.openrouter.lastProbeOkAt, now)) {
@@ -481,6 +491,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   }
   restoreExpiredDisabledLanes(health, home, now, recovered);
   applyDisabledLanes(health, home, now);
+  for (const [provider, state] of preservedProbes) health.lanes[provider] = state;
   orders(health, home);
   demoteBilling(health, home, now);
   await notifyLaneStops(health, { home, now, notify, budgetMs, started, platform, spawnImpl });

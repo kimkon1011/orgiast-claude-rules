@@ -20,6 +20,7 @@ import { isEntry } from './is-entry.mjs';
 import { getBeeperToken, getAccounts, beeperFetch, resolveBeeperTarget } from './beeper-api.mjs';
 import { stripHumanOnly } from './lib/handback-guard.mjs';
 import { humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
+import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
 
 export const DEFAULT_PORT = 23380;
 export const DEFAULT_ALLOWED_CIDRS = ['127.0.0.0/8', '192.168.0.0/24', '100.64.0.0/10'];
@@ -32,6 +33,8 @@ export const DEFAULT_CODE_PATHS = [
   path.join(TOOLS_DIR, 'is-entry.mjs'),
   path.join(TOOLS_DIR, 'beeper-api.mjs'),
   path.join(TOOLS_DIR, 'lib', 'human-ask.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'premise-check.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'premise-check-prompt.txt'),
   path.join(TOOLS_DIR, '..', 'config', 'human-ask-routes.json'),
 ];
 
@@ -214,6 +217,32 @@ export function createGatewayServer(opts) {
       if (askResult.decision === 'block') {
         log(403, { kind: 'send', reason: 'human-ask', codes: [...new Set(askResult.violations.map(v => v.code))] });
         return send(403, { message: 'human-ask-gate', violations: askResult.violations });
+      }
+      const routesConfig = humanAsk.routesConfig || loadRoutes();
+      const configuredSources = routesConfig.routes?.find(item => item.chatID === route.chatID)?.premiseSources
+        || routesConfig.premiseSources?.[route.chatID] || [];
+      const headerSources = String(req.headers['x-premise-source'] || '').split(',').map(value => value.trim()).filter(Boolean);
+      const sourceIDs = [...new Set([...configuredSources, ...headerSources])];
+      let messages = [], sources = [], retrievalFailed = false;
+      const read = async chatID => {
+        const response = await fetchImpl(`${upstreamBase.replace(/\/+$/, '')}/v1/chats/${encodeURIComponent(chatID)}/messages?limit=60`, {
+          headers: { Authorization: `Bearer ${getUpstreamToken()}` }, signal: AbortSignal.timeout(20000),
+        });
+        if (!response.ok) throw new Error('履歴取得失敗');
+        const normalized = normalizeBeeperMessages(await response.json());
+        if (!normalized.length || normalized.some(message => !Number.isFinite(Date.parse(message.at)))) throw new Error('履歴が空または不正');
+        return normalized;
+      };
+      try {
+        messages = await read(route.chatID);
+        for (const sourceID of sourceIDs) sources.push({ title: sourceID, text: formatThread(await read(sourceID)) });
+      } catch { retrievalFailed = true; }
+      const premise = await runPremiseGate({ action: validationText, chatID: route.chatID, messages, sources, routesConfig,
+        rechecked: String(req.headers['x-premise-rechecked'] || ''), entry: 'beeper-gateway', env: gateEnv,
+        home: humanAsk.home, judge: humanAsk.premiseJudge, logger: humanAsk.premiseLogger, retrievalFailed });
+      if (premise.decision === 'stop' && premiseMode(gateEnv) === 'block') {
+        log(403, { kind: 'send', reason: 'premise-check', verdicts: premise.results.map(item => item.verdict) });
+        return send(403, { message: premiseStopMessage(premise), premise });
       }
       const limit = checkSendLimit({ chatID: route.chatID, logPath });
       if (limit) { log(429, { kind: 'send', chatID: route.chatID }); return send(429, { message: limit }); }

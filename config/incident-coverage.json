@@ -34,6 +34,6 @@
     "30": { "label": "登録時のパスワード設定（カード空振り・人の操作4回）", "covers": [{ "type": "test", "path": "tools/credential-plan.test.mjs" }, { "type": "test", "path": "tools/credential-plan.e2e.test.mjs" }] },
     "32": { "label": "原価入り見積PDFの下書き添付", "covers": [{ "type": "test", "path": "tools/confidential-attachment.test.mjs" }, { "type": "test", "path": "tools/confidential-attachment-watch.test.mjs" }, { "type": "test", "path": "tools/gmail-draft.test.mjs" }] },
     "33": { "label": "人が直接入力したパスワードの保存漏れ", "covers": [{ "type": "test", "path": "tools/ai-account-ledger.test.mjs" }, { "type": "test", "path": "tools/credential-plan.test.mjs" }, { "type": "test", "path": "tools/credential-plan.e2e.test.mjs" }] },
-    "35": { "label": "発送計画の受取未確認と変更の未記録", "covers": [{ "type": "test", "path": "tools/ship-plan-gate.test.mjs" }, { "type": "rt", "id": "RT-31" }] }
+    "35": { "label": "発送計画の受取未確認と変更の未記録", "covers": [{ "type": "test", "path": "tools/premise-check.test.mjs" }, { "type": "test", "path": "tools/ship-plan-gate.test.mjs" }, { "type": "rt", "id": "RT-31" }] }
   }
 }

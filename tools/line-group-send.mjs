@@ -21,6 +21,7 @@ import { fetchHistory as fetchSendHistory } from './send-context-check.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { formatViolations, humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
 import { stripEvidenceTags } from './lib/action-evidence.mjs';
+import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
 import { APPROVAL_ID, hash, policyPath } from './lahaina-standing-policy.mjs';
 
 /** 任意の文字列を UUID v5 形式（SHA-256 ベース・決定論的）に変換する。同じ文字列→同じUUID。
@@ -33,11 +34,11 @@ export function strToUUID(s) {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-5${hex.slice(13,16)}-8${hex.slice(17,20)}-${hex.slice(20,32)}`;
 }
 
-const USAGE = '使い方: node tools/line-group-send.mjs --group <groupId|グループ名> --text-file <本文.txt> [--image <画像> ...] [--ask-ticket <id|path>]... [--retry-key <uuid>] [--standing-date <YYYY-MM-DD>] [--dry-run]';
+const USAGE = '使い方: node tools/line-group-send.mjs --group <groupId|グループ名> --text-file <本文.txt> [--image <画像> ...] [--ask-ticket <id|path>]... [--premise-source <chatID>]... [--premise-rechecked <理由>] [--retry-key <uuid>] [--standing-date <YYYY-MM-DD>] [--dry-run]';
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
 export function parseArgs(argv) {
-  const o = { images: [], askTickets: [], dryRun: false, skipContextCheck: false };
+  const o = { images: [], askTickets: [], premiseSources: [], dryRun: false, skipContextCheck: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     const v = argv[i + 1];
@@ -47,6 +48,8 @@ export function parseArgs(argv) {
     else if (a === '--text-file') { o.textFile = v; i += 1; }
     else if (a === '--image') { o.images.push(v); i += 1; }
     else if (a === '--ask-ticket') { o.askTickets.push(v); i += 1; }
+    else if (a === '--premise-source') { o.premiseSources.push(v); i += 1; }
+    else if (a === '--premise-rechecked') { o.premiseRechecked = v; i += 1; }
     else if (a === '--retry-key') { o.retryKey = v; i += 1; }
     else if (a === '--standing-date') { o.standingDate = v; i += 1; }
     else throw new Error(`不明なオプション: ${a}\n${USAGE}`);
@@ -162,6 +165,30 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const baseKey = UUID_RE.test(rawKey) ? rawKey : strToUUID(rawKey);
   const checkInput={channel:'line',to:groupId,text,draftId:o.retryKey || baseKey,draftReadAt};
   const checked=await (deps.consistencyCheck ?? assertSendConsistency)(checkInput,deps);
+  let premiseMessages = [], premiseSources = [], retrievalFailed = false;
+  try {
+    if (deps.premiseReadMessages) premiseMessages = normalizeBeeperMessages(await deps.premiseReadMessages(groupId));
+    else {
+      const url = `${s.SUPABASE_URL}/rest/v1/channel_messages?select=created_at,sender_name,body,attachments&channel=eq.line&external_thread_id=eq.${encodeURIComponent(groupId)}&order=created_at.desc&limit=60`;
+      const rows = await (await fetch(url, { headers: sbHeaders(s) })).json();
+      if (!Array.isArray(rows)) throw new Error('履歴取得失敗');
+      premiseMessages = rows.map(row => ({ at: row.created_at, sender: row.sender_name || '不明', text: row.body || '', attachments: row.attachments || [] }));
+      if (!premiseMessages.length || premiseMessages.some(message => !Number.isFinite(Date.parse(message.at)))) throw new Error('履歴が空または不正');
+    }
+    for (const sourceID of o.premiseSources) {
+      if (!deps.premiseReadMessages) throw new Error('追加チャットはBeeper取得関数が必要');
+      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await deps.premiseReadMessages(sourceID)), { now: deps.now || new Date() }) });
+    }
+  } catch { retrievalFailed = true; }
+  const premise = await runPremiseGate({ action: text, chatID: groupId, messages: premiseMessages, sources: premiseSources,
+    routesConfig: deps.routesConfig || loadRoutes(), rechecked: o.premiseRechecked, entry: 'line-group-send', env: gateEnv,
+    home: deps.home, judge: deps.premiseJudge, logger: deps.premiseLogger, now: deps.now || new Date(), retrievalFailed });
+  if (premise.decision === 'stop' && premiseMode(gateEnv) === 'block') {
+    throw Object.assign(new Error(premiseStopMessage(premise)), { code: 'PREMISE_BLOCKED', result: premise });
+  }
+  if ((premise.decision === 'stop' && premiseMode(gateEnv) === 'warn') || premise.decision === 'warn' || premise.warned) {
+    console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
+  }
   for (const [i, messages] of chunks.entries()) {
     const retryKey = i === 0 ? baseKey : randomUUID();
     const r = await fetch('https://api.line.me/v2/bot/message/push', {

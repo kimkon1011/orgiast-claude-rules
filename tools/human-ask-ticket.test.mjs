@@ -166,7 +166,7 @@ test('13. gateway は違反を403で止め、正しいチケットと挨拶は�
     const blocked = await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers, body: JSON.stringify({ text: F1 }) });
     assert.equal(blocked.status, 403); assert.equal(calls.length, 0); assert.match(fs.readFileSync(log, 'utf8'), /"reason":"human-ask"/);
     const passed = await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers: { ...headers, 'X-Human-Ask-Ticket': tickets.map(x => x.id).join(',') }, body: JSON.stringify({ text: F1 }) });
-    assert.equal(passed.status, 200); assert.equal(calls.length, 1);
+    assert.equal(passed.status, 200); assert.equal(calls.filter(call => call.init?.method === 'POST').length, 1);
     assert.equal((await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers, body: JSON.stringify({ text: F6 }) })).status, 200);
   });
 });
@@ -341,6 +341,6 @@ test('事故23：送信入口は承認だけの入稿依頼を止め、実行失
     assert.match(await blocked.text(), /SELF_EXECUTABLE/);
     assert.equal(calls.length, 0);
     assert.equal((await send(attempted)).status, 200);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.filter(call => call.init?.method === 'POST').length, 1);
   });
 });

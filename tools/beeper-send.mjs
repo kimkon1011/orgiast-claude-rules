@@ -28,6 +28,7 @@ import { prepareTemaSend } from './lib/unattended-tema.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { formatViolations, humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
+import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
 
 import { TITLE, assertStandingScope, claimStandingAttempt, findChat } from './lahaina-standing-policy.mjs';
 import { readHandoffApprovals } from './lib/kim-ai-handoff-approval.mjs';
@@ -162,7 +163,7 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
     && matchesBeeperText(message.text, text);
 }
 
-export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved } = {}) {
+export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages } = {}) {
   if (options.interceptor) {
     // scope承認がある金さん用AIへの定型差し戻しだけ。OTP本文を返信キューやログへ残さない。
     const { chatID, home, interceptor } = options;
@@ -293,9 +294,27 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   const checkInput={channel:'beeper',to:chatID,text,draftId:queueID,draftReadAt:options.draftReadAt || referenceAt,
     ...(Array.isArray(options.intendedChanges) && options.intendedChanges.length ? { intendedChanges: options.intendedChanges } : {})};
   const checked=await consistencyCheck(checkInput,{home,...consistencyDeps});
+  const routesConfig = options.routesConfig || loadRoutes();
+  let premiseMessages = [], premiseSources = [], retrievalFailed = false;
+  try {
+    premiseMessages = normalizeBeeperMessages(await premiseReadMessages(chatID, { limit: 60 }));
+    for (const sourceID of options.premiseSources || []) {
+      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadMessages(sourceID, { limit: 60 })), { now: clock() }) });
+    }
+  } catch { retrievalFailed = true; }
+  const premise = await runPremiseGate({ action: text, chatID, messages: premiseMessages, sources: premiseSources, routesConfig,
+    rechecked: options.premiseRechecked, entry: 'beeper-send', env: options.env || process.env, home, judge: premiseJudge,
+    logger: premiseLogger, now: clock(), retrievalFailed });
+  if (premise.decision === 'stop' && premiseMode(options.env || process.env) === 'block') {
+    throw Object.assign(new Error(premiseStopMessage(premise)), { exitCode: 6, result: premise });
+  }
+  if ((premise.decision === 'stop' && premiseMode(options.env || process.env) === 'warn') || premise.decision === 'warn' || premise.warned) {
+    console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
+  }
   writePreSendPass({ chatID, text, home });
   // 4. 送信
-  const result = await send(chatID, text, { ...(replyTo ? { replyToMessageID: replyTo } : {}), askTickets: options.askTickets || [] }, { env: { ...process.env, ORGIAST_HOME: home } });
+  const result = await send(chatID, text, { ...(replyTo ? { replyToMessageID: replyTo } : {}), askTickets: options.askTickets || [],
+    premiseSources: options.premiseSources || [], premiseRechecked: options.premiseRechecked }, { env: { ...process.env, ORGIAST_HOME: home } });
 
   if (!result || !result.pendingMessageID) {
     throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
@@ -377,6 +396,8 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   --ask-ticket <id|path> 人への依頼の棚卸しチケット（複数可）
   --image-notes <path> 添付を読んで記録した説明のJSON
   --save-dir <path> 添付の保存先
+  --premise-source <chatID> 追加で照合するチャット（複数可）
+  --premise-rechecked <理由> スレッドを再読した理由（10字以上）
 `);
     process.exit(1);
   }
@@ -389,6 +410,8 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   const receiptID = val('--receipt', '');
   const internalOptIn = has('--internal-opt-in');
   const askTickets = args.flatMap((v, i) => v === '--ask-ticket' && args[i + 1] ? [args[i + 1]] : []);
+  const premiseSources = args.flatMap((v, i) => v === '--premise-source' && args[i + 1] ? [args[i + 1]] : []);
+  const premiseRechecked = val('--premise-rechecked', '');
 
   if (has('--dry-run')) {
     if (!chatID || !bodyFile) { console.error('--dry-run にも --chat と --body-file が必要です'); return 1; }
@@ -417,7 +440,7 @@ export async function main(args = process.argv.slice(2), deps = {}) {
   try {
     const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
     const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
-    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn, askTickets }, deps);
+    const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn, askTickets, premiseSources, premiseRechecked }, deps);
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

@@ -169,7 +169,7 @@ export async function listMessages(chatID, { limit, cursor, direction } = {}, op
   return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { method: 'GET', query, ...options });
 }
 
-export async function sendMessage(chatID, text, { replyToMessageID, attachment, askTickets } = {}, options = {}) {
+export async function sendMessage(chatID, text, { replyToMessageID, attachment, askTickets, premiseSources, premiseRechecked } = {}, options = {}) {
   assertPreSendPass({ chatID, text, home: options.env?.ORGIAST_HOME || process.env.ORGIAST_HOME || os.homedir() });
   // A Beeper chat ID does not identify the recipients' Google accounts.
   await assertExternalLinks(text);
@@ -178,6 +178,8 @@ export async function sendMessage(chatID, text, { replyToMessageID, attachment, 
   if (attachment) body.attachment = attachment;
   const headers = { ...(options.headers || {}) };
   if (Array.isArray(askTickets) && askTickets.length) headers['X-Human-Ask-Ticket'] = askTickets.join(',');
+  if (Array.isArray(premiseSources) && premiseSources.length) headers['X-Premise-Source'] = premiseSources.join(',');
+  if (premiseRechecked) headers['X-Premise-Rechecked'] = premiseRechecked;
   return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { method: 'POST', body, ...options, headers });
 }
 

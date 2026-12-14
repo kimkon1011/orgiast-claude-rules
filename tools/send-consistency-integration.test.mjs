@@ -84,7 +84,7 @@ test('LINE channel/group: 検査NGならpushゼロ、成功後に後始末',asyn
  const request=async(_channel,opts)=>opts.query?{contacts:[{id:'C1',name:'group',active:true}]}:(pushes++,{ok:true,sentMessages:[{id:'m'}]});
  await assert.rejects(lineRun(['--to','C1','--body-file',file,'--send'],request,{consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(pushes,0);
  await lineRun(['--to','C1','--body-file',file,'--send'],request,{consistencyCheck:pass,cleanup:async()=>{cleaned++;}});assert.equal(pushes,1);
- const deps={home,loadSecrets:async()=>({LINE_CHANNEL_ACCESS_TOKEN:'mock'}),resolveGroup:async()=> 'C1',assertContextApproved:async()=>{},cleanup:async()=>{cleaned++;},fetchImpl:async url=>url.endsWith('/summary')?res({groupName:'group'}):(pushes++,res({sentMessages:[{id:'m'}]}))};
+ const deps={home,loadSecrets:async()=>({LINE_CHANNEL_ACCESS_TOKEN:'mock'}),resolveGroup:async()=> 'C1',assertContextApproved:async()=>{},cleanup:async()=>{cleaned++;},fetchImpl:async url=>url.endsWith('/summary')?res({groupName:'group'}):url.includes('/message/push')?(pushes++,res({sentMessages:[{id:'m'}]})):res([])};
  await assert.rejects(groupRun(['--group','group','--text-file',file],{...deps,consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(pushes,1);
  await groupRun(['--group','group','--text-file',file],{...deps,consistencyCheck:pass});assert.equal(pushes,2);assert.equal(cleaned,2);
 });

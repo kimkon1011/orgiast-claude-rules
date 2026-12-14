@@ -148,7 +148,7 @@ test('中継: 送信はテキストのみ・本文はログに残さない・上
     assert.equal((await post({ text: 'x', attachment: { uploadID: 'u' } })).status, 400);
     for (let i = 0; i < 3; i++) assert.equal((await post({ text: `本文${i}` })).status, 200);
     assert.equal((await post({ text: '4通目' })).status, 429);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.filter(call => call.method === 'POST').length, 3);
     assert.equal(fs.readFileSync(logPath, 'utf8').includes('本文'), false);
   });
 });
@@ -162,7 +162,7 @@ test('gateway入口は空約束を403で止め、具体期限つき約束を通�
     assert.ok((await blocked.json()).violations.some(item => item.code === 'EMPTY_PROMISE'));
     assert.equal(calls.length, 0);
     assert.equal((await post('届け先は本社（栃木県鹿沼市上野町281-4）でお願いします。12月12日15時までに作業届の控えをお送りします。')).status, 200);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.filter(call => call.method === 'POST').length, 1);
   });
 });
 

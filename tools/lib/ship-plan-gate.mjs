@@ -83,6 +83,7 @@ export function detectPremiseChange(messages, { since, selfSenders = [] } = {}) 
 }
 
 const normalizedHeader = value => String(value ?? '').replace(/[\s\u3000]+/g, '');
+const hasTrackingNumber = value => /\d{10,}/.test(String(value ?? '').replace(/[-\s\u3000]+/g, ''));
 
 export function parseItemRows(values) {
   if (!Array.isArray(values) || !Array.isArray(values[1])) return [];
@@ -92,7 +93,7 @@ export function parseItemRows(values) {
     const note = indexes.注意事項 < 0 ? '' : String(cells[indexes.注意事項] ?? '');
     const tracking = indexes.発送時問い合わせ番号 < 0 ? '' : String(cells[indexes.発送時問い合わせ番号] ?? '').trim();
     const plan = parsePlanLine(note);
-    if (!plan && !tracking) return [];
+    if (!plan && !hasTrackingNumber(tracking)) return [];
     return [{ row: offset + 3, no: indexes.NO < 0 ? '' : cells[indexes.NO], itemName: indexes.アイテム名 < 0 ? '' : cells[indexes.アイテム名], note, tracking, plan, ...(plan ? {} : { untagged: true }) }];
   });
 }

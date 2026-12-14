@@ -7,6 +7,7 @@ import { checkPlan, detectPremiseChange, parseItemRows, parsePlanLine, watchSpec
 const usage = '使い方: ship-plan-gate.mjs check (--text TEXT | --values-file FILE | --sheet ID [--tab アイテムリスト]) [--json] | watch --text TEXT [--row N] | premise --since ISO --messages-file FILE [--self 名前,名前]';
 const value = (args, flag, fallback) => { const i = args.indexOf(flag); return i < 0 ? fallback : args[i + 1]; };
 const missingValue = (args, flag) => args.includes(flag) && (!value(args, flag) || value(args, flag).startsWith('--'));
+const tableCell = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 
 function rowsFromText(text, row) {
   const plan = parsePlanLine(text);
@@ -29,7 +30,8 @@ export async function main(args = process.argv.slice(2), { output = console.log,
     if (args.includes('--json')) output(JSON.stringify(results, null, 2));
     else {
       output('行 | NO | アイテム名 | 判定 | 不足・問題');
-      for (const result of results) output(`${result.row ?? '-'} | ${result.no ?? ''} | ${result.itemName ?? ''} | ${result.untagged ? '警告: 発送計画なし' : result.verdict} | ${[...(result.missing || []), ...(result.problems || [])].join('・')}`);
+      for (const result of results) output([result.row ?? '-', result.no, result.itemName, result.untagged ? '警告: 発送計画なし' : result.verdict,
+        [...(result.missing || []), ...(result.problems || [])].join('・')].map(tableCell).join(' | '));
     }
     return results.some(result => result.verdict === 'VIOLATION') ? 2 : 0;
   }

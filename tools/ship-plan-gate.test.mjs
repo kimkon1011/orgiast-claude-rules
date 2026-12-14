@@ -110,3 +110,27 @@ test('T12 説明つきの未確認は空として扱う', () => {
   assert.equal(pending.verdict, 'PENDING');
   assert.ok(pending.missing.includes('受取人'));
 });
+
+test('T13 積込み済の行を除外し伝票番号の未タグ行だけ返す', () => {
+  const values = [[], ['NO', '注意事項', 'アイテム名', '発送時問い合わせ番号'],
+    [101, '', '倉庫積込み', '積込み済(JIT 便)'],
+    [102, '', 'ヤマト便', '2790-0878-4806'],
+    [103, '', '別便', '303272020446']];
+  const rows = parseItemRows(values);
+  assert.deepEqual(rows.map(row => ({ no: row.no, tracking: row.tracking, untagged: row.untagged })), [
+    { no: 102, tracking: '2790-0878-4806', untagged: true },
+    { no: 103, tracking: '303272020446', untagged: true },
+  ]);
+});
+
+test('T14 CLI表出力はアイテム名の改行と連続空白をまとめる', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-plan-gate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'values.json');
+  fs.writeFileSync(file, JSON.stringify([[], ['NO', '注意事項', 'アイテム名', '発送時問い合わせ番号'],
+    [104, '', '折りたたみ\n  テーブル', '303272020446']]));
+  const checked = spawnSync(process.execPath, [CLI, 'check', '--values-file', file], { encoding: 'utf8' });
+  assert.equal(checked.status, 0, checked.stderr);
+  assert.match(checked.stdout, /3 \| 104 \| 折りたたみ テーブル \| 警告: 発送計画なし \|/);
+  assert.doesNotMatch(checked.stdout, /折りたたみ\r?\n/);
+});

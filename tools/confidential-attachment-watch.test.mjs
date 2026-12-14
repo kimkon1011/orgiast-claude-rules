@@ -24,7 +24,8 @@ function setup(t, { to = 'customer@example.com', text = '原価 利益率', file
       if (/\/messages\?/u.test(url)) return response({ messages: [{ id: 'message1' }] });
       if (url.includes('/attachments/')) return response({ data: Buffer.from(text).toString('base64url') });
       if (url.includes('format=raw')) return response({ message: { ...message, raw: rawBytes.toString('base64url') } });
-      if (options.method === 'PUT') { message.payload.headers[1].value = config.subjectPrefix + subject; return response({ id: 'draft1', message: { id: message.id } }); }
+      if (options.method === 'POST' && url.includes('/drafts')) { message.payload.headers[1].value = config.subjectPrefix + subject; return response({ id: 'new-draft-id', message: { id: 'updated-message', threadId: 'thread1', payload: message.payload } }); }
+      if (options.method === 'DELETE' && url.includes('/drafts/')) return new Response(null, { status: 204 });
       if (url.includes('/messages/message1?format=full')) return response(message);
       if (url.includes('/messages/message1?format=metadata')) return response({ id: message.id, payload: { headers: message.payload.headers } });
       if (url.includes('format=full')) return response({ id: 'draft1', message });
@@ -146,11 +147,11 @@ test('--max は CLI で受け付け、非整数・非監査指定を無通信で
   }
 });
 
-test('下書きをバックアップし、折り返し Subject だけを PUT、threadId と本文のバイトを保持する', async t => {
+test('下書きをバックアップし、POST→GET→DELETE で件名だけを変えた下書きに作り直す', async t => {
   const fixture = setup(t), { deps, calls, inbox, home, rawBytes } = fixture;
   const result = await runWatch({ deps }); assert.equal(result.ok, true);
-  const put = calls.find(call => call.method === 'PUT'); assert.ok(put);
-  const updated = JSON.parse(put.body).message; assert.equal(updated.threadId, 'thread1');
+  const post = calls.find(call => call.method === 'POST'); assert.ok(post);
+  const updated = JSON.parse(post.body).message; assert.equal(updated.threadId, 'thread1');
   const bytes = Buffer.from(updated.raw, 'base64url'), source = bytes.toString('latin1');
   const subject = source.match(/^Subject: ([\s\S]*?)(?:\r\n(?![ \t]))/mu)[1];
   assert.equal(decodeMimeSubject(subject), config.subjectPrefix + '合成資料');
@@ -160,17 +161,38 @@ test('下書きをバックアップし、折り返し Subject だけを PUT、t
   const backupDir = path.join(home, '.claude/state/confidential-attachment-watch/backup');
   assert.deepEqual(fs.readFileSync(path.join(backupDir, fs.readdirSync(backupDir)[0])), rawBytes);
   assert.equal(inbox.length, 1); assert.match(inbox[0].text, /取り消し方: バックアップ/); assert.match(inbox[0].text, /customer@example.com/);
-  assert.match(fs.readFileSync(path.join(home, 'gb-reports/push-outbox/confidential-attachment-draft1.md'), 'utf8'), /送らないでください/);
+  const outbox = fs.readFileSync(path.join(home, 'gb-reports/push-outbox/confidential-attachment-draft1.md'), 'utf8');
+  assert.match(outbox, /送らないでください/); assert.match(outbox, /旧下書き: draft1/); assert.match(outbox, /新下書き: new-draft-id/); assert.match(outbox, /バックアップ:/);
+  assert.match(result.status, /旧ID: draft1/); assert.match(result.status, /新ID: new-draft-id/); assert.match(result.status, /バックアップ:/);
   const fetched = calls.filter(call => call.url.includes('/attachments/')).length;
   const second = await runWatch({ deps }); assert.equal(second.ok, true); assert.equal(inbox.length, 1);
   assert.equal(calls.filter(call => call.url.includes('/attachments/')).length, fetched);
-  assert.equal(calls.filter(call => call.method === 'PUT').length, 1);
+  assert.equal(calls.some(call => call.method === 'PUT'), false);
+  assert.deepEqual(calls.filter(call => ['POST', 'DELETE'].includes(call.method)).map(call => call.method), ['POST', 'DELETE']);
 });
 test('社内宛てのみは取得・変更・報告しない。Bcc の社外宛ては対象', async t => {
   const fixture = setup(t, { to: 'staff@orgiast.jp' });
   await runWatch({ deps: fixture.deps }); assert.equal(fixture.inbox.length, 0); assert.equal(fixture.calls.some(call => call.url.includes('/attachments/') || call.method === 'PUT'), false);
   fixture.message.payload.headers.push({ name: 'Bcc', value: 'customer@example.com' });
   await runWatch({ deps: fixture.deps }); assert.equal(fixture.inbox.length, 1);
+});
+test('新しい下書きの件名が読み戻しで不一致なら新下書きだけを削除し、元を残す', async t => {
+  const fixture = setup(t), base = fixture.deps.fetchImpl;
+  fixture.deps.fetchImpl = async (url, options = {}) => {
+    if (url.includes('/drafts/new-draft-id?format=full')) {
+      fixture.calls.push({ url, ...options });
+      return response({ id: 'new-draft-id', message: { ...fixture.message, payload: { ...fixture.message.payload, headers: fixture.message.payload.headers.map(header => header.name === 'Subject' ? { ...header, value: '不一致' } : header) } } });
+    }
+    return base(url, options);
+  };
+  const result = await runWatch({ deps: fixture.deps });
+  const stage = Object.values(result.stages)[0];
+  assert.equal(result.ok, false); assert.match(stage.errors[0].error, /件名確認が不一致/);
+  assert.deepEqual(fixture.calls.filter(call => ['POST', 'DELETE'].includes(call.method)).map(call => [call.method, new URL(call.url).pathname.split('/').at(-1)]), [['POST', 'drafts'], ['DELETE', 'new-draft-id']]);
+  assert.equal(fixture.inbox.length, 0);
+  const state = JSON.parse(fs.readFileSync(path.join(fixture.home, '.claude/state/confidential-attachment-watch.json')));
+  assert.ok(Object.values(state.actions)[0].backup); assert.equal(Object.values(state.actions)[0].oldId, 'draft1');
+  assert.equal(Object.keys(state.processed).length, 0);
 });
 test('Drive の全ドライブ・時間条件で PDF を検査して改名、元名を保存する', async t => {
   const fixture = setup(t, { to: 'staff@orgiast.jp', files: [{ id: 'file1', name: '御見積書_合成.pdf', version: '1', capabilities: { canRename: true } }, { id: 'file2', name: config.renamePrefix + '見積.pdf', capabilities: { canRename: true } }] });
@@ -180,6 +202,23 @@ test('Drive の全ドライブ・時間条件で PDF を検査して改名、元
   assert.equal(search.searchParams.get('corpora'), 'allDrives'); assert.equal(search.searchParams.get('includeItemsFromAllDrives'), 'true'); assert.equal(search.searchParams.get('supportsAllDrives'), 'true');
   assert.match(search.searchParams.get('q'), /createdTime > .* or modifiedTime >/);
   const state = JSON.parse(fs.readFileSync(path.join(fixture.home, '.claude/state/confidential-attachment-watch.json'))); assert.equal(state.drive.file1.originalName, '御見積書_合成.pdf');
+});
+test('Drive PATCH 403 は renameBlocked として一度だけ報告し、errors や未計測にしない', async t => {
+  const fixture = setup(t, { to: 'staff@orgiast.jp', files: [{ id: 'file1', name: 'estimate.pdf', version: '1', modifiedTime: 'v1', capabilities: { canRename: true } }] });
+  const base = fixture.deps.driveApi;
+  fixture.deps.driveApi = async (...args) => {
+    if (args[2]?.method === 'PATCH') throw Object.assign(new Error('GWS request rejected'), { status: 403 });
+    return base(...args);
+  };
+  const first = await runWatch({ deps: fixture.deps }); const stage = first.stages['Drive PDF'];
+  assert.equal(first.ok, true); assert.equal(stage.errors.length, 0); assert.equal(stage.hits[0].renameBlocked, true);
+  assert.match(first.status, /改名できず/); assert.doesNotMatch(first.status, /未計測/);
+  assert.equal(fixture.inbox.length, 1); assert.match(fixture.inbox[0].text, /estimate\.pdf/); assert.match(fixture.inbox[0].text, /drive\.google\.com\/file\/d\/file1\/view/);
+  const patches = fixture.calls.filter(call => call.method === 'PATCH').length;
+  const second = await runWatch({ deps: fixture.deps });
+  assert.equal(second.ok, true); assert.equal(fixture.inbox.length, 1); assert.equal(fixture.calls.filter(call => call.method === 'PATCH').length, patches);
+  const state = JSON.parse(fs.readFileSync(path.join(fixture.home, '.claude/state/confidential-attachment-watch.json')));
+  assert.equal(state.drive.file1.renameBlocked, true); assert.equal(state.drive.file1.done, true);
 });
 test('Drive media は 413 後だけ config.users の主体で直接 GET を一度試す', async t => {
   const fixture = setup(t, { to: 'staff@orgiast.jp', files: [{ id: 'file1', name: 'estimate.pdf', version: '1', capabilities: { canRename: true } }] });
@@ -232,12 +271,11 @@ test('既に禁止件名なら二重付与せず、件名以外は変えない',
   assert.match(Buffer.from(markSubject(raw, 'test', config.subjectPrefix), 'base64url').toString(), /X-Keep: yes\n\nbody$/);
 });
 
-test('件名更新で messageId が変わり、報告が失敗しても元のバックアップで再開する', async t => {
+test('作り直しで messageId が変わり、報告が失敗しても元のバックアップと新IDで再開する', async t => {
   const fixture = setup(t), baseFetch = fixture.deps.fetchImpl, baseInbox = fixture.deps.addItem;
   let first = true;
   fixture.deps.fetchImpl = async (url, options) => {
     const result = await baseFetch(url, options);
-    if (options.method === 'PUT') { fixture.message.id = 'updated-message'; return response({ id: 'draft1', message: { id: 'updated-message' } }); }
     return result;
   };
   fixture.deps.addItem = async (...args) => { if (first) { first = false; throw new Error('合成の報告失敗'); } return baseInbox(...args); };
@@ -245,7 +283,8 @@ test('件名更新で messageId が変わり、報告が失敗しても元のバ
   assert.equal((await runWatch({ deps: fixture.deps })).ok, true);
   assert.equal(fixture.inbox.length, 1); assert.match(fixture.inbox[0].text, /取り消し方: バックアップ/);
   assert.equal(fixture.calls.filter(call => call.url.includes('/attachments/')).length, 1);
-  assert.equal(fixture.calls.filter(call => call.method === 'PUT').length, 1);
+  assert.equal(fixture.calls.filter(call => call.method === 'POST').length, 1);
+  assert.equal(fixture.calls.some(call => call.method === 'PUT'), false);
   await runWatch({ deps: fixture.deps }); assert.equal(fixture.inbox.length, 1);
 });
 test('検査設定の変更ではキャッシュを使わず再検査し、dry-run も毎回取得する', async t => {

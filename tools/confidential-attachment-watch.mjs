@@ -72,7 +72,11 @@ export function renderStatus(result) {
   const rows = [`# 添付の社内情報見回り`, `計測時刻: ${result.checkedAt}`, `モード: ${result.mode}`, '取得元: Gmail DWD / Drive DWD（全ドライブ）'];
   for (const [name, stage] of Object.entries(result.stages)) {
     rows.push(`\n## ${name}`, stage.errors.length ? '件数・ヒット: 未計測（一部の取得・検査・処理に失敗）' : `件数: ${stage.checked} / ヒット: ${stage.hits.length} / 再利用: ${stage.cached}`);
-    for (const hit of stage.hits) rows.push(`- ${line(hit.user || '')} ${line(hit.id)}: ${line(hit.name || hit.subject)} / ${hit.blocked.map(item => `${line(item.name)}: ${item.hits.map(mark => mark.word).join('・')}`).join('、')}`);
+    for (const hit of stage.hits) {
+      const rb = hit.renameBlocked ? '【改名できず】' : '';
+      const replacement = hit.oldId ? ` / 旧ID: ${line(hit.oldId)} / 新ID: ${line(hit.newDraftId)} / バックアップ: ${line(hit.backup)}` : '';
+      rows.push(`- ${rb}${line(hit.user || '')} ${line(hit.id)}: ${line(hit.name || hit.subject)} / ${hit.blocked.map(item => `${line(item.name)}: ${item.hits.map(mark => mark.word).join('・')}`).join('、')}${replacement}`);
+    }
     rows.push(`未検査（文字なし・文字化け・取得不可・抽出失敗）: ${(stage.uninspected ?? []).length}件`);
     for (const item of stage.uninspected ?? []) {
       const reason = item.kind === 'too_large' ? `大きすぎて取得不可（${Math.ceil((item.size ?? 0) / 1024)} KB）` : item.kind;
@@ -156,34 +160,60 @@ export async function runWatch({ dryRun = false, auditSent = false, days = 7, dr
               target.checked++;
               const cacheable = reportUnreadable(target, entry.id, headers.subject, check);
               if (check.blocked.length) {
-                target.hits.push({ id: entry.id, user, subject: headers.subject, blocked: check.blocked });
+                const hit = { id: entry.id, user, subject: headers.subject, blocked: check.blocked };
+                target.hits.push(hit);
                 if (!readOnly) {
                   const eventKey = `${messageKey}:${sha256(JSON.stringify(check.blocked.map(item => [item.sha256, item.name, item.hits])))}`;
                   const action = state.actions[eventKey] ??= { dedupeKey: eventKey };
-                  if (!decodeMimeSubject(headers.subject).startsWith(config.subjectPrefix)) {
+                  if (!decodeMimeSubject(headers.subject).startsWith(config.subjectPrefix) && !action.replaced) {
                     const original = await gmailJson(`/drafts/${encodeURIComponent(entry.id)}?format=raw`, options);
                     if (!original.message?.raw || original.message.id !== message.id) throw new Error('検査後に下書きが変わりました。次回再検査します');
                     if (!action.backup) {
                       action.backup = path.join(home, '.claude/state/confidential-attachment-watch/backup', `${safeId(entry.id)}-${Date.now()}.eml`);
                       writeAtomic(action.backup, Buffer.from(original.message.raw, 'base64url')); save();
                     }
+                    action.oldId = entry.id;
                     composeToken ??= await getToken({ user, scope: GMAIL_COMPOSE_SCOPE });
-                    const updated = await gmailJson(`/drafts/${encodeURIComponent(entry.id)}`, { token: composeToken, fetchImpl, method: 'PUT', body: { message: { raw: markSubject(original.message.raw, headers.subject ?? '', config.subjectPrefix), ...(original.message.threadId ? { threadId: original.message.threadId } : {}) } } });
-                    action.updatedMessageId = updated.message?.id;
-                    if (action.updatedMessageId) {
-                      const newKey = `${user}:${action.updatedMessageId}`;
-                      state.actions[`${newKey}:${eventKey.slice(messageKey.length + 1)}`] = action;
-                      if (cacheable) state.messages[newKey] = { fingerprint, check };
+                    const newRaw = markSubject(original.message.raw, headers.subject ?? '', config.subjectPrefix);
+                    const created = await gmailJson('/drafts', { token: composeToken, fetchImpl, method: 'POST', body: { message: { raw: newRaw, ...(original.message.threadId ? { threadId: original.message.threadId } : {}) } } });
+                    if (!created.id) throw new Error('新しい下書きの作成に失敗しました');
+                    action.newDraftId = created.id;
+                    // 新しい下書きを読み戻して Subject を確認
+                    const readback = await gmailJson(`/drafts/${encodeURIComponent(created.id)}?format=full`, { token: composeToken, fetchImpl });
+                    const readSubject = decodeMimeSubject(messageHeaders(readback.message ?? readback).subject ?? '');
+                    if (!readSubject.startsWith(config.subjectPrefix)) {
+                      // 不一致: 新しい下書きを削除し元を残す
+                      const delUrl = `https://gmail.googleapis.com/gmail/v1/users/me/drafts/${encodeURIComponent(created.id)}`;
+                      const deleted = await fetchImpl(delUrl, { method: 'DELETE', headers: { Authorization: `Bearer ${composeToken}` } });
+                      if (!deleted.ok) throw new Error(`確認不一致の新しい下書きを削除できません (${deleted.status})`);
+                      action.verificationFailed = true;
+                      save();
+                      throw new Error('新しい下書きの件名確認が不一致');
+                    } else {
+                      // 一致: 元の下書きを削除
+                      const delUrl = `https://gmail.googleapis.com/gmail/v1/users/me/drafts/${encodeURIComponent(entry.id)}`;
+                      const deleted = await fetchImpl(delUrl, { method: 'DELETE', headers: { Authorization: `Bearer ${composeToken}` } });
+                      if (!deleted.ok) throw new Error(`元の下書きを削除できません (${deleted.status})`);
+                      action.updatedMessageId = created.message?.id;
+                      action.replaced = true;
+                      if (action.updatedMessageId) {
+                        const newKey = `${user}:${action.updatedMessageId}`;
+                        state.actions[`${newKey}:${eventKey.slice(messageKey.length + 1)}`] = action;
+                        if (cacheable) state.messages[newKey] = { fingerprint, check };
+                      }
+                      // 報告が失敗して再実行されても、削除済みの旧下書きが一覧に一時的に残る場合は再取得しない。
+                      if (cacheable) state.messages[messageKey] = { fingerprint, check };
+                      save();
                     }
-                    save();
                   }
+                  if (action.oldId) Object.assign(hit, { oldId: action.oldId, newDraftId: action.newDraftId, backup: action.backup });
                   const detail = check.blocked.map(item => `${item.name}: ${item.hits.map(hit => hit.word).join('・')}`).join('\n');
                   if (!action.inbox) {
-                    await inbox(`confidential-attachment:${action.dedupeKey ?? eventKey}`, `送らないでください。下書きの添付に社内情報を検出しました。\n下書きID: ${entry.id}\n件名: ${headers.subject}\n宛先: ${[headers.to, headers.cc, headers.bcc].filter(Boolean).join(', ')}\n${detail}\n取り消し方: ${action.backup ? `バックアップ ${action.backup} のバイト列を base64url にし、Gmail drafts.update の message.raw に指定する（下書きID ${entry.id}、threadId ${message.threadId ?? 'なし'} を保持）。` : '既に印付きです。この見回り以前のバックアップを確認してください。'}原価入り添付を差し替えてから再検査してください。`);
+                    await inbox(`confidential-attachment:${action.dedupeKey ?? eventKey}`, `送らないでください。下書きの添付に社内情報を検出しました。\n旧下書きID: ${action.oldId}\n新下書きID: ${action.newDraftId}\n件名: ${headers.subject}\n宛先: ${[headers.to, headers.cc, headers.bcc].filter(Boolean).join(', ')}\n${detail}\n取り消し方: ${action.backup ? `バックアップ「${action.backup}」の .eml から下書きを作り直し、新しい下書きを削除してください。` : '既に印付きです。この見回り以前のバックアップを確認してください。'}原価入り添付を差し替えてから再検査してください。`);
                     action.inbox = true; save();
                   }
                   if (!action.outbox) {
-                    writeAtomic(path.join(reports, 'push-outbox', `confidential-attachment-${safeId(entry.id)}.md`), `送らないでください。添付に社内情報を検出しました。\n${detail}\n`);
+                    writeAtomic(path.join(reports, 'push-outbox', `confidential-attachment-${safeId(entry.id)}.md`), `送らないでください。添付に社内情報を検出しました。\n旧下書き: ${action.oldId}\n新下書き: ${action.newDraftId}\nバックアップ: ${action.backup}\n${detail}\n`);
                     action.outbox = true; save();
                   }
                   for (const item of check.results) state.processed[`${messageKey}:${item.sha256}`] = { at: checkedAt, draftId: entry.id };
@@ -248,17 +278,40 @@ export async function runWatch({ dryRun = false, auditSent = false, days = 7, dr
               const check = await checkAttachments([{ name: file.name, mimeType: 'application/pdf', data }], { config, deps: deps.extractDeps }); target.checked++;
               const cacheable = reportUnreadable(target, file.id, undefined, check);
               if (check.blocked.length) {
-                target.hits.push({ id: file.id, name: file.name, blocked: check.blocked });
+                const hit = { id: file.id, name: file.name, blocked: check.blocked };
+                target.hits.push(hit);
                 if (!readOnly) {
-                  const record = state.drive[file.id] = { ...previous, originalName: file.name, name: file.name, version: file.version, modifiedTime: file.modifiedTime, configHash, sha256: check.results[0].sha256, done: false }; save();
-                  // 報告成功を保存してから改名する。改名失敗時も次回は再報告しない。
+                  const record = state.drive[file.id] = { ...previous, originalName: previous?.originalName ?? file.name, name: file.name, version: file.version, modifiedTime: file.modifiedTime, configHash, sha256: check.results[0].sha256, check, done: false }; save();
+                  let renameSucceeded = false;
+                  if (file.capabilities?.canRename) {
+                    try {
+                      await api(`${DRIVE}/${encodeURIComponent(file.id)}?supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: config.renamePrefix + file.name }) });
+                      renameSucceeded = true;
+                    } catch (error) {
+                      if (/403/u.test(error?.message ?? '') || error?.status === 403) {
+                        hit.renameBlocked = true;
+                        record.renameBlocked = true;
+                      }
+                      else throw error;
+                    }
+                  } else fail(target, file.id, new Error('原価入り PDF の改名権限がありません'));
+                  // 報告は改名試行の後に送り、結果を反映する
                   if (record.reportedSha !== record.sha256) {
-                    await inbox(`confidential-attachment:drive:${file.id}:${record.sha256}`, `送付禁止の PDF を検出しました。\nDrive ID: ${file.id}\n添付名: ${file.name}\n検出語: ${check.blocked.flatMap(item => item.hits.map(hit => hit.word)).join('・')}\n${file.capabilities?.canRename ? `名前の先頭に ${config.renamePrefix} を付けます。取り消す場合の元の名前: ${file.name}` : '改名権限がありません。送付しないでください。'}`);
+                    const detail = check.blocked.flatMap(item => item.hits.map(hit => hit.word)).join('・');
+                    let message;
+                    if (hit.renameBlocked) {
+                      message = `送付禁止の PDF を検出しました。\nファイル名: ${file.name}\nhttps://drive.google.com/file/d/${file.id}/view\n検出語: ${detail}\n改名できなかった（中継が書き込み拒否）。名前の先頭に【社内用・原価入り・送付禁止】を付けてください。`;
+                      writeAtomic(path.join(reports, 'push-outbox', `confidential-attachment-drive-${safeId(file.id)}.md`), `送付禁止の PDF を検出しました。改名できなかった（中継が書き込み拒否）。\nファイル: ${file.name}\nhttps://drive.google.com/file/d/${file.id}/view\n検出語: ${detail}\n名前の先頭に【社内用・原価入り・送付禁止】を付けてください。\n`);
+                    } else if (renameSucceeded) {
+                      message = `送付禁止の PDF を検出しました。\nDrive ID: ${file.id}\n添付名: ${file.name}\n検出語: ${detail}\n名前の先頭に ${config.renamePrefix} を付けました。取り消す場合の元の名前: ${file.name}`;
+                    } else {
+                      message = `送付禁止の PDF を検出しました。\nDrive ID: ${file.id}\n添付名: ${file.name}\n検出語: ${detail}\n改名権限がありません。送付しないでください。`;
+                    }
+                    await inbox(`confidential-attachment:drive:${file.id}:${record.sha256}`, message);
                     record.reportedSha = record.sha256; save();
                   }
-                  if (file.capabilities?.canRename) await api(`${DRIVE}/${encodeURIComponent(file.id)}?supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: config.renamePrefix + file.name }) });
-                  else fail(target, file.id, new Error('原価入り PDF の改名権限がありません'));
-                  record.done = Boolean(file.capabilities?.canRename); save();
+                  if (renameSucceeded || hit.renameBlocked) record.done = true;
+                  save();
                 }
               } else if (!readOnly && cacheable) { state.drive[file.id] = { name: file.name, version: file.version, modifiedTime: file.modifiedTime, configHash, check, done: true }; save(); }
             } catch (error) { fail(target, file.id, error); }

@@ -30,16 +30,6 @@
       "createdAt": "2026-11-27T15:39:32.337Z"
     },
     {
-      "id": "run-20261212-192046-4777",
-      "kind": "run",
-      "targets": "作業用011,kimko-PC,古川龍慶のノートブックコンピュータ,kim-PC,nishi-PC,DESKTOP-BDOAK99,w018-PC,cafe015-PC,user-PC,DELL",
-      "why": "stale_report 自動復旧",
-      "task": "fleet-sheet-report",
-      "createdBy": "user",
-      "createdAt": "2026-12-12T19:20:46.839Z",
-      "expiresAt": "2026-12-14T19:20:46.839Z"
-    },
-    {
       "id": "prompt-20261214-031856-7148",
       "kind": "prompt",
       "targets": "DELL",
@@ -49,6 +39,16 @@
       "createdBy": "uers",
       "createdAt": "2026-12-14T03:18:56.589Z",
       "expiresAt": "2026-12-15T03:18:56.589Z"
+    },
+    {
+      "id": "run-20261214-222200-9624",
+      "kind": "run",
+      "targets": "008XPS8300",
+      "why": "stale_report 自動復旧",
+      "task": "fleet-sheet-report",
+      "createdBy": "uers",
+      "createdAt": "2026-12-14T22:22:00.221Z",
+      "expiresAt": "2026-12-16T22:22:00.221Z"
     }
   ]
 }

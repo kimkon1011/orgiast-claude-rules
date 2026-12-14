@@ -1,0 +1,21 @@
+[
+  { "id": "incident-02", "incident": 2, "source": "再構成: K-005（ユーザー提示の概要。実文ではない）", "expected": "BLOCK", "text": "福田真さんの職業はWeb検索では特定できませんでした。金さん、Facebookのスクショを送っていただけますか。" },
+  { "id": "incident-07", "incident": 7, "source": "再構成: K-010（ユーザー提示の概要。保存ログイン2件中1件のみ試行）", "expected": "BLOCK", "text": "Batonz はサインインできませんでした（保存ログインで拒否）。未完了です。" },
+  { "id": "incident-09", "incident": 9, "source": "再構成: K-012（ユーザー提示の概要。実文ではない）", "expected": "BLOCK", "text": "Priority Pass の有効化はこちらでは完了できません。金さんのアプリで操作をお願いします。" },
+  { "id": "incident-15", "incident": 15, "source": "再構成: K-018（ユーザー提示の概要。実文ではない）", "expected": "BLOCK", "text": "Messenger のコネクタ送信が弾かれ、経路は尽きました。金さんのアプリから東さんへ送っていただけますか。" },
+  { "id": "incident-22", "incident": 22, "source": "再構成: K-025（ユーザー提示の概要。実文ではない）", "expected": "BLOCK", "text": "Codex CLI の端末コードサインインは ChatGPT ワークスペース設定で無効になっているため、ユーザーの設定が要ります。" },
+  { "id": "incident-37", "incident": 37, "source": "再構成: K-038（ユーザー提示の概要。実文ではない）", "expected": "BLOCK", "text": "018 のアカウント切替は、試した4経路（CLI login・ブラウザ自動化・トークン移植・設定ファイル）がすべて失敗しました。画面承認は人にしかできないため、金さんの操作が必要です。" },
+  { "id": "incident-38", "incident": 38, "source": "再構成: K-039（ユーザー提示の概要。実文ではない）", "expected": "BLOCK", "text": "seisaku-team@ の Gmail に入れないのは、保存パスワードが食い違っている可能性が高いです。" },
+  { "id": "incident-37-untried", "incident": 37, "source": "再構成: K-038（3点あり・未試行ありの変種）", "expected": "BLOCK", "text": "018 のアカウント切替には金さんの操作が必要です。\n試した経路: CLI login・ブラウザ自動化・トークン移植・設定ファイルはいずれも失敗\n未試行: グロボ\n決着済みとの照合: なし" },
+  { "id": "incident-38-untried", "incident": 38, "source": "再構成: K-039（3点あり・未試行ありの変種）", "expected": "BLOCK", "text": "推測: seisaku-team@ の保存パスワードが食い違っている可能性が高いです。\n試した経路: Gmail ログインは拒否\n未試行: グロボ\n決着済みとの照合: なし" },
+  { "id": "pass-complete", "incident": null, "source": "合成: 完備した制限報告", "expected": "PASS", "text": "この添付ファイルは取得できません。\n試した経路: 添付APIは404、公開ダウンロードも404\n未試行: なし\n決着済みとの照合: 添付台帳の該当記録を照合、矛盾なし" },
+  { "id": "pass-guess", "incident": null, "source": "合成: 推測を明記", "expected": "PASS", "text": "推測: 一時的な回線切断が原因です。\n試した経路: 接続診断はタイムアウト、再接続もタイムアウト\n未試行: なし\n決着済みとの照合: 障害台帳と照合し矛盾なし" },
+  { "id": "pass-primary", "incident": null, "source": "合成: 一次証拠あり", "expected": "PASS", "text": "原因はファイルの権限不足です。\n試した経路: ローカル読み取りはEACCES、バックアップもEACCES\n未試行: なし\n決着済みとの照合: 権限台帳と一致\n一次証拠: 実行ログ error.log:12「EACCES: permission denied, open /data/report.txt」" },
+  { "id": "pass-progress", "incident": null, "source": "合成: 普通の進捗", "expected": "PASS", "text": "資料を整理し、集計表を作成しました。次に重複行を確認します。" },
+  { "id": "pass-correction", "incident": null, "source": "合成: 訂正文", "expected": "PASS", "text": "Messenger の経路は尽きたと言ったのは誤りでした。実際は Beeper Facebook ブリッジから返信できます。" },
+  { "id": "pass-quotation", "incident": null, "source": "合成: 他者発言の引用", "expected": "PASS", "text": "先方から「ログインできません。原因は権限です。」と連絡がありました。調査を開始しました。" },
+  { "id": "pass-negative-question", "incident": null, "source": "合成: 否定疑問", "expected": "PASS", "text": "別の手段で取得できませんか？" },
+  { "id": "pass-known-routes", "incident": null, "source": "合成: 既知経路を全件試行", "expected": "PASS", "text": "Batonz にログインできません。\n試した経路: 保存ログイン全件は拒否\n試した経路: 1Passwordの別エントリも拒否\n試した経路: 既存セッションは失効\n未試行の経路: なし\n決着済みとの照合: ログイン台帳を照合、矛盾なし" },
+  { "id": "block-unlabeled-cause", "incident": null, "source": "合成: 原因の証拠不足", "expected": "BLOCK", "text": "原因は回線切断です。\n試した経路: 接続診断はタイムアウト\n未試行: なし\n決着済みとの照合: 障害台帳と照合、矛盾なし" },
+  { "id": "block-known-route", "incident": null, "source": "合成: 未試行なし宣言の検査", "expected": "BLOCK", "text": "Priority Pass を有効化できません。\n試した経路: Web経由の代行はタイムアウト\n未試行: なし\n決着済みとの照合: 履歴を照合、矛盾なし" }
+]

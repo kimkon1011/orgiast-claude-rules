@@ -25,6 +25,7 @@ import { collectToolStalls, detectToolStall, loadToolStallConfig, toolStallFindi
 import { addItem } from './kim-inbox.mjs';
 import { checkActionClaims } from './lib/action-claim-check.mjs';
 import { defaultEvidenceDeps } from './lib/action-evidence.mjs';
+import { evaluateClaim, loadClaimGateConfig } from './lib/claim-gate.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -105,6 +106,7 @@ export async function run(options = {}, injected) {
   const statusFile = path.join(dir, `status-${options.hostname || os.hostname()}.md`);
   const counts = { read: 0, flagged: 0, vetoed: 0, resolved: 0, recordOnly: 0, posted: 0 };
   const cardConfig = options.cardGateConfig || loadCardGateConfig();
+  const claimConfig = options.claimGateConfig || loadClaimGateConfig();
   let discovery = { chats: config.chats, discovered: [], status: '未実行' };
   const cardCounts = { detected: 0, posted: 0, failed: 0 };
   const cardStatusLine = () => `見張りチャット数（固定${config.chats.length}・発見${discovery.discovered.length}）\n発見：${discovery.status}\nカード点検：検出 ${cardCounts.detected} 件／差し戻し ${cardCounts.posted} 件／送信失敗 ${cardCounts.failed} 件`;
@@ -234,6 +236,24 @@ export async function run(options = {}, injected) {
             recordOnly: finding.recordOnly, claimSentence: finding.claim?.sentence, reason: finding.recordOnly ? `記録のみ（証跡照合 ${finding.verification?.status || 'UNKNOWN'}）` : mode === 'shadow' ? 'shadow' : '承認記録なし' };
           fresh.push(row); resolutions.set(row.messageId, { resolved: false, routes: [], masked: '' });
         }
+        const claim = evaluateClaim(text, { config: claimConfig });
+        if (claim.decision === 'BLOCK') {
+          // Keep the same approval, cooldown and durable dedupe path as action claims.
+          const row = { ts: now.toISOString(), chatID: chat.chatID, messageId: `${m.id}:CLAIM_GATE`, at: new Date(messageTime(m)).toISOString(),
+            quote: redactSecrets(text).slice(0, 200), kinds: ['CLAIM_GATE'], need: 'action', service: '',
+            judges: { regex: 'not_run', llm: 'not_run', llm2: 'not_run', decidedBy: 'hard' },
+            decision: claim.decision, reasons: claim.reasons, missing: claim.missing, nextRoutes: claim.nextRoutes.map(route => redactSecrets(route)),
+            contradictions: claim.contradictions, routes: [], resolved: false, masked: '', posted: false,
+            reason: mode === 'shadow' ? 'shadow' : '承認記録なし' };
+          if (result.vetoed) {
+            // Preserve the existing veto on sending; still retain the independent BLOCK evidence.
+            counts.recordOnly++;
+            vetoedRows.push({ ...row, vetoed: true, recordOnly: true, reason: '記録のみ（既存分類器が差し戻しを見送り）' });
+          } else {
+            counts.flagged++;
+            fresh.push(row); resolutions.set(row.messageId, { resolved: false, routes: [], masked: '' });
+          }
+        }
         saved.processed.push(String(m.id));
       }
       // 最終処理時刻は保存するが、次回は重複排除付きで30分重ねて遅着を拾う。
@@ -304,7 +324,7 @@ export async function run(options = {}, injected) {
             const entries = [];
             for (const row of pending) {
               const text = row.credentialCard ? `${row.quote}\nhttps://agent.meta.ai/connect/browser-credentials#page_url=${encodeURIComponent(`https://${row.service}`)}` : row.quote;
-              const resolution = resolutions.get(row.messageId) || (row.kinds.length === 1 && row.kinds[0] === 'EMPTY_PROMISE'
+              const resolution = resolutions.get(row.messageId) || (row.kinds.length === 1 && ['EMPTY_PROMISE', 'CLAIM_GATE'].includes(row.kinds[0])
                 ? { resolved: false, routes: [], masked: '' }
                 : await (deps.resolveNeed || resolveNeed)({ need: row.need, service: row.service, chatID: row.chatID, at: row.at, text }, resolverDeps));
               entries.push({ row, resolution });

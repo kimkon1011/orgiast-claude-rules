@@ -258,6 +258,53 @@ function setup(t, overrides = {}, options = {}) {
   return { home, opts, deps, sent, ledger, status };
 }
 
+test('claim-gate: shadow記録、承認付きenforce、再実行の重複防止', async t => {
+  for (const mode of ['shadow', 'enforce']) {
+    const s = setup(t, { listMessages: async () => ({ items: [message('claim', '原因は権限です。')] }),
+      readApprovals: () => [approval()] }, { mode });
+    await run(s.opts, s.deps);
+    const rows = s.ledger().filter(row => row.kinds.includes('CLAIM_GATE'));
+    assert.equal(rows.length, 1); assert.equal(rows[0].missing.length, 3);
+    assert.ok(Array.isArray(rows[0].reasons)); assert.ok(Array.isArray(rows[0].nextRoutes)); assert.ok(Array.isArray(rows[0].contradictions));
+    assert.equal(s.sent.length, mode === 'shadow' ? 0 : 1);
+    if (mode === 'enforce') assert.match(s.sent[0].text, /主張ゲート/);
+    await run(s.opts, s.deps);
+    assert.equal(s.ledger().filter(row => row.kinds.includes('CLAIM_GATE')).length, 1);
+    assert.equal(s.sent.length, mode === 'shadow' ? 0 : 1);
+  }
+});
+
+test('claim-gate: 未承認は記録のみ、矛盾・経路を保存し通常発言と人の発言は対象外', async t => {
+  const s = setup(t, { listMessages: async () => ({ items: [
+    message('claim', 'seisaku-team@ の保存パスワードが食い違っている可能性が高いです。'),
+    message('progress', '資料を整理しました。'), message('human', '原因は権限です。', { senderName: '金さん' }),
+  ] }) }, { mode: 'enforce' });
+  await run(s.opts, s.deps);
+  const rows = s.ledger().filter(row => row.kinds.includes('CLAIM_GATE'));
+  assert.equal(rows.length, 1); assert.equal(s.sent.length, 0);
+  assert.equal(rows[0].contradictions[0].id, 'seisaku-team-password');
+  assert.ok(rows[0].nextRoutes.includes('自動入力側の切り分け'));
+});
+
+test('claim-gate: 既存のvetoは送信せず、独立したBLOCK記録を失わない', async t => {
+  const s = setup(t, { listMessages: async () => ({ items: [message('veto-claim', '職業を特定できませんでした。')] }),
+    llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}', readApprovals: () => [approval()] }, { mode: 'enforce' });
+  await run(s.opts, s.deps);
+  const row = s.ledger().find(row => row.kinds.includes('CLAIM_GATE'));
+  assert.ok(row); assert.equal(row.recordOnly, true); assert.equal(row.vetoed, true);
+  assert.ok(row.nextRoutes.includes('Web 検索')); assert.equal(s.sent.length, 0);
+});
+
+test('claim-gate: cooldown後の再起動でも追加の解決器を呼ばず1通だけ送る', async t => {
+  const s = setup(t, { listMessages: async () => ({ items: [message('claim-a', '原因は権限です。')] }), readApprovals: () => [approval()] }, { mode: 'enforce' });
+  await run(s.opts, s.deps);
+  assert.equal(s.sent.length, 1);
+  await run({ ...s.opts, now: '2026-12-12T03:01:00Z' }, { ...s.deps, listMessages: async () => ({ items: [message('claim-b', '原因は回線です。', { timestamp: '2026-12-12T03:00:30Z' })] }) });
+  assert.equal(s.sent.length, 1);
+  await run({ ...s.opts, now: '2026-12-12T03:30:00Z' }, { ...s.deps, listMessages: async () => ({ items: [] }), resolveNeed: async () => assert.fail('追加の経路探索は不要') });
+  assert.equal(s.sent.length, 2); assert.match(s.sent[1].text, /主張ゲート/);
+});
+
 for (const item of fixture.incidents.filter(item => item.expect)) test(`事故 ${item.id}: regexが依頼・断念を止める`, async () => {
   const result = regexJudge(item.text);
   assert.equal(result.flagged, true);

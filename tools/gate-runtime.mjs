@@ -15,6 +15,8 @@ function readRollout() { try { return JSON.parse(fs.readFileSync(path.join(tools
 const hostName = () => process.env.ORGIAST_HOSTNAME || os.hostname();
 export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), hostname = hostName(), now = Date.now() } = {}) {
   const entry = manifest?.gates?.[name];
+  if (name === 'claim-gate-stop' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === 'カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める') return 'deny';
   if (['grobo-exec-gate', 'rules-write-gate'].includes(name) && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否') return 'deny';
   if (name === 'progress-handoff-check' && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-02 金さん: 停止未報告・社内連絡未送信・PC委譲先送りを差し戻す') return 'deny';
   if (name === 'user-code-input-gate' && entry?.rollout === 'deny'
@@ -53,6 +55,9 @@ if (name === 'mail-send-approval-gate' && entry?.rollout === 'deny' && entry.imm
     && entry.immediatePolicy === '2026-11-17 user 指示: 組織指示案の全体字数実測を Stop で必須化') return 'deny';
   if (name === 'shared-worktree-git-guard' && entry?.rollout === 'deny'
     && entry.immediatePolicy === '2026-11-21 user 指示: 共有作業ツリーで他セッションの変更を巻き込む Git 操作を拒否') return 'deny';
+  // 本番の取り違えは業務直結かつ事故席が pilot 外のため、初受信・非pilot PC も即時deny。
+  if (name === 'vercel-deploy-target-guard' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === '2026-12-10 実害: 学会アプリ本番が別アプリ（assign-app）のビルドで約14時間上書きされた') return 'deny';
   if (entry?.legacy === true && entry.rollout === 'deny') return 'deny';
   const isPilot = Array.isArray(manifest?.pilotHosts) && manifest.pilotHosts.some(host => sameFleetPc(host, hostname));
   if (entry?.pilotDeny === true && isPilot) return 'deny';

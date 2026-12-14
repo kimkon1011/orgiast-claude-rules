@@ -1,0 +1,182 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { syncOne, validatePinnedParent, appendUsageSections } from './gbreports-drive-sync.mjs';
+import { createHash } from 'node:crypto';
+
+const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
+
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sync-'));
+  const local = join(dir, 'summary.md');
+  writeFileSync(local, '# current\n', 'utf8');
+  return { dir, local, remoteName: 'summary-011.md' };
+}
+
+function deps(overrides = {}) {
+  const calls = { search: 0, create: 0, patch: [], logs: [] };
+  return {
+    calls,
+    value: {
+      skipEnsureKimEditor: true,
+      log: (line) => { calls.logs.push(line); },
+      impersonate: 'seisaku-team@orgiast.jp',
+      get: async id => ({ id, parents: [parent], trashed: false }),
+      search: async () => { calls.search += 1; return []; },
+      create: async () => { calls.create += 1; return { id: 'created-id', modifiedTime: '2026-12-12T00:00:00Z' }; },
+      patch: async (fileId) => { calls.patch.push(fileId); return { id: fileId, modifiedTime: '2026-12-12T00:00:00Z' }; },
+      ...overrides,
+    },
+  };
+}
+
+test('固定 fileId があれば検索せず、その fileId だけを PATCH する', async (t) => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'fixed-id', hash: 'old' } };
+  const d = deps();
+  await syncOne('token', f, state, d.value);
+  assert.equal(d.calls.search, 0);
+  assert.equal(d.calls.create, 0);
+  assert.deepEqual(d.calls.patch, ['fixed-id']);
+});
+
+test('名前検索失敗では新規作成しない', async (t) => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const d = deps({ search: async () => { d.calls.search += 1; throw new Error('HTTP 503'); } });
+  await assert.rejects(syncOne('token', f, {}, d.value), /HTTP 503/);
+  assert.equal(d.calls.create, 0);
+  assert.deepEqual(d.calls.patch, []);
+});
+
+test('検索成功0件なら1回だけ作成し fileId を状態へ記録する', async (t) => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = {};
+  const d = deps();
+  await syncOne('token', f, state, d.value);
+  assert.equal(d.calls.search, 1);
+  assert.equal(d.calls.create, 1);
+  assert.deepEqual(d.calls.patch, []);
+  assert.equal(state[f.remoteName].fileId, 'created-id');
+});
+
+test('同名複数では API 名義の最新だけを固定して PATCH する', async (t) => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = {};
+  const files = [
+    { id: 'other-new', modifiedTime: '2026-12-12T03:00:00Z', lastModifyingUser: { emailAddress: 'other@example.com' } },
+    { id: 'api-old', modifiedTime: '2026-12-12T01:00:00Z', lastModifyingUser: { emailAddress: 'seisaku-team@orgiast.jp' } },
+    { id: 'api-new', modifiedTime: '2026-12-12T02:00:00Z', lastModifyingUser: { emailAddress: 'seisaku-team@orgiast.jp' } },
+  ];
+  const d = deps({ search: async () => { d.calls.search += 1; return files; } });
+  const result = await syncOne('token', f, state, d.value);
+  assert.equal(d.calls.create, 0);
+  assert.deepEqual(d.calls.patch, ['api-new']);
+  assert.equal(state[f.remoteName].fileId, 'api-new');
+  assert.deepEqual(result.duplicates, ['other-new', 'api-old', 'api-new']);
+  assert.deepEqual(d.calls.logs, ['summary-011.md: 同名重複 selected=api-new ids=other-new,api-old,api-new']);
+});
+
+test('PATCH 失敗でも別名や新規ファイルを作らない', async (t) => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'fixed-id', hash: 'old' } };
+  const d = deps({ patch: async (fileId) => { d.calls.patch.push(fileId); throw new Error('PATCH 500'); } });
+  await assert.rejects(syncOne('token', f, state, d.value), /PATCH 500/);
+  assert.equal(d.calls.search, 0);
+  assert.equal(d.calls.create, 0);
+  assert.deepEqual(d.calls.patch, ['fixed-id']);
+});
+
+test('退避された固定 ID は内容が同じでも解除して名前検索からやり直す', async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'archived', hash: createHash('sha256').update('# current\n').digest('hex') } };
+  const d = deps({ get: async () => ({ parents: ['archive'] }), search: async () => { d.calls.search++; return [{ id: 'canonical' }]; } });
+  await syncOne('token', f, state, d.value);
+  assert.equal(d.calls.search, 1);
+  assert.deepEqual(d.calls.patch, ['canonical']);
+  assert.equal(d.calls.create, 0);
+  assert.equal(state[f.remoteName].fileId, 'canonical');
+});
+
+for (const mode of ['moved', 'trashed', '404']) test(`固定 ID の ${mode} 後、検索0件なら作成`, async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'old' } };
+  const d = deps({ get: async () => {
+    if (mode === '404') throw new Error('404 not found');
+    return { parents: mode === 'moved' ? ['archive'] : [parent], trashed: mode === 'trashed' };
+  } });
+  await syncOne('token', f, state, d.value);
+  assert.equal(d.calls.create, 1);
+  assert.equal(state[f.remoteName].fileId, 'created-id');
+});
+
+test('親取得エラーでは状態を消さず、検索・作成・PATCH しない', async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'old' } };
+  const d = deps({ get: async () => { throw new Error('403 forbidden'); } });
+  await assert.rejects(syncOne('token', f, state, d.value), /403/);
+  assert.equal(state[f.remoteName].fileId, 'old');
+  assert.equal(d.calls.search + d.calls.create + d.calls.patch.length, 0);
+});
+
+test('退避後に検索が失敗しても古い固定 ID は状態から除外される', async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'old' } };
+  const d = deps({ get: async () => ({ parents: ['archive'] }), search: async () => { throw new Error('503'); } });
+  await assert.rejects(syncOne('token', f, state, d.value), /503/);
+  assert.equal(state[f.remoteName], undefined);
+  assert.equal(d.calls.create, 0);
+});
+
+test('直下で内容も同じなら GET 後スキップ、PATCH しない', async t => {
+  const f = fixture(); t.after(() => rmSync(f.dir, { recursive: true, force: true }));
+  const state = { [f.remoteName]: { fileId: 'fixed', hash: createHash('sha256').update('# current\n').digest('hex') } };
+  let gets = 0;
+  const d = deps({ get: async () => { gets++; return { parents: [parent] }; } });
+  assert.equal((await syncOne('token', f, state, d.value)).skipped, true);
+  assert.equal(gets, 1);
+  assert.equal(d.calls.search + d.calls.create + d.calls.patch.length, 0);
+});
+
+test('data 同期の親は gb-reports 直下ではなく、そのファイルの同期先', async () => {
+  const state = { 'sub/data.json': { fileId: 'data-file' } };
+  await validatePinnedParent('token', state, 'sub/data.json', 'data-subfolder', { get: async () => ({ parents: ['data-subfolder'] }) });
+  assert.equal(state['sub/data.json'].fileId, 'data-file');
+  await validatePinnedParent('token', state, 'sub/data.json', 'data-subfolder', { get: async () => ({ parents: [parent] }) });
+  assert.equal(state['sub/data.json'], undefined);
+});
+
+// ── appendUsageSections tests ──
+
+test('appendUsageSections: 節ファイルが2つともあるとき、本文の後ろに指定の順で連結される', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-14 12:00:00 JST\n- 週間使用率: 50%\n- リセット日時: 2026-12-15 00:00:00 JST\n- 理由: なし\n';
+  writeFileSync(join(dir, 'cc-usage-099-section.md'), '## Claude Code 使用量\n| 項目 | 値 |\n|---|---|\n| 最大 | 80% |\n', 'utf8');
+  writeFileSync(join(dir, 'cheap-ai-aggregate-099-section.md'), '## 安いAI 24時間集計\n| モデル | 回数 |\n|---|---|\n| deepseek | 10 |\n', 'utf8');
+  const result = appendUsageSections(base, '099', dir);
+  assert.ok(result.includes('## Claude Code 使用量'));
+  assert.ok(result.includes('## 安いAI 24時間集計'));
+  const ccIdx = result.indexOf('## Claude Code 使用量');
+  const cheapIdx = result.indexOf('## 安いAI 24時間集計');
+  assert.ok(ccIdx < cheapIdx, 'cc-usage が cheap-ai-aggregate より先に出現する');
+});
+
+test('appendUsageSections: 節ファイルが1つも無いとき、本文がそのまま返る', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-14 12:00:00 JST\n- 週間使用率: 50%\n- リセット日時: 2026-12-15 00:00:00 JST\n- 理由: なし\n';
+  const result = appendUsageSections(base, '099', dir);
+  assert.equal(result, base);
+});
+
+test('appendUsageSections: 本文に既に同じ見出しがあるとき、その節が二重に足されない', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-14 12:00:00 JST\n## Claude Code 使用量\n| 項目 | 値 |\n';
+  writeFileSync(join(dir, 'cc-usage-099-section.md'), '## Claude Code 使用量\n| 項目 | 値 |\n| 最大 | 80% |\n', 'utf8');
+  const result = appendUsageSections(base, '099', dir);
+  const matches = result.match(/## Claude Code 使用量/g);
+  assert.equal(matches.length, 1);
+});

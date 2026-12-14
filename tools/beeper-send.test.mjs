@@ -12,6 +12,10 @@ import { beeperSend } from './beeper-send.mjs';
 import { checkPreSendReply } from './lib/pre-send-reply-check.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-beeper-send-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
+
 const cliPath = fileURLToPath(new URL('./test-fixtures/beeper-consistency-cli.mjs', import.meta.url));
 
 test('送信前の再指示blockはexitCode 4で送信・合格マーカーを作らない', async t => {
@@ -63,6 +67,22 @@ test('--internal-opt-inと未登録chatはINTERNAL_OPT_IN_NOT_INTERNALで停止�
 test('--internal-opt-in無しはcontext承認へinternalOptInを渡さない', async t => {
   const { approvalInput } = await captureContextApproval(t, { internalOptIn: false, registered: true });
   assert.equal(Object.hasOwn(approvalInput, 'internalOptIn'), false);
+});
+
+test('空約束はチケット無しでexit 5、具体期限つき約束はゲートを通る', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const chatID = '!external-empty-promise:beeper.local';
+  const run = async (id, text) => {
+    const { receiptId } = setupQueue(home, id);
+    const bodyFile = path.join(home, `${id}.txt`); fs.writeFileSync(bodyFile, text);
+    return beeperSend({ home, chatID, bodyFile, queueID: id, receiptID: receiptId, skipHandbackGuard: true }, {
+      readMessages: async () => ({ items: [] }), assertContextApproved: async () => { throw Object.assign(new Error('gate passed'), { code: 'GATE_PASSED' }); },
+    });
+  };
+  await assert.rejects(() => run('promise-p3', 'ありがとうございます。届け先の住所は確認してすぐこちらから返します。（AIが代理で送信しています）'),
+    error => error.exitCode === 5 && error.result.violations.some(item => item.code === 'EMPTY_PROMISE') && !error.result.violations.some(item => item.code === 'NO_TICKET'));
+  await assert.rejects(() => run('promise-n9', '届け先は本社（栃木県鹿沼市上野町281-4）でお願いします。12月12日15時までに作業届の控えをお送りします。'),
+    error => error.code === 'GATE_PASSED');
 });
 
 function createTempDir() {
@@ -522,7 +542,7 @@ test('送信前ガード: 差し戻し文面は dry-run でも exit 4', async t 
   assert.match(result.stderr, /送信を止めました/);
 });
 
-test('送信前ガード: HUMAN-ONLY 付きの dry-run は通り、通常文面も通る', async t => {
+test('送信前ガード: HUMAN-ONLY 付き依頼も human-ask-gate で止まり、通常文面は通る', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-handback-ok-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const bodyFile = path.join(home, 'body.txt');
@@ -532,7 +552,7 @@ test('送信前ガード: HUMAN-ONLY 付きの dry-run は通り、通常文面�
     '--body-file', bodyFile,
     '--dry-run',
   ], { ORGIAST_HOME: home });
-  assert.equal(tagged.code, 0);
+  assert.equal(tagged.code, 5);
   fs.writeFileSync(bodyFile, 'はい、承知しました', 'utf8');
   const ok = await runCli([
     '--chat', '!chat1:localhost',

@@ -300,7 +300,7 @@ export function deterministicVerdict(evidence, now) {
 export function askLlm(prompt, { spawnImpl = spawnSync } = {}) {
   const tool = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
   // llm-ask 内部の FALLBACK_CHAIN が groq → gemini → openrouter などへ自動で落とす。
-  const result = spawnImpl(process.execPath, [tool, '--category', 'classification', '--provider', 'groq', '--max', '160', prompt], { encoding: 'utf8', timeout: 90000, windowsHide: true });
+  const result = spawnImpl(process.execPath, [tool, '--category', 'classification', '--provider', 'groq', '--max', '160', prompt], { env: { ...process.env, ORGIAST_CALLER: 'auto-progress-watch.mjs' }, encoding: 'utf8', timeout: 90000, windowsHide: true });
   if (result.error || result.status !== 0) return null;
   return String(result.stdout || '').trim() || null;
 }

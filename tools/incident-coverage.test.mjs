@@ -47,9 +47,15 @@ test('covered/pending/overdue/uncovered/broken/orphan を判定する', t => {
   assert.equal(fresh.counts.uncovered, 2);
 });
 
-test('実物の対応表は1..N連番で、fixture/test/RT参照がすべて解決する', () => {
+test('実物の対応表は別案件29〜31を除いて連番で、fixture/test/RT参照がすべて解決する', () => {
   const keys = Object.keys(realCoverage.entries).map(Number);
-  assert.deepEqual(keys, Array.from({ length: Math.max(...keys) }, (_, i) => i + 1));
+  // HANDOFF: 29〜31 は別案件のため、この変更では登録しない。後で登録された場合も検査する。
+  assert.deepEqual(keys.filter(no => no < 29 || no > 31), Array.from({ length: Math.max(...keys) }, (_, i) => i + 1).filter(no => no < 29 || no > 31));
+  assert.deepEqual(realCoverage.entries['32'].covers, [
+    { type: 'test', path: 'tools/confidential-attachment.test.mjs' },
+    { type: 'test', path: 'tools/confidential-attachment-watch.test.mjs' },
+    { type: 'test', path: 'tools/gmail-draft.test.mjs' },
+  ]);
   const list = parseIncidentList(keys.map(no => `${no}. 2026-12-12、架空${no}：本文`).join('\n'));
   const result = checkCoverage({ list, coverage: realCoverage, repoRoot: ROOT, now: '2026-12-12T22:00:00+09:00', listModifiedTime: '2026-12-12T21:00:00+09:00' });
   assert.equal(result.counts.broken, 0);

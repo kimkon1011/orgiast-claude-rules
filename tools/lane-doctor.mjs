@@ -343,7 +343,7 @@ export function shouldSkipLiveProbe(state = {}, now = Date.now()) {
   const cooldownMs = reason === 'quota_wait' ? 6 * 60 * 60 * 1000 : 60 * 60 * 1000;
   return Number.isFinite(last) && last > 0 && now - last < cooldownMs;
 }
-export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, providers = [], probeRetries = 1 } = {}) {
+export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, runWsl = spawnSync, providers = [], probeRetries = 1 } = {}) {
   const started = Date.now(), dir = path.join(home, '.claude');
   const health = laneDoctorQuick({ home, now, save: false, platform, spawnImpl });
   const previous = readJson(path.join(dir, 'lane-health.json'));
@@ -439,16 +439,23 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         else if (/blocked by read-only sandbox|sandbox:\s*read-only|Read-only file system|EROFS/i.test(text) || /spawn .*ENOENT|codex.*not found|is not recognized/i.test(text)) Object.assign(health.lanes[p], { reason: 'dead:physical_operation', tried: 'Windows ネイティブ(danger-full-access)でファイル作成・read-back', userFix: '管理者 PowerShell で wsl.exe --install --no-distribution を実行して Windows を再起動する。' });
       }
       const wslServiceFailure = p === 'codex' && /Wsl\/Service|ERROR_SERVICE_DISABLED|LxssManager|\bHCS\b|サービスは無効|cannot be started|要素が見つかりません/i.test(text);
-      const missingWslWithShortError = p === 'codex' && String(result.probeErrorText ?? text).trim().length < 5 && (result.wslDistros == null || result.wslDistros === '');
+      const shortWslProbeError = platform === 'win32' && p === 'codex' && String(result.probeErrorText ?? text).trim().length < 5;
+      let failedWslVerboseCheck = false;
+      if (health.lanes[p].reason === 'probe_failed' && shortWslProbeError) {
+        let verbose;
+        try { verbose = await runWsl('wsl.exe', ['--list', '--verbose'], { timeout: 10_000, encoding: 'utf8', windowsHide: true }); }
+        catch (error) { verbose = { status: null, error }; }
+        failedWslVerboseCheck = verbose?.error?.code === 'ETIMEDOUT' || verbose?.status !== 0;
+      }
       const unresponsiveWslProbe = platform === 'win32' && p === 'codex' && (result.timedOut || /(?:WSL|wsl\.exe|LxssManager).{0,160}(?:timed?\s*out|unresponsive|not responding|hung|hang|frozen|stuck|無応答|応答(?:が)?(?:ありません|なし)|固着)|(?:timed?\s*out|unresponsive|not responding|hung|hang|frozen|stuck|無応答|応答(?:が)?(?:ありません|なし)|固着).{0,160}(?:WSL|wsl\.exe|LxssManager)/is.test(text));
       if (unresponsiveWslProbe && (health.lanes[p].reason === 'probe_failed' || health.lanes[p].reason === 'probe_failed:timeout')) Object.assign(health.lanes[p], {
         reason: 'dead:physical_operation',
         tried: 'Codex probe のタイムアウト・出力から WSL サービスの無応答または固着を確認',
         userFix: '管理者権限で WSL サービスを再起動する。必要なら管理者 PowerShell で wsl.exe --shutdown 後に WSL を再起動する。'
       });
-      if (health.lanes[p].reason === 'probe_failed' && (wslServiceFailure || missingWslWithShortError)) Object.assign(health.lanes[p], {
+      if (health.lanes[p].reason === 'probe_failed' && (wslServiceFailure || failedWslVerboseCheck)) Object.assign(health.lanes[p], {
         reason: 'dead:physical_operation',
-        tried: 'Codex probe と WSL ディストリビューション列挙で WSL サービス状態を確認',
+        tried: 'Codex probe と wsl.exe --list --verbose（10秒上限）で WSL サービス状態を確認',
         userFix: '管理者 PowerShell で LxssManager サービスを開始するか、wsl.exe --install --no-distribution を実行して Windows を再起動する。'
       });
       if (health.lanes[p].reason === 'probe_failed' && missingKeyPattern.test(text)) health.lanes[p].reason = 'missing_key';

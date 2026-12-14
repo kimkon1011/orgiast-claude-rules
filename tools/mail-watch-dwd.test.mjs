@@ -339,3 +339,155 @@ test('help subcommand via CLI', () => {
   assert.equal(proc.status, 0, `exit code 0, got ${proc.status}: ${proc.stderr}`);
   assert.ok(proc.stdout.includes('mail-watch-dwd.mjs'), 'help text visible');
 });
+
+// ── 7. 追跡項目 ──
+
+function writeFollowupConfig(items, instructionId = 'instruction-014') {
+  const configPath = path.join(tmpDir, 'followups.json');
+  fs.writeFileSync(configPath, JSON.stringify({ instructionId, items }), 'utf8');
+  return configPath;
+}
+
+function followupItem(overrides = {}) {
+  return {
+    id: 'hdflower-reply',
+    label: '先方からの返信',
+    query: 'from:example.com',
+    since: '2026-12-09T00:00:00+09:00',
+    enabled: true,
+    ...overrides,
+  };
+}
+
+test('runFollowups: hits 0 stays unresolved and does not append summary', async () => {
+  setup();
+  try {
+    const { runFollowups } = await import(MODULE_URL);
+    const configPath = writeFollowupConfig([followupItem()]);
+    const summaryFile = path.join(tmpDir, 'summary.md');
+    const result = await runFollowups({
+      user: 'seisaku-team@orgiast.jp', configPath, outDir: mailWatchDir, summaryFile,
+      search: async () => ({ messages: [] }),
+      now: new Date('2026-12-14T12:34:00+09:00'),
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.items[0].status, '未解消');
+    assert.equal(result.items[0].count, 0);
+    assert.equal(fs.existsSync(summaryFile), false);
+  } finally {
+    cleanup();
+  }
+});
+
+test('runFollowups: excludes messages before since and with excluded labels', async () => {
+  setup();
+  try {
+    const { runFollowups } = await import(MODULE_URL);
+    const configPath = writeFollowupConfig([followupItem({ match: { excludeLabels: ['DRAFT'] } })]);
+    const result = await runFollowups({
+      configPath, outDir: mailWatchDir,
+      search: async () => ({ messages: [
+        fakeMsg('old', { internalDate: String(Date.parse('2026-12-08T23:59:59+09:00')) }),
+        fakeMsg('draft', { internalDate: String(Date.parse('2026-12-10T10:00:00+09:00')), labels: ['DRAFT'] }),
+      ] }),
+    });
+    assert.equal(result.items[0].status, '未解消');
+    assert.equal(result.items[0].count, 0);
+  } finally {
+    cleanup();
+  }
+});
+
+test('runFollowups: newly resolved appends exactly once and preserves existing summary', async () => {
+  setup();
+  try {
+    const { runFollowups } = await import(MODULE_URL);
+    const configPath = writeFollowupConfig([followupItem({
+      match: { text: '返信', subject: 'ご回答', from: '花屋', to: 'seisaku', labels: ['SENT'], excludeLabels: ['DRAFT'] },
+    })], '20261214-014');
+    const summaryFile = path.join(tmpDir, 'summary.md');
+    fs.writeFileSync(summaryFile, '既存内容', 'utf8');
+    const hit = fakeMsg('reply-1', {
+      internalDate: String(Date.parse('2026-12-10T09:15:00+09:00')),
+      subject: 'ご回答：返信します', snippet: '返信内容です',
+      from: '花屋 <flower@example.com>', to: 'seisaku-team@orgiast.jp', labels: ['SENT'],
+    });
+    const args = {
+      configPath, outDir: mailWatchDir, summaryFile,
+      search: async () => ({ messages: [hit] }),
+      now: new Date('2026-12-14T12:34:00+09:00'),
+    };
+    const first = await runFollowups(args);
+    assert.equal(first.items[0].status, '解消');
+    assert.equal(first.items[0].resolvedAt, '2026/12/14 12:34:00');
+    const expected = '- [2026-12-14 12:34 JST] mail-watch-dwd 追跡項目が解消: 先方からの返信（id=hdflower-reply）— 証跡: 件名「ご回答：返信します」／日時 2026/12/10 09:15:00／差出人 花屋 <flower@example.com> → 宛先 seisaku-team@orgiast.jp／ラベル SENT（該当 1 件・指示ID 20261214-014）';
+    assert.equal(fs.readFileSync(summaryFile, 'utf8'), `既存内容\n${expected}\n`);
+
+    await runFollowups(args);
+    assert.equal(fs.readFileSync(summaryFile, 'utf8'), `既存内容\n${expected}\n`);
+  } finally {
+    cleanup();
+  }
+});
+
+test('runFollowups: resolved state is sticky while a new search failure makes ok false', async () => {
+  setup();
+  try {
+    const { runFollowups } = await import(MODULE_URL);
+    const configPath = writeFollowupConfig([followupItem()]);
+    const hit = fakeMsg('reply-1');
+    await runFollowups({ configPath, outDir: mailWatchDir, search: async () => ({ messages: [hit] }) });
+
+    const secondConfig = writeFollowupConfig([
+      followupItem(),
+      followupItem({ id: 'new-item', label: '新規項目', query: 'subject:new' }),
+    ]);
+    const result = await runFollowups({
+      configPath: secondConfig, outDir: mailWatchDir,
+      search: async () => { throw new Error('API failure\nretry later'); },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.items[0].status, '解消');
+    assert.equal(result.items[0].evidence.id, 'reply-1');
+    assert.equal(result.items[1].status, '取得失敗');
+    assert.equal(result.items[1].error, 'API failure retry later');
+  } finally {
+    cleanup();
+  }
+});
+
+test('runFollowups: broken config returns ok false and writes both outputs', async () => {
+  setup();
+  try {
+    const { runFollowups } = await import(MODULE_URL);
+    const configPath = path.join(tmpDir, 'broken.json');
+    fs.writeFileSync(configPath, '{broken', 'utf8');
+    const result = await runFollowups({ configPath, outDir: mailWatchDir, search: async () => { throw new Error('must not run'); } });
+    assert.equal(result.ok, false);
+    assert.ok(fs.existsSync(result.mdFile));
+    assert.ok(fs.existsSync(result.jsonFile));
+    const json = JSON.parse(fs.readFileSync(result.jsonFile, 'utf8'));
+    assert.equal(json.ok, false);
+    assert.match(json.error, /JSON/);
+  } finally {
+    cleanup();
+  }
+});
+
+test('main without --followups keeps legacy path and creates no followup files', async () => {
+  setup();
+  try {
+    const { main } = await import(MODULE_URL);
+    let followupsCalled = false;
+    const code = await main(['run', '--out-dir', mailWatchDir], {
+      runWatch: async () => ({ ok: true }),
+      runFollowups: async () => { followupsCalled = true; return { ok: true }; },
+    });
+    assert.equal(code, 0);
+    assert.equal(followupsCalled, false);
+    assert.equal(fs.existsSync(path.join(mailWatchDir, 'latest-seisaku-team-followups.json')), false);
+    assert.equal(fs.existsSync(path.join(mailWatchDir, 'latest-seisaku-team-followups.md')), false);
+  } finally {
+    cleanup();
+  }
+});

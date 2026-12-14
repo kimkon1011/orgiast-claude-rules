@@ -62,7 +62,7 @@ test('要件を2本のクエリに含め、検索URLを重複除去してLLMへ�
   }
   const llm = h.calls[2];
   assert.equal(path.basename(llm.args[0]), 'llm-ask.mjs');
-  assert.deepEqual(llm.args.slice(1, 4), ['--provider', 'gemini', '--system']);
+  assert.deepEqual(llm.args.slice(1, 4), ['--provider', 'gemini', '--category']);
   const sources = JSON.parse(llm.args.at(-1).split('\n検索資料: ')[1]);
   assert.equal(sources.length, 2);
   assert.equal(sources[0].title, venue.name);

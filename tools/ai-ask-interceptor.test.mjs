@@ -228,6 +228,8 @@ test('模擬サービス一連：signup→チャットとメールで検知→�
 
 const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures/human-ask-incidents/incidents.json', import.meta.url), 'utf8'));
 const config = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
+// 従来の承認・送信条件を検証する。独立したカード送信は credential-card-gate.test.mjs で検証。
+config.cardGate = { post: false };
 const CHAT = config.chats[0].chatID;
 const NOW = '2026-12-12T03:00:00.000Z';
 const OTP = '482913';
@@ -475,7 +477,7 @@ test('LLM実行は固定プロバイダ・60秒・窓なし・一時ファイル
   const fn = createLlmJudge('deepseek', { execute: async (command, args, options) => {
     assert.equal(command, process.execPath); assert.ok(args.includes('--no-fallback')); assert.ok(args.includes('--prefer-provider'));
     assert.equal(options.timeout, 60_000); assert.equal(options.windowsHide, true);
-    assert.equal(options.env.ORGIAST_JOB, 'ai-ask-interceptor');
+    assert.equal(options.env.ORGIAST_JOB, process.env.ORGIAST_JOB || 'ai-ask-interceptor');
     assert.equal(options.env.ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR, '600');
     promptFile = args[args.indexOf('--prompt-file') + 1]; assert.equal(fs.readFileSync(promptFile, 'utf8'), 'test prompt');
     return { stdout: llmVerdict('NONE') };
@@ -524,7 +526,7 @@ test('HTMLカードのhrefを段取り表点検へ渡し、認可パラメータ
   await run(ctx.opts, ctx.deps);
   messages = [message('html-card', html, { timestamp: '2026-12-12T03:01:00Z' })];
   await run({ ...ctx.opts, now: '2026-12-12T03:02:00Z' }, ctx.deps);
-  const row = ctx.ledger().find(row => row.messageId === 'html-card');
+  const row = ctx.ledger().find(row => row.messageId === 'html-card' && row.kinds.includes('ASK_KIM'));
   assert.equal(row.routes[0].id, 'credential-plan'); assert.equal(row.routes[0].status, 'none');
   assert.equal(ctx.sent.length, 1);
   messages = [];

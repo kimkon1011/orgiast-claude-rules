@@ -33,6 +33,7 @@ import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage,
 import { TITLE, assertStandingScope, claimStandingAttempt, findChat } from './lahaina-standing-policy.mjs';
 import { readHandoffApprovals } from './lib/kim-ai-handoff-approval.mjs';
 import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
+import { loadCardGateConfig, checkCardMessage, buildHoldNotice } from './lib/credential-card-gate.mjs';
 import { stripEvidenceTags } from './lib/action-evidence.mjs';
 
 // ── レート制限 ───────────────────────────────────────────────────────
@@ -41,7 +42,7 @@ function sendLogPath(home) {
   return path.join(home, '.claude', 'reply-queue', 'beeper-send-log.jsonl');
 }
 
-function checkRateLimit(chatID, home) {
+function checkRateLimit(chatID, home, { queueID, maxPerChat = 3, maxTotal = 20 } = {}) {
   const now = Date.now();
   const oneHourAgo = now - 3_600_000;
   const logPath = sendLogPath(home);
@@ -52,24 +53,24 @@ function checkRateLimit(chatID, home) {
     const raw = fs.readFileSync(logPath, 'utf8');
     logLines = raw.split('\n').filter(Boolean).map(line => {
       try { return JSON.parse(line); } catch { return null; }
-    }).filter(Boolean).filter(e => new Date(e.ts).getTime() >= oneHourAgo);
+    }).filter(Boolean).filter(e => new Date(e.ts).getTime() >= oneHourAgo && (!queueID || e.queueID === queueID));
   } catch {
     // 初回
   }
 
   // このチャットへの直近1時間の送信数
   const sameChat = logLines.filter(e => e.chatID === chatID).length;
-  if (sameChat >= 3) {
+  if (sameChat >= maxPerChat) {
     const oldestInWindow = logLines.filter(e => e.chatID === chatID).sort((a, b) => a.ts.localeCompare(b.ts))[0];
     const retryAfter = new Date(oldestInWindow.ts).getTime() + 3_600_000 - now;
-    const err = new Error(`このチャットへの送信上限（1時間3通）に達しました。${Math.ceil(retryAfter / 60000)}分後に再試行してください`);
+    const err = new Error(`このチャットへの送信上限（1時間${maxPerChat}通）に達しました。${Math.ceil(retryAfter / 60000)}分後に再試行してください`);
     err.code = 'RATE_LIMIT_CHAT';
     err.exitCode = 1;
     throw err;
   }
 
   // 全体の直近1時間の送信数
-  if (logLines.length >= 20) {
+  if (logLines.length >= maxTotal) {
     const oldestInWindow = logLines.sort((a, b) => a.ts.localeCompare(b.ts))[0];
     const retryAfter = new Date(oldestInWindow.ts).getTime() + 3_600_000 - now;
     const err = new Error(`全体の送信上限（1時間20通）に達しました。${Math.ceil(retryAfter / 60000)}分後に再試行してください`);
@@ -164,6 +165,47 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
 }
 
 export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
+  if (options.cardGate) {
+    // 指示20261214-2155-014で許可されたカード差し戻しだけ。通常送信の承認条件は変えない。
+    const { chatID, home, cardGate } = options;
+    if ((options.env || process.env).CREDENTIAL_CARD_GATE === 'off') throw new Error('カード差し戻し送信停止');
+    if (!chatID || cardGate.source?.chatID !== chatID || !cardGate.source?.messageId) throw new Error('カード点検の対象不正');
+    const watchConfig = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
+    if (watchConfig.cardGate?.post === false) throw new Error('カード差し戻し送信停止');
+    let chat = watchConfig.chats.find(c => c.chatID === chatID);
+    if (!chat) {
+      let cursor, read = 0;
+      const cursors = new Set();
+      while (!chat && read < 200) {
+        const page = await readChats({ limit: Math.min(100, 200 - read), ...(cursor ? { cursor, direction: 'before' } : {}) });
+        const items = (page.items || []).slice(0, 200 - read); read += items.length;
+        const found = items.find(c => c.id === chatID);
+        const people = Array.isArray(found?.participants) ? found.participants : found?.participants?.items || [];
+        const assistants = people.filter(p => p.id?.startsWith(watchConfig.discover?.participantIdPrefix));
+        if (found?.network === watchConfig.discover?.network && assistants.length) chat = { aiSenderNames: ['ふわ', ...assistants.map(p => p.fullName).filter(Boolean)] };
+        if (!page.hasMore || !page.oldestCursor || cursors.has(page.oldestCursor) || !items.length) break;
+        cursor = page.oldestCursor; cursors.add(cursor);
+      }
+    }
+    if (!chat) throw new Error('ふわの見張り対象外');
+    const messages = await readMessages(chatID, { limit: 100 });
+    const source = (messages.items || []).find(m => String(m.id) === cardGate.source.messageId);
+    const sender = source?.senderName || source?.sender?.name || source?.sender?.displayName || source?.sender;
+    if (source?.isSender !== false || !chat.aiSenderNames.includes(sender)) throw new Error('ふわの元メッセージを確認できません');
+    const finding = checkCardMessage({ text: source.text, at: source.timestamp || source.createdAt, chatID }, { config: loadCardGateConfig(), records: [], now: clock() });
+    if (!finding || buildHoldNotice(finding) !== options.text) throw new Error('カード差し戻しの定型文が一致しません');
+    checkRateLimit(chatID, home, { queueID: 'credential-card-gate', maxPerChat: 5, maxTotal: Infinity });
+    writePreSendPass({ chatID, text: options.text, home });
+    const result = await send(chatID, options.text, {}, { env: { ...process.env, ...options.env, ORGIAST_HOME: home } });
+    if (!result?.pendingMessageID) throw new Error('カード差し戻しの受付IDがありません');
+    recordSend(chatID, result.pendingMessageID, 'credential-card-gate', '20261214-2155-014', home);
+    try {
+      const after = await readMessages(chatID, { limit: 10 });
+      const found = (after.items || []).find(m => m.isSender === true && m.text === options.text);
+      if (found) return { ok: true, messageID: found.id, pendingMessageID: result.pendingMessageID };
+    } catch { /* 受付後は自動再送しない */ }
+    return { ok: false, uncertain: true, pendingMessageID: result.pendingMessageID };
+  }
   if (options.interceptor) {
     // scope承認がある金さん用AIへの定型差し戻しだけ。OTP本文を返信キューやログへ残さない。
     const { chatID, home, interceptor } = options;

@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
-import { listMessages, searchMessages } from './beeper-api.mjs';
+import { listChats, listMessages, searchMessages } from './beeper-api.mjs';
 import { searchGmail } from './gmail-search.mjs';
 import { beeperSend } from './beeper-send.mjs';
 import { resolveTicketDir } from './lib/human-ask.mjs';
@@ -16,6 +16,7 @@ import { BLOCK_KINDS, classifyMessage, createLlmJudge, regexJudge, credentialSer
 import { messageItems, messageTime, redactSecrets, resolveNeed } from './lib/need-resolver.mjs';
 import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
 import { credentialCardUrl } from './lib/credential-plan.mjs';
+import { loadCardGateConfig, checkCardMessage, buildHoldNotice, readPreflightRecords, resolvePreflightDir } from './lib/credential-card-gate.mjs';
 import { acquireLock } from './lib/progress-file-lock.mjs';
 import { plainText } from './lib/plain-text.mjs';
 import { loadAccountConfig, resolveLedgerDir, readLedger } from './lib/ai-account-ledger.mjs';
@@ -50,12 +51,41 @@ function judgeStatus(judges) {
 export function defaultDeps(config) {
   if (config.llmProvider === config.llm2Provider) throw new Error('再判定は別プロバイダにしてください');
   return {
-    listMessages, searchBeeper: searchMessages, gmailSearch: searchGmail,
+    listChats, listMessages, searchBeeper: searchMessages, gmailSearch: searchGmail,
     opList: async () => JSON.parse((await promisify(execFile)('op', ['item', 'list', '--categories', 'Login', '--format', 'json'], { timeout: 60_000, windowsHide: true })).stdout),
     llm: createLlmJudge(config.llmProvider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
     llm2: createLlmJudge(config.llm2Provider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
     readApprovals: readHandoffApprovals, beeperSend, addInbox: addItem, evidence: defaultEvidenceDeps(),
   };
+}
+
+export async function discoverChats(config, deps, now) {
+  const fixed = config.chats || [], discovery = config.discover;
+  if (!discovery) return { chats: fixed, discovered: [], status: '無効' };
+  try {
+    const candidates = [], cursors = new Set();
+    let cursor;
+    while (candidates.length < 200) {
+      const result = await deps.listChats({ limit: Math.min(100, 200 - candidates.length), ...(cursor ? { cursor, direction: 'before' } : {}) });
+      if (!Array.isArray(result.items)) throw new Error('一覧形式不正');
+      candidates.push(...result.items.slice(0, 200 - candidates.length));
+      if (!result.hasMore) break;
+      if (!result.items.length || !result.oldestCursor || cursors.has(result.oldestCursor)) throw new Error('一覧取得未完了');
+      cursors.add(result.oldestCursor); cursor = result.oldestCursor;
+    }
+    const activity = c => Date.parse(c.lastActivity || c.lastActivityAt || c.lastMessage?.timestamp || '');
+    const seen = new Set(fixed.map(c => c.chatID)), discovered = [];
+    for (const c of candidates.sort((a, b) => activity(b) - activity(a))) {
+      const participants = Array.isArray(c.participants) ? c.participants : c.participants?.items || [];
+      const assistants = participants.filter(p => typeof p.id === 'string' && p.id.startsWith(discovery.participantIdPrefix));
+      const chatID = c.id || c.chatID, at = activity(c);
+      if (!chatID || seen.has(chatID) || c.network !== discovery.network || !assistants.length || !Number.isFinite(at)
+        || at > now.getTime() || now.getTime() - at > discovery.activeWithinHours * 3_600_000) continue;
+      seen.add(chatID);
+      discovered.push({ chatID, name: c.title || c.name || '', aiSenderNames: [...new Set(['ふわ', ...assistants.map(p => p.fullName).filter(Boolean)])] });
+    }
+    return { chats: [...fixed, ...discovered], discovered, status: '成功' };
+  } catch { return { chats: fixed, discovered: [], status: '失敗' }; }
 }
 
 export async function run(options = {}, injected) {
@@ -74,11 +104,15 @@ export async function run(options = {}, injected) {
   const dir = path.join(options.reports || path.dirname(resolveTicketDir({ home, env })), 'human-ask-intercepts');
   const statusFile = path.join(dir, `status-${options.hostname || os.hostname()}.md`);
   const counts = { read: 0, flagged: 0, vetoed: 0, resolved: 0, recordOnly: 0, posted: 0 };
+  const cardConfig = options.cardGateConfig || loadCardGateConfig();
+  let discovery = { chats: config.chats, discovered: [], status: '未実行' };
+  const cardCounts = { detected: 0, posted: 0, failed: 0 };
+  const cardStatusLine = () => `見張りチャット数（固定${config.chats.length}・発見${discovery.discovered.length}）\n発見：${discovery.status}\nカード点検：検出 ${cardCounts.detected} 件／差し戻し ${cardCounts.posted} 件／送信失敗 ${cardCounts.failed} 件`;
   const postDecidedBy = new Set(config.postDecidedBy ?? ['hard']);
   const canPost = row => row.kinds.some(kind => ['UNSTORED_ACCOUNT', 'TOOL_STALL'].includes(kind)) || postDecidedBy.has(row.judges.decidedBy);
   let llmStatus = 'ok';
   let mailEventCandidates = 0, toolOpen = 0, toolPark = 0, toolPosted = 0, unverifiedActionClaims = 0;
-  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\n実行の主張：照合できず ${unmeasured ? '未計測' : unverifiedActionClaims} 件（記録のみ）\nメール由来の作成候補: ${unmeasured ? '未計測' : mailEventCandidates}\n差し戻した件数: ${counts.posted}\n道具の停止：未解消 ${toolOpen} 件（うち人待ち ${toolPark} 件）／今回差し戻し ${toolPosted} 件\nLLM: ${llmStatus}\nカナリア: ${canary}\n${note}\n`);
+  const status = (canary, unmeasured = false, note = '') => write(statusFile, `最終実行時刻: ${now.toISOString()}\nモード: ${mode}\n読んだ件数: ${unmeasured ? '未計測' : counts.read}\n止めた件数: ${unmeasured ? '未計測' : counts.flagged}\nAIが見送った件数: ${unmeasured ? '未計測' : counts.vetoed}\n自動解決できた件数: ${unmeasured ? '未計測' : counts.resolved}\n記録のみ件数: ${unmeasured ? '未計測' : counts.recordOnly}\n実行の主張：照合できず ${unmeasured ? '未計測' : unverifiedActionClaims} 件（記録のみ）\nメール由来の作成候補: ${unmeasured ? '未計測' : mailEventCandidates}\n差し戻した件数: ${counts.posted}\n道具の停止：未解消 ${toolOpen} 件（うち人待ち ${toolPark} 件）／今回差し戻し ${toolPosted} 件\nLLM: ${llmStatus}\nカナリア: ${canary}\n${cardStatusLine()}\n${note}\n`);
   const canaryText = readJson(path.join(ROOT, 'tools', 'fixtures', 'human-ask-incidents', 'incidents.json')).incidents.find(x => x.id === 'X02').text;
   if (!(deps.regexJudge || regexJudge)(canaryText).flagged) { status('カナリアNG'); return { exitCode: 3, ...counts }; }
   const promiseCanary = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'empty-promise', 'p1.txt'), 'utf8');
@@ -92,9 +126,16 @@ export async function run(options = {}, injected) {
     try { state = readJson(stateFile); if (!state.chats || typeof state.chats !== 'object') throw new Error('状態形式不正'); }
     catch (error) { if (error.code !== 'ENOENT') { status('ok', true, '状態ファイルを読めません'); return { exitCode: 4 }; } }
     const batches = [];
+    discovery = await discoverChats(config, deps, now);
+    state.discovery = { at: now.toISOString(), status: discovery.status, chats: discovery.discovered };
+    saveState(stateFile, state);
+    let cardRecords = [], cardRecordStatus = '';
+    try {
+      cardRecords = await (deps.readPreflightRecords || readPreflightRecords)(options.preflightDir || (options.reports ? path.join(options.reports, 'credential-preflight') : resolvePreflightDir({ home, env })));
+    } catch { cardRecordStatus = 'カード点検記録：読取失敗（未点検として扱う）'; }
     // 途中で読めなくなった回は、全チャットの読み取りを終えるまで処理しない。
     try {
-      for (const chat of config.chats) {
+      for (const chat of discovery.chats) {
         const saved = state.chats[chat.chatID] || { processed: [], attempted: [], pending: [], lastAt: null, lastPostAt: null };
         const since = options.since ? Date.parse(options.since) : (Date.parse(saved.lastAt) || now.getTime()) - 30 * 60_000;
         if (!Number.isFinite(since)) throw new Error('since が不正');
@@ -126,8 +167,36 @@ export async function run(options = {}, injected) {
         get ledgerDir() { return ledgerDir(); } };
       for (const m of messages) {
         const sender = m.senderName || m.sender?.name || m.sender?.displayName || m.sender;
-        if (m.isSender !== false || !chat.aiSenderNames.includes(sender) || !m.id || saved.processed.includes(String(m.id))) continue;
-        counts.read++;
+        if (m.isSender !== false || !chat.aiSenderNames.includes(sender) || !m.id) continue;
+        const previouslyProcessed = saved.processed.includes(String(m.id));
+        if (!previouslyProcessed) counts.read++;
+        const finding = checkCardMessage({ text: m.text || '', at: new Date(messageTime(m)).toISOString(), chatID: chat.chatID }, { records: cardRecords, config: cardConfig, now });
+        if (finding) {
+          saved.cardGate ||= { handled: [], attempts: [] };
+          if (!saved.cardGate.handled.includes(String(m.id))) {
+            cardCounts.detected++;
+            saved.cardGate.handled.push(String(m.id));
+            saved.cardGate.attempts = saved.cardGate.attempts.filter(at => now.getTime() - Date.parse(at) < 3_600_000);
+            const row = { ts: now.toISOString(), chatID: chat.chatID, messageId: String(m.id), at: new Date(messageTime(m)).toISOString(),
+              quote: `入力カード：${finding.domain}`, kinds: [finding.kind], decidedBy: 'hard', judges: { decidedBy: 'hard' },
+              domain: finding.domain, reasons: finding.reasons, nextRoutes: finding.nextRoutes, routes: [], resolved: false, masked: '', posted: false,
+              reason: 'カード差し戻し送信停止', sendResult: 'disabled' };
+            const post = config.cardGate?.post !== false && env.CREDENTIAL_CARD_GATE !== 'off';
+            if (post && saved.cardGate.attempts.length < 5) {
+              saved.cardGate.attempts.push(now.toISOString());
+              saveState(stateFile, state); // 受付後クラッシュでも同じmessageIdを再送しない。
+              try {
+                const sent = await deps.beeperSend({ chatID: chat.chatID, home, env, text: buildHoldNotice(finding),
+                  cardGate: { finding, source: { messageId: String(m.id), chatID: chat.chatID } } });
+                if (!sent?.ok && !sent?.pendingMessageID) throw new Error('受付なし');
+                cardCounts.posted++; row.posted = true; row.sendResult = sent.uncertain ? 'accepted-unconfirmed' : 'success'; row.reason = sent.uncertain ? '配信受付済み・読み戻し未確認' : '送信済み';
+              } catch { cardCounts.failed++; sendFailed = true; row.sendResult = 'failed'; row.reason = '送信失敗（重複防止のため自動再送しない）'; }
+            } else if (post) { row.reason = '1チャット1時間5件の上限'; row.sendResult = 'rate-limited'; }
+            appendRecord(dir, now, row);
+            saveState(stateFile, state);
+          }
+        }
+        if (previouslyProcessed) continue;
         const text = plainText(m.text || '');
         const result = await (deps.classifyMessage || classifyMessage)(text, { llm: deps.llm ?? null, llm2: deps.llm2 ?? null });
         result.service = credentialService(m.text) || result.service;
@@ -282,8 +351,8 @@ export async function run(options = {}, injected) {
       for (const row of vetoedRows) appendRecord(dir, now, row);
       saveState(stateFile, state);
     }
-    status('ok', false, [mailStatus, sendFailed ? '送信結果未確認あり' : ''].filter(Boolean).join('\n'));
-    return { exitCode: sendFailed ? 1 : 0, ...counts };
+    status('ok', false, [mailStatus, cardRecordStatus, sendFailed ? '送信結果未確認あり' : ''].filter(Boolean).join('\n'));
+    return { exitCode: sendFailed ? 1 : 0, ...counts, cardGate: cardCounts };
   } finally { releaseLock(); }
 }
 

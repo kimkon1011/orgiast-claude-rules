@@ -44,7 +44,16 @@ export function checkCoverage({ list, coverage, repoRoot, now = new Date(), list
       const resolved = covers.filter(x => ['fixture', 'test', 'rt'].includes(x.type));
       const broken = [];
       for (const cover of resolved) {
-        if (cover.type === 'fixture') for (const id of cover.ids || []) if (!fixtures.has(id)) broken.push(`fixture:${id}`);
+        if (cover.type === 'fixture') {
+          let ids = fixtures;
+          if (cover.path) {
+            try {
+              const data = readJson(path.resolve(repoRoot, cover.path));
+              ids = new Set((data.cases || data.incidents || []).map(x => x.id));
+            } catch { ids = new Set(); broken.push(`fixture:${cover.path}`); }
+          }
+          for (const id of cover.ids || []) if (!ids.has(id)) broken.push(`fixture:${id}`);
+        }
         if (cover.type === 'test' && !fs.existsSync(path.resolve(repoRoot, cover.path || ''))) broken.push(`test:${cover.path || ''}`);
         if (cover.type === 'rt' && !new RegExp(`^##\\s+${String(cover.id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`, 'm').test(rtText)) broken.push(`rt:${cover.id}`);
       }

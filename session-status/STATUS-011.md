@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-15 06:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-15 07:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 288
+- 案件数: 289
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +32,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/15 05:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/15 06:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -231,6 +231,7 @@
 - 011・order-011-20261214-2254-011-sales-hiring-smoking-and-hellowork・完了・追補2点を2238セッションが summary-011（写し・全体summary末尾・Googleドキュメント 1CatnAPpTTQYuD_q3RSmdASnMoFosj_AonZZ2fITK8kY）へ反映。2254が読み戻しで確認（喫煙文言 原稿A・B・Airワーク欄、M6実施しない、12/16取り消し、12/20維持、追補ID明記、kim@=owner・期限なし・次:なし（掲載作業は 2238 の手順どおりふわが 12/15〜12/18 に実行）
 - 011・order-011-20261214-pace-011・金さん待ち・割当3件は実施済みで、summary-011（先頭の「指示ID 20261214-pace-011」節）と usage-011 に記録した。小川様あての古い下書き2通・FDL返信・採用の判断4点＋法定項目の文案・台帳ロックPR の4点が金さんの判断待ち・期限2026-12-15 19:00（KCT 2便目）／2026-12-15 20:00（本指示）／2026-12-17 18:00（採用の判断）・次:12/15 午前に KCT 2便目（kct-2nd-ship-20261215）の送り状と届け先を確認する。金さんの返事が来たら hiring-gaps.md を 1548 の原稿に反映する
 - 011・order-011-20261215-0156-011-inbound-sales-7e2e95・金さん待ち・濱川さんへの返信案（rq-64fdd4b8ba）の送信承認と、印刷管理APIを外部公開してよいかの判断待ち。Beeper 中継停止で依頼本文の後半は未取得・期限2026-12-16 18:00（KCT 本番 12/19）・次:承認が出たら返信送信→濱川さんの返事で中継先を確定→Codex で kct.conf に location 追加・nginx -t・reload・外部 health 確認
+- 011・order-011-20261215-0700-011-board-index-rules-aihaijin・停止・最終更新 12/15 07:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "googleapis": "^191.0.0",
     "playwright-core": "^1.49.0",
     "postgres": "^3.4.9"
   }

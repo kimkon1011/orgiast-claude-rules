@@ -220,6 +220,12 @@
         "type": "command",
         "command": "node \"${repo}/tools/hooks/rules-master-context.mjs\"",
         "timeout": 10
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/open-work-shared-context.mjs\"",
+        "timeout": 15
       }
     ],
     "UserPromptSubmit": [
@@ -569,6 +575,12 @@
         "timeout": 15
       },
       {
+        "matcher": "Bash",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/vercel-deploy-target-guard.mjs\"",
+        "timeout": 15
+      },
+      {
         "matcher": "Bash|PowerShell|ScheduleWakeup",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/pretooluse-headless-background.mjs\"",
@@ -734,6 +746,12 @@
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/auto-progress-ledger.mjs\"",
         "timeout": 15
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/approval-waiting-feed.mjs\" --hook",
+        "timeout": 10
       },
       {
         "matcher": "*",

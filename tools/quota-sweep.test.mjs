@@ -912,6 +912,29 @@ test('createPullRequestViaApi は既存 PR を検出して再利用する', asyn
   assert.ok(logs.some(msg => /existing PR/.test(msg)));
   assert.equal(commands.filter(c => c[1] === 'remote').length, 1);
 });
+test('gh が exit 4（未認証）のときも GitHub API にフォールバックする（gh-pr-4 回帰防止）', async t => {
+  const home = temp(t), tree = path.join(home, 'tree');
+  fs.mkdirSync(tree, { recursive: true });
+  const logs = [], commands = [];
+  const run = (exe, args) => {
+    if (exe === 'gh') throw new Error('gh pr: To get started with GitHub CLI, please run: gh auth login (exit 4, timeout 60000ms)');
+    commands.push([exe, ...args]);
+    if (exe === 'git' && args[1] === 'get-url') return 'https://github.com/example/repo.git';
+    return '';
+  };
+  let fetchCalls = 0;
+  const fetchImpl = async (url, init) => {
+    fetchCalls++;
+    if (url.includes('pulls?head=')) return { ok: true, json: async () => [] };
+    if (init?.method === 'POST' && url.includes('/pulls')) return { ok: true, json: async () => ({ html_url: 'https://github.com/example/repo/pull/api-exit4' }) };
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+  const spawnImpl = () => ({ status: 0, stdout: 'password=gho_test_exit4_token\n' });
+  const result = await createPullRequest({ home: os.tmpdir(), run, tree, branch: 'quota-sweep/gh-exit4', log: msg => logs.push(msg), spawnImpl, fetchImpl });
+  assert.equal(result, 'https://github.com/example/repo/pull/api-exit4');
+  assert.ok(logs.some(msg => /not authenticated/.test(msg)), 'fallback log mentions auth');
+  assert.equal(fetchCalls, 2, 'PR list + create via API');
+});
 test('relative pointer is not rewritten', t => {
   const home = temp(t), tree = path.join(home, '.claude/quota-sweep-repo'); fs.mkdirSync(tree, { recursive: true });
   prepareTree({ home, provider: 'claude', run: (_exe, args) => args[0] === 'status' ? '' : 'base', io: {

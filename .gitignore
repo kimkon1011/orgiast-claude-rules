@@ -8,6 +8,9 @@
 /.codex/agents/
 memory-shared/
 
+# 差分コード監査の状態ファイル（未修正弱点一覧を含むので公開しない）
+diff-review-state.json
+
 # assign-app の clone と feedback-history-link の clone。repo 直下に置かれると
 # git add -A が submodule (mode 160000) として拾い、rescue ブランチを作る
 # (2026-11-22 rescue/auto-session-20261122-082606 = これら2ファイルのみ)。

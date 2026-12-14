@@ -1093,7 +1093,7 @@ test('回答が「読めません」を含む場合は送信せず判断待ち',
   assert.equal(f.readState().handled['100']?.reason, 'decision');
 });
 
-test('画像payloadはDeepSeek強制指定でもGemini→OpenRouter Gemini→Kimiのみ', async t => {
+test('画像の分類payloadはDeepSeek強制指定でもGemini→OpenRouter Gemini→Kimiのみ', async t => {
   const f = fixture(t, { messages: [] });
   for (const [name, key] of [['gemini', 'GEMINI_API_KEY'], ['openrouter', 'OPENROUTER_API_KEY'], ['genspark-proxy', 'GSK_PROXY_KEY'], ['deepseek', 'DEEPSEEK_API_KEY']]) {
     fs.writeFileSync(path.join(f.home, '.claude', `${name}.env`), `${key}=test-key\n`);
@@ -1105,7 +1105,7 @@ test('画像payloadはDeepSeek強制指定でもGemini→OpenRouter Gemini→Kim
     return json({ choices: [{ message: { content: JSON.stringify(decision) } }] });
   } });
   const images = [{ mime: 'image/png', name: 'sample.png', dataUrl: 'data:image/png;base64,aW1hZ2U=' }];
-  await llm({ category: 'jp_reply', system: 'test', input: { images, documents: [{ text: '本文' }] } });
+  await llm({ category: 'classification', system: 'test', input: { images, documents: [{ text: '本文' }] } });
   assert.equal(requests.length, 3);
   assert.match(requests[0].url, /googleapis/);
   assert.equal(requests[0].body.model, 'gemini-3.6-flash');

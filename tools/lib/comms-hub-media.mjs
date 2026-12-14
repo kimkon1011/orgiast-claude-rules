@@ -133,7 +133,7 @@ export async function askImageOcr({ buffer, mime, home, fetchImpl = fetch, chain
     start,
     chain,
     fetchImpl,
-    caller: 'comms-hub-media-ocr',
+    caller: 'comms-hub-media-ocr', category: 'extraction',
     cooldownFile: path.join(home, '.claude', 'provider-cooldown.json'),
     ledgerFile: path.join(home, '.claude', 'executor-usage.jsonl'),
     budgetFile: path.join(home, '.claude', 'provider-budget.json'),

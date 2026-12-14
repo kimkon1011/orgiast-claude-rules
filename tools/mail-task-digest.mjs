@@ -122,7 +122,7 @@ export async function extractMailTasks(messages, { user, provider, llm }) {
     const prompt = batch.map((message, i) => JSON.stringify({ i, receivedAt: message.date, from: message.from, subject: message.subject, body: message.body })).join('\n');
     let parsed = null;
     for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
-      const response = await llm({ provider, messages: [{ role: 'system', content: `${SYSTEM_PROMPT} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      const response = await llm({ category: 'extraction', provider, messages: [{ role: 'system', content: `${SYSTEM_PROMPT} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       parsed = parseItems(response.text);
     }
     if (parsed === null) { held += batch.length; continue; }
@@ -186,7 +186,7 @@ export async function runMailTaskDigest(options = {}) {
   else source = await (options.search || searchGmail)({ user: opts.user, query: withEstimateSites(`newer_than:${opts.since}d -from:no-reply -from:noreply -from:comments-noreply -category:promotions -category:social`), max: opts.max, withBody: true, bodyLimit: 3000 });
   const fetched = Array.isArray(source?.messages) ? source.messages.length : 0;
   const prepared = preprocessMails(source?.messages || []).filter((message) => !processed.has(String(message.id)));
-  const llm = options.llm || (opts.noLlm ? null : createLlmClient({ home, fetchImpl, usageFile: path.join(home, '.claude', 'executor-usage.jsonl') }));
+  const llm = options.llm || (opts.noLlm ? null : createLlmClient({ home, caller: 'mail-task-digest', fetchImpl, usageFile: path.join(home, '.claude', 'executor-usage.jsonl') }));
   const extracted = opts.noLlm || !prepared.length ? { items: [], held: 0 } : await extractMailTasks(prepared, { user: opts.user, provider: opts.provider, llm });
   let existingRows = options.existingRows || [], token = '';
   if (!opts.dryRun && !options.existingRows) {

@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // 安い provider の設定は spawn する子プロセスだけに注入する。process.env や Claude の設定ファイルは変更しない。
+import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
+import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { usageCategory } from './llm-category.mjs';
 import { OPENROUTER_ANTHROPIC_BASE, GATEWAY_MODELS, gatewayModel } from './provider-routing.mjs';
 import fs from 'node:fs';
@@ -269,6 +271,16 @@ async function main(args) {
     console.error(`${error.message}\n${usage}`);
     return 2;
   }
+  const healthProbe = process.env.ORGIAST_LLM_CATEGORY === 'health_probe' && !parsed.dryRun;
+  const probeFile = path.join(home, '.claude', 'health-probe-budget.json');
+  if (healthProbe) {
+    const code = reportProbeDecision(decideProbe({ provider: providerName, file: probeFile }), { provider: providerName, home });
+    if (code !== null) return code;
+    const meta = usageCategory({ category: 'health_probe', caller: 'cheap-code.mjs' });
+    try { await enforceDailyCap({ home, category: 'health_probe', meta, ledger: path.join(home, '.claude', 'executor-usage.jsonl') }); }
+    catch (error) { console.error(error.message); return error.exitCode || 75; }
+
+  }
   const model = gatewayModel(providerName, parsed.model || config.defaultModel);
   const billingProvider = config.billingProvider || config.provider;
   const key = process.env[config.keyName] || readEnvValue(path.join(home, '.claude', config.envFile), config.keyName);
@@ -331,9 +343,10 @@ async function main(args) {
     child.stdin.end(prompt);
     child.stdout.on('data', (chunk) => { outputChars += chunk.length; stdoutText += String(chunk); process.stdout.write(chunk); });
     child.stderr.on('data', (chunk) => { stderrText += String(chunk); process.stderr.write(chunk); });
-    child.on('error', (error) => { console.error(`claude CLI を起動できません: ${error.message}`); resolve(1); });
+    child.on('error', (error) => { stderrText += error.message; console.error(`claude CLI を起動できません: ${error.message}`); resolve(1); });
     child.on('close', (code) => resolve(code ?? 1));
   });
+  if (healthProbe) recordProbeResult({ provider: providerName, ok: status === 0, text: stdoutText, error: stderrText || stdoutText, file: probeFile });
   const secs = (Date.now() - started) / 1000;
 
   // 定額レーン飽和(codex/glm の usage limit)は「契約枠なし」として cooldown を書き exit 3 で返す。

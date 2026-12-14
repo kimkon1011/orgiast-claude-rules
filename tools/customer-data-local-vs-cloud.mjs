@@ -122,7 +122,7 @@ function ollamaCall(model, prompt, host, numGpu) {
 function cloudCall(root, provider, model, prompt, timeoutMs) {
   const ask = path.join(root, 'tools', 'llm-ask.mjs');
   const r = spawnSync(process.execPath, [ask, '--category', 'extraction', '--provider', provider, '--model', model, '--no-fallback', '--max', '1200', prompt], {
-    encoding: 'utf8',
+    env: { ...process.env, ORGIAST_CALLER: 'customer-data-local-vs-cloud.mjs' }, encoding: 'utf8',
     timeout: timeoutMs,
     windowsHide: true,
   });

@@ -15,6 +15,7 @@ import { readHandoffApprovals } from './lib/kim-ai-handoff-approval.mjs';
 import { BLOCK_KINDS, classifyMessage, createLlmJudge, regexJudge, credentialService } from './lib/ask-classifier.mjs';
 import { messageItems, messageTime, redactSecrets, resolveNeed } from './lib/need-resolver.mjs';
 import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
+import { credentialCardUrl } from './lib/credential-plan.mjs';
 import { acquireLock } from './lib/progress-file-lock.mjs';
 import { plainText } from './lib/plain-text.mjs';
 import { loadAccountConfig, resolveLedgerDir, readLedger } from './lib/ai-account-ledger.mjs';
@@ -134,15 +135,19 @@ export async function run(options = {}, injected) {
         else if (llmStatus !== 'rate_cap' && (result.judges.llm === 'unavailable' || result.judges.llm2 === 'unavailable')) llmStatus = 'unavailable';
         if (result.flagged) {
           counts.flagged++;
+          // HTMLカードのhrefはplainTextで消える。認可パラメータは記録せず、対象ホストだけで点検する。
+          const cardUrl = credentialCardUrl(m.text);
           const input = { need: result.need, service: result.service, chatID: chat.chatID, at: new Date(messageTime(m)).toISOString(), text };
+          const cardLocator = cardUrl ? `https://agent.meta.ai/connect/browser-credentials#page_url=${encodeURIComponent(`https://${result.service}`)}` : '';
           const resolution = result.kinds.length === 1 && result.kinds[0] === 'EMPTY_PROMISE'
             ? { resolved: false, routes: [], masked: '' }
-            : await (deps.resolveNeed || resolveNeed)(input, resolverDeps);
+            : await (deps.resolveNeed || resolveNeed)({ ...input, text: cardLocator ? `${text}\n${cardLocator}` : text }, resolverDeps);
           if (resolution.resolved) counts.resolved++;
           const row = { ts: now.toISOString(), chatID: chat.chatID, messageId: String(m.id), at: input.at,
             quote: redactSecrets(input.text, result.need === 'otp' && resolution.value ? [resolution.value] : []).slice(0, 200),
             kinds: result.kinds, need: result.need, service: redactSecrets(result.service), judges: judgeStatus(result.judges),
             routes: resolution.routes, resolved: resolution.resolved, masked: resolution.masked, posted: false, reason: mode === 'shadow' ? 'shadow' : '承認記録なし' };
+          if (cardUrl) row.credentialCard = true;
           fresh.push(row); resolutions.set(row.messageId, resolution);
         } else if (result.vetoed) {
           counts.vetoed++;
@@ -228,9 +233,13 @@ export async function run(options = {}, injected) {
           const pending = [...(coolingDown ? [] : saved.pending.filter(row => !saved.attempted.includes(row.messageId))), ...accountDue.map(x => x.row), ...toolDue.map(x => x.row)];
           if (pending.length) {
             const entries = [];
-            for (const row of pending) entries.push({ row, resolution: resolutions.get(row.messageId) || (row.kinds.length === 1 && row.kinds[0] === 'EMPTY_PROMISE'
-              ? { resolved: false, routes: [], masked: '' }
-              : await (deps.resolveNeed || resolveNeed)({ need: row.need, service: row.service, chatID: row.chatID, at: row.at, text: row.quote }, resolverDeps)) });
+            for (const row of pending) {
+              const text = row.credentialCard ? `${row.quote}\nhttps://agent.meta.ai/connect/browser-credentials#page_url=${encodeURIComponent(`https://${row.service}`)}` : row.quote;
+              const resolution = resolutions.get(row.messageId) || (row.kinds.length === 1 && row.kinds[0] === 'EMPTY_PROMISE'
+                ? { resolved: false, routes: [], masked: '' }
+                : await (deps.resolveNeed || resolveNeed)({ need: row.need, service: row.service, chatID: row.chatID, at: row.at, text }, resolverDeps));
+              entries.push({ row, resolution });
+            }
             // 送信直前にも失効を確認。受付後の例外・クラッシュで同じIDを再送しない。
             const current = deps.readApprovals ? await deps.readApprovals(home) : [];
             if (scopedApproval(current, chat.chatID, config.approvalScope)) {

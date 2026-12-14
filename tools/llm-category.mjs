@@ -1,6 +1,7 @@
 import fs from 'node:fs';
-import { execFileSync, spawnSync } from 'node:child_process';
-import path from 'node:path';
+import { usageOrigin, scriptName, parentCommand } from './lib/usage-origin.mjs';
+export { scriptName, parentCommand } from './lib/usage-origin.mjs';
+import { enqueueFuwa } from './fuwa-lane.mjs';
 
 export const categoryConfig = JSON.parse(fs.readFileSync(new URL('./cheap-ai-routing.json', import.meta.url), 'utf8'));
 export const canonicalCategory = value => ({ jp_reply: 'jp_reply_draft' }[String(value || '').trim().toLowerCase()] || String(value || '').trim().toLowerCase());
@@ -9,17 +10,6 @@ export const isMeteredBlockedCategory = category => categoryConfig.meteredBlocke
 export const isXCategory = category => ['x_research', 'x_fetch', 'x_post', 'x_trend'].includes(canonicalCategory(category));
 export const isGrokCandidate = candidate => candidate?.provider === 'grok' || /^x-ai\/grok/i.test(candidate?.model || '');
 export const isHealthPrompt = prompt => ['Reply with exactly: PONG', 'Reply with exactly: ok', 'Reply with OK only'].includes(String(prompt || '').trim());
-
-export function scriptName(command) {
-  return String(command || '').match(/(?:^|[\\/\s"'])([^\\/\s"']+\.mjs)(?=$|[\s"'\0])/i)?.[1] || '';
-}
-
-export function parentCommand({ platform = process.platform, ppid = process.ppid, exec = execFileSync, read = fs.readFileSync } = {}) {
-  try {
-    if (platform === 'win32') return exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId = ${Number(ppid)}").CommandLine`], { encoding: 'utf8', timeout: 1500, killSignal: 'SIGKILL', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    return read(`/proc/${Number(ppid)}/cmdline`, 'utf8').replaceAll('\0', ' ');
-  } catch { return ''; }
-}
 
 export function resolveCategory({ flag, prompt = '', env = process.env, getParent = parentCommand, defaults = categoryConfig.callerDefaults, cwd = process.cwd() } = {}) {
   let callerScript = scriptName(env.ORGIAST_CALLER) || String(env.ORGIAST_CALLER || '');
@@ -36,12 +26,11 @@ export function resolveCategory({ flag, prompt = '', env = process.env, getParen
 
 // Shared by direct ledger writers as well as the CLI. Unknown callers stay visible.
 export function usageCategory({ category, prompt, caller, env = process.env } = {}) {
-  const meta = resolveCategory({ flag: category, prompt, env: { ...env, ORGIAST_CALLER: caller || env.ORGIAST_CALLER }, getParent: () => '' });
-  return { ...meta, caller: caller || meta.callerScript || 'unknown' };
+  const meta = resolveCategory({ flag: category, prompt, env: { ...env, ORGIAST_CALLER: env.ORGIAST_CALLER || caller }, getParent: () => '' });
+  return { ...meta, caller: caller || meta.callerScript || 'unknown', ...usageOrigin({ env, callerScript: meta.callerScript }) };
 }
 
-export function requestFuwaOverflow({ home, category, caller = 'llm-ask', run = spawnSync }) {
-  const script = path.join(home, '.claude', 'tools', 'fuwa-lane-log.mjs');
-  if (!fs.existsSync(script)) return;
-  try { run(process.execPath, [script, '--category', category, '--task', `${caller} の溢れ`, '--status', 'requested'], { timeout: 5000, windowsHide: true, stdio: 'ignore' }); } catch {}
+export function requestFuwaOverflow({ home, category, caller = 'llm-ask', prompt, job = caller }) {
+  try { return enqueueFuwa({ home, category, job, prompt: prompt || `${caller} の溢れ` }); }
+  catch (error) { console.error(`[fuwa] ${error.message}`); }
 }

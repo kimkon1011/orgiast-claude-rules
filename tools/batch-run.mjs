@@ -4,6 +4,10 @@
 // 終了コード3 = 別インスタンス実行中のためスキップ。
 // kind=eval-harness のジョブは LLM に渡さず「node tools/eval-harness.mjs --all」へ変換する
 // (eval自体が複数providerを叩くローカル計測なので、ここでLLM呼び出しすると二重課金になる)。
+import { extractionFallback, laneForCategory } from './lib/cheap-ai-routing.mjs';
+import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
+import { modelLaneBlock } from './lib/llm-model-health.mjs';
+import { enqueueFuwa, FUWA_RESULT, waitForFuwa } from './fuwa-lane.mjs';
 import { usageCategory, isMeteredBlockedCategory } from './llm-category.mjs';
 import { gatewayConfig, gatewayParams, usageCostFields } from './provider-routing.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
@@ -104,10 +108,19 @@ function saveResult(job, text, usage, mode = 'standard', executedBy) {
 }
 async function runStandard(job) {
   if (deadlineReached()) throw new Error('batch wall-clock deadline reached');
-  const start = { provider: job.provider, model: job.model || PROVIDERS[job.provider].model };
+  const category = jobCategory(job);
+  const extraction = category === 'extraction';
+  if (extraction) {
+    const text = await waitForFuwa({ ...fuwaRequest(job), stopAt: +wallDeadline });
+    if (text !== null) return { ...FUWA_RESULT, text, usage: {}, mode: 'fuwa' };
+    if (deadlineReached()) throw new Error('batch wall-clock deadline reached');
+  }
+  const start = extraction ? extractionFallback() : category === 'classification' ? laneForCategory(category) : { provider: job.provider, model: job.model || PROVIDERS[job.provider].model };
   const result = await callWithFallback({
     messages: messages(job),
-    start, chain: chainForCategory(jobCategory(job)), category: jobCategory(job), caller: 'batch-run',
+    start, chain: extraction ? [] : chainForCategory(category), category, caller: 'batch-run',
+    cooldownFile: path.join(home, '.claude', 'provider-cooldown.json'),
+    ...(extraction && { lane: 'fuwa-fallback' }),
     payloadFor(candidate) {
       const P = PROVIDERS[candidate.provider]; const key = P && loadKey(candidate.provider);
       if (!P || !key) return null;
@@ -119,7 +132,7 @@ async function runStandard(job) {
     async onAttempt(info) {
       let usage = {};
       if (info.status === 'ok') usage = (await info.response.clone().json().catch(() => ({}))).usage || {};
-      usageRecord(info.candidate.provider, info.candidate.model, usage, { category: jobCategory(job), status: info.status, attempt: info.attempt, failover: info.failover, secs: Number(info.secs.toFixed(3)) });
+      usageRecord(info.candidate.provider, info.candidate.model, usage, { category, ...(info.lane && { lane: info.lane }), status: info.status, attempt: info.attempt, failover: info.failover, secs: Number(info.secs.toFixed(3)) });
 
       // 404エラーを受け取った場合、モデルを廃止として記録
       if (info.status === 'error' && info.response?.status === 404) {
@@ -151,6 +164,8 @@ async function runGeminiBatch(jobs) {
   const model = jobs[0].model || PROVIDERS.gemini.model;
   const uri = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:batchGenerateContent`;
   const body = { batch: { display_name: `orgiast-${Date.now()}`, input_config: { requests: { requests: jobs.map(geminiRequest) } } } };
+  const category = jobCategory(jobs[0]);
+  await enforceDailyCap({ home, category, meta: usageCategory({ category, caller: 'batch-run' }), items: jobs.length, ledger });
   const made = await fetch(uri, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!made.ok) throw new Error(`Batch作成 ${made.status}: ${(await made.text().catch(() => '')).slice(0, 400)}`);
   let batch = await made.json();
@@ -216,9 +231,20 @@ async function runEvalHarnessJob(job) {
   console.log(`OK ${job.id} eval-harness`);
 }
 const geminiGroups = new Map();
-const batchRunnable = runnable.filter(j => !isMeteredBlockedCategory(jobCategory(j)));
+function fuwaRequest(job) {
+  const meta = usageCategory({ category: 'extraction', caller: 'batch-run' });
+  return { home, category: 'extraction', job: meta.job, prompt: JSON.stringify(messages(job)) };
+}
+for (const job of runnable.filter(j => jobCategory(j) === 'extraction' && j.kind !== 'eval-harness')) {
+  try { enqueueFuwa(fuwaRequest(job)); } catch (error) { console.error(`[fuwa] ${error.message}`); }
+}
+const standardOnly = job => ['extraction', 'health_probe'].includes(jobCategory(job))
+  || (job.provider === 'anthropic' && jobCategory(job) === 'classification')
+  || isMeteredBlockedCategory(jobCategory(job))
+  || modelLaneBlock(path.join(home, '.claude'), { provider: job.provider, model: job.model || PROVIDERS[job.provider]?.model });
+const batchRunnable = runnable.filter(job => !standardOnly(job));
 for (const job of batchRunnable.filter((j) => j.provider === 'gemini' && j.kind !== 'eval-harness')) {
-  const key = job.model || PROVIDERS.gemini.model;
+  const key = JSON.stringify([job.model || PROVIDERS.gemini.model, jobCategory(job)]);
   if (!geminiGroups.has(key)) geminiGroups.set(key, []);
   geminiGroups.get(key).push(job);
 }
@@ -242,7 +268,7 @@ for (const group of geminiGroups.values()) {
   } catch (e) {
     console.error(`Gemini Batch不可、通常APIへ切替: ${e.message}`);
     for (const job of group) {
-      try { const out = await runStandard(job); const usage = usageRecord(job.provider, job.model, out.usage, { category: jobCategory(job) }); saveResult(job, out.text, usage, out.mode, out); completed.add(job.id); console.log(`OK ${job.id} standard`); }
+      try { const out = await runStandard(job); const usage = usageRecord(out.provider || job.provider, out.model || job.model, out.usage, { category: jobCategory(job), ...(out.lane && { lane: out.lane }) }); saveResult(job, out.text, usage, out.mode, out); completed.add(job.id); console.log(`OK ${job.id} standard`); }
       catch (err) { console.error(`FAIL ${job.id}: ${err.message}`); }
     }
   }
@@ -255,8 +281,8 @@ if (evalHarnessJobs.length) {
     if (evalHarnessJobs.length > 1) console.log(`eval-harness を1回に集約: ${evalHarnessJobs.length}件を完了 (実行1回)`);
   } catch (e) { console.error(`FAIL eval-harness (${evalHarnessJobs.length}件): ${e.message}`); }
 }
-for (const job of runnable.filter((j) => (!['gemini', 'anthropic'].includes(j.provider) || isMeteredBlockedCategory(jobCategory(j))) && j.kind !== 'eval-harness')) {
-  try { const out = await runStandard(job); const usage = usageRecord(job.provider, job.model, out.usage, { category: jobCategory(job) }); saveResult(job, out.text, usage, out.mode, out); completed.add(job.id); console.log(`OK ${job.id} standard`); }
+for (const job of runnable.filter((j) => (!['gemini', 'anthropic'].includes(j.provider) || standardOnly(j)) && j.kind !== 'eval-harness')) {
+  try { const out = await runStandard(job); const usage = usageRecord(out.provider || job.provider, out.model || job.model, out.usage, { category: jobCategory(job), ...(out.lane && { lane: out.lane }) }); saveResult(job, out.text, usage, out.mode, out); completed.add(job.id); console.log(`OK ${job.id} standard`); }
   catch (e) { console.error(`FAIL ${job.id}: ${e.message}`); }
 }
 

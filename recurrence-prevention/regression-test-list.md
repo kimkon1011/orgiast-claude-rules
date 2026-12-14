@@ -185,3 +185,8 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 発端：2026-12-12 11:18、ふわが KCT 案件の返信案に「確認してすぐこちらから返します」を入れた。誰も着手しておらず、11:28 に金さんの指摘で発覚（指示 20261212-1135-014-empty-reply-recurrence）
 - 仕組み：`tools/lib/empty-promise.mjs`、`tools/empty-promise.mjs`（check / scan）、ai-ask-interceptor の判定種別 EMPTY_PROMISE（文案内は差し戻し）、送信の入口3つ（beeper-send・line-group-send・beeper-gateway）の EMPTY_PROMISE 違反
 - テスト方法：(1) `node --test tools/empty-promise.test.mjs tools/ai-ask-interceptor.test.mjs` が全部通る（12/12 11:18 の実文 P1 が hard で止まる、着手済み・期限つきの約束 N1〜N5 は止まらない） (2) `gb-reports/human-ask-intercepts/status-<PC>.md` のカナリアが ok (3) その週のふわ↔金さんチャットの書き出しに `node tools/empty-promise.mjs scan` を当て、文案内の空約束の件数を数える（目標0）。1件でもあれば、差し戻しが金さんより先に出たか、金さんの指摘で発覚したかを書く (4) 金さんが「確認してるの？」「どうなった？」と約束の中身を聞いた回数（目標0）
+
+## RT-31 発送計画の受取確認ゲートと前提変化の検出
+- 発端：2026-12-14、KCT（261219KNM）プリンター1便の発送計画を、受取確認なしに本社宛で確定扱いにした。現場が宛先を変えたが実施計画へ戻らず、見張りが旧計画で「未発送」をエスカレーション、21:13 には前提の崩れた確認も送った（事故リスト35、指示 20261214-2145-014-ship-plan-gate-recurrence）
+- 仕組み：`tools/lib/ship-plan-gate.mjs`・`tools/ship-plan-gate.mjs`（check / watch / premise）。実施計画書アイテムリストの注意事項欄の【発送計画】行を正本にする
+- テスト方法：(1) `node --test tools/ship-plan-gate.test.mjs` が全部通る (2) 発送を伴う案件で、発送日の前営業日12:00の時点の `check --sheet` が VIOLATION 0件・PENDING の行は台帳に受取確認の期限つきで載っている (3) その週に「未発送」「届いていない」のエスカレーション・催促のうち、`premise` を当てずに出したもの・PREMISE_CHANGED なのに出したものの件数（目標0） (4) 金さんが発送の宛先・伝票を聞き直した回数（目標0）

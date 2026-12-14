@@ -1,6 +1,7 @@
 import { loadRoutes } from './human-ask.mjs';
 import fs from 'node:fs';
 import { loadAccountConfig, resolveLedgerDir, readLedger, findAccount, normalizeHost } from './ai-account-ledger.mjs';
+import { credentialCardUrl, loadPlanConfig, loadPlans, findPlan, predictCard } from './credential-plan.mjs';
 
 export const maskCode = value => String(value).slice(0, 2) + '*'.repeat(Math.max(2, String(value).length - 2));
 // 台帳には原文・証跡・LLMの引用にも秘密を残さない。例外メッセージは保存しない。
@@ -97,6 +98,21 @@ export async function resolveNeed({ need, service = '', chatID, at, text }, deps
   } else if (need === 'credential') {
     const ledgerRoute = route('ai-account-ledger', 'AI作成アカウント台帳');
     routes.splice(routes.indexOf(ledgerRoute), 1); routes.unshift(ledgerRoute);
+    const cardUrl = credentialCardUrl(text);
+    if (cardUrl) {
+      const planRoute = route('credential-plan', '段取り表（カードを出す前の点検）');
+      routes.splice(routes.indexOf(planRoute), 1); routes.unshift(planRoute);
+      try {
+        const planConfig = deps.credentialPlanConfig || loadPlanConfig();
+        const plans = deps.credentialPlans ?? (planConfig.planDirs || []).flatMap(loadPlans);
+        const prediction = predictCard({ cardUrl, config: planConfig });
+        const plan = findPlan(plans, { domain: prediction.domain });
+        planRoute.status = plan ? 'found' : 'none';
+        const card = plan?.card;
+        planRoute.evidence = !plan ? '段取り表なし＝カードを出す前の点検が無い。credential-plan plan で既存ログイン・カードが開くもの・出どころ・置き場所・人の一点を先に決める'
+          : `${card && !card.usable ? `このカードは入力できない見込み（${card.reason}）。同じカードを再発行しない。` : ''}方式 ${plan.secret.strategy}・人の操作 ${plan.human.touches} 回・カードの予測 ${card?.wouldOpen || 'なし'}（${card?.usable ? '使える' : '使えない'}：${card?.reason || 'カード非対応'}）`;
+      } catch { planRoute.status = 'error'; planRoute.evidence = '段取り表を読めません。カードを出す前に credential-plan plan で点検する'; }
+    }
     try {
       const accountConfig = deps.accountConfig || loadAccountConfig();
       const alias = Object.entries(accountConfig.serviceAliases || {}).find(([name]) => name.toLowerCase() === service.toLowerCase());

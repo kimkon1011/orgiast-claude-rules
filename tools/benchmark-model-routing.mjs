@@ -144,7 +144,7 @@ async function runTask(model, task, timeoutMs = 30000) {
   const start = Date.now();
   try {
     const { stdout, stderr } = await execute(process.execPath, llmArgsForTask(model, task),
-      { env: process.env, maxBuffer: 1024 * 50, timeout: timeoutMs });
+      { env: { ...process.env, ORGIAST_CALLER: 'benchmark-model-routing.mjs' }, maxBuffer: 1024 * 50, timeout: timeoutMs });
     const content = stdout || '';
     const passed = task.evalFn(content);
     const tokMatch = stderr.match(/in=(\d+)\s+out=(\d+)/);

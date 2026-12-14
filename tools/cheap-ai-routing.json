@@ -3,6 +3,7 @@
   "categories": {
     "classification": {
       "aggregate": true,
+      "dailyCapPerJob": 200,
       "lane": "llm-ask",
       "maxCallsPerRun": 200,
       "model": "deepseek/deepseek-v4-flash",
@@ -32,6 +33,11 @@
         "lane": "llm-ask",
         "provider": "deepseek",
         "model": "deepseek/deepseek-v4-flash"
+      },
+      "imageFallback": {
+        "lane": "llm-ask",
+        "provider": "deepseek",
+        "model": "deepseek/deepseek-v4.1-flash"
       }
     },
     "jp_reply_draft": {
@@ -57,6 +63,7 @@
     },
     "health_probe": {
       "lane": "any",
+      "dailyCapPerJob": 200,
       "description": "死活確認・出力数トークン・集計で区別するため"
     },
     "web_research": {

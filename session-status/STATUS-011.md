@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-14 14:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-14 15:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 267
+- 案件数: 271
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +32,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/14 14:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/14 14:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -210,6 +210,10 @@
 - 011・order-011-20261214-1141-011-inbound-sales-90b5cb・金さん待ち・返信案2件（rq-42ecf4f29a 萬代様一次返信／rq-d4429eed06 打合せ候補日）が送信承認待ち。Beeper 中継が停止中で画像は未確認・期限2026-12-14 中（萬代様に「本日中に連絡」と書く案のため）・次:Beeper 復旧後に萬代様の画像（転送メール）を読んで本回答を作る。承認が出たら送る
 - 011・order-011-20261214-1156-011-inbound-sales-aed84e・金さん待ち・萬代様1:1への一次返信 rq-42ecf4f29a が送信承認待ち。Beeper 中継が止まっていて、画像（届いたメール）を確認できない・期限2026-12-14 中（返信文に「本日中にご連絡」とあるため）・次:「萬代 送ってよい」で一次返信を送る。Beeper が復旧したら画像を開いて本回答を作る
 - 011・order-011-20261214-1256-011-inbound-sales-2eb13f・金さん待ち・TangoMuto 山田様への返信下書き（黒い壁 +10万円の案内）が送信承認待ち。山畑コンテナ様は既存案 rq-d4429eed06 の承認待ち、Beeper 停止で前後未確認・期限なし（先方は 12/14 12:41 に送信）・次:黒い壁を +10万円で請求するか予算内で吸収するかを決めてもらい、下書き r-1942242818298128998 を直して送る
+- 011・order-011-20261214-1341-011-inbound-sales-f383e0・完了・受信1件（KCT 濱川さん「個別登録しました！」）を判定し summary-011.md に記録済み。Beeper 不通のため前後の本文は未確認・期限なし・次:なし（佐藤さんがヤマト16日午前着と送り状番号を確認。12/15 中に出なければ佐藤さんが催促）
+- 011・order-011-20261214-1411-011-inbound-sales-15958d・金さん待ち・受信4件の振り分けは完了。アクセア宇都宮の印刷（約9,000円）を頼むかだけ判断待ち・期限2026-12-14 夕方（入稿の締切）・次:「アクセア 頼んでよい／不要」のどちらかを返事してもらう
+- 011・order-011-20261214-1441-011-inbound-sales-72ccd2・完了・6件を判定し summary-011.md に記録（Beeper 停止のため 14:40 以降の返事は未確認）・期限なし・次:Beeper 復旧後に濱川さんがデータ確認に答えたかを確かめる
+- 011・order-011-20261214-1456-011-inbound-sales-7fa52f・金さん待ち・センコー桂様への返信下書き（seisaku-team@・messageId 1a2732866484502d）が送信承認待ち・期限なし・次:「センコー 送ってよい」と返事が来たら、その下書きを送信して読み戻す。KCT の LINE は Beeper が戻ったら 14:53 以降を確かめる
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -230,7 +234,7 @@
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 12/14 07:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-hourly-ratelimit-20261129・進行中・毎時営業チェックの 403 修正（第2版）は本番の ~/gb-jobs/sales-followup-daily/collect.mjs に入っている。古い側から12時間ずつ進め、失敗したアカウントはカーソルを進めない。目視レビューは済んだ。本番の実行での確認がまだ。・期限なし（本番の失敗はカーソルを進めないので、データは失わない）・次:①21:00 以降の hourly ログの diff 行で、errors が空になり cursorStaleHours が減っていくことを確かめる（auto-progress チェックを登録済み、期限 11/30 02:07）。②`SNC_DRYRUN=1 node <絶対パス>/collect.mjs diff` が出力なしで exit 1 になった。ho
-- 011・sales-next-contact・金さん待ち・最終更新 12/14 13:41、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・sales-next-contact・金さん待ち・最終更新 12/14 14:08、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-cap-1126・金さん待ち・最終更新 11/26 19:36、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-scratch・停止・最終更新 11/29 21:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

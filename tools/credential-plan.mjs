@@ -55,7 +55,7 @@ export async function main(args = process.argv.slice(2), { output = console.log,
   }
   try {
     if (command === 'payment-inventory') {
-      const result = await collectPaymentInventory(paymentPayer(config, options.payer), { env, executeOp, now });
+      const result = await collectPaymentInventory(paymentPayer(config, options.payer), { env, executeOp, home, now });
       output(JSON.stringify(result, null, 2)); return 0;
     }
     const inventoryInput = options.inventory ? JSON.parse(fs.readFileSync(options.inventory, 'utf8')) : [];

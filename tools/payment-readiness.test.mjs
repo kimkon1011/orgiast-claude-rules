@@ -43,6 +43,8 @@ test('P01 事故42：整備の順序・終了2・保存・支払い点検がカ�
   const plan = build(p01());
   assert.equal(plan.payment.verdict, 'SETUP_REQUIRED');
   assert.deepEqual(plan.payment.setup.map(step => [step.who, step.humanTouches, step.oneTime]), [['kim', 1, true], ['card-holder', 1, true], ['claude-code', 0, true]]);
+  assert.doesNotMatch(plan.payment.setup[0].what, /keyserve/);
+  assert.match(plan.payment.setup[0].what, /~\/.claude\/op-lahaina\.env/);
   assert.match(plan.steps[0].what, /^支払いの点検/);
   assert.ok(plan.steps.findIndex(step => /カートへ入れ/.test(step.what)) > 0);
   assert.ok(plan.delegation.indexOf('支払いの点検') < plan.delegation.indexOf('カートへ入れ'));
@@ -171,6 +173,34 @@ test('P17 次からの改善案があればNO_NEXT_TIMEは出さない', () => {
 });
 test('P18 普通の進捗報告はNO_NEXT_TIMEを出さない', () => {
   assert.ok(!regexJudge('プリンターをカートに入れました。価格は 43,450円です。').items.some(item => item.kind === 'NO_NEXT_TIME'));
+});
+
+test('P19 envになくローカルtokenFileにあるトークンをpayment-inventoryが使い、値を出力しない', async t => {
+  const home = temp(t), tokenDir = path.join(home, '.claude'), out = [], calls = [];
+  fs.mkdirSync(tokenDir, { recursive: true });
+  fs.writeFileSync(path.join(tokenDir, 'op-lahaina.env'), `${payer.tokenEnv}=${mockToken}\n`);
+  const code = await planMain(['payment-inventory', '--payer', 'lahaina', '--json'], { config, env: {}, home, now,
+    output: line => out.push(line), executeOp: (args, options) => {
+      calls.push(args); assert.equal(options.env.OP_SERVICE_ACCOUNT_TOKEN, mockToken);
+      if (args[0] === 'item') return { status: 0, stdout: JSON.stringify(fresh().vault.items) };
+      return { status: 0, stdout: mockValues[args[1].split('/').at(-1)] };
+    } });
+  assert.equal(code, 0); assert.equal(calls.length, 5);
+  assert.equal(JSON.parse(out.join('')).vault.tokenPresent, true);
+  noSecrets(out.join('\n'));
+  const fill = fillFixture(t, { env: {}, home });
+  assert.equal(await fillMain(fill.args, fill.deps), 0);
+  assert.equal(fill.reads.length, 5);
+  noSecrets(fill.out.join('\n'));
+});
+
+test('P20 envにもtokenFileにも無ければopを呼ばず、ファイル不存在でも例外にしない', async t => {
+  const home = temp(t), out = []; let calls = 0;
+  const code = await planMain(['payment-inventory', '--payer', 'lahaina', '--json'], { config, env: {}, home, now,
+    output: line => out.push(line), executeOp: () => { calls++; throw new Error('呼んではいけない'); } });
+  assert.equal(code, 0); assert.equal(calls, 0);
+  assert.equal(JSON.parse(out.join('')).vault.tokenPresent, false);
+  noSecrets(out.join('\n'));
 });
 
 test('支払いのneed-resolverはpurchaseと4経路を扱う', async () => {

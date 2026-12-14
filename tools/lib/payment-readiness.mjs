@@ -53,7 +53,7 @@ export function decidePaymentReadiness({ payer, actor, inventory, domain, now, a
   }
   if (!vault.tokenPresent) {
     reason('NO_TOKEN', '支払い保管庫のサービスアカウントが無い');
-    add('kim', 'サービスアカウント lahaina-pay-read を発行（Lahaina-Pay:read_items・期限90日）し、トークンを keyserve の OP_SERVICE_ACCOUNT_TOKEN_LAHAINA に入れる（kim-PC の Claude Code が op で作成し、金さんは Windows Hello を1回承認）', 1, true);
+    add('kim', 'サービスアカウント lahaina-pay-read を発行（Lahaina-Pay:read_items・期限90日）し、トークンを支払いを入れる PC（既定は kim-PC）の ~/.claude/op-lahaina.env の OP_SERVICE_ACCOUNT_TOKEN_LAHAINA にだけ置く（kim-PC の Claude Code が op で作成し、金さんは Windows Hello を1回承認。全 PC には配らない）', 1, true);
   }
   if (!hasCard) {
     reason('NO_CARD', '支払い保管庫にカードが無い');

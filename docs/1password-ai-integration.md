@@ -116,7 +116,7 @@ $h = Get-Content -Raw -Path $p | ConvertFrom-Json -AsHashtable
 設計:
 - 保管庫：`Lahaina-Pay`（株式会社ラハイナのカードだけを入れる）。会社が増えたら `<会社>-Pay` を同じ形で作る。
 - サービスアカウント：`lahaina-pay-read`。権限は `--vault Lahaina-Pay:read_items` だけで、書き込み・共有・保管庫の作成は付けない。期限は `--expires-in 90d`。
-- トークンの置き場所：各 PC の keyserve（`OP_SERVICE_ACCOUNT_TOKEN_LAHAINA`）。チャット・引数・リポジトリには置かない。
+- トークンの置き場所：全 PC には配らない。支払いを入れる PC（既定は kim-PC）のローカル env（`~/.claude/op-lahaina.env` の `OP_SERVICE_ACCOUNT_TOKEN_LAHAINA`）と、金さんの 1Password（作成時の「Save in 1Password」）にだけ置く。別の PC でも使うときは、その PC 用のサービスアカウントを別に作る。そうすれば PC ごとに失効できる。チャット・引数・リポジトリ・keyserve の全 PC 配布には置かない。
 - 値の渡し方：`tools/op-fill.mjs` が、`op read` の標準出力を自分のメモリだけで受け取る。その値を、ローカルの CDP（127.0.0.1）の `Input.insertText` で、指定したページの欄へ直接入れる。出力は「欄の名前：入力済み／失敗」だけで、値・桁数・末尾は出さない。買い先のドメインが設定の許可リストに無いページには入れない。
 - 失効：1Password.com の Developer > Service accounts > lahaina-pay-read > Revoke Token。保管庫側で「Service Account Access」をオフにしても止められる。
 - この環境の現状との差分:
@@ -125,11 +125,11 @@ $h = Get-Content -Raw -Path $p | ConvertFrom-Json -AsHashtable
 |---|---|---|
 | ふわ（Muse）の 1Password | 1Password for Agents。ログイン項目だけで、カードは不可 | 変わらない。ふわは買い先の保存カードを選ぶだけ |
 | ふわのマシンの CLI | `op` が無い（ふわの 12/14 23:58 の申告） | 入れない。値を受け取る経路は PC 側に置く |
-| PC（014）の `op` | 2.42.0 は入っている。アカウント未設定で、トークンも無い（2026-12-15 実測） | トークンを keyserve から読み、`op-fill`・点検で使う |
+| PC（014）の `op` | 2.42.0 は入っている。アカウント未設定で、トークンも無い（2026-12-15 実測） | 支払いを入れる PC だけが、ローカルの `~/.claude/op-lahaina.env` からトークンを読み、`op-fill` と点検で使う |
 | デスクトップアプリ連携 | 014 には 1Password のデスクトップアプリ設定が無い | 使わない（Windows Hello が出ない経路にする） |
 
 - 金さんの一度きりの作業（どちらか一方）:
-  - A（推奨。金さんの操作は Windows Hello の承認1回だけ）：kim-PC の Claude Code が `op vault create Lahaina-Pay` を実行する。続けて `op service-account create lahaina-pay-read --vault Lahaina-Pay:read_items --expires-in 90d --raw` を実行し、出たトークンを画面に出さず keyserve へ直接保存する。カードが既に金さんの 1Password にあれば、同じ時間内に `Lahaina-Pay` へ移す（`op item move`）。kim-PC の op がデスクトップアプリ連携でサインインできることが前提で、11/18 に 000 で連携オンを確認した記録はあるが、kim-PC は未確認。
+  - A（推奨。金さんの操作は Windows Hello の承認1回だけ）：kim-PC の Claude Code が `op vault create Lahaina-Pay` を実行する。続けて `op service-account create lahaina-pay-read --vault Lahaina-Pay:read_items --expires-in 90d --raw` を実行し、出たトークンを画面に出さず `~/.claude/op-lahaina.env` へパイプで直接保存する（`tools/env-kv.mjs` の upsert。値は表示しない）。カードが既に金さんの 1Password にあれば、同じ時間内に `Lahaina-Pay` へ移す（`op item move`）。前提は、kim-PC（000KIMPC）の op がデスクトップアプリ連携でサインインできること。2026-11-18 に 000 で「Windows Hello」と「1Password CLI と連携」がオンであることを、settings.json から確認した記録がある。docs の決まりどおり、最初の `op whoami` が失敗したら、その場で全体を止める（Windows Hello を何度も出さない）。
   - B：1Password.com の Developer > Directory > Other > Create a Service Account。名前 `lahaina-pay-read`、保管庫 `Lahaina-Pay`、権限は Read だけ。「Save in 1Password」でトークンを保存する。
   - 金さんの 1Password のプラン（Individual／Families）でサービスアカウントを作れるかは、公式に明記が無く未確認。レート制限の表には Individual・Families の行がある。A の初回で結果が出る。
   - カードが 1Password に無ければ、カードの番号を入れる作業（1回）だけは、カードを持つ人にしかできない。

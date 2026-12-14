@@ -1,11 +1,23 @@
 import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { readEnvValue } from '../env-kv.mjs';
 import { CredentialPlanError } from './payment-readiness.mjs';
 
 export const runOp = (args, options) => {
   const result = spawnSync('op', args, { encoding: 'utf8', timeout: 30_000, maxBuffer: 1024 * 1024, windowsHide: true, ...options });
   return { status: result.status, stdout: result.stdout };
 };
-export const paymentToken = (payer, env) => env[payer.tokenEnv || 'OP_SERVICE_ACCOUNT_TOKEN']?.trim() || '';
+export function paymentToken(payer, env, { home = os.homedir() } = {}) {
+  const key = payer.tokenEnv || 'OP_SERVICE_ACCOUNT_TOKEN';
+  const fromEnv = env?.[key]?.trim();
+  if (fromEnv) return fromEnv;
+  if (!payer.tokenFile) return '';
+  const file = payer.tokenFile === '~' ? home
+    : /^[~][\\/]/.test(payer.tokenFile) ? path.join(home, payer.tokenFile.slice(2))
+      : payer.tokenFile;
+  return readEnvValue(file, key).trim();
+}
 export function paymentPayer(config, key) {
   if (!Object.hasOwn(config.payers || {}, key)) throw new CredentialPlanError('payer が不正です');
   return config.payers[key];
@@ -23,8 +35,8 @@ export async function listPaymentItems(payer, { executeOp, env }) {
   return items.filter(item => item?.category === 'CREDIT_CARD' && typeof item.id === 'string')
     .map(({ id, title, category }) => ({ id, title: typeof title === 'string' ? title : '', category }));
 }
-export async function collectPaymentInventory(payer, { env = process.env, executeOp = runOp, now = new Date().toISOString() } = {}) {
-  const token = paymentToken(payer, env);
+export async function collectPaymentInventory(payer, { env = process.env, executeOp = runOp, home, now = new Date().toISOString() } = {}) {
+  const token = paymentToken(payer, env, { home });
   const inventory = { checkedAt: now, siteSavedCard: { status: 'unchecked' }, vault: { tokenPresent: Boolean(token), vault: payer.vault, items: [], fieldsResolved: Object.fromEntries(payer.requiredFields.map(field => [field, false])) } };
   if (!token) return inventory;
   const opEnv = { ...env, OP_SERVICE_ACCOUNT_TOKEN: token };

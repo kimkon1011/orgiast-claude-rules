@@ -51,7 +51,7 @@ export async function connectCdp(url) {
   };
 }
 
-export async function main(args = process.argv.slice(2), { config = loadPlanConfig(), env = process.env, output = console.log,
+export async function main(args = process.argv.slice(2), { config = loadPlanConfig(), env = process.env, home, output = console.log,
   executeOp = runOp, fetchPages = async url => {
     const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
     if (!response.ok) throw new Error('ページ一覧を取得できません');
@@ -81,7 +81,7 @@ export async function main(args = process.argv.slice(2), { config = loadPlanConf
     if (!map || typeof map !== 'object' || Array.isArray(map) || !Object.keys(map).length
       || Object.entries(map).some(([field, selector]) => !payer.requiredFields.includes(field)
         || typeof selector !== 'string' || !selector.trim())) throw new Error('対応表が不正です');
-    const token = paymentToken(payer, env);
+    const token = paymentToken(payer, env, { home });
     if (!options['dry-run'] && !token) { output('支払い保管庫のトークンがありません'); return 3; }
     const pages = await fetchPages(new URL('/json', endpoint).href);
     const matching = pages.filter(page => {

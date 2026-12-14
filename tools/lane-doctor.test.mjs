@@ -337,6 +337,15 @@ test('空の Codex probe でも verbose 列挙成功なら probe_failed のま�
   assert.equal(r.lanes.codex.reason, 'probe_failed');
   assert.equal(r.lanes.codex.tried, undefined);
 });
+test('空の Codex probe と verbose 列挙の非0終了は physical_operation', async t => {
+  const h = fixture(t);
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+    probe:async()=>({code:1,text:''}), runWsl:async()=>({status:1,stderr:'WSL service unavailable'}),
+    notify:async()=>({delivered:'dm'}) });
+  assert.equal(r.lanes.codex.reason, 'dead:physical_operation');
+  assert.ok(r.lanes.codex.tried);
+  assert.ok(r.lanes.codex.userFix);
+});
 test('glm cooldown and explicitly tagged legacy history cannot block healthy Codex', t => {
   const h = fixture(t), until = now + 3600000;
   write(h, 'provider-cooldown.json', { glm: { until, reason: 'usage_limit' } });

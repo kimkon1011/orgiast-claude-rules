@@ -334,11 +334,14 @@ async function ask(prompt, items) {
     onFailover({ from, to, reason }) { console.error(`[failover] ${from.provider}:${from.model} ${reason} → ${to.provider}:${to.model}`); },
   });
   const json = await result.response.json();
-  const text = json.choices?.[0]?.message?.content ?? '';
+  const choice = json.choices?.[0];
+  const text = choice?.message?.content ?? '';
   const usage = json.usage ?? {};
+  const reached = probeResult && probeTokenLimitReached(choice)
+    ? 'finish_reason=length: API 到達確認、生成上限で本文なし' : '';
   if (probeAccounting && measuredProbe && !args.includes('--model')) {
     const direct = result.candidate.provider === probeProvider && result.candidate.model === probeCandidate.model;
-    recordProbeResult({ provider: probeProvider, file: probeFile, ok: direct, text: direct ? text.trim() : '',
+    recordProbeResult({ provider: probeProvider, file: probeFile, ok: direct, text: direct ? reached || text.trim() : '',
       error: direct ? '' : `fallback: ${result.candidate.provider}/${result.candidate.model} が応答（${probeProvider} は失敗）` });
   }
 
@@ -350,10 +353,9 @@ async function ask(prompt, items) {
   if (usage.cachedContentTokenCount != null) cacheStats.push(`cachedContent=${usage.cachedContentTokenCount}`);
   if (usage.prompt_tokens_details?.cached_tokens != null) cacheStats.push(`cachedContent=${usage.prompt_tokens_details.cached_tokens}`);
   const cacheSuffix = cacheStats.length ? ` ${cacheStats.join(' ')}` : '';
-  const choice = json.choices?.[0];
   const finishReason = choice?.finish_reason;
-  if (probeResult && probeTokenLimitReached(choice)) {
-    console.error('[probe-reachable] finish_reason=length: API 到達確認、推論で生成上限に達し本文なし');
+  if (reached) {
+    console.error(`[probe-reachable] ${reached}`);
   } else if (finishReason && finishReason !== 'stop') {
     console.error(`[truncated] ${result.candidate.provider}:${result.candidate.model} finish_reason=${finishReason} out=${usage.completion_tokens || 0}tok — 本文が途中で切れている可能性`);
   }

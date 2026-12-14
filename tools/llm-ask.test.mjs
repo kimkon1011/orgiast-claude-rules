@@ -141,10 +141,10 @@ test('OpenRouter gpt-oss health probe accepts empty length but rejects unusable 
         finish_reason: process.env.FIXTURE_FINISH_REASON }], usage: { completion_tokens: 256 } }, { status });
     };`);
   const args = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)),
-    '--provider', 'openrouter', '--model', 'openai/gpt-oss-120b', '--category', 'health_probe',
-    '--max', '64', '--no-fallback', '--no-persist', 'Reply with exactly: PONG'];
+    '--provider', 'openrouter', '--category', 'health_probe',
+    '--max', '64', '--no-fallback', 'Reply with exactly: PONG'];
   const ledger = path.join(home, 'usage.jsonl');
-  const run = (status, finishReason) => execute(process.execPath, [...args, '--usage-file', ledger], { env: {
+  const run = (status, finishReason) => execute(process.execPath, [...args, '--no-persist', '--usage-file', ledger], { env: {
     ...process.env, ORGIAST_HOME: home, OPENROUTER_API_KEY: 'test-only',
     FIXTURE_HTTP_STATUS: String(status), FIXTURE_FINISH_REASON: finishReason,
   }, timeout: 10000 });
@@ -162,6 +162,19 @@ test('OpenRouter gpt-oss health probe accepts empty length but rejects unusable 
       return true;
     });
   }
+
+  const options = { env: {
+    ...process.env, ORGIAST_HOME: home, OPENROUTER_API_KEY: 'test-only',
+    ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_DAILY_CAP: '100',
+    ORGIAST_HEALTH_PROBE_SHARE_MIN: '120', ORGIAST_LLM_RUN_CAP: '0',
+    FIXTURE_HTTP_STATUS: '200', FIXTURE_FINISH_REASON: 'length',
+  }, timeout: 10000 };
+  const measured = await execute(process.execPath, args, options);
+  assert.match(measured.stderr, /MOCK_API_CALL/);
+  const shared = await execute(process.execPath, args, options);
+  assert.match(shared.stderr, /\[probe-shared\]/);
+  assert.doesNotMatch(shared.stderr, /MOCK_API_CALL/);
+  assert.match(shared.stdout, /finish_reason=length.*本文なし/);
 });
 
 test('missing Gemini key routes explicit Gemini request through OpenRouter Gemini', async t => {

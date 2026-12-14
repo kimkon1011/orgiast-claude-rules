@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-14 13:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-14 14:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 196
@@ -13,7 +13,7 @@
 - 014・270203TGM・金さん待ち・簡易パースv10は承認済み（12/3「送って良い」）。送信だけ止まっている。gmail-draft.mjs の下書き作成が中継サーバーで HTTP 403（GWS request rejected）となり、添付の有無に関係なく失敗する。Gmail コネクタは添付を base64 で直接渡す必要があり、画像サイズの都合でこのセッションでは送れなかった・期限2026-12-03 18:00（山田様へ「12/3中」と約束済み）・次:(1) 中継サーバーの Gmail drafts 403 を直して gmail-draft で送る、または (2) 佐藤さんが Gmail 画面から送る（本文: scratchpad/tgm-perse-1203.txt、添付: perse-v9/TGM_簡易パース_トラスなし案.jpg）
 - 014・better-place-recurring-1203-014-run・停止・最終更新 12/03 11:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・better-place-register-1203・停止・最終更新 12/03 09:44、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 014・cc-usage-014・停止・最終更新 12/14 12:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・cc-usage-014・停止・最終更新 12/14 13:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-1128・停止・最終更新 11/28 23:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-probe-1128・停止・最終更新 11/28 21:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・codex-014-probe・停止・最終更新 12/03 12:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -43,7 +43,7 @@
 - 014・masuda-send-1203・停止・最終更新 12/03 09:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・migalo-decline-0350・金さん待ち・安全チェック修正は完了（テスト51件合格・本番経路で警告化を確認）。ただ 014 の GWS プロキシでは kim@／cr@ の Gmail を読めず、送信前チェックが止まる（承認範囲外なので緩めない）。kim-inbox ki-20261203102440-2581 で、鍵のある席から送ってよいかを確認中。・期限なし（承認 2026-12-03 03:40、できるだけ早く）・次:「はい」なら修正をPRにして取り込み・全席へ配布 → 鍵のある席で、送信済み0件の再確認 → 古い下書き 1a2364d39c159dcb の削除 → 承認本文で1回送信 → 佐藤さんへ Beeper 報告。
 - 014・nextage-send-shinko-0935・停止・最終更新 12/03 09:38、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 014・nightly-sweep・停止・最終更新 12/13 23:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・nightly-sweep・停止・最終更新 12/14 13:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・onegai-1128-014・金さん待ち・W2あての次回提案の打診メールを作成済み・未送信。送るには社外送信の承認がいる（不在中の確認先は佐藤優奈さん）・期限2026-11-30（月）9:00 の送信を推奨（会期は 2027-04-07）・次:承認が出たら、seisaku-team@ のカレンダーの空きを取り直し、新着を確認したうえで gmail-draft.mjs --send で送る
 - 014・opendrive-archive-1128・停止・最終更新 11/28 04:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・order・停止・最終更新 12/05 18:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

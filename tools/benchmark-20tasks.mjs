@@ -249,7 +249,7 @@ async function runTask(providerKey, task, timeoutMs = DEFAULT_TIMEOUT_MS) {
   try {
     const args = llmArgsForTask(providerKey, task);
     const { stdout, stderr } = await execute(process.execPath, args, {
-      env: process.env, maxBuffer: 1024 * 100, timeout: timeoutMs,
+      env: { ...process.env, ORGIAST_CALLER: 'benchmark-20tasks.mjs' }, maxBuffer: 1024 * 100, timeout: timeoutMs,
     });
     const content = stdout || '';
     const passed = task.evalFn(content) ? 1 : 0;

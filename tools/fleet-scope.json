@@ -2,6 +2,36 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/lib/usage-origin.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "実行台帳の由来とジョブ識別を記録する共通依存"
+    },
+    {
+      "path": "tools/fuwa-lane.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわの抽出依頼と結果の受け渡しに使う実行時依存"
+    },
+    {
+      "path": "tools/lib/llm-state.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "利用上限と点検結果を原子的に保存する共通依存"
+    },
+    {
+      "path": "tools/lib/llm-model-health.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "プロバイダとモデルの停止・復帰を判定する共通依存"
+    },
+    {
+      "path": "tools/lib/llm-daily-cap.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "分類と死活確認の日次上限を適用する共通依存"
+    },
+    {
       "path": "tools/llm-category.mjs",
       "scope": "fleet",
       "step": "classifier-settings",
@@ -2434,6 +2464,11 @@
       "reason": "DWD鍵を使う制作メール監視の定期タスクは担当PC 014でのみ登録し、全PCでの重複実行を防ぐ"
     },
     {
+      "path": "tools/register-confidential-attachment-watch.ps1",
+      "scope": "kim-only",
+      "reason": "seisaku-team@ の下書き件名とDrive名を書き換える見張りは担当PC 014でのみ登録し、全PCでの重複実行を防ぐ"
+    },
+    {
       "path": "tools/register-claude-pace-report-watch.ps1",
       "scope": "fleet",
       "step": "task:quota-sweep",
@@ -2707,6 +2742,12 @@
       "scope": "fleet",
       "step": "classifier-settings",
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-account-ledger-sweep.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "AI作成アカウント台帳の保存漏れ sweep（記録と kim-inbox のみ・送信なし）。Drive 台帳を読める担当席だけ登録する（登録は別作業）"
     },
     {
       "path": "tools/lib/ask-classifier.mjs",

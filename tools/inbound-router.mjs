@@ -156,7 +156,8 @@ export function isGmailNoise(m, config) {
   if (senders.some(p => new RegExp(p, 'i').test(from))) return true;
   const subjects = config.noiseSubjects || [];
   if (subjects.some(p => new RegExp(p, 'i').test(subject))) return true;
-  return false;
+  const body = String(m.body || m.snippet || m.text || '');
+  return (config.noiseBodies || []).some(p => new RegExp(p, 'i').test(body));
 }
 
 export async function collectNew({ state, config, since, until, deps, checkpoint = () => {}, stop = () => {} }) {
@@ -239,12 +240,15 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
     const result = classifyExclusion(item, {
       config,
       laterSelfReply: row => (latestSelf.get(threadKey(row)) ?? -Infinity) > Date.parse(row.time),
-      isNotification: row => row.kind === 'gmail' && isGmailNoise({ ...row, from: row.sender, subject: row.title }, config),
+      isNotification: row => row.kind === 'gmail'
+        ? isGmailNoise({ ...row, from: row.sender, subject: row.title }, config)
+        : /^Missed voice call$/i.test(row.text.trim()),
     });
-    if (result.exclude) {
-      exclusions.set(item, result.category);
-      rememberExclusion(state, until, item, result.category);
-      if (result.category === 'notification') counts.noise++;
+    const category = result.category;
+    if (category) {
+      exclusions.set(item, category);
+      rememberExclusion(state, until, item, category);
+      if (category === 'notification') counts.noise++;
     } else {
       items.push(item);
       counts[item.kind]++;
@@ -254,18 +258,28 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
   return { items, read, exclusions, failures, counts, readCounts };
 }
 
+const includesAny = (text, values) => values.some(value => text.includes(String(value).toLowerCase()));
+
 export function ruleRoute(item, config, state) {
+  const rules = (config.rules || []).filter(rule => !rule.networks?.length
+    || rule.networks.some(v => String(v).toLowerCase() === String(item.network || '').toLowerCase()));
   // Explicit chat assignments override stale thread classifications.
-  for (const rule of config.rules || []) {
-    if (rule.networks?.length && !rule.networks.some(v => String(v).toLowerCase() === String(item.network || '').toLowerCase())) continue;
+  for (const rule of rules) {
     if ((rule.chatIds || []).includes(item.chatId)) return rule.route;
+  }
+  const sender = String(item.sender ?? '').toLowerCase();
+  const title = String(item.title ?? '').normalize('NFKC').toLowerCase();
+  const domain = item.kind === 'gmail' ? senderEmail(sender).split('@')[1] : undefined;
+  for (const rule of rules) {
+    if (rule.senders?.length && includesAny(sender, rule.senders)) return rule.route;
+    if (domain && rule.subjects?.length && rule.senderDomains?.some(bank =>
+      domain === bank || domain.endsWith(`.${bank}`)) && includesAny(title, rule.subjects)) return rule.route;
   }
   const known = state.threadRoutes[threadKey(item)]; if (known && config.routes[known]) return known;
   const titleAndSender = `${item.title}\n${item.sender}`.toLowerCase();
   const fullText = `${item.title}\n${item.sender}\n${item.text}`.toLowerCase();
-  for (const rule of config.rules || []) {
-    if (rule.networks?.length && !rule.networks.some(v => String(v).toLowerCase() === String(item.network || '').toLowerCase())) continue;
-    if ((rule.chatIds || []).includes(item.chatId)) return rule.route;
+  for (const rule of rules) {
+    if (rule.senders?.length || rule.senderDomains?.length || rule.subjects?.length) continue;
     if (rule.chatIds?.length && !(rule.includes || []).length) continue;
     const haystack = rule.matchBody ? fullText : titleAndSender;
     if (!(rule.includes || []).length || rule.includes.some(v => haystack.includes(String(v).toLowerCase()))) return rule.route;
@@ -370,7 +384,7 @@ export function makeRuntimeDeps({ home, root = repoRoot, driveDeps = {}, stateDi
       fs.writeFileSync(file, buildClassifyPrompt(item, config));
       try {
         for (const provider of ['glm', 'deepseek', 'groq']) {
-          const r = run(process.execPath, [path.join(root, 'tools', 'llm-ask.mjs'), '--provider', provider, '--prefer-provider', '--no-fallback', '--category', 'classification', '--max', '300', '--per-provider-timeout-ms', '18000', '--prompt-file', file]);
+          const r = run(process.execPath, [path.join(root, 'tools', 'llm-ask.mjs'), '--provider', provider, '--prefer-provider', '--no-fallback', '--category', 'classification', '--max', '300', '--per-provider-timeout-ms', '18000', '--prompt-file', file], { env: { ...process.env, ORGIAST_CALLER: 'inbound-router.mjs' } });
           if (r.status === 0) return r.stdout;
         }
         throw new Error('llm_failed');

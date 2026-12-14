@@ -131,7 +131,7 @@ function promptFor(job) {
 }
 export function runCodex(job, dir, stateDir) {
   const promptFile=path.join(stateDir,'feedback-zero-prompt.md');fs.writeFileSync(promptFile,promptFor(job));
-  try {return spawnSync(process.execPath,[path.join(here,'codex-do.mjs'),'--prompt-file',promptFile,'--cwd',dir,'--origin','unattended','--kind','implement','--timeout','1800'],{encoding:'utf8',timeout:1850000,windowsHide:true,maxBuffer:4*1024*1024});}
+  try {return spawnSync(process.execPath,[path.join(here,'codex-do.mjs'),'--prompt-file',promptFile,'--cwd',dir,'--origin','unattended','--kind','implement','--timeout','1800'],{env: { ...process.env, ORGIAST_CALLER: 'feedback-zero-sweep.mjs' }, encoding:'utf8',timeout:1850000,windowsHide:true,maxBuffer:4*1024*1024});}
   finally {fs.rmSync(promptFile,{force:true});}
 }
 function issueCreationError(error, repo, gh) {

@@ -2,6 +2,7 @@ param(
   [string]$Repo,
   [string]$GbReports,
   [ValidateRange(1, 1440)][int]$IntervalMinutes = 1,
+  [ValidateSet('shadow', 'enforce')][string]$Mode = 'enforce',
   [switch]$WhatIf
 )
 
@@ -24,7 +25,7 @@ if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw "run-hidden.vb
 if (-not (Test-Path -LiteralPath $audit -PathType Leaf)) { throw "ai-ask-interceptor.mjs not found: $audit" }
 $node = (Get-Command node -ErrorAction Stop).Source
 $wscript = Join-Path $env:WINDIR 'System32\wscript.exe'
-$quoted = @($runner, $node, $audit, 'run', '--mode', 'enforce', '--reports', $reportsPath) |
+$quoted = @($runner, $node, $audit, 'run', '--mode', $Mode, '--reports', $reportsPath) |
   ForEach-Object { '"' + ($_ -replace '"', '""') + '"' }
 $arguments = '//nologo ' + ($quoted -join ' ')
 $userId = [Security.Principal.WindowsIdentity]::GetCurrent().Name

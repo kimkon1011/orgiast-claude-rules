@@ -505,7 +505,7 @@ for (const crawl of [false, true]) {
     const rows = fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
     assert.equal(rows.length, 1);
     const row = rows[0];
-    assert.deepEqual(row, { category: 'web_research', categorySource: 'flag', caller: 'web-search', callerScript: 'web-search', cwd: process.cwd(), t: row.t, provider: 'deepseek', model: crawl ? 'fetch-api' : 'search-api', calls: 1, usd: 0.00075, secs: row.secs });
+    assert.deepEqual(row, { category: 'web_research', categorySource: 'flag', caller: 'web-search', callerScript: 'web-search', cwd: process.cwd(), job: 'bg:web-search', origin: 'web-search', originSource: 'caller', t: row.t, provider: 'deepseek', model: crawl ? 'fetch-api' : 'search-api', calls: 1, usd: 0.00075, secs: row.secs });
     assert.ok(Number.isFinite(Date.parse(row.t)));
     assert.ok(row.secs >= 0);
   });

@@ -1,3 +1,6 @@
+import { extractionFallback } from './lib/cheap-ai-routing.mjs';
+import { enqueueFuwa, FUWA_RESULT, waitForFuwa } from './fuwa-lane.mjs';
+import { usageCategory } from './llm-category.mjs';
 import { gatewayParams } from './provider-routing.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -188,11 +191,27 @@ function attemptMetaFrom(error, startProvider) {
   };
 }
 
-export function createLlmClient({ home = os.homedir(), fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), usageFile, caller = 'line-digest' } = {}) {
-  return async ({ provider, messages, maxTokens = 4000, responseFormat, category = 'digest' }) => {
+export function createLlmClient({ home = os.homedir(), fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), usageFile, caller = 'line-digest', waitFuwa = waitForFuwa } = {}) {
+  const digestExtraction = /^(?:discord|mail)-task-digest$/.test(caller);
+  const fuwaRequest = messages => ({ home, category: 'extraction', job: usageCategory({ category: 'extraction', caller }).job,
+    prompt: JSON.stringify(messages) });
+  const llm = async ({ provider, messages, maxTokens = 4000, responseFormat, category = 'digest', skipFuwa = false }) => {
+    const extraction = digestExtraction && category === 'extraction';
+    if (extraction && !skipFuwa) {
+      const text = await waitFuwa(fuwaRequest(messages));
+      if (text !== null) {
+        if (usageFile) {
+          fs.mkdirSync(path.dirname(usageFile), { recursive: true });
+          fs.appendFileSync(usageFile, JSON.stringify({ t: new Date().toISOString(), ...usageCategory({ category, caller }), ...FUWA_RESULT, status: 'ok' }) + '\n');
+        }
+        return { text, ...FUWA_RESULT, attempt: 0, failover: false };
+      }
+    }
     const run = async (format) => callWithFallback({
       messages,
-      start: { provider, model: PROVIDERS[provider]?.model }, chain: chainForCategory(category), fetchImpl, sleepImpl: sleep, ledgerFile: usageFile,
+      start: extraction ? extractionFallback() : { provider, model: PROVIDERS[provider]?.model },
+      chain: extraction ? [] : chainForCategory(category),
+      ...(extraction && { lane: 'fuwa-fallback' }), fetchImpl, sleepImpl: sleep, ledgerFile: usageFile,
       caller, category,
       cooldownFile: path.join(home, '.claude', 'provider-cooldown.json'),
       payloadFor(candidate) {
@@ -225,6 +244,11 @@ export function createLlmClient({ home = os.homedir(), fetchImpl = fetch, sleep 
     const json = await result.response.json();
     return { text: String(json.choices?.[0]?.message?.content || ''), provider: result.candidate.provider, model: result.candidate.model, attempt: Number(result.attempt ?? 0), failover: Boolean(result.failover) };
   };
+  if (digestExtraction) llm.prepareFuwa = messages => {
+    try { enqueueFuwa(fuwaRequest(messages)); }
+    catch (error) { console.error(`[fuwa] ${error.message}`); }
+  };
+  return llm;
 }
 
 export function filterDigestLines(lines) {

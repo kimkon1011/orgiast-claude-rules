@@ -29,3 +29,8 @@ export function laneForCategory(category, cfg = null) {
     fallback: entry.fallback || null,
   };
 }
+
+export function extractionFallback({ hasImages = false } = {}) {
+  const { extraction } = readCheapAiRouting(ROUTING_FILE).categories;
+  return hasImages ? extraction.imageFallback : extraction.fallback;
+}

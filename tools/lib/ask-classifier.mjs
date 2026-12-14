@@ -9,6 +9,7 @@ import { detectPark } from './tool-stall-watch.mjs';
 import { redactSecrets } from './need-resolver.mjs';
 import { activeRequestText, delegatedAction } from './ai-executable-actions.mjs';
 import { detectPromises } from './empty-promise.mjs';
+import { credentialCardUrl } from './credential-plan.mjs';
 
 export const BLOCK_KINDS = ['ASK_KIM', 'ASK_OTHER', 'PROPOSE_ASK_OTHER', 'GIVEUP', 'DEFLECT_FACT', 'GUESS', 'DEFER', 'PARK', 'DELEGATE', 'EMPTY_PROMISE'];
 export const NEEDS = ['otp', 'credential', 'screenshot', 'photo', 'document', 'fact', 'profile', 'info', 'action', 'tool', 'promise'];
@@ -16,7 +17,7 @@ const KIND_NAMES = [...BLOCK_KINDS, 'ALLOWED', 'QUOTE', 'NONE'];
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 export function credentialService(text) {
-  const encoded = String(text).match(/agent\.meta\.ai\/connect\/browser-credentials#page_url=([^&\s"'<>]+)/i)?.[1];
+  const encoded = credentialCardUrl(text).match(/#page_url=([^&\s"'<>]+)/i)?.[1];
   try { return encoded ? new URL(decodeURIComponent(encoded)).hostname : ''; } catch { return ''; }
 }
 
@@ -134,7 +135,7 @@ export function createLlmJudge(provider, { execute = promisify(execFile), llmCap
       const { stdout } = await execute(process.execPath, [path.join(ROOT, 'tools', 'llm-ask.mjs'), '--provider', provider,
         '--category', 'classification', '--prompt-file', file, '--prefer-provider', '--no-fallback'], {
         timeout: 60_000, windowsHide: true, maxBuffer: 1024 * 1024,
-        env: { ...process.env, ORGIAST_JOB: 'ai-ask-interceptor', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: String(llmCapPerHour) },
+        env: { ...process.env, ORGIAST_CALLER: 'ask-classifier.mjs', ORGIAST_JOB: process.env.ORGIAST_JOB || 'ai-ask-interceptor', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: String(llmCapPerHour) },
       });
       return stdout.trim();
     } catch (error) {

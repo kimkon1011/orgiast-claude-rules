@@ -70,7 +70,7 @@ export function localDateKey(ms) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-// 当日(ローカル日付)の origin=unattended の呼び出し数。deferred 行は数えない。
+// 当日の無人実行を数える。旧台帳の origin と新台帳の executionOrigin を読む。
 export function countUnattendedToday(ledgerFile, provider = 'codex', now = Date.now()) {
   const today = localDateKey(now);
   let count = 0;
@@ -78,7 +78,7 @@ export function countUnattendedToday(ledgerFile, provider = 'codex', now = Date.
     for (const line of fs.readFileSync(ledgerFile, 'utf8').split(/\r?\n/)) {
       if (!line.trim()) continue;
       let row; try { row = JSON.parse(line); } catch { continue; }
-      if (row?.provider !== provider || row?.origin !== 'unattended' || row?.status === 'deferred') continue;
+      if (row?.provider !== provider || (row?.executionOrigin ?? row?.origin) !== 'unattended' || ['deferred', 'daily_cap'].includes(row?.status)) continue;
       const t = Date.parse(row.t);
       if (Number.isFinite(t) && localDateKey(t) === today) count++;
     }

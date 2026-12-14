@@ -70,6 +70,41 @@ function formatRate(util) {
   return n <= 1 ? `${(n * 100).toFixed(1)}%` : `${n}%`;
 }
 
+/**
+ * usage-<PC>.md の末尾に詳細節ファイルを連結する。
+ * 節ファイルが存在しない場合、または pc が falsy の場合は何も追加しない。
+ * 節ファイルの1行目（見出し）が既に本文に含まれている場合は二重に追加しない。
+ * @param {string} markdown - 元の markdown 本文
+ * @param {string|null|undefined} pc - PC番号
+ * @param {string} [sectionsDir] - テスト用の節ファイルディレクトリ（省略時は ~/.claude/tools）
+ * @returns {string}
+ */
+export function appendUsageSections(markdown, pc, sectionsDir) {
+  if (!pc) return markdown;
+  const toolsDir = sectionsDir || join(homedir(), '.claude', 'tools');
+  const sectionFiles = [
+    `cc-usage-${pc}-section.md`,
+    `cheap-ai-aggregate-${pc}-section.md`,
+  ];
+  let result = markdown;
+  for (const filename of sectionFiles) {
+    try {
+      const sectionPath = join(toolsDir, filename);
+      if (!existsSync(sectionPath)) continue;
+      const sectionContent = readFileSync(sectionPath, 'utf8').trim();
+      if (!sectionContent) continue;
+      // 節ファイルの1行目（見出し）が既に本文に含まれていればスキップ
+      const firstLine = sectionContent.split('\n')[0].trim();
+      if (firstLine && result.includes(firstLine)) continue;
+      if (!result.endsWith('\n')) result += '\n';
+      result += '\n' + sectionContent + '\n';
+    } catch {
+      // 読み取りエラーは握りつぶして次の節へ
+    }
+  }
+  return result;
+}
+
 async function buildUsageMarkdown(fallbackReason, pc) {
   // 標準の収集（cc-usage-standard v1）があればそれを使う。間隔待ちの回は既存の usage-<PC>.md をそのまま使う
   // 自己取得（cc-usage-self-collect.mjs・30分間隔・limits 全要素の追加節つき）があればそちらを優先する
@@ -80,8 +115,8 @@ async function buildUsageMarkdown(fallbackReason, pc) {
       const useSelf = existsSync(self);
       const mod = await import('file:///' + (useSelf ? self : standard).replace(/\\/g, '/'));
       const r = useSelf ? await mod.selfCollect({ pc, outDir: SRC_DIR }) : await mod.collect({ pc, outDir: SRC_DIR });
-      if (r.markdown) return r.markdown;
-      if (existsSync(r.outPath)) return readFileSync(r.outPath, 'utf8');
+      if (r.markdown) return appendUsageSections(r.markdown, pc);
+      if (existsSync(r.outPath)) return appendUsageSections(readFileSync(r.outPath, 'utf8'), pc);
     } catch (error) {
       appendLog(`cc-usage-collect 失敗、旧方式で取得: ${error.message}`);
     }
@@ -114,13 +149,13 @@ async function buildUsageMarkdown(fallbackReason, pc) {
   const CACHE = join(homedir(), '.claude', 'tools', 'gbreports-usage-cache.json');
   if (rate !== '未取得') { try { writeFileSync(CACHE, JSON.stringify({ rate, reset, at: acquired })); } catch {} }
   else { try { const c = JSON.parse(readFileSync(CACHE, 'utf8')); const rt = Date.parse(String(c.reset).replace(' JST', '').replace(' ', 'T') + '+09:00'); if (c.rate && (!Number.isFinite(rt) || rt > Date.now())) { reason = '最新の取得に失敗（' + reason + '）。直近成功値を表示（取得 ' + c.at + '）'; rate = c.rate + '（直近成功値）'; reset = c.reset; } } catch {} }
-  return [
+  return appendUsageSections([
     `- 取得時刻: ${acquired}`,
     `- 週間使用率: ${rate}`,
     `- リセット日時: ${reset}`,
     `- 理由: ${reason}`,
     '',
-  ].join('\n');
+  ].join('\n'), pc);
 }
 
 // ── data-011 除外ルール ─────────────────────────────────────────

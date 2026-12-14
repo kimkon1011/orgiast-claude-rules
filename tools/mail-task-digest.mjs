@@ -116,13 +116,17 @@ export async function extractMailTasks(messages, { user, provider, llm }) {
       urgency: 3, impact: 2, evidence: notice.body.slice(0, 120), channelId: String(message.threadId),
       channelName: `✉ ${notice.site}`, messageId: String(message.id), link: gmailThreadLink(user, message.threadId) });
   }
-  messages = ordinary;
-  for (let offset = 0; offset < messages.length; offset += 8) {
-    const batch = messages.slice(offset, offset + 8);
+  const batches = [];
+  for (let offset = 0; offset < ordinary.length; offset += 8) {
+    const batch = ordinary.slice(offset, offset + 8);
     const prompt = batch.map((message, i) => JSON.stringify({ i, receivedAt: message.date, from: message.from, subject: message.subject, body: message.body })).join('\n');
+    llm.prepareFuwa?.([{ role: 'system', content: `${SYSTEM_PROMPT} ${TASK_EXTRACTION_RULES}` }, { role: 'user', content: prompt }]);
+    batches.push({ batch, prompt });
+  }
+  for (const { batch, prompt } of batches) {
     let parsed = null;
     for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
-      const response = await llm({ category: 'extraction', provider, messages: [{ role: 'system', content: `${SYSTEM_PROMPT} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      const response = await llm({ category: 'extraction', provider, skipFuwa: attempt > 0, messages: [{ role: 'system', content: `${SYSTEM_PROMPT} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       parsed = parseItems(response.text);
     }
     if (parsed === null) { held += batch.length; continue; }

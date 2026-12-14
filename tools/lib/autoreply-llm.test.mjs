@@ -14,6 +14,38 @@ function homeWithKeys() {
   return home;
 }
 
+test('draft queues text and images without fetch/spawn and returns the same request result', async t => {
+  const home = homeWithKeys();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, 'queue');
+  let calls = 0;
+  const forbidden = () => { calls++; throw Error('unexpected provider'); };
+  const llm = createLlm({ home, env: { ORGIAST_FUWA_DIR: dir, DISCORD_AUTOREPLY_PROVIDER: 'gemini' }, fetchImpl: forbidden, spawnImpl: forbidden });
+  for (const input of [{ question: '確認' }, { images: [{ dataUrl: 'data:image/png;base64,aW1hZ2U=' }] }]) {
+    const args = { category: 'jp_reply_draft', system: 'sys', input };
+    for (let i = 0; i < 2; i++) await assert.rejects(llm(args), e => e.code === 'FUWA_PENDING' && e.exitCode === 75);
+    const request = fs.readFileSync(path.join(dir, 'requests-000.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).at(-1);
+    assert.ok(request.prompt.includes(JSON.stringify(input).replaceAll('"', '\\"')));
+    fs.appendFileSync(path.join(dir, 'results-000.jsonl'), JSON.stringify({ id: request.id, result: 'ふわ返信' }) + '\n');
+    assert.equal(await llm(args), 'ふわ返信');
+  }
+  assert.equal(calls, 0);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows.map(r => r.status), ['queued', 'queued', 'ok', 'queued', 'queued', 'ok']);
+  assert.ok(rows.every(r => r.provider === 'fuwa' && r.requestedProvider === 'gemini'));
+});
+
+test('legacy draft keeps the existing provider chain', async t => {
+  const home = homeWithKeys();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  let calls = 0;
+  const llm = createLlm({ home, env: { ORGIAST_JP_REPLY_DRAFT_LANE: 'legacy' }, fetchImpl: async url => {
+    calls++; assert.match(url, /groq/); return Response.json({ choices: [{ message: { content: 'legacy' } }] });
+  } });
+  assert.equal(await llm({ category: 'jp_reply_draft', system: 'sys', input: {} }), 'legacy');
+  assert.equal(calls, 1);
+});
+
 test('REPLY_CHAIN は gpt-oss → OpenRouter deepseek → gemini → kimi', () => {
   assert.deepEqual(REPLY_CHAIN.map((item) => `${item.provider}:${item.model}`), [
     'groq:openai/gpt-oss-120b',
@@ -24,9 +56,7 @@ test('REPLY_CHAIN は gpt-oss → OpenRouter deepseek → gemini → kimi', () =
     'genspark:gpt-5.6-luna',
   ]);
   assert.deepEqual(IMAGE_REPLY_CHAIN.map((item) => `${item.provider}:${item.model}`), [
-    'gemini:gemini-3.6-flash',
-    'openrouter:google/gemini-3.7-flash',
-    'kimi:kimi-k3',
+    'deepseek:deepseek/deepseek-v4.1-flash',
   ]);
 });
 
@@ -73,12 +103,13 @@ test('非従量が全滅したらdeepseek・kimiへ流さず保留', async () =>
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-test('image reply draft uses extraction and preserves image payload', async t => {
+test('legacy image reply draft uses extraction and preserves image payload', async t => {
   const home = homeWithKeys(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   let requests = 0;
-  const llm = createLlm({ home, spawnImpl: () => { throw new Error('must not spawn'); }, fetchImpl: async (url, init) => {
+  const llm = createLlm({ home, env: { ORGIAST_JP_REPLY_DRAFT_LANE: 'legacy' }, spawnImpl: () => { throw new Error('must not spawn'); }, fetchImpl: async (url, init) => {
     requests++;
-    assert.match(url, /googleapis/);
+    assert.match(url, /openrouter/);
+    assert.equal(JSON.parse(init.body).model, 'deepseek/deepseek-v4.1-flash');
     assert.equal(JSON.parse(init.body).messages.at(-1).content[1].type, 'image_url');
     return new Response(JSON.stringify({ choices: [{ message: { content: 'OCR' } }] }));
   } });
@@ -86,4 +117,22 @@ test('image reply draft uses extraction and preserves image payload', async t =>
   assert.equal(requests, 1);
   const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(rows[0].category, 'extraction');
+  assert.equal(rows[0].lane, 'fuwa-fallback');
+});
+
+test('複数の学習対象を1回で分類し、欠落の個別呼び出しをしない', async t => {
+  const home = homeWithKeys();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  let calls = 0;
+  const llm = createLlm({ home, env: {}, fetchImpl: async (_url, init) => {
+    calls++;
+    assert.match(JSON.parse(init.body).messages.at(-1).content, /one.*two.*three/);
+    return Response.json({ choices: [{ message: { content: '[{"id":0,"result":"ok"},{"id":2,"result":"ok"}]' } }] });
+  } });
+  assert.deepEqual(await llm.classifyBatch({ system: '分類', inputs: ['one', 'two', 'three'] }),
+    [{ id: 0, result: 'ok' }, { id: 1, error: 'missing_or_invalid_result' }, { id: 2, result: 'ok' }]);
+  assert.equal(calls, 1);
+  const [row] = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(row.items, 3);
+  assert.equal(row.origin, 'discord-autoreply');
 });

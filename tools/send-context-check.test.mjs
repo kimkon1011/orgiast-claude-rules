@@ -98,12 +98,13 @@ test('LINE履歴取得エラーはレスポンス本文を含む', async t => {
 });
 test('DiscordユーザーIDは404時にDMチャンネルを作って履歴を読む', async t => {
   const home=tmp(t); fs.mkdirSync(path.join(home,'.claude')); fs.writeFileSync(path.join(home,'.claude','orgiast-discord-bot-token.txt'),'token');
+  const timestamp = new Date(Date.now() - 86400000).toISOString();
   const calls=[];
   const result=await fetchHistory('discord','1423319951980232744',{home,fetchImpl:async (url,init={})=>{
     calls.push({url:String(url),init});
     if(calls.length===1) return new Response('not found',{status:404});
     if(calls.length===2) return Response.json({id:'dm-1'});
-    return Response.json([{id:'m1',timestamp:'2026-11-25T00:00:00.000Z',author:{bot:false,username:'satou'},content:'了解です'}]);
+    return Response.json([{id:'m1',timestamp,author:{bot:false,username:'satou'},content:'了解です'}]);
   }});
   assert.equal(result.target,'dm-1');
   assert.equal(JSON.parse(calls[1].init.body).recipient_id,'1423319951980232744');

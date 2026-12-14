@@ -265,7 +265,7 @@ export function makeLlm({ home, dryRun, signal, execute = execFileAsync, log = c
       const promptFile = path.join(promptDir, 'prompt.json');
       fs.writeFileSync(promptFile, prompt, { mode: 0o600 });
       args.push('--prompt-file', promptFile);
-      const result = await execute(process.execPath, args, { signal, encoding: 'utf8', timeout: childTimeoutMs, maxBuffer: 1024 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_HOME: home } });
+      const result = await execute(process.execPath, args, { signal, encoding: 'utf8', timeout: childTimeoutMs, maxBuffer: 1024 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_CALLER: 'schedule-sync.mjs', ORGIAST_HOME: home } });
       if (result.stderr?.trim()) log(result.stderr.trim());
       return result.stdout;
     } catch (error) {

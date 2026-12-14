@@ -20,12 +20,19 @@ export async function runTests() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-category-routing-'));
   const cli = fileURLToPath(new URL('./llm-ask.mjs', import.meta.url));
   const mock = path.join(dir, 'mock.mjs');
-  fs.writeFileSync(mock, `globalThis.fetch = async () => {
+  fs.writeFileSync(mock, `import cp from 'node:child_process';
+  import { syncBuiltinESMExports } from 'node:module';
+  cp.spawn = () => { console.error('MOCK_SPAWN'); throw new Error('unexpected provider spawn'); };
+  syncBuiltinESMExports();
+  globalThis.fetch = async () => {
     console.error('MOCK_FETCH');
     return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage: {} }));
   };`);
-  const env = { ...process.env, ORGIAST_HOME: dir, HOME: dir, USERPROFILE: dir,
-    ORGIAST_LLM_CATEGORY: '', OPENROUTER_API_KEY: 'test-only' };
+  const callerEnv = Object.fromEntries(Object.entries(process.env)
+    .filter(([key]) => !/^(ORDER_|ORGIAST_JOB(?:_|$))/i.test(key)));
+  const queue = path.join(dir, 'fuwa-queue');
+  const env = { ...callerEnv, ORGIAST_HOME: dir, ORGIAST_FUWA_DIR: queue, HOME: dir, USERPROFILE: dir,
+    ORGIAST_JP_REPLY_DRAFT_LANE: '', ORGIAST_LLM_CATEGORY: '', OPENROUTER_API_KEY: 'test-only' };
   function run(args = [], extraEnv = {}) {
     const result = spawnSync(process.execPath, ['--import', pathToFileURL(mock).href,
       cli, '--provider', 'openrouter', '--no-persist', ...args, 'x'],
@@ -68,6 +75,17 @@ export async function runTests() {
     await test('正準カテゴリはすべて CLI で受理する', () => {
       for (const category of LLM_CATEGORIES) {
         const r = run([...pinned, '--category', category]);
+        if (category === 'jp_reply_draft') {
+          assert.equal(r.status, 75, r.stderr);
+          assert.equal(r.stdout, '');
+          assert.match(r.stderr, /\[fuwa\] jp_reply_draft をふわへ依頼済み（結果待ち）/);
+          assert.doesNotMatch(r.stderr, /MOCK_FETCH|MOCK_SPAWN/);
+          const requests = fs.readFileSync(path.join(queue, 'requests-000.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+          assert.equal(requests.length, 1);
+          assert.equal(requests[0].category, category);
+          assert.equal(requests[0].prompt, 'x');
+          continue;
+        }
         assert.equal(r.status, 0, `${category}: ${r.stderr}`);
         assert.equal(r.stdout.trim(), 'ok');
       }

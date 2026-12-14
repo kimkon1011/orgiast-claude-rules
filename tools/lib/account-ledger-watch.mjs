@@ -8,21 +8,23 @@ function addSource(event, source) {
   if (!event.sources.some(s => s.kind === source.kind && s.messageId === source.messageId && s.mailbox === source.mailbox)) event.sources.push(source);
 }
 function addEvent(events, signal, source) {
-  let key = `${signal.domain || signal.service || `unknown:${source.messageId}`}+${signal.username || ''}`.toLowerCase();
-  const previous = Object.entries(events).find(([, e]) => !e.domain && (e.username || null) === (signal.username || null)
+  const identity = signal.username || signal.signupEmail || '';
+  let key = `${signal.domain || signal.service || `unknown:${source.messageId}`}+${identity}`.toLowerCase();
+  const previous = Object.entries(events).find(([, e]) => !e.domain && (e.username || e.signupEmail || null) === (identity || null)
     && e.sources.some(s => s.kind === source.kind && s.messageId === source.messageId));
   if (previous && signal.domain && !events[key]) { events[key] = previous[1]; delete events[previous[0]]; }
   const candidates = Object.entries(events).filter(([, e]) => signal.domain ? matchDomain(e.domain, signal.domain) : signal.service && e.service?.toLowerCase() === signal.service.toLowerCase());
-  if (signal.username && !events[key]) {
-    const anonymous = candidates.filter(([, e]) => !e.username);
+  if (identity && !events[key]) {
+    const anonymous = candidates.filter(([, e]) => !(e.username || e.signupEmail));
     if (anonymous.length === 1) { events[key] = anonymous[0][1]; delete events[anonymous[0][0]]; }
-  } else if (!signal.username && candidates.length === 1) key = candidates[0][0];
-  const event = events[key] ||= { firstAt: source.at, lastAt: source.at, domain: signal.domain, service: signal.service || null, username: signal.username || null, sources: [], posts: [], resolvedAt: null };
+  } else if (!identity && candidates.length === 1) key = candidates[0][0];
+  const event = events[key] ||= { firstAt: source.at, lastAt: source.at, domain: signal.domain, service: signal.service || null, username: signal.username || null, signupEmail: signal.signupEmail || null, sources: [], posts: [], resolvedAt: null };
   event.firstAt = iso(Math.min(Date.parse(event.firstAt), Date.parse(source.at)));
   event.lastAt = iso(Math.max(Date.parse(event.lastAt), Date.parse(source.at)));
   event.domain ||= signal.domain;
   event.service ||= signal.service || null;
   event.username ||= signal.username || null;
+  event.signupEmail ||= signal.signupEmail || null;
   if (source.kind === 'chat' || !event.quote) event.quote = redactSecrets(signal.quote || signal.subject || '').slice(0, 100);
   addSource(event, source);
   return event;
@@ -78,7 +80,7 @@ export function accountFindings(saved, entries, { config, now, chatID }) {
     ];
     const mailOnly = event.sources.every(source => source.kind === 'mail');
     const row = redactSecrets({ ts: now.toISOString(), kinds: ['UNSTORED_ACCOUNT'], need: 'credential', messageId: `account:${key}`, at: event.firstAt, quote: event.quote,
-      chatID, domain: event.domain, service: event.service, username: event.username, filename: cardFilename(event), missing: missing.length ? missing : ['台帳カード'],
+      chatID, domain: event.domain, service: event.service, username: event.username, signupEmail: event.signupEmail, filename: cardFilename(event), missing: missing.length ? missing : ['台帳カード'],
       judges: { decidedBy: 'hard' }, routes, resolved: false, masked: null, posted: false, mailOnly, reason: 'shadow' });
     findings.push({ event, row, resolution: { routes: row.routes, resolved: false, masked: null } });
   }

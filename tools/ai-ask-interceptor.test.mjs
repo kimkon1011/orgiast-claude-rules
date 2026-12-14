@@ -6,6 +6,33 @@ import path from 'node:path';
 import { regexJudge, classifyMessage, parseLlmVerdict, createLlmJudge, buildLlmPrompt } from './lib/ask-classifier.mjs';
 import { resolveNeed, redactSecrets } from './lib/need-resolver.mjs';
 import { buildReturnText } from './lib/ai-ask-reply.mjs';
+import { buildPlan, loadPlanConfig, savePlan } from './lib/credential-plan.mjs';
+
+test('credential カードの先頭経路：段取り表なしの差し戻しと事故30の予測', async t => {
+  const text = 'https://agent.meta.ai/connect/browser-credentials#page_url=https%3A%2F%2Flogin.account.rakuten.com%2Fsso%2Fregister&password_label=作成';
+  const input = { need: 'credential', service: 'login.account.rakuten.com', at: '2026-12-13T00:00:00Z', text };
+  const deps = { ledgerDir: sandbox(t), credentialPlans: [] };
+  const absent = await resolveNeed(input, deps);
+  assert.equal(absent.routes[0].id, 'credential-plan'); assert.equal(absent.routes[0].status, 'none');
+  assert.match(absent.routes[0].evidence, /段取り表なし＝カードを出す前の点検が無い/);
+  assert.equal(absent.routes[1].id, 'ai-account-ledger');
+  const row = { at: input.at, kinds: ['ASK_KIM'], need: 'credential', quote: text };
+  assert.match(buildReturnText([{ row, resolution: absent }]), /1\. 先に段取り表を作る（credential-plan）/);
+  const plan = buildPlan({ flow: 'signup', url: 'https://login.account.rakuten.com/sso/register', actor: 'fuwa', account: 'lahaina.ushimado@gmail.com', now: input.at,
+    inventory: [{ store: '1password', title: 'rakuten.com', urls: ['https://www.rakuten.co.jp/'], username: 'kimkon1011@yahoo.co.jp' }] }, loadPlanConfig());
+  const found = await resolveNeed(input, { ...deps, credentialPlans: [plan] });
+  assert.equal(found.routes[0].status, 'found'); assert.match(found.routes[0].evidence, /^このカードは入力できない見込み/);
+  assert.match(found.routes[0].evidence, /同じカードを再発行しない/); assert.match(found.routes[0].evidence, /方式 ai-typed-mail-reset・人の操作 0 回/);
+  assert.doesNotMatch(buildReturnText([{ row, resolution: found }]), /先に段取り表を作る/);
+  const grouped = await resolveNeed({ ...input, text: text.replace('login.account.rakuten.com', 'www.rakuten.co.jp') }, { ...deps, credentialPlans: [plan] });
+  assert.equal(grouped.routes[0].status, 'found');
+  const planDir = sandbox(t); savePlan(planDir, plan);
+  const disk = await resolveNeed(input, { ledgerDir: deps.ledgerDir, credentialPlanConfig: { ...loadPlanConfig(), planDirs: [planDir] } });
+  assert.equal(disk.routes[0].status, 'found');
+  fs.writeFileSync(path.join(planDir, 'broken.json'), 'invalid-fixture');
+  const broken = await resolveNeed(input, { ledgerDir: deps.ledgerDir, credentialPlanConfig: { ...loadPlanConfig(), planDirs: [planDir] } });
+  assert.equal(broken.routes[0].status, 'error'); assert.doesNotMatch(broken.routes[0].evidence, /invalid-fixture/);
+});
 import { run, evaluate, main } from './ai-ask-interceptor.mjs';
 import { beeperSend } from './beeper-send.mjs';
 import { handoffApprovalFile } from './lib/kim-ai-handoff-approval.mjs';
@@ -51,6 +78,26 @@ test('保存漏れの送信条件：enforceとscope承認のみ、再掲間隔�
   for (const approvals of [[], [approval({ scope: 'other' })]]) {
     const unapproved = accountSetup(t, { readApprovals: () => approvals }, { mode: 'enforce' }); await run(unapproved.opts, unapproved.deps); assert.equal(unapproved.sent.length, 0);
   }
+});
+
+test('2つ目のふわチャットは作成を検知するが、そのチャット宛て承認がなければ送信しない', async t => {
+  const second = config.chats[1];
+  assert.equal(config.chats.length, 2);
+  const created = message('rakuten-created', '楽天の登録が完了しました。会員登録：完了（lahaina.ushimado@gmail.com）', { timestamp: '2026-12-12T04:00:00Z' });
+  const make = (mode, approvals = []) => setup(t, {
+    listMessages: async chatID => ({ items: chatID === second.chatID ? [created] : [] }),
+    gmailSearch: async () => ({ messages: [] }), readApprovals: () => approvals,
+  }, { mode, now: '2026-12-12T04:16:00Z', since: '2026-12-12T03:00:00Z', accountConfig, config });
+
+  const enforce = make('enforce', [approval()]);
+  await run(enforce.opts, enforce.deps);
+  const enforceRow = accountRows(enforce)[0];
+  assert.equal(enforceRow.chatID, second.chatID); assert.equal(enforceRow.posted, false); assert.equal(enforceRow.reason, '承認記録なし'); assert.equal(enforce.sent.length, 0);
+
+  const shadow = make('shadow');
+  await run(shadow.opts, shadow.deps);
+  const shadowRow = accountRows(shadow)[0];
+  assert.equal(shadowRow.chatID, second.chatID); assert.equal(shadowRow.posted, false); assert.equal(shadowRow.reason, 'shadow'); assert.equal(shadow.sent.length, 0);
 });
 
 test('メール単独候補は記録のみ、同一domainのチャット事象があれば統合して送信する', async t => {
@@ -197,7 +244,7 @@ function sandbox(t) {
 }
 function setup(t, overrides = {}, options = {}) {
   const home = sandbox(t), sent = [];
-  const opts = { home, reports: path.join(home, 'reports'), state: path.join(home, 'state.json'), now: NOW, env: {}, config, hostname: 'test', ledgerDir: path.join(home, 'accounts'), ...options };
+  const opts = { home, reports: path.join(home, 'reports'), state: path.join(home, 'state.json'), now: NOW, env: {}, config: { ...config, chats: [config.chats[0]] }, hostname: 'test', ledgerDir: path.join(home, 'accounts'), ...options };
   const deps = { llm: null, llm2: null, listMessages: async () => ({ items: [message('x02', X02), message('n01', N01)] }),
     searchBeeper: async () => ({ items: [{ text: `Microsoftのセキュリティコード: ${OTP}`, timestamp: '2026-12-12T02:58:00Z' }] }),
     readApprovals: () => [], beeperSend: async x => { sent.push(x); return { ok: true, messageID: 'sent-1' }; }, ...overrides };
@@ -467,6 +514,27 @@ test('runはHTMLを分類器と台帳引用へplain textで渡す', async t => {
   await run(ctx.opts, ctx.deps);
   assert.equal(classifiedText, 'コードを&確認\nしてください');
   assert.equal(ctx.ledger()[0].quote, classifiedText);
+});
+
+test('HTMLカードのhrefを段取り表点検へ渡し、認可パラメータは残さず再起動後も点検する', async t => {
+  const locator = 'https://agent.meta.ai/connect/browser-credentials#page_url=https%3A%2F%2Flogin.account.rakuten.com%2Fsso%2Fregister';
+  const html = `<a href="${locator}&amp;capture_authorization=fixture-opaque-reference">セキュアストア</a>${'説明'.repeat(150)}`;
+  let messages = [message('first', X02)];
+  const ctx = setup(t, { listMessages: async () => ({ items: messages }), readApprovals: () => [approval()], credentialPlans: [] }, { mode: 'enforce' });
+  await run(ctx.opts, ctx.deps);
+  messages = [message('html-card', html, { timestamp: '2026-12-12T03:01:00Z' })];
+  await run({ ...ctx.opts, now: '2026-12-12T03:02:00Z' }, ctx.deps);
+  const row = ctx.ledger().find(row => row.messageId === 'html-card');
+  assert.equal(row.routes[0].id, 'credential-plan'); assert.equal(row.routes[0].status, 'none');
+  assert.equal(ctx.sent.length, 1);
+  messages = [];
+  await run({ ...ctx.opts, now: '2026-12-12T03:04:00Z' }, ctx.deps);
+  assert.equal(ctx.sent.length, 2);
+  assert.match(ctx.sent[1].text, /先に段取り表を作る（credential-plan）/);
+  assert.equal(ctx.sent[1].interceptor.entries[0].resolution.routes[0].id, 'credential-plan');
+  for (const output of [JSON.stringify(ctx.ledger()), JSON.stringify(ctx.sent), fs.readFileSync(ctx.opts.state, 'utf8')]) {
+    assert.ok(!output.includes('fixture-opaque-reference'));
+  }
 });
 
 test('OTP: サービス一致・15分以内・最新、残りはskipped、値以外は伏字', async () => {

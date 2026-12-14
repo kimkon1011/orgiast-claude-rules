@@ -495,7 +495,7 @@ export async function refreshClaudeOauthViaCli({ home, executable, execFile = ex
       const dir = path.join(home, '.claude');
       await fs.mkdir(dir, { recursive: true });
       await fs.appendFile(path.join(dir, 'executor-usage.jsonl'), JSON.stringify({
-        t: new Date().toISOString(), ...usageCategory({ prompt: OAUTH_REFRESH_PROMPT, caller: 'stalled-session-resume', env: {} }),
+        t: new Date().toISOString(), ...usageCategory({ prompt: OAUTH_REFRESH_PROMPT, caller: 'stalled-session-resume' }),
         provider: 'claude-cli', model: 'haiku', status, secs: (Date.now() - started) / 1000,
         in: usage.input_tokens ?? 0, out: usage.output_tokens ?? 0,
       }) + '\n');

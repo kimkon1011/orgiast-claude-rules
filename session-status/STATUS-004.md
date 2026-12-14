@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-14 09:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-14 10:13 JST
 
-- claude auth: {"at":"2026-12-14T00:13:14.350Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-14T01:13:13.967Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 148
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -74,7 +74,6 @@
 - 004・order-004-20261210-1100-004-minpaku-pl-improvement・金さん待ち・初回分析完了（REPORT-2026-12-10.md）。価格は既に下限で追加調整なし。コスト・手数料・清掃料の方針は金さん判断が必要・期限2026-12-12 JST 初回報告・次:決めてほしいこと＝REPORT §3 の A（Booking手数料確認）・B（TRIANGLE清掃料）・C（見直してよい固定費の費目）。判断なしで進める分は固定費実額確認とOTA掲載の一覧化
 - 004・order-004-20261210-1835-004-lahaina-jimoty-register・金さん待ち・ジモティー登録済み。投稿に生年月日・性別・本人確認(電話)が必須で未入力・期限2026-12-11 12:00 JST・次:金さんが担当者の生年月日・性別・認証用電話を決める→004が投稿
 - 004・order-004-20261210-rules-origin-migration-004・完了（記録は gb-reports\summary-004.md）・正本を GitHub raw URL から直接取得して読了（最新コミット 2562967d70c1・2026-12-09T23:03:41Z）。手元の写しの所在を summary-004.md に列挙（削除なし）。・期限2026-12-11 12:00 JST・次:ふわの確認後に写しの削除指示が出たら対応。全文読了は冒頭約80行まで（以降は未確認）。
-- 004・order-004-20261211-0900-004-model-usage-record・完了・0900（モデル利用の記録）と 0915（ジモティー結果）は別セッション 60a7f44a が 09:35〜09:40 に記録済み。0925（fuwa レーン）は本セッションで組み込んだ（summary-004.md 10:02）。・期限なし・次:ジモティーの投稿は、金さんが担当者の生年月日・性別・SMS を受け取れる携帯を決めるまで止まっている（ub-20261210094948-be49）。
 - 004・order-004-20261211-0915-004-lahaina-jimoty-result・金さん待ち・ジモティー求人投稿は本人確認（生年月日・性別＋携帯SMS認証）が必須で停止。18:43の結果とDrive同期の修正・モデル記録の設定は完了し、Drive の summary-004.md / usage-004.md を読み戻し済み・期限2026-12-11 12:00 JST・次:金さんが担当者の生年月日・性別・SMSが届く携帯番号と、コードを伝える人を決める→004が入力・投稿・URLを summary-004 に記録
 - 004・order-004-20261211-1130-004-lahaina-jimoty-cause・完了・3項目（summary-004 の Drive 同期検証、認証要件の事前確認手順、exit=0 の完了誤表示）を調査し、修正と実物検証まで済ませた。報告は summary-004.md の「20261211-1130-004-lahaina-jimoty-cause」。・期限なし・次:（PR #3812 はマージ済み）次回以降の order で STATUS-LAUNCH.txt に OUTCOME 行が出ることを確認。
 - 004・order-004-20261211-1500-004-pace-minpaku-listings・金さん待ち・照合表（11か所・正の値）は完成し、summary-004 に記録した。Beds24 の申込みは金さんの承認が必要なので、承認パックを記録して止めた。駐車台数と定休日は公式に記載がなく、宿側の確認待ち。照合表への kim の編集権限付与は、組織の承認が必要で止まった。・期限2026-12-11 21:00（order 期限）・次:承認と、スマホ番号・許可種別をもらったら、Co-Reception で1か月の無料トライアルを申し込み、管理画面の見積りを読み戻す。宿側の回答が来たら、照合表の駐車・定休日を確定にする。
@@ -119,6 +118,7 @@
 - 004・STATUS（order-004-lahaina-daily-20261212-1835）・停止・投稿先 Facebook ページの操作者切り替えで停止。Facebook 窓が別プロファイルの窓の後ろに隠れ、切り替え直後に別アカウントの窓（Booking.com）が前面に出た。別アカウントへの入力を避けるため投稿せず。・期限なし・次:次回起動の最初に Facebook 窓を前面化し（前面を塞ぐ他窓は最小化のみ・閉じない）、スクショで確認してからページ操作者へ切り替える。切り替え後は投稿画面を確認して、web-03 を FB・IG に投稿する。
 - 004・STATUS（lahaina-posts 2026-12-13 09:35 起動）・完了・FB・IG に web-03（デラックスツインルーム・人物なし）を1件ずつ投稿し、読み戻しまで完了。記録（posted-history.jsonl・stock-queue.json・latest-lahaina-posts.md・summary.md）と Drive 同期も済み。・期限なし・次:次回の起動（翌日 09:35）で、stock-queue.json の FB・IG 未投稿の先頭（残り FB 23件・IG 23件）を選ぶ。補充は不要（5件以下ではない）。
 - 004・order-004-lahaina-daily-20261213-1835・停止・最終更新 12/13 18:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-lahaina-daily-20261214-0935・停止・最終更新 12/14 09:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

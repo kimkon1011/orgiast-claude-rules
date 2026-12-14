@@ -65,6 +65,68 @@ test('rescue branch does not create a nested rescue', async t => {
   assert.deepEqual(branches(f), ['rescue/x']);
 });
 
+test('rescue branch dirty for two hours is snapshotted with original HEAD as parent, pushed, and cleaned', async t => {
+  const f = fixture(t);
+  f.gitRun('switch', '-c', 'rescue/existing');
+  fs.writeFileSync(path.join(f.repo, 'rescue-base'), 'kept ancestor');
+  f.gitRun('add', 'rescue-base');
+  f.gitRun('commit', '-m', 'existing rescue work');
+  const originalHead = f.git('rev-parse', 'HEAD').trim();
+  fs.writeFileSync(path.join(f.repo, 'tracked'), 'changed after rescue');
+  fs.writeFileSync(path.join(f.repo, 'new-file'), 'new content');
+
+  await rescueTree(f.repo, f.home, f);
+  const result = await rescueTree(f.repo, f.home, { ...f, now: f.now + 2 * 3600000 });
+
+  assert.equal(result.clean, true, JSON.stringify(result.events));
+  const nested = branches(f).find(name => name !== 'rescue/existing');
+  assert.match(nested, /^rescue\/auto-session-/);
+  assert.equal(f.git('merge-base', '--is-ancestor', originalHead, nested), '');
+  assert.equal(f.git('show', `${nested}:tracked`), 'changed after rescue');
+  assert.equal(f.git('show', `${nested}:new-file`), 'new content');
+  assert.match(f.git('ls-remote', '--heads', 'origin', `refs/heads/${nested}`), new RegExp(nested.replaceAll('/', '\\/')));
+  assert.equal(f.git('rev-parse', 'HEAD').trim(), originalHead);
+  assert.equal(f.git('status', '--porcelain'), '');
+});
+
+test('rescue branch dirty for less than two hours stays untouched', async t => {
+  const f = fixture(t);
+  f.gitRun('switch', '-c', 'rescue/existing');
+  fs.writeFileSync(path.join(f.repo, 'tracked'), 'changed');
+  await rescueTree(f.repo, f.home, f);
+  const before = f.git('status', '--porcelain');
+
+  const result = await rescueTree(f.repo, f.home, { ...f, now: f.now + 2 * 3600000 - 1 });
+
+  assert.ok(result.events.some(e => e.step === 'RESCUE_SKIP_ON_RESCUE_BRANCH'), JSON.stringify(result.events));
+  assert.deepEqual(branches(f), ['rescue/existing']);
+  assert.equal(f.git('status', '--porcelain'), before);
+});
+
+test('secret-excluded path remains unchanged and sends one deduplicated ask after nested rescue', async t => {
+  const f = fixture(t);
+  f.gitRun('switch', '-c', 'rescue/existing');
+  const secretPath = path.join(f.repo, 'local-secret.txt');
+  const secret = 'api_key = "not-a-real-secret-value"';
+  fs.writeFileSync(secretPath, secret);
+  fs.writeFileSync(path.join(f.repo, 'tracked'), 'safe change');
+  await rescueTree(f.repo, f.home, f);
+
+  const first = await rescueTree(f.repo, f.home, { ...f, now: f.now + 2 * 3600000, pc: 'TEST-PC' });
+  assert.equal(first.clean, false);
+  assert.equal(fs.readFileSync(secretPath, 'utf8'), secret);
+  assert.equal(f.git('status', '--porcelain'), '?? local-secret.txt\n');
+  const asks = f.noticeOptions.filter(options => options?.kind === 'ask' && String(options.dedupeKey).startsWith('rescue-secret-blocked:'));
+  assert.equal(asks.length, 1);
+  const askIndex = f.noticeOptions.indexOf(asks[0]);
+  assert.match(f.messages[askIndex], /PC: TEST-PC/);
+  assert.match(f.messages[askIndex], /local-secret\.txt/);
+
+  await rescueTree(f.repo, f.home, { ...f, now: f.now + 4 * 3600000, pc: 'TEST-PC' });
+  assert.equal(f.noticeOptions.filter(options => options?.kind === 'ask' && String(options.dedupeKey).startsWith('rescue-secret-blocked:')).length, 1);
+  assert.equal(fs.readFileSync(secretPath, 'utf8'), secret);
+});
+
 test('detached HEAD on a rescue commit: dirty tracked file is not rescued (no new branch)', async t => {
   const f = fixture(t);
   // Commit a rescue commit on main, then detach HEAD to it.

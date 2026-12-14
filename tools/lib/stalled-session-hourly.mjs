@@ -86,20 +86,27 @@ function walk(root, skip = new Set()) {
 }
 
 export function runningHourlyProcesses({ platform = process.platform, exec = execFileSync } = {}) {
-  if (platform === 'win32') {
-    const raw = exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      '[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference="Stop"; @(Get-CimInstance Win32_Process -Filter "Name = \'claude.exe\' OR Name = \'node.exe\'" | Select-Object ProcessId,Name,CommandLine) | ConvertTo-Json -Compress'],
-    { encoding: 'utf8', timeout: 30_000, windowsHide: true });
-    const parsed = JSON.parse(raw || '[]');
-    return Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+  try {
+    if (platform === 'win32') {
+      const raw = exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        '[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference="Stop"; @(Get-CimInstance Win32_Process -Filter "Name = \'claude.exe\' OR Name = \'node.exe\'" | Select-Object ProcessId,Name,CommandLine) | ConvertTo-Json -Compress'],
+      { encoding: 'utf8', timeout: 30_000, windowsHide: true });
+      const parsed = JSON.parse(raw || '[]');
+      return Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+    }
+    const raw = exec('ps', ['-eo', 'pid=,comm=,args='], { encoding: 'utf8', timeout: 10_000, windowsHide: true });
+    return lines(raw).flatMap(line => {
+      const match = /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(line);
+      return match ? [{ ProcessId: Number(match[1]), Name: path.basename(match[2]), CommandLine: match[3] }] : [];
+    });
+  } catch {
+    // Unknown is deliberately distinct from "no matching process". Callers must
+    // fail closed so a transient CIM/ps failure cannot double-resume a session.
+    return null;
   }
-  const raw = exec('ps', ['-eo', 'pid=,comm=,args='], { encoding: 'utf8', timeout: 10_000, windowsHide: true });
-  return lines(raw).flatMap(line => {
-    const match = /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(line);
-    return match ? [{ ProcessId: Number(match[1]), Name: path.basename(match[2]), CommandLine: match[3] }] : [];
-  });
 }
 export function sessionIsRunning(id, processes) {
+  if (!Array.isArray(processes)) return true;
   return processes.some(p => /^(?:claude|node)(?:\.exe)?$/i.test(p.Name || '') && String(p.CommandLine || '').includes(id));
 }
 
@@ -138,6 +145,7 @@ function extraEvidence(home, knownIds, now) {
 }
 
 export async function detectHourly({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), processes = runningHourlyProcesses() } = {}) {
+  if (!Array.isArray(processes)) return Object.assign([], { unlinked: 0, processScanUnavailable: true });
   const files = walk(path.join(home, '.claude', 'projects'), new Set(['subagents'])).filter(f => f.endsWith('.jsonl'));
   const knownIds = new Set(files.map(f => path.basename(f, '.jsonl')).filter(safeId));
   const extra = extraEvidence(home, knownIds, now);

@@ -725,6 +725,10 @@ export async function runOnce(options = {}) {
             approvalMessage: m.content, approvalTs: Date.parse(m.timestamp) });
           if (await emergency()) break;
         } catch (e) {
+          if (e.code === 'FUWA_PENDING') {
+            result.skipped.fuwa_pending = (result.skipped.fuwa_pending || 0) + 1;
+            continue;
+          }
           const attempts = Number(state.handled[m.id]?.attempts || 0) + 1;
           const lastError = errorText(e);
           state.handled[m.id] = attempts >= MAX_LLM_ATTEMPTS

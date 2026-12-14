@@ -12,7 +12,7 @@ import { isLlmCategory, LLM_CATEGORIES, normalizeCategory } from './lib/llm-cate
 import { laneForCategory, readCheapAiRouting, extractionFallback } from './lib/cheap-ai-routing.mjs';
 import { usageOrigin } from './lib/usage-origin.mjs';
 import { BATCH_SIZE, parseBatch, batchPrompt, batchResults } from './lib/llm-batch.mjs';
-import { FUWA_RESULT, fuwaBackground, waitForFuwa } from './fuwa-lane.mjs';
+import { FUWA_RESULT, fuwaBackground, waitForFuwa, checkFuwa, fuwaDraftOnly, fuwaPending } from './fuwa-lane.mjs';
 import { modelLaneBlock } from './lib/llm-model-health.mjs';
 
 const PROVIDERS = {
@@ -71,16 +71,17 @@ const args = process.argv.slice(2);
 function opt(name, def) { const i = args.indexOf(name); return (i >= 0 && args[i + 1]) ? args[i + 1] : def; }
 const explicitProvider = args.includes('--provider');
 const rawCategoryHint = normalizeCategory(opt('--category', process.env.ORGIAST_LLM_CATEGORY || ''));
+let draftOnly = fuwaDraftOnly(rawCategoryHint);
 const extraction = extractionFallback();
 const classification = laneForCategory('classification');
 const provider = (opt('--provider', '') || (!explicitProvider && ({
   extraction: extraction.provider, classification: classification.provider,
 })[rawCategoryHint]) || '').toLowerCase();
-const selected = PROVIDERS[provider];
+const selected = PROVIDERS[provider] || (draftOnly ? FUWA_RESULT : undefined);
 if (!selected) { console.error(`使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral|codex> "指示" [--model X] [--system S] [--max N] --category <${LLM_CATEGORIES.join('|')}> [--prompt-file PATH | --batch-file JSONL] [--fuwa | --immediate] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]`); process.exit(2); }
 const model = opt('--model', !explicitProvider && rawCategoryHint === 'extraction' ? extraction.model : selected.model);
 // claude-fable-5 系は別課金枠のため組織ルールで全用途禁止。
-if (/fable/i.test(model)) { console.error('fable を含むモデルは組織ルールにより使用できません'); process.exit(2); }
+if (!draftOnly && /fable/i.test(model)) { console.error('fable を含むモデルは組織ルールにより使用できません'); process.exit(2); }
 const system = opt('--system', '');
 const maxTok = parseInt(opt('--max', '4000'), 10) || 4000;
 const timeoutArg = opt('--per-provider-timeout-ms', '');
@@ -106,6 +107,7 @@ const rawCategory = categoryExplicit ? opt('--category', '') : process.env.ORGIA
 const categoryOptional = args.includes('--print-key-status') || args.includes('--usage-file');
 const inferredCategoryMeta = resolveCategory({ flag: rawCategory, prompt });
 const category = normalizeCategory(rawCategory || (categoryOptional ? inferredCategoryMeta.category : ''));
+draftOnly = fuwaDraftOnly(category);
 if (!categoryOptional && !isLlmCategory(category)) {
   console.error('--category は必須です。指定可能: ' + LLM_CATEGORIES.join('|'));
   process.exit(2);
@@ -120,26 +122,28 @@ const origin = usageOrigin({ callerScript: categoryMeta.callerScript });
 Object.assign(categoryMeta, origin);
 const defaultExtraction = category === 'extraction' && !explicitProvider;
 const lane = defaultExtraction ? 'fuwa-fallback' : category === 'extraction' ? undefined : laneForCategory(category)?.lane;
-if (isGrokCandidate({ provider, model }) && !isXCategory(category)) {
+if (!draftOnly && isGrokCandidate({ provider, model }) && !isXCategory(category)) {
   console.error('[routing] grok は X 関連カテゴリ (x_research・x_fetch・x_post・x_trend) だけで使用できます'); process.exit(2);
 }
 // ベンチ・eval が --prefer-provider で明示固定した候補は比較対象として維持する。
 const preferProvider = args.includes('--prefer-provider');
 const pinnedEvaluation = preferProvider && args.includes('--no-persist') && !args.includes('--usage-file');
-const meteredBlocked = isMeteredBlockedCategory(category) && !pinnedEvaluation;
+const meteredBlocked = !draftOnly && isMeteredBlockedCategory(category) && !pinnedEvaluation;
 const replacedMetered = meteredBlocked && !allowedForCategory({ provider, model }, category);
 if (replacedMetered) console.error(`[routing] ${category} は従量プロバイダを使いません`);
 
 // --category 指定時は eval 実測のルーティング表(routing-table.json)の最安候補を先頭にする。
 // 表に無い・暫定の場合は指定された provider をそのまま使い、フォールバック連鎖は維持する。
-const routedStart = category && !preferProvider && !args.includes('--no-fallback') && category !== 'extraction' && category !== 'health_probe'
+const routedStart = !draftOnly && category && !preferProvider && !args.includes('--no-fallback') && category !== 'extraction' && category !== 'health_probe'
   ? preferredForCategory(category, { home }) : null;
 const configuredStart = !preferProvider && !args.includes('--no-fallback') && category === 'classification' ? classification : null;
 let start = routedStart && PROVIDERS[routedStart.provider] && (isXCategory(category) || !isGrokCandidate(routedStart))
   ? { provider: routedStart.provider, model: routedStart.model || selected.model }
   : configuredStart ? { provider: configuredStart.provider, model: configuredStart.model } : { provider, model };
 if (meteredBlocked) start = chainForCategory(category, [start, ...FALLBACK_CHAIN])[0];
-if (category === 'transcript' && !allowedForCategory({ provider, model }, category)) {
+if (draftOnly) {
+  // Explicit provider/model flags cannot move reply drafts out of the fuwa queue.
+} else if (category === 'transcript' && !allowedForCategory({ provider, model }, category)) {
   console.error('[routing] transcript は話者・発言の取り違えを避けるため、指定された DeepSeek を除外します');
 } else if (meteredBlocked || isXCategory(category)) {
   console.error(`[routing] カテゴリ ${category} の設定に従い ${start.provider}/${start.model} を先頭にします`);
@@ -160,11 +164,11 @@ function loadKey(name) {
   for (const file of files) { const value = readEnvValue(file, P.keyEnv); if (value) return value; }
   return '';
 }
-const selectedKey = loadKey(provider);
+const selectedKey = draftOnly ? '' : loadKey(provider);
 if (args.includes('--print-key-status')) { console.log(selectedKey ? `${selected.keyEnv}: 設定済み` : `${selected.keyEnv}: 未設定`); process.exit(selectedKey ? 0 : 2); }
 if (!prompt && !batch) { console.error('指示テキストがありません'); process.exit(2); }
 
-const routeMissingGemini = candidate => candidate.provider === 'gemini' && category !== 'health_probe'
+const routeMissingGemini = candidate => !draftOnly && candidate.provider === 'gemini' && category !== 'health_probe'
   && !modelLaneBlock(path.join(home, '.claude'), candidate) && !loadKey('gemini') && loadKey('openrouter')
   ? { provider: 'openrouter', model: OPENROUTER_GEMINI_MODEL }
   : candidate;
@@ -258,6 +262,13 @@ function appendAttempt(info, usage = {}, errorText = '', items) {
 }
 
 async function ask(prompt, items) {
+  if (draftOnly) {
+    const answer = checkFuwa({ home, category, job: origin.job, prompt: system ? JSON.stringify({ system, prompt }) : prompt });
+    appendRow({ ...FUWA_RESULT, status: answer === null ? 'queued' : 'ok',
+      ...(explicitProvider && { requestedProvider: provider }), ...(items !== undefined ? { items } : {}) });
+    if (answer === null) throw fuwaPending();
+    return answer;
+  }
   if (defaultExtraction && !args.includes('--immediate') && (args.includes('--fuwa') || fuwaBackground(origin.job) || fuwaBackground(origin.origin))) {
     const answer = await waitForFuwa({ home, category, job: origin.job, prompt: system ? JSON.stringify({ system, prompt }) : prompt });
     if (answer !== null) {
@@ -346,7 +357,10 @@ async function ask(prompt, items) {
 }
 
 try {
-  if (!batch) console.log(await ask(prompt) || '(出力なし)');
+  if (!batch) {
+    const answer = await ask(prompt);
+    console.log(draftOnly ? answer : answer || '(出力なし)');
+  }
   else {
     for (let offset = 0; offset < batch.length; offset += BATCH_SIZE) {
       const items = batch.slice(offset, offset + BATCH_SIZE);

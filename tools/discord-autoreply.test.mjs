@@ -75,6 +75,27 @@ function prior(overrides = {}) {
 }
 function kim(overrides = {}) { return message({ id: '300', author: { id: KIM }, content: '締切は木曜です。', message_reference: { message_id: '200' }, ...overrides }); }
 
+test('fuwa pending does not consume generation attempts, mark handled, or send', async t => {
+  const f = fixture(t);
+  const dir = path.join(f.home, 'queue');
+  const draft = createLlm({ home: f.home, env: { ORGIAST_FUWA_DIR: dir },
+    fetchImpl: () => assert.fail('external LLM'), spawnImpl: () => assert.fail('external spawn') });
+  f.options.llm = args => draft({ ...args, category: 'jp_reply_draft' });
+  for (let i = 0; i < 5; i++) {
+    const result = await runOnce(f.options);
+    assert.equal(result.skipped.fuwa_pending, 1);
+    assert.equal(f.readState().handled['100'], undefined);
+    assert.equal(f.posts().length, 0);
+    assert.equal(f.notifications.length, 0);
+  }
+  const requests = fs.readFileSync(path.join(dir, 'requests-000.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(requests.length, 1);
+  fs.writeFileSync(path.join(dir, 'results-000.jsonl'), JSON.stringify({ id: requests[0].id, result: JSON.stringify({ needs_reply: false, needs_kim_decision: false, confidence: 1, answer: '' }) }));
+  await runOnce(f.options);
+  assert.ok(f.readState().handled['100']);
+  assert.equal(f.posts().length, 0);
+});
+
 test('baselineより古い投稿、7日超、bot、kim、自分、除外chを除外', async t => {
   const f = fixture(t, { messages: [
     message({ id: '1', timestamp: new Date(NOW - 3000).toISOString() }),

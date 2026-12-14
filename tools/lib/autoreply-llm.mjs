@@ -11,6 +11,8 @@ import { extractionFallback, laneForCategory } from './cheap-ai-routing.mjs';
 import { categoryConfig } from '../llm-category.mjs';
 import { gatewayParams } from '../provider-routing.mjs';
 import { PROVIDERS, parseEnvText } from '../line-digest.mjs';
+import { checkFuwa, FUWA_RESULT, fuwaDraftOnly, fuwaPending } from '../fuwa-lane.mjs';
+import { usageOrigin } from './usage-origin.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const read = file => { try { return fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
@@ -39,6 +41,19 @@ export const IMAGE_REPLY_CHAIN = Object.freeze([extractionFallback({ hasImages: 
 
 export function createLlm({ home, fetchImpl, sleepImpl = sleep, spawnImpl, env = process.env }) {
   const llm = async ({ category, system, input, batch }) => {
+    if (fuwaDraftOnly(category, env)) {
+      const origin = usageOrigin({ env, callerScript: 'discord-autoreply.mjs' });
+      const answer = checkFuwa({ home, dir: env.ORGIAST_FUWA_DIR, category, job: origin.job,
+        prompt: JSON.stringify({ system, prompt: batch ? batchPrompt(batch) : JSON.stringify(input) }) });
+      const ledger = path.join(home, '.claude', 'executor-usage.jsonl');
+      fs.mkdirSync(path.dirname(ledger), { recursive: true });
+      fs.appendFileSync(ledger, JSON.stringify({ t: new Date().toISOString(), ...origin, category,
+        caller: 'discord-autoreply', ...FUWA_RESULT, status: answer === null ? 'queued' : 'ok',
+        ...(env.DISCORD_AUTOREPLY_PROVIDER && { requestedProvider: env.DISCORD_AUTOREPLY_PROVIDER }),
+        ...(batch && { items: batch.length }) }) + '\n');
+      if (answer === null) throw fuwaPending();
+      return answer;
+    }
     const isReply = ['jp_reply', 'jp_reply_draft'].includes(category);
     const hasImages = Array.isArray(input?.images) && input.images.length > 0;
     if (hasImages) category = 'extraction';

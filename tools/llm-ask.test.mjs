@@ -9,6 +9,41 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { OPENROUTER_GEMINI_MODEL } from './llm-ask.mjs';
 
 const execute = promisify(execFile);
+test('jp_reply_draft uses only fuwa, retrieves queued results, and supports legacy without changing jp_reply', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reply-fuwa-cli-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const queue = path.join(dir, 'queue'), mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module';
+    cp.spawn = () => { console.error('EXTERNAL spawn'); throw Error('spawn forbidden'); }; syncBuiltinESMExports();
+    globalThis.fetch = async () => { console.error('EXTERNAL fetch'); return Response.json({choices:[{message:{content:'legacy reply'}}]}); };`);
+  const env = { ...process.env, ORGIAST_HOME: dir, ORGIAST_FUWA_DIR: queue,
+    ORGIAST_JP_REPLY_DRAFT_LANE: '', ORGIAST_CALLER: 'fixture.mjs', GROQ_API_KEY: 'fixture', GEMINI_API_KEY: 'fixture' };
+  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url))];
+  const run = (category, flags, overrides = {}) => execute(process.execPath, [...base, '--category', category, ...flags, '固定入力'], { env: { ...env, ...overrides }, timeout: 15000 });
+  const flags = ['--provider', 'gemini', '--no-fallback', '--prefer-provider', '--model', 'ignored-model'];
+  const rows = () => fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  await assert.rejects(run('jp_reply_draft', flags), e => {
+    assert.equal(e.code, 75); assert.equal(e.stdout, '');
+    assert.match(e.stderr, /\[fuwa\] jp_reply_draft をふわへ依頼済み（結果待ち）/);
+    assert.doesNotMatch(e.stderr, /EXTERNAL/); return true;
+  });
+  assert.equal(rows().length, 1);
+  assert.deepEqual([rows()[0].provider, rows()[0].status, rows()[0].requestedProvider], ['fuwa', 'queued', 'gemini']);
+  const [request] = fs.readFileSync(path.join(queue, 'requests-000.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  fs.writeFileSync(path.join(queue, 'results-000.jsonl'), JSON.stringify({ id: request.id, result: 'ふわの返信本文' }) + '\n');
+  // Even forbidden/unknown model/provider flags must not escape the draft queue.
+  for (const options of [flags, [], ['--provider', 'codex'], ['--provider', 'grok'], ['--provider', 'unknown', '--model', 'fable']]) {
+    const result = await run('jp_reply_draft', options);
+    assert.equal(result.stdout.trim(), 'ふわの返信本文'); assert.doesNotMatch(result.stderr, /EXTERNAL/);
+    assert.equal(rows().at(-1).status, 'ok'); assert.equal(rows().at(-1).provider, 'fuwa');
+  }
+  assert.equal(fs.readFileSync(path.join(queue, 'requests-000.jsonl'), 'utf8').trim().split('\n').length, 1);
+  for (const [category, lane] of [['jp_reply_draft', 'legacy'], ['jp_reply', '']]) {
+    const result = await run(category, ['--provider', 'groq', '--no-fallback'], { ORGIAST_JP_REPLY_DRAFT_LANE: lane });
+    assert.equal(result.stdout.trim(), 'legacy reply'); assert.match(result.stderr, /EXTERNAL fetch/);
+    assert.equal(rows().at(-1).provider, 'groq');
+  }
+});
 test('hook 由来の ORDER_ID は via hook とともに台帳へ残る', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-hook-order-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -213,10 +248,10 @@ test('fuwa overrides explicit metered provider even with no-fallback, and defers
   fs.writeFileSync(mock, `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; cp.spawn = () => { throw new Error('fixture codex unavailable'); }; syncBuiltinESMExports(); globalThis.fetch = async url => { console.error('FETCH ' + new URL(url).hostname); return new Response('unavailable', { status: 400 }); };`);
   for (const category of ['digest', 'jp_reply_draft']) {
     const ledger = path.join(dir, `${category}.jsonl`);
-    await assert.rejects(execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', category, '--prefer-provider', '--no-fallback', '--no-persist', '--usage-file', ledger, 'test'], { env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_CALLER: 'caller.mjs', GROQ_API_KEY: 'fixture', ZAI_API_KEY: 'fixture', CEREBRAS_API_KEY: 'fixture', GSK_PROXY_KEY: 'fixture', OPENROUTER_API_KEY: 'fixture' } }), error => {
-      assert.equal(error.code, 75); assert.match(error.stderr, /従量プロバイダを使いません/);
+    await assert.rejects(execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', category, '--prefer-provider', '--no-fallback', '--no-persist', '--usage-file', ledger, 'test'], { env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_FUWA_DIR: path.join(dir, 'gb-reports', 'fuwa-lane'), ORGIAST_CALLER: 'caller.mjs', GROQ_API_KEY: 'fixture', ZAI_API_KEY: 'fixture', CEREBRAS_API_KEY: 'fixture', GSK_PROXY_KEY: 'fixture', OPENROUTER_API_KEY: 'fixture' } }), error => {
+      assert.equal(error.code, 75); assert.match(error.stderr, category === 'jp_reply_draft' ? /ふわへ依頼済み（結果待ち）/ : /従量プロバイダを使いません/);
       const calls = error.stderr.split('\n').filter(x => x.startsWith('FETCH'));
-      assert.deepEqual(calls, ['FETCH api.groq.com', 'FETCH api.z.ai', 'FETCH api.cerebras.ai', 'FETCH www.genspark.ai']);
+      assert.deepEqual(calls, category === 'jp_reply_draft' ? [] : ['FETCH api.groq.com', 'FETCH api.z.ai', 'FETCH api.cerebras.ai', 'FETCH www.genspark.ai']);
       return true;
     });
     const requests = fs.readFileSync(path.join(dir, 'gb-reports', 'fuwa-lane', 'requests-000.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);

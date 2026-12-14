@@ -66,20 +66,34 @@ export async function scan({ ui, generate, file = ledger, dryRun = false }) {
   const state = await ui.state();
   if (state.idleMs < 300000) return 'SKIP: kim 操作中（無操作5分未満）';
   if (dryRun) return `DRY-RUN: idle=${Math.floor(state.idleMs / 1000)}s / 未読会話=${state.unread.length}（切替・LLM・保存なし）`;
-  if (state.unread.length === 0) { recordRun('discord-dm-drafts', { changed: false, llmInvoked: false, items: 0, note: 'no unread' }); return '返信案 0件を保存'; }
+  // Reading a DM can clear its unread flag. Keep queued inputs for the next scan.
+  const waiting = readRows(file).filter(r => r.status === 'fuwa_waiting');
+  const chats = [...new Set([...state.unread, ...waiting.map(r => r.chat)])];
+  if (chats.length === 0) { recordRun('discord-dm-drafts', { changed: false, llmInvoked: false, items: 0, note: 'no unread' }); return '返信案 0件を保存'; }
   let count = 0;
-  for (const chat of state.unread) {
+  for (const chat of chats) {
     if ((await ui.idle()) < 300000) break;
     let messages;
     try { messages = await ui.read(chat); }
     finally { if (state.original) await ui.restore(state.original); }
     const rows = readRows(file);
-    for (const m of candidates(messages, rows)) {
-      const draft = (await generate(m, messages)).trim();
+    let queued = false;
+    const retry = rows.filter(r => r.chat === chat && r.status === 'fuwa_waiting');
+    const inputs = [...retry.map(r => ({ target: r.target, context: r.context })),
+      ...candidates(messages, rows).map(target => ({ target, context: messages }))];
+    for (const { target: m, context } of inputs) {
+      let draft;
+      try { draft = (await generate(m, context)).trim(); }
+      catch (error) {
+        if (error.status !== 75 && error.exitCode !== 75) throw error;
+        if (!retry.some(r => r.id === m.id)) append({ id: m.id, chat, ts: m.ts, status: 'fuwa_waiting', target: m, context }, file);
+        queued = true;
+        continue;
+      }
       if (!/^【[^】]+】/.test(draft)) throw new Error('返信案の見出しがありません');
       append({ ...m, draft, status: 'pending' }, file); count++;
     }
-    if (messages.length) append({ id: `checkpoint:${chat}`, chat, ts: messages.at(-1).ts, status: 'checkpoint' }, file);
+    if (!queued && messages.length) append({ id: `checkpoint:${chat}`, chat, ts: messages.at(-1).ts, status: 'checkpoint' }, file);
   }
   recordRun('discord-dm-drafts', { changed: count > 0, llmInvoked: count > 0, items: count, note: count ? 'success' : 'no candidates' });
   return `返信案 ${count}件を保存`;

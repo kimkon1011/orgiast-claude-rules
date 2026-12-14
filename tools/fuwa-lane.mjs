@@ -6,6 +6,9 @@ import { updateLlmState } from './lib/llm-state.mjs';
 
 export const FUWA_DEADLINE_MS = 30 * 60_000;
 export const FUWA_RESULT = { provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa' };
+export const FUWA_PENDING_MESSAGE = '[fuwa] jp_reply_draft をふわへ依頼済み（結果待ち）';
+export const fuwaDraftOnly = (category, env = process.env) => category === 'jp_reply_draft' && env.ORGIAST_JP_REPLY_DRAFT_LANE !== 'legacy';
+export const fuwaPending = () => Object.assign(new Error(FUWA_PENDING_MESSAGE), { code: 'FUWA_PENDING', exitCode: 75 });
 export const fuwaBackground = job => /^(?:bg:)?(?:discord-task-digest|mail-task-digest|batch-run|nightly-batch)(?:$|:)/i.test(job);
 
 function readRows(file) {
@@ -35,6 +38,13 @@ export function enqueueFuwa({ home, dir = process.env.ORGIAST_FUWA_DIR || path.j
     state[key] = { id: request.id, deadline: request.deadline };
     return { ...state[key], results };
   });
+}
+
+// A queued draft is retried by its caller, without sleeping or using another lane.
+export function checkFuwa(options) {
+  const request = enqueueFuwa(options);
+  const result = readRows(request.results).find(row => row?.id === request.id && !row.error && row.result != null);
+  return result ? (typeof result.result === 'string' ? result.result : JSON.stringify(result.result)) : null;
 }
 
 export async function waitForFuwa({ now = Date.now, sleepImpl = sleep, stopAt = Infinity, ...options }) {

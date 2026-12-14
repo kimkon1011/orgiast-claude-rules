@@ -80,3 +80,21 @@ test('宛先の敬称と空白のみを正規化、未承認とNGは承認にし
   assert.equal(classifyKimReply('まだ未承認').kind, 'REJECT');
   assert.equal(classifyKimReply('これNGです').kind, 'REJECT');
 });
+test('type無しのふわの提示（HTML付き）＋金さんの明示承認でOK', () => {
+  const noTypeShow = { ...message('no-type-show', '14:50:00', fuwa, shown()), type: undefined };
+  assert.equal(find([noTypeShow, message('reply', '14:51:12', kim, 'これで送って')]).code, 'OK');
+});
+test('type無しのふわの提示（&lt;p&gt;タグが外側にある）＋金さんの承認でOK', () => {
+  const htmlShown = `<p>【送信文面】宛先: 受信者B / 経路: Messenger\n${bodyB}\n【ここまで】</p>`;
+  const noTypeShow = { ...message('html-p-show', '14:50:00', fuwa, htmlShown), type: undefined };
+  assert.equal(find([noTypeShow, message('html-p-reply', '14:51:12', kim, 'これで送って')]).code, 'OK');
+});
+test('type無しのふわの提示（&lt;strong&gt;タグが外側にある）＋金さんの承認でOK', () => {
+  const htmlShown = `<strong>【送信文面】宛先: 受信者B / 経路: Messenger\n${bodyB}\n【ここまで】</strong>`;
+  const noTypeShow = { ...message('html-strong-show', '14:50:00', fuwa, htmlShown), type: undefined };
+  assert.equal(find([noTypeShow, message('html-strong-reply', '14:51:12', kim, 'これで送って')]).code, 'OK');
+});
+test('type REACTIONの金さんの返事は承認にならない', () => {
+  const reaction = { ...message('reaction', '14:51:12', kim, ''), type: 'REACTION' };
+  assert.equal(find([message('show', '14:50:00', fuwa, shown()), reaction]).code, 'NOT_APPROVED');
+});

@@ -72,7 +72,7 @@ export function findApproval({ chatID, chatTitle, channel, body, approvalMessage
   const messages = approvalMessages.filter(m => m.id && Number.isFinite(Date.parse(m.at)) && Date.parse(m.at) <= end)
     .slice().sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || String(a.id).localeCompare(String(b.id)));
   const fuwa = m => typeof m.senderID === 'string' && m.senderID.startsWith(fuwaSenderPrefix);
-  const kim = m => m.type === 'TEXT' && kimSenderIDs.includes(m.senderID);
+  const kim = m => (!m.type || m.type === 'TEXT') && kimSenderIDs.includes(m.senderID);
   const replyKinds = [], reasons = [];
   const record = (m, directlyAfterShow) => {
     const reply = classifyKimReply(m.text, { directlyAfterShow });
@@ -81,7 +81,7 @@ export function findApproval({ chatID, chatTitle, channel, body, approvalMessage
     return reply.kind;
   };
   const result = (code, extra = {}) => ({ ok: code === 'OK', code, reasons, replyKinds, ...extra });
-  const candidates = messages.flatMap((message, index) => fuwa(message) && message.type === 'TEXT'
+  const candidates = messages.flatMap((message, index) => fuwa(message) && (!message.type || message.type === 'TEXT')
     ? extractShownBlocks(message.text).filter(block => sameRecipient(chatTitle, block.recipient)).map(block => ({ message, index, block })) : []);
   if (!candidates.length) {
     messages.filter(kim).forEach(m => record(m, false));

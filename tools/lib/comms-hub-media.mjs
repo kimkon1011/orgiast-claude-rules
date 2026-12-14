@@ -1,6 +1,6 @@
 /**
  * LINE/Beeper 画像添付のローカル保存と他AIによる文字起こし。
- * Claude API は使わない（Gemini / OpenRouter Gemini / Kimi）。
+ * 画像対応の extraction ルートを使用する。
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { callWithFallback, executorCostUsd } from '../llm-fallback.mjs';
 import { IMAGE_REPLY_CHAIN } from './autoreply-llm.mjs';
+import { routeCandidate } from '../provider-routing.mjs';
 import { PROVIDERS, parseEnvText } from '../line-digest.mjs';
 import { downloadAttachment as beeperDownloadAttachment, getChat as beeperGetChat } from '../beeper-api.mjs';
 
@@ -129,18 +130,20 @@ export async function askImageOcr({ buffer, mime, home, fetchImpl = fetch, chain
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error('empty image buffer');
   const dataUrl = `data:${mime || 'image/jpeg'};base64,${buffer.toString('base64')}`;
   const start = chain[0];
+  const imageRoute = routeCandidate(IMAGE_REPLY_CHAIN[0]);
   const result = await callWithFallback({
     start,
     chain,
     fetchImpl,
-    caller: 'comms-hub-media-ocr', category: 'extraction',
+    caller: 'comms-hub-media-ocr', category: 'extraction', hasImages: true, lane: 'fuwa-fallback',
     cooldownFile: path.join(home, '.claude', 'provider-cooldown.json'),
     ledgerFile: path.join(home, '.claude', 'executor-usage.jsonl'),
     budgetFile: path.join(home, '.claude', 'provider-budget.json'),
     payloadFor(candidate) {
       const p = LLM_PROVIDERS[candidate.provider];
       if (!p || /claude|anthropic|fable/i.test(candidate.model || '')) return null;
-      const imageCapable = IMAGE_REPLY_CHAIN.some(x => x.provider === candidate.provider)
+      const imageCapable = (imageRoute.provider === candidate.provider && imageRoute.model === candidate.model)
+        || candidate.provider === 'gemini'
         || (candidate.provider === 'openrouter' && /gemini|kimi|gpt-4o|vision/i.test(candidate.model || ''));
       if (!imageCapable) return null;
       const files = [path.join(home, '.claude', p.file)];
@@ -159,6 +162,7 @@ export async function askImageOcr({ buffer, mime, home, fetchImpl = fetch, chain
           ],
         }],
       };
+      if (candidate.model === imageRoute.model) body.reasoning = { enabled: false };
       if (p.special === 'kimi') Object.assign(body, { reasoning_effort: 'none', temperature: 0.2 });
       return {
         url: p.url,

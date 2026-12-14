@@ -194,7 +194,7 @@ test('successful probe clears older failures; quota probe becomes quota_wait', a
   let h = await laneDoctorProbe({ home, now, probe: async () => ({ code: 0, text: 'PONG' }), notify: async () => ({ delivered: 'test' }) });
   assert.equal(h.lanes.deepseek.reason, 'probe_ok');
   fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'), '');
-  h = await laneDoctorProbe({ home, now, probe: async () => ({ code: 1, text: 'HTTP 429 usage limit' }), notify: async () => ({ delivered: 'test' }) });
+  h = await laneDoctorProbe({ home, now: now + 30 * 60_000, probe: async () => ({ code: 1, text: 'HTTP 429 usage limit' }), notify: async () => ({ delivered: 'test' }) });
   assert.equal(h.lanes.deepseek.reason, 'quota_wait');
 });
 test('billing variants are excluded from failures and never block; real 500 threshold still blocks', async t => {

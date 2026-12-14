@@ -266,11 +266,12 @@ function claudeHomeFrom(file) {
 export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category = '', caller = 'llm-fallback', allowGatewayFallback = true, explicitStart = false, payloadFor, messages, hasImages = false, spawnImpl, fetchImpl = fetch, onAttempt, onFailover, validateResponse, sleepImpl = defaultSleep, cooldownFile, ledgerFile, budgetFile, laneHealthFile, persistState = true, perProviderTimeoutMs, now = () => Date.now(), lane, originMeta,
   usageCategoryOverride, items, attemptLedger, env = process.env } = {}) {
   if (perProviderTimeoutMs != null && (!Number.isSafeInteger(perProviderTimeoutMs) || perProviderTimeoutMs <= 0 || perProviderTimeoutMs > 2147483647)) throw new Error('perProviderTimeoutMs must be a positive timer-safe integer');
-  const categoryMeta = { ...usageCategory({ category, caller, env }), ...originMeta };
-  const measuredCategory = usageCategoryOverride ?? categoryMeta.category;
+  const routingMeta = usageCategory({ category, caller, env });
+  const categoryMeta = { ...routingMeta, ...originMeta };
+  const measuredCategory = usageCategoryOverride ?? routingMeta.category;
   const healthProbe = measuredCategory === 'health_probe';
   const recoveryProbe = healthProbe && !chain.length;
-  category = categoryMeta.category;
+  category = usageCategoryOverride === undefined ? routingMeta.category : canonicalCategory(category);
   chain = chainForCategory(category, chain);
   const originalProviders = [start, ...chain].map(candidate => candidate?.provider);
   start = routeCandidate(start);

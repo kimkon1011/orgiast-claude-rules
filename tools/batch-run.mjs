@@ -5,6 +5,7 @@
 // kind=eval-harness のジョブは LLM に渡さず「node tools/eval-harness.mjs --all」へ変換する
 // (eval自体が複数providerを叩くローカル計測なので、ここでLLM呼び出しすると二重課金になる)。
 import { extractionFallback, laneForCategory } from './lib/cheap-ai-routing.mjs';
+import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
 import { modelLaneBlock } from './lib/llm-model-health.mjs';
 import { enqueueFuwa, FUWA_RESULT, waitForFuwa } from './fuwa-lane.mjs';
 import { usageCategory, isMeteredBlockedCategory } from './llm-category.mjs';
@@ -163,6 +164,8 @@ async function runGeminiBatch(jobs) {
   const model = jobs[0].model || PROVIDERS.gemini.model;
   const uri = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:batchGenerateContent`;
   const body = { batch: { display_name: `orgiast-${Date.now()}`, input_config: { requests: { requests: jobs.map(geminiRequest) } } } };
+  const category = jobCategory(jobs[0]);
+  await enforceDailyCap({ home, category, meta: usageCategory({ category, caller: 'batch-run' }), items: jobs.length, ledger });
   const made = await fetch(uri, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!made.ok) throw new Error(`Batch作成 ${made.status}: ${(await made.text().catch(() => '')).slice(0, 400)}`);
   let batch = await made.json();
@@ -235,12 +238,13 @@ function fuwaRequest(job) {
 for (const job of runnable.filter(j => jobCategory(j) === 'extraction' && j.kind !== 'eval-harness')) {
   try { enqueueFuwa(fuwaRequest(job)); } catch (error) { console.error(`[fuwa] ${error.message}`); }
 }
-const standardOnly = job => ['classification', 'extraction', 'health_probe'].includes(jobCategory(job))
+const standardOnly = job => ['extraction', 'health_probe'].includes(jobCategory(job))
+  || (job.provider === 'anthropic' && jobCategory(job) === 'classification')
   || isMeteredBlockedCategory(jobCategory(job))
   || modelLaneBlock(path.join(home, '.claude'), { provider: job.provider, model: job.model || PROVIDERS[job.provider]?.model });
 const batchRunnable = runnable.filter(job => !standardOnly(job));
 for (const job of batchRunnable.filter((j) => j.provider === 'gemini' && j.kind !== 'eval-harness')) {
-  const key = job.model || PROVIDERS.gemini.model;
+  const key = JSON.stringify([job.model || PROVIDERS.gemini.model, jobCategory(job)]);
   if (!geminiGroups.has(key)) geminiGroups.set(key, []);
   geminiGroups.get(key).push(job);
 }

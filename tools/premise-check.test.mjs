@@ -78,7 +78,9 @@ test('createPremiseJudge は前提照合専用のジョブ環境を渡す', asyn
   const hash = crypto.createHash('sha256').update(userPrompt).digest('hex').slice(0, 12);
   assert.equal(options.env.ORGIAST_JOB, 'premise-check');
   assert.match(options.env.ORGIAST_JOB_RUN, new RegExp(`^premise-check:${hash}:\\d+$`));
-  assert.equal(options.env.PATH, process.env.PATH);
+  // Windows では環境変数のキーが Path になるため、大文字小文字を区別せずに比べる
+  const pathKey = Object.keys(options.env).find(key => key.toUpperCase() === 'PATH');
+  assert.equal(options.env[pathKey], process.env.PATH);
 });
 
 test('fixtures cases.json の全 id に txt がある', () => {

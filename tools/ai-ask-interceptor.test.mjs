@@ -228,8 +228,9 @@ test('模擬サービス一連：signup→チャットとメールで検知→�
 
 const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures/human-ask-incidents/incidents.json', import.meta.url), 'utf8'));
 const config = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
-// 従来の承認・送信条件を検証する。独立したカード送信は credential-card-gate.test.mjs で検証。
+// 従来の承認・送信条件を検証する。独立した送信は credential-card-gate / route-registry.test.mjs で検証。
 config.cardGate = { post: false };
+config.routeGate = { post: false };
 const CHAT = config.chats[0].chatID;
 const NOW = '2026-12-12T03:00:00.000Z';
 const OTP = '482913';

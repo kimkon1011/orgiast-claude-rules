@@ -1,0 +1,47 @@
+# .claudeignore 提案
+# 2026-12-14 トークン浪費監査に基づく除外設定
+# 効果: セッション開始時のファイル探索量を 65MB → 5MB に削減
+#
+# 適用前に以下を確認:
+# - archive/ を除外してCI等が正常に動作するか
+# - outputs/ を除外してプレビュー用ファイルに支障がないか
+# - tools/handoff-audit-findings-* を除外して監査結果の再利用が必要か
+
+# ====================
+# アーカイブ（旧バージョン・証跡）
+# ====================
+archive/
+archive/rules-sources-*
+
+# ====================
+# 過去の生成物（完了後クリーンアップされていない出力）
+# ====================
+outputs/
+
+# ====================
+# 古い監査結果（一度使ったら二度と参照されない）
+# ====================
+tools/handoff-audit-findings-*
+tools/handoff-audit-report.md
+tools/handoff-audit-rules.md
+tools/rescue-review-findings.md
+tools/handoff-event-shop-replies-quota-sweep.md
+
+# ====================
+# 実装済み/却下のAIニュース提案（active/ のみ探索）
+# ====================
+research/implemented/
+research/rejected/
+
+# ====================
+# プラグインサブモジュール（直接編集しない）
+# ====================
+.agents/
+.steering/
+
+# ====================
+# 一時ファイル・キャッシュ
+# ====================
+node_modules/
+.scratch/
+scratch/

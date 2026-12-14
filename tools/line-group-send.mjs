@@ -22,6 +22,7 @@ import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/se
 import { formatViolations, humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
 import { stripEvidenceTags } from './lib/action-evidence.mjs';
 import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
+import { listMessages } from './beeper-api.mjs';
 import { APPROVAL_ID, hash, policyPath } from './lahaina-standing-policy.mjs';
 
 /** 任意の文字列を UUID v5 形式（SHA-256 ベース・決定論的）に変換する。同じ文字列→同じUUID。
@@ -175,11 +176,15 @@ export async function main(argv=process.argv.slice(2), deps={}) {
       premiseMessages = rows.map(row => ({ at: row.created_at, sender: row.sender_name || '不明', text: row.body || '', attachments: row.attachments || [] }));
       if (!premiseMessages.length || premiseMessages.some(message => !Number.isFinite(Date.parse(message.at)))) throw new Error('履歴が空または不正');
     }
-    for (const sourceID of o.premiseSources) {
-      if (!deps.premiseReadMessages) throw new Error('追加チャットはBeeper取得関数が必要');
-      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await deps.premiseReadMessages(sourceID)), { now: deps.now || new Date() }) });
-    }
   } catch { retrievalFailed = true; }
+  const premiseReadSource = deps.premiseReadSource || listMessages;
+  for (const sourceID of o.premiseSources) {
+    try {
+      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadSource(sourceID, { limit: 60 })), { now: deps.now || new Date() }) });
+    } catch {
+      premiseSources.push({ title: sourceID, text: '（読み込み失敗）' });
+    }
+  }
   const premise = await runPremiseGate({ action: text, chatID: groupId, messages: premiseMessages, sources: premiseSources,
     routesConfig: deps.routesConfig || loadRoutes(), rechecked: o.premiseRechecked, entry: 'line-group-send', env: gateEnv,
     home: deps.home, judge: deps.premiseJudge, logger: deps.premiseLogger, now: deps.now || new Date(), retrievalFailed });

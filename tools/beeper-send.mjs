@@ -163,7 +163,7 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
     && matchesBeeperText(message.text, text);
 }
 
-export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages } = {}) {
+export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
   if (options.interceptor) {
     // scope承認がある金さん用AIへの定型差し戻しだけ。OTP本文を返信キューやログへ残さない。
     const { chatID, home, interceptor } = options;
@@ -298,10 +298,14 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   let premiseMessages = [], premiseSources = [], retrievalFailed = false;
   try {
     premiseMessages = normalizeBeeperMessages(await premiseReadMessages(chatID, { limit: 60 }));
-    for (const sourceID of options.premiseSources || []) {
-      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadMessages(sourceID, { limit: 60 })), { now: clock() }) });
-    }
   } catch { retrievalFailed = true; }
+  for (const sourceID of options.premiseSources || []) {
+    try {
+      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadSource(sourceID, { limit: 60 })), { now: clock() }) });
+    } catch {
+      premiseSources.push({ title: sourceID, text: '（読み込み失敗）' });
+    }
+  }
   const premise = await runPremiseGate({ action: text, chatID, messages: premiseMessages, sources: premiseSources, routesConfig,
     rechecked: options.premiseRechecked, entry: 'beeper-send', env: options.env || process.env, home, judge: premiseJudge,
     logger: premiseLogger, now: clock(), retrievalFailed });

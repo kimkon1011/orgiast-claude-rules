@@ -235,8 +235,14 @@ export function createGatewayServer(opts) {
       };
       try {
         messages = await read(route.chatID);
-        for (const sourceID of sourceIDs) sources.push({ title: sourceID, text: formatThread(await read(sourceID)) });
       } catch { retrievalFailed = true; }
+      for (const sourceID of sourceIDs) {
+        try {
+          sources.push({ title: sourceID, text: formatThread(await read(sourceID)) });
+        } catch {
+          sources.push({ title: sourceID, text: '（読み込み失敗）' });
+        }
+      }
       const premise = await runPremiseGate({ action: validationText, chatID: route.chatID, messages, sources, routesConfig,
         rechecked: String(req.headers['x-premise-rechecked'] || ''), entry: 'beeper-gateway', env: gateEnv,
         home: humanAsk.home, judge: humanAsk.premiseJudge, logger: humanAsk.premiseLogger, retrievalFailed });

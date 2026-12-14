@@ -93,7 +93,8 @@ test('Beeper: 承認済みキューでもNGはsendゼロ、成功受付を先に
  fs.mkdirSync(path.join(home,'.claude','reply-queue'),{recursive:true});
  fs.writeFileSync(path.join(home,'.claude','reply-queue','queue.json'),JSON.stringify({version:1,items:{q1:{id:'q1',state:'approved',receivedAt:time,receipt:{id:'rc1',issuedAt:time,expiresAt:new Date(Date.now()+60000).toISOString()}}}}));
  writeContextMarker({channel:'beeper',target:'chat',text:'本文',latest:null,reason:'テスト',home});
- let sends=0,cleaned=0;const deps={readMessages:async()=>({items:[]}),send:async()=>{sends++;return{pendingMessageID:'pending1'};},cleanup:async()=>{cleaned++;},readbackMs:0};
+ let sends=0,cleaned=0;const deps={readMessages:async()=>({items:[]}),send:async()=>{sends++;return{pendingMessageID:'pending1'};},cleanup:async()=>{cleaned++;},readbackMs:0,
+  premiseJudge:async()=>'{"verdict":"PASS"}',premiseLogger:()=>{}};
  const options={home,chatID:'chat',bodyFile:file,queueID:'q1',receiptID:'rc1'};
  await assert.rejects(beeperSend(options,{...deps,consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(sends,0);
  const result=await beeperSend(options,{...deps,consistencyCheck:pass});assert.equal(result.uncertain,true);assert.equal(sends,1);assert.equal(cleaned,1);

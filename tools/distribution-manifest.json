@@ -11,6 +11,7 @@
     "protocols",
     "rules",
     "docs",
+    "design",
     "decisions",
     "config",
     "scripts",

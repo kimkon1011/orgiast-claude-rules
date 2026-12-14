@@ -151,7 +151,7 @@ export async function askForProposals({ provider, context, claudeDir, askImpl = 
   });
   const prompt = `[headless:cost-weekly-improve]\n下記は今週のコスト状況です。JSON の proposals だけを返してください。\n\n${context}`;
   const tool = path.join(REPO_ROOT, 'tools', 'llm-ask.mjs');
-  const result = spawnSync(process.execPath, [tool, '--provider', provider, '--max', '3000', '--system', system, prompt], {
+  const result = spawnSync(process.execPath, [tool, '--provider', provider, '--category', 'summarize', '--max', '3000', '--system', system, prompt], {
     cwd: REPO_ROOT, encoding: 'utf8', timeout: 5 * 60 * 1000, windowsHide: true,
     env: { ...process.env, ORGIAST_HOME: claudeDir ? path.dirname(claudeDir) : process.env.ORGIAST_HOME },
   });

@@ -151,7 +151,7 @@ export function executeAction(action, ctx) {
       const provider = route?.replace(/^llm-ask:/, '');
       if (!PROVIDERS.has(provider)) return { ok: false, reason: 'unsupported_or_prohibited_route' };
       // No hidden fallback: backlog routeIndex is the only fallback authority.
-      r = invoke('llm-ask.mjs', ['--provider', provider, '--no-fallback', '--prefer-provider', '--prompt-file', prompt], ctx);
+      r = invoke('llm-ask.mjs', ['--provider', provider, '--category', 'x_post', '--no-fallback', '--prefer-provider', '--prompt-file', prompt], ctx);
       if (r.status === 0 && !r.error && String(r.stdout || '').trim()) {
         if (!action.outputs?.length || !action.outputs.every(p => /^data\/marketing\/[\w-]+\.md$/.test(p))) return { ok: false, reason: 'invalid_llm_outputs' };
         let outputs;
@@ -251,7 +251,7 @@ export async function weekly(backlog, ctx) {
   const file = tempPrompt(ctx.home, redactSecrets(prompt));
   try {
     for (const provider of ['gemini', 'deepseek', 'openrouter']) {
-      const r = invoke('llm-ask.mjs', ['--provider', provider, '--no-fallback', '--prefer-provider', '--prompt-file', file], ctx);
+      const r = invoke('llm-ask.mjs', ['--provider', provider, '--category', 'summarize', '--no-fallback', '--prefer-provider', '--prompt-file', file], ctx);
       if (r.status !== 0 || r.error) continue;
       try {
         const proposals = JSON.parse(String(r.stdout).replace(/^```(?:json)?\s*|\s*```$/g, ''));

@@ -156,7 +156,7 @@ export function askCli({ provider, prompt, signal, home }, { exec = execFile, tm
       return;
     }
     const cleanup = () => { try { fs.rmSync(promptFile, { force: true }); } catch { /* 一時ファイルの消し残しは無視 */ } };
-    const args = [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', provider, '--no-fallback', '--max', '4000', '--prompt-file', promptFile];
+    const args = [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', provider, '--category', 'classification', '--no-fallback', '--max', '4000', '--prompt-file', promptFile];
     exec(process.execPath, args,
       { windowsHide: true, encoding: 'utf8', signal, maxBuffer: 1024 * 1024, env: { ...process.env, ORGIAST_HOME: home } },
       (error, stdout, stderr) => {

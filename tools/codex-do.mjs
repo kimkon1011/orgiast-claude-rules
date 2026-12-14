@@ -2140,7 +2140,7 @@ function recordUsage(result, modelName, seconds, provider = 'codex', attempts = 
 // investigate / classify / summarize は Codex を使わず llm-ask(gemini → deepseek → groq)へ回す。
 async function runLlmAsk() {
   const llmAsk = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
-  const category = taskKind === 'classify' ? 'classification' : taskKind === 'summarize' ? 'summarize' : '';
+  const category = taskKind === 'classify' ? 'classification' : 'summarize';
   const chain = [];
   let last = null;
   for (const provider of ['gemini', 'deepseek', 'groq']) {

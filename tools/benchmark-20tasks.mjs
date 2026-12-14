@@ -241,6 +241,7 @@ async function runTask(providerKey, task, timeoutMs = DEFAULT_TIMEOUT_MS) {
   try {
     const args = [
       LLM_ASK, '--provider', p.provider, '--model', p.model,
+      '--category', task.category, '--allow-metered', '--metered-reason', '20タスク評価のプロバイダ実測',
       '--max', '800', '--no-fallback',
       task.prompt,
     ];

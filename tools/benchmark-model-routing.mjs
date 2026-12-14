@@ -136,6 +136,7 @@ async function runTask(model, task, timeoutMs = 30000) {
   try {
     const { stdout, stderr } = await execute(process.execPath, [
       LLM_ASK, '--provider', spec.providerName, '--model', spec.apiModel,
+      '--category', task.category, '--allow-metered', '--metered-reason', 'カテゴリ別モデル評価の実測',
       '--max', '500', '--no-fallback', '--no-persist',
       ...task.prompt.split(/\n/).filter(l => l.trim()),
     ], { env: process.env, maxBuffer: 1024 * 50, timeout: timeoutMs });

@@ -65,6 +65,15 @@
   "routineModel": "deepseek/deepseek-v4-flash",
   "routineProvider": "deepseek",
   "supervisorModel": "opus",
+  "providerRestrictions": {
+    "grok": {
+      "allowedCategories": ["x_post", "x_reply", "x_research", "x_related"],
+      "note": "grok は X(Twitter) 関連の処理だけに使う。他用途は openrouter/deepseek 等へ回す (指示 20261213-1939-019)"
+    }
+  },
+  "categoryAliases": { "jp_reply": "jp_reply_draft", "code": "code_routine", "transcript": "extraction" },
+  "strictCategory": true,
+  "fuwaQueueFile": "~/.claude/fuwa-queue.jsonl",
   "usageLog": "全起動は model-usage.jsonl と executor-usage.jsonl (安いAI台帳) に記録し、gb-reports usage-<PC>.md の実行ログへ同期する",
   "lanes": {
     "fuwa": {

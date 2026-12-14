@@ -366,6 +366,7 @@ function callLLM(prompt) {
     const result = execFileSync(process.execPath, [
       llmAsk,
       '--provider', 'openrouter',
+      '--category', 'summarize',
       '--prompt-file', promptFile,
       '--max', '8192',
     ], {

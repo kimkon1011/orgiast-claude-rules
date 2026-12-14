@@ -208,6 +208,71 @@ test('9/15/21時の見回りで summary の他行を保持', () => {
   const file = writeDigest({ state, now: NOW, reportDir: dir }); assert.ok(file); const summary = fs.readFileSync(path.join(dir, 'summary.md'), 'utf8'); assert.match(summary, /\| other \|/); assert.match(summary, /\| inbound-router \|/); assert.ok(fs.existsSync(path.join(dir, 'latest-inbound-router.md')));
 });
 
+test('12/14の25件相当はEO Tokyo Centralの2件だけが要判断になる', async () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  const mail = [
+    ['biz', '【ビジプリ】お知らせ', 'ビジプリ <info@biz.example>', '今月の MAILMAGAZINE'],
+    ['povo', '【povo】トッピング購入完了のお知らせ', 'info@povo.example', '購入手続きが完了しました'],
+    ['bank', '［ＢＡ－ＰＬＵＳ］ＷＥＢ総振承認依頼のお知らせ', 'customer2@cc.paypay-bank.co.jp', '振込をご確認ください'],
+  ];
+  const chats = [
+    { id: 'line-keiri', network: 'LINE', sender: '河原木', messages: [
+      ...Array(12).fill('振込の承認をお願いします'),
+      '  Missed voice call  ', '',
+    ] },
+    { id: 'discord-keiri', network: 'Discord', sender: '河原木智恵…', messages: ['振込のご確認をお願いします', '   '] },
+    { id: 'official', network: 'LINE', sender: 'ONENESS JAPAN公式LINE', messages: ['キャンペーンのご案内'] },
+    { id: 'invite', network: 'LINE', sender: 'ハッピーご招待', messages: ['本町倶楽部の優待案内'] },
+    { id: 'eo', network: 'LINE', sender: 'EO Tokyo Central', messages: ['今月のお知らせ', '来月のお知らせ'] },
+    { id: 'family', network: 'LINE', sender: '野村篤男', messages: ['連絡です', '確認をお願いします'] },
+  ];
+  const byChat = new Map(chats.map(chat => [chat.id, chat]));
+  state.threadRoutes['beeper:family'] = 'sales';
+  const collected = await collectNew({
+    state, config: actual, since: NOW - 60_000, until: NOW,
+    deps: baseDeps({
+      listChats: async () => ({ items: chats.map(chat => ({ id: chat.id, network: chat.network, title: chat.sender, lastActivity: NOW })) }),
+      listMessages: async id => ({ items: byChat.get(id).messages.map((text, i) => ({
+        id: String(i), timestamp: NOW, senderName: byChat.get(id).sender, text,
+      })) }),
+      searchGmail: async ({ user }) => ({ messages: user === 'kim@orgiast.jp'
+        ? mail.map(([id, subject, from, body]) => ({ id, threadId: id, subject, from, body, internalDate: NOW }))
+        : [] }),
+    }),
+  });
+  assert.deepEqual(collected.failures, []);
+  assert.equal(collected.read.length, 25);
+  assert.equal(collected.counts.noise, 5);
+  assert.deepEqual([...collected.exclusions.values()].sort(), Array(5).fill('notification'));
+
+  const classified = [];
+  const routed = await routeItems(collected.items, {
+    config: actual, state,
+    classify: async item => { classified.push(item.chatId); return '{"route":"unknown"}'; },
+  });
+  assert.deepEqual(classified, ['eo']);
+  assert.deepEqual(routed.unknown.map(item => item.chatId), ['eo', 'eo']);
+  const routes = [...routed.routesByItem.values()];
+  assert.equal(routes.filter(route => route === 'keiri').length, 16);
+  assert.equal(routes.filter(route => route === 'personal').length, 2);
+  assert.deepEqual(Object.keys(routed.groups), ['keiri']);
+  assert.equal(routed.groups.keiri.length, 16);
+});
+
+test('銀行の経理ルールは対象ドメインと件名の両方を確認する', () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const item = { kind: 'gmail', sender: '楽天銀行 <notice@rakuten-bank.co.jp>', title: '承認依頼', text: '' };
+  const state = initialState();
+  assert.equal(ruleRoute(item, actual, state), 'keiri');
+  assert.equal(ruleRoute({ ...item, title: '総振のお知らせ' }, actual, state), 'keiri');
+  assert.equal(ruleRoute({ ...item, title: '残高のお知らせ' }, actual, state), null);
+  assert.equal(ruleRoute({ ...item, sender: 'paypay-bank.co.jp <notice@paypay-bank.co.jp.example>' }, actual, state), null);
+  assert.equal(ruleRoute({ ...item, kind: 'beeper' }, actual, state), null);
+  assert.equal(isGmailNoise({ from: 'info@example.com', subject: '12月のmailmagazine' }, actual), true);
+  assert.equal(isGmailNoise({ from: 'info@example.com', subject: '【povo】本人確認のお願い' }, actual), false);
+});
+
 test('Gmail noise 除外と取得失敗時の読取位置据え置き', async () => {
   const state = initialState(), old = NOW - 7200_000; state.sources['gmail:kim@orgiast.jp'] = old; let calls = 0;
   const result = await collectNew({ state, config, since: old, until: NOW, deps: baseDeps({ searchGmail: async ({ user }) => { calls++; if (user === 'kim@orgiast.jp') throw Object.assign(new Error('down'), { code: 'DOWN' }); return { messages: [{ id: 'n', threadId: 'tn', internalDate: NOW, from: 'noreply@example.com', subject: 'sale', listUnsubscribe: '<x>', labels: ['CATEGORY_PROMOTIONS'], body: 'x' }] }; } }) });

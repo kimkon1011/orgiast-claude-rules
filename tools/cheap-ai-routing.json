@@ -33,6 +33,12 @@
         "provider": "deepseek"
       }
     },
+    "jp_reply": {
+      "lane": "llm-ask",
+      "provider": "deepseek",
+      "model": "deepseek/deepseek-v4-flash",
+      "note": "顧客への即時自動返信。呼び出し元が結果を同期で受け取るため、ふわレーン(非同期)にはしない (2026-12-13 019)"
+    },
     "jp_reply_draft": {
       "lane": "fuwa",
       "provider": "fuwa",
@@ -71,7 +77,7 @@
       "note": "grok は X(Twitter) 関連の処理だけに使う。他用途は openrouter/deepseek 等へ回す (指示 20261213-1939-019)"
     }
   },
-  "categoryAliases": { "jp_reply": "jp_reply_draft", "code": "code_routine", "transcript": "extraction" },
+  "categoryAliases": { "code": "code_routine", "transcript": "extraction" },
   "strictCategory": true,
   "fuwaQueueFile": "~/.claude/fuwa-queue.jsonl",
   "usageLog": "全起動は model-usage.jsonl と executor-usage.jsonl (安いAI台帳) に記録し、gb-reports usage-<PC>.md の実行ログへ同期する",

@@ -92,7 +92,7 @@ const timeoutArg = opt('--per-provider-timeout-ms', '');
 const perProviderTimeoutMs = args.includes('--per-provider-timeout-ms') ? Number(timeoutArg) : undefined;
 if (perProviderTimeoutMs !== undefined && (!Number.isSafeInteger(perProviderTimeoutMs) || perProviderTimeoutMs <= 0 || perProviderTimeoutMs > 2147483647)) { console.error('--per-provider-timeout-ms requires a positive timer-safe integer'); process.exit(2); }
 const skip = new Set();
-['--provider', '--model', '--system', '--max', '--category', '--prompt-file', '--per-provider-timeout-ms', '--usage-file', '--metered-reason'].forEach((flag) => { const i = args.indexOf(flag); if (i >= 0) { skip.add(i); skip.add(i + 1); } });
+['--provider', '--model', '--system', '--max', '--category', '--prompt-file', '--per-provider-timeout-ms', '--usage-file', '--metered-reason', '--lane'].forEach((flag) => { const i = args.indexOf(flag); if (i >= 0) { skip.add(i); skip.add(i + 1); } });
 const promptFile = opt('--prompt-file', '');
 if (args.includes('--prompt-file') && (!promptFile || promptFile.startsWith('--'))) { console.error('--prompt-file requires a path'); process.exit(2); }
 const prompt = promptFile ? fs.readFileSync(promptFile, 'utf8') : args.filter((arg, i) => !arg.startsWith('--') && !skip.has(i)).join(' ').trim();
@@ -129,8 +129,10 @@ if (!prompt) { console.error('指示テキストがありません'); process.ex
 
 const allowMetered = args.includes('--allow-metered');
 const meteredReason = opt('--metered-reason', '').trim();
+const wantFuwa = (args.includes('--lane') && opt('--lane', '') === 'fuwa') || process.env.ORGIAST_LLM_LANE === 'fuwa';
 let usageLane = laneFor(category, routing);
-if (usageLane === 'fuwa') {
+if (wantFuwa) {
+  // --lane fuwa が指定（または環境変数 ORGIAST_LLM_LANE=fuwa）→ ふわキューへ投入
   if (allowMetered && meteredReason.length < 10) {
     console.error('[routing] --allow-metered には10文字以上の --metered-reason が必要です');
     process.exit(2);
@@ -148,6 +150,9 @@ if (usageLane === 'fuwa') {
     process.exit(0);
   }
   usageLane = 'metered_fallback';
+} else if (usageLane === 'fuwa') {
+  // カテゴリの routing は fuwa だが --lane fuwa 無し → 従量で実行し、記録は候補として
+  usageLane = 'metered_fuwa_candidate';
 }
 
 const routeMissingGemini = candidate => candidate.provider === 'gemini' && !loadKey('gemini') && loadKey('openrouter')

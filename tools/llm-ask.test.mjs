@@ -26,10 +26,10 @@ test('カテゴリ未解決時は exit 2 になり no_category を記録する',
   assert.equal(row.categorySource, 'none');
 });
 
-test('ふわレーンのカテゴリはキュー投入して exit 0 になる', async t => {
+test('--lane fuwa でふわキュー投入して exit 0 になる', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-fuwa-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const { stdout } = await execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', 'digest', '要約'], {
+  const { stdout } = await execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', 'digest', '--lane', 'fuwa', '要約'], {
     env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_LLM_STRICT_CATEGORY: '1' },
   });
   assert.match(stdout.trim(), /^\[fuwa-queued\] fuwa-/);
@@ -41,10 +41,41 @@ test('ふわレーンのカテゴリはキュー投入して exit 0 になる', 
   assert.equal(usage.categorySource, 'flag');
 });
 
+test('--category digest だけではキューへ入らず従量で実行される', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-no-fuwa-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage: {} }));`);
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-fallback', '--category', 'digest', '要約'], {
+    env: { ...process.env, ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' },
+  });
+  assert.equal(stdout.trim(), 'ok');
+  assert.doesNotMatch(stderr, /\[fuwa-queued\]/);
+  const usage = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim());
+  assert.equal(usage.lane, 'metered_fuwa_candidate');
+});
+
+test('ORGIAST_JOB=line-digest の推定カテゴリではキューへ入らず従量で実行される', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-inferred-fuwa-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage: {} }));`);
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-fallback', '要約'], {
+    env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_JOB: 'line-digest', ORGIAST_LLM_STRICT_CATEGORY: '1', GROQ_API_KEY: 'test-only' },
+  });
+  assert.equal(stdout.trim(), 'ok');
+  assert.doesNotMatch(stderr, /\[fuwa-queued\]/);
+  assert.equal(fs.existsSync(path.join(dir, '.claude', 'fuwa-queue.jsonl')), false);
+  const usage = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim());
+  assert.equal(usage.category, 'digest');
+  assert.equal(usage.categorySource, 'job');
+  assert.equal(usage.lane, 'metered_fuwa_candidate');
+});
+
 test('--allow-metered は10文字以上の理由が無いと exit 2 になる', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-metered-reason-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', 'digest', '--allow-metered', '--metered-reason', '短い', '要約'], {
+  await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', 'digest', '--lane', 'fuwa', '--allow-metered', '--metered-reason', '短い', '要約'], {
     env: { ...process.env, ORGIAST_HOME: dir, ORGIAST_LLM_STRICT_CATEGORY: '1' },
   }), error => {
     assert.equal(error.code, 2);
@@ -101,7 +132,7 @@ test('CLI pins Gemini despite extraction routing and falls back when it hangs', 
       return new Response(JSON.stringify({ choices: [{ message: { content: prompt } }] }));
     };
   `);
-  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--category', 'extraction', '--allow-metered', '--metered-reason', 'プロバイダ経路の回帰テスト実行', '--prefer-provider', '--per-provider-timeout-ms', '40', '--no-persist', 'exact prompt'];
+  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--category', 'extraction', '--prefer-provider', '--per-provider-timeout-ms', '40', '--no-persist', 'exact prompt'];
   const options = { timeout: 10000, env: { ...process.env, ORGIAST_HOME: dir, GEMINI_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' } };
   const { stdout, stderr } = await execute(process.execPath, base, options);
   assert.equal(stdout.trim(), 'exact prompt');
@@ -135,7 +166,7 @@ test('transcript は明示 DeepSeek と prefer-provider より優先して次候
     return new Response(JSON.stringify({ choices: [{ message: { content: '議事録' } }] }));
   };`);
   for (const extra of [[], ['--prefer-provider']]) {
-    const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'deepseek', '--category', 'transcript', '--allow-metered', '--metered-reason', '話者取り違え防止の回帰テスト', '--no-persist', ...extra, '要約'], { env: { ...process.env, ORGIAST_HOME: dir, OPENROUTER_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' } });
+    const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'deepseek', '--category', 'transcript', '--no-persist', ...extra, '要約'], { env: { ...process.env, ORGIAST_HOME: dir, OPENROUTER_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' } });
     assert.equal(stdout.trim(), '議事録');
     assert.match(stderr, /話者・発言.*DeepSeek.*除外/);
     assert.deepEqual(stderr.split('\n').filter(x => x.startsWith('FETCH ')), ['FETCH api.groq.com']);

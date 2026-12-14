@@ -2,7 +2,7 @@ import path from 'node:path';
 
 export const JOB_CATEGORY = Object.freeze({
   'line-digest': 'digest',
-  'fleet-mail': 'jp_reply_draft',
+  'fleet-mail': 'jp_reply',
   'stalled-session-hourly': 'summarize',
   'nightly-batch': 'summarize',
   'cost-improve-loop': 'summarize',
@@ -12,7 +12,6 @@ export const JOB_CATEGORY = Object.freeze({
 export const X_CATEGORIES = Object.freeze(['x_post', 'x_reply', 'x_research', 'x_related']);
 
 export const CATEGORY_ALIASES = Object.freeze({
-  jp_reply: 'jp_reply_draft',
   code: 'code_routine',
   transcript: 'extraction',
 });

@@ -50,7 +50,7 @@ export function buildQueries({ region, capacity, purpose }) {
 function runChild(script, args, { spawnFn, timeout }) {
   return new Promise((resolve, reject) => {
     const child = spawnFn(process.execPath, [path.join(REPO, 'tools', script), ...args], {
-      cwd: REPO, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: REPO, env: { ...process.env, ORGIAST_CALLER: 'venue-search.mjs' }, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
     let stderr = '';

@@ -135,7 +135,7 @@ export function createLlmJudge(provider, { execute = promisify(execFile), llmCap
       const { stdout } = await execute(process.execPath, [path.join(ROOT, 'tools', 'llm-ask.mjs'), '--provider', provider,
         '--category', 'classification', '--prompt-file', file, '--prefer-provider', '--no-fallback'], {
         timeout: 60_000, windowsHide: true, maxBuffer: 1024 * 1024,
-        env: { ...process.env, ORGIAST_JOB: 'ai-ask-interceptor', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: String(llmCapPerHour) },
+        env: { ...process.env, ORGIAST_CALLER: 'ask-classifier.mjs', ORGIAST_JOB: process.env.ORGIAST_JOB || 'ai-ask-interceptor', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: String(llmCapPerHour) },
       });
       return stdout.trim();
     } catch (error) {

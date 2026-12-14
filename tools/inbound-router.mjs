@@ -370,7 +370,7 @@ export function makeRuntimeDeps({ home, root = repoRoot, driveDeps = {}, stateDi
       fs.writeFileSync(file, buildClassifyPrompt(item, config));
       try {
         for (const provider of ['glm', 'deepseek', 'groq']) {
-          const r = run(process.execPath, [path.join(root, 'tools', 'llm-ask.mjs'), '--provider', provider, '--prefer-provider', '--no-fallback', '--category', 'classification', '--max', '300', '--per-provider-timeout-ms', '18000', '--prompt-file', file]);
+          const r = run(process.execPath, [path.join(root, 'tools', 'llm-ask.mjs'), '--provider', provider, '--prefer-provider', '--no-fallback', '--category', 'classification', '--max', '300', '--per-provider-timeout-ms', '18000', '--prompt-file', file], { env: { ...process.env, ORGIAST_CALLER: 'inbound-router.mjs' } });
           if (r.status === 0) return r.stdout;
         }
         throw new Error('llm_failed');

@@ -259,17 +259,18 @@ export async function dailyLaneHealth({ dir, label, request, now = Date.now, pla
   const day = new Date(now()).toISOString().slice(0, 10);
   let last = ''; try { last = fs.readFileSync(marker, 'utf8').trim(); } catch {}
   let lastProbedAt = 0; try { lastProbedAt = Number(fs.readFileSync(probedMarker, 'utf8').trim()) || 0; } catch {}
+  if (lastProbedAt && now() - lastProbedAt < 30 * 60_000 && last !== day) return { skipped: 'retry-recent' };
   const cached = readJson(path.join(dir, 'lane-health.json'), {});
   const stale = Object.values(cached?.lanes || {}).some(lane => /:stale$/.test(lane.reason || ''));
   if (last === day && !stale) return { skipped: 'today' };
   if (last === day && now() - lastProbedAt < STALE_REPROBE_MS) return { skipped: 'stale-recent' };
   const doctor = path.join(repo, 'tools', 'lane-doctor.mjs');
   if (!fs.existsSync(doctor)) return { skipped: 'no-script' };
-  const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir) }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  fs.writeFileSync(probedMarker, String(now()));
+  const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir), ORGIAST_CALLER: 'fleet-mail.mjs', ORGIAST_JOB: process.env.ORGIAST_JOB || 'fleet-mail' }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
   const health = parseLaneDoctorOutput(r?.stdout);
   if (!health || r.error || r.status !== 0) return { skipped: 'probe-failed' };
   fs.writeFileSync(marker, day);
-  fs.writeFileSync(probedMarker, String(now()));
   const dead = deadLanes(health);
   const stateFile = path.join(dir, '.fleet-lane-health-sent.json');
   const state = readJson(stateFile, {}) || {};

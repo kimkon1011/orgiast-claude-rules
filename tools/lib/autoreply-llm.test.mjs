@@ -24,9 +24,7 @@ test('REPLY_CHAIN は gpt-oss → OpenRouter deepseek → gemini → kimi', () =
     'genspark:gpt-5.6-luna',
   ]);
   assert.deepEqual(IMAGE_REPLY_CHAIN.map((item) => `${item.provider}:${item.model}`), [
-    'gemini:gemini-3.6-flash',
-    'openrouter:google/gemini-3.7-flash',
-    'kimi:kimi-k3',
+    'deepseek:deepseek/deepseek-v4.1-flash',
   ]);
 });
 
@@ -78,7 +76,8 @@ test('image reply draft uses extraction and preserves image payload', async t =>
   let requests = 0;
   const llm = createLlm({ home, spawnImpl: () => { throw new Error('must not spawn'); }, fetchImpl: async (url, init) => {
     requests++;
-    assert.match(url, /googleapis/);
+    assert.match(url, /openrouter/);
+    assert.equal(JSON.parse(init.body).model, 'deepseek/deepseek-v4.1-flash');
     assert.equal(JSON.parse(init.body).messages.at(-1).content[1].type, 'image_url');
     return new Response(JSON.stringify({ choices: [{ message: { content: 'OCR' } }] }));
   } });
@@ -86,4 +85,22 @@ test('image reply draft uses extraction and preserves image payload', async t =>
   assert.equal(requests, 1);
   const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(rows[0].category, 'extraction');
+  assert.equal(rows[0].lane, 'fuwa-fallback');
+});
+
+test('複数の学習対象を1回で分類し、欠落の個別呼び出しをしない', async t => {
+  const home = homeWithKeys();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  let calls = 0;
+  const llm = createLlm({ home, fetchImpl: async (_url, init) => {
+    calls++;
+    assert.match(JSON.parse(init.body).messages.at(-1).content, /one.*two.*three/);
+    return Response.json({ choices: [{ message: { content: '[{"id":0,"result":"ok"},{"id":2,"result":"ok"}]' } }] });
+  } });
+  assert.deepEqual(await llm.classifyBatch({ system: '分類', inputs: ['one', 'two', 'three'] }),
+    [{ id: 0, result: 'ok' }, { id: 1, error: 'missing_or_invalid_result' }, { id: 2, result: 'ok' }]);
+  assert.equal(calls, 1);
+  const [row] = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(row.items, 3);
+  assert.equal(row.origin, 'discord-autoreply');
 });

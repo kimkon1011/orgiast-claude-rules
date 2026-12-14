@@ -3,6 +3,8 @@ import { withAbsoluteRules } from './lib/absolute-rules.mjs';
 import { categoryConfig, canonicalCategory, isMeteredBlockedCategory, isXCategory, isGrokCandidate, usageCategory } from './llm-category.mjs';
 import { routeCandidate, usageCostFields } from './provider-routing.mjs';
 import fs from 'node:fs';
+import { claimModelProbe, groqRetryAt, modelLaneBlock, noteModelOutcome } from './lib/llm-model-health.mjs';
+import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -100,7 +102,7 @@ export function allowedForCategory(candidate, category) {
 
 // eval 実測のルーティング表(tools/routing-table.json)から、指定カテゴリで最安の候補を返す。
 // 表が無い・カテゴリが無い・暫定計測(provisional)のどれでも null を返し、既定の連鎖を使わせる。
-export function preferredForCategory(category) {
+export function preferredForCategory(category, { home = process.env.ORGIAST_HOME || os.homedir() } = {}) {
   const name = canonicalCategory(category);
   // fuwa 系カテゴリは routing JSON の fallback より既存の非従量制約を優先する。
   // JSON 上の lane/fallback は台帳・経路情報であり、候補選択はフィルタ後の先頭を使う。
@@ -113,7 +115,8 @@ export function preferredForCategory(category) {
   try {
     const table = JSON.parse(fs.readFileSync(ROUTING_TABLE, 'utf8'));
     const entry = table?.categories?.[name];
-    if (!entry || !entry.provider || !allowedForCategory(entry, name)) return null;
+    if (!entry?.provider || !allowedForCategory(entry, name) || (name === 'classification' && !(entry.samples >= 20))
+      || modelLaneBlock(path.join(home, '.claude'), routeCandidate(entry))) return null;
     return { provider: entry.provider, model: entry.model, ...(entry.provisional ? { provisional: true } : {}) };
   } catch {
     return null;
@@ -202,14 +205,14 @@ function isQuotaExhaustedUntilReset(status, detail, now) {
 }
 
 // lane-health.json に quota_wait を書き込む（上限中レーンを他からも避けさせる）。
-function saveQuotaWaitToLaneHealth(provider, until, detail, hp, persist) {
+function saveQuotaWaitToLaneHealth(provider, until, detail, hp, persist, model) {
   if (!persist) return;
   try {
     let health;
     try { health = JSON.parse(fs.readFileSync(hp, 'utf8').replace(/^﻿/, '')); } catch { health = {}; }
     if (!health.lanes) health.lanes = {};
     const p = String(provider).toLowerCase();
-    health.lanes[p] = { alive: false, reason: 'quota_wait', until, error: (detail || '').slice(0, 500), probedAt: new Date().toISOString() };
+    health.lanes[p] = { alive: false, reason: 'quota_wait', until, ...(model && { model }), error: (detail || '').slice(0, 500), probedAt: new Date().toISOString() };
     fs.mkdirSync(path.dirname(hp), { recursive: true });
     const tmp = `${hp}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
     try { fs.writeFileSync(tmp, JSON.stringify(health, null, 2) + '\n', { mode: 0o600 }); fs.renameSync(tmp, hp); }
@@ -260,16 +263,22 @@ function claudeHomeFrom(file) {
   return path.basename(dir) === '.claude' ? path.dirname(dir) : '';
 }
 
-export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category = '', caller = 'llm-fallback', allowGatewayFallback = true, explicitStart = false, payloadFor, messages, hasImages = false, spawnImpl, fetchImpl = fetch, onAttempt, onFailover, validateResponse, sleepImpl = defaultSleep, cooldownFile, ledgerFile, budgetFile, laneHealthFile, persistState = true, perProviderTimeoutMs, now = () => Date.now(), lane } = {}) {
+export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category = '', caller = 'llm-fallback', allowGatewayFallback = true, explicitStart = false, payloadFor, messages, hasImages = false, spawnImpl, fetchImpl = fetch, onAttempt, onFailover, validateResponse, sleepImpl = defaultSleep, cooldownFile, ledgerFile, budgetFile, laneHealthFile, persistState = true, perProviderTimeoutMs, now = () => Date.now(), lane, originMeta,
+  usageCategoryOverride, items, attemptLedger, env = process.env } = {}) {
   if (perProviderTimeoutMs != null && (!Number.isSafeInteger(perProviderTimeoutMs) || perProviderTimeoutMs <= 0 || perProviderTimeoutMs > 2147483647)) throw new Error('perProviderTimeoutMs must be a positive timer-safe integer');
-  const categoryMeta = usageCategory({ category, caller });
+  const categoryMeta = { ...usageCategory({ category, caller, env }), ...originMeta };
+  const measuredCategory = usageCategoryOverride ?? categoryMeta.category;
+  const healthProbe = measuredCategory === 'health_probe';
+  const recoveryProbe = healthProbe && !chain.length;
   category = categoryMeta.category;
   chain = chainForCategory(category, chain);
   const originalProviders = [start, ...chain].map(candidate => candidate?.provider);
   start = routeCandidate(start);
   if (start?.provider === 'codex') start = { ...start, model: 'codex-cli/default' };
   chain = chain.map(candidate => candidate.provider === 'codex' ? { ...candidate, model: 'codex-cli/default' } : routeCandidate(candidate));
-  const home = process.env.ORGIAST_HOME || os.homedir();
+  const home = claudeHomeFrom(cooldownFile) || env.ORGIAST_HOME || os.homedir();
+  const stateDir = path.join(home, '.claude');
+  const capLedger = attemptLedger || ledgerFile || path.join(stateDir, 'executor-usage.jsonl');
   const _laneHealthFile = laneHealthFile || (cooldownFile ? path.join(path.dirname(cooldownFile), 'lane-health.json') : path.join(home, '.claude', 'lane-health.json'));
   const timestamp = now();
   const cost = dailyCost(ledgerFile || path.join(home, '.claude', 'executor-usage.jsonl'), timestamp);
@@ -338,6 +347,11 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
       console.error(`[routing] ${blockedProvider} は lanes-disabled.json で無効化されているため使いません (${reason})`);
       continue;
     }
+    const block = modelLaneBlock(stateDir, candidate, timestamp);
+    if (block && !(recoveryProbe && block === 'suspended' && index === 0)) {
+      skipped.push({ ...candidate, reason: block });
+      continue;
+    }
     const identity = `${candidate.provider}:${candidate.model}`;
     if (seen.has(identity)) continue;
     seen.add(identity);
@@ -379,7 +393,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
     try {
       laneHealth = JSON.parse(fs.readFileSync(_laneHealthFile, 'utf8').replace(/^\uFEFF/, ''));
       quotaWaitProviders = Object.entries(laneHealth?.lanes || {})
-        .filter(([, state]) => state?.reason === 'quota_wait' && Number(state?.until) > timestamp)
+        .filter(([, state]) => state?.reason === 'quota_wait' && !state.model && Number(state?.until) > timestamp)
         .map(([provider]) => String(provider).toLowerCase());
     } catch {}
   }
@@ -431,15 +445,22 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
     }
   }
 
-  function setCooldown(provider, status, response, permanentBilling = false, detail = '') {
+  function setCooldown({ provider, model }, status, response, permanentBilling = false, detail = '') {
     if (!useCooldown) return;
     const at = now();
     const retryMs = retryAfterMs(response, at) ?? 0;
     // 429 本文から reset 時刻を解析し、lane-health.json にも quota_wait として保存する。
     // 例: "Your limit will reset at 2026-11-19 19:53:29"
+    const groqTpdReset = status === 429 && provider === 'groq' && /TPD|tokens per day/i.test(detail) && groqRetryAt(detail, at);
+    if (groqTpdReset) {
+      saveQuotaWaitToLaneHealth(provider, groqTpdReset, detail, _laneHealthFile, persistState, model);
+      return;
+    }
     const parsedReset = parseQuotaResetTime(detail, at);
     if (status === 429 && !permanentBilling && isDailyQuotaResponse(status, detail)) {
-      cooldowns[provider] = { until: nextUtcMidnight(new Date(at)), reason: 'daily_limit', at };
+      const until = parsedReset || nextUtcMidnight(new Date(at));
+      cooldowns[provider] = { until, reason: 'daily_limit', at };
+      if (parsedReset) saveQuotaWaitToLaneHealth(provider, until, detail, _laneHealthFile, persistState);
       cooldownDirty = true;
       saveCooldowns();
       return;
@@ -475,6 +496,11 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
   const budgetPath = budgetFile || path.join(home, '.claude', 'provider-budget.json');
 
   async function noteAttempt(info) {
+    if (persistState) {
+      try {
+        noteModelOutcome(stateDir, info.candidate, { status: info.status, reason: info.reason, probe: recoveryProbe, now: now() });
+      } catch (error) { console.error(`[lane-state] ${error.message}`); }
+    }
     await onAttempt?.(info);
     if (isClientRequestOutcome(info.status)) {
       console.error(`[request] caller=${caller} provider=${info.candidate.provider} model=${info.candidate.model} status=${info.status}`);
@@ -490,6 +516,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
       ...usageCostFields(usage),
       ...(info.reason ? { error: reasonForLog(redactSecrets(info.reason), 400) } : {}),
       ...(lane !== undefined ? { lane } : {}),
+      ...(items !== undefined ? { items } : {}),
     };
     try { fs.mkdirSync(path.dirname(ledgerFile), { recursive: true }); fs.appendFileSync(ledgerFile, `${JSON.stringify(row)}\n`); } catch {}
   }
@@ -502,7 +529,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
         if (!line.trim()) return [];
         try {
           const row = JSON.parse(line);
-          if (!row.provider || row.status === 'unrouted') return [];
+          if (!row.provider || row.provider === 'none' || row.status === 'unrouted') return [];
           return [row];
         } catch { return []; }
       });
@@ -533,9 +560,10 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
     let lastAttempt = 0;
     const request = await requestAt(candidateIndex);
     if (!request) continue;
+    const suspendedProbe = recoveryProbe && modelLaneBlock(stateDir, candidate, now()) === 'suspended';
     const directName = directNameFromUrl(request.url) || (DIRECT_PROVIDERS.has(String(candidate.provider).toLowerCase()) ? String(candidate.provider).toLowerCase() : '');
     const blockedUntil = directBlockedUntil(directName);
-    if (blockedUntil) {
+    if (blockedUntil && !suspendedProbe) {
       const minutes = Math.max(1, Math.ceil((blockedUntil - timestamp) / 60000));
       skipped.push({ provider: candidate.provider, model: candidate.model, reason: 'cooldown', minutesLeft: minutes });
       console.error(`[cooldown] ${directName} の直APIはクールダウン中のため呼びません (残り${minutes}分)`);
@@ -546,14 +574,24 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
     const verdict = useBudget
       ? budgetVerdict({ store: budgetStore, provider: candidate.provider, neededTokens: estimateTokens(request), now: now() })
       : { allow: true };
-    if (!verdict.allow) {
+    if (!verdict.allow && !suspendedProbe) {
       skipped.push({ provider: candidate.provider, model: candidate.model, reason: verdict.reason });
       console.error(`[budget] ${candidate.provider} はスキップ (${verdict.reason})`);
       continue;
     }
     let lastReason = '';
     const deadline = perProviderTimeoutMs == null ? null : Date.now() + perProviderTimeoutMs;
+    if (suspendedProbe && !claimModelProbe(stateDir, candidate, now())) {
+      skipped.push({ ...candidate, reason: 'suspended_probe_hourly' });
+      continue;
+    }
     for (let attempt = 0; attempt < 3; attempt++) {
+      const block = modelLaneBlock(stateDir, candidate, now());
+      if (block && !suspendedProbe) {
+        skipped.push({ ...candidate, reason: block });
+        break;
+      }
+      await enforceDailyCap({ home, category: measuredCategory, meta: categoryMeta, ledger: capLedger, now: now(), items });
       lastAttempt = attempt;
       const began = Date.now();
       let response;
@@ -585,7 +623,7 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
           noteCandidateHealth();
           return { response, candidate, failover: (candidate.provider !== start?.provider || candidate.model !== start?.model), attempt };
         }
-        detail = (await response.clone().text().catch(() => '')).slice(0, 400);
+        detail = (await response.clone().text().catch(() => '')).slice(0, 1500);
         lastReason = `HTTP${status}${detail ? `: ${detail}` : ''}`;
       } catch (error) {
         timedOut = error?.code === 'PROVIDER_TIMEOUT';
@@ -596,9 +634,9 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
       // groq の通常429の本文には `https://console.groq.com/settings/billing` が含まれるため、
       // 素の `billing` で判定すると日次上限(TPD)を恒久障害と誤判定する。恒久障害の文面だけを拾う。
       const permanentBilling = status === 429 && isPermanentBillingDetail(detail);
-      setCooldown(candidate.provider, status, response, permanentBilling, detail);
+      setCooldown(candidate, status, response, permanentBilling, detail);
 
-      if (timedOut || candidate.provider === 'codex') break; // A hung candidate must not consume three timeout windows.
+      if (healthProbe || timedOut || candidate.provider === 'codex') break; // A hung candidate must not consume three timeout windows.
       const kind = classifyFailure(status);
       const dailyQuota = status === 429 && isDailyQuotaResponse(status, detail);
       const exhaustedUntilReset = isQuotaExhaustedUntilReset(status, detail, now());
@@ -629,6 +667,6 @@ export async function callWithFallback({ start, chain = FALLBACK_CHAIN, category
   error.skipped = skipped;
   saveCooldowns();
   noteCandidateHealth();
-  if (isMeteredBlockedCategory(category)) error.exitCode = 75;
+  if (isMeteredBlockedCategory(category) || (!attempted && skipped.some(item => item.reason === 'suspended_probe_hourly'))) error.exitCode = 75;
   throw error;
 }

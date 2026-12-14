@@ -120,7 +120,7 @@ async function defaultAsk(prompt, { timeoutMs = 30_000 } = {}) {
     try {
       const stdout = await new Promise((resolve, reject) => {
         execFile(process.execPath, [cli, '--category', 'general', '--provider', provider, '--no-fallback', '--max', '1500', prompt],
-          { timeout: remaining, maxBuffer: 64 * 1024, windowsHide: true },
+          { env: { ...process.env, ORGIAST_CALLER: 'plain-ja.mjs' }, timeout: remaining, maxBuffer: 64 * 1024, windowsHide: true },
           (error, out) => (error ? reject(error) : resolve(out)));
       });
       const text = String(stdout ?? '').trim();

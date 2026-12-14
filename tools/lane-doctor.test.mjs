@@ -732,3 +732,17 @@ test('runProbe labels ordinary and Codex health checks; explicit grok probes use
     assert.equal(captured.options.env.ORGIAST_LLM_CATEGORY, expected);
   }
 });
+
+test('OpenRouter の成功 probe は同じモデルで30分だけ再利用する', async t => {
+  const home = fixture(t);
+  let probes = 0;
+  const options = { home, platform: 'linux', providers: ['openrouter'],
+    probe: async () => { probes++; return { code: 0, text: 'PONG' }; },
+    notify: async () => ({ delivered: 'test' }) };
+  await laneDoctorProbe({ ...options, now });
+  const again = await laneDoctorProbe({ ...options, now: now + 29 * 60_000 });
+  assert.equal(probes, 1);
+  assert.equal(again.lanes.openrouter.lastProbeOkAt, new Date(now).toISOString());
+  await laneDoctorProbe({ ...options, now: now + 30 * 60_000 });
+  assert.equal(probes, 2);
+});

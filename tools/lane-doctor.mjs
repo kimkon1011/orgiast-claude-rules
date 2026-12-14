@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { cachedProbe, modelLaneBlock, rememberProbe } from './lib/llm-model-health.mjs';
+import { llmProbeCandidate } from './llm-ask.mjs';
 import { isAutoDisabled, readDisabledEntries, restoreExpiredDisabledLanes } from './lib/lane-disabled.mjs';
 import { wslInstalled } from './lib/wsl-present.mjs';
 import { wslListQuiet } from './lib/wsl-list.mjs';
@@ -262,16 +264,17 @@ export function releaseLaneProbeLock(lock) {
 // read-back が成功していれば生存と判定する（2026-11-18 PR#2331）。
 export function nativeWriteProbeResult(result, readBackOk) {
   if (readBackOk) return { viaChain: false, code: 0, text: `WRITE_OK${result.code === 0 ? '' : ` exit=${result.code}`}` };
+  if (result.code === 75) return { ...result, viaChain: false };
   return { viaChain: probeViaChain(result.text, 'codex'), code: 1, text: `書き込み確認失敗 ${result.text || ''}` };
 }
 export async function runNativeWriteProbe({ home, timeoutMs, workDir = laneProbeWorkDir() }) {
   const lock = await acquireLaneProbeLock(workDir, { timeoutMs });
   if (!lock) return { viaChain: false, code: 1, busy: true, text: 'probe busy: 別の書き込み点検が実行中' };
   let cwd;
-  const run = (cmd, args) => new Promise(resolve => execFile(cmd, args, { cwd, env: { ...process.env, ORGIAST_HOME: home, ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'lane-doctor.mjs', CODEX_DO_CHEAP_FIRST: '0', CODEX_DO_SKIP_CURSOR_AGENT: '1' }, timeout: timeoutMs, windowsHide: true, maxBuffer: 256 * 1024 }, (e, stdout, stderr) => {
+  const run = (cmd, args) => new Promise(resolve => execFile(cmd, args, { cwd, env: { ...process.env, ORGIAST_HOME: home, ...(process.env.ORGIAST_LANE_WATCH === '1' && !process.env.ORGIAST_JOB ? { ORGIAST_JOB: 'bg:lane-watch' } : {}), ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'lane-doctor.mjs', CODEX_DO_CHEAP_FIRST: '0', CODEX_DO_SKIP_CURSOR_AGENT: '1' }, timeout: timeoutMs, windowsHide: true, maxBuffer: 256 * 1024 }, (e, stdout, stderr) => {
     const output = `${stdout || ''}\n${stderr || ''}`.trim();
     if (e?.killed || e?.signal) return resolve({ code: 1, timedOut: true, text: `タイムアウト(${Math.ceil(timeoutMs / 1000)}s) ${output}`.trim() });
-    resolve({ code: e ? 1 : 0, text: output });
+    resolve({ code: e ? (typeof e.code === 'number' ? e.code : 1) : 0, text: output });
   }));
   try {
     cwd = resetLaneProbeWorkDir(workDir);
@@ -289,10 +292,10 @@ export async function runNativeWriteProbe({ home, timeoutMs, workDir = laneProbe
 }
 export function runProbe(provider, { home, timeoutMs, dryRun = false, probeAutoDisabled = false, execFileImpl = execFile } = {}) {
   const args = provider === 'codex'
-    ? [path.join(repo, 'tools/codex-do.mjs'), 'Reply with exactly: PONG. Do not modify any files.', '--cwd', repo, '--kind', 'implement', '--no-fallback', '--no-escalate', ...(needsNativeCodexProbe() ? ['--allow-native'] : []), ...(dryRun ? ['--dry-run'] : ['--timeout', String(Math.max(1, Math.floor(timeoutMs / 1000)))])]
-    : [path.join(repo, 'tools/llm-ask.mjs'), '--provider', provider, '--category', provider === 'grok' ? 'x_research' : 'health_probe', 'Reply with exactly: PONG', '--max', '64', '--no-fallback'];
+    ? [path.join(repo, 'tools/codex-do.mjs'), 'Reply with exactly: PONG. Do not modify any files.', '--cwd', repo, '--kind', 'implement', '--review', '--no-fallback', '--no-escalate', ...(needsNativeCodexProbe() ? ['--allow-native'] : []), ...(dryRun ? ['--dry-run'] : ['--timeout', String(Math.max(1, Math.floor(timeoutMs / 1000)))])]
+    : [path.join(repo, 'tools/llm-ask.mjs'), '--provider', provider, '--category', provider === 'grok' ? 'x_research' : 'health_probe', ...(provider === 'grok' ? ['--health-probe'] : []), 'Reply with exactly: PONG', '--max', '64', '--no-fallback'];
   const { CODEX_DO_SKIP_CURSOR_AGENT: _skipCursorAgent, ...baseEnv } = process.env;
-  const env = { ...baseEnv, ORGIAST_HOME: home, ORGIAST_LLM_CATEGORY: provider === 'grok' ? 'x_research' : 'health_probe', ORGIAST_CALLER: 'lane-doctor.mjs', CODEX_DO_CHEAP_FIRST: '0', ORGIAST_LANE_DOCTOR_PROBE_PROVIDER: probeAutoDisabled ? provider : '', ...(provider === 'codex' ? { CODEX_DO_SKIP_CURSOR_AGENT: '1' } : {}) };
+  const env = { ...baseEnv, ORGIAST_HOME: home, ...(process.env.ORGIAST_LANE_WATCH === '1' && !process.env.ORGIAST_JOB ? { ORGIAST_JOB: 'bg:lane-watch' } : {}), ORGIAST_LLM_CATEGORY: provider === 'grok' ? 'x_research' : 'health_probe', ORGIAST_CALLER: 'lane-doctor.mjs', CODEX_DO_CHEAP_FIRST: '0', ORGIAST_LANE_DOCTOR_PROBE_PROVIDER: probeAutoDisabled ? provider : '', ...(provider === 'codex' ? { CODEX_DO_SKIP_CURSOR_AGENT: '1' } : {}) };
   return new Promise(resolve => execFileImpl(process.execPath, args, { cwd: repo, env, timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 256 * 1024, windowsHide: true }, (e, stdout, stderr) => resolve({ code: e ? e.code || 1 : 0, text: redactAll(`${stdout}\n${stderr}`) })));
 }
 export function notificationText(item, home) {
@@ -354,19 +357,30 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   const autoProbes = new Set(probeProviders.filter(p => isAutoDisabled(disabled[p])));
   const results = await Promise.all(probeProviders.map(async p => {
     const state = health.lanes[p];
+    const candidate = llmProbeCandidate(p);
+    const suspended = modelLaneBlock(dir, candidate, now) === 'suspended';
+    // OrgiastLaneWatch runs every five minutes and may request an API
+    // probe after ten. Pace repeated failures too, without caching them as OK.
+    if (process.env.ORGIAST_LANE_WATCH === '1' && !autoProbes.has(p)
+      && freshProbe(previous.lanes?.[p]?.probedAt, now) && !previous.lanes[p].alive) return [p, null];
     const bypassDisabled = autoProbes.has(p) && state?.reason === 'disabled';
-    if (!state || (!bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
+    if (!state || (!suspended && !bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
     if (p === 'codex') {
       const wslDistros = platform === 'win32' ? await listWsl() : undefined;
       if (platform === 'win32' && (wslDistros === '' || wslDistros == null)) {
+        const nativeCandidate = { provider: p, model: 'codex-cli/native-write' };
+        const cached = !autoProbes.has(p) && cachedProbe(dir, nativeCandidate, now);
+        if (cached) return [p, { cached: cached.result, wslDistros }];
         // 1回の起動失敗で即 down→kim 通知しない。一過性のスパウン失敗は短い再試行で吸収する（2026-11-07 実測: 06:57Z failure → 07:00Z same 経路で fixed。probeRetries=1 で合計2回実行）。
         let result;
         const failures = [];
         const attempts = 1 + Number(probeRetries ?? 1);
         for (let i = 0; i < attempts; i++) {
           if (i) await sleep(1500);
-          try { result = await nativeWriteProbe({ home, timeoutMs: nativeTimeoutMs }); }
-          catch { result = { code: 1, text: 'ネイティブ書き込み probe 起動失敗' }; }
+          try {
+            result = await nativeWriteProbe({ home, timeoutMs: nativeTimeoutMs });
+          } catch (error) { result = { code: error.exitCode || 1, text: error.message }; }
+          if (result.code === 75) break;
           if (result.code === 0) break;
           if (result.busy) break;
           failures.push(result.text || '(出力なし)');
@@ -374,7 +388,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         }
         const probeErrorText = result.text || '';
         if (result.code !== 0 && !result.busy) result.text = `ネイティブ書き込み probe ${failures.length}回失敗(最終) ${failures.map((text, i) => `${i + 1}回目: ${text}`).join(' / ')}`;
-        return [p, { ...result, nativeRepair: true, probeErrorText, wslDistros }];
+        return [p, { ...result, nativeRepair: true, probeErrorText, wslDistros, probeCandidate: nativeCandidate }];
       }
       const dry = await probe(p, { home, timeoutMs: Math.min(15000, probeBudget), dryRun: true });
       const dryOk = dry.code === 0;
@@ -385,7 +399,9 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
     }
     // dry 失敗（コールド起動が15秒上限を超える等）で即 probe_failed にしない。残り予算の本番 probe で判定する
     // （2026-11-06/07 連日再発: 直接実行は PONG・24h実績0失敗のレーンが dry タイムアウトで停止扱いになった）。
-    return [p, { ...await probe(p, { home, timeoutMs: Math.max(1, probeBudget - (Date.now() - started)), probeAutoDisabled: autoProbes.has(p) }) }];
+    const cached = !autoProbes.has(p) && state.alive && cachedProbe(dir, candidate, now);
+    if (cached) return [p, { cached: cached.result }];
+    return [p, { probeCandidate: candidate, ...await probe(p, { home, timeoutMs: Math.max(1, probeBudget - (Date.now() - started)), probeAutoDisabled: autoProbes.has(p) }) }];
   }));
   // probe subprocess が cooldown を更新することがあるため、完了後に再読込する。
   const cooldown = readJson(path.join(dir, 'provider-cooldown.json')), routing = readJson(path.join(dir, 'routing-overrides.json'));
@@ -394,7 +410,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   for (const [p, result] of results) {
     if (!result) continue;
     // 同じ固定フォルダーの点検中は今回の判定を見送り、稼働中レーンを停止扱いにしない。
-    if (result.busy) continue;
+    if (result.busy || (result.code === 75 && /daily-cap|suspended_probe_hourly/.test(result.text))) continue;
     if (result.cached && !result.cached.alive) { health.lanes[p] = { ...result.cached, ...probeHistory(result.cached) }; continue; }
     const rawText = result.text || '', text = laneErrorText(rawText, p), stamp = new Date(now).toISOString();
     const model = retiredModel(rawText, p);
@@ -415,6 +431,10 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       health.lanes[p] = result.cached
         ? { ...result.cached, ...probeHistory(result.cached) }
         : { alive: true, reason: result.nativeRepair ? 'native_ok' : p === 'codex' ? 'auth_ok:probe_ok' : 'probe_ok', probedAt: stamp, viaChain: false, probeResult: 'alive', probeEvidence: 'exit 0', billingProbeStreak: 0, lastProbeOkAt: stamp, probeReason: result.nativeRepair ? 'native_ok' : p === 'codex' ? 'auth_ok:probe_ok' : 'probe_ok' };
+      if (!result.cached && result.probeCandidate) {
+        try { rememberProbe(dir, result.probeCandidate, health.lanes[p], now); }
+        catch (error) { console.error(`[probe-cache] ${error.message}`); }
+      }
       if (routing.demote?.[p] !== undefined) { delete routing.demote[p]; routingChanged = true; health.repairs.push({ provider: p, action: 'demote_removed', detail: '実測成功' }); }
       if (cooldown[p]) { delete cooldown[p]; cooldownChanged = true; health.repairs.push({ provider: p, action: 'cooldown_removed', detail: '実測成功' }); }
     } else {

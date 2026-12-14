@@ -3,6 +3,8 @@
 // 通常実装は Sol、長時間・高難度・auto の失敗時は Astra（既定 effort high）。
 // --lane sol|astra|auto / --model astra|sol|<slug> / --effort で指定する。
 // 先頭40行の <!-- lane: astra --> でも指定可。Astra 上限時は Sol へ退避する。
+import { cachedProbe, rememberProbe } from './lib/llm-model-health.mjs';
+import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
 import { usageCategory, isHealthPrompt } from './llm-category.mjs';
 import { disabledLanes } from './lib/lane-disabled.mjs';
 import { resolveNativeCodex } from './lib/codex-native.mjs';
@@ -1617,7 +1619,7 @@ export function buildUsageRow({
     launched: result?.launched !== false,
     timedOut: result?.timedOut === true,
     status: executorExitStatus(result),
-    origin, kind, ...(job ? { job } : {}), ...(order ? { order } : {}),
+    executionOrigin: origin, kind, ...(job ? { job } : {}), ...(order ? { order } : {}),
     ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}),
     exitCode: result?.status ?? null,
     cwd,
@@ -1858,6 +1860,21 @@ const taskKind = explicitKind || (kindAuto ? classifyTaskKind(instruction) : 'im
 const useCodex = CODEX_KINDS.has(taskKind);
 let shrinkSnapshots = [];
 if (dryRun) { console.log(`[codex-do] kind=${taskKind} origin=${origin} route=${useCodex ? 'codex' : 'llm-ask'}`); if (useCodex) logCodex(); console.log(prompt); process.exit(0); }
+const healthCall = codexCategory(taskKind, instruction) === 'health_probe';
+const isCliHealthProbe = useCodex && healthCall && noFallback && /^(?:Reply with exactly: PONG(?:\. Do not modify any files\.)?|Reply with (?:exactly: ok|OK only)|OK とだけ返答。ファイルを変更しない)$/i.test(instruction.trim());
+const stateDir = path.join(home, '.claude');
+const healthCandidate = { provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}` };
+const healthMeta = () => usageCategory({ category: 'health_probe', caller: 'codex-do' });
+const takeHealthSlot = () => enforceDailyCap({ home, category: 'health_probe', meta: healthMeta(), ledger: path.join(stateDir, 'executor-usage.jsonl') });
+if (isCliHealthProbe) {
+  const cached = cachedProbe(stateDir, healthCandidate);
+  if (cached) { console.log(cached.result.output); process.exit(0); }
+}
+function storeHealthSuccess(candidate, result) {
+  if (result?.status !== 0 || !/^(?:PONG|OK)[.!]?$/im.test(String(result.output || '').trim())) return;
+  try { rememberProbe(stateDir, candidate, { status: 0, output: result.output, outputChars: result.outputChars }); }
+  catch (error) { console.error(`[probe-cache] ${error.message}`); }
+}
 if (irreversible) {
   console.error('[codex-do] irreversible: 外部送信を含むため再試行・フォールバックを無効化（1回だけ実行）');
 }
@@ -1876,7 +1893,7 @@ function recordDeferred(gate) {
     } else {
       fallbackSkipped = resolveFallbackBackends(home, { taskKind, cwd }).length === 0 ? 'no_backends' : undefined;
     }
-    fs.appendFileSync(ledger, `${JSON.stringify({ t: new Date().toISOString(), ...usageCategory({ category: codexCategory(taskKind, instruction), caller: 'codex-do' }), provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}`, status: 'deferred', reason: gate.reason, retryAt: gate.retryAt, origin, kind: taskKind, launched: false, cwd, ...(fallbackSkipped ? { fallbackSkipped } : {}) })}\n`, 'utf8');
+    fs.appendFileSync(ledger, `${JSON.stringify({ t: new Date().toISOString(), ...usageCategory({ category: codexCategory(taskKind, instruction), caller: 'codex-do' }), provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}`, status: 'deferred', reason: gate.reason, retryAt: gate.retryAt, executionOrigin: origin, kind: taskKind, launched: false, cwd, ...(fallbackSkipped ? { fallbackSkipped } : {}) })}\n`, 'utf8');
   } catch {}
 }
 function stopProtectedCheapLane() {
@@ -1944,6 +1961,9 @@ if (cheapFirst) {
 
 
 function execute(command, commandArgs, options = {}) {
+  if (command === process.execPath && commandArgs.some(arg => /(?:^|[\\/])(?:llm-ask|codex-do|cheap-code)\.mjs$/.test(arg))) {
+    options = { ...options, env: { ...process.env, ...options.env, ORGIAST_CALLER: 'codex-do.mjs' } };
+  }
   if (process.env.CODEX_DO_MOCK_RESULTS) {
     try {
       const mocks = JSON.parse(process.env.CODEX_DO_MOCK_RESULTS);
@@ -2140,6 +2160,7 @@ async function runLlmAsk() {
     console.log(`[codex-do] kind=${taskKind} → llm-ask provider=${provider}`);
     const res = await execute(process.execPath, [llmAsk, '--provider', provider, '--category', category, '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
     last = res;
+    if (res.status === EX_TEMPFAIL && /daily-cap/.test(res.stderr || '')) return { result: res, provider, chain };
     const ok = res.status === 0 && String(res.output || '').trim().length > 0;
     chain.push({ backend: provider, status: res.status ?? null, out: Math.ceil((res.outputChars || 0) / 4), secs: Number(((Date.now() - attemptStarted) / 1000).toFixed(3)), outcome: ok ? 'ok' : 'failed' });
     if (ok) return { result: res, provider, chain };
@@ -2443,6 +2464,10 @@ async function executeCodex() {
   for (let attempt = 1; attempt <= executionPolicy.maxAttempts; attempt++) {
     const attemptStarted = Date.now();
     logCodex();
+    if (healthCall) {
+      try { await takeHealthSlot(); }
+      catch (error) { console.error(error.message); process.exit(error.exitCode || EX_TEMPFAIL); }
+    }
     result = await launchCodex(codexArgs, primaryStarted);
     const elapsed = (Date.now() - attemptStarted) / 1000;
     seconds += elapsed;
@@ -2469,6 +2494,7 @@ async function executeCodex() {
       output: `${result?.output || ''}\n${result?.stderr || ''}`, cwd, started,
       status: result?.status, timedOut: result?.timedOut,
     })));
+  if (isCliHealthProbe) storeHealthSuccess(healthCandidate, result);
   recordUsage(result, `codex-cli/${selectedLane.slug || 'default'}`, seconds, 'codex', attempts, null,
     completedWorkWithoutFinal ? 'work_completed_no_final' : '');
   return result;
@@ -2629,7 +2655,24 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
     } else {
       // 冷却中 backend の生存確認。指示「OK とだけ返答。ファイルを変更しない」を 45 秒で実行する。
       // probeDir(os.tmpdir()配下)が常に使われるため、ping 中の AI が本番リポジトリを読んだり触ったりしない。
-      async function probeBackendAlive(backend, { timeoutSecs = 45, promptText } = {}) {
+      async function probeBackendAlive(backend, options) {
+        const candidate = { provider: backend.name, model: backend.model || 'default' };
+        const cached = cachedProbe(stateDir, candidate);
+        if (cached) return cached.result;
+        try { await takeHealthSlot(); }
+        catch (error) { return { status: error.exitCode || EX_TEMPFAIL, stderr: error.message }; }
+        const began = Date.now();
+        const result = await runBackendProbe(backend, options);
+        storeHealthSuccess(candidate, result);
+        if (backend.kind !== 'cheap-code') {
+          const row = { ...healthMeta(), t: new Date().toISOString(), ...candidate,
+            status: executorExitStatus(result), secs: (Date.now() - began) / 1000 };
+          try { fs.appendFileSync(path.join(stateDir, 'executor-usage.jsonl'), JSON.stringify(row) + '\n'); }
+          catch (error) { console.error(`[usage] ${error.message}`); }
+        }
+        return result;
+      }
+      async function runBackendProbe(backend, { timeoutSecs = 45, promptText } = {}) {
         const pingPrompt = promptText || 'OK とだけ返答。ファイルを変更しない';
         const probeDir = path.join(os.tmpdir(), `codex-probe-${process.pid}-${Date.now()}`);
         fs.mkdirSync(probeDir, { recursive: true });

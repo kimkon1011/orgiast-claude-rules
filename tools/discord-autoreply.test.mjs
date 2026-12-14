@@ -1093,32 +1093,23 @@ test('回答が「読めません」を含む場合は送信せず判断待ち',
   assert.equal(f.readState().handled['100']?.reason, 'decision');
 });
 
-test('画像の分類payloadはDeepSeek強制指定でもGemini→OpenRouter Gemini→Kimiのみ', async t => {
+test('画像は返信レーン指定があっても抽出ルートへ渡し、添付と本文を保持する', async t => {
   const f = fixture(t, { messages: [] });
-  for (const [name, key] of [['gemini', 'GEMINI_API_KEY'], ['openrouter', 'OPENROUTER_API_KEY'], ['genspark-proxy', 'GSK_PROXY_KEY'], ['deepseek', 'DEEPSEEK_API_KEY']]) {
-    fs.writeFileSync(path.join(f.home, '.claude', `${name}.env`), `${key}=test-key\n`);
-  }
+  fs.writeFileSync(path.join(f.home, '.claude', 'openrouter.env'), 'OPENROUTER_API_KEY=test-key\n');
   const requests = [];
-  const llm = createLlm({ home: f.home, env: { DISCORD_AUTOREPLY_PROVIDER: 'deepseek' }, sleepImpl: async () => {}, fetchImpl: async (url, init) => {
-    const body = JSON.parse(init.body); requests.push({ url, body });
-    if (requests.length < 3) return new Response('{}', { status: 400 });
+  const llm = createLlm({ home: f.home, env: { DISCORD_AUTOREPLY_PROVIDER: 'groq' }, fetchImpl: async (url, init) => {
+    requests.push({ url, body: JSON.parse(init.body) });
     return json({ choices: [{ message: { content: JSON.stringify(decision) } }] });
   } });
   const images = [{ mime: 'image/png', name: 'sample.png', dataUrl: 'data:image/png;base64,aW1hZ2U=' }];
   await llm({ category: 'classification', system: 'test', input: { images, documents: [{ text: '本文' }] } });
-  assert.equal(requests.length, 3);
-  assert.match(requests[0].url, /googleapis/);
-  assert.equal(requests[0].body.model, 'gemini-3.6-flash');
-  assert.match(requests[1].url, /openrouter/);
-  assert.equal(requests[1].body.model, 'google/gemini-3.7-flash');
-  assert.match(requests[2].url, /openrouter/);
-  assert.match(requests[2].body.model, /kimi-k3/);
-  for (const { url, body } of requests) {
-    assert.doesNotMatch(url, /deepseek|anthropic/);
-    assert.equal(body.messages[1].content[1].type, 'image_url');
-    assert.equal(body.messages[1].content[1].image_url.url, images[0].dataUrl);
-    assert.equal(JSON.parse(body.messages[1].content[0].text).documents[0].text, '本文');
-  }
+  assert.equal(requests.length, 1);
+  const [{ url, body }] = requests;
+  assert.match(url, /openrouter/);
+  assert.equal(body.model, 'deepseek/deepseek-v4.1-flash');
+  assert.equal(body.messages[1].content[1].type, 'image_url');
+  assert.equal(body.messages[1].content[1].image_url.url, images[0].dataUrl);
+  assert.equal(JSON.parse(body.messages[1].content[0].text).documents[0].text, '本文');
 });
 
 import { readGoogleDoc, extractPdfText } from './lib/autoreply-attachments.mjs';

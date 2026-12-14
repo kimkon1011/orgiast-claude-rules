@@ -176,7 +176,7 @@ function queryVerdict(prompt, spawn) {
     fs.writeFileSync(promptFile,prompt,'utf8');
     const failures=[];
     for(const provider of ['gemini','groq','deepseek']) {
-      const r=spawn(process.execPath,[tool,'--provider',provider,'--prefer-provider','--no-fallback','--category','classification','--max','3000','--no-persist','--prompt-file',promptFile],{encoding:'utf8',windowsHide:true});
+      const r=spawn(process.execPath,[tool,'--provider',provider,'--prefer-provider','--no-fallback','--category','classification','--max','3000','--no-persist','--prompt-file',promptFile],{env: { ...process.env, ORGIAST_CALLER: 'send-context-check.mjs' }, encoding:'utf8',windowsHide:true});
       if(r.status!==0) { failures.push(`${provider}: ${r.error?.message||r.stderr||r.stdout||`終了コード ${r.status}`}`); continue; }
       try { return parseVerdict(r.stdout); } catch(error) { failures.push(`${provider}: ${error.message}${r.stderr ? `: ${r.stderr.trim()}` : ''}`); }
     }

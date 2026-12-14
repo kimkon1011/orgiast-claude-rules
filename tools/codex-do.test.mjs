@@ -2956,7 +2956,8 @@ test('B: 旧設定と旧日次上限を超える履歴があっても実行し�
   const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--origin', 'unattended', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
   assert.equal(result.status, 0, result.stderr);
   const row = readLedger(home).at(-1);
-  assert.equal(row.origin, 'unattended');
+  assert.equal(row.executionOrigin, 'unattended');
+  assert.ok(row.origin && row.originSource);
   assert.equal(row.provider, 'codex');
 });
 

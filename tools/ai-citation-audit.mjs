@@ -71,7 +71,7 @@ function askAI(provider, question) {
     '--provider', provider,
     '--prompt', question,
   ], {
-    encoding: 'utf-8',
+    env: { ...process.env, ORGIAST_CALLER: 'ai-citation-audit.mjs' }, encoding: 'utf-8',
     timeout: 60000,
     windowsHide: true,
   });

@@ -30,6 +30,19 @@ function attachmentNames(attachments) {
     .filter(Boolean);
 }
 
+const REPLY_BODY_INVOICE_WORDS = ['請求', 'invoice', '添付', '送付', 'pdf', '振込', '支払', '入金'];
+
+/**
+ * 既存スレッドへの返信で、添付なし・本文あり・本文に請求系の語なしが「すべて確実」なときだけ true。
+ * attachments/body が未指定（転送など判定不能）なら false（従来どおり経理Ccを付ける安全側）。
+ */
+function isPlainReplyWithoutInvoice({ subject, body, attachments }) {
+  if (!/^\s*re:/iu.test(String(subject ?? ''))) return false;
+  if (!Array.isArray(attachments) || attachmentNames(attachments).length > 0) return false;
+  if (typeof body !== 'string' || body.trim() === '') return false;
+  return !matchKeyword(body, REPLY_BODY_INVOICE_WORDS);
+}
+
 export function loadInvoiceCcConfig(readFile = fs.readFileSync) {
   return JSON.parse(readFile(CONFIG_URL, 'utf8').replace(/^\uFEFF/u, ''));
 }
@@ -50,13 +63,16 @@ export function draftAttachmentNames(payload) {
  * 請求書メール判定は件名か添付ファイル名のみ（本文の言及だけでは対象外）。
  * 既に To/CC に経理アドレスがある場合は追加しない。
  */
-export function applyInvoiceCc({ to, cc, subject = '', body: _body = '', attachments = [] } = {}, config = loadInvoiceCcConfig()) {
+export function applyInvoiceCc({ to, cc, subject = '', body, attachments } = {}, config = loadInvoiceCcConfig()) {
   const copies = addressList(cc);
   const subjectHit = matchKeyword(subject, config.subjectKeywords ?? config.keywords);
-  const attachmentHit = attachmentNames(attachments)
+  const attachmentHit = attachmentNames(attachments ?? [])
     .map(name => matchKeyword(name, config.attachmentKeywords ?? ['請求書', 'invoice']))
     .find(Boolean);
   if (!subjectHit && !attachmentHit) return { cc: copies, added: false, reason: 'not_invoice' };
+  if (isPlainReplyWithoutInvoice({ subject, body, attachments })) {
+    return { cc: copies, added: false, reason: 'reply_subject_only' };
+  }
 
   const existing = new Set([...addressList(to), ...copies].map(bareAddress).filter(Boolean));
   const additions = configCcList(config).filter(address => !existing.has(address.toLowerCase()));

@@ -471,7 +471,8 @@ export function decideRun({ lockExists, lockPid, lockAgeMs, pidAlive, disabled }
   return { run: true, reason: 'stale-lock' };
 }
 
-export function todoDoneDecision({ status, summary }) {
+export function todoDoneDecision({ status, summary, skippedSeatGuard }) {
+  if (skippedSeatGuard) return { done: false, reason: '座席ガードでスキップ（実行していない）' };
   if (status !== 'success') return { done: false, reason: '終了コードが成功でない' };
   const text = String(summary ?? '').trim();
   if (!text) return { done: false, reason: 'サマリが空（作業の痕跡が無い）' };
@@ -1426,7 +1427,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       const closedRegistered = result.status === 'success'
         ? appendClosedSession(path.join(claudeDir, 'closed-sessions.json'), sessionId)
         : false;
-      const doneDecision = todoDoneDecision({ status: result.status, summary });
+      const doneDecision = todoDoneDecision({ status: result.status, summary, skippedSeatGuard: result.skippedSeatGuard });
       if (doneDecision.done) writeTodoDone(nextFile, todo, `${localDate()} 完了（auto-session）`);
       const record = { todo, lane: laneOf(todo), cwd: repoCwd, repoCwd, historyCwd, summaryFile, summary, sessionId, sessionIdSource, transcript, resumeCommand, closedRegistered, ...result };
       if (!doneDecision.done) record.doneSkippedReason = doneDecision.reason;

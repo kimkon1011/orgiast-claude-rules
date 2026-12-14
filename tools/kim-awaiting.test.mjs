@@ -241,20 +241,37 @@ test('下書きは「下書きのまま未送信」と表示する', t => {
 test('状態ファイルが古い・取得失敗があると警告項目が先頭に入る', t => {
   const home = fixture(t);
   writeExternal(home, { generatedAt: new Date(NOW - 5 * 3600_000).toISOString(), items: [extItem()] });
-  let items = collectAwaiting({ home, now: NOW });
+  let items = collectAwaiting({ home, now: NOW, hasKey: true });
   assert.equal(items[0].id, 'ex:monitor'); assert.match(items[0].title, /^社外返信の監視が止まっています（最終更新 .+ \/ エラー /);
   // consecutiveFailures 無しの旧 state は 1 扱い → 警告なし。2 以上で警告。
   writeExternal(home, { sources: { 'kim@orgiast.jp': { ok: false, error: 'Gmail API 403' } }, items: [] });
-  items = collectAwaiting({ home, now: NOW });
+  items = collectAwaiting({ home, now: NOW, hasKey: true });
   assert.equal(items.some(item => item.warning), false, '1回失敗（旧 state）では警告しない');
   writeExternal(home, { sources: { 'kim@orgiast.jp': { ok: false, error: 'Gmail API 403', consecutiveFailures: 1 } }, items: [] });
-  items = collectAwaiting({ home, now: NOW });
+  items = collectAwaiting({ home, now: NOW, hasKey: true });
   assert.equal(items.some(item => item.warning), false, 'consecutiveFailures:1 では警告しない');
   writeExternal(home, { sources: { 'kim@orgiast.jp': { ok: false, error: 'Gmail API 403', consecutiveFailures: 2 } }, items: [] });
-  items = collectAwaiting({ home, now: NOW });
+  items = collectAwaiting({ home, now: NOW, hasKey: true });
   assert.match(items[0].title, /kim@orgiast\.jp: Gmail API 403/);
   writeExternal(home, { items: [extItem()] });
-  assert.equal(collectAwaiting({ home, now: NOW }).some(item => item.warning), false);
+  assert.equal(collectAwaiting({ home, now: NOW, hasKey: true }).some(item => item.warning), false);
+});
+test('DWD の鍵が無い席では監視停止の警告を出さない', t => {
+  const home = fixture(t);
+  const file = path.join(home, '.claude', 'state', 'external-waiting.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ lastError: 'kim-inbox: 台帳が使用中です' }));
+  const items = collectAwaiting({ home, now: NOW, hasKey: false });
+  assert.equal(items.some(item => item.id === 'ex:monitor'), false);
+});
+test('DWD の鍵が無い席でも社外待ちの項目は残す', t => {
+  const home = fixture(t);
+  const file = path.join(home, '.claude', 'state', 'external-waiting.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ lastError: 'kim-inbox: 台帳が使用中です', items: [extItem()] }));
+  const items = collectAwaiting({ home, now: NOW, hasKey: false });
+  assert.equal(items.some(item => item.id === 'ex:monitor'), false);
+  assert.equal(items.some(item => item.id === 'ex:aaaaaaaaaaaa'), true);
 });
 test('hook は external を15件まで別枠で表示し、集合が変わると REPEAT_MS 前でも再表示する', t => {
   const home = fixture(t), input = { hook_event_name: 'UserPromptSubmit', session_id: 's', cwd: '/project' }, options = { home, now: NOW, env: {} };

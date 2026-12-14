@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { judge, APPROVAL_MISSING_REASON, BODY_NOT_SHOWN_REASON } from './mail-send-approval-gate.mjs';
+import { judge, APPROVAL_MISSING_REASON, BODY_NOT_SHOWN_REASON, CONTEXT_REASON } from './mail-send-approval-gate.mjs';
 import { SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { bodyHash } from './lib/send-approval.mjs';
+import { writeContextMarker } from './lib/send-context.mjs';
 
 function createFixture() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mail-gate-test-'));
@@ -303,6 +304,71 @@ test('other outbound send CLIs are covered in headless sessions', t => {
   ]) assert.equal(judge({ tool_name: 'Bash', cwd, tool_input: { command } }, options).decision, 'block');
   // discord-dm is internal and exempt from the approval gate even in headless mode
   assert.equal(judge({ tool_name: 'Bash', cwd, tool_input: { command: 'node tools/discord-dm.mjs vendor --body-file body.txt' } }, options).decision, 'pass');
+});
+
+function internalBeeperFixture(t) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'internal-beeper-gate-'));
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'internal-beeper-body-'));
+  const chat = '!internal-test:beeper.local';
+  const body = '社内向け一次返事';
+  fs.mkdirSync(path.join(home, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'config', 'internal-senders.json'), JSON.stringify({ beeperInternalChats: [{ chatId: chat, name: '社内テスト' }] }));
+  fs.writeFileSync(path.join(cwd, 'body.txt'), body, 'utf8');
+  t.after(() => { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(cwd, { recursive: true, force: true }); });
+  const input = command => ({ tool_name: 'Bash', cwd, tool_input: { command } });
+  const command = target => `node tools/beeper-send.mjs --chat "${target}" --body-file body.txt --queue-id q --receipt r --internal-opt-in`;
+  return { home, cwd, chat, body, input, command };
+}
+
+test('社内Beeper opt-inは有効な履歴整合性マーカーがあればpassする', t => {
+  const f = internalBeeperFixture(t);
+  writeContextMarker({ channel: 'beeper', target: f.chat, text: f.body, latest: null, reason: 'fixture', home: f.home });
+  assert.deepEqual(judge(f.input(f.command(f.chat)), { home: f.home, requireContext: true }), { decision: 'pass', internalOptIn: true });
+});
+
+test('社内Beeper opt-inはheadlessでも有効な履歴整合性マーカーがあればpassする', t => {
+  const f = internalBeeperFixture(t);
+  writeContextMarker({ channel: 'beeper', target: f.chat, text: f.body, latest: null, reason: 'fixture', home: f.home });
+  assert.deepEqual(judge(f.input(f.command(f.chat)), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: f.home }, home: f.home, requireContext: true }), { decision: 'pass', internalOptIn: true });
+});
+
+test('社内Beeper opt-inでもjudgeLiveの送信整合性チェックは必ず走る', async t => {
+  const f = internalBeeperFixture(t);
+  writeContextMarker({ channel: 'beeper', target: f.chat, text: f.body, latest: null, reason: 'fixture', home: f.home });
+  let checks = 0;
+  const result = await realJudgeLive(f.input(f.command(f.chat)), {
+    env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: f.home }, home: f.home,
+    consistencyCheck: async () => { checks++; return { ok: true }; },
+  });
+  assert.deepEqual(result, { decision: 'pass', internalOptIn: true });
+  assert.equal(checks, 1);
+});
+
+test('社内Beeper opt-inでも履歴整合性マーカーが無ければblockする', t => {
+  const f = internalBeeperFixture(t);
+  assert.deepEqual(judge(f.input(f.command(f.chat)), { home: f.home, requireContext: true }), { decision: 'block', reason: CONTEXT_REASON });
+});
+
+test('未登録Beeper chatのopt-inは従来どおりblockする', t => {
+  const f = internalBeeperFixture(t);
+  assert.equal(judge(f.input(f.command('!external:beeper.local')), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: f.home }, home: f.home }).decision, 'block');
+});
+
+test('社内Beeper chatでもopt-in無しは従来どおりblockする', t => {
+  const f = internalBeeperFixture(t);
+  const command = `node tools/beeper-send.mjs --chat "${f.chat}" --body-file body.txt --queue-id q --receipt r`;
+  assert.equal(judge(f.input(command), { env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: f.home }, home: f.home }).decision, 'block');
+});
+
+test('社内opt-inと社外targetの混在は従来どおりblockする', t => {
+  const f = internalBeeperFixture(t);
+  assert.equal(judge(f.input(f.command(f.chat)), {
+    targets: [
+      { channel: 'beeper', to: f.chat, body: f.body, internalOptIn: true },
+      { channel: 'beeper', to: '!external:beeper.local', body: '社外本文' },
+    ],
+    env: { CLAUDE_HEADLESS: '1', ORGIAST_HOME: f.home }, home: f.home,
+  }).decision, 'block');
 });
 
 import { draftBody } from './mail-send-approval-gate.mjs';

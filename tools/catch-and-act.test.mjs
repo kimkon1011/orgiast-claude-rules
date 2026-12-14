@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { collect, messageKey, keywordClassification, parseClassification, makeClassifier, schedulePlan, changeSchedule, act, remind, run, save, DEFAULT_WATCH } from './catch-and-act.mjs';
 import { createCalendarClient } from './schedule-sync.mjs';
+import { AI_CALENDAR, GAKKAI_CALENDAR } from './lib/calendar-shared.mjs';
 import { createGatewayServer } from './beeper-gateway.mjs';
 import { downloadAttachment } from './beeper-api.mjs';
 
@@ -129,6 +130,111 @@ test('calendar creates tentative free all-day event and updates it to timed with
   await changeSchedule(msg({ id: 'm2', ts: new Date(now).toISOString(), text: '11/25 定例会議は15時です' }), classification({ start: '2026-11-25T15:00:00+09:00' }), { watch: {}, now, calendar, key: 'second' });
   assert.equal(writes[1].start.date, null); assert.equal(writes[1].start.dateTime, '2026-11-25T15:00:00+09:00');
   assert.equal(writes[1].transparency, 'opaque'); assert.equal(writes[1].summary, '定例会議');
+});
+
+function routingCalendars() {
+  const makeCalendar = () => {
+    const events = [], calls = { list: [], get: [], create: [], reschedule: [] };
+    return { events, calls,
+      list: async (start, options) => { calls.list.push({ start, options }); return events; },
+      get: async id => { calls.get.push(id); return events.find(e => e.id === id); },
+      create: async body => { calls.create.push(body); events.push(body); return body; },
+      reschedule: async (id, body) => { calls.reschedule.push({ id, body }); const event = events.find(e => e.id === id); Object.assign(event, body); return event; } };
+  };
+  const kimCal = makeCalendar(), aiCal = makeCalendar(), seisakuCal = makeCalendar(), requested = [];
+  const getCalendar = async id => { requested.push(id); assert.ok(id === undefined || [AI_CALENDAR, GAKKAI_CALENDAR].includes(id)); return id === AI_CALENDAR ? aiCal : id === GAKKAI_CALENDAR ? seisakuCal : kimCal; };
+  return { kimCal, aiCal, seisakuCal, requested, getCalendar, calendar: kimCal, watch: {}, now };
+}
+
+test('tentative schedule routes to AI hidden calendar without touching kim calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '11/25 商談報告メール 時間未定' });
+  const result = await changeSchedule(m, classification({ title: '商談報告メール' }), { ...d, key: messageKey(m) });
+  assert.equal(result.calendarId, AI_CALENDAR); assert.equal(result.action, 'calendar_created');
+  assert.deepEqual(d.kimCal.calls, { list: [], get: [], create: [], reschedule: [] });
+  assert.equal(d.aiCal.calls.list.length, 1); assert.equal(d.aiCal.calls.create.length, 1);
+  assert.match(d.aiCal.calls.create[0].summary, /^【仮】/);
+  assert.equal(d.aiCal.calls.create[0].start.date, '2026-11-25');
+});
+
+test('timed recruiting broadcast routes to AI hidden calendar without touching kim calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '急募！12/5 米子市文化ホール 14:30 時給1300円 学会出展ブースの準備スタッフ募集' });
+  const result = await changeSchedule(m, classification({ title: '米子市文化ホール 準備スタッフ', date: '2026-12-05', start: '2026-12-05T14:30:00+09:00' }), { ...d, key: messageKey(m) });
+  assert.equal(result.calendarId, AI_CALENDAR); assert.equal(d.aiCal.calls.create.length, 1);
+  assert.equal(d.aiCal.calls.create[0].start.dateTime, '2026-12-05T14:30:00+09:00');
+  assert.deepEqual(d.kimCal.calls, { list: [], get: [], create: [], reschedule: [] });
+});
+
+test('pickup messages with different titles route to seisaku-team and update one event', async () => {
+  const d = routingCalendars(), c = classification({ title: 'ヤマト運輸 集荷日時', date: '2026-12-05', start: '2026-12-05T14:30:00+09:00' });
+  const first = msg({ text: '集荷日時: 2026-12-05(土) 14:30' });
+  const created = await changeSchedule(first, c, { ...d, key: messageKey(first) });
+  const second = msg({ id: 'pickup2', ts: new Date(now).toISOString(), text: '12/5 14:30 集荷 (東京ビッグサイト) 学会ブース' });
+  const updated = await changeSchedule(second, { ...c, title: '集荷 (東京ビッグサイト)' }, { ...d, key: messageKey(second) });
+  assert.equal(created.calendarId, GAKKAI_CALENDAR); assert.equal(updated.calendarId, GAKKAI_CALENDAR);
+  assert.equal(updated.action, 'calendar_updated'); assert.equal(updated.eventId, created.eventId);
+  assert.equal(d.seisakuCal.calls.create.length, 1); assert.equal(d.seisakuCal.calls.reschedule.length, 1);
+  assert.equal(d.seisakuCal.calls.list.length, 2);
+  assert.deepEqual(d.seisakuCal.calls.list[0].options, { timeMin: '2026-12-05T00:00:00+09:00', end: '2026-12-06T00:00:00+09:00' });
+  assert.equal(d.kimCal.calls.list.length, 0); assert.equal(d.kimCal.calls.create.length, 0); assert.equal(d.aiCal.calls.create.length, 0);
+  const replay = await changeSchedule(first, c, { ...d, key: messageKey(first) });
+  assert.equal(replay.action, 'calendar_already_applied'); assert.equal(replay.calendarId, GAKKAI_CALENDAR);
+  assert.equal(d.seisakuCal.calls.reschedule.length, 1);
+});
+
+test('generic meeting titles without a client name route to the hidden タスク calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '12月7日 16:00から打ち合わせをお願いします', subject: '打ち合わせ' });
+  const result = await changeSchedule(m, classification({ title: '打ち合わせ（12月7日 16:00〜17:00）', date: '2026-12-07', start: '2026-12-07T16:00:00+09:00', end: '2026-12-07T17:00:00+09:00' }), { ...d, key: messageKey(m) });
+  assert.equal(result.calendarId, AI_CALENDAR); assert.equal(result.action, 'calendar_created');
+  assert.equal(d.kimCal.calls.create.length, 0);
+  assert.equal(d.aiCal.calls.create.length, 1);
+});
+test('normal timed meeting stays on default kim calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '11/25 定例会議は15時です' });
+  const result = await changeSchedule(m, classification({ start: '2026-11-25T15:00:00+09:00' }), { ...d, key: messageKey(m) });
+  assert.equal(result.action, 'calendar_created'); assert.equal(result.calendarId, undefined);
+  assert.equal(d.kimCal.calls.create.length, 1); assert.deepEqual(d.requested, []);
+});
+
+test('pickup dedupe ignores cancelled events and leaves multiple live matches pending', async () => {
+  const d = routingCalendars(), m = msg({ text: '11/25 15時 荷物の引き渡し' });
+  const c = classification({ title: '集荷', start: '2026-11-25T15:00:00+09:00' });
+  d.seisakuCal.events.push({ id: 'cancelled', summary: '旧集荷', status: 'cancelled' });
+  assert.equal((await changeSchedule(m, c, { ...d, key: 'pickup' })).action, 'calendar_created');
+  d.seisakuCal.events.push({ id: 'other', summary: '集荷 (別会場)' });
+  const result = await changeSchedule(m, c, { ...d, key: 'ambiguous' });
+  assert.equal(result.pending, true); assert.match(result.reason, /複数/);
+  assert.equal(d.seisakuCal.calls.create.length, 1); assert.equal(d.seisakuCal.calls.reschedule.length, 0);
+});
+
+test('watch pinned pickup stays on default calendar and never resolves a routed client', async () => {
+  const d = routingCalendars(), m = msg({ sender: 'KAZUAKII', text: '集荷は午後3時でお願いします' });
+  d.kimCal.events.push({ id: DEFAULT_WATCH.events[0].eventId, summary: '集荷' });
+  const result = await changeSchedule(m, classification({ date: null }), { ...d, watch: DEFAULT_WATCH, key: messageKey(m) });
+  assert.equal(result.action, 'calendar_updated'); assert.equal(result.calendarId, undefined);
+  assert.deepEqual(d.requested, []); assert.deepEqual(d.kimCal.calls.get, [DEFAULT_WATCH.events[0].eventId]);
+  assert.equal(d.kimCal.calls.reschedule.length, 1);
+});
+
+test('act and run accept getCalendar and persist routed calendarId', async t => {
+  const d = setup(t), routed = routingCalendars(), m = msg({ text: '11/25 商談報告メール 時間未定' });
+  const c = classification({ title: '商談報告メール' }), key = messageKey(m);
+  const outcome = await act({ message: m, classification: c }, key, { ...d, getCalendar: routed.getCalendar });
+  assert.equal(outcome.calendarId, AI_CALENDAR); assert.equal(outcome.status, 'done');
+  const report = await run({ home: d.home, now }, { ...d, getCalendar: routed.getCalendar, readItem: () => null,
+    collect: async ({ state }) => { state.items[key] = { message: m, status: 'new' }; return { counts: {}, failures: [] }; }, classify: async () => c });
+  assert.equal(report.status, 'ok'); assert.equal(report.actions.calendar_already_applied, 1);
+  const state = JSON.parse(fs.readFileSync(path.join(d.root, 'state.json'), 'utf8'));
+  assert.equal(state.items[key].calendarId, AI_CALENDAR); assert.equal(routed.aiCal.calls.create.length, 1);
+  assert.equal(routed.kimCal.calls.create.length, 0); assert.equal(d.calls.length, 0);
+});
+
+test('run still accepts legacy calendar factory without a routing dependency', async t => {
+  const d = setup(t), routed = routingCalendars(), m = msg({ text: '11/25 商談報告メール 時間未定' });
+  const report = await run({ home: d.home, now }, { ...d, calendar: async () => routed.kimCal, readItem: () => null,
+    collect: async ({ state }) => { state.items[messageKey(m)] = { message: m, status: 'new' }; return { counts: {}, failures: [] }; },
+    classify: async () => classification({ title: '商談報告メール' }) });
+  assert.equal(report.status, 'ok'); assert.equal(report.actions.calendar_created, 1);
+  assert.equal(routed.kimCal.calls.create.length, 1);
 });
 
 test('quoted historical event cannot change calendar; uncertain timing cannot clear a confirmed time', async () => {

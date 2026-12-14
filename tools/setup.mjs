@@ -437,6 +437,18 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       results.push({ item: { id: 'deadline-watch', severity: 'required', description: outcome.description }, ...outcome });
       diag.end('deadline-watch', outcome.status);
     }
+    if (converge && !valueAfter('--manifest')) {
+      diag.begin('gbreports-sync');
+      let outcome;
+      try {
+        const { convergeGbReportsSync } = await import('./setup-gbreports-sync.mjs');
+        outcome = convergeGbReportsSync({ home, repoRoot: path.dirname(scriptDir), dryRun: argv.includes('--dry-run') });
+      } catch (error) {
+        outcome = { description: 'gb-reports 共通同期', status: 'NG', checked: true, repaired: false, reason: error.message };
+      }
+      results.push({ item: { id: 'gbreports-sync', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('gbreports-sync', outcome.status);
+    }
     diag.begin('emit');
     emit(results);
     diag.end('emit', 'ok');

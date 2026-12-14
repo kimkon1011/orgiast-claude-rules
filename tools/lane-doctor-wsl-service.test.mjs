@@ -47,6 +47,15 @@ test('Codex の空エラーかつ WSL 列挙 null を物理操作に分類', asy
   assert.equal(result.lanes.codex.reason, 'dead:physical_operation');
 });
 
+test('WSL 列挙で distro が返っても Codex probe のタイムアウトは物理操作に分類', async t => {
+  const home = fixture(t);
+  const result = await laneDoctorProbe({ home, now, platform: 'win32', providers: ['codex'], listWsl: () => 'Ubuntu',
+    probe: async () => ({ code: 1, text: '', timedOut: true }), notify: async () => ({ delivered: 'test' }) });
+  assert.equal(result.lanes.codex.reason, 'dead:physical_operation');
+  assert.match(result.lanes.codex.tried, /タイムアウト.*WSL.*無応答|固着/);
+  assert.match(result.lanes.codex.userFix, /管理者権限.*WSL サービス.*再起動/);
+});
+
 for (const provider of ['deepseek', 'openrouter']) test(`${provider} は同じ汎用文言でも物理操作に誤分類しない`, async t => {
   const result = await classify(t, provider, 'cannot be started: LxssManager');
   assert.equal(result.lanes[provider].reason, 'probe_failed');

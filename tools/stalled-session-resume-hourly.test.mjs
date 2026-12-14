@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { detectHourly, hourlyStopSignal, sessionIsRunning, runningHourlyProcesses, acquireSessionLock, classifyHourly, HOURLY_CLASSIFIERS, HOURLY_EXCLUDED_PROVIDERS, heartbeatLine, publishHourlyHeartbeat, readHourlyTail, HEARTBEAT_GIT_GC_ARGS, heartbeatPublishStatusPath } from './lib/stalled-session-hourly.mjs';
-import { executeHourlyFork, run, options, usageNeedsOauthRefresh, formatUsageUnknownSkipReason } from './stalled-session-resume.mjs';
+import { detectHourly, hourlyStopSignal, sessionIsRunning, runningHourlyProcesses, acquireSessionLock, classifyHourly, HOURLY_CLASSIFIERS, HOURLY_EXCLUDED_PROVIDERS, heartbeatLine, publishHourlyHeartbeat, readHourlyTail, HEARTBEAT_GIT_GC_ARGS, heartbeatPublishStatusPath, hourlyCooldownMinutes, resetHourlyRunBudget } from './lib/stalled-session-hourly.mjs';
+import { executeHourlyFork, run, options, usageNeedsOauthRefresh, formatUsageUnknownSkipReason, buildOauthRefreshArgs, OAUTH_REFRESH_PROMPT, appendOauthRefreshFailure, refreshClaudeOauthViaCli } from './stalled-session-resume.mjs';
 import { buildBeacon } from './fleet-beacon.mjs';
 
 function homeFor(t) {
@@ -120,7 +120,8 @@ test('fork: 元と先のロックが起動前に存在し、引数とnextStepが
   assert.deepEqual(fs.readdirSync(path.join(home, '.claude', 'stalled-resume-locks')), []);
 });
 
-test('429のモデルは次候補から10分待機し、他の安価モデルを使う', async t => {
+test('429の無料枠モデルは6時間待機し（次の毎時実行でも再試行しない）、他の安価モデルを使う', async t => {
+  resetHourlyRunBudget();
   const home = homeFor(t), cache = memoryCache(), starts = [];
   const call = async opts => {
     starts.push(opts.start.model);
@@ -129,8 +130,26 @@ test('429のモデルは次候補から10分待機し、他の安価モデルを
     }
     return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) };
   };
+  const before = Date.now();
   for (const sessionId of ['one', 'two']) await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call });
   assert.deepEqual(starts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
+  const until = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stalled-hourly-provider-health.json'), 'utf8'))['openrouter/google/gemma-4-31b-it:free'];
+  assert.ok(until - before >= 359 * 60_000, '無料枠の429は6時間待機');
+  assert.equal(hourlyCooldownMinutes('http_429', 'openai/gpt-oss-120b'), 60);
+  assert.equal(hourlyCooldownMinutes('http_402', 'google/gemma-4-31b-it:free'), 60);
+});
+
+test('1実行あたりの呼び出し上限に達したら呼ばずに skip し、台帳へ run_cap を1行だけ残す', async t => {
+  resetHourlyRunBudget();
+  const home = homeFor(t), cache = memoryCache(); let calls = 0;
+  const call = async () => { calls++; return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) }; };
+  const results = [];
+  for (const sessionId of ['a', 'b', 'c', 'd']) results.push(await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call, runCap: 2, loadKey: () => 'fixture' }));
+  assert.equal(calls, 2);
+  assert.deepEqual(results.map(r => Boolean(r.runCap)), [false, false, true, true]);
+  const capRows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').split('\n').filter(l => l.includes('"run_cap"'));
+  assert.equal(capRows.length, 1);
+  resetHourlyRunBudget();
 });
 
 test('seat-guard/85%/使用量不明/実行中の各停止でClaudeを起動しない', async t => {
@@ -199,6 +218,44 @@ test('expiresAt 切れでも refresh を1回試し、429は refresh せず理由
     refreshClaudeOauth: async () => { refreshed++; }, execFile: () => assert.fail('must not spawn'),
   });
   assert.equal(refreshed, 0); assert.match(limited.reason, /usage-unknown-or-blocked: HTTP 429/);
+});
+
+test('oauth refresh の引数は可変長オプションでプロンプトを飲み込まない', async () => {
+  const args = buildOauthRefreshArgs();
+  // --tools のような可変長オプションを渡すと、後続のプロンプトがツール名として吸われて
+  // 「Input must be provided ...」で必ず失敗する（2026-12-05 018 実測）。
+  assert.equal(args.includes('--tools'), false, '可変長オプションは渡さない');
+  assert.equal(args[0], '-p');
+  assert.equal(args[1], OAUTH_REFRESH_PROMPT, 'プロンプトは -p の直後の位置引数');
+  assert.ok(args.includes('--model') && args.includes('haiku'));
+  for (const [i, value] of args.entries()) {
+    if (!value.startsWith('--')) continue;
+    assert.notEqual(args[i + 1], OAUTH_REFRESH_PROMPT, `${value} の直後にプロンプトを置かない`);
+  }
+  let passed = null;
+  await refreshClaudeOauthViaCli({ home: os.tmpdir(), executable: 'claude-stub', execFile: async (_exe, a) => { passed = a; return { stdout: '{}' }; }, env: { ANTHROPIC_API_KEY: 'x' } });
+  assert.deepEqual(passed, args);
+});
+
+test('oauth refresh が失敗したら理由に残す（握りつぶさない）', async t => {
+  assert.match(appendOauthRefreshFailure({ available: false, reason: 'accessToken 未設定' }, new Error('Input must be provided')).reason,
+    /accessToken 未設定 \/ oauth-refresh 失敗: Input must be provided/);
+  assert.match(appendOauthRefreshFailure({ available: false, reason: 'HTTP 401' }, { stderr: 'boom\n  boom2' }).reason, /oauth-refresh 失敗: boom boom2/);
+  // stdin 警告だけで本当の原因が押し出されないこと
+  const noisy = appendOauthRefreshFailure({ available: false, reason: 'accessToken 未設定' },
+    { stderr: 'Warning: no stdin data received in 3s, proceeding without it.\nInvalid API key', message: 'Command failed' }).reason;
+  assert.match(noisy, /Invalid API key/);
+  assert.equal(/no stdin data received/.test(noisy), false, 'stdin 警告は理由から除く');
+  const home = homeFor(t), file = path.join(home, 'source.jsonl');
+  fs.writeFileSync(file, 'source'); fs.utimesSync(file, new Date(0), new Date(0));
+  const result = await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, {
+    home, evaluateGuard: async () => ({ blocked: false }), hourlyResumePolicy: policy, runningProcesses: () => [],
+    fetchClaudePlanUsage: async () => ({ available: false, reason: 'accessToken 未設定' }),
+    refreshClaudeOauth: async () => { throw new Error('Input must be provided either through stdin or as a prompt argument'); },
+    execFile: () => assert.fail('must not spawn fork'),
+  });
+  assert.equal(result.outcome, 'skipped');
+  assert.match(result.reason, /usage-unknown-or-blocked: accessToken 未設定 \/ oauth-refresh 失敗: Input must be provided/);
 });
 
 test('hourly分岐: resumeだけ実行、waiting-humanをsessionIdでask、done/skipは記録、dry-runは未実行', async t => {
@@ -586,4 +643,17 @@ test('hourly: GPT-OSS reasoning は low、400/unusable はモデル単位で休�
   }
   assert.deepEqual(attempts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'gemini-3.6-flash', 'gemini-3.6-flash']);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+});
+
+test('OAuth refresh logs health_probe on success and failure without credentials', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-category-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  await refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async (_exe, _args, options) => {
+    assert.equal(options.env.ORGIAST_LLM_CATEGORY, 'health_probe');
+    return { stdout: JSON.stringify({ usage: { input_tokens: 1, output_tokens: 1 } }) };
+  } });
+  await assert.rejects(refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async () => { throw new Error('fixture-failure'); } }), /fixture-failure/);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows.map(row => row.status), ['ok', 'error']);
+  assert.ok(rows.every(row => row.category === 'health_probe' && row.caller === 'stalled-session-resume'));
 });

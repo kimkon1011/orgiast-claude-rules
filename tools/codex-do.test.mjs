@@ -3124,6 +3124,16 @@ test('buildUsageRow は ORGIAST_JOB 相当のjobを台帳へ残す', () => {
   const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'm', seconds: 1, job: 'messenger-watch:watch-dm' });
   assert.equal(row.job, 'messenger-watch:watch-dm');
 });
+test('buildUsageRow は hook 由来の order を via とともに台帳へ残す', () => {
+  process.env.ORDER_VIA_HOOK = '1';
+  try {
+    const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'm', seconds: 1, order: 'order-123' });
+    assert.equal(row.order, 'order-123');
+    assert.equal(row.via, 'hook');
+  } finally {
+    delete process.env.ORDER_VIA_HOOK;
+  }
+});
 
 // 2026-10-23 実測: gemini が拒否を3回出して以後無音のまま600秒 timeout になった（打ち切り未発火3件）。
 // chunk 到着時だけの判定では再評価されないため、周期タイマーで無音停滞も打ち切る。
@@ -4069,4 +4079,13 @@ test('readCodexFallbackOrder は UTF-8 BOM 付きの順序ファイルを読め�
   fs.mkdirSync(claude, { recursive: true });
   fs.writeFileSync(path.join(claude, 'codex-fallback-order.json'), '\uFEFF' + JSON.stringify(['cursor-agent', 'qwen']) + '\n');
   assert.deepEqual(readCodexFallbackOrder(dir), ['cursor-agent', 'qwen']);
+});
+
+test('executor ledger labels implementation and PONG/ok probes separately', () => {
+  for (const promptText of ['Reply with exactly: PONG', 'Reply with exactly: ok', 'Reply with exactly: PONG. Do not modify any files.']) {
+    const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'test', seconds: 1, kind: 'implement', promptText });
+    assert.equal(row.category, 'health_probe'); assert.equal(row.caller, 'codex-do');
+    assert.ok(row.categorySource);
+  }
+  assert.equal(buildUsageRow({ result: { status: 0 }, model: 'test', seconds: 1, kind: 'implement', promptText: 'Implement feature' }).category, 'implement');
 });

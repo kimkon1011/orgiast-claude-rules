@@ -22,6 +22,15 @@ const execute = promisify(execFile);
 
 const LLM_ASK = fileURLToPath(new URL('./llm-ask.mjs', import.meta.url));
 const HOME = process.env.ORGIAST_HOME || os.homedir();
+const ROUTING_CATEGORY = { creative: 'other', extraction: 'extraction', document: 'summarize' };
+
+export function llmArgsForTask(model, task) {
+  const spec = modelSpec(model);
+  return [LLM_ASK, '--provider', spec.providerName, '--model', spec.apiModel,
+    '--category', ROUTING_CATEGORY[task.category] || 'other', '--prefer-provider',
+    '--max', '500', '--no-fallback', '--no-persist',
+    ...task.prompt.split(/\n/).filter(l => l.trim())];
+}
 
 // === タスク定義 ===
 // 各タスク: { id, category, prompt, expected, evalFn(content) => boolean }
@@ -134,11 +143,8 @@ async function runTask(model, task, timeoutMs = 30000) {
   const spec = modelSpec(model);
   const start = Date.now();
   try {
-    const { stdout, stderr } = await execute(process.execPath, [
-      LLM_ASK, '--provider', spec.providerName, '--model', spec.apiModel,
-      '--max', '500', '--no-fallback', '--no-persist',
-      ...task.prompt.split(/\n/).filter(l => l.trim()),
-    ], { env: process.env, maxBuffer: 1024 * 50, timeout: timeoutMs });
+    const { stdout, stderr } = await execute(process.execPath, llmArgsForTask(model, task),
+      { env: process.env, maxBuffer: 1024 * 50, timeout: timeoutMs });
     const content = stdout || '';
     const passed = task.evalFn(content);
     const tokMatch = stderr.match(/in=(\d+)\s+out=(\d+)/);

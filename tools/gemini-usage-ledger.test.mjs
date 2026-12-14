@@ -14,7 +14,7 @@ const input = { model: 'known', inTokens: 100, outTokens: 50, source: 'llm-ask' 
 test('unknown model appends usd:null and pricing:unknown in the required row format', () => {
   const fsImpl = memoryFs({ [file]: '{"existing":true}\n' });
   const row = recordGeminiUsage({ ...input, model: 'unlisted' }, { home, now, fsImpl, pricing });
-  assert.deepEqual(row, { status: 'ok', t: now.toISOString(), provider: 'gemini', model: 'unlisted', in: 100, out: 50, usd: null, source: 'llm-ask', searches: 0, pricing: 'unknown' });
+  assert.deepEqual(row, { category: '', categorySource: 'none', caller: 'llm-ask', callerScript: 'llm-ask', cwd: process.cwd(), status: 'ok', t: now.toISOString(), provider: 'gemini', model: 'unlisted', in: 100, out: 50, usd: null, source: 'llm-ask', searches: 0, pricing: 'unknown' });
   assert.equal(fsImpl.files.get(file), `{"existing":true}\n${JSON.stringify(row)}\n`);
   assert.deepEqual(fsImpl.writes, [file]);
 });

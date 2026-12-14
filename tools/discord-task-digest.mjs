@@ -319,7 +319,7 @@ async function extractTasks(messages, channel, { guildId, provider, llm }) {
     const prompt = batch.map((message, i) => ({ i, postedAt: message.timestamp, author: message.author?.global_name || message.author?.username || '', text: message.content })).map(JSON.stringify).join('\n');
     let parsed = null;
     for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
-      const response = await llm({ provider, messages: [{ role: 'system', content: `${system} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回の応答はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      const response = await llm({ category: 'extraction', provider, messages: [{ role: 'system', content: `${system} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回の応答はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       parsed = parseItems(response.text);
     }
     if (parsed === null) { held += batch.length; continue; }
@@ -437,7 +437,7 @@ export async function runDiscordTaskDigest(options = {}) {
   if (!Array.isArray(channels)) throw new Error('fixture.channels は配列で指定してください');
   const textChannels = channels.filter((channel) => channel?.type === 0 || channel?.type === 5);
   const active = selectActiveChannels(channels, since, opts.maxChannels);
-  const llm = options.llm || (opts.noLlm ? null : createLlmClient({ home, fetchImpl, usageFile: path.join(home, '.claude', 'executor-usage.jsonl') }));
+  const llm = options.llm || (opts.noLlm ? null : createLlmClient({ home, caller: 'discord-task-digest', fetchImpl, usageFile: path.join(home, '.claude', 'executor-usage.jsonl') }));
   const extracted = []; let skipped = 0, messageCount = 0, held = 0, excludedCount = 0;
   const state = { lastRunAt: now.toISOString(), channels: {} };
   for (const channel of active) {

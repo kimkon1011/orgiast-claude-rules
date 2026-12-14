@@ -1,13 +1,17 @@
+import { resolveCategory, isMeteredBlockedCategory, isXCategory, isGrokCandidate, requestFuwaOverflow } from './llm-category.mjs';
 // 複数プロバイダのLLMを1本で叩く統合CLIヘルパー。
 import { gatewayConfig, gatewayParams, usageCostFields } from './provider-routing.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { readEnvValue } from './env-kv.mjs';
-import { allowedForCategory, callWithFallback, FALLBACK_CHAIN, preferredForCategory } from './llm-fallback.mjs';
+import { allowedForCategory, callWithFallback, chainForCategory, FALLBACK_CHAIN, preferredForCategory } from './llm-fallback.mjs';
 import { geminiUsage, recordGeminiUsage } from './gemini-usage-ledger.mjs';
 import { isEntry } from './is-entry.mjs';
-import { RATE_CAP_EXIT, takeSlot } from './lib/llm-rate-cap.mjs';
+import { RATE_CAP_EXIT, takeSlot, takeRunSlot, runKeyFrom } from './lib/llm-rate-cap.mjs';
+import { isLlmCategory, LLM_CATEGORIES, normalizeCategory } from './lib/llm-categories.mjs';
+import { laneForCategory } from './lib/cheap-ai-routing.mjs';
 
 const PROVIDERS = {
+  codex: { model: 'codex-cli/default' },
   // 実測で精度が高く、llama-3.3-70b より安価な共通既定モデル。
   openrouter: { base: 'https://openrouter.ai/api/v1/chat/completions', keyEnv: 'OPENROUTER_API_KEY', keyFile: 'openrouter.env', model: 'openai/gpt-oss-120b', extraHeaders: { 'HTTP-Referer': 'https://orgiast.jp', 'X-Title': 'orgiast' } },
   groq: { base: 'https://api.groq.com/openai/v1/chat/completions', keyEnv: 'GROQ_API_KEY', keyFile: 'groq.env', model: 'openai/gpt-oss-120b' },
@@ -58,11 +62,10 @@ const args = process.argv.slice(2);
 function opt(name, def) { const i = args.indexOf(name); return (i >= 0 && args[i + 1]) ? args[i + 1] : def; }
 const provider = (opt('--provider', '') || '').toLowerCase();
 const selected = PROVIDERS[provider];
-if (!selected) { console.error('使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral> "指示" [--model X] [--system S] [--max N] [--category <classification|extraction|summarize|jp_reply|code|transcript>] [--prompt-file PATH] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]'); process.exit(2); }
+if (!selected) { console.error(`使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral|codex> "指示" [--model X] [--system S] [--max N] --category <${LLM_CATEGORIES.join('|')}> [--prompt-file PATH] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]`); process.exit(2); }
 const model = opt('--model', selected.model);
 // claude-fable-5 系は別課金枠のため組織ルールで全用途禁止。
 if (/fable/i.test(model)) { console.error('fable を含むモデルは組織ルールにより使用できません'); process.exit(2); }
-const category = (opt('--category', '') || '').toLowerCase();
 const system = opt('--system', '');
 const maxTok = parseInt(opt('--max', '4000'), 10) || 4000;
 const timeoutArg = opt('--per-provider-timeout-ms', '');
@@ -74,18 +77,46 @@ const promptFile = opt('--prompt-file', '');
 if (args.includes('--prompt-file') && (!promptFile || promptFile.startsWith('--'))) { console.error('--prompt-file requires a path'); process.exit(2); }
 const prompt = promptFile ? fs.readFileSync(promptFile, 'utf8') : args.filter((arg, i) => !arg.startsWith('--') && !skip.has(i)).join(' ').trim();
 const home = process.env.ORGIAST_HOME || os.homedir();
+// CLI の明示指定を優先する。--category が明示された場合、空値でも環境変数へ逃がさない。
+const categoryExplicit = args.includes('--category');
+const rawCategory = categoryExplicit ? opt('--category', '') : process.env.ORGIAST_LLM_CATEGORY || '';
+const categoryOptional = args.includes('--print-key-status') || args.includes('--usage-file');
+const inferredCategoryMeta = resolveCategory({ flag: rawCategory, prompt });
+const category = normalizeCategory(rawCategory || (categoryOptional ? inferredCategoryMeta.category : ''));
+if (!categoryOptional && !isLlmCategory(category)) {
+  console.error('--category は必須です。指定可能: ' + LLM_CATEGORIES.join('|'));
+  process.exit(2);
+}
+if (categoryOptional && !category) console.error(`[category-required] --category がありません caller=${inferredCategoryMeta.callerScript || 'unknown'}`);
+const categoryMeta = {
+  ...inferredCategoryMeta,
+  category,
+  categorySource: rawCategory ? (categoryExplicit ? 'flag' : 'env') : inferredCategoryMeta.categorySource,
+};
+const lane = laneForCategory(category)?.lane;
+if (isGrokCandidate({ provider, model }) && !isXCategory(category)) {
+  console.error('[routing] grok は X 関連カテゴリ (x_research・x_fetch・x_post・x_trend) だけで使用できます'); process.exit(2);
+}
+// ベンチ・eval が --prefer-provider で明示固定した候補は比較対象として維持する。
+const preferProvider = args.includes('--prefer-provider');
+const pinnedEvaluation = preferProvider && args.includes('--no-persist') && !args.includes('--usage-file');
+const meteredBlocked = isMeteredBlockedCategory(category) && !pinnedEvaluation;
+const replacedMetered = meteredBlocked && !allowedForCategory({ provider, model }, category);
+if (replacedMetered) console.error(`[routing] ${category} は従量プロバイダを使いません`);
 
 // --category 指定時は eval 実測のルーティング表(routing-table.json)の最安候補を先頭にする。
 // 表に無い・暫定の場合は指定された provider をそのまま使い、フォールバック連鎖は維持する。
-const preferProvider = args.includes('--prefer-provider');
 const routedStart = category && !preferProvider ? preferredForCategory(category) : null;
-const start = routedStart && PROVIDERS[routedStart.provider]
+let start = routedStart && PROVIDERS[routedStart.provider] && (isXCategory(category) || !isGrokCandidate(routedStart))
   ? { provider: routedStart.provider, model: routedStart.model || selected.model }
   : { provider, model };
-if (!allowedForCategory({ provider, model }, category)) {
+if (meteredBlocked) start = chainForCategory(category, [start, ...FALLBACK_CHAIN])[0];
+if (category === 'transcript' && !allowedForCategory({ provider, model }, category)) {
   console.error('[routing] transcript は話者・発言の取り違えを避けるため、指定された DeepSeek を除外します');
+} else if (meteredBlocked || isXCategory(category)) {
+  console.error(`[routing] カテゴリ ${category} の設定に従い ${start.provider}/${start.model} を先頭にします`);
 } else if (preferProvider) {
-  console.error(`[routing] --prefer-provider: ${provider}/${model} を先頭にします`);
+  console.error(`[routing] --prefer-provider: ${start.provider}/${start.model} を先頭にします`);
 } else if (category && routedStart) {
   console.error(`[routing] カテゴリ ${category} は実測表から ${routedStart.provider}/${routedStart.model} を先頭にします${routedStart.provisional ? ' (暫定)' : ''}`);
 } else if (category) {
@@ -94,7 +125,7 @@ if (!allowedForCategory({ provider, model }, category)) {
 
 function loadKey(name) {
   const P = PROVIDERS[name];
-  if (!P) return '';
+  if (!P || name === 'codex') return '';
   if (process.env[P.keyEnv]) return process.env[P.keyEnv];
   const files = [path.join(home, '.claude', P.keyFile)];
   if (name === 'gemini') files.unshift(path.join(home, '.gemini', '.env'));
@@ -110,12 +141,21 @@ const routeMissingGemini = candidate => candidate.provider === 'gemini' && !load
   : candidate;
 const routedGeminiStart = start.provider === 'gemini' && routeMissingGemini(start).provider === 'openrouter';
 const effectiveStart = routeMissingGemini(start);
-const effectiveChain = FALLBACK_CHAIN.map(routeMissingGemini);
+// CLI defaults stay X-only even when the shared evaluation path allows general/empty.
+const effectiveChain = chainForCategory(category, FALLBACK_CHAIN.map(routeMissingGemini))
+  .filter(candidate => isXCategory(category) || !isGrokCandidate(candidate));
 if (routedGeminiStart) console.error(`[routing] gemini 鍵なし → openrouter/${OPENROUTER_GEMINI_MODEL}`);
 
 if (!args.includes('--no-persist') && !args.includes('--usage-file')) {
   const slot = takeSlot({ category, file: path.join(home, '.claude', 'llm-rate-cap.json') });
   if (!slot.ok) { console.error(`[rate-cap] category=${category} は 1 時間あたり上限 ${slot.cap} 回(${slot.used}回使用済み)に達したため実行しません。ORGIAST_LLM_CAP_${category.toUpperCase()}_PER_HOUR で変更可`); process.exit(RATE_CAP_EXIT); }
+  const run = runKeyFrom(process.env);
+  const runSlot = takeRunSlot({ run, job: process.env.ORGIAST_JOB, file: path.join(home, '.claude', 'llm-run-cap.json') });
+  if (!runSlot.ok) {
+    if (runSlot.first) { try { fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), ...categoryMeta, caller: 'llm-ask', job: process.env.ORGIAST_JOB || '', ...(process.env.ORDER_ID ? { order: process.env.ORDER_ID } : {}), ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}), run, provider: 'none', model: 'none', status: 'run_cap', cap: runSlot.cap, calls: runSlot.used }) + '\n'); } catch {} }
+    console.error(`[run-cap] ${run} は 1実行あたり上限 ${runSlot.cap} 回に達したため実行しません。ORGIAST_LLM_RUN_CAP で変更可`);
+    process.exit(RATE_CAP_EXIT);
+  }
 }
 
 const messages = [];
@@ -133,8 +173,11 @@ function appendAttempt(info, usage = {}, errorText = '') {
       recordGeminiUsage({
         model: info.candidate.model,
         ...measured,
-        source: 'llm-ask',
+        source: 'llm-ask', ...categoryMeta, caller: 'llm-ask',
+        ...(process.env.ORDER_ID ? { order: process.env.ORDER_ID } : {}),
+        ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}),
         status: info.status,
+        ...(info.lane !== undefined ? { lane: info.lane } : {}),
         attempt: info.attempt,
         failover: info.failover,
         secs: Number(info.secs.toFixed(3)),
@@ -148,7 +191,7 @@ function appendAttempt(info, usage = {}, errorText = '') {
   const reasonField = info.status !== 'ok' && info.reason ? { reason: String(info.reason).slice(0, 400) } : {};
   const errorField = errorText ? { error: errorText } : {};
   const cacheFields = extractCacheTokens(usage);
-  const rec = { t: new Date().toISOString(), category: category || '', caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), provider: info.candidate.provider, model: info.candidate.model, ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
+  const rec = { t: new Date().toISOString(), ...categoryMeta, caller: 'llm-ask', ...(process.env.ORGIAST_JOB ? { job: process.env.ORGIAST_JOB } : {}), ...(process.env.ORDER_ID ? { order: process.env.ORDER_ID } : {}), ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}), provider: info.candidate.provider, model: info.candidate.model, ...(info.lane !== undefined ? { lane: info.lane } : {}), ...usageCostFields(usage), in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, ...cacheFields, secs: Number(info.secs.toFixed(3)), status: info.status, attempt: info.attempt, failover: info.failover, ...reasonField, ...errorField };
   try { fs.mkdirSync(path.dirname(ledger), { recursive: true }); fs.appendFileSync(ledger, JSON.stringify(rec) + '\n'); } catch {}
 }
 
@@ -157,9 +200,13 @@ try {
     persistState: !args.includes('--no-persist'),
     start: effectiveStart,
     explicitStart: preferProvider || args.includes('--no-fallback'),
-    category,
+    // 固定プロバイダのベンチは候補選択ではなく受理確認。台帳の category は上で保持する。
+    // 通常実行は元カテゴリを渡し、fuwa の従量除外を callWithFallback 側でも必ず適用する。
+    category: pinnedEvaluation ? '' : category,
+    lane,
+    messages,
     perProviderTimeoutMs,
-    chain: args.includes('--no-fallback') ? [] : effectiveChain,
+    chain: args.includes('--no-fallback') && !replacedMetered ? [] : effectiveChain,
     allowGatewayFallback: !args.includes('--no-fallback'),
     payloadFor(candidate) {
       const P = PROVIDERS[candidate.provider]; const key = loadKey(candidate.provider);
@@ -207,6 +254,10 @@ try {
   console.error(`[${result.candidate.provider}:${result.candidate.model}] in=${usage.prompt_tokens || 0} out=${usage.completion_tokens || 0}tok${cacheSuffix}`);
 } catch (error) {
   console.error(error.message);
-  process.exitCode = 1;
+  process.exitCode = meteredBlocked ? 75 : 1;
+  if (meteredBlocked) {
+    console.error(`[deferred] ${category}: 無料・定額・前払いの連鎖が利用できないため保留します`);
+    requestFuwaOverflow({ home, category, caller: categoryMeta.callerScript || 'llm-ask' });
+  }
 }
 }

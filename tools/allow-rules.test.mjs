@@ -17,7 +17,7 @@ test('別PCのホームからパスを生成し、既存ルールを保持して
     if (home.startsWith('C:')) assert(result.permissions.allow.includes(`Bash(node "${home}\\orgiast-main\\tools\\*)`));
     // 外向き tool はファイル名を明示した allow も配る（ディレクトリ `*` だけだと classifier に回る実測あり）
     const posixHome = home.replaceAll('\\', '/');
-    for (const file of ['pr-merge.mjs', 'notify-kim.mjs']) {
+    for (const file of ['pr-merge.mjs', 'codex-do.mjs', 'notify-kim.mjs']) {
       assert(result.permissions.allow.includes(`Bash(node ${posixHome}/orgiast-main/tools/${file}:*)`));
       assert(result.permissions.allow.includes(`Bash(node "${posixHome}/orgiast-main/tools/${file}" *)`));
       assert(result.permissions.allow.includes(`Bash(node "${posixHome}/Downloads/orgiast-claude-rules/tools/${file}" *)`));
@@ -64,10 +64,4 @@ test('converge removes retired Write rules and preserves Edit and unrelated rule
   assert(result.permissions.allow.includes('Write(/custom)'));
   assert(result.permissions.allow.includes('Edit(~/.claude/next-session.md)'));
   assert.deepEqual(mergeAllowRules(result), result);
-});
-test('codex-do.mjs の実行許可は配らず、既存分も converge で除く', () => {
-  const stale = ['Bash(node C:/Users/x/orgiast-main/tools/codex-do.mjs:*)', 'Bash(node "C:/Users/x/orgiast-main/tools/codex-do.mjs" *)', 'Bash(custom:*)'];
-  const result = mergeAllowRules({ permissions: { allow: stale } }, '/home/member');
-  assert(!result.permissions.allow.some(rule => rule.includes('codex-do.mjs')));
-  assert(result.permissions.allow.includes('Bash(custom:*)'));
 });

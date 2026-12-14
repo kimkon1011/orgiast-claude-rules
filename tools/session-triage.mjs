@@ -442,7 +442,7 @@ async function addLlmJudgments(records) {
       let failure = '';
       for (const selectedProvider of providerChain) {
         try {
-          const { stdout } = await execFileAsync(process.execPath, [helper, '--provider', selectedProvider, '--prefer-provider', '--no-fallback', '--max', '200', prompt], { timeout: 60_000, maxBuffer: 256 * 1024 });
+          const { stdout } = await execFileAsync(process.execPath, [helper, '--category', 'classification', '--provider', selectedProvider, '--prefer-provider', '--no-fallback', '--max', '200', prompt], { timeout: 60_000, maxBuffer: 256 * 1024 });
           result = parseLlmResult(stdout);
           if (process.env.SESSION_TRIAGE_DEBUG) console.error(`DBG ${record.sessionId.slice(0, 8)} provider=${selectedProvider} promptLen=${prompt.length} raw=${JSON.stringify(String(stdout).slice(0, 300))}`);
           if (result) break;

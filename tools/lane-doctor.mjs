@@ -22,8 +22,9 @@ import { computeSubstituted, loadLaneSubstitutes } from './lib/lane-substitutes.
 
 export const PROVIDERS = ['codex', 'gemini', 'deepseek', 'glm', 'groq', 'openrouter'];
 // 任意レーン: キーがあるPCだけ実測する（2026-10-29 mistral 既定モデル 403 が未監視で放置された）。
-export const OPTIONAL_PROVIDERS = ['mistral', 'grok'];
-const isLane = p => PROVIDERS.includes(p) || OPTIONAL_PROVIDERS.includes(p);
+export const OPTIONAL_PROVIDERS = ['mistral'];
+const EXPLICIT_PROVIDERS = ['grok'];
+const isLane = p => PROVIDERS.includes(p) || OPTIONAL_PROVIDERS.includes(p) || EXPLICIT_PROVIDERS.includes(p);
 export const laneHome = () => process.env.ORGIAST_HOME || process.env.USERPROFILE || process.cwd().match(/^(\/mnt\/[a-z]\/Users\/[^/]+)/i)?.[1] || os.homedir();
 const repo = fileURLToPath(new URL('../', import.meta.url));
 export function readJson(file, fallback = {}) {
@@ -146,7 +147,7 @@ export function laneDoctorQuick({ home = laneHome(), now = Date.now(), save = tr
     }
   }
   const keys = { gemini: loadGeminiKey(home), deepseek: loadDeepseekKey(home), glm: loadEnvKey(home, 'zai.env', 'ZAI_API_KEY'), groq: loadEnvKey(home, 'groq.env', 'GROQ_API_KEY'), openrouter: loadEnvKey(home, 'openrouter.env', 'OPENROUTER_API_KEY'), mistral: loadEnvKey(home, 'openrouter.env', 'OPENROUTER_API_KEY'), grok: loadEnvKey(home, 'xai.env', 'XAI_API_KEY') };
-  for (const p of [...PROVIDERS, ...OPTIONAL_PROVIDERS.filter(o => keys[o])]) {
+  for (const p of [...PROVIDERS, ...[...OPTIONAL_PROVIDERS, ...EXPLICIT_PROVIDERS].filter(o => keys[o])]) {
     const configured = p === 'codex' ? codexAuthStatusAny(home, { platform, spawnImpl }).login : !!keys[p];
     const previous = { ...(old.lanes?.[p] || {}) }, evidence = probeHistory(previous);
     // A cached quota label/until alone is not provider-local evidence.
@@ -267,7 +268,7 @@ export async function runNativeWriteProbe({ home, timeoutMs, workDir = laneProbe
   const lock = await acquireLaneProbeLock(workDir, { timeoutMs });
   if (!lock) return { viaChain: false, code: 1, busy: true, text: 'probe busy: 別の書き込み点検が実行中' };
   let cwd;
-  const run = (cmd, args) => new Promise(resolve => execFile(cmd, args, { cwd, env: { ...process.env, ORGIAST_HOME: home, CODEX_DO_CHEAP_FIRST: '0', CODEX_DO_SKIP_CURSOR_AGENT: '1' }, timeout: timeoutMs, windowsHide: true, maxBuffer: 256 * 1024 }, (e, stdout, stderr) => {
+  const run = (cmd, args) => new Promise(resolve => execFile(cmd, args, { cwd, env: { ...process.env, ORGIAST_HOME: home, ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'lane-doctor.mjs', CODEX_DO_CHEAP_FIRST: '0', CODEX_DO_SKIP_CURSOR_AGENT: '1' }, timeout: timeoutMs, windowsHide: true, maxBuffer: 256 * 1024 }, (e, stdout, stderr) => {
     const output = `${stdout || ''}\n${stderr || ''}`.trim();
     if (e?.killed || e?.signal) return resolve({ code: 1, timedOut: true, text: `タイムアウト(${Math.ceil(timeoutMs / 1000)}s) ${output}`.trim() });
     resolve({ code: e ? 1 : 0, text: output });
@@ -289,9 +290,9 @@ export async function runNativeWriteProbe({ home, timeoutMs, workDir = laneProbe
 export function runProbe(provider, { home, timeoutMs, dryRun = false, probeAutoDisabled = false, execFileImpl = execFile } = {}) {
   const args = provider === 'codex'
     ? [path.join(repo, 'tools/codex-do.mjs'), 'Reply with exactly: PONG. Do not modify any files.', '--cwd', repo, '--kind', 'implement', '--no-fallback', '--no-escalate', ...(needsNativeCodexProbe() ? ['--allow-native'] : []), ...(dryRun ? ['--dry-run'] : ['--timeout', String(Math.max(1, Math.floor(timeoutMs / 1000)))])]
-    : [path.join(repo, 'tools/llm-ask.mjs'), '--provider', provider, 'Reply with exactly: PONG', '--max', '64', '--no-fallback'];
+    : [path.join(repo, 'tools/llm-ask.mjs'), '--provider', provider, '--category', provider === 'grok' ? 'x_research' : 'health_probe', 'Reply with exactly: PONG', '--max', '64', '--no-fallback'];
   const { CODEX_DO_SKIP_CURSOR_AGENT: _skipCursorAgent, ...baseEnv } = process.env;
-  const env = { ...baseEnv, ORGIAST_HOME: home, CODEX_DO_CHEAP_FIRST: '0', ORGIAST_LANE_DOCTOR_PROBE_PROVIDER: probeAutoDisabled ? provider : '', ...(provider === 'codex' ? { CODEX_DO_SKIP_CURSOR_AGENT: '1' } : {}) };
+  const env = { ...baseEnv, ORGIAST_HOME: home, ORGIAST_LLM_CATEGORY: provider === 'grok' ? 'x_research' : 'health_probe', ORGIAST_CALLER: 'lane-doctor.mjs', CODEX_DO_CHEAP_FIRST: '0', ORGIAST_LANE_DOCTOR_PROBE_PROVIDER: probeAutoDisabled ? provider : '', ...(provider === 'codex' ? { CODEX_DO_SKIP_CURSOR_AGENT: '1' } : {}) };
   return new Promise(resolve => execFileImpl(process.execPath, args, { cwd: repo, env, timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 256 * 1024, windowsHide: true }, (e, stdout, stderr) => resolve({ code: e ? e.code || 1 : 0, text: redactAll(`${stdout}\n${stderr}`) })));
 }
 export function notificationText(item, home) {
@@ -342,7 +343,7 @@ export function shouldSkipLiveProbe(state = {}, now = Date.now()) {
   const cooldownMs = reason === 'quota_wait' ? 6 * 60 * 60 * 1000 : 60 * 60 * 1000;
   return Number.isFinite(last) && last > 0 && now - last < cooldownMs;
 }
-export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, providers = [], probeRetries = 1 } = {}) {
+export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, runWsl = spawnSync, providers = [], probeRetries = 1 } = {}) {
   const started = Date.now(), dir = path.join(home, '.claude');
   const health = laneDoctorQuick({ home, now, save: false, platform, spawnImpl });
   const previous = readJson(path.join(dir, 'lane-health.json'));
@@ -438,10 +439,23 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         else if (/blocked by read-only sandbox|sandbox:\s*read-only|Read-only file system|EROFS/i.test(text) || /spawn .*ENOENT|codex.*not found|is not recognized/i.test(text)) Object.assign(health.lanes[p], { reason: 'dead:physical_operation', tried: 'Windows ネイティブ(danger-full-access)でファイル作成・read-back', userFix: '管理者 PowerShell で wsl.exe --install --no-distribution を実行して Windows を再起動する。' });
       }
       const wslServiceFailure = p === 'codex' && /Wsl\/Service|ERROR_SERVICE_DISABLED|LxssManager|\bHCS\b|サービスは無効|cannot be started|要素が見つかりません/i.test(text);
-      const missingWslWithShortError = p === 'codex' && String(result.probeErrorText ?? text).trim().length < 5 && (result.wslDistros == null || result.wslDistros === '');
-      if (health.lanes[p].reason === 'probe_failed' && (wslServiceFailure || missingWslWithShortError)) Object.assign(health.lanes[p], {
+      const shortWslProbeError = platform === 'win32' && p === 'codex' && String(result.probeErrorText ?? text).trim().length < 5;
+      let failedWslVerboseCheck = false;
+      if (health.lanes[p].reason === 'probe_failed' && shortWslProbeError) {
+        let verbose;
+        try { verbose = await runWsl('wsl.exe', ['--list', '--verbose'], { timeout: 10_000, encoding: 'utf8', windowsHide: true }); }
+        catch (error) { verbose = { status: null, error }; }
+        failedWslVerboseCheck = verbose?.error?.code === 'ETIMEDOUT' || verbose?.status !== 0;
+      }
+      const unresponsiveWslProbe = platform === 'win32' && p === 'codex' && (result.timedOut || /(?:WSL|wsl\.exe|LxssManager).{0,160}(?:timed?\s*out|unresponsive|not responding|hung|hang|frozen|stuck|無応答|応答(?:が)?(?:ありません|なし)|固着)|(?:timed?\s*out|unresponsive|not responding|hung|hang|frozen|stuck|無応答|応答(?:が)?(?:ありません|なし)|固着).{0,160}(?:WSL|wsl\.exe|LxssManager)/is.test(text));
+      if (unresponsiveWslProbe && (health.lanes[p].reason === 'probe_failed' || health.lanes[p].reason === 'probe_failed:timeout')) Object.assign(health.lanes[p], {
         reason: 'dead:physical_operation',
-        tried: 'Codex probe と WSL ディストリビューション列挙で WSL サービス状態を確認',
+        tried: 'Codex probe のタイムアウト・出力から WSL サービスの無応答または固着を確認',
+        userFix: '管理者権限で WSL サービスを再起動する。必要なら管理者 PowerShell で wsl.exe --shutdown 後に WSL を再起動する。'
+      });
+      if (health.lanes[p].reason === 'probe_failed' && (wslServiceFailure || failedWslVerboseCheck)) Object.assign(health.lanes[p], {
+        reason: 'dead:physical_operation',
+        tried: 'Codex probe と wsl.exe --list --verbose（10秒上限）で WSL サービス状態を確認',
         userFix: '管理者 PowerShell で LxssManager サービスを開始するか、wsl.exe --install --no-distribution を実行して Windows を再起動する。'
       });
       if (health.lanes[p].reason === 'probe_failed' && missingKeyPattern.test(text)) health.lanes[p].reason = 'missing_key';

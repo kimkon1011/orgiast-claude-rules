@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { usageCategory } from './llm-category.mjs';
 import { publishSeatPr } from './pr-land.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { repositoryTarget } from './lib/seat-github.mjs';
@@ -19,7 +20,7 @@ import { discoverWsl, passiveWslHomes, wslPath, interactiveCodex, nativeCommand 
 import { syncWslCodexAuth } from './lib/codex-wsl-auth-sync.mjs';
 import { runBounded } from './lib/quota-sweep-process.mjs';
 import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
-import { readPaceHold } from './claude-pace.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
 
 export const DEFAULT_GOAL = 'このリポで node --test tools/*.test.mjs を実行し、失敗しているテスト・壊れた import・node --check で落ちるファイルを直す。全部緑なら docs/ 内のリンク切れ（相対パスの実在）を直す。受け入れ基準: node --test tools/*.test.mjs が緑、変更は git commit -F msg -- <paths> で小さくコミット';
 export const MAX_TICKS = 8;
@@ -533,9 +534,10 @@ export async function createPullRequest({ run, tree, branch, log, spawnImpl, fet
   try {
     return run('gh', args, tree);
   } catch (error) {
-    // gh not installed: fall back to GitHub REST API via credential fill.
-    if (/ENOENT/.test(error.message)) {
-      log(`quota-sweep: gh not found; falling back to GitHub API: ${error.message}`);
+    // gh not installed or not authenticated: fall back to GitHub REST API via credential fill.
+    // exit 4 = gh CLI is present but not logged in (2026-12-10 実測: codex worktree で gh auth 未設定).
+    if (/ENOENT/.test(error.message) || /\(exit 4[,\s)]/.test(error.message)) {
+      log(`quota-sweep: gh not found or not authenticated; falling back to GitHub API: ${error.message}`);
       try {
         return await createPullRequestViaApi({ run, tree, branch, log, spawnImpl, fetchImpl });
       } catch (apiError) {
@@ -723,7 +725,7 @@ export async function runSweep(decision, context) {
           try {
             prUrl = run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'url', '--jq', '.[0].url // empty'], tree);
           } catch (ghError) {
-            if (!/ENOENT/.test(ghError.message)) throw ghError;
+            if (!/ENOENT/.test(ghError.message) && !/\(exit 4[,\s)]/.test(ghError.message)) throw ghError;
           }
           if (!prUrl || isKimOperated(home)) prUrl = await createPullRequest({ run, tree, branch, log, spawnImpl, fetchImpl: context.fetchImpl, home });
         }
@@ -743,7 +745,7 @@ export async function runSweep(decision, context) {
     // 停止理由と failureKey は executor-usage 側にも残す。quota-sweep.jsonl だけに置いていたため、
     // executor-usage しか読まない delegation-health では全滅行が no_output と表示され、原因
     // （EPERM・窓情報不足・対話検出）が見えなかった（2026-10-21 の codex 6連続 failed が該当）。
-    const usageRow = { t: row.ts, provider: `quota-sweep:${provider}`, model: provider === 'claude' ? env.ORGIAST_QUOTA_SWEEP_MODEL || 'sonnet' : 'codex', in: inputTokens, out: outputTokens, tokens: inputTokens + outputTokens, secs: row.durationSec, status: outcome, attempt: record.attempts, failover: false };
+    const usageRow = { t: row.ts, ...usageCategory({ category: 'implement', caller: 'quota-sweep' }), provider: `quota-sweep:${provider}`, model: provider === 'claude' ? env.ORGIAST_QUOTA_SWEEP_MODEL || 'sonnet' : 'codex', in: inputTokens, out: outputTokens, tokens: inputTokens + outputTokens, secs: row.durationSec, status: outcome, attempt: record.attempts, failover: false };
     if (reason) usageRow.reason = reason;
     if (failureKey) usageRow.failureKey = failureKey;
     fs.appendFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), JSON.stringify(usageRow) + '\n');
@@ -828,8 +830,8 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       if (await active(decision.provider)) { log(`skip: interactive ${decision.provider}`); continue; }
       // claude-pace が ahead/stopped のとき無人の追加起動だけ止める（対話セッションは触らない）
       if (decision.provider === 'claude') {
-        const paceHold = (io.readPaceHold ?? readPaceHold)(home, now());
-        if (paceHold.hold) { log(`skip: claude-pace hold (${paceHold.reason})`); continue; }
+        const paceGate = (io.shouldSkipForPace ?? shouldSkipForPace)({ home, job: 'quota-sweep', detail: `${decision.provider}:${decision.window}` });
+        if (paceGate.skip) { log(`skip: claude-pace hold (${paceGate.why})`); continue; }
       }
       await runSweep(decision, { ...io, leadMinutes: options.leadMinutes, minRemainingPercent: options.minRemainingPercent, home, state, save: () => atomic(stateFile, state), windows: currentWindows, active, log, env, now, spawnImpl, wsl });
     }

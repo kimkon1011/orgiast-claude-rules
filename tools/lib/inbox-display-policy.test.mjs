@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FINAL_ONLY_INSTRUCTION, selectNew, markShown, isLoopWake, recordPrompt } from './inbox-display-policy.mjs';
+import { FINAL_ONLY_INSTRUCTION, selectNew, markShown, isLoopWake, recordPrompt, isScheduledWake, recordScheduledWake } from './inbox-display-policy.mjs';
 
 function fixture(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'inbox-policy-'));
@@ -128,4 +128,34 @@ test('prompt observation records hashes and isolates hooks on the same submissio
   assert.equal(isLoopWake(input, { home, hook: 'b' }), false);
   assert.equal(isLoopWake(input, { home, hook: 'a' }), true);
   assert.doesNotMatch(fs.readFileSync(path.join(home, '.claude/inbox-display-last-prompt.json'), 'utf8'), /private text/);
+});
+
+test('ScheduleWakeup はセッションと本文ハッシュを照合し、予定時刻から2時間で失効する', t => {
+  const home = fixture(t), now = 1000;
+  const prompt = '次の確認に進む';
+  const input = { session_id: 's1', prompt };
+  const schedule = { session_id: 's1', tool_name: 'ScheduleWakeup', tool_input: { prompt, delaySeconds: 30 } };
+  const file = path.join(home, '.claude', 'state', 'scheduled-wake-prompts.json');
+  const expiresAt = now + 30_000 + 2 * 3600_000;
+
+  assert.equal(recordScheduledWake(schedule, { home, now }), true);
+  const saved = fs.readFileSync(file, 'utf8');
+  assert.ok(!saved.includes(prompt));
+  assert.equal(JSON.parse(saved).entries[0].scheduledAt, now + 30_000);
+  assert.equal(isScheduledWake({ ...input, session_id: 's2' }, { home, now: expiresAt }), false);
+  assert.equal(isScheduledWake({ ...input, prompt: '別の文' }, { home, now: expiresAt }), false);
+  assert.equal(isLoopWake(input, { home, now: expiresAt }), true);
+  assert.equal(isLoopWake(input, { home, now: expiresAt }), false);
+
+  assert.equal(recordScheduledWake(schedule, { home, now }), true);
+  assert.equal(isScheduledWake(input, { home, now: expiresAt + 1 }), false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).entries, []);
+});
+
+test('ScheduleWakeup の stop 呼び出しと他ツールからは記録しない', t => {
+  const home = fixture(t);
+  const tool_input = { prompt: '起こし', delaySeconds: 30 };
+  assert.equal(recordScheduledWake({ session_id: 's', tool_name: 'ScheduleWakeup', tool_input: { ...tool_input, stop: true } }, { home }), false);
+  assert.equal(recordScheduledWake({ session_id: 's', tool_name: 'Other', tool_input }, { home }), false);
+  assert.equal(isScheduledWake({ session_id: 's', prompt: tool_input.prompt }, { home }), false);
 });

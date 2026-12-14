@@ -27,7 +27,7 @@ const CHECKS = {
     description: 'Vercel公式AIエージェントスキル集（UI/UX改善・React最適化）',
     check: async () => {
       try {
-        const out = execSync('npx skills list 2>&1', { timeout: 30000, encoding: 'utf-8' });
+        const out = execSync('npx skills list 2>&1', { timeout: 30000, encoding: 'utf-8', windowsHide: true });
         if (out.includes('vercel-labs/agent-skills') || out.includes('agent-skills')) {
           const version = out.match(/agent-skills[@\s]v?(\d+\.\d+\.\d+)/)?.[1] || 'unknown';
           return { status: 'installed', version, detail: out.split('\n').slice(0, 5).join('\n') };
@@ -43,13 +43,13 @@ const CHECKS = {
     description: 'Microsoft公式ブラウザ自動化MCPサーバー（70+ツール）',
     check: async () => {
       try {
-        const out = execSync('npx @playwright/mcp --version 2>&1 || npx playwright --version 2>&1', { timeout: 30000, encoding: 'utf-8' });
+        const out = execSync('npx @playwright/mcp --version 2>&1 || npx playwright --version 2>&1', { timeout: 30000, encoding: 'utf-8', windowsHide: true });
         const version = out.match(/(\d+\.\d+\.\d+)/)?.[1] || 'installed';
         return { status: 'installed', version, detail: out.trim() };
       } catch {
         // Check if playwright is at least installed as a library
         try {
-          execSync('npx playwright --version 2>&1', { timeout: 15000, encoding: 'utf-8' });
+          execSync('npx playwright --version 2>&1', { timeout: 15000, encoding: 'utf-8', windowsHide: true });
           return { status: 'partial', detail: 'Playwright CLIは利用可能ですがMCPサーバーが未確認です' };
         } catch {
           return { status: 'missing', detail: 'Playwright MCPがインストールされていません' };
@@ -71,7 +71,7 @@ const CHECKS = {
       ];
 
       try {
-        const out = execSync('blender --version 2>&1 || blender.exe --version 2>&1', { timeout: 10000, encoding: 'utf-8' });
+        const out = execSync('blender --version 2>&1 || blender.exe --version 2>&1', { timeout: 10000, encoding: 'utf-8', windowsHide: true });
         const version = out.match(/(\d+\.\d+)/)?.[1] || 'installed';
 
         // Check for Blender MCP addon directory
@@ -106,7 +106,7 @@ const CHECKS = {
 
       // Check if superpowers is globally installed
       try {
-        const out = execSync('npx superpowers --version 2>&1', { timeout: 15000, encoding: 'utf-8' });
+        const out = execSync('npx superpowers --version 2>&1', { timeout: 15000, encoding: 'utf-8', windowsHide: true });
         return { status: 'installed', version: out.trim() || 'present', detail: 'npx superpowers available' };
       } catch {
         return { status: 'missing', detail: 'Superpowers MCPが設定されていません' };
@@ -137,7 +137,7 @@ const CHECKS = {
 
       // Check if the git repo is cloned
       try {
-        const out = execSync('git ls-remote https://github.com/uditgoenka/autoresearch.git HEAD 2>&1', { timeout: 10000, encoding: 'utf-8' });
+        const out = execSync('git ls-remote https://github.com/uditgoenka/autoresearch.git HEAD 2>&1', { timeout: 10000, encoding: 'utf-8', windowsHide: true });
         return { status: 'available', detail: 'GitHubリポジトリはアクセス可能（未クローン）' };
       } catch {
         return { status: 'missing', detail: 'Autoresearchがインストールされていません' };
@@ -149,12 +149,12 @@ const CHECKS = {
     description: 'オープンソースエージェントランタイム（マルチエージェント・永続メモリ）',
     check: async () => {
       try {
-        const out = execSync('astra --version 2>&1 || npx astra --version 2>&1', { timeout: 15000, encoding: 'utf-8' });
+        const out = execSync('astra --version 2>&1 || npx astra --version 2>&1', { timeout: 15000, encoding: 'utf-8', windowsHide: true });
         return { status: 'installed', version: out.trim() || 'installed', detail: 'CLI available' };
       } catch {
         // Check Docker images
         try {
-          const dockerOut = execSync('docker images openastra 2>&1', { timeout: 10000, encoding: 'utf-8' });
+          const dockerOut = execSync('docker images openastra 2>&1', { timeout: 10000, encoding: 'utf-8', windowsHide: true });
           if (dockerOut.includes('openastra')) {
             return { status: 'partial', detail: 'Dockerイメージは存在しますがCLIが未インストールです' };
           }

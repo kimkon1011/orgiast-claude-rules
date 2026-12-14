@@ -1,4 +1,4 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-15 03:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-15 04:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 288
@@ -32,7 +32,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/15 02:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/15 03:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -226,7 +226,7 @@
 - 011・order-011-20261214-1826-011-inbound-sales-eef1be・完了・6件すべて判定済み（全件「不要」、社外返信なし）。summary-011.md に記録・期限なし・次:なし（アイドマの12/16確認は 1811-fae4e7 側で管理）
 - 011・order-011-20261214-1939-011-cheap-ai-optimize・進行中・是正(1)(2)は本番反映済み（PR #3984/#3985/#3988、nightly-repo 4a389a254、2026-12-14 22:31 JST）。完了条件の「是正後24時間の集計」を待っている・期限2026-12-15 12:00 JST（24時間集計の完了は 2026-12-15 22:32 JST 以降）・次:2026-12-15 22:32 JST 以降に、executor-usage.jsonl の 13:31:40Z〜翌13:31:40Z の health_probe 件数と jp_reply_draft の provider 別件数を集計し、summary-011.md の同指示ID節の下に追記して完了にする（auto-progress --start-w
 - 011・order-011-20261214-2150-011-kaizen-board-registration・進行中・Wiki 45 の PR がまだ無い。Codex は上限（12/15 00:39 まで）、DeepSeek は30分出力なしで停止した。このセッションは文脈上限のため引き継ぐ。014 とは擦り合わせ済み（mail-reply-90b0dd694b711357：提案を了承。追加点「反映内容に置き換え前の文も残す」は指示書に反映済み）。・期限2026-12-15 18:00・次:① work\codex-wiki45.md を `node tools/codex-do.mjs --prompt-file <それ> --cwd <work> --timeout 1800` で実行（00:39 以降。先に GLM `cheap-code --provider glm` も可）→ PR マージ・main から読み戻し。② 作戦ボード 1R
-- 011・order-011-20261214-2231-014-kaizen-037-038-to011-r1・進行中・主張ゲート（claim-gate）を Codex が実装中（worktree C:\Users\kimko\.claude\wt-claim-gate、ブランチ feat/claim-gate-kaizen-037-038）・期限2026-12-15 18:00・次:Codex 結果を検証 → PR → CI 合格後マージ → summary-011 / summary-014 に「回答20261214-2231」を記録
+- 011・order-011-20261214-2231-014-kaizen-037-038-to011-r1・完了・主張ゲートは PR #4012 で 2026-12-15 03:16 JST にマージ（93b75a9b1）。配置先で replay 26/26 一致、Stop ゲートの BLOCK と PASS を実測。summary-011 に記録済み・期限なし・次:なし（ボードへの反映は 011 の別作業で、期限 12/16 12:00）
 - 011・order-011-20261214-2238-011-sales-hiring-manual-posting・完了・マニュアル準拠の掲載手順と最終版原稿を summary-011（https://docs.google.com/document/d/1CatnAPpTTQYuD_q3RSmdASnMoFosj_AonZZ2fITK8kY/edit）に確定。追補2254（喫煙表記・ハローワーク除外）を反映済み・期限2026-12-18（全媒体の掲載）／2026-12-20（掲載開始目標）・次:ふわが第3節・第6節の手順どおり実行（写真の目視確認→12/15 Airワーク公開から）。1/15 に011が効果検証
 - 011・order-011-20261214-2254-011-sales-hiring-smoking-and-hellowork・完了・追補2点を2238セッションが summary-011（写し・全体summary末尾・Googleドキュメント 1CatnAPpTTQYuD_q3RSmdASnMoFosj_AonZZ2fITK8kY）へ反映。2254が読み戻しで確認（喫煙文言 原稿A・B・Airワーク欄、M6実施しない、12/16取り消し、12/20維持、追補ID明記、kim@=owner・期限なし・次:なし（掲載作業は 2238 の手順どおりふわが 12/15〜12/18 に実行）
 - 011・order-011-20261214-pace-011・金さん待ち・割当3件は実施済みで、summary-011（先頭の「指示ID 20261214-pace-011」節）と usage-011 に記録した。小川様あての古い下書き2通・FDL返信・採用の判断4点＋法定項目の文案・台帳ロックPR の4点が金さんの判断待ち・期限2026-12-15 19:00（KCT 2便目）／2026-12-15 20:00（本指示）／2026-12-17 18:00（採用の判断）・次:12/15 午前に KCT 2便目（kct-2nd-ship-20261215）の送り状と届け先を確認する。金さんの返事が来たら hiring-gaps.md を 1548 の原稿に反映する

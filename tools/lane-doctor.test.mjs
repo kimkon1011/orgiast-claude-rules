@@ -318,6 +318,25 @@ test('WSL 列挙失敗(null)＋ネイティブ書き込み失敗 → dead:physic
   assert.equal(r.lanes.codex.alive,false);
   assert.equal(r.lanes.codex.reason,'dead:physical_operation');
 });
+test('WSL 列挙成功でも空の Codex probe と verbose 列挙タイムアウトは physical_operation', async t => {
+  const h = fixture(t), calls = [];
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+    probe:async()=>({code:1,text:''}), runWsl:async(...args)=>{ calls.push(args); return {status:null,error:{code:'ETIMEDOUT'}}; },
+    notify:async()=>({delivered:'dm'}) });
+  assert.equal(r.lanes.codex.reason, 'dead:physical_operation');
+  assert.match(r.lanes.codex.tried, /wsl\.exe --list --verbose/);
+  assert.match(r.lanes.codex.userFix, /LxssManager/);
+  assert.deepEqual(calls, [['wsl.exe', ['--list', '--verbose'], {timeout:10_000,encoding:'utf8',windowsHide:true}]]);
+});
+test('空の Codex probe でも verbose 列挙成功なら probe_failed のまま', async t => {
+  const h = fixture(t); let calls = 0;
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+    probe:async()=>({code:1,text:''}), runWsl:async()=>{ calls++; return {status:0,stdout:'Ubuntu'}; },
+    notify:async()=>({delivered:'dm'}) });
+  assert.equal(calls, 1);
+  assert.equal(r.lanes.codex.reason, 'probe_failed');
+  assert.equal(r.lanes.codex.tried, undefined);
+});
 test('glm cooldown and explicitly tagged legacy history cannot block healthy Codex', t => {
   const h = fixture(t), until = now + 3600000;
   write(h, 'provider-cooldown.json', { glm: { until, reason: 'usage_limit' } });

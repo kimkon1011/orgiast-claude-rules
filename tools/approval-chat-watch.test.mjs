@@ -11,6 +11,7 @@ import { createLlmJudge } from './lib/ask-classifier.mjs';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'approval-chat-watch.json')));
 const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'approval-chat-watch', 'cases.json'))).messages;
+const REAL_CORPUS_DIR = process.env.APPROVAL_CHAT_WATCH_REAL_CORPUS_DIR || 'C:\\Users\\USER\\gb-reports\\kaizen-K044-testset';
 
 const askVerdict = { isAsk: true, isProgressQuestion: false, items: [{
   title: '備品の購入', decisionPoints: ['上限の承認'], deadlineAt: null, arrivalAt: '2026-12-16T10:00:00+09:00',
@@ -52,8 +53,11 @@ test('候補、ID、未来の必着から期限を逆算する', () => {
   assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], deadlineAt: '2020-01-01T00:00:00+09:00' }, FIX[0], CONFIG).deadlineAt, '2026-12-15T03:00:00.000Z');
 });
 
-test('実コーパスの依頼陽性14件と進捗確認陽性6件が前段を通る', () => {
-  const dir = 'C:\\Users\\USER\\gb-reports\\kaizen-K044-testset';
+test('実コーパスの依頼陽性14件と進捗確認陽性6件が前段を通る', t => {
+  const dir = REAL_CORPUS_DIR;
+  if (!fs.existsSync(path.join(dir, 'cases-real.json')) || !fs.existsSync(path.join(dir, 'corpus-muse-20261212-15.json'))) {
+    return t.skip('非公開の実データが無い環境');
+  }
   const cases = JSON.parse(fs.readFileSync(path.join(dir, 'cases-real.json'), 'utf8'));
   const corpus = JSON.parse(fs.readFileSync(path.join(dir, 'corpus-muse-20261212-15.json'), 'utf8')).messages;
   const byId = new Map(corpus.map(message => [String(message.id), message]));
@@ -245,6 +249,13 @@ test('replay は同じエンジンで登録漏れ・前倒し投稿・事故候�
 test('eval と replay は approval-chat-watch-eval のジョブ名を使う', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-eval-job-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'corpus-muse-20261212-15.json'), JSON.stringify({ messages: FIX }));
+  fs.writeFileSync(path.join(dir, 'cases-real.json'), JSON.stringify({
+    asks: [{ id: 'a1', expect: true, deadlineAt: '2026-12-15T03:00:00.000Z' }],
+    progressQuestions: [{ id: 'k1', expect: true, linksTo: 'a1' }],
+    resolution: [{ ask: 'a1', kimMessage: 'k2', expect: true }],
+    timeline: { ask: 'a1', replayFrom: '2026-12-14T16:25:00+09:00', replayTo: '2026-12-15T08:00:00+09:00', stepMinutes: 5 },
+  }));
   const jobs = [];
   const createJudge = (_provider, options) => {
     jobs.push(options.job);
@@ -254,7 +265,7 @@ test('eval と replay は approval-chat-watch-eval のジョブ名を使う', as
   await replay({ messages: [{ chatID: 'job', chatName: '案件', id: 'job-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' }],
     corpus: path.join(dir, 'unused.json'), from: '2026-12-15T09:00:00+09:00', to: '2026-12-15T09:15:00+09:00', step: 5, out: path.join(dir, 'replay'),
     config: CONFIG, deps: { createJudge, cacheFile: path.join(dir, 'replay-cache.json') } });
-  await evaluate('C:\\Users\\USER\\gb-reports\\kaizen-K044-testset', CONFIG,
+  await evaluate(dir, CONFIG,
     { createJudge, cacheFile: path.join(dir, 'eval-cache.json') });
   assert.ok(jobs.length >= 4);
   assert.deepEqual([...new Set(jobs)], ['approval-chat-watch-eval']);

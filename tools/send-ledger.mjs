@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
-import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel } from './lib/send-approval.mjs';
+import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel, normalizeRecipient } from './lib/send-approval.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
   verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, renderStatus,
-  hashBody, addresses, sameAddresses, jst, findLedgerApproval } from './lib/send-ledger.mjs';
+  hashBody, addresses, sameAddresses, jst, findLedgerApproval, extractExcerpts, supersedeRelated, resolveAddress, applyResolvedAddress, mailAt } from './lib/send-ledger.mjs';
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const iso = now => new Date(now).toISOString();
@@ -76,6 +76,11 @@ export async function registerApproval(state, input, cfg, deps, now) {
   // Never trust status, verifiedAt, sent, or history in inbox/CLI input.
   const verified = await verifyApproval(input, cfg, deps, now);
   const entry = createEntry(input, verified, cfg, now);
+  if (entry.approval.shownMessageID) {
+    const shown = await getMessageById(entry.approval.chatID, entry.approval.shownMessageID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages });
+    if (shown && isAi(shown, cfg) && !shown.isDeleted && Date.parse(messageAt(shown)) < Date.parse(entry.approval.approvalAt))
+      entry.excerpts = extractExcerpts(messageText(shown), entry.approval.kimQuote);
+  }
   if (input.targetChatID) entry.targetChatID = input.targetChatID;
   const previous = itemsOf(state).filter(e => e.approval.chatID === entry.approval.chatID && e.approval.shownMessageID
     && e.approval.shownMessageID === entry.approval.shownMessageID && e.bodyHash === entry.bodyHash);
@@ -83,7 +88,7 @@ export async function registerApproval(state, input, cfg, deps, now) {
     entry.status = 'needs_full_text'; entry.statusReason = 'この提示の承認は既に送信に使用済みです'; entry.approval.verifiedAt = null;
   }
   const old = previous.find(e => ['needs_full_text', 'approved', 'blocked'].includes(e.status) && !e.sendAttemptAt && !e.sent?.messageId);
-  if (entry.status === 'approved' && old) {
+  if (entry.status === 'approved' && old && old.status !== 'needs_full_text') {
     // A clarification of the same shown send updates that one row. It is not
     // evidence of an actual later send, so do not mark it superseded.
     entry.id = old.id; entry.createdAt = old.createdAt;
@@ -92,14 +97,15 @@ export async function registerApproval(state, input, cfg, deps, now) {
       previousApprovalMessageID: old.approval.approvalMessageID }];
   }
   state.items[entry.id] = entry;
+  supersedeRelated(state, entry, now);
   deps.emit?.(`${iso(now)} intake ${entry.id} ${entry.status}`);
   return entry;
 }
-const candidatePattern = /送って|おくって|送信して|それで(?:お|送)|これで|承認|\bOK\b|オッケー|すすめて|進めて|^はい[。！!\s]*$/i;
+const candidatePattern = /送って|おくって|送信して|この文(?:面|案)で.+へ送信する|それで(?:お|送)|これで|承認|\bOK\b|オッケー|すすめて|進めて|^はい[。！!\s]*$/i;
 function candidateKind(reply, directlyAfterShow) {
   const text = messageText(reply), classification = classifyKimReply(text, { directlyAfterShow });
   if (['REJECT', 'QUESTION', 'IDENTITY_ONLY', 'DATETIME_ONLY'].includes(classification.kind)) return false;
-  return classification.kind === 'APPROVE' || candidatePattern.test(text) && /送って|おくって|送信して|すすめて|進めて/.test(text);
+  return classification.kind === 'APPROVE' || candidatePattern.test(text) && /送って|おくって|送信して|すすめて|進めて|この文(?:面|案)で.+へ送信する/.test(text);
 }
 function deterministicInput(candidate) {
   const shown = candidate.shown, blocks = extractShownBlocks(messageText(shown));
@@ -108,7 +114,24 @@ function deterministicInput(candidate) {
   const explicitTo = text.match(/(?:^|\n)(?:To|宛先(?:アドレス)?|メールアドレス)[:：]\s*([^\n]+)/i)?.[1];
   const to = channel === 'mail' ? addresses(b.recipient).length ? addresses(b.recipient) : addresses(explicitTo) : b.recipient;
   return { isExternalSend: true, channel, to, toName: b.recipient, subject: text.match(/(?:^|\n)件名[:：]\s*([^\n]+)/)?.[1] || '',
-    bodyText: b.body, kind: channel === 'mail' && !to.length ? 'summary_only' : 'full' };
+    bodyText: b.body, kind: 'full', shownMessageID: shown.id };
+}
+export function presentationCandidates(history, reply, cfg) {
+  const ai = history.filter(s => isAi(s, cfg) && !s.isDeleted);
+  const latest = ai.at(-1);
+  const name = normalizeRecipient(messageText(reply).match(/この文(?:面|案)で(.+?)へ/)?.[1] || '').replace(/グループ$/, '').replace(/^(?:LINE|Messenger|Beeper)$/i, '');
+  const referredTime = messageText(latest).match(/(\d{1,2}:\d{2})に.*(?:出した|提示)/)?.[1];
+  const rank = s => {
+    const text = messageText(s), first = normalizeBody(text).split('\n')[0];
+    const full = /【送信文面】/.test(text) || /(?:^|\n)(?:---+|——+)\s*\n[\s\S]{150,}?\n(?:---+|——+)/.test(text)
+      || text.length >= 40 && first.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(first)
+      || text.length >= 150 && /^(?:件名[:：]|株式会社|有限会社)/.test(first);
+    const named = name && normalizeRecipient(text).includes(name);
+    const referenced = /提示済み|この版で送|\d{1,2}:\d{2}に.*(?:出した|提示)/.test(text) && /[「『][^」』]{40,}[」』]/.test(text);
+    return (named ? 8 : 0) + (full ? 4 : 0) + (referenced ? 6 : 0) + (full && referredTime && jst(messageAt(s)).time === referredTime.padStart(5, '0') ? 16 : 0);
+  };
+  const preferred = ai.filter(s => rank(s)).reverse().sort((a, b) => rank(b) - rank(a));
+  return [...new Map([latest, ...preferred].filter(Boolean).map(s => [s.id, s])).values()].slice(0, 5);
 }
 export async function autoIntake(state, cfg, deps, now) {
   state.kimActivity ||= {};
@@ -126,11 +149,14 @@ export async function autoIntake(state, cfg, deps, now) {
         if (!isKim(m, cfg) || Date.parse(messageAt(m)) < Date.parse(cutoff)
           || messageAt(m) === previous?.at && String(m.id) === previous.id || !candidatePattern.test(messageText(m))) continue;
         if (itemsOf(state).some(e => e.approval.chatID === chat.chatID && e.approval.approvalMessageID === m.id)) continue;
-        const history = eligible.slice(Math.max(0, i - cfg.scan.shownLimit), i).filter(s => Date.parse(messageAt(m)) - Date.parse(messageAt(s)) <= cfg.scan.lookbackHours * 3600000);
+        const history = eligible.slice(0, i).filter(s => Date.parse(messageAt(m)) - Date.parse(messageAt(s)) <= cfg.scan.lookbackHours * 3600000);
         const shown = history.findLast(s => isAi(s, cfg) && !s.isDeleted);
         if (!candidateKind(m, eligible[i - 1]?.id === shown?.id)) continue;
         const key = `${chat.chatID}:${m.id}`;
-        candidates.set(key, { key, chat, reply: m, shown });
+        const shownCandidates = presentationCandidates(history, m, cfg);
+        const contexts = Object.fromEntries(shownCandidates.map(s => [s.id, history.filter(h => isAi(h, cfg) && Date.parse(messageAt(h)) < Date.parse(messageAt(s))
+          && Date.parse(messageAt(s)) - Date.parse(messageAt(h)) < 3 * 60000).slice(-1).map(h => messageText(h).split('\n\n')[0]).join('\n')]));
+        candidates.set(key, { key, chat, reply: m, shown, shownCandidates, contexts });
       }
       if (eligible.length) state.cursors[chat.chatID] = { at: messageAt(eligible.at(-1)), id: eligible.at(-1).id };
     } catch (error) { noteError(state, `scan:${chat.chatID}`, error, now); }
@@ -149,18 +175,22 @@ export async function autoIntake(state, cfg, deps, now) {
   state.llmUsageByDay[day] ||= 0;
   for (let i = 0; i < unresolved.length; i += Math.min(8, cfg.scan.batchSize)) {
     const batch = unresolved.slice(i, i + Math.min(8, cfg.scan.batchSize));
-    let result;
+    const result = new Array(batch.length);
     for (const provider of [cfg.llmProvider, cfg.llm2Provider]) {
+      const missing = batch.map((candidate, index) => ({ candidate, index })).filter(({ index }) => typeof result[index]?.isExternalSend !== 'boolean');
+      if (!missing.length) break;
       if (state.llmUsageByDay[day] >= cfg.dailyLlmBudget) break;
       state.llmUsageByDay[day]++;
       await deps.save(state, now);
       try {
-        result = await deps.extract(batch.map(c => ({ id: c.key, shown: messageText(c.shown), instruction: messageText(c.reply) })), provider);
-        if (!Array.isArray(result) || result.length !== batch.length) throw Error('LLM抽出形式不正');
-        break;
-      } catch (error) { result = undefined; noteError(state, 'extraction', error, now); }
+        const extracted = await deps.extract(missing.map(({ candidate: c }) => ({ id: c.key, shownMessageID: c.shown.id, shown: messageText(c.shown),
+          candidates: (c.shownCandidates || [c.shown]).map(s => ({ shownMessageID: s.id, at: messageAt(s), text: messageText(s) })), instruction: messageText(c.reply) })), provider);
+        if (!Array.isArray(extracted) || extracted.length !== missing.length) throw Error('LLM抽出形式不正');
+        extracted.forEach((raw, index) => { if (typeof raw?.isExternalSend === 'boolean') result[missing[index].index] = raw; });
+        if (extracted.some(raw => typeof raw?.isExternalSend !== 'boolean')) throw Error(extracted.find(raw => raw?.error)?.error || 'LLM抽出形式不正');
+      } catch (error) { noteError(state, 'extraction', error, now); }
     }
-    if (result) for (let n = 0; n < batch.length; n++) {
+    for (let n = 0; n < batch.length; n++) {
       const raw = result[n];
       if (!raw || typeof raw.isExternalSend !== 'boolean') continue;
       work.push({ candidate: batch[n], extracted: { ...raw, to: raw.toAddress || raw.recipientName,
@@ -171,22 +201,112 @@ export async function autoIntake(state, cfg, deps, now) {
     if (x.isExternalSend === false) { candidates.delete(c.key); continue; }
     try {
       const input = { ...x, source: 'auto-intake', approval: { chatID: c.chat.chatID, chatTitle: c.chat.name || c.chat.chatID,
-        approvalMessageID: c.reply.id, shownMessageID: c.shown?.id } };
-      if (x.kind !== 'full' || !['mail', 'line', 'messenger', 'beeper'].includes(normalizeChannel(x.channel))
-        || normalizeChannel(x.channel) === 'mail' && !addresses(x.to).length) input.bodyText = '';
+        approvalMessageID: c.reply.id, shownMessageID: x.shownMessageID || c.shown?.id } };
+      const sources = c.shownCandidates || [c.shown];
+      let selected = sources.find(s => s?.id === String(input.approval.shownMessageID));
+      // A model can copy the right body but return the adjacent explanation's ID.
+      // Repair only a unique verbatim source among the already bounded candidates.
+      if (input.bodyText && (!selected || !normalizeBody(messageText(selected)).includes(normalizeBody(input.bodyText)))) {
+        const exact = sources.filter(s => normalizeBody(messageText(s)).includes(normalizeBody(input.bodyText)));
+        if (exact.length === 1) { selected = exact[0]; input.approval.shownMessageID = selected.id; }
+      }
+      if (x.shownMessageID && !(c.shownCandidates || [c.shown]).some(s => s?.id === String(x.shownMessageID))) {
+        if (!selected || selected.id !== input.approval.shownMessageID) { input.approval.shownMessageID = c.shown?.id; input.bodyText = ''; }
+      }
+      const context = c.contexts?.[selected?.id] || '';
+      const route = `${messageText(c.reply)}\n${context}`.match(/Messenger|LINE|Beeper/i)?.[0];
+      if (route) input.channel = normalizeChannel(route);
+      const targetName = context.match(/(?:Messenger|LINE|Beeper)(?:グループ)?[「『]([^」』]+)[」』]/i)?.[1];
+      if (targetName) input.targetName = targetName;
+      if (normalizeChannel(input.channel) === 'mail') {
+        input.to = addresses(input.to).filter(a => addresses(messageText(selected)).includes(a));
+        input.bodyText = normalizeBody(String(input.bodyText || '').replace(/^件名[:：][^\n]*\n/, ''));
+      }
+      if (x.kind !== 'full' || !['mail', 'line', 'messenger', 'beeper'].includes(normalizeChannel(x.channel))) input.bodyText = '';
       const e = await registerApproval(state, input, cfg, deps, now);
       e.lastKimAt = state.kimActivity[c.chat.chatID] || messageAt(c.reply);
       candidates.delete(c.key);
     } catch (error) { noteError(state, `candidate:${c.key}`, error, now); }
   }
   state.pendingCandidates = [...candidates.values()];
+  if (!state.pendingCandidates.length) state.errors = state.errors.filter(e => e.scope !== 'extraction');
   for (const e of itemsOf(state)) if (state.kimActivity[e.approval.chatID]) e.lastKimAt = state.kimActivity[e.approval.chatID];
 }
+export async function flushNotices(state, cfg, deps, now) {
+  const groups = new Map();
+  for (const current of itemsOf(state).filter(e => e.pendingNotice)) {
+    const entry = state.items[current.id] = await readback(current, cfg, deps, now);
+    supersedeRelated(state, entry, now);
+    if (!PENDING.has(entry.status) || entry.status === 'needs_full_text') { delete entry.pendingNotice; continue; }
+    const stage = entry.pendingNotice.stage;
+    if (!decide(now, entry, cfg).some(a => a.type === 'post' && a.stage === stage)) { delete entry.pendingNotice; continue; }
+    if (!groups.has(entry.approval.chatID)) groups.set(entry.approval.chatID, []);
+    groups.get(entry.approval.chatID).push(entry.id);
+  }
+  for (const [chatID, ids] of groups) {
+    // Read again for each chat immediately before reconstructing its exact gate payload.
+    const entries = [];
+    for (const id of ids) {
+      const entry = state.items[id] = await readback(state.items[id], cfg, deps, deps.clock?.() || now);
+      supersedeRelated(state, entry, now);
+      if (PENDING.has(entry.status) && entry.status !== 'needs_full_text' && entry.pendingNotice) entries.push(entry);
+      else delete entry.pendingNotice;
+    }
+    if (!entries.length) continue;
+    const stages = Object.fromEntries(entries.map(e => [e.id, e.pendingNotice.stage]));
+    for (const entry of entries) {
+      entry.pendingNotice.at = iso(now);
+      entry.kimNotices.push({ at: iso(now), stage: entry.pendingNotice.stage, chatID, result: 'uncertain' });
+    }
+    await deps.save(state, now);
+    try {
+      const text = entries.map(e => buildKimPost(e, stages[e.id], now)).join('\n\n');
+      const result = await deps.post({ chatID, text, sendLedgerGate: { ids: entries.map(e => e.id), stages } });
+      if (!result?.ok) throw Error('Beeper投稿の受付を確認できません');
+      for (const entry of entries) {
+        Object.assign(entry.kimNotices.at(-1), { result: 'posted', messageID: result.pendingMessageID });
+        deps.emit?.(`${iso(now)} notice ${entry.id} ${stages[entry.id]}`);
+      }
+    } catch (error) { noteError(state, `post:${chatID}`, error, now); }
+    finally {
+      for (const entry of entries) delete entry.pendingNotice;
+      await deps.save(state, now);
+    }
+  }
+}
 export async function escalate(state, id, cfg, deps, now) {
-  let entry = state.items[id];
+  let entry = state.items[id] = await readback(state.items[id], cfg, deps, now);
+  supersedeRelated(state, entry, now);
   for (const action of decide(now, entry, cfg)) {
+    if (!PENDING.has(entry.status)) break;
     try {
       if (action.type === 'transfer') {
+        if (action.target === cfg.hostPC) {
+          // The host never queues work to its own possibly stalled order poller.
+          entry = state.items[id] = await readback(entry, cfg, deps, now);
+          if (entry.status === 'sent_verified') { supersedeRelated(state, entry, now); break; }
+          const rows = await readChat(entry.approval.chatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages, limit: cfg.scan.pageSize });
+          const busy = rows.some(m => isAi(m, cfg) && !m.isDeleted && Date.parse(messageAt(m)) >= Date.parse(entry.approval.approvalAt)
+            && Date.parse(now) - Date.parse(messageAt(m)) >= 0 && Date.parse(now) - Date.parse(messageAt(m)) < 15 * 60000
+            && /送信中|送信します|送信に入りました|送っています/.test(messageText(m)));
+          const code = entry.channel !== 'mail' ? 'UNSUPPORTED_CHANNEL' : entry.addressPending || !addresses(entry.to).length || !entry.addressEvidence
+            ? 'ADDRESS_UNRESOLVED' : entry.lastReadbackError ? 'READBACK_MISSING' : busy ? 'FUWA_SENDING' : null;
+          entry.escalations.push({ at: iso(now), step: entry.escalations.length + 1, target: cfg.hostPC, cause: action.cause, direct: true, attempted: !code });
+          entry.executor = cfg.hostPC;
+          await deps.save(state, now);
+          deps.emit?.(`${iso(now)} transfer ${id} ${cfg.hostPC} direct`);
+          if (code) {
+            const reasons = { ADDRESS_UNRESOLVED: '送信先アドレスの根拠が未確認です', READBACK_MISSING: '送信実績を確認できません', FUWA_SENDING: 'ふわの送信中発言から15分以内です', UNSUPPORTED_CHANNEL: 'この実行口はメールのみ対応しています' };
+            await blockEntry(state, id, reasons[code], code, cfg, { ...deps, deferLedgerPosts: true }, now);
+          } else {
+            if (entry.status === 'blocked' && !entry.sendAttemptAt) state.items[id] = transition(entry, 'approved', 'ホストで承認を再照合して実行', now);
+            await (deps.executeEntry || executeEntry)(state, id, cfg, { ...deps, deferLedgerPosts: true }, now);
+          }
+          entry = state.items[id];
+          // Recompute notices after the execution (which may have sent or blocked).
+          await escalate(state, id, cfg, { ...deps, deferLedgerPosts: true }, now);
+          break;
+        }
         let result = {};
         if (action.target === 'fuwa') {
           const outboxFile = `push-outbox/send-ledger-${entry.id}.md`;
@@ -196,27 +316,17 @@ export async function escalate(state, id, cfg, deps, now) {
         if (action.target) entry.executor = action.target;
         deps.emit?.(`${iso(now)} transfer ${id} ${action.target || 'ladder-exhausted'} ${action.cause}`);
       } else if (action.type === 'inbox') {
+        entry = state.items[id] = await readback(entry, cfg, deps, now);
+        if (!PENDING.has(entry.status)) { supersedeRelated(state, entry, now); break; }
         const text = buildKimPost(entry, action.stage, now);
         await deps.addInbox({ id, stage: action.stage, text, dedupeKey: `${id}:${action.stage}` });
         entry.kimNotices.push({ at: iso(now), stage: action.stage, chatID: entry.approval.chatID, result: 'inbox', inbox: true });
-      } else if (action.type === 'post') {
-        entry.pendingNotice = { stage: action.stage, at: iso(now) };
-        await deps.save(state, now); // The post gate reconstructs exactly this persisted version.
-        const text = buildKimPost(entry, action.stage, now);
-        const notice = { at: iso(now), stage: action.stage, chatID: entry.approval.chatID, result: 'uncertain' };
-        entry.kimNotices.push(notice);
-        await deps.save(state, now); // A crash after acceptance must not re-post blindly.
-        try {
-          const result = await deps.post({ chatID: entry.approval.chatID, text, sendLedgerGate: { ids: [id], stages: { [id]: action.stage } } });
-          if (!result?.ok) throw Error('Beeper投稿の受付を確認できません');
-          notice.result = 'posted'; notice.messageID = result.pendingMessageID;
-          deps.emit?.(`${iso(now)} notice ${id} ${action.stage}`);
-        } finally { delete entry.pendingNotice; }
-      }
+      } else if (action.type === 'post') entry.pendingNotice = { stage: action.stage, at: iso(now) };
       entry.updatedAt = iso(now);
       await deps.save(state, now);
     } catch (error) { noteError(state, `${id}:${action.type}`, error, now); }
   }
+  if (!deps.deferLedgerPosts) await flushNotices(state, cfg, deps, now);
 }
 export async function blockEntry(state, id, reason, code, cfg, deps, now) {
   const entry = state.items[id];
@@ -235,14 +345,43 @@ export async function blockEntry(state, id, reason, code, cfg, deps, now) {
   return state.items[id];
 }
 const failure = (code, text) => Object.assign(Error(text), { code });
+export async function setAddress(state, id, input, cfg, deps, now) {
+  const entry = state.items[id], to = addresses(input.to), cc = addresses(input.cc);
+  if (!entry || !PENDING.has(entry.status) || entry.channel !== 'mail' || !input.by || !to.length) throw Error('未解消のメール台帳ID・--to・--byが必要です');
+  if (entry.sendAttemptAt || entry.sent?.messageId) throw Error('送信試行済みの宛先は変更できません');
+  const after = Date.parse(now) - 365 * 86400000, evidence = [];
+  for (const address of [...new Set([...to, ...cc])]) {
+    let found;
+    for (const user of cfg.mailboxes) {
+      let pageToken;
+      for (let page = 0; page < cfg.scan.maxPages; page++) {
+        const result = await deps.searchGmail({ user, query: `(from:${address} OR to:${address}) after:${Math.floor(after / 1000)}`, max: cfg.readbackMax, withBody: false, pageToken });
+        const m = (result.messages || []).find(m => m.id && !m.labels?.includes('DRAFT') && mailAt(m) >= after && mailAt(m) <= Date.parse(now)
+          && [...addresses(m.from), ...addresses(m.to)].includes(address));
+        if (m) { found = { address, messageId: m.id, mailbox: user }; break; }
+        pageToken = result.nextPageToken; if (!pageToken) break;
+      }
+      if (found) break;
+    }
+    if (!found) throw failure('ADDRESS_UNVERIFIED', `${address} の過去365日のやり取りを確認できません`);
+    evidence.push(found);
+  }
+  state.items[id] = applyResolvedAddress(entry, { to, cc, ...(input.threadId !== undefined ? { threadId: input.threadId } : {}),
+    addressEvidence: { method: 'history-365', by: input.by, at: iso(now), messages: evidence }, updatedAt: iso(now) }, now);
+  await deps.save(state, now); return state.items[id];
+}
 export async function executeEntry(state, id, cfg, deps, now, { dryRun = false } = {}) {
   let entry = state.items[id];
   if (!entry) throw Error('台帳IDがありません');
   if (!PENDING.has(entry.status)) return entry;
   try {
+    entry.executor = cfg.hostPC;
+    entry.executionAttempts = [...(entry.executionAttempts || []), { at: iso(now), executor: cfg.hostPC }];
     if (entry.channel !== 'mail') throw failure('UNSUPPORTED_CHANNEL', 'この実行口はメールのみ対応しています');
     const verified = await verifyApproval(entry, cfg, deps, now);
     if (!verified.ok) throw failure('APPROVAL_UNVERIFIED', verified.reason);
+    if (!cfg.mailboxes.includes(entry.from)) throw failure('SENDER_NOT_DELEGATED', '差出人が委任済みメールボックスではありません');
+    if (entry.addressPending || !addresses(entry.to).length) throw failure('ADDRESS_UNRESOLVED', '送信先アドレスが未解決です');
     entry.approval = verified.approval;
     entry.lastKimAt = verified.lastKimAt || entry.lastKimAt;
     entry = state.items[id] = await readback(entry, cfg, deps, now);
@@ -250,7 +389,6 @@ export async function executeEntry(state, id, cfg, deps, now, { dryRun = false }
     if (entry.lastReadbackError) throw failure('READBACK_MISSING', entry.lastReadbackError.message);
     if (entry.sendAttemptAt || entry.sent?.messageId) throw failure('READBACK_MISSING', '送信受付が未確定のため再送せず、実績の読み戻しを継続します');
     if (entry.status !== 'approved') throw failure('APPROVAL_UNVERIFIED', 'approved 状態の承認だけ実行できます');
-    if (!cfg.mailboxes.includes(entry.from)) throw failure('SENDER_NOT_DELEGATED', '差出人が委任済みメールボックスではありません');
     await deps.checkRoute(entry);
     if (dryRun) return { ...entry, dryRun: true };
     if (!entry.draftId) {
@@ -285,23 +423,29 @@ export async function executeEntry(state, id, cfg, deps, now, { dryRun = false }
   }
 }
 export async function watchOnce(state, cfg, deps, now) {
+  deps = { ...deps, deferLedgerPosts: true };
   let requests = [];
   try { requests = await deps.readInbox(); } catch (error) { noteError(state, 'inbox', error, now); }
   for (const request of requests) {
     if (state.inboxProcessed.includes(request.id)) continue;
     try {
       if (request.error) throw Error(request.error);
-      await registerApproval(state, { ...request.input, source: 'inbox' }, cfg, deps, now); state.inboxProcessed.push(request.id);
+      if (request.input.command === 'set-address') await setAddress(state, request.input.id, request.input, cfg, deps, now);
+      else await registerApproval(state, { ...request.input, source: 'inbox' }, cfg, deps, now);
+      state.inboxProcessed.push(request.id);
     }
     catch (error) { noteError(state, `inbox:${request.id}`, error, now); }
   }
   try { await autoIntake(state, cfg, deps, now); } catch (error) { noteError(state, 'scan', error, now); }
   for (const entry of itemsOf(state).filter(e => PENDING.has(e.status))) {
     const checkedAt = deps.clock?.() || now;
-    const checked = state.items[entry.id] = await readback(entry, cfg, deps, checkedAt);
+    const resolved = await resolveAddress(state.items[entry.id], cfg, deps, checkedAt);
+    const checked = state.items[entry.id] = await readback(resolved, cfg, deps, checkedAt);
+    supersedeRelated(state, checked, checkedAt);
     if (entry.status !== checked.status) deps.emit?.(`${iso(checkedAt)} ${entry.id} ${checked.status}`);
     await escalate(state, entry.id, cfg, deps, deps.clock?.() || now);
   }
+  await flushNotices(state, cfg, deps, deps.clock?.() || now);
   await deps.save(state, now);
   return state;
 }
@@ -353,6 +497,7 @@ export const HELP = `send-ledger: 承認 → 送信 → 送信実績の読み戻
   approve --chat <chatID> --approval-msg <id> --shown-msg <id> --channel <mail|line|messenger|beeper> --to <addr|name>
     (--body-file <file> | --body-from-shown) [--cc <addr>] [--subject <text>] [--from <addr>] [--thread-id <id>] [--draft-id <id>] [--case <name>] [--by <name>]
   request --file <json>
+  set-address <id> --to <addrs> [--cc <addrs>] [--thread-id <id>] --by <名前>
   execute <id> [--dry-run]
   block <id> --reason <text> [--code <code>] [--by <name>]
   resolve <id> --status sent_verified|superseded|withdrawn --evidence <messageId> --by <name>
@@ -386,16 +531,19 @@ export async function main(argv = process.argv.slice(2), injected) {
     const deps = injected || await (await import('./lib/send-ledger-adapters.mjs')).liveDependencies({ home, dir, cfg, dryRun: !!a['dry-run'] });
     const io = a['dry-run'] ? { ...deps, save: async () => {}, write: async () => {}, appendOrder: async () => ({}),
       addInbox: async () => {}, post: async () => ({ ok: true, pendingMessageID: 'dry-run' }), request: async () => {},
+      executeEntry: (state, id, cfg, deps, now) => executeEntry(state, id, cfg, deps, now, { dryRun: true }),
       extract: async () => { throw Error('dry-runではLLMを呼びません'); } } : deps;
     if (a.command === 'canary') { console.log(JSON.stringify(await io.canary())); return 0; }
     if (a.command === 'request') { await io.request(readJson(a.file)); return 0; }
     if (a.command === 'watch') await watchOnce(state, cfg, io, now);
+    else if (a.command === 'set-address') await setAddress(state, a.id, { to: a.to, cc: a.cc, threadId: a['thread-id'], by: a.by }, cfg, io, now);
     else if (a.command === 'execute') await executeEntry(state, a.id, cfg, io, now, { dryRun: !!a['dry-run'] });
     else if (a.command === 'block') { if (!a.reason) throw Error('--reasonが必要です'); await blockEntry(state, a.id, a.reason, a.code, cfg, io, now); }
     else if (a.command === 'resolve') await resolveEntry(state, a.id, a.status, a.evidence, a.by, cfg, io, now);
     else if (a.command === 'approve') {
       if (!a.chat || !a['approval-msg'] || !a['shown-msg'] || !a.channel || !a.to || Boolean(a['body-file']) === Boolean(a['body-from-shown'])) throw Error('approveの必須引数が不足、または本文指定が重複しています');
       const input = { channel: a.channel, to: a.channel === 'mail' ? addresses(a.to) : a.to, cc: addresses(a.cc), subject: a.subject, from: a.from,
+        toName: a.channel === 'mail' && !addresses(a.to).length ? a.to : undefined,
         threadId: a['thread-id'], draftId: a['draft-id'], caseName: a.case, by: a.by,
         approval: { chatID: a.chat, approvalMessageID: a['approval-msg'], shownMessageID: a['shown-msg'] } };
       const shown = await getMessageById(a.chat, a['shown-msg'], { listMessages: io.listMessages, maxPages: cfg.scan.maxPages });

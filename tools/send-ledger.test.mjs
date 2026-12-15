@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { registerApproval, executeEntry, blockEntry, watchOnce, autoIntake, resolveEntry, replay, withLedgerLock, loadLedger, writeAtomic, reserveApprovals, main } from './send-ledger.mjs';
+import { registerApproval, executeEntry, blockEntry, watchOnce, autoIntake, resolveEntry, replay, withLedgerLock, loadLedger, writeAtomic, reserveApprovals, main, setAddress, escalate } from './send-ledger.mjs';
 import { buildKimPost, itemsOf, emptyLedger, renderStatus } from './lib/send-ledger.mjs';
 import { cfg, clock, scenario, approved } from './test-fixtures/send-ledger/helpers.mjs';
 
@@ -14,13 +14,14 @@ const temp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledg
 test('Q9 replay: approved -> blocked -> fuwa + inbox + exact post -> unsent60 -> verified, never order-014', async () => {
   const output = [], result = await replay(q9(), cfg, line => output.push(line));
   const active = itemsOf(result.state).find(e => e.status === 'sent_verified');
-  assert.equal(itemsOf(result.state).length, 1, 'one send remains one row across clarification');
+  assert.equal(itemsOf(result.state).filter(e => e.status !== 'superseded').length, 1, 'one active send remains across clarification');
+  assert.equal(itemsOf(result.state).find(e => e.status === 'superseded').evidence, active.id);
   assert(active); assert.equal(active.sent.messageId, 'sent-1602');
   assert(result.effects.some(e => e.type === 'write' && e.file === `push-outbox/send-ledger-${active.id}.md`));
   assert.equal(result.effects.filter(e => e.type === 'order').length, 0);
   const posts = result.effects.filter(e => e.type === 'post'); assert.equal(posts.length, 2);
   assert.equal(result.effects.filter(e => e.type === 'inbox' && e.stage === 'blocked').length, 1);
-  assert.equal(posts[0].sendLedgerGate.stages[active.id], 'blocked'); assert.match(posts[1].text, /振り替えまで実施済み/); assert.match(posts[1].text, /判断が要る1点/);
+  assert.equal(posts[0].sendLedgerGate.stages[active.id], 'blocked'); assert.match(posts[1].text, /振り替えまで実施済み/); assert.match(posts[1].text, /送れない理由『fixture gate refused』の解き方の指示が要ります/);
   const intermediate = await replay({ ...q9(), timeline: q9().timeline.slice(0, 2) }, cfg, () => {});
   const blocked = itemsOf(intermediate.state).find(e => e.status === 'blocked');
   assert.equal(posts[0].text, buildKimPost(blocked, 'blocked', q9().timeline[1].at));
@@ -30,6 +31,8 @@ test('Q9 replay: approved -> blocked -> fuwa + inbox + exact post -> unsent60 ->
 test('Tango-style readback precedes alerts, and counterfactual posts once in active quiet-hour chat', async () => {
   for (const alreadySent of [true, false]) {
     const s = scenario({ time: '22:12', shownAt: '22:10', reply: 'それでおくって' });
+    // Isolate notice/readback behavior from actual execution in this test.
+    s.deps.executeEntry = async () => {};
     // Actual subsequent Kim activity is required by the quiet-hour exception.
     s.messages.push({ id: 'recent', chatID: 'fixture-chat', at: clock('22:50'), senderID: cfg.kimSenderIDs[0], text: '別件の報告を読みました' });
     if (alreadySent) s.mail.push({ id: 'sent-2235', at: clock('22:35'), to: s.input.to, cc: [], subject: s.input.subject, body: s.input.bodyText, labels: ['SENT'] });
@@ -47,15 +50,15 @@ test('C-13 undelegated sender blocks, transfers and requests only a decision', a
   assert(s.effects.some(e => e.type === 'write')); assert.match(s.effects.find(e => e.type === 'post').text, /判断が要る1点/);
   assert(!s.effects.some(e => e.type === 'send'));
 });
-test('#68 instruction without a full show queues fuwa immediately then notifies at 60 minutes', async () => {
+test('#68 instruction without a full show queues fuwa and one inbox immediately, never posts to Beeper', async () => {
   const s = scenario(); s.messages.shift();
   await watchOnce(s.state, cfg, s.deps, clock('08:00'));
   const entry = itemsOf(s.state)[0]; assert.equal(entry.status, 'needs_full_text');
   assert.match(s.effects.find(e => e.type === 'write').text, /全文を【送信文面】/);
   assert.equal(s.effects.filter(e => e.type === 'post').length, 0);
   await watchOnce(s.state, cfg, s.deps, clock('08:53'));
-  assert.equal(s.effects.filter(e => e.type === 'post').length, 1);
-  assert.equal(s.effects.find(e => e.type === 'post').sendLedgerGate.stages[entry.id], 'needs_full_text');
+  assert.equal(s.effects.filter(e => e.type === 'post').length, 0);
+  assert.equal(s.effects.filter(e => e.type === 'inbox' && e.stage === 'needs_full_text').length, 1);
 });
 test('non-approval identity, question and reaction are never auto-registered', async () => {
   for (const reply of ['AはBさん', 'それで送っていいですか？', '👍', 'はい']) {
@@ -233,4 +236,135 @@ test('a dead process lock is recovered, while a live process lock is retained', 
   fs.writeFileSync(path.join(dir, 'state.lock'), JSON.stringify({ pid: child.pid, at: clock('08:00') }));
   await withLedgerLock(dir, async () => { assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'state.lock'), 'utf8')).pid, process.pid); });
   assert(fs.readdirSync(dir).some(name => name.startsWith('state.lock.abandoned.')));
+});
+
+test('LLM selects an older presentation among five candidates; exact source is reverified', async () => {
+  const s = scenario();
+  s.messages[0].text = '---\n' + s.input.bodyText.repeat(5) + '\n---';
+  s.input.bodyText = s.input.bodyText.repeat(5);
+  s.messages.push({ id: 'explanation', chatID: 'fixture-chat', senderID: '@muse_assistant_fixture', at: clock('07:50'), text: '先ほどの提示済みの文面で送ります。' });
+  s.deps.extract = async batch => {
+    assert(batch[0].candidates.length <= 5); assert(batch[0].candidates.some(c => c.shownMessageID === 'shown'));
+    return [{ isExternalSend: true, channel: 'mail', recipientName: '架空商事', toAddress: '', kind: 'full', shownMessageID: 'shown', bodyVerbatim: s.input.bodyText }];
+  };
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  const entry = itemsOf(s.state)[0];
+  assert.equal(entry.status, 'approved'); assert.equal(entry.addressPending, true); assert.equal(entry.approval.shownMessageID, 'shown');
+});
+
+test('set-address requires every To and Cc address to have a recent real exchange; request is supported', async () => {
+  const s = await approved();
+  s.entry.to = []; s.entry.addressPending = true;
+  s.mail.push({ id: 'known-history', from: 'known@example.test', to: cfg.mailboxes[0], at: clock('07:00'), labels: ['INBOX'] });
+  await assert.rejects(setAddress(s.state, s.entry.id, { to: 'known@example.test', cc: 'unknown@example.test', by: 'tester' }, cfg, s.deps, clock('08:00')), /365/);
+  assert.equal(s.state.items[s.entry.id].addressPending, true);
+  const verified = structuredClone(s.entry.approval);
+  s.deps.readInbox = async () => [{ id: 'address-request', input: { command: 'set-address', id: s.entry.id, to: 'known@example.test', by: 'tester', threadId: 'known-thread', status: 'sent_verified' } }];
+  await watchOnce(s.state, cfg, s.deps, clock('08:00'));
+  const entry = s.state.items[s.entry.id]; assert.equal(entry.status, 'approved'); assert.deepEqual(entry.approval, verified);
+  assert.equal(entry.addressEvidence.messages[0].messageId, 'known-history'); assert.equal(entry.threadId, 'known-thread');
+});
+
+test('unresolved address blocks execution without weakening full approval', async () => {
+  const s = await approved(); s.entry.to = []; s.entry.addressPending = true;
+  s.messages[0].text = s.messages[0].text.replace('customer@example.test', '架空商事'); s.entry.toName = '架空商事';
+  await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+  assert.equal(s.state.items[s.entry.id].blockCode, 'ADDRESS_UNRESOLVED');
+  assert(!s.effects.some(e => e.type === 'send')); assert.doesNotMatch(s.effects.find(e => e.type === 'post').text, /全文の承認がまだ/);
+});
+
+test('same recipient instruction is superseded by approved presentation, never independently notified', async () => {
+  const s = scenario();
+  const first = await registerApproval(s.state, { ...s.input, toName: '架空商事 様', bodyText: '', approval: { ...s.input.approval, shownMessageID: 'missing' } }, cfg, s.deps, clock('08:00'));
+  s.messages.push({ ...s.messages[1], id: 'later-approval', at: clock('08:01') });
+  const second = await registerApproval(s.state, { ...s.input, toName: '架空商事', approval: { ...s.input.approval, approvalMessageID: 'later-approval' } }, cfg, s.deps, clock('08:02'));
+  assert.equal(s.state.items[first.id].status, 'superseded'); assert.equal(s.state.items[first.id].evidence, second.id);
+  await escalate(s.state, first.id, cfg, s.deps, clock('10:00'));
+  assert.equal(s.effects.filter(e => e.type === 'post').length, 0);
+});
+
+test('watch executes on host directly after 30 minutes, never through order-014', async () => {
+  const s = await approved(); let called = 0;
+  s.deps.executeEntry = async (...args) => { called++; return executeEntry(...args, { dryRun: true }); };
+  await watchOnce(s.state, cfg, s.deps, clock('08:30'));
+  assert.equal(called, 1); assert(!s.effects.some(e => e.type === 'order'));
+  assert(s.state.items[s.entry.id].escalations.some(e => e.target === cfg.hostPC && e.direct));
+});
+
+test('recent Fuwa sending prevents takeover; after push timeout the host can execute', async () => {
+  const s = await approved(); let called = 0;
+  s.messages.push({ id: 'busy', at: clock('08:25'), chatID: 'fixture-chat', senderID: '@muse_assistant_fixture', text: '送信に入りました' });
+  s.deps.executeEntry = async (...args) => { called++; return executeEntry(...args, { dryRun: true }); };
+  await watchOnce(s.state, cfg, s.deps, clock('08:30'));
+  assert.equal(called, 0); assert.equal(s.state.items[s.entry.id].blockCode, 'FUWA_SENDING');
+  await watchOnce(s.state, cfg, s.deps, clock('09:29')); assert.equal(called, 0);
+  await watchOnce(s.state, cfg, s.deps, clock('09:30')); assert.equal(called, 1);
+});
+
+test('notification reread finds a newly visible sent mail and suppresses the post', async () => {
+  const s = await approved(); let searches = 0;
+  s.deps.searchGmail = async () => ({ messages: ++searches >= 5 ? [{ id: 'arrived', at: clock('08:00'), to: s.entry.to, cc: [], labels: ['SENT'], body: s.entry.bodyText }] : [] });
+  await blockEntry(s.state, s.entry.id, '一時停止', 'GATE_BLOCKED', cfg, s.deps, clock('08:01'));
+  assert.equal(s.effects.filter(e => e.type === 'post').length, 0); assert.equal(s.state.items[s.entry.id].status, 'sent_verified');
+});
+
+test('watch batches simultaneous blocked notices in the same chat and exposes only the sender decision', async () => {
+  const s = await approved();
+  s.deps.discoverChats = async () => [];
+  s.state.items.second = structuredClone({ ...s.entry, id: 'second' });
+  for (const entry of itemsOf(s.state)) {
+    entry.status = 'blocked'; entry.blockCode = 'SENDER_NOT_DELEGATED'; entry.from = 'undelegated@example.test';
+  }
+  await watchOnce(s.state, cfg, s.deps, clock('08:00'));
+  const posts = s.effects.filter(e => e.type === 'post');
+  assert.equal(posts.length, 1); assert.equal(posts[0].sendLedgerGate.ids.length, 2);
+  assert.match(posts[0].text, /差出人 undelegated@example.test は AI から送れません。sender@example.test から送ってよいですか/);
+  assert.match(posts[0].text, /（メール）/);
+});
+
+test('Messenger is not a negative NG reply, and its named source context resolves the target', async () => {
+  const s = scenario({ reply: 'この文案でMessengerグループへ送って' });
+  s.messages[0].text = '架空様\n\n' + s.input.bodyText;
+  s.messages.push({ id: 'intro', chatID: 'fixture-chat', senderID: '@muse_assistant_fixture', at: clock('07:24'), text: 'Messengerグループ「架空チーム」へ送る文面です。' });
+  s.deps.extract = async () => [{ isExternalSend: true, channel: 'mail', recipientName: '架空様', shownMessageID: 'shown', bodyVerbatim: s.messages[0].text, kind: 'full' }];
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  const entry = itemsOf(s.state)[0]; assert.equal(entry.channel, 'messenger'); assert.equal(entry.targetName, '架空チーム');
+});
+
+test('unique verbatim body fixes an adjacent model source ID without accepting altered text', async () => {
+  const s = scenario(); s.messages[0].text = '---\n' + s.input.bodyText.repeat(4) + '\n---';
+  s.messages.push({ id: 'explanation', chatID: 'fixture-chat', senderID: '@muse_assistant_fixture', at: clock('07:50'), text: 'この版で送ります。' });
+  s.deps.extract = async () => [{ isExternalSend: true, channel: 'mail', recipientName: '架空商事', shownMessageID: 'explanation', bodyVerbatim: s.input.bodyText.repeat(4), kind: 'full' }];
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  assert.equal(itemsOf(s.state)[0].approval.shownMessageID, 'shown'); assert.equal(itemsOf(s.state)[0].status, 'approved');
+});
+
+test('unresolved host retry after Fuwa timeout is bounded and exhausts the ladder', async () => {
+  const s = await approved(); s.entry.to = []; s.entry.addressPending = true;
+  await watchOnce(s.state, cfg, s.deps, clock('08:30'));
+  await watchOnce(s.state, cfg, s.deps, clock('09:30'));
+  await watchOnce(s.state, cfg, s.deps, clock('10:30'));
+  assert.equal(s.state.items[s.entry.id].escalations.filter(e => e.target === cfg.hostPC).length, 2);
+  assert.equal(s.state.items[s.entry.id].escalations.filter(e => e.target === null).length, 1);
+});
+
+test('evidenced address resolution resumes an address block without losing the old attempt history', async () => {
+  const s = await approved(); s.entry.to = []; s.entry.addressPending = true;
+  await watchOnce(s.state, cfg, s.deps, clock('08:30'));
+  await watchOnce(s.state, cfg, s.deps, clock('09:30'));
+  s.mail.push({ id: 'history', from: 'known@example.test', to: cfg.mailboxes[0], at: clock('07:00'), labels: ['INBOX'] });
+  await setAddress(s.state, s.entry.id, { to: 'known@example.test', by: 'tester' }, cfg, s.deps, clock('09:35'));
+  assert.equal(s.state.items[s.entry.id].status, 'approved');
+  assert(s.state.items[s.entry.id].escalations.some(e => e.target === null));
+  let called = 0; s.deps.executeEntry = async () => { called++; };
+  await watchOnce(s.state, cfg, s.deps, clock('09:36')); assert.equal(called, 1);
+});
+
+test('one extraction failure does not discard successfully extracted siblings', async () => {
+  const s = scenario(); s.messages[0].text = '本文の説明';
+  s.messages.push({ ...s.messages[1], id: 'second-approval', at: clock('07:54') });
+  s.deps.extract = async (batch, provider) => provider === 'deepseek' ? [{ error: 'temporary' }, { isExternalSend: false }]
+    : (assert.equal(batch.length, 1), [{ isExternalSend: true, channel: 'mail', kind: 'instruction_only', recipientName: '架空' }]);
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  assert.equal(s.state.pendingCandidates.length, 0); assert.equal(itemsOf(s.state).length, 1);
 });

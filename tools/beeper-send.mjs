@@ -46,8 +46,7 @@ function sendLogPath(home) {
   return path.join(home, '.claude', 'reply-queue', 'beeper-send-log.jsonl');
 }
 
-function checkRateLimit(chatID, home, { queueID, maxPerChat = 3, maxTotal = 20 } = {}) {
-  const now = Date.now();
+function checkRateLimit(chatID, home, { queueID, maxPerChat = 3, maxTotal = 20, now = Date.now() } = {}) {
   const oneHourAgo = now - 3_600_000;
   const logPath = sendLogPath(home);
 
@@ -86,10 +85,10 @@ function checkRateLimit(chatID, home, { queueID, maxPerChat = 3, maxTotal = 20 }
   return logLines.length; // 既存の総数
 }
 
-function recordSend(chatID, messageID, queueID, receiptID, home) {
+function recordSend(chatID, messageID, queueID, receiptID, home, now = new Date()) {
   const logPath = sendLogPath(home);
   const entry = JSON.stringify({
-    ts: new Date().toISOString(),
+    ts: new Date(now).toISOString(),
     chatID,
     messageID,
     queueID,
@@ -176,7 +175,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     const state = JSON.parse(fs.readFileSync(path.join(env.SEND_LEDGER_HOME || path.join(home, '.claude', 'send-ledger'), 'state.json'), 'utf8'));
     if (!Array.isArray(gate.ids) || !gate.ids.length || new Set(gate.ids).size !== gate.ids.length || !gate.stages) throw Error('送信台帳の対象不正');
     const items = gate.ids.map(id => state.items?.[id]);
-    if (items.some((e, i) => !e || !PENDING.has(e.status) || e.approval.chatID !== chatID
+    if (items.some((e, i) => !e || !PENDING.has(e.status) || e.status === 'needs_full_text' || !['blocked', 'unsent60'].includes(e.pendingNotice?.stage) || e.approval.chatID !== chatID
       || e.pendingNotice?.stage !== gate.stages[gate.ids[i]] || !Number.isFinite(Date.parse(e.pendingNotice?.at))
       || clock().getTime() - Date.parse(e.pendingNotice.at) < 0 || clock().getTime() - Date.parse(e.pendingNotice.at) > 5 * 60000
       || !canPost(clock(), e, cfg) || e.kimNotices.filter(n => ['posted', 'uncertain'].includes(n.result)).length > cfg.maxKimPostsPerItem)) throw Error('送信台帳の対象不正');
@@ -186,7 +185,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       const source = await getMessageById(chatID, e.approval.approvalMessageID, { listMessages: readMessages, maxPages: cfg.scan.maxPages });
       if (!isKim(source, cfg)) throw Error('金さんの元メッセージを確認できません');
     }
-    checkRateLimit(chatID, home, { queueID: 'send-ledger', maxPerChat: 5, maxTotal: 20 });
+    checkRateLimit(chatID, home, { queueID: 'send-ledger', maxPerChat: 5, maxTotal: 20, now: clock().getTime() });
     writePreSendPass({ chatID, text: expected, home });
     const claimDir = path.join(env.SEND_LEDGER_HOME || path.join(home, '.claude', 'send-ledger'), 'notice-attempts');
     fs.mkdirSync(claimDir, { recursive: true });
@@ -195,7 +194,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     catch (error) { if (error.code === 'EEXIST') throw Error('送信台帳のこの通知は送信試行済みです'); throw error; }
     const result = await send(chatID, expected, {}, { env: { ...process.env, ...env, ORGIAST_HOME: home } });
     if (!result?.pendingMessageID) throw Error('送信台帳の投稿受付IDがありません');
-    recordSend(chatID, result.pendingMessageID, 'send-ledger', gate.ids.map(id => `${id}:${gate.stages[id]}`).join(','), home);
+    recordSend(chatID, result.pendingMessageID, 'send-ledger', gate.ids.map(id => `${id}:${gate.stages[id]}`).join(','), home, clock());
     return { ok: true, pendingMessageID: result.pendingMessageID };
   }
   if (options.approvalGate) {

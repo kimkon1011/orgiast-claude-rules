@@ -1,10 +1,17 @@
 // State transitions and decisions. All I/O is supplied by the caller.
-import { bodyHash, normalizeApprovedBody, normalizeBody, htmlToText, classifyKimReply, extractShownBlocks, sameRecipient, normalizeChannel } from './send-approval.mjs';
+import { bodyHash, normalizeApprovedBody, normalizeBody, htmlToText, classifyKimReply, extractShownBlocks, sameRecipient, normalizeRecipient, normalizeChannel } from './send-approval.mjs';
 
 export const PENDING = new Set(['approved', 'executing', 'sent_unverified', 'blocked', 'needs_full_text']);
 export const emptyLedger = () => ({ version: 1, items: {}, cursors: {}, pendingCandidates: [], llmUsageByDay: {}, inboxProcessed: [], errors: [] });
 export const messageAt = m => m?.at || m?.timestamp || m?.ts || m?.createdAt;
-export const messageText = m => /<\/?(?:p|div|br)\b/i.test(m?.text || '') ? htmlToText(m.text) : String(m?.text || '');
+export const messageText = m => /<\/?(?:p|div|br|strong|blockquote|ul|li)\b/i.test(m?.text || '') ? htmlToText(m.text) : String(m?.text || '');
+export function displayedChatText(message) {
+  const text = String(message?.text || '').replace(/<ol\b([^>]*)>([\s\S]*?)<\/ol>/gi, (_all, attrs, body) => {
+    let number = Number(attrs.match(/\bstart=["']?(\d+)/i)?.[1] || 1);
+    return body.replace(/<li\b[^>]*>/gi, () => `${number++}. `);
+  });
+  return messageText({ text });
+}
 export const itemsOf = ledger => Object.values(ledger?.items || {});
 const iso = now => new Date(now).toISOString();
 const ms = value => new Date(value).getTime();
@@ -14,6 +21,42 @@ export const addresses = value => [...new Set((Array.isArray(value) ? value : [v
 export const sameAddresses = (a, b) => JSON.stringify(addresses(a)) === JSON.stringify(addresses(b));
 export const isAi = (m, cfg) => String(m?.senderID || '').startsWith(cfg.fuwaSenderPrefix || '@muse_assistant') || (cfg.aiSenderIDs || []).includes(m?.senderID);
 export const isKim = (m, cfg) => (cfg.kimSenderIDs || []).includes(m?.senderID) && !m?.isDeleted && (!m?.type || m.type === 'TEXT');
+export function contentMatch(expected, actualBody) {
+  const lines = [...new Set(normalizeBody(expected).split('\n').filter((line, i) => !(i === 0 && /^件名[:：]/.test(line)) && [...line].length >= 12))];
+  const actual = normalizeBody(actualBody), count = lines.filter(line => actual.includes(line)).length;
+  return lines.length > 0 && count >= 2 && count / lines.length >= 0.8;
+}
+export function extractExcerpts(shown, kimQuote) {
+  return [...new Set(normalizeBody(shown).split('\n').map(line => line.trim().replace(/^[「『“>]+|[」』”]+$/g, ''))
+    .filter(line => [...line].length >= 20 && !normalizeBody(kimQuote).includes(line)))];
+}
+export function excerptMatch(excerpts, body) {
+  const actual = normalizeBody(body), matches = [...new Set(excerpts || [])].filter(line => actual.includes(line));
+  return matches.length >= 2 || matches.some(line => [...line].length >= 40);
+}
+export function matchChat(toName, chats) {
+  const wanted = normalizeRecipient(toName).toLowerCase();
+  if (!wanted) return null;
+  const title = chat => normalizeRecipient(chat.title || chat.name || chat.chat || '').toLowerCase();
+  const exact = chats.filter(c => title(c) === wanted);
+  if (exact.length) return exact.length === 1 ? exact[0] : null;
+  const tokens = String(toName).split(/[\s・、,\/×]+/).map(t => normalizeRecipient(t).toLowerCase().replace(/グループ$/, '')).filter(t => t.length >= 2 && !/^(line|messenger)$/.test(t));
+  const matches = chats.filter(c => title(c) && (title(c).includes(wanted) || wanted.includes(title(c)) || tokens.some(t => title(c).includes(t))));
+  return matches.length === 1 ? matches[0] : null;
+}
+export function supersedeRelated(state, entry, now) {
+  if (!['approved', 'sent_verified'].includes(entry.status)) return;
+  for (const old of itemsOf(state)) {
+    if (old.id === entry.id || old.status !== 'needs_full_text' || old.approval.chatID !== entry.approval.chatID
+      || ms(old.approval.approvalAt) > ms(entry.approval.approvalAt)
+      || Math.abs(ms(old.createdAt) - ms(entry.createdAt)) > 24 * 3600000) continue;
+    const name = normalizeRecipient(entry.toName);
+    if (name && name !== '宛先未確認' && name === normalizeRecipient(old.toName)
+      || entry.approval.shownMessageID && entry.approval.shownMessageID === old.approval.shownMessageID) {
+      state.items[old.id] = transition(old, 'superseded', '同じ送信', now, { evidence: entry.id });
+    }
+  }
+}
 export function jst(now) {
   const d = new Date(ms(now) + 9 * 3600000);
   return { date: d.toISOString().slice(0, 10).replaceAll('-', ''), time: d.toISOString().slice(11, 16), day: `${d.getUTCMonth() + 1}/${d.getUTCDate()}` };
@@ -62,7 +105,6 @@ export async function verifyApproval(input, cfg, deps, now) {
   if (!reply || !isKim(reply, cfg)) return fail('金さん本人の承認メッセージを確認できません');
   Object.assign(approval, { approvalAt: messageAt(reply), kimQuote: messageText(reply) });
   if (!['mail', 'line', 'messenger', 'beeper'].includes(normalizeChannel(input.channel))) return fail('送信経路を確認できません');
-  if (normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length) return fail('送信先メールアドレスを確認できません');
   if (!shown || shown.isDeleted || !isAi(shown, cfg) || shown.type && shown.type !== 'TEXT') return fail('AIによる全文提示がありません');
   approval.shownAt = messageAt(shown);
   const delta = ms(messageAt(reply)) - ms(messageAt(shown));
@@ -72,7 +114,7 @@ export async function verifyApproval(input, cfg, deps, now) {
   // The shared classifier does not classify every colloquial edit/send spelling.
   const edit = /外して|除いて|削って|削除して|訂正|追記|追加して/.test(messageText(reply));
   if (edit || classification.kind === 'EDIT_REQUEST') return fail('修正後の全文の再提示が必要です', 'edit');
-  const colloquial = /^(?:それで|これで)?おくって[。！!\s]*$/.test(messageText(reply));
+  const colloquial = /^(?:それで|これで)?おくって(?:よい|いい)?[。！!\s]*$|この文(?:面|案)で.+へ送信する[。！!\s]*$/.test(messageText(reply));
   if (classification.kind !== 'APPROVE' && !colloquial) return fail(classification.reason);
   const body = normalizeBody(input.bodyText);
   if (!body || !normalizeBody(messageText(shown)).includes(body)) return fail('提示本文と送信本文が一字一致しません', 'summary_only');
@@ -82,20 +124,34 @@ export async function verifyApproval(input, cfg, deps, now) {
     if (extracted === null || normalizeBody(extracted) !== body) return fail('宛先・経路または提示全文と一致しません', 'summary_only');
     const block = blocks.find(b => normalizeBody(b.body) === body);
     if (addresses(block?.recipient).length && !sameAddresses(block.recipient, input.to)) return fail('提示のメール宛先と一致しません');
+  } else {
+    const framed = extractBodyFromShown(messageText(shown), input);
+    // A subject is metadata; the outgoing body may omit only that first line.
+    if (framed && body !== framed && body !== normalizeBody(framed.replace(/^件名[:：][^\n]*\n/, ''))) return fail('提示全文と一致しません', 'summary_only');
+    if (!framed) {
+      const standalone = normalizeBody(messageText(shown).replace(/^件名[:：][^\n]*\n/, ''));
+      const first = standalone.split('\n')[0];
+      if (body !== standalone || !(/^(?:株式会社|有限会社)/.test(first) || first.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(first)))
+        return fail('全文としての区切り・宛名を確認できません', 'summary_only');
+    }
   }
   // Later revocations/replacements cannot be bypassed by supplying an old ID.
   const later = messages.filter(m => ms(messageAt(m)) > ms(messageAt(reply)) && ms(messageAt(m)) <= ms(now));
   if (later.some(m => isKim(m, cfg) && ['REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(messageText(m)).kind))) return fail('承認後に取消・修正指示があります', 'edit');
   if (later.some(m => isAi(m, cfg) && extractShownBlocks(messageText(m)).some(b => sameRecipient(b.recipient, input.toName || String(input.to))))) return fail('後の全文提示があります。最新版の承認が必要です', 'edit');
   return { ok: true, status: 'approved', reason: 'Beeperの全文提示と金さんの承認を照合済み', lastKimAt: messageAt(messages.filter(m => isKim(m, cfg) && ms(messageAt(m)) <= ms(now)).at(-1)),
+    addressPending: normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length,
     approval: { ...approval, verifiedAt: iso(now), kind: 'full' } };
 }
 export function createEntry(input, verified, cfg, now) {
   const id = `sl-${jst(verified.approval.approvalAt || now).date}-${bodyHash(`${verified.approval.chatID}:${verified.approval.approvalMessageID}`).slice(0, 8)}`;
   return { id, channel: normalizeChannel(input.channel || 'beeper'), to: input.to || '', cc: input.cc || [], toName: input.toName || String(input.to || '宛先未確認'),
     from: input.from || cfg.mailboxes[0], subject: input.subject || '', threadId: input.threadId || '', draftId: input.draftId || '',
-    bodyText: input.bodyText || '', bodyHash: hashBody(input.bodyText), caseName: input.caseName || '', approval: verified.approval,
-    source: input.source || 'cli', status: verified.status, statusReason: verified.reason, blockCode: '', executor: cfg.executorLadder[0],
+    bodyText: input.bodyText || '', bodyHash: hashBody(input.bodyText), caseName: input.caseName || '', targetName: input.targetName || '', approval: verified.approval,
+    addressPending: normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length,
+    addressEvidence: addresses(input.to).length && verified.ok ? { method: 'shown', messageId: verified.approval.shownMessageID } : null,
+    excerpts: [], delegatedSender: cfg.mailboxes[0],
+    source: input.source || 'cli', status: verified.status, statusReason: verified.reason, blockCode: '', executor: 'fuwa',
     escalations: [], kimNotices: [], sent: null, history: [{ at: iso(now), to: verified.status, reason: verified.reason }], createdAt: iso(now), updatedAt: iso(now) };
 }
 export function findLedgerApproval({ ledger, entryId }) {
@@ -108,26 +164,68 @@ export function findLedgerApprovalByBody({ ledger, to, bodyHash: hash, cc, from,
     && (cc === undefined || sameAddresses(e.cc, cc)) && (from === undefined || sameAddresses(e.from, from))
     && (subject === undefined || e.subject === subject)) || null;
 }
+export const mailAt = m => m.internalDate ? Number(m.internalDate) : ms(m.at || m.date);
+export function isSentMail(message, user) {
+  if (message.draftId || message.labels?.includes('DRAFT')) return false;
+  return message.labels?.includes('SENT') || (!message.labels && !message.draftId)
+    || user === 'seisaku-team@orgiast.jp' && addresses(message.from).some(a => a.endsWith('@orgiast.jp'));
+}
+export function applyResolvedAddress(entry, fields, now) {
+  const resolved = { ...entry, ...fields, addressPending: false, addressResolvedAt: iso(now) };
+  return entry.status === 'blocked' && entry.blockCode === 'ADDRESS_UNRESOLVED' && entry.approval.kind === 'full' && !entry.sendAttemptAt
+    ? transition(resolved, 'approved', '宛先の根拠を確認。実行時に承認と未送信を再照合します', now, { blockCode: '' }) : resolved;
+}
+export async function resolveAddress(entry, cfg, deps, now) {
+  if (entry.channel !== 'mail' || !entry.addressPending || !entry.bodyText) return entry;
+  const after = ms(entry.approval.approvalAt) - 48 * 3600000;
+  const matches = [], errors = [];
+  for (const user of cfg.mailboxes) {
+    try {
+      let pageToken;
+      for (let page = 0; page < cfg.scan.maxPages; page++) {
+        const result = await deps.searchGmail({ user, query: `(in:drafts OR in:sent OR from:orgiast.jp) after:${Math.floor(after / 1000)}`,
+          max: cfg.readbackMax, withBody: true, bodyLimit: 50000, pageToken });
+        for (const m of result.messages || []) {
+          if (m.id && mailAt(m) >= after && mailAt(m) <= ms(now) && addresses(m.to).length
+            && (m.labels?.includes('DRAFT') || isSentMail(m, user)) && contentMatch(entry.bodyText, m.body)) matches.push({ ...m, mailbox: user });
+        }
+        pageToken = result.nextPageToken;
+        if (!pageToken) break;
+        if (page === cfg.scan.maxPages - 1) errors.push(`${user}: 宛先探索ページ上限`);
+      }
+    } catch (error) { errors.push(`${user}: ${error.message}`); }
+  }
+  const sets = new Set(matches.map(m => JSON.stringify([addresses(m.to), addresses(m.cc)])));
+  // Never select between contradictory recipient sets by timestamp alone.
+  if (sets.size !== 1) return { ...entry, addressResolutionError: sets.size > 1 ? '本文に一致する宛先が複数あります' : errors.join('; ') || null };
+  const m = matches.sort((a, b) => mailAt(b) - mailAt(a))[0];
+  return applyResolvedAddress(entry, { to: addresses(m.to), cc: addresses(m.cc), threadId: m.threadId || '', subject: m.subject || entry.subject,
+    addressResolutionError: null,
+    addressEvidence: { method: 'content-80', messageId: m.id, ...(m.draftId ? { draftId: m.draftId } : {}), mailbox: m.mailbox, at: iso(now) } }, now);
+}
 export async function readback(entry, cfg, deps, now) {
-  if (!PENDING.has(entry.status) || !entry.bodyText || !entry.approval.approvalAt) return entry;
-  const after = ms(entry.approval.approvalAt) - 5 * minute;
-  const expected = normalizeBody(entry.bodyText), prefix = expected.slice(0, 64);
-  let match, mailbox, errors = [];
+  if (!PENDING.has(entry.status) || !entry.approval.approvalAt) return entry;
+  const approvalAt = ms(entry.approval.approvalAt), after = approvalAt - 5 * minute;
+  let match, mailbox, method, errors = [];
+  const matches = (body, at) => {
+    if (entry.approval.kind === 'full' && entry.bodyText && contentMatch(entry.bodyText, body)) return 'content-80';
+    if ((entry.status === 'needs_full_text' || entry.approval.kind !== 'full' || !entry.bodyText)
+      && at >= approvalAt && at <= approvalAt + 48 * 3600000 && excerptMatch(entry.excerpts, body)) return 'excerpt';
+    return null;
+  };
   if (entry.channel === 'mail') {
     for (const user of cfg.mailboxes) {
       try {
-        const quote = s => `"${String(s).replace(/["\\]/g, ' ')}"`;
-        const query = ['in:sent', ...addresses(entry.to).map(a => `to:${a}`), `after:${Math.floor(after / 1000)}`,
-          ...(entry.subject ? [`subject:${quote(entry.subject)}`] : [])].join(' ');
+        const scope = user === 'seisaku-team@orgiast.jp' ? '(in:sent OR from:orgiast.jp)' : 'in:sent';
+        const query = [scope, ...addresses(entry.to).map(a => `to:${a}`), `after:${Math.floor(after / 1000)}`].join(' ');
         let pageToken;
         for (let page = 0; page < cfg.scan.maxPages; page++) {
-          const result = await deps.searchGmail({ user, query, max: cfg.readbackMax, withBody: true, bodyLimit: Math.max(expected.length + 1024, 4000), pageToken });
+          const result = await deps.searchGmail({ user, query, max: cfg.readbackMax, withBody: true, bodyLimit: 50000, pageToken });
           match = (result.messages || []).find(m => {
-            const at = m.internalDate ? Number(m.internalDate) : ms(m.at || m.date);
-            const body = normalizeBody(m.body);
-            return m.id && (!m.labels || m.labels.includes('SENT')) && at >= after && at <= ms(now)
-              && sameAddresses(m.to, entry.to) && sameAddresses(m.cc, entry.cc) && (!entry.subject || m.subject === entry.subject)
-              && body.startsWith(prefix) && body === expected;
+            const at = mailAt(m), recipients = addresses([...(Array.isArray(m.to) ? m.to : [m.to]), ...(Array.isArray(m.cc) ? m.cc : [m.cc])]);
+            if (!m.id || !isSentMail(m, user) || at < after || at > ms(now)
+              || !addresses([...(Array.isArray(entry.to) ? entry.to : [entry.to]), ...(Array.isArray(entry.cc) ? entry.cc : [entry.cc])]).every(a => recipients.includes(a))) return false;
+            method = matches(normalizeBody(m.body), at); return Boolean(method);
           });
           if (match) { mailbox = result.user || user; break; }
           pageToken = result.nextPageToken;
@@ -139,16 +237,23 @@ export async function readback(entry, cfg, deps, now) {
     }
   } else {
     try {
+      if (!entry.targetChatID && deps.findChat) {
+        const target = await deps.findChat(entry.targetName || entry.toName);
+        if (target) entry = { ...entry, targetChatID: target.chatID || target.id };
+      }
       if (!entry.targetChatID) throw Error('送信先chatID未確認');
       const rows = await readChat(entry.targetChatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages, limit: cfg.scan.pageSize });
-      match = rows.find(m => m.isSender === true && !m.isDeleted && ms(messageAt(m)) >= after && ms(messageAt(m)) <= ms(now)
-        && normalizeBody(messageText(m)).startsWith(prefix) && normalizeBody(messageText(m)) === expected);
+      match = rows.find(m => {
+        const at = ms(messageAt(m));
+        if (!(m.isSender === true || isAi(m, cfg) || isKim(m, cfg)) || m.isDeleted || at < approvalAt || at > ms(now)) return false;
+        method = matches(messageText(m), at) || matches(displayedChatText(m), at); return Boolean(method);
+      });
     } catch (error) { errors.push(error.message); }
   }
   const checked = { ...entry, lastReadbackAt: iso(now), lastReadbackError: errors.length ? { at: iso(now), message: errors.join('; ') } : null };
   return match ? transition(checked, 'sent_verified', '送信実績を読み戻して本文を照合済み', now,
     { sent: { messageId: match.id, mailbox: mailbox || '', at: match.internalDate ? iso(Number(match.internalDate)) : messageAt(match) || match.date,
-      verifiedAt: iso(now), method: entry.channel === 'mail' ? 'gmail-sent' : 'beeper-readback' } }) : checked;
+      verifiedAt: iso(now), method } }) : checked;
 }
 export function canPost(now, entry, cfg) {
   const at = ms(entry.lastKimAt || entry.approval.approvalAt), elapsed = ms(now) - at;
@@ -158,10 +263,11 @@ export function canPost(now, entry, cfg) {
 }
 export function decide(now, entry, cfg) {
   if (!PENDING.has(entry.status)) return [];
-  const actions = [], notices = entry.kimNotices || [], escalations = entry.escalations || [];
+  const actions = [], notices = entry.kimNotices || [];
+  const currentAttempt = e => !entry.addressResolvedAt || ms(e.at) >= ms(entry.addressResolvedAt);
+  const escalations = (entry.escalations || []).filter(currentAttempt);
   const posted = notices.filter(n => ['posted', 'uncertain'].includes(n.result));
   const age = (ms(now) - ms(entry.approval.approvalAt || entry.createdAt)) / minute;
-  const next = () => cfg.executorLadder[cfg.executorLadder.indexOf(entry.executor) + 1] || null;
   const transfer = (target, cause) => actions.push({ type: 'transfer', target, cause });
   const notice = stage => {
     if (!notices.some(n => n.stage === stage && n.inbox)) actions.push({ type: 'inbox', stage });
@@ -169,22 +275,24 @@ export function decide(now, entry, cfg) {
   };
   if (entry.status === 'needs_full_text') {
     if (!escalations.some(e => e.cause === 'needs_full_text')) transfer('fuwa', 'needs_full_text');
-    if (age >= cfg.unsentAlertMinutes && !posted.some(n => n.stage === 'needs_full_text')) notice('needs_full_text');
+    if (!notices.some(n => n.stage === 'needs_full_text' && n.inbox)) actions.push({ type: 'inbox', stage: 'needs_full_text' });
     return actions;
   }
-  const blockedHandled = escalations.some(e => e.cause === 'blocked' && ms(e.at) >= ms(entry.blockedAt || entry.updatedAt));
-  if (entry.status === 'blocked' && !blockedHandled) transfer(next(), 'blocked');
-  if (entry.status === 'blocked' && !posted.some(n => n.stage === 'blocked')) {
-    notice('blocked');
-    if (actions.some(a => a.type === 'post')) return actions;
+  const hostTried = escalations.some(e => e.target === cfg.hostPC && e.attempted !== false) || entry.executionAttempts?.some(e => e.executor === cfg.hostPC && currentAttempt(e));
+  const fuwaPush = escalations.find(e => e.target === 'fuwa' && e.cause !== 'needs_full_text');
+  const hostAfterPush = fuwaPush && escalations.some(e => e.target === cfg.hostPC && ms(e.at) > ms(fuwaPush.at));
+  const exhausted = escalations.some(e => e.target === null);
+  if (entry.status === 'blocked') {
+    if (!fuwaPush) transfer('fuwa', 'blocked');
+    else if ((hostTried || hostAfterPush) && !exhausted && ms(now) - ms(fuwaPush.at) >= 60 * minute) transfer(null, 'blocked');
+    if (!posted.some(n => n.stage === 'blocked')) { notice('blocked'); return actions; }
   }
-  if (entry.status === 'approved' && age >= cfg.stallMinutes && !escalations.length) transfer(entry.executor, 'stall');
+  if (!entry.sendAttemptAt && !entry.sent?.messageId && !hostTried && !hostAfterPush && !exhausted
+    && (fuwaPush ? ms(now) - ms(fuwaPush.at) >= 60 * minute : age >= cfg.stallMinutes)) transfer(cfg.hostPC, 'stall');
   const repeats = posted.filter(n => n.stage === 'unsent60');
   if (age >= cfg.unsentAlertMinutes && (!repeats.length || ms(now) - ms(repeats.at(-1).at) >= cfg.repeatAlertHours * 3600000)
-    && posted.length < cfg.maxKimPostsPerItem && canPost(now, entry, cfg)) {
-    if (!actions.some(a => a.type === 'transfer')) transfer(next(), 'unsent60');
-    notice('unsent60');
-  }
+    && (!posted.length || ms(now) - ms(posted.at(-1).at) >= cfg.unsentAlertMinutes * minute)
+    && posted.length < cfg.maxKimPostsPerItem && canPost(now, entry, cfg)) notice('unsent60');
   return actions;
 }
 export function buildKimPost(entry, stage, now) {
@@ -192,10 +300,10 @@ export function buildKimPost(entry, stage, now) {
   const approval = entry.approval, at = jst(approval.approvalAt || entry.createdAt), last = entry.escalations.at(-1);
   const elapsed = Math.max(0, Math.floor((ms(now) - ms(approval.approvalAt || entry.createdAt)) / minute));
   const next = last?.target, label = next === 'fuwa' ? 'ふわ' : next;
-  const judgment = entry.blockCode === 'SENDER_NOT_DELEGATED' ? '委任済みの差出人へ変更してよいですか' : !next ? '次の実行者への引き継ぎ方針を決める必要があります' : '';
+  const judgment = entry.blockCode === 'SENDER_NOT_DELEGATED' ? `差出人 ${entry.from} は AI から送れません。${entry.delegatedSender || entry.from} から送ってよいですか` : last?.target === null ? `送れない理由『${entry.statusReason}』の解き方の指示が要ります` : '';
   const lines = [stage === 'blocked' ? '【送信台帳・自動】承認済みの送信が止まりました' : stage === 'unsent60'
     ? `【送信台帳・自動】承認済みの送信が${elapsed}分未送信です` : '【送信台帳・自動】送信の指示がありますが、全文の承認がまだです',
-  `宛先：${entry.toName}（${entry.channel}）／件名：${entry.subject}`,
+  `宛先：${entry.toName}（${({ mail: 'メール', line: 'LINE', messenger: 'Messenger', beeper: 'Beeper' })[entry.channel] || entry.channel}）／件名：${entry.subject}`,
   `承認：${approval.chatTitle} ${at.day} ${at.time}「${[...String(approval.kimQuote || '')].slice(0, 24).join('')}」`,
   stage === 'blocked' ? `止まった理由：${entry.statusReason}` : `状態：${entry.status}（${entry.statusReason}）`,
   stage === 'needs_full_text' ? 'AIの次の手：ふわが全文を提示し直します' : next

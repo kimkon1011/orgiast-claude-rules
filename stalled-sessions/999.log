@@ -420,3 +420,4 @@
 {"at":"2026-12-15T20:20:18.453Z","label":"999","account":"genbateam.toho@gmail.com","candidates":13,"resume":0,"waiting-human":9,"done":2,"skip":2,"unlinked":0,"seatGuard":"allowed:below-threshold;usage-20","dryRun":false,"error":""}
 {"at":"2026-12-15T21:20:17.498Z","label":"999","account":"genbateam.toho@gmail.com","candidates":13,"resume":0,"waiting-human":9,"done":2,"skip":2,"unlinked":0,"seatGuard":"allowed:below-threshold;usage-20","dryRun":false,"error":""}
 {"at":"2026-12-15T22:20:16.821Z","label":"999","account":"genbateam.toho@gmail.com","candidates":13,"resume":0,"waiting-human":9,"done":2,"skip":2,"unlinked":0,"seatGuard":"allowed:below-threshold;usage-21","dryRun":false,"error":""}
+{"at":"2026-12-15T23:20:18.448Z","label":"999","account":"genbateam.toho@gmail.com","candidates":13,"resume":0,"waiting-human":9,"done":2,"skip":2,"unlinked":0,"seatGuard":"allowed:below-threshold;usage-21","dryRun":false,"error":""}

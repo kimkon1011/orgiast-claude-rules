@@ -7,6 +7,8 @@ import {
 } from '../auto-progress-ledger.mjs';
 import { readAssistantText, readFirstHumanText } from './assistant-text.mjs';
 import { acquireLock } from './progress-file-lock.mjs';
+import { checkNumbering, formatNumberingFindings } from './numbering-check.mjs';
+import { checkPurchaseCompare } from './purchase-compare-check.mjs';
 
 const ORDER_ID = /\d{8}-\d{4}-\d{3}-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/;
 const defaultHome = () => process.env.ORGIAST_HOME || os.homedir();
@@ -104,7 +106,7 @@ function openItem(item, seenAt, origin, previous) {
 
 export function recordFromStop(input, {
   home = defaultHome(), now = Date.now(), hostname, gbReportsDir,
-  readText = readAssistantText, readFirstHuman = readFirstHumanText,
+  readText = readAssistantText, readFirstHuman = readFirstHumanText, allowFormat = true,
 } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const { cwd = '', session_id: sessionId = '', transcript_path: transcriptPath = '' } = input;
@@ -117,6 +119,10 @@ export function recordFromStop(input, {
   // A missing/unreadable transcript is not evidence that an existing approval cleared.
   if (!text?.trim()) return null;
   const item = extractApprovalItem(text, ctx);
+  if (item && !allowFormat) {
+    const checked = checkNumbering(`${item.nextKim}\n${item.fullText}`);
+    if (!checked.ok) throw Object.assign(new Error(formatNumberingFindings(checked.findings)), { code: 'NUMBERING_FORMAT' });
+  }
   const seenAt = new Date(now).toISOString();
   return withItemsLock(home, () => {
     const items = readItems(home);
@@ -156,8 +162,15 @@ function jst(value) {
 
 function renderItem(item) {
   const fence = '~'.repeat(Math.max(3, ...Array.from(item.fullText.matchAll(/~{4,}/g), match => match[0].length)) + 1);
+  const checked = checkNumbering(`${item.nextKim}\n${item.fullText}`);
+  const purchase = checkPurchaseCompare(`${item.nextKim}\n${item.fullText}`);
+  const rejects = [
+    ...checked.findings.map(row => `- 様式差し戻し: ${row.code} ${row.message}（${row.line}行）`),
+    ...purchase.findings.filter(row => row.severity === 'reject').map(row => `- 様式差し戻し: ${row.code} ${row.message}`),
+  ];
   return [
     '## ' + item.id + '｜' + item.title,
+    ...rejects,
     '- 発生: ' + jst(item.firstSeenAt) + '（最終更新 ' + jst(item.updatedAt) + '）',
     '- 指示ID: ' + (item.orderId || 'なし') + '／セッション: ' + item.sessionId,
     '- 金さんがすること: ' + item.nextKim,

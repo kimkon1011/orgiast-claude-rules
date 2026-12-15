@@ -224,6 +224,73 @@ test('月末でも翌朝の前倒し判定が壊れない', () => {
   assert.equal(shouldAdvance(item, Date.parse('2026-01-31T22:30:00+09:00'), CONFIG), true);
 });
 
+test('承認待ち本文の番号違反はformat-rejectを一度だけpushする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-reject-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'format-chat', chatName: 'ふわ', id: 'format-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認をお願いします\n2-1 送ってよいか\n3-1 日程を決めてよいか' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const state = seededState([]);
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  await processBatch([message], { state, now: Date.parse(message.ts) + 60000, config: CONFIG, reports: dir, deps: { decisions } });
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.filter(row => row.type === 'format-reject').length, 1);
+  const push = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((push.match(/【様式差し戻し・番号】/g) || []).length, 1);
+});
+
+test('正しい番号の承認待ちはformat-rejectを出さない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-ok-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'format-ok', chatName: 'ふわ', id: 'format-ok-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認をお願いします\n1 送ってよいか\n2 日程を決めてよいか' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const state = seededState([]);
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.some(row => row.type === 'format-reject'), false);
+});
+
+test('購入比較違反は一度だけpushとevent、合格表は出さない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-purchase-compare-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bad = { chatID: 'purchase-chat', chatName: 'ふわ', id: 'purchase-bad', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '印刷を60,676円で注文する承認をお願いします。' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const state = seededState([]);
+  await processBatch([bad], { state, now: Date.parse(bad.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  state.seen = []; state.cursors = {};
+  await processBatch([bad], { state, now: Date.parse(bad.ts) + 60000, config: CONFIG, reports: dir, deps: { decisions } });
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.filter(row => row.type === 'purchase-compare-reject').length, 1);
+  const push = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((push.match(/【様式差し戻し・購入比較】/g) || []).length, 1);
+  const good = { ...bad, id: 'purchase-good', ts: '2026-12-15T09:02:00+09:00', text: `台紙を10,000円で印刷する承認をお願いします。
+【同条件比較】条件: A4 500枚
+| 業者 | 税込総額 | 着日 | 注文締切 |
+|---|---|---|---|
+| A社 | 10,000円 | 12/16 | 10:00 |
+| B社 | 10,100円 | 12/16 | 10:00 |
+| C社 | 10,200円 | 12/16 | 10:00 |
+選定: A社（最安）` };
+  await processBatch([good], { state, now: Date.parse(good.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  const after = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(after.filter(row => row.messageId === good.id && row.type.startsWith('purchase-compare')).length, 0);
+});
+
+test('再掲の購入承認待ちには購入比較の差し戻しを出さない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-purchase-repush-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'purchase-repush', chatName: 'ふわ', id: 'purchase-repush-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認待ちの再掲です。印刷を60,676円で注文する承認をお願いします。' };
+  const decisions = { ...fakeDecisions(), async analyze() { return { ...askVerdict, items: [{ ...askVerdict.items[0], isRepush: true }] }; } };
+  const state = seededState([]);
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  const eventsFile = path.join(dir, 'approval-chat-watch', 'events.jsonl');
+  const events = fs.existsSync(eventsFile) ? fs.readFileSync(eventsFile, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
+  assert.equal(events.some(row => row.type === 'purchase-compare-reject'), false);
+});
+
 test('LLMは一次失敗時だけ二次へ進み、発言ID単位でキャッシュする', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-cache-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

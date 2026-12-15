@@ -203,3 +203,9 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - テスト方法：(1) `node --test tools/approval-chat-watch.test.mjs tools/beeper-send.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs` が全件 pass (2) 実データ eval が asks 13/13・progressQuestions 16/16・resolution 2/2・timeline 6/6 を2回連続で満たす (3) replay の summary で登録漏れ・夜間前倒し・進捗確認・解決を時系列確認する。
 - 合格条件：チャット由来の未決が機械台帳に必ず入り、20分後の登録漏れが1回だけ通知され、期限段階の投稿が夜間規則と上限を守り、別件の承認で閉じないこと。実データをリポジトリへ入れない。
 - 経緯：2026-12-14 16:29 の購入承認がふわのローカル台帳に登録されず、10分プッシュ対象外のまま、12/15 07:00 に金さんの進捗確認で発覚した。
+
+## RT-34 提示リストの番号を1から振り直し、単独項目へ枝番を付けない（事故45）
+- テスト：`node --test tools/numbering-check.test.mjs`。単独枝4件、複数枝、5件中1件除外の実例fixtureと、コードフェンス・括弧番号・独立リスト・字面適用の関門を検証する。
+
+## RT-35 購入承認は同条件の価格・着日・締切を3社横比較してから選定する（事故45 K-045）
+- テスト：`node --test tools/purchase-compare-check.test.mjs tools/approval-chat-watch.test.mjs tools/tema-check.test.mjs tools/approval-waiting-feed.test.mjs`。事故実文6件、比較表、免除、相場外れ、CLI、承認待ち組み込みを検証する。

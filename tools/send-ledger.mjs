@@ -63,6 +63,9 @@ export async function withLedgerLock(dir, fn) {
 function noteError(state, scope, error, now) {
   state.errors = [...state.errors.filter(e => e.scope !== scope), { at: iso(now), scope, message: error.message }].slice(-50);
 }
+function clearError(state, scope) {
+  state.errors = state.errors.filter(e => e.scope !== scope);
+}
 export async function registerApproval(state, input, cfg, deps, now) {
   if (isInternalRecipient(input, cfg)) {
     deps.emit?.(`${iso(now)} intake-discard internal-recipient ${input.toName || input.to || ''}`);
@@ -163,6 +166,7 @@ export async function autoIntake(state, cfg, deps, now) {
           previousKimAt: messageAt(history.findLast(h => isKim(h, cfg))) });
       }
       if (eligible.length) state.cursors[chat.chatID] = { at: messageAt(eligible.at(-1)), id: eligible.at(-1).id };
+      clearError(state, `scan:${chat.chatID}`);
     } catch (error) { noteError(state, `scan:${chat.chatID}`, error, now); }
   }
   const work = [];
@@ -177,6 +181,7 @@ export async function autoIntake(state, cfg, deps, now) {
   state.pendingCandidates = [...candidates.values()]; // Persist candidates before saving the advanced scan cursor/budget.
   const day = jst(now).date;
   state.llmUsageByDay[day] ||= 0;
+  let extractionComplete = true;
   for (let i = 0; i < unresolved.length; i += Math.min(8, cfg.scan.batchSize)) {
     const batch = unresolved.slice(i, i + Math.min(8, cfg.scan.batchSize));
     const result = new Array(batch.length);
@@ -194,6 +199,7 @@ export async function autoIntake(state, cfg, deps, now) {
         if (extracted.some(raw => typeof raw?.isExternalSend !== 'boolean')) throw Error(extracted.find(raw => raw?.error)?.error || 'LLM抽出形式不正');
       } catch (error) { noteError(state, 'extraction', error, now); }
     }
+    if (batch.some((_, index) => typeof result[index]?.isExternalSend !== 'boolean')) extractionComplete = false;
     for (let n = 0; n < batch.length; n++) {
       const raw = result[n];
       if (!raw || typeof raw.isExternalSend !== 'boolean') continue;
@@ -202,7 +208,7 @@ export async function autoIntake(state, cfg, deps, now) {
     }
   }
   for (const { candidate: c, extracted: x } of work) {
-    if (x.isExternalSend === false) { candidates.delete(c.key); continue; }
+    if (x.isExternalSend === false) { candidates.delete(c.key); clearError(state, `candidate:${c.key}`); continue; }
     try {
       const input = { ...x, source: 'auto-intake', approval: { chatID: c.chat.chatID, chatTitle: c.chat.name || c.chat.chatID,
         approvalMessageID: c.reply.id, shownMessageID: x.shownMessageID || c.shown?.id } };
@@ -243,10 +249,11 @@ export async function autoIntake(state, cfg, deps, now) {
       e.isThreadReply ||= /既存[^\n。]*スレッド[^\n。]*返信/.test(context);
       e.lastKimAt = state.kimActivity[c.chat.chatID] || messageAt(c.reply);
       candidates.delete(c.key);
+      clearError(state, `candidate:${c.key}`);
     } catch (error) { noteError(state, `candidate:${c.key}`, error, now); }
   }
   state.pendingCandidates = [...candidates.values()];
-  if (!state.pendingCandidates.length) state.errors = state.errors.filter(e => e.scope !== 'extraction');
+  if (extractionComplete) clearError(state, 'extraction');
   for (const e of itemsOf(state)) if (state.kimActivity[e.approval.chatID]) e.lastKimAt = state.kimActivity[e.approval.chatID];
 }
 export async function flushNotices(state, cfg, deps, now) {
@@ -284,6 +291,7 @@ export async function flushNotices(state, cfg, deps, now) {
         Object.assign(entry.kimNotices.at(-1), { result: 'posted', messageID: result.pendingMessageID });
         deps.emit?.(`${iso(now)} notice ${entry.id} ${stages[entry.id]}`);
       }
+      clearError(state, `post:${chatID}`);
     } catch (error) { noteError(state, `post:${chatID}`, error, now); }
     finally {
       for (const entry of entries) delete entry.pendingNotice;
@@ -330,6 +338,7 @@ export async function escalate(state, id, cfg, deps, now) {
           entry = state.items[id];
           // Recompute notices after the execution (which may have sent or blocked).
           await escalate(state, id, cfg, { ...deps, deferLedgerPosts: true }, now);
+          clearError(state, `${id}:${action.type}`);
           break;
         }
         let result = {};
@@ -344,13 +353,17 @@ export async function escalate(state, id, cfg, deps, now) {
         entry = state.items[id] = await readback(entry, cfg, deps, now);
         reconcileSuperseded(state, now);
         entry = state.items[id];
-        if (!PENDING.has(entry.status) || !decide(now, entry, cfg).some(candidate => candidate.type === 'inbox' && candidate.stage === action.stage)) break;
+        if (!PENDING.has(entry.status) || !decide(now, entry, cfg).some(candidate => candidate.type === 'inbox' && candidate.stage === action.stage)) {
+          clearError(state, `${id}:${action.type}`);
+          break;
+        }
         const text = buildKimPost(entry, action.stage, now);
         await deps.addInbox({ id, stage: action.stage, text, dedupeKey: `${id}:${action.stage}` });
         entry.kimNotices.push({ at: iso(now), stage: action.stage, chatID: entry.approval.chatID, result: 'inbox', inbox: true });
       } else if (action.type === 'post') entry.pendingNotice = { stage: action.stage, at: iso(now) };
       entry.updatedAt = iso(now);
       await deps.save(state, now);
+      clearError(state, `${id}:${action.type}`);
     } catch (error) { noteError(state, `${id}:${action.type}`, error, now); }
   }
   if (!deps.deferLedgerPosts) await flushNotices(state, cfg, deps, now);
@@ -363,10 +376,11 @@ export async function blockEntry(state, id, reason, code, cfg, deps, now) {
     const rows = await readChat(entry.approval.chatID, { listMessages: deps.listMessages, maxPages: 1, limit: cfg.scan.pageSize });
     const latest = rows.filter(m => isKim(m, cfg) && Date.parse(messageAt(m)) <= Date.parse(now)).at(-1);
     if (latest && (!entry.lastKimAt || Date.parse(messageAt(latest)) > Date.parse(entry.lastKimAt))) entry.lastKimAt = messageAt(latest);
+    clearError(state, `${id}:kim-activity`);
   } catch (error) { noteError(state, `${id}:kim-activity`, error, now); }
   state.items[id] = transition(entry, 'blocked', reason, now, { blockCode: code || 'SEND_ERROR', blockedAt: iso(now) });
   deps.emit?.(`${iso(now)} blocked ${id} ${code || 'SEND_ERROR'}`);
-  try { await deps.save(state, now); } catch (error) { noteError(state, 'mirror', error, now); }
+  try { await deps.save(state, now); clearError(state, 'mirror'); } catch (error) { noteError(state, 'mirror', error, now); }
   await escalate(state, id, cfg, deps, now);
   await deps.save(state, now);
   return state.items[id];
@@ -452,7 +466,7 @@ export async function executeEntry(state, id, cfg, deps, now, { dryRun = false }
 export async function watchOnce(state, cfg, deps, now) {
   deps = { ...deps, deferLedgerPosts: true };
   let requests = [];
-  try { requests = await deps.readInbox(); } catch (error) { noteError(state, 'inbox', error, now); }
+  try { requests = await deps.readInbox(); clearError(state, 'inbox'); } catch (error) { noteError(state, 'inbox', error, now); }
   for (const request of requests) {
     if (state.inboxProcessed.includes(request.id)) continue;
     try {
@@ -460,10 +474,11 @@ export async function watchOnce(state, cfg, deps, now) {
       if (request.input.command === 'set-address') await setAddress(state, request.input.id, request.input, cfg, deps, now);
       else await registerApproval(state, { ...request.input, source: 'inbox' }, cfg, deps, now);
       state.inboxProcessed.push(request.id);
+      clearError(state, `inbox:${request.id}`);
     }
     catch (error) { noteError(state, `inbox:${request.id}`, error, now); }
   }
-  try { await autoIntake(state, cfg, deps, now); } catch (error) { noteError(state, 'scan', error, now); }
+  try { await autoIntake(state, cfg, deps, now); clearError(state, 'scan'); } catch (error) { noteError(state, 'scan', error, now); }
   for (const entry of itemsOf(state)) {
     if (!PENDING.has(entry.status) || !isInternalRecipient(entry, cfg)) continue;
     delete state.items[entry.id];

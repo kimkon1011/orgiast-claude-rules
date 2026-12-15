@@ -309,6 +309,30 @@ test('dry-run wrappers suppress injected writes, posts, orders and saves too', a
 });
 test('live adapter module has valid imports without performing any live action', async () => {
   const module = await import('./lib/send-ledger-adapters.mjs'); assert.equal(typeof module.liveDependencies, 'function');
+  const message = module.discoverChatsFailureMessage({ status: '失敗', reason: '匿名化した一時障害 token=fake-secret-value access_token=another-secret', fixedCount: 2, discoveredCount: 0 });
+  assert.match(message, /Beeperチャット探索に失敗しました: 匿名化した一時障害/);
+  assert.match(message, /固定2件・発見0件/); assert.doesNotMatch(message, /fake-secret-value|another-secret/);
+});
+test('a successful scan clears stale errors from the failed scope', async () => {
+  const s = scenario();
+  const discover = s.deps.discoverChats;
+  s.deps.discoverChats = async () => { throw Error('匿名化した探索障害'); };
+  await watchOnce(s.state, cfg, s.deps, clock('08:00'));
+  assert.deepEqual(s.state.errors.map(error => error.scope), ['scan']);
+  s.deps.discoverChats = discover;
+  await watchOnce(s.state, cfg, s.deps, clock('08:01'));
+  assert.equal(s.state.errors.some(error => error.scope === 'scan'), false);
+});
+test('successful scoped chat scan and mirror remove only their matching stale errors', async () => {
+  const s = scenario();
+  const chatScope = `scan:${s.input.approval.chatID}`;
+  s.state.errors.push({ at: clock('07:00'), scope: chatScope, message: 'old chat error' });
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  assert.equal(s.state.errors.some(error => error.scope === chatScope), false);
+  const approvedState = await approved();
+  approvedState.state.errors.push({ at: clock('07:00'), scope: 'mirror', message: 'old mirror error' });
+  await blockEntry(approvedState.state, approvedState.entry.id, '匿名化した停止理由', 'GATE_BLOCKED', cfg, approvedState.deps, clock('08:01'));
+  assert.equal(approvedState.state.errors.some(error => error.scope === 'mirror'), false);
 });
 test('readback uses post-send time and bounded retries for eventual sent-folder visibility', async () => {
   const s = await approved(); let searches = 0, waits = 0;

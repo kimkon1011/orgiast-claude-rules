@@ -12,6 +12,7 @@ export const PURCHASE_CANDIDATE_TEMPLATE = `【購入候補】条件:
 |  |  |  |  |  |  |  |  |  |`;
 
 const finding = (code, severity, message, extra = {}) => ({ code, severity, message, ...extra });
+const normalizeNewlines = value => String(value ?? '').replace(/\r\n/g, '\n');
 const clean = value => String(value ?? '').replace(/^\s*\|?|\|?\s*$/g, '').trim();
 export function formatJudgmentFinding(row) {
   if (row.code === 'JUDGE_URL_NOT_IN_SOURCE' && row.url) return `${row.message}: ${row.url}`;
@@ -78,7 +79,7 @@ export function detectJudgmentKinds(text) {
 
 function readSmall(file) {
   const stat = fs.statSync(file);
-  return stat.size <= 2 * 1024 * 1024 ? fs.readFileSync(file, 'utf8') : '';
+  return stat.size <= 2 * 1024 * 1024 ? normalizeNewlines(fs.readFileSync(file, 'utf8')) : '';
 }
 function sectionFor(text, id) {
   const lines = text.split(/\r?\n/), start = lines.findIndex(line => /^#{1,6}\s/.test(line) && line.includes(id));
@@ -171,7 +172,7 @@ export function checkPurchaseCandidates(text, { source, sourceFindings = [] } = 
 }
 
 function parseInterim(file, now) {
-  const text = fs.readFileSync(file, 'utf8'), id = path.basename(file, '.md');
+  const text = normalizeNewlines(fs.readFileSync(file, 'utf8')), id = path.basename(file, '.md');
   const get = label => text.match(new RegExp(`^- ${label}:\\s*(.+)$`, 'mu'))?.[1]?.trim();
   try {
     const incident = Number(get('事故')), order = get('カイゼン指示'), issued = get('発行'), expires = get('期限');
@@ -190,6 +191,7 @@ export function loadInterimRules(reports, now = new Date()) {
 
 const CHECK_CODES = { 'judge-source': /^JUDGE_/, 'pcand-qty': /^PCAND_QTY$/, 'pcand-compare2': /^PCAND_COMPARE2$/, 'pcand-calc': /^PCAND_CALC$/, 'pcand-alt-url': /^PCAND_ALT_URL$/, 'vendor-compare3': /^PC_/ };
 export function evaluateJudgment(text, { reports, sourceRoots, now = new Date() } = {}) {
+  text = normalizeNewlines(text);
   const kinds = detectJudgmentKinds(text);
   if (!kinds.length) return { ok: true, kinds, findings: [], interim: [], source: null };
   const judge = checkJudgeSource(text, { reports, sourceRoots });

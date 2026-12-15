@@ -3,6 +3,7 @@ import path from 'node:path';
 import { loadInterimRules } from './judgment-gate.mjs';
 
 const DEFAULT_SINCE = '2026-12-15T20:02:00+09:00';
+const normalizeNewlines = value => String(value ?? '').replace(/\r\n/g, '\n');
 function orderSections(text) {
   const matches = [...text.matchAll(/(?:^##\s+(?:指示\s+)?(\d{8}-\d{4}-\d{3}-[\w-]*kaizen-\d{2,3}(?:-\d{2,3})*)\s*$|^指示ID:\s*(\d{8}-\d{4}-\d{3}-[\w-]*kaizen-\d{2,3}(?:-\d{2,3})*)\s*$)/gmu)];
   return matches.map((match, i) => ({ id: match[1] || match[2], text: text.slice(match.index, matches[i + 1]?.index ?? text.length) }));
@@ -24,7 +25,7 @@ export function auditInterim({ reports, now = new Date(), since = DEFAULT_SINCE,
   since ||= DEFAULT_SINCE;
   const rules = loadInterimRules(reports, now), orders = [];
   if (reports && fs.existsSync(reports)) for (const file of orderFiles(reports)) {
-    const text = fs.readFileSync(file, 'utf8');
+    const text = normalizeNewlines(fs.readFileSync(file, 'utf8'));
     for (const section of orderSections(text)) if (!orders.some(order => order.id === section.id)) orders.push({ ...section, file });
   }
   const missing = [], legacy = [];
@@ -34,7 +35,7 @@ export function auditInterim({ reports, now = new Date(), since = DEFAULT_SINCE,
     if (!inline || !ledger) missing.push({ ...order, inline, ledger, code: 'INTERIM_MISSING' });
   }
   let events = [];
-  try { events = fs.readFileSync(path.join(reports, 'approval-chat-watch', 'events.jsonl'), 'utf8').split(/\r?\n/).filter(Boolean).map(JSON.parse).filter(row => row.type === 'judgment-gate'); } catch {}
+  try { events = normalizeNewlines(fs.readFileSync(path.join(reports, 'approval-chat-watch', 'events.jsonl'), 'utf8')).split('\n').filter(Boolean).map(JSON.parse).filter(row => row.type === 'judgment-gate'); } catch {}
   const metrics = rules.filter(rule => !rule.error).map(rule => {
     const rows = events.filter(event => Date.parse(event.at) >= Date.parse(rule.issuedAt) && event.interim?.some(value => value.id === rule.id));
     const passed = rows.filter(event => event.interim.find(value => value.id === rule.id)?.passed).length;

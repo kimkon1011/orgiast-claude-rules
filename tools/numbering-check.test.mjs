@@ -63,6 +63,19 @@ test('親行の下の括弧番号を枝番へまとめ、1件だけなら親番�
   assert.equal(checkNumbering(single).ok, true);
 });
 
+test('親行の無い括弧付き数字と丸数字は通常番号へ直し、再チェックに合格する', () => {
+  for (const [input, expected] of [
+    ['1) 送ってよいか\n2) 日程は', '1 送ってよいか\n2 日程は'],
+    ['（1）確認\n（2）送信', '1 確認\n2 送信'],
+    ['①確認\n②送信', '1 確認\n2 送信'],
+  ]) {
+    const suggestion = renumberSuggestion(input);
+    assert.equal(suggestion, expected);
+    assert.doesNotMatch(suggestion, /[)）①-⑳]/u);
+    assert.equal(checkNumbering(suggestion).ok, true);
+  }
+});
+
 test('括弧番号でない普通の文、インラインコード、リンクを誤検知しない', () => {
   const text = '年度は (2026)、台数は (1台)、価格は (税込) です。\n時刻は (10:04)、関数は f(1) です。\n日付は (12/15)、期間は (12/1〜14)、例は `(1)` です。\nリンクは [x](1) です。';
   assert.equal(checkNumbering(text).ok, true);
@@ -119,4 +132,8 @@ test('CLI は合格0・違反2・suggestを返す', () => {
   assert.equal(bad.status, 2); assert.match(bad.stdout, /NUM_SINGLE_BRANCH/); assert.match(bad.stdout, /最小手間の形/);
   const relapse = spawnSync(process.execPath, ['tools/numbering-check.mjs', '--text', relapseCase], { encoding: 'utf8' });
   assert.equal(relapse.status, 2); assert.equal((relapse.stdout.match(/NUM_PAREN/g) || []).length, 2);
+  const parentless = spawnSync(process.execPath, ['tools/numbering-check.mjs', '--text', '1) 送ってよいか\n2) 日程は', '--suggest'], { encoding: 'utf8' });
+  assert.equal(parentless.status, 2);
+  assert.match(parentless.stdout, /1 送ってよいか\r?\n2 日程は/);
+  assert.doesNotMatch(parentless.stdout.split('最小手間の形（提案）:')[1], /\)/);
 });

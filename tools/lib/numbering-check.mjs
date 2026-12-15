@@ -152,7 +152,22 @@ export function renumberSuggestion(text) {
     }
     if (children.length) index += children.length;
   }
-  return output.join('\n');
+  const suggested = output.join('\n');
+  const suggestedLines = suggested.split('\n');
+  const remaining = parse(suggested).filter(item => {
+    if (item.type !== 'paren') return false;
+    const prefix = item.raw.match(PREFIX_RE)[1];
+    return item.start === prefix.length;
+  });
+  const remainingByGroup = remaining.reduce((map, item) => map.set(item.group, [...(map.get(item.group) || []), item]), new Map());
+  const standaloneReplacements = new Map();
+  for (const rows of remainingByGroup.values()) {
+    for (const [index, row] of rows.entries()) standaloneReplacements.set(row.line, { ...row, token: String(index + 1) });
+  }
+  return suggestedLines.map((line, index) => {
+    const row = standaloneReplacements.get(index + 1);
+    return row ? line.slice(0, row.start) + row.token + ' ' + line.slice(row.end).trimStart() : line;
+  }).join('\n');
 }
 
 const LITERAL_RE = /ご指示どおり|指示に従い|指示どおり|ルールに合わせ|に統一し|一律に/u;

@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 
 const marker = '// stale-release:v1';
+// 差し込む先は ~/.claude/tools のラッパー。そこからの相対パスなので、この tools/ 自身の import ではない。
+const STALE_LIB = ['..', 'nightly-repo', 'tools', 'lib', 'order-run-stale.mjs'].join('/');
 
 export function patchWrapperText(text) {
   const unchanged = reason => ({ changed: false, text, reason });
@@ -19,7 +21,7 @@ export function patchWrapperText(text) {
   if (!last) return unchanged('no-import');
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const end = last.index + last[0].length;
-  const addition = `import { staleGuard as __staleGuard } from '../nightly-repo/tools/lib/order-run-stale.mjs'; ${marker}`;
+  const addition = `import { staleGuard as __staleGuard } from '${STALE_LIB}'; ${marker}`;
   text = text.slice(0, end) + eol + addition + text.slice(end);
   text = text.replace(signature,
     `function isRunning(id) { if (!isRunningRaw(id)) return false; const g = __staleGuard({ caseDir: caseDirForId(id), id, pc: PC, log: appendLog }); return !g.released; } ${marker}${eol}function isRunningRaw(id) {`);
@@ -38,7 +40,7 @@ function patchFile(file, dryRun) {
   fs.copyFileSync(file, backup);
   try {
     fs.writeFileSync(file, patch.text);
-    const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+    const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true });
     if (check.error) throw check.error;
     if (check.status !== 0) throw new Error('node --check failed');
   } catch (error) {

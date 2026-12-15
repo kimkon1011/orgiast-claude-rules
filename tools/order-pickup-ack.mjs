@@ -27,10 +27,16 @@ function readJson(file) {
 function parseArgs(argv) {
   const value = name => { const index = argv.indexOf(name); return index >= 0 ? argv[index + 1] : undefined; };
   const profile = process.env.USERPROFILE || os.homedir();
+  const claude = path.join(profile, '.claude');
+  const defaults = [
+    path.join(claude, 'state', 'order-poll'),
+    path.join(claude, 'tools', 'order-poll-state'),
+    path.join(claude, 'tools'),
+  ];
   return {
     pc: value('--pc'),
     gbReports: value('--gb-reports') ?? path.join(profile, 'gb-reports'),
-    stateDirs: (value('--state-dirs') ?? [path.join(profile, '.claude', 'state', 'order-poll'), path.join(profile, '.claude', 'tools')].join(';')).split(';').filter(Boolean),
+    stateDirs: value('--state-dirs')?.split(';').filter(Boolean) ?? defaults,
     out: value('--out'),
     act: argv.includes('--act'),
   };
@@ -41,12 +47,21 @@ export function collectAck({ pc, gbReports, stateDirs, now = Date.now() }) {
   const prefix = `order-${pc}-`;
   const launched = [];
   const done = [];
+  const doneAt = {};
+  let lastDoneAt = null;
   try {
     for (const item of fs.readdirSync(gbReports, { withFileTypes: true })) {
       if (!item.isDirectory() || !item.name.startsWith(prefix)) continue;
       const safeId = item.name.slice(prefix.length);
+      const donePath = path.join(gbReports, item.name, 'DONE.txt');
       launched.push(safeId);
-      if (fs.existsSync(path.join(gbReports, item.name, 'DONE.txt'))) done.push(safeId);
+      const stat = fs.statSync(donePath, { throwIfNoEntry: false });
+      if (stat) {
+        done.push(safeId);
+        const iso = stat.mtime.toISOString();
+        doneAt[safeId] = iso;
+        if (lastDoneAt === null || iso > lastDoneAt) lastDoneAt = iso;
+      }
     }
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
@@ -57,7 +72,7 @@ export function collectAck({ pc, gbReports, stateDirs, now = Date.now() }) {
       for (const id of valuesFromState(readJson(path.join(dir, `${stem}-${pc}.json`)))) executed.add(id);
     }
   }
-  return { pc, updatedAt: new Date(now).toISOString(), launched: [...new Set(launched)].sort(), done: [...new Set(done)].sort(), executed: [...executed].sort() };
+  return { pc, updatedAt: new Date(now).toISOString(), launched: [...new Set(launched)].sort(), done: [...new Set(done)].sort(), executed: [...executed].sort(), doneAt, lastDoneAt };
 }
 
 async function publishAck(ack, deps = {}) {

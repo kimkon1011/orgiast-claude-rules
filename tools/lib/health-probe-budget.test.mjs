@@ -69,6 +69,26 @@ test('parallel processes cannot overbook the shared daily cap', async t => {
   const state = JSON.parse(fs.readFileSync(o.file));
   assert.deepEqual([state.count, state.refused], [15, 25]);
 });
+for (const [method, code] of [['mkdirSync', 'EPERM'], ['statSync', 'EACCES'], ['mkdirSync', 'EBUSY']]) {
+  test(`transient ${code} during lock ${method} does not bypass the cap`, t => {
+    const o = { ...fixture(t), env: { ORGIAST_HEALTH_PROBE_DAILY_CAP: '1' } };
+    assert.deepEqual(decideProbe(o), { action: 'probe' });
+    const lock = `${o.file}.lock`, original = fs[method];
+    if (method === 'statSync') fs.mkdirSync(lock);
+    let injected = false;
+    t.mock.method(fs, method, (file, ...args) => {
+      if (file === lock && !injected) {
+        injected = true;
+        if (method === 'statSync') fs.rmdirSync(lock); // concurrent owner released it
+        throw Object.assign(new Error(code), { code });
+      }
+      return original(file, ...args);
+    });
+    assert.deepEqual(decideProbe(o), { action: 'refuse', cap: 1, used: 1 });
+    assert.ok(injected);
+    assert.equal(JSON.parse(fs.readFileSync(o.file)).refused, 1);
+  });
+}
 test('stale lock older than 30 seconds is removed and reservation succeeds', t => {
   const o = fixture(t), lock = `${o.file}.lock`;
   fs.mkdirSync(lock, { recursive: true });

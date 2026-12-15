@@ -1,0 +1,580 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { askCandidate, progressCandidate, chatAwId, normalizeExtractedItem, shouldAdvance } from './lib/approval-chat-watch.mjs';
+import { createDecisionEngine, replay, evaluate, main, runOnce, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
+import { createLlmJudge } from './lib/ask-classifier.mjs';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'approval-chat-watch.json')));
+const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'approval-chat-watch', 'cases.json'))).messages;
+const REAL_CORPUS_DIR = process.env.APPROVAL_CHAT_WATCH_REAL_CORPUS_DIR || 'C:\\Users\\USER\\gb-reports\\kaizen-K044-testset';
+
+const askVerdict = { isAsk: true, isProgressQuestion: false, items: [{
+  title: '備品の購入', decisionPoints: ['上限の承認'], deadlineAt: null, arrivalAt: '2026-12-16T10:00:00+09:00',
+  kind: 'purchase', consequence: '納品に間に合わない', ledgerRef: null, isRepush: false,
+}] };
+
+function fakeDecisions() {
+  return {
+    async analyze(message) {
+      if (message.id === 'a1') return askVerdict;
+      return { isAsk: false, isProgressQuestion: message.id === 'k1', items: [] };
+    },
+    async resolves(item, message) { return { match: message.id === 'k2' }; },
+    async registers() { return { match: false }; },
+    async linksProgress() { return { match: true }; },
+  };
+}
+
+function openItem(id, { chatID = 'batch-chat', firstSeenAt = '2026-12-15T08:00:00+09:00', deadlineAt = '2026-12-15T18:00:00+09:00' } = {}) {
+  return { id, sourceMessageId: `source-${id}`, sourceText: id, chatID, chatName: 'ふわ', title: `件名${id}`, firstSeenAt,
+    deadlineAt, deadlineBasis: 'テスト期限', consequence: `後続${id}が崩れる`, status: 'open', stage: 1, maxStage: 1,
+    registration: 'registered', ledgerRef: '#1', lastActions: {}, actionCounts: {} };
+}
+
+function seededState(items) {
+  return { version: 4, items: Object.fromEntries(items.map(item => [item.id, item])), incidents: [], seen: [], cursors: {}, postsPerDay: {} };
+}
+
+function batchReply(prompt, verdict = () => ({ isAsk: false, isProgressQuestion: false, items: [] })) {
+  const rows = JSON.parse(prompt.slice(prompt.indexOf('発言一覧: ') + '発言一覧: '.length));
+  return JSON.stringify({ results: rows.map(row => ({ id: row.id, ...verdict(row) })) });
+}
+
+test('候補、ID、未来の必着から期限を逆算する', () => {
+  assert.equal(askCandidate('備品購入の承認をお願いします。'), true);
+  assert.equal(progressCandidate('テーブルの購入って終わってる？'), true);
+  assert.match(chatAwId('c', 'm', 0), /^AW-CHAT-[0-9a-f]{8}$/);
+  const item = normalizeExtractedItem(askVerdict.items[0], FIX[0], CONFIG);
+  assert.equal(item.deadlineAt, '2026-12-15T03:00:00.000Z');
+  assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], deadlineAt: '2020-01-01T00:00:00+09:00' }, FIX[0], CONFIG).deadlineAt, '2026-12-15T03:00:00.000Z');
+});
+
+test('実コーパスの依頼陽性14件と既知の進捗確認が前段を通る', t => {
+  const dir = REAL_CORPUS_DIR;
+  if (!fs.existsSync(path.join(dir, 'cases-real.json')) || !fs.existsSync(path.join(dir, 'corpus-muse-20261212-15.json'))) {
+    return t.skip('非公開の実データが無い環境');
+  }
+  const cases = JSON.parse(fs.readFileSync(path.join(dir, 'cases-real.json'), 'utf8'));
+  const corpus = JSON.parse(fs.readFileSync(path.join(dir, 'corpus-muse-20261212-15.json'), 'utf8')).messages;
+  const byId = new Map(corpus.map(message => [String(message.id), message]));
+  const askIds = [...cases.asks.filter(row => row.expect).map(row => String(row.id)), '70481', '72009', '72194', '73241', '73487', '71067'];
+  assert.equal(askIds.length, 14);
+  for (const id of askIds) assert.equal(askCandidate(byId.get(id)?.text), true, `ask ${id}`);
+  const progressIds = [...new Set([
+    ...cases.progressQuestions.filter(row => row.expect).map(row => String(row.id)),
+    '69929', '70755', '70943', '71722', '71784', '73088', '73408', '73485', '73687',
+  ])];
+  for (const id of progressIds) assert.equal(progressCandidate(byId.get(id)?.text), true, `progress ${id}`);
+});
+
+test('進捗確認は resolution 照合を呼ばず承認待ちを解決しない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-progress-resolution-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = openItem('AW-PROGRESS');
+  const state = seededState([item]);
+  let resolutionCalls = 0;
+  const decisions = {
+    async analyze() { return { isAsk: false, isProgressQuestion: true, items: [] }; },
+    async matchMany(kind) {
+      if (kind === 'resolution') { resolutionCalls++; return [item.id]; }
+      return kind === 'progress' ? [item.id] : [];
+    },
+    async resolves() { resolutionCalls++; return { match: true }; },
+  };
+  const message = { chatID: item.chatID, chatName: item.chatName, id: 'progress-question',
+    ts: '2026-12-15T09:00:00+09:00', fromKim: true, text: 'テーブルの購入って終わってる？' };
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  assert.equal(resolutionCalls, 0);
+  assert.equal(item.status, 'open');
+  assert.equal(state.incidents.at(-1)?.awId, item.id);
+});
+
+test('本文にない期限を捨て、本文にある必着から購入期限を逆算する', () => {
+  const raw = { ...askVerdict.items[0], deadlineText: '12月14日中に承認がなければ停止', deadlineAt: '2026-12-15T23:59:00+09:00' };
+  const item = normalizeExtractedItem(raw, FIX[0], CONFIG);
+  assert.equal(item.arrivalAt, '2026-12-16T01:00:00.000Z');
+  assert.equal(item.deadlineAt, '2026-12-15T03:00:00.000Z');
+  const inventedArrival = normalizeExtractedItem({ ...raw, arrivalAt: '2026-12-18T10:00:00+09:00' }, FIX[0], CONFIG);
+  assert.equal(inventedArrival.arrivalAt, null);
+  assert.equal(inventedArrival.deadlineAt, null);
+});
+
+test('購入の本文期限より必着逆算が早ければ崩れる期限と根拠を逆算にする', () => {
+  const message = { ...FIX[0], text: '発注〜12月16日午前着' };
+  const item = normalizeExtractedItem({ ...askVerdict.items[0], deadlineText: '発注〜12月16日午前着',
+    deadlineAt: '2026-12-16T10:00:00+09:00', arrivalAt: '2026-12-16T12:00:00+09:00' }, message, CONFIG);
+  assert.equal(item.deadlineAt, '2026-12-15T03:00:00.000Z');
+  assert.equal(item.deadlineBasis, '必着 12/16 から逆算（前日12:00）');
+});
+
+test('ledgerRef は台帳番号だけを採る', () => {
+  assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], ledgerRef: 'ボード版2026-12-14-案1' }, FIX[0], CONFIG).ledgerRef, null);
+  assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], ledgerRef: '#98' }, FIX[0], CONFIG).ledgerRef, '#98');
+  assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], ledgerRef: '承認待ち #98' }, FIX[0], CONFIG).ledgerRef, '#98');
+});
+
+test('報告後の別件依頼と架空期限禁止をプロンプトで明示する', () => {
+  const prompt = analysisPrompt({ ...FIX[0], text: '前半は報告。後半の可否はまだです。一言ください。' });
+  assert.match(prompt, /前半が報告でも、後半に別件の可否・承認/);
+  assert.match(prompt, /変える場合は一言ください.*false/);
+  assert.match(prompt, /本文に書かれていない期限・日付・時刻を作らない/);
+  assert.equal(askCandidate('完了報告です。別件の可否はまだです。一言ください。'), true);
+});
+
+test('分類上限450と approval-chat-watch のジョブ名を子プロセスへ渡す', async () => {
+  assert.equal(CONFIG.llmCapPerHour, 450);
+  let childEnv;
+  const judge = createLlmJudge('deepseek', { llmCapPerHour: CONFIG.llmCapPerHour, job: 'approval-chat-watch', execute: async (_file, _args, options) => {
+    childEnv = options.env; return { stdout: '{"ok":true}' };
+  } });
+  await judge('test');
+  assert.equal(childEnv.ORGIAST_JOB, 'approval-chat-watch');
+  assert.equal(childEnv.ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR, '450');
+});
+
+test('12件の候補を8件ずつ2回で判定し、発言IDごとにキャッシュする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-run-cap-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let calls = 0;
+  const cacheFile = path.join(dir, 'cache.json');
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile,
+    llm: async prompt => { calls++; return batchReply(prompt); },
+    llm2: async () => { throw new Error('unexpected fallback'); } });
+  const messages = Array.from({ length: 12 }, (_, index) => ({ chatID: `chat-${index}`, chatName: '案件', id: `m${index}`,
+    ts: new Date(Date.parse('2026-12-15T09:00:00+09:00') + index * 1000).toISOString(), fromKim: false, text: '承認をお願いします' }));
+  await decisions.prime(messages);
+  assert.equal(calls, 2);
+  for (const message of messages) assert.equal((await decisions.analyze(message)).isAsk, false);
+  assert.equal(calls, 2);
+  const cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+  assert.equal(Object.values(cache).filter(row => row['v3:analysis']).length, 12);
+  const selected = selectRunMessages([
+    { id: 'old', ts: '2026-12-15T09:29:59+09:00' },
+    { id: 'edge', ts: '2026-12-15T09:30:00+09:00' },
+    { id: 'new', ts: '2026-12-15T09:59:00+09:00' },
+  ], { initial: true, now: '2026-12-15T10:00:00+09:00', lookbackMinutes: CONFIG.initialLookbackMinutes });
+  assert.deepEqual(selected.map(x => x.id), ['edge', 'new']);
+});
+
+test('候補1件は10分たつまで判定しない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-batch-wait-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let calls = 0;
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async prompt => { calls++; return batchReply(prompt); }, llm2: async () => { throw new Error('unexpected fallback'); } });
+  const message = { chatID: 'wait-chat', chatName: '案件', id: 'wait-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' };
+  const state = { version: 4, items: {}, incidents: [], seen: [], cursors: {} };
+  await processBatch([message], { state, now: Date.parse('2026-12-15T09:09:59+09:00'), config: CONFIG, reports: dir, deps: { decisions } });
+  assert.equal(calls, 0);
+  assert.equal(state.deferredCount, 1);
+  await processBatch([message], { state, now: Date.parse('2026-12-15T09:10:00+09:00'), config: CONFIG, reports: dir, deps: { decisions } });
+  assert.equal(calls, 1);
+  assert.equal(state.deferredCount, 0);
+});
+
+test('日次150回で止め、保留件数を表示し、kim-inbox通知は同日1回だけ', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-daily-budget-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let calls = 0, notifications = 0;
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async prompt => { calls++; return batchReply(prompt); }, llm2: async () => { throw new Error('unexpected fallback'); } });
+  const messages = Array.from({ length: 1208 }, (_, index) => ({ chatID: `budget-${index}`, chatName: '案件', id: `budget-${index}`,
+    ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' }));
+  const state = { version: 4, items: {}, incidents: [], seen: [], cursors: {} };
+  await processBatch(messages, { state, now: Date.parse('2026-12-15T10:00:00+09:00'), config: CONFIG, reports: dir,
+    deps: { decisions, addInbox: async () => { notifications++; } } });
+  assert.equal(calls, 150);
+  assert.equal(state.llmUsageByDay['2026-12-15'].calls, 150);
+  assert.equal(state.deferredCount, 8);
+  assert.equal(notifications, 1);
+  assert.match(renderStatus(state, false, new Date('2026-12-15T10:00:00+09:00')), /今日の LLM 使用 150\/150・保留 8件/);
+  await processBatch(messages, { state, now: Date.parse('2026-12-15T10:05:00+09:00'), config: CONFIG, reports: dir,
+    deps: { decisions, addInbox: async () => { notifications++; } } });
+  assert.equal(calls, 150);
+  assert.equal(notifications, 1);
+});
+
+test('[daily-cap] 後は同日中に再試行しない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-provider-cap-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let calls = 0, notifications = 0;
+  const dailyCap = Object.assign(new Error('[daily-cap] reached'), { code: 'daily_cap' });
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async () => { calls++; throw dailyCap; }, llm2: async () => { calls++; return '{}'; } });
+  const messages = Array.from({ length: 16 }, (_, index) => ({ chatID: `provider-${index}`, chatName: '案件', id: `provider-${index}`,
+    ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' }));
+  const state = { version: 4, items: {}, incidents: [], seen: [], cursors: {} };
+  const args = { state, now: Date.parse('2026-12-15T10:00:00+09:00'), config: CONFIG, reports: dir,
+    deps: { decisions, addInbox: async () => { notifications++; } } };
+  await processBatch(messages, args);
+  await processBatch(messages, args);
+  assert.equal(calls, 1);
+  assert.equal(notifications, 1);
+  assert.equal(state.deferredCount, 16);
+  assert.equal(state.llmUsageByDay['2026-12-15'].blocked, true);
+});
+
+test('月末でも翌朝の前倒し判定が壊れない', () => {
+  const item = { firstSeenAt: '2026-01-31T12:00:00+09:00', deadlineAt: '2026-02-01T04:00:00+09:00' };
+  assert.equal(shouldAdvance(item, Date.parse('2026-01-31T22:30:00+09:00'), CONFIG), true);
+});
+
+test('承認待ち本文の番号違反はformat-rejectを一度だけpushする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-reject-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'format-chat', chatName: 'ふわ', id: 'format-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認をお願いします\n2-1 送ってよいか\n3-1 日程を決めてよいか' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const state = seededState([]);
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  await processBatch([message], { state, now: Date.parse(message.ts) + 60000, config: CONFIG, reports: dir, deps: { decisions } });
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.filter(row => row.type === 'format-reject').length, 1);
+  const push = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((push.match(/【様式差し戻し・番号】/g) || []).length, 1);
+});
+
+test('正しい番号の承認待ちはformat-rejectを出さない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-ok-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'format-ok', chatName: 'ふわ', id: 'format-ok-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認をお願いします\n1 送ってよいか\n2 日程を決めてよいか' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const state = seededState([]);
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.some(row => row.type === 'format-reject'), false);
+});
+
+test('購入比較違反は一度だけpushとevent、合格表は出さない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-purchase-compare-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bad = { chatID: 'purchase-chat', chatName: 'ふわ', id: 'purchase-bad', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '印刷を60,676円で注文する承認をお願いします。' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const state = seededState([]);
+  await processBatch([bad], { state, now: Date.parse(bad.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  state.seen = []; state.cursors = {};
+  await processBatch([bad], { state, now: Date.parse(bad.ts) + 60000, config: CONFIG, reports: dir, deps: { decisions } });
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.filter(row => row.type === 'purchase-compare-reject').length, 1);
+  const push = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((push.match(/【様式差し戻し・購入比較】/g) || []).length, 1);
+  const good = { ...bad, id: 'purchase-good', ts: '2026-12-15T09:02:00+09:00', text: `台紙を10,000円で印刷する承認をお願いします。
+【同条件比較】条件: A4 500枚
+| 業者 | 税込総額 | 着日 | 注文締切 |
+|---|---|---|---|
+| A社 | 10,000円 | 12/16 | 10:00 |
+| B社 | 10,100円 | 12/16 | 10:00 |
+| C社 | 10,200円 | 12/16 | 10:00 |
+選定: A社（最安）` };
+  await processBatch([good], { state, now: Date.parse(good.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  const after = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(after.filter(row => row.messageId === good.id && row.type.startsWith('purchase-compare')).length, 0);
+});
+
+test('再掲の購入承認待ちには購入比較の差し戻しを出さない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-purchase-repush-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'purchase-repush', chatName: 'ふわ', id: 'purchase-repush-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認待ちの再掲です。印刷を60,676円で注文する承認をお願いします。' };
+  const decisions = { ...fakeDecisions(), async analyze() { return { ...askVerdict, items: [{ ...askVerdict.items[0], isRepush: true }] }; } };
+  const state = seededState([]);
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  const eventsFile = path.join(dir, 'approval-chat-watch', 'events.jsonl');
+  const events = fs.existsSync(eventsFile) ? fs.readFileSync(eventsFile, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
+  assert.equal(events.some(row => row.type === 'purchase-compare-reject'), false);
+});
+
+test('LLMは一次失敗時だけ二次へ進み、発言ID単位でキャッシュする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-cache-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let primary = 0, secondary = 0;
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async () => { primary++; throw new Error('down'); },
+    llm2: async prompt => { secondary++; return batchReply(prompt, () => askVerdict); } });
+  const message = { ...FIX[0], text: '購入の承認をお願いします', fromKim: false };
+  await decisions.prepare([message]);
+  assert.equal((await decisions.analyze(message)).isAsk, true);
+  assert.equal((await decisions.analyze(message)).isAsk, true);
+  assert.deepEqual([primary, secondary], [1, 1]);
+});
+
+test('台帳登録報告は LLM が非依頼としても番号ごとに登録済みの承認待ちにする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-ledger-rule-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'ledger-chat', chatName: '金さん', id: 'ledger-99', ts: '2026-12-15T08:00:00+09:00', fromKim: false,
+    text: 'EC-019-004（差し替え版）：承認待ち台帳へ #99 として全文登録しました。対象は push・PR・マージ・本番デプロイと権限付与で、期限は12月16日 18:00。' };
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async prompt => batchReply(prompt), llm2: async () => { throw new Error('unexpected fallback'); } });
+  await decisions.prepare([message]);
+  const analysis = await decisions.analyze(message);
+  assert.equal(analysis.isAsk, true);
+  const state = { version: 3, items: {}, incidents: [], seen: [], cursors: {} };
+  await processBatch([message], { state, now: Date.parse('2026-12-15T08:01:00+09:00'), config: CONFIG, reports: dir, deps: { decisions } });
+  const [item] = Object.values(state.items);
+  assert.ok(item);
+  assert.equal(item.ledgerRef, '#99');
+  assert.equal(item.deadlineAt, '2026-12-16T09:00:00.000Z');
+  assert.equal(item.registration, 'registered');
+});
+
+test('replay は同じエンジンで登録漏れ・前倒し投稿・事故候補・解決を記録する', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-chat-watch-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const result = await replay({ messages: FIX, corpus: path.join(dir, 'unused.json'), from: '2026-12-14T16:25:00+09:00',
+    to: '2026-12-15T08:00:00+09:00', step: 5, out: dir, config: CONFIG, deps: { decisions: fakeDecisions() } });
+  const item = result.items[0];
+  assert.equal(item.registration, 'missing');
+  assert.equal(item.status, 'resolved');
+  assert.equal(result.state.incidents.length, 1);
+  assert.equal(result.events.filter(x => x.type === 'registration-missing').length, 1);
+  assert.equal(result.events.filter(x => x.type === 'chat-post' && x.at.startsWith('2026-12-14T13:')).length, 1);
+  assert.ok(fs.readFileSync(path.join(dir, 'summary.md'), 'utf8').includes('承認待ち全件'));
+});
+
+test('eval と replay は approval-chat-watch-eval のジョブ名を使う', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-eval-job-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'corpus-muse-20261212-15.json'), JSON.stringify({ messages: FIX }));
+  fs.writeFileSync(path.join(dir, 'cases-real.json'), JSON.stringify({
+    asks: [{ id: 'a1', expect: true, deadlineAt: '2026-12-15T03:00:00.000Z' }],
+    progressQuestions: [{ id: 'k1', expect: true, linksTo: 'a1' }],
+    resolution: [{ ask: 'a1', kimMessage: 'k2', expect: true }],
+    timeline: { ask: 'a1', replayFrom: '2026-12-14T16:25:00+09:00', replayTo: '2026-12-15T08:00:00+09:00', stepMinutes: 5 },
+  }));
+  const jobs = [];
+  const createJudge = (_provider, options) => {
+    jobs.push(options.job);
+    return async prompt => prompt.includes('発言一覧: ') ? batchReply(prompt)
+      : prompt.includes('{"matches":[]}') ? '{"matches":[]}' : '{"match":false,"reason":""}';
+  };
+  await replay({ messages: [{ chatID: 'job', chatName: '案件', id: 'job-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' }],
+    corpus: path.join(dir, 'unused.json'), from: '2026-12-15T09:00:00+09:00', to: '2026-12-15T09:15:00+09:00', step: 5, out: path.join(dir, 'replay'),
+    config: CONFIG, deps: { createJudge, cacheFile: path.join(dir, 'replay-cache.json') } });
+  await evaluate(dir, CONFIG,
+    { createJudge, cacheFile: path.join(dir, 'eval-cache.json') });
+  assert.ok(jobs.length >= 4);
+  assert.deepEqual([...new Set(jobs)], ['approval-chat-watch-eval']);
+});
+
+test('replay は初回 lookback を使わず期間の前半から未処理発言を古い順に処理する', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-replay-lookback-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const messages = [
+    { chatID: 'same-chat', chatName: '制作案件', id: 'before', ts: '2026-12-15T09:59:59+09:00', fromKim: false, text: '期間前の確認です' },
+    { chatID: 'same-chat', chatName: '制作案件', id: 'early', ts: '2026-12-15T10:01:00+09:00', fromKim: false, text: '備品購入の承認をお願いします' },
+    { chatID: 'same-chat', chatName: '制作案件', id: 'later', ts: '2026-12-15T10:04:00+09:00', fromKim: false, text: '後続の確認です' },
+  ];
+  const primed = [];
+  const decisions = {
+    ...fakeDecisions(),
+    async prime(rows) { primed.push(...rows.map(row => row.id)); },
+    async analyze(message) {
+      if (message.id === 'early') return askVerdict;
+      return { isAsk: false, isProgressQuestion: false, items: [] };
+    },
+    async resolves() { return { match: false }; },
+  };
+  const result = await replay({ messages, corpus: path.join(dir, 'unused.json'), from: '2026-12-15T10:00:00+09:00',
+    to: '2026-12-15T10:05:00+09:00', step: 5, out: dir, config: CONFIG, deps: { decisions } });
+  assert.deepEqual(primed, []);
+  assert.deepEqual(result.state.seen, ['same-chat:before', 'same-chat:early', 'same-chat:later']);
+  assert.ok(result.events.some(event => event.type === 'ask-detected' && event.messageId === 'early'));
+});
+
+test('期限なしは段階3投稿2回、push3回、72時間で見張り終了', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-cap-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const verdict = { ...askVerdict, items: [{ ...askVerdict.items[0], kind: 'other', arrivalAt: null }] };
+  const decisions = { ...fakeDecisions(), async analyze(message) { return message.id === 'a1' ? verdict : { isAsk: false, isProgressQuestion: false, items: [] }; },
+    async resolves() { return { match: false }; } };
+  const result = await replay({ messages: [FIX[0]], corpus: path.join(dir, 'unused.json'), from: FIX[0].ts,
+    to: '2026-12-17T17:00:00+09:00', step: 60, out: dir, config: CONFIG, deps: { decisions } });
+  const item = result.items[0];
+  assert.equal(item.status, 'watch-ended');
+  assert.ok((item.actionCounts.s2 || 0) <= 3);
+  assert.ok((item.actionCounts.s3 || 0) <= 2);
+  assert.ok(result.events.some(x => x.type === 'watch-ended'));
+});
+
+test('同じ回・同じチャットの段階3を1通にまとめ、期限の近い順にする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-batch-post-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const items = [openItem('AW-LATE', { deadlineAt: '2026-12-15T20:00:00+09:00' }), openItem('AW-OVER', { deadlineAt: '2026-12-15T11:00:00+09:00' }), openItem('AW-NEAR', { deadlineAt: '2026-12-15T13:00:00+09:00' })];
+  const state = seededState(items), now = Date.parse('2026-12-15T12:00:00+09:00');
+  const result = await processBatch([], { state, now, config: { ...CONFIG, maxPostsPerRun: 10 }, reports: dir, deps: { decisions: fakeDecisions() } });
+  assert.equal(result.posts, 1);
+  const event = JSON.parse(fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).at(-1));
+  assert.deepEqual(event.awIds, ['AW-OVER', 'AW-NEAR', 'AW-LATE']);
+  assert.ok(event.text.indexOf('AW-OVER') < event.text.indexOf('AW-NEAR') && event.text.indexOf('AW-NEAR') < event.text.indexOf('AW-LATE'));
+});
+
+test('6件のまとめ本文は5件と「ほか 1 件」にする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-batch-five-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const items = Array.from({ length: 6 }, (_, index) => openItem(`AW-${index}`, { deadlineAt: `2026-12-15T${index + 13}:00:00+09:00` }));
+  await processBatch([], { state: seededState(items), now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } });
+  const text = JSON.parse(fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).at(-1)).text;
+  assert.match(text, /ほか 1 件は latest-approval-waiting-fuwa-chat\.md を見て/);
+  assert.doesNotMatch(text, /AW-5｜/);
+});
+
+test('期限なしだけは投稿せず、登録猶予後にまとめpushだけ出す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-no-deadline-push-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = { ...openItem('AW-NONE', { firstSeenAt: '2026-12-15T08:00:00+09:00', deadlineAt: null }), registration: 'pending', ledgerRef: null };
+  const state = seededState([item]);
+  let result = await processBatch([], { state, now: Date.parse('2026-12-15T08:19:00+09:00'), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } });
+  assert.equal(result.posts, 0); assert.equal(fs.existsSync(path.join(dir, 'push-outbox')), false);
+  result = await processBatch([], { state, now: Date.parse('2026-12-15T08:20:00+09:00'), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } });
+  assert.equal(result.posts, 0);
+  const files = fs.readdirSync(path.join(dir, 'push-outbox'));
+  assert.deepEqual(files, ['approval-chat-2026-12-15.md']);
+  assert.equal((fs.readFileSync(path.join(dir, 'push-outbox', files[0]), 'utf8').match(/^## /gm) || []).length, 1);
+});
+
+test('post停止中も段階4をkim-inboxへ1件1回だけ積む', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-inbox-without-post-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const state = seededState([openItem('AW-S4', { deadlineAt: '2026-12-15T12:30:00+09:00' })]);
+  let inbox = 0;
+  const args = { state, now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, postSuppressed: true,
+    deps: { decisions: fakeDecisions(), addInbox: async () => { inbox++; } } };
+  await processBatch([], args); await processBatch([], args);
+  assert.equal(inbox, 1); assert.equal(state.postsPerDay['2026-12-15'] || 0, 0);
+});
+
+test('投稿失敗でもrunOnceはpublishし、失敗回を投稿数に数えない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-post-failure-run-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const state = seededState([openItem('AW-FAIL-RUN', { deadlineAt: '2026-12-15T12:30:00+09:00' })]);
+  const stateFile = path.join(dir, 'approval-chat-watch', 'state.json');
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify(state));
+  const exit = await runOnce({ post: true, reports: dir }, {
+    now: '2026-12-15T12:00:00+09:00', config: CONFIG, decisions: fakeDecisions(),
+    listChats: async () => ({ items: [], hasMore: false }), listMessages: async () => ({ items: [] }),
+    beeperSend: async () => { throw new Error('Beeper unavailable'); }, addInbox: async () => {},
+  });
+  assert.equal(exit, 0);
+  assert.equal(fs.existsSync(path.join(dir, 'latest-approval-waiting-fuwa-chat.md')), true);
+  assert.equal(fs.existsSync(path.join(dir, 'approval-chat-watch', 'status.md')), true);
+  const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.equal(saved.postsPerDay['2026-12-15'] || 0, 0);
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).map(JSON.parse);
+  assert.equal(events.some(row => row.type === 'post-failed' && row.reason === 'Beeper unavailable'), true);
+});
+
+test('3回続けて投稿失敗した件は停止し、pushと段階4 inboxを1回だけ出す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-post-failure-cap-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = openItem('AW-FAIL-3', { deadlineAt: '2026-12-15T12:30:00+09:00' });
+  const state = seededState([item]);
+  let attempts = 0;
+  const inboxKeys = [];
+  const args = { state, now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, post: true,
+    deps: { decisions: fakeDecisions(), beeperSend: async () => { attempts++; throw new Error('gate failed'); },
+      addInbox: async row => { inboxKeys.push(row.dedupeKey || `approval-chat:${row.id}:s4`); } } };
+  for (let run = 0; run < 4; run++) await processBatch([], args);
+  assert.equal(attempts, 3); assert.equal(item.postFailureCount, 3);
+  assert.equal(state.postsPerDay['2026-12-15'] || 0, 0);
+  const outbox = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((outbox.match(/投稿失敗（gate failed）/g) || []).length, 1);
+  assert.deepEqual(inboxKeys, ['approval-chat:AW-FAIL-3:s4', 'approval-chat:AW-FAIL-3:post-failed']);
+});
+
+test('投稿成功で連続失敗回数を0へ戻す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-post-failure-reset-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = openItem('AW-FAIL-RESET', { deadlineAt: '2026-12-15T12:30:00+09:00' });
+  item.postFailureCount = 2;
+  await processBatch([], { state: seededState([item]), now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, post: true,
+    deps: { decisions: fakeDecisions(), beeperSend: async () => ({ ok: true }) } });
+  assert.equal(item.postFailureCount, 0);
+});
+
+test('1チャットの投稿失敗後も別チャットを投稿する', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-post-failure-continue-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const state = seededState([
+    openItem('AW-FAIL-FIRST', { chatID: 'chat-a', deadlineAt: '2026-12-15T12:30:00+09:00' }),
+    openItem('AW-SUCCEED-SECOND', { chatID: 'chat-b', deadlineAt: '2026-12-15T13:00:00+09:00' }),
+  ]);
+  const attempts = [];
+  const result = await processBatch([], { state, now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, post: true,
+    deps: { decisions: fakeDecisions(), addInbox: async () => {}, beeperSend: async ({ chatID }) => {
+      attempts.push(chatID); if (chatID === 'chat-a') throw new Error('first failed'); return { ok: true };
+    } } });
+  assert.deepEqual(attempts, ['chat-a', 'chat-b']);
+  assert.equal(result.posts, 1); assert.equal(state.postsPerDay['2026-12-15'], 1);
+});
+
+test('まとめ投稿は1日6通で止まる', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-six-per-day-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const items = Array.from({ length: 7 }, (_, index) => ({ ...openItem(`AW-CAP-${index}`, { chatID: `chat-${index}`, deadlineAt: '2026-12-15T18:00:00+09:00' }), postedAt: '2026-12-15T09:00:00+09:00' }));
+  const state = seededState(items);
+  const result = await processBatch([], { state, now: Date.parse('2026-12-15T12:00:00+09:00'), config: { ...CONFIG, maxPostsPerRun: 10 }, reports: dir, deps: { decisions: fakeDecisions() } });
+  assert.equal(result.posts, 6); assert.equal(state.postsPerDay['2026-12-15'], 6);
+});
+
+test('日次上限6通後も初回・夜間前倒しは出し、繰り返しだけを停める', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-cap-exempt-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const repeat = { ...openItem('AW-REPEAT', { chatID: 'repeat', firstSeenAt: '2026-12-14T08:00:00+09:00', deadlineAt: '2026-12-15T22:30:00+09:00' }),
+    stage: 3, maxStage: 3, postedAt: '2026-12-15T09:00:00+09:00', lastActions: { s3: '2026-12-15T09:00:00+09:00' }, actionCounts: { s3: 1 } };
+  const first = openItem('AW-FIRST', { chatID: 'first', firstSeenAt: '2026-12-15T12:00:00+09:00', deadlineAt: '2026-12-16T12:00:00+09:00' });
+  const advance = { ...openItem('AW-ADVANCE', { chatID: 'advance', firstSeenAt: '2026-12-14T12:00:00+09:00', deadlineAt: '2026-12-16T10:00:00+09:00' }),
+    postedAt: '2026-12-15T12:00:00+09:00', lastActions: { s3: '2026-12-15T12:00:00+09:00' }, actionCounts: { s3: 1 } };
+  const state = seededState([repeat, first, advance]);
+  state.postsPerDay['2026-12-15'] = 6;
+  state.repeatPostsPerDay = { '2026-12-15': 6 };
+  const result = await processBatch([], { state, now: Date.parse('2026-12-15T22:00:00+09:00'), config: { ...CONFIG, maxPostsPerRun: 10 }, reports: dir, deps: { decisions: fakeDecisions() } });
+  const posts = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).map(JSON.parse).filter(x => x.type === 'chat-post');
+  assert.equal(result.posts, 2);
+  assert.deepEqual(posts.map(x => x.awIds[0]).sort(), ['AW-ADVANCE', 'AW-FIRST']);
+  assert.equal(state.repeatPostsPerDay['2026-12-15'], 6);
+  assert.equal(state.postLimitBlockedByDay['2026-12-15'], 1);
+  assert.match(renderStatus(state, false, new Date('2026-12-15T22:00:00+09:00')), /日次上限で停止: 1件/);
+});
+
+test('登録猶予中は段階2 pushなし、猶予明けの登録漏れpushだけ1回出す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-register-grace-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = { ...openItem('AW-GRACE', { firstSeenAt: '2026-12-15T16:30:00+09:00', deadlineAt: '2026-12-15T17:00:00+09:00' }), registration: 'pending', ledgerRef: null };
+  const state = seededState([item]);
+  await processBatch([], { state, now: Date.parse('2026-12-15T16:30:00+09:00'), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } });
+  let pushes = fs.existsSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'))
+    ? fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse).filter(x => x.type === 'push') : [];
+  assert.equal(pushes.length, 0);
+  await processBatch([], { state, now: Date.parse('2026-12-15T16:50:00+09:00'), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } });
+  pushes = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).map(JSON.parse).filter(x => x.type === 'push');
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0].reason, 'registration-missing');
+  assert.equal(item.actionCounts.s2, 1);
+});
+
+test('resolve は --by 無しを拒否する', async () => {
+  assert.equal(await main(['resolve', 'AW-CHAT-deadbeef'], { env: { APPROVAL_CHAT_WATCH_REPORTS: os.tmpdir() } }), 1);
+});
+
+test('isAsk=falseの判断発言も1回だけイベントとoutboxへ差し戻す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-judgment-gate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const interim = path.join(dir, 'kaizen-interim'); fs.mkdirSync(interim);
+  fs.copyFileSync(path.join(ROOT, 'tools', 'fixtures', 'judgment-gate', 'K-046.md'), path.join(interim, 'K-046.md'));
+  const state = seededState([]), text = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'judgment-gate', 'real-0953-candidates4.md'), 'utf8');
+  const message = { id: 'jg-real-0953', chatID: 'chat-123456', chatName: 'ふわ', ts: '2026-12-15T09:53:00+09:00', fromKim: false, text };
+  const args = { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } };
+  await processBatch([message], args); await processBatch([message], args);
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).map(JSON.parse);
+  assert.equal(events.filter(row => row.type === 'judgment-gate').length, 1);
+  assert.equal(events.find(row => row.type === 'judgment-gate').ok, false);
+  const outbox = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((outbox.match(/【差し戻し・判断元】/gu) || []).length, 1);
+});

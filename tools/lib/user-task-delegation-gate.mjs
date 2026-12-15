@@ -54,12 +54,14 @@ function findCostShift(text) {
   return hits;
 }
 
-// purpose（この連絡の用件）と無関係な調達・購入・支払いの用件が混ざっていないか。
+// purpose（この連絡の用件）と無関係な調達・購入・支払いを「相手に頼んでいる」文が混ざっていないか。
+// 相手への依頼・費用の付け替えが無い文（「当方で発注済みです」等の結果報告）は、用件がずれていても止めない。
 function findTopicMixed(text, purpose) {
   if (!purpose) return [];
   const topic = String(purpose);
   const hits = [];
   for (const sentence of sentences(text)) {
+    if (!matchAny(REQUEST_PATTERNS, sentence) && !matchAny(COST_SHIFT_PATTERNS, sentence)) continue;
     for (const re of OWN_TASK_VERBS) {
       const m = sentence.match(re);
       if (!m || re.test(topic)) continue;

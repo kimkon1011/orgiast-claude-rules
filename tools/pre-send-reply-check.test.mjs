@@ -51,7 +51,7 @@ test('case 12: マーカー無し・本文違い・期限切れ・未来・宛�
 });
 test('case 12 API: 直接importする使い捨てスクリプトも通信前に停止、合格時だけmock fetch', async t => {
   const home = temp(t); let calls = 0;
-  const options = { env: { ORGIAST_HOME: home, BEEPER_ACCESS_TOKEN: 'fixture' }, fetchImpl: async () => { calls++; return Response.json({ pendingMessageID: 'mock' }); } };
+  const options = { env: { ORGIAST_HOME: home, BEEPER_ACCESS_TOKEN: 'fixture', SEND_APPROVAL_GATE: 'off' }, fetchImpl: async () => { calls++; return Response.json({ pendingMessageID: 'mock' }); } };
   await assert.rejects(() => sendMessage('fixture', '本文', {}, options), { code: 'PRE_SEND_REQUIRED' }); assert.equal(calls, 0);
   writePreSendPass({ home, chatID: 'fixture', text: '本文' });
   await sendMessage('fixture', '本文', {}, options); assert.equal(calls, 1);

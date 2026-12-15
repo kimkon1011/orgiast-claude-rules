@@ -461,3 +461,29 @@ test('orderId も sessionId も無ければ extractApprovalItem は null を返�
   const item = extractApprovalItem(text, { cwd: '', sessionId: '', firstHumanText: '' });
   assert.equal(item, null, 'should return null when no key can be formed');
 });
+
+test('番号違反はフィードに載せたまま様式差し戻しを表示する', () => {
+  const item = extractApprovalItem('次に kim がすること: 2-1 送ってよいか\n3-1 日程を決める', { sessionId: 'format-feed', hostname: '014' });
+  const open = { ...item, status: 'open', origin: 'hook', firstSeenAt: '2026-12-15T00:00:00Z', updatedAt: '2026-12-15T00:00:00Z' };
+  const feed = renderFeed({ [item.key]: open });
+  assert.match(feed, /様式差し戻し: NUM_SINGLE_BRANCH/);
+  assert.match(feed, /2-1 送ってよいか/);
+});
+
+test('購入比較違反はフィードに載せたまま様式差し戻しを表示する', () => {
+  const item = extractApprovalItem('次に kim がすること: 印刷を60,676円で注文する承認をお願いします。', { sessionId: 'purchase-feed', hostname: '014' });
+  const open = { ...item, status: 'open', origin: 'hook', firstSeenAt: '2026-12-15T00:00:00Z', updatedAt: '2026-12-15T00:00:00Z' };
+  assert.match(renderFeed({ [item.key]: open }), /様式差し戻し: PC_NO_TABLE/);
+});
+
+test('登録時の番号違反は exit 2、allow-format なら登録できる', () => {
+  const dir = tmpDir();
+  try {
+    const input = JSON.stringify({ session_id: 'format-cli', cwd: '', last_assistant_message: '次に kim がすること: 2-1 送ってよいか\n3-1 日程を決める' });
+    const env = { ...process.env, ORGIAST_HOME: dir, APPROVAL_FEED_DIR: dir };
+    const rejected = spawnSync(process.execPath, ['tools/approval-waiting-feed.mjs', '--hook'], { input, encoding: 'utf8', env });
+    assert.equal(rejected.status, 2); assert.match(rejected.stderr, /番号チェック: 差し戻し/);
+    const allowed = spawnSync(process.execPath, ['tools/approval-waiting-feed.mjs', '--hook', '--allow-format'], { input, encoding: 'utf8', env });
+    assert.equal(allowed.status, 0, allowed.stderr);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

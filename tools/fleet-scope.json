@@ -2744,6 +2744,12 @@
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
     },
     {
+      "path": "tools/register-approval-chat-watch.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわのチャットの承認待ちの台帳化・登録漏れの照合・崩れる期限からのエスカレーション（事故44）。担当席（014）だけ登録する（登録は別作業）"
+    },
+    {
       "path": "tools/register-account-ledger-sweep.ps1",
       "scope": "fleet",
       "step": "classifier-settings",
@@ -2796,6 +2802,12 @@
       "scope": "kim-only",
       "step": null,
       "reason": "全PCの指示取得を監視する Watch は重複処理を避けるため常時稼働の1台だけで登録し、Ack も対象PCへ明示登録する"
+    },
+    {
+      "path": "tools/register-order-backlog-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "全PCの指示滞留を集計して summary-000 に記録する監視は 000 の1台だけで動かす（重複アラート防止）"
     }
   ]
 }

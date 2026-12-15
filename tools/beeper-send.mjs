@@ -37,6 +37,7 @@ import { loadCardGateConfig, checkCardMessage, buildHoldNotice } from './lib/cre
 import { checkText, loadState as loadRouteState, resolveStateFile, buildRejectNotice, buildEscalationOrder } from './lib/route-registry.mjs';
 import { extractIds } from './order-append.mjs';
 import { stripEvidenceTags } from './lib/action-evidence.mjs';
+import { buildApprovalPost } from './lib/approval-chat-watch.mjs';
 
 // ── レート制限 ───────────────────────────────────────────────────────
 
@@ -167,6 +168,59 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
 }
 
 export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
+  if (options.approvalGate) {
+    const { chatID, home, approvalGate } = options;
+    if ((options.env || process.env).APPROVAL_CHAT_WATCH === 'off') throw new Error('承認待ち見張り送信停止');
+    if ((options.env || process.env).APPROVAL_CHAT_WATCH_POST === 'off') throw new Error('承認待ち見張り送信停止');
+    const config = JSON.parse(fs.readFileSync(new URL('../config/approval-chat-watch.json', import.meta.url), 'utf8'));
+    if (config.post === false) throw new Error('承認待ち見張り送信停止');
+    const reports = (options.env || process.env).APPROVAL_CHAT_WATCH_REPORTS || path.join(home, 'gb-reports');
+    const state = JSON.parse(fs.readFileSync(path.join(reports, 'approval-chat-watch', 'state.json'), 'utf8'));
+    if (!Array.isArray(approvalGate.awIds) || !approvalGate.awIds.length || !approvalGate.stages || typeof approvalGate.stages !== 'object'
+      || new Set(approvalGate.awIds).size !== approvalGate.awIds.length) throw new Error('承認待ち見張りの対象不正');
+    const items = approvalGate.awIds.map(id => state.items?.[id]);
+    if (items.some((item, index) => !item || item.status !== 'open' || item.chatID !== chatID
+      || item.stage !== approvalGate.stages[approvalGate.awIds[index]])) throw new Error('承認待ち見張りの対象不正');
+    const expected = buildApprovalPost(items, clock().getTime());
+    if (expected !== options.text) throw new Error('承認待ち見張りの定型文が一致しません');
+    const watchConfig = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
+    let chat = watchConfig.chats.find(c => c.chatID === chatID);
+    if (!chat) {
+      const page = await readChats({ limit: 200 });
+      const found = (page.items || []).find(c => c.id === chatID);
+      const people = Array.isArray(found?.participants) ? found.participants : found?.participants?.items || [];
+      if (found?.network === watchConfig.discover?.network && people.some(p => p.id?.startsWith(watchConfig.discover?.participantIdPrefix))) chat = found;
+    }
+    if (!chat) throw new Error('ふわの見張り対象外');
+    const sources = new Map();
+    const missing = new Map(items.map(item => [String(item.sourceMessageId), item]));
+    const cursors = new Set();
+    let cursor;
+    for (let pageNumber = 0; pageNumber < 10 && missing.size; pageNumber++) {
+      const sourcePage = await readMessages(chatID, { limit: 100, ...(cursor ? { cursor, direction: 'before' } : {}) });
+      const pageItems = sourcePage.items || [];
+      for (const message of pageItems) {
+        const id = String(message.id);
+        if (missing.has(id)) { sources.set(id, message); missing.delete(id); }
+      }
+      if (!missing.size || !sourcePage.hasMore || !sourcePage.oldestCursor || cursors.has(sourcePage.oldestCursor) || !pageItems.length) break;
+      const oldest = Math.min(...pageItems.map(message => Date.parse(message.timestamp || message.ts || message.createdAt)).filter(Number.isFinite));
+      const earliestMissing = Math.min(...[...missing.values()].map(item => Date.parse(item.firstSeenAt)).filter(Number.isFinite));
+      if (Number.isFinite(oldest) && Number.isFinite(earliestMissing) && oldest < earliestMissing) break;
+      cursor = sourcePage.oldestCursor;
+      cursors.add(cursor);
+    }
+    for (const item of items) {
+      const source = sources.get(String(item.sourceMessageId));
+      if (!source || source.isSender !== false || source.isDeleted === true) throw new Error('ふわの元メッセージを確認できません');
+    }
+    checkRateLimit(chatID, home, { queueID: 'approval-chat-watch', maxPerChat: 5, maxTotal: Infinity });
+    writePreSendPass({ chatID, text: options.text, home });
+    const result = await send(chatID, options.text, {}, { env: { ...process.env, ...options.env, ORGIAST_HOME: home } });
+    if (!result?.pendingMessageID) throw new Error('承認待ち見張りの受付IDがありません');
+    recordSend(chatID, result.pendingMessageID, 'approval-chat-watch', approvalGate.awIds.map(id => `${id}:s${approvalGate.stages[id]}`).join(','), home);
+    return { ok: true, pendingMessageID: result.pendingMessageID };
+  }
   if (options.cardGate || options.routeGate) {
     // カード（指示20261214-2155-014）と経路（事故43 K-043）の定型差し戻し専用。
     const { chatID, home } = options;

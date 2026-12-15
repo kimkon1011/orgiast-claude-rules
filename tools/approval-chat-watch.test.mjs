@@ -562,3 +562,19 @@ test('登録猶予中は段階2 pushなし、猶予明けの登録漏れpushだ�
 test('resolve は --by 無しを拒否する', async () => {
   assert.equal(await main(['resolve', 'AW-CHAT-deadbeef'], { env: { APPROVAL_CHAT_WATCH_REPORTS: os.tmpdir() } }), 1);
 });
+
+test('isAsk=falseの判断発言も1回だけイベントとoutboxへ差し戻す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-judgment-gate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const interim = path.join(dir, 'kaizen-interim'); fs.mkdirSync(interim);
+  fs.copyFileSync(path.join(ROOT, 'tools', 'fixtures', 'judgment-gate', 'K-046.md'), path.join(interim, 'K-046.md'));
+  const state = seededState([]), text = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'judgment-gate', 'real-0953-candidates4.md'), 'utf8');
+  const message = { id: 'jg-real-0953', chatID: 'chat-123456', chatName: 'ふわ', ts: '2026-12-15T09:53:00+09:00', fromKim: false, text };
+  const args = { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } };
+  await processBatch([message], args); await processBatch([message], args);
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).map(JSON.parse);
+  assert.equal(events.filter(row => row.type === 'judgment-gate').length, 1);
+  assert.equal(events.find(row => row.type === 'judgment-gate').ok, false);
+  const outbox = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((outbox.match(/【差し戻し・判断元】/gu) || []).length, 1);
+});

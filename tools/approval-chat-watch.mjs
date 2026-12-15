@@ -17,6 +17,8 @@ import {
 } from './lib/approval-chat-watch.mjs';
 import { checkNumbering } from './lib/numbering-check.mjs';
 import { checkPurchaseCompare } from './lib/purchase-compare-check.mjs';
+import { detectJudgmentKinds, evaluateJudgment, formatJudgmentFinding } from './lib/judgment-gate.mjs';
+import { auditInterim } from './lib/kaizen-interim-audit.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -285,8 +287,10 @@ export function renderFeed(state, now = new Date()) {
   const items = Object.values(state.items).filter(x => x.status === 'open').sort((a, b) => a.firstSeenAt.localeCompare(b.firstSeenAt));
   const usage = state.llmUsageByDay?.[perDayKey(now)]?.calls || 0;
   const budget = state.dailyLlmBudget || 150;
+  const judgment = state.judgmentStats || { total: 0, rejected: 0, ids: [] };
   const out = ['# 承認待ちフィード（ふわチャット）', `今日の LLM 使用 ${usage}/${budget}・保留 ${state.deferredCount || 0}件`, `更新: ${jst(now)} ／ 未決 ${items.length}件`, ''];
   for (const x of items) out.push(`## ${x.id}｜${x.title}`, `- 発生: ${jst(x.firstSeenAt)}（${x.chatName}）`, `- 崩れる期限: ${x.deadlineAt ? jst(x.deadlineAt) : '未記入'}（${x.deadlineBasis}）`, `- 最高段階: ${x.maxStage}`, `- 台帳の照合: ${x.registration === 'registered' ? `登録済み ${x.ledgerRef || ''}`.trim() : x.registration === 'missing' ? '登録漏れ' : '確認中'}`, '');
+  out.push(`暫定ルール: ${(judgment.ids || []).join('・') || '対象なし'} 対象${judgment.total || 0}/差し戻し${judgment.rejected || 0}`);
   return out.join('\n') + '\n';
 }
 
@@ -339,6 +343,31 @@ export async function processBatch(messages, { state, now, config, reports, post
   state.cursors ||= {};
   state.deferredCount = 0;
   state.dailyLlmBudget = config.dailyLlmBudget;
+  state.judgmentCheckedSourceIds ||= [];
+  state.judgmentStats ||= { total: 0, rejected: 0, ids: [] };
+  for (const message of all.filter(row => !row.fromKim && Date.parse(row.ts) <= now)) {
+    if (state.judgmentCheckedSourceIds.includes(String(message.id))) continue;
+    const kinds = detectJudgmentKinds(message.text);
+    if (!kinds.length) continue;
+    const judgment = evaluateJudgment(message.text, { reports, now: new Date(now) });
+    const codes = judgment.findings.filter(row => row.severity === 'reject').map(row => row.code);
+    const interim = judgment.interim.map(row => ({ id: row.id, passed: row.passed }));
+    state.judgmentStats.ids = [...new Set([...state.judgmentStats.ids, ...interim.map(row => row.id)])];
+    event(reports, { at: new Date(now).toISOString(), type: 'judgment-gate', messageId: message.id, chatID: message.chatID,
+      chatName: message.chatName, kinds, ok: judgment.ok, codes, interim });
+    state.judgmentStats.total++;
+    if (!judgment.ok) {
+      state.judgmentStats.rejected++;
+      const ids = interim.map(row => row.id);
+      const sourceReject = codes.some(code => code.startsWith('JUDGE_'));
+      const item = { id: `JG-${String(message.chatID).slice(-6)}-${message.id}`, title: oneLine(message.text).slice(0, 40),
+        chatID: message.chatID, chatName: message.chatName, sourceMessageId: message.id, deadlineAt: null };
+      const label = sourceReject ? '【差し戻し・判断元】' : `【差し戻し・暫定${ids.join('・') || 'ルール'}】`;
+      const reasons = judgment.findings.filter(row => row.severity === 'reject').map(formatJudgmentFinding);
+      pushBatch(reports, [{ item, reason: `${label}${codes.join('・')}: ${reasons.join('／')}` }], now);
+    }
+    state.judgmentCheckedSourceIds.push(String(message.id));
+  }
   decisions.setContext?.({ state, now, onBudgetExceeded: async ({ day, calls, reason }) => {
     if (deps.addInbox) await deps.addInbox({ id: `LLM-BUDGET-${day}`, title: `approval-chat-watch の LLM 使用が ${calls}/${config.dailyLlmBudget} に達しました（${reason}）。未判定は翌日に持ち越します。` });
   } });
@@ -652,7 +681,9 @@ export async function runOnce(args, deps = {}) {
   const postingDisabled = config.post === false || env.APPROVAL_CHAT_WATCH_POST === 'off';
   await processBatch(messages, { state, now: now.getTime(), config, reports, post: args.post && !postingDisabled, postSuppressed: postingDisabled,
     deps: { ...deps, decisions, home: deps.home, env, addInbox: deps.addInbox || (async item => addItem(deps.home || os.homedir(), { kind: 'info', source: 'approval-chat-watch', dedupeKey: item.dedupeKey || `approval-chat:${item.id}:s4`, text: item.inboxText || `${item.id} ${item.title}` })) } });
-  publish(reports, state, now); return 0;
+  publish(reports, state, now);
+  try { auditInterim({ reports, now }); } catch (error) { console.error(`暫定ルール監査に失敗: ${error.message}`); }
+  return 0;
 }
 
 export async function main(argv = process.argv.slice(2), deps = {}) {

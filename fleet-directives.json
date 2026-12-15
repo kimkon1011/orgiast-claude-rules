@@ -70,6 +70,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-14T22:24:08.451Z",
       "expiresAt": "2026-12-16T22:24:08.451Z"
+    },
+    {
+      "id": "run-20261215-222228-3913",
+      "kind": "run",
+      "targets": "18",
+      "why": "stale_report 自動復旧",
+      "task": "fleet-sheet-report",
+      "createdBy": "uers",
+      "createdAt": "2026-12-15T22:22:28.087Z",
+      "expiresAt": "2026-12-17T22:22:28.087Z"
     }
   ]
 }

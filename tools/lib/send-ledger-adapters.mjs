@@ -105,7 +105,9 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     async addInbox(item) {
       if (dryRun) return;
       assertHost();
-      await addItem(home, { kind: 'info', source: 'send-ledger', dedupeKey: item.dedupeKey, text: item.text, priority: 'high' });
+      // Status notices are info; only a "判断が要る1点" line asks Kim for a reply.
+      const asks = /判断が要る1点：/.test(item.text);
+      await addItem(home, { kind: asks ? 'ask' : 'info', ...(asks ? {} : { forceKind: true }), source: 'send-ledger', dedupeKey: item.dedupeKey, text: item.text, priority: 'high' });
       // The inbox is immediate; quiet-hour chat notifications are handled by decide.
       // Queue a mobile notice only when the chat notice becomes due (post below).
     },

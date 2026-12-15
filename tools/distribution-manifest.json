@@ -49,7 +49,8 @@
       "reason": "codex-do 用指示ファイル。PC配布対象外（各PCが独自管理）"
     },
     "outputs": {
-      "reason": "PR作業の成果物出力。配布先PCの実行時参照なし"
+      "reason": "PR作業の成果物。ai-code-optimization-proof.mjs が出力先を実行時に作成するため配布不要",
+      "runtimeRefOk": true
     },
     "gas": {
       "reason": "GAS ソース。clasp で kim-PC から push する作業用で配布先PCは実行時に読まない",

@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-15 18:05 JST
+# session-status  PC=018  host=018  updated 2026-12-15 19:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 228
@@ -33,7 +33,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/15 18:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/15 18:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -166,7 +166,7 @@
 - 018・order-018-20261215-1426-018-inbound-gakkai-26edc4・完了・指示ID 20261215-1426-018-inbound-gakkai-26edc4 の1件を確認し、返信不要と判定して summary-018.md に報告済み・期限なし・次:なし（来場者数実績の実施計画書への反映は制作側の通常運用。反映済みかは未確認と明記済み）
 - 018・STATUS・金さん待ち・(1) CVEM2026 NXA様への催促は社外送信のため承認が要る（下書き作成済み・未送信）。(2) ラハイナIG 3行は金さんのダブルクリック1回だけが残り。(3) GB-450 は金さんのはい・いいえ1問。(4) 岩田さん向け追加リストは、安いAIのWeb調査では確度不足で出せず、社内学会DBからの抽出方式に切り替えが必要（次セッション）。・期限2026-12-16 12:00 JST（本指示）。CVEM2026 現場責任者氏名は 12/17 中（12/18 設営前）。・次:社内学会DB（14PRutr-R0gYxFI-_L9bm7uwSedHeXFjcXokfB1cu7MM）から、ネクサス様が出展していない回を抽出し、その回の公開出展社一覧だけを当たって岩田さん向け追加リストを作る。並行して JSVS55 照会メールの本文を作り承認に回す。
 - 018・order-018-20261215-1556-018-inbound-gakkai-24fb21・完了・最終更新 12/15 16:13、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 018・order-018-20261215-1805-018-order-poll-stale-patch・停止・最終更新 12/15 18:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・order-018-20261215-1805-018-order-poll-stale-patch・完了・stale 解除パッチの等価適用・検証・記録まで完了・期限なし・次:なし（000 側でパッチツールの対象パターン修正を検討してもらう申し送りを summary-018.md に記載済み）
 - 018・order-poll-split-fix-duplicate・停止・最終更新 12/12 18:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

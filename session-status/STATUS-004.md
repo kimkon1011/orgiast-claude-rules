@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-16 03:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-16 04:13 JST
 
-- claude auth: {"at":"2026-12-15T18:13:13.280Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 172
+- claude auth: {"at":"2026-12-15T19:13:14.758Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 171
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -85,7 +85,6 @@
 - 004・order-004-20261212-1915-004-daily-pricing-90-r1・進行中・毎日継続の指示のため完了にしない。最新の判断は summary-004 の 20261214-0745-004-adr-marginal-rejudge-r1（指数1.2→1.0を12/14 14:05に設定）・20261214-1500-004-pace-fill・20261214-2245-004-pace-execute の節。・期限毎日（summary-004 へ当日中）・次:12/15 朝、06:00 の自動送信後の価格（2〜8週先で約¥450〜720下がる見込み）を Beds24 で読み戻す。12/17 にメルシ 1/11〜24 が20%未満なら上限¥15,500→¥14,000 か指数1.0→0.8。
 - 004・order-004-20261212-2120-004-lahaina-ota-direct-registration-r1・進行中・計画だけで登録は未着手。20261212-2135（Agoda・Expedia・Trip.com・楽天）もここに統合した・期限2026-12-13 12:00（超過）・次:実行カード1〜3、続けて 2135 の 7〜15 を、同意・SMS・本人確認の直前まで進める。SMS と受電は Yahoo!プレイス・Apple・ウズウズと合わせて1回で金さんに頼む
 - 004・order-004-20261212-2135-004-lahaina-ota-scope-extension-r1・完了（20261212-2120-r1 に統合）・計画書は作成済み。6社の登録は 2120-r1 で1本にして進める（計画 Doc 1gwIiQ9GkCAYCYh4heQTLmHZ75FaM4JI3HNZJdLxZ4c8 の実行カード7〜15）（2026-12-15 15:50 JST・20261215-1122-r1 の整理）・期限なし・次:なし（統合先で続ける）
-- 004・order-004-20261212-2145-004-lahaina-dayuse-listing-r1・完了・元の指示 20261212-2145 は、後続指示 20261212-2155 に置き換わった（洗い出しはふわのリストで代替。実行の範囲と期限 2026-12-14 12:00 も 2155 に引き継がれた）。この order でやることは残っていない。summary-004 に元ID・再発行IDの両方で記録した。・期限なし（2155 の期限は 2026-12-14 12:00）・次:なし（日帰りドッグラン＆カフェの掲載は 20261212-2155-004-lahaina-dayuse-listing-master-r1 で行う：先決の修正2件→Googleビジネスプロフィール→休日いぬ部→わんすけ）
 - 004・order-004-20261212-2155-004-lahaina-dayuse-listing-master-r1・完了（20261214-1110-r1 に統合）・6問は回答を受けて 20261213-2230-r1 で実行済み。残りは 1110-r1 が持つ（2026-12-15 15:50 JST・20261215-1122-r1 の整理）・期限なし・次:なし（統合先で続ける）
 - 004・order-004-20261213-0645-004-cheap-ai-aggregate・完了・usage-004.md に安いAIの直近24時間・3軸の内訳を初回記録（Drive 読み戻し済み）。集計方法と乖離・是正案を summary-004.md に記録。定期同期（15分おき）で毎回取り直す。・期限なし・次:なし（是正案1〜3は共通リポジトリの変更なので、別の指示が出たら行う。Gemini は OpenRouter 経由で代替できているため、課金の依頼は不要）
 - 004・order-004-20261213-0655-004-lahaina-dayuse-go-r1・完了（20261214-1110-r1 に統合）・残りの SMS・受電・GBP・イヌトミィの復旧確認は 1110-r1 が持つ（2026-12-15 15:50 JST・20261215-1122-r1 の整理）・期限なし・次:なし（統合先で続ける）

@@ -15,7 +15,7 @@ import { loadInterimRules, evaluateJudgment } from './lib/judgment-gate.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const fixture = name => fs.readFileSync(path.join(root, 'tools/fixtures/original-text', name), 'utf8');
 const originalFile = path.join(root, 'tools/fixtures/original-text/fdl-draft-original-1a27425ce932f5ee.txt');
-const original = fs.readFileSync(originalFile, 'utf8');
+const original = fs.readFileSync(originalFile, 'utf8').replace(/\r\n/g, '\n');
 const ref = 'gmail:seisaku-team@orgiast.jp:1a27425ce932f5ee';
 const refLine = `\n【原文】${ref}`;
 const resolveOriginal = async () => ({ text: original, source: ref });

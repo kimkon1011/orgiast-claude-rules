@@ -1,6 +1,6 @@
 import { plainText } from './approval-chat-watch.mjs';
 
-const OP = /開いて|開き|開く|ログイン|サインイン|入力|入れる|入れ直|再設定|引き継い|ダブルクリック|クリック|貼り付け|貼って|インストール|再起動|設定して|操作して|スマホで.{0,10}(?:開|返|操作)|パソコンの前|PCの前|セッションを開|画面で.{0,6}(?:押|入力|承認して)/i;
+const OP = /開いて|開き|開く|ログイン|サインイン|入力|入れる|入れ直|再設定|引き継い|ダブルクリック|クリック|押して|追加して|貼り付け|貼って|インストール|再起動|設定して|操作して|スマホで.{0,10}(?:開|返|操作)|パソコンの前|PCの前|セッションを開|画面で.{0,6}(?:押|入力|承認して)/i;
 const REQUEST = /ください|下さい|していただければ|してもらえれば|していただけますか|をお願いします/;
 const KIM = /金さん(?:が|に|自身|ご自身|の操作)/;
 const OTHER = /[\p{L}]+さん(?:が|に|自身|ご自身)/gu;
@@ -9,6 +9,7 @@ const HUMAN = /本人認証|3Dセキュア|決済の認証/i;
 const CREDENTIAL_CARD = /(?:安全な)?入力カード|入力用のカード/;
 const CARD_ACTION = /入力|入れ|貼り付け|貼って|貼る|設定/;
 const DECISION_REQUEST = /(?:判断|決め|選(?:ん|び|ぶ)|教え|返事|確認).{0,12}(?:ください|下さい|していただければ|してもらえれば|していただけますか|をお願いします)/;
+const CONNECTED_OPERATION = /開いて|開き|入力して|ログインして|サインインして|押して|設定して|引き継いで|貼って|インストールして|追加して|クリックして/;
 const PAST_OR_NEGATIVE = /(?:ました|ません|ではありません|必要は(?:ありません|ない)|しません|済み|ていた|た(?:とき|ので|ため|が|ら))(?=\s|$|[、,:：（(])/;
 const OPTION_OR_PROPOSAL = /^(?:\d+(?:-\d+)?(?:[.．:：]|\s)|\([a-z]\)|[A-Z]案|[-・])|(?:案|方法|形)|(?:する|入れる|開く)形にすれば|初回だけ金さん/;
 const finding = (code, severity, quote, message) => ({ code, severity, quote, message });
@@ -22,8 +23,34 @@ function activeText(text) {
     });
 }
 
+function proceduralSteps(source) {
+  const lines = source.split('\n');
+  const candidates = lines.map((line, index) => {
+    const trimmed = line.trim();
+    const numbered = /^(?:\d+(?:[-.)．:：]|\s)|[①-⑳]|[-・])\s*/u.test(trimmed);
+    const body = trimmed.replace(/^(?:\d+(?:[-.)．:：]|\s)|[①-⑳]|[-・])\s*/u, '');
+    const operation = OP.test(body) && /ます[。．]?$/u.test(body)
+      && !/(?:ました|ています)[。．]?$/u.test(body)
+      && !REQUEST.test(body)
+      && (body.match(/[。．]/gu)?.length || 0) <= 1;
+    return { index, body, numbered, operation };
+  });
+  for (let i = 0; i < candidates.length; i++) {
+    if (!candidates[i].operation) continue;
+    const steps = [candidates[i]];
+    let j = i + 1;
+    while (j < candidates.length && !candidates[j].body) j++;
+    if (j < candidates.length && candidates[j].operation
+      && (candidates[i].numbered || candidates[j].numbered || j > i + 1)) steps.push(candidates[j]);
+    if (steps.length >= 2) return steps.map(step => step.body).join('\n');
+  }
+  return '';
+}
+
 export function checkKimOp(text) {
   const source = activeText(text), findings = [];
+  const steps = proceduralSteps(source);
+  if (steps) findings.push(finding('KIM_OP_OPTION', 'reject', steps, '金さんに操作を求める案を出さず、AI側で実行する経路に変える'));
   const units = source.split(/\n|[。！？!?]|(?<!\S)(?=(?:\d+[.．:：]|\([a-z]\)|[A-Z]案)[ \t]*)|(?:^|\s)[・-]\s*/u).map(s => s.trim()).filter(Boolean);
   for (const quote of units) {
     const withoutApproval = quote.replace(/(?:ログイン|サインイン)(?=承認)/g, '')
@@ -54,7 +81,7 @@ export function checkKimOp(text) {
     const actionClause = quote.replace(/[（(][^）)]*[）)]/g, '');
     if (actors.some(actor => !actor.includes('金さん')) && !KIM.test(actionClause)) continue;
     const requested = REQUEST.test(quote);
-    if (requested && DECISION_REQUEST.test(quote)) continue;
+    if (requested && DECISION_REQUEST.test(quote) && !CONNECTED_OPERATION.test(quote)) continue;
     if (!KIM.test(actionClause) && !requested
       && !(KIM.test(quote) && OPTION_OR_PROPOSAL.test(quote))) continue;
     if (!requested && PAST_OR_NEGATIVE.test(quote)

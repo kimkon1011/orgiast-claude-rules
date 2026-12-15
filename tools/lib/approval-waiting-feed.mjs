@@ -8,6 +8,7 @@ import {
 import { readAssistantText, readFirstHumanText } from './assistant-text.mjs';
 import { acquireLock } from './progress-file-lock.mjs';
 import { checkNumbering, formatNumberingFindings } from './numbering-check.mjs';
+import { checkPurchaseCompare } from './purchase-compare-check.mjs';
 
 const ORDER_ID = /\d{8}-\d{4}-\d{3}-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/;
 const defaultHome = () => process.env.ORGIAST_HOME || os.homedir();
@@ -162,7 +163,11 @@ function jst(value) {
 function renderItem(item) {
   const fence = '~'.repeat(Math.max(3, ...Array.from(item.fullText.matchAll(/~{4,}/g), match => match[0].length)) + 1);
   const checked = checkNumbering(`${item.nextKim}\n${item.fullText}`);
-  const rejects = checked.findings.map(row => `- 様式差し戻し: ${row.code} ${row.message}（${row.line}行）`);
+  const purchase = checkPurchaseCompare(`${item.nextKim}\n${item.fullText}`);
+  const rejects = [
+    ...checked.findings.map(row => `- 様式差し戻し: ${row.code} ${row.message}（${row.line}行）`),
+    ...purchase.findings.filter(row => row.severity === 'reject').map(row => `- 様式差し戻し: ${row.code} ${row.message}`),
+  ];
   return [
     '## ' + item.id + '｜' + item.title,
     ...rejects,

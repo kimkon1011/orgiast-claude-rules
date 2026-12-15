@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkLiteralApplication, checkNumbering } from './numbering-check.mjs';
+import { checkPurchaseCompare } from './purchase-compare-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BLOCK_RE = /\[TEMA-CHECK\]([\s\S]*?)\[\/TEMA-CHECK\]/i;
@@ -48,6 +49,8 @@ export function checkTema(text, opts = {}) {
   const applies = REQUEST_RE.test(body.replace(/認証(?!して|コードを入力して)/g, ''));
   const findings = [];
   findings.push(...checkNumbering(source).findings, ...checkLiteralApplication(source).findings);
+  const purchase = checkPurchaseCompare(source);
+  if (purchase.applies) findings.push(...purchase.findings);
   if (!applies) return { ok: findings.length === 0 || opts.mode === 'warn', applies: findings.length > 0, findings };
   if (!record) {
     add(findings, 'TEMA_NO_RECORD', '依頼・提案に [TEMA-CHECK] の検証記録がありません');

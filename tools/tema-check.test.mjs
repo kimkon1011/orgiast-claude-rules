@@ -15,6 +15,8 @@ ${over.サインイン ? `サインイン: ${over.サインイン}` : ''}
 [/TEMA-CHECK]`;
 const expect = (name, text, ok, code, opts) => test(name, () => { const r = checkTema(text, opts); assert.equal(r.ok, ok, JSON.stringify(r.findings)); if (code) assert.ok(r.findings.some((f) => f.code === code), JSON.stringify(r.findings)); });
 
+expect('購入承認には購入比較findingを足す', '印刷を60,676円で注文する承認をお願いします。', false, 'PC_NO_TABLE');
+
 expect('1 紙署名・記録なし', '紙に書き直して写真を送ってください', false, 'TEMA_NO_RECORD');
 expect('2 スマホ署名を選択', `スマホ署名してください\n${rec()}`, true);
 expect('3 押印郵送・紙1候補', `押印して郵送してください\n${rec({ 候補: '押印して郵送', 選択: '押印して郵送' })}`, false, 'TEMA_FEW_CANDIDATES');

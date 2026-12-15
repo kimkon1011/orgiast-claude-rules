@@ -206,3 +206,6 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 
 ## RT-34 提示リストの番号を1から振り直し、単独項目へ枝番を付けない（事故45）
 - テスト：`node --test tools/numbering-check.test.mjs`。単独枝4件、複数枝、5件中1件除外の実例fixtureと、コードフェンス・括弧番号・独立リスト・字面適用の関門を検証する。
+
+## RT-35 購入承認は同条件の価格・着日・締切を3社横比較してから選定する（事故45 K-045）
+- テスト：`node --test tools/purchase-compare-check.test.mjs tools/approval-chat-watch.test.mjs tools/tema-check.test.mjs tools/approval-waiting-feed.test.mjs`。事故実文6件、比較表、免除、相場外れ、CLI、承認待ち組み込みを検証する。

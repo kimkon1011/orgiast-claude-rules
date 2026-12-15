@@ -470,6 +470,12 @@ test('番号違反はフィードに載せたまま様式差し戻しを表示�
   assert.match(feed, /2-1 送ってよいか/);
 });
 
+test('購入比較違反はフィードに載せたまま様式差し戻しを表示する', () => {
+  const item = extractApprovalItem('次に kim がすること: 印刷を60,676円で注文する承認をお願いします。', { sessionId: 'purchase-feed', hostname: '014' });
+  const open = { ...item, status: 'open', origin: 'hook', firstSeenAt: '2026-12-15T00:00:00Z', updatedAt: '2026-12-15T00:00:00Z' };
+  assert.match(renderFeed({ [item.key]: open }), /様式差し戻し: PC_NO_TABLE/);
+});
+
 test('登録時の番号違反は exit 2、allow-format なら登録できる', () => {
   const dir = tmpDir();
   try {

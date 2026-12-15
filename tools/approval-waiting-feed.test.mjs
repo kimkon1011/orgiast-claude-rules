@@ -500,3 +500,14 @@ test('登録時の番号違反は exit 2、allow-format なら登録できる', 
     assert.equal(allowed.status, 0, allowed.stderr);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('登録時の行内括弧番号は exit 2 で差し戻す', () => {
+  const dir = tmpDir();
+  try {
+    const message = '次に kim がすること: 1 前件\n2 親：(1) A (2) B\n3 後件';
+    const input = JSON.stringify({ session_id: 'paren-format-cli', cwd: '', last_assistant_message: message });
+    const env = { ...process.env, ORGIAST_HOME: dir, APPROVAL_FEED_DIR: dir };
+    const rejected = spawnSync(process.execPath, ['tools/approval-waiting-feed.mjs', '--hook'], { input, encoding: 'utf8', env });
+    assert.equal(rejected.status, 2); assert.match(rejected.stderr, /NUM_PAREN/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

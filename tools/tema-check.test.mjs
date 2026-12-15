@@ -16,6 +16,7 @@ ${over.サインイン ? `サインイン: ${over.サインイン}` : ''}
 const expect = (name, text, ok, code, opts) => test(name, () => { const r = checkTema(text, opts); assert.equal(r.ok, ok, JSON.stringify(r.findings)); if (code) assert.ok(r.findings.some((f) => f.code === code), JSON.stringify(r.findings)); });
 
 expect('購入承認には購入比較findingを足す', '印刷を60,676円で注文する承認をお願いします。', false, 'PC_NO_TABLE');
+expect('行内の括弧番号はNUM_PARENで差し戻す', '1 前件\n2 親：(1) A (2) B\n3 後件', false, 'NUM_PAREN');
 
 test('社員宛ての写真・金額確認依頼は購入比較findingを出さない', () => {
   const result = checkTema('浄化槽ブロワーの交換購入を進めています。銘板の写真を、もう一度こちらへ送っていただけますか。本体366,871円と通勤手当980円は確定しています。合計を確定して返金します。教えていただけますか。');

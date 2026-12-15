@@ -1,10 +1,30 @@
 const FENCE_RE = /^\s*(`{3,}|~{4,})/;
 const HEADING_RE = /^\s*(?:#{1,6}\s|【[^】]+】\s*$)/;
 const HEADING_SKIP_RE = /^\s*#{1,6}\s/;
-const PAREN_RE = /^(\s*(?:(?:[-*]\s+)|(?:\*{1,2})|(?:#{1,6}\s+))*)(?:[（(](\d+)[）)]|([①-⑳])|(\d+)\))(?:\s*|(?=\S))/u;
+const PAREN_TOKEN_RE = /[（(](?:[1-9]|1\d|20)[）)]|[①-⑳]|(?:[1-9]|1\d|20)\)/gu;
 const PREFIX_RE = /^(\s*(?:(?:[-*]\s+)|(?:\*{1,2})|(?:#{1,6}\s+))*)/u;
 
 function finding(code, message, line) { return { code, message, line }; }
+function maskedRanges(raw) {
+  const ranges = [];
+  for (const match of raw.matchAll(/`+[^`]*`+/gu)) ranges.push([match.index, match.index + match[0].length]);
+  for (const match of raw.matchAll(/\[[^\]\r\n]*\]\([^\s)]+\)/gu)) ranges.push([match.index, match.index + match[0].length]);
+  for (const match of raw.matchAll(/\([^()\r\n]*\)|（[^（）\r\n]*）/gu)) {
+    if (!/^(?:\((?:[1-9]|1\d|20)\)|（(?:[1-9]|1\d|20)）)$/u.test(match[0])) ranges.push([match.index, match.index + match[0].length]);
+  }
+  return ranges;
+}
+function parenTokens(raw) {
+  const ranges = maskedRanges(raw);
+  return [...raw.matchAll(PAREN_TOKEN_RE)].filter(match => {
+    const start = match.index;
+    if (ranges.some(([from, to]) => start >= from && start < to)) return false;
+    const previous = start > 0 ? raw[start - 1] : '';
+    if (match[0].startsWith('(') && previous && /[\p{L}\p{N}_]/u.test(previous)) return false;
+    if (/^\d+\)$/u.test(match[0]) && (previous === '/' || previous === '(' || /[A-Za-z0-9_]/u.test(previous))) return false;
+    return true;
+  }).map(match => ({ token: match[0], start: match.index, end: match.index + match[0].length }));
+}
 function parse(text) {
   const items = [];
   let group = 0, blankRun = 0, fence = null;
@@ -22,11 +42,7 @@ function parse(text) {
     if (blankRun >= 2 || HEADING_RE.test(raw)) group++;
     blankRun = 0;
     if (HEADING_SKIP_RE.test(raw)) continue; // 見出し行は番号検査対象外
-    const paren = raw.match(PAREN_RE);
-    if (paren) {
-      items.push({ type: 'paren', line, group, raw, start: paren[1].length, end: paren[0].length });
-      continue;
-    }
+    for (const token of parenTokens(raw)) items.push({ type: 'paren', line, group, raw, ...token });
     const prefix = raw.match(PREFIX_RE)[1];
     const rest = raw.slice(prefix.length);
     const hasListMarker = /[-*]\s+$/.test(prefix);
@@ -102,10 +118,41 @@ export function renumberSuggestion(text) {
       }
     }
   }
-  return source.split(/\r?\n/).map((line, index) => {
+  const renumbered = source.split(/\r?\n/).map((line, index) => {
     const row = replacements.get(index + 1);
     return row ? line.slice(0, row.start) + row.token + line.slice(row.end) : line;
   }).join('\n');
+  const lines = renumbered.split('\n');
+  const parsed = parse(renumbered);
+  const output = [];
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const number = parsed.find(item => item.type === 'number' && item.line === index + 1);
+    const inline = parsed.filter(item => item.type === 'paren' && item.line === index + 1 && (!number || item.start > number.end));
+    const children = [];
+    if (number && inline.length === 0) {
+      for (let childIndex = index + 1; childIndex < lines.length; childIndex++) {
+        const childTokens = parsed.filter(item => item.type === 'paren' && item.line === childIndex + 1);
+        if (childTokens.length !== 1 || lines[childIndex].slice(0, childTokens[0].start).trim()) break;
+        children.push({ line: lines[childIndex], item: childTokens[0] });
+      }
+    }
+    const branches = inline.length ? inline.map(item => ({ line, item })) : children;
+    if (!number || branches.length === 0) {
+      output.push(line);
+      continue;
+    }
+    const prefix = line.slice(0, number.start);
+    const parent = line.slice(number.end, branches === children ? undefined : inline[0].start).trim().replace(/[：:]?\s*$/u, '');
+    for (const [branchIndex, branch] of branches.entries()) {
+      const next = branches[branchIndex + 1];
+      const body = branch.line.slice(branch.item.end, next && next.line === branch.line ? next.item.start : undefined).trim();
+      const token = branches.length === 1 ? String(number.top) : `${number.top}-${branchIndex + 1}`;
+      output.push(`${prefix}${token} ${parent}${parent && body ? '：' : ''}${body}`);
+    }
+    if (children.length) index += children.length;
+  }
+  return output.join('\n');
 }
 
 const LITERAL_RE = /ご指示どおり|指示に従い|指示どおり|ルールに合わせ|に統一し|一律に/u;

@@ -1,4 +1,4 @@
-# session-status  PC=014  host=014DELL  updated 2026-12-15 08:05 JST
+# session-status  PC=014  host=014DELL  updated 2026-12-15 09:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\USER\\.claude\\projects", "configDirectory": "C:\\Users\\USER\\
 - 案件数: 202
@@ -12,7 +12,7 @@
 - 014・270203TGM・金さん待ち・簡易パースv10は承認済み（12/3「送って良い」）。送信だけ止まっている。gmail-draft.mjs の下書き作成が中継サーバーで HTTP 403（GWS request rejected）となり、添付の有無に関係なく失敗する。Gmail コネクタは添付を base64 で直接渡す必要があり、画像サイズの都合でこのセッションでは送れなかった・期限2026-12-03 18:00（山田様へ「12/3中」と約束済み）・次:(1) 中継サーバーの Gmail drafts 403 を直して gmail-draft で送る、または (2) 佐藤さんが Gmail 画面から送る（本文: scratchpad/tgm-perse-1203.txt、添付: perse-v9/TGM_簡易パース_トラスなし案.jpg）
 - 014・better-place-recurring-1203-014-run・停止・最終更新 12/03 11:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・better-place-register-1203・停止・最終更新 12/03 09:44、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
-- 014・cc-usage-014・停止・最終更新 12/15 07:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・cc-usage-014・停止・最終更新 12/15 08:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-1128・停止・最終更新 11/28 23:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・claude-auth-probe-1128・停止・最終更新 11/28 21:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・codex-014-probe・停止・最終更新 12/03 12:29、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -37,6 +37,7 @@
 - 014・iwata-hoken-list-1202・停止・最終更新 12/02 18:47、STATUS.mdなし、run.logあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・jp-rule-follow-1002・停止・最終更新 12/03 10:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・kaizen-K001-testset・停止・最終更新 12/14 22:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・kaizen-K043-testset・停止・最終更新 12/15 08:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・kimlinetenso-fwd-delete-1203・停止・最終更新 12/03 09:22、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 014・local-seo-1125・停止・最終更新 11/25 15:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・mail12-1126・停止・最終更新 11/26 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -53,8 +54,6 @@
 - 014・order-014-20261210-2042-014-final-push-priorities・停止・最終更新 12/10 21:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・order-014-20261212-0010-014-thanks-close-leak・完了・最終更新 12/13 02:19、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-0015-014-nikke-deadline-miss・完了・最終更新 12/13 02:32、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261212-0830-014-repeat-answer-cause・完了・最終更新 12/12 08:49、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 014・order-014-20261212-0835-014-fallback-deferral・完了・最終更新 12/12 09:02、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-0840-014-no-status-ask-loop・完了・最終更新 12/12 09:45、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-0950-014-printlie-relay-cause・完了・最終更新 12/12 10:46、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261212-1040-014-human-ask-gate-failure・完了・最終更新 12/12 11:56、STATUS.mdなし、DONEあり・期限なし・次:なし
@@ -154,6 +153,7 @@
 - 014・order-014-20261215-0015-014-eventshop-review-image-policy・完了・最終更新 12/15 01:19、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261215-0732-014-dwd-send-bigtouhoku・完了・最終更新 12/15 07:50、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 014・order-014-20261215-0740-014-kaizen-043・停止・最終更新 12/15 07:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 014・order-014-20261215-0740-014-kaizen-043-check1630・停止・最終更新 12/15 09:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・patrol-cleanup-1128・停止・最終更新 11/28 15:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 014・relay-facts・停止・最終更新 12/12 10:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

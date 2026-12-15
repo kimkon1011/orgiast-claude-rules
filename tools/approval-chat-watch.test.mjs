@@ -154,6 +154,30 @@ test('replay は同じエンジンで登録漏れ・前倒し投稿・事故候�
   assert.ok(fs.readFileSync(path.join(dir, 'summary.md'), 'utf8').includes('承認待ち全件'));
 });
 
+test('replay は lookback 外の判定保留を飛ばして from 後の同じチャットの承認待ちを検出する', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-replay-lookback-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const messages = [
+    { chatID: 'same-chat', chatName: '制作案件', id: 'old', ts: '2026-12-15T09:29:59+09:00', fromKim: false, text: '以前の確認です' },
+    { chatID: 'same-chat', chatName: '制作案件', id: 'new', ts: '2026-12-15T10:01:00+09:00', fromKim: false, text: '備品購入の承認をお願いします' },
+  ];
+  const primed = [];
+  const decisions = {
+    ...fakeDecisions(),
+    async prime(rows) { primed.push(...rows.map(row => row.id)); },
+    async analyze(message) {
+      if (message.id === 'old') return null;
+      if (message.id === 'new') return askVerdict;
+      return { isAsk: false, isProgressQuestion: false, items: [] };
+    },
+    async resolves() { return { match: false }; },
+  };
+  const result = await replay({ messages, corpus: path.join(dir, 'unused.json'), from: '2026-12-15T10:00:00+09:00',
+    to: '2026-12-15T10:05:00+09:00', step: 5, out: dir, config: CONFIG, deps: { decisions } });
+  assert.deepEqual(primed, ['new']);
+  assert.ok(result.events.some(event => event.type === 'ask-detected' && event.messageId === 'new'));
+});
+
 test('期限なしは段階3投稿2回、push3回、72時間で見張り終了', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-cap-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

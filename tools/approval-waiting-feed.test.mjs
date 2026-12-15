@@ -402,7 +402,8 @@ test('gate-hook-runner から引数なしで実行し、最初の人間発話と
   const dir = tmpDir();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const transcript = path.join(dir, 'transcript.jsonl');
-  const fixture = fs.readFileSync('tools/fixtures/approval-waiting/real-final-1210-gre.txt', 'utf8');
+  const fixture = fs.readFileSync('tools/fixtures/approval-waiting/real-final-1210-gre.txt', 'utf8')
+    .replace('kim@orgiast.jp で開いてください', 'kim@orgiast.jp の閲覧権限を確認済み');
   fs.writeFileSync(transcript, [
     { type: 'user', message: { content: '<system-reminder>20261210-2000-014-system' } },
     { type: 'user', message: { content: [{ type: 'text', text: 'Read 20261210-2045-014-gre.md' }] } },
@@ -474,6 +475,18 @@ test('購入比較違反はフィードに載せたまま様式差し戻しを�
   const item = extractApprovalItem('次に kim がすること: 印刷を60,676円で注文する承認をお願いします。', { sessionId: 'purchase-feed', hostname: '014' });
   const open = { ...item, status: 'open', origin: 'hook', firstSeenAt: '2026-12-15T00:00:00Z', updatedAt: '2026-12-15T00:00:00Z' };
   assert.match(renderFeed({ [item.key]: open }), /様式差し戻し: PC_NO_TABLE/);
+});
+
+test('金さんの操作依頼はフィードに表示しhookで止める', t => {
+  const dir = tmpDir(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const text = '次に kim がすること: 金さんが別セッションを開いて返す。';
+  const item = extractApprovalItem(text, { sessionId: 'operation-feed', hostname: '014' });
+  const open = { ...item, status: 'open', origin: 'hook', firstSeenAt: '2026-12-15T00:00:00Z', updatedAt: '2026-12-15T00:00:00Z' };
+  assert.match(renderFeed({ [item.key]: open }), /様式差し戻し・金さんの操作: KIM_OP_OPTION/);
+  const result = spawnSync(process.execPath, ['tools/approval-waiting-feed.mjs', '--hook'], {
+    input: JSON.stringify({ session_id: 'op-cli', last_assistant_message: text }), encoding: 'utf8',
+    env: { ...process.env, ORGIAST_HOME: dir, APPROVAL_FEED_DIR: dir } });
+  assert.equal(result.status, 2); assert.match(result.stderr, /KIM_OP_OPTION/);
 });
 
 test('登録時の番号違反は exit 2、allow-format なら登録できる', () => {

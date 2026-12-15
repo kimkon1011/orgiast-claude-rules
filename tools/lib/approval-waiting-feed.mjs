@@ -8,6 +8,7 @@ import {
 import { readAssistantText, readFirstHumanText } from './assistant-text.mjs';
 import { acquireLock } from './progress-file-lock.mjs';
 import { checkNumbering, formatNumberingFindings } from './numbering-check.mjs';
+import { checkKimOp, formatKimOpFindings } from './kim-op-check.mjs';
 import { checkPurchaseCompare } from './purchase-compare-check.mjs';
 
 const ORDER_ID = /\d{8}-\d{4}-\d{3}-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/;
@@ -120,6 +121,8 @@ export function recordFromStop(input, {
   if (!text?.trim()) return null;
   const item = extractApprovalItem(text, ctx);
   if (item && !allowFormat) {
+    const operations = checkKimOp(text);
+    if (!operations.ok) throw Object.assign(new Error(formatKimOpFindings(operations.findings)), { code: 'KIM_OP_FORMAT' });
     const checked = checkNumbering(`${item.nextKim}\n${item.fullText}`);
     if (!checked.ok) throw Object.assign(new Error(formatNumberingFindings(checked.findings)), { code: 'NUMBERING_FORMAT' });
   }
@@ -165,6 +168,8 @@ function renderItem(item) {
   const checked = checkNumbering(`${item.nextKim}\n${item.fullText}`);
   const purchase = checkPurchaseCompare(`${item.nextKim}\n${item.fullText}`);
   const rejects = [
+    ...checkKimOp(`${item.nextKim}\n${item.fullText}`).findings.filter(row => row.severity === 'reject')
+      .map(row => `- 様式差し戻し・金さんの操作: ${row.code} ${row.message}`),
     ...checked.findings.map(row => `- 様式差し戻し: ${row.code} ${row.message}（${row.line}行）`),
     ...purchase.findings.filter(row => row.severity === 'reject').map(row => `- 様式差し戻し: ${row.code} ${row.message}`),
   ];

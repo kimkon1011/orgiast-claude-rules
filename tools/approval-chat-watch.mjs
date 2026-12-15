@@ -16,6 +16,7 @@ import {
   chatAwId, normalizeExtractedItem, stageAt, isQuiet, shouldAdvance, buildApprovalPost, sortApprovalItems, jst, perDayKey,
 } from './lib/approval-chat-watch.mjs';
 import { checkNumbering } from './lib/numbering-check.mjs';
+import { checkKimOp } from './lib/kim-op-check.mjs';
 import { checkPurchaseCompare } from './lib/purchase-compare-check.mjs';
 import { detectJudgmentKinds, evaluateJudgment, formatJudgmentFinding } from './lib/judgment-gate.mjs';
 import { auditInterim } from './lib/kaizen-interim-audit.mjs';
@@ -414,11 +415,15 @@ export async function processBatch(messages, { state, now, config, reports, post
         result.asks++; event(reports, { at: new Date(now).toISOString(), type: 'ask-detected', awId: id, messageId: message.id, deadlineAt: extracted.deadlineAt });
         state.formatRejectedSourceIds ||= [];
         const numbering = checkNumbering(message.text);
-        if (!numbering.ok && !state.formatRejectedSourceIds.includes(String(message.id))) {
+        const operations = checkKimOp(message.text);
+        if ((!numbering.ok || !operations.ok) && !state.formatRejectedSourceIds.includes(String(message.id))) {
           const item = state.items[id];
-          pushBatch(reports, [{ item, reason: `【様式差し戻し・番号】${numbering.findings.map(row => row.code).join('・')}` }], now);
+          const codes = [...numbering.findings, ...operations.findings.filter(row => row.severity === 'reject')].map(row => row.code);
+          const reason = [!numbering.ok ? `【様式差し戻し・番号】${numbering.findings.map(row => row.code).join('・')}` : '',
+            !operations.ok ? `【様式差し戻し・金さんの操作】${operations.findings.filter(row => row.severity === 'reject').map(row => row.code).join('・')}` : ''].filter(Boolean).join('\n');
+          pushBatch(reports, [{ item, reason }], now);
           event(reports, { at: new Date(now).toISOString(), type: 'format-reject', awId: id, messageId: message.id,
-            codes: numbering.findings.map(row => row.code) });
+            codes });
           state.formatRejectedSourceIds.push(String(message.id));
         }
         state.purchaseCompareCheckedSourceIds ||= [];

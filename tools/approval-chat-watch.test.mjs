@@ -239,6 +239,20 @@ test('承認待ち本文の番号違反はformat-rejectを一度だけpushする
   assert.equal((push.match(/【様式差し戻し・番号】/g) || []).length, 1);
 });
 
+test('操作依頼と番号違反は同じstateで一度だけ差し戻す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-kim-op-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'op-chat', chatName: 'ふわ', id: 'op-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認をお願いします\n2-1 金さんが別のセッションを開いて返す。手間ゼロの案もあります。' };
+  const state = seededState([]), decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const args = { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } };
+  await processBatch([message], args); await processBatch([message], args);
+  const push = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((push.match(/【様式差し戻し・金さんの操作】/g) || []).length, 1);
+  assert.match(push, /KIM_OP_OPTION/); assert.match(push, /NUM_SINGLE_BRANCH/);
+  assert.deepEqual(state.formatRejectedSourceIds, ['op-1']);
+});
+
 test('正しい番号の承認待ちはformat-rejectを出さない', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-ok-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

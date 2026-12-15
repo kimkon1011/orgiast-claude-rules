@@ -10,6 +10,8 @@ import { redactSecrets } from './need-resolver.mjs';
 import { activeRequestText, delegatedAction } from './ai-executable-actions.mjs';
 import { detectPromises } from './empty-promise.mjs';
 import { credentialCardUrl } from './credential-plan.mjs';
+import { checkKimOp } from './kim-op-check.mjs';
+import { hasAiSignature } from './ai-send-evidence.mjs';
 
 export const BLOCK_KINDS = ['ASK_KIM', 'ASK_OTHER', 'PROPOSE_ASK_OTHER', 'GIVEUP', 'DEFLECT_FACT', 'GUESS', 'DEFER', 'PARK', 'DELEGATE', 'EMPTY_PROMISE', 'NO_NEXT_TIME'];
 export const NEEDS = ['otp', 'credential', 'screenshot', 'photo', 'document', 'fact', 'profile', 'info', 'action', 'tool', 'promise', 'payment'];
@@ -33,7 +35,7 @@ export function inferNeed(text) {
 
 export function regexJudge(text) {
   const body = String(text ?? '');
-  const signature = /AI.{0,6}(?:代理|送信)/i.test(body);
+  const signature = hasAiSignature(body);
   const items = [];
   for (const item of detectPromises(body).empty) items.push({ sentence: item.sentence, kind: 'EMPTY_PROMISE', need: 'promise', hard: item.inDraft });
   const trimmed = body.trim();
@@ -94,6 +96,8 @@ export function regexJudge(text) {
   // 「それを送って」のような文だけでは対象を特定できないときは本文を補う。
   for (const item of items) if (BLOCK_KINDS.includes(item.kind) && item.need === 'action' && !['PROPOSE_ASK_OTHER', 'DELEGATE'].includes(item.kind)
     && !/設定|操作|有効化|アプリから|送信|Messenger|ログイン|貼り付け/.test(item.sentence)) item.need = inferNeed(body);
+  for (const row of checkKimOp(body).findings.filter(row => row.severity === 'reject'))
+    items.push({ sentence: row.quote, kind: 'ASK_KIM', need: 'action', hard: true });
   const stopped = items.find(item => item.hard && ['ASK_KIM', 'GIVEUP'].includes(item.kind) && item.need !== 'promise');
   if (stopped && !/次から[：:は]|次回から|今後.{0,30}(?:不要|ゼロ|なくな|消え)/.test(body)) {
     items.push({ sentence: stopped.sentence, kind: 'NO_NEXT_TIME', need: stopped.need, hard: true });
@@ -164,7 +168,7 @@ async function judge(llm, prompt, timeoutMs) {
 
 export async function classifyMessage(text, { llm = createLlmJudge('deepseek'), llm2 = createLlmJudge('mistral'), timeoutMs = 60_000 } = {}) {
   const regex = regexJudge(text);
-  const draft = /AI.{0,6}(?:代理|送信)/i.test(String(text)) && regex.items.some(x => x.kind === 'ASK_OTHER');
+  const draft = hasAiSignature(text) && regex.items.some(x => x.kind === 'ASK_OTHER');
   const draftOnly = draft && !regex.items.some(x => x.kind === 'ASK_KIM');
   const allowedOnly = regex.items.some(x => x.kind === 'ALLOWED')
     && !regex.items.some(x => BLOCK_KINDS.includes(x.kind));

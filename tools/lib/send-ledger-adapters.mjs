@@ -19,6 +19,7 @@ import { extractWithLlm } from './send-ledger-extraction.mjs';
 import { renderStatus, hashBody, messageText, matchChat } from './send-ledger.mjs';
 import { writeAtomic } from './send-ledger-reserve.mjs';
 import { redactSecrets } from '../redact-secrets.mjs';
+import { readAiSendLogs } from './ai-send-evidence.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -55,6 +56,7 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     return response.json();
   };
   return {
+    readAiSendLogs: paths => readAiSendLogs(paths, { home }),
     emit: console.log, listMessages, searchMessages, clock: () => new Date().toISOString(), waitReadback: () => new Promise(resolve => setTimeout(resolve, 1000)),
     async searchGmail(args) {
       const result = await searchGmail(args);

@@ -38,7 +38,7 @@ test('patch inserts each marked line once and passes node --check', t => {
 
 test('unknown wrapper shapes stay unchanged', () => {
   for (const [input, reason] of [
-    [source + source, 'no-isRunning'], ['', 'no-isRunning'],
+    [source + source, 'no-isRunning'], ['', 'not-a-poller'],
     [source.replace('function caseDirForId', 'function other'), 'missing-helpers'],
   ]) {
     assert.deepEqual(patchWrapperText(input), { changed: false, text: input, reason });
@@ -60,4 +60,59 @@ test('patchAll isolates dry-run, skips temporary copies and restores syntax fail
   assert.equal(fs.readFileSync(file('000') + '.bak-stale-v1', 'utf8'), source);
   assert.equal(fs.readFileSync(file('000'), 'utf8'), patchWrapperText(source).text);
   assert.equal(fs.readFileSync(file('001'), 'utf8'), invalid);
+});
+
+const caseDirSource = `import fs from 'node:fs';
+import path from 'node:path';
+const PC = '019';
+function appendLog(line) {}
+function isRunning(caseDir) { return fs.existsSync(caseDir); }
+`;
+
+test('isRunning(caseDir) variant: inserts wrapper, basename, and passes node --check', t => {
+  const { changed, text, reason } = patchWrapperText(caseDirSource);
+  assert.equal(changed, true);
+  assert.equal(reason, 'patched');
+  assert.match(text, /isRunningRaw\(caseDir\)/);
+  assert.match(text, /basename\(caseDir\)/);
+  assert.match(text, /import path, \{ basename \} from 'node:path'/);
+  const marked = text.split('\n').filter(line => line.includes('// stale-release:v1'));
+  assert.equal(marked.length, 3);
+  const file = path.join(tempDir(t), 'wrapper-caseDir.mjs');
+  fs.writeFileSync(file, text);
+  const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+  const again = patchWrapperText(text);
+  assert.equal(again.changed, false);
+  assert.equal(again.reason, 'already-patched');
+});
+
+test('isRunning(caseDir) adds basename to default import from node:path', () => {
+  const { changed, text } = patchWrapperText(caseDirSource);
+  assert.equal(changed, true);
+  assert.match(text, /import path, \{ basename \} from 'node:path'/);
+  assert.match(text, /const id = caseDir \? basename\(caseDir\)/);
+});
+
+test('patchAll returns no-poller-patched when directory has no pollers', t => {
+  const dir = tempDir(t);
+  fs.writeFileSync(path.join(dir, 'irrelevant.mjs'), 'export const x = 1;\n');
+  const results = patchAll({ toolsDir: dir });
+  const noPoller = results.find(r => r.reason === 'no-poller-patched');
+  assert.ok(noPoller);
+  assert.equal(noPoller.status, 'NG');
+  assert.equal(noPoller.file, dir);
+  assert.equal(results.length, 1);
+});
+
+test('patchAll excludes .test.mjs files', t => {
+  const dir = tempDir(t);
+  fs.writeFileSync(path.join(dir, 'order-poll-019.test.mjs'), caseDirSource);
+  fs.writeFileSync(path.join(dir, 'order-poll-019.mjs'), caseDirSource);
+  const results = patchAll({ toolsDir: dir, dryRun: true });
+  const testFile = results.find(r => r.file.endsWith('order-poll-019.test.mjs'));
+  assert.equal(testFile, undefined);
+  const poller = results.find(r => r.file.endsWith('order-poll-019.mjs'));
+  assert.ok(poller);
+  assert.equal(poller.reason, 'would-patch');
 });

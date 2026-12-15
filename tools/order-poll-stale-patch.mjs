@@ -11,20 +11,63 @@ const STALE_LIB = ['..', 'nightly-repo', 'tools', 'lib', 'order-run-stale.mjs'].
 export function patchWrapperText(text) {
   const unchanged = reason => ({ changed: false, text, reason });
   if (text.includes(marker)) return unchanged('already-patched');
-  const signature = /^[ \t]*function isRunning\(id\) \{/gm;
-  if (text.match(signature)?.length !== 1) return unchanged('no-isRunning');
-  if (!['caseDirForId', 'PC', 'appendLog'].every(name =>
+
+  const sigPattern = /^[ \t]*function isRunning\((\w+)\) \{/gm;
+  const sigMatches = [...text.matchAll(sigPattern)];
+  if (sigMatches.length === 0) return unchanged('not-a-poller');
+  if (sigMatches.length !== 1) return unchanged('no-isRunning');
+
+  const paramName = sigMatches[0][1];
+  let requiredHelpers, replacementFn;
+
+  if (paramName === 'id') {
+    requiredHelpers = ['caseDirForId', 'PC', 'appendLog'];
+    replacementFn = eol =>
+      `function isRunning(id) { if (!isRunningRaw(id)) return false; const g = __staleGuard({ caseDir: caseDirForId(id), id, pc: PC, log: appendLog }); return !g.released; } ${marker}${eol}function isRunningRaw(id) {`;
+  } else if (paramName === 'caseDir') {
+    requiredHelpers = ['PC', 'appendLog'];
+    // basename の宣言・import が無ければ既存の 'node:path' import に足す
+    const hasBasename = /\bbasename\b/.test(text);
+    if (!hasBasename) {
+      const pathImportRe = /^[ \t]*import[ \t]+[^;'"]*?from\s+['"]node:path['"][^\r\n]*/m;
+      const piMatch = text.match(pathImportRe);
+      if (!piMatch) return unchanged('no-basename');
+      const piLine = piMatch[0];
+      if (!/\bbasename\b/.test(piLine)) {
+        if (/\{/.test(piLine)) {
+          // 名前付き import に basename を追加: import { join } from 'node:path' → import { basename, join } from 'node:path'
+          const replaced = piLine.replace(/\{([^}]*)\}/, (_, body) => {
+            const trimmed = body.trim();
+            return trimmed ? `{ basename, ${trimmed} }` : `{ basename }`;
+          });
+          text = text.replace(piLine, replaced);
+        } else {
+          // デフォルト import: import path from 'node:path' → import path, { basename } from 'node:path'
+          const replaced = piLine.replace(/^import\s+(\w+)\s+from/, 'import $1, { basename } from');
+          text = text.replace(piLine, replaced);
+        }
+      }
+    }
+    replacementFn = eol =>
+      `function isRunning(caseDir) { if (!isRunningRaw(caseDir)) return false; const id = caseDir ? basename(caseDir).replace(new RegExp(\`^order-\${PC}-\`), '') : ''; const g = __staleGuard({ caseDir, id, pc: PC, log: appendLog }); return !g.released; } ${marker}${eol}function isRunningRaw(caseDir) {`;
+  } else {
+    return unchanged('no-isRunning');
+  }
+
+  if (!requiredHelpers.every(name =>
     new RegExp('\\b(?:function|const|let|var)\\s+' + name + '\\b').test(text))) {
     return unchanged('missing-helpers');
   }
+
   const last = [...text.matchAll(/^[ \t]*import[ \t]+(?:[^;'"]*?\bfrom\s+)?['"][^'"\r\n]+['"][^\r\n]*/gm)].at(-1);
   if (!last) return unchanged('no-import');
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const end = last.index + last[0].length;
   const addition = `import { staleGuard as __staleGuard } from '${STALE_LIB}'; ${marker}`;
   text = text.slice(0, end) + eol + addition + text.slice(end);
-  text = text.replace(signature,
-    `function isRunning(id) { if (!isRunningRaw(id)) return false; const g = __staleGuard({ caseDir: caseDirForId(id), id, pc: PC, log: appendLog }); return !g.released; } ${marker}${eol}function isRunningRaw(id) {`);
+
+  const sigExact = new RegExp(`^[ \\t]*function isRunning\\(${paramName}\\) \\{`, 'gm');
+  text = text.replace(sigExact, replacementFn(eol));
   if (!text.endsWith('\n')) text += eol;
   text += `export { isRunning as __stalePatchIsRunning }; ${marker}${eol}`;
   return { changed: true, text, reason: 'patched' };
@@ -34,6 +77,9 @@ function patchFile(file, dryRun) {
   const backup = file + '.bak-stale-v1';
   const patch = patchWrapperText(fs.readFileSync(file, 'utf8'));
   if (!patch.changed) {
+    if (patch.reason === 'not-a-poller') {
+      return { file, status: 'SKIP', changed: false, reason: 'not-a-poller' };
+    }
     return { file, status: patch.reason === 'already-patched' ? 'OK' : 'NG', changed: false, reason: patch.reason };
   }
   if (dryRun) return { file, status: 'OK', changed: false, reason: 'would-patch' };
@@ -52,8 +98,8 @@ function patchFile(file, dryRun) {
 
 export function patchAll({ toolsDir = path.join(os.homedir(), '.claude', 'tools'), dryRun = false } = {}) {
   if (!fs.existsSync(toolsDir)) return [];
-  return fs.readdirSync(toolsDir, { withFileTypes: true })
-    .filter(({ name }) => /^order-poll-standard-.*\.mjs$/.test(name) && !/\.bak|e2etmp/i.test(name))
+  const results = fs.readdirSync(toolsDir, { withFileTypes: true })
+    .filter(({ name }) => /^order-poll-.*\.mjs$/.test(name) && !/\.bak|e2etmp/i.test(name) && !name.endsWith('.test.mjs'))
     .filter(entry => entry.isFile())
     .map(({ name }) => {
       const file = path.join(toolsDir, name);
@@ -63,6 +109,11 @@ export function patchAll({ toolsDir = path.join(os.homedir(), '.claude', 'tools'
         return { file, status: 'NG', changed: false, reason: error.message };
       }
     });
+  const hasPatched = results.some(r => r.reason === 'patched' || r.reason === 'already-patched' || r.reason === 'would-patch');
+  if (!hasPatched) {
+    results.push({ file: toolsDir, status: 'NG', changed: false, reason: 'no-poller-patched' });
+  }
+  return results;
 }
 
 if (isEntry(import.meta.url)) {

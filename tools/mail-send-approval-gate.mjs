@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { findLedgerApproval, findLedgerApprovalByBody, hashBody, addresses as ledgerAddresses } from './lib/send-ledger.mjs';
+import { reserveApprovals, ledgerDirectory } from './lib/send-ledger-reserve.mjs';
 import { readEvidence, approved, approvedAfter, human, textOf, shellSegments, option, outputDecision } from './lib/approval-evidence.mjs';
 import { readStdinWithTimeout } from './lib/hook-stdin.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -185,13 +186,7 @@ export async function judgeLive(input, { loadDraft, requireContext = true, consi
     for (const nonce of approval.signedNonces ?? []) consumeSignedApproval(nonce, { ...(process.env.ORGIAST_HOME ? { home: process.env.ORGIAST_HOME } : {}) });
     if (approval.ledgerEntryIds?.length) {
       if (reserveLedger) await reserveLedger(approval.ledgerEntryIds);
-      else {
-        const { reserveApprovals, ledgerDirectory, loadConfig } = await import('./send-ledger.mjs');
-        const { liveDependencies } = await import('./lib/send-ledger-adapters.mjs');
-        const ledgerHome = home || os.homedir(), dir = ledgerDirectory({ home: ledgerHome, env });
-        const deps = await liveDependencies({ home: ledgerHome, dir, cfg: loadConfig() });
-        await reserveApprovals(approval.ledgerEntryIds, { home: ledgerHome, dir, deps });
-      }
+      else await reserveApprovals(approval.ledgerEntryIds, { home: home || os.homedir(), dir: ledgerDirectory({ home: home || os.homedir(), env }) });
     }
     return approval;
   } catch (error) { return block(error.message); }

@@ -17,7 +17,7 @@ import { appendMobilePush } from './mobile-push-queue.mjs';
 import { keyservePcId } from '../keyserve-auth.mjs';
 import { extractWithLlm } from './send-ledger-extraction.mjs';
 import { renderStatus, hashBody, messageText, matchChat } from './send-ledger.mjs';
-import { writeAtomic } from '../send-ledger.mjs';
+import { writeAtomic } from './send-ledger-reserve.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));

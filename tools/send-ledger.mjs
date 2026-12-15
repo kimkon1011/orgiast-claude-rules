@@ -1,13 +1,16 @@
 #!/usr/bin/env node
+export const GATE_CONTRACT = {"name":"send-ledger","remedies":[{"kind":"repo-file","ref":"tools/gate-remedies.md","section":"send-ledger"}]};
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel, normalizeRecipient } from './lib/send-approval.mjs';
+import { reserveApprovals } from './lib/send-ledger-reserve.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
   verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
-  hashBody, addresses, sameAddresses, jst, findLedgerApproval, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
+  hashBody, addresses, sameAddresses, jst, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
   resolveAddress, applyResolvedAddress, mailAt } from './lib/send-ledger.mjs';
+export { reserveApprovals };
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const iso = now => new Date(now).toISOString();
@@ -56,18 +59,6 @@ export async function withLedgerLock(dir, fn) {
   }
   fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
   try { return await fn(); } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
-}
-// The legacy Gmail hook reserves ledger-backed approvals before it allows a send.
-// Unlike execute, that command has no access to this process's in-memory state.
-export async function reserveApprovals(ids, { home, dir = ledgerDirectory({ home }), deps, now = new Date().toISOString() } = {}) {
-  if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length) throw Error('1つの台帳承認を複数の送信には使用できません');
-  return withLedgerLock(dir, async () => {
-    const state = loadLedger(dir);
-    const entries = ids.map(entryId => findLedgerApproval({ ledger: state, entryId }));
-    if (entries.some(e => !e)) throw Error('送信台帳の承認は別の実行が使用済みです');
-    for (const entry of entries) state.items[entry.id] = transition(entry, 'executing', '既存Gmail経路への送信許可を予約済み', now, { sendAttemptAt: iso(now) });
-    await deps.save(state, now);
-  });
 }
 function noteError(state, scope, error, now) {
   state.errors = [...state.errors.filter(e => e.scope !== scope), { at: iso(now), scope, message: error.message }].slice(-50);

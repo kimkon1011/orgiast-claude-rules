@@ -392,7 +392,7 @@ export async function processBatch(messages, { state, now, config, reports, post
       const row = { at: message.ts, messageId: message.id, chatName: message.chatName, quote: message.text, awId: linked?.id || null, warned: Boolean(linked?.postedAt) };
       state.incidents.push(row); result.incidents++; event(reports, { ...row, type: 'incident-candidate' });
     }
-    const canResolve = message.fromKim || /注文完了|購入済み|送信済み|取り下げ|対応完了/u.test(oneLine(message.text));
+    const canResolve = !analysis.isProgressQuestion && (message.fromKim || /注文完了|購入済み|送信済み|取り下げ|対応完了/u.test(oneLine(message.text)));
     const resolutionMatches = canResolve && decisions.matchMany ? await decisions.matchMany('resolution', open, message) : null;
     for (const item of canResolve ? open : []) {
       const resolved = resolutionMatches ? { match: resolutionMatches.includes(item.id) } : await decisions.resolves(item, message);

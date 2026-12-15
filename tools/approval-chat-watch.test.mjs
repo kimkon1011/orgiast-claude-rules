@@ -47,13 +47,14 @@ function batchReply(prompt, verdict = () => ({ isAsk: false, isProgressQuestion:
 
 test('候補、ID、未来の必着から期限を逆算する', () => {
   assert.equal(askCandidate('備品購入の承認をお願いします。'), true);
+  assert.equal(progressCandidate('テーブルの購入って終わってる？'), true);
   assert.match(chatAwId('c', 'm', 0), /^AW-CHAT-[0-9a-f]{8}$/);
   const item = normalizeExtractedItem(askVerdict.items[0], FIX[0], CONFIG);
   assert.equal(item.deadlineAt, '2026-12-15T03:00:00.000Z');
   assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], deadlineAt: '2020-01-01T00:00:00+09:00' }, FIX[0], CONFIG).deadlineAt, '2026-12-15T03:00:00.000Z');
 });
 
-test('実コーパスの依頼陽性14件と進捗確認陽性6件が前段を通る', t => {
+test('実コーパスの依頼陽性14件と既知の進捗確認が前段を通る', t => {
   const dir = REAL_CORPUS_DIR;
   if (!fs.existsSync(path.join(dir, 'cases-real.json')) || !fs.existsSync(path.join(dir, 'corpus-muse-20261212-15.json'))) {
     return t.skip('非公開の実データが無い環境');
@@ -64,9 +65,33 @@ test('実コーパスの依頼陽性14件と進捗確認陽性6件が前段を�
   const askIds = [...cases.asks.filter(row => row.expect).map(row => String(row.id)), '70481', '72009', '72194', '73241', '73487', '71067'];
   assert.equal(askIds.length, 14);
   for (const id of askIds) assert.equal(askCandidate(byId.get(id)?.text), true, `ask ${id}`);
-  const progressIds = cases.progressQuestions.filter(row => row.expect).map(row => String(row.id));
-  assert.equal(progressIds.length, 6);
+  const progressIds = [...new Set([
+    ...cases.progressQuestions.filter(row => row.expect).map(row => String(row.id)),
+    '69929', '70755', '70943', '71722', '71784', '73088', '73408', '73485', '73687',
+  ])];
   for (const id of progressIds) assert.equal(progressCandidate(byId.get(id)?.text), true, `progress ${id}`);
+});
+
+test('進捗確認は resolution 照合を呼ばず承認待ちを解決しない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-progress-resolution-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = openItem('AW-PROGRESS');
+  const state = seededState([item]);
+  let resolutionCalls = 0;
+  const decisions = {
+    async analyze() { return { isAsk: false, isProgressQuestion: true, items: [] }; },
+    async matchMany(kind) {
+      if (kind === 'resolution') { resolutionCalls++; return [item.id]; }
+      return kind === 'progress' ? [item.id] : [];
+    },
+    async resolves() { resolutionCalls++; return { match: true }; },
+  };
+  const message = { chatID: item.chatID, chatName: item.chatName, id: 'progress-question',
+    ts: '2026-12-15T09:00:00+09:00', fromKim: true, text: 'テーブルの購入って終わってる？' };
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  assert.equal(resolutionCalls, 0);
+  assert.equal(item.status, 'open');
+  assert.equal(state.incidents.at(-1)?.awId, item.id);
 });
 
 test('本文にない期限を捨て、本文にある必着から購入期限を逆算する', () => {

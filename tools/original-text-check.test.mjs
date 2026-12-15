@@ -146,6 +146,13 @@ test('訂正記録は追記・ID重複排除、refなしの誤要約再提示も
   assert.equal((await check(good, { corrections: loadCorrections(reports) })).ok, true);
 });
 
+test('誤った要約の「」引用が原文の一部でも、訂正文を全部引用した提示は合格', async () => {
+  const quoted = (await check('1. 返信案\n決める点：アニメ素材の納期を「12月18日（金）まで」とお客様に伝えてよいか' + refLine)).items[0].correction;
+  assert.ok(quoted.wrong.includes('「12月18日（金）まで」'));
+  assert.equal((await check(good, { corrections: [quoted] })).ok, true);
+  assert.ok(has(await check('2. 返信の件\n決める点：「12月18日（金）まで」と伝えてよいか', { corrections: [quoted] }), 'ORIG_KNOWN_WRONG_SUMMARY'));
+});
+
 test('台帳Doc IDへ連動しwriteFeedに訂正文を表示、元配列は変更しない', async t => {
   const reports = temp(t), doc = '1HI4q81NQVLTeyj5q8Z52GTDkqv81rk1F_PYRSULRs2M';
   const correction = (await check(fdl.text + refLine)).items[0].correction;
@@ -162,12 +169,44 @@ test('台帳Doc IDへ連動しwriteFeedに訂正文を表示、元配列は変�
   assert.deepEqual(loadCorrections(path.join(reports, 'absent')), []);
 });
 
-test('金さんの実発言・送信完了・購入比較だけは対象外、全文でも参照なしは拒否', async () => {
+test('報告文は対象外、本文の承認依頼と全文提示は対象', async () => {
   assert.equal((await check(fixture('real-73931-kim-1215-1024.md'))).ok, true);
   assert.equal((await check('承認いただいた返信は送信しました。')).ok, true);
+  assert.equal(isDraftApprovalItem('下書きに入れました。承認いただいた文面に差し替え済みです。送信はしていません。'), false);
+  assert.equal(isDraftApprovalItem('承認済みの文面は送信キューに残ったままです。'), false);
+  assert.equal(isDraftApprovalItem('川本さんへの送信、完了しました。承認いただいた文面をDiscord DMで送りました。'), false);
+  assert.equal(isDraftApprovalItem('返信下書きです。この文面で送ってよいですか。'), true);
   assert.equal(isDraftApprovalItem('購入比較：A社140万円、B社120万円。推奨：B社。'), false);
   const result = await check(fixture('real-73941-fuwa-1215.md'));
-  assert.ok(result.findings.some(f => f.item === '8-1' && f.code === 'ORIG_NO_SOURCE'));
+  assert.ok(result.findings.some(f => f.item === '8-1' && f.code === 'ORIG_FULLTEXT_NO_REF' && f.severity === 'warn'));
+  assert.equal(result.ok, true);
+});
+
+test('全文提示は参照なしでも警告合格、同じ訂正文のfindingは重複しない', async () => {
+  const full = `返信下書きです。この文面で送ってよいですか。\nご担当者様\nお世話になっております。\n本文です。\n株式会社オージャスト`;
+  const warned = await check(full);
+  assert.equal(warned.ok, true);
+  assert.deepEqual(warned.findings.map(f => [f.code, f.severity]), [['ORIG_FULLTEXT_NO_REF', 'warn']]);
+  const correction = (await check(fdl.text + refLine)).items[0].correction;
+  const repeated = await check(fdl.text + refLine, { corrections: [correction, { ...correction, id: 'duplicate-id' }] });
+  assert.equal(repeated.findings.filter(f => f.code === 'ORIG_KNOWN_WRONG_SUMMARY').length, 1);
+});
+
+test('引用・区切りの全文は隣接する承認項目の原文として扱う', async () => {
+  const quoted = `> ご担当者様\n> お世話になっております。\n> 12月18日までに送ります。\n> よろしくお願いします。\n> 株式会社オージャスト\n\nこの文面で送ってよいか、判断をお願いします。`;
+  const delimited = `---\nご担当者様\nお世話になっております。\n12月18日までに送ります。\nよろしくお願いします。\n株式会社オージャスト\n---\n\nこの文面で送ってよいですか。`;
+  for (const text of [quoted, delimited]) {
+    const result = await check(text);
+    assert.equal(result.ok, true);
+    assert.ok(result.findings.some(f => f.code === 'ORIG_FULLTEXT_NO_REF' && f.severity === 'warn'));
+  }
+});
+
+test('全文ブロック外の要約で日付が違えば差し戻す', async () => {
+  const text = `---\nご担当者様\nお世話になっております。\n12月18日までに送ります。\nよろしくお願いします。\n株式会社オージャスト\n---\n\n返信は12月19日までに送る文面です。この文面で送ってよいですか。`;
+  const result = await check(text);
+  assert.equal(result.ok, false);
+  assert.ok(has(result, 'ORIG_FACT_NOT_IN_SOURCE'));
 });
 
 test('複数参照は相互の事実を誤検知せず、読めない1参照も拒否', async () => {

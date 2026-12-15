@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 
-const DRAFT = /下書き|返信|文面|本文|メール|LINE|DM|送信|送って|送る|原文|お客様に伝え/u;
-const DECISION = /決める点|よいか|よいですか|してよい|承認|推奨|判断をお願い/u;
+const DRAFT = /下書き|返信|文面|文案|本文|メール|LINE|DM|メッセージ|お客様に伝え|先方に伝え|(?:申込|提出|対応|返信|送付|振替|設定)案/u;
+const DECISION = /決める点|判断(?:が要る点|が必要|が残|を求)|(?:送って|送信して|出して|返信して|伝えて|使って|進めて)(?:も)?よい(?:か|ですか)|(?:送り|送信し|返信し)ますか|でよい(?:か|ですか)|判断をお願い|承認をお願い|承認(?:して|いただけ)(?:ますか|れば)|(?:文面|文案)の承認|送信可否|提出可否|実施可否|どちら(?:にする|で進める)か|決めてください|推奨[=:：＝]\s*(?:はい|承認|送る|送信|実施)|この(?:文面|内容)で(?:送|出)|その文面でよければ/u;
+const CROSS_DECISION = /決める点|(?:して|で)よい(?:か|ですか)|(?:送り|送信し)ますか|承認いただければ|どちら(?:にする|で進める)か|選んでください|推奨[=:：＝]\s*(?:はい|承認|送る|送信|実施)/u;
 const CLAIM = /下書き|原文|文面|本文|返信|メール|約束|伝え|送ります|お送り|ご連絡/u;
 const PROMISE = /お送りします|ご連絡いたします|いたします|お支払|お届け|までに|以降|円/u;
 const DEFAULT_USER = 'seisaku-team@orgiast.jp';
@@ -92,11 +93,59 @@ export function splitItems(text) {
   return parts.map((text, index) => ({ index, label: text.match(/^(?:\d+\.|\d+-\d+|[(（]\d+[)）]|【[^】]+】|#{1,6}\s+[^\n]+)/u)?.[0] || `項目${index + 1}`, text }));
 }
 
+function findFullTextBlocks(text) {
+  const lines = originalPlainText(text).split('\n'), blocks = [];
+  const add = (startLine, endLine, requireFiveLines = true) => {
+    if (endLine < startLine || (requireFiveLines && endLine - startLine + 1 < 5)) return;
+    if (blocks.some(block => startLine >= block.startLine && endLine <= block.endLine)) return;
+    blocks.push({ startLine, endLine, text: lines.slice(startLine, endLine + 1).join('\n') });
+  };
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(?:[-—―]{2,}|~{3,})\s*$/u.test(lines[i])) {
+      const end = lines.findIndex((line, index) => index > i && /^\s*(?:[-—―]{2,}|~{3,})\s*$/u.test(line));
+      if (end > i) { add(i, end); i = end; }
+    }
+  }
+  for (let i = 0; i < lines.length;) {
+    if (!/^\s*>/u.test(lines[i])) { i++; continue; }
+    let end = i;
+    while (end + 1 < lines.length && /^\s*>/u.test(lines[end + 1])) end++;
+    add(i, end); i = end + 1;
+  }
+  for (let i = 0; i < lines.length; i++) {
+    if (!/(?:^\s*[^\n]{1,60}様\s*$|お世話になっております)/u.test(lines[i])) continue;
+    const signature = /(?:株式会社|有限会社|合同会社|一般社団法人|一般財団法人|オージャスト|(?:TEL|電話|E-?mail|メール)\s*[：:])/iu;
+    const end = lines.findIndex((line, index) => index > i && signature.test(line));
+    if (end >= 0) add(i, Math.min(lines.length - 1, end + 1), false);
+  }
+  return blocks.sort((a, b) => a.startLine - b.startLine);
+}
+
+function itemLineRanges(text, items) {
+  const lines = originalPlainText(text).split('\n');
+  let cursor = 0;
+  return items.map(item => {
+    const itemLines = item.text.split('\n');
+    while (cursor < lines.length && lines[cursor].trim() !== itemLines[0].trim()) cursor++;
+    const startLine = cursor, endLine = Math.min(lines.length - 1, cursor + itemLines.length - 1);
+    cursor = endLine + 1;
+    return { ...item, startLine, endLine };
+  });
+}
+
+function withoutBlocks(item, blocks) {
+  return item.text.split('\n').filter((line, offset) => !blocks.some(block => item.startLine + offset >= block.startLine && item.startLine + offset <= block.endLine)).join('\n');
+}
+
 export function isDraftApprovalItem(itemText) {
   if (kimSpeech(itemText)) return false;
   const text = originalPlainText(itemText);
-  if (/送信完了|送信しました|送り済み|送信済み/u.test(text) && !/決める点|よいか|よいですか|してよい|判断をお願い/u.test(text)) return false;
-  return DRAFT.test(text) && DECISION.test(text);
+  if (/判断が要る点はありません|判断は不要|判断が要る点[:：]\s*なし/u.test(text)) return false;
+  if (/判断をお願いする形になります|条件が決まれば下書きを用意|承認待ちのままです/u.test(text)) return false;
+  const paragraphs = text.split(/\n\s*\n/gu);
+  if (paragraphs.some((paragraph, index) => DRAFT.test(paragraph) && (DECISION.test(paragraph)
+    || DECISION.test(paragraphs[index - 1] || '') || DECISION.test(paragraphs[index + 1] || '')))) return true;
+  return DRAFT.test(text) && CROSS_DECISION.test(text);
 }
 
 export function parseOriginalRefs(itemText) {
@@ -146,6 +195,9 @@ export function buildCorrection(item, ref, originalText, mismatches) {
 function repeatsCorrection(text, refs, correction) {
   const canonical = value => normalized(value).replace(/(\d{1,2})月(\d{1,2})日/gu, '$1/$2').replace(/送れるか|送ります/gu, '送る');
   const claim = canonical(claimSentences(text).join('\n')), wrong = canonical(correction.wrong);
+  // 原文の訂正文をすべて字面のまま含む提示は、訂正後の正しい提示として扱う。
+  const corrected = [...String(correction.corrected).matchAll(/「([^」]+)」/gu)].map(m => canonical(m[1])).filter(Boolean);
+  if (corrected.length && corrected.every(sentence => canonical(text).includes(sentence))) return false;
   if (wrong && claim.includes(wrong)) return true;
   const quotes = [...String(correction.wrong).matchAll(/「([^」]+)」/gu)].map(m => canonical(m[1]));
   if (quotes.some(q => q && claim.includes(q))) return true;
@@ -161,14 +213,30 @@ function repeatsCorrection(text, refs, correction) {
 export async function checkOriginalText(text, { resolveOriginal, corrections = [], mode = 'presend' } = {}) {
   const findings = [], items = [];
   if (kimSpeech(text)) return { ok: true, findings, items };
-  for (const item of splitItems(text)) {
-    const unverified = /原文未確認/u.test(item.text) && DRAFT.test(item.text);
-    if (!isDraftApprovalItem(item.text) && !unverified) continue;
+  const blocks = findFullTextBlocks(text);
+  const split = itemLineRanges(text, splitItems(text));
+  for (const item of split) {
+    const approvalText = withoutBlocks(item, blocks);
+    const unverified = /原文未確認/u.test(approvalText) && DRAFT.test(approvalText);
+    if (!isDraftApprovalItem(approvalText) && !unverified) continue;
     const refs = parseOriginalRefs(item.text), row = { ...item, refs, comparisons: [], corrections: [] };
     items.push(row);
-    const add = (code, message, severity = 'reject') => findings.push({ code, severity, message: message.replace(/\s*\n\s*/g, ' '), item: item.label });
+    const findingKeys = new Set();
+    const add = (code, message, severity = 'reject') => {
+      const normalizedMessage = message.replace(/\s*\n\s*/g, ' '), key = `${code}\0${normalizedMessage}`;
+      if (findingKeys.has(key)) return;
+      findingKeys.add(key);
+      findings.push({ code, severity, message: normalizedMessage, item: item.label });
+    };
     for (const correction of corrections) if (repeatsCorrection(item.text, refs, correction)) add('ORIG_KNOWN_WRONG_SUMMARY', `台帳の要約は原文で訂正済みです。訂正文: ${correction.corrected}`);
-    if (!refs.length) {
+    const adjacentBlocks = blocks.filter(block => {
+      if (block.startLine <= item.endLine && block.endLine >= item.startLine) return true;
+      if (block.endLine < item.startLine) return !split.some(other => other !== item && /^\s*(?:\d+\.(?!\d)|\d+-\d+|[(（]\d+[)）])/u.test(other.label)
+        && other.startLine > block.endLine && other.endLine < item.startLine);
+      return !split.some(other => other !== item && /^\s*(?:\d+\.(?!\d)|\d+-\d+|[(（]\d+[)）])/u.test(other.label)
+        && other.startLine > item.endLine && other.endLine < block.startLine);
+    });
+    if (!refs.length && !adjacentBlocks.length) {
       if (unverified) {
         if (/決める点|よいか|よいですか|してよい|承認|推奨|判断をお願い/u.test(item.text)) add('ORIG_UNVERIFIED_DECISION', '原文未確認のまま決める点にしない');
         else add('ORIG_UNVERIFIED_NOTED', '原文未確認として報告されています', 'warn');
@@ -176,6 +244,8 @@ export async function checkOriginalText(text, { resolveOriginal, corrections = [
       continue;
     }
     const sources = [];
+    for (const block of adjacentBlocks) sources.push({ ref: { kind: 'inline', id: `lines-${block.startLine + 1}-${block.endLine + 1}`, raw: 'メッセージ内の全文' }, text: block.text });
+    if (!refs.length) add('ORIG_FULLTEXT_NO_REF', '全文提示です。原文の場所を【原文】で書くと送信前の一致確認が確実になります', 'warn');
     for (const ref of refs) {
       try {
         const result = await resolveOriginal(ref);
@@ -190,11 +260,13 @@ export async function checkOriginalText(text, { resolveOriginal, corrections = [
     }
     const combined = sources.map(s => s.text).join('\n');
     for (const source of sources) {
-      const comparison = compareWithOriginal(item.text, source.text);
+      const comparisonText = source.ref.kind === 'inline' ? approvalText : item.text;
+      const comparison = compareWithOriginal(comparisonText, source.text);
       // 複数の原文のどれかにある事実は「原文に無い」とは扱わない。
-      const across = compareWithOriginal(item.text, combined);
+      const across = compareWithOriginal(comparisonText, combined);
       comparison.notInOriginal = across.notInOriginal;
       comparison.qualifierMismatch = across.qualifierMismatch;
+      if (source.ref.kind === 'inline') { comparison.fullTextIncluded = true; comparison.omitted = []; }
       row.comparisons.push({ ref: source.ref, ...comparison });
       for (const fact of comparison.notInOriginal) add('ORIG_FACT_NOT_IN_SOURCE', `提示の事実 ${fact.key} が原文にありません。原文：「${sentences(source.text).filter(s => PROMISE.test(s)).join('」「')}」`);
       for (const fact of comparison.qualifierMismatch) add('ORIG_QUALIFIER_MISMATCH', `提示の ${fact.key}（${fact.qualifier}）は原文と異なります。原文：「${fact.original.sentence}」`);

@@ -391,7 +391,7 @@ export async function processBatch(messages, { state, now, config, reports, post
         replacements.push(renderCorrectedPresentation(item, correction));
       }
       const item = { id: `ORIG-${String(message.chatID).slice(-6)}-${message.id}`, title: oneLine(message.text).slice(0, 40), deadlineAt: null };
-      const reasons = checked.findings.filter(row => row.severity === 'reject').map(formatOriginalFinding);
+      const reasons = checked.findings.filter(row => row.severity === 'reject').map(row => formatOriginalFinding(row).replace(new RegExp(`^${row.code}:\\s*`, 'u'), ''));
       pushBatch(reports, [{ item, reason: `【差し戻し・原文照合 K-050】${codes.join('・')}: ${[...reasons, ...replacements].join('／').replace(/\s*\n\s*/g, ' ')}` }], now);
     }
     state.originalCheckedSourceIds.push(sourceId);

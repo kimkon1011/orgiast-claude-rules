@@ -245,6 +245,20 @@ test('resolver：Gmail message/draft・Doc export・Drive download・file・Beep
   assert.equal((await beeper({ kind: 'beeper', id: 'chat#msg', raw: 'beeper:chat#msg' })).text, original);
 });
 
+test('本番8件：差し戻し2・警告2・対象外4', async () => {
+  const expected = new Map([
+    ['prod-75121.md', ['ORIG_NO_SOURCE', 'reject']], ['prod-74921.md', ['ORIG_NO_SOURCE', 'reject']],
+    ['prod-73329.md', ['ORIG_FULLTEXT_NO_REF', 'warn']], ['prod-73665.md', ['ORIG_FULLTEXT_NO_REF', 'warn']],
+    ['prod-75255.md', null], ['prod-74045.md', null], ['prod-73314.md', null], ['prod-70815.md', null]
+  ]);
+  for (const [name, wanted] of expected) {
+    const result = await checkOriginalText(fixture(name));
+    if (!wanted) { assert.equal(result.items.length, 0, name); assert.equal(result.findings.length, 0, name); continue; }
+    assert.ok(result.findings.some(row => row.code === wanted[0] && row.severity === wanted[1]), name);
+    assert.equal(result.ok, wanted[1] !== 'reject', name);
+  }
+});
+
 test('CLI：--originalだけで差し戻し・記録・JSON・合格・no-record・helpを検証', t => {
   const reports = temp(t), file = path.join(reports, 'input.md');
   const run = extra => spawnSync(process.execPath, ['tools/original-text-check.mjs', '--file', file, '--reports', reports, '--original', `${ref}=${originalFile}`, ...extra], { cwd: root, encoding: 'utf8' });
@@ -279,6 +293,7 @@ test('見張り：1メッセージ1イベントと差し戻し、金さん除外
   assert.deepEqual(events[0].interim, [{ id: 'K-050', passed: false }]);
   const pushes = fs.readFileSync(path.join(reports, 'push-outbox', fs.readdirSync(path.join(reports, 'push-outbox'))[0]), 'utf8');
   assert.equal(pushes.split('【差し戻し・原文照合 K-050】').length - 1, 1);
+  assert.doesNotMatch(pushes, /ORIG_NO_SOURCE:\s*ORIG_NO_SOURCE:/u);
   await processBatch([{ ...message, id: 'unreadable', text: good }, { ...message, id: 'kim', fromKim: true, text: good }], { state, now, config, reports, deps });
   events = fs.readFileSync(path.join(reports, 'approval-chat-watch/events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).filter(r => r.type === 'original-text-check');
   assert.equal(events.length, 2); assert.ok(events[1].codes.includes('ORIG_UNREADABLE'));

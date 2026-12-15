@@ -1,3 +1,4 @@
+import './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -158,7 +159,7 @@ async function withGateway(t, tickets, fn) {
   const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   for (const ticket of tickets) fs.writeFileSync(path.join(dir, `${ticket.id}.json`), JSON.stringify(ticket));
   const calls = [];
-  const server = createGatewayServer({ gatewayToken: 'secret', getUpstreamToken: () => 'upstream', allowedCidrs: ['127.0.0.0/8'], logPath: path.join(dir, 'log.jsonl'), fetchImpl: async (url, init) => { calls.push({ url, init }); return Response.json({ pendingMessageID: 'p1' }); }, humanAsk: { ticketDir: dir, routesConfig } });
+  const server = createGatewayServer({ gatewayToken: 'secret', getUpstreamToken: () => 'upstream', allowedCidrs: ['127.0.0.0/8'], logPath: path.join(dir, 'log.jsonl'), fetchImpl: async (url, init) => { calls.push({ url, init }); return Response.json({ pendingMessageID: 'p1' }); }, humanAsk: { ticketDir: dir, routesConfig }, sendApproval: { env: { SEND_APPROVAL_GATE: 'off' } } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => server.close());
   await fn({ base: `http://127.0.0.1:${server.address().port}`, calls, log: path.join(dir, 'log.jsonl') });
 }

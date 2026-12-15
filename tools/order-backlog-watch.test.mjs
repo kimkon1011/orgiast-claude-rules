@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { runCli } from './order-backlog-watch.mjs';
+
+const iso = minutes => new Date(Date.parse('2026-12-15T12:00:00+09:00') + minutes * 60000).toISOString();
+
+function fixture(t, pc, count) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backlog-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const write = (name, text) => fs.writeFileSync(path.join(dir, name), text);
+  const read = name => fs.readFileSync(path.join(dir, name), 'utf8');
+  const pad = n => String(n).padStart(2, '0');
+  const ids = Array.from({ length: count }, (_, i) =>
+    `20261215-${pad(9 + Math.floor(i / 60))}${pad(i % 60)}-${pc}-work`);
+  const orders = list => write(`order-${pc}.md`, list.map(id => `## 指示 ${id}\n`).join('\n'));
+  if (count !== null) orders(ids);
+  const beat = (minute, text = '') => {
+    write(`latest-order-poll-${pc}.md`, text);
+    write(`latest-order-poll-${pc}.modified`, iso(minute));
+  };
+  const ack = data => write(`order-pickup-ack-${pc}.json`, JSON.stringify({ done: [], executed: [], launched: [], ...data }));
+  const run = (minute = 0, ...args) => runCli(['--fixture-dir', dir, '--pcs', pc, '--now', iso(minute),
+    '--summary-file', path.join(dir, 'summary-000.md'), ...args]);
+  return { dir, ids, orders, beat, ack, run, read, write, summary: () => read('summary-000.md') };
+}
+
+test('014: 件数と実行停止をまとめて追記し、先頭5件を古い順に示す', async t => {
+  const f = fixture(t, '014', 12);
+  f.orders([...f.ids].reverse());
+  f.beat(-2);
+  f.ack({ lastDoneAt: iso(-90) });
+  f.write('summary-000.md', '既存の記録');
+  const result = await f.run();
+  assert.equal(result.appended, true);
+  assert.deepEqual(result.pcs[0], { pc: '014', measurable: true, inactive: false, pending: 12, oldestPendingId: f.ids[0], oldestPendingMin: 180,
+    lastExecAt: iso(-90), sinceLastExecMin: 90, heartbeatAgeMin: 2, alert: true,
+    reasons: ['未実行12件（上限10件）', '実行記録なし90分で未実行12件'] });
+  assert.match(f.summary(), /^既存の記録\n\n## 指示滞留アラート 2026-12-15 12:00 JST/);
+  assert.ok(f.summary().includes('先頭: ' + f.ids.slice(0, 5).join(', ') + '\n'));
+  assert.match(f.summary(), /対応のお願い（ふわ）/);
+  assert.match(f.read('order-backlog-status.md'), /^最終計測: 2026-12-15 12:00 JST[\s\S]+\| 014 \| 12 \|/);
+});
+
+test('健全な2件は追記なし。再発行・期間外・実行済みを除外', async t => {
+  const f = fixture(t, '004', 5);
+  f.orders([...f.ids, f.ids[0] + '-r1', f.ids[1] + '-to008-r2', '20261212-1159-004-old']);
+  f.beat(-1, '指示ID: ' + f.ids[2]);
+  f.ack({ lastDoneAt: iso(-9), done: [f.ids[3]], executed: [f.ids[4]] });
+  const result = await f.run();
+  assert.equal(result.pcs[0].pending, 2);
+  assert.equal(result.pcs[0].alert, false);
+  assert.equal(result.appended, false);
+  assert.ok(!fs.existsSync(path.join(f.dir, 'summary-000.md')));
+});
+
+test('008: 心拍が33時間前。dry-runでは状態・表・summaryを書かない', async t => {
+  const f = fixture(t, '008', 3);
+  f.beat(-1980);
+  f.ack({ lastDoneAt: iso(-8) });
+  const before = fs.readdirSync(f.dir);
+  const result = await f.run(0, '--dry-run');
+  assert.deepEqual(result.pcs[0].reasons, ['ポーラー心拍が1980分前で停止']);
+  assert.equal(result.appended, false);
+  assert.deepEqual(fs.readdirSync(f.dir), before);
+});
+
+test('000: 同期済みアラートを実行と誤認せず、30分後は抑止、解消は1回', async t => {
+  const f = fixture(t, '000', 12);
+  f.beat(0);
+  f.ack({ lastDoneAt: iso(-90) });
+  await f.run();
+  const first = f.summary();
+  const again = await f.run(30);
+  assert.equal(again.pcs[0].pending, 12);
+  assert.equal(again.appended, false);
+  assert.equal(f.summary(), first);
+  f.ack({ executed: f.ids });
+  assert.equal((await f.run(45)).appended, true);
+  f.beat(60);
+  assert.equal((await f.run(60)).appended, false);
+  assert.equal(f.summary().match(/解消/g).length, 1);
+});
+
+test('初回の証跡は時刻不明。新たな実行を観測後はその時刻を保持', async t => {
+  const f = fixture(t, '011', 3);
+  f.ack({ done: [f.ids[0]], launched: [f.ids[1]] });
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.lastExecAt, null);
+  assert.deepEqual(row.reasons, ['実行記録が取れず最古の未実行が178分前', '心拍ファイルなし']);
+  f.ack({ done: [f.ids[1]], lastDoneAt: iso(-90) });
+  assert.equal((await f.run(15)).pcs[0].lastExecAt, iso(15));
+  assert.equal((await f.run(30)).pcs[0].sinceLastExecMin, 15);
+  f.ack({ done: [f.ids[1]], lastDoneAt: iso(35) });
+  assert.equal((await f.run(45)).pcs[0].sinceLastExecMin, 10);
+});
+
+test('理由ごとに再通知を抑止し、新しい理由だけを追記する', async t => {
+  const f = fixture(t, '019', 11);
+  f.beat(-45);
+  f.ack({ lastDoneAt: iso(-60) });
+  assert.deepEqual((await f.run()).pcs[0].reasons, ['未実行11件（上限10件）']);
+  const first = f.summary();
+  assert.equal((await f.run(15)).appended, true);
+  const next = f.summary().slice(first.length);
+  assert.doesNotMatch(next, /上限/);
+  assert.match(next, /実行記録なし75分.*ポーラー心拍が60分/);
+  assert.equal((await f.run(45)).appended, false);
+  assert.equal((await f.run(60)).appended, true);
+  assert.equal(f.summary().match(/上限/g).length, 2);
+});
+
+test('既定の9台を計測し、対象を絞った再計測でも他PCの状態を保持する', async t => {
+  const f = fixture(t, '015', 1);
+  const result = await runCli(['--fixture-dir', f.dir, '--now', iso(0),
+    '--summary-file', path.join(f.dir, 'summary-000.md')]);
+  assert.deepEqual(result.pcs.map(r => r.pc), ['000', '004', '008', '011', '014', '015', '017', '018', '019']);
+  assert.deepEqual(result.pcs.filter(r => r.alert).map(r => r.pc), ['015']);
+  assert.equal(f.read('order-backlog-status.md').match(/^\| \d{3} \|/gm).length, 9);
+  const partial = await f.run(15, '--pcs', '014,008');
+  assert.deepEqual(partial.pcs.map(r => r.pc), ['014', '008']);
+  assert.equal((await f.run(30)).appended, false);
+});
+
+test('000: ack がない81件は推定のみで noack を1440分ごとに記録', async t => {
+  const f = fixture(t, '000', 81);
+  f.beat(0);
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.measurable, false);
+  assert.equal(row.pending, 81);
+  assert.deepEqual(row.reasons, ['受領記録 order-pickup-ack-000.json が Drive に無く、未実行件数を正確に数えられない（推定81件）']);
+  assert.deepEqual(JSON.parse(f.read('order-backlog-state.json')).pcs['000'].lastAlertAt, { noack: iso(0) });
+  assert.match(f.read('order-backlog-status.md'), /受領記録なし（推定81件・計測不能）/);
+  assert.doesNotMatch(f.summary(), /未実行81件|最古|上限|振り替える/);
+  f.beat(1439);
+  assert.equal((await f.run(1439)).appended, false);
+  assert.equal((await f.run(1440)).appended, true);
+});
+
+test('014: summary のみのIDは未実行。起動・実行・latest は完了時刻を更新しない', async t => {
+  const f = fixture(t, '014', 4);
+  f.orders([...f.ids, f.ids[1] + '.extra']);
+  f.beat(0);
+  f.ack({ lastDoneAt: iso(-90) });
+  await f.run();
+  f.write('summary-014.md', f.ids[0]);
+  f.beat(10, '指示ID：' + f.ids[3]);
+  f.ack({ lastDoneAt: iso(-90), executed: [f.ids[1]], launched: [f.ids[1] + '_extra', f.ids[2]] });
+  const [row] = (await f.run(10)).pcs;
+  assert.equal(row.pending, 1);
+  assert.equal(row.oldestPendingId, f.ids[0]);
+  assert.equal(row.lastExecAt, iso(-90));
+});
+
+test('壊れた ack でも空の order があれば心拍の欠落・停止を独立して記録', async t => {
+  const f = fixture(t, '008', 0);
+  f.write('order-pickup-ack-008.json', '{');
+  assert.equal((await f.run()).pcs[0].measurable, false);
+  assert.match(f.summary(), /推定0件.*心拍ファイルなし/);
+  f.write('order-pickup-ack-008.json', '{"done":"bad"}');
+  f.beat(-60);
+  assert.equal((await f.run(10)).pcs[0].measurable, false);
+  assert.match(f.summary(), /ポーラー心拍が70分前で停止/);
+  assert.equal(f.summary().match(/受領記録/g).length, 1);
+  f.ack({});
+  assert.deepEqual((await f.run(70)).pcs[0].reasons, ['ポーラー心拍が130分前で停止']);
+});
+
+test('017: 心拍と order の両方がなければ未稼働で通知しない', async t => {
+  const f = fixture(t, '017', null);
+  const result = await f.run();
+  assert.equal(result.pcs[0].alert, false);
+  assert.equal(result.appended, false);
+  assert.match(f.read('order-backlog-status.md'), /\| 017 .* 未稼働 \|/);
+});

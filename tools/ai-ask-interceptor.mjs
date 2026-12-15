@@ -26,6 +26,9 @@ import { addItem } from './kim-inbox.mjs';
 import { checkActionClaims } from './lib/action-claim-check.mjs';
 import { defaultEvidenceDeps } from './lib/action-evidence.mjs';
 import { evaluateClaim, loadClaimGateConfig } from './lib/claim-gate.mjs';
+import { loadRegistry, loadState as loadRouteState, resolveStateFile, checkText, buildRejectNotice, buildEscalationOrder } from './lib/route-registry.mjs';
+import { appendDriveOrder } from './lib/drive-order-append.mjs';
+import { extractIds } from './order-append.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -48,6 +51,21 @@ function judgeStatus(judges) {
   return Object.fromEntries(Object.entries(judges).map(([key, value]) => [key, typeof value === 'string' ? value : { flagged: value.flagged, kinds: [...new Set(value.items.map(x => x.kind))] }]));
 }
 
+async function appendRouteEscalation(lockFile, escalation, append) {
+  fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+  const release = acquireLock(lockFile);
+  if (!release) throw new Error('order追記中');
+  try {
+    try {
+      const result = await append({ pc: '014', block: escalation.block });
+      if (result?.orderId !== escalation.id || result.pc !== '014') throw new Error('追記の読み戻し不一致');
+    } catch (error) {
+      if (!String(error?.message || '').includes('既に存在する')) throw error;
+    }
+    escalation.status = 'appended';
+  } finally { release(); }
+}
+
 // 外部I/Oはこの境界だけ。テストでは各関数を差し替える。
 export function defaultDeps(config) {
   if (config.llmProvider === config.llm2Provider) throw new Error('再判定は別プロバイダにしてください');
@@ -56,7 +74,7 @@ export function defaultDeps(config) {
     opList: async () => JSON.parse((await promisify(execFile)('op', ['item', 'list', '--categories', 'Login', '--format', 'json'], { timeout: 60_000, windowsHide: true })).stdout),
     llm: createLlmJudge(config.llmProvider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
     llm2: createLlmJudge(config.llm2Provider, { llmCapPerHour: config.llmCapPerHour ?? 600 }),
-    readApprovals: readHandoffApprovals, beeperSend, addInbox: addItem, evidence: defaultEvidenceDeps(),
+    readApprovals: readHandoffApprovals, beeperSend, appendDriveOrder, addInbox: addItem, evidence: defaultEvidenceDeps(),
   };
 }
 
@@ -86,7 +104,10 @@ export async function discoverChats(config, deps, now) {
       discovered.push({ chatID, name: c.title || c.name || '', aiSenderNames: [...new Set(['ふわ', ...assistants.map(p => p.fullName).filter(Boolean)])] });
     }
     return { chats: [...fixed, ...discovered], discovered, status: '成功' };
-  } catch { return { chats: fixed, discovered: [], status: '失敗' }; }
+  } catch (error) {
+    return { chats: fixed, discovered: [], status: '失敗', reason: error instanceof Error ? error.message : String(error),
+      fixedCount: fixed.length, discoveredCount: 0 };
+  }
 }
 
 export async function run(options = {}, injected) {
@@ -107,9 +128,14 @@ export async function run(options = {}, injected) {
   const counts = { read: 0, flagged: 0, vetoed: 0, resolved: 0, recordOnly: 0, posted: 0 };
   const cardConfig = options.cardGateConfig || loadCardGateConfig();
   const claimConfig = options.claimGateConfig || loadClaimGateConfig();
+  const routeRegistry = options.routeRegistry || loadRegistry();
+  const routeStateFile = resolveStateFile({ env, home });
+  const routeState = options.routeState || loadRouteState(routeStateFile);
+  const routeGateLockFile = path.join(path.dirname(stateFile), 'route-gate.lock');
+  const routeCounts = { detected: 0, posted: 0, escalated: 0, failed: 0 };
   let discovery = { chats: config.chats, discovered: [], status: '未実行' };
   const cardCounts = { detected: 0, posted: 0, failed: 0 };
-  const cardStatusLine = () => `見張りチャット数（固定${config.chats.length}・発見${discovery.discovered.length}）\n発見：${discovery.status}\nカード点検：検出 ${cardCounts.detected} 件／差し戻し ${cardCounts.posted} 件／送信失敗 ${cardCounts.failed} 件`;
+  const cardStatusLine = () => `見張りチャット数（固定${config.chats.length}・発見${discovery.discovered.length}）\n発見：${discovery.status}\nカード点検：検出 ${cardCounts.detected} 件／差し戻し ${cardCounts.posted} 件／送信失敗 ${cardCounts.failed} 件\n経路関門：検出 ${routeCounts.detected} 件／差し戻し ${routeCounts.posted} 件／エスカレーション ${routeCounts.escalated} 件／送信失敗 ${routeCounts.failed} 件`;
   const postDecidedBy = new Set(config.postDecidedBy ?? ['hard']);
   const canPost = row => row.kinds.some(kind => ['UNSTORED_ACCOUNT', 'TOOL_STALL'].includes(kind)) || postDecidedBy.has(row.judges.decidedBy);
   let llmStatus = 'ok';
@@ -164,6 +190,16 @@ export async function run(options = {}, injected) {
     for (const { chat, saved, messages } of batches) {
       state.chats[chat.chatID] = saved;
       const fresh = [], vetoedRows = [], resolutions = new Map();
+      // 追記だけ失敗した指示は、元発言が走査範囲を外れても再試行。差し戻しは再送しない。
+      for (const [messageId, escalation] of Object.entries(saved.routeGate?.escalations || {})) {
+        if (escalation.status === 'appended') continue;
+        try { await appendRouteEscalation(routeGateLockFile, escalation, deps.appendDriveOrder || appendDriveOrder); routeCounts.escalated++; }
+        catch { escalation.status = 'failed'; }
+        appendRecord(dir, now, { ts: now.toISOString(), chatID: chat.chatID, messageId, kinds: ['ROUTE_ESCALATION_RETRY'],
+          quote: '', routes: [], masked: '', posted: false, resolved: false, reason: '追記のみ再試行（差し戻しは再送しない）',
+          escalationId: escalation.id, escalationStatus: escalation.status });
+        saveState(stateFile, state);
+      }
       const resolverDeps = { ...deps, otpMailboxes: config.otpMailboxes, home, env, accountConfig, accountEvents: saved.accountEvents,
         // 解決器が必要になった時だけ台帳の場所を調べる。
         get ledgerDir() { return ledgerDir(); } };
@@ -172,6 +208,43 @@ export async function run(options = {}, injected) {
         if (m.isSender !== false || !chat.aiSenderNames.includes(sender) || !m.id) continue;
         const previouslyProcessed = saved.processed.includes(String(m.id));
         if (!previouslyProcessed) counts.read++;
+        const routeFinding = checkText(m.text, { registry: routeRegistry, state: routeState });
+        if (routeFinding.decision === 'STOP') {
+          saved.routeGate ||= { handled: [], attempts: [], escalations: {} };
+          const gate = saved.routeGate, messageId = String(m.id);
+          gate.escalations ||= {};
+          if (!gate.handled.includes(messageId)) {
+            routeCounts.detected++;
+            gate.handled.push(messageId);
+            gate.attempts = gate.attempts.filter(at => now.getTime() - Date.parse(at) < 3_600_000);
+            const source = { chatID: chat.chatID, messageId, text: m.text };
+            const block = buildEscalationOrder({ finding: routeFinding, source, now });
+            const escalation = gate.escalations[messageId] ||= { id: extractIds(block)[0], at: now.toISOString(), status: 'pending', block };
+            const row = { ts: now.toISOString(), chatID: chat.chatID, messageId, at: new Date(messageTime(m)).toISOString(),
+              quote: redactSecrets(m.text || '').slice(0, 200), kinds: [routeFinding.kind], entryId: routeFinding.entryId,
+              status: routeFinding.status, decidedBy: 'hard', judges: { decidedBy: 'hard' }, routes: [], resolved: false, masked: '',
+              posted: false, reason: '経路差し戻し送信停止', sendResult: 'disabled', escalationId: escalation.id };
+            // 指示IDと処理済みを先に永続化。追記後のクラッシュでも二重に追記・送信しない。
+            saveState(stateFile, state);
+            try {
+              await appendRouteEscalation(routeGateLockFile, escalation, deps.appendDriveOrder || appendDriveOrder); routeCounts.escalated++;
+            } catch { escalation.status = 'failed'; }
+            row.escalationStatus = escalation.status;
+            const noticeFinding = { ...routeFinding, escalationId: escalation.id, escalationFailed: escalation.status !== 'appended' };
+            const post = config.routeGate?.post !== false && env.ROUTE_GATE !== 'off';
+            if (post && gate.attempts.length < 5) {
+              gate.attempts.push(now.toISOString()); saveState(stateFile, state);
+              try {
+                const sent = await deps.beeperSend({ chatID: chat.chatID, home, env, text: buildRejectNotice(noticeFinding),
+                  routeGate: { source: { chatID: chat.chatID, messageId }, escalationAt: escalation.at,
+                    escalationId: escalation.id, escalationFailed: noticeFinding.escalationFailed } });
+                if (!sent?.ok && !sent?.pendingMessageID) throw new Error('受付なし');
+                routeCounts.posted++; row.posted = true; row.sendResult = sent.uncertain ? 'accepted-unconfirmed' : 'success'; row.reason = sent.uncertain ? '配信受付済み・読み戻し未確認' : '送信済み';
+              } catch { routeCounts.failed++; sendFailed = true; row.sendResult = 'failed'; row.reason = '送信失敗（重複防止のため自動再送しない）'; }
+            } else if (post) { row.reason = '1チャット1時間5件の上限'; row.sendResult = 'rate-limited'; }
+            appendRecord(dir, now, row); saveState(stateFile, state);
+          }
+        }
         const finding = checkCardMessage({ text: m.text || '', at: new Date(messageTime(m)).toISOString(), chatID: chat.chatID }, { records: cardRecords, config: cardConfig, now });
         if (finding) {
           saved.cardGate ||= { handled: [], attempts: [] };
@@ -372,7 +445,7 @@ export async function run(options = {}, injected) {
       saveState(stateFile, state);
     }
     status('ok', false, [mailStatus, cardRecordStatus, sendFailed ? '送信結果未確認あり' : ''].filter(Boolean).join('\n'));
-    return { exitCode: sendFailed ? 1 : 0, ...counts, cardGate: cardCounts };
+    return { exitCode: sendFailed ? 1 : 0, ...counts, cardGate: cardCounts, routeGate: routeCounts };
   } finally { releaseLock(); }
 }
 

@@ -174,7 +174,7 @@ test('発見：ページングで最大200件、失敗時も固定チャット�
   const discovery = await discoverChats(watch, { listChats: async p => { calls++; assert.equal(p.limit, 100); return { items: Array.from({ length: 100 }, (_, i) => discovered(`${calls}-${i}`)), hasMore: true, oldestCursor: String(calls) }; } }, new Date(now));
   assert.equal(calls, 2); assert.equal(discovery.discovered.length, 200);
   const emptyPage = await discoverChats(watch, { listChats: async () => ({ items: [], hasMore: true, oldestCursor: 'empty' }) }, new Date(now));
-  assert.equal(emptyPage.status, '失敗'); assert.deepEqual(emptyPage.chats, watch.chats);
+  assert.equal(emptyPage.status, '失敗'); assert.deepEqual(emptyPage.chats, watch.chats); assert.match(emptyPage.reason, /一覧取得未完了/);
   const s = setup(t, { listChats: async () => { throw new Error('private-error'); } });
   assert.equal((await run(s.opts, s.deps)).exitCode, 0); assert.deepEqual(s.readChats, [watch.chats[0].chatID]);
   assert.match(s.status(), /発見：失敗/); assert.equal(s.sent.length, 1); assert.doesNotMatch(s.status(), /private-error/);

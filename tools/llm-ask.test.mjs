@@ -91,21 +91,26 @@ test('CLI pins Gemini for classification and falls back when it hangs', async t 
   fs.writeFileSync(mock, `
     globalThis.fetch = async (url, init) => {
       console.error('FETCH ' + new URL(url).hostname);
-      if (url.includes('generativelanguage')) return new Promise(() => {});
+      if (url.includes('generativelanguage')) {
+        init.signal.addEventListener('abort', () => console.error('ABORT Gemini'));
+        return new Promise(() => {});
+      }
       const prompt = JSON.parse(init.body).messages.at(-1).content;
       return new Response(JSON.stringify({ choices: [{ message: { content: prompt } }] }));
     };
   `);
-  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--model', 'gemini-fixture', '--category', 'classification', '--prefer-provider', '--per-provider-timeout-ms', '40', '--no-persist', 'exact prompt'];
+  // Allow CI scheduling overhead for the successful mock. Keep the
+  // short deadline checks in llm-fallback.test.mjs and verify abort here.
+  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--model', 'gemini-fixture', '--category', 'classification', '--prefer-provider', '--per-provider-timeout-ms', '500', '--no-persist', 'exact prompt'];
   const options = { timeout: 10000, env: { ...callerEnv, ORGIAST_HOME: dir, GEMINI_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' } };
   const { stdout, stderr } = await execute(process.execPath, base, options);
   assert.equal(stdout.trim(), 'exact prompt');
-  const calls = stderr.split(/\r?\n/).filter(line => line.startsWith('FETCH '));
-  assert.deepEqual(calls, ['FETCH generativelanguage.googleapis.com', 'FETCH api.groq.com']);
-  assert.match(stderr, /timeout after 40ms/);
+  const calls = stderr.split(/\r?\n/).filter(line => line.startsWith('FETCH ') || line === 'ABORT Gemini');
+  assert.deepEqual(calls, ['FETCH generativelanguage.googleapis.com', 'ABORT Gemini', 'FETCH api.groq.com']);
+  assert.match(stderr, /gemini:gemini-fixture timeout after 500ms/);
   assert.equal(fs.existsSync(path.join(dir, '.claude', 'executor-usage.jsonl')), false);
   await assert.rejects(execute(process.execPath, [...base, '--no-fallback'], options), error => {
-    assert.match(error.stderr, /timeout after 40ms/);
+    assert.match(error.stderr, /gemini:gemini-fixture timeout after 500ms/);
     assert.doesNotMatch(error.stderr, /FETCH api.groq.com/);
     return error.code === 1;
   });
@@ -499,4 +504,91 @@ test('health_probe fallback response records the probed provider as failed', asy
   assert.equal(state.last.groq.ok, false);
   assert.match(state.last.groq.error, /^fallback: glm\/.+ が応答（groq は失敗）$/);
   assert.equal(state.last.groq.text, '');
+});
+
+test('カテゴリ未解決時は exit 2 になり no_category を記録する', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-no-category-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', 'test'], {
+    env: { ...callerEnv, ORGIAST_LLM_CATEGORY: '', ORGIAST_HOME: dir, ORGIAST_LLM_STRICT_CATEGORY: '1', GROQ_API_KEY: 'test-only' },
+  }), error => {
+    assert.equal(error.code, 2);
+    assert.match(error.stderr, /--category は必須です/);
+    return true;
+  });
+  const row = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim());
+  assert.equal(row.status, 'no_category');
+  assert.equal(row.categorySource, 'none');
+});
+
+test('--lane fuwa でふわキュー投入して exit 0 になる', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-fuwa-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { stdout } = await execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', 'digest', '--lane', 'fuwa', '要約'], {
+    env: { ...callerEnv, ORGIAST_LLM_CATEGORY: '', ORGIAST_HOME: dir, ORGIAST_LLM_STRICT_CATEGORY: '1' },
+  });
+  assert.match(stdout.trim(), /^\[fuwa-queued\] fuwa-/);
+  const queued = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'fuwa-queue.jsonl'), 'utf8').trim());
+  assert.equal(queued.prompt, '要約');
+  assert.equal(queued.category, 'digest');
+  assert.equal(queued.status, 'queued');
+  const usage = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim());
+  assert.equal(usage.lane, 'fuwa');
+  assert.equal(usage.categorySource, 'flag');
+});
+
+test('--category digest だけではキューへ入らず同期で実行される', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-no-fuwa-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage: {} }));`);
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-fallback', '--category', 'digest', '要約'], {
+    env: { ...callerEnv, ORGIAST_LLM_CATEGORY: '', ORGIAST_HOME: dir, GROQ_API_KEY: 'test-only' },
+  });
+  assert.equal(stdout.trim(), 'ok');
+  assert.doesNotMatch(stderr, /\[fuwa-queued\]/);
+  const usage = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim());
+  assert.equal(usage.lane, 'metered_fuwa_candidate');
+});
+
+test('--usage-file で ORGIAST_JOB=line-digest の推定カテゴリではキューへ入らず同期で実行される', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-inferred-fuwa-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mock = path.join(dir, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage: {} }));`);
+  const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-fallback', '--usage-file', path.join(dir, '.claude', 'executor-usage.jsonl'), '要約'], {
+    env: { ...callerEnv, ORGIAST_LLM_CATEGORY: '', ORGIAST_HOME: dir, ORGIAST_JOB: 'line-digest', ORGIAST_LLM_STRICT_CATEGORY: '1', GROQ_API_KEY: 'test-only' },
+  });
+  assert.equal(stdout.trim(), 'ok');
+  assert.doesNotMatch(stderr, /\[fuwa-queued\]/);
+  assert.equal(fs.existsSync(path.join(dir, '.claude', 'fuwa-queue.jsonl')), false);
+  const usage = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'executor-usage.jsonl'), 'utf8').trim());
+  assert.equal(usage.category, 'digest');
+  assert.equal(usage.categorySource, 'job');
+  assert.equal(usage.lane, 'metered_fuwa_candidate');
+});
+
+test('--allow-metered は10文字以上の理由が無いと exit 2 になる', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-metered-reason-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'openrouter', '--category', 'digest', '--lane', 'fuwa', '--allow-metered', '--metered-reason', '短い', '要約'], {
+    env: { ...callerEnv, ORGIAST_LLM_CATEGORY: '', ORGIAST_HOME: dir, ORGIAST_LLM_STRICT_CATEGORY: '1' },
+  }), error => {
+    assert.equal(error.code, 2);
+    assert.match(error.stderr, /10文字以上/);
+    return true;
+  });
+});
+
+test('ふわの環境指定や既知のジョブでも通常実行のカテゴリ必須チェックは有効', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-env-lane-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const env = { ...callerEnv, ORGIAST_HOME: dir, ORGIAST_JOB: 'line-digest', ORGIAST_LLM_LANE: 'fuwa', ORGIAST_LLM_CATEGORY: '' };
+  const cli = [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--no-persist'];
+  const queue = path.join(dir, '.claude', 'fuwa-queue.jsonl');
+  await assert.rejects(execute(process.execPath, [...cli, '要約'], { env }), e => e.code === 2 && /--category は必須/.test(e.stderr));
+  assert.equal(fs.existsSync(queue), false);
+  await execute(process.execPath, [...cli, '--category', 'digest', '要約'], { env });
+  assert.equal(JSON.parse(fs.readFileSync(queue, 'utf8')).job, 'line-digest');
+  assert.equal(fs.existsSync(path.join(dir, '.claude', 'executor-usage.jsonl')), false);
 });

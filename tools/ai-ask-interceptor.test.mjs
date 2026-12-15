@@ -228,8 +228,9 @@ test('模擬サービス一連：signup→チャットとメールで検知→�
 
 const fixture = JSON.parse(fs.readFileSync(new URL('./fixtures/human-ask-incidents/incidents.json', import.meta.url), 'utf8'));
 const config = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
-// 従来の承認・送信条件を検証する。独立したカード送信は credential-card-gate.test.mjs で検証。
+// 従来の承認・送信条件を検証する。独立した送信は credential-card-gate / route-registry.test.mjs で検証。
 config.cardGate = { post: false };
+config.routeGate = { post: false };
 const CHAT = config.chats[0].chatID;
 const NOW = '2026-12-12T03:00:00.000Z';
 const OTP = '482913';
@@ -311,6 +312,18 @@ for (const item of fixture.incidents.filter(item => item.expect)) test(`事故 $
   assert.ok(result.items.some(x => item.expect.kinds.includes(x.kind) && x.need === item.expect.need));
   const classified = await classifyMessage(item.text, { llm: null, llm2: null });
   assert.equal(classified.need, item.expect.need);
+});
+
+test('事故48：LLM二者が見逃しても金さんの操作案をhardで差し戻す', async t => {
+  const text = '1. AIが直接送る。金さんの手間はゼロです。\n2. 金さんが099のセッションをスマホで開いて「送って」と返す。\n人の手間を犠牲にしていないか？ していません。';
+  const classify = text => classifyMessage(text, { llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}' });
+  const result = await classify(text);
+  assert.equal(result.judges.decidedBy, 'hard'); assert.equal(result.need, 'action');
+  const s = setup(t, { listMessages: async () => ({ items: [message('i48', text)] }), classifyMessage: classify,
+    readApprovals: () => [approval()], resolveNeed: async () => ({ resolved: false, routes: [], masked: null }) }, { mode: 'enforce' });
+  await run(s.opts, s.deps);
+  assert.equal(s.sent.length, 1);
+  assert(s.sent[0].interceptor.entries.some(x => x.row.kinds.includes('ASK_KIM') && x.row.judges.decidedBy === 'hard'));
 });
 
 test('事故25：interceptor は未実行の文案と対応案を hard で差し戻す', async t => {

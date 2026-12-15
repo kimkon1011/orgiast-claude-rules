@@ -58,3 +58,28 @@ test('multiple model recipients for one instruction are retained without grantin
   assert.equal(parsed.length, 1); assert.equal(parsed[0].kind, 'instruction_only'); assert.equal(parsed[0].bodyVerbatim, '');
   assert.throws(() => parseExtractionResponse('[{"isExternalSend":true}]', [{}, {}]), /形式不正/);
 });
+
+test('replay searches all target chats at their visible times and counts unverifiable post/inbox notices', async t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'send-real-replay-test-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const write = (name, value) => { const file = path.join(temp, name); fs.writeFileSync(file, JSON.stringify(value)); return file; };
+  const at = time => `2026-12-15T${time}:00+09:00`;
+  const body = '架空のお客様へ確定した日程についてご案内します。\nこの条件に合わせて搬入と搬出の手配を進めてください。';
+  const mailBody = '架空のお客様へ別の案件についてお知らせします。\n資料の確認について関係者と相談を進めていただけますか。';
+  const rows = ['chat-approval', 'mail-approval'].flatMap((chat, i) => [
+    { chat, id: 'show', at: at('08:00'), sender: 'ふわ', text: `【送信文面】宛先: ${i ? 'target@example.test / 経路: mail' : 'LINEグループ / 経路: line'}\n${i ? mailBody : body}\n【ここまで】` },
+    { chat, id: 'yes', at: at('08:01'), me: true, text: '送って' },
+  ]);
+  const result = await realReplay({
+    beeper: write('beeper.json', rows), targets: write('targets.json', [{ id: 'actual', chatID: 'opaque-target', chat: '架空相談窓口', at: at('08:20'), text: body, isSender: true }]),
+    gmail: write('gmail.json', []), from: at('08:00'), to: at('10:00'), 'step-minutes': 15,
+    'llm-cache': path.join(temp, 'cache.json'), out: path.join(temp, 'out'),
+  }, { emit: () => {}, extract: async () => { throw Error('unexpected LLM call'); } });
+  const chat = result.entries.find(e => e.key === 'chat-approval:yes'), mail = result.entries.find(e => e.key === 'mail-approval:yes');
+  assert.equal(chat.status, 'sent_verified'); assert.equal(chat.targetChatID, 'opaque-target');
+  assert.equal(chat.sent.verifiedAt, new Date(at('08:30')).toISOString());
+  assert.equal(chat.unverifiableNotices, 0); assert.equal(mail.unverifiableNotices, 2);
+  assert.equal(result.falseNotices, 0); assert.equal(result.unverifiableNotices, 2); assert.equal(result.kimPosts, 1);
+  assert.equal(result.kimPostsByEntry.find(e => e.id === chat.id).posts.length, 0);
+  assert.equal(result.kimPostsByEntry.find(e => e.id === mail.id).posts[0].stage, 'unsent60');
+});

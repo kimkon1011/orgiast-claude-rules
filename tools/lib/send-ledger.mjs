@@ -34,6 +34,18 @@ export function excerptMatch(excerpts, body) {
   const actual = normalizeBody(body), matches = [...new Set(excerpts || [])].filter(line => actual.includes(line));
   return matches.length >= 2 || matches.some(line => [...line].length >= 40);
 }
+export function normalizeSubject(subject) {
+  const value = String(subject || '').trim();
+  return /^(?:[（(]?\s*)?(?:不明|未確認|未記載|記載なし|件名なし|件名不明|なし|unknown|n\/?a|null)(?:$|[\s（(:：)）])/i.test(value) ? '' : value;
+}
+export function displaySubject(entry) {
+  return normalizeSubject(entry.subject) || (entry.isThreadReply ? '（既存スレッドへの返信）' : '（件名未確認）');
+}
+export function chatSearchExcerpts(entry) {
+  const source = entry.approval.kind === 'full' && entry.bodyText
+    ? extractExcerpts(entry.bodyText, '') : entry.excerpts || [];
+  return [...new Set(source.map(s => normalizeBody(s)).filter(s => [...s].length >= 20 && !/^件名[:：]/.test(s)))].slice(0, 2);
+}
 export function matchChat(toName, chats) {
   const wanted = normalizeRecipient(toName).toLowerCase();
   if (!wanted) return null;
@@ -47,11 +59,15 @@ export function matchChat(toName, chats) {
 export function supersedeRelated(state, entry, now) {
   if (!['approved', 'sent_verified'].includes(entry.status)) return;
   for (const old of itemsOf(state)) {
-    if (old.id === entry.id || old.status !== 'needs_full_text' || old.approval.chatID !== entry.approval.chatID
+    const replacesUnsent = old.status === 'approved' && !old.sendAttemptAt && !old.sent?.messageId
+      && /差し替え文面/.test(entry.approval.kimQuote || '') && old.channel === entry.channel
+      && ms(entry.approval.shownAt) > ms(old.approval.approvalAt);
+    if (old.id === entry.id || old.status !== 'needs_full_text' && !replacesUnsent || old.approval.chatID !== entry.approval.chatID
       || ms(old.approval.approvalAt) > ms(entry.approval.approvalAt)
       || Math.abs(ms(old.createdAt) - ms(entry.createdAt)) > 24 * 3600000) continue;
     const name = normalizeRecipient(entry.toName);
     if (name && name !== '宛先未確認' && name === normalizeRecipient(old.toName)
+      || replacesUnsent && entry.presentedToName && normalizeRecipient(entry.presentedToName) === normalizeRecipient(old.presentedToName)
       || entry.approval.shownMessageID && entry.approval.shownMessageID === old.approval.shownMessageID) {
       state.items[old.id] = transition(old, 'superseded', '同じ送信', now, { evidence: entry.id });
     }
@@ -146,7 +162,7 @@ export async function verifyApproval(input, cfg, deps, now) {
 export function createEntry(input, verified, cfg, now) {
   const id = `sl-${jst(verified.approval.approvalAt || now).date}-${bodyHash(`${verified.approval.chatID}:${verified.approval.approvalMessageID}`).slice(0, 8)}`;
   return { id, channel: normalizeChannel(input.channel || 'beeper'), to: input.to || '', cc: input.cc || [], toName: input.toName || String(input.to || '宛先未確認'),
-    from: input.from || cfg.mailboxes[0], subject: input.subject || '', threadId: input.threadId || '', draftId: input.draftId || '',
+    from: input.from || cfg.mailboxes[0], subject: normalizeSubject(input.subject), threadId: input.threadId || '', draftId: input.draftId || '',
     bodyText: input.bodyText || '', bodyHash: hashBody(input.bodyText), caseName: input.caseName || '', targetName: input.targetName || '', approval: verified.approval,
     addressPending: normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length,
     addressEvidence: addresses(input.to).length && verified.ok ? { method: 'shown', messageId: verified.approval.shownMessageID } : null,
@@ -171,7 +187,7 @@ export function isSentMail(message, user) {
     || user === 'seisaku-team@orgiast.jp' && addresses(message.from).some(a => a.endsWith('@orgiast.jp'));
 }
 export function applyResolvedAddress(entry, fields, now) {
-  const resolved = { ...entry, ...fields, addressPending: false, addressResolvedAt: iso(now) };
+  const resolved = { ...entry, ...fields, subject: normalizeSubject(fields.subject ?? entry.subject), addressPending: false, addressResolvedAt: iso(now), handoffCode: '', handoffReason: '' };
   return entry.status === 'blocked' && entry.blockCode === 'ADDRESS_UNRESOLVED' && entry.approval.kind === 'full' && !entry.sendAttemptAt
     ? transition(resolved, 'approved', '宛先の根拠を確認。実行時に承認と未送信を再照合します', now, { blockCode: '' }) : resolved;
 }
@@ -241,14 +257,30 @@ export async function readback(entry, cfg, deps, now) {
         const target = await deps.findChat(entry.targetName || entry.toName);
         if (target) entry = { ...entry, targetChatID: target.chatID || target.id };
       }
-      if (!entry.targetChatID) throw Error('送信先chatID未確認');
+      if (!entry.targetChatID || entry.targetChatID === entry.approval.chatID) throw Error('送信先chatID未確認');
       const rows = await readChat(entry.targetChatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages, limit: cfg.scan.pageSize });
       match = rows.find(m => {
         const at = ms(messageAt(m));
-        if (!(m.isSender === true || isAi(m, cfg) || isKim(m, cfg)) || m.isDeleted || at < approvalAt || at > ms(now)) return false;
+        if (!m.id || !(m.isSender === true || isAi(m, cfg) || isKim(m, cfg)) || m.isDeleted || !Number.isFinite(at) || at < approvalAt || at > ms(now)) return false;
         method = matches(messageText(m), at) || matches(displayedChatText(m), at); return Boolean(method);
       });
     } catch (error) { errors.push(error.message); }
+    // Search is readback only: it never grants approval or selects a send route.
+    if (!match && deps.searchMessages) {
+      for (const query of chatSearchExcerpts(entry)) {
+        try {
+          const result = await deps.searchMessages(query, { limit: 20 });
+          match = (result.items || []).find(m => {
+            const at = ms(messageAt(m));
+            if (!m.id || !m.chatID || m.chatID === entry.approval.chatID || m.isSender !== true || m.isDeleted
+              || !Number.isFinite(at) || at < approvalAt || at > ms(now)) return false;
+            method = matches(messageText(m), at) || matches(displayedChatText(m), at);
+            return Boolean(method);
+          });
+          if (match) { entry = { ...entry, targetChatID: match.chatID }; errors = []; break; }
+        } catch (error) { errors.push(error.message); }
+      }
+    }
   }
   const checked = { ...entry, lastReadbackAt: iso(now), lastReadbackError: errors.length ? { at: iso(now), message: errors.join('; ') } : null };
   return match ? transition(checked, 'sent_verified', '送信実績を読み戻して本文を照合済み', now,
@@ -281,14 +313,19 @@ export function decide(now, entry, cfg) {
   const hostTried = escalations.some(e => e.target === cfg.hostPC && e.attempted !== false) || entry.executionAttempts?.some(e => e.executor === cfg.hostPC && currentAttempt(e));
   const fuwaPush = escalations.find(e => e.target === 'fuwa' && e.cause !== 'needs_full_text');
   const hostAfterPush = fuwaPush && escalations.some(e => e.target === cfg.hostPC && ms(e.at) > ms(fuwaPush.at));
-  const exhausted = escalations.some(e => e.target === null);
+  const grobo = escalations.some(e => e.target === 'grobo');
+  const legacyExhausted = escalations.some(e => e.target === null);
+  const exhausted = grobo || legacyExhausted;
+  const chatOnly = entry.channel !== 'mail';
+  const fuwaElapsed = fuwaPush && ms(now) - ms(fuwaPush.at) >= 60 * minute;
+  if (!grobo && (legacyExhausted
+    || fuwaElapsed && (chatOnly || hostTried || hostAfterPush))) transfer('grobo', entry.status === 'blocked' ? 'blocked' : 'stall');
   if (entry.status === 'blocked') {
     if (!fuwaPush) transfer('fuwa', 'blocked');
-    else if ((hostTried || hostAfterPush) && !exhausted && ms(now) - ms(fuwaPush.at) >= 60 * minute) transfer(null, 'blocked');
     if (!posted.some(n => n.stage === 'blocked')) { notice('blocked'); return actions; }
   }
   if (!entry.sendAttemptAt && !entry.sent?.messageId && !hostTried && !hostAfterPush && !exhausted
-    && (fuwaPush ? ms(now) - ms(fuwaPush.at) >= 60 * minute : age >= cfg.stallMinutes)) transfer(cfg.hostPC, 'stall');
+    && (fuwaPush ? !chatOnly && fuwaElapsed : age >= cfg.stallMinutes)) transfer(chatOnly ? 'fuwa' : cfg.hostPC, 'stall');
   const repeats = posted.filter(n => n.stage === 'unsent60');
   if (age >= cfg.unsentAlertMinutes && (!repeats.length || ms(now) - ms(repeats.at(-1).at) >= cfg.repeatAlertHours * 3600000)
     && (!posted.length || ms(now) - ms(posted.at(-1).at) >= cfg.unsentAlertMinutes * minute)
@@ -300,13 +337,14 @@ export function buildKimPost(entry, stage, now) {
   const approval = entry.approval, at = jst(approval.approvalAt || entry.createdAt), last = entry.escalations.at(-1);
   const elapsed = Math.max(0, Math.floor((ms(now) - ms(approval.approvalAt || entry.createdAt)) / minute));
   const next = last?.target, label = next === 'fuwa' ? 'ふわ' : next;
-  const judgment = entry.blockCode === 'SENDER_NOT_DELEGATED' ? `差出人 ${entry.from} は AI から送れません。${entry.delegatedSender || entry.from} から送ってよいですか` : last?.target === null ? `送れない理由『${entry.statusReason}』の解き方の指示が要ります` : '';
+  const judgment = entry.blockCode === 'SENDER_NOT_DELEGATED' ? `差出人 ${entry.from} は AI から送れません。${entry.delegatedSender || entry.from} から送ってよいですか` : '';
   const lines = [stage === 'blocked' ? '【送信台帳・自動】承認済みの送信が止まりました' : stage === 'unsent60'
     ? `【送信台帳・自動】承認済みの送信が${elapsed}分未送信です` : '【送信台帳・自動】送信の指示がありますが、全文の承認がまだです',
-  `宛先：${entry.toName}（${({ mail: 'メール', line: 'LINE', messenger: 'Messenger', beeper: 'Beeper' })[entry.channel] || entry.channel}）／件名：${entry.subject}`,
+  `宛先：${entry.toName}（${({ mail: 'メール', line: 'LINE', messenger: 'Messenger', beeper: 'Beeper' })[entry.channel] || entry.channel}）／件名：${displaySubject(entry)}`,
   `承認：${approval.chatTitle} ${at.day} ${at.time}「${[...String(approval.kimQuote || '')].slice(0, 24).join('')}」`,
   stage === 'blocked' ? `止まった理由：${entry.statusReason}` : `状態：${entry.status}（${entry.statusReason}）`,
-  stage === 'needs_full_text' ? 'AIの次の手：ふわが全文を提示し直します' : next
+  stage === 'needs_full_text' ? 'AIの次の手：ふわが全文を提示し直します' : next === 'grobo'
+    ? `AIの次の手：グロボへの引き渡しをふわに依頼しました（${jst(last.at).time}）。金さんの操作は不要です。` : next
     ? `AIの次の手：${label}へ振り替えました（${jst(last.at).time}）。金さんの操作は不要です。`
     : last ? `AIの次の手：${entry.executor === 'fuwa' ? 'ふわ' : entry.executor}への振り替えまで実施済みです。実行者の段が尽きました。金さんの操作は不要です。`
       : 'AIの次の手：実行者への振り替えを再試行します。金さんの操作は不要です。',
@@ -325,14 +363,23 @@ export function buildExecutorOrder(entry, pc, now) {
 }
 export function buildFuwaOutbox(entry, now) {
   return [`# 送信台帳 ${entry.id}`, `時刻: ${iso(now)}`, `台帳: send-ledger/state.json / ${entry.id}`,
+    ...(entry.handoffReason ? [`引き渡し理由: ${entry.handoffCode} / ${entry.handoffReason}`] : []),
     `宛先: ${String(entry.to)} / 件名: ${entry.subject}`, `承認: ${entry.approval.chatID} / ${entry.approval.approvalMessageID} / ${entry.approval.approvalAt}`,
     ...(entry.status === 'needs_full_text' ? ['全文を【送信文面】宛先: … / 経路: …〜【ここまで】書式で金さんへ提示し直す。修正後の承認メッセージIDをrequestで台帳へ渡す。']
       : ['送信前に台帳の最新状態と送信済み実績を確認する。承認を自セッションで聞き直さない。',
-        'ふわのDWD（gmail-draft.mjs）で送る。本文一字一致と二重送信チェックを必ず行う。',
+        entry.channel === 'mail' ? 'ふわのDWD（gmail-draft.mjs）で送る。本文一字一致と二重送信チェックを必ず行う。'
+          : `${entry.channel}の正規送信経路で送る。本文一字一致と二重送信チェックを必ず行う。`,
         '送信の受付が不明な場合は読み戻しだけを行い、再送しない。',
         '送れなければグロボへ回す。金さんに操作を頼まない。',
         '送ったらmessageIdを台帳のresolveへ渡す。実績の読み戻しで完了を確認する。']),
     `本文SHA256: ${entry.bodyHash}`, '【送信文面】', entry.bodyText, '【ここまで】', ''].join('\n');
+}
+export function buildGroboOutbox(entry, now) {
+  return [`# グロボへの引き渡し依頼（ふわ宛） ${entry.id}`, `時刻: ${iso(now)}`,
+    'ふわからグロボへ引き渡してください。金さんに操作や解き方の指示を頼まないこと。',
+    `送れなかった理由: ${entry.status === 'blocked' ? entry.statusReason : entry.handoffReason || entry.statusReason} / ${entry.blockCode || entry.handoffCode || '未送信のまま実行者の段を終了'}`,
+    `宛先: ${entry.toName} / ${String(entry.to)} / 経路: ${entry.channel} / chatID: ${entry.targetChatID || '未確認'}`,
+    buildFuwaOutbox(entry, now)].join('\n');
 }
 export function renderStatus(ledger, now) {
   const cell = v => String(v || '').replace(/[\r\n|]/g, ' ');

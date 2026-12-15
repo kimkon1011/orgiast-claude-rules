@@ -1,7 +1,52 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyApproval, readback, getMessageById, extractBodyFromShown, decide, transition, findLedgerApproval, findLedgerApprovalByBody, buildKimPost, buildExecutorOrder, buildFuwaOutbox, contentMatch, extractExcerpts, resolveAddress, matchChat } from './send-ledger.mjs';
+import { verifyApproval, readback, getMessageById, extractBodyFromShown, decide, transition, findLedgerApproval, findLedgerApprovalByBody, buildKimPost, buildExecutorOrder, buildFuwaOutbox, contentMatch, extractExcerpts, resolveAddress, matchChat, normalizeSubject } from './send-ledger.mjs';
 import { cfg, clock, scenario, approved } from '../test-fixtures/send-ledger/helpers.mjs';
+
+test('global chat readback finds an ambiguous destination using bounded excerpts, without granting approval', async () => {
+  const body = '先の問い合わせを撤回し、改めて確定した条件をご案内します。\nこちらに書かれた日程で進めることを関係者にお伝えください。';
+  for (const partial of [false, true]) {
+    const s = await approved(scenario({ body }));
+    const entry = { ...s.entry, channel: 'line', targetName: 'LINEグループ',
+      ...(partial ? { status: 'needs_full_text', bodyText: '', excerpts: body.split('\n'), approval: { ...s.entry.approval, kind: 'summary_only', verifiedAt: null } } : {}) };
+    s.deps.findChat = async () => null;
+    const calls = [];
+    s.deps.searchMessages = async (query, options) => {
+      calls.push({ query, options });
+      return { items: [{ id: 'actual', chatID: 'anonymous-target', isSender: true, at: clock('08:10'), text: body }] };
+    };
+    const result = await readback(entry, cfg, s.deps, clock('08:15'));
+    assert.equal(result.status, 'sent_verified'); assert.equal(result.targetChatID, 'anonymous-target');
+    assert.equal(result.sent.messageId, 'actual'); assert.equal(result.sent.method, partial ? 'excerpt' : 'content-80');
+    assert.deepEqual(result.approval, entry.approval);
+    assert(calls.length <= 2); assert(calls.every(c => [...c.query].length >= 20 && c.options.limit === 20));
+  }
+});
+
+test('global search rejects approval copies, incoming, deleted, old, future, invalid and mismatched messages', async () => {
+  const body = '新たに確定した展示の条件を関係者へ共有いたします。\n搬入と搬出の手配はこの日程に合わせて進めてください。';
+  const s = await approved(scenario({ body }));
+  const entry = { ...s.entry, channel: 'messenger' };
+  const valid = { id: 'message', chatID: 'target', isSender: true, at: clock('08:00'), text: body };
+  for (const change of [{ chatID: entry.approval.chatID }, { isSender: false, senderID: cfg.kimSenderIDs[0] }, { isDeleted: true },
+    { at: clock('07:00') }, { at: clock('10:00') }, { at: 'invalid' }, { text: body.split('\n')[0] }, { chatID: '' }, { id: '' }]) {
+    s.deps.searchMessages = async () => ({ items: [{ ...valid, ...change }] });
+    assert.equal((await readback(entry, cfg, s.deps, clock('09:00'))).status, 'approved', JSON.stringify(change));
+  }
+  s.deps.findChat = async () => { throw Error('lookup unavailable'); };
+  s.deps.searchMessages = async () => ({ items: [valid] });
+  assert.equal((await readback(entry, cfg, s.deps, clock('09:00'))).status, 'sent_verified');
+  s.deps.searchMessages = async () => { throw Error('search unavailable'); };
+  assert.match((await readback(entry, cfg, s.deps, clock('09:00'))).lastReadbackError.message, /search unavailable/);
+});
+
+test('unknown subjects display a reply hint or an unconfirmed label', async () => {
+  for (const value of ['不明（本文内に件名記載なし）', '不明', '未確認', '記載なし', '件名なし', 'N/A']) assert.equal(normalizeSubject(value), '');
+  assert.equal(normalizeSubject('不明点の確認'), '不明点の確認');
+  const { entry } = await approved();
+  assert.match(buildKimPost({ ...entry, subject: '不明（本文内に件名記載なし）' }, 'unsent60', clock('09:00')), /件名：\（件名未確認\）/);
+  assert.match(buildKimPost({ ...entry, subject: '', isThreadReply: true }, 'unsent60', clock('09:00')), /件名：\（既存スレッドへの返信\）/);
+});
 
 test('approval requires exact body, real Kim sender, earlier AI show and same chat', async () => {
   const s = scenario();

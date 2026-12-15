@@ -11,6 +11,77 @@ import { cfg, clock, scenario, approved } from './test-fixtures/send-ledger/help
 const q9 = () => JSON.parse(fs.readFileSync(new URL('./test-fixtures/send-ledger/q9-replay.json', import.meta.url), 'utf8'));
 const temp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 
+test('unresolved address hands off silently at 30 minutes and first alerts at 60', async () => {
+  const s = await approved(); s.entry.to = []; s.entry.addressPending = true;
+  await escalate(s.state, s.entry.id, cfg, s.deps, clock('08:23'));
+  const entry = s.state.items[s.entry.id];
+  assert.equal(entry.status, 'approved'); assert.equal(entry.handoffCode, 'HANDOFF_ADDRESS');
+  assert.equal(s.effects.filter(e => e.type === 'write').length, 1);
+  assert(!s.effects.some(e => ['post', 'inbox', 'send', 'draft'].includes(e.type)));
+  await escalate(s.state, entry.id, cfg, s.deps, clock('08:53'));
+  assert.equal(s.effects.filter(e => e.type === 'post').length, 1);
+  assert.equal(s.effects.find(e => e.type === 'post').sendLedgerGate.stages[entry.id], 'unsent60');
+});
+
+test('a new address-resolution attempt does not reuse an old Fuwa handoff', async () => {
+  const s = await approved(); s.entry.addressEvidence = null;
+  s.entry.escalations = [{ at: clock('08:00'), target: 'fuwa', cause: 'HANDOFF_ADDRESS' }, { at: clock('09:00'), target: 'grobo' }];
+  s.entry.addressResolvedAt = clock('09:10');
+  await escalate(s.state, s.entry.id, cfg, s.deps, clock('09:15'));
+  assert.equal(s.state.items[s.entry.id].status, 'approved');
+  assert.equal(s.state.items[s.entry.id].escalations.filter(e => e.target === 'fuwa').length, 2);
+  assert.equal(s.effects.filter(e => e.type === 'write').length, 1);
+});
+
+test('chat ladder skips host and hands off to Grobo through Fuwa exactly once', async () => {
+  for (const channel of ['line', 'messenger']) {
+    const s = await approved(); s.entry.channel = channel;
+    await escalate(s.state, s.entry.id, cfg, s.deps, clock('08:23'));
+    assert.deepEqual(s.state.items[s.entry.id].escalations.map(e => e.target), ['fuwa']);
+    assert(!s.effects.some(e => ['post', 'inbox', 'order'].includes(e.type)));
+    await escalate(s.state, s.entry.id, cfg, s.deps, clock('09:23'));
+    await escalate(s.state, s.entry.id, cfg, s.deps, clock('10:23'));
+    const entry = s.state.items[s.entry.id];
+    assert.deepEqual(entry.escalations.map(e => e.target), ['fuwa', 'grobo']);
+    const handoffs = s.effects.filter(e => e.type === 'write' && e.file.endsWith('-grobo.md'));
+    assert.equal(handoffs.length, 1);
+    for (const text of [entry.bodyText, entry.approval.approvalMessageID, entry.toName, '送れなかった理由', '金さんに操作']) assert(handoffs[0].text.includes(text));
+    assert.match(s.effects.find(e => e.type === 'post').text, /グロボへの引き渡しをふわに依頼しました（09:23）/);
+    assert.doesNotMatch(s.effects.find(e => e.type === 'post').text, /判断が要る1点|解き方の指示/);
+  }
+});
+
+test('reply hint and normalized unknown subject come from the actual presentation', async () => {
+  const s = scenario(); s.messages[0].text = '既存のお客様スレッドへの返信です。\n' + s.messages[0].text;
+  const entry = await registerApproval(s.state, { ...s.input, subject: '不明（本文内に件名記載なし）' }, cfg, s.deps, clock('08:00'));
+  assert.equal(entry.subject, ''); assert.equal(entry.isThreadReply, true);
+  assert.match(buildKimPost(entry, 'unsent60', clock('09:00')), /（既存スレッドへの返信）/);
+});
+
+test('replacement readback repairs a self-check source and closes only the matching unsent predecessor', async () => {
+  const s = scenario();
+  const original = '架空さん、見本さん\n\nこちらは旧日程についてご相談するための文面です。\n関係者と調整のうえで進め方をお知らせいただけますか。';
+  s.messages[0].text = original;
+  const old = await registerApproval(s.state, { ...s.input, channel: 'line', to: 'LINEグループ', toName: 'LINEグループ', bodyText: original }, cfg, s.deps, clock('08:00'));
+  const replacement = '架空さん、見本さん\n\nこちらは日程確定後の新たな条件についてご案内する文面です。\n関係者全員に新たな搬入日と搬出日をお知らせいたします。';
+  s.messages.push(
+    { id: 'replacement', chatID: 'fixture-chat', senderID: '@muse_assistant_fixture', at: clock('08:01'), text: replacement },
+    { id: 'self-check', chatID: 'fixture-chat', senderID: '@muse_assistant_fixture', at: clock('08:02'), text: '自己点検の記録です。' },
+    { id: 'replace-approval', chatID: 'fixture-chat', senderID: cfg.kimSenderIDs[0], at: clock('08:05'), text: '下の差し替え文面でLINEグループへ送って' });
+  s.deps.extract = async batch => batch.map(() => ({ isExternalSend: true, recipientName: '架空さん、見本さん', channel: 'line', shownMessageID: 'self-check', kind: 'summary_only', bodyVerbatim: '' }));
+  s.deps.searchMessages = async () => ({ items: [{ id: 'sent-replacement', chatID: 'target', text: replacement, isSender: true, at: clock('08:06') }] });
+  s.state.items.unrelated = structuredClone({ ...old, id: 'unrelated', toName: '別グループ', presentedToName: '別の方様' });
+  s.state.items.attempted = structuredClone({ ...old, id: 'attempted', sendAttemptAt: clock('08:00') });
+  s.state.items.otherChat = structuredClone({ ...old, id: 'otherChat', approval: { ...old.approval, chatID: 'another-approval' } });
+  await watchOnce(s.state, cfg, s.deps, clock('08:15'));
+  const entry = itemsOf(s.state).find(e => e.approval.approvalMessageID === 'replace-approval');
+  assert.equal(entry.status, 'sent_verified'); assert.equal(entry.approval.shownMessageID, 'replacement');
+  assert.equal(entry.approval.kind, 'summary_only'); assert.equal(entry.approval.verifiedAt, null);
+  assert.equal(s.state.items[old.id].status, 'superseded'); assert.equal(s.state.items[old.id].evidence, entry.id);
+  for (const id of ['unrelated', 'attempted', 'otherChat']) assert.equal(s.state.items[id].status, 'approved');
+  assert(!s.effects.some(e => ['post', 'inbox'].includes(e.type)));
+});
+
 test('Q9 replay: approved -> blocked -> fuwa + inbox + exact post -> unsent60 -> verified, never order-014', async () => {
   const output = [], result = await replay(q9(), cfg, line => output.push(line));
   const active = itemsOf(result.state).find(e => e.status === 'sent_verified');
@@ -21,7 +92,7 @@ test('Q9 replay: approved -> blocked -> fuwa + inbox + exact post -> unsent60 ->
   assert.equal(result.effects.filter(e => e.type === 'order').length, 0);
   const posts = result.effects.filter(e => e.type === 'post'); assert.equal(posts.length, 2);
   assert.equal(result.effects.filter(e => e.type === 'inbox' && e.stage === 'blocked').length, 1);
-  assert.equal(posts[0].sendLedgerGate.stages[active.id], 'blocked'); assert.match(posts[1].text, /振り替えまで実施済み/); assert.match(posts[1].text, /送れない理由『fixture gate refused』の解き方の指示が要ります/);
+  assert.equal(posts[0].sendLedgerGate.stages[active.id], 'blocked'); assert.match(posts[1].text, /グロボへの引き渡しをふわに依頼しました/); assert.doesNotMatch(posts[1].text, /判断が要る1点|解き方の指示/);
   const intermediate = await replay({ ...q9(), timeline: q9().timeline.slice(0, 2) }, cfg, () => {});
   const blocked = itemsOf(intermediate.state).find(e => e.status === 'blocked');
   assert.equal(posts[0].text, buildKimPost(blocked, 'blocked', q9().timeline[1].at));
@@ -296,7 +367,9 @@ test('recent Fuwa sending prevents takeover; after push timeout the host can exe
   s.messages.push({ id: 'busy', at: clock('08:25'), chatID: 'fixture-chat', senderID: '@muse_assistant_fixture', text: '送信に入りました' });
   s.deps.executeEntry = async (...args) => { called++; return executeEntry(...args, { dryRun: true }); };
   await watchOnce(s.state, cfg, s.deps, clock('08:30'));
-  assert.equal(called, 0); assert.equal(s.state.items[s.entry.id].blockCode, 'FUWA_SENDING');
+  assert.equal(called, 0); assert.equal(s.state.items[s.entry.id].handoffCode, 'HANDOFF_BUSY');
+  assert.equal(s.state.items[s.entry.id].status, 'approved');
+  assert(!s.effects.some(e => ['post', 'inbox'].includes(e.type)));
   await watchOnce(s.state, cfg, s.deps, clock('09:29')); assert.equal(called, 0);
   await watchOnce(s.state, cfg, s.deps, clock('09:30')); assert.equal(called, 1);
 });
@@ -345,7 +418,7 @@ test('unresolved host retry after Fuwa timeout is bounded and exhausts the ladde
   await watchOnce(s.state, cfg, s.deps, clock('09:30'));
   await watchOnce(s.state, cfg, s.deps, clock('10:30'));
   assert.equal(s.state.items[s.entry.id].escalations.filter(e => e.target === cfg.hostPC).length, 2);
-  assert.equal(s.state.items[s.entry.id].escalations.filter(e => e.target === null).length, 1);
+  assert.equal(s.state.items[s.entry.id].escalations.filter(e => e.target === 'grobo').length, 1);
 });
 
 test('evidenced address resolution resumes an address block without losing the old attempt history', async () => {
@@ -355,7 +428,7 @@ test('evidenced address resolution resumes an address block without losing the o
   s.mail.push({ id: 'history', from: 'known@example.test', to: cfg.mailboxes[0], at: clock('07:00'), labels: ['INBOX'] });
   await setAddress(s.state, s.entry.id, { to: 'known@example.test', by: 'tester' }, cfg, s.deps, clock('09:35'));
   assert.equal(s.state.items[s.entry.id].status, 'approved');
-  assert(s.state.items[s.entry.id].escalations.some(e => e.target === null));
+  assert(s.state.items[s.entry.id].escalations.some(e => e.target === 'grobo'));
   let called = 0; s.deps.executeEntry = async () => { called++; };
   await watchOnce(s.state, cfg, s.deps, clock('09:36')); assert.equal(called, 1);
 });

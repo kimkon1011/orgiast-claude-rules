@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listMessages, listChats } from '../beeper-api.mjs';
+import { listMessages, listChats, searchMessages } from '../beeper-api.mjs';
 import { beeperSend } from '../beeper-send.mjs';
 import { discoverChats } from '../ai-ask-interceptor.mjs';
 import { searchGmail } from '../gmail-search.mjs';
@@ -42,7 +42,7 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     return response.json();
   };
   return {
-    emit: console.log, listMessages, clock: () => new Date().toISOString(), waitReadback: () => new Promise(resolve => setTimeout(resolve, 1000)),
+    emit: console.log, listMessages, searchMessages, clock: () => new Date().toISOString(), waitReadback: () => new Promise(resolve => setTimeout(resolve, 1000)),
     async searchGmail(args) {
       const result = await searchGmail(args);
       // gmail-search's display body collapses whitespace. Read the MIME body for

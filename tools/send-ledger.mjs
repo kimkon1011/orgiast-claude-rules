@@ -5,7 +5,7 @@ import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel, normalizeRecipient } from './lib/send-approval.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
-  verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, renderStatus,
+  verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
   hashBody, addresses, sameAddresses, jst, findLedgerApproval, extractExcerpts, supersedeRelated, resolveAddress, applyResolvedAddress, mailAt } from './lib/send-ledger.mjs';
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -78,8 +78,12 @@ export async function registerApproval(state, input, cfg, deps, now) {
   const entry = createEntry(input, verified, cfg, now);
   if (entry.approval.shownMessageID) {
     const shown = await getMessageById(entry.approval.chatID, entry.approval.shownMessageID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages });
-    if (shown && isAi(shown, cfg) && !shown.isDeleted && Date.parse(messageAt(shown)) < Date.parse(entry.approval.approvalAt))
+    if (shown && isAi(shown, cfg) && !shown.isDeleted && Date.parse(messageAt(shown)) < Date.parse(entry.approval.approvalAt)) {
       entry.excerpts = extractExcerpts(messageText(shown), entry.approval.kimQuote);
+      entry.isThreadReply = /既存[^\n。]*スレッド[^\n。]*返信/.test(messageText(shown));
+      const first = normalizeBody(messageText(shown)).split('\n')[0];
+      if (first.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(first)) entry.presentedToName = first;
+    }
   }
   if (input.targetChatID) entry.targetChatID = input.targetChatID;
   const previous = itemsOf(state).filter(e => e.approval.chatID === entry.approval.chatID && e.approval.shownMessageID
@@ -156,7 +160,8 @@ export async function autoIntake(state, cfg, deps, now) {
         const shownCandidates = presentationCandidates(history, m, cfg);
         const contexts = Object.fromEntries(shownCandidates.map(s => [s.id, history.filter(h => isAi(h, cfg) && Date.parse(messageAt(h)) < Date.parse(messageAt(s))
           && Date.parse(messageAt(s)) - Date.parse(messageAt(h)) < 3 * 60000).slice(-1).map(h => messageText(h).split('\n\n')[0]).join('\n')]));
-        candidates.set(key, { key, chat, reply: m, shown, shownCandidates, contexts });
+        candidates.set(key, { key, chat, reply: m, shown, shownCandidates, contexts,
+          previousKimAt: messageAt(history.findLast(h => isKim(h, cfg))) });
       }
       if (eligible.length) state.cursors[chat.chatID] = { at: messageAt(eligible.at(-1)), id: eligible.at(-1).id };
     } catch (error) { noteError(state, `scan:${chat.chatID}`, error, now); }
@@ -204,6 +209,17 @@ export async function autoIntake(state, cfg, deps, now) {
         approvalMessageID: c.reply.id, shownMessageID: x.shownMessageID || c.shown?.id } };
       const sources = c.shownCandidates || [c.shown];
       let selected = sources.find(s => s?.id === String(input.approval.shownMessageID));
+      // A cached summary may point at the self-check after a replacement. Recover
+      // only the unique addressed presentation since Kim's preceding message.
+      // Keep summary/edit status: this supplies readback excerpts, not approval.
+      if (!input.bodyText && /下の(?:差し替え文面|訂正文)/.test(messageText(c.reply)) && c.previousKimAt) {
+        const presentations = sources.filter(s => {
+          const text = messageText(s), first = normalizeBody(text).split('\n')[0];
+          return Date.parse(messageAt(s)) > Date.parse(c.previousKimAt) && text.length >= 40
+            && first.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(first);
+        });
+        if (presentations.length === 1) { selected = presentations[0]; input.approval.shownMessageID = selected.id; }
+      }
       // A model can copy the right body but return the adjacent explanation's ID.
       // Repair only a unique verbatim source among the already bounded candidates.
       if (input.bodyText && (!selected || !normalizeBody(messageText(selected)).includes(normalizeBody(input.bodyText)))) {
@@ -224,6 +240,7 @@ export async function autoIntake(state, cfg, deps, now) {
       }
       if (x.kind !== 'full' || !['mail', 'line', 'messenger', 'beeper'].includes(normalizeChannel(x.channel))) input.bodyText = '';
       const e = await registerApproval(state, input, cfg, deps, now);
+      e.isThreadReply ||= /既存[^\n。]*スレッド[^\n。]*返信/.test(context);
       e.lastKimAt = state.kimActivity[c.chat.chatID] || messageAt(c.reply);
       candidates.delete(c.key);
     } catch (error) { noteError(state, `candidate:${c.key}`, error, now); }
@@ -297,7 +314,15 @@ export async function escalate(state, id, cfg, deps, now) {
           deps.emit?.(`${iso(now)} transfer ${id} ${cfg.hostPC} direct`);
           if (code) {
             const reasons = { ADDRESS_UNRESOLVED: '送信先アドレスの根拠が未確認です', READBACK_MISSING: '送信実績を確認できません', FUWA_SENDING: 'ふわの送信中発言から15分以内です', UNSUPPORTED_CHANNEL: 'この実行口はメールのみ対応しています' };
-            await blockEntry(state, id, reasons[code], code, cfg, { ...deps, deferLedgerPosts: true }, now);
+            entry.handoffCode = ({ ADDRESS_UNRESOLVED: 'HANDOFF_ADDRESS', READBACK_MISSING: 'HANDOFF_READBACK', FUWA_SENDING: 'HANDOFF_BUSY', UNSUPPORTED_CHANNEL: 'HANDOFF_CHANNEL' })[code];
+            entry.handoffReason = reasons[code];
+            const outboxFile = `push-outbox/send-ledger-${entry.id}.md`;
+            if (!entry.escalations.some(e => e.target === 'fuwa' && e.cause !== 'needs_full_text'
+              && (!entry.addressResolvedAt || Date.parse(e.at) >= Date.parse(entry.addressResolvedAt)))) {
+              await deps.write(outboxFile, buildFuwaOutbox(entry, now));
+              entry.escalations.push({ at: iso(now), step: entry.escalations.length + 1, target: 'fuwa', cause: entry.handoffCode, outboxFile });
+              entry.executor = 'fuwa';
+            }
           } else {
             if (entry.status === 'blocked' && !entry.sendAttemptAt) state.items[id] = transition(entry, 'approved', 'ホストで承認を再照合して実行', now);
             await (deps.executeEntry || executeEntry)(state, id, cfg, { ...deps, deferLedgerPosts: true }, now);
@@ -308,9 +333,9 @@ export async function escalate(state, id, cfg, deps, now) {
           break;
         }
         let result = {};
-        if (action.target === 'fuwa') {
-          const outboxFile = `push-outbox/send-ledger-${entry.id}.md`;
-          await deps.write(outboxFile, buildFuwaOutbox(entry, now)); result = { outboxFile };
+        if (action.target === 'fuwa' || action.target === 'grobo') {
+          const outboxFile = `push-outbox/send-ledger-${entry.id}${action.target === 'grobo' ? '-grobo' : ''}.md`;
+          await deps.write(outboxFile, action.target === 'grobo' ? buildGroboOutbox(entry, now) : buildFuwaOutbox(entry, now)); result = { outboxFile };
         } else if (action.target) result = await deps.appendOrder(action.target, buildExecutorOrder(entry, action.target, now));
         entry.escalations.push({ at: iso(now), step: entry.escalations.length + 1, target: action.target, cause: action.cause, ...result });
         if (action.target) entry.executor = action.target;

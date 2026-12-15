@@ -38,6 +38,7 @@ import { checkText, loadState as loadRouteState, resolveStateFile, buildRejectNo
 import { extractIds } from './order-append.mjs';
 import { stripEvidenceTags } from './lib/action-evidence.mjs';
 import { buildApprovalPost } from './lib/approval-chat-watch.mjs';
+import { buildKimPost, PENDING, canPost, getMessageById, isKim, hashBody as ledgerHash } from './lib/send-ledger.mjs';
 
 // ── レート制限 ───────────────────────────────────────────────────────
 
@@ -168,6 +169,35 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
 }
 
 export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
+  if (options.sendLedgerGate) {
+    const { chatID, home, sendLedgerGate: gate } = options, env = options.env || process.env;
+    const cfg = { ...JSON.parse(fs.readFileSync(new URL('../config/send-ledger.json', import.meta.url), 'utf8')),
+      ...JSON.parse(fs.readFileSync(new URL('../config/send-approval-gate.json', import.meta.url), 'utf8')) };
+    const state = JSON.parse(fs.readFileSync(path.join(env.SEND_LEDGER_HOME || path.join(home, '.claude', 'send-ledger'), 'state.json'), 'utf8'));
+    if (!Array.isArray(gate.ids) || !gate.ids.length || new Set(gate.ids).size !== gate.ids.length || !gate.stages) throw Error('送信台帳の対象不正');
+    const items = gate.ids.map(id => state.items?.[id]);
+    if (items.some((e, i) => !e || !PENDING.has(e.status) || e.approval.chatID !== chatID
+      || e.pendingNotice?.stage !== gate.stages[gate.ids[i]] || !Number.isFinite(Date.parse(e.pendingNotice?.at))
+      || clock().getTime() - Date.parse(e.pendingNotice.at) < 0 || clock().getTime() - Date.parse(e.pendingNotice.at) > 5 * 60000
+      || !canPost(clock(), e, cfg) || e.kimNotices.filter(n => ['posted', 'uncertain'].includes(n.result)).length > cfg.maxKimPostsPerItem)) throw Error('送信台帳の対象不正');
+    const expected = items.map(e => buildKimPost(e, e.pendingNotice.stage, e.pendingNotice.at)).join('\n\n');
+    if (options.text !== expected) throw Error('送信台帳の定型文が一致しません');
+    for (const e of items) {
+      const source = await getMessageById(chatID, e.approval.approvalMessageID, { listMessages: readMessages, maxPages: cfg.scan.maxPages });
+      if (!isKim(source, cfg)) throw Error('金さんの元メッセージを確認できません');
+    }
+    checkRateLimit(chatID, home, { queueID: 'send-ledger', maxPerChat: 5, maxTotal: 20 });
+    writePreSendPass({ chatID, text: expected, home });
+    const claimDir = path.join(env.SEND_LEDGER_HOME || path.join(home, '.claude', 'send-ledger'), 'notice-attempts');
+    fs.mkdirSync(claimDir, { recursive: true });
+    const claim = path.join(claimDir, `${ledgerHash(items.map(e => `${e.id}:${e.pendingNotice.stage}:${e.pendingNotice.at}`).join('|'))}.json`);
+    try { fs.writeFileSync(claim, JSON.stringify({ chatID, at: clock().toISOString() }), { flag: 'wx', mode: 0o600 }); }
+    catch (error) { if (error.code === 'EEXIST') throw Error('送信台帳のこの通知は送信試行済みです'); throw error; }
+    const result = await send(chatID, expected, {}, { env: { ...process.env, ...env, ORGIAST_HOME: home } });
+    if (!result?.pendingMessageID) throw Error('送信台帳の投稿受付IDがありません');
+    recordSend(chatID, result.pendingMessageID, 'send-ledger', gate.ids.map(id => `${id}:${gate.stages[id]}`).join(','), home);
+    return { ok: true, pendingMessageID: result.pendingMessageID };
+  }
   if (options.approvalGate) {
     const { chatID, home, approvalGate } = options;
     if ((options.env || process.env).APPROVAL_CHAT_WATCH === 'off') throw new Error('承認待ち見張り送信停止');

@@ -1,0 +1,411 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { isEntry } from './is-entry.mjs';
+import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel } from './lib/send-approval.mjs';
+import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
+  verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, renderStatus,
+  hashBody, addresses, sameAddresses, jst, findLedgerApproval } from './lib/send-ledger.mjs';
+
+const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+const iso = now => new Date(now).toISOString();
+export function loadConfig() {
+  return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)) };
+}
+export function ledgerDirectory({ home = process.env.ORGIAST_HOME || os.homedir(), env = process.env } = {}) {
+  return env.SEND_LEDGER_HOME || path.join(home, '.claude', 'send-ledger');
+}
+export function loadLedger(dir) {
+  try { const state = readJson(path.join(dir, 'state.json')); if (!state.items || state.version !== 1) throw Error('台帳形式不正'); return state; }
+  catch (e) { if (e.code !== 'ENOENT') throw e; return emptyLedger(); }
+}
+export function writeAtomic(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, content, { mode: 0o600 }); fs.renameSync(temp, file);
+}
+export async function withLedgerLock(dir, fn) {
+  fs.mkdirSync(dir, { recursive: true });
+  const lock = path.join(dir, 'state.lock');
+  let fd;
+  try { fd = fs.openSync(lock, 'wx'); } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    const recovery = `${lock}.recovery`;
+    let recoveryFd;
+    try {
+      recoveryFd = fs.openSync(recovery, 'wx');
+      let dead = false;
+      try {
+        const owner = readJson(lock);
+        if (Number.isSafeInteger(owner.pid) && owner.pid > 0) {
+          try { process.kill(owner.pid, 0); } catch (probe) { dead = probe.code === 'ESRCH'; }
+        }
+      } catch { /* An incomplete lock is not proof that its owner died. */ }
+      if (!dead) throw Error('送信台帳を別の実行が更新中です（state.lock）');
+      // Recover under a second exclusive lock so another recoverer cannot rename a new owner's lock.
+      fs.renameSync(lock, `${lock}.abandoned.${Date.now()}.${process.pid}`);
+      fd = fs.openSync(lock, 'wx');
+    } finally {
+      if (recoveryFd !== undefined) { fs.closeSync(recoveryFd); fs.unlinkSync(recovery); }
+    }
+  }
+  fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
+  try { return await fn(); } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
+}
+// The legacy Gmail hook reserves ledger-backed approvals before it allows a send.
+// Unlike execute, that command has no access to this process's in-memory state.
+export async function reserveApprovals(ids, { home, dir = ledgerDirectory({ home }), deps, now = new Date().toISOString() } = {}) {
+  if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length) throw Error('1つの台帳承認を複数の送信には使用できません');
+  return withLedgerLock(dir, async () => {
+    const state = loadLedger(dir);
+    const entries = ids.map(entryId => findLedgerApproval({ ledger: state, entryId }));
+    if (entries.some(e => !e)) throw Error('送信台帳の承認は別の実行が使用済みです');
+    for (const entry of entries) state.items[entry.id] = transition(entry, 'executing', '既存Gmail経路への送信許可を予約済み', now, { sendAttemptAt: iso(now) });
+    await deps.save(state, now);
+  });
+}
+function noteError(state, scope, error, now) {
+  state.errors = [...state.errors.filter(e => e.scope !== scope), { at: iso(now), scope, message: error.message }].slice(-50);
+}
+export async function registerApproval(state, input, cfg, deps, now) {
+  const approval = input.approval || input;
+  const existing = itemsOf(state).find(e => e.approval.chatID === approval.chatID && (e.approval.approvalMessageID === approval.approvalMessageID
+    || e.history.some(h => h.previousApprovalMessageID === approval.approvalMessageID)));
+  if (existing) return existing;
+  // Never trust status, verifiedAt, sent, or history in inbox/CLI input.
+  const verified = await verifyApproval(input, cfg, deps, now);
+  const entry = createEntry(input, verified, cfg, now);
+  if (input.targetChatID) entry.targetChatID = input.targetChatID;
+  const previous = itemsOf(state).filter(e => e.approval.chatID === entry.approval.chatID && e.approval.shownMessageID
+    && e.approval.shownMessageID === entry.approval.shownMessageID && e.bodyHash === entry.bodyHash);
+  if (previous.some(e => e.sent?.messageId || e.sendAttemptAt)) {
+    entry.status = 'needs_full_text'; entry.statusReason = 'この提示の承認は既に送信に使用済みです'; entry.approval.verifiedAt = null;
+  }
+  const old = previous.find(e => ['needs_full_text', 'approved', 'blocked'].includes(e.status) && !e.sendAttemptAt && !e.sent?.messageId);
+  if (entry.status === 'approved' && old) {
+    // A clarification of the same shown send updates that one row. It is not
+    // evidence of an actual later send, so do not mark it superseded.
+    entry.id = old.id; entry.createdAt = old.createdAt;
+    entry.escalations = old.escalations; entry.kimNotices = old.kimNotices;
+    entry.history = [...old.history, { at: iso(now), from: old.status, to: 'approved', reason: verified.reason,
+      previousApprovalMessageID: old.approval.approvalMessageID }];
+  }
+  state.items[entry.id] = entry;
+  deps.emit?.(`${iso(now)} intake ${entry.id} ${entry.status}`);
+  return entry;
+}
+const candidatePattern = /送って|おくって|送信して|それで(?:お|送)|これで|承認|\bOK\b|オッケー|すすめて|進めて|^はい[。！!\s]*$/i;
+function candidateKind(reply, directlyAfterShow) {
+  const text = messageText(reply), classification = classifyKimReply(text, { directlyAfterShow });
+  if (['REJECT', 'QUESTION', 'IDENTITY_ONLY', 'DATETIME_ONLY'].includes(classification.kind)) return false;
+  return classification.kind === 'APPROVE' || candidatePattern.test(text) && /送って|おくって|送信して|すすめて|進めて/.test(text);
+}
+function deterministicInput(candidate) {
+  const shown = candidate.shown, blocks = extractShownBlocks(messageText(shown));
+  if (blocks.length !== 1) return null;
+  const b = blocks[0], text = messageText(shown), channel = normalizeChannel(b.channel);
+  const explicitTo = text.match(/(?:^|\n)(?:To|宛先(?:アドレス)?|メールアドレス)[:：]\s*([^\n]+)/i)?.[1];
+  const to = channel === 'mail' ? addresses(b.recipient).length ? addresses(b.recipient) : addresses(explicitTo) : b.recipient;
+  return { isExternalSend: true, channel, to, toName: b.recipient, subject: text.match(/(?:^|\n)件名[:：]\s*([^\n]+)/)?.[1] || '',
+    bodyText: b.body, kind: channel === 'mail' && !to.length ? 'summary_only' : 'full' };
+}
+export async function autoIntake(state, cfg, deps, now) {
+  state.kimActivity ||= {};
+  const candidates = new Map(state.pendingCandidates.map(c => [c.key, c]));
+  const chats = await deps.discoverChats(now);
+  for (const chat of chats) {
+    try {
+      const rows = await readChat(chat.chatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages, limit: cfg.scan.pageSize });
+      const previous = state.cursors[chat.chatID];
+      const cutoff = previous?.at || iso(new Date(now).getTime() - cfg.scan.lookbackHours * 3600000);
+      const eligible = rows.filter(m => new Date(messageAt(m)).getTime() <= new Date(now).getTime());
+      for (let i = 0; i < eligible.length; i++) {
+        const m = eligible[i];
+        if (isKim(m, cfg)) state.kimActivity[chat.chatID] = messageAt(m);
+        if (!isKim(m, cfg) || Date.parse(messageAt(m)) < Date.parse(cutoff)
+          || messageAt(m) === previous?.at && String(m.id) === previous.id || !candidatePattern.test(messageText(m))) continue;
+        if (itemsOf(state).some(e => e.approval.chatID === chat.chatID && e.approval.approvalMessageID === m.id)) continue;
+        const history = eligible.slice(Math.max(0, i - cfg.scan.shownLimit), i).filter(s => Date.parse(messageAt(m)) - Date.parse(messageAt(s)) <= cfg.scan.lookbackHours * 3600000);
+        const shown = history.findLast(s => isAi(s, cfg) && !s.isDeleted);
+        if (!candidateKind(m, eligible[i - 1]?.id === shown?.id)) continue;
+        const key = `${chat.chatID}:${m.id}`;
+        candidates.set(key, { key, chat, reply: m, shown });
+      }
+      if (eligible.length) state.cursors[chat.chatID] = { at: messageAt(eligible.at(-1)), id: eligible.at(-1).id };
+    } catch (error) { noteError(state, `scan:${chat.chatID}`, error, now); }
+  }
+  const work = [];
+  for (const candidate of candidates.values()) {
+    if (!candidate.shown) work.push({ candidate, extracted: { isExternalSend: true, kind: 'instruction_only' } });
+    else {
+      const extracted = deterministicInput(candidate);
+      if (extracted) work.push({ candidate, extracted });
+    }
+  }
+  const unresolved = [...candidates.values()].filter(c => c.shown && !work.some(w => w.candidate.key === c.key));
+  state.pendingCandidates = [...candidates.values()]; // Persist candidates before saving the advanced scan cursor/budget.
+  const day = jst(now).date;
+  state.llmUsageByDay[day] ||= 0;
+  for (let i = 0; i < unresolved.length; i += Math.min(8, cfg.scan.batchSize)) {
+    const batch = unresolved.slice(i, i + Math.min(8, cfg.scan.batchSize));
+    let result;
+    for (const provider of [cfg.llmProvider, cfg.llm2Provider]) {
+      if (state.llmUsageByDay[day] >= cfg.dailyLlmBudget) break;
+      state.llmUsageByDay[day]++;
+      await deps.save(state, now);
+      try {
+        result = await deps.extract(batch.map(c => ({ id: c.key, shown: messageText(c.shown), instruction: messageText(c.reply) })), provider);
+        if (!Array.isArray(result) || result.length !== batch.length) throw Error('LLM抽出形式不正');
+        break;
+      } catch (error) { result = undefined; noteError(state, 'extraction', error, now); }
+    }
+    if (result) for (let n = 0; n < batch.length; n++) {
+      const raw = result[n];
+      if (!raw || typeof raw.isExternalSend !== 'boolean') continue;
+      work.push({ candidate: batch[n], extracted: { ...raw, to: raw.toAddress || raw.recipientName,
+        toName: raw.recipientName, bodyText: raw.bodyVerbatim } });
+    }
+  }
+  for (const { candidate: c, extracted: x } of work) {
+    if (x.isExternalSend === false) { candidates.delete(c.key); continue; }
+    try {
+      const input = { ...x, source: 'auto-intake', approval: { chatID: c.chat.chatID, chatTitle: c.chat.name || c.chat.chatID,
+        approvalMessageID: c.reply.id, shownMessageID: c.shown?.id } };
+      if (x.kind !== 'full' || !['mail', 'line', 'messenger', 'beeper'].includes(normalizeChannel(x.channel))
+        || normalizeChannel(x.channel) === 'mail' && !addresses(x.to).length) input.bodyText = '';
+      const e = await registerApproval(state, input, cfg, deps, now);
+      e.lastKimAt = state.kimActivity[c.chat.chatID] || messageAt(c.reply);
+      candidates.delete(c.key);
+    } catch (error) { noteError(state, `candidate:${c.key}`, error, now); }
+  }
+  state.pendingCandidates = [...candidates.values()];
+  for (const e of itemsOf(state)) if (state.kimActivity[e.approval.chatID]) e.lastKimAt = state.kimActivity[e.approval.chatID];
+}
+export async function escalate(state, id, cfg, deps, now) {
+  let entry = state.items[id];
+  for (const action of decide(now, entry, cfg)) {
+    try {
+      if (action.type === 'transfer') {
+        let result = {};
+        if (action.target === 'fuwa') {
+          const outboxFile = `push-outbox/send-ledger-${entry.id}.md`;
+          await deps.write(outboxFile, buildFuwaOutbox(entry, now)); result = { outboxFile };
+        } else if (action.target) result = await deps.appendOrder(action.target, buildExecutorOrder(entry, action.target, now));
+        entry.escalations.push({ at: iso(now), step: entry.escalations.length + 1, target: action.target, cause: action.cause, ...result });
+        if (action.target) entry.executor = action.target;
+        deps.emit?.(`${iso(now)} transfer ${id} ${action.target || 'ladder-exhausted'} ${action.cause}`);
+      } else if (action.type === 'inbox') {
+        const text = buildKimPost(entry, action.stage, now);
+        await deps.addInbox({ id, stage: action.stage, text, dedupeKey: `${id}:${action.stage}` });
+        entry.kimNotices.push({ at: iso(now), stage: action.stage, chatID: entry.approval.chatID, result: 'inbox', inbox: true });
+      } else if (action.type === 'post') {
+        entry.pendingNotice = { stage: action.stage, at: iso(now) };
+        await deps.save(state, now); // The post gate reconstructs exactly this persisted version.
+        const text = buildKimPost(entry, action.stage, now);
+        const notice = { at: iso(now), stage: action.stage, chatID: entry.approval.chatID, result: 'uncertain' };
+        entry.kimNotices.push(notice);
+        await deps.save(state, now); // A crash after acceptance must not re-post blindly.
+        try {
+          const result = await deps.post({ chatID: entry.approval.chatID, text, sendLedgerGate: { ids: [id], stages: { [id]: action.stage } } });
+          if (!result?.ok) throw Error('Beeper投稿の受付を確認できません');
+          notice.result = 'posted'; notice.messageID = result.pendingMessageID;
+          deps.emit?.(`${iso(now)} notice ${id} ${action.stage}`);
+        } finally { delete entry.pendingNotice; }
+      }
+      entry.updatedAt = iso(now);
+      await deps.save(state, now);
+    } catch (error) { noteError(state, `${id}:${action.type}`, error, now); }
+  }
+}
+export async function blockEntry(state, id, reason, code, cfg, deps, now) {
+  const entry = state.items[id];
+  if (!entry) throw Error('台帳IDがありません');
+  if (!PENDING.has(entry.status)) throw Error('解消済みの台帳は変更できません');
+  try {
+    const rows = await readChat(entry.approval.chatID, { listMessages: deps.listMessages, maxPages: 1, limit: cfg.scan.pageSize });
+    const latest = rows.filter(m => isKim(m, cfg) && Date.parse(messageAt(m)) <= Date.parse(now)).at(-1);
+    if (latest && (!entry.lastKimAt || Date.parse(messageAt(latest)) > Date.parse(entry.lastKimAt))) entry.lastKimAt = messageAt(latest);
+  } catch (error) { noteError(state, `${id}:kim-activity`, error, now); }
+  state.items[id] = transition(entry, 'blocked', reason, now, { blockCode: code || 'SEND_ERROR', blockedAt: iso(now) });
+  deps.emit?.(`${iso(now)} blocked ${id} ${code || 'SEND_ERROR'}`);
+  try { await deps.save(state, now); } catch (error) { noteError(state, 'mirror', error, now); }
+  await escalate(state, id, cfg, deps, now);
+  await deps.save(state, now);
+  return state.items[id];
+}
+const failure = (code, text) => Object.assign(Error(text), { code });
+export async function executeEntry(state, id, cfg, deps, now, { dryRun = false } = {}) {
+  let entry = state.items[id];
+  if (!entry) throw Error('台帳IDがありません');
+  if (!PENDING.has(entry.status)) return entry;
+  try {
+    if (entry.channel !== 'mail') throw failure('UNSUPPORTED_CHANNEL', 'この実行口はメールのみ対応しています');
+    const verified = await verifyApproval(entry, cfg, deps, now);
+    if (!verified.ok) throw failure('APPROVAL_UNVERIFIED', verified.reason);
+    entry.approval = verified.approval;
+    entry.lastKimAt = verified.lastKimAt || entry.lastKimAt;
+    entry = state.items[id] = await readback(entry, cfg, deps, now);
+    if (entry.status === 'sent_verified') { await deps.save(state, now); return entry; }
+    if (entry.lastReadbackError) throw failure('READBACK_MISSING', entry.lastReadbackError.message);
+    if (entry.sendAttemptAt || entry.sent?.messageId) throw failure('READBACK_MISSING', '送信受付が未確定のため再送せず、実績の読み戻しを継続します');
+    if (entry.status !== 'approved') throw failure('APPROVAL_UNVERIFIED', 'approved 状態の承認だけ実行できます');
+    if (!cfg.mailboxes.includes(entry.from)) throw failure('SENDER_NOT_DELEGATED', '差出人が委任済みメールボックスではありません');
+    await deps.checkRoute(entry);
+    if (dryRun) return { ...entry, dryRun: true };
+    if (!entry.draftId) {
+      const draft = await deps.createDraft(entry);
+      if (!draft?.id) throw failure('SEND_ERROR', '下書きIDがありません');
+      entry.draftId = draft.id; await deps.save(state, now);
+    }
+    const draft = await deps.loadDraft(entry);
+    if (normalizeBody(draft.body) !== normalizeBody(entry.bodyText) || !sameAddresses(draft.to, entry.to)
+      || !sameAddresses(draft.cc, entry.cc) || addresses(draft.bcc).length || !sameAddresses(draft.from, entry.from)
+      || draft.subject !== entry.subject || draft.hasAttachments) throw failure('BODY_MISMATCH', '下書き本文・宛先・差出人・件名・添付が承認範囲と一致しません');
+    const gate = await deps.judge(entry, state);
+    if (gate.decision !== 'pass') throw failure('GATE_BLOCKED', gate.reason || '送信ゲートで停止しました');
+    const dispatchAt = deps.clock?.() || now;
+    entry = state.items[id] = transition(entry, 'executing', '送信実行中', dispatchAt, { sendAttemptAt: iso(dispatchAt) });
+    await deps.save(state, dispatchAt); // Durable reservation before any network send.
+    const sent = await deps.sendDraft(entry, draft);
+    const acceptedAt = deps.clock?.() || now;
+    entry = state.items[id] = transition(entry, 'sent_unverified', '送信受付済み・実績読み戻し中', acceptedAt,
+      { sent: { messageId: sent.sentMessageId, mailbox: entry.from, at: iso(acceptedAt), method: 'gmail-draft' }, threadId: sent.threadId || entry.threadId });
+    await deps.save(state, acceptedAt);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      entry = state.items[id] = await readback(entry, cfg, deps, deps.clock?.() || now);
+      if (entry.status === 'sent_verified' || entry.lastReadbackError || !deps.waitReadback) break;
+      if (attempt < 2) await deps.waitReadback();
+    }
+    if (entry.status !== 'sent_verified') throw failure('READBACK_MISSING', '送信実績をまだ読み戻せません');
+    await deps.save(state, deps.clock?.() || now); return entry;
+  } catch (error) {
+    const code = error.code || (['scope_not_delegated', 'forbidden_no_access'].includes(error.errorKind) ? 'SENDER_NOT_DELEGATED' : 'SEND_ERROR');
+    return blockEntry(state, id, error.message, code, cfg, deps, deps.clock?.() || now);
+  }
+}
+export async function watchOnce(state, cfg, deps, now) {
+  let requests = [];
+  try { requests = await deps.readInbox(); } catch (error) { noteError(state, 'inbox', error, now); }
+  for (const request of requests) {
+    if (state.inboxProcessed.includes(request.id)) continue;
+    try {
+      if (request.error) throw Error(request.error);
+      await registerApproval(state, { ...request.input, source: 'inbox' }, cfg, deps, now); state.inboxProcessed.push(request.id);
+    }
+    catch (error) { noteError(state, `inbox:${request.id}`, error, now); }
+  }
+  try { await autoIntake(state, cfg, deps, now); } catch (error) { noteError(state, 'scan', error, now); }
+  for (const entry of itemsOf(state).filter(e => PENDING.has(e.status))) {
+    const checkedAt = deps.clock?.() || now;
+    const checked = state.items[entry.id] = await readback(entry, cfg, deps, checkedAt);
+    if (entry.status !== checked.status) deps.emit?.(`${iso(checkedAt)} ${entry.id} ${checked.status}`);
+    await escalate(state, entry.id, cfg, deps, deps.clock?.() || now);
+  }
+  await deps.save(state, now);
+  return state;
+}
+export async function resolveEntry(state, id, status, evidence, by, cfg, deps, now) {
+  const entry = state.items[id];
+  if (!entry || !evidence || !by) throw Error('台帳ID・根拠messageId・--byが必要です');
+  if (status === 'sent_verified') {
+    const checked = await readback(entry, cfg, deps, now);
+    if (checked.status !== status || checked.sent.messageId !== evidence) throw Error('指定した送信実績を読み戻せません');
+    state.items[id] = checked;
+  } else if (['superseded', 'withdrawn'].includes(status)) {
+    const message = await getMessageById(entry.approval.chatID, evidence, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages });
+    if (!message || message.isDeleted || !Number.isFinite(Date.parse(messageAt(message))) || Date.parse(messageAt(message)) > Date.parse(now)
+      || Date.parse(messageAt(message)) < Date.parse(entry.approval.approvalAt)) throw Error('有効な根拠メッセージがありません');
+    if (status === 'withdrawn' && (!isKim(message, cfg) || classifyKimReply(messageText(message)).kind !== 'REJECT')) throw Error('金さん本人の取消を確認できません');
+    if (status === 'superseded' && !messageText(message).includes(entry.id) && !normalizeBody(messageText(message)).includes(normalizeBody(entry.bodyText))) throw Error('この送信を包含する根拠がありません');
+    state.items[id] = transition(entry, status, `${by}: ${evidence}`, now, { evidence });
+  } else throw Error('resolveの状態が不正です');
+  await deps.save(state, now); return state.items[id];
+}
+export async function replay(fixture, cfg = loadConfig(), emit = console.log) {
+  cfg = { ...cfg, ...fixture.config, scan: { ...cfg.scan, ...fixture.config?.scan } };
+  const state = emptyLedger(), effects = [], files = new Map();
+  let now, failSend = fixture.sendFailure, sentMessages = [];
+  const deps = {
+    emit, save: async () => {}, readInbox: async () => [], discoverChats: async () => fixture.chats,
+    listMessages: async chatID => ({ items: fixture.messages.filter(m => m.chatID === chatID && Date.parse(messageAt(m)) <= Date.parse(now)), hasMore: false }),
+    searchGmail: async ({ user }) => ({ user, messages: sentMessages.filter(m => !m.mailbox || m.mailbox === user) }),
+    extract: async () => { throw Error('replay has no LLM response'); },
+    checkRoute: async () => {}, createDraft: async () => ({ id: 'fixture-draft' }),
+    loadDraft: async e => ({ body: e.bodyText, to: e.to, cc: e.cc, from: e.from, subject: e.subject }),
+    judge: async () => failSend === 'GATE_BLOCKED' ? { decision: 'block', reason: 'fixture gate refused' } : { decision: 'pass' },
+    sendDraft: async () => { throw Error('fixture send disabled'); },
+    write: async (file, text) => { files.set(file, text); effects.push({ type: 'write', file, text, at: now }); },
+    appendOrder: async (pc, block) => { effects.push({ type: 'order', pc, block, at: now }); return { orderId: block.match(/指示ID: (.+)/)[1] }; },
+    addInbox: async item => { effects.push({ type: 'inbox', ...item, at: now }); },
+    post: async item => { effects.push({ type: 'post', ...item, at: now }); return { ok: true, pendingMessageID: `mock-${effects.length}` }; },
+  };
+  for (const step of fixture.timeline) {
+    now = step.at;
+    sentMessages = (fixture.sentMessages || []).filter(m => Date.parse(m.at) <= Date.parse(now));
+    if (step.action === 'execute') await executeEntry(state, step.id || itemsOf(state).find(e => e.status === 'approved')?.id, cfg, deps, now);
+    else if (step.action === 'block') await blockEntry(state, step.id || itemsOf(state)[0]?.id, step.reason || 'fixture blocked', step.code || 'GATE_BLOCKED', cfg, deps, now);
+    else await watchOnce(state, cfg, deps, now);
+  }
+  return { state, effects, files };
+}
+export const HELP = `send-ledger: 承認 → 送信 → 送信実績の読み戻し
+  approve --chat <chatID> --approval-msg <id> --shown-msg <id> --channel <mail|line|messenger|beeper> --to <addr|name>
+    (--body-file <file> | --body-from-shown) [--cc <addr>] [--subject <text>] [--from <addr>] [--thread-id <id>] [--draft-id <id>] [--case <name>] [--by <name>]
+  request --file <json>
+  execute <id> [--dry-run]
+  block <id> --reason <text> [--code <code>] [--by <name>]
+  resolve <id> --status sent_verified|superseded|withdrawn --evidence <messageId> --by <name>
+  watch [--once] [--dry-run] [--now <ISO>] [--replay <json>]
+  status [--json]
+  canary
+環境: ORGIAST_HOME / SEND_LEDGER_HOME（ローカル台帳ディレクトリ）
+watchは1回走査して終了。15分ごとの起動はregister-send-ledger-watch.ps1で設定。
+replayは完全にオフライン。dry-runは状態保存・送信・外部書込みを行わない。`;
+function parse(argv) {
+  const values = new Set(['chat', 'approval-msg', 'shown-msg', 'channel', 'to', 'cc', 'subject', 'from', 'thread-id', 'draft-id', 'case', 'body-file', 'by', 'file', 'reason', 'code', 'status', 'evidence', 'now', 'replay']);
+  const flags = new Set(['help', 'body-from-shown', 'dry-run', 'once', 'json']);
+  const a = { command: argv[0], id: !argv[1]?.startsWith('--') ? argv[1] : undefined };
+  for (let i = 1 + (a.id ? 1 : 0); i < argv.length; i++) {
+    const key = argv[i].replace(/^--/, '');
+    if (flags.has(key)) a[key] = true;
+    else if (values.has(key) && argv[i + 1] && !argv[i + 1].startsWith('--')) a[key] = argv[++i];
+    else throw Error(`不明な引数: ${argv[i]}`);
+  }
+  return a;
+}
+export async function main(argv = process.argv.slice(2), injected) {
+  if (!argv.length || argv.includes('--help')) { console.log(HELP); return 0; }
+  const a = parse(argv), cfg = injected?.config || loadConfig(), now = a.now || injected?.now || new Date().toISOString();
+  if (!Number.isFinite(Date.parse(now))) throw Error('日時が不正です');
+  if (a.replay) { if (a.command !== 'watch') throw Error('--replayはwatch専用'); await replay(readJson(a.replay), cfg, injected?.emit || console.log); return 0; }
+  const home = injected?.home || process.env.ORGIAST_HOME || os.homedir(), dir = ledgerDirectory({ home, env: injected?.env || process.env });
+  if (a.command === 'status') { const state = loadLedger(dir); console.log(a.json ? JSON.stringify(state, null, 2) : renderStatus(state, now)); return 0; }
+  const run = async () => {
+    const state = loadLedger(dir);
+    const deps = injected || await (await import('./lib/send-ledger-adapters.mjs')).liveDependencies({ home, dir, cfg, dryRun: !!a['dry-run'] });
+    const io = a['dry-run'] ? { ...deps, save: async () => {}, write: async () => {}, appendOrder: async () => ({}),
+      addInbox: async () => {}, post: async () => ({ ok: true, pendingMessageID: 'dry-run' }), request: async () => {},
+      extract: async () => { throw Error('dry-runではLLMを呼びません'); } } : deps;
+    if (a.command === 'canary') { console.log(JSON.stringify(await io.canary())); return 0; }
+    if (a.command === 'request') { await io.request(readJson(a.file)); return 0; }
+    if (a.command === 'watch') await watchOnce(state, cfg, io, now);
+    else if (a.command === 'execute') await executeEntry(state, a.id, cfg, io, now, { dryRun: !!a['dry-run'] });
+    else if (a.command === 'block') { if (!a.reason) throw Error('--reasonが必要です'); await blockEntry(state, a.id, a.reason, a.code, cfg, io, now); }
+    else if (a.command === 'resolve') await resolveEntry(state, a.id, a.status, a.evidence, a.by, cfg, io, now);
+    else if (a.command === 'approve') {
+      if (!a.chat || !a['approval-msg'] || !a['shown-msg'] || !a.channel || !a.to || Boolean(a['body-file']) === Boolean(a['body-from-shown'])) throw Error('approveの必須引数が不足、または本文指定が重複しています');
+      const input = { channel: a.channel, to: a.channel === 'mail' ? addresses(a.to) : a.to, cc: addresses(a.cc), subject: a.subject, from: a.from,
+        threadId: a['thread-id'], draftId: a['draft-id'], caseName: a.case, by: a.by,
+        approval: { chatID: a.chat, approvalMessageID: a['approval-msg'], shownMessageID: a['shown-msg'] } };
+      const shown = await getMessageById(a.chat, a['shown-msg'], { listMessages: io.listMessages, maxPages: cfg.scan.maxPages });
+      input.bodyText = a['body-file'] ? fs.readFileSync(a['body-file'], 'utf8') : extractBodyFromShown(shown?.text, input) || '';
+      const entry = await registerApproval(state, input, cfg, io, now); await io.save(state, now); await escalate(state, entry.id, cfg, io, now);
+      console.log(JSON.stringify(entry, null, 2));
+    } else throw Error(`不明なコマンド: ${a.command}`);
+    await io.save(state, now);
+    return a.command === 'execute' && state.items[a.id]?.status === 'blocked' ? 1 : 0;
+  };
+  return ['request', 'canary'].includes(a.command) || a['dry-run'] ? run() : withLedgerLock(dir, run);
+}
+if (isEntry(import.meta.url)) main().then(code => { process.exitCode = code; }).catch(e => { console.error(e.message); process.exitCode = 1; });

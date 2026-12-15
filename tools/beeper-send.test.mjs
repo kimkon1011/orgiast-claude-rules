@@ -13,6 +13,31 @@ import { beeperSend } from './beeper-send.mjs';
 import { buildApprovalPost } from './lib/approval-chat-watch.mjs';
 import { checkPreSendReply } from './lib/pre-send-reply-check.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
+import { buildKimPost as buildLedgerPost, transition as ledgerTransition } from './lib/send-ledger.mjs';
+import { approved as ledgerFixture, clock as ledgerClock } from './test-fixtures/send-ledger/helpers.mjs';
+
+test('sendLedgerGate reconstructs persisted notification and rejects a one-character edit or wrong destination', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-beeper-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const { state, entry, messages } = await ledgerFixture(), now = ledgerClock('08:00');
+  const cfg = JSON.parse(fs.readFileSync(new URL('../config/send-approval-gate.json', import.meta.url), 'utf8'));
+  messages[1].senderID = cfg.kimSenderIDs[0];
+  const blocked = ledgerTransition(entry, 'blocked', 'fixture gate refused', now);
+  blocked.escalations.push({ at: now, target: 'fuwa' }); blocked.pendingNotice = { stage: 'blocked', at: now };
+  state.items[entry.id] = blocked;
+  const dir = path.join(home, '.claude', 'send-ledger'); fs.mkdirSync(dir, { recursive: true });
+  const save = () => fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(state)); save();
+  const text = buildLedgerPost(blocked, 'blocked', now);
+  const options = { home, env: { ORGIAST_HOME: home }, chatID: entry.approval.chatID, text, sendLedgerGate: { ids: [entry.id], stages: { [entry.id]: 'blocked' } } };
+  let sends = 0;
+  const deps = { clock: () => new Date(now), readMessages: async () => ({ items: messages }), send: async (_chat, body) => { sends++; assert.equal(body, text); return { pendingMessageID: 'mock-ledger-notice' }; } };
+  await assert.rejects(beeperSend({ ...options, text: text + '。' }, deps), /定型文/);
+  await assert.rejects(beeperSend({ ...options, chatID: 'wrong' }, deps), /対象不正/);
+  assert.equal(sends, 0);
+  assert.equal((await beeperSend(options, deps)).ok, true); assert.equal(sends, 1);
+  await assert.rejects(beeperSend(options, deps), /送信試行済み/); assert.equal(sends, 1);
+  assert.match(fs.readFileSync(path.join(home, '.claude', 'reply-queue', 'beeper-send-log.jsonl'), 'utf8'), /"queueID":"send-ledger"/);
+  blocked.status = 'sent_verified'; save(); await assert.rejects(beeperSend(options, deps), /対象不正/);
+});
 
 const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-beeper-send-'));
 process.env.PREMISE_LOG_DIR = premiseLogDir;

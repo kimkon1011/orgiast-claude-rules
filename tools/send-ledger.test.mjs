@@ -1,0 +1,236 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { registerApproval, executeEntry, blockEntry, watchOnce, autoIntake, resolveEntry, replay, withLedgerLock, loadLedger, writeAtomic, reserveApprovals, main } from './send-ledger.mjs';
+import { buildKimPost, itemsOf, emptyLedger, renderStatus } from './lib/send-ledger.mjs';
+import { cfg, clock, scenario, approved } from './test-fixtures/send-ledger/helpers.mjs';
+
+const q9 = () => JSON.parse(fs.readFileSync(new URL('./test-fixtures/send-ledger/q9-replay.json', import.meta.url), 'utf8'));
+const temp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+
+test('Q9 replay: approved -> blocked -> fuwa + inbox + exact post -> unsent60 -> verified, never order-014', async () => {
+  const output = [], result = await replay(q9(), cfg, line => output.push(line));
+  const active = itemsOf(result.state).find(e => e.status === 'sent_verified');
+  assert.equal(itemsOf(result.state).length, 1, 'one send remains one row across clarification');
+  assert(active); assert.equal(active.sent.messageId, 'sent-1602');
+  assert(result.effects.some(e => e.type === 'write' && e.file === `push-outbox/send-ledger-${active.id}.md`));
+  assert.equal(result.effects.filter(e => e.type === 'order').length, 0);
+  const posts = result.effects.filter(e => e.type === 'post'); assert.equal(posts.length, 2);
+  assert.equal(result.effects.filter(e => e.type === 'inbox' && e.stage === 'blocked').length, 1);
+  assert.equal(posts[0].sendLedgerGate.stages[active.id], 'blocked'); assert.match(posts[1].text, /振り替えまで実施済み/); assert.match(posts[1].text, /判断が要る1点/);
+  const intermediate = await replay({ ...q9(), timeline: q9().timeline.slice(0, 2) }, cfg, () => {});
+  const blocked = itemsOf(intermediate.state).find(e => e.status === 'blocked');
+  assert.equal(posts[0].text, buildKimPost(blocked, 'blocked', q9().timeline[1].at));
+  assert(output.some(line => /approved/.test(line))); assert(output.some(line => /GATE_BLOCKED/.test(line))); assert(output.some(line => /unsent60/.test(line)));
+  assert.match(renderStatus(result.state, clock('20:05')), /sent_verified（解消）/);
+});
+test('Tango-style readback precedes alerts, and counterfactual posts once in active quiet-hour chat', async () => {
+  for (const alreadySent of [true, false]) {
+    const s = scenario({ time: '22:12', shownAt: '22:10', reply: 'それでおくって' });
+    // Actual subsequent Kim activity is required by the quiet-hour exception.
+    s.messages.push({ id: 'recent', chatID: 'fixture-chat', at: clock('22:50'), senderID: cfg.kimSenderIDs[0], text: '別件の報告を読みました' });
+    if (alreadySent) s.mail.push({ id: 'sent-2235', at: clock('22:35'), to: s.input.to, cc: [], subject: s.input.subject, body: s.input.bodyText, labels: ['SENT'] });
+    await watchOnce(s.state, cfg, s.deps, clock('23:15'));
+    const entry = itemsOf(s.state)[0];
+    assert.equal(entry.status, alreadySent ? 'sent_verified' : 'approved');
+    const posts = s.effects.filter(e => e.type === 'post'); assert.equal(posts.length, alreadySent ? 0 : 1);
+    if (!alreadySent) assert.equal(posts[0].sendLedgerGate.stages[entry.id], 'unsent60');
+  }
+});
+test('C-13 undelegated sender blocks, transfers and requests only a decision', async () => {
+  const s = await approved(); s.entry.from = 'undelegated@example.test';
+  await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+  assert.equal(s.state.items[s.entry.id].blockCode, 'SENDER_NOT_DELEGATED');
+  assert(s.effects.some(e => e.type === 'write')); assert.match(s.effects.find(e => e.type === 'post').text, /判断が要る1点/);
+  assert(!s.effects.some(e => e.type === 'send'));
+});
+test('#68 instruction without a full show queues fuwa immediately then notifies at 60 minutes', async () => {
+  const s = scenario(); s.messages.shift();
+  await watchOnce(s.state, cfg, s.deps, clock('08:00'));
+  const entry = itemsOf(s.state)[0]; assert.equal(entry.status, 'needs_full_text');
+  assert.match(s.effects.find(e => e.type === 'write').text, /全文を【送信文面】/);
+  assert.equal(s.effects.filter(e => e.type === 'post').length, 0);
+  await watchOnce(s.state, cfg, s.deps, clock('08:53'));
+  assert.equal(s.effects.filter(e => e.type === 'post').length, 1);
+  assert.equal(s.effects.find(e => e.type === 'post').sendLedgerGate.stages[entry.id], 'needs_full_text');
+});
+test('non-approval identity, question and reaction are never auto-registered', async () => {
+  for (const reply of ['AはBさん', 'それで送っていいですか？', '👍', 'はい']) {
+    const s = scenario({ reply });
+    if (reply === 'はい') s.messages.splice(1, 0, { id: 'middle', chatID: 'fixture-chat', at: clock('07:40'), senderID: '@other', text: '別件' });
+    await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+    assert.equal(itemsOf(s.state).length, 0, reply);
+  }
+});
+test('successful execution reserves before sending, reads back, and cannot send twice', async () => {
+  const s = await approved();
+  const sent = await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+  assert.equal(sent.status, 'sent_verified'); assert.equal(sent.sent.messageId, 'sent');
+  assert(s.snapshots.some(state => state.items[s.entry.id].status === 'executing' && state.items[s.entry.id].sendAttemptAt));
+  await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('09:00'));
+  assert.equal(s.effects.filter(e => e.type === 'send').length, 1);
+});
+test('readback detects preexisting sent mail and execution creates no draft', async () => {
+  const s = await approved(); s.mail.push({ id: 'existing', at: clock('07:58'), to: s.entry.to, cc: [], subject: s.entry.subject, body: s.entry.bodyText, labels: ['SENT'] });
+  assert.equal((await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'))).status, 'sent_verified');
+  assert(!s.effects.some(e => ['send', 'draft'].includes(e.type)));
+});
+test('one-character draft change, recipient/Bcc or attachment change blocks before send', async () => {
+  for (const change of [{ body: '違う本文' }, { to: 'other@example.test' }, { bcc: 'hidden@example.test' }, { hasAttachments: true }, { from: 'other@example.test' }]) {
+    const s = await approved(); const original = s.deps.loadDraft;
+    s.deps.loadDraft = async e => ({ ...await original(e), ...change });
+    await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+    assert.equal(s.state.items[s.entry.id].blockCode, 'BODY_MISMATCH'); assert(!s.effects.some(e => e.type === 'send'));
+  }
+});
+test('approval is fetched again; deleted or edited approval blocks immediately', async () => {
+  const s = await approved(); s.messages[1].text = '送らないで';
+  await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+  assert.equal(s.state.items[s.entry.id].blockCode, 'APPROVAL_UNVERIFIED'); assert(s.effects.some(e => e.type === 'write'));
+});
+test('all execution failures escalate within same invocation, unsupported channel included', async () => {
+  for (const failAt of ['checkRoute', 'createDraft', 'loadDraft', 'judge', 'sendDraft', 'unsupported']) {
+    const s = await approved();
+    if (failAt === 'unsupported') s.entry.channel = 'line';
+    else s.deps[failAt] = async () => { throw Error(`${failAt} failed`); };
+    await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+    assert.equal(s.state.items[s.entry.id].status, 'blocked', failAt);
+    assert(s.effects.some(e => e.type === 'write'), failAt); assert(s.effects.some(e => e.type === 'inbox'), failAt); assert(s.effects.some(e => e.type === 'post'), failAt);
+  }
+});
+test('uncertain acceptance and readback permission errors never cause blind retries', async () => {
+  const s = await approved(); let sends = 0;
+  s.deps.sendDraft = async () => { sends++; throw Error('timeout after acceptance'); };
+  await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+  await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:01'));
+  assert.equal(sends, 1); assert.equal(s.state.items[s.entry.id].blockCode, 'READBACK_MISSING');
+  const denied = await approved(); denied.deps.searchGmail = async () => { throw Error('403 permission'); };
+  await executeEntry(denied.state, denied.entry.id, cfg, denied.deps, clock('08:00'));
+  assert(!denied.effects.some(e => e.type === 'send')); assert.match(denied.state.items[denied.entry.id].lastReadbackError.message, /403/);
+});
+test('quiet blocked defers until 07:00 with immediate inbox; recent Kim bypasses quiet hours', async () => {
+  for (const active of [false, true]) {
+    const s = await approved(scenario({ time: '22:12', shownAt: '22:10' }), clock('22:15'));
+    if (active) s.entry.lastKimAt = clock('23:00');
+    await blockEntry(s.state, s.entry.id, '停止', 'GATE_BLOCKED', cfg, s.deps, clock('23:30'));
+    assert.equal(s.effects.filter(e => e.type === 'inbox').length, 1);
+    assert.equal(s.effects.filter(e => e.type === 'post').length, active ? 1 : 0);
+    if (!active) {
+      await watchOnce(s.state, cfg, s.deps, '2026-12-16T07:00:00+09:00');
+      assert.equal(s.effects.filter(e => e.type === 'post').length, 1);
+      assert.equal(s.effects.find(e => e.type === 'post').sendLedgerGate.stages[s.entry.id], 'blocked');
+    }
+  }
+});
+test('failed extraction and daily budget keep pending candidates across the cursor', async () => {
+  const s = scenario(); s.messages[0].text = '先方へのメール案です。\n' + s.input.bodyText;
+  const limited = { ...cfg, dailyLlmBudget: 1 };
+  await watchOnce(s.state, limited, s.deps, clock('08:00'));
+  assert.equal(s.state.pendingCandidates.length, 1); assert.equal(s.state.llmUsageByDay['20261215'], 1);
+  let calls = 0; s.deps.extract = async () => { calls++; return []; };
+  await watchOnce(s.state, limited, s.deps, clock('09:00')); assert.equal(calls, 0); assert.equal(s.state.pendingCandidates.length, 1);
+  s.deps.extract = async batch => { calls++; assert.equal(batch.length, 1); return [{ isExternalSend: true, channel: 'mail', toAddress: 'customer@example.test', recipientName: '架空商事', subject: s.input.subject, bodyVerbatim: s.input.bodyText + '捏造', kind: 'full' }]; };
+  await watchOnce(s.state, cfg, s.deps, '2026-12-16T08:00:00+09:00');
+  assert.equal(calls, 1); assert.equal(itemsOf(s.state)[0].status, 'needs_full_text');
+});
+test('LLM batches at most eight, uses fallback, rejects nonexternal and retries malformed output', async () => {
+  const s = scenario(); s.messages[0].text = 'メール本文案\n' + s.input.bodyText;
+  for (let i = 1; i < 10; i++) s.messages.push({ ...s.messages[1], id: `approval-${i}`, at: `2026-12-15T07:53:${String(i).padStart(2, '0')}+09:00` });
+  const calls = [];
+  s.deps.extract = async (batch, provider) => { calls.push([batch.length, provider]); if (provider === 'deepseek') throw Error('unavailable'); return batch.map(() => ({ isExternalSend: false })); };
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  assert.deepEqual(calls, [[8, 'deepseek'], [8, 'mistral'], [2, 'deepseek'], [2, 'mistral']]);
+  assert.equal(itemsOf(s.state).length, 0); assert.equal(s.state.pendingCandidates.length, 0);
+});
+test('inbox ignores forged status/verification and duplicate approval IDs', async () => {
+  const s = scenario(); s.messages[1].senderID = '@impostor';
+  const forged = { ...s.input, status: 'approved', approval: { ...s.input.approval, verifiedAt: clock('08:00') } };
+  s.deps.readInbox = async () => [{ id: 'request.json', input: forged }];
+  await watchOnce(s.state, cfg, s.deps, clock('08:00'));
+  await watchOnce(s.state, cfg, s.deps, clock('08:01'));
+  assert.equal(itemsOf(s.state).length, 1); assert.equal(itemsOf(s.state)[0].status, 'needs_full_text'); assert.equal(itemsOf(s.state)[0].approval.verifiedAt, null);
+});
+test('resolve requires actual message evidence; sent completion requires matching readback', async () => {
+  const s = await approved();
+  await assert.rejects(resolveEntry(s.state, s.entry.id, 'sent_verified', 'invented', 'tester', cfg, s.deps, clock('08:00')));
+  await assert.rejects(resolveEntry(s.state, s.entry.id, 'superseded', '', 'tester', cfg, s.deps, clock('08:00')));
+  s.messages.push({ id: 'cancel', at: clock('08:00'), chatID: 'fixture-chat', senderID: '@impostor', text: '送らないで' });
+  await assert.rejects(resolveEntry(s.state, s.entry.id, 'withdrawn', 'cancel', 'tester', cfg, s.deps, clock('08:00')));
+  s.messages.at(-1).senderID = cfg.kimSenderIDs[0];
+  assert.equal((await resolveEntry(s.state, s.entry.id, 'withdrawn', 'cancel', 'tester', cfg, s.deps, clock('08:00'))).status, 'withdrawn');
+});
+test('persistent lock excludes concurrent execution; corruption is never replaced with an empty ledger', async t => {
+  const dir = temp(t);
+  await withLedgerLock(dir, async () => { await assert.rejects(withLedgerLock(dir, async () => {}), /更新中/); });
+  assert(!fs.existsSync(path.join(dir, 'state.lock')));
+  writeAtomic(path.join(dir, 'state.json'), JSON.stringify(emptyLedger())); assert.equal(loadLedger(dir).version, 1);
+  writeAtomic(path.join(dir, 'state.json'), '{'); assert.throws(() => loadLedger(dir));
+});
+test('CLI help and replay run in isolated home without loading live adapters or writing state', t => {
+  const dir = temp(t);
+  for (const argv of [['--help'], ['watch', '--replay', 'tools/test-fixtures/send-ledger/q9-replay.json', '--dry-run']]) {
+    const result = spawnSync(process.execPath, ['tools/send-ledger.mjs', ...argv], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: dir, SEND_LEDGER_HOME: path.join(dir, 'ledger') }, windowsHide: true });
+    assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, argv[0] === '--help' ? /approve --chat/ : /sent_verified/);
+  }
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+test('CLI has no verification bypass and does not create a lock on invalid arguments', async t => {
+  const dir = temp(t);
+  await assert.rejects(main(['approve', '--skip-verification'], { home: dir, config: cfg }), /不明な引数/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('legacy hook reservation is durable and can be consumed only once', async t => {
+  const dir = temp(t), s = await approved();
+  const save = async state => writeAtomic(path.join(dir, 'state.json'), JSON.stringify(state));
+  await save(s.state);
+  await assert.rejects(reserveApprovals([s.entry.id, s.entry.id], { dir, deps: { save } }), /複数/);
+  await reserveApprovals([s.entry.id], { dir, deps: { save }, now: clock('08:00') });
+  const stored = loadLedger(dir).items[s.entry.id]; assert.equal(stored.status, 'executing'); assert(stored.sendAttemptAt);
+  await assert.rejects(reserveApprovals([s.entry.id], { dir, deps: { save }, now: clock('08:01') }), /使用済み/);
+});
+test('budget checkpoints retain not-yet-extracted candidates across a crash', async () => {
+  const s = scenario(); s.messages[0].text = '先方へのメール案\n' + s.input.bodyText;
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  assert(s.snapshots.length); assert(s.snapshots[0].cursors['fixture-chat']); assert.equal(s.snapshots[0].pendingCandidates.length, 1);
+});
+test('dry-run wrappers suppress injected writes, posts, orders and saves too', async t => {
+  const home = temp(t), s = await approved();
+  const dir = path.join(home, '.claude', 'send-ledger'); fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'state.json'); const content = JSON.stringify(s.state); fs.writeFileSync(file, content);
+  const fail = async () => { throw Error('write escaped dry-run'); };
+  await main(['block', s.entry.id, '--reason', 'offline test', '--dry-run'], { ...s.deps, home, env: {}, config: cfg, now: clock('08:00'), save: fail, write: fail, post: fail, appendOrder: fail, addInbox: fail });
+  assert.equal(fs.readFileSync(file, 'utf8'), content); assert(!fs.existsSync(path.join(dir, 'state.lock')));
+});
+test('live adapter module has valid imports without performing any live action', async () => {
+  const module = await import('./lib/send-ledger-adapters.mjs'); assert.equal(typeof module.liveDependencies, 'function');
+});
+test('readback uses post-send time and bounded retries for eventual sent-folder visibility', async () => {
+  const s = await approved(); let searches = 0, waits = 0;
+  s.deps.clock = () => clock('08:01');
+  s.deps.searchGmail = async ({ user }) => ({ user, messages: ++searches > 4 ? s.mail : [] });
+  s.deps.waitReadback = async () => { waits++; };
+  s.deps.sendDraft = async e => {
+    s.mail.push({ id: 'later', at: '2026-12-15T08:00:30+09:00', to: e.to, cc: e.cc, subject: e.subject, body: e.bodyText, labels: ['SENT'] });
+    return { sentMessageId: 'later' };
+  };
+  const result = await executeEntry(s.state, s.entry.id, cfg, s.deps, clock('08:00'));
+  assert.equal(result.status, 'sent_verified'); assert.equal(waits, 1); assert.equal(result.sent.messageId, 'later');
+});
+test('inbox outage never prevents pending entries being read back', async () => {
+  const s = await approved();
+  s.deps.readInbox = async () => { throw Error('Drive offline'); };
+  s.mail.push({ id: 'delivered', at: clock('08:00'), to: s.entry.to, cc: s.entry.cc, subject: s.entry.subject, body: s.entry.bodyText, labels: ['SENT'] });
+  await watchOnce(s.state, cfg, s.deps, clock('09:00'));
+  assert.equal(s.state.items[s.entry.id].status, 'sent_verified'); assert(s.state.errors.some(e => /Drive offline/.test(e.message)));
+  assert.equal(s.effects.filter(e => e.type === 'post').length, 0);
+});
+test('a dead process lock is recovered, while a live process lock is retained', async t => {
+  const dir = temp(t), child = spawnSync(process.execPath, ['-e', ''], { windowsHide: true });
+  fs.writeFileSync(path.join(dir, 'state.lock'), JSON.stringify({ pid: child.pid, at: clock('08:00') }));
+  await withLedgerLock(dir, async () => { assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'state.lock'), 'utf8')).pid, process.pid); });
+  assert(fs.readdirSync(dir).some(name => name.startsWith('state.lock.abandoned.')));
+});

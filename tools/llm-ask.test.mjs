@@ -91,21 +91,26 @@ test('CLI pins Gemini for classification and falls back when it hangs', async t 
   fs.writeFileSync(mock, `
     globalThis.fetch = async (url, init) => {
       console.error('FETCH ' + new URL(url).hostname);
-      if (url.includes('generativelanguage')) return new Promise(() => {});
+      if (url.includes('generativelanguage')) {
+        init.signal.addEventListener('abort', () => console.error('ABORT Gemini'));
+        return new Promise(() => {});
+      }
       const prompt = JSON.parse(init.body).messages.at(-1).content;
       return new Response(JSON.stringify({ choices: [{ message: { content: prompt } }] }));
     };
   `);
-  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--model', 'gemini-fixture', '--category', 'classification', '--prefer-provider', '--per-provider-timeout-ms', '40', '--no-persist', 'exact prompt'];
+  // Allow CI scheduling overhead for the successful mock. Keep the
+  // short deadline checks in llm-fallback.test.mjs and verify abort here.
+  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--model', 'gemini-fixture', '--category', 'classification', '--prefer-provider', '--per-provider-timeout-ms', '500', '--no-persist', 'exact prompt'];
   const options = { timeout: 10000, env: { ...callerEnv, ORGIAST_HOME: dir, GEMINI_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' } };
   const { stdout, stderr } = await execute(process.execPath, base, options);
   assert.equal(stdout.trim(), 'exact prompt');
-  const calls = stderr.split(/\r?\n/).filter(line => line.startsWith('FETCH '));
-  assert.deepEqual(calls, ['FETCH generativelanguage.googleapis.com', 'FETCH api.groq.com']);
-  assert.match(stderr, /timeout after 40ms/);
+  const calls = stderr.split(/\r?\n/).filter(line => line.startsWith('FETCH ') || line === 'ABORT Gemini');
+  assert.deepEqual(calls, ['FETCH generativelanguage.googleapis.com', 'ABORT Gemini', 'FETCH api.groq.com']);
+  assert.match(stderr, /gemini:gemini-fixture timeout after 500ms/);
   assert.equal(fs.existsSync(path.join(dir, '.claude', 'executor-usage.jsonl')), false);
   await assert.rejects(execute(process.execPath, [...base, '--no-fallback'], options), error => {
-    assert.match(error.stderr, /timeout after 40ms/);
+    assert.match(error.stderr, /gemini:gemini-fixture timeout after 500ms/);
     assert.doesNotMatch(error.stderr, /FETCH api.groq.com/);
     return error.code === 1;
   });

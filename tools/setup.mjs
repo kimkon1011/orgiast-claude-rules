@@ -449,6 +449,26 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       results.push({ item: { id: 'gbreports-sync', severity: 'required', description: outcome.description }, ...outcome });
       diag.end('gbreports-sync', outcome.status);
     }
+    if (converge && !valueAfter('--manifest')) {
+      const id = 'order-poll-stale-release';
+      const description = 'order ポーラー古ロック自動解除';
+      diag.begin(id);
+      let outcome;
+      try {
+        const { patchAll } = await import('./order-poll-stale-patch.mjs');
+        const patches = patchAll({ toolsDir: path.join(home, '.claude', 'tools'), dryRun: argv.includes('--dry-run') });
+        const failed = patches.filter(p => p.status === 'NG');
+        outcome = {
+          description: `${description}（対象${patches.length}件、NG${failed.length}件）`,
+          status: failed.length ? 'NG' : 'OK', checked: true, repaired: patches.some(p => p.changed),
+          reason: failed.map(p => `${path.basename(p.file)} ${p.reason}`).join(', '),
+        };
+      } catch (error) {
+        outcome = { description, status: 'NG', checked: true, repaired: false, reason: error.message };
+      }
+      results.push({ item: { id, severity: 'required', description: outcome.description }, ...outcome });
+      diag.end(id, outcome.status);
+    }
     diag.begin('emit');
     emit(results);
     diag.end('emit', 'ok');

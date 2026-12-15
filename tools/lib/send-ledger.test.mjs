@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyApproval, readback, getMessageById, extractBodyFromShown, decide, transition, findLedgerApproval, findLedgerApprovalByBody, buildKimPost, buildExecutorOrder, buildFuwaOutbox, contentMatch, extractExcerpts, resolveAddress, matchChat, normalizeSubject } from './send-ledger.mjs';
+import { verifyApproval, readback, getMessageById, extractBodyFromShown, decide, transition, findLedgerApproval, findLedgerApprovalByBody, buildKimPost, buildExecutorOrder, buildFuwaOutbox, contentMatch, extractExcerpts, resolveAddress, matchChat, normalizeSubject, recipientNameTokens, isInternalRecipient, supersedeRelated } from './send-ledger.mjs';
 import { cfg, clock, scenario, approved } from '../test-fixtures/send-ledger/helpers.mjs';
 
 test('global chat readback finds an ambiguous destination using bounded excerpts, without granting approval', async () => {
@@ -46,6 +46,28 @@ test('unknown subjects display a reply hint or an unconfirmed label', async () =
   const { entry } = await approved();
   assert.match(buildKimPost({ ...entry, subject: '不明（本文内に件名記載なし）' }, 'unsent60', clock('09:00')), /件名：\（件名未確認\）/);
   assert.match(buildKimPost({ ...entry, subject: '', isThreadReply: true }, 'unsent60', clock('09:00')), /件名：\（既存スレッドへの返信\）/);
+});
+
+test('recipient words remove organization titles and merge only a later approved send into needs_full_text', async () => {
+  assert.deepEqual(recipientNameTokens('丸山社長, 加藤'), ['丸山', '加藤']);
+  assert.deepEqual(recipientNameTokens('株式会社ビッグ東北 代表取締役 丸山様、加藤様'), ['ビッグ東北', '丸山', '加藤']);
+  assert.deepEqual(recipientNameTokens('川村さんグループ'), ['川村']);
+  const s = await approved();
+  const old = { ...structuredClone(s.entry), id: 'old', status: 'needs_full_text', toName: '丸山社長, 加藤', approval: { ...s.entry.approval, approvalAt: clock('07:00') } };
+  const later = { ...structuredClone(s.entry), id: 'later', status: 'approved', toName: '株式会社ビッグ東北 代表取締役 丸山様、加藤様', approval: { ...s.entry.approval, approvalAt: clock('07:53') } };
+  const approvedOld = { ...structuredClone(old), id: 'approved-old', status: 'approved' };
+  const state = { ...s.state, items: { old, later, 'approved-old': approvedOld } };
+  supersedeRelated(state, later, clock('08:00'));
+  assert.equal(state.items.old.status, 'superseded'); assert.equal(state.items.old.evidence, later.id); assert.equal(state.items.old.statusReason, '同じ送信');
+  assert.equal(state.items['approved-old'].status, 'approved');
+});
+
+test('internal recipients require all name words or all addresses to be internal', () => {
+  assert.equal(isInternalRecipient({ toName: '佐藤さん' }, cfg), true);
+  assert.equal(isInternalRecipient({ to: ['member@orgiast.jp'] }, cfg), true);
+  assert.equal(isInternalRecipient({ to: ['masuda.orgiast@gmail.com'] }, cfg), true);
+  assert.equal(isInternalRecipient({ toName: '川村さん、佐藤さん' }, cfg), false);
+  assert.equal(isInternalRecipient({ to: ['member@orgiast.jp', 'customer@example.test'] }, cfg), false);
 });
 
 test('approval requires exact body, real Kim sender, earlier AI show and same chat', async () => {

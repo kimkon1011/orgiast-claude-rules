@@ -186,6 +186,12 @@ export async function realReplay(options, { extract = extractWithLlm, emit = con
       aliasKeys: entry.history.filter(h => h.previousApprovalMessageID).map(h => `${entry.approval.chatID}:${h.previousApprovalMessageID}`),
       observedSent: sent, falseNotices, unverifiableNotices: sent ? 0 : notices.length });
   }
+  for (const entry of entries) {
+    const linked = entries.find(candidate => candidate.id === entry.evidence);
+    const resolvedAt = [entry.observedSent?.at, linked?.approval?.approvalAt].filter(Boolean).map(Date.parse).filter(Number.isFinite);
+    entry.staleInbox = effects.filter(effect => effect.type === 'inbox' && effect.stage === 'needs_full_text' && effect.id === entry.id
+      && resolvedAt.some(at => at <= Date.parse(effect.at))).length;
+  }
   const expectations = evaluateExpectations(expected, entries, effects);
   const usageFile = path.join(out, 'llm-usage.jsonl');
   const usageRows = fs.existsSync(usageFile) ? fs.readFileSync(usageFile, 'utf8').split('\n').filter(Boolean).map(JSON.parse) : [];
@@ -193,7 +199,8 @@ export async function realReplay(options, { extract = extractWithLlm, emit = con
     initialAttempts: usageRows.filter(r => r.attempt === 0).length, retries: usageRows.filter(r => r.attempt > 0).length,
     recordedUsd: usageRows.reduce((sum, row) => sum + (Number(row.usd) || 0), 0) };
   const result = { from: iso(start), to: iso(end), stepMinutes: step / minute, synthesis, entries, effects, expectations,
-    falseNotices: entries.reduce((n, e) => n + e.falseNotices, 0), unverifiableNotices: entries.reduce((n, e) => n + e.unverifiableNotices, 0),
+    falseNotices: entries.reduce((n, e) => n + e.falseNotices, 0), staleInbox: entries.reduce((n, e) => n + e.staleInbox, 0),
+    unverifiableNotices: entries.reduce((n, e) => n + e.unverifiableNotices, 0),
     kimPosts: effects.filter(e => e.type === 'post').length,
     kimPostsByEntry: entries.map(e => ({ id: e.id, key: e.key, toName: e.toName,
       posts: effects.filter(x => x.type === 'post' && x.ids.includes(e.id)).map(x => ({ at: x.at, stage: x.stages[e.id] })) })),
@@ -201,9 +208,9 @@ export async function realReplay(options, { extract = extractWithLlm, emit = con
     scenario: fs.existsSync(scenarioFile) ? { path: scenarioFile, sha256: hash(scenario), notes: scenario.notes || [] } : null,
     pendingCandidates: state.pendingCandidates.map(c => c.key), inputs: Object.fromEntries(['beeper', 'targets', 'gmail', 'expect'].filter(k => options[k]).map(k => [k, { path: path.resolve(options[k]), sha256: hash(readJson(options[k])) }])) };
   const cell = text => String(text ?? '').replace(/[\r\n|]/g, ' ');
-  const md = ['# 送信台帳 実データ再生 v3', '', `期間: ${result.from} 〜 ${result.to} / ${result.stepMinutes}分刻み（既知の実行時刻も再生）`,
-    `LLM呼出し: ${calls} / キャッシュ利用: ${cacheHits} / falseNotices: ${result.falseNotices} / unverifiableNotices: ${result.unverifiableNotices} / 金さんへの投稿: ${result.kimPosts}`, '',
-    'falseNoticesは送信実績以降のpost/inbox件数。unverifiableNoticesは最終スナップショットで送信実績を確認できない件へのpost/inbox件数（未送信への正しい通知も含み、誤報数とは区別）。', '', ...synthesis, '',
+  const md = ['# 送信台帳 実データ再生 v4', '', `期間: ${result.from} 〜 ${result.to} / ${result.stepMinutes}分刻み（既知の実行時刻も再生）`,
+    `LLM呼出し: ${calls} / キャッシュ利用: ${cacheHits} / falseNotices: ${result.falseNotices} / staleInbox: ${result.staleInbox} / unverifiableNotices: ${result.unverifiableNotices} / 金さんへの投稿: ${result.kimPosts}`, '',
+    'falseNoticesは送信実績以降のpost/inbox件数。staleInboxはneeds_full_textのinbox時点で、その件または統合先が送信済み・承認済みだった件数。unverifiableNoticesは最終スナップショットで送信実績を確認できない件へのpost/inbox件数（未送信への正しい通知も含み、誤報数とは区別）。', '', ...synthesis, '',
     `全再生の利用記録: 初回試行 ${usageSummary.initialAttempts} / API再試行 ${usageSummary.retries} / 記録料金 $${usageSummary.recordedUsd.toFixed(6)}`, '',
     '| 承認キー | 宛先 | 最終状態 | 送信実績 | 振り替え | Beeper投稿数 |', '| --- | --- | --- | --- | --- | --- |',
     ...entries.map(e => `| ${cell(e.key)} | ${cell(e.toName)} | ${e.status} | ${e.sent?.messageId || ''} | ${e.escalations.map(x => x.target || '段終了').join(' → ')} | ${effects.filter(x => x.type === 'post' && x.ids.includes(e.id)).length} |`),
@@ -214,7 +221,7 @@ export async function realReplay(options, { extract = extractWithLlm, emit = con
     '受け皿はすべて記録のみ。送信済みはスナップショット実績だけで判定。Beeper通知は本物のbeeperSend/sendLedgerGateを通し、送信関数を記録に置換。', ''].join('\n');
   writeAtomic(path.join(out, 'real-replay-result.json'), JSON.stringify(result, null, 2) + '\n');
   writeAtomic(path.join(out, 'real-replay-result.md'), md);
-  log(`${now} result PASS=${expectations.filter(e => e.pass).length} FAIL=${expectations.filter(e => !e.pass).length} falseNotices=${result.falseNotices} unverifiableNotices=${result.unverifiableNotices} kimPosts=${result.kimPosts} llmCalls=${calls} cacheHits=${cacheHits}`);
+  log(`${now} result PASS=${expectations.filter(e => e.pass).length} FAIL=${expectations.filter(e => !e.pass).length} falseNotices=${result.falseNotices} staleInbox=${result.staleInbox} unverifiableNotices=${result.unverifiableNotices} kimPosts=${result.kimPosts} llmCalls=${calls} cacheHits=${cacheHits}`);
   return result;
 }
 export async function main(argv = process.argv.slice(2)) {
@@ -226,6 +233,6 @@ export async function main(argv = process.argv.slice(2)) {
   }
   for (const key of ['beeper', 'targets', 'gmail', 'from', 'to', 'llm-cache', 'out']) if (!options[key]) throw Error(`--${key}が必要です`);
   const result = await realReplay(options);
-  return result.expectations.some(e => !e.pass) || result.pendingCandidates.length || result.falseNotices ? 1 : 0;
+  return result.expectations.some(e => !e.pass) || result.pendingCandidates.length || result.falseNotices || result.staleInbox ? 1 : 0;
 }
 if (isEntry(import.meta.url)) main().then(code => { process.exitCode = code; }).catch(error => { console.error(error); process.exitCode = 1; });

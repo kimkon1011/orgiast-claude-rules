@@ -56,22 +56,52 @@ export function matchChat(toName, chats) {
   const matches = chats.filter(c => title(c) && (title(c).includes(wanted) || wanted.includes(title(c)) || tokens.some(t => title(c).includes(t))));
   return matches.length === 1 ? matches[0] : null;
 }
+const recipientStopWords = [
+  '特定非営利活動法人', '一般社団法人', '一般財団法人', '公益社団法人', '公益財団法人', '社会福祉法人',
+  '代表取締役', '合同会社', '株式会社', '有限会社', '合資会社', '合名会社', '医療法人', '学校法人', 'NPO法人',
+  '取締役', 'ご担当者', '担当者', 'グループ', '御中', '社長', '部長', '課長', '代表', '様', 'さん',
+];
+export function recipientNameTokens(value) {
+  let normalized = normalizeRecipient(value);
+  for (const word of recipientStopWords) normalized = normalized.replaceAll(word, '|');
+  return [...new Set(normalized.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ーA-Za-z0-9]+/gu) || [])]
+    .map(token => token.toLowerCase()).filter(token => [...token].length >= 2);
+}
+const tokenMatches = (left, right) => left === right || left.includes(right) || right.includes(left);
+export function isInternalRecipient(input, cfg) {
+  const internal = cfg.internalRecipients || {};
+  const names = [
+    ...(internal.lineDisplayNames || []), ...(internal.names || []), ...(cfg.staffAddresses?.names || []),
+    ...(cfg.staffAddresses?.addresses || []).filter(value => value && typeof value === 'object').flatMap(value => [value.name, value.displayName]),
+  ].filter(Boolean).flatMap(recipientNameTokens);
+  const recipientTokens = recipientNameTokens(input.toName || input.targetName || '');
+  if (recipientTokens.length && recipientTokens.every(token => names.some(name => tokenMatches(token, name)))) return true;
+  const recipientAddresses = addresses([input.to, input.cc]);
+  if (!recipientAddresses.length) return false;
+  const known = new Set([...(internal.emailAddresses || []), ...(cfg.staffAddresses?.addresses || [])]
+    .map(value => typeof value === 'string' ? value : value?.address || value?.email).filter(Boolean).map(value => value.toLowerCase()));
+  const domains = new Set((internal.emailDomains || []).map(value => String(value).toLowerCase().replace(/^@/, '')));
+  return recipientAddresses.every(address => known.has(address) || domains.has(address.split('@').at(-1)));
+}
 export function supersedeRelated(state, entry, now) {
   if (!['approved', 'sent_verified'].includes(entry.status)) return;
   for (const old of itemsOf(state)) {
-    const replacesUnsent = old.status === 'approved' && !old.sendAttemptAt && !old.sent?.messageId
-      && /差し替え文面/.test(entry.approval.kimQuote || '') && old.channel === entry.channel
-      && ms(entry.approval.shownAt) > ms(old.approval.approvalAt);
-    if (old.id === entry.id || old.status !== 'needs_full_text' && !replacesUnsent || old.approval.chatID !== entry.approval.chatID
-      || ms(old.approval.approvalAt) > ms(entry.approval.approvalAt)
-      || Math.abs(ms(old.createdAt) - ms(entry.createdAt)) > 24 * 3600000) continue;
-    const name = normalizeRecipient(entry.toName);
-    if (name && name !== '宛先未確認' && name === normalizeRecipient(old.toName)
-      || replacesUnsent && entry.presentedToName && normalizeRecipient(entry.presentedToName) === normalizeRecipient(old.presentedToName)
-      || entry.approval.shownMessageID && entry.approval.shownMessageID === old.approval.shownMessageID) {
+    const oldAt = ms(old.approval.approvalAt || old.createdAt), laterAt = ms(entry.approval.approvalAt || entry.createdAt);
+    if (old.id === entry.id || old.approval.chatID !== entry.approval.chatID
+      || !Number.isFinite(oldAt) || !Number.isFinite(laterAt) || laterAt <= oldAt || laterAt - oldAt > 24 * 3600000) continue;
+    // Preserve the pre-existing, explicit replacement path for an unsent approved
+    // draft. The broader recipient-word rule below applies only to needs_full_text.
+    const explicitReplacement = old.status === 'approved' && !old.sendAttemptAt && !old.sent?.messageId
+      && /差し替え文面|訂正文/.test(entry.approval.kimQuote || '') && old.channel === entry.channel
+      && entry.presentedToName && normalizeRecipient(entry.presentedToName) === normalizeRecipient(old.presentedToName);
+    const oldTokens = recipientNameTokens(old.toName), laterTokens = recipientNameTokens(entry.toName);
+    if (explicitReplacement || old.status === 'needs_full_text' && oldTokens.some(token => laterTokens.includes(token))) {
       state.items[old.id] = transition(old, 'superseded', '同じ送信', now, { evidence: entry.id });
     }
   }
+}
+export function reconcileSuperseded(state, now) {
+  for (const entry of itemsOf(state)) supersedeRelated(state, entry, now);
 }
 export function jst(now) {
   const d = new Date(ms(now) + 9 * 3600000);
@@ -307,7 +337,10 @@ export function decide(now, entry, cfg) {
   };
   if (entry.status === 'needs_full_text') {
     if (!escalations.some(e => e.cause === 'needs_full_text')) transfer('fuwa', 'needs_full_text');
-    if (!notices.some(n => n.stage === 'needs_full_text' && n.inbox)) actions.push({ type: 'inbox', stage: 'needs_full_text' });
+    const registeredAge = (ms(now) - ms(entry.createdAt)) / minute;
+    if (registeredAge >= cfg.unsentAlertMinutes && !notices.some(n => n.stage === 'needs_full_text' && n.inbox)) {
+      actions.push({ type: 'inbox', stage: 'needs_full_text' });
+    }
     return actions;
   }
   const hostTried = escalations.some(e => e.target === cfg.hostPC && e.attempted !== false) || entry.executionAttempts?.some(e => e.executor === cfg.hostPC && currentAttempt(e));

@@ -63,6 +63,7 @@ test('replacement readback repairs a self-check source and closes only the match
   const original = '架空さん、見本さん\n\nこちらは旧日程についてご相談するための文面です。\n関係者と調整のうえで進め方をお知らせいただけますか。';
   s.messages[0].text = original;
   const old = await registerApproval(s.state, { ...s.input, channel: 'line', to: 'LINEグループ', toName: 'LINEグループ', bodyText: original }, cfg, s.deps, clock('08:00'));
+  old.status = 'needs_full_text'; old.toName = '架空さん、見本さん'; old.approval.kind = 'summary_only'; old.approval.verifiedAt = null;
   const replacement = '架空さん、見本さん\n\nこちらは日程確定後の新たな条件についてご案内する文面です。\n関係者全員に新たな搬入日と搬出日をお知らせいたします。';
   s.messages.push(
     { id: 'replacement', chatID: 'fixture-chat', senderID: '@muse_assistant_fixture', at: clock('08:01'), text: replacement },
@@ -70,9 +71,10 @@ test('replacement readback repairs a self-check source and closes only the match
     { id: 'replace-approval', chatID: 'fixture-chat', senderID: cfg.kimSenderIDs[0], at: clock('08:05'), text: '下の差し替え文面でLINEグループへ送って' });
   s.deps.extract = async batch => batch.map(() => ({ isExternalSend: true, recipientName: '架空さん、見本さん', channel: 'line', shownMessageID: 'self-check', kind: 'summary_only', bodyVerbatim: '' }));
   s.deps.searchMessages = async () => ({ items: [{ id: 'sent-replacement', chatID: 'target', text: replacement, isSender: true, at: clock('08:06') }] });
-  s.state.items.unrelated = structuredClone({ ...old, id: 'unrelated', toName: '別グループ', presentedToName: '別の方様' });
-  s.state.items.attempted = structuredClone({ ...old, id: 'attempted', sendAttemptAt: clock('08:00') });
-  s.state.items.otherChat = structuredClone({ ...old, id: 'otherChat', approval: { ...old.approval, chatID: 'another-approval' } });
+  const fullApproval = { ...old.approval, kind: 'full', verifiedAt: clock('08:00') };
+  s.state.items.unrelated = structuredClone({ ...old, id: 'unrelated', status: 'approved', toName: '別グループ', presentedToName: '別の方様', approval: fullApproval });
+  s.state.items.attempted = structuredClone({ ...old, id: 'attempted', status: 'approved', sendAttemptAt: clock('08:00'), approval: fullApproval });
+  s.state.items.otherChat = structuredClone({ ...old, id: 'otherChat', status: 'approved', approval: { ...fullApproval, chatID: 'another-approval' } });
   await watchOnce(s.state, cfg, s.deps, clock('08:15'));
   const entry = itemsOf(s.state).find(e => e.approval.approvalMessageID === 'replace-approval');
   assert.equal(entry.status, 'sent_verified'); assert.equal(entry.approval.shownMessageID, 'replacement');
@@ -121,7 +123,7 @@ test('C-13 undelegated sender blocks, transfers and requests only a decision', a
   assert(s.effects.some(e => e.type === 'write')); assert.match(s.effects.find(e => e.type === 'post').text, /判断が要る1点/);
   assert(!s.effects.some(e => e.type === 'send'));
 });
-test('#68 instruction without a full show queues fuwa and one inbox immediately, never posts to Beeper', async () => {
+test('#68 instruction without a full show queues fuwa immediately and one inbox only after 60 minutes', async () => {
   const s = scenario(); s.messages.shift();
   await watchOnce(s.state, cfg, s.deps, clock('08:00'));
   const entry = itemsOf(s.state)[0]; assert.equal(entry.status, 'needs_full_text');
@@ -129,7 +131,33 @@ test('#68 instruction without a full show queues fuwa and one inbox immediately,
   assert.equal(s.effects.filter(e => e.type === 'post').length, 0);
   await watchOnce(s.state, cfg, s.deps, clock('08:53'));
   assert.equal(s.effects.filter(e => e.type === 'post').length, 0);
+  assert.equal(s.effects.filter(e => e.type === 'inbox' && e.stage === 'needs_full_text').length, 0);
+  await watchOnce(s.state, cfg, s.deps, clock('09:00'));
   assert.equal(s.effects.filter(e => e.type === 'inbox' && e.stage === 'needs_full_text').length, 1);
+});
+
+test('needs_full_text rereads excerpts and merges later approval immediately before a due inbox', async () => {
+  const s = scenario(); s.messages.shift();
+  await watchOnce(s.state, cfg, s.deps, clock('08:00'));
+  const partial = itemsOf(s.state)[0]; partial.toName = '川村';
+  const sentText = 'こちらの予定について関係者へ共有するための十分に長い匿名化された文面です。\n当日の進行と集合時刻についてこの内容で確定したことをお知らせします。';
+  partial.excerpts = sentText.split('\n'); partial.channel = 'line'; partial.targetChatID = 'target';
+  s.messages.push({ id: 'sent-later', chatID: 'target', isSender: true, at: clock('08:59'), text: sentText });
+  await watchOnce(s.state, cfg, s.deps, clock('09:00'));
+  assert.equal(s.state.items[partial.id].status, 'sent_verified');
+  assert.equal(s.effects.filter(e => e.type === 'inbox' && e.stage === 'needs_full_text').length, 0);
+});
+
+test('auto intake discards internal addressees and removes their pending candidate', async () => {
+  const s = scenario();
+  s.messages[0].text = s.messages[0].text.replace('customer@example.test / 経路: mail', '佐藤さん / 経路: line');
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  assert.equal(itemsOf(s.state).length, 0); assert.equal(s.state.pendingCandidates.length, 0);
+  assert(s.effects.length === 0); assert(s.snapshots.length === 0);
+  const existing = await approved(); existing.entry.toName = '佐藤さん'; existing.entry.to = [];
+  existing.deps.discoverChats = async () => [];
+  await watchOnce(existing.state, cfg, existing.deps, clock('08:00'));
+  assert.equal(itemsOf(existing.state).length, 0);
 });
 test('non-approval identity, question and reaction are never auto-registered', async () => {
   for (const reply of ['AはBさん', 'それで送っていいですか？', '👍', 'はい']) {

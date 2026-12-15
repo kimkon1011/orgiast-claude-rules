@@ -6,12 +6,16 @@ import { isEntry } from './is-entry.mjs';
 import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel, normalizeRecipient } from './lib/send-approval.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
   verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
-  hashBody, addresses, sameAddresses, jst, findLedgerApproval, extractExcerpts, supersedeRelated, resolveAddress, applyResolvedAddress, mailAt } from './lib/send-ledger.mjs';
+  hashBody, addresses, sameAddresses, jst, findLedgerApproval, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
+  resolveAddress, applyResolvedAddress, mailAt } from './lib/send-ledger.mjs';
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const iso = now => new Date(now).toISOString();
 export function loadConfig() {
-  return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)) };
+  const optional = url => { try { return readJson(url); } catch (error) { if (error.code !== 'ENOENT') throw error; return {}; } };
+  return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)),
+    internalRecipients: readJson(new URL('../config/internal-senders.json', import.meta.url)),
+    staffAddresses: optional(new URL('../config/staff-addresses.json', import.meta.url)) };
 }
 export function ledgerDirectory({ home = process.env.ORGIAST_HOME || os.homedir(), env = process.env } = {}) {
   return env.SEND_LEDGER_HOME || path.join(home, '.claude', 'send-ledger');
@@ -69,6 +73,10 @@ function noteError(state, scope, error, now) {
   state.errors = [...state.errors.filter(e => e.scope !== scope), { at: iso(now), scope, message: error.message }].slice(-50);
 }
 export async function registerApproval(state, input, cfg, deps, now) {
+  if (isInternalRecipient(input, cfg)) {
+    deps.emit?.(`${iso(now)} intake-discard internal-recipient ${input.toName || input.to || ''}`);
+    return null;
+  }
   const approval = input.approval || input;
   const existing = itemsOf(state).find(e => e.approval.chatID === approval.chatID && (e.approval.approvalMessageID === approval.approvalMessageID
     || e.history.some(h => h.previousApprovalMessageID === approval.approvalMessageID)));
@@ -240,6 +248,7 @@ export async function autoIntake(state, cfg, deps, now) {
       }
       if (x.kind !== 'full' || !['mail', 'line', 'messenger', 'beeper'].includes(normalizeChannel(x.channel))) input.bodyText = '';
       const e = await registerApproval(state, input, cfg, deps, now);
+      if (!e) { candidates.delete(c.key); continue; }
       e.isThreadReply ||= /既存[^\n。]*スレッド[^\n。]*返信/.test(context);
       e.lastKimAt = state.kimActivity[c.chat.chatID] || messageAt(c.reply);
       candidates.delete(c.key);
@@ -342,7 +351,9 @@ export async function escalate(state, id, cfg, deps, now) {
         deps.emit?.(`${iso(now)} transfer ${id} ${action.target || 'ladder-exhausted'} ${action.cause}`);
       } else if (action.type === 'inbox') {
         entry = state.items[id] = await readback(entry, cfg, deps, now);
-        if (!PENDING.has(entry.status)) { supersedeRelated(state, entry, now); break; }
+        reconcileSuperseded(state, now);
+        entry = state.items[id];
+        if (!PENDING.has(entry.status) || !decide(now, entry, cfg).some(candidate => candidate.type === 'inbox' && candidate.stage === action.stage)) break;
         const text = buildKimPost(entry, action.stage, now);
         await deps.addInbox({ id, stage: action.stage, text, dedupeKey: `${id}:${action.stage}` });
         entry.kimNotices.push({ at: iso(now), stage: action.stage, chatID: entry.approval.chatID, result: 'inbox', inbox: true });
@@ -462,14 +473,21 @@ export async function watchOnce(state, cfg, deps, now) {
     catch (error) { noteError(state, `inbox:${request.id}`, error, now); }
   }
   try { await autoIntake(state, cfg, deps, now); } catch (error) { noteError(state, 'scan', error, now); }
-  for (const entry of itemsOf(state).filter(e => PENDING.has(e.status))) {
-    const checkedAt = deps.clock?.() || now;
-    const resolved = await resolveAddress(state.items[entry.id], cfg, deps, checkedAt);
-    const checked = state.items[entry.id] = await readback(resolved, cfg, deps, checkedAt);
-    supersedeRelated(state, checked, checkedAt);
-    if (entry.status !== checked.status) deps.emit?.(`${iso(checkedAt)} ${entry.id} ${checked.status}`);
-    await escalate(state, entry.id, cfg, deps, deps.clock?.() || now);
+  for (const entry of itemsOf(state)) {
+    if (!PENDING.has(entry.status) || !isInternalRecipient(entry, cfg)) continue;
+    delete state.items[entry.id];
+    deps.emit?.(`${iso(now)} intake-discard internal-recipient ${entry.toName || entry.to || ''}`);
   }
+  const pendingIds = itemsOf(state).filter(e => PENDING.has(e.status)).map(e => e.id);
+  for (const id of pendingIds) {
+    const checkedAt = deps.clock?.() || now;
+    const before = state.items[id];
+    const resolved = await resolveAddress(before, cfg, deps, checkedAt);
+    const checked = state.items[id] = await readback(resolved, cfg, deps, checkedAt);
+    if (before.status !== checked.status) deps.emit?.(`${iso(checkedAt)} ${id} ${checked.status}`);
+  }
+  reconcileSuperseded(state, deps.clock?.() || now);
+  for (const id of pendingIds) if (PENDING.has(state.items[id]?.status)) await escalate(state, id, cfg, deps, deps.clock?.() || now);
   await flushNotices(state, cfg, deps, deps.clock?.() || now);
   await deps.save(state, now);
   return state;
@@ -573,8 +591,9 @@ export async function main(argv = process.argv.slice(2), injected) {
         approval: { chatID: a.chat, approvalMessageID: a['approval-msg'], shownMessageID: a['shown-msg'] } };
       const shown = await getMessageById(a.chat, a['shown-msg'], { listMessages: io.listMessages, maxPages: cfg.scan.maxPages });
       input.bodyText = a['body-file'] ? fs.readFileSync(a['body-file'], 'utf8') : extractBodyFromShown(shown?.text, input) || '';
-      const entry = await registerApproval(state, input, cfg, io, now); await io.save(state, now); await escalate(state, entry.id, cfg, io, now);
-      console.log(JSON.stringify(entry, null, 2));
+      const entry = await registerApproval(state, input, cfg, io, now);
+      if (entry) { await io.save(state, now); await escalate(state, entry.id, cfg, io, now); }
+      console.log(JSON.stringify(entry || { discarded: true, reason: 'internal-recipient' }, null, 2));
     } else throw Error(`不明なコマンド: ${a.command}`);
     await io.save(state, now);
     return a.command === 'execute' && state.items[a.id]?.status === 'blocked' ? 1 : 0;

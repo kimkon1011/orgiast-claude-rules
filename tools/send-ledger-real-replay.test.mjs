@@ -38,7 +38,7 @@ test('anonymous real replay exercises the real Beeper gate, forced failure, snap
   const deps = { emit: () => {}, extract: async batch => { extracts++; return batch.map(() => ({ isExternalSend: true, recipientName: '架空商事', channel: 'mail', bodyVerbatim: body, shownMessageID: 'shown', kind: 'full' })); } };
   const result = await realReplay(options, deps);
   assert(result.expectations.every(e => e.pass), JSON.stringify(result.expectations));
-  assert.equal(result.falseNotices, 0); assert.equal(extracts, 1);
+  assert.equal(result.falseNotices, 0); assert.equal(result.staleInbox, 0); assert.equal(extracts, 1);
   assert(result.effects.some(e => e.type === 'post' && e.gate === 'beeperSend/sendLedgerGate exact-body passed'));
   assert(!result.effects.some(e => e.type === 'order'));
   for (const file of ['real-replay-log.txt', 'real-replay-result.json', 'real-replay-result.md']) assert(fs.existsSync(path.join(options.out, file)));
@@ -79,7 +79,7 @@ test('replay searches all target chats at their visible times and counts unverif
   assert.equal(chat.status, 'sent_verified'); assert.equal(chat.targetChatID, 'opaque-target');
   assert.equal(chat.sent.verifiedAt, new Date(at('08:30')).toISOString());
   assert.equal(chat.unverifiableNotices, 0); assert.equal(mail.unverifiableNotices, 2);
-  assert.equal(result.falseNotices, 0); assert.equal(result.unverifiableNotices, 2); assert.equal(result.kimPosts, 1);
+  assert.equal(result.falseNotices, 0); assert.equal(result.staleInbox, 0); assert.equal(result.unverifiableNotices, 2); assert.equal(result.kimPosts, 1);
   assert.equal(result.kimPostsByEntry.find(e => e.id === chat.id).posts.length, 0);
   assert.equal(result.kimPostsByEntry.find(e => e.id === mail.id).posts[0].stage, 'unsent60');
 });

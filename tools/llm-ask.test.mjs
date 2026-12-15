@@ -96,15 +96,16 @@ test('CLI pins Gemini for classification and falls back when it hangs', async t 
       return new Response(JSON.stringify({ choices: [{ message: { content: prompt } }] }));
     };
   `);
-  const base = ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--model', 'gemini-fixture', '--category', 'classification', '--prefer-provider', '--per-provider-timeout-ms', '40', '--no-persist', 'exact prompt'];
+  // The same deadline covers Groq's local state I/O on Windows before its mock fetch.
+  const base = timeoutMs => ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'gemini', '--model', 'gemini-fixture', '--category', 'classification', '--prefer-provider', '--per-provider-timeout-ms', String(timeoutMs), '--no-persist', 'exact prompt'];
   const options = { timeout: 10000, env: { ...callerEnv, ORGIAST_HOME: dir, GEMINI_API_KEY: 'test-only', GROQ_API_KEY: 'test-only' } };
-  const { stdout, stderr } = await execute(process.execPath, base, options);
+  const { stdout, stderr } = await execute(process.execPath, base(500), options);
   assert.equal(stdout.trim(), 'exact prompt');
   const calls = stderr.split(/\r?\n/).filter(line => line.startsWith('FETCH '));
   assert.deepEqual(calls, ['FETCH generativelanguage.googleapis.com', 'FETCH api.groq.com']);
-  assert.match(stderr, /timeout after 40ms/);
+  assert.match(stderr, /gemini:gemini-fixture timeout after 500ms/);
   assert.equal(fs.existsSync(path.join(dir, '.claude', 'executor-usage.jsonl')), false);
-  await assert.rejects(execute(process.execPath, [...base, '--no-fallback'], options), error => {
+  await assert.rejects(execute(process.execPath, [...base(40), '--no-fallback'], options), error => {
     assert.match(error.stderr, /timeout after 40ms/);
     assert.doesNotMatch(error.stderr, /FETCH api.groq.com/);
     return error.code === 1;

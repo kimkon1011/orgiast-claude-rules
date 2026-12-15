@@ -37,6 +37,8 @@
     "35": { "label": "発送計画の受取未確認と変更の未記録", "covers": [{ "type": "test", "path": "tools/premise-check.test.mjs" }, { "type": "test", "path": "tools/ship-plan-gate.test.mjs" }, { "type": "rt", "id": "RT-31" }] },
     "36": {"label": "付与エントリへのカード発行（マリオット）", "covers": [{"type": "test", "path": "tools/credential-card-gate.test.mjs"}, {"type": "fixture", "path": "tools/fixtures/credential-card-gate/cases.json", "ids": ["C07", "M07"]}]},
     "40": {"label": "同（ユナイテッド）の再発", "covers": [{"type": "test", "path": "tools/credential-card-gate.test.mjs"}, {"type": "fixture", "path": "tools/fixtures/credential-card-gate/cases.json", "ids": ["C08", "M08"]}]},
-    "42": { "label": "支払い手段の未整備で人に入力させて止まり、改善案も出さなかった", "covers": [{ "type": "test", "path": "tools/payment-readiness.test.mjs" }] }
+    "42": { "label": "支払い手段の未整備で人に入力させて止まり、改善案も出さなかった", "covers": [{ "type": "test", "path": "tools/payment-readiness.test.mjs" }] },
+    "43": { "label": "DWD一本化後に旧メール経路と人へのサインイン依頼が再発", "covers": [{ "type": "fixture", "path": "tools/fixtures/route-registry/cases.json", "ids": ["I43", "I24", "OLD-BROWSER", "OLD-CONNECTOR"] }, { "type": "test", "path": "tools/route-registry.test.mjs" }, { "type": "rt", "id": "RT-32" }] },
+    "44": { "label": "チャットの承認待ちが台帳から漏れて進捗確認で発覚", "covers": [{ "type": "fixture", "path": "tools/fixtures/approval-chat-watch/cases.json", "ids": ["a1", "k1", "k2", "n1"] }, { "type": "test", "path": "tools/approval-chat-watch.test.mjs" }, { "type": "rt", "id": "RT-33" }] }
   }
 }

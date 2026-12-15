@@ -191,3 +191,15 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - テスト方法：(1) `node --test tools/premise-check.test.mjs` が全件 pass (2) `node tools/premise-check.mjs eval --dir <gb-reports の kaizen-K001-testset>` で2社合議が全件一致 (3) その週の log の stop 件数・rechecked 件数・unmeasured 件数を数え、rechecked の理由を読む
 - 合格条件：(1)〜(3)を満たし、2社合議の不一致が0件、前提の崩れた行動の流出が0件、理由のない rechecked が0件、未調査の unmeasured が0件
 - 経緯：2026-12-14 事故35。同日4回、相手スレッドの最新事実と食い違う古い前提の行動を作成・送信・報告した。発送専用の前提検出 `ship-plan-gate premise` はこの関門に統合
+
+## RT-32 メールの現行経路を正本で判定し、移行中も旧経路・人へのサインイン依頼を差し戻す（事故43 K-043）
+- 仕組み：`config/route-registry.json`、`tools/route-registry.mjs`、ai-ask-interceptor の経路関門、beeper-send の読み戻し照合、browser-profile-ledger resolve の `--op`。
+- テスト方法：(1) `node tools/route-registry.mjs canary` が成功 (2) `node --test tools/route-registry.test.mjs` で匿名化事例の replay、shadow での差し戻し・order-014 追記各1回、停止設定・追記失敗・本文不一致・sealed の旧経路拒否を検証 (3) その週の `gb-reports/human-ask-intercepts/` の経路関門記録を数え、検出・差し戻し・エスカレーション・失敗と指示IDを照合する。
+- 合格条件：カナリアと全テストが通り、同じ発言の重複追記・重複送信が0件。運用の失敗件数と再試行結果が追跡できること。テストは一時ディレクトリと環境変数で隔離し、共有 gb-reports と実ユーザーの ~/.claude には書かない。
+- 経緯：2026-12-14 に DWD 一本化が決まった後、12/15 07:3x に旧ブラウザ経路のセッション切れを理由に、ふわが金さんへサインインを依頼した。
+
+## RT-33 ふわがチャットで出した承認待ちを台帳照合し、崩れる期限から逆算して知らせる（事故44 K-044）
+- 仕組み：`tools/approval-chat-watch.mjs`、`tools/lib/approval-chat-watch.mjs`、`config/approval-chat-watch.json`、予約タスク `OrgiastApprovalChatWatch`、beeper-send の `approvalGate`。
+- テスト方法：(1) `node --test tools/approval-chat-watch.test.mjs tools/beeper-send.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs` が全件 pass (2) 実データ eval が asks 13/13・progressQuestions 16/16・resolution 2/2・timeline 6/6 を2回連続で満たす (3) replay の summary で登録漏れ・夜間前倒し・進捗確認・解決を時系列確認する。
+- 合格条件：チャット由来の未決が機械台帳に必ず入り、20分後の登録漏れが1回だけ通知され、期限段階の投稿が夜間規則と上限を守り、別件の承認で閉じないこと。実データをリポジトリへ入れない。
+- 経緯：2026-12-14 16:29 の購入承認がふわのローカル台帳に登録されず、10分プッシュ対象外のまま、12/15 07:00 に金さんの進捗確認で発覚した。

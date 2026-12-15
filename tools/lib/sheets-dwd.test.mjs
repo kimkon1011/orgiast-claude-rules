@@ -369,10 +369,10 @@ test('既定のfetchImplはgwsFetch（既存のfetchImpl注入テストは全て
 });
 
 
-function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false, metadataScope = 'sheet'} = {}) {
+function appendHarness({beforeDelete, onRead, sleep = async () => {}, initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false, metadataScope = 'sheet'} = {}) {
   const state = shared || { values: structuredClone(initial), lock: null };
   const calls = [];
-  const client = createSheetsClient({getToken: async () => 'token', sleep: async () => {},
+  const client = createSheetsClient({getToken: async () => 'token', sleep,
     fetchImpl: async (url, options) => {
       calls.push({url, method: options.method, body: options.body && JSON.parse(options.body)});
       if (url.endsWith('?fields=developerMetadata,sheets.developerMetadata')) {
@@ -387,6 +387,7 @@ function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure
       }
       if (url.includes('?fields=')) return jsonResponse(200, {sheets: [{properties: {title: 'ledger', sheetId: 7, gridProperties: {rowCount}}}]});
       if (url.includes('/values/')) {
+        if (state.lock) onRead?.(state);
         if (readFailure && state.lock) throw readFailure;
         return jsonResponse(200, {values: structuredClone(state.values)});
       }
@@ -402,7 +403,13 @@ function appendHarness({initial = [['header']], afterWrite, beforeWrite, failure
         return jsonResponse(200, {replies: [{createDeveloperMetadata: {developerMetadata: state.lock}}]});
       }
       if (requests.length === 1 && requests[0].deleteDeveloperMetadata) {
-        assert.equal(requests[0].deleteDeveloperMetadata.dataFilter.developerMetadataLookup.metadataValue, state.lock.metadataValue);
+        const lookup = requests[0].deleteDeveloperMetadata.dataFilter.developerMetadataLookup;
+        const {metadataId, metadataKey, metadataValue} = state.lock;
+        assert.deepEqual(lookup, {metadataId, metadataKey, metadataValue});
+        beforeDelete?.(state);
+        if (!state.lock || !Object.entries(lookup).every(([key, value]) => state.lock[key] === value)) {
+          return jsonResponse(200, {replies: [{deleteDeveloperMetadata: {deletedDeveloperMetadata: []}}]});
+        }
         const deleted = state.lock; state.lock = null;
         return jsonResponse(200, {replies: [{deleteDeveloperMetadata: {deletedDeveloperMetadata: [deleted]}}]});
       }
@@ -511,6 +518,69 @@ test('concurrent status update of an existing row is not moved or overwritten', 
   const h = appendHarness({initial: [['header'], ['existing-id', 'pending']], beforeWrite: rows => { rows[1][1] = 'done'; }});
   await h.client.append('sheet', 'ledger!A:B', [['new-id', 'pending']]);
   assert.deepEqual(h.values(), [['header'], ['existing-id', 'done'], ['new-id', 'pending']]);
+});
+
+const lockedLedger = metadataValue => ({
+  values: [['header']],
+  lock: {metadataKey: 'orgiast.append.lock.v1.7', metadataValue, location: {sheetId: 7}},
+});
+const lockAt = time => `${new Date(time).toISOString()}|owner`;
+const ttl = 600_000;
+
+test('at ten minutes a matching stale lock is deleted, logged and acquired again', async t => {
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const log = t.mock.method(console, 'error', () => {});
+  const h = appendHarness({shared: lockedLedger(lockAt(now - ttl))});
+  await h.client.append('sheet', 'ledger!A:B', [['new']]);
+  const creates = h.calls.flatMap(c => c.body?.requests[0].createDeveloperMetadata?.developerMetadata || []);
+  assert.equal(creates.length, 2);
+  assert.match(creates[1].metadataValue, /^\d{4}-.+Z\|[0-9a-f-]{36}$/);
+  assert.equal(log.mock.callCount(), 1);
+  assert.match(log.mock.calls[0].arguments[0], /reclaimed stale append lock/);
+  assert.deepEqual(h.values(), [['header'], ['new']]);
+  assert.equal(h.state.lock, null);
+});
+
+test('a lock younger than ten minutes stays busy through the retry window', async () => {
+  const waits = [];
+  const value = lockAt(Date.now() - 540_000);
+  const h = appendHarness({shared: lockedLedger(value), sleep: async ms => waits.push(ms)});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /append lock busy/);
+  assert.equal(waits.length, 5);
+  assert.equal(h.state.lock.metadataValue, value);
+  assert.equal(dataWrites(h).length, 0);
+});
+
+test('replacement between stale lookup and delete survives and is not logged as reclaimed', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  const replacement = lockAt(Date.now());
+  const h = appendHarness({shared: lockedLedger(lockAt(Date.now() - ttl)),
+    beforeDelete: state => { state.lock.metadataValue = replacement; }});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /append lock busy/);
+  assert.equal(h.state.lock.metadataValue, replacement);
+  assert.equal(log.mock.callCount(), 0);
+  assert.equal(dataWrites(h).length, 0);
+});
+
+test('a legacy UUID must stay unchanged for ten minutes before reclamation', async t => {
+  const start = Date.now();
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  const h = appendHarness({shared: lockedLedger('12345678-1234-4567-89ab-123456789abc'),
+    sleep: async ms => { now += ms; },
+    beforeDelete: () => assert.equal(now - start, ttl)});
+  await h.client.append('sheet', 'ledger!A:B', [['new']]);
+  assert.equal(dataWrites(h).length, 1);
+});
+
+test('a writer suspended past its lease cannot overwrite a later row', async t => {
+  const h = appendHarness({onRead: () => {
+    const later = Date.now() + ttl + 1000;
+    t.mock.method(Date, 'now', () => later);
+  }});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /lock expired/);
+  assert.equal(dataWrites(h).length, 0);
 });
 
 test('sheet-scoped busy lock is found even when spreadsheet-scoped metadata is empty', async () => {

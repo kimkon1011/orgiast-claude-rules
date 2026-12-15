@@ -62,6 +62,24 @@ test('PowerShellの単一プロセスJSONも配列に正規化する', () => {
   assert.deepEqual(runningHourlyProcesses({ platform: 'win32', exec: () => 'null' }), []);
 });
 
+test('プロセス列挙のタイムアウト・失敗・不正JSONは未知扱いにして二重再開を防ぐ', async t => {
+  for (const failure of [
+    Object.assign(new Error('spawnSync powershell.exe ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+    new Error('Get-CimInstance failed'),
+  ]) assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => { throw failure; } }), null);
+  assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => '{bad json' }), null);
+  assert.equal(sessionIsRunning('possibly-active', null), true);
+
+  const home = homeFor(t), project = path.join(home, '.claude', 'projects', 'fixture');
+  fs.mkdirSync(project, { recursive: true });
+  const file = path.join(project, 'possibly-active.jsonl');
+  fs.writeFileSync(file, raw({ type: 'user', message: { content: '続けて' } }, assistant('未完了')));
+  fs.utimesSync(file, new Date(0), new Date(0));
+  const records = await detectHourly({ home, processes: null });
+  assert.equal(records.length, 0);
+  assert.equal(records.processScanUnavailable, true);
+});
+
 test('セッションロック: 二重拒否、死PIDと2時間超の奪取、古い解放が新ロックを消さない', t => {
   const home = homeFor(t), now = Date.now(), opts = { home, now, pid: 1234, alive: () => true };
   const release = acquireSessionLock('session', opts); assert.equal(typeof release, 'function');

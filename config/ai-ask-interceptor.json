@@ -5,6 +5,7 @@
   ],
   "discover": { "network": "Muse", "participantIdPrefix": "@muse_assistant=", "activeWithinHours": 72 },
   "cardGate": { "post": true },
+  "routeGate": { "post": true },
   "otpMailboxes": ["kim@orgiast.jp"],
   "llmProvider": "deepseek",
   "llm2Provider": "mistral",

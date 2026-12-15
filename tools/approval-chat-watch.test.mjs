@@ -224,6 +224,33 @@ test('月末でも翌朝の前倒し判定が壊れない', () => {
   assert.equal(shouldAdvance(item, Date.parse('2026-01-31T22:30:00+09:00'), CONFIG), true);
 });
 
+test('承認待ち本文の番号違反はformat-rejectを一度だけpushする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-reject-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'format-chat', chatName: 'ふわ', id: 'format-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認をお願いします\n2-1 送ってよいか\n3-1 日程を決めてよいか' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const state = seededState([]);
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  await processBatch([message], { state, now: Date.parse(message.ts) + 60000, config: CONFIG, reports: dir, deps: { decisions } });
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.filter(row => row.type === 'format-reject').length, 1);
+  const push = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((push.match(/【様式差し戻し・番号】/g) || []).length, 1);
+});
+
+test('正しい番号の承認待ちはformat-rejectを出さない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-format-ok-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'format-ok', chatName: 'ふわ', id: 'format-ok-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false,
+    text: '承認をお願いします\n1 送ってよいか\n2 日程を決めてよいか' };
+  const decisions = { ...fakeDecisions(), async analyze() { return askVerdict; } };
+  const state = seededState([]);
+  await processBatch([message], { state, now: Date.parse(message.ts), config: CONFIG, reports: dir, deps: { decisions } });
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.some(row => row.type === 'format-reject'), false);
+});
+
 test('LLMは一次失敗時だけ二次へ進み、発言ID単位でキャッシュする', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-cache-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

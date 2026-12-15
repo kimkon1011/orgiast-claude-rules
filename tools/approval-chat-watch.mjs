@@ -15,6 +15,7 @@ import {
   plainText, askCandidate, progressCandidate, resolutionCandidate, registrationCandidate,
   chatAwId, normalizeExtractedItem, stageAt, isQuiet, shouldAdvance, buildApprovalPost, sortApprovalItems, jst, perDayKey,
 } from './lib/approval-chat-watch.mjs';
+import { checkNumbering } from './lib/numbering-check.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -381,6 +382,15 @@ export async function processBatch(messages, { state, now, config, reports, post
           firstSeenAt: message.ts, status: 'open', stage: 1, maxStage: 1, registration: extracted.isRepush || extracted.ledgerRef ? 'registered' : 'pending',
           lastActions: {}, actionCounts: {}, ...extracted };
         result.asks++; event(reports, { at: new Date(now).toISOString(), type: 'ask-detected', awId: id, messageId: message.id, deadlineAt: extracted.deadlineAt });
+        state.formatRejectedSourceIds ||= [];
+        const numbering = checkNumbering(message.text);
+        if (!numbering.ok && !state.formatRejectedSourceIds.includes(String(message.id))) {
+          const item = state.items[id];
+          pushBatch(reports, [{ item, reason: `【様式差し戻し・番号】${numbering.findings.map(row => row.code).join('・')}` }], now);
+          event(reports, { at: new Date(now).toISOString(), type: 'format-reject', awId: id, messageId: message.id,
+            codes: numbering.findings.map(row => row.code) });
+          state.formatRejectedSourceIds.push(String(message.id));
+        }
       }
     }
     const open = Object.values(state.items).filter(x => x.status === 'open' && x.chatID === message.chatID && Date.parse(x.firstSeenAt) < Date.parse(message.ts));

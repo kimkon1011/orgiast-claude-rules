@@ -123,6 +123,11 @@ test('new rollout entries must declare the seven day window; legacy inventory is
       assert.equal(row.denyAfter, '2026-12-16T00:00:00Z');
       continue; // 事故26の実装指示で指定された deny 日程。
     }
+    if (name === 'claim-gate-stop') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, 'カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める');
+      continue; // Explicit implementation request: block claims, not a new warning-only gate.
+    }
     if (name === 'outbound-claim-evidence-gate') {
       assert.equal(row.rollout, 'deny');
       assert.equal(row.immediatePolicy, '2026-10-27 TimeRex 実害: 社外送信の完了主張に読み戻し証拠を要求');

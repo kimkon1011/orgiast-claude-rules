@@ -34,6 +34,8 @@ import { TITLE, assertStandingScope, claimStandingAttempt, findChat } from './la
 import { readHandoffApprovals } from './lib/kim-ai-handoff-approval.mjs';
 import { buildReturnText, scopedApproval } from './lib/ai-ask-reply.mjs';
 import { loadCardGateConfig, checkCardMessage, buildHoldNotice } from './lib/credential-card-gate.mjs';
+import { checkText, loadState as loadRouteState, resolveStateFile, buildRejectNotice, buildEscalationOrder } from './lib/route-registry.mjs';
+import { extractIds } from './order-append.mjs';
 import { stripEvidenceTags } from './lib/action-evidence.mjs';
 
 // ── レート制限 ───────────────────────────────────────────────────────
@@ -165,13 +167,16 @@ export function matchesStandingReadback(message, { text, chatID, dispatchedAt, o
 }
 
 export async function beeperSend(options, { preSendCheck = checkBeeperReply, readMessages = listMessages, readChats = listChats, send = sendMessage, readMessage = (...args) => beeperApi.getMessage?.(...args), clock = () => new Date(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), readbackMs = 15000, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, isInternalBeeperChat: isInternalBeeperChatFn = isInternalBeeperChat, assertContextApproved: assertContextApprovedFn = assertContextApproved, premiseJudge, premiseLogger, premiseReadMessages = readMessages, premiseReadSource = premiseReadMessages } = {}) {
-  if (options.cardGate) {
-    // 指示20261214-2155-014で許可されたカード差し戻しだけ。通常送信の承認条件は変えない。
-    const { chatID, home, cardGate } = options;
-    if ((options.env || process.env).CREDENTIAL_CARD_GATE === 'off') throw new Error('カード差し戻し送信停止');
-    if (!chatID || cardGate.source?.chatID !== chatID || !cardGate.source?.messageId) throw new Error('カード点検の対象不正');
+  if (options.cardGate || options.routeGate) {
+    // カード（指示20261214-2155-014）と経路（事故43 K-043）の定型差し戻し専用。
+    const { chatID, home } = options;
+    const isRoute = Boolean(options.routeGate), cardGate = options.routeGate || options.cardGate;
+    const gateName = isRoute ? '経路' : 'カード';
+    const queueID = isRoute ? 'route-registry-gate' : 'credential-card-gate';
+    if ((options.env || process.env)[isRoute ? 'ROUTE_GATE' : 'CREDENTIAL_CARD_GATE'] === 'off') throw new Error(`${gateName}差し戻し送信停止`);
+    if (!chatID || cardGate.source?.chatID !== chatID || !cardGate.source?.messageId) throw new Error(`${gateName}点検の対象不正`);
     const watchConfig = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
-    if (watchConfig.cardGate?.post === false) throw new Error('カード差し戻し送信停止');
+    if (watchConfig[isRoute ? 'routeGate' : 'cardGate']?.post === false) throw new Error(`${gateName}差し戻し送信停止`);
     let chat = watchConfig.chats.find(c => c.chatID === chatID);
     if (!chat) {
       let cursor, read = 0;
@@ -191,14 +196,25 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     const messages = await readMessages(chatID, { limit: 100 });
     const source = (messages.items || []).find(m => String(m.id) === cardGate.source.messageId);
     const sender = source?.senderName || source?.sender?.name || source?.sender?.displayName || source?.sender;
-    if (source?.isSender !== false || !chat.aiSenderNames.includes(sender)) throw new Error('ふわの元メッセージを確認できません');
-    const finding = checkCardMessage({ text: source.text, at: source.timestamp || source.createdAt, chatID }, { config: loadCardGateConfig(), records: [], now: clock() });
-    if (!finding || buildHoldNotice(finding) !== options.text) throw new Error('カード差し戻しの定型文が一致しません');
-    checkRateLimit(chatID, home, { queueID: 'credential-card-gate', maxPerChat: 5, maxTotal: Infinity });
+    if (source?.isSender !== false || source?.isDeleted === true || !chat.aiSenderNames.includes(sender)) throw new Error('ふわの元メッセージを確認できません');
+    let expected;
+    if (isRoute) {
+      const finding = checkText(source.text, { state: loadRouteState(resolveStateFile({ env: options.env || process.env, home })) });
+      if (finding.decision !== 'STOP' || !Number.isFinite(Date.parse(cardGate.escalationAt)) || typeof cardGate.escalationFailed !== 'boolean') throw new Error('経路点検の対象不正');
+      const block = buildEscalationOrder({ finding, source: { chatID, messageId: String(source.id), text: source.text }, now: cardGate.escalationAt });
+      const escalationId = extractIds(block)[0];
+      if (escalationId !== cardGate.escalationId) throw new Error('エスカレーションの指示ID不一致');
+      expected = buildRejectNotice({ ...finding, escalationId, escalationFailed: cardGate.escalationFailed });
+    } else {
+      const finding = checkCardMessage({ text: source.text, at: source.timestamp || source.createdAt, chatID }, { config: loadCardGateConfig(), records: [], now: clock() });
+      expected = finding && buildHoldNotice(finding);
+    }
+    if (!expected || expected !== options.text) throw new Error(`${gateName}差し戻しの定型文が一致しません`);
+    checkRateLimit(chatID, home, { queueID, maxPerChat: 5, maxTotal: Infinity });
     writePreSendPass({ chatID, text: options.text, home });
     const result = await send(chatID, options.text, {}, { env: { ...process.env, ...options.env, ORGIAST_HOME: home } });
-    if (!result?.pendingMessageID) throw new Error('カード差し戻しの受付IDがありません');
-    recordSend(chatID, result.pendingMessageID, 'credential-card-gate', '20261214-2155-014', home);
+    if (!result?.pendingMessageID) throw new Error(`${gateName}差し戻しの受付IDがありません`);
+    recordSend(chatID, result.pendingMessageID, queueID, isRoute ? '事故43-K-043' : '20261214-2155-014', home);
     try {
       const after = await readMessages(chatID, { limit: 10 });
       const found = (after.items || []).find(m => m.isSender === true && m.text === options.text);

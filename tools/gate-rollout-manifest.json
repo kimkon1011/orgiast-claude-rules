@@ -4,6 +4,7 @@
     "kim-PC"
   ],
   "gates": {
+    "claim-gate-stop": { "rollout": "deny", "immediatePolicy": "カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める" },
     "progress-handoff-check": {
       "rollout": "deny",
       "distributedAt": "2026-12-02T00:00:00Z",

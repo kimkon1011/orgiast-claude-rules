@@ -79,7 +79,25 @@ test('8 LED UP・骨組み・デザイン修正・カーペット', () => {
   assert.equal(m['パンチカーペット（幅182cm）'].unitPrice, 4125);
 });
 
-test('9 --json と表示文が揃う（商談でそのまま見せる短い見積）', () => {
+test('9 トラス高所作業で設営/撤去が1.5倍になる', () => {
+  const m = byLabel(parseRequest('2小間 トラス 照明8個', table));
+  const setup = m['設営/撤去スタッフ 3日分（2小間）'];
+  assert.equal(setup.unitPrice, Math.round(288900 * 1.5));
+  assert.match(setup.note, /1\.5倍/);
+});
+
+test('10 高所作業も同じ1.5倍', () => {
+  const m = byLabel(parseRequest('2小間 高所作業 照明8個', table));
+  const setup = m['設営/撤去スタッフ 3日分（2小間）'];
+  assert.equal(setup.unitPrice, Math.round(288900 * 1.5));
+});
+
+test('11 トラス無しは通常価格のまま', () => {
+  const m = byLabel(parseRequest('2小間 照明8個', table));
+  assert.equal(m['設営/撤去スタッフ 3日分（2小間）'].unitPrice, 288900);
+});
+
+test('12 --json と表示文が揃う（商談でそのまま見せる短い見積）', () => {
   const est = buildEstimate(parseRequest(typical, table), table, { firstTime: true });
   const text = renderEstimate(est);
   assert.match(text, /税込合計 ¥[\d,]+/);

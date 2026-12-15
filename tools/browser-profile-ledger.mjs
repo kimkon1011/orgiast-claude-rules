@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
+import { checkPlan } from './lib/route-registry.mjs';
 
 // ---------------------------------------------------------------------------
 // パス解決
@@ -292,7 +293,7 @@ export function seed20261212(ledger) {
       account: 'seisaku-team@orgiast.jp',
       surface: 'muse-cloud',
       profileId: 'pe5da56036cae',
-      purpose: 'メール作業（読み取り・下書き・送信）と購入',
+      purpose: '画面でしか出来ない作業（購入など）。メールは経路の正本（route-registry）で DWD',
       forbiddenProfiles: ['default'],
       boundAt: '2026-12-12T13:58:00+09:00',
       boundBy: '014',
@@ -301,7 +302,7 @@ export function seed20261212(ledger) {
     ledger.bindings.push(b1);
   } else {
     b1.profileId = 'pe5da56036cae';
-    b1.purpose = 'メール作業（読み取り・下書き・送信）と購入';
+    b1.purpose = '画面でしか出来ない作業（購入など）。メールは経路の正本（route-registry）で DWD';
     b1.forbiddenProfiles = ['default'];
     b1.boundAt = b1.boundAt || '2026-12-12T13:58:00+09:00';
     b1.boundBy = b1.boundBy || '014';
@@ -360,7 +361,7 @@ export async function main(args = process.argv.slice(2)) {
    イベントを記録。result 省略時の既定: fail→fail, note→info, 他→pass。
    evidence は必須（空なら終了コード2）。6〜8桁の数字と URL は自動伏せ。
 
-  resolve     --account <email> --surface <name> [--profile <id>]
+  resolve     --account <email> --surface <name> [--profile <id>] [--op <send|draft|read>]
    プロフィールの使用可否を判定。終了コード: 0=established / 3=unverified・broken / 4=プロフィール不一致 / 5=組なし。
 
   check-claim --text <s> | --text-file <path>
@@ -423,6 +424,20 @@ export async function main(args = process.argv.slice(2)) {
     const account = opt(args, '--account');
     const surface = opt(args, '--surface');
     if (!account || !surface) { console.error('--account, --surface は必須です'); return 2; }
+    const op = opt(args, '--op');
+    let routeMigrating = false;
+    if (op) {
+      if (!['send', 'draft', 'read'].includes(op)) { console.error('--op は send / draft / read'); return 2; }
+      const route = checkPlan({ account, op, route: 'browser-gmail' });
+      if (route.decision === 'STOP') {
+        if (route.status === 'sealed') {
+          const message = `${route.operation} は経路の正本で ${route.current.route} に一本化済み（旧経路は閉鎖）。${route.interim}`;
+          console.log(jsonOutput ? JSON.stringify({ status: 'route_sealed', message }) : message); return 4;
+        }
+        console.error(`経路の正本：移行中・暫定運用。${route.interim}`);
+        routeMigrating = true;
+      }
+    }
     const profile = opt(args, '--profile');
     const ledger = readLedger(ledgerPath);
     if (!ledger) { if (jsonOutput) { console.log(JSON.stringify({ status: 'not_found' })); } else { console.error('台帳が見つかりません'); } return 5; }
@@ -441,9 +456,9 @@ export async function main(args = process.argv.slice(2)) {
     const cs = computeStatus(existing, new Date());
     if (jsonOutput) {
       console.log(JSON.stringify({ status: cs.status, profileId: existing.profileId, reasons: cs.reasons }));
-      return cs.status === 'established' ? 0 : 3;
+      return cs.status === 'established' || routeMigrating ? 0 : 3;
     }
-    if (cs.status === 'established') { console.log(existing.profileId); return 0; }
+    if (cs.status === 'established' || routeMigrating) { console.log(existing.profileId); return 0; }
     console.log(`${cs.status === 'broken' ? 'セッションは無効です' : '未検証です'}（${cs.reasons.join('、')}）`);
     console.log('メールは DWD 経路（order-014 → gmail-search.mjs・gmail-draft.mjs、または gb-reports/mail-watch/latest-seisaku-team.md）を使う。ブラウザで入り直しを試す場合は保存パスワードの入力は1回まで');
     return 3;

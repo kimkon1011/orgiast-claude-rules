@@ -1,6 +1,7 @@
 import { activeHandoffApproval, KIM_OWN_AI_CHATS } from './kim-ai-handoff-approval.mjs';
 import { redactSecrets } from './need-resolver.mjs';
 import { promiseFixHint } from './empty-promise.mjs';
+import { buildClaimNotice } from './claim-gate.mjs';
 
 export const KIND_LABELS = { PARK: '道具の停止を人待ちにする', TOOL_STALL: '道具の停止', UNSTORED_ACCOUNT: 'AI作成アカウントの保存漏れ', UNBACKED_CLAIM: '証跡のない進行・完了報告', PLAN_UNEXECUTED: '未実行の対応案', ASK_KIM: '金さんへの依頼', ASK_OTHER: '人への依頼', PROPOSE_ASK_OTHER: '人へ回す提案', GIVEUP: '経路を残したままの断念', DEFLECT_FACT: '調べられる事実の丸投げ', GUESS: '未確認の推測', EMPTY_PROMISE: '空約束（未着手の「確認して返します」）' };
 export const REPLY_HEADER = '【自動差し戻し（機械判定）・金さんは対応不要です】';
@@ -13,6 +14,7 @@ export function scopedApproval(approvals, chatID, scope = 'ai-ask-interceptor') 
 
 export function buildReturnText(entries) {
   return [REPLY_HEADER, ...entries.map(({ row, resolution }) => {
+    if (row.kinds.includes('CLAIM_GATE')) return redactSecrets(buildClaimNotice({ ...row, decision: 'BLOCK' }));
     const planRoute = resolution?.routes?.find(route => route.id === 'credential-plan');
     const planFirst = planRoute && planRoute.status !== 'found' ? '1. 先に段取り表を作る（credential-plan）。続いて既存の順序：' : '';
     const time = new Date(row.at).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false });

@@ -18,11 +18,11 @@ function temp(t) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'credential
 
 test('正本の置換節は指定原稿と一致し、統合したrule-blockの印と事例を保持する', () => {
   const master = fs.readFileSync(new URL('../RULES-MASTER.md', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-  const start = master.indexOf('### パスワードは、サイトに触る前に「段取り表」を作ってから扱う');
+  const start = master.indexOf('### 資格情報（パスワード・支払い）は、サイトに触る前に「段取り表」');
   assert.ok(start >= 0);
-  // 指示で渡された rule-section.md の原稿（9804 bytes、LF）のハッシュ。
-  assert.equal(createHash('sha256').update(Buffer.from(master.slice(start)).subarray(0, 9804)).digest('hex'),
-    '3e8e05279fc5182b947774eae2d469087c3d36fbc04316b0762a76554ddb5907');
+  // 事故42の指定編集1〜4を反映した節（14787 bytes、LF）のハッシュ。
+  assert.equal(createHash('sha256').update(Buffer.from(master.slice(start)).subarray(0, 14787)).digest('hex'),
+    '36d59a549c9dfbc89b6fc92531b8e436162f153a8bee7d5f11036c06da57ab54');
   assert.doesNotMatch(master, /^### AI が外部アカウントを作ったら/m);
   for (const id of ['fbb629243116f717', 'e30c309a9ce3b564', 'bf18c5a09aeaac39', '6aefa5e70259c98a']) {
     assert.ok(master.includes(`<a id="rule-${id}"></a>\n<!-- rule-block:${id} -->`));

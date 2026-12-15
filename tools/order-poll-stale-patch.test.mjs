@@ -37,12 +37,70 @@ test('patch inserts each marked line once and passes node --check', t => {
 });
 
 test('unknown wrapper shapes stay unchanged', () => {
-  for (const [input, reason] of [
-    [source + source, 'no-isRunning'], ['', 'no-isRunning'],
-    [source.replace('function caseDirForId', 'function other'), 'missing-helpers'],
+  for (const input of [
+    source + source, '',
+    source.replace('function caseDirForId', 'function other'),
   ]) {
-    assert.deepEqual(patchWrapperText(input), { changed: false, text: input, reason });
+    assert.deepEqual(patchWrapperText(input), { changed: false, text: input, reason: 'not-a-wrapper' });
   }
+});
+
+const caseDirSource = `import fs from 'node:fs';
+import path from 'node:path';
+const PC = '018';
+function appendLog(line) {}
+function isRunning(caseDir) { return fs.existsSync(caseDir); }
+`;
+
+test('caseDir form wrapper gets patched and passes node --check', t => {
+  const { changed, text } = patchWrapperText(caseDirSource);
+  assert.equal(changed, true);
+  assert.equal(patchWrapperText(text).changed, false);
+  assert.match(text, /function isRunningRaw\(caseDir\)/);
+  assert.match(text, /\/\/ stale-release:v1/);
+  const marked = text.split('\n').filter(line => line.includes('// stale-release:v1'));
+  assert.equal(marked.length, 3);
+  const file = path.join(tempDir(t), 'wrapper-caseDir.mjs');
+  fs.writeFileSync(file, text);
+  const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+});
+
+test('not-a-wrapper returns unchanged for text without isRunning', () => {
+  for (const input of ['', 'const x = 1;', 'import fs from "fs";\n// no isRunning here']) {
+    assert.deepEqual(patchWrapperText(input), { changed: false, text: input, reason: 'not-a-wrapper' });
+  }
+});
+
+test('already-patched returns unchanged for both forms', () => {
+  const idPatched = patchWrapperText(source).text;
+  assert.equal(patchWrapperText(idPatched).reason, 'already-patched');
+  const caseDirPatched = patchWrapperText(caseDirSource).text;
+  assert.equal(patchWrapperText(caseDirPatched).reason, 'already-patched');
+});
+
+test('patchAll matches order-poll-<pc>.mjs pattern and skips .test.mjs', t => {
+  const toolsDir = tempDir(t);
+  fs.writeFileSync(path.join(toolsDir, 'order-poll-018.mjs'), caseDirSource);
+  fs.writeFileSync(path.join(toolsDir, 'order-poll-019.mjs'), caseDirSource);
+  fs.writeFileSync(path.join(toolsDir, 'order-poll-standard-000.test.mjs'), source);
+  const results = patchAll({ toolsDir, dryRun: true });
+  assert.equal(results.length, 2);
+  assert(results.some(r => r.file.endsWith('order-poll-018.mjs')));
+  assert(results.some(r => r.file.endsWith('order-poll-019.mjs')));
+  assert(!results.some(r => r.file.includes('.test.')));
+});
+
+test('patchAll treats non-wrapper matches as OK', t => {
+  const toolsDir = tempDir(t);
+  const file = path.join(toolsDir, 'order-poll-standard.mjs');
+  fs.writeFileSync(file, `import fs from 'node:fs';\n`);
+  assert.deepEqual(patchAll({ toolsDir, dryRun: true }), [{
+    file,
+    status: 'OK',
+    changed: false,
+    reason: 'not-a-wrapper',
+  }]);
 });
 
 test('patchAll isolates dry-run, skips temporary copies and restores syntax failures', t => {

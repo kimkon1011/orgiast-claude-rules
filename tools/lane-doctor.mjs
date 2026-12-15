@@ -374,6 +374,31 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   const probeProviders = providers.length ? providers : [...PROVIDERS, ...OPTIONAL_PROVIDERS.filter(o => health.lanes[o])];
   const disabled = readDisabledEntries(home);
   const autoProbes = new Set(probeProviders.filter(p => isAutoDisabled(disabled[p])));
+  async function runNativeProbe(wslDistros) {
+    const p = 'codex';
+    const nativeCandidate = { provider: p, model: 'codex-cli/native-write' };
+    const cached = !retryNativeCodex && !autoProbes.has(p) && cachedProbe(dir, nativeCandidate, now);
+    if (cached) return { cached: cached.result, wslDistros };
+    // 1回の起動失敗で即 down→kim 通知しない。一過性のスパウン失敗は短い再試行で吸収する（2026-11-07 実測: 06:57Z failure → 07:00Z same 経路で fixed。probeRetries=1 で合計2回実行）。
+    let result;
+    const failures = [];
+    const attempts = 1 + Number(probeRetries ?? 1);
+    for (let i = 0; i < attempts; i++) {
+      if (i) await sleep(1500);
+      try {
+        result = await nativeWriteProbe({ home, timeoutMs: nativeTimeoutMs });
+      } catch (error) { result = { code: error.exitCode || 1, text: error.message }; }
+      if (result.code === 75) break;
+      if (result.code === 0 || /\[probe-shared\]/.test(result.text || '')) break;
+      if (result.busy) break;
+      failures.push(result.text || '(出力なし)');
+      if (result.timedOut) break;
+    }
+    const probeErrorText = result.text || '';
+    if (result.code !== 0 && !result.busy && !/\[probe-budget\]|\[probe-shared\]/.test(result.text || '')) result.text = `ネイティブ書き込み probe ${failures.length}回失敗(最終) ${failures.map((text, i) => `${i + 1}回目: ${text}`).join(' / ')}`;
+    return { ...result, nativeRepair: true, probeErrorText, wslDistros, probeCandidate: nativeCandidate };
+  }
+
   const results = await Promise.all(probeProviders.map(async p => {
     const state = health.lanes[p];
     const candidate = llmProbeCandidate(p);
@@ -387,29 +412,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
     if (!state || (!suspended && !bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !retryNative && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
     if (p === 'codex') {
       const wslDistros = platform === 'win32' ? await listWsl() : undefined;
-      async function probeNative() {
-        const nativeCandidate = { provider: p, model: 'codex-cli/native-write' };
-        const cached = !retryNative && !autoProbes.has(p) && cachedProbe(dir, nativeCandidate, now);
-        if (cached) return { cached: cached.result, wslDistros };
-        // 1回の起動失敗で即 down→kim 通知しない。一過性のスパウン失敗は短い再試行で吸収する（2026-11-07 実測: 06:57Z failure → 07:00Z same 経路で fixed。probeRetries=1 で合計2回実行）。
-        let result;
-        const failures = [];
-        const attempts = 1 + Number(probeRetries ?? 1);
-        for (let i = 0; i < attempts; i++) {
-          if (i) await sleep(1500);
-          try {
-            result = await nativeWriteProbe({ home, timeoutMs: nativeTimeoutMs });
-          } catch (error) { result = { code: error.exitCode || 1, text: error.message }; }
-          if (result.code === 75) break;
-          if (result.code === 0 || /\[probe-shared\]/.test(result.text || '')) break;
-          if (result.busy) break;
-          failures.push(result.text || '(出力なし)');
-          if (result.timedOut) break;
-        }
-        const probeErrorText = result.text || '';
-        if (result.code !== 0 && !result.busy && !/\[probe-budget\]|\[probe-shared\]/.test(result.text || '')) result.text = `ネイティブ書き込み probe ${failures.length}回失敗(最終) ${failures.map((text, i) => `${i + 1}回目: ${text}`).join(' / ')}`;
-        return { ...result, nativeRepair: true, probeErrorText, wslDistros, probeCandidate: nativeCandidate };
-      }
+      const probeNative = () => runNativeProbe(wslDistros);
       if (platform === 'win32' && (wslDistros === '' || wslDistros == null)) return [p, await probeNative()];
       const dry = await probe(p, { home, timeoutMs: Math.min(15000, probeBudget), dryRun: true });
       const dryOk = dry.code === 0;
@@ -513,11 +516,11 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         tried: 'Codex probe と wsl.exe --list --verbose（10秒上限）で WSL サービス状態を確認',
         userFix: '管理者 PowerShell で LxssManager サービスを開始するか、wsl.exe --install --no-distribution を実行して Windows を再起動する。'
       } : null;
-      if (wslFix && result.probeNative && nativeCodexUsable(home, platform, nativeEnv)) {
+      if (wslFix && !result.wslFix && nativeCodexUsable(home, platform, nativeEnv)) {
         // 通常の結果処理に戻し、キャッシュ・予算保留・認証エラーも同じ扱いにする。
-        // ネイティブ結果には probeNative がないので再試行はここで一度だけ。
+        // 再投入した結果は result.wslFix で識別し、再試行は一度に限る。
         health.lanes[p] = beforeFailure;
-        const native = await result.probeNative();
+        const native = result.probeNative ? await result.probeNative() : await runNativeProbe(result.wslDistros);
         results.push([p, { ...native, wslFix }]);
         continue;
       }

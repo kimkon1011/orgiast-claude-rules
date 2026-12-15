@@ -282,17 +282,17 @@ test('ネイティブ書き込み probe の一過性失敗は再試行で吸収�
 });
 test('ネイティブ書き込み probe のタイムアウトは再試行せず物理操作を通知する',async t=>{
   const h=fixture(t);let calls=0;const sent=[];
-  const r=await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>'',nativeWriteProbe:async()=>{calls++;return {code:1,timedOut:true,text:'タイムアウト(180s)'};},probe:async()=>({code:0,text:'PONG'}),notify:async text=>{sent.push(text);return {delivered:'dm'};}});
+  const r=await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>'',spawnImpl:()=>({status:1}),nativeEnv:{},nativeWriteProbe:async()=>{calls++;return {code:1,timedOut:true,text:'タイムアウト(180s)'};},probe:async()=>({code:0,text:'PONG'}),notify:async text=>{sent.push(text);return {delivered:'dm'};}});
   assert.equal(calls,1);assert.equal(r.lanes.codex.reason,'dead:physical_operation');assert.match(r.lanes.codex.userFix,/管理者権限.*WSL サービス.*再起動/);assert.ok(sent.some(text=>text.includes('WSL')));
 });
 test('ネイティブ書き込み probe は全失敗本文を残す',async t=>{
   const h=fixture(t);let calls=0;
-  const r=await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>'',nativeWriteProbe:async()=>({code:1,text:++calls===1?'A':'B'}),probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})});
+  const r=await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>'',spawnImpl:()=>({status:1}),runWsl:()=>({status:0}),nativeWriteProbe:async()=>({code:1,text:++calls===1?'A':'B'}),probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})});
   assert.equal(calls,2);assert.match(r.lanes.codex.error,/1回目: A/);assert.match(r.lanes.codex.error,/2回目: B/);
 });
 test('ネイティブ書き込み probe の各試行は共有予算でなく専用 timeout を使う',async t=>{
   const h=fixture(t),timeouts=[];
-  await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],budgetMs:10,nativeTimeoutMs:12345,listWsl:()=>'',nativeWriteProbe:async({timeoutMs})=>{timeouts.push(timeoutMs);return {code:1,text:'A'};},probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})});
+  await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],budgetMs:10,nativeTimeoutMs:12345,listWsl:()=>'',spawnImpl:()=>({status:1}),runWsl:()=>({status:0}),nativeWriteProbe:async({timeoutMs})=>{timeouts.push(timeoutMs);return {code:1,text:'A'};},probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})});
   assert.deepEqual(timeouts,[12345,12345]);
 });
 test('read-only sandbox の native 失敗だけは physical_operation に分類する',async t=>{

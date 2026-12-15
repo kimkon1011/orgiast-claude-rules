@@ -144,3 +144,39 @@ for (const [name, failure] of [
   assert.equal(result.lanes.codex.userFix, undefined);
   assert.match(result.lanes.codex.tried, /ネイティブ codex.*実行ファイル.*auth.json/);
 });
+
+async function retryWithoutCallback(t, second) {
+  const { options, old } = savedFailure(t, 'probe_failed:stale', true);
+  const calls = [];
+  const health = await laneDoctorProbe({
+    ...options, listWsl: () => '', probeRetries: 0, nativeTimeoutMs: 12345,
+    nativeWriteProbe: async args => {
+      calls.push(args);
+      return calls.length === 1 ? { code: 1, text: '' } : { ...second };
+    }
+  });
+  return { lane: health.lanes.codex, calls, old, home: options.home };
+}
+
+test('WSL 一覧が空で probeNative がない場合も同じ引数で一度だけ再実行する', async t => {
+  const { calls, home } = await retryWithoutCallback(t, { code: 0, text: 'ok' });
+  const args = { home, timeoutMs: 12345 };
+  assert.deepEqual(calls, [args, args]);
+});
+
+test('probeNative がなくても再実行成功で native_ok と今回の probedAt を記録する', async t => {
+  const { lane, old } = await retryWithoutCallback(t, { code: 0, text: 'ok' });
+  assert.equal(lane.alive, true);
+  assert.equal(lane.reason, 'native_ok');
+  assert.notEqual(lane.probedAt, old.probedAt);
+  assert.equal(lane.probedAt, new Date(now).toISOString());
+});
+
+test('probeNative がなく再実行も失敗したら元の WSL 復旧案内を維持する', async t => {
+  const { lane, calls, old } = await retryWithoutCallback(t, { code: 1, text: '' });
+  assert.equal(calls.length, 2);
+  assert.equal(lane.alive, false);
+  assert.equal(lane.reason, 'dead:physical_operation');
+  assert.equal(lane.userFix, old.userFix);
+  assert.equal(lane.tried, 'Codex probe と wsl.exe --list --verbose（10秒上限）で WSL サービス状態を確認。ネイティブ codex の可用性（実行ファイル・auth.json）を確認');
+});

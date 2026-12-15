@@ -131,7 +131,7 @@ export function parseLlmVerdict(raw) {
 }
 
 // プロバイダ固定。別プロバイダでの再判定と、暗黙のフォールバックを区別する。
-export function createLlmJudge(provider, { execute = promisify(execFile), llmCapPerHour = 600 } = {}) {
+export function createLlmJudge(provider, { execute = promisify(execFile), llmCapPerHour = 600, job } = {}) {
   if (!['deepseek', 'mistral', 'gemini', 'groq', 'grok', 'kimi'].includes(provider)) throw new Error('判定プロバイダが不正です');
   return async prompt => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-ask-'));
@@ -141,7 +141,7 @@ export function createLlmJudge(provider, { execute = promisify(execFile), llmCap
       const { stdout } = await execute(process.execPath, [path.join(ROOT, 'tools', 'llm-ask.mjs'), '--provider', provider,
         '--category', 'classification', '--prompt-file', file, '--prefer-provider', '--no-fallback'], {
         timeout: 60_000, windowsHide: true, maxBuffer: 1024 * 1024,
-        env: { ...process.env, ORGIAST_CALLER: 'ask-classifier.mjs', ORGIAST_JOB: process.env.ORGIAST_JOB || 'ai-ask-interceptor', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: String(llmCapPerHour) },
+        env: { ...process.env, ORGIAST_CALLER: 'ask-classifier.mjs', ORGIAST_JOB: job || process.env.ORGIAST_JOB || 'ai-ask-interceptor', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: String(llmCapPerHour) },
       });
       return stdout.trim();
     } catch (error) {

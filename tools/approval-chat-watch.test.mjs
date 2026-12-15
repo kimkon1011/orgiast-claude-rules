@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { askCandidate, chatAwId, normalizeExtractedItem, shouldAdvance } from './lib/approval-chat-watch.mjs';
-import { createDecisionEngine, replay, main } from './approval-chat-watch.mjs';
+import { createDecisionEngine, replay, main, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
+import { createLlmJudge } from './lib/ask-classifier.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'approval-chat-watch.json')));
@@ -34,6 +35,65 @@ test('候補、ID、未来の必着から期限を逆算する', () => {
   const item = normalizeExtractedItem(askVerdict.items[0], FIX[0], CONFIG);
   assert.equal(item.deadlineAt, '2026-12-15T03:00:00.000Z');
   assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], deadlineAt: '2020-01-01T00:00:00+09:00' }, FIX[0], CONFIG).deadlineAt, '2026-12-15T03:00:00.000Z');
+});
+
+test('本文にない期限を捨て、本文にある必着から購入期限を逆算する', () => {
+  const raw = { ...askVerdict.items[0], deadlineText: '12月14日中に承認がなければ停止', deadlineAt: '2026-12-15T23:59:00+09:00' };
+  const item = normalizeExtractedItem(raw, FIX[0], CONFIG);
+  assert.equal(item.arrivalAt, '2026-12-16T01:00:00.000Z');
+  assert.equal(item.deadlineAt, '2026-12-15T03:00:00.000Z');
+  const inventedArrival = normalizeExtractedItem({ ...raw, arrivalAt: '2026-12-18T10:00:00+09:00' }, FIX[0], CONFIG);
+  assert.equal(inventedArrival.arrivalAt, null);
+  assert.equal(inventedArrival.deadlineAt, null);
+});
+
+test('ledgerRef は台帳番号だけを採る', () => {
+  assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], ledgerRef: 'ボード版2026-12-14-案1' }, FIX[0], CONFIG).ledgerRef, null);
+  assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], ledgerRef: '#98' }, FIX[0], CONFIG).ledgerRef, '#98');
+  assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], ledgerRef: '承認待ち #98' }, FIX[0], CONFIG).ledgerRef, '#98');
+});
+
+test('報告後の別件依頼と架空期限禁止をプロンプトで明示する', () => {
+  const prompt = analysisPrompt({ ...FIX[0], text: '前半は報告。後半の可否はまだです。一言ください。' });
+  assert.match(prompt, /前半が報告でも、後半に別件の可否・承認/);
+  assert.match(prompt, /変える場合は一言ください.*false/);
+  assert.match(prompt, /本文に書かれていない期限・日付・時刻を作らない/);
+  assert.equal(askCandidate('完了報告です。別件の可否はまだです。一言ください。'), true);
+});
+
+test('分類上限450と approval-chat-watch のジョブ名を子プロセスへ渡す', async () => {
+  assert.equal(CONFIG.llmCapPerHour, 450);
+  let childEnv;
+  const judge = createLlmJudge('deepseek', { llmCapPerHour: CONFIG.llmCapPerHour, job: 'approval-chat-watch', execute: async (_file, _args, options) => {
+    childEnv = options.env; return { stdout: '{"ok":true}' };
+  } });
+  await judge('test');
+  assert.equal(childEnv.ORGIAST_JOB, 'approval-chat-watch');
+  assert.equal(childEnv.ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR, '450');
+});
+
+test('1回40呼び出しで止め、保留より先へカーソルを進めず、初回は30分だけ見る', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-run-cap-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let calls = 0;
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'), maxCalls: CONFIG.maxLlmCallsPerRun,
+    llm: async () => { calls++; return '{"isAsk":false,"isProgressQuestion":false,"items":[]}'; },
+    llm2: async () => { throw new Error('unexpected fallback'); } });
+  const messages = Array.from({ length: 45 }, (_, index) => ({ chatID: 'cap-chat', chat: '案件', id: `m${index}`,
+    ts: new Date(Date.parse('2026-12-15T09:00:00+09:00') + index * 1000).toISOString(), fromKim: false, text: '承認をお願いします' }));
+  const state = { version: 3, items: {}, incidents: [], seen: [], cursors: {} };
+  await processBatch(messages, { state, now: Date.parse('2026-12-15T10:00:00+09:00'), config: CONFIG, reports: dir, deps: { decisions } });
+  assert.equal(calls, 40);
+  assert.equal(state.seen.length, 40);
+  assert.equal(state.cursors['cap-chat'].id, 'm39');
+  assert.equal(state.deferredCount, 5);
+  assert.match(renderStatus(state, false), /判定保留: 5件/);
+  const selected = selectRunMessages([
+    { id: 'old', ts: '2026-12-15T09:29:59+09:00' },
+    { id: 'edge', ts: '2026-12-15T09:30:00+09:00' },
+    { id: 'new', ts: '2026-12-15T09:59:00+09:00' },
+  ], { initial: true, now: '2026-12-15T10:00:00+09:00', lookbackMinutes: CONFIG.initialLookbackMinutes });
+  assert.deepEqual(selected.map(x => x.id), ['edge', 'new']);
 });
 
 test('月末でも翌朝の前倒し判定が壊れない', () => {

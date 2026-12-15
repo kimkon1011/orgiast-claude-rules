@@ -17,5 +17,7 @@
   "noDeadlineStopHours": 72,
   "llmProvider": "deepseek",
   "llm2Provider": "mistral",
-  "llmCapPerHour": 300
+  "llmCapPerHour": 450,
+  "maxLlmCallsPerRun": 40,
+  "initialLookbackMinutes": 30
 }

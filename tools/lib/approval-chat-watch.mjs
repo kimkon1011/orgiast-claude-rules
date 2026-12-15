@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 const JST = 'Asia/Tokyo';
-const ASK_RE = /(承認|判断|決めて|選んで|押して|送ってよければ|よろしいですか|いただければ|上限|台帳|締切まで|期限まで|進めてよい|確認.*ボタン)/u;
+const ASK_RE = /(承認|判断|可否|決めて|選んで|押して|送ってよければ|よろしいですか|いただければ|一言ください|上限|台帳|締切まで|期限まで|進めてよい|確認.*ボタン)/u;
 const PROGRESS_RE = /(完了|済み|した[？?]?|大丈夫|放置|進捗|その後|どうなって|まだ|おくれ|遅れ)/u;
 const RESOLUTION_RE = /(承認|却下|やめ|進めて|送って|購入|注文|変更|完了|送信済み|取り下げ)/u;
 const REGISTRATION_RE = /#\d+.*(?:承認待ち台帳|台帳)|(?:承認待ち台帳|台帳).*#\d+/u;
@@ -36,6 +36,29 @@ export function validFutureIso(value, messageAt) {
   return new Date(value).toISOString();
 }
 
+function compact(value) { return plainText(value).replace(/[\s　]+/g, ''); }
+
+function expressionTokens(value) {
+  const text = compact(value);
+  return text.match(/(?:\d{4}[年\/-])?\d{1,2}[月\/-]\d{1,2}日?|\d{1,2}日|(?:午前|午後)?\d{1,2}(?::|時)\d{0,2}分?|正午|本日中|今日中|明日|翌日|今夜/gu) || [];
+}
+
+function deadlineIsGrounded(deadlineText, body) {
+  const tokens = expressionTokens(deadlineText);
+  const source = compact(body);
+  return tokens.length > 0 && tokens.every(token => source.includes(token));
+}
+
+function arrivalIsGrounded(arrivalAt, message, body) {
+  if (!arrivalAt) return false;
+  const arrival = isoParts(arrivalAt), source = compact(body);
+  const direct = [`${Number(arrival.month)}月${Number(arrival.day)}日`, `${Number(arrival.month)}/${Number(arrival.day)}`, `${arrival.month}/${arrival.day}`, `${Number(arrival.day)}日`];
+  if (direct.some(token => source.includes(token))) return true;
+  const messageDay = Date.parse(`${isoParts(message.ts).year}-${isoParts(message.ts).month}-${isoParts(message.ts).day}T00:00:00+09:00`);
+  const arrivalDay = Date.parse(`${arrival.year}-${arrival.month}-${arrival.day}T00:00:00+09:00`);
+  return (arrivalDay === messageDay && /本日|今日/u.test(source)) || (arrivalDay === messageDay + 86400000 && /明日|翌日/u.test(source));
+}
+
 export function purchaseDeadline(arrivalAt, messageAt, config) {
   if (!arrivalAt || !Number.isFinite(Date.parse(arrivalAt))) return null;
   const lead = config.purchaseLead || { daysBefore: 1, at: '12:00' };
@@ -45,13 +68,15 @@ export function purchaseDeadline(arrivalAt, messageAt, config) {
 }
 
 export function normalizeExtractedItem(raw, message, config) {
-  const arrivalAt = validFutureIso(raw.arrivalAt, message.ts);
-  let deadlineAt = validFutureIso(raw.deadlineAt, message.ts);
+  const candidateArrival = validFutureIso(raw.arrivalAt, message.ts);
+  const arrivalAt = arrivalIsGrounded(candidateArrival, message, message.text) ? candidateArrival : null;
+  let deadlineAt = deadlineIsGrounded(raw.deadlineText, message.text) ? validFutureIso(raw.deadlineAt, message.ts) : null;
   let deadlineBasis = deadlineAt ? (raw.deadlineBasis || raw.deadlineText || '本文の期限') : '未記入';
   if (!deadlineAt && raw.kind === 'purchase' && arrivalAt) {
     deadlineAt = purchaseDeadline(arrivalAt, message.ts, config);
     if (deadlineAt) deadlineBasis = raw.deadlineBasis || `必着から逆算（${config.purchaseLead?.daysBefore || 1}日前${config.purchaseLead?.at || '12:00'}）`;
   }
+  const ledgerRef = String(raw.ledgerRef || '').match(/#\d+/u)?.[0] || null;
   return {
     title: String(raw.title || '承認待ち').replace(/\s+/g, ' ').slice(0, 100),
     decisionPoints: Array.isArray(raw.decisionPoints) ? raw.decisionPoints.map(String).slice(0, 10) : [],
@@ -59,7 +84,7 @@ export function normalizeExtractedItem(raw, message, config) {
     deadlineAt, arrivalAt, deadlineBasis,
     kind: ['purchase', 'send', 'payment', 'other'].includes(raw.kind) ? raw.kind : 'other',
     consequence: String(raw.consequence || '判断が遅れると作業が先へ進みません').slice(0, 300),
-    ledgerRef: /^#\d+$/.test(String(raw.ledgerRef || '')) ? String(raw.ledgerRef) : null,
+    ledgerRef,
     isRepush: raw.isRepush === true,
   };
 }

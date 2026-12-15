@@ -66,6 +66,7 @@ function run(cmd, opts = {}) {
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 60_000,
       ...opts,
+      windowsHide: true,
     });
     return out.trim();
   } catch (e) {

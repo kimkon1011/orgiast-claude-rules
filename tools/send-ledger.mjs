@@ -14,6 +14,9 @@ export { reserveApprovals };
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const iso = now => new Date(now).toISOString();
+const approvalReadOptions = (cfg, deps, now) => ({ listMessages: deps.listMessages,
+  maxPages: cfg.scan.maxPagesForApproval ?? 200, limit: cfg.scan.pageSize,
+  notBefore: new Date(Date.parse(now) - (cfg.approvalMaxAgeHours + 2) * 3600000).toISOString() });
 export function loadConfig() {
   const optional = url => { try { return readJson(url); } catch (error) { if (error.code !== 'ENOENT') throw error; return {}; } };
   return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)),
@@ -79,7 +82,7 @@ export async function registerApproval(state, input, cfg, deps, now) {
   const verified = await verifyApproval(input, cfg, deps, now);
   const entry = createEntry(input, verified, cfg, now);
   if (entry.approval.shownMessageID && entry.approval.approvalAt) {
-    const shown = await getMessageById(entry.approval.chatID, entry.approval.shownMessageID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages });
+    const shown = await getMessageById(entry.approval.chatID, entry.approval.shownMessageID, approvalReadOptions(cfg, deps, now));
     if (shown && isAi(shown, cfg) && !shown.isDeleted && Date.parse(messageAt(shown)) < Date.parse(entry.approval.approvalAt)) {
       entry.excerpts = extractExcerpts(messageText(shown), entry.approval.kimQuote);
       entry.isThreadReply = /既存[^\n。]*スレッド[^\n。]*返信/.test(messageText(shown));
@@ -561,7 +564,7 @@ export async function fromOrder(state, text, cfg, deps, now, { dryRun = false, b
     if (!parsed.id) {
       const input = { ...parsed.input, by, source: 'order' }, a = input.approval;
       let shown;
-      try { shown = await getMessageById(a.chatID, a.shownMessageID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages }); }
+      try { shown = await getMessageById(a.chatID, a.shownMessageID, approvalReadOptions(cfg, deps, now)); }
       catch { /* registerApproval の承認検証で停止と振り替えを記録する。 */ }
       input.bodyText = extractBodyFromShown(shown?.text, input) || '';
       entry = await registerApproval(state, input, cfg, deps, now);
@@ -658,7 +661,7 @@ async function runMain(argv, injected) {
         toName: a.channel === 'mail' && !addresses(a.to).length ? a.to : undefined,
         threadId: a['thread-id'], draftId: a['draft-id'], caseName: a.case, by: a.by,
         approval: { chatID: a.chat, approvalMessageID: a['approval-msg'], shownMessageID: a['shown-msg'] } };
-      const shown = await getMessageById(a.chat, a['shown-msg'], { listMessages: io.listMessages, maxPages: cfg.scan.maxPages });
+      const shown = await getMessageById(a.chat, a['shown-msg'], approvalReadOptions(cfg, io, now));
       input.bodyText = a['body-file'] ? fs.readFileSync(a['body-file'], 'utf8') : extractBodyFromShown(shown?.text, input) || '';
       const entry = await registerApproval(state, input, cfg, io, now);
       if (entry) { await io.save(state, now); await escalate(state, entry.id, cfg, io, now); }

@@ -13,6 +13,6 @@
   "llm2Provider": "mistral",
   "dailyLlmBudget": 100,
   "approvalMaxAgeHours": 24,
-  "scan": { "pageSize": 100, "maxPages": 10, "lookbackHours": 12, "shownLimit": 30, "batchSize": 8 },
+  "scan": { "pageSize": 100, "maxPages": 10, "maxPagesForApproval": 200, "lookbackHours": 12, "shownLimit": 30, "batchSize": 8 },
   "readbackMax": 100
 }

@@ -136,19 +136,26 @@ export function transition(entry, status, reason, now, extra = {}) {
   return { ...entry, ...extra, status, statusReason: reason, updatedAt: iso(now),
     history: [...(entry.history || []), { at: iso(now), from: entry.status, to: status, reason }] };
 }
-export async function readChat(chatID, { listMessages, maxPages = 10, limit = 100, stopAt } = {}) {
+export async function readChat(chatID, { listMessages, maxPages = 10, limit = 100, stopAt, notBefore } = {}) {
   const all = new Map(), cursors = new Set();
-  let cursor;
+  const notBeforeMs = ms(notBefore);
+  let cursor, stopReason = '';
   for (let i = 0; i < maxPages; i++) {
     const page = await listMessages(chatID, { limit, ...(cursor ? { cursor, direction: 'before' } : {}) });
     const rows = page.items || [];
     for (const m of rows) if (m.id && (!m.chatID || m.chatID === chatID)) all.set(String(m.id), { ...m, id: String(m.id), chatID });
-    if (stopAt && all.has(String(stopAt))) break;
+    if (stopAt && all.has(String(stopAt))) { stopReason = 'stopAt'; break; }
+    const oldestOnPage = rows.map(m => ms(messageAt(m))).filter(Number.isFinite).sort((a, b) => a - b)[0];
+    if (Number.isFinite(notBeforeMs) && Number.isFinite(oldestOnPage) && oldestOnPage < notBeforeMs) { stopReason = 'notBefore'; break; }
     const next = page.oldestCursor || page.nextCursor;
-    if (!page.hasMore || !next || cursors.has(next) || !rows.length) break;
+    if (!page.hasMore || !next || cursors.has(next) || !rows.length) { stopReason = 'exhausted'; break; }
+    if (i === maxPages - 1) { stopReason = 'safetyLimit'; break; }
     cursors.add(next); cursor = next;
   }
-  return [...all.values()].sort((a, b) => ms(messageAt(a)) - ms(messageAt(b)));
+  const result = [...all.values()].sort((a, b) => ms(messageAt(a)) - ms(messageAt(b)));
+  const oldest = result.filter(m => Number.isFinite(ms(messageAt(m)))).sort((a, b) => ms(messageAt(a)) - ms(messageAt(b)))[0];
+  Object.defineProperty(result, 'scan', { value: { stopReason, count: result.length, oldestAt: oldest ? messageAt(oldest) : '' } });
+  return result;
 }
 export async function getMessageById(chatID, messageID, deps) {
   return (await readChat(chatID, { ...deps, stopAt: messageID })).find(m => m.id === String(messageID)) || null;
@@ -170,11 +177,16 @@ export async function verifyApproval(input, cfg, deps, now) {
   const approval = { chatID: a.chatID, chatTitle: a.chatTitle || a.chatID, approvalMessageID: a.approvalMessageID,
     shownMessageID: a.shownMessageID || '', verifiedBy: input.by || 'send-ledger', kind: 'instruction_only' };
   const fail = (reason, kind = 'instruction_only') => ({ ok: false, status: 'needs_full_text', reason, approval: { ...approval, kind, verifiedAt: null } });
+  const notBefore = new Date(ms(now) - (cfg.approvalMaxAgeHours + 2) * 3600000).toISOString();
   let messages;
-  try { messages = await readChat(a.chatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages, limit: cfg.scan.pageSize, stopAt: a.shownMessageID || a.approvalMessageID }); }
+  try { messages = await readChat(a.chatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPagesForApproval ?? 200,
+    limit: cfg.scan.pageSize, stopAt: a.shownMessageID || a.approvalMessageID, notBefore }); }
   catch { return fail('金さん本人の承認メッセージを確認できません（Beeper読取失敗）'); }
   const reply = messages.find(m => m.id === String(a.approvalMessageID));
   const shown = messages.find(m => m.id === String(a.shownMessageID));
+  if ((!reply || !shown) && messages.scan?.stopReason === 'safetyLimit') {
+    return fail(`承認メッセージを有効期間内まで読み切れませんでした（読んだ件数 ${messages.scan.count}・最古 ${messages.scan.oldestAt || '不明'}）`);
+  }
   if (!reply || !isKim(reply, cfg)) return fail('金さん本人の承認メッセージを確認できません');
   let logs;
   try { logs = await (deps.readAiSendLogs || readAiSendLogs)(cfg.aiSendLogs); } catch { /* 読めないログは理由に残す。 */ }

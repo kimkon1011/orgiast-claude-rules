@@ -10,6 +10,7 @@ import { acquireLock } from './progress-file-lock.mjs';
 import { checkNumbering, formatNumberingFindings } from './numbering-check.mjs';
 import { checkKimOp, formatKimOpFindings } from './kim-op-check.mjs';
 import { checkPurchaseCompare } from './purchase-compare-check.mjs';
+import { loadCorrections, applyToApprovalWaitingItems } from './ledger-corrections.mjs';
 
 const ORDER_ID = /\d{8}-\d{4}-\d{3}-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/;
 const defaultHome = () => process.env.ORGIAST_HOME || os.homedir();
@@ -176,6 +177,7 @@ function renderItem(item) {
   return [
     '## ' + item.id + '｜' + item.title,
     ...rejects,
+    ...(item.originalCorrection ? [`- 原文で訂正（K-050）: ${item.originalCorrection.corrected.replace(/\s*\n\s*/g, ' ')}（原文: ${item.originalCorrection.ref}）`] : []),
     '- 発生: ' + jst(item.firstSeenAt) + '（最終更新 ' + jst(item.updatedAt) + '）',
     '- 指示ID: ' + (item.orderId || 'なし') + '／セッション: ' + item.sessionId,
     '- 金さんがすること: ' + item.nextKim,
@@ -208,7 +210,8 @@ function writeReport(name, content, gbReportsDir, ignoreUpdateTime = false) {
 }
 
 function publishFeed(items, { gbReportsDir = reportsDir(), pc, now }) {
-  return writeReport('latest-approval-waiting.md', renderFeed(items, { pc, now }), gbReportsDir, true);
+  const corrected = applyToApprovalWaitingItems(Object.values(items), loadCorrections(gbReportsDir));
+  return writeReport('latest-approval-waiting.md', renderFeed(corrected, { pc, now }), gbReportsDir, true);
 }
 
 export function writeFeed({ home = defaultHome(), gbReportsDir, pc, now } = {}) {

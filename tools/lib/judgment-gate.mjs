@@ -189,7 +189,7 @@ export function loadInterimRules(reports, now = new Date()) {
   return fs.readdirSync(dir).filter(name => /^K-.*\.md$/u.test(name)).sort().map(name => parseInterim(path.join(dir, name), now));
 }
 
-const CHECK_CODES = { 'judge-source': /^JUDGE_/, 'pcand-qty': /^PCAND_QTY$/, 'pcand-compare2': /^PCAND_COMPARE2$/, 'pcand-calc': /^PCAND_CALC$/, 'pcand-alt-url': /^PCAND_ALT_URL$/, 'vendor-compare3': /^PC_/ };
+const CHECK_CODES = { 'original-text': /^ORIG_/, 'judge-source': /^JUDGE_/, 'pcand-qty': /^PCAND_QTY$/, 'pcand-compare2': /^PCAND_COMPARE2$/, 'pcand-calc': /^PCAND_CALC$/, 'pcand-alt-url': /^PCAND_ALT_URL$/, 'vendor-compare3': /^PC_/ };
 export function evaluateJudgment(text, { reports, sourceRoots, now = new Date() } = {}) {
   text = normalizeNewlines(text);
   const kinds = detectJudgmentKinds(text);

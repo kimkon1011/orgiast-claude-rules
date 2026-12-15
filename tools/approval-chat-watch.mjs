@@ -296,7 +296,8 @@ export function renderStatus(state, mirror, now = new Date()) {
   const open = Object.values(state.items).filter(x => x.status === 'open');
   const usage = state.llmUsageByDay?.[perDayKey(now)]?.calls || 0;
   const budget = state.dailyLlmBudget || 150;
-  return `# approval-chat-watch 状態\n今日の LLM 使用 ${usage}/${budget}・保留 ${state.deferredCount || 0}件\n未決: ${open.length}件\n判定保留: ${state.deferredCount || 0}件\n登録漏れ: ${open.filter(x => x.registration === 'missing').length}件\n事故候補: ${(state.incidents || []).length}件\n台帳の写し: ${mirror ? 'あり' : 'なし'}\n`;
+  const blocked = state.postLimitBlockedByDay?.[perDayKey(now)] || 0;
+  return `# approval-chat-watch 状態\n今日の LLM 使用 ${usage}/${budget}・保留 ${state.deferredCount || 0}件\n未決: ${open.length}件\n判定保留: ${state.deferredCount || 0}件\n登録漏れ: ${open.filter(x => x.registration === 'missing').length}件\n日次上限で停止: ${blocked}件\n事故候補: ${(state.incidents || []).length}件\n台帳の写し: ${mirror ? 'あり' : 'なし'}\n`;
 }
 
 function event(dir, row) { append(path.join(dir, 'approval-chat-watch', 'events.jsonl'), JSON.stringify(row) + '\n'); }
@@ -405,9 +406,15 @@ export async function processBatch(messages, { state, now, config, reports, post
   let postBudget = config.maxPostsPerRun;
   const day = perDayKey(now);
   state.postsPerDay ||= {};
+  state.repeatPostsPerDay ||= {};
+  if (!Object.hasOwn(state.repeatPostsPerDay, day)) state.repeatPostsPerDay[day] = state.postsPerDay[day] || 0;
+  state.postLimitBlockedByDay ||= {};
+  state.postLimitBlockedByDay[day] = 0;
   const pushRows = new Map();
   const postCandidates = [];
   for (const item of Object.values(state.items).filter(x => x.status === 'open')) {
+    const graceEndsAt = Date.parse(item.firstSeenAt) + config.registerGraceMinutes * 60000;
+    const registrationGraceActive = now < graceEndsAt;
     const evidence = await findRegistration(item, all, now, config, decisions);
     if (evidence.status === 'registered') { item.registration = 'registered'; item.ledgerRef ||= evidence.ref; }
     else if (now - Date.parse(item.firstSeenAt) >= config.registerGraceMinutes * 60000 && item.registration === 'pending') {
@@ -429,7 +436,7 @@ export async function processBatch(messages, { state, now, config, reports, post
     const advance = shouldAdvance(item, now, config);
     item.stage = Math.max(item.stage || 1, computed, advance ? 3 : 1);
     item.maxStage = Math.max(item.maxStage || 1, item.stage);
-    if (item.stage >= 2 && dueRepeat(item, 2, now, config)) {
+    if (!registrationGraceActive && item.stage >= 2 && dueRepeat(item, 2, now, config)) {
       if (!pushRows.has(item.id)) pushRows.set(item.id, { item, reason: '段階2・再提示' });
       item.lastActions.s2 = new Date(now).toISOString();
       item.actionCounts.s2 = (item.actionCounts.s2 || 0) + 1;
@@ -441,7 +448,7 @@ export async function processBatch(messages, { state, now, config, reports, post
     }
     const stage = item.stage >= 4 ? 4 : 3;
     if (!postSuppressed && (item.stage >= 3 || advance) && dueRepeat(item, stage, now, config) && (!isQuiet(now, config) || advance)) {
-      postCandidates.push({ item, stage, newlyAdvanced: advance && computed < 3 });
+      postCandidates.push({ item, stage, newlyAdvanced: advance && computed < 3, firstPost: !item.postedAt });
     }
   }
   pushBatch(reports, [...pushRows.values()], now);
@@ -450,10 +457,7 @@ export async function processBatch(messages, { state, now, config, reports, post
     const rows = byChat.get(candidate.item.chatID) || [];
     rows.push(candidate); byChat.set(candidate.item.chatID, rows);
   }
-  const advanceAt = Date.parse(`${day}T${config.quietHours.advanceFrom}:00+09:00`);
-  const reserveAdvancePost = now < advanceAt && Object.values(state.items).some(item => item.status === 'open'
-    && stageAt(item, now, config) < 3 && shouldAdvance(item, advanceAt, config));
-  const dailyLimit = Math.max(0, config.maxPostsPerDay - (reserveAdvancePost ? 1 : 0));
+  const dailyLimit = config.maxPostsPerDay;
   const chatGroups = [...byChat.entries()].sort(([, a], [, b]) => {
     const aa = a.some(row => row.newlyAdvanced), ba = b.some(row => row.newlyAdvanced);
     if (aa !== ba) return aa ? -1 : 1;
@@ -461,8 +465,14 @@ export async function processBatch(messages, { state, now, config, reports, post
     return earliest(a) - earliest(b);
   });
   for (const [chatID, rows] of chatGroups) {
-    if (postBudget <= 0 || (state.postsPerDay[day] || 0) >= dailyLimit) break;
+    if (postBudget <= 0) break;
     if (!rows.some(row => row.item.deadlineAt)) continue;
+    const exemptFromDailyLimit = rows.some(row => row.newlyAdvanced || (row.firstPost && row.item.deadlineAt));
+    const repeatPostsToday = state.repeatPostsPerDay[day];
+    if (!exemptFromDailyLimit && repeatPostsToday >= dailyLimit) {
+      state.postLimitBlockedByDay[day] += rows.length;
+      continue;
+    }
     const ordered = sortApprovalItems(rows.map(row => row.item));
     const stages = Object.fromEntries(rows.map(row => [row.item.id, row.stage]));
     const text = buildApprovalPost(ordered, now), at = new Date(now).toISOString();
@@ -477,6 +487,7 @@ export async function processBatch(messages, { state, now, config, reports, post
       item.lastActions[`s${stage}`] = at; item.actionCounts[`s${stage}`] = (item.actionCounts[`s${stage}`] || 0) + 1; item.postedAt ||= at;
     }
     state.postsPerDay[day] = (state.postsPerDay[day] || 0) + 1;
+    if (!exemptFromDailyLimit) state.repeatPostsPerDay[day] = repeatPostsToday + 1;
     result.posts++; postBudget--;
   }
   return result;

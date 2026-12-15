@@ -300,8 +300,10 @@ function Start-Process {
 
 test('setup integration emits exactly one runtime result, skips verify and custom manifests', async (t) => {
   // Execute the real setup CLI with only unrelated side-effect modules replaced in an isolated tree.
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'setup-runtime-integration-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'setup-runtime-integration-'));
+  const root = path.join(base, 'tools');
+  t.after(() => fs.rm(base, { recursive: true, force: true }));
+  await fs.mkdir(root);
   await fs.mkdir(path.join(root, 'lib'));
   await fs.copyFile(new URL('./setup.mjs', import.meta.url), path.join(root, 'setup.mjs'));
   await fs.copyFile(new URL('./lib/setup-converge-lock.mjs', import.meta.url), path.join(root, 'lib', 'setup-converge-lock.mjs'));
@@ -315,6 +317,7 @@ test('setup integration emits exactly one runtime result, skips verify and custo
     'lib/fleet-label.mjs': 'export const resolveFleetLabel = () => "test";',
     'register-fleet-mail.mjs': 'export const fleetHubNeedsConfiguration = () => false;',
 	    'setup-nightly-reload.mjs': 'export const convergeNightlyReload = () => ({status: "OK", checked: true, repaired: false, description: "VS Code night restart"});',
+    'setup-dangling-token-optimizer.mjs': 'export const inspectDanglingTokenOptimizer = () => ({status: "ok", reason: "no-references"});',
     'setup-deadline-watch.mjs': 'export const convergeDeadlineTasks = () => ({status: "NOTICE", checked: true, repaired: false, description: "Deadline tasks"});',
     'allow-rules.mjs': 'export const convergeAllowRules = () => false;',
     'mobile-standby.mjs': 'export const convergeMobileStandby = () => ({ok: true, lines: []});',

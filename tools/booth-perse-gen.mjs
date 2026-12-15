@@ -12,7 +12,7 @@ import { assignConcepts, unusedConceptFor } from './booth-perse-concepts.mjs';
 import { interpretTitles, DEFAULT_TITLE_MODEL } from './booth-perse-title.mjs';
 import { pngDHash, hammingDistance, pngColourProfile, colourHistogramDistance } from './lib/png-dhash.mjs';
 
-const USAGE = '使い方: node tools/booth-perse-gen.mjs --brief <brief.txt> --plans <plans.json> --out <dir> [--only <plan-id>] [--providers <openai,gemini>] [--model <OpenRouter model>] [--title-model <OpenRouter text model>] [--base <寸法どおりの下絵.png>] [--fidelity envelope|strict] [--min-distance <0-64>] [--min-colour-distance <0-2>] [--no-diversity-retry] [--width <m>] [--depth <m>] [--open <front,right,left,back の部分集合>] [--text <許可する文字> ...] [--ref <image> ...] [--blender-out <dir>] [--max-height <m>（会場の装飾高さ上限・既定3.6）]';
+const USAGE = '使い方: node tools/booth-perse-gen.mjs --brief <brief.txt> --plans <plans.json> --out <dir> [--only <plan-id>] [--providers <openai,gemini>] [--model <OpenRouter model>] [--title-model <OpenRouter text model>] [--base <寸法どおりの下絵.png>] [--fidelity envelope|strict] [--min-distance <0-64>] [--min-colour-distance <0-2>] [--no-diversity-retry] [--width <m>] [--depth <m>] [--open <front,right,left,back の部分集合>] [--no-truss] [--text <許可する文字> ...] [--ref <image> ...] [--blender-out <dir>] [--max-height <m>（会場の装飾高さ上限・既定3.6）]';
 const DEFAULT_MODEL = 'openai/gpt-5.4-image-2';
 const PROVIDER_MODELS = { openai: DEFAULT_MODEL, gemini: 'google/gemini-3-pro-image' };
 const DEFAULT_PROVIDERS = ['openai', 'gemini'];
@@ -56,6 +56,7 @@ export function parseArgs(argv) {
     else if (a === '--min-colour-distance') { opts.minColourDistance = Number(v); i += 1; }
     else if (a === '--title-model') { opts.titleModel = v; i += 1; }
     else if (a === '--no-diversity-retry') { opts.diversityRetry = false; }
+    else if (a === '--no-truss') { opts.noTruss = true; }
     else if (a === '--model') { modelSpecified = true; opts.model = v; i += 1; }
     else if (a === '--providers') {
       providersSpecified = true;
@@ -90,6 +91,7 @@ export function applyBaseMetadata(opts) {
   if (!opts.explicitDimensions.width && Number(meta.width_m) > 0) opts.width = Number(meta.width_m);
   if (!opts.explicitDimensions.depth && Number(meta.depth_m) > 0) opts.depth = Number(meta.depth_m);
   if (!opts.explicitDimensions.openSides && Array.isArray(meta.open_sides) && meta.open_sides.every((s) => VALID_SIDES.includes(s))) opts.openSides = [...meta.open_sides];
+  if (meta.truss === false) opts.noTruss = true;
   return opts;
 }
 
@@ -108,7 +110,14 @@ export function requireDimensionReference(opts) {
 }
 
 // 高さと明るさは提案の柱なので、ブリーフに書き忘れても全案へ必ず足す（kim 2026-10-27・サポリス案が2.7mで低かった）。
-export function heightLightClause(maxHeight = DEFAULT_MAX_HEIGHT, width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH) {
+export function heightLightClause(maxHeight = DEFAULT_MAX_HEIGHT, width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, noTruss = false) {
+  if (noTruss) return `MANDATORY HEIGHT & LIGHT (applies to this plan, overrides any taller height above): this is a SINGLE-STOREY exhibition stand. Its wall and tower banner height is about ${maxHeight} m and MUST NOT exceed ${maxHeight} m. It must look like a normal single-level booth within a ${maxHeight} m decoration limit - NEVER a double-height, two-storey or 5-6 m tall hall structure. NO TRUSS, NO overhead frame, NO columns, NO canopy, NO hanging sign. The highest point is the top edge of the walls / tower banner (about ${maxHeight} m). The booth must also look BRIGHT - noticeably brighter than the neighbouring booths (spotlights and/or backlit light boxes), graphics evenly lit, no dark corners.
+
+MANDATORY HUMAN SCALE: show multiple people about 1.7 m tall in the foreground as explicit scale references. The highest point of the booth (top edge of the walls or tower banner) must be only about twice a person's height (${maxHeight} m) and never higher.
+
+MANDATORY PROPORTIONS: the booth footprint is ${width} m wide by ${depth} m deep. Its ${width} m width is about ${(width / maxHeight).toFixed(1)} times its ${maxHeight} m height. From the front, the overall silhouette must look distinctly wider than tall, never vertically elongated.
+
+MANDATORY HALL SCALE: the exhibition hall ceiling is more than 10 m high and must appear far above the booth. Adjacent exhibition booths are only about 2.7-3.6 m high, similar in height to this booth. Preserve a large visible vertical gap between every booth and the hall ceiling.`;
   return `MANDATORY HEIGHT & LIGHT (applies to this plan, overrides any taller height above): this is a SINGLE-STOREY exhibition stand. Its overall structure/truss height is about ${maxHeight} m and MUST NOT exceed ${maxHeight} m. It must look like a normal single-level booth within a ${maxHeight} m decoration limit - NEVER a double-height, two-storey or 5-6 m tall hall structure. Keep headers and the top logo sign low, around ${maxHeight} m. The booth must also look BRIGHT - noticeably brighter than the neighbouring booths (spotlights and/or backlit light boxes), graphics evenly lit, no dark corners.
 
 MANDATORY HUMAN SCALE: show multiple people about 1.7 m tall in the foreground as explicit scale references. The highest point of the booth (top edge of any truss or upper logo sign) must be only about twice a person's height (${maxHeight} m) and never higher. The clear space from the people's heads to the ceiling truss should be about one person's height.
@@ -118,7 +127,7 @@ MANDATORY PROPORTIONS: the booth footprint is ${width} m wide by ${depth} m deep
 MANDATORY HALL SCALE: the exhibition hall ceiling is more than 10 m high and must appear far above the booth. Adjacent exhibition booths are only about 2.7-3.6 m high, similar in height to this booth. Preserve a large visible vertical gap between every booth and the hall ceiling.`;
 }
 
-export function buildPrompt(common, plan, maxHeight = DEFAULT_MAX_HEIGHT, texts = [], width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, openSides = DEFAULT_OPEN_SIDES, fidelity = 'envelope', otherPlans = []) {
+export function buildPrompt(common, plan, maxHeight = DEFAULT_MAX_HEIGHT, texts = [], width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, openSides = DEFAULT_OPEN_SIDES, noTruss = false, fidelity = 'strict', otherPlans = []) {
   const textRule = texts.length
     ? `The only readable text allowed anywhere is: ${texts.map((text) => `"${text.replaceAll('"', '\\"')}"`).join(', ')}.`
     : 'The only readable text allowed is the text explicitly quoted in the brief above. Do not invent brand names or logos.';
@@ -129,9 +138,12 @@ export function buildPrompt(common, plan, maxHeight = DEFAULT_MAX_HEIGHT, texts 
   const material = plan.material || { label: 'Specified material', prompt: 'use the materials specified by the plan' };
   const lighting = plan.lighting || { label: 'Bright specified lighting', prompt: 'use bright, even lighting' };
   const floor = plan.floor || { label: 'Specified floor', prompt: 'use the floor specified by the plan' };
+  const strictRule = noTruss
+    ? `MANDATORY BASE-IMAGE FIDELITY: The FIRST reference image is a dimensionally accurate 3D underlay. Preserve its composition, camera position and perspective, booth outer envelope, wall top edges, wall positions, and every person's size and position EXACTLY. Paint in materials, lighting and brand treatment only. Do NOT make the booth envelope, walls, signs, tower banner, or infinity feature taller or larger than the underlay. ${opennessRule}`
+    : `MANDATORY BASE-IMAGE FIDELITY: The FIRST reference image is a dimensionally accurate 3D underlay. Preserve its composition, camera position and perspective, booth outer envelope, truss top edge, all four column positions, wall position, and every person's size and position EXACTLY. Paint in materials, lighting and brand treatment only. Do NOT make the booth envelope, canopy, columns, signs, or infinity feature taller or larger than the underlay. ${opennessRule}`;
   const fidelityRule = fidelity === 'strict'
-    ? `MANDATORY BASE-IMAGE FIDELITY: The FIRST reference image is a dimensionally accurate 3D underlay. Preserve its composition, camera position and perspective, booth outer envelope, truss top edge, all four column positions, wall position, and every person's size and position EXACTLY. Paint in materials, lighting and brand treatment only. Do NOT make the booth envelope, canopy, columns, signs, or infinity feature taller or larger than the underlay. ${opennessRule}`
-    : `MANDATORY BASE-IMAGE FIDELITY: The FIRST reference image is a grey dimensional guide. Its white rectangular frame shows only the maximum height and outer envelope (width and depth range); it is not a physical skeleton. Unless this plan's structure specifically requires it, do NOT copy that box-shaped truss into the design. The grey cylinders topped with spheres are markers for people's positions and approximately 1.7 m height, not lighting columns or fixtures; replace them with real people. Preserve only the camera position and field of view, outer envelope, maximum height, open sides, and every person's size as human scale. Do NOT extend any structure, canopy, column or sign outside the outer envelope or above the maximum height. ${opennessRule}`;
+    ? strictRule
+    : `MANDATORY BASE-IMAGE FIDELITY: The FIRST reference image is a grey dimensional guide. ${noTruss ? 'The walls indicate' : 'Its white rectangular frame shows'} only the maximum height and outer envelope (width and depth range); it is not a physical skeleton. ${noTruss ? 'Keep the booth free of overhead frames.' : "Unless this plan's structure specifically requires it, do NOT copy that box-shaped truss into the design."} The grey cylinders topped with spheres are markers for people's positions and approximately 1.7 m height, not lighting columns or fixtures; replace them with real people. Preserve only the camera position and field of view, outer envelope, maximum height, open sides, and every person's size as human scale. Do NOT extend any structure, canopy, column or sign outside the outer envelope or above the maximum height. ${opennessRule}`;
   const title = plan.title || plan.label || concept.label;
   const palette = plan.palette || { dominant: [material.label], accent: ['brand colours'], tone: 'distinct' };
   const others = otherPlans.filter((item) => item.id !== plan.id).map((item) => `${item.title || item.label || item.id} (${item.palette?.tone || item.conceptSpec?.label || item.concept})`).filter(Boolean);
@@ -152,7 +164,7 @@ ${common}
 
 DIFFERENTIATION: The other proposals are ${others.length ? others.join(' and ') : 'different titles, palette tones and structural concepts'}. Do not overlap their colour tone or structural type. Make this proposal visibly different at first glance in form, floor plan and materials. Do not repeat the same wall layout or counter layout as another proposal.
 
-${heightLightClause(maxHeight, width, depth)}
+${heightLightClause(maxHeight, width, depth, noTruss)}
 
 ${fidelityRule}
 
@@ -203,7 +215,7 @@ export async function generate({ key, text, refs, out, model, fetchImpl = fetch 
   return { model: j.model || model, cost: j.usage?.cost ?? null, endpoint: imageApi ? 'images' : 'chat/completions' };
 }
 
-export async function runAll({ plans, providers = DEFAULT_PROVIDERS, model, titleModel, key, common, texts = [], refs = [], maxHeight = DEFAULT_MAX_HEIGHT, width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, openSides = DEFAULT_OPEN_SIDES, fidelity = 'envelope', minDistance = 10, minColourDistance = 0.35, diversityRetry = true, history = [], historyPath, rng = Math.random, outDir, fetchImpl = fetch }) {
+export async function runAll({ plans, providers = DEFAULT_PROVIDERS, model, titleModel, key, common, texts = [], refs = [], maxHeight = DEFAULT_MAX_HEIGHT, width = DEFAULT_WIDTH, depth = DEFAULT_DEPTH, openSides = DEFAULT_OPEN_SIDES, noTruss = false, fidelity = 'envelope', minDistance = 10, minColourDistance = 0.35, diversityRetry = true, history = [], historyPath, rng = Math.random, outDir, fetchImpl = fetch }) {
   let assignedPlans = plans.every((plan) => plan.conceptSpec) ? plans : assignConcepts({ plans, history, rng });
   if (titleModel) {
     const interpreted = await interpretTitles({ plans, common, key, fetchImpl, model: titleModel, history, rng });
@@ -216,7 +228,7 @@ export async function runAll({ plans, providers = DEFAULT_PROVIDERS, model, titl
     const suffix = provider ? `-${provider}` : '';
     const out = path.join(outDir, `perse-${plan.id}${suffix}.png`);
     try {
-      const generated = await generate({ key, text: buildPrompt(common, plan, maxHeight, texts, width, depth, openSides, fidelity, assignedPlans), refs, out, model: jobModel, fetchImpl });
+      const generated = await generate({ key, text: buildPrompt(common, plan, maxHeight, texts, width, depth, openSides, noTruss, fidelity, assignedPlans), refs, out, model: jobModel, fetchImpl });
       return { id: plan.id, label: plan.label, title: plan.title, titleIntent: plan.titleIntent, palette: plan.palette, structure: plan.structure, signature: plan.signature, interpreter: plan.interpreter, interpreterError: plan.interpreterError, provider, model: generated.model, endpoint: generated.endpoint, cost: generated.cost, out, ok: true, error: null, concept: plan.concept, material: plan.material.id, lighting: plan.lighting.id, floor: plan.floor.id, diversity: { retried: false, comparisons: [] } };
     } catch (e) {
       return { id: plan.id, label: plan.label, title: plan.title, titleIntent: plan.titleIntent, palette: plan.palette, structure: plan.structure, signature: plan.signature, interpreter: plan.interpreter, interpreterError: plan.interpreterError, provider, model: jobModel, endpoint: jobModel.startsWith('openai/') ? 'images' : 'chat/completions', cost: null, out, ok: false, error: String(e.message || e), concept: plan.concept, material: plan.material.id, lighting: plan.lighting.id, floor: plan.floor.id, diversity: { retried: false, comparisons: [] } };
@@ -291,6 +303,7 @@ export function buildRetryCommand(opts, result) {
   if ((opts.minColourDistance ?? 0.35) !== 0.35) args.push('--min-colour-distance', opts.minColourDistance);
   if (opts.titleModel && opts.titleModel !== DEFAULT_TITLE_MODEL) args.push('--title-model', opts.titleModel);
   if (!opts.diversityRetry) args.push('--no-diversity-retry');
+  if (opts.noTruss) args.push('--no-truss');
   args.push('--only', result.id);
   if (result.provider) args.push('--providers', result.provider);
   else args.push('--model', result.model);
@@ -322,7 +335,7 @@ async function main() {
   const key = loadKey();
   mkdirSync(opts.out, { recursive: true });
   const history = readHistory(opts.historyPath);
-  const results = await runAll({ plans, providers: opts.providers, model: opts.model, titleModel: opts.titleModel, key, common, texts: opts.texts, refs: opts.refs, maxHeight: opts.maxHeight, width: opts.width, depth: opts.depth, openSides: opts.openSides, fidelity: opts.fidelity, minDistance: opts.minDistance, minColourDistance: opts.minColourDistance, diversityRetry: opts.diversityRetry, history, historyPath: opts.historyPath, outDir: opts.out });
+  const results = await runAll({ plans, providers: opts.providers, model: opts.model, titleModel: opts.titleModel, key, common, texts: opts.texts, refs: opts.refs, maxHeight: opts.maxHeight, width: opts.width, depth: opts.depth, openSides: opts.openSides, noTruss: opts.noTruss, fidelity: opts.fidelity, minDistance: opts.minDistance, minColourDistance: opts.minColourDistance, diversityRetry: opts.diversityRetry, history, historyPath: opts.historyPath, outDir: opts.out });
   writeFileSync(path.join(opts.out, 'perse-result.json'), JSON.stringify(results, null, 2));
   for (const r of results) {
     if (r.ok) console.log(`saved ${r.out} cost ${r.cost}`);

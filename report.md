@@ -54,3 +54,49 @@ tests 6, pass 6, fail 0
 - `grok-4.6` 以外のモデルで `x_search` が使えるかは未検証。
 - Codex(OpenAI)への委譲時に発生した401 Unauthorizedは、このタスク固有ではなく
   Codex CLIの認証設定自体の問題の可能性がある。別途、監督から報告・要調査。
+
+---
+
+# Handoff ledger 実装報告（2026-12-04）
+
+## 結論
+
+真因は C（runner ledger は存在するが、応答との照合が excerpt 前方一致だけで外れていた）と判定した。監査側が handoff-quality の記録だけへ先に絞っていたため、別 gate の runner 記録があるセッションまで「ゲート未実行」と区別できない問題も修正した。
+
+修正後の handoff-quality-only は、該当 36 / 違反 36（違反の意味は変更なし）、内訳は「ゲート未実行 2件 / 応答の記録なし 30件」。残り4件は ledger と照合できた記録である。
+
+## 実行結果
+
+### `node --test tools/rule-detectors.test.mjs tools/rule-compliance-loop.test.mjs`
+
+- 終了コード: 0
+- tests 21 / pass 21 / fail 0 / skipped 0
+- 固定したケース:
+  - セッションごと ledger 記録なし → `unrecordedSession`
+  - セッション記録あり・応答不一致 → `unmeasured` のみ
+  - excerpt 不一致でも sessionId と5分以内の timestamp が一致 → 応答記録として照合
+  - 別 gate の runner 記録 → セッション存在証拠としてのみ使用
+
+### `node tools/rule-compliance-loop.mjs --report`
+
+- 終了コード: 0
+- 修正前の旧表示: `ledger 記録なし 36件=計測不能`
+- 修正後: `handoff-quality-only | 36 | 36（うち ゲート未実行 2件 / 応答の記録なし 30件） | 100.0%`
+- `--apply` は付けていない。外部ファイルの書き換えなし。
+
+### その他
+
+- `node tools/diagnose-handoff-ledger.mjs`: 終了コード 0、`DIAGNOSE.md` を生成
+- `git diff --check`: 終了コード 0
+
+## 変更ファイル
+
+- `DIAGNOSE.md`
+- `report.md`（Windows では要求された `REPORT.md` と同一パス。既存内容を保持して本節を追記）
+- `tools/diagnose-handoff-ledger.mjs`
+- `tools/rule-detectors.mjs`
+- `tools/rule-detectors.test.mjs`
+- `tools/rule-compliance-loop.mjs`
+- `tools/rule-compliance-loop.test.mjs`
+
+Claude API / `@anthropic-ai/sdk` / `api.anthropic.com` / `claude-*` モデルの新規利用は追加していない。

@@ -158,7 +158,6 @@ export function buildClientSuffix(client) {
 
 【展示会情報】
 - 展示会名: ${client.exhibition || '(未設定)'}
-- 会期: ${client.dates || '(未設定)'}
 - 会場: ${client.venue || '(未設定)'}
 ${client.boothNumber ? `- ブース番号: ${client.boothNumber}` : ''}
 - 小間数: ${client.komaCount || '1小間'}
@@ -173,6 +172,10 @@ ${client.boothNumber ? `- ブース番号: ${client.boothNumber}` : ''}
 ${client.designStyle ? `- デザインテイスト: ${client.designStyle}` : ''}
 ${client.requirements ? `- 特記事項: ${client.requirements}` : ''}
 ${client.notes || ''}
+
+【開催日・提出期限】
+- 会期: ${client.dates || '(未設定)'}
+${client.submissionDeadline ? `- 提出期限: ${client.submissionDeadline}` : ''}
 
 上記の条件を踏まえ、ブースの外観イメージ・レイアウト案・使用什器・カラースキームを
 含む具体的な提案を日本語で記述してください。`;

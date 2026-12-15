@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
-import { gwsFetch } from './lib/gws-proxy.mjs';
+import { gwsFetch, proxyCredential } from './lib/gws-proxy.mjs';
 import { readContextMarker } from './lib/send-context.mjs';
 import { checkSendConsistency, formatConsistencyFindings, normalizeSubject, addresses, CHANNEL_ITEM_SUPPORT } from './lib/send-consistency.mjs';
 
@@ -14,6 +14,14 @@ import { markCardSent, CARD_NOTICE } from './lib/approval-cards.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const ACCOUNTS = ['seisaku-team@orgiast.jp', 'kim@orgiast.jp', 'cr@orgiast.jp'];
+export function isGmailUnavailable(account) {
+  try {
+    proxyCredential({ impersonate: account, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
+    return null;
+  } catch (error) {
+    return { account, reason: error.message };
+  }
+}
 const homeOf = deps => deps.home ?? process.env.ORGIAST_HOME ?? os.homedir();
 export const subjectHash = subject => createHash('sha256').update(normalizeSubject(subject)).digest('hex');
 export const registryPath = home => path.join(home, '.claude', 'sent-registry.jsonl');
@@ -24,6 +32,7 @@ export function readSentRegistry(home) {
 function jsonFile(file, absent) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT' && absent !== undefined) return absent; throw error; }
 }
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const decode = p => p?.filename ? '' : p?.body?.data ? Buffer.from(p.body.data, 'base64url').toString('utf8') : (p?.parts || []).map(decode).join('\n');
 export function gmailRow(message, extra = {}) {
   const h = Object.fromEntries((message?.payload?.headers || []).map(v => [v.name.toLowerCase(), v.value]));
@@ -32,9 +41,12 @@ export function gmailRow(message, extra = {}) {
 async function gmailData(input, deps) {
   const fetchImpl = deps.fetchImpl ?? gwsFetch;
   const getToken = deps.getToken ?? (await import('./lib/gmail-auth.mjs')).mintDwdToken;
-  const sentHistory = [], otherDrafts = [], threadMessages = [], failures = [];
+  const isUnavailable = deps.isGmailUnavailable ?? isGmailUnavailable;
+  const sentHistory = [], otherDrafts = [], threadMessages = [], failures = [], unavailable = [];
   let refreshThread;
   for (const account of new Set([...ACCOUNTS, ...(input.account ? [input.account] : [])])) {
+    const unavail = isUnavailable(account);
+    if (unavail) { unavailable.push(unavail); continue; }
     try {
       const token = await getToken({ user: account, scope: 'https://www.googleapis.com/auth/gmail.readonly', fetchImpl });
       const get = async suffix => {
@@ -74,16 +86,18 @@ async function gmailData(input, deps) {
       }
     } catch { failures.push('sentHistory','otherDrafts', ...(account === (input.account || ACCOUNTS[0]) ? ['threadMessages'] : [])); }
   }
-  return { sentHistory, otherDrafts, threadMessages, failures, refreshThread };
+  return { sentHistory, otherDrafts, threadMessages, failures, refreshThread, unavailable };
 }
 
 // 14日照合とは別の最終検索。キャッシュを使用せず、全送信アカウントを読む。
 export async function readRecentSent(input, deps = {}) {
   const fetchImpl = deps.fetchImpl ?? gwsFetch;
   const getToken = deps.getToken ?? (await import('./lib/gmail-auth.mjs')).mintDwdToken;
+  const isUnavailable = deps.isGmailUnavailable ?? isGmailUnavailable;
   const now = new Date(input.now ?? Date.now()).getTime();
   const rows = [];
   for (const account of new Set([...ACCOUNTS, ...(input.account ? [input.account] : [])])) {
+    if (isUnavailable(account)) continue;
     const token = await getToken({ user: account, scope: 'https://www.googleapis.com/auth/gmail.readonly', fetchImpl });
     const get = async suffix => {
       const res = await fetchImpl(`https://gmail.googleapis.com/gmail/v1/users/me/${suffix}`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(25000) });
@@ -108,7 +122,18 @@ export function parseTaskCsv(csv) {
   const rows = []; let row = [], cell = '', quoted = false;
   for (let i=0;i<csv.length;i++) {
     const c=csv[i];
-    if (c === '"') { if (quoted && csv[i+1] === '"') {cell+='"';i++;} else quoted=!quoted; }
+    if (c === '"') {
+      // schtasks /v は「実行するタスク」を約260字で切り、引用符を閉じずに出すことがある（RFC 4180 違反）。
+      // 引用中の " は、直後が「,"」「,」+行末・行末・終端のときだけセルの終わりとして扱い、それ以外は本文の引用符にする。
+      // これを守らないと、1行の切れた引用符が後続の全行をのみ込み、別タスクの説明文のパスを誤って読んで「取得不能」になる（2026-12-06 008）。
+      if (quoted) {
+        const n1 = csv[i+1], n2 = csv[i+2];
+        if (n1 === '"' && !(n2 === ',' || n2 === '\r' || n2 === '\n' || n2 === undefined)) { cell+='"'; i++; }
+        else if (n1 === undefined || n1 === '\r' || n1 === '\n' || (n1 === ',' && (n2 === '"' || n2 === '\r' || n2 === '\n' || n2 === undefined))) quoted=false;
+        else if (n1 === '"') { cell+='"'; i++; }
+        else cell+='"';
+      } else quoted=true;
+    }
     else if (!quoted && (c === ',' || c === '\n')) {row.push(cell.replace(/\r$/, ''));cell='';if(c==='\n'){rows.push(row);row=[];}}
     else cell+=c;
   }
@@ -123,35 +148,37 @@ export function decodeTaskOutput(value) {
 }
 export function scanScheduled(input, { home, taskCsv, readFile = file => fs.readFileSync(file,'utf8'), cwd = root } = {}) {
   const found = [], seen = new Set(), failures = [];
-  function scan(text, where, base, depth=0) {
-    if(depth > 12) {failures.push('scheduledSends');return;}
+  function scan(text, where, base, depth=0, failSink=failures) {
+    if(seen.size > 20000) {failSink.push('scheduledSends');return;}
     if ((input.draftId && text.includes(input.draftId)) || addresses(input.to).some(to => text.toLowerCase().includes(to))) found.push({ to:input.to, subject:input.subject, draftId:input.draftId && text.includes(input.draftId) ? input.draftId : undefined, where, status:'pending' });
-    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)))/gi)].map(m=>m[1]||m[2]||m[3]);
+    const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)(?![\p{L}\p{N}_])))/giu)].map(m=>m[1]||m[2]||m[3]);
     for(let file of paths) {
       file=file.replace(/^~(?=[\\/])/,home).replace(/%USERPROFILE%/gi,home);
       file=path.resolve(base,file);
       if(seen.has(file))continue;seen.add(file);
-      try{scan(readFile(file),file,path.dirname(file),depth+1);}catch{
+      try{scan(readFile(file),file,path.dirname(file),depth+1,failSink);}catch{
         // The scheduler command itself is authoritative.  A missing file named by that
         // command makes its payload unreadable; a missing file merely mentioned inside
         // an already-read script cannot produce a send and is commonly stale prose.
-        if(depth === 0)failures.push('scheduledSends');
+        if(depth === 0)failSink.push('scheduledSends');
       }
     }
   }
   const rows=parseTaskCsv(taskCsv || '');
   const actionColumn=(rows[0] || []).findIndex(cell=>/^(Task To Run|実行するタスク)$/i.test(cell.trim()));
+  const stateColumns=(rows[0] || []).map((cell,i)=>/^(Status|Scheduled Task State|ステータス|スケジュールされたタスクの状態)$/i.test(cell.trim())?i:-1).filter(i=>i>=0);
+  const isDisabled=row=>stateColumns.some(i=>/^(無効|disabled)$/i.test(String(row[i]||'').trim()));
   const executable=/(?:^|[\\/"'\s])(?:claude|node)(?:\.exe)?(?:["'\s]|$)/i;
   const wrapper=/(?:powershell|pwsh)(?:\.exe)?(?:["'\s]|$)/i;
   for(const row of rows.slice(actionColumn>=0?1:0)) {
     const command = actionColumn>=0 ? row[actionColumn] : row.find(cell => executable.test(cell) || (wrapper.test(cell) && /\.ps1(?:["'\s]|$)/i.test(cell)));
-    if(command && (executable.test(command) || (wrapper.test(command) && /\.ps1(?:["'\s]|$)/i.test(command)))) scan(command,row.join(' | '),cwd);
+    if(command && (executable.test(command) || (wrapper.test(command) && /\.ps1(?:["'\s]|$)/i.test(command)))) scan(command,row.join(' | '),cwd,0,isDisabled(row)?[]:failures);
   }
   return { rows:found, failures };
 }
 export async function collectSendConsistency(input, deps = {}) {
   const home = homeOf(deps), now = input.now ?? new Date().toISOString();
-  const data = { ...input, now, sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])] };
+  const data = { ...input, now, degraded:[...(input.degraded || [])], sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])], unavailable:[...(input.unavailable || [])] };
   const missing = key => data.unverified.push(key);
   let refreshThread=deps.refreshThread;
   if(!addresses(input.to).length) missing('to');
@@ -159,7 +186,7 @@ export async function collectSendConsistency(input, deps = {}) {
   try { data.sentHistory.push(...readSentRegistry(home)); } catch { missing('sentHistory'); }
   data.subjectHash = subjectHash(input.subject);
   if (deps.gmailData || input.channel === 'gmail') {
-    try { const g = await (deps.gmailData ?? gmailData)(input,deps); data.sentHistory.push(...g.sentHistory);data.otherDrafts.push(...g.otherDrafts);data.threadMessages=g.threadMessages;data.unverified.push(...g.failures);refreshThread ??= g.refreshThread; } catch { ['sentHistory','otherDrafts','threadMessages'].forEach(missing); }
+    try { const g = await (deps.gmailData ?? gmailData)(input,deps); data.sentHistory.push(...g.sentHistory);data.otherDrafts.push(...g.otherDrafts);data.threadMessages=g.threadMessages;data.unverified.push(...g.failures);if(g.unavailable)data.unavailable.push(...g.unavailable);refreshThread ??= g.refreshThread; } catch { ['sentHistory','otherDrafts','threadMessages'].forEach(missing); }
   } else if (deps.fetchHistory === null && CHANNEL_ITEM_SUPPORT[input.channel]?.threadMessages === 'optional') {
     // readerを持たない接続経路を明示的に表す。通信失敗からここへフォールバックしない。
     data.unsupported.push('threadMessages', 'draftReadAt');
@@ -173,9 +200,22 @@ export async function collectSendConsistency(input, deps = {}) {
     } catch { missing('threadMessages');missing('sentHistory'); }
   }
   try {
-    const csv = decodeTaskOutput(deps.taskCsv ?? (deps.execFile ?? execFileSync)('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:20000}));
+    let taskOutput = deps.taskCsv;
+    if (taskOutput === undefined) {
+      const run = deps.execFile ?? execFileSync;
+      try { taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000}); }
+      catch (error) {
+        // 時間切れは再試行しても同じ（2026-12-03: このPCは schtasks /query /v が150秒超）。再試行せず警告に落とす。
+        if (error?.code === 'ETIMEDOUT' || /ETIMEDOUT|timed out/i.test(String(error?.message))) throw Object.assign(error, { schtasksTimeout: true });
+        taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000});
+      }
+    }
+    const csv = decodeTaskOutput(taskOutput);
     const scheduled=scanScheduled(input,{home,taskCsv:csv,...deps});data.scheduledSends.push(...scheduled.rows);data.unverified.push(...scheduled.failures);
-  } catch { missing('scheduledSends'); }
+  } catch (error) {
+    // 予約送信タスクの一覧が時間切れのときだけ警告。reply-queue・followup台帳・送信済み履歴の重複照合は残る。
+    if (error?.schtasksTimeout) data.degraded.push('scheduledSends'); else missing('scheduledSends');
+  }
   try {
     const store = deps.followupStore ?? jsonFile(path.join(home,'.claude','followup-ledger','ledger.json'),{rows:[]});
     const localRows=store.items || store.rows || [];
@@ -183,10 +223,11 @@ export async function collectSendConsistency(input, deps = {}) {
     try {
       if(deps.followupRows) remoteRows=await deps.followupRows();
       else {
-        const {createSheetsClient}=await import('./lib/sheets-dwd.mjs');
+        const {createSheetsClient}=deps.createSheetsClient?{createSheetsClient:deps.createSheetsClient}:await import('./lib/sheets-dwd.mjs');
         const {valuesToRow}=await import('./lib/followup-schema.mjs');
         const cfg=jsonFile(path.join(root,'config','followup-ledger.json'));
-        const sheets=createSheetsClient({fetchImpl:deps.fetchImpl,getToken:deps.sheetsToken,maxRetries:0,max429Retries:0});
+        // Discord REST 用 fetch を Google Workspace クライアントへ混入させない。
+        const sheets=createSheetsClient({fetchImpl:deps.sheetsFetchImpl,getToken:deps.sheetsToken,maxRetries:0,max429Retries:0});
         remoteRows=(await sheets.get(cfg.spreadsheetId,"'ledger'!A2:AE")).map(valuesToRow);
       }
     }catch{missing('followupLedger');}
@@ -196,8 +237,17 @@ export async function collectSendConsistency(input, deps = {}) {
     }
   } catch { missing('followupLedger'); }
   try {
-    const queue=deps.sendQueue ?? jsonFile(path.join(home,'.claude','reply-queue','queue.json'),{items:{}});
-    for(const row of Object.values(queue.items || {})) if(!['sent','done','rejected','expired'].includes(row.state)) {
+    let queue=deps.sendQueue;
+    if (queue === undefined) {
+      const readQueue = deps.readJsonFile ?? jsonFile;
+      try { queue=readQueue(path.join(home,'.claude','reply-queue','queue.json'),{items:{}}); }
+      catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        await (deps.wait ?? wait)(500);
+        queue=readQueue(path.join(home,'.claude','reply-queue','queue.json'),{items:{}});
+      }
+    }
+    for(const row of Object.values(queue.items || {})) if(!['sent','done','rejected','expired'].includes(row.state) && row.id !== input.draftId) {
       data.scheduledSends.push({to:row.to || row.thread,subject:row.subject,draftId:row.draftId || row.id,text:row.draft?.text,where:`reply-queue:${row.id}`,status:row.state});
     }
   }catch{missing('scheduledSends');}
@@ -207,8 +257,12 @@ export async function collectSendConsistency(input, deps = {}) {
     let fleet;
     try { fleet=deps.fleetSnapshot ?? jsonFile(fleetFile); }
     catch(error) {
-      if(error.code === 'ENOENT' && CHANNEL_ITEM_SUPPORT[input.channel]?.otherPcState === 'unsupported') {
-        data.unsupported.push('otherPcState');
+      if(error.code === 'ENOENT') {
+        if(CHANNEL_ITEM_SUPPORT[input.channel]?.otherPcState === 'unsupported') {
+          data.unsupported.push('otherPcState');
+        } else {
+          data.unavailable.push({ field:'otherPcState', reason:'~/.claude/send-consistency-fleet.json がありません。このファイルを生成する仕組みがリポジトリに存在しないため、他PCの状態を照合できません。' });
+        }
         fleet=null;
       } else throw error;
     }
@@ -221,8 +275,8 @@ export async function collectSendConsistency(input, deps = {}) {
   await acquire('directives',async()=>deps.directives ?? jsonFile(path.join(root,'config','send-directives.json')));
   await acquire('calendarEvents',async()=> {
     if (deps.calendarEvents) return deps.calendarEvents(input);
-    const { listCalendarEvents }=await import('./calendar-events-list.mjs');
-    const result=await listCalendarEvents({from:new Date(new Date(now).getTime()-86400000).toISOString().slice(0,10),to:new Date(new Date(now).getTime()+366*86400000).toISOString().slice(0,10),fetchImpl:deps.fetchImpl,getToken:deps.calendarToken});
+    const {listCalendarEvents}=deps.listCalendarEvents?{listCalendarEvents:deps.listCalendarEvents}:await import('./calendar-events-list.mjs');
+    const result=await listCalendarEvents({from:new Date(new Date(now).getTime()-86400000).toISOString().slice(0,10),to:new Date(new Date(now).getTime()+366*86400000).toISOString().slice(0,10),fetchImpl:deps.calendarFetchImpl,getToken:deps.calendarToken});
     return result.map(e=>({...e,subject:e.summary}));
   });
   // カレンダー・台帳の取得待ち中に届いた新着も、返す直前に再取得する。
@@ -236,13 +290,23 @@ export async function collectSendConsistency(input, deps = {}) {
     }
     data.requiredCc.push(...data.threadMessages.flatMap(m=>addresses(m.cc)).filter(a=>!ACCOUNTS.includes(a)));
   } catch { missing('requiredCc'); }
-  data.knownNames=input.knownNames ?? data.threadMessages.filter(m=>m.side!=='self' && addresses(m.sender).some(a=>addresses(input.to).includes(a))).map(m=>String(m.sender).split('<')[0].replace(/"/g,'').trim()).filter(n=>n&&!n.includes('@'));
+  data.knownNames=input.knownNames ?? [...new Set(data.threadMessages
+    .filter(m=>m.side!=='self' && addresses(m.sender).some(a=>addresses(input.to).includes(a)))
+    .flatMap(m=>{
+      const display=String(m.sender).split('<')[0].replace(/"/g,'').trim();
+      const bodyNames=[...String(m.text ?? m.body ?? '').matchAll(/(?:^|[\s、。〒])([一-龠々]{1,4})[ 　]+([一-龠々]{1,4})(?=$|[\s、。様])/gmu)].map(match=>`${match[1]} ${match[2]}`);
+      return [display,...bodyNames];
+    })
+    .filter(n=>n&&!n.includes('@')))];
   const marker=readContextMarker(input.text,home);
+  // send-context-check に宣言された意図的な変更は、過去の自社送信との「矛盾」扱いにしない（2026-12-03 金さん判断）。
+  data.intendedChanges=input.intendedChanges ?? (marker?.channel===input.channel && String(marker.target)===String(input.threadId || input.to) ? marker.intendedChanges : undefined);
   data.draftReadAt=input.draftReadAt ?? (marker?.channel===input.channel && String(marker.target)===String(input.threadId || input.to) ? marker.checkedAt : undefined);
   if(!data.unsupported.includes('draftReadAt') && (!Number.isFinite(Date.parse(data.draftReadAt)) || Date.parse(data.draftReadAt)>new Date(now).getTime())) missing('draftReadAt');
   if (CHANNEL_ITEM_SUPPORT[input.channel]?.otherDrafts === 'unsupported') data.unsupported.push('otherDrafts');
   data.unsupported=[...new Set(data.unsupported)];
   data.unverified=[...new Set(data.unverified)];
+  data.unavailable=[...new Map(data.unavailable.map(u=>[u.account||u.field,u])).values()];
   if(input.now===undefined)data.now=new Date().toISOString();
   return data;
 }
@@ -257,7 +321,16 @@ export async function assertSendConsistency(input, deps = {}) {
   catch { data.unverified = [...(data.unverified || []), 'recentSent']; }
   if (input.now === undefined) data.now = new Date().toISOString();
   const result=checkSendConsistency(data, deps.opts);
-  const warnings = result.findings.filter(f => f.code.startsWith('UNSUPPORTED_'));
+  const blocking = result.findings.filter(f => f.severity !== 'warning');
+  const reason = typeof input.ackConsistency === 'string' ? input.ackConsistency.trim() : '';
+  if (input.channel === 'gmail' && reason && blocking.length && blocking.every(f => f.code === 'UNVERIFIED_otherPcState')) {
+    const record = { t:new Date().toISOString(), draftId:input.draftId, user:input.account, reason, findings:result.findings, source:'send-consistency-check' };
+    const file = path.join(homeOf(deps), '.claude', 'state', 'mail-consistency', 'ack-ledger.jsonl');
+    (deps.appendLedger ?? ((p,s) => { fs.mkdirSync(path.dirname(p), {recursive:true}); fs.appendFileSync(p,s,'utf8'); }))(file, JSON.stringify(record)+'\n');
+    for (const finding of blocking) finding.severity = 'warning';
+    result.ok = true;
+  }
+  const warnings = result.findings.filter(f => f.code.startsWith('UNSUPPORTED_') || f.code.startsWith('UNAVAILABLE_'));
   if (warnings.length) {
     const file = path.join(homeOf(deps), '.claude', 'send-consistency', 'unsupported.jsonl');
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -272,7 +345,7 @@ export async function assertSendConsistency(input, deps = {}) {
 export async function afterSendCleanup(input, deps = {}) {
   if(!input.sentMessageId) throw Error('送信成功IDが無いため後始末できません');
   const home=homeOf(deps), at=input.sentAt || new Date().toISOString();
-  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent'};
+  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent',...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {})};
   const result={ok:true,registry:true,draft:'対象なし',scheduledSends:[],followupLedger:'sent-registryで再送抑止'};
   try {
     const file=registryPath(home);fs.mkdirSync(path.dirname(file),{recursive:true});fs.appendFileSync(file,JSON.stringify(record)+'\n','utf8');
@@ -307,9 +380,9 @@ export async function afterSendCleanup(input, deps = {}) {
 export async function main(argv=process.argv.slice(2),deps={}) {
   const args={};const out=deps.stdout ?? console.log;
   try {
-    for(let i=0;i<argv.length;i++){const key=argv[i];if(key==='--json'){args.json=true;continue;}if(!['--channel','--to','--cc','--subject','--body-file','--draft-id','--draft-read-at'].includes(key)||!argv[i+1]||argv[i+1].startsWith('--'))throw Error('引数が不正');args[key.slice(2)]=argv[++i];}
+    for(let i=0;i<argv.length;i++){const key=argv[i];if(key==='--json'){args.json=true;continue;}if(!['--channel','--to','--cc','--subject','--body-file','--draft-id','--draft-read-at','--dedupe-key'].includes(key)||!argv[i+1]||argv[i+1].startsWith('--'))throw Error('引数が不正');args[key.slice(2)]=argv[++i];}
     if(!['gmail','discord','line','beeper'].includes(args.channel)||!args.to||!args['body-file'])throw Error('--channel --to --body-file が必要');
-    const input={channel:args.channel,to:args.to,cc:args.cc,subject:args.subject,text:fs.readFileSync(args['body-file'],'utf8'),draftId:args['draft-id'],draftReadAt:args['draft-read-at']};
+    const input={channel:args.channel,to:args.to,cc:args.cc,subject:args.subject,text:fs.readFileSync(args['body-file'],'utf8'),draftId:args['draft-id'],draftReadAt:args['draft-read-at'],dedupeKey:args['dedupe-key']};
     const result=await assertSendConsistency(input,deps);out(args.json?JSON.stringify({ok:true,findings:result.findings}):'送信前の整合性チェック: 合格');return 0;
   }catch(error){out(args.json?JSON.stringify({ok:false,findings:error.findings || [],message:error.message}):error.message);return error.exitCode || 3;}
 }

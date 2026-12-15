@@ -94,6 +94,15 @@ test('base meta の寸法を既定にし、明示オプションを優先する'
   assert.deepEqual({ width: explicit.width, depth: explicit.depth, openSides: explicit.openSides }, { width: 7, depth: 9, openSides: ['front', 'left'] });
 });
 
+test('applyBaseMetadata: truss false のメタで noTruss を立てる', (t) => {
+  const dir = tempDir(t, 'perse-no-truss-meta-');
+  const base = path.join(dir, 'u.png');
+  writeFileSync(base, 'png');
+  writeFileSync(path.join(dir, 'u.json'), JSON.stringify({ truss: false }));
+  const opts = applyBaseMetadata(parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--base', base]));
+  assert.equal(opts.noTruss, true);
+});
+
 test('parseArgs: booth dimensions と open sides を検証する', () => {
   const opts = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--width', '13.5', '--depth', '9', '--open', 'front,right']);
   assert.deepEqual({ width: opts.width, depth: opts.depth, openSides: opts.openSides }, { width: 13.5, depth: 9, openSides: ['front', 'right'] });
@@ -108,6 +117,11 @@ test('parseArgs: fidelity・類似閾値・再生成無効化を検証する', (
   assert.deepEqual({ fidelity: opts.fidelity, minDistance: opts.minDistance, diversityRetry: opts.diversityRetry }, { fidelity: 'strict', minDistance: 14, diversityRetry: false });
   assert.throws(() => parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--fidelity', 'loose']), /--fidelity/);
   assert.throws(() => parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--min-distance', '65']), /--min-distance/);
+});
+
+test('parseArgs: --no-truss を読める', () => {
+  const opts = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--no-truss']);
+  assert.equal(opts.noTruss, true);
 });
 
 test('parseArgs: --model で OpenRouter の画像モデルを切り替えられる', () => {
@@ -249,7 +263,7 @@ test('parseArgs: --only で再生成する案を1件に絞れる', () => {
 });
 
 test('buildPrompt: 下絵の外形と人物スケールを固定し日本語文字を禁止する', () => {
-  const t = buildPrompt('BRIEF', { add: 'PLAN' }, 3.6, [], 6, 6, ['front', 'left', 'right'], 'strict');
+  const t = buildPrompt('BRIEF', { add: 'PLAN' }, 3.6, [], 6, 6, ['front', 'left', 'right'], false, 'strict');
   assert.match(t, /FIRST reference image is a dimensionally accurate 3D underlay/);
   assert.match(t, /all four column positions/);
   assert.match(t, /person's size and position EXACTLY/);
@@ -274,7 +288,7 @@ test('assignConcepts: 3案の構造・素材・照明を重複させず、指定
 
 test('buildPrompt envelope: conceptを先頭に置き、他案との差・固定範囲・必須節を保つ', () => {
   const assigned = assignConcepts({ plans: [{ id: 'ume', add: 'UNIQUE PLAN BODY' }, { id: 'take', add: 'B' }, { id: 'matsu', add: 'C' }], rng: () => 0.2 });
-  const prompt = buildPrompt('COMMON BRIEF BODY', assigned[0], 3.6, [], 6, 6, ['front', 'left', 'right'], 'envelope', assigned);
+  const prompt = buildPrompt('COMMON BRIEF BODY', assigned[0], 3.6, [], 6, 6, ['front', 'left', 'right'], false, 'envelope', assigned);
   assert.ok(prompt.indexOf('DESIGN CONCEPT FOR THIS PLAN') < prompt.indexOf('UNIQUE PLAN BODY'));
   assert.ok(prompt.indexOf('UNIQUE PLAN BODY') < prompt.indexOf('COMMON BRIEF BODY'));
   assert.match(prompt, new RegExp(assigned[1].conceptSpec.label));
@@ -288,7 +302,7 @@ test('buildPrompt envelope: conceptを先頭に置き、他案との差・固定
 
 test('buildPrompt puts title first and makes its palette and signature mandatory', () => {
   const plan = { id: 'forest', title: 'Forest Lounge', add: 'premium', titleIntent: 'A calm clearing for conversation.', structure: 'An open grove around a central lounge.', palette: { dominant: ['moss green #58734A', 'sand #D8C9A7'], accent: ['navy #001F3F'], tone: 'warm' }, materials: 'oak and linen', signature: 'one luminous tree canopy' };
-  const prompt = buildPrompt('brand navy and cyan', plan, 3.6, [], 6, 3, ['front'], 'envelope', [plan, { id: 'gate', title: 'Light Gate', palette: { tone: 'cool' } }]);
+  const prompt = buildPrompt('brand navy and cyan', plan, 3.6, [], 6, 3, ['front'], false, 'envelope', [plan, { id: 'gate', title: 'Light Gate', palette: { tone: 'cool' } }]);
   assert.equal(prompt.split('\n')[0], 'PLAN TITLE: "Forest Lounge" — THIS TITLE IS THE PRIMARY DESIGN DRIVER.');
   assert.match(prompt, /dominant moss green #58734A, sand #D8C9A7/);
   assert.match(prompt, /Brand colours from the common brief appear only as accents/);
@@ -307,6 +321,22 @@ const pngBytes = (reverse = false) => {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 };
+
+test('runAll: トラスなしの外形指定を多様化の再生成にも引き継ぐ', async (t) => {
+  const prompts = [];
+  const plans = [{ id: 'a', label: 'A', add: 'A' }, { id: 'b', label: 'B', add: 'B' }];
+  await runAll({ plans, providers: ['openai'], key: 'test', common: 'brief', noTruss: true,
+    outDir: tempDir(t, 'perse-no-truss-'), rng: () => 0.3, fetchImpl: async (_, options) => {
+      prompts.push(JSON.parse(options.body).prompt);
+      return new Response(JSON.stringify({ data: [{ b64_json: pngBytes(false).toString('base64') }] }));
+    } });
+  assert.equal(prompts.length, 3);
+  for (const prompt of prompts) {
+    assert.match(prompt, /NO TRUSS/);
+    assert.match(prompt, /grey dimensional guide/);
+    assert.doesNotMatch(prompt, /white rectangular frame|truss top edge|column positions/i);
+  }
+});
 
 test('runAll: 類似画像の後案だけ別conceptで1回再生成しdiversityへ記録する', async (t) => {
   const outDir = tempDir(t, 'perse-diversity-'); let calls = 0;
@@ -352,6 +382,19 @@ test('履歴を追記し直近50件だけ保持する', (t) => {
 });
 
 test('catalogには12個以上の構造conceptがある', () => assert.ok(STRUCTURE_CONCEPTS.length >= 12));
+
+test('buildPrompt: noTruss のときトラス文言を除き禁止を明示する', () => {
+  const prompt = buildPrompt('BRIEF', { add: 'PLAN' }, 3.6, [], 6, 6, ['front', 'left', 'right'], true);
+  assert.doesNotMatch(prompt, /truss top edge/i);
+  assert.doesNotMatch(prompt, /column positions/i);
+  assert.doesNotMatch(prompt, /ceiling truss/i);
+  assert.match(prompt, /NO TRUSS/);
+  assert.match(prompt, /wall top edges, wall positions/);
+});
+
+test('buildPrompt: noTruss でなければ従来のトラス文言を維持する', () => {
+  assert.match(buildPrompt('BRIEF', { add: 'PLAN' }), /truss top edge/);
+});
 
 test('parseArgs/buildPrompt: 複数の --text だけを許可文字として列挙する', () => {
   const o = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--text', 'DEMO', '--text', 'Fine Steel']);

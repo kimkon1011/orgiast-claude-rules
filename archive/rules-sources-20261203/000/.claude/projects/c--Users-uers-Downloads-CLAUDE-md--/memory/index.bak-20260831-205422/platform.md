@@ -1,0 +1,30 @@
+# 実行環境の罠
+
+（MEMORY.md から辿られるサブ索引。新規はここへ1行足す）
+
+- [リダイレクトはコマンド失敗前にファイルを空にする](../feedback_redirect_truncates_before_command_fails.md)
+- [allowlistの罠(cd&&は前方一致外れ/途中の`*`はオプション注入)](../feedback_allowlist_breaks_on_compound_command.md)
+- [kim自身のPCのローカル同意ダイアログは自動承認可(2026-08-30 上限を緩和)](../feedback_auto_accept_local_consent_dialogs.md)
+- [Codex CLI三点セット(WSL2/node_modules破壊/画像API別)](../feedback_codex_windows_sandbox_bug_use_wsl.md)
+- [WSL2版Codexが/mnt/c上の同じnode_modulesでnpm/bu](../feedback_codex_wsl_corrupts_windows_native_modules.md)
+- [.](../feedback_dotnet_screen_capture_dpi.md)
+- [ESM main ガードはrealpath比較(symlinkで無言exit0)](../feedback_esm_main_guard_symlink.md)
+- [定期タスクの黒い窓を消す](../feedback_hide_scheduled_task_console_window.md)
+- [import.meta.url の pathname は Windows で壊れる](../feedback_import_meta_url_pathname_breaks_on_windows.md)
+- [インライン node -e / python - はエスケープ壊す](../feedback_inline_shell_edits_mangle_regex_escapes.md)
+- [Interactiveタスクは未ログオンで沈黙スキップ](../feedback_interactive_scheduled_task_silently_skipped.md)
+- [Git Bashは日本語argvをCP932に化けさせる](../feedback_japanese_argv_mangled_by_git_bash.md)
+- [Next.js Response.redirectは内部host](../feedback_nextjs_redirect_through_proxy.md)
+- [taskkill /IM chrome.exe禁止](../feedback_no_mass_taskkill_chrome.md)
+- [Windowsで.cmd CLIはexecFile不可](../feedback_node_cannot_execfile_cmd_on_windows.md)
+- [PowerShell hook stdin/JP ps1 BOM/async禁止](../feedback_powershell_jp_script_pitfalls.md)
+- [PWA SW 自動 reload パターン](../feedback_pwa_sw_auto_reload.md)
+- [PythonはJP Windowsでファイルをcp932で読む](../feedback_python_reads_files_as_cp932_on_jp_windows.md)
+- [UDisplay 暴走の3層根絶](../feedback_udisplay_runaway_treatment.md)
+- [node:vm のコンテキストへホスト realm の組み込み(Promise/](../feedback_vm_context_host_builtins_escape.md)
+- [VSCode自動起動の3つの無言failure](../feedback_vscode_autostart_traps.md)
+- [セッションが消えない/戻る(3系統)+/session-close で自動退避](../feedback_vscode_hidden_session_restore.md)
+- [exit 3221226505=コミット制限枯渇](../feedback_windows_commit_limit_kills_claude.md)
+- [Windows Register-ScheduledTask は classif](../feedback_windows_scheduled_task_blocked.md)
+- [Chromeプロファイル対応表とリンクをkim固定で開く.reg](../reference_chrome_profiles_and_link_routing.md)
+- [git stash は worktree をまたいで共有される(pop が他セッションの分を展開する)](../feedback_git_stash_is_repo_wide_across_worktrees.md) — 退避は stash でなく新 worktree か一時ブランチ

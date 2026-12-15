@@ -9,21 +9,26 @@ const numberOption = (value, fallback) => value === undefined || value === '' ||
 export const probeDailyCap = (env = process.env) => numberOption(env.ORGIAST_HEALTH_PROBE_DAILY_CAP, 100);
 export const probeShareMin = (env = process.env) => numberOption(env.ORGIAST_HEALTH_PROBE_SHARE_MIN, 120);
 
+// Windows can report access errors while another process removes the lock directory.
+const transientLockError = error => ['EPERM', 'EACCES', 'EBUSY'].includes(error.code);
+
 // All callers share a reservation file. Serialize read/modify/rename across processes.
 function locked(file, fn, { lockTimeoutMs = 5000, staleLockMs = 30000 } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const lock = `${file}.lock`, started = Date.now();
   for (;;) {
     try { fs.mkdirSync(lock); break; } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > staleLockMs) {
-          fs.rmSync(lock, { recursive: true, force: true });
-          continue;
+      if (error.code === 'EEXIST') {
+        try {
+          if (Date.now() - fs.statSync(lock).mtimeMs > staleLockMs) {
+            fs.rmSync(lock, { recursive: true, force: true });
+            continue;
+          }
+        } catch (statError) {
+          if (statError.code !== 'ENOENT' && !transientLockError(statError)) throw statError;
         }
-      } catch (statError) {
-        if (statError.code !== 'ENOENT') throw statError;
-        continue;
+      } else if (!transientLockError(error)) {
+        throw error;
       }
       if (Date.now() - started > lockTimeoutMs) throw new Error(`health probe budget lock timeout: ${file}`);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);

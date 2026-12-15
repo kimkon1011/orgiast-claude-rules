@@ -7,6 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { ipAllowed, matchRoute, tokenMatches, checkSendLimit, createGatewayServer, initToken, gatewayTokenPath, startCodeChangeMonitor } from './beeper-gateway.mjs';
 import { resolveBeeperTarget, getGatewayConfig } from './beeper-api.mjs';
+import { aiTextHash } from './lib/ai-send-evidence.mjs';
 
 const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-beeper-gateway-'));
 process.env.PREMISE_LOG_DIR = premiseLogDir;
@@ -155,6 +156,9 @@ test('中継: 送信はテキストのみ・本文はログに残さない・上
     assert.equal((await post({ text: '4通目' })).status, 429);
     assert.equal(calls.filter(call => call.method === 'POST').length, 3);
     assert.equal(fs.readFileSync(logPath, 'utf8').includes('本文'), false);
+    const sent = fs.readFileSync(logPath, 'utf8').trim().split('\n').map(JSON.parse).filter(row => row.kind === 'send' && row.status === 200);
+    assert.deepEqual(sent.map(row => row.textHash), [0, 1, 2].map(i => aiTextHash(`本文${i}`)));
+    assert(sent.every(row => row.messageID === 'p1'));
   });
 });
 

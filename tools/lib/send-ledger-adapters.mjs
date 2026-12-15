@@ -18,9 +18,23 @@ import { keyservePcId } from '../keyserve-auth.mjs';
 import { extractWithLlm } from './send-ledger-extraction.mjs';
 import { renderStatus, hashBody, messageText, matchChat } from './send-ledger.mjs';
 import { writeAtomic } from './send-ledger-reserve.mjs';
+import { redactSecrets } from '../redact-secrets.mjs';
+import { readAiSendLogs } from './ai-send-evidence.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+export function discoverChatsFailureMessage(result) {
+  const raw = [result?.reason, result?.error?.message, result?.error, result?.message]
+    .find(value => typeof value === 'string' && value.trim());
+  const reason = raw ? redactSecrets(raw)
+    .replace(/\bBearer\s+\S+/gi, 'Bearer ***REDACTED***')
+    .replace(/\b((?:access|refresh|id)[_-]?token)(\s*[:=]\s*)[^\s&;,}"']+/gi, '$1$2***REDACTED***')
+    .slice(0, 500) : '';
+  const counts = [Number.isFinite(result?.fixedCount) ? `固定${result.fixedCount}件` : '',
+    Number.isFinite(result?.discoveredCount) ? `発見${result.discoveredCount}件` : ''].filter(Boolean).join('・');
+  const detail = [reason, counts].filter(Boolean).join('（') + (reason && counts ? '）' : '');
+  return `Beeperチャット探索に失敗しました${detail ? `: ${detail}` : ''}`;
+}
 // The existing Drive-for-Desktop shared shortcut is the working gb-reports write path.
 const reports = path.join('G:', '.shortcut-targets-by-id', '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi', 'gb-reports');
 export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
@@ -42,6 +56,7 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     return response.json();
   };
   return {
+    readAiSendLogs: paths => readAiSendLogs(paths, { home }),
     emit: console.log, listMessages, searchMessages, clock: () => new Date().toISOString(), waitReadback: () => new Promise(resolve => setTimeout(resolve, 1000)),
     async searchGmail(args) {
       const result = await searchGmail(args);
@@ -69,7 +84,7 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     },
     async discoverChats(now) {
       const result = await discoverChats(json(path.join(root, 'config', 'ai-ask-interceptor.json')), { listChats, listMessages }, new Date(now));
-      if (result.status === '失敗') throw Error('Beeperチャット探索に失敗しました');
+      if (result.status === '失敗') throw Error(discoverChatsFailureMessage(result));
       return result.chats;
     },
     async save(state, now) {

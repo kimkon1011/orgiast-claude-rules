@@ -1,5 +1,30 @@
 // State transitions and decisions. All I/O is supplied by the caller.
 import { bodyHash, normalizeApprovedBody, normalizeBody, htmlToText, classifyKimReply, extractShownBlocks, sameRecipient, normalizeRecipient, normalizeChannel } from './send-approval.mjs';
+import { hasAiSignature, matchesAiSend, readAiSendLogs } from './ai-send-evidence.mjs';
+
+const ORDER_FIELDS = { 送信台帳ID: 'id', 承認チャット: 'chatID', 全文提示: 'shownMessageID', 金さんの承認: 'approvalMessageID',
+  経路: 'channel', 宛先: 'to', CC: 'cc', 件名: 'subject', 差出人: 'from', スレッド: 'threadId' };
+export function parseOrder(text) {
+  const fields = {};
+  const pattern = new RegExp(`(?:^|\\n|[ \\t]+/[ \\t]+)[ \\t]*(${Object.keys(ORDER_FIELDS).join('|')})[ \\t]*[:：][ \\t]*`, 'g');
+  const source = String(text ?? '').replace(/^\uFEFF/, '');
+  const matches = [...source.matchAll(pattern)];
+  for (let i = 0; i < matches.length; i++) {
+    const match = matches[i], key = ORDER_FIELDS[match[1]];
+    const value = source.slice(match.index + match[0].length, matches[i + 1]?.index).split(/\r?\n/, 1)[0].trim();
+    if (fields[key] !== undefined && fields[key] !== value) return { ok: false, reason: `行が重複して食い違っています: ${match[1]}` };
+    fields[key] = value;
+  }
+  if (fields.id) return { ok: true, id: fields.id };
+  const required = ['承認チャット', '全文提示', '金さんの承認', '経路', '宛先'];
+  const missing = required.filter(label => !fields[ORDER_FIELDS[label]]);
+  if (missing.length) return { ok: false, reason: `必須行が不足しています: ${missing.join('・')}` };
+  const channel = normalizeChannel(fields.channel);
+  return { ok: true, input: { channel, to: channel === 'mail' ? addresses(fields.to) : fields.to,
+    toName: channel === 'mail' && !addresses(fields.to).length ? fields.to : undefined,
+    cc: addresses(fields.cc), subject: fields.subject, from: fields.from, threadId: fields.threadId,
+    approval: { chatID: fields.chatID, shownMessageID: fields.shownMessageID, approvalMessageID: fields.approvalMessageID } } };
+}
 
 export const PENDING = new Set(['approved', 'executing', 'sent_unverified', 'blocked', 'needs_full_text']);
 export const emptyLedger = () => ({ version: 1, items: {}, cursors: {}, pendingCandidates: [], llmUsageByDay: {}, inboxProcessed: [], errors: [] });
@@ -111,19 +136,26 @@ export function transition(entry, status, reason, now, extra = {}) {
   return { ...entry, ...extra, status, statusReason: reason, updatedAt: iso(now),
     history: [...(entry.history || []), { at: iso(now), from: entry.status, to: status, reason }] };
 }
-export async function readChat(chatID, { listMessages, maxPages = 10, limit = 100, stopAt } = {}) {
+export async function readChat(chatID, { listMessages, maxPages = 10, limit = 100, stopAt, notBefore } = {}) {
   const all = new Map(), cursors = new Set();
-  let cursor;
+  const notBeforeMs = ms(notBefore);
+  let cursor, stopReason = '';
   for (let i = 0; i < maxPages; i++) {
     const page = await listMessages(chatID, { limit, ...(cursor ? { cursor, direction: 'before' } : {}) });
     const rows = page.items || [];
     for (const m of rows) if (m.id && (!m.chatID || m.chatID === chatID)) all.set(String(m.id), { ...m, id: String(m.id), chatID });
-    if (stopAt && all.has(String(stopAt))) break;
+    if (stopAt && all.has(String(stopAt))) { stopReason = 'stopAt'; break; }
+    const oldestOnPage = rows.map(m => ms(messageAt(m))).filter(Number.isFinite).sort((a, b) => a - b)[0];
+    if (Number.isFinite(notBeforeMs) && Number.isFinite(oldestOnPage) && oldestOnPage < notBeforeMs) { stopReason = 'notBefore'; break; }
     const next = page.oldestCursor || page.nextCursor;
-    if (!page.hasMore || !next || cursors.has(next) || !rows.length) break;
+    if (!page.hasMore || !next || cursors.has(next) || !rows.length) { stopReason = 'exhausted'; break; }
+    if (i === maxPages - 1) { stopReason = 'safetyLimit'; break; }
     cursors.add(next); cursor = next;
   }
-  return [...all.values()].sort((a, b) => ms(messageAt(a)) - ms(messageAt(b)));
+  const result = [...all.values()].sort((a, b) => ms(messageAt(a)) - ms(messageAt(b)));
+  const oldest = result.filter(m => Number.isFinite(ms(messageAt(m)))).sort((a, b) => ms(messageAt(a)) - ms(messageAt(b)))[0];
+  Object.defineProperty(result, 'scan', { value: { stopReason, count: result.length, oldestAt: oldest ? messageAt(oldest) : '' } });
+  return result;
 }
 export async function getMessageById(chatID, messageID, deps) {
   return (await readChat(chatID, { ...deps, stopAt: messageID })).find(m => m.id === String(messageID)) || null;
@@ -145,10 +177,22 @@ export async function verifyApproval(input, cfg, deps, now) {
   const approval = { chatID: a.chatID, chatTitle: a.chatTitle || a.chatID, approvalMessageID: a.approvalMessageID,
     shownMessageID: a.shownMessageID || '', verifiedBy: input.by || 'send-ledger', kind: 'instruction_only' };
   const fail = (reason, kind = 'instruction_only') => ({ ok: false, status: 'needs_full_text', reason, approval: { ...approval, kind, verifiedAt: null } });
-  const messages = await readChat(a.chatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages, limit: cfg.scan.pageSize, stopAt: a.shownMessageID || a.approvalMessageID });
+  const notBefore = new Date(ms(now) - (cfg.approvalMaxAgeHours + 2) * 3600000).toISOString();
+  let messages;
+  try { messages = await readChat(a.chatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPagesForApproval ?? 200,
+    limit: cfg.scan.pageSize, stopAt: a.shownMessageID || a.approvalMessageID, notBefore }); }
+  catch { return fail('金さん本人の承認メッセージを確認できません（Beeper読取失敗）'); }
   const reply = messages.find(m => m.id === String(a.approvalMessageID));
   const shown = messages.find(m => m.id === String(a.shownMessageID));
+  if ((!reply || !shown) && messages.scan?.stopReason === 'safetyLimit') {
+    return fail(`承認メッセージを有効期間内まで読み切れませんでした（読んだ件数 ${messages.scan.count}・最古 ${messages.scan.oldestAt || '不明'}）`);
+  }
   if (!reply || !isKim(reply, cfg)) return fail('金さん本人の承認メッセージを確認できません');
+  let logs;
+  try { logs = await (deps.readAiSendLogs || readAiSendLogs)(cfg.aiSendLogs); } catch { /* 読めないログは理由に残す。 */ }
+  const logReason = !logs || logs.missing ? 'AI送信記録なし' : '';
+  approval.aiSendLogReason = logReason;
+  if (hasAiSignature(messageText(reply)) || matchesAiSend(reply, logs?.rows)) return fail('金さん本人の承認メッセージを確認できません');
   Object.assign(approval, { approvalAt: messageAt(reply), kimQuote: messageText(reply) });
   if (!['mail', 'line', 'messenger', 'beeper'].includes(normalizeChannel(input.channel))) return fail('送信経路を確認できません');
   if (!shown || shown.isDeleted || !isAi(shown, cfg) || shown.type && shown.type !== 'TEXT') return fail('AIによる全文提示がありません');
@@ -185,7 +229,7 @@ export async function verifyApproval(input, cfg, deps, now) {
   const later = messages.filter(m => ms(messageAt(m)) > ms(messageAt(reply)) && ms(messageAt(m)) <= ms(now));
   if (later.some(m => isKim(m, cfg) && ['REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(messageText(m)).kind))) return fail('承認後に取消・修正指示があります', 'edit');
   if (later.some(m => isAi(m, cfg) && extractShownBlocks(messageText(m)).some(b => sameRecipient(b.recipient, input.toName || String(input.to))))) return fail('後の全文提示があります。最新版の承認が必要です', 'edit');
-  return { ok: true, status: 'approved', reason: 'Beeperの全文提示と金さんの承認を照合済み', lastKimAt: messageAt(messages.filter(m => isKim(m, cfg) && ms(messageAt(m)) <= ms(now)).at(-1)),
+  return { ok: true, status: 'approved', reason: ['Beeperの全文提示と金さんの承認を照合済み', logReason].filter(Boolean).join('／'), lastKimAt: messageAt(messages.filter(m => isKim(m, cfg) && ms(messageAt(m)) <= ms(now)).at(-1)),
     addressPending: normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length,
     approval: { ...approval, verifiedAt: iso(now), kind: 'full' } };
 }
@@ -398,7 +442,7 @@ export function buildFuwaOutbox(entry, now) {
   return [`# 送信台帳 ${entry.id}`, `時刻: ${iso(now)}`, `台帳: send-ledger/state.json / ${entry.id}`,
     ...(entry.handoffReason ? [`引き渡し理由: ${entry.handoffCode} / ${entry.handoffReason}`] : []),
     `宛先: ${String(entry.to)} / 件名: ${entry.subject}`, `承認: ${entry.approval.chatID} / ${entry.approval.approvalMessageID} / ${entry.approval.approvalAt}`,
-    ...(entry.status === 'needs_full_text' ? ['全文を【送信文面】宛先: … / 経路: …〜【ここまで】書式で金さんへ提示し直す。修正後の承認メッセージIDをrequestで台帳へ渡す。']
+    ...(entry.status === 'needs_full_text' || entry.blockCode === 'APPROVAL_UNVERIFIED' ? ['全文を【送信文面】宛先: … / 経路: …〜【ここまで】書式で金さんへ提示し直す。修正後の承認メッセージIDをrequestで台帳へ渡す。']
       : ['送信前に台帳の最新状態と送信済み実績を確認する。承認を自セッションで聞き直さない。',
         entry.channel === 'mail' ? 'ふわのDWD（gmail-draft.mjs）で送る。本文一字一致と二重送信チェックを必ず行う。'
           : `${entry.channel}の正規送信経路で送る。本文一字一致と二重送信チェックを必ず行う。`,
@@ -416,8 +460,10 @@ export function buildGroboOutbox(entry, now) {
 }
 export function renderStatus(ledger, now) {
   const cell = v => String(v || '').replace(/[\r\n|]/g, ' ');
+  const reason = e => [...new Set([e.lastReadbackError?.message || e.sent?.messageId || e.statusReason,
+    e.approval?.aiSendLogReason && !e.statusReason?.includes(e.approval.aiSendLogReason) ? e.approval.aiSendLogReason : ''].filter(Boolean))].join('／');
   return ['# 送信台帳', '', `更新: ${iso(now)}`, `抽出待ち候補: ${ledger.pendingCandidates.length}件`,
     `読取・同期エラー: ${(ledger.errors || []).map(e => cell(e.message)).join('; ') || 'なし'}`, '',
     '| ID | 状態 | 宛先 | 件名 | 実行者 | 理由・証拠 |', '| --- | --- | --- | --- | --- | --- |',
-    ...itemsOf(ledger).map(e => `| ${e.id} | ${e.status === 'sent_verified' ? 'sent_verified（解消）' : e.status} | ${cell(e.toName)} | ${cell(e.subject)} | ${cell(e.executor)} | ${cell(e.lastReadbackError?.message || e.sent?.messageId || e.statusReason)} |`), ''].join('\n');
+    ...itemsOf(ledger).map(e => `| ${e.id} | ${e.status === 'sent_verified' ? 'sent_verified（解消）' : e.status} | ${cell(e.toName)} | ${cell(e.subject)} | ${cell(e.executor)} | ${cell(reason(e))} |`), ''].join('\n');
 }

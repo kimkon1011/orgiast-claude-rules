@@ -1,5 +1,6 @@
 const FENCE_RE = /^\s*(`{3,}|~{4,})/;
-const HEADING_RE = /^\s*(?:#{1,6}\s+(?!\d)|【[^】]+】\s*$)/;
+const HEADING_RE = /^\s*(?:#{1,6}\s|【[^】]+】\s*$)/;
+const HEADING_SKIP_RE = /^\s*#{1,6}\s/;
 const PAREN_RE = /^(\s*(?:(?:[-*]\s+)|(?:\*{1,2})|(?:#{1,6}\s+))*)(?:[（(](\d+)[）)]|([①-⑳])|(\d+)\))(?:\s*|(?=\S))/u;
 const PREFIX_RE = /^(\s*(?:(?:[-*]\s+)|(?:\*{1,2})|(?:#{1,6}\s+))*)/u;
 
@@ -20,6 +21,7 @@ function parse(text) {
     if (!raw.trim()) { blankRun++; continue; }
     if (blankRun >= 2 || HEADING_RE.test(raw)) group++;
     blankRun = 0;
+    if (HEADING_SKIP_RE.test(raw)) continue; // 見出し行は番号検査対象外
     const paren = raw.match(PAREN_RE);
     if (paren) {
       items.push({ type: 'paren', line, group, raw, start: paren[1].length, end: paren[0].length });
@@ -27,8 +29,11 @@ function parse(text) {
     }
     const prefix = raw.match(PREFIX_RE)[1];
     const rest = raw.slice(prefix.length);
-    const branchMatch = rest.match(/^(\d+)\s*[-－‐]\s*(\d+)(?=\s|[.．:：、]|$)/u);
-    const topMatch = branchMatch ? null : rest.match(/^(\d+)(?=$|[.．:：、]|\s+)/u);
+    const hasListMarker = /[-*]\s+$/.test(prefix);
+    const branchMatch = rest.match(/^(\d{1,2})\s*[-－‐]\s*(\d{1,2})(?=\s|[.．:：、]|$)/u);
+    const topMatch = branchMatch ? null : hasListMarker
+      ? rest.match(/^(\d{1,2})(?:[.．、]|:(?!\d)|：(?!\d))/u)
+      : rest.match(/^(\d{1,2})(?=[.．、]|:(?!\d)|：(?!\d)|\s+|$)/u);
     if (!branchMatch && !topMatch) continue;
     const top = Number((branchMatch || topMatch)[1]);
     const branch = branchMatch ? Number(branchMatch[2]) : null;
@@ -39,7 +44,6 @@ function parse(text) {
 }
 
 const MESSAGES = {
-  NUM_SINGLE_BRANCH: '単独項目に枝番。決める点が1つなら `2` だけにする',
   NUM_NOT_FROM_ONE: '提示する項目だけで1から振り直す',
   NUM_GAP: '除外した項目の番号を欠番にしない',
   NUM_BRANCH_GAP: '枝番は1から連番にする',
@@ -62,7 +66,10 @@ export function checkNumbering(text, opts = {}) {
     }
     for (const top of tops) {
       const branches = rows.filter(row => row.top === top && row.branch !== null);
-      if (branches.length === 1) findings.push(finding('NUM_SINGLE_BRANCH', MESSAGES.NUM_SINGLE_BRANCH, branches[0].line));
+      if (branches.length === 1) {
+        const parentNum = branches[0].top;
+        findings.push(finding('NUM_SINGLE_BRANCH', `単独項目に枝番。決める点が1つなら \`${parentNum}\` だけにする`, branches[0].line));
+      }
       if (branches.length >= 2 && branches.some((row, index) => row.branch !== index + 1)) {
         const row = branches.find((row, index) => row.branch !== index + 1) || branches[0];
         findings.push(finding('NUM_BRANCH_GAP', MESSAGES.NUM_BRANCH_GAP, row.line));

@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-16 04:05 JST
+# session-status  PC=018  host=018  updated 2026-12-16 05:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 219
+- 案件数: 218
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -33,7 +33,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/16 03:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/16 04:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -97,7 +97,6 @@
 - 018・STATUS — 20261212-2100-018-hsr-personnel（261220HSR 人員体制）・金さん待ち・実測（確定1/10名・不足9名）と打診文3種・縮小体制案は完成。外注スタッフ24名＋紹介依頼2名への送信が社外送信のため承認が要る・期限打診開始 2026-12-15（12/15夜に6名未達なら第2波）／人員確定 内部締切 2026-12-18／本番 2026-12-20・次:承認が出たら seisaku-team@ から1通ずつ送信（計測18名・AD6名・紹介依頼2名）。あわせて AD 2名/3名 の確定と、AOKI tomoyo さんへの条件連絡の担当を決める
 - 018・STATUS・金さん待ち・打ち手6（学会出展獲得）上位20社の送付承認パックを実データで作り直し、承認依頼を kim-inbox ki-20261212160722-2ab3 に登録。社外送信は未実施（承認後のみ）。・期限2026-12-14 18:00（指示ID 20261212-2100-018-plan3oku-no6-approval-pack）・次:承認が出たら、seisaku-team@orgiast.jp から 20社へ送付（メール1社・フォーム19社）。送付直前に候補日時の空きを再確認。あわせて第102回日本結核・非結核性抗酸菌症学会の運営事務局（コンベンションプラス 102jstb@convention-plus.com / 03-4355-1137）へ出展募集の有無・締切を照会。
 - 018・STATUS・完了（金さん待ちの承認2件あり）・指示 20261212-2120-018-tm-frontload の3項目をすべて実データで確認し、summary-018 へ記録した。社外送信・申込は指示どおり行っていない。・期限内部締切 2026-12-17 18:00（前倒しで達成）／学会の申込締切 2027-02-25／月次リスト次回 2027-02-05・次:金さんの承認が出たら (1) 学会事務局への催促＋追加照会メール送信（`01_抗加齢医学会_申込準備.md` 7.(A)）、(2) 大橋様への返信送信（`02_CL様確認事項と大橋様への返信案.md`）。月次リスト 2027-02提供分は2027-02-05までに作成。
-- 018・order-018-20261213-0441-018-inbound-gakkai-39b952・完了・指示ID 20261213-0441-018-inbound-gakkai-39b952 の3件を実データで判定し、summary-018.md に記録。検出した不備は辻さんDMと kim-inbox へ連絡済み。・期限なし・次:なし（添付追加・BCC投入はアサイングループの作業）
 - 018・STATUS — 20261213-0630-018-illumination-both-confirm・進行中・両名への確定連絡メールを送信するため、本文の Google Docs リンク検査（share-before-send-gate）が・期限2026-12-13 中（ワーカーの返信期限は 12/14 日中）・次:Codex の修正着地後、長尾様・高橋様の下書きを作成して送信し、messageId と SENT を読み戻して summary-018 へ記録する。
 - 018・STATUS・完了・指示ID 20261213-0630-018-tegus-delegate-recurrence の設計・実装・テスト・正本反映・summary-018 記録がすべて完了。PR #3900 は CI 全緑で自動マージ済み（mergeCommit 7d6d89dce3c48be7600013593aa3b1abb546820a、2026-12-13 07:43・期限なし・次:なし。2026-12-20 にゲートが warn から block へ昇格するため、それまでの誤検知の有無を通常運用で観測する。
 - 018・STATUS・完了・集計スクリプト作成（テスト19件緑）・初回分を usage-018.md へ記録・集計方法と乖離6件を summary-018.md へ記録まで完了・期限2026-12-14 12:00（期限前に完了）・次:なし（乖離の是正は別指示。gemini 残高不足は kim-inbox へ報告済み）

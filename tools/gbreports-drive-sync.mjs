@@ -4,7 +4,7 @@
 // usage-<PC番号>.md も summary と同じタイミングで更新する。
 // 使い方: node gbreports-drive-sync.mjs [--pc 018] [--once] [--reason "未取得の理由"]
 //              [--data-only] [--selftest]
-//   --data-only: data-011 ツリー同期だけを実行（usage 取得・summary/latest 同期をしない）
+//   --data-only: data-<PC番号> ツリー同期だけを実行（usage 取得・summary/latest 同期をしない）
 //   --selftest: 除外ルールの単体確認を実行して終了
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -28,9 +28,12 @@ const FOLDER_ID = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFz
 const IMPERSONATE = process.env.GREPORTS_IMPERSONATE || 'seisaku-team@orgiast.jp';
 const SRC_DIR = join(homedir(), 'gb-reports');
 const STATE_PATH = join(homedir(), '.claude', 'tools', 'gbreports-drive-sync-state.json');
-const DATA011_STATE_PATH = join(homedir(), '.claude', 'tools', 'gbreports-data011-state.json');
 const LOG_PATH = join(homedir(), '.claude', 'tools', 'gbreports-drive-sync.log');
-const UNUPLOADED_PATH = join(homedir(), 'gb-reports', 'data-011-unuploaded.md');
+// data 同期のローカル/リモート名・状態ファイル・未アップ一覧は PC 番号ごとに分かれる。
+// 例: --pc 011 → data-011 / gbreports-data011-state.json / data-011-unuploaded.md
+const dataDirName = (pc) => `data-${pc}`;
+const data011StatePath = (pc) => join(homedir(), '.claude', 'tools', `gbreports-data${pc}-state.json`);
+const unuploadedPath = (pc) => join(SRC_DIR, `data-${pc}-unuploaded.md`);
 
 function parseArgs(argv) {
   const out = { pc: '', once: false, dataOnly: false, selftest: false, reason: '' };
@@ -70,6 +73,41 @@ function formatRate(util) {
   return n <= 1 ? `${(n * 100).toFixed(1)}%` : `${n}%`;
 }
 
+/**
+ * usage-<PC>.md の末尾に詳細節ファイルを連結する。
+ * 節ファイルが存在しない場合、または pc が falsy の場合は何も追加しない。
+ * 節ファイルの1行目（見出し）が既に本文に含まれている場合は二重に追加しない。
+ * @param {string} markdown - 元の markdown 本文
+ * @param {string|null|undefined} pc - PC番号
+ * @param {string} [sectionsDir] - テスト用の節ファイルディレクトリ（省略時は ~/.claude/tools）
+ * @returns {string}
+ */
+export function appendUsageSections(markdown, pc, sectionsDir) {
+  if (!pc) return markdown;
+  const toolsDir = sectionsDir || join(homedir(), '.claude', 'tools');
+  const sectionFiles = [
+    `cc-usage-${pc}-section.md`,
+    `cheap-ai-aggregate-${pc}-section.md`,
+  ];
+  let result = markdown;
+  for (const filename of sectionFiles) {
+    try {
+      const sectionPath = join(toolsDir, filename);
+      if (!existsSync(sectionPath)) continue;
+      const sectionContent = readFileSync(sectionPath, 'utf8').trim();
+      if (!sectionContent) continue;
+      // 節ファイルの1行目（見出し）が既に本文に含まれていればスキップ
+      const firstLine = sectionContent.split('\n')[0].trim();
+      if (firstLine && result.includes(firstLine)) continue;
+      if (!result.endsWith('\n')) result += '\n';
+      result += '\n' + sectionContent + '\n';
+    } catch {
+      // 読み取りエラーは握りつぶして次の節へ
+    }
+  }
+  return result;
+}
+
 async function buildUsageMarkdown(fallbackReason, pc) {
   // 標準の収集（cc-usage-standard v1）があればそれを使う。間隔待ちの回は既存の usage-<PC>.md をそのまま使う
   // 自己取得（cc-usage-self-collect.mjs・30分間隔・limits 全要素の追加節つき）があればそちらを優先する
@@ -80,8 +118,8 @@ async function buildUsageMarkdown(fallbackReason, pc) {
       const useSelf = existsSync(self);
       const mod = await import('file:///' + (useSelf ? self : standard).replace(/\\/g, '/'));
       const r = useSelf ? await mod.selfCollect({ pc, outDir: SRC_DIR }) : await mod.collect({ pc, outDir: SRC_DIR });
-      if (r.markdown) return r.markdown;
-      if (existsSync(r.outPath)) return readFileSync(r.outPath, 'utf8');
+      if (r.markdown) return appendUsageSections(r.markdown, pc);
+      if (existsSync(r.outPath)) return appendUsageSections(readFileSync(r.outPath, 'utf8'), pc);
     } catch (error) {
       appendLog(`cc-usage-collect 失敗、旧方式で取得: ${error.message}`);
     }
@@ -114,13 +152,13 @@ async function buildUsageMarkdown(fallbackReason, pc) {
   const CACHE = join(homedir(), '.claude', 'tools', 'gbreports-usage-cache.json');
   if (rate !== '未取得') { try { writeFileSync(CACHE, JSON.stringify({ rate, reset, at: acquired })); } catch {} }
   else { try { const c = JSON.parse(readFileSync(CACHE, 'utf8')); const rt = Date.parse(String(c.reset).replace(' JST', '').replace(' ', 'T') + '+09:00'); if (c.rate && (!Number.isFinite(rt) || rt > Date.now())) { reason = '最新の取得に失敗（' + reason + '）。直近成功値を表示（取得 ' + c.at + '）'; rate = c.rate + '（直近成功値）'; reset = c.reset; } } catch {} }
-  return [
+  return appendUsageSections([
     `- 取得時刻: ${acquired}`,
     `- 週間使用率: ${rate}`,
     `- リセット日時: ${reset}`,
     `- 理由: ${reason}`,
     '',
-  ].join('\n');
+  ].join('\n'), pc);
 }
 
 // ── data-011 除外ルール ─────────────────────────────────────────
@@ -186,8 +224,8 @@ function luhnCheck(digits) {
 
 // ── data-011 ツリー同期 ────────────────────────────────────────
 
-const DATA011_DIR = join(SRC_DIR, 'data-011');
-const DATA011_REMOTE = 'data-011';
+const getDataDir = (pc) => join(SRC_DIR, dataDirName(pc));
+const getDataRemote = (pc) => dataDirName(pc);
 const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
 
 /** 拡張子から MIME を推定。 */
@@ -219,17 +257,18 @@ function isTextExt(name) {
   return ['txt', 'md', 'json', 'csv', 'log', 'env', 'yml', 'yaml', 'ini', 'html', 'htm', 'xml', 'cfg', 'toml', 'sh', 'bat', 'ps1', 'js', 'mjs', 'cjs', 'ts', 'css'].includes(ext);
 }
 
-function loadData011State() {
-  if (!existsSync(DATA011_STATE_PATH)) return {};
-  try { return JSON.parse(readFileSync(DATA011_STATE_PATH, 'utf8')); } catch { return {}; }
+function loadData011State(pc) {
+  const path = data011StatePath(pc);
+  if (!existsSync(path)) return {};
+  try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return {}; }
 }
 
-function saveData011State(state) {
-  try { writeFileSync(DATA011_STATE_PATH, JSON.stringify(state, null, 2), 'utf8'); } catch {}
+function saveData011State(pc, state) {
+  try { writeFileSync(data011StatePath(pc), JSON.stringify(state, null, 2), 'utf8'); } catch {}
 }
 
 /** Drive 側で親フォルダ以下に name のフォルダを探す。無ければ作成して ID を返す。 */
-async function ensureDriveFolder(token, name, parentId) {
+async function ensureDriveFolder(token, name, parentId, dataLabel) {
   const q = encodeURIComponent(`'${parentId}' in parents and name='${name.replace(/'/g, "\\'")}' and mimeType='${DRIVE_FOLDER_MIME}' and trashed=false`);
   const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`, { method: 'GET' });
   const json = await res.json();
@@ -247,7 +286,7 @@ async function ensureDriveFolder(token, name, parentId) {
   const created = await createRes.json();
   if (!created.id) throw new Error(`フォルダ作成失敗: ${JSON.stringify(created)}`);
   try { await ensureKimEditor(created.id, { actingUser: IMPERSONATE, token, created: true }); } catch (e) {
-    appendLog(`data-011: ensureKimEditor(フォルダ ${name}) 失敗 ${e.message}`);
+    appendLog(`${dataLabel}: ensureKimEditor(フォルダ ${name}) 失敗 ${e.message}`);
   }
   return created.id;
 }
@@ -297,8 +336,8 @@ export async function validatePinnedParent(token, state, key, parentId, { get = 
   if (!file || file.trashed || !file.parents?.includes(parentId)) delete state[key];
 }
 
-/** data-011 ツリーを再帰同期。stateKey はローカル相対パス（例: sub/file.txt）。戻り値は未アップの配列 [{path,reason}]。 */
-async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates) {
+/** data ツリーを再帰同期。stateKey はローカル相対パス（例: sub/file.txt）。戻り値は未アップの配列 [{path,reason}]。 */
+async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates, dataLabel) {
   const MAX_SIZE = 100 * 1024 * 1024; // 100MB
   if (!existsSync(localDir)) return;
   for (const name of readdirSync(localDir)) {
@@ -308,8 +347,8 @@ async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, sta
 
     if (stat.isDirectory()) {
       // サブフォルダを再帰
-      const subId = await ensureDriveFolder(token, name, parentDriveId);
-      await syncData011Tree(token, subId, localPath, relKey, state, unuploaded, duplicates);
+      const subId = await ensureDriveFolder(token, name, parentDriveId, dataLabel);
+      await syncData011Tree(token, subId, localPath, relKey, state, unuploaded, duplicates, dataLabel);
       continue;
     }
 
@@ -381,7 +420,7 @@ async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, sta
       }
       if (!result?.id) throw new Error(`${relKey}: Drive 更新応答に fileId がない`);
       try { await ensureKimEditor(result.id, { actingUser: IMPERSONATE, token, created: resolved.created }); } catch (e) {
-        appendLog(`data-011: ensureKimEditor(${relKey}) 失敗 ${e.message}`);
+        appendLog(`${dataLabel}: ensureKimEditor(${relKey}) 失敗 ${e.message}`);
       }
       state[relKey] = { hash: digest, fileId: resolved.fileId, lastSync: new Date().toISOString() };
     } catch (error) {
@@ -567,9 +606,9 @@ async function main() {
     return;
   }
 
-  // --data-only: data-011 ツリー同期だけを実行
+  // --data-only: data-<PC番号> ツリー同期だけを実行
   if (args.dataOnly) {
-    await runData011Sync();
+    await runData011Sync(args.pc);
     return;
   }
 
@@ -582,8 +621,8 @@ async function main() {
   const files = targetFiles(args.pc);
   if (files.length === 0) {
     appendLog(`対象ファイルなし (SRC_DIR=${SRC_DIR})`);
-    // data-011 同期は行う
-    await runData011Sync();
+    // data-<PC番号> 同期は行う
+    await runData011Sync(args.pc);
     return;
   }
   const state = loadState();
@@ -601,40 +640,42 @@ async function main() {
   }
   saveState(state);
   const failed = results.filter(r => r.error);
-  const data011Result = await runData011Sync();
+  const data011Result = await runData011Sync(args.pc);
   console.log(JSON.stringify({ ok: failed.length === 0 && data011Result.ok, synced: results, data011: data011Result.synced, duplicates: [...results.flatMap((r) => r.duplicates || []), ...data011Result.duplicates], unuploaded: data011Result.unuploaded }, null, 2));
   if (failed.length > 0 || !data011Result.ok) process.exitCode = 1;
 }
 
-/** data-011 ツリー同期の実行。戻り値: {ok, synced, unuploaded} */
-async function runData011Sync() {
+/** data-<PC番号> ツリー同期の実行。戻り値: {ok, synced, unuploaded} */
+async function runData011Sync(pc) {
   const out = { ok: true, synced: [], duplicates: [], unuploaded: [] };
-  if (!existsSync(DATA011_DIR)) {
-    appendLog('data-011: ディレクトリ無しのためスキップ');
-    console.log(JSON.stringify({ ok: true, data011: { status: 'skipped', reason: 'data-011 directory does not exist' }, unuploaded: [] }));
+  const dataDir = getDataDir(pc);
+  const remoteName = getDataRemote(pc);
+  if (!existsSync(dataDir)) {
+    appendLog(`${remoteName}: ディレクトリ無しのためスキップ`);
+    console.log(JSON.stringify({ ok: true, data011: { status: 'skipped', reason: `${remoteName} directory does not exist` }, unuploaded: [] }));
     return out;
   }
   const token = await getDriveToken({ impersonate: IMPERSONATE, scope: 'https://www.googleapis.com/auth/drive' });
-  const rootId = await ensureDriveFolder(token, DATA011_REMOTE, FOLDER_ID);
-  const state = loadData011State();
+  const rootId = await ensureDriveFolder(token, remoteName, FOLDER_ID, remoteName);
+  const state = loadData011State(pc);
   const unuploaded = [];
   const duplicates = [];
-  await syncData011Tree(token, rootId, DATA011_DIR, '', state, unuploaded, duplicates);
-  saveData011State(state);
+  await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName);
+  saveData011State(pc, state);
   const syncedCount = Object.keys(state).length;
   // unuploaded.md を出力
-  let unuploadedBody = '# data-011 未アップ\n\n';
+  let unuploadedBody = `# ${remoteName} 未アップ\n\n`;
   if (unuploaded.length === 0) {
     unuploadedBody += '該当なし\n';
   } else {
     unuploadedBody += unuploaded.map(u => `- ${u.path}: ${u.reason}`).join('\n') + '\n';
   }
-  try { writeFileSync(UNUPLOADED_PATH, unuploadedBody, 'utf8'); } catch {}
+  try { writeFileSync(unuploadedPath(pc), unuploadedBody, 'utf8'); } catch {}
   out.synced = syncedCount;
   out.duplicates = duplicates;
   out.unuploaded = unuploaded;
   if (unuploaded.some(u => u.reason.startsWith('失敗'))) out.ok = false;
-  appendLog(`data-011: 同期完了（Drive内${syncedCount}ファイル、未アップ${unuploaded.length}）`);
+  appendLog(`${remoteName}: 同期完了（Drive内${syncedCount}ファイル、未アップ${unuploaded.length}）`);
   return out;
 }
 

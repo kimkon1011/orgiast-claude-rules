@@ -20,11 +20,11 @@ export function resolveOutDir(explicit) {
 
 // ── 日時 ──
 
-function jstNow() {
+function jstNow(now = new Date()) {
   const parts = new Intl.DateTimeFormat('ja-JP', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date());
+  }).formatToParts(now);
   const get = (type) => parts.find((p) => p.type === type)?.value || '';
   return `${get('year')}/${get('month')}/${get('day')} ${get('hour')}:${get('minute')}:${get('second')}`;
 }
@@ -155,6 +155,169 @@ function atomicWrite(file, text) {
   fs.renameSync(tmp, file);
 }
 
+// ── 追跡項目 ──
+
+function matchesFollowup(message, match = {}) {
+  const tests = [
+    ['text', `${message.subject || ''} ${message.snippet || ''}`],
+    ['subject', message.subject],
+    ['from', message.from],
+    ['to', message.to],
+  ];
+  for (const [key, value] of tests) {
+    if (match[key] !== undefined && !new RegExp(String(match[key]), 'i').test(String(value || ''))) return false;
+  }
+  const labels = Array.isArray(message.labels) ? message.labels : [];
+  if (Array.isArray(match.labels) && !match.labels.every((label) => labels.includes(label))) return false;
+  if (Array.isArray(match.excludeLabels) && match.excludeLabels.some((label) => labels.includes(label))) return false;
+  return true;
+}
+
+function followupEvidence(message) {
+  return {
+    subject: redactText(message.subject || ''),
+    snippet: redactText(message.snippet || ''),
+    date: formatJstFromTimestamp(message.internalDate),
+    from: redactFrom(message.from || ''),
+    to: message.to || '',
+    labels: Array.isArray(message.labels) ? message.labels : [],
+    id: String(message.id || ''),
+    threadId: String(message.threadId || ''),
+  };
+}
+
+function formatSummaryTime(now) {
+  return jstNow(now).replaceAll('/', '-').slice(0, 16) + ' JST';
+}
+
+function appendSummaryLine(summaryFile, line) {
+  let prefix = '';
+  if (fs.existsSync(summaryFile)) {
+    const current = fs.readFileSync(summaryFile, 'utf8');
+    if (current && !current.endsWith('\n')) prefix = '\n';
+  } else {
+    fs.mkdirSync(path.dirname(path.resolve(summaryFile)), { recursive: true });
+  }
+  fs.appendFileSync(summaryFile, `${prefix}${line}\n`, 'utf8');
+}
+
+function renderFollowupsTable(items) {
+  const lines = ['| id | 項目 | 状態 | 確認範囲(since〜) | 検索式 | 証跡（件名／日時／差出人→宛先）| 件数 |'];
+  lines.push('|---|---|---|---|---|---|---|');
+  for (const item of items) {
+    const evidence = item.evidence
+      ? `${item.evidence.subject}／${item.evidence.date}／${item.evidence.from}→${item.evidence.to}`
+      : item.error || '';
+    lines.push(`|${escapeCell(item.id)}|${escapeCell(item.label)}|${escapeCell(item.status)}|${escapeCell(item.since)}〜|${escapeCell(item.query)}|${escapeCell(evidence)}|${item.count}|`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+export async function runFollowups({ user, configPath, outDir, summaryFile, search = searchGmail, now = new Date() }) {
+  user = user || 'seisaku-team@orgiast.jp';
+  const stem = user.split('@')[0];
+  const dir = resolveOutDir(outDir);
+  const mdFile = path.join(dir, `latest-${stem}-followups.md`);
+  const jsonFile = path.join(dir, `latest-${stem}-followups.json`);
+  const fetchedAt = jstNow(now);
+  let instructionId = '';
+  let items = [];
+  let ok = true;
+  let configError = '';
+
+  let previous = { items: [] };
+  try {
+    previous = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
+  } catch {
+    previous = { items: [] };
+  }
+
+  try {
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    instructionId = String(config.instructionId || '');
+    if (!Array.isArray(config.items)) throw new Error('items は配列で指定してください');
+
+    for (const configured of config.items) {
+      if (configured.enabled === false) continue;
+      const id = String(configured.id || '');
+      const prior = previous.items?.find((item) => item.id === id);
+      let status = '未解消';
+      let count = 0;
+      let evidence = null;
+      let error = null;
+      let resolvedAt = null;
+      let failed = false;
+
+      try {
+        const result = await search({ user, query: configured.query, max: 20, withBody: false });
+        const sinceMs = Date.parse(configured.since);
+        const hits = (result.messages || [])
+          .filter((message) => Number(message.internalDate) >= sinceMs)
+          .filter((message) => matchesFollowup(message, configured.match));
+        count = hits.length;
+        if (hits.length > 0) {
+          status = '解消';
+          const oldest = [...hits].sort((a, b) => Number(a.internalDate) - Number(b.internalDate))[0];
+          evidence = followupEvidence(oldest);
+          resolvedAt = fetchedAt;
+        }
+      } catch (err) {
+        status = '取得失敗';
+        error = oneLine(err?.message || err);
+        failed = true;
+        ok = false;
+      }
+
+      const newlyResolved = status === '解消' && prior?.status !== '解消';
+      if (prior?.status === '解消' && status === '解消') {
+        resolvedAt = prior.resolvedAt;
+      }
+      if (prior?.status === '解消' && status !== '解消') {
+        status = '解消';
+        resolvedAt = prior.resolvedAt;
+        count = prior.count;
+        evidence = prior.evidence;
+      }
+
+      const item = {
+        id,
+        label: String(configured.label || id),
+        query: String(configured.query || ''),
+        since: String(configured.since || ''),
+        status,
+        resolvedAt,
+        count,
+        evidence,
+        error,
+      };
+      items.push(item);
+
+      if (newlyResolved && summaryFile) {
+        const labels = evidence.labels.join(',');
+        const line = `- [${formatSummaryTime(now)}] mail-watch-dwd 追跡項目が解消: ${item.label}（id=${id}）— 証跡: 件名「${evidence.subject}」／日時 ${evidence.date}／差出人 ${evidence.from} → 宛先 ${evidence.to}／ラベル ${labels}（該当 ${count} 件・指示ID ${instructionId}）`;
+        appendSummaryLine(summaryFile, line);
+      }
+
+      if (failed) ok = false;
+    }
+  } catch (err) {
+    ok = false;
+    configError = oneLine(err?.message || err);
+  }
+
+  const jsonData = { ok, fetchedAt, user, configPath, instructionId, items };
+  if (configError) jsonData.error = configError;
+  let md = `# メール追跡項目（DWD・読み取り専用）: ${user}\n`;
+  md += `- 取得日時: ${fetchedAt}\n`;
+  md += `- 設定ファイル: ${configPath}\n`;
+  if (configError) md += `- **失敗**: ${configError}\n`;
+  md += `\n${renderFollowupsTable(items)}`;
+
+  atomicWrite(mdFile, md);
+  atomicWrite(jsonFile, JSON.stringify(jsonData, null, 2) + '\n');
+  return { ok, items, mdFile, jsonFile };
+}
+
 // ── 実行（runWatch。search を注入可能）──
 
 export async function runWatch({ user, query, max, outDir, json, search = searchGmail } = {}) {
@@ -254,10 +417,12 @@ run のオプション:
   --query <expr>        Gmail 検索式（既定: in:inbox newer_than:2d）
   --max <N>             最大取得件数（既定: 60）
   --out-dir <path>      出力ディレクトリ（既定: 自動解決）
+  --followups <path>    追跡項目の設定 JSON
+  --summary-file <path> 新たに解消した項目を追記するファイル
   --json                stdout にも JSON を出力`);
 }
 
-async function main(args = process.argv.slice(2)) {
+export async function main(args = process.argv.slice(2), dependencies = {}) {
   const command = args[0];
   if (command === 'help' || args.includes('--help')) {
     printHelp();
@@ -271,10 +436,18 @@ async function main(args = process.argv.slice(2)) {
   const query = idx('--query') || 'in:inbox newer_than:2d';
   const max = Math.max(1, Number(idx('--max')) || 60);
   const outDir = idx('--out-dir');
+  const followups = idx('--followups');
+  const summaryFile = idx('--summary-file');
   const json = !!has('--json');
 
-  const result = await runWatch({ user, query, max, outDir, json });
-  return result.ok ? 0 : 1;
+  const watchResult = await (dependencies.runWatch || runWatch)({ user, query, max, outDir, json });
+  let followupResult = { ok: true };
+  if (followups) {
+    followupResult = await (dependencies.runFollowups || runFollowups)({
+      user, configPath: followups, outDir, summaryFile,
+    });
+  }
+  return watchResult.ok && followupResult.ok ? 0 : 1;
 }
 
 if (isEntry(import.meta.url)) {

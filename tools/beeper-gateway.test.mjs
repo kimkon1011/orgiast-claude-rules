@@ -1,3 +1,4 @@
+import './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,6 +7,10 @@ import path from 'node:path';
 import http from 'node:http';
 import { ipAllowed, matchRoute, tokenMatches, checkSendLimit, createGatewayServer, initToken, gatewayTokenPath, startCodeChangeMonitor } from './beeper-gateway.mjs';
 import { resolveBeeperTarget, getGatewayConfig } from './beeper-api.mjs';
+
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-beeper-gateway-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-gw-test-'));
 
@@ -73,7 +78,7 @@ async function withGateway(fn, { readOnly = false, cidrs, startedAt, codeMtimes 
   const gw = createGatewayServer({
     gatewayToken: 'gw-secret', upstreamBase: `http://127.0.0.1:${upstream.address().port}`,
     getUpstreamToken: () => 'beeper-secret', logPath: path.join(dir, 'gw.jsonl'), readOnly, allowedCidrs: cidrs,
-    startedAt, codeMtimes,
+    startedAt, codeMtimes, sendApproval: { env: { SEND_APPROVAL_GATE: 'off' } },
   });
   await new Promise(r => gw.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${gw.address().port}`;
@@ -148,7 +153,7 @@ test('中継: 送信はテキストのみ・本文はログに残さない・上
     assert.equal((await post({ text: 'x', attachment: { uploadID: 'u' } })).status, 400);
     for (let i = 0; i < 3; i++) assert.equal((await post({ text: `本文${i}` })).status, 200);
     assert.equal((await post({ text: '4通目' })).status, 429);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.filter(call => call.method === 'POST').length, 3);
     assert.equal(fs.readFileSync(logPath, 'utf8').includes('本文'), false);
   });
 });
@@ -162,7 +167,7 @@ test('gateway入口は空約束を403で止め、具体期限つき約束を通�
     assert.ok((await blocked.json()).violations.some(item => item.code === 'EMPTY_PROMISE'));
     assert.equal(calls.length, 0);
     assert.equal((await post('届け先は本社（栃木県鹿沼市上野町281-4）でお願いします。12月12日15時までに作業届の控えをお送りします。')).status, 200);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.filter(call => call.method === 'POST').length, 1);
   });
 });
 

@@ -30,6 +30,19 @@ test('日本語・英語の肯定文、href、ユーザー名を検知しBrowser
   assert.equal(detectCreationInText('Beds24のアカウントを作成しました（ユーザー名「testowner01」）', config)[0].username, 'testowner01');
 });
 
+test('事故33の実文から楽天の作成・ドメイン・登録メールを検知する', () => {
+  const text = '楽天の登録が完了し、購入準備も整いました。 1. 会員登録：完了（mailto:lahaina.ushimado@gmail.com lahaina.ushimado@gmail.com、野村 功勇でサインイン確認済み）…';
+  const events = detectCreationInText(text, config);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].domain, 'rakuten.co.jp');
+  assert.equal(events[0].signupEmail, 'lahaina.ushimado@gmail.com');
+});
+
+test('区切り文字はアカウント系だけに適用する', () => {
+  for (const text of ['会員登録：完了', 'アカウント作成: 完了', 'ユーザー登録 → 完了']) assert.equal(detectCreationInText(text, config).length, 1, text);
+  for (const text of ['購入準備：完了', 'ファイル登録：完了']) assert.equal(detectCreationInText(text, config).length, 0, text);
+});
+
 test('メールは強い件名だけを検知し広告を除外する', () => {
   const mail = subject => detectCreationInMail({ from: 'Mock <no-reply@mail.mock-signup.test>', subject });
   for (const subject of ['Welcome to our December sale', 'ニュースレター登録のご案内（キャンペーン）', 'Welcome to X newsletter', '今週のお知らせ']) assert.equal(mail(subject), null);

@@ -1,16 +1,20 @@
 import { loadRoutes } from './human-ask.mjs';
 import fs from 'node:fs';
 import { loadAccountConfig, resolveLedgerDir, readLedger, findAccount, normalizeHost } from './ai-account-ledger.mjs';
+import { credentialCardUrl, loadPlanConfig, loadPlans, findPlan, predictCard } from './credential-plan.mjs';
+import { paymentSecretKey } from './payment-readiness.mjs';
 
 export const maskCode = value => String(value).slice(0, 2) + '*'.repeat(Math.max(2, String(value).length - 2));
 // 台帳には原文・証跡・LLMの引用にも秘密を残さない。例外メッセージは保存しない。
 export function redactSecrets(value, secrets = []) {
   if (Array.isArray(value)) return value.map(x => redactSecrets(x, secrets));
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, /^(?:password|token|secret|value)$/i.test(k) ? '[伏字]' : redactSecrets(v, secrets)]));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, /^(?:password|token|secret|value)$/i.test(k) || (paymentSecretKey(k) && typeof v !== 'boolean') ? '[伏字]' : redactSecrets(v, secrets)]));
   if (typeof value !== 'string') return value;
   let text = value;
   for (const secret of secrets) if (secret != null && String(secret)) text = text.split(String(secret)).join(maskCode(secret));
-  return text.replace(/(\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z)?\b)|(?<!\d)\d{4,8}(?!\d)/g, (match, date) => date || maskCode(match))
+  return text.replace(/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g, '[伏字]')
+    .replace(/((?:カード番号|セキュリティコード|有効期限|card_?number|ccnum|cvv|cvc|expiry|security_?code)\s*[:：=は]\s*)[「『"']?[^\s、。「」『』"']+[」』"']?/gi, '$1[伏字]')
+    .replace(/(\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z)?\b)|(?<!\d)\d{4,8}(?!\d)/g, (match, date) => date || maskCode(match))
     .replace(/((?:パスワード|password|token|トークン|secret|API[_ -]?KEY)\s*[:：=]\s*)[「『"']?[^\s、。「」『』"']+[」』"']?/gi, '$1[伏字]')
     .replace(/((?:パスワード|password|token|トークン|secret|API[_ -]?KEY)\s*(?:は|が|is)?\s*)[「『"'][^」』"']+[」』"']/gi, '$1[伏字]')
     .replace(/((?:パスワード|password|token|トークン|secret|API[_ -]?KEY)(?:\s*(?:は|が|is)\s*|\s+))[A-Za-z0-9][^\s、。「」『』"']*/gi, '$1[伏字]')
@@ -94,9 +98,40 @@ export async function resolveNeed({ need, service = '', chatID, at, text }, deps
       gmail.status = mail.some(x => x.status === 'found') ? 'found' : mail.some(x => x.status === 'error') ? 'error' : mail.every(x => x.status === 'skipped') ? 'skipped' : mail.some(x => x.status === 'manual') ? 'manual' : 'not_found';
       gmail.evidence = 'メールボックス別の経路を参照';
     }
+  } else if (need === 'payment') {
+    const planRoute = route('credential-plan', '段取り表 purchase を引く');
+    try {
+      const planConfig = deps.planConfig || loadPlanConfig();
+      const plans = await (deps.readPlans || (() => (planConfig.planDirs || []).flatMap(loadPlans)))();
+      const accountConfig = deps.accountConfig || loadAccountConfig();
+      const alias = Object.entries(accountConfig.serviceAliases || {}).find(([name]) => name.toLowerCase() === service.toLowerCase());
+      const domain = alias?.[1] || service;
+      const plan = domain ? findPlan(plans.filter(plan => plan.flow === 'purchase'), { domain }) : null;
+      planRoute.status = plan ? 'found' : 'not_found';
+      planRoute.evidence = plan ? `購入の段取り表あり。支払い判定：${plan.payment?.verdict || 'NOT_CHECKED'}。着手前に点検を取り直し、READY でなければ整備する`
+        : '購入の段取り表なし。credential-plan plan --flow purchase で支払いを点検する';
+    } catch { planRoute.status = 'error'; planRoute.evidence = '購入の段取り表を読めません。支払いの点検から行う'; }
+    route('site-saved-card', '買い先の保存カード').evidence = '保存カードの有無とセキュリティコードの要否を見る（値は読まない）';
+    route('payer-vault', '会社の支払い保管庫・サービスアカウント').evidence = 'payment-inventory で点検する。トークンが無ければ op を起動しない';
+    route('payment-setup', '整備の段取り').evidence = 'READY になるまでカートへ進まない。次から：何を・どこに・誰が一度だけ行うかを書く';
   } else if (need === 'credential') {
     const ledgerRoute = route('ai-account-ledger', 'AI作成アカウント台帳');
     routes.splice(routes.indexOf(ledgerRoute), 1); routes.unshift(ledgerRoute);
+    const cardUrl = credentialCardUrl(text);
+    if (cardUrl) {
+      const planRoute = route('credential-plan', '段取り表（カードを出す前の点検）');
+      routes.splice(routes.indexOf(planRoute), 1); routes.unshift(planRoute);
+      try {
+        const planConfig = deps.credentialPlanConfig || loadPlanConfig();
+        const plans = deps.credentialPlans ?? (planConfig.planDirs || []).flatMap(loadPlans);
+        const prediction = predictCard({ cardUrl, config: planConfig });
+        const plan = findPlan(plans, { domain: prediction.domain });
+        planRoute.status = plan ? 'found' : 'none';
+        const card = plan?.card;
+        planRoute.evidence = !plan ? '段取り表なし＝カードを出す前の点検が無い。credential-plan plan で既存ログイン・カードが開くもの・出どころ・置き場所・人の一点を先に決める'
+          : `${card && !card.usable ? `このカードは入力できない見込み（${card.reason}）。同じカードを再発行しない。` : ''}方式 ${plan.secret.strategy}・人の操作 ${plan.human.touches} 回・カードの予測 ${card?.wouldOpen || 'なし'}（${card?.usable ? '使える' : '使えない'}：${card?.reason || 'カード非対応'}）`;
+      } catch { planRoute.status = 'error'; planRoute.evidence = '段取り表を読めません。カードを出す前に credential-plan plan で点検する'; }
+    }
     try {
       const accountConfig = deps.accountConfig || loadAccountConfig();
       const alias = Object.entries(accountConfig.serviceAliases || {}).find(([name]) => name.toLowerCase() === service.toLowerCase());

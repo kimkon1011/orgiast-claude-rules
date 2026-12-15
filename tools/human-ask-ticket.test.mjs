@@ -1,3 +1,4 @@
+import './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,6 +13,10 @@ import { createGatewayServer } from './beeper-gateway.mjs';
 import { evaluateJsonl, runAudit } from './human-ask-ticket.mjs';
 import { main as lineMain } from './line-group-send.mjs';
 import { withTema } from './test-fixtures/tema-record.mjs';
+
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-human-ask-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = n => fs.readFileSync(path.join(here, 'fixtures', 'human-ask', `f${n}.txt`), 'utf8').trim();
@@ -154,7 +159,7 @@ async function withGateway(t, tickets, fn) {
   const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   for (const ticket of tickets) fs.writeFileSync(path.join(dir, `${ticket.id}.json`), JSON.stringify(ticket));
   const calls = [];
-  const server = createGatewayServer({ gatewayToken: 'secret', getUpstreamToken: () => 'upstream', allowedCidrs: ['127.0.0.0/8'], logPath: path.join(dir, 'log.jsonl'), fetchImpl: async (url, init) => { calls.push({ url, init }); return Response.json({ pendingMessageID: 'p1' }); }, humanAsk: { ticketDir: dir, routesConfig } });
+  const server = createGatewayServer({ gatewayToken: 'secret', getUpstreamToken: () => 'upstream', allowedCidrs: ['127.0.0.0/8'], logPath: path.join(dir, 'log.jsonl'), fetchImpl: async (url, init) => { calls.push({ url, init }); return Response.json({ pendingMessageID: 'p1' }); }, humanAsk: { ticketDir: dir, routesConfig }, sendApproval: { env: { SEND_APPROVAL_GATE: 'off' } } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => server.close());
   await fn({ base: `http://127.0.0.1:${server.address().port}`, calls, log: path.join(dir, 'log.jsonl') });
 }
@@ -166,7 +171,7 @@ test('13. gateway は違反を403で止め、正しいチケットと挨拶は�
     const blocked = await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers, body: JSON.stringify({ text: F1 }) });
     assert.equal(blocked.status, 403); assert.equal(calls.length, 0); assert.match(fs.readFileSync(log, 'utf8'), /"reason":"human-ask"/);
     const passed = await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers: { ...headers, 'X-Human-Ask-Ticket': tickets.map(x => x.id).join(',') }, body: JSON.stringify({ text: F1 }) });
-    assert.equal(passed.status, 200); assert.equal(calls.length, 1);
+    assert.equal(passed.status, 200); assert.equal(calls.filter(call => call.init?.method === 'POST').length, 1);
     assert.equal((await fetch(`${base}/v1/chats/${encodeURIComponent(CHAT)}/messages`, { method: 'POST', headers, body: JSON.stringify({ text: F6 }) })).status, 200);
   });
 });
@@ -341,6 +346,6 @@ test('事故23：送信入口は承認だけの入稿依頼を止め、実行失
     assert.match(await blocked.text(), /SELF_EXECUTABLE/);
     assert.equal(calls.length, 0);
     assert.equal((await send(attempted)).status, 200);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.filter(call => call.init?.method === 'POST').length, 1);
   });
 });

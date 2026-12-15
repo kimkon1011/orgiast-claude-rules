@@ -62,6 +62,24 @@ test('PowerShellの単一プロセスJSONも配列に正規化する', () => {
   assert.deepEqual(runningHourlyProcesses({ platform: 'win32', exec: () => 'null' }), []);
 });
 
+test('プロセス列挙のタイムアウト・失敗・不正JSONは未知扱いにして二重再開を防ぐ', async t => {
+  for (const failure of [
+    Object.assign(new Error('spawnSync powershell.exe ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+    new Error('Get-CimInstance failed'),
+  ]) assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => { throw failure; } }), null);
+  assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => '{bad json' }), null);
+  assert.equal(sessionIsRunning('possibly-active', null), true);
+
+  const home = homeFor(t), project = path.join(home, '.claude', 'projects', 'fixture');
+  fs.mkdirSync(project, { recursive: true });
+  const file = path.join(project, 'possibly-active.jsonl');
+  fs.writeFileSync(file, raw({ type: 'user', message: { content: '続けて' } }, assistant('未完了')));
+  fs.utimesSync(file, new Date(0), new Date(0));
+  const records = await detectHourly({ home, processes: null });
+  assert.equal(records.length, 0);
+  assert.equal(records.processScanUnavailable, true);
+});
+
 test('セッションロック: 二重拒否、死PIDと2時間超の奪取、古い解放が新ロックを消さない', t => {
   const home = homeFor(t), now = Date.now(), opts = { home, now, pid: 1234, alive: () => true };
   const release = acquireSessionLock('session', opts); assert.equal(typeof release, 'function');
@@ -643,4 +661,17 @@ test('hourly: GPT-OSS reasoning は low、400/unusable はモデル単位で休�
   }
   assert.deepEqual(attempts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'gemini-3.6-flash', 'gemini-3.6-flash']);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+});
+
+test('OAuth refresh logs health_probe on success and failure without credentials', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-category-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  await refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async (_exe, _args, options) => {
+    assert.equal(options.env.ORGIAST_LLM_CATEGORY, 'health_probe');
+    return { stdout: JSON.stringify({ usage: { input_tokens: 1, output_tokens: 1 } }) };
+  } });
+  await assert.rejects(refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async () => { throw new Error('fixture-failure'); } }), /fixture-failure/);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows.map(row => row.status), ['ok', 'error']);
+  assert.ok(rows.every(row => row.category === 'health_probe' && row.caller === 'stalled-session-resume'));
 });

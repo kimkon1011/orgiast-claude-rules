@@ -185,3 +185,24 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - 発端：2026-12-12 11:18、ふわが KCT 案件の返信案に「確認してすぐこちらから返します」を入れた。誰も着手しておらず、11:28 に金さんの指摘で発覚（指示 20261212-1135-014-empty-reply-recurrence）
 - 仕組み：`tools/lib/empty-promise.mjs`、`tools/empty-promise.mjs`（check / scan）、ai-ask-interceptor の判定種別 EMPTY_PROMISE（文案内は差し戻し）、送信の入口3つ（beeper-send・line-group-send・beeper-gateway）の EMPTY_PROMISE 違反
 - テスト方法：(1) `node --test tools/empty-promise.test.mjs tools/ai-ask-interceptor.test.mjs` が全部通る（12/12 11:18 の実文 P1 が hard で止まる、着手済み・期限つきの約束 N1〜N5 は止まらない） (2) `gb-reports/human-ask-intercepts/status-<PC>.md` のカナリアが ok (3) その週のふわ↔金さんチャットの書き出しに `node tools/empty-promise.mjs scan` を当て、文案内の空約束の件数を数える（目標0）。1件でもあれば、差し戻しが金さんより先に出たか、金さんの指摘で発覚したかを書く (4) 金さんが「確認してるの？」「どうなった？」と約束の中身を聞いた回数（目標0）
+
+## RT-31 人に届く行動は、相手スレッドの最新の事実と前提照合してから送られる（カイゼン K-001）
+- 仕組み：`tools/lib/premise-check.mjs` と送信入口3つ（`tools/beeper-send.mjs`・`tools/line-group-send.mjs`・`tools/beeper-gateway.mjs`）。発送専用の `ship-plan-gate premise` はこの関門に統合する
+- テスト方法：(1) `node --test tools/premise-check.test.mjs` が全件 pass (2) `node tools/premise-check.mjs eval --dir <gb-reports の kaizen-K001-testset>` で2社合議が全件一致 (3) その週の log の stop 件数・rechecked 件数・unmeasured 件数を数え、rechecked の理由を読む
+- 合格条件：(1)〜(3)を満たし、2社合議の不一致が0件、前提の崩れた行動の流出が0件、理由のない rechecked が0件、未調査の unmeasured が0件
+- 経緯：2026-12-14 事故35。同日4回、相手スレッドの最新事実と食い違う古い前提の行動を作成・送信・報告した。発送専用の前提検出 `ship-plan-gate premise` はこの関門に統合
+
+## RT-32 メールの現行経路を正本で判定し、移行中も旧経路・人へのサインイン依頼を差し戻す（事故43 K-043）
+- 仕組み：`config/route-registry.json`、`tools/route-registry.mjs`、ai-ask-interceptor の経路関門、beeper-send の読み戻し照合、browser-profile-ledger resolve の `--op`。
+- テスト方法：(1) `node tools/route-registry.mjs canary` が成功 (2) `node --test tools/route-registry.test.mjs` で匿名化事例の replay、shadow での差し戻し・order-014 追記各1回、停止設定・追記失敗・本文不一致・sealed の旧経路拒否を検証 (3) その週の `gb-reports/human-ask-intercepts/` の経路関門記録を数え、検出・差し戻し・エスカレーション・失敗と指示IDを照合する。
+- 合格条件：カナリアと全テストが通り、同じ発言の重複追記・重複送信が0件。運用の失敗件数と再試行結果が追跡できること。テストは一時ディレクトリと環境変数で隔離し、共有 gb-reports と実ユーザーの ~/.claude には書かない。
+- 経緯：2026-12-14 に DWD 一本化が決まった後、12/15 07:3x に旧ブラウザ経路のセッション切れを理由に、ふわが金さんへサインインを依頼した。
+
+## RT-33 ふわがチャットで出した承認待ちを台帳照合し、崩れる期限から逆算して知らせる（事故44 K-044）
+- 仕組み：`tools/approval-chat-watch.mjs`、`tools/lib/approval-chat-watch.mjs`、`config/approval-chat-watch.json`、予約タスク `OrgiastApprovalChatWatch`、beeper-send の `approvalGate`。
+- テスト方法：(1) `node --test tools/approval-chat-watch.test.mjs tools/beeper-send.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs` が全件 pass (2) 実データ eval が asks 13/13・progressQuestions 16/16・resolution 2/2・timeline 6/6 を2回連続で満たす (3) replay の summary で登録漏れ・夜間前倒し・進捗確認・解決を時系列確認する。
+- 合格条件：チャット由来の未決が機械台帳に必ず入り、20分後の登録漏れが1回だけ通知され、期限段階の投稿が夜間規則と上限を守り、別件の承認で閉じないこと。実データをリポジトリへ入れない。
+- 経緯：2026-12-14 16:29 の購入承認がふわのローカル台帳に登録されず、10分プッシュ対象外のまま、12/15 07:00 に金さんの進捗確認で発覚した。
+
+## RT-34 提示リストの番号を1から振り直し、単独項目へ枝番を付けない（事故45）
+- テスト：`node --test tools/numbering-check.test.mjs`。単独枝4件、複数枝、5件中1件除外の実例fixtureと、コードフェンス・括弧番号・独立リスト・字面適用の関門を検証する。

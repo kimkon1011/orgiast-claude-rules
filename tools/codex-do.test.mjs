@@ -2956,7 +2956,8 @@ test('B: 旧設定と旧日次上限を超える履歴があっても実行し�
   const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--origin', 'unattended', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
   assert.equal(result.status, 0, result.stderr);
   const row = readLedger(home).at(-1);
-  assert.equal(row.origin, 'unattended');
+  assert.equal(row.executionOrigin, 'unattended');
+  assert.ok(row.origin && row.originSource);
   assert.equal(row.provider, 'codex');
 });
 
@@ -4079,4 +4080,76 @@ test('readCodexFallbackOrder は UTF-8 BOM 付きの順序ファイルを読め�
   fs.mkdirSync(claude, { recursive: true });
   fs.writeFileSync(path.join(claude, 'codex-fallback-order.json'), '\uFEFF' + JSON.stringify(['cursor-agent', 'qwen']) + '\n');
   assert.deepEqual(readCodexFallbackOrder(dir), ['cursor-agent', 'qwen']);
+});
+
+test('executor ledger labels implementation and PONG/ok probes separately', () => {
+  for (const promptText of ['Reply with exactly: PONG', 'Reply with exactly: ok', 'Reply with exactly: PONG. Do not modify any files.']) {
+    const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'test', seconds: 1, kind: 'implement', promptText });
+    assert.equal(row.category, 'health_probe'); assert.equal(row.caller, 'codex-do');
+    assert.ok(row.categorySource);
+  }
+  assert.equal(buildUsageRow({ result: { status: 0 }, model: 'test', seconds: 1, kind: 'implement', promptText: 'Implement feature' }).category, 'implement');
+});
+
+import { decideProbe, recordProbeResult } from './lib/health-probe-budget.mjs';
+test('Codex health probes share and refuse without executing or refreshing last.at', () => {
+  const home = workDir(), file = path.join(home, '.claude', 'health-probe-budget.json');
+  const at = new Date().getTime() - 60000;
+  recordProbeResult({ provider: 'codex', file, now: at, ok: true, text: 'PONG' });
+  const env = { ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_SHARE_MIN: '120', ORGIAST_HEALTH_PROBE_DAILY_CAP: '1', CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'MUST_NOT_EXECUTE' }]) };
+  const args = ['--force-native', '--cwd', home, '--model', 'sol', '--no-fallback', '--kind', 'verify', 'Reply with exactly: PONG'];
+  const shared = run(args, { home, env });
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.match(shared.stdout, /PONG/);
+  assert.doesNotMatch(shared.stdout, /MUST_NOT_EXECUTE/);
+  assert.match(shared.stderr, /\[probe-shared\]/);
+  assert.equal(JSON.parse(fs.readFileSync(file)).last.codex.at, at);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+  recordProbeResult({ provider: 'codex', file, now: at, ok: false, error: 'cached failure' });
+  assert.equal(run(args, { home, env }).status, 1);
+  decideProbe({ provider: 'codex', file, now: new Date().getTime(), env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  const refused = run(args, { home, env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  assert.equal(refused.status, 75, refused.stderr);
+  assert.match(refused.stderr, /\[probe-budget\]/);
+  assert.doesNotMatch(refused.stdout, /MUST_NOT_EXECUTE/);
+});
+
+test('Codex cheap-first direct backend shares its probe and child budget exit propagates', () => {
+  const home = workDir(), file = path.join(home, '.claude', 'health-probe-budget.json');
+  recordProbeResult({ provider: 'gemini', file, now: new Date().getTime(), ok: true, text: 'PONG' });
+  fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.json'), JSON.stringify(['gemini-cli']));
+  const shared = run(['--cwd', home, '--kind', 'implement', 'Reply with exactly: PONG'], { home, env: {
+    ...geminiOnPathEnv(), ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_SHARE_MIN: '120', CODEX_DO_CHEAP_FIRST: '1', GEMINI_API_KEY: 'test-only', CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'MUST_NOT_EXECUTE' }]),
+  } });
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.match(shared.stderr, /\[probe-shared\] gemini/);
+  assert.doesNotMatch(shared.stdout, /MUST_NOT_EXECUTE/);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+
+  const childHome = workDir();
+  fs.mkdirSync(path.join(childHome, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(childHome, '.claude', 'codex-fallback-order.json'), JSON.stringify(['cheap-code:glm']));
+  const refused = run(['--cwd', childHome, '--kind', 'implement', 'Reply with exactly: PONG'], { home: childHome, env: {
+    ORGIAST_LLM_CATEGORY: 'health_probe', CODEX_DO_CHEAP_FIRST: '1', ZAI_API_KEY: 'test-only', CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 75, stderr: '[probe-budget] capped' }]),
+  } });
+  assert.equal(refused.status, 75, refused.stderr);
+  assert.equal(fs.existsSync(path.join(childHome, '.claude', 'executor-usage.jsonl')), false);
+});
+
+test('failed Codex health probe is attempted once and its real failure stays in the ledger', () => {
+  const home = workDir();
+  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--no-fallback', '--kind', 'verify', 'Reply with exactly: PONG'], { home, env: {
+    ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_DAILY_CAP: '100',
+    CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 1, stderr: 'mock probe failure' }, { status: 0, output: 'MUST_NOT_RETRY' }]),
+  } });
+  assert.equal(result.status, 1, result.stderr);
+  assert.doesNotMatch(result.stdout, /MUST_NOT_RETRY/);
+  const budget = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'health-probe-budget.json')));
+  assert.equal(budget.count, 1);
+  assert.equal(budget.shared, 0);
+  assert.equal(budget.last.codex.ok, false);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].category, 'health_probe');
+  assert.equal(rows[0].status, 'error');
 });

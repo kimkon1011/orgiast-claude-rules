@@ -30,7 +30,7 @@ export function resolveCategory({ explicit = '', env = '', job = '', caller = ''
     const mapped = JOB_CATEGORY[String(name || '').trim().toLowerCase()];
     if (mapped) return { category: mapped, source: 'job' };
   }
-  const base = path.basename(String(script || '')).replace(/\.[^.]+$/, '').toLowerCase();
+  const base = path.win32.basename(String(script || '')).replace(/\.[^.]+$/, '').toLowerCase();
   if (JOB_CATEGORY[base]) return { category: JOB_CATEGORY[base], source: 'script' };
   return { category: '', source: 'none' };
 }

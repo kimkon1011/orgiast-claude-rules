@@ -21,7 +21,7 @@
     "17": { "label": "未確認の運航情報", "covers": [{ "type": "fixture", "ids": ["I17"] }, { "type": "rt", "id": "RT-26" }] },
     "18": { "label": "ログイン情報の入力依頼", "covers": [{ "type": "fixture", "ids": ["I18"] }, { "type": "rt", "id": "RT-26" }] },
     "19": { "label": "写真取得の代理依頼", "covers": [{ "type": "fixture", "ids": ["I19"] }, { "type": "rt", "id": "RT-26" }] },
-    "20": { "label": "AI作成アカウントの資格情報", "covers": [{ "type": "test", "path": "tools/account-ledger-gate.test.mjs" }, { "type": "test", "path": "tools/ai-account-ledger.test.mjs" }, { "type": "fixture", "ids": ["I20"] }] },
+    "20": { "label": "AI作成アカウントの資格情報", "covers": [{ "type": "test", "path": "tools/account-ledger-gate.test.mjs" }, { "type": "test", "path": "tools/ai-account-ledger.test.mjs" }, { "type": "fixture", "ids": ["I20"] }, { "type": "test", "path": "tools/credential-plan.test.mjs" }, { "type": "test", "path": "tools/credential-card-gate.test.mjs" }] },
     "21": { "label": "道具上限を理由にした先送り", "covers": [{ "type": "fixture", "ids": ["I21", "I21n"] }, { "type": "rt", "id": "RT-26" }] },
     "22": {"label": "Codex停止の再発", "covers": [{"type": "fixture", "ids": ["I22", "I22b", "I22c", "I22d", "I22n", "I22n2", "I22n4", "I22n5"]}, {"type": "test", "path": "tools/tool-stall-watch.test.mjs"}, {"type": "test", "path": "tools/tool-stall-park-gate.test.mjs"}, {"type": "rt", "id": "RT-26"}]},
     "23": {"label": "人への委任の再発", "covers": [{"type": "fixture", "ids": ["I23", "I23b", "I23c", "I23n", "I23n2", "I23n3", "I23n4"]}, {"type": "test", "path": "tools/ai-ask-interceptor.test.mjs"}, {"type": "test", "path": "tools/human-ask-ticket.test.mjs"}, {"type": "test", "path": "tools/incident-coverage.test.mjs"}, {"type": "rt", "id": "RT-26"}]},
@@ -29,6 +29,17 @@
     "25": { "label": "見回り未実行の完了報告", "covers": [{ "type": "fixture", "ids": ["I25", "I25b", "I25c", "I25n", "I25n2", "I25n3", "I25n4"] }, { "type": "test", "path": "tools/action-claim.test.mjs" }, { "type": "test", "path": "tools/ai-ask-interceptor.test.mjs" }, { "type": "test", "path": "tools/human-ask-ticket.test.mjs" }, { "type": "rt", "id": "RT-29" }] },
     "26": { "label": "未確認の財務事実", "covers": [{ "type": "order", "id": "20261212-2118-014-unverified-finance-facts", "due": "2026-12-13T12:00:00+09:00" }] },
     "27": { "label": "夜間見回りの漏れ", "covers": [{ "type": "order", "id": "20261212-2125-014-nightly-sweep-omission", "due": "2026-12-13T12:00:00+09:00" }] },
-    "28": { "label": "ブラウザログインでの停滞", "covers": [{ "type": "order", "id": "20261212-2110-014-browser-login-park-recurrence", "due": "2026-12-13T12:00:00+09:00" }] }
+    "28": { "label": "ブラウザログインでの停滞", "covers": [{ "type": "test", "path": "tools/credential-plan.test.mjs" }, { "type": "test", "path": "tools/credential-plan.e2e.test.mjs" }] },
+    "29": { "label": "テグス追加購入の人への委任", "covers": [{ "type": "order", "id": "20261213-0630-018-tegus-delegate-recurrence", "due": "2026-12-14T12:00:00+09:00" }] },
+    "30": { "label": "登録時のパスワード設定（カード空振り・人の操作4回）", "covers": [{ "type": "test", "path": "tools/credential-plan.test.mjs" }, { "type": "test", "path": "tools/credential-plan.e2e.test.mjs" }, { "type": "test", "path": "tools/credential-card-gate.test.mjs" }] },
+    "32": { "label": "原価入り見積PDFの下書き添付", "covers": [{ "type": "test", "path": "tools/confidential-attachment.test.mjs" }, { "type": "test", "path": "tools/confidential-attachment-watch.test.mjs" }, { "type": "test", "path": "tools/gmail-draft.test.mjs" }] },
+    "33": { "label": "人が直接入力したパスワードの保存漏れ", "covers": [{ "type": "test", "path": "tools/ai-account-ledger.test.mjs" }, { "type": "test", "path": "tools/credential-plan.test.mjs" }, { "type": "test", "path": "tools/credential-plan.e2e.test.mjs" }, { "type": "test", "path": "tools/credential-card-gate.test.mjs" }] },
+    "35": { "label": "発送計画の受取未確認と変更の未記録", "covers": [{ "type": "test", "path": "tools/premise-check.test.mjs" }, { "type": "test", "path": "tools/ship-plan-gate.test.mjs" }, { "type": "rt", "id": "RT-31" }] },
+    "36": {"label": "付与エントリへのカード発行（マリオット）", "covers": [{"type": "test", "path": "tools/credential-card-gate.test.mjs"}, {"type": "fixture", "path": "tools/fixtures/credential-card-gate/cases.json", "ids": ["C07", "M07"]}]},
+    "40": {"label": "同（ユナイテッド）の再発", "covers": [{"type": "test", "path": "tools/credential-card-gate.test.mjs"}, {"type": "fixture", "path": "tools/fixtures/credential-card-gate/cases.json", "ids": ["C08", "M08"]}]},
+    "42": { "label": "支払い手段の未整備で人に入力させて止まり、改善案も出さなかった", "covers": [{ "type": "test", "path": "tools/payment-readiness.test.mjs" }] },
+    "43": { "label": "DWD一本化後に旧メール経路と人へのサインイン依頼が再発", "covers": [{ "type": "fixture", "path": "tools/fixtures/route-registry/cases.json", "ids": ["I43", "I24", "OLD-BROWSER", "OLD-CONNECTOR"] }, { "type": "test", "path": "tools/route-registry.test.mjs" }, { "type": "rt", "id": "RT-32" }] },
+    "44": { "label": "チャットの承認待ちが台帳から漏れて進捗確認で発覚", "covers": [{ "type": "fixture", "path": "tools/fixtures/approval-chat-watch/cases.json", "ids": ["a1", "k1", "k2", "n1"] }, { "type": "test", "path": "tools/approval-chat-watch.test.mjs" }, { "type": "rt", "id": "RT-33" }] },
+    "45": { "label": "承認待ちプッシュの単独項目へ枝番を付け、除外後も番号を振り直さなかった", "covers": [{ "type": "test", "path": "tools/numbering-check.test.mjs" }, { "type": "rt", "id": "RT-34" }] }
   }
 }

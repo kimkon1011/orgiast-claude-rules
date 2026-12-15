@@ -224,7 +224,11 @@ const timer = setTimeout(() => {}, 60000);
 const poll = setInterval(() => {
   if (fs.existsSync(${JSON.stringify(done)})) { clearTimeout(timer); clearInterval(poll); }
 }, 25);
-fs.writeFileSync(${JSON.stringify(received)}, fs.readFileSync(0, 'utf8'));
+const payload = fs.readFileSync(0, 'utf8');
+const receivedPath = ${JSON.stringify(received)};
+const temporaryPath = receivedPath + '.tmp';
+fs.writeFileSync(temporaryPath, payload);
+fs.renameSync(temporaryPath, receivedPath);
 console.log(JSON.stringify({ decision: 'block', reason: 'detached output' }));
 `);
   const hook = describeHook({ command: `"${process.execPath}" --no-warnings "${file}"`, timeout: 60 });

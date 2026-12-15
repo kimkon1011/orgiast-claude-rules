@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
-import { parseRequest, buildEstimate, renderEstimate, run, DEFAULT_PRICE_TABLE } from './x0091-booth-estimate-demo.mjs';
+import { parseRequest, buildEstimate, renderEstimate, DEFAULT_PRICE_TABLE } from './x0091-booth-estimate-demo.mjs';
 
 const table = JSON.parse(await readFile(DEFAULT_PRICE_TABLE, 'utf8'));
 const byLabel = (items) => Object.fromEntries(items.map((i) => [i.label, i]));
@@ -77,13 +79,37 @@ test('8 LED UP・骨組み・デザイン修正・カーペット', () => {
   assert.equal(m['パンチカーペット（幅182cm）'].unitPrice, 4125);
 });
 
-test('9 --json と表示文が揃う（商談でそのまま見せる短い見積）', async () => {
+test('9 トラス高所作業で設営/撤去が1.5倍になる', () => {
+  const m = byLabel(parseRequest('2小間 トラス 照明8個', table));
+  const setup = m['設営/撤去スタッフ 3日分（2小間）'];
+  assert.equal(setup.unitPrice, Math.round(288900 * 1.5));
+  assert.match(setup.note, /1\.5倍/);
+});
+
+test('10 高所作業も同じ1.5倍', () => {
+  const m = byLabel(parseRequest('2小間 高所作業 照明8個', table));
+  const setup = m['設営/撤去スタッフ 3日分（2小間）'];
+  assert.equal(setup.unitPrice, Math.round(288900 * 1.5));
+});
+
+test('11 トラス無しは通常価格のまま', () => {
+  const m = byLabel(parseRequest('2小間 照明8個', table));
+  assert.equal(m['設営/撤去スタッフ 3日分（2小間）'].unitPrice, 288900);
+});
+
+test('12 --json と表示文が揃う（商談でそのまま見せる短い見積）', () => {
   const est = buildEstimate(parseRequest(typical, table), table, { firstTime: true });
   const text = renderEstimate(est);
   assert.match(text, /税込合計 ¥[\d,]+/);
   assert.match(text, /初回限定割引（管理手数料15%へ）/);
   assert.match(text, /自動計上/);
   assert.match(text, /制作物価格表テンプレート/);
-  const viaCli = await run(['--request', typical, '--first-time']);
-  assert.equal(viaCli.total, est.total);
+  // Node.js 22 のテストランナーに CLI の日本語 stdout を混ぜず、出力を直接検証する。
+  const cli = fileURLToPath(new URL('./x0091-booth-estimate-demo.mjs', import.meta.url));
+  const args = [cli, '--request', typical, '--first-time'];
+  const options = { encoding: 'utf8' };
+  assert.equal(execFileSync(process.execPath, args, options), text + '\n');
+  const json = execFileSync(process.execPath, [...args, '--json'], options);
+  const expectedJson = JSON.stringify({ request: typical, ...est });
+  assert.deepEqual(JSON.parse(json), JSON.parse(expectedJson));
 });

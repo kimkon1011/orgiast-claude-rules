@@ -265,7 +265,7 @@ export async function dailyLaneHealth({ dir, label, request, now = Date.now, pla
   if (last === day && now() - lastProbedAt < STALE_REPROBE_MS) return { skipped: 'stale-recent' };
   const doctor = path.join(repo, 'tools', 'lane-doctor.mjs');
   if (!fs.existsSync(doctor)) return { skipped: 'no-script' };
-  const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir) }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir), ORGIAST_CALLER: 'fleet-mail.mjs', ORGIAST_JOB: process.env.ORGIAST_JOB || 'fleet-mail' }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
   const health = parseLaneDoctorOutput(r?.stdout);
   if (!health || r.error || r.status !== 0) return { skipped: 'probe-failed' };
   fs.writeFileSync(marker, day);

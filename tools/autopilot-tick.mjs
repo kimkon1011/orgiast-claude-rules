@@ -330,8 +330,8 @@ async function askCandidate(candidate, ctx) {
   // 二度と補充されない（2026-11-03 実測: 10:09Z の done 以降 13 時間すべて verdict=done）。
   // 分類器が使えないことは開始の許可ではないが、別モデルでも同じ Yes/No 判定はできるので
   // llm-ask の failover に任せ、全滅したときだけ従来どおり「開始しない」に倒す。
-  const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', 'groq', '--category', 'classification', '--model', 'openai/gpt-oss-120b', '--max', '256', prompt],
-    { timeout: 60_000, maxBuffer: 64 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_HOME: ctx.home } });
+  const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--provider', 'groq', '--model', 'openai/gpt-oss-120b', '--max', '256', prompt],
+    { timeout: 60_000, maxBuffer: 64 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_CALLER: 'autopilot-tick.mjs', ORGIAST_HOME: ctx.home } });
   return stdout;
 }
 async function nextObjective(state, objective, ctx) {

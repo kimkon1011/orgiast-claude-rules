@@ -50,7 +50,7 @@ export function buildQueries({ region, capacity, purpose }) {
 function runChild(script, args, { spawnFn, timeout }) {
   return new Promise((resolve, reject) => {
     const child = spawnFn(process.execPath, [path.join(REPO, 'tools', script), ...args], {
-      cwd: REPO, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: REPO, env: { ...process.env, ORGIAST_CALLER: 'venue-search.mjs' }, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
     let stderr = '';
@@ -166,7 +166,7 @@ export async function execute(argv, {
     let fallback = false;
     if (sources.length) {
       const prompt = buildPrompt(options, sources);
-      const response = await runChild('llm-ask.mjs', ['--provider', 'gemini', '--category', 'extraction', '--system', SYSTEM, prompt], { spawnFn, timeout: options.timeout });
+      const response = await runChild('llm-ask.mjs', ['--category', 'extraction', '--provider', 'gemini', '--system', SYSTEM, prompt], { spawnFn, timeout: options.timeout });
       try {
         candidates = extractCandidates(response);
         const sourceUrls = new Set(sources.map((item) => item.url));

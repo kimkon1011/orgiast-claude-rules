@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 // 安い provider の設定は spawn する子プロセスだけに注入する。process.env や Claude の設定ファイルは変更しない。
+import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
+import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
+import { usageCategory } from './llm-category.mjs';
 import { OPENROUTER_ANTHROPIC_BASE, GATEWAY_MODELS, gatewayModel } from './provider-routing.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -116,10 +119,10 @@ export function detectBillingFailure(text) {
   return null;
 }
 
-export function appendUsageLedger({ home, provider, model, promptChars, outputChars, secs, ok, status = null, now = new Date() }) {
+export function appendUsageLedger({ home, provider, model, promptChars, outputChars, secs, ok, prompt = '', status = null, now = new Date() }) {
   const file = path.join(home, '.claude', 'executor-usage.jsonl');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const row = { t: now.toISOString(), provider, model, in: Math.ceil(promptChars / 4), out: Math.ceil(outputChars / 4), secs: Number(secs.toFixed(3)), ok };
+  const row = { t: now.toISOString(), ...usageCategory({ prompt, caller: 'cheap-code.mjs' }), provider, model, in: Math.ceil(promptChars / 4), out: Math.ceil(outputChars / 4), secs: Number(secs.toFixed(3)), ok };
   if (process.env.ORDER_ID) row.order = process.env.ORDER_ID;
   if (process.env.ORDER_VIA_HOOK === '1') row.via = 'hook';
   if (status !== null) row.status = status;
@@ -268,6 +271,16 @@ async function main(args) {
     console.error(`${error.message}\n${usage}`);
     return 2;
   }
+  const healthProbe = process.env.ORGIAST_LLM_CATEGORY === 'health_probe' && !parsed.dryRun;
+  const probeFile = path.join(home, '.claude', 'health-probe-budget.json');
+  if (healthProbe) {
+    const code = reportProbeDecision(decideProbe({ provider: providerName, file: probeFile }), { provider: providerName, home });
+    if (code !== null) return code;
+    const meta = usageCategory({ category: 'health_probe', caller: 'cheap-code.mjs' });
+    try { await enforceDailyCap({ home, category: 'health_probe', meta, ledger: path.join(home, '.claude', 'executor-usage.jsonl') }); }
+    catch (error) { console.error(error.message); return error.exitCode || 75; }
+
+  }
   const model = gatewayModel(providerName, parsed.model || config.defaultModel);
   const billingProvider = config.billingProvider || config.provider;
   const key = process.env[config.keyName] || readEnvValue(path.join(home, '.claude', config.envFile), config.keyName);
@@ -284,7 +297,7 @@ async function main(args) {
       keyPresent: Boolean(key),
       argv: ['claude', ...childArgs],
       promptVia: 'stdin',
-      promptChars: prompt.length,
+      prompt, promptChars: prompt.length,
       configDir,
       strippedEnv: listStrippedClaudeChildEnvKeys(process.env),
     }, null, 2));
@@ -296,7 +309,7 @@ async function main(args) {
   }
   const cooldownFile = path.join(home, '.claude', 'provider-cooldown.json');
   if (providerInCooldown(billingProvider, Date.now(), cooldownFile)) {
-    try { appendUsageLedger({ home, provider: billingProvider, model, promptChars: prompt.length, outputChars: 0, secs: 0, ok: false, status: 'cooldown' }); } catch {}
+    try { appendUsageLedger({ home, provider: billingProvider, model, prompt, promptChars: prompt.length, outputChars: 0, secs: 0, ok: false, status: 'cooldown' }); } catch {}
     const until = readProviderCooldown(path.join(home, '.claude'))[billingProvider]?.until;
     const untilText = Number.isFinite(Number(until)) ? `(${new Date(Number(until)).toISOString()}まで)` : '';
     console.error(`[cheap-code] ${config.provider} はクールダウン中です${untilText}。起動を省略しました。`);
@@ -330,9 +343,10 @@ async function main(args) {
     child.stdin.end(prompt);
     child.stdout.on('data', (chunk) => { outputChars += chunk.length; stdoutText += String(chunk); process.stdout.write(chunk); });
     child.stderr.on('data', (chunk) => { stderrText += String(chunk); process.stderr.write(chunk); });
-    child.on('error', (error) => { console.error(`claude CLI を起動できません: ${error.message}`); resolve(1); });
+    child.on('error', (error) => { stderrText += error.message; console.error(`claude CLI を起動できません: ${error.message}`); resolve(1); });
     child.on('close', (code) => resolve(code ?? 1));
   });
+  if (healthProbe) recordProbeResult({ provider: providerName, ok: status === 0, text: stdoutText, error: stderrText || stdoutText, file: probeFile });
   const secs = (Date.now() - started) / 1000;
 
   // 定額レーン飽和(codex/glm の usage limit)は「契約枠なし」として cooldown を書き exit 3 で返す。
@@ -342,7 +356,7 @@ async function main(args) {
     const permanentFailure = [401, 402, 403].includes(failureCode);
     const until = permanentFailure ? Date.now() + 24 * 60 * 60 * 1000 : cooldownUntilFromText(`${stdoutText}\n${stderrText}`, Date.now());
     try {
-      appendUsageLedger({ home, provider: billingProvider, model, promptChars: prompt.length, outputChars, secs, ok: false, status: failureCode });
+      appendUsageLedger({ home, provider: billingProvider, model, prompt, promptChars: prompt.length, outputChars, secs, ok: false, status: failureCode });
       writeProviderCooldown({ claudeDir: path.join(home, '.claude'), provider: billingProvider, until, reason: permanentFailure ? `http_${failureCode}` : 'usage_limit' });
       console.error(`[cheap-code] ${config.provider} は利用不可(${failureCode})。provider-cooldown.json に ${new Date(until).toISOString()} まで記録しました。`);
     } catch (error) {
@@ -351,7 +365,7 @@ async function main(args) {
     return 3;
   }
   try {
-    appendUsageLedger({ home, provider: billingProvider, model, promptChars: prompt.length, outputChars, secs, ok: status === 0, status: status === 0 ? null : status });
+    appendUsageLedger({ home, provider: billingProvider, model, prompt, promptChars: prompt.length, outputChars, secs, ok: status === 0, status: status === 0 ? null : status });
   } catch {}
   return status;
 }

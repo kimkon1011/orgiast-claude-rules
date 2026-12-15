@@ -121,8 +121,8 @@ function ollamaCall(model, prompt, host, numGpu) {
 // 「実際にどのプロバイダが答えたか」を1本に固定し、失敗は失敗として数える。
 function cloudCall(root, provider, model, prompt, timeoutMs) {
   const ask = path.join(root, 'tools', 'llm-ask.mjs');
-  const r = spawnSync(process.execPath, [ask, '--provider', provider, '--model', model, '--category', 'classification', '--no-fallback', '--max', '1200', prompt], {
-    encoding: 'utf8',
+  const r = spawnSync(process.execPath, [ask, '--category', 'extraction', '--provider', provider, '--model', model, '--no-fallback', '--max', '1200', prompt], {
+    env: { ...process.env, ORGIAST_CALLER: 'customer-data-local-vs-cloud.mjs' }, encoding: 'utf8',
     timeout: timeoutMs,
     windowsHide: true,
   });

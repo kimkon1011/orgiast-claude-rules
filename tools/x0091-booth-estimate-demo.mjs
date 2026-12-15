@@ -26,7 +26,7 @@ const FILLER = new Set(['', 'と', 'の', 'に', 'を', 'は', 'が', 'で', '�
   '見積', '見積書', '見積もり', 'お見積', '価格表', 'から', '作成', '依頼', '下さい', 'ください', 'お願い',
   'します', 'したい', 'いたします', 'いただきたい', '希望', '予定', 'です', 'ます', 'また', 'あと', 'ほか',
   'その他', 'ブース', '展示会', '出展', 'Reブース', 'レンタル', '部材', '施工', '典型', '条件', '以下', '通り',
-  '内訳', 'ください', '小間数', '壁面', 'グラフィック', '当日', '対応', '目安']);
+  '内訳', '小間数', '壁面', 'グラフィック', '当日', '対応', '目安']);
 
 function flatten(spec, note, auto = false) {
   return { label: spec.label, unit: spec.unit || '式', unitPrice: spec.unitPrice, qty: 1, note, auto };
@@ -54,12 +54,17 @@ export function parseRequest(request, table) {
 
   // --- 小間数（設営/撤去スタッフのティア択一） ---
   const komama = take(new RegExp(`小間数?${NUM}小間`)) || take(new RegExp(`${NUM}小間`)) || take(new RegExp(`小間数${NUM}`));
+  const isTruss = /トラス/.test(text) || /高所作業/.test(text);
   if (komama) {
     const k = komama[1];
-    const tier = table.setup.setupTeardown.tiersByKomakan[k];
+    let tier = table.setup.setupTeardown.tiersByKomakan[k];
     if (tier == null) throw new Error(`価格表に ${k}小間 の設営/撤去ティアが無い（0.5〜10小間のみ）`);
-    items.push({ label: `${table.setup.setupTeardown.label}（${k}小間）`, unit: '式', unitPrice: tier, qty: 1, note: table.setup.setupTeardown.note });
+    const trussNote = isTruss ? '（トラス高所作業のため1.5倍）' : '';
+    if (isTruss) tier = Math.round(tier * 1.5);
+    items.push({ label: `${table.setup.setupTeardown.label}（${k}小間）`, unit: '式', unitPrice: tier, qty: 1, note: table.setup.setupTeardown.note + trussNote });
   }
+  // トラス/高所作業の語は消費して語彙外エラーを防ぐ
+  if (isTruss) text = text.replace(/トラス|高所作業/g, ' ');
   // --- 木工ブース一式（概算） ---
   const moku = take(/木工(\d+x\d+)/);
   if (moku) {

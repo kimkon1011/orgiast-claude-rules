@@ -314,9 +314,39 @@ test('WSL 列挙失敗(null)でも書き込み修復成功 → native_ok', async
 });
 test('WSL 列挙失敗(null)＋ネイティブ書き込み失敗 → dead:physical_operation', async t => {
   const h = fixture(t);
-  const r = await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>null,nativeWriteProbe:async()=>({code:1,text:''}),probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})});
+  const r = await laneDoctorProbe({home:h,now,platform:'win32',providers:['codex'],listWsl:()=>null,
+    nativeWriteProbe:async()=>({code:1,text:''}),runWsl:()=>({status:1,stderr:'WSL service unavailable'}),
+    probe:async()=>({code:0,text:'PONG'}),notify:async()=>({delivered:'dm'})});
   assert.equal(r.lanes.codex.alive,false);
   assert.equal(r.lanes.codex.reason,'dead:physical_operation');
+});
+test('WSL 列挙成功でも空の Codex probe と verbose 列挙タイムアウトは physical_operation', async t => {
+  const h = fixture(t), calls = [];
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+    probe:async()=>({code:1,text:''}), runWsl:async(...args)=>{ calls.push(args); return {status:null,error:{code:'ETIMEDOUT'}}; },
+    notify:async()=>({delivered:'dm'}) });
+  assert.equal(r.lanes.codex.reason, 'dead:physical_operation');
+  assert.match(r.lanes.codex.tried, /wsl\.exe --list --verbose/);
+  assert.match(r.lanes.codex.userFix, /LxssManager/);
+  assert.deepEqual(calls, [['wsl.exe', ['--list', '--verbose'], {timeout:10_000,encoding:'utf8',windowsHide:true}]]);
+});
+test('空の Codex probe でも verbose 列挙成功なら probe_failed のまま', async t => {
+  const h = fixture(t); let calls = 0;
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+    probe:async()=>({code:1,text:''}), runWsl:async()=>{ calls++; return {status:0,stdout:'Ubuntu'}; },
+    notify:async()=>({delivered:'dm'}) });
+  assert.equal(calls, 1);
+  assert.equal(r.lanes.codex.reason, 'probe_failed');
+  assert.equal(r.lanes.codex.tried, undefined);
+});
+test('空の Codex probe と verbose 列挙の非0終了は physical_operation', async t => {
+  const h = fixture(t);
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+    probe:async()=>({code:1,text:''}), runWsl:async()=>({status:1,stderr:'WSL service unavailable'}),
+    notify:async()=>({delivered:'dm'}) });
+  assert.equal(r.lanes.codex.reason, 'dead:physical_operation');
+  assert.ok(r.lanes.codex.tried);
+  assert.ok(r.lanes.codex.userFix);
 });
 test('glm cooldown and explicitly tagged legacy history cannot block healthy Codex', t => {
   const h = fixture(t), until = now + 3600000;
@@ -681,4 +711,101 @@ test('probe classifies missing candidate keys without requiring repair', async t
   assert.equal(health.lanes.mistral.probeReason, 'missing_key');
   assert.equal(health.lanes.mistral.error, error);
   assert.ok(!pendingRepairs(health, home, now).some(row => row.lane === 'mistral'));
+});
+
+test('grok is excluded from default probes and included only when explicitly requested', async t => {
+  const home = fixture(t);
+  fs.writeFileSync(path.join(home, '.claude', 'xai.env'), 'XAI_API_KEY=fixture');
+  const seen = [];
+  const options = { home, now, platform: 'linux', probe: async provider => { seen.push(provider); return { code: 0, text: 'PONG' }; }, notify: async () => ({ delivered: 'test' }) };
+  await laneDoctorProbe(options);
+  assert.ok(!seen.includes('grok')); assert.ok(seen.includes('groq'));
+  seen.length = 0;
+  await laneDoctorProbe({ ...options, providers: ['grok'] });
+  assert.deepEqual(seen, ['grok']);
+});
+
+test('runProbe labels ordinary and Codex health checks; explicit grok probes use X category', async () => {
+  for (const provider of ['groq', 'codex', 'grok']) {
+    let captured;
+    await runProbe(provider, { home: '/tmp', timeoutMs: 1000, execFileImpl(command, args, options, done) { captured = { args, options }; done(null, 'PONG', ''); } });
+    const expected = provider === 'grok' ? 'x_research' : 'health_probe';
+    if (provider !== 'codex') assert.equal(captured.args[captured.args.indexOf('--category') + 1], expected);
+    assert.equal(captured.options.env.ORGIAST_LLM_CATEGORY, expected);
+  }
+});
+
+test('本文のない length 応答でも OpenRouter は生存し、到達の根拠を記録する', async t => {
+  const home = fixture(t);
+  const result = await laneDoctorProbe({ home, now, platform: 'linux', providers: ['openrouter'],
+    probe: async () => ({ code: 0, text: '(出力なし)\n[probe-reachable] finish_reason=length\n[openrouter:openai/gpt-oss-120b]' }),
+    notify: async () => ({ delivered: 'test' }) });
+  assert.equal(result.lanes.openrouter.alive, true);
+  assert.equal(result.lanes.openrouter.probeResult, 'alive');
+  assert.match(read(home, 'lane-health.json').lanes.openrouter.probeEvidence, /HTTP 2xx.*finish_reason=length/);
+});
+
+test('OpenRouter の別モデルに直近の成功があれば、個別 probe の失敗でレーンを停止しない', async t => {
+  const home = fixture(t);
+  const failed = 'openai/gpt-oss-120b';
+  const ledger = path.join(home, '.claude', 'executor-usage.jsonl');
+  write(home, 'lanes-disabled.json', { openrouter: { reason: 'failure_rate', until: now + 3600_000 } });
+  fs.writeFileSync(ledger, JSON.stringify({ t: now - 1000, provider: 'openrouter', model: 'deepseek/deepseek-v4-flash', status: 'ok' }) + '\n');
+  const result = await laneDoctorProbe({ home, now, platform: 'linux', providers: ['openrouter'],
+    probe: async () => ({ code: 1, text: `フォールバック全滅: openrouter:${failed} unusable: PONG 応答がありません` }),
+    notify: async () => ({ delivered: 'test' }) });
+  const state = result.lanes.openrouter;
+  assert.equal(state.alive, true);
+  assert.equal(state.reason, 'real_ok_other_model');
+  assert.equal(state.probeReason, 'probe_failed');
+  assert.equal(state.probeModel, failed);
+  assert.ok(result.askOrder.includes('openrouter'));
+  assert.equal(read(home, 'lanes-disabled.json').openrouter, undefined);
+  assert.equal(laneDoctorQuick({ home, now, save: false, platform: 'linux' }).lanes.openrouter.alive, true);
+  assert.equal(laneDoctorQuick({ home, now: now + 30 * 60_000, save: false, platform: 'linux' }).lanes.openrouter.alive, false);
+});
+
+test('OpenRouter の成功 probe は同じモデルで30分だけ再利用する', async t => {
+  const home = fixture(t);
+  let probes = 0;
+  const options = { home, platform: 'linux', providers: ['openrouter'],
+    probe: async () => { probes++; return { code: 0, text: 'PONG' }; },
+    notify: async () => ({ delivered: 'test' }) };
+  await laneDoctorProbe({ ...options, now });
+  const again = await laneDoctorProbe({ ...options, now: now + 29 * 60_000 });
+  assert.equal(probes, 1);
+  assert.equal(again.lanes.openrouter.lastProbeOkAt, new Date(now).toISOString());
+  await laneDoctorProbe({ ...options, now: now + 30 * 60_000 });
+  assert.equal(probes, 2);
+});
+
+test('budget refusal and shared probes preserve the previous lane without refreshing probedAt', async t => {
+  for (const [code, marker, skipped] of [[75, '[probe-budget]', 'probe_budget'], [0, '[probe-shared]', 'probe_shared'], [1, '[probe-shared]', 'probe_shared']]) {
+    const h = fixture(t);
+    const before = { alive: true, reason: 'probe_ok', probedAt: new Date(now - 60000).toISOString(), lastProbeOkAt: new Date(now - 60000).toISOString(), probeResult: 'alive', custom: 'preserve' };
+    write(h, 'lane-health.json', { lanes: { groq: before } });
+    const result = await laneDoctorProbe({ home: h, now, platform: 'linux', providers: ['groq'], probe: async () => ({ code, text: marker }), notify: async () => ({ delivered: 'none' }) });
+    assert.deepEqual(result.lanes.groq, before);
+    assert.deepEqual(read(h, 'lane-health.json').lanes.groq, before);
+    assert.equal(result.probeResults.groq.skipped, skipped);
+  }
+});
+
+test('native write probe preserves budget and shared markers even without read-back', () => {
+  for (const result of [{ code: 75, text: '[probe-budget] cap' }, { code: 0, text: '[probe-shared] codex PONG' }]) {
+    assert.deepEqual(nativeWriteProbeResult(result, false), result);
+  }
+});
+
+test('Windows native probe budget/shared failures are not retried or rewritten as dead', async t => {
+  for (const [code, text, skipped] of [[75, '[probe-budget] capped', 'probe_budget'], [1, '[probe-shared] cached failure', 'probe_shared']]) {
+    const h = fixture(t);
+    const before = { alive: true, reason: 'native_ok', probedAt: new Date(now - 60000).toISOString(), lastProbeOkAt: new Date(now - 60000).toISOString() };
+    write(h, 'lane-health.json', { lanes: { codex: before } });
+    let calls = 0;
+    const result = await laneDoctorProbe({ home: h, now, platform: 'win32', providers: ['codex'], listWsl: () => '', nativeWriteProbe: async () => { calls++; return { code, text }; }, notify: async () => ({ delivered: 'none' }) });
+    assert.equal(calls, 1);
+    assert.deepEqual(result.lanes.codex, before);
+    assert.equal(result.probeResults.codex.skipped, skipped);
+  }
 });

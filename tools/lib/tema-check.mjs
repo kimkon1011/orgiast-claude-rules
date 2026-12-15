@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkLiteralApplication, checkNumbering } from './numbering-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BLOCK_RE = /\[TEMA-CHECK\]([\s\S]*?)\[\/TEMA-CHECK\]/i;
@@ -46,7 +47,8 @@ export function checkTema(text, opts = {}) {
   const record = parseTemaRecord(source);
   const applies = REQUEST_RE.test(body.replace(/認証(?!して|コードを入力して)/g, ''));
   const findings = [];
-  if (!applies) return { ok: true, applies: false, findings };
+  findings.push(...checkNumbering(source).findings, ...checkLiteralApplication(source).findings);
+  if (!applies) return { ok: findings.length === 0 || opts.mode === 'warn', applies: findings.length > 0, findings };
   if (!record) {
     add(findings, 'TEMA_NO_RECORD', '依頼・提案に [TEMA-CHECK] の検証記録がありません');
     return { ok: opts.mode === 'warn', applies, findings };
@@ -80,5 +82,5 @@ export function checkTema(text, opts = {}) {
 }
 export function formatTemaFindings(findings = []) {
   const lines = findings.map((f) => `・${f.code}: ${f.message}`);
-  return `手間チェック: ${lines.join('\n')}\n直し方: [TEMA-CHECK] に候補比較・手順数・読む量・追加連絡・前提・AI代行・必要ならサインイン経路を記録してください。node tools/tema-check.mjs --file <下書き> --kind send --save で検証・保存し、tools/gate-remedies.md の tema-check-gate を参照してください。`;
+  return `手間チェック: ${lines.join('\n')}\n直し方: [TEMA-CHECK] に候補比較・手順数・読む量・追加連絡・前提・AI代行・必要ならサインイン経路を記録し、番号は提示項目だけを1から連番にしてください。字面適用時は [INTENT-CHECK] に目的・適用条件・手間・必要なら提案を書いてください。node tools/tema-check.mjs --file <下書き> --kind send --save で検証・保存し、tools/gate-remedies.md の tema-check-gate を参照してください。`;
 }

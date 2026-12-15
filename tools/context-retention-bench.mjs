@@ -149,9 +149,12 @@ function factsFromGold(gold) {
 }
 
 // クラウド経路: 既存の統合CLIを子プロセスで呼び、--no-fallback で応答元を固定する。
+export function cloudLlmArgs(root, provider, model, prompt) {
+  return [path.join(root, 'tools', 'llm-ask.mjs'), '--provider', provider, '--model', model,
+    '--category', 'other', '--prefer-provider', '--no-fallback', '--max', '2000', prompt];
+}
 function cloudCall(root, provider, model, prompt, timeoutMs) {
-  const ask = path.join(root, 'tools', 'llm-ask.mjs');
-  const r = spawnSync(process.execPath, [ask, '--provider', provider, '--model', model, '--category', 'extraction', '--allow-metered', '--metered-reason', '文脈保持モデル比較の実測', '--no-fallback', '--max', '2000', prompt], {
+  const r = spawnSync(process.execPath, cloudLlmArgs(root, provider, model, prompt), {
     encoding: 'utf8', timeout: timeoutMs, windowsHide: true,
   });
   return { stdout: r.stdout || '', stderr: r.stderr || '', status: r.status, timedOut: r.error && r.error.code === 'ETIMEDOUT' };

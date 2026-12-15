@@ -4,6 +4,7 @@ import os from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { assertExternalLinks } from './share-before-send-gate.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
+import { checkSendApproval, consumeApproval, consumedFile } from './lib/send-approval-gate.mjs';
 
 export class BeeperApiError extends Error {
   constructor(message, code, status) {
@@ -77,7 +78,7 @@ export function resolveBeeperTarget({ env = process.env, appData = process.env.A
 /**
  * Makes an HTTP request to the Beeper Desktop API.
  */
-export async function beeperFetch(endpoint, { method = 'GET', body, query, headers: extraHeaders = {}, timeoutMs = 20000, env = process.env, token: customToken, binary = false, fetchImpl = globalThis.fetch } = {}) {
+export async function beeperFetch(endpoint, { method = 'GET', body, query, headers: extraHeaders = {}, timeoutMs = 20000, env = process.env, token: customToken, binary = false, fetchImpl = globalThis.fetch, onSuccess } = {}) {
   const target = customToken ? { baseUrl: env.BEEPER_API_BASE || 'http://localhost:23373', token: customToken } : resolveBeeperTarget({ env });
   const token = target.token;
 
@@ -145,6 +146,8 @@ export async function beeperFetch(endpoint, { method = 'GET', body, query, heade
     throw new BeeperApiError(msg, 'BEEPER_ERROR', response.status);
   }
 
+  // 2xx受理を先に記録する。応答JSONの破損で承認を再利用させない。
+  await onSuccess?.();
   return binary ? Buffer.from(await response.arrayBuffer()) : await response.json();
 }
 
@@ -169,7 +172,7 @@ export async function listMessages(chatID, { limit, cursor, direction } = {}, op
   return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { method: 'GET', query, ...options });
 }
 
-export async function sendMessage(chatID, text, { replyToMessageID, attachment, askTickets } = {}, options = {}) {
+export async function sendMessage(chatID, text, { replyToMessageID, attachment, askTickets, premiseSources, premiseRechecked, standingPermission } = {}, options = {}) {
   assertPreSendPass({ chatID, text, home: options.env?.ORGIAST_HOME || process.env.ORGIAST_HOME || os.homedir() });
   // A Beeper chat ID does not identify the recipients' Google accounts.
   await assertExternalLinks(text);
@@ -178,7 +181,35 @@ export async function sendMessage(chatID, text, { replyToMessageID, attachment, 
   if (attachment) body.attachment = attachment;
   const headers = { ...(options.headers || {}) };
   if (Array.isArray(askTickets) && askTickets.length) headers['X-Human-Ask-Ticket'] = askTickets.join(',');
-  return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { method: 'POST', body, ...options, headers });
+  if (Array.isArray(premiseSources) && premiseSources.length) headers['X-Premise-Source'] = premiseSources.join(',');
+  if (premiseRechecked) headers['X-Premise-Rechecked'] = premiseRechecked;
+  if (standingPermission) headers['X-Standing-Permission'] = standingPermission;
+  const env = options.env || process.env;
+  const local = options.token || resolveBeeperTarget({ env }).via !== 'gateway';
+  const consumedPath = consumedFile(env);
+  let approval, preserveLock = false;
+  try {
+    if (local) {
+      approval = await checkSendApproval({ ...options.sendApproval, chatID, text, consumedPath, env,
+        standingPermission: Object.entries(headers).find(([key]) => key.toLowerCase() === 'x-standing-permission')?.[1],
+        readChat: id => getChat(id, options), readMessages: (id, limit) => listMessages(id, { limit }, options) });
+      if (!approval.ok) {
+        // 本文・差分行・トークンをログへ出さない。
+        const logPath = path.join(path.dirname(consumedPath), 'send-approval-gate.jsonl');
+        fs.mkdirSync(path.dirname(logPath), { recursive: true });
+        fs.appendFileSync(logPath, JSON.stringify({ at: new Date().toISOString(), chatID, reason: 'send-approval', code: approval.code, mode: approval.mode }) + '\n');
+        if (approval.decision === 'block') throw Object.assign(new BeeperApiError('send-approval-gate', approval.code, 403), { reasons: approval.reasons });
+      }
+    }
+    return await beeperFetch(`/v1/chats/${encodeURIComponent(chatID)}/messages`, { ...options, method: 'POST', body, headers,
+      onSuccess: () => {
+        if (approval?.ok && approval.approvalId) {
+          preserveLock = true;
+          consumeApproval(consumedPath, approval.approvalId, chatID);
+          preserveLock = false;
+        }
+      } });
+  } finally { approval?.release?.({ preserve: preserveLock }); }
 }
 
 // Read metadata again immediately before an automatic reply (does not mark read).

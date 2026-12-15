@@ -47,9 +47,16 @@ test('covered/pending/overdue/uncovered/broken/orphan を判定する', t => {
   assert.equal(fresh.counts.uncovered, 2);
 });
 
-test('実物の対応表は1..N連番で、fixture/test/RT参照がすべて解決する', () => {
+test('実物の対応表は別案件29〜31と未登録34/37〜39/41を除いて連番で、fixture/test/RT参照がすべて解決する', () => {
   const keys = Object.keys(realCoverage.entries).map(Number);
-  assert.deepEqual(keys, Array.from({ length: Math.max(...keys) }, (_, i) => i + 1));
+  // HANDOFF: 34/37〜39/41 は今回の対象外で未登録。参照の解決は全登録番号を検査する。
+  const excluded = new Set([29, 30, 31, 34, 37, 38, 39, 41]);
+  assert.deepEqual(keys.filter(no => !excluded.has(no)), Array.from({ length: Math.max(...keys) }, (_, i) => i + 1).filter(no => !excluded.has(no)));
+  assert.deepEqual(realCoverage.entries['32'].covers, [
+    { type: 'test', path: 'tools/confidential-attachment.test.mjs' },
+    { type: 'test', path: 'tools/confidential-attachment-watch.test.mjs' },
+    { type: 'test', path: 'tools/gmail-draft.test.mjs' },
+  ]);
   const list = parseIncidentList(keys.map(no => `${no}. 2026-12-12、架空${no}：本文`).join('\n'));
   const result = checkCoverage({ list, coverage: realCoverage, repoRoot: ROOT, now: '2026-12-12T22:00:00+09:00', listModifiedTime: '2026-12-12T21:00:00+09:00' });
   assert.equal(result.counts.broken, 0);
@@ -76,10 +83,11 @@ test('CLI --list は別cwdからstatusを書ける', t => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const input = path.join(dir, 'list.md');
   const status = path.join(dir, 'status.md');
-  fs.writeFileSync(input, Array.from({ length: 28 }, (_, i) => `${i + 1}. 2026-12-12、架空：本文`).join('\n'));
+  const last = Math.max(...Object.keys(realCoverage.entries).map(Number));
+  fs.writeFileSync(input, Array.from({ length: last - 1 }, (_, i) => `${i + 1}. 2026-12-12、架空：本文`).join('\n'));
   const child = spawnSync(process.execPath, [CLI, '--list', input, '--status-out', status], { cwd: os.tmpdir(), stdio: 'pipe' });
-  assert.ok(child.status === 0 || child.status === 1, `unexpected CLI status ${child.status}: ${child.stderr}`);
-  assert.match(fs.readFileSync(status, 'utf8'), /\| 28 \|/);
+  assert.equal(child.status, 1, child.error?.message || child.stderr.toString());
+  assert.match(fs.readFileSync(status, 'utf8'), new RegExp(`^\\| ${last} \\| .* \\| orphan \\|`, 'm'));
 });
 
 test('--status-out 無しでは既定パスへ書き、cwdにフラグ名のファイルを作らない', async t => {

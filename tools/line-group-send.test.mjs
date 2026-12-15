@@ -6,6 +6,68 @@ import os from 'node:os';
 import path from 'node:path';
 import { main, parseArgs, buildMessages, loadSecrets, resolveGroup, assertSendableText, assertPushSucceeded, strToUUID, normalizeGroupName, applyLineHandbackGuard } from './line-group-send.mjs';
 
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-line-send-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
+
+async function runPremiseLine(t, { premiseReadMessages, premiseReadSource }) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-premise-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const file = path.join(home, 'body.txt');
+  fs.writeFileSync(file, withTema('発送は予定どおり進めます。'));
+  const prompts = [], logged = [];
+  await main(['--group', 'C1', '--text-file', file, '--skip-context-check', '--premise-source', 'source-chat'], {
+    home,
+    loadSecrets: async () => ({ LINE_CHANNEL_ACCESS_TOKEN: 'fixture' }),
+    resolveGroup: async () => 'C1',
+    preSendCheck: async () => ({ ok: true, findings: [] }),
+    consistencyCheck: async () => ({ ok: true, input: { scheduledSends: [] } }),
+    cleanup: async () => ({ ok: true }),
+    premiseReadMessages,
+    premiseReadSource,
+    premiseJudge: async (_provider, _system, prompt) => { prompts.push(prompt); return '{"verdict":"PASS"}'; },
+    premiseLogger: result => logged.push(result),
+    fetchImpl: async (url, init = {}) => {
+      if (url.endsWith('/summary')) return Response.json({ groupName: 'fixture' });
+      if (init.method === 'POST') return Response.json({ sentMessages: [{ id: 'm1' }] });
+      throw new Error(`unexpected fetch: ${url}`);
+    },
+  });
+  return { prompts, logged };
+}
+
+test('LINE前提照合は premiseReadSource の追加チャット内容をプロンプトへ入れる', async t => {
+  const { prompts } = await runPremiseLine(t, {
+    premiseReadMessages: async () => ({ items: [{ timestamp: '2026-12-14T10:00:00Z', senderName: '主担当', text: '主スレッド' }] }),
+    premiseReadSource: async (chatID, options) => {
+      assert.equal(chatID, 'source-chat');
+      assert.deepEqual(options, { limit: 60 });
+      return { items: [{ timestamp: '2026-12-14T10:01:00Z', senderName: '倉庫', text: '追加チャットの最新情報' }] };
+    },
+  });
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /追加チャットの最新情報/);
+});
+
+test('LINE前提照合は追加チャットだけ失敗しても judge を呼ぶ', async t => {
+  const { prompts, logged } = await runPremiseLine(t, {
+    premiseReadMessages: async () => ({ items: [{ timestamp: '2026-12-14T10:00:00Z', senderName: '主担当', text: '主スレッド' }] }),
+    premiseReadSource: async () => { throw new Error('source failed'); },
+  });
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /source-chatの直近:\n（読み込み失敗）/);
+  assert.equal(logged[0].unmeasured, false);
+});
+
+test('LINE前提照合は主スレッド失敗を従来どおり unmeasured にする', async t => {
+  const { prompts, logged } = await runPremiseLine(t, {
+    premiseReadMessages: async () => { throw new Error('main failed'); },
+    premiseReadSource: async () => ({ items: [{ timestamp: '2026-12-14T10:01:00Z', senderName: '倉庫', text: '追加情報' }] }),
+  });
+  assert.equal(prompts.length, 0);
+  assert.equal(logged[0].unmeasured, true);
+});
+
 test('LINE送信直前の未読画像はskip-context-checkでも送信停止', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'line-presend-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const file = path.join(home, 'body.txt'); fs.writeFileSync(file, withTema('本日の発送が完了しました。追跡番号は後ほど共有します。'));

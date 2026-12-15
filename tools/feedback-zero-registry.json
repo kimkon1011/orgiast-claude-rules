@@ -24,17 +24,6 @@
       }
     },
     {
-      "appName": "イベントショップ",
-      "kind": "gas",
-      "intake": "relay",
-      "refs": {
-        "url": "FEEDBACK_RELAY_URL",
-        "secret": "FEEDBACK_RELAY_SECRET",
-        "repo": "EVENT_SHOP_REPO",
-        "appDir": "EVENT_SHOP_APP_DIR"
-      }
-    },
-    {
       "appName": "ブース制作アプリ",
       "kind": "gas",
       "intake": "booth-sheet",
@@ -159,6 +148,17 @@
         "secret": "FEEDBACK_RELAY_SECRET",
         "repo": "FEEDBACK_E0A1E43746DC_REPO",
         "appDir": "FEEDBACK_E0A1E43746DC_APP_DIR"
+      }
+    },
+    {
+      "appName": "イベントショップ",
+      "kind": "gas",
+      "intake": "relay",
+      "refs": {
+        "url": "FEEDBACK_RELAY_URL",
+        "secret": "FEEDBACK_RELAY_SECRET",
+        "repo": "EVENT_SHOP_REPO",
+        "appDir": "EVENT_SHOP_APP_DIR"
       }
     }
   ]

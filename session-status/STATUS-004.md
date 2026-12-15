@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-15 16:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-15 17:13 JST
 
-- claude auth: {"at":"2026-12-15T07:13:14.687Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 174
+- claude auth: {"at":"2026-12-15T08:13:14.737Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 175
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -136,6 +136,7 @@
 - 004・order-004-20261215-1115-004-nishi-frame-pacing・進行中・(3) usage の切り分けは記録済み。(1) 後続作業のうち、0945 ラハイナ Beds24 料金入力は完了（2,555セル照合で不一致0）。民泊の翌7日見直し、0925 の証跡3点、Ticket#724043・実表示点検の切り分けも記録済み。(4) 18:00 の進捗記録はまだ。文脈の上限が近いため、このセッションは区切る。・期限2026-12-15 18:00・次:18:00 に summary-004 の nishi-frame-pacing 節へ「完了した作業と件数」を記録する。止める判断が出たら、古い Claude 拡張プロセス13個を止め、autopilot の周回再開を確かめる。
 - 004・order-004-20261215-1122-all-directive-two-principles-r1・完了・抱えている提案・作業の2原則の評価と見直し案を summary-004 に記録した（18:00 の期限内）。質問は1つの文書（9問）にまとめ、統合済みの指示13件と不要な質問4件を整理した・期限なし（保険料は 2026-12-31、岡本さんの契約は 12/26 ごろ）・次:金さんの返事が来たら、文書 1rWSb8cbSmIT7UA_1VlQ3lbb7c722YpPAeNk0WF0isrM の番号どおりに実行し、承認待ちの8件を閉じる
 - 004・order-004-20261215-1130-004-pacing-value-filter・完了・(1)(2) 選別基準を本日の作業と今後の起動文に適用した。(3) 作業ごとの区分は summary-004 に記録済みで、18:00 の着地は1回だけの集計 OrgiastLanding1800Once004 が追記する。ポーラーの改修は反映済み。・期限2026-12-15 18:00（着地の自動追記）・次:次の指示（2300-r1）の起動時に、order-poll-004.log の「prompt=filtered」と order-full.md を確かめる。18:05 以降に summary-004 の着地の表を確かめる。
+- 004・order-004-20261215-1626-004-inbound-minpaku-2e3e2f・完了・受信1件（GiG-BAND.COM 発送連絡）は民泊ではなく 261220HSR（枚岡神社・12/20）のリストバンドの出荷連絡で、返信不要と判定。担当の 018 へ追跡番号と次の行動を fleet-mail（mail-1797320266815-206e792c）で渡し、summary-004.md に記録した。社外送信0件・期限なし（018 側の着荷は 12/18、本番は 12/20）・次:004 はなし。着荷の確認（12/17 夕方・12/18 午前）と神社側への到着連絡の要否は 018
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-1835・停止・投稿画面に到達できず、別の窓・別のアカウントの画面を誤って操作したため GUI 操作を止めた。FB・IG への公開は0件。Gmail コネクタの認証切れで Beds24 誤操作の確認もできていない。・期限なし・次:(1) 人の確認1件: Beds24 に登録のメールボックスで「ログイン用メール」が届いていないか見る。 (2) claude.ai Gmail の再認証。 (3) 牛窓の Facebook 窓を前面にしてから、web-03 の投稿を再開する（写真は lahaina-posts\img\web-03.jpg 取得済み）。
 - 004・order-004-lahaina-daily-20261212-0935・停止・ラハイナ FB ページの Facebook 窓（牛窓プロファイル）を前面に出せず、投稿画面に到達できなかった。前面は別プロファイルの Beds24 窓。キー入力はしていない。投稿0件。・期限なし・次:次回起動で牛窓の Facebook 窓を前面に出しスクショ確認してから投稿（候補: web-03、写真は img\web-03.jpg 取得済み・人物なし）。前面にできなければ入力せず止めて記録する。

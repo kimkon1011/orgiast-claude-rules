@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-16 06:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-16 07:13 JST
 
-- claude auth: {"at":"2026-12-15T21:13:13.584Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 171
+- claude auth: {"at":"2026-12-15T22:13:13.419Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 170
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -86,7 +86,6 @@
 - 004・order-004-20261212-2120-004-lahaina-ota-direct-registration-r1・進行中・計画だけで登録は未着手。20261212-2135（Agoda・Expedia・Trip.com・楽天）もここに統合した・期限2026-12-13 12:00（超過）・次:実行カード1〜3、続けて 2135 の 7〜15 を、同意・SMS・本人確認の直前まで進める。SMS と受電は Yahoo!プレイス・Apple・ウズウズと合わせて1回で金さんに頼む
 - 004・order-004-20261212-2135-004-lahaina-ota-scope-extension-r1・完了（20261212-2120-r1 に統合）・計画書は作成済み。6社の登録は 2120-r1 で1本にして進める（計画 Doc 1gwIiQ9GkCAYCYh4heQTLmHZ75FaM4JI3HNZJdLxZ4c8 の実行カード7〜15）（2026-12-15 15:50 JST・20261215-1122-r1 の整理）・期限なし・次:なし（統合先で続ける）
 - 004・order-004-20261212-2155-004-lahaina-dayuse-listing-master-r1・完了（20261214-1110-r1 に統合）・6問は回答を受けて 20261213-2230-r1 で実行済み。残りは 1110-r1 が持つ（2026-12-15 15:50 JST・20261215-1122-r1 の整理）・期限なし・次:なし（統合先で続ける）
-- 004・order-004-20261213-0645-004-cheap-ai-aggregate・完了・usage-004.md に安いAIの直近24時間・3軸の内訳を初回記録（Drive 読み戻し済み）。集計方法と乖離・是正案を summary-004.md に記録。定期同期（15分おき）で毎回取り直す。・期限なし・次:なし（是正案1〜3は共通リポジトリの変更なので、別の指示が出たら行う。Gemini は OpenRouter 経由で代替できているため、課金の依頼は不要）
 - 004・order-004-20261213-0655-004-lahaina-dayuse-go-r1・完了（20261214-1110-r1 に統合）・残りの SMS・受電・GBP・イヌトミィの復旧確認は 1110-r1 が持つ（2026-12-15 15:50 JST・20261215-1122-r1 の整理）・期限なし・次:なし（統合先で続ける）
 - 004・order-004-20261213-0700-004-lahaina-dayuse-url-report-r1・完了・summary-004 に「## 掲載完了URL」見出し（書式・「送信済み・反映待ち」の欄つき）を設け、09:15 に反映を実物確認（おでかけわんこ部は未反映、イヌトミィは 503、掲載完了0件）。元ID 20261213-0700-004-lahaina-dayuse-url-report と再発行ID -r1 を summary-004 に記録。・期限なし・次:なし（以後の URL 追記は日帰り掲載を実行する 0655-r1 の続きが行う。同フォルダの STATUS.md の次の一手に記載済み）
 - 004・order-004-20261213-0815-004-gb479-minpaku-daily・完了（20261213-1000 に統合）・問A は反映済み。前倒し案内は 20261213-1700 で自動化済み（2026-12-15 15:50 JST・20261215-1122-r1 の整理）・期限なし・次:なし（統合先で続ける）

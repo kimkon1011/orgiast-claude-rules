@@ -447,7 +447,7 @@ export async function processBatch(messages, { state, now, config, reports, post
       item.overdue = Date.parse(item.deadlineAt) <= now;
     }
     const stage = item.stage >= 4 ? 4 : 3;
-    if (!postSuppressed && (item.stage >= 3 || advance) && dueRepeat(item, stage, now, config) && (!isQuiet(now, config) || advance)) {
+    if (!postSuppressed && (item.postFailureCount || 0) < 3 && (item.stage >= 3 || advance) && dueRepeat(item, stage, now, config) && (!isQuiet(now, config) || advance)) {
       postCandidates.push({ item, stage, newlyAdvanced: advance && computed < 3, firstPost: !item.postedAt });
     }
   }
@@ -476,14 +476,41 @@ export async function processBatch(messages, { state, now, config, reports, post
     const ordered = sortApprovalItems(rows.map(row => row.item));
     const stages = Object.fromEntries(rows.map(row => [row.item.id, row.stage]));
     const text = buildApprovalPost(ordered, now), at = new Date(now).toISOString();
-    event(reports, { at, type: 'chat-post', stage: Math.max(...Object.values(stages)), awIds: ordered.map(item => item.id), stages, posted: post, text });
     if (post) {
       saveJson(path.join(reports, 'approval-chat-watch', 'state.json'), state);
-      await (deps.beeperSend || beeperSend)({ chatID, home: deps.home || os.homedir(), env: deps.env || process.env, text,
-        approvalGate: { awIds: ordered.map(item => item.id), stages } });
+      try {
+        await (deps.beeperSend || beeperSend)({ chatID, home: deps.home || os.homedir(), env: deps.env || process.env, text,
+          approvalGate: { awIds: ordered.map(item => item.id), stages } });
+      } catch (error) {
+        const reason = String(error?.message || error).replace(/\s+/g, ' ').slice(0, 200);
+        event(reports, { at, type: 'post-failed', chatID, awIds: ordered.map(item => item.id), reason });
+        const failed = [];
+        for (const item of ordered) {
+          item.postFailureCount = (item.postFailureCount || 0) + 1;
+          item.lastPostFailureAt = at;
+          item.lastPostFailureReason = reason;
+          if (item.postFailureCount >= 3 && !item.postFailureNotifiedAt) {
+            item.postFailureNotifiedAt = at;
+            failed.push({ item, reason: `投稿失敗（${reason}）` });
+            if (item.stage >= 4 && deps.addInbox) {
+              try {
+                await deps.addInbox({ ...item, dedupeKey: `approval-chat:${item.id}:post-failed`,
+                  inboxText: `${item.id} ${item.title}｜投稿失敗（${reason}）` });
+              } catch (inboxError) {
+                event(reports, { at, type: 'post-failed-notify-failed', awId: item.id,
+                  reason: String(inboxError?.message || inboxError).replace(/\s+/g, ' ').slice(0, 200) });
+              }
+            }
+          }
+        }
+        pushBatch(reports, failed, now);
+        continue;
+      }
     }
+    event(reports, { at, type: 'chat-post', stage: Math.max(...Object.values(stages)), awIds: ordered.map(item => item.id), stages, posted: post, text });
     for (const item of ordered) {
       const stage = stages[item.id];
+      item.postFailureCount = 0;
       item.lastActions[`s${stage}`] = at; item.actionCounts[`s${stage}`] = (item.actionCounts[`s${stage}`] || 0) + 1; item.postedAt ||= at;
     }
     state.postsPerDay[day] = (state.postsPerDay[day] || 0) + 1;
@@ -597,7 +624,7 @@ export async function runOnce(args, deps = {}) {
   const decisions = deps.decisions || createDecisionEngine({ config, cacheFile: path.join(reports, 'approval-chat-watch', 'cache.json'), llm: deps.llm, llm2: deps.llm2, maxCalls: config.maxLlmCallsPerRun, createJudge: deps.createJudge });
   const postingDisabled = config.post === false || env.APPROVAL_CHAT_WATCH_POST === 'off';
   await processBatch(messages, { state, now: now.getTime(), config, reports, post: args.post && !postingDisabled, postSuppressed: postingDisabled,
-    deps: { ...deps, decisions, home: deps.home, env, addInbox: deps.addInbox || (async item => addItem(deps.home || os.homedir(), { kind: 'info', source: 'approval-chat-watch', dedupeKey: `approval-chat:${item.id}:s4`, text: `${item.id} ${item.title}` })) } });
+    deps: { ...deps, decisions, home: deps.home, env, addInbox: deps.addInbox || (async item => addItem(deps.home || os.homedir(), { kind: 'info', source: 'approval-chat-watch', dedupeKey: item.dedupeKey || `approval-chat:${item.id}:s4`, text: item.inboxText || `${item.id} ${item.title}` })) } });
   publish(reports, state, now); return 0;
 }
 

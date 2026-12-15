@@ -192,9 +192,26 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
       if (found?.network === watchConfig.discover?.network && people.some(p => p.id?.startsWith(watchConfig.discover?.participantIdPrefix))) chat = found;
     }
     if (!chat) throw new Error('ふわの見張り対象外');
-    const sourcePage = await readMessages(chatID, { limit: 100 });
+    const sources = new Map();
+    const missing = new Map(items.map(item => [String(item.sourceMessageId), item]));
+    const cursors = new Set();
+    let cursor;
+    for (let pageNumber = 0; pageNumber < 10 && missing.size; pageNumber++) {
+      const sourcePage = await readMessages(chatID, { limit: 100, ...(cursor ? { cursor, direction: 'before' } : {}) });
+      const pageItems = sourcePage.items || [];
+      for (const message of pageItems) {
+        const id = String(message.id);
+        if (missing.has(id)) { sources.set(id, message); missing.delete(id); }
+      }
+      if (!missing.size || !sourcePage.hasMore || !sourcePage.oldestCursor || cursors.has(sourcePage.oldestCursor) || !pageItems.length) break;
+      const oldest = Math.min(...pageItems.map(message => Date.parse(message.timestamp || message.ts || message.createdAt)).filter(Number.isFinite));
+      const earliestMissing = Math.min(...[...missing.values()].map(item => Date.parse(item.firstSeenAt)).filter(Number.isFinite));
+      if (Number.isFinite(oldest) && Number.isFinite(earliestMissing) && oldest < earliestMissing) break;
+      cursor = sourcePage.oldestCursor;
+      cursors.add(cursor);
+    }
     for (const item of items) {
-      const source = (sourcePage.items || []).find(m => String(m.id) === String(item.sourceMessageId));
+      const source = sources.get(String(item.sourceMessageId));
       if (!source || source.isSender !== false || source.isDeleted === true) throw new Error('ふわの元メッセージを確認できません');
     }
     checkRateLimit(chatID, home, { queueID: 'approval-chat-watch', maxPerChat: 5, maxTotal: Infinity });

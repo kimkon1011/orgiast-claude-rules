@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { askCandidate, progressCandidate, chatAwId, normalizeExtractedItem, shouldAdvance } from './lib/approval-chat-watch.mjs';
-import { createDecisionEngine, replay, evaluate, main, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
+import { createDecisionEngine, replay, evaluate, main, runOnce, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
 import { createLlmJudge } from './lib/ask-classifier.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -345,6 +345,70 @@ test('post停止中も段階4をkim-inboxへ1件1回だけ積む', async t => {
     deps: { decisions: fakeDecisions(), addInbox: async () => { inbox++; } } };
   await processBatch([], args); await processBatch([], args);
   assert.equal(inbox, 1); assert.equal(state.postsPerDay['2026-12-15'] || 0, 0);
+});
+
+test('投稿失敗でもrunOnceはpublishし、失敗回を投稿数に数えない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-post-failure-run-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const state = seededState([openItem('AW-FAIL-RUN', { deadlineAt: '2026-12-15T12:30:00+09:00' })]);
+  const stateFile = path.join(dir, 'approval-chat-watch', 'state.json');
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify(state));
+  const exit = await runOnce({ post: true, reports: dir }, {
+    now: '2026-12-15T12:00:00+09:00', config: CONFIG, decisions: fakeDecisions(),
+    listChats: async () => ({ items: [], hasMore: false }), listMessages: async () => ({ items: [] }),
+    beeperSend: async () => { throw new Error('Beeper unavailable'); }, addInbox: async () => {},
+  });
+  assert.equal(exit, 0);
+  assert.equal(fs.existsSync(path.join(dir, 'latest-approval-waiting-fuwa-chat.md')), true);
+  assert.equal(fs.existsSync(path.join(dir, 'approval-chat-watch', 'status.md')), true);
+  const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.equal(saved.postsPerDay['2026-12-15'] || 0, 0);
+  const events = fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).map(JSON.parse);
+  assert.equal(events.some(row => row.type === 'post-failed' && row.reason === 'Beeper unavailable'), true);
+});
+
+test('3回続けて投稿失敗した件は停止し、pushと段階4 inboxを1回だけ出す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-post-failure-cap-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = openItem('AW-FAIL-3', { deadlineAt: '2026-12-15T12:30:00+09:00' });
+  const state = seededState([item]);
+  let attempts = 0;
+  const inboxKeys = [];
+  const args = { state, now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, post: true,
+    deps: { decisions: fakeDecisions(), beeperSend: async () => { attempts++; throw new Error('gate failed'); },
+      addInbox: async row => { inboxKeys.push(row.dedupeKey || `approval-chat:${row.id}:s4`); } } };
+  for (let run = 0; run < 4; run++) await processBatch([], args);
+  assert.equal(attempts, 3); assert.equal(item.postFailureCount, 3);
+  assert.equal(state.postsPerDay['2026-12-15'] || 0, 0);
+  const outbox = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
+  assert.equal((outbox.match(/投稿失敗（gate failed）/g) || []).length, 1);
+  assert.deepEqual(inboxKeys, ['approval-chat:AW-FAIL-3:s4', 'approval-chat:AW-FAIL-3:post-failed']);
+});
+
+test('投稿成功で連続失敗回数を0へ戻す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-post-failure-reset-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = openItem('AW-FAIL-RESET', { deadlineAt: '2026-12-15T12:30:00+09:00' });
+  item.postFailureCount = 2;
+  await processBatch([], { state: seededState([item]), now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, post: true,
+    deps: { decisions: fakeDecisions(), beeperSend: async () => ({ ok: true }) } });
+  assert.equal(item.postFailureCount, 0);
+});
+
+test('1チャットの投稿失敗後も別チャットを投稿する', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-post-failure-continue-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const state = seededState([
+    openItem('AW-FAIL-FIRST', { chatID: 'chat-a', deadlineAt: '2026-12-15T12:30:00+09:00' }),
+    openItem('AW-SUCCEED-SECOND', { chatID: 'chat-b', deadlineAt: '2026-12-15T13:00:00+09:00' }),
+  ]);
+  const attempts = [];
+  const result = await processBatch([], { state, now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, post: true,
+    deps: { decisions: fakeDecisions(), addInbox: async () => {}, beeperSend: async ({ chatID }) => {
+      attempts.push(chatID); if (chatID === 'chat-a') throw new Error('first failed'); return { ok: true };
+    } } });
+  assert.deepEqual(attempts, ['chat-a', 'chat-b']);
+  assert.equal(result.posts, 1); assert.equal(state.postsPerDay['2026-12-15'], 1);
 });
 
 test('まとめ投稿は1日6通で止まる', async t => {

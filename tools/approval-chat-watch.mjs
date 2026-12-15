@@ -357,9 +357,8 @@ export async function replay({ corpus, from, to, step = 5, out, config = default
   const state = { ...emptyState(), postsPerDay: {} };
   const decisions = deps.decisions || createDecisionEngine({ config, cacheFile: deps.cacheFile || defaultCacheFile(corpus || out), llm: deps.llm, llm2: deps.llm2 });
   const start = Date.parse(from), end = Date.parse(to);
-  const initialStart = start - config.initialLookbackMinutes * 60000;
-  state.seen.push(...messages.filter(message => Date.parse(message.ts) < initialStart).map(message => `${message.chatID}:${message.id}`));
-  if (decisions.prime) await decisions.prime(messages.filter(message => Date.parse(message.ts) >= initialStart && Date.parse(message.ts) <= end));
+  state.seen.push(...messages.filter(message => Date.parse(message.ts) < start).map(message => `${message.chatID}:${message.id}`));
+  if (decisions.prime) await decisions.prime(messages.filter(message => Date.parse(message.ts) >= start && Date.parse(message.ts) <= end));
   for (let now = start; now <= end; now += step * 60000) await processBatch(messages, { state, now, config, reports: out, post: false, deps: { ...deps, decisions } });
   publish(out, state, new Date(end));
   const items = Object.values(state.items), events = readEvents(out);

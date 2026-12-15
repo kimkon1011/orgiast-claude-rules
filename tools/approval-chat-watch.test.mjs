@@ -122,6 +122,27 @@ test('LLMは一次失敗時だけ二次へ進み、発言ID単位でキャッシ
   assert.deepEqual([primary, secondary], [1, 1]);
 });
 
+test('LLM上限はキャッシュ命中を数えず、未キャッシュ判定だけを数える', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-cache-cap-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const cacheFile = path.join(dir, 'cache.json');
+  const cached = Object.fromEntries(Array.from({ length: 45 }, (_, index) => [`cached-${index}`, { 'v2:analysis': { isAsk: false, isProgressQuestion: false, items: [] } }]));
+  fs.writeFileSync(cacheFile, JSON.stringify(cached));
+  let calls = 0;
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile, maxCalls: 1,
+    llm: async () => { calls++; return '{"isAsk":false,"isProgressQuestion":false,"items":[]}'; },
+    llm2: async () => { throw new Error('unexpected fallback'); } });
+  for (let index = 0; index < 45; index++) {
+    const verdict = await decisions.analyze({ chatID: 'cache-chat', id: `cached-${index}`, ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' });
+    assert.equal(verdict.isAsk, false);
+  }
+  assert.equal(calls, 0);
+  assert.equal(decisions.usage().calls, 0);
+  await decisions.analyze({ chatID: 'cache-chat', id: 'uncached', ts: '2026-12-15T09:01:00+09:00', fromKim: false, text: '承認をお願いします' });
+  assert.equal(calls, 1);
+  assert.equal(decisions.usage().calls, 1);
+});
+
 test('台帳登録報告は LLM が非依頼としても番号ごとに登録済みの承認待ちにする', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-ledger-rule-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -154,28 +175,29 @@ test('replay は同じエンジンで登録漏れ・前倒し投稿・事故候�
   assert.ok(fs.readFileSync(path.join(dir, 'summary.md'), 'utf8').includes('承認待ち全件'));
 });
 
-test('replay は lookback 外の判定保留を飛ばして from 後の同じチャットの承認待ちを検出する', async t => {
+test('replay は初回 lookback を使わず期間の前半から未処理発言を古い順に処理する', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-replay-lookback-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const messages = [
-    { chatID: 'same-chat', chatName: '制作案件', id: 'old', ts: '2026-12-15T09:29:59+09:00', fromKim: false, text: '以前の確認です' },
-    { chatID: 'same-chat', chatName: '制作案件', id: 'new', ts: '2026-12-15T10:01:00+09:00', fromKim: false, text: '備品購入の承認をお願いします' },
+    { chatID: 'same-chat', chatName: '制作案件', id: 'before', ts: '2026-12-15T09:59:59+09:00', fromKim: false, text: '期間前の確認です' },
+    { chatID: 'same-chat', chatName: '制作案件', id: 'early', ts: '2026-12-15T10:01:00+09:00', fromKim: false, text: '備品購入の承認をお願いします' },
+    { chatID: 'same-chat', chatName: '制作案件', id: 'later', ts: '2026-12-15T10:04:00+09:00', fromKim: false, text: '後続の確認です' },
   ];
   const primed = [];
   const decisions = {
     ...fakeDecisions(),
     async prime(rows) { primed.push(...rows.map(row => row.id)); },
     async analyze(message) {
-      if (message.id === 'old') return null;
-      if (message.id === 'new') return askVerdict;
+      if (message.id === 'early') return askVerdict;
       return { isAsk: false, isProgressQuestion: false, items: [] };
     },
     async resolves() { return { match: false }; },
   };
   const result = await replay({ messages, corpus: path.join(dir, 'unused.json'), from: '2026-12-15T10:00:00+09:00',
     to: '2026-12-15T10:05:00+09:00', step: 5, out: dir, config: CONFIG, deps: { decisions } });
-  assert.deepEqual(primed, ['new']);
-  assert.ok(result.events.some(event => event.type === 'ask-detected' && event.messageId === 'new'));
+  assert.deepEqual(primed, ['early', 'later']);
+  assert.deepEqual(result.state.seen, ['same-chat:before', 'same-chat:early', 'same-chat:later']);
+  assert.ok(result.events.some(event => event.type === 'ask-detected' && event.messageId === 'early'));
 });
 
 test('期限なしは段階3投稿2回、push3回、72時間で見張り終了', async t => {

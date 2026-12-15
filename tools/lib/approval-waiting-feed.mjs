@@ -10,6 +10,7 @@ import { acquireLock } from './progress-file-lock.mjs';
 import { checkNumbering, formatNumberingFindings } from './numbering-check.mjs';
 import { checkKimOp, formatKimOpFindings } from './kim-op-check.mjs';
 import { checkPurchaseCompare } from './purchase-compare-check.mjs';
+import { checkOrderSpec } from './order-spec-check.mjs';
 import { loadCorrections, applyToApprovalWaitingItems } from './ledger-corrections.mjs';
 
 const ORDER_ID = /\d{8}-\d{4}-\d{3}-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/;
@@ -169,6 +170,7 @@ function renderItem(item) {
   const checked = checkNumbering(`${item.nextKim}\n${item.fullText}`);
   const purchase = checkPurchaseCompare(`${item.nextKim}\n${item.fullText}`);
   const rejects = [
+    ...checkOrderSpec(`${item.nextKim}\n${item.fullText}`).findings.map(row => `- 様式差し戻し・注文仕様: ${row.code} ${row.message}`),
     ...checkKimOp(`${item.nextKim}\n${item.fullText}`).findings.filter(row => row.severity === 'reject')
       .map(row => `- 様式差し戻し・金さんの操作: ${row.code} ${row.message}`),
     ...checked.findings.map(row => `- 様式差し戻し: ${row.code} ${row.message}（${row.line}行）`),

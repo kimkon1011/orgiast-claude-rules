@@ -2,6 +2,7 @@ param(
   [string]$Repo,
   [string]$GbReports,
   [ValidateRange(1, 1440)][int]$IntervalMinutes = 5,
+  [switch]$NoPost,
   [switch]$WhatIf
 )
 
@@ -18,7 +19,8 @@ if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw "run-hidden.vb
 if (-not (Test-Path -LiteralPath $audit -PathType Leaf)) { throw "approval-chat-watch.mjs not found: $audit" }
 $node = (Get-Command node -ErrorAction Stop).Source
 $wscript = Join-Path $env:WINDIR 'System32\wscript.exe'
-$quoted = @($runner, $node, $audit, 'run', '--post', '--reports', $reportsPath) | ForEach-Object { '"' + ($_ -replace '"', '""') + '"' }
+$runArgs = if ($NoPost) { @('run', '--reports', $reportsPath) } else { @('run', '--post', '--reports', $reportsPath) }
+$quoted = @($runner, $node, $audit) + $runArgs | ForEach-Object { '"' + ($_ -replace '"', '""') + '"' }
 $arguments = '//nologo ' + ($quoted -join ' ')
 $userId = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $startAt = [DateTime]::Now.AddMinutes(1)

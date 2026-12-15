@@ -322,7 +322,7 @@ test('WSL 列挙失敗(null)＋ネイティブ書き込み失敗 → dead:physic
 });
 test('WSL 列挙成功でも空の Codex probe と verbose 列挙タイムアウトは physical_operation', async t => {
   const h = fixture(t), calls = [];
-  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], nativeEnv:{}, listWsl:()=>'Ubuntu',
     probe:async()=>({code:1,text:''}), runWsl:async(...args)=>{ calls.push(args); return {status:null,error:{code:'ETIMEDOUT'}}; },
     notify:async()=>({delivered:'dm'}) });
   assert.equal(r.lanes.codex.reason, 'dead:physical_operation');
@@ -332,7 +332,7 @@ test('WSL 列挙成功でも空の Codex probe と verbose 列挙タイムアウ
 });
 test('空の Codex probe でも verbose 列挙成功なら probe_failed のまま', async t => {
   const h = fixture(t); let calls = 0;
-  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], nativeEnv:{}, listWsl:()=>'Ubuntu',
     probe:async()=>({code:1,text:''}), runWsl:async()=>{ calls++; return {status:0,stdout:'Ubuntu'}; },
     notify:async()=>({delivered:'dm'}) });
   assert.equal(calls, 1);
@@ -341,7 +341,7 @@ test('空の Codex probe でも verbose 列挙成功なら probe_failed のま�
 });
 test('空の Codex probe と verbose 列挙の非0終了は physical_operation', async t => {
   const h = fixture(t);
-  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], listWsl:()=>'Ubuntu',
+  const r = await laneDoctorProbe({ home:h, now, platform:'win32', providers:['codex'], nativeEnv:{}, listWsl:()=>'Ubuntu',
     probe:async()=>({code:1,text:''}), runWsl:async()=>({status:1,stderr:'WSL service unavailable'}),
     notify:async()=>({delivered:'dm'}) });
   assert.equal(r.lanes.codex.reason, 'dead:physical_operation');

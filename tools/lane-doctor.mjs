@@ -4,6 +4,7 @@ import { llmProbeCandidate } from './llm-ask.mjs';
 import { isAutoDisabled, readDisabledEntries, restoreExpiredDisabledLanes } from './lib/lane-disabled.mjs';
 import { wslInstalled } from './lib/wsl-present.mjs';
 import { wslListQuiet } from './lib/wsl-list.mjs';
+import { resolveNativeCodex } from './lib/codex-native.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -124,7 +125,7 @@ function orders(health, home = laneHome()) {
 function persist(file, value, health) {
   try { atomicJson(file, value); return true; } catch (e) { health.errors.push(`${path.basename(file)}: ${e.code || 'write_failed'}`); return false; }
 }
-export function laneDoctorQuick({ home = laneHome(), now = Date.now(), save = true, platform = process.platform, spawnImpl = spawnSync } = {}) {
+export function laneDoctorQuick({ home = laneHome(), now = Date.now(), save = true, platform = process.platform, spawnImpl = spawnSync, retryNativeCodex = false } = {}) {
   const dir = path.join(home, '.claude');
   const old = readJson(path.join(dir, 'lane-health.json'));
   const health = { ts: new Date(now).toISOString(), probedAt: old.probedAt || null, lanes: {}, implementOrder: [], askOrder: [], repairs: (old.repairs || []).filter(r => typeof r === 'string' && old.lanes?.codex?.alive), deadNeedsUser: [], errors: [], ignored: [] };
@@ -161,10 +162,12 @@ export function laneDoctorQuick({ home = laneHome(), now = Date.now(), save = tr
     const recent = limits.filter(x => x.provider === p && time(x.until) > now && !(time(evidence.lastProbeOkAt) >= time(x.t ?? x.ts ?? x.at))).at(-1);
     const blocked = cooldown[p] || recent;
     let state = { alive: configured, reason: configured ? 'configured:unprobed' : p === 'codex' ? 'dead:oauth_consent' : 'missing_key' };
-const paymentFresh = old.lanes?.[p]?.reason === 'dead:payment_required' && Number.isFinite(time(old.lanes[p].probedAt)) && now - time(old.lanes[p].probedAt) < 86400_000;
-    if (old.lanes?.[p]?.reason === 'billing' || paymentFresh || (old.lanes?.[p]?.reason === 'dead:physical_operation' && old.lanes?.[p]?.error)) state = { ...previous };
+    const paymentFresh = old.lanes?.[p]?.reason === 'dead:payment_required' && Number.isFinite(time(old.lanes[p].probedAt)) && now - time(old.lanes[p].probedAt) < 86400_000;
+    const retryNative = p === 'codex' && retryNativeCodex;
+    if (old.lanes?.[p]?.reason === 'billing' || paymentFresh || (!retryNative && previous.reason === 'dead:physical_operation' && previous.error)) state = { ...previous };
     else if (blocked && time(blocked.until) > now) state = { alive: false, reason: blocked.reason || 'cooldown', until: blocked.until };
     else if (routing.demote?.[p]) state = { alive: false, reason: 'demoted', until: routing.demote[p]?.until ?? routing.demote[p] };
+    else if (retryNative) state = { alive: false, reason: 'configured:unprobed' };
     else if (configured && /cooldown|usage[_ ]?limit/i.test(evidence.probeReason || '') && (expiredBlocks.has(p) || !previous.until || time(previous.until) <= now)) state = { alive: false, reason: 'configured:unprobed' };
     else if (configured && old.lanes?.[p]?.reason === 'dead:payment_required') state = { alive: false, reason: 'configured:unprobed' };
     else if (configured && previous.reason === 'model_retired') state = { ...previous };
@@ -173,7 +176,10 @@ const paymentFresh = old.lanes?.[p]?.reason === 'dead:payment_required' && Numbe
     else if (configured && evidence.lastProbeOkAt) state = { alive: true, reason: 'probe_ok:stale' };
     else if (configured && evidence.probedAt) state = previous.until && time(previous.until) <= now
       ? { alive: true, reason: 'probe_expired' } : { ...previous };
-    health.lanes[p] = { ...state, ...evidence };
+    // 再測定時は前回の判定を持ち込まず、成功日時だけを履歴として残す。
+    health.lanes[p] = retryNative
+      ? { ...(evidence.lastProbeOkAt ? { lastProbeOkAt: evidence.lastProbeOkAt } : {}), ...state }
+      : { ...state, ...evidence };
     if (p === 'openrouter' && /^(?:probe_failed(?::stale)?|model_retired)$/.test(state.reason)) {
       health.lanes[p].probeModel ??= state.model || llmProbeCandidate(p).model;
     }
@@ -207,6 +213,12 @@ export function needsNativeCodexProbe({ platform = process.platform, env = proce
     return distros.length === 0;
   } catch { return true; }
 }
+function nativeCodexUsable(home, platform, env) {
+  if (platform !== 'win32' || !fs.existsSync(path.join(home, '.codex/auth.json'))) return false;
+  // 未解決時のシム名だけでは起動できない。解決済みの codex.js が必要。
+  return resolveNativeCodex({ platform, env }).prefixArgs.length > 0;
+}
+
 export function nativeWriteProbeArgs({ repo, cwd, timeoutMs, instruction }) {
   // --kind を明示しないと codex-do が investigate と判定し llm-ask へ流れ、書き込み不能でレーン死亡と誤判定する（2026-10-22 実測）。
   return [path.join(repo, 'tools/codex-do.mjs'), instruction, '--cwd', cwd, '--kind', 'implement', '--force-native', '--no-fallback', '--no-escalate', '--timeout', String(Math.max(1, Math.floor(timeoutMs / 1000)))];
@@ -350,10 +362,13 @@ export function shouldSkipLiveProbe(state = {}, now = Date.now()) {
   const cooldownMs = reason === 'quota_wait' ? 6 * 60 * 60 * 1000 : 60 * 60 * 1000;
   return Number.isFinite(last) && last > 0 && now - last < cooldownMs;
 }
-export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, runWsl = spawnSync, providers = [], probeRetries = 1 } = {}) {
+export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), probe = runProbe, notify = notifyKim, budgetMs = 90_000, platform = process.platform, listWsl = listWslDistros, nativeWriteProbe = runNativeWriteProbe, nativeEnv = process.env, nativeTimeoutMs = NATIVE_WRITE_PROBE_TIMEOUT_MS, spawnImpl = spawnSync, runWsl = spawnSync, providers = [], probeRetries = 1 } = {}) {
   const started = Date.now(), dir = path.join(home, '.claude');
-  const health = laneDoctorQuick({ home, now, save: false, platform, spawnImpl });
   const previous = readJson(path.join(dir, 'lane-health.json'));
+  const retryNativeCodex = (!providers.length || providers.includes('codex'))
+    && /^(?:dead:physical_operation|probe_failed(?::.*)?)$/.test(previous.lanes?.codex?.reason)
+    && nativeCodexUsable(home, platform, nativeEnv);
+  const health = laneDoctorQuick({ home, now, save: false, platform, spawnImpl, retryNativeCodex });
   const probeBudget = Math.max(1, budgetMs - 5000);
   // 各 provider を並行実測し、一つの停止レーンで90秒枠を使い切らない。
   const probeProviders = providers.length ? providers : [...PROVIDERS, ...OPTIONAL_PROVIDERS.filter(o => health.lanes[o])];
@@ -365,16 +380,17 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
     const suspended = modelLaneBlock(dir, candidate, now) === 'suspended';
     // OrgiastLaneWatch runs every five minutes and may request an API
     // probe after ten. Pace repeated failures too, without caching them as OK.
-    if (process.env.ORGIAST_LANE_WATCH === '1' && !autoProbes.has(p)
+    const retryNative = p === 'codex' && retryNativeCodex;
+    if (!retryNative && process.env.ORGIAST_LANE_WATCH === '1' && !autoProbes.has(p)
       && freshProbe(previous.lanes?.[p]?.probedAt, now) && !previous.lanes[p].alive) return [p, null];
     const bypassDisabled = autoProbes.has(p) && state?.reason === 'disabled';
-    if (!state || (!suspended && !bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
+    if (!state || (!suspended && !bypassDisabled && shouldSkipLiveProbe(state, now)) || (p === 'codex' && !retryNative && !codexAuthStatusAny(home, { platform, spawnImpl }).login)) return [p, null];
     if (p === 'codex') {
       const wslDistros = platform === 'win32' ? await listWsl() : undefined;
-      if (platform === 'win32' && (wslDistros === '' || wslDistros == null)) {
+      async function probeNative() {
         const nativeCandidate = { provider: p, model: 'codex-cli/native-write' };
-        const cached = !autoProbes.has(p) && cachedProbe(dir, nativeCandidate, now);
-        if (cached) return [p, { cached: cached.result, wslDistros }];
+        const cached = !retryNative && !autoProbes.has(p) && cachedProbe(dir, nativeCandidate, now);
+        if (cached) return { cached: cached.result, wslDistros };
         // 1回の起動失敗で即 down→kim 通知しない。一過性のスパウン失敗は短い再試行で吸収する（2026-11-07 実測: 06:57Z failure → 07:00Z same 経路で fixed。probeRetries=1 で合計2回実行）。
         let result;
         const failures = [];
@@ -392,14 +408,15 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         }
         const probeErrorText = result.text || '';
         if (result.code !== 0 && !result.busy && !/\[probe-budget\]|\[probe-shared\]/.test(result.text || '')) result.text = `ネイティブ書き込み probe ${failures.length}回失敗(最終) ${failures.map((text, i) => `${i + 1}回目: ${text}`).join(' / ')}`;
-        return [p, { ...result, nativeRepair: true, probeErrorText, wslDistros, probeCandidate: nativeCandidate }];
+        return { ...result, nativeRepair: true, probeErrorText, wslDistros, probeCandidate: nativeCandidate };
       }
+      if (platform === 'win32' && (wslDistros === '' || wslDistros == null)) return [p, await probeNative()];
       const dry = await probe(p, { home, timeoutMs: Math.min(15000, probeBudget), dryRun: true });
       const dryOk = dry.code === 0;
       // 再利用は成功結果だけ。失敗を30分使い回すと直後に直ったレーンが停止のまま残る（2026-10-25 実測: 直接実行は PONG なのに probe_failed）。
-      if (!autoProbes.has(p) && dryOk && previous.lanes?.codex?.alive && previous.lanes.codex.viaChain !== true && freshProbe(previous.lanes.codex.probedAt, now)) return [p, { cached: previous.lanes.codex, wslDistros }];
+      if (!retryNative && !autoProbes.has(p) && dryOk && previous.lanes?.codex?.alive && previous.lanes.codex.viaChain !== true && freshProbe(previous.lanes.codex.probedAt, now)) return [p, { cached: previous.lanes.codex, wslDistros }];
       const full = await probe(p, { home, timeoutMs: Math.max(1, probeBudget - (Date.now() - started)) });
-      return [p, { ...full, ...(dryOk ? { authOk: true } : {}), wslDistros }];
+      return [p, { ...full, ...(dryOk ? { authOk: true } : {}), wslDistros, probeNative }];
     }
     // dry 失敗（コールド起動が15秒上限を超える等）で即 probe_failed にしない。残り予算の本番 probe で判定する
     // （2026-11-06/07 連日再発: 直接実行は PONG・24h実績0失敗のレーンが dry タイムアウトで停止扱いになった）。
@@ -415,7 +432,10 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
   for (const [p, result] of results) {
     if (!result) continue;
     // 同じ固定フォルダーの点検中は今回の判定を見送り、稼働中レーンを停止扱いにしない。
-    if (result.busy) continue;
+    if (result.busy) {
+      if (p === 'codex' && retryNativeCodex) preservedProbes.set(p, previous.lanes.codex);
+      continue;
+    }
     const budgetSkipped = result.code === 75 && /\[probe-budget\]|daily-cap|suspended_probe_hourly/.test(result.stderr || result.text || '');
     const probeShared = /\[probe-shared\]/.test(result.stderr || result.text || '');
     if (budgetSkipped || probeShared) {
@@ -434,6 +454,7 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
     const viaChain = Boolean(result.viaChain || probeViaChain(rawText, p));
     if (viaChain) {
       health.lanes[p] = { ...probeHistory(previous.lanes?.[p]), alive: false, reason: 'probe_inconclusive', probedAt: stamp, viaChain: true, probeResult: 'inconclusive', billingProbeStreak: 0, error: text };
+      if (p === 'codex' && retryNativeCodex) health.lanes[p].probeReason = 'probe_inconclusive';
       continue;
     }
     const nativeRepair = 'codex: WSL 不在のため Windows ネイティブ(danger-full-access)に切替';
@@ -452,7 +473,8 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
       if (cooldown[p]) { delete cooldown[p]; cooldownChanged = true; health.repairs.push({ provider: p, action: 'cooldown_removed', detail: '実測成功' }); }
     } else {
       const billing = billingFailure(text) && !billingWithQuotaHint(text);
-      const stats = health.lanes[p]?.real24h;
+      const beforeFailure = health.lanes[p];
+      const stats = beforeFailure?.real24h;
       const streak = billing ? (previous.lanes?.[p]?.billingProbeStreak || 0) + 1 : 0;
       const recentSuccess = stats && stats.billingCalls === 0 && stats.lastOkAt <= now && stats.lastOkAt >= now - 6 * 3600_000;
       const uncertain = billing && !autoProbes.has(p) && recentSuccess && streak < 2;
@@ -481,16 +503,26 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         failedWslVerboseCheck = verbose?.error?.code === 'ETIMEDOUT' || verbose?.status !== 0;
       }
       const unresponsiveWslProbe = platform === 'win32' && p === 'codex' && (result.timedOut || /(?:WSL|wsl\.exe|LxssManager).{0,160}(?:timed?\s*out|unresponsive|not responding|hung|hang|frozen|stuck|無応答|応答(?:が)?(?:ありません|なし)|固着)|(?:timed?\s*out|unresponsive|not responding|hung|hang|frozen|stuck|無応答|応答(?:が)?(?:ありません|なし)|固着).{0,160}(?:WSL|wsl\.exe|LxssManager)/is.test(text));
-      if (unresponsiveWslProbe && (health.lanes[p].reason === 'probe_failed' || health.lanes[p].reason === 'probe_failed:timeout')) Object.assign(health.lanes[p], {
+      const failed = health.lanes[p].reason === 'probe_failed';
+      const wslFix = unresponsiveWslProbe && (failed || health.lanes[p].reason === 'probe_failed:timeout') ? {
         reason: 'dead:physical_operation',
         tried: 'Codex probe のタイムアウト・出力から WSL サービスの無応答または固着を確認',
         userFix: '管理者権限で WSL サービスを再起動する。必要なら管理者 PowerShell で wsl.exe --shutdown 後に WSL を再起動する。'
-      });
-      if (health.lanes[p].reason === 'probe_failed' && (wslServiceFailure || failedWslVerboseCheck)) Object.assign(health.lanes[p], {
+      } : failed && (wslServiceFailure || failedWslVerboseCheck) ? {
         reason: 'dead:physical_operation',
         tried: 'Codex probe と wsl.exe --list --verbose（10秒上限）で WSL サービス状態を確認',
         userFix: '管理者 PowerShell で LxssManager サービスを開始するか、wsl.exe --install --no-distribution を実行して Windows を再起動する。'
-      });
+      } : null;
+      if (wslFix && result.probeNative && nativeCodexUsable(home, platform, nativeEnv)) {
+        // 通常の結果処理に戻し、キャッシュ・予算保留・認証エラーも同じ扱いにする。
+        // ネイティブ結果には probeNative がないので再試行はここで一度だけ。
+        health.lanes[p] = beforeFailure;
+        const native = await result.probeNative();
+        results.push([p, { ...native, wslFix }]);
+        continue;
+      }
+      if (failed && result.wslFix) Object.assign(health.lanes[p], result.wslFix);
+      else if (wslFix) Object.assign(health.lanes[p], wslFix);
       if (health.lanes[p].reason === 'probe_failed' && missingKeyPattern.test(text)) health.lanes[p].reason = 'missing_key';
       if (deferred && cooldown[p]?.until) health.lanes[p].until = cooldown[p].until;
       if (limited && !payment) { const daily = isDailyQuotaResponse(429, text); const until = daily ? nextUtcMidnight(new Date(now)) : providerResetUntil(text, now); cooldown[p] = { until, at: now, reason: daily ? 'daily_limit' : 'lane_doctor_usage_limit' }; cooldownChanged = true; health.lanes[p].until = until; }
@@ -499,6 +531,9 @@ export async function laneDoctorProbe({ home = laneHome(), now = Date.now(), pro
         classifiedAutoProbes.add(p);
       }
       health.lanes[p].probeReason = health.lanes[p].reason;
+    }
+    if (result.wslFix) {
+      health.lanes[p].tried = (health.lanes[p].tried || result.wslFix.tried) + '。ネイティブ codex の可用性（実行ファイル・auth.json）を確認';
     }
   }
   if (routingChanged && !persist(path.join(dir, 'routing-overrides.json'), routing, health)) health.repairs = health.repairs.filter(r => r.action !== 'demote_removed' || r.detail !== '実測成功');

@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 import { checkChannelReply } from './lib/pre-send-reply-check.mjs';
-import { listMessages } from './beeper-api.mjs';
+import { listMessages, getChat } from './beeper-api.mjs';
 import { loadSecrets, resolveGroup } from './lib/line-group-access.mjs';
 import { latestOf, readOutbound, textHash, writeContextMarker, writeKimApprovedAudit } from './lib/send-context.mjs';
 import { bodyHash, approvalFile } from './lib/send-approval.mjs';
@@ -56,7 +56,9 @@ export function matchBeeperInternalChat(raw, senders) {
   if (!rawTrim) return null;
   const rawNorm = normalize(rawTrim);
   const match = chats.find(row => (row.chatId && row.chatId === rawTrim) || (row.name && row.name === rawNorm));
-  if (!match || !isInternalEmail(match.email, senders)) return null;
+  if (!match) return null;
+  // email 無しの登録は beeperInternalChats への登録自体が社内許可。email があるときだけ社内メールを要求する。
+  if (match.email && !isInternalEmail(match.email, senders)) return null;
   return match;
 }
 export function classifyMessage(message, channel, config = loadInternalSenders()) {
@@ -174,7 +176,7 @@ function queryVerdict(prompt, spawn) {
     fs.writeFileSync(promptFile,prompt,'utf8');
     const failures=[];
     for(const provider of ['gemini','groq','deepseek']) {
-      const r=spawn(process.execPath,[tool,'--provider',provider,'--prefer-provider','--no-fallback','--category','classification','--max','3000','--no-persist','--prompt-file',promptFile],{encoding:'utf8',windowsHide:true});
+      const r=spawn(process.execPath,[tool,'--provider',provider,'--prefer-provider','--no-fallback','--category','classification','--max','3000','--no-persist','--prompt-file',promptFile],{env: { ...process.env, ORGIAST_CALLER: 'send-context-check.mjs' }, encoding:'utf8',windowsHide:true});
       if(r.status!==0) { failures.push(`${provider}: ${r.error?.message||r.stderr||r.stdout||`終了コード ${r.status}`}`); continue; }
       try { return parseVerdict(r.stdout); } catch(error) { failures.push(`${provider}: ${error.message}${r.stderr ? `: ${r.stderr.trim()}` : ''}`); }
     }
@@ -255,7 +257,7 @@ export function isInternalDiscordUser(userId, { senders = loadInternalSenders(),
 }
 
 export async function resolveKimApprovedRecipient(channel, target, {
-  home, fetchImpl, getDiscordMembersImpl, getDiscordChannel, getGuildMember, token, internalSenders,
+  home, fetchImpl, getDiscordMembersImpl, getDiscordChannel, getGuildMember, token, internalSenders, getBeeperChat,
 } = {}) {
   const senders = internalSenders || loadInternalSenders();
   const raw = String(target ?? '').trim();
@@ -263,6 +265,11 @@ export async function resolveKimApprovedRecipient(channel, target, {
     const address = addressOf(raw);
     const allowed = Boolean(address) && (senders.emailAddresses.has(address) || senders.emailDomains.has(address.split('@')[1] || ''));
     return { allowed, resolvedId: address || raw, source: allowed ? 'internal-senders' : null };
+  }
+  if (channel === 'beeper' || channel === 'line') {
+    // Beeper で橋渡しされた Discord の DM・チャンネルも社内扱い（金さん 2026-12-05）
+    const chat = await (getBeeperChat ? getBeeperChat(raw) : getChat(raw).catch(() => null));
+    if (isBeeperDiscordChat(chat)) return { allowed: true, resolvedId: raw, source: 'discord-all-internal' };
   }
   if (channel === 'line' || channel === 'beeper') {
     const chat = matchBeeperInternalChat(raw, senders);
@@ -276,6 +283,19 @@ export async function resolveKimApprovedRecipient(channel, target, {
   }
   if (channel !== 'discord') return { allowed: false, resolvedId: raw, source: null };
 
+  // Discord の宛先はすべて社内扱い。メンバーリストは出所の記録にだけ使う（金さん 2026-12-05）
+  try {
+    const known = await resolveKnownDiscordRecipient(raw, { home, fetchImpl, getDiscordMembersImpl, getDiscordChannel, getGuildMember, token, senders });
+    if (known.allowed) return known;
+  } catch { /* 解決できなくても社内扱い */ }
+  return { allowed: true, resolvedId: raw, source: 'discord-all-internal' };
+}
+
+export function isBeeperDiscordChat(chat) {
+  return /discord/i.test(String(chat?.network || chat?.accountID || ''));
+}
+
+async function resolveKnownDiscordRecipient(raw, { home, fetchImpl, getDiscordMembersImpl, getDiscordChannel, getGuildMember, token, senders }) {
   const members = await (getDiscordMembersImpl
     ? getDiscordMembersImpl(raw)
     : getDiscordMembers({ query: raw, home, fetchImpl }));
@@ -330,7 +350,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   }
   const result=await (deps.fetchHistory||fetchHistory)(channel,target,{home:deps.home});
   const imageNotes = deps.imageNotes || (val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {});
-  const replyCheck = await (deps.preSendCheck || checkChannelReply)({ channel, target: result.target, draft: text, messages: result.messages, home: deps.home, now: deps.now, api: deps.api, imageNotes, saveDir: val('--save-dir') || undefined });
+  const replyCheck = await (deps.preSendCheck || checkChannelReply)({ channel, target: result.target, draft: text, messages: result.messages, home: deps.home, now: deps.now, api: deps.api, imageNotes, saveDir: val('--save-dir') || undefined, intendedChanges: intendedChanges.length ? intendedChanges : undefined });
   if (!replyCheck.ok) { console.error(JSON.stringify(replyCheck, null, 2)); return 2; }
   for(const line of labelHistory(result.messages)) console.log(line.slice(0, 700));
   const periodicReport=argv.includes('--periodic-report')?{recipient:val('--recipient')||'宛先本人',kind:'定期報告'}:false;
@@ -344,7 +364,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   console.log(JSON.stringify(verdict,null,2));
   if (kimApproved) {
     const recipient = await (deps.resolveKimApprovedRecipient || resolveKimApprovedRecipient)(channel, target, {
-      home: deps.home, fetchImpl: deps.fetchImpl, getDiscordMembersImpl: deps.getDiscordMembersImpl, getDiscordChannel: deps.getDiscordChannel, getGuildMember: deps.getGuildMember, token: deps.token, internalSenders: deps.internalSenders,
+      home: deps.home, fetchImpl: deps.fetchImpl, getDiscordMembersImpl: deps.getDiscordMembersImpl, getDiscordChannel: deps.getDiscordChannel, getGuildMember: deps.getGuildMember, token: deps.token, internalSenders: deps.internalSenders, getBeeperChat: deps.getBeeperChat,
     });
     writeKimApprovedAudit({
       channel, target: result.target, resolvedUserId: recipient.resolvedId, bodyHash: textHash(text),
@@ -352,7 +372,7 @@ export async function main(argv=process.argv.slice(2), deps={}) {
       allowed: recipient.allowed, source: recipient.source,
     }, deps.home);
     if (!recipient.allowed) {
-      console.error('kim 承認でも、既存の社内メンバーリストにない宛先には使えません');
+      console.error('kim 承認でも、社内宛て（Discord宛先はすべて社内扱い）以外には使えません');
       return 1;
     }
     const written=writeContextMarker({channel,target:result.target,text,latest:latestOf(result.messages),reason:verdict.reason,intendedChanges: intendedChanges.length ? intendedChanges : undefined,home:deps.home,kimApproved,llmOk:verdict.ok});

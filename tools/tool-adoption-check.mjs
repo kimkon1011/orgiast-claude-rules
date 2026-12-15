@@ -1,4 +1,5 @@
 import { wslInstalled } from './lib/wsl-present.mjs';
+import { registryDistros } from './lib/wsl-list.mjs';
 // ツール採用チェッカー: Codex / Gemini / Kimi が「実際に使われているか」を各PCで定期点検し、
 // 未導入・未認証・未設定・未使用を検出して、自動修復できるものは直し、Discordに報告する。
 //
@@ -83,7 +84,8 @@ function wslDistros() {
   if (process.platform !== 'win32') return [];
   const remaining = remainingMs();
   if (remaining <= 0) { deadlineSkipped = true; return []; }
-  try { return execSync('wsl.exe -l -q', { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], timeout: Math.max(1, Math.min(WSL_TIMEOUT_MS, remaining)) }).toString('utf16le').split(/\r?\n/).map((s) => s.replace(/\0/g, '').trim()).filter(Boolean); } catch { return []; }
+  // wsl.exe -l -q はハングして wsl/conhost が堆積するため、レジストリ(Lxss)から読む（lib/wsl-list.mjs）。
+  try { return registryDistros() || []; } catch { return []; }
 }
 function preferredDistro() { const all = wslDistros(); return all.find((x) => x.toLowerCase() === 'ubuntu') || all[0] || ''; }
 // wsl -d に引用符付きで渡すと cmd.exe 経由で壊れて必ず失敗する(実測)。shellを介さず配列で渡す。

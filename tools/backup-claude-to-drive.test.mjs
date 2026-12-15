@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const source = fs.readFileSync(new URL('./backup-claude-to-drive.ps1', import.meta.url), 'utf8');
 
 function parseExcludeDirs(text) {
-  const match = text.match(/\$excludeDirs = @\(([\s\S]*?)\)/);
+  const match = text.replace(/^\s*#.*$/gm, '').match(/\$excludeDirs = @\(([\s\S]*?)\)/);
   assert.ok(match, '$excludeDirs の配列定義が見つからない');
   return [...match[1].matchAll(/'([^']*)'/g)].map((m) => m[1]);
 }
@@ -14,7 +14,7 @@ test('$excludeDirs は再生成可能なキャッシュとブラウザプロフ�
   const dirs = parseExcludeDirs(source);
   for (const name of [
     'cache', 'shell-snapshots', 'statsig', '__pycache__', 'ide', 'node_modules', '.git',
-    'Network', 'Sessions', 'Sessions_Encrypted', 'GPUPersistentCache', 'GPUCache', 'Code Cache',
+    'backups', 'Network', 'Sessions', 'Sessions_Encrypted', 'GPUPersistentCache', 'GPUCache', 'Code Cache',
     'DawnGraphiteCache', 'DawnWebGPUCache', 'ShaderCache', 'GrShaderCache',
   ]) {
     assert.ok(dirs.includes(name), `${name} が $excludeDirs に無い`);

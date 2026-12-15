@@ -1,4 +1,4 @@
-# session-status  PC=019  host=019  updated 2026-12-15 19:10 JST
+# session-status  PC=019  host=019  updated 2026-12-15 20:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "nishi@orgiast.jp", "orgId":
 - 案件数: 151
@@ -19,14 +19,14 @@
 - 019・cafe-overdue-osaka・金さん待ち・Vercel チームがフェアユース上限超過でブロック（本番 402・デプロイ不可）。日報 GAS は所有者 nishi@ の資格情報が必要（clasp が seisaku のみ）・期限なし（ただし本番停止中のため最優先）・次:金さんが Vercel の有料化（Pro）を承認したら、019 で vercel deploy --prod --yes → 本番 e2e → /api/requests/line-group でグループ名確認。nishi の clasp 再ログイン後に scripts/gas/deploy.mjs で GAS 更新
 - 019・cc-pace-1127・停止・最終更新 12/03 11:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・cc-probe-1125・停止・最終更新 11/25 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・chat-drafts・停止・最終更新 12/15 18:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・chat-drafts・停止・最終更新 12/15 20:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・金さん待ち・調査は完了し REPORT.md に結論を出した。坂口様への回答金額（ファベックス 363,000円＋東京 1,046,100円＝計 1,409,100円 税込）を当社からご返金／相殺する、で回答してよいかの承認待ち。社外送信は承認後のみ。・期限2026-12-03（坂口様へ「来週中」と約束。次回打合せ 2026-12-10 16:00）・次:承認が出たら坂口様への返信文（明細内訳つき）を作って再度承認に回す。あわせて福岡の成功報酬請求書 913,000円を差し引きなしの満額で確定する。並行して、2026-02-24 再発行請求書（画像PDF）の中身を請求書発行管理シートの履歴から裏取りする。
 - 019・data-019・停止・最終更新 12/15 17:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・dispatch-1122-21・停止・最終更新 11/22 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS・進行中・GROWTH VERSE 石井様への返信は 2026-12-02 09:51 JST に seisaku-team@orgiast.jp から完了済み（event-shop の lastOut / direction=outbound で確認）。前セッションがこれを見落として登録した承認依頼 ki-20261202012109-2082 と urgent-b・期限2026-12-09（配送先の連絡期限。利用日は 2026-12-18）・次:顧客からの配送先（届け先住所・12/17 のお届け時間帯・当日ご担当者）のご連絡を待つ。期限 2026-12-09。12/9 を過ぎて連絡が無ければ当社から再確認する（追いかけ台帳に登録済み）。あわせて上場当日の撮影（22万／95万円）の検討状況も未回答のため、配送先の連絡時に合わせて確認する。
 - 019・STATUS — イベント百貨店 追客2件の確認依頼を佐藤優奈さんへ届ける・停止・019席の Bash が lane-guard で全 deny（直接ツール8回超）、かつ codex-do のフォールバック4段（codex / cursor-agent / gemini-cli / deepseek / cheap-code:deepseek）が全て失敗して委譲も不可能になったため。codex の retryAt は 2026-12-03・期限2026-12-05（株式会社MACオフィス様向け追客本文の期限案内が「12月8日（月）頃まで」のため、12/05 を過ぎると本文の書き直しが必要になる）・次:01:16 JST 以降に `node tools/codex-do.mjs --prompt-file "C:/Users/user/pending-instructions/satou-approval-delivery-20261203.md" --cwd "C:/Users/user/.claude/nightly-repo" --origin un
 - 019・fdl-draft-0110・停止・最終更新 12/03 01:36、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 019・followup-ledger・停止・最終更新 12/15 19:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 019・followup-ledger・停止・最終更新 12/15 20:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1316-1201・停止・最終更新 12/01 13:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1346-1130・停止・最終更新 11/30 13:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・fuwa-1916-probe・停止・最終更新 12/02 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -71,7 +71,6 @@
 - 019・STATUS — order 20261211-1615-019-cafeapp-gas403-plan-b・金さん待ち（ふわへエスカレーション済み）・B案（日報シート `1v8zUOe7…` へ seisaku-team@ を writer 共有）の共有操作に nishi@ 所有者資格が要るが、019のヘッドレス全経路（MCP share_file＝組織承認ゲート／DWD proxy＝nishi@ subject非対応・kim@ calendar-only／Drive移動＝canMoveItemWithi・期限2026-12-12 12:00 JST・次:承認権限のある経路（ふわ＝kim操作席、または kim@ 管理者権限PC）で日報シートに seisaku-team@orgiast.jp を writer 共有 → 共有後に 019 が seisaku 資格で content PUT を実測し403解消を確認。あるいは次の対話セッションで MCP share_file を再試行（組織承認UIが出る可能性）。
 - 019・STATUS — 20261211-1848-019-fuwa-regression-check・金さん待ち・リグレッション点検（RT-01〜RT-20）は完了し summary-019.md へ記録済み（Drive 読み戻し 304,962バイト一致・2026-12-11 19:20 JST）。残るのは event-shop.jp への集荷文面の本番反映で、019 にデプロイ経路があることを実測で確認したが、ふわ補足 20261211-1630 により公開反映は承・期限2026-12-12 18:00（点検本体は前倒しで完了済み）・次:金さんの「反映してよい」が出たら、本番4ページを curl で取得して文面差分（送料・商品説明）を潰したうえで `vercel --prod --scope kimkon-s-projects` を実行し、4ページを実物で確認して報告する
 - 019・STATUS・完了（金さん待ち＝承認1件のみ）・order 20261212-1815-019-rakuten-origin-ab-api と補足 20261212-1820 の全3項目＋照合を実物で確認し、summary-019.md の冒頭へ記録、Drive へ反映して読み戻しまで完了（Drive 346,108バイト＝ローカル一致、2026-12-12 18:30 JST）。・期限なし（報告の期限 2026-12-12 21:00 JST は達成済み）・次:金さんの判断は1件だけ＝「出品候補201点を『取り寄せレンタル（ご利用日の10営業日前までにご注文）』表記で event-shop.jp に掲載してよいか（費用0円・取り消し可）」。あわせて楽天ウェブサービスの無料アプリID取得の可否。A案（¥325,251の事前購入）とC案（楽天出店）は019側で取り下げ済み。
-- 019・STATUS・完了・order 20261212-1935-019-eventshop-201-listing ＋ 訂正 20261212-1940 を実行し、event-shop.jp へ201点を通常商品として公開（119点→320点）。公開サイトの実測（sitemap 320件・カテゴリ別点数・新ページ本文・取り寄せ表記0件・既存4ページの回帰なし）で確認済み。summa・期限なし（元の期限 2026-12-14 18:00 より前倒しで完了）・次:なし（ふわが summary-019 を読んで共通リスト open-work-shared.md の「追加86」行を完了へ反映する設計。019はドメインreader権限のため直接編集不可＝Drive get_file_permissions で実測）
 - 019・STATUS・完了（次回ポーリングでの実経路の実測のみ確認中）・指示 20261212-2100-019-cheap-ai-noblank-record の原因特定・修正・検証・記録を完了。Drive の usage-019.md に「安いAI欄の未記載: N件」が出ることまで実物で確認済み。・期限2026-12-13 12:00・次:次回の order-poll 起動行に cheapAI が入ることを実測し、翌日（2026-12-13）の usage-019.md で未記載0件を確認する。
 - 019・STATUS・完了・指示 20261213-0645-019-cheap-ai-aggregate の4要件（3軸集計の記録・2台帳の照合・ルーティング乖離の記録・初回分と集計方法の記録）をすべて実施し、Drive の実物（usage-019.md / summary-019.md）で読み戻して確認した。・期限なし（指示の期限 2026-12-14 12:00 に対し 2026-12-13 06:50 完了）・次:金さんの判断2件（①ふわレーン逸脱39件を正常な fallback とみなすか ②llm-ask の --category 必須化の横断改修に着手してよいか）。回答が出たら該当の改修へ入る。
 - 019・STATUS（指示 20261213-0950-019-anniversary-supabase-freetier）・進行中（主要部分は完了。最後の1点のみ ふわ待ち）・Supabase の新プロジェクト作成・データ移行・認証設定・Netlify env 切替・本番デプロイ・ログイン実測まで完了。残るのは Google Cloud の OAuth クライアントへ新しい戻り先URL（`https://psegzhafvbwnkvehofao.supabase.co/auth/v1/callback`）を1行追加する作業で、Go・期限2026-12-14 18:00・次:EC-019-001 の完了連絡を受けたら、`/auth/v1/authorize?provider=google` で `redirect_uri_mismatch` が出ないことを実測し、ログイン画面の「移行作業中」の案内文を外して再デプロイする。あわせて翌 07:00 JST の日次バッチが新DBの `audit_logs` に `cron.compl
@@ -95,7 +94,8 @@
 - 019・order-019-20261215-1130-019-pacing-value-filter・停止・最終更新 12/15 15:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・STATUS（order-019-20261215-1500-019-pace-fill-shipping）・完了（金さんの判断待ち）・指示の成果物（送料倍率の突合リスト＋A/B影響＋既存見積・契約への波及の判断パック）をDriveへ出し、実行カード EC-019-019 で承認待ちへ提出した。期限2026-12-15 18:00に対し17:3x完了。サイト・計算コードは変更していない。・期限2026-12-17 18:00（EC-019-019 の回答期限）・次:金さんの回答（A:1.5倍に統一／B:1.2倍に統一、および送信済み1件の扱い）が order-019 へ返ったら、019が該当箇所を直し、公開ページまたはテスト見積の実物で確認して報告する。
 - 019・STATUS（指示ID 20261215-1545-019-pacing-frontload）・完了・前倒しの対象に指定された 20261215-1500-019-pace-fill-shipping は先行セッション（f8ce25d8）が 2026-12-15 17:2x に完了済み（判断パック作成・Drive アップ fileId 1NFvEcz3Weh1zg5nnVz0HueG4-xG51bB4・summary 記録・実行カード EC-019-019 ・期限なし（本指示の期限 2026-12-15 18:00 JST に対し着地記録まで完了）・次:なし（週間枠は 2026-12-15 18:00 にリセット済み。次回リセット 2026-12-22 18:00 JST）。送料倍率の統一は金さんの判断待ち（承認待ち #111）。
-- 019・order-019-20261215-1805-019-order-poll-stale-patch・完了・指示ID 20261215-1805-019-order-poll-stale-patch の4手順を実施し、実機のスケジュール実行（18:28:28・結果0）まで確認した・期限なし・次:なし（正本 order-poll-stale-patch.mjs の対象判定を広げる／0件時に警告を出す提案を summary-019 に記載済み。採否はふわ・金さん側）
+- 019・order-019-20261215-1805-019-order-poll-stale-patch・完了・指示の4手順を実施。正本の欠陥も PR #4042 でマージまで完了し、019 実機で already-patched を確認した・期限なし・次:PR #4043（DRAFT）は実機で codex が alive に戻ることを確認してから merge。180秒説は否定済みで、残るのは laneDoctorProbe が実 probe 前に return null する経路。auto-progress に24時間チェック登録済み
+- 019・order-019-20261215-1915-019-order-pickup-ack-register・完了・最終更新 12/15 19:46、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 019・order-019-launchtest-grobo・停止・最終更新 12/10 13:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・order-019-launchtest-grobo2・停止・最終更新 12/10 13:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 019・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

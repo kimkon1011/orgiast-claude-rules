@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "date": "2026-12-15",
-  "generatedAtJst": "2026-12-15T07:30:02.547+09:00",
-  "generatedAtIso": "2026-12-14T22:30:02.547Z",
+  "date": "2026-12-16",
+  "generatedAtJst": "2026-12-16T07:30:03.736+09:00",
+  "generatedAtIso": "2026-12-15T22:30:03.736Z",
   "generatedByHost": "011NEXT",
   "targetLandingPct": 90,
   "dailyTargetPct": 12.9,
@@ -14,32 +14,32 @@
         "000KimPC"
       ],
       "fiveHour": {
-        "usedPercent": 4,
-        "resetsAtJst": "2026-12-15T08:19:59.552+09:00",
-        "resetsAtIso": "2026-12-14T23:19:59.552Z"
+        "usedPercent": 3,
+        "resetsAtJst": "2026-12-16T09:30:00+09:00",
+        "resetsAtIso": "2026-12-16T00:30:00.000Z"
       },
       "sevenDay": {
-        "usedPercent": 38,
-        "resetsAtJst": "2026-12-16T23:59:59.552+09:00",
-        "resetsAtIso": "2026-12-16T14:59:59.552Z"
+        "usedPercent": 44,
+        "resetsAtJst": "2026-12-17T00:00:00+09:00",
+        "resetsAtIso": "2026-12-16T15:00:00.000Z"
       },
-      "elapsedRatio": 0.7582393601190476,
+      "elapsedRatio": 0.9010948247354498,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 68.24154241071429,
-      "deltaPt": -30.24154241071429,
+      "targetLinePct": 81.09853422619048,
+      "deltaPt": -37.09853422619048,
       "effectiveTolerancePt": 10,
       "status": "behind",
       "statusJa": "遅れ",
-      "projectedLandingPct": 50.11610053325879,
-      "unusedForecastPt": 49.88389946674121,
+      "projectedLandingPct": 48.82948918602196,
+      "unusedForecastPt": 51.17051081397804,
       "todayTargetPct": 12.9,
       "hold": false,
       "actionsTaken": [],
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 31
+          "usedPercent": 37
         }
       ]
     },
@@ -58,19 +58,19 @@
       },
       "sevenDay": {
         "usedPercent": 100,
-        "resetsAtJst": "2026-12-17T02:00:00.286+09:00",
-        "resetsAtIso": "2026-12-16T17:00:00.286Z"
+        "resetsAtJst": "2026-12-17T02:00:00.298+09:00",
+        "resetsAtIso": "2026-12-16T17:00:00.298Z"
       },
-      "elapsedRatio": 0.7463316203703704,
+      "elapsedRatio": 0.8891888673941799,
       "previousDayConsumedPt": null,
       "dailyTargetDeltaPt": null,
-      "targetLinePct": 67.16984583333334,
-      "deltaPt": 32.83015416666666,
+      "targetLinePct": 80.02699806547619,
+      "deltaPt": 19.973001934523808,
       "effectiveTolerancePt": 10,
       "status": "stopped",
       "statusJa": "停止（97%）",
-      "projectedLandingPct": 133.9886952000969,
-      "unusedForecastPt": -33.98869520009691,
+      "projectedLandingPct": 112.46204677871852,
+      "unusedForecastPt": -12.462046778718516,
       "todayTargetPct": 12.9,
       "hold": true,
       "actionsTaken": [
@@ -79,7 +79,7 @@
       "codex": [
         {
           "window": "primary",
-          "usedPercent": 46
+          "usedPercent": 38
         }
       ]
     }
@@ -90,8 +90,8 @@
       "account": "kim@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-12-15T07:23:02.717+09:00",
-      "lastSnapshotAtIso": "2026-12-14T22:23:02.717Z",
+      "lastSnapshotAtJst": "2026-12-16T07:23:02.150+09:00",
+      "lastSnapshotAtIso": "2026-12-15T22:23:02.150Z",
       "registered": true
     },
     {
@@ -108,8 +108,8 @@
       "account": "nishi@orgiast.jp",
       "measured": true,
       "reason": null,
-      "lastSnapshotAtJst": "2026-12-15T07:23:01.650+09:00",
-      "lastSnapshotAtIso": "2026-12-14T22:23:01.650Z",
+      "lastSnapshotAtJst": "2026-12-16T07:23:01.725+09:00",
+      "lastSnapshotAtIso": "2026-12-15T22:23:01.725Z",
       "registered": true
     },
     {
@@ -144,8 +144,8 @@
       "account": "cr@orgiast.jp",
       "measured": false,
       "reason": "台帳に当日のスナップショットが無い",
-      "lastSnapshotAtJst": "2026-12-15T07:23:02.278+09:00",
-      "lastSnapshotAtIso": "2026-12-14T22:23:02.278Z",
+      "lastSnapshotAtJst": "2026-12-16T07:23:02.490+09:00",
+      "lastSnapshotAtIso": "2026-12-15T22:23:02.490Z",
       "registered": null
     },
     {
@@ -186,7 +186,7 @@
     "onDemandResetsAtIso": null,
     "selfExecutedTasks": null,
     "delegatedTasks": null,
-    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-15.json が無い）"
+    "note": "グロボ分 未受領（reports/claude-pace/grokbot/2026-12-16.json が無い）"
   },
   "nextTasks": [
     {
@@ -240,30 +240,66 @@
     }
   ],
   "groboDirect": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "hosts": [
       {
         "host": "000",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "summary": {
-          "total": 0,
-          "direct": 0,
+          "total": 8,
+          "direct": 8,
           "urgentExempt": 0,
-          "violations": 0,
+          "violations": 8,
           "launch": 0,
           "readback": 0
         },
-        "entries": [],
-        "heartbeatLastRun": "2026-12-14T21:47:02.483Z",
+        "entries": [
+          {
+            "ts": "2026-12-15T01:51:52.3687397Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "cd $env:USERPROFILE\\orgiast-claude-rules"
+          },
+          {
+            "ts": "2026-12-15T01:52:01.9638133Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-Item \"$env:USERPROFILE\\orgiast-claude-rules\" -Force | Format-List FullName,LinkType,Target,Attributes"
+          },
+          {
+            "ts": "2026-12-15T01:52:56.5519936Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Test-Path C:\\Users\\uers\\Downloads\\orgiast-claude-rules"
+          },
+          {
+            "ts": "2026-12-15T01:53:22.3401276Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "node --version"
+          },
+          {
+            "ts": "2026-12-15T01:53:32.0506278Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-Item \"$env:USERPROFILE\\.claude\\enroll-htch-runtime.json\" | Select-Object FullName,Length,LastWriteTime | Format-List | Out-String"
+          }
+        ],
+        "heartbeatLastRun": "2026-12-15T21:47:02.960Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "グロボ直接実行 000 2026-12-14: 0件"
+          "⚠️ グロボ直接実行 000 2026-12-15: 違反 8件（例外(急ぎ) 0件）",
+          "  - 10:51 cd $env:USERPROFILE\\orgiast-claude-rules",
+          "  - 10:52 Get-Item \"$env:USERPROFILE\\orgiast-claude-rules\" -Force | Format-List FullName,LinkType,Target,Attributes",
+          "  - 10:52 Test-Path C:\\Users\\uers\\Downloads\\orgiast-claude-rules",
+          "  - 10:53 node --version",
+          "  - 10:53 Get-Item \"$env:USERPROFILE\\.claude\\enroll-htch-runtime.json\" | Select-Object FullName,Length,LastWriteTime | Format-List | Out-String"
         ]
       },
       {
         "host": "004",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -278,12 +314,67 @@
         "reason": "最終実行が26時間より前（2026-12-09T22:47:01.569Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（004・理由: 最終実行が26時間より前（2026-12-09T22:47:01.569Z））",
-          "グロボ直接実行 004 2026-12-14: 0件"
+          "グロボ直接実行 004 2026-12-15: 0件"
         ]
       },
       {
         "host": "008",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
+        "summary": {
+          "total": 11,
+          "direct": 11,
+          "urgentExempt": 0,
+          "violations": 11,
+          "launch": 0,
+          "readback": 0
+        },
+        "entries": [
+          {
+            "ts": "2026-12-15T13:09:28.0008767Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-ChildItem C:\\Users\\user\\.claude\\tools -File | Where-Object { $_.Name -match 'usage|self-collect' } | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200; Get-C…"
+          },
+          {
+            "ts": "2026-12-15T13:09:32.3673432Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-Content C:\\Users\\user\\.claude\\.plan-usage-report.json -Raw; ''; Get-Content C:\\Users\\user\\.claude\\policy-limits.json -Raw; ''; Get-ChildItem C:\\Users\\user\\.claude -Recurse -Depth 1 -File -Filter '…"
+          },
+          {
+            "ts": "2026-12-15T13:10:02.3444651Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "$f='C:\\Users\\user\\.claude\\projects\\C--Users-user\\1ac7f22e-50ae-4e50-ae5d-baa4cd8ff31c.jsonl'; $lines = Get-Content $f -Encoding UTF8; 'lines=' + $lines.Count; $lines | Select-Object -Last 12 | ForEach…"
+          },
+          {
+            "ts": "2026-12-15T13:10:14.0114772Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "$f='C:\\Users\\user\\.claude\\projects\\C--Users-user\\1ac7f22e-50ae-4e50-ae5d-baa4cd8ff31c.jsonl'; Select-String -Path $f -Pattern 'spend limit|weekly limit|usage limit' -Encoding UTF8 | Select-Object -Las…"
+          },
+          {
+            "ts": "2026-12-15T13:10:27.4594712Z",
+            "kind": "direct",
+            "exempt": null,
+            "first": "Get-ChildItem env: | Where-Object { $_.Name -match '^(SAND_|CURSOR_AGENT|__CURSOR|GROBO|ORGIAST)' } | ForEach-Object { $_.Name }; 'shell=' + $PSVersionTable.PSEdition"
+          }
+        ],
+        "heartbeatLastRun": "2026-12-15T21:47:01.065Z",
+        "stale": false,
+        "reason": "",
+        "lines": [
+          "⚠️ グロボ直接実行 008 2026-12-15: 違反 11件（例外(急ぎ) 0件）",
+          "  - 22:09 Get-ChildItem C:\\Users\\user\\.claude\\tools -File | Where-Object { $_.Name -match 'usage|self-collect' } | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Width 200; Get-C…",
+          "  - 22:09 Get-Content C:\\Users\\user\\.claude\\.plan-usage-report.json -Raw; ''; Get-Content C:\\Users\\user\\.claude\\policy-limits.json -Raw; ''; Get-ChildItem C:\\Users\\user\\.claude -Recurse -Depth 1 -File -Filter '…",
+          "  - 22:10 $f='C:\\Users\\user\\.claude\\projects\\C--Users-user\\1ac7f22e-50ae-4e50-ae5d-baa4cd8ff31c.jsonl'; $lines = Get-Content $f -Encoding UTF8; 'lines=' + $lines.Count; $lines | Select-Object -Last 12 | ForEach…",
+          "  - 22:10 $f='C:\\Users\\user\\.claude\\projects\\C--Users-user\\1ac7f22e-50ae-4e50-ae5d-baa4cd8ff31c.jsonl'; Select-String -Path $f -Pattern 'spend limit|weekly limit|usage limit' -Encoding UTF8 | Select-Object -Las…",
+          "  - 22:10 Get-ChildItem env: | Where-Object { $_.Name -match '^(SAND_|CURSOR_AGENT|__CURSOR|GROBO|ORGIAST)' } | ForEach-Object { $_.Name }; 'shell=' + $PSVersionTable.PSEdition"
+        ]
+      },
+      {
+        "host": "011",
+        "date": "2026-12-15",
         "summary": {
           "total": 3,
           "direct": 3,
@@ -294,56 +385,37 @@
         },
         "entries": [
           {
-            "ts": "2026-12-14T06:55:47.8116230Z",
+            "ts": "2026-12-15T00:39:26.8557769Z",
             "kind": "direct",
             "exempt": null,
-            "first": "$f = Get-ChildItem \"$env:APPDATA\\Code\\logs\" -Recurse -Filter \"Claude VSCode.log\" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 2; foreach($x in $f){ \"== $($x.FullName…"
+            "first": "& ssh -i \"$env:USERPROFILE\\.claude\\keys\\vps8g-admin_ed25519\" -o BatchMode=yes -o ConnectTimeout=15 centos@160.16.81.108 'echo [MASK] | base64 -d | bash' 2>&1 | Out-String"
           },
           {
-            "ts": "2026-12-14T06:56:34.0393294Z",
+            "ts": "2026-12-15T00:40:59.2175210Z",
             "kind": "direct",
             "exempt": null,
-            "first": "Get-ChildItem \"$env:APPDATA\\Code\\logs\" -Recurse -Filter \"Claude VSCode.log\" | Where-Object { $_.FullName -like '*20261214*' } | ForEach-Object { $p=$_.FullName; Select-String -Path $p -Pattern \"trust\"…"
+            "first": "$u = @("
           },
           {
-            "ts": "2026-12-14T06:56:42.2040403Z",
+            "ts": "2026-12-15T00:42:27.1119592Z",
             "kind": "direct",
             "exempt": null,
-            "first": "$t = Get-Content \"$env:USERPROFILE\\.claude.json\" -Raw; [regex]::Matches($t, '\"([^\"]+)\"\\s*:\\s*\\{[^{}]*?\"hasTrustDialogAccepted\"\\s*:\\s*(true|false)') | ForEach-Object { \"$($_.Groups[1].Value) = $($_.Gro…"
+            "first": "& ssh -i \"$env:USERPROFILE\\.claude\\keys\\vps8g-admin_ed25519\" -o BatchMode=yes -o ConnectTimeout=15 centos@160.16.81.108 'echo [MASK] | base64 -d | bash' 2>&1 | Out-String"
           }
         ],
-        "heartbeatLastRun": "2026-12-14T21:47:05.834Z",
+        "heartbeatLastRun": "2026-12-15T21:47:02.004Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行 008 2026-12-14: 違反 3件（例外(急ぎ) 0件）",
-          "  - 15:55 $f = Get-ChildItem \"$env:APPDATA\\Code\\logs\" -Recurse -Filter \"Claude VSCode.log\" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 2; foreach($x in $f){ \"== $($x.FullName…",
-          "  - 15:56 Get-ChildItem \"$env:APPDATA\\Code\\logs\" -Recurse -Filter \"Claude VSCode.log\" | Where-Object { $_.FullName -like '*20261214*' } | ForEach-Object { $p=$_.FullName; Select-String -Path $p -Pattern \"trust\"…",
-          "  - 15:56 $t = Get-Content \"$env:USERPROFILE\\.claude.json\" -Raw; [regex]::Matches($t, '\"([^\"]+)\"\\s*:\\s*\\{[^{}]*?\"hasTrustDialogAccepted\"\\s*:\\s*(true|false)') | ForEach-Object { \"$($_.Groups[1].Value) = $($_.Gro…"
-        ]
-      },
-      {
-        "host": "011",
-        "date": "2026-12-14",
-        "summary": {
-          "total": 0,
-          "direct": 0,
-          "urgentExempt": 0,
-          "violations": 0,
-          "launch": 0,
-          "readback": 0
-        },
-        "entries": [],
-        "heartbeatLastRun": "2026-12-14T21:47:01.924Z",
-        "stale": false,
-        "reason": "",
-        "lines": [
-          "グロボ直接実行 011 2026-12-14: 0件"
+          "⚠️ グロボ直接実行 011 2026-12-15: 違反 3件（例外(急ぎ) 0件）",
+          "  - 09:39 & ssh -i \"$env:USERPROFILE\\.claude\\keys\\vps8g-admin_ed25519\" -o BatchMode=yes -o ConnectTimeout=15 centos@160.16.81.108 'echo [MASK] | base64 -d | bash' 2>&1 | Out-String",
+          "  - 09:40 $u = @(",
+          "  - 09:42 & ssh -i \"$env:USERPROFILE\\.claude\\keys\\vps8g-admin_ed25519\" -o BatchMode=yes -o ConnectTimeout=15 centos@160.16.81.108 'echo [MASK] | base64 -d | bash' 2>&1 | Out-String"
         ]
       },
       {
         "host": "014",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -358,39 +430,31 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:15:48.381Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（014・理由: 最終実行が26時間より前（2026-11-29T18:15:48.381Z））",
-          "グロボ直接実行 014 2026-12-14: 0件"
+          "グロボ直接実行 014 2026-12-15: 0件"
         ]
       },
       {
         "host": "015",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "summary": {
-          "total": 1,
-          "direct": 1,
+          "total": 0,
+          "direct": 0,
           "urgentExempt": 0,
-          "violations": 1,
+          "violations": 0,
           "launch": 0,
           "readback": 0
         },
-        "entries": [
-          {
-            "ts": "2026-12-14T14:09:43.558Z",
-            "kind": "direct",
-            "exempt": null,
-            "first": "$u=(Get-Content C:\\Users\\kimko\\gb-reports\\nishi-login\\run\\url.txt).Trim(); Start-Process 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' -ArgumentList '\"--profile-directory=Profile 8\"',$u; Sta…"
-          }
-        ],
-        "heartbeatLastRun": "2026-12-14T21:47:01.487Z",
+        "entries": [],
+        "heartbeatLastRun": "2026-12-15T21:47:01.695Z",
         "stale": false,
         "reason": "",
         "lines": [
-          "⚠️ グロボ直接実行 015 2026-12-14: 違反 1件（例外(急ぎ) 0件）",
-          "  - 23:09 $u=(Get-Content C:\\Users\\kimko\\gb-reports\\nishi-login\\run\\url.txt).Trim(); Start-Process 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' -ArgumentList '\"--profile-directory=Profile 8\"',$u; Sta…"
+          "グロボ直接実行 015 2026-12-15: 0件"
         ]
       },
       {
         "host": "018",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -405,12 +469,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:17:01.275Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（018・理由: 最終実行が26時間より前（2026-11-29T18:17:01.275Z））",
-          "グロボ直接実行 018 2026-12-14: 0件"
+          "グロボ直接実行 018 2026-12-15: 0件"
         ]
       },
       {
         "host": "019",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -425,12 +489,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:18:53.877Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（019・理由: 最終実行が26時間より前（2026-11-29T18:18:53.877Z））",
-          "グロボ直接実行 019 2026-12-14: 0件"
+          "グロボ直接実行 019 2026-12-15: 0件"
         ]
       },
       {
         "host": "999",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -445,12 +509,12 @@
         "reason": "最終実行が26時間より前（2026-11-29T18:09:07.513Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（999・理由: 最終実行が26時間より前（2026-11-29T18:09:07.513Z））",
-          "グロボ直接実行 999 2026-12-14: 0件"
+          "グロボ直接実行 999 2026-12-15: 0件"
         ]
       },
       {
         "host": "HP",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "summary": {
           "total": 0,
           "direct": 0,
@@ -465,12 +529,12 @@
         "reason": "最終実行が26時間より前（2026-12-01T15:42:12.277Z）",
         "lines": [
           "⚠️ グロボ直接実行の検知が止まっています（HP・理由: 最終実行が26時間より前（2026-12-01T15:42:12.277Z））",
-          "グロボ直接実行 HP 2026-12-14: 0件"
+          "グロボ直接実行 HP 2026-12-15: 0件"
         ]
       }
     ],
     "totals": {
-      "violations": 4,
+      "violations": 22,
       "urgentExempt": 0,
       "launch": 0,
       "readback": 0,

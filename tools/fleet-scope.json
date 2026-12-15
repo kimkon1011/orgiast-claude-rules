@@ -2750,6 +2750,12 @@
       "reason": "ふわのチャットの承認待ちの台帳化・登録漏れの照合・崩れる期限からのエスカレーション（事故44）。担当席（014）だけ登録する（登録は別作業）"
     },
     {
+      "path": "tools/register-send-ledger-watch.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "送信台帳の見回り（承認読み取り・エスカレーション・送信実行）。ホスト014だけで登録する（登録は別作業）"
+    },
+    {
       "path": "tools/register-account-ledger-sweep.ps1",
       "scope": "fleet",
       "step": "classifier-settings",

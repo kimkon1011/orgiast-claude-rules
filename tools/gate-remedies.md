@@ -500,3 +500,15 @@ Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter .
 購入・手配・支払い・予約・調査は相手に頼まず、AI が自分で行って結果だけを伝える文面へ直す。
 人にしかできないこと（現物の状態確認・現地作業・本人確認）だけ、`[HUMAN-ONLY: 理由]` を付けて依頼する。
 用件が混ざっている場合は、調達・購入・支払いの件を本文から外し、AI 側で片付けてから結果を伝える。
+
+## send-ledger
+
+`send-ledger.mjs execute` が送信を止めたときの復旧手順。
+
+- block された理由を `state.json` の該当エントリ（`blockCode`・`blockedAt`・statusReason）で確認する。
+- **GATE_BLOCKED**: メール経路が DWD でないか、下書きと承認内容が一致しない。`node tools/send-ledger.mjs status` で台帳の状態を確認し、経路・下書き・承認を修正して `node tools/send-ledger.mjs execute <id>` を再実行する。
+- **APPROVAL_UNVERIFIED**: 承認が最新の kim 発言と一致しない。承認チャットで最新のやり取りを確認し、必要なら再承認を得る。
+- **SEND_ERROR / READBACK_MISSING**: Gmail API の一時エラーまたは送信実績の読み戻しが未完了。`node tools/send-ledger.mjs status` で確認後、次の watch 実行で再試行される。
+- **ADDRESS_UNRESOLVED**: 送信先アドレスが未解決。`node tools/send-ledger.mjs set-address <id> --to <addr> --by <名前>` でアドレスを設定する。
+- **BODY_MISMATCH**: 下書きの本文・宛先・件名が承認時と異なる。下書きを承認時の内容に修正して再実行する。
+- 不明なエラーは `state.json` の errors 配列と statusReason を確認する。

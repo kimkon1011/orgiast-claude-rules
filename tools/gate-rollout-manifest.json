@@ -493,6 +493,12 @@
       "rollout": "deny",
       "immediatePolicy": "2026-12-03 金さん承認: 正本以外へのルール本文の書き込みを止める"
     },
+    "send-ledger": {
+      "rollout": "deny",
+      "pilotDeny": true,
+      "distributedAt": "2026-12-15T00:00:00+09:00",
+      "denyAfter": "2026-12-22T00:00:00+09:00"
+    },
     "vercel-deploy-target-guard": {
       "rollout": "deny",
       "distributedAt": "2026-12-11T00:00:00+09:00",

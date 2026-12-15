@@ -72,9 +72,14 @@ export function normalizeExtractedItem(raw, message, config) {
   const arrivalAt = arrivalIsGrounded(candidateArrival, message, message.text) ? candidateArrival : null;
   let deadlineAt = deadlineIsGrounded(raw.deadlineText, message.text) ? validFutureIso(raw.deadlineAt, message.ts) : null;
   let deadlineBasis = deadlineAt ? (raw.deadlineBasis || raw.deadlineText || '本文の期限') : '未記入';
-  if (!deadlineAt && raw.kind === 'purchase' && arrivalAt) {
-    deadlineAt = purchaseDeadline(arrivalAt, message.ts, config);
-    if (deadlineAt) deadlineBasis = raw.deadlineBasis || `必着から逆算（${config.purchaseLead?.daysBefore || 1}日前${config.purchaseLead?.at || '12:00'}）`;
+  if (raw.kind === 'purchase' && arrivalAt) {
+    const reversed = purchaseDeadline(arrivalAt, message.ts, config);
+    if (reversed && (!deadlineAt || Date.parse(reversed) < Date.parse(deadlineAt))) {
+      deadlineAt = reversed;
+      const q = isoParts(arrivalAt);
+      const days = config.purchaseLead?.daysBefore || 1;
+      deadlineBasis = `必着 ${Number(q.month)}/${Number(q.day)} から逆算（${days === 1 ? '前日' : `${days}日前`}${config.purchaseLead?.at || '12:00'}）`;
+    }
   }
   const ledgerRef = String(raw.ledgerRef || '').match(/#\d+/u)?.[0] || null;
   return {

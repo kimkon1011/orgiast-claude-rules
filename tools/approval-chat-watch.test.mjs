@@ -47,6 +47,14 @@ test('本文にない期限を捨て、本文にある必着から購入期限�
   assert.equal(inventedArrival.deadlineAt, null);
 });
 
+test('購入の本文期限より必着逆算が早ければ崩れる期限と根拠を逆算にする', () => {
+  const message = { ...FIX[0], text: '発注〜12月16日午前着' };
+  const item = normalizeExtractedItem({ ...askVerdict.items[0], deadlineText: '発注〜12月16日午前着',
+    deadlineAt: '2026-12-16T10:00:00+09:00', arrivalAt: '2026-12-16T12:00:00+09:00' }, message, CONFIG);
+  assert.equal(item.deadlineAt, '2026-12-15T03:00:00.000Z');
+  assert.equal(item.deadlineBasis, '必着 12/16 から逆算（前日12:00）');
+});
+
 test('ledgerRef は台帳番号だけを採る', () => {
   assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], ledgerRef: 'ボード版2026-12-14-案1' }, FIX[0], CONFIG).ledgerRef, null);
   assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], ledgerRef: '#98' }, FIX[0], CONFIG).ledgerRef, '#98');
@@ -112,6 +120,24 @@ test('LLMは一次失敗時だけ二次へ進み、発言ID単位でキャッシ
   assert.equal((await decisions.analyze(message)).isAsk, true);
   assert.equal((await decisions.analyze(message)).isAsk, true);
   assert.deepEqual([primary, secondary], [1, 1]);
+});
+
+test('台帳登録報告は LLM が非依頼としても番号ごとに登録済みの承認待ちにする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-ledger-rule-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const message = { chatID: 'ledger-chat', chatName: '金さん', id: 'ledger-99', ts: '2026-12-15T08:00:00+09:00', fromKim: false,
+    text: 'EC-019-004（差し替え版）：承認待ち台帳へ #99 として全文登録しました。対象は push・PR・マージ・本番デプロイと権限付与で、期限は12月16日 18:00。' };
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async () => '{"isAsk":false,"isProgressQuestion":false,"items":[]}', llm2: async () => { throw new Error('unexpected fallback'); } });
+  const analysis = await decisions.analyze(message);
+  assert.equal(analysis.isAsk, true);
+  const state = { version: 3, items: {}, incidents: [], seen: [], cursors: {} };
+  await processBatch([message], { state, now: Date.parse('2026-12-15T08:01:00+09:00'), config: CONFIG, reports: dir, deps: { decisions } });
+  const [item] = Object.values(state.items);
+  assert.ok(item);
+  assert.equal(item.ledgerRef, '#99');
+  assert.equal(item.deadlineAt, '2026-12-16T09:00:00.000Z');
+  assert.equal(item.registration, 'registered');
 });
 
 test('replay は同じエンジンで登録漏れ・前倒し投稿・事故候補・解決を記録する', async t => {

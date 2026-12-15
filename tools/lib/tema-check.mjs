@@ -49,7 +49,7 @@ export function checkTema(text, opts = {}) {
   const applies = REQUEST_RE.test(body.replace(/認証(?!して|コードを入力して)/g, ''));
   const findings = [];
   findings.push(...checkNumbering(source).findings, ...checkLiteralApplication(source).findings);
-  const purchase = checkPurchaseCompare(source);
+  const purchase = checkPurchaseCompare(stripTemaRecord(source), { strictAsk: true });
   if (purchase.applies) findings.push(...purchase.findings);
   if (!applies) return { ok: findings.length === 0 || opts.mode === 'warn', applies: findings.length > 0, findings };
   if (!record) {

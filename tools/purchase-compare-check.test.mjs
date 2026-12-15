@@ -18,6 +18,17 @@ const base = selection => `塗り絵台紙を注文する承認をお願いし�
 | ラクスル | 条件外（最速12/17着） | 12/17 | — |
 選定: ${selection}`;
 
+test('strictAsk は社員宛てF1を購入判断依頼として扱わない', () => {
+  const f1 = fs.readFileSync(path.join('tools', 'fixtures', 'human-ask', 'f1.txt'), 'utf8');
+  assert.equal(checkPurchaseCompare(f1, { strictAsk: true }).applies, false);
+});
+
+for (const name of ['real-0702.md', 'real-0722.md', 'real-0730.md', 'real-0913.md', 'real-0937.md', 'real-0942.md']) {
+  test(`${name} は strictAsk でも購入判断依頼として扱う`, () => {
+    assert.equal(checkPurchaseCompare(fixture(name), { strictAsk: true }).applies, true);
+  });
+}
+
 for (const [name, code] of [
   ['real-0702.md', 'PC_NO_TABLE'], ['real-0722.md', 'PC_NO_TABLE'], ['real-0730.md', 'PC_NO_TABLE'],
   ['real-0913.md', 'PC_NO_TABLE'], ['real-0942.md', 'PC_NO_TABLE'],

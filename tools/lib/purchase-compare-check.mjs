@@ -7,6 +7,7 @@ const REFERENCES = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'price-r
 const PURCHASE_RE = /購入|発注|注文|買う|買い|手配|印刷|カート|決済/u;
 const PRICE_RE = /\d[\d,]*\s*円|[¥￥]\s*\d|上限/u;
 const ASK_RE = /承認|タップ|(?:進め|掲載|実行|発注|注文)して(?:よい|いい)か|進めて(?:よい|いい)|選んで|選択|どちらで|決めて|判断|お願い|よろしいですか|ますか？|でしょうか|推奨|可否|上限を.*(?:上げ|引き上げ)/u;
+const STRICT_ASK_RE = /承認|上限|選んで|選択|どちらで|どれで|決めて|進めて(?:よい|いい|よろしい)|発注して(?:よい|いい|よろしい)|推奨|タップ/u;
 const DONE_RE = /完了しました|確定しました|購入しました|注文しました|送信しました|注文番号|注文No\.?/u;
 const AUTH_ONLY_RE = /本人認証|認証画面|パスワード|ログイン|サインイン|PayPay|3Dセキュア/u;
 const NON_REQUEST_RE = /記録がありません|了承しています|承認事項として扱いません|私の側で進め|新しい判断は要りません|判断は終わって|前提どおり|提示済み|承認済み|べきでした|判断が要る点はありません/u;
@@ -136,9 +137,9 @@ function paragraphs(text) {
   return result;
 }
 
-function purchaseRequestParagraph(text) {
+function purchaseRequestParagraph(text, askRe = ASK_RE) {
   if (!PRICE_RE.test(text)) return null;
-  return paragraphs(text).find(paragraph => PURCHASE_RE.test(paragraph) && ASK_RE.test(paragraph)
+  return paragraphs(text).find(paragraph => PURCHASE_RE.test(paragraph) && askRe.test(paragraph)
     && !DONE_RE.test(paragraph) && !AUTH_ONLY_RE.test(paragraph) && !NON_REQUEST_RE.test(paragraph)
     && !/^\s*&gt;/u.test(paragraph) && !/返信「[^」]*(?:注文|購入)[^」]*お願い/u.test(paragraph)) || null;
 }
@@ -151,19 +152,23 @@ function hasVendorPriceTable(text) {
   });
 }
 
-function structuralPurchaseRequest(text) {
+function structuralPurchaseRequest(text, askRe = ASK_RE) {
   const source = String(text ?? '');
   const structure = hasVendorPriceTable(source)
     || /^[\s　]*(?:\*\*|__)*選定\s*[:：]/mu.test(source)
     || /【同条件比較】/u.test(source);
-  return structure && PURCHASE_RE.test(source) && PRICE_RE.test(source) && ASK_RE.test(source)
+  return structure && PURCHASE_RE.test(source) && PRICE_RE.test(source) && askRe.test(source)
     && !DONE_RE.test(source) && !AUTH_ONLY_RE.test(source) && !NON_REQUEST_RE.test(source);
 }
 
 export function checkPurchaseCompare(text, opts = {}) {
   const source = String(text ?? '');
-  const requestParagraph = purchaseRequestParagraph(source);
-  const applies = Boolean(requestParagraph) || structuralPurchaseRequest(source);
+  const askRe = opts.strictAsk === true ? STRICT_ASK_RE : ASK_RE;
+  const requestParagraph = purchaseRequestParagraph(source, askRe);
+  const strictDocumentRequest = opts.strictAsk === true
+    && PURCHASE_RE.test(source) && PRICE_RE.test(source) && STRICT_ASK_RE.test(source)
+    && !DONE_RE.test(source) && !AUTH_ONLY_RE.test(source) && !NON_REQUEST_RE.test(source);
+  const applies = Boolean(requestParagraph) || structuralPurchaseRequest(source, askRe) || strictDocumentRequest;
   const kind = LIMIT_RE.test(source) ? 'limit-raise' : 'purchase';
   const findings = referenceFindings(source);
   if (!applies) return { ok: findings.every(item => item.severity !== 'reject'), applies: false, kind, table: null, findings };

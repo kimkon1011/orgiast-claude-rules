@@ -127,10 +127,28 @@ export function shouldAdvance(item, now, config) {
   return stageAt(item, tomorrowMorning, config) >= 3;
 }
 
-export function buildApprovalPost(item, now) {
-  const remaining = item.deadlineAt ? Math.round((Date.parse(item.deadlineAt) - now) / 60000) : null;
+export function sortApprovalItems(items) {
+  return [...items].sort((a, b) => {
+    const ad = a.deadlineAt ? Date.parse(a.deadlineAt) : Infinity;
+    const bd = b.deadlineAt ? Date.parse(b.deadlineAt) : Infinity;
+    if (ad !== bd) return ad - bd;
+    return Date.parse(a.firstSeenAt) - Date.parse(b.firstSeenAt);
+  });
+}
+
+export function buildApprovalPost(value, now) {
+  const items = sortApprovalItems(Array.isArray(value) ? value : [value]);
+  const first = items[0];
+  if (!first) throw new Error('承認待ちの対象が空です');
+  const remaining = first.deadlineAt ? Math.round((Date.parse(first.deadlineAt) - now) / 60000) : null;
   const head = remaining === null ? '期限未記入' : remaining < 0 ? `期限を${Math.abs(remaining)}分過ぎた` : `崩れる期限まであと${remaining}分`;
-  return `【自動の見張り・承認待ちの期限】ふわへ：${head}です。金さんへ今すぐ短く再提示してください（決める点と推奨を1行、押すボタンか返事の例つき）。承認待ち台帳に無ければ ${item.id} で登録してください。\n対象：${item.title}（${item.chatName} ${jst(item.firstSeenAt)} の提示）\n崩れる期限：${item.deadlineAt ? jst(item.deadlineAt) : '未記入'}（${item.deadlineBasis}）／遅れると：${item.consequence}\n金さんへ：この投稿は見張りの自動投稿です。返事はふわの再提示に対してで足ります。`;
+  const lines = items.slice(0, 5).map(item => {
+    const minutes = item.deadlineAt ? Math.round((Date.parse(item.deadlineAt) - now) / 60000) : null;
+    const left = minutes === null ? '期限なし' : minutes < 0 ? `${Math.abs(minutes)}分超過` : `残り${minutes}分`;
+    return `- ${item.id}｜${item.title}｜崩れる期限 ${item.deadlineAt ? jst(item.deadlineAt) : '未記入'}（${item.deadlineBasis}）｜${left}｜遅れると：${item.consequence}`;
+  });
+  if (items.length > 5) lines.push(`- ほか ${items.length - 5} 件は latest-approval-waiting-fuwa-chat.md を見て`);
+  return `【自動の見張り・承認待ちの期限】ふわへ：${head}です。金さんへ今すぐ短く再提示してください（決める点と推奨を1行、押すボタンか返事の例つき）。承認待ち台帳に無ければ下記 ID で登録してください。\n${lines.join('\n')}\n金さんへ：この投稿は見張りの自動投稿です。返事はふわの再提示に対してで足ります。`;
 }
 
 export function perDayKey(value) { const q = isoParts(value); return `${q.year}-${q.month}-${q.day}`; }

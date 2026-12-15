@@ -171,13 +171,17 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   if (options.approvalGate) {
     const { chatID, home, approvalGate } = options;
     if ((options.env || process.env).APPROVAL_CHAT_WATCH === 'off') throw new Error('承認待ち見張り送信停止');
+    if ((options.env || process.env).APPROVAL_CHAT_WATCH_POST === 'off') throw new Error('承認待ち見張り送信停止');
     const config = JSON.parse(fs.readFileSync(new URL('../config/approval-chat-watch.json', import.meta.url), 'utf8'));
     if (config.post === false) throw new Error('承認待ち見張り送信停止');
     const reports = (options.env || process.env).APPROVAL_CHAT_WATCH_REPORTS || path.join(home, 'gb-reports');
     const state = JSON.parse(fs.readFileSync(path.join(reports, 'approval-chat-watch', 'state.json'), 'utf8'));
-    const item = state.items?.[approvalGate.awId];
-    if (!item || item.status !== 'open' || item.chatID !== chatID || item.stage !== approvalGate.stage) throw new Error('承認待ち見張りの対象不正');
-    const expected = buildApprovalPost(item, clock().getTime());
+    if (!Array.isArray(approvalGate.awIds) || !approvalGate.awIds.length || !approvalGate.stages || typeof approvalGate.stages !== 'object'
+      || new Set(approvalGate.awIds).size !== approvalGate.awIds.length) throw new Error('承認待ち見張りの対象不正');
+    const items = approvalGate.awIds.map(id => state.items?.[id]);
+    if (items.some((item, index) => !item || item.status !== 'open' || item.chatID !== chatID
+      || item.stage !== approvalGate.stages[approvalGate.awIds[index]])) throw new Error('承認待ち見張りの対象不正');
+    const expected = buildApprovalPost(items, clock().getTime());
     if (expected !== options.text) throw new Error('承認待ち見張りの定型文が一致しません');
     const watchConfig = JSON.parse(fs.readFileSync(new URL('../config/ai-ask-interceptor.json', import.meta.url), 'utf8'));
     let chat = watchConfig.chats.find(c => c.chatID === chatID);
@@ -189,13 +193,15 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     }
     if (!chat) throw new Error('ふわの見張り対象外');
     const sourcePage = await readMessages(chatID, { limit: 100 });
-    const source = (sourcePage.items || []).find(m => String(m.id) === String(item.sourceMessageId));
-    if (!source || source.isSender !== false || source.isDeleted === true) throw new Error('ふわの元メッセージを確認できません');
+    for (const item of items) {
+      const source = (sourcePage.items || []).find(m => String(m.id) === String(item.sourceMessageId));
+      if (!source || source.isSender !== false || source.isDeleted === true) throw new Error('ふわの元メッセージを確認できません');
+    }
     checkRateLimit(chatID, home, { queueID: 'approval-chat-watch', maxPerChat: 5, maxTotal: Infinity });
     writePreSendPass({ chatID, text: options.text, home });
     const result = await send(chatID, options.text, {}, { env: { ...process.env, ...options.env, ORGIAST_HOME: home } });
     if (!result?.pendingMessageID) throw new Error('承認待ち見張りの受付IDがありません');
-    recordSend(chatID, result.pendingMessageID, 'approval-chat-watch', `${approvalGate.awId}:s${approvalGate.stage}`, home);
+    recordSend(chatID, result.pendingMessageID, 'approval-chat-watch', approvalGate.awIds.map(id => `${id}:s${approvalGate.stages[id]}`).join(','), home);
     return { ok: true, pendingMessageID: result.pendingMessageID };
   }
   if (options.cardGate || options.routeGate) {

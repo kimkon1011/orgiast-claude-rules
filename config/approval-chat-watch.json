@@ -11,7 +11,7 @@
   "quietHours": { "start": "23:00", "end": "07:00", "advanceFrom": "22:00" },
   "purchaseLead": { "daysBefore": 1, "at": "12:00" },
   "maxPostsPerRun": 3,
-  "maxPostsPerDay": 12,
+  "maxPostsPerDay": 6,
   "maxPushesPerItem": 3,
   "maxNoDeadlineStage3Posts": 2,
   "noDeadlineStopHours": 72,

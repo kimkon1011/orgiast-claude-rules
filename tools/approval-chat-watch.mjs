@@ -13,7 +13,7 @@ import { discoverChats } from './ai-ask-interceptor.mjs';
 import { createLlmJudge } from './lib/ask-classifier.mjs';
 import {
   plainText, askCandidate, progressCandidate, resolutionCandidate, registrationCandidate,
-  chatAwId, normalizeExtractedItem, stageAt, isQuiet, shouldAdvance, buildApprovalPost, jst, perDayKey,
+  chatAwId, normalizeExtractedItem, stageAt, isQuiet, shouldAdvance, buildApprovalPost, sortApprovalItems, jst, perDayKey,
 } from './lib/approval-chat-watch.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -300,9 +300,10 @@ export function renderStatus(state, mirror, now = new Date()) {
 }
 
 function event(dir, row) { append(path.join(dir, 'approval-chat-watch', 'events.jsonl'), JSON.stringify(row) + '\n'); }
-function push(dir, item, reason, now) {
-  const file = path.join(dir, 'push-outbox', `approval-chat-${item.id}.md`);
-  append(file, `\n## ${jst(now)}｜${reason}\n- ${item.id} ${item.title}\n- 崩れる期限: ${item.deadlineAt ? jst(item.deadlineAt) : '未記入'}\n`);
+function pushBatch(dir, rows, now) {
+  if (!rows.length) return;
+  const file = path.join(dir, 'push-outbox', `approval-chat-${perDayKey(now)}.md`);
+  append(file, `\n## ${jst(now)}｜${rows.length}件\n${rows.map(({ item, reason }) => `- ${item.id} ${item.title}｜${reason}｜崩れる期限: ${item.deadlineAt ? jst(item.deadlineAt) : '未記入'}`).join('\n')}\n`);
 }
 
 function dueRepeat(item, stage, now, config) {
@@ -327,7 +328,7 @@ async function findRegistration(item, messages, now, config, decisions) {
   return { status: 'pending', ref: null };
 }
 
-export async function processBatch(messages, { state, now, config, reports, post = false, deps = {} }) {
+export async function processBatch(messages, { state, now, config, reports, post = false, postSuppressed = false, deps = {} }) {
   const all = messages.map(normalize).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
   const decisions = deps.decisions;
   const result = { asks: 0, registrationMissing: 0, posts: 0, incidents: 0 };
@@ -404,12 +405,19 @@ export async function processBatch(messages, { state, now, config, reports, post
   let postBudget = config.maxPostsPerRun;
   const day = perDayKey(now);
   state.postsPerDay ||= {};
+  const pushRows = new Map();
+  const postCandidates = [];
   for (const item of Object.values(state.items).filter(x => x.status === 'open')) {
     const evidence = await findRegistration(item, all, now, config, decisions);
     if (evidence.status === 'registered') { item.registration = 'registered'; item.ledgerRef ||= evidence.ref; }
     else if (now - Date.parse(item.firstSeenAt) >= config.registerGraceMinutes * 60000 && item.registration === 'pending') {
       item.registration = 'missing'; result.registrationMissing++;
-      if (!item.registrationMissingPushed) { push(reports, item, '台帳登録漏れ', now); item.registrationMissingPushed = true; }
+      if (!item.registrationMissingPushed) {
+        const at = new Date(now).toISOString();
+        pushRows.set(item.id, { item, reason: '台帳登録漏れ' }); item.registrationMissingPushed = true;
+        item.lastActions.s2 = at; item.actionCounts.s2 = (item.actionCounts.s2 || 0) + 1;
+        event(reports, { at, type: 'push', stage: 2, reason: 'registration-missing', awId: item.id });
+      }
       event(reports, { at: new Date(now).toISOString(), type: 'registration-missing', awId: item.id });
     }
     const computed = stageAt(item, now, config);
@@ -422,21 +430,54 @@ export async function processBatch(messages, { state, now, config, reports, post
     item.stage = Math.max(item.stage || 1, computed, advance ? 3 : 1);
     item.maxStage = Math.max(item.maxStage || 1, item.stage);
     if (item.stage >= 2 && dueRepeat(item, 2, now, config)) {
-      push(reports, item, '段階2・再提示', now); item.lastActions.s2 = new Date(now).toISOString();
+      if (!pushRows.has(item.id)) pushRows.set(item.id, { item, reason: '段階2・再提示' });
+      item.lastActions.s2 = new Date(now).toISOString();
       item.actionCounts.s2 = (item.actionCounts.s2 || 0) + 1;
       event(reports, { at: item.lastActions.s2, type: 'push', stage: 2, awId: item.id });
     }
-    const stage = item.stage >= 4 ? 4 : 3;
-    const allowedToday = (state.postsPerDay[day] || 0) < config.maxPostsPerDay;
-    if ((item.stage >= 3 || advance) && postBudget > 0 && allowedToday && dueRepeat(item, stage, now, config) && (!isQuiet(now, config) || advance)) {
-      const text = buildApprovalPost(item, now), at = new Date(now).toISOString();
-      event(reports, { at, type: 'chat-post', stage, awId: item.id, posted: post, text });
-      if (post) await (deps.beeperSend || beeperSend)({ chatID: item.chatID, home: deps.home || os.homedir(), env: deps.env || process.env, text, approvalGate: { awId: item.id, stage } });
-      item.lastActions[`s${stage}`] = at; item.actionCounts[`s${stage}`] = (item.actionCounts[`s${stage}`] || 0) + 1; item.postedAt ||= at;
-      state.postsPerDay[day] = (state.postsPerDay[day] || 0) + 1;
-      if (stage === 4) { item.overdue = Date.parse(item.deadlineAt) <= now; if (deps.addInbox) await deps.addInbox(item); }
-      result.posts++; postBudget--;
+    if (item.stage >= 4 && !item.kimInboxQueuedAt && deps.addInbox) {
+      await deps.addInbox(item); item.kimInboxQueuedAt = new Date(now).toISOString();
+      item.overdue = Date.parse(item.deadlineAt) <= now;
     }
+    const stage = item.stage >= 4 ? 4 : 3;
+    if (!postSuppressed && (item.stage >= 3 || advance) && dueRepeat(item, stage, now, config) && (!isQuiet(now, config) || advance)) {
+      postCandidates.push({ item, stage, newlyAdvanced: advance && computed < 3 });
+    }
+  }
+  pushBatch(reports, [...pushRows.values()], now);
+  const byChat = new Map();
+  for (const candidate of postCandidates) {
+    const rows = byChat.get(candidate.item.chatID) || [];
+    rows.push(candidate); byChat.set(candidate.item.chatID, rows);
+  }
+  const advanceAt = Date.parse(`${day}T${config.quietHours.advanceFrom}:00+09:00`);
+  const reserveAdvancePost = now < advanceAt && Object.values(state.items).some(item => item.status === 'open'
+    && stageAt(item, now, config) < 3 && shouldAdvance(item, advanceAt, config));
+  const dailyLimit = Math.max(0, config.maxPostsPerDay - (reserveAdvancePost ? 1 : 0));
+  const chatGroups = [...byChat.entries()].sort(([, a], [, b]) => {
+    const aa = a.some(row => row.newlyAdvanced), ba = b.some(row => row.newlyAdvanced);
+    if (aa !== ba) return aa ? -1 : 1;
+    const earliest = rows => Math.min(...rows.map(row => row.item.deadlineAt ? Date.parse(row.item.deadlineAt) : Infinity));
+    return earliest(a) - earliest(b);
+  });
+  for (const [chatID, rows] of chatGroups) {
+    if (postBudget <= 0 || (state.postsPerDay[day] || 0) >= dailyLimit) break;
+    if (!rows.some(row => row.item.deadlineAt)) continue;
+    const ordered = sortApprovalItems(rows.map(row => row.item));
+    const stages = Object.fromEntries(rows.map(row => [row.item.id, row.stage]));
+    const text = buildApprovalPost(ordered, now), at = new Date(now).toISOString();
+    event(reports, { at, type: 'chat-post', stage: Math.max(...Object.values(stages)), awIds: ordered.map(item => item.id), stages, posted: post, text });
+    if (post) {
+      saveJson(path.join(reports, 'approval-chat-watch', 'state.json'), state);
+      await (deps.beeperSend || beeperSend)({ chatID, home: deps.home || os.homedir(), env: deps.env || process.env, text,
+        approvalGate: { awIds: ordered.map(item => item.id), stages } });
+    }
+    for (const item of ordered) {
+      const stage = stages[item.id];
+      item.lastActions[`s${stage}`] = at; item.actionCounts[`s${stage}`] = (item.actionCounts[`s${stage}`] || 0) + 1; item.postedAt ||= at;
+    }
+    state.postsPerDay[day] = (state.postsPerDay[day] || 0) + 1;
+    result.posts++; postBudget--;
   }
   return result;
 }
@@ -543,7 +584,8 @@ export async function runOnce(args, deps = {}) {
   }
   const messages = selectRunMessages(discoveredMessages, { initial: isInitialRun, now, lookbackMinutes: config.initialLookbackMinutes });
   const decisions = deps.decisions || createDecisionEngine({ config, cacheFile: path.join(reports, 'approval-chat-watch', 'cache.json'), llm: deps.llm, llm2: deps.llm2, maxCalls: config.maxLlmCallsPerRun, createJudge: deps.createJudge });
-  await processBatch(messages, { state, now: now.getTime(), config, reports, post: args.post && config.post !== false,
+  const postingDisabled = config.post === false || env.APPROVAL_CHAT_WATCH_POST === 'off';
+  await processBatch(messages, { state, now: now.getTime(), config, reports, post: args.post && !postingDisabled, postSuppressed: postingDisabled,
     deps: { ...deps, decisions, home: deps.home, env, addInbox: deps.addInbox || (async item => addItem(deps.home || os.homedir(), { kind: 'info', source: 'approval-chat-watch', dedupeKey: `approval-chat:${item.id}:s4`, text: `${item.id} ${item.title}` })) } });
   publish(reports, state, now); return 0;
 }

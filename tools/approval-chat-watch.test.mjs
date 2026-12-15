@@ -29,6 +29,16 @@ function fakeDecisions() {
   };
 }
 
+function openItem(id, { chatID = 'batch-chat', firstSeenAt = '2026-12-15T08:00:00+09:00', deadlineAt = '2026-12-15T18:00:00+09:00' } = {}) {
+  return { id, sourceMessageId: `source-${id}`, sourceText: id, chatID, chatName: 'ふわ', title: `件名${id}`, firstSeenAt,
+    deadlineAt, deadlineBasis: 'テスト期限', consequence: `後続${id}が崩れる`, status: 'open', stage: 1, maxStage: 1,
+    registration: 'registered', ledgerRef: '#1', lastActions: {}, actionCounts: {} };
+}
+
+function seededState(items) {
+  return { version: 4, items: Object.fromEntries(items.map(item => [item.id, item])), incidents: [], seen: [], cursors: {}, postsPerDay: {} };
+}
+
 function batchReply(prompt, verdict = () => ({ isAsk: false, isProgressQuestion: false, items: [] })) {
   const rows = JSON.parse(prompt.slice(prompt.indexOf('発言一覧: ') + '発言一覧: '.length));
   return JSON.stringify({ results: rows.map(row => ({ id: row.id, ...verdict(row) })) });
@@ -288,6 +298,62 @@ test('期限なしは段階3投稿2回、push3回、72時間で見張り終了',
   assert.ok((item.actionCounts.s2 || 0) <= 3);
   assert.ok((item.actionCounts.s3 || 0) <= 2);
   assert.ok(result.events.some(x => x.type === 'watch-ended'));
+});
+
+test('同じ回・同じチャットの段階3を1通にまとめ、期限の近い順にする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-batch-post-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const items = [openItem('AW-LATE', { deadlineAt: '2026-12-15T20:00:00+09:00' }), openItem('AW-OVER', { deadlineAt: '2026-12-15T11:00:00+09:00' }), openItem('AW-NEAR', { deadlineAt: '2026-12-15T13:00:00+09:00' })];
+  const state = seededState(items), now = Date.parse('2026-12-15T12:00:00+09:00');
+  const result = await processBatch([], { state, now, config: { ...CONFIG, maxPostsPerRun: 10 }, reports: dir, deps: { decisions: fakeDecisions() } });
+  assert.equal(result.posts, 1);
+  const event = JSON.parse(fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).at(-1));
+  assert.deepEqual(event.awIds, ['AW-OVER', 'AW-NEAR', 'AW-LATE']);
+  assert.ok(event.text.indexOf('AW-OVER') < event.text.indexOf('AW-NEAR') && event.text.indexOf('AW-NEAR') < event.text.indexOf('AW-LATE'));
+});
+
+test('6件のまとめ本文は5件と「ほか 1 件」にする', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-batch-five-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const items = Array.from({ length: 6 }, (_, index) => openItem(`AW-${index}`, { deadlineAt: `2026-12-15T${index + 13}:00:00+09:00` }));
+  await processBatch([], { state: seededState(items), now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } });
+  const text = JSON.parse(fs.readFileSync(path.join(dir, 'approval-chat-watch', 'events.jsonl'), 'utf8').trim().split(/\r?\n/).at(-1)).text;
+  assert.match(text, /ほか 1 件は latest-approval-waiting-fuwa-chat\.md を見て/);
+  assert.doesNotMatch(text, /AW-5｜/);
+});
+
+test('期限なしだけは投稿せず、登録猶予後にまとめpushだけ出す', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-no-deadline-push-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const item = { ...openItem('AW-NONE', { firstSeenAt: '2026-12-15T08:00:00+09:00', deadlineAt: null }), registration: 'pending', ledgerRef: null };
+  const state = seededState([item]);
+  let result = await processBatch([], { state, now: Date.parse('2026-12-15T08:19:00+09:00'), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } });
+  assert.equal(result.posts, 0); assert.equal(fs.existsSync(path.join(dir, 'push-outbox')), false);
+  result = await processBatch([], { state, now: Date.parse('2026-12-15T08:20:00+09:00'), config: CONFIG, reports: dir, deps: { decisions: fakeDecisions() } });
+  assert.equal(result.posts, 0);
+  const files = fs.readdirSync(path.join(dir, 'push-outbox'));
+  assert.deepEqual(files, ['approval-chat-2026-12-15.md']);
+  assert.equal((fs.readFileSync(path.join(dir, 'push-outbox', files[0]), 'utf8').match(/^## /gm) || []).length, 1);
+});
+
+test('post停止中も段階4をkim-inboxへ1件1回だけ積む', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-inbox-without-post-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const state = seededState([openItem('AW-S4', { deadlineAt: '2026-12-15T12:30:00+09:00' })]);
+  let inbox = 0;
+  const args = { state, now: Date.parse('2026-12-15T12:00:00+09:00'), config: CONFIG, reports: dir, postSuppressed: true,
+    deps: { decisions: fakeDecisions(), addInbox: async () => { inbox++; } } };
+  await processBatch([], args); await processBatch([], args);
+  assert.equal(inbox, 1); assert.equal(state.postsPerDay['2026-12-15'] || 0, 0);
+});
+
+test('まとめ投稿は1日6通で止まる', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-six-per-day-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const items = Array.from({ length: 7 }, (_, index) => openItem(`AW-CAP-${index}`, { chatID: `chat-${index}`, deadlineAt: '2026-12-15T18:00:00+09:00' }));
+  const state = seededState(items);
+  const result = await processBatch([], { state, now: Date.parse('2026-12-15T12:00:00+09:00'), config: { ...CONFIG, maxPostsPerRun: 10 }, reports: dir, deps: { decisions: fakeDecisions() } });
+  assert.equal(result.posts, 6); assert.equal(state.postsPerDay['2026-12-15'], 6);
 });
 
 test('resolve は --by 無しを拒否する', async () => {

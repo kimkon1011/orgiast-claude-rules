@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 
 const JST = 'Asia/Tokyo';
 const ASK_RE = /(承認|判断|可否|決めて|選んで|押して|送ってよければ|よろしいですか|いただければ|一言ください|上限|台帳|締切まで|期限まで|進めてよい|確認.*ボタン)/u;
+const REQUEST_RE = /(ください|下さい|ますか|でしょうか|よろしいですか|お願いします|いただければ|いただけますか|可否|押して|選んで|決めて|一言|ご判断|ご承認|判断が要る|判断が必要|上限[:：]|台帳(?:へ|に)\s*#\d+|ボタン)/u;
 const PROGRESS_RE = /(完了|済み|した[？?]?|大丈夫|放置|進捗|その後|どうなって|まだ|おくれ|遅れ)/u;
+const QUESTION_RE = /(？|\?|かな|ですか|ますか|どう|どこ|まだ|放置)/u;
 const RESOLUTION_RE = /(承認|却下|やめ|進めて|送って|購入|注文|変更|完了|送信済み|取り下げ)/u;
 const REGISTRATION_RE = /#\d+.*(?:承認待ち台帳|台帳)|(?:承認待ち台帳|台帳).*#\d+/u;
 
@@ -11,8 +13,8 @@ export const plainText = value => String(value ?? '')
   .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
 
-export const askCandidate = text => ASK_RE.test(plainText(text));
-export const progressCandidate = text => PROGRESS_RE.test(plainText(text));
+export const askCandidate = text => ASK_RE.test(plainText(text)) && REQUEST_RE.test(plainText(text));
+export const progressCandidate = text => PROGRESS_RE.test(plainText(text)) && QUESTION_RE.test(plainText(text));
 export const resolutionCandidate = text => RESOLUTION_RE.test(plainText(text));
 export const registrationCandidate = text => REGISTRATION_RE.test(plainText(text));
 

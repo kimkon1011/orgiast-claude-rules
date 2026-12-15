@@ -148,6 +148,7 @@ export function createLlmJudge(provider, { execute = promisify(execFile), llmCap
       const message = String(error?.stderr || error?.message || '');
       const wrapped = new Error('LLM判定を取得できません');
       if (message.includes('[rate-cap]')) wrapped.code = 'rate_cap';
+      if (message.includes('[daily-cap]')) wrapped.code = 'daily_cap';
       throw wrapped;
     }
     finally { fs.rmSync(dir, { recursive: true, force: true }); }

@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { askCandidate, chatAwId, normalizeExtractedItem, shouldAdvance } from './lib/approval-chat-watch.mjs';
-import { createDecisionEngine, replay, main, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
+import { askCandidate, progressCandidate, chatAwId, normalizeExtractedItem, shouldAdvance } from './lib/approval-chat-watch.mjs';
+import { createDecisionEngine, replay, evaluate, main, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
 import { createLlmJudge } from './lib/ask-classifier.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -29,12 +29,30 @@ function fakeDecisions() {
   };
 }
 
+function batchReply(prompt, verdict = () => ({ isAsk: false, isProgressQuestion: false, items: [] })) {
+  const rows = JSON.parse(prompt.slice(prompt.indexOf('発言一覧: ') + '発言一覧: '.length));
+  return JSON.stringify({ results: rows.map(row => ({ id: row.id, ...verdict(row) })) });
+}
+
 test('候補、ID、未来の必着から期限を逆算する', () => {
-  assert.equal(askCandidate(FIX[0].text), true);
+  assert.equal(askCandidate('備品購入の承認をお願いします。'), true);
   assert.match(chatAwId('c', 'm', 0), /^AW-CHAT-[0-9a-f]{8}$/);
   const item = normalizeExtractedItem(askVerdict.items[0], FIX[0], CONFIG);
   assert.equal(item.deadlineAt, '2026-12-15T03:00:00.000Z');
   assert.equal(normalizeExtractedItem({ ...askVerdict.items[0], deadlineAt: '2020-01-01T00:00:00+09:00' }, FIX[0], CONFIG).deadlineAt, '2026-12-15T03:00:00.000Z');
+});
+
+test('実コーパスの依頼陽性14件と進捗確認陽性6件が前段を通る', () => {
+  const dir = 'C:\\Users\\USER\\gb-reports\\kaizen-K044-testset';
+  const cases = JSON.parse(fs.readFileSync(path.join(dir, 'cases-real.json'), 'utf8'));
+  const corpus = JSON.parse(fs.readFileSync(path.join(dir, 'corpus-muse-20261212-15.json'), 'utf8')).messages;
+  const byId = new Map(corpus.map(message => [String(message.id), message]));
+  const askIds = [...cases.asks.filter(row => row.expect).map(row => String(row.id)), '70481', '72009', '72194', '73241', '73487', '71067'];
+  assert.equal(askIds.length, 14);
+  for (const id of askIds) assert.equal(askCandidate(byId.get(id)?.text), true, `ask ${id}`);
+  const progressIds = cases.progressQuestions.filter(row => row.expect).map(row => String(row.id));
+  assert.equal(progressIds.length, 6);
+  for (const id of progressIds) assert.equal(progressCandidate(byId.get(id)?.text), true, `progress ${id}`);
 });
 
 test('本文にない期限を捨て、本文にある必着から購入期限を逆算する', () => {
@@ -80,28 +98,86 @@ test('分類上限450と approval-chat-watch のジョブ名を子プロセス�
   assert.equal(childEnv.ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR, '450');
 });
 
-test('1回40呼び出しで止め、保留より先へカーソルを進めず、初回は30分だけ見る', async t => {
+test('12件の候補を8件ずつ2回で判定し、発言IDごとにキャッシュする', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-run-cap-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let calls = 0;
-  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'), maxCalls: CONFIG.maxLlmCallsPerRun,
-    llm: async () => { calls++; return '{"isAsk":false,"isProgressQuestion":false,"items":[]}'; },
+  const cacheFile = path.join(dir, 'cache.json');
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile,
+    llm: async prompt => { calls++; return batchReply(prompt); },
     llm2: async () => { throw new Error('unexpected fallback'); } });
-  const messages = Array.from({ length: 45 }, (_, index) => ({ chatID: 'cap-chat', chat: '案件', id: `m${index}`,
+  const messages = Array.from({ length: 12 }, (_, index) => ({ chatID: `chat-${index}`, chatName: '案件', id: `m${index}`,
     ts: new Date(Date.parse('2026-12-15T09:00:00+09:00') + index * 1000).toISOString(), fromKim: false, text: '承認をお願いします' }));
-  const state = { version: 3, items: {}, incidents: [], seen: [], cursors: {} };
-  await processBatch(messages, { state, now: Date.parse('2026-12-15T10:00:00+09:00'), config: CONFIG, reports: dir, deps: { decisions } });
-  assert.equal(calls, 40);
-  assert.equal(state.seen.length, 40);
-  assert.equal(state.cursors['cap-chat'].id, 'm39');
-  assert.equal(state.deferredCount, 5);
-  assert.match(renderStatus(state, false), /判定保留: 5件/);
+  await decisions.prime(messages);
+  assert.equal(calls, 2);
+  for (const message of messages) assert.equal((await decisions.analyze(message)).isAsk, false);
+  assert.equal(calls, 2);
+  const cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+  assert.equal(Object.values(cache).filter(row => row['v3:analysis']).length, 12);
   const selected = selectRunMessages([
     { id: 'old', ts: '2026-12-15T09:29:59+09:00' },
     { id: 'edge', ts: '2026-12-15T09:30:00+09:00' },
     { id: 'new', ts: '2026-12-15T09:59:00+09:00' },
   ], { initial: true, now: '2026-12-15T10:00:00+09:00', lookbackMinutes: CONFIG.initialLookbackMinutes });
   assert.deepEqual(selected.map(x => x.id), ['edge', 'new']);
+});
+
+test('候補1件は10分たつまで判定しない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-batch-wait-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let calls = 0;
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async prompt => { calls++; return batchReply(prompt); }, llm2: async () => { throw new Error('unexpected fallback'); } });
+  const message = { chatID: 'wait-chat', chatName: '案件', id: 'wait-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' };
+  const state = { version: 4, items: {}, incidents: [], seen: [], cursors: {} };
+  await processBatch([message], { state, now: Date.parse('2026-12-15T09:09:59+09:00'), config: CONFIG, reports: dir, deps: { decisions } });
+  assert.equal(calls, 0);
+  assert.equal(state.deferredCount, 1);
+  await processBatch([message], { state, now: Date.parse('2026-12-15T09:10:00+09:00'), config: CONFIG, reports: dir, deps: { decisions } });
+  assert.equal(calls, 1);
+  assert.equal(state.deferredCount, 0);
+});
+
+test('日次150回で止め、保留件数を表示し、kim-inbox通知は同日1回だけ', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-daily-budget-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let calls = 0, notifications = 0;
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async prompt => { calls++; return batchReply(prompt); }, llm2: async () => { throw new Error('unexpected fallback'); } });
+  const messages = Array.from({ length: 1208 }, (_, index) => ({ chatID: `budget-${index}`, chatName: '案件', id: `budget-${index}`,
+    ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' }));
+  const state = { version: 4, items: {}, incidents: [], seen: [], cursors: {} };
+  await processBatch(messages, { state, now: Date.parse('2026-12-15T10:00:00+09:00'), config: CONFIG, reports: dir,
+    deps: { decisions, addInbox: async () => { notifications++; } } });
+  assert.equal(calls, 150);
+  assert.equal(state.llmUsageByDay['2026-12-15'].calls, 150);
+  assert.equal(state.deferredCount, 8);
+  assert.equal(notifications, 1);
+  assert.match(renderStatus(state, false, new Date('2026-12-15T10:00:00+09:00')), /今日の LLM 使用 150\/150・保留 8件/);
+  await processBatch(messages, { state, now: Date.parse('2026-12-15T10:05:00+09:00'), config: CONFIG, reports: dir,
+    deps: { decisions, addInbox: async () => { notifications++; } } });
+  assert.equal(calls, 150);
+  assert.equal(notifications, 1);
+});
+
+test('[daily-cap] 後は同日中に再試行しない', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-provider-cap-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let calls = 0, notifications = 0;
+  const dailyCap = Object.assign(new Error('[daily-cap] reached'), { code: 'daily_cap' });
+  const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
+    llm: async () => { calls++; throw dailyCap; }, llm2: async () => { calls++; return '{}'; } });
+  const messages = Array.from({ length: 16 }, (_, index) => ({ chatID: `provider-${index}`, chatName: '案件', id: `provider-${index}`,
+    ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' }));
+  const state = { version: 4, items: {}, incidents: [], seen: [], cursors: {} };
+  const args = { state, now: Date.parse('2026-12-15T10:00:00+09:00'), config: CONFIG, reports: dir,
+    deps: { decisions, addInbox: async () => { notifications++; } } };
+  await processBatch(messages, args);
+  await processBatch(messages, args);
+  assert.equal(calls, 1);
+  assert.equal(notifications, 1);
+  assert.equal(state.deferredCount, 16);
+  assert.equal(state.llmUsageByDay['2026-12-15'].blocked, true);
 });
 
 test('月末でも翌朝の前倒し判定が壊れない', () => {
@@ -115,32 +191,12 @@ test('LLMは一次失敗時だけ二次へ進み、発言ID単位でキャッシ
   let primary = 0, secondary = 0;
   const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
     llm: async () => { primary++; throw new Error('down'); },
-    llm2: async () => { secondary++; return JSON.stringify(askVerdict); } });
-  const message = { ...FIX[0], fromKim: false };
+    llm2: async prompt => { secondary++; return batchReply(prompt, () => askVerdict); } });
+  const message = { ...FIX[0], text: '購入の承認をお願いします', fromKim: false };
+  await decisions.prepare([message]);
   assert.equal((await decisions.analyze(message)).isAsk, true);
   assert.equal((await decisions.analyze(message)).isAsk, true);
   assert.deepEqual([primary, secondary], [1, 1]);
-});
-
-test('LLM上限はキャッシュ命中を数えず、未キャッシュ判定だけを数える', async t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-cache-cap-test-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const cacheFile = path.join(dir, 'cache.json');
-  const cached = Object.fromEntries(Array.from({ length: 45 }, (_, index) => [`cached-${index}`, { 'v2:analysis': { isAsk: false, isProgressQuestion: false, items: [] } }]));
-  fs.writeFileSync(cacheFile, JSON.stringify(cached));
-  let calls = 0;
-  const decisions = createDecisionEngine({ config: CONFIG, cacheFile, maxCalls: 1,
-    llm: async () => { calls++; return '{"isAsk":false,"isProgressQuestion":false,"items":[]}'; },
-    llm2: async () => { throw new Error('unexpected fallback'); } });
-  for (let index = 0; index < 45; index++) {
-    const verdict = await decisions.analyze({ chatID: 'cache-chat', id: `cached-${index}`, ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' });
-    assert.equal(verdict.isAsk, false);
-  }
-  assert.equal(calls, 0);
-  assert.equal(decisions.usage().calls, 0);
-  await decisions.analyze({ chatID: 'cache-chat', id: 'uncached', ts: '2026-12-15T09:01:00+09:00', fromKim: false, text: '承認をお願いします' });
-  assert.equal(calls, 1);
-  assert.equal(decisions.usage().calls, 1);
 });
 
 test('台帳登録報告は LLM が非依頼としても番号ごとに登録済みの承認待ちにする', async t => {
@@ -149,7 +205,8 @@ test('台帳登録報告は LLM が非依頼としても番号ごとに登録済
   const message = { chatID: 'ledger-chat', chatName: '金さん', id: 'ledger-99', ts: '2026-12-15T08:00:00+09:00', fromKim: false,
     text: 'EC-019-004（差し替え版）：承認待ち台帳へ #99 として全文登録しました。対象は push・PR・マージ・本番デプロイと権限付与で、期限は12月16日 18:00。' };
   const decisions = createDecisionEngine({ config: CONFIG, cacheFile: path.join(dir, 'cache.json'),
-    llm: async () => '{"isAsk":false,"isProgressQuestion":false,"items":[]}', llm2: async () => { throw new Error('unexpected fallback'); } });
+    llm: async prompt => batchReply(prompt), llm2: async () => { throw new Error('unexpected fallback'); } });
+  await decisions.prepare([message]);
   const analysis = await decisions.analyze(message);
   assert.equal(analysis.isAsk, true);
   const state = { version: 3, items: {}, incidents: [], seen: [], cursors: {} };
@@ -175,6 +232,24 @@ test('replay は同じエンジンで登録漏れ・前倒し投稿・事故候�
   assert.ok(fs.readFileSync(path.join(dir, 'summary.md'), 'utf8').includes('承認待ち全件'));
 });
 
+test('eval と replay は approval-chat-watch-eval のジョブ名を使う', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-eval-job-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const jobs = [];
+  const createJudge = (_provider, options) => {
+    jobs.push(options.job);
+    return async prompt => prompt.includes('発言一覧: ') ? batchReply(prompt)
+      : prompt.includes('{"matches":[]}') ? '{"matches":[]}' : '{"match":false,"reason":""}';
+  };
+  await replay({ messages: [{ chatID: 'job', chatName: '案件', id: 'job-1', ts: '2026-12-15T09:00:00+09:00', fromKim: false, text: '承認をお願いします' }],
+    corpus: path.join(dir, 'unused.json'), from: '2026-12-15T09:00:00+09:00', to: '2026-12-15T09:15:00+09:00', step: 5, out: path.join(dir, 'replay'),
+    config: CONFIG, deps: { createJudge, cacheFile: path.join(dir, 'replay-cache.json') } });
+  await evaluate('C:\\Users\\USER\\gb-reports\\kaizen-K044-testset', CONFIG,
+    { createJudge, cacheFile: path.join(dir, 'eval-cache.json') });
+  assert.ok(jobs.length >= 4);
+  assert.deepEqual([...new Set(jobs)], ['approval-chat-watch-eval']);
+});
+
 test('replay は初回 lookback を使わず期間の前半から未処理発言を古い順に処理する', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-replay-lookback-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -195,7 +270,7 @@ test('replay は初回 lookback を使わず期間の前半から未処理発言
   };
   const result = await replay({ messages, corpus: path.join(dir, 'unused.json'), from: '2026-12-15T10:00:00+09:00',
     to: '2026-12-15T10:05:00+09:00', step: 5, out: dir, config: CONFIG, deps: { decisions } });
-  assert.deepEqual(primed, ['early', 'later']);
+  assert.deepEqual(primed, []);
   assert.deepEqual(result.state.seen, ['same-chat:before', 'same-chat:early', 'same-chat:later']);
   assert.ok(result.events.some(event => event.type === 'ask-detected' && event.messageId === 'early'));
 });

@@ -19,5 +19,8 @@
   "llm2Provider": "mistral",
   "llmCapPerHour": 450,
   "maxLlmCallsPerRun": 40,
+  "analysisBatchSize": 8,
+  "analysisBatchWaitMinutes": 10,
+  "dailyLlmBudget": 150,
   "initialLookbackMinutes": 30
 }

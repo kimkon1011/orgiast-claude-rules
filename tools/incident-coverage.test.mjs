@@ -47,10 +47,10 @@ test('covered/pending/overdue/uncovered/broken/orphan を判定する', t => {
   assert.equal(fresh.counts.uncovered, 2);
 });
 
-test('実物の対応表は別案件29〜31と未登録34/37〜39/41を除いて連番で、fixture/test/RT参照がすべて解決する', () => {
+test('実物の対応表は別案件29〜31と未登録34/37〜39/41/46〜49を除いて連番で、fixture/test/RT参照がすべて解決する', () => {
   const keys = Object.keys(realCoverage.entries).map(Number);
-  // HANDOFF: 34/37〜39/41 は今回の対象外で未登録。参照の解決は全登録番号を検査する。
-  const excluded = new Set([29, 30, 31, 34, 37, 38, 39, 41]);
+  // 46〜49 は K-050 の対象外で未登録。参照の解決は全登録番号を検査する。
+  const excluded = new Set([29, 30, 31, 34, 37, 38, 39, 41, 46, 47, 48, 49]);
   assert.deepEqual(keys.filter(no => !excluded.has(no)), Array.from({ length: Math.max(...keys) }, (_, i) => i + 1).filter(no => !excluded.has(no)));
   assert.deepEqual(realCoverage.entries['32'].covers, [
     { type: 'test', path: 'tools/confidential-attachment.test.mjs' },
@@ -61,6 +61,8 @@ test('実物の対応表は別案件29〜31と未登録34/37〜39/41を除いて
   const result = checkCoverage({ list, coverage: realCoverage, repoRoot: ROOT, now: '2026-12-12T22:00:00+09:00', listModifiedTime: '2026-12-12T21:00:00+09:00' });
   assert.equal(result.counts.broken, 0);
   assert.equal(result.counts.orphan, 0);
+  assert.ok(realCoverage.entries['50'].covers.some(row => row.type === 'test' && row.path === 'tools/original-text-check.test.mjs'));
+  assert.ok(realCoverage.entries['50'].covers.some(row => row.type === 'rt' && row.id === 'RT-36'));
 });
 
 test('事故23は実装待ちではなくI23全7文・実テスト・RT-26でcoveredになる', () => {

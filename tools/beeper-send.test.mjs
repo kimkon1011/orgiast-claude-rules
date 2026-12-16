@@ -15,6 +15,7 @@ import { checkPreSendReply } from './lib/pre-send-reply-check.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 import { buildKimPost as buildLedgerPost, transition as ledgerTransition } from './lib/send-ledger.mjs';
 import { approved as ledgerFixture, clock as ledgerClock } from './test-fixtures/send-ledger/helpers.mjs';
+import { aiTextHash } from './lib/ai-send-evidence.mjs';
 
 test('sendLedgerGate reconstructs persisted notification and rejects a one-character edit or wrong destination', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-beeper-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -36,6 +37,8 @@ test('sendLedgerGate reconstructs persisted notification and rejects a one-chara
   assert.equal((await beeperSend(options, deps)).ok, true); assert.equal(sends, 1);
   await assert.rejects(beeperSend(options, deps), /送信試行済み/); assert.equal(sends, 1);
   assert.match(fs.readFileSync(path.join(home, '.claude', 'reply-queue', 'beeper-send-log.jsonl'), 'utf8'), /"queueID":"send-ledger"/);
+  const logged = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'reply-queue', 'beeper-send-log.jsonl'), 'utf8'));
+  assert.equal(logged.textHash, aiTextHash(text)); assert.equal(logged.messageID, 'mock-ledger-notice'); assert.equal(logged.text, undefined);
   blocked.status = 'sent_verified'; save(); await assert.rejects(beeperSend(options, deps), /対象不正/);
 });
 

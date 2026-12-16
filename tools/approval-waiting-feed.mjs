@@ -34,7 +34,7 @@ async function main() {
       const input = JSON.parse(await readStdinWithTimeout(2000));
       recordFromStop(input, { readText: readAssistantText, readFirstHuman: readFirstHumanText, allowFormat });
     } catch (error) {
-      if (error?.code === 'NUMBERING_FORMAT') { console.error(error.message); process.exitCode = 2; }
+      if (['NUMBERING_FORMAT', 'KIM_OP_FORMAT'].includes(error?.code)) { console.error(error.message); process.exitCode = 2; }
       /* Stop hook remains fail-open for unrelated errors. */
     }
     return;

@@ -314,6 +314,18 @@ for (const item of fixture.incidents.filter(item => item.expect)) test(`事故 $
   assert.equal(classified.need, item.expect.need);
 });
 
+test('事故48：LLM二者が見逃しても金さんの操作案をhardで差し戻す', async t => {
+  const text = '1. AIが直接送る。金さんの手間はゼロです。\n2. 金さんが099のセッションをスマホで開いて「送って」と返す。\n人の手間を犠牲にしていないか？ していません。';
+  const classify = text => classifyMessage(text, { llm: async () => '{"items":[]}', llm2: async () => '{"items":[]}' });
+  const result = await classify(text);
+  assert.equal(result.judges.decidedBy, 'hard'); assert.equal(result.need, 'action');
+  const s = setup(t, { listMessages: async () => ({ items: [message('i48', text)] }), classifyMessage: classify,
+    readApprovals: () => [approval()], resolveNeed: async () => ({ resolved: false, routes: [], masked: null }) }, { mode: 'enforce' });
+  await run(s.opts, s.deps);
+  assert.equal(s.sent.length, 1);
+  assert(s.sent[0].interceptor.entries.some(x => x.row.kinds.includes('ASK_KIM') && x.row.judges.decidedBy === 'hard'));
+});
+
 test('事故25：interceptor は未実行の文案と対応案を hard で差し戻す', async t => {
   const text = fixture.incidents.find(x => x.id === 'I25').text;
   const s = setup(t, { listMessages: async () => ({ items: [message('i25', text, { timestamp: '2026-12-12T11:47:53Z' })] }),

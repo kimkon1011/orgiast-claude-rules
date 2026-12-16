@@ -43,12 +43,15 @@ export async function checkExternalLinks(text, dependencies = {}) {
 const VIEW_ROLES = new Set(['reader', 'commenter', 'writer', 'fileOrganizer', 'organizer', 'owner']);
 const INTERNAL_DOMAIN = 'orgiast.jp';
 
-function hasInternalRecipientAccess(activePermissions, email) {
+function hasRecipientAccess(activePermissions, email) {
   const normalizedEmail = email.toLowerCase();
+  const isInternal = normalizedEmail.endsWith(`@${INTERNAL_DOMAIN}`);
   return activePermissions.some(permission => {
     if (!VIEW_ROLES.has(permission.role)) return false;
     const permissionEmail = permission.emailAddress?.toLowerCase();
-    if ((permission.type === 'user' || permission.type === 'group') && permissionEmail === normalizedEmail) return true;
+    if (permission.type === 'user' && permissionEmail === normalizedEmail) return true;
+    if (!isInternal) return false;
+    if (permission.type === 'group' && permissionEmail === normalizedEmail) return true;
     return permission.type === 'domain' &&
       (permission.domain?.toLowerCase() === INTERNAL_DOMAIN || permissionEmail === INTERNAL_DOMAIN);
   });
@@ -118,8 +121,7 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
           (!p.expirationTime || Date.parse(p.expirationTime) > Date.now()));
         // Form ACLs do not prove that the recipient-facing form is published.
         if (check.mimeType !== 'application/vnd.google-apps.form' && recipients.length &&
-            recipients.every(email => email.toLowerCase().endsWith(`@${INTERNAL_DOMAIN}`)) &&
-            recipients.every(email => hasInternalRecipientAccess(active, email))) {
+            recipients.every(email => hasRecipientAccess(active, email))) {
           check.ok = true;
           checks.push(check);
           continue;

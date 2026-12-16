@@ -481,6 +481,12 @@ test('live ACL passes internal recipients covered by matching group and domain g
   assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'pass');
 });
 
+test('live ACL preserves access for an external recipient with a matching user grant', async () => {
+  const recipients = ['a@example.com'];
+  const permissions = [{ type: 'user', emailAddress: 'a@example.com', role: 'reader' }];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'pass');
+});
+
 test('live ACL still blocks when any recipient is external', async () => {
   const recipients = ['keiri2@orgiast.jp', 'outside@example.com'];
   const permissions = [

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const MODEL_NAMES = {
   astra: 'GPT-6.3 Astra',
@@ -160,8 +160,7 @@ export function runCli(args = process.argv.slice(2)) {
   return 0;
 }
 
-const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (isDirectRun) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = runCli();
   } catch (error) {

@@ -20,6 +20,7 @@ function formatNumber(value) {
 
 function formatLocalTime(date) {
   const parts = new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

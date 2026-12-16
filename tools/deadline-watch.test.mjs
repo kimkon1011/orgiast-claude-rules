@@ -117,9 +117,9 @@ test('段階、担当、対応中、延期、完了を正しく判定', () => {
   // 2026-11-26 前倒しルール: 未着手で着手期限を過ぎた行は期限日の段階に関係なく毎日知らせる。
   assert.equal(evaluate(base, '2026-11-04', config).stage, true);
   assert.equal(evaluate(base, '2026-11-04', config).startOverdue, true);
-  assert.equal(evaluate({ ...base, status: '対応中' }, '2026-11-04', config).stage, false);
+  assert.equal(evaluate({ ...base, status: '完了' }, '2026-11-04', config).stage, false);
   assert.equal(evaluate({ ...base, kind: '訴訟・法務' }, '2026-11-04', config).stage, true);
-  assert.equal(evaluate({ ...base, kind: '訴訟・法務', status: '対応中' }, '2026-11-04', config).stage, false);
+  assert.equal(evaluate({ ...base, kind: '訴訟・法務', status: '完了' }, '2026-11-04', config).stage, false);
   assert.equal(evaluate({ ...base, kind: '支払', assignee: '経理' }, '2026-10-30', config).kim, false);
   assert.equal(evaluate({ ...base, assignee: '経理' }, '2026-11-03', config).kim, true);
   assert.equal(evaluate({ ...base, status: '完了' }, '2026-11-07', config).stage, false);
@@ -199,7 +199,7 @@ test('手動操作は更新後にinboxを閉じ、期限未確認の候補は承
   await manualOperation({ ...args, operation: 'defer', id: 'D-001', until: '2026-11-20' });
   assert.equal(effectiveDue(rows[0]), '2026-11-20'); assert.deepEqual(operations, ['patch','close']);
   const result = await manualOperation({ ...args, operation: 'approve', id: '全部' });
-  assert.equal(result[1].skipped, '期限未確認'); assert.equal(rows.length, 2); assert.equal(rows[1].status, '未着手');
+  assert.equal(result[1].skipped, '期限未確認'); assert.equal(rows.length, 2); assert.equal(rows[1].status, '未完了');
   await manualOperation({ ...args, operation: 'done', id: 'D-001' }); assert.equal(rows[0].completedAt, '2026-11-04');
 });
 

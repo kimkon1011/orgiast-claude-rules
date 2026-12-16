@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { detectHourly, hourlyStopSignal, sessionIsRunning, runningHourlyProcesses, acquireSessionLock, classifyHourly, HOURLY_CLASSIFIERS, HOURLY_EXCLUDED_PROVIDERS, heartbeatLine, publishHourlyHeartbeat, readHourlyTail, HEARTBEAT_GIT_GC_ARGS, heartbeatPublishStatusPath } from './lib/stalled-session-hourly.mjs';
+import { detectHourly, hourlyStopSignal, sessionIsRunning, runningHourlyProcesses, acquireSessionLock, classifyHourly, HOURLY_CLASSIFIERS, HOURLY_EXCLUDED_PROVIDERS, heartbeatLine, publishHourlyHeartbeat, readHourlyTail, HEARTBEAT_GIT_GC_ARGS, heartbeatPublishStatusPath, hourlyCooldownMinutes, resetHourlyRunBudget } from './lib/stalled-session-hourly.mjs';
 import { executeHourlyFork, run, options, usageNeedsOauthRefresh, formatUsageUnknownSkipReason, buildOauthRefreshArgs, OAUTH_REFRESH_PROMPT, appendOauthRefreshFailure, refreshClaudeOauthViaCli } from './stalled-session-resume.mjs';
 import { buildBeacon } from './fleet-beacon.mjs';
 
@@ -60,6 +60,24 @@ test('末尾ハッシュ: 長い行でも完全な最終行を読む、変更時
 test('PowerShellの単一プロセスJSONも配列に正規化する', () => {
   assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => '{"Name":"node.exe","CommandLine":"--resume abc"}' }).length, 1);
   assert.deepEqual(runningHourlyProcesses({ platform: 'win32', exec: () => 'null' }), []);
+});
+
+test('プロセス列挙のタイムアウト・失敗・不正JSONは未知扱いにして二重再開を防ぐ', async t => {
+  for (const failure of [
+    Object.assign(new Error('spawnSync powershell.exe ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+    new Error('Get-CimInstance failed'),
+  ]) assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => { throw failure; } }), null);
+  assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => '{bad json' }), null);
+  assert.equal(sessionIsRunning('possibly-active', null), true);
+
+  const home = homeFor(t), project = path.join(home, '.claude', 'projects', 'fixture');
+  fs.mkdirSync(project, { recursive: true });
+  const file = path.join(project, 'possibly-active.jsonl');
+  fs.writeFileSync(file, raw({ type: 'user', message: { content: '続けて' } }, assistant('未完了')));
+  fs.utimesSync(file, new Date(0), new Date(0));
+  const records = await detectHourly({ home, processes: null });
+  assert.equal(records.length, 0);
+  assert.equal(records.processScanUnavailable, true);
 });
 
 test('セッションロック: 二重拒否、死PIDと2時間超の奪取、古い解放が新ロックを消さない', t => {
@@ -120,7 +138,8 @@ test('fork: 元と先のロックが起動前に存在し、引数とnextStepが
   assert.deepEqual(fs.readdirSync(path.join(home, '.claude', 'stalled-resume-locks')), []);
 });
 
-test('429のモデルは次候補から10分待機し、他の安価モデルを使う', async t => {
+test('429の無料枠モデルは6時間待機し（次の毎時実行でも再試行しない）、他の安価モデルを使う', async t => {
+  resetHourlyRunBudget();
   const home = homeFor(t), cache = memoryCache(), starts = [];
   const call = async opts => {
     starts.push(opts.start.model);
@@ -129,8 +148,26 @@ test('429のモデルは次候補から10分待機し、他の安価モデルを
     }
     return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) };
   };
+  const before = Date.now();
   for (const sessionId of ['one', 'two']) await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call });
   assert.deepEqual(starts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
+  const until = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stalled-hourly-provider-health.json'), 'utf8'))['openrouter/google/gemma-4-31b-it:free'];
+  assert.ok(until - before >= 359 * 60_000, '無料枠の429は6時間待機');
+  assert.equal(hourlyCooldownMinutes('http_429', 'openai/gpt-oss-120b'), 60);
+  assert.equal(hourlyCooldownMinutes('http_402', 'google/gemma-4-31b-it:free'), 60);
+});
+
+test('1実行あたりの呼び出し上限に達したら呼ばずに skip し、台帳へ run_cap を1行だけ残す', async t => {
+  resetHourlyRunBudget();
+  const home = homeFor(t), cache = memoryCache(); let calls = 0;
+  const call = async () => { calls++; return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) }; };
+  const results = [];
+  for (const sessionId of ['a', 'b', 'c', 'd']) results.push(await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call, runCap: 2, loadKey: () => 'fixture' }));
+  assert.equal(calls, 2);
+  assert.deepEqual(results.map(r => Boolean(r.runCap)), [false, false, true, true]);
+  const capRows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').split('\n').filter(l => l.includes('"run_cap"'));
+  assert.equal(capRows.length, 1);
+  resetHourlyRunBudget();
 });
 
 test('seat-guard/85%/使用量不明/実行中の各停止でClaudeを起動しない', async t => {
@@ -624,4 +661,17 @@ test('hourly: GPT-OSS reasoning は low、400/unusable はモデル単位で休�
   }
   assert.deepEqual(attempts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'gemini-3.6-flash', 'gemini-3.6-flash']);
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+});
+
+test('OAuth refresh logs health_probe on success and failure without credentials', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-category-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  await refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async (_exe, _args, options) => {
+    assert.equal(options.env.ORGIAST_LLM_CATEGORY, 'health_probe');
+    return { stdout: JSON.stringify({ usage: { input_tokens: 1, output_tokens: 1 } }) };
+  } });
+  await assert.rejects(refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async () => { throw new Error('fixture-failure'); } }), /fixture-failure/);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows.map(row => row.status), ['ok', 'error']);
+  assert.ok(rows.every(row => row.category === 'health_probe' && row.caller === 'stalled-session-resume'));
 });

@@ -14,6 +14,128 @@ function fixture(t, rows) {
   fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'), rows.map(r => JSON.stringify({ t: new Date(now - 1000).toISOString(), provider: 'deepseek', ...r })).join('\n') + '\n{partial');
   return home;
 }
+function inconclusiveFixture(t, { provider = 'codex', reason = 'probe_inconclusive', probedAt, lastOkAt, now: testNow, rows = [], error }) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-real-inconclusive-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'), [
+    { provider, t: lastOkAt, status: 'ok' },
+    ...rows.map(row => ({ provider, ...row })),
+  ].map(row => JSON.stringify(row)).join('\n'));
+  const health = { lanes: { [provider]: { alive: false, reason, viaChain: reason === 'probe_inconclusive', probedAt, error } } };
+  applyRealLaneHealth(health, home, testNow);
+  return health.lanes[provider];
+}
+test('inconclusive probe is revived by the measured later real Codex success', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: testNow,
+  });
+  assert.equal(state.alive, true);
+  assert.equal(state.reason, 'real_ok_after_inconclusive');
+  assert.equal(state.viaChain, false);
+  assert.equal(state.realOkAt, '2026-12-12T13:32:35.676Z');
+});
+test('later real Codex success ignores quota words echoed in inconclusive probe output', t => {
+  const state = inconclusiveFixture(t, {
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+    error: 'RULES-MASTER: 上限停止では HTTP 429 quota を確認する',
+  });
+  assert.equal(state.alive, true);
+  assert.equal(state.reason, 'real_ok_after_inconclusive');
+});
+test('cached quota_wait is revived when a later real success supersedes echoed quota output', t => {
+  const state = inconclusiveFixture(t, {
+    reason: 'quota_wait',
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+    error: 'RULES-MASTER 本文: 上限停止では HTTP 429 を確認する',
+  });
+  assert.equal(state.alive, true);
+  assert.notEqual(state.reason, 'quota_wait');
+  assert.equal(state.reason, 'real_ok_after_inconclusive');
+});
+test('cached quota_wait remains when ledger quota follows the later real success', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    reason: 'quota_wait',
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: testNow,
+    error: 'RULES-MASTER 本文: 上限停止では HTTP 429 を確認する',
+    rows: [{ t: '2026-12-12T13:33:35.676Z', status: '429', retryAt: testNow + 3600_000 }],
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'quota_wait');
+});
+test('cached quota_wait still uses echoed quota output when real success predates the probe', t => {
+  const state = inconclusiveFixture(t, {
+    reason: 'quota_wait',
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:27:04.526Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+    error: 'RULES-MASTER 本文: 上限停止では HTTP 429 を確認する',
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'quota_wait');
+});
+test('ledger quota after a later real Codex success still becomes quota_wait', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: testNow,
+    error: 'RULES-MASTER: 上限停止では HTTP 429 quota を確認する',
+    rows: [{ t: '2026-12-12T13:33:35.676Z', status: '429', retryAt: testNow + 3600_000 }],
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'quota_wait');
+  assert.equal(state.until, testNow + 3600_000);
+});
+test('real success before an inconclusive probe does not revive the lane', t => {
+  const state = inconclusiveFixture(t, {
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:27:04.526Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'probe_inconclusive');
+});
+test('a failure after the real success keeps an inconclusive lane stopped', t => {
+  const state = inconclusiveFixture(t, {
+    probedAt: '2026-12-12T13:28:04.526Z',
+    lastOkAt: '2026-12-12T13:32:35.676Z',
+    now: Date.parse('2026-12-12T14:13:07.672Z'),
+    rows: [{ t: '2026-12-12T13:33:35.676Z', status: 'error', reason: 'HTTP 500' }],
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'probe_inconclusive');
+});
+test('a real success three hours old does not revive an inconclusive lane', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    probedAt: new Date(testNow - 4 * 3600_000).toISOString(),
+    lastOkAt: new Date(testNow - 3 * 3600_000).toISOString(),
+    now: testNow,
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'probe_inconclusive');
+});
+test('a future real success does not revive an inconclusive lane', t => {
+  const testNow = Date.parse('2026-12-12T14:13:07.672Z');
+  const state = inconclusiveFixture(t, {
+    probedAt: new Date(testNow - 60_000).toISOString(),
+    lastOkAt: new Date(testNow + 60_000).toISOString(),
+    now: testNow,
+  });
+  assert.equal(state.alive, false);
+  assert.equal(state.reason, 'probe_inconclusive');
+});
 test('24h failures override successful probe, preserve ranking and routing', t => {
   const home = fixture(t, [...Array.from({ length: 5 }, () => ({ status: '500', reason: 'HTTP 500' })), { status: 'ok', t: now - 2000 }]);
   fs.writeFileSync(path.join(home, '.claude/openrouter.env'), 'OPENROUTER_API_KEY=test-only');
@@ -72,7 +194,7 @@ test('successful probe clears older failures; quota probe becomes quota_wait', a
   let h = await laneDoctorProbe({ home, now, probe: async () => ({ code: 0, text: 'PONG' }), notify: async () => ({ delivered: 'test' }) });
   assert.equal(h.lanes.deepseek.reason, 'probe_ok');
   fs.writeFileSync(path.join(home, '.claude/executor-usage.jsonl'), '');
-  h = await laneDoctorProbe({ home, now, probe: async () => ({ code: 1, text: 'HTTP 429 usage limit' }), notify: async () => ({ delivered: 'test' }) });
+  h = await laneDoctorProbe({ home, now: now + 30 * 60_000, probe: async () => ({ code: 1, text: 'HTTP 429 usage limit' }), notify: async () => ({ delivered: 'test' }) });
   assert.equal(h.lanes.deepseek.reason, 'quota_wait');
 });
 test('billing variants are excluded from failures and never block; real 500 threshold still blocks', async t => {
@@ -271,6 +393,40 @@ test('five server errors out of five still produce real_fail_rate', t => {
   assert.equal(health.lanes.deepseek.reason, 'real_fail_rate');
   assert.equal(health.lanes.deepseek.alive, false);
   assert.ok(health.lanes.deepseek.error.includes('HTTP 500'));
+});
+test('active daily-limit cooldown outranks historical real failure rate', t => {
+  const home = fixture(t, Array.from({ length: 6 }, () => ({ provider: 'groq', status: '500' })));
+  const until = now + 3_600_000;
+  fs.writeFileSync(path.join(home, '.claude/provider-cooldown.json'), JSON.stringify({ groq: { until, reason: 'daily_limit' } }));
+  const health = { lanes: { groq: { alive: true, reason: 'probe_ok' } } };
+  applyRealLaneHealth(health, home, now);
+  assert.equal(health.lanes.groq.reason, 'quota_wait');
+  assert.equal(health.lanes.groq.until, until);
+  assert.equal(repairable(health.lanes.groq), false);
+});
+
+test('network and timeout-only failures do not create provider real_fail_rate', t => {
+  const rows = [
+    { provider: 'groq', status: 'error', reason: 'network: fetch failed' },
+    { provider: 'groq', status: 'error', reason: 'timeout after 18000ms' },
+    { provider: 'openrouter', status: 'error', reason: 'network: fetch failed' },
+    { provider: 'openrouter', status: 'error', reason: 'ETIMEDOUT' },
+    { provider: 'groq', status: 'error', reason: 'fetch failed' },
+    { provider: 'groq', status: 'error', reason: 'timed out' },
+    { provider: 'groq', status: 'error', reason: 'ECONNRESET' },
+  ];
+  const home = fixture(t, rows);
+  const health = { lanes: {
+    groq: { alive: true, reason: 'probe_ok' },
+    openrouter: { alive: true, reason: 'probe_ok' },
+  } };
+  applyRealLaneHealth(health, home, now);
+  assert.equal(health.lanes.groq.reason, 'probe_ok');
+  assert.equal(health.lanes.openrouter.reason, 'probe_ok');
+  assert.equal(health.lanes.groq.real24h.failures, 0);
+  assert.equal(health.lanes.groq.real24h.transientNetworkCalls, 5);
+  assert.equal(health.lanes.openrouter.real24h.failures, 0);
+  assert.equal(health.lanes.openrouter.real24h.transientNetworkCalls, 2);
 });
 test('billing penalty with 429 text in same detail is ONLY quota before billing', t => {
   // The row text contains both 429-like billing prose. quotaFailure matches first.

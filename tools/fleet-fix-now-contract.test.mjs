@@ -12,6 +12,9 @@ const required = {
   'setup --converge を実行する': /setup\.mjs'\) --converge/,
   'node-runtime-security を含む全ステップの結果を表示する': /Say \("setup --converge: exit=" \+ \$LASTEXITCODE \+ "`n" \+ \$setupOut\.TrimEnd\(\)\)/,
   '受信タスクを再登録する': /register-fleet-mail\.ps1/,
+  'Codex の担当を名簿と照合する': /codexAccount/,
+  'Codex をシークレットウィンドウでログインする': /--incognito/,
+  'プランが free なら取り直す': /plan -eq 'free'/,
   '結果を kim-PC へ送る': /--send --to \$ReportTo/,
   '実行版を報告する': /version=/,
 };

@@ -92,3 +92,9 @@ ClaudeをERP・Gmail・Google Driveに接続し、日常的な意思決定に分
 ## 6. 出典
 
 - [Caravan Blog: Caravan × Culton Companies](https://www.thecaravan.ai/blog/caravan-x-culton-companies-custom-fabrication/)（一次ソース）
+
+---
+
+## 関連研究
+
+- [X-0066: プロンプトキャッシュ + エージェントループ](../outputs/X-0066/research/ai-news-x0066-prompt-cache-agent-loop.md) — 先頭固定＋ツール結果の1回限りの切り詰めによるキャッシュ最適化の実測データ

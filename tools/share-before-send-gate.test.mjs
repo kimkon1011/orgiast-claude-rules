@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -435,7 +436,7 @@ test('hook denial for an external non-Google file keeps its reason on stdout and
   // exit 2 the wrapper used to replace the JSON reason with the empty stderr.
   const wrapped = await runHook(path.resolve('tools/share-before-send-gate.mjs'), JSON.stringify(input), {
     executeImpl: () => result,
-    policyOptions: { home: opts.dir, manifest: { gates: { 'share-before-send-gate': { rollout: 'deny', legacy: true } } }, notify: async () => ({ delivered: 'mock' }) },
+    policyOptions: { keepDenyFile: missingKeepDeny, home: opts.dir, manifest: { gates: { 'share-before-send-gate': { rollout: 'deny', legacy: true } } }, notify: async () => ({ delivered: 'mock' }) },
   });
   const merged = await dispatch('PreToolUse', JSON.stringify(input), {
     home: opts.dir, overloaded: false,

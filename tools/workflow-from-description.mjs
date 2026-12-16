@@ -154,7 +154,7 @@ ${stepConfigs}
 };
 
 // ─── 直接実行 ──────────────────────────────────────────────────
-import { isEntry } from '../is-entry.mjs';
+import { isEntry } from './is-entry.mjs';
 
 if (isEntry(import.meta.url)) {
   const ctx = { results: {} };

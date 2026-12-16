@@ -47,65 +47,34 @@ export function addresses(sentence = '', question = '') {
   const s = sentence.toLowerCase();
   return keyTerms(question).some(k => s.includes(k));
 }
-const at = m => Date.parse(m.at || m.timestamp || 0) || 0;
-const who = m => m.senderName || m.senderID || '';
-// 1通に①②…と番号つきで複数あるときは1つずつに分ける
-function expand(m) {
-  const parts = plain(m.text).split(/\n(?=[①②③④⑤⑥⑦⑧⑨⑩])/).map(s => s.trim()).filter(Boolean);
-  return parts.length > 1 ? parts.map((p, i) => ({ ...m, id: `${m.id}#${i + 1}`, text: p })) : [m];
+// 2026-12-05 11:24 金さん「セッションの中で質問に回答していないものを列挙する手順をはずそうか。すべてのAIで外して。
+// あと該当案件以外の質問に回答していなくても送れるようにして。」
+// → 未回答の質問を並べて止める判定（QUESTION_DROPPED・REPEAT_NOT_FIRST、およびその列挙に依存する
+//   FIRST_SENTENCE_NOT_ANSWER・FIRST_SENTENCE_ACK_ONLY）と、その列挙関数 openQuestions を廃止した。
+//   残すのは質問と無関係な INTERIM_NO_PROMISE（下書きだけで判定）。台帳の workaroundCloseGuard も残す。
+// 2026-12-05 18:29 金さん「中身のない受領返事は送らない。返事は答えや結果を書いて1回で出す。」
+// 再発事例: 2026-12-05 17:50 河原木さん宛て「確認して、今日中に返します。」だけを送信（msg 39170）。
+// 下書きの全文が「宛名・あいさつ・了解」と「確認して返します／後ほど連絡します」だけなら EMPTY_ACK_REPLY で止める。
+// 答えや結果の文が1つでもあれば（短い「キャンセルしなくて大丈夫です。」も）止めない。
+export const EMPTY_ACK_RX = /(確認|調べ|調査|検討|対応|相談)(して|いたしまして|します|いたします|の上|のうえ|でき次第|が済み次第)?[^。]{0,15}?(返し|返信|返事|連絡|お知らせ|ご連絡|回答|お返し|お返事|報告|ご報告)(ます|いたします|します|させていただきます)|(後ほど|のちほど|あとで|追って)[^。]{0,8}(連絡|返信|返事|ご連絡|お返事|報告|ご報告)/;
+const FILLER_RX = /^(お疲れ(様|さま)です|おつかれさまです|お世話になっております|ありがとうございます|承知(しました|いたしました)|了解(です|しました)?|かしこまりました|確認しました|拝見しました|はい|よろしくお願い(します|いたします))[!！。.\s]*$/;
+const stripAddressee = s => s.replace(/^[^。、,\s]{1,15}(さん|様|さま)[、,\s]+/, '');
+export function isEmptyAckReply(draft = '') {
+  const ss = sentences(draft);
+  if (!ss.some(s => EMPTY_ACK_RX.test(s))) return false;
+  return ss.every(s => { const t = stripAddressee(s); return !t || FILLER_RX.test(t) || EMPTY_ACK_RX.test(t); });
 }
-function targetSendersOf(messages, targetChatID) {
-  const senders = new Set();
-  if (!targetChatID) return senders;
-  for (const m of messages) { if (m.chatID === targetChatID && !m.isSender && who(m)) senders.add(who(m)); }
-  return senders;
-}
-export function openQuestions(messages = [], { targetChatID } = {}) {
-  const sorted = [...messages].filter(m => !m.isDeleted && !m.isHidden).sort((a, b) => at(a) - at(b));
-  const targetSenders = targetSendersOf(sorted, targetChatID);
-  const byChat = new Map();
-  for (const m of sorted) { const k = m.chatID || ''; if (!byChat.has(k)) byChat.set(k, []); byChat.get(k).push(m); }
-  const open = [];
-  for (const [cid, list] of byChat) {
-    const lastSelf = list.map(m => !!m.isSender).lastIndexOf(true);
-    for (const m of list.slice(lastSelf + 1)) {
-      if (m.isSender) continue;
-      if (targetChatID && cid !== targetChatID) continue;
-      for (const q of expand(m)) if (isQuestionOrTrouble(q.text)) open.push(q);
-    }
-  }
-  // 同じ文が2回以上（チャットをまたいでも、間にこちらの返事があっても）＝答え漏れ
-  const seen = new Map();
-  for (const m of sorted) {
-    if (m.isSender) continue;
-    if (targetChatID && !targetSenders.has(who(m))) continue;
-    for (const q of expand(m)) {
-      if (!isQuestionOrTrouble(q.text) || !normalizeQuestion(q.text)) continue;
-      const k = `${who(q)}|${normalizeQuestion(q.text)}`;
-      seen.set(k, [...(seen.get(k) || []), q]);
-    }
-  }
-  const repeats = [...seen.values()].filter(v => v.length >= 2).map(v => v.at(-1));
-  for (const r of repeats) if (!open.some(o => normalizeQuestion(o.text) === normalizeQuestion(r.text))) open.push(r);
-  const uniq = new Map();
-  for (const q of open) uniq.set(normalizeQuestion(q.text), q);
-  return { questions: [...uniq.values()].sort((a, b) => at(a) - at(b)), repeats };
-}
-export function checkFirstSentenceAnswer({ draft = '', messages = [], targetChatID } = {}) {
-  const { questions, repeats } = openQuestions(messages, { targetChatID });
+export function checkFirstSentenceAnswer({ draft = '' } = {}) {
   const findings = [];
-  if (!questions.length) return { ok: true, findings, questions, repeats };
   const ss = sentences(draft);
   const first = ss[0] || '';
-  const quote = q => plain(q.text).slice(0, 80);
-  const add = (code, q, fix) => findings.push({ code, sentence: first, question: quote(q), at: q.at || q.timestamp, chatID: q.chatID, fix });
-  if (ACK_ONLY_RX.test(first)) add('FIRST_SENTENCE_ACK_ONLY', questions[0], '「了解です」「確認しました」だけで始めない。最初の一文で質問に答えるか、「今調べています。わかったらこちらから連絡します」と書く。');
-  else if (!questions.some(q => addresses(first, q))) add('FIRST_SENTENCE_NOT_ANSWER', questions[0], `最初の一文で「${quote(questions[0])}」に直接答える。お礼・別件・長い前置きは後ろへ回す。すぐ答えられないなら「今調べています。わかったらこちらから連絡します」を最初の一文にする。`);
-  if (INTERIM_RX.test(first) && !INTERIM_PROMISE_RX.test(ss.slice(0, 2).join(''))) add('INTERIM_NO_PROMISE', questions[0], '調べ中と伝えるときは「わかったらこちらから連絡します」まで書き、相手が送り直さなくてよいようにする。');
-  const head = ss.slice(0, questions.length + 1);
-  for (const q of questions) if (!head.some(s => addresses(s, q))) add('QUESTION_DROPPED', q, `「${quote(q)}」への答え（または調べ中の一言）が冒頭${head.length}文に無い。番号つき・複数の質問は、先頭以外も1文ずつ答える。`);
-  for (const r of repeats) if (!addresses(first, r)) add('REPEAT_NOT_FIRST', r, `「${quote(r)}」は同じ質問が2回以上届いている＝答え漏れ。最初の一文で答えるか、調べ中と伝える。`);
-  return { ok: findings.length === 0, findings, questions, repeats };
+  if (isEmptyAckReply(draft)) {
+    findings.push({ code: 'EMPTY_ACK_REPLY', sentence: ss.find(s => EMPTY_ACK_RX.test(s)) || first, fix: '「確認して返します」「後ほど連絡します」だけの返事は送らない。確認を済ませ、答えや結果を書いて1回で出す（金さん 2026-12-05 18:29）。' });
+  }
+  if (INTERIM_RX.test(first) && !INTERIM_PROMISE_RX.test(ss.slice(0, 2).join(''))) {
+    findings.push({ code: 'INTERIM_NO_PROMISE', sentence: first, fix: '調べ中と伝えるときは「わかったらこちらから連絡します」まで書き、相手が送り直さなくてよいようにする。' });
+  }
+  return { ok: findings.length === 0, findings, questions: [], repeats: [] };
 }
 // 台帳: 困りごとの行を、回避策だけの証拠で閉じない
 export function workaroundCloseGuard(row = {}, evidence = '') {

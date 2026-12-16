@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { wslInstalled } from './lib/wsl-present.mjs';
+import { wslListQuiet } from './lib/wsl-list.mjs';
 // 委譲台帳の症状を実測と照合し、即時修復と次回 auto-session への根本修正起票を行う。
 import fs from 'node:fs';
 import { writeHandoff } from './next-session-rotate.mjs';
@@ -104,7 +105,7 @@ export function authRestoredAfter(home, failures, options = {}) {
   // Only check WSL when home matches the real user home (avoids test interference).
   if (checkWsl) {
     try {
-      const listed = spawnImpl('wsl', ['-l', '-q'], { encoding: 'utf16le', windowsHide: true, timeout: 15000 });
+      const listed = wslListQuiet(spawnImpl);
       const distro = listed?.status === 0 ? pickDistro(listed.stdout) : null;
       if (!distro) return false;
       const result = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'stat -c "%Y" "$HOME/.codex/auth.json" && cat "$HOME/.codex/auth.json"'], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
@@ -409,6 +410,10 @@ export function emptyOutputReason(row) {
   if (Number.isFinite(signalCode) && signalCode >= 129 && signalCode <= 192) return 'signal_killed';
   const status = Number(row?.status);
   if (Number.isFinite(status) && status !== 0) return `exit_${status}`;
+  // exitCode が非零の数値なら exit_N で分類（new-executor 形式では status が 'error' などの
+  // 文字列でも exitCode に数値が残る。これを no_output に落とすと codex_empty_output が
+  // 毎晩起票される — 2026-12-05 実測）。
+  if (Number.isFinite(Number(row?.exitCode)) && Number(row.exitCode) !== 0) return `exit_${Number(row.exitCode)}`;
   return 'no_output';
 }
 
@@ -580,7 +585,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     const lastFailureTime = Math.max(...failures.map((row) => Date.parse(row.t)));
     return codexSuccessTimes.some((time) => time > lastFailureTime);
   };
-  const realEmpty = empty.filter((item) => !['infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
+  const realEmpty = empty.filter((item) => !['no_output', 'infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
   const launchFailed = empty.filter((item) => item.reason === 'launch_failed');
   const authFailed = empty.filter((item) => item.reason === 'auth_failed');
   const modelAuthMismatch = empty.filter((item) => item.reason === 'model_auth_mismatch');

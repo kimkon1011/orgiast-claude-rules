@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkSendConsistency, formatConsistencyFindings, topicAnchors, sameTopic } from './lib/send-consistency.mjs';
-import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput } from './send-consistency-check.mjs';
+import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput, parseTaskCsv, isGmailUnavailable } from './send-consistency-check.mjs';
 
 const base={channel:'gmail',to:'customer@example.com',subject:'お見積り',text:'ご案内します。',draftId:'d1',now:'2026-11-27T12:00:00+09:00',draftReadAt:'2026-11-27T10:00:00+09:00'};
 const directive={id:'no-ai-note',since:'2026-11-27',pattern:'(AI|Claude|自動作成|自動生成|生成AI)(が|で|により|による)?(作成|下書き|生成)|※.*AI',message:'金さんの指示でAI注記を外す'};
@@ -83,6 +83,9 @@ test('氏名の省略は姓の境界だけ許し任意の前方一致は許さ�
   ['石川 一希','石川',true],['石川　一希','石川',true],['林 一郎','林',true],
   ['石川 一希','石',false],['石川 一希','石川一',false],['石川 一希','石川二希',false],
   ['ISHIKAWA (FDL)','I',false],['石川一希','石川一希',true],
+  ['株式会社イベント21グエン カン リン','グエン カン リン',true],['株式会社イベント21グエン カン リン','リン',false],
+  ['株式会社イベント21グエン カン リン','カン リン',true],['イベント21グエン カン リン','グエン カン リン',false],
+  ['株式会社イベント21グエン カン リン','山田 太郎',false],
  ]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
 });
 test('本文中の敬称は宛名扱いせず、本物の宛名違いだけ停止する',()=>{
@@ -162,6 +165,23 @@ test('タスクの多段プロンプトと引用パス、読めない参照を�
  assert.equal(result.rows[0].draftId,'d1');assert.equal(result.failures.length,0);
  assert.ok(scanScheduled(base,{home:os.tmpdir(),taskCsv:'"task","claude -p missing.md"',readFile:()=>{throw Error('欠落');}}).failures.includes('scheduledSends'));
 });
+test('schtasks /v の閉じていない引用符（約260字で切れたタスク）が後続の全行をのみ込まない',()=>{
+ const row=(name,cmd,desc)=>['"008"','"'+name+'"','"x"','"y"','"z"','"w"','"0"','"N/A"','"'+cmd+'"','"C:\\"','"N/A"','"'+desc+'"'].join(',');
+ const csv=[
+  '"HostName","TaskName","a","b","c","d","e","f","Task To Run","Start In","Comment","Desc"',
+  row('\\Cut','wscript.exe //nologo "C:\\x\\run.vbs" "powershell.exe" "-File" "C:\\Users\\u\\.','d1'),
+  row('\\Next','node C:\\x\\poll.mjs','Drive gb-reports order-008.md every 15 minutes'),
+  row('\\Third','node C:\\x\\other.mjs','third'),
+ ].join('\r\n')+'\r\n';
+ const rows=parseTaskCsv(csv);
+ assert.equal(rows.length,4);assert.ok(rows.every(r=>r.length===12));
+ assert.equal(rows[2][1],'\\Next');assert.equal(rows[2][11],'Drive gb-reports order-008.md every 15 minutes');
+ assert.equal(rows[1][8].startsWith('wscript.exe //nologo "C:'),true);
+ assert.equal(parseTaskCsv('"a","b""c","d"\n')[0][1],'b"c');
+ assert.equal(parseTaskCsv('"","x"\n')[0][0],'');
+ const r=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:csv,readFile:f=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}});
+ assert.equal(r.failures.length,0);
+});
 test('読めたタスクスクリプト内の古い資料名は全体を取得不能にしない',()=>{
  const script=path.resolve('task.ps1');
  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","powershell.exe -File task.ps1"\n',readFile:file=>{
@@ -176,6 +196,31 @@ test('収集は全APIを注入し、他PC欠落・取得失敗を閉じる',asyn
  let data=await collectSendConsistency(base,deps);assert.deepEqual(data.unverified,[]);
  data=await collectSendConsistency(base,{...deps,fleetSnapshot:{...deps.fleetSnapshot,labels:[]},gmailData:async()=>{throw Error('403');}});
  assert.ok(data.unverified.includes('otherPcState'));assert.ok(data.unverified.includes('sentHistory'));
+});
+test('Discord用fetchImplをSheets・Calendarへ渡さず各クライアントの既定fetchを保つ',async t=>{
+ const home=temp(t);let sheetsOptions,calendarOptions;
+ const data=await collectSendConsistency({...base,channel:'discord'}, {
+  home,taskCsv:'',fetchImpl:async()=>{throw Error('Discord REST fetch must not reach GWS clients');},
+  fetchHistory:async()=>({target:'dm',messages:[]}),
+  createSheetsClient:options=>{sheetsOptions=options;return {get:async()=>[]};},
+  listCalendarEvents:async options=>{calendarOptions=options;return [];},
+  directives:[],pcMap:{},
+ });
+ assert.equal(sheetsOptions.fetchImpl,undefined);
+ assert.equal(calendarOptions.fetchImpl,undefined);
+ assert.ok(!data.unverified.includes('followupLedger'));
+ assert.ok(!data.unverified.includes('calendarEvents'));
+});
+test('Sheets専用fetchImplだけをSheetsクライアントへ渡す',async t=>{
+ const home=temp(t),sheetsFetchImpl=async()=>new Response('{}',{status:200});let sheetsOptions;
+ const data=await collectSendConsistency({...base,channel:'discord'}, {
+  home,taskCsv:'',fetchImpl:async()=>{throw Error('Discord REST fetch must not reach GWS clients');},sheetsFetchImpl,
+  fetchHistory:async()=>({target:'dm',messages:[]}),
+  createSheetsClient:options=>{sheetsOptions=options;return {get:async()=>[]};},
+  listCalendarEvents:async()=>[],directives:[],pcMap:{},
+ });
+ assert.equal(sheetsOptions.fetchImpl,sheetsFetchImpl);
+ assert.ok(!data.unverified.includes('followupLedger'));
 });
 test('reply-queueの自分自身（row.id === input.draftId）はscheduledSendsに入れない', async t => {
   const home = temp(t);
@@ -229,7 +274,7 @@ test('Gmail実収集器: DWDの3アカウント・ページ継続・スレッド
   else assert.fail(url);
   return new Response(JSON.stringify(data),{status:200});
  };
- const data=await collectSendConsistency({...base,threadId:'thread1',subject:'ブース'}, {home,fetchImpl,getToken:async({user})=>{accounts.push(user);return 'mock-token';},taskCsv:'',followupRows:async()=>[],calendarEvents:async()=>[],pcMap:{'008':{}},fleetSnapshot:{labels:['008'],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}});
+ const data=await collectSendConsistency({...base,threadId:'thread1',subject:'ブース'}, {home,fetchImpl,getToken:async({user})=>{accounts.push(user);return 'mock-token';},isGmailUnavailable:()=>null,taskCsv:'',followupRows:async()=>[],calendarEvents:async()=>[],pcMap:{'008':{}},fleetSnapshot:{labels:['008'],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}});
  assert.deepEqual(accounts,['seisaku-team@orgiast.jp','kim@orgiast.jp','cr@orgiast.jp']);assert.equal(data.sentHistory.length,6);assert.equal(data.otherDrafts.length,3);assert.equal(data.threadMessages.length,1);
  assert.ok(data.requiredCc.includes('satou@orgiast.jp'));assert.ok(data.requiredCc.includes('past@example.com'));assert.deepEqual(data.knownNames,['山田']);assert.deepEqual(data.unverified,[]);
  assert.ok(queries.some(q=>q.includes('in:sent')&&q.includes('newer_than:14d')&&q.includes(base.to)));
@@ -292,6 +337,7 @@ test('dedupeKey無し: 本文が似ている送信済みで従来どおりDUP_AL
     to: 'customer@example.com',
     subject: '',
     text,
+    now: '2026-12-04T00:00:00+09:00',
     sentHistory: [sent],
   });
   assert.equal(result.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
@@ -326,6 +372,7 @@ test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
     to: 'customer@example.com',
     subject: '',
     text: textB,
+    now: '2026-12-04T00:00:00+09:00',
     sentHistory: [sentWithoutKey],
   });
   assert.equal(dupeResult.findings.some(f => f.code === 'DUP_ALREADY_SENT'), true,
@@ -337,6 +384,7 @@ test('dedupeKey別: 本文が0.8超類似でも誤判定しない', () => {
     subject: '',
     dedupeKey: 'job-refresh:work_2222222:2026-11-30',
     text: textB,
+    now: '2026-12-04T00:00:00+09:00',
     sentHistory: [{
       to: 'customer@example.com',
       dedupeKey: 'job-refresh:work_1111111:2026-11-29',
@@ -355,6 +403,7 @@ test('dedupeKey同一: 同キーならDUP_ALREADY_SENTが出る', () => {
     subject: '',
     dedupeKey: 'job-refresh:work_1111111:2026-11-29',
     text: '重複確認用の本文',
+    now: '2026-12-04T00:00:00+09:00',
     sentHistory: [{
       to: 'customer@example.com',
       dedupeKey: 'job-refresh:work_1111111:2026-11-29',
@@ -378,4 +427,52 @@ test('予約送信タスク一覧が時間切れなら警告に落とし、他�
  assert.ok(warn.findings.some(f=>f.code==='DEGRADED_scheduledSends'&&f.severity==='warning'));
  const dup=checkSendConsistency({...base,degraded:['scheduledSends'],sentHistory:[{draftId:'d1',at:'2026-11-27T11:55:00+09:00'}]});
  assert.equal(dup.ok,false);
+});
+test('委任されていないアカウントはunavailable（警告）になりok:trueを維持する',async t=>{
+ const home=temp(t),common={home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[],unavailable:[{account:'kim@orgiast.jp',reason:'GWS proxy: kim is calendar-only'},{account:'cr@orgiast.jp',reason:'GWS proxy: unsupported subject'}]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}};
+ const data=await collectSendConsistency(base,common);
+ assert.ok(data.unavailable.some(u=>u.account==='kim@orgiast.jp'));
+ assert.ok(data.unavailable.some(u=>u.account==='cr@orgiast.jp'));
+ assert.equal(data.unverified.length,0);
+ const result=checkSendConsistency(data);
+ assert.equal(result.ok,true);
+ assert.ok(result.findings.some(f=>f.code==='UNAVAILABLE_Gmail'));
+ assert.ok(result.findings.some(f=>f.code.startsWith('UNAVAILABLE_')&&f.severity==='warning'));
+});
+test('読めるはずのアカウントが失敗したら従来どおりUNVERIFIED',async t=>{
+ const home=temp(t),common={home,taskCsv:'',gmailData:async()=>{throw Error('Gmail HTTP 500');},followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{},fleetSnapshot:{labels:[],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}};
+ const data=await collectSendConsistency(base,common);
+ assert.ok(data.unverified.includes('sentHistory'));
+ const result=checkSendConsistency(data);
+ assert.equal(result.ok,false);
+ assert.ok(result.findings.some(f=>f.code==='UNVERIFIED_sentHistory'));
+});
+test('gmailでfleetファイルが無い場合はunavailableになりotherPcStateをblockしない',async t=>{
+ const home=temp(t),common={home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{}};
+ const data=await collectSendConsistency(base,common);
+ assert.ok(data.unavailable.some(u=>u.field==='otherPcState'));
+ assert.ok(!data.unverified.includes('otherPcState'));
+ const result=checkSendConsistency(data);
+ assert.equal(result.ok,true);
+ assert.ok(result.findings.some(f=>f.code==='UNAVAILABLE_otherPcState'&&f.severity==='warning'));
+});
+test('fleetファイルが存在する場合は従来どおり鮮度・ラベルを照合する',async t=>{
+ const home=temp(t);
+ const data=await collectSendConsistency(base,{home,taskCsv:'',gmailData:async()=>({sentHistory:[],otherDrafts:[],threadMessages:[],failures:[]}),followupRows:async()=>[],calendarEvents:async()=>[],directives:[],pcMap:{'008':{}},fleetSnapshot:{labels:['008'],checkedAt:base.now,sentHistory:[],scheduledSends:[],otherDrafts:[]}});
+ assert.ok(!data.unavailable.some(u=>u.field==='otherPcState'));
+ assert.ok(!data.unverified.includes('otherPcState'));
+});
+test('同じdraftIdの既送信は従来どおりblockされる（二重送信防止を弱めない）',()=>{
+ const result=checkSendConsistency({...base,sentHistory:[{draftId:'d1',at:'2026-11-27T11:55:00+09:00'}]});
+ assert.equal(result.ok,false);
+ assert.ok(result.findings.some(f=>f.code==='DUP_ALREADY_SENT'));
+});
+test('isGmailUnavailable はこのPCの委任状況を反映する',()=>{
+ const kim=isGmailUnavailable('kim@orgiast.jp');
+ const cr=isGmailUnavailable('cr@orgiast.jp');
+ const st=isGmailUnavailable('seisaku-team@orgiast.jp');
+ // このPC（018）はDELLではないのでkim@とcr@はGmailを読めないはず
+ assert.ok(kim===null || kim.reason.includes('calendar-only'));
+ assert.ok(cr===null || cr.reason.includes('unsupported'));
+ assert.equal(st,null);
 });

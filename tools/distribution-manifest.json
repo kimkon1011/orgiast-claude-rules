@@ -3,6 +3,7 @@
   "_note": "配布対象の単一定義。knowledge-lock.mjs・lib/knowledge-envelope.mjs・lib/handoff-store.mjs・claude-account-ledger.json/.mjs・knowledge-guard.mjs・knowledge-passkeys.json（存在時）は dirs の tools 配下として全て配布。stuck-dialog-watch / stall-scan と設定は tools、手順書は docs として既存PCへ配布する。onboarding-sync の zip フォールバックはここを読む。リポのトップレベル全項目は dirs / files / notDistributed のどれかに入れること（tools/distribution-coverage.test.mjs が検査）。",
   "dirs": [
     "tools",
+    "wt",
     "rules-extracted",
     "skills",
     "agents",
@@ -10,13 +11,16 @@
     "protocols",
     "rules",
     "docs",
+    "design",
     "decisions",
     "config",
     "scripts",
     "playbooks",
     "templates",
+    "prompts",
     "seo",
-    "portable-knowhow"
+    "portable-knowhow",
+    "recurrence-prevention"
   ],
   "files": [
     "HANDOVER.md",
@@ -27,6 +31,7 @@
     "ONBOARDING.md",
     "CLAUDE.md.template",
     "RULES-MASTER.md",
+    "RULES-INDEX.md",
     "AGENTS.md.template",
     "GEMINI.md.template"
   ],
@@ -55,12 +60,18 @@
     "apps": {
       "reason": "社内アプリのソース。配布先PCの実行時参照なし"
     },
+    "articles": {
+      "reason": "記事原稿と制作物。配布先PCの実行時参照なし"
+    },
     "analysis": {
       "reason": "分析メモ。実行時参照なし"
     },
     "data": {
       "reason": "codex 可用性プローブ履歴等のデータ。booth-case-study-gen.test.mjs のテストデータ（booth-projects.json）を含む",
       "runtimeRefOk": true
+    },
+    "experiments": {
+      "reason": "実験用の入力と計測結果。配布先PCの実行時参照なし"
     },
     "evidence": {
       "reason": "証跡置き場。実行時参照なし"
@@ -91,6 +102,9 @@
     },
     "report.md": {
       "reason": "作業レポート"
+    },
+    "DIAGNOSE.md": {
+      "reason": "handoff ledger の一時診断レポート。配布先PCの実行時参照なし"
     },
     "findings-auto-session-8.md": {
       "reason": "auto-session 8 の調査メモ。各PCへ配布しない"
@@ -127,6 +141,9 @@
     },
     ".codex-result-fleet-mail.md": {
       "reason": "Codex 実行結果の残骸（実行時参照なし）"
+    },
+    "CODEX_REPORT.md": {
+      "reason": "Codex 実行結果のレポート。配布先PCの実行時参照なし"
     },
     "loop-iter1-msg.txt": {
       "reason": "autopilot loop の反復メッセージファイル。実行時参照なし"
@@ -273,6 +290,9 @@
     },
     "research": {
       "reason": "AIニュース提案の調査レポート。配布先PCの実行時参照なし"
+    },
+    "design": {
+      "reason": "展示会ブースサイトの設計ガイド・仕様書・デモ。配布先PCの実行時参照なし"
     },
     ".steering": {
       "reason": "設計ドキュメント。配布先PCの実行時参照なし"

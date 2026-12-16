@@ -16,7 +16,7 @@ import { getDriveToken, defaultDriveKeyPath } from './lib/drive-auth.mjs';
 import { isScheduleCandidate } from './lib/schedule-candidate.mjs';
 import { FALLBACK_CHAIN } from './llm-fallback.mjs';
 import { isEntry } from './is-entry.mjs';
-import { AI_CALENDAR, calendarEndMs, GAKKAI_CALENDAR, isAcademicEvent, isAcademicGroup, isRecruitingInterview, routeCalendar, sanitizeAttendees, withCaseLabel } from './lib/calendar-shared.mjs';
+import { AI_CALENDAR, calendarEndMs, calendarWriteGuard, GAKKAI_CALENDAR, isAcademicEvent, isAcademicGroup, isRecruitingInterview, routeCalendar, sanitizeAttendees, withCaseLabel } from './lib/calendar-shared.mjs';
 export { isScheduleCandidate } from './lib/schedule-candidate.mjs';
 
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
@@ -120,6 +120,7 @@ export function createCalendarClient(token, fetchImpl = globalThis.fetch, signal
         if (calendarId !== GAKKAI_CALENDAR) throw new Error('面談設定は制作チームのカレンダーに登録してください');
         if (safeBody.attendees) safeBody.attendees = safeBody.attendees.filter(a => a.email.toLowerCase() !== USER);
       }
+      if (calendarWriteGuard(safeBody, { source: 'schedule-sync' })) return { skipped: true, guard: true };
       try { return await request('?sendUpdates=none', { method: 'POST', body: JSON.stringify(safeBody) }); }
       catch (error) { if (error.status !== 409) throw error; return request(`/${body.id}`); }
     },
@@ -264,7 +265,7 @@ export function makeLlm({ home, dryRun, signal, execute = execFileAsync, log = c
       const promptFile = path.join(promptDir, 'prompt.json');
       fs.writeFileSync(promptFile, prompt, { mode: 0o600 });
       args.push('--prompt-file', promptFile);
-      const result = await execute(process.execPath, args, { signal, encoding: 'utf8', timeout: childTimeoutMs, maxBuffer: 1024 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_HOME: home } });
+      const result = await execute(process.execPath, args, { signal, encoding: 'utf8', timeout: childTimeoutMs, maxBuffer: 1024 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_CALLER: 'schedule-sync.mjs', ORGIAST_HOME: home } });
       if (result.stderr?.trim()) log(result.stderr.trim());
       return result.stdout;
     } catch (error) {

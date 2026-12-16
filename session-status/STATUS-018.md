@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-16 10:05 JST
+# session-status  PC=018  host=018  updated 2026-12-16 11:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 218
+- 案件数: 220
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -33,7 +33,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/16 09:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/16 10:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -58,6 +58,7 @@
 - 018・irai-sheet-0127・停止・最終更新 12/03 02:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・iwata-list-1126・金さん待ち・最終更新 11/25 21:10、STATUS.mdなし、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・job-refresh-1129・停止・最終更新 11/29 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・jsca47-reply-and-mention・停止・(1) 返信下書き: 018席はSA鍵なしで gmail-draft.mjs の下書きPOSTが memoryserve /api/gws で HTTP 403。Actions経路(seisaku-mail)は差出人が「森あさみ <seisaku-team@>」固定で不適。fleet-mail で 000KimPC(mail-1797386244920-b7・期限なし（先方は取消通知のみで返答期限なし）。メンション修正は次の学会メール着信前が望ましい・次:(1) 本文 C:/Users/kimko/AppData/Local/Temp/claude/s/716384463917/scratchpad/draft-body.txt で `node tools/gmail-draft.mjs --to jsca2027-sp@m.congre.co.jp --thread-id 1a27c37ee5f1c939 
 - 018・STATUS — kim-inbox 未回答 ask の info 化・停止・実装レーンが全滅（openrouter-code は「完了」と報告したが実際の変更ゼロ＝empty_diff、Codex は http_429）。作業ツリー `C:\Users\kimko\wt-kim-inbox-autoprogress`（ブランチ `chore/kim-inbox-autoprogress-info`）は空のまま残置。・期限なし・次:Codex の 429 が明ける時間帯に、指示書 `C:\Users\kimko\gb-reports\codex-kim-inbox-autoprogress.md` をそのまま再投入する。安いレーンの「完了しました」報告は変更ファイル 0 件なら信用しない。先に `tools/auto-progress-daily.mjs` が kim-inbox 登録
 - 018・lahaina-fb-find-1204・停止・最終更新 12/04 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・Beds24 の管理画面に reCAPTCHA があり AI は入れない。API 全鍵失効。年末年始の閉塞確認も管理画面に依存。掲載用写真不足→現地撮影要。3つの判断を金さん待ち: (1) Beds24 へのアクセス方法 (2) 最初に出す予約サイト (3) 撮影依頼の送信許可・期限なし（写真不足により掲載完了は最短でも撮影後数日。前回期限 2026-11-28 は経過）・次:金さんが上記3点を決め次第、AI がログイン後 (a) 契約確認 (b) API 復旧 (c) 予約ページ表示設定 (d) 在庫確認（年末年始閉塞含む）(e) 写真掲載 を進める
@@ -157,6 +158,7 @@
 - 018・STATUS — 指示ID 20261215-2100-018-plan06-approval-pack・✅ 完了（金さん待ち）・承認パック（Doc 1H_CeCLDAWmUKPrIt6IEZXOZNbPLsqlJzrYZdPYCUpnM）の最新化は完了。18社の文面全文・宛先・根拠・実物照合の結果まで揃い、kim-inbox `ki-20261215063002-3ff8` で送付承認を待っている状態。社外送信は0件（承認前のため）。・期限承認の返事 2026-12-18 18:00 JST・次:金さんから「はい、18社に送る」等の返事が来たら、(1) 候補日時5枠の空きを再確認、(2) 11番アッヴィ・14番CSLベーリングの窓口を人のブラウザで開いて到達確認、(3) 6番コネクトは既存下書き（k1sato@connect-works.co.jp / CC satou@orgiast.jp）を送信、他はフォーム投入。全社 CC に satou@or
 - 018・order-018-20261216-0926-018-inbound-gakkai-f36426・完了・受信1件は自社アサイングループ発の DRAFT（社内グループ宛の募集案内）で 018 の対象外と確認。未確認だった inquiry-sheet・calendar は代替経路で確認済み。調査中に見つけた東京都分のテンプレ未差し替えは Discord「アサインチーム」へ送信済み（message_id 1582558635387523114）。・期限なし・次:なし。inbound-router に DRAFT・自社発の除外を入れるかだけ kim の判断待ち。
 - 018・STATUS・進行中・受信4件の判定（全件「不要」＝自社の未送信下書き）は完了。恒久対策PR #4097 の CI 緑待ち（automerge 設定済み、緑になれば自動マージ）。実データ dry-run で修正の効果は確認済み。・期限2026-12-17 09:59・次:PR #4097 のマージを確認する（auto-progress の永続チェックに登録済み・期限 2026-12-17 09:59）。CI が赤なら原因を見て Codex で修正し再度着地させる。
+- 018・STATUS・完了・指示ID 20261216-1026-018-inbound-gakkai-df1b6d の受信1件を判定し、summary-018.md に報告済み。判定は「不要」（自社発信の誤検知）で社外送信は発生しない。・期限なし・次:なし（本指示の範囲は完了）。kim の判断待ちが2件: ①学会の来場者数実績の記録先を決める ②inbound-router がこのPJグループの自社発信を拾う誤検知（3回目）を修正するか。
 - 018・order-poll-split-fix-duplicate・停止・最終更新 12/12 18:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

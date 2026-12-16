@@ -96,7 +96,7 @@ function generateQuestions(keyword) {
 
 function askLLM(question, provider) {
   try {
-    const result = spawnSync('node', [
+    const result = spawnSync(process.execPath, [
       LLM_ASK,
       '--provider', provider,
       question,
@@ -107,7 +107,7 @@ function askLLM(question, provider) {
       encoding: 'utf8',
       timeout: 120_000,
       maxBuffer: 16 * 1024 * 1024,
-      shell: true, // Windows では shell 経由の方が確実
+      windowsHide: true,
     });
 
     if (result.error) {

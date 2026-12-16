@@ -31,6 +31,23 @@ function formatLocalTime(date) {
   return `${values.year}/${values.month}/${values.day} ${values.hour}:${values.minute}`;
 }
 
+export function formatUsageDiskMarkdown(markdown, now = new Date()) {
+  const body = String(markdown).replace(/^## ディスク空き容量(?:\r?\n|$)/, '').trimStart();
+  return `## ディスク空き容量 ${formatLocalTime(now)} JST\n\n${body}`.trimEnd() + '\n';
+}
+
+export function appendUsageReport(outputPath, section) {
+  let existing = '';
+  try {
+    existing = readFileSync(outputPath, 'utf8').trimEnd();
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+  mkdirSync(parse(outputPath).dir, { recursive: true });
+  const separator = existing ? '\n\n' : '';
+  writeFileSync(outputPath, `${existing}${separator}${String(section).trimEnd()}\n`, 'utf8');
+}
+
 export function sortAndLimitTopFolders(top, limit = 5) {
   return [...top]
     .filter((item) => item && typeof item.path === 'string' && Number.isFinite(Number(item.gb)))
@@ -175,18 +192,19 @@ export function loadOrScanTopFolders({
   return top;
 }
 
-function parseArgs(argv) {
-  const args = { pc: process.env.ORGIAST_PC || '', force: false };
+export function parseArgs(argv) {
+  const args = { pc: process.env.ORGIAST_PC || '', force: false, appendUsage: false };
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === '--pc') args.pc = argv[index + 1] || '';
     if (argv[index] === '--pc') index += 1;
     else if (argv[index] === '--force') args.force = true;
+    else if (argv[index] === '--append-usage') args.appendUsage = true;
   }
   return args;
 }
 
 export function runCli(argv = process.argv.slice(2), { now = new Date() } = {}) {
-  const { pc, force } = parseArgs(argv);
+  const { pc, force, appendUsage } = parseArgs(argv);
   if (!pc) return null;
   const toolsDir = join(homedir(), '.claude', 'tools');
   const cachePath = join(toolsDir, 'disk-usage-cache.json');
@@ -202,7 +220,12 @@ export function runCli(argv = process.argv.slice(2), { now = new Date() } = {}) 
   mkdirSync(toolsDir, { recursive: true });
   const outputPath = join(toolsDir, `disk-${pc}-section.md`);
   writeFileSync(outputPath, markdown, 'utf8');
-  return { outputPath, markdown };
+  let usageOutputPath = null;
+  if (appendUsage) {
+    usageOutputPath = process.env.DISK_USAGE_OUT_FILE || join(homedir(), 'gb-reports', `usage-${pc}.md`);
+    appendUsageReport(usageOutputPath, formatUsageDiskMarkdown(markdown, now));
+  }
+  return { outputPath, markdown, usageOutputPath };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

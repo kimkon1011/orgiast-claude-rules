@@ -4,8 +4,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  appendUsageReport,
   formatDiskUsageMarkdown,
+  formatUsageDiskMarkdown,
   loadOrScanTopFolders,
+  parseArgs,
   sortAndLimitTopFolders,
 } from './disk-usage-section.mjs';
 
@@ -55,4 +58,49 @@ test('壊れたキャッシュJSONでも落ちずに再スキャンして保存�
 test('見出しがMarkdownの1行目に来る', () => {
   const markdown = formatDiskUsageMarkdown({ drives: [], top: [] });
   assert.equal(markdown.split('\n')[0], '## ディスク空き容量');
+});
+
+test('既存内容の末尾へ空行1つを挟んで節を追記する', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'disk-usage-append-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const outputPath = join(dir, 'usage-018.md');
+  writeFileSync(outputPath, '# 既存\n\n既存の内容\n\n', 'utf8');
+  appendUsageReport(outputPath, '## ディスク空き容量 2026/12/16 20:15 JST\n\n- C: 空き 100.0 GB\n');
+  assert.equal(
+    readFileSync(outputPath, 'utf8'),
+    '# 既存\n\n既存の内容\n\n## ディスク空き容量 2026/12/16 20:15 JST\n\n- C: 空き 100.0 GB\n',
+  );
+});
+
+test('追記先が無ければ新規作成する', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'disk-usage-append-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const outputPath = join(dir, 'nested', 'usage-018.md');
+  appendUsageReport(outputPath, '## ディスク空き容量 2026/12/16 20:15 JST\n');
+  assert.equal(readFileSync(outputPath, 'utf8'), '## ディスク空き容量 2026/12/16 20:15 JST\n');
+});
+
+test('usage追記用だけ見出しに日時とJSTを付ける', () => {
+  const now = new Date('2026-12-16T11:15:00.000Z');
+  const sectionMarkdown = formatDiskUsageMarkdown({ drives: [], top: [], now });
+  const usageMarkdown = formatUsageDiskMarkdown(sectionMarkdown, now);
+  assert.equal(sectionMarkdown.split('\n')[0], '## ディスク空き容量');
+  assert.equal(usageMarkdown.split('\n')[0], '## ディスク空き容量 2026/12/16 20:15 JST');
+});
+
+test('--append-usageを付けないと追記モードにならない', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'disk-usage-no-append-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const outputPath = join(dir, 'usage-018.md');
+  writeFileSync(outputPath, '変更しない\n', 'utf8');
+  assert.equal(parseArgs(['--pc', '018', '--force']).appendUsage, false);
+  assert.equal(readFileSync(outputPath, 'utf8'), '変更しない\n');
+});
+
+test('--append-usageは--pcと--forceに併用できる', () => {
+  assert.deepEqual(parseArgs(['--pc', '018', '--force', '--append-usage']), {
+    pc: '018',
+    force: true,
+    appendUsage: true,
+  });
 });

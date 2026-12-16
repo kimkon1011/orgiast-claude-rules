@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-16 17:05 JST
+# session-status  PC=018  host=018  updated 2026-12-16 18:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 222
+- 案件数: 221
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -33,7 +33,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/16 16:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/16 17:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -106,7 +106,6 @@
 - 018・STATUS・金さん待ち・指示20261213-1225 は「下書き r5350508832397612333 をそのまま送信」だが、送信ゲート（gmail-draft.mjs --send）が「kim の最新の発言が送信承認として読めません」で停止。承認待ち台帳 ki-20261212130124-40d7 の answer も「方針は承認。本文の送信承認待ち」と明記されており、ふ・期限2026-12-13 17:00・次:金さんの「送って」を得たら gmail-draft.mjs --send r5350508832397612333 を実行（整合性チェックは合格済み・承認マーカー a906aa66... 取得済み）。送信後に messageId と送信日時を summary-018 へ記録する。
 - 018・STATUS — 20261213-1230-018-gigband-final-decisions・金さん待ち・入稿は完了済み。残りは (1) 社外メール2通の送信承認（ショップ宛・ギネス社宛、どちらも下書き済み）(2) 決済に使うカードの指定（ふわへの連絡経路が送信前チェックの誤検知で塞がっている）。・期限ギネス社への連絡=2026-12-13中／決済完了=2026-12-14（月）15:00・次:承認が出たら2通を送信して読み戻す。カードが決まり次第、12/14（月）9:30以降に届く決済URLでクレジットカード決済を行う。
 - 018・STATUS — 20261213-1455-018-gigband-tm-resubmit・金さん待ち・™版データの差し替え入稿は、入稿用URLが無効化されていたためメール添付経路に切り替えた。下書き（添付のハッシュ照合済み）まで完成しており、残りは社外送信の承認のみ。・期限差し替え＝2026-12-14 15:00／決済完了＝2026-12-14 15:00・次:承認が出たら draft r-8535975046479963111 を送信し、送信済みを読み戻して summary-018 に記録する。12/14（月）9:30以降にショップの返信と決済用URLを確認し、15:00までにクレジットカード決済を行う。
-- 018・order-018-20261213-1655-018-guinness-number-send-approved・完了・最終更新 12/13 17:06、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・STATUS・完了（ただし後続の決済は kim 待ち）・指示の(1)差し替え依頼メール送信は完了・読み戻し済み。(2)「いつもの」カードは018で特定できず、指示どおりふわへ連絡した。・期限2026-12-14 15:00・次:12/14（月）9:30以降に届く決済用URLを受領したら、内容を照合して kim へ即連絡する。決済の3Dセキュア本人認証は kim 本人の端末にしか届かないため kim の操作が要る。
 - 018・STATUS・完了・指示ID 20261213-1911-018-inbound-gakkai-bbf0f9 の2件はいずれも自社発（assing@orgiast.jp）の一斉募集メールで、対応不要と確認済み。summary-018.md を作成済み。・期限なし・次:なし（kim 判断事項として inbound-router の自社ドメイン一斉配信の除外提案を報告済み。了承があれば実装）
 - 018・order-018-20261213-1926-018-inbound-gakkai-e10dfc・完了・受信1件を実物確認し「不要」と判定、summary-018.md に記録済み。社外送信なし。・期限なし・次:なし（kim 判断事項として inbound-router のノイズ判定改修の可否のみ残る）

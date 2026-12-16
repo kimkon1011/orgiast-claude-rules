@@ -484,21 +484,33 @@ export async function refreshClaudeOauthViaCli({ home, executable, execFile = ex
   Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1', ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'stalled-session-resume.mjs' });
   // 既存の非対話起動と同じく -p + JSON。haiku で最小の往復にして認証更新だけ狙う。
   const started = Date.now();
-  let status = 'error', usage = {};
+  let status = 'error', usage = {}, error = null;
   try {
     const result = await execFile(executable ?? resolveClaudeExe(), buildOauthRefreshArgs(),
       { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
     status = 'ok';
     try { usage = JSON.parse(result?.stdout || '{}').usage || {}; } catch {}
+  } catch (err) {
+    error = err;
+    throw err;
   } finally {
     try {
       const dir = path.join(home, '.claude');
       await fs.mkdir(dir, { recursive: true });
-      await fs.appendFile(path.join(dir, 'executor-usage.jsonl'), JSON.stringify({
+      const entry = {
         t: new Date().toISOString(), ...usageCategory({ prompt: OAUTH_REFRESH_PROMPT, caller: 'stalled-session-resume' }),
         provider: 'claude-cli', model: 'haiku', status, secs: (Date.now() - started) / 1000,
         in: usage.input_tokens ?? 0, out: usage.output_tokens ?? 0,
-      }) + '\n');
+      };
+      // 失敗時は診断のため stderrTail と exitCode を記録する。この情報が無いと
+      // delegation-health が spawn_failed と誤分類し lane_outage_unrepaired を生成する
+      // （2026-12-17 実測: 47件すべて status:'error' のみで spawn_failed になった）。
+      if (error) {
+        entry.stderrTail = String(error?.stderr || '').trim();
+        entry.exitCode = error?.code;
+        entry.launched = true;
+      }
+      await fs.appendFile(path.join(dir, 'executor-usage.jsonl'), JSON.stringify(entry) + '\n');
     } catch {}
   }
 }

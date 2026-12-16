@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG = path.join(ROOT, 'config', 'x0124-llm-ui-smells.json');
@@ -114,6 +115,6 @@ export async function runCli(args = process.argv.slice(2)) {
   throw new Error('Usage: node tools/x0124-llm-ui-smells-benchmark.mjs <prepare|score> [--out DIR]');
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   runCli().catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

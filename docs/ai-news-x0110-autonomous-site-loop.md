@@ -118,7 +118,7 @@ GitHub Actions YAML内にPythonコードを直接記述していたため、f-st
 | codex-do + GitHub Actions（毎時） | daily-update / weekly-optimize | 既存の毎時実行基盤にLP最適化ワークフローを追加 |
 | fleet-chase / lane-doctor | auto-improve（ヘルスチェック） | 既存の正常性監視にデプロイ後検証を追加 |
 | LINE通知（notify-kim） | 全ワークフロー | LINE通知は既存。APIコスト監視は未実装 |
-| X-0134（LP Copilot型パイプライン） | weekly-optimize / auto-improve | 「1日1箇所」ルールをX-0134の自動改善パイプラインに組み込むと、変更の因果関係が追跡可能になる |
+| X-0143（LP Copilot型パイプライン） | weekly-optimize / auto-improve | 「1日1箇所」ルールをX-0143の自動改善パイプラインに組み込むと、変更の因果関係が追跡可能になる |
 | X-0018（構築+評価エージェントループ） | auto-improve | 評価エージェントにDOM IDバリデーションを追加すると、幻のID問題を機械的に防止できる |
 
 ### 特に注目すべき知見

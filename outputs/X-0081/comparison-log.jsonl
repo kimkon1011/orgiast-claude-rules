@@ -1,0 +1,3 @@
+{"t":"2026-12-16T22:11:08.267Z","mode":"unknown","type":"inquiry","text":"test"}
+{"t":"2026-12-16T22:11:14.177Z","mode":"sonnet-only","type":"inquiry","text":"見積もりをお願いします。来月開催の展示会用です。","dimensions":["lead_qualified","urgency","type"],"elapsed":5898,"result":{"lead_qualified":true,"lead_confidence":0.95,"urgency":"medium","urgency_confidence":0.75,"type":"standard","type_confidence":0.4}}
+{"t":"2026-12-16T22:11:22.834Z","mode":"parallel","type":"inquiry","text":"特別仕様のブースについて問い合わせです。","dimensions":["lead_qualified","urgency","type"],"elapsed":6005,"sonnetResult":{"lead_qualified":false,"lead_confidence":0.55,"urgency":"low","urgency_confidence":0.6,"type":"custom","type_confidence":0.8},"deciderError":"LLM subprocess failed","comparison":null}

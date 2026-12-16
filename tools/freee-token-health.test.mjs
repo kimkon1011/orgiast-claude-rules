@@ -35,8 +35,16 @@ async function execute(fetchImpl, options = {}) {
 }
 
 test('all rows 200 returns ok without notification', async () => {
-  const result = await execute(async url => url.includes('/rest/v1/') ? response(200, [row]) : response(200, []));
+  let tokenQueryUrl;
+  const result = await execute(async url => {
+    if (url.includes('/rest/v1/')) {
+      tokenQueryUrl = url;
+      return response(200, [row]);
+    }
+    return response(200, []);
+  });
   assert.equal(result.code, 0);
+  assert.match(tokenQueryUrl, /freee_tokens\?id=eq\.default&/);
   assert.deepEqual(result.output, ['freee-token-health: ok']);
   assert.equal(result.notifications.length, 0);
 });

@@ -118,7 +118,9 @@ export async function runFreeeTokenHealth({
     stdout('freee-token-health: unconfirmed: missing Supabase configuration');
     return 0;
   }
-  const url = `${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/freee_tokens?select=id,access_token,refresh_token,updated_at`;
+  // keiri-hub's canonical token is id=default. Historical rows (for example
+  // cr-filebox) are not active connections and must not make this health check fail.
+  const url = `${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/freee_tokens?id=eq.default&select=id,access_token,refresh_token,updated_at`;
   let response;
   try {
     response = await fetchImpl(url, { headers: supabaseHeaders(env.SUPABASE_SERVICE_ROLE_KEY) });

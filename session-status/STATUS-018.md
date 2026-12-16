@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-16 12:05 JST
+# session-status  PC=018  host=018  updated 2026-12-16 13:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 219
+- 案件数: 220
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -33,7 +33,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/16 11:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/16 13:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -130,11 +130,11 @@
 - 018・order-018-20261214-1256-018-inbound-gakkai-b0c48c・停止・最終更新 12/14 16:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261214-1456-018-inbound-gakkai-3e9505・停止・最終更新 12/14 17:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261214-1511-018-inbound-gakkai-d95612・停止・最終更新 12/14 18:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・order-018-20261214-1540-018-hsr-amounts-proceed・停止・最終更新 12/14 18:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・STATUS — 20261214-1540-018-hsr-amounts-proceed・金さん待ち・指示の4項目のうち、集計の記録・求人公開の確認・Airワーク応募3名の社内手配は完了。残るのは金さんの判断が要る2点（勤務時間 7:00〜13:00 と掲載 8:00〜12:00 の食い違いをどちらに揃えるか／青木様への条件連絡をふわ経由で送ってよいか）。・期限2026-12-18（確定連絡の日。本番は 2026-12-20）・次:金さんの回答後、(a) 勤務時間を揃える場合は engage 2件・Airワーク・求人ボックスの掲載修正を辻さんへ依頼し、応諾済みの4名へ訂正連絡 (b) 青木様への条件連絡をふわへ渡す。あわせて辻さんからの Airワーク3名の返答を 12/16 18:00 に追う（台帳 HSR-261220-AIRWORK-3）。
 - 018・order-018-20261214-1548-018-account-switch-cr・停止・最終更新 12/14 19:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261214-1611-018-inbound-gakkai-763365・停止・最終更新 12/14 20:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261214-1726-018-inbound-gakkai-cfa8bd・停止・最終更新 12/14 21:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・order-018-20261214-2100-018-hsr-gigband-gwr-homework・停止・最終更新 12/14 22:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・order-018-20261214-2100-018-hsr-gigband-gwr-homework・停止・最終更新 12/16 13:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS: 20261214-2100-018-plan06-refresh・金さん待ち・候補日時の取り直し・重複確認・承認パック Doc の更新・summary-018 への記録は完了（15:31 に重複の判定を訂正: 送付済みは17番と19番、6番は未送信）。社外送信は0件。・期限2026-12-18 18:00（最初の候補日時が 12/22 のため）・次:金さんが「送る 1-16,18,20 ／ 送らない 17,19」のように返事。別件の指示 20261214-0900-018-deadline-handover は未実行のため再投入が必要。
 - 018・order-018-20261214-pace-018・停止・最終更新 12/14 22:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・order-018-20261215-0141-018-inbound-gakkai-d310d2・停止・最終更新 12/15 02:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -162,6 +162,7 @@
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・patrol-cleanup-1128・停止・最終更新 11/28 15:27、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 018・poll-diagnose-20261216・停止・最終更新 12/16 12:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・pr-stall-1201・停止・最終更新 12/01 03:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・pr2853-land・停止・最終更新 11/28 12:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・pr2869・停止・最終更新 11/28 05:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

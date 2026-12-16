@@ -18,6 +18,7 @@ import {
 import { checkNumbering } from './lib/numbering-check.mjs';
 import { checkKimOp } from './lib/kim-op-check.mjs';
 import { checkPurchaseCompare } from './lib/purchase-compare-check.mjs';
+import { checkOrderSpecInReports } from './lib/order-spec-ledger.mjs';
 import { detectJudgmentKinds, evaluateJudgment, formatJudgmentFinding } from './lib/judgment-gate.mjs';
 import { auditInterim } from './lib/kaizen-interim-audit.mjs';
 import { splitItems, isDraftApprovalItem, checkOriginalText, formatOriginalFinding, renderCorrectedPresentation } from './lib/original-text-check.mjs';
@@ -353,7 +354,7 @@ export async function processBatch(messages, { state, now, config, reports, post
     if (state.judgmentCheckedSourceIds.includes(String(message.id))) continue;
     const kinds = detectJudgmentKinds(message.text);
     if (!kinds.length) continue;
-    const judgment = evaluateJudgment(message.text, { reports, now: new Date(now) });
+    const judgment = evaluateJudgment(message.text, { reports, now: new Date(now), checkSpecs: false });
     const codes = judgment.findings.filter(row => row.severity === 'reject').map(row => row.code);
     const interim = judgment.interim.map(row => ({ id: row.id, passed: row.passed }));
     state.judgmentStats.ids = [...new Set([...state.judgmentStats.ids, ...interim.map(row => row.id)])];
@@ -426,6 +427,20 @@ export async function processBatch(messages, { state, now, config, reports, post
     }
     state.seen.push(seenKey);
     state.cursors[message.chatID] = { ts: message.ts, id: message.id };
+    state.orderSpecRouteCheckedSourceIds ||= [];
+    const specRepush = analysis.items?.some(item => item.isRepush || item.ledgerRef)
+      || /再掲|承認待ちのプッシュ/u.test(message.text);
+    if (!message.fromKim && !state.orderSpecRouteCheckedSourceIds.includes(seenKey)) {
+      const spec = checkOrderSpecInReports(message.text, { reports, now, routeOnly: true });
+      if (spec.findings.length) {
+        const item = { id: `SPEC-${String(message.chatID).slice(-6)}-${message.id}`, title: oneLine(message.text).slice(0, 40),
+          chatID: message.chatID, chatName: message.chatName, sourceMessageId: message.id, deadlineAt: null };
+        if (!spec.ok) pushBatch(reports, [{ item, reason: `【様式差し戻し・注文仕様】${spec.findings.map(row => `${row.code}: ${row.message}`).join('\n')}` }], now);
+        event(reports, { at: new Date(now).toISOString(), type: 'order-spec-check', messageId: message.id, chatID: message.chatID,
+          ok: spec.ok, codes: spec.findings.map(row => row.code), interim: [{ id: 'K-051', passed: spec.ok }] });
+      }
+      state.orderSpecRouteCheckedSourceIds.push(seenKey);
+    }
     if (!message.fromKim && analysis.isAsk) {
       for (const [index, raw] of analysis.items.entries()) {
         const extracted = normalizeExtractedItem(raw, message, config);
@@ -468,6 +483,17 @@ export async function processBatch(messages, { state, now, config, reports, post
               codes: warns.map(row => row.code), selected: purchase.table?.selected || null, cheapest: purchase.table?.cheapest || null });
           }
           state.purchaseCompareCheckedSourceIds.push(String(message.id));
+        }
+        state.orderSpecCheckedSourceIds ||= [];
+        if (!specRepush && !extracted.isRepush && !extracted.ledgerRef && !state.orderSpecCheckedSourceIds.includes(String(message.id))) {
+          const spec = checkOrderSpecInReports(message.text, { reports, now });
+          if (spec.applies || spec.findings.length) {
+            const specItem = state.items[id];
+            if (!spec.ok) pushBatch(reports, [{ item: specItem, reason: `【様式差し戻し・注文仕様】${spec.findings.map(row => `${row.code}: ${row.message}`).join('\n')}` }], now);
+            event(reports, { at: new Date(now).toISOString(), type: 'order-spec-check', awId: id, messageId: message.id, chatID: message.chatID,
+              ok: spec.ok, codes: spec.findings.map(row => row.code), interim: [{ id: 'K-051', passed: spec.ok }] });
+          }
+          state.orderSpecCheckedSourceIds.push(String(message.id));
         }
       }
     }

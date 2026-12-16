@@ -35,7 +35,7 @@ export function auditInterim({ reports, now = new Date(), since = DEFAULT_SINCE,
     if (!inline || !ledger) missing.push({ ...order, inline, ledger, code: 'INTERIM_MISSING' });
   }
   let events = [];
-  try { events = normalizeNewlines(fs.readFileSync(path.join(reports, 'approval-chat-watch', 'events.jsonl'), 'utf8')).split('\n').filter(Boolean).map(JSON.parse).filter(row => ['judgment-gate', 'original-text-check'].includes(row.type)); } catch {}
+  try { events = normalizeNewlines(fs.readFileSync(path.join(reports, 'approval-chat-watch', 'events.jsonl'), 'utf8')).split('\n').filter(Boolean).map(JSON.parse).filter(row => ['judgment-gate', 'original-text-check', 'order-spec-check'].includes(row.type)); } catch {}
   const metrics = rules.filter(rule => !rule.error).map(rule => {
     const rows = events.filter(event => Date.parse(event.at) >= Date.parse(rule.issuedAt) && event.interim?.some(value => value.id === rule.id));
     const passed = rows.filter(event => event.interim.find(value => value.id === rule.id)?.passed).length;

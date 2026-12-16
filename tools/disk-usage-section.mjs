@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, parse } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const WARNING_FREE_GB = 20;
@@ -228,6 +228,6 @@ export function runCli(argv = process.argv.slice(2), { now = new Date() } = {}) 
   return { outputPath, markdown, usageOutputPath };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isEntry(import.meta.url)) {
   runCli();
 }

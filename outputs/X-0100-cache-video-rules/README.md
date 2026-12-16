@@ -16,5 +16,5 @@ LLMで映像台本を生成する際、口調・構成・禁止表現などの�
 
 ## 関連
 
-- [[X-0089]](docs/ai-news-x0089-orchestrator-off-cache.md) — Orchestratorオフ＋キャッシュ維持によるクォータ節約
-- [X-0097] — 変動値を末尾に配置してキャッシュを維持
+- [[X-0089]](../../docs/ai-news-x0089-orchestrator-off-cache.md) — Orchestratorオフ＋キャッシュ維持によるクォータ節約
+- [X-0097](../../docs/ai-news/20261217-x0097-cache-safe-prefix.md) — 変動値を末尾に配置してキャッシュを維持

@@ -1857,3 +1857,23 @@ test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage
   assert.equal(limitFinding.severity, 'low');
   assert.equal(limitFinding.fixTask, undefined);
 });
+
+test('provider:none の管理記録行(no_category/probe_budget)は lane_outage_unrepaired を出さない', () => {
+  const dir = home();
+  const rows = [
+    // llm-ask がカテゴリ分類不能で記録する行
+    ...Array.from({length: 5}, (_, i) => ({
+      t: `2026-12-17T10:0${i}:00.000Z`, provider: 'none', model: 'none', status: 'no_category',
+    })),
+    // health-probe-budget の予算上限行
+    ...Array.from({length: 2}, (_, i) => ({
+      t: `2026-12-17T10:1${i}:00.000Z`, provider: 'none', model: 'none', status: 'probe_budget',
+    })),
+  ];
+  write(dir, 'executor-usage.jsonl', rows.map(row).join(''));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-17T12:00:00.000Z'), codexUsedPercent: null });
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'none'),
+    `none の lane_outage_unrepaired が出てはいけない: ${JSON.stringify(findings.map(f => f.id))}`);
+  assert.ok(!findings.some((f) => f.provider === 'none'),
+    'none に関する finding 自体を出さないこと');
+});

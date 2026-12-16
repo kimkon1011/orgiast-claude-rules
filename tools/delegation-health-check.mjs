@@ -620,6 +620,10 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     rows.push(row); providers.set(row.provider, rows);
   }
   for (const [provider, rows] of providers) {
+    // provider:'none' は llm-ask がカテゴリ分類不能/run_cap/probe_budget の管理記録で、実際の
+    // LLM 呼出ではない。レーン全滅の判定に入れると lane_outage_unrepaired が誤起票される
+    // (2026-12-17 実測: no_category 29件 + probe_budget 2件が24hで high になった)。
+    if (provider === 'none') continue;
     // llm-ask は status:'ok'、cheap-code は ok、codex-do は終了状態と出力を記録する。
     const partialProgress = rows.filter(quotaSweepPartialProgressRow);
     const succeeded = rows.some(row => (normalizeExecutorStatus(row) === 'ok' && Number(row.out) > 0) || quotaSweepProgressRow(row)) || partialProgress.length > 0;

@@ -1,0 +1,39 @@
+{
+  "meta": {
+    "site": "https://www.orgiast.jp",
+    "startDate": "2026-11-15",
+    "endDate": "2026-12-15",
+    "dimensions": [
+      "page",
+      "date"
+    ],
+    "totalRows": 3,
+    "totalClicks": 430,
+    "totalImpressions": 16000,
+    "overallCtr": 2.69,
+    "fetchedAt": "2026-12-15T19:16:14.389Z"
+  },
+  "rows": [
+    {
+      "clicks": 150,
+      "impressions": 5000,
+      "ctr": 3,
+      "page": "https://www.orgiast.jp/booth/",
+      "date": "2026-12-01"
+    },
+    {
+      "clicks": 80,
+      "impressions": 3000,
+      "ctr": 2.67,
+      "page": "https://www.orgiast.jp/event/seminar-ai-marketing",
+      "date": "2026-12-01"
+    },
+    {
+      "clicks": 200,
+      "impressions": 8000,
+      "ctr": 2.5,
+      "page": "https://www.orgiast.jp/service/consulting",
+      "date": "2026-12-01"
+    }
+  ]
+}

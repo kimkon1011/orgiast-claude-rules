@@ -7,6 +7,120 @@ import { spawnSync } from 'node:child_process';
 import { registerApproval, executeEntry, blockEntry, watchOnce, autoIntake, resolveEntry, replay, withLedgerLock, loadLedger, writeAtomic, reserveApprovals, main, setAddress, escalate } from './send-ledger.mjs';
 import { buildKimPost, itemsOf, emptyLedger, renderStatus } from './lib/send-ledger.mjs';
 import { cfg, clock, scenario, approved } from './test-fixtures/send-ledger/helpers.mjs';
+import { fromOrder } from './send-ledger.mjs';
+import { parseOrder, verifyApproval } from './lib/send-ledger.mjs';
+import { aiTextHash, readAiSendLogs } from './lib/ai-send-evidence.mjs';
+import { checkKimOp } from './lib/kim-op-check.mjs';
+
+const order = '承認チャット: fixture-chat\n全文提示: shown\n金さんの承認: approval\n経路: mail / 宛先: customer@example.test / CC: copy@example.test / 件名: 展示日程 / 差出人: sender@example.test / スレッド: thread';
+test('from-order は台帳ID・4行・全角コロン・1行の複合項目を読む', () => {
+  assert.deepEqual(parseOrder(' 送信台帳ID ： sl-example  '), { ok: true, id: 'sl-example' });
+  const parsed = parseOrder(order.replaceAll(': ', '： ')); assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.input.approval, { chatID: 'fixture-chat', shownMessageID: 'shown', approvalMessageID: 'approval' });
+  assert.deepEqual(parsed.input.to, ['customer@example.test']); assert.deepEqual(parsed.input.cc, ['copy@example.test']);
+  assert.equal(parsed.input.subject, '展示日程'); assert.equal(parsed.input.from, 'sender@example.test'); assert.equal(parsed.input.threadId, 'thread');
+  assert.equal(parseOrder(order.replaceAll('\n', ' / ')).input.channel, 'mail');
+  assert.equal(parseOrder(order + '\n宛先: other@example.test').ok, false);
+});
+test('from-order 必須行不足は保存も照合もせず理由を返す', async () => {
+  const s = scenario(), before = structuredClone(s.state);
+  s.deps.listMessages = async () => assert.fail('照合しない');
+  const result = await fromOrder(s.state, '承認チャット: fixture-chat', cfg, s.deps, clock('08:00'));
+  assert.equal(result.ok, false); assert.match(result.reason, /全文提示・金さんの承認・経路・宛先/);
+  assert.deepEqual(s.state, before); assert.equal(s.snapshots.length, 0); assert.equal(s.effects.length, 0);
+});
+test('from-order の新規登録と台帳IDの正規承認は dry-run approved、書込みなし', async () => {
+  const s = scenario();
+  const result = await fromOrder(s.state, order, cfg, s.deps, clock('08:00'), { dryRun: true, by: 'test' });
+  assert.equal(result.status, 'approved'); assert.equal(result.ok, true); assert.equal(result.dryRun, true);
+  assert.equal(s.effects.length, 0); assert.equal(s.snapshots.length, 0); assert.equal(itemsOf(s.state).length, 0);
+  const a = await approved();
+  const before = structuredClone(a.state);
+  const existing = await fromOrder(a.state, `送信台帳ID: ${a.entry.id}`, cfg, a.deps, clock('08:00'), { dryRun: true });
+  assert.equal(existing.status, 'approved'); assert.equal(existing.id, a.entry.id); assert.deepEqual(a.state, before);
+});
+test('from-order 承認失敗は送らず一度だけ振り替え、文面は操作チェックを通る', async () => {
+  const s = scenario({ reply: 'AIが代理で送信しています。送って' });
+  const result = await fromOrder(s.state, order, cfg, s.deps, clock('08:00'));
+  assert.equal(result.ok, false); assert.equal(result.status, 'blocked'); assert.match(result.reason, /金さん本人/);
+  assert(!s.effects.some(e => ['send', 'draft'].includes(e.type)));
+  for (const type of ['write', 'post', 'inbox']) assert.equal(s.effects.filter(e => e.type === type).length, 1);
+  for (const effect of s.effects) if (effect.text) assert.equal(checkKimOp(effect.text).ok, true, effect.text);
+  assert.match(s.effects.find(e => e.type === 'write').text, /提示し直す/);
+  await fromOrder(s.state, order, cfg, s.deps, clock('08:01'));
+  assert.equal(s.effects.filter(e => e.type === 'post').length, 1);
+});
+test('AI署名・送信ID・本文ハッシュと120秒以内のログを承認から除く', async t => {
+  const dir = temp(t), file = path.join(dir, 'send.jsonl');
+  for (const row of [ { messageID: 'approval' },
+    { chatID: 'fixture-chat', ts: clock('07:55'), textHash: aiTextHash('送って') } ]) {
+    fs.writeFileSync(file, JSON.stringify(row) + '\n');
+    const s = scenario();
+    const verified = await verifyApproval(s.input, { ...cfg, aiSendLogs: [file] }, s.deps, clock('08:00'));
+    assert.equal(verified.ok, false); assert.equal(verified.reason, '金さん本人の承認メッセージを確認できません');
+  }
+  for (const row of [ { chatID: 'other', ts: clock('07:53'), textHash: aiTextHash('送って') },
+    { chatID: 'fixture-chat', ts: clock('07:56'), textHash: aiTextHash('送って') },
+    { chatID: 'fixture-chat', ts: clock('07:53'), textHash: aiTextHash('違う本文') } ]) {
+    fs.writeFileSync(file, JSON.stringify(row) + '\n'); const s = scenario();
+    assert.equal((await verifyApproval(s.input, { ...cfg, aiSendLogs: [file] }, s.deps, clock('08:00'))).ok, true);
+  }
+  const s = scenario({ reply: '送って（AI代理送信）' });
+  assert.equal((await verifyApproval(s.input, cfg, s.deps, clock('08:00'))).reason, '金さん本人の承認メッセージを確認できません');
+  assert.equal(aiTextHash('<p>送って</p>'), aiTextHash('\r\n送って\r\n'));
+});
+test('from-order のBeeper読取失敗・全文不足は送らず振り替える', async () => {
+  for (const unavailable of [false, true]) {
+    const s = scenario();
+    if (unavailable) s.deps.listMessages = async () => { throw Error('offline'); };
+    else s.messages[0].text = '要約だけです';
+    const result = await fromOrder(s.state, order, cfg, s.deps, clock('08:00'));
+    assert.equal(result.ok, false); assert.equal(result.status, 'blocked');
+    assert(s.effects.some(e => e.type === 'write')); assert(s.effects.some(e => e.type === 'inbox'));
+    assert(!s.effects.some(e => ['send', 'draft'].includes(e.type)));
+  }
+});
+test('from-order の失敗 dry-run は振り替えと保存も実行しない', async () => {
+  const s = scenario({ reply: '送らないで' }), before = structuredClone(s.state);
+  const result = await fromOrder(s.state, order, cfg, s.deps, clock('10:00'), { dryRun: true });
+  assert.equal(result.ok, false); assert.equal(result.status, 'blocked');
+  assert.equal(s.effects.length, 0); assert.equal(s.snapshots.length, 0); assert.deepEqual(s.state, before);
+});
+test('from-order 正規送信は差し替えた送信を1回実行して読み戻す', async () => {
+  const s = scenario();
+  const result = await fromOrder(s.state, order, cfg, s.deps, clock('08:00'));
+  assert.equal(result.ok, true); assert.equal(result.status, 'sent_verified');
+  assert.equal(s.effects.filter(e => e.type === 'send').length, 1);
+  const again = await fromOrder(s.state, order, cfg, s.deps, clock('08:01'));
+  assert.equal(again.status, 'sent_verified'); assert.equal(s.effects.filter(e => e.type === 'send').length, 1);
+  assert.match(renderStatus(s.state, clock('08:01')), /AI送信記録なし/);
+});
+test('AI送信記録なしは通してreason・statusに残す、読めるログは引き続き照合する', async t => {
+  const dir = temp(t), s = scenario(), missing = path.join(dir, 'missing.jsonl');
+  const entry = await registerApproval(s.state, s.input, { ...cfg, aiSendLogs: [missing] }, s.deps, clock('08:00'));
+  assert.equal(entry.status, 'approved'); assert.match(entry.statusReason, /AI送信記録なし/);
+  assert.match(renderStatus(s.state, clock('08:00')), /AI送信記録なし/);
+  fs.mkdirSync(path.join(dir, '.claude')); fs.writeFileSync(path.join(dir, '.claude', 'log.jsonl'), '{bad}\nnull\n[]\n' + JSON.stringify({ messageID: 'approval' }));
+  const logs = readAiSendLogs(['~/.claude/log.jsonl', missing], { home: dir });
+  assert.equal(logs.missing, true); assert.equal(logs.rows.length, 1);
+  s.deps.readAiSendLogs = () => logs;
+  assert.equal((await verifyApproval(s.input, cfg, s.deps, clock('08:00'))).ok, false);
+});
+test('from-order CLI はJSONを1行出し不足時は台帳を作らない', async t => {
+  const dir = temp(t), file = path.join(dir, 'prompt.txt'); fs.writeFileSync(file, '経路: mail');
+  const run = spawnSync(process.execPath, ['tools/send-ledger.mjs', 'from-order', '--file', file], {
+    encoding: 'utf8', windowsHide: true, env: { ...process.env, ORGIAST_HOME: dir, SEND_LEDGER_HOME: path.join(dir, 'ledger') } });
+  assert.equal(run.status, 1); assert.equal(run.stdout.trim().split('\n').length, 1);
+  assert.match(JSON.parse(run.stdout).reason, /必須行/); assert.equal(fs.existsSync(path.join(dir, 'ledger')), false);
+  const bad = spawnSync(process.execPath, ['tools/send-ledger.mjs', 'from-order', '--unknown'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(bad.status, 1); assert.equal(JSON.parse(bad.stdout).ok, false);
+  fs.writeFileSync(file, order);
+  const s = scenario(), output = [], original = console.log; console.log = line => output.push(line);
+  try {
+    assert.equal(await main(['from-order', '--file', file, '--dry-run'], { ...s.deps, home: dir, env: {}, config: cfg, now: clock('08:00') }), 0);
+  } finally { console.log = original; }
+  assert.equal(output.length, 1); assert.equal(JSON.parse(output[0]).status, 'approved');
+});
 
 const q9 = () => JSON.parse(fs.readFileSync(new URL('./test-fixtures/send-ledger/q9-replay.json', import.meta.url), 'utf8'));
 const temp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
@@ -309,6 +423,30 @@ test('dry-run wrappers suppress injected writes, posts, orders and saves too', a
 });
 test('live adapter module has valid imports without performing any live action', async () => {
   const module = await import('./lib/send-ledger-adapters.mjs'); assert.equal(typeof module.liveDependencies, 'function');
+  const message = module.discoverChatsFailureMessage({ status: '失敗', reason: '匿名化した一時障害 token=fake-secret-value access_token=another-secret', fixedCount: 2, discoveredCount: 0 });
+  assert.match(message, /Beeperチャット探索に失敗しました: 匿名化した一時障害/);
+  assert.match(message, /固定2件・発見0件/); assert.doesNotMatch(message, /fake-secret-value|another-secret/);
+});
+test('a successful scan clears stale errors from the failed scope', async () => {
+  const s = scenario();
+  const discover = s.deps.discoverChats;
+  s.deps.discoverChats = async () => { throw Error('匿名化した探索障害'); };
+  await watchOnce(s.state, cfg, s.deps, clock('08:00'));
+  assert.deepEqual(s.state.errors.map(error => error.scope), ['scan']);
+  s.deps.discoverChats = discover;
+  await watchOnce(s.state, cfg, s.deps, clock('08:01'));
+  assert.equal(s.state.errors.some(error => error.scope === 'scan'), false);
+});
+test('successful scoped chat scan and mirror remove only their matching stale errors', async () => {
+  const s = scenario();
+  const chatScope = `scan:${s.input.approval.chatID}`;
+  s.state.errors.push({ at: clock('07:00'), scope: chatScope, message: 'old chat error' });
+  await autoIntake(s.state, cfg, s.deps, clock('08:00'));
+  assert.equal(s.state.errors.some(error => error.scope === chatScope), false);
+  const approvedState = await approved();
+  approvedState.state.errors.push({ at: clock('07:00'), scope: 'mirror', message: 'old mirror error' });
+  await blockEntry(approvedState.state, approvedState.entry.id, '匿名化した停止理由', 'GATE_BLOCKED', cfg, approvedState.deps, clock('08:01'));
+  assert.equal(approvedState.state.errors.some(error => error.scope === 'mirror'), false);
 });
 test('readback uses post-send time and bounded retries for eventual sent-folder visibility', async () => {
   const s = await approved(); let searches = 0, waits = 0;

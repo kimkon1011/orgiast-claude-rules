@@ -16,7 +16,7 @@ const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFE
 const iso = now => new Date(now).toISOString();
 const approvalReadOptions = (cfg, deps, now) => ({ listMessages: deps.listMessages,
   maxPages: cfg.scan.maxPagesForApproval ?? 200, limit: cfg.scan.pageSize,
-  notBefore: new Date(Date.parse(now) - (cfg.approvalMaxAgeHours + 2) * 3600000).toISOString() });
+  notBefore: new Date(Date.parse(now) - (cfg.approvalLookbackHours ?? 168) * 3600000).toISOString() });
 export function loadConfig() {
   const optional = url => { try { return readJson(url); } catch (error) { if (error.code !== 'ENOENT') throw error; return {}; } };
   return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)),

@@ -103,8 +103,23 @@ test('standalone OK/hai only immediately after show; colloquial explicit send ac
 test('expired show-to-approval gap and later revocation block approval', async () => {
   const s = scenario(); s.messages[0].at = '2026-12-13T07:25:00+09:00';
   assert.equal((await verifyApproval(s.input, cfg, s.deps, clock('08:00'))).ok, false);
-  const later = scenario(); later.messages.push({ id: 'cancel', chatID: 'fixture-chat', at: clock('07:59'), senderID: cfg.kimSenderIDs[0], text: '送らないで' });
+  const later = scenario(); later.messages.push({ id: 'cancel', chatID: 'fixture-chat', at: clock('07:54'), senderID: cfg.kimSenderIDs[0], text: '送らないで' });
   assert.equal((await verifyApproval(later.input, cfg, later.deps, clock('08:00'))).ok, false);
+});
+test('unrelated later Kim rejections do not revoke an approved send', async () => {
+  for (const text of ['不要', 'やめて']) {
+    const s = scenario();
+    s.messages.push({ id: `unrelated-${text}`, chatID: 'fixture-chat', at: clock('07:57'), senderID: cfg.kimSenderIDs[0], text });
+    assert.equal((await verifyApproval(s.input, cfg, s.deps, clock('08:00'))).status, 'approved');
+  }
+});
+test('later Kim rejection still revokes when it names the recipient or replies to the approval', async () => {
+  const named = scenario(); named.input.toName = 'ファインスティール';
+  named.messages.push({ id: 'named-cancel', chatID: 'fixture-chat', at: clock('07:57'), senderID: cfg.kimSenderIDs[0], text: 'ファインスティールは送らないで' });
+  assert.equal((await verifyApproval(named.input, cfg, named.deps, clock('08:00'))).ok, false);
+  const replied = scenario();
+  replied.messages.push({ id: 'reply-cancel', chatID: 'fixture-chat', at: clock('07:57'), senderID: cfg.kimSenderIDs[0], text: '待って', linkedMessageID: 'approval' });
+  assert.equal((await verifyApproval(replied.input, cfg, replied.deps, clock('08:00'))).ok, false);
 });
 test('getMessageById walks bounded cursor pages and stops repeated cursors', async () => {
   let calls = 0;
@@ -132,6 +147,17 @@ test('approval scan finds approval 250 messages back even when Beeper returns on
   s.deps.listMessages = pagedMessages(messages, calls);
   const result = await verifyApproval(s.input, cfg, s.deps, now);
   assert.equal(result.status, 'approved'); assert.equal(calls.count, 13);
+});
+test('approval remains readable and approved 30 hours later', async () => {
+  const s = scenario(), now = '2026-12-16T13:53:00+09:00';
+  const messages = Array.from({ length: 45 }, (_, i) => ({ id: `noise-${i}`, chatID: 'fixture-chat', senderID: '@other',
+    at: new Date(Date.parse(now) - i * 3600000).toISOString(), text: `noise ${i}` }));
+  messages[30] = { ...s.messages[1], at: '2026-12-15T07:53:00+09:00' };
+  messages[31] = { ...s.messages[0], at: '2026-12-15T07:52:00+09:00' };
+  const calls = { count: 0 };
+  s.deps.listMessages = pagedMessages(messages, calls);
+  const result = await verifyApproval(s.input, cfg, s.deps, now);
+  assert.equal(result.status, 'approved'); assert.equal(calls.count, 2);
 });
 test('approval scan stops after the page that crosses notBefore', async () => {
   const now = clock('08:00'), messages = Array.from({ length: 80 }, (_, i) => ({ id: `m-${i}`, chatID: 'fixture-chat',

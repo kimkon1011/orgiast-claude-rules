@@ -17,6 +17,18 @@
           }
         ]
       }
+    ],
+    "SessionStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/tools/event-claude-md-review.mjs\"",
+            "async": true,
+            "timeout": 15
+          }
+        ]
+      }
     ]
   },
   "maxEffortLevel": "medium",

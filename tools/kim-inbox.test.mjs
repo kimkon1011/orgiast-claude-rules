@@ -1422,3 +1422,18 @@ test('batch-file processes mixed operations in order, isolates failure and drain
   assert.equal(await main(['--batch-file', filename], { home, stdout: x => output.push(x) }), 0);
   assert.deepEqual(JSON.parse(output[0]).map(x => x.ok), [true, true, false, true]);
 });
+
+// 2026-12-09 指示ID 20261209-2205-000-beeper-gate-fix: mtime が同じでも書き込み順で処理し、一時エラー以降の通知を先に取り込まない
+test('spool の mtime が同じでも書き込み順を保ち、一時エラーで後続を止める', async t => {
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const home = seat(t, '作業用011');
+    const spoolDir = path.join(home, '.claude/kim-inbox/spool');
+    spoolItem(home, { kind: 'ask', text: '一時エラーになる判断依頼' });
+    spoolItem(home, { text: '一時エラー後の通知' });
+    const tie = new Date(Date.now() - 5000);
+    for (const name of fs.readdirSync(spoolDir)) if (name.endsWith('.json')) fs.utimesSync(path.join(spoolDir, name), tie, tie);
+    await drainSpool(home, { execImpl: async () => { throw new Error('offline'); }, stderr: () => {} });
+    assert.equal(fs.readdirSync(spoolDir).filter(name => name.endsWith('.json')).length, 2);
+    assert.equal(listItems(home).some(item => item.text === '一時エラー後の通知'), false);
+  }
+});

@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { getDriveToken } from './lib/drive-auth.mjs';
 import { isEntry } from './is-entry.mjs';
 import { addItem } from './kim-inbox.mjs';
-import { routeCalendar, withCaseLabel } from './lib/calendar-shared.mjs';
+import { calendarWriteGuard, routeCalendar, withCaseLabel } from './lib/calendar-shared.mjs';
 
 const JST = 9 * 3600000;
 const DAY = 24 * 3600000;
@@ -125,6 +125,7 @@ export async function registerCommitment(row, { getToken = getDriveToken, fetchI
   };
   const calendarId = routeCalendar(body, { origin: 'ai' });
   const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
+  if (calendarWriteGuard(body, { source: 'autoreply-commitments' })) return { skipped: true, guard: true };
   const inserted = await fetchImpl(`${base}?sendUpdates=none&conferenceDataVersion=1`, {
     method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
   });

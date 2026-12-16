@@ -12,6 +12,7 @@ import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
 import { isEntry } from './is-entry.mjs';
 import { CLAUDE_PROCESS_SCRIPT, countWindowsClaudeProcesses, listWindowsClaudeProcesses } from './lib/windows-process.mjs';
 import { addItem } from './kim-inbox.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
 
 const DEFAULT_MAX_REOPEN = 3;
 // 自動 claude がこの本数以上なら新しい開き直しをしない（オーナー指定。REOPEN_MAX_CLAUDE で上書き）。
@@ -951,6 +952,11 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
   checkCpu = true, checkClaude = false, cpusImpl, vscodeStartedAt, openDb, checkIdle = true, idleImpl, checkConcurrency = checkSessionConcurrency, concurrencyPlatform = process.platform } = {}) {
   const result = { at: new Date(now()).toISOString(), since, until, candidates: [], reopened: [], retriedViaExtension: [], skipped: { closed: 0, empty: 0, alive: 0, noLocal: 0, archivedByUser: 0, reopenLoop: 0, worktree: 0, standby: 0, closable: 0, closedInRunningVscode: 0, loadGuard: 0, reopenRepeat: 0, unverifiedStreak: 0, processRunning: 0 }, aliveSource: null, agentsError: null, agentsDiag: null, vscodeStartedAt: null };
   const progress = (stage, detail) => { if (!dryRun) writeProgress(base, stage, detail); };
+  const skipForPace = id => {
+    const paceGate = shouldSkipForPace({ home: path.dirname(base), now: now(), job: 'reopen-lost-sessions', detail: id });
+    if (paceGate.skip) result.skipped.pace = (result.skipped.pace ?? 0) + 1;
+    return paceGate.skip;
+  };
   const initialHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
   const hiddenSessionIds = initialHidden.ids;
   if (initialHidden.error) {
@@ -1274,6 +1280,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               break;
             }
             if (launch === 'opened-window') {
+              if (skipForPace(candidate.id)) continue;
               // ウィンドウを開く
               windowOpened = true;
               const titlePattern = openedWith === 'workspace' ? path.basename(targetPath, '.code-workspace') : path.win32.basename(targetPath);
@@ -1291,11 +1298,14 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               const lateReason = exclusion(current, closedIds(base), alive(), currentLateHidden);
               if (lateReason) { result.skipped[lateReason]++; continue; }
               if (blockedBeforeOpen(current)) continue;
+              // A hold may have appeared while waiting for the window.
+              if (skipForPace(candidate.id)) continue;
               // Focus again immediately before URI dispatch to reduce focus races.
               ps(`& ${quotePS(code)} ${quotePS(targetPath)}; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & ${quotePS(code)} --open-url ${quotePS('vscode://anthropic.claude-code/open?session=' + encodeURIComponent(candidate.id))}; exit $LASTEXITCODE`, spawn);
             } else {
               // URI のみ: code --open-url だけを撃つ（既存ウィンドウで開く）
               if (blockedBeforeOpen(refreshed)) continue;
+              if (skipForPace(candidate.id)) continue;
               ps(`& ${quotePS(code)} --open-url ${quotePS('vscode://anthropic.claude-code/open?session=' + encodeURIComponent(candidate.id))}; exit $LASTEXITCODE`, spawn);
             }
             result.reopened.push({ ...candidate, openedWith, folder, target: targetPath, launch });
@@ -1337,6 +1347,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
                 sessionsDir: path.join(base, 'sessions'), spawn, fsImpl,
               })) { result.skipped.processRunning++; continue; }
               const uri = `vscode://orgiast.next-session/reopen?session=${encodeURIComponent(id)}`;
+              if (skipForPace(id)) continue;
               ps(`& ${quotePS(code)} --open-url ${quotePS(uri)}; exit $LASTEXITCODE`, spawn);
               result.retriedViaExtension.push(id);
             } catch (error) {
@@ -1422,7 +1433,7 @@ export async function watchReopen(opts = {}, maxParam) {
     checkIdle, idleImpl, checkConcurrency: opts?.checkConcurrency, concurrencyPlatform: opts?.concurrencyPlatform,
     stateBased: true, checkClaude: true, sessionsDir: path.join(base, 'sessions'), isWaitingSession, now: nowFn
   });
-  if (!result.locked && !result.error && !result.apiError && !result.deferredCpu && !result.deferredActive && !result.skipped?.loadGuard && !result.sessionConcurrencyCap && !dryRun) {
+  if (!result.locked && !result.error && !result.apiError && !result.deferredCpu && !result.deferredActive && !result.skipped?.loadGuard && !result.skipped?.pace && !result.sessionConcurrencyCap && !dryRun) {
     fs.writeFileSync(stateFile, JSON.stringify({ watermark: until }) + '\n');
   }
   return result;

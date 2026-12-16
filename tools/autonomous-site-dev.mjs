@@ -71,7 +71,7 @@ export function buildSuggestPrompt(findings) {
 
 function defaultRunner(args) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, args, { shell: false });
+    const child = spawn(process.execPath, args, { shell: false, windowsHide: true });
     let stdout = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
     child.on('error', () => resolve({ code: 1, stdout }));

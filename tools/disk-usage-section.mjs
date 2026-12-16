@@ -1,0 +1,210 @@
+import { spawnSync } from 'node:child_process';
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, join, parse } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const WARNING_FREE_GB = 20;
+const BYTES_PER_GB = 1024 ** 3;
+
+function formatNumber(value) {
+  return Number(value).toFixed(1);
+}
+
+function formatLocalTime(date) {
+  const parts = new Intl.DateTimeFormat('ja-JP', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}/${values.month}/${values.day} ${values.hour}:${values.minute}`;
+}
+
+export function sortAndLimitTopFolders(top, limit = 5) {
+  return [...top]
+    .filter((item) => item && typeof item.path === 'string' && Number.isFinite(Number(item.gb)))
+    .map((item) => ({ path: item.path, gb: Number(item.gb) }))
+    .sort((a, b) => b.gb - a.gb || a.path.localeCompare(b.path, 'ja'))
+    .slice(0, limit);
+}
+
+export function formatDiskUsageMarkdown({ drives = [], top = [], now = new Date(), error = null }) {
+  const lines = [
+    '## ディスク空き容量',
+    '',
+    `- 取得時刻: ${formatLocalTime(now)}`,
+  ];
+
+  if (error) {
+    lines.push(`- 取得失敗: ${String(error).replace(/[\r\n]+/g, ' ').trim()}`);
+  } else {
+    for (const drive of drives) {
+      const name = String(drive.name || '').replace(/\\$/, '');
+      const freeGb = Number(drive.freeGb);
+      const totalGb = Number(drive.totalGb);
+      if (!name || !Number.isFinite(freeGb) || !Number.isFinite(totalGb)) continue;
+      const percentage = totalGb > 0 ? (freeGb / totalGb) * 100 : 0;
+      const suffix = name.toUpperCase() === 'C:' ? ` （空き ${formatNumber(percentage)}%）` : '';
+      lines.push(`- ${name} 空き ${formatNumber(freeGb)} GB / 全体 ${formatNumber(totalGb)} GB${suffix}`);
+    }
+  }
+
+  const sortedTop = sortAndLimitTopFolders(top);
+  lines.push('- 容量上位フォルダ:');
+  for (const item of sortedTop) lines.push(`  - ${item.path} ${formatNumber(item.gb)} GB`);
+
+  const cDrive = drives.find((drive) => String(drive.name || '').replace(/\\$/, '').toUpperCase() === 'C:');
+  if (cDrive && Number(cDrive.freeGb) < WARNING_FREE_GB) {
+    lines.push('- 警告: 空きが 20 GB を下回っています');
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+export function getFixedDrives({ spawn = spawnSync } = {}) {
+  const command = [
+    'Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3"',
+    '| Select-Object DeviceID,FreeSpace,Size',
+    '| ConvertTo-Json -Compress',
+  ].join(' ');
+  const result = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error((result.stderr || `PowerShell exit ${result.status}`).trim());
+  const parsed = JSON.parse(result.stdout || '[]');
+  const rows = Array.isArray(parsed) ? parsed : [parsed];
+  return rows
+    .map((row) => ({
+      name: row.DeviceID,
+      freeGb: Number(row.FreeSpace) / BYTES_PER_GB,
+      totalGb: Number(row.Size) / BYTES_PER_GB,
+    }))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
+function directorySizeBytes(rootPath) {
+  let total = 0;
+  const pending = [rootPath];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    let stat;
+    try {
+      stat = lstatSync(current);
+    } catch {
+      continue;
+    }
+    if (stat.isSymbolicLink()) continue;
+    if (stat.isFile()) {
+      total += stat.size;
+      continue;
+    }
+    if (!stat.isDirectory()) continue;
+    let entries;
+    try {
+      entries = readdirSync(current);
+    } catch {
+      continue;
+    }
+    for (const entry of entries) pending.push(join(current, entry));
+  }
+  return total;
+}
+
+function immediateDirectories(rootPath, { exclude = new Set() } = {}) {
+  try {
+    return readdirSync(rootPath, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !exclude.has(entry.name.toLowerCase()))
+      .map((entry) => join(rootPath, entry.name))
+      .filter((entryPath) => {
+        try {
+          return !lstatSync(entryPath).isSymbolicLink();
+        } catch {
+          return false;
+        }
+      });
+  } catch {
+    return [];
+  }
+}
+
+export function scanTopFolders({ systemDrive = 'C:', userProfile = process.env.USERPROFILE } = {}) {
+  const driveRoot = parse(`${systemDrive}\\`).root || `${systemDrive}\\`;
+  const profile = userProfile || join(driveRoot, 'Users', process.env.USERNAME || basename(homedir()));
+  const candidates = [
+    ...immediateDirectories(driveRoot, { exclude: new Set(['users']) }),
+    ...immediateDirectories(profile),
+  ];
+  return sortAndLimitTopFolders(candidates.map((path) => ({
+    path,
+    gb: directorySizeBytes(path) / BYTES_PER_GB,
+  })));
+}
+
+export function loadOrScanTopFolders({
+  cachePath,
+  now = new Date(),
+  force = false,
+  scanFn = scanTopFolders,
+} = {}) {
+  if (!force) {
+    try {
+      const cache = JSON.parse(readFileSync(cachePath, 'utf8'));
+      const age = now.getTime() - new Date(cache.at).getTime();
+      if (Number.isFinite(age) && age >= 0 && age < CACHE_MAX_AGE_MS && Array.isArray(cache.top)) {
+        return sortAndLimitTopFolders(cache.top);
+      }
+    } catch {
+      // キャッシュが無い・壊れている場合は再スキャンする。
+    }
+  }
+  const top = sortAndLimitTopFolders(scanFn());
+  mkdirSync(parse(cachePath).dir, { recursive: true });
+  writeFileSync(cachePath, `${JSON.stringify({ at: now.toISOString(), top }, null, 2)}\n`, 'utf8');
+  return top;
+}
+
+function parseArgs(argv) {
+  const args = { pc: process.env.ORGIAST_PC || '', force: false };
+  for (let index = 0; index < argv.length; index += 1) {
+    if (argv[index] === '--pc') args.pc = argv[index + 1] || '';
+    if (argv[index] === '--pc') index += 1;
+    else if (argv[index] === '--force') args.force = true;
+  }
+  return args;
+}
+
+export function runCli(argv = process.argv.slice(2), { now = new Date() } = {}) {
+  const { pc, force } = parseArgs(argv);
+  if (!pc) return null;
+  const toolsDir = join(homedir(), '.claude', 'tools');
+  const cachePath = join(toolsDir, 'disk-usage-cache.json');
+  const top = loadOrScanTopFolders({ cachePath, now, force });
+  let drives = [];
+  let error = null;
+  try {
+    drives = getFixedDrives();
+  } catch (caught) {
+    error = caught instanceof Error ? caught.message : String(caught);
+  }
+  const markdown = formatDiskUsageMarkdown({ drives, top, now, error });
+  mkdirSync(toolsDir, { recursive: true });
+  const outputPath = join(toolsDir, `disk-${pc}-section.md`);
+  writeFileSync(outputPath, markdown, 'utf8');
+  return { outputPath, markdown };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  runCli();
+}

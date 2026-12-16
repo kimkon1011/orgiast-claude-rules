@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-17 05:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-17 06:13 JST
 
-- claude auth: {"at":"2026-12-16T20:13:14.028Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-16T21:13:17.810Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 171
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -51,7 +51,7 @@
 - 004・minpaku-okazaki-check-1124・停止・最終更新 11/24 14:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-1124・停止・最終更新 11/24 09:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・minpaku-price-plan-2026-12・停止・値下げ案は完成。価格の書き込みは、グロボ無人起動の指示（本番反映禁止）のため未実行。民泊常設方針（2026-11-27）では004が価格変更を実行してよいので、次の民泊担当の回が実行する。・期限2026-12-04 10:00（12/9 の空室に効かせるため、5日前までに反映）・次:C:\Users\kimko\gb-reports\minpaku-profit-95\price-plan-2026-12-02.md を読み、(1) TRIANGLE 12/9〜22 の 9,000円案は GAS 自動下限（getTriangleFloor 9,500/10,500円）より低く次回GAS更新で戻るため、下限側の扱いを決めてから反映 (2)
-- 004・minpaku-profit-95・進行中・稼働は直近1週間65.1%で95%に未達（2026-12-16 10:02 計測）。TRIANGLE 12/16〜25 は空室のまま。Airbnb 検索（大阪市全域・6名2泊）の順位は12/16発12位、12/20発56位、12/22発142位、12/24発57位。12/22発で上位20件と下位20件（124〜144位）を比べたが、見出しの主要地名（12件対・期限2026-12-17 10:00・次:メルシ2名の市場検索を個室と相部屋に分け、12/20〜28 の価格が市場中央値の1.7〜1.8倍と高いのが本当か確かめる。12/17 7:00 枠と 9:30 枠の結果確認。裏付けが取れるまで値下げと見出し変更は行わない。
+- 004・minpaku-profit-95・進行中・稼働は直近1週間65.1%で95%に未達（2026-12-16 10:02 計測）。12月の月合計は、12/17 05:58 時点の予約で稼働81.0%（226/279室泊）、営業利益 -421,702円の見込み。ただし費用は10月実績の流用で仮値。価格の自動調整と1泊案内は動いているが、メルシの1泊案内は候補がすべて案内済み。市場との比較ではメルシ・TRI・期限2026-12-17 10:00・次:7:00 枠と 9:30 枠の結果確認。まだなら、11月・12月の費用の実額（清掃請求・家賃）を既存の資料から探して fixed-costs.json の months に入れられるか調べる。週次 run-weekly.ps1 も数字を書いていないので、同じ集計で直す。
 - 004・minpaku-status-0106・進行中・REPORT.md の本体（定期の仕組み・稼働率11月/12月/1月・11月収支の2系列・改善と効果・判断事項）は完成。Beeper 全チャット・freee 11月・全メールが未確認（委任が gemini 読み取り経路に回り未実行、Claude 直接実行は委譲ゲートで不可）。延泊案内タスクは手動起動でも ETIMEDOUT で再失敗し、予約96626771 ・期限2026-12-03 12:00（REPORT 仕上げ）／2026-12-20（96626771 送信）・次:(1) codex-do を --kind implement で Beeper 検索と freee 取得を実行させる（指示書 codex-beeper-freee.md に完了条件を足す）(2) gap-offer-send.mjs の spawnSync タイムアウトを Codex で直し、96626771 を送って GET /bookings/mess
 - 004・minpaku-status-0328・進行中・実費日割りの検証（混在・赤字判定不変）と価格2件の本番反映を確認済み。PR作成・main反映は gh 未ログインで未、入金との差の原本照合も未。・期限なし（価格ブランチの main 未反映は、main からの clasp push で上書きされる危険があるため早めに）・次:価格ブランチ feat/approved-price-20261203 と正本ルール rule/minpaku-profit-basis-20261203 の PR を作って main へ反映し、Drive「収支報告」原本で入金との差を項目別に照合する。
 - 004・STATUS・進行中・11月収支の実額日割り検証と承認済み3件の反映を実施中（2026-12-03 05:0x 起動）・期限2026-12-03 09:00・次:Beds24 invoiceItems で泊別料金を確認、メルシcap50%・TRIANGLE下限8000を反映

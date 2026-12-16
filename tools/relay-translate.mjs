@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -173,7 +174,7 @@ export function llmAskTranslator({ provider = 'gemini', timeoutMs = 120000, llmA
     try {
       const result = spawnSync(process.execPath, [
         llmAskPath, '--provider', provider, '--category', 'other', '--max', '8192', '--prompt-file', tmp,
-      ], { encoding: 'utf8', timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024 });
+      ], { encoding: 'utf8', timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024, windowsHide: true });
       if (result.error) throw result.error;
       if (result.status !== 0) {
         throw new Error(`llm-ask failed (exit ${result.status}): ${(result.stderr || '').trim().slice(0, 500)}`);
@@ -299,6 +300,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   main().catch((error) => { console.error(error.stack || error.message); process.exit(3); });
 }

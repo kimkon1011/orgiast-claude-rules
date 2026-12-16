@@ -1,6 +1,6 @@
 # AIニュース提案 [X-0165]: LLMO計測と土台の5手順 — Ahrefs Brand Radar週次測定・名乗り統一・noindex整理・SEO記事350本・週次理由記録
 
-> **注意**: 本提案はX-0161から番号変更（X-0161は別テーマ「6層キャッシュ」・「ハーネス税回避」で既使用のため）。X-0145（AI検索二系統アプローチ）・X-0138（AEO監査）・X-0137（AEO14ステップ）を補完し、LLMO（LLM最適化）の実践的計測と改善サイクルを5つの具体的な手順で示す。
+> **注意**: 本提案はX-0161から番号変更（X-0161は別テーマ「6層キャッシュ」・「ハーネス税回避」で既使用のため）。X-0145（AI検索二系統アプローチ）・X-0138（AEO監査）・X-0176（AEO14ステップ）を補完し、LLMO（LLM最適化）の実践的計測と改善サイクルを5つの具体的な手順で示す。
 
 **LLMOの効果測定を週次ルーティン化し、Ahrefs Brand Radarで発注側・掲載側プロンプト別に表示回数・引用数・シェアを測定。会社名乗りを全媒体で統一し、薄いページ1万をnoindex、口コミページをsitemap登録。狙うプロンプトを決めてからSEO記事350本を追加し引用を倍増。毎週の増減理由を一言記録するサイクルを確立する。オージャストでは展示会ブース制作関連プロンプトを測定し、過去ブース事例ページのインデックス確認・写真充実・名乗り統一を優先する。**
 
@@ -13,7 +13,7 @@
 - Google 検索セントラル — サイトマップ: https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview
 - X-0145: AI検索出現のためのSEO二系統アプローチ — `docs/ai-news-x0145-seo-two-system-approach.md`
 - X-0138: AEO監査プロンプトでサイトLLM最適化 — `docs/ai-news-x0138-aeo-audit-prompt.md`
-- X-0137: AEO14ステップでAI検索推奨獲得 — `docs/ai-news-x0137-aeo-14-step.md`
+- X-0176: AEO14ステップでAI検索推奨獲得 — `docs/ai-news-x0176-aeo-14-step.md`
 - X-0136: GSCでAI検索低CTRページ特定 — `docs/ai-news-x0136-gsc-ai-search-low-ctr.md`
 - X-0135: ニッチメディアでLLMO一次情報強化 — `docs/ai-news-x0135-niche-media-llmo.md`
 - X-0128: SEO/AI検索アノテーション付きページでreboothを監査 — `docs/ai-news-x0128-rebooth-audit-seo-ai-annotations.md`
@@ -241,7 +241,7 @@ YYYY-MM-DD（第X週）:
 |------|------|
 | X-0145: AI検索二系統アプローチ | 検索取得（クラシックSEO）とトレーニング（AI引用）の棲み分け。本提案は測定と実践サイクルを追加 |
 | X-0138: AEO監査プロンプト | サイトのLLM最適化状態の棚卸し。手順3のnoindex判断に使える |
-| X-0137: AEO14ステップ | 包括的なAEOプロセス。本提案は5手順に絞り週次ルーティン化に特化 |
+| X-0176: AEO14ステップ | 包括的なAEOプロセス。本提案は5手順に絞り週次ルーティン化に特化 |
 | X-0136: GSC低CTRページ特定 | GSCの生成AIレポート。手順1の補完として使える |
 | X-0135: ニッチメディア一次情報強化 | 手順4の記事制作で、一次情報（独自取材・写真・データ）の重要性を補強 |
 | X-0128: SEO/AI検索アノテーション | アノテーション付きページ監査。手順3のnoindex判断の補完 |
@@ -274,6 +274,6 @@ YYYY-MM-DD（第X週）:
 **関連提案**:
 - X-0145: AI検索出現のためのSEO二系統アプローチ — `docs/ai-news-x0145-seo-two-system-approach.md`
 - X-0138: AEO監査プロンプトでサイトLLM最適化 — `docs/ai-news-x0138-aeo-audit-prompt.md`
-- X-0137: AEO14ステップでAI検索推奨獲得 — `docs/ai-news-x0137-aeo-14-step.md`
+- X-0176: AEO14ステップでAI検索推奨獲得 — `docs/ai-news-x0176-aeo-14-step.md`
 - X-0136: GSCでAI検索低CTRページ特定 — `docs/ai-news-x0136-gsc-ai-search-low-ctr.md`
 - X-0135: ニッチメディアでLLMO一次情報強化 — `docs/ai-news-x0135-niche-media-llmo.md`

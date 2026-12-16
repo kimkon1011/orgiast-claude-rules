@@ -1,6 +1,6 @@
 # AIニュース提案 [X-0173]: AI検索出現のためのSEO二系統アプローチ — 検索取得はクラシックSEO、トレーニングは高品質ソースでのAI言及
 
-> **注意**: 本提案はX-0145から番号変更（X-0145は「8専門AIエージェントチーム構築」・「3つのAIエージェントでイベント企画自動化」で既使用のため）。本提案はX-0138（AEO監査）・X-0137（AEO14ステップ）・X-0165（LLMO計測5手順）・X-0169（インタラクティブページテンプレート）・X-0136（GSC低CTR特定）・X-0135（ニッチメディアLLMO）の上位フレームワークとなる。
+> **注意**: 本提案はX-0145から番号変更（X-0145は「8専門AIエージェントチーム構築」・「3つのAIエージェントでイベント企画自動化」で既使用のため）。本提案はX-0138（AEO監査）・X-0176（AEO14ステップ）・X-0165（LLMO計測5手順）・X-0169（インタラクティブページテンプレート）・X-0136（GSC低CTR特定）・X-0135（ニッチメディアLLMO）の上位フレームワークとなる。
 
 **AI検索時代、自社サイトへのトラフィック獲得には2つの独立した系統がある。系統1「クラシックSEO」はGoogle検索でのランキングを上げ、ユーザーをサイトに直接呼び込む。系統2「AIトレーニング」はChatGPT・Gemini・Perplexity・ClaudeなどのAIが回答で自社を引用・推奨するように高品質ソースでの言及を増やす。顧客の実際の質問を両系統で検索し、自社の順位とAI言及の有無を確認してコンテンツを最適化する。この2系統を独立に追いかけることで、AI検索が主流になっても流入を維持できる。株式会社オージャストでは展示会ブース制作関連の顧客質問をChatGPTとGoogleで検索し、自社サイトの順位とAI言及を確認してコンテンツを最適化する。**
 
@@ -13,7 +13,7 @@
 - Perplexity パブリッシャープログラム — https://blog.perplexity.ai/category/perplexity-publishers-program
 - ChatGPT 検索 — https://help.openai.com/en/articles/10004038-chatgpt-search-faq
 - X-0138: AEO監査プロンプトでサイトLLM最適化 — `docs/ai-news-x0138-aeo-audit-prompt.md`
-- X-0137: AEO14ステップでAI検索推奨獲得 — `docs/ai-news-x0137-aeo-14-step.md`
+- X-0176: AEO14ステップでAI検索推奨獲得 — `docs/ai-news-x0176-aeo-14-step.md`
 - X-0165: LLMO計測と土台の5手順 — `docs/ai-news-x0165-llmo-measurement-five-steps.md`
 - X-0169: SEO/AI検索向けインタラクティブページテンプレート — `docs/ai-news-x0169-interactive-page-template.md`
 - X-0136: GSCでAI検索低CTRページ特定 — `docs/ai-news-x0136-gsc-ai-search-low-ctr.md`
@@ -329,7 +329,7 @@ AI検索は以下の条件を満たすソースを優先して引用する（202
 | 提案 | 関係 | この提案での位置づけ |
 |------|------|---------------------|
 | X-0138: AEO監査プロンプト | 補完（診断） | 系統2の診断ツール。サイトのLLM最適化状態を棚卸し |
-| X-0137: AEO14ステップ | 補完（実行手順） | 系統2の実行手順。購買前質問の作成から週次測定まで |
+| X-0176: AEO14ステップ | 補完（実行手順） | 系統2の実行手順。購買前質問の作成から週次測定まで |
 | X-0165: LLMO計測5手順 | 補完（測定） | 両系統の測定基盤。週次の引用・順位測定をルーティン化 |
 | X-0169: インタラクティブページテンプレート | 補完（可視化） | 系統1+2の改善状態をページ上で可視化 |
 | X-0136: GSC低CTRページ特定 | 補完（発見） | 系統1の改善機会をGSCから発見 |
@@ -393,7 +393,7 @@ AI検索時代のSEOは、「Google検索からのトラフィック獲得（系
 
 **関連提案**:
 - X-0138: AEO監査プロンプトでサイトLLM最適化 — `docs/ai-news-x0138-aeo-audit-prompt.md`
-- X-0137: AEO14ステップでAI検索推奨獲得 — `docs/ai-news-x0137-aeo-14-step.md`
+- X-0176: AEO14ステップでAI検索推奨獲得 — `docs/ai-news-x0176-aeo-14-step.md`
 - X-0165: LLMO計測と土台の5手順 — `docs/ai-news-x0165-llmo-measurement-five-steps.md`
 - X-0169: SEO/AI検索向けインタラクティブページテンプレート — `docs/ai-news-x0169-interactive-page-template.md`
 - X-0136: GSCでAI検索低CTRページ特定 — `docs/ai-news-x0136-gsc-ai-search-low-ctr.md`

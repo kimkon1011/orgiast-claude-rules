@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-16 16:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-16 17:13 JST
 
-- claude auth: {"at":"2026-12-16T07:13:14.033Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-16T08:13:16.604Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 163
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -123,7 +123,7 @@
 - 004・order-004-20261215-1915-004-order-pickup-ack-register・完了・OrgiastOrderPickupAck を15分間隔で登録し、手動実行と自動実行（19:31:13）の両方で Drive の order-pickup-ack-004.json が更新されるのを確認した・期限なし・次:004 はなし。000 が取りこぼし2件（20261213-2240、20261213-2250）の再発行と、order-backlog-watch の誤計上19件の修正を行う（summary-004 に記載）
 - 004・order-004-20261216-0811-004-inbound-minpaku-caf4ba・金さん待ち・久保様（カシカシ・212coffee 2027/2/14）の質問5つへの返信案を返信キュー rq-f4384105be に入れた（未送信）。社外送信なので金さんの承認が必要。管理画面に入れないため、返信済みか・予約が承認済みかは未確認（実行カード EC-004-2 でふわに依頼）・期限2026-12-17 18:00（004が置いた目安。利用日は 2027-02-14）・次:金さんの判断1件：返信案 rq-f4384105be を送り、予約が未承認なら承認もしてよいか。承認後はふわが管理画面から行う（EC-004-2）
 - 004・order-004-20261216-1011-004-inbound-minpaku-e624e4・金さん待ち・あなぶき様への請求書（ヴィータ牛窓 11月分・2,200円）のPDFとメール文、河本さんへのLINE返信案（rq-a93d4b649c）を用意した。どれも未送信。社外送信なので金さんの承認が必要・期限2026-12-16 18:00（先方の締めは12/17）・次:金さんの判断1件：請求書メールを三宅様へ送り、その後に河本さんへLINEを送ってよいか。承認後、メールはふわ（EC-004-3）、LINEは004が送る
-- 004・order-004-20261216-1450-004-guest-autoreply-test-mode・停止・最終更新 12/16 16:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・order-004-20261216-1450-004-guest-autoreply-test-mode・停止・最終更新 12/16 17:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-1835・停止・投稿画面に到達できず、別の窓・別のアカウントの画面を誤って操作したため GUI 操作を止めた。FB・IG への公開は0件。Gmail コネクタの認証切れで Beds24 誤操作の確認もできていない。・期限なし・次:(1) 人の確認1件: Beds24 に登録のメールボックスで「ログイン用メール」が届いていないか見る。 (2) claude.ai Gmail の再認証。 (3) 牛窓の Facebook 窓を前面にしてから、web-03 の投稿を再開する（写真は lahaina-posts\img\web-03.jpg 取得済み）。
 - 004・order-004-lahaina-daily-20261212-0935・停止・ラハイナ FB ページの Facebook 窓（牛窓プロファイル）を前面に出せず、投稿画面に到達できなかった。前面は別プロファイルの Beds24 窓。キー入力はしていない。投稿0件。・期限なし・次:次回起動で牛窓の Facebook 窓を前面に出しスクショ確認してから投稿（候補: web-03、写真は img\web-03.jpg 取得済み・人物なし）。前面にできなければ入力せず止めて記録する。

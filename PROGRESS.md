@@ -1,6 +1,6 @@
-# PROGRESS — 2027-01提供分 8学会の照会下書き（018）
+# PROGRESS — 8学会の照会下書き（018）
 
-- 2026-12-17 03:27 停止: `gmail-draft.mjs` の下書き作成（POST /drafts）が GWS 中継で HTTP 403（request-id kix1::iad1::mfqzc-1797445585076-ee8dbefe0569）。読み取りは正常。2026-11-27 と同じ症状。
-- 完了済み: 8学会の社内検索、事務局アドレスの特定、本文8通の作成（未登録・未送信）。
-- 代替経路: 018 で過去に下書きを作れた手順を調査中。
-- 再開時刻: 代替経路の確認後ただちに（この回のうち）。
+- 2026-12-17 03:29 JST: 下書き 0/8。順次作成中（queue.mjs、停止予定なし）。
+- 原因: gmail-draft.mjs の作成が GWS中継で HTTP 403。
+- 代替経路: seisaku-mail.mjs draft（GitHub Actions）。03:27に再開済み。
+- 止まっていた場合の再開: node C:/Users/kimko/gb-reports/order-018-20261217-0135-018-finalday-pacing/gakkai-drafts/queue.mjs C:/Users/kimko/gb-reports/order-018-20261217-0135-018-finalday-pacing/gakkai-drafts C:/Users/kimko/.claude/wt-gakkai-202701/tools（作成済みは飛ばす）

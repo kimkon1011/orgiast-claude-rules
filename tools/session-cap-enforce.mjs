@@ -81,6 +81,15 @@ function inspect(file, now, cmdlines) {
     /session-start|待機中|引き継ぎ/.test(title + text.slice(0, 4000)) && ageMin > 360) why = 'start-dup';
   return { id, file, projectId: path.basename(path.dirname(file)), inter, why, mtime: st.mtimeMs, size: st.size };
 }
+function xrename(src, dest) {
+  try { fs.renameSync(src, dest); }
+  catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    // projects-archive is a mount point to D: drive; rename across mount points fails.
+    fs.cpSync(src, dest, { recursive: true, force: true });
+    fs.rmSync(src, { recursive: true, force: true });
+  }
+}
 function moveSession(row, base, now) {
   const arch = path.join(base, 'projects-archive', row.projectId);
   const side = path.join(path.dirname(row.file), row.id);
@@ -91,17 +100,17 @@ function moveSession(row, base, now) {
   }
   const dest = stem + '.jsonl', hasSide = fs.existsSync(side);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  if (hasSide) fs.renameSync(side, stem);
-  try { fs.renameSync(row.file, dest); }
-  catch (e) { if (hasSide) fs.renameSync(stem, side); throw e; }
+  if (hasSide) xrename(side, stem);
+  try { xrename(row.file, dest); }
+  catch (e) { if (hasSide) xrename(stem, side); throw e; }
   try {
     fs.appendFileSync(path.join(base, 'archived-sessions.jsonl'), JSON.stringify({
       sessionId: row.id, projectId: row.projectId, reason: `cap30-enforce:${row.why}`,
       at: new Date(now).toISOString(), dest,
     }) + '\n');
   } catch (e) {
-    fs.renameSync(dest, row.file);
-    if (hasSide) fs.renameSync(stem, side);
+    xrename(dest, row.file);
+    if (hasSide) xrename(stem, side);
     throw e;
   }
 }

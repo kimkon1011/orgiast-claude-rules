@@ -268,15 +268,24 @@ function acquire(file) {
   }
   return null;
 }
+function xrename(src, dest) {
+  try { fs.renameSync(src, dest); }
+  catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    // projects-archive is a mount point to D: drive; rename across mount points fails.
+    fs.cpSync(src, dest, { recursive: true, force: true });
+    fs.rmSync(src, { recursive: true, force: true });
+  }
+}
 function movePair(from, to, id) {
   fs.mkdirSync(to, { recursive: true });
   const source = path.join(from, `${id}.jsonl`), dest = path.join(to, `${id}.jsonl`);
   const side = path.join(from, id), destSide = path.join(to, id);
   if (fs.existsSync(dest) || fs.existsSync(destSide)) throw new Error('archive-exists');
   const hasSide = fs.existsSync(side);
-  if (hasSide) fs.renameSync(side, destSide);
-  try { fs.renameSync(source, dest); }
-  catch (e) { if (hasSide) fs.renameSync(destSide, side); throw e; }
+  if (hasSide) xrename(side, destSide);
+  try { xrename(source, dest); }
+  catch (e) { if (hasSide) xrename(destSide, side); throw e; }
 }
 function writeJson(file, data) {
   const tmp = `${file}.${process.pid}.tmp`;

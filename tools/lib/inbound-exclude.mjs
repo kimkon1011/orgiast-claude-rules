@@ -30,7 +30,7 @@ export function isSelfSent(item, config = {}) {
   if (item.kind === 'beeper' || item.chatId) {
     return item.isSender === true || (config.selfBeeperNames ?? []).includes(item.senderName ?? item.sender);
   }
-  if (item.labels?.includes('SENT')) return true;
+  if (item.labels?.includes('SENT') || item.labels?.includes('DRAFT')) return true;
   const sender = senderEmail(item.sender ?? item.from);
   const senderLower = sender.toLowerCase();
   const selfMailboxes = (config.selfMailboxes ?? ['kim@orgiast.jp', 'seisaku-team@orgiast.jp'])

@@ -108,6 +108,7 @@ test('明示したsinceMinutesは読取位置を遡り既読IDを重複配送し
     }
   }));
   assert.ok(queries.every(query => query.includes(`after:${Math.floor((NOW - 241 * 60_000) / 1000)}`)));
+  assert.ok(queries.every(query => query.includes('-in:draft')));
   assert.equal(result.new.gmail, 1);
   assert.equal(result.routed.learning, 1);
 });

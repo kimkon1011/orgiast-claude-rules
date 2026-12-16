@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { classifyExclusion } from './inbound-exclude.mjs';
+import { classifyExclusion, isSelfSent } from './inbound-exclude.mjs';
 
 const config = JSON.parse(fs.readFileSync(new URL('../../config/inbound-router.json', import.meta.url), 'utf8'));
 
@@ -55,6 +55,21 @@ test('Gmailの社員メールはTo・Ccに社外宛先がある場合に自社�
   assert.equal(classify({ to: 'kim@orgiast.jp', cc: '顧客 <x@example.co.jp>' }).category, 'self-sent');
   assert.equal(classify({ from: '制作 <SEISAKU-TEAM@ORGIAST.JP>' }).category, 'self-sent');
   assert.equal(classify({ labels: ['SENT'], to: 'kim@orgiast.jp' }).category, 'self-sent');
+});
+
+test('GmailのDRAFTは宛先にかかわらず自社送信として除外する', () => {
+  const item = {
+    from: '"株式会社オージャスト アサイングループ" <assing@orgiast.jp>',
+    to: 'assing@orgiast.jp',
+    subject: '【2027年3月・東京都】学会ブース設営のお仕事のご案内｜オージャスト',
+    labels: ['DRAFT', 'IMPORTANT'],
+  };
+  assert.equal(isSelfSent(item, config), true);
+  assert.deepEqual(classifyExclusion(item, { config }), {
+    exclude: true,
+    category: 'self-sent',
+    reason: '自社の送信',
+  });
 });
 
 test('画像やスタンプだけでも、直前の本文を配送する根拠がなければ渡す', () => {

@@ -222,7 +222,7 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
     try {
       let pageToken; const pageTokens = new Set();
       do {
-        stop(); const result = await deps.searchGmail({ user: mailbox, query: `after:${Math.floor((from - 60_000) / 1000)} -in:chats -in:spam -in:trash`, max: 100, pageToken, withBody: true, bodyLimit: 12000, concurrency: 5, skipId: id => !!state.seen[`${source}:${id}`] });
+        stop(); const result = await deps.searchGmail({ user: mailbox, query: `after:${Math.floor((from - 60_000) / 1000)} -in:chats -in:spam -in:trash -in:draft`, max: 100, pageToken, withBody: true, bodyLimit: 12000, concurrency: 5, skipId: id => !!state.seen[`${source}:${id}`] });
         for (const m of result.messages || []) {
           const at = Number(m.internalDate) || Date.parse(m.date); if (!Number.isFinite(at) || at < from - 60_000 || at > until) continue;
           add({ kind: 'gmail', source, id: m.id, mailbox, threadId: m.threadId, title: m.subject || '',

@@ -104,14 +104,19 @@ export function buildModelUsageSection(acquired, jsonlPath) {
 }
 
 /**
- * markdown の "- 理由:" 行直後に model-usage 節を挿入する。
+ * markdown の "- 理由:" 行直後（行がなければ末尾）に model-usage 節を挿入する。
  * @param {string} markdown - 元の markdown
  * @param {string} acquired - nowJst() の出力
+ * @param {string} [jsonlPath] 実行モデル記録のパス
  * @returns {string} 挿入後の markdown
  */
-function insertModelUsageSection(markdown, acquired) {
-  const section = buildModelUsageSection(acquired);
-  return markdown.replace(/^(- 理由: .+)$/m, '$1\n' + section);
+export function insertModelUsageSection(markdown, acquired, jsonlPath) {
+  const section = buildModelUsageSection(acquired, jsonlPath);
+  const reasonLine = /^- 理由:.*$/m;
+  if (reasonLine.test(markdown)) {
+    return markdown.replace(reasonLine, line => `${line}\n${section}`);
+  }
+  return `${markdown}${markdown.endsWith('\n') ? '' : '\n'}${section}`;
 }
 
 /**

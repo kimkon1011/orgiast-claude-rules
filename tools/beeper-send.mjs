@@ -14,6 +14,7 @@
 //   5: human-ask-gate 違反
 
 import fs from 'node:fs';
+import { aiTextHash } from './lib/ai-send-evidence.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
@@ -85,7 +86,7 @@ function checkRateLimit(chatID, home, { queueID, maxPerChat = 3, maxTotal = 20, 
   return logLines.length; // 既存の総数
 }
 
-function recordSend(chatID, messageID, queueID, receiptID, home, now = new Date()) {
+function recordSend(chatID, messageID, queueID, receiptID, home, text, now = new Date()) {
   const logPath = sendLogPath(home);
   const entry = JSON.stringify({
     ts: new Date(now).toISOString(),
@@ -93,6 +94,7 @@ function recordSend(chatID, messageID, queueID, receiptID, home, now = new Date(
     messageID,
     queueID,
     receiptID,
+    textHash: aiTextHash(text),
   }) + '\n';
   fs.mkdirSync(path.dirname(logPath), { recursive: true });
   fs.appendFileSync(logPath, entry, 'utf8');
@@ -194,7 +196,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     catch (error) { if (error.code === 'EEXIST') throw Error('送信台帳のこの通知は送信試行済みです'); throw error; }
     const result = await send(chatID, expected, {}, { env: { ...process.env, ...env, ORGIAST_HOME: home } });
     if (!result?.pendingMessageID) throw Error('送信台帳の投稿受付IDがありません');
-    recordSend(chatID, result.pendingMessageID, 'send-ledger', gate.ids.map(id => `${id}:${gate.stages[id]}`).join(','), home, clock());
+    recordSend(chatID, result.pendingMessageID, 'send-ledger', gate.ids.map(id => `${id}:${gate.stages[id]}`).join(','), home, expected, clock());
     return { ok: true, pendingMessageID: result.pendingMessageID };
   }
   if (options.approvalGate) {
@@ -247,7 +249,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     writePreSendPass({ chatID, text: options.text, home });
     const result = await send(chatID, options.text, {}, { env: { ...process.env, ...options.env, ORGIAST_HOME: home } });
     if (!result?.pendingMessageID) throw new Error('承認待ち見張りの受付IDがありません');
-    recordSend(chatID, result.pendingMessageID, 'approval-chat-watch', approvalGate.awIds.map(id => `${id}:s${approvalGate.stages[id]}`).join(','), home);
+    recordSend(chatID, result.pendingMessageID, 'approval-chat-watch', approvalGate.awIds.map(id => `${id}:s${approvalGate.stages[id]}`).join(','), home, options.text);
     return { ok: true, pendingMessageID: result.pendingMessageID };
   }
   if (options.cardGate || options.routeGate) {
@@ -297,7 +299,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     writePreSendPass({ chatID, text: options.text, home });
     const result = await send(chatID, options.text, {}, { env: { ...process.env, ...options.env, ORGIAST_HOME: home } });
     if (!result?.pendingMessageID) throw new Error(`${gateName}差し戻しの受付IDがありません`);
-    recordSend(chatID, result.pendingMessageID, queueID, isRoute ? '事故43-K-043' : '20261214-2155-014', home);
+    recordSend(chatID, result.pendingMessageID, queueID, isRoute ? '事故43-K-043' : '20261214-2155-014', home, options.text);
     try {
       const after = await readMessages(chatID, { limit: 10 });
       const found = (after.items || []).find(m => m.isSender === true && m.text === options.text);
@@ -319,7 +321,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
     writePreSendPass({ chatID, text, home });
     const result = await send(chatID, text, {}, { env: { ...process.env, ORGIAST_HOME: home } });
     if (!result?.pendingMessageID) throw new Error('自動差し戻しの受付IDがありません');
-    recordSend(chatID, result.pendingMessageID, 'ai-ask-interceptor', 'scope-approved', home);
+    recordSend(chatID, result.pendingMessageID, 'ai-ask-interceptor', 'scope-approved', home, text);
     // 本文を保存せず、完全一致で読み戻す。受付済みなら不確実でも再送しない。
     try {
       const messages = await readMessages(chatID, { limit: 10 });
@@ -499,6 +501,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
 
   if (!messageID) {
     // 読み戻せなかった
+    recordSend(chatID, result.pendingMessageID, queueID, receiptID, home, text);
     return {
       ok: false,
       uncertain: true,
@@ -510,7 +513,7 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   }
 
   // 6. レート制限ログに記録
-  recordSend(chatID, messageID, queueID, receiptID, home);
+  recordSend(chatID, messageID, queueID, receiptID, home, text);
   recordOutbound({ channel: 'beeper', target: chatID, text, messageId: messageID }, home);
 
   return {

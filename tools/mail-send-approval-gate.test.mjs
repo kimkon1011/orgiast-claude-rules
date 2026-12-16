@@ -293,6 +293,10 @@ test('headless LINE send blocks, matching marker passes, and dry-run passes', t 
   const input = { tool_name: 'Bash', cwd, tool_input: { command: 'node tools/line-group-send.mjs --group test --text-file body.txt' } };
   const env = { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home };
   assert.equal(judge(input, { env, home }).decision, 'block');
+  const reason = judge(input, { env, home }).reason;
+  assert.match(reason, /from-order --file <この指示の prompt.txt>/);
+  assert.match(reason, /send-ledger\.mjs block <id> --reason/);
+  assert.match(reason, /金さんに操作.*求める選択肢は書かない（事故48）/);
   const hash = bodyHash('社外向け本文\n');
   fs.mkdirSync(path.join(home, '.claude', 'send-approvals'), { recursive: true });
   fs.writeFileSync(path.join(home, '.claude', 'send-approvals', `${hash}.json`), JSON.stringify({ approvedAt: '2026-11-09T12:00:00Z', kimQuote: 'この本文で送って', bodyHash: hash }));

@@ -585,7 +585,13 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     const lastFailureTime = Math.max(...failures.map((row) => Date.parse(row.t)));
     return codexSuccessTimes.some((time) => time > lastFailureTime);
   };
-  const realEmpty = empty.filter((item) => !['no_output', 'infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
+  // llm-fallback's Codex adapter returns a synthetic OpenAI-compatible response
+  // with usage:{} after it has read a non-empty --output-last-message file.  Its
+  // ledger row is therefore status:"ok", in:0, out:0 even though both the prompt
+  // and final response existed.  Token counters are unavailable for this path;
+  // status:"ok" is the completion evidence (runCodex rejects an empty final
+  // message).  Do not turn those successful calls into codex_empty_output.
+  const realEmpty = empty.filter((item) => !['ok', 'no_output', 'infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
   const launchFailed = empty.filter((item) => item.reason === 'launch_failed');
   const authFailed = empty.filter((item) => item.reason === 'auth_failed');
   const modelAuthMismatch = empty.filter((item) => item.reason === 'model_auth_mismatch');

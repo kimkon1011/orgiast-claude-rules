@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-16 11:05 JST
+# session-status  PC=018  host=018  updated 2026-12-16 12:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 220
+- 案件数: 219
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -33,7 +33,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/16 10:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/16 11:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
 - 018・gakkai-tm-inquiry-1127・金さん待ち・4通の本文は確定し REPORT.md に全文を記載。送信は未実施（金さんが「送る文章見せて」とのため）。Gmail 下書きの更新は018の Gmail 書き込み認証が GWS プロキシ HTTP 403 で不可。・期限2026-11-30（第99回日本胃癌学会総会の申込締切。事務局の営業日は11/27と11/30午前のみ）・次:金さんが本文を確認して「送ってよい」と言ったら送信する。あわせて、018で `clasp -u seisaku login` を seisaku-team@orgiast.jp で承認いただければ、Gmail 下書きの更新もAI側で完了できる。
 - 018・gakkai-tm-sawayama-pack・停止・最終更新 11/27 23:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -58,7 +58,7 @@
 - 018・irai-sheet-0127・停止・最終更新 12/03 02:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・iwata-list-1126・金さん待ち・最終更新 11/25 21:10、STATUS.mdなし、REPORTあり、run.logあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・job-refresh-1129・停止・最終更新 11/29 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・jsca47-reply-and-mention・停止・(1) 返信下書き: 018席はSA鍵なしで gmail-draft.mjs の下書きPOSTが memoryserve /api/gws で HTTP 403。Actions経路(seisaku-mail)は差出人が「森あさみ <seisaku-team@>」固定で不適。fleet-mail で 000KimPC(mail-1797386244920-b7・期限なし（先方は取消通知のみで返答期限なし）。メンション修正は次の学会メール着信前が望ましい・次:(1) 本文 C:/Users/kimko/AppData/Local/Temp/claude/s/716384463917/scratchpad/draft-body.txt で `node tools/gmail-draft.mjs --to jsca2027-sp@m.congre.co.jp --thread-id 1a27c37ee5f1c939 
+- 018・jsca47-reply-and-mention・完了・返信は人が送信済みのため下書き不要（2026-12-16 kim）。連絡シートの誤メンションの原因（同名学会の別の回を選ぶ照合）を修正し、PR #63 を 2026-12-16 11:51 にマージ・本番反映。1265行目は齋藤さんが手で米澤律子に修正済み。・期限なし・次:なし
 - 018・STATUS — kim-inbox 未回答 ask の info 化・停止・実装レーンが全滅（openrouter-code は「完了」と報告したが実際の変更ゼロ＝empty_diff、Codex は http_429）。作業ツリー `C:\Users\kimko\wt-kim-inbox-autoprogress`（ブランチ `chore/kim-inbox-autoprogress-info`）は空のまま残置。・期限なし・次:Codex の 429 が明ける時間帯に、指示書 `C:\Users\kimko\gb-reports\codex-kim-inbox-autoprogress.md` をそのまま再投入する。安いレーンの「完了しました」報告は変更ファイル 0 件なら信用しない。先に `tools/auto-progress-daily.mjs` が kim-inbox 登録
 - 018・lahaina-fb-find-1204・停止・最終更新 12/04 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・Beds24 の管理画面に reCAPTCHA があり AI は入れない。API 全鍵失効。年末年始の閉塞確認も管理画面に依存。掲載用写真不足→現地撮影要。3つの判断を金さん待ち: (1) Beds24 へのアクセス方法 (2) 最初に出す予約サイト (3) 撮影依頼の送信許可・期限なし（写真不足により掲載完了は最短でも撮影後数日。前回期限 2026-11-28 は経過）・次:金さんが上記3点を決め次第、AI がログイン後 (a) 契約確認 (b) API 復旧 (c) 予約ページ表示設定 (d) 在庫確認（年末年始閉塞含む）(e) 写真掲載 を進める
@@ -100,7 +100,6 @@
 - 018・STATUS・完了（金さん待ちの承認2件あり）・指示 20261212-2120-018-tm-frontload の3項目をすべて実データで確認し、summary-018 へ記録した。社外送信・申込は指示どおり行っていない。・期限内部締切 2026-12-17 18:00（前倒しで達成）／学会の申込締切 2027-02-25／月次リスト次回 2027-02-05・次:金さんの承認が出たら (1) 学会事務局への催促＋追加照会メール送信（`01_抗加齢医学会_申込準備.md` 7.(A)）、(2) 大橋様への返信送信（`02_CL様確認事項と大橋様への返信案.md`）。月次リスト 2027-02提供分は2027-02-05までに作成。
 - 018・STATUS — 20261213-0630-018-illumination-both-confirm・進行中・両名への確定連絡メールを送信するため、本文の Google Docs リンク検査（share-before-send-gate）が・期限2026-12-13 中（ワーカーの返信期限は 12/14 日中）・次:Codex の修正着地後、長尾様・高橋様の下書きを作成して送信し、messageId と SENT を読み戻して summary-018 へ記録する。
 - 018・STATUS・完了（金さん待ちの項目あり）・実行カード EC-018-001〜004 を summary-018.md へ発行済み。GiG-BAND の決済カードのみ、支払い手段が特定できず発行保留・期限2026-12-14 15:00（GiG-BAND のデータ確定＋決済完了の期限）・次:金さんに GiG-BAND の支払い手段（使うカードまたは振込）をご指定いただく。3点（色味・ギネス表記・支払い手段）が揃い次第 EC-018-005 を発行する
-- 018・STATUS（指示ID 20261213-0958-018-hsr-staffing-go）・完了・承認4点のうち、打診メール26通の送信・カメラマン紹介依頼・AD2名の確定・青木智代さん（AOKI tomoyo）の状況確定まで実行済み。残るのは相手の返信待ち。・期限2026-12-15 18:00（返答期限）／ 2026-12-18（人員確定の内部締切）／ 本番 2026-12-20・次:12/15（火）18:00 までの返信を集計し、入場計測6名・AD2名・カメラマン1名の充足を判定する。不足なら近畿の運営スタッフ残り55名へ第2波。追いかけ台帳 HSR-261220-KEISOKU / -AD / -CAMERA が期限を持っている。
 - 018・STATUS — 20261213-1025-018-guinness-number-ask・金さん待ち・中江様へ「寅巴里様の電話番号だけ」を伺うメールの下書きを作成済み（draftId `r5350508832397612333`）。社外送信のため、本文全文への「送ってよい」の承認を待っている。番号はまだ取得できていない。・期限2026-12-13 17:00（18:00 のギネス側への電話確認に間に合わせるため）・次:承認が出たら `node tools/gmail-draft.mjs --send r5350508832397612333` で送信し、読み戻して summary-018 に記録。番号が届いたら summary-018 には「取得できた事実と桁数」だけを書き、番号本体はふわへ共有する。
 - 018・STATUS（指示ID 20261213-1030-018-aoki-contact-and-igca-cause）・金さん待ち・(1) AOKI様の宛先・確定事項は提出済み。報酬額（30,000円 vs 50,000円税別）と支払い条件が未確定で、018 では決められない。(2) 胃癌学会の原因調査は完了。事務局あて返信文は2案とも作成済みだが、どちらを送るかの決定と送信承認が未了。・期限AOKI様の条件連絡は本日中（本人が12/09から待機中）／胃癌学会の返信は急を要さないが、提出書類期限は2027-02-26・次:金さんが (a) AOKI様の報酬額と支払い条件、(b) 返信文A案（ネクサスエージェント様の出展内容連絡）かB案（メドレー様の再相談）かを決める。決定後、A/B いずれかを seisaku-team@ から送信する。
 - 018・STATUS — 20261213-1040-018-gigband-red-and-nakae-notice・金さん待ち・(1) RED 単色の入稿データは A/B 両パターンを作成・検証済み。(2) 中江様宛のメールは既存スレッドに下書き作成済み（draftId `r-6065600973569105924`）で、社外送信のため本文全文への「送ってよい」の承認を待っている。(3) ギネス表記（A「ギネス世界記録(TM) 挑戦」／B「世界記録挑戦」）がまだ決まっておらず、どちら・期限中江様への連絡=2026-12-13 中／入稿・決済完了=2026-12-14（月）15:00・次:承認が出たら `node tools/gmail-draft.mjs --send r-6065600973569105924` で送信し読み戻す。ギネス表記が決まったら、12/14（月）9:30 のショップ開店と同時に out/mail-shop-monday.txt を送って入稿し、届いた決済用 URL でカード決済する（カード指定は kim-inbox

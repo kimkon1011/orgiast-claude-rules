@@ -621,7 +621,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
   for (const [provider, state] of Object.entries(cooldown)) if (state?.reason === 'http_402' && Number(state.until) > nowMs) findings.push({ id: 'provider_balance_exhausted', severity: 'low', title: `${provider} の残高切れ`, evidence: [`provider ${provider}`, CLAUDE_FALLBACK_RULE] });
   const providers = new Map();
   for (const row of usageRows) {
-    if (!row.provider) continue;
+    if (!row.provider || row.provider === 'none') continue;
     const rows = providers.get(row.provider) || [];
     rows.push(row); providers.set(row.provider, rows);
   }

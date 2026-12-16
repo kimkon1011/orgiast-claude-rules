@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-16 22:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-16 23:13 JST
 
-- claude auth: {"at":"2026-12-16T13:13:15.837Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-16T14:13:24.016Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 169
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -128,7 +128,7 @@
 - 004・order-004-20261216-1500-004-pace-fill2・金さん待ち・未実行5件の処理と summary-004 への記録は終わった。返信案2通の送信と、銀行パスワードの変更は、金さんの判断が必要で残っている・期限2026-12-17 12:00（①は 12/17 午前中）・次:金さんの判断3つ：①岩井さんへの返信案 rq-964f39c2b2 を送ってよいか（12/18 が支払い期日なので急ぎ） ②河本さんへの返信案 rq-8499d346db を送ってよいか ③楽天銀行のパスワードを変え、振込マニュアルから消してよいか
 - 004・order-004-20261216-1745-004-lahaina-profit-measures-1216・金さん待ち・依頼の4項目は完了。あわせて Beds24 の返信（12/12 21:21）の見落としを見つけた。返信の送信に金さんの承認が要る。・期限2026-12-17 18:00（22:00 ごろに問い合わせが自動で閉じる）・次:「Beds24 への返信を送ってよいか」の回答を受けたら、会社情報を確認し、ラハイナの Gmail から返信する（文面は summary-004 の EC-004-4 の節）。
 - 004・order-004-20261216-1755-004-lahaina-profit-measures-correction・金さん待ち・依頼の4項目は完了。あわせて Beds24 の返信（12/12 21:21）の見落としを見つけた。返信の送信に金さんの承認が要る。・期限2026-12-17 18:00（22:00 ごろに問い合わせが自動で閉じる）・次:「Beds24 への返信を送ってよいか」の回答を受けたら、会社情報を確認し、ラハイナの Gmail から返信する（文面は summary-004 の EC-004-4 の節）。
-- 004・order-004-20261216-1850-004-disk-offload-setup・進行中・実測は完了（measure-before.tsv）。容量の毎日記録と、古いスクショのDriveへの引っ越しツールをCodexで実装中（codex-task.md）・期限2026-12-17 18:00（実測）／2026-12-18 18:00（設定と引っ越し）・次:実装のレビュー → 1日分で試す → 全期間の引っ越し → summary-004 へ記録
+- 004・order-004-20261216-1850-004-disk-offload-setup・進行中・実測・毎日の記録・清掃は完了。古いスクショ51日分のDriveへの引っ越しが裏で進行中（対応表 gb-reports/disk-offload-map-004.tsv、記録 .claude/tools/disk-daily-004.log）・期限2026-12-18 18:00・次:引っ越し完了を確かめ、summary-004 に最終結果と承認待ち一覧を書く。途中で止まっても、gbreports-drive-sync が毎日の処理として自動で続きから再開する
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-1835・停止・投稿画面に到達できず、別の窓・別のアカウントの画面を誤って操作したため GUI 操作を止めた。FB・IG への公開は0件。Gmail コネクタの認証切れで Beds24 誤操作の確認もできていない。・期限なし・次:(1) 人の確認1件: Beds24 に登録のメールボックスで「ログイン用メール」が届いていないか見る。 (2) claude.ai Gmail の再認証。 (3) 牛窓の Facebook 窓を前面にしてから、web-03 の投稿を再開する（写真は lahaina-posts\img\web-03.jpg 取得済み）。
 - 004・order-004-lahaina-daily-20261212-0935・停止・ラハイナ FB ページの Facebook 窓（牛窓プロファイル）を前面に出せず、投稿画面に到達できなかった。前面は別プロファイルの Beds24 窓。キー入力はしていない。投稿0件。・期限なし・次:次回起動で牛窓の Facebook 窓を前面に出しスクショ確認してから投稿（候補: web-03、写真は img\web-03.jpg 取得済み・人物なし）。前面にできなければ入力せず止めて記録する。

@@ -23,6 +23,7 @@ async function runPremiseLine(t, { premiseReadMessages, premiseReadSource }) {
     preSendCheck: async () => ({ ok: true, findings: [] }),
     consistencyCheck: async () => ({ ok: true, input: { scheduledSends: [] } }),
     cleanup: async () => ({ ok: true }),
+    now: new Date('2026-12-14T12:00:00Z'),
     premiseReadMessages,
     premiseReadSource,
     premiseJudge: async (_provider, _system, prompt) => { prompts.push(prompt); return '{"verdict":"PASS"}'; },

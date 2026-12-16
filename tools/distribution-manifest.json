@@ -17,6 +17,7 @@
     "scripts",
     "playbooks",
     "templates",
+    "prompts",
     "seo",
     "portable-knowhow",
     "recurrence-prevention"
@@ -58,6 +59,9 @@
     },
     "apps": {
       "reason": "社内アプリのソース。配布先PCの実行時参照なし"
+    },
+    "articles": {
+      "reason": "記事原稿と制作物。配布先PCの実行時参照なし"
     },
     "analysis": {
       "reason": "分析メモ。実行時参照なし"

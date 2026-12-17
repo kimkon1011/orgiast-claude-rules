@@ -631,7 +631,7 @@ try {
   }
   $useRclone = (-not $driveProcess -or -not $driveRoot) -and $rcloneRemote
   $localFallback = $false
-  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR } else { 'D:\claude-backups' }
+  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR } else { Join-Path $env:USERPROFILE 'claude-backups' }
   if (-not $DryRun -and -not $driveRoot -and -not $useRclone) {
     $localFallback = $true
     $localBackupRoot = [IO.Path]::GetPathRoot($localBackupDir)

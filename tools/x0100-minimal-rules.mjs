@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
-import { appendFile, readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 export const APPROVAL_LOCKS = Object.freeze([
   'payment',
@@ -81,6 +82,7 @@ function validateRun(run) {
 export async function recordBenchmarkRun(ledgerPath, run) {
   validateRun(run);
   const row = { recordedAt: new Date().toISOString(), ...run, taskId: run.taskId.trim() };
+  await mkdir(path.dirname(ledgerPath), { recursive: true });
   await appendFile(ledgerPath, `${JSON.stringify(row)}\n`, 'utf8');
   return row;
 }
@@ -174,8 +176,7 @@ async function main(argv) {
   return 1;
 }
 
-const isCli = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
-if (isCli) {
+if (isEntry(import.meta.url)) {
   main(process.argv.slice(2)).then(code => { process.exitCode = code; }).catch(error => {
     console.error(error.message);
     process.exitCode = 1;

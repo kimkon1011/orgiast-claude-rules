@@ -63,7 +63,7 @@ test('rulebook audit reports a smaller minimal prompt', () => {
 
 test('benchmark recorder and report compare measured duration, tokens, cost, and success', async () => {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), 'x0100-'));
-  const ledger = path.join(tempDir, 'runs.jsonl');
+  const ledger = path.join(tempDir, 'results', 'runs.jsonl');
 
   await recordBenchmarkRun(ledger, { taskId: 'booth-1', variant: 'baseline', durationMs: 2000, inputTokens: 1000, outputTokens: 500, costUsd: 0.2, success: true });
   await recordBenchmarkRun(ledger, { taskId: 'booth-1', variant: 'minimal', durationMs: 1000, inputTokens: 400, outputTokens: 300, costUsd: 0.08, success: true });

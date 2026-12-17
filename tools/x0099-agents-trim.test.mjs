@@ -11,7 +11,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
 
 const scriptUrl = pathToFileURL(join(repoRoot, 'tools/x0099-agents-trim.mjs')).href;
-const { analyzePrompt, removeInstruction, makeVerifiable } = await import(scriptUrl);
+const { analyzePrompt, removeInstruction, makeVerifiable, validateDelegationPrompt, evaluatePersistentEligibility } = await import(scriptUrl);
 
 // Test 1: analyzePrompt detects broad instructions in codex-prompt.md
 const boothLeadPath = join(repoRoot, 'apps/booth-lead/codex-prompt.md');
@@ -40,23 +40,26 @@ try {
 
 // Test 3: removeInstruction works correctly
 try {
-  const result = removeInstruction(boothLeadPath, 'all-japanese-ui');
+  const instruction = analysis.detected[0];
+  const result = removeInstruction(boothLeadPath, instruction.id);
   assert.ok(result.modified.length < result.original.length,
     'Modified should be shorter than original');
-  assert.ok(!result.modified.match(/all japanese ui text/i),
+  assert.ok(!result.modified.includes(instruction.lineContent),
     'Removed instruction should not appear in modified');
-  console.log(`✅  Test 3: removeInstruction("all-japanese-ui") — removed ${result.savedBytes}B (~${result.savedTokens}tokens)`);
+  console.log(`✅  Test 3: removeInstruction("${instruction.id}") — removed ${result.savedBytes}B (~${result.savedTokens}tokens)`);
 } catch (e) {
   console.error(`❌  Test 3: ${e.message}`);
   process.exit(1);
 }
 
-// Test 4: removeInstruction removes "All code comments in Japanese" from codex-instruction.md
+// Test 4: removeInstruction removes a detected broad dependency instruction
 try {
-  const result = removeInstruction(boothSpecPath, 'code-comments-japanese');
-  assert.ok(!result.modified.match(/All code comments in Japanese/i),
-    'Japanese comments instruction should be removed');
-  console.log(`✅  Test 4: removeInstruction("code-comments-japanese") — removed ${result.savedBytes}B (~${result.savedTokens}tokens)`);
+  const specAnalysis = analyzePrompt(boothSpecPath);
+  const instruction = specAnalysis.detected[0];
+  const result = removeInstruction(boothSpecPath, instruction.id);
+  assert.ok(!result.modified.includes(instruction.lineContent),
+    'Broad dependency instruction should be removed');
+  console.log(`✅  Test 4: removeInstruction("${instruction.id}") — removed ${result.savedBytes}B (~${result.savedTokens}tokens)`);
 } catch (e) {
   console.error(`❌  Test 4: ${e.message}`);
   process.exit(1);
@@ -70,10 +73,35 @@ try {
     'Verifiable prompt should include test conditions');
   assert.ok(verifiable.match(/触ってよい|作業ディレクトリ/),
     'Verifiable prompt should include scope restrictions');
+  assert.ok(!verifiable.match(/実装してください/), 'Vague implementation request should be replaced');
+  assert.deepEqual(validateDelegationPrompt(verifiable), { ok: true, missing: [], vagueImplementation: false });
   console.log(`✅  Test 5: makeVerifiable adds test conditions and scope restrictions`);
 } catch (e) {
   console.error(`❌  Test 5: ${e.message}`);
   process.exit(1);
+}
+
+// Test 7: 委譲文は範囲・push・警告・停止条件が1つでも欠けたら不合格
+{
+  const result = validateDelegationPrompt('必須テスト: `node --test tools/a.test.mjs`\n触ってよい: tools/');
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.missing, ['push', 'warning', 'stop']);
+  console.log('✅  Test 7: delegation validator rejects missing fields');
+}
+
+// Test 8: Persistent は客観コマンドで判定できる仕事だけ許可
+{
+  const base = [
+    '受け入れ条件: `node --test tools/a.test.mjs` が通る',
+    '触ってよいディレクトリ: tools/',
+    'push可否: 禁止',
+    '警告で止まる条件: 同じ失敗3回',
+    '停止条件: テスト緑',
+  ].join('\n');
+  assert.equal(evaluatePersistentEligibility(base).eligible, true);
+  assert.equal(evaluatePersistentEligibility(`${base}\n顧客提出文を作る`).eligible, false);
+  assert.equal(evaluatePersistentEligibility(base.replace(/`[^`]+`/, '目視で良ければ完了')).eligible, false);
+  console.log('✅  Test 8: Persistent is limited to objective command-gated work');
 }
 
 // Test 6: AGENTS.md.template should not have many broad instructions

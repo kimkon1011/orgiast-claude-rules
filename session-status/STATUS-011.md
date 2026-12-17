@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-18 01:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-18 02:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 458
+- 案件数: 462
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,11 +31,11 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/18 01:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/18 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・fuwa-lane・停止・最終更新 12/17 17:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・fuwa-lane・停止・最終更新 12/18 02:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gaprofit-audit-0305・停止・最終更新 12/07 05:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gb-reports-drive-sync-1204・停止・最終更新 12/04 21:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・gb179-shaho-draft-1128・停止・最終更新 11/28 21:52、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
@@ -399,6 +399,10 @@
 - 011・order-011-20261217-1526-011-inbound-sales-76b3a0・完了・2件を確認。1件は返信案を返信キューに登録（rq-7e4f682efc・未送信）、1件は不要。summary-011.md に記録済み・期限2026-12-18 中（本番 12/19）・次:佐藤さん（または金さん）が看板の出力先（案1 アクセアA2／案2 コンビニA3）を決めて返信案を承認する
 - 011・order-011-20261217-1557-011-inbound-sales-c1cfaa・金さん待ち・TangoMuto 山田様への統合返信下書き（seisaku-team@ draft r1981250248717374477）を作成済み。社外送信と価格方針は承認が必要・期限なし・次:金さんが「輸送費据え置き・保管受託」と図面送付日を決めたら日付を記入して送信し、旧下書き1a2811e887fd4436を削除（許可後）
 - 011・order-011-20261217-1611-011-inbound-sales-1f906f・完了・指示 20261217-1611-011 の1項目を確認し summary-011.md に「不要（次の行動は既出）」で記録・期限なし・次:なし（KCT前日リハの担当は佐藤さんの判断待ち＝summary-011 残作業#3で追跡中）
+- 011・order-011-20261217-1626-011-inbound-sales-0f1bd6・完了・対象の LINE 1件はグループ内のやり取りで返信不要と判定し、summary-011 に記録した・期限なし・次:なし（12/18 リハの担当は KCT 残作業 #3 で追跡中）
+- 011・order-011-20261217-1656-011-inbound-sales-4f71bd・完了・対象1件は濱川さんのプロンプト共有で返信不要と判定し、summary-011.md に記録済み・期限なし・次:なし（KCT 前日リハ担当は既存の残作業 #3 で追跡）
+- 011・order-011-20261217-1735-011-kaizen-088・進行中・②011の検証（原因・設計）は完了し summary-011 に記録・Drive 反映済み（期限12:00に間に合った）。③ふわのテスト（事例A〜G）の結果待ち。・期限2026-12-18 18:00（実装・テスト結果の検証・ボード登録）・次:ふわから③の結果が order で届いたら、verify-011.md 7節の合格条件で採点 → 合格なら R-021（決まり23行目）に 7 を追記・名前を直し、事故リスト #88 に真因とカイゼンを追記して読み戻す → 実装（スタッフ表の列・確定連絡の雛形・contingency-watch の点検項目）を cheap-code/Codex へ。
+- 011・order-011-20261217-1741-011-inbound-sales-df88f5・金さん待ち・ペレンク森様への返信下書き（seisaku-team 下書き r-8615814739075745383）を作成済み。社外送信は承認が必要・期限2026-12-23（見積送付の約束日・案）・次:金さんが「送ってよい」と言えば gmail-draft --send で送信し読み戻す。並行して白川さんが2パターン見積を作成
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

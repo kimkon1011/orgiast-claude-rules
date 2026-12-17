@@ -2822,6 +2822,12 @@
       "reason": "全PCの指示取得を監視する Watch は重複処理を避けるため常時稼働の1台だけで登録し、Ack も対象PCへ明示登録する"
     },
     {
+      "path": "tools/register-promise-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "期限付きの約束の照合 Watch は二重通知を避けるため 011 の1台だけ、Peer（心拍の見張り）は 018 の1台だけに明示登録する"
+    },
+    {
       "path": "tools/register-order-backlog-watch.ps1",
       "scope": "kim-only",
       "step": null,

@@ -18,4 +18,10 @@ export const siteMetadata: Metadata = {
     description: "伝えたい価値を、立ち止まりたくなる空間へ。",
     images: ["/og-image.png"],
   },
+  alternates: {
+    languages: {
+      "en": "https://www.orgiast.jp/en",
+      "ja": "https://www.orgiast.jp",
+    },
+  },
 };

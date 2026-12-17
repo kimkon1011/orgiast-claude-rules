@@ -18,10 +18,11 @@ import { stripHumanOnly } from './lib/handback-guard.mjs';
 import { assertSendConsistency, gmailRow } from './send-consistency-check.mjs';
 import { isInternalBeeperChat } from './lib/internal-senders.mjs';
 export const HOOK_MATCHER = 'mcp__claude_ai_Gmail(?:_\\d+)?__(send_message|reply|forward)|Bash|PowerShell';
-export const BLOCK_REASON = '本文の全文をチャットに表示し、kim の『送ってよい』を得てから送信してください（組織指示11）。多数宛は mail-bulk-approve を使う';
-export const APPROVAL_MISSING_REASON = 'kim の最新の発言が送信承認として読めません（例: 送って／おくって／OK）。本文の全文を表示したうえで送信承認を得てください。';
+export const BLOCK_REASON = '本文の全文をチャットに表示し、kim の『送ってよい』を得てから送信してください（組織指示11）。多数宛は mail-bulk-approve を使う\n止めたAIの次の手: node tools/send-unblock.mjs start --key <台帳IDか下書きID> --gate mail-send-approval-gate --code <理由コード> --reason "<理由>" で手順を始め、送信まで担う（R-024 の4）';
+export const ORDER_SEND_REASON = 'order 経由の送信は `node tools/send-ledger.mjs from-order --file <この指示の prompt.txt>` で、台帳の承認（Beeper の金さんの発言をメッセージIDで照合）を使う。それでも止まったら `send-ledger.mjs block <id> --reason …` で振り替える。金さんに操作（セッションを開く・別の場所で返事をする等）を求める選択肢は書かない（事故48）。';
+export const APPROVAL_MISSING_REASON = 'kim の最新の発言が送信承認として読めません（例: 送って／おくって／OK）。本文の全文を表示したうえで送信承認を得てください。' + ORDER_SEND_REASON;
 export const BODY_NOT_SHOWN_REASON = '下書き本文の全文が、kim の最新の承認の前の Claude の発言に見つかりません。本文を記号なし（コードブロック可）で全文表示してから承認を得てください。';
-export const HEADLESS_REASON = '無人の自動進行からの社外送信は拒否しました。本文ハッシュと一致する ~/.claude/send-approvals/<sha256>.json（approvedAt・kimQuote・bodyHash）が必要です。';
+export const HEADLESS_REASON = '無人の自動進行からの社外送信は拒否しました。本文ハッシュと一致する ~/.claude/send-approvals/<sha256>.json（approvedAt・kimQuote・bodyHash）が必要です。' + ORDER_SEND_REASON;
 export const CONTEXT_REASON = '送信前に宛先の履歴整合性チェックが必要です。node tools/send-context-check.mjs --channel <line|gmail|discord|beeper> --target <宛先> --text-file <送る本文> を実行してください。';
 const normalize = s => typeof s === 'string' ? s.replace(/\r\n/g, '\n')
   .split('\n').map(line => line.replace(/^(?:>[ \t]?)+/, '').trimEnd())

@@ -15,6 +15,7 @@ export function mockServer(handler) {
     queueMicrotask(() => callback?.()); return server;
   };
   server.address = () => ({ port: server.port });
+  server.closeAllConnections = () => {}; // ソケットを開かないため切断対象は無い。
   server.close = callback => { servers.delete(server.port); queueMicrotask(() => callback?.()); return server; };
   return server;
 }

@@ -4,11 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REFERENCES = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'price-reference.json'), 'utf8'));
+const SPEC_VOCAB = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'spec-vocab.json'), 'utf8'));
 const PURCHASE_RE = /購入|発注|注文|買う|買い|手配|印刷|カート|決済/u;
 const PRICE_RE = /\d[\d,]*\s*円|[¥￥]\s*\d|上限/u;
 const ASK_RE = /承認|タップ|(?:進め|掲載|実行|発注|注文)して(?:よい|いい)か|進めて(?:よい|いい)|選んで|選択|どちらで|決めて|判断|お願い|よろしいですか|ますか？|でしょうか|推奨|可否|上限を.*(?:上げ|引き上げ)/u;
 const STRICT_ASK_RE = /承認|上限|選んで|選択|どちらで|どれで|決めて|進めて(?:よい|いい|よろしい)|発注して(?:よい|いい|よろしい)|推奨|タップ/u;
-const DONE_RE = /完了しました|確定しました|購入しました|注文しました|送信しました|注文番号|注文No\.?/u;
+const DONE_RE = /完了しました|確定しました|購入しました|注文しました|送信しました|注文番号\s*(?:[:：]|\d)|注文No\.?\s*(?:[:：]|\d)/u;
 const AUTH_ONLY_RE = /本人認証|認証画面|パスワード|ログイン|サインイン|PayPay|3Dセキュア/u;
 const NON_REQUEST_RE = /記録がありません|了承しています|承認事項として扱いません|私の側で進め|新しい判断は要りません|判断は終わって|前提どおり|提示済み|承認済み|べきでした|判断が要る点はありません/u;
 const LIMIT_RE = /上限を[^\n。]*(?:上げ|引き上げ)/u;
@@ -161,14 +162,32 @@ function structuralPurchaseRequest(text, askRe = ASK_RE) {
     && !DONE_RE.test(source) && !AUTH_ONLY_RE.test(source) && !NON_REQUEST_RE.test(source);
 }
 
-export function checkPurchaseCompare(text, opts = {}) {
+function isAuthOnlyRequest(source) {
+  return AUTH_ONLY_RE.test(source) && specVocabularyKinds(source).length < 2
+    && !/\d[\d,]*\s*(?:枚|部)/u.test(source);
+}
+
+function specVocabularyKinds(source) {
+  const text = String(source).normalize('NFKC').toLowerCase();
+  return ['用紙', '面', '色'].filter(attr => Object.values(SPEC_VOCAB[attr]).flat().some(word => text.includes(word.toLowerCase())))
+    .concat(SPEC_VOCAB.サイズ.some(word => new RegExp(`(?<![a-z0-9])${word}(?![0-9])`, 'iu').test(text)) ? ['サイズ'] : []);
+}
+
+export function isPurchaseApproval(text, opts = {}) {
   const source = String(text ?? '');
   const askRe = opts.strictAsk === true ? STRICT_ASK_RE : ASK_RE;
   const requestParagraph = purchaseRequestParagraph(source, askRe);
+  const specAsk = opts.strictAsk === true && /お願い/u.test(source)
+    && specVocabularyKinds(source).length >= 2;
   const strictDocumentRequest = opts.strictAsk === true
-    && PURCHASE_RE.test(source) && PRICE_RE.test(source) && STRICT_ASK_RE.test(source)
-    && !DONE_RE.test(source) && !AUTH_ONLY_RE.test(source) && !NON_REQUEST_RE.test(source);
-  const applies = Boolean(requestParagraph) || structuralPurchaseRequest(source, askRe) || strictDocumentRequest;
+    && PURCHASE_RE.test(source) && PRICE_RE.test(source) && (STRICT_ASK_RE.test(source) || specAsk)
+    && !DONE_RE.test(source) && !isAuthOnlyRequest(source) && !NON_REQUEST_RE.test(source);
+  return Boolean(requestParagraph) || structuralPurchaseRequest(source, askRe) || strictDocumentRequest;
+}
+
+export function checkPurchaseCompare(text, opts = {}) {
+  const source = String(text ?? '');
+  const applies = isPurchaseApproval(source, opts);
   const kind = LIMIT_RE.test(source) ? 'limit-raise' : 'purchase';
   const findings = referenceFindings(source);
   if (!applies) return { ok: findings.every(item => item.severity !== 'reject'), applies: false, kind, table: null, findings };

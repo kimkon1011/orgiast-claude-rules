@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildAppended, extractIds, verifyAppend } from './order-append.mjs';
 import { normalizeToStandardBlocks, parseOrders } from './order-poll-standard.mjs';
-import { parseOrderEntries, pickedEvidence, heartbeatFresh, classifyEntry, buildReissueBlock, renderStatus, lintChaseReport, runCli } from './order-pickup-watch.mjs';
+import { parseOrderEntries, pickedEvidence, pickupEvidence, pickAliveTarget, heartbeatFresh, classifyEntry, buildReissueBlock, renderStatus, lintChaseReport, runCli } from './order-pickup-watch.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(HERE, 'fixtures', 'order-pickup-watch');
@@ -361,4 +361,225 @@ test('Drive依存は注入でき、実ネットワークへ出ない', async () 
   const result = await runCli(['--pcs', '', '--now', '2026-12-12T12:16:00+09:00'], deps);
   assert.equal(result.ok, true);
   assert.equal(calls, 0);
+});
+
+test('pickupEvidence は summary、終了、起動の順に優先し、証跡なしは null', () => {
+  const id = '20261217-0900-014-test.work';
+  const safe = '20261217-0900-014-test_work';
+  const latestText = `- 指示ID：${id}`;
+  const ack = { done: [safe], launched: [safe] };
+  assert.equal(pickupEvidence({ id, summaryText: id, latestText, ack }), 'summary');
+  assert.equal(pickupEvidence({ id, latestText, ack }), 'done-unrecorded');
+  assert.equal(pickupEvidence({ id, ack: { done: [id] } }), 'done-unrecorded');
+  assert.equal(pickupEvidence({ id, latestText }), 'launched');
+  for (const record of [{ executed: [id] }, { launched: [id] }, { launched: [safe] }]) {
+    assert.equal(pickupEvidence({ id, ack: record }), 'launched');
+  }
+  assert.equal(pickupEvidence({ id, latestText: `${latestText}-other` }), null);
+  assert.equal(pickedEvidence({ id, latestText, ack }), 'latest');
+});
+
+test('起動猶予は配置から45分。期限付きは配置から期限の1/4、下限10分', () => {
+  const entry = { id: '20261217-0900-004-start', pc: '004', placedAt: NOW, deadline: null };
+  const at = (minutes, extra = {}) => classifyEntry(entry, {
+    now: NOW + minutes * 60_000, evidence: 'launched', launchedAt: NOW + 5 * 60_000,
+    heartbeatFresh: false, freshByPc: { '011': true }, config: CONFIG, ...extra,
+  });
+  assert.equal(at(44).state, 'launched');
+  assert.equal(at(44).exit, 'none');
+  assert.deepEqual(at(45).actionPlan, { type: 'reassign', pc: '011' });
+  assert.match(at(45).reason, /起動したが summary に記録なし/);
+  assert.deepEqual(at(46, { freshByPc: {} }).actionPlan, { type: 'list-only' });
+  assert.equal(at(35, { config: { ...CONFIG, launchGraceMinutes: 35 } }).state, 'unpicked');
+  assert.equal(at(46, { picked: 'ack', evidence: undefined }).state, 'picked');
+  entry.deadline = NOW + 80 * 60_000;
+  assert.equal(at(19).state, 'launched');
+  assert.equal(at(20).actionPlan.type, 'reassign');
+  entry.deadline = NOW + 20 * 60_000;
+  assert.equal(at(9).state, 'launched');
+  assert.equal(at(10).actionPlan.type, 'reassign');
+});
+
+test('000 の kaizen-073 は起動後も無記録なら 011 へ振り替え、全停止ならふわに要請', () => {
+  const id = '20261216-1945-000-kaizen-073-takeover';
+  const entry = { id, pc: '000', placedAt: Date.parse('2026-12-17T08:26:00+09:00'), deadline: Date.parse('2026-12-17T12:00:00+09:00') };
+  const base = {
+    now: Date.parse('2026-12-17T11:00:00+09:00'), heartbeatFresh: false, launchedAt: null,
+    evidence: pickupEvidence({ id, ack: { launched: [id] } }),
+    config: { ...CONFIG, fallback: { '000': '011' } }, freshByPc: { '000': false, '011': true },
+  };
+  const result = classifyEntry(entry, base);
+  assert.equal(result.exit, 'action');
+  assert.deepEqual(result.actionPlan, { type: 'reassign', pc: '011' });
+  assert.match(result.reason, /起動したが summary に記録なし/);
+  const stopped = classifyEntry(entry, { ...base, freshByPc: { '000': false, '011': false } });
+  assert.equal(stopped.exit, 'escalation');
+  assert.deepEqual(stopped.actionPlan, { type: 'takeover-request', to: 'fuwa' });
+  const after = classifyEntry(entry, { ...base, now: entry.deadline + 1, actions: [{ type: 'reassign', pc: '011', at: new Date(base.now).toISOString() }] });
+  assert.equal(after.state, 'unpicked-overdue');
+  assert.equal(after.actionPlan.type, 'wait-after-action');
+});
+
+test('振り替え候補から自分と停止中のPCを除き、fallback、hubOrderの順で選ぶ', () => {
+  const config = { ...CONFIG, hubOrder: ['004', '011', '000', '018'] };
+  const freshByPc = { '004': true, '011': true, '000': true, '018': true };
+  assert.equal(pickAliveTarget('004', { config, freshByPc }), '011');
+  freshByPc['011'] = false;
+  assert.equal(pickAliveTarget('004', { config, freshByPc }), '000');
+  freshByPc['000'] = false;
+  assert.equal(pickAliveTarget('004', { config, freshByPc }), '018');
+  freshByPc['018'] = false;
+  assert.equal(pickAliveTarget('004', { config, freshByPc }), null);
+});
+
+test('期限の80%で順番待ちを打ち切り、backlogMinutes と引き取り要請の時間を待たない', () => {
+  const entry = { pc: '004', placedAt: NOW, deadline: NOW + 15 * 60 * 60_000 };
+  const options = { now: NOW + 12 * 60 * 60_000, config: { ...CONFIG, backlogMinutes: 1000 }, heartbeatFresh: true, ackDeployed: true, freshByPc: { '011': true } };
+  assert.equal(classifyEntry(entry, { ...options, now: options.now - 1 }).actionPlan.type, 'wait-backlog');
+  assert.deepEqual(classifyEntry(entry, options).actionPlan, { type: 'reassign', pc: '011' });
+  assert.equal(classifyEntry(entry, { ...options, freshByPc: {} }).actionPlan.type, 'takeover-request');
+});
+
+test('014 の kct-purchase-redo は終了済みで summary がなくても振り替えない', () => {
+  const id = '20261215-1006-014-kct-purchase-redo';
+  const evidence = pickupEvidence({ id, ack: { done: [id] }, summaryText: '' });
+  const entry = { id, pc: '014', placedAt: NOW - 120 * 60_000, deadline: NOW - 1 };
+  assert.deepEqual(classifyEntry(entry, { now: NOW, evidence, config: CONFIG, heartbeatFresh: false, freshByPc: { '011': true } }), {
+    state: 'done-unrecorded', exit: 'done', actionPlan: null, reason: '終了コード0だが summary に記録なし',
+  });
+});
+
+test('催促のIDと見出しを notice にし、本文中の言及だけでは除外しない', () => {
+  const entries = parseOrderEntries([
+    '## 指示 20261216-0645-014-overdue-chase-33',
+    '## 指示 20261216-0646-014-work-chase-2',
+    '## 指示 20261216-0647-014-work-chase',
+    '## 催促の連絡', '指示ID: 20261216-0648-014-reminder',
+    '## 指示 20261216-0649-014-work', '催促の件数を調査',
+  ].join('\n'));
+  assert.deepEqual(entries.map(entry => entry.kind), ['notice', 'notice', 'notice', 'notice', 'task']);
+});
+
+function deadlineFixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'order-deadline-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const write = (name, text) => fs.writeFileSync(path.join(dir, name), text);
+  const read = name => fs.readFileSync(path.join(dir, name), 'utf8');
+  const id = '20261217-0826-000-work';
+  const now = '2026-12-17T11:30:00+09:00';
+  write('order-000.md', `## 指示 ${id}\n期限: 2026-12-17 12:00\n本文\n`);
+  write('order-pickup-ack-000.json', JSON.stringify({ launched: [id] }));
+  write('latest-order-poll-011.md', '稼働中');
+  write('latest-order-poll-011.modified', now);
+  const args = ['--act', '--fixture-dir', dir, '--now', now, '--pcs', '000,011'];
+  return { dir, id, args, write, read };
+}
+
+test('期限前の明示と振り替えは --act を2回実行しても1回。自動明示自体を着手と誤認しない', async t => {
+  const { dir, id, args, read, write } = deadlineFixture(t);
+  await runCli([...args, '--dry-run']);
+  assert.equal(fs.existsSync(path.join(dir, 'summary-000-append.md')), false);
+  const first = await runCli(args);
+  const newId = `${id}-to011-r1`;
+  assert.equal(first.actions[0].newId, newId);
+  const text = read('summary-000-append.md');
+  assert.match(text, /## 期限前の自動明示 2026-12-17 11:30 JST（order-pickup-watch）/);
+  assert.ok(text.includes(`- ${id}（000・期限 2026-12-17 12:00 JST）: 理由=起動したが summary に記録なし`));
+  assert.ok(text.includes(` ／ 次の手=011 へ振り替え（新ID ${newId}）`));
+  write('summary-000.md', text);
+  const second = await runCli(args);
+  assert.equal(second.actions[0].type, 'wait-after-action');
+  assert.equal(read('summary-000-append.md'), text);
+  assert.equal(text.split('\n').filter(line => line.startsWith(`- ${id}（`)).length, 1);
+  assert.equal(JSON.parse(read('order-pickup-state.json')).explained[id], '2026-12-17T02:30:00.000Z');
+  assert.deepEqual(extractIds(read('order-011.md')), [newId]);
+});
+
+test('明示は一括追記し、失敗したら再試行する。起動と終了未記録は集計と表に残す', async t => {
+  const { args, write, read, id } = deadlineFixture(t);
+  const done = '20261217-0800-000-completed';
+  const launched = '20261217-1125-000-launched';
+  const other = '20261217-0827-000-other';
+  write('order-000.md', read('order-000.md') + [other, done, launched].map(key => `## 指示 ${key}\n期限: 2026-12-17 12:00\n`).join(''));
+  write('order-pickup-ack-000.json', JSON.stringify({ done: [done], launched: [launched] }));
+  const config = { maxActionsPerRun: 1, fallback: {}, hubOrder: [] };
+  await assert.rejects(runCli(args, { config, appendSummary() { throw new Error('追記失敗'); } }), /追記失敗/);
+  assert.deepEqual(JSON.parse(read('order-pickup-state.json')).explained, {});
+  const calls = [];
+  const result = await runCli(args, { config, appendSummary: text => calls.push(text) });
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].includes(`- ${id}（`));
+  assert.ok(calls[0].includes(`- ${other}（`));
+  assert.equal(calls[0].match(/次の手=振り替え先なし（全PCの心拍停止または未着手が上限超過）/g)?.length, 2);
+  assert.equal(JSON.parse(read('order-pickup-state.json')).actions[id][0].type, 'takeover-request');
+  assert.equal(calls[0].includes(done), false);
+  assert.equal(result.counts.launched, 1);
+  assert.equal(result.counts['done-unrecorded'], 1);
+  const status = read('order-pickup-status.md');
+  assert.match(status, /\| launched \| none \|/);
+  assert.match(status, /\| done-unrecorded \| done \|/);
+});
+
+test('自動明示の追記後に state の保存だけが失敗しても同じ行を追記しない', async t => {
+  const { args, read, write, id } = deadlineFixture(t);
+  await assert.rejects(runCli(args, {
+    write(name, text) {
+      if (name === 'order-pickup-state.json' && JSON.parse(text).explained[id]) throw new Error('明示後の保存失敗');
+      write(name, text);
+    },
+  }), /明示後の保存失敗/);
+  const before = read('summary-000-append.md');
+  assert.ok(before.includes(`- ${id}（`));
+  await runCli(args);
+  assert.equal(read('summary-000-append.md'), before);
+  assert.ok(JSON.parse(read('order-pickup-state.json')).explained[id]);
+});
+
+test('未着手42件の000を飛ばし、上限以下の011だけを選ぶ', () => {
+  const config = { hubOrder: ['000', '011'] };
+  const freshByPc = { '000': true, '011': true };
+  const pendingByPc = { '000': 42, '011': 3 };
+  const options = { config, freshByPc, pendingByPc };
+  assert.equal(pickAliveTarget('004', options), '011');
+  pendingByPc['011'] = 10;
+  assert.equal(pickAliveTarget('004', options), '011');
+  config.targetMaxPending = 9;
+  assert.equal(pickAliveTarget('004', options), null);
+  const entry = { id: '20261212-0900-004-work', pc: '004', placedAt: NOW - 3600000, deadline: null };
+  assert.deepEqual(classifyEntry(entry, { ...options, now: NOW }).actionPlan, { type: 'list-only' });
+  entry.deadline = NOW + 60000;
+  assert.deepEqual(classifyEntry(entry, { ...options, now: NOW }).actionPlan, { type: 'takeover-request', to: 'fuwa' });
+});
+
+test('期限なしのinboundと24時間超の指示は状態を保ち、再発行も振り替えもしない', () => {
+  const entry = { id: '20261212-0900-004-inbound-mail', pc: '004', placedAt: NOW - 3600000, deadline: null };
+  const options = { now: NOW, config: CONFIG, freshByPc: { '011': true }, heartbeatFresh: false };
+  for (const extra of [{}, { heartbeatFresh: true, skippedPast: { id: 'later' } }, { heartbeatFresh: true }]) {
+    const result = classifyEntry(entry, { ...options, ...extra });
+    assert.equal(result.state, extra.heartbeatFresh && !extra.skippedPast ? 'backlog' : 'unpicked');
+    assert.deepEqual(result.actionPlan, { type: 'list-only' });
+    assert.match(result.reason, /（自動振り替え対象外）$/);
+  }
+  entry.placedAt = NOW - 24 * 3600000 - 1;
+  assert.equal(classifyEntry({ ...entry, deadline: NOW + 60000 }, options).actionPlan.type, 'reassign');
+  entry.id = '20261211-1216-004-work';
+  assert.equal(classifyEntry(entry, options).actionPlan.type, 'list-only');
+  entry.placedAt++;
+  assert.equal(classifyEntry(entry, options).actionPlan.type, 'reassign');
+  assert.equal(classifyEntry(entry, { ...options, config: { ...CONFIG, actionLookbackHours: 12 } }).actionPlan.type, 'list-only');
+});
+
+test('後から読む011が上限超過なら振り替えず、期限前に次の手を1回だけ明示する', async t => {
+  const { args, write, read, id } = deadlineFixture(t);
+  const orders = Array.from({ length: 11 }, (_, i) => '## 指示 20261217-1000-011-inbound-mail-' + i + '\n本文\n').join('');
+  write('order-011.md', orders);
+  const first = await runCli(args);
+  assert.equal(first.counts.backlog, 11);
+  assert.deepEqual(first.actions.map(a => a.type), ['takeover-request']);
+  await runCli(args);
+  assert.equal(read('order-011.md'), orders);
+  assert.deepEqual(Object.keys(JSON.parse(read('order-pickup-state.json')).actions), [id]);
+  const summary = read('summary-000-append.md');
+  assert.equal(summary.split(id).length - 1, 1);
+  assert.ok(summary.includes('次の手=振り替え先なし（全PCの心拍停止または未着手が上限超過）→ 000 の summary で金さん・ふわに見える状態。担当PCの復旧待ち'));
 });

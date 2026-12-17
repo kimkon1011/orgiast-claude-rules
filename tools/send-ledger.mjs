@@ -6,14 +6,18 @@ import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel, normalizeRecipient } from './lib/send-approval.mjs';
 import { reserveApprovals } from './lib/send-ledger-reserve.mjs';
+import { nextStepsOutput } from './lib/send-unblock.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
   verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
   hashBody, addresses, sameAddresses, jst, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
-  resolveAddress, applyResolvedAddress, mailAt } from './lib/send-ledger.mjs';
+  resolveAddress, applyResolvedAddress, mailAt, parseOrder } from './lib/send-ledger.mjs';
 export { reserveApprovals };
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 const iso = now => new Date(now).toISOString();
+const approvalReadOptions = (cfg, deps, now) => ({ listMessages: deps.listMessages,
+  maxPages: cfg.scan.maxPagesForApproval ?? 200, limit: cfg.scan.pageSize,
+  notBefore: new Date(Date.parse(now) - (cfg.approvalMaxAgeHours + 2) * 3600000).toISOString() });
 export function loadConfig() {
   const optional = url => { try { return readJson(url); } catch (error) { if (error.code !== 'ENOENT') throw error; return {}; } };
   return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)),
@@ -78,8 +82,8 @@ export async function registerApproval(state, input, cfg, deps, now) {
   // Never trust status, verifiedAt, sent, or history in inbox/CLI input.
   const verified = await verifyApproval(input, cfg, deps, now);
   const entry = createEntry(input, verified, cfg, now);
-  if (entry.approval.shownMessageID) {
-    const shown = await getMessageById(entry.approval.chatID, entry.approval.shownMessageID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPages });
+  if (entry.approval.shownMessageID && entry.approval.approvalAt) {
+    const shown = await getMessageById(entry.approval.chatID, entry.approval.shownMessageID, approvalReadOptions(cfg, deps, now));
     if (shown && isAi(shown, cfg) && !shown.isDeleted && Date.parse(messageAt(shown)) < Date.parse(entry.approval.approvalAt)) {
       entry.excerpts = extractExcerpts(messageText(shown), entry.approval.kimQuote);
       entry.isThreadReply = /既存[^\n。]*スレッド[^\n。]*返信/.test(messageText(shown));
@@ -380,6 +384,16 @@ export async function blockEntry(state, id, reason, code, cfg, deps, now) {
   } catch (error) { noteError(state, `${id}:kim-activity`, error, now); }
   state.items[id] = transition(entry, 'blocked', reason, now, { blockCode: code || 'SEND_ERROR', blockedAt: iso(now) });
   deps.emit?.(`${iso(now)} blocked ${id} ${code || 'SEND_ERROR'}`);
+  // 止めた側のAIが送信まで担う手順（R-024の4〜8）のチケットを開く。失敗しても台帳の block は壊さない。
+  try {
+    const ticket = await deps.startTicket?.({
+      key: entry.id, ledgerId: entry.id, draftId: entry.draftId || null,
+      recipients: Array.isArray(entry.to) ? entry.to : (entry.to ? [entry.to] : []),
+      owner: deps.by || entry.executor || cfg.hostPC,
+      gate: 'send-ledger', codes: [code || 'SEND_ERROR'], reason, now,
+    });
+    if (ticket) deps.emit?.(`${iso(now)} ticket ${ticket.id}\n${nextStepsOutput(ticket)}`);
+  } catch (error) { noteError(state, `ticket:${id}`, error, now); }
   try { await deps.save(state, now); clearError(state, 'mirror'); } catch (error) { noteError(state, 'mirror', error, now); }
   await escalate(state, id, cfg, deps, now);
   await deps.save(state, now);
@@ -424,6 +438,7 @@ export async function executeEntry(state, id, cfg, deps, now, { dryRun = false }
     if (!cfg.mailboxes.includes(entry.from)) throw failure('SENDER_NOT_DELEGATED', '差出人が委任済みメールボックスではありません');
     if (entry.addressPending || !addresses(entry.to).length) throw failure('ADDRESS_UNRESOLVED', '送信先アドレスが未解決です');
     entry.approval = verified.approval;
+    entry.statusReason = verified.reason;
     entry.lastKimAt = verified.lastKimAt || entry.lastKimAt;
     entry = state.items[id] = await readback(entry, cfg, deps, now);
     if (entry.status === 'sent_verified') { await deps.save(state, now); return entry; }
@@ -495,6 +510,7 @@ export async function watchOnce(state, cfg, deps, now) {
   reconcileSuperseded(state, deps.clock?.() || now);
   for (const id of pendingIds) if (PENDING.has(state.items[id]?.status)) await escalate(state, id, cfg, deps, deps.clock?.() || now);
   await flushNotices(state, cfg, deps, deps.clock?.() || now);
+  try { await deps.sweepTickets?.({ ledger: state, now }); } catch (error) { noteError(state, 'sweep', error, now); }
   await deps.save(state, now);
   return state;
 }
@@ -542,12 +558,50 @@ export async function replay(fixture, cfg = loadConfig(), emit = console.log) {
   }
   return { state, effects, files };
 }
+export async function fromOrder(state, text, cfg, deps, now, { dryRun = false, by } = {}) {
+  const parsed = parseOrder(text);
+  const result = entry => ({ ok: entry?.status === 'sent_verified' || dryRun && entry?.status === 'approved',
+    id: entry?.id || parsed.id || null, status: entry?.status || 'invalid', reason: entry?.statusReason || '', dryRun });
+  if (!parsed.ok) return { ...result(), ok: false, reason: parsed.reason };
+  // 関数を直接使う試験・呼び出しでも dry-run の書込みを抑える。
+  if (dryRun) {
+    state = structuredClone(state);
+    deps = { ...deps, save: async () => {}, write: async () => {}, appendOrder: async () => ({}),
+      addInbox: async () => {}, post: async () => ({ ok: true, pendingMessageID: 'dry-run' }),
+      executeEntry: (state, id, cfg, deps, now) => executeEntry(state, id, cfg, deps, now, { dryRun: true }) };
+  }
+  let entry = parsed.id ? state.items[parsed.id] : null;
+  if (parsed.id && !entry) return { ...result(), ok: false, reason: '台帳IDがありません' };
+  try {
+    if (!parsed.id) {
+      const input = { ...parsed.input, by, source: 'order' }, a = input.approval;
+      let shown;
+      try { shown = await getMessageById(a.chatID, a.shownMessageID, approvalReadOptions(cfg, deps, now)); }
+      catch { /* registerApproval の承認検証で停止と振り替えを記録する。 */ }
+      input.bodyText = extractBodyFromShown(shown?.text, input) || '';
+      entry = await registerApproval(state, input, cfg, deps, now);
+      if (!entry) return { ...result(), ok: false, reason: 'internal-recipient' };
+      await deps.save(state, now);
+    }
+    if (entry.status === 'needs_full_text') entry = await blockEntry(state, entry.id, entry.statusReason, 'APPROVAL_UNVERIFIED', cfg, deps, now);
+    else entry = await executeEntry(state, entry.id, cfg, deps, now, { dryRun });
+    return result(entry);
+  } catch (error) {
+    if (entry && PENDING.has(entry.status)) {
+      entry = await blockEntry(state, entry.id, error.message, 'APPROVAL_UNVERIFIED', cfg, deps, now);
+      return result(entry);
+    }
+    return { ...result(entry), ok: false, reason: error.message };
+  }
+}
+
 export const HELP = `send-ledger: 承認 → 送信 → 送信実績の読み戻し
   approve --chat <chatID> --approval-msg <id> --shown-msg <id> --channel <mail|line|messenger|beeper> --to <addr|name>
     (--body-file <file> | --body-from-shown) [--cc <addr>] [--subject <text>] [--from <addr>] [--thread-id <id>] [--draft-id <id>] [--case <name>] [--by <name>]
   request --file <json>
   set-address <id> --to <addrs> [--cc <addrs>] [--thread-id <id>] --by <名前>
   execute <id> [--dry-run]
+  from-order --file <prompt.txt か order の節> [--dry-run] [--by <名前>]
   block <id> --reason <text> [--code <code>] [--by <name>]
   resolve <id> --status sent_verified|superseded|withdrawn --evidence <messageId> --by <name>
   watch [--once] [--dry-run] [--now <ISO>] [--replay <json>]
@@ -569,8 +623,28 @@ function parse(argv) {
   return a;
 }
 export async function main(argv = process.argv.slice(2), injected) {
+  try { return await runMain(argv, injected); }
+  catch (error) {
+    if (argv[0] !== 'from-order') throw error;
+    console.log(JSON.stringify({ ok: false, id: null, status: 'invalid', reason: error.message, dryRun: argv.includes('--dry-run') }));
+    return 1;
+  }
+}
+async function runMain(argv, injected) {
   if (!argv.length || argv.includes('--help')) { console.log(HELP); return 0; }
   const a = parse(argv), cfg = injected?.config || loadConfig(), now = a.now || injected?.now || new Date().toISOString();
+  let orderText;
+  if (a.command === 'from-order') {
+    try {
+      if (!a.file) throw Error('必須行が不足しています: --file');
+      orderText = fs.readFileSync(a.file, 'utf8');
+      const parsed = parseOrder(orderText);
+      if (!parsed.ok) throw Error(parsed.reason);
+    } catch (error) {
+      console.log(JSON.stringify({ ok: false, id: null, status: 'invalid', reason: error.message, dryRun: !!a['dry-run'] }));
+      return 1;
+    }
+  }
   if (!Number.isFinite(Date.parse(now))) throw Error('日時が不正です');
   if (a.replay) { if (a.command !== 'watch') throw Error('--replayはwatch専用'); await replay(readJson(a.replay), cfg, injected?.emit || console.log); return 0; }
   const home = injected?.home || process.env.ORGIAST_HOME || os.homedir(), dir = ledgerDirectory({ home, env: injected?.env || process.env });
@@ -582,6 +656,10 @@ export async function main(argv = process.argv.slice(2), injected) {
       addInbox: async () => {}, post: async () => ({ ok: true, pendingMessageID: 'dry-run' }), request: async () => {},
       executeEntry: (state, id, cfg, deps, now) => executeEntry(state, id, cfg, deps, now, { dryRun: true }),
       extract: async () => { throw Error('dry-runではLLMを呼びません'); } } : deps;
+    if (a.command === 'from-order') {
+      const result = await fromOrder(state, orderText, cfg, { ...io, emit: () => {} }, now, { dryRun: !!a['dry-run'], by: a.by });
+      console.log(JSON.stringify(result)); return result.ok ? 0 : 1;
+    }
     if (a.command === 'canary') { console.log(JSON.stringify(await io.canary())); return 0; }
     if (a.command === 'request') { await io.request(readJson(a.file)); return 0; }
     if (a.command === 'watch') await watchOnce(state, cfg, io, now);
@@ -595,7 +673,7 @@ export async function main(argv = process.argv.slice(2), injected) {
         toName: a.channel === 'mail' && !addresses(a.to).length ? a.to : undefined,
         threadId: a['thread-id'], draftId: a['draft-id'], caseName: a.case, by: a.by,
         approval: { chatID: a.chat, approvalMessageID: a['approval-msg'], shownMessageID: a['shown-msg'] } };
-      const shown = await getMessageById(a.chat, a['shown-msg'], { listMessages: io.listMessages, maxPages: cfg.scan.maxPages });
+      const shown = await getMessageById(a.chat, a['shown-msg'], approvalReadOptions(cfg, io, now));
       input.bodyText = a['body-file'] ? fs.readFileSync(a['body-file'], 'utf8') : extractBodyFromShown(shown?.text, input) || '';
       const entry = await registerApproval(state, input, cfg, io, now);
       if (entry) { await io.save(state, now); await escalate(state, entry.id, cfg, io, now); }

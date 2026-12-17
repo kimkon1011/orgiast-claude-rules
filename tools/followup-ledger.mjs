@@ -1173,27 +1173,42 @@ export function sheetCredentialSources() {
   return { keyPath, keyExists: fs.existsSync(keyPath), relay, relayAvailable };
 }
 
+export function extractHttpStatuses(detail) {
+  const text = String(detail || '');
+  const statuses = [];
+  const addMatches = (pattern) => {
+    for (const match of text.matchAll(pattern)) statuses.push(Number(match[1]));
+  };
+  addMatches(/\bHTTP\s+([1-5]\d{2})\b/gi);
+  addMatches(/\bstatus(?:\s+code)?\s*[:=]?\s*([1-5]\d{2})\b/gi);
+  addMatches(/(?:^|←)\s*([1-5]\d{2})\s+channel gws\b/gi);
+  return [...new Set(statuses)];
+}
+
 export function classifySheetError(error, config, sources = sheetCredentialSources()) {
   const messages = [];
+  const errorStatuses = [];
   for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
     let message = String(e.message || e);
     if (e.responseBody && typeof e.responseBody === 'string') message = message.replace(e.responseBody, '');
     // Sheets HTTP errors have a fixed prefix. An upstream body may follow it.
     const httpError = message.match(/^(?:Sheets (?:GET|POST|PUT|DELETE) )?HTTP \d{3}\b/);
     messages.push([e.status, e.code, httpError?.[0] || message].filter(Boolean).join(' '));
+    if (Number.isInteger(e.status) && e.status >= 100 && e.status <= 599) errorStatuses.push(e.status);
   }
   const detail = redactSecrets(redactAll(messages.join(' ← ')
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s<>"'`]+/gi, '[URL]'))
     .replace(/(["']?[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|credential)[\w-]*["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s&,;}]+)/gi, '$1[REDACTED]')
     .replace(/\s+/g, ' ')).trim();
   const summary = detail.slice(0, 200) || '詳細なし';
+  const statuses = new Set([...extractHttpStatuses(detail), ...errorStatuses]);
   let category;
   if (!config.spreadsheetId) category = 'spreadsheetId 未設定';
-  else if (/channel gws:.*403|GWS request rejected/i.test(detail)) category = '中継拒否';
+  else if (statuses.has(429)) category = 'リクエスト制限';
+  else if (statuses.has(413)) category = '応答サイズ超過';
+  else if (statuses.has(403) || /GWS request rejected/i.test(detail)) category = '中継拒否';
   else if (/Output tab header mismatch/i.test(detail)) category = 'ヘッダ不一致';
-  else if (/\b429\b/.test(detail)) category = 'リクエスト制限';
-  else if (/\b413\b/.test(detail)) category = '応答サイズ超過';
-  else if (/\b40[13]\b|権限なし/.test(detail)) category = '権限なし';
+  else if (statuses.has(401) || /権限なし/.test(detail)) category = '権限なし';
   else if (/鍵なし|credential missing|ENOENT/.test(detail)) category = '鍵なし';
   else if (/\b5\d\d\b|fetch|network|通信失敗|ECONN|ETIMEDOUT|timeout|ENOTFOUND/i.test(detail)) category = '通信失敗';
   else category = `不明（元エラー: ${summary}）`;
@@ -1204,7 +1219,7 @@ export function classifySheetError(error, config, sources = sheetCredentialSourc
     : category === '鍵なし' ? `確認した鍵パス: ${sources.keyPath} / relay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）`
       : category === 'spreadsheetId 未設定' ? 'config/followup-ledger.json の spreadsheetId を設定してください'
         : category === 'リクエスト制限' ? 'Sheets API のリクエスト上限に達しました。時間をおいて再試行してください'
-          : category === '応答サイズ超過' ? 'シートの応答が中継のサイズ上限を超えました'
+          : category === '応答サイズ超過' ? 'シートの読み書きが中継のサイズ上限(413)を超えました。対象行を分割して再試行してください'
             : category === '通信失敗' ? 'シートへ到達できません。doctor で確認し、復旧後 sync を実行してください'
               : 'シートの操作に失敗しました';
   const label = category.startsWith('不明（') ? '不明' : category;

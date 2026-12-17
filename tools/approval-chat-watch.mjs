@@ -15,6 +15,7 @@ import {
   plainText, askCandidate, progressCandidate, resolutionCandidate, registrationCandidate,
   chatAwId, normalizeExtractedItem, stageAt, isQuiet, shouldAdvance, buildApprovalPost, sortApprovalItems, jst, perDayKey,
 } from './lib/approval-chat-watch.mjs';
+import { longTermValue, tierOf, chasePolicy } from './lib/stuck-value-rank.mjs';
 import { checkNumbering } from './lib/numbering-check.mjs';
 import { checkKimOp } from './lib/kim-op-check.mjs';
 import { checkPurchaseCompare } from './lib/purchase-compare-check.mjs';
@@ -324,7 +325,18 @@ function pushBatch(dir, rows, now) {
 function dueRepeat(item, stage, now, config) {
   const count = item.actionCounts?.[`s${stage}`] || 0;
   if (stage === 2 && count >= config.maxPushesPerItem) return false;
-  if (stage === 3 && !item.deadlineAt && count >= config.maxNoDeadlineStage3Posts) return false;
+  if (stage === 3 && !item.deadlineAt) {
+    let limit = config.maxNoDeadlineStage3Posts;
+    // tier A/B は chasePolicy の maxPosts を上限に使う
+    if (item.value || (Array.isArray(item.unlocks) && item.unlocks.length > 0)) {
+      const ltv = longTermValue(item);
+      const temp = { _longTermYen: ltv.known ? ltv.longTermYen : 0, _valueKnown: ltv.known,
+        _isPrerequisite: Array.isArray(item.unlocks) && item.unlocks.length > 0 };
+      const policy = chasePolicy(tierOf(temp, config.valueTiers), config.valueTiers);
+      if (policy) limit = policy.maxPosts;
+    }
+    if (count >= limit) return false;
+  }
   if (stage === 4 && count >= config.repeat.s4Max) return false;
   const last = Date.parse(item.lastActions?.[`s${stage}`] || 0);
   const gap = stage === 4 ? config.repeat.s4Minutes * 60000 : config.repeat[`s${stage}Hours`] * 3600000;

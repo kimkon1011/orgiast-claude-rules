@@ -4,6 +4,7 @@ import { isEntry } from './is-entry.mjs';
 
 const HOUR = 3600000;
 import { homeDefault, queueDir, limitError, resetFromText, write, enqueueLimit } from './lib/usage-resume-queue.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
 export { enqueueLimit, queueDir, limitError, resetFromText } from './lib/usage-resume-queue.mjs';
 export async function resolveReset(job, { home = homeDefault() } = {}) {
   if (job.resetAt) return job.resetAt;
@@ -54,6 +55,8 @@ export async function tick({ home = homeDefault(), now = Date.now(), execute = r
         if (job.resetAt && Date.parse(job.resetAt) <= now && (!job.nextAttemptAt || Date.parse(job.nextAttemptAt) <= now)) {
           job.state = 'running'; job.attempts++; job.startedAt = new Date(now).toISOString(); write(file, job);
           try {
+            const paceGate = shouldSkipForPace({ home, job: 'usage-reset-resume', detail: job.id });
+            if (paceGate.skip) { job.state = 'pending'; job.lastReason = `pace-skip:${paceGate.why}`; write(file, job); continue; }
             const result = await execute(job, { home });
             const limited = limitError(`${result.stdout || ''}\n${result.stderr || ''}`);
             if (result.status === 'success' && !limited) { job.state = 'resumed'; job.resumedAt = new Date().toISOString(); }

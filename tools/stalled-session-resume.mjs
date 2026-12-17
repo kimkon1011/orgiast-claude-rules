@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Hourly classification and execution are injectable; other modes retain their policy.
+import { usageCategory } from './llm-category.mjs';
 import { sweepCases } from './lib/case-limit-resume.mjs';
 import { randomUUID } from 'node:crypto';
 import { detectHourly, classifyHourly, acquireSessionLock, runningHourlyProcesses, sessionIsRunning, publishHourlyHeartbeat } from './lib/stalled-session-hourly.mjs';
@@ -20,6 +21,7 @@ import { redactSecrets } from './redact-secrets.mjs';
 import { isEntry } from './is-entry.mjs';
 import { autoResumeAllowed, eventResumeAllowed, hourlyResumePolicy, autoResumeDisabledByConfig } from './lib/auto-resume-policy.mjs';
 import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
 
 import { latestSafeStart, parseWaitFooter } from './lib/wait-deadline.mjs';
 import { executeCheck, isTimeOnlyCheck } from './auto-progress-check.mjs';
@@ -364,18 +366,23 @@ stuck=それ以外で進められなかった。
   } catch { /* Only unavailable CLI permits the fallback. */ }
   let result;
   if (available) {
-    let child;
-    try {
-      const output = await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
-        cwd: record.cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
-      });
-      enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(output?.stdout || '') + '\n' + String(output?.stderr || '') }, { home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir() });
-      child = { status: 'success', executorUsed: 'claude' };
-    } catch (error) {
-      enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(error.stdout || '') + '\n' + String(error.stderr || '') + '\n' + String(error.message || '') }, { home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir() });
-      child = { status: error.killed || error.code === 'ETIMEDOUT' ? 'timeout' : 'error', executorUsed: 'claude' };
+    const paceHome = io.home ?? process.env.ORGIAST_HOME ?? os.homedir();
+    const paceGate = shouldSkipForPace({ home: paceHome, job: 'stalled-session-resume:overdue', detail: record.sessionId });
+    if (paceGate.skip) { result = { outcome: 'skipped', executor: 'none', reason: `pace-hold:${paceGate.why}` }; }
+    else {
+      let child;
+      try {
+        const output = await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
+          cwd: record.cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
+        });
+        enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(output?.stdout || '') + '\n' + String(output?.stderr || '') }, { home: paceHome });
+        child = { status: 'success', executorUsed: 'claude' };
+      } catch (error) {
+        enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(error.stdout || '') + '\n' + String(error.stderr || '') + '\n' + String(error.message || '') }, { home: paceHome });
+        child = { status: error.killed || error.code === 'ETIMEDOUT' ? 'timeout' : 'error', executorUsed: 'claude' };
+      }
+      result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, { ...io, runChild: async () => child });
     }
-    result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, { ...io, runChild: async () => child });
   } else {
     result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, io);
   }
@@ -474,10 +481,38 @@ export function buildOauthRefreshArgs() {
 export async function refreshClaudeOauthViaCli({ home, executable, execFile = execFileAsync, env = process.env } = {}) {
   const clean = { ...env };
   for (const key of OAUTH_REFRESH_STRIP_ENV) delete clean[key];
-  Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1' });
+  Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1', ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'stalled-session-resume.mjs' });
   // 既存の非対話起動と同じく -p + JSON。haiku で最小の往復にして認証更新だけ狙う。
-  await execFile(executable ?? resolveClaudeExe(), buildOauthRefreshArgs(),
-    { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
+  const started = Date.now();
+  let status = 'error', usage = {}, error = null;
+  try {
+    const result = await execFile(executable ?? resolveClaudeExe(), buildOauthRefreshArgs(),
+      { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
+    status = 'ok';
+    try { usage = JSON.parse(result?.stdout || '{}').usage || {}; } catch {}
+  } catch (err) {
+    error = err;
+    throw err;
+  } finally {
+    try {
+      const dir = path.join(home, '.claude');
+      await fs.mkdir(dir, { recursive: true });
+      const entry = {
+        t: new Date().toISOString(), ...usageCategory({ prompt: OAUTH_REFRESH_PROMPT, caller: 'stalled-session-resume' }),
+        provider: 'claude-cli', model: 'haiku', status, secs: (Date.now() - started) / 1000,
+        in: usage.input_tokens ?? 0, out: usage.output_tokens ?? 0,
+      };
+      // 失敗時は診断のため stderrTail と exitCode を記録する。この情報が無いと
+      // delegation-health が spawn_failed と誤分類し lane_outage_unrepaired を生成する
+      // （2026-12-17 実測: 47件すべて status:'error' のみで spawn_failed になった）。
+      if (error) {
+        entry.stderrTail = String(error?.stderr || '').trim();
+        entry.exitCode = error?.code;
+        entry.launched = true;
+      }
+      await fs.appendFile(path.join(dir, 'executor-usage.jsonl'), JSON.stringify(entry) + '\n');
+    } catch {}
+  }
 }
 
 // refresh の失敗を理由文に残す。握りつぶすと通知に「accessToken 未設定」しか出ず、
@@ -492,16 +527,40 @@ export function appendOauthRefreshFailure(usage, error) {
   return { ...usage, reason: `${String(usage?.reason || 'usage-unknown')} / oauth-refresh 失敗: ${detail || 'unknown'}` };
 }
 
+// HTTP 429（一時的なレート制限）で usage API が失敗すると、hourly fork が
+// 全件 skipped になり、修復TODOが自動起票される（2026-12-16 実測: 3回失敗の通知）。
+// retryAfterSeconds があればそれに従い、最大3回まで再試行する。
+// io.usageRetryMs でテスト側から再試行間隔を上書きできる（0 で即時再試行）。
+const TRANSIENT_USAGE_ERROR = /^HTTP (?:408|429|5\d{2})\b/;
+
+async function fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, { retries = 3, baseDelayMs = 20_000, maxDelayMs = 60_000 } = {}) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const result = await fetchUsage({ home, fetchImpl });
+    if (result?.available) return result;
+    const isTransient = TRANSIENT_USAGE_ERROR.test(String(result?.reason ?? ''));
+    if (!isTransient || attempt >= retries) return result;
+    const delay = result?.retryAfterSeconds != null
+      ? Math.min(result.retryAfterSeconds * 1000, maxDelayMs)
+      : baseDelayMs;
+    if (delay > 0) await new Promise(r => setTimeout(r, delay));
+  }
+}
+
 export async function fetchHourlyPlanUsage(home, io = {}) {
   const fetchUsage = io.fetchClaudePlanUsage ?? fetchClaudePlanUsage;
   const fetchImpl = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
-  let usage = await fetchUsage({ home, fetchImpl });
+  const retryOpts = io.usageRetryMs != null ? { baseDelayMs: Math.max(0, Number(io.usageRetryMs)) } : {};
+  let usage = await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
   if (usage?.available) return usage;
+  // credentials: ENOENT = .credentials.json が存在しない（このPCはClaude APIを直接使わない）。
+  // シートガードも blocked:false で通しているので、使用量チェックでブロックしない。
+  // EACCES などは設定ミスの可能性があるので ENOENT だけを許容する。
+  if (String(usage?.reason ?? '').endsWith(': ENOENT') && !usageNeedsOauthRefresh(usage, { home, now: Date.now(), readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return { available: true, fiveHour: { utilization: 0 }, sevenDay: { utilization: 0 } };
   const now = typeof io.now === 'function' ? Number(io.now()) : Number(io.now ?? Date.now());
   if (!usageNeedsOauthRefresh(usage, { home, now, readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return usage;
   try { await (io.refreshClaudeOauth ?? refreshClaudeOauthViaCli)({ home, executable: io.executable, execFile: io.execFile ?? execFileAsync, env: process.env }); }
   catch (error) { return appendOauthRefreshFailure(usage, error); }
-  return await fetchUsage({ home, fetchImpl });
+  return await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
 }
 
 export async function executeHourlyFork(record, { timeoutMs, resultFile, previous = [], nextStep = '', standingPermission }, io = {}) {
@@ -543,6 +602,8 @@ ${standingPermission ? `既存の常設許可: ${standingPermission}。今回の
     const env = { ...process.env };
     for (const key of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']) delete env[key];
     await io.beforeForkLaunch?.({ forkSessionId, forkFile: path.join(path.dirname(record.file), `${forkSessionId}.jsonl`) });
+    const hourlyPaceGate = shouldSkipForPace({ home, job: 'stalled-session-resume:hourly', detail: record.sessionId });
+    if (hourlyPaceGate.skip) return { outcome: 'skipped', executor: 'none', reason: `pace-hold:${hourlyPaceGate.why}` };
     let child;
     try {
       await (io.execFile ?? execFileAsync)(io.executable ?? resolveClaudeExe(), ['--resume', record.sessionId, '--fork-session', '--session-id', forkSessionId, '-p', '--model', automationModel(), '--output-format', 'json', prompt],

@@ -39,7 +39,6 @@ Claude Code の場合：
 ```bash
 # ルーチン作業は effort=high で十分
 claude -p "変数xをyにリネーム" --effort high
-
 # 設計は effort=max も検討
 claude -p "この新機能のアーキテクチャを設計" --effort max
 ```

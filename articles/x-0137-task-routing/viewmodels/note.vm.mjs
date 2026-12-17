@@ -26,11 +26,15 @@ function sectionLabel(partName) {
  * Markdown本文をnote用のHTMLに簡易変換
  */
 function mdToHtml(md) {
-  let html = md;
-  // コードブロック
+  // 改行コードを正規化 (CRLF → LF)
+  let html = md.replace(/\r\n/g, '\n');
+  const blocks = []; // 保護するブロック（コード、テーブル）
+  // コードブロックを保護
   html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
     const langAttr = lang ? ` class="lang-${lang}"` : '';
-    return `<pre><code${langAttr}>${escapeHtml(code.trim())}</code></pre>`;
+    const tag = `<pre><code${langAttr}>${escapeHtml(code.trim())}</code></pre>`;
+    blocks.push(tag);
+    return `\x00BLOCK${blocks.length - 1}\x00`;
   });
   // インラインコード
   html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -43,7 +47,9 @@ function mdToHtml(md) {
       const cells = rows[i].split('|').filter(c => c.trim()).map(c => `<td>${c.trim()}</td>`).join('');
       body += `<tr>${cells}</tr>`;
     }
-    return `<table><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table>`;
+    const tag = `<table><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table>`;
+    blocks.push(tag);
+    return `\x00BLOCK${blocks.length - 1}\x00`;
   });
   // 太字
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
@@ -61,9 +67,11 @@ function mdToHtml(md) {
   html = paragraphs.map(p => {
     p = p.trim();
     if (!p) return '';
-    if (p.startsWith('<')) return p;
+    if (p.startsWith('\x00BLOCK') || p.startsWith('<')) return p;
     return `<p>${p}</p>`;
   }).join('\n');
+  // 保護ブロックを復元
+  html = html.replace(/\x00BLOCK(\d+)\x00/g, (_, idx) => blocks[parseInt(idx, 10)] || '');
   return html;
 }
 
@@ -87,7 +95,7 @@ export function renderNotePost(parts, opts = {}) {
     const lines = content.split('\n');
     const titleLine = lines.find(l => l.startsWith('# '));
     const bodyMd = lines.filter(l => !l.startsWith('# ')).join('\n').trim();
-    const sectionTitle = titleLine ? titleLine.replace(/^#+ /, '') : part.name;
+    const sectionTitle = titleLine ? titleLine.replace(/^#+\s+/, '').replace(/\r$/, '') : part.name;
     const bodyHtml = mdToHtml(bodyMd);
     return { label, sectionTitle, bodyHtml };
   });

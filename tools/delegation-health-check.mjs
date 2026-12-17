@@ -371,7 +371,12 @@ export function emptyOutputReason(row) {
   // 出力ゼロの実体は「codex が走って何も出さなかった」ではなく「そもそも起動できていない」ので
   // no_output に混ぜてはならない（2026-10-04 診断: 直近24hの no_output 3件は全てこれ）。
   // status を欠く旧行・部分行(undefined)は spawn_failed にしない。
-  if (row?.launched !== false && row?.exitCode == null && (row?.status === 'error' || row?.status === null)) return 'spawn_failed';
+  // 1秒以上経過している行は spawn 自体は成功している（プロセスが起動・実行された証拠）。
+  // secs が欠けている行（undefined/NaN）は従来どおり spawn_failed に分類する。
+  // 2026-12-17 実測: claude-cli プローブの secs=6〜26 行が launched/exitCode 欠落で
+  // spawn_failed に誤分類され lane_outage_unrepaired を生成した。
+  if (row?.launched !== false && row?.exitCode == null && (row?.status === 'error' || row?.status === null)
+    && !(Number.isFinite(Number(row?.secs)) && Number(row?.secs) >= 1)) return 'spawn_failed';
   if (/Not inside a trusted directory/.test(String(row?.stderrTail || ''))) return 'untrusted_cwd';
   if (CODEX_AUTH_FAILED.test(String(row?.stderrTail || ''))) return 'auth_failed';
   if (CODEX_MODEL_AUTH_MISMATCH.test(String(row?.stderrTail || ''))) return 'model_auth_mismatch';

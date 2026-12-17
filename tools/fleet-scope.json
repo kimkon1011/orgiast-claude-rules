@@ -2505,6 +2505,12 @@
       "reason": "手間・送信前整合性チェックと配布確認の実行時依存"
     },
     {
+      "path": "tools/send-path-probe.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "K-075 送信経路の毎朝プローブ（全PCで鍵→下書き→整合性ゲートを通す）"
+    },
+    {
       "path": "tools/lib/gmail-auth.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

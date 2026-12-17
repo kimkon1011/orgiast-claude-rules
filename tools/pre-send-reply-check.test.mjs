@@ -51,7 +51,7 @@ test('case 12: マーカー無し・本文違い・期限切れ・未来・宛�
 });
 test('case 12 API: 直接importする使い捨てスクリプトも通信前に停止、合格時だけmock fetch', async t => {
   const home = temp(t); let calls = 0;
-  const options = { env: { ORGIAST_HOME: home, BEEPER_ACCESS_TOKEN: 'fixture' }, fetchImpl: async () => { calls++; return Response.json({ pendingMessageID: 'mock' }); } };
+  const options = { env: { ORGIAST_HOME: home, BEEPER_ACCESS_TOKEN: 'fixture', SEND_APPROVAL_GATE: 'off' }, fetchImpl: async () => { calls++; return Response.json({ pendingMessageID: 'mock' }); } };
   await assert.rejects(() => sendMessage('fixture', '本文', {}, options), { code: 'PRE_SEND_REQUIRED' }); assert.equal(calls, 0);
   writePreSendPass({ home, chatID: 'fixture', text: '本文' });
   await sendMessage('fixture', '本文', {}, options); assert.equal(calls, 1);
@@ -263,4 +263,19 @@ test('GB-fix b: 決定・記録の日時（括弧内）と、無関係な別件�
   const fuwa = '実物で確認しました。グロボの言っている「21:31にふわから3億円プランの連絡が来た」は、裏が取れません。グロボ自身の21:56の続報では…AIの効率のために、ユーザーや人の手間を犠牲にしていないか？';
   const r = check(draft, [msg(fuwa)]);
   assert.equal(r.ok, true, JSON.stringify(r));
+});
+
+// 2026-12-11: classifyMessage（tools/send-context-check.mjs）が付ける party:'internal'（自社の別アドレス）は
+// 相手の発言ではない。side は 'external' のままなので、party も自社発の判定に使う。
+// 既存の msg() は isSender:false を明示するため、?? が短絡しないよう isSender キー自体を持たせない。
+test('internal: 自社別アドレス（party:internal・side:external）の発言は照合対象にしない', () => {
+  const internal = { chatID: 'target', chatTitle: 'スレッド', id: 'i1', at: new Date(now - 1000).toISOString(),
+    senderName: 'kim@orgiast.jp', side: 'external', party: 'internal', text: '登記簿は昨日法務局に提出済みです', attachments: [] };
+  const r = check('登記簿を法務局に持って行ってください', [internal]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+});
+test('external: 相手（party:external）の実施済み発言は従来どおり止める', () => {
+  const external = { chatID: 'target', chatTitle: 'スレッド', id: 'e1', at: new Date(now - 1000).toISOString(),
+    senderName: 'torihikisaki@example.com', side: 'external', party: 'external', text: '登記簿は昨日法務局に提出済みです', attachments: [] };
+  blocked(check('登記簿を法務局に持って行ってください', [external]), 'DONE_REINSTRUCTED');
 });

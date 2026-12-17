@@ -27,6 +27,10 @@ function script(home, name, body, extra = {}) {
 }
 const output = specific => ({ status: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...specific } }) });
 
+test('dispatcher marks all hook descendants in the environment', () => {
+  assert.equal(process.env.ORDER_VIA_HOOK, '1');
+});
+
 test('manifest-based registration retains exit-code and helper-based gates in the contract inventory', () => {
   const gates = discoverGates();
   for (const name of ['askuser-selfcheck-gate', 'verify-before-done-detector']) assert.ok(gates.includes(name), name);
@@ -220,7 +224,11 @@ const timer = setTimeout(() => {}, 60000);
 const poll = setInterval(() => {
   if (fs.existsSync(${JSON.stringify(done)})) { clearTimeout(timer); clearInterval(poll); }
 }, 25);
-fs.writeFileSync(${JSON.stringify(received)}, fs.readFileSync(0, 'utf8'));
+const payload = fs.readFileSync(0, 'utf8');
+const receivedPath = ${JSON.stringify(received)};
+const temporaryPath = receivedPath + '.tmp';
+fs.writeFileSync(temporaryPath, payload);
+fs.renameSync(temporaryPath, receivedPath);
 console.log(JSON.stringify({ decision: 'block', reason: 'detached output' }));
 `);
   const hook = describeHook({ command: `"${process.execPath}" --no-warnings "${file}"`, timeout: 60 });

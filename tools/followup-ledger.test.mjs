@@ -8,7 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
-  main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError,
+  main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError, extractHttpStatuses,
   probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
   loadLocalStore,
@@ -36,6 +36,62 @@ import {
 } from './followup-ledger.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+test('classifySheetError はヘッダ不一致を分類し既存分類の優先順位を保つ', () => {
+  const config = { spreadsheetId: 'mock' };
+  const sources = { keyExists: false, relayAvailable: false, keyPath: 'missing-key.json', relay: 'https://relay.invalid/api/gws' };
+  const mismatch = new Error('Output tab header mismatch; no rows changed');
+  const result = classifySheetError(mismatch, config, sources);
+  assert.equal(result.category, 'ヘッダ不一致');
+  assert.match(result.message, /シートのヘッダ行とコードの HEADERS/);
+  assert.match(result.message, /ledger タブの1行目/);
+  for (const [message, category] of [
+    ['channel gws: HTTP 403', '中継拒否'],
+    ['GWS request rejected', '中継拒否'],
+    ['HTTP 403', '中継拒否'],
+    ['credential missing', 'ヘッダ不一致'],
+    ['fetch failed', 'ヘッダ不一致'],
+  ]) {
+    assert.equal(classifySheetError(new Error(message, { cause: mismatch }), config, sources).category, category);
+  }
+  assert.equal(classifySheetError(mismatch, { spreadsheetId: '' }, sources).category, 'spreadsheetId 未設定');
+  assert.equal(classifySheetError(new Error('HTTP 401'), config, sources).category, '権限なし');
+});
+
+test('classifySheetError は元エラーを伏字にして表示し、未知の例外を通信失敗にしない', () => {
+  const config = { spreadsheetId: 'mock' };
+  const sources = { keyExists: false, relayAvailable: false };
+  const cause = Object.assign(new Error('invalid row https://example.test/?query=hidden-query Authorization: Bearer hidden-bearer "access_token": "hidden-token"'), { status: 422, code: 'BAD_ROW' });
+  const error = new Error('ledger read rejected', { cause });
+  const { category, message } = classifySheetError(error, config, sources);
+  assert.match(category, /^不明（元エラー: ledger read rejected ← 422 BAD_ROW invalid row/);
+  assert.ok(message.endsWith(category.slice(2)));
+  assert.doesNotMatch(category + message, /hidden-|example\.test|通信失敗/);
+  const long = classifySheetError(new Error('a '.repeat(150)), config, sources);
+  assert.equal(long.category.match(/元エラー: (.*)）/)[1].length, 200);
+  for (const [status, expected] of [[413, '応答サイズ超過'], [429, 'リクエスト制限']]) {
+    const failure = classifySheetError(new Error('sheet read', { cause: Object.assign(new Error('request rejected'), { status }) }), config, sources);
+    assert.equal(failure.category, expected);
+    assert.match(failure.message, /元エラー: sheet read ← \d+ request rejected）$/);
+  }
+});
+
+test('classifySheetError は HTTP ステータスだけを使い request-id の数字列を誤分類しない', () => {
+  const config = { spreadsheetId: 'mock' };
+  const measured = '中継拒否: memoryserve の Sheets 許可リストで values 書込経路が拒否されました。batchUpdate 経路を確認してください（元エラー: 413 channel gws: HTTP 413 (request-id: kix1::iad1::tsftt-1797440336915-3a90ce259e1b)）';
+  const sizeFailure = classifySheetError(new Error(measured), config);
+  assert.equal(sizeFailure.category, '応答サイズ超過');
+  assert.match(sizeFailure.message, /シートの読み書きが中継のサイズ上限\(413\)を超えました。対象行を分割して再試行してください/);
+  assert.equal(classifySheetError(new Error('channel gws: HTTP 403'), config).category, '中継拒否');
+  assert.equal(classifySheetError(new Error('GWS request rejected'), config).category, '中継拒否');
+  assert.equal(classifySheetError(new Error('channel gws: HTTP 429 (request-id: abc-413-def)'), config).category, 'リクエスト制限');
+});
+
+test('extractHttpStatuses はステータス表記だけを抽出する', () => {
+  assert.deepEqual(extractHttpStatuses('HTTP 429; status 413; status code: 403'), [429, 413, 403]);
+  assert.deepEqual(extractHttpStatuses('413 channel gws: rejected'), [413]);
+  assert.deepEqual(extractHttpStatuses('request-id: kix1::iad1::tsftt-1797440336915-3a90ce259e1b 2026-12-17T01:23:45.413Z 123e4567-e89b-12d3-a456-426614174000'), []);
+});
 
 function tmpDir(name) {
   const dir = fs.mkdtempSync(path.join(path.dirname(__dirname), `.followup-test-${name}-`));
@@ -1286,7 +1342,7 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     sheet.sheets.append = async () => { throw new Error('Sheets POST HTTP 403 secret-value-must-not-leak'); };
     const result = await capture(() => run(addArgs('T16', { extra: ['--store', 'sheet', '--owner-pc', ''] }), ctx));
     assert.equal(result.code, 3);
-    assert.match(result.output, /権限なし.*seisaku-team@orgiast.jp/);
+    assert.match(result.output, /中継拒否/);
     assert.doesNotMatch(result.output, /secret-value/);
     assert.equal(store().items[0]._pendingSheet, true);
     assert.equal(store().history[0]._pendingSheet, true);
@@ -1310,6 +1366,16 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-ambiguous').length, 1);
     // History append committed but its response was lost: sync reads A2:G and clears
     // _pendingSheet instead of appending the same (at,id,status,pc) tuple again.
+    const get = sheet.sheets.get;
+    sheet.sheets.get = async (id, range) => {
+      assert.notEqual(range, "'history'!A2:G");
+      return get(id, range);
+    };
+    const beforeDryRun = sheet.writes.length;
+    const dry = await capture(() => run(addArgs('T16-dry', { extra: ['--store', 'sheet', '--dry-run'] }), ctx));
+    assert.equal(dry.code, 0);
+    assert.equal(sheet.writes.length, beforeDryRun);
+    assert.ok(!store().items.some((r) => r.id === 'T16-dry'));
     let loseHistoryResponse = true;
     sheet.sheets.append = async (...args) => {
       await append(...args);
@@ -1320,6 +1386,7 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     };
     assert.equal(await run(addArgs('T16-history-ambiguous', { extra: ['--store', 'sheet', '--task', '別の依頼（履歴応答紛失）'] }), ctx), 3);
     sheet.sheets.append = append;
+    sheet.sheets.get = get;
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
     assert.equal(await run(['sync'], ctx), 0);
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
@@ -1355,7 +1422,7 @@ test('doctor は読取専用・失敗理由を表示、run --dry-run はシー�
     sheet.sheets.get = async () => { throw new Error('HTTP 403 secret-value'); };
     const failed = await capture(() => run(['doctor', '--json'], ctx));
     assert.equal(failed.code, 3);
-    assert.match(failed.output, /権限なし/);
+    assert.match(failed.output, /中継拒否/);
     assert.doesNotMatch(failed.output, /secret-value/);
     assert.equal(sheet.writes.length, 0);
     for (const s of ['grok', 'grobo', 'グロボ', 'Grok Bot']) assert.equal(normalizeOwnerAi(s), 'グロボ');

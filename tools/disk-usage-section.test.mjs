@@ -81,7 +81,7 @@ test('2回連続で呼んでもディスク節が1個しか残らない', (t) =>
   appendUsageReport(outputPath, section1);
   appendUsageReport(outputPath, section2);
   const content = readFileSync(outputPath, 'utf8');
-  const matches = content.match(/^## ディスク空き容量\b.*$/gm);
+  const matches = content.match(/^## ディスク空き容量.*$/gm);
   assert.equal(matches?.length, 1);
   assert.match(content, /2026\/12\/17 08:00/);
   assert.doesNotMatch(content, /2026\/12\/16 20:15/);

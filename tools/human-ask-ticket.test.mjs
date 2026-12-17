@@ -1,3 +1,4 @@
+import './test-fixtures/send-approval/offline-http.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -158,7 +159,7 @@ async function withGateway(t, tickets, fn) {
   const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   for (const ticket of tickets) fs.writeFileSync(path.join(dir, `${ticket.id}.json`), JSON.stringify(ticket));
   const calls = [];
-  const server = createGatewayServer({ gatewayToken: 'secret', getUpstreamToken: () => 'upstream', allowedCidrs: ['127.0.0.0/8'], logPath: path.join(dir, 'log.jsonl'), fetchImpl: async (url, init) => { calls.push({ url, init }); return Response.json({ pendingMessageID: 'p1' }); }, humanAsk: { ticketDir: dir, routesConfig } });
+  const server = createGatewayServer({ gatewayToken: 'secret', getUpstreamToken: () => 'upstream', allowedCidrs: ['127.0.0.0/8'], logPath: path.join(dir, 'log.jsonl'), fetchImpl: async (url, init) => { calls.push({ url, init }); return Response.json({ pendingMessageID: 'p1' }); }, humanAsk: { ticketDir: dir, routesConfig }, sendApproval: { env: { SEND_APPROVAL_GATE: 'off' } } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => server.close());
   await fn({ base: `http://127.0.0.1:${server.address().port}`, calls, log: path.join(dir, 'log.jsonl') });
 }
@@ -201,7 +202,9 @@ test('14b. HUMAN-ONLY 付きF1も exit 5 で止めて send を呼ばない', asy
 });
 
 test('15. line-group-send は dry-run でもF1を送信処理前に止める', async t => {
-  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const body = path.join(dir, 'f1.txt'); fs.writeFileSync(body, withTema(`[HUMAN-ONLY: テスト]\n${F1}`)); let posts = 0;
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const body = path.join(dir, 'f1.txt');
+  const numberedF1 = F1.replace('①', '1 ').replace('②', '2 ');
+  fs.writeFileSync(body, withTema(`[HUMAN-ONLY: テスト]\n${numberedF1}`)); let posts = 0;
   await assert.rejects(() => lineMain(['--group', 'C1', '--text-file', body, '--dry-run'], { home: dir, loadSecrets: async () => ({ LINE_CHANNEL_ACCESS_TOKEN: 'x' }), resolveGroup: async () => 'C1', fetchImpl: async (url, init = {}) => { if (init.method === 'POST') posts++; return Response.json({ groupName: 'fixture' }); }, routesConfig }), error => error.code === 'HUMAN_ASK_BLOCKED');
   assert.equal(posts, 0);
 });

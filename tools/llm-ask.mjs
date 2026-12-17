@@ -9,9 +9,10 @@ import { isEntry } from './is-entry.mjs';
 import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { RATE_CAP_EXIT, takeSlot, takeRunSlot, runKeyFrom } from './lib/llm-rate-cap.mjs';
 import { isLlmCategory, LLM_CATEGORIES, normalizeCategory } from './lib/llm-categories.mjs';
-import { laneForCategory, readCheapAiRouting, extractionFallback } from './lib/cheap-ai-routing.mjs';
+import { categoryCandidates, excludedProviders, laneForCategory, readCheapAiRouting, extractionFallback } from './lib/cheap-ai-routing.mjs';
 import { usageOrigin } from './lib/usage-origin.mjs';
 import { BATCH_SIZE, parseBatch, batchPrompt, batchResults } from './lib/llm-batch.mjs';
+import { resolveCategory as resolveJobCategory } from './lib/llm-category.mjs';
 import { FUWA_RESULT, fuwaBackground, waitForFuwa, checkFuwa, fuwaDraftOnly, fuwaPending } from './fuwa-lane.mjs';
 import { modelLaneBlock } from './lib/llm-model-health.mjs';
 
@@ -78,7 +79,7 @@ const provider = (opt('--provider', '') || (!explicitProvider && ({
   extraction: extraction.provider, classification: classification.provider,
 })[rawCategoryHint]) || '').toLowerCase();
 const selected = PROVIDERS[provider] || (draftOnly ? FUWA_RESULT : undefined);
-if (!selected) { console.error(`使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral|codex> "指示" [--model X] [--system S] [--max N] --category <${LLM_CATEGORIES.join('|')}> [--prompt-file PATH | --batch-file JSONL] [--fuwa | --immediate] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]`); process.exit(2); }
+if (!selected) { console.error(`使い方: node llm-ask.mjs --provider <openrouter|groq|glm|cerebras|genspark|gemini|deepseek|grok|kimi|mistral|codex> "指示" [--model X] [--system S] [--max N] --category <${LLM_CATEGORIES.join('|')}> [--prompt-file PATH | --batch-file JSONL] [--lane fuwa | --fuwa | --immediate] [--usage-file PATH] [--no-fallback] [--prefer-provider] [--per-provider-timeout-ms N]`); process.exit(2); }
 const model = opt('--model', !explicitProvider && rawCategoryHint === 'extraction' ? extraction.model : selected.model);
 // claude-fable-5 系は別課金枠のため組織ルールで全用途禁止。
 if (!draftOnly && /fable/i.test(model)) { console.error('fable を含むモデルは組織ルールにより使用できません'); process.exit(2); }
@@ -88,7 +89,7 @@ const timeoutArg = opt('--per-provider-timeout-ms', '');
 const perProviderTimeoutMs = args.includes('--per-provider-timeout-ms') ? Number(timeoutArg) : undefined;
 if (perProviderTimeoutMs !== undefined && (!Number.isSafeInteger(perProviderTimeoutMs) || perProviderTimeoutMs <= 0 || perProviderTimeoutMs > 2147483647)) { console.error('--per-provider-timeout-ms requires a positive timer-safe integer'); process.exit(2); }
 const skip = new Set();
-['--provider', '--model', '--system', '--max', '--category', '--prompt-file', '--per-provider-timeout-ms', '--usage-file', '--batch-file'].forEach((flag) => { const i = args.indexOf(flag); if (i >= 0) { skip.add(i); skip.add(i + 1); } });
+['--provider', '--model', '--system', '--max', '--category', '--prompt-file', '--per-provider-timeout-ms', '--usage-file', '--batch-file', '--lane', '--metered-reason'].forEach((flag) => { const i = args.indexOf(flag); if (i >= 0) { skip.add(i); skip.add(i + 1); } });
 const promptFile = opt('--prompt-file', '');
 if (args.includes('--prompt-file') && (!promptFile || promptFile.startsWith('--'))) { console.error('--prompt-file requires a path'); process.exit(2); }
 const batchFile = opt('--batch-file', '');
@@ -101,18 +102,23 @@ if (args.includes('--batch-file')) {
 }
 const prompt = batch ? '' : promptFile ? fs.readFileSync(promptFile, 'utf8') : args.filter((arg, i) => !arg.startsWith('--') && !skip.has(i)).join(' ').trim();
 const home = process.env.ORGIAST_HOME || os.homedir();
+const usageFile = opt('--usage-file', '');
+if (args.includes('--usage-file') && (!usageFile || usageFile.startsWith('--'))) { console.error('--usage-file requires a path'); process.exit(2); }
+const ledger = usageFile || path.join(home, '.claude', 'executor-usage.jsonl');
+const routing = readCheapAiRouting(new URL('./cheap-ai-routing.json', import.meta.url));
+const persist = !args.includes('--no-persist') || Boolean(usageFile);
 // CLI の明示指定を優先する。--category が明示された場合、空値でも環境変数へ逃がさない。
 const categoryExplicit = args.includes('--category');
 const rawCategory = categoryExplicit ? opt('--category', '') : process.env.ORGIAST_LLM_CATEGORY || '';
 const categoryOptional = args.includes('--print-key-status') || args.includes('--usage-file');
 const inferredCategoryMeta = resolveCategory({ flag: rawCategory, prompt });
+// 明示カテゴリ必須の通常実行ではジョブ名で検証を迂回しない。
+if (categoryOptional && !inferredCategoryMeta.category) {
+  const inferred = resolveJobCategory({ job: process.env.ORGIAST_JOB, caller: process.env.ORGIAST_CALLER, script: process.env.ORGIAST_CALLER_SCRIPT });
+  if (inferred.category) Object.assign(inferredCategoryMeta, { category: inferred.category, categorySource: inferred.source });
+}
 const category = normalizeCategory(rawCategory || (categoryOptional ? inferredCategoryMeta.category : ''));
 draftOnly = fuwaDraftOnly(category);
-if (!categoryOptional && !isLlmCategory(category)) {
-  console.error('--category は必須です。指定可能: ' + LLM_CATEGORIES.join('|'));
-  process.exit(2);
-}
-if (categoryOptional && !category) console.error(`[category-required] --category がありません caller=${inferredCategoryMeta.callerScript || 'unknown'}`);
 const categoryMeta = {
   ...inferredCategoryMeta,
   category,
@@ -120,8 +126,23 @@ const categoryMeta = {
 };
 const origin = usageOrigin({ callerScript: categoryMeta.callerScript });
 Object.assign(categoryMeta, origin);
+if (!categoryOptional && !isLlmCategory(category)) {
+  if (!category) appendRow({ categorySource: 'none', provider: 'none', model: 'none', status: 'no_category' });
+  console.error('--category は必須です。指定可能: ' + LLM_CATEGORIES.join('|'));
+  process.exit(2);
+}
+if (categoryOptional && !category) console.error(`[category-required] --category がありません caller=${inferredCategoryMeta.callerScript || 'unknown'}`);
+const wantFuwa = opt('--lane', process.env.ORGIAST_LLM_LANE) === 'fuwa';
+const allowMetered = args.includes('--allow-metered');
+const meteredReason = opt('--metered-reason', '').trim();
+if (allowMetered && (meteredReason.startsWith('--') || meteredReason.length < 10)) {
+  console.error('[routing] --allow-metered には10文字以上の --metered-reason が必要です');
+  process.exit(2);
+}
+if (allowMetered) categoryMeta.meteredReason = meteredReason;
 const defaultExtraction = category === 'extraction' && !explicitProvider;
-const lane = defaultExtraction ? 'fuwa-fallback' : category === 'extraction' ? undefined : laneForCategory(category)?.lane;
+const configuredLane = laneForCategory(category)?.lane;
+const lane = defaultExtraction ? 'fuwa-fallback' : category === 'extraction' ? undefined : configuredLane === 'fuwa' ? 'metered_fuwa_candidate' : configuredLane;
 if (!draftOnly && isGrokCandidate({ provider, model }) && !isXCategory(category)) {
   console.error('[routing] grok は X 関連カテゴリ (x_research・x_fetch・x_post・x_trend) だけで使用できます'); process.exit(2);
 }
@@ -141,7 +162,15 @@ let start = routedStart && PROVIDERS[routedStart.provider] && (isXCategory(categ
   ? { provider: routedStart.provider, model: routedStart.model || selected.model }
   : configuredStart ? { provider: configuredStart.provider, model: configuredStart.model } : { provider, model };
 if (meteredBlocked) start = chainForCategory(category, [start, ...FALLBACK_CHAIN])[0];
-if (draftOnly) {
+const excluded = excludedProviders(category, routing);
+if (!draftOnly && !pinnedEvaluation && explicitProvider && (excluded.includes(provider) || excluded.includes(routeCandidate({ provider, model }).provider))) {
+  console.error(`[routing] ${category} は ${provider} を使いません（cheap-ai-routing.json excludeProviders）`);
+  [start] = categoryCandidates(category, { home, cfg: routing });
+  if (!start) {
+    console.error(`[routing] ${category} に利用可能な候補がありません`);
+    process.exit(1);
+  }
+} else if (draftOnly) {
   // Explicit provider/model flags cannot move reply drafts out of the fuwa queue.
 } else if (category === 'transcript' && !allowedForCategory({ provider, model }, category)) {
   console.error('[routing] transcript は話者・発言の取り違えを避けるため、指定された DeepSeek を除外します');
@@ -167,6 +196,23 @@ function loadKey(name) {
 const selectedKey = draftOnly ? '' : loadKey(provider);
 if (args.includes('--print-key-status')) { console.log(selectedKey ? `${selected.keyEnv}: 設定済み` : `${selected.keyEnv}: 未設定`); process.exit(selectedKey ? 0 : 2); }
 if (!prompt && !batch) { console.error('指示テキストがありません'); process.exit(2); }
+
+// 明示した非同期依頼だけをローカルキューに入れる。返信下書きは既存の結果取得経路を維持する。
+if (wantFuwa && !draftOnly && !allowMetered) {
+  if (batch || !category || !isLlmCategory(category)) {
+    console.error('--lane fuwa には有効なカテゴリと単一の指示が必要です');
+    process.exit(2);
+  }
+  const t = new Date().toISOString();
+  const id = `fuwa-${crypto.randomUUID()}`;
+  const queueFile = path.join(home, '.claude', 'fuwa-queue.jsonl');
+  fs.mkdirSync(path.dirname(queueFile), { recursive: true });
+  fs.appendFileSync(queueFile, JSON.stringify({ id, t, category, job: origin.job, order: origin.order || '',
+    system, maxTok, prompt, requestedBy: 'llm-ask', status: 'queued' }) + '\n', { mode: 0o600 });
+  appendRow({ ...FUWA_RESULT, status: 'queued', usd: 0, in: 0, out: 0 });
+  console.log(`[fuwa-queued] ${id}`);
+  process.exit(0);
+}
 
 const routeMissingGemini = candidate => !draftOnly && candidate.provider === 'gemini' && category !== 'health_probe'
   && !modelLaneBlock(path.join(home, '.claude'), candidate) && !loadKey('gemini') && loadKey('openrouter')
@@ -223,11 +269,6 @@ const GPT_OSS_PROBE_MIN_MAX_TOKENS = 256;
 function probeTokenLimitReached(choice) {
   return choice?.finish_reason === 'length' && !String(choice.message?.content ?? '').trim();
 }
-const usageFile = opt('--usage-file', '');
-if (args.includes('--usage-file') && (!usageFile || usageFile.startsWith('--'))) { console.error('--usage-file requires a path'); process.exit(2); }
-const ledger = usageFile || path.join(home, '.claude', 'executor-usage.jsonl');
-const routing = readCheapAiRouting(new URL('./cheap-ai-routing.json', import.meta.url));
-const persist = !args.includes('--no-persist') || Boolean(usageFile);
 function appendRow(row) {
   if (!persist) return;
   try {

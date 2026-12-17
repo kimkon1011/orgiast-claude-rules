@@ -197,3 +197,19 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 - テスト方法：(1) `node tools/route-registry.mjs canary` が成功 (2) `node --test tools/route-registry.test.mjs` で匿名化事例の replay、shadow での差し戻し・order-014 追記各1回、停止設定・追記失敗・本文不一致・sealed の旧経路拒否を検証 (3) その週の `gb-reports/human-ask-intercepts/` の経路関門記録を数え、検出・差し戻し・エスカレーション・失敗と指示IDを照合する。
 - 合格条件：カナリアと全テストが通り、同じ発言の重複追記・重複送信が0件。運用の失敗件数と再試行結果が追跡できること。テストは一時ディレクトリと環境変数で隔離し、共有 gb-reports と実ユーザーの ~/.claude には書かない。
 - 経緯：2026-12-14 に DWD 一本化が決まった後、12/15 07:3x に旧ブラウザ経路のセッション切れを理由に、ふわが金さんへサインインを依頼した。
+
+## RT-33 ふわがチャットで出した承認待ちを台帳照合し、崩れる期限から逆算して知らせる（事故44 K-044）
+- 仕組み：`tools/approval-chat-watch.mjs`、`tools/lib/approval-chat-watch.mjs`、`config/approval-chat-watch.json`、予約タスク `OrgiastApprovalChatWatch`、beeper-send の `approvalGate`。
+- テスト方法：(1) `node --test tools/approval-chat-watch.test.mjs tools/beeper-send.test.mjs tools/ai-ask-interceptor.test.mjs tools/incident-coverage.test.mjs` が全件 pass (2) 実データ eval が asks 13/13・progressQuestions 16/16・resolution 2/2・timeline 6/6 を2回連続で満たす (3) replay の summary で登録漏れ・夜間前倒し・進捗確認・解決を時系列確認する。
+- 合格条件：チャット由来の未決が機械台帳に必ず入り、20分後の登録漏れが1回だけ通知され、期限段階の投稿が夜間規則と上限を守り、別件の承認で閉じないこと。実データをリポジトリへ入れない。
+- 経緯：2026-12-14 16:29 の購入承認がふわのローカル台帳に登録されず、10分プッシュ対象外のまま、12/15 07:00 に金さんの進捗確認で発覚した。
+
+## RT-34 提示リストの番号を1から振り直し、単独項目へ枝番を付けない（事故45）
+- テスト：`node --test tools/numbering-check.test.mjs`。単独枝4件、複数枝、5件中1件除外の実例fixtureと、コードフェンス・括弧番号・独立リスト・字面適用の関門を検証する。
+
+## RT-35 購入承認は同条件の価格・着日・締切を3社横比較してから選定する（事故45 K-045）
+- テスト：`node --test tools/purchase-compare-check.test.mjs tools/approval-chat-watch.test.mjs tools/tema-check.test.mjs tools/approval-waiting-feed.test.mjs`。事故実文6件、比較表、免除、相場外れ、CLI、承認待ち組み込みを検証する。
+
+## RT-36 承認提示は原文の全文と照合し、誤要約を台帳訂正へつなぐ（事故50 K-050）
+- テスト：`node --test tools/original-text-check.test.mjs tools/judgment-gate.test.mjs tools/approval-chat-watch.test.mjs tools/approval-waiting-feed.test.mjs tools/kaizen-interim-audit.test.mjs tools/numbering-check.test.mjs`。FDL実文の2つの日付・参照欠落・限定語・取得失敗・訂正再利用・台帳反映・見張りの重複排除を、ローカル原文とモックで検証する。
+- 運用確認：`gb-reports/ledger-corrections/status.md` の未反映と `approval-chat-watch/events.jsonl` の `original-text-check` を読み、K-050 の対象・差し戻し件数を `kaizen-interim/STATUS.md` で確認する。

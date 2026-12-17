@@ -2,6 +2,12 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/x0100-minimal-rules.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "監査で archive 内の .claude/CLAUDE.md を読むだけで、各PCの設定変更やタスク登録は行わない"
+    },
+    {
       "path": "tools/lib/usage-origin.mjs",
       "scope": "fleet",
       "step": "classifier-settings",
@@ -2499,6 +2505,12 @@
       "reason": "手間・送信前整合性チェックと配布確認の実行時依存"
     },
     {
+      "path": "tools/send-path-probe.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "K-075 送信経路の毎朝プローブ（全PCで鍵→下書き→整合性ゲートを通す）"
+    },
+    {
       "path": "tools/lib/gmail-auth.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",
@@ -2744,6 +2756,18 @@
       "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
     },
     {
+      "path": "tools/register-approval-chat-watch.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわのチャットの承認待ちの台帳化・登録漏れの照合・崩れる期限からのエスカレーション（事故44）。担当席（014）だけ登録する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-send-ledger-watch.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "送信台帳の見回り（承認読み取り・エスカレーション・送信実行）。ホスト014だけで登録する（登録は別作業）"
+    },
+    {
       "path": "tools/register-account-ledger-sweep.ps1",
       "scope": "fleet",
       "step": "classifier-settings",
@@ -2796,6 +2820,12 @@
       "scope": "kim-only",
       "step": null,
       "reason": "全PCの指示取得を監視する Watch は重複処理を避けるため常時稼働の1台だけで登録し、Ack も対象PCへ明示登録する"
+    },
+    {
+      "path": "tools/register-order-backlog-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "全PCの指示滞留を集計して summary-000 に記録する監視は 000 の1台だけで動かす（重複アラート防止）"
     }
   ]
 }

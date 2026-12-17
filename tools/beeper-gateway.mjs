@@ -13,6 +13,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { aiTextHash } from './lib/ai-send-evidence.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,7 @@ import { getBeeperToken, getAccounts, beeperFetch, resolveBeeperTarget } from '.
 import { stripHumanOnly } from './lib/handback-guard.mjs';
 import { humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
 import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
+import { checkSendApproval, consumeApproval } from './lib/send-approval-gate.mjs';
 
 export const DEFAULT_PORT = 23380;
 export const DEFAULT_ALLOWED_CIDRS = ['127.0.0.0/8', '192.168.0.0/24', '100.64.0.0/10'];
@@ -34,6 +36,9 @@ export const DEFAULT_CODE_PATHS = [
   path.join(TOOLS_DIR, 'beeper-api.mjs'),
   path.join(TOOLS_DIR, 'lib', 'human-ask.mjs'),
   path.join(TOOLS_DIR, 'lib', 'premise-check.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'send-approval.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'send-approval-gate.mjs'),
+  path.join(TOOLS_DIR, '..', 'config', 'send-approval-gate.json'),
   path.join(TOOLS_DIR, 'lib', 'premise-check-prompt.txt'),
   path.join(TOOLS_DIR, '..', 'config', 'human-ask-routes.json'),
 ];
@@ -166,11 +171,14 @@ export function createGatewayServer(opts) {
   const {
     gatewayToken, upstreamBase = 'http://127.0.0.1:23373', getUpstreamToken = () => getBeeperToken(),
     allowedCidrs = DEFAULT_ALLOWED_CIDRS, logPath, readOnly = false, fetchImpl = globalThis.fetch,
-    startedAt = new Date().toISOString(), codeMtimes = readCodeMtimes(), humanAsk = {},
+    startedAt = new Date().toISOString(), codeMtimes = readCodeMtimes(), humanAsk = {}, sendApproval = {},
   } = opts;
   if (!gatewayToken) throw new Error('gateway token missing');
 
   return http.createServer(async (req, res) => {
+    let approval, preserveLock = false;
+    const consumedPath = path.join(path.dirname(logPath), 'send-approval-consumed.jsonl');
+    try {
     const ip = normalizeRemote(req.socket.remoteAddress);
     const url = new URL(req.url, 'http://gateway.local');
     const send = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
@@ -250,6 +258,22 @@ export function createGatewayServer(opts) {
         log(403, { kind: 'send', reason: 'premise-check', verdicts: premise.results.map(item => item.verdict) });
         return send(403, { message: premiseStopMessage(premise), premise });
       }
+      const readApproval = async endpoint => {
+        const response = await fetchImpl(`${upstreamBase.replace(/\/+$/, '')}${endpoint}`, {
+          headers: { Authorization: `Bearer ${getUpstreamToken()}` }, signal: AbortSignal.timeout(20000),
+        });
+        if (!response.ok) throw new Error('承認情報を取得できません');
+        return response.json();
+      };
+      approval = await checkSendApproval({ ...sendApproval, chatID: route.chatID, text: parsed.text, consumedPath,
+        env: sendApproval.env || process.env, standingPermission: req.headers['x-standing-permission'],
+        readChat: id => readApproval(`/v1/chats/${encodeURIComponent(id)}`),
+        readMessages: (id, limit) => readApproval(`/v1/chats/${encodeURIComponent(id)}/messages?limit=${limit}`),
+      });
+      if (!approval.ok) {
+        log(approval.decision === 'block' ? 403 : 200, { reason: 'send-approval', code: approval.code, mode: approval.mode });
+        if (approval.decision === 'block') return send(403, { message: 'send-approval-gate', code: approval.code, reasons: approval.reasons });
+      }
       const limit = checkSendLimit({ chatID: route.chatID, logPath });
       if (limit) { log(429, { kind: 'send', chatID: route.chatID }); return send(429, { message: limit }); }
     }
@@ -293,10 +317,25 @@ export function createGatewayServer(opts) {
     } catch {
       log(502, { reason: 'beeper-down' }); return send(502, { message: 'Beeper Desktop on gateway host is down' });
     }
+    if (route.kind === 'send' && up.status >= 200 && up.status < 300 && approval?.ok && approval.approvalId) {
+      preserveLock = true;
+      consumeApproval(consumedPath, approval.approvalId, route.chatID);
+      preserveLock = false;
+    }
     const buf = Buffer.from(await up.arrayBuffer());
-    log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length } : {});
+    let sentMessageID;
+    if (route.kind === 'send' && up.ok) {
+      try { const sent = JSON.parse(buf.toString('utf8')); sentMessageID = sent.messageID || sent.pendingMessageID || sent.id; } catch { /* 本文ハッシュと時刻で照合する。 */ }
+    }
+    log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length,
+      ...(up.status >= 200 && up.status < 300 ? { messageID: sentMessageID, textHash: aiTextHash(JSON.parse(body).text) } : {}) } : {});
     res.writeHead(up.status, { 'Content-Type': up.headers.get('content-type') || 'application/json' });
     res.end(buf);
+    } catch {
+      appendLog(logPath, { ts: new Date().toISOString(), reason: 'send-approval', code: 'APPROVAL_LEDGER_FAILED', status: 502 });
+      if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ message: '中継処理に失敗しました。送信履歴を確認してください', code: 'APPROVAL_LEDGER_FAILED' }));
+    } finally { approval?.release?.({ preserve: preserveLock }); }
   });
 }
 

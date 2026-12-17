@@ -1,4 +1,5 @@
 import dns from 'node:dns';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { getDriveToken } from './drive-auth.mjs';
 import { gwsFetch } from './gws-proxy.mjs';
@@ -10,6 +11,8 @@ dns.setDefaultResultOrder('ipv4first');
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 const GET_ROW_CHUNK_SIZE = 2_000;
+const APPEND_LOCK_TTL_MS = 10 * 60_000;
+const LEGACY_LOCK = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const quoteTab = (title) => `'${title.replaceAll("'", "''")}'`;
 
 export function parseA1Range(range) {
@@ -72,7 +75,7 @@ export function rawCellData(value) {
 
 // Append's structural POST is not retried: an ambiguous response must be read back by id.
 // GET, PUT, and idempotent values:batchUpdate wait and retry on 429/5xx responses and transient network failures.
-export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveToken, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), maxRetries = 5, max429Retries = 8, random = Math.random, timeoutMs = Number(process.env.DEADLINE_FETCH_TIMEOUT_MS) || 60_000, onStage = () => {}, signal, totalTimeoutMs, signalProvider } = {}) {
+export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveToken, sleep = (ms, signal) => delay(ms, undefined, { signal }), maxRetries = 5, max429Retries = 8, random = Math.random, timeoutMs = Number(process.env.DEADLINE_FETCH_TIMEOUT_MS) || 60_000, onStage = () => {}, signal, totalTimeoutMs, signalProvider } = {}) {
   let token;
   let expires = 0;
   let relayRequiresStructuralWrites = false;
@@ -244,14 +247,18 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
   }
   async function acquireAppendLock(id, sheetId) {
     const metadataId = (createHash('sha256').update(`orgiast-append-v1:${id}:${sheetId}`).digest().readUInt32BE(0) & 0x7fffffff) || 1;
-    const lock = { metadataId, metadataKey: `orgiast.append.lock.v1.${sheetId}`, metadataValue: randomUUID(), location: { sheetId }, visibility: 'DOCUMENT' };
-    for (let attempt = 0; attempt < 6; attempt++) {
+    const metadataKey = `orgiast.append.lock.v1.${sheetId}`;
+    let legacyValue, firstSeen;
+    const maxWaits = 5;
+    let triedReclaim = false;
+    let attempt = 0;
+    while (attempt <= maxWaits) {
+      const lock = { metadataId, metadataKey, metadataValue: `${new Date(Date.now()).toISOString()}|${randomUUID()}`, location: { sheetId }, visibility: 'DOCUMENT' };
       try {
         await request(id, ':batchUpdate', 'POST', { requests: [{ createDeveloperMetadata: { developerMetadata: lock } }] });
         return lock;
       } catch (error) {
-        // A duplicate metadataId is rejected atomically across PCs. No TTL or
-        // stealing: a paused owner may still write. Uncertain POSTs fail closed.
+        // Only investigate a possible duplicate. Uncertain POSTs fail closed.
         if (error.message !== 'Sheets POST HTTP 400') throw error;
         // Use the existing spreadsheet-metadata route supported by the relay;
         // do not require a new /developerMetadata/{id} allow-list entry.
@@ -261,10 +268,34 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
           ...(meta.sheets || []).flatMap(sheet => sheet.developerMetadata || []),
         ]
           .find(item => item.metadataId === metadataId);
-        if (!current) continue; // owner released between rejection and lookup
+        if (!current) { attempt++; continue; } // owner released between rejection and lookup
         if (current.metadataKey !== lock.metadataKey || current.location?.sheetId !== sheetId) throw new Error(`append metadata ID collision: ${metadataId}`);
-        if (attempt === 5) throw new Error(`append lock busy: ${metadataId}; reconcile owner before retrying`);
-        await withAbort(signalProvider?.() || signal, () => sleep(Math.min(250 * 2 ** attempt, 2_000)));
+        const value = current.metadataValue;
+        const timestamp = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z)\|.+$/.exec(value)?.[1];
+        let acquired = Date.parse(timestamp);
+        // A UUID alone may still belong to a running old client. Give it a
+        // full lease from first sight, then recheck the same UUID before deletion.
+        if (LEGACY_LOCK.test(value)) {
+          if (!legacyValue) { legacyValue = value; firstSeen = Date.now(); }
+          if (legacyValue === value) acquired = firstSeen;
+        }
+        const remaining = acquired + APPEND_LOCK_TTL_MS - Date.now();
+        if (remaining <= 0 && !triedReclaim) {
+          const result = await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(current)] });
+          if (result.replies?.[0]?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length === 1) {
+            console.error(`reclaimed stale append lock: ${metadataId}`);
+          }
+          // Even a zero-match delete may race a replacement. Always acquire
+          // through create, with one bounded extra try for a last-attempt race.
+          triedReclaim = true;
+          continue;
+        }
+        if (attempt === maxWaits) throw new Error(`append lock busy: ${metadataId}; reconcile owner before retrying`);
+        const wait = attempt === maxWaits - 1 && remaining > 0 && value === legacyValue
+          ? remaining : Math.min(250 * 2 ** attempt, 2_000);
+        const parent = signalProvider?.() || signal;
+        await withAbort(parent, () => sleep(wait, parent));
+        attempt++;
       }
     }
     throw new Error(`append lock contention: ${metadataId}`);
@@ -311,6 +342,11 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     // Write and release commit together. Do not retry an ambiguous POST: the
     // next writer may already own the tab and be using the newly appended rows.
     requests.push(deleteOwnedLock(lock));
+    // A suspended writer may have lost its lease during the allocation read.
+    // A zero-match metadata delete would not prevent updateCells from running.
+    if (Date.now() - Date.parse(lock.metadataValue.split('|')[0]) >= APPEND_LOCK_TTL_MS) {
+      throw new Error(`append lock expired before write: ${lock.metadataId}`);
+    }
     const written = await request(id, ':batchUpdate', 'POST', { requests });
     if (written.replies?.at(-1)?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length !== 1) throw new Error('append lock release was not confirmed; reconcile before retrying');
     const after = await get(id, readRange);

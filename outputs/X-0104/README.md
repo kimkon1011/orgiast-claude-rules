@@ -1,19 +1,22 @@
 # X-0104 出力ディレクトリ解説
 
-AIニュース提案 X-0104「既存記事に実測写真と動画を足す」の提案書。2026-12-07 自動セッションで作成。
+AIニュース提案 X-0104「SEO/AI検索ページ最適化リソース適用 — オージャスト実サイト編」の提案書。2026-12-17 自動セッションで作成。
 
 ## 提案の核
 
-オージャストの施工事例ページに実物の施工写真・組み立て動画・実寸比較を追記することで、AI検索や画像検索での被引用率を向上させ、競合との差別化を図る。既存記事のメディア全面見直しに加え、X/YouTubeをGSCにリンクして生成AI表示の可視化も行う。
+X-0103で提供したdata-inspect属性によるインタラクティブ最適化インスペクターを、株式会社オージャストの展示会ブース制作サイト（orgiast.jp）に実際に適用する手順と実装コードを提供する。
 
 ## 成果物
 
 | ファイル | 内容 |
 |---------|------|
-| `research/ai-news-x0104-photo-video-articles.md` | 提案全文（現状分析・5施策・オージャスト適用計画） |
+| `docs/ai-news-x0104-seo-ai-search-optimization-apply.md` | 提案全文（現状分析・data-inspect付与コード・JSON-LD・検証手順・適用スケジュール） |
+| `research/ai-news-x0104-photo-video-articles.md` | 旧版（写真・動画追加案） — 本版とは別テーマ |
 | `pr-body.md` | PR説明文 |
 
 ## 参考リンク
 
-- Google Search Console ヘルプ: 画像表示レポート
-- YouTube ヘルプ: 検索トラフィック
+- X-0103: SEO・AI検索ページ最適化テンプレート — `docs/ai-news-x0103-seo-ai-search-template.md`
+- Schema.org PriceSpecification: https://schema.org/PriceSpecification
+- Schema.org HowTo: https://schema.org/HowTo
+- Google 検索セントラル 構造化データ: https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data

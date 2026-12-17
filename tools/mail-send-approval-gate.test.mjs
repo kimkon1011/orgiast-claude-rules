@@ -7,6 +7,58 @@ import { judge, APPROVAL_MISSING_REASON, BODY_NOT_SHOWN_REASON, CONTEXT_REASON }
 import { SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { bodyHash } from './lib/send-approval.mjs';
 import { writeContextMarker } from './lib/send-context.mjs';
+import { approved as ledgerFixture, clock as ledgerClock } from './test-fixtures/send-ledger/helpers.mjs';
+import { sendTargets as ledgerTargets } from './mail-send-approval-gate.mjs';
+
+test('send-ledger execute passes headless only for approved verified unused entry', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-gate-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, '.claude', 'send-ledger'); fs.mkdirSync(dir, { recursive: true });
+  const { state, entry } = await ledgerFixture();
+  const input = { tool_name: 'Bash', tool_input: { command: `node tools/send-ledger.mjs execute ${entry.id}` } };
+  const env = { ORGIAST_HOME: home, CLAUDE_HEADLESS: '1' };
+  const save = () => fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(state));
+  save();
+  assert.equal(judge(input, { home, env, requireContext: true }).decision, 'pass'); assert.match(judge(input, { home, env }).reason, new RegExp(entry.id));
+  for (const status of ['blocked', 'sent_verified', 'executing', 'sent_unverified', 'needs_full_text']) {
+    entry.status = status; save(); assert.equal(judge(input, { home, env }).decision, 'block', status);
+  }
+  entry.status = 'approved'; entry.approval.verifiedAt = null; save(); assert.equal(judge(input, { home, env }).decision, 'block');
+  entry.approval.verifiedAt = ledgerClock('08:00'); entry.sendAttemptAt = ledgerClock('08:00'); save(); assert.equal(judge(input, { home, env }).decision, 'block');
+  delete state.items[entry.id]; save(); assert.equal(judge(input, { home, env }).decision, 'block');
+  fs.writeFileSync(path.join(dir, 'state.json'), '{'); assert.equal(judge(input, { home, env }).decision, 'block');
+  assert.equal(ledgerTargets({ tool_name: 'Bash', tool_input: { command: 'rg "send-ledger.mjs execute sl-test" tools' } }).length, 0);
+  assert.equal(ledgerTargets({ tool_name: 'Bash', tool_input: { command: `node tools/send-ledger.mjs execute ${entry.id} --dry-run` } }).length, 0);
+});
+
+test('send-ledger body approval binds all recipients and preserves legacy behavior when corrupt', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-body-gate-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, 'isolated-ledger'); fs.mkdirSync(dir);
+  const { state, entry } = await ledgerFixture(); fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(state));
+  const env = { ORGIAST_HOME: home, SEND_LEDGER_HOME: dir, CLAUDE_HEADLESS: '1' };
+  const target = { to: entry.to, body: entry.bodyText, subject: entry.subject };
+  assert.equal(judge({}, { home, env, targets: [target] }).decision, 'pass');
+  for (const change of [{ to: [...entry.to, 'extra@example.test'] }, { body: entry.bodyText + '。' }, { cc: 'extra@example.test' }, { subject: 'other' }])
+    assert.equal(judge({}, { home, env, targets: [{ ...target, ...change }] }).decision, 'block');
+  fs.writeFileSync(path.join(dir, 'state.json'), '{');
+  const legacy = path.join(home, '.claude', 'send-approvals'); fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(path.join(legacy, `${bodyHash(target.body)}.json`), JSON.stringify({ bodyHash: bodyHash(target.body), approvedAt: ledgerClock('08:00'), kimQuote: '送って' }));
+  assert.equal(judge({}, { home, env, targets: [target] }).decision, 'pass');
+});
+
+test('live Gmail hook reserves a ledger match after checks and rejects the second send', async t => {
+  const { judgeLive } = await import('./mail-send-approval-gate.mjs');
+  const { reserveApprovals, writeAtomic } = await import('./send-ledger.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-live-gate-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, 'ledger'), { state, entry } = await ledgerFixture();
+  const save = async current => writeAtomic(path.join(dir, 'state.json'), JSON.stringify(current)); await save(state);
+  let checks = 0, reservations = 0;
+  const options = { home, env: { ORGIAST_HOME: home, SEND_LEDGER_HOME: dir, CLAUDE_HEADLESS: '1' },
+    loadDraft: async () => ({ to: entry.to, cc: entry.cc, from: entry.from, subject: entry.subject, body: entry.bodyText }),
+    consistencyCheck: async () => { checks++; }, reserveLedger: async ids => { reservations++; await reserveApprovals(ids, { dir, deps: { save }, now: ledgerClock('08:00') }); } };
+  const input = { tool_name: 'Bash', tool_input: { command: `node tools/gmail-draft.mjs --send fixture --user ${entry.from}` } };
+  assert.equal((await judgeLive(input, options)).decision, 'pass'); assert.equal(checks, 1); assert.equal(reservations, 1);
+  assert.equal((await judgeLive(input, options)).decision, 'block'); assert.equal(reservations, 1);
+});
 
 function createFixture() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mail-gate-test-'));
@@ -241,6 +293,10 @@ test('headless LINE send blocks, matching marker passes, and dry-run passes', t 
   const input = { tool_name: 'Bash', cwd, tool_input: { command: 'node tools/line-group-send.mjs --group test --text-file body.txt' } };
   const env = { CLAUDE_HEADLESS: '1', ORGIAST_HOME: home };
   assert.equal(judge(input, { env, home }).decision, 'block');
+  const reason = judge(input, { env, home }).reason;
+  assert.match(reason, /from-order --file <この指示の prompt.txt>/);
+  assert.match(reason, /send-ledger\.mjs block <id> --reason/);
+  assert.match(reason, /金さんに操作.*求める選択肢は書かない（事故48）/);
   const hash = bodyHash('社外向け本文\n');
   fs.mkdirSync(path.join(home, '.claude', 'send-approvals'), { recursive: true });
   fs.writeFileSync(path.join(home, '.claude', 'send-approvals', `${hash}.json`), JSON.stringify({ approvedAt: '2026-11-09T12:00:00Z', kimQuote: 'この本文で送って', bodyHash: hash }));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildClassifyPrompt, cleanupState, collectNew, initialState, isGmailNoise, retryDispatches, routeItems, ruleRoute, parseRoute, run, writeDigest } from './inbound-router.mjs';
+import { makeRuntimeDeps, buildClassifyPrompt, cleanupState, collectNew, initialState, isGmailNoise, retryDispatches, routeItems, ruleRoute, parseRoute, run, writeDigest } from './inbound-router.mjs';
 
 const NOW = Date.parse('2026-11-23T06:10:00.000Z');
 const config = {
@@ -958,4 +958,29 @@ test('INBOUND_ROUTER_SEAT の 014DELL は 014 の state と結果ファイルを
   assert.equal(result.status, 'ok');
   assert.ok(fs.existsSync(path.join(home, '.claude', 'inbound-router', '014', 'state.json')));
   assert.ok(fs.existsSync(path.join(home, 'gb-reports', 'latest-inbound-router-014.md')));
+});
+
+test('classify は glm を呼ばず設定順にモデルを固定し、全停止時は llm_failed', t => {
+  const home = temp();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, 'tools'));
+  fs.writeFileSync(path.join(home, 'tools', 'llm-ask.mjs'), `
+    import fs from 'node:fs';
+    fs.appendFileSync(new URL('../calls', import.meta.url), JSON.stringify(process.argv.slice(2, 8)) + '\\n');
+    if (process.argv[3] !== 'groq') process.exit(1);
+    console.log('ok');
+  `);
+  const { classify } = makeRuntimeDeps({ home, root: home });
+  assert.equal(classify({ text: '問い合わせ' }, config).trim(), 'ok');
+  const calls = () => fs.readFileSync(path.join(home, 'calls'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(calls(), [
+    ['--provider', 'deepseek', '--model', 'deepseek/deepseek-v4-flash', '--prefer-provider', '--no-fallback'],
+    ['--provider', 'groq', '--model', 'openai/gpt-oss-120b', '--prefer-provider', '--no-fallback'],
+  ]);
+  fs.writeFileSync(path.join(home, '.claude', 'lane-suspend.json'), JSON.stringify({
+    'openrouter/deepseek/deepseek-v4-flash': { status: 'suspended' },
+    'groq/openai/gpt-oss-120b': { status: 'suspended' },
+  }));
+  assert.throws(() => classify({ text: '' }, config), /llm_failed/);
+  assert.equal(calls().length, 2);
 });

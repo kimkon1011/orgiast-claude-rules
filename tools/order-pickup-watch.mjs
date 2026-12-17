@@ -15,6 +15,7 @@ const FOLDER_ID = '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
 const FILES_URL = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
 const MINUTE = 60_000;
+const EXPLANATION_LINE = /^- ([A-Za-z0-9._-]+)（\d{3}・期限 .*）: 理由=.* ／ 次の手=.*$/gm;
 const NOTICE_WORDS = ['完了連絡', '実績報告', '追記', '補足', '復元', '常設指示', 'からの完了', 'からの実績'];
 
 function jstMs(year, month, day, hour = 0, minute = 0) {
@@ -54,11 +55,14 @@ export function parseOrderEntries(text) {
     } else {
       const heading = current.heading || current.lines[0] || '';
       const placedAt = placedAtFromId(current.id);
+      const isNotice = /overdue-chase|-chase-\d+|-chase$/.test(current.id)
+        || current.lines[0].includes('催促') || NOTICE_WORDS.some(word => heading.includes(word));
+      const kind = isNotice ? 'notice' : 'task';
       entries.set(current.id, {
         id: current.id,
         heading,
         body,
-        kind: NOTICE_WORDS.some(word => heading.includes(word)) ? 'notice' : 'task',
+        kind,
         placedAt,
         deadline: deadlineFromText(body, placedAt),
       });
@@ -91,6 +95,14 @@ export function parseOrderEntries(text) {
   return [...entries.values()];
 }
 
+export function pickupEvidence({ id, summaryText = '', latestText = '', ack = null }) {
+  if (summaryText.includes(id)) return 'summary';
+  const safeId = safeOrderId(id);
+  if (ack?.done?.includes(id) || ack?.done?.includes(safeId)) return 'done-unrecorded';
+  if (ack?.launched?.includes(id) || pickedEvidence({ id, latestText, ack })) return 'launched';
+  return null;
+}
+
 export function pickedEvidence({ id, summaryText = '', latestText = '', ack = null }) {
   if (summaryText.includes(id)) return 'summary';
   for (const line of latestText.split(/\r\n|\r|\n/)) {
@@ -105,51 +117,96 @@ export function heartbeatFresh(latestModifiedMs, now, staleMinutes) {
   return Number.isFinite(latestModifiedMs) && now - latestModifiedMs <= staleMinutes * MINUTE;
 }
 
-export function classifyEntry(entry, { now, picked, heartbeatFresh: fresh, skippedPast = null, ackDeployed = false, resolved, actions = [], config }) {
+export function pickAliveTarget(pc, { config, freshByPc, pendingByPc }) {
+  const fallback = config.fallback?.[pc];
+  const available = target => (pendingByPc?.[target] ?? 0) <= (config.targetMaxPending ?? 10);
+  if (!freshByPc) return fallback && available(fallback) ? fallback : null;
+  const candidates = new Set([fallback, ...(config.hubOrder ?? ['000'])]);
+  for (const target of candidates) {
+    if (target && target !== pc && freshByPc[target] === true && available(target)) return target;
+  }
+  return null;
+}
+
+function reachedDeadlineThreshold({ placedAt, deadline }, now) {
+  return Number.isFinite(placedAt) && Number.isFinite(deadline) && now >= placedAt + 0.8 * (deadline - placedAt);
+}
+
+function graceMinutes({ placedAt, deadline }, minutes) {
+  if (!Number.isFinite(deadline) || !Number.isFinite(placedAt)) return minutes;
+  return Math.max(10, Math.min(minutes, (deadline - placedAt) / MINUTE / 4));
+}
+
+export function classifyEntry(entry, options) {
+  const result = classifyPickup(entry, options);
+  if (Number.isFinite(entry.deadline) || result.exit === 'done') return result;
+  const excluded = entry.id.includes('-inbound-')
+    || options.now - entry.placedAt > (options.config.actionLookbackHours ?? 24) * 60 * MINUTE;
+  if (!excluded && result.actionPlan?.type !== 'takeover-request') return result;
+  return { ...result, exit: 'none', actionPlan: { type: 'list-only' }, reason: result.reason + '（自動振り替え対象外）' };
+}
+
+function classifyPickup(entry, { now, picked, evidence, launchedAt = null, heartbeatFresh: fresh, skippedPast = null, ackDeployed = false, resolved, actions = [], config, freshByPc, pendingByPc }) {
   if (entry.kind === 'notice') return { state: 'notice', exit: 'done', actionPlan: null, reason: '追跡対象外の連絡' };
   if (resolved) return { state: 'resolved', exit: 'done', actionPlan: null, reason: `解消記録あり: ${resolved.evidence}` };
-  if (picked) return { state: 'picked', exit: 'done', actionPlan: null, reason: `${picked} に指示IDあり` };
+  if (evidence === 'summary' || (evidence === undefined && picked)) {
+    return { state: 'picked', exit: 'done', actionPlan: null, reason: `${evidence ?? picked} に指示IDあり` };
+  }
+  if (evidence === 'done-unrecorded') return { state: 'done-unrecorded', exit: 'done', actionPlan: null, reason: '終了コード0だが summary に記録なし' };
+
+  const launched = evidence === 'launched';
+  const launchReason = '起動したが summary に記録なし';
+  // 起動を繰り返しても、配置からの猶予を延長しない。
+  const start = entry.placedAt ?? launchedAt;
+  if (launched && start !== null && now - start < graceMinutes(entry, config.launchGraceMinutes ?? 45) * MINUTE) {
+    return { state: 'launched', exit: 'none', actionPlan: null, reason: launchReason };
+  }
+
+  const reasonFor = reason => launched ? `${launchReason}（${reason}）` : reason;
   const pickupMinutes = config.pickupMinutes ?? 30;
-  let threshold = pickupMinutes;
-  if (entry.deadline !== null && entry.placedAt !== null) threshold = Math.max(10, Math.min(pickupMinutes, (entry.deadline - entry.placedAt) / MINUTE / 4));
-  if (entry.placedAt === null || now - entry.placedAt < threshold * MINUTE) {
-    return { state: 'waiting', exit: 'none', actionPlan: null, reason: `配置後${Math.max(0, Math.floor((now - entry.placedAt) / MINUTE))}分（しきい値${threshold}分）` };
+  const threshold = graceMinutes(entry, pickupMinutes);
+  const atEightyPercent = reachedDeadlineThreshold(entry, now);
+  if (entry.placedAt === null || (!atEightyPercent && now - entry.placedAt < threshold * MINUTE)) {
+    return { state: 'waiting', exit: 'none', actionPlan: null, reason: reasonFor(`配置後${Math.max(0, Math.floor((now - entry.placedAt) / MINUTE))}分（しきい値${threshold}分）`) };
   }
   const overdue = entry.deadline !== null && now > entry.deadline;
   const state = overdue ? 'unpicked-overdue' : 'unpicked';
   const reissue = actions.find(action => action.type === 'reissue-canonical');
   const reassign = actions.find(action => action.type === 'reassign');
-  const takeover = actions.find(action => action.type === 'takeover-request');
-  const reason = overdue ? '期限超過かつ未着手' : 'しきい値超過かつ未着手';
-  if (overdue || (entry.deadline !== null && entry.deadline - now < (config.takeoverMinutes ?? 120) * MINUTE)) {
-    return { state, exit: 'escalation', actionPlan: { type: 'takeover-request', to: 'fuwa' }, reason };
+  if (reassign) {
+    return { state, exit: 'action', actionPlan: { type: 'wait-after-action', since: reassign.at }, reason: reasonFor('振り替え済み') };
   }
+
+  function transfer(reason, transferState = state, allowFallback = true) {
+    const pc = allowFallback ? pickAliveTarget(entry.pc, { config, freshByPc, pendingByPc }) : null;
+    return pc
+      ? { state: transferState, exit: 'action', actionPlan: { type: 'reassign', pc }, reason: reasonFor(reason) }
+      : { state: transferState, exit: 'escalation', actionPlan: { type: 'takeover-request', to: 'fuwa' }, reason: reasonFor(`${reason}、振り替え先なし`) };
+  }
+
+  if (overdue || (entry.deadline !== null && entry.deadline - now < (config.takeoverMinutes ?? 120) * MINUTE)) {
+    // 心拍一覧を渡さない旧呼び出しでは、期限間際は従来どおり引き取りを要請する。
+    return transfer(overdue ? '期限超過かつ未着手' : '期限間近かつ未着手', state, !!freshByPc);
+  }
+  if (atEightyPercent) return transfer('配置から期限までの80%が経過', fresh && !skippedPast && !reissue ? 'backlog' : state);
   if (!reissue && fresh && skippedPast) {
-    return { state, exit: 'action', actionPlan: { type: 'reissue-canonical', pc: entry.pc }, reason: `読み飛ばし（後の指示 ${skippedPast.id} は拾われている）` };
+    return { state, exit: 'action', actionPlan: { type: 'reissue-canonical', pc: entry.pc }, reason: reasonFor(`読み飛ばし（後の指示 ${skippedPast.id} は拾われている）`) };
   }
   const reissueExpired = reissue && now - Date.parse(reissue.at) >= pickupMinutes * MINUTE;
-  if (!reassign && (!fresh || reissueExpired)) {
-    const pc = config.fallback?.[entry.pc];
-    return pc
-      ? { state, exit: 'action', actionPlan: { type: 'reassign', pc }, reason: !fresh ? '心拍が古い' : '再発行も未着手' }
-      : { state, exit: 'escalation', actionPlan: { type: 'takeover-request', to: 'fuwa' }, reason: '振り替え先なし' };
-  }
-  if (!skippedPast && fresh && !reissue && !reassign) {
-    const backlogExpired = entry.placedAt !== null && now - entry.placedAt >= (config.backlogMinutes ?? 180) * MINUTE;
-    if (backlogExpired && ackDeployed) {
-      const pc = config.fallback?.[entry.pc];
-      return pc
-        ? { state: 'backlog', exit: 'action', actionPlan: { type: 'reassign', pc }, reason: `順番待ちが${config.backlogMinutes ?? 180}分を超過` }
-        : { state: 'backlog', exit: 'escalation', actionPlan: { type: 'takeover-request', to: 'fuwa' }, reason: '振り替え先なし' };
+  if (!fresh || reissueExpired) return transfer(!fresh ? '心拍が古い' : '再発行も未着手');
+  if (!reissue) {
+    const backlogMinutes = config.backlogMinutes ?? 180;
+    if (ackDeployed && now - entry.placedAt >= backlogMinutes * MINUTE) {
+      return transfer(`順番待ちが${backlogMinutes}分を超過`, 'backlog');
     }
-    return { state: 'backlog', exit: 'action', actionPlan: { type: 'wait-backlog' }, reason: `順番待ち（${entry.pc} は前の指示を処理中）` };
+    return { state: 'backlog', exit: 'action', actionPlan: { type: 'wait-backlog' }, reason: reasonFor(`順番待ち（${entry.pc} は前の指示を処理中）`) };
   }
-  const last = reassign || reissue || takeover;
-  return { state, exit: takeover ? 'escalation' : 'action', actionPlan: takeover ? { type: 'takeover-request', to: 'fuwa' } : { type: 'wait-after-action', since: last?.at }, reason: '実行後の待機時間内' };
+  return { state, exit: 'action', actionPlan: { type: 'wait-after-action', since: reissue.at }, reason: reasonFor('実行後の待機時間内') };
 }
 
 export function buildReissueBlock({ entry, newId, pc, reason, jst = new Date(), reassign = false }) {
-  const reassignment = reassign ? `担当 ${entry.pc} のポーラー停止のため ${pc} で代行。` : '';
+  const cause = reason.includes('心拍が古い') ? 'のポーラー停止のため' : 'からの振り替えにより';
+  const reassignment = reassign ? `担当 ${entry.pc} ${cause} ${pc} で代行。` : '';
   const preface = `元の指示 ${entry.id} が ${entry.pc} のポーラーに拾われていません（理由: ${reason}）。${reassignment}着手前に summary-${pc}.md・order-${pc}.md の後続の追記・完了連絡と実物を確認し、既に完了またはふわが引き取り済みなら何もせず DONE.txt を作り、summary-${pc}.md に『${entry.id} は対応済み（根拠）』と書いて終わること。社外送信・支払い・登録・削除は元の指示どおり承認ゲートに従う。完了報告は summary-${pc}.md に元ID ${entry.id} と再発行ID ${newId} の両方を書く。`;
   // extractIds は接頭辞を見ないため「元の指示ID:」でも拾う。コロンも除き、
   // 元見出しは標準ポーラーに別指示として分割されない形にする。
@@ -159,7 +216,7 @@ export function buildReissueBlock({ entry, newId, pc, reason, jst = new Date(), 
   return `## 再発行指示 ${newId}（order-pickup-watch・元ID ${entry.id}）\n指示ID: ${newId}\n${preface}\n\n--- 以下、元の指示の本文 ---\n${originalBody}\n`;
 }
 
-function formatJst(ms) {
+export function formatJst(ms) {
   if (!Number.isFinite(ms)) return '-';
   const parts = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
   return `${parts} JST`;
@@ -173,7 +230,11 @@ export function renderStatus(rows, { now, undeployedPcs = [] }) {
     : ['# 指示受領監視'];
   lines.push('', `最終更新: ${formatJst(now)}`, '', '| 指示ID | PC | 配置 | 期限 | 状態 | 出口 | 実行物（識別子） | 理由 |', '|---|---|---|---|---|---|---|---|');
   for (const row of visible) lines.push(`| ${row.id} | ${row.pc} | ${formatJst(row.placedAt)} | ${formatJst(row.deadline)} | ${row.state} | ${row.exit} | ${row.artifact ?? '-'} | ${String(row.reason).replaceAll('|', '｜')} |`);
-  lines.push('', `picked: ${rows.filter(row => row.state === 'picked').length}件 / notice: ${rows.filter(row => row.state === 'notice').length}件`, '');
+  const pickedCount = rows.filter(row => row.state === 'picked').length;
+  const noticeCount = rows.filter(row => row.state === 'notice').length;
+  const launchedCount = rows.filter(row => row.state === 'launched').length;
+  const doneUnrecordedCount = rows.filter(row => row.state === 'done-unrecorded').length;
+  lines.push('', `picked: ${pickedCount}件 / notice: ${noticeCount}件 / launched: ${launchedCount}件 / done-unrecorded: ${doneUnrecordedCount}件`, '');
   return lines.join('\n');
 }
 
@@ -201,13 +262,31 @@ function parseArgs(argv) {
 function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } }
 function writeAtomic(file, value) { fs.mkdirSync(path.dirname(file), { recursive: true }); const temp = `${file}.${process.pid}.tmp`; fs.writeFileSync(temp, value, 'utf8'); fs.renameSync(temp, file); }
 
-function fixtureDeps(dir, injected = {}) {
+function summaryDeps(filePath, injected) {
+  if (injected.appendSummary) return { appendSummary: injected.appendSummary };
   return {
-    async read(name) { try { return { text: fs.readFileSync(path.join(dir, name), 'utf8'), modifiedMs: Date.parse(fs.readFileSync(path.join(dir, `${name.replace(/\.md$/, '')}.modified`), 'utf8').trim()) }; } catch { try { return { text: fs.readFileSync(path.join(dir, name), 'utf8'), modifiedMs: null }; } catch { return { text: '', modifiedMs: null }; } } },
+    readExplainedIds() {
+      const file = filePath();
+      if (!fs.existsSync(file)) return new Set();
+      const matches = fs.readFileSync(file, 'utf8').matchAll(EXPLANATION_LINE);
+      return new Set(Array.from(matches, match => match[1]));
+    },
+    appendSummary(text) {
+      const file = filePath();
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.appendFileSync(file, text, 'utf8');
+    },
+  };
+}
+
+export function fixtureDeps(dir, injected = {}) {
+  return {
+    async read(name) { try { return { text: fs.readFileSync(path.join(dir, name), 'utf8'), modifiedMs: Date.parse(fs.readFileSync(path.join(dir, `${name.replace(/\.md$/, '')}.modified`), 'utf8').trim()) }; } catch { try { return { text: fs.readFileSync(path.join(dir, name), 'utf8'), modifiedMs: null }; } catch { return { text: '', modifiedMs: null, missing: true }; } } },
     async write(name, text) {
       if (injected.write) return injected.write(name, text);
       writeAtomic(path.join(dir, name), text); return name;
     },
+    ...summaryDeps(() => path.join(dir, 'summary-000-append.md'), injected),
     async append(pc, block) {
       if (injected.append) return injected.append(pc, block);
       const file = path.join(dir, `order-${pc}.md`);
@@ -222,11 +301,11 @@ function fixtureDeps(dir, injected = {}) {
   };
 }
 
-async function driveDeps(injected = {}) {
+export async function driveDeps(injected = {}) {
   const token = await (injected.getOrderDriveToken ?? getOrderDriveToken)(injected);
   const api = injected.driveApi ?? driveApi;
   return {
-    async read(name) { const file = await (injected.findOrderDriveFile ?? findOrderDriveFile)({ name, token, deps: { driveApi: api } }); if (!file) return { text: '', modifiedMs: null }; return { text: await (await api(token, `${FILES_URL}/${file.id}?alt=media&supportsAllDrives=true`)).text(), modifiedMs: Date.parse(file.modifiedTime) }; },
+    async read(name) { const file = await (injected.findOrderDriveFile ?? findOrderDriveFile)({ name, token, deps: { driveApi: api } }); if (!file) return { text: '', modifiedMs: null, missing: true }; return { text: await (await api(token, `${FILES_URL}/${file.id}?alt=media&supportsAllDrives=true`)).text(), modifiedMs: Date.parse(file.modifiedTime) }; },
     async write(name, text) {
       let parentId = FOLDER_ID;
       let leafName = name;
@@ -248,6 +327,7 @@ async function driveDeps(injected = {}) {
       const boundary = `order-pickup-${Date.now()}`;
       const res = await api(token, `${UPLOAD_URL}?uploadType=multipart&supportsAllDrives=true&fields=id`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary="${boundary}"` }, body: `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: leafName, parents: [parentId], mimeType: 'text/markdown' })}\r\n--${boundary}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n${text}\r\n--${boundary}--\r\n` }); return (await res.json()).id;
     },
+    ...summaryDeps(() => path.join(process.env.USERPROFILE, 'gb-reports', 'summary-000.md'), injected),
     async append(pc, block) { return (injected.appendDriveOrder ?? appendDriveOrder)({ pc, block, deps: injected }); },
   };
 }
@@ -255,6 +335,33 @@ async function driveDeps(injected = {}) {
 function nextId(entry, pc, actions, reassign) {
   const n = actions.filter(a => a.type === (reassign ? 'reassign' : 'reissue-canonical')).length + 1;
   return reassign ? `${entry.id}-to${pc}-r${n}` : `${entry.id}-r${n}`;
+}
+
+function explanationLine(row) {
+  const plan = row.actionPlan;
+  let next = plan?.type ?? row.state;
+  if (next === 'reassign') next = `${plan.pc} へ振り替え（新ID ${row.newId}）`;
+  else if (next === 'takeover-request' || row.noTarget) {
+    next = '振り替え先なし（全PCの心拍停止または未着手が上限超過）→ 000 の summary で金さん・ふわに見える状態。担当PCの復旧待ち';
+  }
+  return `- ${row.id}（${row.pc}・期限 ${formatJst(row.deadline)}）: 理由=${row.reason.replace(/[\r\n]+/g, ' ')} ／ 次の手=${next}`;
+}
+
+async function appendExplanations(rows, now, state, io) {
+  const pending = new Map();
+  for (const row of rows) {
+    if (state.explained[row.id] || ['picked', 'resolved', 'notice', 'done-unrecorded'].includes(row.state)) continue;
+    if (reachedDeadlineThreshold(row, now)) pending.set(row.id, explanationLine(row));
+  }
+  if (!pending.size) return;
+  // 追記成功後に state 保存だけが失敗していた場合は、追記済みの行を再利用する。
+  const written = io.readExplainedIds?.();
+  const lines = [...pending].filter(([id]) => !written?.has(id)).map(([, line]) => line);
+  if (lines.length) {
+    const header = `## 期限前の自動明示 ${formatJst(now)}（order-pickup-watch）`;
+    await io.appendSummary(`\n\n${header}\n${lines.join('\n')}\n`);
+  }
+  for (const id of pending.keys()) state.explained[id] = new Date(now).toISOString();
 }
 
 export async function runCli(argv = process.argv.slice(2), injected = {}) {
@@ -266,13 +373,17 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   const stateName = 'order-pickup-state.json';
   const stateRead = await io.read(stateName);
   const state = stateRead.text ? JSON.parse(stateRead.text) : { actions: {}, resolved: {} };
-  state.actions ??= {}; state.resolved ??= {};
+  state.actions ??= {}; state.resolved ??= {}; state.explained ??= {};
   if (args.resolve) {
     if (!args.by || !args.evidence) throw new Error('--resolve には --by と --evidence が必要です');
     state.resolved[args.resolve] = { by: args.by, evidence: args.evidence, at: new Date(now).toISOString() };
     if (args.act) await io.write(stateName, JSON.stringify(state, null, 2) + '\n');
     return { ok: true, pcs, counts: { resolved: 1 }, actions: [], problems: [] };
   }
+
+  const latestByPc = Object.fromEntries(await Promise.all(pcs.map(async pc => [pc, await io.read(`latest-order-poll-${pc}.md`)])));
+  const freshByPc = Object.fromEntries(pcs.map(pc => [pc, heartbeatFresh(latestByPc[pc].modifiedMs, now, config.staleMinutes)]));
+
   const rows = [];
   const executed = [];
   const actionProblems = [];
@@ -280,8 +391,13 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   let actionCount = 0;
   let takeoverCount = 0;
   const reassignCounts = new Map();
+  const pendingByPc = Object.fromEntries(pcs.map(pc => [pc, 0]));
+  const inputs = [];
+
   for (const pc of pcs) {
-    const [order, summary, latest, ackRead] = await Promise.all([io.read(`order-${pc}.md`), io.read(`summary-${pc}.md`), io.read(`latest-order-poll-${pc}.md`), io.read(`order-pickup-ack-${pc}.json`)]);
+    const [order, summary, ackRead] = await Promise.all([io.read(`order-${pc}.md`), io.read(`summary-${pc}.md`), io.read(`order-pickup-ack-${pc}.json`)]);
+    // 000 の summary に同期された自動明示を、担当者の着手記録として拾わない。
+    const summaryText = pc === '000' ? summary.text.replace(EXPLANATION_LINE, '') : summary.text;
     let ack = null;
     try { if (ackRead.text) ack = JSON.parse(ackRead.text); } catch {}
     const ackDeployed = ack !== null;
@@ -291,76 +407,90 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     const entries = parseOrderEntries(order.text)
       .filter(entry => !/(?:-to\d{3})?-r\d+$/.test(entry.id))
       .map(entry => ({ ...entry, pc }));
-    const fresh = heartbeatFresh(latest.modifiedMs, now, config.staleMinutes);
-    const evidenceById = new Map(entries.map(entry => [entry.id, pickedEvidence({ id: entry.id, summaryText: summary.text, latestText: latest.text, ack })]));
+    const evidenceFor = id => pickupEvidence({ id, summaryText, latestText: latestByPc[pc].text, ack });
+    const evidenceById = new Map(entries.map(entry => [entry.id, evidenceFor(entry.id)]));
     const orderedEntries = [...entries].sort((a, b) => (a.deadline ?? Infinity) - (b.deadline ?? Infinity) || (a.placedAt ?? Infinity) - (b.placedAt ?? Infinity));
     for (const entry of orderedEntries) {
       if (entry.placedAt === null || now - entry.placedAt > config.lookbackHours * 60 * MINUTE) continue;
       const history = state.actions[entry.id] ?? [];
-      const picked = evidenceById.get(entry.id)
-        ?? history.map(action => action.newId).filter(Boolean).map(id => pickedEvidence({ id, summaryText: summary.text, latestText: latest.text, ack })).find(Boolean)
-        ?? null;
-      const skippedPast = entries.filter(other => other.placedAt > entry.placedAt && evidenceById.get(other.id)).sort((a, b) => a.placedAt - b.placedAt)[0] ?? null;
-      const classification = classifyEntry(entry, { now, picked, heartbeatFresh: fresh, skippedPast, ackDeployed, resolved: state.resolved[entry.id], actions: history, config });
-      const row = { ...entry, ...classification, artifact: history.at(-1)?.orderId ?? history.at(-1)?.newId ?? (history.some(a => a.type === 'takeover-request') ? `takeover:${entry.id}` : '-') };
-      if (args.act && classification.actionPlan && !['wait-after-action', 'wait-backlog'].includes(classification.actionPlan.type)) {
-        const type = classification.actionPlan.type;
-        if (!history.some(action => action.type === type)) {
-          const targetCount = reassignCounts.get(classification.actionPlan.pc) ?? 0;
-          const capped = actionCount >= (config.maxActionsPerRun ?? 6)
-            || (type === 'takeover-request' && takeoverCount >= (config.maxTakeoverPerRun ?? 3))
-            || (type === 'reassign' && targetCount >= (config.maxReassignPerTargetPerRun ?? 2));
-          if (capped) {
-            row.reason = `${row.reason}; 上限のため次回`;
-            row.actionPlan = { type: 'wait-limit' };
-            rows.push(row);
-            continue;
-          }
-          try {
-            let record = { type, pc: classification.actionPlan.pc ?? pc, at: new Date(now).toISOString() };
-            if (type === 'reissue-canonical' || type === 'reassign') {
-              const targetPc = classification.actionPlan.pc;
-              const newId = nextId(entry, targetPc, history, type === 'reassign');
-              const block = buildReissueBlock({ entry, newId, pc: targetPc, reason: classification.reason, jst: new Date(now), reassign: type === 'reassign' });
-              let orderId;
-              try {
-                const result = await io.append(targetPc, block);
-                orderId = result.orderId;
-              } catch (error) {
-                if (!String(error?.message ?? error).includes('既に存在する')) throw error;
-                orderId = newId;
-              }
-              record = { ...record, newId, orderId };
-              row.artifact = orderId;
-            } else {
-              const content = `# ふわ引き取り要: ${entry.id}\n\nPC: ${pc}\n期限: ${formatJst(entry.deadline)}\n理由: ${classification.reason}\n\n${entry.body}\n`;
-              await io.write(`push-outbox/order-pickup-${entry.id}.md`, content);
-              row.artifact = `takeover:${entry.id}`;
-            }
-            history.push(record); state.actions[entry.id] = history; executed.push({ id: entry.id, ...record });
-            actionCount++;
-            if (type === 'takeover-request') takeoverCount++;
-            if (type === 'reassign') reassignCounts.set(classification.actionPlan.pc, targetCount + 1);
-            // 行動を1件実行するたびに、その場で state を書き込む
-            await io.write(stateName, JSON.stringify(state, null, 2) + '\n');
-          } catch (error) {
-            const message = String(error?.message ?? error);
-            row.actionError = message;
-            row.reason = `${row.reason}; 実行失敗: ${message}`;
-            actionProblems.push({ id: entry.id, problem: 'action-failed', error: message });
-            // 1件の指示で行動が失敗しても、その指示の row に actionError を付けて次の指示へ進む
-          }
-        }
-      }
-      rows.push(row);
+      const records = [evidenceById.get(entry.id), ...history.filter(action => action.newId).map(action => evidenceFor(action.newId))];
+      const evidence = ['summary', 'done-unrecorded', 'launched'].find(kind => records.includes(kind)) ?? null;
+      const skippedPast = entries.filter(other => other.kind === 'task' && other.placedAt > entry.placedAt
+        && ['summary', 'done-unrecorded'].includes(evidenceById.get(other.id))).sort((a, b) => a.placedAt - b.placedAt)[0] ?? null;
+      const options = { now, evidence, launchedAt: null, heartbeatFresh: freshByPc[pc], skippedPast, ackDeployed, resolved: state.resolved[entry.id], actions: history, config, freshByPc };
+      // 振り替え先は state に影響しない。全PCの件数が揃ってから行動を決める。
+      const classification = classifyEntry(entry, options);
+      if (['unpicked', 'unpicked-overdue', 'backlog', 'launched'].includes(classification.state)) pendingByPc[pc]++;
+      inputs.push({ entry, options });
     }
   }
+
+  for (const { entry, options } of inputs) {
+    const { pc } = entry;
+    const history = state.actions[entry.id] ?? options.actions;
+    const classification = classifyEntry(entry, { ...options, actions: history, pendingByPc });
+    const row = { ...entry, ...classification, artifact: history.at(-1)?.orderId ?? history.at(-1)?.newId ?? (history.some(a => a.type === 'takeover-request') ? `takeover:${entry.id}` : '-') };
+    if (args.act && ['reassign', 'reissue-canonical', 'takeover-request'].includes(classification.actionPlan?.type)) {
+      const type = classification.actionPlan.type;
+      if (!history.some(action => action.type === type)) {
+        const targetCount = reassignCounts.get(classification.actionPlan.pc) ?? 0;
+        const capped = actionCount >= (config.maxActionsPerRun ?? 6)
+          || (type === 'takeover-request' && takeoverCount >= (config.maxTakeoverPerRun ?? 3))
+          || (type === 'reassign' && targetCount >= (config.maxReassignPerTargetPerRun ?? 2));
+        if (capped) {
+          row.reason = `${row.reason}; 上限のため次回`;
+          row.noTarget = type === 'takeover-request';
+          row.actionPlan = { type: 'wait-limit' };
+          rows.push(row);
+          continue;
+        }
+        try {
+          let record = { type, pc: classification.actionPlan.pc ?? pc, at: new Date(now).toISOString() };
+          if (type === 'reissue-canonical' || type === 'reassign') {
+            const targetPc = classification.actionPlan.pc;
+            const newId = nextId(entry, targetPc, history, type === 'reassign');
+            row.newId = newId;
+            const block = buildReissueBlock({ entry, newId, pc: targetPc, reason: classification.reason, jst: new Date(now), reassign: type === 'reassign' });
+            let orderId;
+            try {
+              const result = await io.append(targetPc, block);
+              orderId = result.orderId;
+            } catch (error) {
+              if (!String(error?.message ?? error).includes('既に存在する')) throw error;
+              orderId = newId;
+            }
+            record = { ...record, newId, orderId };
+            row.artifact = orderId;
+          } else {
+            const content = `# ふわ引き取り要: ${entry.id}\n\nPC: ${pc}\n期限: ${formatJst(entry.deadline)}\n理由: ${classification.reason}\n\n${entry.body}\n`;
+            await io.write(`push-outbox/order-pickup-${entry.id}.md`, content);
+            row.artifact = `takeover:${entry.id}`;
+          }
+          history.push(record); state.actions[entry.id] = history; executed.push({ id: entry.id, ...record });
+          actionCount++;
+          if (type === 'takeover-request') takeoverCount++;
+          if (type === 'reassign') reassignCounts.set(classification.actionPlan.pc, targetCount + 1);
+          // 行動を1件実行するたびに、その場で state を書き込む
+          await io.write(stateName, JSON.stringify(state, null, 2) + '\n');
+        } catch (error) {
+          const message = String(error?.message ?? error);
+          row.actionError = message;
+          row.reason = `${row.reason}; 実行失敗: ${message}`;
+          actionProblems.push({ id: entry.id, problem: 'action-failed', error: message });
+          // 1件の指示で行動が失敗しても、その指示の row に actionError を付けて次の指示へ進む
+        }
+      }
+    }
+    rows.push(row);
+  }
+
   const problems = [...actionProblems, ...(args.lintReport ? lintChaseReport(fs.readFileSync(args.lintReport, 'utf8'), { statusRows: rows }) : [])];
   if (args.act) {
+    await appendExplanations(rows, now, state, io);
     await io.write(stateName, JSON.stringify(state, null, 2) + '\n');
     await io.write('order-pickup-status.md', renderStatus(rows, { now, undeployedPcs }));
   }
-  const counts = Object.fromEntries(['picked', 'resolved', 'notice', 'waiting', 'backlog', 'unpicked', 'unpicked-overdue'].map(key => [key, rows.filter(row => row.state === key).length]));
+  const counts = Object.fromEntries(['picked', 'resolved', 'notice', 'waiting', 'backlog', 'unpicked', 'unpicked-overdue', 'launched', 'done-unrecorded'].map(key => [key, rows.filter(row => row.state === key).length]));
   // 1件の指示で行動が失敗しても、その指示の row に actionError を付けて次の指示へ進む。最後に ok:false と problems に action-failed を入れる
   return { ok: problems.length === 0, pcs, counts, actions: executed.length ? executed : rows.filter(row => row.actionPlan).map(row => ({ id: row.id, state: row.state, ...row.actionPlan })), problems };
 }

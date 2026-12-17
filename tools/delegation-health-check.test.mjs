@@ -123,6 +123,29 @@ test('timeout で打ち切られた出力ゼロは codex_empty_output に数え�
   }
 });
 
+test('discord-autoreply の実測 Codex 成功行は usage がゼロでも空出力扱いしない', () => {
+  const dir = home();
+  const measured = {"t":"2026-12-16T06:22:35.669Z","category":"jp_reply_draft","categorySource":"flag","callerScript":"discord-autoreply","cwd":"C:\\WINDOWS\\system32","caller":"discord-autoreply","job":"bg:discord-autoreply","origin":"discord-autoreply","originSource":"caller","tool":"discord-autoreply","provider":"codex","model":"codex-cli/default","status":"ok","attempt":0,"failover":true,"ok":true,"secs":7.876,"in":0,"out":0};
+  write(dir, 'executor-usage.jsonl', row(measured));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-16T07:00:00Z') });
+  assert.equal(emptyOutputReason(measured), 'ok');
+  assert.equal(findings.some((finding) => finding.id === 'codex_empty_output'), false);
+});
+
+test('成功ゼロ usage の除外後も認証・上限・spawn 失敗は名前付き finding に残る', () => {
+  const dir = home();
+  const measured = {"t":"2026-12-16T06:22:35.669Z","provider":"codex","model":"codex-cli/default","status":"ok","ok":true,"secs":7.876,"in":0,"out":0};
+  const auth = { t: '2026-12-16T06:23:00Z', provider: 'codex', status: 1, out: 0, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' };
+  const limit = { t: '2026-12-16T06:24:00Z', provider: 'codex', status: 1, out: 0, stderrTail: "You've hit your usage limit" };
+  const spawn = { t: '2026-12-16T06:25:00Z', provider: 'codex', status: 'error', exitCode: null, launched: true, out: 0, stderrTail: 'spawn ENOENT' };
+  write(dir, 'executor-usage.jsonl', [measured, auth, limit, spawn].map(row).join(''));
+  const ids = collectFindings({ home: dir, now: new Date('2026-12-16T07:00:00Z') }).map((finding) => finding.id);
+  assert.ok(ids.includes('codex_auth_failed'), JSON.stringify(ids));
+  assert.ok(ids.includes('codex_usage_limit'), JSON.stringify(ids));
+  assert.ok(ids.includes('codex_spawn_failed'), JSON.stringify(ids));
+  assert.equal(ids.includes('codex_empty_output'), false, JSON.stringify(ids));
+});
+
 test('打ち切りでない出力ゼロは原因付きで起票する', () => {
   const dir = home();
   write(dir, 'executor-usage.jsonl', row({ t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, secs: 5, timedOut: false, status: 1 }));
@@ -1856,4 +1879,24 @@ test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage
   assert.ok(limitFinding, 'provider_usage_limit が出ること');
   assert.equal(limitFinding.severity, 'low');
   assert.equal(limitFinding.fixTask, undefined);
+});
+
+test('provider:none の管理記録行(no_category/probe_budget)は lane_outage_unrepaired を出さない', () => {
+  const dir = home();
+  const rows = [
+    // llm-ask がカテゴリ分類不能で記録する行
+    ...Array.from({length: 5}, (_, i) => ({
+      t: `2026-12-17T10:0${i}:00.000Z`, provider: 'none', model: 'none', status: 'no_category',
+    })),
+    // health-probe-budget の予算上限行
+    ...Array.from({length: 2}, (_, i) => ({
+      t: `2026-12-17T10:1${i}:00.000Z`, provider: 'none', model: 'none', status: 'probe_budget',
+    })),
+  ];
+  write(dir, 'executor-usage.jsonl', rows.map(row).join(''));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-17T12:00:00.000Z'), codexUsedPercent: null });
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'none'),
+    `none の lane_outage_unrepaired が出てはいけない: ${JSON.stringify(findings.map(f => f.id))}`);
+  assert.ok(!findings.some((f) => f.provider === 'none'),
+    'none に関する finding 自体を出さないこと');
 });

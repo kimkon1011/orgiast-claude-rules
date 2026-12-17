@@ -287,3 +287,24 @@ test('chat full readback preserves the visible numbering of HTML ordered lists',
   s.messages.push({ id: 'numbered', chatID: 'target', isSender: true, at: clock('08:00'), text: '<ol><li>こちらが最初の確認事項となります。</li><li>こちらが次の確認事項となります。</li></ol>' });
   assert.equal((await readback(s.entry, cfg, s.deps, clock('09:00'))).sent.method, 'content-80');
 });
+
+test('approval accepts displayed and legacy ordered lists only as complete bodies', async () => {
+  const html = '<p>Please quote:</p><ol><li>Alpha item.</li><li>Beta item.</li></ol><p>Thank you.</p>';
+  const numbered = 'Please quote:\n\n1. Alpha item.\n2. Beta item.\n\nThank you.';
+  const legacy = 'Please quote:\nAlpha item.\nBeta item.\nThank you.';
+  const s = scenario({ body: html });
+  const verify = async bodyText => (await verifyApproval({ ...s.input, bodyText }, cfg, s.deps, clock('08:00'))).ok;
+  for (const text of [s.messages[0].text, `---\n${html}\n---`]) {
+    s.messages[0].text = text;
+    assert.equal(await verify(numbered), true);
+    assert.equal(await verify(numbered.replaceAll('\n\n', '\n')), true);
+    assert.equal(await verify(legacy), true);
+    assert.equal(await verify(numbered.replace(/^\d+\. /gm, '')), true);
+    assert.equal(await verify(numbered + '\nExtra sentence.'), false);
+    assert.equal(await verify('1. Alpha item.\n2. Beta item.'), false);
+    assert.equal(extractBodyFromShown(text, s.input), numbered);
+  }
+  s.messages[0].text = 'ご担当者様\n' + html.replace('<ol>', '<ol start="3">');
+  assert.equal(await verify('ご担当者様\n' + numbered.replace('1.', '3.').replace('2.', '4.')), true);
+  assert.equal(await verify('ご担当者様\n' + numbered), false);
+});

@@ -160,13 +160,28 @@ export async function readChat(chatID, { listMessages, maxPages = 10, limit = 10
 export async function getMessageById(chatID, messageID, deps) {
   return (await readChat(chatID, { ...deps, stopAt: messageID })).find(m => m.id === String(messageID)) || null;
 }
-export function extractBodyFromShown(text, { to, toName, channel } = {}) {
-  const blocks = extractShownBlocks(messageText({ text }));
+function shownTexts(text) {
+  const plain = messageText({ text });
+  if (!/<ol\b/i.test(text)) return [plain];
+  // Adjacent HTML paragraphs and lists may be copied with a blank line between them.
+  const spaced = text.replace(/<\/p>(?=<ol\b)|<\/ol>(?=<p\b)/gi, '$&\n');
+  return [...new Set([displayedChatText({ text: spaced }), displayedChatText({ text }), plain, messageText({ text: spaced })])];
+}
+export function extractBodyFromShown(text, input) {
+  for (const plain of shownTexts(text)) {
+    const body = extractPlainBody(plain, input);
+    if (body !== null) return body;
+  }
+  return null;
+}
+function matchingBlock(blocks, { to, toName, channel } = {}) {
   const matching = blocks.filter(b => (!channel || normalizeChannel(b.channel) === normalizeChannel(channel))
     && (!to && !toName || sameRecipient(b.recipient, toName || (Array.isArray(to) ? to.join(',') : to)) || sameAddresses(b.recipient, to) && addresses(to).length));
-  if (matching.length === 1) return matching[0].body;
-  if (blocks.length) return null;
-  const plain = messageText({ text });
+  return matching.length === 1 ? matching[0] : null;
+}
+function extractPlainBody(plain, input) {
+  const blocks = extractShownBlocks(plain);
+  if (blocks.length) return matchingBlock(blocks, input)?.body ?? null;
   const framed = [...plain.matchAll(/(?:^|\n)(?:——+|---+)\s*\n([\s\S]*?)\n(?:——+|---+)(?=\s*(?:\n|$))/g)];
   if (framed.length === 1) return normalizeBody(framed[0][1]);
   const simple = [...plain.matchAll(/【送信文面】\s*\n([\s\S]*?)【ここまで】/g)];
@@ -207,21 +222,23 @@ export async function verifyApproval(input, cfg, deps, now) {
   const colloquial = /^(?:それで|これで)?おくって(?:よい|いい)?[。！!\s]*$|この文(?:面|案)で.+へ送信する[。！!\s]*$/.test(messageText(reply));
   if (classification.kind !== 'APPROVE' && !colloquial) return fail(classification.reason);
   const body = normalizeBody(input.bodyText);
-  if (!body || !normalizeBody(messageText(shown)).includes(body)) return fail('提示本文と送信本文が一字一致しません', 'summary_only');
-  const blocks = extractShownBlocks(messageText(shown));
-  if (blocks.length) {
-    const extracted = extractBodyFromShown(shown.text, input);
-    if (extracted === null || normalizeBody(extracted) !== body) return fail('宛先・経路または提示全文と一致しません', 'summary_only');
-    const block = blocks.find(b => normalizeBody(b.body) === body);
+  const candidates = shownTexts(shown.text).filter(text => body && normalizeBody(text).includes(body));
+  if (!candidates.length) return fail('提示本文と送信本文が一字一致しません', 'summary_only');
+  // Keep the full-body and recipient checks on the same rendering as the match.
+  const blocks = candidates.map(extractShownBlocks);
+  if (blocks.some(list => list.length)) {
+    const block = blocks.map(list => matchingBlock(list, input)).find(b => b?.body === body);
+    if (!block) return fail('宛先・経路または提示全文と一致しません', 'summary_only');
     if (addresses(block?.recipient).length && !sameAddresses(block.recipient, input.to)) return fail('提示のメール宛先と一致しません');
   } else {
-    const framed = extractBodyFromShown(messageText(shown), input);
+    const withoutSubject = text => normalizeBody(text.replace(/^件名[:：][^\n]*\n/, ''));
+    const framed = candidates.map(text => extractPlainBody(text, input)).filter(Boolean);
     // A subject is metadata; the outgoing body may omit only that first line.
-    if (framed && body !== framed && body !== normalizeBody(framed.replace(/^件名[:：][^\n]*\n/, ''))) return fail('提示全文と一致しません', 'summary_only');
-    if (!framed) {
-      const standalone = normalizeBody(messageText(shown).replace(/^件名[:：][^\n]*\n/, ''));
-      const first = standalone.split('\n')[0];
-      if (body !== standalone || !(/^(?:株式会社|有限会社)/.test(first) || first.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(first)))
+    if (framed.length) {
+      if (!framed.some(text => body === text || body === withoutSubject(text))) return fail('提示全文と一致しません', 'summary_only');
+    } else {
+      const first = body.split('\n')[0];
+      if (!candidates.some(text => body === withoutSubject(text)) || !(/^(?:株式会社|有限会社)/.test(first) || first.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(first)))
         return fail('全文としての区切り・宛名を確認できません', 'summary_only');
     }
   }

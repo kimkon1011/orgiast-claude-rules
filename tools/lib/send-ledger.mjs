@@ -187,6 +187,27 @@ function extractPlainBody(plain, input) {
   const simple = [...plain.matchAll(/【送信文面】\s*\n([\s\S]*?)【ここまで】/g)];
   return simple.length === 1 ? normalizeBody(simple[0][1]) : null;
 }
+function isGreeting(line) {
+  return /^(?:株式会社|有限会社)/.test(line)
+    || line.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(line)
+    || /^(?:Dear|To)\b.{0,80},$/.test(line);
+}
+
+function isUnframedLetter(text, body) {
+  // Require whole lines so a partial signature cannot pass as the end of a letter.
+  const shown = '\n' + normalizeBody(text) + '\n';
+  const start = shown.indexOf('\n' + body + '\n');
+  if (start < 0) return false;
+  const prefix = shown.slice(0, start).split('\n').map(line => line.trim()).filter(Boolean);
+  if (prefix.length > 3 || prefix.some(line => [...line].length > 200)) return false;
+  const subject = /^(?:件名|Subject)[:：]/;
+  if (subject.test(prefix.at(-1))) prefix.pop();
+  // Short headings may precede the subject, but not another letter or prose.
+  if (prefix.length > 2 || prefix.some(line => subject.test(line) || isGreeting(line) || /[。.!?！？]$/.test(line))) return false;
+  const rest = shown.slice(start + 1 + body.length).trimStart();
+  return !rest || /^(?:日本語訳|訳|Translation|【|---)/.test(rest);
+}
+
 export async function verifyApproval(input, cfg, deps, now) {
   const a = input.approval || input;
   const approval = { chatID: a.chatID, chatTitle: a.chatTitle || a.chatID, approvalMessageID: a.approvalMessageID,
@@ -237,8 +258,8 @@ export async function verifyApproval(input, cfg, deps, now) {
     if (framed.length) {
       if (!framed.some(text => body === text || body === withoutSubject(text))) return fail('提示全文と一致しません', 'summary_only');
     } else {
-      const first = body.split('\n')[0];
-      if (!candidates.some(text => body === withoutSubject(text)) || !(/^(?:株式会社|有限会社)/.test(first) || first.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(first)))
+      if (!isGreeting(body.split('\n')[0]) || !candidates.some(text =>
+        body === withoutSubject(text) || isUnframedLetter(text, body)))
         return fail('全文としての区切り・宛名を確認できません', 'summary_only');
     }
   }

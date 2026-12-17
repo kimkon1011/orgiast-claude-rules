@@ -308,3 +308,41 @@ test('approval accepts displayed and legacy ordered lists only as complete bodie
   assert.equal(await verify('ご担当者様\n' + numbered.replace('1.', '3.').replace('2.', '4.')), true);
   assert.equal(await verify('ご担当者様\n' + numbered), false);
 });
+
+const rfqHtml = '<p><strong>文面1：SEG・ブース用（Milin、Lintel向け）</strong></p><p>Subject: RFQ - Booth</p>'
+  + '<p>Dear Sir or Madam,</p><p>We are Orgiast Co., Ltd.</p><ol><li>SEG</li><li>Booth</li></ol>'
+  + '<p>Best regards,</p><p>Kongyong Kim</p><p>Orgiast Co., Ltd., Osaka, Japan</p><p>seisaku-team@orgiast.jp</p>'
+  + '<p>日本語訳（文面1）</p><p>件名：見積依頼 - ブース</p><p>ご担当者様</p>';
+const rfqBody = 'Dear Sir or Madam,\nWe are Orgiast Co., Ltd.\n\n1. SEG\n2. Booth\n\nBest regards,\nKongyong Kim\nOrgiast Co., Ltd., Osaka, Japan\nseisaku-team@orgiast.jp';
+
+async function verifyUnframed(text, bodyText) {
+  const s = scenario();
+  s.messages[0].text = text;
+  return (await verifyApproval({ ...s.input, bodyText }, cfg, s.deps, clock('08:00'))).ok;
+}
+
+test('unframed HTML letter includes numbered items and signature before translation', async () => {
+  assert.equal(await verifyUnframed(rfqHtml, rfqBody), true);
+});
+test('unframed letter rejects truncated body or signature', async () => {
+  assert.equal(await verifyUnframed(rfqHtml, rfqBody.split('\n\nBest')[0]), false);
+  assert.equal(await verifyUnframed(rfqHtml, rfqBody.slice(0, -3)), false);
+});
+test('unframed letter rejects an added sentence', async () => {
+  assert.equal(await verifyUnframed(rfqHtml, rfqBody + '\nPlease reply today.'), false);
+});
+test('unframed letter rejects explanatory prose before the greeting', async () => {
+  assert.equal(await verifyUnframed('説明を続けます\n'.repeat(4) + rfqBody, rfqBody), false);
+  assert.equal(await verifyUnframed('This is only an excerpt.\n' + rfqBody, rfqBody), false);
+});
+test('unframed letter requires a greeting', async () => {
+  const body = rfqBody.slice(rfqBody.indexOf('\n') + 1);
+  assert.equal(await verifyUnframed(body, body), false);
+});
+test('unframed letters accept Japanese and To greetings with short headings', async () => {
+  for (const greeting of ['ご担当者様', 'To Purchasing,']) {
+    const body = greeting + '\nPlease quote.';
+    assert.equal(await verifyUnframed('文面1\nブース用\n件名：見積\n' + body + '\n\nTranslation\n訳文', body), true);
+    assert.equal(await verifyUnframed('x'.repeat(201) + '\n' + body, body), false);
+  }
+});

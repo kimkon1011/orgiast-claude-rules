@@ -72,6 +72,21 @@ test('既存内容の末尾へ空行1つを挟んで節を追記する', (t) => 
   );
 });
 
+test('2回連続で呼んでもディスク節が1個しか残らない', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'disk-usage-merge-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const outputPath = join(dir, 'usage-018.md');
+  const section1 = '## ディスク空き容量 2026/12/16 20:15 JST\n\n- C: 空き 100.0 GB\n';
+  const section2 = '## ディスク空き容量 2026/12/17 08:00 JST\n\n- C: 空き 80.0 GB\n';
+  appendUsageReport(outputPath, section1);
+  appendUsageReport(outputPath, section2);
+  const content = readFileSync(outputPath, 'utf8');
+  const matches = content.match(/^## ディスク空き容量\b.*$/gm);
+  assert.equal(matches?.length, 1);
+  assert.match(content, /2026\/12\/17 08:00/);
+  assert.doesNotMatch(content, /2026\/12\/16 20:15/);
+});
+
 test('追記先が無ければ新規作成する', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'disk-usage-append-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

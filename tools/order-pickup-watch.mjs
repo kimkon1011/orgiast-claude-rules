@@ -306,7 +306,7 @@ export async function driveDeps(injected = {}) {
   const api = injected.driveApi ?? driveApi;
   return {
     async read(name) { const file = await (injected.findOrderDriveFile ?? findOrderDriveFile)({ name, token, deps: { driveApi: api } }); if (!file) return { text: '', modifiedMs: null, missing: true }; return { text: await (await api(token, `${FILES_URL}/${file.id}?alt=media&supportsAllDrives=true`)).text(), modifiedMs: Date.parse(file.modifiedTime) }; },
-    async write(name, text) {
+    async write(name, text, mimeType = 'text/markdown') {
       let parentId = FOLDER_ID;
       let leafName = name;
       if (name.includes('/')) {
@@ -323,9 +323,9 @@ export async function driveDeps(injected = {}) {
       const file = parentId === FOLDER_ID
         ? await (injected.findOrderDriveFile ?? findOrderDriveFile)({ name: leafName, token, deps: { driveApi: api } })
         : (await (await api(token, `${FILES_URL}?${new URLSearchParams({ q: `'${parentId}' in parents and name='${leafName.replaceAll("'", "\\'")}' and trashed=false`, fields: 'files(id)', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' })}`)).json()).files?.[0];
-      if (file) { await api(token, `${UPLOAD_URL}/${file.id}?uploadType=media&supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'text/markdown; charset=UTF-8' }, body: text }); return file.id; }
+      if (file) { await api(token, `${UPLOAD_URL}/${file.id}?uploadType=media&supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': `${mimeType}; charset=UTF-8` }, body: text }); return file.id; }
       const boundary = `order-pickup-${Date.now()}`;
-      const res = await api(token, `${UPLOAD_URL}?uploadType=multipart&supportsAllDrives=true&fields=id`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary="${boundary}"` }, body: `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: leafName, parents: [parentId], mimeType: 'text/markdown' })}\r\n--${boundary}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n${text}\r\n--${boundary}--\r\n` }); return (await res.json()).id;
+      const res = await api(token, `${UPLOAD_URL}?uploadType=multipart&supportsAllDrives=true&fields=id`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary="${boundary}"` }, body: `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: leafName, parents: [parentId], mimeType })}\r\n--${boundary}\r\nContent-Type: ${mimeType}; charset=UTF-8\r\n\r\n${text}\r\n--${boundary}--\r\n` }); return (await res.json()).id;
     },
     ...summaryDeps(() => path.join(process.env.USERPROFILE, 'gb-reports', 'summary-000.md'), injected),
     async append(pc, block) { return (injected.appendDriveOrder ?? appendDriveOrder)({ pc, block, deps: injected }); },

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyApproval, readback, getMessageById, extractBodyFromShown, decide, transition, findLedgerApproval, findLedgerApprovalByBody, buildKimPost, buildExecutorOrder, buildFuwaOutbox, contentMatch, extractExcerpts, resolveAddress, matchChat, normalizeSubject, recipientNameTokens, isInternalRecipient, supersedeRelated } from './send-ledger.mjs';
+import { verifyApproval, readback, readChat, getMessageById, extractBodyFromShown, decide, transition, findLedgerApproval, findLedgerApprovalByBody, buildKimPost, buildExecutorOrder, buildFuwaOutbox, contentMatch, extractExcerpts, resolveAddress, matchChat, normalizeSubject, recipientNameTokens, isInternalRecipient, supersedeRelated } from './send-ledger.mjs';
 import { cfg, clock, scenario, approved } from '../test-fixtures/send-ledger/helpers.mjs';
 
 test('global chat readback finds an ambiguous destination using bounded excerpts, without granting approval', async () => {
@@ -114,6 +114,41 @@ test('getMessageById walks bounded cursor pages and stops repeated cursors', asy
   } };
   assert.equal((await getMessageById('chat', 'old', deps)).id, 'old'); assert.equal(calls, 2);
   calls = 0; assert.equal(await getMessageById('chat', 'absent', deps), null); assert.equal(calls, 2);
+});
+function pagedMessages(messages, calls) {
+  return async (_chat, args) => {
+    calls.count++;
+    const offset = Number(args.cursor || 0), items = messages.slice(offset, offset + 20), next = offset + items.length;
+    return { items, hasMore: next < messages.length, oldestCursor: String(next) };
+  };
+}
+test('approval scan finds approval 250 messages back even when Beeper returns only 20 per page', async () => {
+  const s = scenario(), now = clock('08:00'), messages = [];
+  for (let i = 0; i < 300; i++) messages.push({ id: `noise-${i}`, chatID: 'fixture-chat', senderID: '@other',
+    at: new Date(Date.parse(now) - i * 60000).toISOString(), text: `noise ${i}` });
+  messages[250] = { ...s.messages[1], at: new Date(Date.parse(now) - 250 * 60000).toISOString() };
+  messages[251] = { ...s.messages[0], at: new Date(Date.parse(now) - 251 * 60000).toISOString() };
+  const calls = { count: 0 };
+  s.deps.listMessages = pagedMessages(messages, calls);
+  const result = await verifyApproval(s.input, cfg, s.deps, now);
+  assert.equal(result.status, 'approved'); assert.equal(calls.count, 13);
+});
+test('approval scan stops after the page that crosses notBefore', async () => {
+  const now = clock('08:00'), messages = Array.from({ length: 80 }, (_, i) => ({ id: `m-${i}`, chatID: 'fixture-chat',
+    at: new Date(Date.parse(now) - i * 3600000).toISOString(), text: `message ${i}` }));
+  const calls = { count: 0 };
+  const rows = await readChat('fixture-chat', { listMessages: pagedMessages(messages, calls), maxPages: 200,
+    notBefore: new Date(Date.parse(now) - 26 * 3600000).toISOString() });
+  assert.equal(calls.count, 2); assert.equal(rows.scan.stopReason, 'notBefore'); assert.equal(rows.length, 40);
+});
+test('approval scan reports a distinct reason when the safety page limit is reached', async () => {
+  const s = scenario(), now = clock('08:00'), messages = Array.from({ length: 100 }, (_, i) => ({ id: `m-${i}`,
+    chatID: 'fixture-chat', at: new Date(Date.parse(now) - i * 60000).toISOString(), text: `message ${i}` }));
+  const calls = { count: 0 };
+  s.deps.listMessages = pagedMessages(messages, calls);
+  const result = await verifyApproval(s.input, { ...cfg, scan: { ...cfg.scan, maxPagesForApproval: 2 } }, s.deps, now);
+  assert.equal(result.ok, false); assert.equal(calls.count, 2);
+  assert.match(result.reason, /^承認メッセージを有効期間内まで読み切れませんでした（読んだ件数 40・最古 \d{4}-/);
 });
 test('body-from-shown extracts one framed block without changing whitespace', () => {
   assert.equal(extractBodyFromShown('説明\n---\n A  B\nC\n---'), ' A  B\nC');

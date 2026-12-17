@@ -18,7 +18,10 @@ import { keyservePcId } from '../keyserve-auth.mjs';
 import { extractWithLlm } from './send-ledger-extraction.mjs';
 import { renderStatus, hashBody, messageText, matchChat } from './send-ledger.mjs';
 import { writeAtomic } from './send-ledger-reserve.mjs';
+import { startTicket as startTicketPure, runSweep } from './send-unblock.mjs';
+import { withTicketLock } from '../send-unblock.mjs';
 import { redactSecrets } from '../redact-secrets.mjs';
+import { readAiSendLogs } from './ai-send-evidence.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -47,6 +50,18 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     if (!resolved.startsWith(path.resolve(reports) + path.sep)) throw Error('共有パス範囲外');
     return resolved;
   };
+  const ticketsDirPath = () => process.env.SEND_UNBLOCK_HOME || path.join(home, '.claude', 'send-unblock');
+  const ticketsFilePath = () => path.join(ticketsDirPath(), 'tickets.json');
+  const loadTicketsState = () => {
+    try {
+      const state = json(ticketsFilePath());
+      if (!state.items || state.version !== 1) throw Error('チケット形式不正');
+      return state;
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      return { version: 1, items: {} };
+    }
+  };
   const getToken = options => mintDwdToken(options);
   const gmailGet = async (user, route) => {
     const token = await getToken({ user, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
@@ -55,6 +70,7 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     return response.json();
   };
   return {
+    readAiSendLogs: paths => readAiSendLogs(paths, { home }),
     emit: console.log, listMessages, searchMessages, clock: () => new Date().toISOString(), waitReadback: () => new Promise(resolve => setTimeout(resolve, 1000)),
     async searchGmail(args) {
       const result = await searchGmail(args);
@@ -172,6 +188,30 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     async extract(batch, provider) {
       if (dryRun) throw Error('dry-runではLLMを呼びません');
       return extractWithLlm(batch, provider);
+    },
+    async startTicket(input) {
+      if (dryRun) return null;
+      return withTicketLock(ticketsDirPath(), async () => {
+        const tickets = loadTicketsState();
+        const { ticket } = startTicketPure(tickets, input);
+        writeAtomic(ticketsFilePath(), JSON.stringify(tickets, null, 2) + '\n');
+        return ticket;
+      });
+    },
+    async sweepTickets({ ledger, now }) {
+      if (dryRun) return [];
+      return withTicketLock(ticketsDirPath(), async () => {
+        const tickets = loadTicketsState();
+        const outboxDir = path.join(ticketsDirPath(), 'outbox');
+        return runSweep({
+          tickets, ledger, now, cfg: { staleMinutes: 30, routeCheckMinutes: 10, claimTtlMinutes: 10 },
+          writeOutbox: async (name, text) => {
+            fs.mkdirSync(outboxDir, { recursive: true });
+            writeAtomic(path.join(outboxDir, name), text);
+          },
+          saveTickets: async t => writeAtomic(ticketsFilePath(), JSON.stringify(t, null, 2) + '\n'),
+        });
+      });
     },
     async canary() {
       const results = {};

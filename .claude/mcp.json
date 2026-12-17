@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "terse": {
+      "command": "node",
+      "args": ["tools/x0169-terse-mcp.mjs", "--mcp"],
+      "env": {}
+    }
+  }
+}

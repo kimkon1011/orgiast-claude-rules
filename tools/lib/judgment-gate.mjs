@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkPurchaseCompare } from './purchase-compare-check.mjs';
+import { checkOrderSpec, isOrderSpecTarget } from './order-spec-check.mjs';
 import { checkNumbering } from './numbering-check.mjs';
 
 const PRODUCT_URL_RE = /https?:\/\/(?:www\.)?(?:amazon\.co\.jp\/(?:[^\s|)]+\/)?dp\/[A-Z0-9]+|amzn\.to\/[^\s|)]+|item\.rakuten\.co\.jp\/[^\s|)]+|yodobashi\.com\/product\/[^\s|)]+|monotaro\.com\/g\/[^\s|)]+|askul\.co\.jp\/p\/[^\s|)]+|(?:store\.)?shopping\.yahoo\.co\.jp\/[^\s|)]+|lohaco\.yahoo\.co\.jp\/[^\s|)]+)/giu;
@@ -175,7 +176,7 @@ function parseInterim(file, now) {
   const text = normalizeNewlines(fs.readFileSync(file, 'utf8')), id = path.basename(file, '.md');
   const get = label => text.match(new RegExp(`^- ${label}:\\s*(.+)$`, 'mu'))?.[1]?.trim();
   try {
-    const incident = Number(get('事故')), order = get('カイゼン指示'), issued = get('発行'), expires = get('期限');
+    const incident = Number(get('事故')?.match(/^\d+/u)?.[0]), order = get('カイゼン指示'), issued = get('発行'), expires = get('期限');
     const kinds = get('対象')?.split(/\s*,\s*/).filter(Boolean), checks = get('機械チェック')?.split(/\s*[・,]\s*/).filter(Boolean), manual = get('手作業チェック');
     if (!incident || !order || !issued || !expires || !kinds || !checks || !manual) throw new Error('必須項目不足');
     const expiresAt = new Date(`${expires}T23:59:59+09:00`), issuedAt = new Date(issued.replace(' ', 'T') + ':00+09:00');
@@ -189,16 +190,23 @@ export function loadInterimRules(reports, now = new Date()) {
   return fs.readdirSync(dir).filter(name => /^K-.*\.md$/u.test(name)).sort().map(name => parseInterim(path.join(dir, name), now));
 }
 
-const CHECK_CODES = { 'judge-source': /^JUDGE_/, 'pcand-qty': /^PCAND_QTY$/, 'pcand-compare2': /^PCAND_COMPARE2$/, 'pcand-calc': /^PCAND_CALC$/, 'pcand-alt-url': /^PCAND_ALT_URL$/, 'vendor-compare3': /^PC_/ };
-export function evaluateJudgment(text, { reports, sourceRoots, now = new Date() } = {}) {
+const CHECK_CODES = { 'original-text': /^ORIG_/, 'judge-source': /^JUDGE_/, 'pcand-qty': /^PCAND_QTY$/, 'pcand-compare2': /^PCAND_COMPARE2$/, 'pcand-calc': /^PCAND_CALC$/, 'pcand-alt-url': /^PCAND_ALT_URL$/, 'vendor-compare3': /^PC_/ };
+Object.assign(CHECK_CODES, { 'spec-table': /^SPEC_(TABLE|ORIGINAL)_MISSING$/, 'spec-pending': /^SPEC_PENDING$/,
+  'spec-stale-substitute': /^SPEC_(STALE_SUBSTITUTE|SUBSTITUTE_NO_CONSTRAINT|ROUTE_CHANGED)$/,
+  'spec-diff-undeclared': /^SPEC_DIFF_UNDECLARED$/, 'spec-origin': /^SPEC_ORIGIN_/, 'spec-fail-cost': /^SPEC_FAIL_COST$/ });
+export function evaluateJudgment(text, { reports, sourceRoots, now = new Date(), checkSpecs = true } = {}) {
   text = normalizeNewlines(text);
   const kinds = detectJudgmentKinds(text);
+  const specKinds = checkSpecs && isOrderSpecTarget(text) ? ['purchase-approval', 'spec-change', ...(/切り替え|切替|に変更|乗り換え/u.test(text) ? ['vendor-switch'] : [])] : [];
+  const rules = loadInterimRules(reports, now).filter(rule => rule.active && !rule.error && rule.kinds.some(kind => [...kinds, ...specKinds].includes(kind))
+    && (checkSpecs || !rule.checks.every(check => check.startsWith('spec-'))));
+  if (specKinds.length && rules.some(rule => rule.checks.some(check => check.startsWith('spec-')))) kinds.push(...specKinds);
   if (!kinds.length) return { ok: true, kinds, findings: [], interim: [], source: null };
   const judge = checkJudgeSource(text, { reports, sourceRoots });
   const candidates = checkPurchaseCandidates(text, { source: judge.source, sourceFindings: judge.findings });
   const comparison = kinds.includes('vendor-selection') ? checkPurchaseCompare(text) : { findings: [] };
-  const rules = loadInterimRules(reports, now).filter(rule => rule.active && !rule.error && rule.kinds.some(kind => kinds.includes(kind)));
   const findings = [...judge.findings, ...candidates.findings, ...comparison.findings];
+  if (rules.some(rule => rule.checks.some(check => check.startsWith('spec-')))) findings.push(...checkOrderSpec(text, { now }).findings);
   if (rules.some(rule => rule.checks.includes('numbering'))) findings.push(...checkNumbering(text).findings.map(row => ({ ...row, severity: 'reject' })));
   const interim = rules.map(rule => {
     const codes = findings.filter(row => row.severity === 'reject' && rule.checks.some(check => check === 'numbering' ? /^NUM_/u.test(row.code) : CHECK_CODES[check]?.test(row.code))).map(row => row.code);

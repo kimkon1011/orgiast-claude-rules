@@ -9,7 +9,7 @@ import { isEntry } from './is-entry.mjs';
 import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
 import { RATE_CAP_EXIT, takeSlot, takeRunSlot, runKeyFrom } from './lib/llm-rate-cap.mjs';
 import { isLlmCategory, LLM_CATEGORIES, normalizeCategory } from './lib/llm-categories.mjs';
-import { laneForCategory, readCheapAiRouting, extractionFallback } from './lib/cheap-ai-routing.mjs';
+import { categoryCandidates, excludedProviders, laneForCategory, readCheapAiRouting, extractionFallback } from './lib/cheap-ai-routing.mjs';
 import { usageOrigin } from './lib/usage-origin.mjs';
 import { BATCH_SIZE, parseBatch, batchPrompt, batchResults } from './lib/llm-batch.mjs';
 import { resolveCategory as resolveJobCategory } from './lib/llm-category.mjs';
@@ -162,7 +162,15 @@ let start = routedStart && PROVIDERS[routedStart.provider] && (isXCategory(categ
   ? { provider: routedStart.provider, model: routedStart.model || selected.model }
   : configuredStart ? { provider: configuredStart.provider, model: configuredStart.model } : { provider, model };
 if (meteredBlocked) start = chainForCategory(category, [start, ...FALLBACK_CHAIN])[0];
-if (draftOnly) {
+const excluded = excludedProviders(category, routing);
+if (!draftOnly && !pinnedEvaluation && explicitProvider && (excluded.includes(provider) || excluded.includes(routeCandidate({ provider, model }).provider))) {
+  console.error(`[routing] ${category} は ${provider} を使いません（cheap-ai-routing.json excludeProviders）`);
+  [start] = categoryCandidates(category, { home, cfg: routing });
+  if (!start) {
+    console.error(`[routing] ${category} に利用可能な候補がありません`);
+    process.exit(1);
+  }
+} else if (draftOnly) {
   // Explicit provider/model flags cannot move reply drafts out of the fuwa queue.
 } else if (category === 'transcript' && !allowedForCategory({ provider, model }, category)) {
   console.error('[routing] transcript は話者・発言の取り違えを避けるため、指定された DeepSeek を除外します');

@@ -1,4 +1,6 @@
 // Internal helpers for stalled-session-resume --hourly; no independent scheduler.
+import { categoryCandidates } from './cheap-ai-routing.mjs';
+import { gatewayParams, routeCandidate } from '../provider-routing.mjs';
 import { usageCategory } from '../llm-category.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -168,13 +170,7 @@ export async function detectHourly({ home = process.env.ORGIAST_HOME || os.homed
 
 // Strict allowlist. cursor / cursor-agent and Claude API are never candidates.
 export const HOURLY_EXCLUDED_PROVIDERS = Object.freeze(['cursor', 'cursor-agent', 'claude', 'anthropic']);
-export const HOURLY_CLASSIFIERS = Object.freeze([
-  { provider: 'openrouter', model: 'google/gemma-4-31b-it:free' },
-  { provider: 'openrouter', model: 'openai/gpt-oss-120b' },
-  { provider: 'gemini', model: 'gemini-3.6-flash' },
-  { provider: 'groq', model: 'openai/gpt-oss-120b' },
-  { provider: 'mistral', model: 'mistralai/mistral-small-3.2-24b-instruct' },
-]);
+export const HOURLY_CLASSIFIERS = Object.freeze(categoryCandidates('classification', { health: false }));
 const endpoints = {
   openrouter: ['https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_API_KEY', 'openrouter.env'],
   gemini: ['https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'GEMINI_API_KEY', 'gemini.env'],
@@ -221,8 +217,9 @@ export async function classifyHourly(record, { home = process.env.ORGIAST_HOME |
 会話末尾（最大50行）:\n${redactSecrets(String(tail.raw || record.lastAssistantText || '')).slice(-12000)}`);
   let failure = '';
   const healthFile = path.join(home, '.claude', 'stalled-hourly-provider-health.json');
-  for (const candidate of HOURLY_CLASSIFIERS) {
-    const providerKey = `${candidate.provider}/${candidate.model}`;
+  for (const candidate of categoryCandidates('classification', { home })) {
+    const expected = routeCandidate(candidate);
+    const providerKey = `${expected.provider}/${expected.model}`;
     if (Number(json(healthFile, {})[providerKey]) > Date.now()) continue;
     if (hourlyRun.calls >= runCap) break;
     hourlyRun.calls++;
@@ -230,21 +227,15 @@ export async function classifyHourly(record, { home = process.env.ORGIAST_HOME |
     try {
       // One explicit candidate per call preserves order despite global demotions.
       const result = await call({ start: candidate, chain: [], allowGatewayFallback: false, caller: 'stalled-session-hourly', category: 'classification', perProviderTimeoutMs: 20_000,
-        ledgerFile: path.join(home, '.claude', 'executor-usage.jsonl'),
+        env: { ...process.env, ORGIAST_HOME: home }, ledgerFile: path.join(home, '.claude', 'executor-usage.jsonl'),
         payloadFor(routed) {
-          if (!endpoints[routed.provider] || /claude|anthropic|cursor/i.test(routed.model) || !HOURLY_CLASSIFIERS.some(c => c.model === routed.model)) throw new Error('forbidden hourly provider');
+          if (!endpoints[routed.provider] || /claude|anthropic|cursor/i.test(routed.model) || expected.provider !== routed.provider || expected.model !== routed.model) throw new Error('forbidden hourly provider');
           const [url, keyEnv, keyFile] = endpoints[routed.provider];
           const key = loadKey ? loadKey(routed.provider) : process.env[keyEnv] || readEnvValue(path.join(home, '.claude', keyFile), keyEnv) || (routed.provider === 'gemini' ? readEnvValue(path.join(home, '.gemini', '.env'), keyEnv) : '');
           if (!key) return null;
           return { url, init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model: routed.model, messages: [{ role: 'user', content: prompt }], max_tokens: 1200, stream: false, response_format: routed.model === 'mistralai/mistral-small-3.2-24b-instruct' ? {
-                type: 'json_schema', json_schema: { name: 'hourly_decision', strict: true, schema: {
-                  type: 'object', additionalProperties: false, required: ['action', 'reason', 'nextStep'],
-                  properties: { action: { type: 'string', enum: ['resume', 'waiting-human', 'done', 'skip'] }, reason: { type: 'string' }, nextStep: { type: 'string' } },
-                } },
-              } : { type: 'json_object' },
-              ...(routed.provider === 'openrouter' && routed.model === 'mistralai/mistral-small-3.2-24b-instruct' ? { provider: { require_parameters: true } } : {}),
-              ...(routed.provider === 'openrouter' && routed.model === 'openai/gpt-oss-120b' ? { reasoning: { effort: 'low' } } : {}) }) } };
+            body: JSON.stringify({ model: routed.model, messages: [{ role: 'user', content: prompt }], max_tokens: 1200, stream: false, response_format: { type: 'json_object' },
+              ...gatewayParams(routed.model) }) } };
         },
         validateResponse(body) {
           const choice = body?.choices?.[0];

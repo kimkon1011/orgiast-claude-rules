@@ -37,16 +37,29 @@ export function formatUsageDiskMarkdown(markdown, now = new Date()) {
   return `## ディスク空き容量 ${formatLocalTime(now)} JST\n\n${body}`.trimEnd() + '\n';
 }
 
+export function mergeDiskSection(content, diskSection) {
+  const headingRegex = /^## ディスク空き容量.*$/m;
+  const match = headingRegex.exec(content);
+  if (match) {
+    content = content.slice(0, match.index).trimEnd();
+  } else {
+    content = content.trimEnd();
+  }
+  if (!content) {
+    return `${String(diskSection).trimEnd()}\n`;
+  }
+  return `${content}\n\n${String(diskSection).trimEnd()}\n`;
+}
+
 export function appendUsageReport(outputPath, section) {
-  let existing = '';
+  let content = '';
   try {
-    existing = readFileSync(outputPath, 'utf8').trimEnd();
+    content = readFileSync(outputPath, 'utf8');
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error;
   }
   mkdirSync(parse(outputPath).dir, { recursive: true });
-  const separator = existing ? '\n\n' : '';
-  writeFileSync(outputPath, `${existing}${separator}${String(section).trimEnd()}\n`, 'utf8');
+  writeFileSync(outputPath, mergeDiskSection(content, section), 'utf8');
 }
 
 export function sortAndLimitTopFolders(top, limit = 5) {

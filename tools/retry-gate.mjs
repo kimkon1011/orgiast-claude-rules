@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 // ---------- 純関数 ----------
 
@@ -517,14 +517,6 @@ function main(argv) {
   }
 }
 
-const isMain = (() => {
-  try {
-    return process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-  } catch {
-    return false;
-  }
-})();
-
-if (isMain) {
+if (isEntry(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }

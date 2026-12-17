@@ -213,12 +213,40 @@ export function policyForItem(item, tierConfig = {}) {
  */
 export function dailyLoopPlan(items, newMeasures = [], { now } = {}) {
   const resolved = resolveValues(items);
-  const prerequisites = resolved.items.filter(i => i._isPrerequisite);
-  const nonPrereq = resolved.items.filter(i => !i._isPrerequisite);
   const nowDate = now ? new Date(now) : new Date();
 
-  // 前提の最大長期効果額
+  // 前提（unlocks あり・解決待ち）
+  const prerequisites = resolved.items.filter(i => i._isPrerequisite);
   const maxPrereqValue = prerequisites.reduce((max, i) => Math.max(max, i._longTermYen || 0), 0);
+
+  // 前提によって blocked されている件（id がいずれかの前提の unlocks に含まれる）
+  const prereqIds = new Set(prerequisites.map(i => i.id));
+  const blockedById = new Map(); // targetId → blockerId
+  for (const p of prerequisites) {
+    if (Array.isArray(p.unlocks)) {
+      for (const uid of p.unlocks) {
+        blockedById.set(uid, p.id);
+      }
+    }
+  }
+
+  const blocked = [];
+  const mainItems = [];
+  for (const item of resolved.items) {
+    if (blockedById.has(item.id) && !item._isPrerequisite) {
+      blocked.push({ ...item, blockedBy: blockedById.get(item.id) });
+    } else {
+      mainItems.push(item);
+    }
+  }
+
+  // mainItems から前提を除く
+  const nonPrereq = mainItems.filter(i => !i._isPrerequisite);
+
+  // 効果額未記入（U）の件
+  const needsEstimate = nonPrereq.filter(i => !i._valueKnown);
+  // 残り（前提でない詰まり）
+  const restItems = nonPrereq.filter(i => i._valueKnown);
 
   // 新しい対策の評価
   const measured = newMeasures.map(m => {
@@ -231,16 +259,35 @@ export function dailyLoopPlan(items, newMeasures = [], { now } = {}) {
   // 残りの対策
   const lowValueMeasures = measured.filter(m => m._longTermYen <= maxPrereqValue);
 
-  // highValueMeasures 同士を効果額降順
   highValueMeasures.sort((a, b) => b._longTermYen - a._longTermYen);
 
-  const order = [];
+  // 並び順: ① 前提（長期効果額降順）
+  prerequisites.sort((a, b) => (b._longTermYen || 0) - (a._longTermYen || 0));
 
-  // high-value measures → prerequisites → low-value measures → non-prereq items
-  order.push(...highValueMeasures);
-  order.push(...prerequisites);
-  order.push(...lowValueMeasures);
-  order.push(...nonPrereq);
+  // ② 効果額未記入（firstSeenAt 昇順）
+  needsEstimate.sort((a, b) => Date.parse(a.firstSeenAt) - Date.parse(b.firstSeenAt));
+
+  // ③ 残り（前提でない詰まりと低評価対策）を一緒に rankStuck 順: 長期効果額降順 → deadlineAt 昇順 → firstSeenAt 昇順
+  const restCombined = [...restItems, ...lowValueMeasures];
+  const sortRest = (a, b) => {
+    const ltA = a._longTermYen || 0;
+    const ltB = b._longTermYen || 0;
+    if (ltB !== ltA) return ltB - ltA;
+    const ad = a.deadlineAt ? Date.parse(a.deadlineAt) : Infinity;
+    const bd = b.deadlineAt ? Date.parse(b.deadlineAt) : Infinity;
+    if (ad !== bd) return (ad || Infinity) - (bd || Infinity);
+    const af = a.firstSeenAt ? Date.parse(a.firstSeenAt) : Infinity;
+    const bf = b.firstSeenAt ? Date.parse(b.firstSeenAt) : Infinity;
+    return (af || Infinity) - (bf || Infinity);
+  };
+  restCombined.sort(sortRest);
+
+  const order = [
+    ...highValueMeasures,
+    ...prerequisites,
+    ...needsEstimate,
+    ...restCombined,
+  ];
 
   // changeMethod 判定: 前提の詰まりが unresolvedDays >= 2
   let changeMethod = false;
@@ -267,7 +314,7 @@ export function dailyLoopPlan(items, newMeasures = [], { now } = {}) {
     reason = '前提の詰まりなし、通常順';
   }
 
-  return { order, firstAction, reason, changeMethod };
+  return { order, firstAction, reason, changeMethod, blocked };
 }
 
 // ── Chase Policy ──────────────────────────────────────────────
@@ -324,7 +371,7 @@ function hm(value) {
   return h * 60 + m;
 }
 function isQuietLocal(now, config) {
-  const n = minutesOfDay(now), start = hm(config.quietHours?.start || '23:00'), end = hm(config.quietHours?.end || '07:00');
+  const n = minutesOfDay(now), start = hm(config?.quietHours?.start || '23:00'), end = hm(config?.quietHours?.end || '07:00');
   return start > end ? n >= start || n < end : n >= start && n < end;
 }
 

@@ -39,6 +39,8 @@ function jst(value) {
   return `${q.year}-${q.month}-${q.day} ${q.hour}:${q.minute} JST`;
 }
 
+const DEFAULT_CONFIG = { quietHours: { start: '23:00', end: '07:00', advanceFrom: '22:00' } };
+
 function formatRanked(entries, now) {
   const lines = [
     `# 詰まりの順位付け（${jst(now)}）`,
@@ -47,14 +49,17 @@ function formatRanked(entries, now) {
     `|---|---|---|---|---|---|---|---|`,
   ];
   for (const e of entries) {
-    const yen = e.longTermYen > 0 ? `¥${e.longTermYen.toLocaleString()}` : (e.needsEstimate ? '未記入' : '¥0');
+    const yen = e.longTermYen > 0 ? `¥${e.longTermYen.toLocaleString()}` : (e.needsEstimate ? '未記入（見積もり依頼）' : '¥0');
     const daily = e.dailyLossYen > 0 ? `¥${Math.round(e.dailyLossYen).toLocaleString()}` : (e.needsEstimate ? '未記入' : '¥0');
     const deadline = e.item.deadlineAt ? jst(e.item.deadlineAt) : '未記入';
     const prereq = e.isPrerequisite ? '前提' : '';
     const needsEst = e.needsEstimate ? '効果額未記入' : '';
     const label = prereq || needsEst || '';
     const tierLabel = e.needsEstimate ? 'U' : e.tier;
-    lines.push(`| ${e.rank} | ${tierLabel} | ${(e.item.title || e.item.id || '').replace(/\|/g, '／')} | ${yen} | ${daily} | ${deadline} | ${label} | |`);
+    const chaseEntry = { ...e.item, tier: e.tier };
+    const chase = nextChase(chaseEntry, { now, posts: e.item.posts || [], config: DEFAULT_CONFIG });
+    const chaseLabel = chase && chase.stage ? (chase.stage === 'repost' ? '24時間後に再提示' : chase.stage === 'kim-inbox' ? 'kim-inbox' : chase.stage === 'incident-candidate' ? 'インシデント候補' : '—') : '—';
+    lines.push(`| ${e.rank} | ${tierLabel} | ${(e.item.title || e.item.id || '').replace(/\|/g, '／')} | ${yen} | ${daily} | ${deadline} | ${label} | ${chaseLabel} |`);
   }
   lines.push('');
   return lines.join('\n');
@@ -70,6 +75,11 @@ function formatPlan(plan, now) {
     '',
     `### 優先順位`,
     ...plan.order.map((item, i) => `  ${i + 1}. ${item.title || item.id}（長期効果額 ¥${(item._longTermYen || 0).toLocaleString()}）`),
+    ...(plan.blocked && plan.blocked.length > 0 ? [
+      '',
+      `### 前提待ち（blocked）`,
+      ...plan.blocked.map(item => `  - ${item.title || item.id}（前提: ${item.blockedBy}）`),
+    ] : []),
     '',
   ].filter(Boolean).join('\n');
   return lines;

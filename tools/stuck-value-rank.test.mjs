@@ -415,3 +415,64 @@ test('longTermValue: value に数値でないプロパティがあっても落�
   const r = longTermValue({ value: { unitYen: 'abc', perMonth: null, oneTimeYen: undefined } });
   assert.equal(r.known, false);
 });
+
+// ─── 事例7: dailyLoopPlan の新並び ──────────────────────────────
+test('事例7-dailyLoopPlan: 前提→未記入→残り(同額firstSeenAt→deadlineAt)・blocked', () => {
+  const items = FIX('case7-items.json');
+  const measures = FIX('case7-measures.json');
+  const plan = dailyLoopPlan(items, measures, { now: '2026-12-18T06:00:00+09:00' });
+
+  // 期待する並び: beds24-kyc → aw-unknown → aw-big → m1 → aw-print → m2
+  const ids = plan.order.map(i => i.id);
+  assert.equal(ids[0], 'beds24-kyc', '前提が先頭');
+  assert.equal(ids[1], 'aw-unknown', '未記入が次');
+  assert.equal(ids[2], 'aw-big', '同額232860はfirstSeenAtありが先');
+  assert.equal(ids[3], 'm1', '対策firstSeenAtなしが後');
+  assert.equal(ids[4], 'aw-print', '同額16500はdeadlineAtありが先');
+  assert.equal(ids[5], 'm2', '対策deadlineAtなしが後');
+
+  // ota が blocked
+  assert.ok(Array.isArray(plan.blocked));
+  assert.equal(plan.blocked.length, 1);
+  assert.equal(plan.blocked[0].id, 'ota');
+  assert.equal(plan.blocked[0].blockedBy, 'beds24-kyc');
+});
+
+test('事例7-dailyLoopPlan: firstAction は beds24-kyc', () => {
+  const items = FIX('case7-items.json');
+  const measures = FIX('case7-measures.json');
+  const plan = dailyLoopPlan(items, measures, { now: '2026-12-18T06:00:00+09:00' });
+  assert.equal(plan.firstAction.id, 'beds24-kyc');
+  // 対策が前提を上回らない
+  assert.ok(plan.reason.includes('前提の詰まり'));
+});
+
+test('事例7-dailyLoopPlan: changeMethod は 2日超で true', () => {
+  const items = FIX('case7-items.json');
+  const measures = FIX('case7-measures.json');
+  const plan = dailyLoopPlan(items, measures, { now: '2026-12-18T06:00:00+09:00' });
+  // beds24-kyc firstSeenAt 12/10 → 12/18 で 8日超
+  assert.equal(plan.changeMethod, true);
+});
+
+test('事例7-aw-unknown needsEstimate が表示用に反映される', () => {
+  const items = FIX('case7-items.json');
+  const { items: resolved } = resolveValues(items);
+  const ranked = rankStuck(resolved, { now: '2026-12-18T06:00:00+09:00' });
+  const u = ranked.find(e => e.item.id === 'aw-unknown');
+  assert.equal(u.needsEstimate, true);
+  assert.equal(u.tier, 'U');
+  assert.equal(u.longTermYen, 0);
+});
+
+test('事例7-blocked の ota は _longTermYen が正しく設定されている', () => {
+  const items = FIX('case7-items.json');
+  const measures = FIX('case7-measures.json');
+  const plan = dailyLoopPlan(items, measures, { now: '2026-12-18T06:00:00+09:00' });
+  const ota = plan.blocked.find(i => i.id === 'ota');
+  assert.ok(ota);
+  // ota 自体の値は 32643 * 8 * 12 = 3133728
+  assert.equal(ota._longTermYen, 32643 * 8 * 12);
+  // order に ota は含まれない
+  assert.equal(plan.order.find(i => i.id === 'ota'), undefined);
+});

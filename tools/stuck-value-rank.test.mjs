@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   longTermValue, resolveValues, tierOf, rankStuck, dailyLoopPlan,
-  chasePolicy, nextChase, formatChaseLine,
+  chasePolicy, nextChase, formatChaseLine, policyForItem,
 } from './lib/stuck-value-rank.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -282,6 +282,53 @@ test('chasePolicy: B tier → intervalHours 48', () => {
 test('chasePolicy: C → null, U → null', () => {
   assert.equal(chasePolicy('C'), null);
   assert.equal(chasePolicy('U'), null);
+});
+
+// ─── policyForItem ──────────────────────────────────────────────
+test('policyForItem: A の value あり → ポリシーを返す', () => {
+  const item = { value: { oneTimeYen: 2000000 } };
+  const p = policyForItem(item);
+  assert.ok(p);
+  assert.equal(p.intervalHours, 24);
+  assert.equal(p.firstEscalateAfter, 3);
+  assert.equal(p.maxPosts, 7);
+});
+
+test('policyForItem: B の value あり → ポリシーを返す', () => {
+  const item = { value: { oneTimeYen: 300000 } };
+  const p = policyForItem(item);
+  assert.ok(p);
+  assert.equal(p.intervalHours, 48);
+  assert.equal(p.maxPosts, 3);
+});
+
+test('policyForItem: C の value あり → null', () => {
+  const item = { value: { oneTimeYen: 50000 } };
+  assert.equal(policyForItem(item), null);
+});
+
+test('policyForItem: U の value あり（数値なし）→ null', () => {
+  const item = { value: { unitYen: 'abc' } };
+  assert.equal(policyForItem(item), null);
+});
+
+test('policyForItem: value なし・unlocks なし → null', () => {
+  assert.equal(policyForItem({}), null);
+});
+
+test('policyForItem: unlocks のみ（自分の値なし）→ U なので null', () => {
+  const item = { unlocks: ['child'] };
+  // unlocks のみ・自分の値なし → tier U → chasePolicy('U')=null
+  assert.equal(policyForItem(item), null);
+});
+
+test('policyForItem: tierConfig オーバーライドを反映する', () => {
+  const item = { value: { oneTimeYen: 500000 } };
+  const p = policyForItem(item, { aYen: 300000, bYen: 100000 });
+  assert.ok(p);
+  assert.equal(p.intervalHours, 24);
+  const p2 = policyForItem(item, { aYen: 1000000, bYen: 600000 });
+  assert.equal(p2, null);
 });
 
 test('nextChase: B tier maxPosts超えでstop', () => {

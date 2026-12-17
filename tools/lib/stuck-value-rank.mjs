@@ -174,6 +174,30 @@ export function rankStuck(items, { now, tierConfig } = {}) {
   return ranked.map((entry, index) => ({ ...entry, rank: index + 1 }));
 }
 
+// ── Policy For Item ────────────────────────────────────────────
+
+/**
+ * アイテムの value/unlocks から chasePolicy を計算する。
+ * temp 作成・tierOf・chasePolicy の重複をこの関数に集約する。
+ * value/unlocks が無い、または tier C/U の場合は null を返す。
+ *
+ * @param {object} item      - { value?, unlocks?, ... }
+ * @param {object} [tierConfig] - valueTiers config ({ aYen, bYen, aIntervalHours, ... })
+ * @returns {object|null}
+ */
+export function policyForItem(item, tierConfig = {}) {
+  if (!item.value && !(Array.isArray(item.unlocks) && item.unlocks.length > 0)) return null;
+  const ltv = longTermValue(item);
+  const temp = {
+    _longTermYen: ltv.known ? ltv.longTermYen : 0,
+    _valueKnown: ltv.known,
+    _isPrerequisite: Array.isArray(item.unlocks) && item.unlocks.length > 0,
+  };
+  const tier = tierOf(temp, tierConfig);
+  if (tier === 'C') return null;
+  return chasePolicy(tier, tierConfig);
+}
+
 // ── Daily Loop Plan ────────────────────────────────────────────
 
 /**

@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-17 15:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-17 17:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 431
+- 案件数: 437
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,7 +31,7 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・followup-ledger・停止・最終更新 12/17 15:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/17 17:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -161,7 +161,6 @@
 - 011・order-011-20261213-1023-011-rules-pointer-and-dup-cleanup・進行中・調査と設計（依頼書A・B）まで完了。セッション上限のため区切り。実装（Codex）は未着手・期限2026-12-16 18:00・次:短いパス（例 C:\wt011a・C:\wt011b）に origin/main から worktree を2つ作る（$W/repo は長いパスで展開に失敗した残骸。使わない）→ spec-A を codex-do で実装→PR→CI→マージ／spec-B も同様→マージ後に全PCの fleet-beacon で convergeGbReportsSync=
 - 011・order-011-20261213-1026-011-inbound-sales-282c95・完了・スプリント返信の修正版下書き（r6441050956473112710）の送信承認待ち。この指示は自社下書きの重複振り分けで、対応不要・期限2026-12-13 中（12/14 出荷のため）・次:kim が「スプリント 送ってよい」と言ったら修正版を送る（0911 側のセッションで管理）
 - 011・order-011-20261213-1500-011-pace-fill・金さん待ち・PR #3938（gb-reports 同期の全PC収束・重複退避ツール）はマージ済み。#3937（索引＋CI）と #3939（fleet 指示PRの掃除）は CI 緑だが、workflow・fleet に触れるため金さんのマージ待ち。期限切れの指示PR 160件はクローズ済み。台帳36件は分類済みで、14セルを更新済み・期限2026-12-14 12:00・次:金さんの返事（#3937/#3939 のマージ、台帳の完了5件・廃止10件）を反映する → gh pr list --limit 400 で残りの指示PR約70件の期限を照らし合わせ、期限切れをクローズ → 全PCの fleet-beacon で convergeGbReportsSync=ok を確認 → gbreports-dup-archive --p
-- 011・order-011-20261213-1700-004-minpaku-early-guide-auto-to011-r1・完了・004 が 12/13 23:20 に 703・901 を送信済み（summary-004 で確認）・期限なし・次:なし
 - 011・order-011-20261213-2100-004-beds24-room-pricing-to011-r1・完了（011 担当分）・(2) の料金設定案は summary-011 に記録した。(1) Beds24 部屋設定と (3) Ticket#724043 は 011 から到達できないため、004minpaku に読み取りを依頼済み（mail-1797223857665-d58c254d）・期限2026-12-15 18:00・次:004minpaku が summary-004 に (1)(3) を記録するのを台帳 fm-20261214-beds24-room-pricing-004minpaku で追う
 - 011・order-011-20261213-2100-011-plan3oku-no7-approval-pack・完了・2026-12-15 11:33 金さんが提案10件を「不要」と決定（指示 20261215-1134-011-gakkai-10-proposals-not-needed）。送信しない・期限なし・次:なし（再掲・再提案・承認待ちへの再登録をしない）
 - 011・order-011-20261214-0641-011-inbound-sales-1595c1・完了・KCT 濱川さんへの返信案（reply-queue rq-cb271bb98a）が送信承認待ち。Beeper中継停止のため06:31以降の新着は未確認・期限2026-12-14 12:00（12/16現地使用・発送判断のため）・次:「KCT送ってよい」なら Beeper 復旧後に送信。佐藤さんが既に返していれば取り下げ
@@ -182,7 +181,6 @@
 - 011・order-011-20261214-1555-011-hsr-personnel-cover・金さん待ち・第2波打診の送信は金さんの「送ってよい」待ち。assign-app 求人作成は鍵のある kim-PC へ依頼中（mail-1797235404275-ad8e8440）・期限2026-12-14 中（求人公開）／2026-12-16（第2波の返事期限）・次:kim-PC の返信で求人URLと宛先CSVを受領→summary-011へ記録→「送ってよい」後に第2波を1通ずつ送信・読み戻し
 - 011・order-011-20261214-1556-011-inbound-sales-f11b02・金さん待ち・TianLang Davon様への返信下書き（seisaku-team@ 下書き 1a2737b70318e53b）の送信承認待ち・期限なし・次:「送ってよい」が出たら下書きを送信し、送信済みを読み戻す
 - 011・order-011-20261214-1626-011-inbound-sales-52c326・金さん待ち・3件を判定し summary-011.md に記録済み。坂下星見の会への返信下書きの送信承認待ち・期限2026-12-18（当社が可否を連絡すると約束する日）。返信自体は先方が催促中のためできるだけ早く・次:「瀧本 送ってよい」で下書き r4658501336332582049 を送信し読み戻す（古い下書き 1a26999191ed402e の削除可否も一緒に決めてほしい）
-- 011・order-011-20261214-1641-011-inbound-sales-e83f08・完了・2件とも発送の報告で、返信は不要と判定した。summary-011.md に記録済み（Beeper が接続できず、本文は未確認）・期限2026-12-15 12:00・次:12/15 午前に、KCT グループに送り状番号が貼られているかを確認する（Beeper が復旧していれば）
 - 011・order-011-20261214-1700-014-send-failure-unreported-to011-r1・完了・014が同日対応済み（summary-014）。011は記録のみ・期限なし・次:なし
 - 011・order-011-20261214-1710-014-send-failure-design-decided-to011-r1・完了・1710は1720で差し替え済み・014が summary-014 に記録済み。011は記録のみ・期限なし・次:なし
 - 011・order-011-20261214-1756-011-inbound-sales-77b4d6・金さん待ち・JR東海ツアーズ薮下様への返信下書き（r-3628624170444071500）が送信承認待ち。LINE 3件は Beeper ゲートウェイ停止で画像未確認（社内グループのため不要と判定）・期限2026-12-15 18:00・次:「送ってよい」なら gmail-draft --send r-3628624170444071500 --user seisaku-team@orgiast.jp で送信し、送信済みを読み戻す
@@ -369,9 +367,17 @@
 - 011・order-011-20261217-0024-011-kaizen-078・進行中・真因（なぜ5回・発生／流出）と設計は完了し、why5.md・codex-spec.md に書いた。summary-011 にも中間記録を追記済み。実装は未着手：worktree C:/Users/kimko/wt-kaizen-078（ブランチ kaizen-078-order-format-guard）の作成が遅く（git worktree add が 1・期限実装とテスト結果 2026-12-17 18:00・次:①（追記: worktree add のプロセスは時間切れで強制終了された。作り直し前提。worktree list で locked 表示のため、remove の前に `git -C ~/.claude/nightly-repo worktree unlock C:/Users/kimko/wt-kaizen-078` が要る）`git -C C:/Use
 - 011・order-011-20261217-0031-011-kaizen-illumination-recurrence・完了・K-061（カイゼン63行）・事故#85・決まり R-011（5〜8）／R-014（6）・目次3行の登録と、原則2の道具 weigh の実装・社内テスト（軽微のみ→送る exit 0・記録あり／時刻違い→止める exit 2）を終え、summary-011 に記録した・期限なし（12:00 の登録は約1時間40分遅れ、18:00 の実装・テストは期限内）・次:PR 4222（automerge・ブランチ kaizen-061-minor-diff-weigh）の着地確認。原則4の自動振替の見張りと、送信手順への weigh 組み込みは別指示が要る
 - 011・order-011-20261217-0036-011-kaizen-079・進行中・真因（why5.md）・設計（design.md）・作戦ボード「決まり」23行目 R-021（版 案20・目次 案25、目次 D8/D16/D20/D21/D25 に追記、読み戻し一致）・summary-011 中間記録は完了。実装は codex-do（Codex 本体・Windows ネイティブ・上限2700秒、14:2x 起動）が C:/Users/ki・期限2026-12-17 18:00（実装とテスト結果）・次:①`tail -3 codex-run.log` で exit= を見る。`git -C C:/Users/kimko/wt-k079 status --short` に tools/contingency-watch.mjs が無ければ、同じ指示書で再実行する：`node ~/.claude/nightly-repo/tools/codex-do.mjs 
-- 011・order-011-20261217-0046-011-kaizen-yodobashi-repeat・進行中・登録（K-062・カイゼン64行・事故#86・決まり R-015 の6〜9・目次8/14/23行）は完了し summary-011 に記録済み。route-attempt の実装・テストは worktree C:/wt011kyd（ブランチ kaizen-yodobashi-route-attempt）で進行中・期限2026-12-17 18:00（実装・テスト）・次:work/codex-spec.md を codex-do に渡す → テストを読む → ヨドバシ経路のテスト記録で実地テスト → summary-011 に結果追記 → PR
-- 011・order-011-20261217-0050-011-kaizen-illumination-chase・停止・最終更新 12/17 14:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261217-0046-011-kaizen-yodobashi-repeat・完了・登録（K-062・カイゼン64行・事故#86・決まり R-015 の6〜9・目次8/14/23行）、実装（tools/retry-gate.mjs・PR #4224）、実地テスト（単体13/13・ヨドバシ再現15手順）をすべて summary-011 に記録した・期限なし・次:PR #4224 のマージ待ち（自動マージの対象かどうかは未確認）。ふわ側のカイゼン記録への転記はふわが行う
+- 011・order-011-20261217-0050-011-kaizen-illumination-chase・進行中・送信台帳の引き継ぎ（lease）と見張りの見張り（heartbeat）を openrouter-code で実装中（15:21 起動、Codex は 19:21 まで冷却中）。前のセッションは文脈の上限に近づいたため区切った。・期限2026-12-17 18:00（実装とテストの結果）。間に合わない場合は 18:00 より前に、summary-011 の同じ節へ詰まりの具体名と解除の見込みを書く。・次:⓪ 15:57時点＝commit 495419afc（単体8件合格・A〜F試験なし・SessionEnd修正なし・未push）。A〜Fテスト追加とSessionEnd修正を codex-do へ（work/codex-prompt.md のテスト節を再指示）→ ① worktree ~/.claude/wt-kaizen-061-failover（ブランチ 
 - 011・order-011-20261217-0050-011-kaizen-yodobashi-reach-point-supplement・停止・補足3点は 0046 セッション（pid 33492）の登録 K-062・カイゼン64行・R-015 の 8/9・事故#86・codex-spec に取り込み済み。重複書き込みを避けて 0046 側に一本化した・期限2026-12-17 18:00・次:0046 の実地テスト結果（summary-011 の0046節）を確認し、R-015 C17 に補足の文言（再開時の確認・差し戻し）が入っているか読み戻す
+- 011・order-011-20261217-0052-011-kaizen-sidechat-content-in-main・進行中・登録（K-063・決まり R-020 の6・7・目次4/16/25・事故#87・ふわ依頼書の関所）と、report-route.mjs の関所実装・ハンドオフ形式の実測は完了。単体テストと PR が未完（Codex 冷却 19:21 まで、deepseek/openrouter-code は自動無効化中）・期限2026-12-17 18:00（単体テスト・PR は超過見込み）・次:19:21 以降に codex-prompt-b.md を codex-do --cwd C:/Users/kimko/.claude/wt-k076 で再投入 → node --test tools/report-route.test.mjs 全件 pass → commit・PR(automerge) → report-route.mjs を gb-re
+- 011・order-011-20261217-0118-011-stop-rule・進行中・作戦ボード登録（R-024 の4〜8）と設計は完了。実装は Codex がワークツリーの展開待ち（別プロセス launch-codex.ps1）。棚卸しは途中で、文脈の上限のためセッションを区切った・期限2026-12-17 18:00（遅延を 16:07 に届け出済み。見込み 20:00）・次:⓪Codex は 19:21 JST まで上限で保留（exit 75）。代わりに llm-ask --provider kimi で codex-spec.md どおりに生成し、C:/wt011sub に置いて検証する。通らなければ 19:21 以降に work/launch-codex.ps1 を再実行する ①work/codex-run.log を見て、
+- 011・order-011-20261217-0122-011-stop-rule-two-tiers・完了・補足0122（「送って」の2段階）は、稼働中の親指示 20261217-0118-011-stop-rule のセッション（pid 22656）が取り込み済み。作戦ボード「決まり」R-024 の5に登録され、16:0x に読み戻しで確認した（決まり 版 案25／業務の目次 版 案30）。二重に書き込まないため、このセッションは検証だけ行った・期限2026-12-17 18:00（0118 の実装・テスト）・次:道具 tools/send-unblock.mjs（上書き送信の根拠記録＝誰が・いつ・どのチャットで・何を承知したか）は 0118 で実装・テストする。期限は 12/17 18:00。経過は summary-011 の 0118 節で追う
+- 011・order-011-20261217-0125-011-unsent-sweep・完了・棚卸し(1)と1件ずつの状態の記録(3)が完了した。候補77件（A 2／B 12／C 6／D 49／X 8、合計一致）。summary-011 の末尾「### 補足 20261217-0125-011-unsent-sweep 棚卸しの結果」に記録し、Drive 側でも反映を確認（16:17 同期）。ふわへの返却ファイルは https://drive.goo・期限なし（このセッションの分は完了）・次:(2) 常に検出する仕組みは 0118 の担当（send-unblock の sweep）。Codex が 19:21 まで上限のため、0118 は遅延を届け出済みで、見込みは 20:00。経過は summary-011 の 0118 節。ふわは A2（川村さん）の実物確認と D 49件の照合（期限 12/18 12:00）
+- 011・order-011-20261217-0130-011-route-inventory・進行中・設計は完了（0118 の指示書に経路の棚卸し・二重送信の防止を追加）。実装は DeepSeek（cheap-code）が C:/wt011sub で実行中・期限2026-12-17 18:00（遅延を 16:07 に届け出済み。見込み 20:00）・次:C:/wt011sub で node --test tools/send-unblock.test.mjs ほか3本を流して検証→PR→summary-011 の 0130 節と 0118 節に結果を書く
+- 011・order-011-20261217-0135-011-finalday-pacing・進行中・週間84%（16:47）。価値の高い未完3件（イルミ引き継ぎ・report-route・contingency-watch）を 19:22 に Codex へ直列投入する待機スクリプト（work/codex-queue.sh、PID は work/queue.pid）を起動済み。使用率は usage-011-pacing.md へ1時間ごとに自動記録（wor・期限2026-12-18 10:00（3件の見込み 20:10／20:40／21:30）・次:work/queue.log の end 行ごとに各 worktree でテストを実行して検証→ summary-011 の各節へ結果を書く。3件が済んだら追加はせず「残した」と記録して閉じる
+- 011・order-011-20261217-0135-011-grobo-card-board・完了・作戦ボード「決まり」26行目に R-024 を登録し、業務の目次の3・4・16行目と版表記（決まり 案23／目次 案28）を整えた。読み戻しで確認済み。summary-011（3538行目〜）に完了記録を書き、Drive にも反映済み（15:24）。・期限なし（元の期限 2026-12-17 18:00 に間に合った）・次:なし（20261217-0118-011-stop-rule の設計では R-024 を参照すること、と summary に記載済み）
+- 011・order-011-20261217-0620-011-board-rules-haijinbu-1216・完了・作戦ボード「決まり」に R-025〜R-027 を追記し、業務の目次の15・24行目の列Dに追記した。版を上げ、読み戻しは22/22で一致・期限2026-12-17 18:00（期限内に完了）・次:なし（ふわが summary-011 を読み戻して確認する）
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -393,7 +399,7 @@
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 12/17 08:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-hourly-ratelimit-20261129・進行中・毎時営業チェックの 403 修正（第2版）は本番の ~/gb-jobs/sales-followup-daily/collect.mjs に入っている。古い側から12時間ずつ進め、失敗したアカウントはカーソルを進めない。目視レビューは済んだ。本番の実行での確認がまだ。・期限なし（本番の失敗はカーソルを進めないので、データは失わない）・次:①21:00 以降の hourly ログの diff 行で、errors が空になり cursorStaleHours が減っていくことを確かめる（auto-progress チェックを登録済み、期限 11/30 02:07）。②`SNC_DRYRUN=1 node <絶対パス>/collect.mjs diff` が出力なしで exit 1 になった。ho
-- 011・sales-next-contact・金さん待ち・最終更新 12/17 13:06、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・sales-next-contact・金さん待ち・最終更新 12/17 16:11、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-cap-1126・金さん待ち・最終更新 11/26 19:36、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-scratch・停止・最終更新 11/29 21:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

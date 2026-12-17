@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -177,8 +177,9 @@ test('runCli相当の流れで、走査関数が呼ばれる前に節ファイ�
   const dir = mkdtempSync(join(tmpdir(), 'disk-usage-cli-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
-  const toolsDir = join(dir, 'tools');
+  const toolsDir = join(dir, '.claude', 'tools');
   const cachePath = join(toolsDir, 'disk-usage-cache.json');
+  const sectionPath = join(toolsDir, 'disk-test-section.md');
 
   // Create cache data
   mkdirSync(toolsDir, { recursive: true });
@@ -187,24 +188,31 @@ test('runCli相当の流れで、走査関数が呼ばれる前に節ファイ�
     top: [{ path: 'C:\\cached', gb: 10 }]
   }));
 
+  const originalUserProfile = process.env.USERPROFILE;
+  const originalHome = process.env.HOME;
+  process.env.USERPROFILE = dir;
+  process.env.HOME = dir;
+  t.after(() => {
+    if (originalUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = originalUserProfile;
+    if (originalHome === undefined) delete process.env.HOME;
+    else process.env.HOME = originalHome;
+  });
+
   let scanCallCount = 0;
 
   // Mock functions
   const mockGetDrives = () => [{ name: 'C:', freeGb: 50, totalGb: 100 }];
   const mockScanFn = () => {
     scanCallCount++;
+    assert.ok(existsSync(sectionPath), '節ファイルは走査の前に書かれているはず');
+    const preliminary = readFileSync(sectionPath, 'utf8');
+    assert.match(preliminary, /C: 空き 50\.0 GB/);
+    assert.match(preliminary, /C:\\cached 10\.0 GB/);
+    assert.match(preliminary, /（前回集計 /);
+    assert.match(preliminary, /・再集計中）/);
     return [{ path: 'C:\\scanned', gb: 15 }];
   };
-
-  // Override homedir to point to our temp directory
-  const originalHomedir = process.env.USERPROFILE;
-  process.env.USERPROFILE = dir;
-
-  t.after(() => {
-    if (originalHomedir !== undefined) {
-      process.env.USERPROFILE = originalHomedir;
-    }
-  });
 
   // Run the CLI
   const result = runCli(['--pc', 'test', '--force'], {
@@ -215,8 +223,42 @@ test('runCli相当の流れで、走査関数が呼ばれる前に節ファイ�
 
   // Check that scan was called
   assert.equal(scanCallCount, 1, 'Scan should have been called exactly once');
+  assert.equal(result.outputPath, sectionPath);
 
-  // Check final content contains scanned data
+  // Check final content contains scanned data and no preliminary note
   const finalContent = readFileSync(result.outputPath, 'utf8');
   assert.match(finalContent, /C:\\scanned 15\.0 GB/);
+  assert.doesNotMatch(finalContent, /再集計中/);
+});
+
+test('キャッシュが無い状態の--forceでは走査前に「集計中」を書く', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'disk-usage-cli-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const sectionPath = join(dir, '.claude', 'tools', 'disk-test-section.md');
+
+  const originalUserProfile = process.env.USERPROFILE;
+  const originalHome = process.env.HOME;
+  process.env.USERPROFILE = dir;
+  process.env.HOME = dir;
+  t.after(() => {
+    if (originalUserProfile === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = originalUserProfile;
+    if (originalHome === undefined) delete process.env.HOME;
+    else process.env.HOME = originalHome;
+  });
+
+  const mockScanFn = () => {
+    assert.ok(existsSync(sectionPath), '節ファイルは走査の前に書かれているはず');
+    assert.match(readFileSync(sectionPath, 'utf8'), /  - 集計中/);
+    return [];
+  };
+
+  const result = runCli(['--pc', 'test', '--force'], {
+    now: new Date('2026-12-16T10:00:00.000Z'),
+    getDrives: () => [{ name: 'C:', freeGb: 50, totalGb: 100 }],
+    scanFn: mockScanFn,
+  });
+
+  assert.equal(result.outputPath, sectionPath);
 });

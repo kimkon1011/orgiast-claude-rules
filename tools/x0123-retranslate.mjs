@@ -53,7 +53,7 @@ const EXPECTED_RETRANSLATIONS = {
  */
 async function translate(text, sourceLang, targetLang) {
   const apiKey = process.env.LLM_API_KEY || process.env.GEMINI_API_KEY;
-  const apiUrl = process.env.LLM_API_URL || 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent';
+  const apiUrl = process.env.LLM_API_URL || 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent';
 
   if (!apiKey) {
     throw new Error(

@@ -47,7 +47,7 @@ const quiet = async (fn) => { const e = console.error; const l = console.log; co
 
 function humanArgs(id, now, extra = []) {
   return ['add', '--store', 'local', '--id', id, '--to', '折口さん', '--channel', 'manual', '--task', '日程確定', '--done-when', '日程が確定',
-    '--owner-ai', 'test-ai', '--owner-pc', 'test-pc', '--requested-at', now, '--tema-check', TEMA, ...extra];
+    '--owner-ai', 'test-ai', '--owner-pc', 'test-pc', '--requested-at', now, '--due', '2026-12-02T18:00:00+09:00', '--tema-check', TEMA, ...extra];
 }
 function condArgs(id, now, o = {}) {
   return ['add', '--store', 'local', '--id', id, '--channel', o.channel || 'beeper', '--chat', o.chat ?? 'abe-chat', '--owner-ai', 'test-ai', '--owner-pc', 'test-pc',

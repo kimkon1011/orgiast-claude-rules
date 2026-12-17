@@ -460,13 +460,46 @@ export function seenMatching(home, expression, kind = 'info') {
     .map(i => markSeen(home, i.id));
 }
 // Publish complete, redacted records atomically; never depend on the aggregation lock.
+// 2026-12-09 指示ID 20261209-2205-000-beeper-gate-fix: spool の処理順は mtime だが、Windows では
+// 連続して書いた2件の mtime が同じ値になることがあり、その場合ファイル名（乱数）順になって後の通知が先に処理された。
+// 書き込み時に単調増加の spoolOrder を記録し、mtime が同じときの並び順に使う。
+function nextSpoolOrder(dir) {
+  const counter = path.join(path.dirname(dir), 'spool-order');
+  const lock = path.join(path.dirname(dir), 'spool-order.lock');
+  let fd;
+  for (let i = 0; i < 200; i++) {
+    try { fd = fs.openSync(lock, 'wx'); break; }
+    catch (error) {
+      if (error.code !== 'EEXIST') break;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10000) fs.rmSync(lock, { force: true }); } catch {}
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+  try {
+    let last = 0;
+    try { last = Number(fs.readFileSync(counter, 'utf8')) || 0; } catch {}
+    const next = Math.max(last + 1, Date.now() * 1000);
+    fs.writeFileSync(counter, String(next));
+    return next;
+  } finally {
+    if (fd !== undefined) { try { fs.closeSync(fd); } catch {} fs.rmSync(lock, { force: true }); }
+  }
+}
 export function spoolItem(home, options) {
+  if ((options.kind || 'info') === 'ask' && isPullRequestMergeApprovalRequest(options.text) && !String(options.mergeHandoffReason || '').trim()) {
+    const error = new Error(MERGE_HANDOFF_REJECTION_MESSAGE);
+    error.exitCode = 2;
+    throw error;
+  }
   const dir = path.join(directory(home), 'spool');
   fs.mkdirSync(dir, { recursive: true });
   const id = randomBytes(16).toString('hex');
   const file = path.join(dir, `${id}.json`), temp = `${file}.tmp`;
-  const record = { ...(options.priority === 'high' ? { priority: 'high' } : {}), kind: options.kind || 'info', text: clean(options.text), source: clean(options.source),
+  const spoolOrder = nextSpoolOrder(dir);
+  const record = { spoolOrder, ...(options.priority === 'high' ? { priority: 'high' } : {}), kind: options.kind || 'info', text: clean(options.text), source: clean(options.source),
     ...(options.forceKind ? { forceKind: true } : {}),
+    ...(options.refresh ? { refresh: true } : {}),
+    ...(options.mergeHandoffReason ? { mergeHandoffReason: clean(options.mergeHandoffReason) } : {}),
     from: clean(options.from ?? resolveFleetLabel(home, { hostname: os.hostname() })),
     ...(options.progressAt ? { progressAt: options.progressAt } : {}), ...(options.sessionId ? { sessionId: clean(options.sessionId) } : {}),
     dedupeKey: options.dedupeKey ? inboxDedupeKey(options.dedupeKey) : `spool:${id}` };
@@ -485,7 +518,17 @@ export async function drainSpool(home, { stderr = console.error, execImpl, signa
   const imported = [];
   try {
     // Bound each pass so a backlog cannot monopolize a hook or watchdog run.
-    for (const name of fs.readdirSync(dir).filter(n => /^[a-f0-9]{32}\.json$/.test(n)).sort().slice(0, 20)) {
+    const names = fs.readdirSync(dir).filter(n => /^[a-f0-9]{32}\.json$/.test(n))
+      .map(name => {
+        const full = path.join(dir, name);
+        let spoolOrder;
+        try { const v = JSON.parse(fs.readFileSync(full, 'utf8')).spoolOrder; if (Number.isFinite(v)) spoolOrder = v; } catch {}
+        return { name, mtimeMs: fs.statSync(full).mtimeMs, spoolOrder };
+      })
+      .sort((a, b) => { if (a.mtimeMs !== b.mtimeMs) return a.mtimeMs - b.mtimeMs; if (a.spoolOrder !== undefined && b.spoolOrder !== undefined && a.spoolOrder !== b.spoolOrder) return a.spoolOrder - b.spoolOrder; return a.name.localeCompare(b.name); })
+      .slice(0, 20)
+      .map(entry => entry.name);
+    for (const name of names) {
       const file = path.join(dir, name);
       try {
         const record = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -495,7 +538,16 @@ export async function drainSpool(home, { stderr = console.error, execImpl, signa
         fs.unlinkSync(file);
         imported.push(item);
       } catch (error) {
-        stderr(`kim-inbox: spool を保持して次回再試行: ${clean(error.message)}`);
+        const reason = clean(error.message);
+        if (error.exitCode === 2 || error instanceof SyntaxError || reason === 'invalid spool record') {
+          const rejectedDir = path.join(dir, 'rejected');
+          fs.mkdirSync(rejectedDir, { recursive: true });
+          fs.renameSync(file, path.join(rejectedDir, name));
+          fs.writeFileSync(path.join(rejectedDir, `${name}.reason.txt`), `${reason}\n`, { mode: 0o600 });
+          stderr(`kim-inbox: spool の恒久エラーを隔離: ${name} (${reason})`);
+          continue;
+        }
+        stderr(`kim-inbox: spool を保持して次回再試行: ${reason}`);
         break;
       }
     }
@@ -818,44 +870,39 @@ function applyDeadlineOp(home, op, byKey) {
   byKey.set(op.key, [item]);
   return item;
 }
-const inboxBusy = error => String(error?.message || error) === 'kim-inbox: 台帳が使用中です';
-function sleepSync(ms) {
-  if (!(ms > 0)) return;
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const DEADLINE_LOCK_WAIT_MS = 60_000;
+function deadlineLockWaitMs(value) {
+  const ms = String(value ?? '').trim() ? Number(value) : NaN;
+  return Number.isFinite(ms) && ms >= 0 ? Math.min(ms, DEADLINE_LOCK_WAIT_MS) : DEADLINE_LOCK_WAIT_MS;
 }
-// One aggregation lock for many deadline add/close ops. Busy lock acquisition
-// retries a few times; failed ops stay unset so the next watch can resend.
-export function batchDeadlineOps(home, ops, { attempts = 3, backoffMs = 100, sleep = sleepSync, onOpenItems } = {}) {
+// One aggregation lock for many deadline add/close ops. Wait once using
+// acquireInboxLock's backoff, leaving 30s of the worker's 90s budget for work.
+export function batchDeadlineOps(home, ops, { waitMs = process.env.KIM_INBOX_DEADLINE_LOCK_WAIT_MS, onOpenItems } = {}) {
   if (!ops.length) return [];
-  let lastError;
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    try {
-      return locked(home, 'info-aggregation', () => {
-        const items = listItems(home, { status: 'open' });
-        const byKey = new Map();
-        for (const item of items) {
-          if (item.kind !== 'deadline') continue;
-          if (!byKey.has(item.key)) byKey.set(item.key, []);
-          byKey.get(item.key).push(item);
+  try {
+    return locked(home, 'info-aggregation', () => {
+      const items = listItems(home, { status: 'open' });
+      const byKey = new Map();
+      for (const item of items) {
+        if (item.kind !== 'deadline') continue;
+        if (!byKey.has(item.key)) byKey.set(item.key, []);
+        byKey.get(item.key).push(item);
+      }
+      onOpenItems?.(items);
+      return ops.map(op => {
+        try {
+          applyDeadlineOp(home, op, byKey);
+          return { key: op.key, ok: true, markNotified: !!op.markNotified, readOnly: !!op.readOnly, notifyCount: op.notifyCount, vehicleName: op.vehicleName, plate: op.plate };
+        } catch (error) {
+          return { key: op.key, ok: false, error: clean(error.message), markNotified: false };
         }
-        onOpenItems?.(items);
-        return ops.map(op => {
-          try {
-            applyDeadlineOp(home, op, byKey);
-            return { key: op.key, ok: true, markNotified: !!op.markNotified, readOnly: !!op.readOnly, notifyCount: op.notifyCount, vehicleName: op.vehicleName, plate: op.plate };
-          } catch (error) {
-            return { key: op.key, ok: false, error: clean(error.message), markNotified: false };
-          }
-        });
-      }, 0);
-    } catch (error) {
-      lastError = error;
-      if (!inboxBusy(error) || attempt === attempts - 1) break;
-      sleep(backoffMs * (attempt + 1));
-    }
+      });
+    }, deadlineLockWaitMs(waitMs));
+  } catch (error) {
+    // Failed ops stay unset so the next watch can resend.
+    const message = clean(error?.message || 'kim-inbox: 台帳が使用中です');
+    return ops.map(op => ({ key: op.key, ok: false, error: message, markNotified: false }));
   }
-  const message = clean(lastError?.message || 'kim-inbox: 台帳が使用中です');
-  return ops.map(op => ({ key: op.key, ok: false, error: message, markNotified: false }));
 }
 // gmail-search.mjs を子プロセスとして実行する既定の検索実装。
 async function defaultGmailSearch(user, query) {

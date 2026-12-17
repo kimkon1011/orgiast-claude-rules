@@ -1355,6 +1355,39 @@ test('line-chat: image attachment saves locally and emits OCR lines', async t =>
   assert.match(page.messages[0].text, /\[画像の説明: 浄化槽ブロワーの銘板\]/);
 });
 
+test('line-chat: processed image attachment skips download and OCR', async t => {
+  const { collectSource, messageKey } = await import('./comms-hub-sync.mjs');
+  const home = makeTestHome(t);
+  const storeDir = path.join(home, '.claude', 'comms-hub', 'store');
+  const downloads = [];
+  let ocrCalls = 0;
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 1, 2, 3]);
+  const ts = '2026-11-16T03:43:28.993Z';
+  const ctx = {
+    config, home, storeDir, since: 0, until: 2000000000000,
+    state: { processed: { [messageKey({ source: 'line-chat', channelId: '!a:beeper.local', chat: 'オージャスト業務', id: 'img1', ts })]: true } }, beeperToken: 'mock', cases,
+    downloadAttachment: async (attachment) => { downloads.push(attachment.srcURL); return png; },
+    askImage: async () => { ocrCalls++; return { letter: 'OK', description: '画像', usd: 0 }; },
+    fetchImpl: async url => {
+      const u = String(url);
+      if (u.includes('/v1/accounts')) return Response.json([{ accountID: 'line.U9-aaa', network: 'LINE', bridge: { type: 'line' } }]);
+      if (u.includes('/v1/chats') && !u.includes('/messages')) return Response.json({ items: [
+        { id: '!a:beeper.local', accountID: 'line.U9-aaa', network: 'line', title: 'オージャスト業務', lastActivity: new Date().toISOString() },
+      ]});
+      if (u.includes('/messages')) return Response.json({ items: [
+        { id: 'img1', senderName: '河本哲平', text: '', timestamp: ts,
+          attachments: [{ type: 'img', srcURL: 'mxc://example/abc', file_name: '' }] },
+      ]});
+      return Response.json({});
+    },
+  };
+  const page = await collectSource('line-chat', ctx);
+  assert.equal(page.messages.length, 0);
+  assert.equal(downloads.length, 0);
+  assert.equal(ocrCalls, 0);
+  assert.equal(fs.existsSync(storeDir), false);
+});
+
 test('line-chat: OCR failure still keeps saved path and failure marker', async t => {
   const { collectSource } = await import('./comms-hub-sync.mjs');
   const home = makeTestHome(t);

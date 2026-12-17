@@ -10,6 +10,34 @@ import { publishSeatPr } from './pr-land.mjs';
 /** 10分以上古い index.lock は残骸扱い（稼働中の git は秒単位で解放する）。 */
 export const STALE_INDEX_LOCK_MS = 10 * 60 * 1000;
 
+/**
+ * 専用クローンへの排他アクセスを確保する（同一PCで同時に fleet-directive-send --push が
+ * 起動しないようにする）。ロックファイル ~/.claude/fleet-directives.lock を使う。
+ * 所有者プロセスが死んでいる場合は回収する。
+ * @returns {Function|null} release() 関数、取得できなければ null
+ */
+export function acquireDirectiveLock(home = os.homedir(), {
+  lockFile: customLockFile, pid = process.pid, kill = process.kill,
+} = {}) {
+  const file = customLockFile || path.join(home, '.claude', 'fleet-directives.lock');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const fd = fs.openSync(file, 'wx', 0o600);
+      try { fs.writeFileSync(fd, String(pid)); } finally { fs.closeSync(fd); }
+      return () => { try { fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const raw = (() => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } })();
+      const owner = Number(raw);
+      if (!(owner > 0)) return null;
+      try { kill(owner, 0); return null; } catch (err) { if (err.code !== 'ESRCH') throw err; }
+      try { fs.unlinkSync(file); } catch (err) { if (err.code === 'ENOENT') continue; throw err; }
+    }
+  }
+  return null;
+}
+
 export function directiveId(kind, date = new Date(), randomInt = (max) => crypto.randomInt(max)) {
   const stamp = date.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   return `${kind}-${stamp}-${String(randomInt(10_000)).padStart(4, '0')}`;
@@ -26,6 +54,121 @@ function valueAfter(argv, name) {
 
 export function pruneDirectives(directives, now = Date.now()) {
   return directives.filter((item) => !item.processed && !item.processedAt && (!item.expiresAt || Date.parse(item.expiresAt) >= now));
+}
+
+function directivePrClient(repo, spawnSync) {
+  const gh = args => {
+    const result = spawnSync('gh', args, {
+      cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], shell: false, windowsHide: true,
+      encoding: 'utf8', timeout: 120_000, maxBuffer: 16 * 1024 * 1024,
+    });
+    if (result.error || result.status !== 0) {
+      throw new Error(String(result.stderr || result.error?.message || result.stdout || 'gh failed').trim());
+    }
+    return result.stdout || '';
+  };
+  let repository;
+  const name = () => repository ||= JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner'])).nameWithOwner;
+  return {
+    listOpenPrs: () => {
+      const [owner, repoName] = name().split('/');
+      const query = `query($owner:String!, $name:String!, $endCursor:String) {
+        repository(owner:$owner, name:$name) {
+          pullRequests(states:OPEN, baseRefName:"main", first:100, after:$endCursor) {
+            nodes { number headRefName headRefOid mergeStateStatus }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+      }`;
+      const pages = JSON.parse(gh(['api', 'graphql', '--paginate', '--slurp',
+        '-f', `owner=${owner}`, '-f', `name=${repoName}`, '-f', `query=${query}`]));
+      return pages.flatMap(page => page.data.repository.pullRequests.nodes);
+    },
+    readPrDirectives: pr => {
+      const ref = pr ? (pr.headRefOid || pr.headRefName) : 'main';
+      const file = JSON.parse(gh(['api', '--method', 'GET',
+        `repos/${name()}/contents/fleet-directives.json`, '-f', `ref=${ref}`]));
+      if (file.encoding !== 'base64' || typeof file.content !== 'string') throw new Error('指令ファイルを取得できません');
+      return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
+    },
+    // --delete-branch は付けない。元の指令は旧ブランチにも残す。
+    closePr: (pr, comment) => gh(['pr', 'close', String(pr.number), '--repo', name(), '--comment', comment]),
+  };
+}
+
+function directiveList(value) {
+  const directives = Array.isArray(value) ? value : value?.directives;
+  if (!Array.isArray(directives) || directives.some(item => !item || typeof item.id !== 'string' || !item.id)) {
+    throw new Error('指令一覧の形式が不正です');
+  }
+  return directives;
+}
+
+/**
+ * readPrDirectives(pr, repo) は配列または { directives } を返す。pr=null は main。
+ * closePr(pr, comment, repo) は同期処理で、失敗時は例外を投げる。
+ * carryOver の旧PRは finalizeCarried(published) を新PR作成成功後に呼ぶまで閉じない。
+ * dryRun は読み取りのみ。plan に予定、closed* には実際に閉じたPR番号を返す。
+ */
+export function sweepDirectivePrs({
+  repo, now = Date.now(), listOpenPrs, readPrDirectives, closePr,
+  spawnSync = defaultSpawnSync, dryRun = false, mainDirectives,
+} = {}) {
+  const client = directivePrClient(repo, spawnSync);
+  listOpenPrs ||= client.listOpenPrs;
+  readPrDirectives ||= client.readPrDirectives;
+  closePr ||= client.closePr;
+  const timestamp = typeof now === 'function' ? now() : Number(now);
+  const result = { closedExpired: [], closedMerged: [], carryOver: [], closedCarried: [], warnings: [], plan: [] };
+  const pending = [], carriedIds = new Set();
+  const warn = (context, error) => result.warnings.push(`fleet-directive-send: warn: ${context}: ${String(error.message || error).replace(/[\r\n]+/g, ' ')}`);
+  const close = (pr, reason, comment) => {
+    try {
+      closePr(pr, comment, repo);
+      result[reason].push(pr.number);
+    } catch (error) { warn(`PR #${pr.number}`, error); }
+  };
+  result.finalizeCarried = published => {
+    if (dryRun || !Number.isInteger(published?.number) || published.number <= 0) return;
+    for (const pr of pending) {
+      if (pr.number !== published.number && !result.closedCarried.includes(pr.number)) {
+        close(pr, 'closedCarried', `#${published.number} に取り込み。有効な指令を新しいPRへまとめました。`);
+      }
+    }
+  };
+  let prs, mainIds;
+  try {
+    prs = listOpenPrs(repo).filter(pr => pr.headRefName?.startsWith('fleet-directives/') && (!pr.baseRefName || pr.baseRefName === 'main'));
+    if (!prs.length) return result;
+    mainIds = new Set(directiveList(mainDirectives ?? readPrDirectives(null, repo)).map(item => item.id));
+  } catch (error) { warn('sweep', error); return result; }
+  for (const pr of prs) {
+    try {
+      const added = directiveList(readPrDirectives(pr, repo)).filter(item => !mainIds.has(item.id));
+      let reason, comment;
+      if (!added.length) {
+        reason = 'closedMerged';
+        comment = 'このPRの指令IDはすべて main に取り込み済みのためクローズします。';
+      } else if (added.every(item => item.expiresAt && Date.parse(item.expiresAt) < timestamp)) {
+        reason = 'closedExpired';
+        comment = 'このPRが追加する指令はすべて期限切れのためクローズします。';
+      } else if (pr.mergeStateStatus === 'DIRTY') {
+        const active = pruneDirectives(added, timestamp);
+        if (active.length) {
+          pending.push(pr);
+          result.plan.push({ number: pr.number, action: 'carry', ids: active.map(item => item.id) });
+          for (const item of active) {
+            if (!carriedIds.has(item.id)) { carriedIds.add(item.id); result.carryOver.push(item); }
+          }
+        }
+      }
+      if (reason) {
+        result.plan.push({ number: pr.number, action: reason, comment });
+        if (!dryRun) close(pr, reason, comment);
+      }
+    } catch (error) { warn(`PR #${pr.number}`, error); }
+  }
+  return result;
 }
 
 function normalizeRepoPath(dir) {
@@ -122,7 +265,7 @@ export function resolvePushRepo({
       // This clone is exclusively for directive delivery. Never use it for other work:
       // abandoned local commits and files are deliberately discarded on each send.
       git(dir, ['fetch', 'origin', 'main'], spawnSync);
-      git(dir, ['checkout', '-B', 'main', 'origin/main'], spawnSync);
+      git(dir, ['checkout', '-f', '-B', 'main', 'origin/main'], spawnSync);
       git(dir, ['reset', '--hard', 'origin/main'], spawnSync);
       git(dir, ['clean', '-fd'], spawnSync);
     }
@@ -130,7 +273,7 @@ export function resolvePushRepo({
     try {
       if (fs.existsSync(dir)) {
         reclaim(dir);
-        git(dir, ['checkout', '-B', 'main', 'origin/main'], spawnSync);
+        git(dir, ['checkout', '-f', '-B', 'main', 'origin/main'], spawnSync);
         git(dir, ['reset', '--hard', 'origin/main'], spawnSync);
         git(dir, ['clean', '-fd'], spawnSync);
       }
@@ -144,14 +287,40 @@ export function resolvePushRepo({
 
 export function main(argv = process.argv.slice(2), options = {}) {
   const repo = options.repo || path.resolve(import.meta.dirname, '..');
-  const push = argv.includes('--push');
+  const sweepOnly = argv.includes('--sweep');
+  const dryRun = argv.includes('--dry-run');
+  const push = argv.includes('--push') || sweepOnly;
   const spawnSync = options.spawnSync || defaultSpawnSync;
+  const now = (options.now || Date.now)();
   const pruneOnly = argv.includes('--prune') && !valueAfter(argv, '--kind');
-  const writeDirective = (dir, directive) => {
+  const sweep = (dir, mainDirectives) => sweepDirectivePrs({
+    repo: dir, now, dryRun, mainDirectives, spawnSync,
+    listOpenPrs: options.listOpenPrs, readPrDirectives: options.readPrDirectives, closePr: options.closePr,
+  });
+  const reportSweep = result => {
+    for (const warning of result.warnings) (options.log || console.error)(warning);
+    return result;
+  };
+  if (sweepOnly && valueAfter(argv, '--kind')) throw new Error('--sweep は新規指令なしで単独実行してください');
+  // A dry run must not create a lock/clone/branch or rewrite even a local directive file.
+  if (dryRun) {
+    if (!sweepOnly) throw new Error('--dry-run は --sweep と併用してください');
+    const result = reportSweep(sweep(repo));
+    console.log(JSON.stringify(result, null, 2));
+    return result;
+  }
+  const writeDirective = (dir, directive, carryOver = []) => {
     const file = path.join(dir, 'fleet-directives.json');
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-    parsed.directives = pruneDirectives(Array.isArray(parsed.directives) ? parsed.directives : []);
-    if (directive && !parsed.directives.some(item => item.id === directive.id)) parsed.directives.push(directive);
+    const seen = new Set();
+    // Keep main's version of an ID, including processed entries, before pruning.
+    parsed.directives = pruneDirectives([
+      ...(Array.isArray(parsed.directives) ? parsed.directives : []), ...carryOver, ...(directive ? [directive] : []),
+    ].filter(item => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    }), now);
     fs.writeFileSync(file, `${JSON.stringify(parsed, null, 2)}\n`);
   };
   if (pruneOnly && !push) {
@@ -162,13 +331,13 @@ export function main(argv = process.argv.slice(2), options = {}) {
   // --targets はカンマ（,）または全角読点（、）区切りで複数指定可
   const targets = valueAfter(argv, '--targets') ?? 'all';
   const why = valueAfter(argv, '--why');
-  if (!pruneOnly && !why) throw new Error('--why は必須です（遠隔指示の理由を指定してください）');
-  if (!pruneOnly && !['status', 'prompt', 'enable-auto-session', 'run'].includes(kind)) throw new Error('--kind は status / prompt / enable-auto-session / run のいずれかです');
+  if (!pruneOnly && !sweepOnly && !why) throw new Error('--why は必須です（遠隔指示の理由を指定してください）');
+  if (!pruneOnly && !sweepOnly && !['status', 'prompt', 'enable-auto-session', 'run'].includes(kind)) throw new Error('--kind は status / prompt / enable-auto-session / run のいずれかです');
   const task = valueAfter(argv, '--task');
   if (kind === 'run' && !['fleet-sheet-report', 'cost-self-heal'].includes(task)) throw new Error('run の --task は fleet-sheet-report / cost-self-heal のいずれかです');
   const bodyFile = valueAfter(argv, '--body-file');
   if (kind === 'prompt' && !bodyFile) throw new Error('prompt は --body-file で本文ファイルを指定してください');
-  const createdAt = new Date();
+  const createdAt = new Date(now);
   const directive = { id: directiveId(kind, createdAt, options.randomInt), kind, targets, why };
   if (kind === 'run') directive.task = task;
   if (bodyFile) directive.body = fs.readFileSync(path.resolve(bodyFile), 'utf8').replace(/^\uFEFF/, '');
@@ -186,7 +355,10 @@ export function main(argv = process.argv.slice(2), options = {}) {
     const home = options.home ?? os.homedir();
     const publishPr = options.publishPr ?? publishSeatPr;
     const branch = directiveBranchName(options.hostname ?? os.hostname(), createdAt);
-    const title = pruneOnly ? 'fleet: prune directives' : `fleet: add directive ${directive.id}`;
+    const title = sweepOnly ? 'fleet: carry over conflicted directives' : pruneOnly ? 'fleet: prune directives' : `fleet: add directive ${directive.id}`;
+    const acquireLock = options.acquireLock === undefined ? acquireDirectiveLock : options.acquireLock;
+    const releaseDirectiveLock = acquireLock ? acquireLock(home, { pid: process.pid, kill: process.kill }) : null;
+    try {
     const { dir } = resolvePushRepo({
       repo, home, cloneUrl: options.cloneUrl, spawnSync, forceDedicated: true,
       clearStaleLock: options.clearStaleLock, now: options.now, log: options.log,
@@ -200,31 +372,52 @@ export function main(argv = process.argv.slice(2), options = {}) {
     const runGit = args => git(dir, args, spawnSync);
     try {
       runGit(['fetch', 'origin', 'main']);
-      runGit(['checkout', '-B', branch, 'origin/main']);
-      writeDirective(dir, pruneOnly ? undefined : directive);
+      const mainDirectives = JSON.parse(runGit(['show', 'origin/main:fleet-directives.json']).replace(/^\uFEFF/, ''));
+      const swept = sweep(dir, mainDirectives);
+      if (sweepOnly && !swept.carryOver.length) {
+        console.log(JSON.stringify(reportSweep(swept), null, 2));
+        return swept;
+      }
+      runGit(['checkout', '-f', '-B', branch, 'origin/main']);
+      writeDirective(dir, pruneOnly || sweepOnly ? undefined : directive, swept.carryOver);
       runGit(['add', 'fleet-directives.json']);
       runGit(['-c', 'user.name=Fleet Directive', '-c', 'user.email=fleet-directive@localhost',
         'commit', '--only', '-m', title, '--', 'fleet-directives.json']);
       let published;
+      const body = [sweepOnly ? '競合したPRの有効な指令を取り込み直します。' : pruneOnly
+        ? '期限切れ・処理済みの指令を整理します。' : `指令ID: ${directive.id}\n種類: ${kind}\n対象: ${targets}\n理由: ${why}`];
+      if (swept.carryOver.length) body.push(`取り込んだ指令ID:\n${swept.carryOver.map(item => `- ${item.id}`).join('\n')}`);
       try {
         published = publishPr({ cwd: dir, home, branch, base: 'main', title,
-          body: pruneOnly ? '期限切れ・処理済みの指令を整理します。' : `指令ID: ${directive.id}\n種類: ${kind}\n対象: ${targets}\n理由: ${why}` });
+          body: body.join('\n\n') });
       } catch (error) {
         throw new Error(`protected-branch: PR 着地に失敗: ${error.message}`);
       }
       if (!published) throw new Error('protected-branch: main へ直接 push できないため PR 着地が必要ですが publishSeatPr が null を返しました (kim 操作席ではない)');
-      runGit(['checkout', '-B', 'main', 'origin/main']);
+      swept.finalizeCarried(published);
+      reportSweep(swept);
+      runGit(['checkout', '-f', '-B', 'main', 'origin/main']);
       runGit(['branch', '-D', branch]);
-      if (pruneOnly) return { pruned: true, branch, pr: published.url };
+      if (sweepOnly) {
+        const result = { ...swept, branch, pr: published.url };
+        console.log(JSON.stringify(result, null, 2));
+        return result;
+      }
+      const hasSweepResults = swept.plan.length || swept.warnings.length;
+      if (pruneOnly) return { pruned: true, branch, pr: published.url, ...(hasSweepResults ? { sweep: swept } : {}) };
       directive.branch = branch;
       directive.pr = published.url;
+      if (hasSweepResults) directive.sweep = swept;
     } catch (error) {
       const cleanupErrors = [];
-      for (const args of [['checkout', '-B', 'main', 'origin/main'], ['reset', '--hard', 'origin/main'], ['clean', '-fd'], ['branch', '-D', branch]]) {
+      for (const args of [['checkout', '-f', '-B', 'main', 'origin/main'], ['reset', '--hard', 'origin/main'], ['clean', '-fd'], ['branch', '-D', branch]]) {
         try { runGit(args); } catch (cleanupError) { cleanupErrors.push(cleanupError.message); }
       }
       if (cleanupErrors.length) error.message += ` (cleanup failed: ${cleanupErrors.join('; ')})`;
       throw new Error(`fleet-directive-send: push failed: ${error.message}`.replace(/[\r\n]+/g, ' '));
+    }
+    } finally {
+      if (releaseDirectiveLock) releaseDirectiveLock();
     }
   }
   if (pruneOnly) return { pruned: true };

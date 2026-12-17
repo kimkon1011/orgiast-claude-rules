@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261120060750-c473",
+  "createdAt": "2026-11-20T06:07:50.309Z",
+  "sessionId": "e70231a2-f0ad-413c-be18-6380f287a3ae",
+  "dedupeKey": "lost-prompt:cac3f474-b56e-4fb9-bca8-d0b5e140d3de",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T06:07:50.309Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T06:07:50.309Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "DELL",
+  "text": "Claude Code 未達の返答 (e70231a2-f0ad-413c-be18-6380f287a3ae)\n今回のコマのサイズ教えて",
+  "status": "seen",
+  "shownSessions": [
+    "e70231a2-f0ad-413c-be18-6380f287a3ae"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-20T07:38:08.896Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "c74a5a939e1dbda5e5345fb67bbf8d75c6c7943b734dee8c07b1a8e02a05f0c6",
+    "count": 1,
+    "lastAt": "2026-11-20T07:39:20.298Z",
+    "sessions": {
+      "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T07:39:20.298Z"
+      }
+    }
+  }
+}

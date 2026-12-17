@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261113191209-8a06",
+  "createdAt": "2026-11-13T19:12:09.565Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-13T19:12:09.565Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "毎晩の自動準備処理：変更を一時的に別の場所へ保存しました。確認が必要です。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -1,4 +1,5 @@
 // 使用者の声を xAI Responses API で調べる CLI。
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getClaudeDir, loadKey } from './grok-x-fetch.mjs';
@@ -78,7 +79,7 @@ export async function runCli(argv, dependencies = {}) {
       result = extractResponse(json);
       try {
         fsFn.appendFileSync(path.join(getClaudeDirFn(), 'executor-usage.jsonl'), JSON.stringify({
-          t: new Date().toISOString(), provider: 'grok', model: options.model,
+          t: new Date().toISOString(), ...usageCategory({ category: 'x_research', caller: 'grok-research' }), provider: 'grok', model: options.model,
           in: result.usage.input_tokens ?? result.usage.prompt_tokens ?? 0,
           out: result.usage.output_tokens ?? result.usage.completion_tokens ?? 0
         }) + '\n');

@@ -13,6 +13,8 @@ import { isEntry } from './is-entry.mjs';
 import { createSheetsClient, quoteTab } from './lib/sheets-dwd.mjs';
 import { getDriveToken, driveApi, defaultDriveKeyPath } from './lib/drive-auth.mjs';
 import { keyserveSecret } from './keyserve-auth.mjs';
+import { redactAll } from './lib/redact.mjs';
+import { redactSecrets } from './redact-secrets.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
 import { ensureKimEditor } from './lib/kim-editor.mjs';
 import { prepareTemaSend } from './lib/unattended-tema.mjs';
@@ -20,6 +22,7 @@ import { getAdapter, recordMockSpawn } from './lib/followup-adapters.mjs';
 import { buildPcIdentityIndex, pcMapEntries } from './fleet-pc-identity.mjs';
 import { checkTema, formatTemaFindings, stripTemaRecord } from './lib/tema-check.mjs';
 import { scanReports } from './ledger-open-item.mjs';
+import { auditScheduleDeferrals } from './lib/schedule-deferral.mjs';
 import {
   buildSpec, specOf, withSpecInNote, evaluateSpec, lagMinutes, isExpired, openDependents, ownUnfired,
   checkStatusAgainstLedger, OPEN_STATES,
@@ -648,6 +651,17 @@ export function rowFromArgs(flags, { now = new Date(), config = DEFAULT_CONFIG }
   return row;
 }
 
+const DUE_AT_ERROR = '返答期限(--due)が空か日付として正しくありません。期限が無いことを理由に諦めず、AIが期限を決めて入れ直す（決まった期限がなければ翌営業日18:00を目安に、納期に間に合うよう前倒しで仮の期限を入れる）。';
+
+export function assertDueAt(row) {
+  if (!String(row?.dueAt || '').trim() || !Number.isFinite(Date.parse(row.dueAt))) {
+    const error = new Error(DUE_AT_ERROR);
+    error.code = 'FOLLOWUP_DUE_REQUIRED';
+    throw error;
+  }
+  return row;
+}
+
 export function assertStatusReason(status, reason) {
   if ((status === '止まった' || status === 'エスカレーション') && !String(reason || '').trim()) {
     throw new Error(`${status} には状態理由が必須です`);
@@ -913,7 +927,7 @@ function columnLetter(n) {
   return s || 'A';
 }
 
-async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly = false }) {
+async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly = false, loadHistory = true }) {
   if (storeMode === 'local' || !config.spreadsheetId) {
     return { mode: 'local', store: loadLocalStore(), sheetError: config.spreadsheetId ? null : 'spreadsheetId 未設定' };
   }
@@ -933,15 +947,15 @@ async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly =
       if (!items.some((r) => r.id === row.id)) items.push(row);
     }
     const histCol = columnLetter(HISTORY_HEADERS.length);
-    const histValues = await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:${histCol}`);
-    const history = histValues.map((v) => ({
+    const histValues = loadHistory ? await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:${histCol}`) : [];
+    const history = loadHistory ? histValues.map((v) => ({
       at: v[0] || '', id: v[1] || '', status: v[2] || '', reason: v[3] || '',
       messageId: v[4] || '', pc: v[5] || '', ai: v[6] || '',
-    }));
+    })) : local.history;
     // 未送信の履歴は再読込で失わない。append成功後の応答断も重複除去する。
     const historyKey = (h) => JSON.stringify([h.at, h.id, h.status, h.reason, h.messageId, h.pc, h.ai]);
     const known = new Set(history.map(historyKey));
-    for (const h of loadLocalStore().history.filter((h) => h._pendingSheet)) {
+    for (const h of local.history.filter((h) => h._pendingSheet)) {
       if (!known.has(historyKey(h))) { history.push(h); known.add(historyKey(h)); }
     }
     const pendingSync = items.some((r) => r._pendingSheet) || history.some((h) => h._pendingSheet);
@@ -1007,6 +1021,8 @@ async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
         );
       }
     } else {
+      // 新規 append は cmdAdd 以外の呼び出し元からも来るため、書込直前にも守る。
+      assertDueAt(row);
       await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${lastCol}`, [rowToValues(row)]);
     }
 
@@ -1014,8 +1030,10 @@ async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
     delete store.items.find((r) => r.id === row.id)._pendingSheet;
     await persistHistory(ctx);
   } catch (error) {
+    if (error.code === 'FOLLOWUP_DUE_REQUIRED') throw error;
     store.pendingSync = true;
-    store.syncError = classifySheetError(error, config).message;
+    ctx.sheetFailure = classifySheetError(error, config);
+    store.syncError = ctx.sheetFailure.message;
     saveLocalStore(store);
   }
   return row;
@@ -1026,17 +1044,23 @@ async function persistHistory(ctx) {
   const { store, storeMode, config, sheets } = ctx;
   if (ctx.dryRun && storeMode === 'sheet') return;
   if (storeMode === 'sheet' && sheets && config.spreadsheetId) {
-    const pending = store.history.filter((h) => h._pendingSheet);
+    // A fresh add has never attempted these events. Only sync/retries need a sheet read to deduplicate.
+    const { newHistory } = ctx;
+    const pending = newHistory ?? store.history.filter((h) => h._pendingSheet);
     try {
-      if (pending.length) await sheets.append(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A:G`, pending.map((h) => [
+      const existing = !newHistory && pending.length ? await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:G`) : [];
+      const existingKeys = new Set(existing.map((row) => JSON.stringify([row[0], row[1], row[2], row[5]])));
+      const missing = pending.filter((h) => !existingKeys.has(JSON.stringify([h.at, h.id, h.status, h.pc])));
+      if (missing.length) await sheets.append(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A:G`, missing.map((h) => [
         h.at, h.id, h.status, h.reason, h.messageId, h.pc, h.ai,
       ]));
       for (const h of pending) delete h._pendingSheet;
-      store.pendingSync = store.items.some((r) => r._pendingSheet);
-      store.syncError = null;
+      store.pendingSync = store.items.some((r) => r._pendingSheet) || store.history.some((h) => h._pendingSheet);
+      store.syncError = store.pendingSync ? 'シート同期待ち' : null;
     } catch (error) {
       store.pendingSync = true;
-      store.syncError = classifySheetError(error, config).message;
+      ctx.sheetFailure = classifySheetError(error, config);
+      store.syncError = ctx.sheetFailure.message;
     }
   }
   saveLocalStore(store);
@@ -1149,27 +1173,96 @@ export function sheetCredentialSources() {
   return { keyPath, keyExists: fs.existsSync(keyPath), relay, relayAvailable };
 }
 
+export function extractHttpStatuses(detail) {
+  const text = String(detail || '');
+  const statuses = [];
+  const addMatches = (pattern) => {
+    for (const match of text.matchAll(pattern)) statuses.push(Number(match[1]));
+  };
+  addMatches(/\bHTTP\s+([1-5]\d{2})\b/gi);
+  addMatches(/\bstatus(?:\s+code)?\s*[:=]?\s*([1-5]\d{2})\b/gi);
+  addMatches(/(?:^|←)\s*([1-5]\d{2})\s+channel gws\b/gi);
+  return [...new Set(statuses)];
+}
+
 export function classifySheetError(error, config, sources = sheetCredentialSources()) {
   const messages = [];
-  for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) messages.push(`${e.status || ''} ${e.code || ''} ${e.message || e}`);
-  const detail = messages.join(' ');
+  const errorStatuses = [];
+  for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
+    let message = String(e.message || e);
+    if (e.responseBody && typeof e.responseBody === 'string') message = message.replace(e.responseBody, '');
+    // Sheets HTTP errors have a fixed prefix. An upstream body may follow it.
+    const httpError = message.match(/^(?:Sheets (?:GET|POST|PUT|DELETE) )?HTTP \d{3}\b/);
+    messages.push([e.status, e.code, httpError?.[0] || message].filter(Boolean).join(' '));
+    if (Number.isInteger(e.status) && e.status >= 100 && e.status <= 599) errorStatuses.push(e.status);
+  }
+  const detail = redactSecrets(redactAll(messages.join(' ← ')
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s<>"'`]+/gi, '[URL]'))
+    .replace(/(["']?[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|credential)[\w-]*["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s&,;}]+)/gi, '$1[REDACTED]')
+    .replace(/\s+/g, ' ')).trim();
+  const summary = detail.slice(0, 200) || '詳細なし';
+  const statuses = new Set([...extractHttpStatuses(detail), ...errorStatuses]);
   let category;
   if (!config.spreadsheetId) category = 'spreadsheetId 未設定';
-  else if (/\b40[13]\b|権限なし/.test(detail)) category = '権限なし';
+  else if (statuses.has(429)) category = 'リクエスト制限';
+  else if (statuses.has(413)) category = '応答サイズ超過';
+  else if (statuses.has(403) || /GWS request rejected/i.test(detail)) category = '中継拒否';
+  else if (/Output tab header mismatch/i.test(detail)) category = 'ヘッダ不一致';
+  else if (statuses.has(401) || /権限なし/.test(detail)) category = '権限なし';
   else if (/鍵なし|credential missing|ENOENT/.test(detail)) category = '鍵なし';
   else if (/\b5\d\d\b|fetch|network|通信失敗|ECONN|ETIMEDOUT|timeout|ENOTFOUND/i.test(detail)) category = '通信失敗';
-  else category = !sources.keyExists && !sources.relayAvailable ? '鍵なし' : '通信失敗';
-  const hint = category === '権限なし'
+  else category = `不明（元エラー: ${summary}）`;
+  const hint = category === '中継拒否' ? 'memoryserve の Sheets 許可リストで values 書込経路が拒否されました。batchUpdate 経路を確認してください'
+    : category === 'ヘッダ不一致' ? 'シートのヘッダ行とコードの HEADERS が食い違っています。ledger タブの1行目を確認してください'
+    : category === '権限なし'
     ? `impersonate=${config.owner || DEFAULT_CONFIG.owner}。シートの共有に ${config.owner || DEFAULT_CONFIG.owner} が編集者か確認してください`
     : category === '鍵なし' ? `確認した鍵パス: ${sources.keyPath} / relay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）`
       : category === 'spreadsheetId 未設定' ? 'config/followup-ledger.json の spreadsheetId を設定してください'
-        : 'シートへ到達できません。doctor で確認し、復旧後 sync を実行してください';
-  // Do not expose raw upstream bodies, tokens, or credential values.
-  return { category, message: `${category}: ${hint}` };
+        : category === 'リクエスト制限' ? 'Sheets API のリクエスト上限に達しました。時間をおいて再試行してください'
+          : category === '応答サイズ超過' ? 'シートの読み書きが中継のサイズ上限(413)を超えました。対象行を分割して再試行してください'
+            : category === '通信失敗' ? 'シートへ到達できません。doctor で確認し、復旧後 sync を実行してください'
+              : 'シートの操作に失敗しました';
+  const label = category.startsWith('不明（') ? '不明' : category;
+  return { category, message: `${label}: ${hint}（元エラー: ${summary}）` };
+}
+
+export const SHEET_WRITE_PROBES = Object.freeze([
+  { name: 'structure', method: 'POST', suffix: ':batchUpdate', body: { requests: [] } },
+  { name: 'valuesBatchUpdate', method: 'POST', suffix: '/values:batchUpdate', body: { valueInputOption: 'RAW', data: [] } },
+  { name: 'append', method: 'POST', suffix: `/values/${encodeURIComponent("'ledger'!A:A")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, body: { range: "'ledger'!A:A", majorDimension: 'ROWS', values: [] } },
+  { name: 'update', method: 'PUT', suffix: `/values/${encodeURIComponent("'ledger'!A1:A1")}?valueInputOption=RAW`, body: { range: "'ledger'!A1:A1", majorDimension: 'ROWS', values: [] } },
+]);
+
+// Empty requests/values exercise the relay allow-list without adding a row or changing a cell.
+// Google may return 400 for an empty operation; reaching that response proves the relay accepted the route.
+export async function probeSheetWrites(spreadsheetId, { fetchImpl = gwsFetch, getToken = getDriveToken, impersonate = DEFAULT_CONFIG.owner } = {}) {
+  const token = await getToken({ scope: 'https://www.googleapis.com/auth/drive', impersonate });
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}`;
+  const results = [];
+  for (const probe of SHEET_WRITE_PROBES) {
+    const route = `${probe.method} /v4/spreadsheets/{spreadsheetId}${probe.suffix}`;
+    try {
+      const response = await fetchImpl(`${base}${probe.suffix}`, {
+        method: probe.method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(probe.body),
+      });
+      const detail = await response.text();
+      const accepted = response.ok || response.status === 400;
+      results.push({ name: probe.name, route, accepted, status: response.status,
+        ...(accepted ? {} : { error: detail.slice(0, 500) }) });
+    } catch (error) {
+      const relayRejected = error?.status === 403 && /channel gws|GWS request rejected/i.test(`${error?.message || ''} ${error?.responseBody || ''}`);
+      results.push({ name: probe.name, route, accepted: false, status: error?.status || null,
+        category: relayRejected ? 'relay allow-list' : 'request failed',
+        error: relayRejected ? `relay の許可リストに ${route} がありません` : String(error?.message || error).slice(0, 500) });
+    }
+  }
+  return results;
 }
 
 function printAddResult(row, store, loaded, config, storeMode, upsert = false) {
-  const failed = storeMode === 'sheet' && (store.pendingSync || loaded.sheetError);
+  const failed = storeMode === 'sheet' && (loaded.sheetError || loaded.sheetFailure || row._pendingSheet);
   const failure = failed ? (loaded.sheetFailure || classifySheetError(new Error(store.syncError || loaded.sheetError), config)) : null;
   console.log(JSON.stringify({ ok: !failed, upsert, id: row.id, status: row.status, statusReason: row.statusReason,
     registeredFrom: currentPcName(), effectiveOwnerPc: effectiveOwnerPc(row, config), ...(failure || {}) }));
@@ -1189,25 +1282,45 @@ async function cmdDoctor(flags, ctxBase = {}) {
       const values = await sheets.get(config.spreadsheetId, `${quoteTab(tab)}!A1:${columnLetter(headers.length)}1`);
       result.headers[tab] = { readable: true, matches: headers.every((h, i) => values[0]?.[i] === h), values: values[0] || [] };
     }
-    result.ok = Object.values(result.headers).every((h) => h.matches);
-    if (!result.ok) result.message = 'シートのヘッダ不一致（doctor は修正しません）';
+    const headersOk = Object.values(result.headers).every((h) => h.matches);
+    if (!headersOk) result.message = 'シートのヘッダ不一致（doctor は修正しません）';
+    result.writes = await (ctxBase.probeSheetWrites || probeSheetWrites)(config.spreadsheetId, {
+      ...(ctxBase.fetchImpl ? { fetchImpl: ctxBase.fetchImpl } : {}),
+      ...(ctxBase.getToken ? { getToken: ctxBase.getToken } : {}),
+      impersonate: result.impersonate,
+    });
+    const structureOk = result.writes.some((probe) => probe.name === 'structure' && probe.accepted);
+    const blocked = result.writes.filter((probe) => !probe.accepted && !(structureOk && probe.category === 'relay allow-list'));
+    result.ok = headersOk && blocked.length === 0;
+    if (headersOk && blocked.length) result.message = `書き込み不可: ${blocked.map((probe) => probe.error || probe.route).join(' / ')}`;
+    else if (headersOk && result.writes.some((probe) => !probe.accepted)) result.message = 'values 経路は中継で遮断・batchUpdate 経路で書込可';
   } catch (error) { Object.assign(result, classifySheetError(error, config, sources)); }
   if (flags.json) console.log(JSON.stringify(result, null, 2));
-  else console.log(`PC: ${result.currentPc} / hubPc: ${result.hubPc}\nconfig: ${result.configPath}\nspreadsheetId: ${result.spreadsheetId || '(未設定)'}\nimpersonate: ${result.impersonate}\n鍵パス: ${sources.keyPath}（${sources.keyExists ? 'あり' : 'なし'}）\nrelay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）\nヘッダ: ${result.ok ? '読取成功・一致' : result.message}`);
+  else console.log(`PC: ${result.currentPc} / hubPc: ${result.hubPc}\nconfig: ${result.configPath}\nspreadsheetId: ${result.spreadsheetId || '(未設定)'}\nimpersonate: ${result.impersonate}\n鍵パス: ${sources.keyPath}（${sources.keyExists ? 'あり' : 'なし'}）\nrelay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）\nヘッダ: ${Object.values(result.headers).every((h) => h.matches) ? '読取成功・一致' : result.message}\n書き込み: ${result.writes?.every((probe) => probe.accepted) ? '到達成功' : result.message || '確認失敗'}`);
   return result.ok ? 0 : 3;
 }
 
 async function cmdSync(flags, ctxBase = {}) {
   const config = ctxBase.config || loadConfig();
-  const loaded = await loadStore({ storeMode: 'sheet', config, sheets: ctxBase.sheets });
+  const loaded = await loadStore({ storeMode: 'sheet', config, sheets: ctxBase.sheets, readOnly: true });
   const { store, sheets } = loaded;
+  const key = row => JSON.stringify([String(row.to || '').normalize('NFKC').replace(/\s+/g, ''), String(row.task || '').normalize('NFKC').replace(/\s+/g, '')]);
+  const duplicates = store.items.filter((row, i, all) => all.findIndex(other => key(other) === key(row)) !== i).map(row => row.id);
+  if (flags['dry-run'] || duplicates.length) {
+    console.log(JSON.stringify({ ok: !loaded.sheetError && !duplicates.length, dryRun: true, candidateRows: store.items.filter(row => row._pendingSheet).length, duplicates, sheetError: loaded.sheetError || null }));
+    return loaded.sheetError ? 3 : duplicates.length ? 2 : 0;
+  }
   let synced = 0;
   if (sheets && !loaded.sheetError) {
     try {
       for (const row of store.items.filter((r) => r._pendingSheet)) {
         // Re-read before each append; never overwrite an existing sheet row.
         const values = await sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
-        if (!values.some((v) => String(v[0]) === row.id)) await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${columnLetter(HEADERS.length)}`, [rowToValues(row)]);
+        if (values.some(v => String(v[0]) !== row.id && key(valuesToRow(v)) === key(row))) throw new Error('同じ相手・同じ依頼が台帳にあります');
+        if (!values.some((v) => String(v[0]) === row.id)) {
+          assertDueAt(row);
+          await sheets.append(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A:${columnLetter(HEADERS.length)}`, [rowToValues(row)]);
+        }
         delete row._pendingSheet;
         synced++;
         saveLocalStore(store);
@@ -1263,30 +1376,59 @@ async function cmdAdd(flags, ctxBase = {}) {
   flags = cond.flags;
   const config = ctxBase.config || loadConfig();
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : 'sheet';
-  const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets });
+  const dryRun = Boolean(flags['dry-run']);
+  const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets, readOnly: dryRun, loadHistory: false });
   const store = loaded.store;
+  const historyStart = store.history.length;
+  const persistAdd = async (row, upsert = false) => {
+    if (dryRun && storeMode === 'sheet') {
+      const failure = loaded.sheetError ? loaded.sheetFailure || classifySheetError(new Error(loaded.sheetError), config) : null;
+      console.log(JSON.stringify({ ok: !failure, dryRun, id: row.id, ...failure }));
+      return failure ? 3 : 0;
+    }
+    const ctx = { ...loaded, storeMode, config, store, newHistory: store.history.slice(historyStart) };
+    await persistRow(ctx, row, { previousUpdatedAt: upsert ? row.updatedAt : undefined });
+    return printAddResult(row, store, ctx, config, storeMode, upsert);
+  };
   const now = resolveNow(ctxBase.now);
   const row = rowFromArgs(flags, { now, config });
+  const requiredCheck = normalizeRow(row);
+  if (requiredCheck.missingRequired?.length) {
+    const originalReason = row.statusReason && !row.statusReason.startsWith('必須列不足:')
+      ? `／従来理由: ${row.statusReason}` : '';
+    row.missingRequired = requiredCheck.missingRequired;
+    row.missingRequiredLabel = requiredCheck.missingRequiredLabel;
+    row.status = '止まった';
+    row.statusReason = `${requiredCheck.missingRequiredLabel}${originalReason}`;
+  }
   if (!row.id) throw new Error('--id が必要です');
   assertStatusReason(row.status, row.statusReason);
   const existing = store.items.find((r) => r.id === row.id);
+  // upsert で期限を省略した場合は、既存の有効な期限を消さずに引き継ぐ。
+  if (existing && flags.upsert && !String(row.dueAt || '').trim()) row.dueAt = existing.dueAt;
+  try {
+    assertDueAt(row);
+  } catch (error) {
+    const errors = [error.message || String(error)];
+    console.error(errors[0]);
+    console.log(JSON.stringify({ ok: false, state: '期限なしで差戻し', errors }));
+    return 2;
+  }
   if (existing && !flags.upsert) throw new Error(`同じ依頼IDが既にあります: ${row.id}（--upsert で更新）`);
   if (existing && flags.upsert) {
     Object.assign(existing, row, { nudgeCount: existing.nudgeCount, lastSentAt: existing.lastSentAt, lastSentId: existing.lastSentId });
     appendHistory(store, { id: row.id, status: existing.status, reason: 'upsert', ai: row.ownerAi, pc: currentPcName() });
-    await persistRow({ ...loaded, storeMode, config, store }, existing, { previousUpdatedAt: existing.updatedAt });
-    return printAddResult(existing, store, loaded, config, storeMode, true);
+    return persistAdd(existing, true);
   }
   store.items.push(row);
   appendHistory(store, { id: row.id, status: row.status, reason: row.statusReason || 'add', ai: row.ownerAi, pc: currentPcName() });
   if (row.status === '止まった') {
     await escalate(row, row.statusReason, {
-      config, store, dryRun: Boolean(flags['dry-run']), alerts: [],
+      config, store, dryRun, alerts: [],
       adapterDeps: ctxBase.adapterDeps, spawn: ctxBase.spawn, escalations: [],
     });
   }
-  await persistRow({ ...loaded, storeMode, config, store }, row);
-  return printAddResult(row, store, loaded, config, storeMode);
+  return persistAdd(row);
 }
 
 async function sendApprovalRequest(row, ctx) {
@@ -1785,6 +1927,7 @@ async function cmdReport(flags, ctxBase = {}) {
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : (config.spreadsheetId ? 'sheet' : 'local');
   const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets });
   const { store } = loaded;
+  const scheduleFindings = auditScheduleDeferrals(store.items);
   const now = resolveNow(ctxBase.now);
   const missingOwner = missingOwnerRows(store, now, currentPcName({ hostname: ctxBase.hostname }), {
     pcMap: ctxBase.pcMap || loadFleetPcMap(), pcAliases: config.pcAliases,
@@ -1801,6 +1944,9 @@ async function cmdReport(flags, ctxBase = {}) {
     { title: '成果警告', rows: outcomeWarnings },
   ];
   const lines = ['# followup-ledger 朝の報告', `時刻: ${toIsoJst(now)}`];
+  if (scheduleFindings.length) {
+    lines.push('', '## 先延ばしの点検', '', ...scheduleFindings.map(({ id, field, phrase }) => `- ${id} / ${field} / ${phrase}`));
+  }
   if (store.pendingSync || loaded.sheetError) lines.push(`シート未同期（${store.syncError || loaded.sheetError}）`);
   for (const section of sections) lines.push('', `## ${section.title}`, '', ...(section.rows.length ? reportTable(section.rows) : ['該当なし']));
   const body = `${lines.join('\n')}\n`;
@@ -1808,7 +1954,7 @@ async function cmdReport(flags, ctxBase = {}) {
   atomicText(file, body);
   const key = `followup-morning-${toIsoJst(now).slice(0, 10).replace(/-/g, '')}`;
   const spawns = [];
-  if (flags['kim-inbox'] && !store.history.some((h) => h.id === key && h.reason === 'morning-report')) {
+  if (flags['kim-inbox'] && scheduleFindings.length === 0 && !store.history.some((h) => h.id === key && h.reason === 'morning-report')) {
     const args = [path.join(REPO_ROOT, 'tools', 'kim-inbox.mjs'), '--add', '--kind', 'info', '--force-kind', '--body-file', file, '--dedupe-key', key, '--source', 'followup-ledger'];
     const mock = process.env.FOLLOWUP_ADAPTER === 'mock';
     const dryRun = Boolean(flags['dry-run'] || ctxBase.dryRun);
@@ -1824,9 +1970,9 @@ async function cmdReport(flags, ctxBase = {}) {
       await persistHistory({ ...loaded, storeMode, config });
     }
   }
-  if (flags.json) console.log(JSON.stringify({ file, sections, spawns, pendingSync: store.pendingSync }, null, 2));
+  if (flags.json) console.log(JSON.stringify({ file, sections, scheduleFindings, spawns, pendingSync: store.pendingSync }, null, 2));
   else console.log(body);
-  return 0;
+  return scheduleFindings.length ? 2 : 0;
 }
 
 async function cmdCheck(flags, ctxBase = {}) {
@@ -1837,6 +1983,8 @@ async function cmdCheck(flags, ctxBase = {}) {
   const now = resolveNow(ctxBase.now);
   const alerts = [];
   const quietDue = [];
+  const rowErrors = [];
+  const stoppedForTema = [];
   if (loaded.sheetError || store.pendingSync) {
     alerts.push(`シート未同期（${store.syncError || loaded.sheetError || '理由不明'}）`);
   }
@@ -1917,7 +2065,30 @@ async function cmdCheck(flags, ctxBase = {}) {
     if (isQuietHours(now, config.quietHours) && dueMs <= now.getTime()) {
       quietDue.push(row);
     }
-    await processRow(row, ctx);
+    const previousUpdatedAt = row.updatedAt;
+    try {
+      await processRow(row, ctx);
+    } catch (error) {
+      const code = String(error?.code || '');
+      const message = String(error?.message || error).split(/\r?\n/, 1)[0];
+      if (/^(TEMA_|HANDBACK_)/.test(code)) {
+        const reason = `手間チェック記録不備: ${message}（add --upsert で [TEMA-CHECK] を直すと再開）`;
+        setRowStatus(row, '止まった', reason);
+        appendHistory(store, { id: row.id, status: row.status, reason, at: toIsoJst(now) });
+        stoppedForTema.push(row.id);
+        alerts.push(`手間チェック不備で停止: ${row.id}`);
+      } else {
+        const detail = `行の処理に失敗: ${row.id}: ${message}`;
+        rowErrors.push({ id: row.id, code, message });
+        alerts.push(detail);
+        console.error(detail);
+      }
+      try {
+        await persistRow(ctx, row, { previousUpdatedAt });
+      } catch (persistError) {
+        alerts.push(`行の保存に失敗: ${row.id}: ${String(persistError?.message || persistError).split(/\r?\n/, 1)[0]}`);
+      }
+    }
   }
 
   const missingOwner = [];
@@ -1977,6 +2148,8 @@ async function cmdCheck(flags, ctxBase = {}) {
     nudges: ctx.nudges,
     escalations: ctx.escalations,
     approvals: ctx.approvals,
+    rowErrors,
+    stoppedForTema,
   };
   if (flags.json) console.log(JSON.stringify(summary, null, 2));
   else {
@@ -2235,6 +2408,76 @@ async function cmdAlert(flags, ctxBase = {}) {
   return 0;
 }
 
+// Import only reviewed open rows. This path never invokes adapters, escalation, or jobs.
+export function validateMigration(rows, existing) {
+  const errors = [], accepted = [], skipped = [];
+  const ids = new Set(existing.map(r => r.id));
+  const fingerprint = r => `${r.caseName || ''}\n${r.task || ''}`.replace(/\s+/g, '').toLowerCase();
+  const tasks = new Set(existing.map(fingerprint));
+  for (const source of rows) {
+    const row = normalizeRow(source, { validateRequired: false });
+    if (ids.has(row.id) || tasks.has(fingerprint(row))) { skipped.push(row.id); continue; }
+    const missing = ['id', 'task', 'to', 'requestedAt', 'doneWhen', 'ownerAi', 'ownerPc', 'dueAt', 'nextCheckAt', 'requestedBy', 'note'].filter(k => !String(row[k] || '').trim());
+    if (missing.length || !['依頼中', '承認待ち', '止まった'].includes(row.status) || !row.statusReason || row.channel !== 'manual' || row.requestKind === 'automation' || row.outcomeSource || ['dueAt', 'nextCheckAt', 'requestedAt'].some(k => !Number.isFinite(Date.parse(row[k])))) {
+      errors.push({ id: row.id, missing, reason: '移行は出典・期限・担当のある未完行のみ。manual・自動実行なし。' }); continue;
+    }
+    ids.add(row.id); tasks.add(fingerprint(row)); accepted.push(row);
+  }
+  return { accepted, skipped, errors };
+}
+async function cmdMigrate(flags, ctxBase = {}) {
+  if (!flags.file) throw new Error('--file が必要です');
+  const rows = JSON.parse(fs.readFileSync(String(flags.file), 'utf8'));
+  if (!Array.isArray(rows)) throw new Error('移行入力は配列です');
+  const config = ctxBase.config || loadConfig();
+  if (await cmdDoctor({ json: true }, { ...ctxBase, config }) !== 0) return 3;
+  const loaded = await loadStore({ storeMode: 'sheet', config, sheets: ctxBase.sheets });
+  if (loaded.sheetError || !loaded.sheets) return 3;
+  if (flags['merge-into']) {
+    if (rows.length !== 1) throw new Error('merge-into は出典1件ずつ照合します');
+    const previous = loaded.store.items.find(r => r.id === String(flags['merge-into']));
+    if (!previous || previous.status === '完了') throw new Error('統合先は既存の未完行のみ');
+    const source = rows[0];
+    const merged = { ...previous, note: `${previous.note || ''}\n${source.note || ''}`.trim(), statusReason: previous.statusReason || '出典を照合して既存の未完行へ統合' };
+    for (const key of ['dueAt', 'ownerAi', 'ownerPc', 'nextCheckAt']) if (!merged[key]) merged[key] = source[key];
+    if (!Number.isFinite(Date.parse(merged.requestedAt)) && Number.isFinite(Date.parse(source.requestedAt))) merged.requestedAt = source.requestedAt;
+    if (Number.isFinite(Date.parse(source.nextCheckAt)) && Date.parse(source.nextCheckAt) < Date.parse(merged.nextCheckAt)) merged.nextCheckAt = source.nextCheckAt;
+    // Validate metadata without changing the existing execution channel or status.
+    const check = validateMigration([{ ...merged, channel: 'manual', requestKind: 'ai', outcomeSource: '' }], []);
+    if (check.errors.length || !source.note) { console.log(JSON.stringify(check)); return 2; }
+    if (flags['dry-run']) { console.log(JSON.stringify({ mergeInto: previous.id, dryRun: true, merged })); return 0; }
+    if (previous.note?.includes(source.note)) { console.log(JSON.stringify({ imported: 0, alreadyLinked: previous.id })); return 0; }
+    const freshValues = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+    const fresh = freshValues.map(valuesToRow).filter(r => r.id === previous.id);
+    if (fresh.length !== 1 || fresh[0].updatedAt !== previous.updatedAt) throw new Error('統合先が更新されました。再読して照合してください');
+    appendHistory(loaded.store, { id: merged.id, status: merged.status, reason: 'reviewed-source-merge: ' + source.note, ai: 'Codex', pc: currentPcName() });
+    await persistRow({ ...loaded, storeMode: 'sheet', config }, merged, { previousUpdatedAt: previous.updatedAt });
+    if (merged._pendingSheet) return 3;
+    const readback = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+    const found = readback.map(valuesToRow).filter(r => r.id === merged.id);
+    if (found.length !== 1 || FIELDS.some(k => String(found[0][k] ?? '') !== String(merged[k] ?? ''))) throw new Error('統合の読み戻し不一致');
+    console.log(JSON.stringify({ imported: 1, mergeInto: merged.id, externalActions: 0 })); return 0;
+  }
+  const plan = validateMigration(rows, loaded.store.items);
+  if (plan.errors.length || flags['dry-run']) { console.log(JSON.stringify({ ...plan, dryRun: true })); return plan.errors.length ? 2 : 0; }
+  let imported = 0;
+  for (const row of plan.accepted) {
+    // Re-read immediately before writing; do not overwrite a newly added peer row.
+    const fresh = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+    if (!validateMigration([row], fresh.map(valuesToRow)).accepted.length) continue;
+    loaded.store.items.push(row);
+    appendHistory(loaded.store, { id: row.id, status: row.status, reason: 'reviewed-migration: ' + row.note, ai: 'Codex', pc: currentPcName() });
+    await persistRow({ ...loaded, storeMode: 'sheet', config }, row);
+    if (row._pendingSheet) return 3;
+    const readback = await loaded.sheets.get(config.spreadsheetId, `${quoteTab(LEDGER_TAB)}!A2:${columnLetter(HEADERS.length)}`);
+    const found = readback.map(valuesToRow).filter(r => r.id === row.id);
+    if (found.length !== 1 || FIELDS.some(k => String(found[0][k] ?? '') !== String(row[k] ?? ''))) throw new Error('移行の読み戻し不一致: ' + row.id);
+    imported++;
+  }
+  console.log(JSON.stringify({ imported, skipped: plan.skipped, externalActions: 0 }));
+  return 0;
+}
+
 export async function main(argv = process.argv.slice(2), ctxBase = {}) {
   const parsed = parseArgs(argv);
   const cmd = parsed._[0] || 'status';
@@ -2244,9 +2487,13 @@ export async function main(argv = process.argv.slice(2), ctxBase = {}) {
     case 'init': return cmdInit(flags);
     case 'add': return cmdAdd(flags, ctx);
     case 'doctor': return cmdDoctor(flags, ctx);
+    case 'migrate': return cmdMigrate(flags, ctx);
     case 'sync': return cmdSync(flags, ctx);
     case 'run':
-    case 'check': await cmdCheck(flags, ctx); return 0;
+    case 'check': {
+      const summary = await cmdCheck(flags, ctx);
+      return summary.rowErrors.length ? 1 : 0;
+    }
     case 'nudge': return cmdNudge(flags, ctx);
     case 'complete': return cmdComplete(flags, ctx);
     case 'status': return cmdStatus(flags, ctx);

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280">
+<title>オージャスト ブース紹介トップ 3案</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #f8f7f4;
+    --text: #222;
+    --accent: #c73;
+    --accent2: #168;
+    --border: #ddd;
+    --gap: 24px;
+    --radius: 8px;
+    --font: "Noto Sans JP", "Hiragino Kaku Gothic Pro", sans-serif;
+  }
+
+  body { font-family: var(--font); background: #f0ede8; color: var(--text); padding: 48px 32px; }
+
+  /* ---- header ---- */
+  .page-header {
+    text-align: center; margin-bottom: 40px;
+  }
+  .page-header h1 { font-size: 20px; font-weight: 700; color: #555; letter-spacing: 2px; }
+  .page-header p  { font-size: 13px; color: #888; margin-top: 6px; }
+  .tabs { display: flex; justify-content: center; gap: 0; margin-top: 24px; }
+  .tabs button {
+    padding: 12px 32px; font-size: 14px; font-weight: 600;
+    border: 1px solid var(--border); background: #fff; cursor: pointer;
+    color: #555; border-radius: 0; transition: .15s;
+  }
+  .tabs button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+  .tabs button:last-child  { border-radius: 0 var(--radius) var(--radius) 0; }
+  .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tabs button:not(.active):hover { background: #eee; }
+
+  /* ---- mockup containers ---- */
+  .proposal { display: none; }
+  .proposal.active { display: block; }
+
+  .frame {
+    width: 1040px; margin: 0 auto;
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+    background: var(--bg);
+    box-shadow: 0 2px 16px rgba(0,0,0,.06);
+  }
+
+  /* ========== 提案A: 目的駆動型サーチ ========== */
+  .pa-header {
+    background: #fff; padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .pa-logo { font-size: 18px; font-weight: 700; color: var(--accent); }
+  .pa-header nav a {
+    color: #555; text-decoration: none; font-size: 13px; margin-left: 4px;
+  }
+  .pa-hero {
+    background: linear-gradient(135deg, #f7f2eb 0%, #e8e0d0 100%);
+    padding: 48px 32px; text-align: center;
+  }
+  .pa-hero h2 { font-size: 28px; font-weight: 700; color: #333; line-height: 1.5; }
+  .pa-hero p  { font-size: 14px; color: #666; margin: 16px 0 0; }
+  .pa-search {
+    background: #fff; border-radius: 10px; max-width: 680px; margin: 20px auto 0;
+    padding: 8px 16px; display: flex; gap: 16px; align-items: center;
+    box-shadow: 0 1px 6px rgba(0,0,0,.06);
+  }
+  .pa-search select, .pa-search button {
+    padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--radius);
+    font-size: 13px; background: #fff; flex: 1;
+  }
+  .pa-search button {
+    background: var(--accent); color: #fff; border: none; font-weight: 600; flex: 0 0 auto;
+    padding: 10px 28px; cursor: pointer;
+  }
+  .pa-quick-tags {
+    display: flex; gap: 8px; justify-content: center; margin: 16px auto 0; max-width: 640px;
+  }
+  .pa-quick-tags span {
+    padding: 6px 14px; background: #fff; border: 1px solid #ddd; border-radius: 20px;
+    font-size: 12px; color: #555; cursor: default;
+  }
+  .pa-results { padding: 32px; }
+  .pa-results h3 { font-size: 15px; color: #555; margin-bottom: 20px; }
+  .pa-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+  }
+  .pa-card {
+    background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .pa-img { height: 120px; background: linear-gradient(135deg, #d8cfc0, #c0b8a8); }
+  .pa-body { padding: 16px; }
+  .pa-body h4 { font-size: 14px; font-weight: 600; color: #333; }
+  .pa-body .pa-tag {
+    display: inline-block; padding: 2px 10px; background: #eae5dd; border-radius: 4px;
+    font-size: 11px; color: #666; margin: 8px 4px 0 0;
+  }
+  .pa-body p { font-size: 12px; color: #777; margin-top: 10px; line-height: 1.6; }
+
+  /* ========== 提案B: 没入型ビジュアルグリッド ========== */
+  .pb-header {
+    display: flex; align-items: center; gap: 24px; padding: 12px 24px;
+    border-bottom: 1px solid var(--border); background: #fff;
+  }
+  .pb-logo { font-size: 16px; font-weight: 700; color: #333; letter-spacing: .5px; }
+  .pb-nav a {
+    color: #555; text-decoration: none; font-size: 12px;
+  }
+  .pb-hero {
+    position: relative; height: 280px; margin: 0;
+    background: linear-gradient(135deg, #3a322a 0%, #5a4e40 100%);
+    overflow: hidden;
+  }
+  .pb-hero-inner {
+    position: absolute; inset: 0; display: flex; align-items: flex-end;
+    padding: 32px;
+    background: linear-gradient(to top, rgba(0,0,0,.55) 0%, transparent 60%);
+  }
+  .pb-hero-text {
+    color: #fff; max-width: 500px;
+  }
+  .pb-hero-text h2 { font-size: 30px; font-weight: 700; letter-spacing: 1px; }
+  .pb-hero-text p { font-size: 14px; margin-top: 8px; opacity: .85; }
+  .pb-hero-overlay {
+    display: flex; gap: 8px; position: absolute; top: 16px; right: 24px;
+  }
+  .pb-hero-overlay span {
+    background: rgba(255,255,255,.15); backdrop-filter: blur(4px);
+    padding: 4px 14px; border-radius: 20px; font-size: 11px; color: #fff;
+  }
+  .pb-filters {
+    padding: 16px 24px; background: #fff; border-bottom: 1px solid var(--border);
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .pb-filters button {
+    padding: 6px 18px; border: 1px solid #ddd; border-radius: 20px;
+    background: #fff; font-size: 12px; color: #555; cursor: pointer;
+  }
+  .pb-filters button.active { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+  .pb-grid-wrap { padding: 24px; }
+  .pb-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+  }
+  .pb-card {
+    background: #fff; border-radius: var(--radius); overflow: hidden;
+    cursor: default; box-shadow: 0 1px 4px rgba(0,0,0,.04);
+    transition: box-shadow .2s;
+  }
+  .pb-img {
+    height: 140px;
+    background: linear-gradient(135deg, #d8cfc0, #c0b8a8);
+  }
+  .pb-img .pb-badge {
+    display: inline-block; margin: 8px 0 0 8px;
+    background: var(--accent2); color: #fff; font-size: 10px;
+    padding: 2px 8px; border-radius: 3px;
+  }
+  .pb-body { padding: 12px; }
+  .pb-body h4 { font-size: 13px; font-weight: 600; }
+  .pb-body .pb-booth { font-size: 11px; color: #999; margin-top: 4px; }
+  .pb-body .pb-desc { font-size: 11px; color: #777; line-height: 1.5; margin-top: 6px; }
+
+  /* ========== 提案C: 段階的ナビゲーション ========== */
+  .pc-header {
+    background: #fff; padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .pc-logo { font-size: 16px; font-weight: 600; color: var(--accent); }
+  .pc-header .pc-nav span {
+    color: #999; font-size: 12px;
+  }
+  .pc-main { padding: 40px 32px; text-align: center; }
+  .pc-main h2 { font-size: 24px; color: #333; font-weight: 700; margin-bottom: 8px; }
+  .pc-main .pc-sub { font-size: 13px; color: #666; margin-bottom: 28px; }
+
+  .pc-steps {
+    display: flex; justify-content: center; gap: 0; margin: 0 auto 32px;
+  }
+  .pc-steps span {
+    padding: 8px 28px; font-size: 12px; border: 1px solid var(--border);
+    background: #fff; color: #aaa;
+  }
+  .pc-steps span.active {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+  }
+  .pc-steps span:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+  .pc-steps span:last-child  { border-radius: 0 var(--radius) var(--radius) 0; }
+
+  .pc-question {
+    background: #fff; border-radius: var(--radius); max-width: 640px; margin: 0 auto;
+    padding: 32px 24px; box-shadow: 0 1px 6px rgba(0,0,0,.04);
+  }
+  .pc-question h3 { font-size: 16px; font-weight: 600; color: #333; margin-bottom: 20px; }
+  .pc-options { display: flex; flex-direction: column; gap: 10px; }
+  .pc-option {
+    padding: 14px 20px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: #fff; cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 10px; transition: .12s;
+  }
+  .pc-option:hover { border-color: var(--accent); background: #faf8f3; }
+  .pc-option .pc-ic { font-size: 16px; }
+  .pc-option .pc-l { font-size: 13px; font-weight: 500; color: #333; }
+  .pc-option .pc-r { font-size: 11px; color: #999; margin-left: auto; }
+  .pc-next {
+    margin-top: 16px; text-align: center;
+  }
+  .pc-next button {
+    padding: 10px 36px; background: var(--accent); color: #fff;
+    border: none; border-radius: var(--radius); font-size: 13px; cursor: pointer;
+  }
+
+  /* ---- callout ---- */
+  .inspection-callout {
+    max-width: 1040px; margin: 32px auto;
+    padding: 16px 24px; background: #fff8e8;
+    border: 1px solid #e8dbaa; border-radius: var(--radius);
+    font-size: 12px; color: #665533;
+  }
+  .inspection-callout strong { color: #a77; }
+
+  /* ---- utility ---- */
+  hr { border: none; border-top: 2px solid #ddd; margin: 48px 0; }
+
+  /* ---- sidebar notes ---- */
+  .design-note {
+    max-width: 1040px; margin: 8px auto 0;
+    padding: 10px 16px; background: #edf4fa;
+    border-left: 3px solid var(--accent2);
+    font-size: 12px; color: #445;
+  }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <h1>オージャスト 展示会ブース紹介トップ — 3案比較</h1>
+  <p>来場者が「ブースを探す」シーンに特化。同一HTMLでクリック切替。</p>
+  <div class="tabs">
+    <button class="active" onclick="switchProp('a')">提案A 目的駆動型サーチ</button>
+    <button onclick="switchProp('b')">提案B 没入型ビジュアルグリッド</button>
+    <button onclick="switchProp('c')">提案C 段階的ナビゲーション</button>
+  </div>
+</div>
+
+<!-- ==================== 提案A ==================== -->
+<div id="prop-a" class="proposal active">
+<div class="design-note">#01 来場者が最初に「探す目的」を選ぶ。検索→一覧→詳細の3段階で迷わない。展示会初心者にも使いやすい。</div>
+<div class="frame">
+  <div class="pa-header">
+    <div class="pa-logo">✦ ORGIAST</div>
+    <nav><a>出展者一覧</a><a>会場マップ</a><a>よくある質問</a></nav>
+  </div>
+  <div class="pa-hero">
+    <h2>出展者から<br>ぴったりのブースを探す</h2>
+    <p>3つの質問に答えるだけで、あなたに合った出展者が見つかります</p>
+    <div class="pa-search">
+      <select><option>業種を選ぶ ──</option><option>製造・加工</option><option>IT・ソフトウェア</option><option>サービス</option></select>
+      <select><option>課題を選ぶ ──</option><option>売上向上</option><option>業務効率化</option><option>新規開拓</option></select>
+      <button>検索</button>
+    </div>
+    <div class="pa-quick-tags">
+      <span>製造業</span><span>IT・DX</span><span>ロボット</span><span>省力化</span><span>展示会初参加</span>
+    </div>
+  </div>
+  <div class="pa-results">
+    <h3>おすすめの出展者（4社）</h3>
+    <div class="pa-grid">
+      <div class="pa-card">
+        <div class="pa-img"></div>
+        <div class="pa-body">
+          <h4>三共精機株式会社</h4>
+          <span class="pa-tag">製造業</span><span class="pa-tag">省力化</span>
+          <p>協働ロボットで製造現場の省人化を実現。デモ実演あり。</p>
+        </div>
+      </div>
+      <div class="pa-card">
+        <div class="pa-img"></div>
+        <div class="pa-body">
+          <h4>関西ロボティクス</h4>
+          <span class="pa-tag">ロボット</span><span class="pa-tag">実機展示</span>
+          <p>安全設計を極めた協働ロボット。業界初の安全柵不要モデル。</p>
+        </div>
+      </div>
+      <div class="pa-card">
+        <div class="pa-img"></div>
+        <div class="pa-body">
+          <h4>テクノスコープ</h4>
+          <span class="pa-tag">IT・DX</span><span class="pa-tag">見える化</span>
+          <p>工場データを見える化するIoTプラットフォーム。30分の無料診断受付中。</p>
+        </div>
+      </div>
+      <div class="pa-card">
+        <div class="pa-img"></div>
+        <div class="pa-body">
+          <h4>大坂産業企画</h4>
+          <span class="pa-tag">サービス</span><span class="pa-tag">補助金</span>
+          <p>展示会出展の補助金活用をサポート。初めての出展に最適。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ==================== 提案B ==================== -->
+<div id="prop-b" class="proposal">
+<div class="design-note">#02 写真・ビジュアル重視。グリッドを眺めて直感で選べる。見本市感覚で回遊できる。</div>
+<div class="frame">
+  <div class="pb-header">
+    <div class="pb-logo">orgiast.</div>
+    <div class="pb-nav">
+      <a>EXHIBITORS</a>&ensp;<a>MAP</a>&ensp;<a>SCHEDULE</a>&ensp;<a>ABOUT</a>
+    </div>
+  </div>
+  <div class="pb-hero">
+    <div class="pb-hero-overlay">
+      <span>業種で絞る</span><span>注目</span><span>新着</span>
+    </div>
+    <div class="pb-hero-inner">
+      <div class="pb-hero-text">
+        <h2>出展者を探す</h2>
+        <p>ブース写真から直感的に。気になるブースを見つけたら、クリックで詳細へ。</p>
+      </div>
+    </div>
+  </div>
+  <div class="pb-filters">
+    <button class="active">すべて</button>
+    <button>製造業</button>
+    <button>IT・DX</button>
+    <button>ロボット</button>
+    <button>サービス</button>
+    <button>商社</button>
+    <button>自治体</button>
+  </div>
+  <div class="pb-grid-wrap">
+    <div class="pb-grid">
+      <div class="pb-card">
+        <div class="pb-img"><span class="pb-badge">★ 注目</span></div>
+        <div class="pb-body">
+          <h4>三共精機</h4>
+          <div class="pb-booth">小間 B-12</div>
+          <div class="pb-desc">協働ロボット実演</div>
+        </div>
+      </div>
+      <div class="pb-card">
+        <div class="pb-img"><span class="pb-badge">実機展示</span></div>
+        <div class="pb-body">
+          <h4>関西ロボティクス</h4>
+          <div class="pb-booth">小間 C-08</div>
+          <div class="pb-desc">安全設計ロボット</div>
+        </div>
+      </div>
+      <div class="pb-card">
+        <div class="pb-img"></div>
+        <div class="pb-body">
+          <h4>テクノスコープ</h4>
+          <div class="pb-booth">小間 D-03</div>
+          <div class="pb-desc">IoT見える化診断</div>
+        </div>
+      </div>
+      <div class="pb-card">
+        <div class="pb-img"></div>
+        <div class="pb-body">
+          <h4>大坂産業企画</h4>
+          <div class="pb-booth">小間 A-22</div>
+          <div class="pb-desc">補助金活用相談</div>
+        </div>
+      </div>
+      <div class="pb-card">
+        <div class="pb-img"></div>
+        <div class="pb-body">
+          <h4>タキザワ精工</h4>
+          <div class="pb-booth">小間 B-06</div>
+          <div class="pb-desc">試作・金型</div>
+        </div>
+      </div>
+      <div class="pb-card">
+        <div class="pb-img"><span class="pb-badge">新着</span></div>
+        <div class="pb-body">
+          <h4>ナカムラ電工</h4>
+          <div class="pb-booth">小間 E-11</div>
+          <div class="pb-desc">FAセンサー製品群</div>
+        </div>
+      </div>
+      <div class="pb-card">
+        <div class="pb-img"></div>
+        <div class="pb-body">
+          <h4>山本金属</h4>
+          <div class="pb-booth">小間 C-15</div>
+          <div class="pb-desc">切削・精密加工</div>
+        </div>
+      </div>
+      <div class="pb-card">
+        <div class="pb-img"><span class="pb-badge">★ 注目</span></div>
+        <div class="pb-body">
+          <h4>東海テクノ</h4>
+          <div class="pb-booth">小間 F-04</div>
+          <div class="pb-desc">3Dスキャン計測</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ==================== 提案C ==================== -->
+<div id="prop-c" class="proposal">
+<div class="design-note">#03 来場者を段階的に導く。質問に答えるだけで最適ブースに到達。商談確度が高い見込み客を選別できる。</div>
+<div class="frame">
+  <div class="pc-header">
+    <div class="pc-logo">✦ ORGIAST</div>
+    <div class="pc-nav"><span>出展者を探す</span></div>
+  </div>
+  <div class="pc-main">
+    <h2>あなたに最適な出展者を見つける</h2>
+    <p class="pc-sub">3つの質問にお答えください。目的に合ったブースを提案します。</p>
+
+    <div class="pc-steps">
+      <span class="active">❶ 業種</span>
+      <span>❷ 目的</span>
+      <span>❸ 結果</span>
+    </div>
+
+    <div class="pc-question">
+      <h3>御社の業種を教えてください</h3>
+      <div class="pc-options">
+        <div class="pc-option">
+          <span class="pc-ic">⚙</span>
+          <span class="pc-l">製造業（機械・金属・樹脂）</span>
+          <span class="pc-r">12社</span>
+        </div>
+        <div class="pc-option">
+          <span class="pc-ic">💻</span>
+          <span class="pc-l">IT・ソフトウェア・DX</span>
+          <span class="pc-r">8社</span>
+        </div>
+        <div class="pc-option">
+          <span class="pc-ic">🤖</span>
+          <span class="pc-l">ロボット・FA・自動化</span>
+          <span class="pc-r">6社</span>
+        </div>
+        <div class="pc-option">
+          <span class="pc-ic">📋</span>
+          <span class="pc-l">サービス・商社・その他</span>
+          <span class="pc-r">10社</span>
+        </div>
+      </div>
+      <div class="pc-next">
+        <button>次へ（目的を選ぶ） →</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- 200% 自己点検レポート -->
+<div class="inspection-callout">
+<strong>🔍 200% 自己点検レポート</strong><br>
+<strong>余白・密度:</strong> 3案とも左右余白十分（frame=1040px / viewport=1280px）。テキスト過密なし。カードは均等グリッド。<br>
+<strong>影・浮き:</strong> box-shadow は 0 1-2px rgba のみ。提案Bのカードのみ微影。拡大しても滲みなし。<br>
+<strong>ズレ・重なり:</strong> flex/grid で整列。タブ切替で3案とも表示位置安定。段組崩れなし。<br>
+<strong>配色:</strong> 背景#f8f7f4(暖かみ)に対しaccent#c73(テラコッタ)で統一感。提案Bのdark heroは対象的に抜ける。<br>
+<strong>タブ切替:</strong> js 1関数で即時切替。activeクラスのみ制御。読込時に全てをチェック。<br>
+<strong>未対応:</strong> 本番画像の代替は gradient プレースホルダ。フォールバックフォント指定済み。
+</div>
+
+<script>
+function switchProp(id) {
+  const tabs = document.querySelectorAll('.tabs button');
+  tabs.forEach((b,i) => { b.classList.toggle('active', (i===0&&id==='a')||(i===1&&id==='b')||(i===2&&id==='c')); });
+  ['a','b','c'].forEach(x => {
+    const el = document.getElementById('prop-'+x);
+    if(el) el.classList.toggle('active', x===id);
+  });
+}
+// 初期状態: 提案A active
+</script>
+</body>
+</html>

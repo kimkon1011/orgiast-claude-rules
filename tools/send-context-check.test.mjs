@@ -98,12 +98,13 @@ test('LINE履歴取得エラーはレスポンス本文を含む', async t => {
 });
 test('DiscordユーザーIDは404時にDMチャンネルを作って履歴を読む', async t => {
   const home=tmp(t); fs.mkdirSync(path.join(home,'.claude')); fs.writeFileSync(path.join(home,'.claude','orgiast-discord-bot-token.txt'),'token');
+  const timestamp = new Date(Date.now() - 86400000).toISOString();
   const calls=[];
   const result=await fetchHistory('discord','1423319951980232744',{home,fetchImpl:async (url,init={})=>{
     calls.push({url:String(url),init});
     if(calls.length===1) return new Response('not found',{status:404});
     if(calls.length===2) return Response.json({id:'dm-1'});
-    return Response.json([{id:'m1',timestamp:'2026-11-10T00:00:00.000Z',author:{bot:false,username:'satou'},content:'了解です'}]);
+    return Response.json([{id:'m1',timestamp,author:{bot:false,username:'satou'},content:'了解です'}]);
   }});
   assert.equal(result.target,'dm-1');
   assert.equal(JSON.parse(calls[1].init.body).recipient_id,'1423319951980232744');
@@ -232,6 +233,8 @@ test('--intended-change 無しのマーカーはintendedChangesをundefinedの�
 });
 test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:draftsを指定する', async t => {
   const home = tmp(t);
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
   const calls = [];
   const result = await fetchHistory('gmail', 'client@example.com', {
     home,
@@ -253,7 +256,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-sent',
               labelIds: ['SENT'],
-              internalDate: String(Date.now() - 25 * 86400000), // 25 days ago (within 30-day window)
+              internalDate: String(now - 3 * dayMs),
               payload: {
                 headers: [
                   { name: 'From', value: 'seisaku-team@orgiast.jp' },
@@ -265,7 +268,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-recv',
               labelIds: ['INBOX'],
-              internalDate: String(Date.now() - 24 * 86400000), // 24 days ago
+              internalDate: String(now - 2 * dayMs),
               payload: {
                 headers: [
                   { name: 'From', value: 'client@example.com' },
@@ -277,7 +280,7 @@ test('Gmail履歴取得はDRAFTメッセージを除外し検索時に-in:drafts
             {
               id: 'm-draft',
               labelIds: ['DRAFT'],
-              internalDate: String(Date.now() - 23 * 86400000), // 23 days ago
+              internalDate: String(now - 1 * dayMs),
               payload: {
                 headers: [
                   { name: 'From', value: 'seisaku-team@orgiast.jp' },
@@ -379,7 +382,7 @@ test('resolveKimApprovedRecipient はメンバーディレクトリの社内メ�
   assert.equal(result.source,'discord-member-directory');
 });
 
-test('resolveKimApprovedRecipient はディレクトリにないDiscord ID（個別DM）も社内扱いにする（2026-12-05）', async () => {
+test('resolveKimApprovedRecipient はディレクトリにないDiscord IDも社内扱いで許可する（全てのDiscordは社内: 2026-12-05 変更）', async () => {
   const result=await resolveKimApprovedRecipient('discord','111111111111111111',{
     internalSenders: loadInternalSenders(),
     getDiscordMembersImpl: async () => [],

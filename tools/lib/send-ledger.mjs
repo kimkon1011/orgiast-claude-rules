@@ -208,6 +208,21 @@ function isUnframedLetter(text, body) {
   return !rest || /^(?:日本語訳|訳|Translation|【|---)/.test(rest);
 }
 
+function recipientCount(text) {
+  const value = text.normalize('NFKC').match(/(\d+|[一二三四五六七八九十]+)\s*(?:社|通|件|名|人|か所|箇所)/)?.[1];
+  if (!value) return null;
+  if (/^\d+$/.test(value)) return Number.isSafeInteger(Number(value)) ? Number(value) : 1;
+  const digit = c => '〇一二三四五六七八九'.indexOf(c);
+  const parts = value.match(/^([一二三四五六七八九]?)十([一二三四五六七八九]?)$/);
+  if (parts) return (parts[1] ? digit(parts[1]) : 1) * 10 + (parts[2] ? digit(parts[2]) : 0);
+  return value.length === 1 ? digit(value) : 1;
+}
+
+export function recipientKey({ to, toName, channel }) {
+  const mail = addresses(to);
+  return mail.length ? mail.join(',') : normalizeChannel(channel || 'beeper') + ':' + normalizeRecipient(String(to || '') || toName || '宛先未確認');
+}
+
 export async function verifyApproval(input, cfg, deps, now) {
   const a = input.approval || input;
   const approval = { chatID: a.chatID, chatTitle: a.chatTitle || a.chatID, approvalMessageID: a.approvalMessageID,
@@ -236,6 +251,9 @@ export async function verifyApproval(input, cfg, deps, now) {
   const delta = ms(messageAt(reply)) - ms(messageAt(shown));
   if (!Number.isFinite(delta) || delta <= 0 || delta > cfg.approvalMaxAgeHours * 3600000 || ms(messageAt(reply)) > ms(now)) return fail('提示と承認の時系列・有効期間が不正です');
   const between = messages.filter(m => !m.isDeleted && ms(messageAt(m)) > ms(messageAt(shown)) && ms(messageAt(m)) < ms(messageAt(reply)));
+  const confirmation = between.findLast(m => isAi(m, cfg)
+    && /(?:送って|送信|送り|送る).*(?:よいですか|良いですか|いいですか|大丈夫ですか|ますか|ましょうか|[?？])/.test(messageText(m)));
+  approval.recipientLimit = recipientCount(approval.kimQuote) ?? recipientCount(messageText(confirmation)) ?? 1;
   const classification = classifyKimReply(messageText(reply), { directlyAfterShow: between.length === 0 });
   // The shared classifier does not classify every colloquial edit/send spelling.
   const edit = /外して|除いて|削って|削除して|訂正|追記|追加して/.test(messageText(reply));
@@ -272,7 +290,7 @@ export async function verifyApproval(input, cfg, deps, now) {
     approval: { ...approval, verifiedAt: iso(now), kind: 'full' } };
 }
 export function createEntry(input, verified, cfg, now) {
-  const id = `sl-${jst(verified.approval.approvalAt || now).date}-${bodyHash(`${verified.approval.chatID}:${verified.approval.approvalMessageID}`).slice(0, 8)}`;
+  const id = `sl-${jst(verified.approval.approvalAt || now).date}-${bodyHash(`${verified.approval.chatID}:${verified.approval.approvalMessageID}:${recipientKey(input)}`).slice(0, 8)}`;
   return { id, channel: normalizeChannel(input.channel || 'beeper'), to: input.to || '', cc: input.cc || [], toName: input.toName || String(input.to || '宛先未確認'),
     from: input.from || cfg.mailboxes[0], subject: normalizeSubject(input.subject), threadId: input.threadId || '', draftId: input.draftId || '',
     bodyText: input.bodyText || '', bodyHash: hashBody(input.bodyText), caseName: input.caseName || '', targetName: input.targetName || '', approval: verified.approval,

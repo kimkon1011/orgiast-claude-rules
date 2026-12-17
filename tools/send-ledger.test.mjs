@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { registerApproval, executeEntry, blockEntry, watchOnce, autoIntake, resolveEntry, replay, withLedgerLock, loadLedger, writeAtomic, reserveApprovals, main, setAddress, escalate } from './send-ledger.mjs';
+import { registerApproval, executeEntry, blockEntry, watchOnce, autoIntake, resolveEntry, replay, withLedgerLock, loadLedger, writeAtomic, reserveApprovals, main, setAddress, escalate, reverifyEntry } from './send-ledger.mjs';
 import { buildKimPost, itemsOf, emptyLedger, renderStatus } from './lib/send-ledger.mjs';
 import { cfg, clock, scenario, approved } from './test-fixtures/send-ledger/helpers.mjs';
 import { fromOrder } from './send-ledger.mjs';
@@ -13,6 +13,39 @@ import { aiTextHash, readAiSendLogs } from './lib/ai-send-evidence.mjs';
 import { checkKimOp } from './lib/kim-op-check.mjs';
 
 const order = '承認チャット: fixture-chat\n全文提示: shown\n金さんの承認: approval\n経路: mail / 宛先: customer@example.test / CC: copy@example.test / 件名: 展示日程 / 差出人: sender@example.test / スレッド: thread';
+async function needsFullTextScenario() {
+  const s = await approved();
+  s.entry.status = 'needs_full_text';
+  s.entry.statusReason = '旧コードの誤判定';
+  s.entry.approval = { ...s.entry.approval, verifiedAt: null, kind: 'summary_only' };
+  return s;
+}
+test('reverify は needs_full_text の承認を再照合し approved に戻す', async () => {
+  const s = await needsFullTextScenario();
+  const result = await reverifyEntry(s.state, s.entry.id, cfg, s.deps, clock('08:01'), { by: 'tester' });
+  assert.equal(result.entry.status, 'approved');
+  assert.match(result.reason, /^再照合で承認を確認（/);
+  assert.equal(result.entry.approval.kind, 'full'); assert.equal(result.entry.approval.verifiedBy, 'tester');
+});
+test('reverify は送信試行済みの行を変更しない', async () => {
+  const s = await needsFullTextScenario(), before = structuredClone(s.entry);
+  s.entry.sendAttemptAt = clock('08:00'); before.sendAttemptAt = s.entry.sendAttemptAt;
+  const result = await reverifyEntry(s.state, s.entry.id, cfg, s.deps, clock('08:01'));
+  assert.equal(result.reason, '再照合の対象外です'); assert.deepEqual(s.state.items[s.entry.id], before);
+});
+test('reverify は照合 NG なら状態を変更しない', async () => {
+  const s = await needsFullTextScenario(), before = structuredClone(s.entry);
+  s.messages.find(message => message.id === 'approval').text = '送らないで';
+  const result = await reverifyEntry(s.state, s.entry.id, cfg, s.deps, clock('08:01'));
+  assert.equal(result.entry.status, 'needs_full_text'); assert.notEqual(result.reason, before.statusReason);
+  assert.deepEqual(s.state.items[s.entry.id], before);
+});
+test('watch は168時間以内の needs_full_text を再照合し approved に戻す', async () => {
+  const s = await needsFullTextScenario();
+  await watchOnce(s.state, cfg, s.deps, clock('08:01'));
+  assert.equal(s.state.items[s.entry.id].status, 'approved');
+  assert.match(s.state.items[s.entry.id].statusReason, /^再照合で承認を確認（/);
+});
 test('from-order は台帳ID・4行・全角コロン・1行の複合項目を読む', () => {
   assert.deepEqual(parseOrder(' 送信台帳ID ： sl-example  '), { ok: true, id: 'sl-example' });
   const parsed = parseOrder(order.replaceAll(': ', '： ')); assert.equal(parsed.ok, true);

@@ -17,7 +17,7 @@ const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFE
 const iso = now => new Date(now).toISOString();
 const approvalReadOptions = (cfg, deps, now) => ({ listMessages: deps.listMessages,
   maxPages: cfg.scan.maxPagesForApproval ?? 200, limit: cfg.scan.pageSize,
-  notBefore: new Date(Date.parse(now) - (cfg.approvalMaxAgeHours + 2) * 3600000).toISOString() });
+  notBefore: new Date(Date.parse(now) - (cfg.approvalLookbackHours ?? 168) * 3600000).toISOString() });
 export function loadConfig() {
   const optional = url => { try { return readJson(url); } catch (error) { if (error.code !== 'ENOENT') throw error; return {}; } };
   return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)),
@@ -478,6 +478,23 @@ export async function executeEntry(state, id, cfg, deps, now, { dryRun = false }
     return blockEntry(state, id, error.message, code, cfg, deps, deps.clock?.() || now);
   }
 }
+export async function reverifyEntry(state, id, cfg, deps, now, { by } = {}) {
+  const entry = state.items[id];
+  if (!entry) throw Error('台帳IDがありません');
+  const eligible = (entry.status === 'needs_full_text'
+    || entry.status === 'blocked' && entry.blockCode === 'APPROVAL_UNVERIFIED')
+    && !entry.sendAttemptAt && !entry.sent?.messageId;
+  if (!eligible) return { entry, reason: '再照合の対象外です' };
+  const verified = await verifyApproval({ ...entry, ...(by ? { by } : {}) }, cfg, deps, now);
+  if (!verified.ok) return { entry, reason: verified.reason };
+  const reason = `再照合で承認を確認（${verified.reason}）`;
+  state.items[id] = transition(entry, 'approved', reason, now, {
+    approval: verified.approval,
+    blockCode: '',
+    lastKimAt: verified.lastKimAt || entry.lastKimAt,
+  });
+  return { entry: state.items[id], reason };
+}
 export async function watchOnce(state, cfg, deps, now) {
   deps = { ...deps, deferLedgerPosts: true };
   let requests = [];
@@ -502,7 +519,13 @@ export async function watchOnce(state, cfg, deps, now) {
   const pendingIds = itemsOf(state).filter(e => PENDING.has(e.status)).map(e => e.id);
   for (const id of pendingIds) {
     const checkedAt = deps.clock?.() || now;
-    const before = state.items[id];
+    let before = state.items[id];
+    const ageHours = (Date.parse(checkedAt) - Date.parse(before.createdAt)) / 3600000;
+    if (before.status === 'needs_full_text' && !before.sendAttemptAt && !before.sent?.messageId
+      && Number.isFinite(ageHours) && ageHours >= 0 && ageHours <= 168) {
+      await reverifyEntry(state, id, cfg, deps, checkedAt);
+      before = state.items[id];
+    }
     const resolved = await resolveAddress(before, cfg, deps, checkedAt);
     const checked = state.items[id] = await readback(resolved, cfg, deps, checkedAt);
     if (before.status !== checked.status) deps.emit?.(`${iso(checkedAt)} ${id} ${checked.status}`);
@@ -601,6 +624,7 @@ export const HELP = `send-ledger: 承認 → 送信 → 送信実績の読み戻
   request --file <json>
   set-address <id> --to <addrs> [--cc <addrs>] [--thread-id <id>] --by <名前>
   execute <id> [--dry-run]
+  reverify <id> [--by <name>] [--dry-run]
   from-order --file <prompt.txt か order の節> [--dry-run] [--by <名前>]
   block <id> --reason <text> [--code <code>] [--by <name>]
   resolve <id> --status sent_verified|superseded|withdrawn --evidence <messageId> --by <name>
@@ -665,6 +689,10 @@ async function runMain(argv, injected) {
     if (a.command === 'watch') await watchOnce(state, cfg, io, now);
     else if (a.command === 'set-address') await setAddress(state, a.id, { to: a.to, cc: a.cc, threadId: a['thread-id'], by: a.by }, cfg, io, now);
     else if (a.command === 'execute') await executeEntry(state, a.id, cfg, io, now, { dryRun: !!a['dry-run'] });
+    else if (a.command === 'reverify') {
+      const result = await reverifyEntry(state, a.id, cfg, io, now, { by: a.by });
+      console.log(JSON.stringify({ id: result.entry.id, status: result.entry.status, reason: result.reason }));
+    }
     else if (a.command === 'block') { if (!a.reason) throw Error('--reasonが必要です'); await blockEntry(state, a.id, a.reason, a.code, cfg, io, now); }
     else if (a.command === 'resolve') await resolveEntry(state, a.id, a.status, a.evidence, a.by, cfg, io, now);
     else if (a.command === 'approve') {
@@ -682,6 +710,6 @@ async function runMain(argv, injected) {
     await io.save(state, now);
     return a.command === 'execute' && state.items[a.id]?.status === 'blocked' ? 1 : 0;
   };
-  return ['request', 'canary'].includes(a.command) || a['dry-run'] ? run() : withLedgerLock(dir, run);
+  return ['request', 'canary'].includes(a.command) || a['dry-run'] && a.command !== 'reverify' ? run() : withLedgerLock(dir, run);
 }
 if (isEntry(import.meta.url)) main().then(code => { process.exitCode = code; }).catch(e => { console.error(e.message); process.exitCode = 1; });

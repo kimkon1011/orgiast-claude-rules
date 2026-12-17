@@ -172,12 +172,37 @@ export function extractBodyFromShown(text, { to, toName, channel } = {}) {
   const simple = [...plain.matchAll(/【送信文面】\s*\n([\s\S]*?)【ここまで】/g)];
   return simple.length === 1 ? normalizeBody(simple[0][1]) : null;
 }
+function replyTargetID(message) {
+  const value = message?.linkedMessageID ?? message?.replyTo ?? message?.inReplyTo;
+  if (value && typeof value === 'object') return String(value.id ?? value.messageID ?? value.messageId ?? '');
+  return value == null ? '' : String(value);
+}
+function revocationIdentifiers(input) {
+  const identifiers = [input.toName, input.caseName].filter(Boolean).map(String);
+  for (const address of addresses(input.to)) {
+    const [local, domain = ''] = address.toLowerCase().split('@');
+    identifiers.push(local, ...local.split(/[._+-]+/), ...domain.split('.').filter(part => !/^(?:com|co|jp|net|org|test)$/i.test(part)));
+  }
+  const subject = String(input.subject || '').replace(/[\[\]{}()<>「」『』【】（）［］｛｝〈〉《》〔〕]/g, ' ');
+  identifiers.push(...subject.split(/[\s、,。.!！?？:：/\\|・_-]+/));
+  return [...new Set(identifiers.map(value => value.trim()).filter(value => [...value].length >= 4))];
+}
+function isRelatedLaterKimMessage(message, input, shown, reply, messages, cfg) {
+  const target = replyTargetID(message);
+  if (target && [shown.id, reply.id].includes(target)) return true;
+  const text = messageText(message).toLowerCase();
+  if (revocationIdentifiers(input).some(identifier => text.includes(identifier.toLowerCase()))) return true;
+  const afterReply = ms(messageAt(message)) - ms(messageAt(reply));
+  return afterReply > 0 && afterReply <= 3 * 60000
+    && !messages.some(candidate => isAi(candidate, cfg)
+      && ms(messageAt(candidate)) > ms(messageAt(reply)) && ms(messageAt(candidate)) < ms(messageAt(message)));
+}
 export async function verifyApproval(input, cfg, deps, now) {
   const a = input.approval || input;
   const approval = { chatID: a.chatID, chatTitle: a.chatTitle || a.chatID, approvalMessageID: a.approvalMessageID,
     shownMessageID: a.shownMessageID || '', verifiedBy: input.by || 'send-ledger', kind: 'instruction_only' };
   const fail = (reason, kind = 'instruction_only') => ({ ok: false, status: 'needs_full_text', reason, approval: { ...approval, kind, verifiedAt: null } });
-  const notBefore = new Date(ms(now) - (cfg.approvalMaxAgeHours + 2) * 3600000).toISOString();
+  const notBefore = new Date(ms(now) - (cfg.approvalLookbackHours ?? 168) * 3600000).toISOString();
   let messages;
   try { messages = await readChat(a.chatID, { listMessages: deps.listMessages, maxPages: cfg.scan.maxPagesForApproval ?? 200,
     limit: cfg.scan.pageSize, stopAt: a.shownMessageID || a.approvalMessageID, notBefore }); }
@@ -227,7 +252,8 @@ export async function verifyApproval(input, cfg, deps, now) {
   }
   // Later revocations/replacements cannot be bypassed by supplying an old ID.
   const later = messages.filter(m => ms(messageAt(m)) > ms(messageAt(reply)) && ms(messageAt(m)) <= ms(now));
-  if (later.some(m => isKim(m, cfg) && ['REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(messageText(m)).kind))) return fail('承認後に取消・修正指示があります', 'edit');
+  if (later.some(m => isKim(m, cfg) && ['REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(messageText(m)).kind)
+    && isRelatedLaterKimMessage(m, input, shown, reply, messages, cfg))) return fail('承認後に取消・修正指示があります', 'edit');
   if (later.some(m => isAi(m, cfg) && extractShownBlocks(messageText(m)).some(b => sameRecipient(b.recipient, input.toName || String(input.to))))) return fail('後の全文提示があります。最新版の承認が必要です', 'edit');
   return { ok: true, status: 'approved', reason: ['Beeperの全文提示と金さんの承認を照合済み', logReason].filter(Boolean).join('／'), lastKimAt: messageAt(messages.filter(m => isKim(m, cfg) && ms(messageAt(m)) <= ms(now)).at(-1)),
     addressPending: normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length,

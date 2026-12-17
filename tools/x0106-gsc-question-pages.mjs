@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 export const QUESTION_RE = /^(how|what|why|which|best)\s/i;
 const BOOTH_RE = /\b(booth|exhibition|trade\s*show|expo|stand)\b/i;
@@ -82,4 +82,4 @@ function main() {
   console.log(JSON.stringify({ input, matched: manifest.length, out }));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (isEntry(import.meta.url)) main();

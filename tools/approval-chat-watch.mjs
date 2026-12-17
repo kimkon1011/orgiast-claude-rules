@@ -24,6 +24,9 @@ import { auditInterim } from './lib/kaizen-interim-audit.mjs';
 import { splitItems, isDraftApprovalItem, checkOriginalText, formatOriginalFinding, renderCorrectedPresentation } from './lib/original-text-check.mjs';
 import { createOriginalResolver } from './lib/original-text-resolve.mjs';
 import { loadCorrections, recordCorrection, extractLedgerRefs } from './lib/ledger-corrections.mjs';
+import { detectTarget, checkPremiseSources, formatPremiseFinding, PREMISE_EXAMPLE } from './lib/premise-source-check.mjs';
+import { checkCorrectionHead } from './lib/correction-head-check.mjs';
+import { createPremiseJudge } from './lib/premise-check.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -295,7 +298,7 @@ export function renderFeed(state, now = new Date()) {
   const judgment = state.judgmentStats || { total: 0, rejected: 0, ids: [] };
   const out = ['# 承認待ちフィード（ふわチャット）', `今日の LLM 使用 ${usage}/${budget}・保留 ${state.deferredCount || 0}件`, `更新: ${jst(now)} ／ 未決 ${items.length}件`, ''];
   for (const x of items) out.push(`## ${x.id}｜${x.title}`, `- 発生: ${jst(x.firstSeenAt)}（${x.chatName}）`, `- 崩れる期限: ${x.deadlineAt ? jst(x.deadlineAt) : '未記入'}（${x.deadlineBasis}）`, `- 最高段階: ${x.maxStage}`, `- 台帳の照合: ${x.registration === 'registered' ? `登録済み ${x.ledgerRef || ''}`.trim() : x.registration === 'missing' ? '登録漏れ' : '確認中'}`, '');
-  out.push(`暫定ルール: ${(judgment.ids || []).join('・') || '対象なし'} 対象${judgment.total || 0}/差し戻し${judgment.rejected || 0}・K-050 対象${state.originalStats?.total || 0}/差し戻し${state.originalStats?.rejected || 0}`);
+  out.push(`暫定ルール: ${(judgment.ids || []).join('・') || '対象なし'} 対象${judgment.total || 0}/差し戻し${judgment.rejected || 0}・K-050 対象${state.originalStats?.total || 0}/差し戻し${state.originalStats?.rejected || 0}・K-077 対象${state.k077Stats?.total || 0}/差し戻し${state.k077Stats?.rejected || 0}`);
   return out.join('\n') + '\n';
 }
 
@@ -396,6 +399,49 @@ export async function processBatch(messages, { state, now, config, reports, post
       pushBatch(reports, [{ item, reason: `【差し戻し・原文照合 K-050】${codes.join('・')}: ${[...reasons, ...replacements].join('／').replace(/\s*\n\s*/g, ' ')}` }], now);
     }
     state.originalCheckedSourceIds.push(sourceId);
+  }
+  state.k077CheckedSourceIds ||= [];
+  state.k077Stats ||= { total: 0, rejected: 0 };
+  const premiseJudge = deps.premiseJudge === undefined ? createPremiseJudge() : deps.premiseJudge;
+  for (const message of all.filter(row => !row.fromKim && Date.parse(row.ts) <= now)) {
+    const sourceId = `${message.chatID}:${message.id}`;
+    if (state.k077CheckedSourceIds.includes(sourceId)) continue;
+    let counted = false;
+    let rejectedAny = false;
+    if (detectTarget(message.text).target) {
+      const checked = await checkPremiseSources(message.text, { resolveSource: resolveOriginal, judge: premiseJudge });
+      const codes = [...new Set(checked.findings.filter(row => row.severity === 'reject').map(row => row.code))];
+      event(reports, { at: new Date(now).toISOString(), type: 'premise-source-check', messageId: message.id, chatID: message.chatID,
+        ok: checked.ok, codes, interim: [{ id: 'K-077', passed: checked.ok }] });
+      counted = true;
+      if (!checked.ok) {
+        rejectedAny = true;
+        const item = { id: `PREM-${String(message.chatID).slice(-6)}-${message.id}`, title: oneLine(message.text).slice(0, 40), deadlineAt: null };
+        const reasons = checked.findings.filter(row => row.severity === 'reject').map(row => formatPremiseFinding(row));
+        pushBatch(reports, [{ item, reason: `【差し戻し・前提照合 K-077】${codes.join('・')}: ${reasons.join('／')}／書き方の例: ${PREMISE_EXAMPLE}`.replace(/\s*\n\s*/g, ' ') }], now);
+      }
+    }
+    const earlier = all.filter(row => row.chatID === message.chatID && Date.parse(row.ts) < Date.parse(message.ts));
+    const kimText = [...earlier].reverse().find(row => row.fromKim)?.text ?? null;
+    const prevText = [...earlier].reverse().find(row => !row.fromKim)?.text ?? null;
+    const correction = checkCorrectionHead(message.text, { kimText, prevText });
+    if (correction.isCorrection) {
+      const codes = [...new Set(correction.findings.filter(row => row.severity === 'reject').map(row => row.code))];
+      event(reports, { at: new Date(now).toISOString(), type: 'correction-head-check', messageId: message.id, chatID: message.chatID,
+        ok: correction.ok, codes, interim: [{ id: 'K-077', passed: correction.ok }] });
+      counted = true;
+      if (!correction.ok) {
+        rejectedAny = true;
+        const item = { id: `CORR-${String(message.chatID).slice(-6)}-${message.id}`, title: oneLine(message.text).slice(0, 40), deadlineAt: null };
+        const reasons = correction.findings.filter(row => row.severity === 'reject').map(row => row.message);
+        pushBatch(reports, [{ item, reason: `【差し戻し・訂正の冒頭 K-077】${codes.join('・')}: ${reasons.join('／')}／冒頭文の例: ${correction.template}`.replace(/\s*\n\s*/g, ' ') }], now);
+      }
+    }
+    if (counted) {
+      state.k077Stats.total++;
+      if (rejectedAny) state.k077Stats.rejected++;
+    }
+    state.k077CheckedSourceIds.push(sourceId);
   }
   decisions.setContext?.({ state, now, onBudgetExceeded: async ({ day, calls, reason }) => {
     if (deps.addInbox) await deps.addInbox({ id: `LLM-BUDGET-${day}`, title: `approval-chat-watch の LLM 使用が ${calls}/${config.dailyLlmBudget} に達しました（${reason}）。未判定は翌日に持ち越します。` });

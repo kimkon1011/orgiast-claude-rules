@@ -1864,6 +1864,35 @@ test('isGeminiBillingProbeRow は gemini の予算ガード行のみ true にす
   assert.equal(isGeminiBillingProbeRow(null), false);
 });
 
+test('provider:none の管理用記録（no_category/run_cap）は lane_outage_unrepaired にしない', () => {
+  const dir = home();
+  // llm-ask.mjs 等が残す管理用行: provider:'none', status:'no_category' / 'run_cap' など
+  const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map((i) => ({
+    t: `2026-09-09T10:${String(i).padStart(2, '0')}:00.000Z`, provider: 'none', model: 'none',
+    category: '', categorySource: 'none', status: 'no_category',
+  }));
+  write(dir, 'executor-usage.jsonl', rows.map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.equal(findings.some((f) => f.id === 'lane_outage_unrepaired'), false, JSON.stringify(findings.map((f) => f.id)));
+  // provider:none は集計対象外なので healthy になる
+  assert.equal(findings.some((f) => f.provider === 'none'), false);
+});
+
+test('provider:none 以外の通常のレーンは従来どおり全滅検出される', () => {
+  const dir = home();
+  // none 行が混ざっても他のレーン（gemini）の全滅は従来どおり検出する
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T10:00:00.000Z', provider: 'none', model: 'none', status: 'no_category' },
+    { t: '2026-09-09T10:01:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+    { t: '2026-09-09T10:02:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+    { t: '2026-09-09T10:03:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  const outage = findings.find((f) => f.id === 'lane_outage_unrepaired');
+  assert.equal(outage?.provider, 'gemini');
+  assert.equal(outage?.severity, 'high');
+});
+
 test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage_unrepaired でなく low の可視化にする', () => {
   const dir = home();
   // gemini 予算ガード行2件 + http_402 12件（実測 2026-11-21〜11-22 の再現）

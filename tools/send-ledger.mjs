@@ -6,6 +6,7 @@ import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel, normalizeRecipient } from './lib/send-approval.mjs';
 import { reserveApprovals } from './lib/send-ledger-reserve.mjs';
+import { nextStepsOutput } from './lib/send-unblock.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
   verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
   hashBody, addresses, sameAddresses, jst, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
@@ -383,6 +384,16 @@ export async function blockEntry(state, id, reason, code, cfg, deps, now) {
   } catch (error) { noteError(state, `${id}:kim-activity`, error, now); }
   state.items[id] = transition(entry, 'blocked', reason, now, { blockCode: code || 'SEND_ERROR', blockedAt: iso(now) });
   deps.emit?.(`${iso(now)} blocked ${id} ${code || 'SEND_ERROR'}`);
+  // 止めた側のAIが送信まで担う手順（R-024の4〜8）のチケットを開く。失敗しても台帳の block は壊さない。
+  try {
+    const ticket = await deps.startTicket?.({
+      key: entry.id, ledgerId: entry.id, draftId: entry.draftId || null,
+      recipients: Array.isArray(entry.to) ? entry.to : (entry.to ? [entry.to] : []),
+      owner: deps.by || entry.executor || cfg.hostPC,
+      gate: 'send-ledger', codes: [code || 'SEND_ERROR'], reason, now,
+    });
+    if (ticket) deps.emit?.(`${iso(now)} ticket ${ticket.id}\n${nextStepsOutput(ticket)}`);
+  } catch (error) { noteError(state, `ticket:${id}`, error, now); }
   try { await deps.save(state, now); clearError(state, 'mirror'); } catch (error) { noteError(state, 'mirror', error, now); }
   await escalate(state, id, cfg, deps, now);
   await deps.save(state, now);
@@ -499,6 +510,7 @@ export async function watchOnce(state, cfg, deps, now) {
   reconcileSuperseded(state, deps.clock?.() || now);
   for (const id of pendingIds) if (PENDING.has(state.items[id]?.status)) await escalate(state, id, cfg, deps, deps.clock?.() || now);
   await flushNotices(state, cfg, deps, deps.clock?.() || now);
+  try { await deps.sweepTickets?.({ ledger: state, now }); } catch (error) { noteError(state, 'sweep', error, now); }
   await deps.save(state, now);
   return state;
 }

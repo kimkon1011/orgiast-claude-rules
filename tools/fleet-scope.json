@@ -2,6 +2,12 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/x0100-minimal-rules.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "監査で archive 内の .claude/CLAUDE.md を読むだけで、各PCの設定変更やタスク登録は行わない"
+    },
+    {
       "path": "tools/lib/usage-origin.mjs",
       "scope": "fleet",
       "step": "classifier-settings",

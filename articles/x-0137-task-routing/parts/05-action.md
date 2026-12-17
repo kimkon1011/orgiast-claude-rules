@@ -33,7 +33,7 @@ claude usage history --days 30
 const taskRouter = {
   route(taskDescription) {
     if (isRoutine(taskDescription)) {
-      return { model: 'astral', effort: 'high' };
+      return { model: 'astra', effort: 'high' };
     }
     if (isModerate(taskDescription)) {
       return { model: 'deepseek', effort: 'high' };

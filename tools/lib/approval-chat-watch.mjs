@@ -8,7 +8,7 @@ const QUESTION_RE = /(？|\?|かな|ですか|ますか|どう|どこ|まだ|放
 const RESOLUTION_RE = /(承認|却下|やめ|進めて|送って|購入|注文|変更|完了|送信済み|取り下げ)/u;
 const REGISTRATION_RE = /#\d+.*(?:承認待ち台帳|台帳)|(?:承認待ち台帳|台帳).*#\d+/u;
 
-export const plainText = value => String(value ?? '')
+export const plainText = value => String(value ?? '').replace(/\r\n/g, '\n')
   .replace(/<br\s*\/?\s*>/gi, '\n').replace(/<\/p>|<\/li>/gi, '\n')
   .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();

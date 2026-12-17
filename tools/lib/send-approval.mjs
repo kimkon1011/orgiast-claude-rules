@@ -36,7 +36,7 @@ export function extractShownBlocks(text) {
 export function classifyKimReply(text, { directlyAfterShow = false } = {}) {
   const s = String(text ?? '').trim();
   const answer = (kind, reason) => ({ kind, reason });
-  if (/送らな|送らず|送るな|送信しな|待って|止めて|やめ|不要|ダメ|だめ|駄目|NG|未承認|承認なし|(?:承認|OK)(?:では|じゃ)?ない/i.test(s)) return answer('REJECT', '否定・保留');
+  if (/送らな|送らず|送るな|送信しな|待って|止めて|やめ|不要|ダメ|だめ|駄目|\bNG\b|未承認|承認なし|(?:承認|OK)(?:では|じゃ)?ない/i.test(s)) return answer('REJECT', '否定・保留');
   if (/直して|修正|変えて|にして|書き換え/.test(s)) return answer('EDIT_REQUEST', '文面の修正依頼');
   // メール既存経路の「送ってと言ったよね？」も明示指示として扱う。
   const reaffirm = /(?:送って|おくって|送信して)(?:と|って)(?:言|い)っ(?:た|ている|てる)(?:のに|よね|でしょ|じゃん|はず|んだけど|んですが|けど|[、。！]|？?$)/.test(s);

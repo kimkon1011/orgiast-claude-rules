@@ -13,6 +13,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { aiTextHash } from './lib/ai-send-evidence.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -322,7 +323,12 @@ export function createGatewayServer(opts) {
       preserveLock = false;
     }
     const buf = Buffer.from(await up.arrayBuffer());
-    log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length } : {});
+    let sentMessageID;
+    if (route.kind === 'send' && up.ok) {
+      try { const sent = JSON.parse(buf.toString('utf8')); sentMessageID = sent.messageID || sent.pendingMessageID || sent.id; } catch { /* 本文ハッシュと時刻で照合する。 */ }
+    }
+    log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length,
+      ...(up.status >= 200 && up.status < 300 ? { messageID: sentMessageID, textHash: aiTextHash(JSON.parse(body).text) } : {}) } : {});
     res.writeHead(up.status, { 'Content-Type': up.headers.get('content-type') || 'application/json' });
     res.end(buf);
     } catch {

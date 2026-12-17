@@ -40,6 +40,7 @@
     "42": { "label": "支払い手段の未整備で人に入力させて止まり、改善案も出さなかった", "covers": [{ "type": "test", "path": "tools/payment-readiness.test.mjs" }] },
     "43": { "label": "DWD一本化後に旧メール経路と人へのサインイン依頼が再発", "covers": [{ "type": "fixture", "path": "tools/fixtures/route-registry/cases.json", "ids": ["I43", "I24", "OLD-BROWSER", "OLD-CONNECTOR"] }, { "type": "test", "path": "tools/route-registry.test.mjs" }, { "type": "rt", "id": "RT-32" }] },
     "44": { "label": "チャットの承認待ちが台帳から漏れて進捗確認で発覚", "covers": [{ "type": "fixture", "path": "tools/fixtures/approval-chat-watch/cases.json", "ids": ["a1", "k1", "k2", "n1"] }, { "type": "test", "path": "tools/approval-chat-watch.test.mjs" }, { "type": "rt", "id": "RT-33" }] },
-    "45": { "label": "承認待ちプッシュの単独項目へ枝番を付け、除外後も番号を振り直さなかった", "covers": [{ "type": "test", "path": "tools/numbering-check.test.mjs" }, { "type": "rt", "id": "RT-34" }] }
+    "45": { "label": "購入承認で同条件の価格横比較をせず高額な当日印刷を推奨し、提示番号も崩れた", "covers": [{ "type": "test", "path": "tools/numbering-check.test.mjs" }, { "type": "test", "path": "tools/purchase-compare-check.test.mjs" }, { "type": "rt", "id": "RT-34" }, { "type": "rt", "id": "RT-35" }] },
+    "50": { "label": "承認提示を台帳の要約だけで作り、原文の12月21日以降の約束が抜けた", "covers": [{ "type": "test", "path": "tools/original-text-check.test.mjs" }, { "type": "test", "path": "tools/approval-chat-watch.test.mjs" }, { "type": "rt", "id": "RT-36" }] }
   }
 }

@@ -104,7 +104,10 @@ export async function discoverChats(config, deps, now) {
       discovered.push({ chatID, name: c.title || c.name || '', aiSenderNames: [...new Set(['ふわ', ...assistants.map(p => p.fullName).filter(Boolean)])] });
     }
     return { chats: [...fixed, ...discovered], discovered, status: '成功' };
-  } catch { return { chats: fixed, discovered: [], status: '失敗' }; }
+  } catch (error) {
+    return { chats: fixed, discovered: [], status: '失敗', reason: error instanceof Error ? error.message : String(error),
+      fixedCount: fixed.length, discoveredCount: 0 };
+  }
 }
 
 export async function run(options = {}, injected) {

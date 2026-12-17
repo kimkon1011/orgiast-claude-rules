@@ -233,7 +233,7 @@ test('expiresAt 切れでも refresh を1回試し、429は refresh せず理由
   const limited = await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, {
     home, now: () => 1000, evaluateGuard: async () => ({ blocked: false }), hourlyResumePolicy: policy, runningProcesses: () => [],
     readOauthExpiresAt: () => 2000, fetchClaudePlanUsage: async () => ({ available: false, reason: 'HTTP 429' }),
-    refreshClaudeOauth: async () => { refreshed++; }, execFile: () => assert.fail('must not spawn'),
+    refreshClaudeOauth: async () => { refreshed++; }, execFile: () => assert.fail('must not spawn'), usageRetryMs: 0,
   });
   assert.equal(refreshed, 0); assert.match(limited.reason, /usage-unknown-or-blocked: HTTP 429/);
 });

@@ -1,0 +1,25 @@
+commit 871540311695e8d173c32dfd293512122d31540d
+Author: Auto Session Rescue <auto-session-rescue@localhost>
+Date:   Mon Dec 14 00:30:12 2026 +0900
+
+    auto-session-rescue-20261213-153006
+
+diff --git a/outputs/firecrawl-seo/last-scrape.json b/outputs/firecrawl-seo/last-scrape.json
+new file mode 100644
+index 000000000..bff753edd
+--- /dev/null
++++ b/outputs/firecrawl-seo/last-scrape.json
+@@ -0,0 +1,12 @@
++{
++  "url": "https://www.orgiast.jp/",
++  "title": "展示会ブース制作・社内イベント企画の株式会社オージャスト｜全国7拠点",
++  "description": "展示会ブースのデザイン・施工・撤去までを一括対応する株式会社オージャスト。全国7拠点。再利用型ブース「Reブース」なら2回目以降の出展費用を約2〜3割削減し、廃棄とCO2も減らせます。社員総会・キックオフ・表彰式など社内イベントの企画運営もお任せください。",
++  "statusCode": 200,
++  "wordCount": 294,
++  "linksCount": 158,
++  "language": "",
++  "creditsUsed": 0,
++  "cacheState": "local",
++  "ogImage": "https://i0.wp.com/www.orgiast.jp/wp/wp-content/uploads/2023/04/orgiast_hp-1.png?fit=1000%2C552&#038;ssl=1"
++}
+\ No newline at end of file

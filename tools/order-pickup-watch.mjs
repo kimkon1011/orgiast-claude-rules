@@ -159,7 +159,7 @@ export function buildReissueBlock({ entry, newId, pc, reason, jst = new Date(), 
   return `## 再発行指示 ${newId}（order-pickup-watch・元ID ${entry.id}）\n指示ID: ${newId}\n${preface}\n\n--- 以下、元の指示の本文 ---\n${originalBody}\n`;
 }
 
-function formatJst(ms) {
+export function formatJst(ms) {
   if (!Number.isFinite(ms)) return '-';
   const parts = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms));
   return `${parts} JST`;
@@ -201,9 +201,9 @@ function parseArgs(argv) {
 function readJson(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } }
 function writeAtomic(file, value) { fs.mkdirSync(path.dirname(file), { recursive: true }); const temp = `${file}.${process.pid}.tmp`; fs.writeFileSync(temp, value, 'utf8'); fs.renameSync(temp, file); }
 
-function fixtureDeps(dir, injected = {}) {
+export function fixtureDeps(dir, injected = {}) {
   return {
-    async read(name) { try { return { text: fs.readFileSync(path.join(dir, name), 'utf8'), modifiedMs: Date.parse(fs.readFileSync(path.join(dir, `${name.replace(/\.md$/, '')}.modified`), 'utf8').trim()) }; } catch { try { return { text: fs.readFileSync(path.join(dir, name), 'utf8'), modifiedMs: null }; } catch { return { text: '', modifiedMs: null }; } } },
+    async read(name) { try { return { text: fs.readFileSync(path.join(dir, name), 'utf8'), modifiedMs: Date.parse(fs.readFileSync(path.join(dir, `${name.replace(/\.md$/, '')}.modified`), 'utf8').trim()) }; } catch { try { return { text: fs.readFileSync(path.join(dir, name), 'utf8'), modifiedMs: null }; } catch { return { text: '', modifiedMs: null, missing: true }; } } },
     async write(name, text) {
       if (injected.write) return injected.write(name, text);
       writeAtomic(path.join(dir, name), text); return name;
@@ -222,11 +222,11 @@ function fixtureDeps(dir, injected = {}) {
   };
 }
 
-async function driveDeps(injected = {}) {
+export async function driveDeps(injected = {}) {
   const token = await (injected.getOrderDriveToken ?? getOrderDriveToken)(injected);
   const api = injected.driveApi ?? driveApi;
   return {
-    async read(name) { const file = await (injected.findOrderDriveFile ?? findOrderDriveFile)({ name, token, deps: { driveApi: api } }); if (!file) return { text: '', modifiedMs: null }; return { text: await (await api(token, `${FILES_URL}/${file.id}?alt=media&supportsAllDrives=true`)).text(), modifiedMs: Date.parse(file.modifiedTime) }; },
+    async read(name) { const file = await (injected.findOrderDriveFile ?? findOrderDriveFile)({ name, token, deps: { driveApi: api } }); if (!file) return { text: '', modifiedMs: null, missing: true }; return { text: await (await api(token, `${FILES_URL}/${file.id}?alt=media&supportsAllDrives=true`)).text(), modifiedMs: Date.parse(file.modifiedTime) }; },
     async write(name, text) {
       let parentId = FOLDER_ID;
       let leafName = name;

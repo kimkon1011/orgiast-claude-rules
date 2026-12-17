@@ -206,3 +206,10 @@ imported_rt21_from: Drive gb-reports/list-inbox-20261211-regression.md（ID 1Wwp
 
 ## RT-34 提示リストの番号を1から振り直し、単独項目へ枝番を付けない（事故45）
 - テスト：`node --test tools/numbering-check.test.mjs`。単独枝4件、複数枝、5件中1件除外の実例fixtureと、コードフェンス・括弧番号・独立リスト・字面適用の関門を検証する。
+
+## RT-35 購入承認は同条件の価格・着日・締切を3社横比較してから選定する（事故45 K-045）
+- テスト：`node --test tools/purchase-compare-check.test.mjs tools/approval-chat-watch.test.mjs tools/tema-check.test.mjs tools/approval-waiting-feed.test.mjs`。事故実文6件、比較表、免除、相場外れ、CLI、承認待ち組み込みを検証する。
+
+## RT-36 承認提示は原文の全文と照合し、誤要約を台帳訂正へつなぐ（事故50 K-050）
+- テスト：`node --test tools/original-text-check.test.mjs tools/judgment-gate.test.mjs tools/approval-chat-watch.test.mjs tools/approval-waiting-feed.test.mjs tools/kaizen-interim-audit.test.mjs tools/numbering-check.test.mjs`。FDL実文の2つの日付・参照欠落・限定語・取得失敗・訂正再利用・台帳反映・見張りの重複排除を、ローカル原文とモックで検証する。
+- 運用確認：`gb-reports/ledger-corrections/status.md` の未反映と `approval-chat-watch/events.jsonl` の `original-text-check` を読み、K-050 の対象・差し戻し件数を `kaizen-interim/STATUS.md` で確認する。

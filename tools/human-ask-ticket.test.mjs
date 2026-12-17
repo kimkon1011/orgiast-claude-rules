@@ -202,7 +202,9 @@ test('14b. HUMAN-ONLY 付きF1も exit 5 で止めて send を呼ばない', asy
 });
 
 test('15. line-group-send は dry-run でもF1を送信処理前に止める', async t => {
-  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const body = path.join(dir, 'f1.txt'); fs.writeFileSync(body, withTema(`[HUMAN-ONLY: テスト]\n${F1}`)); let posts = 0;
+  const dir = tmp(); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const body = path.join(dir, 'f1.txt');
+  const numberedF1 = F1.replace('①', '1 ').replace('②', '2 ');
+  fs.writeFileSync(body, withTema(`[HUMAN-ONLY: テスト]\n${numberedF1}`)); let posts = 0;
   await assert.rejects(() => lineMain(['--group', 'C1', '--text-file', body, '--dry-run'], { home: dir, loadSecrets: async () => ({ LINE_CHANNEL_ACCESS_TOKEN: 'x' }), resolveGroup: async () => 'C1', fetchImpl: async (url, init = {}) => { if (init.method === 'POST') posts++; return Response.json({ groupName: 'fixture' }); }, routesConfig }), error => error.code === 'HUMAN_ASK_BLOCKED');
   assert.equal(posts, 0);
 });

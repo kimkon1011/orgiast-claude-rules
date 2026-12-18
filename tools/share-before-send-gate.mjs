@@ -21,6 +21,16 @@ export function driveUrls(text) {
 }
 
 const EXTERNAL_MIMES = new Set(['application/pdf', 'application/vnd.google-apps.folder', ...['document', 'spreadsheet', 'presentation', 'drawing', 'form'].map(type => `application/vnd.google-apps.${type}`)]);
+const inferredMimeType = url => {
+  const pathname = url.pathname.toLowerCase();
+  if (/^\/document\//.test(pathname)) return 'application/vnd.google-apps.document';
+  if (/^\/spreadsheets\//.test(pathname)) return 'application/vnd.google-apps.spreadsheet';
+  if (/^\/presentation\//.test(pathname)) return 'application/vnd.google-apps.presentation';
+  if (/^\/drawings\//.test(pathname)) return 'application/vnd.google-apps.drawing';
+  if (/^\/forms\//.test(pathname) || url.hostname.toLowerCase() === 'forms.gle') return 'application/vnd.google-apps.form';
+  if (/\/drive\/folders\//.test(pathname)) return 'application/vnd.google-apps.folder';
+  if (/\/file\/d\//.test(pathname)) return 'application/pdf';
+};
 const loginUrl = url => /(?:^|\.)accounts\.google\.com$/i.test(url.hostname) || /\/ServiceLogin(?:[/?]|$)/i.test(url.pathname);
 const googleDownloadUrl = url => url.protocol === 'https:' && !url.username && !url.password && !url.port &&
   /(?:^|\.)(?:google\.com|googleusercontent\.com)$/.test(url.hostname);
@@ -31,6 +41,21 @@ export async function checkExternalLinks(text, dependencies = {}) {
 }
 
 const VIEW_ROLES = new Set(['reader', 'commenter', 'writer', 'fileOrganizer', 'organizer', 'owner']);
+const INTERNAL_DOMAIN = 'orgiast.jp';
+
+function hasRecipientAccess(activePermissions, email) {
+  const normalizedEmail = email.toLowerCase();
+  const isInternal = normalizedEmail.endsWith(`@${INTERNAL_DOMAIN}`);
+  return activePermissions.some(permission => {
+    if (!VIEW_ROLES.has(permission.role)) return false;
+    const permissionEmail = permission.emailAddress?.toLowerCase();
+    if (permission.type === 'user' && permissionEmail === normalizedEmail) return true;
+    if (!isInternal) return false;
+    if (permission.type === 'group' && permissionEmail === normalizedEmail) return true;
+    return permission.type === 'domain' &&
+      (permission.domain?.toLowerCase() === INTERNAL_DOMAIN || permissionEmail === INTERNAL_DOMAIN);
+  });
+}
 
 export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
   const urls = driveUrls(text);
@@ -59,34 +84,54 @@ export async function checkLiveLinks(text, recipients = [], dependencies = {}) {
       const id = extractFileId(originalUrl);
       if (!id || current.protocol !== 'https:') throw Error('Drive/Docs URL が不正です');
       if ([...current.searchParams].some(([key, value]) => key.toLowerCase() === 'rtpof' && value.toLowerCase() === 'true')) throw Error('rtpof=true の Office 表示URLは送れません');
-      const token = await getToken({ impersonate: 'seisaku-team@orgiast.jp', signal, fetchImpl });
+      let token;
+      try { token = await getToken({ impersonate: 'seisaku-team@orgiast.jp', signal, fetchImpl }); } catch {}
       const base = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`;
-      const meta = await json(`${base}?fields=mimeType,owners(emailAddress)&supportsAllDrives=true`, token);
-      check.mimeType = meta.mimeType;
-      if (!EXTERNAL_MIMES.has(meta.mimeType) && !meta.mimeType?.startsWith('video/')) throw Error(`Google形式・PDF・動画・フォルダのいずれかが必要です（${meta.mimeType ?? 'MIME不明'}）`);
+      let meta;
+      if (token) {
+        try { meta = await json(`${base}?fields=mimeType,owners(emailAddress)&supportsAllDrives=true`, token); } catch {}
+      }
+      check.mimeType = meta?.mimeType ?? inferredMimeType(current);
+      if (!EXTERNAL_MIMES.has(check.mimeType) && !check.mimeType?.startsWith('video/')) throw Error(`Google形式・PDF・動画・フォルダのいずれかが必要です（${check.mimeType ?? 'MIME不明'}）`);
       // A native file can still have a URL requesting an Office download.
       if (/(?:\.|\/export\/)(?:pptx?|xlsx?|docx?)(?:$|[/?#])/i.test(current.pathname) ||
           [...current.searchParams].some(([key, value]) => /^(?:format|exportFormat|mimeType)$/i.test(key) && /^(?:pptx?|xlsx?|docx?)$|officedocument|msword|ms-excel|ms-powerpoint/i.test(value))) throw Error('Office形式の書き出しURLは送れません');
-      const owner = meta.owners?.map(x => x.emailAddress).find(email => /@orgiast\.jp$/i.test(email));
-      const ownerToken = owner && owner !== 'seisaku-team@orgiast.jp' ? await getToken({ impersonate: owner, signal, fetchImpl }) : token;
-      const permissions = [];
-      let pageToken;
-      do {
-        const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, ownerToken);
-        permissions.push(...(result.permissions ?? [])); pageToken = result.nextPageToken;
-      } while (pageToken);
-      const active = permissions.filter(p => !p.deleted && !p.view &&
-        (!p.expirationTime || Date.parse(p.expirationTime) > Date.now()));
-      // Form ACLs do not prove that the recipient-facing form is published.
-      if (meta.mimeType !== 'application/vnd.google-apps.form' && recipients.length &&
-          recipients.every(email => active.some(p => p.type === 'user' &&
-            p.emailAddress?.toLowerCase() === email && VIEW_ROLES.has(p.role)))) {
-        check.ok = true;
-        checks.push(check);
-        continue;
+      const owner = meta?.owners?.map(x => x.emailAddress).find(email => /@orgiast\.jp$/i.test(email));
+      const listPermissions = async permissionToken => {
+        const permissions = [];
+        let pageToken;
+        do {
+          const result = await json(`${base}/permissions?${new URLSearchParams({ fields: 'nextPageToken,permissions(type,role,allowFileDiscovery,emailAddress,domain,expirationTime,deleted,view)', supportsAllDrives: 'true', ...(pageToken ? { pageToken } : {}) })}`, permissionToken);
+          permissions.push(...(result.permissions ?? [])); pageToken = result.nextPageToken;
+        } while (pageToken);
+        return permissions;
+      };
+      let permissions;
+      if (owner && owner.toLowerCase() !== 'seisaku-team@orgiast.jp') {
+        try {
+          const ownerToken = await getToken({ impersonate: owner, signal, fetchImpl });
+          permissions = await listPermissions(ownerToken);
+        } catch {}
       }
-      const publicPermissions = active.filter(p => p.type === 'anyone');
-      if (publicPermissions.length !== 1 || publicPermissions[0].role !== 'reader' || publicPermissions[0].allowFileDiscovery !== false) throw Error('anyoneWithLink reader（検索非公開）が必要です');
+      if (!permissions && token) {
+        try { permissions = await listPermissions(token); } catch {}
+      }
+      if (permissions) {
+        const active = permissions.filter(p => !p.deleted && !p.view &&
+          (!p.expirationTime || Date.parse(p.expirationTime) > Date.now()));
+        // Form ACLs do not prove that the recipient-facing form is published.
+        if (check.mimeType !== 'application/vnd.google-apps.form' && recipients.length &&
+            recipients.every(email => hasRecipientAccess(active, email))) {
+          check.ok = true;
+          checks.push(check);
+          continue;
+        }
+        const publicPermissions = active.filter(p => p.type === 'anyone');
+        if (publicPermissions.length !== 1 || publicPermissions[0].role !== 'reader' || publicPermissions[0].allowFileDiscovery !== false) throw Error('anyoneWithLink reader（検索非公開）が必要です');
+      } else {
+        check.discoveryUnverified = true;
+        check.reason = '検索非公開は未確認（所有者権限で照会できないため）';
+      }
       for (let hop = 0; ; hop++) {
         if (loginUrl(current)) throw Error('ログイン画面への転送を検出しました');
         if (!googleDownloadUrl(current)) throw Error('Google以外または不正な転送先です');

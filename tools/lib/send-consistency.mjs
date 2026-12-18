@@ -98,7 +98,16 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     add(`UNVERIFIED_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '取得不能', '実装済みの読み取りに失敗したため停止');
   }
   for (const field of input.degraded || []) add(`DEGRADED_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '取得が時間切れ', `未確認: ${field}（取得が時間切れ。他の重複照合は実施済み）`, { severity: 'warning' });
+  for (const item of input.unavailable || []) {
+    const field = item.field || 'Gmail';
+    add(`UNAVAILABLE_${field}`, CONSISTENCY_ITEM[field] || 3, `${item.account ? `${item.account} ` : ''}${field}`, '照合済み', item.reason, `この席では取得できません: ${item.reason}`, { severity: 'warning' });
+  }
   for (const field of input.unsupported || []) {
+    // Windowsタスクが存在しない席でも、予約台帳の読み取り失敗は別途停止する。
+    if (field === 'scheduledSends') {
+      add('UNSUPPORTED_scheduledSends', 2, field, '照合済み', '読み取り未対応', '未確認: scheduledSends（この席にWindowsタスクスケジューラが無い）', { severity:'warning' });
+      continue;
+    }
     const support = CHANNEL_ITEM_SUPPORT[input.channel]?.[field];
     const warning = support === 'optional' || support === 'unsupported';
     add(`${warning ? 'UNSUPPORTED' : 'UNVERIFIED'}_${field}`, CONSISTENCY_ITEM[field] || 3, field, '照合済み', '読み取り未対応', `未確認: ${field}（${input.channel}は読み取り未対応）`, warning ? { severity: 'warning' } : {});
@@ -142,7 +151,10 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   const nameMatches = (salutation, known) => {
     const actual = nameKey(salutation), expected = nameKey(known);
     const surname = String(known).trim().match(/^([一-龠々]{1,4})[ \u3000]+[一-龠々]{1,4}(?:様)?$/u)?.[1];
-    return actual === expected || (surname !== undefined && actual === surname);
+    // 表示名が「株式会社イベント21グエン カン リン」のように会社名＋氏名になっている場合は、氏名部分の完全一致だけ許す。
+    const companyPrefixed = actual.length >= 3 && expected.length > actual.length && expected.endsWith(actual)
+      && /(株式会社|有限会社|合同会社|一般社団法人|一般財団法人|[（(]株[)）]|[（(]有[)）])/u.test(expected.slice(0, -actual.length));
+    return actual === expected || (surname !== undefined && actual === surname) || companyPrefixed;
   };
   // Only a short, standalone salutation is an addressee. A sentence that happens
   // to mention "...様" (for example a payer's name) must not become a name check.

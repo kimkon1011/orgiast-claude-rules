@@ -4,6 +4,7 @@
     "kim-PC"
   ],
   "gates": {
+    "claim-gate-stop": { "rollout": "deny", "immediatePolicy": "カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める" },
     "progress-handoff-check": {
       "rollout": "deny",
       "distributedAt": "2026-12-02T00:00:00Z",
@@ -415,6 +416,11 @@
       "denyAfter": "2026-11-02T00:00:00Z",
       "pilotDeny": true
     },
+    "unverified-checkable-fact-gate": {
+      "rollout": "deny",
+      "distributedAt": "2026-12-13T00:00:00Z",
+      "denyAfter": "2026-12-16T00:00:00Z"
+    },
     "mail-send-approval-gate": {
       "rollout": "deny",
       "distributedAt": "2026-11-05T00:00:00Z",
@@ -486,6 +492,34 @@
     "hooks/rule-write-guard": {
       "rollout": "deny",
       "immediatePolicy": "2026-12-03 金さん承認: 正本以外へのルール本文の書き込みを止める"
+    },
+    "send-ledger": {
+      "rollout": "deny",
+      "pilotDeny": true,
+      "distributedAt": "2026-12-15T00:00:00+09:00",
+      "denyAfter": "2026-12-22T00:00:00+09:00"
+    },
+    "vercel-deploy-target-guard": {
+      "rollout": "deny",
+      "distributedAt": "2026-12-11T00:00:00+09:00",
+      "immediatePolicy": "2026-12-10 実害: 学会アプリ本番が別アプリ（assign-app）のビルドで約14時間上書きされた"
+    },
+    "tool-stall-park-gate": {
+      "rollout": "deny",
+      "distributedAt": "2026-12-12T12:00:00Z",
+      "denyAfter": "2026-12-19T12:00:00Z",
+      "pilotDeny": true
+    },
+    "account-ledger-gate": {
+      "rollout": "deny",
+      "distributedAt": "2026-12-12T12:00:00Z",
+      "denyAfter": "2026-12-19T12:00:00Z",
+      "pilotDeny": true
+    },
+    "user-task-delegation-stop-gate": {
+      "rollout": "deny",
+      "distributedAt": "2026-12-13T00:00:00+09:00",
+      "denyAfter": "2026-12-20T00:00:00+09:00"
     }
   },
   "pilotHostsEvidence": "fleet-pc-map.json: kim-PC.hostname (2026-08-27 recorded observation)"

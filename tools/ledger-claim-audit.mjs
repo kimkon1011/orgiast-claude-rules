@@ -32,16 +32,41 @@ function humanStep(lines, index) {
   return '';
 }
 
-export function extractClaims(pc, text) {
+// 年のない見出し（12/12 01:20 など）は直近の同月日として扱う。
+function headingTime(line, now) {
+  const match = line.match(/(?<!\d)(?:(\d{4})[-/年]|(?=\d{1,2}[/月]))(0?[1-9]|1[0-2])[-/月](0?[1-9]|[12]\d|3[01])日?(?!\d)(?:\s+(\d{1,2}):(\d{2})(?!\d))?/);
+  if (!match) return null;
+  const [, year, month, day, hour = 0, minute = 0] = match;
+  const jst = new Date(now + 9 * 3600_000);
+  const at = y => Date.UTC(y, month - 1, +day, hour - 9, +minute);
+  const time = at(+(year ?? jst.getUTCFullYear()));
+  return !year && time > now + 86400_000 ? at(jst.getUTCFullYear() - 1) : time;
+}
+
+export function extractClaims(pc, text, now = Date.now()) {
   const lines = text.split(/\r\n?|\n/);
   const claims = [];
+  const headings = [];
   for (const [index, line] of lines.entries()) {
+    const level = line.match(/^\s*(#{1,6})\s/)?.[1].length;
+    if (level) {
+      headings.length = Math.min(headings.length, level);
+      headings[level] = headingTime(line, now) ?? headings.at(-1) ?? null;
+    }
     if (!LEDGER.test(line) || !REGISTERED.test(line)) continue;
-    const date = line.match(/期限\s*[:：]?\s*(\d{4}-\d\d-\d\d \d\d:\d\d)/)?.[1]
-      ?? line.match(/\d{4}-\d\d-\d\d \d\d:\d\d/)?.[0];
-    for (const [, id] of line.matchAll(/`\s*([a-z0-9][a-z0-9._:-]*)\s*`/gi)) {
-      if (/^followup-ledger(?:\.mjs)?$/i.test(id) || sanitize(id) !== id) continue;
+    for (const sentence of line.split('。')) {
+      const registered = sentence.search(REGISTERED);
+      if (registered < 0) continue;
+      const before = sentence.slice(0, registered);
+      let id;
+      for (const [, token] of before.matchAll(/`\s*([a-z0-9][a-z0-9_-]*)\s*`/gi)) {
+        if (token.includes('-') && !/^followup-ledger$/i.test(token) && sanitize(token) === token) id = token;
+      }
+      if (!id) continue;
+      const date = sentence.match(/期限\s*[:：]?\s*(\d{4}-\d\d-\d\d \d\d:\d\d)/)?.[1]
+        ?? sentence.match(/\d{4}-\d\d-\d\d \d\d:\d\d/)?.[0];
       claims.push({ id, pc, file: `summary-${pc}.md`, line: index + 1, body: excerpt(line),
+        sectionTime: headings.at(-1) ?? null,
         due: date ? Date.parse(date.replace(' ', 'T') + ':00+09:00') : null, step: humanStep(lines, index) });
     }
   }
@@ -76,19 +101,32 @@ async function readIds({ config, sheets }) {
 export async function audit({ io, pcs, now = Date.now(), dryRun = true, config = loadConfig(), sheets,
   inbox = item => addItem(process.env.ORGIAST_HOME || os.homedir(), item, { localOnly: true, drain: false }) }) {
   const saved = await io.read(STATE);
-  const state = saved.text ? JSON.parse(saved.text) : { completed: {}, pending: {} };
+  const state = { completed: {}, pending: {}, baseline: {}, ...JSON.parse(saved.text || '{}') };
+  const initial = !state.initializedAt && [state.completed, state.pending, state.baseline].every(rows => !Object.keys(rows).length);
+  const baselineIds = new Set();
   const save = () => io.write(STATE, JSON.stringify(state, null, 2) + '\n', 'application/json');
   const ledger = { config, sheets };
   let ids = await readIds(ledger);
   const missing = new Map(Object.entries(state.pending));
   for (const pc of pcs) {
     const summary = await io.read(`summary-${pc}.md`);
-    for (const claim of extractClaims(pc, summary.text)) {
+    for (const claim of extractClaims(pc, summary.text, now)) {
       const key = normalize(claim.id);
       if (ids.has(key) || Object.hasOwn(state.completed, key) || missing.has(key)) continue;
+      const reported = claim.due ?? claim.sectionTime;
+      if (Object.hasOwn(state.baseline, key) || (initial && reported != null && now - reported >= 72 * 3600_000)) {
+        state.baseline[key] ??= toIsoJst(reported);
+        baselineIds.add(key);
+        continue;
+      }
       claim.due ??= now + 24 * 3600_000;
       missing.set(key, claim);
     }
+  }
+  // 新規報告がゼロでも初回巡回を記録し、次回以降の追加分は期限に関係なく処理する。
+  if (initial && !dryRun) {
+    state.initializedAt = toIsoJst(now);
+    await save();
   }
   const actions = [];
   const problems = [];
@@ -122,7 +160,7 @@ export async function audit({ io, pcs, now = Date.now(), dryRun = true, config =
       problems.push({ id, error: sanitize(error.message) });
     }
   }
-  return { ok: !problems.length, dryRun, actions, problems };
+  return { ok: !problems.length, dryRun, baseline: baselineIds.size, baselineIds: [...baselineIds], actions, problems };
 }
 
 export async function runCli(argv = process.argv.slice(2), injected = {}) {
@@ -134,7 +172,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   const config = injected.config ?? loadConfig();
   const hubPc = watch.hubPc ?? '000';
   if (values['hub-only'] && !isSamePc(hubPc, injected.pc ?? currentPcName(), { pcMap: loadFleetPcMap(), pcAliases: config.pcAliases })) {
-    return { ok: true, skipped: 'not-hub', actions: [], problems: [] };
+    return { ok: true, skipped: 'not-hub', baseline: 0, baselineIds: [], actions: [], problems: [] };
   }
   const dir = values['reports-dir'] || process.env.GB_REPORTS_DIR;
   if (dir && !fs.statSync(dir).isDirectory()) throw new Error('--reports-dir にフォルダを指定してください');

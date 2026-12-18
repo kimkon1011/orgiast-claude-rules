@@ -9,7 +9,7 @@ import { extractClaims, runCli } from './ledger-claim-audit.mjs';
 const id = 'switch-018-to-cr-account';
 const claim = '追いかけ台帳 `switch-018-to-cr-account`（期限 2026-12-12 18:00）登録済み';
 const sample = '## 018の切替\n- デスクトップのファイルをダブルクリック。人にしかできない\n### 用意したもの\n- ' + claim;
-const now = Date.parse('2026-12-13T10:00:00+09:00');
+const now = Date.parse('2026-12-12T19:00:00+09:00');
 
 function fixture(t, summary = sample) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-claim-audit-'));
@@ -157,4 +157,50 @@ test('Drive経由の000巡回で元の行番号を保持し、200字を超えた
   assert.equal(result.actions[0].line, 2);
   assert.equal(rows.length, 0);
   assert.equal([...extractClaims('018', files.get('summary-018.md'))[0].body].length, 200);
+});
+
+test('登録と別の文の語・コマンド・オプション・ファイル名を除き、直前のIDだけを採る', () => {
+  const text = [
+    '自分で登録したときだけ効く。台帳の `closeGuard` や `wait-check` は行が前提',
+    '台帳 `wait-check`。別件を登録済み',
+    '台帳 `wait-check`\n台帳に登録した',
+    'followup-ledger の `add` で登録済み',
+    '台帳 `closeGuard` `--some-option` `executed-order-ids-019.json` 登録しました',
+    '台帳 `first-id`・`last_id-019` 登録済み、参考 `other-id`',
+  ].join('\n');
+  assert.deepEqual(extractClaims('019', text).map(c => c.id), ['last_id-019']);
+});
+
+test('初回に期限が5日前の主張は基準線にだけ保存し、再巡回でも補完・通知しない', async t => {
+  const { run, rows, messages, dir } = fixture(t);
+  const later = { now: Date.parse('2026-12-17T18:00:00+09:00') };
+  const state = path.join(dir, 'ledger-claim-audit-state.json');
+  assert.equal((await run(['--dry-run'], later)).baseline, 1);
+  assert.equal(fs.existsSync(state), false);
+  for (let i = 0; i < 2; i++) {
+    const result = await run([], later);
+    assert.equal(result.baseline, 1);
+    assert.deepEqual(result.actions, []);
+    assert.deepEqual([rows, messages], [[], []]);
+    assert.ok(JSON.parse(fs.readFileSync(state)).baseline[id]);
+  }
+});
+
+test('期限なしは親節の日付を使い、ちょうど72時間前まで基準線に含める', async t => {
+  const { run, rows } = fixture(t, [
+    '## 2026-12-09 19:00', '### 詳細', '台帳 `old-id` 登録済み',
+    '## 12/09 19:01', '台帳 `recent-id` 登録した',
+  ].join('\n'));
+  assert.deepEqual((await run()).baselineIds, ['old-id']);
+  assert.deepEqual(rows.map(row => valuesToRow(row).id), ['recent-id']);
+});
+
+test('初回が空でも次回に現れた過去期限の主張は補完・通知する', async t => {
+  const { run, dir, rows, messages } = fixture(t, '');
+  const later = { now: now + 5 * 86400_000 };
+  assert.equal((await run([], later)).baseline, 0);
+  fs.writeFileSync(path.join(dir, 'summary-018.md'), sample);
+  assert.equal((await run([], later)).baseline, 0);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(messages.map(m => m.kind), ['ask']);
 });

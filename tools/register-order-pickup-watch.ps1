@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$RepoDir,
   [ValidateSet('Watch', 'Ack')]
   [string]$Mode = 'Watch',

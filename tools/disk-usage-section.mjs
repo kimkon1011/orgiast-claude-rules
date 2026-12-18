@@ -37,19 +37,32 @@ export function formatUsageDiskMarkdown(markdown, now = new Date()) {
   return `## ディスク空き容量 ${formatLocalTime(now)} JST\n\n${body}`.trimEnd() + '\n';
 }
 
+export function mergeDiskSection(content, diskSection) {
+  const headingRegex = /^## ディスク空き容量.*$/m;
+  const match = headingRegex.exec(content);
+  if (match) {
+    content = content.slice(0, match.index).trimEnd();
+  } else {
+    content = content.trimEnd();
+  }
+  if (!content) {
+    return `${String(diskSection).trimEnd()}\n`;
+  }
+  return `${content}\n\n${String(diskSection).trimEnd()}\n`;
+}
+
 export function appendUsageReport(outputPath, section) {
-  let existing = '';
+  let content = '';
   try {
-    existing = readFileSync(outputPath, 'utf8').trimEnd();
+    content = readFileSync(outputPath, 'utf8');
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error;
   }
   mkdirSync(parse(outputPath).dir, { recursive: true });
-  const separator = existing ? '\n\n' : '';
-  writeFileSync(outputPath, `${existing}${separator}${String(section).trimEnd()}\n`, 'utf8');
+  writeFileSync(outputPath, mergeDiskSection(content, section), 'utf8');
 }
 
-export function sortAndLimitTopFolders(top, limit = 5) {
+export function sortAndLimitTopFolders(top, limit = 10) {
   return [...top]
     .filter((item) => item && typeof item.path === 'string' && Number.isFinite(Number(item.gb)))
     .map((item) => ({ path: item.path, gb: Number(item.gb) }))
@@ -57,7 +70,7 @@ export function sortAndLimitTopFolders(top, limit = 5) {
     .slice(0, limit);
 }
 
-export function formatDiskUsageMarkdown({ drives = [], top = [], now = new Date(), error = null }) {
+export function formatDiskUsageMarkdown({ drives = [], top = [], topNote = '', now = new Date(), error = null }) {
   const lines = [
     '## ディスク空き容量',
     '',
@@ -80,6 +93,13 @@ export function formatDiskUsageMarkdown({ drives = [], top = [], now = new Date(
 
   const sortedTop = sortAndLimitTopFolders(top);
   lines.push('- 容量上位フォルダ:');
+
+  if (topNote) {
+    lines.push(`  - （${topNote}）`);
+  } else if (sortedTop.length === 0) {
+    lines.push(`  - 集計中`);
+  }
+
   for (const item of sortedTop) lines.push(`  - ${item.path} ${formatNumber(item.gb)} GB`);
 
   const cDrive = drives.find((drive) => String(drive.name || '').replace(/\\$/, '').toUpperCase() === 'C:');
@@ -170,6 +190,16 @@ export function scanTopFolders({ systemDrive = 'C:', userProfile = process.env.U
   })));
 }
 
+export function readTopFoldersCache(cachePath) {
+  try {
+    const cache = JSON.parse(readFileSync(cachePath, 'utf8'));
+    if (!Array.isArray(cache.top)) return null;
+    return { at: new Date(cache.at), top: cache.top };
+  } catch {
+    return null;
+  }
+}
+
 export function loadOrScanTopFolders({
   cachePath,
   now = new Date(),
@@ -204,29 +234,78 @@ export function parseArgs(argv) {
   return args;
 }
 
-export function runCli(argv = process.argv.slice(2), { now = new Date() } = {}) {
+export function runCli(argv = process.argv.slice(2), { now = new Date(), getDrives = getFixedDrives, scanFn = scanTopFolders } = {}) {
   const { pc, force, appendUsage } = parseArgs(argv);
   if (!pc) return null;
   const toolsDir = join(homedir(), '.claude', 'tools');
   const cachePath = join(toolsDir, 'disk-usage-cache.json');
-  const top = loadOrScanTopFolders({ cachePath, now, force });
+
+  // Get drives first (failure causes error)
   let drives = [];
   let error = null;
   try {
-    drives = getFixedDrives();
+    drives = getDrives();
   } catch (caught) {
     error = caught instanceof Error ? caught.message : String(caught);
   }
-  const markdown = formatDiskUsageMarkdown({ drives, top, now, error });
+
+  // If not force and cache is valid, use it and write once
+  if (!force) {
+    try {
+      const cache = JSON.parse(readFileSync(cachePath, 'utf8'));
+      const age = now.getTime() - new Date(cache.at).getTime();
+      if (Number.isFinite(age) && age >= 0 && age < CACHE_MAX_AGE_MS && Array.isArray(cache.top)) {
+        const markdown = formatDiskUsageMarkdown({ drives, top: sortAndLimitTopFolders(cache.top), now, error });
+        mkdirSync(toolsDir, { recursive: true });
+        const outputPath = join(toolsDir, `disk-${pc}-section.md`);
+        writeFileSync(outputPath, markdown, 'utf8');
+        let usageOutputPath = null;
+        if (appendUsage) {
+          usageOutputPath = process.env.DISK_USAGE_OUT_FILE || join(homedir(), 'gb-reports', `usage-${pc}.md`);
+          appendUsageReport(usageOutputPath, formatUsageDiskMarkdown(markdown, now));
+        }
+        return { outputPath, markdown, usageOutputPath };
+      }
+    } catch {
+      // Cache is invalid, proceed to write preliminary section and scan
+    }
+  }
+
+  // Force mode or cache expired - write preliminary section first
+  const cachedData = readTopFoldersCache(cachePath);
+  let topNote = '';
+  if (cachedData) {
+    topNote = `前回集計 ${formatLocalTime(cachedData.at)} 時点・再集計中`;
+  }
+
+  const preliminaryMarkdown = formatDiskUsageMarkdown({
+    drives,
+    top: cachedData ? cachedData.top : [],
+    topNote,
+    now,
+    error
+  });
+
   mkdirSync(toolsDir, { recursive: true });
   const outputPath = join(toolsDir, `disk-${pc}-section.md`);
-  writeFileSync(outputPath, markdown, 'utf8');
+  writeFileSync(outputPath, preliminaryMarkdown, 'utf8');
+
   let usageOutputPath = null;
   if (appendUsage) {
     usageOutputPath = process.env.DISK_USAGE_OUT_FILE || join(homedir(), 'gb-reports', `usage-${pc}.md`);
-    appendUsageReport(usageOutputPath, formatUsageDiskMarkdown(markdown, now));
+    appendUsageReport(usageOutputPath, formatUsageDiskMarkdown(preliminaryMarkdown, now));
   }
-  return { outputPath, markdown, usageOutputPath };
+
+  // Now scan for actual data
+  const top = loadOrScanTopFolders({ cachePath, now, force, scanFn });
+  const finalMarkdown = formatDiskUsageMarkdown({ drives, top, now, error });
+  writeFileSync(outputPath, finalMarkdown, 'utf8');
+
+  if (appendUsage) {
+    appendUsageReport(usageOutputPath, formatUsageDiskMarkdown(finalMarkdown, now));
+  }
+
+  return { outputPath, markdown: finalMarkdown, usageOutputPath };
 }
 
 if (isEntry(import.meta.url)) {

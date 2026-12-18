@@ -1,6 +1,14 @@
 export const GROBO_ROUTE_TEMPLATE = `【グロボ経路】依頼済み <ID> 結果: <失敗|不可|止まった|待ち|実行中|成功> <理由>
 【グロボ経路】人のみ: <理由>`;
 
+// 事故#98（給与振込当日の「今のうちにログインできるか試しておいて」依頼）の再発防止。
+// AI側の到達経路（保存ログイン・ノウハウ表・過去記録・ブラウザ実地・他席）を1つも試さずに
+// 人へ到達確認を依頼した文を差し戻すためのテンプレート。
+export const REACH_ROUTE_TEMPLATE = `【到達経路】保存ログイン <対象> 結果: <成功|失敗|無し> <時刻> <理由>
+【到達経路】ノウハウ表 <対象> 結果: <成功|失敗|無し> <時刻> <理由>
+【到達経路】ブラウザ実地 <対象> 結果: <成功|失敗|無し> <時刻> <理由>
+【到達経路】人のみ: <止まった画面・理由>`;
+
 const PC_OP_PATTERNS = [
   { kind: 'file-exec', re: /(?:ダブルクリック|実行して|起動して|再起動|インストール|ランチャー|\.(?:cmd|bat|ps1|exe|lnk))/ },
   { kind: 'login-approval', re: /(?:ログイン承認|サインイン|ログインして|2段階|二段階|承認(?:して|を押|ボタン)|許可(?:して|を押|ボタン))/ },
@@ -9,11 +17,21 @@ const PC_OP_PATTERNS = [
 
 const ASK_PATTERNS = /ください|下さい|いただけ|頂け|もらえ|ほしい|欲しい|お願いします|お願いいたします|お願いできますか|助かります/;
 
+// 到達確認の依頼（reach-check）。既存 kind（file-exec 等）に当たる文は従来どおりその kind に
+// なるため、ここにだけ反応する文が reach-check になる。
+// 確認して・確認しておいて・チェックして は、レビューの対象語がありアクセスの語が無い場合は
+// 正当なレビュー依頼とみなし reach-check にしない（事故#98 の誤検知対策）。
+const REACH_ASK_HARD_RE = /ログインできるか|入れるか|開けるか|試して|試しておいて|試してみて|見ておいて|テストして|やってみて|動くか/;
+const REACH_ASK_SOFT_RE = /確認して|確認しておいて|チェックして/;
+const REVIEW_WORDS_RE = /文面|内容|文案|下書き|案|原稿|金額|見積|日程|宛先|表記|誤字|送ってよいか|よいか|問題ないか|間違い/;
+const ACCESS_WORDS_RE = /ログイン|入れる|開ける|アクセス|サイト|口座|画面|アプリ|残高|見られる|動く|使える/;
+
 const EXCLUDE_FULL = /不要|しません|しなくて(?:よい|大丈夫)/;
 const AI_ADDRESSED = /(?:グロボ|Claude Code|claude -p)(?:に|へ|で|：|:)/;
 const AI_USER_WORDS = /金さん|ユーザー|お手元/;
 
-const GROBO_LINE_PREFIX = /^【グロボ経路】/;
+// 【グロボ経路】行・【到達経路】行は記録の行であり依頼文ではないため、検出から除外する。
+const ROUTE_LINE_PREFIX = /^【(?:グロボ経路|到達経路)】/;
 
 export function detectPcOpAsks(text) {
   const sentences = text.split(/[。！？!?\n\r]+/).filter(s => s.trim());
@@ -24,13 +42,24 @@ export function detectPcOpAsks(text) {
     const excluded = s.match(EXCLUDE_FULL);
     if (excluded && !ASK_PATTERNS.test(s.slice(excluded.index + excluded[0].length))) continue;
     if (AI_ADDRESSED.test(s) && !AI_USER_WORDS.test(s)) continue;
-    if (GROBO_LINE_PREFIX.test(s)) continue;
+    if (ROUTE_LINE_PREFIX.test(s)) continue;
     if (!ASK_PATTERNS.test(s)) continue;
     let kind = null;
     for (const pat of PC_OP_PATTERNS) {
       if (pat.re.test(s)) {
         kind = pat.kind;
         break;
+      }
+    }
+    if (!kind) {
+      if (REACH_ASK_HARD_RE.test(s)) {
+        kind = 'reach-check';
+      } else if (REACH_ASK_SOFT_RE.test(s)) {
+        // 確認して｜確認しておいて｜チェックして の場合はレビュー依頼の誤検知を避ける。
+        // レビューの対象語があり、かつアクセスの語が無いなら正当なレビュー依頼とみなす。
+        if (!REVIEW_WORDS_RE.test(s) || ACCESS_WORDS_RE.test(s)) {
+          kind = 'reach-check';
+        }
       }
     }
     if (kind) results.push({ sentence: s, kind });
@@ -96,23 +125,115 @@ export function parseGroboRoute(text) {
   return routes;
 }
 
-export function evaluateGroboRoute(text) {
-  const asks = detectPcOpAsks(text);
-  if (asks.length === 0) return { ok: true, asks, routes: [], findings: [] };
+// --- 到達経路（事故#98） ---
 
-  const routes = parseGroboRoute(text);
-  if (routes.length === 0) {
-    return {
-      ok: false, asks, routes,
-      findings: [{
-        code: 'GROBO_ROUTE_MISSING',
-        severity: 'reject',
-        message: 'PC上の操作は金さんへ頼む前に、グロボへ「担当PCの Claude Code に claude -p で実行させて」と依頼し、本文に【グロボ経路】依頼済み <ID> 結果: … を書く。人にしかできない操作なら【グロボ経路】人のみ: <理由> を書く。',
-        sentence: asks[0].sentence
-      }]
-    };
+export const REACH_ROUTE_TYPES = ['保存ログイン', 'ノウハウ表', '過去記録', 'ブラウザ実地', '他席'];
+
+const REACH_LINE_PREFIX = '【到達経路】';
+const REACH_ONLY_RE = /人のみ[:：]\s*(.+)/;
+const REACH_TYPE_RE = /^(保存ログイン|ノウハウ表|過去記録|ブラウザ実地|他席)(?:\s+(\S+))?\s*結果[:：]\s*(成功|失敗|無し)(?:\s+(.*))?$/;
+const REACH_TIME_RE = /^(\d{1,2}:\d{2}(?::\d{2})?|20\d{2}-\d{1,2}-\d{1,2}[T\s][\d:]+)\s*(.*)$/;
+
+export function parseReachRoutes(text) {
+  const routes = [];
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith(REACH_LINE_PREFIX)) continue;
+    const body = trimmed.slice(REACH_LINE_PREFIX.length).trim();
+    const only = body.match(REACH_ONLY_RE);
+    if (only) {
+      routes.push({ raw: trimmed, humanOnly: true, reason: only[1].trim() });
+      continue;
+    }
+    const m = body.match(REACH_TYPE_RE);
+    if (m) {
+      const tail = (m[4] ?? '').trim();
+      let at = null;
+      let reason = tail;
+      const t = tail.match(REACH_TIME_RE);
+      if (t) {
+        at = t[1];
+        reason = t[2].trim();
+      }
+      routes.push({ raw: trimmed, humanOnly: false, type: m[1], target: m[2] ?? null, result: m[3], at, reason });
+    } else {
+      routes.push({ raw: trimmed, humanOnly: false, type: null, target: null, result: null, at: null, reason: body });
+    }
   }
+  return routes;
+}
 
+// 到達確認の「人のみ」に足す理由の語（ワンタイム・OTP・トークン・アプリ承認・承認のタップ）。
+// 既存 HUMAN_ONLY_RE と組み合わせて使う。
+export const REACH_HUMAN_ONLY_EXTRA_RE = /ワンタイム|OTP|トークン|アプリ(?:で|の)?承認|承認(?:の)?タップ/;
+const REACH_HUMAN_ONLY_RE = new RegExp(`${HUMAN_ONLY_RE.source}|${REACH_HUMAN_ONLY_EXTRA_RE.source}`);
+
+// 前もっての試し（しておいて|ておいて|今のうちに|事前に）。登録・保存・初回・設定の語がある文は
+// 一回きりの登録として着手時に頼めるため、この限りではない。
+const REACH_PRECHECK_RE = /しておいて|ておいて|今のうちに|事前に/;
+const REACH_PRECHECK_EXEMPT_RE = /登録|保存|初回|設定/;
+
+// 【到達経路】ブロックが完成しているか（AI側の試行3種＋本人にしかできない一点）。
+// 完成しているブロックは、PC操作の依頼文（file-exec 等）の正当な根拠にもなる。
+export function reachBlockComplete(reachRoutes) {
+  const types = new Set(reachRoutes.filter(r => !r.humanOnly && r.type && r.result).map(r => r.type));
+  if (!types.has('保存ログイン') || !types.has('ノウハウ表')) return false;
+  if (!types.has('ブラウザ実地') && !types.has('他席')) return false;
+  const only = reachRoutes.find(r => r.humanOnly);
+  return Boolean(only && REACH_HUMAN_ONLY_RE.test(only.reason));
+}
+
+export function evaluateReachCheck(text) {
+  const asks = detectPcOpAsks(text);
+  const reachAsks = asks.filter(a => a.kind === 'reach-check');
+  const reachRoutes = parseReachRoutes(text);
+  const base = { reachAsks, reachRoutes, asked: reachAsks.length > 0, complete: reachBlockComplete(reachRoutes) };
+  if (reachAsks.length === 0) return { ...base, ok: true, findings: [] };
+
+  const findings = [];
+  const types = new Set(reachRoutes.filter(r => !r.humanOnly && r.type && r.result).map(r => r.type));
+  const missingTypes = [];
+  if (!types.has('保存ログイン')) missingTypes.push('保存ログイン');
+  if (!types.has('ノウハウ表')) missingTypes.push('ノウハウ表');
+  if (!types.has('ブラウザ実地') && !types.has('他席')) missingTypes.push('ブラウザ実地 か 他席');
+  if (missingTypes.length > 0) {
+    findings.push({
+      code: 'REACH_ROUTE_MISSING',
+      severity: 'reject',
+      message: `人へ到達確認を頼む前に、AI側の到達経路（保存ログイン・ノウハウ表・過去記録・ブラウザ実地・他席）を試して【到達経路】行に書く。不足: ${missingTypes.join('・')}`,
+      sentence: reachAsks[0].sentence
+    });
+  }
+  const only = reachRoutes.find(r => r.humanOnly);
+  if (!only) {
+    findings.push({
+      code: 'REACH_HUMAN_ONLY_MISSING',
+      severity: 'reject',
+      message: '【到達経路】人のみ: <止まった画面・理由> の行がありません。本人にしかできない一点を書いてください。',
+      sentence: reachAsks[0].sentence
+    });
+  } else if (!REACH_HUMAN_ONLY_RE.test(only.reason)) {
+    findings.push({
+      code: 'REACH_HUMAN_ONLY_WEAK',
+      severity: 'reject',
+      message: '「人のみ」の理由が不十分です。ワンタイム・OTP・トークン・アプリ承認・スマホ・生体認証など、本当に本人にしかできない理由を書いてください。',
+      sentence: only.raw
+    });
+  }
+  for (const ask of reachAsks) {
+    if (REACH_PRECHECK_RE.test(ask.sentence) && !REACH_PRECHECK_EXEMPT_RE.test(ask.sentence)) {
+      findings.push({
+        code: 'REACH_PRECHECK_ASK',
+        severity: 'reject',
+        message: '前もっての試しは AI の仕事です。保存ログイン・ノウハウ表・ブラウザ実地・他席をAIが先に試してください（一回きりの登録・保存・初回・設定だけ着手時に頼めます）。',
+        sentence: ask.sentence
+      });
+    }
+  }
+  return { ...base, ok: findings.length === 0, findings };
+}
+
+function groboRouteFindings(routes) {
   const findings = [];
   for (const route of routes) {
     if (route.status === 'human-only') {
@@ -167,7 +288,43 @@ export function evaluateGroboRoute(text) {
       }
     }
   }
+  return findings;
+}
+
+export function evaluateGroboRoute(text) {
+  const asks = detectPcOpAsks(text);
+  if (asks.length === 0) {
+    return { ok: true, asks, routes: [], reachRoutes: [], reach: { asked: false, ok: true, complete: false }, findings: [] };
+  }
+
+  const routes = parseGroboRoute(text);
+  const reach = evaluateReachCheck(text);
+  const otherAsks = asks.filter(a => a.kind !== 'reach-check');
+
+  const findings = [];
+  if (reach.asked) findings.push(...reach.findings);
+
+  if (otherAsks.length > 0) {
+    if (routes.length === 0 && reach.complete) {
+      // 【到達経路】ブロックでAI側の試行と本人にしかできない一点が示されているため、
+      // 【グロボ経路】行が無くても人への依頼は正当とする。
+    } else if (routes.length === 0) {
+      findings.push({
+        code: 'GROBO_ROUTE_MISSING',
+        severity: 'reject',
+        message: 'PC上の操作は金さんへ頼む前に、グロボへ「担当PCの Claude Code に claude -p で実行させて」と依頼し、本文に【グロボ経路】依頼済み <ID> 結果: … を書く。人にしかできない操作なら【グロボ経路】人のみ: <理由> を書く。',
+        sentence: otherAsks[0].sentence
+      });
+    } else {
+      findings.push(...groboRouteFindings(routes));
+    }
+  }
 
   const ok = findings.length === 0;
-  return { ok, asks, routes, findings };
+  return {
+    ok, asks, routes,
+    reachRoutes: reach.reachRoutes,
+    reach: { asked: reach.asked, ok: reach.ok, complete: reach.complete },
+    findings
+  };
 }

@@ -371,7 +371,12 @@ export function emptyOutputReason(row) {
   // 出力ゼロの実体は「codex が走って何も出さなかった」ではなく「そもそも起動できていない」ので
   // no_output に混ぜてはならない（2026-10-04 診断: 直近24hの no_output 3件は全てこれ）。
   // status を欠く旧行・部分行(undefined)は spawn_failed にしない。
-  if (row?.launched !== false && row?.exitCode == null && (row?.status === 'error' || row?.status === null)) return 'spawn_failed';
+  // 1秒以上経過している行は spawn 自体は成功している（プロセスが起動・実行された証拠）。
+  // secs が欠けている行（undefined/NaN）は従来どおり spawn_failed に分類する。
+  // 2026-12-17 実測: claude-cli プローブの secs=6〜26 行が launched/exitCode 欠落で
+  // spawn_failed に誤分類され lane_outage_unrepaired を生成した。
+  if (row?.launched !== false && row?.exitCode == null && (row?.status === 'error' || row?.status === null)
+    && !(Number.isFinite(Number(row?.secs)) && Number(row?.secs) >= 1)) return 'spawn_failed';
   if (/Not inside a trusted directory/.test(String(row?.stderrTail || ''))) return 'untrusted_cwd';
   if (CODEX_AUTH_FAILED.test(String(row?.stderrTail || ''))) return 'auth_failed';
   if (CODEX_MODEL_AUTH_MISMATCH.test(String(row?.stderrTail || ''))) return 'model_auth_mismatch';
@@ -585,7 +590,13 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     const lastFailureTime = Math.max(...failures.map((row) => Date.parse(row.t)));
     return codexSuccessTimes.some((time) => time > lastFailureTime);
   };
-  const realEmpty = empty.filter((item) => !['no_output', 'infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
+  // llm-fallback's Codex adapter returns a synthetic OpenAI-compatible response
+  // with usage:{} after it has read a non-empty --output-last-message file.  Its
+  // ledger row is therefore status:"ok", in:0, out:0 even though both the prompt
+  // and final response existed.  Token counters are unavailable for this path;
+  // status:"ok" is the completion evidence (runCodex rejects an empty final
+  // message).  Do not turn those successful calls into codex_empty_output.
+  const realEmpty = empty.filter((item) => !['ok', 'no_output', 'infra_transient', 'launch_failed', 'auth_failed', 'model_auth_mismatch', 'preflight_blocked', 'spawn_failed', 'usage_limit', 'model_capacity', 'cooldown_skipped', 'signal_killed', 'incomplete_final_response'].includes(item.reason));
   const launchFailed = empty.filter((item) => item.reason === 'launch_failed');
   const authFailed = empty.filter((item) => item.reason === 'auth_failed');
   const modelAuthMismatch = empty.filter((item) => item.reason === 'model_auth_mismatch');
@@ -615,11 +626,15 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
   for (const [provider, state] of Object.entries(cooldown)) if (state?.reason === 'http_402' && Number(state.until) > nowMs) findings.push({ id: 'provider_balance_exhausted', severity: 'low', title: `${provider} の残高切れ`, evidence: [`provider ${provider}`, CLAUDE_FALLBACK_RULE] });
   const providers = new Map();
   for (const row of usageRows) {
-    if (!row.provider) continue;
+    if (!row.provider || row.provider === 'none') continue;
     const rows = providers.get(row.provider) || [];
     rows.push(row); providers.set(row.provider, rows);
   }
   for (const [provider, rows] of providers) {
+    // provider:'none' は llm-ask がカテゴリ分類不能/run_cap/probe_budget の管理記録で、実際の
+    // LLM 呼出ではない。レーン全滅の判定に入れると lane_outage_unrepaired が誤起票される
+    // (2026-12-17 実測: no_category 29件 + probe_budget 2件が24hで high になった)。
+    if (provider === 'none') continue;
     // llm-ask は status:'ok'、cheap-code は ok、codex-do は終了状態と出力を記録する。
     const partialProgress = rows.filter(quotaSweepPartialProgressRow);
     const succeeded = rows.some(row => (normalizeExecutorStatus(row) === 'ok' && Number(row.out) > 0) || quotaSweepProgressRow(row)) || partialProgress.length > 0;

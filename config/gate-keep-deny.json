@@ -16,6 +16,8 @@
     "unattended-elevation-gate",
     "cmd-ascii-guard",
     "kim-discord-report-gate",
-    "rules-write-gate"
+    "rules-write-gate",
+    "pretooluse-line-broadcast-guard",
+    "oneoff-send-gate"
   ]
 }

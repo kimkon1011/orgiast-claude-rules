@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-18 09:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-18 10:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 479
+- 案件数: 481
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -31,8 +31,8 @@
 - 011・fallback-chain-timeout-1128・停止・最終更新 11/28 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
-- 011・finalday-pacing-011・停止・最終更新 12/18 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・followup-ledger・停止・最終更新 12/18 09:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・finalday-pacing-011・停止・最終更新 12/18 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/18 10:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -189,9 +189,7 @@
 - 011・order-011-20261214-pace-011・金さん待ち・割当3件は実施済みで、summary-011（先頭の「指示ID 20261214-pace-011」節）と usage-011 に記録した。小川様あての古い下書き2通・FDL返信・採用の判断4点＋法定項目の文案・台帳ロックPR の4点が金さんの判断待ち・期限2026-12-15 19:00（KCT 2便目）／2026-12-15 20:00（本指示）／2026-12-17 18:00（採用の判断）・次:12/15 午前に KCT 2便目（kct-2nd-ship-20261215）の送り状と届け先を確認する。金さんの返事が来たら hiring-gaps.md を 1548 の原稿に反映する
 - 011・order-011-20261215-0156-011-inbound-sales-7e2e95・完了・濱川さんへの返信案（rq-64fdd4b8ba）の送信承認と、印刷管理APIを外部公開してよいかの判断待ち。Beeper 中継停止で依頼本文の後半は未取得・期限2026-12-16 18:00（KCT 本番 12/19）・次:承認が出たら返信送信→濱川さんの返事で中継先を確定→Codex で kct.conf に location 追加・nginx -t・reload・外部 health 確認
 - 011・order-011-20261215-0709-011-ci-failures-fix・進行中・文脈上限のため区切り（hook 指示）。4項目中 2項目のPR修正を push 済み、残り2項目は作業途中・期限2026-12-15 18:00 JST・次:下の「残作業」を上から実行し、CI 結果を summary-011 に記録する
-- 011・order-011-20261215-0726-011-rulesmaster-contractor-treatment・完了・PR #4020 マージ済み・summary-011 記録済み・期限2026-12-15 18:00（達成）・次:なし
 - 011・order-011-20261215-0841-011-inbound-sales-79b55f・金さん待ち・返信案 rq-ff9ebd9ce7 を下書き済み・未送信。Beeper 中継停止で前後の文脈と返信済みかどうかは未確認・期限なし・次:中継が戻ったら LINE の前後を確認し、案を送るか取り消すか決める
-- 011・order-011-20261215-0850-011-kaizen-043-board・完了・必読17・目次3行目・正本 PR #4021（マージ済み）・summary-011 の記録まで終えた・期限なし・次:K-038 の17の本文が出たら、必読17を差し替える（末尾の K-043 の1文は残す）。1分監査の既知ルール例の保留は、金さんの判断が出たら結論に置き換える
 - 011・order-011-20261215-0852-011-hsr-runsheet-gaps・完了（ローカル成果物作成まで）・全4ファイル作成完了（gap-analysis-venue-setup.md, gap-analysis-day-schedule.md, runsheet-20261220.md, summary-011.md）＋既存の dimensional-info-for-perspective.md。ただしDrive文書（全体チェックリスト・引継用Doc・判断材料・期限2026-12-17 18:00 JST（summary-011報告期限）・次:1. Driveへ5ファイルを配置（次回セッションまたはkim-PCで認証経路を確保してから）
 - 011・order-011-20261215-0856-011-inbound-sales-79e100・完了・濱川さんの催促は Nginx 依頼（rq-64fdd4b8ba・未送信）と同じ件。送信承認と外部公開の判断待ち。Beeper 中継停止で前後は未確認・期限2026-12-16 18:00（KCT 本番 12/19）・次:承認が出たら rq-64fdd4b8ba を元グループへ送信→返事で中継設定（Codex）
 - 011・order-011-20261215-0900-011-kct-handover・完了・KCT の現状（2便目・トレカ到着・濱川さんシステム・スタッフ・資料・残作業）を summary-011.md 先頭と Drive の Doc に書いた・期限2026-12-15 18:00（達成）・次:12/15 15:00ごろプリンター1便目の追跡を再照会。2便目の届け先と送り状番号の投稿を確認（台帳 kct-2nd-ship-20261215・19:00）
@@ -419,7 +417,11 @@
 - 011・order-011-20261218-0605-011-kaizen-095・完了・真因と設計（12/18 期限内）・実装 PR #4246（3コミット、Windows で tests92/pass91/fail0/skip1）・実際に近い組での試験・作戦ボード 決まり R-014 の7（案39）・summary-011（Drive 読み戻し一致）まで完了・期限2026-12-19 18:00（期限内に完了）・次:なし（PR #4246 のマージと配布、ふわの対策ループへの組み込みは別作業。表示の残り2点＝未記入の「¥0」表示・「次の追いかけ」列が「—」）。初回の作業ツリー ~/wt-kaizen-095 は展開途中で止まり残っている（削除には許可が要るので残置）
 - 011・order-011-20261218-0620-011-board-rules-haijinbu-1217・完了・作戦ボード「決まり」に R-034〜R-037 を追記し、目次 15・24行の列Dと両タブの版を更新、読み戻し済み。summary-011.md に記録済み・期限2026-12-18 18:00（達成済み）・次:なし（ふわの読み戻し確認待ち）
 - 011・order-011-20261218-0840-011-dwd-direction-fix・金さん待ち・keyserve は 08:4x も 500（env-fallback）。011 には Vercel・1Password の認証が無く、Vercel のログと環境変数を読めない・期限2026-12-18 12:00・次:kim-PC で vercel logs／vercel env ls（orgiast-keyserve）と 1Password のサービスアカウント期限を読むだけで確かめてよいか、金さんが決める
-- 011・order-011-20261218-0845-011-verify-kaizen-enroll-misdiagnosis・停止・最終更新 12/18 08:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261218-0845-011-verify-kaizen-enroll-misdiagnosis・停止・検証書と summary-011 への記録は済み。ふわの記録（ふわVM内）が 011 から読めないため、対策案の項目ごとの合否は付けていない（ふわ待ち）・期限2026-12-18 18:00・次:ふわが order-011 に対策案の本文を貼るか gb-reports へ写したら、verify-011.md の合格条件6点で項目ごとの合否を付ける
+- 011・order-011-20261218-0850-011-skill-guard-fix・停止・最終更新 12/18 09:45、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・order-011-20261218-0900-011-keyserve-diag-approved・停止・グロボの切り分け結果が届いていない。Beeper の中継（000:23380）に 011 からつながらず、スレッドを読めない。fleet-mail と Drive にも結果はない。keyserve は今も HTTP 500・期限2026-12-18 12:00（約束台帳 P-20261218-0940-01・実行者ふわ）・次:summary-011 の本指示ID節に結果が載ったら（または order-011 に貼られたら）、修理案の表 2-1〜2-3 のうち当てはまる行を金さんへの承認依頼として出す
+- 011・order-011-20261218-0905-011-login-never-break-design・金さん待ち・設計案を summary-011 に記録済み。実装は金さんの設計承認の後（指示どおり）・期限設計 2026-12-19 18:00（達成）。実装の期限案 12/21〜12/26・次:承認が出たら、優先1（keyserve を3段にする＋予備だけで答える試験の口）から Codex へ指示を出す。決めてほしいこと＝この設計で実装に進めてよいか（5と7は別の承認）
+- 011・order-011-20261218-0910-011-finalday-design-include-fuwa・停止・最終更新 12/18 10:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

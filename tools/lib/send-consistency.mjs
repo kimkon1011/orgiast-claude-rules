@@ -159,7 +159,8 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   // Only a short, standalone salutation is an addressee. A sentence that happens
   // to mention "...様" (for example a payer's name) must not become a name check.
   for (const m of text.matchAll(/^\s*([^\n、。]{1,20}?)\s*様\s*[、。]?\s*$/gm)) if (names.length && !names.some(n => nameMatches(m[1], n))) add('NAME_MISMATCH',3,m[0],names.join('／'),m[1],'宛名が過去の氏名と不一致');
-  for (const cc of addresses(input.requiredCc)) if (!addresses(input.cc).includes(cc)) add('CC_MISSING',3,'CC',cc,addresses(input.cc).join(',') || 'なし','必須CCがありません');
+  const recipients = new Set([...addresses(input.to), ...addresses(input.cc)]);
+  for (const cc of addresses(input.requiredCc)) if (!recipients.has(cc)) add('CC_MISSING',3,'CC',cc,addresses(input.cc).join(',') || 'なし','必須CCがありません');
   for (const event of input.calendarEvents || []) {
     if (!(event.sameCase || (event.caseId && event.caseId === input.caseId) || (event.subject && normalizeSubject(event.subject) === normalizeSubject(input.subject)))) continue;
     const eventText = event.text || event.start?.dateTime || event.start?.date || event.start || '';

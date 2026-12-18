@@ -39,6 +39,14 @@ test('実装済み読み取りの失敗はallowUnverifiedの理由があって�
 test('14日超・別宛先・自身の下書き・変更説明は誤検出しない',()=>{
  assert.equal(checkSendConsistency({...base,text:'改めて金額15万円です',sentHistory:[{to:base.to,subject:base.subject,at:'2026-11-01'},{to:'other@example.com',subject:base.subject,at:'2026-11-26'}],otherDrafts:[{to:base.to,subject:base.subject,draftId:'d1'}],threadMessages:[{side:'self',text:'12万円'}]}).ok,true);
 });
+test('スレッドの過去CC宛先が今回ToにいればCC_MISSINGにしない',()=>{
+ const result=checkSendConsistency({...base,to:'Sugiyama@shinko-mach.co.jp',cc:'ayaka@shinko-mach.co.jp, satou@orgiast.jp',requiredCc:['sugiyama@shinko-mach.co.jp']});
+ assert.equal(result.findings.some(f=>f.code==='CC_MISSING'),false);
+});
+test('スレッドの過去CC宛先が今回ToにもCCにもなければCC_MISSINGにする',()=>{
+ const result=checkSendConsistency({...base,to:'other@example.com',cc:'ayaka@shinko-mach.co.jp, satou@orgiast.jp',requiredCc:['sugiyama@shinko-mach.co.jp']});
+ assert.equal(result.findings.some(f=>f.code==='CC_MISSING'),true);
+});
 test('氏名・カレンダー・数量の不一致を検出',()=>{
  const result=checkSendConsistency({...base,text:'河村様\n開催: 12/3 14:00、3台',knownNames:['山田'],calendarEvents:[{sameCase:true,start:'2026-12-04T15:00:00+09:00'}],threadMessages:[{side:'self',text:'2台'}]});
  for(const code of ['NAME_MISMATCH','CAL_MISMATCH','CONTRADICTS_PAST'])assert.ok(result.findings.some(f=>f.code===code));

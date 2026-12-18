@@ -263,7 +263,7 @@ export async function readPathC(pcs, { home = os.homedir(), exec = execFileSync,
 
   // fetch
   try {
-    exec('git', [...gitArgs, 'fetch', remote, `${branch}:refs/remotes/${remote}/${branch}`, '--depth', '1', '--filter=blob:none'], { cwd: cloneDir, encoding: 'utf8', timeout: GIT_TIMEOUT_MS, windowsHide: true });
+    exec('git', [...gitArgs, 'fetch', remote, `+${branch}:refs/remotes/${remote}/${branch}`, '--depth', '1', '--filter=blob:none'], { cwd: cloneDir, encoding: 'utf8', timeout: GIT_TIMEOUT_MS, windowsHide: true });
   } catch (e) {
     return { ok: false, reason: `fetch 失敗: ${e.message?.slice(0, 100) || e}`, byPc: {} };
   }
@@ -332,11 +332,33 @@ export function readLocal(pc, { home = os.homedir() } = {}) {
 /**
  * 1台分のデータを基に判定。戻り値: BoardRow
  */
-export function judge(pc, data, partnerData, pathResults, { home = os.homedir(), now = Date.now() } = {}) {
+export function judge(pc, data, partnerData, pathResults, { home = os.homedir(), now = Date.now(), accounts = {} } = {}) {
+  if (!data.account && accounts[pc]) data.account = accounts[pc];
+  if (partnerData && !partnerData.account && partnerData.pc && accounts[partnerData.pc]) partnerData.account = accounts[partnerData.pc];
+
   const today = todayJst(now);
   const row = { pc, account: data.account || '', status: '原因あり' };
+  const JST_OFFSET_MIN = 540;
 
-  // 自分の当日値があるか
+  function formatJst(ms) {
+    const d = new Date(ms + JST_OFFSET_MIN * 60_000);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    const h = String(d.getUTCHours()).padStart(2, '0');
+    const min = String(d.getUTCMinutes()).padStart(2, '0');
+    return `${y}-${m}-${day} ${h}:${min} JST`;
+  }
+
+  function nextJst20(nowMs) {
+    const d = new Date(nowMs + JST_OFFSET_MIN * 60_000);
+    let h = d.getUTCHours();
+    let m = d.getUTCMinutes();
+    if (m >= 20) { h++; m = 20; } else { m = 20; }
+    const next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m, 0, 0) - JST_OFFSET_MIN * 60_000);
+    return next.getTime();
+  }
+
   if (data.weekPct !== undefined && data.weekResetAt && data.takenAt) {
     const takenDate = isoToJstDate(data.takenAt);
     if (takenDate === today) {
@@ -350,7 +372,6 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
     }
   }
 
-  // 代行記録の日付チェック
   if (data.result === 'proxy' && data.takenAt) {
     const takenDate = isoToJstDate(data.takenAt);
     if (takenDate === today) {
@@ -363,7 +384,6 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
     }
   }
 
-  // 心拍に usage がある場合（Path C 経由）
   if (data.heartbeatUsage && data.heartbeatUsage.sevenDay !== undefined && data.heartbeatUsage.takenAt) {
     const takenDate = isoToJstDate(data.heartbeatUsage.takenAt);
     if (takenDate === today) {
@@ -376,94 +396,87 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
     }
   }
 
-  // 相方の当日値
   if (partnerData && partnerData.weekPct !== undefined && partnerData.weekResetAt && partnerData.takenAt) {
     const takenDate = isoToJstDate(partnerData.takenAt);
     if (takenDate === today) {
-      // 同じ枠（アカウントが一致 or weekResetAt が一致）か確認
       const sameAccount = data.account && partnerData.account && data.account === partnerData.account;
-      const sameReset = data.weekResetAt && partnerData.weekResetAt && data.weekResetAt === partnerData.weekResetAt;
-      if (sameAccount || sameReset || (!data.account && !data.weekResetAt)) {
-        // 相方と週間リセットが同じなら同じ枠とみなす
-        row.status = '当日値';
-        row.weekPct = partnerData.weekPct;
-        row.weekResetAt = partnerData.weekResetAt;
-        row.takenAt = partnerData.takenAt;
-        row.source = `同じ枠 ${partnerData.pc} の実測 ${isoToJstHm(partnerData.takenAt)}`;
-        row.fiveHourPct = partnerData.fiveHourPct;
-        return row;
+      if (sameAccount) {
+        const ownReset = data.weekResetAt || data.lastKnownResetAt;
+        const bothReset = ownReset && partnerData.weekResetAt;
+        // 書き方の違い（秒・注記の有無）を無視し、日付と時:分で比べる
+        const resetKey = s => String(s).match(/\d{4}[-/]\d{2}[-/]\d{2}\s+\d{2}:\d{2}/)?.[0].replace(/\//g, '-').replace(/\s+/, ' ') ?? String(s);
+        if (!bothReset || resetKey(ownReset) === resetKey(partnerData.weekResetAt)) {
+          row.status = `当日値（相方 ${partnerData.pc}）`;
+          row.weekPct = partnerData.weekPct;
+          row.weekResetAt = partnerData.weekResetAt;
+          row.takenAt = partnerData.takenAt;
+          row.source = `同じ枠 ${partnerData.pc} の実測 ${isoToJstHm(partnerData.takenAt)}`;
+          row.fiveHourPct = partnerData.fiveHourPct;
+          return row;
+        }
       }
     }
   }
 
-  // ── 原因・アクション・見込み時刻を埋める ──
-  const pcConfig = {};
+  row.status = '復旧中';
 
-  // Path A global failure 判定: 道Aだけが3台以上同時に止まっていて、道B/C は新しい
+  const lastBeatAt = data.lastBeatAt;
+  const lastHeartbeatAt = data.lastHeartbeatAt;
+  const beatAge = lastBeatAt ? now - Date.parse(lastBeatAt) : Infinity;
+  const heartbeatAge = lastHeartbeatAt ? now - Date.parse(lastHeartbeatAt) : Infinity;
+  const beatFresh = beatAge < 30 * 60_000 && beatAge >= 0;
+  const heartbeatFresh = heartbeatAge < 90 * 60_000 && heartbeatAge >= 0;
+
   const pathASoloFailureCount = countPathASoloFailures(pathResults);
-  if (pathASoloFailureCount >= 3) {
-    row.cause = '報告の道（keyserve→gws）の故障により usage-<PC>.md が取得できません';
-    row.action = '道B/C の値を確認中';
-    row.estimate = '復旧を待機中';
+  let prefix = '';
+  if (pathASoloFailureCount >= 3) prefix = '報告の道（keyserve→gws）が故障中。';
+
+  if (beatFresh && data.usageApiFailed) {
+    let est = now + 10 * 60_000;
+    if (data.retryAfterUntil) {
+      const parsed = Date.parse(data.retryAfterUntil);
+      if (!isNaN(parsed)) est = parsed + 10 * 60_000;
+    }
+    row.cause = `${prefix}使用量API失敗（${data.usageApiFailed}）・PC稼働中`;
+    row.action = 'usage-beat が Retry-After 後に自動で取り直す';
+    row.estimate = formatJst(est);
     return row;
   }
 
-  // 心拍の有無（Path C の at）
-  const heartbeatAt = data.lastHeartbeatAt;
-  const heartbeatAge = heartbeatAt ? now - Date.parse(heartbeatAt) : Infinity;
-  const heartbeatFresh = heartbeatAge < 30 * 60_000 && heartbeatAge >= 0;
-
-  if (!heartbeatAt || !heartbeatFresh) {
-    // 心拍が30分超ない（PC停止疑い）
-    row.cause = `心拍が30分以上ありません（${heartbeatAt ? `${Math.round(heartbeatAge / 60_000)}分前` : '記録無し'}）`;
-    row.action = `fleet-mail で当該PCへ usage-beat --once + register-usage-beat の実行を依頼`;
-    row.estimate = `依頼時刻＋30分`;
-    return row;
-  }
-
-  // PC は稼働中（心拍が新しい）→ usage-beat の状態を確認
-  if (heartbeatFresh) {
-    // 心拍に usage が無い → usage-beat 未導入 or 停止
-    if (!data.heartbeatUsage) {
-      // 道C が ok で stalled に data が無い場合
-      const nextHeartbeat = new Date(now + 10 * 60_000);
-      const nextHm = `${String(nextHeartbeat.getUTCHours() + JST_OFFSET / 60).padStart(2, '0')}:${String(nextHeartbeat.getUTCMinutes()).padStart(2, '0')}`;
-      // 次の HH:20 を計算
-      const minutes = nextHeartbeat.getUTCMinutes();
-      const nextTick = new Date(nextHeartbeat);
-      nextTick.setUTCMinutes(minutes >= 20 ? 20 : 0, 0, 0);
-      if (minutes >= 20) nextTick.setUTCHours(nextHeartbeat.getUTCHours() + 1);
-      const nextHm20 = `${String(nextTick.getUTCHours() + JST_OFFSET / 60).padStart(2, '0')}:20`;
-
-      row.cause = 'PC稼働中ですが usage-beat 未導入または停止しています';
-      row.action = '毎時の自己導入で usage-beat を登録し、fleet-mail で実行を依頼';
-      row.estimate = `${nextHm20}＋10分`;
+  if (beatFresh) {
+    if (data.heartbeatUsage && data.heartbeatUsage.sevenDay !== undefined && data.heartbeatUsage.takenAt) {
+      const takenDate = isoToJstDate(data.heartbeatUsage.takenAt);
+      if (takenDate !== today) {
+        row.cause = `${prefix}使用量の値が当日でない・PC稼働中`;
+        row.action = 'usage-beat の次回実行で取得';
+        row.estimate = formatJst(now + 10 * 60_000);
+        return row;
+      }
+    } else {
+      row.cause = `${prefix}使用量の値が当日でない・PC稼働中`;
+      row.action = 'usage-beat の次回実行で取得';
+      row.estimate = formatJst(now + 10 * 60_000);
       return row;
     }
+  }
 
-    // usage-beat は動いているが API が失敗している
-    if (data.usageApiFailed) {
-      const retryUntil = data.retryAfterUntil || new Date(now + 180_000).toISOString();
-      row.cause = `使用量API失敗（${data.usageApiFailed}）`;
-      row.action = 'usage-beat が Retry-After 後に自動で取り直します';
-      row.estimate = `${isoToJstHm(retryUntil)}以降`;
-      return row;
-    }
-
-    // usage-beat は動いているが値が古い
-    row.cause = '使用量の値が古いか未取得です';
-    row.action = 'usage-beat が次回の実行で取得を試みます';
-    const nextBeat = new Date(now + 10 * 60_000);
-    const nextHm = `${String(nextBeat.getUTCHours() + JST_OFFSET / 60).padStart(2, '0')}:${String(nextBeat.getUTCMinutes()).padStart(2, '0')}`;
-    row.estimate = `次の心拍（${nextHm}頃）`;
+  if (!beatFresh && heartbeatFresh) {
+    const mins = Math.round(heartbeatAge / 60_000);
+    row.cause = `${prefix}PC稼働中（毎時心拍 ${mins}分前）・10分心拍 usage-beat 未導入`;
+    row.action = '毎時の自己導入（次回 :20）で usage-beat を登録';
+    const next20 = nextJst20(now);
+    row.estimate = formatJst(next20 + 30 * 60_000);
     return row;
   }
 
-  // フォールバック
-  row.cause = '使用量の値が取得できません';
-  row.action = '道の代替を試みてください';
-  row.estimate = '未定';
-  return row;
+  {
+    const beatInfo = lastBeatAt ? `${Math.round(beatAge / 60_000)}分前` : '記録なし';
+    const hbInfo = lastHeartbeatAt ? `${Math.round(heartbeatAge / 60_000)}分前` : '記録なし';
+    row.cause = `${prefix}PC停止疑い（最後の心拍 ${hbInfo}／${beatInfo}）`;
+    row.action = 'fleet-mail で当該PCへ usage-beat --once と register-usage-beat -Ensure の実行を依頼。2時間戻らなければ kim-inbox で電源・ネット確認を依頼';
+    row.estimate = formatJst(now + 30 * 60_000);
+    return row;
+  }
 }
 
 /** 道Aだけが同時に3台以上で止まっているかカウント */
@@ -492,14 +505,14 @@ function countPathASoloFailures(pathResults) {
 export function invariantCheck(rows) {
   if (!Array.isArray(rows)) throw new Error('rows must be an array');
   for (const row of rows) {
-    if (row.status === '当日値') {
+    if (String(row.status).startsWith('当日値')) {
       if (row.weekPct === undefined || !row.weekResetAt || !row.takenAt) {
         throw new Error(`不変条件違反: PC ${row.pc} は「当日値」だが週間値または取得時刻が不足しています`);
       }
       continue;
     }
-    // 「原因あり」の場合は原因・アクション・見込み時刻が全部必要
-    if (!row.cause || !row.action || !row.estimate) {
+    // 「復旧中」は原因・アクション・見込み時刻（実時刻）が全部必要
+    if (!row.cause || !row.action || !row.estimate || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} JST$/.test(row.estimate)) {
       throw new Error(
         `不変条件違反: PC ${row.pc} は「当日値」でもなく原因・アクション・見込み時刻も不足しています\n` +
         `  cause=${JSON.stringify(row.cause)} action=${JSON.stringify(row.action)} estimate=${JSON.stringify(row.estimate)}`

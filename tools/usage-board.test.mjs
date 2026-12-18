@@ -27,21 +27,38 @@ test('失敗回を解析する', () => assert.equal(parseUsageMd('garbage').resu
 
 test('当日値判定', () => assert.equal(judge('011', { weekPct: 4, weekResetAt: 'x', takenAt: '2026-12-19 00:20 JST' }, null, paths, { now }).status, '当日値'));
 test('API失敗判定', () => {
-  const r = judge('011', { lastHeartbeatAt: '2026-12-18T15:20:00Z', heartbeatUsage: {}, usageApiFailed: '429', retryAfterUntil: '2026-12-18T15:40:00Z' }, null, paths, { now });
-  assert.match(r.cause, /429/); assert.match(r.action, /Retry-After/);
+  const r = judge('011', { lastBeatAt: '2026-12-18T15:20:00Z', usageApiFailed: '429', retryAfterUntil: '2026-12-18T15:40:00Z' }, null, paths, { now });
+  assert.match(r.cause, /429/); assert.match(r.action, /Retry-After/); assert.equal(r.estimate, '2026-12-19 00:50 JST');
 });
 test('稼働中・未導入判定', () => assert.match(judge('011', { lastHeartbeatAt: '2026-12-18T15:20:00Z' }, null, paths, { now }).cause, /未導入/));
-test('稼働中・値が古い判定', () => assert.match(judge('011', { lastHeartbeatAt: '2026-12-18T15:20:00Z', heartbeatUsage: {} }, null, paths, { now }).cause, /古い/));
-test('停止疑い判定', () => assert.match(judge('011', {}, null, paths, { now }).cause, /30分/));
+test('稼働中・値が古い判定', () => assert.match(judge('011', { lastBeatAt: '2026-12-18T15:20:00Z' }, null, paths, { now }).cause, /当日でない/));
+test('毎時心拍は90分まで稼働中とみなし、見込みは次の:20の30分後', () => {
+  const r = judge('011', { lastHeartbeatAt: '2026-12-18T14:20:00Z' }, null, paths, { now });
+  assert.match(r.cause, /未導入/); assert.equal(r.estimate, '2026-12-19 01:50 JST');
+});
+test('停止疑い判定', () => {
+  const r = judge('011', { lastHeartbeatAt: '2026-12-18T13:00:00Z' }, null, paths, { now });
+  assert.match(r.cause, /停止疑い/); assert.equal(r.status, '復旧中'); assert.equal(r.estimate, '2026-12-19 01:00 JST');
+});
 test('報告経路故障判定', () => {
   const broken = { A: { ok: false, byPc: { a:{usageMd:null},b:{usageMd:null},c:{usageMd:null} } }, B: { byPc:{a:{usageMd:'x'},b:{usageMd:'x'},c:{usageMd:'x'}} }, C:{byPc:{}} };
   assert.match(judge('011', {}, null, broken, { now }).cause, /keyserve/);
 });
 test('相方の当日値を採用する', () => {
-  const r = judge('018', {}, { pc:'011', weekPct:8, weekResetAt:'x', takenAt:'2026-12-19 00:20 JST' }, paths, { now });
-  assert.equal(r.status, '当日値'); assert.match(r.source, /011/);
+  const r = judge('018', { account: 'cr@orgiast.jp', lastKnownResetAt: '2026-12-25 10:00 JST（算出値）' }, { pc:'011', account: 'cr@orgiast.jp', weekPct:8, weekResetAt:'2026-12-25 10:00:00 JST', takenAt:'2026-12-19 00:20 JST' }, paths, { now });
+  assert.equal(r.status, '当日値（相方 011）'); assert.match(r.source, /011/);
 });
-test('不変条件が空の原因行を拒否する', () => assert.throws(() => invariantCheck([{pc:'011',status:'原因あり'}]), /不変条件/));
+test('リセット時刻が違う相方は採らない（別の枠）', () => {
+  const r = judge('004', { account: 'nishi@orgiast.jp', lastKnownResetAt: '2026-12-22 18:00:00 JST' }, { pc:'015', account: 'nishi@orgiast.jp', weekPct:24, weekResetAt:'2026-12-24 02:00:00 JST', takenAt:'2026-12-19 00:18 JST' }, paths, { now });
+  assert.equal(r.status, '復旧中');
+});
+test('アカウントが違う相方は採らない', () => {
+  const r = judge('018', { account: 'cr@orgiast.jp' }, { pc:'015', account: '未確認（015）', weekPct:24, weekResetAt:'2026-12-24 02:00:00 JST', takenAt:'2026-12-19 00:18 JST' }, paths, { now });
+  assert.equal(r.status, '復旧中');
+});
+test('不変条件が空の原因行を拒否する', () => assert.throws(() => invariantCheck([{pc:'011',status:'復旧中'}]), /不変条件/));
+test('不変条件は実時刻でない見込みを拒否する', () => assert.throws(() => invariantCheck([{pc:'011',status:'復旧中',cause:'x',action:'y',estimate:'依頼時刻＋30分'}]), /不変条件/));
+test('不変条件は相方の当日値を通す', () => assert.equal(invariantCheck([{pc:'018',status:'当日値（相方 011）',weekPct:9,weekResetAt:'r',takenAt:'t'}]), true));
 test('60分の重複抑止', () => {
   const state={actions:[]}; assert.equal(deduplicateAction('011','mail',state,{now}),true); assert.equal(deduplicateAction('011','mail',state,{now:now+59*60000}),false); assert.equal(deduplicateAction('011','mail',state,{now:now+61*60000}),true);
 });

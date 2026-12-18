@@ -432,10 +432,16 @@
       "reason": "期限台帳の共通実装。タスク登録はkim操作席だけで実行"
     },
     {
+<<<<<<< HEAD
       "path": "tools/register-usage-beat.ps1",
       "scope": "fleet",
       "step": "usage-beat",
       "reason": "全席の使用量を10分おきに keyserve を通らない2本の道で上げる（20261218-2150-011-usage-measurement-nofail）"
+=======
+      "path": "tools/register-usage-board.ps1",
+      "scope": "kim-only",
+      "reason": "使用量ボードの集計役（011・000・015 など見張り席だけで登録。全席配布はしない）"
+>>>>>>> db1b53781 (fix(usage-board): 相方・心拍の種類別閾値・実時刻の見込み・429 の稼働判定)
     },
     {
       "path": "tools/visit-consolidate.mjs",

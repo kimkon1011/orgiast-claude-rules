@@ -22,6 +22,7 @@ import { isEntry } from './is-entry.mjs';
 import { autoResumeAllowed, eventResumeAllowed, hourlyResumePolicy, autoResumeDisabledByConfig } from './lib/auto-resume-policy.mjs';
 import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
 import { shouldSkipForPace } from './lib/pace-gate.mjs';
+import { ensureUsageBeatInstalled } from './lib/usage-beat-core.mjs';
 
 import { latestSafeStart, parseWaitFooter } from './lib/wait-deadline.mjs';
 import { executeCheck, isTimeOnlyCheck } from './auto-progress-check.mjs';
@@ -707,16 +708,23 @@ function openChecks(home, sessionId) {
 
 export async function run(config = options(), io = {}) {
   if (!config.hourly) return runInternal(config, io);
-  const stats = { seatGuard: 'not-checked', unlinked: 0, rows: [], results: [] };
+  const stats = { seatGuard: 'not-checked', unlinked: 0, rows: [], results: [], usage: { available: false, result: 'failed', reason: 'not-collected' } };
   let result, failure;
   try { result = await runInternal(config, { ...io, hourlyStats: stats }); return result; }
   catch (error) { failure = error; throw error; }
   finally {
     const heartbeat = await (io.publishHeartbeat ?? publishHourlyHeartbeat)({ home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir(),
       repo: path.resolve(import.meta.dirname, '..'), now: (io.now ?? Date.now)(), rows: result?.rows ?? stats.rows, results: result?.results ?? stats.results,
-      unlinked: stats.unlinked, seatGuard: stats.seatGuard, dryRun: !!config.dryRun, error: failure?.message || result?.skipped || stats.error || '' });
+      unlinked: stats.unlinked, seatGuard: stats.seatGuard, dryRun: !!config.dryRun, usage: stats.usage, error: failure?.message || result?.skipped || stats.error || '' });
     if (result) result.heartbeat = heartbeat;
     if (isEntry(import.meta.url) && heartbeat?.line) console.log(heartbeat.line);
+    const ensure = process.env.NODE_TEST_CONTEXT && !io.ensureUsageBeat ? { status: 'skip', reason: 'node-test' } : await (io.ensureUsageBeat ?? ensureUsageBeatInstalled)({
+      home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir(),
+      toolsDir: import.meta.dirname,
+      platform: io.platform ?? process.platform,
+      now: (io.now ?? Date.now)(),
+    });
+    if (ensure?.status === 'error') console.error(`[usage-beat] self-install failed: ${ensure.reason}`);
   }
 }
 
@@ -730,6 +738,7 @@ async function runInternal(config = options(), io = {}) {
   let usageBlocked = false;
   if (hourly && !config.dryRun && !config.list) {
     const usage = await (io.fetchHourlyPlanUsage ?? fetchHourlyPlanUsage)(home, io);
+    if (io.hourlyStats) io.hourlyStats.usage = usage;
     if (!usage?.available) usageState = usage?.reason ? `usage-unknown:${usage.reason}` : 'usage-unknown';
     else {
       const high = Math.max(Number(usage.fiveHour?.utilization) || 0, Number(usage.sevenDay?.utilization) || 0);

@@ -574,9 +574,11 @@ function Resolve-StagingDir {
     .SYNOPSIS
       Determines the staging directory path. Priority:
         1. env CLAUDE_BACKUP_STAGING
-        2. <local-fallback-drive>:\claude-backup-staging
+        2. <localBackupDir>\.claude-backup-staging
         3. $env:LOCALAPPDATA\claude-backup-staging (traditional)
   #>
+  param([string]$localBackupDir)
+
   # Priority 1: explicit env override
   if ($env:CLAUDE_BACKUP_STAGING) {
     $dir = $env:CLAUDE_BACKUP_STAGING.Trim()
@@ -587,7 +589,6 @@ function Resolve-StagingDir {
   # Priority 2: same drive as local backup directory.
   # Drive のマウント状況や localFallback 分岐に依存せず、ローカル保存先から直接ドライブを取る
   # （依存すると DryRun で永久にこの分岐が検証できない）。
-  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR.Trim() } else { 'D:\claude-backups' }
   if ($localBackupDir) {
     $localBackupRoot = [IO.Path]::GetPathRoot($localBackupDir)
     if ($localBackupRoot -and (Test-Path -LiteralPath $localBackupRoot)) {
@@ -649,7 +650,7 @@ try {
   if (-not $driveRoot -and ($useRclone -or $localFallback)) { $driveRoot = 'H:\' }
 
   # Resolve staging directory and set sub-paths
-  $script:stagingDir = Resolve-StagingDir
+  $script:stagingDir = Resolve-StagingDir -LocalBackupDir ($localBackupDir.Trim())
   $stagingClaudeDir = Join-Path $script:stagingDir '.claude'
   $stagingHomeDir = Join-Path $script:stagingDir 'home'
   $stagingCodexDir = Join-Path $stagingHomeDir '.codex'

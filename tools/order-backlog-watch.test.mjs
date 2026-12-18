@@ -219,3 +219,16 @@ test('017: 心拍と order の両方がなければ未稼働で通知しない',
   assert.equal(result.appended, false);
   assert.match(f.read('order-backlog-status.md'), /\| 017 .* 未稼働 \|/);
 });
+
+test('重複対策は状況表とsummaryに1件1行で出し、再計測で二重通知しない', async t => {
+  const f = fixture(t, '000', 0);
+  f.write('order-000.md', '## 指示 20261215-1100-000-unlock-014\n014のロック解除\n## 指示 20261215-1110-000-again\n014のロック解除');
+  f.beat(0);
+  f.ack({ lastDoneAt: iso(-5) });
+  assert.equal((await f.run()).repeats.length, 1);
+  assert.equal((await f.run(1)).appended, false);
+  for (const text of [f.summary(), f.read('order-backlog-status.md')]) {
+    assert.equal(text.match(/同じ対策の繰り返し/g).length, 1);
+    assert.match(text, /1110-000-again.*014.*unlock-request.*2回目/);
+  }
+});

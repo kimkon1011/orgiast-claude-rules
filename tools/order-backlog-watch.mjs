@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { parseOrders } from './order-poll-standard.mjs';
+import { findRepeats, readResolved } from './remedy-repeat-guard.mjs';
 import { isEntry } from './is-entry.mjs';
 import { safeOrderId } from './order-pickup-ack.mjs';
 import { driveDeps, fixtureDeps, formatJst, parseOrderEntries, pickedEvidence } from './order-pickup-watch.mjs';
@@ -107,7 +109,7 @@ async function measure(pc, io, previous, now) {
   }
   const state = { alert, lastAlertAt, lastExecAt, observedDoneAt };
   if (ack?.done || previous?.seenDone) state.seenDone = [...seenDone];
-  return { row, line, state, needsAction };
+  return { row, line, state, needsAction, orders: parseOrders(order.text ?? '') };
 }
 
 function renderStatus(pcs, now) {
@@ -140,20 +142,34 @@ export async function runCli(args = process.argv.slice(2)) {
   const state = JSON.parse((await io.read(STATE)).text || '{}');
   state.pcs ??= {};
   const pcs = [];
+  const orders = [];
   const lines = [];
   let needsAction = false;
   for (const pc of targets) {
     const result = await measure(pc, io, state.pcs[pc], now);
     pcs.push(result.row);
+    orders.push(...result.orders);
     state.pcs[pc] = result.state;
     if (result.line) {
       lines.push(result.line);
       if (result.needsAction) needsAction = true;
     }
   }
+  // Driveから取得済みの全PC分をまとめ、宛先を変えた再依頼も検出する。
+  const repeats = findRepeats(orders, { now, resolved: readResolved() });
+  const previous = new Set(state.repeatKeys);
+  state.repeatKeys = [];
+  const repeatLines = repeats.map(r => {
+    const key = [r.id, r.target, r.kind].join('/');
+    state.repeatKeys.push(key);
+    const line = `- 同じ対策の繰り返し: ${r.id}（対象${r.target}、${r.kind}、${r.count}回目、前回 ${r.priorIds.at(-1)}）`;
+    if (!previous.has(key)) lines.push(line);
+    return line;
+  });
   let appended = false;
   if (!values['dry-run']) {
-    await io.write('order-backlog-status.md', renderStatus(pcs, now));
+    const details = repeatLines.length ? '\n' + repeatLines.join('\n') + '\n' : '';
+    await io.write('order-backlog-status.md', renderStatus(pcs, now) + details);
     if (lines.length) {
       const file = values['summary-file'] ?? path.join(process.env.USERPROFILE || os.homedir(), 'gb-reports', 'summary-000.md');
       const header = `## 指示滞留アラート ${formatJst(now)}（order-backlog-watch）`;
@@ -166,7 +182,7 @@ export async function runCli(args = process.argv.slice(2)) {
     }
     await io.write(STATE, JSON.stringify(state, null, 2) + '\n');
   }
-  return { ok: true, measuredAt, pcs, appended };
+  return { ok: true, measuredAt, pcs, appended, repeats };
 }
 
 if (isEntry(import.meta.url)) {

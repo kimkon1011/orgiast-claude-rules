@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { checkNewOrder, isInboundOrder, placedAtFromId, readResolved } from './remedy-repeat-guard.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const args = process.argv.slice(2);
@@ -138,10 +139,6 @@ export function validateLane(lane) {
   return null;
 }
 
-function isInboundOrder(order) {
-  return order.id.includes('-inbound-') || order.body.includes('inbound-router 自動振り分け');
-}
-
 function main() {
   if (!ORDER_FILE) { console.error('order-poll: --order-file が必要です'); process.exit(2); }
   fs.mkdirSync(STATE_DIR, { recursive: true });
@@ -154,10 +151,18 @@ function main() {
 
   const direct = orders.filter(order => !isInboundOrder(order));
   const inbound = orders.filter(isInboundOrder);
-  const directPending = direct.some(order => !executed.has(order.id) && !failed.has(order.id)
-    && (attempts[order.id] || 0) < MAX_ATTEMPTS);
+  const guard = process.env.ORDER_POLL_REPEAT_GUARD !== 'off';
+  const skippedFile = path.join(STATE_DIR, 'repeat-skipped.json');
+  const skipped = guard ? readJson(skippedFile, []) : [];
+  const skippedById = new Map(skipped.map(record => [record.id, record]));
+  const resolved = guard ? readResolved() : [];
+  const history = [];
+  let directPending = false;
   let inboundLaunched = false;
   for (const order of [...direct, ...inbound]) {
+    const inboundOrder = isInboundOrder(order);
+    // 実行済みやスキップ済みも、後続の指示にとっては過去の依頼。
+    if (guard && !inboundOrder) history.push({ ...order, placedAt: placedAtFromId(order.id) });
     if (executed.has(order.id)) { results.push(`${order.id}: skip (executed)`); continue; }
     if (failed.has(order.id)) { results.push(`${order.id}: skip (failed, flag set)`); continue; }
     if ((attempts[order.id] || 0) >= MAX_ATTEMPTS) {
@@ -165,7 +170,26 @@ function main() {
       results.push(`${order.id}: attempts>=${MAX_ATTEMPTS} -> failure flag, move on`);
       continue;
     }
-    const inboundOrder = isInboundOrder(order);
+    if (guard && !inboundOrder) {
+      let record = skippedById.get(order.id);
+      if (!record) {
+        // 受領が数時間遅れても、指示が出た時点の24時間で判定する。
+        const { repeat, message } = checkNewOrder({ orderId: order.id, body: order.body,
+          existingEntries: history.slice(0, -1), now: history.at(-1).placedAt, resolved });
+        if (repeat) {
+          record = { id: order.id, status: 'skip-repeat', kind: repeat.kind, priorIds: repeat.priorIds, message };
+          skipped.push(record);
+          skippedById.set(order.id, record);
+          writeJson(skippedFile, skipped);
+          fs.appendFileSync(path.join(STATE_DIR, 'remedy-repeat-alert.md'), `- ${message}\n`, 'utf8');
+        }
+      }
+      if (record) {
+        results.push(`${order.id}: skip (同じ対策の繰り返し: kind=${record.kind} 前回=${record.priorIds.join(', ')})`);
+        continue;
+      }
+    }
+    if (!inboundOrder) directPending = true;
     if (inboundOrder && (directPending || inboundLaunched)) continue;
     const lane = chooseLane(order);
     const err = validateLane(lane);

@@ -66,6 +66,36 @@ function Test-RobocopyDiskFull([object[]]$Output) {
   return @($Output | Where-Object { [string]$_ -match '(?i)\bERROR\s+112\b' }).Count -gt 0
 }
 
+function Get-RobocopyErrors([object[]]$Output) {
+  $lines = @($Output | ForEach-Object { [string]$_ })
+  $errors = @()
+  for ($i = 0; $i -lt $lines.Count -and $errors.Count -lt 5; $i++) {
+    if ($lines[$i] -notmatch '(?i)\bERROR\s+(\d+)\s+\(0x[0-9A-F]+\)') { continue }
+    $code = $Matches[1]
+    $detail = if ($i + 1 -lt $lines.Count) { $lines[$i + 1].Trim() } else { '' }
+    $summary = (($lines[$i].Trim(), $detail | Where-Object { $_ }) -join ' / ') -replace '[\r\n]+', ' '
+    if ($summary.Length -gt 200) { $summary = $summary.Substring(0, 200) }
+    $errors += [pscustomobject]@{ Code = $code; Summary = $summary }
+  }
+  return $errors
+}
+
+function Get-StagingDiskBadBlockCount {
+  try {
+    if (-not $script:stagingDir) { return $null }
+    $driveLetter = [IO.Path]::GetPathRoot($script:stagingDir).TrimEnd('\').TrimEnd(':')
+    if (-not $driveLetter) { return $null }
+    $partition = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop
+    $diskNumber = [int]$partition.DiskNumber
+    $since = (Get-Date).AddHours(-24)
+    $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'disk'; Id = 7; StartTime = $since } -ErrorAction Stop |
+      Where-Object { $_.Message -match ('Harddisk{0}\\' -f $diskNumber) })
+    return $events.Count
+  } catch {
+    return $null
+  }
+}
+
 function Get-LatestBackupZip([string]$LocalBackupDir, [string]$StagingDir, [string]$HostName) {
   $searchDirs = @()
   if ($LocalBackupDir -and (Test-Path -LiteralPath $LocalBackupDir)) { $searchDirs += $LocalBackupDir }
@@ -544,9 +574,11 @@ function Resolve-StagingDir {
     .SYNOPSIS
       Determines the staging directory path. Priority:
         1. env CLAUDE_BACKUP_STAGING
-        2. <local-fallback-drive>:\claude-backup-staging
+        2. <localBackupDir>\.claude-backup-staging
         3. $env:LOCALAPPDATA\claude-backup-staging (traditional)
   #>
+  param([string]$localBackupDir)
+
   # Priority 1: explicit env override
   if ($env:CLAUDE_BACKUP_STAGING) {
     $dir = $env:CLAUDE_BACKUP_STAGING.Trim()
@@ -557,7 +589,6 @@ function Resolve-StagingDir {
   # Priority 2: same drive as local backup directory.
   # Drive のマウント状況や localFallback 分岐に依存せず、ローカル保存先から直接ドライブを取る
   # （依存すると DryRun で永久にこの分岐が検証できない）。
-  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR.Trim() } else { 'D:\claude-backups' }
   if ($localBackupDir) {
     $localBackupRoot = [IO.Path]::GetPathRoot($localBackupDir)
     if ($localBackupRoot -and (Test-Path -LiteralPath $localBackupRoot)) {
@@ -601,7 +632,7 @@ try {
   }
   $useRclone = (-not $driveProcess -or -not $driveRoot) -and $rcloneRemote
   $localFallback = $false
-  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR } else { 'D:\claude-backups' }
+  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR } else { Join-Path $env:USERPROFILE 'claude-backups' }
   if (-not $DryRun -and -not $driveRoot -and -not $useRclone) {
     $localFallback = $true
     $localBackupRoot = [IO.Path]::GetPathRoot($localBackupDir)
@@ -619,7 +650,7 @@ try {
   if (-not $driveRoot -and ($useRclone -or $localFallback)) { $driveRoot = 'H:\' }
 
   # Resolve staging directory and set sub-paths
-  $script:stagingDir = Resolve-StagingDir
+  $script:stagingDir = Resolve-StagingDir -LocalBackupDir ($localBackupDir.Trim())
   $stagingClaudeDir = Join-Path $script:stagingDir '.claude'
   $stagingHomeDir = Join-Path $script:stagingDir 'home'
   $stagingCodexDir = Join-Path $stagingHomeDir '.codex'
@@ -655,7 +686,7 @@ try {
   Write-Event ('plan structure={0}<=~/.claude; {1}<=home files/directories/tasks/repo/npm/manifest; {2}<=~/.codex' -f $stagingClaudeDir, $stagingHomeDir, $stagingCodexDir)
 
   if ($DryRun) {
-    Write-Event 'plan robocopy=.claude:/MIR .codex:/MIR excludedDirs=cache,shell-snapshots,statsig,__pycache__,ide,node_modules,.git,Network,Sessions,Sessions_Encrypted,GPUPersistentCache,GPUCache,Code Cache,DawnGraphiteCache,DawnWebGPUCache,ShaderCache,GrShaderCache,*.runner-lock codexExtraExcludedDirs=sessions,tmp,logs excludedFiles=*.tmp,*.lock,*.tmp[0-9]*,*.heartbeat,.fleet-mail-poll.json codexExcludedFiles=logs_*.sqlite*'
+    Write-Event 'plan robocopy=.claude:/MIR .codex:/MIR excludedDirs=cache,shell-snapshots,statsig,__pycache__,ide,node_modules,.git,backups,Network,Sessions,Sessions_Encrypted,GPUPersistentCache,GPUCache,Code Cache,DawnGraphiteCache,DawnWebGPUCache,ShaderCache,GrShaderCache,*.runner-lock,Session Storage,synced codexExtraExcludedDirs=sessions,tmp,logs excludedFiles=*.tmp,*.lock,*.tmp[0-9]*,*.heartbeat,.fleet-mail-poll.json codexExcludedFiles=logs_*.sqlite*'
     Write-Event 'plan home-files=.claude.json(retry=2,warn-only),.claude.json.backup(optional); excludes=.claude.json.tmp.*,.bak*'
     Write-Event 'plan extras=.gitconfig,.clasprc.json,.ssh,.gemini,AppData/gh,orgiast-claude-rules,scheduled-tasks,npm-global-packages.json,backup-manifest.json'
     Write-Event 'plan restore-set=RESTORE-claude-backup.md,restore-claude-from-drive.ps1,復元する.bat'
@@ -692,12 +723,16 @@ try {
   }
   # Chrome 系プロファイルがブラウザ起動中に排他ロックする揮発ディレクトリ。Cookies は復元時に再ログインが必要。
   $excludeDirs = @('cache', 'shell-snapshots', 'statsig', '__pycache__', 'ide', 'node_modules', '.git',
+    'backups',
     'Network', 'Sessions', 'Sessions_Encrypted', 'GPUPersistentCache', 'GPUCache', 'Code Cache',
     'DawnGraphiteCache', 'DawnWebGPUCache', 'ShaderCache', 'GrShaderCache',
     # 他ツールの短命ロックディレクトリ。コピー中に消えて robocopy が exit 9 になる。
     '*.runner-lock',
     # browser profile Session Storage dir (locked while Chrome running)
-    'Session Storage')
+    'Session Storage',
+    # plugins/synced と skills/synced は marketplace 自動同期ファイルで260字越えパスが存在し、
+    # Windows CreateFromDirectory の MAX_PATH 制限(260字)に抵触する。再起動時に再ダウンロードされるためバックアップ不要。
+    'synced')
   # fleet-mail removes its transient request file after each poll; copying it races with that removal.
   $excludeFiles = @('*.tmp', '*.lock', '*.tmp[0-9]*', '*.heartbeat', '.fleet-mail-poll.json',
     'LocalStorage', 'SessionStorage', 'SessionStorage-wal')
@@ -712,11 +747,21 @@ try {
   $roboArgs = @($claudeDir, $stagingClaudeDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $excludeDirs + $repoDirsToSkip + @('/XF') + $excludeFiles
   & robocopy @roboArgs 2>&1 | Tee-Object -Variable roboOutput
   $robocopyCode = $LASTEXITCODE
-  if (Test-RobocopyDiskFull -Output $roboOutput) { throw '~/.claude の空き容量不足で robocopy が失敗しました (ERROR 112)' }
+  $robocopyErrors = @(Get-RobocopyErrors -Output $roboOutput)
+  foreach ($robocopyError in $robocopyErrors) {
+    Write-Event ('robocopy-errors target=~/.claude exit={0} first={1}' -f $robocopyCode, $robocopyError.Summary)
+  }
+  if (Test-RobocopyDiskFull -Output $roboOutput) {
+    $robocopyErrorHint = if ($robocopyErrors.Count -gt 0) { ' / {0}' -f $robocopyErrors[0].Summary } else { '' }
+    throw "~/.claude の空き容量不足で robocopy が失敗しました (ERROR 112)$robocopyErrorHint"
+  }
   $robocopyResult = Test-RobocopyOnlyVanished -ExitCode $robocopyCode -Output $roboOutput
   if ($robocopyResult.OnlyVanished) {
     Write-Event ('WARN robocopy-vanished target=~/.claude exit={0} count={1} first={2}' -f $robocopyCode, $robocopyResult.Count, $robocopyResult.First)
-  } elseif ($robocopyCode -ge 8) { throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)" }
+  } elseif ($robocopyCode -ge 8) {
+    $robocopyErrorHint = if ($robocopyErrors.Count -gt 0) { ' / {0}' -f $robocopyErrors[0].Summary } else { '' }
+    throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)$robocopyErrorHint"
+  }
 
   if (Test-Path -LiteralPath $codexDir) {
     # 実環境を確認し、設定・認証・skills/plugins は残して、再生成可能な実行履歴だけを除外する。
@@ -725,11 +770,21 @@ try {
     $codexRoboArgs = @($codexDir, $stagingCodexDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $codexExcludeDirs + @('/XF') + $codexExcludeFiles
     & robocopy @codexRoboArgs 2>&1 | Tee-Object -Variable codexRoboOutput
     $codexRobocopyCode = $LASTEXITCODE
-    if (Test-RobocopyDiskFull -Output $codexRoboOutput) { throw '~/.codex の空き容量不足で robocopy が失敗しました (ERROR 112)' }
+    $codexRoboErrors = @(Get-RobocopyErrors -Output $codexRoboOutput)
+    foreach ($codexRoboError in $codexRoboErrors) {
+      Write-Event ('robocopy-errors target=~/.codex exit={0} first={1}' -f $codexRobocopyCode, $codexRoboError.Summary)
+    }
+    if (Test-RobocopyDiskFull -Output $codexRoboOutput) {
+      $codexRoboErrorHint = if ($codexRoboErrors.Count -gt 0) { ' / {0}' -f $codexRoboErrors[0].Summary } else { '' }
+      throw "~/.codex の空き容量不足で robocopy が失敗しました (ERROR 112)$codexRoboErrorHint"
+    }
     $codexRobocopyResult = Test-RobocopyOnlyVanished -ExitCode $codexRobocopyCode -Output $codexRoboOutput
     if ($codexRobocopyResult.OnlyVanished) {
       Write-Event ('WARN robocopy-vanished target=~/.codex exit={0} count={1} first={2}' -f $codexRobocopyCode, $codexRobocopyResult.Count, $codexRobocopyResult.First)
-    } elseif ($codexRobocopyCode -ge 8) { throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)" }
+    } elseif ($codexRobocopyCode -ge 8) {
+      $codexRoboErrorHint = if ($codexRoboErrors.Count -gt 0) { ' / {0}' -f $codexRoboErrors[0].Summary } else { '' }
+      throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)$codexRoboErrorHint"
+    }
   } else {
     $codexRobocopyCode = 'skipped'
     if (Test-Path -LiteralPath $stagingCodexDir) { Remove-Item -LiteralPath $stagingCodexDir -Recurse -Force }
@@ -793,7 +848,15 @@ try {
 
   if (Test-Path -LiteralPath $localZip) { Remove-Item -LiteralPath $localZip -Force }
   Add-Type -AssemblyName System.IO.Compression.FileSystem
-  [IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $localZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+  try {
+    [IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $localZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+  } catch {
+    Write-Event ('WARN CreateFromDirectory failed with default path, retrying with long-path prefix: {0}' -f $_)
+    # Windows MAX_PATH(260字) 制限回避のため \\?\ 拡張パスで再試行
+    $longPathStaging = [IO.Path]::GetPathRoot($stagingDir).Replace('\', '\\') + $stagingDir.Substring(2)
+    $longPathZip = [IO.Path]::GetPathRoot($localZip).Replace('\', '\\') + $localZip.Substring(2)
+    [IO.Compression.ZipFile]::CreateFromDirectory($longPathStaging, $longPathZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+  }
   $zipSize = (Get-Item -LiteralPath $localZip).Length
   Write-Event ('zip-created bytes={0}' -f $zipSize)
 
@@ -906,6 +969,11 @@ try {
   exit 0
 } catch {
   $reason = $_.Exception.Message
+  $badBlockCount = Get-StagingDiskBadBlockCount
+  if ($null -ne $badBlockCount -and $badBlockCount -ge 1) {
+    $stagingDriveLetter = [IO.Path]::GetPathRoot($script:stagingDir).TrimEnd('\').TrimEnd(':')
+    $reason = 'ステージング先ディスク({0}:)に不良ブロック 24h {1}件・ディスク交換かステージング先の変更（環境変数 CLAUDE_BACKUP_STAGING）が必要 / {2}' -f $stagingDriveLetter, $badBlockCount, $reason
+  }
   Write-Event ('ERROR failed reason={0} elapsedSeconds={1}' -f $reason, [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1))
   # 検証に落ちた成果物を成功世代として残さない。
   if (-not $DryRun -and $script:driveBackup -and $script:driveZipWritten) {

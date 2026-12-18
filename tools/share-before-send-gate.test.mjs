@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -286,10 +287,13 @@ test('individual, domain, public-writer and discoverable shares cannot pass exte
     assert.match((await checkExternalLinks(pdfUrl, externalMocks({ permissions }))).reason, /anyoneWithLink reader/);
   }
 });
-test('permission API errors fail closed even if anonymous HTTP would succeed', async () => {
+test('metadata and permission API errors fall back to anonymous access with an unverified-discovery warning', async () => {
   const deps = externalMocks({ apiStatus: 403 });
-  deps.fetchImpl = async () => assert.fail('no anonymous fallback for missing metadata/permissions');
-  assert.match((await checkExternalLinks(pdfUrl, deps)).reason, /HTTP 403/);
+  const result = await checkExternalLinks(pdfUrl, deps);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].mimeType, 'application/pdf');
+  assert.equal(result.checks[0].discoveryUnverified, true);
+  assert.match(result.checks[0].reason, /検索非公開は未確認/);
 });
 test('anonymous non-200, login redirect and 200 login page all block', async () => {
   for (const response of [
@@ -321,11 +325,60 @@ test('owner permission pagination checks every page', async () => {
   assert.equal((await checkExternalLinks(pdfUrl, deps)).decision, 'pass');
   assert.deepEqual(subjects, ['seisaku-team@orgiast.jp', 'owner@orgiast.jp']);
 });
-test('external timeout and secret-bearing errors block without exposing credentials', async () => {
+test('owner token failure uses caller permissions and keeps discovery verified', async () => {
+  const subjects = [];
+  const deps = externalMocks();
+  deps.getToken = async ({ impersonate }) => {
+    subjects.push(impersonate);
+    if (impersonate === 'owner@orgiast.jp') throw Error('GWS proxy: owner is calendar-only');
+    return 'caller-token';
+  };
+  deps.apiFetch = async (url, options) => {
+    assert.equal(options.headers.Authorization, 'Bearer caller-token');
+    return Response.json(url.includes('/permissions?')
+      ? { permissions: [{ type: 'anyone', role: 'reader', allowFileDiscovery: false }] }
+      : { mimeType: 'application/pdf', owners: [{ emailAddress: 'owner@orgiast.jp' }] });
+  };
+  const result = await checkExternalLinks(pdfUrl, deps);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].discoveryUnverified, undefined);
+  assert.deepEqual(subjects, ['seisaku-team@orgiast.jp', 'owner@orgiast.jp']);
+});
+test('owner token and caller permissions failure use anonymous access and warn about discovery', async () => {
+  const deps = externalMocks();
+  deps.getToken = async ({ impersonate }) => {
+    if (impersonate === 'owner@orgiast.jp') throw Error('GWS proxy: owner is calendar-only');
+    return 'caller-token';
+  };
+  deps.apiFetch = async url => url.includes('/permissions?')
+    ? new Response('', { status: 403 })
+    : Response.json({ mimeType: 'application/pdf', owners: [{ emailAddress: 'owner@orgiast.jp' }] });
+  const result = await checkExternalLinks(pdfUrl, deps);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].discoveryUnverified, true);
+  assert.match(result.checks[0].reason, /検索非公開は未確認（所有者権限で照会できないため）/);
+});
+test('anonymous login page still blocks when owner and caller permission checks fail', async () => {
+  const deps = externalMocks({ anonymous: () => new Response('<title>Sign in - Google Accounts</title>') });
+  deps.getToken = async ({ impersonate }) => {
+    if (impersonate === 'owner@orgiast.jp') throw Error('GWS proxy: owner is calendar-only');
+    return 'caller-token';
+  };
+  deps.apiFetch = async url => url.includes('/permissions?')
+    ? new Response('', { status: 403 })
+    : Response.json({ mimeType: 'application/pdf', owners: [{ emailAddress: 'owner@orgiast.jp' }] });
+  const result = await checkExternalLinks(pdfUrl, deps);
+  assert.equal(result.decision, 'block');
+  assert.equal(result.checks[0].discoveryUnverified, true);
+  assert.match(result.reason, /HTTP 200 のログイン画面/);
+});
+test('external token errors can fall back without exposing credentials; anonymous timeout still blocks', async () => {
   const deps = externalMocks();
   deps.getToken = async () => { throw Error('private-api-token'); };
   const result = await checkExternalLinks(pdfUrl, deps);
-  assert.equal(result.decision, 'block'); assert.doesNotMatch(result.reason, /private-api-token/);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].discoveryUnverified, true);
+  assert.doesNotMatch(result.checks[0].reason, /private-api-token/);
   const timeout = externalMocks({ anonymous: (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })) });
   assert.match((await checkExternalLinks(pdfUrl, { ...timeout, timeoutMs: 20 })).reason, /タイムアウト/);
 });
@@ -383,7 +436,7 @@ test('hook denial for an external non-Google file keeps its reason on stdout and
   // exit 2 the wrapper used to replace the JSON reason with the empty stderr.
   const wrapped = await runHook(path.resolve('tools/share-before-send-gate.mjs'), JSON.stringify(input), {
     executeImpl: () => result,
-    policyOptions: { home: opts.dir, manifest: { gates: { 'share-before-send-gate': { rollout: 'deny', legacy: true } } }, notify: async () => ({ delivered: 'mock' }) },
+    policyOptions: { keepDenyFile: missingKeepDeny, home: opts.dir, manifest: { gates: { 'share-before-send-gate': { rollout: 'deny', legacy: true } } }, notify: async () => ({ delivered: 'mock' }) },
   });
   const merged = await dispatch('PreToolUse', JSON.stringify(input), {
     home: opts.dir, overloaded: false,
@@ -418,6 +471,36 @@ test('live ACL requires every explicit Google recipient and ignores expired gran
   for (const permissions of [[first], [first, { ...second, expirationTime: '2000-01-01T00:00:00Z' }], [first, { ...second, deleted: true }]]) {
     assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
   }
+});
+
+test('live ACL passes internal recipients covered by matching group and domain grants', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'shirakawa.e@orgiast.jp'];
+  const permissions = [
+    { type: 'group', emailAddress: 'keiri2@orgiast.jp', role: 'writer' },
+    { type: 'domain', domain: 'orgiast.jp', role: 'reader' },
+  ];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'pass');
+});
+
+test('live ACL preserves access for an external recipient with a matching user grant', async () => {
+  const recipients = ['a@example.com'];
+  const permissions = [{ type: 'user', emailAddress: 'a@example.com', role: 'reader' }];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'pass');
+});
+
+test('live ACL still blocks when any recipient is external', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'outside@example.com'];
+  const permissions = [
+    { type: 'group', emailAddress: 'keiri2@orgiast.jp', role: 'writer' },
+    { type: 'domain', domain: 'orgiast.jp', role: 'reader' },
+  ];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
+});
+
+test('live ACL blocks internal recipients when only an unrelated group has access', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'shirakawa.e@orgiast.jp'];
+  const permissions = [{ type: 'group', emailAddress: 'other-group@orgiast.jp', role: 'writer' }];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
 });
 
 test('live hook uses current ACL for internal recipients, even with a stale share record', async t => {

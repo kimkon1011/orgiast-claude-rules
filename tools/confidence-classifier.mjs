@@ -86,7 +86,7 @@ export function createCaller({ outputDir = OUTPUT, runId = randomUUID(), exec = 
         '--category', 'classification', '--prefer-provider', '--no-fallback', '--no-persist',
         '--usage-file', ledger, '--per-provider-timeout-ms', '20000', '--max', '1500',
         '--system', SYSTEM, '--prompt-file', prompt,
-      ], { timeout: 25000, maxBuffer: 1024 * 1024, cwd: ROOT, windowsHide: true });
+      ], { env: { ...process.env, ORGIAST_CALLER: 'confidence-classifier.mjs' }, timeout: 25000, maxBuffer: 1024 * 1024, cwd: ROOT, windowsHide: true });
     } catch (error) { failure = error; }
     try {
       const rows = jsonl(ledger);

@@ -13,6 +13,8 @@ import { isEntry } from './is-entry.mjs';
 import { createSheetsClient, quoteTab } from './lib/sheets-dwd.mjs';
 import { getDriveToken, driveApi, defaultDriveKeyPath } from './lib/drive-auth.mjs';
 import { keyserveSecret } from './keyserve-auth.mjs';
+import { redactAll } from './lib/redact.mjs';
+import { redactSecrets } from './redact-secrets.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
 import { ensureKimEditor } from './lib/kim-editor.mjs';
 import { prepareTemaSend } from './lib/unattended-tema.mjs';
@@ -23,7 +25,7 @@ import { scanReports } from './ledger-open-item.mjs';
 import { auditScheduleDeferrals } from './lib/schedule-deferral.mjs';
 import {
   buildSpec, specOf, withSpecInNote, evaluateSpec, lagMinutes, isExpired, openDependents, ownUnfired,
-  checkStatusAgainstLedger, OPEN_STATES,
+  checkStatusAgainstLedger, findUnwatchedOutageRows, OPEN_STATES,
 } from './lib/conditional-next.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -925,7 +927,7 @@ function columnLetter(n) {
   return s || 'A';
 }
 
-async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly = false }) {
+export async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly = false, loadHistory = true }) {
   if (storeMode === 'local' || !config.spreadsheetId) {
     return { mode: 'local', store: loadLocalStore(), sheetError: config.spreadsheetId ? null : 'spreadsheetId 未設定' };
   }
@@ -945,15 +947,15 @@ async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly =
       if (!items.some((r) => r.id === row.id)) items.push(row);
     }
     const histCol = columnLetter(HISTORY_HEADERS.length);
-    const histValues = await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:${histCol}`);
-    const history = histValues.map((v) => ({
+    const histValues = loadHistory ? await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:${histCol}`) : [];
+    const history = loadHistory ? histValues.map((v) => ({
       at: v[0] || '', id: v[1] || '', status: v[2] || '', reason: v[3] || '',
       messageId: v[4] || '', pc: v[5] || '', ai: v[6] || '',
-    }));
+    })) : local.history;
     // 未送信の履歴は再読込で失わない。append成功後の応答断も重複除去する。
     const historyKey = (h) => JSON.stringify([h.at, h.id, h.status, h.reason, h.messageId, h.pc, h.ai]);
     const known = new Set(history.map(historyKey));
-    for (const h of loadLocalStore().history.filter((h) => h._pendingSheet)) {
+    for (const h of local.history.filter((h) => h._pendingSheet)) {
       if (!known.has(historyKey(h))) { history.push(h); known.add(historyKey(h)); }
     }
     const pendingSync = items.some((r) => r._pendingSheet) || history.some((h) => h._pendingSheet);
@@ -1030,7 +1032,8 @@ async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
   } catch (error) {
     if (error.code === 'FOLLOWUP_DUE_REQUIRED') throw error;
     store.pendingSync = true;
-    store.syncError = classifySheetError(error, config).message;
+    ctx.sheetFailure = classifySheetError(error, config);
+    store.syncError = ctx.sheetFailure.message;
     saveLocalStore(store);
   }
   return row;
@@ -1041,20 +1044,23 @@ async function persistHistory(ctx) {
   const { store, storeMode, config, sheets } = ctx;
   if (ctx.dryRun && storeMode === 'sheet') return;
   if (storeMode === 'sheet' && sheets && config.spreadsheetId) {
-    const pending = store.history.filter((h) => h._pendingSheet);
+    // A fresh add has never attempted these events. Only sync/retries need a sheet read to deduplicate.
+    const { newHistory } = ctx;
+    const pending = newHistory ?? store.history.filter((h) => h._pendingSheet);
     try {
-      const existing = pending.length ? await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:G`) : [];
+      const existing = !newHistory && pending.length ? await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:G`) : [];
       const existingKeys = new Set(existing.map((row) => JSON.stringify([row[0], row[1], row[2], row[5]])));
       const missing = pending.filter((h) => !existingKeys.has(JSON.stringify([h.at, h.id, h.status, h.pc])));
       if (missing.length) await sheets.append(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A:G`, missing.map((h) => [
         h.at, h.id, h.status, h.reason, h.messageId, h.pc, h.ai,
       ]));
       for (const h of pending) delete h._pendingSheet;
-      store.pendingSync = store.items.some((r) => r._pendingSheet);
-      store.syncError = null;
+      store.pendingSync = store.items.some((r) => r._pendingSheet) || store.history.some((h) => h._pendingSheet);
+      store.syncError = store.pendingSync ? 'シート同期待ち' : null;
     } catch (error) {
       store.pendingSync = true;
-      store.syncError = classifySheetError(error, config).message;
+      ctx.sheetFailure = classifySheetError(error, config);
+      store.syncError = ctx.sheetFailure.message;
     }
   }
   saveLocalStore(store);
@@ -1167,25 +1173,57 @@ export function sheetCredentialSources() {
   return { keyPath, keyExists: fs.existsSync(keyPath), relay, relayAvailable };
 }
 
+export function extractHttpStatuses(detail) {
+  const text = String(detail || '');
+  const statuses = [];
+  const addMatches = (pattern) => {
+    for (const match of text.matchAll(pattern)) statuses.push(Number(match[1]));
+  };
+  addMatches(/\bHTTP\s+([1-5]\d{2})\b/gi);
+  addMatches(/\bstatus(?:\s+code)?\s*[:=]?\s*([1-5]\d{2})\b/gi);
+  addMatches(/(?:^|←)\s*([1-5]\d{2})\s+channel gws\b/gi);
+  return [...new Set(statuses)];
+}
+
 export function classifySheetError(error, config, sources = sheetCredentialSources()) {
   const messages = [];
-  for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) messages.push(`${e.status || ''} ${e.code || ''} ${e.message || e}`);
-  const detail = messages.join(' ');
+  const errorStatuses = [];
+  for (let e = error, depth = 0; e && depth < 5; e = e.cause, depth++) {
+    let message = String(e.message || e);
+    if (e.responseBody && typeof e.responseBody === 'string') message = message.replace(e.responseBody, '');
+    // Sheets HTTP errors have a fixed prefix. An upstream body may follow it.
+    const httpError = message.match(/^(?:Sheets (?:GET|POST|PUT|DELETE) )?HTTP \d{3}\b/);
+    messages.push([e.status, e.code, httpError?.[0] || message].filter(Boolean).join(' '));
+    if (Number.isInteger(e.status) && e.status >= 100 && e.status <= 599) errorStatuses.push(e.status);
+  }
+  const detail = redactSecrets(redactAll(messages.join(' ← ')
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s<>"'`]+/gi, '[URL]'))
+    .replace(/(["']?[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|credential)[\w-]*["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s&,;}]+)/gi, '$1[REDACTED]')
+    .replace(/\s+/g, ' ')).trim();
+  const summary = detail.slice(0, 200) || '詳細なし';
+  const statuses = new Set([...extractHttpStatuses(detail), ...errorStatuses]);
   let category;
   if (!config.spreadsheetId) category = 'spreadsheetId 未設定';
-  else if (/channel gws:.*403|GWS request rejected/i.test(detail)) category = '中継拒否';
-  else if (/\b40[13]\b|権限なし/.test(detail)) category = '権限なし';
+  else if (statuses.has(429)) category = 'リクエスト制限';
+  else if (statuses.has(413)) category = '応答サイズ超過';
+  else if (statuses.has(403) || /GWS request rejected/i.test(detail)) category = '中継拒否';
+  else if (/Output tab header mismatch/i.test(detail)) category = 'ヘッダ不一致';
+  else if (statuses.has(401) || /権限なし/.test(detail)) category = '権限なし';
   else if (/鍵なし|credential missing|ENOENT/.test(detail)) category = '鍵なし';
   else if (/\b5\d\d\b|fetch|network|通信失敗|ECONN|ETIMEDOUT|timeout|ENOTFOUND/i.test(detail)) category = '通信失敗';
-  else category = !sources.keyExists && !sources.relayAvailable ? '鍵なし' : '通信失敗';
+  else category = `不明（元エラー: ${summary}）`;
   const hint = category === '中継拒否' ? 'memoryserve の Sheets 許可リストで values 書込経路が拒否されました。batchUpdate 経路を確認してください'
+    : category === 'ヘッダ不一致' ? 'シートのヘッダ行とコードの HEADERS が食い違っています。ledger タブの1行目を確認してください'
     : category === '権限なし'
     ? `impersonate=${config.owner || DEFAULT_CONFIG.owner}。シートの共有に ${config.owner || DEFAULT_CONFIG.owner} が編集者か確認してください`
     : category === '鍵なし' ? `確認した鍵パス: ${sources.keyPath} / relay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）`
       : category === 'spreadsheetId 未設定' ? 'config/followup-ledger.json の spreadsheetId を設定してください'
-        : 'シートへ到達できません。doctor で確認し、復旧後 sync を実行してください';
-  // Do not expose raw upstream bodies, tokens, or credential values.
-  return { category, message: `${category}: ${hint}` };
+        : category === 'リクエスト制限' ? 'Sheets API のリクエスト上限に達しました。時間をおいて再試行してください'
+          : category === '応答サイズ超過' ? 'シートの読み書きが中継のサイズ上限(413)を超えました。対象行を分割して再試行してください'
+            : category === '通信失敗' ? 'シートへ到達できません。doctor で確認し、復旧後 sync を実行してください'
+              : 'シートの操作に失敗しました';
+  const label = category.startsWith('不明（') ? '不明' : category;
+  return { category, message: `${label}: ${hint}（元エラー: ${summary}）` };
 }
 
 export const SHEET_WRITE_PROBES = Object.freeze([
@@ -1223,10 +1261,10 @@ export async function probeSheetWrites(spreadsheetId, { fetchImpl = gwsFetch, ge
   return results;
 }
 
-function printAddResult(row, store, loaded, config, storeMode, upsert = false) {
-  const failed = storeMode === 'sheet' && (store.pendingSync || loaded.sheetError);
+function printAddResult(row, store, loaded, config, storeMode, upsert = false, log = console.log) {
+  const failed = storeMode === 'sheet' && (loaded.sheetError || loaded.sheetFailure || row._pendingSheet);
   const failure = failed ? (loaded.sheetFailure || classifySheetError(new Error(store.syncError || loaded.sheetError), config)) : null;
-  console.log(JSON.stringify({ ok: !failed, upsert, id: row.id, status: row.status, statusReason: row.statusReason,
+  log(JSON.stringify({ ok: !failed, upsert, id: row.id, status: row.status, statusReason: row.statusReason,
     registeredFrom: currentPcName(), effectiveOwnerPc: effectiveOwnerPc(row, config), ...(failure || {}) }));
   return failed ? 3 : 0;
 }
@@ -1328,7 +1366,7 @@ function applyConditionalFlags(flags) {
   return { flags: out, spec: built.spec };
 }
 
-async function cmdAdd(flags, ctxBase = {}) {
+export async function cmdAdd(flags, ctxBase = {}) {
   const cond = applyConditionalFlags(flags);
   if (cond.rejected) {
     console.error(`条件つき次の手を登録できません（曖昧で差戻し）:\n- ${cond.rejected.join('\n- ')}`);
@@ -1338,13 +1376,36 @@ async function cmdAdd(flags, ctxBase = {}) {
   flags = cond.flags;
   const config = ctxBase.config || loadConfig();
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : 'sheet';
-  const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets });
+  const dryRun = Boolean(flags['dry-run']);
+  const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets, readOnly: dryRun, loadHistory: false });
   const store = loaded.store;
+  const historyStart = store.history.length;
+  const persistAdd = async (row, upsert = false) => {
+    if (dryRun && storeMode === 'sheet') {
+      const failure = loaded.sheetError ? loaded.sheetFailure || classifySheetError(new Error(loaded.sheetError), config) : null;
+      console.log(JSON.stringify({ ok: !failure, dryRun, id: row.id, ...failure }));
+      return failure ? 3 : 0;
+    }
+    const ctx = { ...loaded, storeMode, config, store, newHistory: store.history.slice(historyStart) };
+    await persistRow(ctx, row, { previousUpdatedAt: upsert ? row.updatedAt : undefined });
+    return printAddResult(row, store, ctx, config, storeMode, upsert, ctxBase.log);
+  };
   const now = resolveNow(ctxBase.now);
   const row = rowFromArgs(flags, { now, config });
+  const requiredCheck = normalizeRow(row);
+  if (requiredCheck.missingRequired?.length) {
+    const originalReason = row.statusReason && !row.statusReason.startsWith('必須列不足:')
+      ? `／従来理由: ${row.statusReason}` : '';
+    row.missingRequired = requiredCheck.missingRequired;
+    row.missingRequiredLabel = requiredCheck.missingRequiredLabel;
+    row.status = '止まった';
+    row.statusReason = `${requiredCheck.missingRequiredLabel}${originalReason}`;
+  }
   if (!row.id) throw new Error('--id が必要です');
   assertStatusReason(row.status, row.statusReason);
   const existing = store.items.find((r) => r.id === row.id);
+  // 監査の照合後に別処理が登録した行は、状態や担当者を上書きしない。
+  if (ctxBase.onlyIfMissing && store.items.some(r => r._sheetRow && String(r.id).trim().toLowerCase() === row.id.trim().toLowerCase())) return 0;
   // upsert で期限を省略した場合は、既存の有効な期限を消さずに引き継ぐ。
   if (existing && flags.upsert && !String(row.dueAt || '').trim()) row.dueAt = existing.dueAt;
   try {
@@ -1359,19 +1420,17 @@ async function cmdAdd(flags, ctxBase = {}) {
   if (existing && flags.upsert) {
     Object.assign(existing, row, { nudgeCount: existing.nudgeCount, lastSentAt: existing.lastSentAt, lastSentId: existing.lastSentId });
     appendHistory(store, { id: row.id, status: existing.status, reason: 'upsert', ai: row.ownerAi, pc: currentPcName() });
-    await persistRow({ ...loaded, storeMode, config, store }, existing, { previousUpdatedAt: existing.updatedAt });
-    return printAddResult(existing, store, loaded, config, storeMode, true);
+    return persistAdd(existing, true);
   }
   store.items.push(row);
   appendHistory(store, { id: row.id, status: row.status, reason: row.statusReason || 'add', ai: row.ownerAi, pc: currentPcName() });
   if (row.status === '止まった') {
     await escalate(row, row.statusReason, {
-      config, store, dryRun: Boolean(flags['dry-run']), alerts: [],
+      config, store, dryRun, alerts: [],
       adapterDeps: ctxBase.adapterDeps, spawn: ctxBase.spawn, escalations: [],
     });
   }
-  await persistRow({ ...loaded, storeMode, config, store }, row);
-  return printAddResult(row, store, loaded, config, storeMode);
+  return persistAdd(row);
 }
 
 async function sendApprovalRequest(row, ctx) {
@@ -1580,6 +1639,17 @@ export async function loadConditionalData(row, spec, ctx) {
         data.gmailMessages = found.messages || [];
       }
     } catch (e) { data.errors.push(`gmail: ${e.message || e}`); }
+  }
+  if (kinds.has('route_ok')) {
+    try {
+      if (mock) {
+        data.routeHealth = readMockData().routeHealth || {};
+      } else {
+        const statePath = process.env.ROUTE_HEALTH_STATE || path.join(os.homedir(), '.claude', 'route-health', 'state.json');
+        data.routeHealth = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+      }
+    } catch (e) { data.errors.push(`route-health: ${e.message || e}`); }
+    data.now = toIsoJst(ctx.now);
   }
   data.manualEvidence = spec.manualEvidence || '';
   return data;
@@ -1926,6 +1996,8 @@ async function cmdCheck(flags, ctxBase = {}) {
   const now = resolveNow(ctxBase.now);
   const alerts = [];
   const quietDue = [];
+  const rowErrors = [];
+  const stoppedForTema = [];
   if (loaded.sheetError || store.pendingSync) {
     alerts.push(`シート未同期（${store.syncError || loaded.sheetError || '理由不明'}）`);
   }
@@ -2006,7 +2078,30 @@ async function cmdCheck(flags, ctxBase = {}) {
     if (isQuietHours(now, config.quietHours) && dueMs <= now.getTime()) {
       quietDue.push(row);
     }
-    await processRow(row, ctx);
+    const previousUpdatedAt = row.updatedAt;
+    try {
+      await processRow(row, ctx);
+    } catch (error) {
+      const code = String(error?.code || '');
+      const message = String(error?.message || error).split(/\r?\n/, 1)[0];
+      if (/^(TEMA_|HANDBACK_)/.test(code)) {
+        const reason = `手間チェック記録不備: ${message}（add --upsert で [TEMA-CHECK] を直すと再開）`;
+        setRowStatus(row, '止まった', reason);
+        appendHistory(store, { id: row.id, status: row.status, reason, at: toIsoJst(now) });
+        stoppedForTema.push(row.id);
+        alerts.push(`手間チェック不備で停止: ${row.id}`);
+      } else {
+        const detail = `行の処理に失敗: ${row.id}: ${message}`;
+        rowErrors.push({ id: row.id, code, message });
+        alerts.push(detail);
+        console.error(detail);
+      }
+      try {
+        await persistRow(ctx, row, { previousUpdatedAt });
+      } catch (persistError) {
+        alerts.push(`行の保存に失敗: ${row.id}: ${String(persistError?.message || persistError).split(/\r?\n/, 1)[0]}`);
+      }
+    }
   }
 
   const missingOwner = [];
@@ -2031,6 +2126,14 @@ async function cmdCheck(flags, ctxBase = {}) {
     }
   }
   if (watchdogWrote || store.history.some((h) => h._pendingSheet)) await persistHistory(ctx);
+
+  // 障害語あり route_ok なしの行を警告（hub PC のみ）
+  if (isOwnerPcMatch(hub, thisPc, pcOpts)) {
+    const unwatched = findUnwatchedOutageRows(store.items, { now: toIsoJst(now) });
+    for (const u of unwatched) {
+      alerts.push(`見張りなしの障害停止: ${u.id} → --detect route_ok:<経路ID> を付けて登録し直す`);
+    }
+  }
 
   const stalled = store.items.filter((r) => r.status === '止まった');
   const escalated = store.items.filter((r) => r.status === 'エスカレーション');
@@ -2066,6 +2169,8 @@ async function cmdCheck(flags, ctxBase = {}) {
     nudges: ctx.nudges,
     escalations: ctx.escalations,
     approvals: ctx.approvals,
+    rowErrors,
+    stoppedForTema,
   };
   if (flags.json) console.log(JSON.stringify(summary, null, 2));
   else {
@@ -2406,7 +2511,10 @@ export async function main(argv = process.argv.slice(2), ctxBase = {}) {
     case 'migrate': return cmdMigrate(flags, ctx);
     case 'sync': return cmdSync(flags, ctx);
     case 'run':
-    case 'check': await cmdCheck(flags, ctx); return 0;
+    case 'check': {
+      const summary = await cmdCheck(flags, ctx);
+      return summary.rowErrors.length ? 1 : 0;
+    }
     case 'nudge': return cmdNudge(flags, ctx);
     case 'complete': return cmdComplete(flags, ctx);
     case 'status': return cmdStatus(flags, ctx);

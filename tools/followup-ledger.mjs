@@ -25,7 +25,7 @@ import { scanReports } from './ledger-open-item.mjs';
 import { auditScheduleDeferrals } from './lib/schedule-deferral.mjs';
 import {
   buildSpec, specOf, withSpecInNote, evaluateSpec, lagMinutes, isExpired, openDependents, ownUnfired,
-  checkStatusAgainstLedger, OPEN_STATES,
+  checkStatusAgainstLedger, findUnwatchedOutageRows, OPEN_STATES,
 } from './lib/conditional-next.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1640,6 +1640,17 @@ export async function loadConditionalData(row, spec, ctx) {
       }
     } catch (e) { data.errors.push(`gmail: ${e.message || e}`); }
   }
+  if (kinds.has('route_ok')) {
+    try {
+      if (mock) {
+        data.routeHealth = readMockData().routeHealth || {};
+      } else {
+        const statePath = process.env.ROUTE_HEALTH_STATE || path.join(os.homedir(), '.claude', 'route-health', 'state.json');
+        data.routeHealth = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+      }
+    } catch (e) { data.errors.push(`route-health: ${e.message || e}`); }
+    data.now = toIsoJst(ctx.now);
+  }
   data.manualEvidence = spec.manualEvidence || '';
   return data;
 }
@@ -2115,6 +2126,14 @@ async function cmdCheck(flags, ctxBase = {}) {
     }
   }
   if (watchdogWrote || store.history.some((h) => h._pendingSheet)) await persistHistory(ctx);
+
+  // 障害語あり route_ok なしの行を警告（hub PC のみ）
+  if (isOwnerPcMatch(hub, thisPc, pcOpts)) {
+    const unwatched = findUnwatchedOutageRows(store.items, { now: toIsoJst(now) });
+    for (const u of unwatched) {
+      alerts.push(`見張りなしの障害停止: ${u.id} → --detect route_ok:<経路ID> を付けて登録し直す`);
+    }
+  }
 
   const stalled = store.items.filter((r) => r.status === '止まった');
   const escalated = store.items.filter((r) => r.status === 'エスカレーション');

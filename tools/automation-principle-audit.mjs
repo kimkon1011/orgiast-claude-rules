@@ -489,7 +489,7 @@ export function kyuuProbe(dir, fsImpl = fs) {
       if (nameMatch) {
         const y = nameMatch[1].slice(0, 4), m = nameMatch[1].slice(4, 6), d = nameMatch[1].slice(6, 8);
         const hh = nameMatch[2].slice(0, 2), mm = nameMatch[2].slice(2, 4), ss = nameMatch[2].slice(4, 6);
-        const ts = new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}`).toISOString();
+        const ts = new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}+09:00`).toISOString();
         if (!latestTimestamp || ts > latestTimestamp) latestTimestamp = ts;
       }
     }

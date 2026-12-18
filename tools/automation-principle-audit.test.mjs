@@ -236,17 +236,8 @@ test('kyuuProbe: 名前から時刻を抽出', () => {
     fs.writeFileSync(path.join(tempDir, 'somefile.txt'), 'dummy');
     const result = kyuuProbe(tempDir);
     assert.strictEqual(result.count, 2);
-    assert.ok(result.latestTimestamp);
-    // 2026-12-05T03:00:04 → JST はローカル扱いなので ISO 文字列に変換
-    const ts = new Date(result.latestTimestamp);
-    assert.strictEqual(ts.getUTCFullYear(), 2026);
-    assert.strictEqual(ts.getUTCMonth(), 11); // 0-indexed: 12月
-    assert.strictEqual(ts.getUTCDate(), 4);    // UTC 換算で前日になる可能性
-    // 時刻が 03:00:04 JST 相当であること
-    const hours = ts.getUTCHours();
-    const minutes = ts.getUTCMinutes();
-    // JST 2026-12-05 03:00:04 = UTC 2026-12-04 18:00:04
-    assert.ok(hours === 18 || hours === 3, `Expected UTC 18 or 3, got ${hours}`);
+    // ファイル名の 2026-12-05 03:00:04 JST は UTC では前日。
+    assert.strictEqual(result.latestTimestamp, '2026-12-04T18:00:04.000Z');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

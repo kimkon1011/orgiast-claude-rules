@@ -110,6 +110,14 @@ async function main() {
     writeAtomic(syncFile, md);
   }
 
+  // 道C（GitHub fleet-heartbeat）にも1行 JSON で残す。ふわは Drive が読めなくてもここを読める
+  try {
+    const { publishFleetHeartbeatRows } = await import('./lib/stalled-session-hourly.mjs');
+    publishFleetHeartbeatRows({ home: HOME, repo: path.resolve(import.meta.dirname, '..'), relative: `usage-board/${thisPc}.jsonl`, rows: [JSON.stringify(json)], keep: 150 });
+  } catch (e) {
+    console.error(`道C への書き出し失敗: ${String(e?.message || e).slice(0, 120)}`);
+  }
+
   // --summary
   if (args.values.summary) {
     const summaryFile = path.resolve(args.values.summary);

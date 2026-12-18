@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildAppended, extractIds, verifyAppend } from './order-append.mjs';
 import { normalizeToStandardBlocks, parseOrders } from './order-poll-standard.mjs';
-import { parseOrderEntries, pickedEvidence, pickupEvidence, pickAliveTarget, heartbeatFresh, classifyEntry, buildReissueBlock, renderStatus, lintChaseReport, runCli } from './order-pickup-watch.mjs';
+import { parseOrderEntries, pickedEvidence, pickupEvidence, pickAliveTarget, readUsageCap, heartbeatFresh, classifyEntry, buildReissueBlock, renderStatus, lintChaseReport, runCli } from './order-pickup-watch.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(HERE, 'fixtures', 'order-pickup-watch');
@@ -582,4 +582,121 @@ test('後から読む011が上限超過なら振り替えず、期限前に次�
   const summary = read('summary-000-append.md');
   assert.equal(summary.split(id).length - 1, 1);
   assert.ok(summary.includes('次の手=振り替え先なし（全PCの心拍停止または未着手が上限超過）→ 000 の summary で金さん・ふわに見える状態。担当PCの復旧待ち'));
+});
+
+const capNow = '2026-12-15T12:46:00+09:00';
+const capId = '20261215-1245-018-cr-switch-stall';
+function usage(weekly, reset = '2026-12-17 02:00', at = '2026-12-15 12:40') {
+  return `<!-- USAGE-SUMMARY:START -->
+- 取得時刻: ${at} JST
+- 5時間枠: 100%（リセット 2026-12-15 14:00 JST）
+- 週間枠: ${weekly}%（リセット ${reset} JST）
+<!-- USAGE-SUMMARY:END -->`;
+}
+
+function usageFixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'order-cap-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const write = (name, content) => fs.writeFileSync(path.join(dir, name), content);
+  const read = name => fs.readFileSync(path.join(dir, name), 'utf8');
+  for (const pc of ['018', '011', '000']) {
+    write(`latest-order-poll-${pc}.md`, '稼働中');
+    write(`latest-order-poll-${pc}.modified`, capNow);
+  }
+  write('order-018.md', `## 指示 ${capId}\n期限 2026-12-15 18:00\n`);
+  write('usage-018.md', usage(100) + '\n## 自動取得\n- 値の取得時刻: 2026-12-15 12:40 JST\n- extra / USD 100.05/100');
+  write('usage-011.md', usage(32));
+  const messages = [];
+  const run = (...args) => runCli(['--act', '--fixture-dir', dir, '--pcs', '018,011,000', '--now', capNow, ...args], {
+    config: { fallback: { '018': '011' }, hubOrder: ['000'] }, inbox: item => messages.push(item),
+  });
+  return { run, write, read, messages };
+}
+
+test('週間100%の018は配置1分後でもリセットが期限より後なら011へ振り替える', async t => {
+  const { run, read, messages } = usageFixture(t);
+  const result = await run();
+  assert.equal(result.actions[0].type, 'reassign');
+  assert.equal(result.actions[0].pc, '011');
+  assert.match(read('order-011.md'), /担当PCが使用量上限（週間100%・リセット 2026-12-17 02:00 JST・追加枠 USD 100.05\/100）/);
+  assert.equal((await run()).actions[0].type, 'wait-after-action');
+  assert.deepEqual(messages, []);
+});
+
+test('週間98%または追加枠枯渇の振替候補を除外し次の生存PCへ', async t => {
+  const { run, write } = usageFixture(t);
+  write('usage-011.md', usage(98));
+  assert.equal((await run('--dry-run')).actions[0].pc, '000');
+  write('usage-011.md', usage(32) + '\n## 自動取得\n取得時刻: 2026-12-15 12:42 JST\n追加枠: USD 100/100');
+  assert.equal((await run()).actions[0].pc, '000');
+});
+
+test('全候補が上限到達か心拍停止なら80%より前でもsummaryとinboxに1回だけ明示する', async t => {
+  const { run, read, write, messages } = usageFixture(t);
+  write('usage-011.md', usage(99));
+  write('latest-order-poll-000.modified', '2026-12-15T09:00:00+09:00');
+  await run('--dry-run');
+  assert.equal(messages.length, 0);
+  assert.equal((await run()).actions[0].type, 'takeover-request');
+  await run();
+  assert.equal(read('summary-000-append.md').split(capId).length, 2);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].kind, 'info');
+  assert.equal(messages[0].dedupeKey, 'order-pickup-watch:noTarget:' + capId);
+  assert.match(messages[0].text, /018 心拍あり・上限到達/);
+  assert.match(messages[0].text, /011 心拍あり・上限到達/);
+  assert.match(messages[0].text, /000 心拍停止・上限不明/);
+  assert.match(messages[0].text, /次に金さんがすること：担当PCの復旧待ち/);
+});
+
+test('429・未取得・6時間超はunknown、担当は通常待機し候補は除外しない', async t => {
+  const { run, write } = usageFixture(t);
+  const now = Date.parse(capNow);
+  const failed = usage(100) + '\n## 自動取得\n最終試行: 2026-12-15 12:45 JST（HTTP 429）\n値の取得時刻: 2026-12-15 12:30 JST\n週間枠: 100%';
+  for (const text of [failed, usage(100).replace('週間枠:', '未取得 週間枠:'), usage(99, undefined, '2026-12-15 06:45')]) {
+    const cap = await readUsageCap('018', { now, io: { read: async () => ({ text }) } });
+    assert.deepEqual(cap, { capped: false, unknown: true });
+    write('usage-018.md', text);
+    assert.equal((await run()).counts.waiting, 1);
+  }
+  const io = { read() { throw new Error('HTTP 429'); } };
+  assert.equal((await readUsageCap('011', { io, now })).unknown, true);
+  write('usage-018.md', usage(100));
+  write('usage-011.md', failed);
+  assert.equal((await run()).actions[0].pc, '011');
+});
+
+test('リセットが期限より早いか、既に着手していれば即振替しない', async t => {
+  const { run, write, messages } = usageFixture(t);
+  write('usage-018.md', usage(100, '2026-12-15 17:59'));
+  assert.equal((await run()).counts.waiting, 1);
+  write('usage-018.md', usage(100));
+  write('order-pickup-ack-018.json', JSON.stringify({ launched: [capId] }));
+  assert.equal((await run()).counts.launched, 1);
+  assert.deepEqual(messages, []);
+});
+
+test('古い週次値や別セクションの429を混ぜず、自動取得の最新値とextra_usageを使う', async () => {
+  const text = usage(100) + '\n## Claude Code 使用量（自動取得）\n- 値の取得時刻: 2026-12-15 12:45 JST\n- 週間枠: 32%（リセット 2026-12-16 02:00 JST）\n### extra_usage\n- 使用額: 100.05\n- 上限: 100\n## 無関係なログ\nHTTP 429';
+  const cap = await readUsageCap('018', { now: Date.parse(capNow), io: { read: async () => ({ text }) } });
+  assert.equal(cap.weekly, 32);
+  assert.equal(cap.resetAt, Date.parse('2026-12-16T02:00:00+09:00'));
+  assert.deepEqual(cap.extra, { used: 100.05, limit: 100 });
+  assert.equal(cap.capped, true);
+});
+
+test('旧形式の週間使用率とリセット日時、6時間ちょうどの取得は有効', async () => {
+  const text = '- 取得時刻: 2026-12-15 06:46:00 JST\n- 週間使用率: 98%\n- リセット日時: 2026-12-17 02:00 JST\n- 理由: なし';
+  const cap = await readUsageCap('018', { now: Date.parse(capNow), io: { read: async () => ({ text }) } });
+  assert.equal(cap.weekly, 98);
+  assert.equal(cap.capped, true);
+  assert.equal(cap.resetAt, Date.parse('2026-12-17T02:00:00+09:00'));
+});
+
+test('既存タスクではWatchの後だけ000用監査を実行し、Ackは増やさない', () => {
+  const script = fs.readFileSync(path.join(HERE, 'register-order-pickup-watch.ps1'), 'utf8');
+  assert.match(script, /tools\\ledger-claim-audit\.mjs/);
+  assert.match(script, /\$auditArguments = .*--hub-only --act --json/);
+  assert.match(script, /\$action = @\(\s+New-ScheduledTaskAction .* -Argument \$arguments .*\s+if \(\$Mode -eq 'Watch'\) \{\s+New-ScheduledTaskAction .* -Argument \$auditArguments /);
+  assert.equal(script.match(/Register-ScheduledTask /g).length, 1);
 });

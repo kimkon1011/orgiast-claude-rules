@@ -927,7 +927,7 @@ function columnLetter(n) {
   return s || 'A';
 }
 
-async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly = false, loadHistory = true }) {
+export async function loadStore({ storeMode, config, sheets: suppliedSheets, readOnly = false, loadHistory = true }) {
   if (storeMode === 'local' || !config.spreadsheetId) {
     return { mode: 'local', store: loadLocalStore(), sheetError: config.spreadsheetId ? null : 'spreadsheetId 未設定' };
   }
@@ -1261,10 +1261,10 @@ export async function probeSheetWrites(spreadsheetId, { fetchImpl = gwsFetch, ge
   return results;
 }
 
-function printAddResult(row, store, loaded, config, storeMode, upsert = false) {
+function printAddResult(row, store, loaded, config, storeMode, upsert = false, log = console.log) {
   const failed = storeMode === 'sheet' && (loaded.sheetError || loaded.sheetFailure || row._pendingSheet);
   const failure = failed ? (loaded.sheetFailure || classifySheetError(new Error(store.syncError || loaded.sheetError), config)) : null;
-  console.log(JSON.stringify({ ok: !failed, upsert, id: row.id, status: row.status, statusReason: row.statusReason,
+  log(JSON.stringify({ ok: !failed, upsert, id: row.id, status: row.status, statusReason: row.statusReason,
     registeredFrom: currentPcName(), effectiveOwnerPc: effectiveOwnerPc(row, config), ...(failure || {}) }));
   return failed ? 3 : 0;
 }
@@ -1366,7 +1366,7 @@ function applyConditionalFlags(flags) {
   return { flags: out, spec: built.spec };
 }
 
-async function cmdAdd(flags, ctxBase = {}) {
+export async function cmdAdd(flags, ctxBase = {}) {
   const cond = applyConditionalFlags(flags);
   if (cond.rejected) {
     console.error(`条件つき次の手を登録できません（曖昧で差戻し）:\n- ${cond.rejected.join('\n- ')}`);
@@ -1388,7 +1388,7 @@ async function cmdAdd(flags, ctxBase = {}) {
     }
     const ctx = { ...loaded, storeMode, config, store, newHistory: store.history.slice(historyStart) };
     await persistRow(ctx, row, { previousUpdatedAt: upsert ? row.updatedAt : undefined });
-    return printAddResult(row, store, ctx, config, storeMode, upsert);
+    return printAddResult(row, store, ctx, config, storeMode, upsert, ctxBase.log);
   };
   const now = resolveNow(ctxBase.now);
   const row = rowFromArgs(flags, { now, config });
@@ -1404,6 +1404,8 @@ async function cmdAdd(flags, ctxBase = {}) {
   if (!row.id) throw new Error('--id が必要です');
   assertStatusReason(row.status, row.statusReason);
   const existing = store.items.find((r) => r.id === row.id);
+  // 監査の照合後に別処理が登録した行は、状態や担当者を上書きしない。
+  if (ctxBase.onlyIfMissing && store.items.some(r => r._sheetRow && String(r.id).trim().toLowerCase() === row.id.trim().toLowerCase())) return 0;
   // upsert で期限を省略した場合は、既存の有効な期限を消さずに引き継ぐ。
   if (existing && flags.upsert && !String(row.dueAt || '').trim()) row.dueAt = existing.dueAt;
   try {

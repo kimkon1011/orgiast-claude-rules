@@ -9,7 +9,7 @@ import { reserveApprovals } from './lib/send-ledger-reserve.mjs';
 import { nextStepsOutput } from './lib/send-unblock.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
   verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
-  hashBody, addresses, sameAddresses, jst, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
+  hashBody, addresses, recipientKey, sameAddresses, jst, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
   resolveAddress, applyResolvedAddress, mailAt, parseOrder } from './lib/send-ledger.mjs';
 export { reserveApprovals };
 
@@ -76,12 +76,20 @@ export async function registerApproval(state, input, cfg, deps, now) {
     return null;
   }
   const approval = input.approval || input;
-  const existing = itemsOf(state).find(e => e.approval.chatID === approval.chatID && (e.approval.approvalMessageID === approval.approvalMessageID
-    || e.history.some(h => h.previousApprovalMessageID === approval.approvalMessageID)));
+  const key = recipientKey(input), approvalId = String(approval.approvalMessageID);
+  const sameApproval = itemsOf(state).filter(e => e.approval.chatID === approval.chatID
+    && (String(e.approval.approvalMessageID) === approvalId
+      || e.history?.some(h => h.previousApprovalMessageID != null && String(h.previousApprovalMessageID) === approvalId)));
+  const existing = sameApproval.find(e => recipientKey(e) === key);
   if (existing) return existing;
   // Never trust status, verifiedAt, sent, or history in inbox/CLI input.
   const verified = await verifyApproval(input, cfg, deps, now);
+  const limit = verified.approval.recipientLimit ?? 1;
+  if (new Set(sameApproval.map(recipientKey)).size >= limit) {
+    return { id: null, status: 'needs_full_text', statusReason: '承認の宛先数の上限（' + limit + '）に達しています' };
+  }
   const entry = createEntry(input, verified, cfg, now);
+  if (state.items[entry.id]) return { id: null, status: 'needs_full_text', statusReason: '台帳IDが既存の宛先と重複しています' };
   if (entry.approval.shownMessageID && entry.approval.approvalAt) {
     const shown = await getMessageById(entry.approval.chatID, entry.approval.shownMessageID, approvalReadOptions(cfg, deps, now));
     if (shown && isAi(shown, cfg) && !shown.isDeleted && Date.parse(messageAt(shown)) < Date.parse(entry.approval.approvalAt)) {
@@ -93,7 +101,7 @@ export async function registerApproval(state, input, cfg, deps, now) {
   }
   if (input.targetChatID) entry.targetChatID = input.targetChatID;
   const previous = itemsOf(state).filter(e => e.approval.chatID === entry.approval.chatID && e.approval.shownMessageID
-    && e.approval.shownMessageID === entry.approval.shownMessageID && e.bodyHash === entry.bodyHash);
+    && e.approval.shownMessageID === entry.approval.shownMessageID && e.bodyHash === entry.bodyHash && recipientKey(e) === key);
   if (previous.some(e => e.sent?.messageId || e.sendAttemptAt)) {
     entry.status = 'needs_full_text'; entry.statusReason = 'この提示の承認は既に送信に使用済みです'; entry.approval.verifiedAt = null;
   }
@@ -249,7 +257,7 @@ export async function autoIntake(state, cfg, deps, now) {
       }
       if (x.kind !== 'full' || !['mail', 'line', 'messenger', 'beeper'].includes(normalizeChannel(x.channel))) input.bodyText = '';
       const e = await registerApproval(state, input, cfg, deps, now);
-      if (!e) { candidates.delete(c.key); continue; }
+      if (!e?.id) { candidates.delete(c.key); continue; }
       e.isThreadReply ||= /既存[^\n。]*スレッド[^\n。]*返信/.test(context);
       e.lastKimAt = state.kimActivity[c.chat.chatID] || messageAt(c.reply);
       candidates.delete(c.key);
@@ -581,6 +589,7 @@ export async function fromOrder(state, text, cfg, deps, now, { dryRun = false, b
       input.bodyText = extractBodyFromShown(shown?.text, input) || '';
       entry = await registerApproval(state, input, cfg, deps, now);
       if (!entry) return { ...result(), ok: false, reason: 'internal-recipient' };
+      if (!entry.id) return result(entry);
       await deps.save(state, now);
     }
     if (entry.status === 'needs_full_text') entry = await blockEntry(state, entry.id, entry.statusReason, 'APPROVAL_UNVERIFIED', cfg, deps, now);
@@ -676,7 +685,7 @@ async function runMain(argv, injected) {
       const shown = await getMessageById(a.chat, a['shown-msg'], approvalReadOptions(cfg, io, now));
       input.bodyText = a['body-file'] ? fs.readFileSync(a['body-file'], 'utf8') : extractBodyFromShown(shown?.text, input) || '';
       const entry = await registerApproval(state, input, cfg, io, now);
-      if (entry) { await io.save(state, now); await escalate(state, entry.id, cfg, io, now); }
+      if (entry?.id) { await io.save(state, now); await escalate(state, entry.id, cfg, io, now); }
       console.log(JSON.stringify(entry || { discarded: true, reason: 'internal-recipient' }, null, 2));
     } else throw Error(`不明なコマンド: ${a.command}`);
     await io.save(state, now);

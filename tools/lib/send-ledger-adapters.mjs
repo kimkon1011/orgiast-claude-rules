@@ -11,10 +11,11 @@ import { createDraft, buildRawMessage, sendDraft, fullDraftText, mintDwdToken, p
 import { decodeMimeSubject, attachmentParts } from './confidential-attachment-gmail.mjs';
 import { gwsFetch } from './gws-proxy.mjs';
 import { judge } from '../mail-send-approval-gate.mjs';
+import { driveDeps } from '../order-pickup-watch.mjs';
 import { appendDriveOrder } from './drive-order-append.mjs';
 import { addItem } from '../kim-inbox.mjs';
 import { appendMobilePush } from './mobile-push-queue.mjs';
-import { keyservePcId } from '../keyserve-auth.mjs';
+import { assertLedgerHost } from './send-ledger-host.mjs';
 import { extractWithLlm } from './send-ledger-extraction.mjs';
 import { renderStatus, hashBody, messageText, matchChat } from './send-ledger.mjs';
 import { writeAtomic } from './send-ledger-reserve.mjs';
@@ -38,18 +39,34 @@ export function discoverChatsFailureMessage(result) {
   return `Beeperチャット探索に失敗しました${detail ? `: ${detail}` : ''}`;
 }
 // The existing Drive-for-Desktop shared shortcut is the working gb-reports write path.
-const reports = path.join('G:', '.shortcut-targets-by-id', '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi', 'gb-reports');
-export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
-  const assertHost = () => {
-    const fleet = json(path.join(root, 'fleet-pc-map.json')), pc = keyservePcId(home), row = fleet[pc];
-    if (![row?.remoteName, ...(row?.aliases || [])].some(n => String(n).includes(cfg.hostPC))) throw Error(`台帳の更新・送信はホストPC ${cfg.hostPC} で実行してください。他の席はrequestを使用します。`);
-  };
+const defaultReports = path.join('G:', '.shortcut-targets-by-id', '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi', 'gb-reports');
+export async function liveDependencies({ home, dir, cfg, dryRun = false }, {
+  reports = defaultReports, checkHost = assertLedgerHost, drive = driveDeps,
+} = {}) {
   const shared = name => {
     if (!fs.existsSync(reports)) throw Error('Drive共有gb-reportsが利用できません');
     const resolved = path.resolve(reports, ...name.split('/'));
     if (!resolved.startsWith(path.resolve(reports) + path.sep)) throw Error('共有パス範囲外');
     return resolved;
   };
+  async function writeShared(host, name, text, order) {
+    const fallback = host !== cfg.hostPC;
+    if (fallback) {
+      if (name.split('/').some(part => !part || /[. ]$/.test(part) || /[\\:]/.test(part))) throw Error('共有パス範囲外');
+      if (name.toLowerCase() === `${cfg.folderName}/state.json`.toLowerCase()) name = `${cfg.folderName}/state-${host}.json`;
+      if (name.toLowerCase() === `${cfg.folderName}/status.md`.toLowerCase()) name = `${cfg.folderName}/status-${host}.md`;
+    }
+    const api = fallback && !fs.existsSync(reports) ? await drive() : null;
+    const file = api ? null : shared(name);
+    if (!order) {
+      if (api) return api.write(name, text, name.endsWith('.json') ? 'application/json' : 'text/markdown');
+      return writeAtomic(file, text);
+    }
+    // Retry after a crash is idempotent even if the remote append already succeeded.
+    const before = api ? (await api.read(name)).text : fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    if (before.includes(`指示ID: ${order.orderId}`)) return order;
+    return api ? api.append(order.pc, text) : appendDriveOrder({ pc: order.pc, block: text });
+  }
   const ticketsDirPath = () => process.env.SEND_UNBLOCK_HOME || path.join(home, '.claude', 'send-unblock');
   const ticketsFilePath = () => path.join(ticketsDirPath(), 'tickets.json');
   const loadTicketsState = () => {
@@ -103,10 +120,11 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     },
     async save(state, now) {
       if (dryRun) return;
-      assertHost();
+      const { host } = await checkHost(home, cfg);
       const text = JSON.stringify(state, null, 2) + '\n', status = renderStatus(state, now);
       writeAtomic(path.join(dir, 'state.json'), text); writeAtomic(path.join(dir, 'status.md'), status);
-      writeAtomic(shared(`${cfg.folderName}/state.json`), text); writeAtomic(shared(`${cfg.folderName}/status.md`), status);
+      await writeShared(host, `${cfg.folderName}/state.json`, text);
+      await writeShared(host, `${cfg.folderName}/status.md`, status);
     },
     async readInbox() {
       const inbox = shared(`${cfg.folderName}/inbox`);
@@ -121,19 +139,20 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
       const name = `${hashBody(JSON.stringify(input)).slice(0, 24)}.json`;
       writeAtomic(shared(`${cfg.folderName}/inbox/${name}`), JSON.stringify(input, null, 2) + '\n');
     },
-    async write(name, text) { if (!dryRun) { assertHost(); writeAtomic(shared(name), text); } },
+    async write(name, text) {
+      if (dryRun) return;
+      const { host } = await checkHost(home, cfg);
+      await writeShared(host, name, text);
+    },
     async appendOrder(pc, block) {
       const orderId = block.match(/^指示ID: (.+)$/m)?.[1];
       if (dryRun) return { orderId, pc };
-      assertHost();
-      // Retry after a crash is idempotent even if the remote append already succeeded.
-      const file = shared(`order-${pc}.md`);
-      if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes(`指示ID: ${orderId}`)) return { orderId, pc };
-      return appendDriveOrder({ pc, block });
+      const { host } = await checkHost(home, cfg);
+      return writeShared(host, `order-${pc}.md`, block, { orderId, pc });
     },
     async addInbox(item) {
       if (dryRun) return;
-      assertHost();
+      await assertLedgerHost(home, cfg);
       // Status notices are info; only a "判断が要る1点" line asks Kim for a reply.
       const asks = /判断が要る1点：/.test(item.text);
       await addItem(home, { kind: asks ? 'ask' : 'info', ...(asks ? {} : { forceKind: true }), source: 'send-ledger', dedupeKey: item.dedupeKey, text: item.text, priority: 'high' });
@@ -142,7 +161,7 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     },
     async post(options) {
       if (dryRun) return { ok: true, pendingMessageID: 'dry-run' };
-      assertHost();
+      await assertLedgerHost(home, cfg);
       try { return await beeperSend({ ...options, home, env: { ...process.env, SEND_LEDGER_HOME: dir } }); }
       catch (error) {
         appendMobilePush(home, { owner: 'kim', title: '送信台帳の通知', body: options.text });
@@ -150,13 +169,13 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
       }
     },
     async checkRoute() {
-      assertHost();
+      await assertLedgerHost(home, cfg);
       const route = json(path.join(root, 'config', 'route-registry.json')).entries?.['mail-seisaku'];
       if (route?.current?.route !== 'dwd') throw Object.assign(Error('正本の現行メール経路がDWDではありません'), { code: 'GATE_BLOCKED' });
     },
     async createDraft(entry) {
       if (dryRun) throw Error('dry-run cannot create a draft');
-      assertHost();
+      await assertLedgerHost(home, cfg);
       let reply = {};
       if (entry.threadId) {
         const thread = await gmailGet(entry.from, `threads/${encodeURIComponent(entry.threadId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References`);
@@ -182,7 +201,7 @@ export async function liveDependencies({ home, dir, cfg, dryRun = false }) {
     },
     async sendDraft(entry, draft) {
       if (dryRun) throw Error('dry-run cannot send');
-      assertHost();
+      await assertLedgerHost(home, cfg);
       return sendDraft({ user: entry.from, id: entry.draftId, draft: draft.raw, draftReadAt: draft.readAt, getToken, home });
     },
     async extract(batch, provider) {

@@ -30,6 +30,7 @@ export function save(file, value) {
 const dayAfter = date => new Date(Date.parse(date + 'T00:00:00Z') + DAY).toISOString().slice(0, 10);
 const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 const validInstant = s => typeof s === 'string' && /T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(s) && Number.isFinite(Date.parse(s));
+const calendarInstant = s => typeof s === 'string' ? s.replace(/(T\d{2}:\d{2})(?=Z|[+-]\d{2}:\d{2}$)/, '$1:00') : s;
 const isPhoto = a => /image|photo/i.test(`${a.type || ''} ${a.mimeType || a.mime_type || ''}`);
 const short = s => String(s || '').slice(0, 500);
 
@@ -242,8 +243,8 @@ export async function changeSchedule(m, c, { watch, now, calendar, getCalendar =
   const oldDuration = Date.parse(existing?.end?.dateTime) - Date.parse(existing?.start?.dateTime);
   if (plan.start && (!end || Date.parse(end) <= Date.parse(plan.start) || Date.parse(end) - Date.parse(plan.start) > DAY)) end = new Date(Date.parse(plan.start) + (oldDuration > 0 && oldDuration <= DAY ? oldDuration : HOUR)).toISOString();
   const body = { summary,
-    start: plan.start ? { date: null, dateTime: plan.start, timeZone: 'Asia/Tokyo' } : { date: plan.date, dateTime: null, timeZone: null },
-    end: plan.start ? { date: null, dateTime: end, timeZone: 'Asia/Tokyo' } : { date: dayAfter(plan.date), dateTime: null, timeZone: null },
+    start: plan.start ? { date: null, dateTime: calendarInstant(plan.start), timeZone: 'Asia/Tokyo' } : { date: plan.date, dateTime: null, timeZone: null },
+    end: plan.start ? { date: null, dateTime: calendarInstant(end), timeZone: 'Asia/Tokyo' } : { date: dayAfter(plan.date), dateTime: null, timeZone: null },
     transparency: plan.start ? 'opaque' : 'transparent',
     extendedProperties: { private: { ...existing?.extendedProperties?.private, catchReceivedAt: m.ts, catchKey: hash(key) } } };
   await beforeChange(existing || null, body);

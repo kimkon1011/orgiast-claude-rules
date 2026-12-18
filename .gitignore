@@ -27,6 +27,9 @@ package-lock.json
 # nightly-bootstrap のテストが作る一時ディレクトリ(後始末前に落ちると残る)
 tools/.nightly-bootstrap-test-*/
 
+# followup-ledger.test.mjs が repo 直下に作る一時ディレクトリ(後始末前に落ちると rescue が拾う)
+/.followup-test-*/
+
 # PowerShell を repo 直下で走らせたときの一時スクリプト
 tools/.ps.tmp.ps1
 

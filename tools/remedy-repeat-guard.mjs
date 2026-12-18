@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { parseOrders } from './lib/order-parse.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const ladderConfig = JSON.parse(fs.readFileSync(new URL('../config/remedy-ladder.json', import.meta.url), 'utf8'));
@@ -131,8 +132,7 @@ async function main([command, ...args]) {
   }
   const now = v.now === undefined ? Date.now() : Date.parse(v.now);
   if (!Number.isFinite(now)) throw new Error('--now が不正です');
-  // ポーラーからも判定関数を使うため、パーサーはCLIでだけ読み込む。
-  const { parseOrders } = await import('./order-poll-standard.mjs');
+  // parseOrders は lib/order-parse.mjs から静的 import 済み
   const read = file => parseOrders(fs.readFileSync(file, 'utf8'));
   if (command === 'check') {
     const incoming = read(v['body-file']);

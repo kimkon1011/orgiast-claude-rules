@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-18 09:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-18 10:13 JST
 
-- claude auth: {"at":"2026-12-18T00:13:15.634Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 173
+- claude auth: {"at":"2026-12-18T01:13:13.985Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 174
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -144,6 +144,7 @@
 - 004・order-004-lahaina-daily-20261216-1835・停止・最終更新 12/16 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261217-0935・停止・最終更新 12/17 09:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・作業フォルダ STATUS（order-004-lahaina-daily-20261217-1835・ラハイナ FB/IG 日次投稿）・停止・牛窓 Chrome（PID 11604）の Beds24 コントロールパネル窓が TOPMOST（常に最前面）のため、牛窓の IG/FB 窓が画面上で隠れ、前面が Beds24 に見えた。手順どおりキー・クリックは送っていない。Beds24 窓の最前面状態は kim の窓のため変更していない。・期限なし・次:kim が Beds24 窓の「常に最前面」を外す（PowerToys の常に手前表示の可能性。Ctrl+Win+T）。その後、次回の回で候補 web-05（人物なし・img\web-05.jpg 取得済み）を投稿する。
+- 004・order-004-lahaina-daily-20261218-0935・停止・最終更新 12/18 09:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

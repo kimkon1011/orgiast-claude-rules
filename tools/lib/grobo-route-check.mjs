@@ -19,7 +19,12 @@ const ASK_PATTERNS = /ください|下さい|いただけ|頂け|もらえ|ほ�
 
 // 到達確認の依頼（reach-check）。既存 kind（file-exec 等）に当たる文は従来どおりその kind に
 // なるため、ここにだけ反応する文が reach-check になる。
-const REACH_ASK_RE = /ログインできるか|入れるか|開けるか|試して|試しておいて|試してみて|確認して|確認しておいて|見ておいて|チェックして|テストして|やってみて|動くか/;
+// 確認して・確認しておいて・チェックして は、レビューの対象語がありアクセスの語が無い場合は
+// 正当なレビュー依頼とみなし reach-check にしない（事故#98 の誤検知対策）。
+const REACH_ASK_HARD_RE = /ログインできるか|入れるか|開けるか|試して|試しておいて|試してみて|見ておいて|テストして|やってみて|動くか/;
+const REACH_ASK_SOFT_RE = /確認して|確認しておいて|チェックして/;
+const REVIEW_WORDS_RE = /文面|内容|文案|下書き|案|原稿|金額|見積|日程|宛先|表記|誤字|送ってよいか|よいか|問題ないか|間違い/;
+const ACCESS_WORDS_RE = /ログイン|入れる|開ける|アクセス|サイト|口座|画面|アプリ|残高|見られる|動く|使える/;
 
 const EXCLUDE_FULL = /不要|しません|しなくて(?:よい|大丈夫)/;
 const AI_ADDRESSED = /(?:グロボ|Claude Code|claude -p)(?:に|へ|で|：|:)/;
@@ -46,7 +51,17 @@ export function detectPcOpAsks(text) {
         break;
       }
     }
-    if (!kind && REACH_ASK_RE.test(s)) kind = 'reach-check';
+    if (!kind) {
+      if (REACH_ASK_HARD_RE.test(s)) {
+        kind = 'reach-check';
+      } else if (REACH_ASK_SOFT_RE.test(s)) {
+        // 確認して｜確認しておいて｜チェックして の場合はレビュー依頼の誤検知を避ける。
+        // レビューの対象語があり、かつアクセスの語が無いなら正当なレビュー依頼とみなす。
+        if (!REVIEW_WORDS_RE.test(s) || ACCESS_WORDS_RE.test(s)) {
+          kind = 'reach-check';
+        }
+      }
+    }
     if (kind) results.push({ sentence: s, kind });
   }
   return results;

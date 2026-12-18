@@ -182,3 +182,53 @@ test('evaluateReachCheck: reach-check が0件のときは問わない（従来�
   assert.equal(result.ok, true);
   assert.deepEqual(result.findings, []);
 });
+
+// -- 事故#98 誤検知対策：レビュー依頼を reach-check にしない --
+
+test('誤検知対策: 「送ってよいか確認していただけますか？」→ reach-check にしない', () => {
+  const asks = detectPcOpAsks('伊藤さんへの文面を下に貼りました。この内容で送ってよいか確認していただけますか？');
+  assert.equal(asks.length, 0, JSON.stringify(asks));
+});
+
+test('誤検知対策: 「金額を確認してください」→ reach-check にしない', () => {
+  const asks = detectPcOpAsks('見積の金額（税込 132,000円）を確認してください。');
+  assert.equal(asks.length, 0, JSON.stringify(asks));
+});
+
+test('誤検知対策: 「間違いがないかチェックしていただけますか？」→ reach-check にしない', () => {
+  const asks = detectPcOpAsks('下書きの日程に間違いがないかチェックしていただけますか？');
+  assert.equal(asks.length, 0, JSON.stringify(asks));
+});
+
+// -- 事故#98 本来の差し戻し対象は引き続き reach-check --
+
+test('差し戻し維持: 「開けるか見ておいてください」→ reach-check', () => {
+  const asks = detectPcOpAsks('共有したスプレッドシートが開けるか見ておいてください。');
+  assert.equal(asks.length, 1);
+  assert.equal(asks[0].kind, 'reach-check');
+});
+
+test('差し戻し維持: 「サイトに入れるか確認していただけますか？」→ reach-check（入れるかは hard）', () => {
+  const asks = detectPcOpAsks('楽天銀行のサイトに入れるか確認していただけますか？');
+  assert.equal(asks.length, 1);
+  assert.equal(asks[0].kind, 'reach-check');
+});
+
+test('差し戻し維持: 「残高が見られるか確認してください」→ reach-check（残高はアクセス語）', () => {
+  const asks = detectPcOpAsks('アプリで残高が見られるか確認してください。');
+  assert.equal(asks.length, 1);
+  assert.equal(asks[0].kind, 'reach-check');
+});
+
+test('差し戻し維持: CLI で本来の差し戻し対象 3件が exit 2', t => {
+  for (const text of [
+    '共有したスプレッドシートが開けるか見ておいてください。',
+    '楽天銀行のサイトに入れるか確認していただけますか？',
+    'アプリで残高が見られるか確認してください。',
+  ]) {
+    const result = evaluateGroboRoute(text);
+    assert.equal(result.ok, false);
+    const run = runCli(tempFile(t, text));
+    assert.equal(run.status, 2);
+  }
+});

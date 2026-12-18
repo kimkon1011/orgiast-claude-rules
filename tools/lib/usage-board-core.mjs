@@ -273,7 +273,7 @@ export async function readPathC(pcs, { home = os.homedir(), exec = execFileSync,
     // usage-beats/<PC>.jsonl の末尾
     let usageBeats = null;
     try {
-      const raw = String(exec('git', [...gitArgs, 'show', `${remote}/${branch}:usage-beats/${pc}.jsonl`], { cwd: cloneDir, encoding: 'utf8', timeout: 15_000, windowsHide: true })).trim();
+      const raw = String(exec('git', [...gitArgs, 'show', `${remote}/${branch}:usage-beats/${pc}.jsonl`], { cwd: cloneDir, encoding: 'utf8', timeout: 60_000, windowsHide: true })).trim();
       const lines = raw.split(/\r?\n/).filter(Boolean);
       usageBeats = lines.slice(-10).map(l => tryJson(l)).filter(Boolean);
     } catch { /* ファイル無し */ }
@@ -283,7 +283,7 @@ export async function readPathC(pcs, { home = os.homedir(), exec = execFileSync,
     let usage = null;
     let at = null;
     try {
-      const raw = String(exec('git', [...gitArgs, 'show', `${remote}/${branch}:stalled-sessions/${pc}.log`], { cwd: cloneDir, encoding: 'utf8', timeout: 15_000, windowsHide: true })).trim();
+      const raw = String(exec('git', [...gitArgs, 'show', `${remote}/${branch}:stalled-sessions/${pc}.log`], { cwd: cloneDir, encoding: 'utf8', timeout: 60_000, windowsHide: true })).trim();
       const lines = raw.split(/\r?\n/).filter(Boolean);
       stalledLog = lines.slice(-5).map(l => tryJson(l)).filter(Boolean);
       // 末尾行に usage があれば週間値として使う

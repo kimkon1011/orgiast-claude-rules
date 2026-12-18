@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-19 01:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-19 02:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 457
+- 案件数: 456
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +32,7 @@
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
 - 011・finalday-pacing-011・停止・最終更新 12/18 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・followup-ledger・停止・最終更新 12/19 01:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/19 02:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -223,7 +223,6 @@
 - 011・order-011-20261215-1614-014-kaizen-072-to011-r1・停止・なぜなぜ5回（why5.md）と設計（codex-prompt.md）は完了。実装の委譲は2回とも止まった。Codex は 011 で無応答（exit=1、最小確認も10分超）。cheap-code（DeepSeek v4 pro）はバックグラウンドの時間上限で強制終了（cheap-run.log に exit 行なし）。作業ツリー C:\Users\kim・期限元の期限 2026-12-15 18:00 は超過・次:wt-k072 の状態を確認し、展開できていなければ git worktree remove（作業ツリーの片付けのみ）→ 011 以外の Codex が動く席で、同じ codex-prompt.md を実行して PR → Windows でテスト再実行 → summary-011 に元ID・再発行IDで完了記録
 - 011・order-011-20261215-1628-014-finella-10designs-to011-r1・完了・10案を生成し制作フォルダへ保存、summary-011に記録・期限なし・次:なし（採用案の選定は金さん判断）
 - 011・order-011-20261215-1741-011-inbound-sales-77dfc8・金さん待ち・社外送信2件（Huawei曹様メール下書き 1a27a932e67d5076／KCTグループLINE返信 rq-48c764adea）が承認待ち。ベストワン様下書き 1a279353393609ce も未送信のまま・期限2026-12-16 18:00（Huawei 12/17 16:00 打合せの前日中に確定連絡）・次:承認が出たら Huawei を送信→カレンダーの仮予定（12/16 14:00）を 12/17 16:00 へ移動、KCT返信を送信。12/16 中にヤマト 2790-0893-9742 の配達完了を確認
-- 011・order-011-20261215-1805-011-order-poll-stale-patch・完了・パッチは対象のラッパーがなく NG(no-poller-patched)。011 は構造上ロックが起きない（実行中状態なし・タスク実行時間上限10分）ため、対処は不要と判断・期限なし・次:なし（000 側で、この型の PC を「対象外 OK」と判定するかを決める）
 - 011・order-011-20261215-1811-011-inbound-sales-f414fd・完了・ベイカレント澤崎様メールは佐藤さんが 12/15 20:04 に返信済み（12/18 14:30 確定依頼・Meet URL 付き）のため対応不要・期限なし・次:なし（打合せ 12/18 14:30 は佐藤さん担当）
 - 011・order-011-20261215-1830-011-kaizen-045-board・完了・必読21置換（版 案6）・決まり R-005 新設・目次8行目に R-005 追加・summary-011 記録まで読み戻し済み・期限2026-12-16 09:00（期限内に完了）・次:なし（014 がカイゼンタブ K-045 の「ボードへの反映」を更新）
 - 011・order-011-20261215-1911-011-inbound-sales-9d7c3a・金さん待ち・JR西日本コミュニケーションズ栗田様への返信下書き（seisaku-team@、threadId 1a1f2b84efc6de13）を作成済み。社外送信のため承認待ち・期限なし（目安 2026-12-17 中に返信）・次:「送ってよい」が出たら gmail-draft --send で送信し、送信済みを読み戻す。候補日が届いたら会議URLを本文で案内

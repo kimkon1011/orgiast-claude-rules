@@ -26,6 +26,21 @@ test('KEEP_DENYだけdenyを維持し、それ以外と未登録ゲートを常�
   assert.equal(rolloutMode('unregistered-gate', options), 'warn');
 });
 
+test('KEEP_DENYでkim-PCのLINE一斉配信と使い捨てスクリプト送信の拒否を維持する', async t => {
+  const home = temp(t);
+  const policyOptions = { home, hostname: 'kim-PC', keepDenyFile: KEEP_DENY_FILE, notify: async () => ({ delivered: 'dm' }) };
+  fs.writeFileSync(path.join(home, 'send.mjs'), "fetch('https://api.line.me/v2/bot/message/push');");
+  for (const [name, command] of [
+    ['pretooluse-line-broadcast-guard', 'curl https://api.line.me/v2/bot/message/broadcast'],
+    ['oneoff-send-gate', 'node send.mjs'],
+  ]) {
+    const raw = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', cwd: home, tool_input: { command } });
+    const result = await runHook(path.join(toolsDir, name + '.mjs'), raw, { policyOptions });
+    assert.equal(rolloutMode(name, policyOptions), 'deny', name);
+    assert.equal(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision, 'deny', name);
+  }
+});
+
 test('KEEP_DENY設定が読めない場合は従来のrollout判定へ戻る', t => {
   const home = temp(t);
   const missing = path.join(home, 'missing-gate-keep-deny.json');

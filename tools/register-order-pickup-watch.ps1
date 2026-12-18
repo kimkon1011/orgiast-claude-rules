@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$RepoDir,
   [ValidateSet('Watch', 'Ack')]
   [string]$Mode = 'Watch',
@@ -23,6 +23,12 @@ $arguments = if ($Mode -eq 'Ack') {
   "//nologo `"$runner`" `"$node`" `"$script`" `"--act`""
 }
 
+if ($Mode -eq 'Watch') {
+  $audit = Join-Path $RepoDir 'tools\ledger-claim-audit.mjs'
+  if (-not (Test-Path -LiteralPath $audit)) { throw "監査スクリプトがありません: $audit" }
+  $auditArguments = "//nologo `"$runner`" `"$node`" `"$audit`" --hub-only --act --json"
+  Write-Output "後続の監査: wscript.exe $auditArguments"
+}
 if (-not (Test-Path -LiteralPath $script)) { throw "監視スクリプトがありません: $script" }
 if (-not (Test-Path -LiteralPath $runner)) { throw "非表示起動スクリプトがありません: $runner" }
 
@@ -32,7 +38,12 @@ Write-Output "起動: wscript.exe $arguments"
 Write-Output '間隔: 15分'
 if ($WhatIf) { Write-Output 'WhatIf: 登録しません'; return }
 
-$action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $arguments -WorkingDirectory $RepoDir
+$action = @(
+  New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $arguments -WorkingDirectory $RepoDir
+  if ($Mode -eq 'Watch') {
+    New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $auditArguments -WorkingDirectory $RepoDir
+  }
+)
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15)
 $principal = New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive
 $settings = New-ScheduledTaskSettingsSet -Priority 4 -StartWhenAvailable -MultipleInstances IgnoreNew

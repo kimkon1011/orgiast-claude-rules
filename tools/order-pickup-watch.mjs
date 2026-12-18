@@ -117,9 +117,90 @@ export function heartbeatFresh(latestModifiedMs, now, staleMinutes) {
   return Number.isFinite(latestModifiedMs) && now - latestModifiedMs <= staleMinutes * MINUTE;
 }
 
-export function pickAliveTarget(pc, { config, freshByPc, pendingByPc }) {
+function usageTime(line) {
+  const match = line?.match(/(20\d\d-\d\d-\d\d)[ T](\d\d?:\d\d(?::\d\d(?:\.\d+)?)?)(Z|[+-]\d\d:\d\d)?/);
+  if (!match) return null;
+  const time = Date.parse(`${match[1]}T${match[2].replace(/^(\d):/, '0$1:')}${match[3] ?? '+09:00'}`);
+  return Number.isFinite(time) ? time : null;
+}
+
+function usageSample(block) {
+  const lines = block.replaceAll('*', '').split(/\r?\n/);
+  const timestamp = pattern => lines.filter(line => pattern.test(line)).map(usageTime).find(Number.isFinite);
+  const acquired = timestamp(/取得時刻|取得日時|取得日|最終取得|取得\s*[:：]|更新日時|最終更新/) ?? timestamp(/自動取得/);
+  const attempt = timestamp(/最終試行/);
+  const failed = /未取得|\b429\b/i.test(block);
+  const weeklyPattern = /(?:週間|weekly_all)[^%]*?(\d+(?:\.\d+)?)\s*%/i;
+  const index = lines.findIndex(line => weeklyPattern.test(line));
+  const weeklyLine = lines[index];
+  const weekly = weeklyLine?.match(weeklyPattern);
+  const resetAt = usageTime(weeklyLine?.match(/(?:週間|weekly_all).*?((?:リセット|reset).*)/i)?.[1])
+    ?? timestamp(/週間(?:枠)?(?:の)?リセット/)
+    ?? usageTime(lines.slice(index + 1).find(line => /^\s*[-|]?\s*リセット/.test(line)));
+  const pair = block.match(/(?:追加枠|追加使用量|extra)[^\n]*?(?:USD\s*|\$)?([\d,.]+)\s*\/\s*(?:USD\s*|\$)?([\d,.]+)/i);
+  const details = block.split(/^###\s*extra_usage/im)[1];
+  const amount = value => Number(value?.replaceAll(',', ''));
+  const used = amount(pair?.[1] ?? details?.match(/使用額\s*[:：]\s*([\d,.]+)/)?.[1]);
+  const limit = amount(pair?.[2] ?? details?.match(/上限\s*[:：]\s*([\d,.]+)/)?.[1]);
+  const extra = Number.isFinite(used) && Number.isFinite(limit) ? { used, limit } : null;
+  return { at: failed ? (attempt ?? acquired) : acquired, failed, weekly: weekly ? Number(weekly[1]) : null, resetAt, extra };
+}
+
+function usageBlocks(text) {
+  const blocks = [...text.matchAll(/<!--\s*USAGE-SUMMARY:START\s*-->([\s\S]*?)(?:<!--\s*USAGE-SUMMARY:END\s*-->|$)/gi)].map(m => m[1]);
+  // 旧形式は先頭の取得時刻から始まる。指示実行ログや他モデルの集計は含めない。
+  const sections = text.split(/(?=^#{1,2}\s|^###\s+[^\n]*自動取得|^<!--)/m);
+  if (!blocks.length && !/^#|^<!--/.test(sections[0])) blocks.push(sections[0]);
+  for (const section of sections) {
+    if (/^#{1,3}\s+[^\n]*(?:自動取得|自分で取得)/.test(section)) blocks.push(section);
+  }
+  return blocks;
+}
+
+export async function readUsageCap(pc, { io, now = Date.now() } = {}) {
+  const unknown = { capped: false, unknown: true };
+  let text;
+  try {
+    ({ text } = await (io ?? await driveDeps()).read(`usage-${pc}.md`));
+  } catch (error) {
+    if (error.status === 429 || /\b429\b/.test(error.message)) return unknown;
+    throw error;
+  }
+  const samples = usageBlocks(text).map(usageSample)
+    .filter(s => s.at != null && s.at <= now && now - s.at <= 360 * MINUTE)
+    .sort((a, b) => b.at - a.at || Number(b.failed) - Number(a.failed));
+  // サマリに追加枠がないPCでは自動取得の値を使う。失敗前の値には遡らない。
+  const failure = samples.findIndex(s => s.failed);
+  const valid = failure < 0 ? samples : samples.slice(0, failure);
+  const weekly = valid.find(s => s.weekly != null);
+  const extra = valid.find(s => s.extra)?.extra ?? null;
+  if (!weekly && !extra) return unknown;
+  return { unknown: false, weekly: weekly?.weekly ?? null, resetAt: weekly?.resetAt ?? null, extra,
+    capped: weekly?.weekly >= 98 || !!(extra && extra.used >= extra.limit) };
+}
+
+function capDescription(cap) {
+  if (!cap || cap.unknown) return '使用量不明';
+  const extra = cap.extra ? `・追加枠 USD ${cap.extra.used}/${cap.extra.limit}` : '';
+  return `週間${cap.weekly == null ? '不明' : cap.weekly + '%'}・リセット ${formatJst(cap.resetAt)}${extra}`;
+}
+
+async function notifyNoTarget(entry, { pcs, freshByPc, usageByPc, pendingByPc, fixtureDir, inbox }) {
+  const status = pcs.map(pc => {
+    const cap = usageByPc[pc];
+    return `${pc} 心拍${freshByPc[pc] ? 'あり' : '停止'}・${cap.capped ? '上限到達' : cap.unknown ? '上限不明' : '上限未満'}（${capDescription(cap)}・未着手${pendingByPc[pc]}件）`;
+  });
+  const item = { kind: 'info', source: 'order-pickup-watch', dedupeKey: `order-pickup-watch:noTarget:${entry.id}`,
+    text: [`${entry.id}（担当${entry.pc}）の振り替え先がありません。`, '全PCの心拍・上限の状態', ...status, '次に金さんがすること：担当PCの復旧待ち'].join('\n') };
+  if (inbox) return inbox(item);
+  if (fixtureDir) return fs.appendFileSync(path.join(fixtureDir, 'inbox-log.jsonl'), JSON.stringify(item) + '\n');
+  const { addItem } = await import('./kim-inbox.mjs');
+  return addItem(process.env.ORGIAST_HOME || os.homedir(), item, { localOnly: true, drain: false });
+}
+
+export function pickAliveTarget(pc, { config, freshByPc, pendingByPc, usageByPc }) {
   const fallback = config.fallback?.[pc];
-  const available = target => (pendingByPc?.[target] ?? 0) <= (config.targetMaxPending ?? 10);
+  const available = target => !usageByPc?.[target]?.capped && (pendingByPc?.[target] ?? 0) <= (config.targetMaxPending ?? 10);
   if (!freshByPc) return fallback && available(fallback) ? fallback : null;
   const candidates = new Set([fallback, ...(config.hubOrder ?? ['000'])]);
   for (const target of candidates) {
@@ -146,7 +227,7 @@ export function classifyEntry(entry, options) {
   return { ...result, exit: 'none', actionPlan: { type: 'list-only' }, reason: result.reason + '（自動振り替え対象外）' };
 }
 
-function classifyPickup(entry, { now, picked, evidence, launchedAt = null, heartbeatFresh: fresh, skippedPast = null, ackDeployed = false, resolved, actions = [], config, freshByPc, pendingByPc }) {
+function classifyPickup(entry, { now, picked, evidence, launchedAt = null, heartbeatFresh: fresh, skippedPast = null, ackDeployed = false, resolved, actions = [], config, freshByPc, pendingByPc, usageByPc }) {
   if (entry.kind === 'notice') return { state: 'notice', exit: 'done', actionPlan: null, reason: '追跡対象外の連絡' };
   if (resolved) return { state: 'resolved', exit: 'done', actionPlan: null, reason: `解消記録あり: ${resolved.evidence}` };
   if (evidence === 'summary' || (evidence === undefined && picked)) {
@@ -166,7 +247,10 @@ function classifyPickup(entry, { now, picked, evidence, launchedAt = null, heart
   const pickupMinutes = config.pickupMinutes ?? 30;
   const threshold = graceMinutes(entry, pickupMinutes);
   const atEightyPercent = reachedDeadlineThreshold(entry, now);
-  if (entry.placedAt === null || (!atEightyPercent && now - entry.placedAt < threshold * MINUTE)) {
+  const cap = usageByPc?.[entry.pc];
+  const blockedUntilDeadline = !launched && cap?.capped && Number.isFinite(entry.deadline)
+    && cap.resetAt > entry.deadline && cap.resetAt > now;
+  if (entry.placedAt === null || (!blockedUntilDeadline && !atEightyPercent && now - entry.placedAt < threshold * MINUTE)) {
     return { state: 'waiting', exit: 'none', actionPlan: null, reason: reasonFor(`配置後${Math.max(0, Math.floor((now - entry.placedAt) / MINUTE))}分（しきい値${threshold}分）`) };
   }
   const overdue = entry.deadline !== null && now > entry.deadline;
@@ -178,12 +262,13 @@ function classifyPickup(entry, { now, picked, evidence, launchedAt = null, heart
   }
 
   function transfer(reason, transferState = state, allowFallback = true) {
-    const pc = allowFallback ? pickAliveTarget(entry.pc, { config, freshByPc, pendingByPc }) : null;
+    const pc = allowFallback ? pickAliveTarget(entry.pc, { config, freshByPc, pendingByPc, usageByPc }) : null;
     return pc
       ? { state: transferState, exit: 'action', actionPlan: { type: 'reassign', pc }, reason: reasonFor(reason) }
       : { state: transferState, exit: 'escalation', actionPlan: { type: 'takeover-request', to: 'fuwa' }, reason: reasonFor(`${reason}、振り替え先なし`) };
   }
 
+  if (blockedUntilDeadline) return transfer(`担当PCが使用量上限（${capDescription(cap)}）`);
   if (overdue || (entry.deadline !== null && entry.deadline - now < (config.takeoverMinutes ?? 120) * MINUTE)) {
     // 心拍一覧を渡さない旧呼び出しでは、期限間際は従来どおり引き取りを要請する。
     return transfer(overdue ? '期限超過かつ未着手' : '期限間近かつ未着手', state, !!freshByPc);
@@ -342,7 +427,8 @@ function explanationLine(row) {
   let next = plan?.type ?? row.state;
   if (next === 'reassign') next = `${plan.pc} へ振り替え（新ID ${row.newId}）`;
   else if (next === 'takeover-request' || row.noTarget) {
-    next = '振り替え先なし（全PCの心拍停止または未着手が上限超過）→ 000 の summary で金さん・ふわに見える状態。担当PCの復旧待ち';
+    const reason = row.usageBlocked ? '心拍・使用量上限・未着手件数から候補なし' : '全PCの心拍停止または未着手が上限超過';
+    next = `振り替え先なし（${reason}）→ 000 の summary で金さん・ふわに見える状態。担当PCの復旧待ち`;
   }
   return `- ${row.id}（${row.pc}・期限 ${formatJst(row.deadline)}）: 理由=${row.reason.replace(/[\r\n]+/g, ' ')} ／ 次の手=${next}`;
 }
@@ -351,7 +437,7 @@ async function appendExplanations(rows, now, state, io) {
   const pending = new Map();
   for (const row of rows) {
     if (state.explained[row.id] || ['picked', 'resolved', 'notice', 'done-unrecorded'].includes(row.state)) continue;
-    if (reachedDeadlineThreshold(row, now)) pending.set(row.id, explanationLine(row));
+    if (row.actionPlan?.type === 'takeover-request' || reachedDeadlineThreshold(row, now)) pending.set(row.id, explanationLine(row));
   }
   if (!pending.size) return;
   // 追記成功後に state 保存だけが失敗していた場合は、追記済みの行を再利用する。
@@ -384,6 +470,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   const latestByPc = Object.fromEntries(await Promise.all(pcs.map(async pc => [pc, await io.read(`latest-order-poll-${pc}.md`)])));
   const freshByPc = Object.fromEntries(pcs.map(pc => [pc, heartbeatFresh(latestByPc[pc].modifiedMs, now, config.staleMinutes)]));
 
+  const usageByPc = Object.fromEntries(await Promise.all(pcs.map(async pc => [pc, await readUsageCap(pc, { io, now })])));
   const rows = [];
   const executed = [];
   const actionProblems = [];
@@ -417,7 +504,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
       const evidence = ['summary', 'done-unrecorded', 'launched'].find(kind => records.includes(kind)) ?? null;
       const skippedPast = entries.filter(other => other.kind === 'task' && other.placedAt > entry.placedAt
         && ['summary', 'done-unrecorded'].includes(evidenceById.get(other.id))).sort((a, b) => a.placedAt - b.placedAt)[0] ?? null;
-      const options = { now, evidence, launchedAt: null, heartbeatFresh: freshByPc[pc], skippedPast, ackDeployed, resolved: state.resolved[entry.id], actions: history, config, freshByPc };
+      const options = { now, evidence, launchedAt: null, heartbeatFresh: freshByPc[pc], skippedPast, ackDeployed, resolved: state.resolved[entry.id], actions: history, config, freshByPc, usageByPc };
       // 振り替え先は state に影響しない。全PCの件数が揃ってから行動を決める。
       const classification = classifyEntry(entry, options);
       if (['unpicked', 'unpicked-overdue', 'backlog', 'launched'].includes(classification.state)) pendingByPc[pc]++;
@@ -430,6 +517,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     const history = state.actions[entry.id] ?? options.actions;
     const classification = classifyEntry(entry, { ...options, actions: history, pendingByPc });
     const row = { ...entry, ...classification, artifact: history.at(-1)?.orderId ?? history.at(-1)?.newId ?? (history.some(a => a.type === 'takeover-request') ? `takeover:${entry.id}` : '-') };
+    if (row.actionPlan?.type === 'takeover-request') row.usageBlocked = pcs.some(target => usageByPc[target].capped);
     if (args.act && ['reassign', 'reissue-canonical', 'takeover-request'].includes(classification.actionPlan?.type)) {
       const type = classification.actionPlan.type;
       if (!history.some(action => action.type === type)) {
@@ -464,6 +552,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
           } else {
             const content = `# ふわ引き取り要: ${entry.id}\n\nPC: ${pc}\n期限: ${formatJst(entry.deadline)}\n理由: ${classification.reason}\n\n${entry.body}\n`;
             await io.write(`push-outbox/order-pickup-${entry.id}.md`, content);
+            await notifyNoTarget(entry, { pcs, freshByPc, usageByPc, pendingByPc, fixtureDir: args.fixtureDir, inbox: injected.inbox });
             row.artifact = `takeover:${entry.id}`;
           }
           history.push(record); state.actions[entry.id] = history; executed.push({ id: entry.id, ...record });

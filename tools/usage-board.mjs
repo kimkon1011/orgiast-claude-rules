@@ -60,15 +60,20 @@ async function main() {
     const row = judge(pc, data, data?.partnerData, pathResults, { home: HOME, now, accounts: config.accounts || {} });
 
     // 自動アクション
-    if (doActions && row.status !== '当日値' && row.estimate !== '復旧を待機中') {
+    if (doActions) {
+      if (!dedupState.stallSince) dedupState.stallSince = {};
+      if (row.status === '復旧中' && row.cause.includes('停止疑い')) dedupState.stallSince[pc] ??= now;
+      else delete dedupState.stallSince[pc];
+    }
+    if (doActions && row.status === '復旧中') {
       // fleet-mail アクション
       if (row.action.includes('fleet-mail')) {
         if (deduplicateAction(pc, 'fleet-mail', dedupState, { now })) {
-          await sendFleetMail(pc, row);
+          await sendFleetMail(pc, row, config);
         }
       }
-      // kim-inbox アクション
-      if (row.action.includes('kim-inbox')) {
+      // kim-inbox アクション（停止継続2時間以上）
+      if (dedupState.stallSince[pc] && (now - dedupState.stallSince[pc]) >= 2 * 60 * 60 * 1000) {
         if (deduplicateAction(pc, 'kim-inbox', dedupState, { now })) {
           await sendKimInbox(pc, row);
         }
@@ -122,50 +127,51 @@ async function main() {
   console.log(`\n--- JSON ---\n${JSON.stringify(json, null, 2)}`);
 }
 
-async function sendFleetMail(pc, row) {
-  // fleet-mail の呼び出し（非同期・失敗は無視）
+async function sendFleetMail(pc, row, config) {
   try {
-    const { spawn } = await import('node:child_process');
-    const script = new URL('./fleet-mail.mjs', import.meta.url);
-    // 優先: usage-beat の実行を依頼
-    const body = `【使用量ボード自動通知】PC ${pc} の使用量が取得できません。
-原因: ${row.cause}
-アクション: node ~/.claude/nightly-repo/tools/usage-beat.mjs --once を実行し、register-usage-beat.ps1 -Ensure でタスクを登録してください。
+    const { execFileSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const os = await import('node:os');
+    const fs = await import('node:fs');
+    const path = await import('node:path');
 
-詳細: ${row.action}
-見込み: ${row.estimate}`;
+    const label = (config.fleetMailTo && config.fleetMailTo[pc]) || pc;
+    const body = `【使用量ボード・自動依頼】${pc} の使用量が取れていません。\n原因: ${row.cause}\nお願い: 次の2つを実行し、結果を返信してください。\n1. node ~/.claude/nightly-repo/tools/usage-beat.mjs --once --json\n2. powershell -NoProfile -ExecutionPolicy Bypass -File ~/.claude/nightly-repo/tools/register-usage-beat.ps1 -Ensure\n見込み: ${row.estimate}`;
+    const tmpFile = path.join(os.tmpdir(), `fleet-mail-${pc}-${Date.now()}.txt`);
+    fs.writeFileSync(tmpFile, body, 'utf8');
 
-    spawn(process.execPath, [script.pathname, '--to', pc, '--subject', `使用量ボード: PC${pc} の使用量取得`, '--body', body], {
-      stdio: 'ignore',
-      windowsHide: true,
-      timeout: 30_000,
-    });
+    const args = [fileURLToPath(new URL('./fleet-mail.mjs', import.meta.url)), '--send', '--to', label, '--kind', 'note', '--why', `使用量ボード: ${pc} の使用量取得の復旧依頼`, '--body-file', tmpFile];
+    if (process.env.USAGE_BOARD_DRY_RUN === '1') {
+      args.push('--dry-run');
+    }
+    execFileSync(process.execPath, args, { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+    console.error(`fleet-mail 送信成功: ${pc}`);
   } catch (e) {
-    console.error(`fleet-mail 送信失敗: ${e.message?.slice(0, 100)}`);
+    console.error(`fleet-mail 送信失敗(${pc}): ${e.message?.slice(0, 100)}`);
   }
 }
 
 async function sendKimInbox(pc, row) {
   try {
-    const { spawn } = await import('node:child_process');
-    const script = new URL('./kim-inbox.mjs', import.meta.url);
-    const body = `【使用量ボード・人の確認待ち】
-PC ${pc} の電源・ネットワーク・Claude Code ログインを確認してください。
-原因: ${row.cause}
-対応手順:
-1. PC が起動しているか確認
-2. ネットワーク接続を確認
-3. node ~/.claude/nightly-repo/tools/usage-beat.mjs --once を実行
-4. powershell.exe -File ~/.claude/nightly-repo/tools/register-usage-beat.ps1 -Ensure
-5. node ~/.claude/nightly-repo/tools/register-usage-board.ps1 -Ensure`;
+    const { execFileSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const os = await import('node:os');
+    const fs = await import('node:fs');
+    const path = await import('node:path');
 
-    spawn(process.execPath, [script.pathname, '--add', body], {
-      stdio: 'ignore',
-      windowsHide: true,
-      timeout: 30_000,
-    });
+    const body = `【使用量ボード】${pc} が2時間以上止まっています（${row.cause}）。\nお願い: ${pc} の電源・ネット接続・Claude Code のログインを見てください。\n戻れば10分以内に usage-board が自動で当日値に戻します。`;
+    const tmpFile = path.join(os.tmpdir(), `kim-inbox-${pc}-${Date.now()}.txt`);
+    fs.writeFileSync(tmpFile, body, 'utf8');
+
+    const dryRun = process.env.USAGE_BOARD_DRY_RUN === '1';
+    if (dryRun) {
+      console.error(`dry-run kim-inbox: ${body.split('\n')[0]}`);
+      return;
+    }
+    execFileSync(process.execPath, [fileURLToPath(new URL('./kim-inbox.mjs', import.meta.url)), '--add', 'ask', '--body-file', tmpFile, '--dedupe-key', `usage-board-stall-${pc}`, '--source', 'usage-board'], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+    console.error(`kim-inbox 送信成功: ${pc}`);
   } catch (e) {
-    console.error(`kim-inbox 送信失敗: ${e.message?.slice(0, 100)}`);
+    console.error(`kim-inbox 送信失敗(${pc}): ${e.message?.slice(0, 100)}`);
   }
 }
 

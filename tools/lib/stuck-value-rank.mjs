@@ -352,10 +352,7 @@ export function chasePolicy(tier, config = {}) {
 
 // ── Next Chase ────────────────────────────────────────────────
 
-/**
- * import { isQuiet } from './approval-chat-watch.mjs';
- * すでに同ファイルに isQuiet があるが、循環 import を避けるため in-house 版を実装する。
- */
+// approval-chat-watch.mjs がこのモジュールに依存するため、静穏時間の判定はここで完結させる。
 function isoParts(value) {
   return Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',

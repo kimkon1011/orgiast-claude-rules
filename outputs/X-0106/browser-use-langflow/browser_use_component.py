@@ -38,7 +38,7 @@ except ImportError:
     Component = object  # type: ignore
 
 
-class BrowserUseAgentComponent(Component if LANGFLOW_AVAILABLE else object):  # type: ignore
+class BrowserUseAgentComponent(Component):  # type: ignore
     """Langflow component wrapping browser_use.Agent for web automation."""
 
     display_name = "Browser Use Agent"
@@ -46,65 +46,64 @@ class BrowserUseAgentComponent(Component if LANGFLOW_AVAILABLE else object):  # 
     icon = "🌐"
     name = "BrowserUseAgent"
 
-    if LANGFLOW_AVAILABLE:
-        inputs = [
-            MessageTextInput(
-                name="task",
-                display_name="Task",
-                info="Natural language instruction for the browser agent (e.g. 'Open example.com and get the title')",
-                placeholder="Open example.com and tell me the page title",
-                required=True,
-            ),
-            StrInput(
-                name="model_name",
-                display_name="Model Name",
-                info="LLM model for the agent (OpenAI-compatible format: openai/gpt-4o, openai/deepseek-v4-flash, etc.)",
-                value="openai/deepseek-v4-flash",
-                required=True,
-            ),
-            SecretStrInput(
-                name="api_key",
-                display_name="API Key",
-                info="API key for the LLM provider. Leave empty to use OPENAI_API_KEY env var.",
-                required=False,
-            ),
-            StrInput(
-                name="base_url",
-                display_name="API Base URL",
-                info="OpenAI-compatible API endpoint",
-                value="https://openrouter.ai/api/v1",
-                required=True,
-            ),
-            BoolInput(
-                name="headless",
-                display_name="Headless",
-                info="Run browser in headless mode (no GUI window)",
-                value=True,
-                required=False,
-            ),
-            IntInput(
-                name="max_steps",
-                display_name="Max Steps",
-                info="Maximum number of browser interaction steps",
-                value=20,
-                required=False,
-            ),
-            BoolInput(
-                name="use_vision",
-                display_name="Use Vision",
-                info="Enable vision-based page understanding (requires vision-capable model)",
-                value=False,
-                required=False,
-            ),
-        ]
+    inputs = [
+        MessageTextInput(
+            name="task",
+            display_name="Task",
+            info="Natural language instruction for the browser agent (e.g. 'Open example.com and get the title')",
+            placeholder="Open example.com and tell me the page title",
+            required=True,
+        ),
+        StrInput(
+            name="model_name",
+            display_name="Model Name",
+            info="LLM model for the agent (OpenAI-compatible format: openai/gpt-4o, openai/deepseek-v4-flash, etc.)",
+            value="openai/deepseek-v4-flash",
+            required=True,
+        ),
+        SecretStrInput(
+            name="api_key",
+            display_name="API Key",
+            info="API key for the LLM provider. Leave empty to use OPENAI_API_KEY env var.",
+            required=False,
+        ),
+        StrInput(
+            name="base_url",
+            display_name="API Base URL",
+            info="OpenAI-compatible API endpoint",
+            value="https://openrouter.ai/api/v1",
+            required=True,
+        ),
+        BoolInput(
+            name="headless",
+            display_name="Headless",
+            info="Run browser in headless mode (no GUI window)",
+            value=True,
+            required=False,
+        ),
+        IntInput(
+            name="max_steps",
+            display_name="Max Steps",
+            info="Maximum number of browser interaction steps",
+            value=20,
+            required=False,
+        ),
+        BoolInput(
+            name="use_vision",
+            display_name="Use Vision",
+            info="Enable vision-based page understanding (requires vision-capable model)",
+            value=False,
+            required=False,
+        ),
+    ]
 
-        outputs = [
-            Output(
-                display_name="Result",
-                name="result",
-                method="run_agent",
-            ),
-        ]
+    outputs = [
+        Output(
+            display_name="Result",
+            name="result",
+            method="run_agent",
+        ),
+    ]
 
     def _get_api_key(self) -> str:
         """Resolve API key from input, env var, or raise."""

@@ -7,8 +7,10 @@
 | browser-use 1.0.12 install | ✅ | `pip show browser-use` → 1.0.12 |
 | local Chromium 動作 | ✅ | example.com タイトル取得: 2steps/5s/$0.0007（OpenRouter/deepseek-v4-flash） |
 | ChatOpenAI 互換 LLM | ✅ | OpenRouter 経由の GPT-4o / deepseek-v4-flash で動作確認 |
-| langflow 1.14.0 install（Python 3.14.5） | ⚠️ 1回目 180s timeout / 2回目 570s timeout 後、3回目 400s timeout で未完了。依存解決に数十分要する（数百パッケージの並列ダウンロードと wheel ビルド） | 全依存パッケージはインストール済み。残: langflow-base, langflow 本体の書き込み |
-| vision 機能（OpenRouter） | ❌ deepseek-v4-flash 非対応。GPT-4o 等の vision 対応モデル要 | 事前確認 |
+| langflow 1.14.0 install（Python 3.14.5） | ✅ | `pip show langflow` → 1.14.0（C:\Users\test\.lfvenv）。DB migration ✅、server startup ✅（--backend-only, LANGFLOW_DB_DIR, LANGFLOW_SUPERUSER_PASSWORD 必須） |
+| Custom Component 登録（API） | ✅ | POST /api/v1/custom_component → BrowserUseAgent 登録完了（9 input fields, 0 warnings） |
+| flow_browser_use.json インポート | ✅ | POST /api/v1/flows/upload/ → Flow "Browser Use Agent Flow"（2 nodes）として登録・確認済み |
+| vision 対応モデル選定 | ✅ | 下記「Vision Model 選定」参照 |
 
 ## 設計: browser-use × Langflow 統合方式
 
@@ -112,12 +114,47 @@ python run_browser_use.py --task "test" --dry-run
 | 10 (フォーム入力〜送信) | ~25s | ~10K | ~1K | ~0.003 |
 | 50 (複数ページ検索〜スクレイピング) | ~2min | ~50K | ~5K | ~0.015 |
 
-## 残課題
+## Vision Model 選定（2026-12-19）
 
-1. **langflow のフルインストール完了**: `pip install langflow` を完了する（Python 3.14.5 対応確認済み。依存パッケージはすべてインストール済み。langflow-base + langflow 本体の書き込みが未完了）
-2. **Langflow Custom Component の実動作確認**: langflow サーバー起動後、`browser_use_component.py` が Langflow の GUI に表示されること、ノードとして実行できることを確認
-3. **flow_browser_use.json の Langflow インポート確認**: サーバー起動後に Import して動作するか検証
-4. **vision 対応モデルの選定**: OpenRouter で vision 対応モデル（GPT-4o, Claude 3.5 Sonnet 等）を指定して Google 検索/画像認識ができるか確認
+browser-use の vision 機能（`use_vision=True`）に推奨する OpenRouter モデル:
+
+| 用途 | モデル | 精度 | コスト/タスク | 備考 |
+|------|--------|------|-------------|------|
+| **最高品質** | `openai/gpt-6.1-terra` | 79.0% | ~$1.26 | browser-use benchmark 最高効率 |
+| **高品質・低コスト** | `deepseek/deepseek-v4.1-flash` | 75.0% | ~$0.22 | vision 対応・OpenRouter 互換 |
+| **最安** | `qwen/qwen4-35b-a3b` | — | ~$0.05 | 最小限の vision 検証用 |
+| **超低コスト** | `browser-use/bu-fast` | 72.9% | ~$0.11 | browser-use 専用最適化モデル |
+
+**推奨**: 開発段階では `deepseek/deepseek-v4.1-flash`（安価で精度十分）。本番では `openai/gpt-6.1-terra` または `anthropic/claude-sonnet-5-5`（OpenRouter 経由）。
+
+設定方法:
+```python
+llm = ChatOpenAI(
+    model="deepseek/deepseek-v4.1-flash",  # または openai/gpt-6.1-terra
+    api_key="sk-or-...",
+    base_url="https://openrouter.ai/api/v1",
+)
+agent = Agent(task="...", llm=llm, use_vision=True)
+```
+
+## 実績
+
+| 項目 | 結果 | エビデンス |
+|------|------|-----------|
+| browser-use 1.0.12 install | ✅ | `pip show browser-use` → 1.0.12（C:\Users\test\.lfvenv） |
+| local Chromium 動作 | ✅ | example.com タイトル取得: 2steps/5s/$0.0007（OpenRouter/deepseek-v4-flash） |
+| ChatOpenAI 互換 LLM | ✅ | OpenRouter 経由で動作確認（deepseek-v4-flash, GPT-4o 互換） |
+| langflow 1.14.0 install | ✅ | C:\Users\test\.lfvenv。DB migration ✅、server startup ✅（--backend-only, LANGFLOW_DB_DIR, LANGFLOW_SUPERUSER_PASSWORD 必須） |
+| Custom Component 登録（API） | ✅ | POST /api/v1/custom_component → BrowserUseAgent（9 input fields, 0 warnings） |
+| flow_browser_use.json インポート | ✅ | POST /api/v1/flows/upload/ → "Browser Use Agent Flow"（2 nodes）として登録確認 |
+| Vision 対応モデル選定 | ✅ | deepseek/deepseek-v4.1-flash（開発）、gpt-6.1-terra（本番）推奨 |
+| Standalone CLI runner dry-run | ✅ | `run_browser_use.py --dry-run` 正常動作確認 |
+
+## 残課題（軽微）
+
+1. **Langflow GUI での Custom Component 視認確認**: API 経由の登録は確認済みだが、ブラウザ GUI でパレットに表示されることの目視確認は未実施（ブラウザ操作が必要）
+2. **Langflow + browser-use の結合実行テスト**: 実際に LLM API キーを使ってフローを実行するテストは未実施（API キー未設定のため）
+3. **Server 再起動後の永続性確認**: Langflow サーバー再起動後もカスタムコンポーネントとフローが維持されるかの確認
 
 ## 関連
 

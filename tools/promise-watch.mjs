@@ -649,12 +649,19 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   } // end if (!peerCheck)
 
   // --- Peer check ---
+  let peerStatusLines;
   if (peerCheck) {
     const statusRead = await io.read('promise-watch-status.md');
     let stale = true;
     if (statusRead.text && statusRead.modifiedMs) {
       stale = now - statusRead.modifiedMs > (config.staleMinutes ?? 45) * MINUTE;
     }
+    peerStatusLines = [
+      '# promise-watch peer 状態表',
+      `最終確認: ${formatJst(now)}`,
+      `本体状態表の更新: ${formatJst(statusRead.modifiedMs)}`,
+      `判定: ${stale ? 'stale' : 'healthy'}`,
+    ];
     if (stale) {
       if (!dryRun) {
         inbox(`promise-watch 停止`, `promise-watch:stale:${new Date(now).toISOString().slice(0, 10)}`);
@@ -667,11 +674,10 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   }
 
   // --- Build status markdown ---
-  const heartbeat = peerCheck ? 'peer' : 'active';
-  const statusLines = [
+  const statusLines = peerStatusLines ?? [
     `# promise-watch 状態表`,
     `最終更新: ${formatJst(now)}`,
-    `心拍: ${heartbeat}`,
+    `心拍: active`,
     `dry-run: ${dryRun}`,
     '',
   ];
@@ -697,7 +703,9 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   statusLines.push('');
   const statusText = statusLines.join('\n');
 
-  if (!dryRun) {
+  if (!dryRun && peerCheck) {
+    await io.write('promise-watch-peer-status.md', statusText);
+  } else if (!dryRun) {
     // 行動が0件の回でも、baseline・完了済みの印を残す
     await io.write('promise-watch-state.json', JSON.stringify(state, null, 2) + '\n');
     await io.write('promise-watch-status.md', statusText);

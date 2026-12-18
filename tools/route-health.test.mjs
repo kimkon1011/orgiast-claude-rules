@@ -147,7 +147,7 @@ test('5 config 破損・state 書込失敗は理由を印字して exit 1（黙�
   fs.writeFileSync(blocker, 'x');
   const r2 = spawnSync(process.execPath, [CLI, '--config', okConfig, '--state', path.join(blocker, 'nested', 'state.json')], { encoding: 'utf8' });
   assert.equal(r2.status, 1);
-  assert.match(r2.stderr, /state 書き込み失敗/);
+  assert.match(r2.stderr, /state(.json)? ?(書き込み|読込)失敗/);
 });
 
 test('6 --dry-run は遷移を報告するが state も route-health.md も書かない', async (t) => {

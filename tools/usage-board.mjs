@@ -16,10 +16,10 @@ const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const FRESH_MS = 75 * 60 * 1000;
 
 /** テスト用: config パス override。*/
-export let _configPath = new URL('../config/usage-fallback.json', import.meta.url);
+export let configPath = new URL('../config/usage-fallback.json', import.meta.url);
 
 export function loadConfig() {
-  const raw = JSON.parse(fs.readFileSync(_configPath, 'utf8'));
+  const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   if (!Array.isArray(raw?.pcs)) throw new Error('config/usage-fallback.json の形式が不正です（pcs 配列が必要）');
   for (const entry of raw.pcs) {
     if (!entry.pc || !Array.isArray(entry.fallbacks)) throw new Error(`config/usage-fallback.json: pc=${entry.pc} の fallbacks が不正`);
@@ -40,12 +40,12 @@ export function jstShort(ms) {
 }
 
 /** Drive フォルダ内でファイル検索。戻り値: { files, duplicates } */
-export async function searchDriveFiles(token, folderId, name) {
+export async function searchDriveFiles(token, folderId, name, driveApiFn = driveApi) {
   const q = `'${folderId}' in parents and name = '${name.replace(/'/g, "\\'")}' and trashed = false`;
   const params = new URLSearchParams({
     q, fields: 'files(id,name,modifiedTime)', pageSize: '100', orderBy: 'modifiedTime desc',
   });
-  const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files?${params}`);
+  const res = await driveApiFn(token, `https://www.googleapis.com/drive/v3/files?${params}`);
   const json = await res.json();
   const files = json.files || [];
   const duplicates = files.length > 1 ? files.length - 1 : 0;
@@ -53,8 +53,8 @@ export async function searchDriveFiles(token, folderId, name) {
 }
 
 /** Drive ファイルの内容を文字列として読み取り。*/
-export async function readDriveFileContent(token, fileId) {
-  const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
+export async function readDriveFileContent(token, fileId, driveApiFn = driveApi) {
+  const res = await driveApiFn(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
   return await res.text();
 }
 
@@ -139,13 +139,13 @@ export function determineFreshness(parsed, modifiedTime, now = Date.now()) {
   if (newest <= 0) {
     return { fresh: false, reason: 'ファイル無し', bodyTimeMs: null, modifiedMs };
   }
+  // fetchResult が失敗を示す場合（鮮度に関わらず停止）
+  if (parsed.fetchResult && !/^(?:成功|ok|success)$/i.test(parsed.fetchResult)) {
+    return { fresh: false, reason: `本文の取得結果が失敗（${parsed.fetchResult}）`, bodyTimeMs, modifiedMs };
+  }
   const ageMs = now - newest;
   if (ageMs <= FRESH_MS) {
     return { fresh: true, reason: null, bodyTimeMs, modifiedMs };
-  }
-  // fetchResult が失敗を示す場合
-  if (parsed.fetchResult && !/^(?:成功|ok|success)$/i.test(parsed.fetchResult)) {
-    return { fresh: false, reason: `本文の取得結果が失敗（${parsed.fetchResult}）`, bodyTimeMs, modifiedMs };
   }
   return { fresh: false, reason: 'modifiedTime 古い（PC側書き手停止）', bodyTimeMs, modifiedMs };
 }
@@ -194,20 +194,20 @@ export function recordGroboRequest(pc, now = Date.now()) {
 }
 
 /** Drive の usage-board.md のファイルIDを検索。無ければ null。*/
-async function findDriveBoardFile(token) {
+async function findDriveBoardFile(token, driveApiFn = driveApi) {
   const params = new URLSearchParams({
     q: `'${FOLDER_ID}' in parents and name = 'usage-board.md' and trashed = false`,
     fields: 'files(id)', pageSize: '10',
   });
-  const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files?${params}`);
+  const res = await driveApiFn(token, `https://www.googleapis.com/drive/v3/files?${params}`);
   const json = await res.json();
   const files = json.files || [];
   return files.length > 0 ? files[0].id : null;
 }
 
 /** 文字列コンテンツを Drive にアップロード。同名があれば上書き、無ければ新規作成。*/
-export async function uploadTextToDrive(token, content, folderId, fileName) {
-  const existingId = await findDriveBoardFile(token);
+export async function uploadTextToDrive(token, content, folderId, fileName, driveApiFn = driveApi) {
+  const existingId = await findDriveBoardFile(token, driveApiFn);
   const boundary = `ub-${Date.now().toString(36)}`;
   const metadata = { name: fileName, parents: [folderId], mimeType: 'text/markdown' };
   const head = Buffer.from(
@@ -217,7 +217,7 @@ export async function uploadTextToDrive(token, content, folderId, fileName) {
   const url = existingId
     ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart&supportsAllDrives=true`
     : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true`;
-  const res = await driveApi(token, url, {
+  const res = await driveApiFn(token, url, {
     method: existingId ? 'PATCH' : 'POST',
     headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
     body,
@@ -253,10 +253,12 @@ export async function run(args = process.argv.slice(2), {
   sendMailImpl = sendFleetMailRequest,
   recordGroboImpl = recordGroboRequest,
   mockPcs = null,
+  driveApiImpl = null,
 } = {}) {
   const dryRun = args.includes('--dry-run');
   const pcs = mockPcs || loadConfig();
   const token = await getDriveToken({ impersonate: 'seisaku-team@orgiast.jp', fetchImpl });
+  const api = driveApiImpl || driveApi;
 
   const rows = [];
   const errors = [];
@@ -267,7 +269,7 @@ export async function run(args = process.argv.slice(2), {
     // 1) Drive 検索
     let files, duplicates = 0;
     try {
-      const result = await searchDriveFiles(token, FOLDER_ID, `usage-${pc}.md`);
+      const result = await searchDriveFiles(token, FOLDER_ID, `usage-${pc}.md`, api);
       files = result.files;
       duplicates = result.duplicates;
     } catch (error) {
@@ -287,7 +289,7 @@ export async function run(args = process.argv.slice(2), {
     // 2b) 内容読取り
     let body;
     try {
-      body = await readDriveFileContent(token, files[0].id);
+      body = await readDriveFileContent(token, files[0].id, api);
     } catch (error) {
       rows.push(`停止: Drive 読み取り失敗（${error.message}） ／ 復旧アクション: （自動復旧なし） ／ 見込み: （エラー）`);
       errors.push({ pc, error: `Drive 読み取り失敗: ${error.message}` });
@@ -351,7 +353,7 @@ export async function run(args = process.argv.slice(2), {
   fs.writeFileSync(path.join(MARKDOWN_DIR, MARKDOWN_FILE), markdown, 'utf8');
 
   // Drive 書き出し
-  const uploadResult = await uploadTextToDrive(token, markdown, FOLDER_ID, MARKDOWN_FILE);
+  const uploadResult = await uploadTextToDrive(token, markdown, FOLDER_ID, MARKDOWN_FILE, api);
 
   return { rows, errors, uploadResult };
 }

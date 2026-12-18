@@ -187,57 +187,12 @@ test('format helpers', () => {
 });
 
 // run() のテスト — モックを使って行形式を検証
-// テスト用の一時 config を作成
-const testConfigPath = path.join(os.tmpdir(), `usage-board-test-config-${Date.now()}.json`);
-
-test.before(() => {
-  const testConfig = {
-    pcs: [
-      { pc: '000', fallbacks: ['fleet-mail', 'grobo-screen'] },
-      { pc: '004', fallbacks: ['fleet-mail', 'grobo-screen'] },
-      { pc: '999', fallbacks: ['fleet-mail', 'grobo-screen'] },
-    ],
-  };
-  fs.writeFileSync(testConfigPath, JSON.stringify(testConfig));
-});
-
-test.after(() => {
-  try { fs.unlinkSync(testConfigPath); } catch { /* ignore */ }
-});
-
-async function runWithMocks({ now, fileMap, contentMap, sendMailOk = true, dryRun }) {
-  // 元の configPath を一時的に上書き
-  const origPath = configPath;
-  try {
-    const { run } = await import('./usage-board.mjs');
-    const mockToken = 'mock-token';
-    const mockSearch = async (token, folderId, name) => {
-      const entry = fileMap[name];
-      if (!entry) return { files: [], duplicates: 0 };
-      return entry;
-    };
-    const mockReadContent = async (token, fileId) => {
-      const content = contentMap[fileId];
-      if (content === undefined) throw new Error('mock content not found');
-      return content;
-    };
-    const mockDriveApi = async (token, url, opts) => {
-      // upload も通るので driveApi モックが必要
-      return { json: async () => ({ id: 'mock-upload-id' }), text: async () => '' };
-    };
-    const mockGetDriveToken = async () => mockToken;
-    // テスト用に configPath を差し替え… run() は内部で loadConfig() を呼ぶ
-    // loadConfig() は configPath を見る → テスト用に差し替える方法: configPath を export で上書き
-    // しかし run が loadConfig を呼ぶときに configPath は import 時点の値を閉じ込めている。
-    // そこで run に config を注入できる形にしないといけない…
-    // 代わりに run の loadConfig 内で configPath を使う。
-  } catch (e) {
-    // テスト設計の修正が必要
-  }
-}
-
-// よりシンプルなテスト: run() の代わりに主要関数をテストし、行形式の検証は
-// モックで drive 操作を置き換えた統合テストで行う
+// mockPcs を run() に注入する（configPath 変更は不要）
+const MOCK_PCS = [
+  { pc: '000', fallbacks: ['fleet-mail', 'grobo-screen'] },
+  { pc: '004', fallbacks: ['fleet-mail', 'grobo-screen'] },
+  { pc: '999', fallbacks: ['fleet-mail', 'grobo-screen'] },
+];
 test('行形式: fresh row format', () => {
   // run() 内で生成される行を手動で構築し検証
   const row = '当日値 週間45%・5時間32%（取得 15:30）';
@@ -287,235 +242,181 @@ test('行形式: 「未取得」単独が出ないこと', () => {
 });
 
 test('run: 新鮮なデータ → 当日値行', async () => {
-  const origConfigPath = configPath;
-  try {
-    // configPath をテスト用に上書き (configPath は let で export されている)
-    // しかし ESM で let export は writable ではない場合がある → eval/configPath を require で解決
-    // あらかじめ export されている configPath への代入
-    eval('configPath = testConfigPath'); // dirty but works for test
+  const now = Date.now();
+  const freshMs = now - 10 * 60 * 1000;
+  const iso = new Date(freshMs).toISOString();
+  const bodyTime = (() => {
+    const d = new Date(freshMs + JST_OFFSET_MS);
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  })();
+  const content000 = `週間全体: 45%\n5時間枠: 32%\n取得時刻: ${bodyTime} JST\n取得結果: 成功\n`;
 
-    const now = Date.now();
-    const freshMs = now - 10 * 60 * 1000;
-    const iso = new Date(freshMs).toISOString();
-    const bodyTime = (() => {
-      const d = new Date(freshMs + JST_OFFSET_MS);
-      const pad = n => String(n).padStart(2, '0');
-      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-    })();
-    const content000 = `週間全体: 45%\n5時間枠: 32%\n取得時刻: ${bodyTime} JST\n取得結果: 成功\n`;
+  const { run } = await import('./usage-board.mjs');
+  const result = await run(['--dry-run'], {
+    fetchImpl: async (url, opts) => {
+      const urlStr = typeof url === 'string' ? url : String(url);
+      if (urlStr.includes('oauth2')) {
+        return { ok: true, json: async () => ({ access_token: 'mock-token' }) };
+      }
+      throw new Error(`fetchImpl not expected: ${urlStr}`);
+    },
+    driveApiImpl: async (token, url, opts) => {
+      const urlStr = typeof url === 'string' ? url : String(url);
+      if (urlStr.includes('alt=media')) {
+        return { ok: true, text: async () => content000, json: async () => ({}) };
+      }
+      // file search or usage-board.md search
+      return { ok: true, json: async () => ({ files: [{ id: 'file-000', name: 'usage-000.md', modifiedTime: iso }] }) };
+    },
+    now: () => now,
+    sendMailImpl: async (pc, opts) => ({ ok: true, reason: 'mock 送信済み' }),
+    recordGroboImpl: (pc, t) => { groboCalls.push({ pc, t }); },
+    mockPcs: MOCK_PCS,
+  });
 
-    const { run } = await import('./usage-board.mjs');
-    const result = await run(['--dry-run'], {
-      fetchImpl: async (url, opts) => {
-        // Drive API mock
-        const urlStr = typeof url === 'string' ? url : String(url);
-        if (urlStr.includes('drive/v3/files') && urlStr.includes('alt=media')) {
-          return {
-            ok: true,
-            text: async () => content000,
-            json: async () => ({}),
-          };
-        }
-        if (urlStr.includes('drive/v3/files') && urlStr.includes('q=')) {
-          return {
-            ok: true,
-            json: async () => ({
-              files: [{ id: 'file-000', name: 'usage-000.md', modifiedTime: iso }],
-            }),
-          };
-        }
-        if (urlStr.includes('oauth2')) {
-          return {
-            ok: true,
-            json: async () => ({ access_token: 'mock-token' }),
-          };
-        }
-        // upload
-        return {
-          ok: true,
-          json: async () => ({ id: 'uploaded-id' }),
-        };
-      },
-      now: () => now,
-      sendMailImpl: async (pc, opts) => ({ ok: true, reason: 'mock 送信済み' }),
-      recordGroboImpl: (pc, t) => { groboCalls.push({ pc, t }); },
-    });
-
-    assert.ok(result.rows.length > 0);
-    // 000 は新鮮 → 当日値行
-    const row000 = result.rows[0];
-    assert.ok(row000.startsWith('当日値'), `予期: 当日値, 実際: ${row000}`);
-    assert.ok(row000.includes('週間45%'));
-    assert.ok(row000.includes('5時間32%'));
-  } finally {
-    eval('configPath = origConfigPath');
-  }
+  assert.ok(result.rows.length > 0);
+  const row000 = result.rows[0];
+  assert.ok(row000.startsWith('当日値'), `予期: 当日値, 実際: ${row000}`);
+  assert.ok(row000.includes('週間45%'));
+  assert.ok(row000.includes('5時間32%'));
 });
 
 test('run: 停止（ファイル無し）', async () => {
-  const origConfigPath = configPath;
-  try {
-    eval('configPath = testConfigPath');
-    const now = Date.now();
+  const now = Date.now();
 
-    const { run } = await import('./usage-board.mjs');
-    const result = await run(['--dry-run'], {
-      fetchImpl: async (url, opts) => {
-        const urlStr = typeof url === 'string' ? url : String(url);
-        if (urlStr.includes('drive/v3/files') && urlStr.includes('q=')) {
-          // 000 のみファイル無し、他はあるふり
-          const query = new URL(urlStr).searchParams.get('q');
-          if (query && query.includes('usage-000.md')) {
-            return { ok: true, json: async () => ({ files: [] }) };
-          }
-          if (query && query.includes('usage-board.md')) {
-            return { ok: true, json: async () => ({ files: [] }) };
-          }
-          return {
-            ok: true,
-            json: async () => {
-              // どの PC? URL から名前を判定
-              const m = query ? query.match(/usage-(.{3})\.md/) : null;
-              const pc = m ? m[1] : '004';
-              const freshMs = now - 10 * 60 * 1000;
-              return {
-                files: [{ id: `file-${pc}`, name: `usage-${pc}.md`, modifiedTime: new Date(freshMs).toISOString() }],
-              };
-            },
-          };
+  const { run } = await import('./usage-board.mjs');
+  const result = await run(['--dry-run'], {
+    fetchImpl: async (url, opts) => {
+      if (String(url).includes('oauth2')) {
+        return { ok: true, json: async () => ({ access_token: 'mock-token' }) };
+      }
+      throw new Error(`fetchImpl not expected: ${url}`);
+    },
+    driveApiImpl: async (token, url, opts) => {
+      const urlStr = typeof url === 'string' ? url : String(url);
+      if (urlStr.includes('q=')) {
+        const query = new URL(urlStr).searchParams.get('q');
+        if (query && query.includes('usage-000.md')) {
+          return { ok: true, json: async () => ({ files: [] }) };
         }
-        if (urlStr.includes('alt=media')) {
-          return { ok: true, text: async () => `週間全体: 50%\n5時間枠: 30%\n取得時刻: ${(new Date(now + JST_OFFSET_MS)).toISOString().replace('T', ' ').slice(0, 16)} JST\n取得結果: 成功\n`, json: async () => ({}) };
+        if (query && query.includes('usage-board.md')) {
+          return { ok: true, json: async () => ({ files: [] }) };
         }
-        if (urlStr.includes('oauth2')) {
-          return { ok: true, json: async () => ({ access_token: 'mock-token' }) };
-        }
-        return { ok: true, json: async () => ({ id: 'uploaded-id' }) };
-      },
-      now: () => now,
-      sendMailImpl: async (pc, opts) => ({ ok: true, reason: 'mock 送信済み' }),
-      recordGroboImpl: (pc, t) => { groboCalls.push({ pc, t }); },
-    });
+        const m = query ? query.match(/usage-(.{3})\.md/) : null;
+        const pc = m ? m[1] : '004';
+        const freshMs = now - 10 * 60 * 1000;
+        return { ok: true, json: async () => ({ files: [{ id: `file-${pc}`, name: `usage-${pc}.md`, modifiedTime: new Date(freshMs).toISOString() }] }) };
+      }
+      if (urlStr.includes('alt=media')) {
+        return { ok: true, text: async () => `週間全体: 50%\n5時間枠: 30%\n取得時刻: ${(new Date(now + JST_OFFSET_MS)).toISOString().replace('T', ' ').slice(0, 16)} JST\n取得結果: 成功\n`, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => ({ id: 'uploaded-id' }) };
+    },
+    now: () => now,
+    sendMailImpl: async (pc, opts) => ({ ok: true, reason: 'mock 送信済み' }),
+    recordGroboImpl: (pc, t) => { groboCalls.push({ pc, t }); },
+    mockPcs: MOCK_PCS,
+  });
 
-    // 000 は「停止: ファイル無し」
-    const row000 = result.rows[0];
-    assert.ok(row000.startsWith('停止:'), `予期: 停止, 実際: ${row000}`);
-    assert.ok(row000.includes('ファイル無し'), `予期: ファイル無し, 実際: ${row000}`);
+  const row000 = result.rows[0];
+  assert.ok(row000.startsWith('停止:'), `予期: 停止, 実際: ${row000}`);
+  assert.ok(row000.includes('ファイル無し'), `予期: ファイル無し, 実際: ${row000}`);
 
-    // 行に3セグメントある
-    const parts = row000.split(' ／ ');
-    assert.equal(parts.length, 3);
-    assert.ok(parts[1].includes('dry-run'));
-  } finally {
-    eval('configPath = origConfigPath');
-  }
+  const parts = row000.split(' ／ ');
+  assert.equal(parts.length, 3);
+  assert.ok(parts[1].includes('dry-run'));
 });
 
 test('run: 重複ファイル', async () => {
-  const origConfigPath = configPath;
-  try {
-    eval('configPath = testConfigPath');
-    const now = Date.now();
-    const staleMs = now - 10 * 60 * 1000; // fresh
-    const iso = new Date(staleMs).toISOString();
-    const bodyTime = (() => {
-      const d = new Date(staleMs + JST_OFFSET_MS);
-      const pad = n => String(n).padStart(2, '0');
-      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-    })();
+  const now = Date.now();
+  const freshMs = now - 10 * 60 * 1000;
+  const iso = new Date(freshMs).toISOString();
+  const bodyTime = (() => {
+    const d = new Date(freshMs + JST_OFFSET_MS);
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  })();
 
-    const { run } = await import('./usage-board.mjs');
-    const result = await run(['--dry-run'], {
-      fetchImpl: async (url, opts) => {
-        const urlStr = typeof url === 'string' ? url : String(url);
-        if (urlStr.includes('drive/v3/files') && (urlStr.includes('q=') || urlStr.includes('search'))) {
-          // 重複: 2件の usage-004.md
-          const query = new URL(urlStr).searchParams.get('q');
-          if (query && query.includes('usage-004.md')) {
-            return {
-              ok: true,
-              json: async () => ({
-                files: [
-                  { id: 'file-004-new', name: 'usage-004.md', modifiedTime: new Date(staleMs).toISOString() },
-                  { id: 'file-004-old', name: 'usage-004.md', modifiedTime: new Date(staleMs - 3600000).toISOString() },
-                ],
-              }),
-            };
-          }
-          // usage-board.md 検索
-          if (query && query.includes('usage-board.md')) {
-            return { ok: true, json: async () => ({ files: [] }) };
-          }
-          return { ok: true, json: async () => ({ files: [{ id: 'file-000', name: 'usage-000.md', modifiedTime: iso }] }) };
+  const { run } = await import('./usage-board.mjs');
+  const result = await run(['--dry-run'], {
+    fetchImpl: async (url, opts) => {
+      if (String(url).includes('oauth2')) {
+        return { ok: true, json: async () => ({ access_token: 'mock-token' }) };
+      }
+      throw new Error(`fetchImpl not expected: ${url}`);
+    },
+    driveApiImpl: async (token, url, opts) => {
+      const urlStr = typeof url === 'string' ? url : String(url);
+      if (urlStr.includes('q=')) {
+        const query = new URL(urlStr).searchParams.get('q');
+        if (query && query.includes('usage-004.md')) {
+          return {
+            ok: true,
+            json: async () => ({
+              files: [
+                { id: 'file-004-new', name: 'usage-004.md', modifiedTime: new Date(freshMs).toISOString() },
+                { id: 'file-004-old', name: 'usage-004.md', modifiedTime: new Date(freshMs - 3600000).toISOString() },
+              ],
+            }),
+          };
         }
-        if (urlStr.includes('alt=media')) {
-          return { ok: true, text: async () => `週間全体: 45%\n5時間枠: 32%\n取得時刻: ${bodyTime} JST\n取得結果: 成功\n`, json: async () => ({}) };
+        if (query && query.includes('usage-board.md')) {
+          return { ok: true, json: async () => ({ files: [] }) };
         }
-        if (urlStr.includes('oauth2')) {
-          return { ok: true, json: async () => ({ access_token: 'mock-token' }) };
-        }
-        return { ok: true, json: async () => ({ id: 'uploaded-id' }) };
-      },
-      now: () => now,
-      sendMailImpl: async (pc, opts) => ({ ok: true, reason: 'mock 送信済み' }),
-      recordGroboImpl: (pc, t) => { groboCalls.push({ pc, t }); },
-    });
+        return { ok: true, json: async () => ({ files: [{ id: 'file-000', name: 'usage-000.md', modifiedTime: iso }] }) };
+      }
+      if (urlStr.includes('alt=media')) {
+        return { ok: true, text: async () => `週間全体: 45%\n5時間枠: 32%\n取得時刻: ${bodyTime} JST\n取得結果: 成功\n`, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => ({ id: 'uploaded-id' }) };
+    },
+    now: () => now,
+    sendMailImpl: async (pc, opts) => ({ ok: true, reason: 'mock 送信済み' }),
+    recordGroboImpl: (pc, t) => { groboCalls.push({ pc, t }); },
+    mockPcs: MOCK_PCS,
+  });
 
-    // 004 は重複ありで当日値
-    const row004 = result.rows[1]; // 000, 004, 999
-    assert.ok(row004.includes('※重複'), `重複マークがない: ${row004}`);
-  } finally {
-    eval('configPath = origConfigPath');
-  }
+  const row004 = result.rows[1]; // 000, 004, 999
+  assert.ok(row004.includes('※重複'), `重複マークがない: ${row004}`);
 });
 
 test('run: HTTP 429 body → 停止: 本文の取得結果が失敗', async () => {
-  const origConfigPath = configPath;
-  try {
-    eval('configPath = testConfigPath');
-    const now = Date.now();
-    const recentMs = now - 5 * 60 * 1000; // fresh time but fetchResult fails
-    const iso = new Date(recentMs).toISOString();
-    const bodyTime = (() => {
-      const d = new Date(recentMs + JST_OFFSET_MS);
-      const pad = n => String(n).padStart(2, '0');
-      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-    })();
+  const now = Date.now();
+  const recentMs = now - 5 * 60 * 1000;
+  const iso = new Date(recentMs).toISOString();
+  const bodyTime = (() => {
+    const d = new Date(recentMs + JST_OFFSET_MS);
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  })();
 
-    const { run } = await import('./usage-board.mjs');
-    const result = await run(['--dry-run'], {
-      fetchImpl: async (url, opts) => {
-        const urlStr = typeof url === 'string' ? url : String(url);
-        if (urlStr.includes('drive/v3/files') && urlStr.includes('q=')) {
-          const query = new URL(urlStr).searchParams.get('q');
-          if (query && query.includes('usage-board.md')) {
-            return { ok: true, json: async () => ({ files: [] }) };
-          }
-          // usage-000 は失敗コンテンツを持つ
-          return { ok: true, json: async () => ({ files: [{ id: 'file-000', name: 'usage-000.md', modifiedTime: iso }] }) };
-        }
-        if (urlStr.includes('alt=media')) {
-          return {
-            ok: true,
-            text: async () => `週間全体: 0%\n5時間枠: 0%\n取得時刻: ${bodyTime} JST\n取得結果: HTTP 429 Too Many Requests\n`,
-            json: async () => ({}),
-          };
-        }
-        if (urlStr.includes('oauth2')) {
-          return { ok: true, json: async () => ({ access_token: 'mock-token' }) };
-        }
-        return { ok: true, json: async () => ({ id: 'uploaded-id' }) };
-      },
-      now: () => now,
-      sendMailImpl: async (pc, opts) => ({ ok: true, reason: 'mock 送信済み' }),
-      recordGroboImpl: (pc, t) => { groboCalls.push({ pc, t }); },
-    });
+  const { run } = await import('./usage-board.mjs');
+  const result = await run(['--dry-run'], {
+    fetchImpl: async (url, opts) => {
+      if (String(url).includes('oauth2')) {
+        return { ok: true, json: async () => ({ access_token: 'mock-token' }) };
+      }
+      throw new Error(`fetchImpl not expected: ${url}`);
+    },
+    driveApiImpl: async (token, url, opts) => {
+      const urlStr = typeof url === 'string' ? url : String(url);
+      if (urlStr.includes('q=')) {
+        return { ok: true, json: async () => ({ files: [{ id: 'file-000', name: 'usage-000.md', modifiedTime: iso }] }) };
+      }
+      if (urlStr.includes('alt=media')) {
+        return { ok: true, text: async () => `週間全体: 0%\n5時間枠: 0%\n取得時刻: ${bodyTime} JST\n取得結果: HTTP 429 Too Many Requests\n`, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => ({ id: 'uploaded-id' }) };
+    },
+    now: () => now,
+    sendMailImpl: async (pc, opts) => ({ ok: true, reason: 'mock 送信済み' }),
+    recordGroboImpl: (pc, t) => { groboCalls.push({ pc, t }); },
+    mockPcs: MOCK_PCS,
+  });
 
-    const row000 = result.rows[0];
-    assert.ok(row000.startsWith('停止:'), `予期: 停止, 実際: ${row000}`);
-    assert.ok(row000.includes('HTTP 429'), `429 が行に含まれない: ${row000}`);
-    assert.ok(row000.includes('dry-run'));
-  } finally {
-    eval('configPath = origConfigPath');
-  }
+  const row000 = result.rows[0];
+  assert.ok(row000.startsWith('停止:'), `予期: 停止, 実際: ${row000}`);
+  assert.ok(row000.includes('HTTP 429'), `429 が行に含まれない: ${row000}`);
+  assert.ok(row000.includes('dry-run'));
 });

@@ -1,13 +1,13 @@
 {
   "pcs": [
-    {"pc": "000", "fallbacks": ["fleet-mail", "grobo-screen"]},
-    {"pc": "004", "fallbacks": ["fleet-mail", "grobo-screen"]},
-    {"pc": "008", "fallbacks": ["fleet-mail", "grobo-screen"]},
-    {"pc": "011", "fallbacks": ["fleet-mail", "grobo-screen"]},
-    {"pc": "014", "fallbacks": ["fleet-mail", "grobo-screen"]},
-    {"pc": "015", "fallbacks": ["fleet-mail", "grobo-screen"]},
-    {"pc": "018", "fallbacks": ["fleet-mail", "grobo-screen"]},
-    {"pc": "019", "fallbacks": ["fleet-mail", "grobo-screen"]},
-    {"pc": "999", "fallbacks": ["fleet-mail", "grobo-screen"]}
+    { "pc": "000", "fallbacks": ["fleet-mail", "grobo-screen"] },
+    { "pc": "004", "fallbacks": ["fleet-mail", "grobo-screen"] },
+    { "pc": "008", "fallbacks": ["fleet-mail", "grobo-screen"] },
+    { "pc": "011", "fallbacks": ["fleet-mail", "grobo-screen"] },
+    { "pc": "014", "fallbacks": ["fleet-mail", "grobo-screen"] },
+    { "pc": "015", "fallbacks": ["fleet-mail", "grobo-screen"] },
+    { "pc": "018", "fallbacks": ["fleet-mail", "grobo-screen"] },
+    { "pc": "019", "fallbacks": ["fleet-mail", "grobo-screen"] },
+    { "pc": "999", "fallbacks": ["fleet-mail", "grobo-screen"] }
   ]
 }

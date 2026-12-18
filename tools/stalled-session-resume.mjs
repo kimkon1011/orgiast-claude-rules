@@ -466,7 +466,15 @@ export function formatUsageUnknownSkipReason(usage) {
   return detail ? `usage-unknown-or-blocked: ${detail}` : 'usage-unknown-or-blocked';
 }
 
-const OAUTH_REFRESH_STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'];
+// ANTHROPIC_MODEL / ANTHROPIC_DEFAULT_*_MODEL は --model haiku を上書きし、
+// 存在しないモデル（deepseek 等）を指定して API 404 を起こすため必ず除去する
+// （2026-12-18 実測: 015CAFE で accessToken 未設定 / oauth-refresh 失敗の原因）。
+const OAUTH_REFRESH_STRIP_ENV = [
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_MODEL',
+  'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL',
+  'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
+];
 
 export const OAUTH_REFRESH_PROMPT = 'Reply with exactly: ok';
 

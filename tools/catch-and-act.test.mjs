@@ -51,6 +51,17 @@ test('classifier uses exact GLM → DeepSeek → Groq chain, disables implicit f
   assert.equal(providers.length, 3);
 });
 
+test('classifier passes catch-and-act job and leaves exit 75 retryable without keyword classification', async t => {
+  const { home } = setup(t); let calls = 0;
+  const classify = makeClassifier({ home, execute: async (cmd, args, options) => {
+    calls++;
+    assert.equal(options.env.ORGIAST_JOB, process.env.ORGIAST_JOB || 'catch-and-act');
+    throw Object.assign(new Error('daily rate cap'), { code: 75 });
+  } });
+  await assert.rejects(classify(msg({ text: '写真です' })), error => error.code === 'rate_capped');
+  assert.equal(calls, 1);
+});
+
 test('cursor classifier は無効で llm-ask だけを受け付ける', () => {
   assert.throws(() => makeClassifier({ classifier: 'cursor' }), /classifier must be llm-ask/);
 });

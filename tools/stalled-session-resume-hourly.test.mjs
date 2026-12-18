@@ -659,6 +659,21 @@ for (const status of ['http_400', 'unusable']) test(`hourly: ${status} はモデ
   assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
 });
 
+test('OAuth refresh strips inherited model overrides without changing the parent env', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-model-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const env = Object.freeze({
+    ANTHROPIC_MODEL: 'override',
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: 'override',
+    ANTHROPIC_DEFAULT_OPUS_MODEL: 'override',
+    ANTHROPIC_DEFAULT_SONNET_MODEL: 'override',
+  });
+  await refreshClaudeOauthViaCli({ home, executable: 'stub', env, execFile: async (_exe, _args, options) => {
+    for (const key of Object.keys(env)) assert.equal(Object.hasOwn(options.env, key), false, key);
+    return { stdout: '{}' };
+  } });
+});
+
 test('OAuth refresh logs health_probe on success and failure without credentials', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-category-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));

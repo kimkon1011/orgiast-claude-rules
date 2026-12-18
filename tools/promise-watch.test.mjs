@@ -639,23 +639,51 @@ test('8. --peer-check: status が46分前 → inbox 1件、10分前 → 0件', a
   const inboxCalls = [];
   const inboxMock = (text, key) => inboxCalls.push({ text, key });
 
-  await runCli([
+  const staleResult = await runCli([
     '--fixture-dir', dir, '--pcs', '011', '--now', NOW_STR, '--act', '--peer-check',
   ], { inbox: inboxMock });
 
   assert.equal(inboxCalls.length, 1, 'should send inbox for stale status');
-  assert.ok(inboxCalls[0].key.includes('stale'), 'key should indicate stale');
+  assert.equal(inboxCalls[0].key, 'promise-watch:stale:2026-12-16');
+  assert.equal(staleResult.actions[0].plan, 'stale-alert');
+  const peerFile = path.join(dir, 'promise-watch-peer-status.md');
+  assert.match(fs.readFileSync(peerFile, 'utf8'), /判定: stale/);
 
   // Now write fresh status (10 min ago)
   inboxCalls.length = 0;
   const freshTime = new Date(NOW - 10 * 60_000).toISOString();
   fs.writeFileSync(path.join(dir, 'promise-watch-status.modified'), freshTime, 'utf8');
 
-  await runCli([
+  const freshResult = await runCli([
     '--fixture-dir', dir, '--pcs', '011', '--now', NOW_STR, '--act', '--peer-check',
   ], { inbox: inboxMock });
 
   assert.equal(inboxCalls.length, 0, 'should not send inbox for fresh status');
+  assert.equal(freshResult.actions[0].plan, 'healthy');
+  const peerStatus = fs.readFileSync(peerFile, 'utf8');
+  assert.match(peerStatus, /最終確認: 2026-12-16 22:05 JST/);
+  assert.match(peerStatus, /本体状態表の更新: 2026-12-16 21:55 JST/);
+  assert.match(peerStatus, /判定: healthy/);
+});
+
+test('--act --peer-check は本体の状態表と state の内容・更新時刻を変えない', async t => {
+  const dir = makeFixtureDir(t);
+  const status = path.join(dir, 'promise-watch-status.md');
+  const state = path.join(dir, 'promise-watch-state.json');
+  const modified = new Date(NOW - 46 * 60_000);
+  fs.writeFileSync(path.join(dir, 'promise-watch-status.modified'), modified.toISOString());
+  const files = [[status, '# 本体の状態表\n'], [state, '{"items":{}}']];
+  for (const [file, content] of files) {
+    fs.writeFileSync(file, content);
+    fs.utimesSync(file, modified, modified);
+  }
+
+  await runCli(['--fixture-dir', dir, '--pcs', '011', '--now', NOW_STR, '--act', '--peer-check']);
+
+  for (const [file, content] of files) {
+    assert.equal(fs.readFileSync(file, 'utf8'), content);
+    assert.equal(fs.statSync(file).mtimeMs, modified.getTime());
+  }
 });
 
 test('9. dry-run では何も書かない', async t => {

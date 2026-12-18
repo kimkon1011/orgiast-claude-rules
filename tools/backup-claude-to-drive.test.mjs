@@ -242,10 +242,13 @@ test('local-fallback: $localFallback 変数が定義されている', () => {
   assert.ok(source.includes('$localFallback'), '$localFallback が見つからない');
 });
 
-test('local-fallback: 既定の退避先は D:\\claude-backups', () => {
-  const match = source.match(/\$localBackupDir = if \(\$env:CLAUDE_BACKUP_LOCAL_DIR\) \{ \$env:CLAUDE_BACKUP_LOCAL_DIR \} else \{ '([^']+)' \}/);
-  assert.ok(match, 'CLAUDE_BACKUP_LOCAL_DIR のフォールバックパターンが見つからない');
-  assert.equal(match[1], 'D:\\claude-backups');
+test('local-fallback: 環境変数を優先し、未指定なら USERPROFILE 配下の claude-backups を使う', () => {
+  assert.ok(source.includes("$localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR } else { Join-Path $env:USERPROFILE 'claude-backups' }"));
+});
+
+test('local-fallback: 作業用ディレクトリの選択にも同じ保存先を渡す', () => {
+  assert.ok(source.includes('$script:stagingDir = Resolve-StagingDir -LocalBackupDir ($localBackupDir.Trim())'));
+  assert.ok(source.includes('param([string]$localBackupDir)'));
 });
 
 test('local-fallback: local-fallback=ok のログ行がある', () => {

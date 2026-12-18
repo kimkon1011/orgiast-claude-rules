@@ -15,6 +15,7 @@ import {
   plainText, askCandidate, progressCandidate, resolutionCandidate, registrationCandidate,
   chatAwId, normalizeExtractedItem, stageAt, isQuiet, shouldAdvance, buildApprovalPost, sortApprovalItems, jst, perDayKey,
 } from './lib/approval-chat-watch.mjs';
+import { longTermValue, tierOf, chasePolicy, policyForItem, formatChaseLine } from './lib/stuck-value-rank.mjs';
 import { checkNumbering } from './lib/numbering-check.mjs';
 import { checkKimOp } from './lib/kim-op-check.mjs';
 import { checkPurchaseCompare } from './lib/purchase-compare-check.mjs';
@@ -324,7 +325,22 @@ function pushBatch(dir, rows, now) {
 function dueRepeat(item, stage, now, config) {
   const count = item.actionCounts?.[`s${stage}`] || 0;
   if (stage === 2 && count >= config.maxPushesPerItem) return false;
-  if (stage === 3 && !item.deadlineAt && count >= config.maxNoDeadlineStage3Posts) return false;
+  if (stage === 3 && !item.deadlineAt) {
+    const policy = policyForItem(item, config.valueTiers);
+    const limit = policy ? policy.maxPosts : config.maxNoDeadlineStage3Posts;
+    if (count >= limit) return false;
+    const last = Date.parse(item.lastActions?.s3 || 0);
+    let gap;
+    if (policy) {
+      const intervalHours = count < (policy.firstEscalateAfter ?? policy.maxPosts)
+        ? policy.intervalHours
+        : (policy.afterEscalateIntervalHours ?? policy.intervalHours);
+      gap = intervalHours * 3600000;
+    } else {
+      gap = config.repeat.s3Hours * 3600000;
+    }
+    return !Number.isFinite(last) || now - last >= gap;
+  }
   if (stage === 4 && count >= config.repeat.s4Max) return false;
   const last = Date.parse(item.lastActions?.[`s${stage}`] || 0);
   const gap = stage === 4 ? config.repeat.s4Minutes * 60000 : config.repeat[`s${stage}Hours`] * 3600000;
@@ -609,6 +625,34 @@ export async function processBatch(messages, { state, now, config, reports, post
     const stage = item.stage >= 4 ? 4 : 3;
     if (!postSuppressed && (item.postFailureCount || 0) < 3 && (item.stage >= 3 || advance) && dueRepeat(item, stage, now, config) && (!isQuiet(now, config) || advance)) {
       postCandidates.push({ item, stage, newlyAdvanced: advance && computed < 3, firstPost: !item.postedAt });
+      // 期限なし・段階3・policy あり → 回数を追跡し、escalation を発火
+      if (stage === 3 && !item.deadlineAt) {
+        const policy = policyForItem(item, config.valueTiers);
+        if (policy) {
+          item.actionCounts.s3 = (item.actionCounts.s3 || 0) + 1;
+          item.lastActions.s3 = new Date(now).toISOString();
+          const count = item.actionCounts.s3;
+          // firstEscalateAfter に達した → kim-inbox
+          if (count === policy.firstEscalateAfter && !item.kimInboxEscalatedAt && deps.addInbox) {
+            const ltv = longTermValue(item);
+            const chaseItem = { ...item, _longTermYen: ltv.known ? ltv.longTermYen : 0,
+              _dailyLossYen: ltv.known ? ltv.dailyLossYen : 0, _valueKnown: ltv.known };
+            const nowIso = new Date(now).toISOString();
+            await deps.addInbox({
+              kind: 'info', source: 'approval-chat-watch',
+              dedupeKey: `approval-chat:${item.id}:escalate`,
+              text: `【効果大・未決】${item.title}\n${formatChaseLine(chaseItem)}`,
+            });
+            item.kimInboxEscalatedAt = nowIso;
+          }
+          // maxPosts に達した → incident-candidate
+          if (count >= policy.maxPosts && policy.onMax === 'incident-candidate' && !item.incidentPushedAt) {
+            const nowIso = new Date(now).toISOString();
+            state.incidents.push({ at: nowIso, chatName: item.chatName, quote: item.title, awId: item.id, warned: true });
+            item.incidentPushedAt = nowIso;
+          }
+        }
+      }
     }
   }
   pushBatch(reports, [...pushRows.values()], now);

@@ -4235,7 +4235,7 @@ Secrets設定・Actions手動Run・リポジトリ設定変更はGitHub Web UI�
 <!-- rule-block:9a423f4aebc38809 -->
 ### 2.8 AI費用・夜間処理・無人運転
 <!-- end-rule-block -->
-
+**X-0083 委譲文と Persistent の適用範囲（2026-12-18）**: 共通 AGENTS/CLAUDE 案内は正本への参照だけに保ち、案件ごとに変わる要約・次手順・進捗を書かない。委譲文には必須テストまたは検算コマンド、触ってよい範囲、push可否、警告で止まる条件、完了・停止条件を同じプロンプトに明記し、「実装して」だけで渡さない。Persistent は `node --test`、build、部材表の検算などコマンドで合否を一意に判定できる仕事だけに使う。顧客提出文・デザイン案・ブース提案の主観評価は通常モード＋明示した停止条件で行う。ブース提案テンプレートには毎回変わる案件要約や次手順を固定部として入れない。検査は `node tools/x0099-agents-trim.mjs --validate-delegation <委譲文> [--persistent]` を使う。**
 <a id="rule-c578f4c1076cebf3"></a>
 <!-- rule-block:c578f4c1076cebf3 -->
 **🔴 定期処理（タスクスケジューラ・cron・ループ）は、LLM を起こす前に `tools/lib/change-gate.mjs` で新着・変化を判定し、変化なしなら起動しない。差分カーソルを成功後だけ保存し、週次で `routine-usage-weekly` を点検する。**
@@ -5158,7 +5158,6 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 **2.6.2 業務の表・文書・スライドは Google Workspace で作る（Excel/Word/PowerPoint を作らない・絶対）**
 **🔴 納品前に全ページ画像を目視。**
 ### 2.8 AI費用・夜間処理・無人運転
-**X-0083 委譲文と Persistent の適用範囲（2026-12-18）**: 共通 AGENTS/CLAUDE 案内は正本への参照だけに保ち、案件ごとに変わる要約・次手順・進捗を書かない。委譲文には必須テストまたは検算コマンド、触ってよい範囲、push可否、警告で止まる条件、完了・停止条件を同じプロンプトに明記し、「実装して」だけで渡さない。Persistent は `node --test`、build、部材表の検算などコマンドで合否を一意に判定できる仕事だけに使う。顧客提出文・デザイン案・ブース提案の主観評価は通常モード＋明示した停止条件で行う。ブース提案テンプレートには毎回変わる案件要約や次手順を固定部として入れない。検査は `node tools/x0099-agents-trim.mjs --validate-delegation <委譲文> [--persistent]` を使う。**
 **🔴 定期処理（タスクスケジューラ・cron・ループ）は、LLM を起こす前に `tools/lib/change-gate.mjs` で新着・変化を判定し、変化なしなら起動しない。差分カーソルを成功後だけ保存し、週次で `routine-usage-weekly` を点検する。**
 **🔴 アプリ（デプロイ済み・Actions・cron・GAS・スクリプト）のLLM/検索は他AIが既定。Claude API（@anthropic-ai/sdk・api.anthropic.com・claude-*）の新規利用・Claudeへの自動フォールバックも禁止。旧 LLM-PROVIDER-REASON は許可にならない。検索=Gemini Flash grounding、分類等=Groq/DeepSeek/Gemini Flashを基本に他AI3社以上を同一条件で実測し、障害時も別の他AIへ切替、全滅なら停止・通知する。既存Claude経路も置換する。有料一括20件超は1〜10件実測→[COST-ESTIMATE: 1件 $X(n件実測)×N件=$Y / 上限$Z]→承認→予算超過自動停止。app-llm-cost-gate が検査（§2.8.0）。**
 **2.8.0 🔴 最優先: アプリが呼ぶ LLM/検索 API も他AIが既定・一括実行は実測と予算上限が先**

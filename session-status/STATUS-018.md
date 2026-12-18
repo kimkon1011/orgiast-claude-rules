@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-18 16:05 JST
+# session-status  PC=018  host=018  updated 2026-12-18 17:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 227
+- 案件数: 226
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -33,7 +33,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/18 16:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/18 17:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-login-mail・完了・PR#69 マージ・本番反映・本番送信と実ログインを確認済み・期限なし・次:なし
 - 018・gakkai-shubo-tabs-call-check・停止・最終更新 12/17 20:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
@@ -142,7 +142,6 @@
 - 018・order-018-20261215-1240-018-tm-list-expansion・停止・最終更新 12/15 13:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — order-018-20261215-1326-018-inbound-gakkai-7030ff・金さん待ち・指示の全項目（1件）は判定完了（不要＝自社の送信）。先行セッション 52feb51a が残した唯一の未確認点（メール経路での現場責任者氏名の回答有無）を後続セッション c5e594c8 が gmail-search.mjs で実検索し「未回答」と確定。照合で見つかった NXA 様への催促は社外送信のため承認が必要。kim-inbox ki-202612150・期限2026-12-16 12:00（開催 2026-12-19）・次:承認が出たら【PJ】学会企画グループ（LINE `!vHWJxLUqzq7LURFtTHbL:beeper.local`）へ文案を送信し、読み戻して報告する。
 - 018・STATUS・金さん待ち・(1) CVEM2026 NXA様への催促は社外送信のため承認が要る（下書き作成済み・未送信）。(2) ラハイナIG 3行は金さんのダブルクリック1回だけが残り。(3) GB-450 は金さんのはい・いいえ1問。(4) 岩田さん向け追加リストは、安いAIのWeb調査では確度不足で出せず、社内学会DBからの抽出方式に切り替えが必要（次セッション）。・期限2026-12-16 12:00 JST（本指示）。CVEM2026 現場責任者氏名は 12/17 中（12/18 設営前）。・次:社内学会DB（14PRutr-R0gYxFI-_L9bm7uwSedHeXFjcXokfB1cu7MM）から、ネクサス様が出展していない回を抽出し、その回の公開出展社一覧だけを当たって岩田さん向け追加リストを作る。並行して JSVS55 照会メールの本文を作り承認に回す。
-- 018・order-018-20261215-1556-018-inbound-gakkai-24fb21・完了・最終更新 12/15 16:13、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・order-018-20261215-1805-018-order-poll-stale-patch・完了・stale 解除パッチの等価適用・検証・記録まで完了・期限なし・次:なし（000 側でパッチツールの対象パターン修正を検討してもらう申し送りを summary-018.md に記載済み）
 - 018・order-018-20261215-1915-018-order-pickup-ack-register・完了・最終更新 12/15 19:39、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・STATUS — 20261215-2100-018-hsr-jitbox-check・完了（金さん待ちの判断1件あり）・指示の3項目をすべて実測し summary-018.md へ記録済み。項目1の実行（JITBOX 等の輸送手配）は支払い・新規契約を伴うため金さんの承認待ち。・期限項目1の着手=2026-12-16 中（C9 発送 12/18・内部締切 12/16）／追跡確認=2026-12-17・次:金さんが輸送手段を決めたら、C2〜C8 の現物所在確定 → 箱数算出 → ヤマト/JITBOX/自社便の3案で見積（問い合わせ文面は承認に回す）。12/17 中に佐川 4906-6928-6236 の配達完了を確認。

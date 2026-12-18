@@ -12,6 +12,28 @@ const execute = promisify(execFile);
 // Child processes must not inherit the supervising order/job's identity or limits.
 const callerEnv = Object.fromEntries(Object.entries(process.env)
   .filter(([key]) => !/^(ORDER_|ORGIAST_JOB(?:_|$))/i.test(key)));
+
+test('classification の1日上限到達は台帳へ daily rate_capped を記録して exit 75', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-daily-cap-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const claudeDir = path.join(home, '.claude');
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(path.join(claudeDir, 'llm-daily-cap.json'), JSON.stringify({ classification: [Date.now()] }));
+  await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)),
+    '--provider', 'groq', '--prefer-provider', '--no-fallback', '--category', 'classification', 'test'], {
+    env: { ...callerEnv, HOME: home, USERPROFILE: home, ORGIAST_HOME: '', GROQ_API_KEY: 'fixture',
+      ORGIAST_LLM_CAP_CLASSIFICATION_PER_DAY: '1', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: '0', ORGIAST_LLM_RUN_CAP: '0' },
+  }), error => {
+    assert.equal(error.code, 75);
+    assert.match(error.stderr, /1日（24時間）あたり上限 1 回/);
+    return true;
+  });
+  const rows = fs.readFileSync(path.join(claudeDir, 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.length, 1);
+  assert.deepEqual({ status: rows[0].status, capScope: rows[0].capScope, cap: rows[0].cap, used: rows[0].used },
+    { status: 'rate_capped', capScope: 'daily', cap: 1, used: 1 });
+});
+
 test('jp_reply_draft uses only fuwa, retrieves queued results, and supports legacy without changing jp_reply', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reply-fuwa-cli-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

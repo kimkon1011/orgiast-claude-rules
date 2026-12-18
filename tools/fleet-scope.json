@@ -432,6 +432,12 @@
       "reason": "期限台帳の共通実装。タスク登録はkim操作席だけで実行"
     },
     {
+      "path": "tools/register-usage-beat.ps1",
+      "scope": "fleet",
+      "step": "usage-beat",
+      "reason": "全席の使用量を10分おきに keyserve を通らない2本の道で上げる（20261218-2150-011-usage-measurement-nofail）"
+    },
+    {
       "path": "tools/visit-consolidate.mjs",
       "scope": "fleet",
       "step": "deadline-watch",

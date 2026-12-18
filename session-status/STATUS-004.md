@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-18 11:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-18 12:13 JST
 
-- claude auth: {"at":"2026-12-18T02:13:13.822Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 174
+- claude auth: {"at":"2026-12-18T03:13:13.962Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 175
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -131,6 +131,7 @@
 - 004・order-004-20261217-1626-004-inbound-minpaku-edd5e5・完了・2件とも実際のチャットで確認し、返信不要と判定。河本さんの質問には16:25に伊藤さんが答え、16:34に河本さんが了承済み・期限なし・次:なし（送り先の住所などを伝える返信案 rq-15dfee1377 は、指示 1611-5db2ca の側で金さんの承認待ち）
 - 004・order-004-20261217-1641-004-inbound-minpaku-cda702・完了・実際のチャットで確認し、返信不要と判定。伊藤さんの回答に対する河本さんの了承で、その後の投稿はない・期限なし・次:なし（送り先の住所などを伝える返信案 rq-15dfee1377 は、指示 1611-5db2ca の側で金さんの承認待ち）
 - 004・order-004-20261217-1700-004-beds24-ticket724043-chase・金さん待ち・未送信。Beds24 がログアウト中で、入り直すには人のロボット確認が要るため、会社情報を今の画面で再確認できない。00:20 の承認もメッセージIDが無く照合できない・期限2026-12-17 18:00（22:00 ごろに問い合わせが自動で閉じる見込み）・次:「会社情報を再確認せず、ビジネス法務フォームが空欄のままでも送ってよいか」に金さんが答える。よければ 004 が Chrome「牛窓」の Gmail から Ticket#724043 のスレッドへ work/body.txt を返信し、送信済みを読み戻す
+- 004・order-004-20261218-1129-004-beds24-send-now・完了・金さんの明示指示により、support@beds24.com へ本人確認リンク再依頼メールを 2026-12-18 11:42 JST に1回送信し、送信済みフォルダで宛先・件名・本文を読み戻し済み。・期限なし・次:Beds24 からの返信（Stripe 本人確認リンク）を lahaina.ushimado@gmail.com の受信で確認する。法人形態の保存確認は未確認のまま（Beds24 再ログインに reCAPTCHA が必要）。
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-1835・停止・投稿画面に到達できず、別の窓・別のアカウントの画面を誤って操作したため GUI 操作を止めた。FB・IG への公開は0件。Gmail コネクタの認証切れで Beds24 誤操作の確認もできていない。・期限なし・次:(1) 人の確認1件: Beds24 に登録のメールボックスで「ログイン用メール」が届いていないか見る。 (2) claude.ai Gmail の再認証。 (3) 牛窓の Facebook 窓を前面にしてから、web-03 の投稿を再開する（写真は lahaina-posts\img\web-03.jpg 取得済み）。
 - 004・order-004-lahaina-daily-20261212-0935・停止・ラハイナ FB ページの Facebook 窓（牛窓プロファイル）を前面に出せず、投稿画面に到達できなかった。前面は別プロファイルの Beds24 窓。キー入力はしていない。投稿0件。・期限なし・次:次回起動で牛窓の Facebook 窓を前面に出しスクショ確認してから投稿（候補: web-03、写真は img\web-03.jpg 取得済み・人物なし）。前面にできなければ入力せず止めて記録する。

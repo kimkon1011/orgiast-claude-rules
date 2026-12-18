@@ -1,4 +1,4 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-18 14:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-18 15:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "genbateam.toho@gmail.com", 
 - 案件数: 74
@@ -11,11 +11,11 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/18 14:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/18 15:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb-reports-order-poll-999・停止・最終更新 12/18 09:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb298-sc-check-1201・金さん待ち・セラーセントラルのログインが切れており（/ap/signin へリダイレクト）、指示どおり2FA突破・再ログインをせず停止した。項目1〜5は画面に到達できず未取得。・期限なし・次:人がブラウザで東大阪鋼材センター（日本）にログインし直す（`node C:\Users\user\.claude\sellercentral-tool\sellercentral-session.mjs login` で開くウィンドウでログイン→ホーム画面が出たら×で閉じる）。その後 check が「ログイン中」を返せば項目1〜5を同じ手順で取得する。
-- 999・gb594-999-order-exec・停止・最終更新 12/18 14:04、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・STATUS — gb594-999-order-exec（order-999 既存2指示の実行）・金さん待ち・到達できる範囲（棚卸し・候補一覧・記録）は完了。この先は承認が要る4件（鈴木さんへの依頼送信／ディスク削除／VSCodeセッション終了／Codex再ログイン）と、999 では直せない1件（keyserve の鍵設定エラー）で止まっている。・期限2026-12-18 18:00 JST（週間サイクルのリセット）・次:金さんの判断を受けて、鈴木さんへ Seller Central の出品レポート出力を依頼する。出品レポートが入手でき次第、真の未出品を機械的に洗い出して出品データを作る。
 - 999・gva-masuda-payment-1203・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・igarashi-tshirt-rev2-1203・停止・最終更新 12/03 09:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・irai-sheet-0313・停止・最終更新 12/03 03:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

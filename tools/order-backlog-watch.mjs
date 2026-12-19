@@ -17,13 +17,15 @@ function parseAck(text, pc) {
   try { ack = JSON.parse(text); } catch { return null; }
   if (!ack || typeof ack !== 'object' || (ack.pc !== undefined && ack.pc !== pc)) return null;
   const lists = [ack.executed, ack.launched, ack.done].filter(v => v !== undefined);
-  if (!lists.length || !lists.every(list => Array.isArray(list) && list.every(id => typeof id === 'string'))) return null;
+  const hasDoneAt = ack.doneAt && typeof ack.doneAt === 'object' && !Array.isArray(ack.doneAt);
+  if ((!lists.length && !hasDoneAt) || !lists.every(list => Array.isArray(list) && list.every(id => typeof id === 'string'))) return null;
   return ack;
 }
 
 async function measure(pc, io, previous, now) {
-  const [order, latest, ackFile] = await Promise.all([
+  const [order, latest, ackFile, summary] = await Promise.all([
     io.read(`order-${pc}.md`), io.read(`latest-order-poll-${pc}.md`), io.read(`order-pickup-ack-${pc}.json`),
+    io.read(`summary-${pc}.md`),
   ]);
   const inactive = Boolean(order.missing && latest.missing);
   const ack = parseAck(ackFile.text, pc);
@@ -33,8 +35,16 @@ async function measure(pc, io, previous, now) {
     .filter(e => !/(?:-to\d{3})?-r\d+$/.test(e.id))
     .sort((a, b) => a.placedAt - b.placedAt);
   const done = new Set(ack?.done);
+  const summaryText = ((summary.text ?? '').match(/^##.*$/gm) ?? []).join('\n');
+  // 再発行の元IDは滞留判定だけに使い、実行時刻を追跡する seenDone には混ぜない。
+  const completed = new Set(done);
+  for (const key of [...done, ...Object.keys(ack?.doneAt ?? {})]) {
+    const original = key.replace(/-(?:(?:to\d{3}-)?r\d+|reissue)$/, '');
+    if (original !== key) completed.add(original);
+  }
   const waiting = entries.filter(({ id }) =>
-    !pickedEvidence({ id, latestText: latest.text, ack }) && !done.has(id) && !done.has(safeOrderId(id)));
+    !pickedEvidence({ id, summaryText, latestText: latest.text, ack }) &&
+    !completed.has(id) && !completed.has(safeOrderId(id)));
 
   // 初回の done は基準集合。旧版の executed と lastExecAt には summary 等の証跡も含まれる。
   const seenDone = new Set(previous?.seenDone);

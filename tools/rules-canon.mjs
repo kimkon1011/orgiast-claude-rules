@@ -102,7 +102,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
   const masterText = fs.readFileSync(master, 'utf8');
   if (pc !== undefined && !/^\d{3}$/.test(pc)) throw new Error('Invalid PC number');
   if (only && (!Array.isArray(only) || only.some(p => typeof p !== 'string' || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')))) throw new Error('Invalid source list');
-  const changed = [], pending = [];
+  const changed = [], pending = [], distributed = [];
   // Fresh profiles also need the entry points; there is no original content to archive.
   for (const relative of ['AGENTS.md', '.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
     if (only) continue;
@@ -119,6 +119,21 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     const notice = noticeFor(text, file);
     if (text === notice) continue;
     const hash = sha256(bytes);
+    // deploySkills が配った写しは正本から再配布されるので置き換えない
+    const skillMatch = relative.match(/^(?:\.claude[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md)$/);
+    if (skillMatch) {
+      const skillName = skillMatch[1];
+      const repoSkill = path.join(repo, 'skills', skillName, 'SKILL.md');
+      if (fs.existsSync(repoSkill)) {
+        const normalizedLocal = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+        const normalizedRepo = fs.readFileSync(repoSkill, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+        const repoNotice = noticeFor(normalizedRepo, repoSkill);
+        if (normalizedLocal === normalizedRepo && normalizedRepo !== repoNotice) {
+          distributed.push(relative);
+          continue;
+        }
+      }
+    }
     const archive = path.join(home, '.claude/rules-source-archive', hash, path.basename(file));
     if (!preview) archiveFile(file, archive);
     // Never erase a rule that has not been collected into the canonical source map.
@@ -136,11 +151,21 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
       archiveFile(file, path.join(home, '.claude/backups/rules-canon', hash, relative));
       if (pc) archiveFile(file, path.join(repo, 'archive/rules-sources-20261203', pc, relative));
       if (!fs.readFileSync(file).equals(bytes)) throw new Error(`Source changed before replacement: ${relative}`);
+
+      // SKILL.md body shrink guard: abort if notice would shrink body by >50%
+      if (/SKILL\.md$/i.test(file)) {
+        const origLen = String(text).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').length;
+        const noticeLen = notice.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').length;
+        if (origLen > 0 && noticeLen < origLen * 0.5) {
+          throw new Error(`SKILL.md body would shrink by >50% (${origLen}→${noticeLen} bytes): ${relative}`);
+        }
+      }
+
       fs.writeFileSync(file, notice); if (fs.readFileSync(file, 'utf8') !== notice) throw new Error(`Notice readback failed: ${relative}`);
     }
     changed.push(relative);
   }
-  return { changed, pending };
+  return { changed, pending, distributed };
 }
 if (isEntry(import.meta.url)) {
   if (process.argv.includes('--collect')) console.log(JSON.stringify({ archived: collect().length }));

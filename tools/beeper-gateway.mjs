@@ -13,11 +13,16 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { aiTextHash } from './lib/ai-send-evidence.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 import { getBeeperToken, getAccounts, beeperFetch, resolveBeeperTarget } from './beeper-api.mjs';
+import { stripHumanOnly } from './lib/handback-guard.mjs';
+import { humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
+import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
+import { checkSendApproval, consumeApproval } from './lib/send-approval-gate.mjs';
 
 export const DEFAULT_PORT = 23380;
 export const DEFAULT_ALLOWED_CIDRS = ['127.0.0.0/8', '192.168.0.0/24', '100.64.0.0/10'];
@@ -29,6 +34,13 @@ export const DEFAULT_CODE_PATHS = [
   fileURLToPath(import.meta.url),
   path.join(TOOLS_DIR, 'is-entry.mjs'),
   path.join(TOOLS_DIR, 'beeper-api.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'human-ask.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'premise-check.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'send-approval.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'send-approval-gate.mjs'),
+  path.join(TOOLS_DIR, '..', 'config', 'send-approval-gate.json'),
+  path.join(TOOLS_DIR, 'lib', 'premise-check-prompt.txt'),
+  path.join(TOOLS_DIR, '..', 'config', 'human-ask-routes.json'),
 ];
 
 export const ROUTES = [
@@ -159,11 +171,14 @@ export function createGatewayServer(opts) {
   const {
     gatewayToken, upstreamBase = 'http://127.0.0.1:23373', getUpstreamToken = () => getBeeperToken(),
     allowedCidrs = DEFAULT_ALLOWED_CIDRS, logPath, readOnly = false, fetchImpl = globalThis.fetch,
-    startedAt = new Date().toISOString(), codeMtimes = readCodeMtimes(),
+    startedAt = new Date().toISOString(), codeMtimes = readCodeMtimes(), humanAsk = {}, sendApproval = {},
   } = opts;
   if (!gatewayToken) throw new Error('gateway token missing');
 
   return http.createServer(async (req, res) => {
+    let approval, preserveLock = false;
+    const consumedPath = path.join(path.dirname(logPath), 'send-approval-consumed.jsonl');
+    try {
     const ip = normalizeRemote(req.socket.remoteAddress);
     const url = new URL(req.url, 'http://gateway.local');
     const send = (status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
@@ -190,6 +205,75 @@ export function createGatewayServer(opts) {
       let parsed;
       try { parsed = JSON.parse(body || '{}'); } catch { log(400); return send(400, { message: 'invalid json' }); }
       if (typeof parsed.text !== 'string' || !parsed.text.trim() || parsed.attachment) { log(400, { kind: 'send', reason: 'text-only' }); return send(400, { message: 'gateway sends text only' }); }
+      const askMode = humanAsk.mode || process.env.HUMAN_ASK_GATE;
+      let askTickets = [];
+      const gateEnv = { ...process.env, ...(askMode ? { HUMAN_ASK_GATE: askMode } : {}) };
+      if (humanAskMode(gateEnv) !== 'off') {
+        try {
+          const ids = String(req.headers['x-human-ask-ticket'] || '').split(',').map(id => id.trim()).filter(Boolean);
+          askTickets = loadTickets(ids, humanAsk.ticketDir || resolveTicketDir());
+        } catch (error) {
+          const violations = [{ code: error.code || 'TICKET_NOT_FOUND', message: error.message, ticketId: error.ticketId }];
+          if (humanAskMode(gateEnv) !== 'warn') {
+            log(403, { kind: 'send', reason: 'human-ask', codes: violations.map(v => v.code) });
+            return send(403, { message: 'human-ask-gate', violations });
+          }
+        }
+      }
+      const validationText = stripHumanOnly(parsed.text).trim();
+      const askResult = validateAsk({ text: validationText, chatID: route.chatID, tickets: askTickets, routesConfig: humanAsk.routesConfig || loadRoutes(), env: gateEnv });
+      if (askResult.decision === 'block') {
+        log(403, { kind: 'send', reason: 'human-ask', codes: [...new Set(askResult.violations.map(v => v.code))] });
+        return send(403, { message: 'human-ask-gate', violations: askResult.violations });
+      }
+      const routesConfig = humanAsk.routesConfig || loadRoutes();
+      const configuredSources = routesConfig.routes?.find(item => item.chatID === route.chatID)?.premiseSources
+        || routesConfig.premiseSources?.[route.chatID] || [];
+      const headerSources = String(req.headers['x-premise-source'] || '').split(',').map(value => value.trim()).filter(Boolean);
+      const sourceIDs = [...new Set([...configuredSources, ...headerSources])];
+      let messages = [], sources = [], retrievalFailed = false;
+      const read = async chatID => {
+        const response = await fetchImpl(`${upstreamBase.replace(/\/+$/, '')}/v1/chats/${encodeURIComponent(chatID)}/messages?limit=60`, {
+          headers: { Authorization: `Bearer ${getUpstreamToken()}` }, signal: AbortSignal.timeout(20000),
+        });
+        if (!response.ok) throw new Error('履歴取得失敗');
+        const normalized = normalizeBeeperMessages(await response.json());
+        if (!normalized.length || normalized.some(message => !Number.isFinite(Date.parse(message.at)))) throw new Error('履歴が空または不正');
+        return normalized;
+      };
+      try {
+        messages = await read(route.chatID);
+      } catch { retrievalFailed = true; }
+      for (const sourceID of sourceIDs) {
+        try {
+          sources.push({ title: sourceID, text: formatThread(await read(sourceID)) });
+        } catch {
+          sources.push({ title: sourceID, text: '（読み込み失敗）' });
+        }
+      }
+      const premise = await runPremiseGate({ action: validationText, chatID: route.chatID, messages, sources, routesConfig,
+        rechecked: String(req.headers['x-premise-rechecked'] || ''), entry: 'beeper-gateway', env: gateEnv,
+        home: humanAsk.home, judge: humanAsk.premiseJudge, logger: humanAsk.premiseLogger, retrievalFailed });
+      if (premise.decision === 'stop' && premiseMode(gateEnv) === 'block') {
+        log(403, { kind: 'send', reason: 'premise-check', verdicts: premise.results.map(item => item.verdict) });
+        return send(403, { message: premiseStopMessage(premise), premise });
+      }
+      const readApproval = async endpoint => {
+        const response = await fetchImpl(`${upstreamBase.replace(/\/+$/, '')}${endpoint}`, {
+          headers: { Authorization: `Bearer ${getUpstreamToken()}` }, signal: AbortSignal.timeout(20000),
+        });
+        if (!response.ok) throw new Error('承認情報を取得できません');
+        return response.json();
+      };
+      approval = await checkSendApproval({ ...sendApproval, chatID: route.chatID, text: parsed.text, consumedPath,
+        env: sendApproval.env || process.env, standingPermission: req.headers['x-standing-permission'],
+        readChat: id => readApproval(`/v1/chats/${encodeURIComponent(id)}`),
+        readMessages: (id, limit) => readApproval(`/v1/chats/${encodeURIComponent(id)}/messages?limit=${limit}`),
+      });
+      if (!approval.ok) {
+        log(approval.decision === 'block' ? 403 : 200, { reason: 'send-approval', code: approval.code, mode: approval.mode });
+        if (approval.decision === 'block') return send(403, { message: 'send-approval-gate', code: approval.code, reasons: approval.reasons });
+      }
       const limit = checkSendLimit({ chatID: route.chatID, logPath });
       if (limit) { log(429, { kind: 'send', chatID: route.chatID }); return send(429, { message: limit }); }
     }
@@ -233,10 +317,25 @@ export function createGatewayServer(opts) {
     } catch {
       log(502, { reason: 'beeper-down' }); return send(502, { message: 'Beeper Desktop on gateway host is down' });
     }
+    if (route.kind === 'send' && up.status >= 200 && up.status < 300 && approval?.ok && approval.approvalId) {
+      preserveLock = true;
+      consumeApproval(consumedPath, approval.approvalId, route.chatID);
+      preserveLock = false;
+    }
     const buf = Buffer.from(await up.arrayBuffer());
-    log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length } : {});
+    let sentMessageID;
+    if (route.kind === 'send' && up.ok) {
+      try { const sent = JSON.parse(buf.toString('utf8')); sentMessageID = sent.messageID || sent.pendingMessageID || sent.id; } catch { /* 本文ハッシュと時刻で照合する。 */ }
+    }
+    log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length,
+      ...(up.status >= 200 && up.status < 300 ? { messageID: sentMessageID, textHash: aiTextHash(JSON.parse(body).text) } : {}) } : {});
     res.writeHead(up.status, { 'Content-Type': up.headers.get('content-type') || 'application/json' });
     res.end(buf);
+    } catch {
+      appendLog(logPath, { ts: new Date().toISOString(), reason: 'send-approval', code: 'APPROVAL_LEDGER_FAILED', status: 502 });
+      if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ message: '中継処理に失敗しました。送信履歴を確認してください', code: 'APPROVAL_LEDGER_FAILED' }));
+    } finally { approval?.release?.({ preserve: preserveLock }); }
   });
 }
 

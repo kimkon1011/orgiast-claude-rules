@@ -13,11 +13,12 @@ import { planPaceResume } from './lib/pace-resume.mjs';
 import { fetchClaudePlanUsage } from './claude-plan-usage.mjs';
 import { readCodexWindows } from './lib/quota-windows.mjs';
 import { getDriveToken } from './lib/drive-auth.mjs';
-import { downloadFileContent, findByTitle, findOrCreateFolder, uploadFileContent } from './lib/drive-files.mjs';
+import { downloadFileContent, findByTitle, findOrCreateFolder, listFiles, uploadFileContent } from './lib/drive-files.mjs';
 import { FOLDERS } from './hub-push.mjs';
 import { buildClaudeHeadlessArgs } from './auto-session-executor.mjs';
 import { resolveClaudeExecutableFromDisk, sanitizeClaudeSupervisorEnv } from './claude-exe.mjs';
 import { runBounded } from './lib/quota-sweep-process.mjs';
+import { isPcAllowedFor, taskCategory } from './lib/account-scope.mjs';
 
 export const PACE_VERSION = 1;
 export const WINDOW_MS = 7 * 24 * 3600 * 1000;
@@ -409,15 +410,20 @@ export async function appendDriveLedger({
     const folder = await driveFiles.findOrCreateFolder(token, 'claude-pace', hubFolderId);
     const folderId = folder?.id;
     if (!folderId) throw new Error('claude-pace folder missing');
-    const name = `pace-${host}.jsonl`;
+    const paceHost = normalizePaceHost(host);
+    const name = `pace-${paceHost}.jsonl`;
     const existing = await driveFiles.findByTitle(token, name, folderId);
     const fileId = existing?.[0]?.id;
     let previous = '';
     if (fileId) {
       const buf = await driveFiles.downloadFileContent(token, fileId);
       previous = Buffer.isBuffer(buf) ? buf.toString('utf8') : String(buf || '');
+    } else if (name !== `pace-${host}.jsonl`) {
+      // 旧台帳が読めない場合は空の新台帳を作らず次回に再試行する。
+      const oldFiles = await driveFiles.findByTitle(token, `pace-${host}.jsonl`, folderId);
+      if (oldFiles?.[0]?.id) previous = String(await driveFiles.downloadFileContent(token, oldFiles[0].id));
     }
-    const next = trimJsonlLines(`${previous}${JSON.stringify(row)}\n`, LEDGER_KEEP_LINES);
+    const next = trimJsonlLines(`${previous}\n${JSON.stringify(row)}\n`, LEDGER_KEEP_LINES);
     await driveFiles.uploadFileContent(token, {
       fileId: fileId || undefined,
       name,
@@ -437,7 +443,7 @@ export async function loadLastSeenMap({
   pcs,
   hubFolderId = FOLDERS.hub,
   getToken = getDriveToken,
-  driveFiles = { findOrCreateFolder, findByTitle, downloadFileContent },
+  driveFiles = { findOrCreateFolder, findByTitle, downloadFileContent, listFiles },
 } = {}) {
   const map = {};
   try {
@@ -445,22 +451,36 @@ export async function loadLastSeenMap({
     const folder = await driveFiles.findOrCreateFolder(token, 'claude-pace', hubFolderId);
     const folderId = folder?.id;
     if (!folderId) return map;
+
+    let files = [];
+    try { files = await driveFiles.listFiles?.(token, folderId) ?? []; }
+    catch { /* 一覧を取得できなくても直接検索を試す */ }
+
     for (const pc of pcs || []) {
-      try {
-        const files = await driveFiles.findByTitle(token, `pace-${pc}.jsonl`, folderId);
-        const fileId = files?.[0]?.id;
-        if (!fileId) continue;
-        const buf = await driveFiles.downloadFileContent(token, fileId);
-        const text = Buffer.isBuffer(buf) ? buf.toString('utf8') : String(buf || '');
-        const lines = text.split(/\r?\n/).filter((l) => l.trim());
-        for (let i = lines.length - 1; i >= 0; i--) {
-          try {
-            const row = JSON.parse(lines[i]);
-            const ts = Date.parse(row?.ts);
-            if (Number.isFinite(ts)) { map[pc] = ts; break; }
-          } catch { /* skip */ }
-        }
-      } catch { /* skip host */ }
+      const ids = new Set();
+      const norm = normalizePaceHost(pc);
+      for (const file of files) {
+        const stem = /^pace-(.+)\.jsonl$/i.exec(file.name)?.[1];
+        if (stem && normalizePaceHost(stem) === norm && file.id) ids.add(file.id);
+      }
+      if (!files.some(file => file.name === `pace-${norm}.jsonl` && file.id)) {
+        try {
+          const matches = await driveFiles.findByTitle(token, `pace-${norm}.jsonl`, folderId);
+          for (const file of matches || []) if (file.id) ids.add(file.id);
+        } catch { /* skip host */ }
+      }
+      for (const id of ids) {
+        try {
+          const content = await driveFiles.downloadFileContent(token, id);
+          for (const line of String(content).split(/\r?\n/)) {
+            if (!line.trim()) continue;
+            try {
+              const ts = Date.parse(JSON.parse(line).ts);
+              if (Number.isFinite(ts)) map[pc] = Math.max(map[pc] ?? -Infinity, ts);
+            } catch { /* 壊れた行だけを無視 */ }
+          }
+        } catch { /* 同じ PC の別台帳も調べる */ }
+      }
     }
   } catch { /* ignore */ }
   return map;
@@ -548,7 +568,8 @@ export async function launchPaceTasks({
   const pickTasks = await loadPickTasks();
   if (!pickTasks || count <= 0) return { launched: [], queue: readQueue(home), skipped: pickTasks ? 'count-0' : 'queue-module-missing' };
   const queue = readQueue(home);
-  const picked = pickTasks({ queue, host, account, count, eligible, now: nowMs });
+  const picked = pickTasks({ queue, host, account, count,
+    eligible: (task) => isPcAllowedFor(host, taskCategory(task)) && (!eligible || eligible(task)), now: nowMs });
   const nextQueue = queue;
   const tasks = Array.isArray(picked?.tasks) ? picked.tasks : [];
   const launched = [];
@@ -645,6 +666,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   const opts = parseArgs(argv);
   const home = io.home ?? opts.home;
   const host = String(io.host ?? opts.host);
+  const paceHost = normalizePaceHost(host);
   const nowMs = io.nowMs ?? Date.now();
   const config = io.config ?? loadPaceConfig(opts.configPath);
   const { account, pcs } = resolveAccountForHost(config, host);
@@ -664,10 +686,10 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       driveFiles: io.driveFiles,
     });
   }
-  lastSeenMap = { ...lastSeenMap, [host]: nowMs };
+  lastSeenMap = { ...lastSeenMap, [paceHost]: nowMs };
   const live = activePcs(pcs, lastSeenMap, nowMs, (config.staleHours ?? 3) * 3600_000);
   const leader = pickLeader(live.length ? live : pcs, nowMs);
-  const isLeader = io.isLeader ?? (account !== 'unknown' && leader === host);
+  const isLeader = io.isLeader ?? (account !== 'unknown' && leader != null && normalizePaceHost(leader) === paceHost);
 
   const decision = decidePace({
     nowMs,

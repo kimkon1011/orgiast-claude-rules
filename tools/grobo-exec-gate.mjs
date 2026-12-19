@@ -7,7 +7,9 @@ import { isEntry } from './is-entry.mjs';
 
 export function isGrobo(env = process.env) {
   return /^(?:grobo|grokbot|grok bot)$/i.test(env.ORGIAST_EXEC_ACTOR || '')
-    || env.GROBO_DIRECT_EXEC === '1';
+    || env.GROBO_DIRECT_EXEC === '1'
+    // Cursor IDE (Grok Bot / cheap lane) sets SAND_DATA_ROOT for its sandboxed processes.
+    || !!env.SAND_DATA_ROOT;
 }
 export function validUrgency(flag, requestId, now = Date.now()) {
   const from = Date.parse(flag?.from), to = Date.parse(flag?.to);

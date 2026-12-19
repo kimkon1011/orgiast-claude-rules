@@ -110,11 +110,16 @@ $ node --test tools/followup-ledger.test.mjs
 - Claude API / `@anthropic-ai/sdk` / `api.anthropic.com` / `claude-*` の新規導入: **なし**（要件7）。
 - `nightly-repo` 直下の `tools/register-nightly-tools.ps1` の既存変更には触れていない。
 
-## git status（worktree 内・REPORT.md 作成後）
+## git status（worktree 内・最終）
 ```
-?? REPORT-sheets-dwd-append-413.md
+$ git -C <worktree> status --short
+(空＝clean)
 ```
-REPORT.md はコミット SHA を記載する都合上、コミット後に作成しており未追跡のままです。
+本報告はコミット SHA を記載する都合上コミット後に作成しましたが、このPCの自動 session-rescue hook が 00:25 に本ファイルを
+`8773d94e5 docs(sheets-dwd): 413 チャンク fallback 対応の作業報告を追加` として自動コミットしました（ブランチ・内容とも正しいためそのまま採用）。
+最終的なブランチ上のコミットは以下の2つです。
+- `b28420dce` fix(sheets-dwd): append の割り当て読み取りを 413 チャンク分割対応の get 経由にする（本体＋テスト）
+- `8773d94e5` docs(sheets-dwd): 413 チャンク fallback 対応の作業報告を追加（本 REPORT）＋ 後続の追記コミット
 
 ## 残っていること（判断が要るもの）
 - この worktree はまだ push / PR 作成をしていません（依頼範囲外のため実施せず）。PR にする場合はご指示ください。
@@ -132,3 +137,22 @@ $ node --test tools/lib/sheets-dwd.test.mjs    → tests 66 / pass 66 / fail 0
 $ node --test tools/followup-ledger.test.mjs   → tests 55 / pass 55 / fail 0
 ```
 本ファイルをコミットして worktree を clean にした。
+
+## 追加で実測した回帰確認（最終報告前）
+
+### 呼び出し側の互換性
+`get` を3引数にしたことで既存呼び出しが巻き込まれていないかを確認した。
+`grep -rn "sheetsGet(\|sheets\.get(\|client\.get(" tools --include=*.mjs`（テスト除く）の結果、
+`sheets.get(...)` / `client.get(...)` の呼び出しは `beeper-attachment-archive` `case-dashboard` `deadline-ledger` `deadline-watch` `expense-leak-check` `followup-ledger` ほか全件が **2引数のみ**。
+第3引数にオプションオブジェクト等を渡している箇所は **0件**（`valueRenderOption=[object Object]` になる経路は存在しない）。
+
+### nightly-repo 直下の無変更確認（作業後）
+```
+$ git -C C:/Users/kimko/.claude/nightly-repo status --short
+ M tools/register-nightly-tools.ps1
+```
+セッション開始時のスナップショットと同一の1行のみ。本作業による変更は入っていない。
+
+### 既知の軽微な挙動（害なし・記録のみ）
+非クォートで `!` を含まない範囲（例 `A1:Z`）が 413 になった場合、タブ名のみかを判定するために `metadata(id)` を1回余分に取得する。
+結果は従来どおり `parseA1Range` 経路にフォールバックするため、返り値への影響はない。

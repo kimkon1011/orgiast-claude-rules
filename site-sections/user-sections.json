@@ -1,0 +1,16 @@
+{
+  "sections": {
+    "test-section": {
+      "category": "hero",
+      "siteType": "corporate",
+      "tags": [
+        "test",
+        "demo"
+      ],
+      "description": "A test section",
+      "prompt": "Generate a test hero section",
+      "notes": "",
+      "created": "2026-12-19"
+    }
+  }
+}

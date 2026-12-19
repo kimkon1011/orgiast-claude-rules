@@ -2,6 +2,31 @@
 
 値そのものは記載しない。取得: `node tools/onboarding-sync.mjs --keys-only --force`。
 
+## tool-stall-park-gate
+
+エラーのアカウント・ワークスペース・ホストを確認し、別アカウント・既存セッション・別PCの認証の複製・APIを試す。試した結果を本文に `[TOOL-STALL-ROUTES: 別アカウント=失敗; 認証の複製=失敗]` のように2件以上記載する。
+2026-12-19 21:00 JSTまでは警告。その後はStopで差し戻す。`TOOL_STALL_PARK_GATE=off` で無効にできる。
+
+## account-ledger-gate
+
+Stop gate: そのターンにブラウザ操作または登録画面 URL とアカウント作成文があり、保存・別環境サインイン・台帳のカードが揃っていない場合に停止する。他の AI によるアカウント作成を報告するだけなら warn とする。
+
+- パスワードを正規の保存先へ保存し、credentials 一覧で対象ドメインが1件以上あることを確認する。
+- 作成時のセッションを使わない新しいブラウザで、保存ログインだけでサインインできることを確認する。
+- `node tools/ai-account-ledger.mjs add …` を実行し、続けて `prove …` で保存証拠と別環境サインインの証拠を記録する。
+- `node tools/ai-account-ledger.mjs check` が exit 0 になることを確認してから終了する。
+- 停止するには `ACCOUNT_LEDGER_GATE=off`、警告だけにするには `ACCOUNT_LEDGER_GATE=warn` を設定する。
+
+正本: RULES-MASTER「AI が外部アカウントを作ったら、同じ作業の中で『保存 → 別環境サインイン → 台帳』まで終える」。
+
+## unrequested-automation-gate
+
+PreToolUse gate: 人へ自動で届く通知と定期実行を同時に新設する変更を、依頼元の記録がない場合に block する。
+
+- 依頼済みなら、同じ追加ブロックへ `REQUESTED-BY: <依頼者> YYYY-MM-DD` または `<依頼者> 指定 YYYY-MM-DD` を記録する。
+- 依頼が確認できない場合は実装せず、kim に可否を確認する。
+- ログ出力や内部処理だけの定期実行、手動送信だけの変更は対象外。
+
 ## external-channel-unmonitored-gate
 
 Stop gate: 外部チャネル（LINE/Discord/Beeper）の返信待ち promise を検出し、auto-progress の監視が未登録の場合に block する。
@@ -189,6 +214,16 @@ node tools/codex-do.mjs --prompt-file <指示> --cwd <対象> で大規模イン
 
 node tools/codex-do.mjs --prompt-file <指示> --cwd <対象> で実装を依頼。
 
+## bash-cd-chain-guard
+
+ONBOARDING §1.20 に従い、絶対パス、`git -C <dir>`、`npm --prefix <dir>`、またはツールの `--cwd` を使う。
+
+## vercel-deploy-target-guard
+
+- 正しい作業ディレクトリへ移動して、対象アプリのディレクトリから実行する。
+- `.vercel/project.json` のリンク先が誤っている場合は、`vercel link --project <名>` で正しい Vercel プロジェクトへリンクし直す。
+- Git リポジトリ名と Vercel プロジェクト名が異なる正当な構成は、`config/vercel-project-bindings.json` に正しい対応を追記する。
+
 ## shared-worktree-git-guard
 
 - `git add <自分のパス>` → `git commit -F <msg> -- <自分のパス>` で自分の変更を確定する。
@@ -250,6 +285,9 @@ effortLevel を medium/high、model を既定監督モデルに戻す。
 Workspace の URL は authuser=開く人のメール を付け、本文の同じ行か直前に「<同じメール> で開いてください」と書く。自分宛は userEmail、他人宛は共有済みの相手メール。script.google.com/home/ 系は例外。他サービスはアカウント名を直前の行に書いて URL を単独行に置き、既定と違う場合はシークレットウィンドウも指定。名簿にないログイン画面（auth./login./accounts./manager. 等、/device・/oauth・/login 等）と、手順で「開いて」と渡す URL も対象。アカウントは開いた後の行ではなく、URL と同じ行か直前の行に書く。ランチャーで開くなら tools/open-url-as.ps1 -Account <メール> -Url <URL>。
 
 ## decision-research-gate
+
+金さんへの判断依頼・提案には「長期：バックアップ失敗に気づける／手間：金さんの操作1回」のように両方を同じ行に書く。
+`[RESEARCH-OK]` でも照合は必要。照合行だけを省く場合は `[TWO-PRINCIPLES-OK: 理由を20文字以上で記載]` を添える。
 
 費用案の前に無料・既存経路を実測し、無料案を比較の先頭に置く。同じ応答に `[FREE-ALT-CHECKED: 調べた無料経路と結果（20文字以上）]` が必要。kim の課金指示があるときだけ `[PAID-OK: 「指示の引用」]`。RESEARCH-OKでは無料確認を免除しない。
 
@@ -396,6 +434,17 @@ PR のマージを人に頼む文（本文の「次に kim がすること」・
 
 SendUserFile、コードブロック内のローカルパス、チャット添付だけでは完了しない。形式ゲートの降格・一般 retry cap・close-steps より先に判定する。専用状態ファイルでセッションごとの連続 block を数え、3回後の4回目だけ警告付き pass（台帳 verdict: `deliverable-cap`）とする。合格または上限通過で連続数をリセットする。
 
+### 承認コンテキスト（2026-11-15 GridBeyond実害追加）
+承認・確認・選択を求める語（承認／よいですか／どれ／選んで／確認してください／OK／判断）と成果物語（パース・提案書・見積・スライド・メール本文・草案・PDF・画像・Doc等）が最終メッセージに出た場合、各成果物の行または直後2行以内に Drive/Docs の URL（authuser=開く人のメール付き）と「<メール> で開いてください」が無いと block する。
+- 案名だけの方針選択や見積金額の据え置き・値引きの判断、Claude 側の進行予定は承認対象の成果物に含めない。②・③の通常の確認依頼には既存の引き渡し検査が適用される。
+- 承認依頼のパース案梅竹松には各々のURLを書く。1本のURLを複数案のURLとして数えない。
+- 成果物ごとの実物URLが見つからなければ Drive へアップし直す。
+- 次の成果物・箇条書き・見出しに属するURLや例外理由は前の成果物に流用しない。提案書と見積など異なる成果物にも別URLが必要。同じファイルのURLの繰り返しは1件と数える。
+- `URLなし（理由: …）` は該当項目か直後2行以内の継続行に、空でない理由を明示する。承認対象にはアップロード失敗ログだけでは代用できない。
+- 引用（「」『』・Markdown引用ブロック）とコード内は承認検査の対象外。ただし既存のローカルファイル引渡し検査は維持する。
+- アカウント案内はURLの同じ行または前後1行に置く。authuserと案内のメールは一致させる。共有権限そのものはこのテキスト検査で検証できないため、既存の共有・読み戻し手順を先に実行する。
+- 既存ゲートと統合されており、ゲート名・GATE_CONTRACT・状態管理は共有。
+
 ## bg-turn-report-gate
 
 バックグラウンド完了通知の後は、成功／失敗とその証拠、次の自動進行を本文に書く。同じ通知ターン内で `node tools/notify-kim.mjs --kind info "<結果・証拠・次の自動進行>"` を実行し、`delivered: "session-inbox"`・`id`・`kind: "info"` の成功応答を確認する。直前の人の入力から10分以内は inbox 保存のみ免除される。`stop_hook_active` が真なら再ブロックしない。
@@ -427,3 +476,53 @@ claude.ai の「組織の指示」は3,000字上限。組織指示への追記�
 原因: 他レーンの連鎖出力・古い監視表示だけで停止や入金を断定した。
 直し方: `node tools/lane-doctor.mjs --probe`（個別は `--provider codex`）を実行し、lane-health.json の probedAt / viaChain=false / probeResult と一致する30分以内の `[LANE-PROBE: lane=codex at=<ISO時刻> direct=yes result=fail evidence=exit 1]` を本文に添える。全レーン停止には全対象の証拠が必要。実測不能は未確認と書く。Codex の単体確認は `CODEX_DO_CHEAP_FIRST=0 node tools/codex-do.mjs "Reply PONG" --kind implement --no-fallback`。稼働中の安いAIに直接渡し直し作業を続ける。引用行・コードは対象外、同一セッションのブロックは3回まで。
 配布: register-hooks の共通 stop-gate-runner、setup-manifest の実体検査、onboarding-sync の tools 再帰配布、gate-rollout-manifest の全席即時 deny。settings.json の直接編集は不要。
+
+## gemini-api-budget-gate
+
+Gemini API の予算停止中は `node tools/llm-ask.mjs --provider openrouter ...` を代替経路として使う。`gemini-api` の `--dry-run`、`--help`、`whoami`、`version`、`models` は予算停止中も常に実行できる。予算判断が必要な場合は kim-inbox へ送る。
+
+## tema-check-gate
+
+本文の依頼をAIで実行できるか調べ、できる作業は済ませる。本人作業だけが残る場合は候補2案・選択理由・手順数・読む量・追加連絡・所在/期限/順番・AI代行の可否を `[TEMA-CHECK]` に記録する。`node tools/tema-check.mjs --file <下書き> --kind send --save` を実行して合格を確かめる。人にしかできない依頼には根拠付き `[HUMAN-ONLY: 理由]` を付ける。記録は本文に紐付けて保存され、送信経路がタグを除去する。本文を直したら同じコマンドで検証・保存し直す。
+
+## progress-handoff-check
+
+停止理由・再開確認時刻・代替経路をkim-inboxと最終メッセージへ。決定済み社内連絡は整合性チェック後に送信・読み戻し。明示的送信禁止時は本文案をREPORTに残す。別アカウントの担当PCへ委譲可能なら即時実行し、再開確認はリセットより遅らせない。
+
+## unverified-checkable-fact-gate
+
+未確認と書く前や第三者への確認文へ入れる前に、Drive と Gmail を検索して結果を書く。
+同じ応答に `探した場所: Drive「<検索語>」n件、Gmail「<検索語>」n件` と記載する。
+文書・メールに存在しない種類の情報だけ `[UNVERIFIED-OK: <8文字以上の理由>]` で除外できる。
+
+## user-task-delegation-stop-gate
+
+購入・手配・支払い・予約・調査は相手に頼まず、AI が自分で行って結果だけを伝える文面へ直す。
+人にしかできないこと（現物の状態確認・現地作業・本人確認）だけ、`[HUMAN-ONLY: 理由]` を付けて依頼する。
+用件が混ざっている場合は、調達・購入・支払いの件を本文から外し、AI 側で片付けてから結果を伝える。
+
+## send-ledger
+
+`send-ledger.mjs execute` が送信を止めたときの復旧手順。
+
+止めたAIは `node tools/send-unblock.mjs start …` で手順を始め、送信まで担う（決まり R-024 の4〜8）。
+
+- block された理由を `state.json` の該当エントリ（`blockCode`・`blockedAt`・statusReason）で確認する。
+- **GATE_BLOCKED**: メール経路が DWD でないか、下書きと承認内容が一致しない。`node tools/send-ledger.mjs status` で台帳の状態を確認し、経路・下書き・承認を修正して `node tools/send-ledger.mjs execute <id>` を再実行する。
+- **APPROVAL_UNVERIFIED**: 承認が最新の kim 発言と一致しない。承認チャットで最新のやり取りを確認し、必要なら再承認を得る。
+- **SEND_ERROR / READBACK_MISSING**: Gmail API の一時エラーまたは送信実績の読み戻しが未完了。`node tools/send-ledger.mjs status` で確認後、次の watch 実行で再試行される。
+- **ADDRESS_UNRESOLVED**: 送信先アドレスが未解決。`node tools/send-ledger.mjs set-address <id> --to <addr> --by <名前>` でアドレスを設定する。
+- **BODY_MISMATCH**: 下書きの本文・宛先・件名が承認時と異なる。下書きを承認時の内容に修正して再実行する。
+- 不明なエラーは `state.json` の errors 配列と statusReason を確認する。
+
+## send-unblock
+
+送信ゲートで止めたAIが、解決策の提示から送信・送信済みの確認まで一貫して担うための手順と、放置の常時検出。チケットは `~/.claude/send-unblock/tickets.json`（`SEND_UNBLOCK_HOME` で上書き可）。
+
+- `node tools/send-unblock.mjs start --key <台帳IDか下書きID> --gate <名前> --code <CODE> --reason "<理由>"` でチケットを開き、5手順（propose→修正→confirm→approve→can-send→sent→verify）と送れる経路の棚卸しを出す。
+- `propose`（解決策を書く）→ `confirm`（金さんへ全文＋詰まった理由をカードで最終確認）→ `approve`（承認を記録。override は明示の上書き表現＋確認後＋金さん本人のときだけ）→ `can-send`（送る直前に送信済みフォルダを数える）→ `sent`（各宛先1回だけ）→ `verify`（送信済みフォルダの実物を数える）→ `report`。
+- 「送って」の2段階を区別する: 通常の「送って」は requiresRecheck=true（送る前にゲートを全部通し直す）。「チェックを承知で送れ」「今すぐ絶対におくれ」などの明示の上書き表現は、確認後・金さん本人のときだけ override（根拠を保存）。
+- 経路の棚卸し（`route`/`routes`）: グロボの送信カード・鍵経路のGmail・ふわのDWD・他PC・止めたAI自身の再送を `unchecked` で作る。確かめていない経路を「無い」と扱わない。可の経路が見つかったら、その場で金さんへ提示し実行に移す（数時間待たせない）。
+- 二重送信の防止: カード押下とチャット指示が重なっても各宛先1回だけ。`can-send --sent-count` で送信済みフォルダの実数を必須にする。
+- `watch --once` は `send-ledger.mjs watch` からも1周ごとに呼ばれる（sweep）。未完チケットの放置・承認済み未送信・未確認経路の放置を chase として検出し、ふわ宛ての outbox 文を作る。
+- `status` / `report` で状態と送信報告を確認する。

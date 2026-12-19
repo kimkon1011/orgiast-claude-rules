@@ -3,7 +3,52 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sweep, sweepExitCode, unknownRowsLine, fetchPending, normalizeItem, appConfig, appDirectory, issueState } from './feedback-zero-sweep.mjs';
+import { save, sweep, sweepExitCode, unknownRowsLine, fetchPending, normalizeItem, appConfig, appDirectory, issueState } from './feedback-zero-sweep.mjs';
+
+test('save は rename が1回目だけ EPERM ならリトライ後に成功する', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  const realRename=fs.renameSync;
+  try {
+    const file=path.join(dir,'test.json');let callCount=0;
+    save(file,{key:'value'},(src,dst)=>{callCount++;if(callCount===1){const e=new Error('EPERM');e.code='EPERM';throw e;}realRename(src,dst);});
+    assert.equal(callCount,2);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({key:'value'},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('save は rename が常に EPERM なら例外を投げる', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  try {
+    const file=path.join(dir,'test.json');
+    const error=Object.assign(new Error('EPERM'),{code:'EPERM'});
+    let callCount=0;
+    const stub=()=>{callCount++;throw error;};
+    assert.throws(()=>save(file,{x:1},stub),e=>e===error);
+    assert.equal(callCount,3);
+    assert.equal(fs.readFileSync(file+'.'+process.pid+'.tmp','utf8'),JSON.stringify({x:1},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('save は EBUSY と EACCES も再試行し、対象外のエラーは即時に投げる', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  try {
+    const file=path.join(dir,'test.json');
+    let callCount=0;
+    save(file,{x:1},(src,dst)=>{
+      callCount++;
+      if(callCount<3)throw Object.assign(new Error('locked'),{code:callCount===1?'EBUSY':'EACCES'});
+      fs.renameSync(src,dst);
+    });
+    assert.equal(callCount,3);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({x:1},null,2)+'\n');
+    const error=Object.assign(new Error('EIO'),{code:'EIO'});
+    callCount=0;
+    assert.throws(()=>save(file,{x:2},()=>{callCount++;throw error;}),e=>e===error);
+    assert.equal(callCount,1);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({x:1},null,2)+'\n');
+    assert.equal(fs.readFileSync(file+'.'+process.pid+'.tmp','utf8'),JSON.stringify({x:2},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
 
 test('Issue状態は一時失敗後に再試行して成功する', () => {
   const calls = [], sleeps = [];
@@ -73,6 +118,25 @@ function setup(items, { fail = false } = {}) {
 }
 const pending = [{ message_id: 'a1', app_name: 'テストアプリ', kind: 'bug', title: '壊れた', body: 'x' }];
 
+test('Issue化でリポジトリが参照できない場合は反映先と取得できたアカウントを表示する', async (t) => {
+  for (const login of ['runner', '']) {
+    const { home, opts, calls } = setup(pending);
+    t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+    opts.ensureIssue = () => { throw new Error("Issue lookup failed (GraphQL: Could not resolve to a Repository with the name 'o/r'.)"); };
+    opts.gh = (args) => {
+      // 事前 probe は通過し、Issue 作成時にだけ解決できないケース。
+      if (args[1] === 'repos/o/r') return { status: 0, stdout: '{}' };
+      assert.deepEqual(args, ['api', 'user', '-q', '.login']);
+      return login ? { status: 0, stdout: login+'\n' } : { status: 1, stdout: '' };
+    };
+    const result = await sweep(opts);
+    const expected = `Issue化失敗: 反映先 o/r を実行アカウント${login ? ' '+login : ''} が参照できない（招待待ち）`;
+    assert.deepEqual(result.rows[0].errors, [expected]);
+    assert.ok(calls.notify[0].includes(expected));
+    assert.equal(sweepExitCode(result), 1);
+  }
+});
+
 test('終了コードは正常な0件を成功とし、実際の失敗を維持する', () => {
   const empty = { dryRun: false, remaining: 0, unknown: 0, notification: { delivered: 'dm' } };
   const cases = [
@@ -86,10 +150,28 @@ test('終了コードは正常な0件を成功とし、実際の失敗を維持�
     ['0件・DM以外', { notification: { delivered: 'webhook' } }, 1],
     ['dry-run・残件あり・通知なし', { dryRun: true, remaining: 2, notification: { delivered: 'none' } }, 0],
     ['dry-run・取得失敗', { dryRun: true, unknown: 1 }, 1],
+    ['Issue完了・原票更新待ちのみはexit 0', { remaining: 3, unknown: 0 }, 0],
   ];
   for(const [name, overrides, expected] of cases) {
     assert.equal(sweepExitCode({ ...empty, ...overrides }), expected, name);
   }
+});
+
+test('Issue完了・原票の完了更新待ち のみの error は unknown に含めない', async () => {
+  const { home, opts } = setup([]);
+  try {
+    const app = { appName: 'test', status: '取得済', remaining: 3, errors: ['Issue完了・原票の完了更新待ち', 'Issue完了・原票の完了更新待ち'], queued: 0, deferred: 0 };
+    const result = { dryRun: false, remaining: 3, unknown: 0, rows: [app], notification: { delivered: 'dm' }, unassigned: false };
+    assert.equal(sweepExitCode(result), 0, '純粋な原票更新待ちは failure でない');
+    result.unknown = 1;
+    result.rows[0].errors = ['Issue完了・原票の完了更新待ち', '別のエラー'];
+    assert.equal(sweepExitCode(result), 1, '別のエラーが混在すれば failure');
+    result.remaining = 0;
+    result.unknown = 0;
+    result.rows[0].errors = [];
+    result.notification = { delivered: 'dm' };
+    assert.equal(sweepExitCode(result), 0, '残0かつunknown0かつDM成功ならexit 0');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
 test('0件でも必須設定欠落・完了通知の例外は失敗になる', async () => {
@@ -154,16 +236,17 @@ test('取得できない intake は 0 扱いにせず「未取得」として通
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('予算ゲートが deferred なら実装せず翌日へ繰り越す', async () => {
+test('利用上限ゲートが deferred なら実測の再開時刻を残す', async () => {
   const { home, opts, calls } = setup(pending);
   try {
-    const result = await sweep({ ...opts, gate: () => ({ deferred: true, reason: 'daily_limit' }) });
+    const retryAt = Date.now() + 60_000;
+    const result = await sweep({ ...opts, gate: () => ({ deferred: true, reason: 'codex_cooldown', retryAt }) });
     assert.equal(calls.exec, 0);
     assert.equal(result.rows[0].deferred, 1);
     const state = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'feedback-zero-state.json'), 'utf8'));
     const job = Object.values(state.jobs)[0];
     assert.equal(job.status, 'deferred');
-    assert.ok(job.retryAt > Date.now());
+    assert.equal(job.retryAt, retryAt);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
@@ -422,4 +505,83 @@ test('巡回設定が無い席では unknown_rows を1行へ畳む', () => {
   const rows=[{appName:'a',status:'未取得',errors:['url 参照キー未設定']},{appName:'b',status:'未取得',errors:['url 参照キー未設定']}];
   assert.equal(unknownRowsLine({unassigned:true,rows}),'sweep_skipped=この席に巡回設定（url 参照キー）が無いため担当外としてスキップ');
   assert.match(unknownRowsLine({unassigned:false,rows}),/^unknown_rows=a:url 参照キー未設定; b:/);
+});
+
+test('到達不能 repo は Issue 化をスキップし失敗扱いにしない', async () => {
+  const { home, opts, calls } = setup(pending);
+  const ghArgs = [];
+  try {
+    const result = await sweep({
+      ...opts,
+      gh: (args) => {
+        ghArgs.push(args);
+        if (args[0] === 'api' && String(args[1]).startsWith('repos/')) {
+          return { status: 1, stderr: 'HTTP 404: Not Found' };
+        }
+        return { status: 0, stdout: JSON.stringify({ state: 'OPEN', url: 'u', title: 't' }) };
+      },
+    });
+    assert.equal(calls.issue, 0);
+    assert.equal(calls.exec, 0);
+    assert.equal(result.rows[0].status, 'repo_unreachable');
+    assert.equal(result.rows[0].remaining, 1);
+    assert.match(result.rows[0].errors[0], /repo に届かない（o\/r・gh アカウントに権限なし or 名前違い）→Issue化スキップ/);
+    assert.equal(result.unknown, 0);
+    assert.equal(unknownRowsLine(result), '');
+    assert.equal(calls.notify.length, 1);
+    assert.match(calls.notify[0], /repo に届かない/);
+    assert.doesNotMatch(calls.notify[0], /Issue化失敗/);
+    assert.equal(sweepExitCode(result), 0);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('到達確認 probe は repo ごとに1回', async () => {
+  const items = [
+    { message_id: 'a1', app_name: 'テストアプリ', kind: 'bug', title: 't1', body: 'x' },
+    { message_id: 'a2', app_name: 'テストアプリ', kind: 'bug', title: 't2', body: 'x' },
+  ];
+  const { home, opts, calls } = setup(items);
+  const ghArgs = [];
+  try {
+    await sweep({
+      ...opts,
+      gh: (args) => {
+        ghArgs.push(args);
+        if (args[0] === 'api' && String(args[1]).startsWith('repos/')) {
+          return { status: 1, stderr: 'HTTP 404' };
+        }
+        return { status: 0, stdout: JSON.stringify({ state: 'OPEN', url: 'u', title: 't' }) };
+      },
+    });
+    const probes = ghArgs.filter(args => args[0] === 'api' && String(args[1]).startsWith('repos/'));
+    assert.equal(probes.length, 1);
+    assert.deepEqual(probes[0], ['api', 'repos/o/r']);
+    assert.equal(calls.issue, 0);
+    assert.equal(new Set(probes.map(args => args[1])).size, 1);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('到達可能 repo は従来どおり Issue 化する', async () => {
+  const { home, opts, calls } = setup(pending);
+  const ghArgs = [];
+  try {
+    const result = await sweep({
+      ...opts,
+      gh: (args) => {
+        ghArgs.push(args);
+        if (args[0] === 'api' && String(args[1]).startsWith('repos/')) {
+          return { status: 0, stdout: '{"id":1}' };
+        }
+        return { status: 0, stdout: JSON.stringify({ state: 'OPEN', url: 'u', title: 't' }) };
+      },
+    });
+    const probes = ghArgs.filter(args => args[0] === 'api' && String(args[1]).startsWith('repos/'));
+    assert.equal(probes.length, 1);
+    assert.equal(calls.issue, 1);
+    assert.equal(calls.exec, 1);
+    assert.equal(result.launched, 1);
+    assert.equal(result.rows[0].status, '取得済');
+    assert.deepEqual(result.rows[0].errors, []);
+    assert.equal(result.unknown, 0);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });

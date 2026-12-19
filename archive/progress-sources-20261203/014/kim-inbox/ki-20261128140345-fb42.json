@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261128140345-fb42",
+  "createdAt": "2026-11-28T14:03:45.126Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T14:03:45.126Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-28T14:03:45.126Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "014DELL: 操作を止める画面 title:アプリケーション エラー を1件検出。終了を試みました。直前の候補: wininit.exe(PID 1108)、csrss.exe(PID 1028)、smss.exe(PID 760)。証拠: C:\\Users\\USER\\.claude\\logs\\stuck-dialog\\2026-11-28.jsonl\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 ba556f4c25c7b3e42f96）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

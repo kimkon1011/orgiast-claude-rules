@@ -10,11 +10,28 @@ import { notifyKim, KIM_DISCORD_USER_ID } from './notify-kim.mjs';
 const DAY = 86400000;
 const homeDir = () => process.env.ORGIAST_HOME || os.homedir();
 function readRollout() { try { return JSON.parse(fs.readFileSync(path.join(toolsDir, 'gate-rollout-manifest.json'), 'utf8')); } catch { return { gates: {} }; } }
+function readKeepDeny(file = process.env.ORGIAST_GATE_KEEP_DENY_FILE || path.join(repoDir, 'config', 'gate-keep-deny.json')) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(parsed?.keepDeny) ? new Set(parsed.keepDeny) : null;
+  } catch { return null; }
+}
 // ホスト名はテストから固定できるようにする。pilotHosts 判定が実行機のホスト名に依存すると、
 // 同じテストが kim-PC では pass、CI では fail になる(2026-10-10 実測)。
 const hostName = () => process.env.ORGIAST_HOSTNAME || os.hostname();
-export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), hostname = hostName(), now = Date.now() } = {}) {
+export function rolloutMode(name, { manifest = readRollout(), home = homeDir(), hostname = hostName(), now = Date.now(), keepDenyFile } = {}) {
+  // 金さん 2026-12-15 10:42 決定。正本が読めた場合は、不可逆操作の15件以外を
+  // legacy / pilot / immediatePolicy / rule-enforcement より先に警告へ格下げする。
+  // 読めない場合だけ、従来判定へ戻して安全側に倒す。
+  const keepDeny = readKeepDeny(keepDenyFile);
+  if (keepDeny && !keepDeny.has(name)) return 'warn';
   const entry = manifest?.gates?.[name];
+  if (name === 'claim-gate-stop' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === 'カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める') return 'deny';
+  if (['grobo-exec-gate', 'rules-write-gate'].includes(name) && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否') return 'deny';
+  if (name === 'progress-handoff-check' && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-12-02 金さん: 停止未報告・社内連絡未送信・PC委譲先送りを差し戻す') return 'deny';
+  if (name === 'user-code-input-gate' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === '2026-11-25 kim 指示: AI で回避できるコード入力を user に頼まない') return 'deny';
   if (name === 'pdf-deliverable-visual-gate' && entry?.rollout === 'deny'
     && entry.immediatePolicy === '2026-11-15 user 指示: 全席でPDF納品前に描画後の全ページ目視を必須化') return 'deny';
 if (name === 'mail-send-approval-gate' && entry?.rollout === 'deny' && entry.immediatePolicy === '2026-11-05 kim 承認: 組織指示11 メール送信は本文確認＋明示承認後のみ') return 'deny';
@@ -49,6 +66,9 @@ if (name === 'mail-send-approval-gate' && entry?.rollout === 'deny' && entry.imm
     && entry.immediatePolicy === '2026-11-17 user 指示: 組織指示案の全体字数実測を Stop で必須化') return 'deny';
   if (name === 'shared-worktree-git-guard' && entry?.rollout === 'deny'
     && entry.immediatePolicy === '2026-11-21 user 指示: 共有作業ツリーで他セッションの変更を巻き込む Git 操作を拒否') return 'deny';
+  // 本番の取り違えは業務直結かつ事故席が pilot 外のため、初受信・非pilot PC も即時deny。
+  if (name === 'vercel-deploy-target-guard' && entry?.rollout === 'deny'
+    && entry.immediatePolicy === '2026-12-10 実害: 学会アプリ本番が別アプリ（assign-app）のビルドで約14時間上書きされた') return 'deny';
   if (entry?.legacy === true && entry.rollout === 'deny') return 'deny';
   const isPilot = Array.isArray(manifest?.pilotHosts) && manifest.pilotHosts.some(host => sameFleetPc(host, hostname));
   if (entry?.pilotDeny === true && isPilot) return 'deny';
@@ -94,7 +114,7 @@ export async function reportGate(contract, verdict, statuses, { home = homeDir()
   try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify({ name, verdict, statuses, delivery: 'pending' }), { flag: 'wx', mode: 0o600 }); }
   catch { return { delivered: 'suppressed' }; }
   let result;
-  try { result = await notify(line, { home, userId: KIM_DISCORD_USER_ID, plainJa: false, source: 'gate-report', signal: AbortSignal.timeout(2000), fleetFallback: true }); }
+  try { result = await notify(line, { home, userId: KIM_DISCORD_USER_ID, kind: 'info', plainJa: false, source: 'gate-report', signal: AbortSignal.timeout(2000), fleetFallback: true }); }
   catch { result = { delivered: 'none' }; }
   try { fs.writeFileSync(file, JSON.stringify({ name, verdict, statuses, delivery: result.delivered }), { mode: 0o600 }); } catch {}
   if (result.delivered === 'none') process.stderr.write(`[gate-report] ${name}: 通報未達（ローカル記録済み）。node tools/keyserve-status.mjs --json\n`);

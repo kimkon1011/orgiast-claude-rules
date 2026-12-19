@@ -443,6 +443,11 @@ for (const [name, change, expected] of [
   ['thirty minute watch with bounded execution passes', { cadence: true, intervals: [30] }, 'OK'],
   ['unknown repetition interval must be repaired', { cadence: true }, 'NG'],
   ['execution longer than interval must be repaired', { cadence: true, intervals: [30], executionMinutes: 55 }, 'NG'],
+  ['old direct hourly action must be migrated to bootstrap', { requiredActionPattern: 'nightly-bootstrap\\.ps1.*--hourly' }, 'NG'],
+  ['expected action pattern accepts matching arguments', { requiredActionPattern: 'stall-sweeper\\.mjs.*--apply' }, 'OK'],
+  ['expectDisabled skips maxRunAgeHours so intentionally disabled tasks stay OK', { age: 60, expectDisabled: true, state: 'Disabled' }, 'OK'],
+  ['expectDisabled rejects an enabled task', { expectDisabled: true, state: 'Ready' }, 'NG'],
+  ['expectDisabled with unknown state stays OK', { expectDisabled: true, state: '' }, 'OK'],
 ]) {
   test(`scheduled-task: ${name}`, (t) => {
     const home = temp('setup-task-info-');
@@ -453,10 +458,11 @@ for (const [name, change, expected] of [
     const script = path.join(home, 'space dir', 'stall-sweeper.mjs');
     write(wrapper, 'wrapper');
     if (!change.missing) write(script, 'script');
-    const spec = { name: 'TestTask', ...(change.legacy ? {} : { requireActionTarget: true, maxRunAgeHours: 50 }), ...(change.cadence ? { maxIntervalMinutes: 30 } : {}) };
+    const spec = { name: 'TestTask', ...(change.legacy ? {} : { requireActionTarget: true, maxRunAgeHours: 50 }), ...(change.cadence ? { maxIntervalMinutes: 30 } : {}), ...(change.requiredActionPattern ? { requiredActionPattern: change.requiredActionPattern } : {}), ...(change.expectDisabled ? { expectDisabled: true } : {}) };
     write(mf, JSON.stringify(manifest([item('task:test', 'scheduled-task', spec)])));
     write(fixture, JSON.stringify(change.absent ? {} : { TestTask: {
       registered: change.registered ?? true,
+      state: change.state ?? 'Ready',
       intervals: change.intervals, executionMinutes: change.executionMinutes ?? 29,
       actions: [`wscript.exe //nologo "${wrapper}" "C:\\Program Files\\nodejs\\node.exe" "${script}" "--apply"`],
       lastRunTime: change.lastRunTime ?? new Date(Date.now() - (change.age ?? 1) * 3600000).toISOString(),
@@ -523,4 +529,16 @@ test('owner recipient verifier accepts the actual SessionStart dispatch command'
   assert.equal(registered.status, 0, registered.stderr);
   const verified = run(['--verify', '--home', home, '--manifest', mf]);
   assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+});
+
+test('canonical notice passes live rule verifiers; missing notice still fails', () => {
+  const home = temp('setup-canonical-'), mf = path.join(home, 'manifest.json');
+  const actual = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json')));
+  const ids = ['rules:claude-md-mission', 'rules:mission-doc', 'rules:discord-dm-line'];
+  write(mf, JSON.stringify(manifest(actual.items.filter(x => ids.includes(x.id)))));
+  const notice = fs.readFileSync(path.join(toolsDir, '../CLAUDE.md.template'), 'utf8');
+  for (const file of ['CLAUDE.md', 'orgiast-mission.md']) write(path.join(home, '.claude', file), notice);
+  assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 0);
+  write(path.join(home, '.claude/CLAUDE.md'), 'unrelated content');
+  assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 1);
 });

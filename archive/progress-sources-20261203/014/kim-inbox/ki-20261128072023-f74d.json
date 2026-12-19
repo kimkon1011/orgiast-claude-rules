@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261128072023-f74d",
+  "createdAt": "2026-11-28T07:20:23.607Z",
+  "sessionId": "7d5f6fae-df77-41b1-9453-2ca88637a153",
+  "dedupeKey": "7d5f6fae-df77-41b1-9453-2ca88637a153",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T07:20:23.607Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜[CLAUDE-IMPL-OK] このPC（014）の Claude Code。\n理由: Previous attempt to run Claude Code CLI failed due to expired OAuth session, preventing any further git operations.\n確認事項: User should re‑authenticate the Claude Code CLI (e.g., run `claude login` or refresh the OAuth token) so that git fetch/pull and subsequent steps can be executed.",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

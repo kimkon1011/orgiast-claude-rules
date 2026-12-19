@@ -1,0 +1,20 @@
+{
+  "id": "ki-20261118213011-c3c0",
+  "createdAt": "2026-11-18T21:30:11.404Z",
+  "dedupeKey": "morning-session-sweep:DELL:2026-11-19",
+  "repeatCount": 1,
+  "lastAt": "2026-11-18T21:30:11.404Z",
+  "kind": "info",
+  "source": "morning-session-sweep",
+  "from": "DELL",
+  "text": "早朝セッション巡回（DELL）: kim 待ち 2件／作業途中 3件／外部待ち 0件（計 5件）\n・014｜L&B様の明日（11/19）の提案書を探して渡す｜kim 待ち｜期限: なし｜L&B様の明日の提案書出して\n・014｜TangoMuto 様（270203TGM）の Reブース 3会場分の見積を作り｜kim 待ち｜期限: なし｜GPTバージョンの手前のトラス途中で途切れてるんだけど直せる？\n・014｜未確定です。着手できる候補が残りませんでした。｜作業途中｜期限: なし｜STANDAGE 送信可\n・014｜クラフトフィックス回収の引き継ぎドキュメントを読み、6章の1（大阪8件・東京の退｜作業途中｜期限: なし｜送って\n・014｜営業自動化アプリを見て、ブースでアプローチすべき先・返信すべき先・連絡すべき先を｜作業途中｜期限: なし｜スプレッドシートは全部返信文をつくって\nナレッジ同期: 昨日の吸い上げ 0件・統合 0件・ゲート化候補 0件・未同期PC 0台\n自動実行の未クローズ 46件（kim の対応不要）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -12,6 +12,9 @@ import { acknowledgeRecovery, journalPrompt, markJournal } from './prompt-journa
 import { dedupeContext } from './lib/context-dedupe.mjs';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { createReclaimDirectory, removeReclaimDirectory } from './lib/reclaim-lock.mjs';
+import { isScheduledWake, recordScheduledWake } from './lib/inbox-display-policy.mjs';
+
+process.env.ORDER_VIA_HOOK = '1';
 
 export function matches(matcher, event, input) {
   if (!matcher || matcher === '*') return true;
@@ -38,11 +41,14 @@ export function mergeResults(event, results, { home, sessionId } = {}) {
     };
     if ((result.timedOut && !(result.name === 'kim-inbox.mjs' && result.contextComplete)) || result.skipped || ![0, 2].includes(result.status)) continue;
     const out = parseOutput(result.stdout), specific = out?.hookSpecificOutput;
+    const blockReason = () => [specific?.permissionDecisionReason, out?.reason, result.stderr]
+      .map(value => String(value ?? '').trim()).find(Boolean) || 'Hook blocked the operation';
     if (result.status === 2) {
-      reasons.push(String(result.stderr || out?.reason || 'Hook blocked the operation').trim());
+      reasons.push(blockReason());
+      if (specific?.additionalContext) addContext(specific.additionalContext);
       legacyBlock = true;
     } else {
-      if (specific?.permissionDecision === 'deny' || out?.decision === 'block') reasons.push(specific?.permissionDecisionReason || out.reason || 'Hook blocked the operation');
+      if (specific?.permissionDecision === 'deny' || out?.decision === 'block') reasons.push(blockReason());
       if (specific?.additionalContext) addContext(specific.additionalContext);
       if (typeof specific?.sessionTitle === 'string' && specific.sessionTitle.trim() && ['SessionStart', 'UserPromptSubmit'].includes(event)) sessionTitle = specific.sessionTitle;
       if (!out && result.stdout?.trim() && ['SessionStart', 'UserPromptSubmit', 'PostToolUse'].includes(event)) addContext(result.stdout.trim());
@@ -192,13 +198,52 @@ function workerSlot(options) {
     },
   };
 }
+export function looksLikePowerShell(command) {
+  if (typeof command !== 'string') return false;
+  const value = command.trim();
+  if (!value) return false;
+  return /^(?:(?:[^\s"']*[\\/])?(?:pwsh|powershell)(?:\.exe)?)(?:\s|$)/i.test(value)
+    || /^(?:\$env:|\$OutputEncoding\b|\[Console\]::|\[System\.)/i.test(value)
+    || /^(?:Get|Set|New|Add|Clear|Close|Copy|Enter|Exit|Export|Find|Format|Import|Invoke|Join|Measure|Move|Open|Out|Pop|Push|Read|Receive|Remove|Rename|Reset|Resolve|Restart|Resume|Save|Select|Send|Show|Sort|Split|Start|Stop|Suspend|Test|Trace|Update|Wait|Where|Write)-[A-Za-z][\w-]*(?:\s|$)/i.test(value)
+    || /^-(?:NoProfile|ExecutionPolicy)(?:\s|$)/i.test(value);
+}
+function findPowerShell(env = process.env) {
+  const pathValue = env?.PATH || env?.Path || env?.path || '';
+  const extensions = process.platform === 'win32'
+    ? String(env?.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';') : [''];
+  for (const name of ['pwsh', 'powershell']) {
+    for (const directory of pathValue.split(path.delimiter).filter(Boolean)) {
+      for (const extension of extensions) {
+        const candidate = path.join(directory, name + extension.toLowerCase());
+        const alternatives = process.platform === 'win32' ? [candidate, path.join(directory, name + extension.toUpperCase())] : [candidate];
+        for (const file of alternatives) {
+          try {
+            fs.accessSync(file, process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK);
+            return file;
+          } catch {}
+        }
+      }
+    }
+  }
+  return null;
+}
+function powerShellFragmentExecutable(hook, options) {
+  const parts = tokens(hook.command);
+  const explicit = /(?:^|[\\/])(?:pwsh|powershell)(?:\.exe)?$/i.test(parts[0]);
+  if (explicit || !looksLikePowerShell(hook.command)) return undefined;
+  return findPowerShell(options.env);
+}
 function spawnExternal(hook, options) {
   const parts = tokens(hook.command);
   const powershell = /(?:^|[\\/])(?:pwsh|powershell)(?:\.exe)?$/i.test(parts[0]);
-  return powershell ? spawn(parts[0], parts.slice(1), { ...options, windowsHide: true })
+  if (powershell) return spawn(parts[0], parts.slice(1), { ...options, windowsHide: true });
+  const executable = powerShellFragmentExecutable(hook, options);
+  return executable
+    ? spawn(executable, ['-NoProfile', '-Command', hook.command], { ...options, windowsHide: true })
     : spawn(hook.command, { ...options, windowsHide: true, shell: true });
 }
 function detachedHook(hook, raw, home, options) {
+  if (powerShellFragmentExecutable(hook, options) === null) return { status: 0, skipped: 'powershell-unavailable' };
   const command = process.platform === 'win32' ? hook.command.toLowerCase() : hook.command;
   const key = createHash('sha256').update(command).digest('hex');
   const dir = path.join(home, '.claude', 'hook-metrics', 'detached');
@@ -246,6 +291,9 @@ function detachedHook(hook, raw, home, options) {
   } finally { removeReclaimDirectory(claim); }
 }
 function externalHook(hook, raw, timeoutMs, options) {
+  if (powerShellFragmentExecutable(hook, options) === null) {
+    return Promise.resolve({ status: 0, stdout: '', stderr: '', skipped: 'powershell-unavailable' });
+  }
   return new Promise(resolve => {
     const child = spawnExternal(hook, { env: options.env, stdio: 'pipe' });
     options.onSpawn?.(child, hook);
@@ -277,8 +325,11 @@ export async function dispatch(event, raw, options = {}) {
     appendMetrics(home, metrics);
     return { ...mergeResults(event, []), metrics, results: [] };
   }
-  const journalId = event === 'UserPromptSubmit' ? journalPrompt(input, { home }) : undefined;
+  if (event === 'PostToolUse') recordScheduledWake(input, { home });
   // The CLI event is authoritative, even if a client omitted hook_event_name.
+  // Consume once before fan-out so every child sees the same classification.
+  if (event === 'UserPromptSubmit') input.scheduledWake = isScheduledWake(input, { home });
+  const journalId = event === 'UserPromptSubmit' && !input.scheduledWake ? journalPrompt(input, { home }) : undefined;
   raw = JSON.stringify({ ...input, hook_event_name: event });
   const start = Date.now();
   const repo = options.repo || defaultRepo;

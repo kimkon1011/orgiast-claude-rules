@@ -84,7 +84,14 @@
       "lane": "codex"
     },
     "general": {
-      "lane": "llm-ask"
+      "lane": "llm-ask",
+      "provider": "deepseek",
+      "model": "deepseek/deepseek-v4-flash",
+      "fallback": {
+        "provider": "openrouter",
+        "model": "openai/gpt-oss-120b"
+      },
+      "_note": "2026-12-19 使用量監査: general の想定レーン未定義で全件が想定外扱い・kimi-k3 へ237件流入のため deepseek-v4-flash を既定化"
     }
   },
   "claudeOnly": [

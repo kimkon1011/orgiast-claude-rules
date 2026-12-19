@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "description": "Built-in site section prompt templates for AI-powered UI reproduction",
+  "created": "2026-12-17",
+  "source": "docs/ai-news-x0174-site-section-prompt-copy-ui.md",
+  "categories": {
+    "hero": {
+      "label": "ヒーローセクション",
+      "description": "ページ最上部のメインビジュアル・キャッチコピー"
+    },
+    "gallery": {
+      "label": "ギャラリーセクション",
+      "description": "画像一覧・ポートフォリオ表示"
+    },
+    "cases": {
+      "label": "事例紹介セクション",
+      "description": "ケーススタディ・実績紹介"
+    },
+    "testimonials": {
+      "label": "お客様の声セクション",
+      "description": "テスティモニアル・お客様の声"
+    },
+    "cta": {
+      "label": "CTA/お問い合わせセクション",
+      "description": "アクション喚起・問い合わせフォーム"
+    },
+    "pricing": {
+      "label": "料金表セクション",
+      "description": "価格プラン・料金比較"
+    },
+    "features": {
+      "label": "特徴・サービス紹介セクション",
+      "description": "サービスの特徴・強み"
+    },
+    "footer": {
+      "label": "フッターセクション",
+      "description": "サイト最下部のフッター"
+    },
+    "about": {
+      "label": "会社概要・Aboutセクション",
+      "description": "会社情報・ミッション"
+    },
+    "process": {
+      "label": "制作フローセクション",
+      "description": "作業の流れ・工程説明"
+    }
+  },
+  "site_types": {
+    "event_booth": {
+      "label": "展示会ブース制作会社",
+      "description": "展示会・イベントブース制作会社向けテンプレート"
+    },
+    "design_firm": {
+      "label": "デザイン会社",
+      "description": "デザイン・クリエイティブ会社向け"
+    },
+    "corporate": {
+      "label": "コーポレートサイト",
+      "description": "一般的な企業サイト向け"
+    },
+    "saas": {
+      "label": "SaaS/Webサービス",
+      "description": "SaaS製品のランディングページ向け"
+    }
+  },
+  "sections": {
+    "event-booth-hero": {
+      "category": "hero",
+      "siteType": "event_booth",
+      "tags": ["full-width", "overlay", "cta-button"],
+      "description": "展示会ブース制作会社向けフルスクリーンヒーロー。背景画像の上にキャッチコピーとCTAボタンを重ねる。",
+      "prompt": "Generate a full-screen hero section for an exhibition booth construction company. Layout: full-viewport-height background image with dark overlay (rgba(0,0,0,0.5)). Center-aligned content with: a large headline (48px/3rem, bold, white), a subtitle (20px/1.25rem, light gray, max-width 600px), and two CTA buttons (primary: filled accent color, secondary: outlined white). Navigation bar at top with logo (left) and nav links (right). Responsive: mobile stacks vertically with hamburger menu. The background image should be a placeholder comment /* HERO_BG_IMAGE_URL */ for easy replacement."
+    },
+    "booth-gallery": {
+      "category": "gallery",
+      "siteType": "event_booth",
+      "tags": ["masonry", "lightbox", "filter"],
+      "description": "展示会ブースの施工事例ギャラリー。フィルター機能付きで実績画像を一覧表示。",
+      "prompt": "Generate a gallery section for showcasing exhibition booth construction projects. Layout: 3-column responsive grid (1-column on mobile, 2 on tablet). Each card contains: a project image (16:9 aspect ratio, rounded corners 8px), project title (18px, semibold), client name (14px, gray), and a 'View details' link. Top of section has category filter buttons (All, Trade Show, Corporate Event, Pop-up) that filter the grid with smooth transition (0.3s ease). Loading state: skeleton placeholders. Image placeholders marked as /* GALLERY_IMAGE_N_URL */ for replacement. Hover effect: slight scale(1.02) with shadow elevation."
+    },
+    "case-study": {
+      "category": "cases",
+      "siteType": "event_booth",
+      "tags": ["stats", "results", "before-after"],
+      "description": "展示会ブース施工の成功事例。数値実績とビフォーアフターを掲載。",
+      "prompt": "Generate a case study section for exhibition booth project results. Layout: alternating left-right content blocks (image | text). Each case includes: client logo (placeholder), project title, a 2-line description, key metrics row (3-4 stats with numbers like '40% increase', '200 sqm', '3 days setup'), and a testimonial quote from the client. Add a 'View full case' link to bottom. Background: light gray section with white cards. Stats should be prominent (32px bold numbers with labels below). Responsive: on mobile, image stacks above text."
+    },
+    "testimonial-carousel": {
+      "category": "testimonials",
+      "siteType": "event_booth",
+      "tags": ["carousel", "quote", "avatar"],
+      "description": "お客様の声をカルーセル表示。会社ロゴ付きで信頼性を演出。",
+      "prompt": "Generate a testimonials carousel section for a service company. Layout: centered heading ('What Our Clients Say'), then a horizontal carousel with left/right navigation arrows and dot indicators. Each testimonial card (white background, border-radius 12px, shadow) contains: client avatar (circle, 64px, placeholder), client name (16px semibold), company name (14px gray), star rating (5 stars), and quote text (16px, italic, max 3 lines with ellipsis overflow). Auto-rotate every 5 seconds with pause-on-hover. Smooth slide transition (0.5s ease-in-out)."
+    },
+    "service-features": {
+      "category": "features",
+      "siteType": "event_booth",
+      "tags": ["icon-grid", "3-column", "icon-cards"],
+      "description": "展示会ブース制作のサービス特徴を3カラムのアイコンカードで表示。",
+      "prompt": "Generate a features/services section for an exhibition services company. Layout: 3-column responsive grid of feature cards (1-column on mobile, 2 on tablet). Each card has: a large icon (64px, accent color, using SVG icons or emoji), title (20px bold), description (15px, max 2 lines), and optional 'Learn more' link. Total 6 features arranged in 2 rows. Section has a soft gradient background. Cards have white background, 16px padding, 12px border-radius, subtle shadow. Hover: card lifts 4px with shadow increase. Icons represented as placeholder comments /* ICON_PLACEHOLDER_NAME */."
+    },
+    "cta-booth-inquiry": {
+      "category": "cta",
+      "siteType": "event_booth",
+      "tags": ["form", "contact", "inquiry"],
+      "description": "展示会ブース制作の問い合わせCTA。フォームとアクション喚起メッセージ。",
+      "prompt": "Generate a CTA/inquiry section for an exhibition booth builder. Layout: split into two columns (on desktop). Left: compelling headline ('Ready to make your mark at the next exhibition?'), supporting text (16px), and a bullet list of what client gets (free consultation, 3D draft, quote). Right: a simple contact form with fields (Name, Company, Email, Phone, Event name, Message), a submit button (full-width, accent color), and trust indicators (lock icon + 'Your information is secure'). Background: dark section with accent color accents. Mobile: form stacks below text."
+    },
+    "process-flow": {
+      "category": "process",
+      "siteType": "event_booth",
+      "tags": ["timeline", "steps", "numbered"],
+      "description": "展示会ブース制作の流れを4〜5ステップのタイムラインで表示。",
+      "prompt": "Generate a process/timeline section showing how an exhibition booth project flows. Layout: horizontal timeline on desktop with 5 steps connected by a line, vertical timeline on mobile. Each step: step number (circle, 48px, accent color background, white number), step title (18px bold), step description (14px, max 2 lines), and estimated duration tag ('Week 1', 'Day 3', etc.) below. Steps: 1. Consultation, 2. Design Proposal, 3. Production, 4. Setup, 5. Follow-up. Section has light background, center-aligned heading ('How We Work'). Responsive: desktop horizontal, mobile vertical with left-aligned dots."
+    },
+    "stats-counter": {
+      "category": "about",
+      "siteType": "event_booth",
+      "tags": ["numbers", "achievements", "counter"],
+      "description": "会社の実績数値（施工数・年数・スタッフ数など）を大きく表示。",
+      "prompt": "Generate a statistics/achievements section for a company. Layout: 4-column grid of large numbers (1-2 columns on mobile). Each stat: a large number (48px bold, accent color), a label below (16px, uppercase, letter-spacing), and a small descriptive text. Stats examples: '500+' (Projects Completed), '15' (Years Experience), '50+' (Team Members), '98%' (Client Satisfaction). The numbers should be displayed as static text (not animated counter to keep it simple). Background: dark section with subtle pattern overlay. Center heading: 'By the Numbers'."
+    }
+  }
+}

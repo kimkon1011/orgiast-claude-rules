@@ -1,3 +1,4 @@
+import { assertWarnAndFallback } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { judge, proseOf } from './org-instructions-char-gate.mjs';
@@ -101,7 +102,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { rolloutMode } from './gate-runtime.mjs';
 
 function runGate(input) {
   const result = spawnSync(process.execPath, [fileURLToPath(new URL('./org-instructions-char-gate.mjs', import.meta.url))], {
@@ -138,5 +138,5 @@ test('配布登録と全席での block 設定が揃っている', () => {
   assert.equal(item.spec.hookEvent, 'Stop');
   assert.equal(item.spec.hookRunner, 'gate-hook-runner.mjs');
   const manifest = read('./gate-rollout-manifest.json');
-  assert.equal(rolloutMode('org-instructions-char-gate', { manifest, hostname: 'non-pilot-test-host' }), 'deny');
+  assertWarnAndFallback('org-instructions-char-gate', { manifest, hostname: 'non-pilot-test-host' }, 'deny');
 });

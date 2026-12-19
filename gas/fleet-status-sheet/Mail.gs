@@ -42,14 +42,14 @@ function fleetMailSameAddress(a, b) {
   const left = _fleetMailCellText_(a);
   const right = _fleetMailCellText_(b);
   if (left === right) return true;
-  return /^\d+$/.test(left) && /^\d+$/.test(right) && Number(left) === Number(right);
+  return /^\d+$/.test(left) && /^\d+$/.test(right) && left.replace(/^0+(?=\d)/, '') === right.replace(/^0+(?=\d)/, '');
 }
 function fleetMailMatches(mail, label, hostname, now, legacy) {
   // Broadcast replies set done as usual, but must not consume delivery to other PCs.
   return (mail.status === 'new' || (mail.to === 'all' && ['delivered', 'seen', 'done'].indexOf(mail.status) >= 0)) &&
     Date.parse(mail.expiresAt) > now && !!mail.to &&
     (mail.to === 'all' || fleetMailSameAddress(label, mail.to) || String(hostname || '').toLowerCase() === mail.to.toLowerCase() ||
-      (legacy && (String(label || '').indexOf(mail.to) >= 0 || String(hostname || '').toLowerCase().indexOf(mail.to.toLowerCase()) >= 0)));
+      (legacy && !/^\d+$/.test(String(label || '')) && (String(label || '').indexOf(mail.to) >= 0 || String(hostname || '').toLowerCase().indexOf(mail.to.toLowerCase()) >= 0)));
 }
 function fleetMailPrunable(mail, now) {
   return ['done', 'expired'].indexOf(mail.status) >= 0 && Date.parse(mail.createdAt) < now - 30 * 86400000;

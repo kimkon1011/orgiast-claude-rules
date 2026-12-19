@@ -109,6 +109,12 @@
       "reason": "014で毎晩の案件一覧の作成と抜けの照合を行い gb-reports と kim-inbox へ書くタスク。複数PC登録は同じファイルの上書き競合と kim-inbox の重複になるため運用PC限定"
     },
     {
+      "path": "tools/register-order-format-guard.ps1",
+      "scope": "kim-only",
+      "step": "task:order-format-guard",
+      "reason": "011と018の2台だけで5分ごとに動かす（スクリプトのValidateSetも011/018限定）。全PCで動かすとDriveのorderファイルへ同時に書いて競合するため明示登録のみ"
+    },
+    {
       "path": "tools/register-catch-and-act.ps1",
       "scope": "kim-only",
       "step": "task:catch-and-act",

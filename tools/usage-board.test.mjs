@@ -66,3 +66,7 @@ test('道Bを環境変数から一時ディレクトリで探索する', () => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'usage-board-')); const old=process.env.GBREPORTS_DESKTOP_DIR;
   try { process.env.GBREPORTS_DESKTOP_DIR=dir; assert.equal(discoverDriveDesktopDir(),dir); } finally { if(old===undefined) delete process.env.GBREPORTS_DESKTOP_DIR; else process.env.GBREPORTS_DESKTOP_DIR=old; }
 });
+test('ISO のリセット時刻（UTC）も JST に直して相方を判定する', () => {
+  const r = judge('004', { account: 'nishi@orgiast.jp', lastKnownResetAt: '2026-12-22 18:00:00 JST' }, { pc:'019', account: 'nishi@orgiast.jp', weekPct:19, weekResetAt:'2026-12-22T09:00:00+00:00', takenAt:'2026-12-19 00:20 JST' }, paths, { now });
+  assert.equal(r.status, '当日値（相方 019）');
+});

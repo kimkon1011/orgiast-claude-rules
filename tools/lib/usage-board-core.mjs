@@ -404,7 +404,14 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
         const ownReset = data.weekResetAt || data.lastKnownResetAt;
         const bothReset = ownReset && partnerData.weekResetAt;
         // 書き方の違い（秒・注記の有無）を無視し、日付と時:分で比べる
-        const resetKey = s => String(s).match(/\d{4}[-/]\d{2}[-/]\d{2}\s+\d{2}:\d{2}/)?.[0].replace(/\//g, '-').replace(/\s+/, ' ') ?? String(s);
+        // ISO（UTC・オフセット付き）は JST に直してから比べる（usage-beat はリセット時刻を ISO で持つ）
+        const resetKey = s => {
+          const str = String(s);
+          if (/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str) && !Number.isNaN(Date.parse(str))) {
+            return new Date(Date.parse(str) + JST_OFFSET * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+          }
+          return str.match(/\d{4}[-/]\d{2}[-/]\d{2}\s+\d{2}:\d{2}/)?.[0].replace(/\//g, '-').replace(/\s+/, ' ') ?? str;
+        };
         if (!bothReset || resetKey(ownReset) === resetKey(partnerData.weekResetAt)) {
           row.status = `当日値（相方 ${partnerData.pc}）`;
           row.weekPct = partnerData.weekPct;

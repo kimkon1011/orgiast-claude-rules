@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { classifyKimReply } from './send-approval.mjs';
 
 export function readEvidence(input) {
   const rows = input.transcript ?? fs.readFileSync(input.transcript_path, 'utf8').split(/\r?\n/).filter(Boolean).map(line => { try { return JSON.parse(line); } catch { return null; } });
@@ -15,6 +16,7 @@ export function human(e) {
 }
 export function approved(text, kind) {
   const s = text.trim();
+  if (kind === 'mail' && ['IDENTITY_ONLY', 'DATETIME_ONLY', 'QUESTION', 'REJECT', 'EDIT_REQUEST'].includes(classifyKimReply(s).kind)) return false;
   if (/送らないで|送信しないで|消さないで|削除しないで|まだ送らない|待って|やめて|取り消し|取消|禁止|不可|ダメ|駄目|\bNG\b|(?:よい|いい)か(?:[?？]?$|確認)|ません|(?:OK|はい|承認)(?:では|じゃ)?ない|\b(?:not|no|don't|stop)\b/i.test(s)) return false;
   if (kind === 'mail' && /おくらないで|まだおくらない/.test(s)) return false;
   // Reaffirming a send instruction may be a question; revocations above still win.

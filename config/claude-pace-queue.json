@@ -44,6 +44,7 @@
     {
       "id": "Q-014-04",
       "host": "014",
+      "category": "event-sales",
       "priority": 1,
       "weight": "medium",
       "title": "既存顧客6社の2027年出展予定調査と再提案下書き",
@@ -70,6 +71,7 @@
     {
       "id": "Q-008-01",
       "host": "008",
+      "category": "event-sales",
       "priority": 1,
       "weight": "medium",
       "title": "失注・未決スコア上位10件の再提案メール下書き更新",

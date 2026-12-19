@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -172,10 +173,11 @@ test('runner統合: regex優先とLLM blockが既存retry上限に乗る', async
   t.after(() => old === undefined ? delete process.env.ORGIAST_HOME : process.env.ORGIAST_HOME = old);
   let calls = 0;
   const ask = async () => { calls++; return block; };
-  await run({ session_id: 'regex', assistant_text: 'GA4 は存在しない' }, {}, { home, ask });
+  const options = { home, ask, policyOptions: { keepDenyFile: missingKeepDeny } };
+  await run({ session_id: 'regex', assistant_text: 'GA4 は存在しない' }, {}, options);
   assert.equal(calls, 0);
   for (let i = 0; i < 3; i++) {
-    const result = await run({ session_id: 'audit', assistant_text: 'Gmailの下書きを作成しました。\n次に kim がすること: なし' }, {}, { home, ask });
+    const result = await run({ session_id: 'audit', assistant_text: 'Gmailの下書きを作成しました。\n次に kim がすること: なし' }, {}, options);
     assert.equal(result.record.verdict, i < 2 ? 'block' : 'retry-cap');
     assert.ok(result.record.blockedBy.includes('handoff-audit-gate'));
     assert.ok(result.record.auditEvidence);

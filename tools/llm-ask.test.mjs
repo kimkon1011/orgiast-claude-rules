@@ -592,3 +592,19 @@ test('ふわの環境指定や既知のジョブでも通常実行のカテゴ�
   assert.equal(JSON.parse(fs.readFileSync(queue, 'utf8')).job, 'line-digest');
   assert.equal(fs.existsSync(path.join(dir, '.claude', 'executor-usage.jsonl')), false);
 });
+
+test('classification は固定 glm も差し替え、no-persist のベンチだけ維持する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'glm-cli-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const mock = path.join(home, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async (_, init) =>
+    Response.json({ choices: [{ message: { content: JSON.parse(init.body).model } }] });`);
+  const run = (...flags) => execute(process.execPath, ['--import', pathToFileURL(mock).href,
+    fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification',
+    '--provider', 'glm', '--prefer-provider', '--no-fallback', ...flags, 'test'],
+  { env: { ...callerEnv, ORGIAST_HOME: home, OPENROUTER_API_KEY: 'fixture', ZAI_API_KEY: 'fixture' } });
+  const normal = await run();
+  assert.match(normal.stderr, /classification は glm を使いません/);
+  assert.equal(normal.stdout.trim(), 'deepseek/deepseek-v4-flash');
+  assert.equal((await run('--no-persist')).stdout.trim(), 'glm-5.3');
+});

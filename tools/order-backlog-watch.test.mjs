@@ -139,7 +139,51 @@ test('000: ack がない81件は推定のみで noack を1440分ごとに記録'
   assert.equal((await f.run(1440)).appended, true);
 });
 
-test('014: summary のみのIDは未実行。起動・実行・latest は完了時刻を更新しない', async t => {
+test('004: summary の見出しで再発行の完了を報告した元指示を除外する', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.ack({});
+  f.write('summary-004.md', `前文\n## ${f.ids[0]}／再発行 ${f.ids[0]}-r1 完了\n`);
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.pending, 0);
+  assert.equal(row.lastExecAt, null);
+});
+
+test('004: summary 本文で起動しないと述べただけの指示は残す', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.ack({});
+  f.write('summary-004.md', `## 別件の報告\nこの指示は起動しない: ${f.ids[0]}\n`);
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.pending, 1);
+  assert.equal(row.oldestPendingId, f.ids[0]);
+});
+
+test('004: done と doneAt の再発行IDから元指示を除外し、類似の末尾は残す', async t => {
+  const f = fixture(t, '004', 4);
+  f.beat(0);
+  const [a, b, c, d] = f.ids;
+  f.ack({ done: [a + '-r1', d + '-r1-extra'], doneAt: {
+    [b + '-to000-r12']: iso(-10), [c + '-reissue']: iso(-5),
+  } });
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.pending, 1);
+  assert.equal(row.oldestPendingId, d);
+  assert.equal(row.lastExecAt, null);
+  assert.deepEqual(JSON.parse(f.read('order-backlog-state.json')).pcs['004'].seenDone, [a + '-r1', d + '-r1-extra']);
+});
+
+test('004: doneAt だけの受領記録でも再発行の完了を認識する', async t => {
+  const f = fixture(t, '004', 1);
+  f.beat(0);
+  f.write('order-pickup-ack-004.json', JSON.stringify({ doneAt: { [f.ids[0] + '-r2']: iso(-5) } }));
+  const [row] = (await f.run()).pcs;
+  assert.equal(row.measurable, true);
+  assert.equal(row.pending, 0);
+  assert.equal(row.lastExecAt, null);
+});
+
+test('014: summary 本文のみのIDは未実行。起動・実行・latest は完了時刻を更新しない', async t => {
   const f = fixture(t, '014', 4);
   f.orders([...f.ids, f.ids[1] + '.extra']);
   f.beat(0);

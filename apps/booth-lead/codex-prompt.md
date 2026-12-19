@@ -87,14 +87,21 @@ const EXHIBITION_KEY = 'booth-exhibition';
 - Speech recognition not supported → show manual transcription input
 - localStorage save success/failure notifications
 
-## Quality Requirements
-- All Japanese UI text
-- Error boundaries for all async operations
-- Clean, commented code
-- No external dependencies except html5-qrcode CDN
-- Proper cleanup (stop camera, stop recording on tab close)
-- Touch-friendly (min 44px tap targets)
-- Accessible (aria labels on interactive elements)
+## Acceptance tests
+- Run `node --test apps/booth-lead/*.test.mjs` and require all tests to pass.
+- Read the generated page from a local server and verify the four tabs render and switch without console errors.
+
+## Delegation contract
+- Allowed directory: `apps/booth-lead/` only.
+- Push policy: do not push unless the caller explicitly permits it.
+- Warning conditions: stop if the same failing test remains after three distinct fixes, a change outside the allowed directory is required, or unrelated worktree changes conflict.
+- Stop condition: tests are green and the rendered app has been read back successfully.
+- Execution mode: standard. This user-facing app requires visual judgment; do not use Persistent mode.
+
+## Project requirements
+- UI copy is Japanese and interactive targets are at least 44px with accessible labels.
+- The only external dependency is the html5-qrcode CDN.
+- Stop camera and recording resources when leaving their tab or closing the page.
 
 ## File encoding
 UTF-8 without BOM. LF line endings.

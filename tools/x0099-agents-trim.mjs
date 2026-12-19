@@ -182,6 +182,37 @@ const BROAD_INSTRUCTION_PATTERNS = [
   },
 ];
 
+const DELEGATION_FIELDS = [
+  { id: 'acceptance', pattern: /(?:必須テスト|受け入れ条件|検証条件|acceptance)/i },
+  { id: 'scope', pattern: /(?:触ってよい|変更可能範囲|allowed (?:path|paths|directory|directories)|scope)/i },
+  { id: 'push', pattern: /(?:push可否|push policy|push\s*[:：]|push禁止)/i },
+  { id: 'warning', pattern: /(?:警告[・/]停止条件|警告で止まる条件|warning conditions?)/i },
+  { id: 'stop', pattern: /(?:停止条件|完了条件|stop conditions?|done when)/i },
+];
+
+const OBJECTIVE_COMMAND = /`[^`\n]*(?:node --test|npm (?:run )?(?:test|build)|pnpm (?:test|build)|pytest|cargo test|go test|検算)[^`\n]*`/i;
+const SUBJECTIVE_WORK = /顧客提出|提出文|デザイン案|コピー(?:案)?|文章作成|見た目|主観|customer deliverable|design proposal|copywriting/i;
+
+export function validateDelegationPrompt(promptContent) {
+  const text = String(promptContent || '');
+  const missing = DELEGATION_FIELDS.filter(({ pattern }) => !pattern.test(text)).map(({ id }) => id);
+  const vagueImplementation = /(?:実装して|実装してください|implement (?:it|this))(?![\s\S]{0,160}(?:テスト|test|build|検算))/i.test(text);
+  return { ok: missing.length === 0 && !vagueImplementation, missing, vagueImplementation };
+}
+
+export function evaluatePersistentEligibility(promptContent) {
+  const text = String(promptContent || '');
+  const command = text.match(OBJECTIVE_COMMAND)?.[0] || null;
+  const subjective = SUBJECTIVE_WORK.test(text);
+  const delegation = validateDelegationPrompt(text);
+  const eligible = Boolean(command) && !subjective && delegation.ok;
+  const reasons = [];
+  if (!command) reasons.push('合否を一意に判定する検証コマンドがない');
+  if (subjective) reasons.push('顧客提出・デザイン・文章など主観判断を含む');
+  if (!delegation.ok) reasons.push(`委譲条件が不足: ${[...delegation.missing, ...(delegation.vagueImplementation ? ['vague-implementation'] : [])].join(', ')}`);
+  return { eligible, mode: eligible ? 'persistent' : 'standard', command, reasons };
+}
+
 /**
  * ファイルを読み込み、広い指示を検出する
  */
@@ -258,28 +289,30 @@ export function removeInstruction(filePath, instructionId) {
 export function makeVerifiable(promptContent) {
   let result = promptContent;
 
-  // "〜を実装して" → "このテストが通るまで" に置換
+  // 「実装して」だけの依頼を、判定可能な完了条件へ置換する。
   result = result.replace(
-    /実装(し|して|してください|をお願い)/g,
-    (match) => {
-      console.error(`  [変換] "${match}" → "このテストが通るまで実装"`);
-      return match;
-    }
+    /(?:実装して|実装してください|実装をお願い(?:します)?)/g,
+    '以下の必須テストがすべて通るまで進めてください。通らなければ停止条件に当たるまで別手段を試してよいです'
   );
 
   // テストが指定されていないセクションにテスト条件を追加
   if (!result.match(/test|テスト|spec/)) {
-    result += '\n\n## 検証条件\n- `node --test <テストファイル>` が通ること\n- 通らなければ別の手段を試してよい\n- 触ってよいディレクトリ: 指定された作業ディレクトリのみ\n';
+    result += '\n\n## 必須テスト\n- `node --test <テストファイル>` が通ること\n- 通らなければ停止条件に当たるまで別の手段を試してよい\n';
   }
 
   // 作業ディレクトリ制限がない場合、制限を追加
   if (!result.match(/触ってよい|作業ディレクトリ|working directory|only.*dir/i)) {
-    result += '\n- 作業ディレクトリ以外のファイルを変更しないこと\n';
+    result += '\n## 変更可能範囲\n- 触ってよいディレクトリ: 指定された作業ディレクトリのみ\n';
   }
 
-  // push可否の条件
-  if (!result.match(/push|pr|pull request/i)) {
-    result += '\n- 変更は PR として push すること。force push 禁止\n';
+  if (!result.match(/push可否|push policy|push禁止/i)) {
+    result += '\n## push可否\n- push禁止（明示的に許可された場合だけ可）\n';
+  }
+  if (!result.match(/警告で止まる条件|警告[・/]停止条件|warning conditions?/i)) {
+    result += '\n## 警告で止まる条件\n- 同じ必須テストを3回直しても赤、範囲外変更が必要、または他者差分と競合した場合\n';
+  }
+  if (!result.match(/停止条件|完了条件|stop conditions?|done when/i)) {
+    result += '\n## 停止条件\n- 必須テストが緑になり、実物の出力を読み戻せたら完了\n';
   }
 
   return result;
@@ -398,6 +431,14 @@ if (arg(0) === '--file') {
   const result = makeVerifiable(content);
   console.log(result);
 
+} else if (arg(0) === '--validate-delegation') {
+  const filePath = arg(1);
+  if (!filePath) { console.error('Usage: --validate-delegation <prompt-file> [--persistent]'); process.exit(1); }
+  const content = readFileSync(filePath, 'utf-8');
+  const result = arg(2) === '--persistent' ? evaluatePersistentEligibility(content) : validateDelegationPrompt(content);
+  console.log(JSON.stringify(result, null, 2));
+  if (arg(2) === '--persistent' ? !result.eligible : !result.ok) process.exitCode = 2;
+
 } else if (arg(0) === '--test') {
   // Self-test
   const testRoot = arg(1);
@@ -424,6 +465,8 @@ X-0099: AGENTS.mdを1行ずつ削り委譲を検証可能にする
   --file <path> --remove <id>        特定の指示を除去して差分を表示
   --analyze <dir>                    ディレクトリ内の全プロンプトを分析
   --make-verifiable <file>           プロンプトを検証可能な委譲指示に変換
+  --validate-delegation <file>        必須の委譲条件を検査
+  --validate-delegation <file> --persistent  Persistent利用可否も検査
   --test <repo-root>                 自己テストを実行
 `);
 }

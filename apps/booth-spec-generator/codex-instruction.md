@@ -114,13 +114,21 @@ Node test file (using `node:test` and `node:assert`).
 ### 4. apps/booth-spec-generator/README.md
 Documentation in Japanese.
 
-## Quality Requirements
-- All code comments in Japanese
-- Use `node:test` and `node:assert` for tests
-- No external dependencies
-- UTF-8 without BOM, LF line endings
-- Schema validation using simple JSON.parse + field checks (no ajv dependency)
-- Handle edge cases: empty specs, null values, missing files
+## Acceptance tests
+- Run `node --test apps/booth-spec-generator/*.test.mjs` and require all tests to pass.
+- For a long-running material-table verification, also run `node apps/booth-spec-generator/generate-spec.mjs --client Test --event Test --budget 300 --size 3x6 --requirements デモ --dry-run` and read back the budget breakdown.
+
+## Delegation contract
+- Allowed directory: `apps/booth-spec-generator/` only.
+- Push policy: do not push unless the caller explicitly permits it.
+- Warning conditions: stop if the same failing test remains after three distinct fixes, a change outside the allowed directory is required, or unrelated worktree changes conflict.
+- Stop condition: the test suite is green and the dry-run budget breakdown has been read back.
+- Execution mode: Persistent is allowed only for the test-and-verification commands above. Customer-facing proposal text and design choices must use standard mode with an explicit stop condition.
+
+## Project requirements
+- Use `node:test` and `node:assert`; add no external dependency.
+- Validate the schema with JSON parsing and field checks rather than ajv.
+- Cover empty specs, null values, and missing files in tests.
 
 ## File encoding
 UTF-8 without BOM. LF line endings.

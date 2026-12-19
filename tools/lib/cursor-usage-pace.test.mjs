@@ -13,6 +13,7 @@ import {
   formatPaceLine,
   idealBand,
   isCursorUsageFill,
+  resolveCycleWindow,
   writePaceOutputs,
   cursorUsagePaceTxtPath,
 } from './cursor-usage-pace.mjs';
@@ -49,6 +50,23 @@ test('ペース超過なら追加回しをやめ、97%以上なら止めて通�
   assert.equal(halt.fill, false);
   const demand = decideCursorPace({ cursorModelsPct: 50, otherModelsPct: 10, now, onDemandUsed: true, ...CYCLE });
   assert.equal(demand.halt, true);
+});
+
+test('％なしでも従量ありなら停止し、従量ありと表示する', () => {
+  const now = Date.parse('2026-11-21T23:17:00+09:00');
+  const demand = decideCursorPace({ now, onDemandUsed: true, ...CYCLE });
+  assert.equal(demand.decision, 'on_demand_risk');
+  assert.equal(demand.halt, true);
+  assert.equal(demand.fill, false);
+  assert.match(formatPaceLine({ ...demand, now, ...CYCLE }), /従量:あり（止めて通知）/);
+});
+
+test('既定周期外は毎月18日 00:00 JST 始まりの周期に自動更新する', () => {
+  assert.deepEqual(resolveCycleWindow(Date.parse('2026-12-20T12:00:00+09:00')), {
+    cycleStart: '2026-12-18T00:00:00+09:00',
+    cycleEnd: '2027-01-18T00:00:00+09:00',
+  });
+  assert.deepEqual(resolveCycleWindow(Date.parse('2026-11-21T12:00:00+09:00')), CYCLE);
 });
 
 test('writePaceOutputs は1行ファイルと状態を書き、halt 時だけ通知ファイルを残す', () => {

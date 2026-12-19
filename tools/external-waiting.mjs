@@ -232,7 +232,7 @@ export function askLlm(item, { spawnImpl = spawnSync, tmpDir = os.tmpdir(), time
   const file = path.join(tmpDir, `external-waiting-${process.pid}-${item.lastMessageId}.txt`);
   try {
     fs.writeFileSync(file, `次の受信メールに、こちらから返信する必要はありますか。お礼や了承だけで返信不要なら no、質問・依頼・日程・確認などがあるなら yes。yes か no の1語だけで答えてください。\n\n件名: ${item.subject}\n本文: ${item.shortBody || item.ask}\n`);
-    const result = spawnImpl(process.execPath, [path.join(toolsDir, 'llm-ask.mjs'), '--provider', 'groq', '--category', 'classification', '--max', '300', '--prompt-file', file], { encoding: 'utf8', timeout, windowsHide: true });
+    const result = spawnImpl(process.execPath, [path.join(toolsDir, 'llm-ask.mjs'), '--provider', 'groq', '--category', 'classification', '--max', '300', '--prompt-file', file], { env: { ...process.env, ORGIAST_CALLER: 'external-waiting.mjs' }, encoding: 'utf8', timeout, windowsHide: true });
     const answer = String(result.stdout || '').trim().toLowerCase();
     if (result.status !== 0) return null;
     return /^no\b/.test(answer) ? false : /^yes\b/.test(answer) ? true : null;
@@ -418,8 +418,21 @@ if (isEntry(import.meta.url)) {
       if (!value('--reason')) throw new Error('--reason required');
       addSkip(defaultHome(), value('--skip'), value('--reason'));
     } else if (args.includes('--scan')) {
-      const estimates = await patrolEstimates({ home: defaultHome(), dryRun: args.includes('--no-push'), signal: AbortSignal.timeout(180_000) });
-      console.log(JSON.stringify({ estimateSites: { overdue: estimates.overdue.length, sources: estimates.sources } }));
+      let estimates;
+      let estimateSitesOutput;
+      try {
+        estimates = await patrolEstimates({ home: defaultHome(), dryRun: args.includes('--no-push'), signal: AbortSignal.timeout(180_000) });
+        estimateSitesOutput = { overdue: estimates.overdue.length, sources: estimates.sources };
+        if (estimates.inboxError) {
+          console.error(`estimate-site-patrol: ${estimates.inboxError}`);
+          estimateSitesOutput.error = estimates.inboxError;
+        }
+      } catch (error) {
+        const reason = String(error.message || error).replace(/\s+/g, ' ');
+        console.error(`estimate-site-patrol: ${reason}`);
+        estimateSitesOutput = { error: reason };
+      }
+      console.log(JSON.stringify({ estimateSites: estimateSitesOutput }));
       // DWD の鍵が無い PC では何もしない（鍵ありの PC だけが走査する）。
       if (!fs.existsSync(process.env.GOOGLE_SA_KEY ?? defaultDriveKeyPath())) { console.log('external-waiting: DWD の鍵が無いため何もしません'); }
       else {

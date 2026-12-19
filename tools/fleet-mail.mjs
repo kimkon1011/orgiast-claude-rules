@@ -23,6 +23,7 @@ import { fetchMailTargets } from './fleet-mail-targets.mjs';
 import { allowedReadonlyPrompt } from './lib/fleet-selfcheck-prompt.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { reapStalePolls } from './lib/fleet-poll-reaper.mjs';
+import { filterPcsFor, taskCategory } from './lib/account-scope.mjs';
 export { resolveFleetLabel, dailyRuleCompliance };
 export { RECLAIM_STALE_MS } from './lib/reclaim-lock.mjs';
 
@@ -68,6 +69,7 @@ export function seatSendGate({ to, kimOperated, subject = '', why = '', body = '
 const ownRepo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DELIVERABLE_POLL_FRESH_MS = 24 * 60 * 60 * 1000;
 // 宛先の最終 poll 表示用（fleet-status.mjs と同じ JST 表記・経過時間表記）。
 function jstShort(ms) {
   const date = new Date(ms + JST_OFFSET_MS);
@@ -169,8 +171,14 @@ export async function resolveDeliverableTarget({ to, home, now = Date.now, fetch
   const { buildFleetStatus } = await import('./fleet-status.mjs');
   const rows = buildFleetStatus({ pcMap: pcMap ?? {}, beacons: result.beacons, serverPolls: result.serverPolls, now: now() });
   const polled = rows.filter(row => row.pollAt);
-  if (polled.some(row => row.label === label)) return { status: 'ok', to: label };
   const twins = new Set(sameMachineLabels(label, pcMap));
+  const own = polled.find(row => row.label === label);
+  if (own && own.pollAgeMs > DELIVERABLE_POLL_FRESH_MS) {
+    const freshAlt = polled.filter(row => twins.has(row.label) && row.pollAgeMs <= DELIVERABLE_POLL_FRESH_MS)
+      .sort((a, b) => Date.parse(b.pollAt) - Date.parse(a.pollAt))[0];
+    if (freshAlt) return { status: 'redirect', to: freshAlt.label, text: `宛先 ${label} → ${freshAlt.label} に解決（同一実機・${label} は最終poll ${formatAge(own.pollAgeMs)}前）` };
+  }
+  if (own) return { status: 'ok', to: label };
   const alt = polled.filter(row => twins.has(row.label)).sort((a, b) => Date.parse(b.pollAt) - Date.parse(a.pollAt))[0];
   if (alt) return { status: 'redirect', to: alt.label, text: `宛先 ${label} → ${alt.label} に解決（同一実機）` };
   return { status: 'none', to: label, labels: polled.map(row => row.label) };
@@ -241,20 +249,27 @@ function require_hash(file) { return createHash('sha256').update(fs.readFileSync
 // 1日1回、そのPCの AI レーンを実測し、dead があれば kim-PC へ note で報告する（2026-10-15 事故: codex 不在PCが無言で退避し続けた）。
 // 既知の原因は fleet-fix-now.ps1 -NoLogin を同PCで起動して自動修復を試みる。全部生きていれば送らない。
 // 復旧したら一度だけ recovered を送り、集計表から消す。同内容は24時間に1回まで。
+// stale による同日の再 probe は前回 probe から6時間以上空いた時だけ（2026-12-11 指示 014-cheap-ai-root-cause:
+// lane-doctor は30分で :stale を付けるため、2分ごとの poll が約35分ごとに全レーン probe＝1日約200回の安いAI呼び出しになっていた）。
+export const STALE_REPROBE_MS = 6 * 3600_000;
 export async function dailyLaneHealth({ dir, label, request, now = Date.now, platform = process.platform, spawnSyncImpl = spawnSync, launch = launchDetachedWin, repo = ownRepo }) {
   if (process.env.FLEET_NO_SELF_HEAL === '1') return { skipped: 'disabled' };
   const marker = path.join(dir, '.fleet-lane-health-day');
+  const probedMarker = path.join(dir, '.fleet-lane-health-probed-at');
   const day = new Date(now()).toISOString().slice(0, 10);
   let last = ''; try { last = fs.readFileSync(marker, 'utf8').trim(); } catch {}
+  let lastProbedAt = 0; try { lastProbedAt = Number(fs.readFileSync(probedMarker, 'utf8').trim()) || 0; } catch {}
   const cached = readJson(path.join(dir, 'lane-health.json'), {});
   const stale = Object.values(cached?.lanes || {}).some(lane => /:stale$/.test(lane.reason || ''));
   if (last === day && !stale) return { skipped: 'today' };
+  if (last === day && now() - lastProbedAt < STALE_REPROBE_MS) return { skipped: 'stale-recent' };
   const doctor = path.join(repo, 'tools', 'lane-doctor.mjs');
   if (!fs.existsSync(doctor)) return { skipped: 'no-script' };
-  const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir) }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir), ORGIAST_CALLER: 'fleet-mail.mjs', ORGIAST_JOB: process.env.ORGIAST_JOB || 'fleet-mail' }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
   const health = parseLaneDoctorOutput(r?.stdout);
   if (!health || r.error || r.status !== 0) return { skipped: 'probe-failed' };
   fs.writeFileSync(marker, day);
+  fs.writeFileSync(probedMarker, String(now()));
   const dead = deadLanes(health);
   const stateFile = path.join(dir, '.fleet-lane-health-sent.json');
   const state = readJson(stateFile, {}) || {};
@@ -344,7 +359,7 @@ const nextHop = mail => Number(mail.hop || 0) + 1;
 export function mailId(now = Date.now, random = randomBytes) {
   return `mail-${now()}-${random(4).toString('hex')}`;
 }
-export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}) {
+export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}, task = 'other') {
   const remote = resolveRemoteName(to, pcMap);
   const entries = Object.entries(pcMap || {}).filter(([key, value]) => !key.startsWith('_') && value && typeof value === 'object' && !Array.isArray(value));
   const polled = Object.entries(serverPolls || {}).filter(([, at]) => typeof at === 'string' && Number.isFinite(Date.parse(at))).map(([label]) => ({ label }));
@@ -355,7 +370,16 @@ export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}
   // Explicit aliases preserve PR #751's same-machine redirects; no substring matching.
   const alias = entries.find(([, entry]) => entry.aliases?.includes(to));
   if (alias) return { to: alias[0], resolved: true };
-  const candidates = [...new Set(known.filter(b => [b.label, b.hostname, b.remoteName].some(n => typeof n === 'string' && n.startsWith(to))).map(b => b.label))].sort().slice(0, 5);
+  const category = typeof task === 'string' ? task : taskCategory(task);
+  const candidateAllowed = candidate => {
+    const identities = known.filter(b => b.label === candidate.label
+      || (candidate.hostname && b.hostname === candidate.hostname))
+      .flatMap(b => [b.label, b.hostname, b.remoteName, ...(Array.isArray(b.aliases) ? b.aliases : [])])
+      .filter(value => typeof value === 'string');
+    return filterPcsFor(category, identities).length === identities.length;
+  };
+  const candidates = [...new Set(known.filter(b => [b.label, b.hostname, b.remoteName].some(n => typeof n === 'string' && n.startsWith(to)))
+    .filter(candidateAllowed).map(b => b.label))].sort().slice(0, 5);
   return { to, resolved: false, candidates };
 }
 function inboxPath(home, id) { return path.join(home, '.claude', 'fleet-inbox', `${validId(id)}.json`); }
@@ -1581,7 +1605,8 @@ async function runMain(argv, deps) {
       return beaconPromise;
     };
     const directory = await sharedBeacons({ home });
-    const target = resolveMailTarget(options['--to'], pcMap, directory.beacons, directory.serverPolls);
+    const target = resolveMailTarget(options['--to'], pcMap, directory.beacons, directory.serverPolls,
+      taskCategory({ title: options['--why'], prompt: rawBody }));
     if (!target.resolved) {
       const reason = directory.ok ? 'は完全一致しません（取得済みの名簿・beacons・poll 記録に該当なし）'
         : `は beacons 取得失敗のため存在を確認できません（${directory.reason || '不明'}）`;

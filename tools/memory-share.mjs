@@ -255,9 +255,10 @@ export async function installFromDriveMaster(options = {}) {
     return null;
   }
 
+  let masterFolder;
   let masterFiles = [];
   try {
-    const masterFolder = await findOrCreateFolderFn(token, 'knowledge', '1RLYbK6CKyPWRJsG6LY0WB9OzlbFYSFvw');
+    masterFolder = await findOrCreateFolderFn(token, 'knowledge', '1RLYbK6CKyPWRJsG6LY0WB9OzlbFYSFvw');
     masterFiles = await listFilesFn(token, masterFolder.id);
   } catch (err) {
     emit(`[shared-memory] Drive folder list failed: ${err.message}`);
@@ -268,7 +269,8 @@ export async function installFromDriveMaster(options = {}) {
     return null;
   }
 
-  let installed = 0, updated = 0, unchanged = 0;
+  let installed = 0, updated = 0, unchanged = 0, failed = 0;
+  const files = {};
   fs.mkdirSync(dir, { recursive: true });
 
   for (const file of masterFiles) {
@@ -281,6 +283,7 @@ export async function installFromDriveMaster(options = {}) {
       // Guard: do not overwrite newer local file with older remote file
       if (localStat.mtimeMs > remoteMtime + 5000) {
         unchanged++;
+        files[file.name] = sha256(fs.readFileSync(dest));
         continue;
       }
     }
@@ -292,19 +295,34 @@ export async function installFromDriveMaster(options = {}) {
 
       if (existing === content) {
         unchanged++;
+        files[file.name] = sha256(existing);
       } else {
         if (existing !== null) updated++; else installed++;
         if (!options.dryRun) { archiveInstalledMemory(dest, home, options); fs.writeFileSync(dest, content, 'utf8'); }
+        files[file.name] = sha256(options.dryRun && existing !== null ? existing : content);
       }
-    } catch {}
+    } catch {
+      failed++;
+      emit(`[shared-memory] Drive file install failed: ${file.name}`);
+    }
+  }
+
+  const generatedAt = new Date().toISOString();
+  if (!options.dryRun && failed === 0) {
+    const statePath = path.join(dir, '.state.json');
+    for (const target of [dir, statePath]) {
+      try { if (fs.lstatSync(target).isSymbolicLink()) throw new Error('shared-memory symlink rejected'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    }
+    fs.writeFileSync(statePath, JSON.stringify({ generatedAt, source: { kind: 'drive-master', folderId: masterFolder.id }, files }, null, 2) + '\n', 'utf8');
   }
 
   return {
     source: 'drive-master',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     installed,
     updated,
     unchanged,
+    failed,
     skipped: 0,
     dir,
   };

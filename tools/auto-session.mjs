@@ -471,7 +471,8 @@ export function decideRun({ lockExists, lockPid, lockAgeMs, pidAlive, disabled }
   return { run: true, reason: 'stale-lock' };
 }
 
-export function todoDoneDecision({ status, summary }) {
+export function todoDoneDecision({ status, summary, skippedSeatGuard }) {
+  if (skippedSeatGuard) return { done: false, reason: '座席ガードでスキップ（実行していない）' };
   if (status !== 'success') return { done: false, reason: '終了コードが成功でない' };
   const text = String(summary ?? '').trim();
   if (!text) return { done: false, reason: 'サマリが空（作業の痕跡が無い）' };
@@ -859,7 +860,7 @@ export async function runChild(executable, prompt, repoCwd, historyCwd, timeoutM
         : buildClaudeHeadlessArgs({ repoCwd, historyCwd, resumeSessionId: runOptions.resumeSessionId, resumeSource: runOptions.resumeSource, ...(runOptions.model ? { model: runOptions.model } : {}) }), { detached: process.platform !== 'win32', cwd: historyCwd,
         // cheap-code 側でも浄化するが、claude フォールバック(監督セッション)はここで
         // デスクトップ由来の CLAUDECODE / CLAUDE_CODE_* / MCP_* を外しておく。
-        env: { ...sanitizeClaudeSupervisorEnv(process.env), CLAUDE_HEADLESS: '1', ORGIAST_HEADLESS_JOB: runOptions.headlessJob || (codex ? 'auto-session:codex-do' : cheap ? `auto-session:cheap-code:${cheapProvider}` : 'auto-session:fallback-claude') }, stdio: [cheap || codex ? 'ignore' : 'pipe', 'pipe', 'pipe'], windowsHide: true }); }
+        env: { ...sanitizeClaudeSupervisorEnv(process.env), ORGIAST_CALLER: 'auto-session.mjs', CLAUDE_HEADLESS: '1', ORGIAST_HEADLESS_JOB: runOptions.headlessJob || (codex ? 'auto-session:codex-do' : cheap ? `auto-session:cheap-code:${cheapProvider}` : 'auto-session:fallback-claude') }, stdio: [cheap || codex ? 'ignore' : 'pipe', 'pipe', 'pipe'], windowsHide: true }); }
       catch (error) {
         if (codex) {
           const reason = `codex-do launch failed: ${error?.message ?? error}`;
@@ -1426,7 +1427,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       const closedRegistered = result.status === 'success'
         ? appendClosedSession(path.join(claudeDir, 'closed-sessions.json'), sessionId)
         : false;
-      const doneDecision = todoDoneDecision({ status: result.status, summary });
+      const doneDecision = todoDoneDecision({ status: result.status, summary, skippedSeatGuard: result.skippedSeatGuard });
       if (doneDecision.done) writeTodoDone(nextFile, todo, `${localDate()} 完了（auto-session）`);
       const record = { todo, lane: laneOf(todo), cwd: repoCwd, repoCwd, historyCwd, summaryFile, summary, sessionId, sessionIdSource, transcript, resumeCommand, closedRegistered, ...result };
       if (!doneDecision.done) record.doneSkippedReason = doneDecision.reason;

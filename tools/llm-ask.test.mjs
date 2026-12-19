@@ -630,3 +630,14 @@ test('classification は固定 glm も差し替え、no-persist のベンチだ�
   assert.equal(normal.stdout.trim(), 'deepseek/deepseek-v4-flash');
   assert.equal((await run('--no-persist')).stdout.trim(), 'glm-5.3');
 });
+
+test('general の想定レーンを設定しても CLI の provider 省略は従来どおり使用法エラー', async () => {
+  const { laneForCategory } = await import('./lib/cheap-ai-routing.mjs');
+  assert.deepEqual(laneForCategory('general'), {
+    lane: 'llm-ask', provider: 'deepseek', model: 'deepseek/deepseek-v4-flash',
+    fallback: { provider: 'openrouter', model: 'openai/gpt-oss-120b' },
+  });
+  await assert.rejects(execute(process.execPath, [
+    fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'general', '--no-persist', 'test',
+  ], { env: callerEnv }), error => error.code === 2 && /使い方: .*--provider/.test(error.stderr));
+});

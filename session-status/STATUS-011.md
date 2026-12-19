@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-19 19:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-19 20:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 432
+- 案件数: 428
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +32,7 @@
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
 - 011・finalday-pacing-011・停止・最終更新 12/18 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・followup-ledger・停止・最終更新 12/19 19:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/19 20:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -213,10 +213,6 @@
 - 011・order-011-20261215-1911-011-inbound-sales-9d7c3a・金さん待ち・JR西日本コミュニケーションズ栗田様への返信下書き（seisaku-team@、threadId 1a1f2b84efc6de13）を作成済み。社外送信のため承認待ち・期限なし（目安 2026-12-17 中に返信）・次:「送ってよい」が出たら gmail-draft --send で送信し、送信済みを読み戻す。候補日が届いたら会議URLを本文で案内
 - 011・order-011-20261216-0941-011-inbound-sales-b3e01c・金さん待ち・受信4件を判定し summary-011.md に記録した（返信案1件 rq-2e01742a9b／次の行動1件／不要2件）。KCT のチラシ2件の届け先を決めてもらう必要がある。Beeper の中継が止まっていて、LINE で返信済みかは未確認・期限2026-12-17 出荷前・次:金さんの返事（kim-inbox ki-20261216125132-1101）を待つ。返事が来たら rq-2e01742a9b を直して送り、実家に変える場合はグラフィックに連絡する
 - 011・order-011-20261216-1011-011-inbound-sales-b7a573・金さん待ち・社外宛の返信下書き2通（きら 松本様・新通 八木様）を作成済み、送信承認待ち・期限2026-12-18（金）頃（きら様への寸法回答依頼の期限、新通様の企画書作成のため早めが望ましい）・次:「送ってよい」が出たら gmail-draft --send r-6153315851076794924 / r1028974116477850963 を送信し読み戻す
-- 011・order-011-20261216-1126-011-inbound-sales-9f81eb・完了・4件とも対応済み（KCT2件は早川さんが現地で対応・山畑2件は片岡さんが返信済みで12/16 19:00打合せ確定）。summary-011.md に記載・期限なし・次:なし
-- 011・order-011-20261216-1156-011-inbound-sales-17476c・完了・5件とも当日中にグループ内で決着済み（不要）。summary-011.md に記録した・期限なし・次:なし
-- 011・order-011-20261216-1211-011-inbound-sales-29619f・完了・2件とも濱川さん⇔早川さんの社内のやり取りの締めの一言で、返信は不要と判定した（summary-011.md）・期限なし・次:なし
-- 011・order-011-20261216-1244-011-inquiry-scope-refine・完了・作戦ボード 運用ナレッジ47行目を確定文（100万円以下・医療従事者以外・個人＝対象外）で統合更新、業務の目次10行目Eを更新、読み戻し一致。summary-011 に追記 https://docs.google.com/document/d/19fT5bRcOgykwUBEySIKyJqfVjvRN-nj7bbw6i0TgXP4/edit・期限2026-12-17 12:00（達成済み）・次:金さん判断待ち（任意）＝運用ナレッジ8行目を47行目へ統合するか／結婚式動画の決定日12/12か12/13か
 - 011・order-011-20261216-1256-011-inbound-sales-a43cea・完了・対象1件は濱川さんが13:00 JSTに回答済み（不要）。summary-011.md に記録済み・期限なし・次:なし（リモートデスクトップPINの扱いは金さんの判断待ち・任意）
 - 011・order-011-20261216-1311-011-inbound-sales-b9adee・完了・対象1件は早川さんの依頼への回答で、13:31 JST にお礼の返信あり。対応は不要・期限なし・次:なし
 - 011・order-011-20261216-1326-011-inbound-sales-316faf・完了・3件とも先方と片岡さんの間で解決済み（12/16 19:00 の打合せで確定）。summary-011.md に記録した・期限なし・次:なし
@@ -371,7 +367,7 @@
 - 011・order-011-20261219-0620-011-board-rules-haijinbu-1218・完了・R-039・R-040 を決まりタブに登録し、業務の目次 D3・D4・D13・D23 に反映、読み戻し済み・期限なし・次:なし
 - 011・order-011-20261219-0900-011-gakkai-seisaku-next・金さん待ち・学会運営会社28社の一覧と送信文面は完成（https://docs.google.com/spreadsheets/d/1jvEpPm_HRwsJ6TKLH14vZlkYN7Lwf80dSLPfsrMfwmk/edit）。送信は承認待ち・期限2026-12-20 12:00（指示の期限）・次:金さんが「第1陣20社へ送ってよい」と返事したら、seisaku-team@ から送り（フォームの社はフォームで）、送信結果を読み戻して summary-011 に追記する
 - 011・order-011-20261219-1500-011-pace-fill-kct・完了・(1) KCT初日の実況を summary-011 に追記、(2) 未実行6件を処理・台帳登録済み・期限2026-12-19 21:00（本指示）・次:KCT の povo 12/20担当と機材返送は金さん（または佐藤さん）の判断待ち。倉庫カイゼン実装はふわへ依頼（台帳 warehouse-kaizen-impl-fuwa-1219）
-- 011・order-011-20261219-1840-011-kaizen-097-chase・進行中・事故#97 実装を委譲先AIへ流し中（worktree C:/wt011k97・ブランチ kaizen-097-send-instruction・origin/main 89d18f6e2 起点）・期限2026-12-20 12:00 JST・次:結果をレビュー→node --test を再実行→PR→summary-011 に両指示ID（20261219-1840-011-kaizen-097-chase / 20261218-1030-011-kaizen-097）つきで結果を記録
+- 011・order-011-20261219-1840-011-kaizen-097-chase・完了・実装は PR #4294 でマージ済み（5999611c5）。replay・反例の試験は合格（Windows 77件中75件。失敗2件は main でも落ちる既存の環境要因）。summary-011 に両指示IDつきで記録済み（Drive 読み戻し一致）・期限なし・次:PR #4295（試験の追加だけ）のマージを確認。残り＝新しい約束の自動検知なし・提示前の CLI 呼び出しの強制なし・作戦ボード R-017 未追記
 - 011・order-011-99999999-launcher-test・停止・最終更新 12/09 22:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-99999999-launcher-test2・停止・最終更新 12/09 22:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-noid-1bof7jrZ-2026-12-05T11_55_53_248Z・停止・最終更新 12/05 20:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -393,7 +389,7 @@
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 12/19 07:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-hourly-ratelimit-20261129・進行中・毎時営業チェックの 403 修正（第2版）は本番の ~/gb-jobs/sales-followup-daily/collect.mjs に入っている。古い側から12時間ずつ進め、失敗したアカウントはカーソルを進めない。目視レビューは済んだ。本番の実行での確認がまだ。・期限なし（本番の失敗はカーソルを進めないので、データは失わない）・次:①21:00 以降の hourly ログの diff 行で、errors が空になり cursorStaleHours が減っていくことを確かめる（auto-progress チェックを登録済み、期限 11/30 02:07）。②`SNC_DRYRUN=1 node <絶対パス>/collect.mjs diff` が出力なしで exit 1 になった。ho
-- 011・sales-next-contact・金さん待ち・最終更新 12/19 19:06、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・sales-next-contact・金さん待ち・最終更新 12/19 20:06、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-cap-1126・金さん待ち・最終更新 11/26 19:36、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-scratch・停止・最終更新 11/29 21:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -423,7 +419,7 @@
 - 011・tmp-rm011・停止・最終更新 12/10 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・untried-paths-rule-011-1206・停止・最終更新 12/06 02:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・usage-beat・停止・最終更新 12/19 19:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・usage-beat・停止・最終更新 12/19 20:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認

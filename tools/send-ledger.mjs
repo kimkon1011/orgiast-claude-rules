@@ -7,6 +7,7 @@ import { isEntry } from './is-entry.mjs';
 import { classifyKimReply, extractShownBlocks, normalizeBody, normalizeChannel, normalizeRecipient } from './lib/send-approval.mjs';
 import { reserveApprovals } from './lib/send-ledger-reserve.mjs';
 import { nextStepsOutput } from './lib/send-unblock.mjs';
+import { judgeInstruction, classifyRecipient, decideMode } from './lib/send-instruction-judge.mjs';
 import { PENDING, emptyLedger, itemsOf, messageAt, messageText, isKim, isAi, readChat, getMessageById, extractBodyFromShown,
   verifyApproval, createEntry, transition, readback, decide, buildKimPost, buildExecutorOrder, buildFuwaOutbox, buildGroboOutbox, renderStatus,
   hashBody, addresses, recipientKey, sameAddresses, jst, extractExcerpts, supersedeRelated, reconcileSuperseded, isInternalRecipient,
@@ -22,6 +23,7 @@ export function loadConfig() {
   const optional = url => { try { return readJson(url); } catch (error) { if (error.code !== 'ENOENT') throw error; return {}; } };
   return { ...readJson(new URL('../config/send-ledger.json', import.meta.url)), ...readJson(new URL('../config/send-approval-gate.json', import.meta.url)),
     internalRecipients: readJson(new URL('../config/internal-senders.json', import.meta.url)),
+    sendInstructionJudge: readJson(new URL('../config/send-instruction-judge.json', import.meta.url)),
     staffAddresses: optional(new URL('../config/staff-addresses.json', import.meta.url)) };
 }
 export function ledgerDirectory({ home = process.env.ORGIAST_HOME || os.homedir(), env = process.env } = {}) {
@@ -71,7 +73,7 @@ function clearError(state, scope) {
   state.errors = state.errors.filter(e => e.scope !== scope);
 }
 export async function registerApproval(state, input, cfg, deps, now) {
-  if (isInternalRecipient(input, cfg)) {
+  if (!input.sendInstruction && isInternalRecipient(input, cfg)) {
     deps.emit?.(`${iso(now)} intake-discard internal-recipient ${input.toName || input.to || ''}`);
     return null;
   }
@@ -165,16 +167,19 @@ export async function autoIntake(state, cfg, deps, now) {
         const m = eligible[i];
         if (isKim(m, cfg)) state.kimActivity[chat.chatID] = messageAt(m);
         if (!isKim(m, cfg) || Date.parse(messageAt(m)) < Date.parse(cutoff)
-          || messageAt(m) === previous?.at && String(m.id) === previous.id || !candidatePattern.test(messageText(m))) continue;
+          || messageAt(m) === previous?.at && String(m.id) === previous.id) continue;
+        const judged = judgeInstruction(messageText(m), { config: cfg.sendInstructionJudge || {} });
+        const directInstruction = judged.kind === 'send_instruction' && judged.recipientCount === 1;
+        if (!directInstruction && !candidatePattern.test(messageText(m))) continue;
         if (itemsOf(state).some(e => e.approval.chatID === chat.chatID && e.approval.approvalMessageID === m.id)) continue;
         const history = eligible.slice(0, i).filter(s => Date.parse(messageAt(m)) - Date.parse(messageAt(s)) <= cfg.scan.lookbackHours * 3600000);
         const shown = history.findLast(s => isAi(s, cfg) && !s.isDeleted);
-        if (!candidateKind(m, eligible[i - 1]?.id === shown?.id)) continue;
+        if (!directInstruction && !candidateKind(m, eligible[i - 1]?.id === shown?.id)) continue;
         const key = `${chat.chatID}:${m.id}`;
         const shownCandidates = presentationCandidates(history, m, cfg);
         const contexts = Object.fromEntries(shownCandidates.map(s => [s.id, history.filter(h => isAi(h, cfg) && Date.parse(messageAt(h)) < Date.parse(messageAt(s))
           && Date.parse(messageAt(s)) - Date.parse(messageAt(h)) < 3 * 60000).slice(-1).map(h => messageText(h).split('\n\n')[0]).join('\n')]));
-        candidates.set(key, { key, chat, reply: m, shown, shownCandidates, contexts,
+        candidates.set(key, { key, chat, reply: m, shown, shownCandidates, contexts, instruction: directInstruction ? judged : null,
           previousKimAt: messageAt(history.findLast(h => isKim(h, cfg))) });
       }
       if (eligible.length) state.cursors[chat.chatID] = { at: messageAt(eligible.at(-1)), id: eligible.at(-1).id };
@@ -183,13 +188,20 @@ export async function autoIntake(state, cfg, deps, now) {
   }
   const work = [];
   for (const candidate of candidates.values()) {
-    if (!candidate.shown) work.push({ candidate, extracted: { isExternalSend: true, kind: 'instruction_only' } });
+    if (candidate.instruction) {
+      const judged = candidate.instruction;
+      const recipientClass = classifyRecipient(judged.recipientName, { channel: judged.channel, recipientCount: judged.recipientCount, config: cfg.sendInstructionJudge || {} });
+      const mode = decideMode(judged, recipientClass, { channel: judged.channel }).mode;
+      work.push({ candidate, extracted: { isExternalSend: true, kind: 'instruction_only', toName: judged.recipientName, to: judged.recipientName,
+        channel: judged.channel || 'beeper', sendInstruction: { recipientName: judged.recipientName, recipientClass, mode,
+          deadlineToday: judged.deadlineToday, requestedItems: judged.requestedItems, instructionAt: messageAt(candidate.reply) } } });
+    } else if (!candidate.shown) work.push({ candidate, extracted: { isExternalSend: true, kind: 'instruction_only' } });
     else {
       const extracted = deterministicInput(candidate);
       if (extracted) work.push({ candidate, extracted });
     }
   }
-  const unresolved = [...candidates.values()].filter(c => c.shown && !work.some(w => w.candidate.key === c.key));
+  const unresolved = [...candidates.values()].filter(c => !c.instruction && c.shown && !work.some(w => w.candidate.key === c.key));
   state.pendingCandidates = [...candidates.values()]; // Persist candidates before saving the advanced scan cursor/budget.
   const day = jst(now).date;
   state.llmUsageByDay[day] ||= 0;
@@ -273,7 +285,7 @@ export async function flushNotices(state, cfg, deps, now) {
   for (const current of itemsOf(state).filter(e => e.pendingNotice)) {
     const entry = state.items[current.id] = await readback(current, cfg, deps, now);
     supersedeRelated(state, entry, now);
-    if (!PENDING.has(entry.status) || entry.status === 'needs_full_text') { delete entry.pendingNotice; continue; }
+    if (!PENDING.has(entry.status) || entry.status === 'needs_full_text' && !entry.sendInstruction) { delete entry.pendingNotice; continue; }
     const stage = entry.pendingNotice.stage;
     if (!decide(now, entry, cfg).some(a => a.type === 'post' && a.stage === stage)) { delete entry.pendingNotice; continue; }
     if (!groups.has(entry.approval.chatID)) groups.set(entry.approval.chatID, []);
@@ -285,7 +297,7 @@ export async function flushNotices(state, cfg, deps, now) {
     for (const id of ids) {
       const entry = state.items[id] = await readback(state.items[id], cfg, deps, deps.clock?.() || now);
       supersedeRelated(state, entry, now);
-      if (PENDING.has(entry.status) && entry.status !== 'needs_full_text' && entry.pendingNotice) entries.push(entry);
+      if (PENDING.has(entry.status) && (entry.status !== 'needs_full_text' || entry.sendInstruction) && entry.pendingNotice) entries.push(entry);
       else delete entry.pendingNotice;
     }
     if (!entries.length) continue;
@@ -503,7 +515,7 @@ export async function watchOnce(state, cfg, deps, now) {
   }
   try { await autoIntake(state, cfg, deps, now); clearError(state, 'scan'); } catch (error) { noteError(state, 'scan', error, now); }
   for (const entry of itemsOf(state)) {
-    if (!PENDING.has(entry.status) || !isInternalRecipient(entry, cfg)) continue;
+    if (!PENDING.has(entry.status) || entry.sendInstruction || !isInternalRecipient(entry, cfg)) continue;
     delete state.items[entry.id];
     deps.emit?.(`${iso(now)} intake-discard internal-recipient ${entry.toName || entry.to || ''}`);
   }

@@ -297,7 +297,7 @@ export function createEntry(input, verified, cfg, now) {
     addressPending: normalizeChannel(input.channel) === 'mail' && !addresses(input.to).length,
     addressEvidence: addresses(input.to).length && verified.ok ? { method: 'shown', messageId: verified.approval.shownMessageID } : null,
     excerpts: [], delegatedSender: cfg.mailboxes[0],
-    source: input.source || 'cli', status: verified.status, statusReason: verified.reason, blockCode: '', executor: 'fuwa',
+    source: input.source || 'cli', ...(input.sendInstruction ? { sendInstruction: input.sendInstruction } : {}), status: verified.status, statusReason: verified.reason, blockCode: '', executor: 'fuwa',
     escalations: [], kimNotices: [], sent: null, history: [{ at: iso(now), to: verified.status, reason: verified.reason }], createdAt: iso(now), updatedAt: iso(now) };
 }
 export function findLedgerApproval({ ledger, entryId }) {
@@ -435,6 +435,17 @@ export function decide(now, entry, cfg) {
     if (!notices.some(n => n.stage === stage && n.inbox)) actions.push({ type: 'inbox', stage });
     if (posted.length < cfg.maxKimPostsPerItem && canPost(now, entry, cfg)) actions.push({ type: 'post', stage });
   };
+  if (entry.sendInstruction && entry.status === 'needs_full_text') {
+    if (!escalations.some(e => e.cause === 'send_instruction')) transfer('fuwa', 'send_instruction');
+    const instructionAge = (ms(now) - ms(entry.sendInstruction.instructionAt || entry.createdAt)) / minute;
+    const firstNotice = entry.sendInstruction.deadlineToday
+      ? Math.min(cfg.stallMinutes, cfg.sendInstructionJudge?.sameDayNoticeMinutes ?? 30) : cfg.stallMinutes;
+    const instructionNotices = notices.filter(n => n.stage === 'send_instruction');
+    const lastPost = instructionNotices.filter(n => ['posted', 'uncertain'].includes(n.result)).at(-1);
+    if (instructionAge >= firstNotice && (!instructionNotices.some(n => n.inbox)
+      || !lastPost || ms(now) - ms(lastPost.at) >= cfg.unsentAlertMinutes * minute)) notice('send_instruction');
+    return actions;
+  }
   if (entry.status === 'needs_full_text') {
     if (!escalations.some(e => e.cause === 'needs_full_text')) transfer('fuwa', 'needs_full_text');
     const registeredAge = (ms(now) - ms(entry.createdAt)) / minute;
@@ -466,11 +477,18 @@ export function decide(now, entry, cfg) {
   return actions;
 }
 export function buildKimPost(entry, stage, now) {
-  if (!['blocked', 'unsent60', 'needs_full_text'].includes(stage)) throw Error('不正な通知stage');
+  if (!['blocked', 'unsent60', 'needs_full_text', 'send_instruction'].includes(stage)) throw Error('不正な通知stage');
   const approval = entry.approval, at = jst(approval.approvalAt || entry.createdAt), last = entry.escalations.at(-1);
   const elapsed = Math.max(0, Math.floor((ms(now) - ms(approval.approvalAt || entry.createdAt)) / minute));
   const next = last?.target, label = next === 'fuwa' ? 'ふわ' : next;
   const judgment = entry.blockCode === 'SENDER_NOT_DELEGATED' ? `差出人 ${entry.from} は AI から送れません。${entry.delegatedSender || entry.from} から送ってよいですか` : '';
+  if (stage === 'send_instruction') {
+    const instructionAt = jst(entry.sendInstruction.instructionAt || entry.createdAt);
+    const instructionElapsed = Math.max(0, Math.floor((ms(now) - ms(entry.sendInstruction.instructionAt || entry.createdAt)) / minute));
+    return [`【送信台帳・自動】${entry.sendInstruction.recipientName}さんへの送信の指示（${instructionAt.time}）から${instructionElapsed}分、送信の実績がありません`,
+      entry.sendInstruction.mode === 'send_now' ? '社内1対1のため指示＝承認として扱う区分です。ふわが送ります。' : '全文の確認（送信カード）待ちです。',
+      ...(entry.sendInstruction.deadlineToday ? ['本日期限の件です。'] : []), `台帳ID：${entry.id}`].join('\n');
+  }
   const lines = [stage === 'blocked' ? '【送信台帳・自動】承認済みの送信が止まりました' : stage === 'unsent60'
     ? `【送信台帳・自動】承認済みの送信が${elapsed}分未送信です` : '【送信台帳・自動】送信の指示がありますが、全文の承認がまだです',
   `宛先：${entry.toName}（${({ mail: 'メール', line: 'LINE', messenger: 'Messenger', beeper: 'Beeper' })[entry.channel] || entry.channel}）／件名：${displaySubject(entry)}`,

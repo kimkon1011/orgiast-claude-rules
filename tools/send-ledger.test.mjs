@@ -124,6 +124,7 @@ test('from-order CLI はJSONを1行出し不足時は台帳を作らない', asy
 });
 
 const q9 = () => JSON.parse(fs.readFileSync(new URL('./test-fixtures/send-ledger/q9-replay.json', import.meta.url), 'utf8'));
+const k097 = () => JSON.parse(fs.readFileSync(new URL('./test-fixtures/send-ledger/k097-replay.json', import.meta.url), 'utf8'));
 const temp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 
 test('unresolved address hands off silently at 30 minutes and first alerts at 60', async () => {
@@ -215,6 +216,20 @@ test('Q9 replay: approved -> blocked -> fuwa + inbox + exact post -> unsent60 ->
   assert.equal(posts[0].text, buildKimPost(blocked, 'blocked', q9().timeline[1].at));
   assert(output.some(line => /approved/.test(line))); assert(output.some(line => /GATE_BLOCKED/.test(line))); assert(output.some(line => /unsent60/.test(line)));
   assert.match(renderStatus(result.state, clock('20:05')), /sent_verified（解消）/);
+});
+test('事故#97 replay: 社内送信指示を1件だけ登録し30分で実績なしを通知する', async () => {
+  const result = await replay(k097(), cfg, () => {}), entries = itemsOf(result.state);
+  assert.equal(entries.length, 1);
+  const entry = entries[0];
+  assert.equal(entry.sendInstruction.recipientName, '伊藤');
+  assert.equal(entry.sendInstruction.recipientClass, 'internal_1to1');
+  assert.equal(entry.sendInstruction.mode, 'send_now');
+  assert(entry.escalations.some(e => e.target === 'fuwa' && e.cause === 'send_instruction'));
+  assert(result.effects.some(e => e.type === 'write' && e.file.includes(entry.id)));
+  const post = result.effects.find(e => e.type === 'post' && e.sendLedgerGate.stages[entry.id] === 'send_instruction');
+  assert(post); assert.match(post.text, /伊藤さんへの送信の指示（08:50）から/);
+  assert(result.effects.some(e => e.type === 'inbox' && e.stage === 'send_instruction'));
+  assert(Date.parse(post.at) < Date.parse('2026-12-19T10:26:00+09:00'));
 });
 test('Tango-style readback precedes alerts, and counterfactual posts once in active quiet-hour chat', async () => {
   for (const alreadySent of [true, false]) {

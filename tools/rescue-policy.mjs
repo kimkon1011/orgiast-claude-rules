@@ -327,6 +327,19 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
         const message = `rescue ブランチのレビュー・削除承認待ち（最新: ${branch} ／ 計 ${all.length} 件）\n対象ブランチ:\n${all.map(name => `- ${name}`).join('\n')}`;
         await notify(message, { home, kind: 'ask', kimActionRequired: true, source: 'nightly-bootstrap', dedupeKey: RESCUE_REVIEW_KEY, replaceExisting: true, incrementExisting: true, plainJa: false });
       }
+      // Restore worktree to origin/main after rescue so the bootstrap can
+      // proceed with sync on the next cycle. Without this, HEAD stays on the
+      // rescue branch and every subsequent bootstrap process re-enters the
+      // rescue path (dirty-worktree-guard.mjs's blocked set is per-process
+      // but the PS1's blockedNightlyTrees is set after rescue returns clean=false).
+      // The nested path (lines 287-291) already does this; the non-preserveTree
+      // path needs the same treatment.
+      try {
+        git(tree, ['checkout', '--detach', 'origin/main']);
+        git(tree, ['reset', '--hard', 'origin/main']);
+      } catch (restoreError) {
+        log('RESCUE_RESTORE_FAILED', redactSecrets(restoreError.message));
+      }
     } catch (e) {
       // A shared index lock (or a timed-out commit hook) must not prevent a
       // snapshot. Preserve the real index/HEAD and commit with a private index.

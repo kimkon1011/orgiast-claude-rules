@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-19 19:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-19 20:13 JST
 
-- claude auth: {"at":"2026-12-19T10:13:14.402Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 165
+- claude auth: {"at":"2026-12-19T11:13:14.509Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 164
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -127,7 +127,6 @@
 - 004・order-004-lahaina-daily-20261214-1835・停止・最終更新 12/14 18:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261215-0935・停止・最終更新 12/15 09:59、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261215-1835・停止・最終更新 12/15 18:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・order-004-lahaina-daily-20261216-0935・完了・今日の1本（staff-05-dining）は 18:35 の回が 18:48 に FB・IG へ投稿済み。FB は公開URLで本文一致を確認。09:35 の回の「FBログアウト」は別プロファイルの窓（PID 1852）を見た誤判定・期限なし・次:なし（次回は next-run-prep.md の手順で定期タスクが実行）
 - 004・order-004-lahaina-daily-20261216-1835・停止・最終更新 12/16 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261217-0935・停止・最終更新 12/17 09:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・作業フォルダ STATUS（order-004-lahaina-daily-20261217-1835・ラハイナ FB/IG 日次投稿）・停止・牛窓 Chrome（PID 11604）の Beds24 コントロールパネル窓が TOPMOST（常に最前面）のため、牛窓の IG/FB 窓が画面上で隠れ、前面が Beds24 に見えた。手順どおりキー・クリックは送っていない。Beds24 窓の最前面状態は kim の窓のため変更していない。・期限なし・次:kim が Beds24 窓の「常に最前面」を外す（PowerToys の常に手前表示の可能性。Ctrl+Win+T）。その後、次回の回で候補 web-05（人物なし・img\web-05.jpg 取得済み）を投稿する。
@@ -164,7 +163,7 @@
 - 004・tm-stop-old-0926・進行中・手順1〜3・5を実測で記録した（止める対象は既に終了済み・予約0件のため停止なし）。手順6の台帳記入と REPORT.md・DONE.txt が未着手。・期限2026-12-03 12:00（TM様への送信は 000 のまとめ役が午前中予定）・次:台帳（1-aTeXKH…）の TM様の行に経過を足して LEDGER.md を書き、REPORT.md と DONE.txt を書く。
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・tools・停止・最終更新 12/09 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・usage-beat・停止・最終更新 12/19 19:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・usage-beat・停止・最終更新 12/19 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-0128・停止・最終更新 12/03 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-2011・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_tmp・停止・最終更新 12/10 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

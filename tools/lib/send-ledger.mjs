@@ -160,18 +160,69 @@ export async function readChat(chatID, { listMessages, maxPages = 10, limit = 10
 export async function getMessageById(chatID, messageID, deps) {
   return (await readChat(chatID, { ...deps, stopAt: messageID })).find(m => m.id === String(messageID)) || null;
 }
-export function extractBodyFromShown(text, { to, toName, channel } = {}) {
-  const blocks = extractShownBlocks(messageText({ text }));
+function shownTexts(text) {
+  const plain = messageText({ text });
+  if (!/<ol\b/i.test(text)) return [plain];
+  // Adjacent HTML paragraphs and lists may be copied with a blank line between them.
+  const spaced = text.replace(/<\/p>(?=<ol\b)|<\/ol>(?=<p\b)/gi, '$&\n');
+  return [...new Set([displayedChatText({ text: spaced }), displayedChatText({ text }), plain, messageText({ text: spaced })])];
+}
+export function extractBodyFromShown(text, input) {
+  for (const plain of shownTexts(text)) {
+    const body = extractPlainBody(plain, input);
+    if (body !== null) return body;
+  }
+  return null;
+}
+function matchingBlock(blocks, { to, toName, channel } = {}) {
   const matching = blocks.filter(b => (!channel || normalizeChannel(b.channel) === normalizeChannel(channel))
     && (!to && !toName || sameRecipient(b.recipient, toName || (Array.isArray(to) ? to.join(',') : to)) || sameAddresses(b.recipient, to) && addresses(to).length));
-  if (matching.length === 1) return matching[0].body;
-  if (blocks.length) return null;
-  const plain = messageText({ text });
+  return matching.length === 1 ? matching[0] : null;
+}
+function extractPlainBody(plain, input) {
+  const blocks = extractShownBlocks(plain);
+  if (blocks.length) return matchingBlock(blocks, input)?.body ?? null;
   const framed = [...plain.matchAll(/(?:^|\n)(?:——+|---+)\s*\n([\s\S]*?)\n(?:——+|---+)(?=\s*(?:\n|$))/g)];
   if (framed.length === 1) return normalizeBody(framed[0][1]);
   const simple = [...plain.matchAll(/【送信文面】\s*\n([\s\S]*?)【ここまで】/g)];
   return simple.length === 1 ? normalizeBody(simple[0][1]) : null;
 }
+function isGreeting(line) {
+  return /^(?:株式会社|有限会社)/.test(line)
+    || line.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(line)
+    || /^(?:Dear|To)\b.{0,80},$/.test(line);
+}
+
+function isUnframedLetter(text, body) {
+  // Require whole lines so a partial signature cannot pass as the end of a letter.
+  const shown = '\n' + normalizeBody(text) + '\n';
+  const start = shown.indexOf('\n' + body + '\n');
+  if (start < 0) return false;
+  const prefix = shown.slice(0, start).split('\n').map(line => line.trim()).filter(Boolean);
+  if (prefix.length > 3 || prefix.some(line => [...line].length > 200)) return false;
+  const subject = /^(?:件名|Subject)[:：]/;
+  if (subject.test(prefix.at(-1))) prefix.pop();
+  // Short headings may precede the subject, but not another letter or prose.
+  if (prefix.length > 2 || prefix.some(line => subject.test(line) || isGreeting(line) || /[。.!?！？]$/.test(line))) return false;
+  const rest = shown.slice(start + 1 + body.length).trimStart();
+  return !rest || /^(?:日本語訳|訳|Translation|【|---)/.test(rest);
+}
+
+function recipientCount(text) {
+  const value = text.normalize('NFKC').match(/(\d+|[一二三四五六七八九十]+)\s*(?:社|通|件|名|人|か所|箇所)/)?.[1];
+  if (!value) return null;
+  if (/^\d+$/.test(value)) return Number.isSafeInteger(Number(value)) ? Number(value) : 1;
+  const digit = c => '〇一二三四五六七八九'.indexOf(c);
+  const parts = value.match(/^([一二三四五六七八九]?)十([一二三四五六七八九]?)$/);
+  if (parts) return (parts[1] ? digit(parts[1]) : 1) * 10 + (parts[2] ? digit(parts[2]) : 0);
+  return value.length === 1 ? digit(value) : 1;
+}
+
+export function recipientKey({ to, toName, channel }) {
+  const mail = addresses(to);
+  return mail.length ? mail.join(',') : normalizeChannel(channel || 'beeper') + ':' + normalizeRecipient(String(to || '') || toName || '宛先未確認');
+}
+
 export async function verifyApproval(input, cfg, deps, now) {
   const a = input.approval || input;
   const approval = { chatID: a.chatID, chatTitle: a.chatTitle || a.chatID, approvalMessageID: a.approvalMessageID,
@@ -200,6 +251,9 @@ export async function verifyApproval(input, cfg, deps, now) {
   const delta = ms(messageAt(reply)) - ms(messageAt(shown));
   if (!Number.isFinite(delta) || delta <= 0 || delta > cfg.approvalMaxAgeHours * 3600000 || ms(messageAt(reply)) > ms(now)) return fail('提示と承認の時系列・有効期間が不正です');
   const between = messages.filter(m => !m.isDeleted && ms(messageAt(m)) > ms(messageAt(shown)) && ms(messageAt(m)) < ms(messageAt(reply)));
+  const confirmation = between.findLast(m => isAi(m, cfg)
+    && /(?:送って|送信|送り|送る).*(?:よいですか|良いですか|いいですか|大丈夫ですか|ますか|ましょうか|[?？])/.test(messageText(m)));
+  approval.recipientLimit = recipientCount(approval.kimQuote) ?? recipientCount(messageText(confirmation)) ?? 1;
   const classification = classifyKimReply(messageText(reply), { directlyAfterShow: between.length === 0 });
   // The shared classifier does not classify every colloquial edit/send spelling.
   const edit = /外して|除いて|削って|削除して|訂正|追記|追加して/.test(messageText(reply));
@@ -207,21 +261,23 @@ export async function verifyApproval(input, cfg, deps, now) {
   const colloquial = /^(?:それで|これで)?おくって(?:よい|いい)?[。！!\s]*$|この文(?:面|案)で.+へ送信する[。！!\s]*$/.test(messageText(reply));
   if (classification.kind !== 'APPROVE' && !colloquial) return fail(classification.reason);
   const body = normalizeBody(input.bodyText);
-  if (!body || !normalizeBody(messageText(shown)).includes(body)) return fail('提示本文と送信本文が一字一致しません', 'summary_only');
-  const blocks = extractShownBlocks(messageText(shown));
-  if (blocks.length) {
-    const extracted = extractBodyFromShown(shown.text, input);
-    if (extracted === null || normalizeBody(extracted) !== body) return fail('宛先・経路または提示全文と一致しません', 'summary_only');
-    const block = blocks.find(b => normalizeBody(b.body) === body);
+  const candidates = shownTexts(shown.text).filter(text => body && normalizeBody(text).includes(body));
+  if (!candidates.length) return fail('提示本文と送信本文が一字一致しません', 'summary_only');
+  // Keep the full-body and recipient checks on the same rendering as the match.
+  const blocks = candidates.map(extractShownBlocks);
+  if (blocks.some(list => list.length)) {
+    const block = blocks.map(list => matchingBlock(list, input)).find(b => b?.body === body);
+    if (!block) return fail('宛先・経路または提示全文と一致しません', 'summary_only');
     if (addresses(block?.recipient).length && !sameAddresses(block.recipient, input.to)) return fail('提示のメール宛先と一致しません');
   } else {
-    const framed = extractBodyFromShown(messageText(shown), input);
+    const withoutSubject = text => normalizeBody(text.replace(/^件名[:：][^\n]*\n/, ''));
+    const framed = candidates.map(text => extractPlainBody(text, input)).filter(Boolean);
     // A subject is metadata; the outgoing body may omit only that first line.
-    if (framed && body !== framed && body !== normalizeBody(framed.replace(/^件名[:：][^\n]*\n/, ''))) return fail('提示全文と一致しません', 'summary_only');
-    if (!framed) {
-      const standalone = normalizeBody(messageText(shown).replace(/^件名[:：][^\n]*\n/, ''));
-      const first = standalone.split('\n')[0];
-      if (body !== standalone || !(/^(?:株式会社|有限会社)/.test(first) || first.length < 65 && /(?:様|さん|御中)[\s、,]*$/.test(first)))
+    if (framed.length) {
+      if (!framed.some(text => body === text || body === withoutSubject(text))) return fail('提示全文と一致しません', 'summary_only');
+    } else {
+      if (!isGreeting(body.split('\n')[0]) || !candidates.some(text =>
+        body === withoutSubject(text) || isUnframedLetter(text, body)))
         return fail('全文としての区切り・宛名を確認できません', 'summary_only');
     }
   }
@@ -234,7 +290,7 @@ export async function verifyApproval(input, cfg, deps, now) {
     approval: { ...approval, verifiedAt: iso(now), kind: 'full' } };
 }
 export function createEntry(input, verified, cfg, now) {
-  const id = `sl-${jst(verified.approval.approvalAt || now).date}-${bodyHash(`${verified.approval.chatID}:${verified.approval.approvalMessageID}`).slice(0, 8)}`;
+  const id = `sl-${jst(verified.approval.approvalAt || now).date}-${bodyHash(`${verified.approval.chatID}:${verified.approval.approvalMessageID}:${recipientKey(input)}`).slice(0, 8)}`;
   return { id, channel: normalizeChannel(input.channel || 'beeper'), to: input.to || '', cc: input.cc || [], toName: input.toName || String(input.to || '宛先未確認'),
     from: input.from || cfg.mailboxes[0], subject: normalizeSubject(input.subject), threadId: input.threadId || '', draftId: input.draftId || '',
     bodyText: input.bodyText || '', bodyHash: hashBody(input.bodyText), caseName: input.caseName || '', targetName: input.targetName || '', approval: verified.approval,

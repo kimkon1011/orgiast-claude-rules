@@ -403,9 +403,14 @@ async function addLlmJudgments(records) {
   if (!providerChain.length) providerChain.push('deepseek');
   const errorDetail = (error) => String(error?.stderr || error?.message || error).trim().split('\n').slice(-1)[0].slice(0, 200);
   let cursor = 0;
+  let rateCapped = false;
   async function worker() {
     while (cursor < records.length) {
       const record = records[cursor++];
+      if (rateCapped) {
+        failRecord(record, 'rate_capped: 安いAIの上限で今回は判定を省略');
+        continue;
+      }
       const facts = [];
       if (record.signals.lastUserUnanswered) facts.push('末尾のuserにassistantが未応答');
       if (record.signals.interrupted) facts.push('中断マーカーあり');
@@ -450,6 +455,10 @@ async function addLlmJudgments(records) {
           if (!llmStats.providerNotes.includes(failure)) llmStats.providerNotes.push(failure);
         } catch (error) {
           failure = errorDetail(error);
+          if (error?.code === 75) {
+            rateCapped = true;
+            break;
+          }
           if (failure && !llmStats.providerNotes.includes(failure)) llmStats.providerNotes.push(failure);
           if (process.env.SESSION_TRIAGE_DEBUG) console.error(`DBG ${record.sessionId.slice(0, 8)} provider=${selectedProvider} error=${JSON.stringify(failure)}`);
         }

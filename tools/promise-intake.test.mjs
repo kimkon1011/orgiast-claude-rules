@@ -29,11 +29,7 @@ test('「13時までに」→ 当日13:00', () => {
   const now = new Date('2026-12-18T11:37:00+09:00');
   const result = extractDeadline('13時までに振込できる準備を', { now });
   assert.ok(result.deadline !== null);
-  assert.equal(result.deadline.getFullYear(), 2026);
-  assert.equal(result.deadline.getMonth(), 11); // 12月 = 11
-  assert.equal(result.deadline.getDate(), 18);
-  assert.equal(result.deadline.getHours(), 13);
-  assert.equal(result.deadline.getMinutes(), 0);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-18T13:00:00+09:00'));
   assert.equal(result.raw, '13時までに');
 });
 
@@ -41,64 +37,62 @@ test('「13:00」→ 当日13:00', () => {
   const now = new Date('2026-12-18T11:37:00+09:00');
   const result = extractDeadline('13:00までに振込できる準備を', { now });
   assert.ok(result.deadline !== null);
-  assert.equal(result.deadline.getHours(), 13);
-  assert.equal(result.deadline.getMinutes(), 0);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-18T13:00:00+09:00'));
 });
 
 test('「13時半」→ 当日13:30', () => {
   const now = new Date('2026-12-18T11:37:00+09:00');
   const result = extractDeadline('13時半までに', { now });
   assert.ok(result.deadline !== null);
-  assert.equal(result.deadline.getHours(), 13);
-  assert.equal(result.deadline.getMinutes(), 30);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-18T13:30:00+09:00'));
 });
 
 test('「今日中」→ 当日18:00', () => {
   const now = new Date('2026-12-18T11:37:00+09:00');
   const result = extractDeadline('今日中に', { now });
   assert.ok(result.deadline !== null);
-  assert.equal(result.deadline.getHours(), 18);
-  assert.equal(result.deadline.getMinutes(), 0);
-  assert.equal(result.deadline.getDate(), 18);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-18T18:00:00+09:00'));
 });
 
 test('「明日中」→ 翌日18:00', () => {
   const now = new Date('2026-12-18T11:37:00+09:00');
   const result = extractDeadline('明日中に', { now });
   assert.ok(result.deadline !== null);
-  assert.equal(result.deadline.getHours(), 18);
-  assert.equal(result.deadline.getMinutes(), 0);
-  assert.equal(result.deadline.getDate(), 19);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-19T18:00:00+09:00'));
 });
 
 test('「12月31日」→ 当年12月31日12:00', () => {
   const now = new Date('2026-12-18T11:37:00+09:00');
   const result = extractDeadline('12月31日', { now });
   assert.ok(result.deadline !== null);
-  assert.equal(result.deadline.getFullYear(), 2026);
-  assert.equal(result.deadline.getMonth(), 11); // 12月
-  assert.equal(result.deadline.getDate(), 31);
-  assert.equal(result.deadline.getHours(), 12);
-  assert.equal(result.deadline.getMinutes(), 0);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-31T12:00:00+09:00'));
 });
 
 test('「12/31 15:00」→ 当年12月31日15:00', () => {
   const now = new Date('2026-12-18T11:37:00+09:00');
   const result = extractDeadline('12/31 15:00', { now });
   assert.ok(result.deadline !== null);
-  assert.equal(result.deadline.getMonth(), 11);
-  assert.equal(result.deadline.getDate(), 31);
-  assert.equal(result.deadline.getHours(), 15);
-  assert.equal(result.deadline.getMinutes(), 0);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-31T15:00:00+09:00'));
 });
 
 test('「25日まで」→ 当月25日12:00', () => {
   const now = new Date('2026-12-18T11:37:00+09:00');
   const result = extractDeadline('25日まで', { now });
   assert.ok(result.deadline !== null);
-  assert.equal(result.deadline.getDate(), 25);
-  assert.equal(result.deadline.getMonth(), 11); // 12月
-  assert.equal(result.deadline.getHours(), 12);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-25T12:00:00+09:00'));
+});
+
+test('JST の年明け直後は、過ぎた時刻を翌日、過ぎた日付を翌月・翌年に送る', () => {
+  const now = new Date('2027-01-01T01:00:00+09:00');
+  for (const [text, expected] of [
+    ['今日中', '2027-01-01T18:00'],
+    ['0時半', '2027-01-02T00:30'],
+    ['1月1日 0:30', '2028-01-01T00:30'],
+  ]) {
+    assert.equal(extractDeadline(text, { now }).deadline.getTime(), Date.parse(expected + ':00+09:00'));
+  }
+  const late = new Date('2026-12-31T23:50:00+09:00');
+  assert.equal(extractDeadline('1日まで', { now: late }).deadline.getTime(), Date.parse('2027-01-01T12:00:00+09:00'));
 });
 
 test('期限が無い文 → null', () => {
@@ -116,8 +110,7 @@ test('11:37に受けた13:00期限 → 期限前確認は12:30', () => {
   const prePush = prePushTime(deadline, now);
   // diff = 83分, 20% = 16.6分, max(30, 16.6) = 30分
   // 13:00 - 0:30 = 12:30
-  assert.equal(prePush.getHours(), 12);
-  assert.equal(prePush.getMinutes(), 30);
+  assert.equal(prePush.getTime(), Date.parse('2026-12-18T12:30:00+09:00'));
 });
 
 test('期限までの差が大きいときは20%が使われる', () => {
@@ -127,8 +120,7 @@ test('期限までの差が大きいときは20%が使われる', () => {
   const prePush = prePushTime(deadline, now);
   // diff = 300分, 20% = 60分, max(30, 60) = 60分
   // 13:00 - 1:00 = 12:00
-  assert.equal(prePush.getHours(), 12);
-  assert.equal(prePush.getMinutes(), 0);
+  assert.equal(prePush.getTime(), Date.parse('2026-12-18T12:00:00+09:00'));
 });
 
 // --- CLI 全体の試験 ---

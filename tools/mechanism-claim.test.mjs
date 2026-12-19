@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { incidentText } from './fixtures/kaizen-100.mjs';
 import { findMechanismClaims, parseEntityTags, checkMechanismClaims } from './lib/mechanism-claim.mjs';
 import { main as checkCli } from './mechanism-claim-check.mjs';
 
@@ -15,14 +13,8 @@ test('CLI: 過去の事実だけなら「仕組みの主張はありません」
   assert.deepEqual(output, ['仕組みの主張はありません']);
 });
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-// incident-text.txt の3文がすべて no-tag で不合格になる
-test('incident-text の3文は no-tag', () => {
-  const text = fs.readFileSync(
-    'C:/Users/kimko/gb-reports/order-011-20261218-1305-011-kaizen-100/work/incident-text.txt',
-    'utf8'
-  ).replace(/\r/g, '');
+test('事故 #100 の3文は no-tag', () => {
+  const text = incidentText;
 
   const claims = findMechanismClaims(text);
   assert.equal(claims.length, 3, '3つの仕組みの主張が検出されること');

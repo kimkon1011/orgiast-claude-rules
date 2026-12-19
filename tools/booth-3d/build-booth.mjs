@@ -29,6 +29,25 @@ export function bomCsv(rows) {
   return `\uFEFF${values.map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 
+// renderOnly モード: Blender 実行のみを行い、検証・BOM生成は後続の buildBooth に任せる。
+// run-in-background からの呼び出し用。標準出力末尾に BOOTH_DONE または ERROR: を出力。
+export async function renderOnly({ spec: specPath, out, library }) {
+  const jsonPath = path.join(library, 'library.json'); const blendPath = path.join(library, 'library.blend');
+  if (!existsSync(jsonPath) || !existsSync(blendPath)) { console.log('ERROR: library.json/library.blend がありません: ' + library); return { ok: false }; }
+  const spec = JSON.parse(readFileSync(specPath, 'utf8')); const assets = loadLibrary(jsonPath); const validation = validateSpec(spec, assets);
+  if (!validation.valid) { console.log(JSON.stringify(validation)); console.log('ERROR: spec validation failed'); return { ok: false }; }
+  mkdirSync(out, { recursive: true });
+  const exe = await ensureBlender({ log: (m) => console.error(m) });
+  const r = spawnSync(exe, ['-b', '-P', path.join(HERE, 'build-booth.py'), '--', specPath, blendPath, out], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true });
+  for (const line of `${r.stdout ?? ''}`.split(/\r?\n/).filter((l) => /^(BOOTH_DONE|Error|Traceback|\s+File |\w*Error)/.test(l))) console.log(line);
+  if (r.status !== 0 || /Traceback \(most recent call last\)/.test(r.stdout ?? '') || !/BOOTH_DONE/.test(r.stdout ?? '')) {
+    console.log(`ERROR: Blender renderOnly failed (exit ${r.status})`);
+    return { ok: false };
+  }
+  console.log('BOOTH_DONE renderOnly complete');
+  return { ok: true };
+}
+
 export async function buildBooth({ spec: specPath, out, library }) {
   const jsonPath = path.join(library, 'library.json'); const blendPath = path.join(library, 'library.blend');
   if (!existsSync(jsonPath) || !existsSync(blendPath)) throw new Error(`library.json/library.blend がありません: ${library}`);

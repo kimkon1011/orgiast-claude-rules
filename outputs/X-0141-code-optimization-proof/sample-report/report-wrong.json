@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "mode": "module",
+  "runs": 3,
+  "warmup": 1,
+  "baseline": {
+    "dir": "C:\\Users\\kimko\\.claude\\auto-session-repo\\tools\\fixtures\\perf-proof\\baseline",
+    "medianMs": 115.71169999999998,
+    "minMs": 113.96109999999999,
+    "maxMs": 123.88340000000002,
+    "memMedian": 107393024,
+    "hash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+    "hashStable": true,
+    "samples": [
+      {
+        "ok": true,
+        "wallMs": 123.88340000000002,
+        "rssBefore": 71462912,
+        "rssAfter": 107393024,
+        "heapUsedBefore": 5632064,
+        "heapUsedAfter": 26163192,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 115.71169999999998,
+        "rssBefore": 71581696,
+        "rssAfter": 107413504,
+        "heapUsedBefore": 5633008,
+        "heapUsedAfter": 10152136,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 113.96109999999999,
+        "rssBefore": 71516160,
+        "rssAfter": 107266048,
+        "heapUsedBefore": 5633008,
+        "heapUsedAfter": 26163192,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      }
+    ]
+  },
+  "candidate": {
+    "dir": "C:\\Users\\kimko\\.claude\\auto-session-repo\\tools\\fixtures\\perf-proof\\candidate-wrong",
+    "medianMs": 124.34719999999999,
+    "minMs": 114.362,
+    "maxMs": 124.72269999999997,
+    "memMedian": 107331584,
+    "hash": "bae0b053b312e3c8b4635324a4d7a39bee37d4bc8f517028710c882357391999",
+    "hashStable": true,
+    "samples": [
+      {
+        "ok": true,
+        "wallMs": 124.72269999999997,
+        "rssBefore": 71417856,
+        "rssAfter": 107352064,
+        "heapUsedBefore": 5631400,
+        "heapUsedAfter": 26163408,
+        "resultHash": "bae0b053b312e3c8b4635324a4d7a39bee37d4bc8f517028710c882357391999",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 124.34719999999999,
+        "rssBefore": 71487488,
+        "rssAfter": 107331584,
+        "heapUsedBefore": 5633072,
+        "heapUsedAfter": 26163336,
+        "resultHash": "bae0b053b312e3c8b4635324a4d7a39bee37d4bc8f517028710c882357391999",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 114.362,
+        "rssBefore": 71573504,
+        "rssAfter": 107245568,
+        "heapUsedBefore": 5633072,
+        "heapUsedAfter": 26163336,
+        "resultHash": "bae0b053b312e3c8b4635324a4d7a39bee37d4bc8f517028710c882357391999",
+        "resultBytes": 30,
+        "stderr": ""
+      }
+    ]
+  },
+  "verdict": "incorrect",
+  "reason": "output-mismatch",
+  "runtimeRatio": 1.0746294454234102,
+  "memRatio": 0.9994278958007552,
+  "speedup": 0.930553321667074,
+  "correct": false,
+  "diff": {
+    "hasChanges": true,
+    "stat": " .../impl.mjs\"                                                           | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n",
+    "patch": "diff --git \"a/C:\\\\Users\\\\kimko\\\\.claude\\\\auto-session-repo\\\\tools\\\\fixtures\\\\perf-proof\\\\baseline/impl.mjs\" \"b/C:\\\\Users\\\\kimko\\\\.claude\\\\auto-session-repo\\\\tools\\\\fixtures\\\\perf-proof\\\\candidate-wrong/impl.mjs\"\nindex 8efdc2f95..c4cf9fb7d 100644\n--- \"a/C:\\\\Users\\\\kimko\\\\.claude\\\\auto-session-repo\\\\tools\\\\fixtures\\\\perf-proof\\\\baseline/impl.mjs\"\n+++ \"b/C:\\\\Users\\\\kimko\\\\.claude\\\\auto-session-repo\\\\tools\\\\fixtures\\\\perf-proof\\\\candidate-wrong/impl.mjs\"\n@@ -5,5 +5,5 @@ export function work(n = 500000) {\n   for (let i = 0; i < s.length; i++) codes[i] = s.charCodeAt(i);\n   let sum = 0;\n   for (let i = 0; i < codes.length; i++) sum = (sum + codes[i] * (i + 1)) % 1000003;\n-  return { length: s.length, sum };\n+  return { length: s.length, sum: sum + 1 };\n }\n"
+  },
+  "createdAt": "2026-12-14T16:13:55.877Z"
+}

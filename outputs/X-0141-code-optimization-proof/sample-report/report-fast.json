@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "mode": "module",
+  "runs": 5,
+  "warmup": 1,
+  "baseline": {
+    "dir": "C:\\Users\\kimko\\.claude\\auto-session-repo\\tools\\fixtures\\perf-proof\\baseline",
+    "medianMs": 120.16150000000002,
+    "minMs": 117.69390000000001,
+    "maxMs": 139.1737,
+    "memMedian": 107401216,
+    "hash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+    "hashStable": true,
+    "samples": [
+      {
+        "ok": true,
+        "wallMs": 119.50499999999997,
+        "rssBefore": 71438336,
+        "rssAfter": 107036672,
+        "heapUsedBefore": 5633032,
+        "heapUsedAfter": 26163216,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 120.16150000000002,
+        "rssBefore": 71454720,
+        "rssAfter": 107245568,
+        "heapUsedBefore": 5633080,
+        "heapUsedAfter": 10152208,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 127.78740000000002,
+        "rssBefore": 71430144,
+        "rssAfter": 107442176,
+        "heapUsedBefore": 5631336,
+        "heapUsedAfter": 26163264,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 139.1737,
+        "rssBefore": 71544832,
+        "rssAfter": 107401216,
+        "heapUsedBefore": 5633080,
+        "heapUsedAfter": 10152208,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 117.69390000000001,
+        "rssBefore": 71475200,
+        "rssAfter": 107421696,
+        "heapUsedBefore": 5632088,
+        "heapUsedAfter": 26163216,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      }
+    ]
+  },
+  "candidate": {
+    "dir": "C:\\Users\\kimko\\.claude\\auto-session-repo\\tools\\fixtures\\perf-proof\\candidate-fast",
+    "medianMs": 13.63560000000001,
+    "minMs": 12.66810000000001,
+    "maxMs": 14.297799999999995,
+    "memMedian": 75878400,
+    "hash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+    "hashStable": true,
+    "samples": [
+      {
+        "ok": true,
+        "wallMs": 13.63560000000001,
+        "rssBefore": 71626752,
+        "rssAfter": 75919360,
+        "heapUsedBefore": 5633024,
+        "heapUsedAfter": 9655488,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 13.45519999999999,
+        "rssBefore": 71614464,
+        "rssAfter": 75878400,
+        "heapUsedBefore": 5633024,
+        "heapUsedAfter": 9655488,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 12.66810000000001,
+        "rssBefore": 71581696,
+        "rssAfter": 75878400,
+        "heapUsedBefore": 5632952,
+        "heapUsedAfter": 9655416,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 13.953599999999994,
+        "rssBefore": 71409664,
+        "rssAfter": 75669504,
+        "heapUsedBefore": 5632976,
+        "heapUsedAfter": 9655440,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      },
+      {
+        "ok": true,
+        "wallMs": 14.297799999999995,
+        "rssBefore": 71782400,
+        "rssAfter": 76099584,
+        "heapUsedBefore": 5632976,
+        "heapUsedAfter": 9655440,
+        "resultHash": "6e5acbb381f1049e6c92c2659e9a667d03bed14c2d1c7b48d952e67e8484e016",
+        "resultBytes": 30,
+        "stderr": ""
+      }
+    ]
+  },
+  "verdict": "improved",
+  "reason": "runtime",
+  "runtimeRatio": 0.11347727849602418,
+  "memRatio": 0.7064947942488845,
+  "speedup": 8.812336824195482,
+  "correct": true,
+  "diff": {
+    "hasChanges": true,
+    "stat": " .../impl.mjs\"                                                     | 8 +++-----\n 1 file changed, 3 insertions(+), 5 deletions(-)\n",
+    "patch": "diff --git \"a/C:\\\\Users\\\\kimko\\\\.claude\\\\auto-session-repo\\\\tools\\\\fixtures\\\\perf-proof\\\\baseline/impl.mjs\" \"b/C:\\\\Users\\\\kimko\\\\.claude\\\\auto-session-repo\\\\tools\\\\fixtures\\\\perf-proof\\\\candidate-fast/impl.mjs\"\nindex 8efdc2f95..915cbf787 100644\n--- \"a/C:\\\\Users\\\\kimko\\\\.claude\\\\auto-session-repo\\\\tools\\\\fixtures\\\\perf-proof\\\\baseline/impl.mjs\"\n+++ \"b/C:\\\\Users\\\\kimko\\\\.claude\\\\auto-session-repo\\\\tools\\\\fixtures\\\\perf-proof\\\\candidate-fast/impl.mjs\"\n@@ -1,9 +1,7 @@\n export function work(n = 500000) {\n-  let s = '';\n-  for (let i = 0; i < n; i++) s += String.fromCharCode(65 + (i % 26));\n-  const codes = new Array(s.length);\n-  for (let i = 0; i < s.length; i++) codes[i] = s.charCodeAt(i);\n+  const codes = new Array(n);\n+  for (let i = 0; i < n; i++) codes[i] = 65 + (i % 26);\n   let sum = 0;\n   for (let i = 0; i < codes.length; i++) sum = (sum + codes[i] * (i + 1)) % 1000003;\n-  return { length: s.length, sum };\n+  return { length: n, sum };\n }\n"
+  },
+  "createdAt": "2026-12-14T16:13:48.297Z"
+}

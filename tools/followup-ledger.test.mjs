@@ -8,7 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
-  main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError,
+  main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError, extractHttpStatuses,
   probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
   loadLocalStore,
@@ -48,7 +48,7 @@ test('classifySheetError はヘッダ不一致を分類し既存分類の優先�
   for (const [message, category] of [
     ['channel gws: HTTP 403', '中継拒否'],
     ['GWS request rejected', '中継拒否'],
-    ['HTTP 403', 'ヘッダ不一致'],
+    ['HTTP 403', '中継拒否'],
     ['credential missing', 'ヘッダ不一致'],
     ['fetch failed', 'ヘッダ不一致'],
   ]) {
@@ -74,6 +74,23 @@ test('classifySheetError は元エラーを伏字にして表示し、未知の�
     assert.equal(failure.category, expected);
     assert.match(failure.message, /元エラー: sheet read ← \d+ request rejected）$/);
   }
+});
+
+test('classifySheetError は HTTP ステータスだけを使い request-id の数字列を誤分類しない', () => {
+  const config = { spreadsheetId: 'mock' };
+  const measured = '中継拒否: memoryserve の Sheets 許可リストで values 書込経路が拒否されました。batchUpdate 経路を確認してください（元エラー: 413 channel gws: HTTP 413 (request-id: kix1::iad1::tsftt-1797440336915-3a90ce259e1b)）';
+  const sizeFailure = classifySheetError(new Error(measured), config);
+  assert.equal(sizeFailure.category, '応答サイズ超過');
+  assert.match(sizeFailure.message, /シートの読み書きが中継のサイズ上限\(413\)を超えました。対象行を分割して再試行してください/);
+  assert.equal(classifySheetError(new Error('channel gws: HTTP 403'), config).category, '中継拒否');
+  assert.equal(classifySheetError(new Error('GWS request rejected'), config).category, '中継拒否');
+  assert.equal(classifySheetError(new Error('channel gws: HTTP 429 (request-id: abc-413-def)'), config).category, 'リクエスト制限');
+});
+
+test('extractHttpStatuses はステータス表記だけを抽出する', () => {
+  assert.deepEqual(extractHttpStatuses('HTTP 429; status 413; status code: 403'), [429, 413, 403]);
+  assert.deepEqual(extractHttpStatuses('413 channel gws: rejected'), [413]);
+  assert.deepEqual(extractHttpStatuses('request-id: kix1::iad1::tsftt-1797440336915-3a90ce259e1b 2026-12-17T01:23:45.413Z 123e4567-e89b-12d3-a456-426614174000'), []);
 });
 
 function tmpDir(name) {
@@ -1325,7 +1342,7 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     sheet.sheets.append = async () => { throw new Error('Sheets POST HTTP 403 secret-value-must-not-leak'); };
     const result = await capture(() => run(addArgs('T16', { extra: ['--store', 'sheet', '--owner-pc', ''] }), ctx));
     assert.equal(result.code, 3);
-    assert.match(result.output, /権限なし.*seisaku-team@orgiast.jp/);
+    assert.match(result.output, /中継拒否/);
     assert.doesNotMatch(result.output, /secret-value/);
     assert.equal(store().items[0]._pendingSheet, true);
     assert.equal(store().history[0]._pendingSheet, true);
@@ -1405,7 +1422,7 @@ test('doctor は読取専用・失敗理由を表示、run --dry-run はシー�
     sheet.sheets.get = async () => { throw new Error('HTTP 403 secret-value'); };
     const failed = await capture(() => run(['doctor', '--json'], ctx));
     assert.equal(failed.code, 3);
-    assert.match(failed.output, /権限なし/);
+    assert.match(failed.output, /中継拒否/);
     assert.doesNotMatch(failed.output, /secret-value/);
     assert.equal(sheet.writes.length, 0);
     for (const s of ['grok', 'grobo', 'グロボ', 'Grok Bot']) assert.equal(normalizeOwnerAi(s), 'グロボ');

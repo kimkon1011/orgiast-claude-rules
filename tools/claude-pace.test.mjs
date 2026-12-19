@@ -16,6 +16,8 @@ import {
   launchPaceTasks,
   resolveAccountForHost,
   normalizePaceHost,
+  appendDriveLedger,
+  loadLastSeenMap,
   WINDOW_MS,
   DEFAULT_STALE_MS,
   defaultQueuePath,
@@ -601,4 +603,62 @@ test('追加起動直前に止まったキュー項目を実行中にしない',
   const { tasks } = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
   assert.equal(tasks.find(({ id }) => id === 'first').state, '完了');
   assert.equal(tasks.find(({ id }) => id === 'second').state, '未着手');
+});
+
+function leaderCheck(t, host, pcs) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-leader-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const nowMs = Date.parse('2026-12-16T00:00:00Z');
+  return {
+    home, host, nowMs, config: { accounts: { test: { pcs } } },
+    lastSeenMap: {}, sessionCount: 0, runningPaceJobs: 0, sweepActive: false,
+    usage: usage({ seven: 30, sevenReset: '2026-12-16T12:00:00Z' }), print() {},
+  };
+}
+
+test('000KimPC は 000 のリーダーとして behind で起動し台帳には生名を残す', async t => {
+  const report = await main(['--dry-run'], leaderCheck(t, '000KimPC', ['000']));
+  assert.equal(report.row.host, '000KimPC');
+  assert.equal(report.status, 'behind');
+  assert.equal(report.isLeader, true);
+  assert.equal(report.launch, true);
+});
+
+test('011NEXT の自PC時刻が生存判定に入り、018 と毎時交代する', async t => {
+  const io = leaderCheck(t, '011NEXT', ['011', '018']);
+  io.lastSeenMap = { '018': io.nowMs };
+  const first = await main(['--dry-run'], io);
+  assert.equal(first.leader, '011');
+  assert.equal(first.isLeader, true);
+  const next = await main(['--dry-run'], { ...io, nowMs: io.nowMs + 3600_000 });
+  assert.equal(next.leader, '018');
+  assert.equal(next.isLeader, false);
+});
+
+test('末尾改行のない旧台帳も新規の正規化名に引き継ぎ、旧ファイルを更新しない', async () => {
+  const old = { ts: '2026-12-16T00:00:00Z' };
+  const row = { host: '000KimPC', ts: '2026-12-16T01:00:00Z' };
+  let upload;
+  const driveFiles = {
+    findOrCreateFolder: async () => ({ id: 'folder' }),
+    findByTitle: async (_, name) => name === 'pace-000KimPC.jsonl' ? [{ id: 'old' }] : [],
+    downloadFileContent: async (_, id) => id === 'old' && Buffer.from(JSON.stringify(old)),
+    uploadFileContent: async (_, data) => { upload = data; },
+  };
+  const result = await appendDriveLedger({ host: row.host, row, getToken: async () => 'fake', driveFiles });
+  assert.equal(result.ok, true);
+  assert.equal(upload.name, 'pace-000.jsonl');
+  assert.equal(upload.fileId, undefined);
+  assert.deepEqual(upload.content.trim().split('\n').map(JSON.parse), [old, row]);
+});
+
+test('新旧台帳の全候補から最新 ts を選び、旧名だけの PC も検出する', async () => {
+  const driveFiles = {
+    findOrCreateFolder: async () => ({ id: 'folder' }),
+    listFiles: async () => ['000', '000KimPC', '011NEXT'].map(id => ({ id, name: `pace-${id}.jsonl` })),
+    downloadFileContent: async (_, id) => id === '000KimPC'
+      ? '{"ts":"2026-12-16T02:00Z"}\n{"ts":"2026-12-16T00:00Z"}' : '{"ts":"2026-12-16T01:00Z"}',
+  };
+  const map = await loadLastSeenMap({ pcs: ['000', '011'], getToken: async () => 'fake', driveFiles });
+  assert.deepEqual(map, { '000': Date.parse('2026-12-16T02:00Z'), '011': Date.parse('2026-12-16T01:00Z') });
 });

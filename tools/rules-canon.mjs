@@ -102,7 +102,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
   const masterText = fs.readFileSync(master, 'utf8');
   if (pc !== undefined && !/^\d{3}$/.test(pc)) throw new Error('Invalid PC number');
   if (only && (!Array.isArray(only) || only.some(p => typeof p !== 'string' || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')))) throw new Error('Invalid source list');
-  const changed = [], pending = [];
+  const changed = [], pending = [], distributed = [];
   // Fresh profiles also need the entry points; there is no original content to archive.
   for (const relative of ['AGENTS.md', '.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
     if (only) continue;
@@ -119,6 +119,21 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     const notice = noticeFor(text, file);
     if (text === notice) continue;
     const hash = sha256(bytes);
+    // deploySkills が配った写しは正本から再配布されるので置き換えない
+    const skillMatch = relative.match(/^(?:\.claude[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md)$/);
+    if (skillMatch) {
+      const skillName = skillMatch[1];
+      const repoSkill = path.join(repo, 'skills', skillName, 'SKILL.md');
+      if (fs.existsSync(repoSkill)) {
+        const normalizedLocal = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+        const normalizedRepo = fs.readFileSync(repoSkill, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+        const repoNotice = noticeFor(normalizedRepo, repoSkill);
+        if (normalizedLocal === normalizedRepo && normalizedRepo !== repoNotice) {
+          distributed.push(relative);
+          continue;
+        }
+      }
+    }
     const archive = path.join(home, '.claude/rules-source-archive', hash, path.basename(file));
     if (!preview) archiveFile(file, archive);
     // Never erase a rule that has not been collected into the canonical source map.
@@ -150,7 +165,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     }
     changed.push(relative);
   }
-  return { changed, pending };
+  return { changed, pending, distributed };
 }
 if (isEntry(import.meta.url)) {
   if (process.argv.includes('--collect')) console.log(JSON.stringify({ archived: collect().length }));

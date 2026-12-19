@@ -23,9 +23,9 @@
  *   1  エラー
  */
 
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import { existsSync, writeFileSync } from 'fs';
-import { resolve } from 'path';
+import { dirname, join, resolve } from 'path';
 import { inspectPdf } from './pdf-inspector.mjs';
 
 function parseArgs() {
@@ -83,9 +83,31 @@ function parseArgs() {
  * ページ選択はサポートされていないため、全ページ変換のみ。
  */
 function convertWithAnydoc(pdfPath) {
-  const cmd = `anydoc "${pdfPath}" 2>/dev/null`;
   try {
-    return execSync(cmd, { encoding: 'utf-8', maxBuffer: 50 * 1024 * 1024, windowsHide: true });
+    // シェルのリダイレクト構文は使わない。`2>/dev/null` は Windows では
+    // `/dev/null` が存在せず、変換前に失敗するため、引数配列で直接起動する。
+    let command = 'anydoc';
+    let args = [pdfPath];
+    if (process.platform === 'win32') {
+      // Node は .cmd を execFileSync で直接起動できない。where.exe で npm の
+      // shim を見つけ、同じディレクトリにある実体の cli.js を node で起動する。
+      const shim = execFileSync('where.exe', ['anydoc.cmd'], {
+        encoding: 'utf-8',
+        windowsHide: true,
+      }).split(/\r?\n/).find(Boolean);
+      const cli = join(dirname(shim), 'node_modules', '@firecrawl', 'anydoc', 'cli.js');
+      if (!existsSync(cli)) {
+        throw new Error(`anydoc の実行ファイルが見つかりません: ${cli}`);
+      }
+      command = process.execPath;
+      args = [cli, pdfPath];
+    }
+    return execFileSync(command, args, {
+      encoding: 'utf-8',
+      maxBuffer: 50 * 1024 * 1024,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
   } catch (err) {
     // anydoc exit code 3 = needs OCR
     if (err.status === 3) {

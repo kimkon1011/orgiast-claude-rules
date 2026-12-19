@@ -9,7 +9,7 @@
  */
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
+import { isEntry } from './is-entry.mjs';
 
 const SUPPORTED_TYPES = new Set(['text', 'meta-description']);
 
@@ -106,8 +106,7 @@ async function main() {
   }
 }
 
-const entryUrl = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
-if (import.meta.url === entryUrl) {
+if (isEntry(import.meta.url)) {
   main().catch(error => {
     console.error(error.message);
     process.exitCode = 1;

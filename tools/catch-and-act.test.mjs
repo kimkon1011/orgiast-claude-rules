@@ -143,6 +143,16 @@ test('calendar creates tentative free all-day event and updates it to timed with
   assert.equal(writes[1].transparency, 'opaque'); assert.equal(writes[1].summary, '定例会議');
 });
 
+test('calendar adds RFC3339 seconds when classifier returns minute precision', async () => {
+  const writes = [];
+  const m = msg({ text: '11/25 定例会議は15:00から16:00です' });
+  const c = classification({ start: '2026-11-25T15:00+09:00', end: '2026-11-25T16:00+09:00' });
+  const calendar = { list: async () => [], create: async body => { writes.push(body); return { id: body.id }; } };
+  await changeSchedule(m, c, { watch: {}, now, calendar, key: messageKey(m) });
+  assert.equal(writes[0].start.dateTime, '2026-11-25T15:00:00+09:00');
+  assert.equal(writes[0].end.dateTime, '2026-11-25T16:00:00+09:00');
+});
+
 function routingCalendars() {
   const makeCalendar = () => {
     const events = [], calls = { list: [], get: [], create: [], reschedule: [] };

@@ -53,7 +53,7 @@ export async function runBlender({ exe: exeOpt, script, spec, blend, out }) {
   if (!exe) { console.log(`ERROR: Blender 実行ファイルの特定に失敗しました`); return; }
 
   // Blender のバージョンチェック（軽量）
-  const versionCheck = spawnSync(exe, ['--version'], { encoding: 'utf8', timeout: 10_000 });
+  const versionCheck = spawnSync(exe, ['--version'], { encoding: 'utf8', windowsHide: true, timeout: 10_000 });
   if (versionCheck.status !== 0) {
     console.log(`ERROR: Blender が応答しません (exit ${versionCheck.status}): ${(versionCheck.stderr || '').slice(-200)}`);
     return;

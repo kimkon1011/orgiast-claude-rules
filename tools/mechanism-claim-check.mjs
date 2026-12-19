@@ -2,7 +2,7 @@
 // 仕組みの主張の照合 CLI（事故 #100 対策）
 import fs from 'node:fs';
 import { isEntry } from './is-entry.mjs';
-import { checkMechanismClaims } from './lib/mechanism-claim.mjs';
+import { checkMechanismClaims, findMechanismClaims } from './lib/mechanism-claim.mjs';
 import { parseLedger } from './promise-watch.mjs';
 
 function parseArgs(argv) {
@@ -17,7 +17,8 @@ function parseArgs(argv) {
   return { command, text, file, ledger, tasks, now, json };
 }
 
-export async function main(args = process.argv.slice(2)) {
+export async function main(args = process.argv.slice(2), injected = {}) {
+  const log = injected.log ?? console.log;
   const opts = parseArgs(args);
 
   if (opts.command !== 'check') {
@@ -29,7 +30,9 @@ export async function main(args = process.argv.slice(2)) {
 
   // Read ledger
   let ledgerRows;
-  if (opts.ledger) {
+  if (injected.ledgerRows) {
+    ledgerRows = injected.ledgerRows;
+  } else if (opts.ledger) {
     const ledgerText = fs.readFileSync(opts.ledger, 'utf8').replace(/^\uFEFF/, '');
     ledgerRows = parseLedger(ledgerText);
   } else {
@@ -51,15 +54,15 @@ export async function main(args = process.argv.slice(2)) {
   const result = checkMechanismClaims(text, { ledgerRows, tasks, now });
 
   if (opts.json) {
-    console.log(JSON.stringify(result, null, 2));
+    log(JSON.stringify(result, null, 2));
   } else {
     if (result.ok) {
-      console.log('合格: 仕組みの主張に実体の札があります');
+      log(findMechanismClaims(text).length ? '合格: 仕組みの主張に実体の札があります' : '仕組みの主張はありません');
     } else {
       for (const f of result.findings) {
-        console.log(`不合格: ${f.reason}`);
-        console.log(`  文: ${f.sentence}`);
-        console.log(`  直し方: ${f.fix}`);
+        log(`不合格: ${f.reason}`);
+        log(`  文: ${f.sentence}`);
+        log(`  直し方: ${f.fix}`);
       }
     }
   }

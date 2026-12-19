@@ -138,7 +138,7 @@ function extractDates(text) {
   return results;
 }
 
-export function completionOf(id, summaryText) {
+export function completionOf(id, summaryText, doneWhen = '') {
   const lines = summaryText.split(/\r\n|\r|\n/);
   const sections = [];
   let currentSection = null;
@@ -179,6 +179,11 @@ export function completionOf(id, summaryText) {
   const hasDone = first5.includes('完了') || heading.includes('完了');
 
   if (hasStop) return { state: 'stopped', heading, line: section.lines[0] };
+  const wholeSection = [heading, ...section.lines].join('\n');
+  if (/未実行|未確認|判断待ち|未送信|未登録|未着手|保留/.test(wholeSection)) {
+    return { state: 'partial', heading, line: section.lines.find(line => /未実行|未確認|判断待ち|未送信|未登録|未着手|保留/.test(line)) || heading };
+  }
+  if (hasDone && doneWhen && !wholeSection.includes(doneWhen)) return { state: 'partial', heading, line: `完了条件未確認: ${doneWhen}` };
   if (hasDone) return { state: 'done', heading, line: section.lines[0] };
   return { state: 'recorded', heading, line: section.lines[0] };
 }
@@ -194,7 +199,7 @@ export function parseLedger(text) {
     if (!trimmed.startsWith('|') || trimmed.startsWith('|---') || trimmed.startsWith('| 約束ID') || trimmed.length < 5) continue;
     const cells = trimmed.split('|').slice(1, -1).map(c => c.trim());
     if (cells.length < 7) continue;
-    const [promiseId, declaredAt, declarer, targetId, deadline, executor, executorDetail] = cells;
+    const [promiseId, declaredAt, declarer, targetId, deadline, executor, executorDetail, doneWhen = '', prePush = '', chat = ''] = cells;
     const deadlineMs = Date.parse(deadline.replace(/(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/, '$1-$2-$3T$4:$5+09:00'));
     rows.push({
       promiseId: promiseId.trim(),
@@ -205,6 +210,9 @@ export function parseLedger(text) {
       deadlineRaw: deadline.trim(),
       executor: executor.trim(),
       executorDetail: executorDetail.trim(),
+      doneWhen,
+      prePush: prePush ? Date.parse(prePush.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/, '$1T$2+09:00')) : null,
+      chat,
     });
   }
   return rows;
@@ -246,7 +254,10 @@ export function decide(item, { now, state, completion, config }) {
     }
   }
 
-  if (now < item.deadline) return { plan: 'wait', stage, nextStage: stage };
+  if (now < item.deadline) {
+    if (item.prePush != null && now >= item.prePush && !state?.prePushed) return { plan: 'pre-push', stage, nextStage: stage };
+    return { plan: 'wait', stage, nextStage: stage };
+  }
 
   // 期限到来
   if (stage === 0) {
@@ -331,13 +342,15 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
   const pcs = args.pcs ?? config.pcs;
   // 設定が読めないまま空で進むと、見張りが黙って何もしなくなる
   if (!Array.isArray(pcs) || pcs.length === 0) throw new Error('PC一覧がありません（config/promise-watch.json が読めないか pcs が空。--pcs でも指定できます）');
-  const now = args.now ? Date.parse(args.now) : Date.now();
+  const now = args.now ? Date.parse(args.now) : Number(injected.now?.() ?? Date.now());
   const dryRun = args.dryRun;
   const peerCheck = args.peerCheck;
 
   // IO: fixture or drive
   let io;
-  if (args.fixtureDir) {
+  if (injected.io) {
+    io = injected.io;
+  } else if (args.fixtureDir) {
     io = pickupFixtureDeps(path.resolve(args.fixtureDir), injected);
   } else {
     // Production mode uses drive deps (lazy load)
@@ -355,13 +368,33 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
       fs.appendFileSync(logFile, JSON.stringify({ text, key }) + '\n', 'utf8');
     };
   } else {
-    inbox = injected.inbox ?? defaultInbox;
+    inbox = injected.inbox ?? (injected.io ? async () => { throw new Error('試験用 inbox IO が未指定'); } : defaultInbox);
   }
   const actionsTaken = [];
   const problems = [];
   let inboxCount = 0;
   let pushCount = 0;
   let appendCount = 0;
+  // 試験用 IO から本番の送信へ落ちない。実運用では共通の送信前チェックを通す。
+  const sendChat = injected.beeperSend ?? (async options => {
+    if (injected.io || args.fixtureDir) throw new Error('試験用 Beeper IO が未指定');
+    const { beeperSend } = await import('./beeper-send.mjs');
+    return beeperSend({ ...options, home: os.homedir() });
+  });
+  const deliver = async (item, body, outboxName) => {
+    if (!item.chat) {
+      await io.write(`push-outbox/${outboxName}`, body);
+      pushCount++;
+      return { artifact: outboxName, chatFailed: false };
+    }
+    try {
+      await sendChat({ chatID: item.chat, text: body });
+      return { artifact: `Beeper:${item.chat}`, chatFailed: false };
+    } catch (error) {
+      problems.push({ id: item.id, problem: 'beeper-failed', error: error.message });
+      return { artifact: 'inbox', chatFailed: true, reason: error.message };
+    }
+  };
 
   // Read state
   const stateRead = await io.read('promise-watch-state.json');
@@ -397,7 +430,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     if (row.targetId) {
       // Try to find completion in any PC's summary
       for (const pc of pcs) {
-        const c = completionOf(row.targetId, summaryTexts[pc]);
+        const c = completionOf(row.targetId, summaryTexts[pc], row.doneWhen);
         if (c.state !== 'none') { completion = c; break; }
       }
     }
@@ -408,6 +441,8 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
       targetId: row.targetId || null,
       deadline: row.deadline,
       deadlineRaw: row.deadlineRaw,
+      prePush: row.prePush,
+      chat: row.chat,
       executor: row.executor,
       executorDetail: row.executorDetail,
       declarer: row.declarer,
@@ -513,6 +548,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
 
     // Perform action
     const itemState = {
+      ...currentState,
       stage: decision.nextStage,
       firedAt: decision.firedAt ? new Date(decision.firedAt).toISOString() : (currentState.firedAt ?? null),
       nextCheckAt: decision.nextCheckAt ? new Date(decision.nextCheckAt).toISOString() : null,
@@ -522,6 +558,19 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     let actionSucceeded = false;
     try {
       switch (decision.plan) {
+        case 'pre-push': {
+          if (dryRun) { actionSucceeded = true; actionsTaken.push({ id: item.id, plan: 'pre-push', artifact: 'dry-run' }); break; }
+          const body = `【期限前・未完】${item.targetId || item.id}｜${item.executorDetail || ''}｜期限: ${item.deadlineRaw || formatJst(item.deadline)}｜残っていること: ${completion.line || item.row?.doneWhen || '完了の記録の確認'}（${completion.state}）`;
+          const delivered = await deliver(item, body, `promise-pre-${item.id}.md`);
+          if (delivered.chatFailed) {
+            await inbox(`${body}\n元チャットへ送信できません: ${delivered.reason}`, `promise-watch:${item.id}:pre-push`);
+            inboxCount++;
+          }
+          itemState.prePushed = true;
+          actionsTaken.push({ id: item.id, plan: 'pre-push', artifact: delivered.artifact });
+          actionSucceeded = true;
+          break;
+        }
         case 'notify-done': {
           if (dryRun) { actionSucceeded = true; actionsTaken.push({ id: item.id, plan: 'notify-done', artifact: 'dry-run' }); break; }
           const outboxName = `promise-done-${item.id}.md`;
@@ -570,26 +619,27 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
           // ふわ or implicit → push-outbox
           // pushed 済みなら push はやり直さない
           const pushDone = currentState.pushed;
+          let delivered = { artifact: currentState.deliveryArtifact || `push-outbox/promise-overdue-${item.id}.md`, chatFailed: currentState.chatFailed || false };
           if (!pushDone) {
             const outboxName = `promise-overdue-${item.id}.md`;
             const status = `state=${completion.state} heading=${completion.heading || 'なし'}`;
             const executorDetail = item.kind === 'explicit' ? `宣言済みの切替の内容: ${item.row?.executorDetail || item.executorDetail || ''}` : '（暗黙の追跡）';
             const body = [
-              `【期限到来・未完了】`,
+              `【期限到来・未完】`,
               `対象指示ID: ${item.targetId || item.id}`,
               `期限: ${item.deadlineRaw || formatJst(item.deadline)}`,
               `summary の状態: ${status}`,
               executorDetail,
+              `残っていること: ${completion.line || item.row?.doneWhen || '完了の記録の確認'}`,
               '',
               `宣言済みの切替をいま実行するか、次の確認時刻を promise-ledger.md に1行追記すること。報告だけで終えない。`,
             ].join('\n');
-            await io.write(`push-outbox/${outboxName}`, body);
-            pushCount++;
-            actionsTaken.push({ id: item.id, plan: 'fallback', artifact: outboxName, pushDone: true });
+            delivered = await deliver(item, body, outboxName);
+            actionsTaken.push({ id: item.id, plan: 'fallback', artifact: delivered.artifact, pushDone: true, chatFailed: delivered.chatFailed });
           }
           // 暗黙の fallback は inbox に積まない（明示の fallback だけ inbox へ）
-          if (item.kind !== 'implicit') {
-            inbox(`【期限到来・未完了】${item.targetId || item.id}（約束 ${item.id}・期限 ${item.deadlineRaw || formatJst(item.deadline)}・summary の状態 ${completion.state}）。宣言済みの切替: ${item.row?.executorDetail || item.executorDetail || '（記載なし）'}（実行者 ${item.executor || 'ふわ'}）。ふわへ push-outbox/promise-overdue-${item.id}.md で実行を求めた。60分後に未完了なら判断を求める`, `promise-watch:${item.id}:fallback`);
+          if (item.kind !== 'implicit' || item.chat) {
+            await inbox(`【期限到来・未完】${item.targetId || item.id}（約束 ${item.id}・期限 ${item.deadlineRaw || formatJst(item.deadline)}・summary の状態 ${completion.state}）。宣言済みの切替: ${item.row?.executorDetail || item.executorDetail || '（記載なし）'}（実行者 ${item.executor || 'ふわ'}）。${delivered.chatFailed ? '元チャットへ送信できないため inbox で継続。' : `${delivered.artifact} へ通知済み。`}残っていること: ${completion.line || item.row?.doneWhen || '完了の記録の確認'}`, `promise-watch:${item.id}:fallback`);
             inboxCount++;
           }
           actionSucceeded = true;
@@ -597,7 +647,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
         }
         case 'escalate': {
           if (dryRun) { actionSucceeded = true; actionsTaken.push({ id: item.id, plan: 'escalate', artifact: 'dry-run' }); break; }
-          inbox(`期限後も未完了（${item.targetId || item.id}・期限 ${item.deadlineRaw || formatJst(item.deadline)}・summary の状態 ${completion.state}）。先に push-outbox/promise-overdue-${item.id}.md でふわへ実行を求めたが、まだ完了の記録が無い。打ち切るか、担当を変えるかの判断が必要`, `promise-watch:${item.id}:escalate`);
+          await inbox(`期限後も未完了（${item.targetId || item.id}・期限 ${item.deadlineRaw || formatJst(item.deadline)}・summary の状態 ${completion.state}）。期限到来の通知後も完了の記録が無い。打ち切るか、担当を変えるかの判断が必要`, `promise-watch:${item.id}:escalate`);
           inboxCount++;
           actionSucceeded = true;
           actionsTaken.push({ id: item.id, plan: 'escalate', artifact: 'inbox' });
@@ -605,7 +655,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
         }
         case 'give-up': {
           if (dryRun) { actionSucceeded = true; actionsTaken.push({ id: item.id, plan: 'give-up', artifact: 'dry-run' }); break; }
-          inbox(`打ち切り報告（${item.id}）`, `promise-watch:${item.id}:give-up`);
+          await inbox(`打ち切り報告（${item.id}）`, `promise-watch:${item.id}:give-up`);
           inboxCount++;
           actionSucceeded = true;
           actionsTaken.push({ id: item.id, plan: 'give-up', artifact: 'inbox' });
@@ -615,7 +665,8 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     } catch (err) {
       // inbox の失敗：stage は進めず、pushed があれば state に残す
       if (currentState.pushed || actionsTaken.some(a => a.id === item.id && a.pushDone)) {
-        state.items[key] = { ...currentState, pushed: true };
+        const delivery = actionsTaken.find(a => a.id === item.id && a.pushDone);
+        state.items[key] = { ...currentState, pushed: true, deliveryArtifact: delivery?.artifact ?? currentState.deliveryArtifact, chatFailed: delivery?.chatFailed ?? currentState.chatFailed };
       }
       actionsTaken.push({ id: item.id, plan: decision.plan, actionError: err.message });
       problems.push({ id: item.id, problem: 'action-failed', error: err.message });
@@ -657,7 +708,7 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
     }
     if (stale) {
       if (!dryRun) {
-        inbox(`promise-watch 停止`, `promise-watch:stale:${new Date(now).toISOString().slice(0, 10)}`);
+        await inbox(`promise-watch 停止`, `promise-watch:stale:${new Date(now).toISOString().slice(0, 10)}`);
         inboxCount++;
       }
       actionsTaken.push({ id: '__peer_check__', plan: stale ? 'stale-alert' : 'healthy', artifact: stale ? 'inbox sent' : 'ok' });
@@ -721,10 +772,10 @@ export async function runCli(argv = process.argv.slice(2), injected = {}) {
 
   if (!args.dryRun) {
     // Write status to stdout as JSON
-    console.log(JSON.stringify(result, null, 2));
+    (injected.log ?? console.log)(JSON.stringify(result, null, 2));
   } else {
     // In dry-run mode, just print the status table to stdout
-    console.log(statusText);
+    (injected.log ?? console.log)(statusText);
   }
 
   if (problems.some(p => p.problem === 'action-failed' || p.problem === 'state-save-failed')) {

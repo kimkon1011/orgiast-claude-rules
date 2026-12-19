@@ -4,6 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findMechanismClaims, parseEntityTags, checkMechanismClaims } from './lib/mechanism-claim.mjs';
+import { main as checkCli } from './mechanism-claim-check.mjs';
+
+test('CLI: 過去の事実だけなら「仕組みの主張はありません」、rc=0', async () => {
+  const output = [];
+  const rc = await checkCli(['check', '--text', 'タイマーは1つも付いていなかった', '--now', '2026-12-18T12:50:00+09:00'], {
+    ledgerRows: [], log: text => output.push(text),
+  });
+  assert.equal(rc, 0);
+  assert.deepEqual(output, ['仕組みの主張はありません']);
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

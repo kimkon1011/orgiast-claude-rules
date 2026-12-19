@@ -47,3 +47,45 @@ export function prePushTime(deadline, now) {
   const remaining = deadline.getTime() - now.getTime();
   return new Date(deadline.getTime() - Math.max(30 * 60_000, remaining * 0.2));
 }
+
+function formatDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function nextPromiseId(now, ledgerText) {
+  const prefix = `P-${formatDate(now).replace(/[- :]/g, '').slice(0, 8)}-${formatDate(now).replace(/[- :]/g, '').slice(8, 12)}-`;
+  let maximum = 0;
+  for (const match of ledgerText.matchAll(/P-\d{8}-\d{4}-(\d{2})/g)) {
+    if (match[0].startsWith(prefix)) maximum = Math.max(maximum, Number(match[1]));
+  }
+  return `${prefix}${String(maximum + 1).padStart(2, '0')}`;
+}
+
+function rowOf({ id, now, deadline, executor, from, doneWhen, prePush, chat, declarer = 'ふわ', targetId = '' }) {
+  const cells = [id, formatDate(now), declarer, targetId, formatDate(deadline), executor, from, doneWhen, formatDate(prePush), chat ?? ''];
+  return `| ${cells.map(cell => String(cell).replaceAll('|', '／').replace(/[\r\n]+/g, ' ')).join(' | ')} |`;
+}
+
+function appendRow(text, row) {
+  const newline = text.includes('\r\n') ? '\r\n' : '\n';
+  const trimmed = text.replace(/[\r\n]*$/, '');
+  return `${trimmed}${trimmed ? newline : ''}${row}${newline}`;
+}
+
+/** 受付と見張りが共用する台帳追記。時刻と IO は呼び出し側で渡す。 */
+export async function registerPromise({ from, executor, doneWhen, chat, now, receivedAt = now,
+  deadline = extractDeadline(from, { now: receivedAt }).deadline, declarer = 'ふわ', targetId = '', dryRun = false }, io) {
+  if (!deadline) throw new Error('期限が抜けません。期限を1つ書いてください。');
+  const before = await io.read();
+  const id = nextPromiseId(now, before);
+  const prePush = prePushTime(deadline, receivedAt);
+  const row = rowOf({ id, now, deadline, executor, from, doneWhen, prePush, chat, declarer, targetId });
+  if (!dryRun) {
+    await io.write(appendRow(before, row));
+    const after = await io.read();
+    if (after.split(/\r?\n/).filter(line => line === row).length !== 1) {
+      throw new Error('台帳の読み戻しが追記内容と一致しません');
+    }
+  }
+  return { id, row, deadline, prePush };
+}

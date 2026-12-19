@@ -3,7 +3,25 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { extractDeadline, prePushTime } from './lib/promise-intake.mjs';
+import { extractDeadline, prePushTime, registerPromise } from './lib/promise-intake.mjs';
+
+test('共用受付は宣言者・受信時刻を保持し、表の区切りや改行を1行に収める', async () => {
+  let text = '';
+  const io = { read: async () => text, write: async value => { text = value; } };
+  const result = await registerPromise({ from: '13時までに準備を | 追記\n説明', executor: 'ふわ', declarer: '見張り',
+    doneWhen: '準備完了', chat: 'fixture-chat', now: new Date('2026-12-18T12:00:00+09:00'),
+    receivedAt: new Date('2026-12-18T11:37:00+09:00') }, io);
+  assert.equal(result.deadline.getTime(), Date.parse('2026-12-18T13:00:00+09:00'));
+  assert.equal(result.prePush.getTime(), Date.parse('2026-12-18T12:30:00+09:00'));
+  assert.equal(text.trim().split('\n').length, 1);
+  assert.equal(text.trim().split('|').slice(1, -1).length, 10);
+  assert.match(text, /見張り/);
+});
+
+test('共用受付は書き込み後の読み戻しが違えば成功を返さない', async () => {
+  await assert.rejects(registerPromise({ from: '13時までに準備を', executor: 'ふわ', doneWhen: '準備完了',
+    now: new Date('2026-12-18T11:37:00+09:00') }, { read: async () => '', write: async () => {} }), /読み戻し/);
+});
 
 // --- extractDeadline の試験 ---
 

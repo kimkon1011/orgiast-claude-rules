@@ -7,6 +7,143 @@ import { fileURLToPath } from 'node:url';
 import { askCandidate, progressCandidate, chatAwId, normalizeExtractedItem, shouldAdvance } from './lib/approval-chat-watch.mjs';
 import { createDecisionEngine, replay, evaluate, main, runOnce, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
 import { createLlmJudge } from './lib/ask-classifier.mjs';
+import { memoryScenario, at, message, incidentText } from './fixtures/kaizen-100.mjs';
+import { deadlineRequest, promiseChatIo } from './lib/promise-chat-watch.mjs';
+
+test('task札は実在するタスクだけ合格にし、照合経路が落ちても実体なしを通知する', async () => {
+  const valid = memoryScenario(); valid.setTime('12:00');
+  valid.promiseIo.readTasks = async () => [{ id: 'task:015/fixture', status: 'running' }];
+  const messages = [message('task', '自動で確認します。【実体】task:015/fixture', '11:50')];
+  assert.equal((await valid.chat(messages)).promises.checks[0].ok, true);
+  assert.equal(valid.sends.length, 0);
+  const broken = memoryScenario(); broken.setTime('12:00');
+  broken.promiseIo.readTasks = async () => { throw new Error('inventory offline'); };
+  const result = await broken.chat(messages);
+  assert.equal(result.promises.checks[0].ok, false);
+  assert.match(result.promises.problems[0].error, /タスク照合不可/);
+  assert.equal(broken.sends.length, 1); assert.equal(broken.inbox.length, 1);
+});
+
+test('Beeper失敗も投稿枠を使い、残りを次回へ送る', async () => {
+  const s = memoryScenario({ config: { maxPostsPerRun: 1 } }); s.setTime('12:00');
+  let attempts = 0;
+  s.promiseIo.send = async () => { attempts++; throw new Error('offline'); };
+  await s.chat(['a', 'b'].map(id => message(id, '13時までに準備を', '11:37', true, id)));
+  assert.equal(attempts, 1);
+  assert.equal(Object.keys(s.state.promiseWatch.notices).length, 1);
+  await s.chat([]);
+  assert.equal(attempts, 2);
+});
+
+test('金さんの期限つき依頼は20分待ち、取得ページから消えても代理登録する', async () => {
+  const s = memoryScenario();
+  s.setTime('11:37'); await s.chat([message('request', '13時までに振込できる準備を', '11:37', true)]);
+  s.setTime('11:56'); await s.chat([]); assert.equal(s.rows().length, 0);
+  s.setTime('11:57'); await s.chat([]);
+  assert.equal(s.rows().length, 1);
+  assert.equal(s.rows()[0].declarer, '見張り');
+  assert.equal(s.rows()[0].executor, 'ふわ');
+  assert.equal(s.rows()[0].deadline, at('13:00'));
+  assert.equal(s.rows()[0].prePush, at('12:30'));
+  assert.equal(s.sends.length, 1);
+  assert.ok(!s.sends[0].text.includes('\n'));
+  s.setTime('12:00'); await s.chat([]); assert.equal(s.rows().length, 1);
+});
+
+test('同じチャット・同じ期限の行があれば二重登録せず、別チャットなら登録する', async () => {
+  const s = memoryScenario({ ledger: '| P-20261218-1137-01 | 2026-12-18 11:37 | ふわ | | 2026-12-18 13:00 | ふわ | 準備 | 準備完了 | 2026-12-18 12:30 | fixture-chat |' });
+  s.setTime('12:00');
+  await s.chat([message('same', '13時までに準備を', '11:37', true), message('other', '13時までに準備を', '11:37', true, 'other-chat')]);
+  assert.equal(s.rows().length, 2);
+  assert.equal(s.sends.length, 1);
+  assert.equal(s.sends[0].chatID, 'other-chat');
+});
+
+test('ふわの仕組み3文は不合格・期限を代理登録し、同じチャットへ1行出す', async () => {
+  const s = memoryScenario(); s.setTime('12:50');
+  const result = await s.chat([message('incident', incidentText, '12:50')]);
+  assert.deepEqual(result.promises.checks[0].findings.map(row => row.reason), ['no-tag', 'no-tag', 'no-tag']);
+  assert.equal(s.rows().length, 1);
+  assert.equal(s.rows()[0].deadline, Date.parse('2026-12-31T12:00:00+09:00'));
+  assert.equal(s.sends.length, 1);
+  assert.match(s.sends[0].text, /実体なし/);
+  assert.equal(s.sends[0].chatID, 'fixture-chat');
+});
+
+test('ふわの実体なし・期限不明は同じチャットとkim-inboxへ1回ずつ出す', async () => {
+  const s = memoryScenario(); s.setTime('12:50');
+  const messages = [message('unknown', '途中の確認は時刻で自動で回ります。', '12:50')];
+  await s.chat(messages); await s.chat(messages);
+  assert.equal(s.rows().length, 0);
+  assert.equal(s.sends.length, 1);
+  assert.equal(s.inbox.length, 1);
+  assert.match(s.inbox[0].text, /実体なし・期限不明/);
+});
+
+test('Beeper失敗時も代理登録を残しinboxへ出す', async () => {
+  const s = memoryScenario(); s.setTime('12:00');
+  s.promiseIo.send = async () => { throw new Error('offline'); };
+  await s.chat([message('request', '13時までに準備を', '11:37', true)]);
+  assert.equal(s.rows().length, 1);
+  assert.equal(s.inbox.length, 1);
+  assert.match(s.inbox[0].text, /元チャットへ送信できません/);
+});
+
+test('maxPostsPerRunを守り、代理登録は先に済ませ、残りの通知を次回へ保持する', async () => {
+  const s = memoryScenario({ config: { maxPostsPerRun: 1 } }); s.setTime('12:00');
+  const messages = ['a', 'b', 'c'].map(id => message(id, '13時までに準備を', '11:37', true, `chat-${id}`));
+  const first = await s.chat(messages);
+  assert.equal(first.posts, 1); assert.equal(s.rows().length, 3);
+  assert.equal(new Set(s.rows().map(row => row.promiseId)).size, 3);
+  assert.equal(Object.keys(s.state.promiseWatch.notices).length, 2);
+  await s.chat([]); await s.chat([]);
+  assert.equal(s.sends.length, 3);
+  assert.equal(Object.keys(s.state.promiseWatch.notices).length, 0);
+});
+
+test('代理登録の通知と従来の承認待ち投稿は同じmaxPostsPerRunを共有する', async () => {
+  const s = memoryScenario({ config: { maxPostsPerRun: 1 } }); s.setTime('12:00');
+  s.state.items.AW = openItem('AW', { firstSeenAt: '2026-12-18T11:00:00+09:00', deadlineAt: '2026-12-18T13:00:00+09:00' });
+  const result = await s.chat([message('request', '13時までに準備を', '11:37', true)]);
+  assert.equal(result.posts, 1);
+  assert.equal(s.sends.length, 1);
+  await s.chat([]);
+  assert.equal(s.sends.length, 2);
+});
+
+test('事実の報告・過去の引用・質問は期限つき依頼にしない', () => {
+  for (const text of ['13時までに完了しました', '「13時までに準備を」と依頼した', '13時までに準備できる？', '13時までに準備はしないで', '> 13時までに準備を']) {
+    assert.equal(deadlineRequest(message('negative', text, '11:37', true)), null, text);
+  }
+});
+
+test('dry-runは台帳・Beeper・inboxを書かず、後の本実行で登録する', async () => {
+  const s = memoryScenario(); s.setTime('12:00');
+  await s.chat([message('request', '13時までに準備を', '11:37', true)], { post: false });
+  assert.equal(s.rows().length, 0); assert.equal(s.sends.length, 0); assert.equal(s.inbox.length, 0);
+  await s.chat([]); assert.equal(s.rows().length, 1);
+});
+
+test('台帳書き込み失敗はinboxへ出し、次回に再試行する', async () => {
+  const s = memoryScenario(); s.setTime('12:00');
+  const write = s.promiseIo.ledger.write;
+  s.promiseIo.ledger.write = async () => { throw new Error('ledger offline'); };
+  await s.chat([message('request', '13時までに準備を', '11:37', true)]);
+  assert.equal(s.inbox.length, 1); assert.equal(s.sends.length, 0);
+  s.promiseIo.ledger.write = write;
+  await s.chat([]); assert.equal(s.rows().length, 1); assert.equal(s.sends.length, 1);
+});
+
+test('実運用用アダプタも注入Driveで台帳とtask-inventoryを読み書きする', async () => {
+  const s = memoryScenario(); let calls = 0;
+  const io = promiseChatIo({ getDrive: async () => { calls++; return s.io; }, send: s.promiseIo.send, inbox: s.promiseIo.inbox });
+  assert.equal(calls, 0);
+  assert.equal(await io.ledger.read(), '');
+  await io.ledger.write('fixture');
+  assert.equal(await io.ledger.read(), 'fixture');
+  assert.deepEqual(await io.readTasks(), []);
+  assert.equal(calls, 1);
+});
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'approval-chat-watch.json')));

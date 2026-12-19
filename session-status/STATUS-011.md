@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-20 06:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-20 07:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 401
+- 案件数: 400
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -218,7 +218,6 @@
 - 011・order-011-20261216-1626-011-inbound-sales-9042a4・停止・最終更新 12/20 04:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261216-1811-011-inbound-sales-7a1451・完了・指示 20261216-1811-011 の10件を営業DBで確認し、10件とも対応済み（不要）と判定。summary-011.md に記録済み・期限なし・次:なし（KCT制作グループを sales の振り分けから外すかどうかは金さんの判断）
 - 011・order-011-20261216-1811-011-inbound-sales-a2bed4・金さん待ち・TangoMuto 山田様への返信下書き（r3069225972748450531）の送信承認待ち。LINE 濱川様の件は佐藤さんが電話で対応済み（18:09以降は Beeper 中継停止で未確認）・期限なし・次:承認後、図面送付日を入れて下書きを送信。Beeper 中継が戻ったら濱川様チャットの18:09以降を読み戻す
-- 011・order-011-20261216-1811-011-inbound-sales-c4201e・完了・10件すべて社内の制作現場のやり取りで、返信不要と判定（summary-011.md）・期限なし・次:なし（Beeper API 復旧後に 09:09 以降の続きを読みたい場合だけ再確認）
 - 011・order-011-20261216-1826-011-inbound-sales-201b8b・完了・10件すべて既に対応済み（不要）と証跡で確認し、summary-011.md に記録した・期限なし・次:なし（inbound-router でこの chatID を sales から外すかは判断事項として報告済み）
 - 011・order-011-20261216-1826-011-inbound-sales-d429e1・完了・10件とも後のやり取りで解決済みのため「不要」と判定し、summary-011.md に記載した・期限なし・次:なし
 - 011・order-011-20261216-1841-011-inbound-sales-1cb530・完了・4件とも前後の会話で決着済み（不要4件）。summary-011.md の末尾に「指示 20261216-1841-011-inbound-sales-1cb530」節を書いた・期限なし・次:なし（Beeper 中継 000 の不通は別件。000 側の復旧待ち）
@@ -392,7 +391,7 @@
 - 011・tmp-rm011・停止・最終更新 12/10 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・untried-paths-rule-011-1206・停止・最終更新 12/06 02:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・usage-beat・停止・最終更新 12/20 05:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・usage-beat・停止・最終更新 12/20 07:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認

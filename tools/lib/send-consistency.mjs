@@ -91,6 +91,14 @@ export function sameTopic(a, b) {
   const x = topicAnchors(a);
   return [...topicAnchors(b)].some(v => x.has(v));
 }
+// LINEの日次写真依頼では見出しの日付だけが毎日変わる。本文の矛盾は引き続き照合する。
+const photoHeader = /^【今日のインスタ用 写真のお願い】\d{1,2}\/\d{1,2}（[日月火水木金土]）\r?\nテーマ：/;
+function pastConflicts(channel, body, text, now) {
+  if (channel === 'line' && photoHeader.test(body) && photoHeader.test(text)) {
+    return conflict(body.replace(photoHeader, ''), text.replace(photoHeader, ''), now);
+  }
+  return conflict(body, text, now);
+}
 export function checkSendConsistency(input = {}, opts = input.opts || {}) {
   const findings = [], now = new Date(input.now ?? Date.now()).getTime(), text = String(input.text ?? '');
   const add = (code, item, where, expected, actual, message = code, extra = {}) => findings.push({ code, item, where, expected, actual, message, ...extra });
@@ -169,7 +177,7 @@ export function checkSendConsistency(input = {}, opts = input.opts || {}) {
     const body = bodyOf(row), self = row.side === 'self' || row.isSelf === true || row.isSender === true || row.direction === 'outbound';
     const chatTopicFilter = ['discord', 'line', 'beeper'].includes(input.channel);
     const declaredChange = Array.isArray(input.intendedChanges) && input.intendedChanges.length > 0;
-    if (self && !declaredChange && !/変更|訂正|改めて/.test(text) && (!chatTopicFilter || (sameTopic(body, text) && !body.startsWith('おはようございます。毎日の業務状況報告です。'))) && conflict(body,text,now).length) add('CONTRADICTS_PAST',4,`過去: ${body}\n本文: ${text}`,body,text,'変更の説明がありません');
+    if (self && !declaredChange && !/変更|訂正|改めて/.test(text) && (!chatTopicFilter || (sameTopic(body, text) && !body.startsWith('おはようございます。毎日の業務状況報告です。'))) && pastConflicts(input.channel, body, text, now).length) add('CONTRADICTS_PAST',4,`過去: ${body}\n本文: ${text}`,body,text,'変更の説明がありません');
     if (!self && atOf(row) > Date.parse(input.draftReadAt)) {
       add('INBOUND_NEWER',7,body,input.draftReadAt,row.at || row.timestamp,'下書き確認後に新着があります');
       if (conflict(body,text,now).length) add('INBOUND_CONFLICT',7,`新着: ${body}\n本文: ${text}`,body,text,'新着と本文が不一致');

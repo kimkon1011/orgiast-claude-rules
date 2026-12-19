@@ -5,13 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   decidePace,
+  main,
   pickLeader,
+  isRequestedPaceWork,
+  readPaceHold,
+  writePaceHold,
   activePcs,
   mergeQueue,
   readQueue,
   launchPaceTasks,
   resolveAccountForHost,
   normalizePaceHost,
+  appendDriveLedger,
+  loadLastSeenMap,
   WINDOW_MS,
   DEFAULT_STALE_MS,
   defaultQueuePath,
@@ -365,6 +371,20 @@ test('launchPaceTasks dry-run を2回続けても同じタスクが選ばれる'
   }
 });
 
+test('launchPaceTasks は008の非eventを起動せずeventだけ選出する', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-scope-'));
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  const queueFile = path.join(home, '.claude', 'claude-pace-queue.json');
+  fs.writeFileSync(queueFile, JSON.stringify({ tasks: [
+    { id: 'scope-other', host: '008', category: 'other', state: '未着手', title: 'イベント管理アプリ' },
+    { id: 'scope-event', host: '008', category: 'event-production', state: '未着手', title: '制作' },
+  ] }));
+  const result = await launchPaceTasks({ home, host: '008', count: 20, nowMs: Date.now(), dryRun: true });
+  assert.ok(result.launched.some(({ id }) => id === 'scope-event'));
+  assert.ok(!result.launched.some(({ id }) => id === 'scope-other'));
+  assert.equal(JSON.parse(fs.readFileSync(queueFile)).tasks.find(({ id }) => id === 'scope-other').state, '未着手');
+});
+
 test('launchPaceTasks 実行失敗時はタスクが 失敗 になり 実行中 を残さない', async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-pace-test-'));
   try {
@@ -493,4 +513,152 @@ test('resolveAccountForHost は完全一致（011NEXT）を正規化一致（011
 test('normalizePaceHost は 011NEXT → 011、DESKTOP-2D0R4LI → そのまま', () => {
   assert.equal(normalizePaceHost('011NEXT'), '011');
   assert.equal(normalizePaceHost('DESKTOP-2D0R4LI'), 'DESKTOP-2D0R4LI');
+});
+
+test('人の依頼はペース制限を通過し、実測97%はリセット時刻が不明でも止まる', () => {
+  const nowMs = Date.now();
+  const usage = {
+    available: true,
+    sevenDay: { utilization: 92, resetsAt: new Date(nowMs + 5 * 24 * 3600_000).toISOString() },
+    fiveHour: { utilization: 90 },
+  };
+  const input = { nowMs, usage, isLeader: false, runningPaceJobs: 2, sessionCount: 27 };
+  assert.equal(decidePace(input).hold, true);
+  for (const origin of ['user', 'employee', 'interactive']) {
+    assert.equal(decidePace({ ...input, origin }).launch, true);
+    for (const field of ['sevenDay', 'fiveHour']) {
+      const stopUsage = { ...usage, [field]: { utilization: 97 } };
+      const decision = decidePace({ ...input, origin, usage: stopUsage });
+      assert.equal(decision.launch, false);
+      assert.deepEqual(decision.reasons, ['hard-stop-97']);
+    }
+  }
+  assert.equal(isRequestedPaceWork({ source: 'kim 2026-11-27' }), true);
+  assert.equal(isRequestedPaceWork({ source: 'kim 2026-11-27', origin: 'unattended' }), false);
+});
+
+test('記録された ahead hold は自主作業だけ、97% hold は依頼にも適用する', (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-hold-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const now = Date.now();
+  const row = { account: 'test', host: '014', hold: true, until: new Date(now + 60_000).toISOString() };
+  writePaceHold(home, { ...row, status: 'ahead', reason: 'ahead' });
+  assert.equal(readPaceHold(home, now).hold, true);
+  assert.equal(readPaceHold(home, now, { account: 'test', origin: 'employee' }).hold, false);
+  writePaceHold(home, { ...row, status: 'stopped', reason: 'hard-stop-97' });
+  assert.equal(readPaceHold(home, now, { account: 'test', origin: 'employee' }).hold, true);
+  assert.equal(readPaceHold(home, now, { account: 'different', origin: 'employee' }).hold, false);
+});
+
+test('毎時ランチャーは ahead のとき依頼だけを選ぶ', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-main-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, '.claude');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'claude-pace-queue.json'), JSON.stringify({
+    tasks: [
+      { id: 'employee-test', host: '014', category: 'event-production', state: '未着手', origin: 'employee' },
+      { id: 'autonomous-test', host: '014', category: 'event-production', state: '未着手', origin: 'unattended' },
+    ],
+  }));
+  const nowMs = Date.now();
+  const io = {
+    host: '014', home, nowMs, config: {}, isLeader: false, sessionCount: 27,
+    runningPaceJobs: 2, sweepActive: false, lastSeenMap: {},
+    usage: {
+      available: true,
+      sevenDay: { utilization: 91, resetsAt: new Date(nowMs + 5 * 24 * 3600_000).toISOString() },
+      fiveHour: { utilization: 90 },
+    },
+    print: () => {},
+  };
+  const ahead = await main(['--dry-run'], io);
+  const ids = ahead.launchResult.launched.map(({ id }) => id);
+  assert.ok(ids.includes('employee-test'));
+  assert.ok(!ids.includes('autonomous-test'));
+  const stopped = await main(['--dry-run'], {
+    ...io, usage: { ...io.usage, fiveHour: { utilization: 97 } },
+  });
+  assert.deepEqual(stopped.launchResult.launched, []);
+});
+
+test('追加起動直前に止まったキュー項目を実行中にしない', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-mid-run-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const dir = path.join(home, '.claude');
+  fs.mkdirSync(dir, { recursive: true });
+  const queueFile = path.join(dir, 'claude-pace-queue.json');
+  fs.writeFileSync(queueFile, JSON.stringify({
+    tasks: ['first', 'second'].map((id) => ({ id, host: '014', category: 'event-production', state: '未着手', origin: 'employee' })),
+  }));
+  let attempts = 0;
+  const result = await launchPaceTasks({
+    home, host: '014', account: 'test', count: 2, nowMs: Date.now(),
+    eligible: (task) => task.origin === 'employee',
+    canLaunch: () => ++attempts === 1,
+    resolveExe: async () => ({ executable: 'mock' }),
+    runChild: async () => ({ code: 0 }),
+  });
+  assert.deepEqual(result.launched.map(({ id }) => id), ['first']);
+  const { tasks } = JSON.parse(fs.readFileSync(queueFile, 'utf8'));
+  assert.equal(tasks.find(({ id }) => id === 'first').state, '完了');
+  assert.equal(tasks.find(({ id }) => id === 'second').state, '未着手');
+});
+
+function leaderCheck(t, host, pcs) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pace-leader-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const nowMs = Date.parse('2026-12-16T00:00:00Z');
+  return {
+    home, host, nowMs, config: { accounts: { test: { pcs } } },
+    lastSeenMap: {}, sessionCount: 0, runningPaceJobs: 0, sweepActive: false,
+    usage: usage({ seven: 30, sevenReset: '2026-12-16T12:00:00Z' }), print() {},
+  };
+}
+
+test('000KimPC は 000 のリーダーとして behind で起動し台帳には生名を残す', async t => {
+  const report = await main(['--dry-run'], leaderCheck(t, '000KimPC', ['000']));
+  assert.equal(report.row.host, '000KimPC');
+  assert.equal(report.status, 'behind');
+  assert.equal(report.isLeader, true);
+  assert.equal(report.launch, true);
+});
+
+test('011NEXT の自PC時刻が生存判定に入り、018 と毎時交代する', async t => {
+  const io = leaderCheck(t, '011NEXT', ['011', '018']);
+  io.lastSeenMap = { '018': io.nowMs };
+  const first = await main(['--dry-run'], io);
+  assert.equal(first.leader, '011');
+  assert.equal(first.isLeader, true);
+  const next = await main(['--dry-run'], { ...io, nowMs: io.nowMs + 3600_000 });
+  assert.equal(next.leader, '018');
+  assert.equal(next.isLeader, false);
+});
+
+test('末尾改行のない旧台帳も新規の正規化名に引き継ぎ、旧ファイルを更新しない', async () => {
+  const old = { ts: '2026-12-16T00:00:00Z' };
+  const row = { host: '000KimPC', ts: '2026-12-16T01:00:00Z' };
+  let upload;
+  const driveFiles = {
+    findOrCreateFolder: async () => ({ id: 'folder' }),
+    findByTitle: async (_, name) => name === 'pace-000KimPC.jsonl' ? [{ id: 'old' }] : [],
+    downloadFileContent: async (_, id) => id === 'old' && Buffer.from(JSON.stringify(old)),
+    uploadFileContent: async (_, data) => { upload = data; },
+  };
+  const result = await appendDriveLedger({ host: row.host, row, getToken: async () => 'fake', driveFiles });
+  assert.equal(result.ok, true);
+  assert.equal(upload.name, 'pace-000.jsonl');
+  assert.equal(upload.fileId, undefined);
+  assert.deepEqual(upload.content.trim().split('\n').map(JSON.parse), [old, row]);
+});
+
+test('新旧台帳の全候補から最新 ts を選び、旧名だけの PC も検出する', async () => {
+  const driveFiles = {
+    findOrCreateFolder: async () => ({ id: 'folder' }),
+    listFiles: async () => ['000', '000KimPC', '011NEXT'].map(id => ({ id, name: `pace-${id}.jsonl` })),
+    downloadFileContent: async (_, id) => id === '000KimPC'
+      ? '{"ts":"2026-12-16T02:00Z"}\n{"ts":"2026-12-16T00:00Z"}' : '{"ts":"2026-12-16T01:00Z"}',
+  };
+  const map = await loadLastSeenMap({ pcs: ['000', '011'], getToken: async () => 'fake', driveFiles });
+  assert.deepEqual(map, { '000': Date.parse('2026-12-16T02:00Z'), '011': Date.parse('2026-12-16T01:00Z') });
 });

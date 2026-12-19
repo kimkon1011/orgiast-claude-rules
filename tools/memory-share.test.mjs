@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { exportMemories, installSharedMemories } from './memory-share.mjs';
+import { exportMemories, installFromDriveMaster, installSharedMemories } from './memory-share.mjs';
+import { sharedMemoryFreshness } from './lib/shared-memory-freshness.mjs';
 import { RULES_NOTICE } from './rules-canon.mjs';
 
 function fixture() {
@@ -181,6 +182,57 @@ function receiver(t) {
   const noLockTools = path.join(home, 'no-lock-tools'); fs.mkdirSync(noLockTools, { recursive: true });
   return { home, dir, options: { home, env: { ORGIAST_KEYSERVE_PC: 'receiver' }, emit: () => {}, knowledgeDeps: { toolsDir: noLockTools } } };
 }
+
+function driveReceiver(t, files) {
+  const f = receiver(t);
+  const entries = Object.entries(files).map(([name, content], index) => ({
+    id: `file-${index}`,
+    name,
+    modifiedTime: '2026-12-04T00:00:00.000Z',
+    content,
+  }));
+  return {
+    ...f,
+    options: {
+      home: f.home,
+      sharedDir: f.dir,
+      emit: () => {},
+      getDriveTokenFn: async () => 'token',
+      findOrCreateFolderFn: async () => ({ id: 'master-folder' }),
+      listFilesFn: async () => entries,
+      downloadFileContentFn: async (_token, id) => Buffer.from(entries.find(file => file.id === id).content),
+    },
+  };
+}
+
+test('Drive master install writes freshness state with installed content hashes', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a', 'b.md': '# b' });
+  const result = await installFromDriveMaster(f.options);
+  const state = JSON.parse(fs.readFileSync(path.join(f.dir, '.state.json'), 'utf8'));
+  assert.ok(Number.isFinite(Date.parse(state.generatedAt)));
+  assert.equal(state.generatedAt, result.generatedAt);
+  assert.deepEqual(state.source, { kind: 'drive-master', folderId: 'master-folder' });
+  assert.equal(state.files['a.md'], digest(fs.readFileSync(path.join(f.dir, 'a.md'), 'utf8')));
+  assert.equal(state.files['b.md'], digest(fs.readFileSync(path.join(f.dir, 'b.md'), 'utf8')));
+  assert.equal(sharedMemoryFreshness(f.home).stale, false);
+});
+
+test('Drive master dry-run does not write freshness state', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a' });
+  await installFromDriveMaster({ ...f.options, dryRun: true });
+  assert.equal(fs.existsSync(path.join(f.dir, '.state.json')), false);
+});
+
+test('Drive master download failure leaves state untouched and reports failed count', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a', 'b.md': '# b' });
+  f.options.downloadFileContentFn = async (_token, id) => {
+    if (id === 'file-1') throw new Error('secret failure detail');
+    return Buffer.from('# a');
+  };
+  const result = await installFromDriveMaster(f.options);
+  assert.equal(result.failed, 1);
+  assert.equal(fs.existsSync(path.join(f.dir, '.state.json')), false);
+});
 
 test('canonical receiver archives feedback, stages unknown rules, and keeps project data updating', async t => {
   const f = receiver(t), repoRoot = path.join(f.home, 'repo');

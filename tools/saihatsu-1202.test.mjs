@@ -61,6 +61,16 @@ test('patrol: ページ継続・4時間・重複防止・dry-run無送信', asyn
   const bad=await patrolEstimates({...opts,search:async()=>{throw Error('403');}});
   assert.equal(bad.sources['seisaku-team@orgiast.jp'].ok,false);assert.equal(bad.overdue.length,1);
 });
+test('patrol: inboxロック失敗後は残りの通知を延期して状態を保存する', async () => {
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'estimate-inbox-busy-')),dir=path.join(home,'.claude','estimate-site-patrol');fs.mkdirSync(dir,{recursive:true});
+  const base={site:'PRONIアイミツ',kind:'progress',status:'対応記録未確認',receivedAt:Date.parse('2026-10-09T08:00Z'),mailbox:'seisaku-team@orgiast.jp'};
+  fs.writeFileSync(path.join(dir,'state.json'),JSON.stringify({items:{a:{...base,id:'a',messageId:'m1',threadId:'t1'},b:{...base,id:'b',messageId:'m2',threadId:'t2'}},cursors:{}}));
+  let calls=0;
+  const result=await patrolEstimates({home,now:Date.parse('2026-10-12T08:00Z'),mailboxes:[],inbox:async()=>{calls++;throw new Error('kim-inbox: 台帳が使用中です');}});
+  assert.equal(result.inboxError,'kim-inbox: 台帳が使用中です');assert.equal(result.inboxDeferred,2);assert.equal(result.overdue.length,2);assert.equal(calls,1);
+  const saved=JSON.parse(fs.readFileSync(path.join(dir,'state.json'),'utf8'));
+  assert.equal(saved.items.a.notifiedMessageId,undefined);assert.equal(saved.items.b.notifiedMessageId,undefined);
+});
 test('Stop実入口: STATUS書込みにしかない停止も検査対象', () => {
   const transcriptRaw=JSON.stringify({type:'assistant',message:{content:[{type:'tool_use',name:'Write',input:{file_path:'STATUS.md',content:'403で停止した。15時に再開'}}]}});
   assert.equal(evaluateProgressHandoff({transcriptRaw,assistantText:'調査を続けます。'},{home:os.tmpdir()}).decision,'block');

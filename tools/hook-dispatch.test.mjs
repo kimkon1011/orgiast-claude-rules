@@ -27,6 +27,10 @@ function script(home, name, body, extra = {}) {
 }
 const output = specific => ({ status: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...specific } }) });
 
+test('dispatcher marks all hook descendants in the environment', () => {
+  assert.equal(process.env.ORDER_VIA_HOOK, '1');
+});
+
 test('manifest-based registration retains exit-code and helper-based gates in the contract inventory', () => {
   const gates = discoverGates();
   for (const name of ['askuser-selfcheck-gate', 'verify-before-done-detector']) assert.ok(gates.includes(name), name);
@@ -47,11 +51,28 @@ test('deny beats allow/ask, combines reasons and contexts; Stop combines block/s
   const stop = mergeResults('Stop', [{ status: 0, stdout: JSON.stringify({ decision: 'block', reason: 'one', systemMessage: 'hello' }) }, { status: 2, stderr: 'two' }, { status: 0, stdout: JSON.stringify({ systemMessage: 'world' }) }]);
   assert.deepEqual(stop.payload, { decision: 'block', reason: 'one\ntwo', systemMessage: 'hello\nworld' });
   assert.equal(mergeResults('PreToolUse', [{ status: 2, stderr: 'legacy' }]).payload.hookSpecificOutput.permissionDecision, 'deny');
+  const structuredExitTwo = mergeResults('PreToolUse', [{ status: 2, stdout: JSON.stringify({ hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'Drive link reason', additionalContext: 'remedy' } }), stderr: '' }]);
+  assert.deepEqual(structuredExitTwo.payload.hookSpecificOutput, { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Drive link reason', additionalContext: 'remedy' });
   assert.equal(mergeResults('SessionEnd', [{ status: 2, stderr: 'legacy' }]).status, 2);
   for (const event of ['SessionStart', 'UserPromptSubmit']) {
     assert.equal(mergeResults(event, [output({ additionalContext: 'a' }), output({ additionalContext: 'b' })]).payload.hookSpecificOutput.additionalContext, 'a\nb');
   }
 });
+test('denials always retain a nonblank reason across JSON and legacy exit codes', () => {
+  for (const status of [0, 2]) for (const [specificReason, reason, stderr, expected] of [
+    ['  MIME reason  ', 'other', 'diagnostic', 'MIME reason'],
+    [' \n ', '  top-level reason ', 'diagnostic', 'top-level reason'],
+    ['', '', ' legacy reason ', 'legacy reason'],
+    [undefined, undefined, ' \n ', 'Hook blocked the operation'],
+  ]) {
+    const result = mergeResults('PreToolUse', [{ status, stderr, stdout: JSON.stringify({ reason,
+      hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: specificReason } }) }]);
+    assert.equal(result.status, 0);
+    assert.equal(result.payload.hookSpecificOutput.permissionDecision, 'deny');
+    assert.equal(result.payload.hookSpecificOutput.permissionDecisionReason, expected);
+  }
+});
+
 test('SessionStart emits sessionTitle without additionalContext', () => {
   const merged = mergeResults('SessionStart', [output({ sessionTitle: '999｜待機中' })]);
   assert.deepEqual(JSON.parse(merged.stdout), { hookSpecificOutput: { hookEventName: 'SessionStart', sessionTitle: '999｜待機中' } });
@@ -203,7 +224,11 @@ const timer = setTimeout(() => {}, 60000);
 const poll = setInterval(() => {
   if (fs.existsSync(${JSON.stringify(done)})) { clearTimeout(timer); clearInterval(poll); }
 }, 25);
-fs.writeFileSync(${JSON.stringify(received)}, fs.readFileSync(0, 'utf8'));
+const payload = fs.readFileSync(0, 'utf8');
+const receivedPath = ${JSON.stringify(received)};
+const temporaryPath = receivedPath + '.tmp';
+fs.writeFileSync(temporaryPath, payload);
+fs.renameSync(temporaryPath, receivedPath);
 console.log(JSON.stringify({ decision: 'block', reason: 'detached output' }));
 `);
   const hook = describeHook({ command: `"${process.execPath}" --no-warnings "${file}"`, timeout: 60 });

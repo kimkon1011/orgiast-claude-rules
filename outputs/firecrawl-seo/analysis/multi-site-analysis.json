@@ -1,0 +1,52 @@
+{
+  "site": {
+    "name": "multi-site",
+    "label": "競合比較クロール"
+  },
+  "scannedAt": "2026-12-13T00:19:58.604Z",
+  "stats": {
+    "scannedCount": 10,
+    "validCount": 10,
+    "errorCount": 0,
+    "avgTitleLength": 34,
+    "avgDescLength": 97,
+    "avgWordCount": 298,
+    "avgLinksPerPage": 38
+  },
+  "issues": [
+    {
+      "type": "missing_title",
+      "severity": "high",
+      "count": 1,
+      "items": [
+        {
+          "url": "https://www.shoei-art.co.jp",
+          "title": "",
+          "description": "",
+          "statusCode": 0,
+          "language": "",
+          "wordCount": 0,
+          "linksCount": 0,
+          "ogImage": ""
+        }
+      ]
+    },
+    {
+      "type": "missing_description",
+      "severity": "high",
+      "count": 1,
+      "items": [
+        {
+          "url": "https://www.shoei-art.co.jp",
+          "title": "",
+          "description": "",
+          "statusCode": 0,
+          "language": "",
+          "wordCount": 0,
+          "linksCount": 0,
+          "ogImage": ""
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,60 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/x0100-minimal-rules.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "監査で archive 内の .claude/CLAUDE.md を読むだけで、各PCの設定変更やタスク登録は行わない"
+    },
+    {
+      "path": "tools/lib/usage-origin.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "実行台帳の由来とジョブ識別を記録する共通依存"
+    },
+    {
+      "path": "tools/fuwa-lane.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわの抽出依頼と結果の受け渡しに使う実行時依存"
+    },
+    {
+      "path": "tools/lib/llm-state.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "利用上限と点検結果を原子的に保存する共通依存"
+    },
+    {
+      "path": "tools/lib/llm-model-health.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "プロバイダとモデルの停止・復帰を判定する共通依存"
+    },
+    {
+      "path": "tools/lib/llm-daily-cap.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "分類と死活確認の日次上限を適用する共通依存"
+    },
+    {
+      "path": "tools/llm-category.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "fleet の LLM 呼び出しでカテゴリ制御と利用記録に使う共通依存"
+    },
+    {
+      "path": "tools/cheap-ai-routing.json",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "llm-category.mjs が読み込むカテゴリ別の課金制御と呼び出し元設定"
+    },
+    {
+      "path": "tools/tool-stall-park-gate.mjs",
+      "scope": "fleet",
+      "step": "settings:stop-gate-runner",
+      "reason": "Stop runnerから道具の停止を人待ちにする文を検査する"
+    },
+    {
       "path": "tools/beeper-send.mjs",
       "scope": "kim-only",
       "step": null,
@@ -49,6 +103,12 @@
       "reason": "014で顧客返信を監視し佐藤さんへ一度だけ通知するタスク。複数PC登録は重複通知になるため運用PC限定"
     },
     {
+      "path": "tools/register-nightly-sweep-coverage.ps1",
+      "scope": "kim-only",
+      "step": "task:nightly-sweep-coverage",
+      "reason": "014で毎晩の案件一覧の作成と抜けの照合を行い gb-reports と kim-inbox へ書くタスク。複数PC登録は同じファイルの上書き競合と kim-inbox の重複になるため運用PC限定"
+    },
+    {
       "path": "tools/register-catch-and-act.ps1",
       "scope": "kim-only",
       "step": "task:catch-and-act",
@@ -79,6 +139,18 @@
       "reason": "全PCで依頼追跡台帳 followup-ledger の check を15分ごとに登録する（担当PCの行だけ送受信、担当外は見張り）"
     },
     {
+      "path": "tools/register-customer-reply-watch-task.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認: 顧客返信の見張りの定時タスク登録。setup converge に未組込のため手動登録のみ（2026-12-04 main CI 未登録の修正）"
+    },
+    {
+      "path": "tools/relogin-claude.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認: ログイン切れの自動復旧スクリプト（bf1211f4）。setup converge に未組込のため配布対象に入れていない（2026-12-04 main CI 未登録の修正）"
+    },
+    {
       "path": "tools/fleet-scope.json",
       "scope": "fleet",
       "step": "settings:setup-converge",
@@ -106,6 +178,11 @@
       "path": "tools/register-beeper-gateway.ps1",
       "scope": "kim-only",
       "reason": "Beeper 本体がある 000（kim-PC）だけで中継の常駐タスクを登録する。他PCは beeper-gateway-client.ps1 を使う"
+    },
+    {
+      "path": "tools/register-beeper-attachment-archive.ps1",
+      "scope": "kim-only",
+      "reason": "Beeperに届いた添付をDriveへ保存する15分おきのタスク。Beeperがある操作席（いまは008）だけで登録する。全PCへの配布はしない（重複スキャンと、Beeperが無いPCでの失敗を避ける）"
     },
     {
       "path": "tools/register-inquiry-discord-watch.ps1",
@@ -211,6 +288,12 @@
       "reason": "Successful poll timestamp validation shared by receipt hooks and task health checks"
     },
     {
+      "path": "tools/lib/account-scope.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "008・014のseisaku-teamアカウントをイベント営業・イベント制作だけに絞るスコープ判定。fleet-mail.mjs の実行時依存"
+    },
+    {
       "path": "tools/offboarding-watch.mjs",
       "scope": "kim-only",
       "step": "task:offboarding-watch",
@@ -295,6 +378,18 @@
       "reason": "全PCの同期hookをイベント単位で1本に集約するディスパッチャ（PC過負荷対策 #1568）"
     },
     {
+      "path": "tools/approval-waiting-feed.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "各PCの Stop hook で承認待ちフィードを更新する CLI"
+    },
+    {
+      "path": "tools/lib/approval-waiting-feed.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "承認待ちフィードの実行時依存"
+    },
+    {
       "path": "tools/hook-dispatch-benchmark.mjs",
       "scope": "fleet",
       "step": "classifier-settings",
@@ -335,6 +430,17 @@
       "scope": "fleet",
       "step": "deadline-watch",
       "reason": "期限台帳の共通実装。タスク登録はkim操作席だけで実行"
+    },
+    {
+      "path": "tools/register-usage-beat.ps1",
+      "scope": "fleet",
+      "step": "usage-beat",
+      "reason": "全席の使用量を10分おきに keyserve を通らない2本の道で上げる（20261218-2150-011-usage-measurement-nofail）"
+    },
+    {
+      "path": "tools/register-usage-board.ps1",
+      "scope": "kim-only",
+      "reason": "使用量ボードの集計役（011・000・015 など見張り席だけで登録。全席配布はしない）"
     },
     {
       "path": "tools/visit-consolidate.mjs",
@@ -1032,6 +1138,18 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/cheap-ai-rollout-README.md",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "ドキュメントで実行体なし（~/.claude/settings.json の記載による誤検出を許容。2026-12-09 #3671 の追加分）"
+    },
+    {
+      "path": "tools/cheap-ai-settings-snippet.json",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "要確認"
+    },
+    {
       "path": "tools/claude-cost-reporter.mjs",
       "scope": "fleet",
       "step": "settings:cost-reporter",
@@ -1210,6 +1328,11 @@
       "scope": "kim-only",
       "step": null,
       "reason": "要確認"
+    },
+    {
+      "path": "tools/event-claude-md-review.mjs",
+      "scope": "kim-only",
+      "reason": "SessionStop Hook — セッション終了時にCLAUDE.md更新案を提案。ローカル開発補助。fleet配布対象外（各PCの.claude/settings.jsonに手動追加が必要）"
     },
     {
       "path": "tools/gate-remedies.md",
@@ -1595,6 +1718,30 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/no-ask-watch.mjs",
+      "scope": "fleet",
+      "step": "task:no-ask-watch",
+      "reason": "各PCの約束台帳と受け皿を監視"
+    },
+    {
+      "path": "tools/lib/no-ask-core.mjs",
+      "scope": "fleet",
+      "step": "task:no-ask-watch",
+      "reason": "約束台帳の監視で共用する実行時依存"
+    },
+    {
+      "path": "tools/register-no-ask-watch.ps1",
+      "scope": "fleet",
+      "step": "task:no-ask-watch",
+      "reason": "見張りと測定のタスクを各PCで手動登録"
+    },
+    {
+      "path": "tools/status-ask-count.mjs",
+      "scope": "fleet",
+      "step": "task:status-ask-count",
+      "reason": "進捗を聞かれた回数を各PCで測定"
+    },
+    {
       "path": "tools/register-stall-sweeper.ps1",
       "scope": "fleet",
       "step": "task:stall-sweeper",
@@ -1702,6 +1849,12 @@
       "reason": "settings:setup-converge（setup.mjs --converge）が読む converge 定義"
     },
     {
+      "path": "tools/setup-dangling-token-optimizer.mjs",
+      "scope": "fleet",
+      "step": "settings:setup-converge",
+      "reason": "converge で消え残った token-optimizer 参照を検出（読むだけ・全PC）"
+    },
+    {
       "path": "tools/setup.mjs",
       "scope": "fleet",
       "step": "settings:setup-converge",
@@ -1742,6 +1895,12 @@
       "scope": "fleet",
       "step": "task:fleet-mail",
       "reason": "fleet-mail v2 の提示・通知・初回移行を全PCへ配布"
+    },
+    {
+      "path": "tools/lib/wsl-list.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "wsl -l -q のレジストリ読み取り置換（fleet-task-runner ほか実行時 import 依存）を全PCへ配布"
     },
     {
       "path": "tools/lib/unattended-session.mjs",
@@ -2275,6 +2434,12 @@
       "reason": "AI代行堂LINE監視のschtasks登録。tanom-admin.env と run-hidden.vbs に依存し、各PCの初期セットアップ時に1回実行"
     },
     {
+      "path": "tools/register-relay-fact-watch.ps1",
+      "scope": "kim-only",
+      "step": "task:relay-fact-watch",
+      "reason": "014 で Drive gb-reports の全PCの summary を確認記録（relay-facts）と照合する見張り。複数PCで登録すると通知が重複するため運用PC限定"
+    },
+    {
       "path": "tools/register-roudou-evidence-task.ps1",
       "scope": "kim-only",
       "step": null,
@@ -2311,10 +2476,25 @@
       "reason": "全PCで登録する Claude ペース日次報告（実行時に担当PCを判定）"
     },
     {
+      "path": "tools/register-mail-watch-dwd.ps1",
+      "scope": "kim-only",
+      "reason": "DWD鍵を使う制作メール監視の定期タスクは担当PC 014でのみ登録し、全PCでの重複実行を防ぐ"
+    },
+    {
+      "path": "tools/register-confidential-attachment-watch.ps1",
+      "scope": "kim-only",
+      "reason": "seisaku-team@ の下書き件名とDrive名を書き換える見張りは担当PC 014でのみ登録し、全PCでの重複実行を防ぐ"
+    },
+    {
       "path": "tools/register-claude-pace-report-watch.ps1",
       "scope": "fleet",
       "step": "task:quota-sweep",
       "reason": "毎朝7:45に Claude ペース日次報告の欠落を見張り kim-inbox に警告を積む"
+    },
+    {
+      "path": "tools/register-claude-pace-reset-guard.ps1",
+      "scope": "kim-only",
+      "reason": "週間リセット前の配分見張り。全PCの pace 台帳を Drive から読むため 000 だけで足りる（K-077）"
     },
     {
       "path": "tools/lib/approval-cards.mjs",
@@ -2339,6 +2519,12 @@
       "scope": "fleet",
       "step": "task:fleet-mail",
       "reason": "手間・送信前整合性チェックと配布確認の実行時依存"
+    },
+    {
+      "path": "tools/send-path-probe.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "K-075 送信経路の毎朝プローブ（全PCで鍵→下書き→整合性ゲートを通す）"
     },
     {
       "path": "tools/lib/gmail-auth.mjs",
@@ -2473,6 +2659,11 @@
       "reason": "2026-12-03承認の正本統合・実行前拒否・上限再開"
     },
     {
+      "path": "tools/diagnose-handoff-ledger.mjs",
+      "scope": "kim-only",
+      "reason": "PR調査用の一時診断ツール。現在のPCのledgerとsettingsを読むだけで全PCへのconvergeは不要"
+    },
+    {
       "path": "tools/rules-write-gate.mjs",
       "scope": "fleet",
       "step": "hook:onboarding-sync",
@@ -2549,6 +2740,114 @@
       "scope": "fleet",
       "step": "classifier-settings",
       "reason": "2026-12-03 正本配布・事前ゲート・上限停止再開の全PC実行時依存"
+    },
+    {
+      "path": "tools/register-human-ask-audit.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "依頼チケット監査の15分ごとの予約タスクを全PCで登録する"
+    },
+    {
+      "path": "tools/ai-ask-interceptor.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/incident-coverage.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "事故リスト（Drive正本）の番号と再発防止の接続を1時間ごとに突き合わせる。担当席だけ登録する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-incident-coverage.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "事故リスト（Drive正本）の番号と再発防止の接続を1時間ごとに突き合わせる。担当席だけ登録する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-ai-ask-interceptor.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-approval-chat-watch.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわのチャットの承認待ちの台帳化・登録漏れの照合・崩れる期限からのエスカレーション（事故44）。担当席（014）だけ登録する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-send-ledger-watch.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "送信台帳の見回り（承認読み取り・エスカレーション・送信実行）。ホスト014だけで登録する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-account-ledger-sweep.ps1",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "AI作成アカウント台帳の保存漏れ sweep（記録と kim-inbox のみ・送信なし）。Drive 台帳を読める担当席だけ登録する（登録は別作業）"
+    },
+    {
+      "path": "tools/lib/ask-classifier.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/lib/need-resolver.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/lib/ai-ask-reply.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/ai-ask-interceptor.test.mjs",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/fixtures/human-ask-incidents/incidents.json",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "config/ai-ask-interceptor.json",
+      "scope": "fleet",
+      "step": "classifier-settings",
+      "reason": "ふわへの機械差し戻しと自動解決の実行時依存。scope承認がある担当席だけ登録・送信する（登録は別作業）"
+    },
+    {
+      "path": "tools/register-otp-relay-task.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "常時稼働の1台（000 または 014）だけで動かす予約タスク"
+    },
+    {
+      "path": "tools/register-order-pickup-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "全PCの指示取得を監視する Watch は重複処理を避けるため常時稼働の1台だけで登録し、Ack も対象PCへ明示登録する"
+    },
+    {
+      "path": "tools/register-promise-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "期限付きの約束の照合 Watch は二重通知を避けるため 011 の1台だけ、Peer（心拍の見張り）は 018 の1台だけに明示登録する"
+    },
+    {
+      "path": "tools/register-order-backlog-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "全PCの指示滞留を集計して summary-000 に記録する監視は 000 の1台だけで動かす（重複アラート防止）"
     }
   ]
 }

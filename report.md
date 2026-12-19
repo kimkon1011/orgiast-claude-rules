@@ -1,3 +1,25 @@
+# human-ask / cost-improve CI 修正報告（2026-12-20）
+
+## 結論
+
+- `human-ask-ticket.test.mjs` 13番の403は、チケット検証の退行ではなくテスト前提の期限切れだった。
+- `UNBACKED_CLAIM_GATE` は 2026-12-19 21:00 JST 以降、証跡のない進行・完了表現を `UNBACKED_CLAIM` で止める設計である。テストの成功ケースは有効なチケットと承認を付けていたが、本文に証跡が無かったため403になった。
+- ゲートやアサーションは緩めず、成功ケースの承認済み全文へ `[証跡: order-018#human-ask-gateway-test]` を加えた。チケットの `kimApproval.approvedText` と実送信本文は同一のままなので、チケット・承認・証跡の全条件を検証する。
+- `cost-improve-loop.test.mjs:1306` の `Error: run failed` は、`runEntry` が本体例外時に終了コード1を設定することを確認するテストが意図的に投げる例外で、現行 `origin/main` ではテスト75件すべて pass した。実装不具合ではないため変更していない。
+
+## 変更
+
+- `tools/human-ask-ticket.test.mjs`: gateway 成功ケースを、時限有効化後の全ゲートを満たす有効な本文へ更新。
+- 実スプレッドシート・実メール・実Beeperへの送信は行っていない。
+
+## 検証
+
+- `node --test tools/human-ask-ticket.test.mjs` → 31 pass / 0 fail
+- `node --test tools/cost-improve-loop.test.mjs` → 75 pass / 0 fail
+- `node --test tools/beeper-gateway.test.mjs` → 12 pass / 0 fail
+
+---
+
 # X-0059 自律型サイト改善ループ 監査CLI — 作業報告（2026-12-12）
 
 ## 変更内容

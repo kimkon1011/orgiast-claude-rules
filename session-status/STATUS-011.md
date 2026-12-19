@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-19 10:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-19 12:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 450
+- 案件数: 448
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -32,7 +32,7 @@
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
 - 011・finalday-pacing-011・停止・最終更新 12/18 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・followup-ledger・停止・最終更新 12/19 10:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/19 12:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -189,8 +189,6 @@
 - 011・order-011-20261215-1110-014-kaizen-general-sweep-correction-to011-r1・進行中・文脈の上限で区切り。why5.md（真因）と inventory.md（棚卸し10件）は完了。関門の設計・実装・テストは未着手・期限2026-12-15 18:00（超過済み）・次:①gates.md の方針で Codex 指示書を作る（(a) order-spec-check に全量、(c) human-ask のすり抜けを事故54で再現、(b) 第一報の見張りを新規） ②design.md：3つの関門が共通の語（事実・出どころ・確認済み/未確認・完了の状態）で書くように揃える。新しい総合関門は作らない。未確認が残っていたら、取り消せ
 - 011・order-011-20261215-1115-014-warehouse-burden-kaizen-to011-r1・停止・最終更新 12/16 03:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261215-1120-014-finalday-pacing-kaizen-to011-r1・停止・011 のディスク・CPU が極端に重い（git worktree add が 280 秒で終わらない、PowerShell の Get-Process も 120 秒で返らない）。Codex（gpt-5.6）は 2340 秒で時間切れ・変更 0 件（codex-run.log）。文脈も上限近く、hook が新セッションへの切替を指示・期限2026-12-16 12:00 JST・次:(1) 011 の負荷原因を特定（robocopy バックアップ・Defender 等）。軽くならなければ同じ cr@ 枠の 018 へ実装を依頼（fleet-mail か order-018） (2) codex-prompt.md をそのまま実装指示に使う。小分けにする: A=新規 tools/claude-pace-finalday-watch.mjs
-- 011・order-011-20261215-1122-014-collection-urgent-1200-to011-r1・完了・回収物4点は014がsummary-014に記録済み。未送信4件は金さんの承認待ち（kim-inbox登録済み）で、011が代行する余地なし・期限なし・次:なし（再発行 20261215-1124-014-two-principles-format-to011-r1 は本文が空のため未着手。本文の再配置待ち）
-- 011・order-011-20261215-1124-014-two-principles-format-to011-r1・完了・組み込み案を作り、summary-011 に記録した・期限なし・次:作戦ボード「決まり」への1行追加と、警告の見張りの実装（Codex の枠が戻る 12/19 13:53 以降）は別の指示で行う
 - 011・order-011-20261215-1128-014-booth-proposal-go-to011-r1・金さん待ち・東京オートサロン出展9社の提案文を1社ずつ承認待ち（社外送信0件）・期限2026-12-18 18:00（オートサロン 1/15 会期のため）・次:金さんが「はい」と答えた社だけ送信担当（014／ふわ）へ送信依頼し、送信後に読み戻す。続いて震災対策技術展 横浜（140社）の窓口確認
 - 011・order-011-20261215-1141-011-inbound-sales-2aa0c6・停止・最終更新 12/15 15:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・order-011-20261215-1156-014-inbound-booth-f58e01-to011-r1・完了・受信1件（STANDAGE 趙様）は返信下書きが作成中のため、次の行動として summary-011.md に記録した・期限下書き内の約束 2026-12-16 14:00（家具・家電カタログ送付）・次:なし（下書きの未完2か所を埋めて送るのは下書きを作っている担当）
@@ -411,7 +409,7 @@
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 12/19 07:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-hourly-ratelimit-20261129・進行中・毎時営業チェックの 403 修正（第2版）は本番の ~/gb-jobs/sales-followup-daily/collect.mjs に入っている。古い側から12時間ずつ進め、失敗したアカウントはカーソルを進めない。目視レビューは済んだ。本番の実行での確認がまだ。・期限なし（本番の失敗はカーソルを進めないので、データは失わない）・次:①21:00 以降の hourly ログの diff 行で、errors が空になり cursorStaleHours が減っていくことを確かめる（auto-progress チェックを登録済み、期限 11/30 02:07）。②`SNC_DRYRUN=1 node <絶対パス>/collect.mjs diff` が出力なしで exit 1 になった。ho
-- 011・sales-next-contact・金さん待ち・最終更新 12/19 10:05、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・sales-next-contact・金さん待ち・最終更新 12/19 12:06、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-cap-1126・金さん待ち・最終更新 11/26 19:36、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-scratch・停止・最終更新 11/29 21:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -441,7 +439,7 @@
 - 011・tmp-rm011・停止・最終更新 12/10 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・untried-paths-rule-011-1206・停止・最終更新 12/06 02:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・usage-beat・停止・最終更新 12/19 10:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・usage-beat・停止・最終更新 12/19 12:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collect, messageKey, keywordClassification, parseClassification, makeClassifier, schedulePlan, changeSchedule, act, remind, run, save, DEFAULT_WATCH } from './catch-and-act.mjs';
+import { collect, messageKey, keywordClassification, parseClassification, makeClassifier, makeBatchClassifier, schedulePlan, changeSchedule, act, remind, run, save, DEFAULT_WATCH } from './catch-and-act.mjs';
 import { createCalendarClient } from './schedule-sync.mjs';
 import { AI_CALENDAR, GAKKAI_CALENDAR } from './lib/calendar-shared.mjs';
 import { createGatewayServer } from './beeper-gateway.mjs';
@@ -71,6 +71,35 @@ test('photo is never discarded by AI and automated mail never calls AI', async t
   const classify = makeClassifier({ home, execute: async () => { count++; return { stdout: '{"kind":"none","deadline":null}' }; } });
   assert.equal((await classify(msg({ chat: '株式会社ラハイナ', attachments: [{ type: 'image' }] }))).kind, 'submission');
   assert.equal((await classify(msg({ automated: true }))).kind, 'none'); assert.equal(count, 1);
+});
+
+test('batch classifier calls once for 20, validates ids, skips automation, and preserves Lahaina photos', async t => {
+  const { home } = setup(t), calls = [];
+  const classify = makeBatchClassifier({ home, execute: async (cmd, args, options) => {
+    calls.push({ args, options });
+    const prompt = fs.readFileSync(args[args.indexOf('--prompt-file') + 1], 'utf8');
+    const input = JSON.parse(prompt.slice(prompt.indexOf('入力: ') + 4));
+    return { stdout: JSON.stringify({ results: input.filter(x => x.id !== 2).map(x => ({ id: x.id, kind: 'none', deadline: null })) }) };
+  } });
+  const messages = Array.from({ length: 20 }, (_, id) => msg({ id: String(id) }));
+  const results = await classify(messages);
+  assert.equal(calls.length, 1); assert.ok(calls[0].args.includes('--prompt-file'));
+  assert.equal(calls[0].args[calls[0].args.indexOf('--category') + 1], 'classification'); assert.equal(results[2], null);
+  const special = makeBatchClassifier({ home, execute: async () => ({ stdout: '{"results":[{"id":0,"kind":"none","deadline":null}]}' }) });
+  const automated = msg({ automated: true }), photo = msg({ chat: '株式会社ラハイナ', attachments: [{ type: 'image' }] });
+  assert.deepEqual((await special([automated]))[0].method, 'automated'); assert.equal((await special([photo]))[0].kind, 'submission');
+});
+
+test('batch classifier advances provider on invalid JSON and throws rate cap immediately', async t => {
+  const { home } = setup(t), providers = [];
+  const classify = makeBatchClassifier({ home, execute: async (cmd, args) => {
+    const provider = args[args.indexOf('--provider') + 1]; providers.push(provider);
+    if (provider === 'glm') return { stdout: 'not json' };
+    return { stdout: '{"results":[{"id":0,"kind":"request","deadline":null}]}' };
+  } });
+  assert.equal((await classify([msg()]))[0].method, 'deepseek'); assert.deepEqual(providers, ['glm', 'deepseek']);
+  const capped = makeBatchClassifier({ home, execute: async () => { throw Object.assign(new Error('cap'), { code: 75 }); } });
+  await assert.rejects(capped([msg()]), error => error.code === 'rate_capped');
 });
 
 test('collect paginates both mailboxes and every LINE chat including muted/archive; own messages excluded', async () => {
@@ -376,6 +405,44 @@ test('run protects live lock and bounds work while leaving backlog durable', asy
     collect: async ({ state }) => { for (const id of ['1', '2']) state.items[id] = { message: msg({ id }), status: 'new' }; return { counts: {}, failures: [] }; },
     classify: async () => ({ kind: 'none', method: 'keywords' }) });
   assert.equal(result.processed, 1); assert.equal(result.deferred, 1); assert.equal(result.keywordFallback, 1);
+});
+
+test('run batches 45 classifications as 20,20,5', async t => {
+  const d = setup(t), sizes = [];
+  const report = await run({ home: d.home, now, maxItems: 45, batchSize: 20 }, { ...d, readItem: () => null,
+    collect: async ({ state }) => { for (let id = 0; id < 45; id++) state.items[id] = { message: msg({ id: String(id), text: '了解' }), status: 'new' }; return { counts: {}, failures: [] }; },
+    classifyBatch: async messages => { sizes.push(messages.length); return messages.map(() => ({ kind: 'none', deadline: null, method: 'glm' })); } });
+  assert.deepEqual(sizes, [20, 20, 5]); assert.equal(report.batches, 3); assert.equal(report.batchClassified, 45); assert.equal(report.processed, 45);
+});
+
+test('rate cap stops later batches and leaves unclassified state untouched', async t => {
+  const d = setup(t); let calls = 0;
+  const report = await run({ home: d.home, now, maxItems: 45, batchSize: 20 }, { ...d, readItem: () => null,
+    collect: async ({ state }) => { for (let id = 0; id < 45; id++) state.items[id] = { message: msg({ id: String(id), text: '了解' }), status: 'new' }; return { counts: {}, failures: [] }; },
+    classifyBatch: async messages => {
+      calls++; if (calls === 2) throw Object.assign(new Error('cap'), { code: 'rate_capped' });
+      return messages.map(() => ({ kind: 'none', deadline: null, method: 'glm' }));
+    } });
+  const state = JSON.parse(fs.readFileSync(path.join(d.root, 'state.json'), 'utf8'));
+  assert.equal(calls, 2); assert.equal(Object.values(state.items).filter(item => item.status === 'new').length, 25);
+  assert.equal(report.rateCapped, true); assert.equal(report.unclassifiedDueToCap, 25); assert.equal(report.failures.length, 0); assert.equal(report.status, 'ok');
+});
+
+test('successful retry clears rate cap error and second null uses keywords', async t => {
+  const d = setup(t), retryMessage = msg({ id: 'retry', text: '了解' }), missMessage = msg({ id: 'miss', text: '資料作成をお願いします' });
+  let round = 0;
+  const collectItems = async ({ state }) => {
+    state.items.retry ||= { message: retryMessage, status: 'retry', error: { code: 'rate_capped' } };
+    state.items.miss ||= { message: missMessage, status: 'new' };
+    return { counts: {}, failures: [] };
+  };
+  const classifyBatch = async messages => { round++; return messages.map(message => message.id === 'retry' ? ({ kind: 'none', deadline: null, method: 'glm' }) : null); };
+  await run({ home: d.home, now, batchSize: 20 }, { ...d, readItem: () => null, collect: collectItems, classifyBatch });
+  let state = JSON.parse(fs.readFileSync(path.join(d.root, 'state.json'), 'utf8'));
+  assert.equal(state.items.retry.error, undefined); assert.equal(state.items.miss.classifyMiss, 1); assert.equal(state.items.miss.status, 'new');
+  await run({ home: d.home, now: now + 1000, batchSize: 20 }, { ...d, readItem: () => null, collect: collectItems, classifyBatch });
+  state = JSON.parse(fs.readFileSync(path.join(d.root, 'state.json'), 'utf8'));
+  assert.equal(state.items.miss.classification.method, 'keywords'); assert.notEqual(state.items.miss.status, 'new'); assert.equal(round, 2);
 });
 
 test('hidden runner logging writes one JSON record to stdout without opening its redirected log', async t => {

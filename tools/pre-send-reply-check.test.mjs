@@ -80,6 +80,25 @@ test('case 13: 同じ相手の24時間内関連チャット・空本文添付・
   assert.equal(rows[0].text, ''); assert.equal(rows[0].attachments.length, 1);
   assert.equal(rows[1].attachments[0].description, '控えを上段に入れました'); assert.ok(fs.existsSync(rows[0].attachments[0].savedPath));
 });
+test('自社LINE botだけが共通のグループはID一致・名前一致とも履歴を読まない', async () => {
+  const api = contextApi();
+  const botID = '@line_uce1fca686da448b1040ab19d0a3f5c48:beeper.local';
+  const bots = [{ id: botID, fullName: '変更後の公式名' }, { id: 'alias', fullName: 'オージャスト金（読取専用）' }];
+  (await api.getChat('target')).participants.items.push(...bots);
+  (await api.getChat('other')).participants.items.push({ id: botID });
+  (await api.getChat('cafe')).participants.items = [{ id: 'another', fullName: 'オージャスト金(読取専用)' }];
+  await collectBeeperContext({ chatID: 'target', now, api });
+  assert.deepEqual(api.reads, ['target']);
+});
+test('自社botと実際の相手が共通なら別グループの未読画像で停止する', async () => {
+  const api = contextApi();
+  for (const id of ['target', 'cafe']) {
+    (await api.getChat(id)).participants.items.push({ id: 'bot', fullName: 'オージャスト金(読取専用)' });
+  }
+  const rows = await collectBeeperContext({ chatID: 'target', now, api, imageNotes: { 'target-m': '確認済み' } });
+  assert.deepEqual(api.reads, ['target', 'cafe']);
+  blocked(check('ありがとうございます', rows), 'UNREAD_IMAGE');
+});
 test('splitInstructions: 箇条書きとAI注記', () => assert.deepEqual(splitInstructions('1. 控えを確認。\n・住所を確認\n（AIが代理で返信しています）'), ['控えを確認','住所を確認']));
 test('自分の発言・同じ日時住所数量・別の対象は停止しない', () => {
   assert.equal(check('控えを2部コピーしてください', [msg('控えは1部', { isSender: true }), msg('住民票は1部')]).ok, true);

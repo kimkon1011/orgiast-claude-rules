@@ -12,6 +12,8 @@ import { getDriveToken, defaultDriveKeyPath } from './lib/drive-auth.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
 import { headerValue, extractBody } from './gmail-search.mjs';
 import { isEntry } from './is-entry.mjs';
+import { classifyEstimate, withEstimateSites } from './lib/estimate-sites.mjs';
+import { patrolEstimates } from './estimate-site-patrol.mjs';
 import { gmailNotificationOwned } from './lib/external-monitor-state.mjs';
 import { displayPcNames } from './lib/pc-display.mjs';
 import { draftBody, nonHumanRecipient, mailboxDraftLabel, allPages, filterClearedDrafts, notifyClearedDrafts, deleteClearedDrafts } from './lib/drafts-auto-cleared.mjs';
@@ -21,7 +23,7 @@ import { recordRun } from './lib/change-gate.mjs';
 
 export const MAILBOXES = ['kim@orgiast.jp', 'seisaku-team@orgiast.jp'];
 export const KIM = 'kim@orgiast.jp';
-export const THREAD_QUERY = 'in:inbox newer_than:30d -category:promotions -category:social -category:forums';
+export const THREAD_QUERY = withEstimateSites('in:inbox newer_than:30d -category:promotions -category:social -category:forums');
 export const HOUR = 3600_000;
 export const WAIT_LIMIT_MS = 24 * HOUR;
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -85,8 +87,9 @@ export function analyzeThread(thread, { mailbox, staff = new Set() }) {
   const last = messages.reduce((a, b) => (dateOf(b) >= dateOf(a) ? b : a));
   const headers = headersOf(last), sender = addressesOf(headers.from)[0] || '';
   if (!sender || sender === mailbox || isInternal(sender, staff) || (last.labelIds || []).includes('SENT')) return null;
-  if (isAutomated(headers) || nonHumanRecipient(sender)) return null;
-  if (!addressesOf(headers.to).includes(mailbox)) return null;
+  const estimate = classifyEstimate({ ...headers, id: last.id, threadId: thread.id, internalDate: last.internalDate, labels: last.labelIds, body: extractBody(last.payload, 30000) });
+  if (!estimate && (isAutomated(headers) || nonHumanRecipient(sender))) return null;
+  if (!estimate && !addressesOf(headers.to).includes(mailbox)) return null;
   const snippet = clean(last.snippet);
   return {
     id: makeId(mailbox, thread.id), kind: 'reply', group: mailbox === KIM ? 'kim' : 'window', mailbox, who: displayName(headers.from), sender,
@@ -229,7 +232,7 @@ export function askLlm(item, { spawnImpl = spawnSync, tmpDir = os.tmpdir(), time
   const file = path.join(tmpDir, `external-waiting-${process.pid}-${item.lastMessageId}.txt`);
   try {
     fs.writeFileSync(file, `次の受信メールに、こちらから返信する必要はありますか。お礼や了承だけで返信不要なら no、質問・依頼・日程・確認などがあるなら yes。yes か no の1語だけで答えてください。\n\n件名: ${item.subject}\n本文: ${item.shortBody || item.ask}\n`);
-    const result = spawnImpl(process.execPath, [path.join(toolsDir, 'llm-ask.mjs'), '--provider', 'groq', '--category', 'classification', '--max', '300', '--prompt-file', file], { encoding: 'utf8', timeout, windowsHide: true });
+    const result = spawnImpl(process.execPath, [path.join(toolsDir, 'llm-ask.mjs'), '--provider', 'groq', '--category', 'classification', '--max', '300', '--prompt-file', file], { env: { ...process.env, ORGIAST_CALLER: 'external-waiting.mjs' }, encoding: 'utf8', timeout, windowsHide: true });
     const answer = String(result.stdout || '').trim().toLowerCase();
     if (result.status !== 0) return null;
     return /^no\b/.test(answer) ? false : /^yes\b/.test(answer) ? true : null;
@@ -415,6 +418,21 @@ if (isEntry(import.meta.url)) {
       if (!value('--reason')) throw new Error('--reason required');
       addSkip(defaultHome(), value('--skip'), value('--reason'));
     } else if (args.includes('--scan')) {
+      let estimates;
+      let estimateSitesOutput;
+      try {
+        estimates = await patrolEstimates({ home: defaultHome(), dryRun: args.includes('--no-push'), signal: AbortSignal.timeout(180_000) });
+        estimateSitesOutput = { overdue: estimates.overdue.length, sources: estimates.sources };
+        if (estimates.inboxError) {
+          console.error(`estimate-site-patrol: ${estimates.inboxError}`);
+          estimateSitesOutput.error = estimates.inboxError;
+        }
+      } catch (error) {
+        const reason = String(error.message || error).replace(/\s+/g, ' ');
+        console.error(`estimate-site-patrol: ${reason}`);
+        estimateSitesOutput = { error: reason };
+      }
+      console.log(JSON.stringify({ estimateSites: estimateSitesOutput }));
       // DWD の鍵が無い PC では何もしない（鍵ありの PC だけが走査する）。
       if (!fs.existsSync(process.env.GOOGLE_SA_KEY ?? defaultDriveKeyPath())) { console.log('external-waiting: DWD の鍵が無いため何もしません'); }
       else {

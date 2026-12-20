@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { getDriveToken } from './lib/drive-auth.mjs';
 import { isEntry } from './is-entry.mjs';
 import { addItem } from './kim-inbox.mjs';
-import { routeCalendar, withCaseLabel } from './lib/calendar-shared.mjs';
+import { calendarWriteGuard, routeCalendar, withCaseLabel } from './lib/calendar-shared.mjs';
 
 const JST = 9 * 3600000;
 const DAY = 24 * 3600000;
@@ -125,6 +125,7 @@ export async function registerCommitment(row, { getToken = getDriveToken, fetchI
   };
   const calendarId = routeCalendar(body, { origin: 'ai' });
   const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
+  if (calendarWriteGuard(body, { source: 'autoreply-commitments' })) return { skipped: true, guard: true };
   const inserted = await fetchImpl(`${base}?sendUpdates=none&conferenceDataVersion=1`, {
     method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
   });
@@ -190,7 +191,13 @@ export async function auditCommitments({ home = process.env.ORGIAST_HOME || os.h
   let count = 0;
   for (const row of readLatest(home).values()) {
     if (row.status !== 'unexecuted' || !(now - Date.parse(row.ts) > DAY)) continue;
-    await report(home, row, post, `:audit:${new Date(now + JST).toISOString().slice(0, 10)}`);
+    try {
+      await report(home, row, post, `:audit:${new Date(now + JST).toISOString().slice(0, 10)}`);
+    } catch (error) {
+      if (error?.message !== 'kim-inbox: 台帳が使用中です') throw error;
+      console.error(`台帳が使用中のため今回の通知を見送りました（翌日の監査で再通知されます）: ${row.id}`);
+      continue;
+    }
     count++;
   }
   return count;

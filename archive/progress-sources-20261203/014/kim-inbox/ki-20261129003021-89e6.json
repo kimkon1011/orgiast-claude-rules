@@ -1,0 +1,44 @@
+{
+  "id": "ki-20261129003021-89e6",
+  "createdAt": "2026-11-29T00:30:21.359Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-29",
+  "progressVersion": 1,
+  "dailyShown": {
+    "d78447f8-d282-4313-8407-a81adb362749": {
+      "day": "2026-11-29",
+      "version": 1
+    }
+  },
+  "dedupeKey": "auto-progress-daily:649cf59f-393f-4ba2-8313-69c8c5061f93",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T00:30:21.359Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-29T00:30:21.359Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "014DELL",
+  "text": "【進捗・毎朝】09時台の毎時起動が、最初の3手で画像2件を見る。台数の回答があればそれを処理し、無ければ送信前チェックを通してから澤田\n作業ID: 649cf59f-393f-4ba2-8313-69c8c5061f93\n未達一覧:\n判定AIが使えず様子見\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: 09時台の毎時起動が、最初の3手で画像2件を見る。台数の回答があればそれを処理し、無ければ送信前チェックを通してから澤田さんに再確認を送る",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-29T00:47:04.551Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "72b4ecd86c728310b6f3daa7d4336c8eb01a577835a9886dbdab4de7240d6cb9",
+    "count": 1,
+    "lastAt": "2026-11-29T00:47:56.167Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T00:47:56.167Z"
+      }
+    }
+  }
+}

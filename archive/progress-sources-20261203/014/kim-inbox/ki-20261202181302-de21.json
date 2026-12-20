@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202181302-de21",
+  "createdAt": "2026-12-02T18:13:02.392Z",
+  "sessionId": "e55967db-ce78-4d07-aa64-25cc2648abcb",
+  "dedupeKey": "lost-prompt:e55967db-ce78-4d07-aa64-25cc2648abcb",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T18:13:02.392Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T18:13:02.392Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (e55967db-ce78-4d07-aa64-25cc2648abcb)\n1件: C:\\Users\\USER\\.claude\\kim-req-1203-repo で検証のみ実施してください。ファイルは編集せず、commit・pushもしないで",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

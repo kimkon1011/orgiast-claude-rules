@@ -37,3 +37,9 @@
 [資料のタイトル](https://docs.google.com/spreadsheets/d/xxxxx/edit?authuser=kim@orgiast.jp)
 （kim@orgiast.jp で開いてください）
 ```
+
+---
+
+## 正本ポインタ
+
+このページの内容の正本は [RULES-MASTER.md](https://github.com/kimkon1011/orgiast-claude-rules/blob/main/RULES-MASTER.md) の「出典: repo/portable-knowhow/09_GoogleのURLの渡し方.md」セクションです。このページと正本の内容が食い違う場合は、正本が勝ちます。

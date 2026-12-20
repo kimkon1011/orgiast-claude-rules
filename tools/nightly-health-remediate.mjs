@@ -330,7 +330,7 @@ export async function runRemediation({
         const added = run('git', ['worktree', 'add', worktree, '-b', branch, 'origin/main'], { cwd: repo });
         if (added.status !== 0) throw new Error(added.stderr || 'worktree add failed');
         const timeout = laneTimeout();
-        const codex = run(process.execPath, [path.join(repo, 'tools', 'codex-do.mjs'), '--prompt-file', promptFile, '--cwd', worktree, '--timeout', String(timeout / 1000), '--origin', 'unattended', '--kind', 'implement'], { cwd: repo, timeout });
+        const codex = run(process.execPath, [path.join(repo, 'tools', 'codex-do.mjs'), '--prompt-file', promptFile, '--cwd', worktree, '--timeout', String(timeout / 1000), '--origin', 'unattended', '--kind', 'implement'], { cwd: repo, timeout, env: { ...process.env, ORGIAST_CALLER: 'nightly-health-remediate.mjs' } });
         let coded = codex;
         // 終了コード75は保留(上限中/無人割当超過)。失敗ではないので、retryAt を控えて cheap-code へ回す。
         const deferred = parseDeferred(codex.status, codex.stdout);

@@ -68,6 +68,13 @@ test('budget_holdを本文ごと保留し、リセット前は送らず後は古
   assert.deepEqual(await releaseHeld({ home, config, now: Date.parse(held.resetAt) + 1, send: async () => { sent++; } }), { sent: 0, suppressed: 1, pending: 0 });
   assert.equal(sent, 1);
 });
+test('保留後に宛先が設定から外れた場合は再送せず保留を維持する', async t => {
+  const home = fixture(t, 85);
+  const held = guardGroboSend({ home, config, now, chatID: 'grobo', text: '判断依頼' });
+  const result = await releaseHeld({ home, config: { ...config, chatIDs: ['other'] },
+    now: Date.parse(held.resetAt) + 1, send: async () => assert.fail('設定外の宛先に再送') });
+  assert.deepEqual(result, { sent: 0, suppressed: 0, pending: 1 });
+});
 test('95%以上で通したURGENTを日報件数に記録する', t => {
   const home = fixture(t, 95), emptyHumanConfig = { ...config, humanRequestSources: [] };
   assert.equal(guardGroboSend({ home, config: emptyHumanConfig, now, chatID: 'grobo', text: '[GROBO-URGENT] 復旧', sender: 'bot' }), null);

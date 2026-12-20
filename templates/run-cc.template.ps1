@@ -1,21 +1,26 @@
 ﻿<#
 .SYNOPSIS
 グロボ用 claude -p ランチャーテンプレート。PowerShell 5.0+ 互換。
-既定モデルは sonnet。opus は -ModelReason 10 文字以上必須。
+既定モデルは opus（fable 可）。-Kind routine（定型・単純な処理）と -Model haiku の明示は haiku を通す。
+sonnet は切り出した簡単な作業だけで -ModelReason 10 文字以上必須。
 #>
 param(
-  [string]$Model = 'sonnet',
+  [string]$Model = 'opus',
   [string]$ModelReason = '',
+  [string]$Kind = '',
   [string]$CaseDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
 
 # ---- model policy ----
+if (-not $PSBoundParameters.ContainsKey('Model') -and $Kind -eq 'routine') {
+  $Model = 'haiku'
+}
 $rejected = $false
-if ($Model -eq 'sonnet' -or $Model -eq 'haiku') {
+if ($Model -eq 'opus' -or $Model -eq 'fable' -or $Model -eq 'haiku') {
   # 許可
-} elseif ($Model -eq 'opus' -or $Model -like 'opus-*') {
+} elseif ($Model -eq 'sonnet') {
   if ([string]::IsNullOrEmpty($ModelReason) -or $ModelReason.Length -lt 10) {
     $rejected = $true
   }
@@ -38,8 +43,14 @@ if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Ou
 
 $ts = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
 $pc = $env:COMPUTERNAME
-$logLine = "{""ts"":""$ts"",""pc"":""$pc"",""model"":""$Model"",""reason"":""$ModelReason"",""case"":""$CaseDir""}"
-Add-Content -Encoding utf8 -Path $usageFile -Value $logLine
+$logLine = [ordered]@{
+  ts = $ts
+  pc = $pc
+  model = $Model
+  reason = $ModelReason
+  case = $CaseDir
+} | ConvertTo-Json -Compress -Depth 3
+[System.IO.File]::AppendAllText($usageFile, $logLine + "`n", (New-Object System.Text.UTF8Encoding $false))
 
 # ---- launch claude ----
 $claudeExe = [System.Environment]::GetEnvironmentVariable('CC_CLAUDE_EXE')

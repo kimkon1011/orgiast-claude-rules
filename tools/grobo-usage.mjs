@@ -87,7 +87,7 @@ export async function releaseHeld({ home = usageHome(), config = loadUsageConfig
   for (const name of files) {
     if (sent >= limit) break;
     const file = path.join(heldDir, name), held = readJSON(file);
-    if (!held || Date.parse(held.resetAt) > now) continue;
+    if (!held || !config.chatIDs.includes(held.chatID) || !(Date.parse(held.resetAt) <= now)) continue;
     if (isNullReport(held.text)) { fs.unlinkSync(file); suppressed++; continue; }
     try {
       writePreSendPass({ chatID: held.chatID, text: held.text, home });

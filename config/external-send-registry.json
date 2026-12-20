@@ -11,10 +11,15 @@
     "channel": "line",
     "protection": "mail-send-approval-gate"
   },
+  "tools/grobo-usage.mjs": {
+    "channel": "beeper",
+    "protection": "internal-only",
+    "details": "週次予算の保留分のみ。再送時も config/grobo-usage.json のグロボ宛先に限定し、Beeper 共通の送信承認ゲートを通す。"
+  },
   "tools/beeper-send.mjs": {
     "channel": "beeper",
     "protection": "send-context-check",
-    "details": "approved/edited 状態・receipt ID・有効期限を検証し、新着確認と assertContextApproved を実施。常設承認では本文・宛先・日付・承認根拠を照合し、非同期の文脈確認後に承認範囲と receipt を再検証して当日の送信試行を永続予約する。"
+    "details": "approved/edited 状態・receipt ID・有効期限を検証し、新着確認と assertContextApproved を実施。常設承認では本文・宛先・日付・承認根拠を照合し、非同期の文脈確認後に承認範囲と receipt を再検証して当日の送信試行を永続予約する。さらに beeper-api のローカル直送と beeper-gateway の共通出口で send-approval-gate が宛先・経路・全文・金さんの返事・消費台帳を照合する。send-approval-audit と send-claim-check は読み取り専用。"
   },
   "tools/discord-autoreply.mjs": {
     "channel": "discord",

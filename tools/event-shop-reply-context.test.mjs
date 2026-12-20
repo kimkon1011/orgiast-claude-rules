@@ -74,6 +74,7 @@ for(const forbidden of [false,true]) for (const inquiry of ['格付けチェッ�
     assert.ok(/^\| ennichi \|/m.test(md));
     assert.equal(md.includes('(フォーム選択のみ)'), inquiry !== '縁日');
     assert.ok(md.includes(inquiry));
+    assert.ok(md.includes('送料は tools/shipping-fare-estimate.mjs で計算した（梱包3辺・重さ・個数・往復）'));
     for (const excluded of ['概算のお見積り目安', '自動生成された本文', '混入禁止']) assert.ok(!md.includes(excluded));
     assert.ok(!/^\| generic \|/m.test(md));
     assert.ok(!/^\| game-slide \|/m.test(md));

@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202172502-8fe4",
+  "createdAt": "2026-12-02T17:25:02.936Z",
+  "sessionId": "af74894b-b0ba-4450-b36c-084da6b0eb64",
+  "dedupeKey": "stalled-session-event-limit:global:498953",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T17:25:02.936Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T17:25:02.936Z",
+  "kind": "info",
+  "source": "stalled-session-event-limit",
+  "from": "014DELL",
+  "text": "待機セッションのイベント再開は直近1時間で4件に達しました。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

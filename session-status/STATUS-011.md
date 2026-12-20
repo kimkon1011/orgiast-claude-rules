@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-21 06:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-21 03:06 JST
 
-- claude auth: auth status タイムアウト
-- 案件数: 368
+- claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
+- 案件数: 371
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -33,7 +33,7 @@
 - 011・fallback-chain-timeout-1129・停止・委譲を2回したが、どちらも完了しなかった。1回目は裏で動かせる時間の上限（10分）で止められた。2回目（exit 3）は qwen3-coder が900秒で時間切れになり、Codex も上限待ちで失敗した。deepseek と cheap-code:deepseek は「直近でタイムアウトしたため冷却中」として連鎖から外され、成功率の低い openrout・期限2026-12-02 18:00（Codex の復帰後）・次:worktree ~/.claude/wt-fallback-timeout-1129（ブランチ fix/fallback-chain-timeout-1129、未コミット・+17/−5）の途中差分を、Codex が戻る 12/02 17:13 JST 以降に同じ指示書（codex-instruct.md）で仕上げる。途中差分のうち使えるのは、stderr 
 - 011・fallback-deepseek-timeout-1127・進行中・Codex に修正を委譲中（codex-do バックグラウンド）・期限なし・次:RESULT.md と PR を読み戻し、Windows で node --test を再実行、PR の MERGED を確認して /session-close
 - 011・finalday-pacing-011・停止・最終更新 12/18 10:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・followup-ledger・停止・最終更新 12/21 06:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・followup-ledger・停止・最終更新 12/21 03:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・followup-ledger-1127・停止（次の朝まで待機）・000KimPC のビーコンが1日前で停止しており、指示が届いていない。社保の LINE 送信は 000 が復旧するまでできない。・期限11/30（投函期限）・次:11/28 朝に 000KimPC のビーコン状態を確認し、復旧していれば `SEND-000.md` の手順を実行する。ついでに各PCの followup-ledger 登録状況を再確認（fleet-status.mjs）。
 - 011・followup-ledger-1127-continue・停止・最終更新 11/27 21:50、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 011・fuwa-1316-1201・停止・最終更新 12/01 13:23、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -255,6 +255,9 @@
 - 011・order-011-20261217-1941-011-inbound-sales-309612・停止・Beeper 中継（000 PC）と keyserve（HTTP 500）が落ちていて、LINE の前後の会話を読めない・期限なし・次:中継が直ったら KCT案件_制作グループで何が切れたかと支払い承認の要否を確かめ、summary-011.md を更新する
 - 011・order-011-20261217-1946-011-gws-dwd-channel-repair・金さん待ち・原因は keyserve /api/keys の 500（1Password取得失敗＋env予備なし）。011 には Vercel・1Password の認証が無く修正不可・期限2026-12-18 12:00・次:Vercel と 1Password を持つ席で切り分け（summary-011 の同指示ID節の手順1）を実行してよいか、金さんが決める
 - 011・order-011-20261217-2100-011-tomorrow-kct・金さん待ち・KCT前日の残件を summary-011 先頭に集約済み（04:4x版）。povo購入・台紙受け取りとリハ担当・スタッフ再募集・濱川さんへのログ権限の4点が金さんの判断待ち。未実行の最古2件は処理済み（R-032登録）、残り5件はポーラーが順に起動中・期限2026-12-18 12:00・次:10:00以降に営業DBのKCT LINEとヤマト追跡（4861-5228-5872／4861-5226-7871）を見直し、summary-011 の同じ節を朝の状況で更新する
+- 011・order-011-20261217-2230-011-kaizen-073-board・完了・必読17へ K-073 の1文を追記、版を案16に更新、summary-011 に記録済み・期限なし・次:なし（000 がカイゼン69行目の反映欄を更新）
+- 011・order-011-20261217-2230-011-kaizen-074-board-rule・完了・K-074 の文面を作戦ボードへ反映（決まり R-033 新設・35行目／R-007 の5に点検1問／必読1 末尾追記／目次14・16に R-033。版：決まり案36・必読案15・目次案40）。読み戻し13/13一致。summary-011 はローカル追記＋Drive 別ファイル 1ELFWRD6IJT7UtLxKDB2A_E6j3uElFzar で提出・期限2026-12-18 12:00（期限内）・次:なし（000 が K-074「ボードへの反映」欄を更新。Drive 本体 summary-011.md の同期は gws HTTP 502 で停止中、戻れば自動反映。order 末尾の「K-073 の結果を必読へ反映」は本文が切れており未着手）
+- 011・order-011-20261217-2325-011-verify-kaizen-tanaka-leak・完了・②011の検証（条件つき合格・直し5点）を verify-011.md と summary-011 に記録し、事故 #94 を事故リストへ追記して読み戻した・期限なし（本指示の期限 2026-12-18 12:00 は達成）・次:ふわの③テスト（事例A〜F）の結果が order で届いたら④の検証をし、合格なら作戦ボード（R-014 の1・2、R-032、目次16）へ書く
 - 011・order-011-20261217-2345-011-discord-post-dm-fix・金さん待ち・clawd-connector のトークンが無く（keyserve は HTTP 500、過去ログからも復元できない）、コネクタにも編集機能が無いため、投稿を編集できない・期限2026-12-18 12:00・次:金さんに決めてほしい: A（元投稿へ「DMの宛先は金さん」と返信する）または B（削除して投稿し直す）のどちらにするか
 - 011・order-011-20261218-0006-011-kaizen-report-only-end・完了・真因・実装（PR #4247 マージ済み）・試験（89/89・実データ受け入れ試験）・011 配備（初回 rc=0）・作戦ボード R-038・事故リスト #96 まで完了・期限なし・次:018 の心拍の見張りの登録は指示 20261218-0745-018-promise-watch-peer-register で依頼済み。約束台帳 P-20261218-0745-01（期限 18:00）として promise-watch 自身が追う
 - 011・order-011-20261218-0605-011-kaizen-095・完了・真因と設計（12/18 期限内）・実装 PR #4246（3コミット、Windows で tests92/pass91/fail0/skip1）・実際に近い組での試験・作戦ボード 決まり R-014 の7（案39）・summary-011（Drive 読み戻し一致）まで完了・期限2026-12-19 18:00（期限内に完了）・次:なし（PR #4246 のマージと配布、ふわの対策ループへの組み込みは別作業。表示の残り2点＝未記入の「¥0」表示・「次の追いかけ」列が「—」）。初回の作業ツリー ~/wt-kaizen-095 は展開途中で止まり残っている（削除には許可が要るので残置）

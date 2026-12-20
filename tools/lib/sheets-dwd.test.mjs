@@ -190,11 +190,13 @@ const payloadTooLarge = (label = 'original') => Object.assign(
 test('GETの413は行チャンクに分割し、全行を順番どおり連結する', async () => {
   const { client, calls } = clientFor([
     payloadTooLarge(),
-    jsonResponse(200, { values: [['row-2'], ['row-2001']] }),
-    jsonResponse(200, { values: [['row-2002'], ['row-4001']] }),
+    jsonResponse(200, { values: Array.from({ length: 2000 }, (_, i) => [`row-${i + 2}`]) }),
+    jsonResponse(200, { values: Array.from({ length: 2000 }, (_, i) => [`row-${i + 2002}`]) }),
     jsonResponse(200, { values: [['row-4002']] }),
   ]);
-  assert.deepEqual(await client.get('sheet', "'history'!A2:G4002"), [
+  const rows = await client.get('sheet', "'history'!A2:G4002");
+  assert.equal(rows.length, 4001);
+  assert.deepEqual([rows[0], rows[1999], rows[2000], rows[3999], rows[4000]], [
     ['row-2'], ['row-2001'], ['row-2002'], ['row-4001'], ['row-4002'],
   ]);
   assert.deepEqual(calls.slice(1).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
@@ -206,10 +208,12 @@ test('413になった行チャンクは半分ずつに再分割する', async ()
   const { client, calls } = clientFor([
     payloadTooLarge(),
     payloadTooLarge('chunk'),
-    jsonResponse(200, { values: [['first-half']] }),
-    jsonResponse(200, { values: [['second-half']] }),
+    jsonResponse(200, { values: Array.from({ length: 1000 }, (_, i) => [`first-${i}`]) }),
+    jsonResponse(200, { values: Array.from({ length: 1000 }, (_, i) => [`second-${i}`]) }),
   ]);
-  assert.deepEqual(await client.get('sheet', 'history!A2:G2001'), [['first-half'], ['second-half']]);
+  const rows = await client.get('sheet', 'history!A2:G2001');
+  assert.equal(rows.length, 2000);
+  assert.deepEqual([rows[0], rows[999], rows[1000], rows[1999]], [['first-0'], ['first-999'], ['second-0'], ['second-999']]);
   assert.deepEqual(calls.slice(1).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
     "'history'!A2:G2001", "'history'!A2:G1001", "'history'!A1002:G2001",
   ]);
@@ -228,10 +232,12 @@ test('終了行なしの413範囲はmetadataのrowCountを終端にして分割�
   const { client, calls } = clientFor([
     payloadTooLarge(),
     jsonResponse(200, { sheets: [{ properties: { title: 'history', gridProperties: { rowCount: 2002 } } }] }),
-    jsonResponse(200, { values: [['first']] }),
+    jsonResponse(200, { values: Array.from({ length: 2000 }, (_, i) => [`row-${i + 2}`]) }),
     jsonResponse(200, { values: [['last']] }),
   ]);
-  assert.deepEqual(await client.get('sheet', "'history'!A2:G"), [['first'], ['last']]);
+  const rows = await client.get('sheet', "'history'!A2:G");
+  assert.equal(rows.length, 2001);
+  assert.deepEqual([rows[0], rows.at(-1)], [['row-2'], ['last']]);
   assert.match(calls[1][0], /\?fields=spreadsheetId/);
   assert.deepEqual(calls.slice(2).map(([url]) => decodeURIComponent(url).match(/\/values\/(.*?)\?/)[1]), [
     "'history'!A2:G2001", "'history'!A2002:G2002",
@@ -447,6 +453,91 @@ test('atomic append starts at A after detached tables and preserves every existi
   assert.equal(dataWrites(h).length, 1);
   assert.ok(h.calls.filter(c => c.url.includes('/values/')).every(c => decodeURIComponent(c.url).includes("/values/'ledger'?")));
   assert.match(h.calls.find(c => c.url.includes('/values/')).url, /valueRenderOption=FORMULA$/);
+});
+
+test('append allocation read recovers from 413 with full-width FORMULA chunks and preserves omitted rows', async () => {
+  const calls = [];
+  let lock;
+  const finalFormulaChunk = Array.from({ length: 2000 }, () => []);
+  finalFormulaChunk[1999] = ['=IF(TRUE,"","")'];
+  const readBack = Array.from({ length: 4001 }, () => []);
+  readBack[0] = ['header'];
+  readBack[3999] = [''];
+  readBack[4000] = ['new'];
+  const client = createSheetsClient({
+    getToken: async () => 'token',
+    sleep: async () => {},
+    fetchImpl: async (url, options) => {
+      const body = options.body && JSON.parse(options.body);
+      calls.push({ url, method: options.method, body });
+      if (url.includes('?fields=spreadsheetId')) return jsonResponse(200, { sheets: [{ properties: {
+        title: "Kim's ledger", sheetId: 7, gridProperties: { rowCount: 4001, columnCount: 3 },
+      } }] });
+      if (body?.requests?.[0]?.createDeveloperMetadata) {
+        lock = body.requests[0].createDeveloperMetadata.developerMetadata;
+        return jsonResponse(200, { replies: [{ createDeveloperMetadata: { developerMetadata: lock } }] });
+      }
+      if (url.includes('/values/')) {
+        const parsedUrl = new URL(url);
+        const requestedRange = decodeURIComponent(parsedUrl.pathname.match(/\/values\/(.*)$/)[1]);
+        if (requestedRange === "'Kim''s ledger'" && parsedUrl.searchParams.get('valueRenderOption') === 'FORMULA') throw payloadTooLarge();
+        if (requestedRange === "'Kim''s ledger'!A1:C2000") return jsonResponse(200, { values: [['header']] });
+        if (requestedRange === "'Kim''s ledger'!A2001:C4000") return jsonResponse(200, { values: finalFormulaChunk });
+        if (requestedRange === "'Kim''s ledger'!A4001:C4001") return jsonResponse(200, { values: [] });
+        if (requestedRange === "'Kim''s ledger'") return jsonResponse(200, { values: readBack });
+        assert.fail(`unexpected values range: ${requestedRange}`);
+      }
+      const requests = body?.requests;
+      const write = requests?.find(request => request.updateCells)?.updateCells;
+      if (write) {
+        assert.equal(write.start.rowIndex, 4000);
+        return jsonResponse(200, { replies: requests.map((request) => request.deleteDeveloperMetadata
+          ? { deleteDeveloperMetadata: { deletedDeveloperMetadata: [lock] } } : {}) });
+      }
+      assert.fail(`unexpected request: ${url}`);
+    },
+  });
+
+  const result = await client.append('sheet', "'Kim''s ledger'!A:C", [['new']]);
+  assert.equal(result.updates.updatedRange, "'Kim''s ledger'!A4001:A4001");
+  const chunkCalls = calls.filter(call => decodeURIComponent(call.url).includes("'Kim''s ledger'!A"));
+  assert.ok(chunkCalls.length >= 3);
+  assert.ok(chunkCalls.every(call => new URL(call.url).searchParams.get('valueRenderOption') === 'FORMULA'));
+  assert.ok(chunkCalls.every(call => decodeURIComponent(call.url).includes(':C')));
+});
+
+test('append releases its owned lock when FORMULA chunks still return 413 at one row', async () => {
+  const original = payloadTooLarge();
+  const calls = [];
+  let lock;
+  const client = createSheetsClient({
+    getToken: async () => 'token',
+    sleep: async () => {},
+    fetchImpl: async (url, options) => {
+      const body = options.body && JSON.parse(options.body);
+      calls.push({ url, method: options.method, body });
+      if (url.includes('?fields=spreadsheetId')) return jsonResponse(200, { sheets: [{ properties: {
+        title: 'ledger', sheetId: 7, gridProperties: { rowCount: 2, columnCount: 2 },
+      } }] });
+      if (body?.requests?.[0]?.createDeveloperMetadata) {
+        lock = body.requests[0].createDeveloperMetadata.developerMetadata;
+        return jsonResponse(200, { replies: [{ createDeveloperMetadata: { developerMetadata: lock } }] });
+      }
+      if (url.includes('/values/')) throw original;
+      if (body?.requests?.length === 1 && body.requests[0].deleteDeveloperMetadata) {
+        return jsonResponse(200, { replies: [{ deleteDeveloperMetadata: { deletedDeveloperMetadata: [lock] } }] });
+      }
+      assert.fail(`unexpected request: ${url}`);
+    },
+  });
+
+  await assert.rejects(client.append('sheet', 'ledger!A:B', [['new']]), error => error === original);
+  const ranges = calls.filter(call => call.url.includes('/values/')).map(call => decodeURIComponent(call.url).match(/\/values\/(.*?)\?/)[1]);
+  assert.deepEqual(ranges, ["'ledger'", "'ledger'!A1:B2", "'ledger'!A1:B1"]);
+  const release = calls.find(call => call.body?.requests?.[0]?.deleteDeveloperMetadata);
+  assert.deepEqual(release.body.requests[0].deleteDeveloperMetadata.dataFilter.developerMetadataLookup, {
+    metadataId: lock.metadataId, metadataKey: lock.metadataKey, metadataValue: lock.metadataValue,
+  });
 });
 
 test('append locates its own rows when another writer appends before read-back', async () => {

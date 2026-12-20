@@ -12,6 +12,88 @@ import { parseOrderEntries } from './order-pickup-watch.mjs';
 import { parseOrders, normalizeToStandardBlocks } from './order-poll-standard.mjs';
 import { extractIds } from './order-append.mjs';
 import { completionOf, parseLedger, decide, runCli, deadlineOfEntry, inboxArgs, defaultInbox } from './promise-watch.mjs';
+import { memoryScenario, at, orderId, partialSummary } from './fixtures/kaizen-100.mjs';
+
+const tenColumnRow = (chat = 'fixture-chat', target = orderId) => `| P-20261218-1137-01 | 2026-12-18 11:37 | 見張り | ${target} | 2026-12-18 13:00 | ふわ | 振込の準備 | 振込実行 | 2026-12-18 12:30 | ${chat} |`;
+
+test('10列と7列を同時に読み、完了条件・期限前確認・元チャットを保持する', () => {
+  const [modern, old] = parseLedger(`${tenColumnRow()}\n| P-20261218-1138-01 | 2026-12-18 11:38 | ふわ | legacy | 2026-12-18 13:00 | ふわ | 旧行 |`);
+  assert.equal(modern.doneWhen, '振込実行');
+  assert.equal(modern.prePush, at('12:30'));
+  assert.equal(modern.chat, 'fixture-chat');
+  assert.equal(old.prePush, null);
+  assert.equal(old.doneWhen, '');
+  assert.equal(old.chat, '');
+});
+
+test('追加の止まり語は節の6行目以降もpartial、旧停止語はstopped', () => {
+  for (const word of ['未実行', '未確認', '判断待ち', '未送信', '未登録', '未着手', '保留', '残高未確認']) {
+    assert.equal(completionOf(orderId, `## ${orderId} 完了\n${'説明\n'.repeat(6)}${word}`).state, 'partial', word);
+  }
+  assert.equal(completionOf(orderId, `## ${orderId} 停止・未実行`).state, 'stopped');
+});
+
+test('完了条件の語が当該節に無ければpartial、別の節の語では完了しない', () => {
+  assert.equal(completionOf(orderId, `## ${orderId} 完了\n準備のみ\n## 別件\n振込実行`, '振込実行').state, 'partial');
+  assert.equal(completionOf(orderId, `## ${orderId} 完了\n振込実行`, '振込実行').state, 'done');
+});
+
+test('pre-pushは12:30以降1回だけ、期限到来は別に元チャットとinboxへ出る', async () => {
+  const s = memoryScenario({ ledger: tenColumnRow() });
+  s.files.set('summary-015.md', partialSummary);
+  s.setTime('12:29'); await s.watch(); assert.equal(s.sends.length, 0);
+  s.setTime('12:30'); await s.watch();
+  s.setTime('12:35'); await s.watch();
+  assert.equal(s.sends.length, 1);
+  assert.match(s.sends[0].text, /【期限前・未完】/);
+  assert.equal(s.sends[0].chatID, 'fixture-chat');
+  assert.equal(s.inbox.length, 0);
+  s.setTime('13:00'); await s.watch();
+  s.setTime('13:15'); await s.watch();
+  assert.equal(s.sends.length, 2);
+  assert.match(s.sends[1].text, /【期限到来・未完】/);
+  assert.equal(s.inbox.length, 1);
+  assert.equal(s.pushes.length, 0);
+});
+
+test('元チャット無しの期限前確認はpush-outboxに1回だけ出る', async () => {
+  const s = memoryScenario({ ledger: tenColumnRow('') });
+  s.setTime('12:30'); await s.watch(); await s.watch();
+  assert.equal(s.pushes.length, 1);
+  assert.match(s.pushes[0].text, /【期限前・未完】/);
+  assert.equal(s.sends.length, 0);
+});
+
+test('Beeperが失敗しても期限前・期限到来ともinboxだけで継続する', async () => {
+  const s = memoryScenario({ ledger: tenColumnRow() });
+  const beeperSend = async () => { throw new Error('offline'); };
+  s.setTime('12:30'); assert.equal((await s.watch({ beeperSend })).ok, true);
+  s.setTime('12:35'); await s.watch({ beeperSend });
+  s.setTime('13:00'); assert.equal((await s.watch({ beeperSend })).ok, true);
+  s.setTime('13:05'); await s.watch({ beeperSend });
+  assert.equal(s.inbox.length, 2);
+  assert.ok(s.inbox.every(row => /元チャットへ送信でき/.test(row.text)));
+  assert.equal(s.pushes.length, 0);
+  assert.equal(JSON.parse(s.files.get('promise-watch-state.json')).items['P-20261218-1137-01'].stage, 1);
+});
+
+test('async inbox失敗後はstageを進めず、再試行でBeeperを二重送信しない', async () => {
+  const s = memoryScenario({ ledger: tenColumnRow() });
+  s.setTime('13:00');
+  const failed = await s.watch({ inbox: async () => { throw new Error('inbox offline'); } });
+  assert.equal(failed.ok, false);
+  assert.equal(s.sends.length, 1);
+  assert.equal((await s.watch()).ok, true);
+  assert.equal(s.sends.length, 1);
+  assert.equal(s.inbox.length, 1);
+});
+
+test('暗黙のpartialは期限到来でfallbackへ進む', () => {
+  const decision = decide({ kind: 'implicit', deadline: at('13:00') }, {
+    now: at('13:00'), state: {}, completion: completionOf(orderId, partialSummary), config: {},
+  });
+  assert.equal(decision.plan, 'fallback');
+});
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NOW_STR = '2026-12-16T22:05:00+09:00';

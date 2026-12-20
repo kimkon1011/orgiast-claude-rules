@@ -163,6 +163,20 @@ test('appendUsageSections: 節ファイルが2つともあるとき、本文の�
   assert.ok(ccIdx < cheapIdx, 'cc-usage が cheap-ai-aggregate より先に出現する');
 });
 
+test('appendUsageSections: disk節を既存2節の末尾に連結する', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-16 12:00:00 JST\n';
+  writeFileSync(join(dir, 'cc-usage-099-section.md'), '## Claude Code 使用量\n', 'utf8');
+  writeFileSync(join(dir, 'cheap-ai-aggregate-099-section.md'), '## 安いAI 24時間集計\n', 'utf8');
+  writeFileSync(join(dir, 'disk-099-section.md'), '## ディスク空き容量\n- C: 空き 50.0 GB / 全体 100.0 GB\n', 'utf8');
+  const result = appendUsageSections(base, '099', dir);
+  const ccIdx = result.indexOf('## Claude Code 使用量');
+  const cheapIdx = result.indexOf('## 安いAI 24時間集計');
+  const diskIdx = result.indexOf('## ディスク空き容量');
+  assert.ok(ccIdx < cheapIdx && cheapIdx < diskIdx);
+});
+
 test('appendUsageSections: 節ファイルが1つも無いとき、本文がそのまま返る', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -207,3 +207,53 @@ seoskill.dev/examples は、AIエージェントにSEO/AI検索最適化のベ�
 - [windyinwind/seo-autopilot](https://github.com/windyinwind/seo-autopilot) — 既存X-0118調査対象のOSS
 
 関連: X-0118-brand-exposure（ブランド露出調査）, X-0118-gsc-ai（GSC生成AIデータ取得）, X-0107（GSC×Claude Code改善ループ）, X-0024（一次情報・画像最適化）
+
+---
+
+## 7. 適用試行の結果（2026-12-21・CLI／アカウント不要）
+
+### 7.1 接続
+
+| 項目 | 結果 |
+|------|------|
+| パッケージ | npm `seo@0.99.0`（homepage=seoskill.dev、repo=github.com/iannuttall/seo）を一時フォルダに `--ignore-scripts` で導入 |
+| 初回起動 | **失敗**: `@libsql/win32-x64-msvc/index.node` の読み込みで `ERR_DLOPEN_FAILED`。原因はこのPCに VC++ 2015-2022 ランタイム（`msvcp140.dll` / `vcruntime140.dll`）が無いこと |
+| 回避 | 既存アプリ同梱の x64 版 DLL 3個を一時フォルダの libsql 横に複製し、`PATH` に追加して起動 → **成功**（システムへのインストールなし） |
+| テレメトリ | 初回に匿名テレメトリの告知が出る。2回目以降は `DO_NOT_TRACK=1` で停止 |
+| MCP（無料アカウント） | 未実施。Google ログインが要るため無人セッションでは行わない |
+
+恒久的に使うなら、Microsoft の VC++ 再頒布可能パッケージ（x64、winget ID `Microsoft.VCRedist.2015+.x64`。管理者権限が必要）を入れるのが正攻法。
+
+### 7.2 examples の取得（`seo lint --example`）
+
+- `--example list` で **49件** を取得（ecommerce 8 / saas 9 / publisher 7 / marketplace 8 / service 9 / local 8）。展示会ブース制作・イベント制作に近いのは `service/*` と `saas/case-study`。
+- `service/service-page` の構成（13項目）: 1サービス1URL／パンくずマークアップ／サービスと顧客を示すH1／含まれる内容の要約／含む・含まない／対象・対象外の顧客／流れと期限／担当者／価格の明記／結果の慎重な記述／Q&A／類似顧客の実績／関連サービス・ガイドへのリンク
+- `saas/case-study` の構成（9項目）: 説明的なURL／インデックス可能かつ内部リンク／見出しに成果・顧客・期間／顧客名（許諾あり）／課題・取り組み・結果／成果の測定方法／発言の引用（出典付き）／使った機能へのリンク／インセンティブ開示
+
+### 7.3 orgiast.jp の公開ページに当てた結果
+
+対象: `https://www.orgiast.jp/services/flow`（サービス・料金案内）と `https://www.orgiast.jp/creative/5429`（制作実績）。`seo lint --url <URL> --preset landing` と HTML の直接計測を併用。
+
+| 観点 | /services/flow | /creative/5429 |
+|------|---------------|----------------|
+| `seo lint` 判定 | 0 errors / 0 warnings（**24語**として判定） | 1 warning `heading-skip`（「関連ページ」が H2 の後の H4）（**51語**として判定） |
+| title | 「お申し込みの流れ \| 社内イベント・クリエイティブ制作のオージャスト」 | 「【クリエイティブ制作実績】C3様蒼山コラボ動画 \| …」 |
+| meta description | サービスとご予算例の案内（適切） | 本文の箇条書きをそのまま流用（「■タイトル ：…」で始まる） |
+| H1 | 1個（中身はサイト名ロゴ。サービス名ではない） | **2個**（ロゴとページ見出し） |
+| 価格の明記（service #8） | あり（社員総会50名・3時間で約100万円 など） | — |
+| 構造化データ | Organization / WebSite / FAQPage（3問）。**BreadcrumbList なし** | 同一の JSON-LD（サイト共通の FAQPage がそのまま載っている） |
+| alt なし画像 | 5 | 31 |
+
+### 7.4 わかったこと
+
+1. **日本語ページには `lint` の文章チェックがほぼ効かない。** 語数を空白区切りで数えるため、7,000字超のページが「24語」扱いになり、文章系ルール（AIっぽい文・誇大表現など）は実質空振り。見出し階層など構造系だけが有効。
+2. **価値があるのは examples の構成チェックリスト。** `service/service-page` と `saas/case-study` の項目を orgiast.jp に当てると、次の改善候補がすぐ出た:
+   - 全ページ: BreadcrumbList の追加（service #13）、H1 をページ固有の内容にする（ロゴの H1 をやめる）、サイト共通 FAQPage を該当ページだけに絞る
+   - /services/flow: 「含む／含まない」「対象／対象外」「流れと期限」の節を追加（service #4〜#6）
+   - /creative/*: 見出しに成果・顧客・期間を入れる、課題→取り組み→結果の構成、meta description を要約文に書き直す、alt の付与、H4→H3（case-study #2, #4）
+3. **ブース制作・イベントLPへの使い方:** AIエージェント（Codex 等）に `seo lint --example service/service-page` と `seo lint --example saas/case-study --detail html` の出力を渡し、日本語の自社事実で埋めさせる「構成テンプレート」として使うのが現実的。lint の合否で品質を判断しない。
+
+### 7.5 次の一手（未実施・承認が要るもの）
+
+- orgiast.jp（WordPress）への実反映は本番サイト変更のため kim の承認後。候補は 7.4-2 の順（BreadcrumbList → H1 → creative の見出し・description）。
+- 反映後28日で Search Console の該当URLの表示回数・CTR を比較して効果を判定する（X-0107 の手順）。

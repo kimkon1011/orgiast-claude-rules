@@ -23,12 +23,22 @@ export function getProcesses() {
   if (!rows.length || rows.some(p => !Number.isInteger(p?.ProcessId))) throw new Error('invalid process list');
   return { pids: new Set(rows.map(p => p.ProcessId)), cmdlines: rows.map(p => p.CommandLine || '').join('\n') };
 }
-function sessionProcesses(base, pids) {
+function sessionProcesses(base, pids, logSkipped = () => {}, skipped = new Set()) {
   const bySession = new Map();
   for (const entry of entries(path.join(base, 'sessions'))) {
     if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
     const file = path.join(base, 'sessions', entry.name);
-    const row = readJsonFile(file);
+    let row;
+    try {
+      row = readJsonFile(file);
+      if (!Number.isInteger(row?.pid)) throw new Error('pid is not an integer');
+    } catch (e) {
+      if (!skipped.has(entry.name)) {
+        skipped.add(entry.name);
+        logSkipped(`skip unreadable session file: ${entry.name} (${e.message})`);
+      }
+      continue;
+    }
     if (!pids.has(row.pid)) continue;
     if (!bySession.has(row.sessionId)) bySession.set(row.sessionId, []);
     bySession.get(row.sessionId).push(row);
@@ -71,6 +81,17 @@ function inspect(file, now, cmdlines) {
     /session-start|待機中|引き継ぎ/.test(title + text.slice(0, 4000)) && ageMin > 360) why = 'start-dup';
   return { id, file, projectId: path.basename(path.dirname(file)), inter, why, mtime: st.mtimeMs, size: st.size };
 }
+// 異種ボリューム間の move で EXDEV が発生するため、copy+delete へフォールバックする。
+// rename が成功するのが最速（同一ボリューム）なので先に試し、EXDEV のみ copy+delete に切り替える。
+function moveFileSync(src, dest) {
+  try { fs.renameSync(src, dest); }
+  catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    fs.copyFileSync(src, dest);
+    fs.unlinkSync(src);
+  }
+}
+
 function moveSession(row, base, now) {
   const arch = path.join(base, 'projects-archive', row.projectId);
   const side = path.join(path.dirname(row.file), row.id);
@@ -81,17 +102,17 @@ function moveSession(row, base, now) {
   }
   const dest = stem + '.jsonl', hasSide = fs.existsSync(side);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-  if (hasSide) fs.renameSync(side, stem);
-  try { fs.renameSync(row.file, dest); }
-  catch (e) { if (hasSide) fs.renameSync(stem, side); throw e; }
+  if (hasSide) moveFileSync(side, stem);
+  try { moveFileSync(row.file, dest); }
+  catch (e) { if (hasSide) moveFileSync(stem, side); throw e; }
   try {
     fs.appendFileSync(path.join(base, 'archived-sessions.jsonl'), JSON.stringify({
       sessionId: row.id, projectId: row.projectId, reason: `cap30-enforce:${row.why}`,
       at: new Date(now).toISOString(), dest,
     }) + '\n');
   } catch (e) {
-    fs.renameSync(dest, row.file);
-    if (hasSide) fs.renameSync(stem, side);
+    moveFileSync(dest, row.file);
+    if (hasSide) moveFileSync(stem, side);
     throw e;
   }
 }
@@ -109,12 +130,18 @@ export async function main({ home = os.homedir(), vscodeUserDir = vscodeDir(home
   const stateFile = path.join(vscodeUserDir, 'globalStorage/state.vscdb');
   if (!fs.existsSync(vscodeUserDir) || !fs.existsSync(stateFile)) { log('skip: VS Code state missing'); return 0; }
   let hidden, dirs, pids, cmdlines, bySession;
+  const skippedSessionFiles = new Set();
   try {
     hidden = new Set(readState(stateFile).hiddenSessionIds || []);
     dirs = projectDirs(base, scopeRoots(vscodeUserDir, home));
     ({ pids, cmdlines } = await processes());
-    bySession = sessionProcesses(base, pids);
-  } catch (e) { log(`scan fail ${e.message}`); return 1; }
+    bySession = sessionProcesses(base, pids, log, skippedSessionFiles);
+  } catch (e) {
+    // This task is also installed on PCs where VS Code exists without the
+    // Claude Code extension. There are no extension sessions to cap there.
+    if (e.message === 'extension state missing') { log('skip: Claude Code extension state missing'); return 0; }
+    log(`scan fail ${e.message}`); return 1;
+  }
   const rows = [];
   for (const dir of dirs) for (const entry of entries(dir)) {
     if (!entry.isFile() || !entry.name.endsWith('.jsonl') || hidden.has(entry.name.slice(0, -6))) continue;
@@ -131,11 +158,11 @@ export async function main({ home = os.homedir(), vscodeUserDir = vscodeDir(home
     if (dryRun) { row.archived = true; moved++; log(`DRY would ${row.why} ${row.id}`); continue; }
     try {
       // kill 直前にも status と更新時刻を読み直す。
-      const fresh = sessionProcesses(base, pids).get(row.id) || [];
+      const fresh = sessionProcesses(base, pids, log, skippedSessionFiles).get(row.id) || [];
       if (isBusy(fresh, now)) { row.busy = true; skippedBusy++; continue; }
       for (const p of fresh) { await kill(p.pid); killed++; }
       if (fresh.length) await setTimeout(4000);
-      if (isBusy(sessionProcesses(base, pids).get(row.id) || [], now)) { row.busy = true; skippedBusy++; continue; }
+      if (isBusy(sessionProcesses(base, pids, log, skippedSessionFiles).get(row.id) || [], now)) { row.busy = true; skippedBusy++; continue; }
       const stat = fs.statSync(row.file);
       if (stat.size !== row.size || stat.mtimeMs !== row.mtime) throw new Error('changed-during-scan');
       moveSession(row, base, now); row.archived = true; moved++;

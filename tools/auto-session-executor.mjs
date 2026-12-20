@@ -2,6 +2,7 @@
 // 無人セッション(auto-session / next-session-launch)の実行者選択と子プロセス組み立ての共有部品。
 // どちらも「既定は cheap-code(定額/従量安)、失敗した時だけ claude -p --model opus へ落とす」で
 // 挟む箇所がほぼ同じなのでここに切り出した(2026-09-07 B5)。
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -187,7 +188,7 @@ export function writeAutoSessionEnv({ home = process.env.ORGIAST_HOME || os.home
 // cheap-code → claude への落下を台帳(executor-usage.jsonl)に残す。失敗しても例外を投げない。
 export function recordFallbackToClaude({ home = process.env.ORGIAST_HOME || os.homedir(), reason, model = process.env.ORGIAST_AUTO_SESSION_MODEL || 'opus', appendImpl = null, now = new Date() } = {}) {
   try {
-    const row = `${JSON.stringify({ t: now.toISOString(), provider: 'claude-fallback', model, status: 'fallback', reason: String(reason || 'unknown') })}\n`;
+    const row = `${JSON.stringify({ t: now.toISOString(), ...usageCategory({ category: 'implement', caller: 'auto-session-executor' }), provider: 'claude-fallback', model, status: 'fallback', reason: String(reason || 'unknown') })}\n`;
     if (appendImpl) appendImpl(path.join(home, '.claude', 'executor-usage.jsonl'), row, 'utf8');
     else {
       fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
@@ -200,7 +201,7 @@ export function recordSkippedNoExecutor({ home = process.env.ORGIAST_HOME || os.
   try {
     // 原因（上限・残高・無人枠）が台帳に残らないと delegation-health が外部要因の停止を全滅と誤診する。末尾200字だけ残す。
     const tail = String(stderr || '').trim().slice(-200);
-    const row = `${JSON.stringify({ t: now.toISOString(), provider: 'skipped', category: 'unrouted', model: 'none', status: 'no-cheap-executor', reason: String(reason || provider || 'unknown'), ...(tail ? { stderrTail: tail } : {}) })}\n`;
+    const row = `${JSON.stringify({ t: now.toISOString(), provider: 'skipped', ...usageCategory({ category: 'unrouted', caller: 'auto-session-executor' }), model: 'none', status: 'no-cheap-executor', reason: String(reason || provider || 'unknown'), ...(tail ? { stderrTail: tail } : {}) })}\n`;
     const file = path.join(home, '.claude', 'executor-usage.jsonl');
     if (appendImpl) appendImpl(file, row, 'utf8');
     else { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.appendFileSync(file, row, 'utf8'); }

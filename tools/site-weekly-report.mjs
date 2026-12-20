@@ -367,7 +367,7 @@ export async function defaultAskLlm(prompt, { providers = ['deepseek', 'groq', '
         const { stdout } = await execFileAsync(process.execPath, [
           tool, '--provider', provider, '--prefer-provider', '--no-fallback',
           '--category', 'summarize', '--max', '80', '--prompt-file', promptFile,
-        ], { timeout: 60_000, maxBuffer: 512 * 1024, windowsHide: true, env: process.env });
+        ], { timeout: 60_000, maxBuffer: 512 * 1024, windowsHide: true, env: { ...process.env, ORGIAST_CALLER: 'site-weekly-report.mjs' } });
         const out = String(stdout || '').trim();
         if (out && out !== '(出力なし)') return out.replace(/\s+/g, ' ').slice(0, 40);
       } catch (e) {

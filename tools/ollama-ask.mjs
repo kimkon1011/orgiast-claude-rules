@@ -2,6 +2,7 @@
 // 用途: 分類・抽出・軽い生成/整形など"大量の軽作業"をオフラインでこなし、Claude従量トークンを節約(§1.13/§1.17.1)。
 // 使い方: node ollama-ask.mjs "指示"  [--model qwen2.5:3b] [--system "..."]
 // 前提: Ollamaが導入済み(ollama serve 稼働・localhost:11434)。既定モデル qwen2.5:3b。
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { readEnvValue } from './env-kv.mjs';
 const HOST = process.env.OLLAMA_HOST || 'http://localhost:11434';
@@ -34,6 +35,6 @@ messages.push({ role: 'user', content: prompt });
     const text = j.message?.content ?? '';
     console.log((text || '(出力なし)').trim());
     console.error(`[ollama ${model}] 無料(ローカル) eval=${j.eval_count || 0}tok`);
-    try { fs.appendFileSync(path.join(os.homedir(), '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), provider: 'ollama', model, in: j.prompt_eval_count || 0, out: j.eval_count || 0 }) + '\n'); } catch {}
+    try { fs.appendFileSync(path.join(os.homedir(), '.claude', 'executor-usage.jsonl'), JSON.stringify({ t: new Date().toISOString(), ...usageCategory({ prompt, caller: 'ollama-ask.mjs' }), provider: 'ollama', model, in: j.prompt_eval_count || 0, out: j.eval_count || 0 }) + '\n'); } catch {}
   } catch (e) { console.error(`Ollama接続失敗: ${e.message} (Ollamaが起動しているか確認)`); process.exitCode = 1; }
 })();

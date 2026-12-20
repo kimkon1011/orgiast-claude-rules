@@ -470,7 +470,7 @@ export async function askReportLlm(prompt, deps = {}) {
           "700",
           "--prompt-file", promptFile,
         ],
-        { timeout: 90000, maxBuffer: 1024 * 1024, windowsHide: true },
+        { env: { ...process.env, ORGIAST_CALLER: 'satou-secretary-daily.mjs' }, timeout: 90000, maxBuffer: 1024 * 1024, windowsHide: true },
       );
       const out = txt(stdout);
       if (out && out !== "(出力なし)") return out;

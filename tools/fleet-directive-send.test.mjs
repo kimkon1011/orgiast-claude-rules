@@ -5,8 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  clearStaleIndexLock, directiveBranchName, directiveId, main, pruneDirectives, resolvePushRepo, STALE_INDEX_LOCK_MS,
+  clearStaleIndexLock, directiveBranchName, directiveId, main as sendMain, pruneDirectives, resolvePushRepo, STALE_INDEX_LOCK_MS,
+  sweepDirectivePrs,
 } from './fleet-directive-send.mjs';
+
+// Existing local-git fixtures must never discover or modify real GitHub PRs.
+function main(argv, options = {}) {
+  return sendMain(argv, { listOpenPrs: () => [], ...options });
+}
 
 function tempRepo() {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-send-'));
@@ -207,6 +213,36 @@ test('既存専用クローンの origin が不通でも残骸を消して例外
   assert.deepEqual(ids(f.bare), []);
 });
 
+test('専用クローンの tracked 変更と origin/main の更新が競合しても配信して clean に戻る', t => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.seed, 'X'), 'initial');
+  git(f.seed, 'add', 'X');
+  git(f.seed, 'commit', '-m', 'add tracked fixture');
+  git(f.seed, 'push', 'origin', 'main');
+  resolvePushRepo({ repo: f.execTree, home: f.home });
+  fs.writeFileSync(path.join(f.seed, 'X'), 'upstream');
+  git(f.seed, 'commit', '-am', 'update tracked file upstream');
+  git(f.seed, 'push', 'origin', 'main');
+  fs.writeFileSync(path.join(f.dedicated, 'X'), 'local tracked change');
+
+  const d = main(sendArgs, { ...publishOptions(f), repo: f.execTree, home: f.home, spawnSync: checkedSpawn });
+
+  assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+  assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
+  assert.equal(git(f.dedicated, 'rev-parse', 'HEAD'), git(f.bare, 'rev-parse', 'main'));
+});
+
+test('resolvePushRepo の fetch 失敗時も tracked 変更を捨てて clean に戻る', t => {
+  const f = fixture(t);
+  resolvePushRepo({ repo: f.execTree, home: f.home });
+  fs.writeFileSync(path.join(f.dedicated, 'fleet-directives.json'), 'local tracked change');
+  git(f.dedicated, 'remote', 'set-url', 'origin', path.join(f.root, 'missing.git'));
+
+  assert.throws(() => resolvePushRepo({ repo: f.execTree, home: f.home }), /fleet-directive-send: push failed:/);
+  assert.equal(git(f.dedicated, 'status', '--porcelain'), '');
+  assert.equal(git(f.dedicated, 'rev-parse', 'HEAD'), git(f.bare, 'rev-parse', 'main'));
+});
+
 test('main 上でも専用クローン経由で push し他の staged/unstaged 差分を保存する', t => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.seed, 'other'), 'staged');
@@ -393,4 +429,245 @@ test('resolve 後に残った index.lock も fetch 前に rename して配信で
   ]);
   assert.ok(clearEvents[1] < fetchEvents[1]);
   assert.deepEqual(ids(f.bare, d.branch), [d.id]);
+});
+
+const sweepNow = Date.parse('2026-12-13T00:00:00Z');
+const activeDirective = id => ({ id, kind: 'status', expiresAt: '2026-12-14T00:00:00Z' });
+const expiredDirective = id => ({ id, expiresAt: '2026-12-12T00:00:00Z' });
+const dirtyPr = number => ({ number, headRefName: `fleet-directives/pc-${number}`, mergeStateStatus: 'DIRTY' });
+
+function sweepFixture(prs, contents, mainDirectives = []) {
+  const closed = [];
+  return {
+    closed,
+    options: {
+      repo: 'mock-repo', now: sweepNow,
+      listOpenPrs: () => prs,
+      readPrDirectives: pr => pr ? contents[pr.number] : mainDirectives,
+      closePr: (pr, comment) => closed.push({ number: pr.number, comment }),
+    },
+  };
+}
+
+test('sweep は main にない期限切れ指令と取り込み済みPRだけを閉じる', () => {
+  const f = sweepFixture([dirtyPr(1), dirtyPr(2), { ...dirtyPr(3), headRefName: 'feature/other' },
+    { ...dirtyPr(4), baseRefName: 'release' }], {
+    1: [activeDirective('already'), expiredDirective('old')], 2: [activeDirective('already')],
+  }, [activeDirective('already')]);
+  const result = sweepDirectivePrs(f.options);
+  assert.deepEqual(result.closedExpired, [1]);
+  assert.deepEqual(result.closedMerged, [2]);
+  assert.deepEqual(result.carryOver, []);
+  assert.match(f.closed[0].comment, /期限切れ/);
+  assert.match(f.closed[1].comment, /main に取り込み済み/);
+  assert.deepEqual(result.warnings, []);
+});
+
+test('DIRTY の有効な指令だけを重複除去し、成功した新PRへの取り込み後に閉じる', () => {
+  const active = activeDirective('carry');
+  const f = sweepFixture([dirtyPr(1), dirtyPr(2), { ...dirtyPr(3), mergeStateStatus: 'CLEAN' },
+    { ...dirtyPr(4), mergeStateStatus: 'UNKNOWN' }], {
+    1: [active, expiredDirective('old'), { id: 'processed', processed: true }],
+    2: [active, { id: 'no-expiry' }], 3: [activeDirective('clean')], 4: [activeDirective('unknown')],
+  });
+  const result = sweepDirectivePrs(f.options);
+  assert.deepEqual(result.carryOver, [active, { id: 'no-expiry' }]);
+  assert.deepEqual(f.closed, []);
+  result.finalizeCarried(null);
+  result.finalizeCarried({});
+  assert.deepEqual(f.closed, []);
+  result.finalizeCarried({ number: 99 });
+  result.finalizeCarried({ number: 99 });
+  assert.deepEqual(result.closedCarried, [1, 2]);
+  assert.ok(f.closed.every(item => item.comment.includes('#99 に取り込み')));
+});
+
+test('有効期限の境界は pruneDirectives と同じで、壊れた指令は閉じず警告する', () => {
+  const exact = { id: 'exact', expiresAt: new Date(sweepNow).toISOString() };
+  const f = sweepFixture([dirtyPr(1), dirtyPr(2), dirtyPr(3)], {
+    1: [exact], 2: { notDirectives: [] }, 3: [expiredDirective('old')],
+  });
+  const result = sweepDirectivePrs(f.options);
+  assert.deepEqual(result.carryOver, [exact]);
+  assert.deepEqual(result.closedExpired, [3]);
+  assert.match(result.warnings[0], /PR #2/);
+});
+
+test('一覧・main読込の失敗は警告として返しPRを閉じない', () => {
+  for (const failAt of ['listOpenPrs', 'readPrDirectives']) {
+    const f = sweepFixture([dirtyPr(1)], { 1: [expiredDirective('old')] });
+    const result = sweepDirectivePrs({ ...f.options, [failAt]: () => { throw new Error('gh unavailable'); } });
+    assert.deepEqual(f.closed, []);
+    assert.deepEqual(result.carryOver, []);
+    assert.match(result.warnings[0], /warn: sweep: gh unavailable/);
+  }
+});
+
+test('PRの読込・クローズ失敗でも残りのPRを処理する', () => {
+  const f = sweepFixture([dirtyPr(1), dirtyPr(2), dirtyPr(3)], {
+    1: [], 2: [expiredDirective('old')], 3: [activeDirective('carry')],
+  });
+  const result = sweepDirectivePrs({ ...f.options,
+    readPrDirectives: pr => { if (pr?.number === 1) throw new Error('read failed'); return f.options.readPrDirectives(pr); },
+    closePr: () => { throw new Error('close failed'); },
+  });
+  result.finalizeCarried({ number: 99 });
+  assert.deepEqual(result.closedExpired, []);
+  assert.deepEqual(result.closedCarried, []);
+  assert.deepEqual(result.carryOver.map(item => item.id), ['carry']);
+  assert.equal(result.warnings.length, 3);
+});
+
+function mockedSweepPush(t, overrides = {}) {
+  const repo = tempRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const home = path.join(repo, 'home');
+  const dir = path.join(home, '.claude', 'fleet-directives-repo');
+  const events = [], closed = [], publications = [], logs = [];
+  const base = overrides.mainDirectives || [];
+  const options = {
+    repo, home, now: () => sweepNow, hostname: 'MOCK', randomInt: () => 42,
+    listOpenPrs: () => [dirtyPr(1), dirtyPr(2)],
+    readPrDirectives: () => [activeDirective('carry'), activeDirective('carry'), expiredDirective('expired')],
+    closePr: (pr, comment) => { events.push('close'); closed.push({ number: pr.number, comment }); },
+    log: message => logs.push(message),
+    spawnSync: (command, args, opts) => {
+      assert.equal(command, 'git');
+      assert.equal(opts.shell, false);
+      assert.equal(opts.windowsHide, true);
+      events.push(args);
+      if (args[0] === 'clone') {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'fleet-directives.json'), JSON.stringify({ version: 1, directives: base }));
+      }
+      const stdout = args[0] === 'show' ? JSON.stringify({ directives: base }) : '';
+      return { status: 0, stdout };
+    },
+    publishPr: args => {
+      assert.deepEqual(closed, []);
+      events.push('publish');
+      publications.push({ ...args, directives: JSON.parse(fs.readFileSync(path.join(dir, 'fleet-directives.json'), 'utf8')).directives });
+      return { number: 99, url: 'https://github.com/x/y/pull/99' };
+    },
+    ...overrides,
+  };
+  return { repo, home, dir, events, closed, publications, logs, options };
+}
+
+test('--push は新規指令と carryOver を同じPRへ書き、成功後だけ旧PRを閉じる', t => {
+  const f = mockedSweepPush(t, { mainDirectives: [activeDirective('main'), activeDirective('main')] });
+  const result = main(sendArgs, f.options);
+  assert.deepEqual(f.publications[0].directives.map(item => item.id), ['main', 'carry', result.id]);
+  assert.match(f.publications[0].body, /取り込んだ指令ID:\n- carry/);
+  assert.deepEqual(result.sweep.closedCarried, [1, 2]);
+  assert.ok(f.events.indexOf('publish') < f.events.indexOf('close'));
+  assert.ok(f.closed.every(item => item.comment.includes('#99 に取り込み')));
+});
+
+for (const fail of ['throw', 'null', 'commit']) {
+  test(`新PR作成失敗(${fail})では carryOver の旧PRを閉じず後片付けする`, t => {
+    const f = mockedSweepPush(t);
+    if (fail === 'commit') {
+      const run = f.options.spawnSync;
+      f.options.spawnSync = (cmd, args, opts) => args.includes('commit') ? { status: 1, stderr: 'commit failed' } : run(cmd, args, opts);
+    } else {
+      f.options.publishPr = () => { if (fail === 'throw') throw new Error('publish failed'); return null; };
+    }
+    assert.throws(() => main(sendArgs, f.options), /push failed/);
+    assert.deepEqual(f.closed, []);
+    assert.deepEqual(f.events.slice(-4).map(args => args.slice(0, 2)), [
+      ['checkout', '-f'], ['reset', '--hard'], ['clean', '-fd'], ['branch', '-D'],
+    ]);
+    assert.equal(fs.existsSync(path.join(f.home, '.claude', 'fleet-directives.lock')), false);
+  });
+}
+
+test('--sweep は新規指令なしで複数の競合PRを1本にまとめる', t => {
+  const f = mockedSweepPush(t);
+  const result = main(['--sweep'], f.options);
+  assert.equal(f.publications.length, 1);
+  assert.deepEqual(f.publications[0].directives, [activeDirective('carry')]);
+  assert.deepEqual(result.closedCarried, [1, 2]);
+  assert.equal(result.pr, 'https://github.com/x/y/pull/99');
+});
+
+test('--sweep は期限切れだけならPRを作成しない', t => {
+  const f = mockedSweepPush(t, { readPrDirectives: () => [expiredDirective('old')] });
+  const result = main(['--sweep'], f.options);
+  assert.deepEqual(result.closedExpired, [1, 2]);
+  assert.equal(f.publications.length, 0);
+  assert.equal(f.events.some(args => Array.isArray(args) && args.includes('commit')), false);
+});
+
+test('--sweep --dry-run は計画のみ返しファイル・git・クローズ・ロックを変更しない', t => {
+  const f = mockedSweepPush(t, {
+    listOpenPrs: () => [dirtyPr(1), dirtyPr(2), dirtyPr(3)],
+    readPrDirectives: pr => !pr ? [{ id: 'main' }] : pr.number === 1 ? [expiredDirective('old')]
+      : pr.number === 2 ? [activeDirective('carry')] : [{ id: 'main' }],
+  });
+  const before = fs.readFileSync(path.join(f.repo, 'fleet-directives.json'), 'utf8');
+  const result = main(['--sweep', '--dry-run'], { ...f.options,
+    acquireLock: () => assert.fail('dry-run acquired a lock'),
+  });
+  result.finalizeCarried({ number: 99 });
+  assert.deepEqual(result.plan.map(item => item.action), ['closedExpired', 'carry', 'closedMerged']);
+  assert.deepEqual(result.carryOver.map(item => item.id), ['carry']);
+  assert.deepEqual(result.closedExpired, []);
+  assert.deepEqual(result.closedMerged, []);
+  assert.deepEqual(f.events, []);
+  assert.deepEqual(f.closed, []);
+  assert.equal(fs.existsSync(f.home), false);
+  assert.equal(fs.readFileSync(path.join(f.repo, 'fleet-directives.json'), 'utf8'), before);
+});
+
+test('sweep の gh 失敗は warn で返し新規指令の配信を止めない', t => {
+  const f = mockedSweepPush(t, { listOpenPrs: () => { throw new Error('gh unavailable'); } });
+  const result = main(sendArgs, f.options);
+  assert.deepEqual(f.publications[0].directives.map(item => item.id), [result.id]);
+  assert.match(result.sweep.warnings[0], /gh unavailable/);
+  assert.match(f.logs[0], /warn/);
+});
+
+test('取り込み後のクローズ失敗は新PRの成功と警告を返す', t => {
+  const f = mockedSweepPush(t, { closePr: () => { throw new Error('close failed'); } });
+  const result = main(sendArgs, f.options);
+  assert.equal(result.pr, 'https://github.com/x/y/pull/99');
+  assert.equal(result.sweep.warnings.length, 2);
+  assert.deepEqual(result.sweep.closedCarried, []);
+});
+
+test('gh adapter は全ページを読み、固定HEADから取得し、ブランチを削除せずコメント付きで閉じる', () => {
+  const calls = [];
+  const result = sweepDirectivePrs({ repo: 'mock-repo', now: sweepNow,
+    spawnSync: (command, args, options) => {
+      assert.equal(command, 'gh');
+      assert.equal(options.cwd, 'mock-repo');
+      assert.equal(options.shell, false);
+      assert.equal(options.windowsHide, true);
+      assert.ok(options.timeout > 0);
+      calls.push(args);
+      let output;
+      if (args[0] === 'repo') output = { nameWithOwner: 'x/y' };
+      else if (args[1] === 'graphql') {
+        assert.ok(args.includes('--paginate')); assert.ok(args.includes('--slurp'));
+        output = [1, 2].map(number => ({ data: { repository: { pullRequests: {
+          nodes: [{ ...dirtyPr(number), headRefOid: `sha${number}` }],
+        } } } }));
+      } else if (args[0] === 'api') {
+        const directives = args.includes('ref=main') || args.includes('ref=sha2') ? [{ id: 'main' }] : [expiredDirective('old')];
+        output = { encoding: 'base64', content: Buffer.from(JSON.stringify({ directives })).toString('base64') };
+      } else {
+        assert.deepEqual(args.slice(0, 2), ['pr', 'close']);
+        assert.ok(args.includes('--comment'));
+        assert.ok(!args.includes('--delete-branch'));
+        return { status: 0, stdout: '' };
+      }
+      return { status: 0, stdout: JSON.stringify(output) };
+    },
+  });
+  assert.deepEqual(result.closedExpired, [1]);
+  assert.deepEqual(result.closedMerged, [2]);
+  assert.deepEqual(result.warnings, []);
+  assert.ok(calls.some(args => args.includes('ref=sha1')));
+  assert.ok(calls.some(args => args.includes('ref=sha2')));
 });

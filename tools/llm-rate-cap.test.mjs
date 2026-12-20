@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { capFor, takeSlot, takeRunSlot, runCapFor, runKeyFrom } from './lib/llm-rate-cap.mjs';
+import { capFor, dailyCapFor, takeDailySlot, takeSlot, takeRunSlot, runCapFor, runKeyFrom } from './lib/llm-rate-cap.mjs';
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rate-cap-')), 'cap.json');
 
@@ -30,6 +30,28 @@ test('category 未指定・上限なしは state を書かず許可', () => {
   const file = tmp();
   assert.equal(takeSlot({ category: '', file, env: {} }).ok, true);
   assert.equal(takeSlot({ category: 'extraction', file, env: {} }).ok, true);
+  assert.equal(fs.existsSync(file), false);
+});
+
+test('classification の1日上限は既定800件で、env変更と0による無効化ができる', () => {
+  assert.equal(dailyCapFor('classification', {}), 800);
+  assert.equal(dailyCapFor('extraction', {}), 0);
+  assert.equal(dailyCapFor('classification', { ORGIAST_LLM_CAP_CLASSIFICATION_PER_DAY: '5' }), 5);
+  assert.equal(dailyCapFor('classification', { ORGIAST_LLM_CAP_CLASSIFICATION_PER_DAY: '0' }), 0);
+});
+
+test('1日上限は到達時に拒否し、exempt は上限を越えて記録し、24時間後に回復する', () => {
+  const file = tmp(), env = { ORGIAST_LLM_CAP_CLASSIFICATION_PER_DAY: '2' }, t0 = 1_000_000;
+  assert.equal(takeDailySlot({ category: 'classification', file, now: t0, env }).used, 1);
+  assert.equal(takeDailySlot({ category: 'classification', file, now: t0 + 1, env }).used, 2);
+  assert.deepEqual(takeDailySlot({ category: 'classification', file, now: t0 + 2, env }), { ok: false, cap: 2, used: 2 });
+  assert.equal(takeDailySlot({ category: 'classification', file, now: t0 + 3, env, exempt: true }).used, 3);
+  assert.equal(takeDailySlot({ category: 'classification', file, now: t0 + 24 * 3_600_000 + 1, env }).ok, true);
+});
+
+test('1日上限0は state を書かず許可する', () => {
+  const file = tmp();
+  assert.equal(takeDailySlot({ category: 'classification', file, env: { ORGIAST_LLM_CAP_CLASSIFICATION_PER_DAY: '0' } }).ok, true);
   assert.equal(fs.existsSync(file), false);
 });
 

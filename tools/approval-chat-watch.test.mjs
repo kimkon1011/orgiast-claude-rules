@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { askCandidate, progressCandidate, chatAwId, normalizeExtractedItem, shouldAdvance } from './lib/approval-chat-watch.mjs';
+import { askCandidate, progressCandidate, chatAwId, normalizeExtractedItem, shouldAdvance, dueRepeatStage3 } from './lib/approval-chat-watch.mjs';
 import { createDecisionEngine, replay, evaluate, main, runOnce, analysisPrompt, processBatch, selectRunMessages, renderStatus } from './approval-chat-watch.mjs';
 import { createLlmJudge } from './lib/ask-classifier.mjs';
 
@@ -605,3 +605,102 @@ test('isAsk=falseの判断発言も1回だけイベントとoutboxへ差し戻�
   const outbox = fs.readFileSync(path.join(dir, 'push-outbox', 'approval-chat-2026-12-15.md'), 'utf8');
   assert.equal((outbox.match(/【差し戻し・判断元】/gu) || []).length, 1);
 });
+
+	// ─── dueRepeatStage3（期限なし・段階3の純関数）────────────
+	test('dueRepeatStage3: A 期限なし → 2h後 false・24h後 true・3回後48h間隔', () => {
+	  const base = Date.parse('2026-12-18T10:00:00+09:00');
+	  const item = { value: { oneTimeYen: 2000000 }, actionCounts: { s3: 0 }, lastActions: { s3: new Date(base).toISOString() } };
+	  // 2h 後 → false（A は 24h 間隔）
+	  assert.equal(dueRepeatStage3(item, base + 2 * 3600000, CONFIG), false);
+	  // 24h 後 → true
+	  assert.equal(dueRepeatStage3(item, base + 24 * 3600000, CONFIG), true);
+	  // 3回後（firstEscalateAfter=3 超過）→ 48h 間隔
+	  item.actionCounts.s3 = 3;
+	  item.lastActions.s3 = new Date(base + 3 * 24 * 3600000).toISOString();
+	  // 24h では足りない
+	  assert.equal(dueRepeatStage3(item, base + 3 * 24 * 3600000 + 24 * 3600000, CONFIG), false);
+	  // 48h → true
+	  assert.equal(dueRepeatStage3(item, base + 3 * 24 * 3600000 + 48 * 3600000, CONFIG), true);
+	});
+
+	test('dueRepeatStage3: B 期限なし → 48h間隔', () => {
+	  const base = Date.parse('2026-12-18T10:00:00+09:00');
+	  const item = { value: { oneTimeYen: 300000 }, actionCounts: { s3: 0 }, lastActions: { s3: new Date(base).toISOString() } };
+	  // 24h 後 → false（B は 48h 間隔）
+	  assert.equal(dueRepeatStage3(item, base + 24 * 3600000, CONFIG), false);
+	  // 48h 後 → true
+	  assert.equal(dueRepeatStage3(item, base + 48 * 3600000, CONFIG), true);
+	});
+
+	test('dueRepeatStage3: value なし → 従来の 2h 間隔', () => {
+	  const base = Date.parse('2026-12-18T10:00:00+09:00');
+	  const item = { actionCounts: { s3: 0 }, lastActions: { s3: new Date(base).toISOString() } };
+	  // 1h 後 → false（既定は 2h）
+	  assert.equal(dueRepeatStage3(item, base + 3600000, CONFIG), false);
+	  // 2h 後 → true
+	  assert.equal(dueRepeatStage3(item, base + 2 * 3600000, CONFIG), true);
+	});
+
+	test('dueRepeatStage3: 上限に達した → false', () => {
+	  const base = Date.parse('2026-12-18T10:00:00+09:00');
+	  const item = { value: { oneTimeYen: 50000 }, actionCounts: { s3: 2 }, lastActions: { s3: new Date(base).toISOString() } };
+	  // C なので既定の maxNoDeadlineStage3Posts=2 → 上限到達
+	  assert.equal(dueRepeatStage3(item, base + 48 * 3600000, CONFIG), false);
+	  // A は maxPosts=7
+	  const aItem = { value: { oneTimeYen: 2000000 }, actionCounts: { s3: 6 }, lastActions: { s3: new Date(base).toISOString() } };
+	  assert.equal(dueRepeatStage3(aItem, base + 48 * 3600000, CONFIG), true);
+	  aItem.actionCounts.s3 = 7;
+	  assert.equal(dueRepeatStage3(aItem, base + 48 * 3600000, CONFIG), false);
+	});
+
+	// ─── 期限なし A の escalation（kim-inbox + incident）────────
+	test('期限なし A: firstEscalateAfter で kim-inbox・maxPosts で incident', async t => {
+	  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-escalation-no-deadline-'));
+	  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	  const inboxCalls = [];
+	  const item = {
+	    id: 'AW-ESCALATE-A', chatID: 'esc-chat', chatName: 'ふわ', title: '大型改善の承認',
+	    firstSeenAt: '2026-12-18T08:00:00+09:00', deadlineAt: null, status: 'open', stage: 3, maxStage: 3,
+	    value: { oneTimeYen: 2000000 }, registration: 'registered', ledgerRef: '#1',
+	    lastActions: {}, actionCounts: {}, postedAt: '2026-12-18T08:00:00+09:00',
+	  };
+	  const state = seededState([item]);
+	  const decisions = { ...fakeDecisions(), async resolves() { return { match: false }; } };
+	  const base = Date.parse('2026-12-18T14:00:00+09:00'); // 6h 後 → 段階3
+	  const addInbox = async row => { inboxCalls.push(row); };
+	  const args = { state, now: base, config: CONFIG, reports: dir, post: true, deps: { decisions, addInbox } };
+	  // 24h 後（1回目）→ dueRepeat は true。escalation は発火しない（count=1, firstEscalateAfter=3）
+	  await processBatch([], { ...args, now: base + 24 * 3600000 });
+	  assert.equal(inboxCalls.length, 0);
+	  assert.equal(state.incidents.length, 0);
+	  // 48h 後（2回目）→ まだ
+	  await processBatch([], { ...args, now: base + 48 * 3600000 });
+	  assert.equal(inboxCalls.length, 0);
+	  // 72h 後（3回目 count=3）→ kim-inbox 発火
+	  await processBatch([], { ...args, now: base + 72 * 3600000 });
+	  assert.equal(inboxCalls.length, 1);
+	  assert.match(inboxCalls[0].text, /【効果大・未決】大型改善の承認/);
+	  assert.equal(inboxCalls[0].dedupeKey, 'approval-chat:AW-ESCALATE-A:escalate');
+	  // 同じ時間で再実行 → 二重に呼ばない
+	  await processBatch([], { ...args, now: base + 72 * 3600000 });
+	  assert.equal(inboxCalls.length, 1);
+	  // 120h 後（3 + 48h = 5回目）
+	  await processBatch([], { ...args, now: base + 120 * 3600000 });
+	  assert.equal(inboxCalls.length, 1);
+	  assert.equal(state.incidents.length, 0);
+	  // 168h 後（4回目）→ 48h間隔でcount=5
+	  await processBatch([], { ...args, now: base + 168 * 3600000 });
+	  assert.equal(inboxCalls.length, 1);
+	  assert.equal(state.incidents.length, 0);
+	  // 216h 後（5回目）→ count=6
+	  await processBatch([], { ...args, now: base + 216 * 3600000 });
+	  assert.equal(state.incidents.length, 0);
+	  // 264h 後（6回目 count=7）→ maxPosts で incident
+	  await processBatch([], { ...args, now: base + 264 * 3600000 });
+	  assert.equal(state.incidents.length, 1);
+	  assert.equal(state.incidents[0].awId, 'AW-ESCALATE-A');
+	  // 再実行 → 二重に push しない
+	  await processBatch([], { ...args, now: base + 264 * 3600000 });
+	  assert.equal(state.incidents.length, 1);
+	  assert.equal(inboxCalls.length, 1);
+	});

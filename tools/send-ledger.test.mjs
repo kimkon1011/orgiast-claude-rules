@@ -1,3 +1,4 @@
+import { judge as judgeMail } from './mail-send-approval-gate.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -606,4 +607,71 @@ test('one extraction failure does not discard successfully extracted siblings', 
     : (assert.equal(batch.length, 1), [{ isExternalSend: true, channel: 'mail', kind: 'instruction_only', recipientName: '架空' }]);
   await autoIntake(s.state, cfg, s.deps, clock('08:00'));
   assert.equal(s.state.pendingCandidates.length, 0); assert.equal(itemsOf(s.state).length, 1);
+});
+
+function multiRecipient(reply, confirmation) {
+  const s = scenario({ reply });
+  s.messages[0].text = s.input.bodyText;
+  if (confirmation) s.messages.splice(1, 0, { ...s.messages[0], id: 'confirm', at: clock('07:40'), text: confirmation });
+  s.register = to => registerApproval(s.state, { ...s.input, to }, cfg, s.deps, clock('08:00'));
+  return s;
+}
+
+test('5社の承認は旧IDの送信済み1社を含めて5社まで。同じ提示・本文を再利用できる', async () => {
+  const s = multiRecipient('RFQを5社へ送って（サンプルは発注しない）', 'この内容で、7社へ送ってよいですか');
+  const first = await s.register(['first@example.test']);
+  assert.equal(first.status, 'approved');
+  delete s.state.items[first.id];
+  delete first.approval.recipientLimit;
+  Object.assign(first, { id: 'sl-20261216-10884501', status: 'sent_verified', sent: { messageId: 'sent' } });
+  s.state.items[first.id] = first;
+  for (let i = 2; i <= 5; i++) assert.equal((await s.register(i + '@example.test')).status, 'approved');
+  assert.equal(await s.register('First <FIRST@example.test>'), first);
+  const denied = await s.register('6@example.test');
+  assert.equal(denied.status, 'needs_full_text');
+  assert.equal(denied.statusReason, '承認の宛先数の上限（5）に達しています');
+  assert.equal(itemsOf(s.state).length, 5);
+  assert.deepEqual(s.effects, []);
+  s.messages.push({ ...s.messages.at(-1), id: 'again', at: clock('07:58') });
+  s.input.approval.approvalMessageID = 'again';
+  assert.match((await s.register('first@example.test')).statusReason, /使用済み/);
+});
+
+test('件数のない承認では別宛先を保存せず、AIの一般報告の件数も使わない', async () => {
+  const s = multiRecipient('送って', '候補は5社です');
+  const first = await s.register(['a@example.test', 'b@example.test']);
+  assert.equal(first.status, 'approved');
+  assert.equal(await s.register('B@example.test, a@example.test'), first);
+  const denied = await s.register('c@example.test');
+  assert.equal(denied.statusReason, '承認の宛先数の上限（1）に達しています');
+  assert.equal(itemsOf(s.state).length, 1);
+});
+
+test('提示と承認の間にあるAIの送信確認から漢数字を読み、削除済みの確認は使わない', async () => {
+  const s = multiRecipient('送って', 'この内容で、二社（A、B）へ送ってよいですか');
+  s.messages.splice(2, 0, { ...s.messages[1], id: 'deleted', at: clock('07:45'), text: '5社へ送ってよいですか', isDeleted: true });
+  assert.equal((await s.register('a@example.test')).status, 'approved');
+  assert.equal((await s.register('b@example.test')).status, 'approved');
+  assert.equal((await s.register('c@example.test')).statusReason, '承認の宛先数の上限（2）に達しています');
+  const many = multiRecipient('二十一箇所へ送って');
+  assert.equal((await many.register('a@example.test')).approval.recipientLimit, 21);
+});
+
+test('同文の宛先別にゲートがIDを選び、片方を予約しても他方は1回だけ予約できる', async t => {
+  const dir = temp(t), s = multiRecipient('2通送って');
+  const a = await s.register('a@example.test'), b = await s.register('b@example.test');
+  assert.notEqual(a.id, b.id);
+  const save = async state => writeAtomic(path.join(dir, 'state.json'), JSON.stringify(state));
+  await save(s.state);
+  const gate = targets => judgeMail({}, { env: { SEND_LEDGER_HOME: dir }, home: dir, targets });
+  const target = e => ({ to: e.to, body: e.bodyText, subject: e.subject, from: e.from });
+  assert.deepEqual(gate([target(b), target(a)]).ledgerEntryIds, [b.id, a.id]);
+  const reserve = id => reserveApprovals([id], { dir, deps: { save }, now: clock('08:00') });
+  for (const e of [a, b]) {
+    assert.equal(gate([{ ledgerEntryId: e.id }]).decision, 'pass');
+    assert.deepEqual(gate([target(e)]).ledgerEntryIds, [e.id]);
+    await reserve(e.id);
+    assert.equal(gate([{ ledgerEntryId: e.id }]).decision, 'block');
+    await assert.rejects(reserve(e.id), /使用済み/);
+  }
 });

@@ -267,6 +267,9 @@ export function ruleRoute(item, config, state) {
   // Explicit chat assignments override stale thread classifications.
   for (const rule of rules) {
     if ((rule.chatIds || []).includes(item.chatId)) return rule.route;
+    if ((rule.chatTitles || []).some(title =>
+      String(title).normalize('NFKC').trim() === String(item.title || '').normalize('NFKC').trim()
+    )) return rule.route;
   }
   const sender = String(item.sender ?? '').toLowerCase();
   const title = String(item.title ?? '').normalize('NFKC').toLowerCase();
@@ -281,7 +284,7 @@ export function ruleRoute(item, config, state) {
   const fullText = `${item.title}\n${item.sender}\n${item.text}`.toLowerCase();
   for (const rule of rules) {
     if (rule.senders?.length || rule.senderDomains?.length || rule.subjects?.length) continue;
-    if (rule.chatIds?.length && !(rule.includes || []).length) continue;
+    if ((rule.chatIds?.length || rule.chatTitles?.length) && !(rule.includes || []).length) continue;
     const haystack = rule.matchBody ? fullText : titleAndSender;
     if (!(rule.includes || []).length || rule.includes.some(v => haystack.includes(String(v).toLowerCase()))) return rule.route;
   }

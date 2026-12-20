@@ -960,6 +960,36 @@ test('INBOUND_ROUTER_SEAT の 014DELL は 014 の state と結果ファイルを
   assert.ok(fs.existsSync(path.join(home, 'gb-reports', 'latest-inbound-router-014.md')));
 });
 
+test('DRAFT ラベルのメッセージは自社送信元でも noise として除外する', () => {
+  const cfg = {};
+  // DRAFT + selfSenders → true (noise)
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '下書き', labels: ['DRAFT'] }, cfg), true);
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '案内', labels: ['DRAFT'] }, cfg), true);
+  // DRAFT + 自社ドメイン別アドレス → true
+  assert.equal(isGmailNoise({ from: 'assing@orgiast.jp', subject: 'ご案内', labels: ['DRAFT'] }, cfg), true);
+  // DRAFT + 外部送信元 → true（下書きは受信ではない）
+  assert.equal(isGmailNoise({ from: 'client@example.com', subject: '見積', labels: ['DRAFT'] }, cfg), true);
+});
+
+test('DRAFT 除外は SENT / INBOX の既存挙動を変えない', () => {
+  const cfg = {};
+  // SENT + selfSenders → false（従来どおり、自社送信は noise にしない）
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '送信済み', labels: ['SENT'] }, cfg), false);
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '返信', labels: ['SENT'] }, cfg), false);
+  // INBOX + 外部 → false（通常の受信、noise 判定は他の条件による）
+  assert.equal(isGmailNoise({ from: 'client@example.com', subject: '打ち合わせ', labels: ['INBOX'] }, cfg), false);
+  // DRAFT 以外のラベルで selfSenders → false
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '連絡', labels: ['IMPORTANT'] }, cfg), false);
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '連絡', labels: ['UNREAD', 'CATEGORY_FORUMS'] }, cfg), false);
+});
+
+test('DRAFT は他の noise 条件より優先される（自社送信元かつ CATEGORY_PROMOTIONS でも DRAFT が勝つ）', () => {
+  const cfg = {};
+  // DRAFT 判定は selfSenders より前にあるので、自社送信元でも noise になる
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '下書き', labels: ['DRAFT', 'CATEGORY_PROMOTIONS'] }, cfg), true);
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '案内', labels: ['DRAFT', 'IMPORTANT'] }, cfg), true);
+});
+
 test('classify は glm を呼ばず設定順にモデルを固定し、全停止時は llm_failed', t => {
   const home = temp();
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));

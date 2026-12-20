@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection } from './gbreports-drive-sync.mjs';
+import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection, ensureDriveFolder, isGwsForbidden, syncData011Tree } from './gbreports-drive-sync.mjs';
 import { createHash } from 'node:crypto';
 
 const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
@@ -256,4 +256,155 @@ test('insertModelUsageSection: 理由行の直後に記録を挿入し、作業�
   assert.ok(result.startsWith('- 理由: 取得済み\n## 実行モデル記録（当日）\n'));
   assert.ok(result.includes('作業=$&'));
   assert.ok(result.endsWith('\n## 詳細'));
+});
+
+// ── GWS 403 フォールバックのテスト ────────────────────────────────
+
+function mockRes(body, status = 200) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) };
+}
+
+test('isGwsForbidden: GWS 403 のエラーメッセージを検出する', () => {
+  assert.ok(isGwsForbidden(new Error('403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}')));
+  assert.ok(isGwsForbidden(new Error('channel gws: HTTP 403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}')));
+  assert.ok(!isGwsForbidden(new Error('500 Internal Server Error')));
+  assert.ok(!isGwsForbidden(new Error('401 Unauthorized')));
+  assert.ok(!isGwsForbidden(new Error('404 Not Found')));
+  assert.ok(!isGwsForbidden(new Error('')));
+  assert.ok(!isGwsForbidden(null));
+});
+
+test('ensureDriveFolder: 既存フォルダが見つかれば ID を返す', async (t) => {
+  const mockDrive = async () => mockRes({ files: [{ id: 'existing-folder' }] });
+  const id = await ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', { driveApiFn: mockDrive });
+  assert.equal(id, 'existing-folder');
+});
+
+test('ensureDriveFolder: フォルダ作成が GWS 403 なら null を返す', async (t) => {
+  let call = 0;
+  const mockDrive = async (_token, _url, opts) => {
+    call++;
+    if (call === 1) {
+      // GET search → empty
+      return mockRes({ files: [] });
+    }
+    // POST create → GWS 403
+    throw new Error('403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}');
+  };
+  const logs = [];
+  const id = await ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', { driveApiFn: mockDrive, appendLogFn: (m) => logs.push(m) });
+  assert.equal(id, null);
+  assert.ok(logs.some(l => l.includes('合成名フォールバック')), 'ログに合成名フォールバックが記録される');
+});
+
+test('ensureDriveFolder: 500 エラーは throw する', async (t) => {
+  let call = 0;
+  const mockDrive = async (_token, _url, opts) => {
+    call++;
+    if (call === 1) return mockRes({ files: [] });
+    throw new Error('500 Internal Server Error');
+  };
+  await assert.rejects(() => ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', { driveApiFn: mockDrive }), /500/);
+});
+
+test('syncData011Tree: サブフォルダ作成が 403 のとき、ファイルが親フォルダ直下へ <dir>__<file> で作成され unuploaded が空', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sync403-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const subDir = join(dir, 'sub');
+  mkdirSync(subDir, { recursive: true });
+  writeFileSync(join(subDir, 'a.txt'), 'hello', 'utf8');
+
+  const capturedNames = [];
+  const mockDrive = async (_token, url, opts) => {
+    const bodyStr = Buffer.isBuffer(opts.body) ? opts.body.toString('utf8') : String(opts.body ?? '');
+    const urlStr = typeof url === 'string' ? url : String(url);
+    const isFolderBody = bodyStr.includes('application/vnd.google-apps.folder');
+
+    if (opts.method === 'GET' && urlStr.includes('mimeType')) {
+      // フォルダ検索 → 未存在
+      return mockRes({ files: [] });
+    }
+    if (opts.method === 'POST' && isFolderBody) {
+      // フォルダ作成 → GWS 403
+      throw new Error('403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}');
+    }
+    if (opts.method === 'GET') {
+      // ファイル検索 → 未存在
+      return mockRes({ files: [] });
+    }
+    if (opts.method === 'POST') {
+      // ファイル作成 → 名前を捕捉
+      const jsonStart = bodyStr.indexOf('{"name":');
+      const jsonEnd = bodyStr.indexOf('}', jsonStart) + 1;
+      const meta = JSON.parse(bodyStr.slice(jsonStart, jsonEnd));
+      capturedNames.push(meta.name);
+      return mockRes({ id: `file-${meta.name}`, name: meta.name });
+    }
+    if (opts.method === 'PATCH') {
+      return mockRes({ id: 'patched' });
+    }
+    return mockRes({});
+  };
+
+  const state = {};
+  const unuploaded = [];
+  const duplicates = [];
+  await syncData011Tree('token', 'parent-id', dir, '', state, unuploaded, duplicates, 'test', '', {
+    driveApiFn: mockDrive,
+    ensureKimEditorFn: async () => {},
+    appendLogFn: () => {},
+  });
+
+  assert.equal(unuploaded.length, 0, 'unuploaded は空');
+  assert.ok(state['sub/a.txt'], 'state に sub/a.txt のエントリがある');
+  assert.equal(capturedNames[0], 'sub__a.txt', 'Drive 上のファイル名が sub__a.txt になっている');
+});
+
+test('syncData011Tree: 入れ子 2 段のフォルダ作成 403 で a__b__file.txt になる', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sync403nest-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const nested = join(dir, 'a', 'b');
+  mkdirSync(nested, { recursive: true });
+  writeFileSync(join(nested, 'f.txt'), 'data', 'utf8');
+
+  const capturedNames = [];
+  const mockDrive = async (_token, url, opts) => {
+    const bodyStr = Buffer.isBuffer(opts.body) ? opts.body.toString('utf8') : String(opts.body ?? '');
+    const urlStr = typeof url === 'string' ? url : String(url);
+    const isFolderBody = bodyStr.includes('application/vnd.google-apps.folder');
+
+    if (opts.method === 'GET' && urlStr.includes('mimeType')) {
+      return mockRes({ files: [] });
+    }
+    if (opts.method === 'POST' && isFolderBody) {
+      throw new Error('403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}');
+    }
+    if (opts.method === 'GET') {
+      return mockRes({ files: [] });
+    }
+    if (opts.method === 'POST') {
+      const jsonStart = bodyStr.indexOf('{"name":');
+      const jsonEnd = bodyStr.indexOf('}', jsonStart) + 1;
+      const meta = JSON.parse(bodyStr.slice(jsonStart, jsonEnd));
+      capturedNames.push(meta.name);
+      return mockRes({ id: `file-${meta.name}`, name: meta.name });
+    }
+    if (opts.method === 'PATCH') {
+      return mockRes({ id: 'patched' });
+    }
+    return mockRes({});
+  };
+
+  const state = {};
+  const unuploaded = [];
+  const duplicates = [];
+  await syncData011Tree('token', 'parent-id', dir, '', state, unuploaded, duplicates, 'test', '', {
+    driveApiFn: mockDrive,
+    ensureKimEditorFn: async () => {},
+    appendLogFn: () => {},
+  });
+
+  assert.equal(unuploaded.length, 0, 'unuploaded は空');
+  assert.ok(state['a/b/f.txt'], 'state に a/b/f.txt のエントリがある');
+  assert.equal(capturedNames[0], 'a__b__f.txt', 'Drive 上のファイル名が a__b__f.txt になっている');
 });

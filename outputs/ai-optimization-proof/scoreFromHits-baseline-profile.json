@@ -1,0 +1,50 @@
+{
+  "short_text": {
+    "min": 300,
+    "max": 136800,
+    "avg": 964,
+    "median": 500,
+    "p95": 1100,
+    "samples": 500
+  },
+  "empty_text": {
+    "min": 300,
+    "max": 18200,
+    "avg": 504,
+    "median": 400,
+    "p95": 500,
+    "samples": 500
+  },
+  "no_match": {
+    "min": 200,
+    "max": 21800,
+    "avg": 416,
+    "median": 400,
+    "p95": 500,
+    "samples": 500
+  },
+  "all_match": {
+    "min": 300,
+    "max": 23300,
+    "avg": 420,
+    "median": 400,
+    "p95": 500,
+    "samples": 500
+  },
+  "mixed_case": {
+    "min": 300,
+    "max": 1131600,
+    "avg": 3005,
+    "median": 400,
+    "p95": 500,
+    "samples": 500
+  },
+  "long_text": {
+    "min": 300,
+    "max": 61000,
+    "avg": 754,
+    "median": 500,
+    "p95": 600,
+    "samples": 500
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "function": "countKeywords",
+  "original": {
+    "short_text": {
+      "min": 1500,
+      "max": 172300,
+      "avg": 3721,
+      "median": 3100,
+      "p95": 7000,
+      "samples": 500
+    },
+    "empty_text": {
+      "min": 500,
+      "max": 868000,
+      "avg": 2432,
+      "median": 600,
+      "p95": 1200,
+      "samples": 500
+    },
+    "no_match": {
+      "min": 1200,
+      "max": 12500,
+      "avg": 1520,
+      "median": 1300,
+      "p95": 2600,
+      "samples": 500
+    },
+    "all_match": {
+      "min": 1500,
+      "max": 776700,
+      "avg": 3442,
+      "median": 1600,
+      "p95": 3300,
+      "samples": 500
+    },
+    "mixed_case": {
+      "min": 1500,
+      "max": 2600,
+      "avg": 1606,
+      "median": 1600,
+      "p95": 1700,
+      "samples": 500
+    },
+    "long_text": {
+      "min": 4500,
+      "max": 213300,
+      "avg": 5800,
+      "median": 4900,
+      "p95": 5200,
+      "samples": 500
+    }
+  },
+  "optimized": {
+    "short_text": {
+      "min": 1300,
+      "max": 46000,
+      "avg": 2247,
+      "median": 2000,
+      "p95": 3100,
+      "samples": 500
+    },
+    "empty_text": {
+      "min": 400,
+      "max": 2300,
+      "avg": 509,
+      "median": 500,
+      "p95": 600,
+      "samples": 500
+    },
+    "no_match": {
+      "min": 1100,
+      "max": 3300,
+      "avg": 1249,
+      "median": 1200,
+      "p95": 1300,
+      "samples": 500
+    },
+    "all_match": {
+      "min": 1300,
+      "max": 206800,
+      "avg": 1781,
+      "median": 1400,
+      "p95": 1400,
+      "samples": 500
+    },
+    "mixed_case": {
+      "min": 1300,
+      "max": 2300,
+      "avg": 1376,
+      "median": 1400,
+      "p95": 1500,
+      "samples": 500
+    },
+    "long_text": {
+      "min": 4200,
+      "max": 245000,
+      "avg": 5106,
+      "median": 4500,
+      "p95": 4700,
+      "samples": 500
+    }
+  },
+  "testResults": [
+    {
+      "label": "short_text",
+      "input": {
+        "text": "このブースに興味があります。導入を検討しています。",
+        "keywords": [
+          "興味",
+          "導入",
+          "検討",
+          "予算",
+          "見積もり"
+        ]
+      },
+      "original": {
+        "result": 3,
+        "error": null
+      },
+      "optimized": {
+        "result": 3,
+        "error": null
+      },
+      "match": true
+    },
+    {
+      "label": "empty_text",
+      "input": {
+        "text": "",
+        "keywords": [
+          "興味",
+          "導入"
+        ]
+      },
+      "original": {
+        "result": 0,
+        "error": null
+      },
+      "optimized": {
+        "result": 0,
+        "error": null
+      },
+      "match": true
+    },
+    {
+      "label": "no_match",
+      "input": {
+        "text": "特にありません。ただ見ているだけです。",
+        "keywords": [
+          "予算",
+          "見積もり",
+          "購入",
+          "契約"
+        ]
+      },
+      "original": {
+        "result": 0,
+        "error": null
+      },
+      "optimized": {
+        "result": 0,
+        "error": null
+      },
+      "match": true
+    },
+    {
+      "label": "all_match",
+      "input": {
+        "text": "予算と見積もりをいただいて購入を検討し契約したい",
+        "keywords": [
+          "予算",
+          "見積もり",
+          "購入",
+          "検討",
+          "契約"
+        ]
+      },
+      "original": {
+        "result": 5,
+        "error": null
+      },
+      "optimized": {
+        "result": 5,
+        "error": null
+      },
+      "match": true
+    },
+    {
+      "label": "mixed_case",
+      "input": {
+        "text": "予算と見積もりをいただいて購入を検討し契約したい",
+        "keywords": [
+          "予算",
+          "見積もり",
+          "購入",
+          "検討",
+          "契約"
+        ]
+      },
+      "original": {
+        "result": 5,
+        "error": null
+      },
+      "optimized": {
+        "result": 5,
+        "error": null
+      },
+      "match": true
+    },
+    {
+      "label": "long_text",
+      "input": {
+        "text": "展示会で御社のブースを拝見しました。大変興味があります。展示会で御社のブースを拝見しました。大変興味があります。展示会で御社のブースを拝見しました。大変興味があります。展示会で御社のブースを拝見しまし...",
+        "keywords": [
+          "興味",
+          "展示会",
+          "ブース",
+          "予算",
+          "見積もり",
+          "導入",
+          "検討"
+        ]
+      },
+      "original": {
+        "result": 3,
+        "error": null
+      },
+      "optimized": {
+        "result": 3,
+        "error": null
+      },
+      "match": true
+    }
+  ],
+  "overallSpeedup": "1.51"
+}

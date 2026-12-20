@@ -10,6 +10,31 @@ import { judge } from './oneoff-send-gate.mjs';
 const GATE_CLI=fileURLToPath(new URL('./oneoff-send-gate.mjs', import.meta.url));
 function fixture(t) { const root=fs.mkdtempSync(path.join(os.tmpdir(),'oneoff gate-')); t.after(()=>fs.rmSync(root,{recursive:true,force:true})); return root; }
 const input=(cwd,command,tool_name='PowerShell')=>({cwd,tool_name,tool_input:{command}});
+for (const command of [
+  'curl -X POST http://000KimPC:23380/v1/chats/x/messages -d ...',
+  'Invoke-RestMethod -Method Post -Uri http://000KimPC:23380/v1/chats/x/messages',
+  'Invoke-WebRequest -Method Post -Uri http://local/v1/chats/x/messages',
+  'irm -Method POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+  'iwr -Method POST https://api.line.me/v2/bot/message/reply',
+  'wget --post-data=x https://discord.com/api/v10/channels/1/messages',
+  'curl --data x https://api.line.me/v2/bot/message/multicast',
+  'node -e "fetch(\'http://local/v1/chats/x/messages\', {method: \'POST\'})"',
+  'node --eval="fetch(\'https://gmail.googleapis.com/gmail/v1/users/me/messages/send\', {method: \'POST\'})"',
+  'python -c "requests.post(\'https://api.line.me/v2/bot/message/push\')"',
+  'python -c "requests.request(\'POST\', \'https://api.line.me/v2/bot/message/push\')"',
+  'node -e \'fetch("http://local/v1/chats/x/messages", {"method":"POST"})\'',
+]) test(`コマンド直叩きを停止: ${command}`, () => {
+  for (const tool of ['Bash', 'PowerShell']) {
+    const result = judge(input(process.cwd(), command, tool));
+    assert.equal(result.decision, 'block'); assert.match(result.reason, /直叩きは承認ゲートを通らない（事故41）/);
+  }
+});
+for (const command of [
+  'curl http://000KimPC:23380/v1/chats/x/messages',
+  'curl -X GET http://000KimPC:23380/v1/chats/x/messages',
+  'Invoke-RestMethod -Method Get -Uri http://local/v1/chats/x/messages',
+  'python -c "requests.get(\'https://discord.com/api/v10/channels/1/messages\')"',
+]) test(`GETは通す: ${command}`, () => assert.equal(judge(input(process.cwd(), command)).decision, 'pass'));
 for (const [name,source] of [
   ['Beeper',"import { sendMessage, listMessages } from 'file:///C:/repo/tools/beeper-api.mjs'; await sendMessage(chat,text);"],
   ['Beeper POST',"fetch('/v1/chats/' + chat + '/messages', { method: 'POST' });"],

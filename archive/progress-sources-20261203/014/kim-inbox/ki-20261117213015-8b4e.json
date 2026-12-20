@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261117213015-8b4e",
+  "createdAt": "2026-11-17T21:30:15.863Z",
+  "dedupeKey": "morning-session-sweep:DELL:2026-11-18",
+  "repeatCount": 1,
+  "lastAt": "2026-11-17T21:30:15.863Z",
+  "kind": "info",
+  "source": "morning-session-sweep",
+  "from": "DELL",
+  "text": "早朝セッション巡回（DELL）: kim 待ち 1件／作業途中 1件／外部待ち 0件（計 2件）\n・014｜クラフトフィックス回収の引き継ぎドキュメントを読み、6章の1（大阪8件・東京の退｜kim 待ち｜期限: なし｜坂口さんに遅れる書類にして、送ってくれるかな。LINEで\n・014｜サポリス様（黒葛原様）Reブースの返信を引き継ぎ、kim の承認後に送信する｜作業途中｜期限: 11/15/18:00｜パースは一緒に送って。あとでではなく\nナレッジ同期: 昨日の吸い上げ 0件・統合 0件・ゲート化候補 0件・未同期PC 0台\n自動実行の未クローズ 37件（kim の対応不要）",
+  "status": "merged",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "mergedInto": "ki-20261116213008-26cc"
+}

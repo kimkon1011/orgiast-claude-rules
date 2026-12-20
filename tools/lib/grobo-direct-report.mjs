@@ -5,9 +5,9 @@ import { normalizePaceHost } from '../claude-pace.mjs';
 import { heartbeatState, morningLines } from './grobo-direct-exec-core.mjs';
 
 export function targetDateJst(nowMs) {
-  const d = new Date(nowMs);
-  d.setUTCHours(d.getUTCHours() - 24); // 前日にする
-  return d.toISOString().slice(0, 10);
+  const jst = new Date(nowMs + 9*3600*1000);
+  jst.setUTCDate(jst.getUTCDate() - 1);
+  return jst.toISOString().slice(0,10);
 }
 
 export function expectedHosts(config) {

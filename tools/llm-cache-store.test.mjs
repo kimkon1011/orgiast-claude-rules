@@ -10,20 +10,18 @@ import {
   logRequest, readLogs, computeStats, estimateCost,
 } from './llm-cache-store.mjs';
 
-const TEST_CACHE_DIR = path.join(os.homedir(), '.claude', '.test-llm-cache');
 const OLD_CACHE_DIR = process.env.LLM_CACHE_DIR;
 
 function withTestDir(fn) {
   return () => {
+    const TEST_CACHE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-cache-test-'));
     process.env.LLM_CACHE_DIR = TEST_CACHE_DIR;
     // initStore 内で LLM_CACHE_DIR を参照するので、
     // 直接 CACHE_DIR が TEST_CACHE_DIR を指すようにするためクリア
-    try { fs.rmdirSync(TEST_CACHE_DIR, { recursive: true }); } catch { /* OK */ }
     try { fs.mkdirSync(TEST_CACHE_DIR, { recursive: true }); } catch { /* OK */ }
     try {
       fn();
     } finally {
-      try { fs.rmdirSync(TEST_CACHE_DIR, { recursive: true }); } catch { /* OK */ }
       if (OLD_CACHE_DIR) process.env.LLM_CACHE_DIR = OLD_CACHE_DIR;
       else delete process.env.LLM_CACHE_DIR;
     }

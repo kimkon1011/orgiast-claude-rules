@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261128032026-5e72",
+  "createdAt": "2026-11-28T03:20:26.540Z",
+  "sessionId": "e3d56f09-4d6b-409e-a984-5b49320d6d4a",
+  "dedupeKey": "e3d56f09-4d6b-409e-a984-5b49320d6d4a",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T03:20:26.540Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜セッション\n理由: OAuth session expired; cannot proceed without reauthentication\n確認事項: User must re-authenticate the session or provide fresh credentials to continue",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T04:47:04.525Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "59580f4d410d498db1a5e78df85143031162c25f5ccd3d0d43a991841d992d11",
+    "count": 1,
+    "lastAt": "2026-12-01T04:47:35.648Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-12-01",
+        "at": "2026-12-01T04:47:35.648Z"
+      }
+    }
+  }
+}

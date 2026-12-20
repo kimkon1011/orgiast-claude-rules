@@ -1,0 +1,44 @@
+{
+  "id": "ki-20261128000020-6050",
+  "createdAt": "2026-11-28T00:00:20.303Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-28",
+  "progressVersion": 1,
+  "dailyShown": {
+    "d78447f8-d282-4313-8407-a81adb362749": {
+      "day": "2026-11-29",
+      "version": 1
+    }
+  },
+  "dedupeKey": "auto-progress-daily:1344462d-2797-4e35-84b6-ee8b7e8f9e6f",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T00:00:20.303Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-28T00:00:20.303Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "014DELL",
+  "text": "【進捗・毎朝】API エラー（authentication_failed）で返答できなかった依頼: Base directory for this skill: C:\\Users\\USER\\.claude\\skills\\session-start # 前\n作業ID: 1344462d-2797-4e35-84b6-ee8b7e8f9e6f\n未達一覧:\n判定AIが使えず様子見\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: check を再実行し、進捗を確認する",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-29T02:47:04.636Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "5e2c840a908c152c56b7729d7106b05be554adaebb1d7abcf2581981be0c6231",
+    "count": 1,
+    "lastAt": "2026-11-29T02:47:47.883Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T02:47:47.883Z"
+      }
+    }
+  }
+}

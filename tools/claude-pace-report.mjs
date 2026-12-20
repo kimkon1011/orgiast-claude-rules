@@ -313,6 +313,7 @@ export function buildReport({
   lines.push(`# Claude ペース日次報告（${new Date(nowMs).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })} JST）`);
   lines.push('');
   lines.push('## 結論');
+  lines.push('- hold・段階ルールは当該アカウントのClaude追加起動だけに適用する。利用可能な別アカウントの担当PCへの委譲は今すぐ行う。再開確認はリセット時刻以前に置き、次の見回りへ遅らせない。');
   const behind = accounts.filter((a) => a.status === 'behind');
   const onpace = accounts.filter((a) => a.status === 'onpace');
   const ahead = accounts.filter((a) => a.status === 'ahead');

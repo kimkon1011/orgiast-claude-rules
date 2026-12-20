@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261106001603-4375",
+  "createdAt": "2026-11-06T00:16:03.947Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-06T00:16:03.947Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "[info] 作業用014(DELL/seisaku-team@) の gemini レーンが missing_key。keyserve に gemini.env が未配布で、当席からは onboarding-sync --keys-only --force でも取得不可（keyserve-status に gemini 行なし）。ai-key-owners.json では gemini 鍵(C-Hs)の契約は seisaku-team@ なので、keyserve へ gemini.env を1本追加すれば解消します。非ブロッキング（lane-doctor の implementOrder=codex/deepseek/glm、askOrder=deepseek/groq/openrouter で gemini 不使用、全て生存）なので急ぎではありません。都合のよいときに keyserve へ gemini.env 追加をお願いします。\n",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

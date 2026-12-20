@@ -302,7 +302,7 @@ function mimeFromExt(name) {
   return mimes[ext] || 'application/octet-stream';
 }
 
-/** GWS プロキシの 403（フォルダ作成拒否）かどうかを判定する。 */
+/** GWS プロキシの 403（操作拒否）かどうかを判定する。 */
 export function isGwsForbidden(error) {
   const msg = String(error?.message ?? error ?? '');
   return /\b403\b/.test(msg) && /(?:operation_not_allowed|GWS request rejected)/.test(msg);
@@ -324,16 +324,27 @@ function saveData011State(pc, state) {
   try { writeFileSync(data011StatePath(pc), JSON.stringify(state, null, 2), 'utf8'); } catch {}
 }
 
-/** Drive 側で親フォルダ以下に name のフォルダを探す。無ければ作成して ID を返す。
- * GWS プロキシがフォルダ作成を拒否（403）した場合は null を返す（throw しない）。
- * @param {object} [deps] - テスト用依存注入。{ driveApiFn, appendLogFn, ensureKimEditorFn }
+/** Drive 側で親フォルダ以下に name の既存フォルダを探し、ID を返す。無ければ既定では作成せず null。
+ * allowCreate: true のときだけ、未存在のフォルダを従来の multipart 方式で作成する。
+ * 検索・作成が GWS プロキシに拒否（403）された場合も null を返す。それ以外の例外は throw する。
+ * @param {object} [deps] - 作成許可（allowCreate は既定 false）とテスト用依存注入。{ allowCreate, driveApiFn, appendLogFn, ensureKimEditorFn }
  */
-export async function ensureDriveFolder(token, name, parentId, dataLabel, { driveApiFn = driveApi, appendLogFn = appendLog, ensureKimEditorFn = ensureKimEditor } = {}) {
+export async function ensureDriveFolder(token, name, parentId, dataLabel, { allowCreate = false, driveApiFn = driveApi, appendLogFn = appendLog, ensureKimEditorFn = ensureKimEditor } = {}) {
   const q = encodeURIComponent(`'${parentId}' in parents and name='${name.replace(/'/g, "\\'")}' and mimeType='${DRIVE_FOLDER_MIME}' and trashed=false`);
-  const res = await driveApiFn(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`, { method: 'GET' });
+  let res;
+  try {
+    res = await driveApiFn(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`, { method: 'GET' });
+  } catch (error) {
+    if (isGwsForbidden(error)) {
+      appendLogFn(`${dataLabel}: フォルダ検索が GWS で拒否されたため合成名フォールバック（${name}）`);
+      return null;
+    }
+    throw error;
+  }
   const json = await res.json();
   if (json.files?.[0]) return json.files[0].id;
-  // 無ければ作成（GWS プロキシは JSON POST を 403 で拒否するため multipart 方式を使う）
+  if (!allowCreate) return null;
+  // 明示的に許可されたときだけ作成（従来の multipart 方式を維持）
   const boundary = `gbr-folder-${Date.now().toString(36)}`;
   const metadata = { name, mimeType: DRIVE_FOLDER_MIME, parents: [parentId] };
   const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/plain\r\n\r\n`);
@@ -406,7 +417,7 @@ export async function validatePinnedParent(token, state, key, parentId, { get = 
 }
 
 /** data ツリーを再帰同期。stateKey はローカル相対パス（例: sub/file.txt）。戻り値は未アップの配列 [{path,reason}]。
- * @param {string} [namePrefix=''] - 親フォルダ作成が GWS で拒否された場合、ファイル名に付ける前置詞（例: "subdir__"）。
+ * @param {string} [namePrefix=''] - 既存フォルダを使えない場合、ファイル名に付ける前置詞（例: "subdir__"）。空でなければフォルダ検索を省く。
  * @param {object} [deps] - テスト用依存注入。{ driveApiFn, ensureKimEditorFn, appendLogFn }
  */
 export async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates, dataLabel, namePrefix = '', { driveApiFn = driveApi, ensureKimEditorFn = ensureKimEditor, appendLogFn = appendLog } = {}) {
@@ -418,11 +429,12 @@ export async function syncData011Tree(token, parentDriveId, localDir, remotePref
     const relKey = remotePrefix ? `${remotePrefix}/${name}` : name;
 
     if (stat.isDirectory()) {
-      const subId = await ensureDriveFolder(token, name, parentDriveId, dataLabel, { driveApiFn, appendLogFn, ensureKimEditorFn });
+      // 合成名フォールバック中は、親直下の同名・無関係なフォルダを検索しない
+      const subId = namePrefix ? null : await ensureDriveFolder(token, name, parentDriveId, dataLabel, { driveApiFn, appendLogFn, ensureKimEditorFn });
       if (subId !== null) {
         await syncData011Tree(token, subId, localPath, relKey, state, unuploaded, duplicates, dataLabel, namePrefix, { driveApiFn, ensureKimEditorFn, appendLogFn });
       } else {
-        // GWS 403 フォールバック: フォルダを作らず、親フォルダに合成名で配置
+        // 未存在・GWS 403 フォールバック: フォルダを作らず、親フォルダに合成名で配置
         const newPrefix = `${namePrefix}${name}__`;
         await syncData011Tree(token, parentDriveId, localPath, relKey, state, unuploaded, duplicates, dataLabel, newPrefix, { driveApiFn, ensureKimEditorFn, appendLogFn });
       }
@@ -723,6 +735,13 @@ async function main() {
   if (failed.length > 0 || !data011Result.ok) process.exitCode = 1;
 }
 
+/** 既存の data ルートが無ければ、親フォルダ直下へ合成名で配置する。 */
+export function resolveDataRoot(folderId, parentId, remoteName) {
+  return folderId === null
+    ? { rootId: parentId, namePrefix: `${remoteName}__` }
+    : { rootId: folderId, namePrefix: '' };
+}
+
 /** data-<PC番号> ツリー同期の実行。戻り値: {ok, synced, unuploaded} */
 async function runData011Sync(pc) {
   const out = { ok: true, synced: [], duplicates: [], unuploaded: [] };
@@ -734,11 +753,13 @@ async function runData011Sync(pc) {
     return out;
   }
   const token = await getDriveToken({ impersonate: IMPERSONATE, scope: 'https://www.googleapis.com/auth/drive' });
-  const rootId = await ensureDriveFolder(token, remoteName, FOLDER_ID, remoteName);
+  const folderId = await ensureDriveFolder(token, remoteName, FOLDER_ID, remoteName);
+  const { rootId, namePrefix } = resolveDataRoot(folderId, FOLDER_ID, remoteName);
+  if (namePrefix) appendLog(`${remoteName}: ルートフォルダを使えないため親フォルダ直下へ合成名フォールバック（${namePrefix}）`);
   const state = loadData011State(pc);
   const unuploaded = [];
   const duplicates = [];
-  await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName);
+  await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName, namePrefix);
   saveData011State(pc, state);
   const syncedCount = Object.keys(state).length;
   // unuploaded.md を出力

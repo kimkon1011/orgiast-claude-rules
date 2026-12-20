@@ -88,8 +88,12 @@ const SHRINK_GUARD_MAX_BYTES = 8 * 1024 * 1024;
 
 const lineCount = (buffer) => {
   if (buffer.length === 0) return 0;
-  if (buffer.length > SHRINK_GUARD_MAX_BYTES) return -1;
-  return buffer.toString('utf8').split(/\r?\n/).length;
+  // 編集後に上限を超えても、文字列化せず LF を数える（CRLF も1改行）。
+  let lines = 1;
+  for (let i = 0; i < buffer.length; i++) {
+    if (buffer[i] === 0x0a) lines++;
+  }
+  return lines;
 };
 
 export function snapshotShrinkGuardFiles(instruction, options = {}) {

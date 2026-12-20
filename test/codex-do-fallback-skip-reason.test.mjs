@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { cheapCodeBackendWithReason, snapshotShrinkGuardFiles } from '../tools/codex-do.mjs';
+import { cheapCodeBackendWithReason, restoreShrunkFiles, snapshotShrinkGuardFiles } from '../tools/codex-do.mjs';
 
 function temporaryHome(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-do-fallback-reason-'));
@@ -91,4 +91,23 @@ test('snapshotShrinkGuardFiles は存在しないファイルを無視する', (
 
   // 存在しないファイルは結果に含まれない（flatMap が空配列を返す）
   assert.equal(result.length, 0);
+});
+
+test('restoreShrunkFiles は編集後に8MiBを超えても実際の行数で縮小を判定する', () => {
+  const content = Buffer.from('a\r\nb\r\nc\r\n');
+  const before = { file: 'config.json', content, bytes: content.length, lines: 4 };
+  const after = Buffer.alloc(8 * 1024 * 1024 + 1, 0x61);
+  content.copy(after);
+  const writes = [];
+  const options = {
+    readFileImpl: () => after,
+    writeFileImpl: (file, data) => writes.push([file, data]),
+  };
+  assert.deepEqual(restoreShrunkFiles([before], options), []);
+  assert.equal(writes.length, 0);
+
+  after.fill(0x61, 0, content.length);
+  const restored = restoreShrunkFiles([before], options);
+  assert.equal(restored[0].afterLines, 1);
+  assert.deepEqual(writes, [[before.file, content]]);
 });

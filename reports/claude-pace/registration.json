@@ -46,6 +46,15 @@
       "reportTaskRegistered": false,
       "note": ""
     },
+    "019": {
+      "registered": true,
+      "checkedAtJst": "2026-11-30T01:49:07+09:00",
+      "taskState": "Ready",
+      "startMinute": 23,
+      "repetition": "PT1H",
+      "reportTaskRegistered": false,
+      "note": ""
+    },
     "999genba": {
       "registered": true,
       "checkedAtJst": "2026-11-28T00:06:24+09:00",

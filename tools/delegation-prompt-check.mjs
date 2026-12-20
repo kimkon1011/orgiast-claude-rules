@@ -76,6 +76,13 @@ export function judge(text) {
     reasons.push('広い検索語（場所・用途・主要事業者複数・表記ゆれ・別アカウント）の指示が無い');
   }
 
+  // 3b. 標準リストの Beeper全チャット（全サービス・個人・グループ）が書かれているか
+  const hasBeeperAll = /Beeper/i.test(text) && /全(サービス|チャット|部のチャット)/.test(text) &&
+    /(個人|グループ)/.test(text);
+  if (!hasBeeperAll) {
+    reasons.push('探す場所に「Beeper全チャット（LINE・Messenger・Discord・WhatsAppなど全サービス、個人・グループすべて）」が書かれていない');
+  }
+
   // 4. 「推測で絞らない／決めつけない」趣旨
   const hasNoGuess = /推測.{0,20}(絞|決めつけ|決|限定)/.test(text);
   if (!hasNoGuess) {

@@ -1,0 +1,30 @@
+{
+  "id": "ki-20261121233009-4102",
+  "createdAt": "2026-11-21T23:30:09.353Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:ea2b16f6-1341bfca-e9621b84-d9159c48-0d12f0ae-9e28b3ae-2e49bacb-2e792b34",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T23:30:09.353Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-21T23:30:09.353Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "014DELL",
+  "text": "途中経過: rescue 053206 gdoc-publish-seisaku の PR 化判定\n最終確認: 2026-11-21T23:30:01.928Z\n判定: 未達\n確認結果: 未達\nログ末尾: 参照先の指定なし\n作業ID: 836b8ee3-800f-453b-af4d-9b776bc89204",
+  "status": "seen",
+  "shownSessions": [
+    "7e3c7b3c-9b7c-4657-9768-88b9f03ac6d8",
+    "fbdedb34-57de-440d-af00-a8260eb72ab0",
+    "376a4b6a-a24b-456e-b827-7c5e7c25b523",
+    "ee7bacf0-7442-4802-b2fb-9050edf5cd41",
+    "511f5a17-a15e-4f15-a8a9-12465cfa82ce",
+    "2765677c-c06f-48b8-aead-25ef9ec31bff"
+  ],
+  "shownCount": 6,
+  "lastShownAt": "2026-11-21T23:50:33.961Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

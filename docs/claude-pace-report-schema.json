@@ -527,6 +527,10 @@
         "additionalProperties": false
       }
     },
+    "groboDirect": {
+      "type": "object",
+      "description": "グロボ直接実行の実測（GB-230）。前日JSTの host ごとの集計。任意項目"
+    },
     "unmeasured": {
       "type": "array",
       "items": {

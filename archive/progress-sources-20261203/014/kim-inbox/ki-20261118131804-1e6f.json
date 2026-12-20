@@ -1,0 +1,33 @@
+{
+  "id": "ki-20261118131804-1e6f",
+  "createdAt": "2026-11-18T13:18:04.811Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-18T13:18:04.811Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "Gemini が残高不足(402)で停止しています（billing）。\n残高がなくなりました。自動でチャージする設定（上限付き）をしてください。\n1. https://aistudio.google.com/billing を seisaku-team@orgiast.jp（TrackPlanner、未確認なら AI Studio で確認） で開く（既定アカウントが個人 Gmail のためシークレットウィンドウ推奨）。\n2. 右上アバターが seisaku-team@orgiast.jp（TrackPlanner、未確認なら AI Studio で確認） か確認（使用キーの所有アカウント: seisaku-team@orgiast.jp（TrackPlanner、未確認なら AI Studio で確認））。\n3. 「Available credits」の「Setup auto-reload」（既に設定済みなら「Manage auto-reload」）を開く。\n4. 支払い方法・補充額・最低残高しきい値を設定し、月間上限（Monthly Limit / monthly auto-charge limit）も設定して保存する。\n5. 成功の見え方: Available credits が 0 より大きくなる。翌 03:00 の夜間 probe か次セッション開始の 1 行で gemini ✅。\n6. 失敗時: 402 が続けばキー所有アカウントが別の可能性。「Gemini まだ 402」と Claude に一言。\n根拠: https://ai.google.dev/gemini-api/docs/billing\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 80c4414ebf7ba34f5551）",
+  "status": "seen",
+  "shownSessions": [
+    "4c389c38-4073-4ce8-a924-aef34b98bbfa",
+    "fd960e54-d4e4-45df-a244-a167e3083d13"
+  ],
+  "shownCount": 4,
+  "lastShownAt": "2026-11-19T03:20:48.870Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "441e4c8b4cf951fe06cb42abb55fc2a03adde5afcd7728d265c004e7ab704413",
+    "count": 1,
+    "lastAt": "2026-11-19T03:25:37.363Z",
+    "sessions": {
+      "4c389c38-4073-4ce8-a924-aef34b98bbfa": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T03:25:37.363Z"
+      }
+    }
+  }
+}

@@ -4235,7 +4235,7 @@ Secrets設定・Actions手動Run・リポジトリ設定変更はGitHub Web UI�
 <!-- rule-block:9a423f4aebc38809 -->
 ### 2.8 AI費用・夜間処理・無人運転
 <!-- end-rule-block -->
-
+**X-0083 委譲文と Persistent の適用範囲（2026-12-18）**: 共通 AGENTS/CLAUDE 案内は正本への参照だけに保ち、案件ごとに変わる要約・次手順・進捗を書かない。委譲文には必須テストまたは検算コマンド、触ってよい範囲、push可否、警告で止まる条件、完了・停止条件を同じプロンプトに明記し、「実装して」だけで渡さない。Persistent は `node --test`、build、部材表の検算などコマンドで合否を一意に判定できる仕事だけに使う。顧客提出文・デザイン案・ブース提案の主観評価は通常モード＋明示した停止条件で行う。ブース提案テンプレートには毎回変わる案件要約や次手順を固定部として入れない。検査は `node tools/x0099-agents-trim.mjs --validate-delegation <委譲文> [--persistent]` を使う。**
 <a id="rule-c578f4c1076cebf3"></a>
 <!-- rule-block:c578f4c1076cebf3 -->
 **🔴 定期処理（タスクスケジューラ・cron・ループ）は、LLM を起こす前に `tools/lib/change-gate.mjs` で新着・変化を判定し、変化なしなら起動しない。差分カーソルを成功後だけ保存し、週次で `routine-usage-weekly` を点検する。**

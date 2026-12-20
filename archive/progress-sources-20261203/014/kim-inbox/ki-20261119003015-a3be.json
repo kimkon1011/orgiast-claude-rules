@@ -1,0 +1,44 @@
+{
+  "id": "ki-20261119003015-a3be",
+  "createdAt": "2026-11-19T00:30:15.294Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:882f4ed5-c5776e4d-fa74abee-9fc79e9d-a80f6863-1f1e5ba3-42cd0592-59c00d9a",
+  "repeatCount": 1,
+  "lastAt": "2026-11-23T04:00:10.026Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "DELL",
+  "text": "途中経過: トーエネック様（佐藤様）返信の到着確認\n最終確認: 2026-11-23T04:00:01.592Z\n判定: 未達\n変化なし\n作業ID: e55675dd-1872-4260-97b8-559a9f72769c",
+  "status": "seen",
+  "shownSessions": [
+    "5b038413-57f2-4018-aef9-781615592a48",
+    "c6aeffa5-6ae5-40e4-a111-e62704f8ff78",
+    "dee1f954-6c02-489e-8508-5343bad4ec16",
+    "369df3cf-e4cd-44f0-81f6-90cefd2ea568",
+    "267cf1ad-7fe0-458c-b1ee-81b1fb3cf34f",
+    "c61f045c-6a82-44e8-8485-b925567d9b59",
+    "f0f293d4-dc50-40bb-99bf-f928e632defd",
+    "dcc53d99-64c9-469a-8b6c-0b37b5c93c01",
+    "a786ce4a-4db5-49fc-9300-f8b01e552f27",
+    "231c2e59-a5b5-4932-b739-cffb0661401a",
+    "fd960e54-d4e4-45df-a244-a167e3083d13"
+  ],
+  "shownCount": 13,
+  "lastShownAt": "2026-11-23T13:57:28.790Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "ac96f277aae17d48fca9eb20741627c4e5ddeaf81e3527a3c9b567d3798f1fc3",
+    "count": 1,
+    "lastAt": "2026-11-23T13:58:26.618Z",
+    "sessions": {
+      "fd960e54-d4e4-45df-a244-a167e3083d13": {
+        "day": "2026-11-23",
+        "at": "2026-11-23T13:58:26.618Z"
+      }
+    }
+  }
+}

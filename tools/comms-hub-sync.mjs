@@ -412,6 +412,7 @@ export async function collectSource(source, ctx) {
       for (const { msg, ts } of collected) {
         if (Date.parse(ts) < sinceMs || Date.parse(ts) > end) continue;
         if (resumeTs && Date.parse(ts) < Date.parse(resumeTs)) continue;
+        if (state.processed?.[messageKey({ source, id: msg.id, channelId: chat.id, chat: chatName, ts })]) continue;
 
         let text = (msg.text || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
         if (msg.attachments?.length) {
@@ -422,17 +423,28 @@ export async function collectSource(source, ctx) {
           const hubHash = messageKey(preview);
           const day = jstDayFromTs(ts);
           const storeDir = ctx.storeDir || path.join(home, '.claude', 'comms-hub', 'store');
-          const formatted = await formatMessageAttachments(msg.attachments, {
-            hubHash,
-            day,
-            storeDir,
-            home,
-            dailyUsdLimit: ctx.mediaDailyUsd ?? DEFAULT_MEDIA_OCR_DAILY_USD,
-            downloadAttachment: ctx.downloadAttachment,
-            askImage: ctx.askImage,
-            fetchImpl,
-            forceEnrich: ctx.forceEnrichMedia === true,
-          });
+          let formatted;
+          try {
+            formatted = await formatMessageAttachments(msg.attachments, {
+              hubHash,
+              day,
+              storeDir,
+              home,
+              dailyUsdLimit: ctx.mediaDailyUsd ?? DEFAULT_MEDIA_OCR_DAILY_USD,
+              downloadAttachment: ctx.downloadAttachment,
+              askImage: ctx.askImage,
+              fetchImpl,
+              signal: ctx.signal,
+              forceEnrich: ctx.forceEnrichMedia === true,
+            });
+          } catch (e) {
+            // 添付の取得・OCR 中の時間切れ: 保存済みの添付は次回再取得しない。ここまでの結果を返し、このチャットから再開する。
+            if (ctx.signal?.aborted) {
+              flushExcluded();
+              return { messages, partial: true, error: 'line-chat scan timed out (attachments); resumes at next run', cursor: { since: sinceMs, end, chatId: chat.id } };
+            }
+            throw e;
+          }
           text += (text ? '\n' : '') + formatted.text;
         }
         const obj = {
@@ -906,6 +918,9 @@ async function runLocked(options = {}, deps = {}) {
               for (const key of Object.keys(committed)) committed[key] += counts[key];
             }); return commits;
           } : undefined });
+        // 収集が制限時間で打ち切られた（部分結果）後の保存処理は、時間切れのソース用シグナルではなく全体予算のシグナルで行う。
+        // さもないと、ローカルに無い日別ファイルの Drive 照会（sink.append の find）が即座に「aborted due to timeout」で失敗し、部分結果が保存されない。
+        activeSignal = globalSignal;
         report.sources[source] = await processPage({ source, page, state, cases, config, sink, save, live, now });
         if (committed.fetched) {
           // The final page replays already committed Gmail messages only to save its cursor.

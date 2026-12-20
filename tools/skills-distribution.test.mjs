@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,7 @@ function skillDirectories() {
 }
 
 function readSkill(name) {
-  return fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
+  return readCanonicalFile(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
 }
 
 function parseFrontmatter(source) {
@@ -45,7 +46,7 @@ test('各 SKILL.md の frontmatter に name と description があり、name が
 });
 
 test('manifest の skills エントリが title、localTarget、実ファイルで整合する', () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(readCanonicalFile(path.join(repoRoot, 'manifest.json'), 'utf8'));
   for (const entry of manifest.files.filter((file) => file.in === 'skills')) {
     const match = entry.title.match(/^(.+)\.md$/);
     assert.ok(match, `skills エントリの title が <name>.md 形式ではありません: ${entry.title}`);
@@ -86,7 +87,7 @@ test('design-deck pipeline は必須ファイルと7ページ型を同梱する'
   for (const file of ['README.md', 'pages.example.json', 'gen-visuals.mjs', 'build.mjs', 'preview.mjs']) {
     assert.ok(fs.existsSync(path.join(pipeline, file)), `pipeline/${file} がありません`);
   }
-  const pages = JSON.parse(fs.readFileSync(path.join(pipeline, 'pages.example.json'), 'utf8'));
+  const pages = JSON.parse(readCanonicalFile(path.join(pipeline, 'pages.example.json'), 'utf8'));
   assert.deepEqual(pages.map((page) => page.type), ['cover', 'stats', 'visual', 'table', 'timeline', 'compare', 'perspective']);
   for (const page of pages) {
     assert.ok(page.visualBrief || page.directVisual || page.fallbackPhoto || page.elements?.some((element) => element.kind === 'image'), `${page.id}: 画像指定がありません`);

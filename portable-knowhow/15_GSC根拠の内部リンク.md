@@ -79,3 +79,9 @@ Search Consoleから3ヶ月分のクエリデータをエクスポートする�
 - ツール実装: `tools/gsc-preflight.mjs`（CLIでも実行可能）
 - 表示回数下限の既定値は10回。状況に応じて `--min-impressions` で変更可能
 - 判定結果が `INSUFFICIENT` の場合は、表示回数が増えてから再判定するか、根拠不足として保留する
+
+---
+
+## 正本ポインタ
+
+このページの内容の正本は [RULES-MASTER.md](https://github.com/kimkon1011/orgiast-claude-rules/blob/main/RULES-MASTER.md) の「出典: repo/portable-knowhow/15_GSC根拠の内部リンク.md」セクションです。このページと正本の内容が食い違う場合は、正本が勝ちます。

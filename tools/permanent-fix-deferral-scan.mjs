@@ -220,7 +220,8 @@ const HANDOFF_EMPTY = /^[\s*_`]*(?:なし|ありません|ありません。|特
 const LANDING_DEFERRAL = /(マージ|着地|取り込|merge)/i;
 const LANDING_TARGET = /\b[0-9a-f]{7,40}\b|[\w.-]+\/[\w.-]+/;
 const LANDING_APPROVAL = /(承認|判断|決め|指示|ください|返す|据え置き|待ち)/;
-const REQUIRED_APPROVAL_CONTEXT = /(?:automerge[^。\n]{0,30}(?:ラベル)?(?:が|は)?(?:無い|ない|無し)|(?:全PC|全アカウント)[^。\n]{0,40}(?:配られ|配布され)|draft(?:\s*PR)?[^。\n]{0,80}(?:(?:merge|マージ)[^。\n]{0,20})?(?:拒否|できない|不可|マージしない|解除してまで)|無人セッション[^。\n]{0,100}(?:本番反映|マージ)[^。\n]{0,50}(?:禁止|承認待ち|保留)|1つずつ承認|一つずつ承認|文書を1つずつ|承認する決まり|承認後にのみ)/i;
+const REQUIRED_APPROVAL_CONTEXT = /(?:automerge[^。\n]{0,30}(?:ラベル)?(?:が|は)?(?:無い|ない|無し)|(?:全PC|全アカウント)[^。\n]{0,40}(?:配られ|配布され)|draft(?:\s*PR)?[^。\n]{0,80}(?:(?:merge|マージ)[^。\n]{0,20})?(?:拒否|できない|不可|マージしない|解除してまで)|無人セッション[^。\n]{0,100}(?:本番反映|マージ)[^。\n]{0,50}(?:禁止|承認待ち|保留)|1つずつ承認|一つずつ承認|文書を1つずつ|承認する決まり|(?:kim|金さん)[^。\n]{0,12}(?:回答|返事|判断|承認)[^。\n]{0,12}(?:待って|待ち|を待つ)|承認後にのみ)/i;
+export { REQUIRED_APPROVAL_CONTEXT };
 const APPROVAL_DECISION_REQUEST = /進め方を決めてください|判断してください/;
 function hasRequiredApprovalContext(text) {
   return REQUIRED_APPROVAL_CONTEXT.test(text)

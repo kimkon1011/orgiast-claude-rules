@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261106191804-c45a",
+  "createdAt": "2026-11-06T19:18:04.131Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-06T19:18:04.131Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "kimの判断が必要な停滞作業\n- 保存していない作業内容を消さないようにする修正です。https://github.com/kimkon1011/orgiast-claude-rules/pull/1118 を1クリックで開き、変更内容を確認してください\n- 経費のメールが届いていない週にお知らせしてくれる機能の追加です。https://github.com/kimkon1011/orgiast-claude-rules/pull/917 を1クリックで開き、変更内容を確認してください\n- 未読の個人メッセージの見つけ方と、その日のメッセージの読み取り方を直す修正です。https://github.com/kimkon1011/orgiast-claude-rules/pull/890 を1クリックで開き、変更内容を確認してください\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://github.com/kimkon1011/orgiast-claude-rules/pull/1118\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://github.com/kimkon1011/orgiast-claude-rules/pull/917\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://github.com/kimkon1011/orgiast-claude-rules/pull/890",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

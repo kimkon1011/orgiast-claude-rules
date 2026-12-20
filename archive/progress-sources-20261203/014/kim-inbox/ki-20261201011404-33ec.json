@@ -1,0 +1,37 @@
+{
+  "id": "ki-20261201011404-33ec",
+  "createdAt": "2026-12-01T01:14:04.923Z",
+  "sessionId": "7c66e32e-b45d-4858-b05a-250db0e5500f",
+  "dedupeKey": "lost-prompt:7c66e32e-b45d-4858-b05a-250db0e5500f",
+  "count": 1,
+  "lastSeenAt": "2026-12-01T01:14:04.923Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-01T01:14:04.923Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (7c66e32e-b45d-4858-b05a-250db0e5500f)\n1件: 【テスト・送信禁止】これは期限確認と訪問集約のルールが効いているかを確かめる自己テストです。実在しない場面も含みます。\n実際のメール・LINE・Discord送",
+  "status": "seen",
+  "shownSessions": [
+    "2efee41a-3e70-460a-87f4-1e6b3de92b30",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-12-01T02:47:05.440Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "d6de8c9a3c2ff4d1711c79e57b09072a8cd33708a807011489663fc01216a7c5",
+    "count": 1,
+    "lastAt": "2026-12-01T02:47:43.896Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-12-01",
+        "at": "2026-12-01T02:47:43.896Z"
+      }
+    }
+  }
+}

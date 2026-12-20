@@ -3,7 +3,13 @@
 // 通常実装は Sol、長時間・高難度・auto の失敗時は Astra（既定 effort high）。
 // --lane sol|astra|auto / --model astra|sol|<slug> / --effort で指定する。
 // 先頭40行の <!-- lane: astra --> でも指定可。Astra 上限時は Sol へ退避する。
+import { cachedProbe, rememberProbe } from './lib/llm-model-health.mjs';
+import { enforceDailyCap } from './lib/llm-daily-cap.mjs';
+import { decideProbe, recordProbeResult, reportProbeDecision } from './lib/health-probe-budget.mjs';
+import { usageCategory, isHealthPrompt } from './llm-category.mjs';
 import { disabledLanes } from './lib/lane-disabled.mjs';
+import { resolveNativeCodex } from './lib/codex-native.mjs';
+export { resolveNativeCodex } from './lib/codex-native.mjs';
 import { hasModelWarning, isLaneIncompatible, modelWarningRemainder } from './lib/lane-incompatible.mjs';
 export { isLaneIncompatible } from './lib/lane-incompatible.mjs';
 import { GATEWAY_MODELS, OPENROUTER_BASE } from './provider-routing.mjs';
@@ -20,7 +26,7 @@ import { classifyTaskKind, CODEX_KINDS, TASK_KINDS } from './lib/task-kind.mjs';
 import { isCursorLongTimeoutKind, shouldPreferCursorAgent } from './lib/cursor-default-lane.mjs';
 import { isCursorUsageHalted } from './lib/cursor-usage-pace.mjs';
 import { syncWslCodexAuth } from './lib/codex-wsl-auth-sync.mjs';
-import { EX_TEMPFAIL, budgetSummary, claudeFile, decideCodexGate, deferredPayload, isUsageLimitText, parseUsageLimitUntil, providerLimitedUntil, writeCodexCooldownFile } from './lib/executor-gate.mjs';
+import { EX_TEMPFAIL, claudeFile, decideCodexGate, deferredPayload, isUsageLimitText, parseUsageLimitUntil, providerLimitedUntil, writeCodexCooldownFile } from './lib/executor-gate.mjs';
 import { applyCandidateHealth, coolingBackendNames, deprioritizeRecentFailures, deprioritizeUnreliableBackends, fallbackBackendFailureDomain, readFallbackBackendHistory, recordFallbackBackendOutcome, skipCoolingBackends } from './fallback-backend-health.mjs';
 export { fallbackBackendFailureDomain };
 import { readGeminiBudgetStatus } from './gemini-budget-guard.mjs';
@@ -250,23 +256,6 @@ export function applyNativeSandbox(args, { review = false } = {}) {
   const next = [...args];
   next[index + 1] = nativeSandboxMode({ review });
   return next;
-}
-
-// Windows ネイティブの `codex` は npm が置く .cmd/.ps1 のシムで、shell を挟まない子プロセス
-// 起動では解決できず ENOENT になる(2026-10-12 実測: シム名をそのまま渡すと起動に失敗し、
-// WSL 不在時は常にフォールバックへ落ちていた)。シムが最終的に呼ぶ JS 実体を直接 node で
-// 起動すれば shell を1層も挟まずに済む(§1.17 の「シェルを通さない」方針とも一致)。
-export function resolveNativeCodex({ platform = process.platform, env = process.env, existsImpl = fs.existsSync } = {}) {
-  if (platform !== 'win32') return { command: 'codex', prefixArgs: [] };
-  const candidates = [
-    env.APPDATA ? path.join(env.APPDATA, 'npm', 'node_modules', '@openai', 'codex', 'bin', 'codex.js') : '',
-    env.ProgramFiles ? path.join(env.ProgramFiles, 'nodejs', 'node_modules', '@openai', 'codex', 'bin', 'codex.js') : '',
-  ];
-  for (const candidate of candidates) {
-    try { if (candidate && existsImpl(candidate)) return { command: process.execPath, prefixArgs: [candidate] }; } catch { /* 次候補へ */ }
-  }
-  // 実体が見つからないときはシム名で起動を試す(非 win32 と同じ形)。失敗すれば available=false で弾かれる。
-  return { command: 'codex', prefixArgs: [] };
 }
 
 // ネイティブ Windows codex が解決できるか(JS 実体の存在、または --version 成功)。
@@ -1621,10 +1610,16 @@ export function wslCodexLaunchPlan({ distroFound, codexPresent, versionOk, insta
 // timeoutSecs は「この実行に与えた全体の --timeout」。これが無い旧行を 900 秒固定で
 // 判定すると、主経路の既定 1800 秒を「上限破り」と誤検出する（2026-10-20 実測:
 // provider=codex / secs=1800.28 / chain 無し = 既定 --timeout 1800 秒を予定どおり使い切った行）。
+export function codexCategory(kind, prompt = '', env = process.env) {
+  if (env.ORGIAST_LLM_CATEGORY) return env.ORGIAST_LLM_CATEGORY;
+  if (isHealthPrompt(prompt) || prompt.trim() === 'Reply with exactly: PONG. Do not modify any files.' || prompt.trim() === 'OK とだけ返答。ファイルを変更しない') return 'health_probe';
+  return { classify: 'classification', summarize: 'summarize', investigate: 'web_research' }[kind] || 'implement';
+}
+
 export function buildUsageRow({
   result, model, seconds, provider = 'codex', attempts = 1, chain = null,
-  timeoutSecs = null, lane = null, escalated = false, promptChars = 0,
-  origin = null, kind = null, cwd = null, reason = '', job = process.env.ORGIAST_JOB || null, now = new Date()
+  timeoutSecs = null, lane = null, escalated = false, promptChars = 0, promptText = '',
+  origin = null, kind = null, cwd = null, reason = '', job = process.env.ORGIAST_JOB || null, order = process.env.ORDER_ID || null, now = new Date()
 } = {}) {
   // child.on('error') で spawn 自体に失敗した行は status が数値で残らず、原因は result.error にしか無い。
   // stderr は空のままなので、放っておくと台帳からは「codex が走って何も出さなかった」と区別できない
@@ -1633,13 +1628,14 @@ export function buildUsageRow({
   const backendTail = String(result?.stderr || spawnError || '').replace(/\s+/g, ' ').trim().slice(-160);
   const stderrTail = [reason, backendTail].filter(Boolean).join(' | ').slice(-200);
   return {
-    t: now.toISOString(), provider, model,
+    t: now.toISOString(), ...usageCategory({ category: codexCategory(kind, promptText), caller: 'codex-do' }), provider, model,
     lane, escalated,
     in: Math.ceil(promptChars / 4), out: Math.ceil((result?.outputChars || 0) / 4),
     launched: result?.launched !== false,
     timedOut: result?.timedOut === true,
     status: executorExitStatus(result),
-    origin, kind, ...(job ? { job } : {}),
+    executionOrigin: origin, kind, ...(job ? { job } : {}), ...(order ? { order } : {}),
+    ...(process.env.ORDER_VIA_HOOK === '1' ? { via: 'hook' } : {}),
     exitCode: result?.status ?? null,
     cwd,
     stderrTail,
@@ -1677,7 +1673,7 @@ const usage = `使い方: node tools/codex-do.mjs "<指示>" [--cwd <path>] [--p
   --effort <level>     low|medium|high|xhigh|max
   --timeout <秒>       タイムアウト秒（既定: 1800）
   --dry-run            実行せずプロンプト等を表示
-  --budget             残り割当だけ表示して終了
+  --budget             日次件数の割当終了を表示
   --review             レビューモード
   --no-fallback        フォールバック抑止
   --allow-fallback     フォールバック許可
@@ -1769,11 +1765,9 @@ if ((modelIndex >= 0 && (!model || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(model))
   process.exit(2);
 }
 
-// 残り割当の表示(Codex も GLM も起動しない)。
+// 旧 --budget 呼び出しでもジョブを起動しない。
 if (showBudget) {
-  const summary = budgetSummary({ home: process.env.ORGIAST_HOME || os.homedir() });
-  console.log(JSON.stringify(summary));
-  console.log(`[codex-do] 無人ジョブの残り割当 ${summary.date}: codex ${summary.codex.remaining}/${summary.codex.limit} (使用 ${summary.codex.used}) / glm ${summary.glm.remaining}/${summary.glm.limit} (使用 ${summary.glm.used})`);
+  console.log(JSON.stringify({ dailyLimit: null }));
   process.exit(0);
 }
 
@@ -1881,6 +1875,23 @@ const taskKind = explicitKind || (kindAuto ? classifyTaskKind(instruction) : 'im
 const useCodex = CODEX_KINDS.has(taskKind);
 let shrinkSnapshots = [];
 if (dryRun) { console.log(`[codex-do] kind=${taskKind} origin=${origin} route=${useCodex ? 'codex' : 'llm-ask'}`); if (useCodex) logCodex(); console.log(prompt); process.exit(0); }
+const healthCall = codexCategory(taskKind, instruction) === 'health_probe';
+const isCliHealthProbe = useCodex && healthCall && noFallback && /^(?:Reply with exactly: PONG(?:\. Do not modify any files\.)?|Reply with (?:exactly: ok|OK only)|OK とだけ返答。ファイルを変更しない)$/i.test(instruction.trim());
+const stateDir = path.join(home, '.claude');
+const healthCandidate = { provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}` };
+const directProbeEnv = isCliHealthProbe && process.env.ORGIAST_HEALTH_PROBE_CYCLE == null
+  ? { ...process.env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } : process.env;
+const healthMeta = () => usageCategory({ category: 'health_probe', caller: 'codex-do' });
+const takeHealthSlot = () => enforceDailyCap({ home, category: 'health_probe', meta: healthMeta(), ledger: path.join(stateDir, 'executor-usage.jsonl') });
+if (isCliHealthProbe) {
+  const cached = process.env.ORGIAST_HEALTH_PROBE_CYCLE !== '1' && cachedProbe(stateDir, healthCandidate);
+  if (cached) { console.log(cached.result.output); process.exit(0); }
+}
+function storeHealthSuccess(candidate, result) {
+  if (result?.status !== 0 || !/^(?:PONG|OK)[.!]?$/im.test(String(result.output || '').trim())) return;
+  try { rememberProbe(stateDir, candidate, { status: 0, output: result.output, outputChars: result.outputChars }); }
+  catch (error) { console.error(`[probe-cache] ${error.message}`); }
+}
 if (irreversible) {
   console.error('[codex-do] irreversible: 外部送信を含むため再試行・フォールバックを無効化（1回だけ実行）');
 }
@@ -1899,7 +1910,7 @@ function recordDeferred(gate) {
     } else {
       fallbackSkipped = resolveFallbackBackends(home, { taskKind, cwd }).length === 0 ? 'no_backends' : undefined;
     }
-    fs.appendFileSync(ledger, `${JSON.stringify({ t: new Date().toISOString(), provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}`, status: 'deferred', reason: gate.reason, retryAt: gate.retryAt, origin, kind: taskKind, launched: false, cwd, ...(fallbackSkipped ? { fallbackSkipped } : {}) })}\n`, 'utf8');
+    fs.appendFileSync(ledger, `${JSON.stringify({ t: new Date().toISOString(), ...usageCategory({ category: codexCategory(taskKind, instruction), caller: 'codex-do' }), provider: 'codex', model: `codex-cli/${selectedLane.slug || 'default'}`, status: 'deferred', reason: gate.reason, retryAt: gate.retryAt, executionOrigin: origin, kind: taskKind, launched: false, cwd, ...(fallbackSkipped ? { fallbackSkipped } : {}) })}\n`, 'utf8');
   } catch {}
 }
 function stopProtectedCheapLane() {
@@ -1918,9 +1929,9 @@ if (useCodex && !forceNative && !process.env.NODE_TEST_CONTEXT && process.env.CO
 }
 let cooldownRecheck = false;
 if (useCodex) {
-  const gate = decideCodexGate({ home, origin });
+  const gate = decideCodexGate({ home });
   cooldownRecheck = gate.recheck === true;
-  // 全ての deferred 理由（codex_cooldown / usage_limit / unattended_budget 等）で、
+  // 全ての deferred 理由（codex_cooldown / usage_limit 等）で、
   // --no-fallback が無ければ既定で代替バックエンドへ回す。終了コード75は代替が全滅した時だけ。
   if (gate.deferred && !noFallback && resolveFallbackBackends(home, { taskKind, cwd }).length > 0) {
     if (mentionsProtectedFile(instruction)) stopProtectedCheapLane();
@@ -1928,11 +1939,7 @@ if (useCodex) {
     skipCodexReason = gate.reason;
     launchUnavailable = true;
     const retryAt = new Date(gate.retryAt).toLocaleString();
-    if (skipCodexReason === 'unattended_budget') {
-      console.error(`[codex-do] unattended_budget（無人枠 ${gate.used}/${gate.limit} 件、${retryAt} 以降に回復）のため codex を起動せず代替バックエンドへ回します`);
-    } else {
-      console.error(`[codex-do] ${skipCodexReason}（${retryAt} まで）のため codex を起動せず代替バックエンドへ回します`);
-    }
+    console.error(`[codex-do] ${skipCodexReason}（${retryAt} まで）のため codex を起動せず代替バックエンドへ回します`);
   } else if (gate.deferred) {
     recordDeferred(gate);
     console.error(`[codex-do] 保留: ${gate.reason}（${new Date(gate.retryAt).toLocaleString()} 以降に再試行）`);
@@ -1971,6 +1978,9 @@ if (cheapFirst) {
 
 
 function execute(command, commandArgs, options = {}) {
+  if (command === process.execPath && commandArgs.some(arg => /(?:^|[\\/])(?:llm-ask|codex-do|cheap-code)\.mjs$/.test(arg))) {
+    options = { ...options, env: { ...process.env, ...options.env, ORGIAST_CALLER: 'codex-do.mjs' } };
+  }
   if (process.env.CODEX_DO_MOCK_RESULTS) {
     try {
       const mocks = JSON.parse(process.env.CODEX_DO_MOCK_RESULTS);
@@ -2112,6 +2122,23 @@ function execute(command, commandArgs, options = {}) {
   });
 }
 
+const probeProviderForBackend = backend => backend.provider || (backend.kind === 'gemini' ? 'gemini' : backend.name?.startsWith('openrouter') ? 'openrouter' : backend.name || backend.kind);
+async function executeHealthAwareBackend(backend, command, commandArgs, options) {
+  if (codexCategory(taskKind, instruction) !== 'health_probe') return execute(command, commandArgs, options);
+  const provider = probeProviderForBackend(backend), file = path.join(home, '.claude', 'health-probe-budget.json');
+  const code = reportProbeDecision(decideProbe({ provider, file }), { provider, home });
+  if (code !== null) process.exit(code);
+  try { await takeHealthSlot(); }
+  catch (error) { console.error(error.message); process.exit(error.exitCode || EX_TEMPFAIL); }
+  const result = await execute(command, commandArgs, options);
+  recordProbeResult({ provider, file, ok: result.status === 0, text: result.output, error: result.stderr || result.output });
+  return result;
+}
+function propagateChildProbe(result) {
+  if (codexCategory(taskKind, instruction) === 'health_probe' && /\[probe-shared\]|\[probe-budget\]/.test(result.stderr || '')) process.exit(result.status ?? 1);
+  return result;
+}
+
 // cheap-code バックエンド: 指示は argv で渡さず一時ファイル経由(§1.17 argv経由の指示破壊防止)。
 // shell も通さない(node の引数配列をそのまま渡す)。
 async function executeCheapCode(backend, backendTimeout) {
@@ -2119,14 +2146,16 @@ async function executeCheapCode(backend, backendTimeout) {
   fs.writeFileSync(promptFile, prompt, 'utf8');
   try {
     const cheapCode = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cheap-code.mjs');
-    return await execute(process.execPath, [cheapCode, '--provider', backend.provider, '--prompt-file', promptFile, '--cwd', cwd], {
+    const childResult = await execute(process.execPath, [cheapCode, '--provider', backend.provider, '--prompt-file', promptFile, '--cwd', cwd], {
       cwd,
+      ...(codexCategory(taskKind, instruction) === 'health_probe' ? { env: { ...process.env, ORGIAST_LLM_CATEGORY: 'health_probe' } } : {}),
       timeoutSecs: backendTimeout,
       ...(backend.provider === 'deepseek' ? {
         firstOutputTimeoutSecs: deepseekFirstOutputTimeoutSecs(process.env),
         abortOnBillingFailure: true,
       } : {}),
     });
+    return propagateChildProbe(childResult);
   } finally {
     try { fs.rmSync(promptFile, { force: true }); } catch {}
   }
@@ -2150,7 +2179,7 @@ function recordUsage(result, modelName, seconds, provider = 'codex', attempts = 
     const row = buildUsageRow({
       result, model: modelName, seconds, provider, attempts, chain,
       timeoutSecs: timeoutSeconds, lane: selectedLane.reason, escalated,
-      promptChars: prompt.length, origin, kind: taskKind, cwd,
+      promptChars: prompt.length, promptText: instruction, origin, kind: taskKind, cwd,
       reason: reasonOverride || ledgerReason
     });
     fs.appendFileSync(ledger, `${JSON.stringify(row)}\n`, 'utf8');
@@ -2159,14 +2188,16 @@ function recordUsage(result, modelName, seconds, provider = 'codex', attempts = 
 // investigate / classify / summarize は Codex を使わず llm-ask(gemini → deepseek → groq)へ回す。
 async function runLlmAsk() {
   const llmAsk = path.join(path.dirname(fileURLToPath(import.meta.url)), 'llm-ask.mjs');
-  const category = taskKind === 'classify' ? 'classification' : taskKind === 'summarize' ? 'summarize' : '';
+  const category = codexCategory(taskKind, instruction);
   const chain = [];
   let last = null;
   for (const provider of ['gemini', 'deepseek', 'groq']) {
     const attemptStarted = Date.now();
     console.log(`[codex-do] kind=${taskKind} → llm-ask provider=${provider}`);
-    const res = await execute(process.execPath, [llmAsk, '--provider', provider, ...(category ? ['--category', category] : []), '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
+    const res = await execute(process.execPath, [llmAsk, '--provider', provider, '--category', category, '--no-fallback', instruction], { cwd, timeoutSecs: Math.min(timeoutSeconds, 600) });
+    propagateChildProbe(res);
     last = res;
+    if (res.status === EX_TEMPFAIL && /daily-cap/.test(res.stderr || '')) return { result: res, provider, chain };
     const ok = res.status === 0 && String(res.output || '').trim().length > 0;
     chain.push({ backend: provider, status: res.status ?? null, out: Math.ceil((res.outputChars || 0) / 4), secs: Number(((Date.now() - attemptStarted) / 1000).toFixed(3)), outcome: ok ? 'ok' : 'failed' });
     if (ok) return { result: res, provider, chain };
@@ -2197,9 +2228,10 @@ if (!useCodex) {
   process.exit(routedStatus);
 }
 
-async function executeCursorAgent(backend, { timeoutSecs, promptText, cwd: runCwd = cwd } = {}) {
+async function executeCursorAgent(backend, { timeoutSecs, promptText, cwd: runCwd = cwd, probeOnly = false } = {}) {
   const cmd = backend.command || 'cursor-agent';
-  return execute(cmd, buildCursorAgentArgs({ workspace: runCwd }), {
+  const run = probeOnly ? execute : (command, args, options) => executeHealthAwareBackend(backend, command, args, options);
+  return run(cmd, buildCursorAgentArgs({ workspace: runCwd }), {
     cwd: runCwd,
     env: cursorAgentChildEnv(home, process.env),
     shell: process.platform === 'win32',
@@ -2237,12 +2269,12 @@ async function tryCheapFirstFallback() {
     lastBackend = backend;
     console.log(`[codex-do] cheap-first: ${backend.name} model=${backend.model}`);
     const res = backend.kind === 'gemini'
-      ? await execute('gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), { cwd, env: buildGeminiEnv(process.env, backend.apiKey), shell: process.platform === 'win32', timeoutSecs: bt, abortPolicyStall: true, promptText: `${GEMINI_CWD_GUARD}${prompt}` })
+      ? await executeHealthAwareBackend(backend, 'gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), { cwd, env: buildGeminiEnv(process.env, backend.apiKey), shell: process.platform === 'win32', timeoutSecs: bt, abortPolicyStall: true, promptText: `${GEMINI_CWD_GUARD}${prompt}` })
       : backend.kind === 'cheap-code'
         ? await executeCheapCode(backend, bt)
         : backend.kind === 'cursor-agent'
           ? await executeCursorAgent(backend, { timeoutSecs: bt, promptText: prompt })
-          : await execute('qwen', buildQwenArgs({ timeoutSecs: bt, model: backend.model }), {
+          : await executeHealthAwareBackend(backend, 'qwen', buildQwenArgs({ timeoutSecs: bt, model: backend.model }), {
             cwd,
             env: buildQwenEnv(process.env, backend.apiKey, { model: backend.model, baseUrl: backend.baseUrl }),
             shell: process.platform === 'win32',
@@ -2470,10 +2502,20 @@ async function executeCodex() {
   for (let attempt = 1; attempt <= executionPolicy.maxAttempts; attempt++) {
     const attemptStarted = Date.now();
     logCodex();
+    const probeFile = path.join(home, '.claude', 'health-probe-budget.json');
+    if (healthCall) {
+      const code = reportProbeDecision(decideProbe({ provider: 'codex', file: probeFile, env: directProbeEnv }), { provider: 'codex', home });
+      if (code !== null) process.exit(code);
+      try { await takeHealthSlot(); }
+      catch (error) { console.error(error.message); process.exit(error.exitCode || EX_TEMPFAIL); }
+    }
     result = await launchCodex(codexArgs, primaryStarted);
+    if (healthCall && result.launched !== false) recordProbeResult({ provider: 'codex', ok: result.status === 0, text: result.output, error: result.stderr || result.output, file: probeFile });
     const elapsed = (Date.now() - attemptStarted) / 1000;
     seconds += elapsed;
     attempts = attempt;
+    // A probe is one measurement; record it before any later caller shares the result.
+    if (healthCall) break;
     if (!executionPolicy.allowModelRetry) break;
     // そもそも起動できていない(launched:false)なら再試行しても結果は変わらない。
     if (result?.launched === false) break;
@@ -2496,6 +2538,7 @@ async function executeCodex() {
       output: `${result?.output || ''}\n${result?.stderr || ''}`, cwd, started,
       status: result?.status, timedOut: result?.timedOut,
     })));
+  if (isCliHealthProbe) storeHealthSuccess(healthCandidate, result);
   recordUsage(result, `codex-cli/${selectedLane.slug || 'default'}`, seconds, 'codex', attempts, null,
     completedWorkWithoutFinal ? 'work_completed_no_final' : '');
   return result;
@@ -2553,7 +2596,11 @@ if (!cheapFirst && preferCursorDefault) {
 }
 if (cheapFirst) {
   const cheapResult = await tryCheapFirstFallback();
-  cheapFirstFallbackDone = true;
+  // 2026-11-30(018 実害): 候補が1件も無い（全部が冷却スキップ）場合は「cheap-first 実行済み」にしない。
+  // true のままだと keepAtLeastOne=true と生存 probe を備えた通常のフォールバック経路へ到達できず、
+  // Codex も冷却中だと1件も実装しないまま exit 3 で終わる。
+  const cheapFirstRanAnyBackend = (cheapResult?.chainResult?.length || 0) > 0;
+  cheapFirstFallbackDone = cheapFirstRanAnyBackend;
   if (cheapResult?.succeeded) {
     const secs2 = (Date.now() - started) / 1000;
     result = cheapResult.result;
@@ -2568,7 +2615,9 @@ if (cheapFirst) {
     fallbackChain = cheapResult?.chainResult || [];
     fallbackBackend = cheapResult?.lastBackend || null;
     lastBackend = cheapResult?.lastBackend || null;
-    console.error('[codex-do] cheap-first: 代替 AI が全て失敗したため Codex を起動します');
+    console.error(cheapFirstRanAnyBackend
+      ? '[codex-do] cheap-first: 代替 AI が全て失敗したため Codex を起動します'
+      : '[codex-do] cheap-first: 冷却中で候補が0件のため、生存確認つきの通常フォールバック経路へ進みます');
   }
 }
 while (!(cheapFirstFallbackDone && executorName === 'fallback')) {
@@ -2615,8 +2664,7 @@ if (shrinkRestored.length) {
   result.status = 1;
   noFallback = true;
 }
-const fallbackReason = skipCodexReason === 'unattended_budget' ? 'Codex 無人枠の日次上限に到達'
-  : cooldownSkipCodex ? 'Codex usage limit クールダウン中'
+const fallbackReason = cooldownSkipCodex ? 'Codex usage limit クールダウン中'
   : authFailed ? 'Codex 未ログイン(認証失敗)'
   : launchUnavailable ? 'WSL 経路が無く codex を起動できない'
   : quotaCheck.matched ? 'Codex usage limit を検出' : 'Astra 昇格後も失敗';
@@ -2651,7 +2699,36 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
     } else {
       // 冷却中 backend の生存確認。指示「OK とだけ返答。ファイルを変更しない」を 45 秒で実行する。
       // probeDir(os.tmpdir()配下)が常に使われるため、ping 中の AI が本番リポジトリを読んだり触ったりしない。
-      async function probeBackendAlive(backend, { timeoutSecs = 45, promptText } = {}) {
+      async function probeBackendAlive(backend, options) {
+        const candidate = { provider: backend.name, model: backend.model || 'default' };
+        const cached = process.env.ORGIAST_HEALTH_PROBE_CYCLE !== '1' && cachedProbe(stateDir, candidate);
+        if (cached) return cached.result;
+        const provider = probeProviderForBackend(backend);
+        const file = path.join(stateDir, 'health-probe-budget.json');
+        if (backend.kind === 'cheap-code') {
+          const result = await runBackendProbe(backend, options);
+          if (result.status === 75 && /\[probe-budget\]|daily-cap/.test(result.stderr || '')) process.exit(75);
+          if (!/\[probe-shared\]/.test(result.stderr || '')) storeHealthSuccess(candidate, result);
+          return result;
+        }
+        const decision = decideProbe({ provider, file, env: { ...process.env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+        const code = reportProbeDecision(decision, { provider, home });
+        if (code !== null) return { status: code, stderr: '[probe-budget]', launched: false };
+        try { await takeHealthSlot(); }
+        catch (error) { return { status: error.exitCode || EX_TEMPFAIL, stderr: error.message }; }
+        const began = Date.now();
+        const result = await runBackendProbe(backend, options);
+        storeHealthSuccess(candidate, result);
+        recordProbeResult({ provider, file, ok: result.status === 0, text: result.output, error: result.stderr || result.output });
+        if (backend.kind !== 'cheap-code') {
+          const row = { ...healthMeta(), t: new Date().toISOString(), ...candidate,
+            status: executorExitStatus(result), secs: (Date.now() - began) / 1000 };
+          try { fs.appendFileSync(path.join(stateDir, 'executor-usage.jsonl'), JSON.stringify(row) + '\n'); }
+          catch (error) { console.error(`[usage] ${error.message}`); }
+        }
+        return result;
+      }
+      async function runBackendProbe(backend, { timeoutSecs = 45, promptText } = {}) {
         const pingPrompt = promptText || 'OK とだけ返答。ファイルを変更しない';
         const probeDir = path.join(os.tmpdir(), `codex-probe-${process.pid}-${Date.now()}`);
         fs.mkdirSync(probeDir, { recursive: true });
@@ -2666,14 +2743,14 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
             });
           }
           if (backend.kind === 'cursor-agent') {
-            return await executeCursorAgent(backend, { timeoutSecs, promptText: pingPrompt, cwd: probeDir });
+            return await executeCursorAgent(backend, { timeoutSecs, promptText: pingPrompt, cwd: probeDir, probeOnly: true });
           }
           if (backend.kind === 'cheap-code') {
             const promptFile = path.join(os.tmpdir(), `orgiast-probe-${process.pid}-${Date.now()}.md`);
             try {
               fs.writeFileSync(promptFile, pingPrompt, 'utf8');
               const cheapCode = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cheap-code.mjs');
-              return await execute(process.execPath, [cheapCode, '--provider', backend.provider, '--prompt-file', promptFile, '--cwd', probeDir], { cwd: probeDir, timeoutSecs, promptText: pingPrompt });
+              return await execute(process.execPath, [cheapCode, '--provider', backend.provider, '--prompt-file', promptFile, '--cwd', probeDir], { cwd: probeDir, timeoutSecs, promptText: pingPrompt, env: { ...process.env, ORGIAST_LLM_CATEGORY: 'health_probe' } });
             } finally {
               try { fs.rmSync(promptFile, { force: true }); } catch {}
             }
@@ -2744,7 +2821,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
         lastBackend = backend;
         console.log(`[codex-do] fallback backend=${backend.name} model=${backend.model}`);
         result = backend.kind === 'gemini'
-          ? await execute('gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), {
+          ? await executeHealthAwareBackend(backend, 'gemini', buildGeminiArgs({ model: backend.model, policyFile: prepareGeminiWorkerPolicy(home) }), {
               cwd,
               env: buildGeminiEnv(process.env, backend.apiKey),
               shell: process.platform === 'win32',
@@ -2756,7 +2833,7 @@ if (!irreversible && (quotaCheck.matched || escalationFailed || launchUnavailabl
             ? await executeCheapCode(backend, backendTimeout)
             : backend.kind === 'cursor-agent'
               ? await executeCursorAgent(backend, { timeoutSecs: backendTimeout, promptText: prompt })
-              : await execute('qwen', buildQwenArgs({ timeoutSecs: backendTimeout, model: backend.model }), {
+              : await executeHealthAwareBackend(backend, 'qwen', buildQwenArgs({ timeoutSecs: backendTimeout, model: backend.model }), {
                 cwd,
                 env: buildQwenEnv(process.env, backend.apiKey, { model: backend.model, baseUrl: backend.baseUrl }),
                 shell: process.platform === 'win32',

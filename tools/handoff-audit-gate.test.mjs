@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -172,10 +173,11 @@ test('runner統合: regex優先とLLM blockが既存retry上限に乗る', async
   t.after(() => old === undefined ? delete process.env.ORGIAST_HOME : process.env.ORGIAST_HOME = old);
   let calls = 0;
   const ask = async () => { calls++; return block; };
-  await run({ session_id: 'regex', assistant_text: 'GA4 は存在しない' }, {}, { home, ask });
+  const options = { home, ask, policyOptions: { keepDenyFile: missingKeepDeny } };
+  await run({ session_id: 'regex', assistant_text: 'GA4 は存在しない' }, {}, options);
   assert.equal(calls, 0);
   for (let i = 0; i < 3; i++) {
-    const result = await run({ session_id: 'audit', assistant_text: 'Gmailの下書きを作成しました。\n次に kim がすること: なし' }, {}, { home, ask });
+    const result = await run({ session_id: 'audit', assistant_text: 'Gmailの下書きを作成しました。\n次に kim がすること: なし' }, {}, options);
     assert.equal(result.record.verdict, i < 2 ? 'block' : 'retry-cap');
     assert.ok(result.record.blockedBy.includes('handoff-audit-gate'));
     assert.ok(result.record.auditEvidence);
@@ -228,4 +230,21 @@ test('llm-ask.mjs は --prompt-file を実装している（askCli の前提）'
   const src = fs.readFileSync(path.join(import.meta.dirname, 'llm-ask.mjs'), 'utf8');
   assert.match(src, /--prompt-file/);
   assert.match(src, /readFileSync\(promptFile/);
+});
+
+test('askCli の exit 75 は rate-capped として監査を打ち切る', async t => {
+  const home = fixture(t);
+  const calls = [];
+  const ask = options => askCli(options, {
+    tmpDir: home,
+    exec(cmd, args, opts, callback) {
+      calls.push(options.provider);
+      callback(Object.assign(new Error('cap'), { code: 75 }));
+    },
+  });
+  const result = await requestAudit('x', { home, ask, providers: ['deepseek', 'openrouter'] });
+  assert.deepEqual(calls, ['deepseek']);
+  assert.equal(result.verdict, 'audit-unavailable');
+  assert.equal(result.error, 'rate_capped');
+  assert.equal(result.provider, 'deepseek');
 });

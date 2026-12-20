@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202190022-b838",
+  "createdAt": "2026-12-02T19:00:22.683Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-done:5d6e8ec3-ea378846-c30113b9-b4d907c2-98de4b7c-808c30b6-1025222a-ed61b35e",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T19:00:22.683Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T19:00:22.683Z",
+  "kind": "info",
+  "source": "auto-progress-done",
+  "from": "014DELL",
+  "text": "✅ check 達成: PR #3128 (https://github.com/kimkon1011/orgiast-claude-rules/pull/3128) followup-ledger 014書込修正のマージ確認\n達成を確認\n確認コマンド: gh pr view 3128 -R kimkon1011/orgiast-claude-rules --json state --jq \".state\" | grep -q MERGED\n作業ID: 3485615d-2605-4fac-9a69-5c69c60888fa\nkim がすること: なし（台帳上。成果物の指定なし）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

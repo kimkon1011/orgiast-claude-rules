@@ -1,0 +1,24 @@
+{
+  "id": "ki-20261127000510-594e",
+  "createdAt": "2026-11-27T00:05:10.605Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T00:05:10.605Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-27T00:05:10.605Z",
+  "kind": "info",
+  "source": "hook-budget-check",
+  "from": "hook-dispatch",
+  "text": "hook 過負荷・未完了を検知しました（直近1時間）。\ncritical 未完了 合計 0件/時（閾値 5件）\nSessionStart: critical 未完了 0件/時、打ち切り 0回/時、1呼出あたりhook合計平均 8.80秒、間引き 20本",
+  "status": "seen",
+  "shownSessions": [
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da",
+    "4c3d1ff5-a274-4711-8c6a-1e8e2757919b"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T00:27:40.521Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -100,9 +100,15 @@ test('assemblePrompt flags prefixes below the minimum cacheable token guide', ()
   assert.equal(long.prefixTokens, 1250);
 });
 
+test('booth proposal static prefix meets minimum cacheable tokens', () => {
+  const req = assemblePrompt({ caseData: { company: 'テスト' }, generatedAt: '2026-12-17T00:00:00.000Z' });
+  assert.equal(req.cacheEligible, true, `prefix tokens = ${req.prefixTokens}, need >= ${req.minCacheableTokens}`);
+  assert.ok(req.prefixTokens >= 1024, `prefixTokens = ${req.prefixTokens}`);
+});
+
 test('assemblePrompt reports static share', () => {
   const req = assemblePrompt({ caseData: { company: 'A' }, generatedAt: '2026-12-15T00:00:00.000Z' });
-  assert.ok(req.staticSharePct > 80, `static share = ${req.staticSharePct}`);
+  assert.ok(req.staticSharePct > 90, `static share = ${req.staticSharePct}`);
   assert.equal(req.prefixChars, req.system.length);
   assert.equal(req.dynamicChars, req.user.length);
 });

@@ -8,6 +8,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { run } from './stop-gate-runner.mjs';
 
+process.env.ORGIAST_GATE_KEEP_DENY_FILE = path.join(os.tmpdir(), 'orgiast-stop-audit-tests-missing-keep-deny.json');
+
 // 「確認してください」= user-burden-gate（FORM_GATE）が block するが、classifyHandoff は manual-steps にしない。
 // 末尾の定型行で next-action-gate を pass させ、第2段だけが残る状況を作る。
 const text = 'DBの値を確認してください。\n\n次に kim がすること: なし';

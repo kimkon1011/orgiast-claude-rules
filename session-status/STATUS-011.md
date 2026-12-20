@@ -1,7 +1,7 @@
-# session-status  PC=011  host=011NEXT  updated 2026-12-20 09:06 JST
+# session-status  PC=011  host=011NEXT  updated 2026-12-20 10:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 394
+- 案件数: 391
 
 - 011・.claude・停止・最終更新 12/10 10:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・.stall-sweeper・停止・最終更新 11/26 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -219,9 +219,6 @@
 - 011・order-011-20261216-1811-011-inbound-sales-a2bed4・金さん待ち・TangoMuto 山田様への返信下書き（r3069225972748450531）の送信承認待ち。LINE 濱川様の件は佐藤さんが電話で対応済み（18:09以降は Beeper 中継停止で未確認）・期限なし・次:承認後、図面送付日を入れて下書きを送信。Beeper 中継が戻ったら濱川様チャットの18:09以降を読み戻す
 - 011・order-011-20261216-1850-011-disk-offload-setup・進行中・容量上位フォルダの集計（robocopy、19フォルダ完了）がまだ続いている。usage-011 への掲載は動作確認済み。バックアップの削除は金さん待ち（ki-20261217013657-e249）・期限実測 2026-12-17 18:00／設定と引っ越し 2026-12-18 18:00・次:①measure/folders.tsv.progress の末尾が done になったら（親プロセスが消えていたら scripts/measure.ps1 を未完了分だけ再実行）上位10フォルダを summary-011 と ~/.claude/tools/disk-011-section.md に載せる ②12/18 6:30 の OrgiastDisk
 - 011・order-011-20261216-1905-011-sales-hiring-and-discord-repush・停止・Discord投稿は完了済み（二重投稿なし）。求人掲載は媒体ログイン情報シートが cr@ から開けず止まっている（12/17 09時に再試行しても Permission denied）・期限2026-12-16 20:00（超過）・次:ふわが『人が手で掲載する』か『cr@ にシートを共有し、AIの自動掲載を許可する』かを選ぶ。後者なら M1 から再開する
-- 011・order-011-20261216-1911-011-inbound-sales-328855・完了・3件とも濱川さんが引き取り済みで返信不要。summary-011.md に記入済み・期限なし・次:なし
-- 011・order-011-20261216-1911-011-inbound-sales-34666d・完了・10件とも後のやり取りで解決済みのため「不要」と判定し、summary-011.md に記載した・期限なし・次:なし
-- 011・order-011-20261216-1926-011-inbound-sales-ce8a07・完了・9件とも社内・協力会社どうしのやり取りで完結しており、対応は不要。summary-011.md に記録した・期限なし・次:なし
 - 011・order-011-20261216-1942-011-send-illumination-confirm-approved・金さん待ち・2通は12/17 01:20に送信済みのため重ねて送らなかった。長尾様が12/17 09:37に辞退を返信し、本日1名欠員・期限2026-12-17 本日の作業開始前・次:金さんが長尾様への返信と代わりの人の手配を決める（高橋様は承諾済み）
 - 011・order-011-20261216-1944-011-kaizen-tegus-cancel・完了・K-060（カイゼン62行）を登録し、3ルールを運用ナレッジ17行（購入・手配）へ統合、業務の目次8行E列から引ける形にし（目次 案21）、事故リストに #84 を追加。全箇所を読み戻して一致を確認し、summary-011 に記録した・期限2026-12-17 12:00（達成済み）・次:なし（仕組みの実装と試験は本指示の範囲外・担当未定）
 - 011・order-011-20261216-1945-011-register-tools-user-to-board・停止・ふわの TOOLS.md・USER.md の本文が 011 から読める場所に無い。ふわへ全文を gb-reports に置くよう依頼済み（order-fuwa-from-011-20261217-tools-user-fulltext.md）・期限2026-12-17 12:00（間に合わない見込み）・次:fuwa-TOOLS-20261217.md／fuwa-USER-20261217.md が gb-reports に置かれたら読み、運用ナレッジ・決まりへ登録し、R-番号・行番号を summary-011 に追記する
@@ -355,7 +352,7 @@
 - 011・saihatsu-full-1128-survive-dist・停止・最終更新 11/28 17:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-followup・停止・最終更新 12/20 07:42、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・sales-hourly-ratelimit-20261129・進行中・毎時営業チェックの 403 修正（第2版）は本番の ~/gb-jobs/sales-followup-daily/collect.mjs に入っている。古い側から12時間ずつ進め、失敗したアカウントはカーソルを進めない。目視レビューは済んだ。本番の実行での確認がまだ。・期限なし（本番の失敗はカーソルを進めないので、データは失わない）・次:①21:00 以降の hourly ログの diff 行で、errors が空になり cursorStaleHours が減っていくことを確かめる（auto-progress チェックを登録済み、期限 11/30 02:07）。②`SNC_DRYRUN=1 node <絶対パス>/collect.mjs diff` が出力なしで exit 1 になった。ho
-- 011・sales-next-contact・金さん待ち・最終更新 12/20 09:05、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
+- 011・sales-next-contact・金さん待ち・最終更新 12/20 10:05、STATUS.mdあり、run.logあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-1126-hourly・金さん待ち・JACE 藤野様宛ての返信下書きが打合せ前の文面のまま。修正版の送信可否は金さんの承認が要る（kim-inbox ki-20261126081310-6cf5）・期限2026-12-11（先方の返信期限）／着手期限 2026-12-09・次:承認が来たら seisaku-team@ の下書きを修正版に差し替え、gmail-draft.mjs の自動チェックを通して送信し、送信済みを読み戻す
 - 011・session-cap-1126・金さん待ち・最終更新 11/26 19:36、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 011・session-scratch・停止・最終更新 11/29 21:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -385,7 +382,7 @@
 - 011・tmp-rm011・停止・最終更新 12/10 04:33、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・unreplied-detail-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・untried-paths-rule-011-1206・停止・最終更新 12/06 02:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 011・usage-beat・停止・最終更新 12/20 09:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 011・usage-beat・停止・最終更新 12/20 10:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・wiaas-pitch-1212・停止・最終更新 11/25 17:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 011・x0101-check-timeout・金さん待ち・X-0101 の自動見回り行（auto-progress-ledger.jsonl、session 95f62d23）は判定コマンドの無い自動登録で、「30秒超で判定不能」は現在の行に存在しない（2026-11-28 無人で台帳を直接読んで確認）。止まっている原因は、即答文2件をサイトへ反映してよいかという金さんの承認だけ。判定の修正は不要。・期限なし・次:金さんが「両方反映してよい」／「1だけ」／「直し: 〇〇」と返したら、Codex で rebooth.co.jp/exhibition/1563 と /exhibition/1344 の H1 直下に反映し、公開ページを読み戻して照合する。next-session.md の2番の文言（30秒超）は古いので、対話セッションで更新する（無人では sensitiv
 - 011・x0101-rewrite-drafts・停止（WP認証情報不足）・原稿は完成（不一致0）。kim 承認は取得済み（2026-11-29「1563も1344もOK」）。ただし WordPress 認証情報（WP_USER/WP_APP_PASSWORD）が env 未設定・1Password 未サインインで取得不能のため、サイト反映は未実行。・期限2026-12-04（記事着手判断・preflight RESULT と同日）・次:kim の回答が来て、かつ WP認証情報が利用可能になったら、codex-instruct-wp-update.md の手順で WordPress REST API PUT で2記事を更新し、curl で読み戻し確認

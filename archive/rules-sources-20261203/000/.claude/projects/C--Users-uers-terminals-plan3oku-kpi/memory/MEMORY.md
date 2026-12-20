@@ -1,0 +1,1 @@
+- [KPI毎朝集計 kpi_daily.py](project-plan3oku-kpi-daily.md) — 所在・集計ルール・未決（提案定義/スパム除外）・Codex は --cwd 外に書けない

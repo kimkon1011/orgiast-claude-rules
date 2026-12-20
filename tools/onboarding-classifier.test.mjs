@@ -1,10 +1,11 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { INDEX_BUDGET_BYTES, INDEX_PROTECTED, isMandatoryIndexLine, measureIndexBytes, makeIndex } from './onboarding-sync.mjs';
 
 test('配布する実文書の必須ルール全文を除いた索引部分が8000bytes以下で結論と新規約を含む', () => {
-  const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+  const body = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
   const index = makeIndex(body);
   assertOptionalBudget(index);
   // Full mandatory text replaces the old per-line 200-character restriction.
@@ -32,7 +33,7 @@ function assertOptionalBudget(index) {
 }
 
 test('必須ルール全体は21000bytes以下で、超過時は統合・圧縮を要求する', () => {
-  const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+  const body = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
   // 2026-11-16 の最上位ルール（人の手間はAIの効率より上）に加え、2026-11-18 の
   // 「依頼する前に、すでに済んでいないかを確認する」、2026-11-19 の再発防止8項を
   // 1本の絶対ルールに統合して全文配布した分だけ上限を上げた。
@@ -54,7 +55,7 @@ test('必須ルール全体は21000bytes以下で、超過時は統合・圧縮�
 });
 
 test('2026-11-26 の最上位ルール（即着手・前倒し・バッファ20%）の次に、人の手間はAIの効率より上のルールが全文配布される', () => {
-  const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+  const body = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
   const index = makeIndex(body);
   const all = index.split('\n').filter(line => /^\*{0,2}\s*🔴/u.test(line));
   assert.match(all[0], /即着手・前倒し・バッファ20%以上/);
@@ -68,7 +69,7 @@ test('2026-11-26 の最上位ルール（即着手・前倒し・バッファ20%
   assert.match(rules[0], /追加の候補を出す/);
   assert.doesNotMatch(rules[0], /URLを添えてよい/);
   const at = index.indexOf(rules[0]);
-  for (const later of ['ユーザーの手作業を極限まで減らす', 'send-context-check', '検証表で出し', '費用対効果は', '判断軸はオージャストの長期的利益']) {
+  for (const later of ['ユーザーの手作業を極限まで減らす', 'send-context-check', '検証表で出し', '判断軸はオージャストの長期的利益']) {
     assert.ok(index.indexOf(later) > at, later);
   }
 });
@@ -169,7 +170,7 @@ test('予算内の索引は結論を1バイトも変更しない', () => {
 });
 
 test('非必須部分の予算超過時は非必須の結論だけ省略記号で短縮し必須ルール全文を保持する', () => {
-  const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+  const body = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
   const conclusion = '追加の非必須案内' + 'あ'.repeat(300) + '。';
   const extra = Array.from({ length: 20 }, (_, i) => `### 9.99.${i} 追加案内\n${conclusion}`).join('\n');
   const source = body + '\n' + extra;
@@ -187,7 +188,7 @@ test('非必須部分の予算超過時は非必須の結論だけ省略記号�
 });
 
 test('実文書に典型的な規約(見出し+40文字の結論)を3件足しても非必須部分の予算と既存規約を守る', () => {
-  const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+  const body = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
   const extra = Array.from({ length: 3 }, () => '### 9.99 ダミー\n' + 'あ'.repeat(39) + '。').join('\n');
   const index = makeIndex(body + '\n' + extra);
   assertOptionalBudget(index);

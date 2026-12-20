@@ -1,0 +1,38 @@
+{
+  "id": "ki-20261118123007-d5c6",
+  "createdAt": "2026-11-18T12:30:07.131Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-done:29baeed4-e3ad8966-a1ebb8a4-07ce395e-d8c270d9-0db85cad-ff89578f-ecd126a1",
+  "repeatCount": 1,
+  "lastAt": "2026-11-18T12:30:07.131Z",
+  "kind": "info",
+  "source": "auto-progress-done",
+  "from": "DELL",
+  "text": "✅ check 達成: 014 lane-doctor Codex probe 誤判定修正 PR 作成確認\n達成を確認\n確認コマンド: gh pr list -R kimkon1011/orgiast-claude-rules --head fix/lane-doctor-codex-writeok-exitcode --state all --json number --jq length | grep -qv '^0$'\n作業ID: c7c9d3b1-467f-4956-93b5-a6818e295c32\nkim がすること: なし（台帳上。成果物の指定なし）",
+  "status": "seen",
+  "shownSessions": [
+    "0e09727a-3133-4277-a614-2738709c8e1d",
+    "8039098b-971a-4c85-a5c8-83b12f92b4f2",
+    "302ae29a-ce8f-4bdd-a64f-28514b58bcaf",
+    "1324c1dc-67f2-4494-aa77-3a385384ca0f",
+    "941e3b59-7e5c-456e-a7e1-76a62f7f9a23"
+  ],
+  "shownCount": 5,
+  "lastShownAt": "2026-11-18T22:27:47.174Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "f5138315c9d2e74fa13bceb586fb44362cc0f54ef7bf4631375dd3d0c2ced3b8",
+    "count": 1,
+    "lastAt": "2026-11-18T22:28:24.913Z",
+    "sessions": {
+      "1324c1dc-67f2-4494-aa77-3a385384ca0f": {
+        "day": "2026-11-19",
+        "at": "2026-11-18T22:28:24.913Z"
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseHandoff } from './auto-session.mjs';
-import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, FALLBACK_TIMEOUT_FLOOR_SECS, isActionableTimeoutAttempt, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
+import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, FALLBACK_TIMEOUT_FLOOR_SECS, isActionableTimeoutAttempt, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, metricFromPriorWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
 import { TIMEOUT_KILL_FIX_MERGED_AT } from './timeout-waste-judge.mjs';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
@@ -927,6 +927,44 @@ test('windowResetsAfterLimit: 窓が進んだ時だけ true、until 不明なら
   assert.equal(windowResetsAfterLimit([{ until: 1791982380000 }], { usedPercent: 1, resetsAt: null }), false);
   // until が壊れていても throw せず従来どおり起票する側に倒す。
   assert.equal(windowResetsAfterLimit([{ until: 'x' }], { usedPercent: 1, resetsAt: 1794249388 }), false);
+});
+
+test('metricFromPriorWindow: 窓リセットが上限より前なら true、上限が先なら false', () => {
+  // 2026-12-18 実測再現: 7日窓リセット(1797495923)が上限のuntil(1797656580000)より前→別の窓
+  assert.equal(metricFromPriorWindow(
+    [{ until: 1797656580000 }],
+    { usedPercent: 0, windowMinutes: 10080, resetsAt: 1797495923 },
+  ), true);
+  // 窓リセットが上限より後→同じまたは後の窓、従来どおり判定
+  assert.equal(metricFromPriorWindow(
+    [{ until: 1791982380000 }],
+    { usedPercent: 67, windowMinutes: 10080, resetsAt: 1791982428 },
+  ), false);
+  // metric が null
+  assert.equal(metricFromPriorWindow([{ until: 1797656580000 }], null), false);
+  // until が無い行
+  assert.equal(metricFromPriorWindow([{ reason: 'usage_limit' }], { usedPercent: 0, resetsAt: 1797495923 }), false);
+  // until が壊れている
+  assert.equal(metricFromPriorWindow([{ until: 'x' }], { usedPercent: 0, resetsAt: 1797495923 }), false);
+  // 上限のuntilが窓リセットより1時間未満先→ギリギリ同一窓の可能性があるのでfalse
+  assert.equal(metricFromPriorWindow(
+    [{ until: 1797499523000 }],  // resetsAt * 1000 + 3600000 - 1 = 1時間-1ms 先
+    { usedPercent: 0, windowMinutes: 10080, resetsAt: 1797495923 },
+  ), false);
+});
+
+test('metricFromPriorWindow: collectFindings で superseded として扱われ codex_false_usage_limit を出さない', () => {
+  const dir = home();
+  // 2026-12-18 実測再現: used_percent 0 / window 10080分 / resets_at 1797495923
+  // の窓が、上限(until 1797656580000)より前にリセットされている＝別の窓の値
+  write(dir, 'codex-limit-history.jsonl', row({ t: '2026-12-18T22:20:32Z', until: 1797656580000, reason: 'usage_limit' }));
+  const findings = collectFindings({
+    home: dir,
+    now: new Date('2026-12-19T06:00:00Z'),
+    codexUsedPercent: { usedPercent: 0, windowMinutes: 10080, resetsAt: 1797495923 },
+  });
+  assert.equal(findings.some((item) => item.id === 'codex_false_usage_limit'), false,
+    `metricFromPriorWindow が弾くべきだが findings に含まれている: ${JSON.stringify(findings)}`);
 });
 
 // 単発の起動失敗(OS エラー)は低成果(2件閾値)では拾えず、翌朝 healthy と判定されてしまった

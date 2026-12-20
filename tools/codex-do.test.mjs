@@ -729,6 +729,22 @@ test('detectQuotaLimit: 行頭429の直後にコロン（grep -h 行番号）は
   assert.equal(rateLimit.pattern, 'rate limit');
 });
 
+test('detectQuotaLimit: 2026-12-18 の偽陽性パターン（used_percent 0 なのに usage_limit 検出）を弾く', () => {
+  // 実測: codex CLI のサブプロセス(web fetch等)が外部 API の 429 を出力したが、
+  // codex 自身の使用量上限ではないケースを弾く。
+  const falsePositives = [
+    'fetch failed: HTTP 429 Too Many Requests from api.example.com',
+    'Error: upstream 429 Too Many Requests (proxied from backend)',
+    'WARN: Rate limit approaching for external service, retrying in 5s',
+  ];
+  for (const line of falsePositives) {
+    assert.equal(detectQuotaLimit(line, '', 0, '').matched, false, `偽陽性: ${line}`);
+  }
+  // 真陽性は依然として検出する
+  assert.equal(detectQuotaLimit('ERROR: You\'ve hit your usage limit', '', 1, '').matched, true);
+  assert.equal(detectQuotaLimit('', 'Error: Rate limit exceeded (429)', 1, '').matched, true);
+});
+
 test('detectQuotaLimit: promptText に含まれる指示文エコーを除外する', () => {
   const echoed = '「Usage limit」を検知したら…';
   assert.equal(detectQuotaLimit(echoed, '', 1, echoed).matched, false);

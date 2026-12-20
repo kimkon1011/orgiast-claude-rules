@@ -57,6 +57,19 @@ export function metricFromLaterWindow(limitRows, metric) {
   return windowStart > Math.max(...detectedTimes) + HOUR;
 }
 
+// 測定値が「上限を記録した時点より前に終わった窓」のものなら、その低い使用率は反証にならない。
+// 2026-12-18 実測: 7日窓(used_percent 0 / resets_at 1797495923 / window 10080分)が、同日の
+// 本物の上限検出(until 1797656580000)と突き合わされて偽陽性を起票した。窓のリセットが
+// 上限検出より前に終わっていれば metric は前の窓の値で、この上限と無関係。
+export function metricFromPriorWindow(limitRows, metric) {
+  if (!metric || metric.resetsAt === null || metric.resetsAt === undefined) return false;
+  const untils = limitRows.map((row) => Number(row.until)).filter((until) => Number.isFinite(until));
+  // until を持つ行が無い(旧形式・不明)ときは判定しない＝従来どおり起票する側に倒す。
+  if (!untils.length) return false;
+  const earliestUntil = Math.min(...untils);
+  return metric.resetsAt * 1000 < earliestUntil - HOUR;
+}
+
 // 同じ1回の上限検出は usage_limit と usage_limit_no_fallback の2行になる。until が同じなら1件と数える。
 export function dedupeLimitEvents(limitRows) {
   const seen = new Set();
@@ -494,7 +507,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
   //  「偽陽性」と誤判定し、生きていた cooldown を解除していた)。
   const metric = measured(codexUsedPercent);
   // 上限後に別の窓へ進んでいたら、その低い使用率は反証にならない（windowResetsAfterLimit の説明を参照）。
-  const supersededWindow = windowResetsAfterLimit(limitRows, metric) || metricFromLaterWindow(limitRows, metric);
+  const supersededWindow = windowResetsAfterLimit(limitRows, metric) || metricFromLaterWindow(limitRows, metric) || metricFromPriorWindow(limitRows, metric);
   const findings = [];
   // #773(600→900秒＋連鎖予算)以降の timeout が上限を超えて秒数を捨てたかは、
   // Claude セッションを待たず夜間で判定する。判定器は台帳全体（配備前を含む）を見る必要が

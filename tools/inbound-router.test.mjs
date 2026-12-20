@@ -329,6 +329,21 @@ test('設定した自動メールと件名をnoise扱いし自社Fromは除外�
   assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: 'Delivery Status Notification' }, noiseConfig), false);
 });
 
+test('DRAFTラベルのメールは自社送信元でもnoiseとして除外する', () => {
+  const cfg = {};
+  // DRAFT + selfSenders → true (noise). DRAFT check runs before selfSenders early return.
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '下書き', labels: ['DRAFT'] }, cfg), true);
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '下書き', labels: ['DRAFT'] }, cfg), true);
+  // DRAFT + non-selfSenders → true
+  assert.equal(isGmailNoise({ from: 'assing@orgiast.jp', subject: '案内', labels: ['DRAFT'] }, cfg), true);
+  // SENT labels → unchanged (not noise for selfSenders)
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '送信済み', labels: ['SENT'] }, cfg), false);
+  // INBOX labels → unchanged (not noise)
+  assert.equal(isGmailNoise({ from: 'client@example.com', subject: '問い合わせ', labels: ['INBOX'] }, cfg), false);
+  // No labels → unchanged
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '通常メール', labels: [] }, cfg), false);
+});
+
 test('dodaの営業・キャンペーンメールはnoise、応募者メールはnoiseにしない', () => {
   const cfg = {};
   assert.equal(isGmailNoise({

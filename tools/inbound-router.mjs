@@ -147,6 +147,8 @@ export function isGmailNoise(m, config) {
   const from = String(m.from || '').toLowerCase();
   const subject = String(m.subject || '');
   const labels = (m.labels || []).map(x => String(x).toUpperCase());
+  // DRAFT is never a real inbound message — check before selfSenders early return.
+  if (labels.some(x => x === 'DRAFT')) return true;
   const selfSenders = ['seisaku-team@orgiast.jp', 'kim@orgiast.jp'];
   if (selfSenders.some(s => from.includes(s))) return false;
   if (isDodaCampaignNoise(m)) return true;

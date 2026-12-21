@@ -220,6 +220,7 @@ test('Sheets helper appends RAW and checks existing headers without rewriting', 
       const batch = JSON.parse(init.body).requests;
       if (batch[0].createDeveloperMetadata) return {ok: true, json: async () => ({replies: [{createDeveloperMetadata: batch[0].createDeveloperMetadata}]})};
       const write = batch[0].updateCells;
+      assert.equal(write.start.rowIndex, 1);
       assert.equal(write.start.columnIndex, 0);
       values.push(...write.rows.map(row => row.values.map(cell => {
         const raw = cell.userEnteredValue;
@@ -227,7 +228,11 @@ test('Sheets helper appends RAW and checks existing headers without rewriting', 
       })));
       return { ok: true, json: async () => ({replies: [{}, {deleteDeveloperMetadata: {deletedDeveloperMetadata: [{}]}}]}) };
     }
-    return { ok: true, json: async () => url.includes('fields=') ? metadata : { values: structuredClone(values) } };
+    if (url.includes('fields=')) return { ok: true, json: async () => metadata };
+    const range = decodeURIComponent(new URL(url).pathname);
+    const [, first, last] = range.match(/!A(\d+):[A-Z]+(\d*)$/);
+    const rows = values.slice(Number(first) - 1, last ? Number(last) : undefined);
+    return { ok: true, json: async () => ({ values: structuredClone(rows) }) };
   } });
   await client.ensure('test', TAB, HEADER);
   assert.ok(requests.every((r) => r.init.method === 'GET'));

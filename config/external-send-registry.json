@@ -11,6 +11,11 @@
     "channel": "line",
     "protection": "mail-send-approval-gate"
   },
+  "tools/grobo-usage.mjs": {
+    "channel": "beeper",
+    "protection": "internal-only",
+    "details": "週次予算の保留分のみ。再送時も config/grobo-usage.json のグロボ宛先に限定し、Beeper 共通の送信承認ゲートを通す。"
+  },
   "tools/beeper-send.mjs": {
     "channel": "beeper",
     "protection": "send-context-check",

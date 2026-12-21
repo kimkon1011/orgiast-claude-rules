@@ -11,6 +11,7 @@
 //   node tools/beeper-gateway.mjs serve [--host 127.0.0.1 --port 23381]  # 中継を起動（既定 0.0.0.0:23380。LAN 側を python 転送にするときは 127.0.0.1:23381）
 //   node tools/beeper-gateway.mjs check        # このPCから中継/ローカル経由で読み取り疎通を確認（送信しない）
 import http from 'node:http';
+import { guardGroboSend, recordGroboAccepted, loadUsageConfig, prefixHash } from './lib/grobo-usage-guard.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { aiTextHash } from './lib/ai-send-evidence.mjs';
@@ -34,6 +35,8 @@ export const DEFAULT_CODE_PATHS = [
   fileURLToPath(import.meta.url),
   path.join(TOOLS_DIR, 'is-entry.mjs'),
   path.join(TOOLS_DIR, 'beeper-api.mjs'),
+  path.join(TOOLS_DIR, 'lib', 'grobo-usage-guard.mjs'),
+  path.join(TOOLS_DIR, '..', 'config', 'grobo-usage.json'),
   path.join(TOOLS_DIR, 'lib', 'human-ask.mjs'),
   path.join(TOOLS_DIR, 'lib', 'premise-check.mjs'),
   path.join(TOOLS_DIR, 'lib', 'send-approval.mjs'),
@@ -175,7 +178,10 @@ export function createGatewayServer(opts) {
   } = opts;
   if (!gatewayToken) throw new Error('gateway token missing');
 
+  let groboInFlight = 0;
+  const usageHome = opts.usageHome || process.env.ORGIAST_HOME || os.homedir();
   return http.createServer(async (req, res) => {
+    let groboConfig, groboSender, groboText, counted = false;
     let approval, preserveLock = false;
     const consumedPath = path.join(path.dirname(logPath), 'send-approval-consumed.jsonl');
     try {
@@ -205,6 +211,18 @@ export function createGatewayServer(opts) {
       let parsed;
       try { parsed = JSON.parse(body || '{}'); } catch { log(400); return send(400, { message: 'invalid json' }); }
       if (typeof parsed.text !== 'string' || !parsed.text.trim() || parsed.attachment) { log(400, { kind: 'send', reason: 'text-only' }); return send(400, { message: 'gateway sends text only' }); }
+      try {
+        groboConfig = opts.usageConfig || loadUsageConfig();
+        groboSender = groboConfig.senderByAddress?.[ip] || 'gateway:' + ip;
+        const held = guardGroboSend({ chatID: route.chatID, text: parsed.text, sender: groboSender, home: usageHome, config: groboConfig, inFlight: groboInFlight, saveHeld: false });
+        if (held) {
+          const status = held.suppressed === 'budget_hold' ? 429 : 200;
+          log(status, { kind: 'suppressed', chatID: route.chatID, suppressed: held.suppressed });
+          return send(status, held.suppressed === 'budget_hold' ? { error: held.error, ratio: held.ratio, resetAt: held.resetAt } : held);
+        }
+        groboText = parsed.text;
+      } catch { log(503, { reason: 'grobo-guard-unavailable' }); return send(503, { message: 'grobo usage guard unavailable' }); }
+      if (groboConfig.chatIDs.includes(route.chatID)) { groboInFlight++; counted = true; }
       const askMode = humanAsk.mode || process.env.HUMAN_ASK_GATE;
       let askTickets = [];
       const gateEnv = { ...process.env, ...(askMode ? { HUMAN_ASK_GATE: askMode } : {}) };
@@ -326,8 +344,11 @@ export function createGatewayServer(opts) {
     let sentMessageID;
     if (route.kind === 'send' && up.ok) {
       try { const sent = JSON.parse(buf.toString('utf8')); sentMessageID = sent.messageID || sent.pendingMessageID || sent.id; } catch { /* 本文ハッシュと時刻で照合する。 */ }
+      try { recordGroboAccepted({ chatID: route.chatID, text: groboText, sender: groboSender, messageID: sentMessageID, home: usageHome, config: groboConfig }); }
+      catch { log(503, { reason: 'grobo-receipt-write-failed' }); /* upstream accepted: never encourage a resend */ }
     }
     log(up.status, route.kind === 'send' ? { kind: 'send', chatID: route.chatID, textLength: JSON.parse(body).text.length,
+      ...(groboConfig?.chatIDs.includes(route.chatID) ? { sender: groboSender, prefixHash: prefixHash(groboText) } : {}),
       ...(up.status >= 200 && up.status < 300 ? { messageID: sentMessageID, textHash: aiTextHash(JSON.parse(body).text) } : {}) } : {});
     res.writeHead(up.status, { 'Content-Type': up.headers.get('content-type') || 'application/json' });
     res.end(buf);
@@ -335,7 +356,10 @@ export function createGatewayServer(opts) {
       appendLog(logPath, { ts: new Date().toISOString(), reason: 'send-approval', code: 'APPROVAL_LEDGER_FAILED', status: 502 });
       if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ message: '中継処理に失敗しました。送信履歴を確認してください', code: 'APPROVAL_LEDGER_FAILED' }));
-    } finally { approval?.release?.({ preserve: preserveLock }); }
+    } finally {
+      if (counted) groboInFlight--;
+      approval?.release?.({ preserve: preserveLock });
+    }
   });
 }
 

@@ -2,6 +2,36 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/grobo-usage.mjs",
+      "scope": "fleet",
+      "step": "task:quota-sweep",
+      "reason": "グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"
+    },
+    {
+      "path": "tools/lib/grobo-usage-guard.mjs",
+      "scope": "fleet",
+      "step": "task:quota-sweep",
+      "reason": "グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"
+    },
+    {
+      "path": "tools/register-grobo-usage.mjs",
+      "scope": "fleet",
+      "step": "task:quota-sweep",
+      "reason": "グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"
+    },
+    {
+      "path": "tools/register-grobo-usage.ps1",
+      "scope": "fleet",
+      "step": "task:quota-sweep",
+      "reason": "グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"
+    },
+    {
+      "path": "config/grobo-usage.json",
+      "scope": "fleet",
+      "step": "task:quota-sweep",
+      "reason": "グロボ起床予算の共通関門と000限定の毎時集計。setup --convergeで登録"
+    },
+    {
       "path": "tools/x0100-minimal-rules.mjs",
       "scope": "kim-only",
       "step": null,

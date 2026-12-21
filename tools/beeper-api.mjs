@@ -7,11 +7,12 @@ import { assertPreSendPass } from './lib/pre-send-marker.mjs';
 import { checkSendApproval, consumeApproval, consumedFile } from './lib/send-approval-gate.mjs';
 
 export class BeeperApiError extends Error {
-  constructor(message, code, status) {
+  constructor(message, code, status, data) {
     super(message);
     this.name = 'BeeperApiError';
     this.code = code; // 'BEEPER_UNAUTHORIZED' | 'BEEPER_DOWN' | 'BEEPER_ERROR'
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -139,11 +140,12 @@ export async function beeperFetch(endpoint, { method = 'GET', body, query, heade
 
   if (!response.ok) {
     let msg = `Beeper API error (${response.status})`;
+    let data;
     try {
-      const data = await response.json();
+      data = await response.json();
       if (data && data.message) msg += `: ${data.message}`;
     } catch { /* ignore parse error */ }
-    throw new BeeperApiError(msg, 'BEEPER_ERROR', response.status);
+    throw new BeeperApiError(msg, 'BEEPER_ERROR', response.status, data);
   }
 
   // 2xx受理を先に記録する。応答JSONの破損で承認を再利用させない。

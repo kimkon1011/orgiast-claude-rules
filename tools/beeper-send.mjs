@@ -14,6 +14,7 @@
 //   5: human-ask-gate 違反
 
 import fs from 'node:fs';
+import { guardGroboSend, holdGroboSend, recordGroboAccepted } from './lib/grobo-usage-guard.mjs';
 import { aiTextHash } from './lib/ai-send-evidence.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -341,6 +342,8 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   const rawText = fs.readFileSync(bodyFile, 'utf8');
   let text = rawText.trim();
   if (!text) throw new Error('本文が空です');
+  const nullHeld = guardGroboSend({ chatID, text, home, sender: os.hostname(), budgetCheck: false });
+  if (nullHeld) return nullHeld;
   // Strip HUMAN-ONLY tag for validation but still validate regardless of its presence
   const validationText = stripHumanOnly(text).trim();
   let item;
@@ -458,11 +461,25 @@ export async function beeperSend(options, { preSendCheck = checkBeeperReply, rea
   if ((premise.decision === 'stop' && premiseMode(options.env || process.env) === 'warn') || premise.decision === 'warn' || premise.warned) {
     console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
   }
+  const viaGateway = beeperApi.resolveBeeperTarget({ env: { ...process.env, ORGIAST_HOME: home } }).via === 'gateway';
+  const held = guardGroboSend({ chatID, text, home, sender: os.hostname(), budgetCheck: !viaGateway, replyToMessageID: replyTo });
+  if (held) return held;
   writePreSendPass({ chatID, text, home });
   // 4. 送信
-  const result = await send(chatID, text, { ...(replyTo ? { replyToMessageID: replyTo } : {}), askTickets: options.askTickets || [],
-    premiseSources: options.premiseSources || [], premiseRechecked: options.premiseRechecked }, { env: { ...process.env, ORGIAST_HOME: home } });
+  let result;
+  try {
+    result = await send(chatID, text, { ...(replyTo ? { replyToMessageID: replyTo } : {}), askTickets: options.askTickets || [],
+      premiseSources: options.premiseSources || [], premiseRechecked: options.premiseRechecked }, { env: { ...process.env, ORGIAST_HOME: home } });
+  } catch (error) {
+    if (viaGateway && error instanceof BeeperApiError && error.status === 429 && error.data?.error === 'grobo_budget_hold') {
+      holdGroboSend({ chatID, text, sender: os.hostname(), ratio: error.data.ratio, resetAt: error.data.resetAt, replyToMessageID: replyTo, home });
+      throw Object.assign(new Error(`grobo_budget_hold: ratio=${error.data.ratio} resetAt=${error.data.resetAt}`), { exitCode: 75 });
+    }
+    throw error;
+  }
 
+  if (result?.suppressed) return result;
+  if (result?.pendingMessageID && !viaGateway) recordGroboAccepted({ chatID, text, sender: os.hostname(), messageID: result.pendingMessageID, home });
   if (!result || !result.pendingMessageID) {
     throw Object.assign(new Error('送信結果に pendingMessageID がありません'), { exitCode: 3 });
   }
@@ -589,6 +606,10 @@ export async function main(args = process.argv.slice(2), deps = {}) {
     const imageNotes = val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {};
     const intendedChanges = args.flatMap((v, i) => v === '--intended-change' && args[i + 1] ? [args[i + 1]] : []);
     const result = await beeperSend({ chatID, bodyFile, replyTo, queueID, receiptID, home, imageNotes, saveDir: val('--save-dir'), intendedChanges, internalOptIn, askTickets, premiseSources, premiseRechecked }, deps);
+    if (result?.suppressed === 'budget_hold') {
+      console.error(`grobo_budget_hold: ratio=${result.ratio} resetAt=${result.resetAt}`);
+      return 75;
+    }
     console.log(JSON.stringify(result));
     return result.ok ? 0 : 3;
   } catch (err) {

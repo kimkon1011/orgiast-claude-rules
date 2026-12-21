@@ -210,10 +210,10 @@ test('buildModelUsageSection: 当日の記録があるとき、節が作られ�
   assert.ok(result.includes('## 実行モデル記録（当日）'), '見出しがある');
   assert.ok(result.includes('- 件数: 2'), '件数2');
   assert.ok(result.includes('モデル=opus'), 'モデル表記が出る');
-  assert.ok(result.includes('安いAIに回した: はい: DeepSeek'), '安いAI行が出る');
+  assert.ok(result.includes('安いAIに回したか: はい: DeepSeek'), '安いAI行が出る');
 });
 
-test('buildModelUsageSection: cheapAI が空の行は「未記載」として数えられる', async (t) => {
+test('buildModelUsageSection: cheapAI が空の起動行は実行中として数えられる', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const jsonlPath = join(dir, 'model-usage.jsonl');
@@ -223,7 +223,7 @@ test('buildModelUsageSection: cheapAI が空の行は「未記載」として数
     '',
   ].join('\n'), 'utf8');
   const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
-  assert.ok(result.includes('安いAIに回したか: この記録には未記載'), '未記載行が出る');
+  assert.ok(result.includes('- 実行中（終了時に確定）: 1件'));
   assert.ok(result.includes('安いAI欄の未記載: 1件'), '未記載1件と出る');
 });
 
@@ -555,4 +555,71 @@ for (const forbidden of [false, true]) test(`ルートフォールバック: ${f
   assert.deepEqual(capturedFiles, [{ name: 'data-011__a__file.txt', parents: ['parent-id'] }]);
   assert.equal(folderQueries.length, 1, 'data-011 の検索だけを送る');
   assert.ok(folderQueries[0].includes("name='data-011'"));
+});
+
+function usageFixture(t, rows) {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'model-usage.jsonl');
+  writeFileSync(path, rows.map(row => typeof row === 'string' ? row : JSON.stringify(row)).join('\n'));
+  return buildModelUsageSection('2026-12-21 09:17:31 JST', path);
+}
+const usageStart = (path, hour = '00') => ({ ts: `2026-12-21T${hour}:00:00Z`, kind: 'start', case: path, model: 'opus', reason: path, cheapAI: '実行中（終了時に確定）' });
+const usageEnd = (path, cheapAI, hour = '00') => ({ ts: `2026-12-21T${hour}:10:00Z`, kind: 'delegation', case: path, summary: 'なし（Claude のみ）', counts: {}, ...(cheapAI ? { cheapAI } : {}) });
+
+test('buildModelUsageSection: 壊れた起動JSONと正しい終了JSONを結合', t => {
+  const result = usageFixture(t, [
+    String.raw`{"ts":"2026-12-21T00:00:00Z","model":"opus","case":"C:\Users\kimko\order-a"}`,
+    usageEnd('c:\\users\\kimko\\order-a', '回した: codex-do×2'),
+  ]);
+  assert.equal(result.split('\n').filter(line => line.includes('モデル=')).length, 1);
+  assert.ok(result.includes('モデル=opus 安いAIに回したか: 回した: codex-do×2'));
+  assert.ok(result.includes('- 件数: 1'));
+  assert.ok(result.includes('- 安いAI欄の未記載: 0件（0件）'));
+});
+test('buildModelUsageSection: 旧形式の委譲0件は理由未記載', t => {
+  const result = usageFixture(t, [usageStart('a'), usageEnd('a')]);
+  assert.ok(result.includes('- 件数: 1'));
+  assert.ok(result.includes('回さない（理由: 記録なし・旧形式）'));
+  assert.ok(result.includes('- 安いAI欄の未記載: 1件'));
+});
+test('buildModelUsageSection: 起動だけなら実行中で未記載にはしない', t => {
+  const result = usageFixture(t, [usageStart('a')]);
+  assert.ok(result.includes('- 件数: 1'));
+  assert.ok(result.includes('- 実行中（終了時に確定）: 1件'));
+  assert.ok(result.includes('- 安いAI欄の未記載: 0件（0件）'));
+});
+test('buildModelUsageSection: 別caseの交互の記録を正しく結合', t => {
+  const result = usageFixture(t, [usageStart('a'), usageStart('b'), usageEnd('b', '回さない（読み取りのみ）'), usageEnd('a', '回した: groq×1')]);
+  assert.ok(result.includes('安いAIに回したか: 回した: groq×1 作業=a'));
+  assert.ok(result.includes('安いAIに回したか: 回さない（読み取りのみ） 作業=b'));
+  assert.ok(result.includes('- 件数: 2'));
+  assert.ok(result.includes('- 安いAI欄の未記載: 0件（0件）'));
+});
+test('buildModelUsageSection: 同じcaseの再実行は時刻順に一対一で結合', t => {
+  const result = usageFixture(t, [usageEnd('a', '回した: groq×1', '01'), usageStart('a', '01'), usageEnd('a', '回さない（読み取りのみ）'), usageStart('a')]);
+  const records = result.split('\n').filter(line => line.includes('モデル='));
+  assert.equal(records.length, 2);
+  assert.ok(records[0].includes('回さない（読み取りのみ）'));
+  assert.ok(records[1].includes('回した: groq×1'));
+});
+test('buildModelUsageSection: 単独終了行と前日起動の当日終了を区別', t => {
+  const result = usageFixture(t, [
+    { ...usageStart('previous'), ts: '2026-12-20T14:59:00Z' },
+    usageEnd('previous', '回した: groq×1'),
+    usageEnd('orphan', '回さない（読み取りのみ）'),
+  ]);
+  assert.ok(result.includes('- 件数: 1'));
+  assert.ok(result.includes('モデル=不明 安いAIに回したか: 回さない（読み取りのみ）'));
+  assert.ok(!result.includes('groq'));
+});
+test('buildModelUsageSection: 旧形式の委譲あり、STATUS未記載、不明を集計', t => {
+  const result = usageFixture(t, [
+    { ...usageEnd('old'), summary: 'groq×1', counts: { groq: 1 } },
+    usageEnd('missing', '回さない（理由: STATUS.md に未記載・会話ログに委譲呼び出し0件）'),
+    usageEnd('unknown', '回したか不明（記録なし）'),
+  ]);
+  assert.ok(result.includes('回した: groq×1'));
+  assert.ok(result.includes('- 件数: 3'));
+  assert.ok(result.includes('- 安いAI欄の未記載: 2件'));
 });

@@ -84,25 +84,55 @@ export function buildModelUsageSection(acquired, jsonlPath) {
   const jsonl = jsonlPath || join(homedir(), 'gb-reports', 'model-usage.jsonl');
   const lines = [];
   lines.push('## 実行モデル記録（当日）');
-  let count = 0; let blankCount = 0;
+  let count = 0; let blankCount = 0; let runningCount = 0;
+  const rows = [];
+  const running = '実行中（終了時に確定）';
   if (existsSync(jsonl)) {
     for (const line of readFileSync(jsonl, 'utf8').split(/\r?\n/)) {
       if (!line.trim()) continue;
+      const casePattern = /"case"\s*:\s*"([^"]*)"/;
+      const caseKey = (line.match(casePattern)?.[1] || '').replace(/\\\\/g, '\\').toLowerCase();
       let row;
-      try { row = JSON.parse(line.replace(/^﻿/, '').replace(/"case":"[^"]*"/g, '"case":""')); } catch { continue; }
-      const dt = row.ts ? nowJst(new Date(row.ts)) : '';
-      if (!dt.startsWith(today)) continue;
-      count += 1;
-      const model = row.model || '不明';
-      const cheap = row.cheapAI || row.delegatedTo || row.cheap;
-      if (!cheap || String(cheap).trim() === '') blankCount++;
-      const cheapText = cheap ? `安いAIに回した: ${String(cheap).slice(0, 80)}` : '安いAIに回したか: この記録には未記載';
-      const why = row.reason ? ` 作業=${String(row.reason).slice(0, 80)}` : '';
-      lines.push(`- ${dt} モデル=${model} ${cheapText}${why}`);
+      try { row = JSON.parse(line.replace(/^﻿/, '').replace(casePattern, '"case":""')); } catch { continue; }
+      const time = Date.parse(row.ts);
+      if (!Number.isFinite(time)) continue;
+      rows.push({ row, caseKey, time });
     }
   }
+  const delegations = rows.filter(entry => entry.row.kind === 'delegation').sort((a, b) => a.time - b.time);
+  const used = new Set();
+  const executions = rows.filter(entry => entry.row.kind !== 'delegation').sort((a, b) => a.time - b.time).map(start => {
+    const end = start.caseKey && delegations.find(entry => !used.has(entry) && entry.caseKey === start.caseKey && entry.time >= start.time);
+    if (end) used.add(end);
+    return { start, end };
+  });
+  for (const end of delegations) {
+    if (!used.has(end)) executions.push({ start: end, end });
+  }
+  executions.sort((a, b) => a.start.time - b.start.time);
+  for (const { start, end } of executions) {
+    const row = start.row;
+    const dt = nowJst(new Date(start.time));
+    if (!dt.startsWith(today)) continue;
+    count++;
+    let cheap;
+    if (end) {
+      cheap = end.row.cheapAI || (Object.values(end.row.counts || {}).some(value => value > 0)
+        ? `回した: ${end.row.summary || ''}` : '回さない（理由: 記録なし・旧形式）');
+    } else {
+      cheap = row.cheapAI || row.delegatedTo || row.cheap || running;
+    }
+    cheap = String(cheap);
+    if (cheap === running) runningCount++;
+    else if (!/回した(?!か不明)|回さない（[^）\s]+/.test(cheap) || /記録なし・旧形式|STATUS\.md に未記載/.test(cheap)) blankCount++;
+    const cheapText = `安いAIに回したか: ${cheap.slice(0, 80)}`;
+    const model = String(row.model || '不明').slice(0, 80);
+    const why = row.reason ? ` 作業=${String(row.reason).slice(0, 80)}` : '';
+    lines.push(`- ${dt} モデル=${model} ${cheapText}${why}`);
+  }
   lines.push(`- 件数: ${count}`);
-  lines.push(`- 安いAI欄の未記載: ${blankCount}件${blankCount === 0 ? '（0件）' : '（起動時記録に理由が入っていない行がある）'}`);
+  lines.push(`- 安いAI欄の未記載: ${blankCount}件${blankCount === 0 ? '（0件）' : '（終了時記録に回した／回さない理由が入っていない行がある）'}`);
+  if (runningCount > 0) lines.push(`- 実行中（終了時に確定）: ${runningCount}件`);
   return lines.join('\n');
 }
 

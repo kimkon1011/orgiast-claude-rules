@@ -124,6 +124,7 @@ test('from-order CLI はJSONを1行出し不足時は台帳を作らない', asy
 });
 
 const q9 = () => JSON.parse(fs.readFileSync(new URL('./test-fixtures/send-ledger/q9-replay.json', import.meta.url), 'utf8'));
+const k097 = () => JSON.parse(fs.readFileSync(new URL('./test-fixtures/send-ledger/k097-replay.json', import.meta.url), 'utf8'));
 const temp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
 
 test('unresolved address hands off silently at 30 minutes and first alerts at 60', async () => {
@@ -215,6 +216,79 @@ test('Q9 replay: approved -> blocked -> fuwa + inbox + exact post -> unsent60 ->
   assert.equal(posts[0].text, buildKimPost(blocked, 'blocked', q9().timeline[1].at));
   assert(output.some(line => /approved/.test(line))); assert(output.some(line => /GATE_BLOCKED/.test(line))); assert(output.some(line => /unsent60/.test(line)));
   assert.match(renderStatus(result.state, clock('20:05')), /sent_verified（解消）/);
+});
+test('事故#97 replay: 社内送信指示を1件だけ登録し30分で実績なしを通知する', async () => {
+  const result = await replay(k097(), cfg, () => {}), entries = itemsOf(result.state);
+  assert.equal(entries.length, 1);
+  const entry = entries[0];
+  assert.equal(entry.sendInstruction.recipientName, '伊藤');
+  assert.equal(entry.sendInstruction.recipientClass, 'internal_1to1');
+  assert.equal(entry.sendInstruction.mode, 'send_now');
+  assert(entry.escalations.some(e => e.target === 'fuwa' && e.cause === 'send_instruction'));
+  assert(result.effects.some(e => e.type === 'write' && e.file.includes(entry.id)));
+  const post = result.effects.find(e => e.type === 'post' && e.sendLedgerGate.stages[entry.id] === 'send_instruction');
+  assert(post); assert.match(post.text, /伊藤さんへの送信の指示（08:50）から/);
+  assert(result.effects.some(e => e.type === 'inbox' && e.stage === 'send_instruction'));
+  assert(Date.parse(post.at) < Date.parse('2026-12-19T10:26:00+09:00'));
+});
+test('事故#97 replay: 10:26の苦情を承認として引き継ぎ10:30には送信指示通知を増やさない', async () => {
+  const fixture = structuredClone(k097());
+  fixture.timeline.push({ at: '2026-12-19T10:30:00+09:00', action: 'watch' });
+  const result = await replay(fixture, cfg, () => {}), entries = itemsOf(result.state);
+  assert.equal(entries.length, 2);
+  const instruction = entries.find(e => e.approval.approvalMessageID === 'instruction-0850');
+  const complaint = entries.find(e => e.approval.approvalMessageID === 'complaint-1026');
+  assert.equal(instruction.status, 'superseded');
+  assert.equal(complaint.status, 'approved');
+  assert.equal(complaint.sendInstruction, undefined);
+  const notices = result.effects.filter(e => e.sendLedgerGate?.stages?.[instruction.id] === 'send_instruction');
+  assert.deepEqual(notices.filter(e => e.type === 'post').map(e => e.at), [
+    '2026-12-19T09:25:00+09:00',
+    '2026-12-19T10:25:00+09:00',
+  ]);
+  assert(!notices.some(e => e.at === '2026-12-19T10:30:00+09:00' && ['post', 'inbox'].includes(e.type)));
+  assert.equal(entries.filter(e => e.status !== 'superseded').length, 1);
+});
+test('事故#97 replay: 社内名簿の捨てる処理より明示的な送信指示を優先する', async () => {
+  const fixture = structuredClone(k097());
+  fixture.config.internalRecipients = { lineDisplayNames: ['伊藤 和晃', '伊藤'] };
+  const result = await replay(fixture, cfg, () => {}), entries = itemsOf(result.state);
+  assert.equal(entries.length, 1);
+  assert(entries[0].sendInstruction);
+  assert(result.effects.some(e => e.type === 'post' && e.at === '2026-12-19T09:25:00+09:00'
+    && e.sendLedgerGate?.stages?.[entries[0].id] === 'send_instruction'));
+
+  const s = scenario(), internalCfg = { ...cfg, internalRecipients: fixture.config.internalRecipients };
+  const discarded = await registerApproval(s.state, { ...s.input, toName: '伊藤' }, internalCfg, s.deps, clock('08:00'));
+  assert.equal(discarded, null);
+  assert.equal(itemsOf(s.state).length, 0);
+});
+test('事故#97 replay反例: 文面の提示依頼だけでは送信指示を登録しない', async () => {
+  const fixture = structuredClone(k097());
+  fixture.messages[0].text = '伊藤さんに送る文面を作って見せて';
+  const result = await replay(fixture, cfg, () => {});
+  assert.equal(itemsOf(result.state).filter(e => e.sendInstruction).length, 0);
+  assert.equal(result.effects.filter(e => ['post', 'inbox'].includes(e.type)
+    && Object.values(e.sendLedgerGate?.stages ?? {}).includes('send_instruction')).length, 0);
+});
+test('事故#97 replay反例: 社外宛て指示は全文確認待ちで即送信扱いにしない', async () => {
+  const fixture = structuredClone(k097());
+  fixture.messages[0].text = '山田商事の佐藤様にメールで見積の件を伝えて';
+  const result = await replay(fixture, cfg, () => {});
+  const instructions = itemsOf(result.state).filter(e => e.sendInstruction);
+  assert.equal(instructions.length, 1);
+  assert.equal(instructions[0].sendInstruction.recipientClass, 'external');
+  assert.equal(instructions[0].sendInstruction.mode, 'present_first');
+  const post = result.effects.find(e => e.type === 'post'
+    && e.sendLedgerGate?.stages?.[instructions[0].id] === 'send_instruction');
+  assert(post); assert.match(post.text, /全文の確認（送信カード）待ちです。/);
+  assert.doesNotMatch(post.text, /ふわが送ります/);
+});
+test('事故#97 replay反例: グループ宛て指示は即送信の区分にしない', async () => {
+  const fixture = structuredClone(k097());
+  fixture.messages[0].text = '制作グループに明日の集合時間を伝えて';
+  const result = await replay(fixture, cfg, () => {});
+  assert.equal(itemsOf(result.state).filter(e => e.sendInstruction).length, 0);
 });
 test('Tango-style readback precedes alerts, and counterfactual posts once in active quiet-hour chat', async () => {
   for (const alreadySent of [true, false]) {

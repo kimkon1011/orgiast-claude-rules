@@ -28,6 +28,7 @@ import { loadCorrections, recordCorrection, extractLedgerRefs } from './lib/ledg
 import { detectTarget, checkPremiseSources, formatPremiseFinding, PREMISE_EXAMPLE } from './lib/premise-source-check.mjs';
 import { checkCorrectionHead } from './lib/correction-head-check.mjs';
 import { createPremiseJudge } from './lib/premise-check.mjs';
+import { watchPromises, promiseChatIo } from './lib/promise-chat-watch.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -315,8 +316,8 @@ export function renderStatus(state, mirror, now = new Date()) {
   return `# approval-chat-watch 状態\n今日の LLM 使用 ${usage}/${budget}・保留 ${state.deferredCount || 0}件\n未決: ${open.length}件\n判定保留: ${state.deferredCount || 0}件\n登録漏れ: ${open.filter(x => x.registration === 'missing').length}件\n日次上限で停止: ${blocked}件\n事故候補: ${(state.incidents || []).length}件\n台帳の写し: ${mirror ? 'あり' : 'なし'}\n`;
 }
 
-function event(dir, row) { append(path.join(dir, 'approval-chat-watch', 'events.jsonl'), JSON.stringify(row) + '\n'); }
-function pushBatch(dir, rows, now) {
+function defaultEvent(dir, row) { append(path.join(dir, 'approval-chat-watch', 'events.jsonl'), JSON.stringify(row) + '\n'); }
+function defaultPushBatch(dir, rows, now) {
   if (!rows.length) return;
   const file = path.join(dir, 'push-outbox', `approval-chat-${perDayKey(now)}.md`);
   append(file, `\n## ${jst(now)}｜${rows.length}件\n${rows.map(({ item, reason }) => `- ${item.id} ${item.title}｜${reason}｜崩れる期限: ${item.deadlineAt ? jst(item.deadlineAt) : '未記入'}`).join('\n')}\n`);
@@ -360,9 +361,17 @@ async function findRegistration(item, messages, now, config, decisions) {
 }
 
 export async function processBatch(messages, { state, now, config, reports, post = false, postSuppressed = false, deps = {} }) {
+  const event = deps.event ?? defaultEvent;
+  const pushBatch = deps.pushBatch ?? defaultPushBatch;
   const all = messages.map(normalize).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
   const decisions = deps.decisions;
   const result = { asks: 0, registrationMissing: 0, posts: 0, incidents: 0 };
+  // 承認待ちの LLM 判定が保留でも、期限の受付と仕組み照合は独立して進める。
+  const promises = deps.promiseIo ? await watchPromises(all, { state, now, config, io: deps.promiseIo, post, postSuppressed })
+    : { registered: [], checks: [], posts: 0, attempts: 0, problems: [] };
+  result.promises = promises;
+  result.posts += promises.posts;
+  for (const checked of promises.checks) event(reports, { at: new Date(now).toISOString(), type: 'mechanism-claim-check', ...checked });
   const blockedChats = new Set();
   state.cursors ||= {};
   state.deferredCount = 0;
@@ -579,7 +588,7 @@ export async function processBatch(messages, { state, now, config, reports, post
     }
   }
 
-  let postBudget = config.maxPostsPerRun;
+  let postBudget = config.maxPostsPerRun - promises.attempts;
   const day = perDayKey(now);
   state.postsPerDay ||= {};
   state.repeatPostsPerDay ||= {};
@@ -681,7 +690,8 @@ export async function processBatch(messages, { state, now, config, reports, post
     const stages = Object.fromEntries(rows.map(row => [row.item.id, row.stage]));
     const text = buildApprovalPost(ordered, now), at = new Date(now).toISOString();
     if (post) {
-      saveJson(path.join(reports, 'approval-chat-watch', 'state.json'), state);
+      if (deps.saveState) await deps.saveState(state);
+      else saveJson(path.join(reports, 'approval-chat-watch', 'state.json'), state);
       try {
         await (deps.beeperSend || beeperSend)({ chatID, home: deps.home || os.homedir(), env: deps.env || process.env, text,
           approvalGate: { awIds: ordered.map(item => item.id), stages } });
@@ -827,8 +837,14 @@ export async function runOnce(args, deps = {}) {
   const messages = selectRunMessages(discoveredMessages, { initial: isInitialRun, now, lookbackMinutes: config.initialLookbackMinutes });
   const decisions = deps.decisions || createDecisionEngine({ config, cacheFile: path.join(reports, 'approval-chat-watch', 'cache.json'), llm: deps.llm, llm2: deps.llm2, maxCalls: config.maxLlmCallsPerRun, createJudge: deps.createJudge });
   const postingDisabled = config.post === false || env.APPROVAL_CHAT_WATCH_POST === 'off';
+  const addInbox = deps.addInbox || (async item => addItem(deps.home || os.homedir(), { kind: 'info', source: 'approval-chat-watch', dedupeKey: item.dedupeKey || `approval-chat:${item.id}:s4`, text: item.inboxText || `${item.id} ${item.title}` }));
+  const promiseIo = deps.promiseIo ?? promiseChatIo({
+    getDrive: async () => { const { driveDeps } = await import('./order-pickup-watch.mjs'); return driveDeps(); },
+    send: options => (deps.beeperSend || beeperSend)({ ...options, home: deps.home || os.homedir(), env }),
+    inbox: (text, key) => addInbox({ id: key, dedupeKey: key, inboxText: text }),
+  });
   await processBatch(messages, { state, now: now.getTime(), config, reports, post: args.post && !postingDisabled, postSuppressed: postingDisabled,
-    deps: { ...deps, decisions, home: deps.home, env, addInbox: deps.addInbox || (async item => addItem(deps.home || os.homedir(), { kind: 'info', source: 'approval-chat-watch', dedupeKey: item.dedupeKey || `approval-chat:${item.id}:s4`, text: item.inboxText || `${item.id} ${item.title}` })) } });
+    deps: { ...deps, decisions, home: deps.home, env, addInbox, promiseIo } });
   publish(reports, state, now);
   try { auditInterim({ reports, now }); } catch (error) { console.error(`暫定ルール監査に失敗: ${error.message}`); }
   return 0;
@@ -852,7 +868,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
     const file = path.join(reports, 'approval-chat-watch', 'state.json'), state = loadState(file), item = state.items[id];
     if (!item) throw new Error('AW-ID が見つかりません');
     item.status = 'resolved'; item.resolvedBy = by; item.resolvedAt = new Date().toISOString();
-    event(reports, { at: item.resolvedAt, type: 'resolved-manual', awId: id, by }); publish(reports, state, new Date()); return 0;
+    defaultEvent(reports, { at: item.resolvedAt, type: 'resolved-manual', awId: id, by }); publish(reports, state, new Date()); return 0;
   }
   if (cmd === 'status') {
     const reports = val('--reports') || resolveReports({ env: deps.env || process.env, home: deps.home });

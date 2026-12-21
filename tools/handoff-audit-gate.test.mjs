@@ -231,3 +231,20 @@ test('llm-ask.mjs は --prompt-file を実装している（askCli の前提）'
   assert.match(src, /--prompt-file/);
   assert.match(src, /readFileSync\(promptFile/);
 });
+
+test('askCli の exit 75 は rate-capped として監査を打ち切る', async t => {
+  const home = fixture(t);
+  const calls = [];
+  const ask = options => askCli(options, {
+    tmpDir: home,
+    exec(cmd, args, opts, callback) {
+      calls.push(options.provider);
+      callback(Object.assign(new Error('cap'), { code: 75 }));
+    },
+  });
+  const result = await requestAudit('x', { home, ask, providers: ['deepseek', 'openrouter'] });
+  assert.deepEqual(calls, ['deepseek']);
+  assert.equal(result.verdict, 'audit-unavailable');
+  assert.equal(result.error, 'rate_capped');
+  assert.equal(result.provider, 'deepseek');
+});

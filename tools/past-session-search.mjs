@@ -25,12 +25,12 @@ export function parseArgs(argv) {
   return options;
 }
 
-async function *walkJsonl(root) {
+async function *walkJsonl(root, { skip = new Set() } = {}) {
   let entries;
   try { entries = await fs.promises.readdir(root, { withFileTypes: true }); } catch { return; }
   for (const entry of entries) {
     const file = path.join(root, entry.name);
-    if (entry.isDirectory()) yield *walkJsonl(file);
+    if (entry.isDirectory() && !skip.has(path.resolve(file).toLowerCase())) yield *walkJsonl(file, { skip });
     else if (entry.isFile() && entry.name.endsWith('.jsonl')) yield file;
   }
 }
@@ -94,19 +94,29 @@ async function inspectFile(file, location, options) {
 export async function searchSessions(options, { home = process.env.ORGIAST_HOME || os.homedir() } = {}) {
   const counts = Object.fromEntries(LOCATIONS.map(([name]) => [name, 0]));
   const matches = [], excluded = new Set(), seenFiles = new Set();
+  const candidates = [];
+  const deletedRoot = path.resolve(home, '.claude', 'projects', '_deleted-backup').toLowerCase();
   for (const [location, relative] of LOCATIONS) {
-    for await (const file of walkJsonl(path.join(home, relative))) {
+    const skip = location === 'projects' ? new Set([deletedRoot]) : new Set();
+    for await (const file of walkJsonl(path.join(home, relative), { skip })) {
       const resolved = path.resolve(file).toLowerCase();
       if (seenFiles.has(resolved)) continue;
       seenFiles.add(resolved); counts[location]++;
       const nameId = path.basename(file, '.jsonl');
       if (options.exclude && nameId === options.exclude) { excluded.add(nameId); continue; }
+      candidates.push({ file, location });
+    }
+  }
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(8, candidates.length) }, async () => {
+    while (next < candidates.length) {
+      const { file, location } = candidates[next++];
       const match = await inspectFile(file, location, options);
       if (!match) continue;
       if (options.exclude && match.sessionId === options.exclude) excluded.add(match.sessionId);
       else matches.push(match);
     }
-  }
+  }));
   matches.sort((a, b) => String(b.lastTimestamp || '').localeCompare(String(a.lastTimestamp || '')));
   return { terms: options.terms, mode: options.all ? 'file' : 'line', matches, scope: { ...counts, total: Object.values(counts).reduce((a, b) => a + b, 0) }, excluded: excluded.size };
 }

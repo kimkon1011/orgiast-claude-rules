@@ -707,7 +707,7 @@ try {
     exit 2
   }
   $minFreeBytes = $MinFreeGB * 1GB
-  $stagingDrive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($stagingDir))
+  $stagingDrive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($script:stagingDir))
   $zipDrive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($localZip))
   # 同じドライブは合算し、別ドライブに退避する場合も C: を監視する。
   $writes = @{ 'C:\' = 0L }

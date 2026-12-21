@@ -61,7 +61,10 @@ export async function main([command, ...args], {
     const [header] = await read(id, "'必読'!A1:B1");
     const version = header?.find(cell => /^版: \S/.test(cell));
     if (!version) throw new Error('必読の版が不明です');
-    if (!values.force && version === meta.version) {
+    // タブを増やした直後は版が据え置きでも写しが足りないので、形が合うときだけ確認で済ませる。
+    const sameShape = Array.isArray(meta.tabs) && meta.tabs.length === tabs.length &&
+      meta.tabs.every((tab, i) => tab === tabs[i]) && !!meta.rowCounts;
+    if (!values.force && version === meta.version && sameShape) {
       meta.lastCheckAt = at;
       if (!meta.ok) Object.assign(meta, { ok: true, lastError: null, consecutiveFailures: 0 });
       writeAtomic(file, meta);

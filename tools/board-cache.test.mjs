@@ -43,6 +43,17 @@ test('同版なら版だけ確認し、変更時と強制時に全タブを各1�
   }
 });
 
+test('版が同じでも写しのタブが足りなければ全タブを取り直す', async () => {
+  const { calls, opts, run, json } = fixture();
+  fs.writeFileSync(path.join(opts.dir, 'meta.json'), JSON.stringify(
+    { version: '版: 1', fetchedAt: '2026-11-30T00:00:00.000Z', lastCheckAt: '2026-11-30T00:00:00.000Z',
+      ok: true, lastError: null, tabs: ['必読', '憲法', '業務の目次', '決まり'] }), 'utf8');
+  await run('refresh');
+  assert.deepEqual(calls, ["'必読'!A1:B1", ...tabCalls]);
+  assert.deepEqual(json('meta').tabs, tabs);
+  assert.deepEqual(Object.keys(json('meta').rowCounts), tabs);
+});
+
 test('status の出力に11タブの行数が含まれる', async () => {
   const { output, run } = fixture();
   await run('refresh');

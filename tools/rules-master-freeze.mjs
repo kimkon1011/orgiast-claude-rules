@@ -36,17 +36,26 @@ export const defaultGit = {
   },
 };
 
-// 追加行(+)のうち ## 以上の見出しだけを拾う。+++ はファイルヘッダなので除く。
+function headingTitle(line) {
+  const match = line.match(/^ {0,3}(#{2,6})[\t ]+(.+?)[\t ]*$/);
+  return match ? match[2].replace(/[\t ]+#+[\t ]*$/, '').trim() : '';
+}
+
+// 追加行(+)のうち ## 以上の見出しだけを拾う。+++/--- はファイルヘッダなので除く。
+// 同じ題名が削除行(-)にもあるものは、節の移動・体裁直しなので新規とみなさない。
 export function addedHeadings(diffText) {
   const titles = [];
+  const removed = new Set();
   for (const line of String(diffText).replace(/\r\n?/g, '\n').split('\n')) {
-    if (!line.startsWith('+') || line.startsWith('+++')) continue;
-    const match = line.slice(1).match(/^ {0,3}(#{2,6})[\t ]+(.+?)[\t ]*$/);
-    if (!match) continue;
-    const title = match[2].replace(/[\t ]+#+[\t ]*$/, '').trim();
-    if (title && !titles.includes(title)) titles.push(title);
+    const sign = line[0];
+    if (sign !== '+' && sign !== '-') continue;
+    if (line.startsWith('+++') || line.startsWith('---')) continue;
+    const title = headingTitle(line.slice(1));
+    if (!title) continue;
+    if (sign === '-') removed.add(title);
+    else if (!titles.includes(title)) titles.push(title);
   }
-  return titles;
+  return titles.filter(title => !removed.has(title));
 }
 
 // 現在の正本で同じ題名の節を探し、本文（次の同レベル以上の見出しの直前まで）に R番号があるか見る。
@@ -61,17 +70,18 @@ export function checkFreeze(masterText, diffText) {
   }
   const added = [];
   const violations = [];
+  const notFound = [];
   for (const title of addedHeadings(diffText)) {
     const sections = byTitle.get(title);
-    // 追加後に消された・題名が変わった節は、現在の正本に無いので対象外。
-    if (!sections?.length) continue;
+    // 追加後に消された・題名が変わった節は現在の正本に無いので対象外。見落としを隠さないよう記録は残す。
+    if (!sections?.length) { notFound.push(safeDisplay(title)); continue; }
     const cited = sections.some(section =>
       boardRef.test(lines.slice(section.line - 1, section.end).join('\n')));
     const entry = { title: safeDisplay(title), line: sections[0].line, cited };
     added.push(entry);
     if (!cited) violations.push(entry);
   }
-  return { added, violations };
+  return { added, violations, notFound };
 }
 
 export async function main(args = process.argv.slice(2), {
@@ -103,8 +113,8 @@ export async function main(args = process.argv.slice(2), {
     return 0;
   }
 
-  const { added, violations } = checkFreeze(readMaster(), diffText);
-  emit({ ok: violations.length === 0, skipped: false, base, added, violations });
+  const { added, violations, notFound } = checkFreeze(readMaster(), diffText);
+  emit({ ok: violations.length === 0, skipped: false, base, added, violations, notFound });
   if (!violations.length) {
     log(`rules-master-freeze: OK（基準 ${base} / 追加された節 ${added.length}件、うち違反 0件）`);
     return 0;

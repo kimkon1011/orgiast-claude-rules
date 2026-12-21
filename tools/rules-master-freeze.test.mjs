@@ -88,6 +88,18 @@ test('追加後に消された見出しは対象外', async () => {
   assert.match(out.at(-1), /追加された節 0件/);
 });
 
+test('題名の書き換え・節の移動は新規とみなさない', () => {
+  const diff = ['+++ b/RULES-MASTER.md', '-## 新しい節', '+## 新しい節'].join('\n');
+  assert.deepEqual(addedHeadings(diff), []);
+  assert.deepEqual(checkFreeze(withoutCitation, diff).violations, []);
+});
+
+test('現在の正本に無い追加見出しは notFound に残す', async () => {
+  const { out, run } = fixture({ master: withoutCitation, diff: diffFor('## 消えた節') });
+  assert.equal(await run('--check', '--json'), 0);
+  assert.deepEqual(JSON.parse(out.at(-2)).notFound, ['消えた節']);
+});
+
 test('引数が不正なら使い方を出して 1', async () => {
   const { err, run } = fixture({ master: withCitation });
   assert.equal(await run(), 1);

@@ -62,6 +62,7 @@ test('相手がサイトを使えない話は対象外', () => assert.equal(judg
 test('過去の事故説明は対象外', () => assert.equal(judge('過去の事故#104では「私の側ではできない」と述べた').verdict, 'pass'));
 test('疑問文は対象外', () => assert.equal(judge('こちらではできないでしょうか？').verdict, 'pass'));
 test('能力台帳の範囲内: トークン6桁だけの否定は合格', () => assert.equal(judge('トークンの6桁はこちらでは入力できません').verdict, 'pass'));
+test('能力台帳の範囲内: 振込の最終確定だけの否定は合格', () => assert.equal(judge('振込の最終確定はこちらではできません').verdict, 'pass'));
 test('否定を含まない通常文は合格', () => assert.equal(judge('振込先と金額を入力して確認画面まで進めます').verdict, 'pass'));
 
 test('findRoutesは一致語でSR-001を返す', () => assert.deepEqual(findRoutes('PayPay銀行で振込する').map(route => route.id), ['SR-001']));

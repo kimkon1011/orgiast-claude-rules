@@ -15,7 +15,9 @@ function normalize(value) {
 function limitMatchesCannot(sentence, limit) {
   const text = normalize(sentence);
   const cannot = normalize(limit.cannot);
+  const cannotCore = normalize(String(limit.cannot).split(/[（(]/, 1)[0]);
   if (cannot && (text.includes(cannot) || cannot.includes(text.replace(/(?:こちら|私|AI|ブラウザ側|システム上)/g, '')))) return true;
+  if (cannotCore && text.includes(cannotCore)) return true;
   return /トークン/.test(sentence) && /6桁/.test(sentence) && /トークン/.test(limit.cannot) && /6桁/.test(limit.cannot);
 }
 

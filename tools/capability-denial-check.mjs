@@ -12,7 +12,7 @@ export function main(argv = process.argv.slice(2), io = {}) {
   if (i < 0 || !argv[i + 1]) throw new Error('--file <下書き> が必要です');
   const result = judge(fs.readFileSync(argv[i + 1], 'utf8'));
   if (result.verdict === 'pass') { (io.stdout || console.log)('能力の否定: 問題なし（合格）'); return 0; }
-  (io.stderr || console.error)(`[CAPABILITY-DENIAL] 差し戻し:\n${result.reasons.map(reason => `- ${reason}`).join('\n')}\n${RETRY_NOTE}`);
+  (io.stderr || console.error)(`[CAPABILITY-DENIAL] 差し戻し:\n${result.reasons.map(reason => reason.startsWith('- ') ? reason : `- ${reason}`).join('\n')}\n${RETRY_NOTE}`);
   return 2;
 }
 

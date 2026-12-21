@@ -80,7 +80,7 @@ export function main(argv = process.argv.slice(2), io = {}) {
   if (r.verdict === 'pass' && capability.verdict === 'pass') { (io.stdout || console.log)('確かめずに断定: なし（合格）'); return 0; }
   const blocks = [];
   if (r.verdict === 'rejected') blocks.push(`[UNVERIFIED-CLAIM] 差し戻し: ${r.note}\n` + r.reasons.map(x => `- ${x}`).join('\n'));
-  if (capability.verdict === 'rejected') blocks.push('[CAPABILITY-DENIAL]\n' + capability.reasons.map(x => `- ${x}`).join('\n'));
+  if (capability.verdict === 'rejected') blocks.push('[CAPABILITY-DENIAL]\n' + capability.reasons.map(x => x.startsWith('- ') ? x : `- ${x}`).join('\n'));
   (io.stderr || console.error)(blocks.join('\n'));
   return 2;
 }

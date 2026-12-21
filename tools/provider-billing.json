@@ -35,8 +35,13 @@
     "verified": true
   },
   "gemini": {
-    "autoTopUp": false,
+    "autoTopUp": true,
     "monthlyLimit": true,
-    "verified": true
+    "verified": true,
+    "autoTopUpJpy": 5000,
+    "autoTopUpThresholdJpy": 2000,
+    "monthlyCapJpy": 30000,
+    "billingAccount": "01912F-28468D-1F846D",
+    "note": "2026-12-08 payments-noreply「1か月の請求額の上限に達しました」でオートチャージ一時停止→前払い枯渇で HTTP 402（11/14・11/20 も同様）。出典: seisaku-team Gmail thread 1a2531d69890d478"
   }
 }

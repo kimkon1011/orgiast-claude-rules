@@ -4,8 +4,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { isEntry } from './is-entry.mjs';
 import { reports } from './lib/watch-files.mjs';
-import { command, RULES_ORIGIN_URL } from './lib/seat-github.mjs';
-import { publishSeatPr } from './pr-land.mjs';
+import { command, githubRepo } from './lib/seat-github.mjs';
+
+const DEFAULT_REPO_URL = 'https://github.com/kimkon1011/orgiast-board-snapshot.git';
+
+function isPrivate(run, url, error) {
+  try {
+    const name = githubRepo(url);
+    if (!name) throw new Error('BOARD_SNAPSHOT_REPO_URL が GitHub の URL ではありません');
+    const visibility = run('gh', ['api', 'repos/' + name, '--jq', '.visibility', '--hostname', 'github.com']);
+    if (visibility !== 'private') throw new Error(name + ' は private ではありません (' + visibility + ')');
+    return true;
+  } catch (e) {
+    error('写し先の非公開確認に失敗: ' + e.message);
+    return false;
+  }
+}
 
 function tsv(rows) {
   const escape = cell => String(cell ?? '').replaceAll('\\', '\\\\')
@@ -59,8 +73,9 @@ function writeSnapshot(repo, { files, meta }) {
 
 export async function main([action, ...args] = process.argv.slice(2), {
   dir = process.env.BOARD_CACHE_DIR || path.join(reports, 'board-cache'),
-  clone = path.join(os.homedir(), '.claude', 'board-snapshot-repo'),
-  now = new Date(), run = command, publishSeatPr: publish = publishSeatPr,
+  clone = path.join(os.homedir(), '.claude', 'board-snapshot-private'),
+  repoUrl = process.env.BOARD_SNAPSHOT_REPO_URL || DEFAULT_REPO_URL,
+  now = new Date(), run = command,
   log = console.log, error = console.error,
 } = {}) {
   const publishing = action === 'publish' && !args.length;
@@ -73,30 +88,37 @@ export async function main([action, ...args] = process.argv.slice(2), {
   catch (e) { error(e.message); return 2; }
   try {
     const repo = publishing ? clone : path.resolve(args[1]);
-    const day = now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }).replaceAll('-', '');
-    const branch = 'auto/board-snapshot-' + day;
     const git = (...argv) => run('git', argv, repo);
     if (publishing) {
+      if (!isPrivate(run, repoUrl, error)) return 2;
       if (!fs.existsSync(repo)) {
         fs.mkdirSync(path.dirname(repo), { recursive: true });
-        run('git', ['clone', RULES_ORIGIN_URL, repo], path.dirname(repo));
+        run('git', ['clone', repoUrl, repo], path.dirname(repo));
       }
-      if (!fs.existsSync(path.join(repo, '.git')) || git('remote', 'get-url', 'origin') !== RULES_ORIGIN_URL)
-        throw new Error('専用クローンの origin を確認できません');
+      // pushurl は取得元と異なる場合があり、複数指定すると全てに送信される。
+      if (!fs.existsSync(path.join(repo, '.git')) || git('remote', 'get-url', 'origin') !== repoUrl ||
+          git('remote', 'get-url', '--push', '--all', 'origin') !== repoUrl) {
+        error('専用クローンの origin または push 先が一致しません');
+        return 2;
+      }
       if (git('status', '--porcelain')) throw new Error('専用クローンに未コミットの変更があります');
-      git('fetch', 'origin', 'main');
-      git('checkout', '-B', branch, 'origin/main');
+      const refs = git('ls-remote', '--refs', 'origin');
+      if (!refs) {
+        git('checkout', '-B', 'main');
+      } else {
+        git('fetch', 'origin', 'main');
+        git('checkout', '-B', 'main', 'FETCH_HEAD');
+      }
     }
     if (!writeSnapshot(repo, snapshot)) { log('変化なし'); return 0; }
     if (publishing) {
-      const title = '作戦ボードの日次スナップショット ' + day;
-      git('add', '-A', '--', 'board-snapshot');
-      git('commit', '-m', title, '--', 'board-snapshot');
-      const pr = await publish({ cwd: repo, branch, title, body: '作戦ボードの写しを更新。取得日時 ' + snapshot.meta.fetchedAt,
-        run: (file, argv, options) => run(file, argv, repo, options) });
-      if (!pr) throw new Error('PR を公開できませんでした');
-      log(pr.url);
-    } else log('作戦ボードの写しを更新しました');
+      const { version, fetchedAt } = snapshot.meta;
+      git('add', 'board-snapshot');
+      git('commit', '-m', `board snapshot ${version} ${fetchedAt}`);
+      if (!isPrivate(run, repoUrl, error)) return 2;
+      git('push', 'origin', 'HEAD:main');
+    }
+    log('作戦ボードの写しを更新しました');
     return 0;
   } catch (e) { error(e.message); return 1; }
 }

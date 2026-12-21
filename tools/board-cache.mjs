@@ -6,7 +6,7 @@ import { isEntry } from './is-entry.mjs';
 import { reports, readJson, writeAtomic } from './lib/watch-files.mjs';
 
 const id = '1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU';
-const tabs = ['必読', '憲法', '業務の目次', '決まり'];
+const tabs = ['必読', '業務の目次', '決めてほしい', '憲法', '枠と残高', '数字', '使い方', '運用ナレッジ', '決まり', 'カイゼン', 'ログイン・アクセスノウハウ'];
 
 // 旧版を退避し、タブまたは最後のメタデータの保存失敗時に復元する。
 function publish(copies, file, meta) {
@@ -67,13 +67,16 @@ export async function main([command, ...args], {
       writeAtomic(file, meta);
     } else {
       const copies = new Map();
+      // 写しの行数を残し、実物と突き合わせられるようにする。
+      const rowCounts = {};
       // 後続タブでの認証・上限エラーで前回の写しを部分更新しない。
       for (const tab of tabs) {
         const rows = await read(id, `'${tab}'`);
         if (!Array.isArray(rows) || !rows.every(Array.isArray)) throw new Error(tab + ' の形式が不正');
         copies.set(tabFile(tab), rows);
+        rowCounts[tab] = rows.length;
       }
-      const next = { version, fetchedAt: at, lastCheckAt: at, ok: true, lastError: null, tabs };
+      const next = { version, fetchedAt: at, lastCheckAt: at, ok: true, lastError: null, tabs, rowCounts };
       publish(copies, file, next);
       meta = next;
     }

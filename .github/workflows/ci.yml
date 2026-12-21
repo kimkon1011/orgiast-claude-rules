@@ -22,6 +22,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # 凍結検査が基準コミット（origin/main）と比較できるよう全履歴を取る。
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -42,3 +45,9 @@ jobs:
 
       - name: Check rules master lint
         run: node tools/rules-master-lint.mjs --check
+
+      - name: Check rules master freeze
+        run: node tools/rules-master-freeze.mjs --check
+        env:
+          # push では base_ref が空なので、ツール側の既定（origin/main → HEAD~1）に落ちる。
+          FREEZE_BASE_REF: origin/${{ github.base_ref }}

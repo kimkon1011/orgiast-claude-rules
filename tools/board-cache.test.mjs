@@ -18,6 +18,9 @@ function fixture() {
   return { calls, output, opts, run, json };
 }
 
+const tabs = ['必読', '業務の目次', '決めてほしい', '憲法', '枠と残高', '数字', '使い方', '運用ナレッジ', '決まり', 'カイゼン', 'ログイン・アクセスノウハウ'];
+const tabCalls = tabs.map(tab => `'${tab}'`);
+
 test('同版なら版だけ確認し、変更時と強制時に全タブを各1回更新', async () => {
   const { calls, opts, run, json } = fixture();
   await run('refresh');
@@ -32,10 +35,21 @@ test('同版なら版だけ確認し、変更時と強制時に全タブを各1�
   for (const args of [[], ['--force']]) {
     calls.length = 0;
     await run('refresh', ...args);
-    assert.deepEqual(calls, ["'必読'!A1:B1", "'必読'", "'憲法'", "'業務の目次'", "'決まり'"]);
+    assert.deepEqual(calls, ["'必読'!A1:B1", ...tabCalls]);
     assert.equal(json('meta').version, '版: 2');
+    assert.deepEqual(json('meta').tabs, tabs);
+    assert.deepEqual(json('meta').rowCounts, Object.fromEntries(tabs.map(tab => [tab, 1])));
     for (const tab of json('meta').tabs) assert.deepEqual(json(tab), [['版: 2']]);
   }
+});
+
+test('status の出力に11タブの行数が含まれる', async () => {
+  const { output, run } = fixture();
+  await run('refresh');
+  assert.equal(await run('status'), 0);
+  const meta = JSON.parse(output.at(-1));
+  assert.deepEqual(Object.keys(meta.rowCounts), tabs);
+  assert.deepEqual(meta.tabs, tabs);
 });
 
 test('最後のタブで429でも旧版を保持し、4回で警告、同版の確認成功で復旧', async () => {
@@ -43,7 +57,7 @@ test('最後のタブで429でも旧版を保持し、4回で警告、同版の�
   await run('refresh');
   const read = opts.read;
   opts.read = async (_, range) => {
-    if (range === "'決まり'") throw new Error('429 rate limit');
+    if (range === tabCalls.at(-1)) throw new Error('429 rate limit');
     return [['版: 2']];
   };
   for (let i = 1; i <= 4; i++) {

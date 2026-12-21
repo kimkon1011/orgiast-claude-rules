@@ -2807,143 +2807,143 @@
   - L76286 全AIの定義 — 「すべてのAI」とは、次に動いているAIを指す。配布先は手元の接続一覧や teammate 一覧から作らず、この定義から作る。新しいAIを足したら、この定義にも…
   - L76294 配るときの手順 — 1. 配布先は、手元の一覧だけから作らない。必ず上の「全AIの定義」から作る。
   - L76303 今夜確定したルール — 1. 金さんからの依頼は、受けた時点で全部、依頼追跡台帳に書く。台帳: https://docs.google.com/spreadsheets/d/1-aTe…
-  - L76306 学会の締切管理 — <!-- end-rule-block -->
-  - L76317 金さんへの返事の前の点検（毎回） — 金さんに返事を出す前に、毎回次の3つを点検する。見つけた分は済ませてから返事する。
-  - L76326 ふわの点検項目 — ふわの点検項目に「ルールが全AIに届いているか」を入れる。済になっていない依頼の点検に加え、ルール配布の漏れも見る。
-- L76332 案件の進捗管理（2026-12-03 金さん承認） — <!-- end-rule-block --> ［手順: tools/followup-ledger.mjs, rules/followup-ledger.md］
-- L76350 グロボの直接実行 — <!-- end-rule-block --> ［手順: tools/grobo-exec-gate.mjs, rules/grobo-direct-work.md］
-- L76360 上限停止の自動再開 — <!-- end-rule-block --> ［手順: tools/case-limit-resume.mjs］
-- L76370 各PCへの配布と書き込み防止 — <!-- end-rule-block --> ［手順: tools/rules-canon-apply.mjs, tools/hooks/rule-write-guard.mjs, portable-knowhow/41_ルールの正本と全AIへの配布.md］
-- L76385 008から統合した個別ルール — <!-- end-rule-block --> ［手順: tools/drive-share.mjs, tools/lane-doctor.mjs, tools, tools/codex-do.mjs］
-  - L76395 feedback-aimitsu-report-to-satou-immediately — <!-- end-rule-block -->
-  - L76420 feedback-application-form-return-address — <!-- end-rule-block -->
-  - L76441 feedback-assign-team-rules-satou — <!-- end-rule-block -->
-  - L76466 feedback-booth-perse-chatgpt-designs — <!-- end-rule-block -->
-  - L76490 feedback-booth-perse-height-needs-geometry-base — <!-- end-rule-block -->
-  - L76512 feedback-c0039-individual-craftsmen-only — <!-- end-rule-block -->
-  - L76537 feedback-calendar-naming-rules — <!-- end-rule-block -->
-  - L76560 feedback-case-master-edit-ai-account — <!-- end-rule-block --> ［手順: tools/drive-share.mjs］
-  - L76583 feedback-case-materials-to-seisaku-folder — <!-- end-rule-block -->
-  - L76614 feedback-case-read-handoff-first — <!-- end-rule-block -->
-  - L76641 feedback-cheap-ai-down-fix-immediately — <!-- end-rule-block --> ［手順: tools/lane-doctor.mjs］
-  - L76670 feedback-cheap-code-enoent-means-missing-cwd — <!-- end-rule-block -->
-  - L76691 feedback-cheap-code-p-text-silent-stream-json — <!-- end-rule-block -->
-  - L76712 feedback-cheap-code-unrecognized-model-warning-harmless — <!-- end-rule-block -->
-  - L76737 feedback-cheap-first-false-merged-claim — <!-- end-rule-block -->
-  - L76762 feedback-check-existing-pr-before-delegate — <!-- end-rule-block -->
-  - L76783 feedback-check-job-applications-myself — <!-- end-rule-block -->
-  - L76810 feedback-check-main-before-delegate-stale-tool-copy — <!-- end-rule-block --> ［手順: tools］
-  - L76831 feedback-check-sent-before-send-parallel-sessions — <!-- end-rule-block -->
-  - L76852 feedback-claude-resume-via-codex-do-needs-home — <!-- end-rule-block -->
-  - L76873 feedback-client-files-not-in-temp — <!-- end-rule-block -->
-  - L76903 feedback-codex-do-bg-timeout-kills — <!-- end-rule-block -->
-  - L76924 feedback-codex-do-cheap-first-unreliable-for-design — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
-  - L76959 feedback-codex-do-cursor-agent-kim-inbox-wrong-home — <!-- end-rule-block -->
-  - L76984 feedback-codex-do-cwd-worktree-not-nightly-repo — <!-- end-rule-block -->
-  - L77009 feedback-codex-do-deepseek-timeout-env-override — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
-  - L77035 feedback-codex-do-investigate-cannot-read-files — <!-- end-rule-block -->
-  - L77056 feedback-codex-do-spec-side-effects-block-fallback — <!-- end-rule-block -->
-  - L77082 feedback-create-case-docs-as-seisaku — <!-- end-rule-block -->
-  - L77111 feedback-curama-use-chrome — <!-- end-rule-block -->
-  - L77136 feedback-dedupe-outreach-list-before-bulk-send — <!-- end-rule-block -->
-  - L77172 feedback-dont-cut-own-ops-kit-from-quote — <!-- end-rule-block -->
-  - L77197 feedback-estimate-plan-follow-growi-manual — <!-- end-rule-block -->
-  - L77228 feedback-estimate-tax-on-total-rounddown — <!-- end-rule-block -->
-  - L77249 feedback-exhibition-rental-pickup-no-waiting-area — <!-- end-rule-block -->
-  - L77282 feedback-first-reply-signer-satou — <!-- end-rule-block -->
-  - L77303 feedback-fleet-mail-failed-prompt-reply-force — <!-- end-rule-block -->
-  - L77324 feedback-flyer-design-use-chatgpt-not-html — <!-- end-rule-block -->
-  - L77349 feedback-form-outreach-low-yield-and-bg-30min-kill — <!-- end-rule-block -->
-  - L77374 feedback-free-slots-exclude-unattended-invites — <!-- end-rule-block -->
-  - L77395 feedback-gmail-contact-match-exclude-generic-domains — <!-- end-rule-block -->
-  - L77430 feedback-gmail-draft-no-auto-signature — <!-- end-rule-block --> ［手順: tools/gmail-draft.mjs］
-  - L77451 feedback-google-workspace-not-office-files — <!-- end-rule-block -->
-  - L77470 feedback-invoice-mail-cc-keiri2 — <!-- end-rule-block --> ［手順: config/invoice-cc.json］
-  - L77491 feedback-ipo-bell-tokyo-shipping-included — <!-- end-rule-block --> ［手順: tools/shipping-fare-estimate.mjs］
-  - L77526 feedback-kim-inbox-seen-matching-hits-body — <!-- end-rule-block -->
-  - L77548 feedback-line-url-autolink-and-gate-literal-paths — <!-- end-rule-block -->
-  - L77574 feedback-never-reveal-sourcing-channel-to-client — <!-- end-rule-block -->
-  - L77598 feedback-never-shrink-goal-pace-to-target — <!-- end-rule-block -->
-  - L77636 feedback-outreach-list-urls-must-be-http-verified — <!-- end-rule-block -->
-  - L77661 feedback-outreach-target-real-event-vendors — <!-- end-rule-block -->
-  - L77686 feedback-pr-push-check-automerge-first — <!-- end-rule-block -->
-  - L77707 feedback-proposal-image-every-page — <!-- end-rule-block -->
-  - L77728 feedback-proposal-with-estimate-when-asked — <!-- end-rule-block -->
-  - L77749 feedback-ps1-japanese-needs-bom — <!-- end-rule-block -->
-  - L77770 feedback-quote-issue-date-check — <!-- end-rule-block -->
-  - L77791 feedback-read-thread-before-send — <!-- end-rule-block -->
-  - L77812 feedback-revise-from-latest-existing-version — <!-- end-rule-block -->
-  - L77837 feedback-run-tests-from-nightly-repo-cwd — <!-- end-rule-block --> ［手順: tools］
-  - L77859 feedback-sheet-url-use-edit-link — <!-- end-rule-block -->
-  - L77880 feedback-show-final-draft-with-url-before-approval — <!-- end-rule-block -->
-  - L77901 feedback-site-wording-check-full-crawl — <!-- end-rule-block -->
-  - L77926 feedback-triage-followup-check-existing-draft — <!-- end-rule-block --> ［手順: tools/gmail-search.mjs］
-  - L77961 feedback-weekday-check-in-outbound-dates — <!-- end-rule-block -->
-  - L77983 feedback-windows-curl-japanese-mojibake — <!-- end-rule-block -->
-  - L78008 feedback-curama-urls-not-clickable — <!-- end-rule-block -->
-- L78027 承認済みの本文は止めずに送る／金さんに聞くカードを出す前に状態を回収する（金さん2026-12-04 21:27・全AI共通） — 1. 金さんが承認した本文（承認の発言・poll回答・「送って／おくって」）は、承認版の所在（ファイルまたは Beeper messageID）・承認の時刻・金…
-- L78033 同一人物の氏名の別名は食い違いとしない（金さん 2026-12-05 2:29 承認・t1745s12253・全AI共通） — 1. 「金功勇」「野村功勇」「Kongyong Kim」は同一人物の別名。契約書の正式名義は野村功勇、通称は金功勇。送信前チェック（tools/send-con… ［手順: tools/send-context-check.mjs, tools/lib/person-aliases.mjs, tools/person-aliases.test.mjs］
-- L78038 お客様宛ての送信前に括弧の差し込み・未記入を確かめる（金さん2026-12-04・全AI共通） — - お客様宛て（社外）の送信前に、【】（）［］の中の未置換箇所、「〇〇」「XX」「要確認」「記入」「入れる」などの差し込み・未記入の箇所が本文・件名に残っていな…
-- L78044 送信前チェックは、他の案件の未回答質問を理由に止めない（QUESTION_DROPPED・REPEAT_NOT_FIRST を廃止）（2026-12-05 金さん・全AI共通） — - 送信前チェック（pre-send-reply-check）は、相手の未回答の質問を並べて下書きを止める判定をしない。廃止したのは QUESTION_DROP…
-- L78050 期限台帳からカレンダーへ予定を作るときは、重複させず、終わったら消す（2026-12-05 金さん・全AI共通） — - 期限台帳（deadline-watch）からカレンダーへ予定を作る前に、同じ案件・同じ日付・同じ内容の既存予定（手入力の時間指定予定、他の D 行の終日予定… ［手順: config/schedule-autopilot.json］
-- L78058 グロボの記憶から移したルール（t1896u・2026-12-06 金さん決定） — 金さんの決定（2026-12-06）：「ルールは正本（RULES-MASTER）の一箇所のみ。それ以外に一切置かない。グロボの記憶も例外にしません。」グロボの記…
-  - L78062 全AI共通（243件） — - [A001・2026-12-03] 金さんの指摘（2026-12-03 14:42、再発防止フル、全AI共通）：ラハイナのBeds24支払い確認と新サイト登…
-  - L78310 グロボ固有（5件。グロボの送信カード・サブエージェント運用） — - [B1・2026-11-26] 金さんの指示（2026-11-26）：各PCのClaude Codeなどで承認待ちになっている社外メール・メッセージは、今後…
-- L78318 場所・店舗の案内は、営業状態の実データ確認とマップURLの実地確認をしてから出す（2026-12-05 金さん・全AI共通） — - 場所・店舗の案内は次の3点をすべて満たしてから1回で出す。(1) 営業状態を実データで確認する（places details の is_temporaril…
-- L78322 承認待ちは台帳に登録し、6時間無回答ならプッシュする（2026-12-05 金さん・全AI共通） — - 承認・判断を求めた案件は承認待ち台帳に登録し、6時間無回答なら期限・リスク・推奨つきで全文を再掲してプッシュする。締切超過は強く出す。依頼主に「進んでる？」…
-- L78326 樋笠メソッドのAI指針（2026-12-05 金さん・全AI共通） — - 出典: ベイカレント・コンサルティング 樋笠氏の経営メソッド（2025-12-02 講話）から、金さんの指示でAIの指針に翻訳したもの。既存ルールと重複する…
-- L78337 各PCは使ったモデルと安いAIへの振り分けを usage に記録する（2026-12-05 金さん・全AI共通） — - 各PCのClaude Codeは、実行のたびに『使ったモデル』と『安いAIに回したか』を gb-reports の usage-<PC>.md に追記する。…
-- L78341 頼まれていない成果物は作らない（2026-12-05 金さん・全AI共通） — - 頼まれていないドキュメント・成果物は新規作成せず、必要と考える場合は作る前に金さんへ はい・いいえで聞く。
-- L78345 カレンダー予定は「言われる前に、実物まで全部入れる」（2026-12-05 金さん・全AI共通） — - カレンダーの予定には、ユーザーが言い出す前に、その場で必要になる情報を全部入れる。すべての予定が対象。
-- L78353 仕事を終える前に「使う場面シミュレーション」5問を自問する（2026-12-05 金さん・全AI共通） — - (1) その瞬間、ユーザーはどこで何をしているか (2) 相手（係員・顧客・相手方）はその場で何を求めるか（見せるもの・渡すもの・答えること） (3) それ…
-- L78361 ユーザーに手間を求める前に「未試行経路の棚卸し」をする（2026-12-05 金さん・全AI共通） — - ユーザーに手間（入力・スクリーンショット・コードの読み取り・電話など）を求める前に、自分で到達できる「まだ試していない経路」を棚卸しする：別のブラウザ環境・…
-- L78369 Beeperファーストチェック（2026-12-10追加） — 背景：東正浩さんへのMessenger返信で、コネクタ送信が弾かれた時点で「経路は尽きた」と判断し、ユーザー本人にアプリからの送信を依頼してしまった。実際にはB…
-- L78376 Beeper／LINEの同期停止を「新着なし・届いていない」と誤認しない（2026-12-11 AI廃人部の取り込み・全AI共通） — * Beeper経由のLINE同期は、半日以上止まることがある（実測で最長18時間）。また、全体は動いていても1つのスレッドだけ本文の更新が止まることがある。
-- L78383 接続済みのブリッジ・アカウントで対象が見えないときは、同期範囲の設定を自分で確かめて直す（2026-12-16 金さん・全AI共通） — - 接続済みのブリッジやアカウント（Beeper・メール・チャットのコネクタなど）で、対象（チャンネル・サーバー・フォルダ・ラベル・連絡先など）が一覧に出ないと…
-- L78395 解決待ちの見張りは、完了報告とは別に中間報告の時刻を先に決める（2026-12-16 金さん・全AI共通） — - 解決待ちの見張り（設定の反映待ち・返信待ち・処理の完了待ちなど）を仕掛けるときは、完了時の報告と期限の報告に加えて、中間報告の時刻を仕掛けた時点で決めておく…
-- L78407 手続き系タスクは「棚卸し→新鮮なセッション→1回完結の委任」で進める（2026-12-05 金さん・全AI共通） — - 着手前に、公式手順（一次情報）・必要入力値の全量・資格情報の出どころ・経路候補と切替順を1回で棚卸ししてからサイトに触る。
-- L78415 憶測を断定として扱わない（2026-12-06 金さん・全AI共通） — - 確かめていないことを断定として書かない。推測を前提に手順を組まない。推測で書くときは「推測です」と明記し、根拠と確かめ方を添える。どのPCの画面か、どの契約…
-- L78420 チャット履歴は「最初のページ＝全部」とみなさない。ページ送りと画像の実物確認までが検索（2026-12-06 金さん・全AI共通） — - Beeper等のチャット履歴取得は、最初の応答（最新20件前後）が全履歴ではない。目的の日付に届くまで cursor ページ送り（oldestCursor …
-- L78427 内容のない返信はしない。リソースは実のある返事に使う（2026-12-06 金さん・全AI共通） — - 社外の相手への「承知しました」「お待ちしています」だけの、実質的な内容のない返信は作らない・送らない。先方の実のある回答（可否・金額・日程の確定など）を待つ…
-- L78435 【2026-12-06変更】社内連絡は「営業時間5時間以内に中身のある回答」とする。「30分以内に一次返事」は廃止（2026-12-06 金さん・全AI共通） — - 本文中の「社内連絡は30分以内に一次返事」に関する記述（要約・本文・チェックリストを含む）はすべて本節により廃止され、本節が優先する。旧ルールは2026-1…
-- L78443 タスクの報告先と完了条件を最初に固定する（2026-12-06 金さん「正本ルールに再発防止をいれて」・全AI共通） — - 依頼を受けた時点で、そのタスクの「依頼元」「報告先」「報告する条件（完了時／中間結果が使える状態になった時）」を作業記録に書き、報告が終わるまで未完了として…
-- L78453 評価・提案は最初に物差しを宣言する（2026-12-06夜 全体最適ルール未適用の再発防止・全AI共通） — - ツールの導入、費用のかかる選択、進め方の可否など「評価・提案」を答える時は、答えの最初に物差しを1行で書く（原則は「長期的利益の最大化」）。物差しを書けない…
-- L78460 外部への送信文章は事前確認必須（2026-12-07 金さん・全AI共通） — - 社外の相手（顧客・取引先・外部の個人）へ送る文章は、媒体を問わず（メール・LINE・Messenger・Discord・フォーム等）、送信前に必ず全文を金さ…
-- L78470 管理会社・手続き先の一次情報確認（2026-12-07 金さん・全AI共通） — - 管理会社・契約先・手続き先を名指しする報告や手順案内は、そのサービス自体の一次情報（当該サービスから届いた通知メールの差出人・本文、公式画面の表示）を自分で…
-- L78478 本人確認・認証はAI側で処理する（2026-12-07 金さん・全AI共通） — - サインインや手続きに伴う本人確認メール・認証コード・認証URLのクリックは、AI側で処理するのが既定とする。接続済みメールで受け取り、保護参照で作業中のブラ…
-- L78485 進行中の台帳は1ファイル・1シートに統一する（2026-12-07 金さん・全AI共通） — - 進行中の項目を管理する台帳は、1ファイル・1シートに統一する。完了した項目を移すためのアーカイブシートは別に作ってよい。
-- L78492 台帳の状態に「対応中」のような曖昧な中間表現を作らない（2026-12-07 金さん・全AI共通） — - 台帳の状態に「対応中」など、進んでいるかどうかを曖昧にする中間表現を作らない。状態は未完了か完了かのどちらかにする。
-- L78499 委任した作業は、結果が進まなくなった時点で止めて次の経路へ移す（2026-12-07 金さん「終わるまで追いかける」・2026-12-12 事故28で改訂・全AI共通） — - 委任した作業（ブラウザ作業・他PCへの指示・他AI・定期ジョブ）の1回の試行は、「成功（実物の証拠つき）」か「失敗」で終わる。状態は実行中・成功・失敗の3つ… ［手順: config/route-attempt.json］
-- L78509 デザインのトーン指定は成果物全体へ一度に適用する（2026-12-07 金さん・全AI共通） — - デザインのトーン指定（色・書体・余白・写真の質感など）は、成果物全体へ一度に適用する。一部のページだけ直して報告することは禁止。AI側の工数を減らし、ユーザ…
-- L78515 手順書の書き手は1席だけにし、ほかの席は「足したい1行」を渡す（2026-12-10 AI廃人部の取り込み・全AI共通） — - 手順書（ルール正本）は1つに保ち、直接書き換える席は「正本のPRをマージする席」の1つだけとする。ほかの席・PCは正本を直接直さず、「足したい1行」をその席…
-- L78522 手順書の肥大を、行数と公式資料との照合で定期点検する（2026-12-10 AI廃人部の取り込み・全AI共通） — - 手順書が増えすぎていないか、行数を数えて定期的に点検する。実測では手順書453行に対し、公式の目安は200行程度だった。目安を大きく超えたら、足す前に重複の…
-- L78528 AIの「解けた・できた」という成果は、先行例の有無を確かめてから数える（2026-12-10 AI廃人部の取り込み・全AI共通） — - 実績として数える前に、既にある答えや先行例の再発見でないかを先に探す。
-- L78534 遠隔PCの作業は「エージェント導入＋自動実行の確立」を完了条件にする（2026-12-08 金さん・全AI共通） — - 別PC・遠隔PCでの作業は、そのPCにエージェント（Claude Code 等）を導入し、AIが自動で実行できる状態を作るまでを完了条件とする。ユーザーに画…
-- L78542 orderファイルは追記専用にする（2026-12-10 ふわ/金さん依頼・全AI全PC共通） — - order-<PC>.md は追記専用とする。差し替え・整理が必要でも、未実行の指示は全て引き継ぐ（1件も落とさない）。 ［手順: tools/order-append.mjs］
-- L78551 確認は「次回確認の設定」とセットにする（2026-12-08追加） — - 状態確認（投稿・実行・到達・反映などのチェック）で「未完了・未達」が分かったら、その確認をした場で、次の確認手段（見張りの仕組み・次回確認の時刻）を必ず設定…
-- L78559 指示を複数対象へ展開する前に、対象ごとに全体最適と照合する（2026-12-10 ふわ/金さん指示 20261210-2100-011・全AI共通） — - ユーザーの指示を複数の対象（全PC・全AIなど）へ展開する前に、対象ごとに全体最適（長期的利益の最大化・経常利益目標）と照合する。指示を受けたことは、この照…
-- L78572 AIの思考に制限をかけない（2026-12-10 ふわ/金さん明示指示 20261210-2105-011・全AI共通） — - AIの思考に制限をかけない。制限をかけたり、選択肢を絞り込むことを優先したりせず、常に3億円の経常利益と長期的利益の最大化を最優先に思考する。
-- L78581 追加1：質問の型に答える（2026-12-07 金さん・全AI共通） — - 金さん（および社員）からの質問には、その質問の型どおりに答える。「どうしたらいいか」「やり方は」等の方法の質問には、手順そのものを返信の最初に書く。実行経路…
-- L78587 追加2：陰性結論の前に、検索の実行自体を検証する（2026-12-07 金さん・全AI共通） — - 「ない」「届いていない」と結論づける前に、当てた各検索がエラーで終わっていないかを確認する。エラーは0件ではない。エラーになった検索は、直して再実行するまで…
-- L78593 定員制の申込フォームは、定員到達で自動締切にし、公開面には呼び名だけ出す（2026-12-11 AI廃人部の取り込み・全AI共通） — * 定員のある申込フォーム（少人数の会・セッション等）は、手作業で締め切らず、定員到達で自動的に締め切る形にする。現在の申込人数も申込ページで見られるようにする…
-- L78600 判断の戻し先を3段階に分け、人の判断待ちをボトルネックにしない（2026-12-12 AI廃人部の取り込み・全AI共通） — * 複数のAIが並行して開発・運用する体制では、AIの処理速度が上がるほど、細かい判断を人へ求めることが全体のボトルネックになる（実測の声：AIが細かい判断を求…
-- L78607 人が電話・口頭で得た確認は、受け取った時点で文面の記録にする（2026-12-12 金さん・全AI共通） — * 社員・協力者が電話・訪問・口頭で業者や相手先に確認した結果は、AIが受け取った時点（伝聞の一言でも）で、案件の確認記録 `gb-reports/relay-… ［手順: tools/relay-fact.mjs］
-- L78617 人に頼む送信は「依頼チケット」が無いと送れない（human-ask-gate）（2026-12-12 金さん・全AI共通・再発防止） — 指示 20261212-1040-014-human-ask-gate-failure。既存の「手間負担の禁止」「未試行経路の棚卸し」「渡す直前ゲート」「送信前… ［手順: tools/human-ask-ticket.mjs, config/human-ask-routes.json, config/internal-senders.json］
-- L78629 見回りの報告・返信案に、実行していない作業を進行形・完了形で書かない（事故25） — - 判断の要らない社内作業（PCへの指示・グロボへの依頼・社内の人への返信）は、報告より先に実行する。 ［手順: tools/ai-ask-interceptor.mjs, tools/register-ai-ask-interceptor.ps1, tools/credential-plan.mjs, tools/ai-account-ledger.mjs］
-  - L78637 ふわ→金さんのチャットは機械が読み、依頼・断念・丸投げを差し戻す（ai-ask-interceptor） — `tools/ai-ask-interceptor.mjs run` が毎分、ふわの依頼・断念・丸投げ・未確認の推測を判定し、`need-resolver` で… ［手順: tools/ai-ask-interceptor.mjs, tools/register-ai-ask-interceptor.ps1］
-  - L78643 AI が読める場所に届く秘密は AI が取る。種類ではなく届き先で決める（2026-12-12 金さん・全AI共通・再発防止 20261212-1330-014） — - パスワード（初期パスワード・仮パスワードを含む）の扱いは、下の「パスワードは、サイトに触る前に『段取り表』を作ってから扱う」に従う。この節の経路の順序は、確…
-  - L78653 資格情報（パスワード・支払い）は、サイトに触る前に「段取り表」で人の手なしに使えるかを点検し、揃うまで着手しない（作成・サインイン・再設定・購入の標準手順。2026-12-13／12-15 全AI共通・再発防止 20261213-0655-014・20261215-0012-014。事故20・28・30・33・42） — - 根本原因（事故20・28・30・33・42 で1つ）：外部サイトで AI が最後まで進める作業について、使う資格情報（ログインと支払い）が「人の手なしで A… ［手順: tools/credential-plan.mjs, tools/ai-account-ledger.mjs, tools/op-fill.mjs, docs/1password-ai-integration.md］
-  - L78689 AI・道具が動いていない場合は、止まったままにしない（最重要・2026-12-12 19:44 金さん指示・全AI共通・再発防止 20261212-2000-014） — - 対象：担当AI・外部AI（安いAIを含む）・CLI・API・連携・コネクタ・各PC。停止・未サインイン・上限到達・エラー・設定無効のどれでも同じ。
-- L78703 AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く（2026-12-13 AI廃人部の取り込み・全AI共通） — * AIを作業をこなす「AI社員」として自分の下に置くだけでは、人は作業の管理者のままで、使い方の天井は自分の発想の天井と同じになる。
-- L78710 ベンダー・モデルの数値主張は、公式発表の全文と項目別で確かめてから伝える（2026-12-13 AI廃人部の取り込み・全AI共通） — * 新モデル等の「○倍」「最速」といった数値主張を伝えるときは、見出しや他人の要約で中継せず、公式発表を全文読んでからにする。
-- L78717 空約束（未着手の「確認して返します」）は文案に入れない・送れない（empty-promise-gate）（2026-12-12 金さん・全AI共通・再発防止） — 指示 20261212-1135-014-empty-reply-recurrence。既存の「内容のない返信はしない」（2026-12-06）と、送信前ゲート… ［手順: tools/empty-promise.mjs］
-- L78728 正本の索引は手順へのポインタ付きで自動生成する（2026-12-13 金さん承認・全AI共通） — - RULES-INDEX.md は `node tools/rules-index.mjs --write` で生成する。手で書き足さない。RULES-MAS… ［手順: tools/rules-index.mjs, tools/rules-master-lint.mjs］
-- L78733 軍師（上位の判断席）の答えは、1回目で評価せず、3度目の答えを見て評価する（2026-12-14 AI廃人部の取り込み・全AI共通。「AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く」の補足） — * 軍師の席を立てた直後の最初の答えだけで、その席の良し悪しを決めない。
-- L78740 軍師へ情報を渡す前に、情報の棚卸しと「預けないもの」の線引きを先に済ませる（2026-12-14 AI廃人部の取り込み・全AI共通。「AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く」の補足） — * 軍師の席へ会社の情報を渡すときは、いきなり全部を渡さず、先に「どんな種類のファイルが、どこに、どのくらいあるか。バックアップが定期的に取られているか」を掴ん…
-- L78746 長く自律的に走る仕事は、頼むときに「成果・制約・確かめ方」と止まる条件を先に書き、自己採点だけに頼らない（2026-12-15 AI廃人部の取り込み・全AI共通） — * 数時間〜1日を超えてAIが自分で進め続ける型の仕事（持続型・常駐型の実行）を頼むときは、開始前に次を頼み文へ書く：成果（何ができていれば良いか。作業ではなく…
-- L78754 決まり・門番を足したら、効いたかを数え直せる記録を残し、測れなければ「効いた」と言わない（2026-12-15 AI廃人部の取り込み・全AI共通） — * 学びや決まり、機械で止める門番を足したときは、その対象である「同じ型の事故」がその後何回起きたかを数え直せるよう、型と日時が分かる記録を残す。
-- L78761 他のAIツールを学ぶときは、乗り換えず、公式資料を全文読ませて強みだけを選び、手順と門番へ組み込む（2026-12-15 AI廃人部の取り込み・全AI共通） — * 新しいAIツールや競合の仕組みが話題になったときは、乗り換えるかどうかから入らず、まず公式ページ・公式資料を全文読ませて「強みと弱み」の報告書を作らせる。
-- L78770 人へ依頼する前に「未試行経路ゲート」を通す。未完了の状態だけを伝える連絡は送らない（2026-12-07 金さん・全AI共通） —  ［手順: tools/relogin-claude.ps1］
-  - L78772 1. 人へ依頼する前に「未試行経路ゲート」を通す — - ツール・コネクタ・1つの経路の上限や失敗は、タスク全体の不能ではない。
-  - L78778 2. 未完了の状態だけを伝える連絡を送らない — - 社内外への連絡は、相手が次に取れる行動が確定してから送る。
-  - L78787 運用メモ：Claude Code アカウントのログイン有効期限チェック — - 仕組み化として、Claude Code アカウントのログイン有効期限のチェックを、日次使用量報告に含める。 ［手順: tools/relogin-claude.ps1］
+  - L76310 学会の締切管理 — 1. お客様から学会の出展確認を頼まれたら、その日のうちに各学会の申込締切を台帳に書く。締切が確認できない学会は「締切日を確定する」をやることに書き、未確定のま…
+  - L76320 金さんへの返事の前の点検（毎回） — 金さんに返事を出す前に、毎回次の3つを点検する。見つけた分は済ませてから返事する。
+  - L76329 ふわの点検項目 — ふわの点検項目に「ルールが全AIに届いているか」を入れる。済になっていない依頼の点検に加え、ルール配布の漏れも見る。
+- L76335 案件の進捗管理（2026-12-03 金さん承認） — <!-- end-rule-block --> ［手順: tools/followup-ledger.mjs, rules/followup-ledger.md］
+- L76353 グロボの直接実行 — <!-- end-rule-block --> ［手順: tools/grobo-exec-gate.mjs, rules/grobo-direct-work.md］
+- L76363 上限停止の自動再開 — <!-- end-rule-block --> ［手順: tools/case-limit-resume.mjs］
+- L76373 各PCへの配布と書き込み防止 — <!-- end-rule-block --> ［手順: tools/rules-canon-apply.mjs, tools/hooks/rule-write-guard.mjs, portable-knowhow/41_ルールの正本と全AIへの配布.md］
+- L76388 008から統合した個別ルール — <!-- end-rule-block --> ［手順: tools/drive-share.mjs, tools/lane-doctor.mjs, tools, tools/codex-do.mjs］
+  - L76398 feedback-aimitsu-report-to-satou-immediately — <!-- end-rule-block -->
+  - L76423 feedback-application-form-return-address — <!-- end-rule-block -->
+  - L76444 feedback-assign-team-rules-satou — <!-- end-rule-block -->
+  - L76469 feedback-booth-perse-chatgpt-designs — <!-- end-rule-block -->
+  - L76493 feedback-booth-perse-height-needs-geometry-base — <!-- end-rule-block -->
+  - L76515 feedback-c0039-individual-craftsmen-only — <!-- end-rule-block -->
+  - L76540 feedback-calendar-naming-rules — <!-- end-rule-block -->
+  - L76563 feedback-case-master-edit-ai-account — <!-- end-rule-block --> ［手順: tools/drive-share.mjs］
+  - L76586 feedback-case-materials-to-seisaku-folder — <!-- end-rule-block -->
+  - L76617 feedback-case-read-handoff-first — <!-- end-rule-block -->
+  - L76644 feedback-cheap-ai-down-fix-immediately — <!-- end-rule-block --> ［手順: tools/lane-doctor.mjs］
+  - L76673 feedback-cheap-code-enoent-means-missing-cwd — <!-- end-rule-block -->
+  - L76694 feedback-cheap-code-p-text-silent-stream-json — <!-- end-rule-block -->
+  - L76715 feedback-cheap-code-unrecognized-model-warning-harmless — <!-- end-rule-block -->
+  - L76740 feedback-cheap-first-false-merged-claim — <!-- end-rule-block -->
+  - L76765 feedback-check-existing-pr-before-delegate — <!-- end-rule-block -->
+  - L76786 feedback-check-job-applications-myself — <!-- end-rule-block -->
+  - L76813 feedback-check-main-before-delegate-stale-tool-copy — <!-- end-rule-block --> ［手順: tools］
+  - L76834 feedback-check-sent-before-send-parallel-sessions — <!-- end-rule-block -->
+  - L76855 feedback-claude-resume-via-codex-do-needs-home — <!-- end-rule-block -->
+  - L76876 feedback-client-files-not-in-temp — <!-- end-rule-block -->
+  - L76906 feedback-codex-do-bg-timeout-kills — <!-- end-rule-block -->
+  - L76927 feedback-codex-do-cheap-first-unreliable-for-design — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
+  - L76962 feedback-codex-do-cursor-agent-kim-inbox-wrong-home — <!-- end-rule-block -->
+  - L76987 feedback-codex-do-cwd-worktree-not-nightly-repo — <!-- end-rule-block -->
+  - L77012 feedback-codex-do-deepseek-timeout-env-override — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
+  - L77038 feedback-codex-do-investigate-cannot-read-files — <!-- end-rule-block -->
+  - L77059 feedback-codex-do-spec-side-effects-block-fallback — <!-- end-rule-block -->
+  - L77085 feedback-create-case-docs-as-seisaku — <!-- end-rule-block -->
+  - L77114 feedback-curama-use-chrome — <!-- end-rule-block -->
+  - L77139 feedback-dedupe-outreach-list-before-bulk-send — <!-- end-rule-block -->
+  - L77175 feedback-dont-cut-own-ops-kit-from-quote — <!-- end-rule-block -->
+  - L77200 feedback-estimate-plan-follow-growi-manual — <!-- end-rule-block -->
+  - L77231 feedback-estimate-tax-on-total-rounddown — <!-- end-rule-block -->
+  - L77252 feedback-exhibition-rental-pickup-no-waiting-area — <!-- end-rule-block -->
+  - L77285 feedback-first-reply-signer-satou — <!-- end-rule-block -->
+  - L77306 feedback-fleet-mail-failed-prompt-reply-force — <!-- end-rule-block -->
+  - L77327 feedback-flyer-design-use-chatgpt-not-html — <!-- end-rule-block -->
+  - L77352 feedback-form-outreach-low-yield-and-bg-30min-kill — <!-- end-rule-block -->
+  - L77377 feedback-free-slots-exclude-unattended-invites — <!-- end-rule-block -->
+  - L77398 feedback-gmail-contact-match-exclude-generic-domains — <!-- end-rule-block -->
+  - L77433 feedback-gmail-draft-no-auto-signature — <!-- end-rule-block --> ［手順: tools/gmail-draft.mjs］
+  - L77454 feedback-google-workspace-not-office-files — <!-- end-rule-block -->
+  - L77473 feedback-invoice-mail-cc-keiri2 — <!-- end-rule-block --> ［手順: config/invoice-cc.json］
+  - L77494 feedback-ipo-bell-tokyo-shipping-included — <!-- end-rule-block --> ［手順: tools/shipping-fare-estimate.mjs］
+  - L77529 feedback-kim-inbox-seen-matching-hits-body — <!-- end-rule-block -->
+  - L77551 feedback-line-url-autolink-and-gate-literal-paths — <!-- end-rule-block -->
+  - L77577 feedback-never-reveal-sourcing-channel-to-client — <!-- end-rule-block -->
+  - L77601 feedback-never-shrink-goal-pace-to-target — <!-- end-rule-block -->
+  - L77639 feedback-outreach-list-urls-must-be-http-verified — <!-- end-rule-block -->
+  - L77664 feedback-outreach-target-real-event-vendors — <!-- end-rule-block -->
+  - L77689 feedback-pr-push-check-automerge-first — <!-- end-rule-block -->
+  - L77710 feedback-proposal-image-every-page — <!-- end-rule-block -->
+  - L77731 feedback-proposal-with-estimate-when-asked — <!-- end-rule-block -->
+  - L77752 feedback-ps1-japanese-needs-bom — <!-- end-rule-block -->
+  - L77773 feedback-quote-issue-date-check — <!-- end-rule-block -->
+  - L77794 feedback-read-thread-before-send — <!-- end-rule-block -->
+  - L77815 feedback-revise-from-latest-existing-version — <!-- end-rule-block -->
+  - L77840 feedback-run-tests-from-nightly-repo-cwd — <!-- end-rule-block --> ［手順: tools］
+  - L77862 feedback-sheet-url-use-edit-link — <!-- end-rule-block -->
+  - L77883 feedback-show-final-draft-with-url-before-approval — <!-- end-rule-block -->
+  - L77904 feedback-site-wording-check-full-crawl — <!-- end-rule-block -->
+  - L77929 feedback-triage-followup-check-existing-draft — <!-- end-rule-block --> ［手順: tools/gmail-search.mjs］
+  - L77964 feedback-weekday-check-in-outbound-dates — <!-- end-rule-block -->
+  - L77986 feedback-windows-curl-japanese-mojibake — <!-- end-rule-block -->
+  - L78011 feedback-curama-urls-not-clickable — <!-- end-rule-block -->
+- L78030 承認済みの本文は止めずに送る／金さんに聞くカードを出す前に状態を回収する（金さん2026-12-04 21:27・全AI共通） — 1. 金さんが承認した本文（承認の発言・poll回答・「送って／おくって」）は、承認版の所在（ファイルまたは Beeper messageID）・承認の時刻・金…
+- L78036 同一人物の氏名の別名は食い違いとしない（金さん 2026-12-05 2:29 承認・t1745s12253・全AI共通） — 1. 「金功勇」「野村功勇」「Kongyong Kim」は同一人物の別名。契約書の正式名義は野村功勇、通称は金功勇。送信前チェック（tools/send-con… ［手順: tools/send-context-check.mjs, tools/lib/person-aliases.mjs, tools/person-aliases.test.mjs］
+- L78041 お客様宛ての送信前に括弧の差し込み・未記入を確かめる（金さん2026-12-04・全AI共通） — - お客様宛て（社外）の送信前に、【】（）［］の中の未置換箇所、「〇〇」「XX」「要確認」「記入」「入れる」などの差し込み・未記入の箇所が本文・件名に残っていな…
+- L78047 送信前チェックは、他の案件の未回答質問を理由に止めない（QUESTION_DROPPED・REPEAT_NOT_FIRST を廃止）（2026-12-05 金さん・全AI共通） — - 送信前チェック（pre-send-reply-check）は、相手の未回答の質問を並べて下書きを止める判定をしない。廃止したのは QUESTION_DROP…
+- L78053 期限台帳からカレンダーへ予定を作るときは、重複させず、終わったら消す（2026-12-05 金さん・全AI共通） — - 期限台帳（deadline-watch）からカレンダーへ予定を作る前に、同じ案件・同じ日付・同じ内容の既存予定（手入力の時間指定予定、他の D 行の終日予定… ［手順: config/schedule-autopilot.json］
+- L78061 グロボの記憶から移したルール（t1896u・2026-12-06 金さん決定） — 金さんの決定（2026-12-06）：「ルールは正本（RULES-MASTER）の一箇所のみ。それ以外に一切置かない。グロボの記憶も例外にしません。」グロボの記…
+  - L78065 全AI共通（243件） — - [A001・2026-12-03] 金さんの指摘（2026-12-03 14:42、再発防止フル、全AI共通）：ラハイナのBeds24支払い確認と新サイト登…
+  - L78313 グロボ固有（5件。グロボの送信カード・サブエージェント運用） — - [B1・2026-11-26] 金さんの指示（2026-11-26）：各PCのClaude Codeなどで承認待ちになっている社外メール・メッセージは、今後…
+- L78321 場所・店舗の案内は、営業状態の実データ確認とマップURLの実地確認をしてから出す（2026-12-05 金さん・全AI共通） — - 場所・店舗の案内は次の3点をすべて満たしてから1回で出す。(1) 営業状態を実データで確認する（places details の is_temporaril…
+- L78325 承認待ちは台帳に登録し、6時間無回答ならプッシュする（2026-12-05 金さん・全AI共通） — - 承認・判断を求めた案件は承認待ち台帳に登録し、6時間無回答なら期限・リスク・推奨つきで全文を再掲してプッシュする。締切超過は強く出す。依頼主に「進んでる？」…
+- L78329 樋笠メソッドのAI指針（2026-12-05 金さん・全AI共通） — - 出典: ベイカレント・コンサルティング 樋笠氏の経営メソッド（2025-12-02 講話）から、金さんの指示でAIの指針に翻訳したもの。既存ルールと重複する…
+- L78340 各PCは使ったモデルと安いAIへの振り分けを usage に記録する（2026-12-05 金さん・全AI共通） — - 各PCのClaude Codeは、実行のたびに『使ったモデル』と『安いAIに回したか』を gb-reports の usage-<PC>.md に追記する。…
+- L78344 頼まれていない成果物は作らない（2026-12-05 金さん・全AI共通） — - 頼まれていないドキュメント・成果物は新規作成せず、必要と考える場合は作る前に金さんへ はい・いいえで聞く。
+- L78348 カレンダー予定は「言われる前に、実物まで全部入れる」（2026-12-05 金さん・全AI共通） — - カレンダーの予定には、ユーザーが言い出す前に、その場で必要になる情報を全部入れる。すべての予定が対象。
+- L78356 仕事を終える前に「使う場面シミュレーション」5問を自問する（2026-12-05 金さん・全AI共通） — - (1) その瞬間、ユーザーはどこで何をしているか (2) 相手（係員・顧客・相手方）はその場で何を求めるか（見せるもの・渡すもの・答えること） (3) それ…
+- L78364 ユーザーに手間を求める前に「未試行経路の棚卸し」をする（2026-12-05 金さん・全AI共通） — - ユーザーに手間（入力・スクリーンショット・コードの読み取り・電話など）を求める前に、自分で到達できる「まだ試していない経路」を棚卸しする：別のブラウザ環境・…
+- L78372 Beeperファーストチェック（2026-12-10追加） — 背景：東正浩さんへのMessenger返信で、コネクタ送信が弾かれた時点で「経路は尽きた」と判断し、ユーザー本人にアプリからの送信を依頼してしまった。実際にはB…
+- L78379 Beeper／LINEの同期停止を「新着なし・届いていない」と誤認しない（2026-12-11 AI廃人部の取り込み・全AI共通） — * Beeper経由のLINE同期は、半日以上止まることがある（実測で最長18時間）。また、全体は動いていても1つのスレッドだけ本文の更新が止まることがある。
+- L78386 接続済みのブリッジ・アカウントで対象が見えないときは、同期範囲の設定を自分で確かめて直す（2026-12-16 金さん・全AI共通） — - 接続済みのブリッジやアカウント（Beeper・メール・チャットのコネクタなど）で、対象（チャンネル・サーバー・フォルダ・ラベル・連絡先など）が一覧に出ないと…
+- L78398 解決待ちの見張りは、完了報告とは別に中間報告の時刻を先に決める（2026-12-16 金さん・全AI共通） — - 解決待ちの見張り（設定の反映待ち・返信待ち・処理の完了待ちなど）を仕掛けるときは、完了時の報告と期限の報告に加えて、中間報告の時刻を仕掛けた時点で決めておく…
+- L78410 手続き系タスクは「棚卸し→新鮮なセッション→1回完結の委任」で進める（2026-12-05 金さん・全AI共通） — - 着手前に、公式手順（一次情報）・必要入力値の全量・資格情報の出どころ・経路候補と切替順を1回で棚卸ししてからサイトに触る。
+- L78418 憶測を断定として扱わない（2026-12-06 金さん・全AI共通） — - 確かめていないことを断定として書かない。推測を前提に手順を組まない。推測で書くときは「推測です」と明記し、根拠と確かめ方を添える。どのPCの画面か、どの契約…
+- L78423 チャット履歴は「最初のページ＝全部」とみなさない。ページ送りと画像の実物確認までが検索（2026-12-06 金さん・全AI共通） — - Beeper等のチャット履歴取得は、最初の応答（最新20件前後）が全履歴ではない。目的の日付に届くまで cursor ページ送り（oldestCursor …
+- L78430 内容のない返信はしない。リソースは実のある返事に使う（2026-12-06 金さん・全AI共通） — - 社外の相手への「承知しました」「お待ちしています」だけの、実質的な内容のない返信は作らない・送らない。先方の実のある回答（可否・金額・日程の確定など）を待つ…
+- L78438 【2026-12-06変更】社内連絡は「営業時間5時間以内に中身のある回答」とする。「30分以内に一次返事」は廃止（2026-12-06 金さん・全AI共通） — - 本文中の「社内連絡は30分以内に一次返事」に関する記述（要約・本文・チェックリストを含む）はすべて本節により廃止され、本節が優先する。旧ルールは2026-1…
+- L78446 タスクの報告先と完了条件を最初に固定する（2026-12-06 金さん「正本ルールに再発防止をいれて」・全AI共通） — - 依頼を受けた時点で、そのタスクの「依頼元」「報告先」「報告する条件（完了時／中間結果が使える状態になった時）」を作業記録に書き、報告が終わるまで未完了として…
+- L78456 評価・提案は最初に物差しを宣言する（2026-12-06夜 全体最適ルール未適用の再発防止・全AI共通） — - ツールの導入、費用のかかる選択、進め方の可否など「評価・提案」を答える時は、答えの最初に物差しを1行で書く（原則は「長期的利益の最大化」）。物差しを書けない…
+- L78463 外部への送信文章は事前確認必須（2026-12-07 金さん・全AI共通） — - 社外の相手（顧客・取引先・外部の個人）へ送る文章は、媒体を問わず（メール・LINE・Messenger・Discord・フォーム等）、送信前に必ず全文を金さ…
+- L78473 管理会社・手続き先の一次情報確認（2026-12-07 金さん・全AI共通） — - 管理会社・契約先・手続き先を名指しする報告や手順案内は、そのサービス自体の一次情報（当該サービスから届いた通知メールの差出人・本文、公式画面の表示）を自分で…
+- L78481 本人確認・認証はAI側で処理する（2026-12-07 金さん・全AI共通） — - サインインや手続きに伴う本人確認メール・認証コード・認証URLのクリックは、AI側で処理するのが既定とする。接続済みメールで受け取り、保護参照で作業中のブラ…
+- L78488 進行中の台帳は1ファイル・1シートに統一する（2026-12-07 金さん・全AI共通） — - 進行中の項目を管理する台帳は、1ファイル・1シートに統一する。完了した項目を移すためのアーカイブシートは別に作ってよい。
+- L78495 台帳の状態に「対応中」のような曖昧な中間表現を作らない（2026-12-07 金さん・全AI共通） — - 台帳の状態に「対応中」など、進んでいるかどうかを曖昧にする中間表現を作らない。状態は未完了か完了かのどちらかにする。
+- L78502 委任した作業は、結果が進まなくなった時点で止めて次の経路へ移す（2026-12-07 金さん「終わるまで追いかける」・2026-12-12 事故28で改訂・全AI共通） — - 委任した作業（ブラウザ作業・他PCへの指示・他AI・定期ジョブ）の1回の試行は、「成功（実物の証拠つき）」か「失敗」で終わる。状態は実行中・成功・失敗の3つ… ［手順: config/route-attempt.json］
+- L78512 デザインのトーン指定は成果物全体へ一度に適用する（2026-12-07 金さん・全AI共通） — - デザインのトーン指定（色・書体・余白・写真の質感など）は、成果物全体へ一度に適用する。一部のページだけ直して報告することは禁止。AI側の工数を減らし、ユーザ…
+- L78518 手順書の書き手は1席だけにし、ほかの席は「足したい1行」を渡す（2026-12-10 AI廃人部の取り込み・全AI共通） — - 手順書（ルール正本）は1つに保ち、直接書き換える席は「正本のPRをマージする席」の1つだけとする。ほかの席・PCは正本を直接直さず、「足したい1行」をその席…
+- L78525 手順書の肥大を、行数と公式資料との照合で定期点検する（2026-12-10 AI廃人部の取り込み・全AI共通） — - 手順書が増えすぎていないか、行数を数えて定期的に点検する。実測では手順書453行に対し、公式の目安は200行程度だった。目安を大きく超えたら、足す前に重複の…
+- L78531 AIの「解けた・できた」という成果は、先行例の有無を確かめてから数える（2026-12-10 AI廃人部の取り込み・全AI共通） — - 実績として数える前に、既にある答えや先行例の再発見でないかを先に探す。
+- L78537 遠隔PCの作業は「エージェント導入＋自動実行の確立」を完了条件にする（2026-12-08 金さん・全AI共通） — - 別PC・遠隔PCでの作業は、そのPCにエージェント（Claude Code 等）を導入し、AIが自動で実行できる状態を作るまでを完了条件とする。ユーザーに画…
+- L78545 orderファイルは追記専用にする（2026-12-10 ふわ/金さん依頼・全AI全PC共通） — - order-<PC>.md は追記専用とする。差し替え・整理が必要でも、未実行の指示は全て引き継ぐ（1件も落とさない）。 ［手順: tools/order-append.mjs］
+- L78554 確認は「次回確認の設定」とセットにする（2026-12-08追加） — - 状態確認（投稿・実行・到達・反映などのチェック）で「未完了・未達」が分かったら、その確認をした場で、次の確認手段（見張りの仕組み・次回確認の時刻）を必ず設定…
+- L78562 指示を複数対象へ展開する前に、対象ごとに全体最適と照合する（2026-12-10 ふわ/金さん指示 20261210-2100-011・全AI共通） — - ユーザーの指示を複数の対象（全PC・全AIなど）へ展開する前に、対象ごとに全体最適（長期的利益の最大化・経常利益目標）と照合する。指示を受けたことは、この照…
+- L78575 AIの思考に制限をかけない（2026-12-10 ふわ/金さん明示指示 20261210-2105-011・全AI共通） — - AIの思考に制限をかけない。制限をかけたり、選択肢を絞り込むことを優先したりせず、常に3億円の経常利益と長期的利益の最大化を最優先に思考する。
+- L78584 追加1：質問の型に答える（2026-12-07 金さん・全AI共通） — - 金さん（および社員）からの質問には、その質問の型どおりに答える。「どうしたらいいか」「やり方は」等の方法の質問には、手順そのものを返信の最初に書く。実行経路…
+- L78590 追加2：陰性結論の前に、検索の実行自体を検証する（2026-12-07 金さん・全AI共通） — - 「ない」「届いていない」と結論づける前に、当てた各検索がエラーで終わっていないかを確認する。エラーは0件ではない。エラーになった検索は、直して再実行するまで…
+- L78596 定員制の申込フォームは、定員到達で自動締切にし、公開面には呼び名だけ出す（2026-12-11 AI廃人部の取り込み・全AI共通） — * 定員のある申込フォーム（少人数の会・セッション等）は、手作業で締め切らず、定員到達で自動的に締め切る形にする。現在の申込人数も申込ページで見られるようにする…
+- L78603 判断の戻し先を3段階に分け、人の判断待ちをボトルネックにしない（2026-12-12 AI廃人部の取り込み・全AI共通） — * 複数のAIが並行して開発・運用する体制では、AIの処理速度が上がるほど、細かい判断を人へ求めることが全体のボトルネックになる（実測の声：AIが細かい判断を求…
+- L78610 人が電話・口頭で得た確認は、受け取った時点で文面の記録にする（2026-12-12 金さん・全AI共通） — * 社員・協力者が電話・訪問・口頭で業者や相手先に確認した結果は、AIが受け取った時点（伝聞の一言でも）で、案件の確認記録 `gb-reports/relay-… ［手順: tools/relay-fact.mjs］
+- L78620 人に頼む送信は「依頼チケット」が無いと送れない（human-ask-gate）（2026-12-12 金さん・全AI共通・再発防止） — 指示 20261212-1040-014-human-ask-gate-failure。既存の「手間負担の禁止」「未試行経路の棚卸し」「渡す直前ゲート」「送信前… ［手順: tools/human-ask-ticket.mjs, config/human-ask-routes.json, config/internal-senders.json］
+- L78632 見回りの報告・返信案に、実行していない作業を進行形・完了形で書かない（事故25） — - 判断の要らない社内作業（PCへの指示・グロボへの依頼・社内の人への返信）は、報告より先に実行する。 ［手順: tools/ai-ask-interceptor.mjs, tools/register-ai-ask-interceptor.ps1, tools/credential-plan.mjs, tools/ai-account-ledger.mjs］
+  - L78640 ふわ→金さんのチャットは機械が読み、依頼・断念・丸投げを差し戻す（ai-ask-interceptor） — `tools/ai-ask-interceptor.mjs run` が毎分、ふわの依頼・断念・丸投げ・未確認の推測を判定し、`need-resolver` で… ［手順: tools/ai-ask-interceptor.mjs, tools/register-ai-ask-interceptor.ps1］
+  - L78646 AI が読める場所に届く秘密は AI が取る。種類ではなく届き先で決める（2026-12-12 金さん・全AI共通・再発防止 20261212-1330-014） — - パスワード（初期パスワード・仮パスワードを含む）の扱いは、下の「パスワードは、サイトに触る前に『段取り表』を作ってから扱う」に従う。この節の経路の順序は、確…
+  - L78656 資格情報（パスワード・支払い）は、サイトに触る前に「段取り表」で人の手なしに使えるかを点検し、揃うまで着手しない（作成・サインイン・再設定・購入の標準手順。2026-12-13／12-15 全AI共通・再発防止 20261213-0655-014・20261215-0012-014。事故20・28・30・33・42） — - 根本原因（事故20・28・30・33・42 で1つ）：外部サイトで AI が最後まで進める作業について、使う資格情報（ログインと支払い）が「人の手なしで A… ［手順: tools/credential-plan.mjs, tools/ai-account-ledger.mjs, tools/op-fill.mjs, docs/1password-ai-integration.md］
+  - L78692 AI・道具が動いていない場合は、止まったままにしない（最重要・2026-12-12 19:44 金さん指示・全AI共通・再発防止 20261212-2000-014） — - 対象：担当AI・外部AI（安いAIを含む）・CLI・API・連携・コネクタ・各PC。停止・未サインイン・上限到達・エラー・設定無効のどれでも同じ。
+- L78706 AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く（2026-12-13 AI廃人部の取り込み・全AI共通） — * AIを作業をこなす「AI社員」として自分の下に置くだけでは、人は作業の管理者のままで、使い方の天井は自分の発想の天井と同じになる。
+- L78713 ベンダー・モデルの数値主張は、公式発表の全文と項目別で確かめてから伝える（2026-12-13 AI廃人部の取り込み・全AI共通） — * 新モデル等の「○倍」「最速」といった数値主張を伝えるときは、見出しや他人の要約で中継せず、公式発表を全文読んでからにする。
+- L78720 空約束（未着手の「確認して返します」）は文案に入れない・送れない（empty-promise-gate）（2026-12-12 金さん・全AI共通・再発防止） — 指示 20261212-1135-014-empty-reply-recurrence。既存の「内容のない返信はしない」（2026-12-06）と、送信前ゲート… ［手順: tools/empty-promise.mjs］
+- L78731 正本の索引は手順へのポインタ付きで自動生成する（2026-12-13 金さん承認・全AI共通） — - RULES-INDEX.md は `node tools/rules-index.mjs --write` で生成する。手で書き足さない。RULES-MAS… ［手順: tools/rules-index.mjs, tools/rules-master-lint.mjs］
+- L78736 軍師（上位の判断席）の答えは、1回目で評価せず、3度目の答えを見て評価する（2026-12-14 AI廃人部の取り込み・全AI共通。「AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く」の補足） — * 軍師の席を立てた直後の最初の答えだけで、その席の良し悪しを決めない。
+- L78743 軍師へ情報を渡す前に、情報の棚卸しと「預けないもの」の線引きを先に済ませる（2026-12-14 AI廃人部の取り込み・全AI共通。「AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く」の補足） — * 軍師の席へ会社の情報を渡すときは、いきなり全部を渡さず、先に「どんな種類のファイルが、どこに、どのくらいあるか。バックアップが定期的に取られているか」を掴ん…
+- L78749 長く自律的に走る仕事は、頼むときに「成果・制約・確かめ方」と止まる条件を先に書き、自己採点だけに頼らない（2026-12-15 AI廃人部の取り込み・全AI共通） — * 数時間〜1日を超えてAIが自分で進め続ける型の仕事（持続型・常駐型の実行）を頼むときは、開始前に次を頼み文へ書く：成果（何ができていれば良いか。作業ではなく…
+- L78757 決まり・門番を足したら、効いたかを数え直せる記録を残し、測れなければ「効いた」と言わない（2026-12-15 AI廃人部の取り込み・全AI共通） — * 学びや決まり、機械で止める門番を足したときは、その対象である「同じ型の事故」がその後何回起きたかを数え直せるよう、型と日時が分かる記録を残す。
+- L78764 他のAIツールを学ぶときは、乗り換えず、公式資料を全文読ませて強みだけを選び、手順と門番へ組み込む（2026-12-15 AI廃人部の取り込み・全AI共通） — * 新しいAIツールや競合の仕組みが話題になったときは、乗り換えるかどうかから入らず、まず公式ページ・公式資料を全文読ませて「強みと弱み」の報告書を作らせる。
+- L78773 人へ依頼する前に「未試行経路ゲート」を通す。未完了の状態だけを伝える連絡は送らない（2026-12-07 金さん・全AI共通） —  ［手順: tools/relogin-claude.ps1］
+  - L78775 1. 人へ依頼する前に「未試行経路ゲート」を通す — - ツール・コネクタ・1つの経路の上限や失敗は、タスク全体の不能ではない。
+  - L78781 2. 未完了の状態だけを伝える連絡を送らない — - 社内外への連絡は、相手が次に取れる行動が確定してから送る。
+  - L78790 運用メモ：Claude Code アカウントのログイン有効期限チェック — - 仕組み化として、Claude Code アカウントのログイン有効期限のチェックを、日次使用量報告に含める。 ［手順: tools/relogin-claude.ps1］

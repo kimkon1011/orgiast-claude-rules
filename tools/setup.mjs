@@ -17,6 +17,7 @@ import { inspectDanglingTokenOptimizer } from './setup-dangling-token-optimizer.
 import { convergeDeadlineTasks } from './setup-deadline-watch.mjs';
 import { convergeNightlyReload } from './setup-nightly-reload.mjs';
 import { convergeNodeRuntimeSecurity } from './setup-node-runtime-security.mjs';
+import { convergeUsageBeat } from './setup-usage-beat.mjs';
 
 // git 呼び出しを非対話にする（GIT_TERMINAL_PROMPT=0 / GCM_INTERACTIVE=never）。
 // setup.mjs はテストで単体コピーされて実行されるため ./lib/seat-github.mjs を静的 import しない。
@@ -436,6 +437,17 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       }
       results.push({ item: { id: 'deadline-watch', severity: 'required', description: outcome.description }, ...outcome });
       diag.end('deadline-watch', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      diag.begin('usage-beat');
+      let outcome;
+      try {
+        outcome = convergeUsageBeat({ home, toolsDir: scriptDir });
+      } catch (error) {
+        outcome = { description: 'usage-beat 10分タスク', status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
+      }
+      results.push({ item: { id: 'usage-beat', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('usage-beat', outcome.status);
     }
     if (converge && !valueAfter('--manifest')) {
       diag.begin('gbreports-sync');

@@ -156,38 +156,75 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     }
   }
   const metadata = (id) => request(id, '?fields=spreadsheetId,spreadsheetUrl,sheets(properties)');
-  const getValues = async (id, range) => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
+  const getValues = async (id, range, valueRenderOption = 'UNFORMATTED_VALUE') => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=${encodeURIComponent(valueRenderOption)}`)).values ?? [];
   const isPayloadTooLarge = (error) => {
     for (let current = error, depth = 0; current && depth < 5; current = current.cause, depth++) {
       if (current.status === 413 || current.code === 413 || /\b(?:HTTP\s*)?413\b/i.test(current.message || '')) return true;
     }
     return false;
   };
-  const get = async (id, range) => {
-    try { return await getValues(id, range); }
+  const get = async (id, range, valueRenderOption = 'UNFORMATTED_VALUE') => {
+    try { return await getValues(id, range, valueRenderOption); }
     catch (error) {
       if (!isPayloadTooLarge(error)) throw error;
       const originalError = error;
-      const parsed = parseA1Range(range);
-      const startRow = parsed.rowIndex + 1;
-      let endRow = parsed.endRowIndex === null ? null : parsed.endRowIndex + 1;
-      if (endRow === null) {
-        const meta = await metadata(id);
-        const tab = parsed.sheetTitle === null && meta.sheets?.length === 1
-          ? meta.sheets[0]?.properties
-          : meta.sheets?.find(sheet => sheet.properties?.title === parsed.sheetTitle)?.properties;
-        if (!tab || !Number.isInteger(tab.gridProperties?.rowCount)) {
-          throw new Error(`Cannot resolve row count for 413 range: ${range}`, { cause: originalError });
+      let meta;
+      const getMeta = async () => meta ??= await metadata(id);
+      const text = String(range);
+      let tabOnlyTitle = null;
+      if (text.startsWith("'")) {
+        let title = '';
+        for (let i = 1; i < text.length; i++) {
+          if (text[i] !== "'") { title += text[i]; continue; }
+          if (text[i + 1] === "'") { title += "'"; i++; continue; }
+          if (i === text.length - 1 || (text[i + 1] === '!' && i + 2 === text.length)) tabOnlyTitle = title;
+          break;
         }
+      } else if (!text.includes('!') || text.endsWith('!')) {
+        const candidate = text.endsWith('!') ? text.slice(0, -1) : text;
+        const candidateMeta = await getMeta();
+        if (candidate && candidateMeta.sheets?.some(sheet => sheet.properties?.title === candidate)) tabOnlyTitle = candidate;
+      }
+      let startRow;
+      let endRow;
+      let tabPrefix;
+      let startColumn;
+      let endColumn;
+      if (tabOnlyTitle !== null) {
+        const tab = (await getMeta()).sheets?.find(sheet => sheet.properties?.title === tabOnlyTitle)?.properties;
+        if (!tab || !Number.isInteger(tab.gridProperties?.rowCount) || !Number.isInteger(tab.gridProperties?.columnCount)) {
+          throw new Error(`Cannot resolve grid size for 413 range: ${range}`, { cause: originalError });
+        }
+        startRow = 1;
         endRow = tab.gridProperties.rowCount;
+        tabPrefix = `${quoteTab(tabOnlyTitle)}!`;
+        startColumn = 'A';
+        endColumn = columnLetters(tab.gridProperties.columnCount);
+      } else {
+        const parsed = parseA1Range(range);
+        startRow = parsed.rowIndex + 1;
+        endRow = parsed.endRowIndex === null ? null : parsed.endRowIndex + 1;
+        if (endRow === null) {
+          const currentMeta = await getMeta();
+          const tab = parsed.sheetTitle === null && currentMeta.sheets?.length === 1
+            ? currentMeta.sheets[0]?.properties
+            : currentMeta.sheets?.find(sheet => sheet.properties?.title === parsed.sheetTitle)?.properties;
+          if (!tab || !Number.isInteger(tab.gridProperties?.rowCount)) {
+            throw new Error(`Cannot resolve row count for 413 range: ${range}`, { cause: originalError });
+          }
+          endRow = tab.gridProperties.rowCount;
+        }
+        tabPrefix = parsed.sheetTitle === null ? '' : `${quoteTab(parsed.sheetTitle)}!`;
+        startColumn = columnLetters(parsed.columnIndex + 1);
+        endColumn = parsed.endColumn ?? startColumn;
       }
       if (endRow < startRow) return [];
-      const tabPrefix = parsed.sheetTitle === null ? '' : `${quoteTab(parsed.sheetTitle)}!`;
-      const startColumn = columnLetters(parsed.columnIndex + 1);
-      const endColumn = parsed.endColumn ?? startColumn;
       const readChunk = async (firstRow, lastRow) => {
         const chunkRange = `${tabPrefix}${startColumn}${firstRow}:${endColumn}${lastRow}`;
-        try { return await getValues(id, chunkRange); }
+        try {
+          const chunk = await getValues(id, chunkRange, valueRenderOption);
+          return [...chunk, ...Array.from({ length: lastRow - firstRow + 1 - chunk.length }, () => [])];
+        }
         catch (chunkError) {
           if (!isPayloadTooLarge(chunkError)) throw chunkError;
           if (firstRow === lastRow) throw originalError;
@@ -200,6 +237,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
         const lastRow = Math.min(firstRow + GET_ROW_CHUNK_SIZE - 1, endRow);
         rows.push(...await readChunk(firstRow, lastRow));
       }
+      while (rows.length && rows.at(-1).every(value => value === '' || value === undefined)) rows.pop();
       return rows;
     }
   };
@@ -325,7 +363,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     let before;
     // Formula cells returning "" still occupy a row. Inspect formulas for the
     // allocation read so an invisible trailing formula is never overwritten.
-    try { before = (await request(id, `/values/${encodeURIComponent(readRange)}?valueRenderOption=FORMULA`)).values ?? []; }
+    try { before = await get(id, readRange, 'FORMULA'); }
     catch (error) {
       // No data POST was started; releasing only our own lock is safe.
       await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(lock)] }, { retryablePost: true });

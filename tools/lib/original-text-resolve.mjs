@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { getDriveToken } from './drive-auth.mjs';
 import { gwsFetch } from './gws-proxy.mjs';
@@ -8,6 +9,28 @@ import { listMessages } from '../beeper-api.mjs';
 import { originalPlainText } from './original-text-check.mjs';
 
 const failure = reason => Object.assign(new Error(reason), { safeReason: reason });
+
+const readEnvValue = (file, key) => {
+  try {
+    const line = fs.readFileSync(file, 'utf8').split('\n').find(row => row.startsWith(`${key}=`));
+    return line ? line.slice(key.length + 1).trim() : null;
+  } catch {
+    return null;
+  }
+};
+
+const tldvTexts = data => {
+  const notes = typeof data?.markdownContent === 'string' ? data.markdownContent
+    : typeof data?.content === 'string' ? data.content
+    : typeof data?.notes === 'string' ? data.notes : null;
+  return notes?.trim() ? notes : null;
+};
+
+const transcriptTexts = data => {
+  const rows = Array.isArray(data?.data) ? data.data : [];
+  const lines = rows.map(row => `${row.speaker ?? ''}: ${row.text ?? ''}`.trim()).filter(line => line.length > 2);
+  return lines.length ? lines.join('\n') : null;
+};
 
 export function createOriginalResolver({ fetchImpl = gwsFetch, getToken = getDriveToken, home } = {}) {
   return async ref => {
@@ -30,6 +53,26 @@ export function createOriginalResolver({ fetchImpl = gwsFetch, getToken = getDri
           seen.add(cursor);
         } while (cursor);
         if (text === undefined) throw failure('Beeperに該当メッセージがありません');
+      } else if (ref.kind === 'tldv') {
+        const key = process.env.TLDV_API_KEY || readEnvValue(path.join(home || os.homedir(), '.claude', 'tldv.env'), 'TLDV_API_KEY');
+        if (!key) throw failure('tl;dv の鍵がありません');
+        const base = 'https://pasta.tldv.io/v1alpha1/meetings';
+        const signal = AbortSignal.timeout(20000);
+        const parts = [];
+        let failures = 0;
+        for (const kind of ['notes', 'transcript']) {
+          try {
+            const response = await fetchImpl(`${base}/${encodeURIComponent(ref.id)}/${kind}`, { headers: { 'x-api-key': key, 'User-Agent': 'OrgiastCommsHub/1.0' }, signal });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            const part = kind === 'notes' ? tldvTexts(data) : transcriptTexts(data);
+            if (part) parts.push(part);
+          } catch {
+            failures++;
+          }
+        }
+        if (failures === 2 || !parts.length) throw failure('tl;dv の記録を取得できません');
+        text = parts.join('\n');
       } else if (['gmail', 'doc', 'drive'].includes(ref.kind)) {
         const signal = AbortSignal.timeout(20000);
         const token = await getToken({ ...(ref.kind === 'gmail' ? { scope: GMAIL_READONLY_SCOPE, impersonate: ref.user || 'seisaku-team@orgiast.jp' } : {}), home, signal, fetchImpl });

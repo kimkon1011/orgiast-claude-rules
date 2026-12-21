@@ -10,10 +10,12 @@ import { gwsFetch, proxyCredential } from './lib/gws-proxy.mjs';
 import { readContextMarker } from './lib/send-context.mjs';
 import { checkSendConsistency, formatConsistencyFindings, normalizeSubject, addresses, CHANNEL_ITEM_SUPPORT } from './lib/send-consistency.mjs';
 
+import { collect as collectFleet, publish as publishFleet } from './send-consistency-fleet.mjs';
 import { markCardSent, CARD_NOTICE } from './lib/approval-cards.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const ACCOUNTS = ['seisaku-team@orgiast.jp', 'kim@orgiast.jp', 'cr@orgiast.jp'];
+export const MAX_SCAN_DEPTH = 8;
 export function isGmailUnavailable(account) {
   try {
     proxyCredential({ impersonate: account, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
@@ -150,7 +152,12 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
   const found = [], seen = new Set(), failures = [];
   function scan(text, where, base, depth=0, failSink=failures) {
     if(seen.size > 20000) {failSink.push('scheduledSends');return;}
-    if ((input.draftId && text.includes(input.draftId)) || addresses(input.to).some(to => text.toLowerCase().includes(to))) found.push({ to:input.to, subject:input.subject, draftId:input.draftId && text.includes(input.draftId) ? input.draftId : undefined, where, status:'pending' });
+    const draftMatch = input.draftId && text.includes(input.draftId);
+    const sendCommand = /gmail-draft(\.mjs)?[^\n]*--send|seisaku-mail(\.mjs)?[^\n]*\bsend\b|discord-dm|beeper[^\n]*send|sendMessage/i;
+    if (draftMatch || ((depth === 0 || sendCommand.test(text)) && addresses(input.to).some(to => text.toLowerCase().includes(to)))) {
+      found.push({ to:input.to, subject:input.subject, draftId:draftMatch ? input.draftId : undefined, where, status:'pending' });
+    }
+    if(depth >= MAX_SCAN_DEPTH)return;
     const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)(?![\p{L}\p{N}_])))/giu)].map(m=>m[1]||m[2]||m[3]);
     for(let file of paths) {
       file=file.replace(/^~(?=[\\/])/,home).replace(/%USERPROFILE%/gi,home);
@@ -201,10 +208,14 @@ export async function collectSendConsistency(input, deps = {}) {
   }
   try {
     let taskOutput = deps.taskCsv;
-    if (taskOutput === undefined) {
+    if (taskOutput === undefined && (deps.platform ?? process.platform) !== 'win32') {
+      data.unsupported.push('scheduledSends');
+      taskOutput = '';
+    } else if (taskOutput === undefined) {
       const run = deps.execFile ?? execFileSync;
       try { taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000}); }
       catch (error) {
+        if (error.code === 'ENOENT') throw error;
         // 時間切れは再試行しても同じ（2026-12-03: このPCは schtasks /query /v が150秒超）。再試行せず警告に落とす。
         if (error?.code === 'ETIMEDOUT' || /ETIMEDOUT|timed out/i.test(String(error?.message))) throw Object.assign(error, { schtasksTimeout: true });
         taskOutput = run('schtasks.exe',['/query','/fo','csv','/v'],{windowsHide:true,timeout:60000});
@@ -213,8 +224,9 @@ export async function collectSendConsistency(input, deps = {}) {
     const csv = decodeTaskOutput(taskOutput);
     const scheduled=scanScheduled(input,{home,taskCsv:csv,...deps});data.scheduledSends.push(...scheduled.rows);data.unverified.push(...scheduled.failures);
   } catch (error) {
-    // 予約送信タスクの一覧が時間切れのときだけ警告。reply-queue・followup台帳・送信済み履歴の重複照合は残る。
-    if (error?.schtasksTimeout) data.degraded.push('scheduledSends'); else missing('scheduledSends');
+    // タスク機能なし・一覧取得の時間切れは警告。reply-queue・followup台帳・送信済み履歴の重複照合は残る。
+    if (error?.code === 'ENOENT') data.unsupported.push('scheduledSends');
+    else if (error?.schtasksTimeout) data.degraded.push('scheduledSends'); else missing('scheduledSends');
   }
   try {
     const store = deps.followupStore ?? jsonFile(path.join(home,'.claude','followup-ledger','ledger.json'),{rows:[]});
@@ -251,27 +263,32 @@ export async function collectSendConsistency(input, deps = {}) {
       data.scheduledSends.push({to:row.to || row.thread,subject:row.subject,draftId:row.draftId || row.id,text:row.draft?.text,where:`reply-queue:${row.id}`,status:row.state});
     }
   }catch{missing('scheduledSends');}
-  // 他PCのローカルファイルは、全PC収集済みの新鮮なスナップショットが無ければ照合不能。
-  try {
-    const fleetFile=path.join(home,'.claude','send-consistency-fleet.json');
-    let fleet;
-    try { fleet=deps.fleetSnapshot ?? jsonFile(fleetFile); }
-    catch(error) {
-      if(error.code === 'ENOENT') {
-        if(CHANNEL_ITEM_SUPPORT[input.channel]?.otherPcState === 'unsupported') {
-          data.unsupported.push('otherPcState');
-        } else {
-          data.unavailable.push({ field:'otherPcState', reason:'~/.claude/send-consistency-fleet.json がありません。このファイルを生成する仕組みがリポジトリに存在しないため、他PCの状態を照合できません。' });
-        }
-        fleet=null;
-      } else throw error;
+  const fleetFile = path.join(home,'.claude','send-consistency-fleet.json');
+  const reasons = [];
+  if (!deps.fleetSnapshot) {
+    try { await (deps.collectFleet ?? collectFleet)({ ...deps, home, now:input.now ?? new Date().toISOString(), preserveCache:true, skipLocalQueue:true }); }
+    catch (error) {
+      if (error.code !== 'ENOENT' || fs.existsSync(fleetFile)) reasons.push('他PCの収集失敗（' + (error.code || 'collect') + '）');
     }
-    if(!fleet) throw Object.assign(Error('fleet snapshot unsupported'),{code:'UNSUPPORTED_FLEET'});
-    const pcMap=deps.pcMap ?? jsonFile(path.join(root,'fleet-pc-map.json'));
-    const labels=Object.keys(pcMap).filter(k=>!k.startsWith('_'));
-    if (!labels.every(label => fleet.labels?.includes(label)) || !(new Date(now)-Date.parse(fleet.checkedAt)>=0 && new Date(now)-Date.parse(fleet.checkedAt)<=5*60000)) throw Error('全PCの読み戻しが古いか不足');
-    for (const key of ['sentHistory','scheduledSends','otherDrafts']) { if(!Array.isArray(fleet[key]))throw Error('欠落');data[key].push(...fleet[key]); }
-  } catch(error) { if(error.code !== 'UNSUPPORTED_FLEET') missing('otherPcState'); }
+  }
+  try {
+    const fleet = deps.fleetSnapshot ?? jsonFile(fleetFile);
+    const pcMap = deps.pcMap ?? jsonFile(path.join(root,'fleet-pc-map.json'));
+    const absent = Object.keys(pcMap).filter(k => !k.startsWith('_') && !fleet.labels.includes(k));
+    const unchecked = [...new Set([...absent, ...(fleet.missing || []), ...(fleet.stale || [])])];
+    if (unchecked.length) reasons.push('未照合PC: ' + unchecked.join(', '));
+    const age = new Date(input.now ?? Date.now()) - Date.parse(fleet.checkedAt);
+    if (!(age >= 0 && age <= 30*60000)) reasons.push('他PCの収集時刻が30分以内ではありません');
+    else for (const key of ['sentHistory','scheduledSends','otherDrafts']) {
+      if (!Array.isArray(fleet[key])) throw Error('欠落');
+      data[key].push(...fleet[key]);
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') missing('otherPcState');
+    else if (CHANNEL_ITEM_SUPPORT[input.channel]?.otherPcState === 'unsupported') data.unsupported.push('otherPcState');
+    else reasons.push('他PCの送信状況スナップショット（~/.claude/send-consistency-fleet.json）が未生成のため他PCとの重複は未照合（警告のみ・送信は止めない）。生成: node tools/send-consistency-fleet.mjs collect');
+  }
+  if (reasons.length) data.unavailable.push({ field:'otherPcState', reason:reasons.join('。') });
   await acquire('directives',async()=>deps.directives ?? jsonFile(path.join(root,'config','send-directives.json')));
   await acquire('calendarEvents',async()=> {
     if (deps.calendarEvents) return deps.calendarEvents(input);
@@ -374,6 +391,8 @@ export async function afterSendCleanup(input, deps = {}) {
     for(const row of store.items || store.rows || []) if(input.draftId && (row.draftId || row.id)===input.draftId) {row.lastSentAt=at;row.lastSentId=input.sentMessageId;row.sendStatus='送信済み';changed=true;}
     if(changed){fs.writeFileSync(ledgerFile,JSON.stringify(store,null,2)+'\n','utf8');const back=jsonFile(ledgerFile);if(!(back.items||back.rows||[]).filter(r=>(r.draftId||r.id)===input.draftId).every(r=>r.lastSentId===input.sentMessageId))throw Error('台帳読み戻し不一致');result.followupLedger='送信済み・読み戻し済み';}
   }catch(error){result.ok=false;result.followupLedger=error.message;}
+  try { await (deps.publishFleet ?? publishFleet)({ ...deps, home }); }
+  catch (error) { (deps.stdout ?? console.log)('警告: 送信状況の公開失敗 ' + String(error.message).replace(/[\r\n]+/g,' ')); }
   (deps.stdout ?? console.log)(JSON.stringify({afterSendCleanup:result}));
   return result;
 }

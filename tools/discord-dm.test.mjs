@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,8 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { makeIndex } from './onboarding-sync.mjs';
 import { main as realMain, REPLY_TO_KIM_FOOTER, sendDiscordDm as realSendDiscordDm } from './discord-dm.mjs';
 const contextApproved = async () => ({ reason: 'test' });
-const sendDiscordDm = (target, body, options={}) => realSendDiscordDm(target, body, { assertContextApproved: contextApproved, consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }), ...options });
-const main = (args, options={}) => realMain(args, { assertContextApproved: contextApproved, consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }), ...options });
+const sendDiscordDm = (target, body, options={}) => realSendDiscordDm(target, body, { preSendCheck: async () => ({ ok: true, findings: [] }), assertContextApproved: contextApproved, consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }), ...options });
+const main = (args, options={}) => realMain(args, { preSendCheck: async () => ({ ok: true, findings: [] }), assertContextApproved: contextApproved, consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }), ...options });
 
 const withFooter = text => `${text}\n\n${REPLY_TO_KIM_FOOTER}`;
 
@@ -232,7 +233,7 @@ test('秘密値を含む本文は送信を停止する', async () => {
 
 test('新しい絶対ルール行はmakeIndexの出力に全文残る', () => {
   const repo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-  const body = fs.readFileSync(path.join(repo, 'ONBOARDING.md'), 'utf8');
+  const body = readCanonicalFile(path.join(repo, 'ONBOARDING.md'), 'utf8');
   const index = makeIndex(body).split('\n');
   const prefix = '**🔴 社内連絡はDiscord';
   const rule = body.split(/\r?\n/).find((line) => line.startsWith(prefix));

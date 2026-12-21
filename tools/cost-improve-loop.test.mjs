@@ -991,7 +991,7 @@ test('名簿16行は除外し計測不能3行だけを①と④に表示する',
   const tempDir = createTempDir();
   process.env.ORGIAST_HOME = tempDir;
   try {
-    const result = await main(['--dry-run', '--no-notify'], { fetchFleetSheetRows: async () => [...roster, ...missing], readLedger: () => ({ codex: 1 }), localState: {}, now: NOW, noNotify: true });
+    const result = await main(['--dry-run', '--no-notify'], { fetchFleetSheetRows: async () => [...roster, ...missing], readLedger: () => ({ codex: 1 }), localState: { configuredProviders: [] }, now: NOW, noNotify: true });
     const section1 = result.reportText.split('### ①')[1].split('### ②')[0];
     const section4 = result.reportText.split('### ④')[1];
     for (const row of roster) assert.ok(!result.reportText.includes(`**${row.pcName}**`));

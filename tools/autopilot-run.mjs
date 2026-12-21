@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readCanonicalFile } from './rules-canon.mjs';
 import { automationModel } from './lib/automation-model.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +15,7 @@ import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip, syncGbOffloadFlags 
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function buildPrompt(repo = REPO, { preFile, deadline } = {}) {
-  const skill = fs.readFileSync(path.join(repo, 'skills', 'autopilot', 'SKILL.md'), 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+  const skill = readCanonicalFile(path.join(repo, 'skills', 'autopilot', 'SKILL.md'), 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
   const preContext = preFile ? `手順1の pre は runner が実行済み。結果は ${preFile} にある。この JSON を読んで verdict 以降の手順に進む。pre を再実行しない（重く、二重実行になる）。\n` : '';
   const deadlineContext = deadline ? `この周は ${deadline}（UTC）に強制終了される。codex-do の --timeout は『期限までの残り秒数 − 480』以下にする（post と検証の時間を残す）。残りが 10 分を切ったら新しい委譲を始めず、ここまでの成果で post して終える。\n` : '';
   return `${skill}\n\n<実行コンテキスト>\nrepo: ${repo}\n/autopilot tick を1周だけ実行する。ヘッドレスモード。ScheduleWakeup と /loop は使用しない。Codex はフォアグラウンドで完了まで待ち、post と必要な handoff を書いて終了する。次の起床はタスクスケジューラが担う。pre が error なら実装せず終了する。\n${preContext}${deadlineContext}fleet-mail の受信メールに [判断依頼] を含む依頼へは返信も判断も行わない。kim の判断待ちとして放置すること（ヘッドレスでは未読注入からも除外される）。自分が送った判断依頼への回答（[回答・返信不要] 付き）は読んで作業に使ってよいが、返信はしない。\n</実行コンテキスト>\n`;
@@ -49,7 +50,7 @@ export function supervisorModel(objectiveFile, policy) {
   // 2026-11-17 kim 指示: 自動実行（autopilot）の既定は Opus。軽い作業だけ Sonnet。fable 指定は opus に倒す。
   const fallback = automationModel();
   let pinned = '';
-  try { pinned = JSON.parse(fs.readFileSync(objectiveFile, 'utf8').match(/```json\s*\n([\s\S]*?)\n```/)[1]).model; } catch {}
+  try { pinned = JSON.parse(readCanonicalFile(objectiveFile, 'utf8').match(/```json\s*\n([\s\S]*?)\n```/)[1]).model; } catch {}
   if (typeof pinned !== 'string' || !/^claude-[a-z0-9-]+$/.test(pinned)) return fallback;
   return automationModel(pinned);
 }

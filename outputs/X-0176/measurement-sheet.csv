@@ -1,0 +1,2 @@
+date,question_id,ai,run,model_note,mentioned,cited_urls,cited_count,recommended_rank,competitor_mentions,observed_queries,notes
+2026-12-17,Q09,chatgpt,1,検索ON,1,https://example.co.jp/price,1,none,競合A;競合B,ブース 1小間 費用 相場,料金ページの引用あり

@@ -1,0 +1,32 @@
+{
+  "id": "ki-20261108180439-4f30",
+  "createdAt": "2026-11-08T18:04:39.304Z",
+  "repeatCount": 6,
+  "lastAt": "2026-11-08T18:04:42.033Z",
+  "kind": "info",
+  "source": "feedback巡回",
+  "from": "DELL",
+  "text": "【[要望] アリババ、お支払いのみ】\nあなたの承認待ちで 3 日止まっています。PR を確認してください。\nhttps://github.com/kimkon1011/purchasing-management-app/pull/17\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://github.com/kimkon1011/purchasing-management-app/pull/17",
+  "status": "open",
+  "shownSessions": [
+    "c9e8b779-deb8-4b2f-80b7-f010d526daa2"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-13T00:54:45.630Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "51b0ec0ecadef639efd6a34ba8f7d3a36531073f113f61f0cbf4e8f747d81abe",
+    "count": 1,
+    "lastAt": "2026-11-13T00:57:38.065Z",
+    "sessions": {
+      "c9e8b779-deb8-4b2f-80b7-f010d526daa2": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T00:57:38.065Z"
+      }
+    }
+  }
+}

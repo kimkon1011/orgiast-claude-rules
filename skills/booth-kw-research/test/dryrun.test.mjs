@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readCanonicalFile } from '../../../tools/rules-canon.mjs';
 /**
  * Dry-run 統合テスト
  *
@@ -36,7 +37,7 @@ function runPhase(phaseScript, outdir) {
 
 /** SKILL.md の出力テーブル行から CSV 列定義を抽出 */
 function parseCsvHeaderFromSkillMd() {
-  const md = fs.readFileSync(SKILL_MD_PATH, 'utf-8');
+  const md = readCanonicalFile(SKILL_MD_PATH, 'utf-8');
   const line = md.split('\n').find(l => l.includes('keywords-priority.csv') && l.includes('（'));
   if (!line) throw new Error('keywords-priority.csv table row not found in SKILL.md');
   const match = line.match(/[（(]([^）)]+)[）)]/);
@@ -46,13 +47,13 @@ function parseCsvHeaderFromSkillMd() {
 
 /** CSV のヘッダ行をパースする */
 function parseCsvHeader(csvPath) {
-  const firstLine = fs.readFileSync(csvPath, 'utf-8').split('\n')[0];
+  const firstLine = readCanonicalFile(csvPath, 'utf-8').split('\n')[0];
   return firstLine.split(',').map(s => s.trim());
 }
 
 /** CSV の全行（ヘッダ除く）をパースして配列で返す */
 function parseCsvData(csvPath) {
-  const lines = fs.readFileSync(csvPath, 'utf-8').trim().split('\n');
+  const lines = readCanonicalFile(csvPath, 'utf-8').trim().split('\n');
   const header = lines[0].split(',').map(s => s.trim());
   const rows = lines.slice(1).filter(Boolean).map(line => {
     const vals = line.split(',');
@@ -75,7 +76,7 @@ describe('booth-kw-research dry-run pipeline', () => {
     const out = runPhase(PHASES.phase1, outdir);
     const outPath = path.join(outdir, 'crawl-results.json');
     assert.ok(fs.existsSync(outPath), 'crawl-results.json missing');
-    const data = JSON.parse(fs.readFileSync(outPath, 'utf-8'));
+    const data = JSON.parse(readCanonicalFile(outPath, 'utf-8'));
     assert.ok(Array.isArray(data), 'crawl-results.json should be an array');
     assert.ok(data.length > 0, 'should have at least one site');
     assert.ok(data[0].domain, 'each entry should have a domain');
@@ -86,7 +87,7 @@ describe('booth-kw-research dry-run pipeline', () => {
     const out = runPhase(PHASES.phase2, outdir);
     const outPath = path.join(outdir, 'raw-keywords.json');
     assert.ok(fs.existsSync(outPath), 'raw-keywords.json missing');
-    const data = JSON.parse(fs.readFileSync(outPath, 'utf-8'));
+    const data = JSON.parse(readCanonicalFile(outPath, 'utf-8'));
     assert.ok(Array.isArray(data), 'raw-keywords.json should be an array');
     assert.ok(data.length > 0, 'should have at least one keyword');
     assert.ok(data[0].text, 'each keyword should have a text field');
@@ -162,7 +163,7 @@ describe('booth-kw-research dry-run pipeline', () => {
     const out = runPhase(PHASES.phase4, outdir);
     const mdPath = path.join(outdir, 'content-gaps.md');
     assert.ok(fs.existsSync(mdPath), 'content-gaps.md missing');
-    const content = fs.readFileSync(mdPath, 'utf-8');
+    const content = readCanonicalFile(mdPath, 'utf-8');
     assert.ok(content.length > 0, 'content-gaps.md should not be empty');
     assert.ok(content.includes('展示会ブース制作'), 'should contain the project title');
     assert.ok(content.includes('優先キーワード'), 'should have TOP20 section');

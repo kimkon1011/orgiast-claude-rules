@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261119181203-ba33",
+  "createdAt": "2026-11-19T18:12:03.998Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-19T18:12:03.998Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-19T18:12:03.998Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "停滞作業（自動前進できなかったもの）\n古くなった作業：6件\n経過日数上位5件:\n- 変更申請の確認作業が終わったか見るのが4日間止まっています https://github.com/kimkon1011/aujust-sales-automation/pull/219)\n- 自動でまとめた後、本番サイトに載ったか管理画面で確認するのが4日間止まっています\n- `scripts/line-case-link-backfill.ts` を本番で動かす作業（dry-run → 実実行）が4日間止まっています\n- 保存された件数を確認する作業が4日間止まっています\n- チャットアプリから取り込む自動仕組みを作る作業（discord-capture.yml）が4日間止まっています\nセッション183件（最古21.0日）・ブランチ1746件（最古134.7日）が3日超停滞（詳細はファイル）\n詳しい内容はパソコン内の作業ファイルにあります\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://github.com/kimkon1011/aujust-sales-automation/pull/219",
+  "status": "seen",
+  "shownSessions": [
+    "e70231a2-f0ad-413c-be18-6380f287a3ae"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-20T05:49:30.447Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "6729d83b5dfe5dab2841341b27f3a240a1408353365637dc495384e1fa5ee94d",
+    "count": 1,
+    "lastAt": "2026-11-20T05:54:32.884Z",
+    "sessions": {
+      "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T05:54:32.884Z"
+      }
+    }
+  }
+}

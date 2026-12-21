@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261120180800-2af4",
+  "createdAt": "2026-11-20T18:08:00.835Z",
+  "sessionId": "47346ee0-f8b1-48ca-a433-f1681e734878",
+  "dedupeKey": "lost-prompt:e7a7363a-cf54-4816-ade3-7e963f0f195c",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T18:08:00.835Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T18:08:00.835Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (47346ee0-f8b1-48ca-a433-f1681e734878)\n/session-start 【グロボの深夜3時定時起動】金さんは就寝中で、このセッションは無人で自走する。AskUserQuestion や金さんへの質問で止",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-26T05:14:34.612Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "b2a4b3b5ed0b865b4803e762ba1731187bfbc39cf339f1a6a1c4ac50065f8494",
+    "count": 1,
+    "lastAt": "2026-11-26T05:16:00.701Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T05:16:00.701Z"
+      }
+    }
+  }
+}

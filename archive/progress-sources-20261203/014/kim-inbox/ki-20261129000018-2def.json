@@ -1,0 +1,44 @@
+{
+  "id": "ki-20261129000018-2def",
+  "createdAt": "2026-11-29T00:00:18.425Z",
+  "dailyProgress": true,
+  "progressDay": "2026-12-01",
+  "progressVersion": 3,
+  "dailyShown": {
+    "d78447f8-d282-4313-8407-a81adb362749": {
+      "day": "2026-12-01",
+      "version": 3
+    }
+  },
+  "dedupeKey": "auto-progress-daily:a3578890-97ec-406a-803e-b9d3765a7a70",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T00:00:18.425Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-01T00:00:20.148Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "014DELL",
+  "text": "【進捗・毎朝】014 stuck-dialog 修正投入\n作業ID: a3578890-97ec-406a-803e-b9d3765a7a70\n未達一覧:\n未達\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: 11/30 0:00 JST 以降に C:/Users/USER/gb-offload-tmp/hourly-1129-04/stuck-dialog-fix.md を codex-do に渡し、Windows で node --test tools/stuck-dialog-watch.test.mjs を通して PR",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T00:47:05.236Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "0286f2534a849ef5024958b1e5643d18bfe5840961ec30440157a66a6743f550",
+    "count": 1,
+    "lastAt": "2026-12-01T00:47:50.201Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-12-01",
+        "at": "2026-12-01T00:47:50.201Z"
+      }
+    }
+  }
+}

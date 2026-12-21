@@ -1,0 +1,30 @@
+{
+  "id": "ki-20261116030139-90b7",
+  "createdAt": "2026-11-16T03:01:39.736Z",
+  "sessionId": "39891f4e-ae66-4362-a4a7-75408bdc0869",
+  "dedupeKey": "stalled-session-auto-resume-disabled:39891f4e-ae66-4362-a4a7-75408bdc0869",
+  "repeatCount": 1,
+  "lastAt": "2026-11-16T03:01:39.736Z",
+  "kind": "info",
+  "source": "stalled-session-auto-resume-disabled",
+  "from": "DELL",
+  "text": "自動再開は行いません。続けるときはこのセッションを開いて指示してください: claude --resume 39891f4e-ae66-4362-a4a7-75408bdc0869",
+  "status": "merged",
+  "shownSessions": [
+    "16930ded-ed55-4f8a-82af-73e4eb92d93b",
+    "21932f14-cdfe-4114-8265-906113792f23",
+    "a459aeb6-689d-4079-88ae-720a3da724f2",
+    "abd8ca85-0279-431a-80ae-e954a8954cf3",
+    "c96c6acc-5a6f-4723-936b-7b4a5fb57c66",
+    "80479a8b-1284-499c-b272-6eba31001930",
+    "8ccb082a-0dc9-46a7-8cd2-2e14d1d625b8"
+  ],
+  "shownCount": 13,
+  "lastShownAt": "2026-11-16T07:29:30.814Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "mergedInto": "ki-20261115193006-61bf"
+}

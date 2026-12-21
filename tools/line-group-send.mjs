@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // LINE グループへ、その場の Claude Code から直接送る（kim-PC への中継は使わない）。
+// 一回にまとめる：出す前に同じ案件・同じ相手・同じ締切の作業（直送・控え・別送・追加署名など）を全部洗い出して1回にまとめる。分けるときは理由を書く（詳細はCLAUDE.md『一回にまとめる』）
 // 送信者は LINE 公式アカウント「オージャスト金(読取専用)」@458zwuhb（グループに参加済みの bot）。
 // 使い方: node tools/line-group-send.mjs --group <groupId|グループ名> --text-file <本文.txt> [--image <png/jpg> ...] [--dry-run]
 //   画像は Supabase Storage（line-media/outbound/）へ上げ、1年有効の署名URLで送る。1MB 超は送れないので先に JPEG 化すること。
@@ -15,7 +16,14 @@ import { isEntry } from './is-entry.mjs';
 import { assertContextApproved, latestOf, readOutbound, recordOutbound } from './lib/send-context.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
 import { assertNoHandback, stripHumanOnly } from './lib/handback-guard.mjs';
+import { checkChannelReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
+import { fetchHistory as fetchSendHistory } from './send-context-check.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
+import { formatViolations, humanAskMode, loadRoutes, loadTickets, resolveTicketDir, validateAsk } from './lib/human-ask.mjs';
+import { stripEvidenceTags } from './lib/action-evidence.mjs';
+import { formatThread, normalizeBeeperMessages, premiseMode, premiseStopMessage, runPremiseGate } from './lib/premise-check.mjs';
+import { listMessages } from './beeper-api.mjs';
+import { APPROVAL_ID, hash, policyPath } from './lahaina-standing-policy.mjs';
 
 /** 任意の文字列を UUID v5 形式（SHA-256 ベース・決定論的）に変換する。同じ文字列→同じUUID。
  *  LINE API の X-Line-Retry-Key は UUID 形式が必要だが、人間が覚えやすい任意文字列を指定できるようにするため。 */
@@ -27,11 +35,11 @@ export function strToUUID(s) {
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-5${hex.slice(13,16)}-8${hex.slice(17,20)}-${hex.slice(20,32)}`;
 }
 
-const USAGE = '使い方: node tools/line-group-send.mjs --group <groupId|グループ名> --text-file <本文.txt> [--image <画像> ...] [--retry-key <uuid>] [--dry-run]';
+const USAGE = '使い方: node tools/line-group-send.mjs --group <groupId|グループ名> --text-file <本文.txt> [--image <画像> ...] [--ask-ticket <id|path>]... [--premise-source <chatID>]... [--premise-rechecked <理由>] [--retry-key <uuid>] [--standing-date <YYYY-MM-DD>] [--dry-run]';
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
 export function parseArgs(argv) {
-  const o = { images: [], dryRun: false, skipContextCheck: false };
+  const o = { images: [], askTickets: [], premiseSources: [], dryRun: false, skipContextCheck: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     const v = argv[i + 1];
@@ -40,7 +48,11 @@ export function parseArgs(argv) {
     else if (a === '--group') { o.group = v; i += 1; }
     else if (a === '--text-file') { o.textFile = v; i += 1; }
     else if (a === '--image') { o.images.push(v); i += 1; }
+    else if (a === '--ask-ticket') { o.askTickets.push(v); i += 1; }
+    else if (a === '--premise-source') { o.premiseSources.push(v); i += 1; }
+    else if (a === '--premise-rechecked') { o.premiseRechecked = v; i += 1; }
     else if (a === '--retry-key') { o.retryKey = v; i += 1; }
+    else if (a === '--standing-date') { o.standingDate = v; i += 1; }
     else throw new Error(`不明なオプション: ${a}\n${USAGE}`);
   }
   if (!o.group || (!o.textFile && o.images.length === 0)) throw new Error(USAGE);
@@ -109,7 +121,29 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const groupId = await (deps.resolveGroup ?? resolveGroup)(s, o.group);
   const summary = await (await fetch(`https://api.line.me/v2/bot/group/${groupId}/summary`, { headers: L })).json();
   if (!summary.groupName) throw new Error(`bot がグループに参加していない: ${JSON.stringify(summary)}`);
-  const text = (await prepareTemaSend(o.textFile ? readFileSync(o.textFile, 'utf8').trim() : '', { ...deps, to: groupId, channel: 'line', source: 'line-group-send', dryRun: o.dryRun })).trim();
+  const rawText = o.textFile ? readFileSync(o.textFile, 'utf8').trim() : '';
+  let text = (await prepareTemaSend(rawText, { ...deps, to: groupId, channel: 'line', source: 'line-group-send', dryRun: o.dryRun })).trim();
+  const validationText = stripHumanOnly(text).trim();
+  let standing;
+  if (o.standingDate) {
+    try {
+      const policy = JSON.parse(readFileSync(policyPath(deps.home || process.env.ORGIAST_HOME), 'utf8'));
+      if (policy.id === APPROVAL_ID && policy.enabled === true && policy.approvedBy === 'kim' && policy.approvedOn === '2026-11-19'
+        && policy.approvedBodyHashes?.[o.standingDate] === hash(validationText)) {
+        standing = { id: policy.id, approvedBy: policy.approvedBy, approvedOn: policy.approvedOn, bodySha256: hash(validationText) };
+      }
+    } catch {
+      // Missing or unreadable policy is not authorization; use the normal gate.
+    }
+  }
+  let askTickets;
+  const gateEnv = deps.env || process.env;
+  if (humanAskMode(gateEnv) === 'off') askTickets = [];
+  else try { askTickets = loadTickets(o.askTickets, deps.ticketDir || resolveTicketDir({ home: deps.home })); }
+  catch (error) { if (humanAskMode(gateEnv) !== 'warn') throw Object.assign(error, { code: 'HUMAN_ASK_BLOCKED' }); else askTickets = []; }
+  const askResult = validateAsk({ text: validationText, chatID: groupId, tickets: askTickets, routesConfig: deps.routesConfig || loadRoutes(), now: deps.now || new Date(), env: gateEnv, standing });
+  if (askResult.decision === 'block') throw Object.assign(new Error(formatViolations(askResult)), { code: 'HUMAN_ASK_BLOCKED', result: askResult });
+  text = stripEvidenceTags(text);
   assertSendableText(text);
   console.log(`送信先: ${summary.groupName} (${groupId}) / 本文 ${text.length} 字 / 画像 ${o.images.length} 枚`);
   if (o.dryRun) { console.log('[dry-run] 送信しない'); return; }
@@ -123,13 +157,43 @@ export async function main(argv=process.argv.slice(2), deps={}) {
     }});
   }
   const urls = [];
+  const draftReadAt = new Date().toISOString();
+  assertReplyCheck(await (deps.preSendCheck || checkChannelReply)({ channel: 'line', target: groupId, draft: text, home: deps.home, fetchImpl: fetch, fetchHistory: deps.fetchHistory || fetchSendHistory }));
   for (const f of o.images) urls.push(await (deps.uploadImage ?? uploadImage)(s, f));
   const chunks = buildMessages(text, urls);
   const rawKey = o.retryKey || randomUUID();
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const baseKey = UUID_RE.test(rawKey) ? rawKey : strToUUID(rawKey);
-  const checkInput={channel:'line',to:groupId,text,draftId:o.retryKey || baseKey};
+  const checkInput={channel:'line',to:groupId,text,draftId:o.retryKey || baseKey,draftReadAt};
   const checked=await (deps.consistencyCheck ?? assertSendConsistency)(checkInput,deps);
+  let premiseMessages = [], premiseSources = [], retrievalFailed = false;
+  try {
+    if (deps.premiseReadMessages) premiseMessages = normalizeBeeperMessages(await deps.premiseReadMessages(groupId));
+    else {
+      const url = `${s.SUPABASE_URL}/rest/v1/channel_messages?select=created_at,sender_name,body,attachments&channel=eq.line&external_thread_id=eq.${encodeURIComponent(groupId)}&order=created_at.desc&limit=60`;
+      const rows = await (await fetch(url, { headers: sbHeaders(s) })).json();
+      if (!Array.isArray(rows)) throw new Error('履歴取得失敗');
+      premiseMessages = rows.map(row => ({ at: row.created_at, sender: row.sender_name || '不明', text: row.body || '', attachments: row.attachments || [] }));
+      if (!premiseMessages.length || premiseMessages.some(message => !Number.isFinite(Date.parse(message.at)))) throw new Error('履歴が空または不正');
+    }
+  } catch { retrievalFailed = true; }
+  const premiseReadSource = deps.premiseReadSource || listMessages;
+  for (const sourceID of o.premiseSources) {
+    try {
+      premiseSources.push({ title: sourceID, text: formatThread(normalizeBeeperMessages(await premiseReadSource(sourceID, { limit: 60 })), { now: deps.now || new Date() }) });
+    } catch {
+      premiseSources.push({ title: sourceID, text: '（読み込み失敗）' });
+    }
+  }
+  const premise = await runPremiseGate({ action: text, chatID: groupId, messages: premiseMessages, sources: premiseSources,
+    routesConfig: deps.routesConfig || loadRoutes(), rechecked: o.premiseRechecked, entry: 'line-group-send', env: gateEnv,
+    home: deps.home, judge: deps.premiseJudge, logger: deps.premiseLogger, now: deps.now || new Date(), retrievalFailed });
+  if (premise.decision === 'stop' && premiseMode(gateEnv) === 'block') {
+    throw Object.assign(new Error(premiseStopMessage(premise)), { code: 'PREMISE_BLOCKED', result: premise });
+  }
+  if ((premise.decision === 'stop' && premiseMode(gateEnv) === 'warn') || premise.decision === 'warn' || premise.warned) {
+    console.error(`[premise-check] 警告: ${premise.results?.map(x => `${x.provider}:${x.verdict}`).join(', ')}`);
+  }
   for (const [i, messages] of chunks.entries()) {
     const retryKey = i === 0 ? baseKey : randomUUID();
     const r = await fetch('https://api.line.me/v2/bot/message/push', {

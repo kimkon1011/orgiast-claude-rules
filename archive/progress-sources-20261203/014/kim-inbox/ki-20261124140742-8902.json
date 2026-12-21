@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261124140742-8902",
+  "createdAt": "2026-11-24T14:07:42.686Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-24T14:07:42.686Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-24T14:07:42.686Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "待ち合わせ用の場が足りません。目標は3つ、今は0つです（なし）。3つ開こうとしましたが、30秒たってもまだ足りていません。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

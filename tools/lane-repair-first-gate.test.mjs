@@ -1,3 +1,4 @@
+import { assertWarnAndFallback, missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +10,6 @@ import { evaluateRepairFirst, repairCommand } from './lane-repair-first-gate.mjs
 import { recordRepair } from './lane-repair-log.mjs';
 import { repairContext, REPAIR_TTL, repairRows, pendingRepairs } from './lib/lane-repair-state.mjs';
 import { runHook } from './gate-hook-runner.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 const now = Date.now(), fault = { alive: false, reason: 'real_fail_rate', error: 'HTTP 500 (9)' };
 const script = fileURLToPath(new URL('./lane-repair-first-gate.mjs', import.meta.url));
 function fixture(t, state = fault) {
@@ -79,10 +79,10 @@ test('CLI exits 2 on Edit; crash fails open with error ledger', t => {
 });
 test('runner retains deny on nonpilot PCs; audit block promotes abandonment', async t => {
   const { home } = fixture(t);
-  const r = await runHook(script, JSON.stringify(input('Edit')), { env: { ...process.env, ORGIAST_HOME: home }, policyOptions: { home, hostname: 'new-PC', notify: async () => ({ delivered: 'test' }) } });
+  const r = await runHook(script, JSON.stringify(input('Edit')), { env: { ...process.env, ORGIAST_HOME: home }, policyOptions: { keepDenyFile: missingKeepDeny, home, hostname: 'new-PC', notify: async () => ({ delivered: 'test' }) } });
   assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny');
   fs.writeFileSync(path.join(home, '.claude/rule-enforcement.json'), JSON.stringify({ 'repair-failed-lane-first': { mode: 'block' } }));
-  assert.equal(rolloutMode('lane-abandonment-gate', { home, manifest: { gates: { 'lane-abandonment-gate': { rollout: 'warn' } } } }), 'deny');
+  assertWarnAndFallback('lane-abandonment-gate', { home, manifest: { gates: { 'lane-abandonment-gate': { rollout: 'warn' } } } }, 'deny');
 });
 test('invalid repair records fail without exemption', async t => {
   const { home } = fixture(t);

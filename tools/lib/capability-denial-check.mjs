@@ -1,5 +1,5 @@
 // 事故#104（成功経路を調べず、AI自身の能力を広く否定した）の再発防止。
-import { splitSentences } from '../unverified-claim-check.mjs';
+import { splitSentences } from './split-sentences.mjs';
 import { findLimits, loadLimits } from './ai-capability-limits.mjs';
 import { findRoutes, formatRoutes } from './ai-success-routes.mjs';
 

@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { isEntry } from './is-entry.mjs';
 import { judge as judgeCapabilityDenial } from './lib/capability-denial-check.mjs';
+import { splitSentences } from './lib/split-sentences.mjs';
 
 export const REJECT_NOTE = '確かめずに答えると、誤りを見つけて直す手間をユーザーに押しつけます（ユーザーの負担を軽視する重大な誤り）。金さんには出さず、実物で確かめてから出し直す。';
 
@@ -20,9 +21,7 @@ const SECOND_PROOF = /(送信証明|受信確認|追跡|着信|先方[^。]{0,10
 const MEMORY = /(記憶|メモリ|メモ)/;
 
 const stripQuotes = s => s.replace(/[『「][^』」]*[』」]/g, '');
-export function splitSentences(text) {
-  return String(text).split(/(?<=[。！？!?])|\n+/).map(s => s.trim()).filter(Boolean);
-}
+export { splitSentences } from './lib/split-sentences.mjs';
 
 function distinctSources(s) {
   return SOURCE_NAMES.filter(n => s.includes(n)).length;

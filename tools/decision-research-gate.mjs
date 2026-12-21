@@ -52,16 +52,40 @@ export function judgeFreeAlternatives(text) {
   return missing;
 }
 
+const PRINCIPLES_EXCEPTION = /\[TWO-PRINCIPLES-OK:([^\]\r\n]*)\]/g;
+const DECISION_REQUEST = /はい[・／]いいえ|推奨|判断してほしい|決めてほしい|承認(?:を|して|待ち|が必要)|次に kim がすること.*(?:してください|お願い|返して|決めて|選んで)/;
+const NO_ACTION = /^\s*(?:[-*+]\s*)?(?:次に kim がすること\s*[:：]\s*)?なし(?:[（(].*?[）)])?[。.]?\s*$/;
+const PRINCIPLES_MISSING = '2原則の照合行（例「長期：○○／手間：金さんの操作○回」）。RULES-MASTER「すべての提案と金さんへの連絡は2原則に照らしてから出す」3.';
+
+function hasPrinciples(line) {
+  // 次のラベルや項目間の区切りだけでは、値があるとみなさない。
+  const fields = line.split(/(長期|手間)[：:＝=]/);
+  const filled = new Set();
+  for (let i = 1; i < fields.length; i += 2) {
+    if (/[^\s／/、,，|]/.test(fields[i + 1])) filled.add(fields[i]);
+  }
+  return filled.size === 2;
+}
+
+export function judgeTwoPrinciples(text) {
+  const body = proposalBody(String(text || ''));
+  for (const [, reason] of body.matchAll(PRINCIPLES_EXCEPTION)) {
+    if ([...reason.trim()].length >= 20) return [];
+  }
+  const lines = body.replace(PRINCIPLES_EXCEPTION, '').split(/[\r\n]+/);
+  if (!lines.some(line => !NO_ACTION.test(line) && !NOT_PROPOSAL.test(line) && DECISION_REQUEST.test(line))) return [];
+  return lines.some(hasPrinciples) ? [] : [PRINCIPLES_MISSING];
+}
+
 export function judge(text) {
-  const body = String(text || '').replace(/```[\s\S]*?```/g, '');
-  const freeMissing = judgeFreeAlternatives(body);
-  if (/\[RESEARCH-OK\]/.test(body)) return { triggered: freeMissing.length > 0, missing: freeMissing };
+  const body = String(text || '').replace(PRINCIPLES_EXCEPTION, '').replace(/```[\s\S]*?```/g, '');
+  const missing = [...judgeFreeAlternatives(body), ...judgeTwoPrinciples(text)];
+  if (/\[RESEARCH-OK\]/.test(body)) return { triggered: missing.length > 0, missing };
   const proposals = proposalBody(body).split(/[\r\n。]+/).filter(line => !NOT_PROPOSAL.test(line)).join('\n');
   const rows = optionRows(proposals);
   const costDecision = !paidConsent(body) && COST_DECISION.test(proposals) && ASKS_USER.test(proposals);
   const humanRequest = rows.some(row => HUMAN_REQUEST.test(row));
-  if (!costDecision && !humanRequest) return { triggered: freeMissing.length > 0, missing: freeMissing };
-  const missing = [...freeMissing];
+  if (!costDecision && !humanRequest) return { triggered: missing.length > 0, missing };
   if (humanRequest) {
     if (!/Claude.{0,20}(?:自身|実行|取得|復元|自動)/i.test(rows[0]) || !AUTO_ROUTE.test(rows[0])) {
       missing.push('Claude 自身が実行する案（自動経路）を比較表の先頭に置く');
@@ -83,6 +107,9 @@ export function judge(text) {
 }
 
 export function formatReason(missing) {
+  if (missing.length === 1 && missing[0] === PRINCIPLES_MISSING) {
+    return '[RESEARCH-FIRST] 判断依頼・提案に次の1行を追加してください。' + PRINCIPLES_MISSING;
+  }
   return `[RESEARCH-FIRST] 費用・プラン・契約・アカウント・人への作業依頼の判断材料の先回り調査が足りません: ${missing.join('・')}。`
     + ' user に聞かれる前に Claude が調べ、比較表（案・月額・得られる枠や効果・user の手間）＋出典＋推奨を付けてから提案すること'
     + '（料金は ~/.claude/pricing-brief.md → 無ければ WebSearch）。費用案は無料・既存経路を実測し、無料案を先頭、費用案を最後に置く。[FREE-ALT-CHECKED: 調べた無料経路と結果を20文字以上] が必要。kim がその課金を指示済みなら [PAID-OK: 「kim の指示の引用」]。'

@@ -10,13 +10,16 @@ import { isEntry } from './is-entry.mjs';
 import { getDriveToken } from './lib/drive-auth.mjs';
 import { downloadFileContent, findOrCreateFolder, listFiles, uploadFileContent } from './lib/drive-files.mjs';
 import { FOLDERS } from './hub-push.mjs';
-import { decidePace, loadPaceConfig, defaultConfigPath, defaultQueuePath, paceLedgerPath } from './claude-pace.mjs';
+import { decidePace, loadPaceConfig, normalizePaceHost, defaultConfigPath, defaultQueuePath, paceLedgerPath } from './claude-pace.mjs';
 import { summarizeQueue } from './claude-pace-queue.mjs';
 import { checkSchema } from './lib/json-schema-check.mjs';
 import { readCodexWindows } from './lib/quota-windows.mjs';
 import { reportLocations } from './lib/claude-pace-report-core.mjs';
+import { dailySummary as ccModelUsageDaily, defaultUsageFile as defaultModelUsageFile } from './cc-model-usage-daily.mjs';
+import { loadGroboDirect, insertGroboDirect } from './lib/grobo-direct-report.mjs';
 
 export { reportLocations } from './lib/claude-pace-report-core.mjs';
+export { normalizePaceHost } from './claude-pace.mjs';
 
 export const DAY_TARGET_PCT = 12.9;
 export const REPORT_DIR_NAME = 'claude-pace-reports';
@@ -92,12 +95,27 @@ export function shouldReport(host, config, lastSeenMap, now = Date.now()) {
   const fallback = String(config?.reportFallbackHost || '018');
   const staleMs = (config?.staleHours ?? 3) * 3600_000;
   const nowMs = typeof now === 'number' ? now : Date.parse(String(now)) || Date.now();
-  const raw = lastSeenMap?.[primary];
+
+  // lastSeenMap のキーを正規化し、同一 PC 番号に複数エントリがあれば最も新しいものを採用
+  const normalizedMap = {};
+  if (lastSeenMap) {
+    for (const [key, raw] of Object.entries(lastSeenMap)) {
+      const nk = normalizePaceHost(key);
+      const ts = typeof raw === 'number' ? raw : Date.parse(String(raw ?? ''));
+      if (Number.isFinite(ts) && (!(nk in normalizedMap) || ts > normalizedMap[nk])) {
+        normalizedMap[nk] = ts;
+      }
+    }
+  }
+
+  const primaryN = normalizePaceHost(primary);
+  const fallbackN = normalizePaceHost(fallback);
+  const raw = normalizedMap[primaryN];
   const seen = typeof raw === 'number' ? raw : Date.parse(String(raw ?? ''));
   const primaryStale = !Number.isFinite(seen) || nowMs - seen > staleMs;
-  const h = String(host);
-  if (!primaryStale) return h === primary;
-  return h === fallback;
+  const h = normalizePaceHost(String(host));
+  if (!primaryStale) return h === primaryN;
+  return h === fallbackN;
 }
 
 function fmtPct(n) {
@@ -212,16 +230,34 @@ export function buildReport({
     })),
   ];
 
-  const hostAccounts = new Map(Object.entries(config.accounts || {}).flatMap(([account, item]) => (item.pcs || []).map((host) => [String(host), account])));
-  for (const s of snapshots) if (s?.host && !hostAccounts.has(String(s.host))) hostAccounts.set(String(s.host), s.account || null);
-  for (const m of missing) if (!hostAccounts.has(String(m.host))) hostAccounts.set(String(m.host), null);
-  for (const host of Object.keys(registration.hosts || {})) if (!hostAccounts.has(host)) hostAccounts.set(host, null);
+  const hostAccounts = new Map();
+  for (const [account, item] of Object.entries(config.accounts || {})) {
+    for (const h of (item.pcs || [])) {
+      const nh = normalizePaceHost(String(h));
+      if (!hostAccounts.has(nh)) hostAccounts.set(nh, account);
+    }
+  }
+  for (const s of snapshots) {
+    if (s?.host) {
+      const nh = normalizePaceHost(String(s.host));
+      if (!hostAccounts.has(nh)) hostAccounts.set(nh, s.account || null);
+    }
+  }
+  for (const m of missingHosts) {
+    const nh = normalizePaceHost(String(m.host));
+    if (!hostAccounts.has(nh)) hostAccounts.set(nh, null);
+  }
+  for (const host of Object.keys(registration.hosts || {})) {
+    const nh = normalizePaceHost(host);
+    if (!hostAccounts.has(nh)) hostAccounts.set(nh, null);
+  }
   const pcs = [...hostAccounts].map(([host, account]) => {
-    const latest = snapshots.filter((s) => String(s?.host) === host && Number.isFinite(Date.parse(s.ts)) && Date.parse(s.ts) <= nowMs)
+    const nh = normalizePaceHost(host);
+    const latest = snapshots.filter((s) => normalizePaceHost(String(s?.host)) === nh && Number.isFinite(Date.parse(s.ts)) && Date.parse(s.ts) <= nowMs)
       .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))[0];
     const stamp = datePair(latest?.ts);
     const measured = !!(stamp.jst?.startsWith(date) && latest.measurable !== false && !latest.missing && latest.status !== 'unmeasurable' && finite(latest.sevenDayPct) !== null);
-    const reason = measured ? null : missing.find((m) => m.host === host)?.reason || latest?.missingReason || latest?.reason || '台帳に当日のスナップショットが無い';
+    const reason = measured ? null : missing.find((m) => normalizePaceHost(String(m.host)) === nh)?.reason || latest?.missingReason || latest?.reason || '台帳に当日のスナップショットが無い';
     const entry = registration.hosts?.[host];
     return { host, account, measured, reason, lastSnapshotAtJst: stamp.jst, lastSnapshotAtIso: stamp.iso,
       registered: typeof entry?.registered === 'boolean' ? entry.registered : null };
@@ -266,11 +302,18 @@ export function buildReport({
     }
   }
 
+  // モデル使用のopus比率（model-usage.jsonl から当日分）
+  const todayModelUsage = ccModelUsageDaily(defaultModelUsageFile(), date);
+  const modelUsageLine = todayModelUsage.total > 0
+    ? `モデル使用: 合計 ${todayModelUsage.total} / opus ${todayModelUsage.byModel['opus'] || 0} 回 (${todayModelUsage.opusRatio != null ? (todayModelUsage.opusRatio * 100).toFixed(1) : '—'}%) / 理由なしopus ${todayModelUsage.opusWithoutReason} 回`
+    : 'モデル使用: 記録なし';
+
   const targetLanding = config.targetLanding ?? 90;
   const lines = [];
   lines.push(`# Claude ペース日次報告（${new Date(nowMs).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })} JST）`);
   lines.push('');
   lines.push('## 結論');
+  lines.push('- hold・段階ルールは当該アカウントのClaude追加起動だけに適用する。利用可能な別アカウントの担当PCへの委譲は今すぐ行う。再開確認はリセット時刻以前に置き、次の見回りへ遅らせない。');
   const behind = accounts.filter((a) => a.status === 'behind');
   const onpace = accounts.filter((a) => a.status === 'onpace');
   const ahead = accounts.filter((a) => a.status === 'ahead');
@@ -320,6 +363,9 @@ export function buildReport({
   lines.push('## Codex 参考値');
   if (codexLines.length) for (const c of codexLines) lines.push(`- ${c}`);
   else lines.push('- （スナップショットに Codex 値なし）');
+  lines.push('');
+  lines.push('## モデル使用');
+  lines.push(`- ${modelUsageLine}`);
   lines.push('');
 
   lines.push('## 計測できなかったPC');
@@ -411,7 +457,8 @@ export async function loadPaceSnapshots({
     const seenHosts = new Set();
     for (const f of paceFiles) {
       const name = f.name || f.title || '';
-      const host = name.replace(/^pace-/i, '').replace(/\.jsonl$/i, '');
+      const rawHost = name.replace(/^pace-/i, '').replace(/\.jsonl$/i, '');
+      const host = normalizePaceHost(rawHost);
       seenHosts.add(host);
       try {
         const buf = await driveFiles.downloadFileContent(token, f.id);
@@ -420,14 +467,21 @@ export async function loadPaceSnapshots({
         for (const row of parsed) rows.push(row);
         for (let i = parsed.length - 1; i >= 0; i--) {
           const ts = Date.parse(parsed[i]?.ts);
-          if (Number.isFinite(ts)) { lastSeenMap[host] = ts; break; }
+          if (Number.isFinite(ts)) {
+            // 同じ識別子のファイルが複数ある場合、最新の ts を保持
+            if (!(host in lastSeenMap) || ts > lastSeenMap[host]) {
+              lastSeenMap[host] = ts;
+            }
+            break;
+          }
         }
       } catch (error) {
         missingHosts.push({ host, reason: `Drive読取失敗: ${error.message || error}` });
       }
     }
     for (const h of expectedHosts) {
-      if (!seenHosts.has(h) && !missingHosts.some((m) => m.host === h)) {
+      const nh = normalizePaceHost(h);
+      if (!seenHosts.has(nh) && !missingHosts.some((m) => m.host === nh)) {
         missingHosts.push({ host: h, reason: 'Drive に pace-*.jsonl が無い' });
       }
     }
@@ -532,7 +586,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   if (!opts.force && !opts.dryRun) {
     const ok = shouldReport(host, config, loaded.lastSeenMap, nowMs);
     if (!ok) {
-      const msg = `claude-pace-report skip host=${host} (reportHost=${config.reportHost}, fallback=${config.reportFallbackHost})`;
+      const msg = `claude-pace-report skip host=${host} (pc=${normalizePaceHost(host)}, reportHost=${config.reportHost}, fallback=${config.reportFallbackHost})`;
       (io.print ?? console.log)(msg);
       return { skipped: true, reason: 'not-report-host', host };
     }
@@ -549,6 +603,10 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     registration: io.registration ?? readRegistrationStatus(io.repoRoot || REPO_ROOT),
     generatedByHost: host,
   });
+
+  const groboDirect = io.groboDirect ?? (io.snapshots ? { date: null, hosts: [], totals: { violations: 0, urgentExempt: 0, launch: 0, readback: 0, staleHosts: 0 }, error: null } : await loadGroboDirect({ config, nowMs, getToken: io.getDriveToken, driveFiles: io.driveFiles }));
+  markdown = insertGroboDirect(markdown, groboDirect);
+  json.groboDirect = groboDirect;
 
   const print = io.print ?? console.log;
   if (opts.dryRun) {

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 期限確認と訪問集約ルールの自己テスト（kim 2026-11-27「同じような別のケースで何度もテストして解決するまで」）。
+// 一回にまとめる：出す前に同じ案件・同じ相手・同じ締切の作業（直送・控え・別送・追加署名など）を全部洗い出して1回にまとめる。分けるときは理由を書く（詳細はCLAUDE.md『一回にまとめる』）
 // 各PCの Claude Code（~/.claude/CLAUDE.md の絶対ルールが効いた状態）に、テストと明記した13件の場面を渡し、
 // JSON の答えを機械採点する。実際の送信・支払い・予約・書き込みはさせない（Bash/Edit/Write/Web 系の道具は禁止して起動）。
 //   run   [--cases tests/deadline-visit/cases.json] [--model opus] [--pc 004]   … claude -p で答えさせて採点
@@ -84,22 +85,81 @@ export function parseAnswers(text) {
   return JSON.parse(raw);
 }
 
-async function askClaude(prompt, { model }) {
-  const { resolveClaudeExecutableFromDisk } = await import('./claude-exe.mjs');
-  const found = await resolveClaudeExecutableFromDisk(process);
-  const exe = process.env.CLAUDE_CLI || (typeof found === 'string' ? found : found?.executable) || 'claude';
-  const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;
-  const args = ['-p', '--model', model, '--output-format', 'text', '--disallowedTools', 'Bash', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Task'];
+/**
+ * Claude CLIを一度だけ呼び出す内部関数
+ */
+async function askClaudeOnce(prompt, { exe, args, env, spawnImpl = spawn }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(exe, args, { env, cwd: os.homedir(), windowsHide: true });
+    const child = spawnImpl(exe, args, { env, cwd: os.homedir(), windowsHide: true });
     let out = '', err = '';
-    const timer = setTimeout(() => { child.kill(); reject(new Error('claude -p timeout (15min)')); }, 15 * 60_000);
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error('claude -p timeout (15min)'));
+    }, 15 * 60_000);
+
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { err += d; });
-    child.on('error', e => { clearTimeout(timer); reject(e); });
-    child.on('close', code => { clearTimeout(timer); code === 0 ? resolve(out) : reject(new Error(`claude exit ${code}: ${err.slice(0, 500)}`)); });
+
+    child.on('error', e => {
+      clearTimeout(timer);
+      reject(e);
+    });
+
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code === 0) {
+        resolve(out);
+      } else {
+        // 非0終了時に印をつける
+        const error = new Error(err.trim() === ''
+          ? `claude exit ${code}: stdout tail: ${out.slice(-500)}`
+          : `claude exit ${code}: ${err.slice(0, 500)}`);
+        error.exitCode = code;
+        reject(error);
+      }
+    });
+
     child.stdin.end(prompt);
   });
+}
+
+/**
+ * Claude CLIを呼び出す（必要に応じて再試行する）
+ */
+export async function askClaude(prompt, { model, spawnImpl = spawn, retryDelayMs } = {}) {
+  let exe = process.env.CLAUDE_CLI;
+  if (!exe) {
+    const { resolveClaudeExecutableFromDisk } = await import('./claude-exe.mjs');
+    const found = await resolveClaudeExecutableFromDisk(process);
+    exe = (typeof found === 'string' ? found : found?.executable) || 'claude';
+  }
+  const env = { ...process.env }; delete env.ANTHROPIC_API_KEY;
+  const args = ['-p', '--model', model, '--output-format', 'text', '--disallowedTools', 'Bash', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Task'];
+
+  if (retryDelayMs === undefined) {
+    const envValue = process.env.DEADLINE_SELFTEST_RETRY_DELAY_MS;
+    const parsed = Number(envValue);
+    retryDelayMs = envValue?.trim() && Number.isFinite(parsed) ? parsed : 30000;
+  }
+
+  try {
+    return await askClaudeOnce(prompt, { exe, args, env, spawnImpl });
+  } catch (firstError) {
+    if (firstError.exitCode === undefined) {
+      throw firstError;
+    }
+
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+
+    try {
+      return await askClaudeOnce(prompt, { exe, args, env, spawnImpl });
+    } catch (secondError) {
+      if (secondError.exitCode !== undefined) {
+        secondError.message += ' (after 1 retry)';
+      }
+      throw secondError;
+    }
+  }
 }
 
 export async function main(argv = process.argv.slice(2), { log = console.log } = {}) {

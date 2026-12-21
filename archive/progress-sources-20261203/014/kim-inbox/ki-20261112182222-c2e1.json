@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261112182222-c2e1",
+  "createdAt": "2026-11-12T18:22:22.424Z",
+  "repeatCount": 4,
+  "lastAt": "2026-11-18T18:13:58.932Z",
+  "kind": "info",
+  "source": "feedback巡回",
+  "from": "DELL",
+  "text": "【[要望] 自分で備品を購入したときにアプリ上で登録すると、備品管理表への登録と経理申請までスムーズに完了する】\n対応が遅れています。対応が 14 日止まっています。状況を確認してください。\nhttps://github.com/kimkon1011/purchasing-management-app/issues/21\n開くアカウント: 未登録（tools/ai-subscription-catalog.json に account を足す） → https://github.com/kimkon1011/purchasing-management-app/issues/21",
+  "status": "seen",
+  "shownSessions": [
+    "4c9567f9-6cfe-45cc-af63-960ab9615527",
+    "fd960e54-d4e4-45df-a244-a167e3083d13",
+    "4c389c38-4073-4ce8-a924-aef34b98bbfa"
+  ],
+  "shownCount": 4,
+  "lastShownAt": "2026-11-19T03:20:48.870Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "19c7901606b36b423193f0bbfca5673cfabfd8b1ba9d5566360edf7ea0e92e54",
+    "count": 1,
+    "lastAt": "2026-11-19T03:25:37.363Z",
+    "sessions": {
+      "4c389c38-4073-4ce8-a924-aef34b98bbfa": {
+        "day": "2026-11-19",
+        "at": "2026-11-19T03:25:37.363Z"
+      }
+    }
+  }
+}

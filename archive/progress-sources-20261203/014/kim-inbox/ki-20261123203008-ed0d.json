@@ -1,0 +1,40 @@
+{
+  "id": "ki-20261123203008-ed0d",
+  "createdAt": "2026-11-23T20:30:08.807Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:f34e750f-27519f35-43dfee3d-787df643-d93b3641-2d691738-d18b86dd-8ff79f83",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T20:30:08.807Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-23T20:30:08.807Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "014DELL",
+  "text": "途中経過: ブース営業 読み取りCLI の Codex 再実行\n最終確認: 2026-11-23T20:30:01.696Z\n判定: 未達\n確認結果: 未達\nログ末尾: 参照先の指定なし\n作業ID: 0690a612-e189-4a87-b8d0-171dddd2bc60",
+  "status": "seen",
+  "shownSessions": [
+    "69972fc6-7cb4-4d57-bcba-1c093f336eee",
+    "5ff3e992-345a-4552-a5cd-be4f6ee941db",
+    "065afb09-85b1-447d-ab5d-469030f5bd62",
+    "6e887853-6a39-4c60-8cc0-691e1f4c56cd",
+    "e70231a2-f0ad-413c-be18-6380f287a3ae"
+  ],
+  "shownCount": 5,
+  "lastShownAt": "2026-11-24T01:43:22.325Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "69a0d4a9db43e4697beb3a22b9518d70fafd969f32b1cf5235d0b280531bfe23",
+    "count": 1,
+    "lastAt": "2026-11-24T01:44:10.935Z",
+    "sessions": {
+      "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T01:44:10.935Z"
+      }
+    }
+  }
+}

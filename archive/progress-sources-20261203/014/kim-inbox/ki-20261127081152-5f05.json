@@ -1,0 +1,37 @@
+{
+  "id": "ki-20261127081152-5f05",
+  "createdAt": "2026-11-27T08:11:52.406Z",
+  "sessionId": "f2f32961-1ec9-4230-816f-fa38b895661e",
+  "dedupeKey": "lost-prompt:f2f32961-1ec9-4230-816f-fa38b895661e",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T08:11:52.406Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-27T08:11:52.406Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (f2f32961-1ec9-4230-816f-fa38b895661e)\n1件: Gmail の下書きを1通だけ作成し、読み戻して結果を報告してください。送信・削除・他の下書きの変更は絶対にしないこと。\n1. Read ツールで C:/Use",
+  "status": "seen",
+  "shownSessions": [
+    "4bdd93b4-aa01-4cf1-a8b1-8d3a8354c2a8",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T08:47:04.038Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "a0c58a12b0fbd788fa2ffcad8bff086c942da36403265442d0c4a521fbc66933",
+    "count": 1,
+    "lastAt": "2026-11-27T08:47:58.353Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-27",
+        "at": "2026-11-27T08:47:58.353Z"
+      }
+    }
+  }
+}

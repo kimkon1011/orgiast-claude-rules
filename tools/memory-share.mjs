@@ -13,6 +13,31 @@ import { keyserveAuthHeaders, requireKeyservePcId, keyserveSecret } from './keys
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { getDriveToken } from './lib/drive-auth.mjs';
 import { findOrCreateFolder, listFiles, downloadFileContent } from './lib/drive-files.mjs';
+import { RULES_NOTICE, archiveFile } from './rules-canon.mjs';
+
+export function canonicalMemoryContent(content, name, options = {}) {
+  const home = options.home || process.env.ORGIAST_HOME || os.homedir();
+  const repo = options.repoRoot || path.join(home, '.claude/nightly-repo');
+  if (!fs.existsSync(path.join(repo, 'RULES-MASTER.md'))) return content;
+  if (name !== 'MEMORY.md' && !/(?:^|\n)(?:type|  type):\s*feedback\b/.test(content)) return content;
+  if (options.dryRun) return RULES_NOTICE;
+  const hash = sha256(content), archive = path.join(home, '.claude/rules-source-archive', hash, path.basename(name));
+  fs.mkdirSync(path.dirname(archive), { recursive: true });
+  if (!fs.existsSync(archive)) fs.writeFileSync(archive, content, { flag: 'wx' });
+  if (fs.readFileSync(archive, 'utf8') !== content) throw new Error('memory archive mismatch');
+  let covered = false;
+  try { covered = JSON.parse(fs.readFileSync(path.join(repo, 'config/rules-source-map.json'))).sources.some(s => s.sha256 === hash); } catch {}
+  if (!covered) {
+    const proposal = path.join(home, '.claude/rule-proposals', `incoming-${hash}.json`);
+    fs.mkdirSync(path.dirname(proposal), { recursive: true });
+    if (!fs.existsSync(proposal)) fs.writeFileSync(proposal, JSON.stringify({ source: name, archive, sha256: hash, destination: 'RULES-MASTER.md', reason: '共有経路で受信した未収録ルール。自動適用せず正本へ統合する。' }));
+  }
+  return RULES_NOTICE;
+}
+function archiveInstalledMemory(file, home, options) {
+  if (!fs.existsSync(file) || !fs.existsSync(path.join(options.repoRoot || path.join(home, '.claude/nightly-repo'), 'RULES-MASTER.md'))) return;
+  archiveFile(file, path.join(home, '.claude/rules-source-archive', sha256(fs.readFileSync(file)), path.basename(file)));
+}
 
 const DEFAULT_MEMORY_URL = 'https://orgiast-memoryserve.vercel.app/api/memory';
 const CUSTOMER_PATTERNS = [
@@ -230,9 +255,10 @@ export async function installFromDriveMaster(options = {}) {
     return null;
   }
 
+  let masterFolder;
   let masterFiles = [];
   try {
-    const masterFolder = await findOrCreateFolderFn(token, 'knowledge', '1RLYbK6CKyPWRJsG6LY0WB9OzlbFYSFvw');
+    masterFolder = await findOrCreateFolderFn(token, 'knowledge', '1RLYbK6CKyPWRJsG6LY0WB9OzlbFYSFvw');
     masterFiles = await listFilesFn(token, masterFolder.id);
   } catch (err) {
     emit(`[shared-memory] Drive folder list failed: ${err.message}`);
@@ -243,7 +269,8 @@ export async function installFromDriveMaster(options = {}) {
     return null;
   }
 
-  let installed = 0, updated = 0, unchanged = 0;
+  let installed = 0, updated = 0, unchanged = 0, failed = 0;
+  const files = {};
   fs.mkdirSync(dir, { recursive: true });
 
   for (const file of masterFiles) {
@@ -256,30 +283,46 @@ export async function installFromDriveMaster(options = {}) {
       // Guard: do not overwrite newer local file with older remote file
       if (localStat.mtimeMs > remoteMtime + 5000) {
         unchanged++;
+        files[file.name] = sha256(fs.readFileSync(dest));
         continue;
       }
     }
 
     try {
       const contentBuf = await downloadFileContentFn(token, file.id);
-      const content = contentBuf.toString('utf8');
+      const content = canonicalMemoryContent(contentBuf.toString('utf8'), file.name, { ...options, home });
       const existing = fs.existsSync(dest) ? fs.readFileSync(dest, 'utf8') : null;
 
       if (existing === content) {
         unchanged++;
+        files[file.name] = sha256(existing);
       } else {
         if (existing !== null) updated++; else installed++;
-        if (!options.dryRun) fs.writeFileSync(dest, content, 'utf8');
+        if (!options.dryRun) { archiveInstalledMemory(dest, home, options); fs.writeFileSync(dest, content, 'utf8'); }
+        files[file.name] = sha256(options.dryRun && existing !== null ? existing : content);
       }
-    } catch {}
+    } catch {
+      failed++;
+      emit(`[shared-memory] Drive file install failed: ${file.name}`);
+    }
+  }
+
+  const generatedAt = new Date().toISOString();
+  if (!options.dryRun && failed === 0) {
+    const statePath = path.join(dir, '.state.json');
+    for (const target of [dir, statePath]) {
+      try { if (fs.lstatSync(target).isSymbolicLink()) throw new Error('shared-memory symlink rejected'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    }
+    fs.writeFileSync(statePath, JSON.stringify({ generatedAt, source: { kind: 'drive-master', folderId: masterFolder.id }, files }, null, 2) + '\n', 'utf8');
   }
 
   return {
     source: 'drive-master',
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     installed,
     updated,
     unchanged,
+    failed,
     skipped: 0,
     dir,
   };
@@ -305,8 +348,9 @@ export async function installSharedMemories(options = {}) {
   }
 
 
-  // Try Drive master first if not offline/fromDir
-  if (!options.fromDir && !options.preferHttpOnly) {
+  // An explicitly supplied HTTP transport selects memoryserve; do not bypass it
+  // with the machine's ambient Drive credentials (including isolated callers).
+  if (!options.fromDir && !options.preferHttpOnly && !options.fetchImpl) {
     try {
       const driveRes = await installFromDriveMaster({ home, sharedDir: dir, emit, ...options });
       if (driveRes) {
@@ -367,7 +411,8 @@ export async function installSharedMemories(options = {}) {
       for (const file of changed.filter(file => file.part === part)) {
         const content = payload.files[file.name];
         if (typeof content !== 'string' || sha256(content) !== file.sha256 || Buffer.byteLength(content) !== file.bytes) throw new Error('part integrity mismatch');
-        incoming.set(file.name, file.name === 'MEMORY.md' ? annotation(manifest, kimOperated) + content : content);
+        const canonical = canonicalMemoryContent(content, file.name, { ...options, home });
+        incoming.set(file.name, file.name === 'MEMORY.md' && canonical !== RULES_NOTICE ? annotation(manifest, kimOperated) + canonical : canonical);
       }
     }
     for (const [name, content] of incoming) {
@@ -377,12 +422,12 @@ export async function installSharedMemories(options = {}) {
         try { if (fs.lstatSync(target).isSymbolicLink()) throw new Error('shared-memory symlink rejected'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
       }
       if (fs.existsSync(destination)) result.updated++; else result.installed++;
-      if (!options.dryRun) { fs.mkdirSync(path.dirname(destination), { recursive: true }); fs.writeFileSync(destination, content); }
+      if (!options.dryRun) { fs.mkdirSync(path.dirname(destination), { recursive: true }); archiveInstalledMemory(destination, home, options); fs.writeFileSync(destination, content); }
     }
     result.unchanged = manifest.files.length - changed.length;
     for (const name of localFiles(dir)) {
       if (names.has(name) || ['.state.json', 'README.md'].includes(name)) continue;
-      if (!options.dryRun) fs.rmSync(path.join(dir, name));
+      if (!options.dryRun) { archiveInstalledMemory(path.join(dir, name), home, options); fs.rmSync(path.join(dir, name)); }
       result.removed++;
     }
     if (!options.dryRun) {

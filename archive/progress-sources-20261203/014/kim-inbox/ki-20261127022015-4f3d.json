@@ -1,0 +1,35 @@
+{
+  "id": "ki-20261127022015-4f3d",
+  "createdAt": "2026-11-27T02:20:15.873Z",
+  "sessionId": "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da",
+  "dedupeKey": "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T02:20:15.873Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜TangoMuto様の案件の続きを進める\n理由: 確認1〜3の決定と確認4の承認が必要\n確認事項: 確認1〜3の決定と確認4の承認を得て、gmail-draft.mjs で山田様のスレッドに返信する",
+  "status": "answered",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749",
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-11-30T09:40:41.884Z",
+  "answeredAt": "2026-11-30T09:42:36.985Z",
+  "answer": "kim がこのセッションで確認1〜3を決定し確認4を承認。2026-11-27 16:33 JST に送信済み",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "b551180a0e17cfaea519922740d5ecdc2e40c0787149ab1205de3b09bf7a933e",
+    "count": 1,
+    "lastAt": "2026-11-27T02:47:42.567Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-27",
+        "at": "2026-11-27T02:47:42.567Z"
+      }
+    }
+  }
+}

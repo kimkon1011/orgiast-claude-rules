@@ -17,5 +17,5 @@ test('期限日ではなく着手期限で知らせ、超過は毎日・金さ�
   const late = evaluate(row, '2026-12-05', config); assert.equal(late.stage, true); assert.equal(late.startOverdue, true); assert.equal(late.kim, true);
   assert.match(notificationLine(row, late, config), /着手期限超過 12\/03/);
   assert.match(formatDigest([row], '2026-11-27', config), /着手期限 2026-12-03/);
-  const doing = evaluate({ ...row, status: '対応中' }, '2026-12-05', config); assert.equal(doing.startOverdue, false);
+  const done = evaluate({ ...row, status: '完了' }, '2026-12-05', config); assert.equal(done.stage, false);
 });

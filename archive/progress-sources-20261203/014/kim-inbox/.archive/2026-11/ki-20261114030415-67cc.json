@@ -1,0 +1,32 @@
+{
+  "id": "ki-20261114030415-67cc",
+  "createdAt": "2026-11-14T03:04:15.775Z",
+  "kind": "ask",
+  "source": "quota-sweep-x0037",
+  "from": "DELL",
+  "text": "【作業用014 X-0037 コンテキストトリム】C1/C3/C4/C5/C6 は達成済み。C2（node --test tools/*.test.mjs が exit 0）だけ未達で、原因は今回の変更と無関係な既存テストの非決定的な失敗です。\n- 実測: HEAD 3739ae4b で全テストを再実行すると、作業ツリーで失敗 4 件、クリーン worktree で失敗 9 件（10023 件中）。顔ぶれが実行ごとに変わります（delete-approval-gate・distribution-coverage・no-ask-kim・runner gate・input bodies 等）。context-trim の言及は 0 件。\n- ループは累積 8/8 に到達済みで、これ以上の試行は追加できません。\n- 実測の要点: 毎ターントリムの入力トークン推定は 14 本の実ログで -50.9%（既定設定、欠落率 0%）。ただしトークン推定であり、投稿値（約23%安・pass rate 同等）は未検証のままで、採用・効果の主張はしていません。\n判断してほしいこと（返答は1行で足ります）:\nA) 非決定的な既存テストの修復を別目的として新ループに切り出す（この X-0037 は C2 を除き完了扱い）\nB) 修復はせず、X-0037 は C2 未達のまま終了とする\n推奨: A（C2 が通れば FINAL にできるため）。返答がなければ B 相当で停止のままにします。\n",
+  "status": "answered",
+  "shownSessions": [
+    "a8f5b6eb-a67c-471c-b362-c5b9abff49ea",
+    "60c6db56-74e2-402e-a6ac-7006ec6254bb",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-11-15T07:35:53.796Z",
+  "answeredAt": "2026-11-15T07:52:33.315Z",
+  "answer": "A（非決定的な既存テストの修復を別目的の新ループに切り出す。X-0037 は C2 を除き完了扱い）",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "bcf353c5968a21d3b851ef42b75693dee1231b45bc2097c1e3911a4621a014ad",
+    "count": 1,
+    "lastAt": "2026-11-15T07:38:00.878Z",
+    "sessions": {
+      "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T07:38:00.878Z"
+      }
+    }
+  }
+}

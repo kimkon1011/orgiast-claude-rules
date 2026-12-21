@@ -158,6 +158,65 @@ export function appendUsageSections(markdown, pc, sectionsDir) {
   return result;
 }
 
+/**
+ * usage-<PC>.md を書き換えるとき、既存ファイルの保持対象の節を失わないように合成する。
+ * 保持対象: 「## 手動確認」または「## 自動取得」で始まる見出し行の節
+ * （その行から次の「## 」行の直前まで）。
+ * 新しいものから最大 40 節まで保持し、超過分は捨てて省略コメントを残す。
+ * @param {string} generated - buildUsageMarkdown が生成した新しい本文
+ * @param {string|null|undefined} existingText - 既存ファイルの内容
+ *   （null や undefined なら生成本文のみ返す）
+ * @returns {string}
+ */
+export function mergePreservedUsageSections(generated, existingText) {
+  if (!existingText) return generated;
+
+  const KEEP_HEADINGS = ['## 手動確認', '## 自動取得'];
+  const sections = [];
+  const headingRe = /^## /gm;
+  const headings = [];
+  let match;
+  while ((match = headingRe.exec(existingText)) !== null) {
+    headings.push(match.index);
+  }
+  for (let i = 0; i < headings.length; i++) {
+    const start = headings[i];
+    const end = i + 1 < headings.length ? headings[i + 1] : existingText.length;
+    const sectionText = existingText.slice(start, end).trimEnd();
+    const firstLine = sectionText.split('\n')[0].trim();
+    if (KEEP_HEADINGS.some(h => firstLine.startsWith(h))) {
+      sections.push(sectionText);
+    }
+  }
+  if (sections.length === 0) return generated;
+
+  const MAX_SECTIONS = 40;
+  const kept = sections.slice(-MAX_SECTIONS);
+  const omitted = sections.length - kept.length;
+
+  let result = generated.endsWith('\n') ? generated : generated + '\n';
+  result += '\n' + kept.join('\n\n') + '\n';
+  if (omitted > 0) {
+    result += `\n<!-- 保持上限により ${omitted} 節を省略 -->\n`;
+  }
+  return result;
+}
+
+/**
+ * 既存の保持対象節を合成して usage Markdown を書き込む。
+ * 既存ファイルが無い、または読めない場合は生成本文だけを書き込む。
+ * 書き込み自体の失敗は従来どおり呼び出し元へ通知する。
+ */
+export function writePreservedUsageMarkdown(usagePath, generated) {
+  let existing = null;
+  try {
+    existing = readFileSync(usagePath, 'utf8');
+  } catch {
+    // 初回作成や一時的な読み取り失敗では、従来どおり生成本文だけを書く。
+  }
+  writeFileSync(usagePath, mergePreservedUsageSections(generated, existing), 'utf8');
+}
+
 async function buildUsageMarkdown(fallbackReason, pc) {
   // 標準の収集（cc-usage-standard v1）があればそれを使う。間隔待ちの回は既存の usage-<PC>.md をそのまま使う
   // 自己取得（cc-usage-self-collect.mjs・30分間隔・limits 全要素の追加節つき）があればそちらを優先する
@@ -705,7 +764,8 @@ async function main() {
 
   // 通常実行: usage 取得 + summary/latest 同期 + data-011 同期
   const usagePath = join(SRC_DIR, `usage-${args.pc}.md`);
-  writeFileSync(usagePath, await buildUsageMarkdown(args.reason, args.pc), 'utf8');
+  const generated = await buildUsageMarkdown(args.reason, args.pc);
+  writePreservedUsageMarkdown(usagePath, generated);
   // summary の見出し・usage生成行を更新
   const summarySrc = join(SRC_DIR, existsSync(join(SRC_DIR, `summary-${args.pc}.md`)) ? `summary-${args.pc}.md` : 'summary.md');
   refreshSummaryHeader(summarySrc, usagePath, args.pc);
@@ -891,7 +951,7 @@ async function selftest() {
         '- 週間全体: 70%（リセット 2026-12-11 13:00:00 JST）',
       ].join('\n') + '\n';
       const usagePath = join(tmp, 'usage-099.md');
-      writeFileSync(usagePath, usageContent, 'utf8');
+      writePreservedUsageMarkdown(usagePath, usageContent);
 
       // (b) 見出しと usage生成行が置換され、他の行は1バイトも変わらない
       const summaryBody = [

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection, ensureDriveFolder, isGwsForbidden, syncData011Tree, resolveDataRoot } from './gbreports-drive-sync.mjs';
+import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection, ensureDriveFolder, isGwsForbidden, syncData011Tree, resolveDataRoot, mergePreservedUsageSections, writePreservedUsageMarkdown } from './gbreports-drive-sync.mjs';
 import { createHash } from 'node:crypto';
 
 const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
@@ -555,4 +555,73 @@ for (const forbidden of [false, true]) test(`ルートフォールバック: ${f
   assert.deepEqual(capturedFiles, [{ name: 'data-011__a__file.txt', parents: ['parent-id'] }]);
   assert.equal(folderQueries.length, 1, 'data-011 の検索だけを送る');
   assert.ok(folderQueries[0].includes("name='data-011'"));
+});
+
+// ── mergePreservedUsageSections tests ──
+
+test('mergePreservedUsageSections: 既存に ## 手動確認 A と ## 自動取得 B と ## ディスク空き容量（保持対象外） → 生成本文の後ろに A と B だけが残り、ディスク節は残らない', () => {
+  const generated = '- 取得時刻: 2026-12-21 12:00:00 JST\n- 週間使用率: 35%\n';
+  const existing = [
+    '- 取得時刻: 2026-12-20 12:00:00 JST',
+    '- 週間使用率: 30%',
+    '',
+    '## 手動確認 A',
+    '内容A',
+    '',
+    '## 自動取得 B',
+    '内容B',
+    '',
+    '## ディスク空き容量',
+    'C: 50GB',
+  ].join('\n');
+  const result = mergePreservedUsageSections(generated, existing);
+  assert.ok(result.startsWith(generated), '生成本文が先頭');
+  assert.ok(result.includes('## 手動確認 A'), '手動確認節が残る');
+  assert.ok(result.includes('## 自動取得 B'), '自動取得節が残る');
+  assert.ok(!result.includes('## ディスク空き容量'), 'ディスク節は残らない');
+  const genEnd = generated.length;
+  const manualIdx = result.indexOf('## 手動確認 A', genEnd);
+  const autoIdx = result.indexOf('## 自動取得 B', genEnd);
+  assert.ok(manualIdx < autoIdx, '手動確認が自動取得より先');
+});
+
+test('mergePreservedUsageSections: 既存ファイル無し（null/undefined） → 生成本文のみ', () => {
+  const generated = '- 取得時刻: 2026-12-21 12:00:00 JST\n';
+  assert.equal(mergePreservedUsageSections(generated, null), generated);
+  assert.equal(mergePreservedUsageSections(generated, undefined), generated);
+});
+
+test('mergePreservedUsageSections: 保持対象が 45 節 → 新しい方から 40 節だけ残り、省略コメントが1行入る', () => {
+  const generated = '- 取得時刻: 2026-12-21 12:00:00 JST\n';
+  const sections = [];
+  for (let i = 0; i < 45; i++) {
+    sections.push(`## 手動確認 ${i}\n内容${i}`);
+  }
+  const existing = sections.join('\n\n');
+  const result = mergePreservedUsageSections(generated, existing);
+  for (let i = 5; i < 45; i++) {
+    assert.ok(result.includes(`## 手動確認 ${i}\n`), `節 ${i} が含まれている`);
+  }
+  for (let i = 0; i < 5; i++) {
+    assert.ok(!result.includes(`## 手動確認 ${i}\n`), `節 ${i} が含まれていない`);
+  }
+  assert.ok(result.includes('<!-- 保持上限により 5 節を省略 -->'));
+});
+
+test('mergePreservedUsageSections: 既存ファイルが壊れた内容でも throw しない', () => {
+  const generated = '- 取得時刻: 2026-12-21 12:00:00 JST\n';
+  const existing = '壊れた内容\n見出しなし\nただのテキスト\n';
+  assert.equal(mergePreservedUsageSections(generated, existing), generated);
+});
+
+test('writePreservedUsageMarkdown: 既存ファイル無しでも生成本文を書き込む', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'gbreports-usage-write-'));
+  try {
+    const usagePath = join(tmp, 'usage-099.md');
+    const generated = '- 取得時刻: 2026-12-21 12:00:00 JST\n';
+    writePreservedUsageMarkdown(usagePath, generated);
+    assert.equal(readFileSync(usagePath, 'utf8'), generated);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

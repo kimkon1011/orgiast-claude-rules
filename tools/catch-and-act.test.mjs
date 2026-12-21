@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collect, messageKey, keywordClassification, parseClassification, makeClassifier, schedulePlan, changeSchedule, act, remind, run, save, DEFAULT_WATCH } from './catch-and-act.mjs';
+import { collect, messageKey, keywordClassification, parseClassification, makeClassifier, makeBatchClassifier, schedulePlan, changeSchedule, act, remind, run, save, DEFAULT_WATCH } from './catch-and-act.mjs';
 import { createCalendarClient } from './schedule-sync.mjs';
+import { AI_CALENDAR, GAKKAI_CALENDAR } from './lib/calendar-shared.mjs';
 import { createGatewayServer } from './beeper-gateway.mjs';
 import { downloadAttachment } from './beeper-api.mjs';
 
@@ -50,6 +51,17 @@ test('classifier uses exact GLM → DeepSeek → Groq chain, disables implicit f
   assert.equal(providers.length, 3);
 });
 
+test('classifier passes catch-and-act job and leaves exit 75 retryable without keyword classification', async t => {
+  const { home } = setup(t); let calls = 0;
+  const classify = makeClassifier({ home, execute: async (cmd, args, options) => {
+    calls++;
+    assert.equal(options.env.ORGIAST_JOB, process.env.ORGIAST_JOB || 'catch-and-act');
+    throw Object.assign(new Error('daily rate cap'), { code: 75 });
+  } });
+  await assert.rejects(classify(msg({ text: '写真です' })), error => error.code === 'rate_capped');
+  assert.equal(calls, 1);
+});
+
 test('cursor classifier は無効で llm-ask だけを受け付ける', () => {
   assert.throws(() => makeClassifier({ classifier: 'cursor' }), /classifier must be llm-ask/);
 });
@@ -59,6 +71,35 @@ test('photo is never discarded by AI and automated mail never calls AI', async t
   const classify = makeClassifier({ home, execute: async () => { count++; return { stdout: '{"kind":"none","deadline":null}' }; } });
   assert.equal((await classify(msg({ chat: '株式会社ラハイナ', attachments: [{ type: 'image' }] }))).kind, 'submission');
   assert.equal((await classify(msg({ automated: true }))).kind, 'none'); assert.equal(count, 1);
+});
+
+test('batch classifier calls once for 20, validates ids, skips automation, and preserves Lahaina photos', async t => {
+  const { home } = setup(t), calls = [];
+  const classify = makeBatchClassifier({ home, execute: async (cmd, args, options) => {
+    calls.push({ args, options });
+    const prompt = fs.readFileSync(args[args.indexOf('--prompt-file') + 1], 'utf8');
+    const input = JSON.parse(prompt.slice(prompt.indexOf('入力: ') + 4));
+    return { stdout: JSON.stringify({ results: input.filter(x => x.id !== 2).map(x => ({ id: x.id, kind: 'none', deadline: null })) }) };
+  } });
+  const messages = Array.from({ length: 20 }, (_, id) => msg({ id: String(id) }));
+  const results = await classify(messages);
+  assert.equal(calls.length, 1); assert.ok(calls[0].args.includes('--prompt-file'));
+  assert.equal(calls[0].args[calls[0].args.indexOf('--category') + 1], 'classification'); assert.equal(results[2], null);
+  const special = makeBatchClassifier({ home, execute: async () => ({ stdout: '{"results":[{"id":0,"kind":"none","deadline":null}]}' }) });
+  const automated = msg({ automated: true }), photo = msg({ chat: '株式会社ラハイナ', attachments: [{ type: 'image' }] });
+  assert.deepEqual((await special([automated]))[0].method, 'automated'); assert.equal((await special([photo]))[0].kind, 'submission');
+});
+
+test('batch classifier advances provider on invalid JSON and throws rate cap immediately', async t => {
+  const { home } = setup(t), providers = [];
+  const classify = makeBatchClassifier({ home, execute: async (cmd, args) => {
+    const provider = args[args.indexOf('--provider') + 1]; providers.push(provider);
+    if (provider === 'glm') return { stdout: 'not json' };
+    return { stdout: '{"results":[{"id":0,"kind":"request","deadline":null}]}' };
+  } });
+  assert.equal((await classify([msg()]))[0].method, 'deepseek'); assert.deepEqual(providers, ['glm', 'deepseek']);
+  const capped = makeBatchClassifier({ home, execute: async () => { throw Object.assign(new Error('cap'), { code: 75 }); } });
+  await assert.rejects(capped([msg()]), error => error.code === 'rate_capped');
 });
 
 test('collect paginates both mailboxes and every LINE chat including muted/archive; own messages excluded', async () => {
@@ -129,6 +170,111 @@ test('calendar creates tentative free all-day event and updates it to timed with
   await changeSchedule(msg({ id: 'm2', ts: new Date(now).toISOString(), text: '11/25 定例会議は15時です' }), classification({ start: '2026-11-25T15:00:00+09:00' }), { watch: {}, now, calendar, key: 'second' });
   assert.equal(writes[1].start.date, null); assert.equal(writes[1].start.dateTime, '2026-11-25T15:00:00+09:00');
   assert.equal(writes[1].transparency, 'opaque'); assert.equal(writes[1].summary, '定例会議');
+});
+
+function routingCalendars() {
+  const makeCalendar = () => {
+    const events = [], calls = { list: [], get: [], create: [], reschedule: [] };
+    return { events, calls,
+      list: async (start, options) => { calls.list.push({ start, options }); return events; },
+      get: async id => { calls.get.push(id); return events.find(e => e.id === id); },
+      create: async body => { calls.create.push(body); events.push(body); return body; },
+      reschedule: async (id, body) => { calls.reschedule.push({ id, body }); const event = events.find(e => e.id === id); Object.assign(event, body); return event; } };
+  };
+  const kimCal = makeCalendar(), aiCal = makeCalendar(), seisakuCal = makeCalendar(), requested = [];
+  const getCalendar = async id => { requested.push(id); assert.ok(id === undefined || [AI_CALENDAR, GAKKAI_CALENDAR].includes(id)); return id === AI_CALENDAR ? aiCal : id === GAKKAI_CALENDAR ? seisakuCal : kimCal; };
+  return { kimCal, aiCal, seisakuCal, requested, getCalendar, calendar: kimCal, watch: {}, now };
+}
+
+test('tentative schedule routes to AI hidden calendar without touching kim calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '11/25 商談報告メール 時間未定' });
+  const result = await changeSchedule(m, classification({ title: '商談報告メール' }), { ...d, key: messageKey(m) });
+  assert.equal(result.calendarId, AI_CALENDAR); assert.equal(result.action, 'calendar_created');
+  assert.deepEqual(d.kimCal.calls, { list: [], get: [], create: [], reschedule: [] });
+  assert.equal(d.aiCal.calls.list.length, 1); assert.equal(d.aiCal.calls.create.length, 1);
+  assert.match(d.aiCal.calls.create[0].summary, /^【仮】/);
+  assert.equal(d.aiCal.calls.create[0].start.date, '2026-11-25');
+});
+
+test('timed recruiting broadcast routes to AI hidden calendar without touching kim calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '急募！12/5 米子市文化ホール 14:30 時給1300円 学会出展ブースの準備スタッフ募集' });
+  const result = await changeSchedule(m, classification({ title: '米子市文化ホール 準備スタッフ', date: '2026-12-05', start: '2026-12-05T14:30:00+09:00' }), { ...d, key: messageKey(m) });
+  assert.equal(result.calendarId, AI_CALENDAR); assert.equal(d.aiCal.calls.create.length, 1);
+  assert.equal(d.aiCal.calls.create[0].start.dateTime, '2026-12-05T14:30:00+09:00');
+  assert.deepEqual(d.kimCal.calls, { list: [], get: [], create: [], reschedule: [] });
+});
+
+test('pickup messages with different titles route to seisaku-team and update one event', async () => {
+  const d = routingCalendars(), c = classification({ title: 'ヤマト運輸 集荷日時', date: '2026-12-05', start: '2026-12-05T14:30:00+09:00' });
+  const first = msg({ text: '集荷日時: 2026-12-05(土) 14:30' });
+  const created = await changeSchedule(first, c, { ...d, key: messageKey(first) });
+  const second = msg({ id: 'pickup2', ts: new Date(now).toISOString(), text: '12/5 14:30 集荷 (東京ビッグサイト) 学会ブース' });
+  const updated = await changeSchedule(second, { ...c, title: '集荷 (東京ビッグサイト)' }, { ...d, key: messageKey(second) });
+  assert.equal(created.calendarId, GAKKAI_CALENDAR); assert.equal(updated.calendarId, GAKKAI_CALENDAR);
+  assert.equal(updated.action, 'calendar_updated'); assert.equal(updated.eventId, created.eventId);
+  assert.equal(d.seisakuCal.calls.create.length, 1); assert.equal(d.seisakuCal.calls.reschedule.length, 1);
+  assert.equal(d.seisakuCal.calls.list.length, 2);
+  assert.deepEqual(d.seisakuCal.calls.list[0].options, { timeMin: '2026-12-05T00:00:00+09:00', end: '2026-12-06T00:00:00+09:00' });
+  assert.equal(d.kimCal.calls.list.length, 0); assert.equal(d.kimCal.calls.create.length, 0); assert.equal(d.aiCal.calls.create.length, 0);
+  const replay = await changeSchedule(first, c, { ...d, key: messageKey(first) });
+  assert.equal(replay.action, 'calendar_already_applied'); assert.equal(replay.calendarId, GAKKAI_CALENDAR);
+  assert.equal(d.seisakuCal.calls.reschedule.length, 1);
+});
+
+test('generic meeting titles without a client name route to the hidden タスク calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '12月7日 16:00から打ち合わせをお願いします', subject: '打ち合わせ' });
+  const result = await changeSchedule(m, classification({ title: '打ち合わせ（12月7日 16:00〜17:00）', date: '2026-12-07', start: '2026-12-07T16:00:00+09:00', end: '2026-12-07T17:00:00+09:00' }), { ...d, key: messageKey(m) });
+  assert.equal(result.calendarId, AI_CALENDAR); assert.equal(result.action, 'calendar_created');
+  assert.equal(d.kimCal.calls.create.length, 0);
+  assert.equal(d.aiCal.calls.create.length, 1);
+});
+test('normal timed meeting stays on default kim calendar', async () => {
+  const d = routingCalendars(), m = msg({ text: '11/25 定例会議は15時です' });
+  const result = await changeSchedule(m, classification({ start: '2026-11-25T15:00:00+09:00' }), { ...d, key: messageKey(m) });
+  assert.equal(result.action, 'calendar_created'); assert.equal(result.calendarId, undefined);
+  assert.equal(d.kimCal.calls.create.length, 1); assert.deepEqual(d.requested, []);
+});
+
+test('pickup dedupe ignores cancelled events and leaves multiple live matches pending', async () => {
+  const d = routingCalendars(), m = msg({ text: '11/25 15時 荷物の引き渡し' });
+  const c = classification({ title: '集荷', start: '2026-11-25T15:00:00+09:00' });
+  d.seisakuCal.events.push({ id: 'cancelled', summary: '旧集荷', status: 'cancelled' });
+  assert.equal((await changeSchedule(m, c, { ...d, key: 'pickup' })).action, 'calendar_created');
+  d.seisakuCal.events.push({ id: 'other', summary: '集荷 (別会場)' });
+  const result = await changeSchedule(m, c, { ...d, key: 'ambiguous' });
+  assert.equal(result.pending, true); assert.match(result.reason, /複数/);
+  assert.equal(d.seisakuCal.calls.create.length, 1); assert.equal(d.seisakuCal.calls.reschedule.length, 0);
+});
+
+test('watch pinned pickup stays on default calendar and never resolves a routed client', async () => {
+  const d = routingCalendars(), m = msg({ sender: 'KAZUAKII', text: '集荷は午後3時でお願いします' });
+  d.kimCal.events.push({ id: DEFAULT_WATCH.events[0].eventId, summary: '集荷' });
+  const result = await changeSchedule(m, classification({ date: null }), { ...d, watch: DEFAULT_WATCH, key: messageKey(m) });
+  assert.equal(result.action, 'calendar_updated'); assert.equal(result.calendarId, undefined);
+  assert.deepEqual(d.requested, []); assert.deepEqual(d.kimCal.calls.get, [DEFAULT_WATCH.events[0].eventId]);
+  assert.equal(d.kimCal.calls.reschedule.length, 1);
+});
+
+test('act and run accept getCalendar and persist routed calendarId', async t => {
+  const d = setup(t), routed = routingCalendars(), m = msg({ text: '11/25 商談報告メール 時間未定' });
+  const c = classification({ title: '商談報告メール' }), key = messageKey(m);
+  const outcome = await act({ message: m, classification: c }, key, { ...d, getCalendar: routed.getCalendar });
+  assert.equal(outcome.calendarId, AI_CALENDAR); assert.equal(outcome.status, 'done');
+  const report = await run({ home: d.home, now }, { ...d, getCalendar: routed.getCalendar, readItem: () => null,
+    collect: async ({ state }) => { state.items[key] = { message: m, status: 'new' }; return { counts: {}, failures: [] }; }, classify: async () => c });
+  assert.equal(report.status, 'ok'); assert.equal(report.actions.calendar_already_applied, 1);
+  const state = JSON.parse(fs.readFileSync(path.join(d.root, 'state.json'), 'utf8'));
+  assert.equal(state.items[key].calendarId, AI_CALENDAR); assert.equal(routed.aiCal.calls.create.length, 1);
+  assert.equal(routed.kimCal.calls.create.length, 0); assert.equal(d.calls.length, 0);
+});
+
+test('run still accepts legacy calendar factory without a routing dependency', async t => {
+  const d = setup(t), routed = routingCalendars(), m = msg({ text: '11/25 商談報告メール 時間未定' });
+  const report = await run({ home: d.home, now }, { ...d, calendar: async () => routed.kimCal, readItem: () => null,
+    collect: async ({ state }) => { state.items[messageKey(m)] = { message: m, status: 'new' }; return { counts: {}, failures: [] }; },
+    classify: async () => classification({ title: '商談報告メール' }) });
+  assert.equal(report.status, 'ok'); assert.equal(report.actions.calendar_created, 1);
+  assert.equal(routed.kimCal.calls.create.length, 1);
 });
 
 test('quoted historical event cannot change calendar; uncertain timing cannot clear a confirmed time', async () => {
@@ -259,6 +405,44 @@ test('run protects live lock and bounds work while leaving backlog durable', asy
     collect: async ({ state }) => { for (const id of ['1', '2']) state.items[id] = { message: msg({ id }), status: 'new' }; return { counts: {}, failures: [] }; },
     classify: async () => ({ kind: 'none', method: 'keywords' }) });
   assert.equal(result.processed, 1); assert.equal(result.deferred, 1); assert.equal(result.keywordFallback, 1);
+});
+
+test('run batches 45 classifications as 20,20,5', async t => {
+  const d = setup(t), sizes = [];
+  const report = await run({ home: d.home, now, maxItems: 45, batchSize: 20 }, { ...d, readItem: () => null,
+    collect: async ({ state }) => { for (let id = 0; id < 45; id++) state.items[id] = { message: msg({ id: String(id), text: '了解' }), status: 'new' }; return { counts: {}, failures: [] }; },
+    classifyBatch: async messages => { sizes.push(messages.length); return messages.map(() => ({ kind: 'none', deadline: null, method: 'glm' })); } });
+  assert.deepEqual(sizes, [20, 20, 5]); assert.equal(report.batches, 3); assert.equal(report.batchClassified, 45); assert.equal(report.processed, 45);
+});
+
+test('rate cap stops later batches and leaves unclassified state untouched', async t => {
+  const d = setup(t); let calls = 0;
+  const report = await run({ home: d.home, now, maxItems: 45, batchSize: 20 }, { ...d, readItem: () => null,
+    collect: async ({ state }) => { for (let id = 0; id < 45; id++) state.items[id] = { message: msg({ id: String(id), text: '了解' }), status: 'new' }; return { counts: {}, failures: [] }; },
+    classifyBatch: async messages => {
+      calls++; if (calls === 2) throw Object.assign(new Error('cap'), { code: 'rate_capped' });
+      return messages.map(() => ({ kind: 'none', deadline: null, method: 'glm' }));
+    } });
+  const state = JSON.parse(fs.readFileSync(path.join(d.root, 'state.json'), 'utf8'));
+  assert.equal(calls, 2); assert.equal(Object.values(state.items).filter(item => item.status === 'new').length, 25);
+  assert.equal(report.rateCapped, true); assert.equal(report.unclassifiedDueToCap, 25); assert.equal(report.failures.length, 0); assert.equal(report.status, 'ok');
+});
+
+test('successful retry clears rate cap error and second null uses keywords', async t => {
+  const d = setup(t), retryMessage = msg({ id: 'retry', text: '了解' }), missMessage = msg({ id: 'miss', text: '資料作成をお願いします' });
+  let round = 0;
+  const collectItems = async ({ state }) => {
+    state.items.retry ||= { message: retryMessage, status: 'retry', error: { code: 'rate_capped' } };
+    state.items.miss ||= { message: missMessage, status: 'new' };
+    return { counts: {}, failures: [] };
+  };
+  const classifyBatch = async messages => { round++; return messages.map(message => message.id === 'retry' ? ({ kind: 'none', deadline: null, method: 'glm' }) : null); };
+  await run({ home: d.home, now, batchSize: 20 }, { ...d, readItem: () => null, collect: collectItems, classifyBatch });
+  let state = JSON.parse(fs.readFileSync(path.join(d.root, 'state.json'), 'utf8'));
+  assert.equal(state.items.retry.error, undefined); assert.equal(state.items.miss.classifyMiss, 1); assert.equal(state.items.miss.status, 'new');
+  await run({ home: d.home, now: now + 1000, batchSize: 20 }, { ...d, readItem: () => null, collect: collectItems, classifyBatch });
+  state = JSON.parse(fs.readFileSync(path.join(d.root, 'state.json'), 'utf8'));
+  assert.equal(state.items.miss.classification.method, 'keywords'); assert.notEqual(state.items.miss.status, 'new'); assert.equal(round, 2);
 });
 
 test('hidden runner logging writes one JSON record to stdout without opening its redirected log', async t => {

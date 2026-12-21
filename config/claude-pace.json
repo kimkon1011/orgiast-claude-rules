@@ -3,7 +3,7 @@
   "targetLanding": 90,
   "hardStop": 97,
   "fiveHourSafety": 85,
-  "tolerancePt": 5,
+  "tolerancePt": 10,
   "earlyWindowToleranceBoost": true,
   "finalPushHours": 6,
   "sweepLeadMinutes": 90,
@@ -18,5 +18,7 @@
     "genbateam.toho@gmail.com": { "pcs": ["999"] }
   },
   "reportHost": "011",
-  "reportFallbackHost": "018"
+  "reportFallbackHost": "018",
+  "softLimitsApplyTo": "autonomous origins only; human/user/kim/staff/employee/interactive/manual excluded",
+  "hardStopAppliesTo": "all origins"
 }

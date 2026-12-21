@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Hourly classification and execution are injectable; other modes retain their policy.
+import { usageCategory } from './llm-category.mjs';
+import { sweepCases } from './lib/case-limit-resume.mjs';
 import { randomUUID } from 'node:crypto';
 import { detectHourly, classifyHourly, acquireSessionLock, runningHourlyProcesses, sessionIsRunning, publishHourlyHeartbeat } from './lib/stalled-session-hourly.mjs';
 import { automationModel } from './lib/automation-model.mjs';
@@ -11,6 +13,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { listFiles, inspect } from './session-triage.mjs';
 import { runChild, resolveClaudeExe, localDate } from './auto-session.mjs';
+import { enqueueLimit } from './lib/usage-resume-queue.mjs';
 import { autoSessionExecutor } from './auto-session-executor.mjs';
 import { acquireLock } from './autopilot-tick.mjs';
 import { notifyKim } from './notify-kim.mjs';
@@ -18,6 +21,8 @@ import { redactSecrets } from './redact-secrets.mjs';
 import { isEntry } from './is-entry.mjs';
 import { autoResumeAllowed, eventResumeAllowed, hourlyResumePolicy, autoResumeDisabledByConfig } from './lib/auto-resume-policy.mjs';
 import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
+import { ensureUsageBeatInstalled } from './lib/usage-beat-core.mjs';
 
 import { latestSafeStart, parseWaitFooter } from './lib/wait-deadline.mjs';
 import { executeCheck, isTimeOnlyCheck } from './auto-progress-check.mjs';
@@ -362,16 +367,23 @@ stuck=それ以外で進められなかった。
   } catch { /* Only unavailable CLI permits the fallback. */ }
   let result;
   if (available) {
-    let child;
-    try {
-      await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
-        cwd: record.cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
-      });
-      child = { status: 'success', executorUsed: 'claude' };
-    } catch (error) {
-      child = { status: error.killed || error.code === 'ETIMEDOUT' ? 'timeout' : 'error', executorUsed: 'claude' };
+    const paceHome = io.home ?? process.env.ORGIAST_HOME ?? os.homedir();
+    const paceGate = shouldSkipForPace({ home: paceHome, job: 'stalled-session-resume:overdue', detail: record.sessionId });
+    if (paceGate.skip) { result = { outcome: 'skipped', executor: 'none', reason: `pace-hold:${paceGate.why}` }; }
+    else {
+      let child;
+      try {
+        const output = await invoke(executable, ['--resume', record.sessionId, '-p', '--model', automationModel(), prompt], {
+          cwd: record.cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
+        });
+        enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(output?.stdout || '') + '\n' + String(output?.stderr || '') }, { home: paceHome });
+        child = { status: 'success', executorUsed: 'claude' };
+      } catch (error) {
+        enqueueLimit({ executable, prompt, cwd: record.cwd, timeoutMs, resumeSessionId: record.sessionId, error: String(error.stdout || '') + '\n' + String(error.stderr || '') + '\n' + String(error.message || '') }, { home: paceHome });
+        child = { status: error.killed || error.code === 'ETIMEDOUT' ? 'timeout' : 'error', executorUsed: 'claude' };
+      }
+      result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, { ...io, runChild: async () => child });
     }
-    result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, { ...io, runChild: async () => child });
   } else {
     result = await executeFallback(record, { timeoutMs, resultFile, previous, wait }, io);
   }
@@ -442,7 +454,10 @@ export function readOauthExpiresAt(home) {
 
 export function usageNeedsOauthRefresh(usage, { home, now = Date.now(), readExpiresAt = readOauthExpiresAt } = {}) {
   if (usage?.available) return false;
-  if (/^HTTP 401\b/i.test(String(usage?.reason || ''))) return true;
+  const reason = String(usage?.reason || '');
+  if (/^HTTP 401\b/i.test(reason)) return true;
+  // accessToken が空/未設定の場合は expiresAt の値にかかわらず refresh を試みる
+  if (reason.includes('accessToken 未設定')) return true;
   const expiresAt = readExpiresAt?.(home);
   return expiresAt != null && expiresAt < now;
 }
@@ -452,27 +467,109 @@ export function formatUsageUnknownSkipReason(usage) {
   return detail ? `usage-unknown-or-blocked: ${detail}` : 'usage-unknown-or-blocked';
 }
 
-const OAUTH_REFRESH_STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'];
+// ANTHROPIC_MODEL / ANTHROPIC_DEFAULT_*_MODEL は --model haiku を上書きし、
+// 存在しないモデル（deepseek 等）を指定して API 404 を起こすため必ず除去する
+// （2026-12-18 実測: 015CAFE で accessToken 未設定 / oauth-refresh 失敗の原因）。
+const OAUTH_REFRESH_STRIP_ENV = [
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_MODEL',
+  'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL',
+  'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
+];
+
+export const OAUTH_REFRESH_PROMPT = 'Reply with exactly: ok';
+
+// --tools は可変長オプション。後ろにプロンプトを置くと本文までツール名として吸い込まれ、
+// 「Input must be provided either through stdin or as a prompt argument」で必ず失敗する
+// （2026-12-05 実測: 018 で refresh が毎回失敗し、無人再開が全件 skip になった）。
+// プロンプトは -p の直後の位置引数に置き、可変長オプションは渡さない。
+export function buildOauthRefreshArgs() {
+  return ['-p', OAUTH_REFRESH_PROMPT, '--model', 'haiku', '--output-format', 'json'];
+}
 
 export async function refreshClaudeOauthViaCli({ home, executable, execFile = execFileAsync, env = process.env } = {}) {
   const clean = { ...env };
   for (const key of OAUTH_REFRESH_STRIP_ENV) delete clean[key];
-  Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1' });
-  // 既存の非対話起動と同じく -p + JSON。haiku で最小の往復にし、ツール無しで認証更新だけ狙う。
-  await execFile(executable ?? resolveClaudeExe(), ['-p', '--model', 'haiku', '--output-format', 'json', '--tools', '', 'Reply with exactly: ok'],
-    { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
+  Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1', ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'stalled-session-resume.mjs' });
+  // 既存の非対話起動と同じく -p + JSON。haiku で最小の往復にして認証更新だけ狙う。
+  const started = Date.now();
+  let status = 'error', usage = {}, error = null;
+  try {
+    const result = await execFile(executable ?? resolveClaudeExe(), buildOauthRefreshArgs(),
+      { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
+    status = 'ok';
+    try { usage = JSON.parse(result?.stdout || '{}').usage || {}; } catch {}
+  } catch (err) {
+    error = err;
+    throw err;
+  } finally {
+    try {
+      const dir = path.join(home, '.claude');
+      await fs.mkdir(dir, { recursive: true });
+      const entry = {
+        t: new Date().toISOString(), ...usageCategory({ prompt: OAUTH_REFRESH_PROMPT, caller: 'stalled-session-resume' }),
+        provider: 'claude-cli', model: 'haiku', status, secs: (Date.now() - started) / 1000,
+        in: usage.input_tokens ?? 0, out: usage.output_tokens ?? 0,
+      };
+      // 失敗時は診断のため stderrTail と exitCode を記録する。この情報が無いと
+      // delegation-health が spawn_failed と誤分類し lane_outage_unrepaired を生成する
+      // （2026-12-17 実測: 47件すべて status:'error' のみで spawn_failed になった）。
+      if (error) {
+        entry.stderrTail = String(error?.stderr || '').trim();
+        entry.exitCode = error?.code;
+        entry.launched = true;
+      }
+      await fs.appendFile(path.join(dir, 'executor-usage.jsonl'), JSON.stringify(entry) + '\n');
+    } catch {}
+  }
+}
+
+// refresh の失敗を理由文に残す。握りつぶすと通知に「accessToken 未設定」しか出ず、
+// 自動更新そのものが壊れている事実が見えないまま無人再開が止まり続ける。
+// stdin 待ちの警告は失敗理由ではない。これだけが残ると本当の原因が 200 字から押し出される。
+const OAUTH_REFRESH_NOISE = /Warning: no stdin data received[^\r\n]*/g;
+
+export function appendOauthRefreshFailure(usage, error) {
+  const detail = [error?.stderr, error?.stdout, error?.message, typeof error === 'string' ? error : '']
+    .map(value => String(value ?? '').replace(OAUTH_REFRESH_NOISE, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean).join(' | ').slice(-200);
+  return { ...usage, reason: `${String(usage?.reason || 'usage-unknown')} / oauth-refresh 失敗: ${detail || 'unknown'}` };
+}
+
+// HTTP 429（一時的なレート制限）で usage API が失敗すると、hourly fork が
+// 全件 skipped になり、修復TODOが自動起票される（2026-12-16 実測: 3回失敗の通知）。
+// retryAfterSeconds があればそれに従い、最大3回まで再試行する。
+// io.usageRetryMs でテスト側から再試行間隔を上書きできる（0 で即時再試行）。
+const TRANSIENT_USAGE_ERROR = /^HTTP (?:408|429|5\d{2})\b/;
+
+async function fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, { retries = 3, baseDelayMs = 20_000, maxDelayMs = 60_000 } = {}) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const result = await fetchUsage({ home, fetchImpl });
+    if (result?.available) return result;
+    const isTransient = TRANSIENT_USAGE_ERROR.test(String(result?.reason ?? ''));
+    if (!isTransient || attempt >= retries) return result;
+    const delay = result?.retryAfterSeconds != null
+      ? Math.min(result.retryAfterSeconds * 1000, maxDelayMs)
+      : baseDelayMs;
+    if (delay > 0) await new Promise(r => setTimeout(r, delay));
+  }
 }
 
 export async function fetchHourlyPlanUsage(home, io = {}) {
   const fetchUsage = io.fetchClaudePlanUsage ?? fetchClaudePlanUsage;
   const fetchImpl = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
-  let usage = await fetchUsage({ home, fetchImpl });
+  const retryOpts = io.usageRetryMs != null ? { baseDelayMs: Math.max(0, Number(io.usageRetryMs)) } : {};
+  let usage = await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
   if (usage?.available) return usage;
+  // credentials: ENOENT = .credentials.json が存在しない（このPCはClaude APIを直接使わない）。
+  // シートガードも blocked:false で通しているので、使用量チェックでブロックしない。
+  // EACCES などは設定ミスの可能性があるので ENOENT だけを許容する。
+  if (String(usage?.reason ?? '').endsWith(': ENOENT') && !usageNeedsOauthRefresh(usage, { home, now: Date.now(), readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return { available: true, fiveHour: { utilization: 0 }, sevenDay: { utilization: 0 } };
   const now = typeof io.now === 'function' ? Number(io.now()) : Number(io.now ?? Date.now());
   if (!usageNeedsOauthRefresh(usage, { home, now, readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return usage;
   try { await (io.refreshClaudeOauth ?? refreshClaudeOauthViaCli)({ home, executable: io.executable, execFile: io.execFile ?? execFileAsync, env: process.env }); }
-  catch { return usage; }
-  return await fetchUsage({ home, fetchImpl });
+  catch (error) { return appendOauthRefreshFailure(usage, error); }
+  return await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
 }
 
 export async function executeHourlyFork(record, { timeoutMs, resultFile, previous = [], nextStep = '', standingPermission }, io = {}) {
@@ -495,7 +592,13 @@ export async function executeHourlyFork(record, { timeoutMs, resultFile, previou
   try {
     releaseFork = acquire(forkSessionId, { home });
     if (!releaseFork) return { outcome: 'skipped', executor: 'none', reason: 'fork-locked' };
-    const stat = await (io.stat ?? fs.stat)(record.file);
+    let stat;
+    try {
+      stat = await (io.stat ?? fs.stat)(record.file);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return { outcome: 'skipped', executor: 'none', reason: 'transcript-missing' };
+    }
     if ((record.detectedMtimeMs != null && stat.mtimeMs !== record.detectedMtimeMs) || (stat.mtimeMs != null && Date.now() - stat.mtimeMs < 30 * 60000) ||
       sessionIsRunning(record.sessionId, await (io.runningProcesses ?? runningHourlyProcesses)())) return { outcome: 'skipped', executor: 'none', reason: 'active' };
     const prompt = `停滞セッション「${record.displayTitle}」(${record.sessionId})の承認済みの目的を1歩進めてください。
@@ -508,6 +611,8 @@ ${standingPermission ? `既存の常設許可: ${standingPermission}。今回の
     const env = { ...process.env };
     for (const key of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY']) delete env[key];
     await io.beforeForkLaunch?.({ forkSessionId, forkFile: path.join(path.dirname(record.file), `${forkSessionId}.jsonl`) });
+    const hourlyPaceGate = shouldSkipForPace({ home, job: 'stalled-session-resume:hourly', detail: record.sessionId });
+    if (hourlyPaceGate.skip) return { outcome: 'skipped', executor: 'none', reason: `pace-hold:${hourlyPaceGate.why}` };
     let child;
     try {
       await (io.execFile ?? execFileAsync)(io.executable ?? resolveClaudeExe(), ['--resume', record.sessionId, '--fork-session', '--session-id', forkSessionId, '-p', '--model', automationModel(), '--output-format', 'json', prompt],
@@ -603,16 +708,23 @@ function openChecks(home, sessionId) {
 
 export async function run(config = options(), io = {}) {
   if (!config.hourly) return runInternal(config, io);
-  const stats = { seatGuard: 'not-checked', unlinked: 0, rows: [], results: [] };
+  const stats = { seatGuard: 'not-checked', unlinked: 0, rows: [], results: [], usage: { available: false, result: 'failed', reason: 'not-collected' } };
   let result, failure;
   try { result = await runInternal(config, { ...io, hourlyStats: stats }); return result; }
   catch (error) { failure = error; throw error; }
   finally {
     const heartbeat = await (io.publishHeartbeat ?? publishHourlyHeartbeat)({ home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir(),
       repo: path.resolve(import.meta.dirname, '..'), now: (io.now ?? Date.now)(), rows: result?.rows ?? stats.rows, results: result?.results ?? stats.results,
-      unlinked: stats.unlinked, seatGuard: stats.seatGuard, dryRun: !!config.dryRun, error: failure?.message || result?.skipped || stats.error || '' });
+      unlinked: stats.unlinked, seatGuard: stats.seatGuard, dryRun: !!config.dryRun, usage: stats.usage, error: failure?.message || result?.skipped || stats.error || '' });
     if (result) result.heartbeat = heartbeat;
     if (isEntry(import.meta.url) && heartbeat?.line) console.log(heartbeat.line);
+    const ensure = process.env.NODE_TEST_CONTEXT && !io.ensureUsageBeat ? { status: 'skip', reason: 'node-test' } : await (io.ensureUsageBeat ?? ensureUsageBeatInstalled)({
+      home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir(),
+      toolsDir: import.meta.dirname,
+      platform: io.platform ?? process.platform,
+      now: (io.now ?? Date.now)(),
+    });
+    if (ensure?.status === 'error') console.error(`[usage-beat] self-install failed: ${ensure.reason}`);
   }
 }
 
@@ -626,6 +738,7 @@ async function runInternal(config = options(), io = {}) {
   let usageBlocked = false;
   if (hourly && !config.dryRun && !config.list) {
     const usage = await (io.fetchHourlyPlanUsage ?? fetchHourlyPlanUsage)(home, io);
+    if (io.hourlyStats) io.hourlyStats.usage = usage;
     if (!usage?.available) usageState = usage?.reason ? `usage-unknown:${usage.reason}` : 'usage-unknown';
     else {
       const high = Math.max(Number(usage.fiveHour?.utilization) || 0, Number(usage.sevenDay?.utilization) || 0);
@@ -684,6 +797,7 @@ async function runInternal(config = options(), io = {}) {
     }
   }
   let rows = [], results = [], fatal, thrown;
+  const handoffFailures = [];
   try {
     const ledger = await readJson(ledgerFile, { version: 1, sessions: {}, nights: {} });
     if (ledger.version !== 1 || !ledger.sessions || !ledger.nights) throw new Error('Invalid resume ledger');
@@ -877,13 +991,20 @@ async function runInternal(config = options(), io = {}) {
         }
         if (!readonly && hourly && (usageBlocked || hourlyGuard.blocked) && !reason && handoffCount < hourlyPolicy.hourlyCap) {
           await loadFleetRows();
-          const handoff = (io.handoffSession ?? handoffSession)({
-            record: { ...entry, title: record.displayTitle, sessionId: record.sessionId, hostname: os.hostname(), cwd: record.cwd,
-              firstUserText: record.firstPrompt, lastAssistantText: record.lastAssistantText, due: parseWaitFooter(record.lastAssistantText).due?.toISOString(),
-              reason: `${entry.skipReason || '利用量の上限で元PCで再開できない'}\n事前判定の次の手順: ${row.decision?.nextStep || ''}\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。` },
-            fleetRows, repo: path.resolve(import.meta.dirname, '..'), home, now: now(), stopPct: hourlyPolicy.planUsageStopPct,
-            directiveSender: io.directiveSender ?? sendFleetDirective
-          });
+          let handoff;
+          try {
+            handoff = (io.handoffSession ?? handoffSession)({
+              record: { ...entry, title: record.displayTitle, sessionId: record.sessionId, hostname: os.hostname(), cwd: record.cwd,
+                firstUserText: record.firstPrompt, lastAssistantText: record.lastAssistantText, due: parseWaitFooter(record.lastAssistantText).due?.toISOString(),
+                reason: `${entry.skipReason || '利用量の上限で元PCで再開できない'}\n事前判定の次の手順: ${row.decision?.nextStep || ''}\nこの無人再開では社外送信・支払い・削除・権限変更・Discord DMを実施しない。必要な判断はkim-inboxのaskに記録する。` },
+              fleetRows, repo: path.resolve(import.meta.dirname, '..'), home, now: now(), stopPct: hourlyPolicy.planUsageStopPct,
+              directiveSender: io.directiveSender ?? sendFleetDirective
+            });
+          } catch (error) {
+            row.skip = '移管失敗'; row.error = redactSecrets(String(error.message)).slice(0, 200);
+            handoffFailures.push({ title: record.displayTitle, sessionId: record.sessionId, reason: row.error });
+            continue;
+          }
           if (handoff.handedOff) {
             handoffCount++;
             Object.assign(entry, { handedOffTo: handoff.target, handedOffAt: handoff.handedOffAt, skipReason: '移管済み' });
@@ -1141,6 +1262,10 @@ async function runInternal(config = options(), io = {}) {
       }
     } finally { await Promise.all([...running]); }
     if (fatal) throw fatal;
+    if (!readonly && handoffFailures.length) {
+      const msg = redactSecrets(`停滞セッション移管: ${handoffFailures.length}件失敗 (${os.hostname()})\n` + handoffFailures.map(r => `${r.title} (${r.sessionId}): ${r.reason}`).join('\n'));
+      await (io.notify ?? notifyKim)(msg, { home }).catch(() => {});
+    }
 
     if (!readonly && records.length) await save(ledger);
     if (!overdue && autoResumeAllowed() && !readonly && records.length) {
@@ -1207,9 +1332,11 @@ async function runInternal(config = options(), io = {}) {
   }
 }
 export async function main(argv = process.argv.slice(2), io = {}) {
-  return run(options(argv), io);
+  const config = options(argv);
+  const cases = config.hourly && (isEntry(import.meta.url) || io.sweepCases) ? await (io.sweepCases || sweepCases)({ home: io.home || process.env.ORGIAST_HOME || os.homedir(), dryRun: config.dryRun || config.list }) : [];
+  return { ...(await run(config, io)), caseLimitResume: cases };
 }
 if (isEntry(import.meta.url)) {
-  try { const config = options(process.argv.slice(2)); const result = await run(config); console.log(redactSecrets(JSON.stringify({ executor: config.hourly ? 'claude-fork-session' : autoSessionExecutor(), ...result }, null, 2))); if (result.results.some(r => r.outcome === 'error')) process.exitCode = 1; }
+  try { const config = options(process.argv.slice(2)); const result = await main(process.argv.slice(2)); console.log(redactSecrets(JSON.stringify({ executor: config.hourly ? 'claude-fork-session' : autoSessionExecutor(), ...result }, null, 2))); if (result.results.some(r => r.outcome === 'error')) process.exitCode = 1; }
   catch (error) { console.error(redactSecrets(error.message)); process.exitCode = 1; }
 }

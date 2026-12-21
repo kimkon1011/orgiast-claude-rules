@@ -50,7 +50,7 @@ test('LLM CLI reads only the OpenRouter file, records real provider/model and bi
     return new Response(JSON.stringify({ choices: [{ message: { content: model } }], usage: { prompt_tokens: 10, completion_tokens: 2, cost: 0.00123 } }));
   };`);
   for (const provider of ['kimi', 'deepseek']) {
-    const output = execFileSync(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--provider', provider, '--no-fallback', 'OK'], {
+    const output = execFileSync(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification', '--prefer-provider', '--provider', provider, '--no-fallback', 'OK'], {
       encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: home, OPENROUTER_API_KEY: '', DEEPSEEK_API_KEY: 'wrong-native-key', MOONSHOT_API_KEY: 'wrong-native-key' }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     assert.equal(output.trim(), gatewayModel(provider));

@@ -12,6 +12,7 @@ import { matchCase, loadCasesWithRetry, resolvePC, inspectFleet, chooseExecution
   loadEvents, jstDate, runHeadless, localWorkerArgs, localWorkerEnv } from './meeting-prep-dispatch.mjs';
 import { autoProvider, resolveProvider } from './cheap-code.mjs';
 import { resolveClaudeExecutableFromDisk, isUnspawnable } from './claude-exe.mjs';
+import { filterPcsFor, nonEventFallbackPcs, taskCategory } from './lib/account-scope.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOUR = 3600000;
@@ -101,7 +102,18 @@ export function resolveFollowupCase(event, cases, meetEvents = []) {
   if (scored[0] && scored[0].score > (scored[1]?.score || 0)) return scored[0];
   return primary;
 }
-export function classifyFollowup({ meeting, event, caseMatch, config, transcript = '' }) {
+const categoryForKind = kind => ['booth', 'other', 'gakkai'].includes(kind) ? 'event-sales' : 'other';
+export function classifyFollowup(args) {
+  if (args.caseMatch?.case?.ambiguousId) return { kind: 'unknown', category: 'other', reason: '案件ID重複・要確認' };
+  const explicit = [args.caseMatch?.case, args.event, args.meeting].find(value => value && Object.hasOwn(value, 'category'));
+  const category = explicit ? taskCategory(explicit) : undefined;
+  if (explicit && !['event-sales', 'event-production'].includes(category))
+    return { kind: 'nonEvent', category, reason: `明示カテゴリ: ${category}` };
+  const result = classifyFollowupKind(args);
+  if (explicit && result.kind === 'nonEvent') return { kind: 'other', category, reason: `明示カテゴリ: ${category}` };
+  return { ...result, category: category ?? categoryForKind(result.kind) };
+}
+function classifyFollowupKind({ meeting, event, caseMatch, config, transcript = '' }) {
   if (caseMatch?.case?.ambiguousId) return { kind: 'unknown', reason: '案件ID重複・要確認' };
   const c = caseMatch?.case;
   const text = normalize([c?.name, c?.phase, c?.client, event?.summary, event?.description, titleOf(meeting)].filter(Boolean).join(' '));
@@ -120,13 +132,22 @@ export function classifyFollowup({ meeting, event, caseMatch, config, transcript
     if (counts[0]?.count >= 3 && counts[0].count >= (counts[1]?.count || 0) * 2)
       return { kind: counts[0].kind, reason: `文字起こし冒頭から推定（${counts[0].kind}:${counts[0].count}回）` };
   }
-  if (c) return { kind: 'other', reason: '案件特定済み' };
+  if (c) return taskCategory({ title: text }) === 'event-sales'
+    ? { kind: 'other', reason: 'イベント案件特定済み' }
+    : { kind: 'nonEvent', reason: '非イベント案件特定済み' };
   return { kind: 'production', reason: '案件・種別未特定のため011へ' };
 }
-export function routeFollowup(kind, config, pcMap, beacons = []) {
+export function routeFollowup(kind, config, pcMap, beacons = [], category = categoryForKind(kind)) {
   const rule = config.routes[kind];
   if (!rule) return { pc: null, requested: null, note: '' };
-  const pc = resolvePC(rule.remoteName, pcMap, beacons);
+  const direct = filterPcsFor(category, [rule.remoteName]);
+  if (kind === 'nonEvent' || !direct.length) {
+    const fallbacks = nonEventFallbackPcs();
+    const names = filterPcsFor(category, fallbacks.length ? fallbacks : [rule.remoteName]);
+    const requested = names.find(name => resolvePC(name, pcMap, beacons)) || names[0] || '000';
+    return { pc: resolvePC(requested, pcMap, beacons), requested, note: `非イベント用PC ${requested}へ振り分け` };
+  }
+  const pc = resolvePC(direct[0], pcMap, beacons);
   // 担当外PCへの代行はしない（kim 2026-11-27）。担当PCが未解決なら保留し、復旧を待つ。
   const note = pc ? '' : `担当PC（${rule.remoteName}）が未解決のため、担当外PCでは代行しない`;
   return { pc, requested: rule.remoteName, note };
@@ -208,7 +229,7 @@ export async function planRun({ meetings, state, now = Date.now(), config, event
     try { notes = notesText(await fetchNotes(meeting.id)); }
     catch (error) { notes = '（メモ取得失敗）'; notesFailure = error; }
     const classification = classifyFollowup({ meeting, event, caseMatch, config, transcript });
-    const route = routeFollowup(classification.kind, config, pcMap, beacons);
+    const route = routeFollowup(classification.kind, config, pcMap, beacons, classification.category);
     const result = { meetingId: meeting.id, title: titleOf(meeting), startJst: japanDate(meeting.happenedAt),
       endAt: iso(meetingEnd(meeting)), customer: classification.customer || customerName({ caseMatch, event, meeting }),
       caseName: caseMatch.case?.name || '', caseId: caseMatch.case?.id || '', casePhase: caseMatch.case?.phase || '',

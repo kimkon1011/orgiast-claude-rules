@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261118041501-d10f",
+  "createdAt": "2026-11-18T04:15:01.625Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-18T04:15:01.625Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "サイトの英語版への対応について、進み具合のご連絡です。2つのサイトすべてで、サーバーにファイルを送るための接続が無事にできました（認証は既存の社内ログイン情報 Doc から取得）。orgiast というサイトでは、公開用の場所を実際に確認して、それを設定に必ず必要な条件として追加しました。英語への翻訳は今も進めており、終わり次第、サイトのページを自動で作り、検索結果に出ないようにする設定も自動で始まります。",
+  "status": "open",
+  "shownSessions": [
+    "e20aa9de-6bc9-4366-b79c-3fd41e7e7c82"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-18T04:39:30.010Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

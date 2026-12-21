@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-21 20:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-21 21:13 JST
 
-- claude auth: {"at":"2026-12-21T11:13:15.326Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 228
+- claude auth: {"at":"2026-12-21T12:13:13.620Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 231
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -172,9 +172,12 @@
 - 004・order-004-20261221-1205-004-finalday-nishi-allocation・金さん待ち・3項目とも、このPCで進められる所まで済んだ。(1) ラハイナ：L-017 以降は未発行。期限が 12/22 までの残りのうち、L-009 のチラシ PDF を作り Drive に置いた。L-010（Instagram 投稿）・L-011②b（Beds24 ログイン）・L-011③（サイト）は金さんの承認・操作が要る。(2) ゲスト自動返信 12/24 まと・期限2026-12-21 17:00（L-010）／2026-12-22 17:00（L-011）／2026-12-22 22:08（Stripe 本人確認）・次:①金さんの返事（Instagram 投稿・チラシ印刷）で実行 ②Apps Script の実行数画面で 12/22 09:22 の generateDailyDigest がどのプロジェクト・アカウントで動いたかを見る（民泊 GAS の持ち主アカウントで）③12/24 朝に work\guest-test-1224-extract.mjs 2026-12-2
 - 004・order-004-20261221-1425-004-lahaina-ig-tree-post・完了・ラハイナのクリスマスツリー写真を Instagram（@lahaina_ushimado）へ単独投稿し、実物で確認した。投稿URL https://www.instagram.com/p/DhMvkc3km4o/ （2026-12-21 14:37 公開）。summary-004 の最先頭に URL と再発防止2点を記録し、手順書 lahaina-posts・期限2026-12-21 18:00（期限内に完了）・次:なし（次の定時投稿回は、IG もログアウトのまま Business Suite から出せる）
 - 004・order-004-20261221-1500-fuwa-patrol-004-pace-fill・金さん待ち・(2) ゲスト自動返信 12/24 まとめの下準備は完了（片方だけの指摘17件の仕分け・12/24 用の下書き・採用時の再試験記録の修正、Windows で 161/161 pass）。(1) ラハイナの 12/22 期限分の残り（L-011②b Beds24 +2,200円・L-011③ サイト表記・L-010 Instagram）は、Beds24 がログ・期限2026-12-22 17:00（L-011）／2026-12-22 22:08（Stripe 本人確認）／2026-12-24（自動返信の本番判断）・次:①12/24 朝に extract スクリプトを 2026-12-23 で実行し、work\guest-test-1224-draft.md の数字を差し替えて Google ドキュメントで金さんに1問（本番 ON はい／いいえ）を出す ②ゲスト自動返信の本体（nf-minpaku-guest-ai-v2 の tools/guest-ai/auto-repl
+- 004・STATUS（order-004-20261221-1641-004-lahaina-sns-report-step／再発行 -r1）・完了・R-050 をラハイナ投稿の手順書（lahaina-posts\daily-prompt.txt 34行目・43〜49行目、group-report-template.md 新規、learning-digest 1行）に組み込んだ。latest-lahaina-posts.md に「業務連絡グループ報告：送信カード発行／送信」の欄を足した。本日3件の報告を1・期限2026-12-22 12:00（送信カード）・次:金さんの「送って」が出たら、ふわ（または004）が EC-004-6 を送り、送信時刻を latest-lahaina-posts.md の送信欄に書き足す。
+- 004・order-004-20261221-1641-004-lahaina-sns-report-step-r1・完了・元の指示 20261221-1641-004-lahaina-sns-report-step は別セッションが 2026-12-21 20:47 に完了済み（手順書の変更・テンプレ・記録欄・送信カード EC-004-6 を実物で確認）。再発行 -r1 は確認と DONE 作成のみ。・期限なし・次:なし（グループ送信は EC-004-6 として金さんの「送って」待ち・承認待ち台帳 #191）
 - 004・order-004-20261221-1841-004-inbound-minpaku-90b37e・完了・受信1件（Satoru Togashi / LINE / 12-21 18:39 JST「今、向かってます」）を Beeper の実物で確認した。金さんが 18:46 JST に TRIANGLE の入り方（住所・地図・キーボックス）を送り済みのため「不要」と判定し、summary-004.md に記録した（送信0件）・期限なし・次:なし
 - 004・order-004-20261221-1915-004-site-appeal-improve・金さん待ち・3サイトの所有者は seisaku-team@orgiast.jp（Drive API で確定）。004には seisaku-team でログイン済みで自動操作できる窓が無く、編集・公開ができない。差し替え文面・変更前の本文・公開後チェックは用意済みで、ふわへ実行カード EC-004-5 を発行した（summary-004）。ふわの実行結果待ち。・期限2026-12-22 12:00（ふわへの期限 11:00）・次:ふわの実行結果が order-004 に返ったら scripts\check-after.sh で3ページを再判定し、全項目合格なら summary-004 に公開URL・変更点・読み戻し本文を書いて完了にする。ふわが seisaku-team で入れない場合は、金さんに「004の CDP 専用窓で seisaku-team にログイン（約2分）」を1件だけ
 - 004・order-004-20261221-1939-004-cheap-ai-aggregate-restore・進行中・仕組みの組み込みと初回の実物確認は済み。完了条件の「適用後24時間の集計」は 12/22 20:15 の自動読み戻し（OrgiastCheapAiAggregateCheck24h004）で判定し、合格なら自動でこの行を「完了」に書き換える・期限2026-12-22 20:30（指示の期限 12/22 12:00 は、24時間後確認の性質上超える）・次:12/22 20:15 以降に CHECK-24H.md と summary-004.md 末尾の自動読み戻し結果を確認する（不合格ならこの行は「停止」になる）
+- 004・order-004-20261221-2041-004-inbound-minpaku-8dd0aa・停止・最終更新 12/21 21:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -227,7 +230,7 @@
 - 004・tm-stop-old-0926・進行中・手順1〜3・5を実測で記録した（止める対象は既に終了済み・予約0件のため停止なし）。手順6の台帳記入と REPORT.md・DONE.txt が未着手。・期限2026-12-03 12:00（TM様への送信は 000 のまとめ役が午前中予定）・次:台帳（1-aTeXKH…）の TM様の行に経過を足して LEDGER.md を書き、REPORT.md と DONE.txt を書く。
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・tools・停止・最終更新 12/09 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・usage-beat・停止・最終更新 12/21 20:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・usage-beat・停止・最終更新 12/21 21:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-0128・停止・最終更新 12/03 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-2011・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_tmp・停止・最終更新 12/10 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -317,9 +317,15 @@ URLを単独行に置くかMarkdownリンクにし、直後に括弧・句読点
 ## past-log-search-gate
 
 - user に渡す手作業手順について、今ターンの過去ログ検索を検査する。
-- 対象アプリ名で find-session または ~/.claude/projects の Grep を実行する。
+- 対象アプリ名で `node tools/past-session-search.mjs "<アプリ名>"` を実行する。
 - memory と ~/.claude/playbooks も参照し、成功した実測手順を優先する。
 - 該当なしの場合は検索語を明記し、検索しても意味が無い場合のみ `[PASTLOG-OK] <理由>` を書く。
+
+## past-session-absence-gate
+
+- 過去の会話を尋ねられて「無い」と答える前に `node tools/past-session-search.mjs <語>` を実行する。
+- 回答には「検索範囲」の projects・projects-archive・_deleted-backup の走査件数を書く。
+- 検索不要の正当な理由がある場合のみ `[PASTSESSION-OK] <理由>` を書く。
 - 返信だけの依頼と完了報告は対象外。
 
 ## side-effect-left-gate

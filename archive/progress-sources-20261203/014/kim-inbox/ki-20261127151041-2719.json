@@ -1,0 +1,26 @@
+{
+  "id": "ki-20261127151041-2719",
+  "createdAt": "2026-11-27T15:10:41.368Z",
+  "sessionId": "4be1bab7-3fe4-44e4-b957-a55c097d1178",
+  "dedupeKey": "lost-prompt:4be1bab7-3fe4-44e4-b957-a55c097d1178",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T15:10:41.368Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-27T15:10:41.368Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (4be1bab7-3fe4-44e4-b957-a55c097d1178)\n1件: claude-pace（Claude Code の7日枠を90%着地で使い切る仕組み）の定期ジョブを、このPCに登録してください。018 から全PCへの指示です",
+  "status": "seen",
+  "shownSessions": [
+    "737619d1-c6d2-446e-b65c-1fdb467e45fa",
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-12-01T10:47:04.956Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

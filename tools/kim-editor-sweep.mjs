@@ -42,7 +42,7 @@ export async function sweep({
   getToken = getDriveToken, api = driveApi, ensure = ensureKimEditor, inbox = addItem,
   credentialAvailable = getToken !== getDriveToken || fs.existsSync(process.env.GOOGLE_SA_KEY ?? defaultDriveKeyPath()),
 } = {}) {
-  const result = { checked: 0, granted: 0, errors: [] };
+  const result = { checked: 0, granted: 0, errors: [], warnings: [] };
   // The sweep must impersonate every execution account. The keyless GWS relay is
   // intentionally limited to seisaku-team@ (and kim calendar reads), so running
   // through it can never complete this job. A key-bearing fleet seat performs the
@@ -68,10 +68,17 @@ export async function sweep({
             if ((await retryTransientDrive(() => ensure(file.id, { actingUser: account, token, api }))).changed) result.granted++;
             if (file.properties?.orgiastKimInbox === 'pending') {
               const endpoint = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}`;
-              const item = await (await api(token, `${endpoint}?alt=media`, { signal: AbortSignal.timeout(30_000) })).json();
-              if (typeof item.text !== 'string' || !item.text.trim()) throw new Error('empty GAS inbox entry');
-              await inbox(home, { kind: item.kind === 'action' || item.kind === 'ask' ? 'ask' : 'info', text: item.text, source: 'feedback-gas', dedupeKey: `gas-inbox:${file.id}` });
-              await api(token, `${endpoint}?supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ properties: { orgiastKimInbox: 'delivered' } }), signal: AbortSignal.timeout(30_000) });
+              try {
+                const body = await (await api(token, `${endpoint}?alt=media`, { signal: AbortSignal.timeout(30_000) })).text();
+                const item = JSON.parse(body);
+                if (typeof item.text !== 'string' || !item.text.trim()) throw new Error('empty GAS inbox entry');
+                await inbox(home, { kind: item.kind === 'action' || item.kind === 'ask' ? 'ask' : 'info', text: item.text, source: 'feedback-gas', dedupeKey: `gas-inbox:${file.id}` });
+                await api(token, `${endpoint}?supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ properties: { orgiastKimInbox: 'delivered' } }), signal: AbortSignal.timeout(30_000) });
+              } catch (error) {
+                // A malformed relay item must remain pending for recovery, but must not
+                // fail the unrelated editor-permission sweep every day.
+                result.warnings.push(`${account}: ${file.id} のGAS受信データを保留 (${String(error?.message ?? error).slice(0, 500)})`);
+              }
             }
           }
           catch (error) { result.errors.push(`${account}: ${file.id} の編集権限確認に失敗 (${String(error?.message ?? error).slice(0, 500)})`); }
@@ -80,7 +87,7 @@ export async function sweep({
       } while (pageToken);
     } catch (error) { result.errors.push(`${account}: Drive の巡回に失敗 (${String(error?.message ?? error).slice(0, 500)})`); }
   }
-  await inbox(home, { kind: 'info', source: 'kim-editor-sweep', text: `kim 編集権限の日次確認: 確認 ${result.checked}件 / 付与 ${result.granted}件 / 失敗 ${result.errors.length}件${result.errors.length ? '\n' + result.errors.join('\n') : ''}` });
+  await inbox(home, { kind: 'info', source: 'kim-editor-sweep', text: `kim 編集権限の日次確認: 確認 ${result.checked}件 / 付与 ${result.granted}件 / 失敗 ${result.errors.length}件 / 保留 ${result.warnings.length}件${result.errors.length ? '\n' + result.errors.join('\n') : ''}${result.warnings.length ? '\n' + result.warnings.join('\n') : ''}` });
   if (result.errors.length) throw new Error(result.errors.join('; '));
   return result;
 }

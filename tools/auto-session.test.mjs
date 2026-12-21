@@ -52,6 +52,16 @@ test('todoDoneDecision は指定された未完語すべてを理由に残す', 
   }
 });
 
+test('todoDoneDecision は座席ガードのスキップを新しい理由で拒否する', () => {
+  assert.deepEqual(todoDoneDecision({ status: 'skipped', summary: '', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
+});
+
+test('todoDoneDecision は座席ガードスキップ時、status 失敗や空サマリより優先する', () => {
+  // skippedSeatGuard が true なら status や summary の内容にかかわらず座席ガード理由を返す
+  assert.deepEqual(todoDoneDecision({ status: 'skipped', summary: '途中までやった', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
+  assert.deepEqual(todoDoneDecision({ status: 'failure', summary: '', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
+});
+
 test('boundedCount は all と数値を12件以内に制限する', () => {
   assert.equal(boundedCount('all'), 12);
   assert.equal(boundedCount(13), 12);
@@ -694,6 +704,68 @@ test('main は空サマリの成功でTODOを変更せずrun JSONに見送り理
     .map((name) => JSON.parse(fs.readFileSync(path.join(runs, name), 'utf8')))
     .find((item) => item.todo === '空サマリの誤完了を防ぐ');
   assert.equal(record.doneSkippedReason, 'サマリが空（作業の痕跡が無い）');
+});
+
+test('main は cheap-code 成功時の stdout をサマリのフォールバックに使う', async () => {
+  const claudeDir = path.join(isolatedHome, '.claude');
+  const nextFile = path.join(claudeDir, 'next-session.md');
+  const source = '<!-- NEXT-SESSION v1 -->\n## 残TODO\n1. cheap-code のサマリフォールバック\n';
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(nextFile, source);
+  const runsDir = path.join(claudeDir, 'auto-session', 'runs');
+  if (fs.existsSync(runsDir)) fs.rmSync(runsDir, { recursive: true });
+  const stdoutContent = 'やったこと: PR #3009 作成、auto-merge 設定済み。tools/claude-pace.test.mjs 35 tests PASS。次は何もなし。';
+  const code = await main(['--count', '1', '--feedback-count', '0'], {
+    listFeedbackIssues: () => [],
+    listTaskLedgerItems: async () => [],
+    resolveClaudeExe: () => '/fake/claude',
+    runChild: async () => ({
+      status: 'success', exitCode: 0, stdout: stdoutContent,
+      stderr: '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+      startedAt: new Date().toISOString(), endedAt: new Date().toISOString(),
+      executorUsed: 'cheap-code:deepseek',
+      executorAttempts: [{ executor: 'cheap-code:deepseek', status: 'success' }]
+    }),
+    notify: async () => {},
+  });
+  assert.equal(code, 0);
+  const record = fs.readdirSync(runsDir).filter((n) => n.endsWith('.json'))
+    .map((n) => JSON.parse(fs.readFileSync(path.join(runsDir, n), 'utf8')))
+    .find((item) => item.todo === 'cheap-code のサマリフォールバック');
+  assert.ok(record, 'run JSON が存在する');
+  assert.equal(record.doneSkippedReason, undefined, '空サマリによる見送りにならない');
+  assert.equal(record.summary, stdoutContent, 'stdout が summary に格納されている');
+  assert.ok(record.summaryFile && fs.statSync(record.summaryFile).size > 0, 'summary ファイルにも書き込まれている');
+});
+
+test('main は cheap-code の空 stdout を従来どおり空サマリ扱いにする（退行防止）', async () => {
+  const claudeDir = path.join(isolatedHome, '.claude');
+  const nextFile = path.join(claudeDir, 'next-session.md');
+  const source = '<!-- NEXT-SESSION v1 -->\n## 残TODO\n1. cheap-code 空stdout の退行防止\n';
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(nextFile, source);
+  const runsDir = path.join(claudeDir, 'auto-session', 'runs');
+  if (fs.existsSync(runsDir)) fs.rmSync(runsDir, { recursive: true });
+  const code = await main(['--count', '1', '--feedback-count', '0'], {
+    listFeedbackIssues: () => [],
+    listTaskLedgerItems: async () => [],
+    resolveClaudeExe: () => '/fake/claude',
+    runChild: async () => ({
+      status: 'success', exitCode: 0, stdout: '   \n  \n',
+      stderr: '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+      startedAt: new Date().toISOString(), endedAt: new Date().toISOString(),
+      executorUsed: 'cheap-code:deepseek',
+      executorAttempts: [{ executor: 'cheap-code:deepseek', status: 'success' }]
+    }),
+    notify: async () => {},
+  });
+  assert.equal(code, 0);
+  const record = fs.readdirSync(runsDir).filter((n) => n.endsWith('.json'))
+    .map((n) => JSON.parse(fs.readFileSync(path.join(runsDir, n), 'utf8')))
+    .find((item) => item.todo === 'cheap-code 空stdout の退行防止');
+  assert.ok(record, 'run JSON が存在する');
+  assert.equal(record.doneSkippedReason, 'サマリが空（作業の痕跡が無い）');
+  assert.equal(record.summary, '');
 });
 
 test('todo または feedback が failure/timeout なら main は 1 を返す', async () => {

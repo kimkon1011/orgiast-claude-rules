@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "terse": {
+      "command": "node",
+      "args": ["tools/x0169-terse-mcp.mjs", "--mcp"],
+      "env": {}
+    },
+    "sculta": {
+      "command": "npx",
+      "args": ["-y", "-p", "sculta-3d", "sculta-mcp"],
+      "env": {}
+    }
+  }
+}

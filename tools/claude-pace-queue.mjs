@@ -1,6 +1,8 @@
 /**
  * Claude ペース作業キュー（純関数）。社外送信を含む作業は選ばない。
  */
+import { isPcAllowedFor, taskCategory } from './lib/account-scope.mjs';
+
 export const COMMON_HOSTS = Object.freeze(['000', '015', '999']);
 
 /** 社外送信を含むと判断する語（否定文の定型「送信は〜」には当たらないよう動詞形を使う） */
@@ -39,7 +41,7 @@ export function externalSendReason(task) {
 }
 
 function pendingForHost(tasks, host) {
-  return (tasks || []).filter((t) => hostMatches(t.host, host) && t.state === '未着手');
+  return (tasks || []).filter((t) => hostMatches(t.host, host) && t.state === '未着手' && isPcAllowedFor(host, taskCategory(t)));
 }
 
 /**
@@ -47,15 +49,17 @@ function pendingForHost(tasks, host) {
  * 入力 queue は変更しない。社外送信語を含むものは rejected に入れる。
  * @returns {{ tasks: object[], queue: object, rejected: {id:string, reason:string}[] }}
  */
-export function pickTasks({ queue, host, account: _account, count = 1, now = Date.now() } = {}) {
+export function pickTasks({ queue, host, account: _account, count = 1, eligible: acceptsTask = () => true, now = Date.now() } = {}) {
   const next = cloneQueue(queue);
   const nowIso = typeof now === 'number' ? new Date(now).toISOString() : String(now);
   const rejected = [];
   const eligible = [];
   for (const t of next.tasks || []) {
     if (!hostMatches(t.host, host)) continue;
+    if (!isPcAllowedFor(host, taskCategory(t))) continue;
     if (STATES_SKIP.has(t.state)) continue;
     if (t.state !== '未着手' && t.state !== '失敗') continue;
+    if (!acceptsTask(t)) continue;
     const reason = externalSendReason(t);
     if (reason) {
       rejected.push({ id: t.id, reason });
@@ -92,7 +96,7 @@ export function refillFromNewOfferings({ queue, host, now = Date.now() } = {}) {
     return { queue: next, added: null };
   }
   const pool = [...(next.newOfferings || [])]
-    .filter((o) => o.state === '未着手' && hostMatches(o.host, host))
+    .filter((o) => o.state === '未着手' && hostMatches(o.host, host) && isPcAllowedFor(host, taskCategory(o)))
     .sort((a, b) => (Number(a.rank) || 99) - (Number(b.rank) || 99));
   const offer = pool[0];
   if (!offer) return { queue: next, added: null };
@@ -103,6 +107,7 @@ export function refillFromNewOfferings({ queue, host, now = Date.now() } = {}) {
   const added = {
     id,
     host: offer.host,
+    ...(Object.hasOwn(offer, 'category') ? { category: offer.category } : {}),
     priority: 2,
     weight: 'medium',
     title: offer.title,

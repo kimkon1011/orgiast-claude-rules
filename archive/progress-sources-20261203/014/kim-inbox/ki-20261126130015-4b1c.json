@@ -1,0 +1,48 @@
+{
+  "id": "ki-20261126130015-4b1c",
+  "createdAt": "2026-11-26T13:00:15.934Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-27",
+  "progressVersion": 5,
+  "dailyShown": {
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da": {
+      "day": "2026-11-27",
+      "version": 4
+    },
+    "d78447f8-d282-4313-8407-a81adb362749": {
+      "day": "2026-11-29",
+      "version": 5
+    }
+  },
+  "dedupeKey": "auto-progress-daily:0c78df0b-9379-4885-b9af-dbef3d71de73",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T13:00:15.934Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-27T13:30:17.064Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "014DELL",
+  "text": "【進捗・毎朝】Codex が RX Japan の請求書から2月展の小間数・サイズを読み取り、終わったらこのセッションに結果を追記する\n作業ID: 0c78df0b-9379-4885-b9af-dbef3d71de73\n未達一覧:\n判定AIが使えず様子見\n前回からの変化（解消した項目）:\n結果が追記済み\n次に自動でやること: Codex が RX Japan の請求書から2月展の小間数・サイズを読み取り、終わったらこのセッションに結果を追記する",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-29T02:47:04.636Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "9dd75c3e4833a55b960a117f89b489aa6ec10849aec11ec07abf0cf65df8e0b5",
+    "count": 1,
+    "lastAt": "2026-11-29T02:47:47.883Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-29",
+        "at": "2026-11-29T02:47:47.883Z"
+      }
+    }
+  }
+}

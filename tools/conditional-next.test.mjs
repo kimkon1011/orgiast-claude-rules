@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { main, loadLocalStore, toIsoJst } from './followup-ledger.mjs';
-import { validateSpec, specOf, checkStatusAgainstLedger } from './lib/conditional-next.mjs';
+import { validateSpec, specOf, checkStatusAgainstLedger, evaluateDetect, evaluateSpec, findUnwatchedOutageRows } from './lib/conditional-next.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMA = '[TEMA-CHECK]\n候補: AI代行 / 本人作業\n選択: AI代行\n紙理由: なし\n手順数: 1\n読む量: 1通\n追加連絡: 次の連絡にまとめる\n前提: 所在=確認済み / 期限=確認済み / 順番=アシスタント確認済み\nAI代行: 不可\n[/TEMA-CHECK]';
@@ -47,7 +47,7 @@ const quiet = async (fn) => { const e = console.error; const l = console.log; co
 
 function humanArgs(id, now, extra = []) {
   return ['add', '--store', 'local', '--id', id, '--to', '折口さん', '--channel', 'manual', '--task', '日程確定', '--done-when', '日程が確定',
-    '--owner-ai', 'test-ai', '--owner-pc', 'test-pc', '--requested-at', now, '--tema-check', TEMA, ...extra];
+    '--owner-ai', 'test-ai', '--owner-pc', 'test-pc', '--requested-at', now, '--due', '2026-12-02T18:00:00+09:00', '--tema-check', TEMA, ...extra];
 }
 function condArgs(id, now, o = {}) {
   return ['add', '--store', 'local', '--id', id, '--channel', o.channel || 'beeper', '--chat', o.chat ?? 'abe-chat', '--owner-ai', 'test-ai', '--owner-pc', 'test-pc',
@@ -253,4 +253,70 @@ test('10 条件文が曖昧: 「決まったら」だけ・検知方法なし・
     // 具体的な条件は通る
     assert.equal(validateSpec({ condition: 'c', thenAction: 't', detect: 'message_match:ご変更承りました', due: '2026-12-02T18:00:00+09:00' }).ok, true);
   });
+});
+
+test('11 route_ok 検知: validate・evaluate・findUnwatchedOutageRows・WAIT_WORDS', () => {
+  // validate: 不正IDは拒否、正しいIDは受理
+  assert.equal(validateSpec({ condition: 'c', thenAction: 't', detect: 'route_ok:', due: '2026-12-02T18:00:00+09:00' }).ok, false, '空パターンは拒否');
+  assert.equal(validateSpec({ condition: 'c', thenAction: 't', detect: 'route_ok:不正なID!', due: '2026-12-02T18:00:00+09:00' }).ok, false, '不正文字!は拒否');
+  assert.equal(validateSpec({ condition: 'c', thenAction: 't', detect: 'route_ok:keyserve@011NEXT', due: '2026-12-02T18:00:00+09:00' }).ok, true, '正しいIDは受理');
+  // エラーメッセージの確認
+  const vr = validateSpec({ condition: 'c', thenAction: 't', detect: 'route_ok:bad id!', due: '2026-12-02T18:00:00+09:00' });
+  assert.ok(vr.errors.some(e => e.includes('route_ok の経路IDが不正')), '不正IDのエラーメッセージ');
+  assert.ok(vr.errors.some(e => e.includes('bad id!')), 'エラーに実際のパターンが含まれる');
+
+  // evaluateDetect: up → met
+  const fresh = { updatedAt: '2026-12-17T10:00:00Z', staleMinutes: 60, routes: { 'keyserve@011NEXT': { state: 'up', upSince: '2026-12-17T09:30:00Z', consecutiveOk: 2 } } };
+  const r1 = evaluateDetect({ kind: 'route_ok', pattern: 'keyserve@011NEXT' }, { routeHealth: fresh, now: '2026-12-17T10:30:00Z' });
+  assert.equal(r1.met, true);
+  assert.match(r1.evidence, /keyserve@011NEXT up since/);
+  assert.match(r1.evidence, /連続成功 2回/);
+
+  // down → not met
+  const downRoutes = { updatedAt: '2026-12-17T10:00:00Z', staleMinutes: 60, routes: { 'keyserve@011NEXT': { state: 'down' } } };
+  assert.equal(evaluateDetect({ kind: 'route_ok', pattern: 'keyserve@011NEXT' }, { routeHealth: downRoutes, now: '2026-12-17T10:30:00Z' }).met, false, 'downは未成立');
+
+  // 存在しないID → not met
+  assert.equal(evaluateDetect({ kind: 'route_ok', pattern: 'unknown@route' }, { routeHealth: fresh, now: '2026-12-17T10:30:00Z' }).met, false, '存在しないIDは未成立');
+
+  // 状態が古い（stale）→ not met（updatedAt 08:00, now 10:00 = 120min > staleMinutes 60）
+  const stale = { updatedAt: '2026-12-17T08:00:00Z', staleMinutes: 60, routes: { 'keyserve@011NEXT': { state: 'up', upSince: '2026-12-17T07:30:00Z', consecutiveOk: 2 } } };
+  assert.equal(evaluateDetect({ kind: 'route_ok', pattern: 'keyserve@011NEXT' }, { routeHealth: stale, now: '2026-12-17T10:00:00Z' }).met, false, '古い状態は未成立');
+
+  // routeHealth が無い → not met
+  assert.equal(evaluateDetect({ kind: 'route_ok', pattern: 'keyserve@011NEXT' }, {}).met, false, 'routeHealthなしは未成立');
+
+  // mode:any で route_ok が up なら成立（他の detect が未成立でも）
+  const anyData = {
+    routeHealth: { updatedAt: '2026-12-17T10:00:00Z', staleMinutes: 60, routes: { 'keyserve@011NEXT': { state: 'up', upSince: '2026-12-17T09:30:00Z', consecutiveOk: 2 }, 'direct@011NEXT': { state: 'down' } } },
+    now: '2026-12-17T10:30:00Z',
+    messages: [],
+  };
+  const es = evaluateSpec({ detect: [{ kind: 'route_ok', pattern: 'keyserve@011NEXT' }, { kind: 'message_match', pattern: '承りました' }], mode: 'any' }, anyData);
+  assert.equal(es.met, true, 'any: 片方の route_ok が up なら成立');
+
+  // findUnwatchedOutageRows
+  const rows = [
+    { id: 'OUT1', status: '依頼中', task: 'HTTP 500 の障害', updatedAt: '2026-12-17T09:00:00Z', note: '' },
+    { id: 'OUT2', status: '依頼中', task: '通常作業', statusReason: '障害で止まっている', updatedAt: '2026-12-17T09:00:00Z', note: '' },
+    { id: 'OUT3', status: '完了', task: 'HTTP 500 の障害', updatedAt: '2026-12-17T09:00:00Z', note: '' },
+    { id: 'OUT4', status: '依頼中', task: '復旧待ちのため送れていない', updatedAt: '2026-12-17T09:00:00Z', note: '' },
+    { id: 'WATCHED', status: '依頼中', task: '復旧待ち', updatedAt: '2026-12-17T09:00:00Z', note: '[COND]{"state":"待機中","detect":[{"kind":"route_ok","pattern":"keyserve@011NEXT"}]}[/COND]' },
+  ];
+  const found = findUnwatchedOutageRows(rows, { now: '2026-12-17T12:00:00Z' });
+  assert.equal(found.length, 3, '障害語あり+route_okなし=3行検出');
+  assert.ok(found.some(f => f.id === 'OUT1'), 'OUT1: HTTP 500 の障害');
+  assert.ok(found.some(f => f.id === 'OUT2'), 'OUT2: 障害で止まっている');
+  assert.ok(found.some(f => f.id === 'OUT4'), 'OUT4: 復旧待ちのため送れていない');
+  assert.ok(!found.some(f => f.id === 'OUT3'), 'OUT3: 完了行は除外');
+  assert.ok(!found.some(f => f.id === 'WATCHED'), 'WATCHED: route_ok あり行は除外');
+
+  // 古い行（days より前）は除外
+  const oldRow = [{ id: 'OLD', status: '依頼中', task: '障害で停止', updatedAt: '2026-12-01T09:00:00Z', note: '' }];
+  const foundOld = findUnwatchedOutageRows(oldRow, { now: '2026-12-17T12:00:00Z', days: 7 });
+  assert.equal(foundOld.length, 0, '7日より古い行は除外');
+
+  // WAIT_WORDS 経由: checkStatusAgainstLedger で障害語が待ち扱いになる
+  const wr = checkStatusAgainstLedger({ text: 'keyserve 500 のため送れていない' });
+  assert.equal(wr.wait, true, '障害語が WAIT_WORDS で待ち扱い');
 });

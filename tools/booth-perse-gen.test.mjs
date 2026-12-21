@@ -92,11 +92,25 @@ test('base meta の寸法を既定にし、明示オプションを優先する'
   assert.deepEqual({ width: explicit.width, depth: explicit.depth, openSides: explicit.openSides }, { width: 7, depth: 9, openSides: ['front', 'left'] });
 });
 
+test('applyBaseMetadata: truss false のメタで noTruss を立てる', (t) => {
+  const dir = tempDir(t, 'perse-no-truss-meta-');
+  const base = path.join(dir, 'u.png');
+  writeFileSync(base, 'png');
+  writeFileSync(path.join(dir, 'u.json'), JSON.stringify({ truss: false }));
+  const opts = applyBaseMetadata(parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--base', base]));
+  assert.equal(opts.noTruss, true);
+});
+
 test('parseArgs: booth dimensions と open sides を検証する', () => {
   const opts = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--width', '13.5', '--depth', '9', '--open', 'front,right']);
   assert.deepEqual({ width: opts.width, depth: opts.depth, openSides: opts.openSides }, { width: 13.5, depth: 9, openSides: ['front', 'right'] });
   assert.throws(() => parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--width', '0']), /--width/);
   assert.throws(() => parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--open', 'front,roof']), /--open/);
+});
+
+test('parseArgs: --no-truss を読める', () => {
+  const opts = parseArgs(['--brief', 'b', '--plans', 'p', '--out', 'o', '--no-truss']);
+  assert.equal(opts.noTruss, true);
 });
 
 test('parseArgs: --model で OpenRouter の画像モデルを切り替えられる', () => {
@@ -247,6 +261,19 @@ test('buildPrompt: 下絵の外形と人物スケールを固定し日本語文�
   assert.match(t, /Do not invent brand names or logos/);
   const formerBrand = ['Grid', 'Beyond'].join('');
   assert.doesNotMatch(t, new RegExp(formerBrand));
+});
+
+test('buildPrompt: noTruss のときトラス文言を除き禁止を明示する', () => {
+  const prompt = buildPrompt('BRIEF', { add: 'PLAN' }, 3.6, [], 6, 6, ['front', 'left', 'right'], true);
+  assert.doesNotMatch(prompt, /truss top edge/i);
+  assert.doesNotMatch(prompt, /column positions/i);
+  assert.doesNotMatch(prompt, /ceiling truss/i);
+  assert.match(prompt, /NO TRUSS/);
+  assert.match(prompt, /wall top edges, wall positions/);
+});
+
+test('buildPrompt: noTruss でなければ従来のトラス文言を維持する', () => {
+  assert.match(buildPrompt('BRIEF', { add: 'PLAN' }), /truss top edge/);
 });
 
 test('parseArgs/buildPrompt: 複数の --text だけを許可文字として列挙する', () => {

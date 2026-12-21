@@ -74,7 +74,7 @@ export async function callOpenRouterGrok(prompt, { key, fetchFn = globalThis.fet
   if (!key) throw new Error('OpenRouter API key 未設定');
   const result = await callWithFallback({
     start: { provider: 'openrouter', model: OPENROUTER_GROK_MODEL },
-    chain: [], allowGatewayFallback: false, persistState: false, fetchImpl: fetchFn,
+    category: 'x_research', caller: 'x-ai-tips-collect', chain: [], allowGatewayFallback: false, persistState: false, fetchImpl: fetchFn,
     payloadFor: () => ({
       url: `${OPENROUTER_BASE}/chat/completions`,
       init: { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://orgiast.jp', 'X-Title': 'orgiast' },

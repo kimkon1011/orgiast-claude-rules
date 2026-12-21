@@ -123,6 +123,29 @@ test('timeout で打ち切られた出力ゼロは codex_empty_output に数え�
   }
 });
 
+test('discord-autoreply の実測 Codex 成功行は usage がゼロでも空出力扱いしない', () => {
+  const dir = home();
+  const measured = {"t":"2026-12-16T06:22:35.669Z","category":"jp_reply_draft","categorySource":"flag","callerScript":"discord-autoreply","cwd":"C:\\WINDOWS\\system32","caller":"discord-autoreply","job":"bg:discord-autoreply","origin":"discord-autoreply","originSource":"caller","tool":"discord-autoreply","provider":"codex","model":"codex-cli/default","status":"ok","attempt":0,"failover":true,"ok":true,"secs":7.876,"in":0,"out":0};
+  write(dir, 'executor-usage.jsonl', row(measured));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-16T07:00:00Z') });
+  assert.equal(emptyOutputReason(measured), 'ok');
+  assert.equal(findings.some((finding) => finding.id === 'codex_empty_output'), false);
+});
+
+test('成功ゼロ usage の除外後も認証・上限・spawn 失敗は名前付き finding に残る', () => {
+  const dir = home();
+  const measured = {"t":"2026-12-16T06:22:35.669Z","provider":"codex","model":"codex-cli/default","status":"ok","ok":true,"secs":7.876,"in":0,"out":0};
+  const auth = { t: '2026-12-16T06:23:00Z', provider: 'codex', status: 1, out: 0, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' };
+  const limit = { t: '2026-12-16T06:24:00Z', provider: 'codex', status: 1, out: 0, stderrTail: "You've hit your usage limit" };
+  const spawn = { t: '2026-12-16T06:25:00Z', provider: 'codex', status: 'error', exitCode: null, launched: true, out: 0, stderrTail: 'spawn ENOENT' };
+  write(dir, 'executor-usage.jsonl', [measured, auth, limit, spawn].map(row).join(''));
+  const ids = collectFindings({ home: dir, now: new Date('2026-12-16T07:00:00Z') }).map((finding) => finding.id);
+  assert.ok(ids.includes('codex_auth_failed'), JSON.stringify(ids));
+  assert.ok(ids.includes('codex_usage_limit'), JSON.stringify(ids));
+  assert.ok(ids.includes('codex_spawn_failed'), JSON.stringify(ids));
+  assert.equal(ids.includes('codex_empty_output'), false, JSON.stringify(ids));
+});
+
 test('打ち切りでない出力ゼロは原因付きで起票する', () => {
   const dir = home();
   write(dir, 'executor-usage.jsonl', row({ t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, secs: 5, timedOut: false, status: 1 }));
@@ -203,8 +226,8 @@ test('emptyOutputReason は workspace routing discovery failed/timed out を inf
     status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 236,
     stderrTail: 'onnecting... 3/5 ERROR: Reconnecting... 4/5 ERROR: Reconnecting... 5/5 ERROR: workspace routing discovery timed out ERROR: workspace routing discovery timed out',
   }), 'infra_transient');
-  // 対照群: infra_transient 以外の stderrTail は従来どおり no_output。
-  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'no_output');
+  // 対照群: infra_transient 以外の stderrTail は exit_1（exitCode=1）。
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'exit_1');
 });
 
 test('Failed to refresh token の出力ゼロで codex_empty_output を出さない', () => {
@@ -279,8 +302,8 @@ test('先頭が切り詰められた usage limit 行も usage_limit に分類す
   assert.equal(emptyOutputReason({
     status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: TRUNCATED_USAGE_LIMIT_STDERR,
   }), 'usage_limit');
-  // 対照群: 上限メッセージを含まない status:'error' + exitCode:1 は従来どおり no_output。
-  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'no_output');
+  // 対照群: 上限メッセージを含まない status:'error' + exitCode:1 は exit_1。
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'exit_1');
 });
 
 test('先頭切り詰めの usage limit 2件で codex_empty_output を出さない', () => {
@@ -310,8 +333,8 @@ test('URLのみの切り詰め usage limit 行も usage_limit に分類する', 
   assert.equal(emptyOutputReason({
     status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 508.614, stderrTail: URL_ONLY_LIMIT_STDERR,
   }), 'usage_limit');
-  // 対照群: 上限URLを含まない status:'error' + exitCode:1 は従来どおり no_output。
-  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'no_output');
+  // 対照群: 上限URLを含まない status:'error' + exitCode:1 は exit_1。
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false, secs: 39, stderrTail: 't something else went wrong' }), 'exit_1');
 });
 
 test('URLのみ切り詰めの usage limit 2件で codex_empty_output を出さない', () => {
@@ -341,8 +364,8 @@ test('シグナル kill(exit 128+N)は signal_killed に分類し no_output に�
   // 旧行は終了コードが status の数値に載ることがある（exitCode 無し）。
   assert.equal(emptyOutputReason({ status: 143, launched: true, timedOut: false }), 'signal_killed');
   assert.equal(emptyOutputReason({ status: 'error', exitCode: 137, launched: true, timedOut: false }), 'signal_killed');
-  // 対照群: シグナル域以外の exitCode は従来どおり no_output（張りすぎ検出）。
-  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false }), 'no_output');
+  // 対照群: シグナル域以外の exitCode は exit_N に分類（張りすぎ検出。exitCode=1 は exit_1）。
+  assert.equal(emptyOutputReason({ status: 'error', exitCode: 1, launched: true, timedOut: false }), 'exit_1');
   assert.equal(emptyOutputReason({ status: 2, launched: true, timedOut: false }), 'exit_2');
 });
 
@@ -625,6 +648,14 @@ test('数値 exit の本物の出力ゼロ行は従来どおり codex_empty_outp
   assert.equal(findings.some((item) => item.id === 'codex_spawn_failed'), false);
 });
 
+test('exitCode=0 no_output は codex_empty_output を出さない', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', row({ t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, launched: true, timedOut: false, status: 'error', exitCode: 0, secs: 0.15 }));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.equal(findings.some((item) => item.id === 'codex_empty_output'), false);
+  assert.deepEqual(findings.map((item) => item.id), ['healthy']);
+});
+
 test('作業後に final 応答だけ欠けた実台帳行は codex_empty_output に数えず low で分離する', () => {
   const dir = home();
   write(dir, 'executor-usage.jsonl', row({
@@ -648,7 +679,7 @@ test('reason 未記録の旧実台帳行も長時間の進捗 stderr から fina
   assert.equal(emptyOutputReason({
     provider: 'codex', status: 'error', exitCode: 1, out: 0, secs: 39,
     timedOut: false, launched: true, stderrTail: 'something else went wrong',
-  }), 'no_output');
+  }), 'exit_1');
 });
 
 // 実測 2026-11-08 起票: 1件/no_output(1件) の実体は、sol が 240s で timeout(124) した後の
@@ -1436,7 +1467,7 @@ test('低成果は実際に秒数を使ったバックエンドへ帰属する�
 
 test('低成果の帰属先は実際に長時間だったバックエンドになる', () => {
   const slow = (secs) => ({ provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash', secs, out: 5,
-    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', secs, out: 5, outcome: 'ok' }] }); // 過去ログの旧名を保持して履歴集計を検証。
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', secs, out: 5, outcome: 'no_changes' }] }); // 過去ログの旧名を保持して履歴集計を検証。
   const counts = lowYieldBackends([slow(1200), slow(1300), { provider: 'codex', model: 'gpt-5', secs: 5000, out: 0 }]);
   assert.equal(counts.get('deepseek-v4-flash'), 2); // 過去ログの旧名を保持して履歴集計を検証。
   assert.equal(counts.size, 1);
@@ -1592,8 +1623,33 @@ test('policy 停滞の起票境界は #1436 のマージ時刻で、その前後
 
 test('新名 Flash も過去ログと同様に低成果バックエンドとして集計する', () => {
   const counts = lowYieldBackends([{ provider: 'fallback', model: 'cheap-code:deepseek/deepseek-flash',
-    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-flash', secs: 1000, out: 5, outcome: 'ok' }] }]);
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-flash', secs: 1000, out: 5, outcome: 'no_changes' }] }]);
   assert.equal(counts.get('deepseek-flash'), 1);
+});
+
+test('低成果に outcome:ok の成功試行を数えない（実例1: chain outcome:ok, secs:1058, out:175）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 175, secs: 1058, outcome: 'ok', status: 0, timedOut: false }],
+  }]);
+  assert.equal(counts.size, 0, '成功試行を低成果に数えてはいけない');
+});
+
+test('低成果に timedOut:true のタイムアウト試行を数えない（実例2: chain timedOut, secs:1500, out:0）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 0, secs: 1500, status: 124, timedOut: true, outcome: 'blocked' }],
+  }]);
+  assert.equal(counts.size, 0, 'タイムアウト試行を低成果に数えてはいけない');
+});
+
+test('低成果に outcome:no_changes の長時間無成果試行は数え続ける（実例3: chain secs:1200, out:100）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 100, secs: 1200, outcome: 'no_changes', status: 0, timedOut: false }],
+  }]);
+  assert.equal(counts.get('deepseek-v4-flash'), 1, 'no_changes は低成果として数えるべき');
+  assert.equal(counts.size, 1);
 });
 
 const CODEX_DO_SKIPPED_WITH_TAIL = (min, code, stderrTail) => ({ ...CODEX_DO_SKIPPED(min, code), stderrTail });
@@ -1675,6 +1731,22 @@ test('cheap-code が HTTP 402 で cooldown を張った fallback 行も外部要
   const tail402 = '[cheap-code] deepseek は利用不可(402)。provider-cooldown.json に 2026-10-29T05:00:24.892Z まで記録しました。';
   write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row(FALLBACK_COOLDOWN_ROW(min, { chain: [{ ...FALLBACK_COOLDOWN_ROW(min).chain[0], stderrTail: tail402 }, ...FALLBACK_COOLDOWN_ROW(min).chain] }))).join(''));
   assert.equal(collectFindings({ home: dir, now: NOW }).some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false);
+});
+
+test('OpenRouter 504 server-error の fallback 行は infra_transient として全滅の high にしない', () => {
+  const dir = home();
+  const tail504 = '指定されたパターンのファイルが見つかりませんでした。Retrying provider attempt (0 buffered tool call(s) discarded) [kind=http, reason=server-error, statusCode=504]';
+  write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row({
+    t: `2026-09-09T10:${min}:10.000Z`, provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    status: 1, out: 0, secs: 120, launched: true, stderrTail: tail504,
+  })).join(''));
+  const findings = collectFindings({ home: dir, now: NOW });
+  assert.equal(findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false,
+    'OpenRouter 504 server-error は一時的なインフラ障害であり、レーン全滅として起票してはならない');
+  // 504 は benign として扱われ、provider_usage_limit (low) に落ち着く
+  assert.ok(findings.some((f) => f.id === 'provider_usage_limit' && f.provider === 'fallback') ||
+    !findings.some((f) => f.severity === 'high' && f.provider === 'fallback'),
+    '504 fallback 行は low の provider_usage_limit になるか、finding 自体を出さない');
 });
 
 test('status:ok out:0 の gemini プローブ行だけでは lane_outage_unrepaired を出さない', () => {
@@ -1792,6 +1864,35 @@ test('isGeminiBillingProbeRow は gemini の予算ガード行のみ true にす
   assert.equal(isGeminiBillingProbeRow(null), false);
 });
 
+test('provider:none の管理用記録（no_category/run_cap）は lane_outage_unrepaired にしない', () => {
+  const dir = home();
+  // llm-ask.mjs 等が残す管理用行: provider:'none', status:'no_category' / 'run_cap' など
+  const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map((i) => ({
+    t: `2026-09-09T10:${String(i).padStart(2, '0')}:00.000Z`, provider: 'none', model: 'none',
+    category: '', categorySource: 'none', status: 'no_category',
+  }));
+  write(dir, 'executor-usage.jsonl', rows.map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.equal(findings.some((f) => f.id === 'lane_outage_unrepaired'), false, JSON.stringify(findings.map((f) => f.id)));
+  // provider:none は集計対象外なので healthy になる
+  assert.equal(findings.some((f) => f.provider === 'none'), false);
+});
+
+test('provider:none 以外の通常のレーンは従来どおり全滅検出される', () => {
+  const dir = home();
+  // none 行が混ざっても他のレーン（gemini）の全滅は従来どおり検出する
+  write(dir, 'executor-usage.jsonl', [
+    { t: '2026-09-09T10:00:00.000Z', provider: 'none', model: 'none', status: 'no_category' },
+    { t: '2026-09-09T10:01:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+    { t: '2026-09-09T10:02:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+    { t: '2026-09-09T10:03:00.000Z', provider: 'gemini', out: 0, status: 'error' },
+  ].map(row).join(''));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  const outage = findings.find((f) => f.id === 'lane_outage_unrepaired');
+  assert.equal(outage?.provider, 'gemini');
+  assert.equal(outage?.severity, 'high');
+});
+
 test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage_unrepaired でなく low の可視化にする', () => {
   const dir = home();
   // gemini 予算ガード行2件 + http_402 12件（実測 2026-11-21〜11-22 の再現）
@@ -1807,4 +1908,24 @@ test('gemini 予算ガード行が http_402 失敗と混ざっても lane_outage
   assert.ok(limitFinding, 'provider_usage_limit が出ること');
   assert.equal(limitFinding.severity, 'low');
   assert.equal(limitFinding.fixTask, undefined);
+});
+
+test('provider:none の管理記録行(no_category/probe_budget)は lane_outage_unrepaired を出さない', () => {
+  const dir = home();
+  const rows = [
+    // llm-ask がカテゴリ分類不能で記録する行
+    ...Array.from({length: 5}, (_, i) => ({
+      t: `2026-12-17T10:0${i}:00.000Z`, provider: 'none', model: 'none', status: 'no_category',
+    })),
+    // health-probe-budget の予算上限行
+    ...Array.from({length: 2}, (_, i) => ({
+      t: `2026-12-17T10:1${i}:00.000Z`, provider: 'none', model: 'none', status: 'probe_budget',
+    })),
+  ];
+  write(dir, 'executor-usage.jsonl', rows.map(row).join(''));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-17T12:00:00.000Z'), codexUsedPercent: null });
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'none'),
+    `none の lane_outage_unrepaired が出てはいけない: ${JSON.stringify(findings.map(f => f.id))}`);
+  assert.ok(!findings.some((f) => f.provider === 'none'),
+    'none に関する finding 自体を出さないこと');
 });

@@ -1,3 +1,4 @@
+import { assertWarnAndFallback } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +8,6 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { judge } from './pdf-deliverable-visual-gate.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 
 const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 function fixture(t, name = 'customer-proposal.pdf', pages = 2) {
@@ -38,7 +38,7 @@ const send = f => ({ session_id: 'pdf-session', cwd: f.root, tool_name: 'SendUse
 
 test('全席の初回配布でもdenyで、matcherとsetup登録が整合する', t => {
   const f = fixture(t);
-  assert.equal(rolloutMode('pdf-deliverable-visual-gate', { home: f.root, hostname: 'fresh-seat' }), 'deny');
+  assertWarnAndFallback('pdf-deliverable-visual-gate', { home: f.root, hostname: 'fresh-seat' }, 'deny');
   const dispatch = JSON.parse(fs.readFileSync(new URL('./hook-dispatch-manifest.json', import.meta.url)));
   const hook = dispatch.events.PreToolUse.find(h => h.command.includes('/pdf-deliverable-visual-gate.mjs'));
   assert.ok(hook.command.includes('gate-hook-runner.mjs')); assert.equal(hook.async, undefined);

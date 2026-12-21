@@ -77,7 +77,7 @@ test('watchdog 中断時も溜めた Sheets 書き込みを flush する', async
   assert.ok(batches[0].includes('D-1'));
 });
 
-test('kim-inbox batch は1ロックで処理し、使用中は最大3回再試行する', async () => {
+test('kim-inbox batch は使用中のロックを待ち、取得後は1ロックで処理する', t => {
   const home = homeFor();
   fs.mkdirSync(path.join(home, '.claude', 'kim-inbox'), { recursive: true });
   // Live PID so tryReclaimLock will not treat the lock as stale.
@@ -87,25 +87,40 @@ test('kim-inbox batch は1ロックで処理し、使用中は最大3回再試�
   const ops = [
     buildInboxOp({ row: row('D-10'), decision: { due: '2026-11-27', remainingDays: 0 }, config, markNotified: true }),
   ];
-  const results = batchDeadlineOps(home, ops, {
-    attempts: 3, backoffMs: 1,
-    sleep: ms => {
-      sleeps.push(ms);
-      if (sleeps.length === 2) fs.unlinkSync(lock);
-    },
+  // Simulate release during the synchronous backoff; the real cross-process
+  // wait is covered in tools/kim-inbox.test.mjs.
+  const wait = t.mock.method(Atomics, 'wait', (_array, _index, _value, ms) => {
+    sleeps.push(ms);
+    assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+    if (sleeps.length === 2) fs.unlinkSync(lock);
+    return 'timed-out';
   });
+  let results;
+  try {
+    results = batchDeadlineOps(home, ops, { waitMs: 5_000 });
+  } finally {
+    wait.mock.restore();
+  }
   assert.equal(sleeps.length, 2);
+  assert.ok(sleeps.every(ms => ms > 0));
+  assert.equal(fs.existsSync(lock), false);
   assert.equal(results.length, 1);
   assert.equal(results[0].ok, true);
   assert.equal(results[0].markNotified, true);
 
   const busyHome = homeFor();
+  t.after(() => {
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(busyHome, { recursive: true, force: true });
+  });
   fs.mkdirSync(path.join(busyHome, '.claude', 'kim-inbox'), { recursive: true });
   fs.writeFileSync(path.join(busyHome, '.claude', 'kim-inbox', 'info-aggregation.lock'), String(process.pid));
-  const failed = batchDeadlineOps(busyHome, ops, { attempts: 3, backoffMs: 1, sleep: () => {} });
+  const failed = batchDeadlineOps(busyHome, ops, { waitMs: 50 });
   assert.equal(failed[0].ok, false);
   assert.match(failed[0].error, /使用中/);
   assert.equal(failed[0].markNotified, false);
+  assert.equal(fs.readFileSync(path.join(busyHome, '.claude', 'kim-inbox', 'info-aggregation.lock'), 'utf8'), String(process.pid));
+  assert.equal(listItems(busyHome).length, 0);
 });
 
 test('inbox worker batch と runInboxBatch が一括結果を返す', async () => {

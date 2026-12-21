@@ -6,16 +6,19 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { withAbort, budgetMs } from './lib/deadline-budget.mjs';
+import { migrate } from './deadline-ledger-migrate.mjs';
+import { appendMobilePush } from './lib/mobile-push-queue.mjs';
+import { resolveOwner } from './lib/fleet-owner.mjs';
 import { fileURLToPath } from 'node:url';
 import { releaseDeadlineWorkerLock } from './kim-inbox.mjs';
 import { isEntry } from './is-entry.mjs';
 import { seatCheck } from './lib/deadline-seat.mjs';
 import { parseRows as parseVehicles } from './vehicle-inspection-watch.mjs';
-import { createSheetsClient } from './lib/sheets-dwd.mjs';
+import { createSheetsClient, quoteTab } from './lib/sheets-dwd.mjs';
 import { gwsFetch } from './lib/gws-proxy.mjs';
 import { reportHeartbeat } from './lib/heartbeat.mjs';
-import { calendarBase, calendarOptions, calendarIds, readableEvent, isKimTask, listCalendarEvents, deadlineEventId, isDeadlineOwnedEvent, isDeletableDeadlineEvent, moveCalendarEvent, timedDuplicates } from './lib/deadline-calendar.mjs';
-import { DEFAULT_CONFIG, createLedger, loadConfig, defaultHome, dataPath, readJson, saveJson, sheetUrl, googleClient, withLedgerLock, parseSheetDate, jstDate, daysUntil, isDuplicate, initialize } from './deadline-ledger.mjs';
+import { calendarBase, calendarOptions, calendarIds, readableEvent, isKimTask, listCalendarEvents, deadlineEventId, isDeadlineOwnedEvent, isDeletableDeadlineEvent, moveCalendarEvent, timedDuplicates, findDuplicateEvents, canonicalTwin, eventDeletedNote, messageIdOf, mailEventId } from './lib/deadline-calendar.mjs';
+import { DEFAULT_CONFIG, createLedger, loadConfig, defaultHome, dataPath, readJson, saveJson, sheetUrl, googleClient, withLedgerLock, parseSheetDate, jstDate, daysUntil, isDuplicate, initialize, parseRows } from './deadline-ledger.mjs';
 const exec = promisify(execFile);
 const inboxScript = fileURLToPath(new URL('./kim-inbox.mjs', import.meta.url));
 const inboxWorker = fileURLToPath(new URL('./lib/deadline-inbox-worker.mjs', import.meta.url));
@@ -55,14 +58,14 @@ export function startPlan(row, config = DEFAULT_CONFIG) {
 }
 export function evaluate(row, today, config = DEFAULT_CONFIG) {
   const due = effectiveDue(row), remainingDays = due ? daysUntil(today, due) : null;
-  const stages = row.status === '対応中' ? [3,1,0] : STAGES[row.kind] || STAGES.default;
+  const stages = STAGES[row.kind] || STAGES.default;
   const eligible = !closed(row) && row.status !== '候補' && remainingDays !== null;
   const plan = eligible ? startPlan(row, config) : null;
   const startDays = plan ? daysUntil(today, plan.startBy) : null;
   // 未着手は着手期限の3日前・当日・超過（毎日）で知らせる。期限日の段階通知も残す。
-  const startAlert = !!plan && row.status !== '対応中' && remainingDays >= 0 && (startDays <= 0 || [3, 0].includes(startDays));
+  const startAlert = !!plan && remainingDays >= 0 && (startDays <= 0 || [3, 0].includes(startDays));
   return { due, remainingDays, startBy: plan?.startBy || null, startDays, leadDays: plan?.totalDays ?? null, method: plan?.method || null,
-    startOverdue: !!plan && row.status !== '対応中' && startDays < 0,
+    startOverdue: !!plan && startDays < 0,
     stage: eligible && (remainingDays < 0 || stages.includes(remainingDays) || startAlert),
     kim: eligible && (config.kimNames.includes(String(row.assignee || '')) || remainingDays <= 3 || (startAlert && startDays <= 0)) };
 }
@@ -77,11 +80,11 @@ export function notificationLine(row, decision, config) {
 }
 export function formatDigest(rows, today, config) {
   const entries = rows.map(row => ({ row, ...evaluate(row, today, config) })).filter(x => !closed(x.row) && x.row.status !== '候補' && x.remainingDays !== null && (x.remainingDays <= 14 || (x.startDays !== null && x.startDays <= 7))).sort((a, b) => (a.startDays ?? a.remainingDays) - (b.startDays ?? b.remainingDays));
-  return ['今週の期限（着手期限＝期限日−所要日数×1.2 の早い順）', ...entries.map(x => `${x.row.id} ${x.due}（${x.remainingDays < 0 ? `${-x.remainingDays}日超過` : `あと${x.remainingDays}日`}${x.startBy && x.row.status !== '対応中' ? `／着手期限 ${x.startBy}${x.startDays < 0 ? ' 超過' : ''}` : ''}）${x.row.title}｜担当 ${x.row.assignee || 'kim'}`), entries.length ? '' : '14日以内・超過の期限はありません。', `期限台帳: ${sheetUrl(config)}`].filter(Boolean).join('\n');
+  return ['今週の期限（着手期限＝期限日−所要日数×1.2 の早い順）', ...entries.map(x => `${x.row.id} ${x.due}（${x.remainingDays < 0 ? `${-x.remainingDays}日超過` : `あと${x.remainingDays}日`}${x.startBy ? `／着手期限 ${x.startBy}${x.startDays < 0 ? ' 超過' : ''}` : ''}）${x.row.title}｜担当 ${x.row.assignee || 'kim'}`), entries.length ? '' : '14日以内・超過の期限はありません。', `期限台帳: ${sheetUrl(config)}`].filter(Boolean).join('\n');
 }
 export function vehicleRows(values, config) {
   return parseVehicles(values).map(v => ({ id: v.id, vehicleName: v.name, plate: v.plate, title: `${v.name} 車検`, kind: '車検', company: v.company, assignee: v.assignee || 'kim', due: v.expiry,
-    status: ['完了','売却済'].includes(v.status) ? '完了' : ['予約済','入庫中'].includes(v.status) ? '対応中' : '未着手',
+    status: ['完了','売却済'].includes(v.status) ? '完了' : '未完了',
     action: v.status === '完了' && !v.nextExpiry ? '次回満了日を車検台帳に記録' : '入庫手配・更新確認',
     quote: `https://docs.google.com/spreadsheets/d/${config.vehicleSheetId}/edit`, source: '車検台帳', sourceId: v.id, readOnly: true }));
 }
@@ -149,7 +152,7 @@ export function queueSheetWrite(pending, row, changes) {
 export function sourceMetadata(row) {
   try { return JSON.parse(String(row.notes || '{}').split('\n')[0]); } catch { return {}; }
 }
-export async function hasSentReply(row, request, onGmail404) {
+export async function hasSentReply(row, request, onGmail404, mailboxes = []) {
   if (row.kind !== '回答・返信' || !/^gmail$/i.test(row.source)) return false;
   const meta = sourceMetadata(row);
   if (!meta.mailbox || !Number.isFinite(Date.parse(row.detectedAt))) return false;
@@ -169,7 +172,19 @@ export async function hasSentReply(row, request, onGmail404) {
   if (!threadId) return false;
   try {
     const thread = await request(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}?format=metadata`, { user: meta.mailbox, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
-    return (thread.messages || []).some(m => m.labelIds?.includes('SENT') && Number(m.internalDate) > Date.parse(row.detectedAt));
+    if ((thread.messages || []).some(m => m.labelIds?.includes('SENT') && Number(m.internalDate) > Date.parse(row.detectedAt))) return true;
+    // A reply sent from a sibling mailbox / a new thread (same subject) also closes the item.
+    const source = thread.messages?.find(m => m.id === meta.messageId) || (thread.messages || []).filter(m => !m.labelIds?.includes('SENT')).at(-1) || thread.messages?.[0];
+    const subject = String(source?.payload?.headers?.find(h => /^subject$/i.test(h.name))?.value || '').replace(/^(?:\s*(?:re|fw|fwd)\s*[:：]\s*)+/i, '').replace(/["\\]/g, '').trim();
+    // Only a message sent back to the original sender counts; an internal forward of the same subject is not a reply.
+    const sender = String(source?.payload?.headers?.find(h => /^from$/i.test(h.name))?.value || '').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0];
+    if (!subject || !sender || !mailboxes.length) return false;
+    const q = encodeURIComponent(`in:sent to:${sender} subject:"${subject}" after:${Math.floor(Date.parse(row.detectedAt) / 1000)}`);
+    for (const user of mailboxes) {
+      const found = await request(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=1`, { user, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
+      if (found?.messages?.length) return true;
+    }
+    return false;
   } catch (e) {
     if (e.status === 404 || String(e.message || '').includes('notFound') || String(e.message || '').includes('HTTP 404')) {
       if (onGmail404) onGmail404();
@@ -185,7 +200,17 @@ export function calendarEventMatches(row, event, { due, summary, sheetId }) {
   if (event.start?.date !== due) return false;
   return String(event.summary || '') === String(summary || '');
 }
-export async function syncCalendar(row, { config, state, request, persist = () => {}, log = console.error, warnings }) {
+/** Ledger note for a row whose calendar event was not created; null when nothing new to write. */
+export function skipNote(row, result, today) {
+  if (!result?.skipped || result.skipped === 'deleted') return null;
+  const id = result.eventId || result.canonicalRowId;
+  if (!id || String(row.notes || '').includes(id)) return null;
+  const line = result.skipped === 'canonical'
+    ? `予定重複: 正本台帳(${result.canonicalSheetId})の${result.canonicalRowId}が予定を管理（予定ID ${result.eventId}・${result.summary}）。この行では予定を作らない（${today}）`
+    : `予定重複: 既存予定ID ${result.eventId}（${result.summary}）と同じ案件・同じ日付のため予定を作らない（${today}）`;
+  return `${row.notes || ''}\n${line}`.trim();
+}
+export async function syncCalendar(row, { config, state, request, persist = () => {}, log = console.error, warnings, canonical }) {
   if (!config.calendar.enabled || state.calendarSync === false) return;
   const ids = calendarIds(config), opts = calendarOptions;
   try {
@@ -246,16 +271,27 @@ export async function syncCalendar(row, { config, state, request, persist = () =
     // Never recreate preserved duplicates or unresolved/closed ledger entries.
     if (found.length || inactive || cancelled || !label) return;
     const { customer, ...labeled } = label;
+    // Never create a second event for a case that is already on the calendar (hand-entered,
+    // another D-row, or another ledger's copy of the same mail), nor for a deliberate delete.
+    if (eventDeletedNote(row)) return { skipped: 'deleted' };
+    const twin = canonicalTwin(row, due, config, canonical);
+    if (twin) return { skipped: 'canonical', canonicalSheetId: config.calendar.canonicalSheetId, canonicalRowId: twin.id, eventId: deadlineEventId(config.calendar.canonicalSheetId, twin.id), summary: twin.title };
+    const [existingTwin] = await findDuplicateEvents(row, due, customer, config, request);
+    if (existingTwin) return { skipped: 'duplicate', eventId: existingTwin.id, summary: existingTwin.summary || '' };
     const body = { ...labeled, start: { date: due }, end: { date: new Date(Date.parse(due) + 86400000).toISOString().slice(0,10) },
       reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 10080 }, { method: 'popup', minutes: 1440 }] }, extendedProperties: { private: { deadlineId: row.id, deadlineSheetId: config.sheetId } } };
     const base = calendarBase(target);
     {
-      const id = deadlineEventId(config.sheetId, row.id);
+      // The same mail on the same date maps to one id for every ledger, so a racing second writer gets 409.
+      const mid = messageIdOf(row);
+      const id = mid ? mailEventId(mid, due) : deadlineEventId(config.sheetId, row.id);
       try { await request(`${base}?sendUpdates=none`, { ...opts, method: 'POST', body: { ...body, id } }); }
       catch (e) {
         if (e.status !== 409) throw e;
         const existing = await request(`${base}/${id}`, opts);
         const privId = existing.extendedProperties?.private?.deadlineId;
+        const ours = privId === row.id && (existing.extendedProperties?.private?.deadlineSheetId || config.sheetId) === config.sheetId;
+        if (mid && existing.status !== 'cancelled' && !ours) return { skipped: 'duplicate', eventId: existing.id || id, summary: existing.summary || '' };
         // Deterministic id encodes this sheetId. Reclaim cancelled stubs and stale
         // deadlineSheetId metadata when deadlineId is ours or unset. Only a different
         // deadlineId is a true foreign occupant — skip that row without failing the run.
@@ -283,7 +319,7 @@ export async function manualOperation({ operation, id, until, note, ledger, home
       if (!parseSheetDate(row.due)) { actions.push({ id: row.id, skipped: '期限未確認' }); continue; }
       if (!dryRun) {
         if (!mainRows.some(r => r.id === row.id) && !isDuplicate(row, mainRows)) {
-          await ledger.append([{ ...row, status: '未着手' }]); if (!mainRows.some(r => r.id === row.id)) mainRows.push(row);
+          await ledger.append([{ ...row, status: '未完了' }]); if (!mainRows.some(r => r.id === row.id)) mainRows.push(row);
         }
         await ledger.patch(row.id, { status: '完了', notes: `${row.notes || ''}\n期限台帳へ承認済み` }, '候補');
         await notify({ home, row, config, close: true });
@@ -333,7 +369,7 @@ export function watchRuntime(home, { stderr = console.error, totalMs = 45 * 60_0
 export async function runWatch({ home, config, ledger, sheets, request, today, dryRun = false, rows: suppliedRows, state = {}, notify = inboxAction, heartbeat = reportHeartbeat, stderr = console.error, runtime, readInbox = readInboxKeys, inboxBatch }) {
   const perform = runtime?.step || ((name, fn) => fn());
   let rows = suppliedRows;
-  const errors = [], warnings = [];
+  const errors = [], warnings = [], pushLines = [];
   const attempt = async (id, phase, fn, ms) => {
     try { return { ok: true, value: await perform(`${id} ${phase}`, fn, ms) }; }
     catch (e) {
@@ -358,6 +394,14 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
   const pendingSheet = new Map();
   const inboxOps = [];
   const rowById = new Map();
+  // The canonical ledger is read once per run; an unreadable one falls back to event matching only.
+  let canonicalLoad;
+  const canonicalRows = () => canonicalLoad ||= (async () => {
+    const sheet = config.calendar?.canonicalSheetId;
+    if (!sheet || sheet === config.sheetId || !sheets) return null;
+    try { return parseRows(await sheets.get(sheet, `${quoteTab('期限台帳')}!A1:Q`)); }
+    catch (e) { warnings.push({ id: 'ledger', phase: 'canonical read', warning: e.message }); return null; }
+  })();
   const flushSheets = async (phase = 'Sheets batchWrite') => {
     if (dryRun || !pendingSheet.size) return { ok: true };
     const entries = [...pendingSheet.values()];
@@ -376,7 +420,7 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
       try {
         let completionEvidence = row.kind === '支払' && row.completedAt;
         if (!closed(row) && !row.readOnly && !completionEvidence) {
-          const checked = await attempt(row.id, 'auto-close', () => hasSentReply(row, request, () => warnings.push({ id: row.id, phase: 'auto-close', warning: '元メールが見つからない(404)' })));
+          const checked = await attempt(row.id, 'auto-close', () => hasSentReply(row, request, () => warnings.push({ id: row.id, phase: 'auto-close', warning: '元メールが見つからない(404)' }), config.mailboxes));
           completionEvidence = checked.value;
         }
         // An unavailable completion check must not suppress an outstanding deadline.
@@ -396,11 +440,22 @@ export async function runWatch({ home, config, ledger, sheets, request, today, d
         const shouldNotify = decision.stage && decision.kim && priorDate !== today;
         decisions.push({ id: row.id, title: row.title, status: row.status, ...decision, notify: !!shouldNotify, ...(shouldNotify ? { line: notificationLine(row, decision, config) } : {}) });
         if (!dryRun) {
+          // 期限の知らせはチャットへのプッシュ（カレンダー予定は作らない・2026-12-07 金さん決定）
+          if (shouldNotify && !row.readOnly) pushLines.push(notificationLine(row, decision, config));
           if ((closed(row) || !decision.kim) && openKeys.has(row.id)) inboxOps.push(buildInboxOp({ row, config, close: true }));
           else if (shouldNotify || openKeys.has(row.id)) inboxOps.push(buildInboxOp({ row, decision, config, markNotified: shouldNotify }));
-          await attempt(row.id, 'Calendar sync', () => syncCalendar(row, { config, state, request, persist, log: stderr, warnings }));
+          const synced = await attempt(row.id, 'Calendar sync', async () => syncCalendar(row, { config, state, request, persist, log: stderr, warnings, canonical: await canonicalRows() }));
+          const note = skipNote(row, synced.value, today);
+          if (note) { queueSheetWrite(pendingSheet, row, { notes: note }); row.notes = original.notes = note; }
         }
       } catch (e) { runtime?.signal.throwIfAborted(); errors.push({ id: row.id, error: e.message, ...(isTimeout(e) ? { timeout: true } : {}) }); }
+    }
+    // 1回の実行で1通にまとめて送る（超過が多い日に行ごとのプッシュで溢れさせない）
+    if (!dryRun && pushLines.length) {
+      try {
+        const shown = pushLines.slice(0, 12), rest = pushLines.length - shown.length;
+        appendMobilePush(home, { owner: resolveOwner({ home }), title: `【期限】本日の知らせ ${pushLines.length}件`, body: [...shown, ...(rest > 0 ? [`ほか ${rest}件: ${sheetUrl(config)}`] : [])].join('\n').slice(0, 900) });
+      } catch (e) { warnings.push({ id: 'mobile-push', phase: 'mobile-push', warning: e.message }); }
     }
     if (!dryRun && inboxOps.length) {
       const batch = await attempt('inbox', 'batch', signal => {
@@ -502,6 +557,8 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       let result;
       if (operation) result = { actions: await manualOperation({ operation, id: args[operation], until: args.until, note: args.note, ledger, home, today, config, notify: args => runtime.step('kim-inbox manual', signal => (deps.notify || inboxAction)({ ...args, signal }), runtime.inboxMs), dryRun: !!args['dry-run'] }), errors: [] };
       else result = await runWatch({ home, config, ledger, sheets, request, today, dryRun: !!args['dry-run'], rows, state: fixture ? {} : readJson(dataPath(home, 'state.json'), {}), notify: deps.notify, stderr, runtime, readInbox: deps.readInbox, inboxBatch: deps.inboxBatch });
+      // 完了行は「完了アーカイブ」へ移す（進行中は1シートに統一・2026-12-07 金さん決定）。失敗しても本処理は止めない。
+      if (!operation && !fixture && !deps.ledger && !args['dry-run']) await runtime.step('archive done', () => migrate({ target: config.sheetId, from: [], apply: true, sheets }).then(r => { if (r.archived) stderr(`deadline-watch: 完了${r.archived}件をアーカイブへ移動`); }).catch(e => { result.warnings = [...(result.warnings || []), { id: 'archive', phase: 'archive', warning: e.message }]; }));
       stdout(JSON.stringify(result, null, 2)); return result;
     };
     let lockAcquired = false;

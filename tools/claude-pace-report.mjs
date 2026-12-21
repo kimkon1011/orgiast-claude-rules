@@ -16,6 +16,7 @@ import { checkSchema } from './lib/json-schema-check.mjs';
 import { readCodexWindows } from './lib/quota-windows.mjs';
 import { reportLocations } from './lib/claude-pace-report-core.mjs';
 import { dailySummary as ccModelUsageDaily, defaultUsageFile as defaultModelUsageFile } from './cc-model-usage-daily.mjs';
+import { loadGroboDirect, insertGroboDirect } from './lib/grobo-direct-report.mjs';
 
 export { reportLocations } from './lib/claude-pace-report-core.mjs';
 export { normalizePaceHost } from './claude-pace.mjs';
@@ -312,6 +313,7 @@ export function buildReport({
   lines.push(`# Claude ペース日次報告（${new Date(nowMs).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })} JST）`);
   lines.push('');
   lines.push('## 結論');
+  lines.push('- hold・段階ルールは当該アカウントのClaude追加起動だけに適用する。利用可能な別アカウントの担当PCへの委譲は今すぐ行う。再開確認はリセット時刻以前に置き、次の見回りへ遅らせない。');
   const behind = accounts.filter((a) => a.status === 'behind');
   const onpace = accounts.filter((a) => a.status === 'onpace');
   const ahead = accounts.filter((a) => a.status === 'ahead');
@@ -601,6 +603,10 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     registration: io.registration ?? readRegistrationStatus(io.repoRoot || REPO_ROOT),
     generatedByHost: host,
   });
+
+  const groboDirect = io.groboDirect ?? (io.snapshots ? { date: null, hosts: [], totals: { violations: 0, urgentExempt: 0, launch: 0, readback: 0, staleHosts: 0 }, error: null } : await loadGroboDirect({ config, nowMs, getToken: io.getDriveToken, driveFiles: io.driveFiles }));
+  markdown = insertGroboDirect(markdown, groboDirect);
+  json.groboDirect = groboDirect;
 
   const print = io.print ?? console.log;
   if (opts.dryRun) {

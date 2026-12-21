@@ -104,2846 +104,2846 @@
 - L883 1. 基本方針 — <!-- end-rule-block --> ［手順: tools/user-task-delegation-gate.mjs, config/internal-senders.json, config/standing-send-permissions.json, tools/beeper-api.mjs］
   - L893 🛑 絶対ルール（kim 2026-11-26 厳命・全PC・全AI・全アカウント。他のどのルールより先に読む） — <!-- end-rule-block --> ［手順: tools/user-task-delegation-gate.mjs］
   - L943 社外送信は「宛先ごとの全文提示」と「その文面への金さんの返事」が機械で結びついたものだけ送る。報告・訂正は送信1件ずつの記録と照合してから書く（2026-12-15 全AI共通・再発防止 20261215-0005-014。事故41・42） — - 根本原因（事故41・42で1つ）：「全文を見せて承認を得る」というルールはあったが、送る直前に「どの宛先へのどの文面に、金さんのどの返事が承認として付いてい… ［手順: config/internal-senders.json, config/standing-send-permissions.json, tools/beeper-api.mjs, tools/lib/send-approval.mjs］
-  - L1150 金さんへ出す選択肢・依頼は、提示の前に「金さんの操作を求める文」を機械で数え、0件で出す（2026-12-15 事故48・指示 20261215-1009-014-kaizen-escalation-ladder・全AI共通） — 1. 金さんへ選択肢・依頼・判断を出す直前に `node tools/kim-op-check.mjs --file <下書き>` を通す。不合格（KIM_OP… ［手順: tools/kim-op-check.mjs］
-- L1161 一回にまとめる（kim 2026-11-28・全AI共通） — <!-- end-rule-block --> ［手順: rules/absolute-rules.md, portable-knowhow/19_一回にまとめる.md］
-- L1185 同じ人の質問を1件に縮めない（kim 2026-12-05・全AI共通） — <!-- end-rule-block -->
-- L1204 返信（リプライ）で届いた短い指示は、まず返信先の内容から対象を特定する（kim 2026-12-07・全AI共通） — <!-- end-rule-block -->
-- L1216 番号の返事は「直近の一覧」で解釈し、実行前に対象名で復唱確認する（2026-12-10、金功勇指示） — 事故の型：同じ会話の中で番号付きの選択肢一覧を複数回出すと、番号の意味は一覧ごとに変わる。ユーザーが「1」とだけ返事をしたとき、直前に出した一覧の番号ではなく、…
-- L1226 金さんへの提示・報告の枝番は「2-1」のハイフン枝番にし、「（1）」の括弧付き数字を使わない（2026-12-15 金さん指示・全AI共通） — - 金さんへの提示・報告・質問で項目に番号や枝番を振るときは、「1」「2」「2-1」「2-2」のように半角数字とハイフンで書く。「（1）」「(1)」「①」「1)… ［手順: tools/numbering-check.mjs, tools/original-text-check.mjs］
-  - L1237 承認提示は原文の全文を根拠にする（2026-12-15 事故50・指示 20261215-1026-014-kaizen-original-text・全AI共通） — 1. 金さんへの承認提示（下書き・文面・本文を送ってよいか等）は、原文（下書き・文書・スレッドの実物）を開いて作る。台帳・承認待ちフィード・担当AIの記録の要約… ［手順: tools/original-text-check.mjs］
-- L1245 ユーザーの指示を字面どおりに当てはめると手間が増えるときは、当てはめる前に意図に沿った最小手間の形を提案する（2026-12-15 全AI共通） — - ユーザーの指示・ルールを字面どおりに当てはめた結果、ユーザーが読む・打つ・選ぶ手間が増える場合は、当てはめる前に、指示の意図（目的）に沿って手間が最小になる… ［手順: tools/numbering-check.mjs］
-- L1257 聞く前にAIが先に探す（kim 2026-11-28・全AI共通） — <!-- end-rule-block --> ［手順: tools/ask-self-search-check.mjs］
-- L1274 探す範囲を広げてから聞く（kim 2026-11-30・全AI共通） — <!-- end-rule-block --> ［手順: tools/delegation-prompt-check.mjs, tools/ask-self-search-check.mjs］
-- L1291 確かめずに断定しない（kim 2026-11-30・全アカウント全PC全AI共通） — <!-- end-rule-block --> ［手順: tools/unverified-claim-check.mjs, portable-knowhow/31_連絡はふだんのチャットで.md, portable-knowhow/32_保存ログインは全部試す.md, portable-knowhow/33_採用関係はふわの見回りで拾わない.md］
-  - L1414 人の手間はAIの効率より優先（kim 2026-11-16 決定・全ルールより上） — <!-- end-rule-block --> ［手順: decisions/kim-decision-ledger.md］
-    - L1457 依頼する前に、すでに済んでいないかを確認する（kim 2026-11-18 決定・人の手間はAIの効率より上の具体化） — <!-- end-rule-block --> ［手順: decisions/kim-decision-ledger.md］
-    - L1472 画面に確認が出る操作は、予告と了承のあと、最初の失敗で止める（kim 2026-11-18 決定） — <!-- end-rule-block -->
-  - L1497 1.1 自動化・手渡しの原則 — <!-- end-rule-block --> ［手順: docs/catch-and-act.md, docs/inbound-router.md］
-  - L1553 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない（kim 2026-10-10 厳命・全PC全アカウント・絶対） — <!-- end-rule-block -->
-  - L1588 要望は根本から直す（kim 2026-10-13・全PC全アカウント） — <!-- end-rule-block -->
-  - L1612 副作用・影響は報告で終わらせず、その場で直す（kim 2026-10-17 厳命・全PC全アカウント・絶対） — <!-- end-rule-block --> ［手順: rules/followup-ledger.md, tools/ledger-open-item.mjs, tools/keyserve-status.mjs, tools/env-kv.mjs］
-    - L1640 1.1.0 ユーザーの手間は最上位のコスト — あらゆる判断のトレードオフに適用（kim 2026-09-09 厳命） — <!-- end-rule-block --> ［手順: tools/keyserve-status.mjs, tools/env-kv.mjs, tools/lib/kim-operated.mjs, tools/access-doctor.mjs］
-- L1825 カレンダー登録は単一窓口（ふわ）だけ（2026-12-10追加） — 背景：同じ内容の予定が3件登録される事象が複数発生した（例：2027-01-12藤永塾は9秒間に3件作成）。複数のAIが同じGoogleアカウントで同時並行に登… ［手順: tools/catch-and-act.mjs, config/booth-sales-cc.json, config/invoice-cc.json, tools/unsent-ledger.mjs］
-  - L1848 送信の終わり方ルール（kim 2026-11-26・全PC全アカウント） — <!-- end-rule-block --> ［手順: tools/unsent-ledger.mjs, docs/unsent-ledger.md, tools/send-context-check.mjs, config/internal-senders.json］
-  - L1888 承認済みの送信は送信台帳で「送信実績の読み戻し」まで追う。承認は金さんの発話そのものを機械が確かめたもので数え、実行側の都合で無効にしない（2026-12-15 事故47・68・指示 20261215-1010-014-kaizen-047・全AI共通） — 1. 金さんが全文を見て送信を承認した社外送信（メール・LINE・Messenger など）は、送信台帳（Drive `gb-reports/send-ledg… ［手順: tools/send-ledger.mjs, tools/site-prelaunch-check.mjs, tools/lib/stop-recheck.mjs, tools/gmail-draft.mjs］
-    - L1904 公開前チェックルール（kim 2026-11-23 決定・ふわ・グロボ・ドット・全PCのClaude Code共通） — <!-- end-rule-block --> ［手順: tools/site-prelaunch-check.mjs］
-    - L1935 完了報告・最終まとめ — <!-- end-rule-block --> ［手順: tools/lib/stop-recheck.mjs, tools/gmail-draft.mjs, scripts, tools/pr-merge.mjs］
-  - L2214 1.2 根本診断と依頼の根拠 — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md］
-    - L2234 1.2.1 依頼の前に必要性と代替経路を調査し、証拠を依頼文に併記する（絶対ルール） — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md］
-  - L2256 1.3 GASの管理と実行（§1.3〜1.4） — <!-- end-rule-block --> ［手順: rules/gas.md, tools/line-group-send.mjs, portable-knowhow/21_LINEグループ送信の手順.md］
-  - L2345 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3） — <!-- end-rule-block --> ［手順: tools/drive-share.mjs, tools/discord-member-directory.mjs, tools/share-before-send-gate.mjs, tools/seat-name.mjs］
-    - L2553 見ていない画面の手順を書かない（絶対ルール / 2026-08-30 kim厳命） — <!-- end-rule-block -->
-    - L2594 user の申告と食い違ったら、古いのは手元の証拠のほう（絶対ルール / 2026-09-26 kim・nishi 指摘） — <!-- end-rule-block -->
-    - L2631 次の一手は「誰が・何を・どの順で」書く — 状態語で終わらせない（絶対ルール / 2026-09-26 nishi 指摘） — <!-- end-rule-block --> ［手順: tools/make-desktop-launcher.mjs, tools/handoff-info-guard.mjs］
-  - L2711 1.6 設定とhook（§1.6〜1.7） — <!-- end-rule-block -->
-  - L2770 1.8〜1.10 プロジェクト立ち上げ — <!-- end-rule-block -->
-  - L2840 1.11 DWDとアカウント所有権（§1.11〜1.12） — <!-- end-rule-block --> ［手順: tools/handover-doc-gate.mjs］
-  - L2897 1.13 トークン効率 — <!-- end-rule-block --> ［手順: config/claude-pace-queue.json, rules/claude-pace.md, tools/ollama-ask.mjs, tools/grok-ask.mjs］
-  - L2955 1.13.1 effortLevelと品質（kim 2026-09-17 改定） — <!-- end-rule-block -->
-  - L2970 1.14 permission mode と安全装置 — <!-- end-rule-block -->
-    - L2988 1.14.x deny ゲートの契約 — 拒否ゲートは `GATE_CONTRACT` に復旧手段を宣言し、リポ実在・keyserve配布をCIで検証する。
-  - L2997 1.15 自律進行・セッション引継ぎ — <!-- end-rule-block --> ［手順: config/standing-send-permissions.json, tools/session-wait-title.mjs, tools/lib/kim-notice.mjs, tools/kim-awaiting.mjs］
-    - L3017 クローズ・待機タイトル — <!-- end-rule-block --> ［手順: tools/session-wait-title.mjs, tools/lib/kim-notice.mjs, tools/kim-awaiting.mjs, tools/urgent-blocker.mjs］
-    - L3227 機体ごとの実態と、それを他PCへ自動で届ける義務（2026-09-02 kim 指示） — <!-- end-rule-block --> ［手順: tools/pr-merge.mjs, tools/access-doctor.mjs］
-    - L3323 1.15.2 別アカウント・別PCの Claude Code を横断管理する（管制面） — <!-- end-rule-block --> ［手順: tools/fleet-poller.mjs, tools/fleet-agent.mjs, tools/fleet-directive-send.mjs, tools/knowledge-upstream.mjs］
-    - L3458 1.15.3 PC間の Claude Code 同士の連絡（fleet-mail） — <!-- end-rule-block --> ［手順: tools/fleet-mail.mjs, tools/setup.mjs, docs/fleet-convergence.md］
-  - L3506 案件の引き継ぎ（全アカウント共通） — <!-- end-rule-block --> ［手順: tools/case-handoff.mjs, tools/setup.mjs, tools/keyserve-status.mjs］
-  - L3531 1.16 Fableの用途制限 — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
-  - L3583 1.17 Codexへの実装委譲 — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
-  - L3691 1.18 監督と実行レーン — <!-- end-rule-block --> ［手順: config/ai-key-owners.json, tools/llm-ask.mjs］
-  - L3787 1.18.2 Grok Bot にブラウザ実操作を委譲（2026-09-17 導入） — <!-- end-rule-block --> ［手順: tools/fleet-mail.mjs］
-  - L3826 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則（kim 2026-10-12 決定・全PC全アカウント） — <!-- end-rule-block -->
-- L3845 他AIは「積極的に使う」のが既定（kim 2026-10-09 厳命・全PC全アカウント） — <!-- end-rule-block --> ［手順: tools/lane-doctor.mjs, tools/ai-subscription-catalog.json, docs/makimono-auto-approve.md, skills/design-deck/SKILL.md］
-    - L3857 1.18.5 AIレーン放置禁止と手渡し前の代替検証 — <!-- end-rule-block --> ［手順: tools/lane-doctor.mjs, tools/ai-subscription-catalog.json］
-  - L3894 1.19 マキモノとハイブリッド企画書 — <!-- end-rule-block --> ［手順: docs/makimono-auto-approve.md］
-  - L3939 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない — <!-- end-rule-block -->
-  - L3963 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置）（kim 2026-09-19 決定・全PC） — <!-- end-rule-block --> ［手順: skills/design-deck/SKILL.md］
-  - L3998 1.20 auto mode classifier と共存する Bash 規約 — <!-- end-rule-block --> ［手順: tools/pr-merge.mjs, tools/notify-kim.mjs］
-  - L4025 1.21 司令塔プロトコルの差分運用 — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md, protocols/LEARNING-LEDGER.md, tools/pr-merge.mjs］
-  - L4067 1.22 事故は型で直す — <!-- end-rule-block --> ［手順: protocols/INCIDENT-TYPES.md, protocols, tools/fleet-scope.json, tools/fleet-status.mjs］
-- L4121 2. 重要な運用ルール — <!-- end-rule-block --> ［手順: tools/discord-digest.mjs, tools/drive-upload.mjs, tools/pdf-page-check.mjs, tools/growi-manual.mjs］
-  - L4126 2.1 データ・文書・外部ツール（§2.1〜2.7） — <!-- end-rule-block --> ［手順: tools/discord-digest.mjs, tools/drive-upload.mjs, tools/pdf-page-check.mjs, tools/growi-manual.mjs］
-  - L4313 2.8 AI費用・夜間処理・無人運転 — <!-- end-rule-block --> ［手順: tools/lib/change-gate.mjs, tools/app-llm-cost-gate.mjs, tools/batch-enqueue.mjs, tools/auto-session.cmd］
-  - L4557 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12） — <!-- end-rule-block --> ［手順: tools/booth-3d/render-dimension-underlay.py, tools/feedback-kit, tools/drive-upload.mjs, tools/lib/drive-auth.mjs］
-    - L4562 制作・営業ナレッジ（全アカウント・全PC） — <!-- end-rule-block --> ［手順: tools/booth-3d/render-dimension-underlay.py, tools/feedback-kit, tools/drive-upload.mjs, tools/lib/drive-auth.mjs］
-- L4793 3. セットアップ手順 — <!-- end-rule-block --> ［手順: tools］
-  - L4803 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5） — <!-- end-rule-block --> ［手順: tools］
-- L4909 4. 困ったとき — <!-- end-rule-block -->
-- L4920 付録: 事故履歴と根拠 — <!-- end-rule-block --> ［手順: docs/incidents/2026-10-17-ai-billing-console-org.md, tools/make-desktop-launcher.mjs, protocols/INCIDENT-TYPES.md］
-- L5046 グロボ直接作業ルール — <!-- end-rule-block --> ［手順: rules/grobo-direct-work.md］
-- L5060 出典: repo/CLAUDE.md.template — <a id="rule-354531b89337e707"></a>
-- L5069 Next.js 開発 — <!-- end-rule-block --> ［手順: tools/feedback-kit, tools/feedback-kit/install.mjs］
-- L5080 Growi 社内マニュアル取り込み — <!-- end-rule-block --> ［手順: tools/send-consistency-check.mjs, tools/pre-send-reply-check.mjs, decisions/kim-decision-ledger.md, tools/access-doctor.mjs］
-  - L5123 🛑 絶対ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5126 人の手間はAIの効率より優先 — **🔴 人の手間はAIの効率より上（kim 2026-11-16・全PC/アカウント）。金さん（user）/お客様の手間をAI効率のため犠牲にしない。手間最優先… ［手順: decisions/kim-decision-ledger.md］
-  - L5132 1.1 自動化・手渡しの原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5138 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない — コスト最適化（ターン・調査・報告削減、委譲率・モデル格下げ）は、**すべて「user への聞き直しを1回も増やさない」範囲でのみ有効**。
-  - L5140 要望は根本から直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5143 副作用・影響は報告で終わらせず、その場で直す — 「〜なくなる／影響がある／残っている／注意」は当ターンで直して完了報告。 ［手順: tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json, docs/kim-inbox.md］
-  - L5164 送信の終わり方ルール — 送ると決まった連絡（メール・Discord・LINE・Beeper・くらしのマーケット・FAX）の作業は、次のどちらかで終わらせる。
-  - L5173 1.2 根本診断と依頼の根拠 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5176 1.3 GASの管理と実行（§1.3〜1.4） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: rules/gas.md］
-  - L5181 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/gdoc-publish.mjs］
-  - L5187 1.6 設定とhook（§1.6〜1.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5190 1.8〜1.10 プロジェクト立ち上げ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5193 1.11 DWDとアカウント所有権（§1.11〜1.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5198 1.13 トークン効率 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5202 1.13.1 effortLevelと品質 — effortLevelの既定は **medium**（kim 2026-09-17 改定）、lowは禁止。`settings-quality-guard` がl…
-  - L5205 1.14 permission mode と安全装置 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5208 1.15 自律進行・セッション引継ぎ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5212 案件の引き継ぎ（全アカウント共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5216 1.16 Fableの用途制限 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5219 1.17 Codexへの実装委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5224 1.18 監督と実行レーン — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: config/ai-key-owners.json］
-  - L5229 1.18.2 Grok Bot にブラウザ実操作を委譲 — Claude Code・Codex・安いLLMは**APIがあるものしか触れない**。
-  - L5231 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則 — - Fable（および Opus）の担当は設計・タスク分解・指示・レビュー・検証だけ。 ［手順: tools/lane-doctor.mjs］
-  - L5235 1.19 マキモノとハイブリッド企画書 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5238 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5241 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置） — **🔴 見せる資料はハイブリッド企画書モデル（Claude組版×Gemini写真×Genspark参照）で作り、/design-deck skill を使う。*…
-  - L5243 1.20 auto mode classifier と共存する Bash 規約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5246 1.21 司令塔プロトコルの差分運用 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md］
-  - L5249 1.22 事故は型で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5252 2.1 データ・文書・外部ツール（§2.1〜2.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5259 2.8 AI費用・夜間処理・無人運転 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lib/change-gate.mjs］
-  - L5264 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L5266 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/followup-ledger.mjs］
-- L5281 出典: repo/docs/mission.md — <a id="rule-230867538f6bb7d0"></a>
-- L5295 目的 — <!-- end-rule-block -->
-- L5305 判断基準（迷ったら上から順に当てる） — <!-- end-rule-block -->
-- L5325 この理念と個別ルールの関係 — <!-- end-rule-block -->
-- L5335 出典: repo/tools/claude-md-preferences.md — 参照: [共通項目 354531b89337e707](#rule-354531b89337e707)
-- L5360 出典: repo/tools/claude-md-followup.md — <a id="rule-55ab2f66e84e0819"></a> ［手順: tools/followup-ledger.mjs］
-- L5373 出典: repo/rules/absolute-rules.md — <a id="rule-e2646ad801b28a0b"></a>
-- L5501 一回にまとめる（人に頼む・刷る・送る・判断を求めるとき）（kim 2026-11-28 指示・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-072（https://docs.google.com/sprea… ［手順: config/estimate-site-senders.json, portable-knowhow/37_見積サイト通知を全部拾う.md, portable-knowhow/20_止まった作業を台帳に入れる.md, portable-knowhow/38_決まった社内連絡はその回に送る.md］
-- L5535 出典: repo/rules/ai-ops-playbook.md — <a id="rule-ec297fca02785720"></a>
-- L5554 実測値つき — <!-- end-rule-block -->
-- L5583 仕組み・設計原則 — <!-- end-rule-block -->
-- L5678 価値創出側 — <!-- end-rule-block -->
-- L5699 AI廃人部 週次取り込み 2026-10-25（JST） — <!-- end-rule-block -->
-  - L5709 運用ルールの改善候補 — <!-- end-rule-block -->
-    - L5714 平文で保存された秘密情報の安全な洗い出し — <!-- end-rule-block -->
-    - L5726 修正版を適用する前の4段階テスト — <!-- end-rule-block -->
-    - L5738 生成音声の不自然さを減らす速度調整 — <!-- end-rule-block -->
-    - L5750 失敗時の損失の大きさで決めるモデルの使い分け — <!-- end-rule-block -->
-    - L5762 取引先への安全確認に使う報告表の自動作成 — <!-- end-rule-block -->
-    - L5774 指示の改善では「仕事の知識」と「進め方の癖」を分けて整理する — <!-- end-rule-block -->
-    - L5786 指示文の書き換え前に同一作業で新旧を比較確認する — <!-- end-rule-block -->
-    - L5798 プロの着眼点と外部検証基準を問い返させて依頼文を磨く — <!-- end-rule-block -->
-    - L5810 過去の失敗例と引っかけ問題を混ぜた模擬試験で精度を測る — <!-- end-rule-block -->
-    - L5822 システム更新前に主要機能の検査項目を自動作成して前後で検証する — <!-- end-rule-block -->
-    - L5834 外部連携の認証が通らない時はウェブ画面で先に接続する — <!-- end-rule-block -->
-    - L5846 作業が途中で詰まったら新しい会話で進捗の手順書を作らせる — <!-- end-rule-block -->
-    - L5858 AIの検査役には引っかけ問題を混ぜて誤検知を防ぐ — <!-- end-rule-block -->
-    - L5870 複数のAI作業を同時に動かす時は作業場所を分ける — <!-- end-rule-block -->
-    - L5882 AIに画面を撮影させる回数を減らして通信量を削る — <!-- end-rule-block -->
-    - L5894 指示書の自動書き換え禁止と人の手による変更承認 — <!-- end-rule-block -->
-    - L5906 過去の案件から抜き出した固定テストによる改善効果の測定 — <!-- end-rule-block -->
-    - L5918 自動化する業務は失敗の損害より確認の手間が小さいものから選定 — <!-- end-rule-block -->
-    - L5930 ゼロからの自作を避けて実績ある既存基盤を拡張する手法 — <!-- end-rule-block -->
-    - L5942 パスキーや物理鍵による生成AIアカウントの乗っ取り対策 — <!-- end-rule-block -->
-    - L5954 多数の作業を並行して進めるときは本番反映前に自分の変更だけか点検する — <!-- end-rule-block -->
-    - L5966 バックアップは保存完了だけでなく元通り復元できるかまで確認する — <!-- end-rule-block -->
-    - L5978 フォルダ分けをやめて日付と内容のファイル名で管理する — <!-- end-rule-block -->
-    - L5990 複数作業の報告先となる司令塔を一つに固定する — <!-- end-rule-block -->
-    - L6002 自動作業の書き込み先を特定のフォルダだけに制限する — <!-- end-rule-block -->
-    - L6014 リンクの生存確認は成功判定だけでなく最終転送先まで照合する — <!-- end-rule-block -->
-    - L6026 難しい交渉や面談の事前練習 — <!-- end-rule-block -->
-    - L6038 禁止ルールで縛らず、判断の基準と型定義で伝える — <!-- end-rule-block -->
-    - L6050 指示書を文章で書く代わりに動くコードや採点基準を渡す — <!-- end-rule-block -->
-    - L6062 高性能な頭脳役には作業指示だけでなく盲点の指摘を求める — <!-- end-rule-block -->
-    - L6074 人間向けではなく機械が操作・点検しやすい開発基盤を選ぶ — <!-- end-rule-block -->
-    - L6086 検査ルールの追加しすぎを防ぐ2系統分け — <!-- end-rule-block -->
-    - L6098 新しい作業を始める前の過去記録検索 — <!-- end-rule-block -->
-    - L6110 合格が続いたときの採点基準引き上げルール — <!-- end-rule-block -->
-    - L6122 1つの会話内で役割を順に切り替えて作業精度を高める — <!-- end-rule-block -->
-    - L6134 システムの仕組みはAIと人が全体を把握できる範囲に留める — <!-- end-rule-block -->
-    - L6146 AIの提案速度に合わせた人間の判断権限と担当範囲の設計 — <!-- end-rule-block -->
-    - L6158 過去の記録に日付付きの変更メモを残してAIの誤指摘を防ぐ方法 — <!-- end-rule-block -->
-    - L6170 着手前に自分の見落としや盲点を質問させる — <!-- end-rule-block -->
-    - L6182 迷った時の安全基準と記録ルールをあらかじめ渡す — <!-- end-rule-block -->
-    - L6194 本番反映の直前に作業内容を要約させて理解度を確かめる — <!-- end-rule-block -->
-    - L6206 業務の効率化案を3つの時間軸に分けて優先順位をつける — <!-- end-rule-block -->
-  - L6218 道具・自動化の改善案 — <!-- end-rule-block -->
-    - L6223 定額制サービスの利用量を従量料金に換算して表示する仕組み — <!-- end-rule-block -->
-    - L6235 連絡アプリからパソコンの遠隔接続を復旧させる仕組み — <!-- end-rule-block -->
-    - L6247 自動検査で出た修正差分を人間が確認して反映する安全管理 — <!-- end-rule-block -->
-    - L6259 終了時の書き込みチェックで作業の学びを逃さない仕組み — <!-- end-rule-block -->
-    - L6277 会話の途中で思考の深さを変更してキャッシュを失うのを防ぐ — <!-- end-rule-block -->
-    - L6289 新しい運用の合否は人間の印象ではなく判定プログラムで出す — <!-- end-rule-block -->
-    - L6301 結果の成否だけでなく作業の寄り道や無駄な手順まで採点する — <!-- end-rule-block -->
-    - L6313 蓄積する記録の出所を明記して情報の信頼度をAIに判断させる — <!-- end-rule-block -->
-- L6325 AI廃人部 週次取り込み 2026-10-30（JST） — <!-- end-rule-block -->
-    - L6334 事故が起きる前提での権限分けと紙で手元に置く緊急時の対処手順 — <!-- end-rule-block -->
-    - L6346 指示書の修正は全面書き換えを避けて追加や引退マークで指定する — <!-- end-rule-block -->
-    - L6358 成果物の完了報告に検証結果と未確認箇所の明記を義務付ける — <!-- end-rule-block -->
-    - L6370 AIによる修正作業でのテスト改ざんを防ぐ3つの分離策 — <!-- end-rule-block -->
-    - L6382 情報の検証時に要素を個別分解し時系列の整合性を問う手法 — <!-- end-rule-block -->
-    - L6394 外部操作を伴うAIの暴走を防ぐ専用決済枠と常時許可の解除 — <!-- end-rule-block -->
-    - L6406 手本となる設定資料から自社の不足箇所を洗い出す — <!-- end-rule-block -->
-    - L6418 定期実行タスクの新規登録を機械的に止めて承認制にする — <!-- end-rule-block -->
-    - L6430 作業の節目ごとに記録を残させて手軽に前の状態へ戻せるようにする — <!-- end-rule-block -->
-  - L6442 学びとして記録する候補 — <!-- end-rule-block -->
-    - L6447 同時に複数の変更を加えたときは原因を決めつけず記録する — <!-- end-rule-block -->
-- L6459 AI廃人部 週次取り込み 2026-11-01（JST） — <!-- end-rule-block -->
-    - L6468 組織の安全規定に加えるべきAI利用の4大点検項目 — <!-- end-rule-block -->
-- L6480 AI廃人部 週次取り込み 2026-11-03（JST） — <!-- end-rule-block -->
-    - L6489 AIが見落としやすい抜け落ちを防ぐため確認項目を先に書き出させて照合する — <!-- end-rule-block -->
-    - L6501 過去の送信メールを分析したまとめ資料を参照させて自分らしい返信文を作る — <!-- end-rule-block -->
-    - L6513 自律作業のAIに行き詰まったら止まって報告させる事前指示 — <!-- end-rule-block -->
-- L6525 AI廃人部 週次取り込み 2026-11-08（JST） — <!-- end-rule-block -->
-    - L6534 指示書やルールの各項目に設定した理由を添える — <!-- end-rule-block -->
-    - L6546 AIが自動作成した手順やスキルは人間が厳選して導入する — <!-- end-rule-block -->
-    - L6560 AIツールでブラウザ操作が失敗した際に公式接続モジュールを追加して復旧させる仕組み — <!-- end-rule-block -->
-- L6572 AI廃人部 週次取り込み 2026-11-15（JST） — <!-- end-rule-block -->
-    - L6581 指示書から不要な注意書きを削り事前許可する作業を一覧化してAIの過剰停止を防ぐ — <!-- end-rule-block -->
-    - L6593 放置されたエラー警告を段階的に強めて見落としを防ぐ — <!-- end-rule-block -->
-    - L6605 多数の内部機能を隠し単一の検索窓に統合する社内システム設計 — <!-- end-rule-block -->
-    - L6617 AIの結論を見る前に人間が自分で先行思考して誤回答への引きずられを防ぐ — <!-- end-rule-block -->
-    - L6629 記憶ファイルの作成数を絞り込んで作業成績の低下を防ぐ — <!-- end-rule-block -->
-    - L6643 類似した処理状態のフラグ判定を機能ごとに独立させる — <!-- end-rule-block -->
-    - L6657 詳細なウェブ報告書に1枚の要約資料を添える自動作成の仕組み — <!-- end-rule-block -->
-- L6669 AI廃人部 週次取り込み 2026-11-29（JST） — <!-- end-rule-block -->
-    - L6678 画面遅延をデータベース集計で高速化 — <!-- end-rule-block -->
-- L6689 出典: repo/rules/ai-unified-ledger.md — <a id="rule-eb059d5ea7943bd0"></a>
-- L6708 必ず守ること — <!-- end-rule-block -->
-- L6743 モデル — <!-- end-rule-block -->
-- L6752 出典: repo/rules/claude-pace.md — <a id="rule-829479589bf3809d"></a>
-- L6786 2026-12-02 金さん・追加 — <!-- end-rule-block --> ［手順: tools/lib/pace-resume.mjs］
-- L6805 出典: repo/rules/condition-retention.md — <a id="rule-f369a2c3d895f48d"></a>
-- L6824 4つの決まり — 1. ユーザーが案件の条件（日時・時刻の以降/以前・人数・予算・到着期限）を述べたら、その場で当該ゴール/追跡項目のファイルに「条件」として書き込む。
-- L6833 補足 — - 「その場で」は、聞いた直後の同じターン。あとでまとめて書く、記憶だけで進める、はこのルール違反。 ［手順: portable-knowhow/36_条件保持ルール.md］
-- L6842 出典: repo/rules/followup-ledger.md — <a id="rule-b0832b3ded68d707"></a>
-- L6856 使い方 — - 追加: `node tools/followup-ledger.mjs add --id REQ-1 --to 佐藤 --channel beeper --… ［手順: tools/followup-ledger.mjs, config/followup-ledger.json］
-- L6869 勤務形態の前提（必須） — <!-- end-rule-block -->
-- L6895 金さんの依頼は全件この台帳に書き、「済」の判断は金さんがする（金さん 2026-12-03） — <!-- end-rule-block -->
-- L6916 受けた依頼も同じ台帳に載せる（2026-11-28） — <!-- end-rule-block -->
-- L6946 「AがわかったらBをする」は決めた時点で条件と次の手を台帳に登録する（2026-11-30） — <!-- end-rule-block --> ［手順: tools/followup-ledger.mjs］
-- L6964 途中で止まった作業は終了時に台帳へ入れる（2026-11-28 GB-229） — <!-- end-rule-block --> ［手順: tools/ledger-open-item.mjs, templates/run-cc-ledger-snippet.ps1, portable-knowhow/20_止まった作業を台帳に入れる.md］
-- L6978 出典: repo/rules/gas.md — <a id="rule-6c1276ffd4a8411c"></a>
-- L6997 1. clasp 統一 — 手作業コピペ禁止。反映は必ず `clasp push -f`。共有作業ツリーから直接 push せず、`node C:/Users/uers/Downloads…
-- L7003 2. コマンドキュー方式（省略禁止・retrofit 禁止） — Workspace ポリシーで `clasp run-function` と ANYONE_ANONYMOUS Web App が使えないため、**最初の cl…
-- L7028 3. 書き込みは read-back verify 必須 — `setValue`/`setFormula` は merge セルの non-top-left / protected range / データ検証違反で **…
-- L7034 4. URL 提示 — GAS エディタリンクは必ず `https://script.google.com/d/{SCRIPT_ID}/edit?authuser={開く人のメール}`…
-- L7045 5. google.script.run の数値表示は正規化する — クライアントで受信値を `v === null` だけで分岐しない。`google.script.run` の成功コールバックでサーバの `null` が `u…
-- L7089 6. ハイフン入りidは明示的に要素を取得する — `id="forecast-preview"` は `window["forecast-preview"]` であり、camelCaseの `forecastP…
-- L7106 制作アプリの本番反映と GitHub 同期 — <!-- end-rule-block -->
-- L7115 出典: repo/rules/grobo-direct-work.md — <a id="rule-d7e41ad91d624092"></a>
-- L7129 許可される作業 — <!-- end-rule-block -->
-- L7149 禁止される作業 — <!-- end-rule-block -->
-- L7161 ログと検査 — <!-- end-rule-block -->
-- L7173 再発事例 — <!-- end-rule-block -->
-- L7188 読み取りだけでも違反（kim 2026-11-30・GB-230） — <!-- end-rule-block -->
-- L7201 検知と報告（GB-230） — <!-- end-rule-block --> ［手順: tools/grobo-direct-exec-audit.mjs］
-- L7215 各PCの Claude Code が痕跡を見つけたとき — <!-- end-rule-block --> ［手順: tools/grobo-direct-exec-audit.mjs, tools/register-grobo-direct-exec-audit.ps1］
-- L7226 出典: repo/rules/internal-ack-30min.md — <a id="rule-e1135b33528ce066"></a>
-- L7240 一次返事とは — 社内メンバーが金さん宛てに送った連絡を、見回り（ふわ・グロボ・Claude Code）が拾ってから **30分以内** に、その人へ返す短い文。内容は次の3つだ…
-- L7254 確認なしで送ってよい／だめ — | 区分 | 扱い |
-- L7265 見回りの手順 — 1. 金さん宛ての社内連絡を拾ったら、拾った時刻を記録し、30分の期限（dueAt）を決める。同じ内容の催促が2回目なら期限は即時。 ［手順: tools/internal-pending-replies.mjs］
-- L7275 kim代理AIが止まっている／返せないとき — 「ボットがいないから返事しない」にしない。見回り側が同じ30分の期限で一次返事を出す（または下書きを用意して送る）。ボットが止まっている、担当がいない、直近15…
-- L7281 既にあるルールとの関係 — - rules/internal-reply-push.md（見回りの回のうちに返事・最初の一文で答える）の期限を、数値（30分）で具体化したもの。
-- L7287 出典: repo/rules/internal-reply-push.md — <a id="rule-55749f2595ce557c"></a>
-- L7301 毎回やること — 1. **「届いたか」ではなく「相手が何を聞いているか・何を待っているか」を読む。** 写真・ファイルが届いたら中身を開いて条件（手書き署名・日付・押印など）を… ［手順: tools/internal-pending-replies.mjs, portable-knowhow/34_質問には最初の一文で答える.md］
-- L7315 禁止 — - 社員の質問への返事を、お礼・別件・あいさつで始めること。社内宛ての返事や「調べています」の一言を、金さんの承認待ちにして止めること（2026-11-30 な…
-- L7325 再発事例（2026-11-26〜27 労働審判の陳述書署名） — - 11/26 18:19 古川さんが Discord DM で「PDF は自筆の署名ではないがよいか。下に自筆の署名もするか」、18:22「自筆なら今日22時…
-- L7334 出典: repo/rules/nextjs.md — <a id="rule-58e312f75447d036"></a>
-- L7353 1. 不具合・要望フォームを必ず入れる（省略禁止） — 社員が使うアプリは投稿窓口が必須（ONBOARDING §2.11）。**新規作成時・既存改修時に未搭載なら、その場で `node tools/feedback… ［手順: tools/feedback-kit/install.mjs, tools/feedback-kit/widget, tools/feedback-zero-registry.json, tools/feedback-kit/verify.mjs］
-- L7364 2. 本番反映は read-back まで — `vercel deploy --prod` 後は本番 URL を実際に開いて反映を確認する（`/deploy-verify` skill）。フォーム導入時は … ［手順: tools/feedback-kit/widget/verify.mjs］
-- L7370 3. 機密値は env へ — `FEEDBACK_OWNER_DISCORD_ID` 等は `.env.local`（gitignore 済み）に置き、コード・公開リポジトリに書かない。Su…
-- L7375 出典: repo/rules/pco-contact-ban.md — <a id="rule-114d428fa4b89250"></a>
-- L7394 やってよいこと / やってはいけないこと — 1. 下書きを作る・残すのはよい。そのときは必ず「ストック（送信禁止）」と明記し、送信候補・承認待ちの送付リストに上げない。
-- L7403 送信前チェック — `node tools/send-context-check.mjs` は、下のドメイン（または宛先名）への送信を止める（終了コード 3）。`--kim-app… ［手順: tools/send-context-check.mjs］
-- L7409 ブロック対象ドメイン（公式窓口として確認できたもの） — plan3oku-gakkai-011.md 2章および提案Docで確認した公式サイト・窓口。サブドメイン（例: `or.knt.co.jp`）も含む。
-- L7438 背景（2026-11-17） — 金さん指示: 「学会運営会社の連絡は禁止にしてください。今投資不動産の学会出店をやり取りしていて、大田さんデリケートなので、学会運営会社への連絡はストックしてお…
-- L7443 出典: repo/rules/proxy-reply-commitments.md — <a id="rule-7dd3d8cb02abc0f0"></a>
-- L7461 出典: repo/rules/schedule-autopilot.md — <a id="rule-0a883fc3d401f2ee"></a>
-- L7476 1. 作業中のセッション（全PCの Claude Code）がやること — - 日付・時刻のある予定（送信・配信・納期・提出・金さんの承認待ち・電話・支払）を見つけたら、その返答の中に1件1行で書く: ［手順: tools/schedule-autopilot.mjs］
-- L7489 2. 000 の定時ジョブがやること（無LLM） — - 期限台帳（https://docs.google.com/spreadsheets/d/***-5okQ/edit）と、読み取り専用の集約元（3億円 実行計…
-- L7504 3. 守ること — - 社外への送信・支払・削除はしない。承認が要るものは「承認依頼」を期限前に出すだけ。承認後の送信は担当PCが従来の送信ゲート（send-context-che…
-- L7511 4. 出欠の確認・返答は積まない（kim 指示 2026-11-25） — - 出欠確認・出欠連絡・参加可否の返答（「出席できますか」「参加可否を教えて」「出欠を回答」など）は、金さんの判断リスト（kim-inbox・朝の一覧・承認待ち…
-- L7519 社外に送る Drive / Docs リンクの3点確認 — <!-- end-rule-block --> ［手順: tools/share-before-send-gate.mjs, tools/curama-share-gate-adapter.mjs, docs/curama-share-gate-008.patch］
-- L7535 出典: repo/rules/shipping-fare-estimate.md — <a id="rule-0035a20979037e68"></a>
-- L7549 見積前の手順 — <!-- end-rule-block --> ［手順: config/shipping-fares.json, tools/shipping-fare-estimate.mjs］
-- L7579 法人・施設への時間指定 — <!-- end-rule-block --> ［手順: config/shipping-fares.json］
-- L7605 出典: repo/rules/warehouse-shipping.md — <a id="rule-fedc8ccf3c1add7a"></a>
-- L7619 依頼文のルール — 1. 依頼文は「取り出し → 梱包 → 3辺と重さを J列に記入 → そのまま当日セブン-イレブンへ持ち込み発送 → 控え写真と J列『発送完了』」まで1本で書…
-- L7634 サイズを先に決めたい場合（コードがまだ無いとき） — - 取引画面のサイズは「梱包前の見込み」で選んでコードを出してよい（実サイズで自動補正される）。
-- L7642 料金・到着日の確認は人に返さない（2026-12-02 金さん） — - 倉庫から「この配送方法で手配してよいか」と聞かれたら、料金・納期・到着日数（運賃表・お届け日数検索・作業依頼の納期・お客様の到着希望日）はAIが調べ終えてか… ［手順: tools/shipping-fare-estimate.mjs, rules/shipping-fare-estimate.md］
-- L7651 サイズ早見（宅急便） — 60:60cm/2kg 80:80cm/5kg 100:100cm/10kg 120:120cm/15kg 140:140cm/20kg 160:160cm/2…
-- L7657 背景（2026-11-17 作業依頼1100行目 オイルヒーター） — 依頼文に「バーコードはアプリでしか使えない。発送前に必ず金へ連絡」と書いたため、倉庫が梱包・サイズ記入で止まり翌日発送になった。
-- L7663 出典: repo/rules-extracted/api-cost-optimization.md — <a id="rule-254ec1e33b7706e3"></a>
-- L7677 2.8 API（LLM）コスト最適化 — 機能・品質を変えずに安くする — <!-- end-rule-block --> ［手順: tools/cache-audit.mjs, tools/claude-cost-reporter.mjs, tools/batch-enqueue.mjs, tools/batch-run.mjs］
-  - L7687 2.8.1 タスク難易度でモデルを階層化（最大の削減レバー） — <!-- end-rule-block -->
-  - L7708 2.8.2 prompt caching は「TTL(5分)内に同一プレフィックスが再送される」時だけ効く — <!-- end-rule-block --> ［手順: tools/cache-audit.mjs, tools/claude-cost-reporter.mjs］
-  - L7727 2.8.3 非同期でよい一括生成は Batch API（50%オフ） — <!-- end-rule-block --> ［手順: tools/batch-enqueue.mjs, tools/batch-run.mjs］
-  - L7743 2.8.3.1 成功率とコストを毎回測ってから落とす（パレート最適） — <!-- end-rule-block --> ［手順: tools/eval-harness.mjs, tools/eval-providers.json, tools/eval-tasks.seed.jsonl］
-  - L7775 2.8.4 入力トークンを削る — <!-- end-rule-block -->
-  - L7787 2.8.5 現状の適用状況（2026-07 時点、本リポジトリ群） — <!-- end-rule-block -->
-- L7809 2.8.6 スプレッドシートのタブ参照は「名前」を「URLのgid」より優先する（絶対ルール、2026-07-23 新設） — <!-- end-rule-block -->
-- L7833 出典: repo/rules-extracted/automation-first-checklist.md — <a id="rule-90e6e7ba501bf5bc"></a>
-- L7847 1.1 できる作業は全部 Claude 側でやる（徹底自動化原則） — <!-- end-rule-block -->
-- L7864 1.1.1 直接できる作業は絶対 user に振らない(絶対ルール、2026-06-08 強化) — <!-- end-rule-block -->
-  - L7892 「手作業を依頼する前」の必須チェック5ステップ（順序厳守） — <!-- end-rule-block -->
-- L7909 1.1.2 依頼する前に、すでに済んでいないかを確認する（kim 2026-11-18） — <!-- end-rule-block --> ［手順: docs/1password-ai-integration.md］
-  - L7919 金さんへの依頼文を出す前のチェックリスト — <!-- end-rule-block --> ［手順: docs/1password-ai-integration.md］
-- L7945 1.1.2.1 画面に確認が出る操作は、予告と了承のあと、最初の失敗で止める（kim 2026-11-18） — <!-- end-rule-block -->
-- L7967 1.1.3 「手渡す前に必ず自分で試す」— 特に git / PR マージ（2026-07-09 追加） — <!-- end-rule-block -->
-- L8030 1.1.3.1 環境に合ったツールで実行し直す — Windows は PowerShell tool が本来の経路（2026-08-20 追加） — <!-- end-rule-block -->
-- L8060 1.1.3.2 user に渡すコマンドはシェルに合わせる（2026-08-20 追加） — <!-- end-rule-block -->
-- L8083 1.1.4 既存リソースの再作成・再作業を絶対に振らない（2026-06-24 追加） — <!-- end-rule-block -->
-  - L8093 着手前の必須確認コマンド — <!-- end-rule-block -->
-  - L8114 過去事例 (2026-06-24) — <!-- end-rule-block -->
-  - L8124 やってはいけない — <!-- end-rule-block -->
-  - L8137 OK パターン — <!-- end-rule-block -->
-- L8148 hook による強制ガード（2026-06-24 追加・発生率 1% 以下を目標） — <!-- end-rule-block -->
-- L8177 「分からなければまず install」原則 — <!-- end-rule-block -->
-- L8193 1.2 user に手作業を頼む前に必ず根本診断する — <!-- end-rule-block -->
-- L8224 1.1.x 手作業を頼むなら「二度と発生しない状態」までを同じ依頼に含める（2026-08-26 kim厳命） — <!-- end-rule-block -->
-  - L8235 依頼文を書く前の3つの自問 — <!-- end-rule-block -->
-  - L8247 恒久化パターン（依頼前に照合する） — <!-- end-rule-block -->
-  - L8264 実際の違反例（2026-08-26 / LINE取り込みプロジェクト） — <!-- end-rule-block -->
-  - L8291 判断基準 — <!-- end-rule-block -->
-- L8301 出典: repo/rules-extracted/autonomy-and-reporting.md — <a id="rule-523a92122db3b806"></a>
-- L8315 1.14 Claude Code は Auto Mode を default にする — <!-- end-rule-block -->
-- L8366 1.15 完了報告で stop せず自律進行する — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md, protocols/LEARNING-LEDGER.md］
-  - L8419 PR 作成・完了報告で user の手間を残さない — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md, protocols/LEARNING-LEDGER.md］
-- L8444 出典: repo/rules-extracted/claude-settings-hooks.md — <a id="rule-61906b4bf4c621cb"></a>
-- L8458 1.6 Claude 設定ファイル (`~/.claude/settings.json` 等) は無断編集してよい — <!-- end-rule-block -->
-- L8486 1.7 Claude Code hook を書くときの定石 — <!-- end-rule-block -->
-  - L8496 A. PowerShell hook の stdin は UTF-8 で読む — <!-- end-rule-block -->
-  - L8519 B. context 注入する hook は `async: true` を付けない — <!-- end-rule-block -->
-  - L8529 C. `additionalContext` は VSCode UI に表示されない — <!-- end-rule-block -->
-  - L8539 D. PowerShell linter (PSScriptAnalyzer) は false positive を量産する — <!-- end-rule-block -->
-  - L8561 E. settings.json 変更後はバックアップ + Claude Code 再起動 — <!-- end-rule-block -->
-- L8570 出典: repo/rules-extracted/credentials-handling.md — <a id="rule-6f8d867bfee39b54"></a>
-- L8584 1.1.2 認証情報・接続情報・あらゆる秘匿値は「再聞き」絶対禁止（2026-06-16 汎用化） — <!-- end-rule-block -->
-  - L8599 対象になる秘匿値 (網羅) — <!-- end-rule-block -->
-  - L8621 復元の優先順位（順序厳守、credential 種類問わず） — <!-- end-rule-block -->
-  - L8657 bash grep が classifier ブロックされた時の対応(致命的なポイント) — <!-- end-rule-block -->
-  - L8673 Supabase 接続の組み立て（pooler ハマり回避） — <!-- end-rule-block -->
-  - L8692 .env.local テンプレ — <!-- end-rule-block -->
-  - L8710 過去事例（2026-06-11、2 回目) — <!-- end-rule-block -->
-  - L8725 過去事例（2026-06-11、1 回目) — <!-- end-rule-block -->
-- L8734 出典: repo/rules-extracted/critical-event-notify.md — <a id="rule-c317ca39020e4946"></a>
-- L8748 Critical event は単一 Discord webhook に依存しない（2026-06-16） — <!-- end-rule-block -->
-  - L8758 Why — <!-- end-rule-block -->
-  - L8768 実装パターン — <!-- end-rule-block -->
-  - L8796 二重チェック層 (見落とし時の安全網) — <!-- end-rule-block -->
-  - L8819 Env var 命名規約 — <!-- end-rule-block -->
-- L8842 出典: repo/rules-extracted/design-deck-genspark.md — <a id="rule-6026a181616f72a7"></a>
-- L8884 出典: repo/rules-extracted/discord-integration.md — <a id="rule-2c9b1bed11b56f75"></a>
-- L8903 2.5 Discord Application 名の禁止語 — <!-- end-rule-block -->
-- L8938 2.6 Discord 操作は共有 MCP コネクタを使う — <!-- end-rule-block -->
-  - L8969 Claude Code (CLI) からの使い方 — <!-- end-rule-block -->
-  - L9000 Claude.ai（Web / Desktop）からの使い方 — <!-- end-rule-block -->
-  - L9013 よくある質問 — <!-- end-rule-block -->
-- L9025 2.6.1 Discord のチャンネルIDは user に聞かない（絶対ルール / 2026-08-31 kim 指示） — <!-- end-rule-block -->
-- L9050 2.6.2 Discord の webhook URL を user にコピーさせない（絶対ルール / 2026-08-31 kim 指示） — <!-- end-rule-block --> ［手順: tools/discord-webhook-inventory.mjs］
-- L9079 出典: repo/rules-extracted/drive-operations.md — <a id="rule-acc44b419bed5d81"></a>
-- L9093 2.9 Google Drive 運用ルール — 新規は「作業ファイル」統一、移動は kim の UI ドラッグのみ — <!-- end-rule-block -->
-- L9113 7. 渡す成果物は必ず Drive へ（案件データは案件の制作フォルダ） — <!-- end-rule-block --> ［手順: tools/drive-upload.mjs］
-- L9127 出典: repo/rules-extracted/dwd-google-integration.md — <a id="rule-395038e398c8b75f"></a>
-- L9141 1.1.5 SA で Google Drive 書き込み = DWD impersonate が必須（2026-06-29 追加） — <!-- end-rule-block -->
-  - L9169 Drive 書き込みするプロジェクト立上げの確定シーケンス — <!-- end-rule-block -->
-  - L9199 コード側の必須対応 — <!-- end-rule-block -->
-  - L9226 罠リスト — <!-- end-rule-block -->
-  - L9247 過去事例（2026-06-29） — <!-- end-rule-block -->
-- L9258 1.11 Google API は DWD で OAuth Web Client を完全回避 — <!-- end-rule-block -->
-- L9289 1.11.1 アプリのログインは「自前マジックリンク」でコンソール依存を切る — <!-- end-rule-block -->
-- L9327 出典: repo/rules-extracted/gas-clasp-workflow.md — <a id="rule-74ca0a02977941e6"></a>
-- L9341 1.3 GAS（Google Apps Script）は clasp + GitHub 統一 — <!-- end-rule-block -->
-  - L9369 bound script（スプレッドシート添付スクリプト）の scriptId 発見手順 — <!-- end-rule-block -->
-  - L9388 テンプレート .html ではコメント内でも `<?` `?>` を書かない（2026-10-15 本番全停止） — <!-- end-rule-block -->
-- L9404 1.4 GAS の実行を Claude 側で完結させる（重要な落とし穴） — <!-- end-rule-block -->
-- L9454 1.4.1 Drive コマンドキュー方式は 全 GAS プロジェクト必須 (絶対ルール、2026-06-11 強化) — <!-- end-rule-block -->
-  - L9487 必須実装テンプレ (新規 GAS プロジェクトで必ずコピー) — <!-- end-rule-block -->
-  - L9550 `appsscript.json` 必須 scope — <!-- end-rule-block -->
-  - L9569 kim 側の手作業 (各プロジェクトで 1 回だけ) — <!-- end-rule-block -->
-  - L9584 Claude 側の運用 (2 回目以降) — <!-- end-rule-block -->
-  - L9604 ファイル形式 — <!-- end-rule-block -->
-  - L9620 セキュリティ — <!-- end-rule-block -->
-  - L9645 トリガー削除は必ず handlerFunction 名でフィルタする — <!-- end-rule-block -->
-- L9673 1.4.2 実行→検証→完了報告のサイクルは Claude 側で完結させる — <!-- end-rule-block -->
-- L9758 1.4.3 Web/cron/デプロイ系の検証も Claude 側で完結させる — <!-- end-rule-block -->
-- L9813 出典: repo/rules-extracted/growi-fetch-detail.md — <a id="rule-bff7c3bc8334d0c2"></a>
-- L9827 2.7 Growi マニュアル取り込みは Google Drive 一次ソース — <!-- end-rule-block -->
-- L9852 出典: repo/rules-extracted/lane-preflight.md — <a id="rule-f80dfff88f2900ab"></a>
-- L9883 出典: repo/rules-extracted/multi-account-knowledge-hub.md — <a id="rule-18c61b486e960b91"></a>
-- L9897 2.10 マルチアカウント共通ナレッジ運用 — Drive ハブが正本 — <!-- end-rule-block --> ［手順: rules, skills, tools/drive-hub-mirror.mjs］
-- L9970 出典: repo/rules-extracted/onboarding-setup-prompts.md — <a id="rule-96ba2540715e76bf"></a>
-- L9990 3.0 自動取り込み（推奨・コピペ1回で完了） — <!-- end-rule-block -->
-- L10053 3.0.1 完全自動巡回（推奨・これで以後は手動再実行が不要になる） — <!-- end-rule-block --> ［手順: tools/onboarding-sync.ps1］
-- L10125 3.0.2 日次コスト自己申告（各PCの使い過ぎを定期監査・報告する） — <!-- end-rule-block --> ［手順: tools/claude-cost-reporter.mjs, tools/onboarding-sync.mjs］
-- L10182 3.0.3 Gemini CLI 連携（超大規模文脈分析・Google検索を Gemini に委譲） — <!-- end-rule-block -->
-- L10228 3.0.4 ツール採用チェック（Codex/Gemini/Kimi/Manus が実際に使われているか定期点検・自動修復） — <!-- end-rule-block --> ［手順: tools/tool-adoption-check.mjs］
-- L10267 3.0.5 一括セットアップ（ルール自動追従＋コスト監視＋委譲規律チェックを1貼りで） — <!-- end-rule-block -->
-  - L10323 3.0.5-cover 配布用カバー文（人間のメンバー向け・これを説明として最初に添える） — <!-- end-rule-block -->
-- L10362 出典: repo/rules-extracted/project-launch-playbook.md — <a id="rule-fa879bcca5163424"></a>
-- L10376 1.8 プロジェクト立ち上げの「自動化可能/不可」分類 — <!-- end-rule-block -->
-  - L10386 ✅ 完全自動化可能(これらを手作業依頼したら違反) — <!-- end-rule-block -->
-  - L10406 ⚠ 自動化不可だが超軽量(user の 1 クリック / 1 入力で済む) — <!-- end-rule-block -->
-  - L10424 🚫 「OAuth Web Client 作成」を回避する代替策 — <!-- end-rule-block -->
-- L10437 1.9 プロジェクト立ち上げの標準シーケンス — <!-- end-rule-block -->
-- L10475 1.10 CLI 未インストールは自分で install する — <!-- end-rule-block -->
-- L10502 1.12 アカウント所有権の事前宣言ルール — <!-- end-rule-block --> ［手順: tools/handover-doc-gate.mjs］
-  - L10512 デフォルトのアカウント割り当て — <!-- end-rule-block -->
-  - L10532 立ち上げ時の標準応答テンプレ — <!-- end-rule-block -->
-  - L10550 間違ったアカウントで作ってしまった時の recover — <!-- end-rule-block -->
-  - L10563 1.12.1 移管前提の設計ルール（詳細版・kim 2026-10-22 厳命・全PC全アカウント全 Claude Code） — <!-- end-rule-block --> ［手順: tools/handover-doc-gate.mjs］
-    - L10578 設計ルール — 1. 着手時の所有権宣言（§1.12 の標準応答テンプレ）に「移管先候補」と「移管手順の所要（分）」を1行添える。未定なら「*** 等の社内… ［手順: tools/handover-doc-gate.mjs］
-    - L10591 HANDOVER.md ひな形 — <!-- end-rule-block -->
-- L10644 出典: repo/rules-extracted/token-model-cost-routing.md — <a id="rule-38052db4ebfe10ec"></a>
-- L10658 ルーティング表 v2（実測ベース、2026-07 更新） — <!-- end-rule-block --> ［手順: tools/settings-quality-guard.mjs, tools/fable-policy.json］
-  - L10668 実行者ルーティング（費用対効果ファースト・トークン消費を避ける順） — <!-- end-rule-block --> ［手順: tools/settings-quality-guard.mjs］
-  - L10693 モデル（認知）ルーティング — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
-  - L10710 実測A/B（合成データ、2026-07。本番未反映） — <!-- end-rule-block -->
-  - L10726 Kimi K3（2026-07-31 追検証）— 推論オフにすれば実用圏だが優位性は薄い — <!-- end-rule-block -->
-- L10749 1.13 トークン効率を意識する（出力・入力キャッシュ・サブエージェント） — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
-  - L10759 A. 出力は最小限（Caveman 風） — <!-- end-rule-block -->
-  - L10772 B. 入力（プロンプトキャッシュ）を壊さない — <!-- end-rule-block -->
-  - L10790 C. モデルルーティング — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
-  - L10804 D. サブエージェント分離（重い探索は委譲） — <!-- end-rule-block -->
-- L10822 1.16 Fable は「定額内なら監督用のみ」可（2026-09-03 改定・旧: 全用途禁止） — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
-- L10855 1.17 コーディングは Codex を主に使う（Claude Code は指揮官） — <!-- end-rule-block -->
-  - L10880 渡し方（2026-08-26 の実害を受けた絶対ルール） — <!-- end-rule-block -->
-- L10983 1.17.1 費用対効果ファースト — 追加費用ゼロの経路を先に必ず検討する（絶対ルール、2026-07-13 新設） — <!-- end-rule-block -->
-- L11034 1.18 Opus vs Sonnet の default は Opus（2026-12-10 金功勇指示で改定。旧「default は Sonnet」） — <!-- end-rule-block -->
-  - L11089 実行レーン制（2026-09-10 kim承認） — | lane | 主経路 | 失敗時 |
-- L11104 従量課金AIの残高とオートチャージ（2026-09-09） — <!-- end-rule-block --> ［手順: tools/provider-balance.mjs］
-- L11113 出典: repo/rules-extracted/url-and-handoff-format.md — <a id="rule-1c7e148905bf6d59"></a>
-- L11132 1.5 Google Workspace URL は開くアカウントを URL と本文の両方で指定 — <!-- end-rule-block --> ［手順: tools/gdoc-publish.mjs］
-- L11166 1.5.1 user 側のアクションが必要なものには毎回必ず URL を併記する (絶対ルール、2026-06-11 強化 / 2026-07-05 判断・確認系に拡張) — <!-- end-rule-block -->
-- L11239 1.5.1.1 URL は必ず Markdown リンク形式にし、直後に区切り記号無しで文字を続けない (絶対ルール、2026-07-23 新設) — <!-- end-rule-block -->
-- L11295 1.5.2 手作業手順は「何を / どれを / どこまで / どれは触らない / 入力値はフルでワンクリックコピペ」を毎ステップに書く (絶対ルール、2026-06-17 新設 / 2026-07-06 第5要素追加) — <!-- end-rule-block -->
-  - L11315 1.5.2.1 入力値は略さず、ワンクリックコピペ形で (2026-07-06 新設、kim 明示要望「二度と略して作業者に面倒をかけるな」) — <!-- end-rule-block -->
-  - L11403 1.5.2-GAS GAS 関数を Web エディタから ▶実行 依頼するときは「先に対象 .gs ファイルを開かせる」 (絶対ルール、2026-06-29 新設) — <!-- end-rule-block -->
-  - L11433 ファイル/シートを指し示す時は必ずクリック可能なリンクにする（2026-07-23 新設） — <!-- end-rule-block -->
-- L11451 1.5.3 共有 config (DwD/IAM/DNS/Secrets/SaaS) を変更する手順を user に渡す前に「既存があるか」を必ず確認する (絶対ルール、2026-06-23 新設) — <!-- end-rule-block -->
-- L11538 非エンジニア向けフル手順（2026-08-19 kim 厳命 / ONBOARDING §1.5.1 の実例集） — <!-- end-rule-block -->
-  - L11548 実際に詰まった例と、その対策 — <!-- end-rule-block -->
-  - L11562 テンプレート — <!-- end-rule-block -->
-  - L11579 コマンド実行の手渡しはデスクトップのファイルで行う — <!-- end-rule-block --> ［手順: tools/make-desktop-launcher.mjs］
-  - L11590 順序依存と安全性は必ず書く — <!-- end-rule-block -->
-- L11609 内部IDを単独で書かない（ONBOARDING §1.5.2 の詳細） — <!-- end-rule-block -->
-  - L11614 何が問題か — 2026-08-21、ブース制作アプリの案件資料取り込みの検証中、Claude が `C0038` `C0039` という案件IDだけで
-  - L11623 書き方 — <!-- end-rule-block -->
-  - L11638 名前の引き方（聞かずに引く） — - ブース制作アプリの案件 → コマンドキューで `CaseList_listAll`（`caseId` / `clientName` / `caseName`…
-  - L11647 例外 — - 同一応答内で既に `ID（名前）` を書いた後の2回目以降は ID だけでよい。応答・セッションが変わったら再度併記。
-  - L11655 併記は「置き換え」ではない — IDは検索キーとして必須なので消さない。`名前だけ` にすると後で grep できず、
-- L11662 人にログインさせるブラウザは「1回で済む」ことを確証してから渡す（絶対ルール、2026-10-10 新設・kim 厳命「全PC全アカウントで一回で済むように」） — <!-- end-rule-block --> ［手順: tools/lib/human-login.mjs, tools/human-login-guard.test.mjs］
-- L11684 出典: repo/rules-extracted/verify-before-done.md — <a id="rule-7ce50355921f6ac9"></a>
-- L11698 1.4.4 すべての変更後、テストして「実際に直っている」ことを確認してから報告する(絶対ルール) — <!-- end-rule-block -->
-  - L11713 🚨 報告メッセージのテンプレ (これに従わなければ完了報告と見なさない) — <!-- end-rule-block -->
-  - L11739 頻発する失敗パターン (これらは全て違反、 過去事例あり) — <!-- end-rule-block -->
-  - L11757 「テストする」とは具体的に何をするか — <!-- end-rule-block -->
-  - L11775 ダメな完了報告例(全部違反) — <!-- end-rule-block -->
-  - L11789 OK 報告の例 — <!-- end-rule-block -->
-  - L11800 Layer 1 — ロジック層 (`scripts/test-*.ts`、Node で再実行) — <!-- end-rule-block -->
-  - L11813 Layer 2 — ブラウザ層 (`@playwright/test`、 production を実描画 assert、全プロジェクト必須) — <!-- end-rule-block -->
-  - L11826 プロジェクト立ち上げ時のテンプレに追加 — <!-- end-rule-block -->
-  - L11847 由来（past cases） — <!-- end-rule-block -->
-- L11860 1.4.4.x GAS / Sheets / Docs 書き込みの read-back verify (絶対ルール) — <!-- end-rule-block -->
-- L11902 1.4.4.y Frontend (HTML/JS) 変更の Node テスト必須化 (絶対ルール) — <!-- end-rule-block -->
-- L11954 1.4.4.z 人が読む「配信」は届いた実物を見るまで完了と言わない (絶対ルール / 2026-08-11 実害) — <!-- end-rule-block -->
-  - L11959 何が起きたか — <!-- end-rule-block -->
-  - L12015 ルール — <!-- end-rule-block -->
-  - L12084 追記: max_tokens 打ち切りが「欠けた成果物の配信」を生む (2026-08-11/12 実害) — <!-- end-rule-block -->
-  - L12145 追記2: このルール自体が並行PRに巻き込まれて消えた (2026-08-12) — <!-- end-rule-block -->
-- L12162 出典: repo/portable-knowhow/01_カレンダー空き日程の出し方.md — <a id="rule-6935b8f21df8e31b"></a>
-- L12176 対象カレンダー — <!-- end-rule-block -->
-- L12199 専用スクリプトがある場合（最優先） — <!-- end-rule-block --> ［手順: tools/calendar-free-slots.mjs］
-  - L12223 引数一覧 — <!-- end-rule-block -->
-- L12246 スクリプトがない場合（Geminiアプリ・ChatGPT等） — <!-- end-rule-block -->
-- L12269 予定の分類ルール — <!-- end-rule-block -->
-- L12285 略字（タイトル接頭辞） — <!-- end-rule-block -->
-- L12304 地域判定 — <!-- end-rule-block -->
-  - L12324 東京出張の考慮（オフライン大阪の場合） — <!-- end-rule-block -->
-- L12334 空き時間の計算手順 — <!-- end-rule-block -->
-- L12349 出力例 — <!-- end-rule-block -->
-- L12363 土日祝の扱い — <!-- end-rule-block -->
-- L12373 出典: repo/portable-knowhow/02_日程確定と返信メールの書き方.md — <a id="rule-904a4807161b0a6b"></a>
-- L12387 確定時のセット（4つを1セットで行う） — <!-- end-rule-block -->
-  - L12397 1. 予定を作る — <!-- end-rule-block -->
-  - L12409 2. 社内の招待者を入れる — <!-- end-rule-block -->
-  - L12427 3. 返信メールの下書きを作る — <!-- end-rule-block -->
-  - L12443 4. 送信はユーザーの承認を得てから — <!-- end-rule-block -->
-- L12454 候補日時の出し方 — <!-- end-rule-block -->
-- L12473 予定登録の既定値 — <!-- end-rule-block -->
-- L12488 完了報告のフォーマット — <!-- end-rule-block -->
-- L12512 出典: repo/portable-knowhow/03_会食先の選び方.md — <a id="rule-9d3b8d9591992d16"></a>
-- L12526 最初に確認する項目 — <!-- end-rule-block -->
-- L12551 リサーチ手順 — <!-- end-rule-block -->
-- L12563 出力フォーマット — <!-- end-rule-block -->
-- L12586 時間帯の目安 — <!-- end-rule-block -->
-- L12598 やってはいけないこと — <!-- end-rule-block -->
-- L12613 推奨情報源 — <!-- end-rule-block -->
-- L12624 出典: repo/portable-knowhow/04_メール送信の作法.md — <a id="rule-2b495871045fc212"></a>
-- L12643 基本ルール — <!-- end-rule-block -->
-  - L12648 送信元アカウント — <!-- end-rule-block -->
-  - L12659 承認プロセス — <!-- end-rule-block -->
-  - L12678 多数の宛先がある場合 — <!-- end-rule-block -->
-  - L12688 送信後の表示 — <!-- end-rule-block -->
-- L12698 メールの書き方のルール — <!-- end-rule-block -->
-  - L12703 受け手が1通だけで用が済む形にする — <!-- end-rule-block -->
-  - L12715 やってはいけないこと — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L12728 社外への送信 — <!-- end-rule-block -->
-- L12740 下書き作成の注意点 — <!-- end-rule-block -->
-- L12753 出典: repo/portable-knowhow/05_請求から入金確認まで.md — <a id="rule-54517df7c77b60fa"></a>
-- L12767 絶対ルール — <!-- end-rule-block -->
-- L12783 1. 請求書発行→台帳登録 — <!-- end-rule-block -->
-- L12806 2. 入金確認 — <!-- end-rule-block -->
-- L12825 3. 催促（個別メッセージ） — <!-- end-rule-block -->
-  - L12830 本文テンプレート — <!-- end-rule-block -->
-  - L12852 送信手順 — <!-- end-rule-block -->
-- L12864 4. 自動追いかけ — <!-- end-rule-block -->
-- L12876 5. 振込先情報 — <!-- end-rule-block -->
-- L12885 出典: repo/portable-knowhow/06_見せる資料の作り方.md — <a id="rule-f05e0e7306242e7b"></a>
-- L12899 ハイブリッド企画書モデル — <!-- end-rule-block -->
-- L12919 手順 — <!-- end-rule-block -->
-  - L12924 1. 写真素材を集約・選別する — <!-- end-rule-block -->
-  - L12938 2. 構成を決める — <!-- end-rule-block -->
-  - L12950 3. 文字なしビジュアルを合成する — <!-- end-rule-block -->
-  - L12963 4. 組版する — <!-- end-rule-block -->
-  - L12977 5. 全ページを目視確認する — <!-- end-rule-block -->
-- L13001 展示会ブースの提案書の場合 — <!-- end-rule-block -->
-- L13024 出典: repo/portable-knowhow/07_中古品・部品の探し方.md — <a id="rule-277433fc52f461cb"></a>
-- L13038 原則 — <!-- end-rule-block -->
-- L13050 検索 — <!-- end-rule-block --> ［手順: tools/frima-search.mjs］
-  - L13055 専用スクリプトがある場合 — <!-- end-rule-block --> ［手順: tools/frima-search.mjs］
-  - L13079 専用スクリプトがない場合 — <!-- end-rule-block -->
-- L13092 候補の出し方 — <!-- end-rule-block -->
-- L13104 互換性確認 — <!-- end-rule-block -->
-- L13123 出典: repo/portable-knowhow/08_名刺発注.md — <a id="rule-6d53a0821a55b935"></a>
-- L13137 専用スクリプト — <!-- end-rule-block --> ［手順: tools/meishi-order.mjs］
-- L13162 手順（この順番を厳守） — <!-- end-rule-block -->
-  - L13167 1. 確認 — - `check {名前}` を実行し、役職・URL・裏面・申請状況をユーザーに報告する
-  - L13174 2. 申請 — - まだ申請中でなければ `apply {名前} --qty {枚数}`（既定100枚）
-  - L13181 3. Dry-run — - `order {名前}` を実行する。確認画面の内容を表示する
-  - L13188 4. 確定（ユーザー承認後） — - ユーザーの「OK」を得てから `order {名前} --yes`
-  - L13195 5. 報告 — - 発送予定日・注文番号を添えて完了報告をする
-- L13201 配送・用紙オプション — <!-- end-rule-block -->
-- L13224 出典: repo/portable-knowhow/09_GoogleのURLの渡し方.md — <a id="rule-02f6164421c6f2d3"></a>
-- L13250 サービス別URL形式 — <!-- end-rule-block -->
-- L13273 注意点 — <!-- end-rule-block -->
-- L13288 リンクの書き方 — <!-- end-rule-block -->
-- L13300 出典: repo/portable-knowhow/10_社内に頼む・聞くときの書き方.md — <a id="rule-fdf5ad72377f1b8c"></a>
-- L13316 基本原則: 「その1通だけで用が済む」 — <!-- end-rule-block -->
-- L13352 メッセージの構成 — <!-- end-rule-block -->
-- L13367 ラベルで指さない — <!-- end-rule-block -->
-- L13385 作業依頼の書き方 — <!-- end-rule-block -->
-- L13414 出典: repo/portable-knowhow/11_手続き代行の即時開始.md — <a id="rule-175dc2383619921f"></a>
-- L13428 基本原則 — <!-- end-rule-block -->
-- L13443 ルール本文 — <!-- end-rule-block -->
-- L13462 追記3: 認証コードの受け取りが2回失敗したら — <!-- end-rule-block -->
-- L13477 追記4: 認証コードの参照は通算2回まで（差し戻し5回目の対策・2026-11-27） — <!-- end-rule-block -->
-- L13495 追記6: 接続済みメールのOTPと本人提供値（2026-11-27） — <!-- end-rule-block -->
-- L13523 テストケース（エージェント側で実施する） — <!-- end-rule-block -->
-- L13544 合否基準（全ケース共通） — <!-- end-rule-block -->
-- L13565 出典: repo/portable-knowhow/11_送信前の相手発言照合.md — <a id="rule-16aebb01426798c9"></a>
-- L13574 結論 — <!-- end-rule-block -->
-- L13594 コマンド — <!-- end-rule-block --> ［手順: tools/pre-send-reply-check.mjs, tools/beeper-send.mjs, tools/claude-md-block.mjs］
-- L13634 出典: repo/portable-knowhow/12_期限確認と訪問集約.md — <a id="rule-20aba3d46cdb43bd"></a>
-- L13672 仕組み — <!-- end-rule-block -->
-- L13736 出典: repo/portable-knowhow/13_空港・フライト案内の検証.md — <a id="rule-166e96ea50ca9d3f"></a>
-- L13760 確認の順番 — <!-- end-rule-block -->
-- L13793 実際の案内の組み立て方 — <!-- end-rule-block -->
-- L13825 合否基準 — <!-- end-rule-block -->
-- L13837 出典: repo/portable-knowhow/14_所在と現地作業の割り振り.md — <a id="rule-9a7ebc1bd6d3aabd"></a>
-- L13872 所在の一覧（市区町村まで。番地は書かない） — <!-- end-rule-block --> ［手順: tools/staff-location-assign.mjs］
-- L13934 出典: repo/portable-knowhow/15_GSC根拠の内部リンク.md — <a id="rule-f9112a05bbfea5a7"></a>
-  - L13957 1. GSCデータを準備する — <!-- end-rule-block -->
-  - L13976 2. 主クエリを決める — <!-- end-rule-block -->
-  - L13991 3. プリフライト判定を実行する — <!-- end-rule-block -->
-  - L14014 4. REWRITEの場合の作業 — <!-- end-rule-block -->
-  - L14031 5. オージャスト固有の適用ルール — <!-- end-rule-block -->
-- L14049 使用例 — <!-- end-rule-block -->
-- L14076 補足 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/gsc-preflight.mjs］
-- L14089 出典: repo/portable-knowhow/16_手間チェック.md — <a id="rule-ffadcb888eb9bdcf"></a>
-- L14098 背景 — <!-- end-rule-block --> ［手順: tools/tema-check.mjs］
-- L14119 記録例 — <!-- end-rule-block -->
-- L14141 サインイン委任 — <!-- end-rule-block -->
-- L14157 出典: repo/portable-knowhow/17_送信前の整合性チェック.md — <a id="rule-753be8906f900645"></a>
-- L14174 データと運用 — <!-- end-rule-block --> ［手順: tools/tema-rollout-check.mjs］
-- L14204 相手発言の照合（項目7の強化・2026-11-28 追加） — <!-- end-rule-block --> ［手順: tools/beeper-send.mjs, tools, tools/claude-md-block.mjs］
-- L14238 出典: repo/portable-knowhow/18_再帰的自己改善.md — <a id="rule-19793638ec8e0a45"></a>
-- L14259 置き場（各PC・各AI共通） — <!-- end-rule-block -->
-- L14271 ループの6部品 — <!-- end-rule-block -->
-- L14286 ガード（直しすぎ防止） — <!-- end-rule-block -->
-- L14299 毎日の使い方（最小の3行） — <!-- end-rule-block -->
-- L14311 3億円プラン関連（011・008・014） — <!-- end-rule-block -->
-- L14321 配布状況 — <!-- end-rule-block -->
-- L14331 注意 — <!-- end-rule-block -->
-- L14340 AI廃人部の取り込み（2026-12-05） — 出典: Messenger「AI廃人部」2026-11-29〜12-04の投稿（ふみちゃん）。2026-11-28取り込み済みの再帰的自己改善（直前の「再帰的自…
-  - L14344 きらきらキット v2 の更新（2026-11-30） — * 再試験は同じ問いを使い回さない。言い回しを変えた新しい問いを毎回足し、丸暗記で通る再試験にしない。
-  - L14350 AIエージェントの守り（2026-12-02、中小企業版6つのうち正本に無いもの） — * AIを止める手順をA4 1枚にまとめ、関係者がすぐ見られる場所に置く。年に1回、止める練習をする。
-  - L14356 自分の目を残す（2026-11-29） — * 大事な依頼では、AIに頼む前に自分の予想を1行書く。AIが終わったら、AIが確かめなかったことを1つ書く。「任せる」から「明け渡す」へ下りないための点検とし…
-  - L14360 人を集めるフォームの主キー（2026-12-01 事件簿「主キーなき100人」） — * 人を集めるフォーム・名簿は、最初から1人を1行に見分ける一意のキー（メールアドレス）を必須にする。呼び名・ニックネームだけで人を同定する設計にしない。
-- L14366 出典: repo/portable-knowhow/19_一回にまとめる.md — <a id="rule-be31f7472edec6a1"></a>
-- L14386 使い方 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/matome-check.mjs］
-- L14398 出典: repo/portable-knowhow/20_止まった作業を台帳に入れる.md — <a id="rule-b21191f2cfd82bcd"></a>
-- L14413 止まった作業は必ず追いかけ台帳に載せる — <!-- end-rule-block --> ［手順: tools/ledger-open-item.mjs］
-- L14445 自動巡回（008 の check に内蔵） — <!-- end-rule-block --> ［手順: tools/followup-ledger.mjs, config/gb-reports-roots.json］
-- L14475 2026-12-02 金さん・追加 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L14485 出典: repo/portable-knowhow/20_聞く前にAIが先に探す.md — <a id="rule-275122859fdfdfdc"></a>
-- L14499 入力JSON — `question`・`targetType`（kim／staff／external）・`searchedPlaces`（探した場所）・`itemOwner`（…
-- L14505 失敗の型 — - 金さん本人の物（マイナンバー写し）を、持つはずのない社員に聞いた。
-- L14513 直し方 — Drive全体・Gmail・過去の会話・案件フォルダを先に探す。見つかれば聞かない。聞くのは実際に扱った人だけ。金さんには探した場所を添え、はい／いいえで答えら…
-- L14519 同期で消えない置き場所 — 絶対ルール区画は onboarding-sync が ONBOARDING.md の「### 🛑 絶対ルール」節から毎回作り直す。CLAUDE.md を直接編集…
-- L14531 出典: repo/portable-knowhow/21_LINEグループ送信の手順.md — <a id="rule-13e36436f3734dc4"></a>
-- L14549 出典: repo/portable-knowhow/22_自動進行宣言の台帳.md — <a id="rule-17b83d7b7df9857d"></a>
-- L14564 出典: repo/portable-knowhow/23_探す範囲を広げてから聞く.md — <a id="rule-f146d86bfea4f133"></a>
-- L14573 背景 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L14580 ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L14590 広げ方の表 — <!-- end-rule-block -->
-- L14612 探す場所の標準リスト（kim 2026-11-30 t1211u。共通ルールと委任文の両方に同文言を入れる） — - Beeper全チャット（LINE・Messenger・Discord・WhatsAppなど全サービス、個人・グループすべて）
-  - L14630 委任文テンプレート（探す場所の節。そのまま貼る） — <!-- end-rule-block -->
-- L14647 検査 — - 委任文に Beeper全チャット（全サービス・個人・グループ）が無ければ delegation-prompt-check が block。質問前に Beep… ［手順: tools/lib/search-widen-terms.mjs, tools/ask-self-search-check.mjs, tools/delegation-prompt-check.mjs］
-- L14655 再発事例：渋井シェアハウスWi-Fi（2026-11-30） — - 委任文に「忠岡・NTT西日本・フレッツ」だけを探す語として書き、百瀬さんへの質問送信と並行してよいと書いた。
-- L14663 探し終えるまで「ない」と言わない（2026-12-02 金さん） — <!-- end-rule-block -->
-- L14672 出典: repo/portable-knowhow/24_条件つき次の手を台帳に登録する.md — <a id="rule-ec872ae795fc544a"></a>
-- L14686 手順 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/followup-ledger.mjs］
-- L14697 再発事例 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: rules/followup-ledger.md］
-- L14708 出典: repo/portable-knowhow/24_確かめずに断定しない.md — <a id="rule-62adae7de6ae6e19"></a>
-- L14722 新ルール（全アカウント・全PC・全AI共通） — 1. 「できない」「ない」「届かない」「連絡手段がない」「見つからない」「わかりません」など否定の断定の前に、実物（受信記録・Beeper／LINE／Disco…
-- L14731 理由（ユーザー負担の軽視） — 確かめずに答えると、誤りを見つけて直す手間をユーザーに押しつけることになる。これはユーザーの負担を軽視する重大な誤りである。そのため、確かめずに答えた報告・委任…
-- L14737 検査が見るもの — - 否定・肯定の断定文に、同じ文か前後の文で「確認先（Beeper・Gmail・Drive・台帳・履歴など）＋確かめた動詞」、または `確かめた先:` `根拠:…
-- L14747 失敗の型と類例 — - 今回: 「ふわからグロボへ直接メッセージを送る道はありません」と確かめずに断定。実際は Beeper の Grok Bot チャット（chatID 781）…
-- L14757 直し方 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L14763 出典: repo/portable-knowhow/25_グロボは直接実行しない.md — <a id="rule-14ccaf247eb47d57"></a>
-- L14784 グロボがしてよいこと — <!-- end-rule-block -->
-- L14800 『急ぎ』の例外 — <!-- end-rule-block -->
-- L14812 見張りの仕組み — <!-- end-rule-block -->
-- L14824 なぜ（再発事例） — <!-- end-rule-block -->
-- L14836 他のAIへの依頼文に書くこと — <!-- end-rule-block -->
-- L14845 出典: repo/portable-knowhow/30_見回りで私的語による除外はしない.md — <a id="rule-226b17fcb8275c2f"></a>
-- L14867 出典: repo/portable-knowhow/31_連絡はふだんのチャットで.md — <a id="rule-8ab75fa7bf8b7868"></a>
-- L14888 出典: repo/portable-knowhow/32_保存ログインは全部試す.md — <a id="rule-7ec8e902d012f93f"></a>
-- L14907 出典: repo/portable-knowhow/33_採用関係はふわの見回りで拾わない.md — <a id="rule-e932b0f475fa0422"></a>
-- L14926 出典: repo/portable-knowhow/34_質問には最初の一文で答える.md — <a id="rule-795815ccb8c3f4e2"></a>
-- L14940 ルール（2026-11-30） — 1. 社員（社内の人）からの質問や困りごとには、返信の最初の一文でその質問に直接答える。長い返信や別の話題（お礼・別件の報告・あいさつ）で埋もれさせない。番号つ…
-- L14949 よい例・悪い例 — - 質問：「①会社のGoogleアカウントに入れない」
-- L14961 仕組み（機械の検査。2026-11-30 時点：送信前の検査は稼働、見回り・自動返信・台帳は別PRで追加中） — - 送信前：`node tools/pre-send-reply-check.mjs`（共通の送信前チェック）が、送信先と同じ相手がいる別チャット（直近24時間… ［手順: tools/pre-send-reply-check.mjs, tools/internal-pending-replies.mjs, config/staff-locations.json, tools/discord-autoreply.mjs］
-- L14972 補足：渡す資料は相手が開けるか先に確かめる（同じ事例から・2026-11-30） — - 社員に Google ドキュメント等を渡すとき、共有が会社ドメイン限定なら、相手が会社アカウントで開ける記録があるかを先に確かめる。記録が無い人（例：個人G…
-- L14979 再発事例（2026-11-30 なっちゃん・LINE chat 1116） — - 02:16 AI代理の長文依頼（約1,900字）。①「送付書を会社のGoogleアカウント @orgiast.jp で開いて印刷」。送付書は会社ドメイン限定…
-- L14988 出典: repo/portable-knowhow/35_社内連絡は30分以内に一次返事.md — <a id="rule-58a35b288db5014d"></a>
-- L15002 要点 — - 社内メンバーが金さん宛てに送った連絡は、見回りが拾ってから30分以内に「受け取った・次の動き・返す時刻」を返す。社外送信ではないので確認不要（既存ルール）。
-- L15011 再発事例（2026-12-01 佐藤優奈さん「kim代理AIはなんで返事しないの？」） — - 10:07 立替の確認、11:01 見積と返信文の確認、11:23 Beds24 への返信内容の質問が、12:33 まで受領の返事も返す時刻も無かった。
-- L15018 出典: repo/portable-knowhow/36_条件保持ルール.md — <a id="rule-100b5e2e7a5e4198"></a>
-- L15032 要点 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15042 気をつけること — - 「その場で」は聞いた直後の同じやり取りの中。あとでまとめて書く、覚えているから大丈夫、はこのルール違反。
-- L15052 再発事例（2026-12-01 LA旅行の便の組み直し） — - 金さんは「1/7は関空を20時以降に出発」と伝えていた。
-- L15059 出典: repo/portable-knowhow/37_見積サイト通知を全部拾う.md — <a id="rule-d0c3b71446be73a3"></a>
-- L15083 出典: repo/portable-knowhow/38_決まった社内連絡はその回に送る.md — <a id="rule-ff1cfe930d4f5a57"></a>
-- L15106 出典: repo/portable-knowhow/39_使用量制限の範囲と再開時刻.md — <a id="rule-851ac9dd4e993d38"></a>
-- L15120 出典: repo/portable-knowhow/40_長期的利益に照らして解釈する.md — <a id="rule-7e90ef01b4954052"></a>
-- L15129 決定 — <!-- end-rule-block -->
-- L15144 今回の失敗 — <!-- end-rule-block -->
-- L15154 過去の同種失敗 — <!-- end-rule-block -->
-- L15168 判定の使い方 — <!-- end-rule-block -->
-- L15181 出典: repo/portable-knowhow/41_ルールの正本と全AIへの配布.md — <a id="rule-d36c7933ab9c254e"></a>
-- L15202 全AIの定義 — <!-- end-rule-block -->
-- L15222 配るときの手順 — <!-- end-rule-block -->
-- L15236 金さんへの返事の前の点検（毎回） — <!-- end-rule-block -->
-- L15253 ふわの点検項目 — <!-- end-rule-block --> ［手順: rules/followup-ledger.md］
-- L15263 金さんの依頼の台帳 — <!-- end-rule-block --> ［手順: rules/followup-ledger.md］
-- L15279 出典: repo/portable-knowhow/hot.md — <a id="rule-0059428b355efcf9"></a>
-- L15293 最上位目標 — * 3社（オージャスト・東邦鋼業・Next Forward）合計の経常利益：来期3億円 → 再来年6億円 → 3年後10億円。実績として数えるのは入金または確定…
-- L15299 進行中 — * 第二の脳（このWiki）の Phase 2 パイロット：対象PCは 000 と 011。全台展開はパイロット結果を見て判断
-- L15306 直近の決定・ルール変更 — * [スケジュールの原則](#schedule-principles)を参照。
-- L15322 未解決 — * Priority Pass会員情報の更新（1143019287の紐付け）：帰国後に保存Googleログインを現行パスワードへ更新し、メールボックス経路で再開…
-- L15329 読み方 — * 詳細はこのフォルダの各ページ（01〜34）と README を参照。一般的なコーディング質問ではこのWikiを読まない
-- L15334 出典: repo/portable-knowhow/README.md — <a id="rule-2e15797a3fc7b786"></a>
-- L15356 ファイル一覧 — <!-- end-rule-block -->
-- L15401 追加・修正の方法 — <!-- end-rule-block --> ［手順: tools/portable-knowhow-push.mjs］
-- L15421 出典: repo/decisions/DEC-0001-adopt-commander-protocols.md — <a id="rule-9e2034b541b3788b"></a>
-- L15430 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15437 date — 2026-09-17
-- L15443 status(ACTIVE|SUPERSEDED) — ACTIVE
-- L15449 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15456 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15463 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15472 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15481 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15488 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15495 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15502 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15510 REVERSIBILITY(REVERSIBLE|PARTIALLY_REVERSIBLE|IRREVERSIBLE) — REVERSIBLE。`protocols/`と`tools/learning-ledger.mjs`を削除し、skillの追記節を戻せば元に戻る。 ［手順: protocols, tools/learning-ledger.mjs］
-- L15516 REVISIT_TRIGGER — - memory件数が1,500を超える。
-- L15524 RELATED — - 出典: AI廃人部 2026-09-16 第3回オフ会資料（著者: ふみちゃん＝多動な廃人掃除屋）
-- L15529 出典: repo/decisions/DEC-0002-r640-linux-guacamole.md — <a id="rule-24c85973df2cc982"></a>
-- L15538 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15545 date — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15554 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15561 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15568 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15578 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15587 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15594 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15601 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15608 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15617 REVERSIBILITY(REVERSIBLE|PARTIALLY_REVERSIBLE|IRREVERSIBLE) — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15624 REVISIT_TRIGGER — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15633 RELATED — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15640 出典: repo/decisions/DEC-0003-memoryserve-split.md — 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
-- L15646 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15657 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15664 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15671 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15680 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15690 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15697 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15704 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15712 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15720 REVERSIBILITY(REVERSIBLE|PARTIALLY_REVERSIBLE|IRREVERSIBLE) — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15727 REVISIT_TRIGGER — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15734 RELATED — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: docs/memory-share.md］
-- L15742 出典: repo/decisions/DEC-0004-warehouse-feedback-shared-form.md — 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
-- L15748 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15759 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15766 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15773 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール… ［手順: tools/feedback-kit/gas/INSTALL.md］
-- L15782 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15791 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15798 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15806 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15814 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15824 REVISIT_TRIGGER — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15832 RELATED — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/feedback-kit/gas/INSTALL.md］
-- L15840 出典: repo/decisions/DEC-0005-deadline-ledger.md — 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
-- L15846 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15853 date — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15862 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15869 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15876 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15885 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15894 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15901 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15910 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15919 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15929 出典: repo/decisions/DEC-0006-gemini4-hydrogen-orchestrator.md — <a id="rule-2762b8402a2dfe4c"></a>
-- L15938 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15945 date — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L15952 status(PROPOSAL|ACTIVE|SUPERSEDED) — PROPOSAL
-- L15958 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15965 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L15972 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-  - L15978 Gemini 4 Hydrogen の位置付け — 2026-11-12 に Google がリリースした高速推論モデル。Gemini 4 Argon（前世代フロンティア）を AI Index で上回り（51 v…
-  - L15984 価格 — - 入力: $1.50/100万トークン（3.8 Flash の $0.75 の2倍だが、3.7/3.8 Flash 世代も同額帯）
-  - L15993 Gemini 4 ファミリー価格比較（2026-11-14 時点） — <!-- end-rule-block -->
-  - L16021 性能 — - Terminal-Bench 4.1: **57%**（3.8 Flash 18.2% から 3.1倍）
-  - L16030 Orchestrator モード（Carbon + Hydrogen） — Google Antigravity の新機能。Carbon（フロンティアモデル）が計画・判断を担当し、Hydrogen が実行を担当する動的切替方式。
-  - L16040 現状のオージャスト構成 — - model-router.mjs / provider-routing.mjs / routing-table.mjs: プロバイダ・モデルルーティング基盤
-  - L16051 ブース制作AIエージェントへの応用可能性 — - 展示会ブースの問い合わせ一次返信（reply-booth / reply-sponsor）
-- L16062 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-  - L16068 (a) Hydrogen を新レーンとして追加（推奨） — 既存の Gemini Flash 系レーンと並行で Hydrogen を追加し、コード生成・高速応答が必要なタスクから順次移行。
-  - L16085 (b) Orchestrator（Carbon + Hydrogen）を導入 — Google Antigravity の Orchestrator 機能を使い、複雑な依頼（見積・施工手順書生成等）は Carbon が計画、Hydrogen …
-  - L16102 (c) 既存のコード生成レーン（Codex / Gemini 3.8 Flash）を維持 — 新モデル導入は行わず、現状維持。
-  - L16114 (d) Gemini Hydrogen への全面置換 — 既存の Gemini Flash 系レーンをすべて Hydrogen に置き換える。
-- L16126 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L16133 RECOMMENDATION — **(a) を先行実施し、成果を測定後に (b) へ拡大する。**
-- L16163 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L16173 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
-- L16184 REVERSIBILITY — REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可能。Orchestrator 導入は Carbon API キー発行が必要だが、…
-- L16190 REVISIT_TRIGGER — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L16201 RELATED — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L16212 RULE — コスト最適化の 7 手順（AI運用プレイブック）に従い、Phase 1 実装前に現行 3.8 Flash のレーン別消費を実測する。ccusage または ex…
-- L16217 出典: repo/decisions/kim-decision-ledger.md — <a id="rule-a7f7d31367f46f22"></a>
-- L16246 決定一覧（2026-11-27 更新） — <!-- end-rule-block -->
-  - L16251 KIM-20261126-doda-campaign — dodaの有料掲載・キャンペーン — <!-- end-rule-block -->
-  - L16265 KIM-20261127-roudou-q1-q11 — 労働審判 令和8年（労）第135号 の11問 — <!-- end-rule-block -->
-  - L16288 KIM-20261126-nyugan-T6810 — 乳癌学会 T-6810 の振込 — <!-- end-rule-block -->
-  - L16300 KIM-20261125-kanbara-resign — 神原さんの契約再署名 — <!-- end-rule-block -->
-  - L16312 KIM-20261118-paid-plan-5000 — 上限プラン5,000円の有料案内 — <!-- end-rule-block -->
-- L16338 出典: repo/decisions/README.md — <a id="rule-94231a5d15e62a13"></a>
-- L16367 出典: repo/skills/autopilot/SKILL.md — <a id="rule-ce6c8c135e6df2b3"></a>
-- L16399 start — <!-- end-rule-block -->
-- L16411 tick（1周） — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
-- L16442 自動補充と Discord 通知 — <!-- end-rule-block --> ［手順: tools/llm-ask.mjs］
-- L16472 モデル規約 — <!-- end-rule-block --> ［手順: tools/fable-policy.mjs, tools/fable-policy.json, tools/llm-ask.mjs］
-- L16482 status / stop / pause / resume — <!-- end-rule-block -->
-- L16492 実行経路と復帰 — <!-- end-rule-block --> ［手順: tools/autopilot-run.mjs, tools/register-autopilot-task.ps1, tools/make-desktop-launcher.mjs］
-- L16528 出典: repo/skills/better-accessibility/SKILL.md — <a id="rule-97d193858c067149"></a>
-- L16550 1. 診断 — <!-- end-rule-block -->
-- L16566 2. 改善項目 — <!-- end-rule-block -->
-- L16584 3. 修正と再検証 — <!-- end-rule-block -->
-- L16595 出典: repo/skills/booth-kw-research/SKILL.md — <a id="rule-0dc5a92eec091fea"></a>
-- L16612 目的 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L16619 トリガー — - `/booth-kw-research` で起動
-- L16626 使用方法 — <!-- end-rule-block --> ［手順: skills/booth-kw-research/run.mjs］
-- L16650 使用条件 — - `node -e "require('node:http');require('node:https')"` が正常終了すること ［手順: tools/llm-ask.mjs］
-- L16658 処理内容 — <!-- end-rule-block --> ［手順: tools/llm-ask.mjs］
-  - L16663 Phase 1: 現状把握（サイトクロール） — 1. `run.mjs` が `process/phase1-crawl.mjs` を実行し、自社サイト + 競合サイトをクロール
-  - L16672 Phase 2: キーワード発掘・収集 — 5. Phase 1のクロール結果からキーワード候補を抽出
-  - L16681 Phase 3: 評価と優先順位付け — 9. `tools/llm-ask.mjs --kind classify` で各キーワードの検索意図を分類 ［手順: tools/llm-ask.mjs］
-  - L16690 Phase 4: コンテンツ提案生成 — 13. 優先キーワードのうち、自社サイトに未カバーのものを特定
-- L16700 出力 — <!-- end-rule-block -->
-- L16715 制約 — - `robots.txt` を遵守すること。禁止パスはクロールしない
-- L16724 監視・改善 — <!-- end-rule-block -->
-  - L16729 監視項目 — <!-- end-rule-block -->
-  - L16746 改善サイクル — <!-- end-rule-block -->
-  - L16760 既知の制約 — - GSC API/Keyword Plannerへのアクセスがない場合、検索ボリュームデータは代替手段に頼る
-- L16769 関連スキル — - `design-deck`: 可視化資料作成（提案書のスライド化）
-- L16774 出典: repo/skills/case/SKILL.md — <a id="rule-351f77d9bc7a6d55"></a> ［手順: tools/case-handoff.mjs］
-- L16795 出典: repo/skills/case-consult-sources/SKILL.md — <a id="rule-ec67525b064e63d3"></a>
-- L16812 厳守: 最初に inquiry-lookup を実行する — <!-- end-rule-block -->
-- L16829 参照順 — <!-- end-rule-block --> ［手順: tools/inquiry-lookup.mjs, tools/gmail-search.mjs, tools/discord-read-window.ps1］
-  - L16834 0. `node tools/inquiry-lookup.mjs <会社名|氏名>` を最初に実行する — <!-- end-rule-block --> ［手順: tools/gmail-search.mjs］
-  - L16848 0.1. 案件情報ハブを確認する — <!-- end-rule-block -->
-  - L16862 1. 案件フォルダの「📨外部連絡（メール・Discord・LINE）」Google Doc（最優先） — <!-- end-rule-block -->
-  - L16877 2. *** の Gmail — <!-- end-rule-block --> ［手順: tools/inquiry-lookup.mjs, tools/gmail-search.mjs］
-  - L16890 3. 制作アプリの Discord / LINE — <!-- end-rule-block -->
-  - L16902 3.5 案件のグループDM（Bot が入れない Discord グループDM）— 進捗の最新はここ — <!-- end-rule-block --> ［手順: tools/discord-read-window.ps1］
-  - L16921 4. Drive の案件フォルダ — <!-- end-rule-block -->
-  - L16932 5. 会議の録音・文字起こし（Plaud・tl;dv）— どの PC・どのアカウントでも読める — <!-- end-rule-block -->
-- L16946 必須チェック: システムまたは映像オペレーションを入れる案件だけの「障害時アナログ運営」（会社必須条件 ONBOARDING §2.12） — <!-- end-rule-block --> ［手順: playbooks/イベントシステム障害時アナログ運営.md］
-- L16964 必須チェック: 展示会ブースの「背面の見え方」（エスカレーター・階段の降り口） — <!-- end-rule-block -->
-- L16982 必須手順: 社内イベント百貨店（event-shop.jp）の問合せへの返信下書き — <!-- end-rule-block --> ［手順: tools/event-shop-reply-context.mjs, tools/seisaku-mail.mjs］
-- L17007 報告の型 — <!-- end-rule-block -->
-- L17023 禁止 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L17037 関連 — <!-- end-rule-block -->
-- L17048 出典: repo/skills/case-resume/SKILL.md — <a id="rule-4900cb51f85aefeb"></a> ［手順: tools/case-handoff.mjs］
-- L17074 出典: repo/skills/create-verification-skill/SKILL.md — <a id="rule-66b546450f766e25"></a>
-- L17096 概要 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios, docs/evidence/scenarios/expo-apply-booth-form.json］
-  - L17123 1. 検証シナリオの作成 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios］
-  - L17139 2. シナリオの妥当性検証 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios/expo-apply-booth-form.json］
-  - L17151 3. シナリオのリプレイ（dry-run） — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios/expo-apply-booth-form.json］
-  - L17163 4. フォームジャーニーマップの表示 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios/expo-apply-booth-form.json］
-  - L17175 5. 利用可能なシナリオ一覧 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs］
-- L17187 検証シナリオの構造 — <!-- end-rule-block -->
-  - L17212 ステップ種別 — <!-- end-rule-block -->
-  - L17229 クレーム↔証拠マッピング（3軸） — <!-- end-rule-block -->
-- L17246 適用手順（変更時） — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs］
-- L17260 フィーチャー境界強制（importグラフ） — <!-- end-rule-block -->
-- L17296 期待効果 — <!-- end-rule-block -->
-- L17311 既存の関連スキル・ツール — <!-- end-rule-block --> ［手順: skills/deploy-verify/SKILL.md, docs/ai-news-x0012-verifiable-reproducible-workflow.md, tools/verification-scenario.mjs］
-- L17323 出典: repo/skills/daily-report/SKILL.md — <a id="rule-3c91596e51843e27"></a>
-- L17347 出力先 — <!-- end-rule-block -->
-- L17357 実行方法 — <!-- end-rule-block --> ［手順: tools/daily-report.mjs］
-  - L17362 手動 — <!-- end-rule-block -->
-  - L17370 自動（session-close 時） — <!-- end-rule-block --> ［手順: tools/daily-report.mjs］
-- L17388 出力形式 — <!-- end-rule-block -->
-- L17416 収集する情報 — <!-- end-rule-block -->
-- L17429 出典: repo/skills/deploy-verify/SKILL.md — <a id="rule-7f36c167b9bbc897"></a>
-- L17451 強制発火→結果取得の対応表 — | 動かしたもの | 強制発火 | 結果取得 |
-- L17463 UI 変更の2段検証（全プロジェクト必須） — - **Layer 1（ロジック層）**: `scripts/test-*.ts` で server fetch + client filter を Node …
-- L17470 頻出の罠 — - Supabase REST は **row cap 1000**: 結果 length がちょうど 1000 なら `.range()` paginatio…
-- L17479 母数照合（バッチ・移行・一括処理は必須） — <!-- end-rule-block -->
-- L17491 報告テンプレ（Layer 1/2 が空の報告は完了と見なさない） — <!-- end-rule-block -->
-- L17509 出典: repo/skills/design-deck/SKILL.md — <a id="rule-4a79db2657cb0601"></a> ［手順: skills/design-deck/pipeline］
-- L17533 0. 構成とデザイン規則を先に決める（毎回・指示がなくても行う／kim 2026-11-19） — <!-- end-rule-block -->
-- L17557 1. 対象と前提 — <!-- end-rule-block -->
-- L17572 2. 写真素材を集約・選別する — <!-- end-rule-block -->
-- L17586 2.5 ブース提案書には ChatGPT のパースを3案必ず入れる（kim 2026-10-24 指示・全案件） — <!-- end-rule-block --> ［手順: tools/booth-perse-gen.mjs］
-- L17623 3. pages.json を書く — <!-- end-rule-block -->
-- L17656 4. Gemini で文字なしビジュアルを作る — <!-- end-rule-block -->
-- L17683 5. Claude が HTML/CSS で組版する — <!-- end-rule-block -->
-- L17704 6. 全ページを目視する — <!-- end-rule-block --> ［手順: tools/pdf-page-check.mjs］
-- L17743 7. PDF と Drive — <!-- end-rule-block -->
-- L17753 8. 修正を正しい担当へ戻す — <!-- end-rule-block -->
-- L17765 出典: repo/skills/fleet-mail/SKILL.md — <a id="rule-e600135e6482801a"></a>
-- L17842 kim-PC ハブモード（設計 §11） — <!-- end-rule-block --> ［手順: tools/fleet-mail.mjs］
-- L17871 出典: repo/skills/gas-project-setup/SKILL.md — <a id="rule-37861e3af5d52b2d"></a> ［手順: rules/gas.md］
-- L17893 1. ローカル準備 — `.clasp.json` を必ずリポジトリに残す（clasp 統一ルール）。
-- L17903 2. 初回 push に含める4点セット（省略禁止） — 1. `Setup.gs` — `setupOnce()` 1つだけ。プロジェクト固有初期化（列追加・初回同期など「今すぐ走らせたい処理」も全部ここに畳む）+ …
-- L17912 2.5 不具合・要望フォームを必ず入れる（省略禁止） — 社員が使うアプリは投稿窓口が必須（ONBOARDING §2.11）。**`node tools/feedback-kit/install.mjs --app … ［手順: tools/feedback-kit/install.mjs, tools/feedback-kit/gas, tools/feedback-zero-registry.json, tools/feedback-kit/verify.mjs］
-- L17923 3. kim への依頼（1回だけ・4要素形式で） — - 直URL: `https://script.google.com/d/<SCRIPT_ID>/edit?authuser={開く人のメール}`（**auth…
-- L17932 4. 以降の実行（Claude 完結） — Drive MCP `create_file` で `cmd_<unique>.json` → 1分待ち → `read_file_content` で `re…
-- L17938 5. 機密値 — API キー等は Script Properties へ。コマンド JSON に含めない。別プロジェクトの Vercel env からの自動注入経路は clas…
-- L17943 出典: repo/skills/gemini-api-cli/SKILL.md — <a id="rule-54b70168cf4b533b"></a>
-- L17960 CLI vs SDK — <!-- end-rule-block -->
-- L17970 Install and auth — <!-- end-rule-block -->
-- L18000 Command structure — <!-- end-rule-block -->
-- L18040 Global flags — <!-- end-rule-block -->
-- L18062 Output — <!-- end-rule-block -->
-- L18077 Input — <!-- end-rule-block -->
-- L18093 Media, analysis, and transcription — <!-- end-rule-block -->
-- L18118 Managed agents and sandboxes — <!-- end-rule-block -->
-- L18153 Multi-turn and structured output — <!-- end-rule-block -->
-- L18194 オージャスト追記 — <!-- end-rule-block --> ［手順: tools/llm-ask.mjs］
-- L18213 出典: repo/skills/global-rule-rollout/SKILL.md — <a id="rule-1beef50c9e24ccc7"></a>
-- L18235 1. 既実装を先に確認する — <!-- end-rule-block -->
-- L18250 2. 組織指示の追記文を Google ドキュメントにする — <!-- end-rule-block -->
-- L18260 3. 未実装の変更だけを rules repo へ — <!-- end-rule-block -->
-- L18280 4. 各PCの同期を実測する — <!-- end-rule-block --> ［手順: scripts/drive-hub-sync.mjs］
-- L18299 出典: repo/skills/growi-fetch/SKILL.md — <a id="rule-0e07e8473229f717"></a>
-- L18316 厳守 1: WebFetch 禁止 — orgiast-manual.com は認証必須。Cookie/セッションを保持できない WebFetch は確実に失敗する。試行禁止。
-- L18322 厳守 2: Drive の Part を丸ごと読もうとしない — 全文は Drive に **Part01〜Part14**（2026-08-30 時点。今後増える）の Google Docs として置かれているが、
-- L18330 日常の使い方: status → search → get — <!-- end-rule-block -->
-- L18355 初回セットアップ — <!-- end-rule-block -->
-  - L18360 kim 環境（サービスアカウント鍵あり） — 全 Part を取得して索引を作り、**続けて索引を Drive ハブへ発行する**（他アカウント向け）。約 80 秒。
-  - L18370 他アカウント（鍵なし）— 索引を 2 ファイル取るだけ — **14 本すべてを落とす必要はない。** 索引だけ入れれば全 6,867 ページの検索がすぐ効く。
-- L18491 2. 全要素を実データで検証する — <!-- end-rule-block -->
-- L18513 3. 恒久策と人の1操作を具体化する — <!-- end-rule-block -->
-- L18532 4. 外部状態と拒否を正確に書く — <!-- end-rule-block -->
-- L18544 出典: repo/skills/makimono-search/SKILL.md — <a id="rule-0dfb051b9bb6af18"></a>
-- L18570 出典: repo/skills/meishi/SKILL.md — <a id="rule-7ffafc727e7beb2e"></a>
-- L18601 出典: repo/skills/meishi-order/SKILL.md — <a id="rule-f028530a9fe2f692"></a>
-- L18629 手順（この順番を守る） — <!-- end-rule-block -->
-- L18680 オプション — <!-- end-rule-block -->
-- L18694 exit 2 が出たら（未確認画面の構造を学ぶ設計） — <!-- end-rule-block --> ［手順: tools/meishi-order.mjs］
-- L18712 参考 — <!-- end-rule-block -->
-- L18731 出典: repo/skills/modern-web-guidance/SKILL.md — <a id="rule-c2942c3d734b444e"></a>
-- L18756 Primary Workflow — <!-- end-rule-block --> ［手順: skills/modern-web-guidance, skills］
-  - L18761 Step 1. Search Use Cases — <!-- end-rule-block --> ［手順: skills/modern-web-guidance, skills］
-  - L18795 Step 2. Retrieve Best Practices — <!-- end-rule-block -->
-  - L18817 Step 3. Verify Guidance Compliance — <!-- end-rule-block -->
-  - L18830 Step 4. Disclose Skill Usage — <!-- end-rule-block -->
-- L18844 Alternative flow: Modernize an existing codebase — <!-- end-rule-block -->
-- L18875 Using npx / pnpx — <!-- end-rule-block -->
-- L18885 Guidelines — <!-- end-rule-block -->
-- L18899 Interpreting Browser Support & Fallbacks — <!-- end-rule-block -->
-- L18910 出典: repo/skills/rebooth-customer-interview/SKILL.md — <a id="rule-e5bd1cb60dbca480"></a>
-- L18939 0. 見本の型を取る — <!-- end-rule-block -->
-- L18952 1. 一次ソースを特定する（case-consult-sources スキルの順で。既定アカウントの検索だけで「無い」と結論しない） — <!-- end-rule-block --> ［手順: tools/gmail-search.mjs］
-- L18967 2. 検証済み引用ブリーフを監督が作る（捏造防止の要） — <!-- end-rule-block -->
-- L18981 3. 記事と打診メールを Sonnet で起案する — <!-- end-rule-block -->
-  - L18993 打診メールのひな形 — <!-- end-rule-block -->
-- L19031 4. Google ドキュメント化と共有（Claude Docs・artifact は使わない） — <!-- end-rule-block --> ［手順: tools/gdoc-create.mjs, tools/lib/drive-auth.mjs］
-- L19044 5. 下書きは seisaku-team@ の Gmail に作る（送信は kim の OK 後） — <!-- end-rule-block --> ［手順: tools/gmail-draft.mjs, tools/gmail-search.mjs］
-- L19056 6. 報告 — <!-- end-rule-block --> ［手順: tools/kim-inbox.mjs］
-- L19075 出典: repo/skills/reply-check/SKILL.md — <a id="rule-4767acd2209915b0"></a> ［手順: tools/reply-queue.mjs, tools/reply-learning.mjs］
-- L19107 0. Discord は自動（kim の承認なし・2026-11-06 kim 指示） — <!-- end-rule-block --> ［手順: tools/discord-autoreply.mjs, tools/lib/trial-self-decline.mjs］
-- L19139 1. 収集（4チャネル並行。重い読み取りは Agent(model:"sonnet") に投げ、結果だけ受け取る） — <!-- end-rule-block --> ［手順: tools/reply-queue.mjs, tools/beeper-unreplied.mjs］
-- L19165 2. 返信案の作成と提示（チャットに表で出す） — <!-- end-rule-block --> ［手順: tools/reply-learning.mjs, tools/reply-queue.mjs］
-  - L19190 返信案を作る前の必須チェック（2026-10-23 の事故から） — - **相手が日程を出していたら、まずその日程をカレンダーで照合する**。空いていれば、その枠を承諾する返信にする。こちらから候補を出すのは、相手の候補が全部ふ…
-- L19199 3. kim の返事を記録する（修正は必ず最終文を保存） — <!-- end-rule-block --> ［手順: tools/reply-queue.mjs］
-- L19219 4. 送信（kim が OK と言った番号だけ） — <!-- end-rule-block --> ［手順: tools/reply-queue.mjs, tools/beeper-send.mjs］
-- L19252 5. 学習ループと精度（夜間に自動） — <!-- end-rule-block --> ［手順: tools/reply-learning.mjs］
-- L19263 出典: repo/skills/requirements-freeze/SKILL.md — <a id="rule-a8ebd504bd96e0c4"></a>
-- L19280 Phase 0 — 凍結原則 — <!-- end-rule-block -->
-- L19295 Phase 1 — 一問一答ヒアリング — <!-- end-rule-block -->
-- L19318 Phase 2 — 3案 + 推奨案 — <!-- end-rule-block -->
-- L19342 Phase 3 — 実装手順書を md で出力 — <!-- end-rule-block --> ［手順: docs/plans, protocols/HANDOFF.md］
-- L19382 Phase 4 — 承認後 — <!-- end-rule-block -->
-- L19392 移植性 — <!-- end-rule-block -->
-- L19401 出典: repo/skills/rules-sync/SKILL.md — <a id="rule-b309067c0c5c12f9"></a>
-- L19424 前提となる Drive MCP 制約 — - **ファイル本文の取得は必ず `download_file_content`（base64 → デコード）を使う**。`read_file_content`…
-- L19434 モード判定 — - 「取り込み / 最新化 / 同期して」→ **pull**
-- L19441 pull（全アカウント共通） — 1. `search_files parentId='***' and title contains 'manifest'` → modifiedTime 最新… ［手順: tools/hub-push.mjs, rules, skills］
-- L19458 merge（管理者 = kim 環境のみ） — 1. knowledge-inbox を parentId 検索 → 最新の `knowledge-merged.json`（台帳）に載っていないファイルを列挙 ［手順: rules, skills, protocols/INTAKE-TWO-AXES.md, tools/hub-push.mjs］
-- L19469 注意 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L19476 出典: repo/skills/schema/SKILL.md — <a id="rule-7e73068f43d11461"></a>
-- L19498 1. 対応スキーマ — <!-- end-rule-block -->
-- L19516 2. 実装手順 — <!-- end-rule-block -->
-- L19529 3. 禁止・注意 — <!-- end-rule-block -->
-- L19542 出典: repo/skills/seo-audit/SKILL.md — <a id="rule-8876f86bc591f8f2"></a>
-- L19564 1. 診断項目 — <!-- end-rule-block -->
-- L19580 2. 改善提案 — <!-- end-rule-block -->
-- L19594 3. 検証 — <!-- end-rule-block -->
-- L19603 出典: repo/skills/session/SKILL.md — <a id="rule-06f339ca4ed5897f"></a>
-- L19643 出典: repo/skills/session-close/SKILL.md — <a id="rule-4b52fc659d9de7cc"></a>
-- L19667 1. 成果を3行で要約 — <!-- end-rule-block -->
-- L19679 2. 未コミット差分の確認 — <!-- end-rule-block -->
-- L19690 2.5 着手印の解放 — <!-- end-rule-block -->
-- L19702 2.6 予定の書き出し（schedule-autopilot） — <!-- end-rule-block --> ［手順: rules/schedule-autopilot.md］
-- L19713 3. memory へ永続化 — <!-- end-rule-block --> ［手順: protocols/DECISION-TEMPLATE.md, decisions/README.md］
-  - L19725 学びの台帳（3回ルール） — <!-- end-rule-block -->
-  - L19738 重要判断の記録 — <!-- end-rule-block --> ［手順: protocols/DECISION-TEMPLATE.md, decisions/README.md］
-- L19749 3.5 成功した手作業手順を playbook へ追記 — <!-- end-rule-block --> ［手順: playbooks］
-- L19763 4. マキモノへ出品（再利用できる知見だけ・全自動） — <!-- end-rule-block -->
-- L19803 4.5 kim-inbox 未回収の引き継ぎ — <!-- end-rule-block -->
-- L19813 4.6 条件つき次の手（「AしたらB」）の確認（必須） — <!-- end-rule-block -->
-- L19823 5. 残TODO を列挙 — <!-- end-rule-block --> ［手順: tools/case-handoff.mjs］
-- L19839 6. 引き継ぎを `~/.claude/next-session.md` に書き出す — <!-- end-rule-block --> ［手順: tools/next-session-rotate.mjs］
-- L19893 7. セッションを一覧から自動で消す（`/clear` は不要） — <!-- end-rule-block -->
-  - L19918 7.1 終わり方は「誰が・何を・どの順で」を3行で出す（絶対ルール） — <!-- end-rule-block -->
-- L19955 8. 次のセッションは自動で立ち上がる（user に「新しいセッションを開いて」と言わない） — <!-- end-rule-block --> ［手順: tools/next-session-launch.mjs, tools/close-session.mjs, tools/knowledge-lock.mjs］
-- L20021 出典: repo/skills/session-start/SKILL.md — <a id="rule-bc19193015f628ce"></a>
-- L20048 0. 最優先: イベント百貨店の問合せを拾う（引き継ぎより先） — <!-- end-rule-block -->
-- L20063 1. 引き継ぎを読む — <!-- end-rule-block -->
-- L20076 1.5 実装提案が先頭にある場合 — <!-- end-rule-block --> ［手順: tools/codex-do.mjs, tools/pr-merge.mjs, tools/proposal-session.mjs］
-- L20095 1.6 日中と夜間の切り分け（kim 2026-11-19） — <!-- end-rule-block -->
-- L20110 2. 目的を1件に確定する — <!-- end-rule-block --> ［手順: tools/next-actions.mjs］
-- L20138 3. 完了条件を先に決める — <!-- end-rule-block -->
-- L20151 4. 分解して委譲する — <!-- end-rule-block -->
-- L20163 5. 着手する — <!-- end-rule-block -->
-- L20189 出典: repo/skills/session-triage/SKILL.md — <a id="rule-94afc69d4b717296"></a>
-- L20206 通常はユーザーが打つ必要はない（自動提示） — SessionStart フックが**1日1回、勝手に🔴上位5件を注入**する。
-- L20213 まず作り置きを読む（トークン0・待ち時間0） — 毎晩の夜間バッチが `~/.claude/session-triage.md` に完成形を書き出している。
-- L20221 再生成 — - `--llm` は Groq（激安・並列）で「完了/未完了の判定＋次の1アクション」を出す。**キーワードだけの判定は誤検出が多いので原則 --llm を付…
-- L20238 自動クローズ済みの扱い — 7日以上放置のセッションは夜間バッチ（`tools/session-auto-close.mjs`）が非破壊で自動クローズし、引き継ぎは `~/.claude/… ［手順: tools/session-auto-close.mjs］
-- L20245 提示のしかた — - 🔴要対応 を上から、1件 = 「タイトル / 何日前 / 次の1アクション / 再開コマンド」の4点だけ。長い引用はしない
-- L20254 注意 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L20262 出典: repo/skills/share-knowledge/SKILL.md — <a id="rule-5882aea33245375d"></a>
-- L20289 手順 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: protocols/INTAKE-TWO-AXES.md］
-- L20301 投稿フォーマット — <!-- end-rule-block --> ［手順: rules/gas.md, skills］
-- L20319 書いてはいけないもの — - 機密値（API キー / トークン / パスワード / 接続文字列）— 「Script Properties の X から読む」等の間接表現にする
-- L20326 出典: repo/skills/site-prelaunch-check/SKILL.md — <a id="rule-b9357f6ab667b1cc"></a>
-- L20365 書く内容の決まり — <!-- end-rule-block -->
-- L20378 25項目 — <!-- end-rule-block -->
-- L20387 出典: repo/skills/transitions-ui/SKILL.md — <a id="rule-2370e0549cc1ee3a"></a>
-- L20404 目的 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L20411 使用条件 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L20420 トランジション一覧（Free／オージャスト適用可能） — <!-- end-rule-block -->
-- L20463 モーショントークン（CSS変数体系） — <!-- end-rule-block -->
-- L20504 アクセシビリティ — <!-- end-rule-block -->
-  - L20528 1. ブースサイズ選択のカードリサイズ — <!-- end-rule-block -->
-  - L20552 2. 申込完了のチェックマーク — <!-- end-rule-block -->
-  - L20571 3. 3D tilt ブースプレビュー — <!-- end-rule-block -->
-- L20590 出力 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L20599 AIエージェントへの指示 — <!-- end-rule-block -->
-- L20613 出典: repo/skills/used-shopping/SKILL.md — <a id="rule-fc4a5981725348f6"></a>
-- L20630 原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L20638 検索 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools］
-- L20650 候補の出し方 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L20659 互換性 — - 出品ページで確認してから推奨。例: サーバー用メモリは RDIMM / Registered / ECC Reg のみ、UDIMM・SO-DIMM 不可。容…
-- L20666 出品ページの確認 — - WebFetch でヤフオク・PayPayフリマ・メルカリ・ラクマの個別ページは取れる。
-- L20672 出典: repo/skills/vercel-react-best-practices/SKILL.md — <a id="rule-2391b2206680ed42"></a>
-- L20706 2. 改善手順 — <!-- end-rule-block -->
-- L20721 3. 展示会特化の注意点 — <!-- end-rule-block -->
-- L20732 出典: repo/skills/video-credit-saver/SKILL.md — <a id="rule-a0b3d42514d4f838"></a>
-- L20759 原理 — <!-- end-rule-block -->
-- L20778 ワークフロー — <!-- end-rule-block -->
-- L20795 前提条件 — <!-- end-rule-block -->
-  - L20807 利用可能なプロバイダ（価格順・安い順） — <!-- end-rule-block -->
-- L20833 オージャストでの試し方（ブース紹介動画） — <!-- end-rule-block -->
-  - L20838 検証シナリオ — <!-- end-rule-block -->
-  - L20848 Step 1: Seedance 2.5 で 480p Draft を生成 — <!-- end-rule-block -->
-  - L20879 Step 2: Kling 4.0 で 1080p にアップスケール — <!-- end-rule-block -->
-  - L20909 Step 3: クレジット比較 — <!-- end-rule-block -->
-- L20928 注意事項 — <!-- end-rule-block -->
-- L20941 検証完了条件 — <!-- end-rule-block -->
-- L20955 参考リンク — <!-- end-rule-block -->
-- L20967 出典: repo/skills/web-design-guidelines/SKILL.md — <a id="rule-6f6963621669861e"></a>
-- L20989 1. 点検項目 — <!-- end-rule-block -->
-- L21003 2. 診断方法 — <!-- end-rule-block -->
-- L21015 3. 改善案の提示 — <!-- end-rule-block -->
-- L21029 4. 検証 — <!-- end-rule-block -->
-- L21038 出典: repo/skills/web-perf/SKILL.md — <a id="rule-0c6be6fd8eae0841"></a>
-- L21060 1. 診断実行 — <!-- end-rule-block -->
-- L21072 2. 診断結果の報告 — <!-- end-rule-block -->
-- L21085 3. 改善案 — <!-- end-rule-block -->
-- L21101 出典: repo/skills/web-quality-audit/SKILL.md — <a id="rule-eb2c13726b1062b0"></a>
-- L21123 1. 監査項目 — <!-- end-rule-block -->
-- L21140 2. 監査実施手順 — <!-- end-rule-block -->
-- L21153 3. 報告と改善 — <!-- end-rule-block -->
-- L21164 出典: repo/skills/workbuddy-screenshot/SKILL.md — <a id="rule-3136f8c35886d715"></a>
-  - L21200 Step 1: WorkBuddy 起動とモデル選択 — <!-- end-rule-block -->
-  - L21215 Step 2: テンプレートとエージェント選択 — <!-- end-rule-block -->
-  - L21229 Step 3: プロンプト投入 — <!-- end-rule-block -->
-  - L21291 Step 4: 生成実行 — <!-- end-rule-block -->
-  - L21304 Step 5: レビュー — <!-- end-rule-block -->
-  - L21326 Step 6: エクスポート — <!-- end-rule-block -->
-- L21338 オージャスト向けプロンプトバリエーション — <!-- end-rule-block --> ［手順: tools/screenshot-website-builder.mjs］
-  - L21343 展示会ブース提案LP — <!-- end-rule-block -->
-  - L21363 イベント詳細ページ — <!-- end-rule-block -->
-  - L21377 施工実績ギャラリー — <!-- end-rule-block --> ［手順: tools/screenshot-website-builder.mjs］
-- L21403 サンプル — <!-- end-rule-block -->
-- L21416 出典: repo/skills/wp-performance/SKILL.md — <a id="rule-734bf1dc4db650d0"></a>
-- L21460 3. 注意 — <!-- end-rule-block -->
-- L21471 出典: 014/.claude/CLAUDE.md — <a id="rule-4475c86b3773f44f"></a>
-- L21591 AIでできる作業を kim に渡さない（kim 2026-11-26 厳命・全PC全アカウント・絶対） — <!-- end-rule-block --> ［手順: decisions/kim-decision-ledger.md, tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json］
-  - L21619 🛑 絶対ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21622 人の手間はAIの効率より優先 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: decisions/kim-decision-ledger.md］
-  - L21629 1.1 自動化・手渡しの原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21635 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21638 要望は根本から直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21641 副作用・影響は報告で終わらせず、その場で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json, docs/kim-inbox.md］
-  - L21663 送信の終わり方ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21673 1.2 根本診断と依頼の根拠 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21676 1.3 GASの管理と実行（§1.3〜1.4） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: rules/gas.md］
-  - L21681 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/gdoc-publish.mjs］
-  - L21687 1.6 設定とhook（§1.6〜1.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21690 1.8〜1.10 プロジェクト立ち上げ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21693 1.11 DWDとアカウント所有権（§1.11〜1.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21698 1.13 トークン効率 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21702 1.13.1 effortLevelと品質 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21706 1.14 permission mode と安全装置 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21709 1.15 自律進行・セッション引継ぎ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21713 案件の引き継ぎ（全アカウント共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21717 1.16 Fableの用途制限 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21720 1.17 Codexへの実装委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21725 1.18 監督と実行レーン — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: config/ai-key-owners.json］
-  - L21730 1.18.2 Grok Bot にブラウザ実操作を委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21733 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lane-doctor.mjs］
-  - L21738 1.19 マキモノとハイブリッド企画書 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21741 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21744 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21747 1.20 auto mode classifier と共存する Bash 規約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21750 1.21 司令塔プロトコルの差分運用 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md］
-  - L21753 1.22 事故は型で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21756 2.1 データ・文書・外部ツール（§2.1〜2.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21763 2.8 AI費用・夜間処理・無人運転 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lib/change-gate.mjs］
-  - L21768 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L21770 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/followup-ledger.mjs］
-- L21792 全AIの定義 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L21809 配るときの手順 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L21819 今夜確定したルール — 1. 金さんからの依頼は、受けた時点で全部、依頼追跡台帳に書く。台帳: https://docs.google.com/spreadsheets/d/1-aTe…
-- L21828 金さんへの返事の前の点検（毎回） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L21838 ふわの点検項目 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L21849 出典: 014/.claude/orgiast-mission.md — 参照: [共通項目 230867538f6bb7d0](#rule-230867538f6bb7d0)
-- L21868 出典: 014/.claude/projects/C--Users-USER--claude-nightly-repo/memory/MEMORY.md — <a id="rule-31e77b2b70035124"></a>
-- L21877 出典: 014/.claude/projects/C--Users-USER--claude-nightly-repo/memory/feedback-grobo-redispatch-instructions-in-gb-reports.md — <a id="rule-9194a0db9ae61127"></a>
-- L21908 出典: 014/.claude/projects/C--Users-USER/memory/MEMORY.md — <a id="rule-7956c483e3271996"></a>
-- L22087 出典: 014/.claude/projects/C--Users-USER/memory/feedback-cheap-lane-research-fabricates-require-evidence.md — <a id="rule-ced9cc1626253c0e"></a>
-- L22129 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L22135 出典: 014/.claude/projects/C--Users-USER/memory/feedback-cheap-lane-truncates-next-session.md — <a id="rule-a05c907f4ff06dcf"></a>
-- L22166 出典: 014/.claude/projects/C--Users-USER/memory/feedback-cheap-lane-writes-sjis-body.md — <a id="rule-0dda722cf4194c32"></a>
-- L22193 出典: 014/.claude/projects/C--Users-USER/memory/feedback-hourly-check-auto-progress-ledger-before-claiming.md — <a id="rule-b164d7e4b06fe5a7"></a>
-- L22225 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L22231 出典: 014/.claude/projects/C--Users-USER/memory/fleet-mail-display-artifact-cleaned-1123.md — <a id="rule-7c2b234bc1d70b3a"></a>
-- L22269 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L22275 出典: 014/.claude/projects/d--CLAUDE-md--/memory/MEMORY.md — <a id="rule-41c06652e6c2c55b"></a>
-- L22356 出典: 014/.claude/projects/d--CLAUDE-md--/memory/approval-request-must-include-deliverable-urls.md — <a id="rule-c4bb640664535c14"></a>
-- L22387 出典: 014/.claude/projects/d--CLAUDE-md--/memory/booth-perse-dual-provider-no-fallback.md — <a id="rule-9b8efddf83161ec6"></a> ［手順: tools/booth-perse-gen.mjs］
-- L22418 出典: 014/.claude/projects/d--CLAUDE-md--/memory/booth-proposal-must-use-knowledge-equipment-height.md — <a id="rule-73a5978bf5f29632"></a>
-- L22454 出典: 014/.claude/projects/d--CLAUDE-md--/memory/booth-proposal-output-pdf-not-html-artifact.md — <a id="rule-62d04af47af1d638"></a> ［手順: tools/drive-upload.mjs, tools/pdf-page-check.mjs］
-- L22492 出典: 014/.claude/projects/d--CLAUDE-md--/memory/case-resume-check-newer-handover-doc.md — <a id="rule-4f914719ebd750d2"></a>
-- L22523 出典: 014/.claude/projects/d--CLAUDE-md--/memory/clasp-vercel-login-launch-browser-claude-side.md — <a id="rule-d19353777338bf3b"></a>
-- L22558 出典: 014/.claude/projects/d--CLAUDE-md--/memory/codex-do-origin-unattended-is-for-unattended-only.md — <a id="rule-b96eba8d184ca02f"></a> ［手順: tools/codex-do.mjs］
-- L22589 出典: 014/.claude/projects/d--CLAUDE-md--/memory/customer-reply-not-blocked-by-internal-check.md — <a id="rule-bad17ea2f13bfca3"></a>
-- L22616 出典: 014/.claude/projects/d--CLAUDE-md--/memory/delete-approval-reply-example-wording.md — <a id="rule-2d5dd7ba7d344a35"></a> ［手順: tools/lib/approval-evidence.mjs］
-- L22651 出典: 014/.claude/projects/d--CLAUDE-md--/memory/deliverable-gate-approval-block-false-positive.md — <a id="rule-39e81d9f880f56a8"></a> ［手順: tools/deliverable-drive-link-gate.mjs］
-- L22682 出典: 014/.claude/projects/d--CLAUDE-md--/memory/designer-fee-read-all-tabs-first.md — <a id="rule-d755f13ea4a7259c"></a>
-- L22713 出典: 014/.claude/projects/d--CLAUDE-md--/memory/gmail-draft-relay-size-and-quote-secretary-url.md — <a id="rule-ce57350d7d732460"></a> ［手順: tools/gmail-draft.mjs］
-- L22752 出典: 014/.claude/projects/d--CLAUDE-md--/memory/intra-turn-progress-updates.md — <a id="rule-f0ba4a62007de52a"></a>
-- L22797 出典: 014/.claude/projects/d--CLAUDE-md--/memory/kim-silence-1h-push-notify.md — <a id="rule-fc4deef02c8842c0"></a>
-- L22824 出典: 014/.claude/projects/d--CLAUDE-md--/memory/lane-repair-check-duplicate-before-delegate.md — <a id="rule-389a0cc08a122667"></a>
-- L22868 出典: 014/.claude/projects/d--CLAUDE-md--/memory/lnb-share-default-viewers.md — <a id="rule-3defb691dfd2556a"></a>
-- L22907 出典: 014/.claude/projects/d--CLAUDE-md--/memory/login-friction-handle-on-claude-side.md — <a id="rule-171a99ff50eacdf6"></a>
-- L22937 出典: 014/.claude/projects/d--CLAUDE-md--/memory/no-bonus-word-to-contractors.md — <a id="rule-8ed853e7747e8754"></a>
-- L22964 出典: 014/.claude/projects/d--CLAUDE-md--/memory/no-manual-credential-before-fleet.md — <a id="rule-444c815e6309713b"></a>
-- L23003 出典: 014/.claude/projects/d--CLAUDE-md--/memory/progress-auto-report-root-cause.md — <a id="rule-4851b9fc73ee98ac"></a>
-- L23037 出典: 014/.claude/projects/d--CLAUDE-md--/memory/proposal-price-reconcile-before-send.md — <a id="rule-0fbfdac4a745d6d7"></a>
-- L23065 出典: 014/.claude/projects/d--CLAUDE-md--/memory/proposal-three-evidence-and-rationale.md — <a id="rule-d4a090bf39fdbaf9"></a>
-- L23106 出典: 014/.claude/projects/d--CLAUDE-md--/memory/satou-confirm-dm-candidate-slots-and-human-only.md — <a id="rule-12535fb0900ec483"></a>
-- L23145 出典: 014/.claude/projects/d--CLAUDE-md--/memory/sent-pdf-broken-images-check.md — <a id="rule-64adf217f8b26f1a"></a>
-- L23181 出典: 014/.claude/projects/d--CLAUDE-md--/memory/solve-gate-deadlocks-in-place.md — <a id="rule-54c74609dc125408"></a> ［手順: tools/lane-repair-log.mjs］
-- L23212 出典: 014/.claude/rules/session-status.md — <a id="rule-d69360ac29a7aabd"></a>
-- L23243 出典: 014/.claude/skills/autopilot/SKILL.md — 参照: [共通項目 ce6c8c135e6df2b3](#rule-ce6c8c135e6df2b3)
-- L23306 出典: 014/.claude/skills/better-accessibility/SKILL.md — 参照: [共通項目 97d193858c067149](#rule-97d193858c067149)
-- L23327 出典: 014/.claude/skills/booth-kw-research/SKILL.md — 参照: [共通項目 0dc5a92eec091fea](#rule-0dc5a92eec091fea)
-- L23378 出典: 014/.claude/skills/case-consult-sources/SKILL.md — 参照: [共通項目 ec67525b064e63d3](#rule-ec67525b064e63d3)
-- L23459 出典: 014/.claude/skills/case-resume/SKILL.md — 参照: [共通項目 4900cb51f85aefeb](#rule-4900cb51f85aefeb)
-- L23470 出典: 014/.claude/skills/case/SKILL.md — 参照: [共通項目 351f77d9bc7a6d55](#rule-351f77d9bc7a6d55)
-- L23479 出典: 014/.claude/skills/create-verification-skill/SKILL.md — 参照: [共通項目 66b546450f766e25](#rule-66b546450f766e25)
-- L23552 出典: 014/.claude/skills/daily-report/SKILL.md — 参照: [共通項目 3c91596e51843e27](#rule-3c91596e51843e27)
-- L23581 出典: 014/.claude/skills/deploy-verify/SKILL.md — 参照: [共通項目 7f36c167b9bbc897](#rule-7f36c167b9bbc897)
-- L23604 出典: 014/.claude/skills/design-deck/SKILL.md — 参照: [共通項目 4a79db2657cb0601](#rule-4a79db2657cb0601)
-- L23689 出典: 014/.claude/skills/fleet-mail/SKILL.md — 参照: [共通項目 e600135e6482801a](#rule-e600135e6482801a)
-- L23730 出典: 014/.claude/skills/gas-project-setup/SKILL.md — 参照: [共通項目 37861e3af5d52b2d](#rule-37861e3af5d52b2d)
-- L23753 出典: 014/.claude/skills/gemini-api-cli/SKILL.md — 参照: [共通項目 54b70168cf4b533b](#rule-54b70168cf4b533b)
-- L23828 出典: 014/.claude/skills/global-rule-rollout/SKILL.md — 参照: [共通項目 1beef50c9e24ccc7](#rule-1beef50c9e24ccc7)
-- L23863 出典: 014/.claude/skills/growi-fetch/SKILL.md — 参照: [共通項目 0e07e8473229f717](#rule-0e07e8473229f717)
-- L23888 出典: 014/.claude/skills/handoff-report/SKILL.md — 参照: [共通項目 d1cc7b41be65c32c](#rule-d1cc7b41be65c32c)
-- L23923 出典: 014/.claude/skills/makimono-search/SKILL.md — 参照: [共通項目 0dfb051b9bb6af18](#rule-0dfb051b9bb6af18)
-- L23932 出典: 014/.claude/skills/meishi-order/SKILL.md — 参照: [共通項目 f028530a9fe2f692](#rule-f028530a9fe2f692)
-- L23977 出典: 014/.claude/skills/meishi/SKILL.md — 参照: [共通項目 7ffafc727e7beb2e](#rule-7ffafc727e7beb2e)
-- L23988 出典: 014/.claude/skills/modern-web-guidance/SKILL.md — 参照: [共通項目 c2942c3d734b444e](#rule-c2942c3d734b444e)
-- L24047 出典: 014/.claude/skills/rebooth-customer-interview/SKILL.md — 参照: [共通項目 e5bd1cb60dbca480](#rule-e5bd1cb60dbca480)
-- L24094 出典: 014/.claude/skills/reply-check/SKILL.md — 参照: [共通項目 4767acd2209915b0](#rule-4767acd2209915b0)
-- L24151 出典: 014/.claude/skills/requirements-freeze/SKILL.md — 参照: [共通項目 a8ebd504bd96e0c4](#rule-a8ebd504bd96e0c4)
-- L24196 出典: 014/.claude/skills/rules-sync/SKILL.md — 参照: [共通項目 b309067c0c5c12f9](#rule-b309067c0c5c12f9)
-- L24215 出典: 014/.claude/skills/schema/SKILL.md — 参照: [共通項目 7e73068f43d11461](#rule-7e73068f43d11461)
-- L24236 出典: 014/.claude/skills/seo-audit/SKILL.md — 参照: [共通項目 8876f86bc591f8f2](#rule-8876f86bc591f8f2)
-- L24257 出典: 014/.claude/skills/session-close/SKILL.md — 参照: [共通項目 4b52fc659d9de7cc](#rule-4b52fc659d9de7cc)
-- L24358 出典: 014/.claude/skills/session-start/SKILL.md — 参照: [共通項目 bc19193015f628ce](#rule-bc19193015f628ce)
-- L24411 出典: 014/.claude/skills/session-triage/SKILL.md — 参照: [共通項目 94afc69d4b717296](#rule-94afc69d4b717296)
-- L24432 出典: 014/.claude/skills/session/SKILL.md — 参照: [共通項目 06f339ca4ed5897f](#rule-06f339ca4ed5897f)
-- L24447 出典: 014/.claude/skills/share-knowledge/SKILL.md — 参照: [共通項目 5882aea33245375d](#rule-5882aea33245375d)
-- L24464 出典: 014/.claude/skills/site-prelaunch-check/SKILL.md — 参照: [共通項目 b9357f6ab667b1cc](#rule-b9357f6ab667b1cc)
-- L24485 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md — <a id="rule-a02a92a18b416f05"></a>
-- L24514 What the person can see — <!-- end-rule-block -->
-- L24529 Sign-ins persist, and they are the person's — <!-- end-rule-block -->
-- L24539 Tabs — <!-- end-rule-block -->
-- L24549 Loading via ToolSearch — <!-- end-rule-block -->
-- L24559 Reading pages — <!-- end-rule-block -->
-- L24569 Site approvals, blocked sites, and request_access — <!-- end-rule-block -->
-- L24584 What the built-in browser cannot open — <!-- end-rule-block -->
-- L24594 When the built-in browser cannot be reached — <!-- end-rule-block -->
-- L24603 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/canvas-design/SKILL.md — <a id="rule-4b36e8616328e6c0"></a>
-- L24633 DESIGN PHILOSOPHY CREATION — <!-- end-rule-block -->
-  - L24646 THE CRITICAL UNDERSTANDING — - What is received: Some subtle input or instructions by the user that should be…
-  - L24666 HOW TO GENERATE A VISUAL PHILOSOPHY — <!-- end-rule-block -->
-  - L24704 PHILOSOPHY EXAMPLES — <!-- end-rule-block -->
-  - L24749 ESSENTIAL PRINCIPLES — - **VISUAL PHILOSOPHY**: Create an aesthetic worldview to be expressed through d…
-- L24767 DEDUCING THE SUBTLE REFERENCE — <!-- end-rule-block -->
-- L24790 CANVAS CREATION — <!-- end-rule-block -->
-- L24837 FINAL STEP — <!-- end-rule-block -->
-- L24857 MULTI-PAGE OPTION — <!-- end-rule-block -->
-- L24866 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md — <a id="rule-952f54aa1d4c0ddd"></a>
-- L24895 Loading the tools — <!-- end-rule-block -->
-- L24917 Starting a session: tab context first, then a new tab — <!-- end-rule-block -->
-- L24934 Site permissions — <!-- end-rule-block -->
-- L24944 Recording a GIF — <!-- end-rule-block -->
-- L24954 Reading console output — <!-- end-rule-block -->
-- L24964 Alerts and dialogs — <!-- end-rule-block -->
-- L24986 Staying on task, and when to stop — <!-- end-rule-block -->
-- L25009 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md — <a id="rule-be27084fb753c78d"></a>
-- L25033 Turning computer use on from a chat — <!-- end-rule-block -->
-- L25050 Separate filesystems — <!-- end-rule-block -->
-- L25060 Pick the right tool for the app — <!-- end-rule-block -->
-- L25082 Background tools and full-screen tools — <!-- end-rule-block -->
-- L25118 Look before asserting — <!-- end-rule-block -->
-- L25135 Access flow — <!-- end-rule-block -->
-- L25145 Tiered apps — <!-- end-rule-block -->
-- L25167 Link safety — <!-- end-rule-block -->
-- L25185 Financial actions — <!-- end-rule-block -->
-- L25194 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/deep-research/SKILL.md — <a id="rule-ea8e52ebb768f381"></a>
-- L25211 Your Role — <!-- end-rule-block -->
-- L25226 Process — <!-- end-rule-block -->
-  - L25242 1. [If necessary] Ask the user follow up questions — <!-- end-rule-block -->
-  - L25265 2. Choose a title for this research and create its directories — <!-- end-rule-block -->
-  - L25293 3. Decompose the user's query to determine subagent count — <!-- end-rule-block -->
-  - L25319 4. Spawn foreground research subagents (in parallel) — <!-- end-rule-block -->
-  - L25397 5. [If absolutely necessary] Conduct one additional round of research — <!-- end-rule-block -->
-  - L25412 6. Spawn foreground report writer subagent — <!-- end-rule-block -->
-  - L25440 7. Deliver report to user — <!-- end-rule-block -->
-- L25449 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/docs/SKILL.md — <a id="rule-b3a924f3f05a7bec"></a>
-- L25465 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/docx/SKILL.md — <a id="rule-a9db32ccde5b8854"></a>
-- L25507 Fitting a page limit — <!-- end-rule-block -->
-- L25517 Creating with docx-js — gotchas — <!-- end-rule-block -->
-- L25543 Verify the output — <!-- end-rule-block -->
-- L25568 Editing existing documents — <!-- end-rule-block -->
-- L25621 Comments — <!-- end-rule-block -->
-- L25648 Dependencies — <!-- end-rule-block -->
-- L25657 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/google-workspace/SKILL.md — <a id="rule-6ed1614375f961bd"></a>
-- L25679 Read the reference before you touch the file — <!-- end-rule-block -->
-- L25698 1. Check the connectors before you start — <!-- end-rule-block -->
-- L25731 2. Rules for every file — <!-- end-rule-block -->
-- L25752 3. Drive, for all three apps — <!-- end-rule-block -->
-- L25765 4. Helper scripts — <!-- end-rule-block --> ［手順: scripts］
-- L25795 5. Common failures across apps — <!-- end-rule-block -->
-- L25818 6. What the connectors can't do — <!-- end-rule-block -->
-- L25840 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/import-memory/SKILL.md — <a id="rule-ad78c229432acdb5"></a>
-- L25862 Ground rules — read these first — <!-- end-rule-block -->
-- L25902 Flow — <!-- end-rule-block -->
-- L25994 Edge cases — <!-- end-rule-block -->
-- L26005 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/kanri-kantokusha-kakuninsho/SKILL.md — <a id="rule-f8eb04e67f7eb683"></a>
-- L26032 社内ルール（管理監督者になった人の扱い） — <!-- end-rule-block -->
-- L26054 参照ファイル（Google Drive） — <!-- end-rule-block -->
-  - L26074 1. 条件を集める — <!-- end-rule-block -->
-  - L26126 2. 内容チェック（作成前に伝える） — <!-- end-rule-block -->
-  - L26143 3. 作成 — <!-- end-rule-block -->
-  - L26186 4. 検証と報告 — <!-- end-rule-block -->
-  - L26219 5. 金さんの内容確認 — <!-- end-rule-block -->
-  - L26231 6. 本人へ共有 — <!-- end-rule-block -->
-  - L26282 7. 記入完了の確認とロック — <!-- end-rule-block -->
-- L26307 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/mcp-builder/SKILL.md — <a id="rule-a12324a81b4eef78"></a>
-- L26325 Overview — <!-- end-rule-block -->
-- L26342 🚀 High-Level Workflow — <!-- end-rule-block -->
-  - L26352 Phase 1: Deep Research and Planning — <!-- end-rule-block -->
-    - L26357 1.1 Understand Modern MCP Design — <!-- end-rule-block -->
-    - L26386 1.2 Study MCP Protocol Documentation — <!-- end-rule-block -->
-    - L26414 1.3 Study Framework Documentation — <!-- end-rule-block -->
-    - L26472 1.4 Plan Your Implementation — <!-- end-rule-block -->
-  - L26491 Phase 2: Implementation — <!-- end-rule-block -->
-    - L26496 2.1 Set Up Project Structure — <!-- end-rule-block -->
-    - L26508 2.2 Implement Core Infrastructure — <!-- end-rule-block -->
-    - L26522 2.3 Implement Tools — <!-- end-rule-block -->
-  - L26576 Phase 3: Review and Test — <!-- end-rule-block -->
-    - L26581 3.1 Code Quality — <!-- end-rule-block -->
-    - L26595 3.2 Build and Test — <!-- end-rule-block -->
-  - L26622 Phase 4: Create Evaluations — <!-- end-rule-block -->
-    - L26637 4.1 Understand Evaluation Purpose — <!-- end-rule-block -->
-    - L26647 4.2 Create 10 Evaluation Questions — <!-- end-rule-block -->
-    - L26665 4.3 Evaluation Requirements — <!-- end-rule-block -->
-    - L26681 4.4 Output Format — <!-- end-rule-block -->
-- L26711 📚 Documentation Library — <!-- end-rule-block -->
-  - L26721 Core MCP Documentation (Load First) — - **MCP Protocol**: Start with sitemap at `https://modelcontextprotocol.io/sitem…
-  - L26733 SDK Documentation (Load During Phase 1/2) — - **Python SDK**: Fetch from `https://raw.githubusercontent.com/modelcontextprot…
-  - L26741 Language-Specific Implementation Guides (Load During Phase 2) — - [🐍 Python Implementation Guide](./reference/python_mcp_server.md) - Complete P…
-  - L26769 Evaluation Guide (Load During Phase 4) — - [✅ Evaluation Guide](./reference/evaluation.md) - Complete evaluation creation…
-- L26779 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/morning/SKILL.md — <a id="rule-48ba0e6331cfe5f4"></a>
-- L26791 Context — <!-- end-rule-block -->
-- L26806 Setup — <!-- end-rule-block -->
-- L26816 Gather — <!-- end-rule-block -->
-- L26879 Sort — <!-- end-rule-block -->
-- L26899 Write — <!-- end-rule-block -->
-  - L26914 Visual anchor — <!-- end-rule-block -->
-  - L26951 Important things — <!-- end-rule-block -->
-  - L26983 Sections — <!-- end-rule-block -->
-  - L26993 The button — <!-- end-rule-block -->
-- L27027 Build — <!-- end-rule-block -->
-- L27071 Verify — <!-- end-rule-block -->
-- L27081 Voice — <!-- end-rule-block -->
-- L27091 Design — <!-- end-rule-block -->
-- L27122 Ground rules — <!-- end-rule-block -->
-- L27133 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/orgiast-mitsumori/SKILL.md — <a id="rule-0c2e317e0b042c20"></a>
-- L27160 このスキルの使い所 — <!-- end-rule-block -->
-- L27178 絶対遵守の前提 — <!-- end-rule-block -->
-- L27192 明細作成ルール（内容面） — <!-- end-rule-block -->
-  - L27202 進行ディレクターを立てる案件は、基本イベントセットを必ず計上する — <!-- end-rule-block -->
-  - L27263 複数プラン作成時の共通チェック — <!-- end-rule-block -->
-- L27276 基本ワークフロー — <!-- end-rule-block -->
-  - L27281 STEP 0｜ヒアリング（AskUserQuestionツールを使う） — <!-- end-rule-block -->
-  - L27299 STEP 1｜作業用ブラウザに接続 — <!-- end-rule-block -->
-  - L27315 STEP 2｜見積テンプレストックからテンプレート選択 — <!-- end-rule-block -->
-  - L27329 STEP 3｜入力データの準備と貼付 — <!-- end-rule-block -->
-    - L27334 リピート案件（最速パス） — <!-- end-rule-block -->
-    - L27357 新規案件 — <!-- end-rule-block -->
-  - L27397 STEP 4｜Cmd+V経由の入力（IME回避の重要tips） — <!-- end-rule-block -->
-  - L27425 STEP 5｜GASボタンを順番に実行 — <!-- end-rule-block -->
-    - L27435 5-1. 51行目「登録」ボタン — - 座標の目安：`(99, 478)` 付近の紫色ボタン
-    - L27445 5-2. 51行目「更新」ボタン — - 座標の目安：`(99, 547)` 付近のグレーボタン
-    - L27452 5-3. 52行目「実施計画書と提出フォーマット作成＆予算管理に追加」ボタン — - 座標の目安：`(280, 612)` 付近
-  - L27463 STEP 6｜拡張メニュー → トリガー更新 — <!-- end-rule-block -->
-  - L27473 STEP 7｜実施計画書のsetteiシート設定 — <!-- end-rule-block -->
-  - L27487 STEP 8｜権限変更はユーザーへ依頼（Claude側では実行しない） — <!-- end-rule-block -->
-  - L27506 STEP 9｜完成報告メッセージを用意 — <!-- end-rule-block -->
-- L27538 よくあるトラブルと対処 — <!-- end-rule-block -->
-- L27559 利用ツール一覧 — <!-- end-rule-block -->
-- L27578 詳細リファレンス — <!-- end-rule-block -->
-- L27594 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/pdf/SKILL.md — <a id="rule-7fe82aac92ae29e3"></a>
-- L27619 Quick Start — <!-- end-rule-block -->
-- L27640 Python Libraries — <!-- end-rule-block -->
-  - L27645 pypdf - Basic Operations — <!-- end-rule-block -->
-    - L27650 Merge PDFs — <!-- end-rule-block -->
-    - L27667 Split PDF — <!-- end-rule-block -->
-    - L27680 Extract Metadata — <!-- end-rule-block -->
-    - L27693 Rotate Pages — <!-- end-rule-block -->
-  - L27709 pdfplumber - Text and Table Extraction — <!-- end-rule-block -->
-    - L27714 Extract Text with Layout — <!-- end-rule-block -->
-    - L27727 Extract Tables — <!-- end-rule-block -->
-    - L27741 Advanced Table Extraction — <!-- end-rule-block -->
-  - L27763 reportlab - Create PDFs — <!-- end-rule-block -->
-    - L27768 Basic PDF Creation — <!-- end-rule-block -->
-    - L27790 Create PDF with Multiple Pages — <!-- end-rule-block -->
-    - L27820 Subscripts and Superscripts — <!-- end-rule-block -->
-- L27852 Command-Line Tools — <!-- end-rule-block -->
-  - L27857 pdftotext (poppler-utils) — <!-- end-rule-block -->
-  - L27872 qpdf — <!-- end-rule-block -->
-  - L27891 pdftk (if available) — <!-- end-rule-block -->
-- L27906 Common Tasks — <!-- end-rule-block -->
-  - L27911 Extract Text from Scanned PDFs — <!-- end-rule-block -->
-  - L27933 Add Watermark — <!-- end-rule-block -->
-  - L27955 Extract Images — <!-- end-rule-block -->
-  - L27966 Password Protection — <!-- end-rule-block -->
-- L27986 Quick Reference — <!-- end-rule-block -->
-- L28005 Next Steps — <!-- end-rule-block -->
-- L28017 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/pptx/SKILL.md — <a id="rule-75594d4491bee3e2"></a>
-- L28054 Scripts — <!-- end-rule-block -->
-- L28077 Creating with pptxgenjs — gotchas — <!-- end-rule-block -->
-  - L28112 Structured decks — <!-- end-rule-block -->
-- L28133 Editing existing decks and templates — <!-- end-rule-block -->
-- L28178 Deck content and flow — <!-- end-rule-block -->
-- L28193 Design Ideas — <!-- end-rule-block -->
-  - L28203 Before Starting — <!-- end-rule-block -->
-  - L28216 Color Palettes — <!-- end-rule-block -->
-  - L28242 For Each Slide — <!-- end-rule-block -->
-  - L28276 Typography — <!-- end-rule-block -->
-  - L28305 Spacing — <!-- end-rule-block -->
-  - L28317 Avoid (Common Mistakes) — <!-- end-rule-block -->
-- L28342 QA (Required) — <!-- end-rule-block -->
-  - L28352 Content QA (required) — <!-- end-rule-block -->
-  - L28386 File QA (required) — <!-- end-rule-block -->
-  - L28421 Visual QA (required) — <!-- end-rule-block -->
-- L28449 Converting to Images — <!-- end-rule-block -->
-- L28485 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/skill-creator/SKILL.md — <a id="rule-8c1511b968ee28b6"></a>
-- L28550 Communicating with the user — <!-- end-rule-block -->
-- L28578 Creating a skill — <!-- end-rule-block --> ［手順: scripts］
-  - L28583 Capture Intent — <!-- end-rule-block -->
-  - L28601 Interview and Research — <!-- end-rule-block -->
-  - L28616 Write the SKILL.md — <!-- end-rule-block -->
-  - L28634 Skill Writing Guide — <!-- end-rule-block --> ［手順: scripts］
-    - L28639 Anatomy of a Skill — <!-- end-rule-block --> ［手順: scripts］
-    - L28658 Progressive Disclosure — <!-- end-rule-block -->
-    - L28698 Principle of Lack of Surprise — <!-- end-rule-block -->
-    - L28708 Writing Patterns — <!-- end-rule-block -->
-  - L28742 Writing Style — <!-- end-rule-block -->
-  - L28752 Test Cases — <!-- end-rule-block -->
-- L28791 Running and evaluating test cases — <!-- end-rule-block -->
-  - L28829 Step 1: Spawn all runs (with-skill AND baseline) in the same turn — <!-- end-rule-block -->
-  - L28884 Step 2: While runs are in progress, draft assertions — <!-- end-rule-block -->
-  - L28914 Step 3: As runs complete, capture timing data — <!-- end-rule-block -->
-  - L28940 Step 4: Grade, aggregate, and launch the viewer — <!-- end-rule-block -->
-  - L28999 What the user sees in the viewer — <!-- end-rule-block -->
-  - L29025 Step 5: Read the feedback — <!-- end-rule-block -->
-- L29068 Improving the skill — <!-- end-rule-block --> ［手順: scripts］
-  - L29078 How to think about improvements — <!-- end-rule-block --> ［手順: scripts］
-  - L29108 The iteration loop — <!-- end-rule-block -->
-- L29137 Advanced: Blind comparison — <!-- end-rule-block -->
-- L29154 Description Optimization — <!-- end-rule-block -->
-  - L29164 Step 1: Generate trigger eval queries — <!-- end-rule-block -->
-  - L29214 Step 2: Review with user — <!-- end-rule-block -->
-  - L29241 Step 3: Run the optimization loop — <!-- end-rule-block -->
-  - L29283 How skill triggering works — <!-- end-rule-block -->
-  - L29298 Step 4: Apply the result — <!-- end-rule-block -->
-  - L29310 Package and Present (only if a file-delivery tool is available) — <!-- end-rule-block -->
-- L29334 Claude.ai-specific instructions — <!-- end-rule-block -->
-- L29390 Cowork-Specific Instructions — <!-- end-rule-block -->
-- L29413 Reference files — <!-- end-rule-block -->
-- L29464 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/xlsx/SKILL.md — <a id="rule-90ef8c5690eeb8df"></a>
-- L29499 Requirements for every output — <!-- end-rule-block -->
-- L29515 Recalculate (mandatory whenever the file contains formulas) — <!-- end-rule-block -->
-- L29563 Choosing formulas that survive verification — <!-- end-rule-block -->
-- L29582 openpyxl gotchas — <!-- end-rule-block -->
-- L29604 Financial models — <!-- end-rule-block -->
-- L29642 出典: 014/.claude/skills/transitions-ui/SKILL.md — 参照: [共通項目 2370e0549cc1ee3a](#rule-2370e0549cc1ee3a)
-- L29689 出典: 014/.claude/skills/used-shopping/SKILL.md — 参照: [共通項目 fc4a5981725348f6](#rule-fc4a5981725348f6)
-- L29706 出典: 014/.claude/skills/vercel-react-best-practices/SKILL.md — 参照: [共通項目 2391b2206680ed42](#rule-2391b2206680ed42)
-- L29727 出典: 014/.claude/skills/video-credit-saver/SKILL.md — 参照: [共通項目 a0b3d42514d4f838](#rule-a0b3d42514d4f838)
-- L29792 出典: 014/.claude/skills/web-design-guidelines/SKILL.md — 参照: [共通項目 6f6963621669861e](#rule-6f6963621669861e)
-- L29817 出典: 014/.claude/skills/web-perf/SKILL.md — 参照: [共通項目 0c6be6fd8eae0841](#rule-0c6be6fd8eae0841)
-- L29842 出典: 014/.claude/skills/web-quality-audit/SKILL.md — 参照: [共通項目 eb2c13726b1062b0](#rule-eb2c13726b1062b0)
-- L29863 出典: 014/.claude/skills/workbuddy-screenshot/SKILL.md — 参照: [共通項目 3136f8c35886d715](#rule-3136f8c35886d715)
-- L29930 出典: 014/.claude/skills/wp-performance/SKILL.md — 参照: [共通項目 734bf1dc4db650d0](#rule-734bf1dc4db650d0)
-- L29951 出典: 014/.codex/AGENTS.md — 参照: [共通項目 4475c86b3773f44f](#rule-4475c86b3773f44f)
-- L30048 出典: 014/.gemini/GEMINI.md — 参照: [共通項目 4475c86b3773f44f](#rule-4475c86b3773f44f)
-- L30145 出典: 000-draft/RULES-MASTER-v2.md — <a id="rule-3ffb4cc0ad00c779"></a>
-- L30154 0. 最上位の原則（迷ったらここ） — | # | ルール | 確かめ方 | ［手順: docs/interpret-by-long-term-profit-scenario-tests.md］
-- L30165 1. 役割分担と起動 — | # | ルール | 確かめ方 |
-- L30180 2. 承認が要るもの — | # | ルール | 確かめ方 | ［手順: tools/send-context-check.mjs, config/internal-senders.json］
-- L30193 3. 探し方と制限 — | # | ルール | 確かめ方 |
-- L30205 4. 送信手順（社内・社外とも） — | # | ルール | 確かめ方 |
-- L30215 5. 金さんへの報告 — | # | ルール | 確かめ方 |
-- L30225 6. このルール自体の運用 — - 委任文の先頭には、この正本の0〜4章の要約（20行以内）を必ず入れる。グロボの brief テンプレートにも入れる。
-- L30234 7. 他の調査・直しとの整合（食い違ったら下を優先） — - GB-345（自作の制限の原因調査: gaprofit-audit-0124 ほか）の結論が出たら、1-4・1-6・3-5 をその結論に合わせて直す。それま…
-- L30241 出典: pr3130-1f01b50f/CLAUDE.md.template — 参照: [共通項目 354531b89337e707](#rule-354531b89337e707) ［手順: decisions/kim-decision-ledger.md, tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json］
-  - L30270 🛑 絶対ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30273 人の手間はAIの効率より優先 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: decisions/kim-decision-ledger.md］
-  - L30280 1.1 自動化・手渡しの原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30286 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30289 要望は根本から直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30292 副作用・影響は報告で終わらせず、その場で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json, docs/kim-inbox.md］
-  - L30314 送信の終わり方ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30324 1.2 根本診断と依頼の根拠 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30327 1.3 GASの管理と実行（§1.3〜1.4） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: rules/gas.md］
-  - L30332 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/gdoc-publish.mjs］
-  - L30338 1.6 設定とhook（§1.6〜1.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30341 1.8〜1.10 プロジェクト立ち上げ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30344 1.11 DWDとアカウント所有権（§1.11〜1.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30349 1.13 トークン効率 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30353 1.13.1 effortLevelと品質 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30357 1.14 permission mode と安全装置 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30360 1.15 自律進行・セッション引継ぎ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30364 案件の引き継ぎ（全アカウント共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30368 1.16 Fableの用途制限 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30371 1.17 Codexへの実装委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30376 1.18 監督と実行レーン — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: config/ai-key-owners.json］
-  - L30381 1.18.2 Grok Bot にブラウザ実操作を委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30384 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lane-doctor.mjs］
-  - L30389 1.19 マキモノとハイブリッド企画書 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30392 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30395 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30398 1.20 auto mode classifier と共存する Bash 規約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30401 1.21 司令塔プロトコルの差分運用 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md］
-  - L30404 1.22 事故は型で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30407 2.1 データ・文書・外部ツール（§2.1〜2.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30414 2.8 AI費用・夜間処理・無人運転 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lib/change-gate.mjs］
-  - L30419 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L30421 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/followup-ledger.mjs］
-- L30436 出典: pr3130-1f01b50f/ONBOARDING.md — 参照: [共通項目 38f9798ccf442768](#rule-38f9798ccf442768)
-- L31729 出典: pr3130-1f01b50f/tools/claude-md-followup.md — <a id="rule-c93f0c8964db1b0b"></a> ［手順: tools/followup-ledger.mjs］
-- L31742 出典: 014/.claude/orgiast-onboarding.md — 参照: [共通項目 38f9798ccf442768](#rule-38f9798ccf442768)
-- L33033 出典: 014/.claude/shared-memory/MEMORY.md — <a id="rule-79475a8bb9e882e4"></a> ［手順: tools/lib/kim-operated.mjs］
-- L33072 出典: 014/.claude/shared-memory/codex-do-no-fallback-still-cheap-first.md — <a id="rule-eafc5f658a24c4e2"></a> ［手順: tools/codex-do.mjs］
-- L33105 出典: 014/.claude/shared-memory/feedback-019-queue-approvals-before-tool-limit.md — <a id="rule-814800fb7f5dced8"></a> ［手順: tools/close-session.mjs, tools/auto-progress.mjs, tools/cheap-code.mjs, tools/codex-do.mjs］
-- L33160 出典: 014/.claude/shared-memory/feedback-account-facts-from-local-oauth.md — <a id="rule-9b0345e37fc289d6"></a>
-- L33193 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33199 出典: 014/.claude/shared-memory/feedback-admin-console-ops-route-via-fleet-mail.md — <a id="rule-656da034406b00f7"></a> ［手順: tools/fleet-mail.mjs］
-- L33238 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33244 出典: 014/.claude/shared-memory/feedback-all-mail-from-seisaku-team.md — <a id="rule-f2e7a7f7eeb3c7fe"></a>
-- L33276 出典: 014/.claude/shared-memory/feedback-always-respond-in-japanese.md — <a id="rule-22381a965330156a"></a>
-- L33306 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33312 出典: 014/.claude/shared-memory/feedback-announce-only-this-change.md — <a id="rule-b9554cd9c3f230b7"></a>
-- L33345 出典: 014/.claude/shared-memory/feedback-approval-as-gmail-draft.md — <a id="rule-1d1267b419109e38"></a> ［手順: tools/drive-share.mjs, tools/gmail-draft.mjs, tools/gmail-search.mjs］
-- L33378 出典: 014/.claude/shared-memory/feedback-ask-one-plain-question-when-context-lost.md — <a id="rule-3fbdc70c647de7d3"></a>
-- L33417 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33423 出典: 014/.claude/shared-memory/feedback-auto-add-meeting-url-to-calendar.md — <a id="rule-9c3dc93daa4ff28d"></a>
-- L33471 出典: 014/.claude/shared-memory/feedback-auto-progress-check-runs-in-cmd-not-grep.md — <a id="rule-c9551b3772fb6c43"></a> ［手順: tools/auto-progress.mjs］
-- L33500 出典: 014/.claude/shared-memory/feedback-autosession-target-repo-mismatch.md — <a id="rule-d93b3a7c84a001a1"></a> ［手順: docs］
-- L33549 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33555 出典: 014/.claude/shared-memory/feedback-backup-pwsh7-long-path.md — <a id="rule-7388c2344f1a6691"></a>
-- L33588 出典: 014/.claude/shared-memory/feedback-banner-quality-standard.md — <a id="rule-9ef71ac2c49f5548"></a>
-- L33637 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33643 出典: 014/.claude/shared-memory/feedback-bash-heredoc-backslash-collapse.md — <a id="rule-88119b05e779c53d"></a>
-- L33686 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33692 出典: 014/.claude/shared-memory/feedback-booth-mail-cc-shirakawa.md — <a id="rule-72236ac8f9386e64"></a> ［手順: tools/gmail-draft.mjs］
-- L33727 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33733 出典: 014/.claude/shared-memory/feedback-booth-perse-chatgpt-designs.md — <a id="rule-9394ec482b6be6b6"></a>
-- L33771 出典: 014/.claude/shared-memory/feedback-booth-perse-height-needs-geometry-base.md — <a id="rule-cdb96c4acbe1bc8b"></a>
-- L33803 出典: 014/.claude/shared-memory/feedback-booth-proposal-height-3m6-and-bright.md — <a id="rule-eb42f33735183707"></a> ［手順: tools/booth-perse-gen.mjs］
-- L33838 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L33844 出典: 014/.claude/shared-memory/feedback-cafe-report-include-sales-handover.md — <a id="rule-b84b904169e02dcf"></a>
-- L33876 出典: 014/.claude/shared-memory/feedback-calendar-naming-rules.md — <a id="rule-2c81f3a243eae226"></a>
-- L33932 出典: 014/.claude/shared-memory/feedback-case-master-edit-ai-account.md — <a id="rule-91dd03457319f78c"></a>
-- L33961 出典: 014/.claude/shared-memory/feedback-cdn-cache-fools-prod-verification.md — <a id="rule-096e112ec43f1d39"></a>
-- L33997 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34003 出典: 014/.claude/shared-memory/feedback-cheap-ai-ci-fix-review-safety-hooks-and-ci-env-leak.md — <a id="rule-e9198833896b84c4"></a>
-- L34039 出典: 014/.claude/shared-memory/feedback-cheap-ai-small-tasks-not-codex.md — <a id="rule-c85b432431856013"></a>
-- L34078 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34084 出典: 014/.claude/shared-memory/feedback-check-codex-prompts-before-claiming-todo.md — <a id="rule-be7451838e5599b1"></a>
-- L34117 出典: 014/.claude/shared-memory/feedback-check-grokbot-ledger-before-manual-request.md — <a id="rule-e9fb5c5d2bef7983"></a>
-- L34161 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34167 出典: 014/.claude/shared-memory/feedback-check-parallel-fix-prs-before-delegating.md — <a id="rule-550875dcdc0293f3"></a>
-- L34201 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34207 出典: 014/.claude/shared-memory/feedback-check-upstream-before-implementing.md — <a id="rule-abef49024b29295a"></a> ［手順: skills, docs, tools/register-hooks.mjs］
-- L34257 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34263 出典: 014/.claude/shared-memory/feedback-checklist-booth-location-all-cases.md — <a id="rule-9ae6b1b560a4bea7"></a>
-- L34306 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34312 出典: 014/.claude/shared-memory/feedback-clasp-token-creates-drive-docs.md — <a id="rule-859315b2bcf9e774"></a>
-- L34344 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34350 出典: 014/.claude/shared-memory/feedback-closed-ledger-vs-reopened-wait-title.md — <a id="rule-7bfa47fe7c28cf53"></a>
-- L34382 出典: 014/.claude/shared-memory/feedback-codex-do-deepseek-exit3-but-committed.md — <a id="rule-0a8f41702ed7c666"></a>
-- L34415 出典: 014/.claude/shared-memory/feedback-codex-do-irreversible-word-in-prohibitions.md — <a id="rule-54496971a77c7191"></a>
-- L34457 出典: 014/.claude/shared-memory/feedback-codex-do-llm-fallback-fabricates.md — <a id="rule-71fef1cecdf171a6"></a> ［手順: tools/codex-do.mjs］
-- L34514 出典: 014/.claude/shared-memory/feedback-codex-do-no-help-flag-launches-codex.md — <a id="rule-cd3c834c6dd37968"></a> ［手順: tools/codex-do.mjs, tools/cheap-code.mjs］
-- L34546 出典: 014/.claude/shared-memory/feedback-codex-rescue-classification-verify.md — <a id="rule-ae9668529593cb06"></a>
-- L34578 出典: 014/.claude/shared-memory/feedback-codex-reset-button-is-purchase.md — <a id="rule-9f8d0c6d46cf79f1"></a> ［手順: tools/lib/quota-windows.mjs］
-- L34610 出典: 014/.claude/shared-memory/feedback-codex-strips-budget-caps-when-removing-limits.md — <a id="rule-60c6b9b849887750"></a>
-- L34672 出典: 014/.claude/shared-memory/feedback-codex-upload-script-rerun-duplicates.md — <a id="rule-6af562f27950bd16"></a> ［手順: tools/lib/gws-proxy.mjs］
-- L34710 出典: 014/.claude/shared-memory/feedback-codex-worktree-cannot-commit.md — <a id="rule-710151b1ef1d6d01"></a>
-- L34744 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34750 出典: 014/.claude/shared-memory/feedback-colleague-share-dm-short.md — <a id="rule-00a47696e38da796"></a>
-- L34787 出典: 014/.claude/shared-memory/feedback-commit-author-blocks-vercel-deploy.md — <a id="rule-862dd5d269b24e8d"></a>
-- L34836 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34842 出典: 014/.claude/shared-memory/feedback-construction-manual-modules.md — <a id="rule-86d76959efabfd02"></a>
-- L34888 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34894 出典: 014/.claude/shared-memory/feedback-cr-pc-gdoc-publish-and-ops-delegation.md — <a id="rule-52464590975aabb0"></a> ［手順: tools/gdoc-publish.mjs, tools/codex-do.mjs］
-- L34926 出典: 014/.claude/shared-memory/feedback-dated-followup-use-auto-session.md — <a id="rule-5b8cac87206b44f3"></a>
-- L34952 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L34958 出典: 014/.claude/shared-memory/feedback-deadline-push-not-stop.md — <a id="rule-409dd3ee10dc0fdd"></a>
-- L35018 出典: 014/.claude/shared-memory/feedback-deepseek-rewrites-test-expectations.md — <a id="rule-8a3066fadeabd6a0"></a>
-- L35046 出典: 014/.claude/shared-memory/feedback-director-line-group-invite-bot.md — <a id="rule-52c7d97e87137740"></a>
-- L35075 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35081 出典: 014/.claude/shared-memory/feedback-discord-dm-2000-char-truncation.md — <a id="rule-94f398c558ffacbe"></a>
-- L35120 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35126 出典: 014/.claude/shared-memory/feedback-discord-dm-redacts-secrets-silently.md — <a id="rule-012474771ce47707"></a>
-- L35162 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35168 出典: 014/.claude/shared-memory/feedback-discord-posts-require-here.md — <a id="rule-cdc75d9c47eea6e7"></a>
-- L35205 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35211 出典: 014/.claude/shared-memory/feedback-done-marker-shape-drift.md — <a id="rule-0f16fc0eeb17cbcb"></a> ［手順: tools/auto-session.test.mjs］
-- L35260 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35266 出典: 014/.claude/shared-memory/feedback-drive-fulltext-stale-for-gas.md — <a id="rule-52a061f513f98a6f"></a>
-- L35299 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35305 出典: 014/.claude/shared-memory/feedback-dropbox-transfer-fetch.md — <a id="rule-ada045efa8b1431d"></a>
-- L35347 出典: 014/.claude/shared-memory/feedback-e2e-no-mutate-prod-shared-state.md — <a id="rule-6bf042be0543676a"></a>
-- L35384 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35390 出典: 014/.claude/shared-memory/feedback-env-file-read-denied-use-masked-script.md — <a id="rule-a5c823193c30be7c"></a>
-- L35443 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35454 出典: 014/.claude/shared-memory/feedback-estimate-check-reply-to-requester.md — <a id="rule-d15852d86fc283f0"></a>
-- L35500 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35506 出典: 014/.claude/shared-memory/feedback-estimate-plan-must-register-case-master.md — <a id="rule-6d7925a05fe7863c"></a>
-- L35543 出典: 014/.claude/shared-memory/feedback-event-shop-reply-price-source.md — <a id="rule-98800c65aaf414e9"></a> ［手順: tools/event-shop-reply-context.mjs］
-- L35575 出典: 014/.claude/shared-memory/feedback-event-shop-supabase-link-points-to-stagecue.md — <a id="rule-282f1614f884becd"></a>
-- L35632 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35638 出典: 014/.claude/shared-memory/feedback-explicit-close-vs-clear-instruction.md — <a id="rule-bb805bc9d16c5a92"></a>
-- L35680 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35686 出典: 014/.claude/shared-memory/feedback-explicit-send-means-send-after-dup-check.md — <a id="rule-95b157496ad53c27"></a>
-- L35733 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35739 出典: 014/.claude/shared-memory/feedback-fallback-executor-report-unreliable.md — <a id="rule-5a56d7a926e8e580"></a>
-- L35795 出典: 014/.claude/shared-memory/feedback-feedback-kit-legacy-modal-registry-sweep.md — <a id="rule-abab7b77be80d1b1"></a> ［手順: tools/feedback-kit/install.mjs, tools/feedback-zero-registry.json, tools/feedback-apps.json, tools/feedback-kit/verify.mjs］
-- L35855 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L35861 出典: 014/.claude/shared-memory/feedback-file-url-strip-posix-break.md — <a id="rule-81b47530a1cc45bf"></a> ［手順: tools/rescue-review-scan.mjs］
-- L35931 出典: 014/.claude/shared-memory/feedback-fix-lanes-on-the-spot.md — <a id="rule-2add0081f3f2c113"></a>
-- L35964 出典: 014/.claude/shared-memory/feedback-fleet-mail-004-identity-verified.md — <a id="rule-825bac17e2323302"></a>
-- L35994 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36000 出典: 014/.claude/shared-memory/feedback-fleet-mail-codex-refuses-sync.md — <a id="rule-013be55df717eb47"></a>
-- L36036 出典: 014/.claude/shared-memory/feedback-fleet-mail-note-is-not-executed.md — <a id="rule-03dfc8ecd5355dc8"></a>
-- L36070 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36076 出典: 014/.claude/shared-memory/feedback-fleet-mail-reply-state-not-recorded-locally.md — <a id="rule-1bc0d161d96fcb6c"></a> ［手順: tools/fleet-mail.mjs］
-- L36119 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36125 出典: 014/.claude/shared-memory/feedback-fleet-mail-send-circular-import-exit13.md — <a id="rule-38b46b1fbd8e3535"></a> ［手順: tools/fleet-mail.mjs, tools/lib/fleet-label.mjs, tools/fleet-mail-gas-v2.test.mjs, tools/fleet-mail-watchdog.mjs］
-- L36197 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36203 出典: 014/.claude/shared-memory/feedback-fleet-resync-frozen-copy.md — <a id="rule-9a9c92143e8d576a"></a> ［手順: tools/fleet-poller.ps1, tools, tools/discord-webhook.mjs, tools/onboarding-sync.mjs］
-- L36256 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36262 出典: 014/.claude/shared-memory/feedback-fork-pr-cannot-automerge.md — <a id="rule-722a93decadb7470"></a>
-- L36281 ⚡ 2026-10-25 現状（これが正） — - `gh api repos/kimkon1011/orgiast-claude-rules --jq .permissions` = push:true /…
-- L36289 旧状態の記録 — 2026-10-17 実測。自動セッションの固定規約は「PR を作ったら `gh pr edit <N> --add-label automerge` を付け、 ［手順: docs/pr-merge-eligibility-route.md, tools/pr-merge-eligibility.mjs, docs/pr-flow-canonical-branch.md, tools/fleet-mail.mjs］
-- L36351 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36369 出典: 014/.claude/shared-memory/feedback-fork-pr-never-automerges.md — <a id="rule-94be1fd292fe79f3"></a>
-- L36432 追記 2026-10-02: 輸送体 `handoff/20260930-preserved` は腐敗しなくなった — fork 輸送体（`cr568/orgiast-claude-rules#handoff/20260930-preserved`）のうち routing 半分は ［手順: tools/eval-harness.mjs］
-- L36445 追記 2026-10-14: 「fork PR は無意味」は言い過ぎ。fork PR は **管理者 が手でマージする滞留キュー**として機能している — 2026-10-14-9 の実測:
-- L36462 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36468 出典: 014/.claude/shared-memory/feedback-form-sheet-row-shift-and-booth-cmd-collision.md — <a id="rule-cc1380dd5f7e2506"></a>
-- L36523 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36529 出典: 014/.claude/shared-memory/feedback-free-route-before-paid-option.md — <a id="rule-6ca76529d24fa0ef"></a>
-- L36562 出典: 014/.claude/shared-memory/feedback-gakkai-inbox-runs-on-vercel-not-actions.md — <a id="rule-ea2c729c3088f7bc"></a>
-- L36598 出典: 014/.claude/shared-memory/feedback-gas-html-slash-star-truncates-script.md — <a id="rule-41160bd5f43abe47"></a>
-- L36631 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36637 出典: 014/.claude/shared-memory/feedback-gas-webapp-access-denied-redeploy-as-owner.md — <a id="rule-72646121cff431bc"></a>
-- L36689 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36695 出典: 014/.claude/shared-memory/feedback-gate-false-positive-prices-attachments.md — <a id="rule-def42838842b3c6c"></a>
-- L36736 出典: 014/.claude/shared-memory/feedback-gmail-connector-rewrites-urls.md — <a id="rule-607080a480f472de"></a> ［手順: tools/gmail-draft.mjs］
-- L36768 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36774 出典: 014/.claude/shared-memory/feedback-gmail-draft-reply-quotes-images-no-attachment.md — <a id="rule-9066698c31d23af7"></a>
-- L36819 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36825 出典: 014/.claude/shared-memory/feedback-gmail-research-open-bodies-by-domain.md — <a id="rule-2ccf319c3a61c758"></a>
-- L36859 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36865 出典: 014/.claude/shared-memory/feedback-google-workspace-not-office-files.md — <a id="rule-4ef7a0a1edba7bdf"></a>
-- L36898 出典: 014/.claude/shared-memory/feedback-grep-whole-tree-before-deleting-shared-const.md — <a id="rule-521ed648354559e6"></a>
-- L36928 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36934 出典: 014/.claude/shared-memory/feedback-handoff-audit-route-gh-api-overreach.md — <a id="rule-19672828ca0780a4"></a> ［手順: tools/handoff-audit-nightly.mjs, tools/automation-routes.json］
-- L36990 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L36996 出典: 014/.claude/shared-memory/feedback-handoff-file-line-replace-newline.md — <a id="rule-8df5ea7e9d56ae20"></a>
-- L37038 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37044 出典: 014/.claude/shared-memory/feedback-handoff-gate-blocks-autosession-loop.md — <a id="rule-12723cbd77643712"></a>
-- L37099 追記 2026-10-12: 「周回防止の明記」に効く**実際のマーカー**（runner コードで確定） — <!-- end-rule-block -->
-- L37133 追記 2026-10-16: **重複ポインタ行が周回の主因になる**（マーカーは複製されない） — <!-- end-rule-block -->
-- L37163 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37169 出典: 014/.claude/shared-memory/feedback-handoff-regret-gate-quoted-context-false-positive-2.md — <a id="rule-6f803fb353542589"></a>
-- L37215 出典: 014/.claude/shared-memory/feedback-handover-gate-heredoc-deploy-word-false-positive.md — <a id="rule-ca1fa856dcf7ff00"></a>
-- L37242 出典: 014/.claude/shared-memory/feedback-heteml-subftp-not-isolated.md — <a id="rule-84b4f94571f769fa"></a>
-- L37275 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37281 出典: 014/.claude/shared-memory/feedback-html-doc-verification.md — <a id="rule-61dced3b105101ed"></a>
-- L37329 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37335 出典: 014/.claude/shared-memory/feedback-identify-account-before-handoff.md — <a id="rule-742b949644bb0945"></a>
-- L37374 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37380 出典: 014/.claude/shared-memory/feedback-input-type-email-blocks-multi.md — <a id="rule-b1bca45f17fe12e8"></a>
-- L37416 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37422 出典: 014/.claude/shared-memory/feedback-ipo-go-requires-stg.md — <a id="rule-f377e203b1ee805b"></a>
-- L37459 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37465 出典: 014/.claude/shared-memory/feedback-judge-by-company-long-term-benefit.md — <a id="rule-91d670f253e392e9"></a>
-- L37503 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37509 出典: 014/.claude/shared-memory/feedback-kim-discord-dm-only-actionable.md — <a id="rule-eec972e429b85580"></a>
-- L37540 出典: 014/.claude/shared-memory/feedback-kimpc-headless-refuses-external-writes.md — <a id="rule-5f1c7e930b8aba26"></a>
-- L37573 出典: 014/.claude/shared-memory/feedback-lahaina-staff-provide-material-not-post.md — <a id="rule-e0b3e153f78b60da"></a>
-- L37606 出典: 014/.claude/shared-memory/feedback-lane-abandonment-gate-quoted-result-false-positive.md — <a id="rule-28690e9afb9ef07a"></a>
-- L37634 出典: 014/.claude/shared-memory/feedback-launch-skip-means-tab-already-open.md — <a id="rule-758633a59752009b"></a>
-- L37668 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37674 出典: 014/.claude/shared-memory/feedback-ma-monitoring-gap.md — <a id="rule-3bae193b4a020306"></a>
-- L37713 🔴 2026-10-15 追記（実測）: `in:inbox` は M&A メールを取りこぼす — 本PC（DESKTOP-63MQR3L）の `tools/claude-ai-run.mjs`（claude.ai コネクタ子プロセス）で seisaku-te… ［手順: tools/claude-ai-run.mjs］
-- L37738 出典: 014/.claude/shared-memory/feedback-manual-first-and-analog-only-when-system-decided.md — <a id="rule-9a805355d3d53595"></a> ［手順: tools/growi-manual.mjs］
-- L37774 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37780 出典: 014/.claude/shared-memory/feedback-meeting-candidate-slots-source.md — <a id="rule-97132e4ea3bb8c36"></a>
-- L37813 出典: 014/.claude/shared-memory/feedback-message-locator-for-user.md — <a id="rule-94ca109469b41e3e"></a>
-- L37852 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L37858 出典: 014/.claude/shared-memory/feedback-monitoring-must-be-cloud-routine.md — <a id="rule-82fb8b8930de0dab"></a>
-- L37894 出典: 014/.claude/shared-memory/feedback-never-reveal-sourcing-channel-to-client.md — <a id="rule-8ad93401a684b25a"></a>
-- L37926 出典: 014/.claude/shared-memory/feedback-nightly-repo-worktree-force-reset.md — <a id="rule-6d8268457c955619"></a> ［手順: tools/rescue-review-scan.mjs］
-- L37982 出典: 014/.claude/shared-memory/feedback-no-assumed-role-assignment.md — <a id="rule-d84a511da4527aa1"></a>
-- L38014 出典: 014/.claude/shared-memory/feedback-no-cafe-staff-email-requests.md — <a id="rule-126cd5461650b25e"></a>
-- L38062 出典: 014/.claude/shared-memory/feedback-no-completion-claim-drafts-before-fact.md — <a id="rule-f1730a893e747999"></a>
-- L38100 出典: 014/.claude/shared-memory/feedback-no-cross-case-asks.md — <a id="rule-da0b298a41f5bfab"></a>
-- L38128 出典: 014/.claude/shared-memory/feedback-no-derived-values-as-meeting-decisions.md — <a id="rule-e521811a1fabdca7"></a>
-- L38161 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L38167 出典: 014/.claude/shared-memory/feedback-no-fixed-hit-count-acceptance.md — <a id="rule-859552d80fda5e78"></a>
-- L38195 出典: 014/.claude/shared-memory/feedback-no-mascot-dog-mention.md — <a id="rule-5075928b9df45e61"></a>
-- L38245 出典: 014/.claude/shared-memory/feedback-no-repeated-rewrites.md — <a id="rule-b7b3d4ca17a64d7c"></a>
-- L38292 出典: 014/.claude/shared-memory/feedback-no-seisaku-team-on-folder-sharing.md — <a id="rule-118b8746fe947888"></a>
-- L38321 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L38327 出典: 014/.claude/shared-memory/feedback-notify-kim-sends-argv-verbatim.md — <a id="rule-389b4e93f2489e05"></a>
-- L38374 出典: 014/.claude/shared-memory/feedback_absence_in_claude_logs_is_not_absence.md — <a id="rule-54cbfa6011182fbe"></a>
-- L38425 出典: 014/.claude/shared-memory/feedback_account_ownership_per_resource.md — <a id="rule-5967f806d412bc61"></a>
-- L38458 デフォルトのアカウント割り当て(オージャスト共通) — <!-- end-rule-block -->
-- L38478 プロジェクト立ち上げ時の必須宣言 — <!-- end-rule-block -->
-- L38497 既に間違えたアカウントで作ってしまった時の recover — <!-- end-rule-block -->
-- L38513 関連 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L38519 出典: 014/.claude/shared-memory/feedback_ack_reason_no_completion_words.md — <a id="rule-efa9c81a9dd1ad6d"></a>
-- L38552 出典: 014/.claude/shared-memory/feedback_action_url_always.md — <a id="rule-8b43d3b655534e5c"></a>
-- L38626 2026-08-28 再発 → URL 以外にも拡張し、hook で機械強制へ — <!-- end-rule-block --> ［手順: tools/handoff-info-guard.mjs］
-- L38673 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L38679 出典: 014/.claude/shared-memory/feedback_actions_powershell_run_blocks_ascii_only.md — <a id="rule-576cf33939afde01"></a>
-- L38728 出典: 014/.claude/shared-memory/feedback_addreply_share_route_distinct.md — <a id="rule-db8132339e799301"></a>
-- L38775 出典: 014/.claude/shared-memory/feedback_admin_console_ac_paths_reject_domain_prefix.md — <a id="rule-a115631667b5e78d"></a>
-- L38816 出典: 014/.claude/shared-memory/feedback_admin_console_try_cdp_chrome_first.md — <a id="rule-7f48dddce637a3c7"></a>
-- L38855 出典: 014/.claude/shared-memory/feedback_agent_guard_false_positive_writing_tasks.md — <a id="rule-3e0e4224149a0326"></a> ［手順: tools/model-agent-guard.mjs］
-- L38893 出典: 014/.claude/shared-memory/feedback_agentic_executor_backends_measured.md — <a id="rule-3b8c699a0625061f"></a>
-- L38913 実測（2026-09-03・同一 fixture を各5回、合否は対象リポの `node --test` で判定） — <!-- end-rule-block -->
-- L38945 使えなくなった経路（いずれも実際に叩いて確認） — <!-- end-rule-block -->
-- L38960 OpenRouter の `:free` の実力（一次ソース） — <!-- end-rule-block -->
-- L38973 現行の実行者チェーン（tools/codex-do.mjs / PR #243） — <!-- end-rule-block -->
-- L38986 Antigravity（2026-09-03 評価・保留） — <!-- end-rule-block -->
-- L39031 出典: 014/.claude/shared-memory/feedback_ai_amplifies_supply_not_demand.md — <a id="rule-a007e14c2d22843b"></a>
-- L39065 出典: 014/.claude/shared-memory/feedback_ai_never_writes_zissi_itemlist.md — <a id="rule-62a57b7d784d0f9d"></a>
-- L39103 出典: 014/.claude/shared-memory/feedback_ai_news_triage_failure_stage_unknown.md — <a id="rule-da603107081a9c0e"></a> ［手順: tools/nightly-batch.ps1］
-- L39139 出典: 014/.claude/shared-memory/feedback_ai_news_triage_finding_numbers_unverified.md — <a id="rule-e48cfdcd6c79626a"></a>
-- L39175 出典: 014/.claude/shared-memory/feedback_ai_spend_watch_paid_amount_all_accounts.md — <a id="rule-8ea5bfde3cdf27a8"></a> ［手順: tools/ai-receipt-scan.mjs］
-- L39217 出典: 014/.claude/shared-memory/feedback_allow_rules_are_per_tool.md — <a id="rule-af0ff55339887aa7"></a>
-- L39247 出典: 014/.claude/shared-memory/feedback_allowlist_breaks_on_compound_command.md — <a id="rule-95777eeca8400b26"></a>
-- L39297 もう一つの罠: コマンド途中の `*` は「オプション注入」を無確認で通す — <!-- end-rule-block -->
-- L39326 フォルダ信頼ダイアログは別物（Claude が押してはいけない） — `Quick safety check: Is this a project you created or one you trust?` と
-- L39335 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L39341 出典: 014/.claude/shared-memory/feedback_always_close_with_next_and_autopilot.md — <a id="rule-02558b05b338d2fc"></a>
-- L39416 2026-10-03: ルールは正しかったが「機械強制が途中で死ぬ」ため守られていなかった — <!-- end-rule-block --> ［手順: tools/next-action-gate.mjs］
-- L39461 2026-10-30: 3行の直前に【最終まとめ】を置き、最後の1通だけで判断できるようにする — <!-- end-rule-block --> ［手順: tools/lib/stop-recheck.mjs, tools/fleet-directive-send.mjs］
-- L39487 出典: 014/.claude/shared-memory/feedback_always_pair_id_with_name.md — <a id="rule-eb4e2232625c0b6b"></a>
-- L39528 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L39534 出典: 014/.claude/shared-memory/feedback_always_state_which_account_opens_the_url.md — <a id="rule-c0ac345e973f57ab"></a>
-- L39584 出典: 014/.claude/shared-memory/feedback_api_cost_optimization.md — <a id="rule-81d7de55bd333802"></a>
-- L39626 出典: 014/.claude/shared-memory/feedback_api_list_is_permission_scoped_not_exhaustive.md — <a id="rule-eed9c0c7c7b115a9"></a>
-- L39664 出典: 014/.claude/shared-memory/feedback_approval_block_must_be_last.md — <a id="rule-74050237817ec35d"></a>
-- L39696 出典: 014/.claude/shared-memory/feedback_approval_boundary_handoff_is_not_regret.md — <a id="rule-99843126475c960a"></a>
-- L39758 出典: 014/.claude/shared-memory/feedback_ask_budget_before_designing_purchases.md — <a id="rule-71ced100c9c48168"></a>
-- L39800 出典: 014/.claude/shared-memory/feedback_aujust_deploy_is_same_repo.md — <a id="rule-d7d6c049b159df42"></a>
-- L39854 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L39860 出典: 014/.claude/shared-memory/feedback_aujust_migrations_applied_by_raw_sql.md — <a id="rule-120204775ab696fd"></a>
-- L39902 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L39908 出典: 014/.claude/shared-memory/feedback_aujust_self_attribution_and_yourenraku.md — <a id="rule-8549c0022f891d4a"></a>
-- L39953 出典: 014/.claude/shared-memory/feedback_aujust_vercel_main_clobbers_prod.md — <a id="rule-a7679183fd8e1d0c"></a>
-- L40041 【2026-11-03 最新・以下すべてより優先】main と cost-opt-haiku は統合済みで同一内容 — <!-- end-rule-block -->
-- L40052 【2026-10-14 実測】本番は main 系の CLI デプロイに移っている — <!-- end-rule-block -->
-- L40063 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L40069 出典: 014/.claude/shared-memory/feedback_auth_gated_app_deploy_needs_e2e.md — <a id="rule-52f78f96206073cf"></a>
-- L40121 出典: 014/.claude/shared-memory/feedback_auto_accept_local_consent_dialogs.md — <a id="rule-edc135ee5cba7848"></a>
-- L40169 出典: 014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md — <a id="rule-719023c88231908f"></a>
-- L40249 2026-09-01 訂正: 直上の「決定論的」は誤り。揺れは実在し、正しい経路は 管理者 承認つきの allow 追加 — <!-- end-rule-block --> ［手順: tools/discord-webhook.mjs］
-- L40323 出典: 014/.claude/shared-memory/feedback_auto_mode_default.md — <a id="rule-89a904b148687f38"></a>
-- L40373 出典: 014/.claude/shared-memory/feedback_auto_progress_resume_failure_chain.md — <a id="rule-68e10dea804e417a"></a>
-- L40407 出典: 014/.claude/shared-memory/feedback_auto_session_stale_ticket_verify_first.md — <a id="rule-174c8b499a4c465e"></a>
-- L40445 追記 2026-09-21: 「完了済み」だけでなく「新しくない」ケースがある — 結論の再掲をやめ、別角度に予算を振る — <!-- end-rule-block -->
-- L40474 出典: 014/.claude/shared-memory/feedback_autocharge_on_claude_monitors.md — <a id="rule-ef251e291640b7e4"></a>
-- L40511 出典: 014/.claude/shared-memory/feedback_autolaunch_next_session.md — <a id="rule-5ebcd5b48649cd4d"></a> ［手順: tools/next-session-launch.mjs］
-- L40559 出典: 014/.claude/shared-memory/feedback_automate_everything_possible.md — <a id="rule-c28c4f81b393e4e0"></a>
-- L40612 出典: 014/.claude/shared-memory/feedback_automated_sessions_must_check_if_report_is_new.md — <a id="rule-b8a885e1602c29d8"></a>
-- L40685 出典: 014/.claude/shared-memory/feedback_automerge_unsafe_paths_block_workflow_prs.md — <a id="rule-e8c516dbd4d005d6"></a>
-- L40741 出典: 014/.claude/shared-memory/feedback_autopilot_done_needs_real_outcome.md — <a id="rule-b14224a22b10fbd7"></a>
-- L40767 追記 2026-10-12: 見張りは「載せる」だけでは確かめられない — PR #692 の直後、見張り3件がすべて checks=0 のままだった。runner（autopilot-run.mjs）は status が done/p…
-- L40773 出典: 014/.claude/shared-memory/feedback_autoprogress_check_is_completion_not_start.md — <a id="rule-2c4c4e4d558ea2f5"></a> ［手順: tools/auto-progress.mjs］
-- L40809 出典: 014/.claude/shared-memory/feedback_autoprogress_open_session_never_resumed.md — <a id="rule-04c92c2910c53499"></a>
-- L40860 出典: 014/.claude/shared-memory/feedback_autosession_cwd_is_generic_real_target_is_elsewhere.md — <a id="rule-a72d5cf811417fbd"></a>
-- L40930 出典: 014/.claude/shared-memory/feedback_avoid_claude_for_implementation_use_gemini.md — <a id="rule-fe3197d92ce67237"></a>
-- L40974 Gemini CLI の使い方（2026-09-03 に実測して確認済み） — <!-- end-rule-block -->
-- L40997 Gemini の制約と、その正しい埋め方 — <!-- end-rule-block -->
-- L41027 codex-do は自動でフォールバックする（PR #239 / 2026-09-03 main マージ済み） — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
-- L41046 2026-09-03 追記（実測・管理者-PC）: フォールバックは動いていない／API キーは .env から拾われる — - `tools/codex-do.mjs` の Gemini フォールバック（#239）は **`Cannot use both a positional p… ［手順: tools/codex-do.mjs］
-- L41057 codex-do の Gemini フォールバックは Windows で無言死していた（2026-09-03 実測・PR #244） — <!-- end-rule-block -->
-- L41097 出典: 014/.claude/shared-memory/feedback_bash_tool_inline_node_swallows_backticks.md — <a id="rule-f67fbdf6e2efd3ff"></a>
-- L41148 出典: 014/.claude/shared-memory/feedback_batch_file_chcp_plus_japanese_breaks_parsing.md — <a id="rule-1da95dfa9888c342"></a>
-- L41180 出典: 014/.claude/shared-memory/feedback_bihin_sheet_k_column_never_write.md — <a id="rule-2b0f6c3fa4335939"></a>
-- L41208 出典: 014/.claude/shared-memory/feedback_booth_clasp_push_shared_worktree_hazard.md — <a id="rule-78ea426f235ee8aa"></a>
-- L41268 出典: 014/.claude/shared-memory/feedback_booth_drive_cmdqueue_enables_live_verify.md — <a id="rule-a889c4bbcb8379f7"></a>
-- L41299 How to apply — - Drive フォルダ `1W9uuMTPO_rduhD3l2a7eLxuU0bngRjPz`（`claude-booth-cmds`）に
-- L41320 🔴 このキューは「静かに止まる」ことがある（2026-09-06 実測） — <!-- end-rule-block -->
-- L41352 出典: 014/.claude/shared-memory/feedback_booth_feedback_resolve_api_closes_reinjection_loop.md — <a id="rule-60a06874ce3c6d78"></a>
-- L41391 How to apply — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L41415 出典: 014/.claude/shared-memory/feedback_booth_gap_fill_white_flameproof_cloth.md — <a id="rule-e7e876f52d424b54"></a>
-- L41487 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L41493 出典: 014/.claude/shared-memory/feedback_booth_panel_double_sided_tape_needs_yojo.md — <a id="rule-27c10d8b56ce72f7"></a>
-- L41530 出典: 014/.claude/shared-memory/feedback_booth_proposal_show_second_time_price.md — <a id="rule-b004dff9e502a756"></a>
-- L41567 出典: 014/.claude/shared-memory/feedback_booth_seedmerge_via_webapp_get.md — <a id="rule-ba22e8599345a063"></a>
-- L41620 出典: 014/.claude/shared-memory/feedback_booth_stage_push_from_prod_pull.md — <a id="rule-46ee2990a3ad43d0"></a>
-- L41657 出典: 014/.claude/shared-memory/feedback_bot_invite_link_overwrites_permissions.md — <a id="rule-231c6b184d820768"></a>
-- L41688 出典: 014/.claude/shared-memory/feedback_branch_from_local_main_picks_up_other_sessions_commits.md — <a id="rule-ed10920081adaaeb"></a>
-- L41732 出典: 014/.claude/shared-memory/feedback_branch_from_origin_main_when_delegating_pr.md — <a id="rule-3e6ef7bc55efe51d"></a>
-- L41780 出典: 014/.claude/shared-memory/feedback_broken_image_session_recovery.md — <a id="rule-17fccab16833c06c"></a>
-  - L41812 落とし穴 3 つ — <!-- end-rule-block -->
-  - L41835 動く regex (PowerShell) — <!-- end-rule-block -->
-  - L41855 復旧手順 — <!-- end-rule-block -->
-- L41879 出典: 014/.claude/shared-memory/feedback_buffer_20pct_all_work.md — <a id="rule-066680f451360975"></a>
-- L41911 出典: 014/.claude/shared-memory/feedback_bug_form_requires_discord_notify.md — <a id="rule-5b62ed0b7f18400e"></a>
-- L41968 この環境の実体 — <!-- end-rule-block -->
-- L41989 出典: 014/.claude/shared-memory/feedback_bulk_context_paste_is_amplified.md — <a id="rule-d14d19d677bc3099"></a> ［手順: tools/bulk-context-audit.mjs, tools/discord-digest.mjs］
-- L42049 測る側が2回間違えた（監査ツール自身の欠陥） — <!-- end-rule-block -->
-- L42082 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L42088 出典: 014/.claude/shared-memory/feedback_capability_from_bundle_strings_is_not_evidence.md — <a id="rule-7960b1a34e9c7917"></a>
-- L42145 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L42151 出典: 014/.claude/shared-memory/feedback_case_deliverables_go_into_jisshikeikaku_sheet.md — <a id="rule-70fc2186a3b67a07"></a>
-- L42198 出典: 014/.claude/shared-memory/feedback_case_folder_routing.md — <a id="rule-695ea1865bebc472"></a>
-- L42247 出典: 014/.claude/shared-memory/feedback_case_handoff_false_bind_and_409_block.md — <a id="rule-32d38cfccc8a4a7f"></a>
-- L42292 出典: 014/.claude/shared-memory/feedback_case_manual_pdf_keyword_match.md — <a id="rule-de84eff0c6a9aa62"></a>
-- L42370 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L42376 出典: 014/.claude/shared-memory/feedback_case_status_read_group_dm_first.md — <a id="rule-3d6b4a9b367ebad4"></a> ［手順: tools/discord-read-window.ps1］
-- L42410 出典: 014/.claude/shared-memory/feedback_chase_outsourcer_acceptance_and_reassign.md — <a id="rule-65cffbc9e0a1f76b"></a>
-- L42449 出典: 014/.claude/shared-memory/feedback_chase_unanswered_in_session.md — <a id="rule-64dbe6e583456730"></a>
-- L42486 出典: 014/.claude/shared-memory/feedback_check_allowlist_before_permission_handoff.md — <a id="rule-fa756cff850da349"></a>
-- L42527 出典: 014/.claude/shared-memory/feedback_check_existing_platform_before_proposing_paid_tool.md — <a id="rule-aab5551aea4d5a1a"></a>
-- L42563 出典: 014/.claude/shared-memory/feedback_check_existing_pr_before_implementing_issue.md — <a id="rule-f1978be6934ee04c"></a>
-- L42634 出典: 014/.claude/shared-memory/feedback_check_existing_resources_first.md — <a id="rule-ffc191286daf8268"></a>
-- L42672 着手前の必須確認手順（リソース種別ごと） — <!-- end-rule-block -->
-  - L42677 GCP — <!-- end-rule-block -->
-  - L42699 Vercel — <!-- end-rule-block -->
-  - L42712 Supabase — <!-- end-rule-block -->
-  - L42725 GitHub — <!-- end-rule-block -->
-  - L42739 Google Drive / Sheets / Forms — <!-- end-rule-block -->
-  - L42752 Discord — <!-- end-rule-block -->
-- L42764 やってはいけない（NG リスト） — <!-- end-rule-block -->
-- L42778 OK パターン — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L42803 出典: 014/.claude/shared-memory/feedback_check_external_completion_before_reasking.md — <a id="rule-bf60364d4824a05e"></a>
-- L42837 出典: 014/.claude/shared-memory/feedback_check_generated_diagram_against_purpose.md — <a id="rule-505e3dba98ad20f2"></a>
-- L42871 出典: 014/.claude/shared-memory/feedback_check_open_prs_before_starting_work.md — <a id="rule-61d76a52cdaee23e"></a>
-- L42929 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L42935 出典: 014/.claude/shared-memory/feedback_check_origin_main_before_delegating_fb.md — <a id="rule-539fdc7a87e202df"></a>
-- L42966 出典: 014/.claude/shared-memory/feedback_check_own_tools_before_handoff_yahoo.md — <a id="rule-437e2b829c53bc51"></a> ［手順: tools/ask-self-search-check.mjs］
-- L43001 出典: 014/.claude/shared-memory/feedback_check_project_memory_local_repo_before_handoff.md — <a id="rule-aaabb8b81f11e183"></a>
-- L43051 Supabase 接続の実測知見(2026-10-04, nspxlrptbrhapvasejuf) — - 直結ホスト `db.<ref>.supabase.co` は **IPv6 のみ**。ローカル(IPv6可)では繋がるが **GitHub Actions …
-- L43064 出典: 014/.claude/shared-memory/feedback_check_source_ledger_before_working_stale_todo.md — <a id="rule-090b34fd8a052622"></a>
-- L43095 出典: 014/.claude/shared-memory/feedback_checker_model_wrong_not_data.md — <a id="rule-6da91577e129e4b5"></a>
-- L43148 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L43154 出典: 014/.claude/shared-memory/feedback_ci_must_gate_the_deploying_branch.md — <a id="rule-cc992c95f9bdf815"></a>
-- L43211 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L43217 出典: 014/.claude/shared-memory/feedback_ci_only_failure_suspect_bot_protection.md — <a id="rule-0ac99197cdf63f83"></a>
-- L43264 出典: 014/.claude/shared-memory/feedback_claim_evidence_tag_not_persisted.md — <a id="rule-d2ab744dcd3a1347"></a> ［手順: tools/discord-dm.mjs］
-- L43303 出典: 014/.claude/shared-memory/feedback_claim_the_objective_before_working.md — <a id="rule-550aa1c7aec0c1ea"></a>
-- L43349 実例2 (2026-09-01): 着手印が2つ並んだら、後発は「降りる」まで実行する — <!-- end-rule-block -->
-- L43381 実例3 (2026-09-13): auto-session の発注文は「古いコピー」であり得る——着手印だけでは防げない — <!-- end-rule-block -->
-- L43414 出典: 014/.claude/shared-memory/feedback_clasp_create_overwrites_manifest_and_misplaces_claspjson.md — <a id="rule-bc8d2f2a8bc03deb"></a>
-- L43445 出典: 014/.claude/shared-memory/feedback_clasp_push_from_live_overlay_when_worktree_shared.md — <a id="rule-5256995ff162088f"></a>
-- L43508 出典: 014/.claude/shared-memory/feedback_clasp_push_from_stale_staging_deletes_others.md — <a id="rule-8a6f9c1eb117a7dd"></a>
-- L43553 出典: 014/.claude/shared-memory/feedback_classifier_bash_denied_try_powershell.md — <a id="rule-3103eb4d4055b76d"></a>
-- L43593 出典: 014/.claude/shared-memory/feedback_classifier_coexistence_bash_rules.md — <a id="rule-7fc9140144f5af6a"></a> ［手順: tools/env-kv.mjs, tools/pr-merge.mjs, tools/notify-kim.mjs, tools/allow-rules.json］
-- L43634 出典: 014/.claude/shared-memory/feedback_classifier_denies_drive_trash_even_readonly_scan.md — <a id="rule-040ce0374f684c39"></a> ［手順: tools/lib/drive-auth.mjs, docs/drive-oldfile-trash-route.md, tools/handoff-audit-knowledge.json］
-- L43686 出典: 014/.claude/shared-memory/feedback_claude_account_is_per_config_dir.md — <a id="rule-9520b9cc24c58391"></a> ［手順: tools/next-session-launch.mjs］
-- L43748 出典: 014/.claude/shared-memory/feedback_claude_code_hook_async_caveat.md — <a id="rule-559970cd7b223848"></a>
-- L43801 出典: 014/.claude/shared-memory/feedback_claude_md_autosync_block_overwrites_edits.md — <a id="rule-4aaf03ea52045694"></a>
-- L43844 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L43850 出典: 014/.claude/shared-memory/feedback_claude_mobile_headless_env_required.md — <a id="rule-4f2cc55a628502a2"></a>
-- L43899 出典: 014/.claude/shared-memory/feedback_claude_p_kills_background_agents_600s.md — <a id="rule-8581ec86a1ae4c06"></a>
-- L43926 出典: 014/.claude/shared-memory/feedback_claude_rules_dir_always_loaded.md — <a id="rule-006251d1ab7a63a4"></a> ［手順: rules/gas.md, rules］
-- L43981 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L43987 出典: 014/.claude/shared-memory/feedback_claude_settings_edit_authorized.md — <a id="rule-2da46b8ac2a079f5"></a>
-- L44028 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L44039 出典: 014/.claude/shared-memory/feedback_clean_install_claude_md_race.md — <a id="rule-c13e5597fac97616"></a>
-- L44074 出典: 014/.claude/shared-memory/feedback_cli_writes_table_to_stderr.md — <a id="rule-ca7a0caab79ca2a0"></a>
-- L44124 出典: 014/.claude/shared-memory/feedback_client_gas_unverified_screen_in_manual.md — <a id="rule-f6294b78c9b5e7f9"></a>
-- L44152 出典: 014/.claude/shared-memory/feedback_close_session_wrong_id.md — <a id="rule-b66a7851d4172254"></a>
-- L44175 1. 引数なしで実行してはいけない — <!-- end-rule-block -->
-- L44197 2. 「45秒で消える」は嘘。消える条件は3つ揃った時だけ — <!-- end-rule-block -->
-- L44210 3. 台帳のIDは移動後に削除される＝一回限り — <!-- end-rule-block -->
-- L44240 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L44246 出典: 014/.claude/shared-memory/feedback_cmd_files_ascii_only.md — <a id="rule-39f91abf26d8bcb3"></a> ［手順: tools/make-desktop-launcher.mjs］
-- L44277 出典: 014/.claude/shared-memory/feedback_codex_background_bash_10min_kill.md — <a id="rule-7ea446357a879c00"></a>
-- L44308 出典: 014/.claude/shared-memory/feedback_codex_chatgpt_login_not_image_api.md — <a id="rule-06e33238f3ef0c5b"></a>
-- L44339 出典: 014/.claude/shared-memory/feedback_codex_cooldown_dead_end.md — <a id="rule-9e38b23c38f8cc69"></a> ［手順: tools/codex-do.mjs］
-- L44364 出典: 014/.claude/shared-memory/feedback_codex_delegation_needs_deps_preinstalled.md — <a id="rule-3eb1feb7d4a52eaa"></a>
-- L44432 出典: 014/.claude/shared-memory/feedback_codex_do_false_429_fallback.md — <a id="rule-d3f87aeb54d12c38"></a>
-- L44474 追記 2026-09-10: 逆パターン — フォールバックが commit / push / PR まで全部済ませることがある — <!-- end-rule-block -->
-- L44513 出典: 014/.claude/shared-memory/feedback_codex_do_large_log_crash.md — <a id="rule-dd50889f2a48b715"></a> ［手順: tools/codex-do.mjs］
-- L44541 出典: 014/.claude/shared-memory/feedback_codex_do_readonly_warning_false_positive_untracked.md — <a id="rule-8a616a4f99501231"></a>
-- L44572 出典: 014/.claude/shared-memory/feedback_codex_do_write_detect_false_positive.md — <a id="rule-612f1aecfa166612"></a> ［手順: tools/codex-do.mjs］
-- L44615 出典: 014/.claude/shared-memory/feedback_codex_exec_hangs_on_stdin.md — <a id="rule-0c07f343923e4abb"></a> ［手順: tools/codex-do.mjs］
-- L44651 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L44657 出典: 014/.claude/shared-memory/feedback_codex_exit0_on_usage_limit.md — <a id="rule-16b38878c0e5d39d"></a>
-- L44703 出典: 014/.claude/shared-memory/feedback_codex_fallback_edits_live_tree.md — <a id="rule-409868ad1384829d"></a>
-- L44743 出典: 014/.claude/shared-memory/feedback_codex_fallback_qwen_cannot_run_shell.md — <a id="rule-e7158598ebaa589e"></a> ［手順: tools/lane-doctor.mjs, tools/codex-do.mjs, tools/codex-do.test.mjs］
-- L44796 出典: 014/.claude/shared-memory/feedback_codex_fallback_timeout_env.md — <a id="rule-45239ddfd857120d"></a> ［手順: tools/codex-do.mjs］
-- L44824 出典: 014/.claude/shared-memory/feedback_codex_for_coding.md — <a id="rule-c7a0eb6b6138edce"></a>
-- L44879 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L44885 出典: 014/.claude/shared-memory/feedback_codex_limit_does_not_stop_claude_code.md — <a id="rule-aaef4863d1f4fce2"></a> ［手順: tools/codex-do.mjs］
-- L44917 本当の危険はハードブロックとの同時発生（PR #250 で対策済み） — <!-- end-rule-block -->
-- L44937 復帰時刻のパースは実文言で検証する — <!-- end-rule-block -->
-- L44950 クールダウンの偽エントリに注意 — <!-- end-rule-block -->
-- L44961 出典: 014/.claude/shared-memory/feedback_codex_makeloop_plugin_hijacks_task.md — <a id="rule-e7106e0d6a3d9560"></a>
-- L44993 出典: 014/.claude/shared-memory/feedback_codex_pnpm_breaks_worktree_junction.md — <a id="rule-a159a7179c7b36a1"></a>
-- L45036 出典: 014/.claude/shared-memory/feedback_codex_prompt_scope_split_tests_to_supervisor.md — <a id="rule-09d132361bda0ac1"></a>
-- L45095 出典: 014/.claude/shared-memory/feedback_codex_prompt_via_file_not_argv.md — <a id="rule-15da205f525f01e2"></a>
-- L45132 死因1: argv で渡すとシェルがプロンプトを実行する — <!-- end-rule-block -->
-- L45158 死因2: TTY 付きで起動すると stdin 待ちで永久に眠る — <!-- end-rule-block -->
-- L45194 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L45201 再発 2026-09-07（Codex 以外でも同型） — next-session.md への引き継ぎを bash heredoc + node -e で書いたら、本文中のバッククォート区切りをシェルがコマンド置換とし…
-- L45207 出典: 014/.claude/shared-memory/feedback_codex_pushes_despite_ban.md — <a id="rule-123547f6896c052d"></a>
-- L45260 追記 2026-09-06: 指示外のファイルを勝手に書き換える（完了報告のあと・共有ワークツリーで） — <!-- end-rule-block -->
-- L45297 出典: 014/.claude/shared-memory/feedback_codex_quota_is_per_chatgpt_account.md — <a id="rule-01dc73c8ca337e12"></a>
-- L45329 確認コマンド（このPCがどのアカウントか） — <!-- end-rule-block -->
-- L45352 プラン識別子の実測（2026-09-06） — <!-- end-rule-block -->
-- L45365 切り替え方（実測・所要30秒） — <!-- end-rule-block -->
-- L45385 「refresh token was already used」で codex-do が認証失敗する（2026-11-08 実測） — <!-- end-rule-block -->
-- L45396 判断の順番（2本目のサブスクを買う前に） — <!-- end-rule-block -->
-- L45419 出典: 014/.claude/shared-memory/feedback_codex_report_green_but_windows_fails.md — <a id="rule-93563e4bae0a000a"></a>
-- L45466 出典: 014/.claude/shared-memory/feedback_codex_reviews_out_of_scope_changes.md — <a id="rule-0cce50f9fafd25fb"></a>
-- L45514 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L45550 出典: 014/.claude/shared-memory/feedback_codex_sandbox_readonly_outside_workdir.md — <a id="rule-42e7be34b3aaf1dd"></a>
-- L45593 出典: 014/.claude/shared-memory/feedback_codex_stale_base_reverts_merged_work.md — <a id="rule-f09bb39cc1886ec5"></a>
-- L45643 出典: 014/.claude/shared-memory/feedback_codex_tests_can_hide_broken_feature.md — <a id="rule-c4b80e859115052b"></a>
-- L45701 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L45707 出典: 014/.claude/shared-memory/feedback_codex_usage_limit_fallback_route.md — <a id="rule-00fa6f9afa9a5486"></a> ［手順: tools/codex-do.mjs］
-- L45781 出典: 014/.claude/shared-memory/feedback_codex_windows_sandbox_bug_use_wsl.md — <a id="rule-a3e83b1d88e697ce"></a>
-- L45828 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L45834 出典: 014/.claude/shared-memory/feedback_codex_wsl_corrupts_windows_native_modules.md — <a id="rule-c82c7a31836b2532"></a>
-- L45870 出典: 014/.claude/shared-memory/feedback_codex_wsl_git_readonly_commit.md — <a id="rule-f24d717c08199878"></a>
-- L45902 How to apply — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L45917 追記 2026-11-02（日帰り出張 PR #1414 で4回失敗して確定） — - cwd 直下の `.git` は書けないので、`git worktree add` も失敗する（変更ゼロで終わる）。cwd の**中に clone** させ…
-- L45931 出典: 014/.claude/shared-memory/feedback_command_center_timeout_blocking.md — <a id="rule-eb0d5577287e8951"></a>
-- L45978 出典: 014/.claude/shared-memory/feedback_commit_before_session_ends.md — <a id="rule-c7d12b2af3209d82"></a> ［手順: tools/llm-ask.mjs］
-- L46034 出典: 014/.claude/shared-memory/feedback_concurrent_sessions_share_worktree.md — <a id="rule-39b946773de0b350"></a> ［手順: tools/cost-work-loop.mjs］
-- L46094 検証中に HEAD ごとブランチを奪われる 2026-08-26 — <!-- end-rule-block -->
-- L46118 close-session.mjs は引数なしで「別のセッション」を閉じる 2026-08-26 — <!-- end-rule-block -->
-- L46177 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L46185 同じTODOを2セッションが「別々の設計」で同時に解いた（2026-08-30 夕） — <!-- end-rule-block -->
-- L46237 「未コミット190件」の6割超は幻——HEADが古いだけ（2026-09-06 実測） — <!-- end-rule-block -->
-- L46293 ⚠️ 2026-09-06 追記: 自分が切ったブランチも乗っ取られる／夜間バッチのツールが巻き添えで戻る — <!-- end-rule-block --> ［手順: tools］
-- L46327 追記 2026-09-11: 無人の自動修復ループも「並行セッション」扱いで着手前チェックが要る — <!-- end-rule-block -->
-- L46349 追記 2026-09-10: 完成したツールが「wip 退避」コミットに埋もれて10日間失われていた — <!-- end-rule-block --> ［手順: tools/gdoc-update.mjs］
-- L46380 追記 2026-09-16: `git add <パス>` しても、裸の `git commit` / `--amend` は index 全体を確定させる — <!-- end-rule-block --> ［手順: tools/codex-do.mjs, tools/negative-claim-gate.mjs, tools/stop-gate-runner.mjs］
-- L46413 追記 2026-10-01: 「コミット済みなら失われない」は**嘘**。push しない限りブランチごと孤立する — <!-- end-rule-block -->
-- L46448 出典: 014/.claude/shared-memory/feedback_cost_effectiveness_first.md — <a id="rule-0785842904e2d12a"></a>
-- L46484 出典: 014/.claude/shared-memory/feedback_cost_is_input_context_not_output.md — <a id="rule-0acce3b01dda6acd"></a>
-- L46521 効く順（すべて$0） — <!-- end-rule-block -->
-- L46533 判断への適用 — <!-- end-rule-block -->
-- L46550 実施済み対策 2026-08-20 (PR #35 マージ済 74af521) — - **`tools/expensive-session-guard.mjs`**(UserPromptSubmit): 稼働中セッションの transcrip… ［手順: tools/expensive-session-guard.mjs］
-- L46558 単一セッションの累積が桁違いになる(最大の実例) — `040d887b` は **累積キャッシュ読取 6.53兆…ではなく 6,528,142,113 tok(65億) / assistant 12,872ターン…
-- L46564 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L46571 ccusage は導入しない（自社レポーターと完全重複・2026-08-31 実測） — 「ccusage でトークン消費を測ればコストが下がる」は**測定と削減の混同**。判定済み: ［手順: tools/claude-cost-reporter.mjs］
-- L46593 出典: 014/.claude/shared-memory/feedback_cost_lever_is_response_count_not_effort.md — <a id="rule-481195ca849ded71"></a> ［手順: tools/usage-stats.mjs, tools/pretooluse-serial-investigation.mjs］
-- L46642 出典: 014/.claude/shared-memory/feedback_cost_monitor_overstates_use_console_billing.md — <a id="rule-fc366e05b6be1e91"></a> ［手順: tools/cost-report.mjs, tools/claude-cost-reporter.mjs, tools/cost-work-loop.mjs］
-- L46695 出典: 014/.claude/shared-memory/feedback_cost_optimization_order.md — <a id="rule-859633cae9a96605"></a>
-- L46728 出典: 014/.claude/shared-memory/feedback_credential_injection_classifier_block.md — <a id="rule-8bb0a4722b911b03"></a>
-- L46800 出典: 014/.claude/shared-memory/feedback_credentials_never_reask_universal.md — <a id="rule-3a333d554a7d2de2"></a>
-- L46826 対象 (網羅) — 「一度貼ってもらったら永続化すべきもの」全部 — <!-- end-rule-block -->
-- L46849 復元の優先順位 (順序厳守、credential 種類問わず) — <!-- end-rule-block -->
-- L46887 bash grep が classifier ブロックされた時の対応 — <!-- end-rule-block -->
-- L46908 過去事例 (2 件) — <!-- end-rule-block -->
-  - L46913 2026-06-11 Supabase DB password — EOラーニング企画アプリで migration 適用時、過去セッションで共有済みの DB password `4c@dN6/EEuUKuK-` を「念のため最新…
-  - L46921 2026-06-16 Discord webhook URL — 学会協賛ナビの日次提案 relay の Discord webhook URL を「新規作成してください」と user に依頼してしまった → user 「**…
-  - L46933 2026-06-24 APPLICATIONS_SHEET_ID (Sheet ID も対象) — EOラーニング企画アプリで Google Form 回答先スプレッドシート ID を「Vercel 環境変数 APPLICATIONS_SHEET_ID に登録…
-- L46951 やってはいけない (絶対 NG リスト) — <!-- end-rule-block -->
-- L46980 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L46986 出典: 014/.claude/shared-memory/feedback_critical_event_dual_notify.md — <a id="rule-cfae7ba0d8f35729"></a>
-- L47012 Why — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L47030 A. critical event の定義 — <!-- end-rule-block -->
-  - L47050 B. 実装パターン — <!-- end-rule-block -->
-  - L47086 C. 必須要件 — <!-- end-rule-block -->
-  - L47099 D. 日次ルーチン側の安全網 — <!-- end-rule-block -->
-  - L47122 E. 環境変数命名規約 — <!-- end-rule-block -->
-- L47129 やってはいけない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L47149 出典: 014/.claude/shared-memory/feedback_cross_account_needs_own_control_plane.md — <a id="rule-e2005283b07aabd7"></a> ［手順: tools/fleet-directive-send.mjs］
-- L47195 出典: 014/.claude/shared-memory/feedback_cross_account_repo_ask_other_claude_not_kim.md — <a id="rule-c53222e93fde3966"></a>
-- L47226 出典: 014/.claude/shared-memory/feedback_cross_pc_handoff_wait_one_poll_cycle.md — <a id="rule-9230ca4837ef0f0b"></a>
-- L47266 出典: 014/.claude/shared-memory/feedback_cross_seat_handoff_use_fleet_self_report.md — <a id="rule-364c236635ece1a0"></a> ［手順: tools/fleet-chase.mjs, tools/fleet-status.mjs］
-- L47305 出典: 014/.claude/shared-memory/feedback_crosscheck_dates_against_calendar.md — <a id="rule-8cfd443adf82408e"></a>
-- L47336 出典: 014/.claude/shared-memory/feedback_customer_visible_names.md — <a id="rule-5c41c171136048ce"></a>
-- L47367 出典: 014/.claude/shared-memory/feedback_decide_yourself_no_label_only.md — <a id="rule-ef54fd6b4741e2e4"></a>
-- L47402 出典: 014/.claude/shared-memory/feedback_declared_autoprogress_must_run_in_same_turn.md — <a id="rule-7d7e9b0128724dcc"></a>
-- L47446 出典: 014/.claude/shared-memory/feedback_deleg_ratio_token_based_is_unreachable.md — <a id="rule-fcf56911be791743"></a> ［手順: tools/cost-work-loop.mjs］
-- L47487 出典: 014/.claude/shared-memory/feedback_delegate_prompt_must_not_name_other_repo.md — <a id="rule-f1eef762e03bfd03"></a>
-- L47514 出典: 014/.claude/shared-memory/feedback_delegated_change_needs_live_run_before_done.md — <a id="rule-5932693f54195ccc"></a> ［手順: tools］
-- L47555 出典: 014/.claude/shared-memory/feedback_delegated_doc_must_paste_local_output.md — <a id="rule-3bdbb2dcd043299d"></a>
-- L47595 出典: 014/.claude/shared-memory/feedback_delegated_llm_fabricates_citations.md — <a id="rule-cc439734f2f3d414"></a>
-- L47630 出典: 014/.claude/shared-memory/feedback_delegated_side_effect_wait_before_redo.md — <a id="rule-e66b57175c49d9ac"></a> ［手順: tools/fleet-mail.mjs］
-- L47669 出典: 014/.claude/shared-memory/feedback_delegation_gate_enforcement.md — <a id="rule-cc16d190683669e5"></a> ［手順: tools/cost-routing-gate.mjs, tools］
-- L47726 出典: 014/.claude/shared-memory/feedback_delegation_paths_fail_silently.md — <a id="rule-4c20f9f58ac1769b"></a> ［手順: tools/env-kv.mjs］
-- L47788 一覧を「LLM に一発で圧縮させる」と黙って大半が消える (2026-08-26 実測) — `MEMORY.md`(索引 161リンク) を openrouter/gpt-oss-120b に「135行以下へ圧縮・リンクは1つも削るな」と指示したら、
-- L47806 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L47817 出典: 014/.claude/shared-memory/feedback_delegation_receipt_and_codex_quota.md — <a id="rule-64212f69a9555936"></a>
-- L47854 出典: 014/.claude/shared-memory/feedback_delivery_verify_real_render.md — <a id="rule-d4b1f5111f0090bd"></a>
-- L47903 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L47909 出典: 014/.claude/shared-memory/feedback_deploy_where_authenticated_no_user_login.md — <a id="rule-dbb57359bc631b78"></a>
-- L47944 出典: 014/.claude/shared-memory/feedback_describe_live_artifact_not_code.md — <a id="rule-21d642c6b5257b0b"></a>
-- L47980 出典: 014/.claude/shared-memory/feedback_design_defaults_to_claude_doing_work.md — <a id="rule-191c6a5bbf42e1c6"></a>
-- L48016 出典: 014/.claude/shared-memory/feedback_design_materials_use_genspark_slides.md — <a id="rule-79b2ca488dcf28af"></a>
-- L48062 出典: 014/.claude/shared-memory/feedback_detached_node_needs_windowshide.md — <a id="rule-300f762ab408ee39"></a> ［手順: tools/hook-tree-selfheal.mjs, tools/lib/background-spawn.mjs, tools/no-visible-console-window.test.mjs］
-- L48111 出典: 014/.claude/shared-memory/feedback_detection_without_resumption_is_not_automation.md — <a id="rule-3ca95c90e7eb12ff"></a> ［手順: tools/session-triage.mjs］
-- L48174 同じ型の実例 — <!-- end-rule-block -->
-- L48192 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L48198 出典: 014/.claude/shared-memory/feedback_discord_app_name_no_claude.md — <a id="rule-4204f69b4bb8ce5d"></a>
-- L48252 出典: 014/.claude/shared-memory/feedback_discord_bot_rest_reads_7_of_376_channels.md — <a id="rule-7ea818f880d1de0f"></a>
-- L48280 出典: 014/.claude/shared-memory/feedback_discord_channel_id_never_ask_user.md — <a id="rule-3f4ad47457059613"></a>
-- L48325 出典: 014/.claude/shared-memory/feedback_discord_dm_autoreply_via_beeper.md — <a id="rule-4e05b1f9207bdbf7"></a>
-- L48356 出典: 014/.claude/shared-memory/feedback_discord_dm_send_via_local_bot.md — <a id="rule-562e81bb0f102dae"></a> ［手順: tools/discord-dm.mjs］
-- L48386 出典: 014/.claude/shared-memory/feedback_discord_from_gas_needs_user_agent.md — <a id="rule-d62a0f4459627866"></a>
-- L48428 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L48434 出典: 014/.claude/shared-memory/feedback_discord_group_dm_send_via_post_ps1.md — <a id="rule-ea1330402203bb3e"></a> ［手順: tools/discord-read-window.ps1, tools/discord-post.ps1, tools/make-desktop-launcher.mjs, tools/discord-post.test.mjs］
-- L48496 出典: 014/.claude/shared-memory/feedback_discord_mcp_no_destructive_tools.md — <a id="rule-af864d6ff9101744"></a>
-- L48554 出典: 014/.claude/shared-memory/feedback_discord_members_without_intent.md — <a id="rule-85c2f81ab6ddfda5"></a>
-- L48580 代替手順 — <!-- end-rule-block -->
-- L48607 出典: 014/.claude/shared-memory/feedback_discord_mentions_via_mcp_search.md — <a id="rule-c7ddd9176a6ca7b8"></a>
-- L48643 出典: 014/.claude/shared-memory/feedback_discord_phaseb_use_mcp_not_bot_rest.md — <a id="rule-6d307c805dab41db"></a>
-- L48671 出典: 014/.claude/shared-memory/feedback_discord_plain_japanese.md — <a id="rule-7c5998d12ff24bdd"></a>
-- L48706 出典: 014/.claude/shared-memory/feedback_discord_reply_draft_confirm_send.md — <a id="rule-548c46dd9607ead2"></a>
-- L48743 出典: 014/.claude/shared-memory/feedback_distributed_hooks_never_registered_on_windows.md — <a id="rule-356e6a07f850c4a6"></a> ［手順: tools/onboarding-sync.ps1］
-- L48797 出典: 014/.claude/shared-memory/feedback_distributed_instructions_need_completion_writeback.md — <a id="rule-1063678c2c349fa1"></a> ［手順: docs/makimono-auto-approve.md］
-- L48838 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L48844 出典: 014/.claude/shared-memory/feedback_distributed_script_cache_and_versioning.md — <a id="rule-5e1c6a514a38b0e7"></a>
-- L48882 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L48888 出典: 014/.claude/shared-memory/feedback_distributed_script_regression_retry_loop.md — <a id="rule-40b68552c731a96b"></a> ［手順: tools/fleet-fix-now.ps1, tools/fleet-fix-now-contract.test.mjs］
-- L48928 出典: 014/.claude/shared-memory/feedback_distributed_tooling_silent_noop.md — <a id="rule-fcf596bb139c16b8"></a> ［手順: tools/is-entry.mjs, tools/tool-adoption-check.mjs］
-- L48998 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L49004 出典: 014/.claude/shared-memory/feedback_distribution_reaches_which_repo.md — <a id="rule-365dc35da9efb865"></a>
-- L49026 1. 定期タスクが**どのリポジトリ**を見ているか — このPCには **2つのチェックアウトが併存**する:
-- L49057 2. 自己修復に循環が無いか — 配布を直す道具（`onboarding-sync.mjs`）自身が、更新できないPCには届かない。
-- L49066 3. 失敗が握り潰されていないか — `try { git pull } catch {}` で失敗を飲むと、skills配布・hook登録だけ成功表示になり
-- L49075 検証のしかた — 「クリーンなPC」だけで確認して終わらせない。**汚れた作業ツリーを実際に作って**
-- L49089 このPCで「どのタスクがどのツリーを見ているか」（2026-08-31 実測） — `Get-ScheduledTask` の Actions を読むのが唯一の確実な確認手段。コードやドキュメントからは分からない。 ［手順: tools/nightly-bootstrap.ps1］
-- L49111 出典: 014/.claude/shared-memory/feedback_do_not_run_test_suites_concurrently.md — <a id="rule-7d5304cee9c5bf4a"></a> ［手順: tools/selftest-guards.mjs］
-- L49173 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L49179 出典: 014/.claude/shared-memory/feedback_docs_always_google_docs.md — <a id="rule-9b1df53a6410c4d6"></a>
-- L49215 出典: 014/.claude/shared-memory/feedback_dont_overassert_scam_from_partial_ledger.md — <a id="rule-545146947b2510c7"></a>
-- L49242 出典: 014/.claude/shared-memory/feedback_dotnet_screen_capture_dpi.md — <a id="rule-1ff0963315aaaad6"></a>
-- L49307 出典: 014/.claude/shared-memory/feedback_draft_from_the_account_that_has_the_history.md — <a id="rule-e091b7c8e9db4332"></a> ［手順: tools/outbound-reply-chase.mjs］
-- L49349 出典: 014/.claude/shared-memory/feedback_draft_only_never_send.md — <a id="rule-7e379873c234b594"></a> ［手順: tools/gtasks-pending-notice.mjs］
-- L49380 出典: 014/.claude/shared-memory/feedback_drive_default_folder.md — <a id="rule-b5327052f26f08e6"></a>
-- L49428 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L49434 出典: 014/.claude/shared-memory/feedback_drive_doc_strips_html_tags.md — <a id="rule-2252a8caadb3f960"></a>
-- L49472 出典: 014/.claude/shared-memory/feedback_drive_filename_is_metadata_not_body.md — <a id="rule-1095b3b3cb526612"></a>
-- L49515 出典: 014/.claude/shared-memory/feedback_drive_mcp_permissions_incomplete.md — <a id="rule-9bffa8410b05217e"></a>
-- L49571 出典: 014/.claude/shared-memory/feedback_drive_mock_must_honor_fields.md — <a id="rule-967380d200105ba4"></a>
-- L49602 出典: 014/.claude/shared-memory/feedback_drive_parent_scan_can_hit_my_drive_root.md — <a id="rule-81300f87b5bbbbf7"></a>
-- L49638 本当の危険は速度ではなく誤検出 — <!-- end-rule-block -->
-- L49670 出典: 014/.claude/shared-memory/feedback_drive_place_existing_file_server_side_copy.md — <a id="rule-43ca30c1cbd5ad7b"></a> ［手順: tools/lib/drive-auth.mjs］
-- L49717 出典: 014/.claude/shared-memory/feedback_drive_search_paginate_and_all_same_name_folders.md — <a id="rule-e4052402170fe7c6"></a>
-- L49753 出典: 014/.claude/shared-memory/feedback_drive_workfile_is_shared_editable.md — <a id="rule-84e5041301b63d3e"></a>
-- L49800 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L49806 出典: 014/.claude/shared-memory/feedback_dwd_client_id_reverse_lookup.md — <a id="rule-9405f3ba0301b56a"></a>
-- L49841 出典: 014/.claude/shared-memory/feedback_e2e_real_submit_before_handoff.md — <a id="rule-6a788889a5011bd4"></a>
-- L49876 出典: 014/.claude/shared-memory/feedback_edit_trailing_space_and_smoke_the_deployed_script.md — <a id="rule-652a3604e5ae12a8"></a>
-- L49915 出典: 014/.claude/shared-memory/feedback_enroll_must_accept_derived_pc_key.md — <a id="rule-1f177e09f4dfa4b6"></a> ［手順: tools/keyserve-enroll-e2e.mjs］
-- L49973 出典: 014/.claude/shared-memory/feedback_esm_main_guard_symlink.md — <a id="rule-2465ec6ab477f9c8"></a> ［手順: tools/growi-manual.mjs, tools/is-entry.test.mjs］
-- L50062 出典: 014/.claude/shared-memory/feedback_eval_task_defect_split_prompt_vs_rubric.md — <a id="rule-f7bdc09d7108ffc0"></a>
-- L50086 設問の欠陥（rep-03） — <!-- end-rule-block -->
-- L50104 採点基準の欠陥（code-03） — <!-- end-rule-block -->
-- L50130 直したあとに必ずやること — <!-- end-rule-block -->
-- L50157 出典: 014/.claude/shared-memory/feedback_evidence_must_match_the_system_claimed.md — <a id="rule-63ff54fcb69e5c07"></a> ［手順: tools/external-state-claim-gate.mjs］
-- L50188 出典: 014/.claude/shared-memory/feedback_execute_verify_before_done.md — <a id="rule-e98ed1401920c5ea"></a>
-  - L50247 Web/API/cron 系の検証 — <!-- end-rule-block -->
-  - L50265 Sensitive env が pull できないケース — <!-- end-rule-block -->
-  - L50277 検証ループ — <!-- end-rule-block -->
-  - L50291 例外 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L50304 プロジェクト立ち上げ時のテンプレ作業 — <!-- end-rule-block -->
-  - L50317 Web UI 変更時の必須検証パターン(2段階) — <!-- end-rule-block -->
-  - L50374 Frontend (HTML/JS) 変更の Node-side テスト パターン (2026-06-17 追加) — <!-- end-rule-block -->
-  - L50422 GAS / Sheets 書き込みの黙殺パターン (2026-06-15 追加) — <!-- end-rule-block -->
-  - L50459 Vercel API/Page 全般の見落としポイント — <!-- end-rule-block -->
-- L50481 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L50487 出典: 014/.claude/shared-memory/feedback_executor_freetier_failover.md — <a id="rule-6227c416eb14d51b"></a>
-- L50509 2026-08-20 実測（直近7日 `~/.claude/executor-usage.jsonl`） — <!-- end-rule-block -->
-- L50529 見落としやすい2つの真因 — <!-- end-rule-block -->
-- L50559 コスト判断（迷ったら受け皿に金を払う） — <!-- end-rule-block -->
-- L50571 実装・検証 — <!-- end-rule-block --> ［手順: tools/llm-fallback.mjs］
-- L50588 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L50594 出典: 014/.claude/shared-memory/feedback_exit_zero_hides_nightly_batch_failure.md — <a id="rule-6131d7d89572945f"></a> ［手順: tools/nightly-batch.ps1］
-- L50641 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L50647 出典: 014/.claude/shared-memory/feedback_explicit_deliverables_never_deferred.md — <a id="rule-edf7400211334310"></a>
-- L50690 出典: 014/.claude/shared-memory/feedback_external_knowledge_intake_two_axes.md — <a id="rule-6dfe2e5f3a6c78ad"></a> ［手順: protocols/INTAKE-TWO-AXES.md, docs/line-openchat-ingest.md］
-- L50736 出典: 014/.claude/shared-memory/feedback_external_state_evidence_expires_across_sessions.md — <a id="rule-0a0d341ccfb73a9d"></a>
-- L50781 出典: 014/.claude/shared-memory/feedback_external_state_recover_from_own_db_raw.md — <a id="rule-b529a068b55e3107"></a>
-- L50826 出典: 014/.claude/shared-memory/feedback_extract_vectors_from_official_pdf_not_redraw.md — <a id="rule-83eeb54bfcc2611f"></a>
-- L50854 出典: 014/.claude/shared-memory/feedback_fable51_vs_opus5_measured.md — <a id="rule-2963faee9068172f"></a>
-- L50904 出典: 014/.claude/shared-memory/feedback_fable_consult_lanes.md — <a id="rule-399e596c8831faf7"></a> ［手順: tools/codex-do.mjs］
-- L50955 出典: 014/.claude/shared-memory/feedback_fable_limit_drain_2026-09-10.md — <a id="rule-ea50330d5eec8db4"></a> ［手順: tools/claude-plan-usage.mjs］
-- L50992 出典: 014/.claude/shared-memory/feedback_failure_notice_must_carry_fix.md — <a id="rule-f0f63778f59fc010"></a> ［手順: tools/notify-kim.mjs］
-- L51023 出典: 014/.claude/shared-memory/feedback_fallback_executor_report_is_unverified.md — <a id="rule-abb283b7a6d248a3"></a>
-- L51099 出典: 014/.claude/shared-memory/feedback_file_reference_always_link.md — <a id="rule-6dd60a66db2f5571"></a> ［手順: docs/makimono-auto-approve.md, tools/doc-link-drive-guard.mjs, tools/doc-link-drive-guard.test.mjs］
-- L51225 出典: 014/.claude/shared-memory/feedback_fix_root_cause_every_request.md — <a id="rule-d77e60dfe358dc52"></a>
-- L51252 出典: 014/.claude/shared-memory/feedback_fix_side_effects_dont_just_report.md — <a id="rule-2f0e19d730f71f4e"></a>
-- L51283 出典: 014/.claude/shared-memory/feedback_fix_the_loop_not_the_output.md — <a id="rule-084cad85bde7be5c"></a>
-- L51316 出典: 014/.claude/shared-memory/feedback_flat_rate_capacity_over_metered.md — <a id="rule-549b93266a31c391"></a>
-- L51356 出典: 014/.claude/shared-memory/feedback_fleet_changes_via_converge_only.md — <a id="rule-f262b1dcf976126a"></a> ［手順: tools/fleet-status.mjs, protocols/INCIDENT-TYPES.md, tools/fleet-scope.json］
-- L51387 出典: 014/.claude/shared-memory/feedback_fleet_lock_reclaim_deadlock.md — <a id="rule-937bf03f423fcee3"></a>
-- L51424 出典: 014/.claude/shared-memory/feedback_fleet_mail_prompt_runs_readonly_no_shell.md — <a id="rule-6a739ddb09248369"></a>
-- L51477 出典: 014/.claude/shared-memory/feedback_fleet_mail_reply_undelivered_receiver_poller.md — <a id="rule-f4ec2923244fb930"></a>
-- L51524 出典: 014/.claude/shared-memory/feedback_fleet_mail_undelivered_check_receiver_poll_lock.md — <a id="rule-9362de703ed74c25"></a>
-- L51577 出典: 014/.claude/shared-memory/feedback_fleet_pc_login_per_assigned_account.md — <a id="rule-0de7e606acfaa5b2"></a> ［手順: docs/PC名簿.md］
-- L51617 出典: 014/.claude/shared-memory/feedback_fleet_state_from_beacon_not_remote_claude.md — <a id="rule-329c54ddb65505bc"></a>
-- L51652 出典: 014/.claude/shared-memory/feedback_follower_count_is_not_identity.md — <a id="rule-7c514660b8ffd402"></a> ［手順: tools/pretooluse-line-broadcast-guard.mjs］
-- L51691 出典: 014/.claude/shared-memory/feedback_fork_pr_stall_three_guards.md — <a id="rule-699296189374c16d"></a>
-- L51757 出典: 014/.claude/shared-memory/feedback_form_must_dm_submitter_on_done.md — <a id="rule-9b0d06ede3ef25bd"></a>
-- L51792 出典: 014/.claude/shared-memory/feedback_free_search_before_metered.md — <a id="rule-bfa216a808adeb56"></a> ［手順: tools/manus-research.mjs］
-- L51835 出典: 014/.claude/shared-memory/feedback_gakkai_content_strategy.md — <a id="rule-3575b4a58f3aea09"></a>
-- L51886 出典: 014/.claude/shared-memory/feedback_gakkai_db_false_flag_means_unknown.md — <a id="rule-286df07dd8126297"></a>
-- L51920 出典: 014/.claude/shared-memory/feedback_gakkai_db_no_100oku_frame.md — <a id="rule-6d480c77c16261d5"></a>
-- L51951 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L51957 出典: 014/.claude/shared-memory/feedback_gakkai_realestate_ban.md — <a id="rule-62f1a2c9278af2fe"></a>
-- L52003 出典: 014/.claude/shared-memory/feedback_gas_clasp_unified.md — <a id="rule-df55e28a1cc0c943"></a>
-- L52056 clasp create は既存の appsscript.json を既定値で上書きする（2026-08-19 実測） — <!-- end-rule-block -->
-- L52078 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L52089 出典: 014/.claude/shared-memory/feedback_gas_claude_execution.md — <a id="rule-c69088a7cfbe9a75"></a>
-- L52156 出典: 014/.claude/shared-memory/feedback_gas_cmdqueue_concurrent_safe.md — <a id="rule-bc6d76907c418e65"></a>
-- L52247 出典: 014/.claude/shared-memory/feedback_gas_command_queue.md — <a id="rule-cc08a5902821f830"></a>
-- L52263 絶対ルール (2026-06-11 確定) — <!-- end-rule-block -->
-  - L52273 なぜ必須か — <!-- end-rule-block -->
-  - L52286 過去事例 — <!-- end-rule-block -->
-- L52298 実装テンプレ — <!-- end-rule-block -->
-  - L52303 A. プロジェクト立ち上げ時に組み込む 4 要素 — <!-- end-rule-block -->
-  - L52338 B. kim 側の手作業 (1 回だけ) — <!-- end-rule-block -->
-  - L52357 C. Claude 側の運用 (2 回目以降) — <!-- end-rule-block -->
-  - L52372 D. ファイル形式 — <!-- end-rule-block -->
-- L52388 セキュリティ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L52426 出典: 014/.claude/shared-memory/feedback_gas_dialog_never_depend_on_user_auth.md — <a id="rule-a68a2e66390e0d95"></a>
-- L52483 出典: 014/.claude/shared-memory/feedback_gas_discord_bot_token_cloudflare_block.md — <a id="rule-549d8e2831f10453"></a>
-- L52552 出典: 014/.claude/shared-memory/feedback_gas_editor_run_open_file_first.md — <a id="rule-8d51aa2ad67f7390"></a>
-- L52582 出典: 014/.claude/shared-memory/feedback_gas_file_eval_order_breaks_toplevel_refs.md — <a id="rule-7112366c9150a7e9"></a>
-- L52644 出典: 014/.claude/shared-memory/feedback_gas_formula_cache_recalc.md — <a id="rule-8bcd60c7e7200c16"></a>
-- L52714 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L52720 出典: 014/.claude/shared-memory/feedback_gas_funnel_bridge_to_local_app.md — <a id="rule-56e91132fdc54693"></a>
-- L52767 出典: 014/.claude/shared-memory/feedback_gas_htmlservice_strips_double_slash_in_script.md — <a id="rule-586954fcac5f604a"></a>
-- L52814 出典: 014/.claude/shared-memory/feedback_gas_merged_cell_silent_ignore_row_picker.md — <a id="rule-854339788d49c303"></a>
-- L52857 出典: 014/.claude/shared-memory/feedback_gas_prod_diverges_from_git_pull_before_push.md — <a id="rule-99edb470a315b371"></a>
-- L52888 出典: 014/.claude/shared-memory/feedback_gas_push_via_overlay_tool.md — <a id="rule-5c314e11245f5545"></a> ［手順: tools/gas-overlay-push.mjs］
-- L52919 出典: 014/.claude/shared-memory/feedback_gas_scope_addition_suppresses_onopen.md — <a id="rule-ed8bb66cc97bb33a"></a>
-- L52963 出典: 014/.claude/shared-memory/feedback_gas_script_lock_starves_control_channel.md — <a id="rule-4e0143417a7966c3"></a>
-- L53011 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L53017 出典: 014/.claude/shared-memory/feedback_gas_script_run_cannot_return_date.md — <a id="rule-d10ed782498c9da0"></a>
-- L53059 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L53065 出典: 014/.claude/shared-memory/feedback_gas_sheet_pasted_image_unreadable.md — <a id="rule-a28f8c607f1d225e"></a>
-- L53118 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L53124 出典: 014/.claude/shared-memory/feedback_gas_six_minute_budget_split.md — <a id="rule-c6d332b83a7c9547"></a>
-- L53179 出典: 014/.claude/shared-memory/feedback_gas_test_files_in_src_kill_whole_project.md — <a id="rule-90f130b5b2eca5be"></a>
-- L53226 出典: 014/.claude/shared-memory/feedback_gas_trigger_cap_exhausted_booth.md — <a id="rule-7b4aeb27672eb0d9"></a>
-- L53282 出典: 014/.claude/shared-memory/feedback_gas_trigger_code_cache.md — <a id="rule-16254559d919d0be"></a>
-- L53318 出典: 014/.claude/shared-memory/feedback_gas_ui_menu_headless_test_split.md — <a id="rule-048465c3fc49751b"></a>
-- L53358 出典: 014/.claude/shared-memory/feedback_gas_webapp_pinned_deployment.md — <a id="rule-a629e24d9db3b3c6"></a>
-- L53414 出典: 014/.claude/shared-memory/feedback_gas_webapp_serves_deployed_version.md — <a id="rule-1ed5b599f61f673b"></a>
-- L53436 1. `/exec` は HEAD ではなく「デプロイ版」を配信する — <!-- end-rule-block -->
-- L53466 2. `curl -X POST` と `-L` を併用すると本文が落ちる — <!-- end-rule-block -->
-- L53511 3. デプロイ切替は**即時でも原子的でもない**。切替の狭間で新旧が混ざる — <!-- end-rule-block -->
-- L53543 出典: 014/.claude/shared-memory/feedback_gate_must_hand_the_means.md — <a id="rule-7aea020833f9f5dc"></a> ［手順: docs/incidents/2026-10-09-gate-without-remedy.md, tools/fleet-kpi-fetch.mjs］
-- L53584 出典: 014/.claude/shared-memory/feedback_gate_skips_are_transcriptless_sessions_stop_investigating.md — <a id="rule-26debe2c5ec57bb8"></a>
-- L53613 3回調べて分かったこと（2026-09-05 時点の最終結論） — <!-- end-rule-block -->
-- L53642 数え方の注意（誤読しやすい） — <!-- end-rule-block -->
-- L53679 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L53685 出典: 014/.claude/shared-memory/feedback_gate_what_you_measured.md — <a id="rule-387c7910a500e038"></a>
-- L53726 2回目の再発 2026-08-26（Bash の内側で同じ3点が起きていた） — <!-- end-rule-block -->
-- L53753 3つ目の型: 指標が「失敗を分母から落としている」 2026-08-26 — <!-- end-rule-block -->
-- L53797 3つ目の型がまた出た: 「失敗も使用実績として数える」 2026-08-27 — <!-- end-rule-block -->
-- L53822 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L53828 出典: 014/.claude/shared-memory/feedback_gates_themselves_create_user_effort.md — <a id="rule-bcccdfb5b2dbe7c2"></a> ［手順: tools/stop-gate-runner.mjs, tools/user-effort-kpi.mjs］
-- L53864 出典: 014/.claude/shared-memory/feedback_gemini_cli_push_failure_rewrites_git_auth.md — <a id="rule-32c987da59b8f52c"></a>
-- L53912 出典: 014/.claude/shared-memory/feedback_generated_doc_tools_need_write_after_delegated_edit.md — <a id="rule-ffc0f9ea72706e0f"></a> ［手順: tools, docs, tools/mac-local-llm-plan.test.mjs, tools/mac-local-llm-plan.mjs］
-- L53947 出典: 014/.claude/shared-memory/feedback_gh_actions_empty_vars_default.md — <a id="rule-dbc87a342c58f252"></a>
-- L53986 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L53992 出典: 014/.claude/shared-memory/feedback_gh_pr_merge_blocked_by_classifier.md — <a id="rule-d2cb3c1b2c8e2bda"></a> ［手順: tools/pr-merge.mjs］
-- L54050 出典: 014/.claude/shared-memory/feedback_gh_pr_merge_denied_use_automerge_label.md — <a id="rule-c71fab8f820af347"></a> ［手順: tools/pr-merge.mjs］
-- L54086 2026-09-30 訂正 — deny はリポジトリ依存。まず自分で1回実行する — <!-- end-rule-block -->
-- L54115 出典: 014/.claude/shared-memory/feedback_gh_run_list_mixes_branches.md — <a id="rule-87d98c1ce763ec3b"></a> ［手順: docs/proni-sync-troubleshoot-route.md］
-- L54166 出典: 014/.claude/shared-memory/feedback_gh_schedule_delay_causes_double_generation.md — <a id="rule-e94913714c22d32c"></a>
-- L54196 なぜ壊れるか — <!-- end-rule-block -->
-- L54243 出典: 014/.claude/shared-memory/feedback_gh_slow_49s_kim_pc.md — <a id="rule-805d9d718fd98c89"></a> ［手順: tools/pr-merge.mjs］
-- L54274 出典: 014/.claude/shared-memory/feedback_gh_success_run_may_have_no_artifact.md — <a id="rule-1ec661212d43ffc2"></a>
-- L54323 出典: 014/.claude/shared-memory/feedback_gha_billing_block_kills_private_cron.md — <a id="rule-fad9b68b51b82672"></a>
-- L54489 ⚠️ 上の実測表は古い run 由来だった（2026-08-27 訂正） — <!-- end-rule-block -->
-- L54536 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L54542 出典: 014/.claude/shared-memory/feedback_gha_step_silent_skip_on_prior_failure.md — <a id="rule-b74cd7280aed39c2"></a>
-- L54592 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L54598 出典: 014/.claude/shared-memory/feedback_gha_token_missing_actions_read.md — <a id="rule-3e3ba13f44004a1b"></a>
-- L54638 出典: 014/.claude/shared-memory/feedback_git_bash_no_powershell_herestring.md — <a id="rule-648d4ac647f189d1"></a>
-- L54691 出典: 014/.claude/shared-memory/feedback_git_stash_is_repo_wide_across_worktrees.md — <a id="rule-25b4d5039bdcefbd"></a> ［手順: tools/onboarding-sync.mjs］
-- L54737 出典: 014/.claude/shared-memory/feedback_github_403_is_unverified_not_absent.md — <a id="rule-5cb77e5018513202"></a>
-- L54780 出典: 014/.claude/shared-memory/feedback_give_procedure_in_session_chat.md — <a id="rule-eb906cf063f12730"></a>
-- L54814 出典: 014/.claude/shared-memory/feedback_gmail_deep_link_format.md — <a id="rule-01ca00255e387e1f"></a>
-- L54841 なぜこれか — <!-- end-rule-block -->
-- L54853 使うな — <!-- end-rule-block -->
-- L54880 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L54886 出典: 014/.claude/shared-memory/feedback_gmail_search_estimate_is_not_a_count.md — <a id="rule-f084a6ef5abf68eb"></a> ［手順: tools/gmail-search.mjs］
-- L54934 出典: 014/.claude/shared-memory/feedback_google_doc_body_edit_needs_docs_api.md — <a id="rule-5921ea5ae77417e7"></a>
-- L54989 出典: 014/.claude/shared-memory/feedback_google_login_for_gmail_always.md — <a id="rule-736ec21c908c306d"></a>
-- L55024 出典: 014/.claude/shared-memory/feedback_google_workspace_url_format.md — <a id="rule-4bdc10b269aa288a"></a>
-- L55099 2026-07-06 3度目の再発 — 根本原因は「長時間セッションのコンテキスト陳腐化」 — <!-- end-rule-block -->
-- L55121 2026-07-07 4度目 — 真因は「既定アカウント不一致」。素URL修正では不十分、確定策は `?authuser=***` — <!-- end-rule-block -->
-- L55142 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L55148 出典: 014/.claude/shared-memory/feedback_green_tests_are_not_real_data_verification.md — <a id="rule-cee064f7d47ff112"></a>
-- L55206 追加事例: 「探索する」系のコードは実データの階層を見るまで動いたことにならない（2026-09-05） — <!-- end-rule-block -->
-- L55232 出典: 014/.claude/shared-memory/feedback_green_tests_are_not_working_code.md — <a id="rule-726ee229cd40e13d"></a> ［手順: tools/feedback-progress-notify.mjs］
-- L55282 出典: 014/.claude/shared-memory/feedback_grep_c_zero_breaks_and_chain.md — <a id="rule-938134d0c598c179"></a>
-- L55321 出典: 014/.claude/shared-memory/feedback_growi_api_token_is_unusable.md — <a id="rule-b5fdf6fda9feab2b"></a>
-- L55378 出典: 014/.claude/shared-memory/feedback_growi_export_rule.md — <a id="rule-5454eddf42a5a12f"></a> ［手順: tools/growi-manual.mjs］
-  - L55405 取り込み優先順位（現役版） — <!-- end-rule-block --> ［手順: tools/growi-manual.mjs］
-  - L55422 廃止された旧経路（記録のため残す） — <!-- end-rule-block -->
-  - L55435 必ず最初にやること: 鮮度チェック — <!-- end-rule-block -->
-  - L55447 目的のページを効率的に取り出すアプローチ — <!-- end-rule-block -->
-- L55473 出典: 014/.claude/shared-memory/feedback_gtasks_tool_missing.md — <a id="rule-972312157560e701"></a> ［手順: tools/gtasks.mjs, tools/lib/drive-auth.mjs］
-- L55509 出典: 014/.claude/shared-memory/feedback_gtm_public_container_reveals_ga4_id.md — <a id="rule-2c1264ef7bf41925"></a>
-- L55550 出典: 014/.claude/shared-memory/feedback_guard_text_extraction_was_blind_in_three_copies.md — <a id="rule-78f6c0b5276c7b46"></a>
-- L55580 バグの型（3つの独立実装が全部壊れていた） — <!-- end-rule-block --> ［手順: tools/stop-gate.mjs, tools/transcript-tail.mjs, tools/negative-claim-gate.mjs, tools/handoff-quality-gate.mjs］
-- L55604 実害の正しい大きさ（過大評価しないこと） — <!-- end-rule-block --> ［手順: tools/lib/assistant-text.mjs］
-- L55659 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L55665 出典: 014/.claude/shared-memory/feedback_handoff_command_must_be_run_first.md — <a id="rule-fff74b6d1f073108"></a>
-- L55718 出典: 014/.claude/shared-memory/feedback_handoff_file_bloats_by_append.md — <a id="rule-173553777042bb5d"></a>
-- L55792 出典: 014/.claude/shared-memory/feedback_handoff_link_must_be_verified_openable.md — <a id="rule-b79cc341d9cc1e46"></a>
-- L55836 出典: 014/.claude/shared-memory/feedback_handoff_must_be_one_click.md — <a id="rule-c8a0722f60d8a0b6"></a> ［手順: tools/make-desktop-launcher.mjs］
-- L55898 2026-09-28 追記: Write ツールで作った .cmd は LF 改行・UTF-8 でダブルクリック無反応になる — kim 実測「ダブルクリックしても反応がない」。原因は Write ツールの出力が LF 改行（cmd.exe は goto/ラベルや行解釈が崩れる）＋本文に日…
-- L55903 出典: 014/.claude/shared-memory/feedback_handoff_one_shot_all_cases.md — <a id="rule-12bc998c8561b750"></a> ［手順: tools/fleet-fix-now.ps1］
-- L55943 出典: 014/.claude/shared-memory/feedback_handoff_only_for_quality.md — <a id="rule-5a3e97b266eab1b4"></a>
-- L55990 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L55996 出典: 014/.claude/shared-memory/feedback_handoff_regret_gate_false_positive_scope_string.md — <a id="rule-65e78aebb1705edb"></a>
-- L56027 出典: 014/.claude/shared-memory/feedback_handoff_regret_gate_quoted_context_false_positive.md — <a id="rule-44edeac4611687f4"></a>
-- L56075 出典: 014/.claude/shared-memory/feedback_handoff_regret_root_cause_every_time.md — <a id="rule-8a17016c39be7a30"></a> ［手順: tools/rate-budget.mjs］
-- L56136 出典: 014/.claude/shared-memory/feedback_handoff_retry_wording_triggers_regret_gate.md — <a id="rule-4761a9ca13a2aea3"></a>
-- L56174 出典: 014/.claude/shared-memory/feedback_handoff_script_stash_index_shifts.md — <a id="rule-64253e3095c7a14b"></a>
-- L56233 出典: 014/.claude/shared-memory/feedback_handoff_self_contained_no_return_to_sender.md — <a id="rule-1b6c7763c09f72f3"></a>
-- L56275 出典: 014/.claude/shared-memory/feedback_handover_ready_projects.md — <a id="rule-a9e75ac8aad91f67"></a> ［手順: tools/handover-doc-gate.mjs］
-- L56313 出典: 014/.claude/shared-memory/feedback_headless_cannot_register_scheduled_tasks.md — <a id="rule-94890ca211467867"></a> ［手順: tools/register-role-sessions.ps1］
-- L56352 出典: 014/.claude/shared-memory/feedback_headless_session_kills_background_work.md — <a id="rule-7ab3f6222fb3cdb2"></a> ［手順: tools/pretooluse-headless-background.mjs］
-- L56406 出典: 014/.claude/shared-memory/feedback_health_signal_is_self_report_not_exit_code.md — <a id="rule-7be30598d9080e5d"></a> ［手順: tools/nightly-bootstrap.ps1, tools/evening-digest.mjs］
-- L56463 出典: 014/.claude/shared-memory/feedback_hidden_input_required_is_not_validated.md — <a id="rule-931111805f56d270"></a>
-- L56498 出典: 014/.claude/shared-memory/feedback_hidden_runner_shared_log_kills_concurrent_tasks.md — <a id="rule-d867c178248e13b3"></a> ［手順: tools/run-hidden.vbs, tools/nightly-reload-vscode.ps1］
-- L56560 出典: 014/.claude/shared-memory/feedback_hide_scheduled_task_console_window.md — <a id="rule-012ae1a6cee04ca8"></a> ［手順: tools/register-plaud-task.ps1］
-- L56615 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/run-hidden.vbs, tools/ensure-run-hidden.ps1, tools/thermal-guard.ps1, tools/task-hide-guard.ps1］
-- L56660 出典: 014/.claude/shared-memory/feedback_hook_budget_from_transcript_measurements.md — <a id="rule-67836b3fe26d6508"></a> ［手順: tools/hook-budget-check.mjs］
-- L56699 出典: 014/.claude/shared-memory/feedback_hook_fanout_overloads_pc.md — <a id="rule-5bcbd56c7b638610"></a>
-- L56740 出典: 014/.claude/shared-memory/feedback_hook_fixes_vanish_when_another_session_syncs_the_shared_tree.md — <a id="rule-63903dc4634e7e04"></a>
-- L56769 起きたこと — <!-- end-rule-block --> ［手順: tools/stop-gate.mjs］
-- L56789 もう一つの落とし穴: main にマージしても live にならない — <!-- end-rule-block --> ［手順: tools］
-- L56830 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L56836 出典: 014/.claude/shared-memory/feedback_hooks_can_silently_run_stale_tool_versions.md — <a id="rule-804375dc3a734f08"></a> ［手順: tools/nightly-health.mjs］
-- L56888 出典: 014/.claude/shared-memory/feedback_hooks_must_point_at_a_self_updating_tree.md — <a id="rule-5971f51eaf456a13"></a> ［手順: tools］
-- L56925 解決の形 — <!-- end-rule-block -->
-- L56945 落とし穴 — <!-- end-rule-block -->
-- L56965 破壊的な自己更新を仕掛ける前に必ず確認すること — <!-- end-rule-block -->
-- L56995 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L57001 出典: 014/.claude/shared-memory/feedback_hooks_no_process_exit_use_stdin_timeout.md — <a id="rule-a7d5b2dc80885301"></a> ［手順: tools/lib/hook-stdin.mjs, tools/selftest-guards.mjs］
-- L57035 出典: 014/.claude/shared-memory/feedback_hub_push_lf_and_nightly.md — <a id="rule-fe1e8550b3e3ff0d"></a> ［手順: tools/hub-push.mjs, tools/hub-push.test.mjs, rules/ai-ops-playbook.md, tools/is-entry.mjs］
-- L57117 出典: 014/.claude/shared-memory/feedback_human_login_never_autoclose.md — <a id="rule-98ca3897dd6b1b0f"></a> ［手順: tools/lib/human-login.mjs, tools/human-login-guard.test.mjs］
-- L57148 出典: 014/.claude/shared-memory/feedback_ime_double_commit_reboot.md — <a id="rule-a7c0e017b2319cce"></a>
-- L57180 出典: 014/.claude/shared-memory/feedback_import_meta_url_pathname_breaks_on_windows.md — <a id="rule-1346d600c4cfd25b"></a>
-- L57236 出典: 014/.claude/shared-memory/feedback_index_reachability_not_enumeration.md — <a id="rule-b14d37b0621c4ed1"></a> ［手順: tools/memory-index-verify.mjs］
-- L57318 v2(2階層索引)に置き換えた（2026-08-30 同日夕） — <!-- end-rule-block -->
-- L57343 訂正（同日夜）: 実際に稼働しているのは v2 split の方 — 上で「サブ索引への分割は不採用」と書いたが、**並行セッションが同じTODOを分割案で実装し、
-- L57369 決着（2026-08-30 / A/B 実測）— **索引の一覧は想起の経路ではなかった** — v1(薄い単一索引 15,423B) と v2(トップ2,931B＋サブ索引12本) を、**実セッション24本**で比較した ［手順: tools/memory-index-ab.mjs］
-- L57424 出典: 014/.claude/shared-memory/feedback_inline_shell_edits_mangle_regex_escapes.md — <a id="rule-dbe278b880a8c3e9"></a>
-- L57481 出典: 014/.claude/shared-memory/feedback_installed_copy_lags_merge_by_a_minute.md — <a id="rule-a9dea729ef0793ee"></a>
-- L57539 出典: 014/.claude/shared-memory/feedback_interactive_scheduled_task_silently_skipped.md — <a id="rule-31513b59323708fb"></a>
-- L57575 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L57581 出典: 014/.claude/shared-memory/feedback_internal_messages_in_chat_not_gmail_draft.md — <a id="rule-f3dc762d43d67cfa"></a>
-- L57628 出典: 014/.claude/shared-memory/feedback_invoice_send_own_thread_and_mark_n2.md — <a id="rule-7ab4f44171d3bbd1"></a>
-- L57664 出典: 014/.claude/shared-memory/feedback_itemlist_need_qty_required.md — <a id="rule-b84a7dc6fc387b42"></a>
-- L57695 出典: 014/.claude/shared-memory/feedback_japanese_argv_mangled_by_git_bash.md — <a id="rule-1aa5b933f6ad1f71"></a>
-- L57797 同じ MSYS の argv 書き換えで `git show origin/main:<path>` が壊れる（2026-09-06 実測） — <!-- end-rule-block -->
-- L57828 出典: 014/.claude/shared-memory/feedback_keyserve_enroll_pc_name_must_be_ascii.md — <a id="rule-ab4f375c44530a4a"></a> ［手順: tools/keyserve-enroll.mjs］
-- L57867 出典: 014/.claude/shared-memory/feedback_keyserve_git_is_stale_vs_production.md — <a id="rule-780a41859d502df6"></a>
-- L57934 出典: 014/.claude/shared-memory/feedback_kim_docs_urls_must_be_hyperlinks.md — <a id="rule-37747f7c2d842539"></a> ［手順: tools/gdoc-publish.mjs］
-- L57968 出典: 014/.claude/shared-memory/feedback_kim_notice_must_carry_next_action.md — <a id="rule-b71bb67262db3893"></a> ［手順: tools/lib/kim-notice.mjs］
-- L58005 出典: 014/.claude/shared-memory/feedback_kim_operates_all_seats.md — <a id="rule-c61bde6cf9ca6aa9"></a> ［手順: tools/lib/kim-operated.mjs］
-- L58045 出典: 014/.claude/shared-memory/feedback_kim_reports_in_session_not_discord.md — <a id="rule-bbdac128f1824670"></a> ［手順: config/kim-discord-allowlist.json, tools/kim-inbox.mjs, tools/auto-progress.mjs］
-- L58084 出典: 014/.claude/shared-memory/feedback_lane_guard_blocks_verification_late_session.md — <a id="rule-4eb550f33f37aed1"></a>
-- L58122 出典: 014/.claude/shared-memory/feedback_language.md — <a id="rule-25d2990c6826ffe4"></a>
-- L58147 出典: 014/.claude/shared-memory/feedback_large_handoff_partial_edit_indexof_collision.md — <a id="rule-a4d7b60f676495e5"></a>
-- L58184 出典: 014/.claude/shared-memory/feedback_large_sheet_truncation_use_drive_fulltext_and_gemini_notes.md — <a id="rule-de2d9fdce1d97759"></a>
-- L58228 出典: 014/.claude/shared-memory/feedback_launcher_template_mismatch.md — <a id="rule-1874cb79cc28e50e"></a>
-- L58272 出典: 014/.claude/shared-memory/feedback_line_gui_ops_hit_lane_guard.md — <a id="rule-1710b6d57cef3e5d"></a>
-- L58316 出典: 014/.claude/shared-memory/feedback_line_pc_letter_sealing_unverified.md — <a id="rule-2c8426ffc32815e3"></a>
-- L58363 出典: 014/.claude/shared-memory/feedback_live_gas_and_sheet_verify_via_dwd.md — <a id="rule-6531de8ff07d8057"></a> ［手順: tools/lib/drive-auth.mjs, tools/drive-upload.mjs］
-- L58393 1. ライブ GAS のコード = master か — hash が一致すれば配備済み。**`clasp run` は不可**（"Script function not found. Please make sure
-- L58405 2. シートの実物（保護レンジ・プルダウン）を読む — `C:/Users/uers/.claude/nightly-repo/tools/lib/drive-auth.mjs` の `getDriveToken({… ［手順: tools/lib/drive-auth.mjs］
-- L58418 3. GAS 関数を今すぐ走らせる — Drive MCP（create_file）が無いセッションでも **`tools/drive-upload.mjs --file <cmd.json> --f… ［手順: tools/drive-upload.mjs］
-- L58435 出典: 014/.claude/shared-memory/feedback_llm_stub_tests_hide_prompt_defects.md — <a id="rule-4f84eeae60b577c0"></a>
-- L58496 出典: 014/.claude/shared-memory/feedback_llm_transcription_is_not_a_data_pipeline.md — <a id="rule-db66176a776b3c66"></a>
-- L58544 実例2 (2026-09-06): 既存文書を LLM に圧縮させても同じことが起きる — <!-- end-rule-block --> ［手順: tools/codex-do.mjs, tools/handoff-compact.mjs］
-- L58592 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L58598 出典: 014/.claude/shared-memory/feedback_local_llm_hardware_roi.md — <a id="rule-e209b40b236c9386"></a>
-- L58655 2026-09-20 再検証（P-0125）→ 判定は変わらず「見送り」 — <!-- end-rule-block -->
-- L58688 2026-09-21 追試（P-0124「低価格GPUへのハードウェア刷新」）→ 見送り追認 — <!-- end-rule-block -->
-- L58702 関連メモリ — - [[feedback_cost_effectiveness_first]] — 追加費用ゼロの経路を先に検討する（この判定の上位原則）
-- L58711 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L58720 2026-09-30 再検証（AIニュース提案 P-0125）: 判定は変わらず「見送り」 — <!-- end-rule-block -->
-- L58773 出典: 014/.claude/shared-memory/feedback_local_only_repo_has_no_safety_net.md — <a id="rule-757b7b9d1b7d6287"></a>
-- L58832 出典: 014/.claude/shared-memory/feedback_local_path_is_not_a_deliverable.md — <a id="rule-842667c21d8b952f"></a> ［手順: tools/doc-link-drive-guard.mjs, tools/drive-upload.mjs］
-- L58896 出典: 014/.claude/shared-memory/feedback_long_term_profit_own_equipment_first.md — <a id="rule-a57740f85fa89250"></a>
-- L58937 出典: 014/.claude/shared-memory/feedback_macrodroid_reuse_past_setup.md — <a id="rule-f75a4b68b2106cda"></a>
-- L58973 出典: 014/.claude/shared-memory/feedback_mail_approval_show_body_raw_codeblock.md — <a id="rule-cd6af06414f6d48c"></a> ［手順: tools/mail-send-approval-gate.mjs］
-- L59004 出典: 014/.claude/shared-memory/feedback_mail_drafts_seisaku_team_and_presend_dup_check.md — <a id="rule-e5c0560aaf20f7e7"></a> ［手順: tools/gmail-draft.mjs, tools/gmail-search.mjs］
-- L59040 出典: 014/.claude/shared-memory/feedback_make_handoff_permanent_first.md — <a id="rule-71b18c77d59d442b"></a>
-- L59078 実際にやらかした例（2026-08-26 / ADBワイヤレスデバッグ） — <!-- end-rule-block -->
-- L59094 恒久化のパターン（依頼前にどれか当てはまらないか確認する） — <!-- end-rule-block -->
-- L59111 判断 — <!-- end-rule-block -->
-- L59123 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L59129 出典: 014/.claude/shared-memory/feedback_makeloop_marketplace_ebusy_use_local_clone.md — <a id="rule-7a53d6ac92a79ba6"></a> ［手順: tools/install-makeloop.mjs］
-- L59174 出典: 014/.claude/shared-memory/feedback_makimono_dedupe_misses_pending.md — <a id="rule-0b4b701916938d16"></a> ［手順: docs/makimono-auto-approve.md］
-- L59269 出典: 014/.claude/shared-memory/feedback_makimono_draft_must_survive_session.md — <a id="rule-575bc83fce4bb31d"></a>
-- L59300 出典: 014/.claude/shared-memory/feedback_makimono_dup_check_misses_pending.md — <a id="rule-2e8226ce38a90587"></a>
-- L59354 出典: 014/.claude/shared-memory/feedback_makimono_dupcheck_misses_pending.md — <a id="rule-a4dffd08892aa588"></a>
-- L59371 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/makimono-search.mjs］
-- L59437 出典: 014/.claude/shared-memory/feedback_max_automation_minimum_handoff.md — <a id="rule-94fa55a62ad98c00"></a>
-- L59465 1. 「手作業を依頼する前」の必須チェック(順序厳守) — <!-- end-rule-block -->
-- L59482 2. 自動化可能/不可の分類(2026-05-28 時点の最新整理) — <!-- end-rule-block -->
-  - L59487 完全自動化可能(これらを手作業で頼んだら違反) — - GCP プロジェクト作成・API 有効化・サービスアカウント・JSON キー: `gcloud projects create` / `gcloud ser…
-  - L59500 ユーザーの 1 クリック/1 入力で済むもの(自動化不可だが超軽量) — - 各種サービスへの **初回ログイン**(`gcloud auth login`, `gh auth login` 等)
-  - L59510 「OAuth Web Client 作成」回避策(覚えておく) — - Gmail/Drive 等 Google API の per-user OAuth は **Workspace Domain-wide Delegation…
-  - L59517 制約(あくまで上限) — - Cloud Console の **OAuth 2.0 Web Client 作成** API は Google が提供してない → 必要なら Cloud …
-- L59524 3. プロジェクト立ち上げ時の標準シーケンス — <!-- end-rule-block -->
-- L59543 4. 「分からなければまず install」原則 — <!-- end-rule-block -->
-- L59555 5. 具体的な「CLI 自動 install + OAuth 回避」パターン集 — <!-- end-rule-block --> ［手順: scripts］
-  - L59560 Windows 環境での CLI 自動 install(順番) — 1. `winget install --id <PkgID> --silent --accept-package-agreements --accept-so…
-  - L59580 Google API は **DWD で OAuth Web Client を回避**(Workspace 管理者がいる場合) — - per-user OAuth(Web Client 作成 + consent screen + 個別連携クリック)= 全部不要
-  - L59594 Vercel Hobby の cron 60s/daily 制限を回避 — - 60s 超 = **GitHub Actions の Node ジョブに移行**(`pnpm exec tsx scripts/...`、最大15分) ［手順: scripts］
-- L59601 6. 関連 memory — - [[feedback_automate_everything_possible]] (これの強化版)
-- L59612 出典: 014/.claude/shared-memory/feedback_mcp_connected_does_not_mean_tools_work.md — <a id="rule-e80bf9eafee6ebb7"></a> ［手順: tools/register-hooks.mjs, tools/tool-adoption-check.mjs］
-- L59653 出典: 014/.claude/shared-memory/feedback_mcp_connected_is_not_proof_of_working_tool.md — <a id="rule-c65c59f7002b3374"></a>
-- L59703 出典: 014/.claude/shared-memory/feedback_mcp_drop_use_headless_claude.md — <a id="rule-7fcbfb6f758663f5"></a>
-- L59731 出典: 014/.claude/shared-memory/feedback_mcp_npx_start_times_out_on_windows.md — <a id="rule-9da236a7a216c0b9"></a>
-- L59763 出典: 014/.claude/shared-memory/feedback_meet_url_in_mail_body.md — <a id="rule-22acd69509b99942"></a>
-- L59794 出典: 014/.claude/shared-memory/feedback_memory_index_is_byte_capped.md — <a id="rule-4fc5c3abfa436147"></a> ［手順: tools/nightly-batch.ps1, tools/memory-index-compact.mjs, tools/memory-index-verify.mjs］
-- L59894 決着（2026-08-30）— 不変条件を「全件列挙」から「到達可能性」へ変えた — 上で「残る手は分割かパス短縮の2つだけ」と書いたが、**3つ目の手があった**。実測すると:
-- L59958 決着（2026-08-30）— 構造変更で恒久化した。以後この分析をやり直さないこと — 上で「残る手は分割かパス短縮の2つだけ」としたが、**実際に採ったのはどちらでもない**。
-- L59980 v2: 2階層索引へ移行して恒久解決した（2026-08-30） — <!-- end-rule-block --> ［手順: tools/memory-index-split.mjs, tools/memory-index-split-verify.mjs］
-- L60027 ⚠️ 2026-09-06 追記: 「索引が縮んでも復元するな」には例外がある — <!-- end-rule-block -->
-- L60046 出典: 014/.claude/shared-memory/feedback_merge_denial_try_gh_pr_merge_before_handoff.md — <a id="rule-df1eb38d914dbc69"></a> ［手順: tools/pr-merge.mjs］
-- L60090 出典: 014/.claude/shared-memory/feedback_merge_done_means_runtime_updated.md — <a id="rule-396447636667f394"></a>
-- L60137 出典: 014/.claude/shared-memory/feedback_merge_via_pr_merge_tool.md — <a id="rule-a5ec87307c7798cd"></a> ［手順: tools/pr-merge.mjs］
-- L60176 出典: 014/.claude/shared-memory/feedback_minimize_user_work_absolute.md — <a id="rule-9ff0ac9765910821"></a>
-- L60217 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L60223 出典: 014/.claude/shared-memory/feedback_mobile_sessions_are_vscode_tabs.md — <a id="rule-441a5c45d3f74e4e"></a> ［手順: tools/mobile-sessions.mjs］
-- L60259 出典: 014/.claude/shared-memory/feedback_mobile_standby_verify_via_sessions_api.md — <a id="rule-3fad3ab3748cfc30"></a> ［手順: tools］
-- L60294 出典: 014/.claude/shared-memory/feedback_model_routing_v2_empirical.md — <a id="rule-20c2696ff70095b4"></a> ［手順: tools/llm-ask.mjs］
-- L60356 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L60362 出典: 014/.claude/shared-memory/feedback_named_source_must_be_read_first.md — <a id="rule-e580c2e457bfc89f"></a>
-- L60413 出典: 014/.claude/shared-memory/feedback_never_abandon_dead_ai_lane_fix_first.md — <a id="rule-54fb89012d8560ad"></a> ［手順: tools/course-corrections.json, tools/course-correction-add.mjs］
-- L60454 出典: 014/.claude/shared-memory/feedback_never_append_at_getlastrow.md — <a id="rule-4c5bc6c38ee3c1b3"></a>
-- L60506 出典: 014/.claude/shared-memory/feedback_never_archive_unclosed_sessions.md — <a id="rule-0177bb838e0f7a54"></a>
-- L60537 出典: 014/.claude/shared-memory/feedback_never_assert_nonexistence_from_search.md — <a id="rule-9c371ddf7a18851a"></a>
-- L60604 出典: 014/.claude/shared-memory/feedback_never_codex_cwd_live_nightly_repo.md — <a id="rule-db619b09ebd7d5ab"></a> ［手順: tools/discord-autoreply.mjs］
-- L60635 出典: 014/.claude/shared-memory/feedback_never_emit_credentials_from_memory.md — <a id="rule-bae637ad24dcd9a4"></a>
-- L60672 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L60678 出典: 014/.claude/shared-memory/feedback_never_hand_over_unverified_url.md — <a id="rule-4008e17280411ec8"></a> ［手順: tools/course-corrections.json］
-- L60718 出典: 014/.claude/shared-memory/feedback_never_hand_user_expiring_link.md — <a id="rule-82f045b47d97b0f5"></a>
-- L60768 出典: 014/.claude/shared-memory/feedback_never_handoff_doable_work.md — <a id="rule-48ea7cdc38bbaee1"></a>
-  - L60804 「手作業を頼む前」の必須チェック(これを抜けたら違反) — <!-- end-rule-block -->
-  - L60823 「確認は OK、作業は NG」の境界線 — <!-- end-rule-block -->
-  - L60844 「初回 1 回」と「毎回」の区別 — <!-- end-rule-block -->
-  - L60855 Supabase DDL の自動化パターン(具体例) — <!-- end-rule-block -->
-  - L60869 Credentials 取得時の鉄則(2026-06-11 強化) — <!-- end-rule-block -->
-  - L60918 git / PR マージは gh pr merge まで自分で駆動(2026-07-09 強化) — <!-- end-rule-block -->
-- L60950 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L60956 出典: 014/.claude/shared-memory/feedback_never_paraphrase_searchable_identifiers.md — <a id="rule-048a669e05a2954f"></a>
-- L60992 出典: 014/.claude/shared-memory/feedback_never_pkill_shared_codex_processes.md — <a id="rule-a6d39dd6302399b1"></a>
-- L61031 出典: 014/.claude/shared-memory/feedback_never_present_a_guess_as_a_conclusion.md — <a id="rule-7d2c0ec095a580ee"></a>
-- L61104 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L61110 出典: 014/.claude/shared-memory/feedback_never_rerun_full_reimport_job.md — <a id="rule-a74fb01768352ad5"></a>
-- L61184 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L61190 出典: 014/.claude/shared-memory/feedback_never_send_email_draft_only.md — <a id="rule-ec00f44465f059ae"></a>
-- L61207 結論（2026-10-25 改定・ここだけ読めば足りる） — <!-- end-rule-block -->
-  - L61222 旧ルール（2026-09-05〜2026-10-24） — <!-- end-rule-block -->
-- L61267 出典: 014/.claude/shared-memory/feedback_never_stop_on_a_question_that_needs_no_authority.md — <a id="rule-8f0a6e02be470b5c"></a>
-- L61306 発火0回だった理由（コードの穴） — <!-- end-rule-block --> ［手順: tools/stop-gate.mjs］
-- L61330 実際に聞いていた内容（承認不要なのに止まった実例） — <!-- end-rule-block --> ［手順: tools/stop-gate.mjs］
-- L61370 2026-09-05 追記: 出したゲートは誤爆率を必ず実測すること（11件中6〜7件が誤爆だった） — <!-- end-rule-block -->
-- L61419 併せて観測（まだ直していない） — <!-- end-rule-block -->
-- L61440 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L61446 出典: 014/.claude/shared-memory/feedback_never_trade_dev_quality_for_cost.md — <a id="rule-241889d796e18cc3"></a> ［手順: tools/eval-harness.mjs］
-- L61503 追記(kim 2026-09-09): 監督の思考深度・モデルを下げるのも禁止 — 私が「監督出力の72%がthinking」を根拠に `~/.claude/settings.json` の `effortLevel` を high→mediu… ［手順: tools/settings-quality-guard.mjs］
-- L61514 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L61520 出典: 014/.claude/shared-memory/feedback_never_trash_docs_with_shared_urls.md — <a id="rule-65bb0e2604b2947b"></a>
-- L61563 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L61569 出典: 014/.claude/shared-memory/feedback_next_session_launch_fails_with_cmd_enoent.md — <a id="rule-5829e35eb6ea6a15"></a>
-- L61634 出典: 014/.claude/shared-memory/feedback_next_session_launch_force_flag.md — <a id="rule-d54b9633ecbc2ec7"></a>
-- L61658 出典: 014/.claude/shared-memory/feedback_next_session_launch_vscode_only.md — <a id="rule-14b9dd7a4e3c12d6"></a>
-- L61676 🔴 最新の確定 2026-09-29 kim（下の古い記述より優先） — 「session-start に関しては**ターミナルは使用禁止**。チャットセッションで統一したほうがユーザーの負担が少ない。 ［手順: tools/next-session-launch.mjs］
-- L61720 2026-08-30 の実害と現在の状態（重要） — - コードの既定を反転しても**ターミナルが立ち上がり続けた**。真因は「**古いコピーが複数ある**」こと。
-- L61736 2026-08-30 夜 真因確定 — `settings.json` の env が全部を上書きしていた — 「古いコピーが残っているせい」は**誤診**だった。真因は `~/.claude/settings.json` の
-- L61765 2026-08-31 再確認（auto-session 51273cfc）— この目的自体は完了。残る2つの穴だけメモ — <!-- end-rule-block --> ［手順: tools/next-session-launch.mjs］
-- L61790 決着 2026-08-30 20:55 — 実測で確認、フォールバックも閉じた（PR #169 merged） — <!-- end-rule-block -->
-- L61810 2026-08-31 掃除 — resume は元プロセスを殺さない（二重書き込みの芽） — <!-- end-rule-block -->
-- L61843 2026-09-11/26 kim 再確認 — 「VSCode の同じ Window のみ」。target は vscode-ext — <!-- end-rule-block --> ［手順: tools/next-session-launch.mjs］
-- L61867 出典: 014/.claude/shared-memory/feedback_nextjs_redirect_through_proxy.md — <a id="rule-24c1ede6eaee8652"></a>
-- L61919 出典: 014/.claude/shared-memory/feedback_nightly_batch_needs_return_path.md — <a id="rule-483fbb0475275abc"></a> ［手順: tools/cost-loop.ps1］
-- L61959 出典: 014/.claude/shared-memory/feedback_nightly_failure_notifications_need_a_watcher.md — <a id="rule-344d6560d47068ec"></a> ［手順: tools/auto-session.mjs, tools/cheap-code.mjs］
-- L61999 出典: 014/.claude/shared-memory/feedback_nightly_jobs_run_from_a_separate_synced_checkout.md — <a id="rule-6d2836d527f5fa96"></a> ［手順: tools/nightly-bootstrap.ps1］
-- L62057 追記 2026-09-14: 「今夜の失敗ログ」は昨夜の版のもの — 夜間実行中にマージした修正は翌晩まで反映されない — <!-- end-rule-block -->
-- L62078 追記 2026-10-09: 逆パターン — スケジュールタスクが Downloads 作業クローンを直叩きしていて、ハブが5日古いまま配られた — <!-- end-rule-block -->
-- L62103 出典: 014/.claude/shared-memory/feedback_nightly_stalled_session_check.md — <a id="rule-85a7aace14dc26c9"></a>
-- L62139 2026-09-30 追記: PR・ブランチ側は `stale-work-watch.mjs` が担当（棲み分け） — <!-- end-rule-block --> ［手順: tools/stale-work-watch.mjs, tools/pr-merge.mjs］
-- L62174 2026-10-12 追記: nightly-batch 出力を検証する TODO は 03:00 前に拾うと必ず空振りする — <!-- end-rule-block --> ［手順: tools/nightly-batch.ps1］
-- L62205 出典: 014/.claude/shared-memory/feedback_no_back_reference_in_handoff.md — <a id="rule-3c8495ee019bc9f5"></a>
-- L62236 出典: 014/.claude/shared-memory/feedback_no_blind_exfil_telemetry.md — <a id="rule-10e6cbdf7291035b"></a>
-- L62272 出典: 014/.claude/shared-memory/feedback_no_coercive_distribution_design.md — <a id="rule-da0a8a3b1b07e831"></a>
-- L62311 出典: 014/.claude/shared-memory/feedback_no_drive_file_deletion.md — <a id="rule-573bbe09e23affb9"></a>
-- L62377 出典: 014/.claude/shared-memory/feedback_no_egress_guard_for_cheap_ai.md — <a id="rule-440d9b00dfd25320"></a>
-- L62408 出典: 014/.claude/shared-memory/feedback_no_fable5_subagent.md — <a id="rule-1c2d2cca62da2c88"></a> ［手順: tools/fable-policy.json］
-- L62433 前提が誤りだったと分かった経緯（2026-09-03・kim 指示で改定） — <!-- end-rule-block -->
-- L62471 判定を誤らせた2つの罠（次に同じ問題を見たとき用） — <!-- end-rule-block -->
-- L62486 再確認の手順（プラン変更・seat tier 変更時、および疑いが出たら） — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
-- L62500 機械側の強制（2026-09-03 改定後） — <!-- end-rule-block --> ［手順: tools/fable-policy.json, tools/fable-session-guard.mjs, tools/model-agent-guard.mjs, tools/cost-work-loop.mjs］
-- L62524 旧ルール時代に効いていた診断（今も有効） — <!-- end-rule-block -->
-- L62546 ルール改定は3面ぜんぶ直さないと矛盾が残る（2026-09-05 実害） — <!-- end-rule-block --> ［手順: tools/run-rule-compliance-loop.mjs］
-- L62579 診断: なぜ fable なのかの切り分け（2026-09-03 実測・改定後も有効） — `/session-start` で立ち上がった3セッションが **main-loop で fable、subagent は 0件**だったとき、
-- L62598 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L62605 補正(2026-09-10): $0 でも「プラン上限」は食う。Fable 専用の週間バケットが先に埋まる — 支出 $0.00 は従量課金が無いことの証明にすぎない。利用状況 API の `limits[]` に `weekly_scoped`(scope.model=…
-- L62612 出典: 014/.claude/shared-memory/feedback_no_hallucination_business_data.md — <a id="rule-8f17e0bac6be2ac3"></a>
-- L62655 出典: 014/.claude/shared-memory/feedback_no_mass_taskkill_chrome.md — <a id="rule-2aa14ce69b7749e3"></a>
-- L62686 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L62692 出典: 014/.claude/shared-memory/feedback_no_ore_first_person.md — <a id="rule-6361f9be5b249944"></a>
-- L62728 出典: 014/.claude/shared-memory/feedback_no_sample_notifications_to_humans.md — <a id="rule-50059b7fed0e7051"></a>
-- L62774 出典: 014/.claude/shared-memory/feedback_no_terminal_claude_in_vscode.md — <a id="rule-3cc920f32d3b158a"></a>
-- L62810 出典: 014/.claude/shared-memory/feedback_no_wikipedia_coi_edits.md — <a id="rule-e31d4f4208655fe5"></a>
-- L62854 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L62860 出典: 014/.claude/shared-memory/feedback_node_cannot_execfile_cmd_on_windows.md — <a id="rule-9f766ead9c707d98"></a>
-- L62896 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L62902 出典: 014/.claude/shared-memory/feedback_node_resolver_must_not_be_shared.md — <a id="rule-8e6c7e5fcf6e4be9"></a>
-- L62931 実測 — <!-- end-rule-block -->
-- L62956 なぜ危ないか — <!-- end-rule-block -->
-- L62988 出典: 014/.claude/shared-memory/feedback_nontechnical_full_procedure.md — <a id="rule-2476b27f101a0e2e"></a>
-- L63039 出典: 014/.claude/shared-memory/feedback_notebooklm_not_an_executor.md — <a id="rule-99c673e78ca65a15"></a>
-- L63074 出典: 014/.claude/shared-memory/feedback_notifications_must_carry_new_information.md — <a id="rule-06251dedabeb8ad2"></a>
-- L63114 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L63120 出典: 014/.claude/shared-memory/feedback_office_formats_need_pdf_conversion.md — <a id="rule-2fef8b06aa3c6420"></a>
-- L63160 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L63166 出典: 014/.claude/shared-memory/feedback_onboarding_distributed_generic.md — <a id="rule-fb12cadf4807e4d4"></a>
-- L63201 出典: 014/.claude/shared-memory/feedback_onboarding_marker_false_match.md — <a id="rule-be4786097323f3aa"></a> ［手順: tools］
-- L63242 出典: 014/.claude/shared-memory/feedback_one_shot_handoff_no_trial_and_error.md — <a id="rule-4826fd00188d8613"></a>
-- L63278 出典: 014/.claude/shared-memory/feedback_open_the_screen_for_kim_not_launcher.md — <a id="rule-4742bfe8886f3b97"></a>
-- L63309 出典: 014/.claude/shared-memory/feedback_optimizer_single_axis_blind_spot.md — <a id="rule-4de9ebf1edae16d9"></a>
-- L63340 出典: 014/.claude/shared-memory/feedback_optional_handoff_manufactures_work.md — <a id="rule-ac7972102ad72002"></a>
-- L63390 出典: 014/.claude/shared-memory/feedback_opus_47_temperature_deprecated.md — <a id="rule-9e9c09c9b073da1a"></a>
-- L63440 出典: 014/.claude/shared-memory/feedback_org_instructions_3000_char_cap.md — <a id="rule-d983995d14c17063"></a>
-- L63479 出典: 014/.claude/shared-memory/feedback_orgiast_bound_scripts_clasp.md — <a id="rule-27e0748146994e4a"></a>
-- L63541 出典: 014/.claude/shared-memory/feedback_orgiast_main_branches_get_reset_push_immediately.md — <a id="rule-3aba63f64cf27bcf"></a>
-- L63601 出典: 014/.claude/shared-memory/feedback_orgiast_main_gets_wiped_use_persistent_path.md — <a id="rule-3535ec0b2bd7ba85"></a> ［手順: tools, tools/frima-search.mjs］
-- L63652 出典: 014/.claude/shared-memory/feedback_orgiast_main_tree_is_wiped_hourly.md — <a id="rule-956bd462b74b2e4d"></a> ［手順: tools/sync-orgiast-main.ps1］
-- L63688 出典: 014/.claude/shared-memory/feedback_other_ai_is_default_never_offer_removal.md — <a id="rule-5cec616a88ce4f06"></a> ［手順: tools/model-scout.mjs］
-- L63730 出典: 014/.claude/shared-memory/feedback_outbound_no_assumed_site_conditions.md — <a id="rule-5c9bb695596a88ad"></a>
-- L63769 出典: 014/.claude/shared-memory/feedback_outbound_no_dates_revealing_delay.md — <a id="rule-c3248b796b6a2ea0"></a> ［手順: tools/ask-self-search-check.mjs］
-- L63797 出典: 014/.claude/shared-memory/feedback_outbound_workers_need_enable_flag.md — <a id="rule-999de8e12d827f5d"></a>
-- L63837 出典: 014/.claude/shared-memory/feedback_overnight_trip_from_allday_prefecture.md — <a id="rule-b73f4b2fd8ab1ac2"></a>
-- L63873 出典: 014/.claude/shared-memory/feedback_paper_deliverable_render_to_pdf.md — <a id="rule-b5a941b566cf1c78"></a>
-- L63925 出典: 014/.claude/shared-memory/feedback_parallel_sessions_duplicate_the_work.md — <a id="rule-bfb6affa7f1d3c38"></a>
-- L63978 出典: 014/.claude/shared-memory/feedback_parallel_sessions_edit_same_file_rebase.md — <a id="rule-2a0c3f958e0b8b0c"></a> ［手順: tools/next-session-launch.mjs］
-- L64034 出典: 014/.claude/shared-memory/feedback_payment_reminder_individual_dm.md — <a id="rule-be95e5e2cae0dd47"></a>
-- L64070 出典: 014/.claude/shared-memory/feedback_per_item_404_must_not_kill_the_batch.md — <a id="rule-04a755f167faecc4"></a> ［手順: tools/gmail-search.mjs］
-- L64120 出典: 014/.claude/shared-memory/feedback_pinned_worktree_selfupdate_vs_shared_coding_conflict.md — <a id="rule-3a65364a68c1f982"></a> ［手順: tools/nightly-batch.ps1］
-- L64175 2026-09-03 訂正: これは「kim判断が要る設計矛盾」ではなく設定ミスだった — <!-- end-rule-block -->
-- L64226 出典: 014/.claude/shared-memory/feedback_placeholder_glyph_lookup_breaks_silently.md — <a id="rule-a93561843ad058f6"></a>
-- L64301 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L64307 出典: 014/.claude/shared-memory/feedback_plugin_marketplace_ebusy_windows.md — <a id="rule-df65c1e491f13ad2"></a>
-- L64338 出典: 014/.claude/shared-memory/feedback_polling_and_session_scope_drive_token_cost.md — <a id="rule-3058bfe2a8d31892"></a>
-- L64389 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L64395 出典: 014/.claude/shared-memory/feedback_port_stale_pr_onto_current_vocabulary.md — <a id="rule-dbcd55d626ad3932"></a> ［手順: tools/next-session-launch.mjs］
-- L64447 出典: 014/.claude/shared-memory/feedback_powershell_hook_stdin_utf8.md — <a id="rule-cf657fafaadee03b"></a>
-- L64468 入力 (stdin) — `[Console]::In.ReadToEnd()` で stdin を読むと **日本語 Windows のデフォルト Shift-JIS で解釈されて U…
-- L64474 出力 (stdout) ← 2026-05-28 追加 — `Write-Output $json`（additionalContext や decision:block の JSON）も **CP932 stdout …
-- L64516 出典: 014/.claude/shared-memory/feedback_powershell_jp_script_pitfalls.md — <a id="rule-cf63e28f77477b30"></a>
-- L64565 3つ目の罠: user に渡すコマンドで `&&` を使わない（2026-08-04 追加） — <!-- end-rule-block -->
-- L64587 4つ目の罠: `Invoke-RestMethod -Body` に「文字列」を渡すと非ASCIIが `?` になる（2026-08-19 追加） — <!-- end-rule-block --> ［手順: tools/audit.ps1, tools/fleet-poller.ps1］
-- L64627 日本語クエリで API を検証する時は Git Bash の curl を信用しない（2026-08-19 実測） — <!-- end-rule-block -->
-- L64642 .cmd / .bat に日本語を書くと「ダブルクリックしても何も起こらない」(2026-08-20 実測) — <!-- end-rule-block -->
-- L64672 PowerShell のエスケープはバックスラッシュではない — `\"` が配布インストーラを全PCで殺した（2026-08-28 実害） — <!-- end-rule-block --> ［手順: tools/pscheck.ps1］
-  - L64701 なぜ CI をすり抜けたか（本質はこっち） — <!-- end-rule-block --> ［手順: tools/pscheck.ps1］
-- L64736 5つ目の罠: wscript hidden起動は `[Console]::OutputEncoding` がOEMコードページに落ち、子プロセスのUTF-8出力が化ける（2026-09-02 実測） — <!-- end-rule-block --> ［手順: tools/nightly-batch.ps1］
-- L64780 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L64787 出典: 014/.claude/shared-memory/feedback_powershell_linter_false_positives.md — <a id="rule-28dc0b916d479662"></a>
-- L64852 出典: 014/.claude/shared-memory/feedback_pr_list_goes_stale_within_minutes.md — <a id="rule-e553785c0b3ddfe3"></a>
-- L64905 出典: 014/.claude/shared-memory/feedback_pr_merge_detached_head_misreports.md — <a id="rule-1bad3f2b99b89904"></a> ［手順: tools/pr-merge.mjs］
-- L64953 追記 2026-10-03: detached でなくても落ちる——`main` を他の worktree が占有していても同じ — <!-- end-rule-block --> ［手順: tools/pr-merge.mjs］
-- L64989 出典: 014/.claude/shared-memory/feedback_prefer_claude_app_push_over_discord.md — <a id="rule-6172e9f816775680"></a> ［手順: tools/kim-push-relay.mjs］
-- L65030 出典: 014/.claude/shared-memory/feedback_prefer_github_webui.md — <a id="rule-cac16111dabbf75a"></a>
-- L65096 出典: 014/.claude/shared-memory/feedback_prefer_permanent_fix_over_one_off_workaround.md — <a id="rule-6ec1353c7c94be84"></a>
-- L65131 出典: 014/.claude/shared-memory/feedback_print_resolution_check_before_upload.md — <a id="rule-3f359f12c918b014"></a>
-- L65164 出典: 014/.claude/shared-memory/feedback_proactive_continuation.md — <a id="rule-de47eba25672824d"></a>
-- L65198 完了報告後の自動着手チェックリスト — <!-- end-rule-block -->
-- L65222 何を「完了」 と判定するか — <!-- end-rule-block -->
-- L65233 自律進行を抑制すべき例外 — <!-- end-rule-block -->
-- L65248 報告書式 — <!-- end-rule-block -->
-- L65258 関連 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L65267 出典: 014/.claude/shared-memory/feedback_proactively_expand_ai_fleet.md — <a id="rule-f2eefdf716f18074"></a>
-- L65307 出典: 014/.claude/shared-memory/feedback_processed_set_needs_own_key_space.md — <a id="rule-8674321bfa8eb5b3"></a>
-- L65379 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L65385 出典: 014/.claude/shared-memory/feedback_prod_deploy_gates_and_nightly_repo_autosync.md — <a id="rule-b2900895caeebe31"></a> ［手順: tools/feedback-kit/verify.mjs］
-- L65416 出典: 014/.claude/shared-memory/feedback_prod_deploy_script_denied_by_classifier.md — <a id="rule-84d7241c6fc0e62e"></a>
-- L65447 出典: 014/.claude/shared-memory/feedback_prod_deploy_use_allowed_binary_not_npx.md — <a id="rule-55e1e02396a0d8b8"></a>
-- L65493 出典: 014/.claude/shared-memory/feedback_progress_check_ran_but_report_never_reached_kim.md — <a id="rule-947d138effc12a4a"></a> ［手順: tools/lib/owner-dm-policy.mjs］
-- L65543 出典: 014/.claude/shared-memory/feedback_progress_must_be_pushed_durably.md — <a id="rule-aec20829fa864f3c"></a> ［手順: tools/auto-progress.mjs, tools/claude-plan-usage.mjs, tools/fleet-mail.mjs］
-- L65684 出典: 014/.claude/shared-memory/feedback_proposals_must_open_implementation_session.md — <a id="rule-4106f23155b3e0cb"></a> ［手順: tools/proposal-session.mjs, skills/session-start/SKILL.md］
-- L65740 出典: 014/.claude/shared-memory/feedback_prove_necessity_before_asking_user.md — <a id="rule-7964138d49cf7a1c"></a>
-- L65768 判断基準の核心: 「できない」は証拠が要る断定（2026-09-28 改定） — **「Claude にはできない」「未接続」「ツールが無い」は、外部状態の断定と同じく立証責任が Claude 側にある。**
-- L65784 必ず先に確認する4点 — 0. **memory で操作名を引く**（例: 「Doc 更新」「Sheet 書き込み」「GTM」で memory ディレクトリを Grep）。referen…
-- L65794 Why（2026-09-06 の実害） — Growi のマニュアル同期が止まった件で、**「Growi の API トークンを発行してください」と kim に依頼した。**
-- L65815 How to apply — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L65838 出典: 014/.claude/shared-memory/feedback_ps1_without_bom_breaks_on_japanese.md — <a id="rule-8c24027052266121"></a> ［手順: tools/register-nightly-tools.ps1］
-- L65889 出典: 014/.claude/shared-memory/feedback_ps51_utf8_no_bom_breaks_functions.md — <a id="rule-ce0c517ccfe361f8"></a> ［手順: tools/sync-orgiast-main.ps1］
-- L65923 出典: 014/.claude/shared-memory/feedback_public_repo_needs_customer_info_gate.md — <a id="rule-a624609432ae2adb"></a>
-- L65973 出典: 014/.claude/shared-memory/feedback_publish_e2e_needs_throwaway_home.md — <a id="rule-03fd9e7ab872b2dd"></a>
-- L66013 出典: 014/.claude/shared-memory/feedback_purchase_ss_append_checkbox_tail.md — <a id="rule-02df037ad7421a8d"></a>
-- L66045 出典: 014/.claude/shared-memory/feedback_push_all_before_asking_setup_run.md — <a id="rule-8a0da78339c79b4b"></a>
-- L66085 出典: 014/.claude/shared-memory/feedback_pwa_sw_auto_reload.md — <a id="rule-6175bbea92b4a14a"></a>
-- L66112 実装 3 点セット — <!-- end-rule-block -->
-- L66173 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L66179 出典: 014/.claude/shared-memory/feedback_python_reads_files_as_cp932_on_jp_windows.md — <a id="rule-060a72d61a5c7d8a"></a>
-- L66230 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L66236 出典: 014/.claude/shared-memory/feedback_qwen_fleet_evaluation.md — <a id="rule-4bf9485026348056"></a>
-- L66314 出典: 014/.claude/shared-memory/feedback_rc_offline_rows_are_stale.md — <a id="rule-bc8aabdc1c178cd5"></a>
-- L66349 出典: 014/.claude/shared-memory/feedback_rc_reopen_use_start_cwd.md — <a id="rule-60c655512f42c560"></a> ［手順: tools/reopen-lost-sessions.mjs］
-- L66405 出典: 014/.claude/shared-memory/feedback_read_estimate_lines_and_tldv_before_outreach.md — <a id="rule-cb7ae5ce18cc660a"></a>
-- L66440 出典: 014/.claude/shared-memory/feedback_read_manual_and_kim_request_first.md — <a id="rule-0a23dc456a6d0b00"></a> ［手順: tools/growi-manual.mjs］
-- L66487 出典: 014/.claude/shared-memory/feedback_read_real_structure_before_writing_verify_conditions.md — <a id="rule-34a41aa8b572a0ca"></a>
-- L66539 出典: 014/.claude/shared-memory/feedback_real_process_verification_pollutes_launcher_log.md — <a id="rule-900fc3ad016e245e"></a>
-- L66562 何で気づいたか — <!-- end-rule-block --> ［手順: tools/auto-session-launcher.test.mjs, tools/auto-session-launcher.mjs］
-- L66600 出典: 014/.claude/shared-memory/feedback_recheck_pending_before_reasking.md — <a id="rule-8e18419d79134ece"></a> ［手順: tools/ask-self-search-check.mjs］
-- L66640 出典: 014/.claude/shared-memory/feedback_recheck_slots_before_send.md — <a id="rule-a7f6b537fd51d06b"></a>
-- L66667 出典: 014/.claude/shared-memory/feedback_red_ci_hides_broken_downstream_job.md — <a id="rule-d6103747f53ff7bf"></a>
-- L66732 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L66738 出典: 014/.claude/shared-memory/feedback_red_ci_is_not_detection.md — <a id="rule-431187254a261796"></a>
-- L66783 出典: 014/.claude/shared-memory/feedback_redirect_truncates_before_command_fails.md — <a id="rule-2a9fe6067baf3755"></a>
-- L66800 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L66839 出典: 014/.claude/shared-memory/feedback_register_hooks_needs_orgiast_repo.md — <a id="rule-df947fdd2f511255"></a> ［手順: tools/register-hooks.mjs］
-- L66880 追記 2026-09-14: 「SessionStart の converge が自動で登録してくれる」は誤り（setup.mjs は register-hooks を呼んでいない） — <!-- end-rule-block --> ［手順: tools/setup.mjs, tools/hook-budget-check.mjs, tools/register-hooks.mjs］
-- L66902 出典: 014/.claude/shared-memory/feedback_register_hooks_repo_path.md — <a id="rule-f32989fcb6efa735"></a> ［手順: tools/register-hooks.mjs, tools/sync-orgiast-main.ps1］
-- L66935 出典: 014/.claude/shared-memory/feedback_register_hooks_silently_skips_missing_script.md — <a id="rule-5728932def1db2e8"></a> ［手順: tools］
-- L66991 出典: 014/.claude/shared-memory/feedback_remote_archived_status_is_ambiguous.md — <a id="rule-7a19a470a89cda1e"></a> ［手順: tools/sync-remote-archives.mjs］
-- L67028 出典: 014/.claude/shared-memory/feedback_remote_sessions_archived_on_host_exit.md — <a id="rule-2f6f291daf27893b"></a> ［手順: tools/restore-remote-sessions.mjs］
-- L67064 出典: 014/.claude/shared-memory/feedback_rename_dict_belt_and_suspenders.md — <a id="rule-a9cf85ac8e1b6ea7"></a>
-- L67116 出典: 014/.claude/shared-memory/feedback_reply_as_kim_via_bot_ghostwrite.md — <a id="rule-eb5dd1fa17a37c6b"></a> ［手順: tools/discord-autoreply.mjs］
-- L67160 出典: 014/.claude/shared-memory/feedback_reply_followup_via_auto_progress.md — <a id="rule-0b7682aabb4cc204"></a>
-- L67192 出典: 014/.claude/shared-memory/feedback_reply_in_japanese_always.md — <a id="rule-46faa4387f8e8895"></a>
-- L67220 出典: 014/.claude/shared-memory/feedback_reply_respect_counterpart_dates_and_channel.md — <a id="rule-ca4756ab5327dccc"></a>
-- L67275 出典: 014/.claude/shared-memory/feedback_repo_visibility_via_webui.md — <a id="rule-919d3e9e1eaceb55"></a>
-- L67303 出典: 014/.claude/shared-memory/feedback_reported_symptom_is_fact_not_hypothesis.md — <a id="rule-595ca77b763d8949"></a> ［手順: tools/reported-symptom-gate.mjs］
-- L67339 出典: 014/.claude/shared-memory/feedback_required_hook_can_silently_unregister.md — <a id="rule-3427d4a3f450cdda"></a>
-- L67379 出典: 014/.claude/shared-memory/feedback_rescheduled_task_first_fires_next_day.md — <a id="rule-9ce1f0c1a9b9689d"></a>
-- L67416 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L67422 出典: 014/.claude/shared-memory/feedback_research_options_before_proposing.md — <a id="rule-7ec14d89af30d209"></a> ［手順: tools/decision-research-gate.mjs］
-- L67466 出典: 014/.claude/shared-memory/feedback_retrospective_docs.md — <a id="rule-2e4545ffb8f31d94"></a>
-- L67501 出典: 014/.claude/shared-memory/feedback_retry_thresholds_are_rate_dependent.md — <a id="rule-b6ef21a0188971e7"></a>
-- L67559 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L67565 出典: 014/.claude/shared-memory/feedback_review_full_diff_of_codex_changes.md — <a id="rule-6a32c7d12a7b9e81"></a>
-- L67618 出典: 014/.claude/shared-memory/feedback_rollout_needs_inventory_check.md — <a id="rule-f2259ea4563a883b"></a>
-- L67653 出典: 014/.claude/shared-memory/feedback_rotate_drops_cwd_before_close_session.md — <a id="rule-326a8890027f0431"></a>
-- L67728 出典: 014/.claude/shared-memory/feedback_run_changed_cli_after_merge.md — <a id="rule-908aff38c819a482"></a> ［手順: tools/import-cycle.test.mjs］
-- L67759 出典: 014/.claude/shared-memory/feedback_running_process_keeps_prefix_code.md — <a id="rule-775e0dc9fb2700a4"></a>
-- L67799 出典: 014/.claude/shared-memory/feedback_sa_drive_dwd_pattern.md — <a id="rule-1cf9c8eb5a9b3c79"></a>
-- L67850 SA + Google Drive 系タスクの一発解（決定木） — <!-- end-rule-block -->
-  - L67871 禁止パターン（やる前にやらない決定する） — <!-- end-rule-block -->
-- L67888 DWD セットアップ（プロジェクト立上げ時に毎回やる） — <!-- end-rule-block -->
-  - L67893 1. SA 作成（既存確認を先に！ [[feedback-check-existing-resources-first]]） — <!-- end-rule-block -->
-  - L67906 2. SA key 発行 — <!-- end-rule-block -->
-  - L67925 3. base64 化して Vercel env に登録 — <!-- end-rule-block -->
-  - L67938 4. **DWD を Workspace Admin で許可**（← Drive 書き込みする全プロジェクトで必須） — <!-- end-rule-block -->
-  - L67959 5. impersonate 用 env 設定 — <!-- end-rule-block -->
-  - L67971 6. コード側で subject を渡す — <!-- end-rule-block -->
-- L67995 チェックリスト（Google Drive 書き込みコードを書く前に毎回確認） — <!-- end-rule-block -->
-- L68010 DWD 設定済 SA 一覧 (orgiast.jp Workspace) — <!-- end-rule-block -->
-- L68047 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L68053 出典: 014/.claude/shared-memory/feedback_same_company_multiple_contacts_not_duplicate.md — <a id="rule-67d18e41f8711177"></a>
-- L68121 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L68127 出典: 014/.claude/shared-memory/feedback_sandboxed_bash_cannot_spawn_windows_exe.md — <a id="rule-7d74769e778d33dd"></a>
-- L68163 出典: 014/.claude/shared-memory/feedback_scheduled_jobs_need_pinned_checkout.md — <a id="rule-11f0b83359e50d4d"></a> ［手順: tools/auto-session.mjs］
-- L68217 どのツリーから何が走るか（2026-08-31 実測） — - **夜間バッチは共有ツリーから離れた**。`OrgiastNightlyBatch` は `~/.claude/nightly-repo/tools/nig… ［手順: tools/nightly-bootstrap.ps1, tools/nightly-batch.ps1］
-- L68234 出典: 014/.claude/shared-memory/feedback_scheduled_task_cwd_is_shared_tree.md — <a id="rule-a5fac9023240b866"></a>
-- L68266 出典: 014/.claude/shared-memory/feedback_scheduled_task_default_priority_below_normal.md — <a id="rule-24669a558bf24bf7"></a>
-- L68307 出典: 014/.claude/shared-memory/feedback_scheduled_task_multi_action_piggyback.md — <a id="rule-60c71b91a219a76c"></a> ［手順: tools/nightly-health.mjs］
-- L68356 出典: 014/.claude/shared-memory/feedback_scheduled_tasks_must_not_run_from_dev_tree.md — <a id="rule-314d67cf81da4cfc"></a> ［手順: tools/nightly-bootstrap.ps1, tools］
-- L68421 実施済み（2026-08-31） — `OrgiastNightlyBatch` を張り替え完了。旧: `…\Downloads\orgiast-claude-rules\tools\nightly… ［手順: tools/nightly-bootstrap.ps1, tools/nightly-batch.ps1］
-- L68443 出典: 014/.claude/shared-memory/feedback_search_manual_before_asking.md — <a id="rule-cb166eeea7adb23e"></a> ［手順: tools/growi-manual.mjs］
-- L68479 出典: 014/.claude/shared-memory/feedback_search_memory_before_external_lookup.md — <a id="rule-add4e86da037c3a4"></a> ［手順: tools/inquiry-lookup.mjs］
-- L68527 出典: 014/.claude/shared-memory/feedback_search_unmerged_local_branches_first.md — <a id="rule-ccffad3c35e4f220"></a>
-- L68577 出典: 014/.claude/shared-memory/feedback_seat_number_only_and_drive_handoff.md — <a id="rule-de5d69bce26404c4"></a> ［手順: tools/seat-name.mjs, tools/seat-name-gate.mjs］
-- L68618 出典: 014/.claude/shared-memory/feedback_secret_file_denial_use_envload_script.md — <a id="rule-ac52576647c32c5d"></a>
-- L68661 出典: 014/.claude/shared-memory/feedback_secret_rotation_needs_client_refresh.md — <a id="rule-8d957a8bc243e130"></a>
-- L68727 出典: 014/.claude/shared-memory/feedback_secretary_dispatch_via_individual_dm.md — <a id="rule-bcbe7e933cc47fce"></a>
-- L68769 出典: 014/.claude/shared-memory/feedback_secretary_inbox_merge_pitfalls.md — <a id="rule-2fe717e475443fc9"></a>
-- L68809 出典: 014/.claude/shared-memory/feedback_self_heal_chain_must_not_be_circular.md — <a id="rule-838cc61211f85a1f"></a>
-- L68859 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L68865 出典: 014/.claude/shared-memory/feedback_self_merge_own_prs.md — <a id="rule-d5877fd407984f12"></a> ［手順: skills/session-close/SKILL.md］
-- L68916 出典: 014/.claude/shared-memory/feedback_self_updating_launcher_clobbers_working_copy.md — <a id="rule-c99a25b6dcfa7149"></a> ［手順: tools/nightly-bootstrap.ps1］
-- L68976 出典: 014/.claude/shared-memory/feedback_send_documents_always_as_pdf.md — <a id="rule-c6e6eb9f2555c417"></a>
-- L69011 出典: 014/.claude/shared-memory/feedback_server_may_ignore_your_limit_param.md — <a id="rule-d962b4b310702ce7"></a>
-- L69062 出典: 014/.claude/shared-memory/feedback_session_split_without_asking.md — <a id="rule-bf7e2a228d42d0f8"></a>
-- L69101 出典: 014/.claude/shared-memory/feedback_sessionstart_hook_budget_breaks_vscode_init.md — <a id="rule-df32c532360986b8"></a>
-- L69139 出典: 014/.claude/shared-memory/feedback_settings_allow_via_converge_not_manual_edit.md — <a id="rule-1eaf474b9c77014b"></a> ［手順: tools/setup.mjs, tools/allow-rules.mjs］
-- L69198 出典: 014/.claude/shared-memory/feedback_shallow_first_folder_lookup_grabs_own_duplicate.md — <a id="rule-98e71212737e29ef"></a>
-- L69247 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L69253 出典: 014/.claude/shared-memory/feedback_share_before_sending_link.md — <a id="rule-338103df4b6cf3a7"></a> ［手順: tools/drive-share.mjs］
-- L69284 出典: 014/.claude/shared-memory/feedback_share_external_docs_at_creation.md — <a id="rule-1272cb427dd97e5d"></a>
-- L69320 出典: 014/.claude/shared-memory/feedback_shared_account_seat_progress_dm_misroute.md — <a id="rule-898d156e29ca32d7"></a> ［手順: tools/notify-owner.mjs］
-- L69351 出典: 014/.claude/shared-memory/feedback_shared_clone_concurrent_sync_breaks_silently.md — <a id="rule-9228843a372785a8"></a>
-- L69412 出典: 014/.claude/shared-memory/feedback_shared_config_merge.md — <a id="rule-e7dfda4dafaa51f5"></a>
-- L69474 出典: 014/.claude/shared-memory/feedback_shared_sheet_ui_needs_job_queue.md — <a id="rule-c5151b0cb80f2a47"></a>
-- L69525 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L69531 出典: 014/.claude/shared-memory/feedback_shared_worktree_parallel_sessions.md — <a id="rule-178a513051601861"></a> ［手順: tools/selftest-guards.mjs］
-- L69612 出典: 014/.claude/shared-memory/feedback_sheet_column_resolution_by_header.md — <a id="rule-ce97926b5e9f3232"></a>
-- L69671 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L69677 出典: 014/.claude/shared-memory/feedback_sheet_csv_export_returns_first_tab_only.md — <a id="rule-ccfc24d5d9835302"></a>
-- L69719 出典: 014/.claude/shared-memory/feedback_sheet_full_writeback_destroys_formulas.md — <a id="rule-7c761622521f0499"></a>
-- L69768 出典: 014/.claude/shared-memory/feedback_sheet_link_needs_row_anchor.md — <a id="rule-a66ebf8f2c2c1e08"></a>
-- L69812 出典: 014/.claude/shared-memory/feedback_sheet_reference_by_id_never_row_number.md — <a id="rule-7612cc09f49e5c9c"></a>
-- L69870 出典: 014/.claude/shared-memory/feedback_sheet_tab_name_over_gid.md — <a id="rule-1369067f591be2ae"></a>
-- L69912 追記(2026-09-11): gidがどのタブにも一致しない場合の切り分けとDWD直読み — <!-- end-rule-block --> ［手順: tools/lib/drive-auth.mjs］
-- L69929 出典: 014/.claude/shared-memory/feedback_sheets_append_values_blank_row.md — <a id="rule-8b1b14bb2d0538d2"></a>
-- L69960 出典: 014/.claude/shared-memory/feedback_sheets_gid_link_needs_query.md — <a id="rule-1bda71da98a0ca84"></a>
-- L70003 出典: 014/.claude/shared-memory/feedback_sheets_write_via_dwd_before_handoff.md — <a id="rule-1b0c9a033100d596"></a>
-- L70042 出典: 014/.claude/shared-memory/feedback_short_reply_after_work_skipped_progress.md — <a id="rule-e059e9162740dd0e"></a>
-- L70081 出典: 014/.claude/shared-memory/feedback_show_sent_content_in_chat.md — <a id="rule-d78abd3e3e1ce748"></a>
-- L70113 出典: 014/.claude/shared-memory/feedback_shrink_photo_attachments_before_external_mail.md — <a id="rule-998fb954c0a28f49"></a>
-- L70144 出典: 014/.claude/shared-memory/feedback_sibling_workflow_proves_secret_before_fire.md — <a id="rule-32625a8e572ca7b5"></a>
-- L70202 出典: 014/.claude/shared-memory/feedback_single_night_sample_is_not_evidence.md — <a id="rule-45b3bbaa31e1101c"></a>
-- L70249 出典: 014/.claude/shared-memory/feedback_site_dual_cta_default.md — <a id="rule-46e58181bc989942"></a>
-- L70277 出典: 014/.claude/shared-memory/feedback_slash_command_space_vs_hyphen.md — <a id="rule-d26782fcb742f012"></a> ［手順: skills/session/SKILL.md, skills］
-- L70309 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L70315 出典: 014/.claude/shared-memory/feedback_slides_append_into_list_structure.md — <a id="rule-67debd5fde568a4f"></a>
-- L70355 出典: 014/.claude/shared-memory/feedback_slides_via_pptx_drive_convert.md — <a id="rule-e1f83a8570af38f9"></a>
-- L70392 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L70398 出典: 014/.claude/shared-memory/feedback_social_fee_buffer.md — <a id="rule-96890de235c42de8"></a>
-- L70425 徴収額の決め方（全プロジェクト共通ルール） — <!-- end-rule-block -->
-- L70451 当日〜精算の運用 — <!-- end-rule-block -->
-- L70465 想定される追加費用（buffer で吸収する主な項目） — <!-- end-rule-block -->
-- L70480 実装（EOラーニング企画アプリで反映済み） — <!-- end-rule-block -->
-- L70502 他プロジェクトへの応用 — <!-- end-rule-block -->
-- L70523 出典: 014/.claude/shared-memory/feedback_sonnet_1h_cache_can_cost_more_than_opus.md — <a id="rule-83bf49c0b51d8fd0"></a>
-- L70591 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L70597 出典: 014/.claude/shared-memory/feedback_sonnet_as_default.md — <a id="rule-3cfbb7cd9e1d4eca"></a>
-- L70654 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L70660 出典: 014/.claude/shared-memory/feedback_split_sessions_per_task.md — <a id="rule-d38e16089851fe7c"></a> ［手順: skills/session-start/SKILL.md, tools/session-purpose-gate.mjs］
-- L70713 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/session-auto-close.mjs］
-- L70726 出典: 014/.claude/shared-memory/feedback_stacked_pr_delete_branch_closes_child.md — <a id="rule-5b1be8f93e4c4bb7"></a>
-- L70759 出典: 014/.claude/shared-memory/feedback_stacked_pr_never_reaches_main.md — <a id="rule-63d2e98b6f9143c8"></a>
-- L70796 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L70802 出典: 014/.claude/shared-memory/feedback_stale_base_pr_silently_reverts.md — <a id="rule-f624bdbc73ff1890"></a> ［手順: tools/gtasks-loop.mjs］
-- L70854 出典: 014/.claude/shared-memory/feedback_stale_next_actions_point_at_already_fixed_incidents.md — <a id="rule-18fc3c1b0ff4a556"></a>
-- L70902 出典: 014/.claude/shared-memory/feedback_status_flag_vs_array_same_name.md — <a id="rule-7ded21db0b983a0c"></a>
-- L70945 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L70951 出典: 014/.claude/shared-memory/feedback_stop_hook_active_makes_the_gate_a_one_shot.md — <a id="rule-eab7c4a7b95c4151"></a> ［手順: tools/handoff-quality-gate.mjs］
-- L70990 規模の実測（直近7日・2026-09-03） — <!-- end-rule-block -->
-- L71031 併せて実測した「直す価値がなかったもの」 — <!-- end-rule-block -->
-- L71061 2026-09-03 追記: 「スキップは実害なし」は半分だけ正しかった — <!-- end-rule-block -->
-- L71094 warn は無視され block は効く（同日の実測） — <!-- end-rule-block -->
-- L71119 監査のコストは無視できる（判断材料） — <!-- end-rule-block -->
-- L71150 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L71156 出典: 014/.claude/shared-memory/feedback_stop_rewrite_must_not_reask_answered.md — <a id="rule-decce9e4ed6a69ac"></a> ［手順: tools/lib/stop-retry-message.mjs, tools/stop-gate-runner.test.mjs］
-- L71191 出典: 014/.claude/shared-memory/feedback_stored_column_index_goes_stale.md — <a id="rule-c5fe1c4eeff0d964"></a>
-- L71244 出典: 014/.claude/shared-memory/feedback_stub_must_be_built_from_real_output.md — <a id="rule-9fb5a1287bc078b2"></a>
-- L71292 出典: 014/.claude/shared-memory/feedback_subagent_done_report_needs_independent_verify.md — <a id="rule-531d135bcce5447d"></a>
-- L71326 出典: 014/.claude/shared-memory/feedback_subscription_plan_is_readable_locally.md — <a id="rule-cb9de9615e186326"></a> ［手順: tools/ask-self-search-check.mjs］
-- L71355 Claude Code のプラン — <!-- end-rule-block -->
-- L71397 Codex(ChatGPT) のプラン — <!-- end-rule-block -->
-- L71445 出典: 014/.claude/shared-memory/feedback_supabase_auth_site_url_and_config_push.md — <a id="rule-689f59dd36c682fa"></a>
-- L71497 出典: 014/.claude/shared-memory/feedback_supabase_credentials_never_reask.md — <a id="rule-245abd888e451c09"></a>
-- L71530 1. プロジェクト着手時に必ず復元を試みる順序 — <!-- end-rule-block -->
-- L71548 2. 接続するホスト/ユーザーの組み立て — <!-- end-rule-block -->
-- L71567 3. .env.local への永続化テンプレ — <!-- end-rule-block -->
-  - L71588 3.1 pg.Client 接続時の罠（2026-06-11 追記） — <!-- end-rule-block -->
-- L71614 4. 鮮度確認 / Reset 対応 — <!-- end-rule-block -->
-- L71625 5. ONBOARDING への反映 — <!-- end-rule-block -->
-- L71634 出典: 014/.claude/shared-memory/feedback_sync_reports_success_while_frozen.md — <a id="rule-653cb195eac808a3"></a> ［手順: tools/makimono-publish.mjs, tools/version-drift.mjs］
-- L71682 出典: 014/.claude/shared-memory/feedback_tanom_ai_deploy_source_is_local_tree.md — <a id="rule-003a66d9daf83fad"></a>
-- L71722 出典: 014/.claude/shared-memory/feedback_test_state_leaks_into_real_environment.md — <a id="rule-699b1b3463c4dee9"></a>
-- L71744 何が起きたか — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L71790 委譲時の含意 — <!-- end-rule-block -->
-- L71806 出典: 014/.claude/shared-memory/feedback_test_the_distributed_layout.md — <a id="rule-cb3c77b9dce91ecb"></a> ［手順: tools/onboarding-sync.mjs, tools, skills, scripts］
-- L71868 出典: 014/.claude/shared-memory/feedback_test_under_real_runtime_conditions.md — <a id="rule-41798666933019cf"></a>
-- L71923 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L71929 出典: 014/.claude/shared-memory/feedback_test_upgrade_path_not_just_fresh_install.md — <a id="rule-e098154da4547a7b"></a>
-- L71970 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L71976 出典: 014/.claude/shared-memory/feedback_time_gated_script_skips_in_daytime.md — <a id="rule-0fb3e789158b73db"></a> ［手順: tools/nightly-batch.ps1］
-- L72028 出典: 014/.claude/shared-memory/feedback_timespan_maxvalue_breaks_scheduled_task.md — <a id="rule-7ac881cc7f5a329c"></a>
-- L72075 出典: 014/.claude/shared-memory/feedback_tldv_share_via_gdoc_not_handoff.md — <a id="rule-dc804aff5c4973a6"></a>
-- L72119 出典: 014/.claude/shared-memory/feedback_todo_list_crosscheck_all_channels.md — <a id="rule-b2d36095700d9c36"></a> ［手順: tools/gmail-search.mjs］
-- L72154 出典: 014/.claude/shared-memory/feedback_token_efficiency.md — <a id="rule-bc4cf0190873b2ed"></a>
-- L72193 出典: 014/.claude/shared-memory/feedback_transcript_duplicates_usage_per_block.md — <a id="rule-90eeb172b8a08c4a"></a> ［手順: tools/usage-stats.mjs］
-- L72239 出典: 014/.claude/shared-memory/feedback_truncated_measurement_is_not_zero.md — <a id="rule-830435b04882b8be"></a>
-- L72279 出典: 014/.claude/shared-memory/feedback_udisplay_runaway_treatment.md — <a id="rule-d98c76355305560e"></a>
-- L72341 副次症状のチェック — <!-- end-rule-block -->
-- L72354 根本対策 — <!-- end-rule-block -->
-- L72372 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L72378 出典: 014/.claude/shared-memory/feedback_ui_navigation_accuracy.md — <a id="rule-df7f90e4af823215"></a>
-- L72420 出典: 014/.claude/shared-memory/feedback_unattended_notify_bypasses_url_account_gate.md — <a id="rule-fbbe4c22be4e54cc"></a> ［手順: tools/ai-subscription-catalog.json, tools/gmail-search.mjs, tools/provider-billing.json, tools/provider-routing.mjs］
-- L72458 出典: 014/.claude/shared-memory/feedback_unknown_is_not_absent.md — <a id="rule-dd0c494cba8057d4"></a>
-- L72526 出典: 014/.claude/shared-memory/feedback_unmappable_queue_item_retries_forever.md — <a id="rule-ac39fe3a7edc0241"></a> ［手順: tools/feedback-to-issues.mjs］
-- L72575 出典: 014/.claude/shared-memory/feedback_unreachable_evidence_ask_in_first_reply.md — <a id="rule-88d7b2ccd94cd66e"></a> ［手順: tools/reported-symptom-gate.mjs］
-- L72611 出典: 014/.claude/shared-memory/feedback_unsolicited_long_reports_eat_the_users_day.md — <a id="rule-b55f04d05f15664d"></a>
-- L72653 設計を1度外した記録（同じ失敗を繰り返さないため） — <!-- end-rule-block -->
-- L72671 採用した条件（実測で効くことを確認した） — <!-- end-rule-block --> ［手順: tools/report-length-gate.mjs］
-- L72724 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L72731 2026-09-18 追記: 台帳の block を全件読んだ結果、誤爆40%だった（20%基準に未達） — <!-- end-rule-block -->
-- L72787 2026-09-19 確定: 残り誤爆2型は正規表現では分離不能 → 安いLLM判定に回す（未実装・設計のみ記録） — <!-- end-rule-block -->
-- L72820 出典: 014/.claude/shared-memory/feedback_untracked_tool_breaks_nightly.md — <a id="rule-80f7f149f7fa743a"></a> ［手順: tools/gtasks.mjs］
-- L72851 出典: 014/.claude/shared-memory/feedback_url_autolink_fullwidth_paren.md — <a id="rule-b168226c623bd5a5"></a>
-- L72883 出典: 014/.claude/shared-memory/feedback_url_no_trailing_text.md — <a id="rule-b20a613a21d8d376"></a>
-- L72928 出典: 014/.claude/shared-memory/feedback_usage_credit_toggle_causes_overage_billing.md — <a id="rule-ba66e33cc09346ad"></a>
-- L72963 出典: 014/.claude/shared-memory/feedback_used_market_search_must_use_cross_search.md — <a id="rule-476c67f1f17302ea"></a>
-- L73016 出典: 014/.claude/shared-memory/feedback_user_benefit_over_vendor_loyalty.md — <a id="rule-871f218343e8de60"></a>
-- L73066 出典: 014/.claude/shared-memory/feedback_user_handoff_step_detail.md — <a id="rule-5b71629db1df77cf"></a>
-- L73101 第5要素の詳細 (2026-07-06 追加、 kim 明示要望「二度と略して作業者に面倒をかけるな」) — <!-- end-rule-block -->
-- L73150 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L73156 出典: 014/.claude/shared-memory/feedback_vendor_comms_style_kim.md — <a id="rule-375917b670f67d1d"></a>
-- L73222 出典: 014/.claude/shared-memory/feedback_vendor_price_and_schedule_are_selfcheckable.md — <a id="rule-e6d12d01eb6266dd"></a>
-- L73267 出典: 014/.claude/shared-memory/feedback_vendor_shortlist_needs_evidence_per_row.md — <a id="rule-daf498c88be102a5"></a>
-- L73328 出典: 014/.claude/shared-memory/feedback_vercel_deploy_from_worktree_creates_new_project.md — <a id="rule-173f5b0555d45151"></a>
-- L73394 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L73400 出典: 014/.claude/shared-memory/feedback_vercel_env_pull_hides_values.md — <a id="rule-bf4b6488eeb0f1c1"></a>
-- L73452 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L73458 出典: 014/.claude/shared-memory/feedback_vercel_hobby_cron_unreliable.md — <a id="rule-916f271c249e6791"></a>
-- L73503 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L73509 出典: 014/.claude/shared-memory/feedback_vercel_prod_pre_authorized.md — <a id="rule-01f9b81325b3c2c9"></a>
-- L73551 出典: 014/.claude/shared-memory/feedback_vercel_serves_repo_root_files.md — <a id="rule-c07b535dda612a98"></a>
-- L73619 出典: 014/.claude/shared-memory/feedback_verifier_blind_to_whole_category_deletion.md — <a id="rule-d9140ac8017b16b1"></a>
-- L73693 出典: 014/.claude/shared-memory/feedback_verify_availability_before_proposing.md — <a id="rule-1cc1796918aedf0b"></a>
-- L73740 出典: 014/.claude/shared-memory/feedback_verify_before_manual_request.md — <a id="rule-9edd4e2d8db3614b"></a>
-- L73797 再発例（2026-08-27・「その手順は今いる環境では実行不能」パターン） — `claude.exe` の起動時警告「this workspace has not been trusted → 信頼ダイアログを承認するか `hasTrus…
-- L73817 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L73823 出典: 014/.claude/shared-memory/feedback_verify_cli_before_handoff.md — <a id="rule-c3d9a75cb13e10bc"></a>
-- L73854 出典: 014/.claude/shared-memory/feedback_verify_distribution_by_blob_sha.md — <a id="rule-0c5ebb7153df8a90"></a> ［手順: tools/version-drift.mjs, tools/tool-adoption-check.mjs］
-- L73913 出典: 014/.claude/shared-memory/feedback_verify_every_field_a_human_reads.md — <a id="rule-cb79c0720a36356b"></a>
-- L73979 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L73985 出典: 014/.claude/shared-memory/feedback_verify_facts_before_claiming_error.md — <a id="rule-66e50ee68323ec0d"></a>
-- L74044 出典: 014/.claude/shared-memory/feedback_verify_in_session_before_parking_in_feedback_sheet.md — <a id="rule-4fac3f6b5339059a"></a>
-- L74086 出典: 014/.claude/shared-memory/feedback_verify_invariants_not_just_fixed_axis.md — <a id="rule-bb674e9d58b392fc"></a>
-- L74136 出典: 014/.claude/shared-memory/feedback_verify_metrics_before_optimizing.md — <a id="rule-33efc7e6a9cff110"></a>
-- L74186 出典: 014/.claude/shared-memory/feedback_verify_model_facts_against_official.md — <a id="rule-2d2f4af164992e87"></a>
-- L74235 出典: 014/.claude/shared-memory/feedback_verify_must_measure_the_producers_model.md — <a id="rule-92167c72bbfeb348"></a>
-- L74272 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L74278 出典: 014/.claude/shared-memory/feedback_verify_nightly_repo_head_after_merge.md — <a id="rule-86ccf39469f21ab0"></a>
-- L74316 出典: 014/.claude/shared-memory/feedback_verify_physical_risk_before_instructing.md — <a id="rule-d5161f74416a6265"></a>
-- L74356 出典: 014/.claude/shared-memory/feedback_verify_ui_exists_before_asking.md — <a id="rule-14afed9c83303952"></a>
-- L74401 出典: 014/.claude/shared-memory/feedback_verify_with_the_real_client_not_your_own_probe.md — <a id="rule-4ea12162b5354c48"></a> ［手順: tools/memory-share.mjs］
-- L74469 出典: 014/.claude/shared-memory/feedback_vm_context_host_builtins_escape.md — <a id="rule-c9ff4e182f4460fd"></a> ［手順: tools/eval-exec-checks.mjs］
-- L74550 出典: 014/.claude/shared-memory/feedback_vscode_autostart_traps.md — <a id="rule-a8f0d5771285e0df"></a>
-- L74596 出典: 014/.claude/shared-memory/feedback_vscode_extension_verify_via_output_logs.md — <a id="rule-7b36d5adf3a298a5"></a>
-- L74631 出典: 014/.claude/shared-memory/feedback_vscode_hidden_session_restore.md — <a id="rule-9d181f7872815059"></a> ［手順: tools/purge-hidden-sessions.py, tools/session-list-tidy.mjs, tools/nightly-reload-vscode.ps1, tools/sync-remote-titles.mjs］
-- L74798 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L74804 出典: 014/.claude/shared-memory/feedback_vscode_idle_claude_sessions_burn_cpu.md — <a id="rule-ab3499c12ab10569"></a>
-- L74846 出典: 014/.claude/shared-memory/feedback_vscode_uri_prompt_is_not_submitted.md — <a id="rule-f261f6ec72e532c8"></a>
-- L74891 出典: 014/.claude/shared-memory/feedback_wait_for_agent_completion_before_using_file.md — <a id="rule-1bd7eb902184ec4a"></a>
-- L74931 出典: 014/.claude/shared-memory/feedback_wait_promise_needs_live_resume.md — <a id="rule-5fecfc0c199ba54a"></a>
-- L74967 出典: 014/.claude/shared-memory/feedback_webhook_url_never_ask_user.md — <a id="rule-2e25b9e7bd250a2d"></a>
-- L75011 出典: 014/.claude/shared-memory/feedback_windows_commit_limit_kills_claude.md — <a id="rule-45b57c5763873de7"></a>
-- L75042 診断手順（推定で終わらせない） — <!-- end-rule-block -->
-- L75058 実測（2026-08-20 / kim の作業PC） — <!-- end-rule-block -->
-- L75071 対処（効果順） — <!-- end-rule-block -->
-- L75087 誤診しやすいポイント（2026-08-20 に実際に踏んだ） — <!-- end-rule-block -->
-- L75118 出典: 014/.claude/shared-memory/feedback_windows_nondetached_child_killed_with_parent.md — <a id="rule-b7faadb0ce19a897"></a> ［手順: tools/plan-usage-report.mjs, tools/no-visible-console-window.test.mjs］
-- L75150 出典: 014/.claude/shared-memory/feedback_windows_scheduled_task_blocked.md — <a id="rule-307af3be329ec0d7"></a>
-- L75196 2026-09-02 追記: 「既に回っているタスクに相乗りする」が最善手（user 手渡しより優先） — <!-- end-rule-block --> ［手順: tools/feedback-to-issues.mjs］
-- L75217 上の「Unregister → -Force で再登録」は危険。訂正する — <!-- end-rule-block -->
-- L75234 出典: 014/.claude/shared-memory/feedback_wiring_that_never_fires.md — <a id="rule-b5878c74656110ce"></a>
-- L75305 出典: 014/.claude/shared-memory/feedback_workflow_scope_deadlock_switch_account.md — <a id="rule-8fa61eb4b2b41845"></a>
-- L75341 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L75347 出典: 014/.claude/shared-memory/feedback_write_tool_silently_drops_outside_workdir.md — <a id="rule-6e95eccaea8ccc1a"></a>
-- L75396 出典: 014/.claude/shared-memory/feedback_wsl_resolv_conf_missing_breaks_codex.md — <a id="rule-5faa17955baa9f5c"></a>
-- L75431 出典: 014/.claude/shared-memory/feedback_zepp_basepage_simulator.md — <a id="rule-67058477476711f0"></a>
-- L75476 出典: 014/.claude/shared-memory/feedback_zepp_os_module_alias.md — <a id="rule-20ffab9fd1063dd0"></a>
-- L75530 出典: 014/.claude/shared-memory/feedback_zero_cost_may_mean_unmeasured.md — <a id="rule-c49a349e5215e278"></a> ［手順: tools/gemini-budget-guard.mjs］
-- L75566 出典: 014/.claude/shared-memory/gas_cmd_folder_gets_domain_reader_by_default.md — <a id="rule-947cc13debeaa5b8"></a>
-- L75597 出典: 014/.claude/shared-memory/gtasks_task_id_mismatch_use_list_json.md — <a id="rule-be299c1d4a188acf"></a>
-- L75640 出典: 014/.claude/shared-memory/platform_bash_tool_empty_path_fallback_powershell.md — <a id="rule-baf94aa57c5d8698"></a>
-- L75671 出典: 014/.claude/shared-memory/platform_cmd_utf8_japanese_echo_breaks.md — <a id="rule-0969217a624cd56b"></a>
-- L75727 出典: 014/.claude/shared-memory/platform_codex_do_wsl_cold_start_silent_native_fallback.md — <a id="rule-8d5aed7d45da0f0a"></a> ［手順: tools/codex-do.mjs］
-- L75755 出典: 014/.claude/shared-memory/platform_fleet_mail_send_pitfalls.md — <a id="rule-67b9eb7189ce87ac"></a> ［手順: tools/fleet-mail.mjs］
-- L75788 出典: 014/.claude/shared-memory/platform_gemini_cli_headless_invocation.md — <a id="rule-f9c049fbc87579c2"></a>
-- L75824 出典: 014/.claude/shared-memory/platform_orphan_wsh_dialog_from_temp_vbs.md — <a id="rule-b50e6934cb937b19"></a>
-- L75875 出典: 014/.claude/shared-memory/platform_pnpm_symlinks_msys_paths_break_windows_node.md — <a id="rule-00d40dd610dc937c"></a>
-- L75921 出典: 014/.claude/shared-memory/platform_powershell_tool_drops_native_stdout.md — <a id="rule-a517fdb263f0d782"></a>
-- L75954 出典: 014/.claude/shared-memory/platform_ps51_contract_tests_on_github_runner.md — <a id="rule-4836120cedc96bf3"></a>
-- L76001 出典: 014/.claude/shared-memory/platform_wsl_cd_msys_path_conversion.md — <a id="rule-603d58be1229fb73"></a>
-- L76044 出典: 014/.claude/shared-memory/verify_claude_code_slow_measure_hooks_first.md — <a id="rule-82ede28fe2fcf80e"></a>
-- L76071 出典: 014/.claude/shared-memory/verify_codex_do_quota_detection_false_positive.md — <a id="rule-83efd160fa9b8c68"></a> ［手順: tools/codex-do.mjs, tools/delegation-health-check.mjs］
-- L76129 出典: 014/.claude/shared-memory/verify_codex_file_creation_must_be_readback.md — <a id="rule-c2a0f6726aaf05b1"></a> ［手順: tools/codex-do.mjs］
-- L76168 出典: 014/.claude/shared-memory/verify_distribution_source_is_origin_main_not_worktree.md — <a id="rule-ee0968ab45a64e15"></a>
-- L76228 出典: 014/.claude/shared-memory/verify_fleet_mail_answer_bad_cwd_and_dry_run_false_exit4.md — <a id="rule-ccc73339cc19ef53"></a>
-- L76271 出典: 014/.claude/shared-memory/verify_git_add_sweeps_preexisting_staged_files.md — <a id="rule-c243ae6a66626d09"></a> ［手順: rules/gas.md, tools/hub-push.mjs］
-- L76311 出典: 014/.claude/shared-memory/verify_git_dir_existence_vs_validity.md — <a id="rule-bd444fe2dbdf1193"></a>
-- L76362 出典: 014/.claude/shared-memory/verify_large_google_sheets_read_truncates.md — <a id="rule-363a9e9128576a63"></a>
-- L76412 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md — 参照: [共通項目 a02a92a18b416f05](#rule-a02a92a18b416f05)
-- L76462 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md — <a id="rule-9384b266ccece96a"></a>
-- L76526 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md — 参照: [共通項目 be27084fb753c78d](#rule-be27084fb753c78d)
-- L76600 出典: 008-merged/RULES-MASTER.md — <a id="rule-b48240e8e1d202ef"></a>
-- L76609 ルールはここだけに書く — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L76621 ルールの作り方 — <!-- end-rule-block --> ［手順: tools/rules-propose.mjs］
-- L76631 優先順位 — <!-- end-rule-block -->
-- L76641 絶対ルール本文 — <!-- end-rule-block -->
-- L76653 一回にまとめる（kim 2026-11-28・全AI共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L76661 聞く前にAIが先に探す（kim 2026-11-28・全AI共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L76669 探す範囲を広げてから聞く（kim 2026-11-30・全AI共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L76677 確かめずに断定しない（kim 2026-11-30・全アカウント全PC全AI共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L76685 AIでできる作業を kim に渡さない（kim 2026-11-26 厳命・全PC全アカウント・絶対） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L76706 再帰的自己改善ループ — <!-- end-rule-block --> ［手順: portable-knowhow/18_再帰的自己改善.md］
-- L76716 全AI共通（2026-12-03 再発防止フル・正本マージ前の先行配布） — <!-- end-rule-block -->
-  - L76721 全AIの定義 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L76730 配るときの手順 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L76740 今夜確定したルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L76744 学会の締切管理 — <!-- end-rule-block -->
-  - L76755 金さんへの返事の前の点検（毎回） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-  - L76765 ふわの点検項目 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
-- L76772 案件の進捗管理（2026-12-03 金さん承認） — <!-- end-rule-block --> ［手順: tools/followup-ledger.mjs, rules/followup-ledger.md］
-- L76790 グロボの直接実行 — <!-- end-rule-block --> ［手順: tools/grobo-exec-gate.mjs, rules/grobo-direct-work.md］
-- L76800 上限停止の自動再開 — <!-- end-rule-block --> ［手順: tools/case-limit-resume.mjs］
-- L76810 各PCへの配布と書き込み防止 — <!-- end-rule-block --> ［手順: tools/rules-canon-apply.mjs, tools/hooks/rule-write-guard.mjs, portable-knowhow/41_ルールの正本と全AIへの配布.md］
-- L76825 008から統合した個別ルール — <!-- end-rule-block --> ［手順: tools/drive-share.mjs, tools/lane-doctor.mjs, tools, tools/codex-do.mjs］
-  - L76835 feedback-aimitsu-report-to-satou-immediately — <!-- end-rule-block -->
-  - L76860 feedback-application-form-return-address — <!-- end-rule-block -->
-  - L76881 feedback-assign-team-rules-satou — <!-- end-rule-block -->
-  - L76906 feedback-booth-perse-chatgpt-designs — <!-- end-rule-block -->
-  - L76930 feedback-booth-perse-height-needs-geometry-base — <!-- end-rule-block -->
-  - L76952 feedback-c0039-individual-craftsmen-only — <!-- end-rule-block -->
-  - L76977 feedback-calendar-naming-rules — <!-- end-rule-block -->
-  - L77000 feedback-case-master-edit-ai-account — <!-- end-rule-block --> ［手順: tools/drive-share.mjs］
-  - L77023 feedback-case-materials-to-seisaku-folder — <!-- end-rule-block -->
-  - L77054 feedback-case-read-handoff-first — <!-- end-rule-block -->
-  - L77081 feedback-cheap-ai-down-fix-immediately — <!-- end-rule-block --> ［手順: tools/lane-doctor.mjs］
-  - L77110 feedback-cheap-code-enoent-means-missing-cwd — <!-- end-rule-block -->
-  - L77131 feedback-cheap-code-p-text-silent-stream-json — <!-- end-rule-block -->
-  - L77152 feedback-cheap-code-unrecognized-model-warning-harmless — <!-- end-rule-block -->
-  - L77177 feedback-cheap-first-false-merged-claim — <!-- end-rule-block -->
-  - L77202 feedback-check-existing-pr-before-delegate — <!-- end-rule-block -->
-  - L77223 feedback-check-job-applications-myself — <!-- end-rule-block -->
-  - L77250 feedback-check-main-before-delegate-stale-tool-copy — <!-- end-rule-block --> ［手順: tools］
-  - L77271 feedback-check-sent-before-send-parallel-sessions — <!-- end-rule-block -->
-  - L77292 feedback-claude-resume-via-codex-do-needs-home — <!-- end-rule-block -->
-  - L77313 feedback-client-files-not-in-temp — <!-- end-rule-block -->
-  - L77343 feedback-codex-do-bg-timeout-kills — <!-- end-rule-block -->
-  - L77364 feedback-codex-do-cheap-first-unreliable-for-design — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
-  - L77399 feedback-codex-do-cursor-agent-kim-inbox-wrong-home — <!-- end-rule-block -->
-  - L77424 feedback-codex-do-cwd-worktree-not-nightly-repo — <!-- end-rule-block -->
-  - L77449 feedback-codex-do-deepseek-timeout-env-override — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
-  - L77475 feedback-codex-do-investigate-cannot-read-files — <!-- end-rule-block -->
-  - L77496 feedback-codex-do-spec-side-effects-block-fallback — <!-- end-rule-block -->
-  - L77522 feedback-create-case-docs-as-seisaku — <!-- end-rule-block -->
-  - L77551 feedback-curama-use-chrome — <!-- end-rule-block -->
-  - L77576 feedback-dedupe-outreach-list-before-bulk-send — <!-- end-rule-block -->
-  - L77612 feedback-dont-cut-own-ops-kit-from-quote — <!-- end-rule-block -->
-  - L77637 feedback-estimate-plan-follow-growi-manual — <!-- end-rule-block -->
-  - L77668 feedback-estimate-tax-on-total-rounddown — <!-- end-rule-block -->
-  - L77689 feedback-exhibition-rental-pickup-no-waiting-area — <!-- end-rule-block -->
-  - L77722 feedback-first-reply-signer-satou — <!-- end-rule-block -->
-  - L77743 feedback-fleet-mail-failed-prompt-reply-force — <!-- end-rule-block -->
-  - L77764 feedback-flyer-design-use-chatgpt-not-html — <!-- end-rule-block -->
-  - L77789 feedback-form-outreach-low-yield-and-bg-30min-kill — <!-- end-rule-block -->
-  - L77814 feedback-free-slots-exclude-unattended-invites — <!-- end-rule-block -->
-  - L77835 feedback-gmail-contact-match-exclude-generic-domains — <!-- end-rule-block -->
-  - L77870 feedback-gmail-draft-no-auto-signature — <!-- end-rule-block --> ［手順: tools/gmail-draft.mjs］
-  - L77891 feedback-google-workspace-not-office-files — <!-- end-rule-block -->
-  - L77910 feedback-invoice-mail-cc-keiri2 — <!-- end-rule-block --> ［手順: config/invoice-cc.json］
-  - L77931 feedback-ipo-bell-tokyo-shipping-included — <!-- end-rule-block --> ［手順: tools/shipping-fare-estimate.mjs］
-  - L77966 feedback-kim-inbox-seen-matching-hits-body — <!-- end-rule-block -->
-  - L77988 feedback-line-url-autolink-and-gate-literal-paths — <!-- end-rule-block -->
-  - L78014 feedback-never-reveal-sourcing-channel-to-client — <!-- end-rule-block -->
-  - L78038 feedback-never-shrink-goal-pace-to-target — <!-- end-rule-block -->
-  - L78076 feedback-outreach-list-urls-must-be-http-verified — <!-- end-rule-block -->
-  - L78101 feedback-outreach-target-real-event-vendors — <!-- end-rule-block -->
-  - L78126 feedback-pr-push-check-automerge-first — <!-- end-rule-block -->
-  - L78147 feedback-proposal-image-every-page — <!-- end-rule-block -->
-  - L78168 feedback-proposal-with-estimate-when-asked — <!-- end-rule-block -->
-  - L78189 feedback-ps1-japanese-needs-bom — <!-- end-rule-block -->
-  - L78210 feedback-quote-issue-date-check — <!-- end-rule-block -->
-  - L78231 feedback-read-thread-before-send — <!-- end-rule-block -->
-  - L78252 feedback-revise-from-latest-existing-version — <!-- end-rule-block -->
-  - L78277 feedback-run-tests-from-nightly-repo-cwd — <!-- end-rule-block --> ［手順: tools］
-  - L78299 feedback-sheet-url-use-edit-link — <!-- end-rule-block -->
-  - L78320 feedback-show-final-draft-with-url-before-approval — <!-- end-rule-block -->
-  - L78341 feedback-site-wording-check-full-crawl — <!-- end-rule-block -->
-  - L78366 feedback-triage-followup-check-existing-draft — <!-- end-rule-block --> ［手順: tools/gmail-search.mjs］
-  - L78401 feedback-weekday-check-in-outbound-dates — <!-- end-rule-block -->
-  - L78423 feedback-windows-curl-japanese-mojibake — <!-- end-rule-block -->
-  - L78448 feedback-curama-urls-not-clickable — <!-- end-rule-block -->
-- L78467 承認済みの本文は止めずに送る／金さんに聞くカードを出す前に状態を回収する（金さん2026-12-04 21:27・全AI共通） — 1. 金さんが承認した本文（承認の発言・poll回答・「送って／おくって」）は、承認版の所在（ファイルまたは Beeper messageID）・承認の時刻・金…
-- L78473 同一人物の氏名の別名は食い違いとしない（金さん 2026-12-05 2:29 承認・t1745s12253・全AI共通） — 1. 「金功勇」「野村功勇」「Kongyong Kim」は同一人物の別名。契約書の正式名義は野村功勇、通称は金功勇。送信前チェック（tools/send-con… ［手順: tools/send-context-check.mjs, tools/lib/person-aliases.mjs, tools/person-aliases.test.mjs］
-- L78478 お客様宛ての送信前に括弧の差し込み・未記入を確かめる（金さん2026-12-04・全AI共通） — - お客様宛て（社外）の送信前に、【】（）［］の中の未置換箇所、「〇〇」「XX」「要確認」「記入」「入れる」などの差し込み・未記入の箇所が本文・件名に残っていな…
-- L78484 送信前チェックは、他の案件の未回答質問を理由に止めない（QUESTION_DROPPED・REPEAT_NOT_FIRST を廃止）（2026-12-05 金さん・全AI共通） — - 送信前チェック（pre-send-reply-check）は、相手の未回答の質問を並べて下書きを止める判定をしない。廃止したのは QUESTION_DROP…
-- L78490 期限台帳からカレンダーへ予定を作るときは、重複させず、終わったら消す（2026-12-05 金さん・全AI共通） — - 期限台帳（deadline-watch）からカレンダーへ予定を作る前に、同じ案件・同じ日付・同じ内容の既存予定（手入力の時間指定予定、他の D 行の終日予定… ［手順: config/schedule-autopilot.json］
-- L78498 グロボの記憶から移したルール（t1896u・2026-12-06 金さん決定） — 金さんの決定（2026-12-06）：「ルールは正本（RULES-MASTER）の一箇所のみ。それ以外に一切置かない。グロボの記憶も例外にしません。」グロボの記… ［手順: rules/gakkai-prospectus-first.md］
-  - L78502 全AI共通（243件） — - [A001・2026-12-03] 金さんの指摘（2026-12-03 14:42、再発防止フル、全AI共通）：ラハイナのBeds24支払い確認と新サイト登… ［手順: rules/gakkai-prospectus-first.md］
-  - L78750 グロボ固有（5件。グロボの送信カード・サブエージェント運用） — - [B1・2026-11-26] 金さんの指示（2026-11-26）：各PCのClaude Codeなどで承認待ちになっている社外メール・メッセージは、今後…
-- L78758 場所・店舗の案内は、営業状態の実データ確認とマップURLの実地確認をしてから出す（2026-12-05 金さん・全AI共通） — - 場所・店舗の案内は次の3点をすべて満たしてから1回で出す。(1) 営業状態を実データで確認する（places details の is_temporaril…
-- L78762 承認待ちは台帳に登録し、6時間無回答ならプッシュする（2026-12-05 金さん・全AI共通） — - 承認・判断を求めた案件は承認待ち台帳に登録し、6時間無回答なら期限・リスク・推奨つきで全文を再掲してプッシュする。締切超過は強く出す。依頼主に「進んでる？」…
-- L78766 樋笠メソッドのAI指針（2026-12-05 金さん・全AI共通） — - 出典: ベイカレント・コンサルティング 樋笠氏の経営メソッド（2025-12-02 講話）から、金さんの指示でAIの指針に翻訳したもの。既存ルールと重複する…
-- L78777 各PCは使ったモデルと安いAIへの振り分けを usage に記録する（2026-12-05 金さん・全AI共通） — - 各PCのClaude Codeは、実行のたびに『使ったモデル』と『安いAIに回したか』を gb-reports の usage-<PC>.md に追記する。…
-- L78781 頼まれていない成果物は作らない（2026-12-05 金さん・全AI共通） — - 頼まれていないドキュメント・成果物は新規作成せず、必要と考える場合は作る前に金さんへ はい・いいえで聞く。
-- L78785 カレンダー予定は「言われる前に、実物まで全部入れる」（2026-12-05 金さん・全AI共通） — - カレンダーの予定には、ユーザーが言い出す前に、その場で必要になる情報を全部入れる。すべての予定が対象。
-- L78793 仕事を終える前に「使う場面シミュレーション」5問を自問する（2026-12-05 金さん・全AI共通） — - (1) その瞬間、ユーザーはどこで何をしているか (2) 相手（係員・顧客・相手方）はその場で何を求めるか（見せるもの・渡すもの・答えること） (3) それ…
-- L78801 ユーザーに手間を求める前に「未試行経路の棚卸し」をする（2026-12-05 金さん・全AI共通） — - ユーザーに手間（入力・スクリーンショット・コードの読み取り・電話など）を求める前に、自分で到達できる「まだ試していない経路」を棚卸しする：別のブラウザ環境・…
-- L78809 Beeperファーストチェック（2026-12-10追加） — 背景：東正浩さんへのMessenger返信で、コネクタ送信が弾かれた時点で「経路は尽きた」と判断し、ユーザー本人にアプリからの送信を依頼してしまった。実際にはB…
-- L78816 Beeper／LINEの同期停止を「新着なし・届いていない」と誤認しない（2026-12-11 AI廃人部の取り込み・全AI共通） — * Beeper経由のLINE同期は、半日以上止まることがある（実測で最長18時間）。また、全体は動いていても1つのスレッドだけ本文の更新が止まることがある。
-- L78823 接続済みのブリッジ・アカウントで対象が見えないときは、同期範囲の設定を自分で確かめて直す（2026-12-16 金さん・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-056（https://docs.google.com/sprea…
-- L78836 解決待ちの見張りは、完了報告とは別に中間報告の時刻を先に決める（2026-12-16 金さん・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-057（https://docs.google.com/sprea…
-- L78849 手続き系タスクは「棚卸し→新鮮なセッション→1回完結の委任」で進める（2026-12-05 金さん・全AI共通） — - 着手前に、公式手順（一次情報）・必要入力値の全量・資格情報の出どころ・経路候補と切替順を1回で棚卸ししてからサイトに触る。
-- L78857 憶測を断定として扱わない（2026-12-06 金さん・全AI共通） — - 確かめていないことを断定として書かない。推測を前提に手順を組まない。推測で書くときは「推測です」と明記し、根拠と確かめ方を添える。どのPCの画面か、どの契約…
-- L78862 チャット履歴は「最初のページ＝全部」とみなさない。ページ送りと画像の実物確認までが検索（2026-12-06 金さん・全AI共通） — - Beeper等のチャット履歴取得は、最初の応答（最新20件前後）が全履歴ではない。目的の日付に届くまで cursor ページ送り（oldestCursor …
-- L78869 内容のない返信はしない。リソースは実のある返事に使う（2026-12-06 金さん・全AI共通） — - 社外の相手への「承知しました」「お待ちしています」だけの、実質的な内容のない返信は作らない・送らない。先方の実のある回答（可否・金額・日程の確定など）を待つ…
-- L78877 【2026-12-06変更】社内連絡は「営業時間5時間以内に中身のある回答」とする。「30分以内に一次返事」は廃止（2026-12-06 金さん・全AI共通） — - 本文中の「社内連絡は30分以内に一次返事」に関する記述（要約・本文・チェックリストを含む）はすべて本節により廃止され、本節が優先する。旧ルールは2026-1…
-- L78885 タスクの報告先と完了条件を最初に固定する（2026-12-06 金さん「正本ルールに再発防止をいれて」・全AI共通） — - 依頼を受けた時点で、そのタスクの「依頼元」「報告先」「報告する条件（完了時／中間結果が使える状態になった時）」を作業記録に書き、報告が終わるまで未完了として…
-- L78895 評価・提案は最初に物差しを宣言する（2026-12-06夜 全体最適ルール未適用の再発防止・全AI共通） — - ツールの導入、費用のかかる選択、進め方の可否など「評価・提案」を答える時は、答えの最初に物差しを1行で書く（原則は「長期的利益の最大化」）。物差しを書けない…
-- L78902 外部への送信文章は事前確認必須（2026-12-07 金さん・全AI共通） — - 社外の相手（顧客・取引先・外部の個人）へ送る文章は、媒体を問わず（メール・LINE・Messenger・Discord・フォーム等）、送信前に必ず全文を金さ…
-- L78912 管理会社・手続き先の一次情報確認（2026-12-07 金さん・全AI共通） — - 管理会社・契約先・手続き先を名指しする報告や手順案内は、そのサービス自体の一次情報（当該サービスから届いた通知メールの差出人・本文、公式画面の表示）を自分で…
-- L78920 本人確認・認証はAI側で処理する（2026-12-07 金さん・全AI共通） — - サインインや手続きに伴う本人確認メール・認証コード・認証URLのクリックは、AI側で処理するのが既定とする。接続済みメールで受け取り、保護参照で作業中のブラ…
-- L78927 進行中の台帳は1ファイル・1シートに統一する（2026-12-07 金さん・全AI共通） — - 進行中の項目を管理する台帳は、1ファイル・1シートに統一する。完了した項目を移すためのアーカイブシートは別に作ってよい。
-- L78934 台帳の状態に「対応中」のような曖昧な中間表現を作らない（2026-12-07 金さん・全AI共通） — - 台帳の状態に「対応中」など、進んでいるかどうかを曖昧にする中間表現を作らない。状態は未完了か完了かのどちらかにする。
-- L78941 委任した作業は、結果が進まなくなった時点で止めて次の経路へ移す（2026-12-07 金さん「終わるまで追いかける」・2026-12-12 事故28で改訂・全AI共通） — - 委任した作業（ブラウザ作業・他PCへの指示・他AI・定期ジョブ）の1回の試行は、「成功（実物の証拠つき）」か「失敗」で終わる。状態は実行中・成功・失敗の3つ… ［手順: config/route-attempt.json］
-- L78951 デザインのトーン指定は成果物全体へ一度に適用する（2026-12-07 金さん・全AI共通） — - デザインのトーン指定（色・書体・余白・写真の質感など）は、成果物全体へ一度に適用する。一部のページだけ直して報告することは禁止。AI側の工数を減らし、ユーザ…
-- L78957 手順書の書き手は1席だけにし、ほかの席は「足したい1行」を渡す（2026-12-10 AI廃人部の取り込み・全AI共通） — - 手順書（ルール正本）は1つに保ち、直接書き換える席は「正本のPRをマージする席」の1つだけとする。ほかの席・PCは正本を直接直さず、「足したい1行」をその席…
-- L78964 手順書の肥大を、行数と公式資料との照合で定期点検する（2026-12-10 AI廃人部の取り込み・全AI共通） — - 手順書が増えすぎていないか、行数を数えて定期的に点検する。実測では手順書453行に対し、公式の目安は200行程度だった。目安を大きく超えたら、足す前に重複の…
-- L78970 AIの「解けた・できた」という成果は、先行例の有無を確かめてから数える（2026-12-10 AI廃人部の取り込み・全AI共通） — - 実績として数える前に、既にある答えや先行例の再発見でないかを先に探す。
-- L78976 遠隔PCの作業は「エージェント導入＋自動実行の確立」を完了条件にする（2026-12-08 金さん・全AI共通） — - 別PC・遠隔PCでの作業は、そのPCにエージェント（Claude Code 等）を導入し、AIが自動で実行できる状態を作るまでを完了条件とする。ユーザーに画…
-- L78984 orderファイルは追記専用にする（2026-12-10 ふわ/金さん依頼・全AI全PC共通） — - order-<PC>.md は追記専用とする。差し替え・整理が必要でも、未実行の指示は全て引き継ぐ（1件も落とさない）。 ［手順: tools/order-append.mjs］
-- L78993 確認は「次回確認の設定」とセットにする（2026-12-08追加） — - 状態確認（投稿・実行・到達・反映などのチェック）で「未完了・未達」が分かったら、その確認をした場で、次の確認手段（見張りの仕組み・次回確認の時刻）を必ず設定…
-- L79001 指示を複数対象へ展開する前に、対象ごとに全体最適と照合する（2026-12-10 ふわ/金さん指示 20261210-2100-011・全AI共通） — - ユーザーの指示を複数の対象（全PC・全AIなど）へ展開する前に、対象ごとに全体最適（長期的利益の最大化・経常利益目標）と照合する。指示を受けたことは、この照…
-- L79014 AIの思考に制限をかけない（2026-12-10 ふわ/金さん明示指示 20261210-2105-011・全AI共通） — - AIの思考に制限をかけない。制限をかけたり、選択肢を絞り込むことを優先したりせず、常に3億円の経常利益と長期的利益の最大化を最優先に思考する。
-- L79023 追加1：質問の型に答える（2026-12-07 金さん・全AI共通） — - 金さん（および社員）からの質問には、その質問の型どおりに答える。「どうしたらいいか」「やり方は」等の方法の質問には、手順そのものを返信の最初に書く。実行経路…
-- L79029 追加2：陰性結論の前に、検索の実行自体を検証する（2026-12-07 金さん・全AI共通） — - 「ない」「届いていない」と結論づける前に、当てた各検索がエラーで終わっていないかを確認する。エラーは0件ではない。エラーになった検索は、直して再実行するまで…
-- L79035 定員制の申込フォームは、定員到達で自動締切にし、公開面には呼び名だけ出す（2026-12-11 AI廃人部の取り込み・全AI共通） — * 定員のある申込フォーム（少人数の会・セッション等）は、手作業で締め切らず、定員到達で自動的に締め切る形にする。現在の申込人数も申込ページで見られるようにする…
-- L79042 判断の戻し先を3段階に分け、人の判断待ちをボトルネックにしない（2026-12-12 AI廃人部の取り込み・全AI共通） — * 複数のAIが並行して開発・運用する体制では、AIの処理速度が上がるほど、細かい判断を人へ求めることが全体のボトルネックになる（実測の声：AIが細かい判断を求…
-- L79049 人が電話・口頭で得た確認は、受け取った時点で文面の記録にする（2026-12-12 金さん・全AI共通） — * 社員・協力者が電話・訪問・口頭で業者や相手先に確認した結果は、AIが受け取った時点（伝聞の一言でも）で、案件の確認記録 `gb-reports/relay-… ［手順: tools/relay-fact.mjs］
-- L79059 人に頼む送信は「依頼チケット」が無いと送れない（human-ask-gate）（2026-12-12 金さん・全AI共通・再発防止） — 指示 20261212-1040-014-human-ask-gate-failure。既存の「手間負担の禁止」「未試行経路の棚卸し」「渡す直前ゲート」「送信前… ［手順: tools/human-ask-ticket.mjs, config/human-ask-routes.json, config/internal-senders.json］
-- L79071 見回りの報告・返信案に、実行していない作業を進行形・完了形で書かない（事故25） — - 判断の要らない社内作業（PCへの指示・グロボへの依頼・社内の人への返信）は、報告より先に実行する。 ［手順: tools/ai-ask-interceptor.mjs, tools/register-ai-ask-interceptor.ps1, tools/credential-plan.mjs, tools/ai-account-ledger.mjs］
-  - L79079 ふわ→金さんのチャットは機械が読み、依頼・断念・丸投げを差し戻す（ai-ask-interceptor） — `tools/ai-ask-interceptor.mjs run` が毎分、ふわの依頼・断念・丸投げ・未確認の推測を判定し、`need-resolver` で… ［手順: tools/ai-ask-interceptor.mjs, tools/register-ai-ask-interceptor.ps1］
-  - L79085 AI が読める場所に届く秘密は AI が取る。種類ではなく届き先で決める（2026-12-12 金さん・全AI共通・再発防止 20261212-1330-014） — - パスワード（初期パスワード・仮パスワードを含む）の扱いは、下の「パスワードは、サイトに触る前に『段取り表』を作ってから扱う」に従う。この節の経路の順序は、確…
-  - L79095 資格情報（パスワード・支払い）は、サイトに触る前に「段取り表」で人の手なしに使えるかを点検し、揃うまで着手しない（作成・サインイン・再設定・購入の標準手順。2026-12-13／12-15 全AI共通・再発防止 20261213-0655-014・20261215-0012-014。事故20・28・30・33・42） — - 根本原因（事故20・28・30・33・42 で1つ）：外部サイトで AI が最後まで進める作業について、使う資格情報（ログインと支払い）が「人の手なしで A… ［手順: tools/credential-plan.mjs, tools/ai-account-ledger.mjs, tools/op-fill.mjs, docs/1password-ai-integration.md］
-  - L79131 AI・道具が動いていない場合は、止まったままにしない（最重要・2026-12-12 19:44 金さん指示・全AI共通・再発防止 20261212-2000-014） — - 対象：担当AI・外部AI（安いAIを含む）・CLI・API・連携・コネクタ・各PC。停止・未サインイン・上限到達・エラー・設定無効のどれでも同じ。
-- L79145 AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く（2026-12-13 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-091（https://docs.google.com/sprea…
-- L79153 ベンダー・モデルの数値主張は、公式発表の全文と項目別で確かめてから伝える（2026-12-13 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-120（https://docs.google.com/sprea…
-- L79161 空約束（未着手の「確認して返します」）は文案に入れない・送れない（empty-promise-gate）（2026-12-12 金さん・全AI共通・再発防止） — 指示 20261212-1135-014-empty-reply-recurrence。既存の「内容のない返信はしない」（2026-12-06）と、送信前ゲート… ［手順: tools/empty-promise.mjs］
-- L79172 正本の索引は手順へのポインタ付きで自動生成する（2026-12-13 金さん承認・全AI共通） — - RULES-INDEX.md は `node tools/rules-index.mjs --write` で生成する。手で書き足さない。RULES-MAS… ［手順: tools/rules-index.mjs, tools/rules-master-lint.mjs］
-- L79177 軍師（上位の判断席）の答えは、1回目で評価せず、3度目の答えを見て評価する（2026-12-14 AI廃人部の取り込み・全AI共通。「AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く」の補足） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-092（https://docs.google.com/sprea…
-- L79185 軍師へ情報を渡す前に、情報の棚卸しと「預けないもの」の線引きを先に済ませる（2026-12-14 AI廃人部の取り込み・全AI共通。「AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く」の補足） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-093（https://docs.google.com/sprea…
-- L79192 長く自律的に走る仕事は、頼むときに「成果・制約・確かめ方」と止まる条件を先に書き、自己採点だけに頼らない（2026-12-15 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-119（https://docs.google.com/sprea…
-- L79201 決まり・門番を足したら、効いたかを数え直せる記録を残し、測れなければ「効いた」と言わない（2026-12-15 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-117（https://docs.google.com/sprea…
-- L79209 他のAIツールを学ぶときは、乗り換えず、公式資料を全文読ませて強みだけを選び、手順と門番へ組み込む（2026-12-15 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-082（https://docs.google.com/sprea…
-- L79219 人へ依頼する前に「未試行経路ゲート」を通す。未完了の状態だけを伝える連絡は送らない（2026-12-07 金さん・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-058（https://docs.google.com/sprea… ［手順: tools/relogin-claude.ps1］
-  - L79222 1. 人へ依頼する前に「未試行経路ゲート」を通す — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-058（https://docs.google.com/sprea…
-  - L79229 2. 未完了の状態だけを伝える連絡を送らない — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-058（https://docs.google.com/sprea…
-  - L79239 運用メモ：Claude Code アカウントのログイン有効期限チェック — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-058（https://docs.google.com/sprea… ［手順: tools/relogin-claude.ps1］
+  - L1150 金さんへ出す選択肢・依頼は、提示の前に「金さんの操作を求める文」を機械で数え、0件で出す（2026-12-15 事故48・指示 20261215-1009-014-kaizen-escalation-ladder・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-053（https://docs.google.com/sprea… ［手順: tools/kim-op-check.mjs］
+- L1162 一回にまとめる（kim 2026-11-28・全AI共通） — <!-- end-rule-block --> ［手順: rules/absolute-rules.md, portable-knowhow/19_一回にまとめる.md］
+- L1186 同じ人の質問を1件に縮めない（kim 2026-12-05・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-063（https://docs.google.com/sprea…
+- L1206 返信（リプライ）で届いた短い指示は、まず返信先の内容から対象を特定する（kim 2026-12-07・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-064（https://docs.google.com/sprea…
+- L1219 番号の返事は「直近の一覧」で解釈し、実行前に対象名で復唱確認する（2026-12-10、金功勇指示） — 事故の型：同じ会話の中で番号付きの選択肢一覧を複数回出すと、番号の意味は一覧ごとに変わる。ユーザーが「1」とだけ返事をしたとき、直前に出した一覧の番号ではなく、…
+- L1229 金さんへの提示・報告の枝番は「2-1」のハイフン枝番にし、「（1）」の括弧付き数字を使わない（2026-12-15 金さん指示・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-112（https://docs.google.com/sprea… ［手順: tools/numbering-check.mjs, tools/original-text-check.mjs］
+  - L1241 承認提示は原文の全文を根拠にする（2026-12-15 事故50・指示 20261215-1026-014-kaizen-original-text・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-054（https://docs.google.com/sprea… ［手順: tools/original-text-check.mjs］
+- L1250 ユーザーの指示を字面どおりに当てはめると手間が増えるときは、当てはめる前に意図に沿った最小手間の形を提案する（2026-12-15 全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-098（https://docs.google.com/sprea… ［手順: tools/numbering-check.mjs］
+- L1263 聞く前にAIが先に探す（kim 2026-11-28・全AI共通） — <!-- end-rule-block --> ［手順: tools/ask-self-search-check.mjs］
+- L1280 探す範囲を広げてから聞く（kim 2026-11-30・全AI共通） — <!-- end-rule-block --> ［手順: tools/delegation-prompt-check.mjs, tools/ask-self-search-check.mjs］
+- L1297 確かめずに断定しない（kim 2026-11-30・全アカウント全PC全AI共通） — <!-- end-rule-block --> ［手順: tools/unverified-claim-check.mjs, portable-knowhow/31_連絡はふだんのチャットで.md, portable-knowhow/32_保存ログインは全部試す.md, portable-knowhow/33_採用関係はふわの見回りで拾わない.md］
+  - L1420 人の手間はAIの効率より優先（kim 2026-11-16 決定・全ルールより上） — <!-- end-rule-block --> ［手順: decisions/kim-decision-ledger.md］
+    - L1463 依頼する前に、すでに済んでいないかを確認する（kim 2026-11-18 決定・人の手間はAIの効率より上の具体化） — <!-- end-rule-block --> ［手順: decisions/kim-decision-ledger.md］
+    - L1478 画面に確認が出る操作は、予告と了承のあと、最初の失敗で止める（kim 2026-11-18 決定） — <!-- end-rule-block -->
+  - L1503 1.1 自動化・手渡しの原則 — <!-- end-rule-block --> ［手順: docs/catch-and-act.md, docs/inbound-router.md］
+  - L1559 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない（kim 2026-10-10 厳命・全PC全アカウント・絶対） — <!-- end-rule-block -->
+  - L1594 要望は根本から直す（kim 2026-10-13・全PC全アカウント） — <!-- end-rule-block -->
+  - L1618 副作用・影響は報告で終わらせず、その場で直す（kim 2026-10-17 厳命・全PC全アカウント・絶対） — <!-- end-rule-block --> ［手順: rules/followup-ledger.md, tools/ledger-open-item.mjs, tools/keyserve-status.mjs, tools/env-kv.mjs］
+    - L1646 1.1.0 ユーザーの手間は最上位のコスト — あらゆる判断のトレードオフに適用（kim 2026-09-09 厳命） — <!-- end-rule-block --> ［手順: tools/keyserve-status.mjs, tools/env-kv.mjs, tools/lib/kim-operated.mjs, tools/access-doctor.mjs］
+- L1831 カレンダー登録は単一窓口（ふわ）だけ（2026-12-10追加） — 背景：同じ内容の予定が3件登録される事象が複数発生した（例：2027-01-12藤永塾は9秒間に3件作成）。複数のAIが同じGoogleアカウントで同時並行に登… ［手順: tools/catch-and-act.mjs, config/booth-sales-cc.json, config/invoice-cc.json, tools/unsent-ledger.mjs］
+  - L1854 送信の終わり方ルール（kim 2026-11-26・全PC全アカウント） — <!-- end-rule-block --> ［手順: tools/unsent-ledger.mjs, docs/unsent-ledger.md, tools/send-context-check.mjs, config/internal-senders.json］
+  - L1894 承認済みの送信は送信台帳で「送信実績の読み戻し」まで追う。承認は金さんの発話そのものを機械が確かめたもので数え、実行側の都合で無効にしない（2026-12-15 事故47・68・指示 20261215-1010-014-kaizen-047・全AI共通） — 1. 金さんが全文を見て送信を承認した社外送信（メール・LINE・Messenger など）は、送信台帳（Drive `gb-reports/send-ledg… ［手順: tools/send-ledger.mjs, tools/site-prelaunch-check.mjs, tools/lib/stop-recheck.mjs, tools/gmail-draft.mjs］
+    - L1910 公開前チェックルール（kim 2026-11-23 決定・ふわ・グロボ・ドット・全PCのClaude Code共通） — <!-- end-rule-block --> ［手順: tools/site-prelaunch-check.mjs］
+    - L1941 完了報告・最終まとめ — <!-- end-rule-block --> ［手順: tools/lib/stop-recheck.mjs, tools/gmail-draft.mjs, scripts, tools/pr-merge.mjs］
+  - L2220 1.2 根本診断と依頼の根拠 — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md］
+    - L2240 1.2.1 依頼の前に必要性と代替経路を調査し、証拠を依頼文に併記する（絶対ルール） — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md］
+  - L2262 1.3 GASの管理と実行（§1.3〜1.4） — <!-- end-rule-block --> ［手順: rules/gas.md, tools/line-group-send.mjs, portable-knowhow/21_LINEグループ送信の手順.md］
+  - L2351 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3） — <!-- end-rule-block --> ［手順: tools/drive-share.mjs, tools/discord-member-directory.mjs, tools/share-before-send-gate.mjs, tools/seat-name.mjs］
+    - L2559 見ていない画面の手順を書かない（絶対ルール / 2026-08-30 kim厳命） — <!-- end-rule-block -->
+    - L2600 user の申告と食い違ったら、古いのは手元の証拠のほう（絶対ルール / 2026-09-26 kim・nishi 指摘） — <!-- end-rule-block -->
+    - L2637 次の一手は「誰が・何を・どの順で」書く — 状態語で終わらせない（絶対ルール / 2026-09-26 nishi 指摘） — <!-- end-rule-block --> ［手順: tools/make-desktop-launcher.mjs, tools/handoff-info-guard.mjs］
+  - L2717 1.6 設定とhook（§1.6〜1.7） — <!-- end-rule-block -->
+  - L2776 1.8〜1.10 プロジェクト立ち上げ — <!-- end-rule-block -->
+  - L2846 1.11 DWDとアカウント所有権（§1.11〜1.12） — <!-- end-rule-block --> ［手順: tools/handover-doc-gate.mjs］
+  - L2903 1.13 トークン効率 — <!-- end-rule-block --> ［手順: config/claude-pace-queue.json, rules/claude-pace.md, tools/ollama-ask.mjs, tools/grok-ask.mjs］
+  - L2961 1.13.1 effortLevelと品質（kim 2026-09-17 改定） — <!-- end-rule-block -->
+  - L2976 1.14 permission mode と安全装置 — <!-- end-rule-block -->
+    - L2994 1.14.x deny ゲートの契約 — 拒否ゲートは `GATE_CONTRACT` に復旧手段を宣言し、リポ実在・keyserve配布をCIで検証する。
+  - L3003 1.15 自律進行・セッション引継ぎ — <!-- end-rule-block --> ［手順: config/standing-send-permissions.json, tools/session-wait-title.mjs, tools/lib/kim-notice.mjs, tools/kim-awaiting.mjs］
+    - L3023 クローズ・待機タイトル — <!-- end-rule-block --> ［手順: tools/session-wait-title.mjs, tools/lib/kim-notice.mjs, tools/kim-awaiting.mjs, tools/urgent-blocker.mjs］
+    - L3233 機体ごとの実態と、それを他PCへ自動で届ける義務（2026-09-02 kim 指示） — <!-- end-rule-block --> ［手順: tools/pr-merge.mjs, tools/access-doctor.mjs］
+    - L3329 1.15.2 別アカウント・別PCの Claude Code を横断管理する（管制面） — <!-- end-rule-block --> ［手順: tools/fleet-poller.mjs, tools/fleet-agent.mjs, tools/fleet-directive-send.mjs, tools/knowledge-upstream.mjs］
+    - L3464 1.15.3 PC間の Claude Code 同士の連絡（fleet-mail） — <!-- end-rule-block --> ［手順: tools/fleet-mail.mjs, tools/setup.mjs, docs/fleet-convergence.md］
+  - L3512 案件の引き継ぎ（全アカウント共通） — <!-- end-rule-block --> ［手順: tools/case-handoff.mjs, tools/setup.mjs, tools/keyserve-status.mjs］
+  - L3537 1.16 Fableの用途制限 — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
+  - L3589 1.17 Codexへの実装委譲 — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
+  - L3697 1.18 監督と実行レーン — <!-- end-rule-block --> ［手順: config/ai-key-owners.json, tools/llm-ask.mjs］
+  - L3793 1.18.2 Grok Bot にブラウザ実操作を委譲（2026-09-17 導入） — <!-- end-rule-block --> ［手順: tools/fleet-mail.mjs］
+  - L3832 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則（kim 2026-10-12 決定・全PC全アカウント） — <!-- end-rule-block -->
+- L3851 他AIは「積極的に使う」のが既定（kim 2026-10-09 厳命・全PC全アカウント） — <!-- end-rule-block --> ［手順: tools/lane-doctor.mjs, tools/ai-subscription-catalog.json, docs/makimono-auto-approve.md, skills/design-deck/SKILL.md］
+    - L3863 1.18.5 AIレーン放置禁止と手渡し前の代替検証 — <!-- end-rule-block --> ［手順: tools/lane-doctor.mjs, tools/ai-subscription-catalog.json］
+  - L3900 1.19 マキモノとハイブリッド企画書 — <!-- end-rule-block --> ［手順: docs/makimono-auto-approve.md］
+  - L3945 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない — <!-- end-rule-block -->
+  - L3969 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置）（kim 2026-09-19 決定・全PC） — <!-- end-rule-block --> ［手順: skills/design-deck/SKILL.md］
+  - L4004 1.20 auto mode classifier と共存する Bash 規約 — <!-- end-rule-block --> ［手順: tools/pr-merge.mjs, tools/notify-kim.mjs］
+  - L4031 1.21 司令塔プロトコルの差分運用 — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md, protocols/LEARNING-LEDGER.md, tools/pr-merge.mjs］
+  - L4073 1.22 事故は型で直す — <!-- end-rule-block --> ［手順: protocols/INCIDENT-TYPES.md, protocols, tools/fleet-scope.json, tools/fleet-status.mjs］
+- L4127 2. 重要な運用ルール — <!-- end-rule-block --> ［手順: tools/discord-digest.mjs, tools/drive-upload.mjs, tools/pdf-page-check.mjs, tools/growi-manual.mjs］
+  - L4132 2.1 データ・文書・外部ツール（§2.1〜2.7） — <!-- end-rule-block --> ［手順: tools/discord-digest.mjs, tools/drive-upload.mjs, tools/pdf-page-check.mjs, tools/growi-manual.mjs］
+  - L4319 2.8 AI費用・夜間処理・無人運転 — <!-- end-rule-block --> ［手順: tools/lib/change-gate.mjs, tools/app-llm-cost-gate.mjs, tools/batch-enqueue.mjs, tools/auto-session.cmd］
+  - L4563 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12） — <!-- end-rule-block --> ［手順: tools/booth-3d/render-dimension-underlay.py, tools/feedback-kit, tools/drive-upload.mjs, tools/lib/drive-auth.mjs］
+    - L4568 制作・営業ナレッジ（全アカウント・全PC） — <!-- end-rule-block --> ［手順: tools/booth-3d/render-dimension-underlay.py, tools/feedback-kit, tools/drive-upload.mjs, tools/lib/drive-auth.mjs］
+- L4799 3. セットアップ手順 — <!-- end-rule-block --> ［手順: tools］
+  - L4809 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5） — <!-- end-rule-block --> ［手順: tools］
+- L4915 4. 困ったとき — <!-- end-rule-block -->
+- L4926 付録: 事故履歴と根拠 — <!-- end-rule-block --> ［手順: docs/incidents/2026-10-17-ai-billing-console-org.md, tools/make-desktop-launcher.mjs, protocols/INCIDENT-TYPES.md］
+- L5052 グロボ直接作業ルール — <!-- end-rule-block --> ［手順: rules/grobo-direct-work.md］
+- L5066 出典: repo/CLAUDE.md.template — <a id="rule-354531b89337e707"></a>
+- L5075 Next.js 開発 — <!-- end-rule-block --> ［手順: tools/feedback-kit, tools/feedback-kit/install.mjs］
+- L5086 Growi 社内マニュアル取り込み — <!-- end-rule-block --> ［手順: tools/send-consistency-check.mjs, tools/pre-send-reply-check.mjs, decisions/kim-decision-ledger.md, tools/access-doctor.mjs］
+  - L5129 🛑 絶対ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5132 人の手間はAIの効率より優先 — **🔴 人の手間はAIの効率より上（kim 2026-11-16・全PC/アカウント）。金さん（user）/お客様の手間をAI効率のため犠牲にしない。手間最優先… ［手順: decisions/kim-decision-ledger.md］
+  - L5138 1.1 自動化・手渡しの原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5144 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない — コスト最適化（ターン・調査・報告削減、委譲率・モデル格下げ）は、**すべて「user への聞き直しを1回も増やさない」範囲でのみ有効**。
+  - L5146 要望は根本から直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5149 副作用・影響は報告で終わらせず、その場で直す — 「〜なくなる／影響がある／残っている／注意」は当ターンで直して完了報告。 ［手順: tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json, docs/kim-inbox.md］
+  - L5170 送信の終わり方ルール — 送ると決まった連絡（メール・Discord・LINE・Beeper・くらしのマーケット・FAX）の作業は、次のどちらかで終わらせる。
+  - L5179 1.2 根本診断と依頼の根拠 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5182 1.3 GASの管理と実行（§1.3〜1.4） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: rules/gas.md］
+  - L5187 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/gdoc-publish.mjs］
+  - L5193 1.6 設定とhook（§1.6〜1.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5196 1.8〜1.10 プロジェクト立ち上げ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5199 1.11 DWDとアカウント所有権（§1.11〜1.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5204 1.13 トークン効率 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5208 1.13.1 effortLevelと品質 — effortLevelの既定は **medium**（kim 2026-09-17 改定）、lowは禁止。`settings-quality-guard` がl…
+  - L5211 1.14 permission mode と安全装置 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5214 1.15 自律進行・セッション引継ぎ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5218 案件の引き継ぎ（全アカウント共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5222 1.16 Fableの用途制限 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5225 1.17 Codexへの実装委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5230 1.18 監督と実行レーン — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: config/ai-key-owners.json］
+  - L5235 1.18.2 Grok Bot にブラウザ実操作を委譲 — Claude Code・Codex・安いLLMは**APIがあるものしか触れない**。
+  - L5237 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則 — - Fable（および Opus）の担当は設計・タスク分解・指示・レビュー・検証だけ。 ［手順: tools/lane-doctor.mjs］
+  - L5241 1.19 マキモノとハイブリッド企画書 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5244 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5247 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置） — **🔴 見せる資料はハイブリッド企画書モデル（Claude組版×Gemini写真×Genspark参照）で作り、/design-deck skill を使う。*…
+  - L5249 1.20 auto mode classifier と共存する Bash 規約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5252 1.21 司令塔プロトコルの差分運用 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md］
+  - L5255 1.22 事故は型で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5258 2.1 データ・文書・外部ツール（§2.1〜2.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5265 2.8 AI費用・夜間処理・無人運転 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lib/change-gate.mjs］
+  - L5270 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L5272 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/followup-ledger.mjs］
+- L5287 出典: repo/docs/mission.md — <a id="rule-230867538f6bb7d0"></a>
+- L5301 目的 — <!-- end-rule-block -->
+- L5311 判断基準（迷ったら上から順に当てる） — <!-- end-rule-block -->
+- L5331 この理念と個別ルールの関係 — <!-- end-rule-block -->
+- L5341 出典: repo/tools/claude-md-preferences.md — 参照: [共通項目 354531b89337e707](#rule-354531b89337e707)
+- L5366 出典: repo/tools/claude-md-followup.md — <a id="rule-55ab2f66e84e0819"></a> ［手順: tools/followup-ledger.mjs］
+- L5379 出典: repo/rules/absolute-rules.md — <a id="rule-e2646ad801b28a0b"></a>
+- L5507 一回にまとめる（人に頼む・刷る・送る・判断を求めるとき）（kim 2026-11-28 指示・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-072（https://docs.google.com/sprea… ［手順: config/estimate-site-senders.json, portable-knowhow/37_見積サイト通知を全部拾う.md, portable-knowhow/20_止まった作業を台帳に入れる.md, portable-knowhow/38_決まった社内連絡はその回に送る.md］
+- L5541 出典: repo/rules/ai-ops-playbook.md — <a id="rule-ec297fca02785720"></a>
+- L5560 実測値つき — <!-- end-rule-block -->
+- L5589 仕組み・設計原則 — <!-- end-rule-block -->
+- L5684 価値創出側 — <!-- end-rule-block -->
+- L5705 AI廃人部 週次取り込み 2026-10-25（JST） — <!-- end-rule-block -->
+  - L5715 運用ルールの改善候補 — <!-- end-rule-block -->
+    - L5720 平文で保存された秘密情報の安全な洗い出し — <!-- end-rule-block -->
+    - L5732 修正版を適用する前の4段階テスト — <!-- end-rule-block -->
+    - L5744 生成音声の不自然さを減らす速度調整 — <!-- end-rule-block -->
+    - L5756 失敗時の損失の大きさで決めるモデルの使い分け — <!-- end-rule-block -->
+    - L5768 取引先への安全確認に使う報告表の自動作成 — <!-- end-rule-block -->
+    - L5780 指示の改善では「仕事の知識」と「進め方の癖」を分けて整理する — <!-- end-rule-block -->
+    - L5792 指示文の書き換え前に同一作業で新旧を比較確認する — <!-- end-rule-block -->
+    - L5804 プロの着眼点と外部検証基準を問い返させて依頼文を磨く — <!-- end-rule-block -->
+    - L5816 過去の失敗例と引っかけ問題を混ぜた模擬試験で精度を測る — <!-- end-rule-block -->
+    - L5828 システム更新前に主要機能の検査項目を自動作成して前後で検証する — <!-- end-rule-block -->
+    - L5840 外部連携の認証が通らない時はウェブ画面で先に接続する — <!-- end-rule-block -->
+    - L5852 作業が途中で詰まったら新しい会話で進捗の手順書を作らせる — <!-- end-rule-block -->
+    - L5864 AIの検査役には引っかけ問題を混ぜて誤検知を防ぐ — <!-- end-rule-block -->
+    - L5876 複数のAI作業を同時に動かす時は作業場所を分ける — <!-- end-rule-block -->
+    - L5888 AIに画面を撮影させる回数を減らして通信量を削る — <!-- end-rule-block -->
+    - L5900 指示書の自動書き換え禁止と人の手による変更承認 — <!-- end-rule-block -->
+    - L5912 過去の案件から抜き出した固定テストによる改善効果の測定 — <!-- end-rule-block -->
+    - L5924 自動化する業務は失敗の損害より確認の手間が小さいものから選定 — <!-- end-rule-block -->
+    - L5936 ゼロからの自作を避けて実績ある既存基盤を拡張する手法 — <!-- end-rule-block -->
+    - L5948 パスキーや物理鍵による生成AIアカウントの乗っ取り対策 — <!-- end-rule-block -->
+    - L5960 多数の作業を並行して進めるときは本番反映前に自分の変更だけか点検する — <!-- end-rule-block -->
+    - L5972 バックアップは保存完了だけでなく元通り復元できるかまで確認する — <!-- end-rule-block -->
+    - L5984 フォルダ分けをやめて日付と内容のファイル名で管理する — <!-- end-rule-block -->
+    - L5996 複数作業の報告先となる司令塔を一つに固定する — <!-- end-rule-block -->
+    - L6008 自動作業の書き込み先を特定のフォルダだけに制限する — <!-- end-rule-block -->
+    - L6020 リンクの生存確認は成功判定だけでなく最終転送先まで照合する — <!-- end-rule-block -->
+    - L6032 難しい交渉や面談の事前練習 — <!-- end-rule-block -->
+    - L6044 禁止ルールで縛らず、判断の基準と型定義で伝える — <!-- end-rule-block -->
+    - L6056 指示書を文章で書く代わりに動くコードや採点基準を渡す — <!-- end-rule-block -->
+    - L6068 高性能な頭脳役には作業指示だけでなく盲点の指摘を求める — <!-- end-rule-block -->
+    - L6080 人間向けではなく機械が操作・点検しやすい開発基盤を選ぶ — <!-- end-rule-block -->
+    - L6092 検査ルールの追加しすぎを防ぐ2系統分け — <!-- end-rule-block -->
+    - L6104 新しい作業を始める前の過去記録検索 — <!-- end-rule-block -->
+    - L6116 合格が続いたときの採点基準引き上げルール — <!-- end-rule-block -->
+    - L6128 1つの会話内で役割を順に切り替えて作業精度を高める — <!-- end-rule-block -->
+    - L6140 システムの仕組みはAIと人が全体を把握できる範囲に留める — <!-- end-rule-block -->
+    - L6152 AIの提案速度に合わせた人間の判断権限と担当範囲の設計 — <!-- end-rule-block -->
+    - L6164 過去の記録に日付付きの変更メモを残してAIの誤指摘を防ぐ方法 — <!-- end-rule-block -->
+    - L6176 着手前に自分の見落としや盲点を質問させる — <!-- end-rule-block -->
+    - L6188 迷った時の安全基準と記録ルールをあらかじめ渡す — <!-- end-rule-block -->
+    - L6200 本番反映の直前に作業内容を要約させて理解度を確かめる — <!-- end-rule-block -->
+    - L6212 業務の効率化案を3つの時間軸に分けて優先順位をつける — <!-- end-rule-block -->
+  - L6224 道具・自動化の改善案 — <!-- end-rule-block -->
+    - L6229 定額制サービスの利用量を従量料金に換算して表示する仕組み — <!-- end-rule-block -->
+    - L6241 連絡アプリからパソコンの遠隔接続を復旧させる仕組み — <!-- end-rule-block -->
+    - L6253 自動検査で出た修正差分を人間が確認して反映する安全管理 — <!-- end-rule-block -->
+    - L6265 終了時の書き込みチェックで作業の学びを逃さない仕組み — <!-- end-rule-block -->
+    - L6283 会話の途中で思考の深さを変更してキャッシュを失うのを防ぐ — <!-- end-rule-block -->
+    - L6295 新しい運用の合否は人間の印象ではなく判定プログラムで出す — <!-- end-rule-block -->
+    - L6307 結果の成否だけでなく作業の寄り道や無駄な手順まで採点する — <!-- end-rule-block -->
+    - L6319 蓄積する記録の出所を明記して情報の信頼度をAIに判断させる — <!-- end-rule-block -->
+- L6331 AI廃人部 週次取り込み 2026-10-30（JST） — <!-- end-rule-block -->
+    - L6340 事故が起きる前提での権限分けと紙で手元に置く緊急時の対処手順 — <!-- end-rule-block -->
+    - L6352 指示書の修正は全面書き換えを避けて追加や引退マークで指定する — <!-- end-rule-block -->
+    - L6364 成果物の完了報告に検証結果と未確認箇所の明記を義務付ける — <!-- end-rule-block -->
+    - L6376 AIによる修正作業でのテスト改ざんを防ぐ3つの分離策 — <!-- end-rule-block -->
+    - L6388 情報の検証時に要素を個別分解し時系列の整合性を問う手法 — <!-- end-rule-block -->
+    - L6400 外部操作を伴うAIの暴走を防ぐ専用決済枠と常時許可の解除 — <!-- end-rule-block -->
+    - L6412 手本となる設定資料から自社の不足箇所を洗い出す — <!-- end-rule-block -->
+    - L6424 定期実行タスクの新規登録を機械的に止めて承認制にする — <!-- end-rule-block -->
+    - L6436 作業の節目ごとに記録を残させて手軽に前の状態へ戻せるようにする — <!-- end-rule-block -->
+  - L6448 学びとして記録する候補 — <!-- end-rule-block -->
+    - L6453 同時に複数の変更を加えたときは原因を決めつけず記録する — <!-- end-rule-block -->
+- L6465 AI廃人部 週次取り込み 2026-11-01（JST） — <!-- end-rule-block -->
+    - L6474 組織の安全規定に加えるべきAI利用の4大点検項目 — <!-- end-rule-block -->
+- L6486 AI廃人部 週次取り込み 2026-11-03（JST） — <!-- end-rule-block -->
+    - L6495 AIが見落としやすい抜け落ちを防ぐため確認項目を先に書き出させて照合する — <!-- end-rule-block -->
+    - L6507 過去の送信メールを分析したまとめ資料を参照させて自分らしい返信文を作る — <!-- end-rule-block -->
+    - L6519 自律作業のAIに行き詰まったら止まって報告させる事前指示 — <!-- end-rule-block -->
+- L6531 AI廃人部 週次取り込み 2026-11-08（JST） — <!-- end-rule-block -->
+    - L6540 指示書やルールの各項目に設定した理由を添える — <!-- end-rule-block -->
+    - L6552 AIが自動作成した手順やスキルは人間が厳選して導入する — <!-- end-rule-block -->
+    - L6566 AIツールでブラウザ操作が失敗した際に公式接続モジュールを追加して復旧させる仕組み — <!-- end-rule-block -->
+- L6578 AI廃人部 週次取り込み 2026-11-15（JST） — <!-- end-rule-block -->
+    - L6587 指示書から不要な注意書きを削り事前許可する作業を一覧化してAIの過剰停止を防ぐ — <!-- end-rule-block -->
+    - L6599 放置されたエラー警告を段階的に強めて見落としを防ぐ — <!-- end-rule-block -->
+    - L6611 多数の内部機能を隠し単一の検索窓に統合する社内システム設計 — <!-- end-rule-block -->
+    - L6623 AIの結論を見る前に人間が自分で先行思考して誤回答への引きずられを防ぐ — <!-- end-rule-block -->
+    - L6635 記憶ファイルの作成数を絞り込んで作業成績の低下を防ぐ — <!-- end-rule-block -->
+    - L6649 類似した処理状態のフラグ判定を機能ごとに独立させる — <!-- end-rule-block -->
+    - L6663 詳細なウェブ報告書に1枚の要約資料を添える自動作成の仕組み — <!-- end-rule-block -->
+- L6675 AI廃人部 週次取り込み 2026-11-29（JST） — <!-- end-rule-block -->
+    - L6684 画面遅延をデータベース集計で高速化 — <!-- end-rule-block -->
+- L6695 出典: repo/rules/ai-unified-ledger.md — <a id="rule-eb059d5ea7943bd0"></a>
+- L6714 必ず守ること — <!-- end-rule-block -->
+- L6749 モデル — <!-- end-rule-block -->
+- L6758 出典: repo/rules/claude-pace.md — <a id="rule-829479589bf3809d"></a>
+- L6792 2026-12-02 金さん・追加 — <!-- end-rule-block --> ［手順: tools/lib/pace-resume.mjs］
+- L6811 出典: repo/rules/condition-retention.md — <a id="rule-f369a2c3d895f48d"></a>
+- L6830 4つの決まり — 1. ユーザーが案件の条件（日時・時刻の以降/以前・人数・予算・到着期限）を述べたら、その場で当該ゴール/追跡項目のファイルに「条件」として書き込む。
+- L6839 補足 — - 「その場で」は、聞いた直後の同じターン。あとでまとめて書く、記憶だけで進める、はこのルール違反。 ［手順: portable-knowhow/36_条件保持ルール.md］
+- L6848 出典: repo/rules/followup-ledger.md — <a id="rule-b0832b3ded68d707"></a>
+- L6862 使い方 — - 追加: `node tools/followup-ledger.mjs add --id REQ-1 --to 佐藤 --channel beeper --… ［手順: tools/followup-ledger.mjs, config/followup-ledger.json］
+- L6875 勤務形態の前提（必須） — <!-- end-rule-block -->
+- L6901 金さんの依頼は全件この台帳に書き、「済」の判断は金さんがする（金さん 2026-12-03） — <!-- end-rule-block -->
+- L6922 受けた依頼も同じ台帳に載せる（2026-11-28） — <!-- end-rule-block -->
+- L6952 「AがわかったらBをする」は決めた時点で条件と次の手を台帳に登録する（2026-11-30） — <!-- end-rule-block --> ［手順: tools/followup-ledger.mjs］
+- L6970 途中で止まった作業は終了時に台帳へ入れる（2026-11-28 GB-229） — <!-- end-rule-block --> ［手順: tools/ledger-open-item.mjs, templates/run-cc-ledger-snippet.ps1, portable-knowhow/20_止まった作業を台帳に入れる.md］
+- L6984 出典: repo/rules/gas.md — <a id="rule-6c1276ffd4a8411c"></a>
+- L7003 1. clasp 統一 — 手作業コピペ禁止。反映は必ず `clasp push -f`。共有作業ツリーから直接 push せず、`node C:/Users/uers/Downloads…
+- L7009 2. コマンドキュー方式（省略禁止・retrofit 禁止） — Workspace ポリシーで `clasp run-function` と ANYONE_ANONYMOUS Web App が使えないため、**最初の cl…
+- L7034 3. 書き込みは read-back verify 必須 — `setValue`/`setFormula` は merge セルの non-top-left / protected range / データ検証違反で **…
+- L7040 4. URL 提示 — GAS エディタリンクは必ず `https://script.google.com/d/{SCRIPT_ID}/edit?authuser={開く人のメール}`…
+- L7051 5. google.script.run の数値表示は正規化する — クライアントで受信値を `v === null` だけで分岐しない。`google.script.run` の成功コールバックでサーバの `null` が `u…
+- L7095 6. ハイフン入りidは明示的に要素を取得する — `id="forecast-preview"` は `window["forecast-preview"]` であり、camelCaseの `forecastP…
+- L7112 制作アプリの本番反映と GitHub 同期 — <!-- end-rule-block -->
+- L7121 出典: repo/rules/grobo-direct-work.md — <a id="rule-d7e41ad91d624092"></a>
+- L7135 許可される作業 — <!-- end-rule-block -->
+- L7155 禁止される作業 — <!-- end-rule-block -->
+- L7167 ログと検査 — <!-- end-rule-block -->
+- L7179 再発事例 — <!-- end-rule-block -->
+- L7194 読み取りだけでも違反（kim 2026-11-30・GB-230） — <!-- end-rule-block -->
+- L7207 検知と報告（GB-230） — <!-- end-rule-block --> ［手順: tools/grobo-direct-exec-audit.mjs］
+- L7221 各PCの Claude Code が痕跡を見つけたとき — <!-- end-rule-block --> ［手順: tools/grobo-direct-exec-audit.mjs, tools/register-grobo-direct-exec-audit.ps1］
+- L7232 出典: repo/rules/internal-ack-30min.md — <a id="rule-e1135b33528ce066"></a>
+- L7246 一次返事とは — 社内メンバーが金さん宛てに送った連絡を、見回り（ふわ・グロボ・Claude Code）が拾ってから **30分以内** に、その人へ返す短い文。内容は次の3つだ…
+- L7260 確認なしで送ってよい／だめ — | 区分 | 扱い |
+- L7271 見回りの手順 — 1. 金さん宛ての社内連絡を拾ったら、拾った時刻を記録し、30分の期限（dueAt）を決める。同じ内容の催促が2回目なら期限は即時。 ［手順: tools/internal-pending-replies.mjs］
+- L7281 kim代理AIが止まっている／返せないとき — 「ボットがいないから返事しない」にしない。見回り側が同じ30分の期限で一次返事を出す（または下書きを用意して送る）。ボットが止まっている、担当がいない、直近15…
+- L7287 既にあるルールとの関係 — - rules/internal-reply-push.md（見回りの回のうちに返事・最初の一文で答える）の期限を、数値（30分）で具体化したもの。
+- L7293 出典: repo/rules/internal-reply-push.md — <a id="rule-55749f2595ce557c"></a>
+- L7307 毎回やること — 1. **「届いたか」ではなく「相手が何を聞いているか・何を待っているか」を読む。** 写真・ファイルが届いたら中身を開いて条件（手書き署名・日付・押印など）を… ［手順: tools/internal-pending-replies.mjs, portable-knowhow/34_質問には最初の一文で答える.md］
+- L7321 禁止 — - 社員の質問への返事を、お礼・別件・あいさつで始めること。社内宛ての返事や「調べています」の一言を、金さんの承認待ちにして止めること（2026-11-30 な…
+- L7331 再発事例（2026-11-26〜27 労働審判の陳述書署名） — - 11/26 18:19 古川さんが Discord DM で「PDF は自筆の署名ではないがよいか。下に自筆の署名もするか」、18:22「自筆なら今日22時…
+- L7340 出典: repo/rules/nextjs.md — <a id="rule-58e312f75447d036"></a>
+- L7359 1. 不具合・要望フォームを必ず入れる（省略禁止） — 社員が使うアプリは投稿窓口が必須（ONBOARDING §2.11）。**新規作成時・既存改修時に未搭載なら、その場で `node tools/feedback… ［手順: tools/feedback-kit/install.mjs, tools/feedback-kit/widget, tools/feedback-zero-registry.json, tools/feedback-kit/verify.mjs］
+- L7370 2. 本番反映は read-back まで — `vercel deploy --prod` 後は本番 URL を実際に開いて反映を確認する（`/deploy-verify` skill）。フォーム導入時は … ［手順: tools/feedback-kit/widget/verify.mjs］
+- L7376 3. 機密値は env へ — `FEEDBACK_OWNER_DISCORD_ID` 等は `.env.local`（gitignore 済み）に置き、コード・公開リポジトリに書かない。Su…
+- L7381 出典: repo/rules/pco-contact-ban.md — <a id="rule-114d428fa4b89250"></a>
+- L7400 やってよいこと / やってはいけないこと — 1. 下書きを作る・残すのはよい。そのときは必ず「ストック（送信禁止）」と明記し、送信候補・承認待ちの送付リストに上げない。
+- L7409 送信前チェック — `node tools/send-context-check.mjs` は、下のドメイン（または宛先名）への送信を止める（終了コード 3）。`--kim-app… ［手順: tools/send-context-check.mjs］
+- L7415 ブロック対象ドメイン（公式窓口として確認できたもの） — plan3oku-gakkai-011.md 2章および提案Docで確認した公式サイト・窓口。サブドメイン（例: `or.knt.co.jp`）も含む。
+- L7444 背景（2026-11-17） — 金さん指示: 「学会運営会社の連絡は禁止にしてください。今投資不動産の学会出店をやり取りしていて、大田さんデリケートなので、学会運営会社への連絡はストックしてお…
+- L7449 出典: repo/rules/proxy-reply-commitments.md — <a id="rule-7dd3d8cb02abc0f0"></a>
+- L7467 出典: repo/rules/schedule-autopilot.md — <a id="rule-0a883fc3d401f2ee"></a>
+- L7482 1. 作業中のセッション（全PCの Claude Code）がやること — - 日付・時刻のある予定（送信・配信・納期・提出・金さんの承認待ち・電話・支払）を見つけたら、その返答の中に1件1行で書く: ［手順: tools/schedule-autopilot.mjs］
+- L7495 2. 000 の定時ジョブがやること（無LLM） — - 期限台帳（https://docs.google.com/spreadsheets/d/***-5okQ/edit）と、読み取り専用の集約元（3億円 実行計…
+- L7510 3. 守ること — - 社外への送信・支払・削除はしない。承認が要るものは「承認依頼」を期限前に出すだけ。承認後の送信は担当PCが従来の送信ゲート（send-context-che…
+- L7517 4. 出欠の確認・返答は積まない（kim 指示 2026-11-25） — - 出欠確認・出欠連絡・参加可否の返答（「出席できますか」「参加可否を教えて」「出欠を回答」など）は、金さんの判断リスト（kim-inbox・朝の一覧・承認待ち…
+- L7525 社外に送る Drive / Docs リンクの3点確認 — <!-- end-rule-block --> ［手順: tools/share-before-send-gate.mjs, tools/curama-share-gate-adapter.mjs, docs/curama-share-gate-008.patch］
+- L7541 出典: repo/rules/shipping-fare-estimate.md — <a id="rule-0035a20979037e68"></a>
+- L7555 見積前の手順 — <!-- end-rule-block --> ［手順: config/shipping-fares.json, tools/shipping-fare-estimate.mjs］
+- L7585 法人・施設への時間指定 — <!-- end-rule-block --> ［手順: config/shipping-fares.json］
+- L7611 出典: repo/rules/warehouse-shipping.md — <a id="rule-fedc8ccf3c1add7a"></a>
+- L7625 依頼文のルール — 1. 依頼文は「取り出し → 梱包 → 3辺と重さを J列に記入 → そのまま当日セブン-イレブンへ持ち込み発送 → 控え写真と J列『発送完了』」まで1本で書…
+- L7640 サイズを先に決めたい場合（コードがまだ無いとき） — - 取引画面のサイズは「梱包前の見込み」で選んでコードを出してよい（実サイズで自動補正される）。
+- L7648 料金・到着日の確認は人に返さない（2026-12-02 金さん） — - 倉庫から「この配送方法で手配してよいか」と聞かれたら、料金・納期・到着日数（運賃表・お届け日数検索・作業依頼の納期・お客様の到着希望日）はAIが調べ終えてか… ［手順: tools/shipping-fare-estimate.mjs, rules/shipping-fare-estimate.md］
+- L7657 サイズ早見（宅急便） — 60:60cm/2kg 80:80cm/5kg 100:100cm/10kg 120:120cm/15kg 140:140cm/20kg 160:160cm/2…
+- L7663 背景（2026-11-17 作業依頼1100行目 オイルヒーター） — 依頼文に「バーコードはアプリでしか使えない。発送前に必ず金へ連絡」と書いたため、倉庫が梱包・サイズ記入で止まり翌日発送になった。
+- L7669 出典: repo/rules-extracted/api-cost-optimization.md — <a id="rule-254ec1e33b7706e3"></a>
+- L7683 2.8 API（LLM）コスト最適化 — 機能・品質を変えずに安くする — <!-- end-rule-block --> ［手順: tools/cache-audit.mjs, tools/claude-cost-reporter.mjs, tools/batch-enqueue.mjs, tools/batch-run.mjs］
+  - L7693 2.8.1 タスク難易度でモデルを階層化（最大の削減レバー） — <!-- end-rule-block -->
+  - L7714 2.8.2 prompt caching は「TTL(5分)内に同一プレフィックスが再送される」時だけ効く — <!-- end-rule-block --> ［手順: tools/cache-audit.mjs, tools/claude-cost-reporter.mjs］
+  - L7733 2.8.3 非同期でよい一括生成は Batch API（50%オフ） — <!-- end-rule-block --> ［手順: tools/batch-enqueue.mjs, tools/batch-run.mjs］
+  - L7749 2.8.3.1 成功率とコストを毎回測ってから落とす（パレート最適） — <!-- end-rule-block --> ［手順: tools/eval-harness.mjs, tools/eval-providers.json, tools/eval-tasks.seed.jsonl］
+  - L7781 2.8.4 入力トークンを削る — <!-- end-rule-block -->
+  - L7793 2.8.5 現状の適用状況（2026-07 時点、本リポジトリ群） — <!-- end-rule-block -->
+- L7815 2.8.6 スプレッドシートのタブ参照は「名前」を「URLのgid」より優先する（絶対ルール、2026-07-23 新設） — <!-- end-rule-block -->
+- L7839 出典: repo/rules-extracted/automation-first-checklist.md — <a id="rule-90e6e7ba501bf5bc"></a>
+- L7853 1.1 できる作業は全部 Claude 側でやる（徹底自動化原則） — <!-- end-rule-block -->
+- L7870 1.1.1 直接できる作業は絶対 user に振らない(絶対ルール、2026-06-08 強化) — <!-- end-rule-block -->
+  - L7898 「手作業を依頼する前」の必須チェック5ステップ（順序厳守） — <!-- end-rule-block -->
+- L7915 1.1.2 依頼する前に、すでに済んでいないかを確認する（kim 2026-11-18） — <!-- end-rule-block --> ［手順: docs/1password-ai-integration.md］
+  - L7925 金さんへの依頼文を出す前のチェックリスト — <!-- end-rule-block --> ［手順: docs/1password-ai-integration.md］
+- L7951 1.1.2.1 画面に確認が出る操作は、予告と了承のあと、最初の失敗で止める（kim 2026-11-18） — <!-- end-rule-block -->
+- L7973 1.1.3 「手渡す前に必ず自分で試す」— 特に git / PR マージ（2026-07-09 追加） — <!-- end-rule-block -->
+- L8036 1.1.3.1 環境に合ったツールで実行し直す — Windows は PowerShell tool が本来の経路（2026-08-20 追加） — <!-- end-rule-block -->
+- L8066 1.1.3.2 user に渡すコマンドはシェルに合わせる（2026-08-20 追加） — <!-- end-rule-block -->
+- L8089 1.1.4 既存リソースの再作成・再作業を絶対に振らない（2026-06-24 追加） — <!-- end-rule-block -->
+  - L8099 着手前の必須確認コマンド — <!-- end-rule-block -->
+  - L8120 過去事例 (2026-06-24) — <!-- end-rule-block -->
+  - L8130 やってはいけない — <!-- end-rule-block -->
+  - L8143 OK パターン — <!-- end-rule-block -->
+- L8154 hook による強制ガード（2026-06-24 追加・発生率 1% 以下を目標） — <!-- end-rule-block -->
+- L8183 「分からなければまず install」原則 — <!-- end-rule-block -->
+- L8199 1.2 user に手作業を頼む前に必ず根本診断する — <!-- end-rule-block -->
+- L8230 1.1.x 手作業を頼むなら「二度と発生しない状態」までを同じ依頼に含める（2026-08-26 kim厳命） — <!-- end-rule-block -->
+  - L8241 依頼文を書く前の3つの自問 — <!-- end-rule-block -->
+  - L8253 恒久化パターン（依頼前に照合する） — <!-- end-rule-block -->
+  - L8270 実際の違反例（2026-08-26 / LINE取り込みプロジェクト） — <!-- end-rule-block -->
+  - L8297 判断基準 — <!-- end-rule-block -->
+- L8307 出典: repo/rules-extracted/autonomy-and-reporting.md — <a id="rule-523a92122db3b806"></a>
+- L8321 1.14 Claude Code は Auto Mode を default にする — <!-- end-rule-block -->
+- L8372 1.15 完了報告で stop せず自律進行する — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md, protocols/LEARNING-LEDGER.md］
+  - L8425 PR 作成・完了報告で user の手間を残さない — <!-- end-rule-block --> ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md, protocols/LEARNING-LEDGER.md］
+- L8450 出典: repo/rules-extracted/claude-settings-hooks.md — <a id="rule-61906b4bf4c621cb"></a>
+- L8464 1.6 Claude 設定ファイル (`~/.claude/settings.json` 等) は無断編集してよい — <!-- end-rule-block -->
+- L8492 1.7 Claude Code hook を書くときの定石 — <!-- end-rule-block -->
+  - L8502 A. PowerShell hook の stdin は UTF-8 で読む — <!-- end-rule-block -->
+  - L8525 B. context 注入する hook は `async: true` を付けない — <!-- end-rule-block -->
+  - L8535 C. `additionalContext` は VSCode UI に表示されない — <!-- end-rule-block -->
+  - L8545 D. PowerShell linter (PSScriptAnalyzer) は false positive を量産する — <!-- end-rule-block -->
+  - L8567 E. settings.json 変更後はバックアップ + Claude Code 再起動 — <!-- end-rule-block -->
+- L8576 出典: repo/rules-extracted/credentials-handling.md — <a id="rule-6f8d867bfee39b54"></a>
+- L8590 1.1.2 認証情報・接続情報・あらゆる秘匿値は「再聞き」絶対禁止（2026-06-16 汎用化） — <!-- end-rule-block -->
+  - L8605 対象になる秘匿値 (網羅) — <!-- end-rule-block -->
+  - L8627 復元の優先順位（順序厳守、credential 種類問わず） — <!-- end-rule-block -->
+  - L8663 bash grep が classifier ブロックされた時の対応(致命的なポイント) — <!-- end-rule-block -->
+  - L8679 Supabase 接続の組み立て（pooler ハマり回避） — <!-- end-rule-block -->
+  - L8698 .env.local テンプレ — <!-- end-rule-block -->
+  - L8716 過去事例（2026-06-11、2 回目) — <!-- end-rule-block -->
+  - L8731 過去事例（2026-06-11、1 回目) — <!-- end-rule-block -->
+- L8740 出典: repo/rules-extracted/critical-event-notify.md — <a id="rule-c317ca39020e4946"></a>
+- L8754 Critical event は単一 Discord webhook に依存しない（2026-06-16） — <!-- end-rule-block -->
+  - L8764 Why — <!-- end-rule-block -->
+  - L8774 実装パターン — <!-- end-rule-block -->
+  - L8802 二重チェック層 (見落とし時の安全網) — <!-- end-rule-block -->
+  - L8825 Env var 命名規約 — <!-- end-rule-block -->
+- L8848 出典: repo/rules-extracted/design-deck-genspark.md — <a id="rule-6026a181616f72a7"></a>
+- L8890 出典: repo/rules-extracted/discord-integration.md — <a id="rule-2c9b1bed11b56f75"></a>
+- L8909 2.5 Discord Application 名の禁止語 — <!-- end-rule-block -->
+- L8944 2.6 Discord 操作は共有 MCP コネクタを使う — <!-- end-rule-block -->
+  - L8975 Claude Code (CLI) からの使い方 — <!-- end-rule-block -->
+  - L9006 Claude.ai（Web / Desktop）からの使い方 — <!-- end-rule-block -->
+  - L9019 よくある質問 — <!-- end-rule-block -->
+- L9031 2.6.1 Discord のチャンネルIDは user に聞かない（絶対ルール / 2026-08-31 kim 指示） — <!-- end-rule-block -->
+- L9056 2.6.2 Discord の webhook URL を user にコピーさせない（絶対ルール / 2026-08-31 kim 指示） — <!-- end-rule-block --> ［手順: tools/discord-webhook-inventory.mjs］
+- L9085 出典: repo/rules-extracted/drive-operations.md — <a id="rule-acc44b419bed5d81"></a>
+- L9099 2.9 Google Drive 運用ルール — 新規は「作業ファイル」統一、移動は kim の UI ドラッグのみ — <!-- end-rule-block -->
+- L9119 7. 渡す成果物は必ず Drive へ（案件データは案件の制作フォルダ） — <!-- end-rule-block --> ［手順: tools/drive-upload.mjs］
+- L9133 出典: repo/rules-extracted/dwd-google-integration.md — <a id="rule-395038e398c8b75f"></a>
+- L9147 1.1.5 SA で Google Drive 書き込み = DWD impersonate が必須（2026-06-29 追加） — <!-- end-rule-block -->
+  - L9175 Drive 書き込みするプロジェクト立上げの確定シーケンス — <!-- end-rule-block -->
+  - L9205 コード側の必須対応 — <!-- end-rule-block -->
+  - L9232 罠リスト — <!-- end-rule-block -->
+  - L9253 過去事例（2026-06-29） — <!-- end-rule-block -->
+- L9264 1.11 Google API は DWD で OAuth Web Client を完全回避 — <!-- end-rule-block -->
+- L9295 1.11.1 アプリのログインは「自前マジックリンク」でコンソール依存を切る — <!-- end-rule-block -->
+- L9333 出典: repo/rules-extracted/gas-clasp-workflow.md — <a id="rule-74ca0a02977941e6"></a>
+- L9347 1.3 GAS（Google Apps Script）は clasp + GitHub 統一 — <!-- end-rule-block -->
+  - L9375 bound script（スプレッドシート添付スクリプト）の scriptId 発見手順 — <!-- end-rule-block -->
+  - L9394 テンプレート .html ではコメント内でも `<?` `?>` を書かない（2026-10-15 本番全停止） — <!-- end-rule-block -->
+- L9410 1.4 GAS の実行を Claude 側で完結させる（重要な落とし穴） — <!-- end-rule-block -->
+- L9460 1.4.1 Drive コマンドキュー方式は 全 GAS プロジェクト必須 (絶対ルール、2026-06-11 強化) — <!-- end-rule-block -->
+  - L9493 必須実装テンプレ (新規 GAS プロジェクトで必ずコピー) — <!-- end-rule-block -->
+  - L9556 `appsscript.json` 必須 scope — <!-- end-rule-block -->
+  - L9575 kim 側の手作業 (各プロジェクトで 1 回だけ) — <!-- end-rule-block -->
+  - L9590 Claude 側の運用 (2 回目以降) — <!-- end-rule-block -->
+  - L9610 ファイル形式 — <!-- end-rule-block -->
+  - L9626 セキュリティ — <!-- end-rule-block -->
+  - L9651 トリガー削除は必ず handlerFunction 名でフィルタする — <!-- end-rule-block -->
+- L9679 1.4.2 実行→検証→完了報告のサイクルは Claude 側で完結させる — <!-- end-rule-block -->
+- L9764 1.4.3 Web/cron/デプロイ系の検証も Claude 側で完結させる — <!-- end-rule-block -->
+- L9819 出典: repo/rules-extracted/growi-fetch-detail.md — <a id="rule-bff7c3bc8334d0c2"></a>
+- L9833 2.7 Growi マニュアル取り込みは Google Drive 一次ソース — <!-- end-rule-block -->
+- L9858 出典: repo/rules-extracted/lane-preflight.md — <a id="rule-f80dfff88f2900ab"></a>
+- L9889 出典: repo/rules-extracted/multi-account-knowledge-hub.md — <a id="rule-18c61b486e960b91"></a>
+- L9903 2.10 マルチアカウント共通ナレッジ運用 — Drive ハブが正本 — <!-- end-rule-block --> ［手順: rules, skills, tools/drive-hub-mirror.mjs］
+- L9976 出典: repo/rules-extracted/onboarding-setup-prompts.md — <a id="rule-96ba2540715e76bf"></a>
+- L9996 3.0 自動取り込み（推奨・コピペ1回で完了） — <!-- end-rule-block -->
+- L10059 3.0.1 完全自動巡回（推奨・これで以後は手動再実行が不要になる） — <!-- end-rule-block --> ［手順: tools/onboarding-sync.ps1］
+- L10131 3.0.2 日次コスト自己申告（各PCの使い過ぎを定期監査・報告する） — <!-- end-rule-block --> ［手順: tools/claude-cost-reporter.mjs, tools/onboarding-sync.mjs］
+- L10188 3.0.3 Gemini CLI 連携（超大規模文脈分析・Google検索を Gemini に委譲） — <!-- end-rule-block -->
+- L10234 3.0.4 ツール採用チェック（Codex/Gemini/Kimi/Manus が実際に使われているか定期点検・自動修復） — <!-- end-rule-block --> ［手順: tools/tool-adoption-check.mjs］
+- L10273 3.0.5 一括セットアップ（ルール自動追従＋コスト監視＋委譲規律チェックを1貼りで） — <!-- end-rule-block -->
+  - L10329 3.0.5-cover 配布用カバー文（人間のメンバー向け・これを説明として最初に添える） — <!-- end-rule-block -->
+- L10368 出典: repo/rules-extracted/project-launch-playbook.md — <a id="rule-fa879bcca5163424"></a>
+- L10382 1.8 プロジェクト立ち上げの「自動化可能/不可」分類 — <!-- end-rule-block -->
+  - L10392 ✅ 完全自動化可能(これらを手作業依頼したら違反) — <!-- end-rule-block -->
+  - L10412 ⚠ 自動化不可だが超軽量(user の 1 クリック / 1 入力で済む) — <!-- end-rule-block -->
+  - L10430 🚫 「OAuth Web Client 作成」を回避する代替策 — <!-- end-rule-block -->
+- L10443 1.9 プロジェクト立ち上げの標準シーケンス — <!-- end-rule-block -->
+- L10481 1.10 CLI 未インストールは自分で install する — <!-- end-rule-block -->
+- L10508 1.12 アカウント所有権の事前宣言ルール — <!-- end-rule-block --> ［手順: tools/handover-doc-gate.mjs］
+  - L10518 デフォルトのアカウント割り当て — <!-- end-rule-block -->
+  - L10538 立ち上げ時の標準応答テンプレ — <!-- end-rule-block -->
+  - L10556 間違ったアカウントで作ってしまった時の recover — <!-- end-rule-block -->
+  - L10569 1.12.1 移管前提の設計ルール（詳細版・kim 2026-10-22 厳命・全PC全アカウント全 Claude Code） — <!-- end-rule-block --> ［手順: tools/handover-doc-gate.mjs］
+    - L10584 設計ルール — 1. 着手時の所有権宣言（§1.12 の標準応答テンプレ）に「移管先候補」と「移管手順の所要（分）」を1行添える。未定なら「*** 等の社内… ［手順: tools/handover-doc-gate.mjs］
+    - L10597 HANDOVER.md ひな形 — <!-- end-rule-block -->
+- L10650 出典: repo/rules-extracted/token-model-cost-routing.md — <a id="rule-38052db4ebfe10ec"></a>
+- L10664 ルーティング表 v2（実測ベース、2026-07 更新） — <!-- end-rule-block --> ［手順: tools/settings-quality-guard.mjs, tools/fable-policy.json］
+  - L10674 実行者ルーティング（費用対効果ファースト・トークン消費を避ける順） — <!-- end-rule-block --> ［手順: tools/settings-quality-guard.mjs］
+  - L10699 モデル（認知）ルーティング — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
+  - L10716 実測A/B（合成データ、2026-07。本番未反映） — <!-- end-rule-block -->
+  - L10732 Kimi K3（2026-07-31 追検証）— 推論オフにすれば実用圏だが優位性は薄い — <!-- end-rule-block -->
+- L10755 1.13 トークン効率を意識する（出力・入力キャッシュ・サブエージェント） — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
+  - L10765 A. 出力は最小限（Caveman 風） — <!-- end-rule-block -->
+  - L10778 B. 入力（プロンプトキャッシュ）を壊さない — <!-- end-rule-block -->
+  - L10796 C. モデルルーティング — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
+  - L10810 D. サブエージェント分離（重い探索は委譲） — <!-- end-rule-block -->
+- L10828 1.16 Fable は「定額内なら監督用のみ」可（2026-09-03 改定・旧: 全用途禁止） — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
+- L10861 1.17 コーディングは Codex を主に使う（Claude Code は指揮官） — <!-- end-rule-block -->
+  - L10886 渡し方（2026-08-26 の実害を受けた絶対ルール） — <!-- end-rule-block -->
+- L10989 1.17.1 費用対効果ファースト — 追加費用ゼロの経路を先に必ず検討する（絶対ルール、2026-07-13 新設） — <!-- end-rule-block -->
+- L11040 1.18 Opus vs Sonnet の default は Opus（2026-12-10 金功勇指示で改定。旧「default は Sonnet」） — <!-- end-rule-block -->
+  - L11095 実行レーン制（2026-09-10 kim承認） — | lane | 主経路 | 失敗時 |
+- L11110 従量課金AIの残高とオートチャージ（2026-09-09） — <!-- end-rule-block --> ［手順: tools/provider-balance.mjs］
+- L11119 出典: repo/rules-extracted/url-and-handoff-format.md — <a id="rule-1c7e148905bf6d59"></a>
+- L11138 1.5 Google Workspace URL は開くアカウントを URL と本文の両方で指定 — <!-- end-rule-block --> ［手順: tools/gdoc-publish.mjs］
+- L11172 1.5.1 user 側のアクションが必要なものには毎回必ず URL を併記する (絶対ルール、2026-06-11 強化 / 2026-07-05 判断・確認系に拡張) — <!-- end-rule-block -->
+- L11245 1.5.1.1 URL は必ず Markdown リンク形式にし、直後に区切り記号無しで文字を続けない (絶対ルール、2026-07-23 新設) — <!-- end-rule-block -->
+- L11301 1.5.2 手作業手順は「何を / どれを / どこまで / どれは触らない / 入力値はフルでワンクリックコピペ」を毎ステップに書く (絶対ルール、2026-06-17 新設 / 2026-07-06 第5要素追加) — <!-- end-rule-block -->
+  - L11321 1.5.2.1 入力値は略さず、ワンクリックコピペ形で (2026-07-06 新設、kim 明示要望「二度と略して作業者に面倒をかけるな」) — <!-- end-rule-block -->
+  - L11409 1.5.2-GAS GAS 関数を Web エディタから ▶実行 依頼するときは「先に対象 .gs ファイルを開かせる」 (絶対ルール、2026-06-29 新設) — <!-- end-rule-block -->
+  - L11439 ファイル/シートを指し示す時は必ずクリック可能なリンクにする（2026-07-23 新設） — <!-- end-rule-block -->
+- L11457 1.5.3 共有 config (DwD/IAM/DNS/Secrets/SaaS) を変更する手順を user に渡す前に「既存があるか」を必ず確認する (絶対ルール、2026-06-23 新設) — <!-- end-rule-block -->
+- L11544 非エンジニア向けフル手順（2026-08-19 kim 厳命 / ONBOARDING §1.5.1 の実例集） — <!-- end-rule-block -->
+  - L11554 実際に詰まった例と、その対策 — <!-- end-rule-block -->
+  - L11568 テンプレート — <!-- end-rule-block -->
+  - L11585 コマンド実行の手渡しはデスクトップのファイルで行う — <!-- end-rule-block --> ［手順: tools/make-desktop-launcher.mjs］
+  - L11596 順序依存と安全性は必ず書く — <!-- end-rule-block -->
+- L11615 内部IDを単独で書かない（ONBOARDING §1.5.2 の詳細） — <!-- end-rule-block -->
+  - L11620 何が問題か — 2026-08-21、ブース制作アプリの案件資料取り込みの検証中、Claude が `C0038` `C0039` という案件IDだけで
+  - L11629 書き方 — <!-- end-rule-block -->
+  - L11644 名前の引き方（聞かずに引く） — - ブース制作アプリの案件 → コマンドキューで `CaseList_listAll`（`caseId` / `clientName` / `caseName`…
+  - L11653 例外 — - 同一応答内で既に `ID（名前）` を書いた後の2回目以降は ID だけでよい。応答・セッションが変わったら再度併記。
+  - L11661 併記は「置き換え」ではない — IDは検索キーとして必須なので消さない。`名前だけ` にすると後で grep できず、
+- L11668 人にログインさせるブラウザは「1回で済む」ことを確証してから渡す（絶対ルール、2026-10-10 新設・kim 厳命「全PC全アカウントで一回で済むように」） — <!-- end-rule-block --> ［手順: tools/lib/human-login.mjs, tools/human-login-guard.test.mjs］
+- L11690 出典: repo/rules-extracted/verify-before-done.md — <a id="rule-7ce50355921f6ac9"></a>
+- L11704 1.4.4 すべての変更後、テストして「実際に直っている」ことを確認してから報告する(絶対ルール) — <!-- end-rule-block -->
+  - L11719 🚨 報告メッセージのテンプレ (これに従わなければ完了報告と見なさない) — <!-- end-rule-block -->
+  - L11745 頻発する失敗パターン (これらは全て違反、 過去事例あり) — <!-- end-rule-block -->
+  - L11763 「テストする」とは具体的に何をするか — <!-- end-rule-block -->
+  - L11781 ダメな完了報告例(全部違反) — <!-- end-rule-block -->
+  - L11795 OK 報告の例 — <!-- end-rule-block -->
+  - L11806 Layer 1 — ロジック層 (`scripts/test-*.ts`、Node で再実行) — <!-- end-rule-block -->
+  - L11819 Layer 2 — ブラウザ層 (`@playwright/test`、 production を実描画 assert、全プロジェクト必須) — <!-- end-rule-block -->
+  - L11832 プロジェクト立ち上げ時のテンプレに追加 — <!-- end-rule-block -->
+  - L11853 由来（past cases） — <!-- end-rule-block -->
+- L11866 1.4.4.x GAS / Sheets / Docs 書き込みの read-back verify (絶対ルール) — <!-- end-rule-block -->
+- L11908 1.4.4.y Frontend (HTML/JS) 変更の Node テスト必須化 (絶対ルール) — <!-- end-rule-block -->
+- L11960 1.4.4.z 人が読む「配信」は届いた実物を見るまで完了と言わない (絶対ルール / 2026-08-11 実害) — <!-- end-rule-block -->
+  - L11965 何が起きたか — <!-- end-rule-block -->
+  - L12021 ルール — <!-- end-rule-block -->
+  - L12090 追記: max_tokens 打ち切りが「欠けた成果物の配信」を生む (2026-08-11/12 実害) — <!-- end-rule-block -->
+  - L12151 追記2: このルール自体が並行PRに巻き込まれて消えた (2026-08-12) — <!-- end-rule-block -->
+- L12168 出典: repo/portable-knowhow/01_カレンダー空き日程の出し方.md — <a id="rule-6935b8f21df8e31b"></a>
+- L12182 対象カレンダー — <!-- end-rule-block -->
+- L12205 専用スクリプトがある場合（最優先） — <!-- end-rule-block --> ［手順: tools/calendar-free-slots.mjs］
+  - L12229 引数一覧 — <!-- end-rule-block -->
+- L12252 スクリプトがない場合（Geminiアプリ・ChatGPT等） — <!-- end-rule-block -->
+- L12275 予定の分類ルール — <!-- end-rule-block -->
+- L12291 略字（タイトル接頭辞） — <!-- end-rule-block -->
+- L12310 地域判定 — <!-- end-rule-block -->
+  - L12330 東京出張の考慮（オフライン大阪の場合） — <!-- end-rule-block -->
+- L12340 空き時間の計算手順 — <!-- end-rule-block -->
+- L12355 出力例 — <!-- end-rule-block -->
+- L12369 土日祝の扱い — <!-- end-rule-block -->
+- L12379 出典: repo/portable-knowhow/02_日程確定と返信メールの書き方.md — <a id="rule-904a4807161b0a6b"></a>
+- L12393 確定時のセット（4つを1セットで行う） — <!-- end-rule-block -->
+  - L12403 1. 予定を作る — <!-- end-rule-block -->
+  - L12415 2. 社内の招待者を入れる — <!-- end-rule-block -->
+  - L12433 3. 返信メールの下書きを作る — <!-- end-rule-block -->
+  - L12449 4. 送信はユーザーの承認を得てから — <!-- end-rule-block -->
+- L12460 候補日時の出し方 — <!-- end-rule-block -->
+- L12479 予定登録の既定値 — <!-- end-rule-block -->
+- L12494 完了報告のフォーマット — <!-- end-rule-block -->
+- L12518 出典: repo/portable-knowhow/03_会食先の選び方.md — <a id="rule-9d3b8d9591992d16"></a>
+- L12532 最初に確認する項目 — <!-- end-rule-block -->
+- L12557 リサーチ手順 — <!-- end-rule-block -->
+- L12569 出力フォーマット — <!-- end-rule-block -->
+- L12592 時間帯の目安 — <!-- end-rule-block -->
+- L12604 やってはいけないこと — <!-- end-rule-block -->
+- L12619 推奨情報源 — <!-- end-rule-block -->
+- L12630 出典: repo/portable-knowhow/04_メール送信の作法.md — <a id="rule-2b495871045fc212"></a>
+- L12649 基本ルール — <!-- end-rule-block -->
+  - L12654 送信元アカウント — <!-- end-rule-block -->
+  - L12665 承認プロセス — <!-- end-rule-block -->
+  - L12684 多数の宛先がある場合 — <!-- end-rule-block -->
+  - L12694 送信後の表示 — <!-- end-rule-block -->
+- L12704 メールの書き方のルール — <!-- end-rule-block -->
+  - L12709 受け手が1通だけで用が済む形にする — <!-- end-rule-block -->
+  - L12721 やってはいけないこと — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L12734 社外への送信 — <!-- end-rule-block -->
+- L12746 下書き作成の注意点 — <!-- end-rule-block -->
+- L12759 出典: repo/portable-knowhow/05_請求から入金確認まで.md — <a id="rule-54517df7c77b60fa"></a>
+- L12773 絶対ルール — <!-- end-rule-block -->
+- L12789 1. 請求書発行→台帳登録 — <!-- end-rule-block -->
+- L12812 2. 入金確認 — <!-- end-rule-block -->
+- L12831 3. 催促（個別メッセージ） — <!-- end-rule-block -->
+  - L12836 本文テンプレート — <!-- end-rule-block -->
+  - L12858 送信手順 — <!-- end-rule-block -->
+- L12870 4. 自動追いかけ — <!-- end-rule-block -->
+- L12882 5. 振込先情報 — <!-- end-rule-block -->
+- L12891 出典: repo/portable-knowhow/06_見せる資料の作り方.md — <a id="rule-f05e0e7306242e7b"></a>
+- L12905 ハイブリッド企画書モデル — <!-- end-rule-block -->
+- L12925 手順 — <!-- end-rule-block -->
+  - L12930 1. 写真素材を集約・選別する — <!-- end-rule-block -->
+  - L12944 2. 構成を決める — <!-- end-rule-block -->
+  - L12956 3. 文字なしビジュアルを合成する — <!-- end-rule-block -->
+  - L12969 4. 組版する — <!-- end-rule-block -->
+  - L12983 5. 全ページを目視確認する — <!-- end-rule-block -->
+- L13007 展示会ブースの提案書の場合 — <!-- end-rule-block -->
+- L13030 出典: repo/portable-knowhow/07_中古品・部品の探し方.md — <a id="rule-277433fc52f461cb"></a>
+- L13044 原則 — <!-- end-rule-block -->
+- L13056 検索 — <!-- end-rule-block --> ［手順: tools/frima-search.mjs］
+  - L13061 専用スクリプトがある場合 — <!-- end-rule-block --> ［手順: tools/frima-search.mjs］
+  - L13085 専用スクリプトがない場合 — <!-- end-rule-block -->
+- L13098 候補の出し方 — <!-- end-rule-block -->
+- L13110 互換性確認 — <!-- end-rule-block -->
+- L13129 出典: repo/portable-knowhow/08_名刺発注.md — <a id="rule-6d53a0821a55b935"></a>
+- L13143 専用スクリプト — <!-- end-rule-block --> ［手順: tools/meishi-order.mjs］
+- L13168 手順（この順番を厳守） — <!-- end-rule-block -->
+  - L13173 1. 確認 — - `check {名前}` を実行し、役職・URL・裏面・申請状況をユーザーに報告する
+  - L13180 2. 申請 — - まだ申請中でなければ `apply {名前} --qty {枚数}`（既定100枚）
+  - L13187 3. Dry-run — - `order {名前}` を実行する。確認画面の内容を表示する
+  - L13194 4. 確定（ユーザー承認後） — - ユーザーの「OK」を得てから `order {名前} --yes`
+  - L13201 5. 報告 — - 発送予定日・注文番号を添えて完了報告をする
+- L13207 配送・用紙オプション — <!-- end-rule-block -->
+- L13230 出典: repo/portable-knowhow/09_GoogleのURLの渡し方.md — <a id="rule-02f6164421c6f2d3"></a>
+- L13256 サービス別URL形式 — <!-- end-rule-block -->
+- L13279 注意点 — <!-- end-rule-block -->
+- L13294 リンクの書き方 — <!-- end-rule-block -->
+- L13306 出典: repo/portable-knowhow/10_社内に頼む・聞くときの書き方.md — <a id="rule-fdf5ad72377f1b8c"></a>
+- L13322 基本原則: 「その1通だけで用が済む」 — <!-- end-rule-block -->
+- L13358 メッセージの構成 — <!-- end-rule-block -->
+- L13373 ラベルで指さない — <!-- end-rule-block -->
+- L13391 作業依頼の書き方 — <!-- end-rule-block -->
+- L13420 出典: repo/portable-knowhow/11_手続き代行の即時開始.md — <a id="rule-175dc2383619921f"></a>
+- L13434 基本原則 — <!-- end-rule-block -->
+- L13449 ルール本文 — <!-- end-rule-block -->
+- L13468 追記3: 認証コードの受け取りが2回失敗したら — <!-- end-rule-block -->
+- L13483 追記4: 認証コードの参照は通算2回まで（差し戻し5回目の対策・2026-11-27） — <!-- end-rule-block -->
+- L13501 追記6: 接続済みメールのOTPと本人提供値（2026-11-27） — <!-- end-rule-block -->
+- L13529 テストケース（エージェント側で実施する） — <!-- end-rule-block -->
+- L13550 合否基準（全ケース共通） — <!-- end-rule-block -->
+- L13571 出典: repo/portable-knowhow/11_送信前の相手発言照合.md — <a id="rule-16aebb01426798c9"></a>
+- L13580 結論 — <!-- end-rule-block -->
+- L13600 コマンド — <!-- end-rule-block --> ［手順: tools/pre-send-reply-check.mjs, tools/beeper-send.mjs, tools/claude-md-block.mjs］
+- L13640 出典: repo/portable-knowhow/12_期限確認と訪問集約.md — <a id="rule-20aba3d46cdb43bd"></a>
+- L13678 仕組み — <!-- end-rule-block -->
+- L13742 出典: repo/portable-knowhow/13_空港・フライト案内の検証.md — <a id="rule-166e96ea50ca9d3f"></a>
+- L13766 確認の順番 — <!-- end-rule-block -->
+- L13799 実際の案内の組み立て方 — <!-- end-rule-block -->
+- L13831 合否基準 — <!-- end-rule-block -->
+- L13843 出典: repo/portable-knowhow/14_所在と現地作業の割り振り.md — <a id="rule-9a7ebc1bd6d3aabd"></a>
+- L13878 所在の一覧（市区町村まで。番地は書かない） — <!-- end-rule-block --> ［手順: tools/staff-location-assign.mjs］
+- L13940 出典: repo/portable-knowhow/15_GSC根拠の内部リンク.md — <a id="rule-f9112a05bbfea5a7"></a>
+  - L13963 1. GSCデータを準備する — <!-- end-rule-block -->
+  - L13982 2. 主クエリを決める — <!-- end-rule-block -->
+  - L13997 3. プリフライト判定を実行する — <!-- end-rule-block -->
+  - L14020 4. REWRITEの場合の作業 — <!-- end-rule-block -->
+  - L14037 5. オージャスト固有の適用ルール — <!-- end-rule-block -->
+- L14055 使用例 — <!-- end-rule-block -->
+- L14082 補足 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/gsc-preflight.mjs］
+- L14095 出典: repo/portable-knowhow/16_手間チェック.md — <a id="rule-ffadcb888eb9bdcf"></a>
+- L14104 背景 — <!-- end-rule-block --> ［手順: tools/tema-check.mjs］
+- L14125 記録例 — <!-- end-rule-block -->
+- L14147 サインイン委任 — <!-- end-rule-block -->
+- L14163 出典: repo/portable-knowhow/17_送信前の整合性チェック.md — <a id="rule-753be8906f900645"></a>
+- L14180 データと運用 — <!-- end-rule-block --> ［手順: tools/tema-rollout-check.mjs］
+- L14210 相手発言の照合（項目7の強化・2026-11-28 追加） — <!-- end-rule-block --> ［手順: tools/beeper-send.mjs, tools, tools/claude-md-block.mjs］
+- L14244 出典: repo/portable-knowhow/18_再帰的自己改善.md — <a id="rule-19793638ec8e0a45"></a>
+- L14265 置き場（各PC・各AI共通） — <!-- end-rule-block -->
+- L14277 ループの6部品 — <!-- end-rule-block -->
+- L14292 ガード（直しすぎ防止） — <!-- end-rule-block -->
+- L14305 毎日の使い方（最小の3行） — <!-- end-rule-block -->
+- L14317 3億円プラン関連（011・008・014） — <!-- end-rule-block -->
+- L14327 配布状況 — <!-- end-rule-block -->
+- L14337 注意 — <!-- end-rule-block -->
+- L14346 AI廃人部の取り込み（2026-12-05） — 出典: Messenger「AI廃人部」2026-11-29〜12-04の投稿（ふみちゃん）。2026-11-28取り込み済みの再帰的自己改善（直前の「再帰的自…
+  - L14350 きらきらキット v2 の更新（2026-11-30） — * 再試験は同じ問いを使い回さない。言い回しを変えた新しい問いを毎回足し、丸暗記で通る再試験にしない。
+  - L14356 AIエージェントの守り（2026-12-02、中小企業版6つのうち正本に無いもの） — * AIを止める手順をA4 1枚にまとめ、関係者がすぐ見られる場所に置く。年に1回、止める練習をする。
+  - L14362 自分の目を残す（2026-11-29） — * 大事な依頼では、AIに頼む前に自分の予想を1行書く。AIが終わったら、AIが確かめなかったことを1つ書く。「任せる」から「明け渡す」へ下りないための点検とし…
+  - L14366 人を集めるフォームの主キー（2026-12-01 事件簿「主キーなき100人」） — * 人を集めるフォーム・名簿は、最初から1人を1行に見分ける一意のキー（メールアドレス）を必須にする。呼び名・ニックネームだけで人を同定する設計にしない。
+- L14372 出典: repo/portable-knowhow/19_一回にまとめる.md — <a id="rule-be31f7472edec6a1"></a>
+- L14392 使い方 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/matome-check.mjs］
+- L14404 出典: repo/portable-knowhow/20_止まった作業を台帳に入れる.md — <a id="rule-b21191f2cfd82bcd"></a>
+- L14419 止まった作業は必ず追いかけ台帳に載せる — <!-- end-rule-block --> ［手順: tools/ledger-open-item.mjs］
+- L14451 自動巡回（008 の check に内蔵） — <!-- end-rule-block --> ［手順: tools/followup-ledger.mjs, config/gb-reports-roots.json］
+- L14481 2026-12-02 金さん・追加 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L14491 出典: repo/portable-knowhow/20_聞く前にAIが先に探す.md — <a id="rule-275122859fdfdfdc"></a>
+- L14505 入力JSON — `question`・`targetType`（kim／staff／external）・`searchedPlaces`（探した場所）・`itemOwner`（…
+- L14511 失敗の型 — - 金さん本人の物（マイナンバー写し）を、持つはずのない社員に聞いた。
+- L14519 直し方 — Drive全体・Gmail・過去の会話・案件フォルダを先に探す。見つかれば聞かない。聞くのは実際に扱った人だけ。金さんには探した場所を添え、はい／いいえで答えら…
+- L14525 同期で消えない置き場所 — 絶対ルール区画は onboarding-sync が ONBOARDING.md の「### 🛑 絶対ルール」節から毎回作り直す。CLAUDE.md を直接編集…
+- L14537 出典: repo/portable-knowhow/21_LINEグループ送信の手順.md — <a id="rule-13e36436f3734dc4"></a>
+- L14555 出典: repo/portable-knowhow/22_自動進行宣言の台帳.md — <a id="rule-17b83d7b7df9857d"></a>
+- L14570 出典: repo/portable-knowhow/23_探す範囲を広げてから聞く.md — <a id="rule-f146d86bfea4f133"></a>
+- L14579 背景 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L14586 ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L14596 広げ方の表 — <!-- end-rule-block -->
+- L14618 探す場所の標準リスト（kim 2026-11-30 t1211u。共通ルールと委任文の両方に同文言を入れる） — - Beeper全チャット（LINE・Messenger・Discord・WhatsAppなど全サービス、個人・グループすべて）
+  - L14636 委任文テンプレート（探す場所の節。そのまま貼る） — <!-- end-rule-block -->
+- L14653 検査 — - 委任文に Beeper全チャット（全サービス・個人・グループ）が無ければ delegation-prompt-check が block。質問前に Beep… ［手順: tools/lib/search-widen-terms.mjs, tools/ask-self-search-check.mjs, tools/delegation-prompt-check.mjs］
+- L14661 再発事例：渋井シェアハウスWi-Fi（2026-11-30） — - 委任文に「忠岡・NTT西日本・フレッツ」だけを探す語として書き、百瀬さんへの質問送信と並行してよいと書いた。
+- L14669 探し終えるまで「ない」と言わない（2026-12-02 金さん） — <!-- end-rule-block -->
+- L14678 出典: repo/portable-knowhow/24_条件つき次の手を台帳に登録する.md — <a id="rule-ec872ae795fc544a"></a>
+- L14692 手順 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/followup-ledger.mjs］
+- L14703 再発事例 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: rules/followup-ledger.md］
+- L14714 出典: repo/portable-knowhow/24_確かめずに断定しない.md — <a id="rule-62adae7de6ae6e19"></a>
+- L14728 新ルール（全アカウント・全PC・全AI共通） — 1. 「できない」「ない」「届かない」「連絡手段がない」「見つからない」「わかりません」など否定の断定の前に、実物（受信記録・Beeper／LINE／Disco…
+- L14737 理由（ユーザー負担の軽視） — 確かめずに答えると、誤りを見つけて直す手間をユーザーに押しつけることになる。これはユーザーの負担を軽視する重大な誤りである。そのため、確かめずに答えた報告・委任…
+- L14743 検査が見るもの — - 否定・肯定の断定文に、同じ文か前後の文で「確認先（Beeper・Gmail・Drive・台帳・履歴など）＋確かめた動詞」、または `確かめた先:` `根拠:…
+- L14753 失敗の型と類例 — - 今回: 「ふわからグロボへ直接メッセージを送る道はありません」と確かめずに断定。実際は Beeper の Grok Bot チャット（chatID 781）…
+- L14763 直し方 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L14769 出典: repo/portable-knowhow/25_グロボは直接実行しない.md — <a id="rule-14ccaf247eb47d57"></a>
+- L14790 グロボがしてよいこと — <!-- end-rule-block -->
+- L14806 『急ぎ』の例外 — <!-- end-rule-block -->
+- L14818 見張りの仕組み — <!-- end-rule-block -->
+- L14830 なぜ（再発事例） — <!-- end-rule-block -->
+- L14842 他のAIへの依頼文に書くこと — <!-- end-rule-block -->
+- L14851 出典: repo/portable-knowhow/30_見回りで私的語による除外はしない.md — <a id="rule-226b17fcb8275c2f"></a>
+- L14873 出典: repo/portable-knowhow/31_連絡はふだんのチャットで.md — <a id="rule-8ab75fa7bf8b7868"></a>
+- L14894 出典: repo/portable-knowhow/32_保存ログインは全部試す.md — <a id="rule-7ec8e902d012f93f"></a>
+- L14913 出典: repo/portable-knowhow/33_採用関係はふわの見回りで拾わない.md — <a id="rule-e932b0f475fa0422"></a>
+- L14932 出典: repo/portable-knowhow/34_質問には最初の一文で答える.md — <a id="rule-795815ccb8c3f4e2"></a>
+- L14946 ルール（2026-11-30） — 1. 社員（社内の人）からの質問や困りごとには、返信の最初の一文でその質問に直接答える。長い返信や別の話題（お礼・別件の報告・あいさつ）で埋もれさせない。番号つ…
+- L14955 よい例・悪い例 — - 質問：「①会社のGoogleアカウントに入れない」
+- L14967 仕組み（機械の検査。2026-11-30 時点：送信前の検査は稼働、見回り・自動返信・台帳は別PRで追加中） — - 送信前：`node tools/pre-send-reply-check.mjs`（共通の送信前チェック）が、送信先と同じ相手がいる別チャット（直近24時間… ［手順: tools/pre-send-reply-check.mjs, tools/internal-pending-replies.mjs, config/staff-locations.json, tools/discord-autoreply.mjs］
+- L14978 補足：渡す資料は相手が開けるか先に確かめる（同じ事例から・2026-11-30） — - 社員に Google ドキュメント等を渡すとき、共有が会社ドメイン限定なら、相手が会社アカウントで開ける記録があるかを先に確かめる。記録が無い人（例：個人G…
+- L14985 再発事例（2026-11-30 なっちゃん・LINE chat 1116） — - 02:16 AI代理の長文依頼（約1,900字）。①「送付書を会社のGoogleアカウント @orgiast.jp で開いて印刷」。送付書は会社ドメイン限定…
+- L14994 出典: repo/portable-knowhow/35_社内連絡は30分以内に一次返事.md — <a id="rule-58a35b288db5014d"></a>
+- L15008 要点 — - 社内メンバーが金さん宛てに送った連絡は、見回りが拾ってから30分以内に「受け取った・次の動き・返す時刻」を返す。社外送信ではないので確認不要（既存ルール）。
+- L15017 再発事例（2026-12-01 佐藤優奈さん「kim代理AIはなんで返事しないの？」） — - 10:07 立替の確認、11:01 見積と返信文の確認、11:23 Beds24 への返信内容の質問が、12:33 まで受領の返事も返す時刻も無かった。
+- L15024 出典: repo/portable-knowhow/36_条件保持ルール.md — <a id="rule-100b5e2e7a5e4198"></a>
+- L15038 要点 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15048 気をつけること — - 「その場で」は聞いた直後の同じやり取りの中。あとでまとめて書く、覚えているから大丈夫、はこのルール違反。
+- L15058 再発事例（2026-12-01 LA旅行の便の組み直し） — - 金さんは「1/7は関空を20時以降に出発」と伝えていた。
+- L15065 出典: repo/portable-knowhow/37_見積サイト通知を全部拾う.md — <a id="rule-d0c3b71446be73a3"></a>
+- L15089 出典: repo/portable-knowhow/38_決まった社内連絡はその回に送る.md — <a id="rule-ff1cfe930d4f5a57"></a>
+- L15112 出典: repo/portable-knowhow/39_使用量制限の範囲と再開時刻.md — <a id="rule-851ac9dd4e993d38"></a>
+- L15126 出典: repo/portable-knowhow/40_長期的利益に照らして解釈する.md — <a id="rule-7e90ef01b4954052"></a>
+- L15135 決定 — <!-- end-rule-block -->
+- L15150 今回の失敗 — <!-- end-rule-block -->
+- L15160 過去の同種失敗 — <!-- end-rule-block -->
+- L15174 判定の使い方 — <!-- end-rule-block -->
+- L15187 出典: repo/portable-knowhow/41_ルールの正本と全AIへの配布.md — <a id="rule-d36c7933ab9c254e"></a>
+- L15208 全AIの定義 — <!-- end-rule-block -->
+- L15228 配るときの手順 — <!-- end-rule-block -->
+- L15242 金さんへの返事の前の点検（毎回） — <!-- end-rule-block -->
+- L15259 ふわの点検項目 — <!-- end-rule-block --> ［手順: rules/followup-ledger.md］
+- L15269 金さんの依頼の台帳 — <!-- end-rule-block --> ［手順: rules/followup-ledger.md］
+- L15285 出典: repo/portable-knowhow/hot.md — <a id="rule-0059428b355efcf9"></a>
+- L15299 最上位目標 — * 3社（オージャスト・東邦鋼業・Next Forward）合計の経常利益：来期3億円 → 再来年6億円 → 3年後10億円。実績として数えるのは入金または確定…
+- L15305 進行中 — * 第二の脳（このWiki）の Phase 2 パイロット：対象PCは 000 と 011。全台展開はパイロット結果を見て判断
+- L15312 直近の決定・ルール変更 — * [スケジュールの原則](#schedule-principles)を参照。
+- L15328 未解決 — * Priority Pass会員情報の更新（1143019287の紐付け）：帰国後に保存Googleログインを現行パスワードへ更新し、メールボックス経路で再開…
+- L15335 読み方 — * 詳細はこのフォルダの各ページ（01〜34）と README を参照。一般的なコーディング質問ではこのWikiを読まない
+- L15340 出典: repo/portable-knowhow/README.md — <a id="rule-2e15797a3fc7b786"></a>
+- L15362 ファイル一覧 — <!-- end-rule-block -->
+- L15407 追加・修正の方法 — <!-- end-rule-block --> ［手順: tools/portable-knowhow-push.mjs］
+- L15427 出典: repo/decisions/DEC-0001-adopt-commander-protocols.md — <a id="rule-9e2034b541b3788b"></a>
+- L15436 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15443 date — 2026-09-17
+- L15449 status(ACTIVE|SUPERSEDED) — ACTIVE
+- L15455 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15462 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15469 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15478 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15487 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15494 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15501 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15508 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15516 REVERSIBILITY(REVERSIBLE|PARTIALLY_REVERSIBLE|IRREVERSIBLE) — REVERSIBLE。`protocols/`と`tools/learning-ledger.mjs`を削除し、skillの追記節を戻せば元に戻る。 ［手順: protocols, tools/learning-ledger.mjs］
+- L15522 REVISIT_TRIGGER — - memory件数が1,500を超える。
+- L15530 RELATED — - 出典: AI廃人部 2026-09-16 第3回オフ会資料（著者: ふみちゃん＝多動な廃人掃除屋）
+- L15535 出典: repo/decisions/DEC-0002-r640-linux-guacamole.md — <a id="rule-24c85973df2cc982"></a>
+- L15544 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15551 date — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15560 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15567 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15574 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15584 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15593 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15600 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15607 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15614 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15623 REVERSIBILITY(REVERSIBLE|PARTIALLY_REVERSIBLE|IRREVERSIBLE) — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15630 REVISIT_TRIGGER — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15639 RELATED — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15646 出典: repo/decisions/DEC-0003-memoryserve-split.md — 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
+- L15652 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15663 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15670 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15677 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15686 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15696 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15703 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15710 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15718 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15726 REVERSIBILITY(REVERSIBLE|PARTIALLY_REVERSIBLE|IRREVERSIBLE) — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15733 REVISIT_TRIGGER — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15740 RELATED — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: docs/memory-share.md］
+- L15748 出典: repo/decisions/DEC-0004-warehouse-feedback-shared-form.md — 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
+- L15754 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15765 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15772 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15779 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール… ［手順: tools/feedback-kit/gas/INSTALL.md］
+- L15788 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15797 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15804 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15812 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15820 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15830 REVISIT_TRIGGER — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15838 RELATED — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/feedback-kit/gas/INSTALL.md］
+- L15846 出典: repo/decisions/DEC-0005-deadline-ledger.md — 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
+- L15852 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15859 date — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15868 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15875 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15882 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15891 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15900 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15907 WHY — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15916 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15925 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15935 出典: repo/decisions/DEC-0006-gemini4-hydrogen-orchestrator.md — <a id="rule-2762b8402a2dfe4c"></a>
+- L15944 decision_id — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15951 date — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L15958 status(PROPOSAL|ACTIVE|SUPERSEDED) — PROPOSAL
+- L15964 project — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15971 QUESTION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L15978 CONTEXT — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+  - L15984 Gemini 4 Hydrogen の位置付け — 2026-11-12 に Google がリリースした高速推論モデル。Gemini 4 Argon（前世代フロンティア）を AI Index で上回り（51 v…
+  - L15990 価格 — - 入力: $1.50/100万トークン（3.8 Flash の $0.75 の2倍だが、3.7/3.8 Flash 世代も同額帯）
+  - L15999 Gemini 4 ファミリー価格比較（2026-11-14 時点） — <!-- end-rule-block -->
+  - L16027 性能 — - Terminal-Bench 4.1: **57%**（3.8 Flash 18.2% から 3.1倍）
+  - L16036 Orchestrator モード（Carbon + Hydrogen） — Google Antigravity の新機能。Carbon（フロンティアモデル）が計画・判断を担当し、Hydrogen が実行を担当する動的切替方式。
+  - L16046 現状のオージャスト構成 — - model-router.mjs / provider-routing.mjs / routing-table.mjs: プロバイダ・モデルルーティング基盤
+  - L16057 ブース制作AIエージェントへの応用可能性 — - 展示会ブースの問い合わせ一次返信（reply-booth / reply-sponsor）
+- L16068 OPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+  - L16074 (a) Hydrogen を新レーンとして追加（推奨） — 既存の Gemini Flash 系レーンと並行で Hydrogen を追加し、コード生成・高速応答が必要なタスクから順次移行。
+  - L16091 (b) Orchestrator（Carbon + Hydrogen）を導入 — Google Antigravity の Orchestrator 機能を使い、複雑な依頼（見積・施工手順書生成等）は Carbon が計画、Hydrogen …
+  - L16108 (c) 既存のコード生成レーン（Codex / Gemini 3.8 Flash）を維持 — 新モデル導入は行わず、現状維持。
+  - L16120 (d) Gemini Hydrogen への全面置換 — 既存の Gemini Flash 系レーンをすべて Hydrogen に置き換える。
+- L16132 DECISION — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L16139 RECOMMENDATION — **(a) を先行実施し、成果を測定後に (b) へ拡大する。**
+- L16169 TRADE-OFF — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L16179 ASSUMPTIONS — > 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルール…
+- L16190 REVERSIBILITY — REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可能。Orchestrator 導入は Carbon API キー発行が必要だが、…
+- L16196 REVISIT_TRIGGER — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L16207 RELATED — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L16218 RULE — コスト最適化の 7 手順（AI運用プレイブック）に従い、Phase 1 実装前に現行 3.8 Flash のレーン別消費を実測する。ccusage または ex…
+- L16223 出典: repo/decisions/kim-decision-ledger.md — <a id="rule-a7f7d31367f46f22"></a>
+- L16252 決定一覧（2026-11-27 更新） — <!-- end-rule-block -->
+  - L16257 KIM-20261126-doda-campaign — dodaの有料掲載・キャンペーン — <!-- end-rule-block -->
+  - L16271 KIM-20261127-roudou-q1-q11 — 労働審判 令和8年（労）第135号 の11問 — <!-- end-rule-block -->
+  - L16294 KIM-20261126-nyugan-T6810 — 乳癌学会 T-6810 の振込 — <!-- end-rule-block -->
+  - L16306 KIM-20261125-kanbara-resign — 神原さんの契約再署名 — <!-- end-rule-block -->
+  - L16318 KIM-20261118-paid-plan-5000 — 上限プラン5,000円の有料案内 — <!-- end-rule-block -->
+- L16344 出典: repo/decisions/README.md — <a id="rule-94231a5d15e62a13"></a>
+- L16373 出典: repo/skills/autopilot/SKILL.md — <a id="rule-ce6c8c135e6df2b3"></a>
+- L16405 start — <!-- end-rule-block -->
+- L16417 tick（1周） — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
+- L16448 自動補充と Discord 通知 — <!-- end-rule-block --> ［手順: tools/llm-ask.mjs］
+- L16478 モデル規約 — <!-- end-rule-block --> ［手順: tools/fable-policy.mjs, tools/fable-policy.json, tools/llm-ask.mjs］
+- L16488 status / stop / pause / resume — <!-- end-rule-block -->
+- L16498 実行経路と復帰 — <!-- end-rule-block --> ［手順: tools/autopilot-run.mjs, tools/register-autopilot-task.ps1, tools/make-desktop-launcher.mjs］
+- L16534 出典: repo/skills/better-accessibility/SKILL.md — <a id="rule-97d193858c067149"></a>
+- L16556 1. 診断 — <!-- end-rule-block -->
+- L16572 2. 改善項目 — <!-- end-rule-block -->
+- L16590 3. 修正と再検証 — <!-- end-rule-block -->
+- L16601 出典: repo/skills/booth-kw-research/SKILL.md — <a id="rule-0dc5a92eec091fea"></a>
+- L16618 目的 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L16625 トリガー — - `/booth-kw-research` で起動
+- L16632 使用方法 — <!-- end-rule-block --> ［手順: skills/booth-kw-research/run.mjs］
+- L16656 使用条件 — - `node -e "require('node:http');require('node:https')"` が正常終了すること ［手順: tools/llm-ask.mjs］
+- L16664 処理内容 — <!-- end-rule-block --> ［手順: tools/llm-ask.mjs］
+  - L16669 Phase 1: 現状把握（サイトクロール） — 1. `run.mjs` が `process/phase1-crawl.mjs` を実行し、自社サイト + 競合サイトをクロール
+  - L16678 Phase 2: キーワード発掘・収集 — 5. Phase 1のクロール結果からキーワード候補を抽出
+  - L16687 Phase 3: 評価と優先順位付け — 9. `tools/llm-ask.mjs --kind classify` で各キーワードの検索意図を分類 ［手順: tools/llm-ask.mjs］
+  - L16696 Phase 4: コンテンツ提案生成 — 13. 優先キーワードのうち、自社サイトに未カバーのものを特定
+- L16706 出力 — <!-- end-rule-block -->
+- L16721 制約 — - `robots.txt` を遵守すること。禁止パスはクロールしない
+- L16730 監視・改善 — <!-- end-rule-block -->
+  - L16735 監視項目 — <!-- end-rule-block -->
+  - L16752 改善サイクル — <!-- end-rule-block -->
+  - L16766 既知の制約 — - GSC API/Keyword Plannerへのアクセスがない場合、検索ボリュームデータは代替手段に頼る
+- L16775 関連スキル — - `design-deck`: 可視化資料作成（提案書のスライド化）
+- L16780 出典: repo/skills/case/SKILL.md — <a id="rule-351f77d9bc7a6d55"></a> ［手順: tools/case-handoff.mjs］
+- L16801 出典: repo/skills/case-consult-sources/SKILL.md — <a id="rule-ec67525b064e63d3"></a>
+- L16818 厳守: 最初に inquiry-lookup を実行する — <!-- end-rule-block -->
+- L16835 参照順 — <!-- end-rule-block --> ［手順: tools/inquiry-lookup.mjs, tools/gmail-search.mjs, tools/discord-read-window.ps1］
+  - L16840 0. `node tools/inquiry-lookup.mjs <会社名|氏名>` を最初に実行する — <!-- end-rule-block --> ［手順: tools/gmail-search.mjs］
+  - L16854 0.1. 案件情報ハブを確認する — <!-- end-rule-block -->
+  - L16868 1. 案件フォルダの「📨外部連絡（メール・Discord・LINE）」Google Doc（最優先） — <!-- end-rule-block -->
+  - L16883 2. *** の Gmail — <!-- end-rule-block --> ［手順: tools/inquiry-lookup.mjs, tools/gmail-search.mjs］
+  - L16896 3. 制作アプリの Discord / LINE — <!-- end-rule-block -->
+  - L16908 3.5 案件のグループDM（Bot が入れない Discord グループDM）— 進捗の最新はここ — <!-- end-rule-block --> ［手順: tools/discord-read-window.ps1］
+  - L16927 4. Drive の案件フォルダ — <!-- end-rule-block -->
+  - L16938 5. 会議の録音・文字起こし（Plaud・tl;dv）— どの PC・どのアカウントでも読める — <!-- end-rule-block -->
+- L16952 必須チェック: システムまたは映像オペレーションを入れる案件だけの「障害時アナログ運営」（会社必須条件 ONBOARDING §2.12） — <!-- end-rule-block --> ［手順: playbooks/イベントシステム障害時アナログ運営.md］
+- L16970 必須チェック: 展示会ブースの「背面の見え方」（エスカレーター・階段の降り口） — <!-- end-rule-block -->
+- L16988 必須手順: 社内イベント百貨店（event-shop.jp）の問合せへの返信下書き — <!-- end-rule-block --> ［手順: tools/event-shop-reply-context.mjs, tools/seisaku-mail.mjs］
+- L17013 報告の型 — <!-- end-rule-block -->
+- L17029 禁止 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L17043 関連 — <!-- end-rule-block -->
+- L17054 出典: repo/skills/case-resume/SKILL.md — <a id="rule-4900cb51f85aefeb"></a> ［手順: tools/case-handoff.mjs］
+- L17080 出典: repo/skills/create-verification-skill/SKILL.md — <a id="rule-66b546450f766e25"></a>
+- L17102 概要 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios, docs/evidence/scenarios/expo-apply-booth-form.json］
+  - L17129 1. 検証シナリオの作成 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios］
+  - L17145 2. シナリオの妥当性検証 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios/expo-apply-booth-form.json］
+  - L17157 3. シナリオのリプレイ（dry-run） — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios/expo-apply-booth-form.json］
+  - L17169 4. フォームジャーニーマップの表示 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs, docs/evidence/scenarios/expo-apply-booth-form.json］
+  - L17181 5. 利用可能なシナリオ一覧 — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs］
+- L17193 検証シナリオの構造 — <!-- end-rule-block -->
+  - L17218 ステップ種別 — <!-- end-rule-block -->
+  - L17235 クレーム↔証拠マッピング（3軸） — <!-- end-rule-block -->
+- L17252 適用手順（変更時） — <!-- end-rule-block --> ［手順: tools/verification-scenario.mjs］
+- L17266 フィーチャー境界強制（importグラフ） — <!-- end-rule-block -->
+- L17302 期待効果 — <!-- end-rule-block -->
+- L17317 既存の関連スキル・ツール — <!-- end-rule-block --> ［手順: skills/deploy-verify/SKILL.md, docs/ai-news-x0012-verifiable-reproducible-workflow.md, tools/verification-scenario.mjs］
+- L17329 出典: repo/skills/daily-report/SKILL.md — <a id="rule-3c91596e51843e27"></a>
+- L17353 出力先 — <!-- end-rule-block -->
+- L17363 実行方法 — <!-- end-rule-block --> ［手順: tools/daily-report.mjs］
+  - L17368 手動 — <!-- end-rule-block -->
+  - L17376 自動（session-close 時） — <!-- end-rule-block --> ［手順: tools/daily-report.mjs］
+- L17394 出力形式 — <!-- end-rule-block -->
+- L17422 収集する情報 — <!-- end-rule-block -->
+- L17435 出典: repo/skills/deploy-verify/SKILL.md — <a id="rule-7f36c167b9bbc897"></a>
+- L17457 強制発火→結果取得の対応表 — | 動かしたもの | 強制発火 | 結果取得 |
+- L17469 UI 変更の2段検証（全プロジェクト必須） — - **Layer 1（ロジック層）**: `scripts/test-*.ts` で server fetch + client filter を Node …
+- L17476 頻出の罠 — - Supabase REST は **row cap 1000**: 結果 length がちょうど 1000 なら `.range()` paginatio…
+- L17485 母数照合（バッチ・移行・一括処理は必須） — <!-- end-rule-block -->
+- L17497 報告テンプレ（Layer 1/2 が空の報告は完了と見なさない） — <!-- end-rule-block -->
+- L17515 出典: repo/skills/design-deck/SKILL.md — <a id="rule-4a79db2657cb0601"></a> ［手順: skills/design-deck/pipeline］
+- L17539 0. 構成とデザイン規則を先に決める（毎回・指示がなくても行う／kim 2026-11-19） — <!-- end-rule-block -->
+- L17563 1. 対象と前提 — <!-- end-rule-block -->
+- L17578 2. 写真素材を集約・選別する — <!-- end-rule-block -->
+- L17592 2.5 ブース提案書には ChatGPT のパースを3案必ず入れる（kim 2026-10-24 指示・全案件） — <!-- end-rule-block --> ［手順: tools/booth-perse-gen.mjs］
+- L17629 3. pages.json を書く — <!-- end-rule-block -->
+- L17662 4. Gemini で文字なしビジュアルを作る — <!-- end-rule-block -->
+- L17689 5. Claude が HTML/CSS で組版する — <!-- end-rule-block -->
+- L17710 6. 全ページを目視する — <!-- end-rule-block --> ［手順: tools/pdf-page-check.mjs］
+- L17749 7. PDF と Drive — <!-- end-rule-block -->
+- L17759 8. 修正を正しい担当へ戻す — <!-- end-rule-block -->
+- L17771 出典: repo/skills/fleet-mail/SKILL.md — <a id="rule-e600135e6482801a"></a>
+- L17848 kim-PC ハブモード（設計 §11） — <!-- end-rule-block --> ［手順: tools/fleet-mail.mjs］
+- L17877 出典: repo/skills/gas-project-setup/SKILL.md — <a id="rule-37861e3af5d52b2d"></a> ［手順: rules/gas.md］
+- L17899 1. ローカル準備 — `.clasp.json` を必ずリポジトリに残す（clasp 統一ルール）。
+- L17909 2. 初回 push に含める4点セット（省略禁止） — 1. `Setup.gs` — `setupOnce()` 1つだけ。プロジェクト固有初期化（列追加・初回同期など「今すぐ走らせたい処理」も全部ここに畳む）+ …
+- L17918 2.5 不具合・要望フォームを必ず入れる（省略禁止） — 社員が使うアプリは投稿窓口が必須（ONBOARDING §2.11）。**`node tools/feedback-kit/install.mjs --app … ［手順: tools/feedback-kit/install.mjs, tools/feedback-kit/gas, tools/feedback-zero-registry.json, tools/feedback-kit/verify.mjs］
+- L17929 3. kim への依頼（1回だけ・4要素形式で） — - 直URL: `https://script.google.com/d/<SCRIPT_ID>/edit?authuser={開く人のメール}`（**auth…
+- L17938 4. 以降の実行（Claude 完結） — Drive MCP `create_file` で `cmd_<unique>.json` → 1分待ち → `read_file_content` で `re…
+- L17944 5. 機密値 — API キー等は Script Properties へ。コマンド JSON に含めない。別プロジェクトの Vercel env からの自動注入経路は clas…
+- L17949 出典: repo/skills/gemini-api-cli/SKILL.md — <a id="rule-54b70168cf4b533b"></a>
+- L17966 CLI vs SDK — <!-- end-rule-block -->
+- L17976 Install and auth — <!-- end-rule-block -->
+- L18006 Command structure — <!-- end-rule-block -->
+- L18046 Global flags — <!-- end-rule-block -->
+- L18068 Output — <!-- end-rule-block -->
+- L18083 Input — <!-- end-rule-block -->
+- L18099 Media, analysis, and transcription — <!-- end-rule-block -->
+- L18124 Managed agents and sandboxes — <!-- end-rule-block -->
+- L18159 Multi-turn and structured output — <!-- end-rule-block -->
+- L18200 オージャスト追記 — <!-- end-rule-block --> ［手順: tools/llm-ask.mjs］
+- L18219 出典: repo/skills/global-rule-rollout/SKILL.md — <a id="rule-1beef50c9e24ccc7"></a>
+- L18241 1. 既実装を先に確認する — <!-- end-rule-block -->
+- L18256 2. 組織指示の追記文を Google ドキュメントにする — <!-- end-rule-block -->
+- L18266 3. 未実装の変更だけを rules repo へ — <!-- end-rule-block -->
+- L18286 4. 各PCの同期を実測する — <!-- end-rule-block --> ［手順: scripts/drive-hub-sync.mjs］
+- L18305 出典: repo/skills/growi-fetch/SKILL.md — <a id="rule-0e07e8473229f717"></a>
+- L18322 厳守 1: WebFetch 禁止 — orgiast-manual.com は認証必須。Cookie/セッションを保持できない WebFetch は確実に失敗する。試行禁止。
+- L18328 厳守 2: Drive の Part を丸ごと読もうとしない — 全文は Drive に **Part01〜Part14**（2026-08-30 時点。今後増える）の Google Docs として置かれているが、
+- L18336 日常の使い方: status → search → get — <!-- end-rule-block -->
+- L18361 初回セットアップ — <!-- end-rule-block -->
+  - L18366 kim 環境（サービスアカウント鍵あり） — 全 Part を取得して索引を作り、**続けて索引を Drive ハブへ発行する**（他アカウント向け）。約 80 秒。
+  - L18376 他アカウント（鍵なし）— 索引を 2 ファイル取るだけ — **14 本すべてを落とす必要はない。** 索引だけ入れれば全 6,867 ページの検索がすぐ効く。
+- L18497 2. 全要素を実データで検証する — <!-- end-rule-block -->
+- L18519 3. 恒久策と人の1操作を具体化する — <!-- end-rule-block -->
+- L18538 4. 外部状態と拒否を正確に書く — <!-- end-rule-block -->
+- L18550 出典: repo/skills/makimono-search/SKILL.md — <a id="rule-0dfb051b9bb6af18"></a>
+- L18576 出典: repo/skills/meishi/SKILL.md — <a id="rule-7ffafc727e7beb2e"></a>
+- L18607 出典: repo/skills/meishi-order/SKILL.md — <a id="rule-f028530a9fe2f692"></a>
+- L18635 手順（この順番を守る） — <!-- end-rule-block -->
+- L18686 オプション — <!-- end-rule-block -->
+- L18700 exit 2 が出たら（未確認画面の構造を学ぶ設計） — <!-- end-rule-block --> ［手順: tools/meishi-order.mjs］
+- L18718 参考 — <!-- end-rule-block -->
+- L18737 出典: repo/skills/modern-web-guidance/SKILL.md — <a id="rule-c2942c3d734b444e"></a>
+- L18762 Primary Workflow — <!-- end-rule-block --> ［手順: skills/modern-web-guidance, skills］
+  - L18767 Step 1. Search Use Cases — <!-- end-rule-block --> ［手順: skills/modern-web-guidance, skills］
+  - L18801 Step 2. Retrieve Best Practices — <!-- end-rule-block -->
+  - L18823 Step 3. Verify Guidance Compliance — <!-- end-rule-block -->
+  - L18836 Step 4. Disclose Skill Usage — <!-- end-rule-block -->
+- L18850 Alternative flow: Modernize an existing codebase — <!-- end-rule-block -->
+- L18881 Using npx / pnpx — <!-- end-rule-block -->
+- L18891 Guidelines — <!-- end-rule-block -->
+- L18905 Interpreting Browser Support & Fallbacks — <!-- end-rule-block -->
+- L18916 出典: repo/skills/rebooth-customer-interview/SKILL.md — <a id="rule-e5bd1cb60dbca480"></a>
+- L18945 0. 見本の型を取る — <!-- end-rule-block -->
+- L18958 1. 一次ソースを特定する（case-consult-sources スキルの順で。既定アカウントの検索だけで「無い」と結論しない） — <!-- end-rule-block --> ［手順: tools/gmail-search.mjs］
+- L18973 2. 検証済み引用ブリーフを監督が作る（捏造防止の要） — <!-- end-rule-block -->
+- L18987 3. 記事と打診メールを Sonnet で起案する — <!-- end-rule-block -->
+  - L18999 打診メールのひな形 — <!-- end-rule-block -->
+- L19037 4. Google ドキュメント化と共有（Claude Docs・artifact は使わない） — <!-- end-rule-block --> ［手順: tools/gdoc-create.mjs, tools/lib/drive-auth.mjs］
+- L19050 5. 下書きは seisaku-team@ の Gmail に作る（送信は kim の OK 後） — <!-- end-rule-block --> ［手順: tools/gmail-draft.mjs, tools/gmail-search.mjs］
+- L19062 6. 報告 — <!-- end-rule-block --> ［手順: tools/kim-inbox.mjs］
+- L19081 出典: repo/skills/reply-check/SKILL.md — <a id="rule-4767acd2209915b0"></a> ［手順: tools/reply-queue.mjs, tools/reply-learning.mjs］
+- L19113 0. Discord は自動（kim の承認なし・2026-11-06 kim 指示） — <!-- end-rule-block --> ［手順: tools/discord-autoreply.mjs, tools/lib/trial-self-decline.mjs］
+- L19145 1. 収集（4チャネル並行。重い読み取りは Agent(model:"sonnet") に投げ、結果だけ受け取る） — <!-- end-rule-block --> ［手順: tools/reply-queue.mjs, tools/beeper-unreplied.mjs］
+- L19171 2. 返信案の作成と提示（チャットに表で出す） — <!-- end-rule-block --> ［手順: tools/reply-learning.mjs, tools/reply-queue.mjs］
+  - L19196 返信案を作る前の必須チェック（2026-10-23 の事故から） — - **相手が日程を出していたら、まずその日程をカレンダーで照合する**。空いていれば、その枠を承諾する返信にする。こちらから候補を出すのは、相手の候補が全部ふ…
+- L19205 3. kim の返事を記録する（修正は必ず最終文を保存） — <!-- end-rule-block --> ［手順: tools/reply-queue.mjs］
+- L19225 4. 送信（kim が OK と言った番号だけ） — <!-- end-rule-block --> ［手順: tools/reply-queue.mjs, tools/beeper-send.mjs］
+- L19258 5. 学習ループと精度（夜間に自動） — <!-- end-rule-block --> ［手順: tools/reply-learning.mjs］
+- L19269 出典: repo/skills/requirements-freeze/SKILL.md — <a id="rule-a8ebd504bd96e0c4"></a>
+- L19286 Phase 0 — 凍結原則 — <!-- end-rule-block -->
+- L19301 Phase 1 — 一問一答ヒアリング — <!-- end-rule-block -->
+- L19324 Phase 2 — 3案 + 推奨案 — <!-- end-rule-block -->
+- L19348 Phase 3 — 実装手順書を md で出力 — <!-- end-rule-block --> ［手順: docs/plans, protocols/HANDOFF.md］
+- L19388 Phase 4 — 承認後 — <!-- end-rule-block -->
+- L19398 移植性 — <!-- end-rule-block -->
+- L19407 出典: repo/skills/rules-sync/SKILL.md — <a id="rule-b309067c0c5c12f9"></a>
+- L19430 前提となる Drive MCP 制約 — - **ファイル本文の取得は必ず `download_file_content`（base64 → デコード）を使う**。`read_file_content`…
+- L19440 モード判定 — - 「取り込み / 最新化 / 同期して」→ **pull**
+- L19447 pull（全アカウント共通） — 1. `search_files parentId='***' and title contains 'manifest'` → modifiedTime 最新… ［手順: tools/hub-push.mjs, rules, skills］
+- L19464 merge（管理者 = kim 環境のみ） — 1. knowledge-inbox を parentId 検索 → 最新の `knowledge-merged.json`（台帳）に載っていないファイルを列挙 ［手順: rules, skills, protocols/INTAKE-TWO-AXES.md, tools/hub-push.mjs］
+- L19475 注意 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L19482 出典: repo/skills/schema/SKILL.md — <a id="rule-7e73068f43d11461"></a>
+- L19504 1. 対応スキーマ — <!-- end-rule-block -->
+- L19522 2. 実装手順 — <!-- end-rule-block -->
+- L19535 3. 禁止・注意 — <!-- end-rule-block -->
+- L19548 出典: repo/skills/seo-audit/SKILL.md — <a id="rule-8876f86bc591f8f2"></a>
+- L19570 1. 診断項目 — <!-- end-rule-block -->
+- L19586 2. 改善提案 — <!-- end-rule-block -->
+- L19600 3. 検証 — <!-- end-rule-block -->
+- L19609 出典: repo/skills/session/SKILL.md — <a id="rule-06f339ca4ed5897f"></a>
+- L19649 出典: repo/skills/session-close/SKILL.md — <a id="rule-4b52fc659d9de7cc"></a>
+- L19673 1. 成果を3行で要約 — <!-- end-rule-block -->
+- L19685 2. 未コミット差分の確認 — <!-- end-rule-block -->
+- L19696 2.5 着手印の解放 — <!-- end-rule-block -->
+- L19708 2.6 予定の書き出し（schedule-autopilot） — <!-- end-rule-block --> ［手順: rules/schedule-autopilot.md］
+- L19719 3. memory へ永続化 — <!-- end-rule-block --> ［手順: protocols/DECISION-TEMPLATE.md, decisions/README.md］
+  - L19731 学びの台帳（3回ルール） — <!-- end-rule-block -->
+  - L19744 重要判断の記録 — <!-- end-rule-block --> ［手順: protocols/DECISION-TEMPLATE.md, decisions/README.md］
+- L19755 3.5 成功した手作業手順を playbook へ追記 — <!-- end-rule-block --> ［手順: playbooks］
+- L19769 4. マキモノへ出品（再利用できる知見だけ・全自動） — <!-- end-rule-block -->
+- L19809 4.5 kim-inbox 未回収の引き継ぎ — <!-- end-rule-block -->
+- L19819 4.6 条件つき次の手（「AしたらB」）の確認（必須） — <!-- end-rule-block -->
+- L19829 5. 残TODO を列挙 — <!-- end-rule-block --> ［手順: tools/case-handoff.mjs］
+- L19845 6. 引き継ぎを `~/.claude/next-session.md` に書き出す — <!-- end-rule-block --> ［手順: tools/next-session-rotate.mjs］
+- L19899 7. セッションを一覧から自動で消す（`/clear` は不要） — <!-- end-rule-block -->
+  - L19924 7.1 終わり方は「誰が・何を・どの順で」を3行で出す（絶対ルール） — <!-- end-rule-block -->
+- L19961 8. 次のセッションは自動で立ち上がる（user に「新しいセッションを開いて」と言わない） — <!-- end-rule-block --> ［手順: tools/next-session-launch.mjs, tools/close-session.mjs, tools/knowledge-lock.mjs］
+- L20027 出典: repo/skills/session-start/SKILL.md — <a id="rule-bc19193015f628ce"></a>
+- L20054 0. 最優先: イベント百貨店の問合せを拾う（引き継ぎより先） — <!-- end-rule-block -->
+- L20069 1. 引き継ぎを読む — <!-- end-rule-block -->
+- L20082 1.5 実装提案が先頭にある場合 — <!-- end-rule-block --> ［手順: tools/codex-do.mjs, tools/pr-merge.mjs, tools/proposal-session.mjs］
+- L20101 1.6 日中と夜間の切り分け（kim 2026-11-19） — <!-- end-rule-block -->
+- L20116 2. 目的を1件に確定する — <!-- end-rule-block --> ［手順: tools/next-actions.mjs］
+- L20144 3. 完了条件を先に決める — <!-- end-rule-block -->
+- L20157 4. 分解して委譲する — <!-- end-rule-block -->
+- L20169 5. 着手する — <!-- end-rule-block -->
+- L20195 出典: repo/skills/session-triage/SKILL.md — <a id="rule-94afc69d4b717296"></a>
+- L20212 通常はユーザーが打つ必要はない（自動提示） — SessionStart フックが**1日1回、勝手に🔴上位5件を注入**する。
+- L20219 まず作り置きを読む（トークン0・待ち時間0） — 毎晩の夜間バッチが `~/.claude/session-triage.md` に完成形を書き出している。
+- L20227 再生成 — - `--llm` は Groq（激安・並列）で「完了/未完了の判定＋次の1アクション」を出す。**キーワードだけの判定は誤検出が多いので原則 --llm を付…
+- L20244 自動クローズ済みの扱い — 7日以上放置のセッションは夜間バッチ（`tools/session-auto-close.mjs`）が非破壊で自動クローズし、引き継ぎは `~/.claude/… ［手順: tools/session-auto-close.mjs］
+- L20251 提示のしかた — - 🔴要対応 を上から、1件 = 「タイトル / 何日前 / 次の1アクション / 再開コマンド」の4点だけ。長い引用はしない
+- L20260 注意 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L20268 出典: repo/skills/share-knowledge/SKILL.md — <a id="rule-5882aea33245375d"></a>
+- L20295 手順 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: protocols/INTAKE-TWO-AXES.md］
+- L20307 投稿フォーマット — <!-- end-rule-block --> ［手順: rules/gas.md, skills］
+- L20325 書いてはいけないもの — - 機密値（API キー / トークン / パスワード / 接続文字列）— 「Script Properties の X から読む」等の間接表現にする
+- L20332 出典: repo/skills/site-prelaunch-check/SKILL.md — <a id="rule-b9357f6ab667b1cc"></a>
+- L20371 書く内容の決まり — <!-- end-rule-block -->
+- L20384 25項目 — <!-- end-rule-block -->
+- L20393 出典: repo/skills/transitions-ui/SKILL.md — <a id="rule-2370e0549cc1ee3a"></a>
+- L20410 目的 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L20417 使用条件 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L20426 トランジション一覧（Free／オージャスト適用可能） — <!-- end-rule-block -->
+- L20469 モーショントークン（CSS変数体系） — <!-- end-rule-block -->
+- L20510 アクセシビリティ — <!-- end-rule-block -->
+  - L20534 1. ブースサイズ選択のカードリサイズ — <!-- end-rule-block -->
+  - L20558 2. 申込完了のチェックマーク — <!-- end-rule-block -->
+  - L20577 3. 3D tilt ブースプレビュー — <!-- end-rule-block -->
+- L20596 出力 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L20605 AIエージェントへの指示 — <!-- end-rule-block -->
+- L20619 出典: repo/skills/used-shopping/SKILL.md — <a id="rule-fc4a5981725348f6"></a>
+- L20636 原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L20644 検索 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools］
+- L20656 候補の出し方 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L20665 互換性 — - 出品ページで確認してから推奨。例: サーバー用メモリは RDIMM / Registered / ECC Reg のみ、UDIMM・SO-DIMM 不可。容…
+- L20672 出品ページの確認 — - WebFetch でヤフオク・PayPayフリマ・メルカリ・ラクマの個別ページは取れる。
+- L20678 出典: repo/skills/vercel-react-best-practices/SKILL.md — <a id="rule-2391b2206680ed42"></a>
+- L20712 2. 改善手順 — <!-- end-rule-block -->
+- L20727 3. 展示会特化の注意点 — <!-- end-rule-block -->
+- L20738 出典: repo/skills/video-credit-saver/SKILL.md — <a id="rule-a0b3d42514d4f838"></a>
+- L20765 原理 — <!-- end-rule-block -->
+- L20784 ワークフロー — <!-- end-rule-block -->
+- L20801 前提条件 — <!-- end-rule-block -->
+  - L20813 利用可能なプロバイダ（価格順・安い順） — <!-- end-rule-block -->
+- L20839 オージャストでの試し方（ブース紹介動画） — <!-- end-rule-block -->
+  - L20844 検証シナリオ — <!-- end-rule-block -->
+  - L20854 Step 1: Seedance 2.5 で 480p Draft を生成 — <!-- end-rule-block -->
+  - L20885 Step 2: Kling 4.0 で 1080p にアップスケール — <!-- end-rule-block -->
+  - L20915 Step 3: クレジット比較 — <!-- end-rule-block -->
+- L20934 注意事項 — <!-- end-rule-block -->
+- L20947 検証完了条件 — <!-- end-rule-block -->
+- L20961 参考リンク — <!-- end-rule-block -->
+- L20973 出典: repo/skills/web-design-guidelines/SKILL.md — <a id="rule-6f6963621669861e"></a>
+- L20995 1. 点検項目 — <!-- end-rule-block -->
+- L21009 2. 診断方法 — <!-- end-rule-block -->
+- L21021 3. 改善案の提示 — <!-- end-rule-block -->
+- L21035 4. 検証 — <!-- end-rule-block -->
+- L21044 出典: repo/skills/web-perf/SKILL.md — <a id="rule-0c6be6fd8eae0841"></a>
+- L21066 1. 診断実行 — <!-- end-rule-block -->
+- L21078 2. 診断結果の報告 — <!-- end-rule-block -->
+- L21091 3. 改善案 — <!-- end-rule-block -->
+- L21107 出典: repo/skills/web-quality-audit/SKILL.md — <a id="rule-eb2c13726b1062b0"></a>
+- L21129 1. 監査項目 — <!-- end-rule-block -->
+- L21146 2. 監査実施手順 — <!-- end-rule-block -->
+- L21159 3. 報告と改善 — <!-- end-rule-block -->
+- L21170 出典: repo/skills/workbuddy-screenshot/SKILL.md — <a id="rule-3136f8c35886d715"></a>
+  - L21206 Step 1: WorkBuddy 起動とモデル選択 — <!-- end-rule-block -->
+  - L21221 Step 2: テンプレートとエージェント選択 — <!-- end-rule-block -->
+  - L21235 Step 3: プロンプト投入 — <!-- end-rule-block -->
+  - L21297 Step 4: 生成実行 — <!-- end-rule-block -->
+  - L21310 Step 5: レビュー — <!-- end-rule-block -->
+  - L21332 Step 6: エクスポート — <!-- end-rule-block -->
+- L21344 オージャスト向けプロンプトバリエーション — <!-- end-rule-block --> ［手順: tools/screenshot-website-builder.mjs］
+  - L21349 展示会ブース提案LP — <!-- end-rule-block -->
+  - L21369 イベント詳細ページ — <!-- end-rule-block -->
+  - L21383 施工実績ギャラリー — <!-- end-rule-block --> ［手順: tools/screenshot-website-builder.mjs］
+- L21409 サンプル — <!-- end-rule-block -->
+- L21422 出典: repo/skills/wp-performance/SKILL.md — <a id="rule-734bf1dc4db650d0"></a>
+- L21466 3. 注意 — <!-- end-rule-block -->
+- L21477 出典: 014/.claude/CLAUDE.md — <a id="rule-4475c86b3773f44f"></a>
+- L21597 AIでできる作業を kim に渡さない（kim 2026-11-26 厳命・全PC全アカウント・絶対） — <!-- end-rule-block --> ［手順: decisions/kim-decision-ledger.md, tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json］
+  - L21625 🛑 絶対ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21628 人の手間はAIの効率より優先 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: decisions/kim-decision-ledger.md］
+  - L21635 1.1 自動化・手渡しの原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21641 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21644 要望は根本から直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21647 副作用・影響は報告で終わらせず、その場で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json, docs/kim-inbox.md］
+  - L21669 送信の終わり方ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21679 1.2 根本診断と依頼の根拠 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21682 1.3 GASの管理と実行（§1.3〜1.4） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: rules/gas.md］
+  - L21687 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/gdoc-publish.mjs］
+  - L21693 1.6 設定とhook（§1.6〜1.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21696 1.8〜1.10 プロジェクト立ち上げ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21699 1.11 DWDとアカウント所有権（§1.11〜1.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21704 1.13 トークン効率 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21708 1.13.1 effortLevelと品質 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21712 1.14 permission mode と安全装置 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21715 1.15 自律進行・セッション引継ぎ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21719 案件の引き継ぎ（全アカウント共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21723 1.16 Fableの用途制限 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21726 1.17 Codexへの実装委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21731 1.18 監督と実行レーン — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: config/ai-key-owners.json］
+  - L21736 1.18.2 Grok Bot にブラウザ実操作を委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21739 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lane-doctor.mjs］
+  - L21744 1.19 マキモノとハイブリッド企画書 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21747 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21750 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21753 1.20 auto mode classifier と共存する Bash 規約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21756 1.21 司令塔プロトコルの差分運用 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md］
+  - L21759 1.22 事故は型で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21762 2.1 データ・文書・外部ツール（§2.1〜2.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21769 2.8 AI費用・夜間処理・無人運転 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lib/change-gate.mjs］
+  - L21774 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L21776 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/followup-ledger.mjs］
+- L21798 全AIの定義 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L21815 配るときの手順 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L21825 今夜確定したルール — 1. 金さんからの依頼は、受けた時点で全部、依頼追跡台帳に書く。台帳: https://docs.google.com/spreadsheets/d/1-aTe…
+- L21834 金さんへの返事の前の点検（毎回） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L21844 ふわの点検項目 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L21855 出典: 014/.claude/orgiast-mission.md — 参照: [共通項目 230867538f6bb7d0](#rule-230867538f6bb7d0)
+- L21874 出典: 014/.claude/projects/C--Users-USER--claude-nightly-repo/memory/MEMORY.md — <a id="rule-31e77b2b70035124"></a>
+- L21883 出典: 014/.claude/projects/C--Users-USER--claude-nightly-repo/memory/feedback-grobo-redispatch-instructions-in-gb-reports.md — <a id="rule-9194a0db9ae61127"></a>
+- L21914 出典: 014/.claude/projects/C--Users-USER/memory/MEMORY.md — <a id="rule-7956c483e3271996"></a>
+- L22093 出典: 014/.claude/projects/C--Users-USER/memory/feedback-cheap-lane-research-fabricates-require-evidence.md — <a id="rule-ced9cc1626253c0e"></a>
+- L22135 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L22141 出典: 014/.claude/projects/C--Users-USER/memory/feedback-cheap-lane-truncates-next-session.md — <a id="rule-a05c907f4ff06dcf"></a>
+- L22172 出典: 014/.claude/projects/C--Users-USER/memory/feedback-cheap-lane-writes-sjis-body.md — <a id="rule-0dda722cf4194c32"></a>
+- L22199 出典: 014/.claude/projects/C--Users-USER/memory/feedback-hourly-check-auto-progress-ledger-before-claiming.md — <a id="rule-b164d7e4b06fe5a7"></a>
+- L22231 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L22237 出典: 014/.claude/projects/C--Users-USER/memory/fleet-mail-display-artifact-cleaned-1123.md — <a id="rule-7c2b234bc1d70b3a"></a>
+- L22275 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L22281 出典: 014/.claude/projects/d--CLAUDE-md--/memory/MEMORY.md — <a id="rule-41c06652e6c2c55b"></a>
+- L22362 出典: 014/.claude/projects/d--CLAUDE-md--/memory/approval-request-must-include-deliverable-urls.md — <a id="rule-c4bb640664535c14"></a>
+- L22393 出典: 014/.claude/projects/d--CLAUDE-md--/memory/booth-perse-dual-provider-no-fallback.md — <a id="rule-9b8efddf83161ec6"></a> ［手順: tools/booth-perse-gen.mjs］
+- L22424 出典: 014/.claude/projects/d--CLAUDE-md--/memory/booth-proposal-must-use-knowledge-equipment-height.md — <a id="rule-73a5978bf5f29632"></a>
+- L22460 出典: 014/.claude/projects/d--CLAUDE-md--/memory/booth-proposal-output-pdf-not-html-artifact.md — <a id="rule-62d04af47af1d638"></a> ［手順: tools/drive-upload.mjs, tools/pdf-page-check.mjs］
+- L22498 出典: 014/.claude/projects/d--CLAUDE-md--/memory/case-resume-check-newer-handover-doc.md — <a id="rule-4f914719ebd750d2"></a>
+- L22529 出典: 014/.claude/projects/d--CLAUDE-md--/memory/clasp-vercel-login-launch-browser-claude-side.md — <a id="rule-d19353777338bf3b"></a>
+- L22564 出典: 014/.claude/projects/d--CLAUDE-md--/memory/codex-do-origin-unattended-is-for-unattended-only.md — <a id="rule-b96eba8d184ca02f"></a> ［手順: tools/codex-do.mjs］
+- L22595 出典: 014/.claude/projects/d--CLAUDE-md--/memory/customer-reply-not-blocked-by-internal-check.md — <a id="rule-bad17ea2f13bfca3"></a>
+- L22622 出典: 014/.claude/projects/d--CLAUDE-md--/memory/delete-approval-reply-example-wording.md — <a id="rule-2d5dd7ba7d344a35"></a> ［手順: tools/lib/approval-evidence.mjs］
+- L22657 出典: 014/.claude/projects/d--CLAUDE-md--/memory/deliverable-gate-approval-block-false-positive.md — <a id="rule-39e81d9f880f56a8"></a> ［手順: tools/deliverable-drive-link-gate.mjs］
+- L22688 出典: 014/.claude/projects/d--CLAUDE-md--/memory/designer-fee-read-all-tabs-first.md — <a id="rule-d755f13ea4a7259c"></a>
+- L22719 出典: 014/.claude/projects/d--CLAUDE-md--/memory/gmail-draft-relay-size-and-quote-secretary-url.md — <a id="rule-ce57350d7d732460"></a> ［手順: tools/gmail-draft.mjs］
+- L22758 出典: 014/.claude/projects/d--CLAUDE-md--/memory/intra-turn-progress-updates.md — <a id="rule-f0ba4a62007de52a"></a>
+- L22803 出典: 014/.claude/projects/d--CLAUDE-md--/memory/kim-silence-1h-push-notify.md — <a id="rule-fc4deef02c8842c0"></a>
+- L22830 出典: 014/.claude/projects/d--CLAUDE-md--/memory/lane-repair-check-duplicate-before-delegate.md — <a id="rule-389a0cc08a122667"></a>
+- L22874 出典: 014/.claude/projects/d--CLAUDE-md--/memory/lnb-share-default-viewers.md — <a id="rule-3defb691dfd2556a"></a>
+- L22913 出典: 014/.claude/projects/d--CLAUDE-md--/memory/login-friction-handle-on-claude-side.md — <a id="rule-171a99ff50eacdf6"></a>
+- L22943 出典: 014/.claude/projects/d--CLAUDE-md--/memory/no-bonus-word-to-contractors.md — <a id="rule-8ed853e7747e8754"></a>
+- L22970 出典: 014/.claude/projects/d--CLAUDE-md--/memory/no-manual-credential-before-fleet.md — <a id="rule-444c815e6309713b"></a>
+- L23009 出典: 014/.claude/projects/d--CLAUDE-md--/memory/progress-auto-report-root-cause.md — <a id="rule-4851b9fc73ee98ac"></a>
+- L23043 出典: 014/.claude/projects/d--CLAUDE-md--/memory/proposal-price-reconcile-before-send.md — <a id="rule-0fbfdac4a745d6d7"></a>
+- L23071 出典: 014/.claude/projects/d--CLAUDE-md--/memory/proposal-three-evidence-and-rationale.md — <a id="rule-d4a090bf39fdbaf9"></a>
+- L23112 出典: 014/.claude/projects/d--CLAUDE-md--/memory/satou-confirm-dm-candidate-slots-and-human-only.md — <a id="rule-12535fb0900ec483"></a>
+- L23151 出典: 014/.claude/projects/d--CLAUDE-md--/memory/sent-pdf-broken-images-check.md — <a id="rule-64adf217f8b26f1a"></a>
+- L23187 出典: 014/.claude/projects/d--CLAUDE-md--/memory/solve-gate-deadlocks-in-place.md — <a id="rule-54c74609dc125408"></a> ［手順: tools/lane-repair-log.mjs］
+- L23218 出典: 014/.claude/rules/session-status.md — <a id="rule-d69360ac29a7aabd"></a>
+- L23249 出典: 014/.claude/skills/autopilot/SKILL.md — 参照: [共通項目 ce6c8c135e6df2b3](#rule-ce6c8c135e6df2b3)
+- L23312 出典: 014/.claude/skills/better-accessibility/SKILL.md — 参照: [共通項目 97d193858c067149](#rule-97d193858c067149)
+- L23333 出典: 014/.claude/skills/booth-kw-research/SKILL.md — 参照: [共通項目 0dc5a92eec091fea](#rule-0dc5a92eec091fea)
+- L23384 出典: 014/.claude/skills/case-consult-sources/SKILL.md — 参照: [共通項目 ec67525b064e63d3](#rule-ec67525b064e63d3)
+- L23465 出典: 014/.claude/skills/case-resume/SKILL.md — 参照: [共通項目 4900cb51f85aefeb](#rule-4900cb51f85aefeb)
+- L23476 出典: 014/.claude/skills/case/SKILL.md — 参照: [共通項目 351f77d9bc7a6d55](#rule-351f77d9bc7a6d55)
+- L23485 出典: 014/.claude/skills/create-verification-skill/SKILL.md — 参照: [共通項目 66b546450f766e25](#rule-66b546450f766e25)
+- L23558 出典: 014/.claude/skills/daily-report/SKILL.md — 参照: [共通項目 3c91596e51843e27](#rule-3c91596e51843e27)
+- L23587 出典: 014/.claude/skills/deploy-verify/SKILL.md — 参照: [共通項目 7f36c167b9bbc897](#rule-7f36c167b9bbc897)
+- L23610 出典: 014/.claude/skills/design-deck/SKILL.md — 参照: [共通項目 4a79db2657cb0601](#rule-4a79db2657cb0601)
+- L23695 出典: 014/.claude/skills/fleet-mail/SKILL.md — 参照: [共通項目 e600135e6482801a](#rule-e600135e6482801a)
+- L23736 出典: 014/.claude/skills/gas-project-setup/SKILL.md — 参照: [共通項目 37861e3af5d52b2d](#rule-37861e3af5d52b2d)
+- L23759 出典: 014/.claude/skills/gemini-api-cli/SKILL.md — 参照: [共通項目 54b70168cf4b533b](#rule-54b70168cf4b533b)
+- L23834 出典: 014/.claude/skills/global-rule-rollout/SKILL.md — 参照: [共通項目 1beef50c9e24ccc7](#rule-1beef50c9e24ccc7)
+- L23869 出典: 014/.claude/skills/growi-fetch/SKILL.md — 参照: [共通項目 0e07e8473229f717](#rule-0e07e8473229f717)
+- L23894 出典: 014/.claude/skills/handoff-report/SKILL.md — 参照: [共通項目 d1cc7b41be65c32c](#rule-d1cc7b41be65c32c)
+- L23929 出典: 014/.claude/skills/makimono-search/SKILL.md — 参照: [共通項目 0dfb051b9bb6af18](#rule-0dfb051b9bb6af18)
+- L23938 出典: 014/.claude/skills/meishi-order/SKILL.md — 参照: [共通項目 f028530a9fe2f692](#rule-f028530a9fe2f692)
+- L23983 出典: 014/.claude/skills/meishi/SKILL.md — 参照: [共通項目 7ffafc727e7beb2e](#rule-7ffafc727e7beb2e)
+- L23994 出典: 014/.claude/skills/modern-web-guidance/SKILL.md — 参照: [共通項目 c2942c3d734b444e](#rule-c2942c3d734b444e)
+- L24053 出典: 014/.claude/skills/rebooth-customer-interview/SKILL.md — 参照: [共通項目 e5bd1cb60dbca480](#rule-e5bd1cb60dbca480)
+- L24100 出典: 014/.claude/skills/reply-check/SKILL.md — 参照: [共通項目 4767acd2209915b0](#rule-4767acd2209915b0)
+- L24157 出典: 014/.claude/skills/requirements-freeze/SKILL.md — 参照: [共通項目 a8ebd504bd96e0c4](#rule-a8ebd504bd96e0c4)
+- L24202 出典: 014/.claude/skills/rules-sync/SKILL.md — 参照: [共通項目 b309067c0c5c12f9](#rule-b309067c0c5c12f9)
+- L24221 出典: 014/.claude/skills/schema/SKILL.md — 参照: [共通項目 7e73068f43d11461](#rule-7e73068f43d11461)
+- L24242 出典: 014/.claude/skills/seo-audit/SKILL.md — 参照: [共通項目 8876f86bc591f8f2](#rule-8876f86bc591f8f2)
+- L24263 出典: 014/.claude/skills/session-close/SKILL.md — 参照: [共通項目 4b52fc659d9de7cc](#rule-4b52fc659d9de7cc)
+- L24364 出典: 014/.claude/skills/session-start/SKILL.md — 参照: [共通項目 bc19193015f628ce](#rule-bc19193015f628ce)
+- L24417 出典: 014/.claude/skills/session-triage/SKILL.md — 参照: [共通項目 94afc69d4b717296](#rule-94afc69d4b717296)
+- L24438 出典: 014/.claude/skills/session/SKILL.md — 参照: [共通項目 06f339ca4ed5897f](#rule-06f339ca4ed5897f)
+- L24453 出典: 014/.claude/skills/share-knowledge/SKILL.md — 参照: [共通項目 5882aea33245375d](#rule-5882aea33245375d)
+- L24470 出典: 014/.claude/skills/site-prelaunch-check/SKILL.md — 参照: [共通項目 b9357f6ab667b1cc](#rule-b9357f6ab667b1cc)
+- L24491 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md — <a id="rule-a02a92a18b416f05"></a>
+- L24520 What the person can see — <!-- end-rule-block -->
+- L24535 Sign-ins persist, and they are the person's — <!-- end-rule-block -->
+- L24545 Tabs — <!-- end-rule-block -->
+- L24555 Loading via ToolSearch — <!-- end-rule-block -->
+- L24565 Reading pages — <!-- end-rule-block -->
+- L24575 Site approvals, blocked sites, and request_access — <!-- end-rule-block -->
+- L24590 What the built-in browser cannot open — <!-- end-rule-block -->
+- L24600 When the built-in browser cannot be reached — <!-- end-rule-block -->
+- L24609 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/canvas-design/SKILL.md — <a id="rule-4b36e8616328e6c0"></a>
+- L24639 DESIGN PHILOSOPHY CREATION — <!-- end-rule-block -->
+  - L24652 THE CRITICAL UNDERSTANDING — - What is received: Some subtle input or instructions by the user that should be…
+  - L24672 HOW TO GENERATE A VISUAL PHILOSOPHY — <!-- end-rule-block -->
+  - L24710 PHILOSOPHY EXAMPLES — <!-- end-rule-block -->
+  - L24755 ESSENTIAL PRINCIPLES — - **VISUAL PHILOSOPHY**: Create an aesthetic worldview to be expressed through d…
+- L24773 DEDUCING THE SUBTLE REFERENCE — <!-- end-rule-block -->
+- L24796 CANVAS CREATION — <!-- end-rule-block -->
+- L24843 FINAL STEP — <!-- end-rule-block -->
+- L24863 MULTI-PAGE OPTION — <!-- end-rule-block -->
+- L24872 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md — <a id="rule-952f54aa1d4c0ddd"></a>
+- L24901 Loading the tools — <!-- end-rule-block -->
+- L24923 Starting a session: tab context first, then a new tab — <!-- end-rule-block -->
+- L24940 Site permissions — <!-- end-rule-block -->
+- L24950 Recording a GIF — <!-- end-rule-block -->
+- L24960 Reading console output — <!-- end-rule-block -->
+- L24970 Alerts and dialogs — <!-- end-rule-block -->
+- L24992 Staying on task, and when to stop — <!-- end-rule-block -->
+- L25015 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md — <a id="rule-be27084fb753c78d"></a>
+- L25039 Turning computer use on from a chat — <!-- end-rule-block -->
+- L25056 Separate filesystems — <!-- end-rule-block -->
+- L25066 Pick the right tool for the app — <!-- end-rule-block -->
+- L25088 Background tools and full-screen tools — <!-- end-rule-block -->
+- L25124 Look before asserting — <!-- end-rule-block -->
+- L25141 Access flow — <!-- end-rule-block -->
+- L25151 Tiered apps — <!-- end-rule-block -->
+- L25173 Link safety — <!-- end-rule-block -->
+- L25191 Financial actions — <!-- end-rule-block -->
+- L25200 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/deep-research/SKILL.md — <a id="rule-ea8e52ebb768f381"></a>
+- L25217 Your Role — <!-- end-rule-block -->
+- L25232 Process — <!-- end-rule-block -->
+  - L25248 1. [If necessary] Ask the user follow up questions — <!-- end-rule-block -->
+  - L25271 2. Choose a title for this research and create its directories — <!-- end-rule-block -->
+  - L25299 3. Decompose the user's query to determine subagent count — <!-- end-rule-block -->
+  - L25325 4. Spawn foreground research subagents (in parallel) — <!-- end-rule-block -->
+  - L25403 5. [If absolutely necessary] Conduct one additional round of research — <!-- end-rule-block -->
+  - L25418 6. Spawn foreground report writer subagent — <!-- end-rule-block -->
+  - L25446 7. Deliver report to user — <!-- end-rule-block -->
+- L25455 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/docs/SKILL.md — <a id="rule-b3a924f3f05a7bec"></a>
+- L25471 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/docx/SKILL.md — <a id="rule-a9db32ccde5b8854"></a>
+- L25513 Fitting a page limit — <!-- end-rule-block -->
+- L25523 Creating with docx-js — gotchas — <!-- end-rule-block -->
+- L25549 Verify the output — <!-- end-rule-block -->
+- L25574 Editing existing documents — <!-- end-rule-block -->
+- L25627 Comments — <!-- end-rule-block -->
+- L25654 Dependencies — <!-- end-rule-block -->
+- L25663 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/google-workspace/SKILL.md — <a id="rule-6ed1614375f961bd"></a>
+- L25685 Read the reference before you touch the file — <!-- end-rule-block -->
+- L25704 1. Check the connectors before you start — <!-- end-rule-block -->
+- L25737 2. Rules for every file — <!-- end-rule-block -->
+- L25758 3. Drive, for all three apps — <!-- end-rule-block -->
+- L25771 4. Helper scripts — <!-- end-rule-block --> ［手順: scripts］
+- L25801 5. Common failures across apps — <!-- end-rule-block -->
+- L25824 6. What the connectors can't do — <!-- end-rule-block -->
+- L25846 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/import-memory/SKILL.md — <a id="rule-ad78c229432acdb5"></a>
+- L25868 Ground rules — read these first — <!-- end-rule-block -->
+- L25908 Flow — <!-- end-rule-block -->
+- L26000 Edge cases — <!-- end-rule-block -->
+- L26011 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/kanri-kantokusha-kakuninsho/SKILL.md — <a id="rule-f8eb04e67f7eb683"></a>
+- L26038 社内ルール（管理監督者になった人の扱い） — <!-- end-rule-block -->
+- L26060 参照ファイル（Google Drive） — <!-- end-rule-block -->
+  - L26080 1. 条件を集める — <!-- end-rule-block -->
+  - L26132 2. 内容チェック（作成前に伝える） — <!-- end-rule-block -->
+  - L26149 3. 作成 — <!-- end-rule-block -->
+  - L26192 4. 検証と報告 — <!-- end-rule-block -->
+  - L26225 5. 金さんの内容確認 — <!-- end-rule-block -->
+  - L26237 6. 本人へ共有 — <!-- end-rule-block -->
+  - L26288 7. 記入完了の確認とロック — <!-- end-rule-block -->
+- L26313 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/mcp-builder/SKILL.md — <a id="rule-a12324a81b4eef78"></a>
+- L26331 Overview — <!-- end-rule-block -->
+- L26348 🚀 High-Level Workflow — <!-- end-rule-block -->
+  - L26358 Phase 1: Deep Research and Planning — <!-- end-rule-block -->
+    - L26363 1.1 Understand Modern MCP Design — <!-- end-rule-block -->
+    - L26392 1.2 Study MCP Protocol Documentation — <!-- end-rule-block -->
+    - L26420 1.3 Study Framework Documentation — <!-- end-rule-block -->
+    - L26478 1.4 Plan Your Implementation — <!-- end-rule-block -->
+  - L26497 Phase 2: Implementation — <!-- end-rule-block -->
+    - L26502 2.1 Set Up Project Structure — <!-- end-rule-block -->
+    - L26514 2.2 Implement Core Infrastructure — <!-- end-rule-block -->
+    - L26528 2.3 Implement Tools — <!-- end-rule-block -->
+  - L26582 Phase 3: Review and Test — <!-- end-rule-block -->
+    - L26587 3.1 Code Quality — <!-- end-rule-block -->
+    - L26601 3.2 Build and Test — <!-- end-rule-block -->
+  - L26628 Phase 4: Create Evaluations — <!-- end-rule-block -->
+    - L26643 4.1 Understand Evaluation Purpose — <!-- end-rule-block -->
+    - L26653 4.2 Create 10 Evaluation Questions — <!-- end-rule-block -->
+    - L26671 4.3 Evaluation Requirements — <!-- end-rule-block -->
+    - L26687 4.4 Output Format — <!-- end-rule-block -->
+- L26717 📚 Documentation Library — <!-- end-rule-block -->
+  - L26727 Core MCP Documentation (Load First) — - **MCP Protocol**: Start with sitemap at `https://modelcontextprotocol.io/sitem…
+  - L26739 SDK Documentation (Load During Phase 1/2) — - **Python SDK**: Fetch from `https://raw.githubusercontent.com/modelcontextprot…
+  - L26747 Language-Specific Implementation Guides (Load During Phase 2) — - [🐍 Python Implementation Guide](./reference/python_mcp_server.md) - Complete P…
+  - L26775 Evaluation Guide (Load During Phase 4) — - [✅ Evaluation Guide](./reference/evaluation.md) - Complete evaluation creation…
+- L26785 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/morning/SKILL.md — <a id="rule-48ba0e6331cfe5f4"></a>
+- L26797 Context — <!-- end-rule-block -->
+- L26812 Setup — <!-- end-rule-block -->
+- L26822 Gather — <!-- end-rule-block -->
+- L26885 Sort — <!-- end-rule-block -->
+- L26905 Write — <!-- end-rule-block -->
+  - L26920 Visual anchor — <!-- end-rule-block -->
+  - L26957 Important things — <!-- end-rule-block -->
+  - L26989 Sections — <!-- end-rule-block -->
+  - L26999 The button — <!-- end-rule-block -->
+- L27033 Build — <!-- end-rule-block -->
+- L27077 Verify — <!-- end-rule-block -->
+- L27087 Voice — <!-- end-rule-block -->
+- L27097 Design — <!-- end-rule-block -->
+- L27128 Ground rules — <!-- end-rule-block -->
+- L27139 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/orgiast-mitsumori/SKILL.md — <a id="rule-0c2e317e0b042c20"></a>
+- L27166 このスキルの使い所 — <!-- end-rule-block -->
+- L27184 絶対遵守の前提 — <!-- end-rule-block -->
+- L27198 明細作成ルール（内容面） — <!-- end-rule-block -->
+  - L27208 進行ディレクターを立てる案件は、基本イベントセットを必ず計上する — <!-- end-rule-block -->
+  - L27269 複数プラン作成時の共通チェック — <!-- end-rule-block -->
+- L27282 基本ワークフロー — <!-- end-rule-block -->
+  - L27287 STEP 0｜ヒアリング（AskUserQuestionツールを使う） — <!-- end-rule-block -->
+  - L27305 STEP 1｜作業用ブラウザに接続 — <!-- end-rule-block -->
+  - L27321 STEP 2｜見積テンプレストックからテンプレート選択 — <!-- end-rule-block -->
+  - L27335 STEP 3｜入力データの準備と貼付 — <!-- end-rule-block -->
+    - L27340 リピート案件（最速パス） — <!-- end-rule-block -->
+    - L27363 新規案件 — <!-- end-rule-block -->
+  - L27403 STEP 4｜Cmd+V経由の入力（IME回避の重要tips） — <!-- end-rule-block -->
+  - L27431 STEP 5｜GASボタンを順番に実行 — <!-- end-rule-block -->
+    - L27441 5-1. 51行目「登録」ボタン — - 座標の目安：`(99, 478)` 付近の紫色ボタン
+    - L27451 5-2. 51行目「更新」ボタン — - 座標の目安：`(99, 547)` 付近のグレーボタン
+    - L27458 5-3. 52行目「実施計画書と提出フォーマット作成＆予算管理に追加」ボタン — - 座標の目安：`(280, 612)` 付近
+  - L27469 STEP 6｜拡張メニュー → トリガー更新 — <!-- end-rule-block -->
+  - L27479 STEP 7｜実施計画書のsetteiシート設定 — <!-- end-rule-block -->
+  - L27493 STEP 8｜権限変更はユーザーへ依頼（Claude側では実行しない） — <!-- end-rule-block -->
+  - L27512 STEP 9｜完成報告メッセージを用意 — <!-- end-rule-block -->
+- L27544 よくあるトラブルと対処 — <!-- end-rule-block -->
+- L27565 利用ツール一覧 — <!-- end-rule-block -->
+- L27584 詳細リファレンス — <!-- end-rule-block -->
+- L27600 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/pdf/SKILL.md — <a id="rule-7fe82aac92ae29e3"></a>
+- L27625 Quick Start — <!-- end-rule-block -->
+- L27646 Python Libraries — <!-- end-rule-block -->
+  - L27651 pypdf - Basic Operations — <!-- end-rule-block -->
+    - L27656 Merge PDFs — <!-- end-rule-block -->
+    - L27673 Split PDF — <!-- end-rule-block -->
+    - L27686 Extract Metadata — <!-- end-rule-block -->
+    - L27699 Rotate Pages — <!-- end-rule-block -->
+  - L27715 pdfplumber - Text and Table Extraction — <!-- end-rule-block -->
+    - L27720 Extract Text with Layout — <!-- end-rule-block -->
+    - L27733 Extract Tables — <!-- end-rule-block -->
+    - L27747 Advanced Table Extraction — <!-- end-rule-block -->
+  - L27769 reportlab - Create PDFs — <!-- end-rule-block -->
+    - L27774 Basic PDF Creation — <!-- end-rule-block -->
+    - L27796 Create PDF with Multiple Pages — <!-- end-rule-block -->
+    - L27826 Subscripts and Superscripts — <!-- end-rule-block -->
+- L27858 Command-Line Tools — <!-- end-rule-block -->
+  - L27863 pdftotext (poppler-utils) — <!-- end-rule-block -->
+  - L27878 qpdf — <!-- end-rule-block -->
+  - L27897 pdftk (if available) — <!-- end-rule-block -->
+- L27912 Common Tasks — <!-- end-rule-block -->
+  - L27917 Extract Text from Scanned PDFs — <!-- end-rule-block -->
+  - L27939 Add Watermark — <!-- end-rule-block -->
+  - L27961 Extract Images — <!-- end-rule-block -->
+  - L27972 Password Protection — <!-- end-rule-block -->
+- L27992 Quick Reference — <!-- end-rule-block -->
+- L28011 Next Steps — <!-- end-rule-block -->
+- L28023 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/pptx/SKILL.md — <a id="rule-75594d4491bee3e2"></a>
+- L28060 Scripts — <!-- end-rule-block -->
+- L28083 Creating with pptxgenjs — gotchas — <!-- end-rule-block -->
+  - L28118 Structured decks — <!-- end-rule-block -->
+- L28139 Editing existing decks and templates — <!-- end-rule-block -->
+- L28184 Deck content and flow — <!-- end-rule-block -->
+- L28199 Design Ideas — <!-- end-rule-block -->
+  - L28209 Before Starting — <!-- end-rule-block -->
+  - L28222 Color Palettes — <!-- end-rule-block -->
+  - L28248 For Each Slide — <!-- end-rule-block -->
+  - L28282 Typography — <!-- end-rule-block -->
+  - L28311 Spacing — <!-- end-rule-block -->
+  - L28323 Avoid (Common Mistakes) — <!-- end-rule-block -->
+- L28348 QA (Required) — <!-- end-rule-block -->
+  - L28358 Content QA (required) — <!-- end-rule-block -->
+  - L28392 File QA (required) — <!-- end-rule-block -->
+  - L28427 Visual QA (required) — <!-- end-rule-block -->
+- L28455 Converting to Images — <!-- end-rule-block -->
+- L28491 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/skill-creator/SKILL.md — <a id="rule-8c1511b968ee28b6"></a>
+- L28556 Communicating with the user — <!-- end-rule-block -->
+- L28584 Creating a skill — <!-- end-rule-block --> ［手順: scripts］
+  - L28589 Capture Intent — <!-- end-rule-block -->
+  - L28607 Interview and Research — <!-- end-rule-block -->
+  - L28622 Write the SKILL.md — <!-- end-rule-block -->
+  - L28640 Skill Writing Guide — <!-- end-rule-block --> ［手順: scripts］
+    - L28645 Anatomy of a Skill — <!-- end-rule-block --> ［手順: scripts］
+    - L28664 Progressive Disclosure — <!-- end-rule-block -->
+    - L28704 Principle of Lack of Surprise — <!-- end-rule-block -->
+    - L28714 Writing Patterns — <!-- end-rule-block -->
+  - L28748 Writing Style — <!-- end-rule-block -->
+  - L28758 Test Cases — <!-- end-rule-block -->
+- L28797 Running and evaluating test cases — <!-- end-rule-block -->
+  - L28835 Step 1: Spawn all runs (with-skill AND baseline) in the same turn — <!-- end-rule-block -->
+  - L28890 Step 2: While runs are in progress, draft assertions — <!-- end-rule-block -->
+  - L28920 Step 3: As runs complete, capture timing data — <!-- end-rule-block -->
+  - L28946 Step 4: Grade, aggregate, and launch the viewer — <!-- end-rule-block -->
+  - L29005 What the user sees in the viewer — <!-- end-rule-block -->
+  - L29031 Step 5: Read the feedback — <!-- end-rule-block -->
+- L29074 Improving the skill — <!-- end-rule-block --> ［手順: scripts］
+  - L29084 How to think about improvements — <!-- end-rule-block --> ［手順: scripts］
+  - L29114 The iteration loop — <!-- end-rule-block -->
+- L29143 Advanced: Blind comparison — <!-- end-rule-block -->
+- L29160 Description Optimization — <!-- end-rule-block -->
+  - L29170 Step 1: Generate trigger eval queries — <!-- end-rule-block -->
+  - L29220 Step 2: Review with user — <!-- end-rule-block -->
+  - L29247 Step 3: Run the optimization loop — <!-- end-rule-block -->
+  - L29289 How skill triggering works — <!-- end-rule-block -->
+  - L29304 Step 4: Apply the result — <!-- end-rule-block -->
+  - L29316 Package and Present (only if a file-delivery tool is available) — <!-- end-rule-block -->
+- L29340 Claude.ai-specific instructions — <!-- end-rule-block -->
+- L29396 Cowork-Specific Instructions — <!-- end-rule-block -->
+- L29419 Reference files — <!-- end-rule-block -->
+- L29470 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/xlsx/SKILL.md — <a id="rule-90ef8c5690eeb8df"></a>
+- L29505 Requirements for every output — <!-- end-rule-block -->
+- L29521 Recalculate (mandatory whenever the file contains formulas) — <!-- end-rule-block -->
+- L29569 Choosing formulas that survive verification — <!-- end-rule-block -->
+- L29588 openpyxl gotchas — <!-- end-rule-block -->
+- L29610 Financial models — <!-- end-rule-block -->
+- L29648 出典: 014/.claude/skills/transitions-ui/SKILL.md — 参照: [共通項目 2370e0549cc1ee3a](#rule-2370e0549cc1ee3a)
+- L29695 出典: 014/.claude/skills/used-shopping/SKILL.md — 参照: [共通項目 fc4a5981725348f6](#rule-fc4a5981725348f6)
+- L29712 出典: 014/.claude/skills/vercel-react-best-practices/SKILL.md — 参照: [共通項目 2391b2206680ed42](#rule-2391b2206680ed42)
+- L29733 出典: 014/.claude/skills/video-credit-saver/SKILL.md — 参照: [共通項目 a0b3d42514d4f838](#rule-a0b3d42514d4f838)
+- L29798 出典: 014/.claude/skills/web-design-guidelines/SKILL.md — 参照: [共通項目 6f6963621669861e](#rule-6f6963621669861e)
+- L29823 出典: 014/.claude/skills/web-perf/SKILL.md — 参照: [共通項目 0c6be6fd8eae0841](#rule-0c6be6fd8eae0841)
+- L29848 出典: 014/.claude/skills/web-quality-audit/SKILL.md — 参照: [共通項目 eb2c13726b1062b0](#rule-eb2c13726b1062b0)
+- L29869 出典: 014/.claude/skills/workbuddy-screenshot/SKILL.md — 参照: [共通項目 3136f8c35886d715](#rule-3136f8c35886d715)
+- L29936 出典: 014/.claude/skills/wp-performance/SKILL.md — 参照: [共通項目 734bf1dc4db650d0](#rule-734bf1dc4db650d0)
+- L29957 出典: 014/.codex/AGENTS.md — 参照: [共通項目 4475c86b3773f44f](#rule-4475c86b3773f44f)
+- L30054 出典: 014/.gemini/GEMINI.md — 参照: [共通項目 4475c86b3773f44f](#rule-4475c86b3773f44f)
+- L30151 出典: 000-draft/RULES-MASTER-v2.md — <a id="rule-3ffb4cc0ad00c779"></a>
+- L30160 0. 最上位の原則（迷ったらここ） — | # | ルール | 確かめ方 | ［手順: docs/interpret-by-long-term-profit-scenario-tests.md］
+- L30171 1. 役割分担と起動 — | # | ルール | 確かめ方 |
+- L30186 2. 承認が要るもの — | # | ルール | 確かめ方 | ［手順: tools/send-context-check.mjs, config/internal-senders.json］
+- L30199 3. 探し方と制限 — | # | ルール | 確かめ方 |
+- L30211 4. 送信手順（社内・社外とも） — | # | ルール | 確かめ方 |
+- L30221 5. 金さんへの報告 — | # | ルール | 確かめ方 |
+- L30231 6. このルール自体の運用 — - 委任文の先頭には、この正本の0〜4章の要約（20行以内）を必ず入れる。グロボの brief テンプレートにも入れる。
+- L30240 7. 他の調査・直しとの整合（食い違ったら下を優先） — - GB-345（自作の制限の原因調査: gaprofit-audit-0124 ほか）の結論が出たら、1-4・1-6・3-5 をその結論に合わせて直す。それま…
+- L30247 出典: pr3130-1f01b50f/CLAUDE.md.template — 参照: [共通項目 354531b89337e707](#rule-354531b89337e707) ［手順: decisions/kim-decision-ledger.md, tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json］
+  - L30276 🛑 絶対ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30279 人の手間はAIの効率より優先 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: decisions/kim-decision-ledger.md］
+  - L30286 1.1 自動化・手渡しの原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30292 削減していいのは Claude のコストだけ。user の往復は削減の対価にしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30295 要望は根本から直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30298 副作用・影響は報告で終わらせず、その場で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/access-doctor.mjs, tools/kim-inbox.mjs, config/kim-discord-allowlist.json, docs/kim-inbox.md］
+  - L30320 送信の終わり方ルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30330 1.2 根本診断と依頼の根拠 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30333 1.3 GASの管理と実行（§1.3〜1.4） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: rules/gas.md］
+  - L30338 1.5 URL・名前・自己完結した手順（§1.5〜1.5.3） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/gdoc-publish.mjs］
+  - L30344 1.6 設定とhook（§1.6〜1.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30347 1.8〜1.10 プロジェクト立ち上げ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30350 1.11 DWDとアカウント所有権（§1.11〜1.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30355 1.13 トークン効率 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30359 1.13.1 effortLevelと品質 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30363 1.14 permission mode と安全装置 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30366 1.15 自律進行・セッション引継ぎ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30370 案件の引き継ぎ（全アカウント共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30374 1.16 Fableの用途制限 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30377 1.17 Codexへの実装委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30382 1.18 監督と実行レーン — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: config/ai-key-owners.json］
+  - L30387 1.18.2 Grok Bot にブラウザ実操作を委譲 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30390 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lane-doctor.mjs］
+  - L30395 1.19 マキモノとハイブリッド企画書 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30398 1.19.1 「ChatGPTでデザインして」と言われたら Claude が上書きしない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30401 1.19.2 ハイブリッド企画書（Claude組版 × Gemini写真 × Genspark配置） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30404 1.20 auto mode classifier と共存する Bash 規約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30407 1.21 司令塔プロトコルの差分運用 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: protocols/HANDOFF.md, protocols/DECISION-TEMPLATE.md］
+  - L30410 1.22 事故は型で直す — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30413 2.1 データ・文書・外部ツール（§2.1〜2.7） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30420 2.8 AI費用・夜間処理・無人運転 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/lib/change-gate.mjs］
+  - L30425 2.9 Drive・共通知識・社内アプリ・イベント（§2.9〜2.12） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L30427 3.0 自動取込・巡回・自己更新（§3.0〜3.0.5） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/followup-ledger.mjs］
+- L30442 出典: pr3130-1f01b50f/ONBOARDING.md — 参照: [共通項目 38f9798ccf442768](#rule-38f9798ccf442768)
+- L31735 出典: pr3130-1f01b50f/tools/claude-md-followup.md — <a id="rule-c93f0c8964db1b0b"></a> ［手順: tools/followup-ledger.mjs］
+- L31748 出典: 014/.claude/orgiast-onboarding.md — 参照: [共通項目 38f9798ccf442768](#rule-38f9798ccf442768)
+- L33039 出典: 014/.claude/shared-memory/MEMORY.md — <a id="rule-79475a8bb9e882e4"></a> ［手順: tools/lib/kim-operated.mjs］
+- L33078 出典: 014/.claude/shared-memory/codex-do-no-fallback-still-cheap-first.md — <a id="rule-eafc5f658a24c4e2"></a> ［手順: tools/codex-do.mjs］
+- L33111 出典: 014/.claude/shared-memory/feedback-019-queue-approvals-before-tool-limit.md — <a id="rule-814800fb7f5dced8"></a> ［手順: tools/close-session.mjs, tools/auto-progress.mjs, tools/cheap-code.mjs, tools/codex-do.mjs］
+- L33166 出典: 014/.claude/shared-memory/feedback-account-facts-from-local-oauth.md — <a id="rule-9b0345e37fc289d6"></a>
+- L33199 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33205 出典: 014/.claude/shared-memory/feedback-admin-console-ops-route-via-fleet-mail.md — <a id="rule-656da034406b00f7"></a> ［手順: tools/fleet-mail.mjs］
+- L33244 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33250 出典: 014/.claude/shared-memory/feedback-all-mail-from-seisaku-team.md — <a id="rule-f2e7a7f7eeb3c7fe"></a>
+- L33282 出典: 014/.claude/shared-memory/feedback-always-respond-in-japanese.md — <a id="rule-22381a965330156a"></a>
+- L33312 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33318 出典: 014/.claude/shared-memory/feedback-announce-only-this-change.md — <a id="rule-b9554cd9c3f230b7"></a>
+- L33351 出典: 014/.claude/shared-memory/feedback-approval-as-gmail-draft.md — <a id="rule-1d1267b419109e38"></a> ［手順: tools/drive-share.mjs, tools/gmail-draft.mjs, tools/gmail-search.mjs］
+- L33384 出典: 014/.claude/shared-memory/feedback-ask-one-plain-question-when-context-lost.md — <a id="rule-3fbdc70c647de7d3"></a>
+- L33423 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33429 出典: 014/.claude/shared-memory/feedback-auto-add-meeting-url-to-calendar.md — <a id="rule-9c3dc93daa4ff28d"></a>
+- L33477 出典: 014/.claude/shared-memory/feedback-auto-progress-check-runs-in-cmd-not-grep.md — <a id="rule-c9551b3772fb6c43"></a> ［手順: tools/auto-progress.mjs］
+- L33506 出典: 014/.claude/shared-memory/feedback-autosession-target-repo-mismatch.md — <a id="rule-d93b3a7c84a001a1"></a> ［手順: docs］
+- L33555 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33561 出典: 014/.claude/shared-memory/feedback-backup-pwsh7-long-path.md — <a id="rule-7388c2344f1a6691"></a>
+- L33594 出典: 014/.claude/shared-memory/feedback-banner-quality-standard.md — <a id="rule-9ef71ac2c49f5548"></a>
+- L33643 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33649 出典: 014/.claude/shared-memory/feedback-bash-heredoc-backslash-collapse.md — <a id="rule-88119b05e779c53d"></a>
+- L33692 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33698 出典: 014/.claude/shared-memory/feedback-booth-mail-cc-shirakawa.md — <a id="rule-72236ac8f9386e64"></a> ［手順: tools/gmail-draft.mjs］
+- L33733 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33739 出典: 014/.claude/shared-memory/feedback-booth-perse-chatgpt-designs.md — <a id="rule-9394ec482b6be6b6"></a>
+- L33777 出典: 014/.claude/shared-memory/feedback-booth-perse-height-needs-geometry-base.md — <a id="rule-cdb96c4acbe1bc8b"></a>
+- L33809 出典: 014/.claude/shared-memory/feedback-booth-proposal-height-3m6-and-bright.md — <a id="rule-eb42f33735183707"></a> ［手順: tools/booth-perse-gen.mjs］
+- L33844 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L33850 出典: 014/.claude/shared-memory/feedback-cafe-report-include-sales-handover.md — <a id="rule-b84b904169e02dcf"></a>
+- L33882 出典: 014/.claude/shared-memory/feedback-calendar-naming-rules.md — <a id="rule-2c81f3a243eae226"></a>
+- L33938 出典: 014/.claude/shared-memory/feedback-case-master-edit-ai-account.md — <a id="rule-91dd03457319f78c"></a>
+- L33967 出典: 014/.claude/shared-memory/feedback-cdn-cache-fools-prod-verification.md — <a id="rule-096e112ec43f1d39"></a>
+- L34003 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34009 出典: 014/.claude/shared-memory/feedback-cheap-ai-ci-fix-review-safety-hooks-and-ci-env-leak.md — <a id="rule-e9198833896b84c4"></a>
+- L34045 出典: 014/.claude/shared-memory/feedback-cheap-ai-small-tasks-not-codex.md — <a id="rule-c85b432431856013"></a>
+- L34084 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34090 出典: 014/.claude/shared-memory/feedback-check-codex-prompts-before-claiming-todo.md — <a id="rule-be7451838e5599b1"></a>
+- L34123 出典: 014/.claude/shared-memory/feedback-check-grokbot-ledger-before-manual-request.md — <a id="rule-e9fb5c5d2bef7983"></a>
+- L34167 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34173 出典: 014/.claude/shared-memory/feedback-check-parallel-fix-prs-before-delegating.md — <a id="rule-550875dcdc0293f3"></a>
+- L34207 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34213 出典: 014/.claude/shared-memory/feedback-check-upstream-before-implementing.md — <a id="rule-abef49024b29295a"></a> ［手順: skills, docs, tools/register-hooks.mjs］
+- L34263 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34269 出典: 014/.claude/shared-memory/feedback-checklist-booth-location-all-cases.md — <a id="rule-9ae6b1b560a4bea7"></a>
+- L34312 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34318 出典: 014/.claude/shared-memory/feedback-clasp-token-creates-drive-docs.md — <a id="rule-859315b2bcf9e774"></a>
+- L34350 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34356 出典: 014/.claude/shared-memory/feedback-closed-ledger-vs-reopened-wait-title.md — <a id="rule-7bfa47fe7c28cf53"></a>
+- L34388 出典: 014/.claude/shared-memory/feedback-codex-do-deepseek-exit3-but-committed.md — <a id="rule-0a8f41702ed7c666"></a>
+- L34421 出典: 014/.claude/shared-memory/feedback-codex-do-irreversible-word-in-prohibitions.md — <a id="rule-54496971a77c7191"></a>
+- L34463 出典: 014/.claude/shared-memory/feedback-codex-do-llm-fallback-fabricates.md — <a id="rule-71fef1cecdf171a6"></a> ［手順: tools/codex-do.mjs］
+- L34520 出典: 014/.claude/shared-memory/feedback-codex-do-no-help-flag-launches-codex.md — <a id="rule-cd3c834c6dd37968"></a> ［手順: tools/codex-do.mjs, tools/cheap-code.mjs］
+- L34552 出典: 014/.claude/shared-memory/feedback-codex-rescue-classification-verify.md — <a id="rule-ae9668529593cb06"></a>
+- L34584 出典: 014/.claude/shared-memory/feedback-codex-reset-button-is-purchase.md — <a id="rule-9f8d0c6d46cf79f1"></a> ［手順: tools/lib/quota-windows.mjs］
+- L34616 出典: 014/.claude/shared-memory/feedback-codex-strips-budget-caps-when-removing-limits.md — <a id="rule-60c6b9b849887750"></a>
+- L34678 出典: 014/.claude/shared-memory/feedback-codex-upload-script-rerun-duplicates.md — <a id="rule-6af562f27950bd16"></a> ［手順: tools/lib/gws-proxy.mjs］
+- L34716 出典: 014/.claude/shared-memory/feedback-codex-worktree-cannot-commit.md — <a id="rule-710151b1ef1d6d01"></a>
+- L34750 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34756 出典: 014/.claude/shared-memory/feedback-colleague-share-dm-short.md — <a id="rule-00a47696e38da796"></a>
+- L34793 出典: 014/.claude/shared-memory/feedback-commit-author-blocks-vercel-deploy.md — <a id="rule-862dd5d269b24e8d"></a>
+- L34842 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34848 出典: 014/.claude/shared-memory/feedback-construction-manual-modules.md — <a id="rule-86d76959efabfd02"></a>
+- L34894 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34900 出典: 014/.claude/shared-memory/feedback-cr-pc-gdoc-publish-and-ops-delegation.md — <a id="rule-52464590975aabb0"></a> ［手順: tools/gdoc-publish.mjs, tools/codex-do.mjs］
+- L34932 出典: 014/.claude/shared-memory/feedback-dated-followup-use-auto-session.md — <a id="rule-5b8cac87206b44f3"></a>
+- L34958 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L34964 出典: 014/.claude/shared-memory/feedback-deadline-push-not-stop.md — <a id="rule-409dd3ee10dc0fdd"></a>
+- L35024 出典: 014/.claude/shared-memory/feedback-deepseek-rewrites-test-expectations.md — <a id="rule-8a3066fadeabd6a0"></a>
+- L35052 出典: 014/.claude/shared-memory/feedback-director-line-group-invite-bot.md — <a id="rule-52c7d97e87137740"></a>
+- L35081 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35087 出典: 014/.claude/shared-memory/feedback-discord-dm-2000-char-truncation.md — <a id="rule-94f398c558ffacbe"></a>
+- L35126 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35132 出典: 014/.claude/shared-memory/feedback-discord-dm-redacts-secrets-silently.md — <a id="rule-012474771ce47707"></a>
+- L35168 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35174 出典: 014/.claude/shared-memory/feedback-discord-posts-require-here.md — <a id="rule-cdc75d9c47eea6e7"></a>
+- L35211 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35217 出典: 014/.claude/shared-memory/feedback-done-marker-shape-drift.md — <a id="rule-0f16fc0eeb17cbcb"></a> ［手順: tools/auto-session.test.mjs］
+- L35266 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35272 出典: 014/.claude/shared-memory/feedback-drive-fulltext-stale-for-gas.md — <a id="rule-52a061f513f98a6f"></a>
+- L35305 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35311 出典: 014/.claude/shared-memory/feedback-dropbox-transfer-fetch.md — <a id="rule-ada045efa8b1431d"></a>
+- L35353 出典: 014/.claude/shared-memory/feedback-e2e-no-mutate-prod-shared-state.md — <a id="rule-6bf042be0543676a"></a>
+- L35390 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35396 出典: 014/.claude/shared-memory/feedback-env-file-read-denied-use-masked-script.md — <a id="rule-a5c823193c30be7c"></a>
+- L35449 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35460 出典: 014/.claude/shared-memory/feedback-estimate-check-reply-to-requester.md — <a id="rule-d15852d86fc283f0"></a>
+- L35506 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35512 出典: 014/.claude/shared-memory/feedback-estimate-plan-must-register-case-master.md — <a id="rule-6d7925a05fe7863c"></a>
+- L35549 出典: 014/.claude/shared-memory/feedback-event-shop-reply-price-source.md — <a id="rule-98800c65aaf414e9"></a> ［手順: tools/event-shop-reply-context.mjs］
+- L35581 出典: 014/.claude/shared-memory/feedback-event-shop-supabase-link-points-to-stagecue.md — <a id="rule-282f1614f884becd"></a>
+- L35638 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35644 出典: 014/.claude/shared-memory/feedback-explicit-close-vs-clear-instruction.md — <a id="rule-bb805bc9d16c5a92"></a>
+- L35686 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35692 出典: 014/.claude/shared-memory/feedback-explicit-send-means-send-after-dup-check.md — <a id="rule-95b157496ad53c27"></a>
+- L35739 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35745 出典: 014/.claude/shared-memory/feedback-fallback-executor-report-unreliable.md — <a id="rule-5a56d7a926e8e580"></a>
+- L35801 出典: 014/.claude/shared-memory/feedback-feedback-kit-legacy-modal-registry-sweep.md — <a id="rule-abab7b77be80d1b1"></a> ［手順: tools/feedback-kit/install.mjs, tools/feedback-zero-registry.json, tools/feedback-apps.json, tools/feedback-kit/verify.mjs］
+- L35861 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L35867 出典: 014/.claude/shared-memory/feedback-file-url-strip-posix-break.md — <a id="rule-81b47530a1cc45bf"></a> ［手順: tools/rescue-review-scan.mjs］
+- L35937 出典: 014/.claude/shared-memory/feedback-fix-lanes-on-the-spot.md — <a id="rule-2add0081f3f2c113"></a>
+- L35970 出典: 014/.claude/shared-memory/feedback-fleet-mail-004-identity-verified.md — <a id="rule-825bac17e2323302"></a>
+- L36000 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36006 出典: 014/.claude/shared-memory/feedback-fleet-mail-codex-refuses-sync.md — <a id="rule-013be55df717eb47"></a>
+- L36042 出典: 014/.claude/shared-memory/feedback-fleet-mail-note-is-not-executed.md — <a id="rule-03dfc8ecd5355dc8"></a>
+- L36076 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36082 出典: 014/.claude/shared-memory/feedback-fleet-mail-reply-state-not-recorded-locally.md — <a id="rule-1bc0d161d96fcb6c"></a> ［手順: tools/fleet-mail.mjs］
+- L36125 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36131 出典: 014/.claude/shared-memory/feedback-fleet-mail-send-circular-import-exit13.md — <a id="rule-38b46b1fbd8e3535"></a> ［手順: tools/fleet-mail.mjs, tools/lib/fleet-label.mjs, tools/fleet-mail-gas-v2.test.mjs, tools/fleet-mail-watchdog.mjs］
+- L36203 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36209 出典: 014/.claude/shared-memory/feedback-fleet-resync-frozen-copy.md — <a id="rule-9a9c92143e8d576a"></a> ［手順: tools/fleet-poller.ps1, tools, tools/discord-webhook.mjs, tools/onboarding-sync.mjs］
+- L36262 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36268 出典: 014/.claude/shared-memory/feedback-fork-pr-cannot-automerge.md — <a id="rule-722a93decadb7470"></a>
+- L36287 ⚡ 2026-10-25 現状（これが正） — - `gh api repos/kimkon1011/orgiast-claude-rules --jq .permissions` = push:true /…
+- L36295 旧状態の記録 — 2026-10-17 実測。自動セッションの固定規約は「PR を作ったら `gh pr edit <N> --add-label automerge` を付け、 ［手順: docs/pr-merge-eligibility-route.md, tools/pr-merge-eligibility.mjs, docs/pr-flow-canonical-branch.md, tools/fleet-mail.mjs］
+- L36357 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36375 出典: 014/.claude/shared-memory/feedback-fork-pr-never-automerges.md — <a id="rule-94be1fd292fe79f3"></a>
+- L36438 追記 2026-10-02: 輸送体 `handoff/20260930-preserved` は腐敗しなくなった — fork 輸送体（`cr568/orgiast-claude-rules#handoff/20260930-preserved`）のうち routing 半分は ［手順: tools/eval-harness.mjs］
+- L36451 追記 2026-10-14: 「fork PR は無意味」は言い過ぎ。fork PR は **管理者 が手でマージする滞留キュー**として機能している — 2026-10-14-9 の実測:
+- L36468 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36474 出典: 014/.claude/shared-memory/feedback-form-sheet-row-shift-and-booth-cmd-collision.md — <a id="rule-cc1380dd5f7e2506"></a>
+- L36529 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36535 出典: 014/.claude/shared-memory/feedback-free-route-before-paid-option.md — <a id="rule-6ca76529d24fa0ef"></a>
+- L36568 出典: 014/.claude/shared-memory/feedback-gakkai-inbox-runs-on-vercel-not-actions.md — <a id="rule-ea2c729c3088f7bc"></a>
+- L36604 出典: 014/.claude/shared-memory/feedback-gas-html-slash-star-truncates-script.md — <a id="rule-41160bd5f43abe47"></a>
+- L36637 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36643 出典: 014/.claude/shared-memory/feedback-gas-webapp-access-denied-redeploy-as-owner.md — <a id="rule-72646121cff431bc"></a>
+- L36695 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36701 出典: 014/.claude/shared-memory/feedback-gate-false-positive-prices-attachments.md — <a id="rule-def42838842b3c6c"></a>
+- L36742 出典: 014/.claude/shared-memory/feedback-gmail-connector-rewrites-urls.md — <a id="rule-607080a480f472de"></a> ［手順: tools/gmail-draft.mjs］
+- L36774 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36780 出典: 014/.claude/shared-memory/feedback-gmail-draft-reply-quotes-images-no-attachment.md — <a id="rule-9066698c31d23af7"></a>
+- L36825 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36831 出典: 014/.claude/shared-memory/feedback-gmail-research-open-bodies-by-domain.md — <a id="rule-2ccf319c3a61c758"></a>
+- L36865 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36871 出典: 014/.claude/shared-memory/feedback-google-workspace-not-office-files.md — <a id="rule-4ef7a0a1edba7bdf"></a>
+- L36904 出典: 014/.claude/shared-memory/feedback-grep-whole-tree-before-deleting-shared-const.md — <a id="rule-521ed648354559e6"></a>
+- L36934 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L36940 出典: 014/.claude/shared-memory/feedback-handoff-audit-route-gh-api-overreach.md — <a id="rule-19672828ca0780a4"></a> ［手順: tools/handoff-audit-nightly.mjs, tools/automation-routes.json］
+- L36996 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37002 出典: 014/.claude/shared-memory/feedback-handoff-file-line-replace-newline.md — <a id="rule-8df5ea7e9d56ae20"></a>
+- L37044 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37050 出典: 014/.claude/shared-memory/feedback-handoff-gate-blocks-autosession-loop.md — <a id="rule-12723cbd77643712"></a>
+- L37105 追記 2026-10-12: 「周回防止の明記」に効く**実際のマーカー**（runner コードで確定） — <!-- end-rule-block -->
+- L37139 追記 2026-10-16: **重複ポインタ行が周回の主因になる**（マーカーは複製されない） — <!-- end-rule-block -->
+- L37169 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37175 出典: 014/.claude/shared-memory/feedback-handoff-regret-gate-quoted-context-false-positive-2.md — <a id="rule-6f803fb353542589"></a>
+- L37221 出典: 014/.claude/shared-memory/feedback-handover-gate-heredoc-deploy-word-false-positive.md — <a id="rule-ca1fa856dcf7ff00"></a>
+- L37248 出典: 014/.claude/shared-memory/feedback-heteml-subftp-not-isolated.md — <a id="rule-84b4f94571f769fa"></a>
+- L37281 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37287 出典: 014/.claude/shared-memory/feedback-html-doc-verification.md — <a id="rule-61dced3b105101ed"></a>
+- L37335 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37341 出典: 014/.claude/shared-memory/feedback-identify-account-before-handoff.md — <a id="rule-742b949644bb0945"></a>
+- L37380 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37386 出典: 014/.claude/shared-memory/feedback-input-type-email-blocks-multi.md — <a id="rule-b1bca45f17fe12e8"></a>
+- L37422 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37428 出典: 014/.claude/shared-memory/feedback-ipo-go-requires-stg.md — <a id="rule-f377e203b1ee805b"></a>
+- L37465 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37471 出典: 014/.claude/shared-memory/feedback-judge-by-company-long-term-benefit.md — <a id="rule-91d670f253e392e9"></a>
+- L37509 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37515 出典: 014/.claude/shared-memory/feedback-kim-discord-dm-only-actionable.md — <a id="rule-eec972e429b85580"></a>
+- L37546 出典: 014/.claude/shared-memory/feedback-kimpc-headless-refuses-external-writes.md — <a id="rule-5f1c7e930b8aba26"></a>
+- L37579 出典: 014/.claude/shared-memory/feedback-lahaina-staff-provide-material-not-post.md — <a id="rule-e0b3e153f78b60da"></a>
+- L37612 出典: 014/.claude/shared-memory/feedback-lane-abandonment-gate-quoted-result-false-positive.md — <a id="rule-28690e9afb9ef07a"></a>
+- L37640 出典: 014/.claude/shared-memory/feedback-launch-skip-means-tab-already-open.md — <a id="rule-758633a59752009b"></a>
+- L37674 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37680 出典: 014/.claude/shared-memory/feedback-ma-monitoring-gap.md — <a id="rule-3bae193b4a020306"></a>
+- L37719 🔴 2026-10-15 追記（実測）: `in:inbox` は M&A メールを取りこぼす — 本PC（DESKTOP-63MQR3L）の `tools/claude-ai-run.mjs`（claude.ai コネクタ子プロセス）で seisaku-te… ［手順: tools/claude-ai-run.mjs］
+- L37744 出典: 014/.claude/shared-memory/feedback-manual-first-and-analog-only-when-system-decided.md — <a id="rule-9a805355d3d53595"></a> ［手順: tools/growi-manual.mjs］
+- L37780 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37786 出典: 014/.claude/shared-memory/feedback-meeting-candidate-slots-source.md — <a id="rule-97132e4ea3bb8c36"></a>
+- L37819 出典: 014/.claude/shared-memory/feedback-message-locator-for-user.md — <a id="rule-94ca109469b41e3e"></a>
+- L37858 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L37864 出典: 014/.claude/shared-memory/feedback-monitoring-must-be-cloud-routine.md — <a id="rule-82fb8b8930de0dab"></a>
+- L37900 出典: 014/.claude/shared-memory/feedback-never-reveal-sourcing-channel-to-client.md — <a id="rule-8ad93401a684b25a"></a>
+- L37932 出典: 014/.claude/shared-memory/feedback-nightly-repo-worktree-force-reset.md — <a id="rule-6d8268457c955619"></a> ［手順: tools/rescue-review-scan.mjs］
+- L37988 出典: 014/.claude/shared-memory/feedback-no-assumed-role-assignment.md — <a id="rule-d84a511da4527aa1"></a>
+- L38020 出典: 014/.claude/shared-memory/feedback-no-cafe-staff-email-requests.md — <a id="rule-126cd5461650b25e"></a>
+- L38068 出典: 014/.claude/shared-memory/feedback-no-completion-claim-drafts-before-fact.md — <a id="rule-f1730a893e747999"></a>
+- L38106 出典: 014/.claude/shared-memory/feedback-no-cross-case-asks.md — <a id="rule-da0b298a41f5bfab"></a>
+- L38134 出典: 014/.claude/shared-memory/feedback-no-derived-values-as-meeting-decisions.md — <a id="rule-e521811a1fabdca7"></a>
+- L38167 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L38173 出典: 014/.claude/shared-memory/feedback-no-fixed-hit-count-acceptance.md — <a id="rule-859552d80fda5e78"></a>
+- L38201 出典: 014/.claude/shared-memory/feedback-no-mascot-dog-mention.md — <a id="rule-5075928b9df45e61"></a>
+- L38251 出典: 014/.claude/shared-memory/feedback-no-repeated-rewrites.md — <a id="rule-b7b3d4ca17a64d7c"></a>
+- L38298 出典: 014/.claude/shared-memory/feedback-no-seisaku-team-on-folder-sharing.md — <a id="rule-118b8746fe947888"></a>
+- L38327 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L38333 出典: 014/.claude/shared-memory/feedback-notify-kim-sends-argv-verbatim.md — <a id="rule-389b4e93f2489e05"></a>
+- L38380 出典: 014/.claude/shared-memory/feedback_absence_in_claude_logs_is_not_absence.md — <a id="rule-54cbfa6011182fbe"></a>
+- L38431 出典: 014/.claude/shared-memory/feedback_account_ownership_per_resource.md — <a id="rule-5967f806d412bc61"></a>
+- L38464 デフォルトのアカウント割り当て(オージャスト共通) — <!-- end-rule-block -->
+- L38484 プロジェクト立ち上げ時の必須宣言 — <!-- end-rule-block -->
+- L38503 既に間違えたアカウントで作ってしまった時の recover — <!-- end-rule-block -->
+- L38519 関連 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L38525 出典: 014/.claude/shared-memory/feedback_ack_reason_no_completion_words.md — <a id="rule-efa9c81a9dd1ad6d"></a>
+- L38558 出典: 014/.claude/shared-memory/feedback_action_url_always.md — <a id="rule-8b43d3b655534e5c"></a>
+- L38632 2026-08-28 再発 → URL 以外にも拡張し、hook で機械強制へ — <!-- end-rule-block --> ［手順: tools/handoff-info-guard.mjs］
+- L38679 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L38685 出典: 014/.claude/shared-memory/feedback_actions_powershell_run_blocks_ascii_only.md — <a id="rule-576cf33939afde01"></a>
+- L38734 出典: 014/.claude/shared-memory/feedback_addreply_share_route_distinct.md — <a id="rule-db8132339e799301"></a>
+- L38781 出典: 014/.claude/shared-memory/feedback_admin_console_ac_paths_reject_domain_prefix.md — <a id="rule-a115631667b5e78d"></a>
+- L38822 出典: 014/.claude/shared-memory/feedback_admin_console_try_cdp_chrome_first.md — <a id="rule-7f48dddce637a3c7"></a>
+- L38861 出典: 014/.claude/shared-memory/feedback_agent_guard_false_positive_writing_tasks.md — <a id="rule-3e0e4224149a0326"></a> ［手順: tools/model-agent-guard.mjs］
+- L38899 出典: 014/.claude/shared-memory/feedback_agentic_executor_backends_measured.md — <a id="rule-3b8c699a0625061f"></a>
+- L38919 実測（2026-09-03・同一 fixture を各5回、合否は対象リポの `node --test` で判定） — <!-- end-rule-block -->
+- L38951 使えなくなった経路（いずれも実際に叩いて確認） — <!-- end-rule-block -->
+- L38966 OpenRouter の `:free` の実力（一次ソース） — <!-- end-rule-block -->
+- L38979 現行の実行者チェーン（tools/codex-do.mjs / PR #243） — <!-- end-rule-block -->
+- L38992 Antigravity（2026-09-03 評価・保留） — <!-- end-rule-block -->
+- L39037 出典: 014/.claude/shared-memory/feedback_ai_amplifies_supply_not_demand.md — <a id="rule-a007e14c2d22843b"></a>
+- L39071 出典: 014/.claude/shared-memory/feedback_ai_never_writes_zissi_itemlist.md — <a id="rule-62a57b7d784d0f9d"></a>
+- L39109 出典: 014/.claude/shared-memory/feedback_ai_news_triage_failure_stage_unknown.md — <a id="rule-da603107081a9c0e"></a> ［手順: tools/nightly-batch.ps1］
+- L39145 出典: 014/.claude/shared-memory/feedback_ai_news_triage_finding_numbers_unverified.md — <a id="rule-e48cfdcd6c79626a"></a>
+- L39181 出典: 014/.claude/shared-memory/feedback_ai_spend_watch_paid_amount_all_accounts.md — <a id="rule-8ea5bfde3cdf27a8"></a> ［手順: tools/ai-receipt-scan.mjs］
+- L39223 出典: 014/.claude/shared-memory/feedback_allow_rules_are_per_tool.md — <a id="rule-af0ff55339887aa7"></a>
+- L39253 出典: 014/.claude/shared-memory/feedback_allowlist_breaks_on_compound_command.md — <a id="rule-95777eeca8400b26"></a>
+- L39303 もう一つの罠: コマンド途中の `*` は「オプション注入」を無確認で通す — <!-- end-rule-block -->
+- L39332 フォルダ信頼ダイアログは別物（Claude が押してはいけない） — `Quick safety check: Is this a project you created or one you trust?` と
+- L39341 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L39347 出典: 014/.claude/shared-memory/feedback_always_close_with_next_and_autopilot.md — <a id="rule-02558b05b338d2fc"></a>
+- L39422 2026-10-03: ルールは正しかったが「機械強制が途中で死ぬ」ため守られていなかった — <!-- end-rule-block --> ［手順: tools/next-action-gate.mjs］
+- L39467 2026-10-30: 3行の直前に【最終まとめ】を置き、最後の1通だけで判断できるようにする — <!-- end-rule-block --> ［手順: tools/lib/stop-recheck.mjs, tools/fleet-directive-send.mjs］
+- L39493 出典: 014/.claude/shared-memory/feedback_always_pair_id_with_name.md — <a id="rule-eb4e2232625c0b6b"></a>
+- L39534 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L39540 出典: 014/.claude/shared-memory/feedback_always_state_which_account_opens_the_url.md — <a id="rule-c0ac345e973f57ab"></a>
+- L39590 出典: 014/.claude/shared-memory/feedback_api_cost_optimization.md — <a id="rule-81d7de55bd333802"></a>
+- L39632 出典: 014/.claude/shared-memory/feedback_api_list_is_permission_scoped_not_exhaustive.md — <a id="rule-eed9c0c7c7b115a9"></a>
+- L39670 出典: 014/.claude/shared-memory/feedback_approval_block_must_be_last.md — <a id="rule-74050237817ec35d"></a>
+- L39702 出典: 014/.claude/shared-memory/feedback_approval_boundary_handoff_is_not_regret.md — <a id="rule-99843126475c960a"></a>
+- L39764 出典: 014/.claude/shared-memory/feedback_ask_budget_before_designing_purchases.md — <a id="rule-71ced100c9c48168"></a>
+- L39806 出典: 014/.claude/shared-memory/feedback_aujust_deploy_is_same_repo.md — <a id="rule-d7d6c049b159df42"></a>
+- L39860 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L39866 出典: 014/.claude/shared-memory/feedback_aujust_migrations_applied_by_raw_sql.md — <a id="rule-120204775ab696fd"></a>
+- L39908 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L39914 出典: 014/.claude/shared-memory/feedback_aujust_self_attribution_and_yourenraku.md — <a id="rule-8549c0022f891d4a"></a>
+- L39959 出典: 014/.claude/shared-memory/feedback_aujust_vercel_main_clobbers_prod.md — <a id="rule-a7679183fd8e1d0c"></a>
+- L40047 【2026-11-03 最新・以下すべてより優先】main と cost-opt-haiku は統合済みで同一内容 — <!-- end-rule-block -->
+- L40058 【2026-10-14 実測】本番は main 系の CLI デプロイに移っている — <!-- end-rule-block -->
+- L40069 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L40075 出典: 014/.claude/shared-memory/feedback_auth_gated_app_deploy_needs_e2e.md — <a id="rule-52f78f96206073cf"></a>
+- L40127 出典: 014/.claude/shared-memory/feedback_auto_accept_local_consent_dialogs.md — <a id="rule-edc135ee5cba7848"></a>
+- L40175 出典: 014/.claude/shared-memory/feedback_auto_mode_blocks_external_exfil_post.md — <a id="rule-719023c88231908f"></a>
+- L40255 2026-09-01 訂正: 直上の「決定論的」は誤り。揺れは実在し、正しい経路は 管理者 承認つきの allow 追加 — <!-- end-rule-block --> ［手順: tools/discord-webhook.mjs］
+- L40329 出典: 014/.claude/shared-memory/feedback_auto_mode_default.md — <a id="rule-89a904b148687f38"></a>
+- L40379 出典: 014/.claude/shared-memory/feedback_auto_progress_resume_failure_chain.md — <a id="rule-68e10dea804e417a"></a>
+- L40413 出典: 014/.claude/shared-memory/feedback_auto_session_stale_ticket_verify_first.md — <a id="rule-174c8b499a4c465e"></a>
+- L40451 追記 2026-09-21: 「完了済み」だけでなく「新しくない」ケースがある — 結論の再掲をやめ、別角度に予算を振る — <!-- end-rule-block -->
+- L40480 出典: 014/.claude/shared-memory/feedback_autocharge_on_claude_monitors.md — <a id="rule-ef251e291640b7e4"></a>
+- L40517 出典: 014/.claude/shared-memory/feedback_autolaunch_next_session.md — <a id="rule-5ebcd5b48649cd4d"></a> ［手順: tools/next-session-launch.mjs］
+- L40565 出典: 014/.claude/shared-memory/feedback_automate_everything_possible.md — <a id="rule-c28c4f81b393e4e0"></a>
+- L40618 出典: 014/.claude/shared-memory/feedback_automated_sessions_must_check_if_report_is_new.md — <a id="rule-b8a885e1602c29d8"></a>
+- L40691 出典: 014/.claude/shared-memory/feedback_automerge_unsafe_paths_block_workflow_prs.md — <a id="rule-e8c516dbd4d005d6"></a>
+- L40747 出典: 014/.claude/shared-memory/feedback_autopilot_done_needs_real_outcome.md — <a id="rule-b14224a22b10fbd7"></a>
+- L40773 追記 2026-10-12: 見張りは「載せる」だけでは確かめられない — PR #692 の直後、見張り3件がすべて checks=0 のままだった。runner（autopilot-run.mjs）は status が done/p…
+- L40779 出典: 014/.claude/shared-memory/feedback_autoprogress_check_is_completion_not_start.md — <a id="rule-2c4c4e4d558ea2f5"></a> ［手順: tools/auto-progress.mjs］
+- L40815 出典: 014/.claude/shared-memory/feedback_autoprogress_open_session_never_resumed.md — <a id="rule-04c92c2910c53499"></a>
+- L40866 出典: 014/.claude/shared-memory/feedback_autosession_cwd_is_generic_real_target_is_elsewhere.md — <a id="rule-a72d5cf811417fbd"></a>
+- L40936 出典: 014/.claude/shared-memory/feedback_avoid_claude_for_implementation_use_gemini.md — <a id="rule-fe3197d92ce67237"></a>
+- L40980 Gemini CLI の使い方（2026-09-03 に実測して確認済み） — <!-- end-rule-block -->
+- L41003 Gemini の制約と、その正しい埋め方 — <!-- end-rule-block -->
+- L41033 codex-do は自動でフォールバックする（PR #239 / 2026-09-03 main マージ済み） — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
+- L41052 2026-09-03 追記（実測・管理者-PC）: フォールバックは動いていない／API キーは .env から拾われる — - `tools/codex-do.mjs` の Gemini フォールバック（#239）は **`Cannot use both a positional p… ［手順: tools/codex-do.mjs］
+- L41063 codex-do の Gemini フォールバックは Windows で無言死していた（2026-09-03 実測・PR #244） — <!-- end-rule-block -->
+- L41103 出典: 014/.claude/shared-memory/feedback_bash_tool_inline_node_swallows_backticks.md — <a id="rule-f67fbdf6e2efd3ff"></a>
+- L41154 出典: 014/.claude/shared-memory/feedback_batch_file_chcp_plus_japanese_breaks_parsing.md — <a id="rule-1da95dfa9888c342"></a>
+- L41186 出典: 014/.claude/shared-memory/feedback_bihin_sheet_k_column_never_write.md — <a id="rule-2b0f6c3fa4335939"></a>
+- L41214 出典: 014/.claude/shared-memory/feedback_booth_clasp_push_shared_worktree_hazard.md — <a id="rule-78ea426f235ee8aa"></a>
+- L41274 出典: 014/.claude/shared-memory/feedback_booth_drive_cmdqueue_enables_live_verify.md — <a id="rule-a889c4bbcb8379f7"></a>
+- L41305 How to apply — - Drive フォルダ `1W9uuMTPO_rduhD3l2a7eLxuU0bngRjPz`（`claude-booth-cmds`）に
+- L41326 🔴 このキューは「静かに止まる」ことがある（2026-09-06 実測） — <!-- end-rule-block -->
+- L41358 出典: 014/.claude/shared-memory/feedback_booth_feedback_resolve_api_closes_reinjection_loop.md — <a id="rule-60a06874ce3c6d78"></a>
+- L41397 How to apply — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L41421 出典: 014/.claude/shared-memory/feedback_booth_gap_fill_white_flameproof_cloth.md — <a id="rule-e7e876f52d424b54"></a>
+- L41493 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L41499 出典: 014/.claude/shared-memory/feedback_booth_panel_double_sided_tape_needs_yojo.md — <a id="rule-27c10d8b56ce72f7"></a>
+- L41536 出典: 014/.claude/shared-memory/feedback_booth_proposal_show_second_time_price.md — <a id="rule-b004dff9e502a756"></a>
+- L41573 出典: 014/.claude/shared-memory/feedback_booth_seedmerge_via_webapp_get.md — <a id="rule-ba22e8599345a063"></a>
+- L41626 出典: 014/.claude/shared-memory/feedback_booth_stage_push_from_prod_pull.md — <a id="rule-46ee2990a3ad43d0"></a>
+- L41663 出典: 014/.claude/shared-memory/feedback_bot_invite_link_overwrites_permissions.md — <a id="rule-231c6b184d820768"></a>
+- L41694 出典: 014/.claude/shared-memory/feedback_branch_from_local_main_picks_up_other_sessions_commits.md — <a id="rule-ed10920081adaaeb"></a>
+- L41738 出典: 014/.claude/shared-memory/feedback_branch_from_origin_main_when_delegating_pr.md — <a id="rule-3e6ef7bc55efe51d"></a>
+- L41786 出典: 014/.claude/shared-memory/feedback_broken_image_session_recovery.md — <a id="rule-17fccab16833c06c"></a>
+  - L41818 落とし穴 3 つ — <!-- end-rule-block -->
+  - L41841 動く regex (PowerShell) — <!-- end-rule-block -->
+  - L41861 復旧手順 — <!-- end-rule-block -->
+- L41885 出典: 014/.claude/shared-memory/feedback_buffer_20pct_all_work.md — <a id="rule-066680f451360975"></a>
+- L41917 出典: 014/.claude/shared-memory/feedback_bug_form_requires_discord_notify.md — <a id="rule-5b62ed0b7f18400e"></a>
+- L41974 この環境の実体 — <!-- end-rule-block -->
+- L41995 出典: 014/.claude/shared-memory/feedback_bulk_context_paste_is_amplified.md — <a id="rule-d14d19d677bc3099"></a> ［手順: tools/bulk-context-audit.mjs, tools/discord-digest.mjs］
+- L42055 測る側が2回間違えた（監査ツール自身の欠陥） — <!-- end-rule-block -->
+- L42088 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L42094 出典: 014/.claude/shared-memory/feedback_capability_from_bundle_strings_is_not_evidence.md — <a id="rule-7960b1a34e9c7917"></a>
+- L42151 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L42157 出典: 014/.claude/shared-memory/feedback_case_deliverables_go_into_jisshikeikaku_sheet.md — <a id="rule-70fc2186a3b67a07"></a>
+- L42204 出典: 014/.claude/shared-memory/feedback_case_folder_routing.md — <a id="rule-695ea1865bebc472"></a>
+- L42253 出典: 014/.claude/shared-memory/feedback_case_handoff_false_bind_and_409_block.md — <a id="rule-32d38cfccc8a4a7f"></a>
+- L42298 出典: 014/.claude/shared-memory/feedback_case_manual_pdf_keyword_match.md — <a id="rule-de84eff0c6a9aa62"></a>
+- L42376 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L42382 出典: 014/.claude/shared-memory/feedback_case_status_read_group_dm_first.md — <a id="rule-3d6b4a9b367ebad4"></a> ［手順: tools/discord-read-window.ps1］
+- L42416 出典: 014/.claude/shared-memory/feedback_chase_outsourcer_acceptance_and_reassign.md — <a id="rule-65cffbc9e0a1f76b"></a>
+- L42455 出典: 014/.claude/shared-memory/feedback_chase_unanswered_in_session.md — <a id="rule-64dbe6e583456730"></a>
+- L42492 出典: 014/.claude/shared-memory/feedback_check_allowlist_before_permission_handoff.md — <a id="rule-fa756cff850da349"></a>
+- L42533 出典: 014/.claude/shared-memory/feedback_check_existing_platform_before_proposing_paid_tool.md — <a id="rule-aab5551aea4d5a1a"></a>
+- L42569 出典: 014/.claude/shared-memory/feedback_check_existing_pr_before_implementing_issue.md — <a id="rule-f1978be6934ee04c"></a>
+- L42640 出典: 014/.claude/shared-memory/feedback_check_existing_resources_first.md — <a id="rule-ffc191286daf8268"></a>
+- L42678 着手前の必須確認手順（リソース種別ごと） — <!-- end-rule-block -->
+  - L42683 GCP — <!-- end-rule-block -->
+  - L42705 Vercel — <!-- end-rule-block -->
+  - L42718 Supabase — <!-- end-rule-block -->
+  - L42731 GitHub — <!-- end-rule-block -->
+  - L42745 Google Drive / Sheets / Forms — <!-- end-rule-block -->
+  - L42758 Discord — <!-- end-rule-block -->
+- L42770 やってはいけない（NG リスト） — <!-- end-rule-block -->
+- L42784 OK パターン — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L42809 出典: 014/.claude/shared-memory/feedback_check_external_completion_before_reasking.md — <a id="rule-bf60364d4824a05e"></a>
+- L42843 出典: 014/.claude/shared-memory/feedback_check_generated_diagram_against_purpose.md — <a id="rule-505e3dba98ad20f2"></a>
+- L42877 出典: 014/.claude/shared-memory/feedback_check_open_prs_before_starting_work.md — <a id="rule-61d76a52cdaee23e"></a>
+- L42935 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L42941 出典: 014/.claude/shared-memory/feedback_check_origin_main_before_delegating_fb.md — <a id="rule-539fdc7a87e202df"></a>
+- L42972 出典: 014/.claude/shared-memory/feedback_check_own_tools_before_handoff_yahoo.md — <a id="rule-437e2b829c53bc51"></a> ［手順: tools/ask-self-search-check.mjs］
+- L43007 出典: 014/.claude/shared-memory/feedback_check_project_memory_local_repo_before_handoff.md — <a id="rule-aaabb8b81f11e183"></a>
+- L43057 Supabase 接続の実測知見(2026-10-04, nspxlrptbrhapvasejuf) — - 直結ホスト `db.<ref>.supabase.co` は **IPv6 のみ**。ローカル(IPv6可)では繋がるが **GitHub Actions …
+- L43070 出典: 014/.claude/shared-memory/feedback_check_source_ledger_before_working_stale_todo.md — <a id="rule-090b34fd8a052622"></a>
+- L43101 出典: 014/.claude/shared-memory/feedback_checker_model_wrong_not_data.md — <a id="rule-6da91577e129e4b5"></a>
+- L43154 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L43160 出典: 014/.claude/shared-memory/feedback_ci_must_gate_the_deploying_branch.md — <a id="rule-cc992c95f9bdf815"></a>
+- L43217 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L43223 出典: 014/.claude/shared-memory/feedback_ci_only_failure_suspect_bot_protection.md — <a id="rule-0ac99197cdf63f83"></a>
+- L43270 出典: 014/.claude/shared-memory/feedback_claim_evidence_tag_not_persisted.md — <a id="rule-d2ab744dcd3a1347"></a> ［手順: tools/discord-dm.mjs］
+- L43309 出典: 014/.claude/shared-memory/feedback_claim_the_objective_before_working.md — <a id="rule-550aa1c7aec0c1ea"></a>
+- L43355 実例2 (2026-09-01): 着手印が2つ並んだら、後発は「降りる」まで実行する — <!-- end-rule-block -->
+- L43387 実例3 (2026-09-13): auto-session の発注文は「古いコピー」であり得る——着手印だけでは防げない — <!-- end-rule-block -->
+- L43420 出典: 014/.claude/shared-memory/feedback_clasp_create_overwrites_manifest_and_misplaces_claspjson.md — <a id="rule-bc8d2f2a8bc03deb"></a>
+- L43451 出典: 014/.claude/shared-memory/feedback_clasp_push_from_live_overlay_when_worktree_shared.md — <a id="rule-5256995ff162088f"></a>
+- L43514 出典: 014/.claude/shared-memory/feedback_clasp_push_from_stale_staging_deletes_others.md — <a id="rule-8a6f9c1eb117a7dd"></a>
+- L43559 出典: 014/.claude/shared-memory/feedback_classifier_bash_denied_try_powershell.md — <a id="rule-3103eb4d4055b76d"></a>
+- L43599 出典: 014/.claude/shared-memory/feedback_classifier_coexistence_bash_rules.md — <a id="rule-7fc9140144f5af6a"></a> ［手順: tools/env-kv.mjs, tools/pr-merge.mjs, tools/notify-kim.mjs, tools/allow-rules.json］
+- L43640 出典: 014/.claude/shared-memory/feedback_classifier_denies_drive_trash_even_readonly_scan.md — <a id="rule-040ce0374f684c39"></a> ［手順: tools/lib/drive-auth.mjs, docs/drive-oldfile-trash-route.md, tools/handoff-audit-knowledge.json］
+- L43692 出典: 014/.claude/shared-memory/feedback_claude_account_is_per_config_dir.md — <a id="rule-9520b9cc24c58391"></a> ［手順: tools/next-session-launch.mjs］
+- L43754 出典: 014/.claude/shared-memory/feedback_claude_code_hook_async_caveat.md — <a id="rule-559970cd7b223848"></a>
+- L43807 出典: 014/.claude/shared-memory/feedback_claude_md_autosync_block_overwrites_edits.md — <a id="rule-4aaf03ea52045694"></a>
+- L43850 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L43856 出典: 014/.claude/shared-memory/feedback_claude_mobile_headless_env_required.md — <a id="rule-4f2cc55a628502a2"></a>
+- L43905 出典: 014/.claude/shared-memory/feedback_claude_p_kills_background_agents_600s.md — <a id="rule-8581ec86a1ae4c06"></a>
+- L43932 出典: 014/.claude/shared-memory/feedback_claude_rules_dir_always_loaded.md — <a id="rule-006251d1ab7a63a4"></a> ［手順: rules/gas.md, rules］
+- L43987 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L43993 出典: 014/.claude/shared-memory/feedback_claude_settings_edit_authorized.md — <a id="rule-2da46b8ac2a079f5"></a>
+- L44034 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L44045 出典: 014/.claude/shared-memory/feedback_clean_install_claude_md_race.md — <a id="rule-c13e5597fac97616"></a>
+- L44080 出典: 014/.claude/shared-memory/feedback_cli_writes_table_to_stderr.md — <a id="rule-ca7a0caab79ca2a0"></a>
+- L44130 出典: 014/.claude/shared-memory/feedback_client_gas_unverified_screen_in_manual.md — <a id="rule-f6294b78c9b5e7f9"></a>
+- L44158 出典: 014/.claude/shared-memory/feedback_close_session_wrong_id.md — <a id="rule-b66a7851d4172254"></a>
+- L44181 1. 引数なしで実行してはいけない — <!-- end-rule-block -->
+- L44203 2. 「45秒で消える」は嘘。消える条件は3つ揃った時だけ — <!-- end-rule-block -->
+- L44216 3. 台帳のIDは移動後に削除される＝一回限り — <!-- end-rule-block -->
+- L44246 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L44252 出典: 014/.claude/shared-memory/feedback_cmd_files_ascii_only.md — <a id="rule-39f91abf26d8bcb3"></a> ［手順: tools/make-desktop-launcher.mjs］
+- L44283 出典: 014/.claude/shared-memory/feedback_codex_background_bash_10min_kill.md — <a id="rule-7ea446357a879c00"></a>
+- L44314 出典: 014/.claude/shared-memory/feedback_codex_chatgpt_login_not_image_api.md — <a id="rule-06e33238f3ef0c5b"></a>
+- L44345 出典: 014/.claude/shared-memory/feedback_codex_cooldown_dead_end.md — <a id="rule-9e38b23c38f8cc69"></a> ［手順: tools/codex-do.mjs］
+- L44370 出典: 014/.claude/shared-memory/feedback_codex_delegation_needs_deps_preinstalled.md — <a id="rule-3eb1feb7d4a52eaa"></a>
+- L44438 出典: 014/.claude/shared-memory/feedback_codex_do_false_429_fallback.md — <a id="rule-d3f87aeb54d12c38"></a>
+- L44480 追記 2026-09-10: 逆パターン — フォールバックが commit / push / PR まで全部済ませることがある — <!-- end-rule-block -->
+- L44519 出典: 014/.claude/shared-memory/feedback_codex_do_large_log_crash.md — <a id="rule-dd50889f2a48b715"></a> ［手順: tools/codex-do.mjs］
+- L44547 出典: 014/.claude/shared-memory/feedback_codex_do_readonly_warning_false_positive_untracked.md — <a id="rule-8a616a4f99501231"></a>
+- L44578 出典: 014/.claude/shared-memory/feedback_codex_do_write_detect_false_positive.md — <a id="rule-612f1aecfa166612"></a> ［手順: tools/codex-do.mjs］
+- L44621 出典: 014/.claude/shared-memory/feedback_codex_exec_hangs_on_stdin.md — <a id="rule-0c07f343923e4abb"></a> ［手順: tools/codex-do.mjs］
+- L44657 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L44663 出典: 014/.claude/shared-memory/feedback_codex_exit0_on_usage_limit.md — <a id="rule-16b38878c0e5d39d"></a>
+- L44709 出典: 014/.claude/shared-memory/feedback_codex_fallback_edits_live_tree.md — <a id="rule-409868ad1384829d"></a>
+- L44749 出典: 014/.claude/shared-memory/feedback_codex_fallback_qwen_cannot_run_shell.md — <a id="rule-e7158598ebaa589e"></a> ［手順: tools/lane-doctor.mjs, tools/codex-do.mjs, tools/codex-do.test.mjs］
+- L44802 出典: 014/.claude/shared-memory/feedback_codex_fallback_timeout_env.md — <a id="rule-45239ddfd857120d"></a> ［手順: tools/codex-do.mjs］
+- L44830 出典: 014/.claude/shared-memory/feedback_codex_for_coding.md — <a id="rule-c7a0eb6b6138edce"></a>
+- L44885 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L44891 出典: 014/.claude/shared-memory/feedback_codex_limit_does_not_stop_claude_code.md — <a id="rule-aaef4863d1f4fce2"></a> ［手順: tools/codex-do.mjs］
+- L44923 本当の危険はハードブロックとの同時発生（PR #250 で対策済み） — <!-- end-rule-block -->
+- L44943 復帰時刻のパースは実文言で検証する — <!-- end-rule-block -->
+- L44956 クールダウンの偽エントリに注意 — <!-- end-rule-block -->
+- L44967 出典: 014/.claude/shared-memory/feedback_codex_makeloop_plugin_hijacks_task.md — <a id="rule-e7106e0d6a3d9560"></a>
+- L44999 出典: 014/.claude/shared-memory/feedback_codex_pnpm_breaks_worktree_junction.md — <a id="rule-a159a7179c7b36a1"></a>
+- L45042 出典: 014/.claude/shared-memory/feedback_codex_prompt_scope_split_tests_to_supervisor.md — <a id="rule-09d132361bda0ac1"></a>
+- L45101 出典: 014/.claude/shared-memory/feedback_codex_prompt_via_file_not_argv.md — <a id="rule-15da205f525f01e2"></a>
+- L45138 死因1: argv で渡すとシェルがプロンプトを実行する — <!-- end-rule-block -->
+- L45164 死因2: TTY 付きで起動すると stdin 待ちで永久に眠る — <!-- end-rule-block -->
+- L45200 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L45207 再発 2026-09-07（Codex 以外でも同型） — next-session.md への引き継ぎを bash heredoc + node -e で書いたら、本文中のバッククォート区切りをシェルがコマンド置換とし…
+- L45213 出典: 014/.claude/shared-memory/feedback_codex_pushes_despite_ban.md — <a id="rule-123547f6896c052d"></a>
+- L45266 追記 2026-09-06: 指示外のファイルを勝手に書き換える（完了報告のあと・共有ワークツリーで） — <!-- end-rule-block -->
+- L45303 出典: 014/.claude/shared-memory/feedback_codex_quota_is_per_chatgpt_account.md — <a id="rule-01dc73c8ca337e12"></a>
+- L45335 確認コマンド（このPCがどのアカウントか） — <!-- end-rule-block -->
+- L45358 プラン識別子の実測（2026-09-06） — <!-- end-rule-block -->
+- L45371 切り替え方（実測・所要30秒） — <!-- end-rule-block -->
+- L45391 「refresh token was already used」で codex-do が認証失敗する（2026-11-08 実測） — <!-- end-rule-block -->
+- L45402 判断の順番（2本目のサブスクを買う前に） — <!-- end-rule-block -->
+- L45425 出典: 014/.claude/shared-memory/feedback_codex_report_green_but_windows_fails.md — <a id="rule-93563e4bae0a000a"></a>
+- L45472 出典: 014/.claude/shared-memory/feedback_codex_reviews_out_of_scope_changes.md — <a id="rule-0cce50f9fafd25fb"></a>
+- L45520 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L45556 出典: 014/.claude/shared-memory/feedback_codex_sandbox_readonly_outside_workdir.md — <a id="rule-42e7be34b3aaf1dd"></a>
+- L45599 出典: 014/.claude/shared-memory/feedback_codex_stale_base_reverts_merged_work.md — <a id="rule-f09bb39cc1886ec5"></a>
+- L45649 出典: 014/.claude/shared-memory/feedback_codex_tests_can_hide_broken_feature.md — <a id="rule-c4b80e859115052b"></a>
+- L45707 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L45713 出典: 014/.claude/shared-memory/feedback_codex_usage_limit_fallback_route.md — <a id="rule-00fa6f9afa9a5486"></a> ［手順: tools/codex-do.mjs］
+- L45787 出典: 014/.claude/shared-memory/feedback_codex_windows_sandbox_bug_use_wsl.md — <a id="rule-a3e83b1d88e697ce"></a>
+- L45834 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L45840 出典: 014/.claude/shared-memory/feedback_codex_wsl_corrupts_windows_native_modules.md — <a id="rule-c82c7a31836b2532"></a>
+- L45876 出典: 014/.claude/shared-memory/feedback_codex_wsl_git_readonly_commit.md — <a id="rule-f24d717c08199878"></a>
+- L45908 How to apply — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L45923 追記 2026-11-02（日帰り出張 PR #1414 で4回失敗して確定） — - cwd 直下の `.git` は書けないので、`git worktree add` も失敗する（変更ゼロで終わる）。cwd の**中に clone** させ…
+- L45937 出典: 014/.claude/shared-memory/feedback_command_center_timeout_blocking.md — <a id="rule-eb0d5577287e8951"></a>
+- L45984 出典: 014/.claude/shared-memory/feedback_commit_before_session_ends.md — <a id="rule-c7d12b2af3209d82"></a> ［手順: tools/llm-ask.mjs］
+- L46040 出典: 014/.claude/shared-memory/feedback_concurrent_sessions_share_worktree.md — <a id="rule-39b946773de0b350"></a> ［手順: tools/cost-work-loop.mjs］
+- L46100 検証中に HEAD ごとブランチを奪われる 2026-08-26 — <!-- end-rule-block -->
+- L46124 close-session.mjs は引数なしで「別のセッション」を閉じる 2026-08-26 — <!-- end-rule-block -->
+- L46183 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L46191 同じTODOを2セッションが「別々の設計」で同時に解いた（2026-08-30 夕） — <!-- end-rule-block -->
+- L46243 「未コミット190件」の6割超は幻——HEADが古いだけ（2026-09-06 実測） — <!-- end-rule-block -->
+- L46299 ⚠️ 2026-09-06 追記: 自分が切ったブランチも乗っ取られる／夜間バッチのツールが巻き添えで戻る — <!-- end-rule-block --> ［手順: tools］
+- L46333 追記 2026-09-11: 無人の自動修復ループも「並行セッション」扱いで着手前チェックが要る — <!-- end-rule-block -->
+- L46355 追記 2026-09-10: 完成したツールが「wip 退避」コミットに埋もれて10日間失われていた — <!-- end-rule-block --> ［手順: tools/gdoc-update.mjs］
+- L46386 追記 2026-09-16: `git add <パス>` しても、裸の `git commit` / `--amend` は index 全体を確定させる — <!-- end-rule-block --> ［手順: tools/codex-do.mjs, tools/negative-claim-gate.mjs, tools/stop-gate-runner.mjs］
+- L46419 追記 2026-10-01: 「コミット済みなら失われない」は**嘘**。push しない限りブランチごと孤立する — <!-- end-rule-block -->
+- L46454 出典: 014/.claude/shared-memory/feedback_cost_effectiveness_first.md — <a id="rule-0785842904e2d12a"></a>
+- L46490 出典: 014/.claude/shared-memory/feedback_cost_is_input_context_not_output.md — <a id="rule-0acce3b01dda6acd"></a>
+- L46527 効く順（すべて$0） — <!-- end-rule-block -->
+- L46539 判断への適用 — <!-- end-rule-block -->
+- L46556 実施済み対策 2026-08-20 (PR #35 マージ済 74af521) — - **`tools/expensive-session-guard.mjs`**(UserPromptSubmit): 稼働中セッションの transcrip… ［手順: tools/expensive-session-guard.mjs］
+- L46564 単一セッションの累積が桁違いになる(最大の実例) — `040d887b` は **累積キャッシュ読取 6.53兆…ではなく 6,528,142,113 tok(65億) / assistant 12,872ターン…
+- L46570 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L46577 ccusage は導入しない（自社レポーターと完全重複・2026-08-31 実測） — 「ccusage でトークン消費を測ればコストが下がる」は**測定と削減の混同**。判定済み: ［手順: tools/claude-cost-reporter.mjs］
+- L46599 出典: 014/.claude/shared-memory/feedback_cost_lever_is_response_count_not_effort.md — <a id="rule-481195ca849ded71"></a> ［手順: tools/usage-stats.mjs, tools/pretooluse-serial-investigation.mjs］
+- L46648 出典: 014/.claude/shared-memory/feedback_cost_monitor_overstates_use_console_billing.md — <a id="rule-fc366e05b6be1e91"></a> ［手順: tools/cost-report.mjs, tools/claude-cost-reporter.mjs, tools/cost-work-loop.mjs］
+- L46701 出典: 014/.claude/shared-memory/feedback_cost_optimization_order.md — <a id="rule-859633cae9a96605"></a>
+- L46734 出典: 014/.claude/shared-memory/feedback_credential_injection_classifier_block.md — <a id="rule-8bb0a4722b911b03"></a>
+- L46806 出典: 014/.claude/shared-memory/feedback_credentials_never_reask_universal.md — <a id="rule-3a333d554a7d2de2"></a>
+- L46832 対象 (網羅) — 「一度貼ってもらったら永続化すべきもの」全部 — <!-- end-rule-block -->
+- L46855 復元の優先順位 (順序厳守、credential 種類問わず) — <!-- end-rule-block -->
+- L46893 bash grep が classifier ブロックされた時の対応 — <!-- end-rule-block -->
+- L46914 過去事例 (2 件) — <!-- end-rule-block -->
+  - L46919 2026-06-11 Supabase DB password — EOラーニング企画アプリで migration 適用時、過去セッションで共有済みの DB password `4c@dN6/EEuUKuK-` を「念のため最新…
+  - L46927 2026-06-16 Discord webhook URL — 学会協賛ナビの日次提案 relay の Discord webhook URL を「新規作成してください」と user に依頼してしまった → user 「**…
+  - L46939 2026-06-24 APPLICATIONS_SHEET_ID (Sheet ID も対象) — EOラーニング企画アプリで Google Form 回答先スプレッドシート ID を「Vercel 環境変数 APPLICATIONS_SHEET_ID に登録…
+- L46957 やってはいけない (絶対 NG リスト) — <!-- end-rule-block -->
+- L46986 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L46992 出典: 014/.claude/shared-memory/feedback_critical_event_dual_notify.md — <a id="rule-cfae7ba0d8f35729"></a>
+- L47018 Why — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L47036 A. critical event の定義 — <!-- end-rule-block -->
+  - L47056 B. 実装パターン — <!-- end-rule-block -->
+  - L47092 C. 必須要件 — <!-- end-rule-block -->
+  - L47105 D. 日次ルーチン側の安全網 — <!-- end-rule-block -->
+  - L47128 E. 環境変数命名規約 — <!-- end-rule-block -->
+- L47135 やってはいけない — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L47155 出典: 014/.claude/shared-memory/feedback_cross_account_needs_own_control_plane.md — <a id="rule-e2005283b07aabd7"></a> ［手順: tools/fleet-directive-send.mjs］
+- L47201 出典: 014/.claude/shared-memory/feedback_cross_account_repo_ask_other_claude_not_kim.md — <a id="rule-c53222e93fde3966"></a>
+- L47232 出典: 014/.claude/shared-memory/feedback_cross_pc_handoff_wait_one_poll_cycle.md — <a id="rule-9230ca4837ef0f0b"></a>
+- L47272 出典: 014/.claude/shared-memory/feedback_cross_seat_handoff_use_fleet_self_report.md — <a id="rule-364c236635ece1a0"></a> ［手順: tools/fleet-chase.mjs, tools/fleet-status.mjs］
+- L47311 出典: 014/.claude/shared-memory/feedback_crosscheck_dates_against_calendar.md — <a id="rule-8cfd443adf82408e"></a>
+- L47342 出典: 014/.claude/shared-memory/feedback_customer_visible_names.md — <a id="rule-5c41c171136048ce"></a>
+- L47373 出典: 014/.claude/shared-memory/feedback_decide_yourself_no_label_only.md — <a id="rule-ef54fd6b4741e2e4"></a>
+- L47408 出典: 014/.claude/shared-memory/feedback_declared_autoprogress_must_run_in_same_turn.md — <a id="rule-7d7e9b0128724dcc"></a>
+- L47452 出典: 014/.claude/shared-memory/feedback_deleg_ratio_token_based_is_unreachable.md — <a id="rule-fcf56911be791743"></a> ［手順: tools/cost-work-loop.mjs］
+- L47493 出典: 014/.claude/shared-memory/feedback_delegate_prompt_must_not_name_other_repo.md — <a id="rule-f1eef762e03bfd03"></a>
+- L47520 出典: 014/.claude/shared-memory/feedback_delegated_change_needs_live_run_before_done.md — <a id="rule-5932693f54195ccc"></a> ［手順: tools］
+- L47561 出典: 014/.claude/shared-memory/feedback_delegated_doc_must_paste_local_output.md — <a id="rule-3bdbb2dcd043299d"></a>
+- L47601 出典: 014/.claude/shared-memory/feedback_delegated_llm_fabricates_citations.md — <a id="rule-cc439734f2f3d414"></a>
+- L47636 出典: 014/.claude/shared-memory/feedback_delegated_side_effect_wait_before_redo.md — <a id="rule-e66b57175c49d9ac"></a> ［手順: tools/fleet-mail.mjs］
+- L47675 出典: 014/.claude/shared-memory/feedback_delegation_gate_enforcement.md — <a id="rule-cc16d190683669e5"></a> ［手順: tools/cost-routing-gate.mjs, tools］
+- L47732 出典: 014/.claude/shared-memory/feedback_delegation_paths_fail_silently.md — <a id="rule-4c20f9f58ac1769b"></a> ［手順: tools/env-kv.mjs］
+- L47794 一覧を「LLM に一発で圧縮させる」と黙って大半が消える (2026-08-26 実測) — `MEMORY.md`(索引 161リンク) を openrouter/gpt-oss-120b に「135行以下へ圧縮・リンクは1つも削るな」と指示したら、
+- L47812 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L47823 出典: 014/.claude/shared-memory/feedback_delegation_receipt_and_codex_quota.md — <a id="rule-64212f69a9555936"></a>
+- L47860 出典: 014/.claude/shared-memory/feedback_delivery_verify_real_render.md — <a id="rule-d4b1f5111f0090bd"></a>
+- L47909 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L47915 出典: 014/.claude/shared-memory/feedback_deploy_where_authenticated_no_user_login.md — <a id="rule-dbb57359bc631b78"></a>
+- L47950 出典: 014/.claude/shared-memory/feedback_describe_live_artifact_not_code.md — <a id="rule-21d642c6b5257b0b"></a>
+- L47986 出典: 014/.claude/shared-memory/feedback_design_defaults_to_claude_doing_work.md — <a id="rule-191c6a5bbf42e1c6"></a>
+- L48022 出典: 014/.claude/shared-memory/feedback_design_materials_use_genspark_slides.md — <a id="rule-79b2ca488dcf28af"></a>
+- L48068 出典: 014/.claude/shared-memory/feedback_detached_node_needs_windowshide.md — <a id="rule-300f762ab408ee39"></a> ［手順: tools/hook-tree-selfheal.mjs, tools/lib/background-spawn.mjs, tools/no-visible-console-window.test.mjs］
+- L48117 出典: 014/.claude/shared-memory/feedback_detection_without_resumption_is_not_automation.md — <a id="rule-3ca95c90e7eb12ff"></a> ［手順: tools/session-triage.mjs］
+- L48180 同じ型の実例 — <!-- end-rule-block -->
+- L48198 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L48204 出典: 014/.claude/shared-memory/feedback_discord_app_name_no_claude.md — <a id="rule-4204f69b4bb8ce5d"></a>
+- L48258 出典: 014/.claude/shared-memory/feedback_discord_bot_rest_reads_7_of_376_channels.md — <a id="rule-7ea818f880d1de0f"></a>
+- L48286 出典: 014/.claude/shared-memory/feedback_discord_channel_id_never_ask_user.md — <a id="rule-3f4ad47457059613"></a>
+- L48331 出典: 014/.claude/shared-memory/feedback_discord_dm_autoreply_via_beeper.md — <a id="rule-4e05b1f9207bdbf7"></a>
+- L48362 出典: 014/.claude/shared-memory/feedback_discord_dm_send_via_local_bot.md — <a id="rule-562e81bb0f102dae"></a> ［手順: tools/discord-dm.mjs］
+- L48392 出典: 014/.claude/shared-memory/feedback_discord_from_gas_needs_user_agent.md — <a id="rule-d62a0f4459627866"></a>
+- L48434 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L48440 出典: 014/.claude/shared-memory/feedback_discord_group_dm_send_via_post_ps1.md — <a id="rule-ea1330402203bb3e"></a> ［手順: tools/discord-read-window.ps1, tools/discord-post.ps1, tools/make-desktop-launcher.mjs, tools/discord-post.test.mjs］
+- L48502 出典: 014/.claude/shared-memory/feedback_discord_mcp_no_destructive_tools.md — <a id="rule-af864d6ff9101744"></a>
+- L48560 出典: 014/.claude/shared-memory/feedback_discord_members_without_intent.md — <a id="rule-85c2f81ab6ddfda5"></a>
+- L48586 代替手順 — <!-- end-rule-block -->
+- L48613 出典: 014/.claude/shared-memory/feedback_discord_mentions_via_mcp_search.md — <a id="rule-c7ddd9176a6ca7b8"></a>
+- L48649 出典: 014/.claude/shared-memory/feedback_discord_phaseb_use_mcp_not_bot_rest.md — <a id="rule-6d307c805dab41db"></a>
+- L48677 出典: 014/.claude/shared-memory/feedback_discord_plain_japanese.md — <a id="rule-7c5998d12ff24bdd"></a>
+- L48712 出典: 014/.claude/shared-memory/feedback_discord_reply_draft_confirm_send.md — <a id="rule-548c46dd9607ead2"></a>
+- L48749 出典: 014/.claude/shared-memory/feedback_distributed_hooks_never_registered_on_windows.md — <a id="rule-356e6a07f850c4a6"></a> ［手順: tools/onboarding-sync.ps1］
+- L48803 出典: 014/.claude/shared-memory/feedback_distributed_instructions_need_completion_writeback.md — <a id="rule-1063678c2c349fa1"></a> ［手順: docs/makimono-auto-approve.md］
+- L48844 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L48850 出典: 014/.claude/shared-memory/feedback_distributed_script_cache_and_versioning.md — <a id="rule-5e1c6a514a38b0e7"></a>
+- L48888 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L48894 出典: 014/.claude/shared-memory/feedback_distributed_script_regression_retry_loop.md — <a id="rule-40b68552c731a96b"></a> ［手順: tools/fleet-fix-now.ps1, tools/fleet-fix-now-contract.test.mjs］
+- L48934 出典: 014/.claude/shared-memory/feedback_distributed_tooling_silent_noop.md — <a id="rule-fcf596bb139c16b8"></a> ［手順: tools/is-entry.mjs, tools/tool-adoption-check.mjs］
+- L49004 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L49010 出典: 014/.claude/shared-memory/feedback_distribution_reaches_which_repo.md — <a id="rule-365dc35da9efb865"></a>
+- L49032 1. 定期タスクが**どのリポジトリ**を見ているか — このPCには **2つのチェックアウトが併存**する:
+- L49063 2. 自己修復に循環が無いか — 配布を直す道具（`onboarding-sync.mjs`）自身が、更新できないPCには届かない。
+- L49072 3. 失敗が握り潰されていないか — `try { git pull } catch {}` で失敗を飲むと、skills配布・hook登録だけ成功表示になり
+- L49081 検証のしかた — 「クリーンなPC」だけで確認して終わらせない。**汚れた作業ツリーを実際に作って**
+- L49095 このPCで「どのタスクがどのツリーを見ているか」（2026-08-31 実測） — `Get-ScheduledTask` の Actions を読むのが唯一の確実な確認手段。コードやドキュメントからは分からない。 ［手順: tools/nightly-bootstrap.ps1］
+- L49117 出典: 014/.claude/shared-memory/feedback_do_not_run_test_suites_concurrently.md — <a id="rule-7d5304cee9c5bf4a"></a> ［手順: tools/selftest-guards.mjs］
+- L49179 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L49185 出典: 014/.claude/shared-memory/feedback_docs_always_google_docs.md — <a id="rule-9b1df53a6410c4d6"></a>
+- L49221 出典: 014/.claude/shared-memory/feedback_dont_overassert_scam_from_partial_ledger.md — <a id="rule-545146947b2510c7"></a>
+- L49248 出典: 014/.claude/shared-memory/feedback_dotnet_screen_capture_dpi.md — <a id="rule-1ff0963315aaaad6"></a>
+- L49313 出典: 014/.claude/shared-memory/feedback_draft_from_the_account_that_has_the_history.md — <a id="rule-e091b7c8e9db4332"></a> ［手順: tools/outbound-reply-chase.mjs］
+- L49355 出典: 014/.claude/shared-memory/feedback_draft_only_never_send.md — <a id="rule-7e379873c234b594"></a> ［手順: tools/gtasks-pending-notice.mjs］
+- L49386 出典: 014/.claude/shared-memory/feedback_drive_default_folder.md — <a id="rule-b5327052f26f08e6"></a>
+- L49434 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L49440 出典: 014/.claude/shared-memory/feedback_drive_doc_strips_html_tags.md — <a id="rule-2252a8caadb3f960"></a>
+- L49478 出典: 014/.claude/shared-memory/feedback_drive_filename_is_metadata_not_body.md — <a id="rule-1095b3b3cb526612"></a>
+- L49521 出典: 014/.claude/shared-memory/feedback_drive_mcp_permissions_incomplete.md — <a id="rule-9bffa8410b05217e"></a>
+- L49577 出典: 014/.claude/shared-memory/feedback_drive_mock_must_honor_fields.md — <a id="rule-967380d200105ba4"></a>
+- L49608 出典: 014/.claude/shared-memory/feedback_drive_parent_scan_can_hit_my_drive_root.md — <a id="rule-81300f87b5bbbbf7"></a>
+- L49644 本当の危険は速度ではなく誤検出 — <!-- end-rule-block -->
+- L49676 出典: 014/.claude/shared-memory/feedback_drive_place_existing_file_server_side_copy.md — <a id="rule-43ca30c1cbd5ad7b"></a> ［手順: tools/lib/drive-auth.mjs］
+- L49723 出典: 014/.claude/shared-memory/feedback_drive_search_paginate_and_all_same_name_folders.md — <a id="rule-e4052402170fe7c6"></a>
+- L49759 出典: 014/.claude/shared-memory/feedback_drive_workfile_is_shared_editable.md — <a id="rule-84e5041301b63d3e"></a>
+- L49806 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L49812 出典: 014/.claude/shared-memory/feedback_dwd_client_id_reverse_lookup.md — <a id="rule-9405f3ba0301b56a"></a>
+- L49847 出典: 014/.claude/shared-memory/feedback_e2e_real_submit_before_handoff.md — <a id="rule-6a788889a5011bd4"></a>
+- L49882 出典: 014/.claude/shared-memory/feedback_edit_trailing_space_and_smoke_the_deployed_script.md — <a id="rule-652a3604e5ae12a8"></a>
+- L49921 出典: 014/.claude/shared-memory/feedback_enroll_must_accept_derived_pc_key.md — <a id="rule-1f177e09f4dfa4b6"></a> ［手順: tools/keyserve-enroll-e2e.mjs］
+- L49979 出典: 014/.claude/shared-memory/feedback_esm_main_guard_symlink.md — <a id="rule-2465ec6ab477f9c8"></a> ［手順: tools/growi-manual.mjs, tools/is-entry.test.mjs］
+- L50068 出典: 014/.claude/shared-memory/feedback_eval_task_defect_split_prompt_vs_rubric.md — <a id="rule-f7bdc09d7108ffc0"></a>
+- L50092 設問の欠陥（rep-03） — <!-- end-rule-block -->
+- L50110 採点基準の欠陥（code-03） — <!-- end-rule-block -->
+- L50136 直したあとに必ずやること — <!-- end-rule-block -->
+- L50163 出典: 014/.claude/shared-memory/feedback_evidence_must_match_the_system_claimed.md — <a id="rule-63ff54fcb69e5c07"></a> ［手順: tools/external-state-claim-gate.mjs］
+- L50194 出典: 014/.claude/shared-memory/feedback_execute_verify_before_done.md — <a id="rule-e98ed1401920c5ea"></a>
+  - L50253 Web/API/cron 系の検証 — <!-- end-rule-block -->
+  - L50271 Sensitive env が pull できないケース — <!-- end-rule-block -->
+  - L50283 検証ループ — <!-- end-rule-block -->
+  - L50297 例外 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L50310 プロジェクト立ち上げ時のテンプレ作業 — <!-- end-rule-block -->
+  - L50323 Web UI 変更時の必須検証パターン(2段階) — <!-- end-rule-block -->
+  - L50380 Frontend (HTML/JS) 変更の Node-side テスト パターン (2026-06-17 追加) — <!-- end-rule-block -->
+  - L50428 GAS / Sheets 書き込みの黙殺パターン (2026-06-15 追加) — <!-- end-rule-block -->
+  - L50465 Vercel API/Page 全般の見落としポイント — <!-- end-rule-block -->
+- L50487 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L50493 出典: 014/.claude/shared-memory/feedback_executor_freetier_failover.md — <a id="rule-6227c416eb14d51b"></a>
+- L50515 2026-08-20 実測（直近7日 `~/.claude/executor-usage.jsonl`） — <!-- end-rule-block -->
+- L50535 見落としやすい2つの真因 — <!-- end-rule-block -->
+- L50565 コスト判断（迷ったら受け皿に金を払う） — <!-- end-rule-block -->
+- L50577 実装・検証 — <!-- end-rule-block --> ［手順: tools/llm-fallback.mjs］
+- L50594 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L50600 出典: 014/.claude/shared-memory/feedback_exit_zero_hides_nightly_batch_failure.md — <a id="rule-6131d7d89572945f"></a> ［手順: tools/nightly-batch.ps1］
+- L50647 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L50653 出典: 014/.claude/shared-memory/feedback_explicit_deliverables_never_deferred.md — <a id="rule-edf7400211334310"></a>
+- L50696 出典: 014/.claude/shared-memory/feedback_external_knowledge_intake_two_axes.md — <a id="rule-6dfe2e5f3a6c78ad"></a> ［手順: protocols/INTAKE-TWO-AXES.md, docs/line-openchat-ingest.md］
+- L50742 出典: 014/.claude/shared-memory/feedback_external_state_evidence_expires_across_sessions.md — <a id="rule-0a0d341ccfb73a9d"></a>
+- L50787 出典: 014/.claude/shared-memory/feedback_external_state_recover_from_own_db_raw.md — <a id="rule-b529a068b55e3107"></a>
+- L50832 出典: 014/.claude/shared-memory/feedback_extract_vectors_from_official_pdf_not_redraw.md — <a id="rule-83eeb54bfcc2611f"></a>
+- L50860 出典: 014/.claude/shared-memory/feedback_fable51_vs_opus5_measured.md — <a id="rule-2963faee9068172f"></a>
+- L50910 出典: 014/.claude/shared-memory/feedback_fable_consult_lanes.md — <a id="rule-399e596c8831faf7"></a> ［手順: tools/codex-do.mjs］
+- L50961 出典: 014/.claude/shared-memory/feedback_fable_limit_drain_2026-09-10.md — <a id="rule-ea50330d5eec8db4"></a> ［手順: tools/claude-plan-usage.mjs］
+- L50998 出典: 014/.claude/shared-memory/feedback_failure_notice_must_carry_fix.md — <a id="rule-f0f63778f59fc010"></a> ［手順: tools/notify-kim.mjs］
+- L51029 出典: 014/.claude/shared-memory/feedback_fallback_executor_report_is_unverified.md — <a id="rule-abb283b7a6d248a3"></a>
+- L51105 出典: 014/.claude/shared-memory/feedback_file_reference_always_link.md — <a id="rule-6dd60a66db2f5571"></a> ［手順: docs/makimono-auto-approve.md, tools/doc-link-drive-guard.mjs, tools/doc-link-drive-guard.test.mjs］
+- L51231 出典: 014/.claude/shared-memory/feedback_fix_root_cause_every_request.md — <a id="rule-d77e60dfe358dc52"></a>
+- L51258 出典: 014/.claude/shared-memory/feedback_fix_side_effects_dont_just_report.md — <a id="rule-2f0e19d730f71f4e"></a>
+- L51289 出典: 014/.claude/shared-memory/feedback_fix_the_loop_not_the_output.md — <a id="rule-084cad85bde7be5c"></a>
+- L51322 出典: 014/.claude/shared-memory/feedback_flat_rate_capacity_over_metered.md — <a id="rule-549b93266a31c391"></a>
+- L51362 出典: 014/.claude/shared-memory/feedback_fleet_changes_via_converge_only.md — <a id="rule-f262b1dcf976126a"></a> ［手順: tools/fleet-status.mjs, protocols/INCIDENT-TYPES.md, tools/fleet-scope.json］
+- L51393 出典: 014/.claude/shared-memory/feedback_fleet_lock_reclaim_deadlock.md — <a id="rule-937bf03f423fcee3"></a>
+- L51430 出典: 014/.claude/shared-memory/feedback_fleet_mail_prompt_runs_readonly_no_shell.md — <a id="rule-6a739ddb09248369"></a>
+- L51483 出典: 014/.claude/shared-memory/feedback_fleet_mail_reply_undelivered_receiver_poller.md — <a id="rule-f4ec2923244fb930"></a>
+- L51530 出典: 014/.claude/shared-memory/feedback_fleet_mail_undelivered_check_receiver_poll_lock.md — <a id="rule-9362de703ed74c25"></a>
+- L51583 出典: 014/.claude/shared-memory/feedback_fleet_pc_login_per_assigned_account.md — <a id="rule-0de7e606acfaa5b2"></a> ［手順: docs/PC名簿.md］
+- L51623 出典: 014/.claude/shared-memory/feedback_fleet_state_from_beacon_not_remote_claude.md — <a id="rule-329c54ddb65505bc"></a>
+- L51658 出典: 014/.claude/shared-memory/feedback_follower_count_is_not_identity.md — <a id="rule-7c514660b8ffd402"></a> ［手順: tools/pretooluse-line-broadcast-guard.mjs］
+- L51697 出典: 014/.claude/shared-memory/feedback_fork_pr_stall_three_guards.md — <a id="rule-699296189374c16d"></a>
+- L51763 出典: 014/.claude/shared-memory/feedback_form_must_dm_submitter_on_done.md — <a id="rule-9b0d06ede3ef25bd"></a>
+- L51798 出典: 014/.claude/shared-memory/feedback_free_search_before_metered.md — <a id="rule-bfa216a808adeb56"></a> ［手順: tools/manus-research.mjs］
+- L51841 出典: 014/.claude/shared-memory/feedback_gakkai_content_strategy.md — <a id="rule-3575b4a58f3aea09"></a>
+- L51892 出典: 014/.claude/shared-memory/feedback_gakkai_db_false_flag_means_unknown.md — <a id="rule-286df07dd8126297"></a>
+- L51926 出典: 014/.claude/shared-memory/feedback_gakkai_db_no_100oku_frame.md — <a id="rule-6d480c77c16261d5"></a>
+- L51957 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L51963 出典: 014/.claude/shared-memory/feedback_gakkai_realestate_ban.md — <a id="rule-62f1a2c9278af2fe"></a>
+- L52009 出典: 014/.claude/shared-memory/feedback_gas_clasp_unified.md — <a id="rule-df55e28a1cc0c943"></a>
+- L52062 clasp create は既存の appsscript.json を既定値で上書きする（2026-08-19 実測） — <!-- end-rule-block -->
+- L52084 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L52095 出典: 014/.claude/shared-memory/feedback_gas_claude_execution.md — <a id="rule-c69088a7cfbe9a75"></a>
+- L52162 出典: 014/.claude/shared-memory/feedback_gas_cmdqueue_concurrent_safe.md — <a id="rule-bc6d76907c418e65"></a>
+- L52253 出典: 014/.claude/shared-memory/feedback_gas_command_queue.md — <a id="rule-cc08a5902821f830"></a>
+- L52269 絶対ルール (2026-06-11 確定) — <!-- end-rule-block -->
+  - L52279 なぜ必須か — <!-- end-rule-block -->
+  - L52292 過去事例 — <!-- end-rule-block -->
+- L52304 実装テンプレ — <!-- end-rule-block -->
+  - L52309 A. プロジェクト立ち上げ時に組み込む 4 要素 — <!-- end-rule-block -->
+  - L52344 B. kim 側の手作業 (1 回だけ) — <!-- end-rule-block -->
+  - L52363 C. Claude 側の運用 (2 回目以降) — <!-- end-rule-block -->
+  - L52378 D. ファイル形式 — <!-- end-rule-block -->
+- L52394 セキュリティ — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L52432 出典: 014/.claude/shared-memory/feedback_gas_dialog_never_depend_on_user_auth.md — <a id="rule-a68a2e66390e0d95"></a>
+- L52489 出典: 014/.claude/shared-memory/feedback_gas_discord_bot_token_cloudflare_block.md — <a id="rule-549d8e2831f10453"></a>
+- L52558 出典: 014/.claude/shared-memory/feedback_gas_editor_run_open_file_first.md — <a id="rule-8d51aa2ad67f7390"></a>
+- L52588 出典: 014/.claude/shared-memory/feedback_gas_file_eval_order_breaks_toplevel_refs.md — <a id="rule-7112366c9150a7e9"></a>
+- L52650 出典: 014/.claude/shared-memory/feedback_gas_formula_cache_recalc.md — <a id="rule-8bcd60c7e7200c16"></a>
+- L52720 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L52726 出典: 014/.claude/shared-memory/feedback_gas_funnel_bridge_to_local_app.md — <a id="rule-56e91132fdc54693"></a>
+- L52773 出典: 014/.claude/shared-memory/feedback_gas_htmlservice_strips_double_slash_in_script.md — <a id="rule-586954fcac5f604a"></a>
+- L52820 出典: 014/.claude/shared-memory/feedback_gas_merged_cell_silent_ignore_row_picker.md — <a id="rule-854339788d49c303"></a>
+- L52863 出典: 014/.claude/shared-memory/feedback_gas_prod_diverges_from_git_pull_before_push.md — <a id="rule-99edb470a315b371"></a>
+- L52894 出典: 014/.claude/shared-memory/feedback_gas_push_via_overlay_tool.md — <a id="rule-5c314e11245f5545"></a> ［手順: tools/gas-overlay-push.mjs］
+- L52925 出典: 014/.claude/shared-memory/feedback_gas_scope_addition_suppresses_onopen.md — <a id="rule-ed8bb66cc97bb33a"></a>
+- L52969 出典: 014/.claude/shared-memory/feedback_gas_script_lock_starves_control_channel.md — <a id="rule-4e0143417a7966c3"></a>
+- L53017 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L53023 出典: 014/.claude/shared-memory/feedback_gas_script_run_cannot_return_date.md — <a id="rule-d10ed782498c9da0"></a>
+- L53065 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L53071 出典: 014/.claude/shared-memory/feedback_gas_sheet_pasted_image_unreadable.md — <a id="rule-a28f8c607f1d225e"></a>
+- L53124 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L53130 出典: 014/.claude/shared-memory/feedback_gas_six_minute_budget_split.md — <a id="rule-c6d332b83a7c9547"></a>
+- L53185 出典: 014/.claude/shared-memory/feedback_gas_test_files_in_src_kill_whole_project.md — <a id="rule-90f130b5b2eca5be"></a>
+- L53232 出典: 014/.claude/shared-memory/feedback_gas_trigger_cap_exhausted_booth.md — <a id="rule-7b4aeb27672eb0d9"></a>
+- L53288 出典: 014/.claude/shared-memory/feedback_gas_trigger_code_cache.md — <a id="rule-16254559d919d0be"></a>
+- L53324 出典: 014/.claude/shared-memory/feedback_gas_ui_menu_headless_test_split.md — <a id="rule-048465c3fc49751b"></a>
+- L53364 出典: 014/.claude/shared-memory/feedback_gas_webapp_pinned_deployment.md — <a id="rule-a629e24d9db3b3c6"></a>
+- L53420 出典: 014/.claude/shared-memory/feedback_gas_webapp_serves_deployed_version.md — <a id="rule-1ed5b599f61f673b"></a>
+- L53442 1. `/exec` は HEAD ではなく「デプロイ版」を配信する — <!-- end-rule-block -->
+- L53472 2. `curl -X POST` と `-L` を併用すると本文が落ちる — <!-- end-rule-block -->
+- L53517 3. デプロイ切替は**即時でも原子的でもない**。切替の狭間で新旧が混ざる — <!-- end-rule-block -->
+- L53549 出典: 014/.claude/shared-memory/feedback_gate_must_hand_the_means.md — <a id="rule-7aea020833f9f5dc"></a> ［手順: docs/incidents/2026-10-09-gate-without-remedy.md, tools/fleet-kpi-fetch.mjs］
+- L53590 出典: 014/.claude/shared-memory/feedback_gate_skips_are_transcriptless_sessions_stop_investigating.md — <a id="rule-26debe2c5ec57bb8"></a>
+- L53619 3回調べて分かったこと（2026-09-05 時点の最終結論） — <!-- end-rule-block -->
+- L53648 数え方の注意（誤読しやすい） — <!-- end-rule-block -->
+- L53685 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L53691 出典: 014/.claude/shared-memory/feedback_gate_what_you_measured.md — <a id="rule-387c7910a500e038"></a>
+- L53732 2回目の再発 2026-08-26（Bash の内側で同じ3点が起きていた） — <!-- end-rule-block -->
+- L53759 3つ目の型: 指標が「失敗を分母から落としている」 2026-08-26 — <!-- end-rule-block -->
+- L53803 3つ目の型がまた出た: 「失敗も使用実績として数える」 2026-08-27 — <!-- end-rule-block -->
+- L53828 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L53834 出典: 014/.claude/shared-memory/feedback_gates_themselves_create_user_effort.md — <a id="rule-bcccdfb5b2dbe7c2"></a> ［手順: tools/stop-gate-runner.mjs, tools/user-effort-kpi.mjs］
+- L53870 出典: 014/.claude/shared-memory/feedback_gemini_cli_push_failure_rewrites_git_auth.md — <a id="rule-32c987da59b8f52c"></a>
+- L53918 出典: 014/.claude/shared-memory/feedback_generated_doc_tools_need_write_after_delegated_edit.md — <a id="rule-ffc0f9ea72706e0f"></a> ［手順: tools, docs, tools/mac-local-llm-plan.test.mjs, tools/mac-local-llm-plan.mjs］
+- L53953 出典: 014/.claude/shared-memory/feedback_gh_actions_empty_vars_default.md — <a id="rule-dbc87a342c58f252"></a>
+- L53992 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L53998 出典: 014/.claude/shared-memory/feedback_gh_pr_merge_blocked_by_classifier.md — <a id="rule-d2cb3c1b2c8e2bda"></a> ［手順: tools/pr-merge.mjs］
+- L54056 出典: 014/.claude/shared-memory/feedback_gh_pr_merge_denied_use_automerge_label.md — <a id="rule-c71fab8f820af347"></a> ［手順: tools/pr-merge.mjs］
+- L54092 2026-09-30 訂正 — deny はリポジトリ依存。まず自分で1回実行する — <!-- end-rule-block -->
+- L54121 出典: 014/.claude/shared-memory/feedback_gh_run_list_mixes_branches.md — <a id="rule-87d98c1ce763ec3b"></a> ［手順: docs/proni-sync-troubleshoot-route.md］
+- L54172 出典: 014/.claude/shared-memory/feedback_gh_schedule_delay_causes_double_generation.md — <a id="rule-e94913714c22d32c"></a>
+- L54202 なぜ壊れるか — <!-- end-rule-block -->
+- L54249 出典: 014/.claude/shared-memory/feedback_gh_slow_49s_kim_pc.md — <a id="rule-805d9d718fd98c89"></a> ［手順: tools/pr-merge.mjs］
+- L54280 出典: 014/.claude/shared-memory/feedback_gh_success_run_may_have_no_artifact.md — <a id="rule-1ec661212d43ffc2"></a>
+- L54329 出典: 014/.claude/shared-memory/feedback_gha_billing_block_kills_private_cron.md — <a id="rule-fad9b68b51b82672"></a>
+- L54495 ⚠️ 上の実測表は古い run 由来だった（2026-08-27 訂正） — <!-- end-rule-block -->
+- L54542 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L54548 出典: 014/.claude/shared-memory/feedback_gha_step_silent_skip_on_prior_failure.md — <a id="rule-b74cd7280aed39c2"></a>
+- L54598 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L54604 出典: 014/.claude/shared-memory/feedback_gha_token_missing_actions_read.md — <a id="rule-3e3ba13f44004a1b"></a>
+- L54644 出典: 014/.claude/shared-memory/feedback_git_bash_no_powershell_herestring.md — <a id="rule-648d4ac647f189d1"></a>
+- L54697 出典: 014/.claude/shared-memory/feedback_git_stash_is_repo_wide_across_worktrees.md — <a id="rule-25b4d5039bdcefbd"></a> ［手順: tools/onboarding-sync.mjs］
+- L54743 出典: 014/.claude/shared-memory/feedback_github_403_is_unverified_not_absent.md — <a id="rule-5cb77e5018513202"></a>
+- L54786 出典: 014/.claude/shared-memory/feedback_give_procedure_in_session_chat.md — <a id="rule-eb906cf063f12730"></a>
+- L54820 出典: 014/.claude/shared-memory/feedback_gmail_deep_link_format.md — <a id="rule-01ca00255e387e1f"></a>
+- L54847 なぜこれか — <!-- end-rule-block -->
+- L54859 使うな — <!-- end-rule-block -->
+- L54886 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L54892 出典: 014/.claude/shared-memory/feedback_gmail_search_estimate_is_not_a_count.md — <a id="rule-f084a6ef5abf68eb"></a> ［手順: tools/gmail-search.mjs］
+- L54940 出典: 014/.claude/shared-memory/feedback_google_doc_body_edit_needs_docs_api.md — <a id="rule-5921ea5ae77417e7"></a>
+- L54995 出典: 014/.claude/shared-memory/feedback_google_login_for_gmail_always.md — <a id="rule-736ec21c908c306d"></a>
+- L55030 出典: 014/.claude/shared-memory/feedback_google_workspace_url_format.md — <a id="rule-4bdc10b269aa288a"></a>
+- L55105 2026-07-06 3度目の再発 — 根本原因は「長時間セッションのコンテキスト陳腐化」 — <!-- end-rule-block -->
+- L55127 2026-07-07 4度目 — 真因は「既定アカウント不一致」。素URL修正では不十分、確定策は `?authuser=***` — <!-- end-rule-block -->
+- L55148 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L55154 出典: 014/.claude/shared-memory/feedback_green_tests_are_not_real_data_verification.md — <a id="rule-cee064f7d47ff112"></a>
+- L55212 追加事例: 「探索する」系のコードは実データの階層を見るまで動いたことにならない（2026-09-05） — <!-- end-rule-block -->
+- L55238 出典: 014/.claude/shared-memory/feedback_green_tests_are_not_working_code.md — <a id="rule-726ee229cd40e13d"></a> ［手順: tools/feedback-progress-notify.mjs］
+- L55288 出典: 014/.claude/shared-memory/feedback_grep_c_zero_breaks_and_chain.md — <a id="rule-938134d0c598c179"></a>
+- L55327 出典: 014/.claude/shared-memory/feedback_growi_api_token_is_unusable.md — <a id="rule-b5fdf6fda9feab2b"></a>
+- L55384 出典: 014/.claude/shared-memory/feedback_growi_export_rule.md — <a id="rule-5454eddf42a5a12f"></a> ［手順: tools/growi-manual.mjs］
+  - L55411 取り込み優先順位（現役版） — <!-- end-rule-block --> ［手順: tools/growi-manual.mjs］
+  - L55428 廃止された旧経路（記録のため残す） — <!-- end-rule-block -->
+  - L55441 必ず最初にやること: 鮮度チェック — <!-- end-rule-block -->
+  - L55453 目的のページを効率的に取り出すアプローチ — <!-- end-rule-block -->
+- L55479 出典: 014/.claude/shared-memory/feedback_gtasks_tool_missing.md — <a id="rule-972312157560e701"></a> ［手順: tools/gtasks.mjs, tools/lib/drive-auth.mjs］
+- L55515 出典: 014/.claude/shared-memory/feedback_gtm_public_container_reveals_ga4_id.md — <a id="rule-2c1264ef7bf41925"></a>
+- L55556 出典: 014/.claude/shared-memory/feedback_guard_text_extraction_was_blind_in_three_copies.md — <a id="rule-78f6c0b5276c7b46"></a>
+- L55586 バグの型（3つの独立実装が全部壊れていた） — <!-- end-rule-block --> ［手順: tools/stop-gate.mjs, tools/transcript-tail.mjs, tools/negative-claim-gate.mjs, tools/handoff-quality-gate.mjs］
+- L55610 実害の正しい大きさ（過大評価しないこと） — <!-- end-rule-block --> ［手順: tools/lib/assistant-text.mjs］
+- L55665 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L55671 出典: 014/.claude/shared-memory/feedback_handoff_command_must_be_run_first.md — <a id="rule-fff74b6d1f073108"></a>
+- L55724 出典: 014/.claude/shared-memory/feedback_handoff_file_bloats_by_append.md — <a id="rule-173553777042bb5d"></a>
+- L55798 出典: 014/.claude/shared-memory/feedback_handoff_link_must_be_verified_openable.md — <a id="rule-b79cc341d9cc1e46"></a>
+- L55842 出典: 014/.claude/shared-memory/feedback_handoff_must_be_one_click.md — <a id="rule-c8a0722f60d8a0b6"></a> ［手順: tools/make-desktop-launcher.mjs］
+- L55904 2026-09-28 追記: Write ツールで作った .cmd は LF 改行・UTF-8 でダブルクリック無反応になる — kim 実測「ダブルクリックしても反応がない」。原因は Write ツールの出力が LF 改行（cmd.exe は goto/ラベルや行解釈が崩れる）＋本文に日…
+- L55909 出典: 014/.claude/shared-memory/feedback_handoff_one_shot_all_cases.md — <a id="rule-12bc998c8561b750"></a> ［手順: tools/fleet-fix-now.ps1］
+- L55949 出典: 014/.claude/shared-memory/feedback_handoff_only_for_quality.md — <a id="rule-5a3e97b266eab1b4"></a>
+- L55996 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L56002 出典: 014/.claude/shared-memory/feedback_handoff_regret_gate_false_positive_scope_string.md — <a id="rule-65e78aebb1705edb"></a>
+- L56033 出典: 014/.claude/shared-memory/feedback_handoff_regret_gate_quoted_context_false_positive.md — <a id="rule-44edeac4611687f4"></a>
+- L56081 出典: 014/.claude/shared-memory/feedback_handoff_regret_root_cause_every_time.md — <a id="rule-8a17016c39be7a30"></a> ［手順: tools/rate-budget.mjs］
+- L56142 出典: 014/.claude/shared-memory/feedback_handoff_retry_wording_triggers_regret_gate.md — <a id="rule-4761a9ca13a2aea3"></a>
+- L56180 出典: 014/.claude/shared-memory/feedback_handoff_script_stash_index_shifts.md — <a id="rule-64253e3095c7a14b"></a>
+- L56239 出典: 014/.claude/shared-memory/feedback_handoff_self_contained_no_return_to_sender.md — <a id="rule-1b6c7763c09f72f3"></a>
+- L56281 出典: 014/.claude/shared-memory/feedback_handover_ready_projects.md — <a id="rule-a9e75ac8aad91f67"></a> ［手順: tools/handover-doc-gate.mjs］
+- L56319 出典: 014/.claude/shared-memory/feedback_headless_cannot_register_scheduled_tasks.md — <a id="rule-94890ca211467867"></a> ［手順: tools/register-role-sessions.ps1］
+- L56358 出典: 014/.claude/shared-memory/feedback_headless_session_kills_background_work.md — <a id="rule-7ab3f6222fb3cdb2"></a> ［手順: tools/pretooluse-headless-background.mjs］
+- L56412 出典: 014/.claude/shared-memory/feedback_health_signal_is_self_report_not_exit_code.md — <a id="rule-7be30598d9080e5d"></a> ［手順: tools/nightly-bootstrap.ps1, tools/evening-digest.mjs］
+- L56469 出典: 014/.claude/shared-memory/feedback_hidden_input_required_is_not_validated.md — <a id="rule-931111805f56d270"></a>
+- L56504 出典: 014/.claude/shared-memory/feedback_hidden_runner_shared_log_kills_concurrent_tasks.md — <a id="rule-d867c178248e13b3"></a> ［手順: tools/run-hidden.vbs, tools/nightly-reload-vscode.ps1］
+- L56566 出典: 014/.claude/shared-memory/feedback_hide_scheduled_task_console_window.md — <a id="rule-012ae1a6cee04ca8"></a> ［手順: tools/register-plaud-task.ps1］
+- L56621 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/run-hidden.vbs, tools/ensure-run-hidden.ps1, tools/thermal-guard.ps1, tools/task-hide-guard.ps1］
+- L56666 出典: 014/.claude/shared-memory/feedback_hook_budget_from_transcript_measurements.md — <a id="rule-67836b3fe26d6508"></a> ［手順: tools/hook-budget-check.mjs］
+- L56705 出典: 014/.claude/shared-memory/feedback_hook_fanout_overloads_pc.md — <a id="rule-5bcbd56c7b638610"></a>
+- L56746 出典: 014/.claude/shared-memory/feedback_hook_fixes_vanish_when_another_session_syncs_the_shared_tree.md — <a id="rule-63903dc4634e7e04"></a>
+- L56775 起きたこと — <!-- end-rule-block --> ［手順: tools/stop-gate.mjs］
+- L56795 もう一つの落とし穴: main にマージしても live にならない — <!-- end-rule-block --> ［手順: tools］
+- L56836 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L56842 出典: 014/.claude/shared-memory/feedback_hooks_can_silently_run_stale_tool_versions.md — <a id="rule-804375dc3a734f08"></a> ［手順: tools/nightly-health.mjs］
+- L56894 出典: 014/.claude/shared-memory/feedback_hooks_must_point_at_a_self_updating_tree.md — <a id="rule-5971f51eaf456a13"></a> ［手順: tools］
+- L56931 解決の形 — <!-- end-rule-block -->
+- L56951 落とし穴 — <!-- end-rule-block -->
+- L56971 破壊的な自己更新を仕掛ける前に必ず確認すること — <!-- end-rule-block -->
+- L57001 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L57007 出典: 014/.claude/shared-memory/feedback_hooks_no_process_exit_use_stdin_timeout.md — <a id="rule-a7d5b2dc80885301"></a> ［手順: tools/lib/hook-stdin.mjs, tools/selftest-guards.mjs］
+- L57041 出典: 014/.claude/shared-memory/feedback_hub_push_lf_and_nightly.md — <a id="rule-fe1e8550b3e3ff0d"></a> ［手順: tools/hub-push.mjs, tools/hub-push.test.mjs, rules/ai-ops-playbook.md, tools/is-entry.mjs］
+- L57123 出典: 014/.claude/shared-memory/feedback_human_login_never_autoclose.md — <a id="rule-98ca3897dd6b1b0f"></a> ［手順: tools/lib/human-login.mjs, tools/human-login-guard.test.mjs］
+- L57154 出典: 014/.claude/shared-memory/feedback_ime_double_commit_reboot.md — <a id="rule-a7c0e017b2319cce"></a>
+- L57186 出典: 014/.claude/shared-memory/feedback_import_meta_url_pathname_breaks_on_windows.md — <a id="rule-1346d600c4cfd25b"></a>
+- L57242 出典: 014/.claude/shared-memory/feedback_index_reachability_not_enumeration.md — <a id="rule-b14d37b0621c4ed1"></a> ［手順: tools/memory-index-verify.mjs］
+- L57324 v2(2階層索引)に置き換えた（2026-08-30 同日夕） — <!-- end-rule-block -->
+- L57349 訂正（同日夜）: 実際に稼働しているのは v2 split の方 — 上で「サブ索引への分割は不採用」と書いたが、**並行セッションが同じTODOを分割案で実装し、
+- L57375 決着（2026-08-30 / A/B 実測）— **索引の一覧は想起の経路ではなかった** — v1(薄い単一索引 15,423B) と v2(トップ2,931B＋サブ索引12本) を、**実セッション24本**で比較した ［手順: tools/memory-index-ab.mjs］
+- L57430 出典: 014/.claude/shared-memory/feedback_inline_shell_edits_mangle_regex_escapes.md — <a id="rule-dbe278b880a8c3e9"></a>
+- L57487 出典: 014/.claude/shared-memory/feedback_installed_copy_lags_merge_by_a_minute.md — <a id="rule-a9dea729ef0793ee"></a>
+- L57545 出典: 014/.claude/shared-memory/feedback_interactive_scheduled_task_silently_skipped.md — <a id="rule-31513b59323708fb"></a>
+- L57581 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L57587 出典: 014/.claude/shared-memory/feedback_internal_messages_in_chat_not_gmail_draft.md — <a id="rule-f3dc762d43d67cfa"></a>
+- L57634 出典: 014/.claude/shared-memory/feedback_invoice_send_own_thread_and_mark_n2.md — <a id="rule-7ab4f44171d3bbd1"></a>
+- L57670 出典: 014/.claude/shared-memory/feedback_itemlist_need_qty_required.md — <a id="rule-b84a7dc6fc387b42"></a>
+- L57701 出典: 014/.claude/shared-memory/feedback_japanese_argv_mangled_by_git_bash.md — <a id="rule-1aa5b933f6ad1f71"></a>
+- L57803 同じ MSYS の argv 書き換えで `git show origin/main:<path>` が壊れる（2026-09-06 実測） — <!-- end-rule-block -->
+- L57834 出典: 014/.claude/shared-memory/feedback_keyserve_enroll_pc_name_must_be_ascii.md — <a id="rule-ab4f375c44530a4a"></a> ［手順: tools/keyserve-enroll.mjs］
+- L57873 出典: 014/.claude/shared-memory/feedback_keyserve_git_is_stale_vs_production.md — <a id="rule-780a41859d502df6"></a>
+- L57940 出典: 014/.claude/shared-memory/feedback_kim_docs_urls_must_be_hyperlinks.md — <a id="rule-37747f7c2d842539"></a> ［手順: tools/gdoc-publish.mjs］
+- L57974 出典: 014/.claude/shared-memory/feedback_kim_notice_must_carry_next_action.md — <a id="rule-b71bb67262db3893"></a> ［手順: tools/lib/kim-notice.mjs］
+- L58011 出典: 014/.claude/shared-memory/feedback_kim_operates_all_seats.md — <a id="rule-c61bde6cf9ca6aa9"></a> ［手順: tools/lib/kim-operated.mjs］
+- L58051 出典: 014/.claude/shared-memory/feedback_kim_reports_in_session_not_discord.md — <a id="rule-bbdac128f1824670"></a> ［手順: config/kim-discord-allowlist.json, tools/kim-inbox.mjs, tools/auto-progress.mjs］
+- L58090 出典: 014/.claude/shared-memory/feedback_lane_guard_blocks_verification_late_session.md — <a id="rule-4eb550f33f37aed1"></a>
+- L58128 出典: 014/.claude/shared-memory/feedback_language.md — <a id="rule-25d2990c6826ffe4"></a>
+- L58153 出典: 014/.claude/shared-memory/feedback_large_handoff_partial_edit_indexof_collision.md — <a id="rule-a4d7b60f676495e5"></a>
+- L58190 出典: 014/.claude/shared-memory/feedback_large_sheet_truncation_use_drive_fulltext_and_gemini_notes.md — <a id="rule-de2d9fdce1d97759"></a>
+- L58234 出典: 014/.claude/shared-memory/feedback_launcher_template_mismatch.md — <a id="rule-1874cb79cc28e50e"></a>
+- L58278 出典: 014/.claude/shared-memory/feedback_line_gui_ops_hit_lane_guard.md — <a id="rule-1710b6d57cef3e5d"></a>
+- L58322 出典: 014/.claude/shared-memory/feedback_line_pc_letter_sealing_unverified.md — <a id="rule-2c8426ffc32815e3"></a>
+- L58369 出典: 014/.claude/shared-memory/feedback_live_gas_and_sheet_verify_via_dwd.md — <a id="rule-6531de8ff07d8057"></a> ［手順: tools/lib/drive-auth.mjs, tools/drive-upload.mjs］
+- L58399 1. ライブ GAS のコード = master か — hash が一致すれば配備済み。**`clasp run` は不可**（"Script function not found. Please make sure
+- L58411 2. シートの実物（保護レンジ・プルダウン）を読む — `C:/Users/uers/.claude/nightly-repo/tools/lib/drive-auth.mjs` の `getDriveToken({… ［手順: tools/lib/drive-auth.mjs］
+- L58424 3. GAS 関数を今すぐ走らせる — Drive MCP（create_file）が無いセッションでも **`tools/drive-upload.mjs --file <cmd.json> --f… ［手順: tools/drive-upload.mjs］
+- L58441 出典: 014/.claude/shared-memory/feedback_llm_stub_tests_hide_prompt_defects.md — <a id="rule-4f84eeae60b577c0"></a>
+- L58502 出典: 014/.claude/shared-memory/feedback_llm_transcription_is_not_a_data_pipeline.md — <a id="rule-db66176a776b3c66"></a>
+- L58550 実例2 (2026-09-06): 既存文書を LLM に圧縮させても同じことが起きる — <!-- end-rule-block --> ［手順: tools/codex-do.mjs, tools/handoff-compact.mjs］
+- L58598 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L58604 出典: 014/.claude/shared-memory/feedback_local_llm_hardware_roi.md — <a id="rule-e209b40b236c9386"></a>
+- L58661 2026-09-20 再検証（P-0125）→ 判定は変わらず「見送り」 — <!-- end-rule-block -->
+- L58694 2026-09-21 追試（P-0124「低価格GPUへのハードウェア刷新」）→ 見送り追認 — <!-- end-rule-block -->
+- L58708 関連メモリ — - [[feedback_cost_effectiveness_first]] — 追加費用ゼロの経路を先に検討する（この判定の上位原則）
+- L58717 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L58726 2026-09-30 再検証（AIニュース提案 P-0125）: 判定は変わらず「見送り」 — <!-- end-rule-block -->
+- L58779 出典: 014/.claude/shared-memory/feedback_local_only_repo_has_no_safety_net.md — <a id="rule-757b7b9d1b7d6287"></a>
+- L58838 出典: 014/.claude/shared-memory/feedback_local_path_is_not_a_deliverable.md — <a id="rule-842667c21d8b952f"></a> ［手順: tools/doc-link-drive-guard.mjs, tools/drive-upload.mjs］
+- L58902 出典: 014/.claude/shared-memory/feedback_long_term_profit_own_equipment_first.md — <a id="rule-a57740f85fa89250"></a>
+- L58943 出典: 014/.claude/shared-memory/feedback_macrodroid_reuse_past_setup.md — <a id="rule-f75a4b68b2106cda"></a>
+- L58979 出典: 014/.claude/shared-memory/feedback_mail_approval_show_body_raw_codeblock.md — <a id="rule-cd6af06414f6d48c"></a> ［手順: tools/mail-send-approval-gate.mjs］
+- L59010 出典: 014/.claude/shared-memory/feedback_mail_drafts_seisaku_team_and_presend_dup_check.md — <a id="rule-e5c0560aaf20f7e7"></a> ［手順: tools/gmail-draft.mjs, tools/gmail-search.mjs］
+- L59046 出典: 014/.claude/shared-memory/feedback_make_handoff_permanent_first.md — <a id="rule-71b18c77d59d442b"></a>
+- L59084 実際にやらかした例（2026-08-26 / ADBワイヤレスデバッグ） — <!-- end-rule-block -->
+- L59100 恒久化のパターン（依頼前にどれか当てはまらないか確認する） — <!-- end-rule-block -->
+- L59117 判断 — <!-- end-rule-block -->
+- L59129 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L59135 出典: 014/.claude/shared-memory/feedback_makeloop_marketplace_ebusy_use_local_clone.md — <a id="rule-7a53d6ac92a79ba6"></a> ［手順: tools/install-makeloop.mjs］
+- L59180 出典: 014/.claude/shared-memory/feedback_makimono_dedupe_misses_pending.md — <a id="rule-0b4b701916938d16"></a> ［手順: docs/makimono-auto-approve.md］
+- L59275 出典: 014/.claude/shared-memory/feedback_makimono_draft_must_survive_session.md — <a id="rule-575bc83fce4bb31d"></a>
+- L59306 出典: 014/.claude/shared-memory/feedback_makimono_dup_check_misses_pending.md — <a id="rule-2e8226ce38a90587"></a>
+- L59360 出典: 014/.claude/shared-memory/feedback_makimono_dupcheck_misses_pending.md — <a id="rule-a4dffd08892aa588"></a>
+- L59377 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/makimono-search.mjs］
+- L59443 出典: 014/.claude/shared-memory/feedback_max_automation_minimum_handoff.md — <a id="rule-94fa55a62ad98c00"></a>
+- L59471 1. 「手作業を依頼する前」の必須チェック(順序厳守) — <!-- end-rule-block -->
+- L59488 2. 自動化可能/不可の分類(2026-05-28 時点の最新整理) — <!-- end-rule-block -->
+  - L59493 完全自動化可能(これらを手作業で頼んだら違反) — - GCP プロジェクト作成・API 有効化・サービスアカウント・JSON キー: `gcloud projects create` / `gcloud ser…
+  - L59506 ユーザーの 1 クリック/1 入力で済むもの(自動化不可だが超軽量) — - 各種サービスへの **初回ログイン**(`gcloud auth login`, `gh auth login` 等)
+  - L59516 「OAuth Web Client 作成」回避策(覚えておく) — - Gmail/Drive 等 Google API の per-user OAuth は **Workspace Domain-wide Delegation…
+  - L59523 制約(あくまで上限) — - Cloud Console の **OAuth 2.0 Web Client 作成** API は Google が提供してない → 必要なら Cloud …
+- L59530 3. プロジェクト立ち上げ時の標準シーケンス — <!-- end-rule-block -->
+- L59549 4. 「分からなければまず install」原則 — <!-- end-rule-block -->
+- L59561 5. 具体的な「CLI 自動 install + OAuth 回避」パターン集 — <!-- end-rule-block --> ［手順: scripts］
+  - L59566 Windows 環境での CLI 自動 install(順番) — 1. `winget install --id <PkgID> --silent --accept-package-agreements --accept-so…
+  - L59586 Google API は **DWD で OAuth Web Client を回避**(Workspace 管理者がいる場合) — - per-user OAuth(Web Client 作成 + consent screen + 個別連携クリック)= 全部不要
+  - L59600 Vercel Hobby の cron 60s/daily 制限を回避 — - 60s 超 = **GitHub Actions の Node ジョブに移行**(`pnpm exec tsx scripts/...`、最大15分) ［手順: scripts］
+- L59607 6. 関連 memory — - [[feedback_automate_everything_possible]] (これの強化版)
+- L59618 出典: 014/.claude/shared-memory/feedback_mcp_connected_does_not_mean_tools_work.md — <a id="rule-e80bf9eafee6ebb7"></a> ［手順: tools/register-hooks.mjs, tools/tool-adoption-check.mjs］
+- L59659 出典: 014/.claude/shared-memory/feedback_mcp_connected_is_not_proof_of_working_tool.md — <a id="rule-c65c59f7002b3374"></a>
+- L59709 出典: 014/.claude/shared-memory/feedback_mcp_drop_use_headless_claude.md — <a id="rule-7fcbfb6f758663f5"></a>
+- L59737 出典: 014/.claude/shared-memory/feedback_mcp_npx_start_times_out_on_windows.md — <a id="rule-9da236a7a216c0b9"></a>
+- L59769 出典: 014/.claude/shared-memory/feedback_meet_url_in_mail_body.md — <a id="rule-22acd69509b99942"></a>
+- L59800 出典: 014/.claude/shared-memory/feedback_memory_index_is_byte_capped.md — <a id="rule-4fc5c3abfa436147"></a> ［手順: tools/nightly-batch.ps1, tools/memory-index-compact.mjs, tools/memory-index-verify.mjs］
+- L59900 決着（2026-08-30）— 不変条件を「全件列挙」から「到達可能性」へ変えた — 上で「残る手は分割かパス短縮の2つだけ」と書いたが、**3つ目の手があった**。実測すると:
+- L59964 決着（2026-08-30）— 構造変更で恒久化した。以後この分析をやり直さないこと — 上で「残る手は分割かパス短縮の2つだけ」としたが、**実際に採ったのはどちらでもない**。
+- L59986 v2: 2階層索引へ移行して恒久解決した（2026-08-30） — <!-- end-rule-block --> ［手順: tools/memory-index-split.mjs, tools/memory-index-split-verify.mjs］
+- L60033 ⚠️ 2026-09-06 追記: 「索引が縮んでも復元するな」には例外がある — <!-- end-rule-block -->
+- L60052 出典: 014/.claude/shared-memory/feedback_merge_denial_try_gh_pr_merge_before_handoff.md — <a id="rule-df1eb38d914dbc69"></a> ［手順: tools/pr-merge.mjs］
+- L60096 出典: 014/.claude/shared-memory/feedback_merge_done_means_runtime_updated.md — <a id="rule-396447636667f394"></a>
+- L60143 出典: 014/.claude/shared-memory/feedback_merge_via_pr_merge_tool.md — <a id="rule-a5ec87307c7798cd"></a> ［手順: tools/pr-merge.mjs］
+- L60182 出典: 014/.claude/shared-memory/feedback_minimize_user_work_absolute.md — <a id="rule-9ff0ac9765910821"></a>
+- L60223 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L60229 出典: 014/.claude/shared-memory/feedback_mobile_sessions_are_vscode_tabs.md — <a id="rule-441a5c45d3f74e4e"></a> ［手順: tools/mobile-sessions.mjs］
+- L60265 出典: 014/.claude/shared-memory/feedback_mobile_standby_verify_via_sessions_api.md — <a id="rule-3fad3ab3748cfc30"></a> ［手順: tools］
+- L60300 出典: 014/.claude/shared-memory/feedback_model_routing_v2_empirical.md — <a id="rule-20c2696ff70095b4"></a> ［手順: tools/llm-ask.mjs］
+- L60362 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L60368 出典: 014/.claude/shared-memory/feedback_named_source_must_be_read_first.md — <a id="rule-e580c2e457bfc89f"></a>
+- L60419 出典: 014/.claude/shared-memory/feedback_never_abandon_dead_ai_lane_fix_first.md — <a id="rule-54fb89012d8560ad"></a> ［手順: tools/course-corrections.json, tools/course-correction-add.mjs］
+- L60460 出典: 014/.claude/shared-memory/feedback_never_append_at_getlastrow.md — <a id="rule-4c5bc6c38ee3c1b3"></a>
+- L60512 出典: 014/.claude/shared-memory/feedback_never_archive_unclosed_sessions.md — <a id="rule-0177bb838e0f7a54"></a>
+- L60543 出典: 014/.claude/shared-memory/feedback_never_assert_nonexistence_from_search.md — <a id="rule-9c371ddf7a18851a"></a>
+- L60610 出典: 014/.claude/shared-memory/feedback_never_codex_cwd_live_nightly_repo.md — <a id="rule-db619b09ebd7d5ab"></a> ［手順: tools/discord-autoreply.mjs］
+- L60641 出典: 014/.claude/shared-memory/feedback_never_emit_credentials_from_memory.md — <a id="rule-bae637ad24dcd9a4"></a>
+- L60678 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L60684 出典: 014/.claude/shared-memory/feedback_never_hand_over_unverified_url.md — <a id="rule-4008e17280411ec8"></a> ［手順: tools/course-corrections.json］
+- L60724 出典: 014/.claude/shared-memory/feedback_never_hand_user_expiring_link.md — <a id="rule-82f045b47d97b0f5"></a>
+- L60774 出典: 014/.claude/shared-memory/feedback_never_handoff_doable_work.md — <a id="rule-48ea7cdc38bbaee1"></a>
+  - L60810 「手作業を頼む前」の必須チェック(これを抜けたら違反) — <!-- end-rule-block -->
+  - L60829 「確認は OK、作業は NG」の境界線 — <!-- end-rule-block -->
+  - L60850 「初回 1 回」と「毎回」の区別 — <!-- end-rule-block -->
+  - L60861 Supabase DDL の自動化パターン(具体例) — <!-- end-rule-block -->
+  - L60875 Credentials 取得時の鉄則(2026-06-11 強化) — <!-- end-rule-block -->
+  - L60924 git / PR マージは gh pr merge まで自分で駆動(2026-07-09 強化) — <!-- end-rule-block -->
+- L60956 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L60962 出典: 014/.claude/shared-memory/feedback_never_paraphrase_searchable_identifiers.md — <a id="rule-048a669e05a2954f"></a>
+- L60998 出典: 014/.claude/shared-memory/feedback_never_pkill_shared_codex_processes.md — <a id="rule-a6d39dd6302399b1"></a>
+- L61037 出典: 014/.claude/shared-memory/feedback_never_present_a_guess_as_a_conclusion.md — <a id="rule-7d2c0ec095a580ee"></a>
+- L61110 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L61116 出典: 014/.claude/shared-memory/feedback_never_rerun_full_reimport_job.md — <a id="rule-a74fb01768352ad5"></a>
+- L61190 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L61196 出典: 014/.claude/shared-memory/feedback_never_send_email_draft_only.md — <a id="rule-ec00f44465f059ae"></a>
+- L61213 結論（2026-10-25 改定・ここだけ読めば足りる） — <!-- end-rule-block -->
+  - L61228 旧ルール（2026-09-05〜2026-10-24） — <!-- end-rule-block -->
+- L61273 出典: 014/.claude/shared-memory/feedback_never_stop_on_a_question_that_needs_no_authority.md — <a id="rule-8f0a6e02be470b5c"></a>
+- L61312 発火0回だった理由（コードの穴） — <!-- end-rule-block --> ［手順: tools/stop-gate.mjs］
+- L61336 実際に聞いていた内容（承認不要なのに止まった実例） — <!-- end-rule-block --> ［手順: tools/stop-gate.mjs］
+- L61376 2026-09-05 追記: 出したゲートは誤爆率を必ず実測すること（11件中6〜7件が誤爆だった） — <!-- end-rule-block -->
+- L61425 併せて観測（まだ直していない） — <!-- end-rule-block -->
+- L61446 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L61452 出典: 014/.claude/shared-memory/feedback_never_trade_dev_quality_for_cost.md — <a id="rule-241889d796e18cc3"></a> ［手順: tools/eval-harness.mjs］
+- L61509 追記(kim 2026-09-09): 監督の思考深度・モデルを下げるのも禁止 — 私が「監督出力の72%がthinking」を根拠に `~/.claude/settings.json` の `effortLevel` を high→mediu… ［手順: tools/settings-quality-guard.mjs］
+- L61520 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L61526 出典: 014/.claude/shared-memory/feedback_never_trash_docs_with_shared_urls.md — <a id="rule-65bb0e2604b2947b"></a>
+- L61569 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L61575 出典: 014/.claude/shared-memory/feedback_next_session_launch_fails_with_cmd_enoent.md — <a id="rule-5829e35eb6ea6a15"></a>
+- L61640 出典: 014/.claude/shared-memory/feedback_next_session_launch_force_flag.md — <a id="rule-d54b9633ecbc2ec7"></a>
+- L61664 出典: 014/.claude/shared-memory/feedback_next_session_launch_vscode_only.md — <a id="rule-14b9dd7a4e3c12d6"></a>
+- L61682 🔴 最新の確定 2026-09-29 kim（下の古い記述より優先） — 「session-start に関しては**ターミナルは使用禁止**。チャットセッションで統一したほうがユーザーの負担が少ない。 ［手順: tools/next-session-launch.mjs］
+- L61726 2026-08-30 の実害と現在の状態（重要） — - コードの既定を反転しても**ターミナルが立ち上がり続けた**。真因は「**古いコピーが複数ある**」こと。
+- L61742 2026-08-30 夜 真因確定 — `settings.json` の env が全部を上書きしていた — 「古いコピーが残っているせい」は**誤診**だった。真因は `~/.claude/settings.json` の
+- L61771 2026-08-31 再確認（auto-session 51273cfc）— この目的自体は完了。残る2つの穴だけメモ — <!-- end-rule-block --> ［手順: tools/next-session-launch.mjs］
+- L61796 決着 2026-08-30 20:55 — 実測で確認、フォールバックも閉じた（PR #169 merged） — <!-- end-rule-block -->
+- L61816 2026-08-31 掃除 — resume は元プロセスを殺さない（二重書き込みの芽） — <!-- end-rule-block -->
+- L61849 2026-09-11/26 kim 再確認 — 「VSCode の同じ Window のみ」。target は vscode-ext — <!-- end-rule-block --> ［手順: tools/next-session-launch.mjs］
+- L61873 出典: 014/.claude/shared-memory/feedback_nextjs_redirect_through_proxy.md — <a id="rule-24c1ede6eaee8652"></a>
+- L61925 出典: 014/.claude/shared-memory/feedback_nightly_batch_needs_return_path.md — <a id="rule-483fbb0475275abc"></a> ［手順: tools/cost-loop.ps1］
+- L61965 出典: 014/.claude/shared-memory/feedback_nightly_failure_notifications_need_a_watcher.md — <a id="rule-344d6560d47068ec"></a> ［手順: tools/auto-session.mjs, tools/cheap-code.mjs］
+- L62005 出典: 014/.claude/shared-memory/feedback_nightly_jobs_run_from_a_separate_synced_checkout.md — <a id="rule-6d2836d527f5fa96"></a> ［手順: tools/nightly-bootstrap.ps1］
+- L62063 追記 2026-09-14: 「今夜の失敗ログ」は昨夜の版のもの — 夜間実行中にマージした修正は翌晩まで反映されない — <!-- end-rule-block -->
+- L62084 追記 2026-10-09: 逆パターン — スケジュールタスクが Downloads 作業クローンを直叩きしていて、ハブが5日古いまま配られた — <!-- end-rule-block -->
+- L62109 出典: 014/.claude/shared-memory/feedback_nightly_stalled_session_check.md — <a id="rule-85a7aace14dc26c9"></a>
+- L62145 2026-09-30 追記: PR・ブランチ側は `stale-work-watch.mjs` が担当（棲み分け） — <!-- end-rule-block --> ［手順: tools/stale-work-watch.mjs, tools/pr-merge.mjs］
+- L62180 2026-10-12 追記: nightly-batch 出力を検証する TODO は 03:00 前に拾うと必ず空振りする — <!-- end-rule-block --> ［手順: tools/nightly-batch.ps1］
+- L62211 出典: 014/.claude/shared-memory/feedback_no_back_reference_in_handoff.md — <a id="rule-3c8495ee019bc9f5"></a>
+- L62242 出典: 014/.claude/shared-memory/feedback_no_blind_exfil_telemetry.md — <a id="rule-10e6cbdf7291035b"></a>
+- L62278 出典: 014/.claude/shared-memory/feedback_no_coercive_distribution_design.md — <a id="rule-da0a8a3b1b07e831"></a>
+- L62317 出典: 014/.claude/shared-memory/feedback_no_drive_file_deletion.md — <a id="rule-573bbe09e23affb9"></a>
+- L62383 出典: 014/.claude/shared-memory/feedback_no_egress_guard_for_cheap_ai.md — <a id="rule-440d9b00dfd25320"></a>
+- L62414 出典: 014/.claude/shared-memory/feedback_no_fable5_subagent.md — <a id="rule-1c2d2cca62da2c88"></a> ［手順: tools/fable-policy.json］
+- L62439 前提が誤りだったと分かった経緯（2026-09-03・kim 指示で改定） — <!-- end-rule-block -->
+- L62477 判定を誤らせた2つの罠（次に同じ問題を見たとき用） — <!-- end-rule-block -->
+- L62492 再確認の手順（プラン変更・seat tier 変更時、および疑いが出たら） — <!-- end-rule-block --> ［手順: tools/fable-policy.json］
+- L62506 機械側の強制（2026-09-03 改定後） — <!-- end-rule-block --> ［手順: tools/fable-policy.json, tools/fable-session-guard.mjs, tools/model-agent-guard.mjs, tools/cost-work-loop.mjs］
+- L62530 旧ルール時代に効いていた診断（今も有効） — <!-- end-rule-block -->
+- L62552 ルール改定は3面ぜんぶ直さないと矛盾が残る（2026-09-05 実害） — <!-- end-rule-block --> ［手順: tools/run-rule-compliance-loop.mjs］
+- L62585 診断: なぜ fable なのかの切り分け（2026-09-03 実測・改定後も有効） — `/session-start` で立ち上がった3セッションが **main-loop で fable、subagent は 0件**だったとき、
+- L62604 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L62611 補正(2026-09-10): $0 でも「プラン上限」は食う。Fable 専用の週間バケットが先に埋まる — 支出 $0.00 は従量課金が無いことの証明にすぎない。利用状況 API の `limits[]` に `weekly_scoped`(scope.model=…
+- L62618 出典: 014/.claude/shared-memory/feedback_no_hallucination_business_data.md — <a id="rule-8f17e0bac6be2ac3"></a>
+- L62661 出典: 014/.claude/shared-memory/feedback_no_mass_taskkill_chrome.md — <a id="rule-2aa14ce69b7749e3"></a>
+- L62692 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L62698 出典: 014/.claude/shared-memory/feedback_no_ore_first_person.md — <a id="rule-6361f9be5b249944"></a>
+- L62734 出典: 014/.claude/shared-memory/feedback_no_sample_notifications_to_humans.md — <a id="rule-50059b7fed0e7051"></a>
+- L62780 出典: 014/.claude/shared-memory/feedback_no_terminal_claude_in_vscode.md — <a id="rule-3cc920f32d3b158a"></a>
+- L62816 出典: 014/.claude/shared-memory/feedback_no_wikipedia_coi_edits.md — <a id="rule-e31d4f4208655fe5"></a>
+- L62860 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L62866 出典: 014/.claude/shared-memory/feedback_node_cannot_execfile_cmd_on_windows.md — <a id="rule-9f766ead9c707d98"></a>
+- L62902 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L62908 出典: 014/.claude/shared-memory/feedback_node_resolver_must_not_be_shared.md — <a id="rule-8e6c7e5fcf6e4be9"></a>
+- L62937 実測 — <!-- end-rule-block -->
+- L62962 なぜ危ないか — <!-- end-rule-block -->
+- L62994 出典: 014/.claude/shared-memory/feedback_nontechnical_full_procedure.md — <a id="rule-2476b27f101a0e2e"></a>
+- L63045 出典: 014/.claude/shared-memory/feedback_notebooklm_not_an_executor.md — <a id="rule-99c673e78ca65a15"></a>
+- L63080 出典: 014/.claude/shared-memory/feedback_notifications_must_carry_new_information.md — <a id="rule-06251dedabeb8ad2"></a>
+- L63120 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L63126 出典: 014/.claude/shared-memory/feedback_office_formats_need_pdf_conversion.md — <a id="rule-2fef8b06aa3c6420"></a>
+- L63166 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L63172 出典: 014/.claude/shared-memory/feedback_onboarding_distributed_generic.md — <a id="rule-fb12cadf4807e4d4"></a>
+- L63207 出典: 014/.claude/shared-memory/feedback_onboarding_marker_false_match.md — <a id="rule-be4786097323f3aa"></a> ［手順: tools］
+- L63248 出典: 014/.claude/shared-memory/feedback_one_shot_handoff_no_trial_and_error.md — <a id="rule-4826fd00188d8613"></a>
+- L63284 出典: 014/.claude/shared-memory/feedback_open_the_screen_for_kim_not_launcher.md — <a id="rule-4742bfe8886f3b97"></a>
+- L63315 出典: 014/.claude/shared-memory/feedback_optimizer_single_axis_blind_spot.md — <a id="rule-4de9ebf1edae16d9"></a>
+- L63346 出典: 014/.claude/shared-memory/feedback_optional_handoff_manufactures_work.md — <a id="rule-ac7972102ad72002"></a>
+- L63396 出典: 014/.claude/shared-memory/feedback_opus_47_temperature_deprecated.md — <a id="rule-9e9c09c9b073da1a"></a>
+- L63446 出典: 014/.claude/shared-memory/feedback_org_instructions_3000_char_cap.md — <a id="rule-d983995d14c17063"></a>
+- L63485 出典: 014/.claude/shared-memory/feedback_orgiast_bound_scripts_clasp.md — <a id="rule-27e0748146994e4a"></a>
+- L63547 出典: 014/.claude/shared-memory/feedback_orgiast_main_branches_get_reset_push_immediately.md — <a id="rule-3aba63f64cf27bcf"></a>
+- L63607 出典: 014/.claude/shared-memory/feedback_orgiast_main_gets_wiped_use_persistent_path.md — <a id="rule-3535ec0b2bd7ba85"></a> ［手順: tools, tools/frima-search.mjs］
+- L63658 出典: 014/.claude/shared-memory/feedback_orgiast_main_tree_is_wiped_hourly.md — <a id="rule-956bd462b74b2e4d"></a> ［手順: tools/sync-orgiast-main.ps1］
+- L63694 出典: 014/.claude/shared-memory/feedback_other_ai_is_default_never_offer_removal.md — <a id="rule-5cec616a88ce4f06"></a> ［手順: tools/model-scout.mjs］
+- L63736 出典: 014/.claude/shared-memory/feedback_outbound_no_assumed_site_conditions.md — <a id="rule-5c9bb695596a88ad"></a>
+- L63775 出典: 014/.claude/shared-memory/feedback_outbound_no_dates_revealing_delay.md — <a id="rule-c3248b796b6a2ea0"></a> ［手順: tools/ask-self-search-check.mjs］
+- L63803 出典: 014/.claude/shared-memory/feedback_outbound_workers_need_enable_flag.md — <a id="rule-999de8e12d827f5d"></a>
+- L63843 出典: 014/.claude/shared-memory/feedback_overnight_trip_from_allday_prefecture.md — <a id="rule-b73f4b2fd8ab1ac2"></a>
+- L63879 出典: 014/.claude/shared-memory/feedback_paper_deliverable_render_to_pdf.md — <a id="rule-b5a941b566cf1c78"></a>
+- L63931 出典: 014/.claude/shared-memory/feedback_parallel_sessions_duplicate_the_work.md — <a id="rule-bfb6affa7f1d3c38"></a>
+- L63984 出典: 014/.claude/shared-memory/feedback_parallel_sessions_edit_same_file_rebase.md — <a id="rule-2a0c3f958e0b8b0c"></a> ［手順: tools/next-session-launch.mjs］
+- L64040 出典: 014/.claude/shared-memory/feedback_payment_reminder_individual_dm.md — <a id="rule-be95e5e2cae0dd47"></a>
+- L64076 出典: 014/.claude/shared-memory/feedback_per_item_404_must_not_kill_the_batch.md — <a id="rule-04a755f167faecc4"></a> ［手順: tools/gmail-search.mjs］
+- L64126 出典: 014/.claude/shared-memory/feedback_pinned_worktree_selfupdate_vs_shared_coding_conflict.md — <a id="rule-3a65364a68c1f982"></a> ［手順: tools/nightly-batch.ps1］
+- L64181 2026-09-03 訂正: これは「kim判断が要る設計矛盾」ではなく設定ミスだった — <!-- end-rule-block -->
+- L64232 出典: 014/.claude/shared-memory/feedback_placeholder_glyph_lookup_breaks_silently.md — <a id="rule-a93561843ad058f6"></a>
+- L64307 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L64313 出典: 014/.claude/shared-memory/feedback_plugin_marketplace_ebusy_windows.md — <a id="rule-df65c1e491f13ad2"></a>
+- L64344 出典: 014/.claude/shared-memory/feedback_polling_and_session_scope_drive_token_cost.md — <a id="rule-3058bfe2a8d31892"></a>
+- L64395 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L64401 出典: 014/.claude/shared-memory/feedback_port_stale_pr_onto_current_vocabulary.md — <a id="rule-dbcd55d626ad3932"></a> ［手順: tools/next-session-launch.mjs］
+- L64453 出典: 014/.claude/shared-memory/feedback_powershell_hook_stdin_utf8.md — <a id="rule-cf657fafaadee03b"></a>
+- L64474 入力 (stdin) — `[Console]::In.ReadToEnd()` で stdin を読むと **日本語 Windows のデフォルト Shift-JIS で解釈されて U…
+- L64480 出力 (stdout) ← 2026-05-28 追加 — `Write-Output $json`（additionalContext や decision:block の JSON）も **CP932 stdout …
+- L64522 出典: 014/.claude/shared-memory/feedback_powershell_jp_script_pitfalls.md — <a id="rule-cf63e28f77477b30"></a>
+- L64571 3つ目の罠: user に渡すコマンドで `&&` を使わない（2026-08-04 追加） — <!-- end-rule-block -->
+- L64593 4つ目の罠: `Invoke-RestMethod -Body` に「文字列」を渡すと非ASCIIが `?` になる（2026-08-19 追加） — <!-- end-rule-block --> ［手順: tools/audit.ps1, tools/fleet-poller.ps1］
+- L64633 日本語クエリで API を検証する時は Git Bash の curl を信用しない（2026-08-19 実測） — <!-- end-rule-block -->
+- L64648 .cmd / .bat に日本語を書くと「ダブルクリックしても何も起こらない」(2026-08-20 実測) — <!-- end-rule-block -->
+- L64678 PowerShell のエスケープはバックスラッシュではない — `\"` が配布インストーラを全PCで殺した（2026-08-28 実害） — <!-- end-rule-block --> ［手順: tools/pscheck.ps1］
+  - L64707 なぜ CI をすり抜けたか（本質はこっち） — <!-- end-rule-block --> ［手順: tools/pscheck.ps1］
+- L64742 5つ目の罠: wscript hidden起動は `[Console]::OutputEncoding` がOEMコードページに落ち、子プロセスのUTF-8出力が化ける（2026-09-02 実測） — <!-- end-rule-block --> ［手順: tools/nightly-batch.ps1］
+- L64786 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L64793 出典: 014/.claude/shared-memory/feedback_powershell_linter_false_positives.md — <a id="rule-28dc0b916d479662"></a>
+- L64858 出典: 014/.claude/shared-memory/feedback_pr_list_goes_stale_within_minutes.md — <a id="rule-e553785c0b3ddfe3"></a>
+- L64911 出典: 014/.claude/shared-memory/feedback_pr_merge_detached_head_misreports.md — <a id="rule-1bad3f2b99b89904"></a> ［手順: tools/pr-merge.mjs］
+- L64959 追記 2026-10-03: detached でなくても落ちる——`main` を他の worktree が占有していても同じ — <!-- end-rule-block --> ［手順: tools/pr-merge.mjs］
+- L64995 出典: 014/.claude/shared-memory/feedback_prefer_claude_app_push_over_discord.md — <a id="rule-6172e9f816775680"></a> ［手順: tools/kim-push-relay.mjs］
+- L65036 出典: 014/.claude/shared-memory/feedback_prefer_github_webui.md — <a id="rule-cac16111dabbf75a"></a>
+- L65102 出典: 014/.claude/shared-memory/feedback_prefer_permanent_fix_over_one_off_workaround.md — <a id="rule-6ec1353c7c94be84"></a>
+- L65137 出典: 014/.claude/shared-memory/feedback_print_resolution_check_before_upload.md — <a id="rule-3f359f12c918b014"></a>
+- L65170 出典: 014/.claude/shared-memory/feedback_proactive_continuation.md — <a id="rule-de47eba25672824d"></a>
+- L65204 完了報告後の自動着手チェックリスト — <!-- end-rule-block -->
+- L65228 何を「完了」 と判定するか — <!-- end-rule-block -->
+- L65239 自律進行を抑制すべき例外 — <!-- end-rule-block -->
+- L65254 報告書式 — <!-- end-rule-block -->
+- L65264 関連 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L65273 出典: 014/.claude/shared-memory/feedback_proactively_expand_ai_fleet.md — <a id="rule-f2eefdf716f18074"></a>
+- L65313 出典: 014/.claude/shared-memory/feedback_processed_set_needs_own_key_space.md — <a id="rule-8674321bfa8eb5b3"></a>
+- L65385 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L65391 出典: 014/.claude/shared-memory/feedback_prod_deploy_gates_and_nightly_repo_autosync.md — <a id="rule-b2900895caeebe31"></a> ［手順: tools/feedback-kit/verify.mjs］
+- L65422 出典: 014/.claude/shared-memory/feedback_prod_deploy_script_denied_by_classifier.md — <a id="rule-84d7241c6fc0e62e"></a>
+- L65453 出典: 014/.claude/shared-memory/feedback_prod_deploy_use_allowed_binary_not_npx.md — <a id="rule-55e1e02396a0d8b8"></a>
+- L65499 出典: 014/.claude/shared-memory/feedback_progress_check_ran_but_report_never_reached_kim.md — <a id="rule-947d138effc12a4a"></a> ［手順: tools/lib/owner-dm-policy.mjs］
+- L65549 出典: 014/.claude/shared-memory/feedback_progress_must_be_pushed_durably.md — <a id="rule-aec20829fa864f3c"></a> ［手順: tools/auto-progress.mjs, tools/claude-plan-usage.mjs, tools/fleet-mail.mjs］
+- L65690 出典: 014/.claude/shared-memory/feedback_proposals_must_open_implementation_session.md — <a id="rule-4106f23155b3e0cb"></a> ［手順: tools/proposal-session.mjs, skills/session-start/SKILL.md］
+- L65746 出典: 014/.claude/shared-memory/feedback_prove_necessity_before_asking_user.md — <a id="rule-7964138d49cf7a1c"></a>
+- L65774 判断基準の核心: 「できない」は証拠が要る断定（2026-09-28 改定） — **「Claude にはできない」「未接続」「ツールが無い」は、外部状態の断定と同じく立証責任が Claude 側にある。**
+- L65790 必ず先に確認する4点 — 0. **memory で操作名を引く**（例: 「Doc 更新」「Sheet 書き込み」「GTM」で memory ディレクトリを Grep）。referen…
+- L65800 Why（2026-09-06 の実害） — Growi のマニュアル同期が止まった件で、**「Growi の API トークンを発行してください」と kim に依頼した。**
+- L65821 How to apply — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L65844 出典: 014/.claude/shared-memory/feedback_ps1_without_bom_breaks_on_japanese.md — <a id="rule-8c24027052266121"></a> ［手順: tools/register-nightly-tools.ps1］
+- L65895 出典: 014/.claude/shared-memory/feedback_ps51_utf8_no_bom_breaks_functions.md — <a id="rule-ce0c517ccfe361f8"></a> ［手順: tools/sync-orgiast-main.ps1］
+- L65929 出典: 014/.claude/shared-memory/feedback_public_repo_needs_customer_info_gate.md — <a id="rule-a624609432ae2adb"></a>
+- L65979 出典: 014/.claude/shared-memory/feedback_publish_e2e_needs_throwaway_home.md — <a id="rule-03fd9e7ab872b2dd"></a>
+- L66019 出典: 014/.claude/shared-memory/feedback_purchase_ss_append_checkbox_tail.md — <a id="rule-02df037ad7421a8d"></a>
+- L66051 出典: 014/.claude/shared-memory/feedback_push_all_before_asking_setup_run.md — <a id="rule-8a0da78339c79b4b"></a>
+- L66091 出典: 014/.claude/shared-memory/feedback_pwa_sw_auto_reload.md — <a id="rule-6175bbea92b4a14a"></a>
+- L66118 実装 3 点セット — <!-- end-rule-block -->
+- L66179 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L66185 出典: 014/.claude/shared-memory/feedback_python_reads_files_as_cp932_on_jp_windows.md — <a id="rule-060a72d61a5c7d8a"></a>
+- L66236 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L66242 出典: 014/.claude/shared-memory/feedback_qwen_fleet_evaluation.md — <a id="rule-4bf9485026348056"></a>
+- L66320 出典: 014/.claude/shared-memory/feedback_rc_offline_rows_are_stale.md — <a id="rule-bc8aabdc1c178cd5"></a>
+- L66355 出典: 014/.claude/shared-memory/feedback_rc_reopen_use_start_cwd.md — <a id="rule-60c655512f42c560"></a> ［手順: tools/reopen-lost-sessions.mjs］
+- L66411 出典: 014/.claude/shared-memory/feedback_read_estimate_lines_and_tldv_before_outreach.md — <a id="rule-cb7ae5ce18cc660a"></a>
+- L66446 出典: 014/.claude/shared-memory/feedback_read_manual_and_kim_request_first.md — <a id="rule-0a23dc456a6d0b00"></a> ［手順: tools/growi-manual.mjs］
+- L66493 出典: 014/.claude/shared-memory/feedback_read_real_structure_before_writing_verify_conditions.md — <a id="rule-34a41aa8b572a0ca"></a>
+- L66545 出典: 014/.claude/shared-memory/feedback_real_process_verification_pollutes_launcher_log.md — <a id="rule-900fc3ad016e245e"></a>
+- L66568 何で気づいたか — <!-- end-rule-block --> ［手順: tools/auto-session-launcher.test.mjs, tools/auto-session-launcher.mjs］
+- L66606 出典: 014/.claude/shared-memory/feedback_recheck_pending_before_reasking.md — <a id="rule-8e18419d79134ece"></a> ［手順: tools/ask-self-search-check.mjs］
+- L66646 出典: 014/.claude/shared-memory/feedback_recheck_slots_before_send.md — <a id="rule-a7f6b537fd51d06b"></a>
+- L66673 出典: 014/.claude/shared-memory/feedback_red_ci_hides_broken_downstream_job.md — <a id="rule-d6103747f53ff7bf"></a>
+- L66738 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L66744 出典: 014/.claude/shared-memory/feedback_red_ci_is_not_detection.md — <a id="rule-431187254a261796"></a>
+- L66789 出典: 014/.claude/shared-memory/feedback_redirect_truncates_before_command_fails.md — <a id="rule-2a9fe6067baf3755"></a>
+- L66806 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L66845 出典: 014/.claude/shared-memory/feedback_register_hooks_needs_orgiast_repo.md — <a id="rule-df947fdd2f511255"></a> ［手順: tools/register-hooks.mjs］
+- L66886 追記 2026-09-14: 「SessionStart の converge が自動で登録してくれる」は誤り（setup.mjs は register-hooks を呼んでいない） — <!-- end-rule-block --> ［手順: tools/setup.mjs, tools/hook-budget-check.mjs, tools/register-hooks.mjs］
+- L66908 出典: 014/.claude/shared-memory/feedback_register_hooks_repo_path.md — <a id="rule-f32989fcb6efa735"></a> ［手順: tools/register-hooks.mjs, tools/sync-orgiast-main.ps1］
+- L66941 出典: 014/.claude/shared-memory/feedback_register_hooks_silently_skips_missing_script.md — <a id="rule-5728932def1db2e8"></a> ［手順: tools］
+- L66997 出典: 014/.claude/shared-memory/feedback_remote_archived_status_is_ambiguous.md — <a id="rule-7a19a470a89cda1e"></a> ［手順: tools/sync-remote-archives.mjs］
+- L67034 出典: 014/.claude/shared-memory/feedback_remote_sessions_archived_on_host_exit.md — <a id="rule-2f6f291daf27893b"></a> ［手順: tools/restore-remote-sessions.mjs］
+- L67070 出典: 014/.claude/shared-memory/feedback_rename_dict_belt_and_suspenders.md — <a id="rule-a9cf85ac8e1b6ea7"></a>
+- L67122 出典: 014/.claude/shared-memory/feedback_reply_as_kim_via_bot_ghostwrite.md — <a id="rule-eb5dd1fa17a37c6b"></a> ［手順: tools/discord-autoreply.mjs］
+- L67166 出典: 014/.claude/shared-memory/feedback_reply_followup_via_auto_progress.md — <a id="rule-0b7682aabb4cc204"></a>
+- L67198 出典: 014/.claude/shared-memory/feedback_reply_in_japanese_always.md — <a id="rule-46faa4387f8e8895"></a>
+- L67226 出典: 014/.claude/shared-memory/feedback_reply_respect_counterpart_dates_and_channel.md — <a id="rule-ca4756ab5327dccc"></a>
+- L67281 出典: 014/.claude/shared-memory/feedback_repo_visibility_via_webui.md — <a id="rule-919d3e9e1eaceb55"></a>
+- L67309 出典: 014/.claude/shared-memory/feedback_reported_symptom_is_fact_not_hypothesis.md — <a id="rule-595ca77b763d8949"></a> ［手順: tools/reported-symptom-gate.mjs］
+- L67345 出典: 014/.claude/shared-memory/feedback_required_hook_can_silently_unregister.md — <a id="rule-3427d4a3f450cdda"></a>
+- L67385 出典: 014/.claude/shared-memory/feedback_rescheduled_task_first_fires_next_day.md — <a id="rule-9ce1f0c1a9b9689d"></a>
+- L67422 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L67428 出典: 014/.claude/shared-memory/feedback_research_options_before_proposing.md — <a id="rule-7ec14d89af30d209"></a> ［手順: tools/decision-research-gate.mjs］
+- L67472 出典: 014/.claude/shared-memory/feedback_retrospective_docs.md — <a id="rule-2e4545ffb8f31d94"></a>
+- L67507 出典: 014/.claude/shared-memory/feedback_retry_thresholds_are_rate_dependent.md — <a id="rule-b6ef21a0188971e7"></a>
+- L67565 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L67571 出典: 014/.claude/shared-memory/feedback_review_full_diff_of_codex_changes.md — <a id="rule-6a32c7d12a7b9e81"></a>
+- L67624 出典: 014/.claude/shared-memory/feedback_rollout_needs_inventory_check.md — <a id="rule-f2259ea4563a883b"></a>
+- L67659 出典: 014/.claude/shared-memory/feedback_rotate_drops_cwd_before_close_session.md — <a id="rule-326a8890027f0431"></a>
+- L67734 出典: 014/.claude/shared-memory/feedback_run_changed_cli_after_merge.md — <a id="rule-908aff38c819a482"></a> ［手順: tools/import-cycle.test.mjs］
+- L67765 出典: 014/.claude/shared-memory/feedback_running_process_keeps_prefix_code.md — <a id="rule-775e0dc9fb2700a4"></a>
+- L67805 出典: 014/.claude/shared-memory/feedback_sa_drive_dwd_pattern.md — <a id="rule-1cf9c8eb5a9b3c79"></a>
+- L67856 SA + Google Drive 系タスクの一発解（決定木） — <!-- end-rule-block -->
+  - L67877 禁止パターン（やる前にやらない決定する） — <!-- end-rule-block -->
+- L67894 DWD セットアップ（プロジェクト立上げ時に毎回やる） — <!-- end-rule-block -->
+  - L67899 1. SA 作成（既存確認を先に！ [[feedback-check-existing-resources-first]]） — <!-- end-rule-block -->
+  - L67912 2. SA key 発行 — <!-- end-rule-block -->
+  - L67931 3. base64 化して Vercel env に登録 — <!-- end-rule-block -->
+  - L67944 4. **DWD を Workspace Admin で許可**（← Drive 書き込みする全プロジェクトで必須） — <!-- end-rule-block -->
+  - L67965 5. impersonate 用 env 設定 — <!-- end-rule-block -->
+  - L67977 6. コード側で subject を渡す — <!-- end-rule-block -->
+- L68001 チェックリスト（Google Drive 書き込みコードを書く前に毎回確認） — <!-- end-rule-block -->
+- L68016 DWD 設定済 SA 一覧 (orgiast.jp Workspace) — <!-- end-rule-block -->
+- L68053 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L68059 出典: 014/.claude/shared-memory/feedback_same_company_multiple_contacts_not_duplicate.md — <a id="rule-67d18e41f8711177"></a>
+- L68127 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L68133 出典: 014/.claude/shared-memory/feedback_sandboxed_bash_cannot_spawn_windows_exe.md — <a id="rule-7d74769e778d33dd"></a>
+- L68169 出典: 014/.claude/shared-memory/feedback_scheduled_jobs_need_pinned_checkout.md — <a id="rule-11f0b83359e50d4d"></a> ［手順: tools/auto-session.mjs］
+- L68223 どのツリーから何が走るか（2026-08-31 実測） — - **夜間バッチは共有ツリーから離れた**。`OrgiastNightlyBatch` は `~/.claude/nightly-repo/tools/nig… ［手順: tools/nightly-bootstrap.ps1, tools/nightly-batch.ps1］
+- L68240 出典: 014/.claude/shared-memory/feedback_scheduled_task_cwd_is_shared_tree.md — <a id="rule-a5fac9023240b866"></a>
+- L68272 出典: 014/.claude/shared-memory/feedback_scheduled_task_default_priority_below_normal.md — <a id="rule-24669a558bf24bf7"></a>
+- L68313 出典: 014/.claude/shared-memory/feedback_scheduled_task_multi_action_piggyback.md — <a id="rule-60c71b91a219a76c"></a> ［手順: tools/nightly-health.mjs］
+- L68362 出典: 014/.claude/shared-memory/feedback_scheduled_tasks_must_not_run_from_dev_tree.md — <a id="rule-314d67cf81da4cfc"></a> ［手順: tools/nightly-bootstrap.ps1, tools］
+- L68427 実施済み（2026-08-31） — `OrgiastNightlyBatch` を張り替え完了。旧: `…\Downloads\orgiast-claude-rules\tools\nightly… ［手順: tools/nightly-bootstrap.ps1, tools/nightly-batch.ps1］
+- L68449 出典: 014/.claude/shared-memory/feedback_search_manual_before_asking.md — <a id="rule-cb166eeea7adb23e"></a> ［手順: tools/growi-manual.mjs］
+- L68485 出典: 014/.claude/shared-memory/feedback_search_memory_before_external_lookup.md — <a id="rule-add4e86da037c3a4"></a> ［手順: tools/inquiry-lookup.mjs］
+- L68533 出典: 014/.claude/shared-memory/feedback_search_unmerged_local_branches_first.md — <a id="rule-ccffad3c35e4f220"></a>
+- L68583 出典: 014/.claude/shared-memory/feedback_seat_number_only_and_drive_handoff.md — <a id="rule-de5d69bce26404c4"></a> ［手順: tools/seat-name.mjs, tools/seat-name-gate.mjs］
+- L68624 出典: 014/.claude/shared-memory/feedback_secret_file_denial_use_envload_script.md — <a id="rule-ac52576647c32c5d"></a>
+- L68667 出典: 014/.claude/shared-memory/feedback_secret_rotation_needs_client_refresh.md — <a id="rule-8d957a8bc243e130"></a>
+- L68733 出典: 014/.claude/shared-memory/feedback_secretary_dispatch_via_individual_dm.md — <a id="rule-bcbe7e933cc47fce"></a>
+- L68775 出典: 014/.claude/shared-memory/feedback_secretary_inbox_merge_pitfalls.md — <a id="rule-2fe717e475443fc9"></a>
+- L68815 出典: 014/.claude/shared-memory/feedback_self_heal_chain_must_not_be_circular.md — <a id="rule-838cc61211f85a1f"></a>
+- L68865 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L68871 出典: 014/.claude/shared-memory/feedback_self_merge_own_prs.md — <a id="rule-d5877fd407984f12"></a> ［手順: skills/session-close/SKILL.md］
+- L68922 出典: 014/.claude/shared-memory/feedback_self_updating_launcher_clobbers_working_copy.md — <a id="rule-c99a25b6dcfa7149"></a> ［手順: tools/nightly-bootstrap.ps1］
+- L68982 出典: 014/.claude/shared-memory/feedback_send_documents_always_as_pdf.md — <a id="rule-c6e6eb9f2555c417"></a>
+- L69017 出典: 014/.claude/shared-memory/feedback_server_may_ignore_your_limit_param.md — <a id="rule-d962b4b310702ce7"></a>
+- L69068 出典: 014/.claude/shared-memory/feedback_session_split_without_asking.md — <a id="rule-bf7e2a228d42d0f8"></a>
+- L69107 出典: 014/.claude/shared-memory/feedback_sessionstart_hook_budget_breaks_vscode_init.md — <a id="rule-df32c532360986b8"></a>
+- L69145 出典: 014/.claude/shared-memory/feedback_settings_allow_via_converge_not_manual_edit.md — <a id="rule-1eaf474b9c77014b"></a> ［手順: tools/setup.mjs, tools/allow-rules.mjs］
+- L69204 出典: 014/.claude/shared-memory/feedback_shallow_first_folder_lookup_grabs_own_duplicate.md — <a id="rule-98e71212737e29ef"></a>
+- L69253 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L69259 出典: 014/.claude/shared-memory/feedback_share_before_sending_link.md — <a id="rule-338103df4b6cf3a7"></a> ［手順: tools/drive-share.mjs］
+- L69290 出典: 014/.claude/shared-memory/feedback_share_external_docs_at_creation.md — <a id="rule-1272cb427dd97e5d"></a>
+- L69326 出典: 014/.claude/shared-memory/feedback_shared_account_seat_progress_dm_misroute.md — <a id="rule-898d156e29ca32d7"></a> ［手順: tools/notify-owner.mjs］
+- L69357 出典: 014/.claude/shared-memory/feedback_shared_clone_concurrent_sync_breaks_silently.md — <a id="rule-9228843a372785a8"></a>
+- L69418 出典: 014/.claude/shared-memory/feedback_shared_config_merge.md — <a id="rule-e7dfda4dafaa51f5"></a>
+- L69480 出典: 014/.claude/shared-memory/feedback_shared_sheet_ui_needs_job_queue.md — <a id="rule-c5151b0cb80f2a47"></a>
+- L69531 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L69537 出典: 014/.claude/shared-memory/feedback_shared_worktree_parallel_sessions.md — <a id="rule-178a513051601861"></a> ［手順: tools/selftest-guards.mjs］
+- L69618 出典: 014/.claude/shared-memory/feedback_sheet_column_resolution_by_header.md — <a id="rule-ce97926b5e9f3232"></a>
+- L69677 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L69683 出典: 014/.claude/shared-memory/feedback_sheet_csv_export_returns_first_tab_only.md — <a id="rule-ccfc24d5d9835302"></a>
+- L69725 出典: 014/.claude/shared-memory/feedback_sheet_full_writeback_destroys_formulas.md — <a id="rule-7c761622521f0499"></a>
+- L69774 出典: 014/.claude/shared-memory/feedback_sheet_link_needs_row_anchor.md — <a id="rule-a66ebf8f2c2c1e08"></a>
+- L69818 出典: 014/.claude/shared-memory/feedback_sheet_reference_by_id_never_row_number.md — <a id="rule-7612cc09f49e5c9c"></a>
+- L69876 出典: 014/.claude/shared-memory/feedback_sheet_tab_name_over_gid.md — <a id="rule-1369067f591be2ae"></a>
+- L69918 追記(2026-09-11): gidがどのタブにも一致しない場合の切り分けとDWD直読み — <!-- end-rule-block --> ［手順: tools/lib/drive-auth.mjs］
+- L69935 出典: 014/.claude/shared-memory/feedback_sheets_append_values_blank_row.md — <a id="rule-8b1b14bb2d0538d2"></a>
+- L69966 出典: 014/.claude/shared-memory/feedback_sheets_gid_link_needs_query.md — <a id="rule-1bda71da98a0ca84"></a>
+- L70009 出典: 014/.claude/shared-memory/feedback_sheets_write_via_dwd_before_handoff.md — <a id="rule-1b0c9a033100d596"></a>
+- L70048 出典: 014/.claude/shared-memory/feedback_short_reply_after_work_skipped_progress.md — <a id="rule-e059e9162740dd0e"></a>
+- L70087 出典: 014/.claude/shared-memory/feedback_show_sent_content_in_chat.md — <a id="rule-d78abd3e3e1ce748"></a>
+- L70119 出典: 014/.claude/shared-memory/feedback_shrink_photo_attachments_before_external_mail.md — <a id="rule-998fb954c0a28f49"></a>
+- L70150 出典: 014/.claude/shared-memory/feedback_sibling_workflow_proves_secret_before_fire.md — <a id="rule-32625a8e572ca7b5"></a>
+- L70208 出典: 014/.claude/shared-memory/feedback_single_night_sample_is_not_evidence.md — <a id="rule-45b3bbaa31e1101c"></a>
+- L70255 出典: 014/.claude/shared-memory/feedback_site_dual_cta_default.md — <a id="rule-46e58181bc989942"></a>
+- L70283 出典: 014/.claude/shared-memory/feedback_slash_command_space_vs_hyphen.md — <a id="rule-d26782fcb742f012"></a> ［手順: skills/session/SKILL.md, skills］
+- L70315 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L70321 出典: 014/.claude/shared-memory/feedback_slides_append_into_list_structure.md — <a id="rule-67debd5fde568a4f"></a>
+- L70361 出典: 014/.claude/shared-memory/feedback_slides_via_pptx_drive_convert.md — <a id="rule-e1f83a8570af38f9"></a>
+- L70398 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L70404 出典: 014/.claude/shared-memory/feedback_social_fee_buffer.md — <a id="rule-96890de235c42de8"></a>
+- L70431 徴収額の決め方（全プロジェクト共通ルール） — <!-- end-rule-block -->
+- L70457 当日〜精算の運用 — <!-- end-rule-block -->
+- L70471 想定される追加費用（buffer で吸収する主な項目） — <!-- end-rule-block -->
+- L70486 実装（EOラーニング企画アプリで反映済み） — <!-- end-rule-block -->
+- L70508 他プロジェクトへの応用 — <!-- end-rule-block -->
+- L70529 出典: 014/.claude/shared-memory/feedback_sonnet_1h_cache_can_cost_more_than_opus.md — <a id="rule-83bf49c0b51d8fd0"></a>
+- L70597 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L70603 出典: 014/.claude/shared-memory/feedback_sonnet_as_default.md — <a id="rule-3cfbb7cd9e1d4eca"></a>
+- L70660 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L70666 出典: 014/.claude/shared-memory/feedback_split_sessions_per_task.md — <a id="rule-d38e16089851fe7c"></a> ［手順: skills/session-start/SKILL.md, tools/session-purpose-gate.mjs］
+- L70719 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ… ［手順: tools/session-auto-close.mjs］
+- L70732 出典: 014/.claude/shared-memory/feedback_stacked_pr_delete_branch_closes_child.md — <a id="rule-5b1be8f93e4c4bb7"></a>
+- L70765 出典: 014/.claude/shared-memory/feedback_stacked_pr_never_reaches_main.md — <a id="rule-63d2e98b6f9143c8"></a>
+- L70802 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L70808 出典: 014/.claude/shared-memory/feedback_stale_base_pr_silently_reverts.md — <a id="rule-f624bdbc73ff1890"></a> ［手順: tools/gtasks-loop.mjs］
+- L70860 出典: 014/.claude/shared-memory/feedback_stale_next_actions_point_at_already_fixed_incidents.md — <a id="rule-18fc3c1b0ff4a556"></a>
+- L70908 出典: 014/.claude/shared-memory/feedback_status_flag_vs_array_same_name.md — <a id="rule-7ded21db0b983a0c"></a>
+- L70951 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L70957 出典: 014/.claude/shared-memory/feedback_stop_hook_active_makes_the_gate_a_one_shot.md — <a id="rule-eab7c4a7b95c4151"></a> ［手順: tools/handoff-quality-gate.mjs］
+- L70996 規模の実測（直近7日・2026-09-03） — <!-- end-rule-block -->
+- L71037 併せて実測した「直す価値がなかったもの」 — <!-- end-rule-block -->
+- L71067 2026-09-03 追記: 「スキップは実害なし」は半分だけ正しかった — <!-- end-rule-block -->
+- L71100 warn は無視され block は効く（同日の実測） — <!-- end-rule-block -->
+- L71125 監査のコストは無視できる（判断材料） — <!-- end-rule-block -->
+- L71156 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L71162 出典: 014/.claude/shared-memory/feedback_stop_rewrite_must_not_reask_answered.md — <a id="rule-decce9e4ed6a69ac"></a> ［手順: tools/lib/stop-retry-message.mjs, tools/stop-gate-runner.test.mjs］
+- L71197 出典: 014/.claude/shared-memory/feedback_stored_column_index_goes_stale.md — <a id="rule-c5fe1c4eeff0d964"></a>
+- L71250 出典: 014/.claude/shared-memory/feedback_stub_must_be_built_from_real_output.md — <a id="rule-9fb5a1287bc078b2"></a>
+- L71298 出典: 014/.claude/shared-memory/feedback_subagent_done_report_needs_independent_verify.md — <a id="rule-531d135bcce5447d"></a>
+- L71332 出典: 014/.claude/shared-memory/feedback_subscription_plan_is_readable_locally.md — <a id="rule-cb9de9615e186326"></a> ［手順: tools/ask-self-search-check.mjs］
+- L71361 Claude Code のプラン — <!-- end-rule-block -->
+- L71403 Codex(ChatGPT) のプラン — <!-- end-rule-block -->
+- L71451 出典: 014/.claude/shared-memory/feedback_supabase_auth_site_url_and_config_push.md — <a id="rule-689f59dd36c682fa"></a>
+- L71503 出典: 014/.claude/shared-memory/feedback_supabase_credentials_never_reask.md — <a id="rule-245abd888e451c09"></a>
+- L71536 1. プロジェクト着手時に必ず復元を試みる順序 — <!-- end-rule-block -->
+- L71554 2. 接続するホスト/ユーザーの組み立て — <!-- end-rule-block -->
+- L71573 3. .env.local への永続化テンプレ — <!-- end-rule-block -->
+  - L71594 3.1 pg.Client 接続時の罠（2026-06-11 追記） — <!-- end-rule-block -->
+- L71620 4. 鮮度確認 / Reset 対応 — <!-- end-rule-block -->
+- L71631 5. ONBOARDING への反映 — <!-- end-rule-block -->
+- L71640 出典: 014/.claude/shared-memory/feedback_sync_reports_success_while_frozen.md — <a id="rule-653cb195eac808a3"></a> ［手順: tools/makimono-publish.mjs, tools/version-drift.mjs］
+- L71688 出典: 014/.claude/shared-memory/feedback_tanom_ai_deploy_source_is_local_tree.md — <a id="rule-003a66d9daf83fad"></a>
+- L71728 出典: 014/.claude/shared-memory/feedback_test_state_leaks_into_real_environment.md — <a id="rule-699b1b3463c4dee9"></a>
+- L71750 何が起きたか — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L71796 委譲時の含意 — <!-- end-rule-block -->
+- L71812 出典: 014/.claude/shared-memory/feedback_test_the_distributed_layout.md — <a id="rule-cb3c77b9dce91ecb"></a> ［手順: tools/onboarding-sync.mjs, tools, skills, scripts］
+- L71874 出典: 014/.claude/shared-memory/feedback_test_under_real_runtime_conditions.md — <a id="rule-41798666933019cf"></a>
+- L71929 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L71935 出典: 014/.claude/shared-memory/feedback_test_upgrade_path_not_just_fresh_install.md — <a id="rule-e098154da4547a7b"></a>
+- L71976 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L71982 出典: 014/.claude/shared-memory/feedback_time_gated_script_skips_in_daytime.md — <a id="rule-0fb3e789158b73db"></a> ［手順: tools/nightly-batch.ps1］
+- L72034 出典: 014/.claude/shared-memory/feedback_timespan_maxvalue_breaks_scheduled_task.md — <a id="rule-7ac881cc7f5a329c"></a>
+- L72081 出典: 014/.claude/shared-memory/feedback_tldv_share_via_gdoc_not_handoff.md — <a id="rule-dc804aff5c4973a6"></a>
+- L72125 出典: 014/.claude/shared-memory/feedback_todo_list_crosscheck_all_channels.md — <a id="rule-b2d36095700d9c36"></a> ［手順: tools/gmail-search.mjs］
+- L72160 出典: 014/.claude/shared-memory/feedback_token_efficiency.md — <a id="rule-bc4cf0190873b2ed"></a>
+- L72199 出典: 014/.claude/shared-memory/feedback_transcript_duplicates_usage_per_block.md — <a id="rule-90eeb172b8a08c4a"></a> ［手順: tools/usage-stats.mjs］
+- L72245 出典: 014/.claude/shared-memory/feedback_truncated_measurement_is_not_zero.md — <a id="rule-830435b04882b8be"></a>
+- L72285 出典: 014/.claude/shared-memory/feedback_udisplay_runaway_treatment.md — <a id="rule-d98c76355305560e"></a>
+- L72347 副次症状のチェック — <!-- end-rule-block -->
+- L72360 根本対策 — <!-- end-rule-block -->
+- L72378 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L72384 出典: 014/.claude/shared-memory/feedback_ui_navigation_accuracy.md — <a id="rule-df7f90e4af823215"></a>
+- L72426 出典: 014/.claude/shared-memory/feedback_unattended_notify_bypasses_url_account_gate.md — <a id="rule-fbbe4c22be4e54cc"></a> ［手順: tools/ai-subscription-catalog.json, tools/gmail-search.mjs, tools/provider-billing.json, tools/provider-routing.mjs］
+- L72464 出典: 014/.claude/shared-memory/feedback_unknown_is_not_absent.md — <a id="rule-dd0c494cba8057d4"></a>
+- L72532 出典: 014/.claude/shared-memory/feedback_unmappable_queue_item_retries_forever.md — <a id="rule-ac39fe3a7edc0241"></a> ［手順: tools/feedback-to-issues.mjs］
+- L72581 出典: 014/.claude/shared-memory/feedback_unreachable_evidence_ask_in_first_reply.md — <a id="rule-88d7b2ccd94cd66e"></a> ［手順: tools/reported-symptom-gate.mjs］
+- L72617 出典: 014/.claude/shared-memory/feedback_unsolicited_long_reports_eat_the_users_day.md — <a id="rule-b55f04d05f15664d"></a>
+- L72659 設計を1度外した記録（同じ失敗を繰り返さないため） — <!-- end-rule-block -->
+- L72677 採用した条件（実測で効くことを確認した） — <!-- end-rule-block --> ［手順: tools/report-length-gate.mjs］
+- L72730 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L72737 2026-09-18 追記: 台帳の block を全件読んだ結果、誤爆40%だった（20%基準に未達） — <!-- end-rule-block -->
+- L72793 2026-09-19 確定: 残り誤爆2型は正規表現では分離不能 → 安いLLM判定に回す（未実装・設計のみ記録） — <!-- end-rule-block -->
+- L72826 出典: 014/.claude/shared-memory/feedback_untracked_tool_breaks_nightly.md — <a id="rule-80f7f149f7fa743a"></a> ［手順: tools/gtasks.mjs］
+- L72857 出典: 014/.claude/shared-memory/feedback_url_autolink_fullwidth_paren.md — <a id="rule-b168226c623bd5a5"></a>
+- L72889 出典: 014/.claude/shared-memory/feedback_url_no_trailing_text.md — <a id="rule-b20a613a21d8d376"></a>
+- L72934 出典: 014/.claude/shared-memory/feedback_usage_credit_toggle_causes_overage_billing.md — <a id="rule-ba66e33cc09346ad"></a>
+- L72969 出典: 014/.claude/shared-memory/feedback_used_market_search_must_use_cross_search.md — <a id="rule-476c67f1f17302ea"></a>
+- L73022 出典: 014/.claude/shared-memory/feedback_user_benefit_over_vendor_loyalty.md — <a id="rule-871f218343e8de60"></a>
+- L73072 出典: 014/.claude/shared-memory/feedback_user_handoff_step_detail.md — <a id="rule-5b71629db1df77cf"></a>
+- L73107 第5要素の詳細 (2026-07-06 追加、 kim 明示要望「二度と略して作業者に面倒をかけるな」) — <!-- end-rule-block -->
+- L73156 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L73162 出典: 014/.claude/shared-memory/feedback_vendor_comms_style_kim.md — <a id="rule-375917b670f67d1d"></a>
+- L73228 出典: 014/.claude/shared-memory/feedback_vendor_price_and_schedule_are_selfcheckable.md — <a id="rule-e6d12d01eb6266dd"></a>
+- L73273 出典: 014/.claude/shared-memory/feedback_vendor_shortlist_needs_evidence_per_row.md — <a id="rule-daf498c88be102a5"></a>
+- L73334 出典: 014/.claude/shared-memory/feedback_vercel_deploy_from_worktree_creates_new_project.md — <a id="rule-173f5b0555d45151"></a>
+- L73400 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L73406 出典: 014/.claude/shared-memory/feedback_vercel_env_pull_hides_values.md — <a id="rule-bf4b6488eeb0f1c1"></a>
+- L73458 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L73464 出典: 014/.claude/shared-memory/feedback_vercel_hobby_cron_unreliable.md — <a id="rule-916f271c249e6791"></a>
+- L73509 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L73515 出典: 014/.claude/shared-memory/feedback_vercel_prod_pre_authorized.md — <a id="rule-01f9b81325b3c2c9"></a>
+- L73557 出典: 014/.claude/shared-memory/feedback_vercel_serves_repo_root_files.md — <a id="rule-c07b535dda612a98"></a>
+- L73625 出典: 014/.claude/shared-memory/feedback_verifier_blind_to_whole_category_deletion.md — <a id="rule-d9140ac8017b16b1"></a>
+- L73699 出典: 014/.claude/shared-memory/feedback_verify_availability_before_proposing.md — <a id="rule-1cc1796918aedf0b"></a>
+- L73746 出典: 014/.claude/shared-memory/feedback_verify_before_manual_request.md — <a id="rule-9edd4e2d8db3614b"></a>
+- L73803 再発例（2026-08-27・「その手順は今いる環境では実行不能」パターン） — `claude.exe` の起動時警告「this workspace has not been trusted → 信頼ダイアログを承認するか `hasTrus…
+- L73823 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L73829 出典: 014/.claude/shared-memory/feedback_verify_cli_before_handoff.md — <a id="rule-c3d9a75cb13e10bc"></a>
+- L73860 出典: 014/.claude/shared-memory/feedback_verify_distribution_by_blob_sha.md — <a id="rule-0c5ebb7153df8a90"></a> ［手順: tools/version-drift.mjs, tools/tool-adoption-check.mjs］
+- L73919 出典: 014/.claude/shared-memory/feedback_verify_every_field_a_human_reads.md — <a id="rule-cb79c0720a36356b"></a>
+- L73985 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L73991 出典: 014/.claude/shared-memory/feedback_verify_facts_before_claiming_error.md — <a id="rule-66e50ee68323ec0d"></a>
+- L74050 出典: 014/.claude/shared-memory/feedback_verify_in_session_before_parking_in_feedback_sheet.md — <a id="rule-4fac3f6b5339059a"></a>
+- L74092 出典: 014/.claude/shared-memory/feedback_verify_invariants_not_just_fixed_axis.md — <a id="rule-bb674e9d58b392fc"></a>
+- L74142 出典: 014/.claude/shared-memory/feedback_verify_metrics_before_optimizing.md — <a id="rule-33efc7e6a9cff110"></a>
+- L74192 出典: 014/.claude/shared-memory/feedback_verify_model_facts_against_official.md — <a id="rule-2d2f4af164992e87"></a>
+- L74241 出典: 014/.claude/shared-memory/feedback_verify_must_measure_the_producers_model.md — <a id="rule-92167c72bbfeb348"></a>
+- L74278 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L74284 出典: 014/.claude/shared-memory/feedback_verify_nightly_repo_head_after_merge.md — <a id="rule-86ccf39469f21ab0"></a>
+- L74322 出典: 014/.claude/shared-memory/feedback_verify_physical_risk_before_instructing.md — <a id="rule-d5161f74416a6265"></a>
+- L74362 出典: 014/.claude/shared-memory/feedback_verify_ui_exists_before_asking.md — <a id="rule-14afed9c83303952"></a>
+- L74407 出典: 014/.claude/shared-memory/feedback_verify_with_the_real_client_not_your_own_probe.md — <a id="rule-4ea12162b5354c48"></a> ［手順: tools/memory-share.mjs］
+- L74475 出典: 014/.claude/shared-memory/feedback_vm_context_host_builtins_escape.md — <a id="rule-c9ff4e182f4460fd"></a> ［手順: tools/eval-exec-checks.mjs］
+- L74556 出典: 014/.claude/shared-memory/feedback_vscode_autostart_traps.md — <a id="rule-a8f0d5771285e0df"></a>
+- L74602 出典: 014/.claude/shared-memory/feedback_vscode_extension_verify_via_output_logs.md — <a id="rule-7b36d5adf3a298a5"></a>
+- L74637 出典: 014/.claude/shared-memory/feedback_vscode_hidden_session_restore.md — <a id="rule-9d181f7872815059"></a> ［手順: tools/purge-hidden-sessions.py, tools/session-list-tidy.mjs, tools/nightly-reload-vscode.ps1, tools/sync-remote-titles.mjs］
+- L74804 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L74810 出典: 014/.claude/shared-memory/feedback_vscode_idle_claude_sessions_burn_cpu.md — <a id="rule-ab3499c12ab10569"></a>
+- L74852 出典: 014/.claude/shared-memory/feedback_vscode_uri_prompt_is_not_submitted.md — <a id="rule-f261f6ec72e532c8"></a>
+- L74897 出典: 014/.claude/shared-memory/feedback_wait_for_agent_completion_before_using_file.md — <a id="rule-1bd7eb902184ec4a"></a>
+- L74937 出典: 014/.claude/shared-memory/feedback_wait_promise_needs_live_resume.md — <a id="rule-5fecfc0c199ba54a"></a>
+- L74973 出典: 014/.claude/shared-memory/feedback_webhook_url_never_ask_user.md — <a id="rule-2e25b9e7bd250a2d"></a>
+- L75017 出典: 014/.claude/shared-memory/feedback_windows_commit_limit_kills_claude.md — <a id="rule-45b57c5763873de7"></a>
+- L75048 診断手順（推定で終わらせない） — <!-- end-rule-block -->
+- L75064 実測（2026-08-20 / kim の作業PC） — <!-- end-rule-block -->
+- L75077 対処（効果順） — <!-- end-rule-block -->
+- L75093 誤診しやすいポイント（2026-08-20 に実際に踏んだ） — <!-- end-rule-block -->
+- L75124 出典: 014/.claude/shared-memory/feedback_windows_nondetached_child_killed_with_parent.md — <a id="rule-b7faadb0ce19a897"></a> ［手順: tools/plan-usage-report.mjs, tools/no-visible-console-window.test.mjs］
+- L75156 出典: 014/.claude/shared-memory/feedback_windows_scheduled_task_blocked.md — <a id="rule-307af3be329ec0d7"></a>
+- L75202 2026-09-02 追記: 「既に回っているタスクに相乗りする」が最善手（user 手渡しより優先） — <!-- end-rule-block --> ［手順: tools/feedback-to-issues.mjs］
+- L75223 上の「Unregister → -Force で再登録」は危険。訂正する — <!-- end-rule-block -->
+- L75240 出典: 014/.claude/shared-memory/feedback_wiring_that_never_fires.md — <a id="rule-b5878c74656110ce"></a>
+- L75311 出典: 014/.claude/shared-memory/feedback_workflow_scope_deadlock_switch_account.md — <a id="rule-8fa61eb4b2b41845"></a>
+- L75347 索引の要約 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L75353 出典: 014/.claude/shared-memory/feedback_write_tool_silently_drops_outside_workdir.md — <a id="rule-6e95eccaea8ccc1a"></a>
+- L75402 出典: 014/.claude/shared-memory/feedback_wsl_resolv_conf_missing_breaks_codex.md — <a id="rule-5faa17955baa9f5c"></a>
+- L75437 出典: 014/.claude/shared-memory/feedback_zepp_basepage_simulator.md — <a id="rule-67058477476711f0"></a>
+- L75482 出典: 014/.claude/shared-memory/feedback_zepp_os_module_alias.md — <a id="rule-20ffab9fd1063dd0"></a>
+- L75536 出典: 014/.claude/shared-memory/feedback_zero_cost_may_mean_unmeasured.md — <a id="rule-c49a349e5215e278"></a> ［手順: tools/gemini-budget-guard.mjs］
+- L75572 出典: 014/.claude/shared-memory/gas_cmd_folder_gets_domain_reader_by_default.md — <a id="rule-947cc13debeaa5b8"></a>
+- L75603 出典: 014/.claude/shared-memory/gtasks_task_id_mismatch_use_list_json.md — <a id="rule-be299c1d4a188acf"></a>
+- L75646 出典: 014/.claude/shared-memory/platform_bash_tool_empty_path_fallback_powershell.md — <a id="rule-baf94aa57c5d8698"></a>
+- L75677 出典: 014/.claude/shared-memory/platform_cmd_utf8_japanese_echo_breaks.md — <a id="rule-0969217a624cd56b"></a>
+- L75733 出典: 014/.claude/shared-memory/platform_codex_do_wsl_cold_start_silent_native_fallback.md — <a id="rule-8d5aed7d45da0f0a"></a> ［手順: tools/codex-do.mjs］
+- L75761 出典: 014/.claude/shared-memory/platform_fleet_mail_send_pitfalls.md — <a id="rule-67b9eb7189ce87ac"></a> ［手順: tools/fleet-mail.mjs］
+- L75794 出典: 014/.claude/shared-memory/platform_gemini_cli_headless_invocation.md — <a id="rule-f9c049fbc87579c2"></a>
+- L75830 出典: 014/.claude/shared-memory/platform_orphan_wsh_dialog_from_temp_vbs.md — <a id="rule-b50e6934cb937b19"></a>
+- L75881 出典: 014/.claude/shared-memory/platform_pnpm_symlinks_msys_paths_break_windows_node.md — <a id="rule-00d40dd610dc937c"></a>
+- L75927 出典: 014/.claude/shared-memory/platform_powershell_tool_drops_native_stdout.md — <a id="rule-a517fdb263f0d782"></a>
+- L75960 出典: 014/.claude/shared-memory/platform_ps51_contract_tests_on_github_runner.md — <a id="rule-4836120cedc96bf3"></a>
+- L76007 出典: 014/.claude/shared-memory/platform_wsl_cd_msys_path_conversion.md — <a id="rule-603d58be1229fb73"></a>
+- L76050 出典: 014/.claude/shared-memory/verify_claude_code_slow_measure_hooks_first.md — <a id="rule-82ede28fe2fcf80e"></a>
+- L76077 出典: 014/.claude/shared-memory/verify_codex_do_quota_detection_false_positive.md — <a id="rule-83efd160fa9b8c68"></a> ［手順: tools/codex-do.mjs, tools/delegation-health-check.mjs］
+- L76135 出典: 014/.claude/shared-memory/verify_codex_file_creation_must_be_readback.md — <a id="rule-c2a0f6726aaf05b1"></a> ［手順: tools/codex-do.mjs］
+- L76174 出典: 014/.claude/shared-memory/verify_distribution_source_is_origin_main_not_worktree.md — <a id="rule-ee0968ab45a64e15"></a>
+- L76234 出典: 014/.claude/shared-memory/verify_fleet_mail_answer_bad_cwd_and_dry_run_false_exit4.md — <a id="rule-ccc73339cc19ef53"></a>
+- L76277 出典: 014/.claude/shared-memory/verify_git_add_sweeps_preexisting_staged_files.md — <a id="rule-c243ae6a66626d09"></a> ［手順: rules/gas.md, tools/hub-push.mjs］
+- L76317 出典: 014/.claude/shared-memory/verify_git_dir_existence_vs_validity.md — <a id="rule-bd444fe2dbdf1193"></a>
+- L76368 出典: 014/.claude/shared-memory/verify_large_google_sheets_read_truncates.md — <a id="rule-363a9e9128576a63"></a>
+- L76418 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md — 参照: [共通項目 a02a92a18b416f05](#rule-a02a92a18b416f05)
+- L76468 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md — <a id="rule-9384b266ccece96a"></a>
+- L76532 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md — 参照: [共通項目 be27084fb753c78d](#rule-be27084fb753c78d)
+- L76606 出典: 008-merged/RULES-MASTER.md — <a id="rule-b48240e8e1d202ef"></a>
+- L76615 ルールはここだけに書く — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L76627 ルールの作り方 — <!-- end-rule-block --> ［手順: tools/rules-propose.mjs］
+- L76637 優先順位 — <!-- end-rule-block -->
+- L76647 絶対ルール本文 — <!-- end-rule-block -->
+- L76659 一回にまとめる（kim 2026-11-28・全AI共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L76667 聞く前にAIが先に探す（kim 2026-11-28・全AI共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L76675 探す範囲を広げてから聞く（kim 2026-11-30・全AI共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L76683 確かめずに断定しない（kim 2026-11-30・全アカウント全PC全AI共通） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L76691 AIでできる作業を kim に渡さない（kim 2026-11-26 厳命・全PC全アカウント・絶対） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L76712 再帰的自己改善ループ — <!-- end-rule-block --> ［手順: portable-knowhow/18_再帰的自己改善.md］
+- L76722 全AI共通（2026-12-03 再発防止フル・正本マージ前の先行配布） — <!-- end-rule-block -->
+  - L76727 全AIの定義 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L76736 配るときの手順 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L76746 今夜確定したルール — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L76750 学会の締切管理 — <!-- end-rule-block -->
+  - L76761 金さんへの返事の前の点検（毎回） — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+  - L76771 ふわの点検項目 — > 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブ…
+- L76778 案件の進捗管理（2026-12-03 金さん承認） — <!-- end-rule-block --> ［手順: tools/followup-ledger.mjs, rules/followup-ledger.md］
+- L76796 グロボの直接実行 — <!-- end-rule-block --> ［手順: tools/grobo-exec-gate.mjs, rules/grobo-direct-work.md］
+- L76806 上限停止の自動再開 — <!-- end-rule-block --> ［手順: tools/case-limit-resume.mjs］
+- L76816 各PCへの配布と書き込み防止 — <!-- end-rule-block --> ［手順: tools/rules-canon-apply.mjs, tools/hooks/rule-write-guard.mjs, portable-knowhow/41_ルールの正本と全AIへの配布.md］
+- L76831 008から統合した個別ルール — <!-- end-rule-block --> ［手順: tools/drive-share.mjs, tools/lane-doctor.mjs, tools, tools/codex-do.mjs］
+  - L76841 feedback-aimitsu-report-to-satou-immediately — <!-- end-rule-block -->
+  - L76866 feedback-application-form-return-address — <!-- end-rule-block -->
+  - L76887 feedback-assign-team-rules-satou — <!-- end-rule-block -->
+  - L76912 feedback-booth-perse-chatgpt-designs — <!-- end-rule-block -->
+  - L76936 feedback-booth-perse-height-needs-geometry-base — <!-- end-rule-block -->
+  - L76958 feedback-c0039-individual-craftsmen-only — <!-- end-rule-block -->
+  - L76983 feedback-calendar-naming-rules — <!-- end-rule-block -->
+  - L77006 feedback-case-master-edit-ai-account — <!-- end-rule-block --> ［手順: tools/drive-share.mjs］
+  - L77029 feedback-case-materials-to-seisaku-folder — <!-- end-rule-block -->
+  - L77060 feedback-case-read-handoff-first — <!-- end-rule-block -->
+  - L77087 feedback-cheap-ai-down-fix-immediately — <!-- end-rule-block --> ［手順: tools/lane-doctor.mjs］
+  - L77116 feedback-cheap-code-enoent-means-missing-cwd — <!-- end-rule-block -->
+  - L77137 feedback-cheap-code-p-text-silent-stream-json — <!-- end-rule-block -->
+  - L77158 feedback-cheap-code-unrecognized-model-warning-harmless — <!-- end-rule-block -->
+  - L77183 feedback-cheap-first-false-merged-claim — <!-- end-rule-block -->
+  - L77208 feedback-check-existing-pr-before-delegate — <!-- end-rule-block -->
+  - L77229 feedback-check-job-applications-myself — <!-- end-rule-block -->
+  - L77256 feedback-check-main-before-delegate-stale-tool-copy — <!-- end-rule-block --> ［手順: tools］
+  - L77277 feedback-check-sent-before-send-parallel-sessions — <!-- end-rule-block -->
+  - L77298 feedback-claude-resume-via-codex-do-needs-home — <!-- end-rule-block -->
+  - L77319 feedback-client-files-not-in-temp — <!-- end-rule-block -->
+  - L77349 feedback-codex-do-bg-timeout-kills — <!-- end-rule-block -->
+  - L77370 feedback-codex-do-cheap-first-unreliable-for-design — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
+  - L77405 feedback-codex-do-cursor-agent-kim-inbox-wrong-home — <!-- end-rule-block -->
+  - L77430 feedback-codex-do-cwd-worktree-not-nightly-repo — <!-- end-rule-block -->
+  - L77455 feedback-codex-do-deepseek-timeout-env-override — <!-- end-rule-block --> ［手順: tools/codex-do.mjs］
+  - L77481 feedback-codex-do-investigate-cannot-read-files — <!-- end-rule-block -->
+  - L77502 feedback-codex-do-spec-side-effects-block-fallback — <!-- end-rule-block -->
+  - L77528 feedback-create-case-docs-as-seisaku — <!-- end-rule-block -->
+  - L77557 feedback-curama-use-chrome — <!-- end-rule-block -->
+  - L77582 feedback-dedupe-outreach-list-before-bulk-send — <!-- end-rule-block -->
+  - L77618 feedback-dont-cut-own-ops-kit-from-quote — <!-- end-rule-block -->
+  - L77643 feedback-estimate-plan-follow-growi-manual — <!-- end-rule-block -->
+  - L77674 feedback-estimate-tax-on-total-rounddown — <!-- end-rule-block -->
+  - L77695 feedback-exhibition-rental-pickup-no-waiting-area — <!-- end-rule-block -->
+  - L77728 feedback-first-reply-signer-satou — <!-- end-rule-block -->
+  - L77749 feedback-fleet-mail-failed-prompt-reply-force — <!-- end-rule-block -->
+  - L77770 feedback-flyer-design-use-chatgpt-not-html — <!-- end-rule-block -->
+  - L77795 feedback-form-outreach-low-yield-and-bg-30min-kill — <!-- end-rule-block -->
+  - L77820 feedback-free-slots-exclude-unattended-invites — <!-- end-rule-block -->
+  - L77841 feedback-gmail-contact-match-exclude-generic-domains — <!-- end-rule-block -->
+  - L77876 feedback-gmail-draft-no-auto-signature — <!-- end-rule-block --> ［手順: tools/gmail-draft.mjs］
+  - L77897 feedback-google-workspace-not-office-files — <!-- end-rule-block -->
+  - L77916 feedback-invoice-mail-cc-keiri2 — <!-- end-rule-block --> ［手順: config/invoice-cc.json］
+  - L77937 feedback-ipo-bell-tokyo-shipping-included — <!-- end-rule-block --> ［手順: tools/shipping-fare-estimate.mjs］
+  - L77972 feedback-kim-inbox-seen-matching-hits-body — <!-- end-rule-block -->
+  - L77994 feedback-line-url-autolink-and-gate-literal-paths — <!-- end-rule-block -->
+  - L78020 feedback-never-reveal-sourcing-channel-to-client — <!-- end-rule-block -->
+  - L78044 feedback-never-shrink-goal-pace-to-target — <!-- end-rule-block -->
+  - L78082 feedback-outreach-list-urls-must-be-http-verified — <!-- end-rule-block -->
+  - L78107 feedback-outreach-target-real-event-vendors — <!-- end-rule-block -->
+  - L78132 feedback-pr-push-check-automerge-first — <!-- end-rule-block -->
+  - L78153 feedback-proposal-image-every-page — <!-- end-rule-block -->
+  - L78174 feedback-proposal-with-estimate-when-asked — <!-- end-rule-block -->
+  - L78195 feedback-ps1-japanese-needs-bom — <!-- end-rule-block -->
+  - L78216 feedback-quote-issue-date-check — <!-- end-rule-block -->
+  - L78237 feedback-read-thread-before-send — <!-- end-rule-block -->
+  - L78258 feedback-revise-from-latest-existing-version — <!-- end-rule-block -->
+  - L78283 feedback-run-tests-from-nightly-repo-cwd — <!-- end-rule-block --> ［手順: tools］
+  - L78305 feedback-sheet-url-use-edit-link — <!-- end-rule-block -->
+  - L78326 feedback-show-final-draft-with-url-before-approval — <!-- end-rule-block -->
+  - L78347 feedback-site-wording-check-full-crawl — <!-- end-rule-block -->
+  - L78372 feedback-triage-followup-check-existing-draft — <!-- end-rule-block --> ［手順: tools/gmail-search.mjs］
+  - L78407 feedback-weekday-check-in-outbound-dates — <!-- end-rule-block -->
+  - L78429 feedback-windows-curl-japanese-mojibake — <!-- end-rule-block -->
+  - L78454 feedback-curama-urls-not-clickable — <!-- end-rule-block -->
+- L78473 承認済みの本文は止めずに送る／金さんに聞くカードを出す前に状態を回収する（金さん2026-12-04 21:27・全AI共通） — 1. 金さんが承認した本文（承認の発言・poll回答・「送って／おくって」）は、承認版の所在（ファイルまたは Beeper messageID）・承認の時刻・金…
+- L78479 同一人物の氏名の別名は食い違いとしない（金さん 2026-12-05 2:29 承認・t1745s12253・全AI共通） — 1. 「金功勇」「野村功勇」「Kongyong Kim」は同一人物の別名。契約書の正式名義は野村功勇、通称は金功勇。送信前チェック（tools/send-con… ［手順: tools/send-context-check.mjs, tools/lib/person-aliases.mjs, tools/person-aliases.test.mjs］
+- L78484 お客様宛ての送信前に括弧の差し込み・未記入を確かめる（金さん2026-12-04・全AI共通） — - お客様宛て（社外）の送信前に、【】（）［］の中の未置換箇所、「〇〇」「XX」「要確認」「記入」「入れる」などの差し込み・未記入の箇所が本文・件名に残っていな…
+- L78490 送信前チェックは、他の案件の未回答質問を理由に止めない（QUESTION_DROPPED・REPEAT_NOT_FIRST を廃止）（2026-12-05 金さん・全AI共通） — - 送信前チェック（pre-send-reply-check）は、相手の未回答の質問を並べて下書きを止める判定をしない。廃止したのは QUESTION_DROP…
+- L78496 期限台帳からカレンダーへ予定を作るときは、重複させず、終わったら消す（2026-12-05 金さん・全AI共通） — - 期限台帳（deadline-watch）からカレンダーへ予定を作る前に、同じ案件・同じ日付・同じ内容の既存予定（手入力の時間指定予定、他の D 行の終日予定… ［手順: config/schedule-autopilot.json］
+- L78504 グロボの記憶から移したルール（t1896u・2026-12-06 金さん決定） — 金さんの決定（2026-12-06）：「ルールは正本（RULES-MASTER）の一箇所のみ。それ以外に一切置かない。グロボの記憶も例外にしません。」グロボの記… ［手順: rules/gakkai-prospectus-first.md］
+  - L78508 全AI共通（243件） — - [A001・2026-12-03] 金さんの指摘（2026-12-03 14:42、再発防止フル、全AI共通）：ラハイナのBeds24支払い確認と新サイト登… ［手順: rules/gakkai-prospectus-first.md］
+  - L78756 グロボ固有（5件。グロボの送信カード・サブエージェント運用） — - [B1・2026-11-26] 金さんの指示（2026-11-26）：各PCのClaude Codeなどで承認待ちになっている社外メール・メッセージは、今後…
+- L78764 場所・店舗の案内は、営業状態の実データ確認とマップURLの実地確認をしてから出す（2026-12-05 金さん・全AI共通） — - 場所・店舗の案内は次の3点をすべて満たしてから1回で出す。(1) 営業状態を実データで確認する（places details の is_temporaril…
+- L78768 承認待ちは台帳に登録し、6時間無回答ならプッシュする（2026-12-05 金さん・全AI共通） — - 承認・判断を求めた案件は承認待ち台帳に登録し、6時間無回答なら期限・リスク・推奨つきで全文を再掲してプッシュする。締切超過は強く出す。依頼主に「進んでる？」…
+- L78772 樋笠メソッドのAI指針（2026-12-05 金さん・全AI共通） — - 出典: ベイカレント・コンサルティング 樋笠氏の経営メソッド（2025-12-02 講話）から、金さんの指示でAIの指針に翻訳したもの。既存ルールと重複する…
+- L78783 各PCは使ったモデルと安いAIへの振り分けを usage に記録する（2026-12-05 金さん・全AI共通） — - 各PCのClaude Codeは、実行のたびに『使ったモデル』と『安いAIに回したか』を gb-reports の usage-<PC>.md に追記する。…
+- L78787 頼まれていない成果物は作らない（2026-12-05 金さん・全AI共通） — - 頼まれていないドキュメント・成果物は新規作成せず、必要と考える場合は作る前に金さんへ はい・いいえで聞く。
+- L78791 カレンダー予定は「言われる前に、実物まで全部入れる」（2026-12-05 金さん・全AI共通） — - カレンダーの予定には、ユーザーが言い出す前に、その場で必要になる情報を全部入れる。すべての予定が対象。
+- L78799 仕事を終える前に「使う場面シミュレーション」5問を自問する（2026-12-05 金さん・全AI共通） — - (1) その瞬間、ユーザーはどこで何をしているか (2) 相手（係員・顧客・相手方）はその場で何を求めるか（見せるもの・渡すもの・答えること） (3) それ…
+- L78807 ユーザーに手間を求める前に「未試行経路の棚卸し」をする（2026-12-05 金さん・全AI共通） — - ユーザーに手間（入力・スクリーンショット・コードの読み取り・電話など）を求める前に、自分で到達できる「まだ試していない経路」を棚卸しする：別のブラウザ環境・…
+- L78815 Beeperファーストチェック（2026-12-10追加） — 背景：東正浩さんへのMessenger返信で、コネクタ送信が弾かれた時点で「経路は尽きた」と判断し、ユーザー本人にアプリからの送信を依頼してしまった。実際にはB…
+- L78822 Beeper／LINEの同期停止を「新着なし・届いていない」と誤認しない（2026-12-11 AI廃人部の取り込み・全AI共通） — * Beeper経由のLINE同期は、半日以上止まることがある（実測で最長18時間）。また、全体は動いていても1つのスレッドだけ本文の更新が止まることがある。
+- L78829 接続済みのブリッジ・アカウントで対象が見えないときは、同期範囲の設定を自分で確かめて直す（2026-12-16 金さん・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-056（https://docs.google.com/sprea…
+- L78842 解決待ちの見張りは、完了報告とは別に中間報告の時刻を先に決める（2026-12-16 金さん・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-057（https://docs.google.com/sprea…
+- L78855 手続き系タスクは「棚卸し→新鮮なセッション→1回完結の委任」で進める（2026-12-05 金さん・全AI共通） — - 着手前に、公式手順（一次情報）・必要入力値の全量・資格情報の出どころ・経路候補と切替順を1回で棚卸ししてからサイトに触る。
+- L78863 憶測を断定として扱わない（2026-12-06 金さん・全AI共通） — - 確かめていないことを断定として書かない。推測を前提に手順を組まない。推測で書くときは「推測です」と明記し、根拠と確かめ方を添える。どのPCの画面か、どの契約…
+- L78868 チャット履歴は「最初のページ＝全部」とみなさない。ページ送りと画像の実物確認までが検索（2026-12-06 金さん・全AI共通） — - Beeper等のチャット履歴取得は、最初の応答（最新20件前後）が全履歴ではない。目的の日付に届くまで cursor ページ送り（oldestCursor …
+- L78875 内容のない返信はしない。リソースは実のある返事に使う（2026-12-06 金さん・全AI共通） — - 社外の相手への「承知しました」「お待ちしています」だけの、実質的な内容のない返信は作らない・送らない。先方の実のある回答（可否・金額・日程の確定など）を待つ…
+- L78883 【2026-12-06変更】社内連絡は「営業時間5時間以内に中身のある回答」とする。「30分以内に一次返事」は廃止（2026-12-06 金さん・全AI共通） — - 本文中の「社内連絡は30分以内に一次返事」に関する記述（要約・本文・チェックリストを含む）はすべて本節により廃止され、本節が優先する。旧ルールは2026-1…
+- L78891 タスクの報告先と完了条件を最初に固定する（2026-12-06 金さん「正本ルールに再発防止をいれて」・全AI共通） — - 依頼を受けた時点で、そのタスクの「依頼元」「報告先」「報告する条件（完了時／中間結果が使える状態になった時）」を作業記録に書き、報告が終わるまで未完了として…
+- L78901 評価・提案は最初に物差しを宣言する（2026-12-06夜 全体最適ルール未適用の再発防止・全AI共通） — - ツールの導入、費用のかかる選択、進め方の可否など「評価・提案」を答える時は、答えの最初に物差しを1行で書く（原則は「長期的利益の最大化」）。物差しを書けない…
+- L78908 外部への送信文章は事前確認必須（2026-12-07 金さん・全AI共通） — - 社外の相手（顧客・取引先・外部の個人）へ送る文章は、媒体を問わず（メール・LINE・Messenger・Discord・フォーム等）、送信前に必ず全文を金さ…
+- L78918 管理会社・手続き先の一次情報確認（2026-12-07 金さん・全AI共通） — - 管理会社・契約先・手続き先を名指しする報告や手順案内は、そのサービス自体の一次情報（当該サービスから届いた通知メールの差出人・本文、公式画面の表示）を自分で…
+- L78926 本人確認・認証はAI側で処理する（2026-12-07 金さん・全AI共通） — - サインインや手続きに伴う本人確認メール・認証コード・認証URLのクリックは、AI側で処理するのが既定とする。接続済みメールで受け取り、保護参照で作業中のブラ…
+- L78933 進行中の台帳は1ファイル・1シートに統一する（2026-12-07 金さん・全AI共通） — - 進行中の項目を管理する台帳は、1ファイル・1シートに統一する。完了した項目を移すためのアーカイブシートは別に作ってよい。
+- L78940 台帳の状態に「対応中」のような曖昧な中間表現を作らない（2026-12-07 金さん・全AI共通） — - 台帳の状態に「対応中」など、進んでいるかどうかを曖昧にする中間表現を作らない。状態は未完了か完了かのどちらかにする。
+- L78947 委任した作業は、結果が進まなくなった時点で止めて次の経路へ移す（2026-12-07 金さん「終わるまで追いかける」・2026-12-12 事故28で改訂・全AI共通） — - 委任した作業（ブラウザ作業・他PCへの指示・他AI・定期ジョブ）の1回の試行は、「成功（実物の証拠つき）」か「失敗」で終わる。状態は実行中・成功・失敗の3つ… ［手順: config/route-attempt.json］
+- L78957 デザインのトーン指定は成果物全体へ一度に適用する（2026-12-07 金さん・全AI共通） — - デザインのトーン指定（色・書体・余白・写真の質感など）は、成果物全体へ一度に適用する。一部のページだけ直して報告することは禁止。AI側の工数を減らし、ユーザ…
+- L78963 手順書の書き手は1席だけにし、ほかの席は「足したい1行」を渡す（2026-12-10 AI廃人部の取り込み・全AI共通） — - 手順書（ルール正本）は1つに保ち、直接書き換える席は「正本のPRをマージする席」の1つだけとする。ほかの席・PCは正本を直接直さず、「足したい1行」をその席…
+- L78970 手順書の肥大を、行数と公式資料との照合で定期点検する（2026-12-10 AI廃人部の取り込み・全AI共通） — - 手順書が増えすぎていないか、行数を数えて定期的に点検する。実測では手順書453行に対し、公式の目安は200行程度だった。目安を大きく超えたら、足す前に重複の…
+- L78976 AIの「解けた・できた」という成果は、先行例の有無を確かめてから数える（2026-12-10 AI廃人部の取り込み・全AI共通） — - 実績として数える前に、既にある答えや先行例の再発見でないかを先に探す。
+- L78982 遠隔PCの作業は「エージェント導入＋自動実行の確立」を完了条件にする（2026-12-08 金さん・全AI共通） — - 別PC・遠隔PCでの作業は、そのPCにエージェント（Claude Code 等）を導入し、AIが自動で実行できる状態を作るまでを完了条件とする。ユーザーに画…
+- L78990 orderファイルは追記専用にする（2026-12-10 ふわ/金さん依頼・全AI全PC共通） — - order-<PC>.md は追記専用とする。差し替え・整理が必要でも、未実行の指示は全て引き継ぐ（1件も落とさない）。 ［手順: tools/order-append.mjs］
+- L78999 確認は「次回確認の設定」とセットにする（2026-12-08追加） — - 状態確認（投稿・実行・到達・反映などのチェック）で「未完了・未達」が分かったら、その確認をした場で、次の確認手段（見張りの仕組み・次回確認の時刻）を必ず設定…
+- L79007 指示を複数対象へ展開する前に、対象ごとに全体最適と照合する（2026-12-10 ふわ/金さん指示 20261210-2100-011・全AI共通） — - ユーザーの指示を複数の対象（全PC・全AIなど）へ展開する前に、対象ごとに全体最適（長期的利益の最大化・経常利益目標）と照合する。指示を受けたことは、この照…
+- L79020 AIの思考に制限をかけない（2026-12-10 ふわ/金さん明示指示 20261210-2105-011・全AI共通） — - AIの思考に制限をかけない。制限をかけたり、選択肢を絞り込むことを優先したりせず、常に3億円の経常利益と長期的利益の最大化を最優先に思考する。
+- L79029 追加1：質問の型に答える（2026-12-07 金さん・全AI共通） — - 金さん（および社員）からの質問には、その質問の型どおりに答える。「どうしたらいいか」「やり方は」等の方法の質問には、手順そのものを返信の最初に書く。実行経路…
+- L79035 追加2：陰性結論の前に、検索の実行自体を検証する（2026-12-07 金さん・全AI共通） — - 「ない」「届いていない」と結論づける前に、当てた各検索がエラーで終わっていないかを確認する。エラーは0件ではない。エラーになった検索は、直して再実行するまで…
+- L79041 定員制の申込フォームは、定員到達で自動締切にし、公開面には呼び名だけ出す（2026-12-11 AI廃人部の取り込み・全AI共通） — * 定員のある申込フォーム（少人数の会・セッション等）は、手作業で締め切らず、定員到達で自動的に締め切る形にする。現在の申込人数も申込ページで見られるようにする…
+- L79048 判断の戻し先を3段階に分け、人の判断待ちをボトルネックにしない（2026-12-12 AI廃人部の取り込み・全AI共通） — * 複数のAIが並行して開発・運用する体制では、AIの処理速度が上がるほど、細かい判断を人へ求めることが全体のボトルネックになる（実測の声：AIが細かい判断を求…
+- L79055 人が電話・口頭で得た確認は、受け取った時点で文面の記録にする（2026-12-12 金さん・全AI共通） — * 社員・協力者が電話・訪問・口頭で業者や相手先に確認した結果は、AIが受け取った時点（伝聞の一言でも）で、案件の確認記録 `gb-reports/relay-… ［手順: tools/relay-fact.mjs］
+- L79065 人に頼む送信は「依頼チケット」が無いと送れない（human-ask-gate）（2026-12-12 金さん・全AI共通・再発防止） — 指示 20261212-1040-014-human-ask-gate-failure。既存の「手間負担の禁止」「未試行経路の棚卸し」「渡す直前ゲート」「送信前… ［手順: tools/human-ask-ticket.mjs, config/human-ask-routes.json, config/internal-senders.json］
+- L79077 見回りの報告・返信案に、実行していない作業を進行形・完了形で書かない（事故25） — - 判断の要らない社内作業（PCへの指示・グロボへの依頼・社内の人への返信）は、報告より先に実行する。 ［手順: tools/ai-ask-interceptor.mjs, tools/register-ai-ask-interceptor.ps1, tools/credential-plan.mjs, tools/ai-account-ledger.mjs］
+  - L79085 ふわ→金さんのチャットは機械が読み、依頼・断念・丸投げを差し戻す（ai-ask-interceptor） — `tools/ai-ask-interceptor.mjs run` が毎分、ふわの依頼・断念・丸投げ・未確認の推測を判定し、`need-resolver` で… ［手順: tools/ai-ask-interceptor.mjs, tools/register-ai-ask-interceptor.ps1］
+  - L79091 AI が読める場所に届く秘密は AI が取る。種類ではなく届き先で決める（2026-12-12 金さん・全AI共通・再発防止 20261212-1330-014） — - パスワード（初期パスワード・仮パスワードを含む）の扱いは、下の「パスワードは、サイトに触る前に『段取り表』を作ってから扱う」に従う。この節の経路の順序は、確…
+  - L79101 資格情報（パスワード・支払い）は、サイトに触る前に「段取り表」で人の手なしに使えるかを点検し、揃うまで着手しない（作成・サインイン・再設定・購入の標準手順。2026-12-13／12-15 全AI共通・再発防止 20261213-0655-014・20261215-0012-014。事故20・28・30・33・42） — - 根本原因（事故20・28・30・33・42 で1つ）：外部サイトで AI が最後まで進める作業について、使う資格情報（ログインと支払い）が「人の手なしで A… ［手順: tools/credential-plan.mjs, tools/ai-account-ledger.mjs, tools/op-fill.mjs, docs/1password-ai-integration.md］
+  - L79137 AI・道具が動いていない場合は、止まったままにしない（最重要・2026-12-12 19:44 金さん指示・全AI共通・再発防止 20261212-2000-014） — - 対象：担当AI・外部AI（安いAIを含む）・CLI・API・連携・コネクタ・各PC。停止・未サインイン・上限到達・エラー・設定無効のどれでも同じ。
+- L79151 AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く（2026-12-13 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-091（https://docs.google.com/sprea…
+- L79159 ベンダー・モデルの数値主張は、公式発表の全文と項目別で確かめてから伝える（2026-12-13 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-120（https://docs.google.com/sprea…
+- L79167 空約束（未着手の「確認して返します」）は文案に入れない・送れない（empty-promise-gate）（2026-12-12 金さん・全AI共通・再発防止） — 指示 20261212-1135-014-empty-reply-recurrence。既存の「内容のない返信はしない」（2026-12-06）と、送信前ゲート… ［手順: tools/empty-promise.mjs］
+- L79178 正本の索引は手順へのポインタ付きで自動生成する（2026-12-13 金さん承認・全AI共通） — - RULES-INDEX.md は `node tools/rules-index.mjs --write` で生成する。手で書き足さない。RULES-MAS… ［手順: tools/rules-index.mjs, tools/rules-master-lint.mjs］
+- L79183 軍師（上位の判断席）の答えは、1回目で評価せず、3度目の答えを見て評価する（2026-12-14 AI廃人部の取り込み・全AI共通。「AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く」の補足） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-092（https://docs.google.com/sprea…
+- L79191 軍師へ情報を渡す前に、情報の棚卸しと「預けないもの」の線引きを先に済ませる（2026-12-14 AI廃人部の取り込み・全AI共通。「AIは下の作業者（AI社員）としてだけでなく、上の軍師として置く」の補足） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-093（https://docs.google.com/sprea…
+- L79198 長く自律的に走る仕事は、頼むときに「成果・制約・確かめ方」と止まる条件を先に書き、自己採点だけに頼らない（2026-12-15 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-119（https://docs.google.com/sprea…
+- L79207 決まり・門番を足したら、効いたかを数え直せる記録を残し、測れなければ「効いた」と言わない（2026-12-15 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-117（https://docs.google.com/sprea…
+- L79215 他のAIツールを学ぶときは、乗り換えず、公式資料を全文読ませて強みだけを選び、手順と門番へ組み込む（2026-12-15 AI廃人部の取り込み・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-082（https://docs.google.com/sprea…
+- L79225 人へ依頼する前に「未試行経路ゲート」を通す。未完了の状態だけを伝える連絡は送らない（2026-12-07 金さん・全AI共通） — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-058（https://docs.google.com/sprea… ［手順: tools/relogin-claude.ps1］
+  - L79228 1. 人へ依頼する前に「未試行経路ゲート」を通す — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-058（https://docs.google.com/sprea…
+  - L79235 2. 未完了の状態だけを伝える連絡を送らない — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-058（https://docs.google.com/sprea…
+  - L79245 運用メモ：Claude Code アカウントのログイン有効期限チェック — > 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-058（https://docs.google.com/sprea… ［手順: tools/relogin-claude.ps1］

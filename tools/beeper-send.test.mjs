@@ -1,3 +1,4 @@
+import { bridgeMockFetch } from './test-fixtures/send-approval/offline-http.mjs';
 import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,8 +9,168 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeContextMarker } from './lib/send-context.mjs';
+import { beeperSend } from './beeper-send.mjs';
+import { buildApprovalPost } from './lib/approval-chat-watch.mjs';
+import { checkPreSendReply } from './lib/pre-send-reply-check.mjs';
+import { assertPreSendPass } from './lib/pre-send-marker.mjs';
+import { buildKimPost as buildLedgerPost, transition as ledgerTransition } from './lib/send-ledger.mjs';
+import { approved as ledgerFixture, clock as ledgerClock } from './test-fixtures/send-ledger/helpers.mjs';
+import { aiTextHash } from './lib/ai-send-evidence.mjs';
+
+test('sendLedgerGate reconstructs persisted notification and rejects a one-character edit or wrong destination', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'send-ledger-beeper-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const { state, entry, messages } = await ledgerFixture(), now = ledgerClock('08:00');
+  const cfg = JSON.parse(fs.readFileSync(new URL('../config/send-approval-gate.json', import.meta.url), 'utf8'));
+  messages[1].senderID = cfg.kimSenderIDs[0];
+  const blocked = ledgerTransition(entry, 'blocked', 'fixture gate refused', now);
+  blocked.escalations.push({ at: now, target: 'fuwa' }); blocked.pendingNotice = { stage: 'blocked', at: now };
+  state.items[entry.id] = blocked;
+  const dir = path.join(home, '.claude', 'send-ledger'); fs.mkdirSync(dir, { recursive: true });
+  const save = () => fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(state)); save();
+  const text = buildLedgerPost(blocked, 'blocked', now);
+  const options = { home, env: { ORGIAST_HOME: home }, chatID: entry.approval.chatID, text, sendLedgerGate: { ids: [entry.id], stages: { [entry.id]: 'blocked' } } };
+  let sends = 0;
+  const deps = { clock: () => new Date(now), readMessages: async () => ({ items: messages }), send: async (_chat, body) => { sends++; assert.equal(body, text); return { pendingMessageID: 'mock-ledger-notice' }; } };
+  await assert.rejects(beeperSend({ ...options, text: text + '。' }, deps), /定型文/);
+  await assert.rejects(beeperSend({ ...options, chatID: 'wrong' }, deps), /対象不正/);
+  assert.equal(sends, 0);
+  assert.equal((await beeperSend(options, deps)).ok, true); assert.equal(sends, 1);
+  await assert.rejects(beeperSend(options, deps), /送信試行済み/); assert.equal(sends, 1);
+  assert.match(fs.readFileSync(path.join(home, '.claude', 'reply-queue', 'beeper-send-log.jsonl'), 'utf8'), /"queueID":"send-ledger"/);
+  const logged = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'reply-queue', 'beeper-send-log.jsonl'), 'utf8'));
+  assert.equal(logged.textHash, aiTextHash(text)); assert.equal(logged.messageID, 'mock-ledger-notice'); assert.equal(logged.text, undefined);
+  blocked.status = 'sent_verified'; save(); await assert.rejects(beeperSend(options, deps), /対象不正/);
+});
+
+const premiseLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'premise-check-beeper-send-'));
+process.env.PREMISE_LOG_DIR = premiseLogDir;
+process.on('exit', () => fs.rmSync(premiseLogDir, { recursive: true, force: true }));
 
 const cliPath = fileURLToPath(new URL('./test-fixtures/beeper-consistency-cli.mjs', import.meta.url));
+
+test('送信前の再指示blockはexitCode 4で送信・合格マーカーを作らない', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const { receiptId } = setupQueue(home, 'pre-send');
+  const text = '控えを2部コピーしてください', bodyFile = path.join(home, 'body.txt'); fs.writeFileSync(bodyFile, withTema(text));
+  writeContextMarker({ channel: 'beeper', target: 'chat', text, latest: null, reason: 'fixture', home });
+  let sends = 0;
+  await assert.rejects(() => beeperSend({ home, chatID: 'chat', bodyFile, queueID: 'pre-send', receiptID: receiptId }, {
+    readMessages: async () => ({ items: [] }), send: async () => { sends++; },
+    preSendCheck: async ({ draft }) => checkPreSendReply({ draft, messages: [{ text: '控えは1部で大丈夫です', isSender: false }] }),
+  }), error => error.exitCode === 4 && error.findings[0].code === 'QUANTITY_CONFLICT');
+  assert.equal(sends, 0); assert.throws(() => assertPreSendPass({ chatID: 'chat', text, home }), { code: 'PRE_SEND_REQUIRED' });
+});
+
+async function captureContextApproval(t, { internalOptIn, registered }) {
+  const home = createTempDir();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const chatID = registered ? '!internal-test:beeper.local' : '!external-test:beeper.local';
+  const { receiptId } = setupQueue(home, 'internal-opt-in');
+  const bodyFile = path.join(home, 'body.txt');
+  fs.writeFileSync(bodyFile, '一次返事', 'utf8');
+  let approvalInput;
+  const stop = new Error('captured');
+  await assert.rejects(() => beeperSend({ home, chatID, bodyFile, queueID: 'internal-opt-in', receiptID: receiptId, internalOptIn, skipHandbackGuard: true }, {
+    readMessages: async () => ({ items: [] }),
+    isInternalBeeperChat: id => registered && id === chatID,
+    assertContextApproved: async input => { approvalInput = input; throw stop; },
+  }), error => error === stop || error?.code === 'INTERNAL_OPT_IN_NOT_INTERNAL');
+  return { approvalInput, chatID };
+}
+
+test('--internal-opt-inと社内chatはcontext承認へinternalOptIn trueを渡す', async t => {
+  const { approvalInput } = await captureContextApproval(t, { internalOptIn: true, registered: true });
+  assert.equal(approvalInput.internalOptIn, true);
+});
+
+test('--internal-opt-inと未登録chatはINTERNAL_OPT_IN_NOT_INTERNALで停止する', async t => {
+  const home = createTempDir();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const { receiptId } = setupQueue(home, 'external-opt-in');
+  const bodyFile = path.join(home, 'body.txt');
+  fs.writeFileSync(bodyFile, '一次返事', 'utf8');
+  await assert.rejects(() => beeperSend({ home, chatID: '!external:beeper.local', bodyFile, queueID: 'external-opt-in', receiptID: receiptId, internalOptIn: true, skipHandbackGuard: true }, {
+    readMessages: async () => ({ items: [] }), isInternalBeeperChat: () => false,
+  }), error => error?.code === 'INTERNAL_OPT_IN_NOT_INTERNAL');
+});
+
+test('--internal-opt-in無しはcontext承認へinternalOptInを渡さない', async t => {
+  const { approvalInput } = await captureContextApproval(t, { internalOptIn: false, registered: true });
+  assert.equal(Object.hasOwn(approvalInput, 'internalOptIn'), false);
+});
+
+test('承認待ちまとめゲートは完全一致のみ送信し、改変・closedを拒否する', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const reports = path.join(home, 'reports'), chatID = '!YwWznACGzuXQ7e5dcBjZ:beeper.local', now = new Date('2026-12-15T12:00:00+09:00');
+  const item = id => ({ id, sourceMessageId: `source-${id}`, chatID, chatName: 'ふわ', title: id, firstSeenAt: '2026-12-15T08:00:00+09:00',
+    deadlineAt: '2026-12-15T18:00:00+09:00', deadlineBasis: 'テスト', consequence: '後続が崩れる', status: 'open', stage: 3 });
+  const items = [item('AW-G1'), item('AW-G2')], stateFile = path.join(reports, 'approval-chat-watch', 'state.json');
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify({ items: Object.fromEntries(items.map(row => [row.id, row])) }));
+  const gate = { awIds: items.map(row => row.id), stages: { 'AW-G1': 3, 'AW-G2': 3 } }, text = buildApprovalPost(items, now.getTime());
+  let sends = 0;
+  const deps = { clock: () => now, readMessages: async () => ({ items: items.map(row => ({ id: row.sourceMessageId, isSender: false, isDeleted: false })) }),
+    send: async () => { sends++; return { pendingMessageID: `pending-${sends}` }; } };
+  await beeperSend({ home, chatID, text, approvalGate: gate, env: { APPROVAL_CHAT_WATCH_REPORTS: reports } }, deps);
+  await assert.rejects(() => beeperSend({ home, chatID, text: `${text}x`, approvalGate: gate, env: { APPROVAL_CHAT_WATCH_REPORTS: reports } }, deps), /定型文が一致しません/);
+  items[1].status = 'resolved'; fs.writeFileSync(stateFile, JSON.stringify({ items: Object.fromEntries(items.map(row => [row.id, row])) }));
+  await assert.rejects(() => beeperSend({ home, chatID, text, approvalGate: gate, env: { APPROVAL_CHAT_WATCH_REPORTS: reports } }, deps), /対象不正/);
+  assert.equal(sends, 1);
+});
+
+test('承認待ちまとめゲートは元発言が2ページ目でも送信する', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const reports = path.join(home, 'reports'), chatID = '!YwWznACGzuXQ7e5dcBjZ:beeper.local', now = new Date('2026-12-15T12:00:00+09:00');
+  const item = { id: 'AW-PAGE-2', sourceMessageId: 'source-page-2', chatID, chatName: 'ふわ', title: 'ページ送り', firstSeenAt: '2026-12-15T08:00:00+09:00', deadlineAt: '2026-12-15T18:00:00+09:00', deadlineBasis: 'テスト', consequence: '後続が崩れる', status: 'open', stage: 3 };
+  const stateFile = path.join(reports, 'approval-chat-watch', 'state.json'); fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify({ items: { [item.id]: item } }));
+  const gate = { awIds: [item.id], stages: { [item.id]: 3 } }, calls = [];
+  await beeperSend({ home, chatID, text: buildApprovalPost([item], now.getTime()), approvalGate: gate, env: { APPROVAL_CHAT_WATCH_REPORTS: reports } }, {
+    clock: () => now, readMessages: async (_chat, options) => { calls.push(options); return calls.length === 1
+      ? { items: [{ id: 'newer', timestamp: '2026-12-15T09:00:00+09:00' }], hasMore: true, oldestCursor: 'cursor-1' }
+      : { items: [{ id: item.sourceMessageId, timestamp: item.firstSeenAt, isSender: false, isDeleted: false }], hasMore: false }; },
+    send: async () => ({ pendingMessageID: 'pending-page-2' }),
+  });
+  assert.deepEqual(calls[1], { limit: 100, cursor: 'cursor-1', direction: 'before' });
+});
+
+test('承認待ちまとめゲートは元発言が無ければ10ページで拒否する', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const reports = path.join(home, 'reports'), chatID = '!YwWznACGzuXQ7e5dcBjZ:beeper.local', now = new Date('2026-12-15T12:00:00+09:00');
+  const item = { id: 'AW-PAGE-10', sourceMessageId: 'missing', chatID, chatName: 'ふわ', title: '10ページ', firstSeenAt: '2026-12-15T08:00:00+09:00', deadlineAt: '2026-12-15T18:00:00+09:00', deadlineBasis: 'テスト', consequence: '後続が崩れる', status: 'open', stage: 3 };
+  const stateFile = path.join(reports, 'approval-chat-watch', 'state.json'); fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify({ items: { [item.id]: item } }));
+  let calls = 0;
+  await assert.rejects(() => beeperSend({ home, chatID, text: buildApprovalPost([item], now.getTime()), approvalGate: { awIds: [item.id], stages: { [item.id]: 3 } }, env: { APPROVAL_CHAT_WATCH_REPORTS: reports } }, {
+    clock: () => now, readMessages: async () => ({ items: [{ id: `other-${calls}`, timestamp: '2026-12-15T09:00:00+09:00' }], hasMore: true, oldestCursor: `cursor-${++calls}` }),
+  }), /元メッセージを確認できません/);
+  assert.equal(calls, 10);
+});
+
+test('承認待ちまとめゲートは元発言時刻より古いページで探索を止める', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const reports = path.join(home, 'reports'), chatID = '!YwWznACGzuXQ7e5dcBjZ:beeper.local', now = new Date('2026-12-15T12:00:00+09:00');
+  const item = { id: 'AW-PAGE-OLD', sourceMessageId: 'missing', chatID, chatName: 'ふわ', title: '時刻停止', firstSeenAt: '2026-12-15T08:00:00+09:00', deadlineAt: '2026-12-15T18:00:00+09:00', deadlineBasis: 'テスト', consequence: '後続が崩れる', status: 'open', stage: 3 };
+  const stateFile = path.join(reports, 'approval-chat-watch', 'state.json'); fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify({ items: { [item.id]: item } }));
+  let calls = 0;
+  await assert.rejects(() => beeperSend({ home, chatID, text: buildApprovalPost([item], now.getTime()), approvalGate: { awIds: [item.id], stages: { [item.id]: 3 } }, env: { APPROVAL_CHAT_WATCH_REPORTS: reports } }, {
+    clock: () => now, readMessages: async () => ({ items: [{ id: `other-${calls}`, timestamp: calls++ ? '2026-12-15T07:59:00+09:00' : '2026-12-15T09:00:00+09:00' }], hasMore: true, oldestCursor: `cursor-${calls}` }),
+  }), /元メッセージを確認できません/);
+  assert.equal(calls, 2);
+});
+
+test('空約束はチケット無しでexit 5、具体期限つき約束はゲートを通る', async t => {
+  const home = createTempDir(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const chatID = '!external-empty-promise:beeper.local';
+  const run = async (id, text) => {
+    const { receiptId } = setupQueue(home, id);
+    const bodyFile = path.join(home, `${id}.txt`); fs.writeFileSync(bodyFile, text);
+    return beeperSend({ home, chatID, bodyFile, queueID: id, receiptID: receiptId, skipHandbackGuard: true }, {
+      readMessages: async () => ({ items: [] }), assertContextApproved: async () => { throw Object.assign(new Error('gate passed'), { code: 'GATE_PASSED' }); },
+    });
+  };
+  await assert.rejects(() => run('promise-p3', 'ありがとうございます。届け先の住所は確認してすぐこちらから返します。（AIが代理で送信しています）'),
+    error => error.exitCode === 5 && error.result.violations.some(item => item.code === 'EMPTY_PROMISE') && !error.result.violations.some(item => item.code === 'NO_TICKET'));
+  await assert.rejects(() => run('promise-n9', '届け先は本社（栃木県鹿沼市上野町281-4）でお願いします。12月12日15時までに作業届の控えをお送りします。'),
+    error => error.code === 'GATE_PASSED');
+});
 
 function createTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-send-test-'));
@@ -56,9 +217,10 @@ function setupQueue(home, id, overrides = {}) {
 function runCli(args, env) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [cliPath, ...args], {
-      env: { ...process.env, ...env },
-      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, ...env, SEND_APPROVAL_GATE: 'off', PREMISE_GATE: 'off' },
+      stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     });
+    bridgeMockFetch(child);
     let stdout = '', stderr = '';
     child.stdout.on('data', c => stdout += c);
     child.stderr.on('data', c => stderr += c);
@@ -468,7 +630,7 @@ test('送信前ガード: 差し戻し文面は dry-run でも exit 4', async t 
   assert.match(result.stderr, /送信を止めました/);
 });
 
-test('送信前ガード: HUMAN-ONLY 付きの dry-run は通り、通常文面も通る', async t => {
+test('送信前ガード: HUMAN-ONLY 付き依頼も human-ask-gate で止まり、通常文面は通る', async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'beeper-handback-ok-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const bodyFile = path.join(home, 'body.txt');
@@ -478,7 +640,7 @@ test('送信前ガード: HUMAN-ONLY 付きの dry-run は通り、通常文面�
     '--body-file', bodyFile,
     '--dry-run',
   ], { ORGIAST_HOME: home });
-  assert.equal(tagged.code, 0);
+  assert.equal(tagged.code, 5);
   fs.writeFileSync(bodyFile, 'はい、承知しました', 'utf8');
   const ok = await runCli([
     '--chat', '!chat1:localhost',

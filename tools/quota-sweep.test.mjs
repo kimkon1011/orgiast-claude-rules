@@ -273,6 +273,37 @@ test('prepareTree は追跡された .loop/ ファイルのローカル変更を
   assert.ok(resetIdx < commands.findIndex(a => a[0] === 'checkout' && a[1] === '--detach' && a[2] === 'origin/main'),
     '.loop/ の復元はチェックアウトより前');
 });
+
+// 2026-11-29: quota-sweep-repo がスタンドアロン clone（.git がディレクトリ）の場合、
+// prepareTree はそれを検出して削除し worktree を作り直す。これにより git-status-128 3件連続の再発を防止する。
+test('prepareTree は .git がディレクトリのスタンドアロン clone を削除して worktree を作り直す', t => {
+  const { home, sharedPointer } = worktreeFixture(t);
+  const tree = path.join(home, '.claude', 'quota-sweep-repo');
+  // .git をファイル（ポインタ）ではなくディレクトリにする
+  fs.rmSync(path.join(tree, '.git'));
+  fs.mkdirSync(path.join(tree, '.git'));
+  fs.writeFileSync(path.join(tree, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  let recreated = false;
+  const run = (_exe, args) => {
+    if (args[0] === 'worktree' && args[1] === 'add') {
+      // prepareTree が削除した tree ディレクトリを再作成
+      fs.mkdirSync(tree, { recursive: true });
+      fs.writeFileSync(path.join(tree, '.git'), `gitdir: ${sharedPointer}\n`);
+      recreated = true;
+      return '';
+    }
+    if (args[0] === 'status' && args[1] === '--porcelain') return '';
+    if (args[0] === 'rev-parse') return 'base';
+    return '';
+  };
+  const logs = [];
+  assert.doesNotThrow(() => prepareTree({ home, provider: 'codex', run, previous: null, log: text => logs.push(text) }));
+  assert.ok(recreated, 'worktree が作り直された');
+  const pointer = readWorktreePointer(path.join(tree, '.git'));
+  assert.ok(pointer, 'recreated worktree has valid pointer');
+  const hasLog = logs.some(l => l.includes('not a valid worktree'));
+  assert.ok(hasLog, 'invalid worktree detection was logged');
+});
 function context(t, child) {
   const home = temp(t), tree = path.join(home, 'tree'); fs.mkdirSync(path.join(home, '.claude')); fs.mkdirSync(tree);
   fs.writeFileSync(path.join(home, '.claude/quota-sweep-goals.md'), `- [ ] ${DEFAULT_GOAL}\n`);
@@ -880,6 +911,29 @@ test('createPullRequestViaApi は既存 PR を検出して再利用する', asyn
   assert.equal(result, 'https://github.com/example/repo/pull/existing-42');
   assert.ok(logs.some(msg => /existing PR/.test(msg)));
   assert.equal(commands.filter(c => c[1] === 'remote').length, 1);
+});
+test('gh が exit 4（未認証）のときも GitHub API にフォールバックする（gh-pr-4 回帰防止）', async t => {
+  const home = temp(t), tree = path.join(home, 'tree');
+  fs.mkdirSync(tree, { recursive: true });
+  const logs = [], commands = [];
+  const run = (exe, args) => {
+    if (exe === 'gh') throw new Error('gh pr: To get started with GitHub CLI, please run: gh auth login (exit 4, timeout 60000ms)');
+    commands.push([exe, ...args]);
+    if (exe === 'git' && args[1] === 'get-url') return 'https://github.com/example/repo.git';
+    return '';
+  };
+  let fetchCalls = 0;
+  const fetchImpl = async (url, init) => {
+    fetchCalls++;
+    if (url.includes('pulls?head=')) return { ok: true, json: async () => [] };
+    if (init?.method === 'POST' && url.includes('/pulls')) return { ok: true, json: async () => ({ html_url: 'https://github.com/example/repo/pull/api-exit4' }) };
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+  const spawnImpl = () => ({ status: 0, stdout: 'password=gho_test_exit4_token\n' });
+  const result = await createPullRequest({ home: os.tmpdir(), run, tree, branch: 'quota-sweep/gh-exit4', log: msg => logs.push(msg), spawnImpl, fetchImpl });
+  assert.equal(result, 'https://github.com/example/repo/pull/api-exit4');
+  assert.ok(logs.some(msg => /not authenticated/.test(msg)), 'fallback log mentions auth');
+  assert.equal(fetchCalls, 2, 'PR list + create via API');
 });
 test('relative pointer is not rewritten', t => {
   const home = temp(t), tree = path.join(home, '.claude/quota-sweep-repo'); fs.mkdirSync(tree, { recursive: true });

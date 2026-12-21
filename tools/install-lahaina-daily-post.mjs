@@ -42,7 +42,27 @@ if (isEntry(import.meta.url)) await main();
   if (!fs.existsSync(policy)) files.set(policy, fs.readFileSync(path.join(sourceRepo, 'config', 'lahaina-standing-approval.json'), 'utf8'));
   files.set(entry, wrapper);
   const backup = `${entry}.before-free-route`;
+  let backupDir = null;
+  const backedUp = [];
   if (!dryRun) {
+    const existing = [...files.keys()].filter(file => fs.existsSync(file));
+    if (existing.length) {
+      const now = new Date();
+      const stamp = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(value => String(value).padStart(2, '0')).join('')
+        + '-' + [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, '0')).join('');
+      const base = path.join(dir, `runtime-backup-${stamp}`);
+      backupDir = base;
+      for (let suffix = 2; fs.existsSync(backupDir); suffix += 1) backupDir = `${base}-${suffix}`;
+      for (const file of existing) {
+        const relative = file.startsWith(path.join(dir, 'runtime') + path.sep)
+          ? path.join('runtime', path.basename(file))
+          : path.basename(file);
+        const destination = path.join(backupDir, relative);
+        fs.mkdirSync(path.dirname(destination), { recursive: true });
+        fs.copyFileSync(file, destination);
+        backedUp.push(file);
+      }
+    }
     if (!fs.existsSync(backup)) fs.copyFileSync(entry, backup, fs.constants.COPYFILE_EXCL);
     // Replace the entry last, once both runtime modules are in place.
     for (const [file, body] of files) {
@@ -51,6 +71,6 @@ if (isEntry(import.meta.url)) await main();
       fs.writeFileSync(temp, body, 'utf8'); fs.renameSync(temp, file);
     }
   }
-  return { dryRun, files: [...files.keys()], backup };
+  return { dryRun, files: [...files.keys()], backup, backupDir, backedUp };
 }
 if (isEntry(import.meta.url)) console.log(JSON.stringify(install({ dryRun: process.argv.includes('--dry-run') })));

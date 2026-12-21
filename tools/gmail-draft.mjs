@@ -7,12 +7,13 @@ import { gwsFetch, GWS_MARKER } from './lib/gws-proxy.mjs';
  *       作成時の内部宛は認証前に停止。送信時は下書きの宛先を再検査。
  * 使い方:
  *   node tools/gmail-draft.mjs --check [--user <addr>] [--json]
- *   node tools/gmail-draft.mjs --send <draftId> [--user <addr>] [--booth] [--ack-consistency <理由>] [--json]
- *   node tools/gmail-draft.mjs --forward <messageId> --to <addr> [--cc <addr>] [--body <前置き> | --body-file <path>] [--user <addr>] [--booth] [--dry-run] [--json]
+ *   node tools/gmail-draft.mjs --send <draftId> [--user <addr>] [--booth] [--ack-consistency <理由>] [--ack-attachment <理由>] [--json]
+ *   node tools/gmail-draft.mjs --forward <messageId> --to <addr> [--cc <addr>] [--body <前置き> | --body-file <path>] [--user <addr>] [--from <addr>] [--booth] [--dry-run] [--json]
  *   返信作成: --thread-id <threadId>（返信先ヘッダ・省略時の件名を自動取得）
  *   node tools/gmail-draft.mjs --delete <draftId> [--user <addr>] [--json]
  *   node tools/gmail-draft.mjs --to <addr> [--cc <addr>] --subject <件名>
- *     (--body <本文> | --body-file <path>) [--attach <path>]... [--thread-id <threadId>] [--user <addr>] [--booth] [--dry-run] [--json]
+ *     (--body <本文> | --body-file <path>) [--attach <path>]... [--ack-attachment <理由>] [--thread-id <threadId>] [--user <addr>] [--from <addr>] [--booth] [--dry-run] [--json]
+ *   --from は From ヘッダのみ差し替え（DWD の sub は --user のまま）。orgiast.jp ドメインのみ許可。
  *   宛先は裸のメールアドレス（複数はカンマ区切り、またはオプションを反復）。
  *   --check はトークン取得だけ。--send はスレッド全体との整合性を自動検査する。
  * 終了コード: 0 成功 / 3 内部宛 / 2 設定エラー / 1 その他。
@@ -27,7 +28,10 @@ export { mintDwdToken, classifyTokenError } from './lib/gmail-auth.mjs';
 import { loadLedger, isInternal, extractAddresses, shouldBlockInternal } from './internal-recipient-gmail-guard.mjs';
 import { bodyHash, checkConsistency, statePath, mimeText, render as renderConsistency } from './mail-consistency-check.mjs';
 import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { assertExternalLinks, checkLiveLinks } from './share-before-send-gate.mjs';
 import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
+import { checkChannelReply, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
+import { fetchHistory as fetchSendHistory } from './send-context-check.mjs';
 import { validateWeekdays } from './lib/weekday-validator.mjs';
 import { findSecretaryBookingUrls, SECRETARY_BOOKING_URL_REASON } from './lib/secretary-booking-url.mjs';
 import { acquireSendDedupe, SendDedupeError } from './lib/send-dedupe.mjs';
@@ -38,6 +42,8 @@ import { assertNoHandback, stripHumanOnly, hasHumanOnly } from './lib/handback-g
 import { prepareTemaSend, parkTemaBlocked } from './lib/unattended-tema.mjs';
 import { parseTemaRecord } from './lib/tema-check.mjs';
 import { registerCard } from './lib/approval-cards.mjs';
+import { checkAttachments, loadConfig as loadAttachmentConfig } from './lib/confidential-attachment.mjs';
+import { fetchAttachments, hasExternalRecipient, decodeMimeSubject } from './lib/confidential-attachment-gmail.mjs';
 
 const BOOTH_CC = 'satou@orgiast.jp';
 const INVOICE_CC = 'keiri2@orgiast.jp';
@@ -73,7 +79,7 @@ function addresses(value, required = false) {
 }
 
 const MIME_TYPES = { '.pdf':'application/pdf','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.csv':'text/csv','.txt':'text/plain','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
-function encodedWord(value) { return `=?UTF-8?B?${Buffer.from(value).toString('base64')}?=`; }
+export function encodedWord(value) { return `=?UTF-8?B?${Buffer.from(value).toString('base64')}?=`; }
 export function buildRawMessage({ from, to, cc, subject, body, inReplyTo, references, attachments = [], extraHeaders = [] }) {
   if (inReplyTo !== undefined && (typeof inReplyTo !== 'string' || !/^<[^<>\s]+@[^<>\s]+>$/u.test(inReplyTo))) throw configError();
   if (references !== undefined && (typeof references !== 'string' || /[\r\n]/u.test(references))) throw configError();
@@ -277,7 +283,7 @@ async function fetchDraftBody({ user, id, fetchImpl, getToken }) {
   return mimeText((await res.json())?.message?.payload).text;
 }
 
-export function fullDraftText(payload) {
+export function fullDraftText(payload, { includeAlternatives = false } = {}) {
   const plain = [], html = [];
   function walk(part) {
     if (!part || part.filename) return;
@@ -288,11 +294,11 @@ export function fullDraftText(payload) {
     for (const child of part.parts || []) walk(child);
   }
   walk(payload);
-  return (plain.length ? plain : html).join('\n');
+  return (includeAlternatives ? [...plain, ...html] : plain.length ? plain : html).join('\n');
 }
 
 /** Read the existing MIME headers before sending; include hidden Bcc recipients. */
-export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger(), fetchImpl = gwsFetch, getToken, draft: suppliedDraft, allowRepeat, home, acquireDedupe = acquireSendDedupe, env = process.env, skipHandbackGuard = false, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, draftReadAt, temaRecord }) {
+export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger(), fetchImpl = gwsFetch, getToken, draft: suppliedDraft, allowRepeat, home, acquireDedupe = acquireSendDedupe, env = process.env, skipHandbackGuard = false, consistencyCheck = assertSendConsistency, cleanup = afterSendCleanup, consistencyDeps = {}, draftReadAt, temaRecord, ackConsistency }) {
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(id)) throw configError();
   const token = await (getToken ?? (args => mintDwdToken({ ...args, fetchImpl })))({ user, scope: GMAIL_COMPOSE_SCOPE });
   const request = async (url, options = {}) => {
@@ -318,8 +324,14 @@ export async function sendDraft({ user = DEFAULT_USER, id, ledger = loadLedger()
   catch (error) { await parkTemaBlocked(draftBody, error, { home, to: values('to'), source: 'gmail-draft-send', ...consistencyDeps }); throw error; }
   const guard = await acquireDedupe({ recipients: values('to'), body: draftBody, allowRepeat, home });
   try {
-    const checkInput = { channel:'gmail', account:user, to:values('to'), cc:values('cc'), subject:values('subject').join(' '), text:draftBody, draftId:id, threadId:draft.message?.threadId, draftReadAt };
+    const checkInput = { channel:'gmail', account:user, to:values('to'), cc:values('cc'), subject:values('subject').join(' '), text:draftBody, draftId:id, threadId:draft.message?.threadId, draftReadAt, ackConsistency };
     const checked = await consistencyCheck(checkInput, { home, fetchImpl, getToken, ...consistencyDeps });
+    const shareText = [...values('subject'), fullDraftText(draft.message.payload, { includeAlternatives: true })].join('\n');
+    if (internal.length !== recipients.length) await assertExternalLinks(shareText);
+    else {
+      const result = await checkLiveLinks(shareText, recipients);
+      if (result.decision !== 'pass') throw Error(`[SHARE-BEFORE-SEND] ${result.reason}`);
+    }
     const sent = await request('https://gmail.googleapis.com/gmail/v1/users/me/drafts/send', {
       method: 'POST', body: JSON.stringify({ id }),
     });
@@ -338,7 +350,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
     if (['--check', '--json', '--dry-run', '--booth'].includes(name)) { args[name.slice(2)] = true; continue; }
-    if (!['--to', '--cc', '--subject', '--body', '--body-file', '--user', '--delete', '--send', '--forward', '--thread-id', '--in-reply-to', '--attach', '--ack-consistency', '--allow-repeat', '--tema-record'].includes(name) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw configError();
+    if (!['--to', '--cc', '--subject', '--body', '--body-file', '--user', '--from', '--delete', '--send', '--forward', '--thread-id', '--in-reply-to', '--attach', '--ack-consistency', '--ack-attachment', '--allow-repeat', '--tema-record'].includes(name) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw configError();
     const field = name.slice(2);
     const value = argv[++i];
     if (field === 'to' || field === 'cc' || field === 'attach') (args[field] ??= []).push(value);
@@ -352,21 +364,38 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
   const stdout = deps.stdout ?? (text => console.log(text));
   const jsonMode = argv.includes('--json');
   let user = DEFAULT_USER;
+  let fromAddr = user;
   let action = argv.includes('--send') ? 'send' : argv.includes('--forward') ? 'forward' : argv.includes('--delete') ? 'delete' : argv.includes('--check') ? 'check' : argv.includes('--dry-run') ? 'dry-run' : 'create-draft';
   let deletionId;
-  const emit = (report, human) => stdout(jsonMode ? JSON.stringify({ action, user, ...report }) : human);
+  let attachmentCheck;
+  const emit = (report, human) => stdout(jsonMode ? JSON.stringify({ action, user, ...(fromAddr !== user ? { from: fromAddr } : {}), ...(attachmentCheck ? { attachmentCheck } : {}), ...report }) : human);
   try {
     const args = parseArgs(argv);
+    if (Object.hasOwn(args, 'ack-attachment') && !args['ack-attachment'].trim()) throw configError();
+    const inspectAttachments = async attachments => {
+      attachmentCheck = await checkAttachments(attachments, { config: deps.attachmentConfig ?? loadAttachmentConfig(), deps: deps.attachmentDeps });
+      if (attachmentCheck.blocked.length) { emit({ ok: false, errorKind: 'confidential_attachment', blocked: attachmentCheck.blocked }, '社外宛ての添付に社内情報を検出しました。添付を差し替えてください。'); return false; }
+      if (attachmentCheck.unreadable.length && !args['ack-attachment']) { emit({ ok: false, errorKind: 'attachment_unreadable', unreadable: attachmentCheck.unreadable }, '添付の中身を読めません。確認した理由を --ack-attachment に指定してください。'); return false; }
+      if (attachmentCheck.unreadable.length) attachmentCheck.acknowledgedReason = args['ack-attachment'];
+      return true;
+    };
     let temaRecord = args['tema-record'] ? (deps.readFile ?? (p => fs.readFileSync(p, 'utf8')))(args['tema-record']) : undefined;
     if (temaRecord) { try { const parsed = JSON.parse(temaRecord); temaRecord = parsed.record ?? parsed; } catch { /* テキストの記録ブロック */ } }
     deletionId = args.delete;
     const senders = addresses(args.user ?? DEFAULT_USER, true);
     if (senders.length !== 1) throw configError();
     user = senders[0];
+    fromAddr = user;
+    if (Object.hasOwn(args, 'from')) {
+      const fromSenders = addresses(args.from, true);
+      if (fromSenders.length !== 1) throw configError();
+      if (!fromSenders[0].toLowerCase().endsWith('@orgiast.jp')) throw configError();
+      fromAddr = fromSenders[0];
+    }
     const fetchImpl = deps.fetchImpl ?? gwsFetch;
     const mintToken = deps.mintToken ?? (options => mintDwdToken({ ...options, fetchImpl }));
     if (Object.hasOwn(args, 'forward')) {
-      if (['send', 'delete', 'check', 'subject', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency'].some(k => Object.hasOwn(args, k)) || !Object.hasOwn(args, 'to') || (Object.hasOwn(args, 'body') && Object.hasOwn(args, 'body-file'))) throw configError();
+      if (['send', 'delete', 'check', 'subject', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency', 'ack-attachment'].some(k => Object.hasOwn(args, k)) || !Object.hasOwn(args, 'to') || (Object.hasOwn(args, 'body') && Object.hasOwn(args, 'body-file'))) throw configError();
       let preface = args.body ?? '';
       if (args['body-file'] !== undefined) { try { preface = (deps.readFile ?? (p => fs.readFileSync(p, 'utf8')))(args['body-file']); } catch { throw configError(); } }
       const getToken = deps.getToken ?? (options => mintToken({ ...options, keyPath: DEFAULT_KEY }));
@@ -376,7 +405,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       const originalSubject = decodeHeader(parseHeaders(originalHeaderEnd < 0 ? originalSource : originalSource.slice(0, originalHeaderEnd)).get('subject') ?? '');
       const boothCc = applyBoothCc({ to: args.to, cc: args.cc, body: `${preface}\n${originalSource}`, booth: args.booth });
       const invoiceCc = applyInvoiceCc({ to: args.to, cc: boothCc.cc, subject: originalSubject, body: preface });
-      const raw = buildForwardRaw({ from: user, to: args.to, cc: invoiceCc.cc, preface, messageId: args.forward, originalRaw });
+      const raw = buildForwardRaw({ from: fromAddr, to: args.to, cc: invoiceCc.cc, preface, messageId: args.forward, originalRaw });
       const ccReport = { ...(boothCc.added ? { boothCcAdded: BOOTH_CC } : {}), ...(invoiceCc.added ? { invoiceCcAdded: INVOICE_CC } : {}) };
       const ccHuman = `${boothCc.added ? `\nboothCcAdded: ${BOOTH_CC}` : ''}${invoiceCc.added ? `\ninvoiceCcAdded: ${INVOICE_CC}` : ''}`;
       if (args['dry-run']) { emit({ ok: true, ...ccReport, raw, headers: Buffer.from(raw, 'base64url').toString('utf8').split('\r\n\r\n')[0] }, `raw: ${raw}${ccHuman}`); return 0; }
@@ -397,8 +426,8 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       const draft = await draftResponse.json();
       const headers = draft?.message?.payload?.headers;
       const sendHeaders = Object.fromEntries((headers || []).map(h=>[h.name.toLowerCase(),h.value]));
-      // 旧 --ack-consistency より先に必須検査。旧承認では新検査を迂回できない。
-      await (deps.consistencyCheck ?? assertSendConsistency)({channel:'gmail',account:user,to:sendHeaders.to,cc:sendHeaders.cc,subject:sendHeaders.subject,text:mimeText(draft.message?.payload).text,draftId:args.send,threadId:draft.message?.threadId}, {home:deps.home,fetchImpl,getToken,...deps.consistencyDeps});
+      // 必須検査の理由付き例外は他PC状態の取得不能だけ。重複・日付などは停止する。
+      await (deps.consistencyCheck ?? assertSendConsistency)({channel:'gmail',account:user,to:sendHeaders.to,cc:sendHeaders.cc,subject:sendHeaders.subject,text:mimeText(draft.message?.payload).text,draftId:args.send,threadId:draft.message?.threadId,ackConsistency:args['ack-consistency']}, {home:deps.home,fetchImpl,getToken,appendLedger:deps.appendLedger,...deps.consistencyDeps});
       const isForward = Array.isArray(headers) && headers.some(header => String(header.name).toLowerCase() === 'x-orgiast-forward'
         && /^[A-Za-z0-9_-]+$/u.test(header.value));
       const inspect = deps.inspectDraft ?? (async () => {
@@ -423,6 +452,16 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       const externalOnly = sendRecipients.length > 0
         && sendRecipients.every(address => !isInternal(address, (deps.loadLedger ?? loadLedger)()));
       const draftSubject = draftHeader('subject').join(' ');
+      // 整合性検査の直後・CC 検査の前に、実際の下書きの添付を取り直す。
+      if (decodeMimeSubject(draftSubject).startsWith((deps.attachmentConfig ?? loadAttachmentConfig()).subjectPrefix)) {
+        emit({ ok: false, errorKind: 'confidential_subject_marked' }, '送信禁止の印がある下書きは送信できません。'); return 2;
+      }
+      if (hasExternalRecipient({ to: draftHeader('to'), cc: draftHeader('cc'), bcc: draftHeader('bcc') }, (deps.loadLedger ?? loadLedger)())) {
+        let attached;
+        try { attached = await fetchAttachments(draft.message, { token: readonlyToken, fetchImpl }); }
+        catch { attachmentCheck = { ok: false, blocked: [], skipped: [], unreadable: [{ reason: 'Gmail 添付の取得に失敗しました' }] }; emit({ ok: false, errorKind: 'attachment_unreadable' }, '添付を取得できないため送信しません。'); return 2; }
+        if (attached.length && !await inspectAttachments(attached)) return 2;
+      }
       const boothCc = applyBoothCc({ to: draftHeader('to'), cc: draftHeader('cc'), subject: draftSubject, body: draftText, booth: args.booth });
       if (boothCc.added) {
         emit({ ok: false, errorKind: 'booth_cc_missing', boothCcAdded: BOOTH_CC, reason: boothCc.reason }, `ブース営業メールのCCに ${BOOTH_CC} がありません。下書きを修正してから送信してください。`);
@@ -468,8 +507,8 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         }
         stdout(`⚠️ ${warning}`);
       }
+      let contextThreadId = draft?.message?.threadId;
       if (!deps.skipContextCheck) {
-        let contextThreadId = draft?.message?.threadId;
         if (!contextThreadId) {
         const draftHeaders = Object.fromEntries((draft?.message?.payload?.headers || []).map(h => [String(h.name).toLowerCase(), h.value]));
         const recipient = extractAddresses({ to: [draftHeaders.to], cc: [draftHeaders.cc] })[0];
@@ -486,15 +525,16 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         return latestOf((thread.messages || []).filter(m => !(m.labelIds || []).includes('DRAFT')).map(m => ({ id: m.id, at: new Date(Number(m.internalDate)).toISOString() })));
         }});
       }
+      assertReplyCheck(await (deps.preSendCheck || checkChannelReply)({ channel: 'gmail', target: contextThreadId, draft: draftText, home: deps.home, fetchImpl, fetchHistory: deps.fetchHistory || fetchSendHistory, getGmailToken: async () => readonlyToken }));
       const result = await sendDraft({ user, id: args.send, ledger: (deps.loadLedger ?? loadLedger)(), fetchImpl, getToken, draft, allowRepeat: args['allow-repeat'], home: deps.home, acquireDedupe: deps.acquireDedupe,
-        consistencyCheck:deps.consistencyCheck, cleanup:deps.cleanup, consistencyDeps:deps.consistencyDeps, temaRecord, env: deps.env, skipHandbackGuard: deps.skipHandbackGuard || externalOnly,
+        consistencyCheck:deps.consistencyCheck, cleanup:deps.cleanup, consistencyDeps:{appendLedger:deps.appendLedger,...deps.consistencyDeps}, ackConsistency:args['ack-consistency'], temaRecord, env: deps.env, skipHandbackGuard: deps.skipHandbackGuard || externalOnly,
       });
       if (!deps.skipContextCheck) recordOutbound({ channel: 'gmail', target: result.threadId, mailbox: user, text: draftText, messageId: result.sentMessageId }, deps.home);
       emit({ ok: true, ...(isForward ? { consistency } : {}), ...result }, `送信しました: ${result.sentMessageId} (${user})${result.cardNotice ? `\n${result.cardNotice}` : ''}`);
       return 0;
     }
     if (Object.hasOwn(args, 'delete')) {
-      if (['check', 'to', 'cc', 'subject', 'body', 'body-file', 'dry-run', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency'].some(k => Object.hasOwn(args, k))) throw configError();
+      if (['check', 'to', 'cc', 'subject', 'body', 'body-file', 'dry-run', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency', 'ack-attachment'].some(k => Object.hasOwn(args, k))) throw configError();
       const result = await deleteDraft({ user, id: args.delete, fetchImpl,
         getToken: deps.getToken ?? (options => mintToken({ ...options, keyPath: DEFAULT_KEY })),
       });
@@ -504,7 +544,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       return 0;
     }
     if (args.check) {
-      if (['to', 'cc', 'subject', 'body', 'body-file', 'dry-run', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency'].some(k => Object.hasOwn(args, k))) throw configError();
+      if (['to', 'cc', 'subject', 'body', 'body-file', 'dry-run', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency', 'ack-attachment'].some(k => Object.hasOwn(args, k))) throw configError();
       const results = await probeScopes({ user, keyPath: DEFAULT_KEY, scopes: SCOPES, mintToken, fetchImpl });
       const failed = results.filter(r => !r.ok);
       emit({ ok: !failed.length, results, ...(failed.length ? { errorKind: failed[0].errorKind } : {}) },
@@ -519,9 +559,10 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
     }
     if (args['thread-id'] !== undefined && !/^[A-Za-z0-9_-]+$/u.test(args['thread-id'])) throw configError();
     const attachments = (args.attach ?? []).map(file => { try { return { name: path.basename(file), data: (deps.readAttachment ?? fs.readFileSync)(file) }; } catch { throw configError(); } });
+    if (attachments.length && hasExternalRecipient({ to: args.to, cc: args.cc }, (deps.loadLedger ?? loadLedger)()) && !await inspectAttachments(attachments)) return 2;
     const boothCc = applyBoothCc({ to: args.to, cc: args.cc, subject: args.subject ?? '', body, booth: args.booth });
     const invoiceCc = applyInvoiceCc({ to: args.to, cc: boothCc.cc, subject: args.subject ?? '', body, attachments: attachments.map(file => file.name) });
-    const input = { inReplyTo: args['in-reply-to'], from: user, to: args.to, cc: invoiceCc.cc, subject: args.subject ?? 'Re: (取得予定)', body, attachments };
+    const input = { inReplyTo: args['in-reply-to'], from: fromAddr, to: args.to, cc: invoiceCc.cc, subject: args.subject ?? 'Re: (取得予定)', body, attachments };
     const ccReport = { ...(boothCc.added ? { boothCcAdded: BOOTH_CC } : {}), ...(invoiceCc.added ? { invoiceCcAdded: INVOICE_CC } : {}) };
     const ccHuman = `${boothCc.added ? `\nboothCcAdded: ${BOOTH_CC}` : ''}${invoiceCc.added ? `\ninvoiceCcAdded: ${INVOICE_CC}` : ''}`;
     const guard = guardRecipients(input, (deps.loadLedger ?? loadLedger)());
@@ -558,6 +599,10 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
     if(error?.code==='SEND_CONSISTENCY_BLOCKED') {
       emit({ok:false,errorKind:'send_consistency_blocked',findings:error.findings},error.message);
       return error.exitCode || 2;
+    }
+    if (error?.code === 'PRE_SEND_REPLY_BLOCKED') {
+      emit({ ok: false, errorKind: 'pre_send_reply_blocked', findings: error.findings }, error.message);
+      return 2;
     }
     if (error instanceof SendDedupeError) {
       emit({ ok: false, errorKind: 'send_duplicate', error: error.message }, error.message);

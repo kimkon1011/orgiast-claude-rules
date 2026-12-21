@@ -33,6 +33,7 @@
 | codex | 参考のwindow名とusedPercent |
 | pcs | host、account、当日計測の可否measured、失敗reason、最後の観測時刻の対、登録確認registered |
 | grokbot | 当日入力の受領有無、週使用量・リセット、Claudeと同じ判定結果、従量の使用USD・上限USD・リセット、自己実行数・委譲数、note |
+| groboDirect | グロボ直接実行の実測（GB-230）。前日JSTの host ごとの summary（violations / urgentExempt / launch / readback）・先頭5件・heartbeat・stale、totals。各PCの `OrgiastGroboDirectExecAudit` が Drive の `claude-pace/grobo-direct-<PC>.json` に上げた記録から作る。グロボの自己申告（grokbot.selfExecutedTasks）とは独立。Markdown では冒頭に「グロボ直接実行（検知）」節、違反か検知停止があれば⚠️行 |
 | nextTasks | 残り10%に回す上位3件。id / host / priority / title |
 | newOfferings | 着手済みのサービス・商品。id / rank / host / title / state |
 | unmeasured | 計測できなかったhostとreason |

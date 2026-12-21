@@ -325,3 +325,249 @@ test('GA4 discovery follows pages', async () => {
   }) }) });
   assert.deepEqual(result.map(p => p.propertyId), ['1', '2']);
 });
+
+// ─── 二重投稿ガード ────────────────────────────────────────────
+
+test('fetchChannelMessages and hasExistingWeeklyPost', async () => {
+  const { fetchChannelMessages, hasExistingWeeklyPost } = await import('./site-weekly-report.mjs');
+
+  const empty = await fetchChannelMessages('c', {
+    token: 'b', fetchImpl: async () => ({ ok: true, json: async () => ({}) }),
+  });
+  assert.deepEqual(empty, []);
+
+  const list = await fetchChannelMessages('c', {
+    token: 'b', fetchImpl: async () => ({ ok: true, json: async () => [
+      { content: '【自動】今週のサイト状況（11/16〜11/22）' },
+      { content: '雑談' },
+    ] }),
+  });
+  assert.equal(list.length, 2);
+
+  assert.equal(hasExistingWeeklyPost('11/16〜11/22', list), true);
+  assert.equal(hasExistingWeeklyPost('11/09〜11/15', list), false);
+  assert.equal(hasExistingWeeklyPost('11/16〜11/22', []), false);
+});
+
+test('weeklySkipWhenAlreadyInState', async () => {
+  const { runWeekly, weekRange } = await import('./site-weekly-report.mjs');
+  const home = tmpHome();
+  const week = weekRange(new Date('2026-11-27T12:00:00+09:00'));
+  const result = await runWeekly({ flags: new Set(['dry-run']), dryRun: true }, {
+    home,
+    state: { weeklyPostedWeeks: [week.startDate] },
+    config: { channelId: 'c', sites: [] },
+    week,
+    skipConfigWrite: true,
+    ga4Token: 'tok',
+    token: 'bot',
+    fetchImpl: async () => assert.fail('no fetch should happen'),
+  });
+  assert.equal(result.skipped, true);
+  assert.match(result.skipReason, /already posted/);
+  assert.match(result.skipReason, new RegExp(week.startDate));
+});
+
+test('weeklyPostWhenDifferentWeekInState', async () => {
+  const { runWeekly, weekRange } = await import('./site-weekly-report.mjs');
+  const home = tmpHome();
+  const week = weekRange(new Date('2026-11-27T12:00:00+09:00'));
+  const otherWeek = '2026-11-09'; // different from week.startDate
+  let calls = [];
+  const result = await runWeekly({ flags: new Set(['dry-run']), dryRun: true }, {
+    home,
+    state: { weeklyPostedWeeks: [otherWeek] },
+    config: {
+      channelId: '1382930142011326566',
+      gmailUser: 'seisaku-team@orgiast.jp',
+      sites: [
+        { id: 'orgiast', name: 'オージャスト', domain: 'orgiast.jp', propertyId: '279040101', inquirySource: 'sheet' },
+      ],
+    },
+    week,
+    now: new Date('2026-11-27T12:00:00+09:00'),
+    skipConfigWrite: true,
+    sheetValues: [['問い合わせ日時', 'お名前', 'メールアドレス', '電話番号', 'お問い合わせ内容', '会社名', '', '', '', '', '', '', '対応状況', '', '', '', '営業担当']],
+    properties: [{ propertyId: '279040101', displayName: 'orgiast.jp', account: 'O' }],
+    ga4Token: 'tok',
+    token: 'bot',
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return { ok: true, json: async () => ({ rows: [{ metricValues: [{ value: '42' }] }] }) };
+    },
+    gateImpl: () => ({ changed: true, reason: 'first' }),
+    commitImpl: () => {},
+    recordRunImpl: () => {},
+  });
+  assert.equal(result.skipped, undefined);
+  assert.match(result.text, /オージャスト/);
+});
+
+test('weeklySkipWhenFoundInDiscordHistory', async () => {
+  const { runWeekly, weekRange } = await import('./site-weekly-report.mjs');
+  const home = tmpHome();
+  const week = weekRange(new Date('2026-11-27T12:00:00+09:00'));
+  const result = await runWeekly({ flags: new Set(['dry-run']), dryRun: true }, {
+    home,
+    state: { notifiedUnanswered: {} }, // no weeklyPostedWeeks field
+    config: { channelId: 'c', sites: [] },
+    week,
+    skipConfigWrite: true,
+    ga4Token: 'tok',
+    token: 'bot',
+    fetchImpl: async (url) => {
+      if (String(url).includes('/messages')) {
+        return { ok: true, json: async () => [
+          { content: `【自動】今週のサイト状況（${week.label}）` },
+        ] };
+      }
+      return { ok: true, json: async () => ({}) };
+    },
+  });
+  assert.equal(result.skipped, true);
+  assert.match(result.skipReason, /already posted/);
+});
+
+test('weeklyPostWhenDiscordScanFails', async () => {
+  const { runWeekly, weekRange } = await import('./site-weekly-report.mjs');
+  const home = tmpHome();
+  const week = weekRange(new Date('2026-11-27T12:00:00+09:00'));
+  let calls = [];
+  const result = await runWeekly({ flags: new Set(['dry-run']), dryRun: true }, {
+    home,
+    state: { notifiedUnanswered: {} }, // no weeklyPostedWeeks, triggers Discord scan
+    config: { channelId: 'c', sites: [] },
+    week,
+    skipConfigWrite: true,
+    ga4Token: 'tok',
+    token: 'bot',
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (String(url).includes('/messages')) {
+        return { ok: false, status: 401, json: async () => ({ message: 'unauthorized' }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    },
+    gateImpl: () => ({ changed: true, reason: 'first' }),
+    commitImpl: () => {},
+    recordRunImpl: () => {},
+  });
+  assert.equal(result.skipped, undefined); // proceeds despite Discord scan failure
+  assert.ok(result.text);
+});
+
+// ─── 新しいテストケース ───────────────────────────────────────
+
+test('weeklySkipWhenSameWeekAlreadyPosted', async () => {
+  const { runWeekly, weekRange } = await import('./site-weekly-report.mjs');
+  const home = tmpHome();
+  const week = weekRange(new Date('2026-11-27T12:00:00+09:00'));
+  const result = await runWeekly({ flags: new Set(['dry-run']), dryRun: true }, {
+    home,
+    state: { weeklyPostedWeeks: [week.startDate] },
+    config: { channelId: 'c', sites: [] },
+    week,
+    skipConfigWrite: true,
+    ga4Token: 'tok',
+    token: 'bot',
+    fetchImpl: async () => assert.fail('should not fetch when skipped'),
+  });
+  assert.equal(result.skipped, true);
+  assert.match(result.skipReason, /already posted/);
+  assert.match(result.skipReason, new RegExp(week.startDate));
+});
+
+test('weeklyPostWhenDifferentWeekAndSaveState', async () => {
+  const { runWeekly, weekRange } = await import('./site-weekly-report.mjs');
+  const home = tmpHome();
+  const week = weekRange(new Date('2026-11-27T12:00:00+09:00'));
+  const otherWeek = '2026-11-09';
+
+  // Create the state directory structure
+  const stateDir = path.join(home, '.claude', 'state');
+  fs.mkdirSync(stateDir, { recursive: true });
+
+  const result = await runWeekly({ flags: new Set(), dryRun: false }, {
+    home,
+    state: { weeklyPostedWeeks: [otherWeek] },
+    config: { channelId: 'c', sites: [{ id: 'test', name: 'Test', status: 'ok', sessions: 10, pct: 0, inquiryStatus: 'ok' }] },
+    week,
+    skipConfigWrite: true,
+    skipStateWrite: false,
+    ga4Token: 'tok',
+    token: 'bot',
+    fetchImpl: async (url) => {
+      if (String(url).includes('/messages') && String(url).includes('POST')) {
+        return { ok: true, json: async () => ({ id: 'msg123' }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    },
+    gateImpl: () => ({ changed: true, reason: 'change' }),
+    commitImpl: () => {},
+    recordRunImpl: () => {},
+  });
+
+  assert.equal(result.skipped, undefined);
+  assert.ok(result.posted.length > 0);
+
+  // Check that the state file was updated correctly
+  const stateFilePath = path.join(home, '.claude', 'state', 'site-weekly-report.json');
+  assert.ok(fs.existsSync(stateFilePath));
+  const savedState = JSON.parse(fs.readFileSync(stateFilePath, 'utf8'));
+  assert.ok(savedState.weeklyPostedWeeks.includes(week.startDate));
+  assert.ok(savedState.weeklyPostedWeeks.includes(otherWeek));
+});
+
+test('weeklySkipWhenFoundInDiscordHistoryOnFirstRun', async () => {
+  const { runWeekly, weekRange } = await import('./site-weekly-report.mjs');
+  const home = tmpHome();
+  const week = weekRange(new Date('2026-11-27T12:00:00+09:00'));
+  const result = await runWeekly({ flags: new Set(['dry-run']), dryRun: true }, {
+    home,
+    state: { notifiedUnanswered: {} }, // no weeklyPostedWeeks field
+    config: { channelId: 'c', sites: [] },
+    week,
+    skipConfigWrite: true,
+    ga4Token: 'tok',
+    token: 'bot',
+    fetchImpl: async (url) => {
+      if (String(url).includes('/messages')) {
+        return { ok: true, json: async () => [
+          { content: `【自動】今週のサイト状況（${week.label}）` },
+        ] };
+      }
+      return { ok: true, json: async () => ({}) };
+    },
+  });
+  assert.equal(result.skipped, true);
+  assert.match(result.skipReason, /already posted/);
+});
+
+test('weeklyPostWhenDiscordHistoryNotFound', async () => {
+  const { runWeekly, weekRange } = await import('./site-weekly-report.mjs');
+  const home = tmpHome();
+  const week = weekRange(new Date('2026-11-27T12:00:00+09:00'));
+  const result = await runWeekly({ flags: new Set(['dry-run']), dryRun: true }, {
+    home,
+    state: { notifiedUnanswered: {} }, // no weeklyPostedWeeks, triggers Discord scan
+    config: { channelId: 'c', sites: [] },
+    week,
+    skipConfigWrite: true,
+    ga4Token: 'tok',
+    token: 'bot',
+    fetchImpl: async (url) => {
+      if (String(url).includes('/messages')) {
+        return { ok: true, json: async () => [
+          { content: '別の投稿' },
+          { content: '【自動】今週のサイト状況（11/09〜11/15）' },
+        ] };
+      }
+      return { ok: true, json: async () => ({}) };
+    },
+    gateImpl: () => ({ changed: true, reason: 'first' }),
+    commitImpl: () => {},
+    recordRunImpl: () => {},
+  });
+  assert.equal(result.skipped, undefined);
+  assert.ok(result.text);
+});

@@ -443,6 +443,11 @@
       "reason": "使用量ボードの集計役（011・000・015 など見張り席だけで登録。全席配布はしない）"
     },
     {
+      "path": "tools/register-board-snapshot.ps1",
+      "scope": "kim-only",
+      "reason": "作戦ボードの写しを毎日 GitHub へ出す役（000 だけで登録。全席配布はしない）"
+    },
+    {
       "path": "tools/visit-consolidate.mjs",
       "scope": "fleet",
       "step": "deadline-watch",

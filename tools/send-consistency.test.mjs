@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkSendConsistency, formatConsistencyFindings, topicAnchors, sameTopic } from './lib/send-consistency.mjs';
-import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput, parseTaskCsv, isGmailUnavailable } from './send-consistency-check.mjs';
+import { afterSendCleanup, collectSendConsistency, readSentRegistry, scanScheduled, main, subjectHash, decodeTaskOutput, parseTaskCsv, isGmailUnavailable, MAX_SCAN_DEPTH } from './send-consistency-check.mjs';
 
 const base={channel:'gmail',to:'customer@example.com',subject:'お見積り',text:'ご案内します。',draftId:'d1',now:'2026-11-27T12:00:00+09:00',draftReadAt:'2026-11-27T10:00:00+09:00'};
 const directive={id:'no-ai-note',since:'2026-11-27',pattern:'(AI|Claude|自動作成|自動生成|生成AI)(が|で|により|による)?(作成|下書き|生成)|※.*AI',message:'金さんの指示でAI注記を外す'};
@@ -164,6 +164,29 @@ test('タスクの多段プロンプトと引用パス、読めない参照を�
  const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","node test.mjs recheck.ps1"\n',readFile:f=>{if(!files.has(f))throw Error('欠落');return files.get(f);}});
  assert.equal(result.rows[0].draftId,'d1');assert.equal(result.failures.length,0);
  assert.ok(scanScheduled(base,{home:os.tmpdir(),taskCsv:'"task","claude -p missing.md"',readFile:()=>{throw Error('欠落');}}).failures.includes('scheduledSends'));
+});
+test('予約タスクの参照は深さ上限まで読み、上限での打ち切りを失敗にしない',()=>{
+ const files=new Map();
+ for(let depth=1;depth<=12;depth++){
+  const current=path.resolve(`depth-${depth}.md`);
+  files.set(current,depth<12?`depth-${depth+1}.md`:'終端');
+ }
+ const reads=[];
+ const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","node worker.mjs depth-1.md"\n',readFile:file=>{reads.push(file);return files.get(file);}});
+ assert.equal(MAX_SCAN_DEPTH,8);
+ assert.equal(reads.length,MAX_SCAN_DEPTH);
+ assert.equal(reads.at(-1),path.resolve(`depth-${MAX_SCAN_DEPTH}.md`));
+ assert.deepEqual(result.failures,[]);
+});
+test('深さ上限内の参照にある宛先と送信コマンドは従来どおり検出する',()=>{
+ const files=new Map([
+  [path.resolve('depth-a.md'),'depth-b.md'],
+  [path.resolve('depth-b.md'),'depth-c.md'],
+  [path.resolve('depth-c.md'),`gmail-draft.mjs --send other\n${base.to}`],
+ ]);
+ const result=scanScheduled(base,{home:os.tmpdir(),cwd:process.cwd(),taskCsv:'"task","node worker.mjs depth-a.md"\n',readFile:file=>files.get(file)});
+ assert.ok(result.rows.some(row=>row.where===path.resolve('depth-c.md')&&row.to===base.to));
+ assert.deepEqual(result.failures,[]);
 });
 test('schtasks /v の閉じていない引用符（約260字で切れたタスク）が後続の全行をのみ込まない',()=>{
  const row=(name,cmd,desc)=>['"008"','"'+name+'"','"x"','"y"','"z"','"w"','"0"','"N/A"','"'+cmd+'"','"C:\\"','"N/A"','"'+desc+'"'].join(',');

@@ -15,6 +15,7 @@ import { markCardSent, CARD_NOTICE } from './lib/approval-cards.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const ACCOUNTS = ['seisaku-team@orgiast.jp', 'kim@orgiast.jp', 'cr@orgiast.jp'];
+export const MAX_SCAN_DEPTH = 8;
 export function isGmailUnavailable(account) {
   try {
     proxyCredential({ impersonate: account, scope: 'https://www.googleapis.com/auth/gmail.readonly' });
@@ -156,6 +157,7 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
     if (draftMatch || ((depth === 0 || sendCommand.test(text)) && addresses(input.to).some(to => text.toLowerCase().includes(to)))) {
       found.push({ to:input.to, subject:input.subject, draftId:draftMatch ? input.draftId : undefined, where, status:'pending' });
     }
+    if(depth >= MAX_SCAN_DEPTH)return;
     const paths = [...text.matchAll(/(?:"([^"\r\n]+\.(?:md|txt|ps1))"|'([^'\r\n]+\.(?:md|txt|ps1))'|([^\s"'`<>|]+\.(?:md|txt|ps1)(?![\p{L}\p{N}_])))/giu)].map(m=>m[1]||m[2]||m[3]);
     for(let file of paths) {
       file=file.replace(/^~(?=[\\/])/,home).replace(/%USERPROFILE%/gi,home);

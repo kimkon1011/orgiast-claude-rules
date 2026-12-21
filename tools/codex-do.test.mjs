@@ -3212,6 +3212,24 @@ test('timeout 行の試行秒数は予算+kill猶予に収まる（kill で締�
   }
 });
 
+// 2026-12-19 実測: forceTimer が unref だと、子プロセスが kill 後も close せずに
+// イベントループがポーリング中、猶予タイマーが発火せず予算を超えて秒数を捨てていた。
+// (codex-cli/gpt-5.6-sol 主経路 2432秒/予算2400秒など 32〜55秒の超過)。
+// forceTimer は ref のままにすることで、close を待たずに猶予後に打ち切られることを確認する。
+// このテストは子が無音で生きている間に timeout が発火し、forceTimer(1秒)が確実に
+// close より先に発火して settle することを検証する。全体の経過秒数が timeout(2秒) +
+// grace(1秒) + 余裕に収まること。
+test('forceTimer は unref せず猶予後に打ち切られる（子が無音で close が遅れても猶予範囲内）', () => {
+  // silentAfter('') は出力後に setInterval で無音待機する。gemini の timeout 後、
+  // forceTimer が ref なので 1秒の猶予後に打ち切られる。
+  const { result, elapsedSecs } = runFakeGemini(
+    silentAfter(''), { CODEX_DO_GEMINI_TIMEOUT_SECS: '2', CODEX_DO_TIMEOUT_KILL_GRACE_MS: '1000' }
+  );
+  assert.equal(result.status, 0, result.stderr);
+  // 全体経過: gemini timeout(2秒) + 猶予(1秒) + 実装/計測の余裕(5秒) = 8秒以内
+  assert.ok(elapsedSecs < 8, `forceTimer 発火が遅れている: 実測 ${elapsedSecs} 秒`);
+});
+
 test('gemini が拒否3回の後に無音で停滞しても周期判定で打ち切り次のバックエンドへ進む', () => {
   const { result, elapsedSecs } = runFakeGemini(silentAfter(DENY.repeat(3)));
   assert.equal(result.status, 0, result.stderr);

@@ -2034,7 +2034,10 @@ function execute(command, commandArgs, options = {}) {
         for (const stream of [child.stdin, child.stdout, child.stderr]) { try { stream?.destroy(); } catch { /* 既に閉じている */ } }
         settle({ status: 124, outputChars, output, stderr, timedOut, aborted: abortedReason });
       }, timeoutKillGraceMs(process.env));
-      forceTimer.unref?.();
+      // forceTimer は ref のままにする（unref しない）。killProcessTree 後は子プロセスの
+      // close イベントだけがイベントループを生かす唯一の ref'd ハンドルになる。このとき
+      // forceTimer が unref だと、イベントループが close を待つポーリング中に発火せず、
+      // 猶予上限を超えて予算を食い潰す。2026-12-19 実測: 2400秒予算に対し 2432秒（32秒超過）。
       killProcessTree(child);
     }, callTimeoutSeconds * 1000);
     timer.unref?.();
@@ -2064,7 +2067,8 @@ function execute(command, commandArgs, options = {}) {
           for (const stream of [child.stdin, child.stdout, child.stderr]) { try { stream?.destroy(); } catch {} }
           settle({ status: 3, outputChars, output, stderr, timedOut: false, aborted: abortedReason });
         }, timeoutKillGraceMs(process.env));
-        forceTimer.unref?.();
+        // forceTimer は ref のままにする（unref しない）。同上: abortChild による kill 後も
+        // 子プロセスの close を待つ間の猶予タイマーとして確実に発火させる必要がある。
       }
       killProcessTree(child);
     };

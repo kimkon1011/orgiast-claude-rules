@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-export const GATE_CONTRACT={name:'past-session-absence-gate',remedies:[{kind:'repo-file',ref:'tools/gate-remedies.md',section:'past-session-absence-gate'}]};
+export const GATE_CONTRACT = {"name":"past-session-absence-gate","remedies":[{"kind":"repo-file","ref":"tools/gate-remedies.md","section":"past-session-absence-gate"}]};
 import{isPastLogSearchToolUse}from'./lib/user-facing.mjs';import{turnToolUses}from'./past-log-search-gate.mjs';
 const QUESTION=/前に|過去に|もう出て|出ていたっけ|話したっけ|どこかのセッション|以前|したっけ|なかったっけ|セッションにある/,ABSENCE=/ありません(?:でした)?|見つかりません(?:でした)?|出ていません|該当なし|無い|ない/;
 export const ABSENCE_REASON='[PAST-SESSION-ABSENCE] 過去の会話が無いと答える前に node tools/past-session-search.mjs <語> で projects・projects-archive・_deleted-backup の全部を検索し、出力の「検索範囲」の件数を回答に書いてください。projects だけの grep では退避済みの会話を見落とします（2026-12-21 実害）。';

@@ -18,7 +18,7 @@ export function baseCandidates(env = process.env) {
 }
 
 function runGit(args) {
-  return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
 }
 
 export const defaultGit = {

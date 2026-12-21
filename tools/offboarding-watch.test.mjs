@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { main, collectWorkspace, collectClaude, collectFleet, fleetTime } from './offboarding-watch.mjs';
+import { deliverKim } from './notify-kim.mjs';
 import { main as register } from './register-offboarding-watch.mjs';
 const now = Date.parse('2026-10-29T12:00:00+09:00');
 const ok = data => ({ status: 'ok', data, count: data.length });
@@ -154,7 +155,7 @@ test('定期登録はkim-PC Windowsだけ', () => {
 
 test('既存notify-kimの配信関数は kim 宛 DM を送らず kim-inbox に本文・承認事項・未取得を積む', async t => {
   const f = fixture(t), sent = [];
-  delete f.deps.notify;
+  f.deps.notify = (body, options) => deliverKim(body, { ...options, searchGmailImpl: async () => ({ messages: [] }) });
   fs.mkdirSync(path.join(f.home, '.claude'), { recursive: true });
   fs.writeFileSync(path.join(f.home, '.claude/orgiast-discord-bot-token.txt'), 'secret-test-token');
   f.deps.collectors.workspace = async () => ({ status: 'unavailable', reason: 'HTTP 401 unauthorized_client', data: [] });

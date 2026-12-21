@@ -20,7 +20,7 @@ import { catalog } from './provider-catalog.mjs';
 import { applyRealLaneHealth, laneErrorText, probeViaChain, billingFailure, billingWithQuotaHint, quotaFailure, retiredModel, missingKeyPattern } from './lib/lane-real-health.mjs';
 import { readEnvValue } from './env-kv.mjs';
 import { isEnrollToken, validKeyservePcId } from './keyserve-auth.mjs';
-import { computeSubstituted, loadLaneSubstitutes } from './lib/lane-substitutes.mjs';
+import { computeSubstituted, loadLaneSubstitutes, substituteActive } from './lib/lane-substitutes.mjs';
 
 export const PROVIDERS = ['codex', 'gemini', 'deepseek', 'glm', 'groq', 'openrouter'];
 // 任意レーン: キーがあるPCだけ実測する（2026-10-29 mistral 既定モデル 403 が未監視で放置された）。
@@ -316,6 +316,8 @@ export function notificationText(item, home) {
     }
     owner ||= 'seisaku-team@orgiast.jp（TrackPlanner、未確認なら AI Studio で確認）';
     return `Gemini が残高不足(402)で停止しています（${item.reason}）。
+原因: Gemini API の前払いクレジット枯渇（HTTP 402 prepayment credits depleted）。オートチャージの1か月の請求額上限に達すると一時停止して枯渇する（AI Studio > お支払い > 前払いアカウント > オートチャージを管理）
+対処: 代替経路（OpenRouter 等）が生存していれば lane-doctor が通知を抑止して代替で継続。代替も停止しているため通知しています。上限引上げ・手動支払いは本人の判断（kim-inbox で追跡）
 まず無料枠・既存契約内の他AIレーンを実測し、使える経路へ切り替えます（成功未確認の経路を稼働済みと断定しません）。
 残高・設定の読取確認: ${owner} で https://aistudio.google.com/billing
 追加費用案は無料・既存経路が使えない実測理由を示せた場合だけ比較表の最後に提示します。
@@ -539,6 +541,10 @@ export async function notifyLaneStops(health, { home = laneHome(), now = Date.no
   health.notifications = [];
   const notifiedFile = path.join(dir, 'lane-doctor-notified.json'), notified = readJson(notifiedFile);
   for (const item of [...health.deadNeedsUser, ...Object.entries(health.lanes).filter(([p, s]) => isLane(p) && s.reason === 'billing').map(([provider, state]) => ({ provider, reason: 'billing', error: state.error }))]) {
+    if (item.reason === 'billing' && substituteActive(health.lanes[item.provider], health)) {
+      health.notifications.push({ provider: item.provider, delivered: 'suppressed', reason: 'substituted', via: health.lanes[item.provider].via });
+      continue;
+    }
     if (item.reason === 'billing' ? String(notified[item.provider] || '').slice(0, 10) === new Date(now).toISOString().slice(0, 10) : now - time(notified[item.provider]) < 86400_000) { health.notifications.push({ provider: item.provider, delivered: 'deduped' }); continue; }
     // 送信前にdedupeを確保。永続化できない環境からは繰り返しDMを送らない。
     const before = notified[item.provider]; notified[item.provider] = new Date(now).toISOString();

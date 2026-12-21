@@ -83,7 +83,7 @@ test('probe repairs healthy demotes, classifies payment and rate limits, caches 
   write(h,'routing-overrides.json',{demote:{codex:new Date(now+100000).toISOString(),groq:new Date(now+100000).toISOString()}});
   const probe = async (p, options) => {
     if(p==='codex' && !options.dryRun) codexTasks++;
-    return p==='gemini' ? {code:1,text:'HTTP 402 prepayment credits are depleted'} : p==='glm' ? {code:1,text:'HTTP 429 retry in 10 minutes'} : {code:0,text:'PONG'};
+    return p==='gemini' ? {code:1,text:'HTTP 402 prepayment credits are depleted'} : p==='glm' ? {code:1,text:'HTTP 429 retry in 10 minutes'} : p==='openrouter' ? {code:1,text:'network unavailable'} : {code:0,text:'PONG'};
   };
   const notify = async text => { notifications++; assert.match(text,/残高不足\(402\)/); return {delivered:'dm'}; };
   const result = await laneDoctorProbe({platform: 'linux',home:h,now,probe,notify});
@@ -130,14 +130,15 @@ test('notify-time annotation adds the catalog account and splits a URL glued to 
   assert.match(out,/開くアカウント: \*\*seisaku-team@orgiast\.jp\*\*/);
   assert.equal(annotateAccounts('停止しました'),'停止しました');
 });
-test('billing is substituted and notified even without auto top-up',async t=>{
+test('billing notification is suppressed while its substitute is alive',async t=>{
   const h=fixture(t);const sent=[];
   const probe=async p=>p==='deepseek'?{code:1,text:'HTTP 402 Insufficient Balance'}:{code:0,text:'PONG'};
   const r=await laneDoctorProbe({home:h,now,probe,notify:async text=>{sent.push(text);return {delivered:'dm'};},listWsl:async()=>'Ubuntu'});
   assert.equal(r.lanes.deepseek.reason,'billing');
   assert.ok(!r.deadNeedsUser.some(x=>x.provider==='deepseek'));
   assert.deepEqual(r.substituted,[{provider:'deepseek',via:'openrouter'}]);
-  assert.equal(sent.filter(text=>/deepseek/i.test(text)).length,1);
+  assert.equal(sent.filter(text=>/deepseek/i.test(text)).length,0);
+  assert.deepEqual(r.notifications.find(item=>item.provider==='deepseek'),{provider:'deepseek',delivered:'suppressed',reason:'substituted',via:'openrouter'});
   assert.equal(r.lanes.deepseek.via,'openrouter');
   assert.match(summarize(r),/deepseek ✅\(OpenRouter経由\)/);
 });
@@ -157,7 +158,7 @@ test('successful probe supersedes older limit history; expired cooldown becomes 
 });
 test('failed notification is retried, while successful delivery is deduped',async t=>{
   const h=fixture(t);let calls=0;
-  const probe=async p=>p==='gemini'?{code:1,text:'HTTP 402'}:{code:0,text:'PONG'};
+  const probe=async p=>p==='gemini'?{code:1,text:'HTTP 402'}:p==='openrouter'?{code:1,text:'network unavailable'}:{code:0,text:'PONG'};
   const notify=async()=>{calls++;return {delivered:calls===1?'none':'dm'};};
   for(let i=0;i<3;i++)await laneDoctorProbe({platform: 'linux',home:h,now:now+i*1000,probe,notify});
   assert.equal(calls,2);
@@ -246,7 +247,27 @@ test('Gemini billing notification includes official steps, account, outcome and 
   const text = notificationText({provider:'gemini',reason:'billing',error:'HTTP 402 Your prepayment credits are depleted'},fixture(t));
   for (const expected of ['https://aistudio.google.com/billing', 'seisaku-team@orgiast.jp', 'まず無料枠・既存契約内の他AIレーンを実測', '比較表の最後']) assert.ok(text.includes(expected), expected);
   assert.ok(!text.includes('設定して保存'));
+  assert.match(text,/^原因[:：]/m);
+  assert.match(text,/^対処[:：]/m);
   assert.match(text,/\n根拠: https:\/\/ai.google.dev\/gemini-api\/docs\/billing$/);
+});
+
+test('billing notification is sent when its substitute is dead', async t => {
+  const { notifyLaneStops } = await import('./lane-doctor.mjs');
+  const h = fixture(t), sent = [];
+  const health = {
+    deadNeedsUser: [],
+    lanes: {
+      gemini: { alive: false, reason: 'billing', error: 'HTTP 402 prepayment credits depleted', via: 'openrouter' },
+      openrouter: { alive: false, reason: 'probe_failed' },
+    },
+  };
+  await notifyLaneStops(health, { home: h, now, notify: async text => { sent.push(text); return { delivered: 'dm' }; } });
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /^原因[:：]/m);
+  assert.match(sent[0], /^対処[:：]/m);
+  assert.equal(health.notifications[0].provider, 'gemini');
+  assert.equal(health.notifications[0].delivered, 'dm');
 });
 test('needsNativeCodexProbe is win32-only and follows the WSL distro listing', () => {
   // 非 win32 は常に false（WSL 経路があるので --allow-native は不要）。

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildClassifyPrompt, cleanupState, collectNew, initialState, isGmailNoise, retryDispatches, routeItems, ruleRoute, parseRoute, run, writeDigest } from './inbound-router.mjs';
+import { makeRuntimeDeps, buildClassifyPrompt, cleanupState, collectNew, initialState, isGmailNoise, retryDispatches, routeItems, ruleRoute, parseRoute, run, writeDigest } from './inbound-router.mjs';
 
 const NOW = Date.parse('2026-11-23T06:10:00.000Z');
 const config = {
@@ -48,6 +48,53 @@ test('私的チャット3件はminpakuキャッシュよりpersonalを優先し�
   assert.equal(calls, 0);
   assert.deepEqual(routed.groups, {});
   assert.deepEqual(routed.unknown, []);
+});
+
+test('chatTitles一致なら未知のchatIdでもpersonal（threadRoutesにminpakuが記憶されていても上書き）', async () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  const item = { kind: 'beeper', chatId: '!new-chat-id:beeper.local', network: 'LINE', title: '東邦ハイツ301', sender: '友人', text: '連絡' };
+  state.threadRoutes[`beeper:${item.chatId}`] = 'minpaku';
+  let calls = 0;
+  const routed = await routeItems([item], { config: actual, state, classify: async () => { calls++; return '{"route":"minpaku","confidence":1}'; } });
+  assert.equal(ruleRoute(item, actual, state), 'personal');
+  assert.equal(routed.routesByItem.get(item), 'personal');
+  assert.equal(state.threadRoutes[`beeper:${item.chatId}`], 'minpaku');
+  assert.equal(calls, 0);
+  assert.deepEqual(routed.groups, {});
+  assert.deepEqual(routed.unknown, []);
+});
+
+test('chatTitlesは完全一致のみで「東邦ハイツ211」はpersonalにならない', () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  assert.equal(ruleRoute({ kind: 'beeper', chatId: 'x', title: '東邦ハイツ211', sender: '' }, actual, state), null);
+});
+
+test('chatTitlesは部分一致にしないので「東邦ハイツ301の件」はpersonalにならない', () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  const state = initialState();
+  assert.equal(ruleRoute({ kind: 'beeper', chatId: 'x', title: '東邦ハイツ301の件', sender: '' }, actual, state), null);
+});
+
+test('chatTitlesだけのルールが後段includesループで「全一致」として無関係のitemをpersonalにしない', () => {
+  const scoped = {
+    routes: { personal: { dispatch: false }, minpaku: {} },
+    rules: [
+      { route: 'personal', chatTitles: ['家族グループ'] },
+      { route: 'minpaku', includes: ['民泊'] },
+    ]
+  };
+  const state = initialState();
+  // chatTitles一致は先頭ループでpersonalになる
+  assert.equal(ruleRoute({ kind: 'beeper', chatId: 'x', title: '家族グループ', sender: '' }, scoped, state), 'personal');
+  // 無関係のtitleは後段ループでincludesが効く
+  assert.equal(ruleRoute({ kind: 'beeper', chatId: 'x', title: '民泊の予約', sender: '' }, scoped, state), 'minpaku');
+  // chatTitlesだけのルールが後段で「includes空＝全一致」として扱われない
+  const routes = { ...scoped.routes };
+  const state2 = initialState();
+  state2.threadRoutes['beeper:x'] = undefined; // no cached route
+  assert.equal(ruleRoute({ kind: 'beeper', chatId: 'x', title: '無関係な雑談', sender: '友人' }, scoped, state2), null);
 });
 
 test('chatIds不一致ではキャッシュがincludesより優先され未キャッシュは既存ルールへ進む', async () => {
@@ -958,4 +1005,59 @@ test('INBOUND_ROUTER_SEAT の 014DELL は 014 の state と結果ファイルを
   assert.equal(result.status, 'ok');
   assert.ok(fs.existsSync(path.join(home, '.claude', 'inbound-router', '014', 'state.json')));
   assert.ok(fs.existsSync(path.join(home, 'gb-reports', 'latest-inbound-router-014.md')));
+});
+
+test('DRAFT ラベルのメッセージは自社送信元でも noise として除外する', () => {
+  const cfg = {};
+  // DRAFT + selfSenders → true (noise)
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '下書き', labels: ['DRAFT'] }, cfg), true);
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '案内', labels: ['DRAFT'] }, cfg), true);
+  // DRAFT + 自社ドメイン別アドレス → true
+  assert.equal(isGmailNoise({ from: 'assing@orgiast.jp', subject: 'ご案内', labels: ['DRAFT'] }, cfg), true);
+  // DRAFT + 外部送信元 → true（下書きは受信ではない）
+  assert.equal(isGmailNoise({ from: 'client@example.com', subject: '見積', labels: ['DRAFT'] }, cfg), true);
+});
+
+test('DRAFT 除外は SENT / INBOX の既存挙動を変えない', () => {
+  const cfg = {};
+  // SENT + selfSenders → false（従来どおり、自社送信は noise にしない）
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '送信済み', labels: ['SENT'] }, cfg), false);
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '返信', labels: ['SENT'] }, cfg), false);
+  // INBOX + 外部 → false（通常の受信、noise 判定は他の条件による）
+  assert.equal(isGmailNoise({ from: 'client@example.com', subject: '打ち合わせ', labels: ['INBOX'] }, cfg), false);
+  // DRAFT 以外のラベルで selfSenders → false
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '連絡', labels: ['IMPORTANT'] }, cfg), false);
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '連絡', labels: ['UNREAD', 'CATEGORY_FORUMS'] }, cfg), false);
+});
+
+test('DRAFT は他の noise 条件より優先される（自社送信元かつ CATEGORY_PROMOTIONS でも DRAFT が勝つ）', () => {
+  const cfg = {};
+  // DRAFT 判定は selfSenders より前にあるので、自社送信元でも noise になる
+  assert.equal(isGmailNoise({ from: 'kim@orgiast.jp', subject: '下書き', labels: ['DRAFT', 'CATEGORY_PROMOTIONS'] }, cfg), true);
+  assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: '案内', labels: ['DRAFT', 'IMPORTANT'] }, cfg), true);
+});
+
+test('classify は glm を呼ばず設定順にモデルを固定し、全停止時は llm_failed', t => {
+  const home = temp();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(home, 'tools'));
+  fs.writeFileSync(path.join(home, 'tools', 'llm-ask.mjs'), `
+    import fs from 'node:fs';
+    fs.appendFileSync(new URL('../calls', import.meta.url), JSON.stringify(process.argv.slice(2, 8)) + '\\n');
+    if (process.argv[3] !== 'groq') process.exit(1);
+    console.log('ok');
+  `);
+  const { classify } = makeRuntimeDeps({ home, root: home });
+  assert.equal(classify({ text: '問い合わせ' }, config).trim(), 'ok');
+  const calls = () => fs.readFileSync(path.join(home, 'calls'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(calls(), [
+    ['--provider', 'deepseek', '--model', 'deepseek/deepseek-v4-flash', '--prefer-provider', '--no-fallback'],
+    ['--provider', 'groq', '--model', 'openai/gpt-oss-120b', '--prefer-provider', '--no-fallback'],
+  ]);
+  fs.writeFileSync(path.join(home, '.claude', 'lane-suspend.json'), JSON.stringify({
+    'openrouter/deepseek/deepseek-v4-flash': { status: 'suspended' },
+    'groq/openai/gpt-oss-120b': { status: 'suspended' },
+  }));
+  assert.throws(() => classify({ text: '' }, config), /llm_failed/);
+  assert.equal(calls().length, 2);
 });

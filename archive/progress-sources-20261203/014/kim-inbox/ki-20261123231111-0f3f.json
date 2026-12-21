@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261123231111-0f3f",
+  "createdAt": "2026-11-23T23:11:11.251Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T23:11:11.251Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: 経費漏れチェックの夜間ジョブが 11/22〜24 毎晩失敗（シート読み取り HTTP 401）。原因は鍵の無い作業用014で sheets-dwd が中継マーカーを本物のトークンとして Google に送っていたこと。1行修正の PR #2677 (https://github.com/kimkon1011/orgiast-claude-rules/pull/2677) を作成（テスト42件合格・実シート読み取り成功）。\n判断してほしいこと: PR #2677 (https://github.com/kimkon1011/orgiast-claude-rules/pull/2677) をマージしてよいか。https://github.com/kimkon1011/orgiast-claude-rules/pull/2677\n返事の例: 「2677 マージしてよい」／「保留」\n承認後: 毎時セッションが CI 緑を確認して pr-merge.mjs 2677 → 翌朝の夜間サマリで expense-leak-check=ok を確認。\n",
+  "status": "answered",
+  "shownSessions": [
+    "69972fc6-7cb4-4d57-bcba-1c093f336eee"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-24T02:11:34.451Z",
+  "answeredAt": "2026-11-24T07:06:00.370Z",
+  "answer": "【自動記録・014毎時 2026-11-24 16時台 JST】マージ承認の対象PRは GitHub 上で既にマージ済み（gh pr view 読み戻し: #2652 2026-11-23T16:06Z / #2654 2026-11-24T00:49Z / #2660 00:47Z / #2669 00:45Z / #2677 00:43Z、いずれも MERGED）。承認の論点は解消済みのため記録して閉じる。PR以外の論点（例: Gmail要返信3件）は別askで継続。\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null
+}

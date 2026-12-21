@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261202181306-2245",
+  "createdAt": "2026-12-02T18:13:06.098Z",
+  "sessionId": "501ffdbc-b9dc-4097-a372-1966692bc1f0",
+  "dedupeKey": "lost-prompt:501ffdbc-b9dc-4097-a372-1966692bc1f0",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T18:13:06.098Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T18:13:06.098Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (501ffdbc-b9dc-4097-a372-1966692bc1f0)\n1件: ユーザーは今回「ファイルは編集しない」と明示しており、直前の検証が新規作成した成果物を残す権限はありません。追加承認を求めず、次の3ファイルだけを削除して検証前",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

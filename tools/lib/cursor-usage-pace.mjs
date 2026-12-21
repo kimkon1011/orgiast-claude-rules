@@ -49,6 +49,28 @@ export function cycleWindow({ cycleStart = DEFAULT_CYCLE_START, cycleEnd = DEFAU
   return { start, end, days: (end - start) / 86_400_000 };
 }
 
+export function resolveCycleWindow(now = Date.now(), { cycleStart, cycleEnd } = {}) {
+  if (cycleStart !== undefined || cycleEnd !== undefined) {
+    return {
+      cycleStart: cycleStart ?? DEFAULT_CYCLE_START,
+      cycleEnd: cycleEnd ?? DEFAULT_CYCLE_END,
+    };
+  }
+  const defaultWindow = cycleWindow();
+  const t = Number(now);
+  if (t >= defaultWindow.start && t < defaultWindow.end) {
+    return { cycleStart: DEFAULT_CYCLE_START, cycleEnd: DEFAULT_CYCLE_END };
+  }
+  const jst = new Date(t + 9 * 60 * 60 * 1000);
+  let year = jst.getUTCFullYear();
+  let month = jst.getUTCMonth();
+  if (jst.getUTCDate() < 18) month -= 1;
+  const start = new Date(Date.UTC(year, month, 17, 15));
+  const end = new Date(Date.UTC(year, month + 1, 17, 15));
+  const isoJst = (date) => `${new Date(date.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 19)}+09:00`;
+  return { cycleStart: isoJst(start), cycleEnd: isoJst(end) };
+}
+
 export function elapsedRatio(now, { cycleStart, cycleEnd } = {}) {
   const { start, end } = cycleWindow({ cycleStart, cycleEnd });
   const t = Number(now);
@@ -83,7 +105,7 @@ export function decideCursorPace({
   let decision = 'unknown';
   let fill = false;
   let halt = false;
-  if (havePct && (onDemandUsed || cursor >= haltPct || other >= haltPct)) {
+  if (onDemandUsed === true || (havePct && (cursor >= haltPct || other >= haltPct))) {
     decision = 'on_demand_risk';
     halt = true;
     fill = false;
@@ -129,6 +151,8 @@ export function formatPaceLine({
   cycleStart = DEFAULT_CYCLE_START,
   cycleEnd = DEFAULT_CYCLE_END,
   band,
+  onDemandUsd,
+  onDemandLimitUsd,
 } = {}) {
   const { start, end, days } = cycleWindow({ cycleStart, cycleEnd });
   const elapsedDays = Number((((Number(now) - start) / 86_400_000)).toFixed(2));
@@ -139,7 +163,14 @@ export function formatPaceLine({
   const low = band ? band.low.toFixed(1) : '—';
   const high = band ? band.high.toFixed(1) : '—';
   const fillJa = halt ? '停止' : fill ? 'する' : 'しない';
-  const demandJa = halt ? 'あり（止めて通知）' : 'なし';
+  const haveAmount = onDemandUsd !== null && onDemandUsd !== '' && Number.isFinite(Number(onDemandUsd));
+  const haveLimit = onDemandLimitUsd !== null && onDemandLimitUsd !== '' && Number.isFinite(Number(onDemandLimitUsd));
+  const amount = Number(onDemandUsd);
+  const limit = Number(onDemandLimitUsd);
+  const amountText = haveAmount
+    ? ` $${amount.toFixed(2)}${haveLimit ? `/$${Number.isInteger(limit) ? limit.toFixed(0) : limit.toFixed(2)}` : ''}`
+    : '';
+  const demandJa = halt ? `あり（止めて通知）${amountText}` : 'なし';
   const local = Number.isFinite(Number(localCursorOk)) ? ` 本地cursor成功${Number(localCursorOk)}件` : '';
   const src = source ? ` 取得:${source}` : '';
   return `${jstStamp(now)} Cursor Models ${cursor}% / Other Models ${other}%（理想 ${low}–${high}%、目標期末 90–95%、周期 ${startDay}〜${endDay}、経過 ${elapsedDays}/${days} 日）判定:${DECISION_JA[decision] || decision} 追加回し:${fillJa} 従量:${demandJa}${src}${local}`;
@@ -183,6 +214,8 @@ export function writePaceOutputs(home, record) {
     decision: record.decision,
     cursorModelsPct: record.cursorModelsPct,
     otherModelsPct: record.otherModelsPct,
+    onDemandUsd: Number.isFinite(record.onDemandUsd) ? record.onDemandUsd : null,
+    onDemandLimitUsd: Number.isFinite(record.onDemandLimitUsd) ? record.onDemandLimitUsd : null,
     source: record.source || '',
     updatedAt: jstStamp(record.now || Date.now()),
   };

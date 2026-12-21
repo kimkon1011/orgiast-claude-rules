@@ -40,6 +40,44 @@ function pseudoRandom(seed) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Normalize a prompt: Unicode NFKC normalization, whitespace collapsing, trimming.
+ * @param {string} text
+ * @returns {string}
+ */
+export function normalizePrompt(text) {
+  if (typeof text !== 'string') throw new TypeError('text must be a string');
+  return text
+    .normalize('NFKC')
+    .replace(/[　]/g, ' ')       // fullwidth space → ASCII space
+    .replace(/\s+/g, ' ')             // collapse all whitespace runs
+    .trim();
+}
+
+/**
+ * Deterministic hash for exact-match fast path (64-bit via two 32-bit halves).
+ * Returns a hex string of the first 8 bytes of a simple rolling hash.
+ * @param {string} text
+ * @returns {string}
+ */
+export function hashPrompt(text) {
+  if (typeof text !== 'string') throw new TypeError('text must be a string');
+  const normalized = normalizePrompt(text);
+  let h1 = 0x9e3779b9, h2 = 0x85ebca6b;
+  for (let i = 0; i < normalized.length; i++) {
+    const c = normalized.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0xcc9e2d51);
+    h2 = Math.imul(h2 ^ c, 0x1b873593);
+  }
+  h1 ^= normalized.length;
+  h2 ^= normalized.length;
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 0x85ebca6b);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 0xc2b2ae35);
+  h1 ^= h1 >>> 13;
+  h2 ^= h2 >>> 13;
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
  * Analyze the entropy (complexity) of prompt text.
  * @param {string} text
  * @returns {{ lexical: number, structural: number, combined: number }}
@@ -143,16 +181,29 @@ export function cosineSimilarity(a, b) {
 
 /**
  * Semantic cache lookup.
+ * Uses hash-based exact-match fast path first, then falls back to embedding similarity.
  * @param {string} query
- * @param {{ entries: Array<{ query, response, embedding, timestamp, ttlMs }> }} cache
- * @param {{ similarityThreshold?: number, now?: number }} [options]
+ * @param {{ entries: Array<{ query, response, embedding, timestamp, ttlMs, hash? }> }} cache
+ * @param {{ similarityThreshold?: number, now?: number, useHashFastPath?: boolean }} [options]
  * @returns {{ hit: boolean, response?: string, similarity: number, entry?: object }}
  */
 export function semanticCacheLookup(query, cache, options = {}) {
   const threshold = options.similarityThreshold ?? 0.92;
   const now = options.now ?? Date.now();
+  const useHashFastPath = options.useHashFastPath !== false; // enabled by default
   const embedding = createEmbedding(query);
 
+  // Hash-based exact-match fast path
+  if (useHashFastPath) {
+    const h = hashPrompt(query);
+    for (const entry of cache.entries) {
+      if (entry.hash === h && (now - entry.timestamp < entry.ttlMs)) {
+        return { hit: true, response: entry.response, similarity: 1, entry };
+      }
+    }
+  }
+
+  // Embedding similarity fallback
   let bestSim = -Infinity;
   let bestEntry = undefined;
 
@@ -184,27 +235,68 @@ export function semanticCacheStore(query, response, embedding, cache, options = 
   const maxEntries = options.maxEntries ?? 1000;
   const ttlMs = options.ttlMs ?? 3600000;
   const now = options.now ?? Date.now();
+  const normalized = normalizePrompt(query);
+  const hash = hashPrompt(query);
 
   if (!embedding) embedding = createEmbedding(query);
 
-  const newEntry = { query, response, embedding, timestamp: now, ttlMs };
+  const newEntry = { query, response, normalized, hash, embedding, timestamp: now, ttlMs };
 
-  // Overwrite if same query (similarity >= 0.99)
-  const existingIndex = cache.entries.findIndex(entry =>
-    cosineSimilarity(embedding, entry.embedding) >= 0.99);
+  // Hash-based exact-match overwrite (fast path), fall back to embedding similarity
+  let existingIndex = cache.entries.findIndex(entry => entry.hash === hash);
+  if (existingIndex < 0) {
+    existingIndex = cache.entries.findIndex(entry =>
+      cosineSimilarity(embedding, entry.embedding) >= 0.99);
+  }
   if (existingIndex >= 0) {
     cache.entries[existingIndex] = newEntry;
   } else {
     cache.entries.push(newEntry);
   }
 
+  // Track metrics
+  if (!cache._metrics) cache._metrics = { storeCount: 0, evictionCount: 0, lastEvictedAt: null };
+  cache._metrics.storeCount++;
+
   // Evict oldest when exceeding maxEntries
   if (cache.entries.length > maxEntries) {
     cache.entries.sort((a, b) => a.timestamp - b.timestamp);
-    cache.entries.splice(0, cache.entries.length - maxEntries);
+    const evicted = cache.entries.splice(0, cache.entries.length - maxEntries);
+    cache._metrics.evictionCount += evicted.length;
+    cache._metrics.lastEvictedAt = now;
   }
 
   return cache;
+}
+
+/**
+ * Get cache hit rate metrics.
+ * @param {{ entries: Array, _metrics?: object, _hitCount?: number, _missCount?: number }} cache
+ * @returns {{ storeCount: number, evictionCount: number, hitCount: number, missCount: number, hitRate: number, lastEvictedAt: number|null }}
+ */
+export function cacheHitRate(cache) {
+  const m = cache._metrics || { storeCount: 0, evictionCount: 0, lastEvictedAt: null };
+  const hitCount = cache._hitCount ?? 0;
+  const missCount = cache._missCount ?? 0;
+  const total = hitCount + missCount;
+  return {
+    storeCount: m.storeCount,
+    evictionCount: m.evictionCount,
+    hitCount,
+    missCount,
+    hitRate: total > 0 ? hitCount / total : 0,
+    lastEvictedAt: m.lastEvictedAt ?? null,
+  };
+}
+
+/**
+ * Track a cache lookup result (for hit rate calculation).
+ * @param {{ _hitCount?: number, _missCount?: number }} cache
+ * @param {boolean} wasHit
+ */
+export function trackCacheLookup(cache, wasHit) {
+  if (wasHit) cache._hitCount = (cache._hitCount ?? 0) + 1;
+  else cache._missCount = (cache._missCount ?? 0) + 1;
 }
 
 /**
@@ -286,12 +378,13 @@ export function semanticRoute(text, options = {}) {
   let killSwitchAction = undefined;
   let effectiveRoute = route;
 
-  // Cache lookup
+  // Cache lookup with tracking
   if (options.cache) {
     const lookup = semanticCacheLookup(text, options.cache, {
       similarityThreshold: options.similarityThreshold,
       now: options.now,
     });
+    trackCacheLookup(options.cache, lookup.hit);
     if (lookup.hit) {
       cacheHit = true;
       cacheResponse = lookup.response;

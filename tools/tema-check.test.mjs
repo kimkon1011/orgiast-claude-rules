@@ -15,6 +15,14 @@ ${over.サインイン ? `サインイン: ${over.サインイン}` : ''}
 [/TEMA-CHECK]`;
 const expect = (name, text, ok, code, opts) => test(name, () => { const r = checkTema(text, opts); assert.equal(r.ok, ok, JSON.stringify(r.findings)); if (code) assert.ok(r.findings.some((f) => f.code === code), JSON.stringify(r.findings)); });
 
+expect('購入承認には購入比較findingを足す', '印刷を60,676円で注文する承認をお願いします。', false, 'PC_NO_TABLE');
+expect('行内の括弧番号はNUM_PARENで差し戻す', '1 前件\n2 親：(1) A (2) B\n3 後件', false, 'NUM_PAREN');
+
+test('社員宛ての写真・金額確認依頼は購入比較findingを出さない', () => {
+  const result = checkTema('浄化槽ブロワーの交換購入を進めています。銘板の写真を、もう一度こちらへ送っていただけますか。本体366,871円と通勤手当980円は確定しています。合計を確定して返金します。教えていただけますか。');
+  assert.ok(!result.findings.some(finding => finding.code.startsWith('PC_')), JSON.stringify(result.findings));
+});
+
 expect('1 紙署名・記録なし', '紙に書き直して写真を送ってください', false, 'TEMA_NO_RECORD');
 expect('2 スマホ署名を選択', `スマホ署名してください\n${rec()}`, true);
 expect('3 押印郵送・紙1候補', `押印して郵送してください\n${rec({ 候補: '押印して郵送', 選択: '押印して郵送' })}`, false, 'TEMA_FEW_CANDIDATES');
@@ -32,7 +40,7 @@ expect('13 法令で原本提出', `裁判所へ原本提出が必要なので�
 expect('14 AIで調べられる', `価格を調べてください\n${rec({ AI代行: '可' })}`, false, 'TEMA_AI_CAN_DO');
 expect('15 カフェスタッフの外出', `カフェスタッフは郵便局へ発送してください\n${rec()}`, false, 'TEMA_STORE_BOUND');
 expect('16 古いパスワード禁止なし', `古い保存パスワードでログインしてください\n${rec({ サインイン: '出どころ=既存セッション / 失敗時=出どころ切替→経路切替→本人の一点' })}`, false, 'SIGNIN_STALE_NOT_FORBIDDEN');
-expect('17 正しいサインイン委任', `ログインしてください\n${rec({ サインイン: '出どころ=既存セッション→1Password / 禁止=旧保存パスワード / 失敗時=出どころ切替→経路切替→本人の一点' })}`, true);
+expect('17 サインイン記録があっても金さんへの操作依頼は止める', `ログインしてください\n${rec({ サインイン: '出どころ=既存セッション→1Password / 禁止=旧保存パスワード / 失敗時=出どころ切替→経路切替→本人の一点' })}`, false, 'KIM_OP_OPTION');
 expect('18 公共Wi-Fi手入力', `空港の公共Wi-Fiで金さんにパスワードを入力してもらいログインしてください\n${rec({ サインイン: '出どころ=既存セッション / 禁止=旧保存パスワード / 失敗時=本人の手入力→経路切替' })}`, false, 'SIGNIN_PUBLIC_WIFI');
 expect('19 出どころなし', `ログインしてください\n${rec({ サインイン: '禁止=旧保存パスワード / 失敗時=出どころ切替→経路切替→本人の一点' })}`, false, 'SIGNIN_NO_SOURCE');
 expect('20 報告だけ', '作業は完了しました', true, null);

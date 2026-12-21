@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202090158-dad8",
+  "createdAt": "2026-12-02T09:01:58.068Z",
+  "dedupeKey": "estimate:59252a8e24dcc7bfe4aa:19fa61cfc058e592",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T09:01:58.068Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T09:01:58.068Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: TRANBI／【トランビ事務局】さま宛：ご確認ください。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 19fa61cfc058e592\nhttps://mail.google.com/mail/?authuser=seisaku-team%40orgiast.jp#all/19fa61cfc058e592\n通知ID: 19fa61cfc058e592",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

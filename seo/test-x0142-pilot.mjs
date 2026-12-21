@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { selectPilot } from './x0142-selector.mjs';
 
 console.log('=== X-0142 B2B SEO Pilot - Final Test Run ===\n');
 
@@ -12,11 +13,13 @@ try {
   const html = fs.readFileSync('./seo/x0142-b2b-seo-pilot.html', 'utf-8');
   const checks = [
     ['Title: 展示会ブース 制作', /展示会ブース\s*制作/],
-    ['5 Steps sections', /ステップ[1-5]/],
+    ...[1, 2, 3, 4, 5].map(n => [`Step ${n}`, new RegExp(`<h2>ステップ${n}[.] `)]),
     ['FAQ section', /よくある質問|FAQ/],
     ['FAQPage JSON-LD', /"@type"\s*:\s*"FAQPage"/],
     ['Canonical URL', /rel="canonical"/],
-    ['Internal links', /href="\/booth\//],
+    ...[1336, 1344, 1566, 1592].map(id => [
+      `Internal link ${id}`, new RegExp(`<a href="https://rebooth[.]co[.]jp/exhibition/${id}/"`)
+    ]),
     ['OG tags', /property="og:/],
     ['Viewport meta', /viewport/]
   ];
@@ -114,7 +117,9 @@ totalTests++;
 console.log('--- Selection Workflow Logic (6 Phases) ---');
 
 // Phase 1: Brand query exclusion
-const isBrandQuery = q => /オージャスト|orgiast|再利用|リユース/.test(q);
+const candidateCount = query => selectPilot({
+  gsc: [{ query, position: 7, impressions: 1200, clicks: 12 }]
+}).gscCandidates.length;
 
 // Phase 2: Commercial intent
 const isCommercial = q => {
@@ -140,7 +145,8 @@ const isLowDR = _ => true; // Requires Ahrefs/Moz/GSC API (not yet implemented)
 const weeklyAllocation = total => Math.ceil(total * 0.1);
 
 const workflowTests = [
-  ['Phase 1: Brand "オージャスト" excluded', () => !isBrandQuery('オージャスト 展示会ブース')],
+  ['Phase 1: Brand "オージャスト" excluded', () => candidateCount('オージャスト 展示会ブース') === 0],
+  ['Phase 1: Non-brand retained', () => candidateCount('展示会ブース') === 1],
   ['Phase 2: Commercial "相場" detected', () => isCommercial('展示会ブース 相場')],
   ['Phase 2: Informational "作り方" rejected', () => !isCommercial('展示会ブースの作り方')],
   ['Phase 3: Pos 7, Imp 1200, CTR 2.1% selected', () => isPos6to15LowClick(7, 1200, 2.1)],

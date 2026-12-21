@@ -1,6 +1,6 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-21 13:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-21 14:13 JST
 
-- claude auth: {"at":"2026-12-21T04:13:13.756Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- claude auth: {"at":"2026-12-21T05:13:14.542Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
 - 案件数: 222
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
@@ -168,7 +168,7 @@
 - 004・order-004-20261220-1856-004-inbound-minpaku-fbe68f・完了・受信1件（Satoru Togashi / LINE / 12-20 18:54 JST）を Beeper の実物で確認した。金さんが 18:59 JST に返信済みのため「不要」と判定し、summary-004.md に記録した（送信0件）。TRIANGLE の 12/21 夜は空いているが販売中であることを、Beds24 で確認した・期限なし・次:なし（任意：12/21 夜の TRIANGLE を販売停止にするかは金さんの判断。何もしなければ販売を続ける）
 - 004・order-004-20261221-0231-004-lahaina-profit-measures-1221・完了・L-015（ヴィータ牛窓チェックイン代行契約の棚卸し）と L-016（年末調整書類の回収台帳・三洋環境への源泉徴収票取り寄せ文面案）を、出典と日付をつけて summary-004 に記録した。Drive 版 summary-004（1rQIGqZbW1fjna520IopxEzgN_zGpsKrp）は 2026-12-21 04:42 JST 更新・486,・期限依頼文の回収希望日 2027-01-08／源泉徴収票の交付と法定調書 2027-02-01／あなぶき契約の申し出 2027-03-15・次:(1) 金さん判断＝三洋環境への源泉徴収票の依頼文（summary-004 の L-016 節）を info@lahaina.jp から送ってよいか、宛先を伊藤さんに聞いてよいか。(2) 年末調整を誰が行うか（12/14 からの判断待ち）。(3) 1月上旬にあなぶき様の12月分明細が届いたら、L-015 の件数表を更新し、2027-02 末までに改定の申し出
 - 004・order-004-20261221-0900-fuwa-patrol-004-cheapai-record・完了・起動・終了の記録と usage-004 の集計を直し、本物の実行（lahaina-daily 09:36）の終了行に振り分け結果が入ることを確認した。summary-004 に記録済み。・期限なし・次:PR #4368（gbreports-drive-sync 集計の正本反映）のマージを通常の流れで待つ。12/22 の lahaina-daily と次の order 実行で「回さない（理由…）」まで入るかを usage-004 で見る。
-- 004・order-004-20261221-0925-004-minpaku-daily-chase・進行中・7項目のうち6項目は summary-004（12/21 10:25）に記録済み。残りはレビュー依頼の 13:10 の回の結果の追記と、EC-004-RP-2（Beds24 のロボット確認が要り、金さんのログイン待ち）。・期限2026-12-21 13:30（レビュー依頼の追記）／EC-004-RP-2 は 2026-12-22 18:00・次:13:15 以降に review-request の実行記録（nfm-wt-autosend\analysis\review-request\2026-12-21\）を読み、summary-004 の 5. に追記する。
+- 004・order-004-20261221-0925-004-minpaku-daily-chase・金さん待ち・7項目のうち6項目は完了し、summary-004（12/21 10:25 回答、13:20 に 5. を追記）に記録済み。残りは EC-004-RP-2（TRIANGLE 週割 8%→15%）だけ。Beds24 管理画面がログアウト中で、ロボット確認（reCAPTCHA）が要り AI では入れない。・期限2026-12-22 18:00（EC-004-RP-2）・次:金さんが Beds24 にログインしたら、004 が CHANNEL MANAGER → AIRBNB → TRIANGLE で週割を15%にして、Airbnb 公開ページ（1/12〜19・4名）で「(総額−12,000)÷室料合計＝0.85」を読み戻す。金さんに決めてほしいこと：Beds24 のロボット確認とログインを押すこと（約1分）。
 - 004・order-004-20261221-1205-004-finalday-nishi-allocation・金さん待ち・3項目とも、このPCで進められる所まで済んだ。(1) ラハイナ：L-017 以降は未発行。期限が 12/22 までの残りのうち、L-009 のチラシ PDF を作り Drive に置いた。L-010（Instagram 投稿）・L-011②b（Beds24 ログイン）・L-011③（サイト）は金さんの承認・操作が要る。(2) ゲスト自動返信 12/24 まと・期限2026-12-21 17:00（L-010）／2026-12-22 17:00（L-011）／2026-12-22 22:08（Stripe 本人確認）・次:①金さんの返事（Instagram 投稿・チラシ印刷）で実行 ②Apps Script の実行数画面で 12/22 09:22 の generateDailyDigest がどのプロジェクト・アカウントで動いたかを見る（民泊 GAS の持ち主アカウントで）③12/24 朝に work\guest-test-1224-extract.mjs 2026-12-2
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
@@ -221,7 +221,7 @@
 - 004・tm-stop-old-0926・進行中・手順1〜3・5を実測で記録した（止める対象は既に終了済み・予約0件のため停止なし）。手順6の台帳記入と REPORT.md・DONE.txt が未着手。・期限2026-12-03 12:00（TM様への送信は 000 のまとめ役が午前中予定）・次:台帳（1-aTeXKH…）の TM様の行に経過を足して LEDGER.md を書き、REPORT.md と DONE.txt を書く。
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・tools・停止・最終更新 12/09 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・usage-beat・停止・最終更新 12/21 13:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・usage-beat・停止・最終更新 12/21 14:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-0128・停止・最終更新 12/03 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-2011・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_tmp・停止・最終更新 12/10 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

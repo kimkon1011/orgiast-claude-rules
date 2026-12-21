@@ -420,7 +420,7 @@ export async function validatePinnedParent(token, state, key, parentId, { get = 
  * @param {string} [namePrefix=''] - 既存フォルダを使えない場合、ファイル名に付ける前置詞（例: "subdir__"）。空でなければフォルダ検索を省く。
  * @param {object} [deps] - テスト用依存注入。{ driveApiFn, ensureKimEditorFn, appendLogFn }
  */
-export async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates, dataLabel, namePrefix = '', { driveApiFn = driveApi, ensureKimEditorFn = ensureKimEditor, appendLogFn = appendLog } = {}) {
+export async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates, dataLabel, namePrefix = '', { driveApiFn = driveApi, ensureKimEditorFn = ensureKimEditor, appendLogFn = appendLog, onStateChange = () => {} } = {}) {
   const MAX_SIZE = 100 * 1024 * 1024; // 100MB
   if (!existsSync(localDir)) return;
   for (const name of readdirSync(localDir)) {
@@ -513,6 +513,7 @@ export async function syncData011Tree(token, parentDriveId, localDir, remotePref
         appendLogFn(`${dataLabel}: ensureKimEditor(${relKey}) 失敗 ${e.message}`);
       }
       state[relKey] = { hash: digest, fileId: resolved.fileId, lastSync: new Date().toISOString() };
+      if (resolved.created) { try { onStateChange(state); } catch (e) { appendLogFn(`${dataLabel}: onStateChange 失敗 ${e.message}`); } }
     } catch (error) {
       unuploaded.push({ path: relKey, reason: `失敗: ${error.message}` });
     }
@@ -692,7 +693,7 @@ async function main() {
 
   // --selftest: 除外ルールの単体確認
   if (args.selftest) {
-    selftest();
+    await selftest();
     return;
   }
 
@@ -759,8 +760,11 @@ async function runData011Sync(pc) {
   const state = loadData011State(pc);
   const unuploaded = [];
   const duplicates = [];
-  await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName, namePrefix);
-  saveData011State(pc, state);
+  try {
+    await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName, namePrefix, { onStateChange: () => saveData011State(pc, state) });
+  } finally {
+    saveData011State(pc, state);
+  }
   const syncedCount = Object.keys(state).length;
   // unuploaded.md を出力
   let unuploadedBody = `# ${remoteName} 未アップ\n\n`;
@@ -780,7 +784,7 @@ async function runData011Sync(pc) {
 
 // ── セルフテスト ───────────────────────────────────────────────
 
-function selftest() {
+async function selftest() {
   let passed = 0;
   let failed = 0;
   function check(ok, msg) { if (ok) { passed++; console.log(`PASS: ${msg}`); } else { failed++; console.log(`FAIL: ${msg}`); } }
@@ -965,6 +969,81 @@ function selftest() {
       failed++;
       console.log(`FAIL: refreshSummaryHeader テスト例外: ${e.message}`);
       try { rmSync(tmp, { recursive: true, force: true }); } catch {}
+    }
+  })();
+
+  // ── onStateChange テスト ──
+  await (async function testOnStateChange() {
+    const tmp = mkdtempSync(join(tmpdir(), 'gbreports-onstate-'));
+    try {
+      // Test A: onStateChange is called when a new file is created
+      writeFileSync(join(tmp, 'alpha.txt'), 'content alpha', 'utf8');
+
+      let callIdx = 0;
+      const stateA = {};
+      const onStateChangeCallsA = [];
+      const mockDriveA = async (token, url, opts) => {
+        callIdx++;
+        if (opts.method === 'GET') {
+          return { json: () => ({ files: [] }) };
+        }
+        // POST or PATCH
+        return { json: () => ({ id: `mock-id-${callIdx}`, name: 'alpha.txt' }) };
+      };
+
+      await syncData011Tree('mock-token', 'mock-parent', tmp, '', stateA, [], [], 'test-label', '', {
+        driveApiFn: mockDriveA,
+        ensureKimEditorFn: async () => {},
+        appendLogFn: () => {},
+        onStateChange: (s) => { onStateChangeCallsA.push(JSON.parse(JSON.stringify(s))); },
+      });
+
+      check(onStateChangeCallsA.length === 1, 'onStateChange: 新規作成で1回呼ばれる');
+      check(stateA['alpha.txt']?.fileId !== undefined, `onStateChange: stateにfileIdが保存される (${stateA['alpha.txt']?.fileId})`);
+      check(onStateChangeCallsA[0]?.['alpha.txt']?.fileId === stateA['alpha.txt']?.fileId,
+        'onStateChange: コールバックに最新stateが渡される');
+    } catch (e) {
+      failed++;
+      console.log(`FAIL: onStateChange テストA例外: ${e.message}`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+
+    // Test B: exception for second file — first file's state preserved
+    const tmpB = mkdtempSync(join(tmpdir(), 'gbreports-onstate-b-'));
+    try {
+      writeFileSync(join(tmpB, 'first.txt'), 'content first', 'utf8');
+      writeFileSync(join(tmpB, 'second.txt'), 'content second', 'utf8');
+
+      const stateB = {};
+      const onStateChangeCallsB = [];
+      let bCallIdx = 0;
+      const mockDriveB = async (token, url, opts) => {
+        bCallIdx++;
+        // First file: GET (search) → POST (create) both succeed
+        if (bCallIdx <= 2) {
+          if (opts.method === 'GET') return { json: () => ({ files: [] }) };
+          return { json: () => ({ id: 'mock-id-b1', name: 'first.txt' }) };
+        }
+        // Second file: throw on any call
+        throw new Error('Test exception for second file');
+      };
+
+      await syncData011Tree('mock-token', 'mock-parent', tmpB, '', stateB, [], [], 'test-label-b', '', {
+        driveApiFn: mockDriveB,
+        ensureKimEditorFn: async () => {},
+        appendLogFn: () => {},
+        onStateChange: (s) => { onStateChangeCallsB.push(JSON.parse(JSON.stringify(s))); },
+      });
+
+      check(onStateChangeCallsB.length === 1, 'onStateChange B: 最初のファイルのみonStateChangeが呼ばれる');
+      check(stateB['first.txt']?.fileId === 'mock-id-b1', `onStateChange B: 最初のファイルのfileIdがstateに残る (${stateB['first.txt']?.fileId})`);
+      check(stateB['second.txt'] === undefined, 'onStateChange B: 失敗したファイルのstateは存在しない');
+    } catch (e) {
+      failed++;
+      console.log(`FAIL: onStateChange テストB例外: ${e.message}`);
+    } finally {
+      rmSync(tmpB, { recursive: true, force: true });
     }
   })();
 

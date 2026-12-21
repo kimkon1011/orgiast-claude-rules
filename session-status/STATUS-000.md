@@ -1,7 +1,7 @@
-# session-status  PC=000  host=000KIMPC  updated 2026-12-22 05:13 JST
+# session-status  PC=000  host=000KIMPC  updated 2026-12-22 06:13 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\uers\\.claude\\projects", "configDirectory": "C:\\Users\\uers\\
-- 案件数: 908
+- 案件数: 916
 
 - 000・000-backup-hdd・金さん待ち・D:(SAMSUNG HD204UI)不良ブロック多発でDriveバックアップが11/25以降失敗。交換ドライブ購入は承認が必要・期限なし（D:の故障進行中のため早期推奨）・次:承認後、外付けSSD候補比較→購入→D:業務データ退避→CLAUDE_BACKUP_STAGING/LOCAL_DIRを新ドライブへ切替→バックアップ成功を読み戻し。PR#3285(通知改善)のマージ確認
 - 000・014-codex-check・進行中（014DELL の返信待ち）・夜間推奨「014DELL Codex停止原因調査・修復」を014本体へ fleet-mail で照会済み（mail-1796291407730-b2186b94、12/3 18:5x 送信）。000 から見た 014 の 12/3 18:17 ビーコンには auth:codex / cmd:codex の失敗が無い。・期限2026-12-04 18:00（次の確認 12/4 09:00）・次:014 の返信を auto-progress が自動確認。返信で「停止なし／上限」なら追いかけ台帳 014-codex-stop-check を完了報告済みに、停止継続なら 014 上の修復結果を確認。
@@ -30,7 +30,7 @@
 - 000・better-place-recurring-1203-000-check・停止・最終更新 12/03 10:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・better-place-register-1203・停止・最終更新 12/03 10:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・better-place-register-1203-000-check・停止・最終更新 12/03 10:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・board-cache・停止・最終更新 12/22 05:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・board-cache・停止・最終更新 12/22 06:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・browser-profiles・停止・最終更新 12/18 09:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・cafe-app-issues-0110・停止・最終更新 12/03 07:50、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・cafe-app-issues-0205・停止・最終更新 12/03 03:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -57,7 +57,7 @@
 - 000・fdl-draft-0110・停止・最終更新 12/03 03:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・fleet-chase-oldest-1203・停止・最古の受信債務3件のうち、7311（本番GAS切替）は金さんの判断待ち（kim-inbox ki-20261203030035-03f3、台帳は 12/10 まで保留）。5908f679 と 8120 は作業済みなのに、台帳の判定不具合で閉じない。取り下げ（--cancel）は金さんの操作だけなので使わない。Codex は 16:22 JST まで上限中。・期限なし（作業済み債務の表示を消すだけ。実害は毎セッションの表示ノイズ）・次:Codex の上限が明けたら（12/03 16:22 JST 以降）、Downloads/codex-briefs/fleet-chase-inbound-false-blocker.md を codex-do に渡す。マージ後の次の --check で2件が自動で完了になったかを読み戻す。
 - 000・folia-sato-dm-1127・停止・最終更新 11/27 07:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・followup-ledger・停止・最終更新 12/22 04:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・followup-ledger・停止・最終更新 12/22 05:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・freee-reauth-db-1125・金さん待ち・最終更新 11/25 11:07、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 000・furukawa-rca-1127・停止・最終更新 11/27 20:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・furukawa-signed・金さん待ち・署名PDFの確認とDrive保存（ID 1Whjc1XOY3ODbv70xnRATrJETBoIsm9GG）は完了。chat 307へのお礼は送信前整合性チェックで停止（AI注記を外す最新指示との食い違い・他PC/予約送信の照合不能）・期限なし（陳述書の提出期限には影響しない）・次:お礼文のAI注記を残すか外すかの指示を受けたら、整合性チェックを再実行し、合格後に1通だけ送って読み戻す
@@ -71,7 +71,7 @@
 - 000・fuwa-1716-1130・停止・最終更新 11/30 17:31、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・fuwa-1846-1130・金さん待ち・最終更新 11/30 18:59、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 000・fuwa-1916・停止・最終更新 12/03 01:20、STATUS.mdなし、REPORTあり、run.logあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
-- 000・fuwa-lane・停止・最終更新 12/22 05:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・fuwa-lane・停止・最終更新 12/22 06:01、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・fuwa-youtube-1128・停止・最終更新 11/28 21:57、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gaprofit-audit-0124・停止・最終更新 12/04 16:32、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・gaprofit-audit-0215・停止・最終更新 12/10 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -190,7 +190,7 @@
 - 000・masuda-sendfix2-1203・停止・最終更新 12/03 12:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・matome-1128-post4・停止・最終更新 11/28 18:15、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・matome-ikkai-1128・完了（2026-12-15 13:55 照合：PR #2957 は 2026-11-28 にマージ済み＝gh pr view で確認。金さん待ちを解除）・PR #2957 の元の CI 失敗2件（fleet-scope 未登録・ONBOARDING サイズ超過）は d55fca73 で解消し手元120件合格。新たに main 由来の時限式テスト tools/followup-ledger.test.mjs「T2 人: 学会事務局の返事」が 2026-11-28 13:11 JST 以降必ず失敗（tools/l・期限2026-11-28 17:09（Codex 復帰時刻）・次:金さんが [CLAUDE-IMPL-OK] を出せば Claude が mock 1行（send に ledger の now を渡す）を直して push。出なければ 17:09 以降に node C:\Users\uers\.claude\nightly-repo\tools\codex-do.mjs --prompt-file C:\Users\uers
-- 000・meeting-homework・進行中・最終更新 12/22 05:04、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
+- 000・meeting-homework・進行中・最終更新 12/22 06:04、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 000・memory-publish-404・金さん待ち・本番 orgiast-memoryserve の全API404（12/4 03:48 誤デプロイ erle1j8dq）。本番の正常版への戻し（vercel promote 25r42r9b2）は金さんの承認待ち（kim-inbox ki-20261204003945-90fc）。配備元は復旧済み、再発防止 PR #3244 は自動マージ待ち。・期限2026-12-05 04:30・次:「はい」なら `vercel promote https://orgiast-memoryserve-25r42r9b2-kimkon-s-projects.vercel.app --scope team_mcDbtkmTnHMubAnspR7qugEY` → 4本のAPIを curl で読み戻し → followup-ledger sync（行 memor
 - 000・memory-publish-404-1204・金さん待ち・memoryserve本番404は別セッションec747691が対応済み（配備元再clone・再発防止マージ済み）。正常版への戻し(vercel promote 25r42r9b2)が kim-inbox ki-20261204003945-90fc で回答待ち・期限2026-12-05 05:00（夜間自動復旧の確認）・次:承認が「はい」なら promote 後に /api/memory?manifest=1 を読み戻す。「いいえ」なら12/5 04時台の夜間ジョブ後に verify を確認
 - 000・memoryserve-404-20261204・停止・最終更新 12/04 12:17、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -480,7 +480,6 @@
 - 000・order-000-20261218-2230-011-kaizen-tm-approval-send-stall-to000-r1・完了・元指示は011が18:28に着手し、検証・設計・事故リスト#102まで済み。000は二重実施しない・期限なし・次:なし（残りは011が12/20 12:00まで）。ふわ向け手順書の Drive 反映だけ011の次の回で確認
 - 000・order-000-20261218-2233-000-kitami-east-nf-transfer・金さん待ち・譲受人をNextForwardへ変える件の調査・REAX/嵐さん/税理士宛の文案を summary-000.md（指示ID 20261218-2233-000-kitami-east-nf-transfer）に記録済み。REAXの進捗はYahoo認証拒否で未確認・期限2026-12-19 12:00 JST・次:決めてほしいこと＝①REAXへ申請停止と変更照会を送るか ②送り元をseisaku-team@にするか ③税理士へ相談を送るか ④嵐さんに税が出る場合NFが負担するか
 - 000・order-000-20261218-2257-000-keyserve-dwd-recovery-takeover・金さん待ち・keyserve 500 の原因は 1Password 認証の鍵不一致（Vercel のトークンと 1Password 側の現在の鍵が食い違い）。Vercel 側は無変更。直すには新しいトークンの発行が必要で、本指示では禁止されている・期限至急（2026-12-18 中）・次:金さんの「発行してよい」を受けたら、000 で op service-account create（Claude-Machine 読み取りのみ・期限なし）→ vercel env の OP_SERVICE_ACCOUNT_TOKEN を差し替え → 再デプロイ → keyserve-status 200・gmail-search・作戦ボード読み取りを確認 →
-- 000・order-000-20261219-0511-000-inbound-keiri-82f7fb・完了・Supabase 一時停止予告は自動通知で返信不要。summary-000.md に記録済み・期限なし・次:なし（anniversary-mail の利用確認は担当 w018 側）
 - 000・order-000-20261219-0620-011-board-rules-haijinbu-1218-to000-r1・完了・元指示は011が実施済み（決まり 案43 R-039/R-040、業務の目次 案46）。000は読み戻して確かめただけ・期限なし・次:なし
 - 000・order-000-20261219-0626-000-inbound-learning-d1fc47・完了・AI廃人部の3件（週刊ニュース第10号・合言葉の案内2件）は部全体への配信で、金さん宛ての質問なし。返信不要と判定し summary-000.md に記入済み。・期限なし・次:なし
 - 000・order-000-20261219-0741-000-inbound-learning-0ac942・完了・対象1件は田中悠樹さんへの返信で金さん宛てではなく、返信不要と判定。summary-000.md に記録済み・期限なし・次:なし
@@ -659,9 +658,17 @@
 - 000・order-000-20261221-1556-000-inbound-learning-b98264・完了・最終更新 12/22 05:00、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 000・order-000-20261221-1626-000-inbound-booth-435ee4・完了・対象1件は自社の白川さんが送った返信（12/24 9:30の打合せ受諾）で、こちらで対応することはない・期限なし・次:なし
 - 000・order-000-20261221-1640-000-delete-staging-and-clear-backlog・金さん待ち・staging 削除は delete-approval-gate が同一セッション内の金さんの許可を要求（中継承認は不可）。滞留は全件の判定済み、判断事項は kim-inbox ask 2件・期限内容証明カード登録 2026-12-21 21:34／滞留の判断 2026-12-22 09:00・次:金さんが「削除して」と回答したら staging を削除し C: 空きを実測。PR #4369・#4377 の CI 結果を確認（自動マージ）、#4377 マージ後に ClaudeDailyDriveBackup を再有効化。社内返信案（waki・河本・倉庫）を事実確認して送る
+- 000・order-000-20261221-1641-000-inbound-event-56038b・完了・最終更新 12/22 05:17、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 000・order-000-20261221-1641-000-inbound-keiri-e522f5・完了・2件とも確認済み。項目1は返信案を作成（早朝のため未送信、追いかけ台帳で始業後に送信）、項目2は記録のみ・期限2026-12-22 12:00・次:12/22 9時以降に河本さんへ返信を送る（summary-000.md の e522f5 単独起動分の本文）
+- 000・order-000-20261221-1656-000-inbound-event-3453ef・完了・受信4件はすべて対応済み、または自社スタッフの送信で、追加の対応は不要と確認した・期限なし・次:なし（KCT のお礼MTGの日程が決まるかは、担当の 008 が追う）
 - 000・order-000-20261221-1708-000-board-unification-complete-by-1222-1200・進行中・①凍結検査（PR #4382 着地・実PR試験 #4385 で停止を確認）と④写し（非公開リポジトリへ11タブ・行数一致）は完了。②③の R 行登録は 018 の代行待ち、⑤は 018 の振り分け資料待ち。PR #4387（写し先の非公開化）は着地待ち。・期限2026-12-22 12:00 JST・次:12/22 05:40 に再開タスク OrgiastBoardUnifyResume1222 が gb-reports/order-000-20261222-0540-board-unify-resume で起動し、#4387 着地確認→OrgiastBoardSnapshot を有効化、018 の登録分を照合→移行済み注記PR、⑤の B/C 注記を適用、0
 - 000・order-000-20261221-1717-000-rule-register-008-autorestart・完了・R-051（011が取下げ前に登録済み）を000で照合し正とした。列Eに000の確認を追記、summary-000に記録済み・期限2026-12-22 12:00（達成済み）・次:なし（決まりタブ見出しの「書き手: 011」表記の扱いは別指示待ち）
+- 000・order-000-20261221-1726-000-inbound-keiri-c52866・完了・振込4件はすべて12/21に金さん本人が実行し、受付済みを確認した（Grok Bot chat 781）・期限なし・次:なし（dotの同件タスクを閉じる件は kim-inbox ki-20261221202913-cb46 に記録）
+- 000・order-000-20261221-1741-000-inbound-keiri-af3dea・完了・PayPay銀行の振込受付通知3件はどれも実行済み。承認待ち・返信の必要なし・期限なし・次:なし
+- 000・order-000-20261221-1756-000-inbound-keiri-568937・完了・最終更新 12/22 05:38、STATUS.mdなし、DONEあり・期限なし・次:なし
+- 000・order-000-20261221-1811-000-inbound-keiri-e44683・完了・PayPay振込通知2件は、12/21に金さんが実行済みのラハイナ10件振込の9件目・10件目。承認待ちはない・期限なし・次:なし（dot がラハイナ10件を再準備しないよう止める必要あり。summary-000.md 参照）
+- 000・order-000-20261221-1841-000-inbound-keiri-9c946f・金さん待ち・河本さんへの定例会議（水曜12時）確定返事は下書き済み・早朝のため未送信。契約書の共有追加（河本さんの個人Gmail）は権限変更で金さんの承認が必要・期限2026-12-22 11:00（12/23 水曜の定例に間に合わせるため）・次:12/22 9時以降に reply-kawamoto-meeting.txt を画像注記つき pre-send-reply-check に通して送信し、カレンダー「ラハイナ」を水曜12時へ移す。金さん待ち＝契約書5件を河本さんの個人Gmailに閲覧権限で共有してよいか
+- 000・order-000-20261221-1856-000-inbound-keiri-50e5f2・金さん待ち・契約書5通を河本さんの Gmail に共有する権限変更は金さんの承認が必要（kim-inbox ki-20261221210443-1e34）・期限2026-12-23 18:00・次:承認後に5通を teppei.k.0521@gmail.com へ閲覧（コメント可）で共有し、読み戻してから LINE で河本さんへ通知。定例支払いの一覧が届いたら支払い台帳へ反映
 - 000・order-000-20261221-2015-000-delete-staging-followup・金さん待ち・staging 削除を delete-approval-gate が停止（同一セッション内の本人発言が必要。Beeper 16:34 の承認は実在するがゲート対象外）・期限なし（C: 空き 9.44GB で即停止の危険はなし）・次:金さんが 000 のセッションに「C:\Users\uers\claude-backups\.claude-backup-staging を削除して」と書いたら削除→C:空き実測→ClaudeDailyDriveBackup 再有効化
 - 000・order-000-20261221-2100-000-backlog-watch-usage・完了・order-backlog-watch に usage-<PC>.md の60分以上停止の検知を追加。PR #4402 が main に着地（e45cfcec5）、テスト21件成功、summary-000.md に報告済み・期限なし・次:なし（作業ツリー C:\Users\uers\.claude\wt-backlog-usage は着地済みブランチの写し。片付けてよい）
 - 000・order-000-20261221-2100-000-bell-1222-gate・完了・SMN検品・FOLIO配達完了の反映と読み戻し済み、MAC追跡行を登録・期限2026-12-23 18:00・次:12/23 16:30 MAC 4375-7374-1603 の配達完了を確認（台帳 261224MAC-arrival-check-1223）
@@ -677,7 +684,8 @@
 - 000・order-000-20261221-2330-000-delete-staging-followup5・金さん待ち・staging の削除は、delete-approval-gate が000セッション内の金さん本人の許可を要求しているため止まっている（中継の承認は対象外で、迂回しない）。ほかの項目は 23:4x に実測し、summary-000 に両方の指示IDで記録済み・期限なし（C: 空き 8.72GB・23:4x 実測）・次:金さんが000のセッションに「C:\Users\uers\claude-backups\.claude-backup-staging を削除して」と書いたら、削除 → C: の空きを実測 → ClaudeDailyDriveBackup を再有効化
 - 000・order-000-20261222-0000-000-delete-staging-followup6・金さん待ち・staging 削除は delete-approval-gate が000セッション内の金さん本人の許可を要求（Drive order・ふわの追いかけは対象外・迂回しない）。ふわが「記録なし」と見た原因は Drive 上の summary-000.md が 12/21 17:47 から更新されていなかったこと（DriveFS 同期がリソース不足で失敗し続けて・期限なし（C: 空き 8.6GB・00:2x 実測）・次:金さんが000のセッションに「C:\Users\uers\claude-backups\.claude-backup-staging を削除して」と書いたら、削除 → C: 空きの実測 → ClaudeDailyDriveBackup の再有効化 → OrgiastGbReportsDriveSync の回復確認
 - 000・order-000-20261222-0030-000-delete-staging-followup7・金さん待ち・staging 削除は delete-approval-gate が000セッション内の金さん本人の削除許可を要求（7回目も同じ）。結果は summary-000.md に記録し Drive へ API で反映済み（00:56 JST・1,361,840B）・期限なし・次:金さんが000セッションに「C:\Users\uers\claude-backups\.claude-backup-staging を削除して」と書いたら、削除→C:空き実測→ClaudeDailyDriveBackup 再有効化
-- 000・order-000-20261222-0540-board-unify-resume・停止・最終更新 12/21 22:37、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・order-000-20261222-0540-board-unify-resume・進行中・④写し完了・有効化、③目次の引用残り0、②R行71件照合（合格66・保留5を018へ差し戻し）、注記PR #4407 CI中。⑤のDeepSeek分B/Cは抜き取りで誤り5件のため再分類中（独立プロセス work\reclass-batch.pid、分類の時間上限で約1時間）。・期限2026-12-22 12:00 JST・次:07:40 に予約タスク OrgiastBoardUnifyFinal1222 が gb-reports/order-000-20261222-0740-board-unify-final/prompt.txt で起動し、#4407 着地確認→再分類の抜き取り→B/C注記PR→ONBOARDING範囲6行→018/011の新R行照合→09:00/12:00記
+- 000・order-000-20261222-0740-board-unify-final・停止・最終更新 12/22 06:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・order-000-nonexistent-parsecheck・停止・最終更新 12/17 21:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・order-000-trust-test-20261218・停止・最終更新 12/18 13:05、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・parallel-start-0123・停止・最終更新 12/03 01:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -883,11 +891,11 @@
 - 000・ucs-freee-1124・停止・最終更新 11/24 10:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・ueno-satake-1130・停止・最終更新 11/30 08:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・unreplied-audit-1128・停止・最終更新 11/28 21:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・unsent-ledger・停止・最終更新 12/22 04:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・unsent-ledger・停止・最終更新 12/22 05:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・unsent-mail-discord-1126・進行中（PR の自動マージ待ち）・2回目の Codex 実行で実装を仕上げた。テスト5件合格、export 113件。PR #2797（kimkon1011/orgiast-claude-rules）は OPEN・auto-merge 有効・期限2026-11-26 18:00・次:PR #2797 のマージを gh で読み戻す → register-unsent-ledger.ps1 を実行して毎時タスクを schtasks で読み戻す → discord-appointment-capture --backfill --days 14 を実行して backfill-14d.md を出す
-- 000・usage-beat・停止・最終更新 12/22 05:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・usage-beat・停止・最終更新 12/22 06:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・wait-stall-1201・停止・最終更新 12/03 10:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・watch-heartbeat・停止・最終更新 12/22 04:46、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・watch-heartbeat・停止・最終更新 12/22 06:16、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・weekly-3oku-1130・進行中・数字取得（委譲先AI）・打ち手進捗・東邦鋼業試算表の調査を並行実行中・期限2026-11-30 当日中・次:3件の結果を集めて REPORT.md と DONE.txt を書く
 - 000・weekly-bot-cron-1205・金さん待ち・週次経営指示の停止原因（11/30 GitHub支払い失敗）は12/1に復旧済み。配信先が kim の Discord DM のままでルールと矛盾するため、変更可否を kim-inbox ki-20261204201306-58fc で質問中・期限2026-12-07 14:30 JST（再開確認）・次:12/7 14:30 JST に weekly.yml の schedule 実行結果を確認（台帳 weekly-bot-1207-resume）。金さんが「はい」なら配信先を受信箱へ変える修正を Codex に依頼
 - 000・wt-rules-b1204・停止・最終更新 12/04 00:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -900,7 +908,7 @@
 - 000・_copy-sawayama-1201・停止・最終更新 12/01 03:54、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_crypto-profile・停止・最終更新 12/10 10:34、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_discord-sato-raw-1123・停止・最終更新 11/21 21:28、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 000・_drive-sync・停止・最終更新 12/22 05:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 000・_drive-sync・停止・最終更新 12/22 06:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_handoff-r28-1127・停止・最終更新 11/27 09:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_handoff-roudou-1123・停止・最終更新 11/23 14:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 000・_xfer-rule-seiri-1952・停止・最終更新 12/02 19:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

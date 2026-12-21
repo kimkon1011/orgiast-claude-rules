@@ -5233,6 +5233,7 @@ Codex実装、Claude設計・指示・レビュー・検証、追加費用ゼロ
 **🔴 安いAIの利用状況（PC×Claudeアカウント×AI×契約アカウント）はクラウド台帳の「PCログイン」「クラウド契約」タブを正本とし、`fleet-sheet-report` が全PCから自動記録する。鍵の追加・差し替え時は `config/ai-key-owners.json` に鍵末尾4文字と契約アカウントを追記する。**
 **🔴 Claudeだけで実装しない・従量課金でClaude Codeを動かさない。直接実装・大きなインラインプログラム・実装サブエージェントはモデルを問わずdeny。解除はuserの [CLAUDE-IMPL-OK] による常時許可（無期限・解除はkimの許可ファイル削除だけ）、overrideファイル・自動解除は廃止。APIキー/Consoleログインは api-billing-guard が全ツールを止め、[API-BILLING-OK] は60分限定。全アカウントGmail領収書を毎日集計（§2.8.5）、kim への報告経路は §1.1 に従う。必須hook欠落は hook-selfcheck が修復。**
 ### 1.18.2 Grok Bot にブラウザ実操作を委譲
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 Claude Code・Codex・安いLLMは**APIがあるものしか触れない**。
 ### 1.18.4 着手前のレーン生存確認と「体制不備を先に直す」原則
 - Fable（および Opus）の担当は設計・タスク分解・指示・レビュー・検証だけ。
@@ -5286,6 +5287,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 
 ## 出典: repo/docs/mission.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-230867538f6bb7d0"></a>
 <!-- rule-block:230867538f6bb7d0 -->
 # オージャスト Claude Code の基本理念（kim 2026-11-06）
@@ -5340,6 +5342,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 
 ## 出典: repo/tools/claude-md-preferences.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 354531b89337e707](#rule-354531b89337e707)
 
 参照: [共通項目 b4dbb335c48d822e](#rule-b4dbb335c48d822e)
@@ -5540,6 +5543,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 
 ## 出典: repo/rules/ai-ops-playbook.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ec297fca02785720"></a>
 <!-- rule-block:ec297fca02785720 -->
 # AI運用プレイブック
@@ -5703,6 +5707,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-0ecd0d982f5bc926"></a>
 <!-- rule-block:0ecd0d982f5bc926 -->
 ## AI廃人部 週次取り込み 2026-10-25（JST）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ae3a4ed7dd362eff"></a>
@@ -5713,11 +5718,13 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-48754b4670341d6c"></a>
 <!-- rule-block:48754b4670341d6c -->
 ### 運用ルールの改善候補
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2df6553fb0e3e085"></a>
 <!-- rule-block:2df6553fb0e3e085 -->
 #### 平文で保存された秘密情報の安全な洗い出し
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-078b899e46ce7e7f"></a>
@@ -5730,6 +5737,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-b30f0e0a2cbef42b"></a>
 <!-- rule-block:b30f0e0a2cbef42b -->
 #### 修正版を適用する前の4段階テスト
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a3b0e534bf66fea9"></a>
@@ -5742,6 +5750,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-00c31c3803ae4b7c"></a>
 <!-- rule-block:00c31c3803ae4b7c -->
 #### 生成音声の不自然さを減らす速度調整
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-dc6b70da173cf37b"></a>
@@ -5754,6 +5763,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-aa0f7831c0e97572"></a>
 <!-- rule-block:aa0f7831c0e97572 -->
 #### 失敗時の損失の大きさで決めるモデルの使い分け
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-13b6758a9d438821"></a>
@@ -5766,6 +5776,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-4da122637fc55bce"></a>
 <!-- rule-block:4da122637fc55bce -->
 #### 取引先への安全確認に使う報告表の自動作成
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-64f052655d24b988"></a>
@@ -5778,6 +5789,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-8c52d46fc5c46341"></a>
 <!-- rule-block:8c52d46fc5c46341 -->
 #### 指示の改善では「仕事の知識」と「進め方の癖」を分けて整理する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1a878652e440ce9f"></a>
@@ -5790,6 +5802,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-f82a72da2c75faac"></a>
 <!-- rule-block:f82a72da2c75faac -->
 #### 指示文の書き換え前に同一作業で新旧を比較確認する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-110806802d3971a6"></a>
@@ -5802,6 +5815,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-cd9bb871659ab499"></a>
 <!-- rule-block:cd9bb871659ab499 -->
 #### プロの着眼点と外部検証基準を問い返させて依頼文を磨く
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d4216e64f97c6703"></a>
@@ -5814,6 +5828,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-304826aa0a0b74ac"></a>
 <!-- rule-block:304826aa0a0b74ac -->
 #### 過去の失敗例と引っかけ問題を混ぜた模擬試験で精度を測る
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8553fe97fd4c8634"></a>
@@ -5826,6 +5841,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-c103972e3add7a13"></a>
 <!-- rule-block:c103972e3add7a13 -->
 #### システム更新前に主要機能の検査項目を自動作成して前後で検証する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3bc077e3ac42464d"></a>
@@ -5838,6 +5854,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-d15018fd1b6c6283"></a>
 <!-- rule-block:d15018fd1b6c6283 -->
 #### 外部連携の認証が通らない時はウェブ画面で先に接続する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-fefed3b885f0011f"></a>
@@ -5850,6 +5867,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-c928cd306da9da39"></a>
 <!-- rule-block:c928cd306da9da39 -->
 #### 作業が途中で詰まったら新しい会話で進捗の手順書を作らせる
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9b0d786b19e3441c"></a>
@@ -5862,6 +5880,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-a09eec413e058593"></a>
 <!-- rule-block:a09eec413e058593 -->
 #### AIの検査役には引っかけ問題を混ぜて誤検知を防ぐ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a0ed59798b4ad353"></a>
@@ -5874,6 +5893,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-f328e8c8dd0cae39"></a>
 <!-- rule-block:f328e8c8dd0cae39 -->
 #### 複数のAI作業を同時に動かす時は作業場所を分ける
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0e24149205849910"></a>
@@ -5886,6 +5906,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-7d932288dc3262ca"></a>
 <!-- rule-block:7d932288dc3262ca -->
 #### AIに画面を撮影させる回数を減らして通信量を削る
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-eebe2e9d6d3b3d7b"></a>
@@ -5910,6 +5931,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-cf9e0d974de581e0"></a>
 <!-- rule-block:cf9e0d974de581e0 -->
 #### 過去の案件から抜き出した固定テストによる改善効果の測定
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6bdab4a817ffb56f"></a>
@@ -5934,6 +5956,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-214bb9a1475ad142"></a>
 <!-- rule-block:214bb9a1475ad142 -->
 #### ゼロからの自作を避けて実績ある既存基盤を拡張する手法
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-52102a2fb30d33b9"></a>
@@ -5946,6 +5969,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-5d73fef95c077465"></a>
 <!-- rule-block:5d73fef95c077465 -->
 #### パスキーや物理鍵による生成AIアカウントの乗っ取り対策
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ac23ee450b03b630"></a>
@@ -5958,6 +5982,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-cc9107dd9a45f9bb"></a>
 <!-- rule-block:cc9107dd9a45f9bb -->
 #### 多数の作業を並行して進めるときは本番反映前に自分の変更だけか点検する
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c531f296f2eb2f89"></a>
@@ -5970,6 +5995,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-b072256dea0c8c4c"></a>
 <!-- rule-block:b072256dea0c8c4c -->
 #### バックアップは保存完了だけでなく元通り復元できるかまで確認する
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-16caf303714af072"></a>
@@ -5982,6 +6008,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-0a1bd3f558d5f601"></a>
 <!-- rule-block:0a1bd3f558d5f601 -->
 #### フォルダ分けをやめて日付と内容のファイル名で管理する
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1a434ee3f8bb2be5"></a>
@@ -5994,6 +6021,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-00d14ed0736358de"></a>
 <!-- rule-block:00d14ed0736358de -->
 #### 複数作業の報告先となる司令塔を一つに固定する
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-92b7bdb5c29420af"></a>
@@ -6006,6 +6034,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-fea46c252feb34bd"></a>
 <!-- rule-block:fea46c252feb34bd -->
 #### 自動作業の書き込み先を特定のフォルダだけに制限する
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f530f1f34e4978f2"></a>
@@ -6018,6 +6047,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-8d8a0e0c279b0a31"></a>
 <!-- rule-block:8d8a0e0c279b0a31 -->
 #### リンクの生存確認は成功判定だけでなく最終転送先まで照合する
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8749366e36ed5c9a"></a>
@@ -6030,6 +6060,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-87886d41a08bedfd"></a>
 <!-- rule-block:87886d41a08bedfd -->
 #### 難しい交渉や面談の事前練習
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a67a0eb6d86b160f"></a>
@@ -6042,6 +6073,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-53b90da6a677aead"></a>
 <!-- rule-block:53b90da6a677aead -->
 #### 禁止ルールで縛らず、判断の基準と型定義で伝える
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4eebce1ab196253e"></a>
@@ -6054,6 +6086,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-47a072333a8bf99f"></a>
 <!-- rule-block:47a072333a8bf99f -->
 #### 指示書を文章で書く代わりに動くコードや採点基準を渡す
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d709b4664488eaca"></a>
@@ -6066,6 +6099,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-3ba435f6e027c5ea"></a>
 <!-- rule-block:3ba435f6e027c5ea -->
 #### 高性能な頭脳役には作業指示だけでなく盲点の指摘を求める
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-36a0766571dbda12"></a>
@@ -6078,6 +6112,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-4606d9808568ac7f"></a>
 <!-- rule-block:4606d9808568ac7f -->
 #### 人間向けではなく機械が操作・点検しやすい開発基盤を選ぶ
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-cd0c2449a36031b0"></a>
@@ -6090,6 +6125,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-8b6bf9e72a09aa30"></a>
 <!-- rule-block:8b6bf9e72a09aa30 -->
 #### 検査ルールの追加しすぎを防ぐ2系統分け
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b660261b5da6ab2d"></a>
@@ -6102,6 +6138,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-f3e71e4f17c4cf0e"></a>
 <!-- rule-block:f3e71e4f17c4cf0e -->
 #### 新しい作業を始める前の過去記録検索
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-aac3906aadeec35b"></a>
@@ -6114,6 +6151,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-7ad86e548255b088"></a>
 <!-- rule-block:7ad86e548255b088 -->
 #### 合格が続いたときの採点基準引き上げルール
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-101a2e162d74418b"></a>
@@ -6126,6 +6164,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-56cd7a3f6197161a"></a>
 <!-- rule-block:56cd7a3f6197161a -->
 #### 1つの会話内で役割を順に切り替えて作業精度を高める
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-09fd7cc82f300ad6"></a>
@@ -6138,6 +6177,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-94e0df075b86e64c"></a>
 <!-- rule-block:94e0df075b86e64c -->
 #### システムの仕組みはAIと人が全体を把握できる範囲に留める
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6b262b7889f87472"></a>
@@ -6150,6 +6190,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-486635468a038680"></a>
 <!-- rule-block:486635468a038680 -->
 #### AIの提案速度に合わせた人間の判断権限と担当範囲の設計
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-60fdbc8f5c7021fa"></a>
@@ -6162,6 +6203,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-09a5b8351533f31f"></a>
 <!-- rule-block:09a5b8351533f31f -->
 #### 過去の記録に日付付きの変更メモを残してAIの誤指摘を防ぐ方法
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f94d8b4dd168354d"></a>
@@ -6174,6 +6216,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-b4536e1d6d9055e4"></a>
 <!-- rule-block:b4536e1d6d9055e4 -->
 #### 着手前に自分の見落としや盲点を質問させる
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d67ea3ed822901a4"></a>
@@ -6210,6 +6253,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-f5a742ceac5b029b"></a>
 <!-- rule-block:f5a742ceac5b029b -->
 #### 業務の効率化案を3つの時間軸に分けて優先順位をつける
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-78f4d1ff00ffd8eb"></a>
@@ -6222,11 +6266,13 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-0c8818bc2404c2a9"></a>
 <!-- rule-block:0c8818bc2404c2a9 -->
 ### 道具・自動化の改善案
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-be14fe2377767d51"></a>
 <!-- rule-block:be14fe2377767d51 -->
 #### 定額制サービスの利用量を従量料金に換算して表示する仕組み
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ba1cd1e795b3cc56"></a>
@@ -6239,6 +6285,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-06dd8d817331475d"></a>
 <!-- rule-block:06dd8d817331475d -->
 #### 連絡アプリからパソコンの遠隔接続を復旧させる仕組み
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-77da7090cd525f7f"></a>
@@ -6281,6 +6328,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-c58c4601ad12fcde"></a>
 <!-- rule-block:c58c4601ad12fcde -->
 #### 会話の途中で思考の深さを変更してキャッシュを失うのを防ぐ
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d9e993665139020f"></a>
@@ -6329,6 +6377,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-bc0cbfe50dc62322"></a>
 <!-- rule-block:bc0cbfe50dc62322 -->
 ## AI廃人部 週次取り込み 2026-10-30（JST）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 ae3a4ed7dd362eff](#rule-ae3a4ed7dd362eff)
@@ -6410,6 +6459,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-7706893e2a265c31"></a>
 <!-- rule-block:7706893e2a265c31 -->
 #### 手本となる設定資料から自社の不足箇所を洗い出す
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e562ad03b71c7a8c"></a>
@@ -6446,6 +6496,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-5ca53eb556635c12"></a>
 <!-- rule-block:5ca53eb556635c12 -->
 ### 学びとして記録する候補
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-15f1bd893136813d"></a>
@@ -6463,6 +6514,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-dcbb9b5caf54a1a6"></a>
 <!-- rule-block:dcbb9b5caf54a1a6 -->
 ## AI廃人部 週次取り込み 2026-11-01（JST）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 ae3a4ed7dd362eff](#rule-ae3a4ed7dd362eff)
@@ -6484,6 +6536,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-d534018c531163d1"></a>
 <!-- rule-block:d534018c531163d1 -->
 ## AI廃人部 週次取り込み 2026-11-03（JST）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 ae3a4ed7dd362eff](#rule-ae3a4ed7dd362eff)
@@ -6505,6 +6558,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-cde456df323ae3c7"></a>
 <!-- rule-block:cde456df323ae3c7 -->
 #### 過去の送信メールを分析したまとめ資料を参照させて自分らしい返信文を作る
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9a1f7a2287b0a442"></a>
@@ -6529,6 +6583,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-b6bfe1f42823c24f"></a>
 <!-- rule-block:b6bfe1f42823c24f -->
 ## AI廃人部 週次取り込み 2026-11-08（JST）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 ae3a4ed7dd362eff](#rule-ae3a4ed7dd362eff)
@@ -6564,6 +6619,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-51134de2c4c7bd9e"></a>
 <!-- rule-block:51134de2c4c7bd9e -->
 #### AIツールでブラウザ操作が失敗した際に公式接続モジュールを追加して復旧させる仕組み
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a04d2c755f127e81"></a>
@@ -6576,6 +6632,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-2225dce757c60436"></a>
 <!-- rule-block:2225dce757c60436 -->
 ## AI廃人部 週次取り込み 2026-11-15（JST）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 ae3a4ed7dd362eff](#rule-ae3a4ed7dd362eff)
@@ -6609,6 +6666,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-0ee1c63c26971423"></a>
 <!-- rule-block:0ee1c63c26971423 -->
 #### 多数の内部機能を隠し単一の検索窓に統合する社内システム設計
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-77ad4e5edb218713"></a>
@@ -6661,6 +6719,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-798ebcb972372919"></a>
 <!-- rule-block:798ebcb972372919 -->
 #### 詳細なウェブ報告書に1枚の要約資料を添える自動作成の仕組み
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d7ce2ec733a13bf2"></a>
@@ -6673,6 +6732,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-40f853a084779b87"></a>
 <!-- rule-block:40f853a084779b87 -->
 ## AI廃人部 週次取り込み 2026-11-29（JST）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 ae3a4ed7dd362eff](#rule-ae3a4ed7dd362eff)
@@ -6682,6 +6742,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 <a id="rule-af3beb5ba7d61cfc"></a>
 <!-- rule-block:af3beb5ba7d61cfc -->
 #### 画面遅延をデータベース集計で高速化
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-519b92c795e46f7f"></a>
@@ -6694,6 +6755,7 @@ user にとっての究極の生産性の向上。最小限の user の手間・
 
 ## 出典: repo/rules/ai-unified-ledger.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-eb059d5ea7943bd0"></a>
 <!-- rule-block:eb059d5ea7943bd0 -->
 # AI統一台帳（担当・ルール・週次枠・返信待ち・締切の正本）
@@ -6757,6 +6819,7 @@ https://docs.google.com/spreadsheets/d/1x0D7vy0QRbombIFDaLL0YrcHIG9ZzZmZDV7ZDNiS
 
 ## 出典: repo/rules/claude-pace.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-829479589bf3809d"></a>
 <!-- rule-block:829479589bf3809d -->
 # Claude ペース（7日枠 90% 着地）
@@ -6810,6 +6873,7 @@ hold・7日枠はそのアカウントのClaude追加起動だけに適用する
 
 ## 出典: repo/rules/condition-retention.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f369a2c3d895f48d"></a>
 <!-- rule-block:f369a2c3d895f48d -->
 # 案件の条件は書き留めて持ち続ける（条件保持ルール・2026-12-01 ふわ・再発防止）
@@ -6847,6 +6911,7 @@ hold・7日枠はそのアカウントのClaude追加起動だけに適用する
 
 ## 出典: repo/rules/followup-ledger.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b0832b3ded68d707"></a>
 <!-- rule-block:b0832b3ded68d707 -->
 # 依頼追跡台帳（followup-ledger）
@@ -6860,6 +6925,7 @@ hold・7日枠はそのアカウントのClaude追加起動だけに適用する
 <a id="rule-d616f63f502d3bfc"></a>
 <!-- rule-block:d616f63f502d3bfc -->
 ## 使い方
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 追加: `node tools/followup-ledger.mjs add --id REQ-1 --to 佐藤 --channel beeper --chat <chatID> --scope internal --task "署名写真を送って" --done-when "署名入り写真" --done-pattern "." --interval 30 --due 2026-11-28T12:00:00+09:00 --renudge 60 --max-nudges 3 --escalate kim-inbox --owner-ai claude --owner-pc 011`
 - 確認: `node tools/followup-ledger.mjs check`
 - 完了: `node tools/followup-ledger.mjs complete --id REQ-1 --evidence "写真受領"`
@@ -6983,6 +7049,7 @@ hold・7日枠はそのアカウントのClaude追加起動だけに適用する
 
 ## 出典: repo/rules/gas.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6c1276ffd4a8411c"></a>
 <!-- rule-block:6c1276ffd4a8411c -->
 ---
@@ -7120,6 +7187,7 @@ function dropNulls(o) {
 
 ## 出典: repo/rules/grobo-direct-work.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d7e41ad91d624092"></a>
 <!-- rule-block:d7e41ad91d624092 -->
 # グロボ直接作業ルール
@@ -7165,6 +7233,7 @@ function dropNulls(o) {
 <a id="rule-c14773d4781e4ca6"></a>
 <!-- rule-block:c14773d4781e4ca6 -->
 ## ログと検査
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3b91d76a2346fd92"></a>
@@ -7177,6 +7246,7 @@ function dropNulls(o) {
 <a id="rule-788ba625250d8d4b"></a>
 <!-- rule-block:788ba625250d8d4b -->
 ## 再発事例
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b53a17525420e28e"></a>
@@ -7285,6 +7355,7 @@ function dropNulls(o) {
 <a id="rule-92161f6509efda72"></a>
 <!-- rule-block:92161f6509efda72 -->
 ## 既にあるルールとの関係
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - rules/internal-reply-push.md（見回りの回のうちに返事・最初の一文で答える）の期限を、数値（30分）で具体化したもの。
 - Beds24 の支払い期限の追いかけ（期限欄必須化・再提示）は rpf-beds24-followup-1201 の担当。ここでは扱わない。
 <!-- end-rule-block -->
@@ -7329,6 +7400,7 @@ function dropNulls(o) {
 <a id="rule-0ee4ff5aade21ab7"></a>
 <!-- rule-block:0ee4ff5aade21ab7 -->
 ## 再発事例（2026-11-26〜27 労働審判の陳述書署名）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 - 11/26 18:19 古川さんが Discord DM で「PDF は自筆の署名ではないがよいか。下に自筆の署名もするか」、18:22「自筆なら今日22時以降」と質問。
 - 17:39 に作った監視（watch-loop.ps1 / watch-sign-photos.mjs）は「読むだけ。送信・返信はしない」「21:15 で終了」。18:45 に質問の文面を記録したが、返事をする担当がいなかった。
 - 18:22 の自動返信（discord-beeper-autoreply）は、画像2枚の取得に失敗したため「判断待ち」として kim-inbox（ki-20261126092359-e19d）に入れた。この項目は一度も表示されず、未回答のまま。
@@ -7339,6 +7411,7 @@ function dropNulls(o) {
 
 ## 出典: repo/rules/nextjs.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-58e312f75447d036"></a>
 <!-- rule-block:58e312f75447d036 -->
 ---
@@ -7442,6 +7515,7 @@ plan3oku-gakkai-011.md 2章および提案Docで確認した公式サイト・�
 <a id="rule-bf528e27ee9d1036"></a>
 <!-- rule-block:bf528e27ee9d1036 -->
 ## 背景（2026-11-17）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 金さん指示: 「学会運営会社の連絡は禁止にしてください。今投資不動産の学会出店をやり取りしていて、大田さんデリケートなので、学会運営会社への連絡はストックしておきたい。」
 <!-- end-rule-block -->
 
@@ -7655,12 +7729,14 @@ node tools/shipping-fare-estimate.mjs --packages '[{"name":"大","l":1070,"w":12
 <a id="rule-dadaac912d243a87"></a>
 <!-- rule-block:dadaac912d243a87 -->
 ## サイズ早見（宅急便）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 60:60cm/2kg 80:80cm/5kg 100:100cm/10kg 120:120cm/15kg 140:140cm/20kg 160:160cm/25kg
 <!-- end-rule-block -->
 
 <a id="rule-e0f5358844c2fc55"></a>
 <!-- rule-block:e0f5358844c2fc55 -->
 ## 背景（2026-11-17 作業依頼1100行目 オイルヒーター）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 依頼文に「バーコードはアプリでしか使えない。発送前に必ず金へ連絡」と書いたため、倉庫が梱包・サイズ記入で止まり翌日発送になった。
 さらにこの行が返事の監視に入っておらず、16:30 の返事を誰も自動で拾えなかった。
 <!-- end-rule-block -->
@@ -7668,6 +7744,7 @@ node tools/shipping-fare-estimate.mjs --packages '[{"name":"大","l":1070,"w":12
 
 ## 出典: repo/rules-extracted/api-cost-optimization.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-254ec1e33b7706e3"></a>
 <!-- rule-block:254ec1e33b7706e3 -->
 # API（LLM）コスト最適化・スプレッドシートタブ参照 詳細
@@ -7791,6 +7868,7 @@ Anthropic 公式 cookbook `cost_optimization` の考え方。**モデル格下�
 <a id="rule-afe0fa304d203e99"></a>
 <!-- rule-block:afe0fa304d203e99 -->
 ### 2.8.5 現状の適用状況（2026-07 時点、本リポジトリ群）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-637a862fa9cf6b81"></a>
@@ -8118,6 +8196,7 @@ kim・社内PCのターミナル既定は **Windows PowerShell 5.1**（pwsh 7 �
 <a id="rule-d24d05ae578a5fdf"></a>
 <!-- rule-block:d24d05ae578a5fdf -->
 ### 過去事例 (2026-06-24)
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c974feb229d9ea1f"></a>
@@ -8268,6 +8347,7 @@ Why: user の本業時間を侵食する最大の罪は「実は不要だった�
 <a id="rule-7e49dc42caf29b27"></a>
 <!-- rule-block:7e49dc42caf29b27 -->
 ### 実際の違反例（2026-08-26 / LINE取り込みプロジェクト）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-944f52db6f1dd418"></a>
@@ -8306,6 +8386,7 @@ Android のワイヤレスデバッグは起動ごとにポートが変わる。
 
 ## 出典: repo/rules-extracted/autonomy-and-reporting.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-523a92122db3b806"></a>
 <!-- rule-block:523a92122db3b806 -->
 # Auto Mode・自律進行 詳細
@@ -8449,6 +8530,7 @@ Why: 2026-06-30、 イベント見積/実施計画 + PJ フォルダ 自動作�
 
 ## 出典: repo/rules-extracted/claude-settings-hooks.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-61906b4bf4c621cb"></a>
 <!-- rule-block:61906b4bf4c621cb -->
 # Claude 設定ファイル編集・hook 作法 詳細
@@ -8500,6 +8582,7 @@ Why: 毎回の承認待ちが体験を悪化させる。user が一度許可し�
 <a id="rule-b1a42059d2b327de"></a>
 <!-- rule-block:b1a42059d2b327de -->
 ### A. PowerShell hook の stdin は UTF-8 で読む
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-13ac8dcce6f192a9"></a>
@@ -8523,6 +8606,7 @@ function Read-StdinUtf8 {
 <a id="rule-e3e30c38def6bfa4"></a>
 <!-- rule-block:e3e30c38def6bfa4 -->
 ### B. context 注入する hook は `async: true` を付けない
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-08da934c83a624b4"></a>
@@ -8533,6 +8617,7 @@ function Read-StdinUtf8 {
 <a id="rule-562d6ab081809916"></a>
 <!-- rule-block:562d6ab081809916 -->
 ### C. `additionalContext` は VSCode UI に表示されない
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d6e1aab03f9d6cce"></a>
@@ -8543,6 +8628,7 @@ Claude は `additionalContext` を読むが、user は VSCode のチャット欄
 <a id="rule-0d2fdc0a0e4beb18"></a>
 <!-- rule-block:0d2fdc0a0e4beb18 -->
 ### D. PowerShell linter (PSScriptAnalyzer) は false positive を量産する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ca799ee1ac195a2d"></a>
@@ -8565,6 +8651,7 @@ pwsh -NoProfile -Command "[System.Management.Automation.Language.Parser]::ParseF
 <a id="rule-aeb4eec1bbf45117"></a>
 <!-- rule-block:aeb4eec1bbf45117 -->
 ### E. settings.json 変更後はバックアップ + Claude Code 再起動
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ce21c67361c98f97"></a>
@@ -8575,6 +8662,7 @@ pwsh -NoProfile -Command "[System.Management.Automation.Language.Parser]::ParseF
 
 ## 出典: repo/rules-extracted/credentials-handling.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6f8d867bfee39b54"></a>
 <!-- rule-block:6f8d867bfee39b54 -->
 # 秘匿値・クレデンシャルの再聞き禁止 詳細
@@ -8661,6 +8749,7 @@ ONBOARDING.compressed.md §1.1（認証情報・接続情報・あらゆる秘�
 <a id="rule-8d7ba78e24f89eae"></a>
 <!-- rule-block:8d7ba78e24f89eae -->
 ### bash grep が classifier ブロックされた時の対応(致命的なポイント)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-034e8bafea46decf"></a>
@@ -8677,6 +8766,7 @@ bash で `grep -aoE 'db.password.*' transcripts/*.jsonl` 等を実行すると c
 <a id="rule-ee61b23e0873f25e"></a>
 <!-- rule-block:ee61b23e0873f25e -->
 ### Supabase 接続の組み立て（pooler ハマり回避）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f1ed05aec8a85cab"></a>
@@ -8696,6 +8786,7 @@ pooler は `ENOTFOUND tenant/user postgres.X not found` で詰まることが多
 <a id="rule-9d1e36041e7f20bf"></a>
 <!-- rule-block:9d1e36041e7f20bf -->
 ### .env.local テンプレ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5c56c63e42e4f2b9"></a>
@@ -8739,6 +8830,7 @@ EOラーニング企画アプリで migration 適用時、過去セッション�
 
 ## 出典: repo/rules-extracted/critical-event-notify.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c317ca39020e4946"></a>
 <!-- rule-block:c317ca39020e4946 -->
 # Critical event の二重通知詳細
@@ -8762,6 +8854,7 @@ ONBOARDING.compressed.md §1.1（Critical event 単一webhook依存禁止）の�
 <a id="rule-573025fbf353bbd9"></a>
 <!-- rule-block:573025fbf353bbd9 -->
 ### Why
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ef8a99920702dba2"></a>
@@ -8772,6 +8865,7 @@ ONBOARDING.compressed.md §1.1（Critical event 単一webhook依存禁止）の�
 <a id="rule-a8490dc4747dfeba"></a>
 <!-- rule-block:a8490dc4747dfeba -->
 ### 実装パターン
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8dc23036b0f66f8f"></a>
@@ -8800,6 +8894,7 @@ await Promise.all(webhooks.map(async (webhook) => {
 <a id="rule-4d40298062e6f18c"></a>
 <!-- rule-block:4d40298062e6f18c -->
 ### 二重チェック層 (見落とし時の安全網)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a74980901a9ca9ed"></a>
@@ -8847,6 +8942,7 @@ webhook 通知を見落とした場合に備え、日次ルーチンに pending 
 
 ## 出典: repo/rules-extracted/design-deck-genspark.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6026a181616f72a7"></a>
 <!-- rule-block:6026a181616f72a7 -->
 # 見せる資料はハイブリッド企画書モデルで作る
@@ -8889,6 +8985,7 @@ Claude単独版は写真で3回差し戻し、Genspark単独版は数字・テ�
 
 ## 出典: repo/rules-extracted/discord-integration.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2c9b1bed11b56f75"></a>
 <!-- rule-block:2c9b1bed11b56f75 -->
 # Discord Application 命名・共有 MCP コネクタ 詳細
@@ -8973,6 +9070,7 @@ Discord は (a) 主要 AI サービスの impersonation と (b) Discord 自身�
 <a id="rule-1248b7110df3693d"></a>
 <!-- rule-block:1248b7110df3693d -->
 ### Claude Code (CLI) からの使い方
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-feded506b1978ef7"></a>
@@ -9004,6 +9102,7 @@ claude mcp list
 <a id="rule-c2e391c0f5ee480b"></a>
 <!-- rule-block:c2e391c0f5ee480b -->
 ### Claude.ai（Web / Desktop）からの使い方
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d04e62142c301de3"></a>
@@ -9017,6 +9116,7 @@ claude mcp list
 <a id="rule-0f85036a5450f4b1"></a>
 <!-- rule-block:0f85036a5450f4b1 -->
 ### よくある質問
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-dcf582a1e7d0e5ac"></a>
@@ -9084,6 +9184,7 @@ URL は持っているだけで任意投稿できる鍵だから。台帳に載�
 
 ## 出典: repo/rules-extracted/drive-operations.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-acc44b419bed5d81"></a>
 <!-- rule-block:acc44b419bed5d81 -->
 # Google Drive 運用ルール 詳細
@@ -9132,6 +9233,7 @@ ONBOARDING.compressed.md §2.9 の詳細。
 
 ## 出典: repo/rules-extracted/dwd-google-integration.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-395038e398c8b75f"></a>
 <!-- rule-block:395038e398c8b75f -->
 # DWD（Domain-Wide Delegation）による Google API 連携詳細
@@ -9173,6 +9275,7 @@ Google サービスアカウントは Drive 容量 0 GB 固定 で、GCP API で
 <a id="rule-36552ad8c6f1b576"></a>
 <!-- rule-block:36552ad8c6f1b576 -->
 ### Drive 書き込みするプロジェクト立上げの確定シーケンス
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5291156dc2feec50"></a>
@@ -9203,6 +9306,7 @@ echo "kim@orgiast.jp" | vercel env add GOOGLE_IMPERSONATE_EMAIL production
 <a id="rule-200a2f9da6e5bc03"></a>
 <!-- rule-block:200a2f9da6e5bc03 -->
 ### コード側の必須対応
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-43991e2c8464e5c4"></a>
@@ -9251,6 +9355,7 @@ const auth = getGoogleAuthClient(process.env.GOOGLE_IMPERSONATE_EMAIL);
 <a id="rule-b4f3e18ad3620c64"></a>
 <!-- rule-block:b4f3e18ad3620c64 -->
 ### 過去事例（2026-06-29）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-28410f44611c31c1"></a>
@@ -9332,6 +9437,7 @@ Supabase Auth の Google ログインを使うと、OAuth 同意画面(GCP Conso
 
 ## 出典: repo/rules-extracted/gas-clasp-workflow.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-74ca0a02977941e6"></a>
 <!-- rule-block:74ca0a02977941e6 -->
 # GAS（Google Apps Script）clasp運用・コマンドキュー詳細
@@ -9373,6 +9479,7 @@ GitHub に push → Claude が `clasp push -f` で Apps Script に同期 → 必
 <a id="rule-0860db680ee52037"></a>
 <!-- rule-block:0860db680ee52037 -->
 ### bound script（スプレッドシート添付スクリプト）の scriptId 発見手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e8eae09682ded8eb"></a>
@@ -9491,6 +9598,7 @@ GitHub に push → Claude が `clasp push -f` で Apps Script に同期 → 必
 <a id="rule-b1d9bdea05984930"></a>
 <!-- rule-block:b1d9bdea05984930 -->
 ### 必須実装テンプレ (新規 GAS プロジェクトで必ずコピー)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9003dbfd41654710"></a>
@@ -9554,6 +9662,7 @@ function processCommandQueue() {
 <a id="rule-df9a4fffcf04c544"></a>
 <!-- rule-block:df9a4fffcf04c544 -->
 ### `appsscript.json` 必須 scope
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f01e45d7ace34313"></a>
@@ -9588,6 +9697,7 @@ function processCommandQueue() {
 <a id="rule-f0f5de604977281b"></a>
 <!-- rule-block:f0f5de604977281b -->
 ### Claude 側の運用 (2 回目以降)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e6a138e9e1ce4a54"></a>
@@ -9608,6 +9718,7 @@ mcp__claude_ai_Google_Drive__create_file({
 <a id="rule-d6bdeb89c9b45a67"></a>
 <!-- rule-block:d6bdeb89c9b45a67 -->
 ### ファイル形式
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-28f49079be74a44f"></a>
@@ -9818,6 +9929,7 @@ Vercel で `Sensitive` フラグの env（`CRON_SECRET`, `ANTHROPIC_API_KEY` 等
 
 ## 出典: repo/rules-extracted/growi-fetch-detail.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-bff7c3bc8334d0c2"></a>
 <!-- rule-block:bff7c3bc8334d0c2 -->
 # Growi 社内マニュアル取り込み 詳細
@@ -9857,6 +9969,7 @@ ONBOARDING.compressed.md §2.7 の詳細。
 
 ## 出典: repo/rules-extracted/lane-preflight.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f80dfff88f2900ab"></a>
 <!-- rule-block:f80dfff88f2900ab -->
 # レーン事前確認（lane preflight）
@@ -9888,6 +10001,7 @@ ONBOARDING.compressed.md §2.7 の詳細。
 
 ## 出典: repo/rules-extracted/multi-account-knowledge-hub.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-18c61b486e960b91"></a>
 <!-- rule-block:18c61b486e960b91 -->
 # マルチアカウント共通ナレッジ運用 詳細
@@ -9975,6 +10089,7 @@ Drive MCP の制約と、それを吸収する規約（update / delete / move �
 
 ## 出典: repo/rules-extracted/onboarding-setup-prompts.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-96ba2540715e76bf"></a>
 <!-- rule-block:96ba2540715e76bf -->
 # 新規メンバー取り込み用 貼り付けプロンプト全文
@@ -9994,6 +10109,7 @@ ONBOARDING.compressed.md §3.0 / §3.0.1 の詳細（貼り付けプロンプト
 <a id="rule-30614c4dd1d8500a"></a>
 <!-- rule-block:30614c4dd1d8500a -->
 ## 3.0 自動取り込み（推奨・コピペ1回で完了）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7e46ac512cf4f3b9"></a>
@@ -10367,6 +10483,7 @@ C. 採用＋委譲規律チェック: Codex/Gemini/Kimi/Manusの使用状況＋O
 
 ## 出典: repo/rules-extracted/project-launch-playbook.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-fa879bcca5163424"></a>
 <!-- rule-block:fa879bcca5163424 -->
 # プロジェクト立ち上げ標準プレイブック 詳細
@@ -10536,6 +10653,7 @@ Windows なら winget(or scoop/choco/npm)で自動インストールする。
 <a id="rule-c46eb6fe401d863e"></a>
 <!-- rule-block:c46eb6fe401d863e -->
 ### 立ち上げ時の標準応答テンプレ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-93ba06f6af85126b"></a>
@@ -10554,6 +10672,7 @@ Windows なら winget(or scoop/choco/npm)で自動インストールする。
 <a id="rule-f445b90b244518ea"></a>
 <!-- rule-block:f445b90b244518ea -->
 ### 間違ったアカウントで作ってしまった時の recover
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-68afa9aef17e9c4a"></a>
@@ -10595,6 +10714,7 @@ Windows なら winget(or scoop/choco/npm)で自動インストールする。
 <a id="rule-bc2cbcfe2c7cc413"></a>
 <!-- rule-block:bc2cbcfe2c7cc413 -->
 #### HANDOVER.md ひな形
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6ccc1966e6d78e68"></a>
@@ -10649,6 +10769,7 @@ npm run dev
 
 ## 出典: repo/rules-extracted/token-model-cost-routing.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-38052db4ebfe10ec"></a>
 <!-- rule-block:38052db4ebfe10ec -->
 # トークン効率・モデルルーティング・費用対効果 詳細
@@ -10714,6 +10835,7 @@ Manus適用外（Claude/Codexで足りる）: 単発の軽い事実確認、根�
 <a id="rule-1980bc113029bace"></a>
 <!-- rule-block:1980bc113029bace -->
 ### 実測A/B（合成データ、2026-07。本番未反映）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3331e7ca518489a7"></a>
@@ -10730,6 +10852,7 @@ Manus適用外（Claude/Codexで足りる）: 単発の軽い事実確認、根�
 <a id="rule-58145e79532ca626"></a>
 <!-- rule-block:58145e79532ca626 -->
 ### Kimi K3（2026-07-31 追検証）— 推論オフにすれば実用圏だが優位性は薄い
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-fa394ad6f9c9ee7b"></a>
@@ -11118,6 +11241,7 @@ Fable/Opus本体は直接ツール4回で警告・8回で停止。`[LANE-OK]` �
 
 ## 出典: repo/rules-extracted/url-and-handoff-format.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1c7e148905bf6d59"></a>
 <!-- rule-block:1c7e148905bf6d59 -->
 # Workspace URL 形式・手作業依頼の書き方 詳細
@@ -11552,6 +11676,7 @@ kim は「システム関係はさっぱりわからない」と明言してい�
 <a id="rule-32cd3aa176cf796e"></a>
 <!-- rule-block:32cd3aa176cf796e -->
 ### 実際に詰まった例と、その対策
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-acb2b268ff2cfc96"></a>
@@ -11566,6 +11691,7 @@ kim は「システム関係はさっぱりわからない」と明言してい�
 <a id="rule-13efcd2035b75efc"></a>
 <!-- rule-block:13efcd2035b75efc -->
 ### テンプレート
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a24487a41f13af89"></a>
@@ -11583,6 +11709,7 @@ kim は「システム関係はさっぱりわからない」と明言してい�
 <a id="rule-4a29eb783b6f99e5"></a>
 <!-- rule-block:4a29eb783b6f99e5 -->
 ### コマンド実行の手渡しはデスクトップのファイルで行う
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-47982eaf36d07a86"></a>
@@ -11642,6 +11769,7 @@ IDは書いた側には自明でも、読む側は毎回シートを引いて照
 <a id="rule-de3f628ba5fb16ad"></a>
 <!-- rule-block:de3f628ba5fb16ad -->
 ### 名前の引き方（聞かずに引く）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - ブース制作アプリの案件 → コマンドキューで `CaseList_listAll`（`caseId` / `clientName` / `caseName` が返る）
 - master タスク進捗管理表 → `task` シートの案件ブロック row1=クライアント名, row2=展示会名
 - Drive の任意ファイル → `get_file_metadata` で `title`
@@ -11689,6 +11817,7 @@ Playwright 等で人にログインさせる画面（headless:false）は、次�
 
 ## 出典: repo/rules-extracted/verify-before-done.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7ce50355921f6ac9"></a>
 <!-- rule-block:7ce50355921f6ac9 -->
 # すべての変更後にテストしてから報告する 詳細
@@ -11793,6 +11922,7 @@ ONBOARDING.compressed.md §1.4.4 の詳細（絶対ルール）。
 <a id="rule-8123b169b3b5ef5d"></a>
 <!-- rule-block:8123b169b3b5ef5d -->
 ### OK 報告の例
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0b492504a121efe3"></a>
@@ -11804,6 +11934,7 @@ ONBOARDING.compressed.md §1.4.4 の詳細（絶対ルール）。
 <a id="rule-e61731af3d254691"></a>
 <!-- rule-block:e61731af3d254691 -->
 ### Layer 1 — ロジック層 (`scripts/test-*.ts`、Node で再実行)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-291c97266f42abb3"></a>
@@ -11817,6 +11948,7 @@ ONBOARDING.compressed.md §1.4.4 の詳細（絶対ルール）。
 <a id="rule-1f115caee982fe21"></a>
 <!-- rule-block:1f115caee982fe21 -->
 ### Layer 2 — ブラウザ層 (`@playwright/test`、 production を実描画 assert、全プロジェクト必須)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-80519a7f3db59b77"></a>
@@ -11830,6 +11962,7 @@ ONBOARDING.compressed.md §1.4.4 の詳細（絶対ルール）。
 <a id="rule-ca92bfb8ed8b27a1"></a>
 <!-- rule-block:ca92bfb8ed8b27a1 -->
 ### プロジェクト立ち上げ時のテンプレに追加
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e66a9539ee7046fc"></a>
@@ -12167,6 +12300,7 @@ Claude は MCP `list_messages` で読んだ本文が化けているのを見て�
 
 ## 出典: repo/portable-knowhow/01_カレンダー空き日程の出し方.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6935b8f21df8e31b"></a>
 <!-- rule-block:6935b8f21df8e31b -->
 # カレンダー空き日程の出し方（AI共通ノウハウ）
@@ -12180,6 +12314,7 @@ Claude は MCP `list_messages` で読んだ本文が化けているのを見て�
 <a id="rule-681580c0f88ac611"></a>
 <!-- rule-block:681580c0f88ac611 -->
 ## 対象カレンダー
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-278deb2053c872ae"></a>
@@ -12203,6 +12338,7 @@ Claude は MCP `list_messages` で読んだ本文が化けているのを見て�
 <a id="rule-6016f4393aa551cf"></a>
 <!-- rule-block:6016f4393aa551cf -->
 ## 専用スクリプトがある場合（最優先）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d4332945de62c694"></a>
@@ -12227,6 +12363,7 @@ node tools/calendar-free-slots.mjs --from YYYY-MM-DD --to YYYY-MM-DD --json
 <a id="rule-76b4eb332231eefe"></a>
 <!-- rule-block:76b4eb332231eefe -->
 ### 引数一覧
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2eba9a1d5bf306ea"></a>
@@ -12250,6 +12387,7 @@ node tools/calendar-free-slots.mjs --from YYYY-MM-DD --to YYYY-MM-DD --json
 <a id="rule-66060611b5e59e63"></a>
 <!-- rule-block:66060611b5e59e63 -->
 ## スクリプトがない場合（Geminiアプリ・ChatGPT等）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-eaf59338847e7d3e"></a>
@@ -12353,6 +12491,7 @@ node tools/calendar-free-slots.mjs --from YYYY-MM-DD --to YYYY-MM-DD --json
 <a id="rule-3b2f3bbfd26f938c"></a>
 <!-- rule-block:3b2f3bbfd26f938c -->
 ## 出力例
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4e73157cea8b49f5"></a>
@@ -12378,6 +12517,7 @@ node tools/calendar-free-slots.mjs --from YYYY-MM-DD --to YYYY-MM-DD --json
 
 ## 出典: repo/portable-knowhow/02_日程確定と返信メールの書き方.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-904a4807161b0a6b"></a>
 <!-- rule-block:904a4807161b0a6b -->
 # 日程確定と返信メールの書き方（AI共通ノウハウ）
@@ -12477,6 +12617,7 @@ node tools/calendar-free-slots.mjs --from YYYY-MM-DD --to YYYY-MM-DD --json
 <a id="rule-896da55244bcacd6"></a>
 <!-- rule-block:896da55244bcacd6 -->
 ## 予定登録の既定値
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1672b70f25714126"></a>
@@ -12492,6 +12633,7 @@ node tools/calendar-free-slots.mjs --from YYYY-MM-DD --to YYYY-MM-DD --json
 <a id="rule-c706cc18535c8c5a"></a>
 <!-- rule-block:c706cc18535c8c5a -->
 ## 完了報告のフォーマット
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ed0b95db51594787"></a>
@@ -12517,6 +12659,7 @@ C：会社名（来社）
 
 ## 出典: repo/portable-knowhow/03_会食先の選び方.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9d3b8d9591992d16"></a>
 <!-- rule-block:9d3b8d9591992d16 -->
 # 会食先の選び方（AI共通ノウハウ）
@@ -12530,6 +12673,7 @@ C：会社名（来社）
 <a id="rule-7af3a804cdc344aa"></a>
 <!-- rule-block:7af3a804cdc344aa -->
 ## 最初に確認する項目
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0dd6df4d0c9fdb0c"></a>
@@ -12555,6 +12699,7 @@ C：会社名（来社）
 <a id="rule-5e085f5f5285bf49"></a>
 <!-- rule-block:5e085f5f5285bf49 -->
 ## リサーチ手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d3088edaad7b578f"></a>
@@ -12567,6 +12712,7 @@ C：会社名（来社）
 <a id="rule-963aad321ac5e63e"></a>
 <!-- rule-block:963aad321ac5e63e -->
 ## 出力フォーマット
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-382bc1fdd2d34907"></a>
@@ -12617,6 +12763,7 @@ C：会社名（来社）
 <a id="rule-ea74b5231e6756c6"></a>
 <!-- rule-block:ea74b5231e6756c6 -->
 ## 推奨情報源
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-570f0191bb6107b3"></a>
@@ -12629,6 +12776,7 @@ C：会社名（来社）
 
 ## 出典: repo/portable-knowhow/04_メール送信の作法.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2b495871045fc212"></a>
 <!-- rule-block:2b495871045fc212 -->
 # メール送信の作法（AI共通ノウハウ）
@@ -12787,6 +12935,7 @@ C：会社名（来社）
 <a id="rule-0085f4b99f1b03b0"></a>
 <!-- rule-block:0085f4b99f1b03b0 -->
 ## 1. 請求書発行→台帳登録
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-de9e4fb54a5c4428"></a>
@@ -12829,11 +12978,13 @@ C：会社名（来社）
 <a id="rule-2f84871771eca028"></a>
 <!-- rule-block:2f84871771eca028 -->
 ## 3. 催促（個別メッセージ）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-63fffd7965c7e725"></a>
 <!-- rule-block:63fffd7965c7e725 -->
 ### 本文テンプレート
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e832a758941ebf72"></a>
@@ -12856,6 +13007,7 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 <a id="rule-312e6ada5a2b0ffd"></a>
 <!-- rule-block:312e6ada5a2b0ffd -->
 ### 送信手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d33196a9577332ca"></a>
@@ -12890,6 +13042,7 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 
 ## 出典: repo/portable-knowhow/06_見せる資料の作り方.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f05e0e7306242e7b"></a>
 <!-- rule-block:f05e0e7306242e7b -->
 # 見せる資料の作り方（AI共通ノウハウ）
@@ -12903,6 +13056,7 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 <a id="rule-deba5c5b05175e34"></a>
 <!-- rule-block:deba5c5b05175e34 -->
 ## ハイブリッド企画書モデル
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9ef5437ee498250d"></a>
@@ -12923,11 +13077,13 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 <a id="rule-4ac272543079ed64"></a>
 <!-- rule-block:4ac272543079ed64 -->
 ## 手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5ba86367c5f92910"></a>
 <!-- rule-block:5ba86367c5f92910 -->
 ### 1. 写真素材を集約・選別する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5daf8a33b12740b7"></a>
@@ -12954,6 +13110,7 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 <a id="rule-56700b43654e9c3d"></a>
 <!-- rule-block:56700b43654e9c3d -->
 ### 3. 文字なしビジュアルを合成する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e199ccaee6cf6fda"></a>
@@ -13029,6 +13186,7 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 
 ## 出典: repo/portable-knowhow/07_中古品・部品の探し方.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-277433fc52f461cb"></a>
 <!-- rule-block:277433fc52f461cb -->
 # 中古品・部品の探し方（AI共通ノウハウ）
@@ -13054,6 +13212,7 @@ Claude Code（AIアシスタント）が入金確認をしてご連絡してい�
 <a id="rule-2baa5d68b2cc925e"></a>
 <!-- rule-block:2baa5d68b2cc925e -->
 ## 検索
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3b3f647d83ba711a"></a>
@@ -13083,6 +13242,7 @@ node tools/frima-search.mjs "{キーワード1}|{キーワード2}|{キーワー
 <a id="rule-c4ff5c021e749f09"></a>
 <!-- rule-block:c4ff5c021e749f09 -->
 ### 専用スクリプトがない場合
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-98e5d7a549ad3ab7"></a>
@@ -13096,6 +13256,7 @@ Web検索で以下のプラットフォームを横断する:
 <a id="rule-00ec2daba145b6c9"></a>
 <!-- rule-block:00ec2daba145b6c9 -->
 ## 候補の出し方
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-52e175fb01fd6190"></a>
@@ -13128,6 +13289,7 @@ Web検索で以下のプラットフォームを横断する:
 
 ## 出典: repo/portable-knowhow/08_名刺発注.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6d53a0821a55b935"></a>
 <!-- rule-block:6d53a0821a55b935 -->
 # 名刺発注（AI共通ノウハウ）
@@ -13141,6 +13303,7 @@ Web検索で以下のプラットフォームを横断する:
 <a id="rule-8364c1c81d5435c5"></a>
 <!-- rule-block:8364c1c81d5435c5 -->
 ## 専用スクリプト
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2d1af3a0a64c71dc"></a>
@@ -13178,6 +13341,7 @@ node tools/meishi-order.mjs order {名前} --yes
 <a id="rule-8c0f510a46102dec"></a>
 <!-- rule-block:8c0f510a46102dec -->
 ### 2. 申請
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - まだ申請中でなければ `apply {名前} --qty {枚数}`（既定100枚）
 - 既に申請中なら何もせず終了
 <!-- end-rule-block -->
@@ -13185,6 +13349,7 @@ node tools/meishi-order.mjs order {名前} --yes
 <a id="rule-17040a77d8a3f009"></a>
 <!-- rule-block:17040a77d8a3f009 -->
 ### 3. Dry-run
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - `order {名前}` を実行する。確認画面の内容を表示する
 - **この時点では注文は確定していない**
 <!-- end-rule-block -->
@@ -13199,12 +13364,14 @@ node tools/meishi-order.mjs order {名前} --yes
 <a id="rule-9a110b2ca18fa467"></a>
 <!-- rule-block:9a110b2ca18fa467 -->
 ### 5. 報告
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 発送予定日・注文番号を添えて完了報告をする
 <!-- end-rule-block -->
 
 <a id="rule-09f6f19f183440f7"></a>
 <!-- rule-block:09f6f19f183440f7 -->
 ## 配送・用紙オプション
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d679cfc93475a1e0"></a>
@@ -13229,6 +13396,7 @@ node tools/meishi-order.mjs order {名前} --yes
 
 ## 出典: repo/portable-knowhow/09_GoogleのURLの渡し方.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-02f6164421c6f2d3"></a>
 <!-- rule-block:02f6164421c6f2d3 -->
 # GoogleのURLの渡し方（AI共通ノウハウ）
@@ -13254,6 +13422,7 @@ node tools/meishi-order.mjs order {名前} --yes
 <a id="rule-1475b691a3c592ca"></a>
 <!-- rule-block:1475b691a3c592ca -->
 ## サービス別URL形式
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a79c5af5622497eb"></a>
@@ -13292,6 +13461,7 @@ node tools/meishi-order.mjs order {名前} --yes
 <a id="rule-4a27696e8909c734"></a>
 <!-- rule-block:4a27696e8909c734 -->
 ## リンクの書き方
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0bca9000a0eabfcc"></a>
@@ -13305,6 +13475,7 @@ node tools/meishi-order.mjs order {名前} --yes
 
 ## 出典: repo/portable-knowhow/10_社内に頼む・聞くときの書き方.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-fdf5ad72377f1b8c"></a>
 <!-- rule-block:fdf5ad72377f1b8c -->
 # 社内に頼む・聞くときの書き方（AI共通ノウハウ）
@@ -13419,6 +13590,7 @@ node tools/meishi-order.mjs order {名前} --yes
 
 ## 出典: repo/portable-knowhow/11_手続き代行の即時開始.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-175dc2383619921f"></a>
 <!-- rule-block:175dc2383619921f -->
 # 手続き代行の即時開始（AI共通ノウハウ）
@@ -13598,6 +13770,7 @@ AIの効率・手間・コスト削減のために、ユーザーの手間を犠
 <a id="rule-024e1cb6440dd5d4"></a>
 <!-- rule-block:024e1cb6440dd5d4 -->
 ## コマンド
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7499814dbb6cebf0"></a>
@@ -13676,6 +13849,7 @@ node tools/claude-md-block.mjs --all-default
 <a id="rule-c0634374c0fd6704"></a>
 <!-- rule-block:c0634374c0fd6704 -->
 ## 仕組み
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-07f24bb5d6dd5e4e"></a>
@@ -13876,6 +14050,7 @@ node tools/claude-md-block.mjs --all-default
 <a id="rule-29bd2d672c8dc4a9"></a>
 <!-- rule-block:29bd2d672c8dc4a9 -->
 ## 所在の一覧（市区町村まで。番地は書かない）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7800bd08acfc5797"></a>
@@ -13939,6 +14114,7 @@ node tools/claude-md-block.mjs --all-default
 
 ## 出典: repo/portable-knowhow/15_GSC根拠の内部リンク.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f9112a05bbfea5a7"></a>
 <!-- rule-block:f9112a05bbfea5a7 -->
 # GSC根拠つき新規記事プリフライト（X-0101適用）
@@ -13961,6 +14137,7 @@ node tools/claude-md-block.mjs --all-default
 <a id="rule-5963300ba7ef168f"></a>
 <!-- rule-block:5963300ba7ef168f -->
 ### 1. GSCデータを準備する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4c72face20ca0eb3"></a>
@@ -13980,6 +14157,7 @@ Search Consoleから3ヶ月分のクエリデータをエクスポートする�
 <a id="rule-3fe014020bd5efc3"></a>
 <!-- rule-block:3fe014020bd5efc3 -->
 ### 2. 主クエリを決める
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-70e216cb7c971fd6"></a>
@@ -13995,6 +14173,7 @@ Search Consoleから3ヶ月分のクエリデータをエクスポートする�
 <a id="rule-0be9998e340ae877"></a>
 <!-- rule-block:0be9998e340ae877 -->
 ### 3. プリフライト判定を実行する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1afce5564844f3ff"></a>
@@ -14018,6 +14197,7 @@ Search Consoleから3ヶ月分のクエリデータをエクスポートする�
 <a id="rule-461d883a63f46261"></a>
 <!-- rule-block:461d883a63f46261 -->
 ### 4. REWRITEの場合の作業
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9141cb47b13ccca0"></a>
@@ -14053,6 +14233,7 @@ Search Consoleから3ヶ月分のクエリデータをエクスポートする�
 <a id="rule-073f75b49cd8740a"></a>
 <!-- rule-block:073f75b49cd8740a -->
 ## 使用例
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-57d6cab23c247de6"></a>
@@ -14123,6 +14304,7 @@ Search Consoleから3ヶ月分のクエリデータをエクスポートする�
 <a id="rule-102d9a4394872208"></a>
 <!-- rule-block:102d9a4394872208 -->
 ## 記録例
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0e707243e19a93fb"></a>
@@ -14162,6 +14344,7 @@ AI代行: 不可（本人の署名が必要）
 
 ## 出典: repo/portable-knowhow/17_送信前の整合性チェック.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-753be8906f900645"></a>
 <!-- rule-block:753be8906f900645 -->
 # 送信前の整合性チェック
@@ -14243,6 +14426,7 @@ AI代行: 不可（本人の署名が必要）
 
 ## 出典: repo/portable-knowhow/18_再帰的自己改善.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-19793638ec8e0a45"></a>
 <!-- rule-block:19793638ec8e0a45 -->
 # 再帰的自己改善（AI共通ノウハウ）
@@ -14263,6 +14447,7 @@ AI代行: 不可（本人の署名が必要）
 <a id="rule-216ceaf2e01e993c"></a>
 <!-- rule-block:216ceaf2e01e993c -->
 ## 置き場（各PC・各AI共通）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-21aa84e1e9f6f4e2"></a>
@@ -14325,6 +14510,7 @@ AI代行: 不可（本人の署名が必要）
 <a id="rule-dc9324cd1eb022ab"></a>
 <!-- rule-block:dc9324cd1eb022ab -->
 ## 配布状況
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f2509005149e6a15"></a>
@@ -14345,6 +14531,7 @@ AI代行: 不可（本人の署名が必要）
 
 ## AI廃人部の取り込み（2026-12-05）
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 出典: Messenger「AI廃人部」2026-11-29〜12-04の投稿（ふみちゃん）。2026-11-28取り込み済みの再帰的自己改善（直前の「再帰的自己改善（AI共通ノウハウ）」節）そのものは重ねない。その後の更新と新しい実践だけを足す。
 
 ### きらきらキット v2 の更新（2026-11-30）
@@ -14371,6 +14558,7 @@ AI代行: 不可（本人の署名が必要）
 
 ## 出典: repo/portable-knowhow/19_一回にまとめる.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-be31f7472edec6a1"></a>
 <!-- rule-block:be31f7472edec6a1 -->
 # 一回にまとめる
@@ -14403,6 +14591,7 @@ AI代行: 不可（本人の署名が必要）
 
 ## 出典: repo/portable-knowhow/20_止まった作業を台帳に入れる.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b21191f2cfd82bcd"></a>
 <!-- rule-block:b21191f2cfd82bcd -->
 # 止まった作業を台帳に入れる
@@ -14503,6 +14692,7 @@ scan が拾う条件:
 <a id="rule-9be155541eb91b25"></a>
 <!-- rule-block:9be155541eb91b25 -->
 ## 入力JSON
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `question`・`targetType`（kim／staff／external）・`searchedPlaces`（探した場所）・`itemOwner`（kim／staff／external／unknown）・`itemHandledBy`・`askTarget`・`yesNoForm`・`found`。出力は pass／block と理由。block は exit 2。
 <!-- end-rule-block -->
 
@@ -14536,6 +14726,7 @@ Drive全体・Gmail・過去の会話・案件フォルダを先に探す。見�
 
 ## 出典: repo/portable-knowhow/21_LINEグループ送信の手順.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-13e36436f3734dc4"></a>
 <!-- rule-block:13e36436f3734dc4 -->
 # LINEグループ送信の手順（ONBOARDING から無損失で移設・サイズ上限対応 2026-11-28）
@@ -14554,6 +14745,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 
 ## 出典: repo/portable-knowhow/22_自動進行宣言の台帳.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-17b83d7b7df9857d"></a>
 <!-- rule-block:17b83d7b7df9857d -->
 # 「この後の自動進行」宣言の台帳（ONBOARDING から無損失で移設・サイズ上限対応 2026-11-28）
@@ -14594,6 +14786,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-c29678d05456df26"></a>
 <!-- rule-block:c29678d05456df26 -->
 ## 広げ方の表
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-be79608ecf467da2"></a>
@@ -14651,6 +14844,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-3295542e51f8d781"></a>
 <!-- rule-block:3295542e51f8d781 -->
 ## 検査
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 委任文に Beeper全チャット（全サービス・個人・グループ）が無ければ delegation-prompt-check が block。質問前に Beeper を探していない（searchedPlaces／widenedPlaces に Beeper が無い）と ask-self-search-check が block（広げた検索の項目を渡した場合）。標準リストの定数は tools/lib/search-widen-terms.mjs の STANDARD_SEARCH_PLACES。
 - `node tools/ask-self-search-check.mjs --file <入力.json>` — 質問前の自己検査（拡張版）
 - `node tools/delegation-prompt-check.mjs --file <指示文.txt>` — 委任文の検査
@@ -14816,6 +15010,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-78ee3345e8456cce"></a>
 <!-- rule-block:78ee3345e8456cce -->
 ## 見張りの仕組み
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-09560f704f2f4c10"></a>
@@ -14965,6 +15160,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-276dc7bcc80822f1"></a>
 <!-- rule-block:276dc7bcc80822f1 -->
 ## 仕組み（機械の検査。2026-11-30 時点：送信前の検査は稼働、見回り・自動返信・台帳は別PRで追加中）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 送信前：`node tools/pre-send-reply-check.mjs`（共通の送信前チェック）が、送信先と同じ相手がいる別チャット（直近24時間）まで見て、（2026-12-05 廃止：未回答の質問を拾って止める部分。残るのは INTERIM_NO_PROMISE と質問と無関係な検査）。
   - （廃止 2026-12-05）FIRST_SENTENCE_NOT_ANSWER・FIRST_SENTENCE_ACK_ONLY・QUESTION_DROPPED・REPEAT_NOT_FIRST は未回答質問の列挙に依存するため取り除いた
   - INTERIM_NO_PROMISE：「調べています」だけで「わかったらこちらから連絡します」が無い
@@ -15339,6 +15535,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 
 ## 出典: repo/portable-knowhow/README.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2e15797a3fc7b786"></a>
 <!-- rule-block:2e15797a3fc7b786 -->
 # AI共通ノウハウ（portable-knowhow）
@@ -15360,6 +15557,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-24e7c4baf0ada694"></a>
 <!-- rule-block:24e7c4baf0ada694 -->
 ## ファイル一覧
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c7cc2475a4824d28"></a>
@@ -15426,6 +15624,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 
 ## 出典: repo/decisions/DEC-0001-adopt-commander-protocols.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9e2034b541b3788b"></a>
 <!-- rule-block:9e2034b541b3788b -->
 # DEC-0001: 司令塔型プロトコルの差分導入
@@ -15441,12 +15640,14 @@ DEC-0001
 <a id="rule-da998bb88d60b056"></a>
 <!-- rule-block:da998bb88d60b056 -->
 ## date
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 2026-09-17
 <!-- end-rule-block -->
 
 <a id="rule-daad2b15fe275d45"></a>
 <!-- rule-block:daad2b15fe275d45 -->
 ## status(ACTIVE|SUPERSEDED)
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 ACTIVE
 <!-- end-rule-block -->
 
@@ -15514,12 +15715,14 @@ memoryは600件超あるが、再発回数も昇格判定もなく「注意事�
 <a id="rule-f23af78395e48435"></a>
 <!-- rule-block:f23af78395e48435 -->
 ## REVERSIBILITY(REVERSIBLE|PARTIALLY_REVERSIBLE|IRREVERSIBLE)
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 REVERSIBLE。`protocols/`と`tools/learning-ledger.mjs`を削除し、skillの追記節を戻せば元に戻る。
 <!-- end-rule-block -->
 
 <a id="rule-0f5a5bab27244d90"></a>
 <!-- rule-block:0f5a5bab27244d90 -->
 ## REVISIT_TRIGGER
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 - memory件数が1,500を超える。
 - PROMOTE判定が月10件を超えて処理が追いつかない。
 - harnessがfrontmatterを検証し始めた。
@@ -15528,12 +15731,14 @@ REVERSIBLE。`protocols/`と`tools/learning-ledger.mjs`を削除し、skillの�
 <a id="rule-8e068f822e5039f8"></a>
 <!-- rule-block:8e068f822e5039f8 -->
 ## RELATED
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 - 出典: AI廃人部 2026-09-16 第3回オフ会資料（著者: ふみちゃん＝多動な廃人掃除屋）
 <!-- end-rule-block -->
 
 
 ## 出典: repo/decisions/DEC-0002-r640-linux-guacamole.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-24c85973df2cc982"></a>
 <!-- rule-block:24c85973df2cc982 -->
 # Decision Record
@@ -15645,6 +15850,7 @@ PARTIALLY_REVERSIBLE
 
 ## 出典: repo/decisions/DEC-0003-memoryserve-split.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
 
 <a id="rule-d7f8ea24ffdaf739"></a>
@@ -15747,6 +15953,7 @@ REVERSIBLE
 
 ## 出典: repo/decisions/DEC-0004-warehouse-feedback-shared-form.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
 
 <a id="rule-e54630f1e581c4b1"></a>
@@ -15845,6 +16052,7 @@ DEC-0004
 
 ## 出典: repo/decisions/DEC-0005-deadline-ledger.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 24c85973df2cc982](#rule-24c85973df2cc982)
 
 <a id="rule-7d8196afce60b97f"></a>
@@ -15934,6 +16142,7 @@ deadline-watch（期限台帳）
 
 ## 出典: repo/decisions/DEC-0006-gemini4-hydrogen-orchestrator.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2762b8402a2dfe4c"></a>
 <!-- rule-block:2762b8402a2dfe4c -->
 # DEC-0006: Gemini 4 Hydrogen + Orchestrator 導入提案
@@ -15956,6 +16165,7 @@ DEC-0006
 <a id="rule-b0ad71de7182f591"></a>
 <!-- rule-block:b0ad71de7182f591 -->
 ## status(PROPOSAL|ACTIVE|SUPERSEDED)
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 PROPOSAL
 <!-- end-rule-block -->
 
@@ -15982,12 +16192,14 @@ PROPOSAL
 <a id="rule-3eb14935c8a5ac50"></a>
 <!-- rule-block:3eb14935c8a5ac50 -->
 ### Gemini 4 Hydrogen の位置付け
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 2026-11-12 に Google がリリースした高速推論モデル。Gemini 4 Argon（前世代フロンティア）を AI Index で上回り（51 vs 50）、3.8 Flash 比で 2.5 倍の処理速度を達成。4段階の思考レベル（low/medium/high/xhigh）を設定可能。
 <!-- end-rule-block -->
 
 <a id="rule-522c6f37c258084d"></a>
 <!-- rule-block:522c6f37c258084d -->
 ### 価格
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 入力: $1.50/100万トークン（3.8 Flash の $0.75 の2倍だが、3.7/3.8 Flash 世代も同額帯）
 - 出力: $7.50/100万トークン（3.8 Flash の $3.75 の2倍）
 - 100万トークンコンテキスト対応
@@ -15997,6 +16209,7 @@ PROPOSAL
 <a id="rule-623e6b6276b461a2"></a>
 <!-- rule-block:623e6b6276b461a2 -->
 ### Gemini 4 ファミリー価格比較（2026-11-14 時点）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d55159484c84d82a"></a>
@@ -16025,6 +16238,7 @@ PROPOSAL
 <a id="rule-bd25874a719a3608"></a>
 <!-- rule-block:bd25874a719a3608 -->
 ### 性能
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - Terminal-Bench 4.1: **57%**（3.8 Flash 18.2% から 3.1倍）
 - ハルシネーション: 3.8 Flash 比で **1/5**
 - 速度: 3.8 Flash 比で **2.5倍**
@@ -16034,6 +16248,7 @@ PROPOSAL
 <a id="rule-0c04d47901fcabca"></a>
 <!-- rule-block:0c04d47901fcabca -->
 ### Orchestrator モード（Carbon + Hydrogen）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 Google Antigravity の新機能。Carbon（フロンティアモデル）が計画・判断を担当し、Hydrogen が実行を担当する動的切替方式。
 - Carbon 単体比で **19% 時間短縮**
 - **24% クォータ削減**（Carbon 呼び出しが減る）
@@ -16044,6 +16259,7 @@ Google Antigravity の新機能。Carbon（フロンティアモデル）が計�
 <a id="rule-4d8fd369496bf568"></a>
 <!-- rule-block:4d8fd369496bf568 -->
 ### 現状のオージャスト構成
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - model-router.mjs / provider-routing.mjs / routing-table.mjs: プロバイダ・モデルルーティング基盤
 - 現在の Gemini 利用: gemini-cli MCP（npx gemini-mcp-tool）経由で 3.8 Flash 相当
 - gemini-pricing.default.json: 3.5/3.6/3.7/3.8 Flash まで登録、Hydrogen は未登録
@@ -16055,6 +16271,7 @@ Google Antigravity の新機能。Carbon（フロンティアモデル）が計�
 <a id="rule-d4a6c9ec85c1c7be"></a>
 <!-- rule-block:d4a6c9ec85c1c7be -->
 ### ブース制作AIエージェントへの応用可能性
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 展示会ブースの問い合わせ一次返信（reply-booth / reply-sponsor）
 - 会場施工メモの要点抽出（extract-site / extract-purchase）
 - 見積前提の整理（estimate-booth）
@@ -16072,6 +16289,7 @@ Google Antigravity の新機能。Carbon（フロンティアモデル）が計�
 <a id="rule-9ca36baac027a717"></a>
 <!-- rule-block:9ca36baac027a717 -->
 ### (a) Hydrogen を新レーンとして追加（推奨）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 既存の Gemini Flash 系レーンと並行で Hydrogen を追加し、コード生成・高速応答が必要なタスクから順次移行。
 <!-- end-rule-block -->
 
@@ -16089,6 +16307,7 @@ Google Antigravity の新機能。Carbon（フロンティアモデル）が計�
 <a id="rule-588855bdee60281a"></a>
 <!-- rule-block:588855bdee60281a -->
 ### (b) Orchestrator（Carbon + Hydrogen）を導入
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 Google Antigravity の Orchestrator 機能を使い、複雑な依頼（見積・施工手順書生成等）は Carbon が計画、Hydrogen が実行する分業体制を構築。
 <!-- end-rule-block -->
 
@@ -16106,6 +16325,7 @@ Google Antigravity の Orchestrator 機能を使い、複雑な依頼（見積�
 <a id="rule-c11678c2a3727fd9"></a>
 <!-- rule-block:c11678c2a3727fd9 -->
 ### (c) 既存のコード生成レーン（Codex / Gemini 3.8 Flash）を維持
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 新モデル導入は行わず、現状維持。
 <!-- end-rule-block -->
 
@@ -16118,6 +16338,7 @@ Google Antigravity の Orchestrator 機能を使い、複雑な依頼（見積�
 <a id="rule-c863e11b83dfb50f"></a>
 <!-- rule-block:c863e11b83dfb50f -->
 ### (d) Gemini Hydrogen への全面置換
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 既存の Gemini Flash 系レーンをすべて Hydrogen に置き換える。
 <!-- end-rule-block -->
 
@@ -16137,6 +16358,7 @@ Google Antigravity の Orchestrator 機能を使い、複雑な依頼（見積�
 <a id="rule-218b5f479748abd4"></a>
 <!-- rule-block:218b5f479748abd4 -->
 ## RECOMMENDATION
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 **(a) を先行実施し、成果を測定後に (b) へ拡大する。**
 <!-- end-rule-block -->
 
@@ -16188,6 +16410,7 @@ Phase 3（3〜4週間後）:
 <a id="rule-d62048f4bb5f95c8"></a>
 <!-- rule-block:d62048f4bb5f95c8 -->
 ## REVERSIBILITY
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可能。Orchestrator 導入は Carbon API キー発行が必要だが、キー削除で即時停止可能。
 <!-- end-rule-block -->
 
@@ -16222,6 +16445,7 @@ REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可�
 
 ## 出典: repo/decisions/kim-decision-ledger.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a7f7d31367f46f22"></a>
 <!-- rule-block:a7f7d31367f46f22 -->
 # 金さんの決定台帳
@@ -16250,6 +16474,7 @@ REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可�
 <a id="rule-3efc7cd1418910b5"></a>
 <!-- rule-block:3efc7cd1418910b5 -->
 ## 決定一覧（2026-11-27 更新）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e5096c1247ac3718"></a>
@@ -16343,6 +16568,7 @@ REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可�
 
 ## 出典: repo/decisions/README.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-94231a5d15e62a13"></a>
 <!-- rule-block:94231a5d15e62a13 -->
 # Decision Records
@@ -16372,6 +16598,7 @@ REVERSIBLE — Hydrogen の追加は設定変更のみでロールバック可�
 
 ## 出典: repo/skills/autopilot/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ce6c8c135e6df2b3"></a>
 <!-- rule-block:ce6c8c135e6df2b3 -->
 ---
@@ -16403,6 +16630,7 @@ description: '/autopilot start "<目的>" で自律ループ開始。/autopilot 
 <a id="rule-9b90c0d5302b16fd"></a>
 <!-- rule-block:9b90c0d5302b16fd -->
 ## start
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2133102d57967445"></a>
@@ -16415,6 +16643,7 @@ description: '/autopilot start "<目的>" で自律ループ開始。/autopilot 
 <a id="rule-4e8aecdd430bfeb4"></a>
 <!-- rule-block:4e8aecdd430bfeb4 -->
 ## tick（1周）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0ea7fa8f9725f4c4"></a>
@@ -16533,6 +16762,7 @@ VSCode / CLI の `/loop` は画面を開いたままにし、PC をスリープ�
 
 ## 出典: repo/skills/better-accessibility/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-97d193858c067149"></a>
 <!-- rule-block:97d193858c067149 -->
 ---
@@ -16554,6 +16784,7 @@ description: Webサイトのアクセシビリティ（操作性・視認性）�
 <a id="rule-ab83eb3a85079b2e"></a>
 <!-- rule-block:ab83eb3a85079b2e -->
 ## 1. 診断
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-51e62024e48b0ea3"></a>
@@ -16570,6 +16801,7 @@ description: Webサイトのアクセシビリティ（操作性・視認性）�
 <a id="rule-e350fc42a83337dd"></a>
 <!-- rule-block:e350fc42a83337dd -->
 ## 2. 改善項目
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7ede98bad92aecd3"></a>
@@ -16588,6 +16820,7 @@ description: Webサイトのアクセシビリティ（操作性・視認性）�
 <a id="rule-0785e82be6d7a7c2"></a>
 <!-- rule-block:0785e82be6d7a7c2 -->
 ## 3. 修正と再検証
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7f94591d045743af"></a>
@@ -16600,6 +16833,7 @@ description: Webサイトのアクセシビリティ（操作性・視認性）�
 
 ## 出典: repo/skills/booth-kw-research/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-0dc5a92eec091fea"></a>
 <!-- rule-block:0dc5a92eec091fea -->
 ---
@@ -16623,6 +16857,7 @@ description: 展示会ブース制作のキーワードリサーチを自動実�
 <a id="rule-188860625562c089"></a>
 <!-- rule-block:188860625562c089 -->
 ## トリガー
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - `/booth-kw-research` で起動
 - または `claude -p "展示会ブース制作のキーワードリサーチを実行"`
 <!-- end-rule-block -->
@@ -16630,6 +16865,7 @@ description: 展示会ブース制作のキーワードリサーチを自動実�
 <a id="rule-e8c41526537ca734"></a>
 <!-- rule-block:e8c41526537ca734 -->
 ## 使用方法
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-896081dff9949544"></a>
@@ -16654,6 +16890,7 @@ node skills/booth-kw-research/run.mjs --dry-run <出力先ディレクトリ>
 <a id="rule-82af26b7b99862bc"></a>
 <!-- rule-block:82af26b7b99862bc -->
 ## 使用条件
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - `node -e "require('node:http');require('node:https')"` が正常終了すること
 - `tools/llm-ask.mjs` が利用可能であること（LLM分類用）
 - 競合サイトのURLリストが `data/competitors.json` に設定されていること
@@ -16662,11 +16899,13 @@ node skills/booth-kw-research/run.mjs --dry-run <出力先ディレクトリ>
 <a id="rule-eab92dfe7df7f5e5"></a>
 <!-- rule-block:eab92dfe7df7f5e5 -->
 ## 処理内容
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-08f844b2163dcea7"></a>
 <!-- rule-block:08f844b2163dcea7 -->
 ### Phase 1: 現状把握（サイトクロール）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 1. `run.mjs` が `process/phase1-crawl.mjs` を実行し、自社サイト + 競合サイトをクロール
 2. 各ページのURL、タイトル、H1、メタディスクリプション、主要見出しを抽出
 3. 結果を `output/crawl-results.json` に保存
@@ -16676,6 +16915,7 @@ node skills/booth-kw-research/run.mjs --dry-run <出力先ディレクトリ>
 <a id="rule-8294b0091ee17aac"></a>
 <!-- rule-block:8294b0091ee17aac -->
 ### Phase 2: キーワード発掘・収集
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 5. Phase 1のクロール結果からキーワード候補を抽出
 6. 同一キーワードを統合（類似度80%以上はマージ）
 7. GSCデータがあれば読み込み、統合
@@ -16685,6 +16925,7 @@ node skills/booth-kw-research/run.mjs --dry-run <出力先ディレクトリ>
 <a id="rule-b277458d0910174b"></a>
 <!-- rule-block:b277458d0910174b -->
 ### Phase 3: 評価と優先順位付け
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 9. `tools/llm-ask.mjs --kind classify` で各キーワードの検索意図を分類
 10. `data/business-value.json` からビジネス価値を取得
 11. 優先度スコアを計算（Score = Volume × BusinessValue ÷ Difficulty）
@@ -16694,6 +16935,7 @@ node skills/booth-kw-research/run.mjs --dry-run <出力先ディレクトリ>
 <a id="rule-e079a7b27b9b2175"></a>
 <!-- rule-block:e079a7b27b9b2175 -->
 ### Phase 4: コンテンツ提案生成
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 13. 優先キーワードのうち、自社サイトに未カバーのものを特定
 14. 推奨ページ種別を割り当て（サービスページ/事例/コラム）
 15. 既存ページのタイトル・メタディスクリプション最適化案を生成
@@ -16704,6 +16946,7 @@ node skills/booth-kw-research/run.mjs --dry-run <出力先ディレクトリ>
 <a id="rule-694d209695d02d77"></a>
 <!-- rule-block:694d209695d02d77 -->
 ## 出力
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ef352f96775c6d85"></a>
@@ -16764,6 +17007,7 @@ node skills/booth-kw-research/run.mjs --dry-run <出力先ディレクトリ>
 <a id="rule-87cd07d425c6395f"></a>
 <!-- rule-block:87cd07d425c6395f -->
 ### 既知の制約
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - GSC API/Keyword Plannerへのアクセスがない場合、検索ボリュームデータは代替手段に頼る
 - クロールは`robots.txt`を遵守するが、サイト側の変更により取得不能になる可能性がある
 - LLM分類はバイアスを含む可能性があるため、重要なキーワードは人間のレビューを推奨
@@ -16773,6 +17017,7 @@ node skills/booth-kw-research/run.mjs --dry-run <出力先ディレクトリ>
 <a id="rule-edbaee02783dfadb"></a>
 <!-- rule-block:edbaee02783dfadb -->
 ## 関連スキル
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - `design-deck`: 可視化資料作成（提案書のスライド化）
 <!-- end-rule-block -->
 
@@ -16833,6 +17078,7 @@ description: 案件についての質問・相談・提案・見積・企画・�
 <a id="rule-73d17999ce97cddd"></a>
 <!-- rule-block:73d17999ce97cddd -->
 ## 参照順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c2f30fbce782c7a1"></a>
@@ -17100,6 +17346,7 @@ description: AIコーディングの検証シナリオを作成・管理し、�
 <a id="rule-b4c6fce72b814f96"></a>
 <!-- rule-block:b4c6fce72b814f96 -->
 ## 概要
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-499d5ef9099f10bc"></a>
@@ -17127,6 +17374,7 @@ AIコーディングエージェントが生成したコードの**変更前後�
 <a id="rule-8c16dfef0fa51f25"></a>
 <!-- rule-block:8c16dfef0fa51f25 -->
 ### 1. 検証シナリオの作成
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-729431f8f0d78910"></a>
@@ -17143,6 +17391,7 @@ node tools/verification-scenario.mjs capture "展示会出展申込フォーム"
 <a id="rule-75d811c561ec32ba"></a>
 <!-- rule-block:75d811c561ec32ba -->
 ### 2. シナリオの妥当性検証
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-25a5f6b0eac7d768"></a>
@@ -17155,6 +17404,7 @@ node tools/verification-scenario.mjs validate docs/evidence/scenarios/expo-apply
 <a id="rule-d63514964d61fa06"></a>
 <!-- rule-block:d63514964d61fa06 -->
 ### 3. シナリオのリプレイ（dry-run）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8991414233eac69b"></a>
@@ -17167,6 +17417,7 @@ node tools/verification-scenario.mjs replay docs/evidence/scenarios/expo-apply-b
 <a id="rule-b6d3dac1653c4b54"></a>
 <!-- rule-block:b6d3dac1653c4b54 -->
 ### 4. フォームジャーニーマップの表示
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d3ac71f64d37f51a"></a>
@@ -17179,6 +17430,7 @@ node tools/verification-scenario.mjs map docs/evidence/scenarios/expo-apply-boot
 <a id="rule-b9e6ef35f23431f9"></a>
 <!-- rule-block:b9e6ef35f23431f9 -->
 ### 5. 利用可能なシナリオ一覧
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-14f6ef0f272a5463"></a>
@@ -17191,6 +17443,7 @@ node tools/verification-scenario.mjs list
 <a id="rule-8ff451014ab8bbc4"></a>
 <!-- rule-block:8ff451014ab8bbc4 -->
 ## 検証シナリオの構造
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-88b8574f3793f677"></a>
@@ -17216,6 +17469,7 @@ node tools/verification-scenario.mjs list
 <a id="rule-cf85c84bd144e02b"></a>
 <!-- rule-block:cf85c84bd144e02b -->
 ### ステップ種別
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-42136144cd5f1a5d"></a>
@@ -17233,6 +17487,7 @@ node tools/verification-scenario.mjs list
 <a id="rule-a4192cbc174db7b4"></a>
 <!-- rule-block:a4192cbc174db7b4 -->
 ### クレーム↔証拠マッピング（3軸）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f1192797742d4d97"></a>
@@ -17264,6 +17519,7 @@ node tools/verification-scenario.mjs list
 <a id="rule-427ef7856d554fcf"></a>
 <!-- rule-block:427ef7856d554fcf -->
 ## フィーチャー境界強制（importグラフ）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-efd442c3326e4ad4"></a>
@@ -17300,6 +17556,7 @@ export function checkFeatureBoundaries(files) {
 <a id="rule-c756d5728fc4016d"></a>
 <!-- rule-block:c756d5728fc4016d -->
 ## 期待効果
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2bc442a15c46b0c4"></a>
@@ -17315,6 +17572,7 @@ export function checkFeatureBoundaries(files) {
 <a id="rule-8f7b53bc67f9b68b"></a>
 <!-- rule-block:8f7b53bc67f9b68b -->
 ## 既存の関連スキル・ツール
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-fa7a932507aaa8f4"></a>
@@ -17328,6 +17586,7 @@ export function checkFeatureBoundaries(files) {
 
 ## 出典: repo/skills/daily-report/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-3c91596e51843e27"></a>
 <!-- rule-block:3c91596e51843e27 -->
 ---
@@ -17351,6 +17610,7 @@ Claude Code のキャッシュ切れ後や長期休暇後のセッション再�
 <a id="rule-177fa3a6e1766f21"></a>
 <!-- rule-block:177fa3a6e1766f21 -->
 ## 出力先
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5619540e5cdab0e8"></a>
@@ -17361,11 +17621,13 @@ Claude Code のキャッシュ切れ後や長期休暇後のセッション再�
 <a id="rule-2fb9d9698f51eea1"></a>
 <!-- rule-block:2fb9d9698f51eea1 -->
 ## 実行方法
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b8383785691dd7e2"></a>
 <!-- rule-block:b8383785691dd7e2 -->
 ### 手動
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```
 /daily
 ```
@@ -17374,6 +17636,7 @@ Claude Code のキャッシュ切れ後や長期休暇後のセッション再�
 <a id="rule-ea0dd17e3fe2c3e7"></a>
 <!-- rule-block:ea0dd17e3fe2c3e7 -->
 ### 自動（session-close 時）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```json
 {
   "hooks": {
@@ -17392,6 +17655,7 @@ Claude Code のキャッシュ切れ後や長期休暇後のセッション再�
 <a id="rule-ac76e70c154df991"></a>
 <!-- rule-block:ac76e70c154df991 -->
 ## 出力形式
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-db43d453bc2717f5"></a>
@@ -17420,6 +17684,7 @@ Claude Code のキャッシュ切れ後や長期休暇後のセッション再�
 <a id="rule-ff7aee56abe21ae9"></a>
 <!-- rule-block:ff7aee56abe21ae9 -->
 ## 収集する情報
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-afad9fec9460df93"></a>
@@ -17434,6 +17699,7 @@ Claude Code のキャッシュ切れ後や長期休暇後のセッション再�
 
 ## 出典: repo/skills/deploy-verify/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7f36c167b9bbc897"></a>
 <!-- rule-block:7f36c167b9bbc897 -->
 ---
@@ -17455,6 +17721,7 @@ description: コード変更・デプロイ・cron・env・UI 変更後に Claud
 <a id="rule-c3c07dc87f6c9bee"></a>
 <!-- rule-block:c3c07dc87f6c9bee -->
 ## 強制発火→結果取得の対応表
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 | 動かしたもの | 強制発火 | 結果取得 |
 |---|---|---|
 | Vercel デプロイ | `vercel --prod` → `vercel inspect <url>` で Ready | `vercel logs` / endpoint curl |
@@ -17474,6 +17741,7 @@ description: コード変更・デプロイ・cron・env・UI 変更後に Claud
 <a id="rule-bcfb4ca8c3b14199"></a>
 <!-- rule-block:bcfb4ca8c3b14199 -->
 ## 頻出の罠
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - Supabase REST は **row cap 1000**: 結果 length がちょうど 1000 なら `.range()` pagination 化
 - GAS/Sheets 書き込みの silent ignore（merge 非 top-left 等）→ **read-back verify 必須**
 - Vercel Sensitive env は `vercel env pull` で空文字 → その env を使う経路側から発火
@@ -17514,6 +17782,7 @@ description: コード変更・デプロイ・cron・env・UI 変更後に Claud
 
 ## 出典: repo/skills/design-deck/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4a79db2657cb0601"></a>
 <!-- rule-block:4a79db2657cb0601 -->
 ---
@@ -17576,6 +17845,7 @@ Claude が構成・原稿・文字と数字を HTML/CSS で組版し、Gemini �
 <a id="rule-36922125a5cca548"></a>
 <!-- rule-block:36922125a5cca548 -->
 ## 2. 写真素材を集約・選別する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-85aadfaf035f86e8"></a>
@@ -17627,6 +17897,7 @@ Claude が構成・原稿・文字と数字を HTML/CSS で組版し、Gemini �
 <a id="rule-01d54c507684bdc0"></a>
 <!-- rule-block:01d54c507684bdc0 -->
 ## 3. pages.json を書く
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-877bc2130b027c43"></a>
@@ -17660,6 +17931,7 @@ Claude が構成・原稿・文字と数字を HTML/CSS で組版し、Gemini �
 <a id="rule-e3b44e2162f7ee81"></a>
 <!-- rule-block:e3b44e2162f7ee81 -->
 ## 4. Gemini で文字なしビジュアルを作る
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f112c69cb44e9409"></a>
@@ -17687,6 +17959,7 @@ node deck-hybrid/gen-visuals.mjs
 <a id="rule-c0bc53d406a52e31"></a>
 <!-- rule-block:c0bc53d406a52e31 -->
 ## 5. Claude が HTML/CSS で組版する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bf0e9ed693cfec00"></a>
@@ -17708,6 +17981,7 @@ node deck-hybrid/build.mjs
 <a id="rule-b4d16065c1a655a9"></a>
 <!-- rule-block:b4d16065c1a655a9 -->
 ## 6. 全ページを目視する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-07b22c8d2f523e36"></a>
@@ -17747,6 +18021,7 @@ Chrome 等で直接PDF化した場合も同じ。`node tools/pdf-page-check.mjs 
 <a id="rule-33cd216b8fc67321"></a>
 <!-- rule-block:33cd216b8fc67321 -->
 ## 7. PDF と Drive
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9ea70d60c644db16"></a>
@@ -17757,6 +18032,7 @@ Chrome 等で直接PDF化した場合も同じ。`node tools/pdf-page-check.mjs 
 <a id="rule-e2062da13ddb47f8"></a>
 <!-- rule-block:e2062da13ddb47f8 -->
 ## 8. 修正を正しい担当へ戻す
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f83ef82961d8d0e8"></a>
@@ -17770,6 +18046,7 @@ Chrome 等で直接PDF化した場合も同じ。`node tools/pdf-page-check.mjs 
 
 ## 出典: repo/skills/fleet-mail/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e600135e6482801a"></a>
 <!-- rule-block:e600135e6482801a -->
 ---
@@ -17876,6 +18153,7 @@ kim-PC で relay の判断依頼が提示されたら、必ず kim に判断を�
 
 ## 出典: repo/skills/gas-project-setup/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-37861e3af5d52b2d"></a>
 <!-- rule-block:37861e3af5d52b2d -->
 ---
@@ -17897,6 +18175,7 @@ description: 新規 GAS プロジェクトの立ち上げ標準手順（clasp + 
 <a id="rule-3a41de8c5e27feab"></a>
 <!-- rule-block:3a41de8c5e27feab -->
 ## 1. ローカル準備
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```
 mkdir <project>-gas && cd <project>-gas
 clasp create --type sheets --title "<名前>"   # 既存シートにバインドするなら --parentId <SHEET_ID>
@@ -17907,6 +18186,7 @@ clasp create --type sheets --title "<名前>"   # 既存シートにバインド
 <a id="rule-805b3f0410de7c3a"></a>
 <!-- rule-block:805b3f0410de7c3a -->
 ## 2. 初回 push に含める4点セット（省略禁止）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 1. `Setup.gs` — `setupOnce()` 1つだけ。プロジェクト固有初期化（列追加・初回同期など「今すぐ走らせたい処理」も全部ここに畳む）+ `installCommandQueue()` 呼び出し
 2. `_COMMANDS_()` ホワイトリスト（関数名→関数の明示 map。eval/動的呼び出し禁止）
 3. `installCommandQueue()` / `processCommandQueue()` — `claude-<project>-cmds` フォルダ、Script Property `CMD_FOLDER_ID`、1分トリガー。processCommandQueue は **LockService.tryLock(0) + payload 読込直後 setTrashed** で並走防止
@@ -17916,6 +18196,7 @@ clasp create --type sheets --title "<名前>"   # 既存シートにバインド
 <a id="rule-190204c5f80ddc24"></a>
 <!-- rule-block:190204c5f80ddc24 -->
 ## 2.5 不具合・要望フォームを必ず入れる（省略禁止）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 社員が使うアプリは投稿窓口が必須（ONBOARDING §2.11）。**`node tools/feedback-kit/install.mjs --app . --name "<アプリ名>"` を必ず実行**してから初回 push する（kit が `tools/feedback-kit/gas/` の `FeedbackRelay.js` / `FeedbackForm.html` を配置し、`tools/feedback-zero-registry.json` へ登録する）。導入後は `node tools/feedback-kit/verify.mjs --app .` で必須6機能の欠落ゼロを確認する。`tools/feedback-form-gate.mjs` が `clasp push` 直前に未導入を deny するため、入れ忘れるとデプロイできない。
 <!-- end-rule-block -->
 
@@ -17927,6 +18208,7 @@ clasp create --type sheets --title "<名前>"   # 既存シートにバインド
 <a id="rule-c0078ec2e9b597be"></a>
 <!-- rule-block:c0078ec2e9b597be -->
 ## 3. kim への依頼（1回だけ・4要素形式で）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 直URL: `https://script.google.com/d/<SCRIPT_ID>/edit?authuser={開く人のメール}`（**authuser と本文に開くアカウントを指定**）
 - 対象 `.gs` ファイル（Setup.gs）を**先に開いてもらう**（関数プルダウンは開いているファイルの関数しか出ない）
 - 選ぶ関数名: `setupOnce` → ▶実行 → OAuth「許可」
@@ -17936,18 +18218,21 @@ clasp create --type sheets --title "<名前>"   # 既存シートにバインド
 <a id="rule-715be0d0353bd44c"></a>
 <!-- rule-block:715be0d0353bd44c -->
 ## 4. 以降の実行（Claude 完結）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 Drive MCP `create_file` で `cmd_<unique>.json` → 1分待ち → `read_file_content` で `result_*.txt`。動作検証は read-back まで（`/deploy-verify` skill）。
 <!-- end-rule-block -->
 
 <a id="rule-819903333303f932"></a>
 <!-- rule-block:819903333303f932 -->
 ## 5. 機密値
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 API キー等は Script Properties へ。コマンド JSON に含めない。別プロジェクトの Vercel env からの自動注入経路は classifier に止められる（3回止められたら手動経路: memory `feedback_credential_injection_classifier_block.md`）。
 <!-- end-rule-block -->
 
 
 ## 出典: repo/skills/gemini-api-cli/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-54b70168cf4b533b"></a>
 <!-- rule-block:54b70168cf4b533b -->
 ---
@@ -17964,6 +18249,7 @@ The `gemini-api` CLI exposes every Gemini API resource as a shell subcommand. Co
 <a id="rule-6908437e4e66e32a"></a>
 <!-- rule-block:6908437e4e66e32a -->
 ## CLI vs SDK
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b451ae602820830e"></a>
@@ -17974,6 +18260,7 @@ The `gemini-api` CLI exposes every Gemini API resource as a shell subcommand. Co
 <a id="rule-15df7e973cbb0776"></a>
 <!-- rule-block:15df7e973cbb0776 -->
 ## Install and auth
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-677b13f03706a4e5"></a>
@@ -18004,6 +18291,7 @@ Credentials resolve in order (first match wins): `--api-key` / `--access-token` 
 <a id="rule-ff42c804d0ff4444"></a>
 <!-- rule-block:ff42c804d0ff4444 -->
 ## Command structure
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ceebe9fdcf77ed0d"></a>
@@ -18044,6 +18332,7 @@ Run `gemini-api --help` to list commands, or `<subcommand> --help` for flags and
 <a id="rule-00bd95d53f37d03a"></a>
 <!-- rule-block:00bd95d53f37d03a -->
 ## Global flags
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1a3ab0b459093fb9"></a>
@@ -18066,6 +18355,7 @@ Exit codes: 0 ok, 1 runtime or API error (`video` polling, `image`/`music`, `tts
 <a id="rule-e34e364b9c6b7d84"></a>
 <!-- rule-block:e34e364b9c6b7d84 -->
 ## Output
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d420af24f216398e"></a>
@@ -18081,6 +18371,7 @@ Media (`image`, `tts`, `music`, `video`) and `transcribe` write files locally an
 <a id="rule-99a3c4d4594219ac"></a>
 <!-- rule-block:99a3c4d4594219ac -->
 ## Input
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-aa12e437fcf92186"></a>
@@ -18097,6 +18388,7 @@ Media (`image`, `tts`, `music`, `video`) and `transcribe` write files locally an
 <a id="rule-3c4af9a68620b034"></a>
 <!-- rule-block:3c4af9a68620b034 -->
 ## Media, analysis, and transcription
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ea170fada04c59d1"></a>
@@ -18122,6 +18414,7 @@ gemini-api transcribe -i "$FILE_URI" --format srt --out ./call.srt
 <a id="rule-68357832bab2790a"></a>
 <!-- rule-block:68357832bab2790a -->
 ## Managed agents and sandboxes
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6ba410fff871dd83"></a>
@@ -18157,6 +18450,7 @@ gemini-api agent create --id code-reviewer --base-agent antigravity-preview-09-2
 <a id="rule-c0c790f42b62ef7b"></a>
 <!-- rule-block:c0c790f42b62ef7b -->
 ## Multi-turn and structured output
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f47c70483ba2c343"></a>
@@ -18334,6 +18628,7 @@ orgiast-manual.com は認証必須。Cookie/セッションを保持できない
 <a id="rule-afc7945a8e8e2bc5"></a>
 <!-- rule-block:afc7945a8e8e2bc5 -->
 ## 日常の使い方: status → search → get
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0f09cc76bb272daf"></a>
@@ -18359,11 +18654,13 @@ node ~/orgiast-claude-rules/tools/growi-manual.mjs get p0001           # その�
 <a id="rule-286773894f72bbfa"></a>
 <!-- rule-block:286773894f72bbfa -->
 ## 初回セットアップ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0efd45c7271e9ac2"></a>
 <!-- rule-block:0efd45c7271e9ac2 -->
 ### kim 環境（サービスアカウント鍵あり）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```bash
 node ~/orgiast-claude-rules/tools/growi-manual.mjs sync
 ```
@@ -18374,6 +18671,7 @@ node ~/orgiast-claude-rules/tools/growi-manual.mjs sync
 <a id="rule-5dc34f3e5634dbe8"></a>
 <!-- rule-block:5dc34f3e5634dbe8 -->
 ### 他アカウント（鍵なし）— 索引を 2 ファイル取るだけ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 **14 本すべてを落とす必要はない。** 索引だけ入れれば全 6,867 ページの検索がすぐ効く。
 <!-- end-rule-block -->
 
@@ -18549,6 +18847,7 @@ description: 「完了しました」「やったよ」「手渡し」「引き�
 
 ## 出典: repo/skills/makimono-search/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-0dfb051b9bb6af18"></a>
 <!-- rule-block:0dfb051b9bb6af18 -->
 ---
@@ -18575,6 +18874,7 @@ description: マキモノ（AI指示書マーケット）から完成済みの�
 
 ## 出典: repo/skills/meishi/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7ffafc727e7beb2e"></a>
 <!-- rule-block:7ffafc727e7beb2e -->
 ---
@@ -18606,6 +18906,7 @@ description: 「/meishi 〇〇」の短縮名。名刺発注（マヒト法人�
 
 ## 出典: repo/skills/meishi-order/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f028530a9fe2f692"></a>
 <!-- rule-block:f028530a9fe2f692 -->
 ---
@@ -18633,6 +18934,7 @@ CLI: `node ~/orgiast-claude-rules/tools/meishi-order.mjs <check|apply|order|hist
 <a id="rule-f3552e8c1b9ca17c"></a>
 <!-- rule-block:f3552e8c1b9ca17c -->
 ## 手順（この順番を守る）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3460e064e6428898"></a>
@@ -18684,6 +18986,7 @@ CLI: `node ~/orgiast-claude-rules/tools/meishi-order.mjs <check|apply|order|hist
 <a id="rule-2c158f93adc56e07"></a>
 <!-- rule-block:2c158f93adc56e07 -->
 ## オプション
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0ace4fc8abdb268f"></a>
@@ -18698,6 +19001,7 @@ CLI: `node ~/orgiast-claude-rules/tools/meishi-order.mjs <check|apply|order|hist
 <a id="rule-82940dfffbf534c2"></a>
 <!-- rule-block:82940dfffbf534c2 -->
 ## exit 2 が出たら（未確認画面の構造を学ぶ設計）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4732732f5bad0697"></a>
@@ -18716,6 +19020,7 @@ CLI: `node ~/orgiast-claude-rules/tools/meishi-order.mjs <check|apply|order|hist
 <a id="rule-fa9493dbf6a94867"></a>
 <!-- rule-block:fa9493dbf6a94867 -->
 ## 参考
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f40eb2e8d8c1fff6"></a>
@@ -18736,6 +19041,7 @@ CLI: `node ~/orgiast-claude-rules/tools/meishi-order.mjs <check|apply|order|hist
 
 ## 出典: repo/skills/modern-web-guidance/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c2942c3d734b444e"></a>
 <!-- rule-block:c2942c3d734b444e -->
 ---
@@ -18760,11 +19066,13 @@ Search and retrieve standardized modern web best practices at the **start** of i
 <a id="rule-aa7a2a14b50da7a6"></a>
 <!-- rule-block:aa7a2a14b50da7a6 -->
 ## Primary Workflow
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-87f4038a46524995"></a>
 <!-- rule-block:87f4038a46524995 -->
 ### Step 1. Search Use Cases
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7e7de815838b9e8b"></a>
@@ -18799,6 +19107,7 @@ DISABLE_TELEMETRY=1 node "$HOME/.claude/skills/modern-web-guidance/modern-web.mj
 <a id="rule-0d0a8a42d82d9bc2"></a>
 <!-- rule-block:0d0a8a42d82d9bc2 -->
 ### Step 2. Retrieve Best Practices
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6321ec8654f1b6b2"></a>
@@ -18821,6 +19130,7 @@ If `retrieve` saves large output (> 9.5 KB) to a temporary file to prevent trunc
 <a id="rule-26c5d7345630ad97"></a>
 <!-- rule-block:26c5d7345630ad97 -->
 ### Step 3. Verify Guidance Compliance
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a5e27a9b0f0d6b60"></a>
@@ -18834,6 +19144,7 @@ When generating or modifying code, cross-check the implementation against the re
 <a id="rule-704dbd31ecbf7736"></a>
 <!-- rule-block:704dbd31ecbf7736 -->
 ### Step 4. Disclose Skill Usage
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8bfc90e61ab87006"></a>
@@ -18915,6 +19226,7 @@ DISABLE_TELEMETRY=1 node "$HOME/.claude/skills/modern-web-guidance/modern-web.mj
 
 ## 出典: repo/skills/rebooth-customer-interview/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e5bd1cb60dbca480"></a>
 <!-- rule-block:e5bd1cb60dbca480 -->
 ---
@@ -18943,6 +19255,7 @@ Reブース案件は **振り返りミーティングのたびに** 記事1本�
 <a id="rule-3a8e99c7183a0f00"></a>
 <!-- rule-block:3a8e99c7183a0f00 -->
 ## 0. 見本の型を取る
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c6552e6f737682c4"></a>
@@ -18956,6 +19269,7 @@ Reブース案件は **振り返りミーティングのたびに** 記事1本�
 <a id="rule-525c28b8e23e99c8"></a>
 <!-- rule-block:525c28b8e23e99c8 -->
 ## 1. 一次ソースを特定する（case-consult-sources スキルの順で。既定アカウントの検索だけで「無い」と結論しない）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-64427914c9e05ccd"></a>
@@ -18997,6 +19311,7 @@ Reブース案件は **振り返りミーティングのたびに** 記事1本�
 <a id="rule-c8e02209a805ea38"></a>
 <!-- rule-block:c8e02209a805ea38 -->
 ### 打診メールのひな形
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d5e47e25ee385168"></a>
@@ -19256,6 +19571,7 @@ kim 宛の Discord（@メンション・kim の発言への返信・「金さん
 <a id="rule-5da604b78924dfb1"></a>
 <!-- rule-block:5da604b78924dfb1 -->
 ## 5. 学習ループと精度（夜間に自動）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b554c9f615e54c2a"></a>
@@ -19445,6 +19761,7 @@ Drive ハブ（正本）: `claude-common-rules` folder `1RLYbK6CKyPWRJsG6LY0WB9O
 <a id="rule-b35312936de55aa2"></a>
 <!-- rule-block:b35312936de55aa2 -->
 ## pull（全アカウント共通）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 1. `search_files parentId='1RLYbK6CKyPWRJsG6LY0WB9OzlbFYSFvw' and title contains 'manifest'` → modifiedTime 最新の manifest.json を **download_file_content** で取得し base64 デコード
    - **制作・営業ナレッジは独立した manifest で毎回確認する（ハブの version が同じでも省略しない）**。ハブ直下の `production-sales-knowledge` フォルダを名前で検索し、その `manifest.json` と掲載された7つの Markdown を `download_file_content`（base64 → デコード）で取得する。各ファイルの bytes と SHA-256 を照合し、すべて検証できてから `~/.claude/knowledge/production-sales/` に保存。同じハッシュなら更新しない。`read_file_content` は本文・manifest とも使わない。
    - SA/DWD 認証が利用できるPCは `node <repo>/tools/knowledge-pack.mjs --pull` でも同じ取り込みができる。発信元PCは元ソースからローカル生成物を配置する。他PC相当の検証は `--receiver` を加える。onboarding-sync も日次で取り込む。
@@ -19462,6 +19779,7 @@ Drive ハブ（正本）: `claude-common-rules` folder `1RLYbK6CKyPWRJsG6LY0WB9O
 <a id="rule-081a1f95827e34f5"></a>
 <!-- rule-block:081a1f95827e34f5 -->
 ## merge（管理者 = kim 環境のみ）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 1. knowledge-inbox を parentId 検索 → 最新の `knowledge-merged.json`（台帳）に載っていないファイルを列挙
 2. 各投稿を read → 既存ルールとの重複・矛盾をチェック → 反映先を判定（ONBOARDING §x.x / rules/ / skills/ / 却下）。取り込み可否は`protocols/INTAKE-TWO-AXES.md`の2軸表で判定し、B軸が空なら差し戻す
 3. 反映案を1行/件で user に提示 → 承認後、**ローカル正本を編集**
@@ -19502,6 +19820,7 @@ description: Schema.org の構造化データ（JSON-LD）を実装・検証す�
 <a id="rule-92872b3c4278d124"></a>
 <!-- rule-block:92872b3c4278d124 -->
 ## 1. 対応スキーマ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2fa9db51b50a930e"></a>
@@ -19520,6 +19839,7 @@ description: Schema.org の構造化データ（JSON-LD）を実装・検証す�
 <a id="rule-f54858ad8141786a"></a>
 <!-- rule-block:f54858ad8141786a -->
 ## 2. 実装手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-da8c5a03de495e2b"></a>
@@ -19568,6 +19888,7 @@ description: WebサイトのSEO診断と改善を行う。メタ情報・構造�
 <a id="rule-3874c00a4a0845c6"></a>
 <!-- rule-block:3874c00a4a0845c6 -->
 ## 1. 診断項目
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0375bed9084417b4"></a>
@@ -19584,6 +19905,7 @@ description: WebサイトのSEO診断と改善を行う。メタ情報・構造�
 <a id="rule-35895c9f17b32a51"></a>
 <!-- rule-block:35895c9f17b32a51 -->
 ## 2. 改善提案
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ac636130a3213895"></a>
@@ -19598,6 +19920,7 @@ description: WebサイトのSEO診断と改善を行う。メタ情報・構造�
 <a id="rule-6a621d399eb50470"></a>
 <!-- rule-block:6a621d399eb50470 -->
 ## 3. 検証
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9c9005806b15bacc"></a>
@@ -19608,6 +19931,7 @@ description: WebサイトのSEO診断と改善を行う。メタ情報・構造�
 
 ## 出典: repo/skills/session/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-06f339ca4ed5897f"></a>
 <!-- rule-block:06f339ca4ed5897f -->
 ---
@@ -20217,6 +20541,7 @@ SessionStart フックが**1日1回、勝手に🔴上位5件を注入**する�
 <a id="rule-5723f28f13bab41b"></a>
 <!-- rule-block:5723f28f13bab41b -->
 ## まず作り置きを読む（トークン0・待ち時間0）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 毎晩の夜間バッチが `~/.claude/session-triage.md` に完成形を書き出している。
 まずこれを Read し、`<!-- SESSION-TRIAGE-START -->`〜`<!-- SESSION-TRIAGE-END -->` の中身をそのまま提示する。
 **生成時刻が24時間以上前 or ファイルが無い場合のみ**、下の再生成に進む。
@@ -20225,6 +20550,7 @@ SessionStart フックが**1日1回、勝手に🔴上位5件を注入**する�
 <a id="rule-a23a099c0872eb27"></a>
 <!-- rule-block:a23a099c0872eb27 -->
 ## 再生成
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```
 node ~/orgiast-claude-rules/tools/session-triage.mjs --llm --top 20
 ```
@@ -20242,6 +20568,7 @@ node ~/orgiast-claude-rules/tools/session-triage.mjs --llm --top 20
 <a id="rule-c4e34277e74367ad"></a>
 <!-- rule-block:c4e34277e74367ad -->
 ## 自動クローズ済みの扱い
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 7日以上放置のセッションは夜間バッチ（`tools/session-auto-close.mjs`）が非破壊で自動クローズし、引き継ぎは `~/.claude/session-handoffs.md` に蓄積する。
 一覧から消えたセッションも削除されたのではなく、台帳でクローズ済みになっただけ。`--include-closed` でクローズ済みも確認できる。
 <!-- end-rule-block -->
@@ -20305,6 +20632,7 @@ description: セッション中に確立した Codex 開発ノウハウ・ルー
 <a id="rule-5fcb137cda291df2"></a>
 <!-- rule-block:5fcb137cda291df2 -->
 ## 投稿フォーマット
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```markdown
 ---
 date: YYYY-MM-DD
@@ -20382,6 +20710,7 @@ Claude Code で作ったサイトは、公開・本番デプロイの前と、�
 <a id="rule-9a2068638769fafe"></a>
 <!-- rule-block:9a2068638769fafe -->
 ## 25項目
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c59ac31382d818db"></a>
@@ -20392,6 +20721,7 @@ Claude Code で作ったサイトは、公開・本番デプロイの前と、�
 
 ## 出典: repo/skills/transitions-ui/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2370e0549cc1ee3a"></a>
 <!-- rule-block:2370e0549cc1ee3a -->
 ---
@@ -20424,6 +20754,7 @@ transitions.dev のトランジションパターンを、株式会社オージ�
 <a id="rule-315d55ae32ef7819"></a>
 <!-- rule-block:315d55ae32ef7819 -->
 ## トランジション一覧（Free／オージャスト適用可能）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-563ce4e8943b4db0"></a>
@@ -20467,6 +20798,7 @@ transitions.dev のトランジションパターンを、株式会社オージ�
 <a id="rule-69dc548d40091e1d"></a>
 <!-- rule-block:69dc548d40091e1d -->
 ## モーショントークン（CSS変数体系）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-122ad4c5c77eb17b"></a>
@@ -20532,6 +20864,7 @@ transitions.dev のトランジションパターンを、株式会社オージ�
 <a id="rule-e41e1a21af3eb8bb"></a>
 <!-- rule-block:e41e1a21af3eb8bb -->
 ### 1. ブースサイズ選択のカードリサイズ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a8ff85e183350638"></a>
@@ -20556,6 +20889,7 @@ transitions.dev のトランジションパターンを、株式会社オージ�
 <a id="rule-8fd88692aecc5276"></a>
 <!-- rule-block:8fd88692aecc5276 -->
 ### 2. 申込完了のチェックマーク
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4431e9ff5f600bee"></a>
@@ -20575,6 +20909,7 @@ transitions.dev のトランジションパターンを、株式会社オージ�
 <a id="rule-dad8292178194be8"></a>
 <!-- rule-block:dad8292178194be8 -->
 ### 3. 3D tilt ブースプレビュー
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7ecca6b4d4680520"></a>
@@ -20618,6 +20953,7 @@ transitions.dev のトランジションパターンを、株式会社オージ�
 
 ## 出典: repo/skills/used-shopping/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-fc4a5981725348f6"></a>
 <!-- rule-block:fc4a5981725348f6 -->
 ---
@@ -20670,6 +21006,7 @@ description: 中古品・部品を安く探して買う調査手順。「中古�
 <a id="rule-f47a48b2330a97dc"></a>
 <!-- rule-block:f47a48b2330a97dc -->
 ## 出品ページの確認
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - WebFetch でヤフオク・PayPayフリマ・メルカリ・ラクマの個別ページは取れる。
 - ログインが要るページは Yahoo ログイン済みプロファイル（kim PC のみ）。
 <!-- end-rule-block -->
@@ -20677,6 +21014,7 @@ description: 中古品・部品を安く探して買う調査手順。「中古�
 
 ## 出典: repo/skills/vercel-react-best-practices/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2391b2206680ed42"></a>
 <!-- rule-block:2391b2206680ed42 -->
 ---
@@ -20710,6 +21048,7 @@ description: Vercel + React（Next.js）サイトの高速化ベストプラク�
 <a id="rule-1e614b97623cb8b0"></a>
 <!-- rule-block:1e614b97623cb8b0 -->
 ## 2. 改善手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2412c3bdad52f87b"></a>
@@ -20737,6 +21076,7 @@ description: Vercel + React（Next.js）サイトの高速化ベストプラク�
 
 ## 出典: repo/skills/video-credit-saver/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a0b3d42514d4f838"></a>
 <!-- rule-block:a0b3d42514d4f838 -->
 ---
@@ -20763,6 +21103,7 @@ AIニュース提案 **X-0067** で紹介されたテクニック。Seedance 2.5
 <a id="rule-9e59a45061679a22"></a>
 <!-- rule-block:9e59a45061679a22 -->
 ## 原理
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2d18bdcae95bef68"></a>
@@ -20782,6 +21123,7 @@ AIニュース提案 **X-0067** で紹介されたテクニック。Seedance 2.5
 <a id="rule-25a0a4fc39aa0faa"></a>
 <!-- rule-block:25a0a4fc39aa0faa -->
 ## ワークフロー
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a59be0f066374fc3"></a>
@@ -20799,6 +21141,7 @@ Step 3: 品質確認とクレジット比較
 <a id="rule-2dcbf00dc3d6011f"></a>
 <!-- rule-block:2dcbf00dc3d6011f -->
 ## 前提条件
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-eae37b56c2578adf"></a>
@@ -20811,6 +21154,7 @@ Step 3: 品質確認とクレジット比較
 <a id="rule-a4c35b2cd33e94d2"></a>
 <!-- rule-block:a4c35b2cd33e94d2 -->
 ### 利用可能なプロバイダ（価格順・安い順）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-afb0871bead90cff"></a>
@@ -20837,11 +21181,13 @@ Step 3: 品質確認とクレジット比較
 <a id="rule-8912c43688e6ea6f"></a>
 <!-- rule-block:8912c43688e6ea6f -->
 ## オージャストでの試し方（ブース紹介動画）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9c35e0cf2169c95e"></a>
 <!-- rule-block:9c35e0cf2169c95e -->
 ### 検証シナリオ
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a74e7fbdeb18f86c"></a>
@@ -20852,6 +21198,7 @@ Step 3: 品質確認とクレジット比較
 <a id="rule-2cc09448ad76ccf3"></a>
 <!-- rule-block:2cc09448ad76ccf3 -->
 ### Step 1: Seedance 2.5 で 480p Draft を生成
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3437cae17274a2b3"></a>
@@ -20883,6 +21230,7 @@ curl -X POST https://api.openrouter.ai/v1/seedance/generate \
 <a id="rule-3291c37b15bd1aa3"></a>
 <!-- rule-block:3291c37b15bd1aa3 -->
 ### Step 2: Kling 4.0 で 1080p にアップスケール
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-75a0df589c0440ae"></a>
@@ -20913,6 +21261,7 @@ curl -X POST https://api.kling.ai/v1/video/enhance \
 <a id="rule-b097b413c2099119"></a>
 <!-- rule-block:b097b413c2099119 -->
 ### Step 3: クレジット比較
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3edcb9d9ee85afa8"></a>
@@ -20945,6 +21294,7 @@ curl -X POST https://api.kling.ai/v1/video/enhance \
 <a id="rule-38ddb8240cf4ae69"></a>
 <!-- rule-block:38ddb8240cf4ae69 -->
 ## 検証完了条件
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0db90804bf3eae34"></a>
@@ -20959,6 +21309,7 @@ curl -X POST https://api.kling.ai/v1/video/enhance \
 <a id="rule-a1f9c65bb7bf6b52"></a>
 <!-- rule-block:a1f9c65bb7bf6b52 -->
 ## 参考リンク
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f14357f9e8e47433"></a>
@@ -20972,6 +21323,7 @@ curl -X POST https://api.kling.ai/v1/video/enhance \
 
 ## 出典: repo/skills/web-design-guidelines/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6f6963621669861e"></a>
 <!-- rule-block:6f6963621669861e -->
 ---
@@ -20993,6 +21345,7 @@ description: WebサイトのUIデザインを点検し、改善ガイドライ�
 <a id="rule-e730adc9a249f84e"></a>
 <!-- rule-block:e730adc9a249f84e -->
 ## 1. 点検項目
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-fcd345e0d0b826a2"></a>
@@ -21007,6 +21360,7 @@ description: WebサイトのUIデザインを点検し、改善ガイドライ�
 <a id="rule-56f4bd33b06b0dcc"></a>
 <!-- rule-block:56f4bd33b06b0dcc -->
 ## 2. 診断方法
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-338a0efdbcb6f3f0"></a>
@@ -21033,6 +21387,7 @@ description: WebサイトのUIデザインを点検し、改善ガイドライ�
 <a id="rule-51866e435afee1a5"></a>
 <!-- rule-block:51866e435afee1a5 -->
 ## 4. 検証
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bd2ceb5d75e4d486"></a>
@@ -21043,6 +21398,7 @@ description: WebサイトのUIデザインを点検し、改善ガイドライ�
 
 ## 出典: repo/skills/web-perf/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-0c6be6fd8eae0841"></a>
 <!-- rule-block:0c6be6fd8eae0841 -->
 ---
@@ -21064,6 +21420,7 @@ description: Webサイトのパフォーマンス診断を行う。PageSpeed Ins
 <a id="rule-a1d91d713b987b11"></a>
 <!-- rule-block:a1d91d713b987b11 -->
 ## 1. 診断実行
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a2f5b7ac75fe1387"></a>
@@ -21076,6 +21433,7 @@ description: Webサイトのパフォーマンス診断を行う。PageSpeed Ins
 <a id="rule-67dfa656f9ea055f"></a>
 <!-- rule-block:67dfa656f9ea055f -->
 ## 2. 診断結果の報告
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e363cf0c63cd3711"></a>
@@ -21089,6 +21447,7 @@ description: Webサイトのパフォーマンス診断を行う。PageSpeed Ins
 <a id="rule-31ebb9a11430bf53"></a>
 <!-- rule-block:31ebb9a11430bf53 -->
 ## 3. 改善案
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9eabf544f9a322f7"></a>
@@ -21106,6 +21465,7 @@ description: Webサイトのパフォーマンス診断を行う。PageSpeed Ins
 
 ## 出典: repo/skills/web-quality-audit/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-eb2c13726b1062b0"></a>
 <!-- rule-block:eb2c13726b1062b0 -->
 ---
@@ -21127,6 +21487,7 @@ description: Webサイト全体の品質を包括的に監査する。パフォ�
 <a id="rule-ba57363f7732b6ae"></a>
 <!-- rule-block:ba57363f7732b6ae -->
 ## 1. 監査項目
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-127c30db94c5c67f"></a>
@@ -21144,6 +21505,7 @@ description: Webサイト全体の品質を包括的に監査する。パフォ�
 <a id="rule-424e00f933ebe64c"></a>
 <!-- rule-block:424e00f933ebe64c -->
 ## 2. 監査実施手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3d75e86cf8f7c625"></a>
@@ -21157,6 +21519,7 @@ description: Webサイト全体の品質を包括的に監査する。パフォ�
 <a id="rule-f044d4f00f28d012"></a>
 <!-- rule-block:f044d4f00f28d012 -->
 ## 3. 報告と改善
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-733397afad282bb1"></a>
@@ -21169,6 +21532,7 @@ description: Webサイト全体の品質を包括的に監査する。パフォ�
 
 ## 出典: repo/skills/workbuddy-screenshot/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-3136f8c35886d715"></a>
 <!-- rule-block:3136f8c35886d715 -->
 ---
@@ -21204,6 +21568,7 @@ WorkBuddy（Tencent）の Code タブを使用し、スクリーンショット�
 <a id="rule-9e9ce2d7b55d111d"></a>
 <!-- rule-block:9e9ce2d7b55d111d -->
 ### Step 1: WorkBuddy 起動とモデル選択
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9058a97bfc7a0c89"></a>
@@ -21219,6 +21584,7 @@ WorkBuddy（Tencent）の Code タブを使用し、スクリーンショット�
 <a id="rule-2b9a5406672dfca3"></a>
 <!-- rule-block:2b9a5406672dfca3 -->
 ### Step 2: テンプレートとエージェント選択
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-97ca42c8e5509f32"></a>
@@ -21233,6 +21599,7 @@ Code タブ内で：
 <a id="rule-cb5e4fe86823b6fe"></a>
 <!-- rule-block:cb5e4fe86823b6fe -->
 ### Step 3: プロンプト投入
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3c81700eb039a7e3"></a>
@@ -21295,6 +21662,7 @@ Code タブ内で：
 <a id="rule-7506149c9ddea8b3"></a>
 <!-- rule-block:7506149c9ddea8b3 -->
 ### Step 4: 生成実行
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b728197b640c197c"></a>
@@ -21308,6 +21676,7 @@ Code タブ内で：
 <a id="rule-fe52d0af94b3226a"></a>
 <!-- rule-block:fe52d0af94b3226a -->
 ### Step 5: レビュー
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2240457e2719fc45"></a>
@@ -21330,6 +21699,7 @@ Code タブ内で：
 <a id="rule-53d3a935db46852f"></a>
 <!-- rule-block:53d3a935db46852f -->
 ### Step 6: エクスポート
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-cac9ee17e5a31594"></a>
@@ -21342,11 +21712,13 @@ Code タブ内で：
 <a id="rule-ee4dd70240a9675f"></a>
 <!-- rule-block:ee4dd70240a9675f -->
 ## オージャスト向けプロンプトバリエーション
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ba5c05086174ca26"></a>
 <!-- rule-block:ba5c05086174ca26 -->
 ### 展示会ブース提案LP
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-486cfd1acdaea587"></a>
@@ -21367,6 +21739,7 @@ hero（ブース写真）+ about（会社概要）+ gallery（施工実績 3×3�
 <a id="rule-0b1d0533f91a512d"></a>
 <!-- rule-block:0b1d0533f91a512d -->
 ### イベント詳細ページ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8eb1b113351660e6"></a>
@@ -21381,6 +21754,7 @@ event-header（タイトル+日時+会場）+ overview + schedule（タイムテ
 <a id="rule-f8066577e245011d"></a>
 <!-- rule-block:f8066577e245011d -->
 ### 施工実績ギャラリー
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b01923a890d134fe"></a>
@@ -21407,6 +21781,7 @@ gallery-header（タイトル+カテゴリ絞り込み）+ 4列グリッド（�
 <a id="rule-6fe5b28a406bc0de"></a>
 <!-- rule-block:6fe5b28a406bc0de -->
 ## サンプル
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-212ae708e0f20cd9"></a>
@@ -21421,6 +21796,7 @@ gallery-header（タイトル+カテゴリ絞り込み）+ 4列グリッド（�
 
 ## 出典: repo/skills/wp-performance/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-734bf1dc4db650d0"></a>
 <!-- rule-block:734bf1dc4db650d0 -->
 ---
@@ -21464,6 +21840,7 @@ description: WordPressサイトの速度改善策を診断・適用する。キ�
 <a id="rule-ffccbc991db5106b"></a>
 <!-- rule-block:ffccbc991db5106b -->
 ## 3. 注意
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2c71d62cefa96259"></a>
@@ -21854,6 +22231,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 
 ## 出典: 014/.claude/orgiast-mission.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 230867538f6bb7d0](#rule-230867538f6bb7d0)
 
 参照: [共通項目 d3fe329bcdf4cfc2](#rule-d3fe329bcdf4cfc2)
@@ -21873,6 +22251,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 
 ## 出典: 014/.claude/projects/C--Users-USER--claude-nightly-repo/memory/MEMORY.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-31e77b2b70035124"></a>
 <!-- rule-block:31e77b2b70035124 -->
 - [再依頼の指示は gb-reports/codex-*.md にある](feedback-grobo-redispatch-instructions-in-gb-reports.md) — 「下記に明記」で本文が空でも止めない（2026-11-30）
@@ -21913,6 +22292,7 @@ metadata:
 
 ## 出典: 014/.claude/projects/C--Users-USER/memory/MEMORY.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7956c483e3271996"></a>
 <!-- rule-block:7956c483e3271996 -->
 - [cheap-first 調査は捏造する・lane: codex と証拠列必須](feedback-cheap-lane-research-fabricates-require-evidence.md)
@@ -22236,6 +22616,7 @@ next-session.md の残TODOは古いことがあり、session-claims も通過し
 
 ## 出典: 014/.claude/projects/C--Users-USER/memory/fleet-mail-display-artifact-cleaned-1123.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7c2b234bc1d70b3a"></a>
 <!-- rule-block:7c2b234bc1d70b3a -->
 ---
@@ -22280,6 +22661,7 @@ metadata:
 
 ## 出典: 014/.claude/projects/d--CLAUDE-md--/memory/MEMORY.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-41c06652e6c2c55b"></a>
 <!-- rule-block:41c06652e6c2c55b -->
 # Memory Index
@@ -22528,6 +22910,7 @@ metadata:
 
 ## 出典: 014/.claude/projects/d--CLAUDE-md--/memory/clasp-vercel-login-launch-browser-claude-side.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d19353777338bf3b"></a>
 <!-- rule-block:d19353777338bf3b -->
 ---
@@ -22718,6 +23101,7 @@ metadata:
 
 ## 出典: 014/.claude/projects/d--CLAUDE-md--/memory/gmail-draft-relay-size-and-quote-secretary-url.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ce57350d7d732460"></a>
 <!-- rule-block:ce57350d7d732460 -->
 ---
@@ -23008,6 +23392,7 @@ metadata:
 
 ## 出典: 014/.claude/projects/d--CLAUDE-md--/memory/progress-auto-report-root-cause.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4851b9fc73ee98ac"></a>
 <!-- rule-block:4851b9fc73ee98ac -->
 ---
@@ -23217,6 +23602,7 @@ metadata:
 
 ## 出典: 014/.claude/rules/session-status.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d69360ac29a7aabd"></a>
 <!-- rule-block:d69360ac29a7aabd -->
 # 作業フォルダの STATUS.md（必須）
@@ -23248,6 +23634,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/autopilot/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 ce6c8c135e6df2b3](#rule-ce6c8c135e6df2b3)
 
 参照: [共通項目 848dfccdd177003c](#rule-848dfccdd177003c)
@@ -23311,6 +23698,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/better-accessibility/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 97d193858c067149](#rule-97d193858c067149)
 
 参照: [共通項目 9b8df921a908eaec](#rule-9b8df921a908eaec)
@@ -23332,6 +23720,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/booth-kw-research/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 0dc5a92eec091fea](#rule-0dc5a92eec091fea)
 
 参照: [共通項目 26f9754f87af5526](#rule-26f9754f87af5526)
@@ -23383,6 +23772,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/case-consult-sources/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 ec67525b064e63d3](#rule-ec67525b064e63d3)
 
 参照: [共通項目 235785c12d628803](#rule-235785c12d628803)
@@ -23464,6 +23854,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/case-resume/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 4900cb51f85aefeb](#rule-4900cb51f85aefeb)
 
 参照: [共通項目 f66fffed3313e837](#rule-f66fffed3313e837)
@@ -23475,6 +23866,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/case/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 351f77d9bc7a6d55](#rule-351f77d9bc7a6d55)
 
 参照: [共通項目 4e25d4869192fc78](#rule-4e25d4869192fc78)
@@ -23484,6 +23876,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/create-verification-skill/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 66b546450f766e25](#rule-66b546450f766e25)
 
 参照: [共通項目 0b35def6dd262579](#rule-0b35def6dd262579)
@@ -23557,6 +23950,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/daily-report/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 3c91596e51843e27](#rule-3c91596e51843e27)
 
 参照: [共通項目 8d06c69606bca562](#rule-8d06c69606bca562)
@@ -23586,6 +23980,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/deploy-verify/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 7f36c167b9bbc897](#rule-7f36c167b9bbc897)
 
 参照: [共通項目 77d689f28403b436](#rule-77d689f28403b436)
@@ -23609,6 +24004,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/design-deck/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 4a79db2657cb0601](#rule-4a79db2657cb0601)
 
 参照: [共通項目 6026a181616f72a7](#rule-6026a181616f72a7)
@@ -23694,6 +24090,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/fleet-mail/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 e600135e6482801a](#rule-e600135e6482801a)
 
 参照: [共通項目 03ab688e7ccf4281](#rule-03ab688e7ccf4281)
@@ -23735,6 +24132,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/gas-project-setup/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 37861e3af5d52b2d](#rule-37861e3af5d52b2d)
 
 参照: [共通項目 27133764a0dec68e](#rule-27133764a0dec68e)
@@ -23758,6 +24156,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/gemini-api-cli/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 54b70168cf4b533b](#rule-54b70168cf4b533b)
 
 参照: [共通項目 f50845e99184b4a0](#rule-f50845e99184b4a0)
@@ -23833,6 +24232,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/global-rule-rollout/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 1beef50c9e24ccc7](#rule-1beef50c9e24ccc7)
 
 参照: [共通項目 1cbca3fee36f7c9d](#rule-1cbca3fee36f7c9d)
@@ -23868,6 +24268,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/growi-fetch/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 0e07e8473229f717](#rule-0e07e8473229f717)
 
 参照: [共通項目 e887e961438211e7](#rule-e887e961438211e7)
@@ -23893,6 +24294,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/handoff-report/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 d1cc7b41be65c32c](#rule-d1cc7b41be65c32c)
 
 参照: [共通項目 86051e45a8b0e0f4](#rule-86051e45a8b0e0f4)
@@ -23928,6 +24330,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/makimono-search/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 0dfb051b9bb6af18](#rule-0dfb051b9bb6af18)
 
 参照: [共通項目 3e016162191e91d8](#rule-3e016162191e91d8)
@@ -23937,6 +24340,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/meishi-order/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 f028530a9fe2f692](#rule-f028530a9fe2f692)
 
 参照: [共通項目 88190a6f79b5293c](#rule-88190a6f79b5293c)
@@ -23982,6 +24386,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/meishi/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 7ffafc727e7beb2e](#rule-7ffafc727e7beb2e)
 
 参照: [共通項目 3e819c2131a34697](#rule-3e819c2131a34697)
@@ -23993,6 +24398,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/modern-web-guidance/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 c2942c3d734b444e](#rule-c2942c3d734b444e)
 
 参照: [共通項目 5ee5b75699314d11](#rule-5ee5b75699314d11)
@@ -24052,6 +24458,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/rebooth-customer-interview/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 e5bd1cb60dbca480](#rule-e5bd1cb60dbca480)
 
 参照: [共通項目 cc2649707b7b6916](#rule-cc2649707b7b6916)
@@ -24099,6 +24506,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/reply-check/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 4767acd2209915b0](#rule-4767acd2209915b0)
 
 参照: [共通項目 7db50b6d4e5f0da4](#rule-7db50b6d4e5f0da4)
@@ -24156,6 +24564,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/requirements-freeze/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 a8ebd504bd96e0c4](#rule-a8ebd504bd96e0c4)
 
 参照: [共通項目 f14da3d5839f2209](#rule-f14da3d5839f2209)
@@ -24201,6 +24610,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/rules-sync/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 b309067c0c5c12f9](#rule-b309067c0c5c12f9)
 
 参照: [共通項目 a68d390911c3a733](#rule-a68d390911c3a733)
@@ -24220,6 +24630,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/schema/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 7e73068f43d11461](#rule-7e73068f43d11461)
 
 参照: [共通項目 22930ae5cfb2696f](#rule-22930ae5cfb2696f)
@@ -24241,6 +24652,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/seo-audit/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 8876f86bc591f8f2](#rule-8876f86bc591f8f2)
 
 参照: [共通項目 4c893bb0304adfc5](#rule-4c893bb0304adfc5)
@@ -24262,6 +24674,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/session-close/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 4b52fc659d9de7cc](#rule-4b52fc659d9de7cc)
 
 参照: [共通項目 adb5084b0c611c3f](#rule-adb5084b0c611c3f)
@@ -24363,6 +24776,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/session-start/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 bc19193015f628ce](#rule-bc19193015f628ce)
 
 参照: [共通項目 1b99f4fd2a355460](#rule-1b99f4fd2a355460)
@@ -24416,6 +24830,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/session-triage/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 94afc69d4b717296](#rule-94afc69d4b717296)
 
 参照: [共通項目 a77528059f678847](#rule-a77528059f678847)
@@ -24437,6 +24852,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/session/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 06f339ca4ed5897f](#rule-06f339ca4ed5897f)
 
 参照: [共通項目 3609b808d8563397](#rule-3609b808d8563397)
@@ -24452,6 +24868,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/share-knowledge/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 5882aea33245375d](#rule-5882aea33245375d)
 
 参照: [共通項目 7ac39d035adf51bd](#rule-7ac39d035adf51bd)
@@ -24469,6 +24886,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/site-prelaunch-check/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 b9357f6ab667b1cc](#rule-b9357f6ab667b1cc)
 
 参照: [共通項目 068296f818a59ef6](#rule-068296f818a59ef6)
@@ -24490,6 +24908,7 @@ metadata:
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a02a92a18b416f05"></a>
 <!-- rule-block:a02a92a18b416f05 -->
 ---
@@ -24518,6 +24937,7 @@ If the only built-in browser tool present is `enable__mcp__remote-devices__Claud
 <a id="rule-8d1ed81115cd8b07"></a>
 <!-- rule-block:8d1ed81115cd8b07 -->
 ## What the person can see
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ad809f34415c164f"></a>
@@ -24543,6 +24963,7 @@ The built-in browser keeps its own persistent profile, shared across the desktop
 <a id="rule-16cae17edef8d3b2"></a>
 <!-- rule-block:16cae17edef8d3b2 -->
 ## Tabs
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b5692fbcc8f5511a"></a>
@@ -24553,6 +24974,7 @@ The built-in browser has tabs. `preview_start` with a `url` opens an additional 
 <a id="rule-ac7e1cbf60b710df"></a>
 <!-- rule-block:ac7e1cbf60b710df -->
 ## Loading via ToolSearch
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c9f04864d5b875ea"></a>
@@ -24563,6 +24985,7 @@ Claude loads the built-in browser tools in bulk, not one-by-one: if they are in 
 <a id="rule-252f72df945ad7bf"></a>
 <!-- rule-block:252f72df945ad7bf -->
 ## Reading pages
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-07741b143bf96b21"></a>
@@ -24588,6 +25011,7 @@ When the tools carry the `mcp__remote-devices__Claude_Browser__` prefix, approva
 <a id="rule-7c8d17e6e0ea9a02"></a>
 <!-- rule-block:7c8d17e6e0ea9a02 -->
 ## What the built-in browser cannot open
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-fc3bbb658d752381"></a>
@@ -24598,6 +25022,7 @@ The built-in browser cannot open `file://` URLs or `localhost` servers that Clau
 <a id="rule-54b726bd70b95f9f"></a>
 <!-- rule-block:54b726bd70b95f9f -->
 ## When the built-in browser cannot be reached
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f5d9973acc17972e"></a>
@@ -24608,6 +25033,7 @@ When the tools carry the `mcp__remote-devices__Claude_Browser__` prefix, the pan
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/canvas-design/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4b36e8616328e6c0"></a>
 <!-- rule-block:4b36e8616328e6c0 -->
 ---
@@ -24637,6 +25063,7 @@ First, undertake this task:
 <a id="rule-5e3dbf872490b5a6"></a>
 <!-- rule-block:5e3dbf872490b5a6 -->
 ## DESIGN PHILOSOPHY CREATION
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2739547d9bcea365"></a>
@@ -24650,6 +25077,7 @@ To begin, create a VISUAL PHILOSOPHY (not layouts or templates) that will be int
 <a id="rule-be99e1b7d8aae673"></a>
 <!-- rule-block:be99e1b7d8aae673 -->
 ### THE CRITICAL UNDERSTANDING
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - What is received: Some subtle input or instructions by the user that should be taken into account, but used as a foundation; it should not constrain creative freedom.
 - What is created: A design philosophy/aesthetic movement.
 - What happens next: Then, the same version receives the philosophy and EXPRESSES IT VISUALLY - creating artifacts that are 90% visual design, 10% essential text.
@@ -24670,6 +25098,7 @@ The philosophy must emphasize: Visual expression. Spatial communication. Artisti
 <a id="rule-088fbc822975bec4"></a>
 <!-- rule-block:088fbc822975bec4 -->
 ### HOW TO GENERATE A VISUAL PHILOSOPHY
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8802d908294b377f"></a>
@@ -24708,6 +25137,7 @@ The philosophy must guide the next version to express ideas VISUALLY, not throug
 <a id="rule-f6fbd089e4f70ab6"></a>
 <!-- rule-block:f6fbd089e4f70ab6 -->
 ### PHILOSOPHY EXAMPLES
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c2fb773c00ff8abb"></a>
@@ -24753,6 +25183,7 @@ Visual expression: Grid-based precision, bold photography or stark graphics, dra
 <a id="rule-a5d69ed173288939"></a>
 <!-- rule-block:a5d69ed173288939 -->
 ### ESSENTIAL PRINCIPLES
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - **VISUAL PHILOSOPHY**: Create an aesthetic worldview to be expressed through design
 - **MINIMAL TEXT**: Always emphasize that text is sparse, essential-only, integrated as visual element - never lengthy
 - **SPATIAL EXPRESSION**: Ideas communicate through space, form, color, composition - not paragraphs
@@ -24771,6 +25202,7 @@ Visual expression: Grid-based precision, bold photography or stark graphics, dra
 <a id="rule-5576acd927f71039"></a>
 <!-- rule-block:5576acd927f71039 -->
 ## DEDUCING THE SUBTLE REFERENCE
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-94710a26e568a193"></a>
@@ -24794,6 +25226,7 @@ This is **VERY IMPORTANT**: The reference must be refined so it enhances the wor
 <a id="rule-b25f8af282335a8f"></a>
 <!-- rule-block:b25f8af282335a8f -->
 ## CANVAS CREATION
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-269bdc5ee7c1ec6e"></a>
@@ -24841,6 +25274,7 @@ Output the final result as a single, downloadable .pdf or .png file, alongside t
 <a id="rule-93b1ce2ad494c174"></a>
 <!-- rule-block:93b1ce2ad494c174 -->
 ## FINAL STEP
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-10bb82697d3f8c58"></a>
@@ -24861,6 +25295,7 @@ Take a second pass. Go back to the code and refine/polish further to make this a
 <a id="rule-d3a8e14c528f904f"></a>
 <!-- rule-block:d3a8e14c528f904f -->
 ## MULTI-PAGE OPTION
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b230495fceb51d6a"></a>
@@ -24871,6 +25306,7 @@ To create additional pages when requested, create more creative pages along the 
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-952f54aa1d4c0ddd"></a>
 <!-- rule-block:952f54aa1d4c0ddd -->
 ---
@@ -24899,6 +25335,7 @@ If the only Claude in Chrome tool present is `enable__mcp__claude-in-chrome`, Cl
 <a id="rule-f203c825d3f19d0f"></a>
 <!-- rule-block:f203c825d3f19d0f -->
 ## Loading the tools
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9eccd03c0b15cc18"></a>
@@ -24921,6 +25358,7 @@ Claude adds task-specific tools to that same call when the task obviously needs 
 <a id="rule-7f1238f67adaaa5b"></a>
 <!-- rule-block:7f1238f67adaaa5b -->
 ## Starting a session: tab context first, then a new tab
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6718176f86c8af62"></a>
@@ -24948,6 +25386,7 @@ Claude in Chrome acts on a site only once the person has allowed it; depending o
 <a id="rule-a010c0e9e9a14314"></a>
 <!-- rule-block:a010c0e9e9a14314 -->
 ## Recording a GIF
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bac36a52eca23cde"></a>
@@ -24958,6 +25397,7 @@ For multi-step interactions the person may want to review or share, Claude can r
 <a id="rule-3f39749536435dec"></a>
 <!-- rule-block:3f39749536435dec -->
 ## Reading console output
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b01b088d260d66ff"></a>
@@ -25014,6 +25454,7 @@ Claude does not keep retrying the same failing action.
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-be27084fb753c78d"></a>
 <!-- rule-block:be27084fb753c78d -->
 ---
@@ -25037,6 +25478,7 @@ Computer use lets Claude take screenshots of the person's desktop and control it
 <a id="rule-056b41758dde84ae"></a>
 <!-- rule-block:056b41758dde84ae -->
 ## Turning computer use on from a chat
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-faf4827bb79db95d"></a>
@@ -25064,6 +25506,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-cfed5c4368784a6d"></a>
 <!-- rule-block:cfed5c4368784a6d -->
 ## Pick the right tool for the app
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d25b581c52666a9b"></a>
@@ -25086,6 +25529,7 @@ This is about what's available, not error handling: if a dedicated MCP tool erro
 <a id="rule-a0d16f4b7141f5dd"></a>
 <!-- rule-block:a0d16f4b7141f5dd -->
 ## Background tools and full-screen tools
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4865bd01990799a8"></a>
@@ -25199,6 +25643,7 @@ Claude does not execute trades or move money. Budgeting and accounting apps (Qui
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/deep-research/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ea8e52ebb768f381"></a>
 <!-- rule-block:ea8e52ebb768f381 -->
 ---
@@ -25230,6 +25675,7 @@ As you work, if you have a to-do or task-list tool (for example TodoWrite, or Ta
 <a id="rule-0a6ae6aec66002da"></a>
 <!-- rule-block:0a6ae6aec66002da -->
 ## Process
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a908d2f42a23eb30"></a>
@@ -25246,6 +25692,7 @@ As you work, if you have a to-do or task-list tool (for example TodoWrite, or Ta
 <a id="rule-dd3571e43b985161"></a>
 <!-- rule-block:dd3571e43b985161 -->
 ### 1. [If necessary] Ask the user follow up questions
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-96a11fbac2e282e5"></a>
@@ -25269,6 +25716,7 @@ If you determine that you do need to ask follow up questions, do so with the Ask
 <a id="rule-ef87e2a97b2d273a"></a>
 <!-- rule-block:ef87e2a97b2d273a -->
 ### 2. Choose a title for this research and create its directories
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5919ee41627142df"></a>
@@ -25297,6 +25745,7 @@ Then create the folders research_notes/{research title}/ and reports/ in that di
 <a id="rule-3c13fca7c8a986b7"></a>
 <!-- rule-block:3c13fca7c8a986b7 -->
 ### 3. Decompose the user's query to determine subagent count
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-dcee45a8590a099f"></a>
@@ -25323,6 +25772,7 @@ In the next step, you should spawn one subagent for each subtopic and independen
 <a id="rule-e77f2d424df1f1cc"></a>
 <!-- rule-block:e77f2d424df1f1cc -->
 ### 4. Spawn foreground research subagents (in parallel)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-125691e687a6dba5"></a>
@@ -25401,6 +25851,7 @@ In order to ensure research is conducted as quickly as possible, it's essential 
 <a id="rule-2013cfcad54f01cb"></a>
 <!-- rule-block:2013cfcad54f01cb -->
 ### 5. [If absolutely necessary] Conduct one additional round of research
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-40d85d9d9c21ab6e"></a>
@@ -25416,6 +25867,7 @@ Based on the task summaries returned by the research subagents, determine if the
 <a id="rule-30a37a9d2635f716"></a>
 <!-- rule-block:30a37a9d2635f716 -->
 ### 6. Spawn foreground report writer subagent
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f4b4b6793cc9a32f"></a>
@@ -25444,6 +25896,7 @@ Save your final report to this exact path: {absolute path of your working direct
 <a id="rule-aa6cfcfe9707d954"></a>
 <!-- rule-block:aa6cfcfe9707d954 -->
 ### 7. Deliver report to user
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-efde31e0b6235733"></a>
@@ -25454,6 +25907,7 @@ After the report writer is done, make the report available to the user: if you h
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/docs/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b3a924f3f05a7bec"></a>
 <!-- rule-block:b3a924f3f05a7bec -->
 ---
@@ -25470,6 +25924,7 @@ Everything about docs is served by the docs connector — follow its instruction
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/docx/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a9db32ccde5b8854"></a>
 <!-- rule-block:a9db32ccde5b8854 -->
 ---
@@ -25521,6 +25976,7 @@ When a document runs over the page limit the user asked for, cut words. Don't sh
 <a id="rule-9b5b23acd543d838"></a>
 <!-- rule-block:9b5b23acd543d838 -->
 ## Creating with docx-js — gotchas
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c2abde450e695f23"></a>
@@ -25547,6 +26003,7 @@ When a document runs over the page limit the user asked for, cut words. Don't sh
 <a id="rule-de35490d2b2bf3ec"></a>
 <!-- rule-block:de35490d2b2bf3ec -->
 ## Verify the output
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-df3fdc6c2f41743f"></a>
@@ -25572,6 +26029,7 @@ ls page-*.jpg   # then Read the images
 <a id="rule-33eee150daa86f41"></a>
 <!-- rule-block:33eee150daa86f41 -->
 ## Editing existing documents
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-68a2576d35f7cd69"></a>
@@ -25625,6 +26083,7 @@ An empty bullet in either view is an artifact of that view, not a defect in the 
 <a id="rule-ccd37303241bac95"></a>
 <!-- rule-block:ccd37303241bac95 -->
 ## Comments
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0a5884f8aee061c5"></a>
@@ -25652,6 +26111,7 @@ The script writes `comments.xml`, `commentsExtended.xml`, `commentsIds.xml`, `co
 <a id="rule-d461ba473854420e"></a>
 <!-- rule-block:d461ba473854420e -->
 ## Dependencies
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1cbdc99886da5c14"></a>
@@ -25662,6 +26122,7 @@ The script writes `comments.xml`, `commentsExtended.xml`, `commentsIds.xml`, `co
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/google-workspace/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6ed1614375f961bd"></a>
 <!-- rule-block:6ed1614375f961bd -->
 ---
@@ -25683,6 +26144,7 @@ The Google connectors are thin wrappers over Google's raw APIs, with almost no g
 <a id="rule-d135099c058a4fa1"></a>
 <!-- rule-block:d135099c058a4fa1 -->
 ## Read the reference before you touch the file
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-abe8349ebdd81cf2"></a>
@@ -25702,6 +26164,7 @@ Read the reference for every app the task touches before the first edit. Embeddi
 <a id="rule-87848ad99683aa24"></a>
 <!-- rule-block:87848ad99683aa24 -->
 ## 1. Check the connectors before you start
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6c67fa9262cc1a9f"></a>
@@ -25756,6 +26219,7 @@ Example: "I can create the sheet now. If you want changes later, turn on the Goo
 <a id="rule-aec083af9a85034e"></a>
 <!-- rule-block:aec083af9a85034e -->
 ## 3. Drive, for all three apps
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0efbbc814640c5dd"></a>
@@ -25769,6 +26233,7 @@ Example: "I can create the sheet now. If you want changes later, turn on the Goo
 <a id="rule-ea4e6778d602691a"></a>
 <!-- rule-block:ea4e6778d602691a -->
 ## 4. Helper scripts
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c005b21b4157fc81"></a>
@@ -25799,6 +26264,7 @@ Every script prints `--help` with its full usage. Each reference shows the comma
 <a id="rule-3f2422594f26bd61"></a>
 <!-- rule-block:3f2422594f26bd61 -->
 ## 5. Common failures across apps
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b585111f6905d3bc"></a>
@@ -25822,6 +26288,7 @@ Each reference ends with the failures specific to that app.
 <a id="rule-90131623a863c226"></a>
 <!-- rule-block:90131623a863c226 -->
 ## 6. What the connectors can't do
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-46a240e3fcd90b1a"></a>
@@ -25845,6 +26312,7 @@ When a request runs into one of these, say so plainly and do the alternative. *R
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/import-memory/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ad78c229432acdb5"></a>
 <!-- rule-block:ad78c229432acdb5 -->
 ---
@@ -25866,6 +26334,7 @@ The user wants to bring their memories over from another AI assistant (ChatGPT, 
 <a id="rule-83ecebe149402ffe"></a>
 <!-- rule-block:83ecebe149402ffe -->
 ## Ground rules — read these first
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-31b95454f60caa0c"></a>
@@ -25906,6 +26375,7 @@ The user wants to bring their memories over from another AI assistant (ChatGPT, 
 <a id="rule-31f93b9a2160755c"></a>
 <!-- rule-block:31f93b9a2160755c -->
 ## Flow
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9e0df28c768e8bc6"></a>
@@ -26010,6 +26480,7 @@ If a sensitive detail is mixed into a useful fact, keep only the cleanly separab
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/kanri-kantokusha-kakuninsho/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f8eb04e67f7eb683"></a>
 <!-- rule-block:f8eb04e67f7eb683 -->
 ---
@@ -26036,6 +26507,7 @@ description: 株式会社オージャストで管理監督者（労働基準法�
 <a id="rule-d3ceb92061013049"></a>
 <!-- rule-block:d3ceb92061013049 -->
 ## 社内ルール（管理監督者になった人の扱い）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7a8be58c6533320b"></a>
@@ -26058,6 +26530,7 @@ description: 株式会社オージャストで管理監督者（労働基準法�
 <a id="rule-80dfd188da5c3ee4"></a>
 <!-- rule-block:80dfd188da5c3ee4 -->
 ## 参照ファイル（Google Drive）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ecacf00ce468258a"></a>
@@ -26147,6 +26620,7 @@ description: 株式会社オージャストで管理監督者（労働基準法�
 <a id="rule-38b49c700d81a686"></a>
 <!-- rule-block:38b49c700d81a686 -->
 ### 3. 作成
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-018d796b4a3336f5"></a>
@@ -26312,6 +26786,7 @@ Google Drive / Docs コネクタを使う。作業前に google-workspace スキ
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/mcp-builder/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a12324a81b4eef78"></a>
 <!-- rule-block:a12324a81b4eef78 -->
 ---
@@ -26329,6 +26804,7 @@ license: Complete terms in LICENSE.txt
 <a id="rule-7337f3d0aa29e9a8"></a>
 <!-- rule-block:7337f3d0aa29e9a8 -->
 ## Overview
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ff23faf6a6ace955"></a>
@@ -26346,6 +26822,7 @@ Create MCP (Model Context Protocol) servers that enable LLMs to interact with ex
 <a id="rule-50febfa663d2a72e"></a>
 <!-- rule-block:50febfa663d2a72e -->
 ## 🚀 High-Level Workflow
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b7d1cdc8b0fd1e27"></a>
@@ -26356,6 +26833,7 @@ Creating a high-quality MCP server involves four main phases:
 <a id="rule-000932738a440f34"></a>
 <!-- rule-block:000932738a440f34 -->
 ### Phase 1: Deep Research and Planning
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-df6b9e0c74b6b675"></a>
@@ -26390,6 +26868,7 @@ Error messages should guide agents toward solutions with specific suggestions an
 <a id="rule-e216622f553dd800"></a>
 <!-- rule-block:e216622f553dd800 -->
 #### 1.2 Study MCP Protocol Documentation
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-cee2dfe010cda64a"></a>
@@ -26418,6 +26897,7 @@ Key pages to review:
 <a id="rule-d0aa7bb23710b7f9"></a>
 <!-- rule-block:d0aa7bb23710b7f9 -->
 #### 1.3 Study Framework Documentation
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-612eae6e0f751c7b"></a>
@@ -26495,11 +26975,13 @@ Prioritize comprehensive API coverage. List endpoints to implement, starting wit
 <a id="rule-0f2d1c423898936f"></a>
 <!-- rule-block:0f2d1c423898936f -->
 ### Phase 2: Implementation
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-86ddea69c5ed0aed"></a>
 <!-- rule-block:86ddea69c5ed0aed -->
 #### 2.1 Set Up Project Structure
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2babc3d8430463f9"></a>
@@ -26512,6 +26994,7 @@ See language-specific guides for project setup:
 <a id="rule-ba1fc5d23b247443"></a>
 <!-- rule-block:ba1fc5d23b247443 -->
 #### 2.2 Implement Core Infrastructure
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-76315dc2ff9149af"></a>
@@ -26526,6 +27009,7 @@ Create shared utilities:
 <a id="rule-24ad487492110748"></a>
 <!-- rule-block:24ad487492110748 -->
 #### 2.3 Implement Tools
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a7a42f120539f827"></a>
@@ -26580,11 +27064,13 @@ For each tool:
 <a id="rule-a21ce91de6100312"></a>
 <!-- rule-block:a21ce91de6100312 -->
 ### Phase 3: Review and Test
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-68f882a8568418db"></a>
 <!-- rule-block:68f882a8568418db -->
 #### 3.1 Code Quality
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-08b4b16251721382"></a>
@@ -26599,6 +27085,7 @@ Review for:
 <a id="rule-b5c028def90741ae"></a>
 <!-- rule-block:b5c028def90741ae -->
 #### 3.2 Build and Test
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4acf9c78155405f9"></a>
@@ -26626,6 +27113,7 @@ See language-specific guides for detailed testing approaches and quality checkli
 <a id="rule-fb1bb7d4f1c6f3b0"></a>
 <!-- rule-block:fb1bb7d4f1c6f3b0 -->
 ### Phase 4: Create Evaluations
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e050964b3d7b3fea"></a>
@@ -26641,6 +27129,7 @@ After implementing your MCP server, create comprehensive evaluations to test its
 <a id="rule-3343a8b9592d0998"></a>
 <!-- rule-block:3343a8b9592d0998 -->
 #### 4.1 Understand Evaluation Purpose
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2131ccad3cc901cc"></a>
@@ -26651,6 +27140,7 @@ Use evaluations to test whether LLMs can effectively use your MCP server to answ
 <a id="rule-e944c8129b1a185e"></a>
 <!-- rule-block:e944c8129b1a185e -->
 #### 4.2 Create 10 Evaluation Questions
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5ea084251c30f609"></a>
@@ -26669,6 +27159,7 @@ To create effective evaluations, follow the process outlined in the evaluation g
 <a id="rule-81d025a42b0dc9ff"></a>
 <!-- rule-block:81d025a42b0dc9ff -->
 #### 4.3 Evaluation Requirements
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-92b98d42989b2662"></a>
@@ -26685,6 +27176,7 @@ Ensure each question is:
 <a id="rule-013148125b8d3358"></a>
 <!-- rule-block:013148125b8d3358 -->
 #### 4.4 Output Format
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1adc7e951268538c"></a>
@@ -26715,6 +27207,7 @@ Create an XML file with this structure:
 <a id="rule-fbc729e3dda15123"></a>
 <!-- rule-block:fbc729e3dda15123 -->
 ## 📚 Documentation Library
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-69fe4a3511d5b6fa"></a>
@@ -26725,6 +27218,7 @@ Load these resources as needed during development:
 <a id="rule-4f85422d5c510f74"></a>
 <!-- rule-block:4f85422d5c510f74 -->
 ### Core MCP Documentation (Load First)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - **MCP Protocol**: Start with sitemap at `https://modelcontextprotocol.io/sitemap.xml`, then fetch specific pages with `.md` suffix
 - [📋 MCP Best Practices](./reference/mcp_best_practices.md) - Universal MCP guidelines including:
   - Server and tool naming conventions
@@ -26737,6 +27231,7 @@ Load these resources as needed during development:
 <a id="rule-43541acd4c68b8bb"></a>
 <!-- rule-block:43541acd4c68b8bb -->
 ### SDK Documentation (Load During Phase 1/2)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - **Python SDK**: Fetch from `https://raw.githubusercontent.com/modelcontextprotocol/python-sdk/main/README.md`
 - **TypeScript SDK (v2)**: Fetch from `https://raw.githubusercontent.com/modelcontextprotocol/typescript-sdk/main/README.md`; full docs index at `https://ts.sdk.modelcontextprotocol.io/v2/llms.txt`
 - **TypeScript SDK (v1, existing v1 projects only)**: Fetch from `https://raw.githubusercontent.com/modelcontextprotocol/typescript-sdk/v1.x/README.md`
@@ -26745,6 +27240,7 @@ Load these resources as needed during development:
 <a id="rule-f7affb631a1034a5"></a>
 <!-- rule-block:f7affb631a1034a5 -->
 ### Language-Specific Implementation Guides (Load During Phase 2)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - [🐍 Python Implementation Guide](./reference/python_mcp_server.md) - Complete Python/FastMCP guide with:
   - Server initialization patterns
   - Pydantic model examples
@@ -26773,6 +27269,7 @@ Load these resources as needed during development:
 <a id="rule-494c606b708ce424"></a>
 <!-- rule-block:494c606b708ce424 -->
 ### Evaluation Guide (Load During Phase 4)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - [✅ Evaluation Guide](./reference/evaluation.md) - Complete evaluation creation guide with:
   - Question creation guidelines
   - Answer verification strategies
@@ -26795,6 +27292,7 @@ description: "Render the user's morning brief as a styled HTML artifact, or set 
 <a id="rule-37861e2e14013ad7"></a>
 <!-- rule-block:37861e2e14013ad7 -->
 ## Context
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-66f99c88435250cb"></a>
@@ -26810,6 +27308,7 @@ Draw one warm, hand-sketched single-file HTML page. The top half is a visual anc
 <a id="rule-0ecddf15e1aff85f"></a>
 <!-- rule-block:0ecddf15e1aff85f -->
 ## Setup
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6f9c0fa42298d378"></a>
@@ -26820,6 +27319,7 @@ When I ask to set this up as a recurring task, infer which language the brief sh
 <a id="rule-fa6dd2a9b7d5865a"></a>
 <!-- rule-block:fa6dd2a9b7d5865a -->
 ## Gather
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5d5e8751cac6ef86"></a>
@@ -27031,6 +27531,7 @@ The seed's verb promises only what the named tool can deliver: a chat reply can 
 <a id="rule-b09ff23eb8ce9780"></a>
 <!-- rule-block:b09ff23eb8ce9780 -->
 ## Build
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-04bbbe937fa5f85e"></a>
@@ -27138,6 +27639,7 @@ Responsive — one media query at 640px: acts stack vertically in order, hairlin
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/orgiast-mitsumori/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-0c2e317e0b042c20"></a>
 <!-- rule-block:0c2e317e0b042c20 -->
 ---
@@ -27164,6 +27666,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-b2b1af1605c61887"></a>
 <!-- rule-block:b2b1af1605c61887 -->
 ## このスキルの使い所
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a34dd3d0f25a8768"></a>
@@ -27280,6 +27783,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-434e4b5e43bd1bb5"></a>
 <!-- rule-block:434e4b5e43bd1bb5 -->
 ## 基本ワークフロー
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-09022200582b97ad"></a>
@@ -27303,6 +27807,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-b5a51edb26b5d2c6"></a>
 <!-- rule-block:b5a51edb26b5d2c6 -->
 ### STEP 1｜作業用ブラウザに接続
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c4962f9514097b39"></a>
@@ -27319,6 +27824,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-2ce37549ea0f58f5"></a>
 <!-- rule-block:2ce37549ea0f58f5 -->
 ### STEP 2｜見積テンプレストックからテンプレート選択
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1580241e4b706b30"></a>
@@ -27333,11 +27839,13 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-9f36f0fdf1fef9d6"></a>
 <!-- rule-block:9f36f0fdf1fef9d6 -->
 ### STEP 3｜入力データの準備と貼付
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-55cad44ed9bcf9e3"></a>
 <!-- rule-block:55cad44ed9bcf9e3 -->
 #### リピート案件（最速パス）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1c1e3f1929ee1762"></a>
@@ -27361,6 +27869,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-9ccf4bfc19a1a410"></a>
 <!-- rule-block:9ccf4bfc19a1a410 -->
 #### 新規案件
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-522296dcc33117bb"></a>
@@ -27401,6 +27910,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-8fc886c9a25c42b1"></a>
 <!-- rule-block:8fc886c9a25c42b1 -->
 ### STEP 4｜Cmd+V経由の入力（IME回避の重要tips）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3bfe24d93c88cd5f"></a>
@@ -27429,6 +27939,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-5bc7016e6e9dc26f"></a>
 <!-- rule-block:5bc7016e6e9dc26f -->
 ### STEP 5｜GASボタンを順番に実行
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1897e5d5e956a5d1"></a>
@@ -27439,6 +27950,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-194bba03ab8f2c35"></a>
 <!-- rule-block:194bba03ab8f2c35 -->
 #### 5-1. 51行目「登録」ボタン
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 座標の目安：`(99, 478)` 付近の紫色ボタン
 - 初回は **「認証が必要です」ダイアログ** → OK
 - 別ウィンドウで **OAuth同意画面** が開いたらユーザーに制作アカウントで許可してもらう
@@ -27449,6 +27961,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-e7d990f6723579ab"></a>
 <!-- rule-block:e7d990f6723579ab -->
 #### 5-2. 51行目「更新」ボタン
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 座標の目安：`(99, 547)` 付近のグレーボタン
 - 右下に **「更新完了」** ポップアップを待つ
 <!-- end-rule-block -->
@@ -27456,6 +27969,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-0915ae2dbea46387"></a>
 <!-- rule-block:0915ae2dbea46387 -->
 #### 5-3. 52行目「実施計画書と提出フォーマット作成＆予算管理に追加」ボタン
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 座標の目安：`(280, 612)` 付近
 - 確認ダイアログ **「このスプレッドシートはテンプレート原本ではありませんか？」** が出る
   - 選択肢は **「いいえ」と「OK」**（マニュアルの「はい」= **OK**）
@@ -27467,6 +27981,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-9b8b61319ce30576"></a>
 <!-- rule-block:9b8b61319ce30576 -->
 ### STEP 6｜拡張メニュー → トリガー更新
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a0a9b37870452d91"></a>
@@ -27477,6 +27992,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-51259d15fabffb29"></a>
 <!-- rule-block:51259d15fabffb29 -->
 ### STEP 7｜実施計画書のsetteiシート設定
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e42b63e346cd435a"></a>
@@ -27510,6 +28026,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-8951fa6ef9999605"></a>
 <!-- rule-block:8951fa6ef9999605 -->
 ### STEP 9｜完成報告メッセージを用意
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-655f28508ac2b684"></a>
@@ -27542,6 +28059,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-3b46a3be5cf08b42"></a>
 <!-- rule-block:3b46a3be5cf08b42 -->
 ## よくあるトラブルと対処
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-fc392be27ef02710"></a>
@@ -27563,6 +28081,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-951697fbf0bffd9d"></a>
 <!-- rule-block:951697fbf0bffd9d -->
 ## 利用ツール一覧
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9a9d9b23035b05a9"></a>
@@ -27582,6 +28101,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 <a id="rule-c20fca9dfeb38b0a"></a>
 <!-- rule-block:c20fca9dfeb38b0a -->
 ## 詳細リファレンス
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-72f3e51bcf63f720"></a>
@@ -27599,6 +28119,7 @@ description: 株式会社オージャストの見積書・実施計画書（Goog
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/pdf/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7fe82aac92ae29e3"></a>
 <!-- rule-block:7fe82aac92ae29e3 -->
 ---
@@ -27623,6 +28144,7 @@ This guide covers essential PDF processing operations using Python libraries and
 <a id="rule-1985dd2230f19f78"></a>
 <!-- rule-block:1985dd2230f19f78 -->
 ## Quick Start
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a7f1fe5260e56e37"></a>
@@ -27644,16 +28166,19 @@ for page in reader.pages:
 <a id="rule-98be4ae10381aa3b"></a>
 <!-- rule-block:98be4ae10381aa3b -->
 ## Python Libraries
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-33807cb8c5ee58a7"></a>
 <!-- rule-block:33807cb8c5ee58a7 -->
 ### pypdf - Basic Operations
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bdd78dae467c1169"></a>
 <!-- rule-block:bdd78dae467c1169 -->
 #### Merge PDFs
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 from pypdf import PdfWriter, PdfReader
 
@@ -27671,6 +28196,7 @@ with open("merged.pdf", "wb") as output:
 <a id="rule-c79a736769d267f3"></a>
 <!-- rule-block:c79a736769d267f3 -->
 #### Split PDF
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 reader = PdfReader("input.pdf")
 for i, page in enumerate(reader.pages):
@@ -27684,6 +28210,7 @@ for i, page in enumerate(reader.pages):
 <a id="rule-ef35d96081035a24"></a>
 <!-- rule-block:ef35d96081035a24 -->
 #### Extract Metadata
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 reader = PdfReader("document.pdf")
 meta = reader.metadata
@@ -27697,6 +28224,7 @@ print(f"Creator: {meta.creator}")
 <a id="rule-3ab7ef38f4ea5ba1"></a>
 <!-- rule-block:3ab7ef38f4ea5ba1 -->
 #### Rotate Pages
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 reader = PdfReader("input.pdf")
 writer = PdfWriter()
@@ -27713,11 +28241,13 @@ with open("rotated.pdf", "wb") as output:
 <a id="rule-7e24842af077a89b"></a>
 <!-- rule-block:7e24842af077a89b -->
 ### pdfplumber - Text and Table Extraction
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ee6fc6bf28336162"></a>
 <!-- rule-block:ee6fc6bf28336162 -->
 #### Extract Text with Layout
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 import pdfplumber
 
@@ -27731,6 +28261,7 @@ with pdfplumber.open("document.pdf") as pdf:
 <a id="rule-cde3922cc3dd32c6"></a>
 <!-- rule-block:cde3922cc3dd32c6 -->
 #### Extract Tables
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 with pdfplumber.open("document.pdf") as pdf:
     for i, page in enumerate(pdf.pages):
@@ -27745,6 +28276,7 @@ with pdfplumber.open("document.pdf") as pdf:
 <a id="rule-3bcc0ce0839acadf"></a>
 <!-- rule-block:3bcc0ce0839acadf -->
 #### Advanced Table Extraction
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 import pandas as pd
 
@@ -27767,11 +28299,13 @@ if all_tables:
 <a id="rule-f536991337af98d7"></a>
 <!-- rule-block:f536991337af98d7 -->
 ### reportlab - Create PDFs
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e96011f6d559d9c6"></a>
 <!-- rule-block:e96011f6d559d9c6 -->
 #### Basic PDF Creation
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
@@ -27794,6 +28328,7 @@ c.save()
 <a id="rule-6cc6924354db9c08"></a>
 <!-- rule-block:6cc6924354db9c08 -->
 #### Create PDF with Multiple Pages
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 from reportlab.lib.pagesizes import letter
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak
@@ -27824,6 +28359,7 @@ doc.build(story)
 <a id="rule-5a0fe0a2c87b7d9d"></a>
 <!-- rule-block:5a0fe0a2c87b7d9d -->
 #### Subscripts and Superscripts
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-27f94fd5889ff62b"></a>
@@ -27856,11 +28392,13 @@ For canvas-drawn text (not Paragraph objects), manually adjust font the size and
 <a id="rule-dabbb50729a17a46"></a>
 <!-- rule-block:dabbb50729a17a46 -->
 ## Command-Line Tools
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2baa62643c3e0c08"></a>
 <!-- rule-block:2baa62643c3e0c08 -->
 ### pdftotext (poppler-utils)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```bash
 # Extract text
 pdftotext input.pdf output.txt
@@ -27876,6 +28414,7 @@ pdftotext -f 1 -l 5 input.pdf output.txt  # Pages 1-5
 <a id="rule-ee7da6ca1e71bc7e"></a>
 <!-- rule-block:ee7da6ca1e71bc7e -->
 ### qpdf
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```bash
 # Merge PDFs
 qpdf --empty --pages file1.pdf file2.pdf -- merged.pdf
@@ -27895,6 +28434,7 @@ qpdf --password=mypassword --decrypt encrypted.pdf decrypted.pdf
 <a id="rule-dfdb7720f434bf90"></a>
 <!-- rule-block:dfdb7720f434bf90 -->
 ### pdftk (if available)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```bash
 # Merge
 pdftk file1.pdf file2.pdf cat output merged.pdf
@@ -27910,11 +28450,13 @@ pdftk input.pdf rotate 1east output rotated.pdf
 <a id="rule-0012ec0cc0c92405"></a>
 <!-- rule-block:0012ec0cc0c92405 -->
 ## Common Tasks
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-216b0be7699fdf8b"></a>
 <!-- rule-block:216b0be7699fdf8b -->
 ### Extract Text from Scanned PDFs
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 # Requires: pip install pytesseract pdf2image
 import pytesseract
@@ -27937,6 +28479,7 @@ print(text)
 <a id="rule-34ebe7c3d94a5d22"></a>
 <!-- rule-block:34ebe7c3d94a5d22 -->
 ### Add Watermark
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 from pypdf import PdfReader, PdfWriter
 
@@ -27959,6 +28502,7 @@ with open("watermarked.pdf", "wb") as output:
 <a id="rule-54c2020a170b18ce"></a>
 <!-- rule-block:54c2020a170b18ce -->
 ### Extract Images
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```bash
 # Using pdfimages (poppler-utils)
 pdfimages -j input.pdf output_prefix
@@ -27970,6 +28514,7 @@ pdfimages -j input.pdf output_prefix
 <a id="rule-1338360c60df7a39"></a>
 <!-- rule-block:1338360c60df7a39 -->
 ### Password Protection
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```python
 from pypdf import PdfReader, PdfWriter
 
@@ -27990,6 +28535,7 @@ with open("encrypted.pdf", "wb") as output:
 <a id="rule-6f593da4f790feff"></a>
 <!-- rule-block:6f593da4f790feff -->
 ## Quick Reference
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-10ba10c0bd355873"></a>
@@ -28009,6 +28555,7 @@ with open("encrypted.pdf", "wb") as output:
 <a id="rule-94792dd5969e771c"></a>
 <!-- rule-block:94792dd5969e771c -->
 ## Next Steps
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-74f3bd9db84997de"></a>
@@ -28022,6 +28569,7 @@ with open("encrypted.pdf", "wb") as output:
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/pptx/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-75594d4491bee3e2"></a>
 <!-- rule-block:75594d4491bee3e2 -->
 ---
@@ -28058,6 +28606,7 @@ A `.pptx` is a ZIP archive of XML files. Choose your approach by task:
 <a id="rule-a4728a57462b48ed"></a>
 <!-- rule-block:a4728a57462b48ed -->
 ## Scripts
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-038011ae6a21a760"></a>
@@ -28081,6 +28630,7 @@ Paths are relative to this skill's directory. Everything else is plain Python, `
 <a id="rule-1bb182e8ca590647"></a>
 <!-- rule-block:1bb182e8ca590647 -->
 ## Creating with pptxgenjs — gotchas
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3b4882e2fedc56b3"></a>
@@ -28116,6 +28666,7 @@ Paths are relative to this skill's directory. Everything else is plain Python, `
 <a id="rule-dd81387bb21cabbe"></a>
 <!-- rule-block:dd81387bb21cabbe -->
 ### Structured decks
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d2cfa1375b923d84"></a>
@@ -28137,6 +28688,7 @@ A deck built on a theme, layouts, placeholders and sections can be restyled in o
 <a id="rule-090350810ecc3dca"></a>
 <!-- rule-block:090350810ecc3dca -->
 ## Editing existing decks and templates
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-40af0d5bf18a5c28"></a>
@@ -28220,6 +28772,7 @@ When filling in a template:
 <a id="rule-018b2bb254523c29"></a>
 <!-- rule-block:018b2bb254523c29 -->
 ### Color Palettes
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-699e5a9c494f9d7e"></a>
@@ -28280,6 +28833,7 @@ Choose colors that match your topic — don't default to generic blue. Use these
 <a id="rule-ffd0d8dcd95c857d"></a>
 <!-- rule-block:ffd0d8dcd95c857d -->
 ### Typography
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-99086104b16d290d"></a>
@@ -28425,6 +28979,7 @@ passes them. Every failure names its fix. Fix it in the generator and rebuild.
 <a id="rule-133023078f904503"></a>
 <!-- rule-block:133023078f904503 -->
 ### Visual QA (required)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-92075a4cc4a72440"></a>
@@ -28453,6 +29008,7 @@ Convert the slides to images (see [Converting to Images](#converting-to-images))
 <a id="rule-9d6a20662b52fa4c"></a>
 <!-- rule-block:9d6a20662b52fa4c -->
 ## Converting to Images
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0c330ae1996f96f2"></a>
@@ -28582,11 +29138,13 @@ It's OK to briefly explain terms if you're in doubt, and feel free to clarify te
 <a id="rule-75965651fcc85b1a"></a>
 <!-- rule-block:75965651fcc85b1a -->
 ## Creating a skill
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-58d2a0b552b2ab7b"></a>
 <!-- rule-block:58d2a0b552b2ab7b -->
 ### Capture Intent
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d550e973e97b2104"></a>
@@ -28605,6 +29163,7 @@ Start by understanding the user's intent. The current conversation might already
 <a id="rule-4bdc583b6c20945d"></a>
 <!-- rule-block:4bdc583b6c20945d -->
 ### Interview and Research
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-38e9f9b5e3a5584e"></a>
@@ -28638,11 +29197,13 @@ Based on the user interview, fill in these components:
 <a id="rule-8a52ea55bb4f0789"></a>
 <!-- rule-block:8a52ea55bb4f0789 -->
 ### Skill Writing Guide
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-958339964a1c48af"></a>
 <!-- rule-block:958339964a1c48af -->
 #### Anatomy of a Skill
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0fa0e33254ae3224"></a>
@@ -28712,6 +29273,7 @@ This goes without saying, but skills must not contain malware, exploit code, or 
 <a id="rule-2f7d17a34db21bfb"></a>
 <!-- rule-block:2f7d17a34db21bfb -->
 #### Writing Patterns
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2a72f27826e955ec"></a>
@@ -28756,6 +29318,7 @@ Try to explain to the model why things are important in lieu of heavy-handed mus
 <a id="rule-8a24409f96a9f57c"></a>
 <!-- rule-block:8a24409f96a9f57c -->
 ### Test Cases
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0b10e4fc601dca1c"></a>
@@ -28795,6 +29358,7 @@ Before you write the first one, read the "Test cases" section of `references/sch
 <a id="rule-39ed487e4010cf41"></a>
 <!-- rule-block:39ed487e4010cf41 -->
 ## Running and evaluating test cases
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-79d92c3ab28dffec"></a>
@@ -28833,6 +29397,7 @@ Keep to this layout, because the viewer and the aggregation script both read it.
 <a id="rule-f12694be40f782ae"></a>
 <!-- rule-block:f12694be40f782ae -->
 ### Step 1: Spawn all runs (with-skill AND baseline) in the same turn
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-913e111ef60df670"></a>
@@ -28888,6 +29453,7 @@ Write an `eval_metadata.json` for each test case (assertions can be empty for no
 <a id="rule-36cac748e4ae75a6"></a>
 <!-- rule-block:36cac748e4ae75a6 -->
 ### Step 2: While runs are in progress, draft assertions
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-457aa0f773265c46"></a>
@@ -28918,6 +29484,7 @@ Also explain to the user what they'll see in the viewer — both the qualitative
 <a id="rule-a71b93106bf31d2c"></a>
 <!-- rule-block:a71b93106bf31d2c -->
 ### Step 3: As runs complete, capture timing data
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-fd53329096d6b635"></a>
@@ -28944,6 +29511,7 @@ This is the only opportunity to capture this data — it comes through the task 
 <a id="rule-bb6402ba970b6c4b"></a>
 <!-- rule-block:bb6402ba970b6c4b -->
 ### Step 4: Grade, aggregate, and launch the viewer
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9f09cb7af1ba52c1"></a>
@@ -29003,6 +29571,7 @@ Note: please use generate_review.py to create the viewer; there's no need to wri
 <a id="rule-a00bd5a4e5846236"></a>
 <!-- rule-block:a00bd5a4e5846236 -->
 ### What the user sees in the viewer
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3ed3ce4db8fcbd81"></a>
@@ -29029,6 +29598,7 @@ Navigation is via prev/next buttons or arrow keys. When done, they click "Submit
 <a id="rule-c0fd3d2044dd3d48"></a>
 <!-- rule-block:c0fd3d2044dd3d48 -->
 ### Step 5: Read the feedback
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-38e810ef8642b775"></a>
@@ -29112,6 +29682,7 @@ This task is pretty important (we are trying to create billions a year in econom
 <a id="rule-0f75836663c8715c"></a>
 <!-- rule-block:0f75836663c8715c -->
 ### The iteration loop
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-13584bf1c0a3e439"></a>
@@ -29141,6 +29712,7 @@ Keep going until:
 <a id="rule-2478de79597ac059"></a>
 <!-- rule-block:2478de79597ac059 -->
 ## Advanced: Blind comparison
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8aa152c2ac95b516"></a>
@@ -29168,6 +29740,7 @@ The description field in SKILL.md frontmatter is the primary mechanism that dete
 <a id="rule-b56ae99afd25bd5a"></a>
 <!-- rule-block:b56ae99afd25bd5a -->
 ### Step 1: Generate trigger eval queries
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0e4c577e1207bbca"></a>
@@ -29218,6 +29791,7 @@ The key thing to avoid: don't make should-not-trigger queries obviously irreleva
 <a id="rule-a322a8dc15290f6d"></a>
 <!-- rule-block:a322a8dc15290f6d -->
 ### Step 2: Review with user
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2b5d26ac7c9ed823"></a>
@@ -29245,6 +29819,7 @@ This step matters — bad eval queries lead to bad descriptions.
 <a id="rule-38dea3a127d681ac"></a>
 <!-- rule-block:38dea3a127d681ac -->
 ### Step 3: Run the optimization loop
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2a0359747c0c4fa0"></a>
@@ -29287,6 +29862,7 @@ This handles the full optimization loop automatically. It splits the eval set in
 <a id="rule-2accc5034ff40e02"></a>
 <!-- rule-block:2accc5034ff40e02 -->
 ### How skill triggering works
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1d986caa77cf7a4a"></a>
@@ -29314,6 +29890,7 @@ Take `best_description` from the JSON output and update the skill's SKILL.md fro
 <a id="rule-febba68957bdf97b"></a>
 <!-- rule-block:febba68957bdf97b -->
 ### Package and Present (only if a file-delivery tool is available)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-96590104bc1948d2"></a>
@@ -29338,6 +29915,7 @@ The presented `.skill` (or bare `SKILL.md`) file card shows a **Save skill** but
 <a id="rule-9b68ec8bbd35a0d9"></a>
 <!-- rule-block:9b68ec8bbd35a0d9 -->
 ## Claude.ai-specific instructions
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e922ea2d4ccaec5a"></a>
@@ -29394,6 +29972,7 @@ In Claude.ai, the core workflow is the same (draft → test → review → impro
 <a id="rule-c2f31e1963677ba3"></a>
 <!-- rule-block:c2f31e1963677ba3 -->
 ## Cowork-Specific Instructions
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8caccb78c1ef8ae7"></a>
@@ -29417,6 +29996,7 @@ If you're in Cowork, the main things to know are:
 <a id="rule-f2c46c05af0cfbc8"></a>
 <!-- rule-block:f2c46c05af0cfbc8 -->
 ## Reference files
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1ffb354be06f7e37"></a>
@@ -29469,6 +30049,7 @@ Good luck!
 
 ## 出典: 014/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/xlsx/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-90ef8c5690eeb8df"></a>
 <!-- rule-block:90ef8c5690eeb8df -->
 ---
@@ -29519,6 +30100,7 @@ license: Complete terms in LICENSE.txt
 <a id="rule-bbd0c080c21e6c51"></a>
 <!-- rule-block:bbd0c080c21e6c51 -->
 ## Recalculate (mandatory whenever the file contains formulas)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f4bbc6021d630f25"></a>
@@ -29567,6 +30149,7 @@ sheet XML, delete each changed formula's `<v>`: a mistake that keeps its value i
 <a id="rule-352db4e56531d22f"></a>
 <!-- rule-block:352db4e56531d22f -->
 ## Choosing formulas that survive verification
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3e1efc8528484f58"></a>
@@ -29586,6 +30169,7 @@ until Excel opens the file.
 <a id="rule-beefc31643d2dbf0"></a>
 <!-- rule-block:beefc31643d2dbf0 -->
 ## openpyxl gotchas
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-cecae9c433ed997c"></a>
@@ -29608,6 +30192,7 @@ until Excel opens the file.
 <a id="rule-9f97d86214a95106"></a>
 <!-- rule-block:9f97d86214a95106 -->
 ## Financial models
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-815dcca7bf44ba57"></a>
@@ -29647,6 +30232,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/transitions-ui/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 2370e0549cc1ee3a](#rule-2370e0549cc1ee3a)
 
 参照: [共通項目 8499b959b4732475](#rule-8499b959b4732475)
@@ -29694,6 +30280,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/used-shopping/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 fc4a5981725348f6](#rule-fc4a5981725348f6)
 
 参照: [共通項目 8356a159337fb15f](#rule-8356a159337fb15f)
@@ -29711,6 +30298,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/vercel-react-best-practices/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 2391b2206680ed42](#rule-2391b2206680ed42)
 
 参照: [共通項目 762d50f81b6629cd](#rule-762d50f81b6629cd)
@@ -29732,6 +30320,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/video-credit-saver/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 a0b3d42514d4f838](#rule-a0b3d42514d4f838)
 
 参照: [共通項目 9a1c39a069a845c7](#rule-9a1c39a069a845c7)
@@ -29797,6 +30386,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/web-design-guidelines/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 6f6963621669861e](#rule-6f6963621669861e)
 
 参照: [共通項目 87aaa043e2b2b54f](#rule-87aaa043e2b2b54f)
@@ -29822,6 +30412,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/web-perf/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 0c6be6fd8eae0841](#rule-0c6be6fd8eae0841)
 
 参照: [共通項目 090f3bc475f6aa11](#rule-090f3bc475f6aa11)
@@ -29847,6 +30438,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/web-quality-audit/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 eb2c13726b1062b0](#rule-eb2c13726b1062b0)
 
 参照: [共通項目 46374db3660e3285](#rule-46374db3660e3285)
@@ -29868,6 +30460,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/workbuddy-screenshot/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 3136f8c35886d715](#rule-3136f8c35886d715)
 
 参照: [共通項目 381da53d34e0190f](#rule-381da53d34e0190f)
@@ -29935,6 +30528,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.claude/skills/wp-performance/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 734bf1dc4db650d0](#rule-734bf1dc4db650d0)
 
 参照: [共通項目 122004a2aef9034a](#rule-122004a2aef9034a)
@@ -29956,6 +30550,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.codex/AGENTS.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 4475c86b3773f44f](#rule-4475c86b3773f44f)
 
 参照: [共通項目 4506a4f921ca4287](#rule-4506a4f921ca4287)
@@ -30053,6 +30648,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 014/.gemini/GEMINI.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 4475c86b3773f44f](#rule-4475c86b3773f44f)
 
 参照: [共通項目 4506a4f921ca4287](#rule-4506a4f921ca4287)
@@ -30150,6 +30746,7 @@ lone edited cell mid-row is the commonest silent error · guard denominators tha
 
 ## 出典: 000-draft/RULES-MASTER-v2.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-3ffb4cc0ad00c779"></a>
 <!-- rule-block:3ffb4cc0ad00c779 -->
 # オージャスト AI ルール正本 v2（案）2026-12-03
@@ -30441,6 +31038,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 
 ## 出典: pr3130-1f01b50f/ONBOARDING.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 38f9798ccf442768](#rule-38f9798ccf442768)
 
 参照: [共通項目 a637e7e8094dda7d](#rule-a637e7e8094dda7d)
@@ -31734,6 +32332,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 
 ## 出典: pr3130-1f01b50f/tools/claude-md-followup.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c93f0c8964db1b0b"></a>
 <!-- rule-block:c93f0c8964db1b0b -->
 🔴 followup-ledger: 頼んだら・受けたら1行（金さんの依頼も全件、済は金さん判断）。
@@ -31747,6 +32346,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 
 ## 出典: 014/.claude/orgiast-onboarding.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 38f9798ccf442768](#rule-38f9798ccf442768)
 
 参照: [共通項目 a637e7e8094dda7d](#rule-a637e7e8094dda7d)
@@ -33038,6 +33638,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 
 ## 出典: 014/.claude/shared-memory/MEMORY.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-79475a8bb9e882e4"></a>
 <!-- rule-block:79475a8bb9e882e4 -->
 <!-- orgiast-shared-memory -->
@@ -33077,6 +33678,7 @@ Bashは1呼出1コマンド、専用ツール・allow済み経路を使う。
 
 ## 出典: 014/.claude/shared-memory/codex-do-no-fallback-still-cheap-first.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-eafc5f658a24c4e2"></a>
 <!-- rule-block:eafc5f658a24c4e2 -->
 ---
@@ -33110,6 +33712,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-019-queue-approvals-before-tool-limit.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-814800fb7f5dced8"></a>
 <!-- rule-block:814800fb7f5dced8 -->
 ---
@@ -33165,6 +33768,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-account-facts-from-local-oauth.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9b0345e37fc289d6"></a>
 <!-- rule-block:9b0345e37fc289d6 -->
 ---
@@ -33204,6 +33808,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-admin-console-ops-route-via-fleet-mail.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-656da034406b00f7"></a>
 <!-- rule-block:656da034406b00f7 -->
 ---
@@ -33317,6 +33922,7 @@ user への応答・途中経過・完了報告はすべて日本語で書く。
 
 ## 出典: 014/.claude/shared-memory/feedback-announce-only-this-change.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b9554cd9c3f230b7"></a>
 <!-- rule-block:b9554cd9c3f230b7 -->
 ---
@@ -33350,6 +33956,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-approval-as-gmail-draft.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1d1267b419109e38"></a>
 <!-- rule-block:1d1267b419109e38 -->
 ---
@@ -33476,6 +34083,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-auto-progress-check-runs-in-cmd-not-grep.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c9551b3772fb6c43"></a>
 <!-- rule-block:c9551b3772fb6c43 -->
 ---
@@ -33505,6 +34113,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-autosession-target-repo-mismatch.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d93b3a7c84a001a1"></a>
 <!-- rule-block:d93b3a7c84a001a1 -->
 ---
@@ -33560,6 +34169,7 @@ auto-session の起動プロンプトには「実際の作業対象リポジト�
 
 ## 出典: 014/.claude/shared-memory/feedback-backup-pwsh7-long-path.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7388c2344f1a6691"></a>
 <!-- rule-block:7388c2344f1a6691 -->
 ---
@@ -33648,6 +34258,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-bash-heredoc-backslash-collapse.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-88119b05e779c53d"></a>
 <!-- rule-block:88119b05e779c53d -->
 ---
@@ -33966,6 +34577,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-cdn-cache-fools-prod-verification.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-096e112ec43f1d39"></a>
 <!-- rule-block:096e112ec43f1d39 -->
 ---
@@ -34317,6 +34929,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-clasp-token-creates-drive-docs.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-859315b2bcf9e774"></a>
 <!-- rule-block:859315b2bcf9e774 -->
 ---
@@ -34355,6 +34968,7 @@ multipart アップロードすると、写真入りの Google Doc ができる�
 
 ## 出典: 014/.claude/shared-memory/feedback-closed-ledger-vs-reopened-wait-title.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7bfa47fe7c28cf53"></a>
 <!-- rule-block:7bfa47fe7c28cf53 -->
 ---
@@ -34387,6 +35001,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-do-deepseek-exit3-but-committed.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-0a8f41702ed7c666"></a>
 <!-- rule-block:0a8f41702ed7c666 -->
 ---
@@ -34420,6 +35035,7 @@ codex-do が cheap-code:deepseek（deepseek/deepseek-v4-flash）で走ると `[c
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-do-irreversible-word-in-prohibitions.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-54496971a77c7191"></a>
 <!-- rule-block:54496971a77c7191 -->
 ---
@@ -34462,6 +35078,7 @@ codex-do.mjs の detectIrreversibleSideEffect は指示書の全文を正規表�
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-do-llm-fallback-fabricates.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-71fef1cecdf171a6"></a>
 <!-- rule-block:71fef1cecdf171a6 -->
 ---
@@ -34519,6 +35136,7 @@ Glob で確認すると `yo-month.js` も `out/yo-2026-11-01/` も**存在しな
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-do-no-help-flag-launches-codex.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-cd3c834c6dd37968"></a>
 <!-- rule-block:cd3c834c6dd37968 -->
 ---
@@ -34551,6 +35169,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-rescue-classification-verify.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ae9668529593cb06"></a>
 <!-- rule-block:ae9668529593cb06 -->
 ---
@@ -34583,6 +35202,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-reset-button-is-purchase.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9f8d0c6d46cf79f1"></a>
 <!-- rule-block:9f8d0c6d46cf79f1 -->
 ---
@@ -34615,6 +35235,7 @@ ChatGPT（Codex アプリ）設定「使用状況と請求」の週枠リセッ�
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-strips-budget-caps-when-removing-limits.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-60c6b9b849887750"></a>
 <!-- rule-block:60c6b9b849887750 -->
 ---
@@ -34677,6 +35298,7 @@ Codex は「上限」という語を1種類とみなして、同じ行にある�
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-upload-script-rerun-duplicates.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6af562f27950bd16"></a>
 <!-- rule-block:6af562f27950bd16 -->
 ---
@@ -34715,6 +35337,7 @@ user-PC の Drive は drive-upload.mjs が invalid_grant、Drive MCP の create_
 
 ## 出典: 014/.claude/shared-memory/feedback-codex-worktree-cannot-commit.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-710151b1ef1d6d01"></a>
 <!-- rule-block:710151b1ef1d6d01 -->
 ---
@@ -34792,6 +35415,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-commit-author-blocks-vercel-deploy.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-862dd5d269b24e8d"></a>
 <!-- rule-block:862dd5d269b24e8d -->
 ---
@@ -34847,6 +35471,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-construction-manual-modules.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-86d76959efabfd02"></a>
 <!-- rule-block:86d76959efabfd02 -->
 ---
@@ -34899,6 +35524,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-cr-pc-gdoc-publish-and-ops-delegation.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-52464590975aabb0"></a>
 <!-- rule-block:52464590975aabb0 -->
 ---
@@ -34931,6 +35557,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-dated-followup-use-auto-session.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5b8cac87206b44f3"></a>
 <!-- rule-block:5b8cac87206b44f3 -->
 ---
@@ -35023,6 +35650,7 @@ nishi:「仕事は納期との戦いなので、できるだけ勝手に止め�
 
 ## 出典: 014/.claude/shared-memory/feedback-deepseek-rewrites-test-expectations.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8a3066fadeabd6a0"></a>
 <!-- rule-block:8a3066fadeabd6a0 -->
 ---
@@ -35051,6 +35679,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-director-line-group-invite-bot.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-52c7d97e87137740"></a>
 <!-- rule-block:52c7d97e87137740 -->
 ---
@@ -35086,6 +35715,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-discord-dm-2000-char-truncation.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-94f398c558ffacbe"></a>
 <!-- rule-block:94f398c558ffacbe -->
 ---
@@ -35271,6 +35901,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-drive-fulltext-stale-for-gas.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-52a061f513f98a6f"></a>
 <!-- rule-block:52a061f513f98a6f -->
 ---
@@ -35310,6 +35941,7 @@ Drive MCPの`search_files`で`mimeType = 'application/vnd.google-apps.script' an
 
 ## 出典: 014/.claude/shared-memory/feedback-dropbox-transfer-fetch.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ada045efa8b1431d"></a>
 <!-- rule-block:ada045efa8b1431d -->
 ---
@@ -35395,6 +36027,7 @@ anniversary-mail の settings-signature e2e が「署名欄を編集→保存→
 
 ## 出典: 014/.claude/shared-memory/feedback-env-file-read-denied-use-masked-script.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a5c823193c30be7c"></a>
 <!-- rule-block:a5c823193c30be7c -->
 ---
@@ -35580,6 +36213,7 @@ event-shop.jp（社内イベント百貨店）の問合せ返信を下書きす�
 
 ## 出典: 014/.claude/shared-memory/feedback-event-shop-supabase-link-points-to-stagecue.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-282f1614f884becd"></a>
 <!-- rule-block:282f1614f884becd -->
 ---
@@ -35800,6 +36434,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-feedback-kit-legacy-modal-registry-sweep.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-abab7b77be80d1b1"></a>
 <!-- rule-block:abab7b77be80d1b1 -->
 ---
@@ -35866,6 +36501,7 @@ feedback-kit（`tools/feedback-kit/install.mjs --upgrade`）を既存アプリ�
 
 ## 出典: 014/.claude/shared-memory/feedback-file-url-strip-posix-break.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-81b47530a1cc45bf"></a>
 <!-- rule-block:81b47530a1cc45bf -->
 ---
@@ -35969,6 +36605,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-fleet-mail-004-identity-verified.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-825bac17e2323302"></a>
 <!-- rule-block:825bac17e2323302 -->
 ---
@@ -36130,6 +36767,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-fleet-mail-send-circular-import-exit13.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-38b46b1fbd8e3535"></a>
 <!-- rule-block:38b46b1fbd8e3535 -->
 ---
@@ -36267,6 +36905,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-fork-pr-cannot-automerge.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-722a93decadb7470"></a>
 <!-- rule-block:722a93decadb7470 -->
 ---
@@ -36285,6 +36924,7 @@ metadata:
 <a id="rule-4e80835a7b881449"></a>
 <!-- rule-block:4e80835a7b881449 -->
 ## ⚡ 2026-10-25 現状（これが正）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - `gh api repos/kimkon1011/orgiast-claude-rules --jq .permissions` = push:true / triage:true（10/23 07:52Z に溜まっていた fork PR 約10本が cr568 名義で一括マージされた＝この頃に付与）
 - 以後の cr568 PR（#1033〜#1106）は mergedBy=cr568 で作成から10〜15分以内にマージ。kimkon1011 の PR は app/github-actions（auto-merge.yml）
 - **管理者 に「マージして」と頼まない**。必要なら自分で `gh pr view <N> --json state` → OPEN なら `gh pr merge <N> --squash --auto`。2026-10-25 cr 指摘「マージを頼まれたものはほぼ全て既にマージ済み」。gate は merge-handoff-gate（PR 提出済み）。[[feedback-permission-on-one-path-is-not-cannot]]
@@ -36293,6 +36933,7 @@ metadata:
 <a id="rule-e23220cc3a701d1c"></a>
 <!-- rule-block:e23220cc3a701d1c -->
 ## 旧状態の記録
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 2026-10-17 実測。自動セッションの固定規約は「PR を作ったら `gh pr edit <N> --add-label automerge` を付け、
 CI 緑で自動 squash マージされるのでポーリング不要」と言うが、**cr-PC からは成立しない**。
 <!-- end-rule-block -->
@@ -36436,6 +37077,7 @@ push 権限の無いPCではその経路自体が取れないため、**fork PR 
 <a id="rule-81b0cab313ef6dc6"></a>
 <!-- rule-block:81b0cab313ef6dc6 -->
 ## 追記 2026-10-02: 輸送体 `handoff/20260930-preserved` は腐敗しなくなった
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 fork 輸送体（`cr568/orgiast-claude-rules#handoff/20260930-preserved`）のうち routing 半分は
 `git apply` の context patch で、上流 main が `tools/eval-harness.mjs` の近傍を1行触るだけで
 不適用になり、前進のたびに再検証・再生成が必要だった（09-30 / 10-01 / 10-02 で計6セッション消費）。
@@ -36473,6 +37115,7 @@ fork 輸送体（`cr568/orgiast-claude-rules#handoff/20260930-preserved`）の�
 
 ## 出典: 014/.claude/shared-memory/feedback-form-sheet-row-shift-and-booth-cmd-collision.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-cc1380dd5f7e2506"></a>
 <!-- rule-block:cc1380dd5f7e2506 -->
 ---
@@ -36567,6 +37210,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-gakkai-inbox-runs-on-vercel-not-actions.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ea2c729c3088f7bc"></a>
 <!-- rule-block:ea2c729c3088f7bc -->
 ---
@@ -36603,6 +37247,7 @@ aujust-gakkai-automation（[path] から Supabase pg_cron（gakkai-inbox-poll、
 
 ## 出典: 014/.claude/shared-memory/feedback-gas-html-slash-star-truncates-script.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-41160bd5f43abe47"></a>
 <!-- rule-block:41160bd5f43abe47 -->
 ---
@@ -36642,6 +37287,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-gas-webapp-access-denied-redeploy-as-owner.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-72646121cff431bc"></a>
 <!-- rule-block:72646121cff431bc -->
 ---
@@ -36741,6 +37387,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-gmail-connector-rewrites-urls.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-607080a480f472de"></a>
 <!-- rule-block:607080a480f472de -->
 ---
@@ -36779,6 +37426,7 @@ claude.ai の Gmail コネクタ（mcp__claude_ai_Gmail__create_draft / update_d
 
 ## 出典: 014/.claude/shared-memory/feedback-gmail-draft-reply-quotes-images-no-attachment.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9066698c31d23af7"></a>
 <!-- rule-block:9066698c31d23af7 -->
 ---
@@ -37001,6 +37649,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-handoff-file-line-replace-newline.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8df5ea7e9d56ae20"></a>
 <!-- rule-block:8df5ea7e9d56ae20 -->
 ---
@@ -37049,6 +37698,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-handoff-gate-blocks-autosession-loop.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-12723cbd77643712"></a>
 <!-- rule-block:12723cbd77643712 -->
 ---
@@ -37103,6 +37753,7 @@ metadata:
 <a id="rule-cba82baff39c5ee7"></a>
 <!-- rule-block:cba82baff39c5ee7 -->
 ## 追記 2026-10-12: 「周回防止の明記」に効く**実際のマーカー**（runner コードで確定）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5b65bf45b2f18175"></a>
@@ -37137,6 +37788,7 @@ metadata:
 <a id="rule-4ca0b51e57dea1c1"></a>
 <!-- rule-block:4ca0b51e57dea1c1 -->
 ## 追記 2026-10-16: **重複ポインタ行が周回の主因になる**（マーカーは複製されない）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f392aad9711f8245"></a>
@@ -37220,6 +37872,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-handover-gate-heredoc-deploy-word-false-positive.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ca1fa856dcf7ff00"></a>
 <!-- rule-block:ca1fa856dcf7ff00 -->
 ---
@@ -37247,6 +37900,7 @@ fleet-mail 返信の本文を Bash heredoc で書き、同じコマンドで `--
 
 ## 出典: 014/.claude/shared-memory/feedback-heteml-subftp-not-isolated.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-84b4f94571f769fa"></a>
 <!-- rule-block:84b4f94571f769fa -->
 ---
@@ -37286,6 +37940,7 @@ HETEML（orgiast・users260）のサブFTPアカウントは、FTP で見える�
 
 ## 出典: 014/.claude/shared-memory/feedback-html-doc-verification.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-61dced3b105101ed"></a>
 <!-- rule-block:61dced3b105101ed -->
 ---
@@ -37385,6 +38040,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-input-type-email-blocks-multi.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b1bca45f17fe12e8"></a>
 <!-- rule-block:b1bca45f17fe12e8 -->
 ---
@@ -37427,6 +38083,7 @@ anniversary-mail の宛先メール欄でカンマ区切り複数アドレス（
 
 ## 出典: 014/.claude/shared-memory/feedback-ipo-go-requires-stg.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f377e203b1ee805b"></a>
 <!-- rule-block:f377e203b1ee805b -->
 ---
@@ -37611,6 +38268,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-lane-abandonment-gate-quoted-result-false-positive.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-28690e9afb9ef07a"></a>
 <!-- rule-block:28690e9afb9ef07a -->
 ---
@@ -37639,6 +38297,7 @@ Stop フック lane-abandonment-gate は、Bash 出力に Codex の結果ファ�
 
 ## 出典: 014/.claude/shared-memory/feedback-launch-skip-means-tab-already-open.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-758633a59752009b"></a>
 <!-- rule-block:758633a59752009b -->
 ---
@@ -37717,6 +38376,7 @@ NF民泊売却で、リログループ中山俊平様のM&Aクラウド返信（
 <a id="rule-45c802475129e2ad"></a>
 <!-- rule-block:45c802475129e2ad -->
 ## 🔴 2026-10-15 追記（実測）: `in:inbox` は M&A メールを取りこぼす
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 本PC（DESKTOP-63MQR3L）の `tools/claude-ai-run.mjs`（claude.ai コネクタ子プロセス）で seisaku-team@orgiast.jp を実スイープして判明。
 <!-- end-rule-block -->
 
@@ -37818,6 +38478,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-message-locator-for-user.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-94ca109469b41e3e"></a>
 <!-- rule-block:94ca109469b41e3e -->
 ---
@@ -37863,6 +38524,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback-monitoring-must-be-cloud-routine.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-82fb8b8930de0dab"></a>
 <!-- rule-block:82fb8b8930de0dab -->
 ---
@@ -38332,6 +38994,7 @@ seisaku-team@orgiast.jp（共有アカウント）を案件フォルダ・アー
 
 ## 出典: 014/.claude/shared-memory/feedback-notify-kim-sends-argv-verbatim.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-389b4e93f2489e05"></a>
 <!-- rule-block:389b4e93f2489e05 -->
 ---
@@ -38462,6 +39125,7 @@ metadata:
 <a id="rule-95889a6f305f0d3f"></a>
 <!-- rule-block:95889a6f305f0d3f -->
 ## デフォルトのアカウント割り当て(オージャスト共通)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0bb9ec3b6db36934"></a>
@@ -38482,6 +39146,7 @@ metadata:
 <a id="rule-9b5cc77972a7626a"></a>
 <!-- rule-block:9b5cc77972a7626a -->
 ## プロジェクト立ち上げ時の必須宣言
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-60c83ecd38b10615"></a>
@@ -38501,6 +39166,7 @@ metadata:
 <a id="rule-313a2b2223bfdcf5"></a>
 <!-- rule-block:313a2b2223bfdcf5 -->
 ## 既に間違えたアカウントで作ってしまった時の recover
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-31e0a5abb37a8d5c"></a>
@@ -38684,6 +39350,7 @@ user に手動操作を依頼するとき、**その作業を開始できる直�
 
 ## 出典: 014/.claude/shared-memory/feedback_actions_powershell_run_blocks_ascii_only.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-576cf33939afde01"></a>
 <!-- rule-block:576cf33939afde01 -->
 ---
@@ -38733,6 +39400,7 @@ Actions が生成する一時ファイルの BOM は制御できない。つま�
 
 ## 出典: 014/.claude/shared-memory/feedback_addreply_share_route_distinct.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-db8132339e799301"></a>
 <!-- rule-block:db8132339e799301 -->
 ---
@@ -38780,6 +39448,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_admin_console_ac_paths_reject_domain_prefix.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a115631667b5e78d"></a>
 <!-- rule-block:a115631667b5e78d -->
 ---
@@ -38860,6 +39529,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_agent_guard_false_positive_writing_tasks.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-3e0e4224149a0326"></a>
 <!-- rule-block:3e0e4224149a0326 -->
 ---
@@ -38898,6 +39568,7 @@ Sonnet サブエージェントへの依頼文に「書いて」「作って」�
 
 ## 出典: 014/.claude/shared-memory/feedback_agentic_executor_backends_measured.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-3b8c699a0625061f"></a>
 <!-- rule-block:3b8c699a0625061f -->
 ---
@@ -38917,6 +39588,7 @@ metadata:
 <a id="rule-69014d8c485c10f5"></a>
 <!-- rule-block:69014d8c485c10f5 -->
 ## 実測（2026-09-03・同一 fixture を各5回、合否は対象リポの `node --test` で判定）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a1c1fa078566b631"></a>
@@ -38949,6 +39621,7 @@ metadata:
 <a id="rule-0d7f7caa61839662"></a>
 <!-- rule-block:0d7f7caa61839662 -->
 ## 使えなくなった経路（いずれも実際に叩いて確認）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f9af7b232b1fd37c"></a>
@@ -38964,6 +39637,7 @@ metadata:
 <a id="rule-d5c8535322ebd84c"></a>
 <!-- rule-block:d5c8535322ebd84c -->
 ## OpenRouter の `:free` の実力（一次ソース）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7765666b02132256"></a>
@@ -38977,6 +39651,7 @@ metadata:
 <a id="rule-c23e81c76d4aa31f"></a>
 <!-- rule-block:c23e81c76d4aa31f -->
 ## 現行の実行者チェーン（tools/codex-do.mjs / PR #243）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a226b2c54158ea6b"></a>
@@ -38990,6 +39665,7 @@ metadata:
 <a id="rule-c4ffe260d28a6473"></a>
 <!-- rule-block:c4ffe260d28a6473 -->
 ## Antigravity（2026-09-03 評価・保留）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d631101bf3cb031e"></a>
@@ -39589,6 +40265,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_api_cost_optimization.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-81d7de55bd333802"></a>
 <!-- rule-block:81d7de55bd333802 -->
 ---
@@ -39805,6 +40482,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_aujust_deploy_is_same_repo.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d7d6c049b159df42"></a>
 <!-- rule-block:d7d6c049b159df42 -->
 ---
@@ -39865,6 +40543,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_aujust_migrations_applied_by_raw_sql.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-120204775ab696fd"></a>
 <!-- rule-block:120204775ab696fd -->
 ---
@@ -39913,6 +40592,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_aujust_self_attribution_and_yourenraku.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8549c0022f891d4a"></a>
 <!-- rule-block:8549c0022f891d4a -->
 ---
@@ -39958,6 +40638,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_aujust_vercel_main_clobbers_prod.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a7679183fd8e1d0c"></a>
 <!-- rule-block:a7679183fd8e1d0c -->
 ---
@@ -40056,6 +40737,7 @@ ahead 分は別セッションの未 push コミット、behind 分にこそ出�
 <a id="rule-fd336a1d9a5109b0"></a>
 <!-- rule-block:fd336a1d9a5109b0 -->
 ## 【2026-10-14 実測】本番は main 系の CLI デプロイに移っている
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-60b4365d4dd122a9"></a>
@@ -40074,6 +40756,7 @@ cost-opt-haiku をデプロイすると main にしかない #124 LINE メディ
 
 ## 出典: 014/.claude/shared-memory/feedback_auth_gated_app_deploy_needs_e2e.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-52f78f96206073cf"></a>
 <!-- rule-block:52f78f96206073cf -->
 ---
@@ -40378,6 +41061,7 @@ Claude Code の Auto Mode（多択質問を最小化するモード）を毎セ�
 
 ## 出典: 014/.claude/shared-memory/feedback_auto_progress_resume_failure_chain.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-68e10dea804e417a"></a>
 <!-- rule-block:68e10dea804e417a -->
 ---
@@ -40516,6 +41200,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_autolaunch_next_session.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5ebcd5b48649cd4d"></a>
 <!-- rule-block:5ebcd5b48649cd4d -->
 ---
@@ -40690,6 +41375,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_automerge_unsafe_paths_block_workflow_prs.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e8c516dbd4d005d6"></a>
 <!-- rule-block:e8c516dbd4d005d6 -->
 ---
@@ -40865,6 +41551,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_autosession_cwd_is_generic_real_target_is_elsewhere.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a72d5cf811417fbd"></a>
 <!-- rule-block:a72d5cf811417fbd -->
 ---
@@ -40978,6 +41665,7 @@ Claude の枠は**監督（設計・レビュー・検証）に使う枠と同�
 <a id="rule-be6549faeeb591b3"></a>
 <!-- rule-block:be6549faeeb591b3 -->
 ## Gemini CLI の使い方（2026-09-03 に実測して確認済み）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0405a440865feda5"></a>
@@ -41031,6 +41719,7 @@ ONBOARDING §1.1 の上限条項が禁じている型（実際に classifier に
 <a id="rule-c2c85ae0facc05fc"></a>
 <!-- rule-block:c2c85ae0facc05fc -->
 ## codex-do は自動でフォールバックする（PR #239 / 2026-09-03 main マージ済み）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-fe80213a29c30995"></a>
@@ -41050,6 +41739,7 @@ exit code では判定できない（出力の中身で判定している）。�
 <a id="rule-cedea6ea2e79e79e"></a>
 <!-- rule-block:cedea6ea2e79e79e -->
 ## 2026-09-03 追記（実測・管理者-PC）: フォールバックは動いていない／API キーは .env から拾われる
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - `tools/codex-do.mjs` の Gemini フォールバック（#239）は **`Cannot use both a positional prompt and the --prompt (-p) flag together` で即死**する（gemini 0.58.0）。`-p '...'` と位置引数の指示文を両方渡しているため。差分ゼロで exit 0 相当に見えるので、`git status` で変更が無いことを必ず確かめる。
 - Codex 枠切れ中に確実に動いた呼び方: **Gemini CLI を直接、指示は stdin**で渡す
   `cd <worktree> && env -u GEMINI_API_KEY -u GOOGLE_API_KEY gemini -p "<stdinの指示を実行せよ、commitはするな>" --approval-mode auto_edit --skip-trust < prompt.md > out 2>&1`（Bash tool・バックグラウンド）。PowerShell 経由の同等コマンドは auto mode の classifier に止められた。
@@ -41061,6 +41751,7 @@ exit code では判定できない（出力の中身で判定している）。�
 <a id="rule-9cc29a0a3f25a50a"></a>
 <!-- rule-block:9cc29a0a3f25a50a -->
 ## codex-do の Gemini フォールバックは Windows で無言死していた（2026-09-03 実測・PR #244）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5446e6a099f1904f"></a>
@@ -41185,6 +41876,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_bihin_sheet_k_column_never_write.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-400（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-2b0f6c3fa4335939"></a>
 <!-- rule-block:2b0f6c3fa4335939 -->
 ---
@@ -41273,6 +41965,7 @@ git worktree 方式には穴がある: (a) 未追跡の新規 src ファイル�
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_drive_cmdqueue_enables_live_verify.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a889c4bbcb8379f7"></a>
 <!-- rule-block:a889c4bbcb8379f7 -->
 ---
@@ -41303,6 +41996,7 @@ metadata:
 <a id="rule-bd1b3a16e972c31c"></a>
 <!-- rule-block:bd1b3a16e972c31c -->
 ## How to apply
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - Drive フォルダ `1W9uuMTPO_rduhD3l2a7eLxuU0bngRjPz`（`claude-booth-cmds`）に
   `mcp__claude_ai_Google_Drive__create_file` で `cmd_<uniq>.json` を作る
   （`contentMimeType: application/json`, `disableConversionToGoogleType: true` 必須。
@@ -41420,6 +42114,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_gap_fill_white_flameproof_cloth.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-401（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e7e876f52d424b54"></a>
 <!-- rule-block:e7e876f52d424b54 -->
 ---
@@ -41498,6 +42193,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_panel_double_sided_tape_needs_yojo.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-402（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-27c10d8b56ce72f7"></a>
 <!-- rule-block:27c10d8b56ce72f7 -->
 ---
@@ -41535,6 +42231,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_proposal_show_second_time_price.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-403（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b004dff9e502a756"></a>
 <!-- rule-block:b004dff9e502a756 -->
 ---
@@ -41572,6 +42269,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_seedmerge_via_webapp_get.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ba22e8599345a063"></a>
 <!-- rule-block:ba22e8599345a063 -->
 ---
@@ -41625,6 +42323,7 @@ Drive コマンドキュー（`claude-booth-cmds`、1〜3分・静かに止ま�
 
 ## 出典: 014/.claude/shared-memory/feedback_booth_stage_push_from_prod_pull.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-46ee2990a3ad43d0"></a>
 <!-- rule-block:46ee2990a3ad43d0 -->
 ---
@@ -41693,6 +42392,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_branch_from_local_main_picks_up_other_sessions_commits.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ed10920081adaaeb"></a>
 <!-- rule-block:ed10920081adaaeb -->
 ---
@@ -41785,6 +42485,7 @@ CI が赤いときは、まず `gh run list --workflow <name> --branch main` で
 
 ## 出典: 014/.claude/shared-memory/feedback_broken_image_session_recovery.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-17fccab16833c06c"></a>
 <!-- rule-block:17fccab16833c06c -->
 ---
@@ -41816,6 +42517,7 @@ Claude Code のセッション (`~/.claude/projects/<dir>/<uuid>.jsonl`) で「A
 <a id="rule-dc458d97b4a3ba3f"></a>
 <!-- rule-block:dc458d97b4a3ba3f -->
 ### 落とし穴 3 つ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-057887764c1e19e9"></a>
@@ -41839,6 +42541,7 @@ Claude Code のセッション (`~/.claude/projects/<dir>/<uuid>.jsonl`) で「A
 <a id="rule-8b200da1b5916c78"></a>
 <!-- rule-block:8b200da1b5916c78 -->
 ### 動く regex (PowerShell)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9b5b5565308e0967"></a>
@@ -41859,6 +42562,7 @@ queued_command attachment 内 (`"attachment":{"type":"queued_command","prompt":[
 <a id="rule-7a141306a3b11b18"></a>
 <!-- rule-block:7a141306a3b11b18 -->
 ### 復旧手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d7a1308b7d57a18d"></a>
@@ -41884,6 +42588,7 @@ cwd/sessionId は jsonl 1 行目の summary か 2 行目の cwd フィールド�
 
 ## 出典: 014/.claude/shared-memory/feedback_buffer_20pct_all_work.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-405（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-066680f451360975"></a>
 <!-- rule-block:066680f451360975 -->
 ---
@@ -41916,6 +42621,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_bug_form_requires_discord_notify.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-406（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-5b62ed0b7f18400e"></a>
 <!-- rule-block:5b62ed0b7f18400e -->
 ---
@@ -41972,6 +42678,7 @@ metadata:
 <a id="rule-e7ad9276fd94de41"></a>
 <!-- rule-block:e7ad9276fd94de41 -->
 ## この環境の実体
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ecd9ec37df95a725"></a>
@@ -41994,6 +42701,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_bulk_context_paste_is_amplified.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-407（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-d14d19d677bc3099"></a>
 <!-- rule-block:d14d19d677bc3099 -->
 ---
@@ -42053,6 +42761,7 @@ metadata:
 <a id="rule-760b95e55341e0bb"></a>
 <!-- rule-block:760b95e55341e0bb -->
 ## 測る側が2回間違えた（監査ツール自身の欠陥）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-812cad33417356fb"></a>
@@ -42093,6 +42802,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_capability_from_bundle_strings_is_not_evidence.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-408（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7960b1a34e9c7917"></a>
 <!-- rule-block:7960b1a34e9c7917 -->
 ---
@@ -42156,6 +42866,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_case_deliverables_go_into_jisshikeikaku_sheet.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-409（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-70fc2186a3b67a07"></a>
 <!-- rule-block:70fc2186a3b67a07 -->
 ---
@@ -42252,6 +42963,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_case_handoff_false_bind_and_409_block.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-32d38cfccc8a4a7f"></a>
 <!-- rule-block:32d38cfccc8a4a7f -->
 ---
@@ -42297,6 +43009,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_case_manual_pdf_keyword_match.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-411（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-de84eff0c6a9aa62"></a>
 <!-- rule-block:de84eff0c6a9aa62 -->
 ---
@@ -42381,6 +43094,7 @@ Drive 全文検索での実測（2026-08-28）:
 
 ## 出典: 014/.claude/shared-memory/feedback_case_status_read_group_dm_first.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-412（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3d6b4a9b367ebad4"></a>
 <!-- rule-block:3d6b4a9b367ebad4 -->
 ---
@@ -42415,6 +43129,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_chase_outsourcer_acceptance_and_reassign.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-413（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-65cffbc9e0a1f76b"></a>
 <!-- rule-block:65cffbc9e0a1f76b -->
 ---
@@ -42454,6 +43169,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_chase_unanswered_in_session.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-414（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-64dbe6e583456730"></a>
 <!-- rule-block:64dbe6e583456730 -->
 ---
@@ -42491,6 +43207,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_check_allowlist_before_permission_handoff.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-415（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-fa756cff850da349"></a>
 <!-- rule-block:fa756cff850da349 -->
 ---
@@ -42532,6 +43249,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_check_existing_platform_before_proposing_paid_tool.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-416（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-aab5551aea4d5a1a"></a>
 <!-- rule-block:aab5551aea4d5a1a -->
 ---
@@ -42568,6 +43286,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_check_existing_pr_before_implementing_issue.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-417（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-f1978be6934ee04c"></a>
 <!-- rule-block:f1978be6934ee04c -->
 ---
@@ -42639,6 +43358,7 @@ hook 化するなら auto-session の起動プロンプトの手順 1 を「Issu
 
 ## 出典: 014/.claude/shared-memory/feedback_check_existing_resources_first.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-418（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-ffc191286daf8268"></a>
 <!-- rule-block:ffc191286daf8268 -->
 ---
@@ -42676,11 +43396,13 @@ metadata:
 <a id="rule-79027d0df442609a"></a>
 <!-- rule-block:79027d0df442609a -->
 ## 着手前の必須確認手順（リソース種別ごと）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6362faaaaca37a0b"></a>
 <!-- rule-block:6362faaaaca37a0b -->
 ### GCP
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6d036736bd2e0cbb"></a>
@@ -42703,6 +43425,7 @@ gcloud projects list
 <a id="rule-7b60c51b2e06b374"></a>
 <!-- rule-block:7b60c51b2e06b374 -->
 ### Vercel
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4202dca59242d602"></a>
@@ -42716,6 +43439,7 @@ vercel env ls <env>   # 既存 env 変数を確認、上書き禁止 unless 古�
 <a id="rule-5135b3506a4c51df"></a>
 <!-- rule-block:5135b3506a4c51df -->
 ### Supabase
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c2e07d37fe89d094"></a>
@@ -42729,6 +43453,7 @@ vercel env ls <env>   # 既存 env 変数を確認、上書き禁止 unless 古�
 <a id="rule-ccb5fb266d48b3a2"></a>
 <!-- rule-block:ccb5fb266d48b3a2 -->
 ### GitHub
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-049dc94b455cb9e6"></a>
@@ -42743,6 +43468,7 @@ gh workflow list --repo <repo>
 <a id="rule-25eb04758f6f94e2"></a>
 <!-- rule-block:25eb04758f6f94e2 -->
 ### Google Drive / Sheets / Forms
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c03e6e53c1569aac"></a>
@@ -42756,6 +43482,7 @@ get_file_metadata で既知 ID の存在確認も先に。
 <a id="rule-adfa4f4baf92afb9"></a>
 <!-- rule-block:adfa4f4baf92afb9 -->
 ### Discord
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e5fd3b4399e0c957"></a>
@@ -42768,6 +43495,7 @@ Discord MCP list_channels / list_guilds / search_members で既存を確認し�
 <a id="rule-0894e1ee443ebad5"></a>
 <!-- rule-block:0894e1ee443ebad5 -->
 ## やってはいけない（NG リスト）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-419（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-b5f25d03997e7c9d"></a>
@@ -42808,6 +43536,7 @@ Discord MCP list_channels / list_guilds / search_members で既存を確認し�
 
 ## 出典: 014/.claude/shared-memory/feedback_check_external_completion_before_reasking.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-420（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-bf60364d4824a05e"></a>
 <!-- rule-block:bf60364d4824a05e -->
 ---
@@ -42842,6 +43571,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_check_generated_diagram_against_purpose.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-421（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-505e3dba98ad20f2"></a>
 <!-- rule-block:505e3dba98ad20f2 -->
 ---
@@ -42876,6 +43606,7 @@ AI画像（gpt-image）で作った施工・加工の説明図は、寸法ラベ
 
 ## 出典: 014/.claude/shared-memory/feedback_check_open_prs_before_starting_work.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-422（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-61d76a52cdaee23e"></a>
 <!-- rule-block:61d76a52cdaee23e -->
 ---
@@ -42971,6 +43702,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_check_own_tools_before_handoff_yahoo.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-424（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-437e2b829c53bc51"></a>
 <!-- rule-block:437e2b829c53bc51 -->
 ---
@@ -43006,6 +43738,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_check_project_memory_local_repo_before_handoff.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-425（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-aaabb8b81f11e183"></a>
 <!-- rule-block:aaabb8b81f11e183 -->
 ---
@@ -43055,6 +43788,7 @@ kim に Supabase のパスワードリセット→トークン発行(2回)を頼
 <a id="rule-1cb00e25ea2c1d2e"></a>
 <!-- rule-block:1cb00e25ea2c1d2e -->
 ## Supabase 接続の実測知見(2026-10-04, nspxlrptbrhapvasejuf)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 直結ホスト `db.<ref>.supabase.co` は **IPv6 のみ**。ローカル(IPv6可)では繋がるが **GitHub Actions runner は IPv6 不可**で `connect ENETUNREACH <IPv6>` になる
 - IPv4 で届くのは Session pooler。**`aws-1-ap-northeast-1.pooler.supabase.com`:5432、user `postgres.<ref>`** が正。`aws-0-*` は全 region で `tenant/user not found`(memory の旧記述は aws-0 前提なので注意)
 - pg は `connectionString` に `sslmode=require` を含めたまま渡すと新しい版で verify-full 扱い→`SELF_SIGNED_CERT_IN_CHAIN`。URL を自前パースして `ssl: { rejectUnauthorized: false }` で渡す
@@ -43069,6 +43803,7 @@ Related: [[feedback-supabase-credentials-never-reask]] [[feedback-prove-necessit
 
 ## 出典: 014/.claude/shared-memory/feedback_check_source_ledger_before_working_stale_todo.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-426（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-090b34fd8a052622"></a>
 <!-- rule-block:090b34fd8a052622 -->
 ---
@@ -43159,6 +43894,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_ci_must_gate_the_deploying_branch.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-428（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-cc992c95f9bdf815"></a>
 <!-- rule-block:cc992c95f9bdf815 -->
 ---
@@ -43222,6 +43958,7 @@ PR #69 で追加した CI は `branches: [main]` 限定だった。つまり
 
 ## 出典: 014/.claude/shared-memory/feedback_ci_only_failure_suspect_bot_protection.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-429（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-0ac99197cdf63f83"></a>
 <!-- rule-block:0ac99197cdf63f83 -->
 ---
@@ -43308,6 +44045,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_claim_the_objective_before_working.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-430（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-550aa1c7aec0c1ea"></a>
 <!-- rule-block:550aa1c7aec0c1ea -->
 ---
@@ -43419,6 +44157,7 @@ run6 が持っていなかった新事実2件を拾えたのは偶然）。
 
 ## 出典: 014/.claude/shared-memory/feedback_clasp_create_overwrites_manifest_and_misplaces_claspjson.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-bc8d2f2a8bc03deb"></a>
 <!-- rule-block:bc8d2f2a8bc03deb -->
 ---
@@ -43450,6 +44189,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_clasp_push_from_live_overlay_when_worktree_shared.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5256995ff162088f"></a>
 <!-- rule-block:5256995ff162088f -->
 ---
@@ -43558,6 +44298,7 @@ clasp push は「ローカルの全ファイル＝本番の全ファイル」に
 
 ## 出典: 014/.claude/shared-memory/feedback_classifier_bash_denied_try_powershell.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-3103eb4d4055b76d"></a>
 <!-- rule-block:3103eb4d4055b76d -->
 ---
@@ -43691,6 +44432,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_claude_account_is_per_config_dir.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9520b9cc24c58391"></a>
 <!-- rule-block:9520b9cc24c58391 -->
 ---
@@ -43753,6 +44495,7 @@ Codex の実装は仕様どおりだったが、この経路差を知らない�
 
 ## 出典: 014/.claude/shared-memory/feedback_claude_code_hook_async_caveat.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-559970cd7b223848"></a>
 <!-- rule-block:559970cd7b223848 -->
 ---
@@ -44044,6 +44787,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_clean_install_claude_md_race.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c13e5597fac97616"></a>
 <!-- rule-block:c13e5597fac97616 -->
 ---
@@ -44157,6 +44901,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_close_session_wrong_id.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b66a7851d4172254"></a>
 <!-- rule-block:b66a7851d4172254 -->
 ---
@@ -44344,6 +45089,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_cooldown_dead_end.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9e38b23c38f8cc69"></a>
 <!-- rule-block:9e38b23c38f8cc69 -->
 ---
@@ -44437,6 +45183,7 @@ Codex に `npm install` を踏ませた分の予算と時間が丸ごと無駄�
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_do_false_429_fallback.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d3f87aeb54d12c38"></a>
 <!-- rule-block:d3f87aeb54d12c38 -->
 ---
@@ -44518,6 +45265,7 @@ gh pr list --state all --head <branch>    # PR まで作られていないか
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_do_large_log_crash.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-dd50889f2a48b715"></a>
 <!-- rule-block:dd50889f2a48b715 -->
 ---
@@ -44546,6 +45294,7 @@ WSL 直叩き `wsl -d Ubuntu -- codex exec …` / `bash -lc "codex exec …"` �
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_do_readonly_warning_false_positive_untracked.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8a616a4f99501231"></a>
 <!-- rule-block:8a616a4f99501231 -->
 ---
@@ -44577,6 +45326,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_do_write_detect_false_positive.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-612f1aecfa166612"></a>
 <!-- rule-block:612f1aecfa166612 -->
 ---
@@ -44748,6 +45498,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_fallback_qwen_cannot_run_shell.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e7158598ebaa589e"></a>
 <!-- rule-block:e7158598ebaa589e -->
 ---
@@ -44801,6 +45552,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_fallback_timeout_env.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-45239ddfd857120d"></a>
 <!-- rule-block:45239ddfd857120d -->
 ---
@@ -44966,6 +45718,7 @@ Codex の実際の枠切れ文言は `try again at Sep 7th, 2026 11:27 AM`（**�
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_makeloop_plugin_hijacks_task.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e7106e0d6a3d9560"></a>
 <!-- rule-block:e7106e0d6a3d9560 -->
 ---
@@ -44998,6 +45751,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_pnpm_breaks_worktree_junction.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a159a7179c7b36a1"></a>
 <!-- rule-block:a159a7179c7b36a1 -->
 ---
@@ -45041,6 +45795,7 @@ Codex は「tsc 通過 / 46 pass」と報告していたが、**その環境で�
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_prompt_scope_split_tests_to_supervisor.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-09d132361bda0ac1"></a>
 <!-- rule-block:09d132361bda0ac1 -->
 ---
@@ -45100,6 +45855,7 @@ timeout 秒を伸ばす方向（600 秒上限）では物量が増えるほど�
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_prompt_via_file_not_argv.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-15da205f525f01e2"></a>
 <!-- rule-block:15da205f525f01e2 -->
 ---
@@ -45333,6 +46089,7 @@ metadata:
 <a id="rule-541469eed35c834c"></a>
 <!-- rule-block:541469eed35c834c -->
 ## 確認コマンド（このPCがどのアカウントか）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-baa2ce25493cb829"></a>
@@ -45356,6 +46113,7 @@ https://api.openai.com/auth.chatgpt_plan_type  … プラン
 <a id="rule-a8d9bf9d6ab2ceb2"></a>
 <!-- rule-block:a8d9bf9d6ab2ceb2 -->
 ## プラン識別子の実測（2026-09-06）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-db77e6ffd5916287"></a>
@@ -45369,6 +46127,7 @@ https://api.openai.com/auth.chatgpt_plan_type  … プラン
 <a id="rule-8ffadaaa32d61098"></a>
 <!-- rule-block:8ffadaaa32d61098 -->
 ## 切り替え方（実測・所要30秒）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-cd5f953115cc7565"></a>
@@ -45389,6 +46148,7 @@ https://api.openai.com/auth.chatgpt_plan_type  … プラン
 <a id="rule-678e7a409c5a694e"></a>
 <!-- rule-block:678e7a409c5a694e -->
 ## 「refresh token was already used」で codex-do が認証失敗する（2026-11-08 実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-29af32238ecbe219"></a>
@@ -45555,6 +46315,7 @@ fresh clone に投げても防げない（clone にも push 権があるため�
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_sandbox_readonly_outside_workdir.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-42e7be34b3aaf1dd"></a>
 <!-- rule-block:42e7be34b3aaf1dd -->
 ---
@@ -45598,6 +46359,7 @@ codex-do.mjs で動く Codex は `sandbox: workspace-write [workdir, /tmp, $TMPD
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_stale_base_reverts_merged_work.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f09bb39cc1886ec5"></a>
 <!-- rule-block:f09bb39cc1886ec5 -->
 ---
@@ -45648,6 +46410,7 @@ origin/main より4PR分古かった。Codex の enroll 実装は正しかった
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_tests_can_hide_broken_feature.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c4b80e859115052b"></a>
 <!-- rule-block:c4b80e859115052b -->
 ---
@@ -45712,6 +46475,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_usage_limit_fallback_route.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-00fa6f9afa9a5486"></a>
 <!-- rule-block:00fa6f9afa9a5486 -->
 ---
@@ -45786,6 +46550,7 @@ tokens used 11,585
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_windows_sandbox_bug_use_wsl.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a3e83b1d88e697ce"></a>
 <!-- rule-block:a3e83b1d88e697ce -->
 ---
@@ -45839,6 +46604,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_wsl_corrupts_windows_native_modules.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c82c7a31836b2532"></a>
 <!-- rule-block:c82c7a31836b2532 -->
 ---
@@ -45875,6 +46641,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_codex_wsl_git_readonly_commit.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f24d717c08199878"></a>
 <!-- rule-block:f24d717c08199878 -->
 ---
@@ -45921,6 +46688,7 @@ Codex 自体は `/mnt/c/...` 経由の WSL から動いており、この環境�
 <a id="rule-19beff32691bef1f"></a>
 <!-- rule-block:19beff32691bef1f -->
 ## 追記 2026-11-02（日帰り出張 PR #1414 で4回失敗して確定）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - cwd 直下の `.git` は書けないので、`git worktree add` も失敗する（変更ゼロで終わる）。cwd の**中に clone** させる（`./.wt/<名前>` に clone → その中で作業）と、ステージまでは進んだ。コミットは時間切れで未確認なので、上と同じく Claude 側でコミットする
 - `chdir(/mnt/c/...) failed 5`（WSL Relay ERROR）が出たら、2つの原因を疑う。
   ①AppData\Local\Temp（scratchpad）配下のフォルダ、またはそこから Move-Item したフォルダは、ACL を引き継いで WSL から入れない → cwd は Downloads 配下の、元からあるフォルダにする
@@ -45936,6 +46704,7 @@ Codex 自体は `/mnt/c/...` 経由の WSL から動いており、この環境�
 
 ## 出典: 014/.claude/shared-memory/feedback_command_center_timeout_blocking.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-eb0d5577287e8951"></a>
 <!-- rule-block:eb0d5577287e8951 -->
 ---
@@ -45983,6 +46752,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_commit_before_session_ends.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c7d12b2af3209d82"></a>
 <!-- rule-block:c7d12b2af3209d82 -->
 ---
@@ -46039,6 +46809,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_concurrent_sessions_share_worktree.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-39b946773de0b350"></a>
 <!-- rule-block:39b946773de0b350 -->
 ---
@@ -46098,6 +46869,7 @@ metadata:
 <a id="rule-60de5169d9fd5b53"></a>
 <!-- rule-block:60de5169d9fd5b53 -->
 ## 検証中に HEAD ごとブランチを奪われる 2026-08-26
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-867b80ba108a6df5"></a>
@@ -46122,6 +46894,7 @@ metadata:
 <a id="rule-ac2065552a795923"></a>
 <!-- rule-block:ac2065552a795923 -->
 ## close-session.mjs は引数なしで「別のセッション」を閉じる 2026-08-26
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d3cdfda465a0060a"></a>
@@ -46189,6 +46962,7 @@ metadata:
 <a id="rule-03f0294bbe75a9f2"></a>
 <!-- rule-block:03f0294bbe75a9f2 -->
 ## 同じTODOを2セッションが「別々の設計」で同時に解いた（2026-08-30 夕）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f59c42249d818461"></a>
@@ -46241,6 +47015,7 @@ metadata:
 <a id="rule-55877b4a8225e241"></a>
 <!-- rule-block:55877b4a8225e241 -->
 ## 「未コミット190件」の6割超は幻——HEADが古いだけ（2026-09-06 実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1ee9d81ed6df9af1"></a>
@@ -46297,6 +47072,7 @@ metadata:
 <a id="rule-577769f94d3204ce"></a>
 <!-- rule-block:577769f94d3204ce -->
 ## ⚠️ 2026-09-06 追記: 自分が切ったブランチも乗っ取られる／夜間バッチのツールが巻き添えで戻る
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-70f12c21c3959bb4"></a>
@@ -46331,6 +47107,7 @@ pull が失敗したため**保護だけが消えて古いツールが残る**�
 <a id="rule-94ec90f09e840ec6"></a>
 <!-- rule-block:94ec90f09e840ec6 -->
 ## 追記 2026-09-11: 無人の自動修復ループも「並行セッション」扱いで着手前チェックが要る
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-dc9e3666a31959ca"></a>
@@ -46353,6 +47130,7 @@ Codex実行1回分(約13分)が丸ごと無駄になった。
 <a id="rule-5ced12c48f990105"></a>
 <!-- rule-block:5ced12c48f990105 -->
 ## 追記 2026-09-10: 完成したツールが「wip 退避」コミットに埋もれて10日間失われていた
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3c2c7072dd847cd7"></a>
@@ -46384,6 +47162,7 @@ Codex実行1回分(約13分)が丸ごと無駄になった。
 <a id="rule-34d1773d28f5f954"></a>
 <!-- rule-block:34d1773d28f5f954 -->
 ## 追記 2026-09-16: `git add <パス>` しても、裸の `git commit` / `--amend` は index 全体を確定させる
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-390b6af242e2869c"></a>
@@ -46417,6 +47196,7 @@ Codex実行1回分(約13分)が丸ごと無駄になった。
 <a id="rule-17ac9febe43a9509"></a>
 <!-- rule-block:17ac9febe43a9509 -->
 ## 追記 2026-10-01: 「コミット済みなら失われない」は**嘘**。push しない限りブランチごと孤立する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9b4d87b3dfe0d639"></a>
@@ -46525,6 +47305,7 @@ metadata:
 <a id="rule-047907ade0d7f93b"></a>
 <!-- rule-block:047907ade0d7f93b -->
 ## 効く順（すべて$0）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5f7bf61013d2d4cd"></a>
@@ -46554,6 +47335,7 @@ metadata:
 <a id="rule-67f06c3133a6535a"></a>
 <!-- rule-block:67f06c3133a6535a -->
 ## 実施済み対策 2026-08-20 (PR #35 マージ済 74af521)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - **`tools/expensive-session-guard.mjs`**(UserPromptSubmit): 稼働中セッションの transcript を読み、①`opus-4-7`/`fable-5` 使用中なら `/model` 切替を促す ②累積キャッシュ読取300M tok/400ターン超で `/session-close` を促す。**処理済みバイトオフセットをキャッシュして差分だけ読む**(全走査だと228MBで毎プロンプト2.2秒。差分方式で178ms)。実データ3セッションで発火を確認。
 - **`onboarding-sync` を索引化**: ONBOARDING全文は `~/.claude/rules/orgiast-onboarding.md` にバイト無改変で保存し、CLAUDE.md には見出し+各節1文目+絶対ルール行だけ。**kim-PC 実測 20,274 tok → 5,800 tok(−71%)**、CLAUDE.md 57,636→15,964 bytes。絶対ルール4行・見出し41本は全保持。
 - レビューで捕まえた実装バグ2件: 絵文字判定が `**🔴` しか許容せず 🛑/⚙️/🔁 を落としていた(絶対ルールが索引から消える)/マーカー判定をラベル日付形式に固定していた(別形式PCで置換失敗→**ブロック二重化**)。どちらも変異テストで空テストでないことを確認。
@@ -46562,6 +47344,7 @@ metadata:
 <a id="rule-8bba77c248ca7686"></a>
 <!-- rule-block:8bba77c248ca7686 -->
 ## 単一セッションの累積が桁違いになる(最大の実例)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `040d887b` は **累積キャッシュ読取 6.53兆…ではなく 6,528,142,113 tok(65億) / assistant 12,872ターン / ファイル218MB**。Opus 入力のキャッシュ読取単価($0.50/Mtok換算)で **$3,264 相当**。1セッションでこの規模に達するので、**セッションを切ることが単独で最大の削減**。ファイルサイズ(数百MB)は Claude Code 本体のクラッシュ(`STATUS_STACK_BUFFER_OVERRUN` = 終了コード3221226505)も誘発する。
 <!-- end-rule-block -->
 
@@ -46647,6 +47430,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_cost_monitor_overstates_use_console_billing.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-fc366e05b6be1e91"></a>
 <!-- rule-block:fc366e05b6be1e91 -->
 ---
@@ -46733,6 +47517,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_credential_injection_classifier_block.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8bb0a4722b911b03"></a>
 <!-- rule-block:8bb0a4722b911b03 -->
 ---
@@ -46805,6 +47590,7 @@ classifier は「クレデンシャルを別プロジェクトに移送するイ
 
 ## 出典: 014/.claude/shared-memory/feedback_credentials_never_reask_universal.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-431（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3a333d554a7d2de2"></a>
 <!-- rule-block:3a333d554a7d2de2 -->
 ---
@@ -46830,6 +47616,7 @@ metadata:
 <a id="rule-2bff502a05bb7790"></a>
 <!-- rule-block:2bff502a05bb7790 -->
 ## 対象 (網羅) — 「一度貼ってもらったら永続化すべきもの」全部
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-432（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-cc1a0705fc295201"></a>
@@ -46853,6 +47640,7 @@ metadata:
 <a id="rule-fa6fa204dfbd1ea1"></a>
 <!-- rule-block:fa6fa204dfbd1ea1 -->
 ## 復元の優先順位 (順序厳守、credential 種類問わず)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-433（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-31fb3efe78653265"></a>
@@ -46891,6 +47679,7 @@ metadata:
 <a id="rule-dcb34f422ce6260d"></a>
 <!-- rule-block:dcb34f422ce6260d -->
 ## bash grep が classifier ブロックされた時の対応
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-397d50273f21e675"></a>
@@ -46912,11 +47701,13 @@ Claude Grep tool は read-only whitelisted ツールなので credential scannin
 <a id="rule-701d51ffa2006936"></a>
 <!-- rule-block:701d51ffa2006936 -->
 ## 過去事例 (2 件)
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1b2544c98d069965"></a>
 <!-- rule-block:1b2544c98d069965 -->
 ### 2026-06-11 Supabase DB password
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 EOラーニング企画アプリで migration 適用時、過去セッションで共有済みの DB password `4c@dN6/EEuUKuK-` を「念のため最新を」と再聞きしようとした → user 「**今後は絶対に聞かないようにルール化してください。こちらの手間を掛けさせないように徹底してください**」
 - 原因: .env.local 読まず、grep もせず短絡的に user 依頼
 - 対策: 当時 Supabase 限定で memory 化したが、他 credential 種類は野放しだった
@@ -46925,6 +47716,7 @@ EOラーニング企画アプリで migration 適用時、過去セッション�
 <a id="rule-1fe49c95e43c208a"></a>
 <!-- rule-block:1fe49c95e43c208a -->
 ### 2026-06-16 Discord webhook URL
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 学会協賛ナビの日次提案 relay の Discord webhook URL を「新規作成してください」と user に依頼してしまった → user 「**ウェブフックは前に渡したよね**」「**他のケースでも起きないように汎用的な対策をしてほしい**」
 - 原因 (3 つの認知バイアス):
   1. 「Webhook URL は credential じゃない」と無意識に分類 (memory の例示が DB/API key 中心で webhook が抜けていた)
@@ -46937,6 +47729,7 @@ EOラーニング企画アプリで migration 適用時、過去セッション�
 <a id="rule-8b0114c9350c2599"></a>
 <!-- rule-block:8b0114c9350c2599 -->
 ### 2026-06-24 APPLICATIONS_SHEET_ID (Sheet ID も対象)
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 EOラーニング企画アプリで Google Form 回答先スプレッドシート ID を「Vercel 環境変数 APPLICATIONS_SHEET_ID に登録してください」と user に振った → user 「**残作業はそちらでできないの？**」「**ユーザーに振った原因を調べて他にも起きないように汎用的に発生率が1%以下になるように設定して**」
 - 原因 (5 つ、複合):
   1. Sheet ID を credential と見なさず memory 対象外と扱った (上記カテゴリ表に Sheet ID は含まれていたのに読み流した)
@@ -46955,6 +47748,7 @@ EOラーニング企画アプリで Google Form 回答先スプレッドシー�
 <a id="rule-d297fff39f89bcb0"></a>
 <!-- rule-block:d297fff39f89bcb0 -->
 ## やってはいけない (絶対 NG リスト)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-434（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a0f0151fc5d73ea1"></a>
@@ -47034,6 +47828,7 @@ metadata:
 <a id="rule-5bc981b9aaef7da2"></a>
 <!-- rule-block:5bc981b9aaef7da2 -->
 ### A. critical event の定義
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f53a5ad0e4e09646"></a>
@@ -47054,6 +47849,7 @@ metadata:
 <a id="rule-85c167bd4d76fac6"></a>
 <!-- rule-block:85c167bd4d76fac6 -->
 ### B. 実装パターン
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a2a4a086262e3df8"></a>
@@ -47126,6 +47922,7 @@ webhook 通知を見落とした場合の **二重チェック層**として、�
 <a id="rule-cd56f14e638f2ca2"></a>
 <!-- rule-block:cd56f14e638f2ca2 -->
 ### E. 環境変数命名規約
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 4c0368f0150c2345](#rule-4c0368f0150c2345)
@@ -47310,6 +48107,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_crosscheck_dates_against_calendar.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-435（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-8cfd443adf82408e"></a>
 <!-- rule-block:8cfd443adf82408e -->
 ---
@@ -47372,6 +48170,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_decide_yourself_no_label_only.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-437（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-ef54fd6b4741e2e4"></a>
 <!-- rule-block:ef54fd6b4741e2e4 -->
 ---
@@ -47407,6 +48206,7 @@ kim に判断を返すとき、「B案」「①」「案A」「前回の案」�
 
 ## 出典: 014/.claude/shared-memory/feedback_declared_autoprogress_must_run_in_same_turn.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-438（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7d7e9b0128724dcc"></a>
 <!-- rule-block:7d7e9b0128724dcc -->
 ---
@@ -47519,6 +48319,7 @@ codex-do を worktree（--cwd）で走らせるとき、指示書に「対象リ
 
 ## 出典: 014/.claude/shared-memory/feedback_delegated_change_needs_live_run_before_done.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-439（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-5932693f54195ccc"></a>
 <!-- rule-block:5932693f54195ccc -->
 ---
@@ -47949,6 +48750,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_describe_live_artifact_not_code.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-440（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-21d642c6b5257b0b"></a>
 <!-- rule-block:21d642c6b5257b0b -->
 ---
@@ -47985,6 +48787,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_design_defaults_to_claude_doing_work.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-441（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-191c6a5bbf42e1c6"></a>
 <!-- rule-block:191c6a5bbf42e1c6 -->
 ---
@@ -48116,6 +48919,7 @@ Windows で `spawn(..., { detached: true })` された node（＝コンソール
 
 ## 出典: 014/.claude/shared-memory/feedback_detection_without_resumption_is_not_automation.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-442（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3ca95c90e7eb12ff"></a>
 <!-- rule-block:3ca95c90e7eb12ff -->
 ---
@@ -48203,6 +49007,7 @@ kim が「こちらからプッシュして進捗確認しなくて良いよう�
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_app_name_no_claude.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-443（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-4204f69b4bb8ce5d"></a>
 <!-- rule-block:4204f69b4bb8ce5d -->
 ---
@@ -48285,6 +49090,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_channel_id_never_ask_user.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-444（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3f4ad47457059613"></a>
 <!-- rule-block:3f4ad47457059613 -->
 ---
@@ -48391,6 +49197,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_from_gas_needs_user_agent.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d62a0f4459627866"></a>
 <!-- rule-block:d62a0f4459627866 -->
 ---
@@ -48439,6 +49246,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_group_dm_send_via_post_ps1.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ea1330402203bb3e"></a>
 <!-- rule-block:ea1330402203bb3e -->
 ---
@@ -48501,6 +49309,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_mcp_no_destructive_tools.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-445（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-af864d6ff9101744"></a>
 <!-- rule-block:af864d6ff9101744 -->
 ---
@@ -48559,6 +49368,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_members_without_intent.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-85c2f81ab6ddfda5"></a>
 <!-- rule-block:85c2f81ab6ddfda5 -->
 ---
@@ -48584,6 +49394,7 @@ GUILD_MEMBERS privileged intent を bot に付与しないと `GET /guilds/{id}/
 <a id="rule-7085c0aaf23b92e9"></a>
 <!-- rule-block:7085c0aaf23b92e9 -->
 ## 代替手順
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-223383e04d79fa26"></a>
@@ -48676,6 +49487,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_plain_japanese.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-446（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7c5998d12ff24bdd"></a>
 <!-- rule-block:7c5998d12ff24bdd -->
 ---
@@ -48711,6 +49523,7 @@ Discord に送る通知文（autopilot・夕方ダイジェスト・停滞催促
 
 ## 出典: 014/.claude/shared-memory/feedback_discord_reply_draft_confirm_send.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-447（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-548c46dd9607ead2"></a>
 <!-- rule-block:548c46dd9607ead2 -->
 ---
@@ -48748,6 +49561,7 @@ kim 指示（2026-10-15）: 「こんなかんじで、いろんな返事をこ�
 
 ## 出典: 014/.claude/shared-memory/feedback_distributed_hooks_never_registered_on_windows.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-448（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-356e6a07f850c4a6"></a>
 <!-- rule-block:356e6a07f850c4a6 -->
 ---
@@ -48802,6 +49616,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_distributed_instructions_need_completion_writeback.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-449（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-1063678c2c349fa1"></a>
 <!-- rule-block:1063678c2c349fa1 -->
 ---
@@ -48849,6 +49664,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_distributed_script_cache_and_versioning.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-450（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-5e1c6a514a38b0e7"></a>
 <!-- rule-block:5e1c6a514a38b0e7 -->
 ---
@@ -48933,6 +49749,7 @@ kim が各PCで貼って動かす配布スクリプト（tools/fleet-fix-now.ps1
 
 ## 出典: 014/.claude/shared-memory/feedback_distributed_tooling_silent_noop.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-451（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-fcf596bb139c16b8"></a>
 <!-- rule-block:fcf596bb139c16b8 -->
 ---
@@ -49009,6 +49826,7 @@ env ファイルを読むのは `batch-run.mjs` だけ（provider キー用に `
 
 ## 出典: 014/.claude/shared-memory/feedback_distribution_reaches_which_repo.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-365dc35da9efb865"></a>
 <!-- rule-block:365dc35da9efb865 -->
 ---
@@ -49030,6 +49848,7 @@ metadata:
 <a id="rule-f56701963b770d23"></a>
 <!-- rule-block:f56701963b770d23 -->
 ## 1. 定期タスクが**どのリポジトリ**を見ているか
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 このPCには **2つのチェックアウトが併存**する:
 `~/orgiast-claude-rules` と `~/Downloads/orgiast-claude-rules`。
 <!-- end-rule-block -->
@@ -49079,6 +49898,7 @@ metadata:
 <a id="rule-e2da68f1c8f4c672"></a>
 <!-- rule-block:e2da68f1c8f4c672 -->
 ## 検証のしかた
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 「クリーンなPC」だけで確認して終わらせない。**汚れた作業ツリーを実際に作って**
 2回連続で実行する。1回目だけの確認では、自分が書いたファイルを次回
 「人の変更」と誤認して凍結する類の不具合を取り逃す（実測で除外が2件→55件に膨張）。
@@ -49093,6 +49913,7 @@ metadata:
 <a id="rule-a5f5d953820bd2b6"></a>
 <!-- rule-block:a5f5d953820bd2b6 -->
 ## このPCで「どのタスクがどのツリーを見ているか」（2026-08-31 実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `Get-ScheduledTask` の Actions を読むのが唯一の確実な確認手段。コードやドキュメントからは分からない。
 <!-- end-rule-block -->
 
@@ -49116,6 +49937,7 @@ main へマージしただけでは夜間には届かない。マージ後は必
 
 ## 出典: 014/.claude/shared-memory/feedback_do_not_run_test_suites_concurrently.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-452（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7d5304cee9c5bf4a"></a>
 <!-- rule-block:7d5304cee9c5bf4a -->
 ---
@@ -49184,6 +50006,7 @@ node tools/selftest-guards.mjs      # 上と同時に走る形になった
 
 ## 出典: 014/.claude/shared-memory/feedback_docs_always_google_docs.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-453（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-9b1df53a6410c4d6"></a>
 <!-- rule-block:9b1df53a6410c4d6 -->
 ---
@@ -49220,6 +50043,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_dont_overassert_scam_from_partial_ledger.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-454（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-545146947b2510c7"></a>
 <!-- rule-block:545146947b2510c7 -->
 ---
@@ -49247,6 +50071,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_dotnet_screen_capture_dpi.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1ff0963315aaaad6"></a>
 <!-- rule-block:1ff0963315aaaad6 -->
 ---
@@ -49312,6 +50137,7 @@ Add-Type -AssemblyName System.Windows.Forms
 
 ## 出典: 014/.claude/shared-memory/feedback_draft_from_the_account_that_has_the_history.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-455（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e091b7c8e9db4332"></a>
 <!-- rule-block:e091b7c8e9db4332 -->
 ---
@@ -49354,6 +50180,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_draft_only_never_send.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-456（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7e379873c234b594"></a>
 <!-- rule-block:7e379873c234b594 -->
 ---
@@ -49385,6 +50212,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_default_folder.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-457（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b5327052f26f08e6"></a>
 <!-- rule-block:b5327052f26f08e6 -->
 ---
@@ -49439,6 +50267,7 @@ Claude Code が Drive MCP `create_file` で作るファイル/フォルダは、
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_doc_strips_html_tags.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2252a8caadb3f960"></a>
 <!-- rule-block:2252a8caadb3f960 -->
 ---
@@ -49576,6 +50405,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_mock_must_honor_fields.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-459（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-967380d200105ba4"></a>
 <!-- rule-block:967380d200105ba4 -->
 ---
@@ -49607,6 +50437,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_parent_scan_can_hit_my_drive_root.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-460（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-81300f87b5bbbbf7"></a>
 <!-- rule-block:81300f87b5bbbbf7 -->
 ---
@@ -49675,6 +50506,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_place_existing_file_server_side_copy.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-43ca30c1cbd5ad7b"></a>
 <!-- rule-block:43ca30c1cbd5ad7b -->
 ---
@@ -49722,6 +50554,7 @@ Content-Type: application/json
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_search_paginate_and_all_same_name_folders.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e4052402170fe7c6"></a>
 <!-- rule-block:e4052402170fe7c6 -->
 ---
@@ -49758,6 +50591,7 @@ Drive MCP の `search_files` は1ページあたり約5件しか返さない。`
 
 ## 出典: 014/.claude/shared-memory/feedback_drive_workfile_is_shared_editable.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-461（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-84e5041301b63d3e"></a>
 <!-- rule-block:84e5041301b63d3e -->
 ---
@@ -49811,6 +50645,7 @@ Drive の標準置き場 `作業ファイル`（マイドライブ > 1project > 
 
 ## 出典: 014/.claude/shared-memory/feedback_dwd_client_id_reverse_lookup.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9405f3ba0301b56a"></a>
 <!-- rule-block:9405f3ba0301b56a -->
 ---
@@ -49846,6 +50681,7 @@ Workspace Admin Console の「ドメイン全体の委任」に並ぶ Client ID 
 
 ## 出典: 014/.claude/shared-memory/feedback_e2e_real_submit_before_handoff.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-462（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-6a788889a5011bd4"></a>
 <!-- rule-block:6a788889a5011bd4 -->
 ---
@@ -49881,6 +50717,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_edit_trailing_space_and_smoke_the_deployed_script.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-463（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-652a3604e5ae12a8"></a>
 <!-- rule-block:652a3604e5ae12a8 -->
 ---
@@ -49920,6 +50757,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_enroll_must_accept_derived_pc_key.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1f177e09f4dfa4b6"></a>
 <!-- rule-block:1f177e09f4dfa4b6 -->
 ---
@@ -49978,6 +50816,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_esm_main_guard_symlink.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2465ec6ab477f9c8"></a>
 <!-- rule-block:2465ec6ab477f9c8 -->
 ---
@@ -50067,6 +50906,7 @@ export function isMainModule(argv1, metaUrl) {
 
 ## 出典: 014/.claude/shared-memory/feedback_eval_task_defect_split_prompt_vs_rubric.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-464（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-f7bdc09d7108ffc0"></a>
 <!-- rule-block:f7bdc09d7108ffc0 -->
 ---
@@ -50090,6 +50930,7 @@ metadata:
 <a id="rule-34a453eb18d19efc"></a>
 <!-- rule-block:34a453eb18d19efc -->
 ## 設問の欠陥（rep-03）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-df0b0c07529ad24e"></a>
@@ -50108,6 +50949,7 @@ prompt「打合せを**8月25日14時から15時へ**変更できますか」が
 <a id="rule-c3608799d0fe18f2"></a>
 <!-- rule-block:c3608799d0fe18f2 -->
 ## 採点基準の欠陥（code-03）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8c1beb565c3e8097"></a>
@@ -50134,6 +50976,7 @@ prompt「打合せを**8月25日14時から15時へ**変更できますか」が
 <a id="rule-f26288ec83eec1f3"></a>
 <!-- rule-block:f26288ec83eec1f3 -->
 ## 直したあとに必ずやること
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2c1d139a45abd34e"></a>
@@ -50193,6 +51036,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_execute_verify_before_done.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-466（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e98ed1401920c5ea"></a>
 <!-- rule-block:e98ed1401920c5ea -->
 ---
@@ -50251,6 +51095,7 @@ Layer 1/2 が空の 5 行報告は **未完了 todo** として残す。 「短�
 <a id="rule-9772f0bdb662f6d7"></a>
 <!-- rule-block:9772f0bdb662f6d7 -->
 ### Web/API/cron 系の検証
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1379a12fbf3eb276"></a>
@@ -50269,6 +51114,7 @@ Layer 1/2 が空の 5 行報告は **未完了 todo** として残す。 「短�
 <a id="rule-88b5b3e3d63dff84"></a>
 <!-- rule-block:88b5b3e3d63dff84 -->
 ### Sensitive env が pull できないケース
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c91c70527cfa168f"></a>
@@ -50281,6 +51127,7 @@ Vercel で `Sensitive` フラグの env (`CRON_SECRET` 等) は `vercel env pull
 <a id="rule-6a82cce2350aff3b"></a>
 <!-- rule-block:6a82cce2350aff3b -->
 ### 検証ループ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e0ee5f08b84a066c"></a>
@@ -50308,6 +51155,7 @@ Vercel で `Sensitive` フラグの env (`CRON_SECRET` 等) は `vercel env pull
 <a id="rule-7f0252a7f8c34897"></a>
 <!-- rule-block:7f0252a7f8c34897 -->
 ### プロジェクト立ち上げ時のテンプレ作業
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2a17053efb9a75a2"></a>
@@ -50321,6 +51169,7 @@ Vercel で `Sensitive` フラグの env (`CRON_SECRET` 等) は `vercel env pull
 <a id="rule-3f60ea353f24046c"></a>
 <!-- rule-block:3f60ea353f24046c -->
 ### Web UI 変更時の必須検証パターン(2段階)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-467（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-9d513e3db4478c33"></a>
@@ -50378,6 +51227,7 @@ UI 変更 commit 時は **typecheck + Layer 1 test + Layer 2 e2e** を必ず走�
 <a id="rule-b9c489970f6f35f2"></a>
 <!-- rule-block:b9c489970f6f35f2 -->
 ### Frontend (HTML/JS) 変更の Node-side テスト パターン (2026-06-17 追加)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c03001bf5cd560bc"></a>
@@ -50426,6 +51276,7 @@ assert(decoded.equals(sample));
 <a id="rule-0bb85c7ff1d5ca5b"></a>
 <!-- rule-block:0bb85c7ff1d5ca5b -->
 ### GAS / Sheets 書き込みの黙殺パターン (2026-06-15 追加)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c5f0414b3bdc28a7"></a>
@@ -50463,6 +51314,7 @@ if (actual !== '開催日') {
 <a id="rule-7677f5f17fb9dd6b"></a>
 <!-- rule-block:7677f5f17fb9dd6b -->
 ### Vercel API/Page 全般の見落としポイント
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-19fbe038a15fa8dd"></a>
@@ -50513,6 +51365,7 @@ metadata:
 <a id="rule-24ed158924d49215"></a>
 <!-- rule-block:24ed158924d49215 -->
 ## 2026-08-20 実測（直近7日 `~/.claude/executor-usage.jsonl`）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-143ff38726ade28a"></a>
@@ -50563,6 +51416,7 @@ metadata:
 <a id="rule-ca1443abfb3bd617"></a>
 <!-- rule-block:ca1443abfb3bd617 -->
 ## コスト判断（迷ったら受け皿に金を払う）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-468（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-5b77e5d1087cc4dc"></a>
@@ -50575,6 +51429,7 @@ metadata:
 <a id="rule-6744298833c63286"></a>
 <!-- rule-block:6744298833c63286 -->
 ## 実装・検証
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5ad50fb8db95687f"></a>
@@ -50695,6 +51550,7 @@ kim が明示した成果物（見積書・実施計画書・提出フォーマ�
 
 ## 出典: 014/.claude/shared-memory/feedback_external_knowledge_intake_two_axes.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-470（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-6dfe2e5f3a6c78ad"></a>
 <!-- rule-block:6dfe2e5f3a6c78ad -->
 ---
@@ -50741,6 +51597,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_external_state_evidence_expires_across_sessions.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-471（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-0a0d341ccfb73a9d"></a>
 <!-- rule-block:0a0d341ccfb73a9d -->
 ---
@@ -50786,6 +51643,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_external_state_recover_from_own_db_raw.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-472（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b529a068b55e3107"></a>
 <!-- rule-block:b529a068b55e3107 -->
 ---
@@ -50831,6 +51689,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_extract_vectors_from_official_pdf_not_redraw.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-473（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-83eeb54bfcc2611f"></a>
 <!-- rule-block:83eeb54bfcc2611f -->
 ---
@@ -50859,6 +51718,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fable51_vs_opus5_measured.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-474（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-2963faee9068172f"></a>
 <!-- rule-block:2963faee9068172f -->
 ---
@@ -50909,6 +51769,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fable_consult_lanes.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-475（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-399e596c8831faf7"></a>
 <!-- rule-block:399e596c8831faf7 -->
 ---
@@ -50960,6 +51821,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fable_limit_drain_2026-09-10.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-476（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-ea50330d5eec8db4"></a>
 <!-- rule-block:ea50330d5eec8db4 -->
 ---
@@ -50997,6 +51859,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_failure_notice_must_carry_fix.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-477（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-f0f63778f59fc010"></a>
 <!-- rule-block:f0f63778f59fc010 -->
 ---
@@ -51028,6 +51891,7 @@ kim 宛の自動通知（quota-sweep・auto-session・lane-doctor・夜間復旧
 
 ## 出典: 014/.claude/shared-memory/feedback_fallback_executor_report_is_unverified.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-478（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-abb283b7a6d248a3"></a>
 <!-- rule-block:abb283b7a6d248a3 -->
 ---
@@ -51104,6 +51968,7 @@ PR #362 が正常に作成・push済み**だった。`gh pr view <n>` で実測�
 
 ## 出典: 014/.claude/shared-memory/feedback_file_reference_always_link.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-479（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-6dd60a66db2f5571"></a>
 <!-- rule-block:6dd60a66db2f5571 -->
 ---
@@ -51230,6 +52095,7 @@ kim に指摘された（「クリックしたらひらけるようにしてと�
 
 ## 出典: 014/.claude/shared-memory/feedback_fix_root_cause_every_request.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-480（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-d77e60dfe358dc52"></a>
 <!-- rule-block:d77e60dfe358dc52 -->
 ---
@@ -51257,6 +52123,7 @@ kim の要望・指摘・不満は、どんな内容でも「目の前の1件」
 
 ## 出典: 014/.claude/shared-memory/feedback_fix_side_effects_dont_just_report.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-481（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-2f0e19d730f71f4e"></a>
 <!-- rule-block:2f0e19d730f71f4e -->
 ---
@@ -51288,6 +52155,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fix_the_loop_not_the_output.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-482（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-084cad85bde7be5c"></a>
 <!-- rule-block:084cad85bde7be5c -->
 ---
@@ -51321,6 +52189,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_flat_rate_capacity_over_metered.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-483（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-549b93266a31c391"></a>
 <!-- rule-block:549b93266a31c391 -->
 ---
@@ -51361,6 +52230,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fleet_changes_via_converge_only.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-484（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-f262b1dcf976126a"></a>
 <!-- rule-block:f262b1dcf976126a -->
 ---
@@ -51392,6 +52262,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fleet_lock_reclaim_deadlock.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-485（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-937bf03f423fcee3"></a>
 <!-- rule-block:937bf03f423fcee3 -->
 ---
@@ -51429,6 +52300,7 @@ fleet-mail.mjs の acquireLock は回収中の印として `<lock>.reclaim` フ�
 
 ## 出典: 014/.claude/shared-memory/feedback_fleet_mail_prompt_runs_readonly_no_shell.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-486（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-6a739ddb09248369"></a>
 <!-- rule-block:6a739ddb09248369 -->
 ---
@@ -51482,6 +52354,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fleet_mail_reply_undelivered_receiver_poller.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-487（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-f4ec2923244fb930"></a>
 <!-- rule-block:f4ec2923244fb930 -->
 ---
@@ -51529,6 +52402,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fleet_mail_undelivered_check_receiver_poll_lock.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-488（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-9362de703ed74c25"></a>
 <!-- rule-block:9362de703ed74c25 -->
 ---
@@ -51582,6 +52456,7 @@ watchdog の「別のパソコン（X）へ送った連絡が届いていませ�
 
 ## 出典: 014/.claude/shared-memory/feedback_fleet_pc_login_per_assigned_account.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-489（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-0de7e606acfaa5b2"></a>
 <!-- rule-block:0de7e606acfaa5b2 -->
 ---
@@ -51622,6 +52497,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fleet_state_from_beacon_not_remote_claude.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-490（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-329c54ddb65505bc"></a>
 <!-- rule-block:329c54ddb65505bc -->
 ---
@@ -51657,6 +52533,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_follower_count_is_not_identity.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-491（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7c514660b8ffd402"></a>
 <!-- rule-block:7c514660b8ffd402 -->
 ---
@@ -51696,6 +52573,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_fork_pr_stall_three_guards.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-492（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-699296189374c16d"></a>
 <!-- rule-block:699296189374c16d -->
 ---
@@ -51762,6 +52640,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_form_must_dm_submitter_on_done.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-493（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-9b0d06ede3ef25bd"></a>
 <!-- rule-block:9b0d06ede3ef25bd -->
 ---
@@ -51797,6 +52676,7 @@ kim 厳命（2026-09-06・全アカウント全PC）: 社内アプリの不具�
 
 ## 出典: 014/.claude/shared-memory/feedback_free_search_before_metered.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-494（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-bfa216a808adeb56"></a>
 <!-- rule-block:bfa216a808adeb56 -->
 ---
@@ -51840,6 +52720,7 @@ Gemini グラウンディング検索 → 失敗時は自動で Groq compound-mi
 
 ## 出典: 014/.claude/shared-memory/feedback_gakkai_content_strategy.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-495（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3575b4a58f3aea09"></a>
 <!-- rule-block:3575b4a58f3aea09 -->
 ---
@@ -51891,6 +52772,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gakkai_db_false_flag_means_unknown.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-496（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-286df07dd8126297"></a>
 <!-- rule-block:286df07dd8126297 -->
 ---
@@ -51925,6 +52807,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gakkai_db_no_100oku_frame.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-497（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-6d480c77c16261d5"></a>
 <!-- rule-block:6d480c77c16261d5 -->
 ---
@@ -51962,6 +52845,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gakkai_realestate_ban.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-498（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-62f1a2c9278af2fe"></a>
 <!-- rule-block:62f1a2c9278af2fe -->
 ---
@@ -52060,6 +52944,7 @@ metadata:
 <a id="rule-a5b777e7a0be785e"></a>
 <!-- rule-block:a5b777e7a0be785e -->
 ## clasp create は既存の appsscript.json を既定値で上書きする（2026-08-19 実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-feafe27113ab66d3"></a>
@@ -52161,6 +53046,7 @@ GAS 関数の実行は **可能な限り Claude 側で完結**させる。「ス
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_cmdqueue_concurrent_safe.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-500（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-bc6d76907c418e65"></a>
 <!-- rule-block:bc6d76907c418e65 -->
 ---
@@ -52252,6 +53138,7 @@ data.forEach((row, i) => {
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_command_queue.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-501（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-cc08a5902821f830"></a>
 <!-- rule-block:cc08a5902821f830 -->
 ---
@@ -52267,6 +53154,7 @@ metadata:
 <a id="rule-8afbb7ae8b86078e"></a>
 <!-- rule-block:8afbb7ae8b86078e -->
 ## 絶対ルール (2026-06-11 確定)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-502（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-86820c78e5d4c511"></a>
@@ -52302,11 +53190,13 @@ metadata:
 <a id="rule-3cbe4e8ce06c0132"></a>
 <!-- rule-block:3cbe4e8ce06c0132 -->
 ## 実装テンプレ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1629a347f8a6b933"></a>
 <!-- rule-block:1629a347f8a6b933 -->
 ### A. プロジェクト立ち上げ時に組み込む 4 要素
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-24f3c6979c60b555"></a>
@@ -52342,6 +53232,7 @@ metadata:
 <a id="rule-3233d43a43da8331"></a>
 <!-- rule-block:3233d43a43da8331 -->
 ### B. kim 側の手作業 (1 回だけ)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4a91f58702d5c520"></a>
@@ -52361,6 +53252,7 @@ metadata:
 <a id="rule-cea77d30b28f2cd9"></a>
 <!-- rule-block:cea77d30b28f2cd9 -->
 ### C. Claude 側の運用 (2 回目以降)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5ccf9805c5d87607"></a>
@@ -52376,6 +53268,7 @@ metadata:
 <a id="rule-988cac8ae495aeca"></a>
 <!-- rule-block:988cac8ae495aeca -->
 ### D. ファイル形式
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c4956cd1d0a55309"></a>
@@ -52431,6 +53324,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_dialog_never_depend_on_user_auth.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-503（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-a68a2e66390e0d95"></a>
 <!-- rule-block:a68a2e66390e0d95 -->
 ---
@@ -52488,6 +53382,7 @@ Chrome に個人 Gmail と orgiast.jp を同時ログインしていると既定
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_discord_bot_token_cloudflare_block.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-504（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-549d8e2831f10453"></a>
 <!-- rule-block:549d8e2831f10453 -->
 ---
@@ -52557,6 +53452,7 @@ google-apps-script-community フォーラムに同一事象の報告あり）。
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_editor_run_open_file_first.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8d51aa2ad67f7390"></a>
 <!-- rule-block:8d51aa2ad67f7390 -->
 ---
@@ -52587,6 +53483,7 @@ GAS 関数を Apps Script Web エディタから ▶実行 してもらう依頼
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_file_eval_order_breaks_toplevel_refs.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7112366c9150a7e9"></a>
 <!-- rule-block:7112366c9150a7e9 -->
 ---
@@ -52649,6 +53546,7 @@ Logic を先に読めば当然通る。つまり**本番でしか起きない壊
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_formula_cache_recalc.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8bcd60c7e7200c16"></a>
 <!-- rule-block:8bcd60c7e7200c16 -->
 ---
@@ -52725,6 +53623,7 @@ function _forceRecalcFormulas(sheet) {
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_funnel_bridge_to_local_app.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-56e91132fdc54693"></a>
 <!-- rule-block:56e91132fdc54693 -->
 ---
@@ -52772,6 +53671,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_htmlservice_strips_double_slash_in_script.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-586954fcac5f604a"></a>
 <!-- rule-block:586954fcac5f604a -->
 ---
@@ -52819,6 +53719,7 @@ curl では外側ラッパーしか取れず気付けない。alert も出ない
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_merged_cell_silent_ignore_row_picker.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-854339788d49c303"></a>
 <!-- rule-block:854339788d49c303 -->
 ---
@@ -52862,6 +53763,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_prod_diverges_from_git_pull_before_push.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-99edb470a315b371"></a>
 <!-- rule-block:99edb470a315b371 -->
 ---
@@ -52924,6 +53826,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_scope_addition_suppresses_onopen.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ed8bb66cc97bb33a"></a>
 <!-- rule-block:ed8bb66cc97bb33a -->
 ---
@@ -52968,6 +53871,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_script_lock_starves_control_channel.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4e0143417a7966c3"></a>
 <!-- rule-block:4e0143417a7966c3 -->
 ---
@@ -53022,6 +53926,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_script_run_cannot_return_date.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d10ed782498c9da0"></a>
 <!-- rule-block:d10ed782498c9da0 -->
 ---
@@ -53070,6 +53975,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_sheet_pasted_image_unreadable.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a28f8c607f1d225e"></a>
 <!-- rule-block:a28f8c607f1d225e -->
 ---
@@ -53129,6 +54035,7 @@ Google スプレッドシートに **Ctrl+V で貼った画像（over-grid image
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_six_minute_budget_split.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c6d332b83a7c9547"></a>
 <!-- rule-block:c6d332b83a7c9547 -->
 ---
@@ -53184,6 +54091,7 @@ GAS のトリガー 1 実行は **6 分で強制停止**される。この予算
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_test_files_in_src_kill_whole_project.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-90f130b5b2eca5be"></a>
 <!-- rule-block:90f130b5b2eca5be -->
 ---
@@ -53231,6 +54139,7 @@ node:test 用に `module.exports` ガードを付けても、トップレベル�
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_trigger_cap_exhausted_booth.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7b4aeb27672eb0d9"></a>
 <!-- rule-block:7b4aeb27672eb0d9 -->
 ---
@@ -53287,6 +54196,7 @@ PR レビューでは気づけない（ユニットテストは ScriptApp をス
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_trigger_code_cache.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-16254559d919d0be"></a>
 <!-- rule-block:16254559d919d0be -->
 ---
@@ -53323,6 +54233,7 @@ clasp push でリモートの Code.gs を更新しても、既に動いている
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_ui_menu_headless_test_split.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-048465c3fc49751b"></a>
 <!-- rule-block:048465c3fc49751b -->
 ---
@@ -53363,6 +54274,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_webapp_pinned_deployment.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a629e24d9db3b3c6"></a>
 <!-- rule-block:a629e24d9db3b3c6 -->
 ---
@@ -53419,6 +54331,7 @@ GAS Web App のコードを直したら、`clasp push` **だけでは本番URL�
 
 ## 出典: 014/.claude/shared-memory/feedback_gas_webapp_serves_deployed_version.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1ed5b599f61f673b"></a>
 <!-- rule-block:1ed5b599f61f673b -->
 ---
@@ -53440,6 +54353,7 @@ Apps Script の WebApp を叩く自動化で、2026-09-03 に**同じ日に2回*
 <a id="rule-216e84726920c224"></a>
 <!-- rule-block:216e84726920c224 -->
 ## 1. `/exec` は HEAD ではなく「デプロイ版」を配信する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5672b12838bb2440"></a>
@@ -53470,6 +54384,7 @@ clasp deploy --deploymentId <既存のdeploymentId> --description "…v2"
 <a id="rule-bb60d668c5416874"></a>
 <!-- rule-block:bb60d668c5416874 -->
 ## 2. `curl -X POST` と `-L` を併用すると本文が落ちる
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0abeb41fe51cf79f"></a>
@@ -53515,6 +54430,7 @@ Apps Script は `POST /exec` → 302 → `script.googleusercontent.com` へと�
 <a id="rule-247b0c0866a660e7"></a>
 <!-- rule-block:247b0c0866a660e7 -->
 ## 3. デプロイ切替は**即時でも原子的でもない**。切替の狭間で新旧が混ざる
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a6f890ac7cfb75de"></a>
@@ -53548,6 +54464,7 @@ Apps Script は `POST /exec` → 302 → `script.googleusercontent.com` へと�
 
 ## 出典: 014/.claude/shared-memory/feedback_gate_must_hand_the_means.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7aea020833f9f5dc"></a>
 <!-- rule-block:7aea020833f9f5dc -->
 ---
@@ -53589,6 +54506,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gate_skips_are_transcriptless_sessions_stop_investigating.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-26debe2c5ec57bb8"></a>
 <!-- rule-block:26debe2c5ec57bb8 -->
 ---
@@ -53617,6 +54535,7 @@ SessionStart で毎回注入されるルール遵守レポートに
 <a id="rule-94f7587b0909785f"></a>
 <!-- rule-block:94f7587b0909785f -->
 ## 3回調べて分かったこと（2026-09-05 時点の最終結論）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bef7aa2eae01d226"></a>
@@ -53646,6 +54565,7 @@ SessionStart で毎回注入されるルール遵守レポートに
 <a id="rule-135262438ed873c1"></a>
 <!-- rule-block:135262438ed873c1 -->
 ## 数え方の注意（誤読しやすい）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6f3ad13307972973"></a>
@@ -53690,6 +54610,7 @@ SessionStart で毎回注入されるルール遵守レポートに
 
 ## 出典: 014/.claude/shared-memory/feedback_gate_what_you_measured.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-505（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-387c7910a500e038"></a>
 <!-- rule-block:387c7910a500e038 -->
 ---
@@ -53730,6 +54651,7 @@ metadata:
 <a id="rule-a746dd36e7834314"></a>
 <!-- rule-block:a746dd36e7834314 -->
 ## 2回目の再発 2026-08-26（Bash の内側で同じ3点が起きていた）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bc1365e836f620db"></a>
@@ -53757,6 +54679,7 @@ metadata:
 <a id="rule-1e8afea47001eb98"></a>
 <!-- rule-block:1e8afea47001eb98 -->
 ## 3つ目の型: 指標が「失敗を分母から落としている」 2026-08-26
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-70b8cb1177c8edd8"></a>
@@ -53801,6 +54724,7 @@ metadata:
 <a id="rule-ae171601cca144a2"></a>
 <!-- rule-block:ae171601cca144a2 -->
 ## 3つ目の型がまた出た: 「失敗も使用実績として数える」 2026-08-27
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c9cdc81bca8eac29"></a>
@@ -53833,6 +54757,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gates_themselves_create_user_effort.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-bcccdfb5b2dbe7c2"></a>
 <!-- rule-block:bcccdfb5b2dbe7c2 -->
 ---
@@ -53869,6 +54794,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gemini_cli_push_failure_rewrites_git_auth.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-32c987da59b8f52c"></a>
 <!-- rule-block:32c987da59b8f52c -->
 ---
@@ -53917,6 +54843,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_generated_doc_tools_need_write_after_delegated_edit.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ffc0f9ea72706e0f"></a>
 <!-- rule-block:ffc0f9ea72706e0f -->
 ---
@@ -53952,6 +54879,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_actions_empty_vars_default.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-dbc87a342c58f252"></a>
 <!-- rule-block:dbc87a342c58f252 -->
 ---
@@ -53997,6 +54925,7 @@ JS/TS でも同様: `process.env.X?.trim() || default`（`??` は空文字を通
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_pr_merge_blocked_by_classifier.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d2cb3c1b2c8e2bda"></a>
 <!-- rule-block:d2cb3c1b2c8e2bda -->
 ---
@@ -54055,6 +54984,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_pr_merge_denied_use_automerge_label.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c71fab8f820af347"></a>
 <!-- rule-block:c71fab8f820af347 -->
 ---
@@ -54090,6 +55020,7 @@ auto-session / 通常セッションから **自分の PR を `gh pr merge --squ
 <a id="rule-685bd035df500cf9"></a>
 <!-- rule-block:685bd035df500cf9 -->
 ## 2026-09-30 訂正 — deny はリポジトリ依存。まず自分で1回実行する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-2b8bf15fb9296617"></a>
@@ -54120,6 +55051,7 @@ deny された時だけ automerge ラベル / 1クリックへ落とす（[[feed
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_run_list_mixes_branches.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-87d98c1ce763ec3b"></a>
 <!-- rule-block:87d98c1ce763ec3b -->
 ---
@@ -54171,6 +55103,7 @@ main の実行は 09-18T23:46Z の schedule **success** が最後だった。→
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_schedule_delay_causes_double_generation.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e94913714c22d32c"></a>
 <!-- rule-block:e94913714c22d32c -->
 ---
@@ -54200,6 +55133,7 @@ metadata:
 <a id="rule-37f2e02d0770e538"></a>
 <!-- rule-block:37f2e02d0770e538 -->
 ## なぜ壊れるか
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6dafdb73f6fd4c8c"></a>
@@ -54248,6 +55182,7 @@ GitHub の schedule は混雑時に遅延・間引きされる公称仕様で、
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_slow_49s_kim_pc.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-805d9d718fd98c89"></a>
 <!-- rule-block:805d9d718fd98c89 -->
 ---
@@ -54279,6 +55214,7 @@ kim-PC（i7-10700）で `gh` が毎回 25〜80 秒かかる（2026-10-15 実測�
 
 ## 出典: 014/.claude/shared-memory/feedback_gh_success_run_may_have_no_artifact.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1ec661212d43ffc2"></a>
 <!-- rule-block:1ec661212d43ffc2 -->
 ---
@@ -54328,6 +55264,7 @@ skip して早期終了する。この run は失敗ではないので `conclusi
 
 ## 出典: 014/.claude/shared-memory/feedback_gha_billing_block_kills_private_cron.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-fad9b68b51b82672"></a>
 <!-- rule-block:fad9b68b51b82672 -->
 ---
@@ -54493,6 +55430,7 @@ DWD のレート制限のバックオフ待ちに変わっただけ**だった�
 <a id="rule-fa4b2203c08f5f54"></a>
 <!-- rule-block:fa4b2203c08f5f54 -->
 ## ⚠️ 上の実測表は古い run 由来だった（2026-08-27 訂正）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-3ba4a75fc3f29a50"></a>
@@ -54547,6 +55485,7 @@ DWD のレート制限のバックオフ待ちに変わっただけ**だった�
 
 ## 出典: 014/.claude/shared-memory/feedback_gha_step_silent_skip_on_prior_failure.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b74cd7280aed39c2"></a>
 <!-- rule-block:b74cd7280aed39c2 -->
 ---
@@ -54603,6 +55542,7 @@ curl は `-f` を付けていないので HTTP 500 では失敗せず、**タイ
 
 ## 出典: 014/.claude/shared-memory/feedback_gha_token_missing_actions_read.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-3e3ba13f44004a1b"></a>
 <!-- rule-block:3e3ba13f44004a1b -->
 ---
@@ -54643,6 +55583,7 @@ workflow 内で `gh run list` / `gh api .../actions/...` を叩く step には *
 
 ## 出典: 014/.claude/shared-memory/feedback_git_bash_no_powershell_herestring.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-648d4ac647f189d1"></a>
 <!-- rule-block:648d4ac647f189d1 -->
 ---
@@ -54696,6 +55637,7 @@ CLAUDE.md の「性能を下げる節約は禁止」以前に、**雑な手打�
 
 ## 出典: 014/.claude/shared-memory/feedback_git_stash_is_repo_wide_across_worktrees.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-25b4d5039bdcefbd"></a>
 <!-- rule-block:25b4d5039bdcefbd -->
 ---
@@ -54742,6 +55684,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_github_403_is_unverified_not_absent.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5cb77e5018513202"></a>
 <!-- rule-block:5cb77e5018513202 -->
 ---
@@ -54785,6 +55728,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_give_procedure_in_session_chat.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-eb906cf063f12730"></a>
 <!-- rule-block:eb906cf063f12730 -->
 ---
@@ -54819,6 +55763,7 @@ kim 2026-10-25:「このセッションで seisaku-team@orgiast.jp の更新も�
 
 ## 出典: 014/.claude/shared-memory/feedback_gmail_deep_link_format.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-01ca00255e387e1f"></a>
 <!-- rule-block:01ca00255e387e1f -->
 ---
@@ -54845,6 +55790,7 @@ Google Workspace (orgiast.jp) の Gmail スレッドへの deep-link は **`http
 <a id="rule-748e6c5768bfe6ea"></a>
 <!-- rule-block:748e6c5768bfe6ea -->
 ## なぜこれか
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1140f550ead8b271"></a>
@@ -54857,6 +55803,7 @@ Google Workspace (orgiast.jp) の Gmail スレッドへの deep-link は **`http
 <a id="rule-b30283b250230f0b"></a>
 <!-- rule-block:b30283b250230f0b -->
 ## 使うな
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-506（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-8cb6d92da3ebf7e4"></a>
@@ -54891,6 +55838,7 @@ Google Workspace (orgiast.jp) の Gmail スレッドへの deep-link は **`http
 
 ## 出典: 014/.claude/shared-memory/feedback_gmail_search_estimate_is_not_a_count.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f084a6ef5abf68eb"></a>
 <!-- rule-block:f084a6ef5abf68eb -->
 ---
@@ -54939,6 +55887,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_google_doc_body_edit_needs_docs_api.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5921ea5ae77417e7"></a>
 <!-- rule-block:5921ea5ae77417e7 -->
 ---
@@ -55029,6 +55978,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_google_workspace_url_format.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4bdc10b269aa288a"></a>
 <!-- rule-block:4bdc10b269aa288a -->
 ---
@@ -55103,6 +56053,7 @@ Apps Script / Sheets / Docs / Drive などの Google Workspace URL をユーザ�
 <a id="rule-9455d537d23ba6ea"></a>
 <!-- rule-block:9455d537d23ba6ea -->
 ## 2026-07-06 3度目の再発 — 根本原因は「長時間セッションのコンテキスト陳腐化」
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6299367eb7927b22"></a>
@@ -55125,6 +56076,7 @@ Apps Script / Sheets / Docs / Drive などの Google Workspace URL をユーザ�
 <a id="rule-9660dbbf80e198c6"></a>
 <!-- rule-block:9660dbbf80e198c6 -->
 ## 2026-07-07 4度目 — 真因は「既定アカウント不一致」。素URL修正では不十分、確定策は `?authuser=kim@orgiast.jp`
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8941761dbff8ea91"></a>
@@ -55153,6 +56105,7 @@ Apps Script / Sheets / Docs / Drive などの Google Workspace URL をユーザ�
 
 ## 出典: 014/.claude/shared-memory/feedback_green_tests_are_not_real_data_verification.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-507（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-cee064f7d47ff112"></a>
 <!-- rule-block:cee064f7d47ff112 -->
 ---
@@ -55237,6 +56190,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_green_tests_are_not_working_code.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-508（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-726ee229cd40e13d"></a>
 <!-- rule-block:726ee229cd40e13d -->
 ---
@@ -55287,6 +56241,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_grep_c_zero_breaks_and_chain.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-938134d0c598c179"></a>
 <!-- rule-block:938134d0c598c179 -->
 ---
@@ -55326,6 +56281,7 @@ read-back で初めて「反映されていない」と分かった。
 
 ## 出典: 014/.claude/shared-memory/feedback_growi_api_token_is_unusable.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b5fdf6fda9feab2b"></a>
 <!-- rule-block:b5fdf6fda9feab2b -->
 ---
@@ -55383,6 +56339,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_growi_export_rule.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5454eddf42a5a12f"></a>
 <!-- rule-block:5454eddf42a5a12f -->
 ---
@@ -55409,6 +56366,7 @@ Growi マニュアル（`https://orgiast-manual.com/`）の本文を Claude の�
 <a id="rule-9d414a67ed205b62"></a>
 <!-- rule-block:9d414a67ed205b62 -->
 ### 取り込み優先順位（現役版）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a1e7b875dc4255fe"></a>
@@ -55426,6 +56384,7 @@ Growi マニュアル（`https://orgiast-manual.com/`）の本文を Claude の�
 <a id="rule-a213bb2b2dff7791"></a>
 <!-- rule-block:a213bb2b2dff7791 -->
 ### 廃止された旧経路（記録のため残す）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-72c001a2f6e74251"></a>
@@ -55451,6 +56410,7 @@ Growi マニュアル（`https://orgiast-manual.com/`）の本文を Claude の�
 <a id="rule-0e438d937e27ac41"></a>
 <!-- rule-block:0e438d937e27ac41 -->
 ### 目的のページを効率的に取り出すアプローチ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-32169a35264c396b"></a>
@@ -55478,6 +56438,7 @@ Growi マニュアル（`https://orgiast-manual.com/`）の本文を Claude の�
 
 ## 出典: 014/.claude/shared-memory/feedback_gtasks_tool_missing.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-972312157560e701"></a>
 <!-- rule-block:972312157560e701 -->
 ---
@@ -55514,6 +56475,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_gtm_public_container_reveals_ga4_id.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2c1264ef7bf41925"></a>
 <!-- rule-block:2c1264ef7bf41925 -->
 ---
@@ -55555,6 +56517,7 @@ curl -s "https://www.googletagmanager.com/gtm.js?id=GTM-XXXXXXX" \
 
 ## 出典: 014/.claude/shared-memory/feedback_guard_text_extraction_was_blind_in_three_copies.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-509（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-78f6c0b5276c7b46"></a>
 <!-- rule-block:78f6c0b5276c7b46 -->
 ---
@@ -55584,6 +56547,7 @@ metadata:
 <a id="rule-9f34a26f7449e7f1"></a>
 <!-- rule-block:9f34a26f7449e7f1 -->
 ## バグの型（3つの独立実装が全部壊れていた）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b305f51b12ba38ed"></a>
@@ -55670,6 +56634,7 @@ auto-session の子）が大半で、130スキップのうち transcript が現�
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_command_must_be_run_first.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-510（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-fff74b6d1f073108"></a>
 <!-- rule-block:fff74b6d1f073108 -->
 ---
@@ -55723,6 +56688,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_file_bloats_by_append.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-511（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-173553777042bb5d"></a>
 <!-- rule-block:173553777042bb5d -->
 ---
@@ -55797,6 +56763,7 @@ MEMORY.md           3,040 B
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_link_must_be_verified_openable.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-512（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b79cc341d9cc1e46"></a>
 <!-- rule-block:b79cc341d9cc1e46 -->
 ---
@@ -55841,6 +56808,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_must_be_one_click.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-513（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-c8a0722f60d8a0b6"></a>
 <!-- rule-block:c8a0722f60d8a0b6 -->
 ---
@@ -55902,12 +56870,14 @@ kim に手作業を残すときは、**デスクトップのショートカッ�
 <a id="rule-4a8aa17c8c77e302"></a>
 <!-- rule-block:4a8aa17c8c77e302 -->
 ## 2026-09-28 追記: Write ツールで作った .cmd は LF 改行・UTF-8 でダブルクリック無反応になる
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 kim 実測「ダブルクリックしても反応がない」。原因は Write ツールの出力が LF 改行（cmd.exe は goto/ラベルや行解釈が崩れる）＋本文に日本語 UTF-8。対策: .cmd は **ASCII のみ・CRLF** の薄いランチャにして、本体は UTF-8(BOM) の .ps1 を `powershell -NoProfile -ExecutionPolicy Bypass -File` で呼ぶ。作成後に PowerShell で CRLF/BOM を書き直し、`Start-Transcript` でデスクトップにログを残す（無反応時に kim が貼れる）。
 <!-- end-rule-block -->
 
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_one_shot_all_cases.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-514（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-12bc998c8561b750"></a>
 <!-- rule-block:12bc998c8561b750 -->
 ---
@@ -55948,6 +56918,7 @@ kim に何かを貼ってもらう・操作してもらうときは、起こり�
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_only_for_quality.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-515（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-5a3e97b266eab1b4"></a>
 <!-- rule-block:5a3e97b266eab1b4 -->
 ---
@@ -56032,6 +57003,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_regret_gate_quoted_context_false_positive.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-44edeac4611687f4"></a>
 <!-- rule-block:44edeac4611687f4 -->
 ---
@@ -56080,6 +57052,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_regret_root_cause_every_time.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-516（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-8a17016c39be7a30"></a>
 <!-- rule-block:8a17016c39be7a30 -->
 ---
@@ -56179,6 +57152,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_handoff_script_stash_index_shifts.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-517（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-64253e3095c7a14b"></a>
 <!-- rule-block:64253e3095c7a14b -->
 ---
@@ -56468,6 +57442,7 @@ Windows タスクの `LastTaskResult`（rc）は、健全性の判定にも障�
 
 ## 出典: 014/.claude/shared-memory/feedback_hidden_input_required_is_not_validated.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-931111805f56d270"></a>
 <!-- rule-block:931111805f56d270 -->
 ---
@@ -56503,6 +57478,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_hidden_runner_shared_log_kills_concurrent_tasks.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d867c178248e13b3"></a>
 <!-- rule-block:d867c178248e13b3 -->
 ---
@@ -56565,6 +57541,7 @@ PowerShell 5.1 で MethodCountCouldNotFindBest になり `$ErrorActionPreference
 
 ## 出典: 014/.claude/shared-memory/feedback_hide_scheduled_task_console_window.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-012ae1a6cee04ca8"></a>
 <!-- rule-block:012ae1a6cee04ca8 -->
 ---
@@ -56665,6 +57642,7 @@ Windows スケジュールタスクが実行のたびに黒いコマンドウィ
 
 ## 出典: 014/.claude/shared-memory/feedback_hook_budget_from_transcript_measurements.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-67836b3fe26d6508"></a>
 <!-- rule-block:67836b3fe26d6508 -->
 ---
@@ -56773,6 +57751,7 @@ metadata:
 <a id="rule-7aba12bcae345201"></a>
 <!-- rule-block:7aba12bcae345201 -->
 ## 起きたこと
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8a0ff2a26452b56e"></a>
@@ -56841,6 +57820,7 @@ hook はツリーの作業ファイルを実行するので、**main にマー�
 
 ## 出典: 014/.claude/shared-memory/feedback_hooks_can_silently_run_stale_tool_versions.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-522（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-804375dc3a734f08"></a>
 <!-- rule-block:804375dc3a734f08 -->
 ---
@@ -56893,6 +57873,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_hooks_must_point_at_a_self_updating_tree.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-523（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-5971f51eaf456a13"></a>
 <!-- rule-block:5971f51eaf456a13 -->
 ---
@@ -56929,6 +57910,7 @@ metadata:
 <a id="rule-e31c7e695ce82bc1"></a>
 <!-- rule-block:e31c7e695ce82bc1 -->
 ## 解決の形
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-773eb9710bfc9790"></a>
@@ -56949,6 +57931,7 @@ metadata:
 <a id="rule-1bbbd340735d261e"></a>
 <!-- rule-block:1bbbd340735d261e -->
 ## 落とし穴
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6376fb0e8c84c90e"></a>
@@ -56969,6 +57952,7 @@ metadata:
 <a id="rule-cef212f317ec6beb"></a>
 <!-- rule-block:cef212f317ec6beb -->
 ## 破壊的な自己更新を仕掛ける前に必ず確認すること
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-524（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3f9fe676da931fa6"></a>
@@ -57040,6 +58024,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_hub_push_lf_and_nightly.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-526（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-fe1e8550b3e3ff0d"></a>
 <!-- rule-block:fe1e8550b3e3ff0d -->
 ---
@@ -57153,6 +58138,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_ime_double_commit_reboot.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a7c0e017b2319cce"></a>
 <!-- rule-block:a7c0e017b2319cce -->
 ---
@@ -57185,6 +58171,7 @@ kim-PC（Win11 Insider 26300）で「確定した文がもう一度入る」二�
 
 ## 出典: 014/.claude/shared-memory/feedback_import_meta_url_pathname_breaks_on_windows.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1346d600c4cfd25b"></a>
 <!-- rule-block:1346d600c4cfd25b -->
 ---
@@ -57241,6 +58228,7 @@ Windows ネイティブで1回叩いて初めて表面化した。
 
 ## 出典: 014/.claude/shared-memory/feedback_index_reachability_not_enumeration.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-528（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b14d37b0621c4ed1"></a>
 <!-- rule-block:b14d37b0621c4ed1 -->
 ---
@@ -57322,6 +58310,7 @@ memory 317件に対し索引エントリは243件。ところが**残り74件の
 <a id="rule-117a972ff2609852"></a>
 <!-- rule-block:117a972ff2609852 -->
 ## v2(2階層索引)に置き換えた（2026-08-30 同日夕）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5577ce5207bf4e73"></a>
@@ -57347,6 +58336,7 @@ memory 317件に対し索引エントリは243件。ところが**残り74件の
 <a id="rule-8638d10ae57c78c5"></a>
 <!-- rule-block:8638d10ae57c78c5 -->
 ## 訂正（同日夜）: 実際に稼働しているのは v2 split の方
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 上で「サブ索引への分割は不採用」と書いたが、**並行セッションが同じTODOを分割案で実装し、
 ディスク上の `MEMORY.md` はそちらに置き換わった**（先頭 `<!-- MEMORY-INDEX v2 split -->` /
 2,790B / 実体は `index/<ドメイン>.md` 12本）。予算方式は `--min-bytes` に届かず休眠している。
@@ -57373,6 +58363,7 @@ memory 317件に対し索引エントリは243件。ところが**残り74件の
 <a id="rule-bd53c59504892c6b"></a>
 <!-- rule-block:bd53c59504892c6b -->
 ## 決着（2026-08-30 / A/B 実測）— **索引の一覧は想起の経路ではなかった**
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 v1(薄い単一索引 15,423B) と v2(トップ2,931B＋サブ索引12本) を、**実セッション24本**で比較した
 （`claude -p` ヘッドレス / 12問 × 2設計 / 一時プロジェクトに隔離。ハーネスは `tools/memory-index-ab.mjs`）。
 公平にするため2群に分けた: 群A = v1トップにあり/v2はサブ索引のみ、群B = v1で剪定済み/v2はサブ索引あり。
@@ -57429,6 +58420,7 @@ v1(予算方式)は毎セッション約3〜4千トークンを払って**測定
 
 ## 出典: 014/.claude/shared-memory/feedback_inline_shell_edits_mangle_regex_escapes.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-dbe278b880a8c3e9"></a>
 <!-- rule-block:dbe278b880a8c3e9 -->
 ---
@@ -57486,6 +58478,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_installed_copy_lags_merge_by_a_minute.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a9dea729ef0793ee"></a>
 <!-- rule-block:a9dea729ef0793ee -->
 ---
@@ -57700,6 +58693,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_japanese_argv_mangled_by_git_bash.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1aa5b933f6ad1f71"></a>
 <!-- rule-block:1aa5b933f6ad1f71 -->
 ---
@@ -57801,6 +58795,7 @@ Issue #5 には何も残さなかった。結果 Issue は「読めない報告�
 <a id="rule-f67ad8087c8a261c"></a>
 <!-- rule-block:f67ad8087c8a261c -->
 ## 同じ MSYS の argv 書き換えで `git show origin/main:<path>` が壊れる（2026-09-06 実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9657684b452e3a2a"></a>
@@ -57833,6 +58828,7 @@ git show origin/main:.github/workflows/x.yml
 
 ## 出典: 014/.claude/shared-memory/feedback_keyserve_enroll_pc_name_must_be_ascii.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ab4f375c44530a4a"></a>
 <!-- rule-block:ab4f375c44530a4a -->
 ---
@@ -57872,6 +58868,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_keyserve_git_is_stale_vs_production.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-532（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-780a41859d502df6"></a>
 <!-- rule-block:780a41859d502df6 -->
 ---
@@ -57939,6 +58936,7 @@ LEGACY 経由で認証しているPCがあれば**その瞬間に401で締め出
 
 ## 出典: 014/.claude/shared-memory/feedback_kim_docs_urls_must_be_hyperlinks.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-533（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-37747f7c2d842539"></a>
 <!-- rule-block:37747f7c2d842539 -->
 ---
@@ -57973,6 +58971,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_kim_notice_must_carry_next_action.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-534（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b71bb67262db3893"></a>
 <!-- rule-block:b71bb67262db3893 -->
 ---
@@ -58010,6 +59009,7 @@ kim 宛 Discord DM（ClaudeInboxBridge 経由の全自動通知）は、1件ご�
 
 ## 出典: 014/.claude/shared-memory/feedback_kim_operates_all_seats.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-535（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-c61bde6cf9ca6aa9"></a>
 <!-- rule-block:c61bde6cf9ca6aa9 -->
 ---
@@ -58050,6 +59050,7 @@ nishi@orgiast.jp・cr@orgiast.jp・seisaku-team@orgiast.jp・genbateam.toho@gmai
 
 ## 出典: 014/.claude/shared-memory/feedback_kim_reports_in_session_not_discord.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-536（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-bbdac128f1824670"></a>
 <!-- rule-block:bbdac128f1824670 -->
 ---
@@ -58089,6 +59090,7 @@ kim への報告・判断依頼・完了通知を Discord（Bot DM、claude-code
 
 ## 出典: 014/.claude/shared-memory/feedback_lane_guard_blocks_verification_late_session.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4eb550f33f37aed1"></a>
 <!-- rule-block:4eb550f33f37aed1 -->
 ---
@@ -58127,6 +59129,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_language.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-537（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-25d2990c6826ffe4"></a>
 <!-- rule-block:25d2990c6826ffe4 -->
 ---
@@ -58152,6 +59155,7 @@ userとの会話、説明、提案はすべて日本語で行うこと。
 
 ## 出典: 014/.claude/shared-memory/feedback_large_handoff_partial_edit_indexof_collision.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a4d7b60f676495e5"></a>
 <!-- rule-block:a4d7b60f676495e5 -->
 ---
@@ -58189,6 +59193,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_large_sheet_truncation_use_drive_fulltext_and_gemini_notes.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-de2d9fdce1d97759"></a>
 <!-- rule-block:de2d9fdce1d97759 -->
 ---
@@ -58233,6 +59238,7 @@ read_file_content は9MB超・複数タブのGoogle Sheetsで、後方のタブ(
 
 ## 出典: 014/.claude/shared-memory/feedback_launcher_template_mismatch.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1874cb79cc28e50e"></a>
 <!-- rule-block:1874cb79cc28e50e -->
 ---
@@ -58277,6 +59283,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_line_gui_ops_hit_lane_guard.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1710b6d57cef3e5d"></a>
 <!-- rule-block:1710b6d57cef3e5d -->
 ---
@@ -58321,6 +59328,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_line_pc_letter_sealing_unverified.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2c8426ffc32815e3"></a>
 <!-- rule-block:2c8426ffc32815e3 -->
 ---
@@ -58368,6 +59376,7 @@ PC版 LINE でメッセージが「暗号化を解除しています…」のま
 
 ## 出典: 014/.claude/shared-memory/feedback_live_gas_and_sheet_verify_via_dwd.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6531de8ff07d8057"></a>
 <!-- rule-block:6531de8ff07d8057 -->
 ---
@@ -58397,6 +59406,7 @@ metadata:
 <a id="rule-ca76af4e9e02ce02"></a>
 <!-- rule-block:ca76af4e9e02ce02 -->
 ## 1. ライブ GAS のコード = master か
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 ```
 clasp -P <一時ディレクトリ> pull        # .clasp.json(scriptId, rootDir=".") を一時dirに置く。ローカル src を上書きしない
 git -C <booth repo> hash-object <一時dir>/PrintChecklist.js
@@ -58409,6 +59419,7 @@ script is deployed as API executable." = appsscript.json に executionApi が無
 <a id="rule-7c9069bd7286a34a"></a>
 <!-- rule-block:7c9069bd7286a34a -->
 ## 2. シートの実物（保護レンジ・プルダウン）を読む
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `C:/Users/uers/.claude/nightly-repo/tools/lib/drive-auth.mjs` の `getDriveToken({scope})` は
 `~/Downloads/CLAUDE.md配布/aujust-sales-automation/.gcp/sheets-sa.json` を **DWD で
 kim@orgiast.jp に impersonate** する。ここから Sheets API を直叩きできる。
@@ -58422,6 +59433,7 @@ kim@orgiast.jp に impersonate** する。ここから Sheets API を直叩き�
 <a id="rule-172c0d0d896ea79c"></a>
 <!-- rule-block:172c0d0d896ea79c -->
 ## 3. GAS 関数を今すぐ走らせる
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 Drive MCP（create_file）が無いセッションでも **`tools/drive-upload.mjs --file <cmd.json> --folder <cmdFolderId>`**
 で投入できる（DWD が kim として作るので GAS から普通に読める）。
 - 中身: `{"command":"<CommandQueue.js のホワイトリスト関数>","args":[]}`、名前は `cmd_<uniq>.json`
@@ -58440,6 +59452,7 @@ Drive MCP（create_file）が無いセッションでも **`tools/drive-upload.m
 
 ## 出典: 014/.claude/shared-memory/feedback_llm_stub_tests_hide_prompt_defects.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4f84eeae60b577c0"></a>
 <!-- rule-block:4f84eeae60b577c0 -->
 ---
@@ -58603,6 +59616,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_local_llm_hardware_roi.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e209b40b236c9386"></a>
 <!-- rule-block:e209b40b236c9386 -->
 ---
@@ -58659,6 +59673,7 @@ kim から「このPCを買ってローカルLLMを組んだ方がコスパ良�
 <a id="rule-3851969b7c91b0fb"></a>
 <!-- rule-block:3851969b7c91b0fb -->
 ## 2026-09-20 再検証（P-0125）→ 判定は変わらず「見送り」
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-452bacdedd9f1cde"></a>
@@ -58692,6 +59707,7 @@ AIニュース提案 [P-0125]「deepseek4.1 flash や Astra をローカルに�
 <a id="rule-70b4f8dfbbf6c442"></a>
 <!-- rule-block:70b4f8dfbbf6c442 -->
 ## 2026-09-21 追試（P-0124「低価格GPUへのハードウェア刷新」）→ 見送り追認
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a9bd23af440abd7f"></a>
@@ -58724,6 +59740,7 @@ triage の "confirmed" は価格表記（3090≈19万は妥当・4000 Ada は実
 <a id="rule-a559f8426278af0b"></a>
 <!-- rule-block:a559f8426278af0b -->
 ## 2026-09-30 再検証（AIニュース提案 P-0125）: 判定は変わらず「見送り」
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-dc05ae9658e95435"></a>
@@ -58778,6 +59795,7 @@ triage の "confirmed" は価格表記（3090≈19万は妥当・4000 Ada は実
 
 ## 出典: 014/.claude/shared-memory/feedback_local_only_repo_has_no_safety_net.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-757b7b9d1b7d6287"></a>
 <!-- rule-block:757b7b9d1b7d6287 -->
 ---
@@ -58837,6 +59855,7 @@ GAS 本体は clasp で Apps Script に push されているが、**ソース履
 
 ## 出典: 014/.claude/shared-memory/feedback_local_path_is_not_a_deliverable.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-538（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-842667c21d8b952f"></a>
 <!-- rule-block:842667c21d8b952f -->
 ---
@@ -58901,6 +59920,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_long_term_profit_own_equipment_first.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-539（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-a57740f85fa89250"></a>
 <!-- rule-block:a57740f85fa89250 -->
 ---
@@ -58942,6 +59962,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_macrodroid_reuse_past_setup.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f75a4b68b2106cda"></a>
 <!-- rule-block:f75a4b68b2106cda -->
 ---
@@ -58978,6 +59999,7 @@ Galaxy の MacroDroid で通知転送を組む手順を出すときは、**一�
 
 ## 出典: 014/.claude/shared-memory/feedback_mail_approval_show_body_raw_codeblock.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-540（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-cd6af06414f6d48c"></a>
 <!-- rule-block:cd6af06414f6d48c -->
 ---
@@ -59009,6 +60031,7 @@ kim に送信承認を求めるメール本文は、下書きと一字一句同�
 
 ## 出典: 014/.claude/shared-memory/feedback_mail_drafts_seisaku_team_and_presend_dup_check.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-541（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e5c0560aaf20f7e7"></a>
 <!-- rule-block:e5c0560aaf20f7e7 -->
 ---
@@ -59045,6 +60068,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_make_handoff_permanent_first.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-542（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-71b18c77d59d442b"></a>
 <!-- rule-block:71b18c77d59d442b -->
 ---
@@ -59082,6 +60106,7 @@ metadata:
 <a id="rule-f66e43fb1e64fe77"></a>
 <!-- rule-block:f66e43fb1e64fe77 -->
 ## 実際にやらかした例（2026-08-26 / ADBワイヤレスデバッグ）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1aae8b45af6f9e6f"></a>
@@ -59098,6 +60123,7 @@ Androidのワイヤレスデバッグは**起動のたびにポートが変わ�
 <a id="rule-9b4e0f21721e09f6"></a>
 <!-- rule-block:9b4e0f21721e09f6 -->
 ## 恒久化のパターン（依頼前にどれか当てはまらないか確認する）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e6f5f2a61873c63e"></a>
@@ -59115,6 +60141,7 @@ Androidのワイヤレスデバッグは**起動のたびにポートが変わ�
 <a id="rule-b224bf68a96c75e7"></a>
 <!-- rule-block:b224bf68a96c75e7 -->
 ## 判断
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 b548c6321957f4f8](#rule-b548c6321957f4f8)
@@ -59134,6 +60161,7 @@ Androidのワイヤレスデバッグは**起動のたびにポートが変わ�
 
 ## 出典: 014/.claude/shared-memory/feedback_makeloop_marketplace_ebusy_use_local_clone.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7a53d6ac92a79ba6"></a>
 <!-- rule-block:7a53d6ac92a79ba6 -->
 ---
@@ -59179,6 +60207,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_makimono_dedupe_misses_pending.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-0b4b701916938d16"></a>
 <!-- rule-block:0b4b701916938d16 -->
 ---
@@ -59274,6 +60303,7 @@ API に pending 一覧の取得口が無いため、**他PC・他アカウント
 
 ## 出典: 014/.claude/shared-memory/feedback_makimono_draft_must_survive_session.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-575bc83fce4bb31d"></a>
 <!-- rule-block:575bc83fce4bb31d -->
 ---
@@ -59305,6 +60335,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_makimono_dup_check_misses_pending.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2e8226ce38a90587"></a>
 <!-- rule-block:2e8226ce38a90587 -->
 ---
@@ -59359,6 +60390,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_makimono_dupcheck_misses_pending.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a4dffd08892aa588"></a>
 <!-- rule-block:a4dffd08892aa588 -->
 ---
@@ -59442,6 +60474,7 @@ withdraw / cancel / delete は無く、API にも該当エンドポイントが�
 
 ## 出典: 014/.claude/shared-memory/feedback_max_automation_minimum_handoff.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-543（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-94fa55a62ad98c00"></a>
 <!-- rule-block:94fa55a62ad98c00 -->
 ---
@@ -59469,6 +60502,7 @@ metadata:
 <a id="rule-c66d717c0398d95e"></a>
 <!-- rule-block:c66d717c0398d95e -->
 ## 1. 「手作業を依頼する前」の必須チェック(順序厳守)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-544（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-9efc4e75f47b24a3"></a>
@@ -59491,6 +60525,7 @@ metadata:
 <a id="rule-877c2be6057e354c"></a>
 <!-- rule-block:877c2be6057e354c -->
 ### 完全自動化可能(これらを手作業で頼んだら違反)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-546（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - GCP プロジェクト作成・API 有効化・サービスアカウント・JSON キー: `gcloud projects create` / `gcloud services enable` / `gcloud iam service-accounts ...`
 - GitHub repo 作成・secrets・PR・Collaborator: `gh` 全般
 - Vercel env / deploy / project link: `vercel` 全般
@@ -59504,6 +60539,7 @@ metadata:
 <a id="rule-56aa6f1a4b245a1d"></a>
 <!-- rule-block:56aa6f1a4b245a1d -->
 ### ユーザーの 1 クリック/1 入力で済むもの(自動化不可だが超軽量)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-547（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 各種サービスへの **初回ログイン**(`gcloud auth login`, `gh auth login` 等)
 - **OAuth consent 画面の Allow ボタン**
 - **API トークン発行**(本人パスワード認証必要なもの: ChatWork, LINE 等)
@@ -59514,6 +60550,7 @@ metadata:
 <a id="rule-0744a4fe8216d812"></a>
 <!-- rule-block:0744a4fe8216d812 -->
 ### 「OAuth Web Client 作成」回避策(覚えておく)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - Gmail/Drive 等 Google API の per-user OAuth は **Workspace Domain-wide Delegation (DWD)** で代替可能(管理者なら Admin Console で SA に scope 委任 1回 → OAuth Web Client 不要)
 - Supabase Auth の Google ログインは OAuth Web Client 必須(回避策なし → 観念)
 <!-- end-rule-block -->
@@ -59521,6 +60558,7 @@ metadata:
 <a id="rule-28e888a0fa4b4c44"></a>
 <!-- rule-block:28e888a0fa4b4c44 -->
 ### 制約(あくまで上限)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - Cloud Console の **OAuth 2.0 Web Client 作成** API は Google が提供してない → 必要なら Cloud Console UI のみ
 - **Supabase ダッシュボードでの初期 Org 設定** はブラウザ必須(プロジェクト作成自体は CLI 可)
 <!-- end-rule-block -->
@@ -59528,6 +60566,7 @@ metadata:
 <a id="rule-79ecfaa2311562b0"></a>
 <!-- rule-block:79ecfaa2311562b0 -->
 ## 3. プロジェクト立ち上げ時の標準シーケンス
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-548（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-83b3699b5b7df59f"></a>
@@ -59547,6 +60586,7 @@ metadata:
 <a id="rule-282a6273dc0bc6ec"></a>
 <!-- rule-block:282a6273dc0bc6ec -->
 ## 4. 「分からなければまず install」原則
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-549（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-cbc2dbdbba017d70"></a>
@@ -59564,6 +60604,7 @@ metadata:
 <a id="rule-e77cff2ecb91ac31"></a>
 <!-- rule-block:e77cff2ecb91ac31 -->
 ### Windows 環境での CLI 自動 install(順番)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-551（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 1. `winget install --id <PkgID> --silent --accept-package-agreements --accept-source-agreements` — Windows 標準、第一選択
 2. `npm i -g <pkg>` — Node 系
 3. `scoop install <pkg>` — scoop あれば
@@ -59584,6 +60625,7 @@ metadata:
 <a id="rule-f3e26899e62612da"></a>
 <!-- rule-block:f3e26899e62612da -->
 ### Google API は **DWD で OAuth Web Client を回避**(Workspace 管理者がいる場合)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - per-user OAuth(Web Client 作成 + consent screen + 個別連携クリック)= 全部不要
 - 代わりに: 既存 SA に Workspace Admin Console で 1 回だけ scope 委任
 - 直リンク: https://admin.google.com/ac/owl/domainwidedelegation
@@ -59598,6 +60640,7 @@ metadata:
 <a id="rule-df8dce4dcd9f43b4"></a>
 <!-- rule-block:df8dce4dcd9f43b4 -->
 ### Vercel Hobby の cron 60s/daily 制限を回避
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - 60s 超 = **GitHub Actions の Node ジョブに移行**(`pnpm exec tsx scripts/...`、最大15分)
 - daily 縛り = `vercel.json` から削除し GitHub Actions cron で代替
 <!-- end-rule-block -->
@@ -59605,6 +60648,7 @@ metadata:
 <a id="rule-fe6258275fabb545"></a>
 <!-- rule-block:fe6258275fabb545 -->
 ## 6. 関連 memory
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 - [[feedback_automate_everything_possible]] (これの強化版)
 - [[feedback_account_ownership_per_resource]] (誰のアカウントで何を作るか)
 - [[feedback_ui_navigation_accuracy]]
@@ -59617,6 +60661,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_mcp_connected_does_not_mean_tools_work.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e80bf9eafee6ebb7"></a>
 <!-- rule-block:e80bf9eafee6ebb7 -->
 ---
@@ -59658,6 +60703,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_mcp_connected_is_not_proof_of_working_tool.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c65c59f7002b3374"></a>
 <!-- rule-block:c65c59f7002b3374 -->
 ---
@@ -59736,6 +60782,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_mcp_npx_start_times_out_on_windows.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9da236a7a216c0b9"></a>
 <!-- rule-block:9da236a7a216c0b9 -->
 ---
@@ -59768,6 +60815,7 @@ stdio MCP サーバーの command を `npx` / args `["-y","<pkg>"]` にすると
 
 ## 出典: 014/.claude/shared-memory/feedback_meet_url_in_mail_body.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-552（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-22acd69509b99942"></a>
 <!-- rule-block:22acd69509b99942 -->
 ---
@@ -59799,6 +60847,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_memory_index_is_byte_capped.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4fc5c3abfa436147"></a>
 <!-- rule-block:4fc5c3abfa436147 -->
 ---
@@ -59898,6 +60947,7 @@ metadata:
 <a id="rule-fccf8e9d5ac1cc46"></a>
 <!-- rule-block:fccf8e9d5ac1cc46 -->
 ## 決着（2026-08-30）— 不変条件を「全件列挙」から「到達可能性」へ変えた
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 上で「残る手は分割かパス短縮の2つだけ」と書いたが、**3つ目の手があった**。実測すると:
 - memory 317件に対し索引エントリは **243件**。**74件は索引に載っていない**。
 - ところがその74件のうち **66件は、索引に載っている memory の本文の `[[wikilink]]` から到達できていた**。
@@ -59962,6 +61012,7 @@ v2 は到達可能性設計なので、**索引が縮むのは正常動作**。2
 <a id="rule-afa366f9afaff379"></a>
 <!-- rule-block:afa366f9afaff379 -->
 ## 決着（2026-08-30）— 構造変更で恒久化した。以後この分析をやり直さないこと
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 上で「残る手は分割かパス短縮の2つだけ」としたが、**実際に採ったのはどちらでもない**。
 索引の**不変条件そのもの**を「全件列挙」から「到達可能性」へ差し替えた。
 設計の全文と、なぜ全部は外さないのか（到達可能性 ≠ 発見可能性）は
@@ -59984,6 +61035,7 @@ v2 は到達可能性設計なので、**索引が縮むのは正常動作**。2
 <a id="rule-2e9c65c399cd9064"></a>
 <!-- rule-block:2e9c65c399cd9064 -->
 ## v2: 2階層索引へ移行して恒久解決した（2026-08-30）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bc031a73005b4d42"></a>
@@ -60031,6 +61083,7 @@ v2 は到達可能性設計なので、**索引が縮むのは正常動作**。2
 <a id="rule-2048b08653fb2eb0"></a>
 <!-- rule-block:2048b08653fb2eb0 -->
 ## ⚠️ 2026-09-06 追記: 「索引が縮んでも復元するな」には例外がある
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-213a7e97af835aef"></a>
@@ -60051,6 +61104,7 @@ v2 は到達可能性設計なので、**索引が縮むのは正常動作**。2
 
 ## 出典: 014/.claude/shared-memory/feedback_merge_denial_try_gh_pr_merge_before_handoff.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-df1eb38d914dbc69"></a>
 <!-- rule-block:df1eb38d914dbc69 -->
 ---
@@ -60142,6 +61196,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_merge_via_pr_merge_tool.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a5ec87307c7798cd"></a>
 <!-- rule-block:a5ec87307c7798cd -->
 ---
@@ -60181,6 +61236,7 @@ PR #345（フリートシート送信の沈黙失敗修正）で、CI 全緑の�
 
 ## 出典: 014/.claude/shared-memory/feedback_minimize_user_work_absolute.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-553（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-9ff0ac9765910821"></a>
 <!-- rule-block:9ff0ac9765910821 -->
 ---
@@ -60228,6 +61284,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_mobile_sessions_are_vscode_tabs.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-441a5c45d3f74e4e"></a>
 <!-- rule-block:441a5c45d3f74e4e -->
 ---
@@ -60299,6 +61356,7 @@ kim の「スマホ用セッションが立ち上がってない」は**スマ�
 
 ## 出典: 014/.claude/shared-memory/feedback_model_routing_v2_empirical.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-20c2696ff70095b4"></a>
 <!-- rule-block:20c2696ff70095b4 -->
 ---
@@ -60367,6 +61425,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_named_source_must_be_read_first.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-554（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e580c2e457bfc89f"></a>
 <!-- rule-block:e580c2e457bfc89f -->
 ---
@@ -60418,6 +61477,7 @@ kim の指摘: 「**ユーザーがYAHOOメールを見ろって言ってるの�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_abandon_dead_ai_lane_fix_first.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-555（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-54fb89012d8560ad"></a>
 <!-- rule-block:54fb89012d8560ad -->
 ---
@@ -60459,6 +61519,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_append_at_getlastrow.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-556（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-4c5bc6c38ee3c1b3"></a>
 <!-- rule-block:4c5bc6c38ee3c1b3 -->
 ---
@@ -60511,6 +61572,7 @@ sheet.getRange(appendStart, 1, rows.length, N).setValues(rows);
 
 ## 出典: 014/.claude/shared-memory/feedback_never_archive_unclosed_sessions.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-557（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-0177bb838e0f7a54"></a>
 <!-- rule-block:0177bb838e0f7a54 -->
 ---
@@ -60542,6 +61604,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_assert_nonexistence_from_search.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-558（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-9c371ddf7a18851a"></a>
 <!-- rule-block:9c371ddf7a18851a -->
 ---
@@ -60640,6 +61703,7 @@ codex-do.mjs（とその振り替え先 deepseek・gemini-cli）に実装を渡�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_emit_credentials_from_memory.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-560（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-bae637ad24dcd9a4"></a>
 <!-- rule-block:bae637ad24dcd9a4 -->
 ---
@@ -60683,6 +61747,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_hand_over_unverified_url.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-561（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-4008e17280411ec8"></a>
 <!-- rule-block:4008e17280411ec8 -->
 ---
@@ -60723,6 +61788,7 @@ kim に渡す URL は、**当ターンに WebFetch / curl で到達確認した�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_hand_user_expiring_link.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-562（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-82f045b47d97b0f5"></a>
 <!-- rule-block:82f045b47d97b0f5 -->
 ---
@@ -60773,6 +61839,7 @@ kim が開く前に 600 秒が経過して `Authorization expired` で exit 1。
 
 ## 出典: 014/.claude/shared-memory/feedback_never_handoff_doable_work.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-563（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-48ea7cdc38bbaee1"></a>
 <!-- rule-block:48ea7cdc38bbaee1 -->
 ---
@@ -60808,6 +61875,7 @@ metadata:
 <a id="rule-9a6ab16422c503ee"></a>
 <!-- rule-block:9a6ab16422c503ee -->
 ### 「手作業を頼む前」の必須チェック(これを抜けたら違反)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-564（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3dcb56d9ef05c3d3"></a>
@@ -60827,6 +61895,7 @@ metadata:
 <a id="rule-bd8e7d3ccbd689f4"></a>
 <!-- rule-block:bd8e7d3ccbd689f4 -->
 ### 「確認は OK、作業は NG」の境界線
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-565（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-07283ea281c792ab"></a>
@@ -60848,6 +61917,7 @@ metadata:
 <a id="rule-31f92f3abbc458e7"></a>
 <!-- rule-block:31f92f3abbc458e7 -->
 ### 「初回 1 回」と「毎回」の区別
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-566（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-2f654c5ac5493ff1"></a>
@@ -60859,6 +61929,7 @@ metadata:
 <a id="rule-dee152adcdcef7f3"></a>
 <!-- rule-block:dee152adcdcef7f3 -->
 ### Supabase DDL の自動化パターン(具体例)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8473b51afd376611"></a>
@@ -60873,6 +61944,7 @@ metadata:
 <a id="rule-77a73537c2188196"></a>
 <!-- rule-block:77a73537c2188196 -->
 ### Credentials 取得時の鉄則(2026-06-11 強化)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-567（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-483321860cdd7126"></a>
@@ -60922,6 +61994,7 @@ aujust-sales-automation で migration 0011 適用に DB password が必要 → �
 <a id="rule-1b084ec735bb19cb"></a>
 <!-- rule-block:1b084ec735bb19cb -->
 ### git / PR マージは gh pr merge まで自分で駆動(2026-07-09 強化)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-568（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-179c23ea147b627f"></a>
@@ -60961,6 +62034,7 @@ aujust-sales-automation で migration 0011 適用に DB password が必要 → �
 
 ## 出典: 014/.claude/shared-memory/feedback_never_paraphrase_searchable_identifiers.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-569（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-048a669e05a2954f"></a>
 <!-- rule-block:048a669e05a2954f -->
 ---
@@ -60997,6 +62071,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_pkill_shared_codex_processes.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-570（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-a6d39dd6302399b1"></a>
 <!-- rule-block:a6d39dd6302399b1 -->
 ---
@@ -61036,6 +62111,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_present_a_guess_as_a_conclusion.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-571（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7d2c0ec095a580ee"></a>
 <!-- rule-block:7d2c0ec095a580ee -->
 ---
@@ -61115,6 +62191,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_rerun_full_reimport_job.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-572（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-a74fb01768352ad5"></a>
 <!-- rule-block:a74fb01768352ad5 -->
 ---
@@ -61195,6 +62272,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_never_send_email_draft_only.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-573（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-ec00f44465f059ae"></a>
 <!-- rule-block:ec00f44465f059ae -->
 ---
@@ -61211,6 +62289,7 @@ metadata:
 <a id="rule-9ea435a157f74634"></a>
 <!-- rule-block:9ea435a157f74634 -->
 ## 結論（2026-10-25 改定・ここだけ読めば足りる）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-574（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a568b5f275fb4be6"></a>
@@ -61272,6 +62351,7 @@ Claude 側の「手作業ゼロ」原則（§1.1）はここには適用され�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_stop_on_a_question_that_needs_no_authority.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-575（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-8f0a6e02be470b5c"></a>
 <!-- rule-block:8f0a6e02be470b5c -->
 ---
@@ -61310,6 +62390,7 @@ metadata:
 <a id="rule-c92cacdf08c9b3c9"></a>
 <!-- rule-block:c92cacdf08c9b3c9 -->
 ## 発火0回だった理由（コードの穴）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d1ab48e9706356d1"></a>
@@ -61374,6 +62455,7 @@ if (questionPattern.test(source.slice(-200))) return false;
 <a id="rule-44d85797e793f4b2"></a>
 <!-- rule-block:44d85797e793f4b2 -->
 ## 2026-09-05 追記: 出したゲートは誤爆率を必ず実測すること（11件中6〜7件が誤爆だった）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-576（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-1dbedddf5173e16e"></a>
@@ -61451,6 +62533,7 @@ if (questionPattern.test(source.slice(-200))) return false;
 
 ## 出典: 014/.claude/shared-memory/feedback_never_trade_dev_quality_for_cost.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-577（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-241889d796e18cc3"></a>
 <!-- rule-block:241889d796e18cc3 -->
 ---
@@ -61507,6 +62590,7 @@ kim 指示（2026-08-26）:「**コストはさげるけれど開発Qualityは�
 <a id="rule-cfb4c78568e7a679"></a>
 <!-- rule-block:cfb4c78568e7a679 -->
 ## 追記(kim 2026-09-09): 監督の思考深度・モデルを下げるのも禁止
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-578（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 私が「監督出力の72%がthinking」を根拠に `~/.claude/settings.json` の `effortLevel` を high→medium に下げたところ、
 kim:「**パフォーマンスは下げたらダメだって前にいったよね。徹底してルール化して**」。即 high に戻した。
 - **effortLevel / thinking 予算 / 監督モデル(Opus・Fable) / 実装先(Codex) を"節約のため"に下げない。** これは§1.13 のトークン効率より上位。
@@ -61525,6 +62609,7 @@ kim:「**パフォーマンスは下げたらダメだって前にいったよ�
 
 ## 出典: 014/.claude/shared-memory/feedback_never_trash_docs_with_shared_urls.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-579（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-65bb0e2604b2947b"></a>
 <!-- rule-block:65bb0e2604b2947b -->
 ---
@@ -61574,6 +62659,7 @@ trashした3つのうち2つ（初版）は get_file_permissions が「not found
 
 ## 出典: 014/.claude/shared-memory/feedback_next_session_launch_fails_with_cmd_enoent.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5829e35eb6ea6a15"></a>
 <!-- rule-block:5829e35eb6ea6a15 -->
 ---
@@ -61639,6 +62725,7 @@ Downloads ツリー）へ反映済み。
 
 ## 出典: 014/.claude/shared-memory/feedback_next_session_launch_force_flag.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d54b9633ecbc2ec7"></a>
 <!-- rule-block:d54b9633ecbc2ec7 -->
 ---
@@ -61724,6 +62811,7 @@ metadata:
 <a id="rule-7111610ffc5fe11a"></a>
 <!-- rule-block:7111610ffc5fe11a -->
 ## 2026-08-30 の実害と現在の状態（重要）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - コードの既定を反転しても**ターミナルが立ち上がり続けた**。真因は「**古いコピーが複数ある**」こと。
   `~/.claude/auto-session-repo/tools/`（git worktree）と、他セッションのスクラッチ worktree
   (`.../scratchpad/wt-flip [feat/next-session-default-vscode]` 等)、そして **main ブランチ**が古い既定のまま。
@@ -61740,6 +62828,7 @@ metadata:
 <a id="rule-f88461d649120cf3"></a>
 <!-- rule-block:f88461d649120cf3 -->
 ## 2026-08-30 夜 真因確定 — `settings.json` の env が全部を上書きしていた
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 「古いコピーが残っているせい」は**誤診**だった。真因は `~/.claude/settings.json` の
 `env.ORGIAST_NEXT_SESSION_TARGET = "terminal"`（#144 でターミナル既定にした頃の手書きが残存）。
 <!-- end-rule-block -->
@@ -61769,6 +62858,7 @@ env は既定値・ユーザー環境変数・コードの分岐より**上位**
 <a id="rule-e12821239548dc5d"></a>
 <!-- rule-block:e12821239548dc5d -->
 ## 2026-08-31 再確認（auto-session 51273cfc）— この目的自体は完了。残る2つの穴だけメモ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7bcb35b5e637b882"></a>
@@ -61794,6 +62884,7 @@ enabled:true・lastRoute:"vscode"）。**この目的を次に取る必要はな
 <a id="rule-b240ff2d4a1ddfb9"></a>
 <!-- rule-block:b240ff2d4a1ddfb9 -->
 ## 決着 2026-08-30 20:55 — 実測で確認、フォールバックも閉じた（PR #169 merged）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d75b1093148930d4"></a>
@@ -61814,6 +62905,7 @@ enabled:true・lastRoute:"vscode"）。**この目的を次に取る必要はな
 <a id="rule-03467d805965d4a8"></a>
 <!-- rule-block:03467d805965d4a8 -->
 ## 2026-08-31 掃除 — resume は元プロセスを殺さない（二重書き込みの芽）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f825370f7e78f90e"></a>
@@ -61872,6 +62964,7 @@ Enter 1回を消したくて `ORGIAST_NEXT_SESSION_TARGET=terminal` を入れた
 
 ## 出典: 014/.claude/shared-memory/feedback_nextjs_redirect_through_proxy.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-24c1ede6eaee8652"></a>
 <!-- rule-block:24c1ede6eaee8652 -->
 ---
@@ -61924,6 +63017,7 @@ Next.js の Route Handler で `Response.redirect(new URL(path, req.url), 303)` �
 
 ## 出典: 014/.claude/shared-memory/feedback_nightly_batch_needs_return_path.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-581（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-483fbb0475275abc"></a>
 <!-- rule-block:483fbb0475275abc -->
 ---
@@ -61964,6 +63058,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_nightly_failure_notifications_need_a_watcher.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-582（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-344d6560d47068ec"></a>
 <!-- rule-block:344d6560d47068ec -->
 ---
@@ -62108,6 +63203,7 @@ nightly-repo は実行開始時に `reset --hard origin/main` するので、そ
 
 ## 出典: 014/.claude/shared-memory/feedback_nightly_stalled_session_check.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-583（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-85a7aace14dc26c9"></a>
 <!-- rule-block:85a7aace14dc26c9 -->
 ---
@@ -62143,6 +63239,7 @@ kim 指示（2026-09-20）: 「途中で止まっているセッションがた�
 <a id="rule-1be349c979abbbbc"></a>
 <!-- rule-block:1be349c979abbbbc -->
 ## 2026-09-30 追記: PR・ブランチ側は `stale-work-watch.mjs` が担当（棲み分け）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a694ca2f2de32e6a"></a>
@@ -62210,6 +63307,7 @@ Action=`nightly-bootstrap.ps1 -Target tools\nightly-batch.ps1`）。
 
 ## 出典: 014/.claude/shared-memory/feedback_no_back_reference_in_handoff.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-584（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3c8495ee019bc9f5"></a>
 <!-- rule-block:3c8495ee019bc9f5 -->
 ---
@@ -62241,6 +63339,7 @@ kim に手作業を頼むときは「前に送った PowerShell の1行」「上
 
 ## 出典: 014/.claude/shared-memory/feedback_no_blind_exfil_telemetry.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-585（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-10e6cbdf7291035b"></a>
 <!-- rule-block:10e6cbdf7291035b -->
 ---
@@ -62277,6 +63376,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_coercive_distribution_design.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-586（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-da0a8a3b1b07e831"></a>
 <!-- rule-block:da0a8a3b1b07e831 -->
 ---
@@ -62316,6 +63416,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_drive_file_deletion.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-587（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-573bbe09e23affb9"></a>
 <!-- rule-block:573bbe09e23affb9 -->
 ---
@@ -62382,6 +63483,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_egress_guard_for_cheap_ai.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-588（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-440d9b00dfd25320"></a>
 <!-- rule-block:440d9b00dfd25320 -->
 ---
@@ -62413,6 +63515,7 @@ llm-ask の送信前 egress ガード（中国系・学習枠プロバイダへ 
 
 ## 出典: 014/.claude/shared-memory/feedback_no_fable5_subagent.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-589（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-1c2d2cca62da2c88"></a>
 <!-- rule-block:1c2d2cca62da2c88 -->
 ---
@@ -62475,6 +63578,7 @@ metadata:
 <a id="rule-166f1be757525c3f"></a>
 <!-- rule-block:166f1be757525c3f -->
 ## 判定を誤らせた2つの罠（次に同じ問題を見たとき用）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0217fd9213f978d5"></a>
@@ -62528,6 +63632,7 @@ metadata:
 <a id="rule-80509c95f9bb3d07"></a>
 <!-- rule-block:80509c95f9bb3d07 -->
 ## 旧ルール時代に効いていた診断（今も有効）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-540e750b80d7a786"></a>
@@ -62583,6 +63688,7 @@ Fable の 2026-09-03 改定は ONBOARDING §1.16 だけ直っていて、**残�
 <a id="rule-6bf6947d3826d641"></a>
 <!-- rule-block:6bf6947d3826d641 -->
 ## 診断: なぜ fable なのかの切り分け（2026-09-03 実測・改定後も有効）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `/session-start` で立ち上がった3セッションが **main-loop で fable、subagent は 0件**だったとき、
 `grep "model fable"` は **0件**＝`/model` は誰も打っていなかった。真因は
 `~/.claude/settings.json` の `"model": "claude-fable-5-1[1m]"`（既定モデルの差し替え）。
@@ -62617,6 +63723,7 @@ Fable の 2026-09-03 改定は ONBOARDING §1.16 だけ直っていて、**残�
 
 ## 出典: 014/.claude/shared-memory/feedback_no_hallucination_business_data.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-590（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-8f17e0bac6be2ac3"></a>
 <!-- rule-block:8f17e0bac6be2ac3 -->
 ---
@@ -62660,6 +63767,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_mass_taskkill_chrome.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-591（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-2aa14ce69b7749e3"></a>
 <!-- rule-block:2aa14ce69b7749e3 -->
 ---
@@ -62733,6 +63841,7 @@ kim への応答で一人称「俺」を使わない。主語を省くか、必�
 
 ## 出典: 014/.claude/shared-memory/feedback_no_sample_notifications_to_humans.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-593（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-50059b7fed0e7051"></a>
 <!-- rule-block:50059b7fed0e7051 -->
 ---
@@ -62779,6 +63888,7 @@ kim の Discord DM に、通知経路の疎通テストや「今後こう届き�
 
 ## 出典: 014/.claude/shared-memory/feedback_no_terminal_claude_in_vscode.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-594（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3cc920f32d3b158a"></a>
 <!-- rule-block:3cc920f32d3b158a -->
 ---
@@ -62815,6 +63925,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_no_wikipedia_coi_edits.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-595（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e31d4f4208655fe5"></a>
 <!-- rule-block:e31d4f4208655fe5 -->
 ---
@@ -62865,6 +63976,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_node_cannot_execfile_cmd_on_windows.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9f766ead9c707d98"></a>
 <!-- rule-block:9f766ead9c707d98 -->
 ---
@@ -62907,6 +64019,7 @@ Windows で `vercel` / `gh` / `clasp` などの **npm 製 CLI は `.cmd` シム*
 
 ## 出典: 014/.claude/shared-memory/feedback_node_resolver_must_not_be_shared.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8e6c7e5fcf6e4be9"></a>
 <!-- rule-block:8e6c7e5fcf6e4be9 -->
 ---
@@ -62935,6 +64048,7 @@ metadata:
 <a id="rule-e2176944d80d186b"></a>
 <!-- rule-block:e2176944d80d186b -->
 ## 実測
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a32822fba82832f6"></a>
@@ -62960,6 +64074,7 @@ c-ares のチャネルを共有した状態で2本同時に投げると片方が
 <a id="rule-71f8c002fcc9ea4c"></a>
 <!-- rule-block:71f8c002fcc9ea4c -->
 ## なぜ危ないか
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-96354db7faace5ec"></a>
@@ -63044,6 +64159,7 @@ kim は「基本的にシステム関係はさっぱりわからない」と明�
 
 ## 出典: 014/.claude/shared-memory/feedback_notebooklm_not_an_executor.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-597（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-99c673e78ca65a15"></a>
 <!-- rule-block:99c673e78ca65a15 -->
 ---
@@ -63079,6 +64195,7 @@ NotebookLM / Gemini Notebook は **AI実行者艦隊(llm-ask.mjs / eval-provider
 
 ## 出典: 014/.claude/shared-memory/feedback_notifications_must_carry_new_information.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-598（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-06251dedabeb8ad2"></a>
 <!-- rule-block:06251dedabeb8ad2 -->
 ---
@@ -63125,6 +64242,7 @@ kim「この2つの通知はあまり意味をなしていないから、止め�
 
 ## 出典: 014/.claude/shared-memory/feedback_office_formats_need_pdf_conversion.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-599（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-2fef8b06aa3c6420"></a>
 <!-- rule-block:2fef8b06aa3c6420 -->
 ---
@@ -63171,6 +64289,7 @@ Gemini API も公式に「document vision only meaningfully understands PDFs」�
 
 ## 出典: 014/.claude/shared-memory/feedback_onboarding_distributed_generic.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-600（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-fb12cadf4807e4d4"></a>
 <!-- rule-block:fb12cadf4807e4d4 -->
 ---
@@ -63206,6 +64325,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_onboarding_marker_false_match.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-601（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-be4786097323f3aa"></a>
 <!-- rule-block:be4786097323f3aa -->
 ---
@@ -63247,6 +64367,7 @@ CLAUDE.md自動同期(onboarding-sync.ps1)で `<!-- BEGIN/END: オージャス�
 
 ## 出典: 014/.claude/shared-memory/feedback_one_shot_handoff_no_trial_and_error.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-602（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-4826fd00188d8613"></a>
 <!-- rule-block:4826fd00188d8613 -->
 ---
@@ -63314,6 +64435,7 @@ kim の PC で人の操作が1つだけ残る作業（画像認証のチェッ�
 
 ## 出典: 014/.claude/shared-memory/feedback_optimizer_single_axis_blind_spot.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-604（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-4de9ebf1edae16d9"></a>
 <!-- rule-block:4de9ebf1edae16d9 -->
 ---
@@ -63345,6 +64467,7 @@ model-scout（新AI偵察）は「現行より安いモデル」しか候補に�
 
 ## 出典: 014/.claude/shared-memory/feedback_optional_handoff_manufactures_work.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-605（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-ac7972102ad72002"></a>
 <!-- rule-block:ac7972102ad72002 -->
 ---
@@ -63395,6 +64518,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_opus_47_temperature_deprecated.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-606（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-9e9c09c9b073da1a"></a>
 <!-- rule-block:9e9c09c9b073da1a -->
 ---
@@ -63445,6 +64569,7 @@ Anthropic は Opus 4.7 でサンプリング温度を内部最適化に固定し
 
 ## 出典: 014/.claude/shared-memory/feedback_org_instructions_3000_char_cap.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-607（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-d983995d14c17063"></a>
 <!-- rule-block:d983995d14c17063 -->
 ---
@@ -63484,6 +64609,7 @@ claude.ai の 設定→組織→「組織の指示」は **3,000字上限**（�
 
 ## 出典: 014/.claude/shared-memory/feedback_orgiast_bound_scripts_clasp.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-27e0748146994e4a"></a>
 <!-- rule-block:27e0748146994e4a -->
 ---
@@ -63546,6 +64672,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_orgiast_main_branches_get_reset_push_immediately.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-608（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3aba63f64cf27bcf"></a>
 <!-- rule-block:3aba63f64cf27bcf -->
 ---
@@ -63606,6 +64733,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_orgiast_main_gets_wiped_use_persistent_path.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-609（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3535ec0b2bd7ba85"></a>
 <!-- rule-block:3535ec0b2bd7ba85 -->
 ---
@@ -63657,6 +64785,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_orgiast_main_tree_is_wiped_hourly.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-610（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-956bd462b74b2e4d"></a>
 <!-- rule-block:956bd462b74b2e4d -->
 ---
@@ -63735,6 +64864,7 @@ kim 2026-10-09: nishi-PC からの「kimi 残高 $0、mistral 403」に対して
 
 ## 出典: 014/.claude/shared-memory/feedback_outbound_no_assumed_site_conditions.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-612（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-5c9bb695596a88ad"></a>
 <!-- rule-block:5c9bb695596a88ad -->
 ---
@@ -63774,6 +64904,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_outbound_no_dates_revealing_delay.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-613（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-c3248b796b6a2ea0"></a>
 <!-- rule-block:c3248b796b6a2ea0 -->
 ---
@@ -63802,6 +64933,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_outbound_workers_need_enable_flag.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-614（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-999de8e12d827f5d"></a>
 <!-- rule-block:999de8e12d827f5d -->
 ---
@@ -63842,6 +64974,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_overnight_trip_from_allday_prefecture.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-615（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b73f4b2fd8ab1ac2"></a>
 <!-- rule-block:b73f4b2fd8ab1ac2 -->
 ---
@@ -63878,6 +65011,7 @@ kim は大阪在住（2026-11-02 kim 回答）。東京（表参道）や新横�
 
 ## 出典: 014/.claude/shared-memory/feedback_paper_deliverable_render_to_pdf.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-616（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b5a941b566cf1c78"></a>
 <!-- rule-block:b5a941b566cf1c78 -->
 ---
@@ -63930,6 +65064,7 @@ Artifact は「読む・比較する・判断する」ための面。紙に落�
 
 ## 出典: 014/.claude/shared-memory/feedback_parallel_sessions_duplicate_the_work.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-617（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-bfb6affa7f1d3c38"></a>
 <!-- rule-block:bfb6affa7f1d3c38 -->
 ---
@@ -63983,6 +65118,7 @@ Codex へ委譲して実装＋テスト＋docs まで仕上げて PR #157 を出
 
 ## 出典: 014/.claude/shared-memory/feedback_parallel_sessions_edit_same_file_rebase.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-618（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-2a0c3f958e0b8b0c"></a>
 <!-- rule-block:2a0c3f958e0b8b0c -->
 ---
@@ -64039,6 +65175,7 @@ CI が動かない・`mergeable: UNKNOWN` は**壊れている合図ではなく
 
 ## 出典: 014/.claude/shared-memory/feedback_payment_reminder_individual_dm.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-619（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-be95e5e2cae0dd47"></a>
 <!-- rule-block:be95e5e2cae0dd47 -->
 ---
@@ -64075,6 +65212,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_per_item_404_must_not_kill_the_batch.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-620（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-04a755f167faecc4"></a>
 <!-- rule-block:04a755f167faecc4 -->
 ---
@@ -64125,6 +65263,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_pinned_worktree_selfupdate_vs_shared_coding_conflict.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-621（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3a65364a68c1f982"></a>
 <!-- rule-block:3a65364a68c1f982 -->
 ---
@@ -64179,6 +65318,7 @@ launcher はこれを非致命として黙って**旧worktreeのまま**フォ�
 <a id="rule-324a8ef29cddc14d"></a>
 <!-- rule-block:324a8ef29cddc14d -->
 ## 2026-09-03 訂正: これは「kim判断が要る設計矛盾」ではなく設定ミスだった
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-da3295ce9bc45e0c"></a>
@@ -64231,6 +65371,7 @@ detach/reset/clean が全て成功。
 
 ## 出典: 014/.claude/shared-memory/feedback_placeholder_glyph_lookup_breaks_silently.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-622（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-a93561843ad058f6"></a>
 <!-- rule-block:a93561843ad058f6 -->
 ---
@@ -64312,6 +65453,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_plugin_marketplace_ebusy_windows.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-df65c1e491f13ad2"></a>
 <!-- rule-block:df65c1e491f13ad2 -->
 ---
@@ -64343,6 +65485,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_polling_and_session_scope_drive_token_cost.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-623（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3058bfe2a8d31892"></a>
 <!-- rule-block:3058bfe2a8d31892 -->
 ---
@@ -64400,6 +65543,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_port_stale_pr_onto_current_vocabulary.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-dbcd55d626ad3932"></a>
 <!-- rule-block:dbcd55d626ad3932 -->
 ---
@@ -64452,6 +65596,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_powershell_hook_stdin_utf8.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-cf657fafaadee03b"></a>
 <!-- rule-block:cf657fafaadee03b -->
 ---
@@ -64472,12 +65617,14 @@ PowerShell スクリプトを Claude Code hook として使うとき、**入力�
 <a id="rule-68346d7758521306"></a>
 <!-- rule-block:68346d7758521306 -->
 ## 入力 (stdin)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `[Console]::In.ReadToEnd()` で stdin を読むと **日本語 Windows のデフォルト Shift-JIS で解釈されて UTF-8 JSON が破壊される**。`cwd` に日本語パス（例: `CLAUDE.md配布`）が入っているとクォート区切りまで壊れて ConvertFrom-Json が失敗する。
 <!-- end-rule-block -->
 
 <a id="rule-50280c4fa86316c9"></a>
 <!-- rule-block:50280c4fa86316c9 -->
 ## 出力 (stdout) ← 2026-05-28 追加
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 `Write-Output $json`（additionalContext や decision:block の JSON）も **CP932 stdout で出力され、Claude Code が UTF-8 で読んで文字化け**する。スマホ返信が `�X�}�z` のように化けて届く症状。`Write-StdoutUtf8`（生 UTF-8 バイト出力）に置換すること:
 ```powershell
 function Write-StdoutUtf8 {
@@ -64521,6 +65668,7 @@ claude-mobile では post-stop / get-replies-on-session-start / post-prompt の3
 
 ## 出典: 014/.claude/shared-memory/feedback_powershell_jp_script_pitfalls.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-cf63e28f77477b30"></a>
 <!-- rule-block:cf63e28f77477b30 -->
 ---
@@ -64569,6 +65717,7 @@ metadata:
 <a id="rule-95011ad24ce34f39"></a>
 <!-- rule-block:95011ad24ce34f39 -->
 ## 3つ目の罠: user に渡すコマンドで `&&` を使わない（2026-08-04 追加）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-7738489a68ddbea7"></a>
@@ -64591,6 +65740,7 @@ kim・社内PC のターミナル既定は **Windows PowerShell 5.1**（pwsh 7 �
 <a id="rule-4bac7f3923d91ac1"></a>
 <!-- rule-block:4bac7f3923d91ac1 -->
 ## 4つ目の罠: `Invoke-RestMethod -Body` に「文字列」を渡すと非ASCIIが `?` になる（2026-08-19 追加）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-078f28a2ff70c300"></a>
@@ -64631,6 +65781,7 @@ Invoke-RestMethod -Uri $wh -Method Post -ContentType 'application/json; charset=
 <a id="rule-3a87eb3d29321cb4"></a>
 <!-- rule-block:3a87eb3d29321cb4 -->
 ## 日本語クエリで API を検証する時は Git Bash の curl を信用しない（2026-08-19 実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-aae6c8c89ade42a6"></a>
@@ -64646,6 +65797,7 @@ Git Bash(Bash tool) から `curl -G --data-urlencode "q=<日本語>"` を叩く�
 <a id="rule-0aed24c2aa3c2066"></a>
 <!-- rule-block:0aed24c2aa3c2066 -->
 ## .cmd / .bat に日本語を書くと「ダブルクリックしても何も起こらない」(2026-08-20 実測)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-26a446029694f5f1"></a>
@@ -64676,6 +65828,7 @@ kim に「ダブルクリックするだけ」の起動用ファイルを渡す�
 <a id="rule-c2d3bab37dd0d962"></a>
 <!-- rule-block:c2d3bab37dd0d962 -->
 ## PowerShell のエスケープはバックスラッシュではない — `\"` が配布インストーラを全PCで殺した（2026-08-28 実害）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b0c193ffa72898fd"></a>
@@ -64705,6 +65858,7 @@ if ($line -match '^export\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*[''"]?([^''"\r\n]+?)[
 <a id="rule-4a70dcca3a1880b9"></a>
 <!-- rule-block:4a70dcca3a1880b9 -->
 ### なぜ CI をすり抜けたか（本質はこっち）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-003a725f6af5be7f"></a>
@@ -64740,6 +65894,7 @@ JS のテストが全部緑のまま、**構文エラーのインストーラが
 <a id="rule-404cd1edc9296303"></a>
 <!-- rule-block:404cd1edc9296303 -->
 ## 5つ目の罠: wscript hidden起動は `[Console]::OutputEncoding` がOEMコードページに落ち、子プロセスのUTF-8出力が化ける（2026-09-02 実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-13f20604cecb03fb"></a>
@@ -64792,6 +65947,7 @@ UTF-8で日本語を出す子プロセスの stdout を捕捉すると、CP932�
 
 ## 出典: 014/.claude/shared-memory/feedback_powershell_linter_false_positives.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-28dc0b916d479662"></a>
 <!-- rule-block:28dc0b916d479662 -->
 ---
@@ -64857,6 +66013,7 @@ pwsh -NoProfile -Command "[System.Management.Automation.Language.Parser]::ParseF
 
 ## 出典: 014/.claude/shared-memory/feedback_pr_list_goes_stale_within_minutes.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e553785c0b3ddfe3"></a>
 <!-- rule-block:e553785c0b3ddfe3 -->
 ---
@@ -64910,6 +66067,7 @@ scratch worktree で検証したところ main と差分ゼロだったため
 
 ## 出典: 014/.claude/shared-memory/feedback_pr_merge_detached_head_misreports.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1bad3f2b99b89904"></a>
 <!-- rule-block:1bad3f2b99b89904 -->
 ---
@@ -64957,6 +66115,7 @@ metadata:
 <a id="rule-3681de4a5c7ddf15"></a>
 <!-- rule-block:3681de4a5c7ddf15 -->
 ## 追記 2026-10-03: detached でなくても落ちる——`main` を他の worktree が占有していても同じ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e7b28c9ffbc752be"></a>
@@ -65226,6 +66385,7 @@ metadata:
 <a id="rule-40ec1652b78eeb75"></a>
 <!-- rule-block:40ec1652b78eeb75 -->
 ## 何を「完了」 と判定するか
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6ffefe3230079d4f"></a>
@@ -65252,6 +66412,7 @@ metadata:
 <a id="rule-efb3f2033db2e274"></a>
 <!-- rule-block:efb3f2033db2e274 -->
 ## 報告書式
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d3b6c4eece3b0731"></a>
@@ -65312,6 +66473,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_processed_set_needs_own_key_space.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8674321bfa8eb5b3"></a>
 <!-- rule-block:8674321bfa8eb5b3 -->
 ---
@@ -65390,6 +66552,7 @@ schedule run **8回連続**が全て `{"responses":320,"inserted":0,"updatedExis
 
 ## 出典: 014/.claude/shared-memory/feedback_prod_deploy_gates_and_nightly_repo_autosync.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b2900895caeebe31"></a>
 <!-- rule-block:b2900895caeebe31 -->
 ---
@@ -65421,6 +66584,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_prod_deploy_script_denied_by_classifier.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-84d7241c6fc0e62e"></a>
 <!-- rule-block:84d7241c6fc0e62e -->
 ---
@@ -65452,6 +66616,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_prod_deploy_use_allowed_binary_not_npx.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-55e1e02396a0d8b8"></a>
 <!-- rule-block:55e1e02396a0d8b8 -->
 ---
@@ -65498,6 +66663,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_progress_check_ran_but_report_never_reached_kim.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-947d138effc12a4a"></a>
 <!-- rule-block:947d138effc12a4a -->
 ---
@@ -65798,6 +66964,7 @@ metadata:
 <a id="rule-4701db23d37345f6"></a>
 <!-- rule-block:4701db23d37345f6 -->
 ## Why（2026-09-06 の実害）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 Growi のマニュアル同期が止まった件で、**「Growi の API トークンを発行してください」と kim に依頼した。**
 kim は手順どおり発行してくれたが、**そのトークンはこのサーバでは原理的に使えなかった**
 （v1 API はサーバ側で一律 403、v3 API はトークンを無視してセッションを要求。[[feedback-growi-api-token-is-unusable]]）。
@@ -65843,6 +67010,7 @@ kim は手順どおり発行してくれたが、**そのトークンはこの�
 
 ## 出典: 014/.claude/shared-memory/feedback_ps1_without_bom_breaks_on_japanese.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8c24027052266121"></a>
 <!-- rule-block:8c24027052266121 -->
 ---
@@ -65894,6 +67062,7 @@ UTF-8 の日本語バイト列が誤解釈され、引用符や括弧の対応�
 
 ## 出典: 014/.claude/shared-memory/feedback_ps51_utf8_no_bom_breaks_functions.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ce0c517ccfe361f8"></a>
 <!-- rule-block:ce0c517ccfe361f8 -->
 ---
@@ -66018,6 +67187,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_purchase_ss_append_checkbox_tail.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-02df037ad7421a8d"></a>
 <!-- rule-block:02df037ad7421a8d -->
 ---
@@ -66090,6 +67260,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_pwa_sw_auto_reload.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6175bbea92b4a14a"></a>
 <!-- rule-block:6175bbea92b4a14a -->
 ---
@@ -66116,6 +67287,7 @@ Next.js dev で hot reload が反映されて server は新版を配信してい
 <a id="rule-070f51388d5ba5f9"></a>
 <!-- rule-block:070f51388d5ba5f9 -->
 ## 実装 3 点セット
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-6e86c1d6033ec103"></a>
@@ -66184,6 +67356,7 @@ Next.js dev で hot reload が反映されて server は新版を配信してい
 
 ## 出典: 014/.claude/shared-memory/feedback_python_reads_files_as_cp932_on_jp_windows.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-060a72d61a5c7d8a"></a>
 <!-- rule-block:060a72d61a5c7d8a -->
 ---
@@ -66241,6 +67414,7 @@ encoding 指定なしで呼ぶ海外製のコード（cookbook / notebook / OSS 
 
 ## 出典: 014/.claude/shared-memory/feedback_qwen_fleet_evaluation.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4bf9485026348056"></a>
 <!-- rule-block:4bf9485026348056 -->
 ---
@@ -66354,6 +67528,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_rc_reopen_use_start_cwd.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-60c655512f42c560"></a>
 <!-- rule-block:60c655512f42c560 -->
 ---
@@ -66544,6 +67719,7 @@ memory に残っている列名・構造の記述は**要約**であって逐語
 
 ## 出典: 014/.claude/shared-memory/feedback_real_process_verification_pollutes_launcher_log.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-900fc3ad016e245e"></a>
 <!-- rule-block:900fc3ad016e245e -->
 ---
@@ -66566,6 +67742,7 @@ metadata:
 <a id="rule-b8f145637de456cb"></a>
 <!-- rule-block:b8f145637de456cb -->
 ## 何で気づいたか
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-81c1bd2287ff8d3c"></a>
@@ -66788,6 +67965,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_redirect_truncates_before_command_fails.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2a9fe6067baf3755"></a>
 <!-- rule-block:2a9fe6067baf3755 -->
 ---
@@ -66844,6 +68022,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_register_hooks_needs_orgiast_repo.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-df947fdd2f511255"></a>
 <!-- rule-block:df947fdd2f511255 -->
 ---
@@ -66907,6 +68086,7 @@ PR #402 で main に入った `tools/hook-budget-check.mjs` が、マージ翌�
 
 ## 出典: 014/.claude/shared-memory/feedback_register_hooks_repo_path.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f32989fcb6efa735"></a>
 <!-- rule-block:f32989fcb6efa735 -->
 ---
@@ -67033,6 +68213,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_remote_sessions_archived_on_host_exit.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2f6f291daf27893b"></a>
 <!-- rule-block:2f6f291daf27893b -->
 ---
@@ -67165,6 +68346,7 @@ kim 宛ての質問に Claude が kim の代わりに Discord で答えるとき
 
 ## 出典: 014/.claude/shared-memory/feedback_reply_followup_via_auto_progress.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-625（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-0b7682aabb4cc204"></a>
 <!-- rule-block:0b7682aabb4cc204 -->
 ---
@@ -67197,6 +68379,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_reply_in_japanese_always.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-626（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-46faa4387f8e8895"></a>
 <!-- rule-block:46faa4387f8e8895 -->
 ---
@@ -67225,6 +68408,7 @@ kim への応答・途中経過・完了報告は**すべて日本語**で書く
 
 ## 出典: 014/.claude/shared-memory/feedback_reply_respect_counterpart_dates_and_channel.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-627（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-ca4756ab5327dccc"></a>
 <!-- rule-block:ca4756ab5327dccc -->
 ---
@@ -67280,6 +68464,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_repo_visibility_via_webui.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-919d3e9e1eaceb55"></a>
 <!-- rule-block:919d3e9e1eaceb55 -->
 ---
@@ -67308,6 +68493,7 @@ GitHub repo の **visibility 変更（public ⇄ private）** は Web UI で行�
 
 ## 出典: 014/.claude/shared-memory/feedback_reported_symptom_is_fact_not_hypothesis.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-628（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-595ca77b763d8949"></a>
 <!-- rule-block:595ca77b763d8949 -->
 ---
@@ -67384,6 +68570,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_rescheduled_task_first_fires_next_day.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9ce1f0c1a9b9689d"></a>
 <!-- rule-block:9ce1f0c1a9b9689d -->
 ---
@@ -67427,6 +68614,7 @@ verify は未実行（次回 08-31 07:45）、本体の Last Run は **08-30 03:
 
 ## 出典: 014/.claude/shared-memory/feedback_research_options_before_proposing.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-629（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7ec14d89af30d209"></a>
 <!-- rule-block:7ec14d89af30d209 -->
 ---
@@ -67658,6 +68846,7 @@ UI やレイアウトの変更を全対象へ展開したあと、**「一括コ
 
 ## 出典: 014/.claude/shared-memory/feedback_rotate_drops_cwd_before_close_session.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-326a8890027f0431"></a>
 <!-- rule-block:326a8890027f0431 -->
 ---
@@ -67733,6 +68922,7 @@ rotate が cwd を落とすことに触れていない。手順どおりやる�
 
 ## 出典: 014/.claude/shared-memory/feedback_run_changed_cli_after_merge.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-908aff38c819a482"></a>
 <!-- rule-block:908aff38c819a482 -->
 ---
@@ -67764,6 +68954,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_running_process_keeps_prefix_code.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-775e0dc9fb2700a4"></a>
 <!-- rule-block:775e0dc9fb2700a4 -->
 ---
@@ -67804,6 +68995,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sa_drive_dwd_pattern.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1cf9c8eb5a9b3c79"></a>
 <!-- rule-block:1cf9c8eb5a9b3c79 -->
 ---
@@ -67854,6 +69046,7 @@ user 「**今回のスプレッドシート生成までに何度か失敗した�
 <a id="rule-19b21cfa382c46b8"></a>
 <!-- rule-block:19b21cfa382c46b8 -->
 ## SA + Google Drive 系タスクの一発解（決定木）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1e3219ef76ec02d3"></a>
@@ -67875,6 +69068,7 @@ SA で Drive にファイル作成したい？
 <a id="rule-79c5f43ffa49085a"></a>
 <!-- rule-block:79c5f43ffa49085a -->
 ### 禁止パターン（やる前にやらない決定する）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ef98b8f4b25abb88"></a>
@@ -67892,11 +69086,13 @@ SA で Drive にファイル作成したい？
 <a id="rule-6310b23c64f59981"></a>
 <!-- rule-block:6310b23c64f59981 -->
 ## DWD セットアップ（プロジェクト立上げ時に毎回やる）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b6cefa8ebfc0faab"></a>
 <!-- rule-block:b6cefa8ebfc0faab -->
 ### 1. SA 作成（既存確認を先に！ [[feedback-check-existing-resources-first]]）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-c35f2821ad6219e7"></a>
@@ -67910,6 +69106,7 @@ gcloud iam service-accounts list --project=<PROJECT>
 <a id="rule-61bd9841d315aaf8"></a>
 <!-- rule-block:61bd9841d315aaf8 -->
 ### 2. SA key 発行
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-85f16e08edd3e10d"></a>
@@ -67929,6 +69126,7 @@ IAM API 無効化の場合は事前に `gcloud services enable iam.googleapis.co
 <a id="rule-ec265e5b9da64828"></a>
 <!-- rule-block:ec265e5b9da64828 -->
 ### 3. base64 化して Vercel env に登録
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-700f26da554200ea"></a>
@@ -67942,6 +69140,7 @@ echo "$B64" | vercel env add GOOGLE_SERVICE_ACCOUNT_KEY_B64 production
 <a id="rule-2ea61a84ba1ad7c4"></a>
 <!-- rule-block:2ea61a84ba1ad7c4 -->
 ### 4. **DWD を Workspace Admin で許可**（← Drive 書き込みする全プロジェクトで必須）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d7f993b9ebfb7fe0"></a>
@@ -67963,6 +69162,7 @@ echo "$B64" | vercel env add GOOGLE_SERVICE_ACCOUNT_KEY_B64 production
 <a id="rule-ae1f9ab636d6f73c"></a>
 <!-- rule-block:ae1f9ab636d6f73c -->
 ### 5. impersonate 用 env 設定
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-863864b827fb4ae4"></a>
@@ -67975,6 +69175,7 @@ echo "kim@orgiast.jp" | vercel env add GOOGLE_IMPERSONATE_EMAIL production
 <a id="rule-451fc182e46d3473"></a>
 <!-- rule-block:451fc182e46d3473 -->
 ### 6. コード側で subject を渡す
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0965f42bb1e01a3e"></a>
@@ -67999,6 +69200,7 @@ const auth = getGoogleAuthClient(process.env.GOOGLE_IMPERSONATE_EMAIL);
 <a id="rule-750ddc0914f35de5"></a>
 <!-- rule-block:750ddc0914f35de5 -->
 ## チェックリスト（Google Drive 書き込みコードを書く前に毎回確認）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5b379e4252dadc3f"></a>
@@ -68014,6 +69216,7 @@ const auth = getGoogleAuthClient(process.env.GOOGLE_IMPERSONATE_EMAIL);
 <a id="rule-628d86dd7254cd04"></a>
 <!-- rule-block:628d86dd7254cd04 -->
 ## DWD 設定済 SA 一覧 (orgiast.jp Workspace)
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f89d0ccbe7846465"></a>
@@ -68058,6 +69261,7 @@ impersonate subject: kim@orgiast.jp / seisaku-team@orgiast.jp / nishi@orgiast.jp
 
 ## 出典: 014/.claude/shared-memory/feedback_same_company_multiple_contacts_not_duplicate.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-630（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-67d18e41f8711177"></a>
 <!-- rule-block:67d18e41f8711177 -->
 ---
@@ -68132,6 +69336,7 @@ aujust 営業アプリの全文検索・見込み客一覧で**同じ会社名�
 
 ## 出典: 014/.claude/shared-memory/feedback_sandboxed_bash_cannot_spawn_windows_exe.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7d74769e778d33dd"></a>
 <!-- rule-block:7d74769e778d33dd -->
 ---
@@ -68168,6 +69373,7 @@ Claude の **Bash tool から起動した node は、Windows の exe を spawn �
 
 ## 出典: 014/.claude/shared-memory/feedback_scheduled_jobs_need_pinned_checkout.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-11f0b83359e50d4d"></a>
 <!-- rule-block:11f0b83359e50d4d -->
 ---
@@ -68221,6 +69427,7 @@ metadata:
 <a id="rule-554aa173cbfc8cc3"></a>
 <!-- rule-block:554aa173cbfc8cc3 -->
 ## どのツリーから何が走るか（2026-08-31 実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 - **夜間バッチは共有ツリーから離れた**。`OrgiastNightlyBatch` は `~/.claude/nightly-repo/tools/nightly-bootstrap.ps1`
   経由（`-Target tools\nightly-batch.ps1`）に変わり、bootstrap が毎回 `fetch origin main` + `reset --hard origin/main`
   するので常に最新 main で走る（PR #191）。ログは `~/.claude/logs/nightly-bootstrap-<日付>.log`。
@@ -68239,6 +69446,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_scheduled_task_cwd_is_shared_tree.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a5fac9023240b866"></a>
 <!-- rule-block:a5fac9023240b866 -->
 ---
@@ -68271,6 +69479,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_scheduled_task_default_priority_below_normal.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-24669a558bf24bf7"></a>
 <!-- rule-block:24669a558bf24bf7 -->
 ---
@@ -68312,6 +69521,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_scheduled_task_multi_action_piggyback.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-60c71b91a219a76c"></a>
 <!-- rule-block:60c71b91a219a76c -->
 ---
@@ -68425,6 +69635,7 @@ Action だけを差し替え、**トリガーと Principal は保持される**�
 <a id="rule-ac43a2ede43cc814"></a>
 <!-- rule-block:ac43a2ede43cc814 -->
 ## 実施済み（2026-08-31）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 `OrgiastNightlyBatch` を張り替え完了。旧: `…\Downloads\orgiast-claude-rules\tools\nightly-batch.ps1`（**91コミット遅れ**・
 `makimono-drain` ステップが存在しない版）。新: `powershell.exe … -File "C:\Users\uers\.claude\nightly-repo\tools\nightly-bootstrap.ps1" -Target tools\nightly-batch.ps1`。
 **同じPCにまだ6本残っている**（実ロジックが古いのは `OrgiastFeedbackIntakeFast` / `OrgiastBoothFeedbackIntake` /
@@ -68448,6 +69659,7 @@ Action だけを差し替え、**トリガーと Principal は保持される**�
 
 ## 出典: 014/.claude/shared-memory/feedback_search_manual_before_asking.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-631（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-cb166eeea7adb23e"></a>
 <!-- rule-block:cb166eeea7adb23e -->
 ---
@@ -68484,6 +69696,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_search_memory_before_external_lookup.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-632（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-add4e86da037c3a4"></a>
 <!-- rule-block:add4e86da037c3a4 -->
 ---
@@ -68532,6 +69745,7 @@ kim から「なぜ最初から見つけられなかったか」と指摘を受�
 
 ## 出典: 014/.claude/shared-memory/feedback_search_unmerged_local_branches_first.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-633（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-ccffad3c35e4f220"></a>
 <!-- rule-block:ccffad3c35e4f220 -->
 ---
@@ -68582,6 +69796,7 @@ PR を出さずに commit だけして放置された成果がここに沈む。
 
 ## 出典: 014/.claude/shared-memory/feedback_seat_number_only_and_drive_handoff.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-634（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-de5d69bce26404c4"></a>
 <!-- rule-block:de5d69bce26404c4 -->
 ---
@@ -68623,6 +69838,7 @@ PC は Chrome リモートデスクトップの割り当て番号（作業用014
 
 ## 出典: 014/.claude/shared-memory/feedback_secret_file_denial_use_envload_script.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ac52576647c32c5d"></a>
 <!-- rule-block:ac52576647c32c5d -->
 ---
@@ -68732,6 +69948,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_secretary_dispatch_via_individual_dm.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-bcbe7e933cc47fce"></a>
 <!-- rule-block:bcbe7e933cc47fce -->
 ---
@@ -68774,6 +69991,7 @@ Discord の仕様上、Bot はグループDM（channel type 3 / GROUP_DM）に�
 
 ## 出典: 014/.claude/shared-memory/feedback_secretary_inbox_merge_pitfalls.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-2fe717e475443fc9"></a>
 <!-- rule-block:2fe717e475443fc9 -->
 ---
@@ -68870,6 +70088,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_self_merge_own_prs.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-635（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-d5877fd407984f12"></a>
 <!-- rule-block:d5877fd407984f12 -->
 ---
@@ -68981,6 +70200,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_send_documents_always_as_pdf.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-636（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-c6e6eb9f2555c417"></a>
 <!-- rule-block:c6e6eb9f2555c417 -->
 ---
@@ -69067,6 +70287,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_session_split_without_asking.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-637（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-bf7e2a228d42d0f8"></a>
 <!-- rule-block:bf7e2a228d42d0f8 -->
 ---
@@ -69106,6 +70327,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sessionstart_hook_budget_breaks_vscode_init.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-df32c532360986b8"></a>
 <!-- rule-block:df32c532360986b8 -->
 ---
@@ -69258,6 +70480,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_share_before_sending_link.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-638（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-338103df4b6cf3a7"></a>
 <!-- rule-block:338103df4b6cf3a7 -->
 ---
@@ -69417,6 +70640,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_shared_config_merge.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e7dfda4dafaa51f5"></a>
 <!-- rule-block:e7dfda4dafaa51f5 -->
 ---
@@ -69479,6 +70703,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_shared_sheet_ui_needs_job_queue.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c5151b0cb80f2a47"></a>
 <!-- rule-block:c5151b0cb80f2a47 -->
 ---
@@ -69617,6 +70842,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_column_resolution_by_header.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ce97926b5e9f3232"></a>
 <!-- rule-block:ce97926b5e9f3232 -->
 ---
@@ -69682,6 +70908,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_csv_export_returns_first_tab_only.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ccfc24d5d9835302"></a>
 <!-- rule-block:ccfc24d5d9835302 -->
 ---
@@ -69773,6 +71000,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_link_needs_row_anchor.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-641（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-a66ebf8f2c2c1e08"></a>
 <!-- rule-block:a66ebf8f2c2c1e08 -->
 ---
@@ -69817,6 +71045,7 @@ OK: https://docs.google.com/spreadsheets/d/<ID>/edit#gid=420598377&range=A317
 
 ## 出典: 014/.claude/shared-memory/feedback_sheet_reference_by_id_never_row_number.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-642（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7612cc09f49e5c9c"></a>
 <!-- rule-block:7612cc09f49e5c9c -->
 ---
@@ -69934,6 +71163,7 @@ x.gd短縮URL→`docs.google.com/.../edit?gid=66516738`をWebFetch/curlで開こ
 
 ## 出典: 014/.claude/shared-memory/feedback_sheets_append_values_blank_row.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8b1b14bb2d0538d2"></a>
 <!-- rule-block:8b1b14bb2d0538d2 -->
 ---
@@ -69965,6 +71195,7 @@ Google Sheets の append_values（Sheets API の values.append）は、範囲内
 
 ## 出典: 014/.claude/shared-memory/feedback_sheets_gid_link_needs_query.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-1bda71da98a0ca84"></a>
 <!-- rule-block:1bda71da98a0ca84 -->
 ---
@@ -70008,6 +71239,7 @@ Google Sheets の**特定シート(タブ)を開くリンクは `…/edit?gid=N#
 
 ## 出典: 014/.claude/shared-memory/feedback_sheets_write_via_dwd_before_handoff.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-644（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-1b0c9a033100d596"></a>
 <!-- rule-block:1b0c9a033100d596 -->
 ---
@@ -70047,6 +71279,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_short_reply_after_work_skipped_progress.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-645（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e059e9162740dd0e"></a>
 <!-- rule-block:e059e9162740dd0e -->
 ---
@@ -70086,6 +71319,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_show_sent_content_in_chat.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-646（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-d78abd3e3e1ce748"></a>
 <!-- rule-block:d78abd3e3e1ce748 -->
 ---
@@ -70118,6 +71352,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_shrink_photo_attachments_before_external_mail.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-647（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-998fb954c0a28f49"></a>
 <!-- rule-block:998fb954c0a28f49 -->
 ---
@@ -70149,6 +71384,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sibling_workflow_proves_secret_before_fire.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-648（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-32625a8e572ca7b5"></a>
 <!-- rule-block:32625a8e572ca7b5 -->
 ---
@@ -70254,6 +71490,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_site_dual_cta_default.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-649（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-46e58181bc989942"></a>
 <!-- rule-block:46e58181bc989942 -->
 ---
@@ -70282,6 +71519,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_slash_command_space_vs_hyphen.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-650（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-d26782fcb742f012"></a>
 <!-- rule-block:d26782fcb742f012 -->
 ---
@@ -70320,6 +71558,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_slides_append_into_list_structure.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-67debd5fde568a4f"></a>
 <!-- rule-block:67debd5fde568a4f -->
 ---
@@ -70360,6 +71599,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_slides_via_pptx_drive_convert.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-651（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e1f83a8570af38f9"></a>
 <!-- rule-block:e1f83a8570af38f9 -->
 ---
@@ -70403,6 +71643,7 @@ Google スライドを Claude 側だけで生成したい時は、**pptxgenjs �
 
 ## 出典: 014/.claude/shared-memory/feedback_social_fee_buffer.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-652（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-96890de235c42de8"></a>
 <!-- rule-block:96890de235c42de8 -->
 ---
@@ -70429,6 +71670,7 @@ metadata:
 <a id="rule-9c226c4408640f46"></a>
 <!-- rule-block:9c226c4408640f46 -->
 ## 徴収額の決め方（全プロジェクト共通ルール）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-653（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-62378d7b1a87fd2a"></a>
@@ -70455,6 +71697,7 @@ metadata:
 <a id="rule-588afdfb8868b499"></a>
 <!-- rule-block:588afdfb8868b499 -->
 ## 当日〜精算の運用
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1a4a50ca79f0fe39"></a>
@@ -70469,6 +71712,7 @@ metadata:
 <a id="rule-c77fcd6e145536c9"></a>
 <!-- rule-block:c77fcd6e145536c9 -->
 ## 想定される追加費用（buffer で吸収する主な項目）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bbf75499a6ccb95c"></a>
@@ -70484,6 +71728,7 @@ metadata:
 <a id="rule-221131045deddbff"></a>
 <!-- rule-block:221131045deddbff -->
 ## 実装（EOラーニング企画アプリで反映済み）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4453ceebf0d1f0a1"></a>
@@ -70506,6 +71751,7 @@ metadata:
 <a id="rule-13baf96f3207115a"></a>
 <!-- rule-block:13baf96f3207115a -->
 ## 他プロジェクトへの応用
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-61a1b2e5b93d6260"></a>
@@ -70528,6 +71774,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sonnet_1h_cache_can_cost_more_than_opus.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-83bf49c0b51d8fd0"></a>
 <!-- rule-block:83bf49c0b51d8fd0 -->
 原因は1時間キャッシュの書き込み量。安いモデルに逃がしても総額が下がらない場合がある
@@ -70602,6 +71849,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_sonnet_as_default.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-654（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-3cfbb7cd9e1d4eca"></a>
 <!-- rule-block:3cfbb7cd9e1d4eca -->
 ---
@@ -70665,6 +71913,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_split_sessions_per_task.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-655（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-d38e16089851fe7c"></a>
 <!-- rule-block:d38e16089851fe7c -->
 ---
@@ -70731,6 +71980,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_stacked_pr_delete_branch_closes_child.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5b1be8f93e4c4bb7"></a>
 <!-- rule-block:5b1be8f93e4c4bb7 -->
 ---
@@ -70764,6 +72014,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_stacked_pr_never_reaches_main.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-63d2e98b6f9143c8"></a>
 <!-- rule-block:63d2e98b6f9143c8 -->
 ---
@@ -70807,6 +72058,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_stale_base_pr_silently_reverts.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f624bdbc73ff1890"></a>
 <!-- rule-block:f624bdbc73ff1890 -->
 ---
@@ -70907,6 +72159,7 @@ SessionStart hook が出す「明日の推奨アクション」と `~/.claude/ne
 
 ## 出典: 014/.claude/shared-memory/feedback_status_flag_vs_array_same_name.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-656（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-7ded21db0b983a0c"></a>
 <!-- rule-block:7ded21db0b983a0c -->
 ---
@@ -70956,6 +72209,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_stop_hook_active_makes_the_gate_a_one_shot.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-657（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-eab7c4a7b95c4151"></a>
 <!-- rule-block:eab7c4a7b95c4151 -->
 ---
@@ -70994,6 +72248,7 @@ metadata:
 <a id="rule-3166b498ec590e14"></a>
 <!-- rule-block:3166b498ec590e14 -->
 ## 規模の実測（直近7日・2026-09-03）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-17c54a521d1028a6"></a>
@@ -71035,6 +72290,7 @@ passed 166件の理由内訳が問題の全体像を示す。
 <a id="rule-8e3075acd43c4079"></a>
 <!-- rule-block:8e3075acd43c4079 -->
 ## 併せて実測した「直す価値がなかったもの」
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1652b1080352ce9c"></a>
@@ -71098,6 +72354,7 @@ passed 166件の理由内訳が問題の全体像を示す。
 <a id="rule-8308a0a93ce73145"></a>
 <!-- rule-block:8308a0a93ce73145 -->
 ## warn は無視され block は効く（同日の実測）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8ddaebf3945ac9a8"></a>
@@ -71123,6 +72380,7 @@ warn を増やすと希薄化して、効いている block まで埋もれる�
 <a id="rule-a1faf56dc14d98c3"></a>
 <!-- rule-block:a1faf56dc14d98c3 -->
 ## 監査のコストは無視できる（判断材料）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-ac025e760f56f225"></a>
@@ -71161,6 +72419,7 @@ warn を増やすと希薄化して、効いている block まで埋もれる�
 
 ## 出典: 014/.claude/shared-memory/feedback_stop_rewrite_must_not_reask_answered.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-658（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-decce9e4ed6a69ac"></a>
 <!-- rule-block:decce9e4ed6a69ac -->
 ---
@@ -71196,6 +72455,7 @@ Stop ゲートに差し戻されて書き直すとき、②の確認事項に**�
 
 ## 出典: 014/.claude/shared-memory/feedback_stored_column_index_goes_stale.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c5fe1c4eeff0d964"></a>
 <!-- rule-block:c5fe1c4eeff0d964 -->
 ---
@@ -71297,6 +72557,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_subagent_done_report_needs_independent_verify.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-660（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-531d135bcce5447d"></a>
 <!-- rule-block:531d135bcce5447d -->
 ---
@@ -71331,6 +72592,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_subscription_plan_is_readable_locally.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-661（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-cb9de9615e186326"></a>
 <!-- rule-block:cb9de9615e186326 -->
 ---
@@ -71359,6 +72621,7 @@ metadata:
 <a id="rule-c2c62c11d8fe1a4c"></a>
 <!-- rule-block:c2c62c11d8fe1a4c -->
 ## Claude Code のプラン
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-136012dd6ac73f00"></a>
@@ -71401,6 +72664,7 @@ curl -s https://api.anthropic.com/v1/organizations/me -H ...   ← 組織名
 <a id="rule-06af5d8e90f598b6"></a>
 <!-- rule-block:06af5d8e90f598b6 -->
 ## Codex(ChatGPT) のプラン
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-5719540ca5ee4bf3"></a>
@@ -71450,6 +72714,7 @@ email                                                       = seisaku-team@orgia
 
 ## 出典: 014/.claude/shared-memory/feedback_supabase_auth_site_url_and_config_push.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-689f59dd36c682fa"></a>
 <!-- rule-block:689f59dd36c682fa -->
 ---
@@ -71502,6 +72767,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_supabase_credentials_never_reask.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-662（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-245abd888e451c09"></a>
 <!-- rule-block:245abd888e451c09 -->
 ---
@@ -71534,6 +72800,7 @@ metadata:
 <a id="rule-20ebece0458593e7"></a>
 <!-- rule-block:20ebece0458593e7 -->
 ## 1. プロジェクト着手時に必ず復元を試みる順序
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4e8d272b8993fb17"></a>
@@ -71552,6 +72819,7 @@ metadata:
 <a id="rule-37891912f31a4484"></a>
 <!-- rule-block:37891912f31a4484 -->
 ## 2. 接続するホスト/ユーザーの組み立て
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a87df45b6a0ab387"></a>
@@ -71571,6 +72839,7 @@ pooler は `ENOTFOUND tenant/user postgres.X not found` で詰まることが多
 <a id="rule-f1b2ae78d3dfb51c"></a>
 <!-- rule-block:f1b2ae78d3dfb51c -->
 ## 3. .env.local への永続化テンプレ
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-bf97ccff781e05f9"></a>
@@ -71592,6 +72861,7 @@ SUPABASE_DB_URL="postgresql://postgres:***REDACTED***@db.<PROJECT_ID>.supabase.c
 <a id="rule-57b649c242ae281b"></a>
 <!-- rule-block:57b649c242ae281b -->
 ### 3.1 pg.Client 接続時の罠（2026-06-11 追記）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-90c59c0de24df5ba"></a>
@@ -71618,6 +72888,7 @@ const client = new pg.Client({
 <a id="rule-ff0fa88dd74a4c04"></a>
 <!-- rule-block:ff0fa88dd74a4c04 -->
 ## 4. 鮮度確認 / Reset 対応
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-07666e80a51b1fc8"></a>
@@ -71629,6 +72900,7 @@ const client = new pg.Client({
 <a id="rule-0511e346d593305c"></a>
 <!-- rule-block:0511e346d593305c -->
 ## 5. ONBOARDING への反映
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f9d51d27025dfe83"></a>
@@ -71639,6 +72911,7 @@ const client = new pg.Client({
 
 ## 出典: 014/.claude/shared-memory/feedback_sync_reports_success_while_frozen.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-653cb195eac808a3"></a>
 <!-- rule-block:653cb195eac808a3 -->
 ---
@@ -71687,6 +72960,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_tanom_ai_deploy_source_is_local_tree.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-003a66d9daf83fad"></a>
 <!-- rule-block:003a66d9daf83fad -->
 ---
@@ -71727,6 +73001,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_test_state_leaks_into_real_environment.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-699b1b3463c4dee9"></a>
 <!-- rule-block:699b1b3463c4dee9 -->
 ---
@@ -71794,6 +73069,7 @@ metadata:
 <a id="rule-fc4d075f6cd16326"></a>
 <!-- rule-block:fc4d075f6cd16326 -->
 ## 委譲時の含意
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-1c80b9bfae514af6"></a>
@@ -71811,6 +73087,7 @@ Codex はこの回、**「テスト 50/50 green」と報告したが実際は3�
 
 ## 出典: 014/.claude/shared-memory/feedback_test_the_distributed_layout.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-cb3c77b9dce91ecb"></a>
 <!-- rule-block:cb3c77b9dce91ecb -->
 ---
@@ -71873,6 +73150,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_test_under_real_runtime_conditions.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-41798666933019cf"></a>
 <!-- rule-block:41798666933019cf -->
 ---
@@ -71934,6 +73212,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_test_upgrade_path_not_just_fresh_install.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-e098154da4547a7b"></a>
 <!-- rule-block:e098154da4547a7b -->
 ---
@@ -71981,6 +73260,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_time_gated_script_skips_in_daytime.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-0fb3e789158b73db"></a>
 <!-- rule-block:0fb3e789158b73db -->
 ---
@@ -72033,6 +73313,7 @@ DeepSeek の off-peak 料金に合わせたもの。日中に `Start-ScheduledTa
 
 ## 出典: 014/.claude/shared-memory/feedback_timespan_maxvalue_breaks_scheduled_task.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-7ac881cc7f5a329c"></a>
 <!-- rule-block:7ac881cc7f5a329c -->
 ---
@@ -72080,6 +73361,7 @@ XML が `Duration=P99999999DT23H59M59S` になり、Task Scheduler が「範囲�
 
 ## 出典: 014/.claude/shared-memory/feedback_tldv_share_via_gdoc_not_handoff.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-dc804aff5c4973a6"></a>
 <!-- rule-block:dc804aff5c4973a6 -->
 ---
@@ -72124,6 +73406,7 @@ tl;dv の録画リンクも併記してよいが、相手が開けるかどう�
 
 ## 出典: 014/.claude/shared-memory/feedback_todo_list_crosscheck_all_channels.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b2d36095700d9c36"></a>
 <!-- rule-block:b2d36095700d9c36 -->
 ---
@@ -72198,6 +73481,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_transcript_duplicates_usage_per_block.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-90eeb172b8a08c4a"></a>
 <!-- rule-block:90eeb172b8a08c4a -->
 ---
@@ -72284,6 +73568,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_udisplay_runaway_treatment.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-d98c76355305560e"></a>
 <!-- rule-block:d98c76355305560e -->
 ---
@@ -72345,6 +73630,7 @@ Step 1 のみだと数時間で再発、Step 2 まで加えると次回ログイ
 <a id="rule-7a41578affedf776"></a>
 <!-- rule-block:7a41578affedf776 -->
 ## 副次症状のチェック
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-e102de21713e3163"></a>
@@ -72358,6 +73644,7 @@ Step 1 のみだと数時間で再発、Step 2 まで加えると次回ログイ
 <a id="rule-1f9dbee03a420355"></a>
 <!-- rule-block:1f9dbee03a420355 -->
 ## 根本対策
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-eb6b3bc7c4eaa62f"></a>
@@ -72383,6 +73670,7 @@ DisplayPort→Mini-HDMI ケーブルで接続。ドライバ不要で暴走リ�
 
 ## 出典: 014/.claude/shared-memory/feedback_ui_navigation_accuracy.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-663（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-df7f90e4af823215"></a>
 <!-- rule-block:df7f90e4af823215 -->
 ---
@@ -72463,6 +73751,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_unknown_is_not_absent.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-664（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-dd0c494cba8057d4"></a>
 <!-- rule-block:dd0c494cba8057d4 -->
 ---
@@ -72580,6 +73869,7 @@ GitHub リポジトリを決めていた。2026-08-28 に投入された1件は 
 
 ## 出典: 014/.claude/shared-memory/feedback_unreachable_evidence_ask_in_first_reply.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-665（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-88d7b2ccd94cd66e"></a>
 <!-- rule-block:88d7b2ccd94cd66e -->
 ---
@@ -72616,6 +73906,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_unsolicited_long_reports_eat_the_users_day.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-666（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b55f04d05f15664d"></a>
 <!-- rule-block:b55f04d05f15664d -->
 ---
@@ -72657,6 +73948,7 @@ CLAUDE.md は「完了報告は1〜3行」と決めているが守られてい�
 <a id="rule-18ac7309e5a078d5"></a>
 <!-- rule-block:18ac7309e5a078d5 -->
 ## 設計を1度外した記録（同じ失敗を繰り返さないため）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0df1da1aecf3b682"></a>
@@ -72735,6 +74027,7 @@ Codex が独立に再計測して `{1845 turn, block 133, 7.2%, 182,189字, 33.7
 <a id="rule-1189c1b41a804b85"></a>
 <!-- rule-block:1189c1b41a804b85 -->
 ## 2026-09-18 追記: 台帳の block を全件読んだ結果、誤爆40%だった（20%基準に未達）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d19792e25f9d2109"></a>
@@ -72791,6 +74084,7 @@ report-length は「短く書け」、§1.5.1 は「手順を省くな」で、�
 <a id="rule-76e5a715b10b7bae"></a>
 <!-- rule-block:76e5a715b10b7bae -->
 ## 2026-09-19 確定: 残り誤爆2型は正規表現では分離不能 → 安いLLM判定に回す（未実装・設計のみ記録）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-4359b453d8391b09"></a>
@@ -72856,6 +74150,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_url_autolink_fullwidth_paren.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-667（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-b168226c623bd5a5"></a>
 <!-- rule-block:b168226c623bd5a5 -->
 ---
@@ -72968,6 +74263,7 @@ Console(claude.ai組織設定) → 使用量ページの「使用クレジット
 
 ## 出典: 014/.claude/shared-memory/feedback_used_market_search_must_use_cross_search.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-669（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-476c67f1f17302ea"></a>
 <!-- rule-block:476c67f1f17302ea -->
 ---
@@ -73021,6 +74317,7 @@ kim がフリマ横断検索サイトで「SDIケーブル」1語で検索した
 
 ## 出典: 014/.claude/shared-memory/feedback_user_benefit_over_vendor_loyalty.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-670（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-871f218343e8de60"></a>
 <!-- rule-block:871f218343e8de60 -->
 ---
@@ -73071,6 +74368,7 @@ user のメリットが上回るなら、**他社製品（xAI Grok Bot・Cursor�
 
 ## 出典: 014/.claude/shared-memory/feedback_user_handoff_step_detail.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-671（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-5b71629db1df77cf"></a>
 <!-- rule-block:5b71629db1df77cf -->
 ---
@@ -73105,6 +74403,7 @@ metadata:
 <a id="rule-be7bdcee2c531110"></a>
 <!-- rule-block:be7bdcee2c531110 -->
 ## 第5要素の詳細 (2026-07-06 追加、 kim 明示要望「二度と略して作業者に面倒をかけるな」)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-672（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-4332378a8740731e"></a>
@@ -73161,6 +74460,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vendor_comms_style_kim.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-673（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-375917b670f67d1d"></a>
 <!-- rule-block:375917b670f67d1d -->
 ---
@@ -73227,6 +74527,7 @@ Claude が入れた「対応範囲外である場合は率直にお知らせく�
 
 ## 出典: 014/.claude/shared-memory/feedback_vendor_price_and_schedule_are_selfcheckable.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-674（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-e6d12d01eb6266dd"></a>
 <!-- rule-block:e6d12d01eb6266dd -->
 ---
@@ -73272,6 +74573,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vendor_shortlist_needs_evidence_per_row.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-675（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-daf498c88be102a5"></a>
 <!-- rule-block:daf498c88be102a5 -->
 ---
@@ -73333,6 +74635,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vercel_deploy_from_worktree_creates_new_project.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-173f5b0555d45151"></a>
 <!-- rule-block:173f5b0555d45151 -->
 ---
@@ -73405,6 +74708,7 @@ CLI のヘルプ (`vercel project rm --help`) が一次ソース。"no --yes" �
 
 ## 出典: 014/.claude/shared-memory/feedback_vercel_env_pull_hides_values.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-bf4b6488eeb0f1c1"></a>
 <!-- rule-block:bf4b6488eeb0f1c1 -->
 ---
@@ -73514,6 +74818,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_vercel_prod_pre_authorized.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-676（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-01f9b81325b3c2c9"></a>
 <!-- rule-block:01f9b81325b3c2c9 -->
 ---
@@ -73698,6 +75003,7 @@ memory-index-split-verify / ok:1件
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_availability_before_proposing.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-677（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-1cc1796918aedf0b"></a>
 <!-- rule-block:1cc1796918aedf0b -->
 ---
@@ -73745,6 +75051,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_before_manual_request.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-678（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-9edd4e2d8db3614b"></a>
 <!-- rule-block:9edd4e2d8db3614b -->
 ---
@@ -73828,6 +75135,7 @@ kim 指摘: **「そもそも今やり取りしているのがその VSCode な�
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_cli_before_handoff.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-679（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-c3d9a75cb13e10bc"></a>
 <!-- rule-block:c3d9a75cb13e10bc -->
 ---
@@ -73990,6 +75298,7 @@ ID や件数は書きやすく、意味を担っているフィールド（タ�
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_facts_before_claiming_error.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-680（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-66e50ee68323ec0d"></a>
 <!-- rule-block:66e50ee68323ec0d -->
 ---
@@ -74091,6 +75400,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_invariants_not_just_fixed_axis.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-681（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-bb674e9d58b392fc"></a>
 <!-- rule-block:bb674e9d58b392fc -->
 ---
@@ -74191,6 +75501,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_model_facts_against_official.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-682（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-2d2f4af164992e87"></a>
 <!-- rule-block:2d2f4af164992e87 -->
 ---
@@ -74321,6 +75632,7 @@ kim-PC の定期タスク（auto-progress-watch / fleet-chase / discord-autorepl
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_physical_risk_before_instructing.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-683（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-d5161f74416a6265"></a>
 <!-- rule-block:d5161f74416a6265 -->
 ---
@@ -74361,6 +75673,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_verify_ui_exists_before_asking.md
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-684（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <a id="rule-14afed9c83303952"></a>
 <!-- rule-block:14afed9c83303952 -->
 ---
@@ -75046,6 +76359,7 @@ metadata:
 <a id="rule-d857e70d1bc1299d"></a>
 <!-- rule-block:d857e70d1bc1299d -->
 ## 診断手順（推定で終わらせない）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f5732c8cb59260b0"></a>
@@ -75062,6 +76376,7 @@ metadata:
 <a id="rule-fafbb5d0163dd4be"></a>
 <!-- rule-block:fafbb5d0163dd4be -->
 ## 実測（2026-08-20 / kim の作業PC）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-98e946582d17438a"></a>
@@ -75075,6 +76390,7 @@ metadata:
 <a id="rule-ad46a59e925e030a"></a>
 <!-- rule-block:ad46a59e925e030a -->
 ## 対処（効果順）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-382f31aa30e32ede"></a>
@@ -75091,6 +76407,7 @@ metadata:
 <a id="rule-390e4ef4c6739912"></a>
 <!-- rule-block:390e4ef4c6739912 -->
 ## 誤診しやすいポイント（2026-08-20 に実際に踏んだ）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-f48636002e4e71e3"></a>
@@ -75123,6 +76440,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_windows_nondetached_child_killed_with_parent.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b7faadb0ce19a897"></a>
 <!-- rule-block:b7faadb0ce19a897 -->
 ---
@@ -75155,6 +76473,7 @@ Windows の Node.js で `spawn(..., { windowsHide: true, stdio: 'ignore' }).unre
 
 ## 出典: 014/.claude/shared-memory/feedback_windows_scheduled_task_blocked.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-307af3be329ec0d7"></a>
 <!-- rule-block:307af3be329ec0d7 -->
 ---
@@ -75200,6 +76519,7 @@ metadata:
 <a id="rule-a05d6e5f8d673087"></a>
 <!-- rule-block:a05d6e5f8d673087 -->
 ## 2026-09-02 追記: 「既に回っているタスクに相乗りする」が最善手（user 手渡しより優先）
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8b35d72701b5428a"></a>
@@ -75221,6 +76541,7 @@ metadata:
 <a id="rule-d9bebf154d49a81a"></a>
 <!-- rule-block:d9bebf154d49a81a -->
 ## 上の「Unregister → -Force で再登録」は危険。訂正する
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-015a734a8bb4fc08"></a>
@@ -75239,6 +76560,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_wiring_that_never_fires.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b5878c74656110ce"></a>
 <!-- rule-block:b5878c74656110ce -->
 ---
@@ -75310,6 +76632,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/feedback_workflow_scope_deadlock_switch_account.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8fa61eb4b2b41845"></a>
 <!-- rule-block:8fa61eb4b2b41845 -->
 ---
@@ -75352,6 +76675,7 @@ GitHub の PAT に `workflow` スコープが無く `.github/workflows/*.yml` �
 
 ## 出典: 014/.claude/shared-memory/feedback_write_tool_silently_drops_outside_workdir.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-6e95eccaea8ccc1a"></a>
 <!-- rule-block:6e95eccaea8ccc1a -->
 ---
@@ -75401,6 +76725,7 @@ auto mode classifier の `Auto-Mode Bypass` 拒否と推測している）。
 
 ## 出典: 014/.claude/shared-memory/feedback_wsl_resolv_conf_missing_breaks_codex.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-5faa17955baa9f5c"></a>
 <!-- rule-block:5faa17955baa9f5c -->
 ---
@@ -75436,6 +76761,7 @@ Codex 委譲が `failed to lookup address information: Try again` → `ERROR: Re
 
 ## 出典: 014/.claude/shared-memory/feedback_zepp_basepage_simulator.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-67058477476711f0"></a>
 <!-- rule-block:67058477476711f0 -->
 ---
@@ -75481,6 +76807,7 @@ at handle (page/home/index.page.js:65)         ← mixin handler iteration
 
 ## 出典: 014/.claude/shared-memory/feedback_zepp_os_module_alias.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-20ffab9fd1063dd0"></a>
 <!-- rule-block:20ffab9fd1063dd0 -->
 ---
@@ -75535,6 +76862,7 @@ Zepp OS の `@zeppos/zeus-cli` をプロジェクトローカル install (`npm i
 
 ## 出典: 014/.claude/shared-memory/feedback_zero_cost_may_mean_unmeasured.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c49a349e5215e278"></a>
 <!-- rule-block:c49a349e5215e278 -->
 ---
@@ -75571,6 +76899,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/gas_cmd_folder_gets_domain_reader_by_default.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-947cc13debeaa5b8"></a>
 <!-- rule-block:947cc13debeaa5b8 -->
 ---
@@ -75602,6 +76931,7 @@ GAS コマンドキューの `installCommandQueue()` で `DriveApp.createFolder`
 
 ## 出典: 014/.claude/shared-memory/gtasks_task_id_mismatch_use_list_json.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-be299c1d4a188acf"></a>
 <!-- rule-block:be299c1d4a188acf -->
 ---
@@ -75645,6 +76975,7 @@ Google Tasks の URL 由来の表現で、**`gtasks get` が照合する API の
 
 ## 出典: 014/.claude/shared-memory/platform_bash_tool_empty_path_fallback_powershell.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-baf94aa57c5d8698"></a>
 <!-- rule-block:baf94aa57c5d8698 -->
 ---
@@ -75676,6 +77007,7 @@ auto mode の指示は「作業は極力 Bash tool で」だが、このPCでは
 
 ## 出典: 014/.claude/shared-memory/platform_cmd_utf8_japanese_echo_breaks.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-0969217a624cd56b"></a>
 <!-- rule-block:0969217a624cd56b -->
 ---
@@ -75732,6 +77064,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/platform_codex_do_wsl_cold_start_silent_native_fallback.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-8d5aed7d45da0f0a"></a>
 <!-- rule-block:8d5aed7d45da0f0a -->
 ---
@@ -75760,6 +77093,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/platform_fleet_mail_send_pitfalls.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-67b9eb7189ce87ac"></a>
 <!-- rule-block:67b9eb7189ce87ac -->
 ---
@@ -75793,6 +77127,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/platform_gemini_cli_headless_invocation.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-f9c049fbc87579c2"></a>
 <!-- rule-block:f9c049fbc87579c2 -->
 ---
@@ -75829,6 +77164,7 @@ gemini -m gemini-3.1-pro-preview --approval-mode yolo < prompt.md > out.md 2> er
 
 ## 出典: 014/.claude/shared-memory/platform_orphan_wsh_dialog_from_temp_vbs.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b50e6934cb937b19"></a>
 <!-- rule-block:b50e6934cb937b19 -->
 ---
@@ -75880,6 +77216,7 @@ Application イベントログにも WSH プロバイダの記録は出ない（
 
 ## 出典: 014/.claude/shared-memory/platform_pnpm_symlinks_msys_paths_break_windows_node.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-00d40dd610dc937c"></a>
 <!-- rule-block:00d40dd610dc937c -->
 ---
@@ -75926,6 +77263,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/platform_powershell_tool_drops_native_stdout.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-a517fdb263f0d782"></a>
 <!-- rule-block:a517fdb263f0d782 -->
 ---
@@ -75959,6 +77297,7 @@ Bash tool が PATH 空で死ぬセッションでは逆に PowerShell へ寄せ�
 
 ## 出典: 014/.claude/shared-memory/platform_ps51_contract_tests_on_github_runner.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-4836120cedc96bf3"></a>
 <!-- rule-block:4836120cedc96bf3 -->
 ---
@@ -76006,6 +77345,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/platform_wsl_cd_msys_path_conversion.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-603d58be1229fb73"></a>
 <!-- rule-block:603d58be1229fb73 -->
 ---
@@ -76049,6 +77389,7 @@ WSL 側の bash が解釈するので無事。
 
 ## 出典: 014/.claude/shared-memory/verify_claude_code_slow_measure_hooks_first.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-82ede28fe2fcf80e"></a>
 <!-- rule-block:82ede28fe2fcf80e -->
 ---
@@ -76076,6 +77417,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_codex_do_quota_detection_false_positive.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-83efd160fa9b8c68"></a>
 <!-- rule-block:83efd160fa9b8c68 -->
 ---
@@ -76134,6 +77476,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_codex_file_creation_must_be_readback.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c2a0f6726aaf05b1"></a>
 <!-- rule-block:c2a0f6726aaf05b1 -->
 ---
@@ -76173,6 +77516,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_distribution_source_is_origin_main_not_worktree.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ee0968ab45a64e15"></a>
 <!-- rule-block:ee0968ab45a64e15 -->
 ---
@@ -76233,6 +77577,7 @@ run11 が見ていたのは `fix/negative-claim-gate-restore-v2` ブランチの
 
 ## 出典: 014/.claude/shared-memory/verify_fleet_mail_answer_bad_cwd_and_dry_run_false_exit4.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-ccc73339cc19ef53"></a>
 <!-- rule-block:ccc73339cc19ef53 -->
 ---
@@ -76276,6 +77621,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_git_add_sweeps_preexisting_staged_files.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-c243ae6a66626d09"></a>
 <!-- rule-block:c243ae6a66626d09 -->
 ---
@@ -76316,6 +77662,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_git_dir_existence_vs_validity.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-bd444fe2dbdf1193"></a>
 <!-- rule-block:bd444fe2dbdf1193 -->
 ---
@@ -76367,6 +77714,7 @@ metadata:
 
 ## 出典: 014/.claude/shared-memory/verify_large_google_sheets_read_truncates.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-363a9e9128576a63"></a>
 <!-- rule-block:363a9e9128576a63 -->
 ---
@@ -76417,6 +77765,7 @@ Drive MCP の `read_file_content` は**大きなスプレッドシートで一�
 
 ## 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/built-in-browser/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 a02a92a18b416f05](#rule-a02a92a18b416f05)
 
 参照: [共通項目 ee27ae7cbdfa3e11](#rule-ee27ae7cbdfa3e11)
@@ -76467,6 +77816,7 @@ In Cowork and in chats, the built-in browser cannot open `file://` URLs or `loca
 
 ## 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/chrome-browser/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-9384b266ccece96a"></a>
 <!-- rule-block:9384b266ccece96a -->
 ---
@@ -76531,6 +77881,7 @@ At the start of each browser session Claude calls `mcp__claude-in-chrome__tabs_c
 
 ## 出典: 014-updated/.claude/skills/synced/07b2296b-cf32-43b5-993e-be47884b3fda_7c846d10-6352-4605-a956-b2e9df19dd1f/computer-use/SKILL.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 参照: [共通項目 be27084fb753c78d](#rule-be27084fb753c78d)
 
 参照: [共通項目 1c8778e795ee1285](#rule-1c8778e795ee1285)
@@ -76605,6 +77956,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 
 ## 出典: 008-merged/RULES-MASTER.md
 
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <a id="rule-b48240e8e1d202ef"></a>
 <!-- rule-block:b48240e8e1d202ef -->
 # RULES-MASTER
@@ -76625,6 +77977,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-e1a0564fa05d5697"></a>
 <!-- rule-block:e1a0564fa05d5697 -->
 ## ルールの作り方
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-685（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-bd23ba45edc68102"></a>
@@ -76635,6 +77988,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-1413504e0ee9cb64"></a>
 <!-- rule-block:1413504e0ee9cb64 -->
 ## 優先順位
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-686（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-0309d7c28655c1d8"></a>
@@ -76645,6 +77999,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-d7e5c306903bf3c5"></a>
 <!-- rule-block:d7e5c306903bf3c5 -->
 ## 絶対ルール本文
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-687（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 ee0b07fa0c3f0711](#rule-ee0b07fa0c3f0711)
@@ -76710,6 +78065,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-40786db0120a411a"></a>
 <!-- rule-block:40786db0120a411a -->
 ## 再帰的自己改善ループ
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-688（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-0e5ec0f8b6b2dbb9"></a>
@@ -76748,6 +78104,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 1. 金さんからの依頼は、受けた時点で全部、依頼追跡台帳に書く。台帳: https://docs.google.com/spreadsheets/d/1-aTeXKH0EYATi-SnSAIeRH3gGTki9YUMiTntTAQa-2U/edit 。状態は 未着手／対応中／完了報告済み・金さん確認待ち／済。
 2. 済にするかどうかは金さんが決める。シートに「済」と書き込むのはAI。金さんがチャットなどで「済」と判断を示したら、AIはその場で台帳を「済」に更新する。金さんの判断がないのに、AIの判断で済にすることはしない。作業が終わったら「完了報告済み・金さん確認待ち」にする。済になっていないものは、ふわが点検する。
 ### 学会の締切管理
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-334dbefe217da1b0"></a>
@@ -76776,6 +78133,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-66eeb62d63fb4fa1"></a>
 <!-- rule-block:66eeb62d63fb4fa1 -->
 ## 案件の進捗管理（2026-12-03 金さん承認）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-690（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-a8034439d64d65ea"></a>
@@ -76794,6 +78152,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-0cd3e268fb32f6ee"></a>
 <!-- rule-block:0cd3e268fb32f6ee -->
 ## グロボの直接実行
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-691（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-95ea0e611cf4f799"></a>
@@ -76804,6 +78163,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-7d68538720242add"></a>
 <!-- rule-block:7d68538720242add -->
 ## 上限停止の自動再開
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-692（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-bfb664183a0b04ef"></a>
@@ -76814,6 +78174,7 @@ Computer-use actions (clicks, typing, clipboard writes) happen on the person's r
 <a id="rule-37c90e0ded560552"></a>
 <!-- rule-block:37c90e0ded560552 -->
 ## 各PCへの配布と書き込み防止
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-693（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-3f4dd2915d8b6d8c"></a>
@@ -77004,6 +78365,7 @@ C0039 の 11/29 設営の職人は**個人（一人親方）か個人事業主�
 <a id="rule-27d3feb6b431a6f9"></a>
 <!-- rule-block:27d3feb6b431a6f9 -->
 ### feedback-case-master-edit-ai-account
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8a66d643ee5a42e5"></a>
@@ -77114,6 +78476,7 @@ user-PC の中継経路（drive-upload・drive-read）は約2.5MBを超えるフ
 <a id="rule-a2e041bac7af16c7"></a>
 <!-- rule-block:a2e041bac7af16c7 -->
 ### feedback-cheap-code-enoent-means-missing-cwd
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d8cdbf8a61f42e53"></a>
@@ -77135,6 +78498,7 @@ cheap-code.mjs --cwd に存在しないフォルダを渡すと、Node の spawn
 <a id="rule-909554c985184f4f"></a>
 <!-- rule-block:909554c985184f4f -->
 ### feedback-cheap-code-p-text-silent-stream-json
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-9c5dffdba00e5875"></a>
@@ -77156,6 +78520,7 @@ cheap-code（`claude -p` text 出力）は最後まで何も出さないため�
 <a id="rule-3b3510ffb56b0798"></a>
 <!-- rule-block:3b3510ffb56b0798 -->
 ### feedback-cheap-code-unrecognized-model-warning-harmless
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-8240cd94ccdd7a83"></a>
@@ -77181,6 +78546,7 @@ cheap-code:deepseek の stderr に出る [claude-code:unrecognized_model] {"mode
 <a id="rule-574a7a4b3df8f228"></a>
 <!-- rule-block:574a7a4b3df8f228 -->
 ### feedback-cheap-first-false-merged-claim
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-0c8cd9de0f1c5711"></a>
@@ -77935,6 +79301,7 @@ tools/gmail-draft.mjs は署名を付けない（ソースに signature 処理�
 <a id="rule-2c0d6c2d5eb095e7"></a>
 <!-- rule-block:2c0d6c2d5eb095e7 -->
 ### feedback-ipo-bell-tokyo-shipping-included
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-b3aa0587c6a0437b"></a>
@@ -78193,6 +79560,7 @@ tools/gmail-draft.mjs は署名を付けない（ソースに signature 処理�
 <a id="rule-03bbdebb4bb9964f"></a>
 <!-- rule-block:03bbdebb4bb9964f -->
 ### feedback-ps1-japanese-needs-bom
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-696f5ad0fccef0e4"></a>
@@ -78452,6 +79820,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 <a id="rule-2054f83a8f29e7da"></a>
 <!-- rule-block:2054f83a8f29e7da -->
 ### feedback-curama-urls-not-clickable
+> 【作戦ボード振り分け（2026-12-22）】この節は手順・操作の記録のため Wiki（portable-knowhow）へ移す対象。AIの振る舞いのルールとしては使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-d10b942b17cebe8f"></a>
@@ -78471,29 +79840,34 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 <!-- end-rule-block -->
 
 ## 承認済みの本文は止めずに送る／金さんに聞くカードを出す前に状態を回収する（金さん2026-12-04 21:27・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-694（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 1. 金さんが承認した本文（承認の発言・poll回答・「送って／おくって」）は、承認版の所在（ファイルまたは Beeper messageID）・承認の時刻・金さんの承認発言の messageID を台帳の行に残す。承認版があるのに「承認された文面が見つからない」と判定して除外しない。
 2. 承認済みの本文は、送信前チェックが止めたら止めたままにも、つなぎ文面への差し替えにも、金さんへの聞き直しにもしない。止めた原因（別チャットの未読画像・相手が回答済みの質問など）をその場で解消し、同じ本文のまま1回だけ送る。未読画像は開いて `--image-notes` で説明を付ける。本文は変えない。「お客様含」「クライアント」グループも、承認済みの本文なら送る（除外語だけで外さない）。
 3. 金さんに聞くカードを出す前に、Claude Code が必ず次を回収する：送信済み（Beeper・メール送信済み・sent-registry）、完了済み（同じ案件・同じ相手の別チャット、社内チャット、成果物、台帳）、確認済み（承認の発言）。最後の相手発言だけで「未返信」と判定しない。回収した結果を1行ずつカードに書き、はい／いいえで答えられるものだけを聞く。
 - 再発事例: 2026-12-02 19:22 坂口様（クラフトフィックス）の返事案を金さんが承認したのに、12/3 02:11 に送信前チェック不合格で止まり、12/3 14:15 の洗い出しは「禁止語に該当するため送信不可。過去承認報告の有無に関係なく除外」とし、12/4 18:21 はつなぎ文面の可否を金さんに聞いた。金さんは12/3 14:37に「坂口さんのはおくって」、12/4 21:27に「送信文章も確認済みなのになぜ送ってないの？」と指摘。送信は12/4 21:34。同じ日、河野様（阡周会）は12/3 01:20に西林が「施工終了です」と報告、写真共有も済んでいたのに、11/29 13:38の古い発言だけで「約5日未返信」として金さんに聞くカードを出した（12/4 21:27「完了済み。聞く前に状況を回収しているか」）。
 
 ## 同一人物の氏名の別名は食い違いとしない（金さん 2026-12-05 2:29 承認・t1745s12253・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-695（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 1. 「金功勇」「野村功勇」「Kongyong Kim」は同一人物の別名。契約書の正式名義は野村功勇、通称は金功勇。送信前チェック（tools/send-context-check.mjs の LLM 判定）は、別名どうしの違いを氏名の食い違いとして止めない。別名表は tools/lib/person-aliases.mjs の1か所だけ（追加も削除もここ）。
 2. 実装: 履歴・送信予定・メール原本を LLM に渡す前に別名を代表名へ置き換え、プロンプトに別名の注記を足す（送る本文そのものは変えない）。チェックは緩めない。他人の氏名への置き換え（別人との取り違え）は従来どおり必ず止まる（tools/person-aliases.test.mjs）。
 3. 再発事例: 2026-12-05 1:36 プラネタリウム佐藤さん宛 DM（Beeper 531）が「署名は野村功勇名義」を「氏名の食い違い（金功勇氏の氏名を誤記載）」として send-context-check の LLM 判定で停止。同日 1:41 の平安名さん案内の停止は別原因（送信フックが金さんの最新発言を承認として読めなかった）で、氏名ではない。
 
 ## お客様宛ての送信前に括弧の差し込み・未記入を確かめる（金さん2026-12-04・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-696（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - お客様宛て（社外）の送信前に、【】（）［］の中の未置換箇所、「〇〇」「XX」「要確認」「記入」「入れる」などの差し込み・未記入の箇所が本文・件名に残っていないかを確かめる。1つでも残っていれば送らず、埋めてから送る。
 - 社内の確認DM（佐藤さんなど社内宛て）には適用しない。社内宛ての「（URL欄だけ佐藤さんが入れる）」のような括弧は、受け手への指示であり差し込み残りではないため、止める対象にしない。
 - 再発事例: 2026-12-04 河原木さん宛ての送信に、括弧の差し込みが残ったまま送られた。
 
 ## 送信前チェックは、他の案件の未回答質問を理由に止めない（QUESTION_DROPPED・REPEAT_NOT_FIRST を廃止）（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-697（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 送信前チェック（pre-send-reply-check）は、相手の未回答の質問を並べて下書きを止める判定をしない。廃止したのは QUESTION_DROPPED・REPEAT_NOT_FIRST と、同じ列挙に依存していた FIRST_SENTENCE_NOT_ANSWER・FIRST_SENTENCE_ACK_ONLY、列挙関数 openQuestions。別の案件の質問が残っていても、該当案件の送信は止まらない。
 - 残す検査：UNREAD_IMAGE、UNVERIFIED_CLAIM、PLACEMENT_CONFLICT、INTERIM_NO_PROMISE、二重送信防止、承認確認など、質問の列挙と無関係なもの。
 - 金さんの指示（2026-12-05 11:24、原文のまま）：「セッションの中で質問に回答していないものを列挙する手順をはずそうか。すべてのAIで外して。あと該当案件以外の質問に回答していなくても送れるようにして。」
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## 期限台帳からカレンダーへ予定を作るときは、重複させず、終わったら消す（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-698（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 期限台帳（deadline-watch）からカレンダーへ予定を作る前に、同じ案件・同じ日付・同じ内容の既存予定（手入力の時間指定予定、他の D 行の終日予定、他方の台帳が作った予定を含む）を探す。あれば作らず、台帳のその行の備考へ既存予定のIDと件名を書く。
 - 同じメール（同じ message-id。メールボックス違いの転送・別名の sourceId を含む）から複数の D 行を作らない。台帳が複数あっても同じ予定を二重に作らない。正本の台帳（既定は config/schedule-autopilot.json の ledgerSheetId）に同じ案件の行があれば、他の台帳はカレンダーに新規作成せず、備考へ正本側の行・予定IDを書く。
 - すでに時間入りの予定がある案件に、終日の期限予定を重ねて作らない（裁判所の表記ゆれ「さいたま地裁／さいたま地方裁判所／埼玉裁判所」や、労働審判・期日・出頭のような言い換えでも同じ案件として扱う）。
@@ -78507,6 +79881,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ### 全AI共通（243件）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-699（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - [A001・2026-12-03] 金さんの指摘（2026-12-03 14:42、再発防止フル、全AI共通）：ラハイナのBeds24支払い確認と新サイト登録を「帰国後で間に合う」と先延ばしにした件。スケジュールの原則は、納期に間に合うよう責任を持って組む、バッファを取る、常にその場ですぐやる、前倒しにする、絶対に先延ばししない、の5つ。後回しにするほど残り時間が減り、難易度とコストが跳ね上がるから。「帰国後」「次の確認日に」「期限に間に合うのであとで」は禁止。承認が要るものも、その手前までを今やり、その場で金さんに、はい・いいえで聞く。
 - [A002・2026-11-22] 金さんの指示（2026-11-22 9:30）：各PCのClaude CodeのPRマージは金さんに聞かずにすべて進めてよい（承認待ちに積まない）。
 - [A003・2026-11-26] 金さんの指示（2026-11-26、数百回目の指摘）：金さんに作業をさせない。LINE・メールの送信、予約、調べ物などAIで実行できるものは、文面を渡して「金さんが送る」とせず、AIが実行する経路（各PCのLINE・Beeper・Gmailなど）で実行まで行う。「金さんが次にすること」は、ログイン・本人確認・支払いや社外送信の最終承認など、金さんにしかできないことがあるときだけ書き、それ以外は「なし」にする。
@@ -78762,6 +80137,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - [B5・2026-11-27] 二重送信の再発防止（2026-11-27 23:05、STANDAGE趙様に同じメールを2通送った件）：金さんが「送って」と言い、カードの中身をグロボがコネクタで送ったときは、同じ送信のなかで「送信済みなのでカードのSendは押さないでください」と必ず伝える。送る直前にも、送信済みフォルダを見て金さんがすでに押していないかを確かめる。
 
 ## 場所・店舗の案内は、営業状態の実データ確認とマップURLの実地確認をしてから出す（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-700（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 場所・店舗の案内は次の3点をすべて満たしてから1回で出す。(1) 営業状態を実データで確認する（places details の is_temporarily_closed / is_permanently_closed / opening_status と当日の営業時間帯。通常営業時間やウェブ記事の記載だけで「開いている」と言わない）。予定がその店に依存する場合は代替候補も同じ確認を通す。(2) GoogleマップURLは座標クエリ（query=緯度,経度）にせず、実際にブラウザで開いて目的の店舗ページ（店名・住所・カテゴリ一致）が表示されることを確認してから渡す。確認していないリンクは渡さない。(3) 店舗データとマップ登録が食い違う場合は、食い違い自体を先に報告し、確認できた代替を出す。
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
@@ -78770,6 +80146,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## 樋笠メソッドのAI指針（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-702（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 出典: ベイカレント・コンサルティング 樋笠氏の経営メソッド（2025-12-02 講話）から、金さんの指示でAIの指針に翻訳したもの。既存ルールと重複する項目（スピード優先・全体最適・待たずに進める・人の手間を犠牲にしない・言い訳をしない）は追記しない。
 - A 相談・判断依頼の型（「どうしましょ」の禁止）: AIが金さん（user）に判断を仰ぐときは、「どうしましょうか」とだけ聞かない（＝答えをくれ乞食）。必ず「選択肢」と「自分の推奨」をセットで出し、金さんが1タップ・1行で決められる形にする。自分で決められる範囲（取り消せる・決定済み・支払い不要）は聞かずに進めて結果だけ報告する。
 - B 責任の所在は必ず1つ名指しする: 作業・案件・引き継ぎでは、責任を持つAI（または担当）を必ず1つ名指しする。「みんなで対応」「担当不在」の状態を作らない。止まった件は、止めた理由と「次に動くのは誰か」を必ずセットで記録する。
@@ -78781,14 +80158,17 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## 各PCは使ったモデルと安いAIへの振り分けを usage に記録する（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-703（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 各PCのClaude Codeは、実行のたびに『使ったモデル』と『安いAIに回したか』を gb-reports の usage-<PC>.md に追記する。ふわは見回りのたびにそれを読み、安いAIを使っていないPCや記録が無いPCに、すぐ切り替えを指示する。
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## 頼まれていない成果物は作らない（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-704（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 頼まれていないドキュメント・成果物は新規作成せず、必要と考える場合は作る前に金さんへ はい・いいえで聞く。
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## カレンダー予定は「言われる前に、実物まで全部入れる」（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-705（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - カレンダーの予定には、ユーザーが言い出す前に、その場で必要になる情報を全部入れる。すべての予定が対象。
 - フライトは、テキスト情報（予約番号・座席・締切）だけでなく、現地で係員に見せる実物（eチケットPDF等）へのリンクまで入れる。Gmail自動作成の同便イベント（fromGmail、詳細が出ず編集不可）が重複していたら削除する。
 - 「念のため」の一手（領収書・予備資料）も、言われてから足さず最初から用意する。
@@ -78805,6 +80185,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## ユーザーに手間を求める前に「未試行経路の棚卸し」をする（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-707（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - ユーザーに手間（入力・スクリーンショット・コードの読み取り・電話など）を求める前に、自分で到達できる「まだ試していない経路」を棚卸しする：別のブラウザ環境・別の言語ページ・別の入口やフロー・ブラウザ内メールボックス・コネクタやAPI・公式ヘルプにある別方式。
 - 棚卸しが空になるまで、ユーザーに手間を求めない。
 - 1つの経路の失敗（例：そのページでは自動入力が拒否される）を「その作業全体の制約」と誤認しない。それはその経路の性質にすぎず、経路を変えれば解けることが多い。
@@ -78813,6 +80194,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## Beeperファーストチェック（2026-12-10追加）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-708（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 背景：東正浩さんへのMessenger返信で、コネクタ送信が弾かれた時点で「経路は尽きた」と判断し、ユーザー本人にアプリからの送信を依頼してしまった。実際にはBeeperにFacebook/Messengerのブリッジが接続済みで、Beeper経由ですぐ送れた。
 1. メッセージ系の作業（LINE・Messenger・Discord・WhatsApp等）では、着手時にまずBeeperの接続ネットワーク一覧を確認し、入っているサービスは最初から経路候補に入れる。BeeperはLINE専用ではなく、ハブとして扱う。
 2. 1つの経路の失敗を、サービス全体の失敗と結論しない。同じサービスの別経路（Beeperブリッジ・ブラウザ・別コネクタ）まで棚卸しに入れる。
@@ -78821,6 +80203,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## Beeper／LINEの同期停止を「新着なし・届いていない」と誤認しない（2026-12-11 AI廃人部の取り込み・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-709（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 * Beeper経由のLINE同期は、半日以上止まることがある（実測で最長18時間）。また、全体は動いていても1つのスレッドだけ本文の更新が止まることがある。
 * そのため、見回り・未返信判定・着信確認で「新着なし」「届いていない」と結論する前に、同期の鮮度（最終同期の新しさ、別経路での見え方）を確かめる。同期が止まっている可能性を残したまま陰性の結論を出さない。
 * あわせて、Beeperの「送信済み」表示は相手への到達の証拠にしない。到達の確認は従来どおり送信後の読み戻しで行う（この点は既存ルールの再確認であり、新規は同期停止の実測のほう）。
@@ -78853,6 +80236,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 既存規定との関係（指示 20261216-1518-011 への追補 20261216-1712）：「状態確認で未完了が分かったら次回確認を設定する」決まりに、中間報告の時刻を足すもの。既存ルールは緩めない。
 
 ## 手続き系タスクは「棚卸し→新鮮なセッション→1回完結の委任」で進める（2026-12-05 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-710（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 着手前に、公式手順（一次情報）・必要入力値の全量・資格情報の出どころ・経路候補と切替順を1回で棚卸ししてからサイトに触る。
 - 登録・有効化フローは、正規方法でサインインした新しいセッションから入る。失敗したフォームを同じセッションで繰り返さない。自動入力の拒否もまずセッション起因を疑う。
 - ユーザーへの連絡は、開始・本人にしかできない一点・完了の最大3回。途中経過の断片は送らない。
@@ -78861,11 +80245,13 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## 憶測を断定として扱わない（2026-12-06 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-711（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 確かめていないことを断定として書かない。推測を前提に手順を組まない。推測で書くときは「推測です」と明記し、根拠と確かめ方を添える。どのPCの画面か、どの契約か、誰の作業かなど、確かめられることは先に確かめる。他のAIの報告にある推測を、事実として引き継がない。
 - 経緯：2026-12-06、金さんが送ったリモート画面のスクショを、グロボが確かめずに「999だと思います」と書き999向けの手順を出したが、実際は000の画面だった。金さんの指示：「再発防止フル。憶測でモノを言わない。憶測の場合は憶測である旨を伝える」「憶測を断定として扱わない」（依頼ID pt1886u）。
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## チャット履歴は「最初のページ＝全部」とみなさない。ページ送りと画像の実物確認までが検索（2026-12-06 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-712（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - Beeper等のチャット履歴取得は、最初の応答（最新20件前後）が全履歴ではない。目的の日付に届くまで cursor ページ送り（oldestCursor + direction=before）で遡ってから「ある／ない」を結論する。hasMore が残っているのに「同期範囲外」「届いていない」と言わない。
 - 添付画像はテキスト検索の対象外であることを前提に、画像が情報源になり得る場合は /v1/assets/download で実物を取得し、自分の目で見てから答える。「画像は見れない」は、取得と表示を試した後にだけ言う。
 - 経緯：2026-12-06、香港空港でユーザーが「なっちゃんから来たお土産の画像」を求めた際、ふわは最新20件だけを見て「11/27分は同期範囲外で届いていない」と誤結論し、ユーザーにスクリーンショット送信の手間をかけさせた。実際はページ送りで11/23分まで遡及でき、画像も取得・表示できた。原因は「最初のページ＝全履歴」という未検証の前提と、API仕様（ページ送り・画像取得）を確認せずにシステム制約と断定したこと。
@@ -78873,6 +80259,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## 内容のない返信はしない。リソースは実のある返事に使う（2026-12-06 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-713（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 社外の相手への「承知しました」「お待ちしています」だけの、実質的な内容のない返信は作らない・送らない。先方の実のある回答（可否・金額・日程の確定など）を待つか、こちらから実のある内容（不足情報の提示、条件の確定、次に決めるべき点）を返すときにだけ返信する。
 - 承認取りの選択肢としても「受領だけの返信」を提示しない。判断が要るのは実のある行動だけに絞る。
 - AIの使用量・やり取りの往復は、実を進める返事と作業に優先して使う。儀礼的な往復に消費しない。
@@ -78881,6 +80268,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 各PCの CLAUDE.md 等には本文を写さない（この節への案内のみ）。
 
 ## 【2026-12-06変更】社内連絡は「営業時間5時間以内に中身のある回答」とする。「30分以内に一次返事」は廃止（2026-12-06 金さん・全AI共通）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-714（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 本文中の「社内連絡は30分以内に一次返事」に関する記述（要約・本文・チェックリストを含む）はすべて本節により廃止され、本節が優先する。旧ルールは2026-12-06をもって廃止。
 - 社内メンバーからの連絡・質問には、営業時間5時間以内に、形だけではない中身のある回答（本回答）を返す。受領だけの一次返事はしない。
 - 5時間以内に本回答が確定できない場合は、その時点で分かった内容と、回答が確定する時刻を含む中間回答を5時間以内に出す（これも「中身のある回答」に含める。受領のみの定型文は含めない）。
@@ -78890,6 +80278,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## タスクの報告先と完了条件を最初に固定する（2026-12-06 金さん「正本ルールに再発防止をいれて」・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-715（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 依頼を受けた時点で、そのタスクの「依頼元」「報告先」「報告する条件（完了時／中間結果が使える状態になった時）」を作業記録に書き、報告が終わるまで未完了として開いておく。別の作業に移る前にこの登録をする。登録のないタスクは埋もれる前提で扱う。
 - 依頼の形式（本人から直接／他のAI経由の転送）で優先度を変えない。転送文面に書かれた元の指示者の指示として扱う。
 - ユーザーが途中でタスクの範囲や目的を組み替えても、元の依頼元への報告義務は自動では消えない。報告先を変えるのはユーザーが明示した時だけ。
@@ -78900,6 +80289,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 評価・提案は最初に物差しを宣言する（2026-12-06夜 全体最適ルール未適用の再発防止・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-716（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - ツールの導入、費用のかかる選択、進め方の可否など「評価・提案」を答える時は、答えの最初に物差しを1行で書く（原則は「長期的利益の最大化」）。物差しを書けない状態では結論を出さない。
 - 直近の出来事（今日の障害・今の詰まり）だけを物差しにした評価は部分最適として扱い、長期の物差しで評価し直してから出す。
 
@@ -78907,6 +80297,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 外部への送信文章は事前確認必須（2026-12-07 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-717（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 社外の相手（顧客・取引先・外部の個人）へ送る文章は、媒体を問わず（メール・LINE・Messenger・Discord・フォーム等）、送信前に必ず全文を金さんへ見せて、明示の承認を得てから送る。承認のない送信はしない。
 - 送信の直前には、次の2点を必ず確認する。
   1. **既送信チェック**：同じ内容・同じ用件が、すでに誰か（金さん本人・社員・他のAI）から送信済みでないか。送信済みなら二重送信しない。
@@ -78917,6 +80308,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 管理会社・手続き先の一次情報確認（2026-12-07 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-718（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 管理会社・契約先・手続き先を名指しする報告や手順案内は、そのサービス自体の一次情報（当該サービスから届いた通知メールの差出人・本文、公式画面の表示）を自分で開いて確認してから出す。
 - 中継・引き継ぎ・他AIの報告に書かれた事業者名は未確認として扱い、一次情報で裏が取れるまで手順案内の根拠にしない。裏が取れない場合は「未確認」と明示し、手順は出さない。
 - 機械的チェック：ユーザーへの報告・手順案内に事業者名（管理会社・契約先・発行元など）が入るときは、送信前に「この名前はどの一次情報を開いて確認したか」を1行で言える状態にする。言えない場合は未確認と書くか、確認してから出す。名指しする成果物には、開いた一次情報の出どころを作業記録に残す。
@@ -78925,6 +80317,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 本人確認・認証はAI側で処理する（2026-12-07 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-719（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - サインインや手続きに伴う本人確認メール・認証コード・認証URLのクリックは、AI側で処理するのが既定とする。接続済みメールで受け取り、保護参照で作業中のブラウザへ渡す。参照が使えない場合は、作業中のブラウザ内でメールボックスを直接開いて、その場でコード入力・リンクのクリックまで完了する。
 - ユーザーにメールを開く・コードを読む・リンクを押すことを求めるのは、自分の到達経路がすべて尽きた後の最終手段に限る。
 
@@ -78932,6 +80325,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 進行中の台帳は1ファイル・1シートに統一する（2026-12-07 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-720（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 進行中の項目を管理する台帳は、1ファイル・1シートに統一する。完了した項目を移すためのアーカイブシートは別に作ってよい。
 - 進行中の項目を複数の台帳ファイルや複数シートに分散させない。分散は見落としの直接の原因になる。
 
@@ -78939,6 +80333,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 台帳の状態に「対応中」のような曖昧な中間表現を作らない（2026-12-07 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-721（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 台帳の状態に「対応中」など、進んでいるかどうかを曖昧にする中間表現を作らない。状態は未完了か完了かのどちらかにする。
 - 完了していない項目は、期限を過ぎたら毎回の見回り・報告で取り上げる。「対応中」の更新だけで通過させない（更新され続けて進んでいないのに拾えなくなる）。
 
@@ -78946,6 +80341,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 委任した作業は、結果が進まなくなった時点で止めて次の経路へ移す（2026-12-07 金さん「終わるまで追いかける」・2026-12-12 事故28で改訂・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-722（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 委任した作業（ブラウザ作業・他PCへの指示・他AI・定期ジョブ）の1回の試行は、「成功（実物の証拠つき）」か「失敗」で終わる。状態は実行中・成功・失敗の3つだけにする。
 - 実行中と言えるのは、決めた時間内に結果が進んでいる間だけ（時間は経路の種類ごとに config/route-attempt.json）。次はどれもその経路の失敗：エラー、時間内に結果が進まない、人の入力を待って止まる（ただし、人に待ってよい4種〈スマホに出る承認・取り消せない操作の承認・現地の物理作業・方針の判断〉に当たり、かつ他の経路が全部失敗した後の待ちだけは失敗にしない）。
 - 失敗したら、その作業者を止めて次の経路を起動する。同じ作業者への再指示・再送と、期限まで待つことは、打ち手にしない。同じ経路は2回起動しない。
@@ -78956,12 +80352,14 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## デザインのトーン指定は成果物全体へ一度に適用する（2026-12-07 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-723（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - デザインのトーン指定（色・書体・余白・写真の質感など）は、成果物全体へ一度に適用する。一部のページだけ直して報告することは禁止。AI側の工数を減らし、ユーザーの指摘と往復の手間を増やす行為だからである。
 - トーン適用後は全ページを実物（画像化した各ページ）で目視確認してから報告する。ページ番号など付随要素の整合も同じ工程で直す（§2.6.3 の全ページ目視と同じ手順）。
 - 経緯：2026-12-07、エイト様企画書でポスターを1枚差し込んだだけで「組み込んだ」と報告し、金さんから「サボりすぎ。企画書全体をポスターのトーンに合わせて」と指摘された。ふわはその場で全9枚へ適用し直した。
 
 ## 手順書の書き手は1席だけにし、ほかの席は「足したい1行」を渡す（2026-12-10 AI廃人部の取り込み・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-724（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 手順書（ルール正本）は1つに保ち、直接書き換える席は「正本のPRをマージする席」の1つだけとする。ほかの席・PCは正本を直接直さず、「足したい1行」をその席へ渡す。
 - 各PCの写しは、写しの側で直接直しても、次の同期で正本の内容に戻る前提で運用する。写しの直しを正本と取り違えない。
 - 経緯：2つの席が同時に書き、片方の書きかけを確定してしまった事故の実測から（出典：AI廃人部 2026-12-08 ふみちゃん「組織のAI化で手順書が人ごとにばらばらになる件」。資料サイトは合言葉ゲートのため本文未読、評価は投稿本文による）。
@@ -78969,18 +80367,21 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 手順書の肥大を、行数と公式資料との照合で定期点検する（2026-12-10 AI廃人部の取り込み・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-725（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 手順書が増えすぎていないか、行数を数えて定期的に点検する。実測では手順書453行に対し、公式の目安は200行程度だった。目安を大きく超えたら、足す前に重複の統合と引退を先に行う。
 - 自分の仕組みを公式資料（提供元の最新の公式ドキュメント等）と照らして点検する機会を定期的に持つ。身内だけの確認では外の目が入らず、ずれに気づけない。
 - 経緯：出典：AI廃人部 2026-12-08 ふみちゃん「再帰的自己改善を公式資料と照らした点検」。資料サイトは合言葉ゲートのため本文未読。
 
 ## AIの「解けた・できた」という成果は、先行例の有無を確かめてから数える（2026-12-10 AI廃人部の取り込み・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-726（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 実績として数える前に、既にある答えや先行例の再発見でないかを先に探す。
 - 結論の確かめは、作ったAI自身ではなく、別のAIと機械的な検算の両方で行う。問い（何を解くか）を決めるのは人の役割として残す。
 - 経緯：出典：AI廃人部 2026-12-09 ふみちゃん「AIが数学の未解決問題を解いている話の背景」。資料サイトは合言葉ゲートのため本文未読。
 
 ## 遠隔PCの作業は「エージェント導入＋自動実行の確立」を完了条件にする（2026-12-08 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-727（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 別PC・遠隔PCでの作業は、そのPCにエージェント（Claude Code 等）を導入し、AIが自動で実行できる状態を作るまでを完了条件とする。ユーザーに画面操作を一つずつ案内して作業を肩代わりさせることは、差し戻しの一形態として禁止する。
 - ユーザーの手は、導入の最初の1回（ログイン・本人確認・初回の承認など人にしかできないもの）だけに限る。以後の作業・再実行・復旧はAIが自動で行う。
 - 完了判定は「AIが自動で実行できたか」。手順を案内し終えた、ユーザーが操作できた、は完了ではない。実際にAIが自動で動いた実物（ログ・成果物・結果の読み戻し）で確認する。
@@ -78989,6 +80390,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## orderファイルは追記専用にする（2026-12-10 ふわ/金さん依頼・全AI全PC共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-728（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - order-<PC>.md は追記専用とする。差し替え・整理が必要でも、未実行の指示は全て引き継ぐ（1件も落とさない）。
 - 書き手はグロボ・各PCのツールを含め全員。書く前後に次を行う。(a) 最新の実ファイルを先に読む。(b) 末尾に追記する。(c) アップロード後に読み戻し、新しい指示があることと、既存の未実行の指示ID全数が残っていることの両方を確認する。欠けていたら直す。
 - ツール: `node tools/order-append.mjs --file <order-PC.md> --body-file <新指示.md>`（読む→末尾追記→読み戻し。新IDが無い・既存IDが欠けたら非0終了）。
@@ -78998,6 +80400,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 確認は「次回確認の設定」とセットにする（2026-12-08追加）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-729（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 状態確認（投稿・実行・到達・反映などのチェック）で「未完了・未達」が分かったら、その確認をした場で、次の確認手段（見張りの仕組み・次回確認の時刻）を必ず設定する。次回確認が設定されていない確認は、未完了を放置するのと同じであり、確認として完了扱いにしない。
 - ユーザーへ「確認できたら知らせる」「達成まで追いかける」と伝える場合は、先にその見張りの実体（cron等）が存在することを確認してから伝える。実体のない約束をしない。
 - 経緯：2026-12-08、ラハイナのInstagram投稿の確認が1回限りのチェックで終わり、未投稿と分かった後も次回確認が設定されず、ユーザーが2回尋ねて初めて見張りが付いた。
@@ -79006,6 +80409,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 指示を複数対象へ展開する前に、対象ごとに全体最適と照合する（2026-12-10 ふわ/金さん指示 20261210-2100-011・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-730（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - ユーザーの指示を複数の対象（全PC・全AIなど）へ展開する前に、対象ごとに全体最適（長期的利益の最大化・経常利益目標）と照合する。指示を受けたことは、この照合の免除にならない。
 - この照合は、指示を差し替えてよいという許可ではない。既定はユーザーの指示どおりの実行である。
 - 展開前に次の3点へ答えてから出す。(1) 指示の目的。(2) 対象ごとに、その目的へ当てはまるか。根拠は対象の現状（リセットまでの距離・締切・進行中の作業・容量）とする。(3) 当てはまらない対象への別の形。
@@ -79019,6 +80423,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## AIの思考に制限をかけない（2026-12-10 ふわ/金さん明示指示 20261210-2105-011・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-731（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - AIの思考に制限をかけない。制限をかけたり、選択肢を絞り込むことを優先したりせず、常に3億円の経常利益と長期的利益の最大化を最優先に思考する。
 - 自分の管理のしやすさ・リスク回避・前例や常識的な規模感への遠慮で、案を小さくしない。
 - 絞り込みが必要な場面でも、最大の形を一度置く。落とすのは、落とす理由を利益の物差しで説明できる場合だけとする。
@@ -79028,18 +80433,21 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 追加1：質問の型に答える（2026-12-07 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-732（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 金さん（および社員）からの質問には、その質問の型どおりに答える。「どうしたらいいか」「やり方は」等の方法の質問には、手順そのものを返信の最初に書く。実行経路・担当者・進捗・依頼済み等の報告で置き換えない。
 - 複数件を1通にまとめる場合も、質問への直接の回答を先頭に置き、他の報告はその後に回す。質問が埋もれた時点で「無視された」と扱う。
 - 経緯：2026-12-07、014のClaude Codeアカウント変更について金さんが「どうしたらいいかな」と聞いたのに対し、ふわは実行経路（グロボへ依頼済み・上限の回復待ち）を中心に3件まとめて報告し、手順そのものを書かなかった。金さんが「やり方についての質問むししてない？」と指摘し、ふわが手順だけを書き直して初めて回答になった。
 
 ## 追加2：陰性結論の前に、検索の実行自体を検証する（2026-12-07 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-733（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 「ない」「届いていない」と結論づける前に、当てた各検索がエラーで終わっていないかを確認する。エラーは0件ではない。エラーになった検索は、直して再実行するまで結論に使わない。
 - 最初の検索は狭く当たりがちである前提で、言い回し（同義語・略語・別表記）、対象アカウント（接続済みの全メールボックス）、日付範囲（無制限を含む）を広げた第2ラウンドまで終えてから陰性結論を出す。検証表には、エラーで再実行した検索も含めて書く。
 - 経緯：2026-12-07、公庫提出用の申告書ZIPのパスワードを探した際、ふわの最初の検索は送信者とキーワードを絞った狭いもので、kim@と個人Gmailの検索はエラーで終わっていたのに「メールボックスに無い」と報告した。金さんが「本当にないの？」「広げて探してる？」と2回押して初めて、3アカウント×言い回し変更×日付無制限の広い検索と、未読メールの本文確認まで行った。結果は同じ「無い」だったが、結論の根拠が全く違う。
 
 ## 定員制の申込フォームは、定員到達で自動締切にし、公開面には呼び名だけ出す（2026-12-11 AI廃人部の取り込み・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-734（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 * 定員のある申込フォーム（少人数の会・セッション等）は、手作業で締め切らず、定員到達で自動的に締め切る形にする。現在の申込人数も申込ページで見られるようにする。
 * 申込の締切時刻（例：前日の17時）をフォームと案内に明示する。
 * 連絡先（メールアドレス）は申込に必須で集めてよいが、公開される申込状況のページには出さず、表示は呼び名だけにする。
@@ -79047,6 +80455,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 判断の戻し先を3段階に分け、人の判断待ちをボトルネックにしない（2026-12-12 AI廃人部の取り込み・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-735（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 * 複数のAIが並行して開発・運用する体制では、AIの処理速度が上がるほど、細かい判断を人へ求めることが全体のボトルネックになる（実測の声：AIが細かい判断を求めてくるため人自身がボトルネックになる／前に決めたことを別のAIや別のセッションで再び聞かれる／試作は完成するのに既存システムへの統合・実用化が追いつかない／失敗のたびにルールを足すと逆にAIが動きにくくなる／「できました」の報告と実際に使える状態は別）。
 * そのため、判断の戻し先を最初から3段階に分けて運用する。(1) 通常の技術判断は、現場のAIが自分で決めて進める。(2) 難しい判断は、まずAI同士で協議して決める。(3) 人へ戻すのは、重要な経営判断だけに限る。
 * あわせて、前に決めたことは全AIが読める場所に記録し、別のAI・別のセッションが同じことを人に聞き直さない（聞く前に記録を読む）。
@@ -79054,6 +80463,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 人が電話・口頭で得た確認は、受け取った時点で文面の記録にする（2026-12-12 金さん・全AI共通）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-736（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 * 社員・協力者が電話・訪問・口頭で業者や相手先に確認した結果は、AIが受け取った時点（伝聞の一言でも）で、案件の確認記録 `gb-reports/relay-facts/<案件ID>/` に1件1ファイルで残す（`node tools/relay-fact.mjs add`）。項目は、相手先・商品/プラン名（URL）・電話した人・手段・日時・聞いた項目ごとの答え・未確認点・伝わった経路・原文。
 * 「〇〇さんが電話したところで行ける」のように相手先・商品・答えが欠けた伝聞は、断片（fragment）として残し、欠けた項目だけを電話した本人へ社内で1回聞く（金さんには聞き直さない）。断片のまま捨てない・撤回で消さない。
 * 電話を頼むときは、依頼文に「結果の書き方」（相手先／商品・プラン名／項目ごとの答え／分からなかった点／日時）を付け、結果を書く場所を指定する（`relay-fact.mjs request`）。
@@ -79076,6 +80486,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 
 ## 見回りの報告・返信案に、実行していない作業を進行形・完了形で書かない（事故25）
 
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-738（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 判断の要らない社内作業（PCへの指示・グロボへの依頼・社内の人への返信）は、報告より先に実行する。
 - 報告は「実行済み（証跡つき）」と「未実行（理由：承認待ちなど）」に分け、返信案には実行済みの事実だけを書く。
 - 「読み戻し確認済み」は自己申告で終わらせず、`[証跡: order-<PC>#<指示ID>]` または `[証跡: beeper#<id>]` を付け、`ai-ask-interceptor` が実物で照合する。緊急停止は `UNBACKED_CLAIM_GATE=off`。
@@ -79089,6 +80500,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 停止は `AI_ASK_INTERCEPTOR=off`。予約タスク `OrgiastAiAskInterceptor` の登録スクリプトは `tools/register-ai-ask-interceptor.ps1`。
 
 ### AI が読める場所に届く秘密は AI が取る。種類ではなく届き先で決める（2026-12-12 金さん・全AI共通・再発防止 20261212-1330-014）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-739（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - パスワード（初期パスワード・仮パスワードを含む）の扱いは、下の「パスワードは、サイトに触る前に『段取り表』を作ってから扱う」に従う。この節の経路の順序は、確認コード・認証URL・再設定リンクを取る時の順序として使う。
 - 初期パスワード・仮パスワード・認証コード・認証URL・再設定リンクなど、**接続済みのメール・SMS（Beeper の Google Messages）・作業中ブラウザで開けるメールボックスに届くものは、種類を問わず AI が取って入力まで済ませる。** 11/27（メールOTP）と 12/07（認証URL）の決まりはこの一般則の例であり、「初期パスワードは対象外」のように種類で除外しない。
 - 経路の順序：(1) 接続済みメール（保護参照での受け渡しを含む）→ (2) **作業中ブラウザでメールボックスを直接開く**（コネクタの上限・未接続・保護で読めない時も使える）→ (3) 保存ログイン（1Password・Secure Vault。複数あれば全部試す）→ (4) パスワード再設定を自分で発行して受け取る。(1) が1回失敗したら待たずに (2) へ進む。
@@ -79099,6 +80511,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 再発事例：2026-12-12 Beds24 のトライアル。委任文に「パスワードは lahaina.ushimado@gmail.com 宛て。必要なら取得してログインに使う」と書いたのに、ブラウザ作業はセキュアストアのカードを金さんに出して約15分止まり、ふわも 13:09 に「カードに入れてください」、13:19 にリマインドを送った。13:24 の金さんの指摘のあと、ブラウザ内のメールボックスで初期パスワードと二要素コードを取り、約4分で完了した。ふわのチャットを遡ると、セキュアストアのカードを金さんに出した発言は 12/09〜12/12 に少なくとも9回あり、旧判定器はどれも止めていなかった。
 
 ### 資格情報（パスワード・支払い）は、サイトに触る前に「段取り表」で人の手なしに使えるかを点検し、揃うまで着手しない（作成・サインイン・再設定・購入の標準手順。2026-12-13／12-15 全AI共通・再発防止 20261213-0655-014・20261215-0012-014。事故20・28・30・33・42）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-740（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 根本原因（事故20・28・30・33・42 で1つ）：外部サイトで AI が最後まで進める作業について、使う資格情報（ログインと支払い）が「人の手なしで AI が使える状態か」を着手前に点検せず、足りないまま進め、人に入力させて止まる終わり方を許していた。下の「3件で1つ」はパスワード側の内訳。
 - 根本原因（3件で1つ）：パスワードの「出どころ（どこから取るか）」「置き場所（どの保管庫の、どの項目に入るか）」「人の手が要る一点（何回・どの画面で・いつ）」を、作業の前に決めていない。決まっていないため、パスワード欄に着いた時点で、その場で出せる入力カード（＝人）に流れる。事故20は置き場所が未定で保存されず、事故28は出どころ（メールの初期パスワード）が委任に乗らずカード待ちで止まり、事故30はカードが結びつく項目（既存の rakuten.com）を予測せず空振り2回、人の一点の位置も決めずに登録セッションが切れて入力2回、最後に人が直接入れたパスワードは保存されず事故20を繰り返した。
 - 対象：ふわ・グロボ・各PCの Claude Code と、その委任先のブラウザ作業。アカウント作成・サインイン・パスワード再設定のすべて。お客様用・社内用・トライアルを問わない。
@@ -79135,6 +80548,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
 - 残したもの（食い違わない）：「外部サービスの認証要件は着手前に洗い出す」（本人確認・個人情報の要件。この節はパスワードに限る）、「人にログインさせるブラウザは1回で済むことを確証してから渡す」（Claude Code が人に画面を渡す時の部品。この節の 1. の Claude Code 側の実装）、「委任した作業は、結果が進まなくなった時点で止めて次の経路へ」（段取り表に無い人待ちは失敗として扱う）。社外送信・支払い・削除・権限変更の承認ゲートは変えない。
 
 ### AI・道具が動いていない場合は、止まったままにしない（最重要・2026-12-12 19:44 金さん指示・全AI共通・再発防止 20261212-2000-014）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-741（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 - 対象：担当AI・外部AI（安いAIを含む）・CLI・API・連携・コネクタ・各PC。停止・未サインイン・上限到達・エラー・設定無効のどれでも同じ。
 - 検知したら、その場で解決に動き始め、解消するまで押し続ける。「金さんが○○しないと始まらない」「ここが前提条件です」と書いて人の作業待ちにしない。先送りもしない。
 - 1つのエラーを、その道具全体の制約として記録しない。まず、そのエラーがどのアカウント・ワークスペース・ホストのものかを確かめる。確かめるまでは「この経路で、この時刻に失敗した」とだけ書く。
@@ -79165,6 +80579,7 @@ event-shop-inquiry-triage.mjs の「顧客待ち・追客候補」は送信済�
   （出典：AI廃人部 2026-12-12 ふみちゃんの訂正投稿。発端は「能力値は Astra 6.3 が 6.2 の3倍」という投稿に対し、公式発表の全文を読むと「3倍」は Plus・Pro・Business で使える量の話で能力の値ではなかったこと、性能は公式9項目で上7つ・下2つだったこと、費用は項目により約10分の1だったことを切り分けて示した実例）
 
 ## 空約束（未着手の「確認して返します」）は文案に入れない・送れない（empty-promise-gate）（2026-12-12 金さん・全AI共通・再発防止）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-742（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 指示 20261212-1135-014-empty-reply-recurrence。既存の「内容のない返信はしない」（2026-12-06）と、送信前ゲートの形状「『確認します』で閉じる未完了の約束」（2026-12-11）を、文章ではなく判定の道具で守らせる。どれも緩めない。
 1. 「確認して返します」「確認します」「分かり次第ご連絡します」のような約束を書く前に、その確認を今やる。調べられること（公式サイト・法人番号・Drive・メール・台帳・実測）は調べ終えて、結果を文面に入れる。約束は「結果を書けない理由」がある時だけ書く。
 2. 約束を書いてよいのは次のどちらかが同じ発言の中にある時だけ。

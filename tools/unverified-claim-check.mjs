@@ -3,6 +3,7 @@
 // 使い方: node tools/unverified-claim-check.mjs --file <報告・委任文・下書き>。pass は exit 0、差し戻しは exit 2。
 import fs from 'node:fs';
 import { isEntry } from './is-entry.mjs';
+import { judge as judgeCapabilityDenial } from './lib/capability-denial-check.mjs';
 
 export const REJECT_NOTE = '確かめずに答えると、誤りを見つけて直す手間をユーザーに押しつけます（ユーザーの負担を軽視する重大な誤り）。金さんには出さず、実物で確かめてから出し直す。';
 
@@ -75,8 +76,12 @@ export function main(argv = process.argv.slice(2), io = {}) {
   const i = argv.indexOf('--file');
   if (i < 0 || !argv[i + 1]) throw new Error('--file <path> が必要です');
   const r = judge(fs.readFileSync(argv[i + 1], 'utf8'));
-  if (r.verdict === 'pass') { (io.stdout || console.log)('確かめずに断定: なし（合格）'); return 0; }
-  (io.stderr || console.error)(`[UNVERIFIED-CLAIM] 差し戻し: ${r.note}\n` + r.reasons.map(x => `- ${x}`).join('\n'));
+  const capability = judgeCapabilityDenial(fs.readFileSync(argv[i + 1], 'utf8'));
+  if (r.verdict === 'pass' && capability.verdict === 'pass') { (io.stdout || console.log)('確かめずに断定: なし（合格）'); return 0; }
+  const blocks = [];
+  if (r.verdict === 'rejected') blocks.push(`[UNVERIFIED-CLAIM] 差し戻し: ${r.note}\n` + r.reasons.map(x => `- ${x}`).join('\n'));
+  if (capability.verdict === 'rejected') blocks.push('[CAPABILITY-DENIAL]\n' + capability.reasons.map(x => `- ${x}`).join('\n'));
+  (io.stderr || console.error)(blocks.join('\n'));
   return 2;
 }
 if (isEntry(import.meta.url)) {

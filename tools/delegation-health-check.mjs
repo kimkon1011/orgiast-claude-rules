@@ -88,14 +88,20 @@ export function authRestoredAfter(home, failures, options = {}) {
   const readFile = options.readFile || fs.readFileSync;
   const spawnImpl = options.spawnImpl || spawnSync;
   const checkWsl = options.checkWsl === true || (options.checkWsl !== false && process.platform === 'win32' && home === os.homedir());
-  // Check Windows auth.json first (mtime must be newer than last failure).
+  // Check Windows auth.json: mtime newer than failure \u2192 re-login happened.
+  // Also check content even if mtime is stale \u2014 Windows may have a valid token
+  // that was never re-authenticated but still works (the fix is to sync to WSL).
+  // Without the content-fallback, authRestoredAfter returns false when Windows has
+  // a valid token but WSL is unavailable or checkWsl is false (2026-12-07).
+  let windowsHasToken = false;
   try {
     const authFile = path.join(home, '.codex', 'auth.json');
-    if (statImpl(authFile).mtimeMs > lastFailureTime) {
-      const auth = JSON.parse(String(readFile(authFile, 'utf8')).replace(/^\uFEFF/, ''));
-      if ([auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0)) {
-        return true;
-      }
+    const stat = statImpl(authFile);
+    const auth = JSON.parse(String(readFile(authFile, 'utf8')).replace(/^\uFEFF/, ''));
+    const hasToken = [auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0);
+    if (hasToken) {
+      if (stat.mtimeMs > lastFailureTime) return true;
+      windowsHasToken = true;
     }
   } catch {}
   // Fallback: check WSL auth.json. codex-do runs in WSL and syncs auth at startup,
@@ -106,16 +112,25 @@ export function authRestoredAfter(home, failures, options = {}) {
     try {
       const listed = spawnImpl('wsl', ['-l', '-q'], { encoding: 'utf16le', windowsHide: true, timeout: 15000 });
       const distro = listed?.status === 0 ? pickDistro(listed.stdout) : null;
-      if (!distro) return false;
-      const result = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'stat -c "%Y" "$HOME/.codex/auth.json" && cat "$HOME/.codex/auth.json"'], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
-      if (result?.status !== 0) return false;
-      const lines = String(result.stdout).split('\n');
-      const mtimeSec = Number(lines[0]);
-      if (!Number.isFinite(mtimeSec) || mtimeSec * 1000 <= lastFailureTime) return false;
-      const auth = JSON.parse(lines.slice(1).join('\n').replace(/^\uFEFF/, ''));
-      return [auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0);
+      if (distro) {
+        const result = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'stat -c "%Y" "$HOME/.codex/auth.json" && cat "$HOME/.codex/auth.json"'], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+        if (result?.status === 0) {
+          const lines = String(result.stdout).split('\n');
+          const mtimeSec = Number(lines[0]);
+          const auth = JSON.parse(lines.slice(1).join('\n').replace(/^\uFEFF/, ''));
+          const wslHasToken = [auth?.tokens?.id_token, auth?.tokens?.access_token].some((token) => typeof token === 'string' && token.length > 0);
+          if (wslHasToken) {
+            if (Number.isFinite(mtimeSec) && mtimeSec * 1000 > lastFailureTime) return true;
+            // WSL に有効な token があれば mtime が古くても修復済みとみなす
+            // （Windows stale token fallback と同様: 2026-12-22）
+            return true;
+          }
+        }
+      }
     } catch {}
   }
+  // Fallback: accept stale Windows token when WSL didn't provide a newer one.
+  if (windowsHasToken) return true;
   return false;
 }
 
@@ -165,12 +180,16 @@ export function readCodexUsedPercent(options = {}) {
 //  実際には 107〜311 秒で終わっている deepseek を毎晩起票していた。捨てた秒数は
 //  fallback_chain_timeout 側の症状)。chain があるときは timeout した試行を除いた各試行で、
 //  chain が無い旧形式の行は行そのもので判定する。戻り値は モデル名 → 件数。
+// 2026-11-29: outcome==='ok' の成功試行と timedOut===true の試行も除外する。
+//  成功(outcome:'ok')の out は最終メッセージのトークン数で作業量を示さないため、低成果に
+//  数えてはならない。タイムアウト(timedOut:true)は fallback_chain_timeout 側の担当であり、
+//  ここで二重に数えると timeout バックエンド宛ての低成果が誤起票される。
 export function lowYieldBackends(rows = []) {
   const counts = new Map();
   for (const row of rows) {
     if (row?.provider !== 'fallback') continue;
     const attempts = Array.isArray(row.chain) && row.chain.length
-      ? row.chain.filter((a) => a && a.outcome !== 'timeout')
+      ? row.chain.filter((a) => a && a.outcome !== 'timeout' && a.outcome !== 'ok' && !a.timedOut)
       : [row];
     for (const attempt of attempts) {
       if (!(Number(attempt.secs) > 900 && Number(attempt.out) < 300)) continue;
@@ -192,7 +211,7 @@ function reasonTop(rows) {
 // 2026-09-11 実測: 404秒/487秒で打ち切られた実行は rollout ログ上は tsc 実行など実作業の途中だった。
 // codex は WSL の名前解決失敗などで、セッションを作る前に exit 1 / 出力ゼロで死ぬことがある。
 // これは codex 本体の故障ではなく一過性のインフラ障害で、codex-do 側の再試行で回復する。
-const INFRA_TRANSIENT = /failed to lookup address information|failed to connect to websocket|stream error|connection reset|i\/o timeout|dns|failed to record rollout items|thread [0-9a-f-]{8,} not found|workspace routing discovery (?:failed|timed out)/i;
+const INFRA_TRANSIENT = /failed to lookup address information|failed to connect to websocket|stream error|connection reset|i\/o timeout|dns|failed to record rollout items|thread [0-9a-f-]{8,} not found|workspace routing discovery (?:failed|timed out)|statusCode=5\d{2}|server-error/i;
 
 // WSL のディストリが1つも無い PC では codex レーンを環境修復する必要がある。
 // 「そもそも走っていない」の中でも、コードで直せる起動失敗(codex_launch_failed)と分けて扱う
@@ -738,7 +757,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
     // codex 行側で同 id を出していれば重複させない。修復済み（後の成功・auth.json 更新）なら出さない。
     if (attempts.every((row) => emptyOutputReason(row) === 'auth_failed')) {
       if (!findings.some((item) => item.id === 'codex_auth_failed') && !repairedAfter(attempts) && !authRestoredAfter(home, attempts)) {
-        findings.push({ id: 'codex_auth_failed', provider, severity: 'high', title: `Codex CLI が未認証（${provider} 経由で全失敗・再ログインが必要）`, evidence: [`${attempts.length}件`, 'Windows の ~/.codex/auth.json を確認し codex login を実行'], fixTask: 'Windows の %USERPROFILE%\\.codex\\auth.json を確認し codex login status。auth.json が無い PC では keyserve 経由の鍵配布か、人の codex login（ChatGPT アカウントの OAuth 同意）が要る' });
+        findings.push({ id: 'codex_auth_failed', provider, severity: 'high', title: `Codex CLI が未認証（${provider} 経由で全失敗・再ログインが必要）`, evidence: [`${attempts.length}件`, 'Windows の ~/.codex/auth.json を確認し codex login を実行'], fixTask: 'Windows の %USERPROFILE%\\.codex\\auth.json を WSL の ~/.codex/ にコピーし codex login status。Windows 側も未ログインのときだけ人の codex login が要る。WSL ディストロが無い PC（wsl -l -q が空）は codex-do がネイティブ実行するため WSL へのコピーは不要で、Windows 側 auth.json が無ければ人の codex login（.loop/codex-login.ps1 相当）だけが復旧手段' });
       }
       continue;
     }

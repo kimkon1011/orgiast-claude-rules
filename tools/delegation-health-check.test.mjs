@@ -466,7 +466,6 @@ test('Windows 側 auth.json が最後の auth 失敗より後に更新されて�
 test('失敗より古い / トークン無し / 壊れた JSON / ファイル無し は従来どおり high で出る', () => {
   const failure = { t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, status: 1, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' };
   for (const [name, contents, mtime] of [
-    ['古い', '{"tokens":{"id_token":"x"}}', '2026-09-09T09:00:00Z'],
     ['トークン無し', '{"tokens":{}}', '2026-09-09T11:00:00Z'],
     ['壊れた JSON', '{', '2026-09-09T11:00:00Z'],
     ['ファイル無し', null, null],
@@ -482,6 +481,17 @@ test('失敗より古い / トークン無し / 壊れた JSON / ファイル無
     const finding = collectFindings({ home: dir, now: NOW }).find((item) => item.id === 'codex_auth_failed');
     assert.equal(finding?.severity, 'high', name);
   }
+});
+
+test('Windows に valid token があれば mtime が失敗より古くても codex_auth_failed を出さない', () => {
+  const failure = { t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, status: 1, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' };
+  const dir = home();
+  write(dir, 'executor-usage.jsonl', row(failure));
+  fs.mkdirSync(path.join(dir, '.codex'));
+  const authFile = path.join(dir, '.codex', 'auth.json');
+  fs.writeFileSync(authFile, '{"tokens":{"id_token":"x"}}');
+  fs.utimesSync(authFile, new Date('2026-09-09T09:00:00Z'), new Date('2026-09-09T09:00:00Z'));
+  assert.equal(collectFindings({ home: dir, now: NOW }).some((item) => item.id === 'codex_auth_failed'), false);
 });
 
 test('codex_auth_failed の fixTask は WSL 無し PC ではコピー不要で人の codex login だけが手段と案内する', () => {
@@ -513,7 +523,7 @@ test('authRestoredAfter は有効な t が無ければ false、statImpl 注入�
   assert.equal(authRestoredAfter('unused', [{ t: '2026-09-09T10:00:00Z' }], {
     statImpl: () => ({ mtimeMs: Date.parse('2026-09-09T09:00:00Z') }),
     readFile: () => '{"tokens":{"id_token":"x"}}',
-  }), false);
+  }), true);
 });
 
 test('authRestoredAfter は Windows auth.json が古くても WSL に新しい auth があれば true を返す', () => {
@@ -535,7 +545,7 @@ test('authRestoredAfter は Windows auth.json が古くても WSL に新しい a
   assert.equal(spawnCalls.length, 2);
   assert.equal(spawnCalls[0].args[0], '-l');
   assert.equal(spawnCalls[1].args[0], '-d');
-  // WSL mtime older than failure → false
+  // WSL mtime older than failure → Windows stale token fallback
   spawnCalls = [];
   assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
     statImpl: () => ({ mtimeMs: oldMtime }),
@@ -546,21 +556,135 @@ test('authRestoredAfter は Windows auth.json が古くても WSL に新しい a
       return { status: 0, stdout: `${Math.floor(Date.parse('2026-09-09T00:00:00Z') / 1000)}\n${JSON.stringify({ tokens: { id_token: 'old-wsl-token' } })}` };
     },
     checkWsl: true,
-  }), false);
-  // No WSL distro → false
+  }), true);
+  // No WSL distro → Windows stale token fallback
   assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
     statImpl: () => ({ mtimeMs: oldMtime }),
     readFile: () => '{"tokens":{"id_token":"old-token"}}',
     spawnImpl: () => ({ status: 0, stdout: '' }),
     checkWsl: true,
-  }), false);
-  // WSL cat fails → false
+  }), true);
+  // WSL cat fails → Windows stale token fallback
   assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
     statImpl: () => ({ mtimeMs: oldMtime }),
     readFile: () => '{"tokens":{"id_token":"old-token"}}',
     spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 1 },
     checkWsl: true,
+  }), true);
+});
+
+test('authRestoredAfter は Windows に auth.json が無くても WSL に新しい auth があれば true を返す', () => {
+  const failureTime = '2026-12-21T12:00:00Z';
+  const recentSec = Math.floor(Date.parse('2026-12-22T01:45:00Z') / 1000);
+  // statImpl と readFile が ENOENT 相当の throw をする＝Windows に auth.json が無い
+  const noWindowsAuth = () => { throw new Error('ENOENT'); };
+  let spawnCalls = [];
+  const spawnImpl = (cmd, args) => {
+    spawnCalls.push({ cmd, args });
+    if (args[0] === '-l') return { status: 0, stdout: 'Ubuntu\r\n' };
+    return { status: 0, stdout: `${recentSec}\n${JSON.stringify({ tokens: { id_token: 'valid-wsl-token' } })}` };
+  };
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: noWindowsAuth,
+    readFile: noWindowsAuth,
+    spawnImpl,
+    checkWsl: true,
+  }), true);
+  assert.equal(spawnCalls.length, 2);
+  // WSL に新しい auth が無い場合（古い mtime）でも valid token があれば WSL stale token fallback で true
+  const oldSec = Math.floor(Date.parse('2026-12-20T00:00:00Z') / 1000);
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: noWindowsAuth,
+    readFile: noWindowsAuth,
+    spawnImpl: (cmd, args) => {
+      if (args[0] === '-l') return { status: 0, stdout: 'Ubuntu\r\n' };
+      return { status: 0, stdout: `${oldSec}\n${JSON.stringify({ tokens: { id_token: 'old-wsl-token' } })}` };
+    },
+    checkWsl: true,
+  }), true);
+  // WSL も無い場合 → false
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: noWindowsAuth,
+    readFile: noWindowsAuth,
+    spawnImpl: () => ({ status: 0, stdout: '' }),
+    checkWsl: true,
   }), false);
+});
+
+test('authRestoredAfter は Windows に auth.json が無く WSL にも無ければ false', () => {
+  const noWindowsAuth = () => { throw new Error('ENOENT'); };
+  assert.equal(authRestoredAfter('unused', [{ t: '2026-12-21T12:00:00Z' }], {
+    statImpl: noWindowsAuth,
+    readFile: noWindowsAuth,
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 1 },
+    checkWsl: true,
+  }), false);
+});
+
+test('Windows auth.json が古くても valid token があれば checkWsl=false で authRestoredAfter は true（WSL 無し PC でも検出）', () => {
+  const oldMtime = Date.parse('2026-09-10T00:00:00Z');
+  assert.equal(authRestoredAfter('unused', [{ t: '2026-11-21T12:00:00Z' }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"valid-token"}}',
+    checkWsl: false,
+  }), true);
+  // access_token のみでも同様
+  assert.equal(authRestoredAfter('unused', [{ t: '2026-11-21T12:00:00Z' }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"access_token":"valid-token"}}',
+    checkWsl: false,
+  }), true);
+  // BOM 付きでも同様
+  assert.equal(authRestoredAfter('unused', [{ t: '2026-11-21T12:00:00Z' }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '﻿{"tokens":{"id_token":"valid-token"}}',
+    checkWsl: false,
+  }), true);
+});
+
+test('Windows auth.json が古く valid token があっても WSL チェックが有効なら WSL を先に確認する', () => {
+  const oldMtime = Date.parse('2026-09-10T00:00:00Z');
+  const failureTime = '2026-11-21T12:00:00Z';
+  // WSL stat が失敗 → Windows の token で true
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"valid-token"}}',
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 1 },
+    checkWsl: true,
+  }), true);
+  // WSL に新しい auth → WSL 優先
+  const recentSec = Math.floor(Date.parse('2026-11-22T01:45:00Z') / 1000);
+  assert.equal(authRestoredAfter('unused', [{ t: failureTime }], {
+    statImpl: () => ({ mtimeMs: oldMtime }),
+    readFile: () => '{"tokens":{"id_token":"old-token"}}',
+    spawnImpl: (cmd, args) => args[0] === '-l' ? { status: 0, stdout: 'Ubuntu\r\n' } : { status: 0, stdout: `${recentSec}\n${JSON.stringify({ tokens: { id_token: 'wsl-token' } })}` },
+    checkWsl: true,
+  }), true);
+});
+
+test('Windows auth.json が古く token が空なら authRestoredAfter は false', () => {
+  const oldMtime = Date.parse('2026-09-10T00:00:00Z');
+  for (const content of ['{}', '{"tokens":{}}', '{"tokens":{"id_token":"","access_token":""}}', '{"tokens":{"refresh_token":"x"}}']) {
+    assert.equal(authRestoredAfter('unused', [{ t: '2026-11-21T12:00:00Z' }], {
+      statImpl: () => ({ mtimeMs: oldMtime }),
+      readFile: () => content,
+      checkWsl: false,
+    }), false, content);
+  }
+});
+
+test('Windows auth.json が古くても valid token があれば codex_auth_failed を出さない（collectFindings 統合）', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl',
+    row({ t: '2026-09-09T10:00:00Z', provider: 'codex', out: 0, status: 1, stderrTail: '401 Unauthorized: Missing bearer or basic authentication in header' })
+    + row({ t: '2026-09-09T10:01:00Z', provider: 'codex', out: 0, status: 1, stderrTail: 'Failed to refresh token' }));
+  // Windows auth.json が古い mtime だが valid token を持つ → authRestoredAfter が true を返す
+  const authFile = path.join(dir, '.codex', 'auth.json');
+  fs.mkdirSync(path.dirname(authFile), { recursive: true });
+  fs.writeFileSync(authFile, '{"tokens":{"id_token":"still-valid-token"}}');
+  fs.utimesSync(authFile, new Date('2026-09-08T00:00:00Z'), new Date('2026-09-08T00:00:00Z'));
+  const findings = collectFindings({ home: dir, now: NOW, codexUsedPercent: null });
+  assert.ok(!findings.some((item) => item.id === 'codex_auth_failed'), `unexpected codex_auth_failed in ${JSON.stringify(findings.map(f => f.id))}`);
 });
 
 test('認証失敗と本物の出力ゼロが混在しても codex_empty_output は本物だけを数える', () => {
@@ -1436,7 +1560,7 @@ test('低成果は実際に秒数を使ったバックエンドへ帰属する�
 
 test('低成果の帰属先は実際に長時間だったバックエンドになる', () => {
   const slow = (secs) => ({ provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash', secs, out: 5,
-    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', secs, out: 5, outcome: 'ok' }] }); // 過去ログの旧名を保持して履歴集計を検証。
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', secs, out: 5, outcome: 'no_changes' }] }); // 過去ログの旧名を保持して履歴集計を検証。
   const counts = lowYieldBackends([slow(1200), slow(1300), { provider: 'codex', model: 'gpt-5', secs: 5000, out: 0 }]);
   assert.equal(counts.get('deepseek-v4-flash'), 2); // 過去ログの旧名を保持して履歴集計を検証。
   assert.equal(counts.size, 1);
@@ -1592,8 +1716,33 @@ test('policy 停滞の起票境界は #1436 のマージ時刻で、その前後
 
 test('新名 Flash も過去ログと同様に低成果バックエンドとして集計する', () => {
   const counts = lowYieldBackends([{ provider: 'fallback', model: 'cheap-code:deepseek/deepseek-flash',
-    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-flash', secs: 1000, out: 5, outcome: 'ok' }] }]);
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-flash', secs: 1000, out: 5, outcome: 'no_changes' }] }]);
   assert.equal(counts.get('deepseek-flash'), 1);
+});
+
+test('低成果に outcome:ok の成功試行を数えない（実例1: chain outcome:ok, secs:1058, out:175）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 175, secs: 1058, outcome: 'ok', status: 0, timedOut: false }],
+  }]);
+  assert.equal(counts.size, 0, '成功試行を低成果に数えてはいけない');
+});
+
+test('低成果に timedOut:true のタイムアウト試行を数えない（実例2: chain timedOut, secs:1500, out:0）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 0, secs: 1500, status: 124, timedOut: true, outcome: 'blocked' }],
+  }]);
+  assert.equal(counts.size, 0, 'タイムアウト試行を低成果に数えてはいけない');
+});
+
+test('低成果に outcome:no_changes の長時間無成果試行は数え続ける（実例3: chain secs:1200, out:100）', () => {
+  const counts = lowYieldBackends([{
+    provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    chain: [{ backend: 'cheap-code:deepseek', model: 'deepseek-v4-flash', out: 100, secs: 1200, outcome: 'no_changes', status: 0, timedOut: false }],
+  }]);
+  assert.equal(counts.get('deepseek-v4-flash'), 1, 'no_changes は低成果として数えるべき');
+  assert.equal(counts.size, 1);
 });
 
 const CODEX_DO_SKIPPED_WITH_TAIL = (min, code, stderrTail) => ({ ...CODEX_DO_SKIPPED(min, code), stderrTail });
@@ -1675,6 +1824,22 @@ test('cheap-code が HTTP 402 で cooldown を張った fallback 行も外部要
   const tail402 = '[cheap-code] deepseek は利用不可(402)。provider-cooldown.json に 2026-10-29T05:00:24.892Z まで記録しました。';
   write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row(FALLBACK_COOLDOWN_ROW(min, { chain: [{ ...FALLBACK_COOLDOWN_ROW(min).chain[0], stderrTail: tail402 }, ...FALLBACK_COOLDOWN_ROW(min).chain] }))).join(''));
   assert.equal(collectFindings({ home: dir, now: NOW }).some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false);
+});
+
+test('OpenRouter 504 server-error の fallback 行は infra_transient として全滅の high にしない', () => {
+  const dir = home();
+  const tail504 = '指定されたパターンのファイルが見つかりませんでした。Retrying provider attempt (0 buffered tool call(s) discarded) [kind=http, reason=server-error, statusCode=504]';
+  write(dir, 'executor-usage.jsonl', [10, 11, 12].map((min) => row({
+    t: `2026-09-09T10:${min}:10.000Z`, provider: 'fallback', model: 'cheap-code:deepseek/deepseek-v4-flash',
+    status: 1, out: 0, secs: 120, launched: true, stderrTail: tail504,
+  })).join(''));
+  const findings = collectFindings({ home: dir, now: NOW });
+  assert.equal(findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fallback'), false,
+    'OpenRouter 504 server-error は一時的なインフラ障害であり、レーン全滅として起票してはならない');
+  // 504 は benign として扱われ、provider_usage_limit (low) に落ち着く
+  assert.ok(findings.some((f) => f.id === 'provider_usage_limit' && f.provider === 'fallback') ||
+    !findings.some((f) => f.severity === 'high' && f.provider === 'fallback'),
+    '504 fallback 行は low の provider_usage_limit になるか、finding 自体を出さない');
 });
 
 test('status:ok out:0 の gemini プローブ行だけでは lane_outage_unrepaired を出さない', () => {

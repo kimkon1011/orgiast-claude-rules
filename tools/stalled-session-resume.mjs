@@ -123,15 +123,58 @@ async function readSanitizedJson(file, fallback) {
   }
 }
 
-async function readJson(file, fallback) {
+async function archiveCorruptJson(file) {
+  // Reserve the name exclusively because rename can overwrite an earlier archive.
+  for (let time = Date.now(); ; time += 1000) {
+    const stamp = new Date(time).toISOString().replace(/\D/g, '').slice(0, 14);
+    const archive = `${file}.corrupt-${stamp}`;
+    try { await fs.writeFile(archive, '', { flag: 'wx' }); }
+    catch (error) {
+      if (error.code === 'EEXIST') continue;
+      throw error;
+    }
+    try { await fs.rename(file, archive); }
+    catch (error) {
+      await fs.rm(archive, { force: true }).catch(() => {});
+      throw error;
+    }
+    return;
+  }
+}
+
+export async function readJson(file, fallback) {
   try { return JSON.parse(await fs.readFile(file, 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return fallback; throw error; }
+  catch (error) {
+    if (error.code === 'ENOENT') return fallback;
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+
+  let backup;
+  try { backup = JSON.parse(await fs.readFile(`${file}.bak`, 'utf8')); }
+  catch (error) {
+    if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+    await archiveCorruptJson(file);
+    console.error(`[ledger-recovered] ${file} fallback`);
+    return fallback;
+  }
+  console.error(`[ledger-recovered] ${file} bak`);
+  return backup;
 }
 let saveCounter = 0;
 export async function saveJson(file, value, rename = fs.rename) {
   const temp = `${file}.${process.pid}.${++saveCounter}.tmp`;
   try {
-    await fs.writeFile(temp, JSON.stringify(value, null, 2) + '\n');
+    const handle = await fs.open(temp, 'w');
+    try {
+      await handle.writeFile(JSON.stringify(value, null, 2) + '\n');
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    try {
+      JSON.parse(await fs.readFile(file, 'utf8'));
+      await fs.copyFile(file, `${file}.bak`);
+    } catch { /* Keep saving even when no valid previous version can be copied. */ }
     // Windows readers may temporarily prevent replacement. Total wait: 2975 ms.
     const delays = [25, 50, 100, 200, 400, 800, 1400];
     for (let attempt = 0; ; attempt++) {

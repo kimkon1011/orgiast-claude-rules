@@ -12,9 +12,10 @@ import {
   main as ledgerMain, effectiveOwnerPc, normalizeOwnerAi, classifySheetError, extractHttpStatuses,
   probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
-  loadLocalStore,
+  loadLocalStore, saveLocalStore,
   decideAction,
   setRowStatus,
+  isClosedStatus,
   AI_FOOTER,
   toIsoJst,
   parseArgs,
@@ -1653,5 +1654,209 @@ test('check は偽時計の15分で未完返信の処理を中断し途中結果
     assert.equal(progress.checked, 14);
     assert.equal(calls, 15);
     assert.equal(store().history.filter(h => h._pendingSheet).length, 14);
+  });
+});
+
+function makeRaceRow(id, status, extra = {}) {
+  return connectorValues(id, 'test-ai', {
+    chatID: 'race-chat',
+    社内外: 'internal',
+    返答期限: '2026-11-28T10:00:00+09:00',
+    依頼日時: '2026-11-27T13:00:00+09:00',
+    次回確認: '2026-11-28T12:00:00+09:00',
+    完了パターン: String.raw`\d{4}-\d{4}-\d{4}`,
+    更新時刻: '2026-11-28T12:55:00+09:00',
+    状態: status,
+    担当PC: 'test-pc',
+    手間チェック記録: '[TEMA-CHECK]\n候補: AI代行 / 本人作業\n選択: AI代行\n手順数: 1\n読む量: 1通\n追加連絡: 次の連絡にまとめる\n前提: 所在=確認済み\nAI代行: 不可\n[/TEMA-CHECK]',
+    依頼種別: 'human',
+    依頼元: 'test-pc',
+    ...extra,
+  });
+}
+
+test('keepClosed: check 処理中に別プロセスが完了+evidence にした行を上書きしない', async () => {
+  await outcomeScenario('keep-closed-complete', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-A', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // persistRow の再読込: 別プロセスが完了+evidence を書いた状態を返す
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-A');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-A', '完了', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+              完了の実物: '1234-5678-9012',
+              完了の実物種別: 'tracking-number',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'RACE-A'));
+    assert.equal(row.status, '完了');
+    assert.equal(row.evidence, '1234-5678-9012');
+    assert.equal(sheet.writes.filter(w => w.includes('RACE-A')).length, 0, '完了行への書込がない');
+  });
+});
+
+test('keepClosed: check 処理中に別プロセスが「済」にした行を上書きしない', async () => {
+  await outcomeScenario('keep-closed-ji', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-B', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-B');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-B', '済', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'RACE-B'));
+    assert.equal(row.status, '済');
+    assert.equal(sheet.writes.filter(w => w.includes('RACE-B')).length, 0, '「済」行への書込がない');
+  });
+});
+
+test('keepClosed: 済の行は dueRows/watchRows に入らない', async () => {
+  await outcomeScenario('keep-closed-due', async ({ run, config, mock, dir }) => {
+    const sheet = fleetSheet();
+    // 済の行（期限超過でも処理対象にならない）
+    sheet.rows.push(makeRaceRow('JI-DUE', '済'));
+    // 通常の未完行（処理される）
+    sheet.rows.push(makeRaceRow('JI-OPEN', '依頼中'));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    // 済の行は状態不変
+    const jiRow = valuesToRow(sheet.rows.find(v => v[0] === 'JI-DUE'));
+    assert.equal(jiRow.status, '済');
+    // 未完行は処理されている（催促済みになっているはず）
+    const openRow = valuesToRow(sheet.rows.find(v => v[0] === 'JI-OPEN'));
+    assert.notEqual(openRow.status, '依頼中');
+  });
+});
+
+test('keepClosed: 明示コマンド(complete/stop)は閉じた行を更新できる', async () => {
+  await outcomeScenario('keep-closed-explicit', async ({ run, config, now, store }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('EXPLICIT', '完了', {
+      完了の実物: 'old-evidence',
+      更新時刻: '2026-11-28T12:55:00+09:00',
+    }));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    // complete は閉じた行にも書ける（evidence の差し替え）
+    const cap = await capture(() => run(['complete', '--id', 'EXPLICIT', '--evidence', 'new-evidence', '--ack-dependent'], ctx));
+    assert.equal(cap.code, 0);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'EXPLICIT'));
+    assert.equal(row.status, '完了');
+    assert.equal(row.evidence, 'new-evidence');
+    // stop も閉じた行に書ける
+    sheet.rows[0] = makeRaceRow('EXPLICIT', '完了', { 更新時刻: '2026-11-28T13:00:00+09:00' });
+    const cap2 = await capture(() => run(['stop', '--id', 'EXPLICIT', '--reason', '手動停止', '--dry-run'], ctx));
+    assert.equal(cap2.code, 0);
+    const row2 = valuesToRow(sheet.rows.find(v => v[0] === 'EXPLICIT'));
+    assert.equal(row2.status, '止まった');
+    assert.match(row2.statusReason, /手動停止/);
+  });
+});
+
+test('keepClosed: 閉じていない行の競合は従来どおり合成される', async () => {
+  await outcomeScenario('keep-closed-merge', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('MERGE', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // 別プロセスが催促回数を変更（ただし閉じてはいない）
+          const idx = sheet.rows.findIndex(v => v[0] === 'MERGE');
+          if (idx >= 0) {
+            const existing = sheet.rows[idx];
+            const values = existing.slice();
+            // 状態は依頼中, 更新時刻を進める
+            values[FIELDS.indexOf('updatedAt')] = '2026-11-28T13:00:00+09:00';
+            values[FIELDS.indexOf('nudgeCount')] = '1';
+            sheet.rows[idx] = values;
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    // 閉じていないので行が更新される（催促済みなどに変わる）
+    assert.ok(sheet.writes.length > 0, '閉じていない行への書込が発生した');
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'MERGE'));
+    assert.notEqual(row.status, '完了');
+    assert.notEqual(row.status, '済');
+  });
+});
+
+test('keepClosed: 同じidの完了履歴は未送信のまま残りシートへ追記される', async () => {
+  await outcomeScenario('keep-closed-history-completed', async ({ dir, run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-HIST', '依頼中'));
+
+    // ローカル台帳に「完了」の未送信履歴を注入（前回のセッションで完了したが同期切れの状態を模擬）
+    const store = loadLocalStore(path.join(dir, 'ledger.json'));
+    store.history.push({
+      _pendingSheet: true,
+      at: '2026-11-28T12:50:00+09:00',
+      id: 'RACE-HIST',
+      status: '完了',
+      reason: '証拠: 1234-5678-9012',
+      messageId: '',
+      pc: 'test-pc',
+      ai: 'test-ai',
+    });
+    saveLocalStore(store, path.join(dir, 'ledger.json'));
+
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // persistRow の再読込: 別プロセスが「済」にした状態を返す
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-HIST');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-HIST', '済', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+
+    // 「完了」履歴がシートの history タブに追記されていること
+    const completedHistory = sheet.history.filter(h => h[1] === 'RACE-HIST' && h[2] === '完了');
+    assert.equal(completedHistory.length, 1, '完了履歴がシートに追記されている');
+    assert.match(completedHistory[0][3], /1234-5678-9012/, '完了履歴の理由に証拠が含まれている');
+    // 同じ行の催促済み履歴はシートに送られていないこと
+    const nudgeHistory = sheet.history.filter(h => h[1] === 'RACE-HIST' && h[2] !== '完了');
+    assert.equal(nudgeHistory.length, 0, '閉じていない状態の履歴はシートへ送られていない');
   });
 });

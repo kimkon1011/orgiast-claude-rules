@@ -40,6 +40,10 @@ export { HEADERS, FIELDS, normalizeRow, rowToValues, valuesToRow, normalizeOwner
 export const STATUSES = Object.freeze([
   '依頼中', '催促済み', '承認待ち', '完了', '止まった', 'エスカレーション',
 ]);
+export const CLOSED_STATUSES = Object.freeze(['完了', '済']);
+export function isClosedStatus(status) {
+  return CLOSED_STATUSES.includes(status);
+}
 
 export const AI_FOOTER = '※このメッセージは金の指示でAIが作成・送信しています。';
 const LEDGER_TAB = 'ledger';
@@ -1008,6 +1012,24 @@ async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
     let sheetRowIndex = all.findIndex((v) => String(v[0] || '') === row.id);
     if (sheetRowIndex >= 0) {
       const current = valuesToRow(all[sheetRowIndex]);
+      // keepClosed: check の処理中に別プロセスが行を閉じていたら、シートの内容を優先して書かない
+      if (ctx.keepClosed && isClosedStatus(current.status)) {
+        const localIdx = store.items.findIndex((r) => r.id === row.id);
+        if (localIdx >= 0) {
+          store.items[localIdx] = normalizeRow(current, { validateRequired: false });
+          delete store.items[localIdx]._pendingSheet;
+        }
+        // 閉じていない状態の履歴だけシートへ送らない（完了/済の履歴は送る）
+        for (const h of store.history) {
+          if (h.id === row.id && !isClosedStatus(h.status)) h._pendingSheet = false;
+        }
+        Object.assign(row, current);
+        delete row._pendingSheet;
+        store.pendingSync = store.items.some((r) => r._pendingSheet) || store.history.some((h) => h._pendingSheet);
+        if (ctx.deferHistory) saveLocalStore(store);
+        else await persistHistory(ctx);
+        return row;
+      }
       if (previousUpdatedAt && current.updatedAt && current.updatedAt !== previousUpdatedAt) {
         // conflict: re-apply status fields onto fresh row
         const merged = { ...current, ...row, updatedAt: toIsoJst() };
@@ -2096,7 +2118,7 @@ async function cmdCheck(flags, ctxBase = {}) {
   };
 
   const dueRows = store.items.filter((r) => {
-    if (r.status === '完了') return false;
+    if (isClosedStatus(r.status)) return false;
     if (['止まった', 'エスカレーション'].includes(r.status) && !/^(前提欠落:|成果ゼロ:)/.test(r.statusReason)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;
     const next = Date.parse(r.nextCheckAt || 0);
@@ -2109,7 +2131,7 @@ async function cmdCheck(flags, ctxBase = {}) {
 
   const processRows = dueRows.filter((r) => allPcs || isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts));
   const watchRows = store.items.filter((r) => {
-    if (r.status === '完了') return false;
+    if (isClosedStatus(r.status)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;
     if (allPcs) return false;
     return !isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts);
@@ -2125,6 +2147,7 @@ async function cmdCheck(flags, ctxBase = {}) {
     storeMode,
     sheets: loaded.sheets,
     deferHistory: true,
+    keepClosed: true,
     signal,
     dryRun: Boolean(flags['dry-run']),
     noNudge: Boolean(flags['no-nudge']),

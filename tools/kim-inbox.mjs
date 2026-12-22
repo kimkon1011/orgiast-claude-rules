@@ -20,7 +20,7 @@ import { readLedger, ledgerFile, OPEN_STATUSES } from './auto-progress-ledger.mj
 import { matchesRow, parseEscalation, syncEscalationAnswer } from './lib/escalation-answer-sync.mjs';
 import { looksLikeApprovalRequest } from './lib/kim-inbox-kind.mjs';
 import { isPullRequestMergeApprovalRequest, MERGE_HANDOFF_REJECTION_MESSAGE } from './lib/kim-inbox-merge-handoff.mjs';
-import { renameWithRetry } from './lib/rename-retry.mjs';
+import { writeJsonDurableSync } from './lib/durable-write.mjs';
 const exec = promisify(execFile);
 const execGh = promisify(execFile);
 const PR_REF_RE = /PR\s*#(\d+)/gi;
@@ -141,9 +141,7 @@ export function isKimSeat(home) {
 }
 function save(home, item) {
   const file = path.join(directory(home), `${item.id}.json`);
-  const temp = `${file}.${randomBytes(8).toString('hex')}.tmp`;
-  try { fs.writeFileSync(temp, JSON.stringify(item, null, 2) + '\n', { mode: 0o600 }); renameWithRetry(temp, file); }
-  finally { fs.rmSync(temp, { force: true }); }
+  writeJsonDurableSync(file, item, { space: 2, mode: 0o600 });
 }
 // 同じ項目の回答・表示更新を直列化し、古い表示更新が回答を上書きしない。
 function acquireInboxLock(home, key, waitMs = 60_000) {
@@ -494,7 +492,7 @@ export function spoolItem(home, options) {
   const dir = path.join(directory(home), 'spool');
   fs.mkdirSync(dir, { recursive: true });
   const id = randomBytes(16).toString('hex');
-  const file = path.join(dir, `${id}.json`), temp = `${file}.tmp`;
+  const file = path.join(dir, `${id}.json`);
   const spoolOrder = nextSpoolOrder(dir);
   const record = { spoolOrder, ...(options.priority === 'high' ? { priority: 'high' } : {}), kind: options.kind || 'info', text: clean(options.text), source: clean(options.source),
     ...(options.forceKind ? { forceKind: true } : {}),
@@ -503,10 +501,7 @@ export function spoolItem(home, options) {
     from: clean(options.from ?? resolveFleetLabel(home, { hostname: os.hostname() })),
     ...(options.progressAt ? { progressAt: options.progressAt } : {}), ...(options.sessionId ? { sessionId: clean(options.sessionId) } : {}),
     dedupeKey: options.dedupeKey ? inboxDedupeKey(options.dedupeKey) : `spool:${id}` };
-  try {
-    fs.writeFileSync(temp, JSON.stringify(record) + '\n', { flag: 'wx', mode: 0o600 });
-    fs.renameSync(temp, file);
-  } finally { fs.rmSync(temp, { force: true }); }
+  writeJsonDurableSync(file, record, { mode: 0o600 });
   return { delivered: 'spooled', id };
 }
 export async function drainSpool(home, { stderr = console.error, execImpl, signal, lockWaitMs } = {}) {
@@ -1044,9 +1039,7 @@ function ackInboxFile(file) {
     if (!current || current.status === 'done') return false;
     const at = new Date().toISOString();
     const next = { ...current, status: 'done', ackAt: at, readAt: current.readAt || at, pendingServer: [...new Set([...(current.pendingServer || []), 'ack'])] };
-    const temp = `${file}.${randomBytes(8).toString('hex')}.tmp`;
-    try { fs.writeFileSync(temp, JSON.stringify(next, null, 2) + '\n'); fs.renameSync(temp, file); }
-    finally { fs.rmSync(temp, { force: true }); }
+    writeJsonDurableSync(file, next, { space: 2 });
     return true;
   } finally { fs.closeSync(fd); fs.unlinkSync(lock); }
 }

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
+// 事故#103: entry-op の差し戻しは既存経路の表示と混ぜず、能力台帳の代替をそのまま示す。
 import fs from 'node:fs';
-import { evaluateGroboRoute, GROBO_ROUTE_TEMPLATE, REACH_ROUTE_TEMPLATE } from './lib/grobo-route-check.mjs';
+import { evaluateGroboRoute, GROBO_ROUTE_TEMPLATE, REACH_ROUTE_TEMPLATE, ENTRY_OP_TEMPLATE } from './lib/grobo-route-check.mjs';
+import { findLimits, formatAlternatives } from './lib/ai-capability-limits.mjs';
 
 const args = process.argv.slice(2);
 const value = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : null; };
@@ -23,19 +25,28 @@ if (args.includes('--json')) {
   console.log(JSON.stringify(result, null, 2));
   process.exitCode = result.ok ? 0 : 2;
 } else if (result.ok) {
-  console.log('グロボ経路: 合格');
+  if (result.entry?.asked) console.log('作業の代行: 合格');
+  else console.log('グロボ経路: 合格');
   if (result.reachRoutes.length > 0 || result.reach?.asked) console.log('到達経路: 合格');
   process.exit(0);
 } else {
   const reachFindings = result.findings.filter(f => f.code.startsWith('REACH_'));
-  const rejects = result.findings.filter(f => f.severity === 'reject' && !f.code.startsWith('REACH_'));
-  console.log('グロボ経路: 差し戻し');
+  const entryFindings = result.findings.filter(f => f.code.startsWith('ENTRY_'));
+  const rejects = result.findings.filter(f => f.severity === 'reject' && !f.code.startsWith('REACH_') && !f.code.startsWith('ENTRY_'));
+  if (rejects.length > 0) console.log('グロボ経路: 差し戻し');
   if (reachFindings.length > 0) {
     console.log('到達経路: 差し戻し');
     reachFindings.slice(0, 4).forEach(f => console.log(`- ${f.message}`));
     console.log(REACH_ROUTE_TEMPLATE);
   }
+  if (entryFindings.length > 0) {
+    console.log('作業の代行: 差し戻し');
+    entryFindings.slice(0, 5).forEach(f => console.log(`- ${f.message}`));
+    const alternatives = formatAlternatives(findLimits(text));
+    if (alternatives) console.log(alternatives);
+    console.log(ENTRY_OP_TEMPLATE);
+  }
   rejects.slice(0, 2).forEach(f => console.log(`- ${f.message}`));
-  console.log('次: グロボへ依頼して結果を書くか、人にしかできない理由を書いてください。');
+  if (rejects.length > 0) console.log('次: グロボへ依頼して結果を書くか、人にしかできない理由を書いてください。');
   process.exit(2);
 }

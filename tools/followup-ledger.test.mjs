@@ -6,9 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import childProcess, { spawnSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import {
-  main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError, extractHttpStatuses,
+  main as ledgerMain, effectiveOwnerPc, normalizeOwnerAi, classifySheetError, extractHttpStatuses,
   probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
   loadLocalStore,
@@ -36,6 +37,16 @@ import {
 } from './followup-ledger.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function main(args, options = {}) {
+  const snapshot = () => [{ pid: process.pid, start: '1', check: false }];
+  return ledgerMain(args, {
+    listProcesses: snapshot,
+    checkDeps: { snapshot, exists: pid => pid === process.pid, kill: () => assert.fail('unexpected kill') },
+    childDeps: { snapshot, kill: () => assert.fail('unexpected kill') },
+    ...options,
+  });
+}
 
 test('classifySheetError はヘッダ不一致を分類し既存分類の優先順位を保つ', () => {
   const config = { spreadsheetId: 'mock' };
@@ -1175,6 +1186,7 @@ const HISTORY_TEST_HEADERS = ['時刻', '依頼ID', '状態', '理由', '送信I
 function fleetSheet() {
   const rows = [], history = [], writes = [];
   const sheets = {
+    appendLocks: async () => [],
     metadata: async () => ({ sheets: ['ledger', 'history'].map((title) => ({ properties: { title, gridProperties: { columnCount: HEADERS.length } } })) }),
     get: async (_id, range) => range.includes('1:') ? [range.includes('ledger') ? HEADERS : HISTORY_TEST_HEADERS]
       : structuredClone(range.includes('ledger') ? rows : history),
@@ -1493,7 +1505,11 @@ test('reviewed migration links an existing open row once, reads it back, and nev
     const input = path.join(path.dirname(config.alertFile), 'migration.json');
     fs.writeFileSync(input, JSON.stringify([{ ownerPc: '014', nextCheckAt: '2026-12-03T09:00:00+09:00', note: 'archive fixture / session reviewed' }]));
     const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets: sheet.sheets, probeSheetWrites: async () => [{ name: 'structure', accepted: true }] };
+    const inspections = [];
+    ctx.listProcesses = () => { inspections.push('processes'); return []; };
+    sheet.sheets.appendLocks = async () => { inspections.push('locks'); return []; };
     for (let i = 0; i < 2; i++) assert.equal((await capture(() => run(['migrate', '--file', input, '--merge-into', 'existing-case'], ctx))).code, 0);
+    assert.deepEqual(inspections, []);
     const row = valuesToRow(sheet.rows[0]);
     assert.equal(sheet.rows.length, 1); assert.equal(row.ownerPc, '014'); assert.equal(row.status, '依頼中');
     assert.equal(row.note.split('archive fixture').length, 2); assert.equal(mock().sent.length, 0);
@@ -1521,5 +1537,121 @@ test('sync --dry-run はpending行を書かず、別IDの同一依頼はsyncで�
     assert.equal(await run(['sync', '--dry-run'], ctx), 2);
     assert.equal(await run(['sync'], ctx), 2);
     assert.equal(sheet.rows.length, 1);
+  });
+});
+
+test('doctor と run の試験は cscript も /proc も使わない', async t => {
+  const calls = [];
+  const { readdirSync } = fs;
+  const { execFileSync } = childProcess;
+  t.mock.method(fs, 'readdirSync', (dir, ...args) => {
+    if (dir !== '/proc') return readdirSync(dir, ...args);
+    calls.push('proc');
+    throw new Error('unexpected process inventory');
+  });
+  t.mock.method(childProcess, 'execFileSync', (file, ...args) => {
+    if (!/cscript[.]exe$/i.test(file)) return execFileSync(file, ...args);
+    calls.push('cscript');
+    throw new Error('unexpected process inventory');
+  });
+  syncBuiltinESMExports();
+  try {
+    await outcomeScenario('isolated', async ({ run, config }) => {
+      const { sheets } = fleetSheet();
+      const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets,
+        probeSheetWrites: async () => [{ accepted: true }] };
+      const result = await capture(() => run(['doctor', '--json'], ctx));
+      const report = JSON.parse(result.output);
+      assert.deepEqual(report.checks, []);
+      assert.deepEqual(report.appendLocks, []);
+      assert.equal((await capture(() => run(['run', '--dry-run', '--json']))).code, 0);
+      assert.deepEqual(calls, []);
+    });
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+});
+
+test('doctor は一覧取得失敗を未確認とし、書込不可の場合だけ終了3にする', async () => {
+  await outcomeScenario('unknown', async ({ run, config }) => {
+    const { sheets } = fleetSheet();
+    sheets.appendLocks = async () => { throw new Error('timeout'); };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets,
+      listProcesses: () => { throw new Error('cscript unavailable'); },
+      probeSheetWrites: async () => [{ accepted: true }] };
+    const result = await capture(() => run(['doctor', '--json'], ctx));
+    assert.equal(result.code, 0);
+    const report = JSON.parse(result.output);
+    assert.match(report.processError, /未確認/);
+    assert.match(report.lockError, /未確認/);
+    assert.equal(report.checks, undefined);
+    ctx.probeSheetWrites = async () => [{ name: 'structure', accepted: false }];
+    const failed = await capture(() => run(['doctor'], ctx));
+    assert.equal(failed.code, 3);
+    assert.match(failed.output, /プロセス.*未確認/);
+  });
+});
+
+test('doctor は読書き正常でも長時間ロックと旧版を含む多重起動を報告する', async () => {
+  await outcomeScenario('locks', async ({ run, config }) => {
+    const { sheets } = fleetSheet();
+    sheets.appendLocks = async () => [{ tab: 'history', pc: 'pc-a', pid: 73, ageMs: 90000, acquiredAt: '2026-12-22T10:00:00Z' }];
+    const result = await capture(() => run(['doctor', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, sheets, probeSheetWrites: async () => [{ accepted: true }],
+      listProcesses: () => [1, 2, 3].map(pid => ({ pid, start: String(pid), check: pid !== 3 })),
+    }));
+    assert.equal(result.code, 0);
+    const report = JSON.parse(result.output);
+    assert.equal(report.ok, true);
+    assert.equal(report.checks.length, 2);
+    assert.match(report.problems.join(' '), /多重起動.*history.*pc-a.*73.*90秒/);
+  });
+});
+
+test('check は未完の返信を行ごとに保存し履歴は一括で追記する', async () => {
+  await outcomeScenario('batch', async ({ run, config, replies }) => {
+    const sheet = fleetSheet();
+    replies('incomplete', '作業中です');
+    for (let n = 0; n < 21; n++) sheet.rows.push(connectorValues('batch' + n, 'muse', { chatID: 'incomplete' }));
+    let children = 0;
+    const result = await capture(() => run(['check', '--all-pcs', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets,
+      spawn: (_, args, opts) => {
+        assert.ok(args.includes('info'));
+        assert.equal(opts.timeout, 60000);
+        children++;
+        return { status: 0 };
+      },
+    }));
+    assert.equal(result.code, 0);
+    assert.equal(children, 21);
+    assert.equal(sheet.history.length, 21);
+    assert.equal(sheet.writes.filter(r => r.includes('history')).length, 1);
+  });
+});
+
+test('check は偽時計の15分で未完返信の処理を中断し途中結果と終了124を残す', async t => {
+  await outcomeScenario('timeout', async ({ dir, run, config, replies, store }) => {
+    const sheet = fleetSheet();
+    replies('incomplete', '作業中です');
+    for (let n = 0; n < 21; n++) sheet.rows.push(connectorValues('slow' + n, 'muse', { chatID: 'incomplete' }));
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+    let calls = 0;
+    const code = await run(['check', '--all-pcs'], {
+      config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets,
+      spawn: (_, args, opts) => {
+        assert.ok(args.includes('info'));
+        calls++;
+        t.mock.timers.tick(opts.timeout);
+        return { status: 1 };
+      },
+    });
+    assert.equal(code, 124);
+    const progress = JSON.parse(fs.readFileSync(path.join(dir, 'check-progress.json')));
+    assert.equal(progress.elapsedMs, 900000);
+    assert.equal(progress.checked, 14);
+    assert.equal(calls, 15);
+    assert.equal(store().history.filter(h => h._pendingSheet).length, 14);
   });
 });

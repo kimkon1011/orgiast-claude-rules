@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createSheetsClient, parseA1Range, rawCellData } from './sheets-dwd.mjs';
 
@@ -375,10 +376,10 @@ test('既定のfetchImplはgwsFetch（既存のfetchImpl注入テストは全て
 });
 
 
-function appendHarness({title = 'ledger', columnCount, beforeDelete, onRead, sleep = async () => {}, initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false, metadataScope = 'sheet'} = {}) {
+function appendHarness({options = {}, title = 'ledger', columnCount, beforeDelete, onRead, sleep = async () => {}, initial = [['header']], afterWrite, beforeWrite, failure, rowCount = 100, shared, createFailure, readFailure, releaseOnLookup = false, metadataScope = 'sheet'} = {}) {
   const state = shared || { values: structuredClone(initial), lock: null };
   const calls = [];
-  const client = createSheetsClient({getToken: async () => 'token', sleep,
+  const client = createSheetsClient({getToken: async () => 'token', sleep, ...options,
     fetchImpl: async (url, options) => {
       calls.push({url, method: options.method, body: options.body && JSON.parse(options.body)});
       if (url.endsWith('?fields=developerMetadata,sheets.developerMetadata')) {
@@ -405,6 +406,8 @@ function appendHarness({title = 'ledger', columnCount, beforeDelete, onRead, sle
       }
       assert.ok(url.endsWith(':batchUpdate'), 'must not call values.append');
       const requests = JSON.parse(options.body).requests;
+      assert.ok(requests.every(r => Object.keys(r).every(key =>
+        ['createDeveloperMetadata', 'deleteDeveloperMetadata', 'appendDimension', 'updateCells'].includes(key))));
       if (requests[0].createDeveloperMetadata) {
         if (createFailure) return jsonResponse(createFailure);
         if (state.lock) {
@@ -414,8 +417,9 @@ function appendHarness({title = 'ledger', columnCount, beforeDelete, onRead, sle
         state.lock = requests[0].createDeveloperMetadata.developerMetadata;
         return jsonResponse(200, {replies: [{createDeveloperMetadata: {developerMetadata: state.lock}}]});
       }
-      if (requests.length === 1 && requests[0].deleteDeveloperMetadata) {
-        const lookup = requests[0].deleteDeveloperMetadata.dataFilter.developerMetadataLookup;
+      if (!requests.some(r => r.updateCells) && requests.at(-1).deleteDeveloperMetadata) {
+        const lookup = requests.at(-1).deleteDeveloperMetadata.dataFilter.developerMetadataLookup;
+        if (!state.lock) return jsonResponse(200, {replies: [{deleteDeveloperMetadata: {deletedDeveloperMetadata: []}}]});
         const {metadataId, metadataKey, metadataValue} = state.lock;
         assert.deepEqual(lookup, {metadataId, metadataKey, metadataValue});
         beforeDelete?.(state);
@@ -474,6 +478,9 @@ test('append reads only probes and the tail of a 100000-row history tab', async 
   const result = await h.client.append('sheet', "'history'!A2:G", [['new']]);
   assert.equal(result.updates.updatedRange, "'history'!A100001:A100001");
   const reads = valueReads(h);
+  const start = h.calls.findIndex(c => c.body?.requests[0]?.createDeveloperMetadata);
+  const end = h.calls.indexOf(dataWrites(h)[0]);
+  assert.equal(h.calls.slice(start, end).filter(c => c.method === 'GET').length, 2);
   assert.ok(reads.length <= Math.ceil(Math.log2(268399)) + 2);
   for (const {range, render} of reads.slice(0, -2)) {
     assert.match(range, /^'history'!A(\d+):AB\1$/);
@@ -553,7 +560,7 @@ test('append releases its owned lock when FORMULA chunks still return 413 at one
         return jsonResponse(200, { replies: [{ createDeveloperMetadata: { developerMetadata: lock } }] });
       }
       if (url.includes('/values/')) throw original;
-      if (body?.requests?.length === 1 && body.requests[0].deleteDeveloperMetadata) {
+      if (body?.requests?.at(-1)?.deleteDeveloperMetadata) {
         return jsonResponse(200, { replies: [{ deleteDeveloperMetadata: { deletedDeveloperMetadata: [lock] } }] });
       }
       assert.fail(`unexpected request: ${url}`);
@@ -563,8 +570,8 @@ test('append releases its owned lock when FORMULA chunks still return 413 at one
   await assert.rejects(client.append('sheet', 'ledger!A:B', [['new']]), error => error === original);
   const ranges = calls.filter(call => call.url.includes('/values/')).map(call => decodeURIComponent(call.url).match(/\/values\/(.*?)\?/)[1]);
   assert.deepEqual(ranges, ["'ledger'!A1:B1", "'ledger'!A1:B1"]);
-  const release = calls.find(call => call.body?.requests?.[0]?.deleteDeveloperMetadata);
-  assert.deepEqual(release.body.requests[0].deleteDeveloperMetadata.dataFilter.developerMetadataLookup, {
+  const release = calls.find(call => call.body?.requests?.at(-1)?.deleteDeveloperMetadata);
+  assert.deepEqual(release.body.requests.at(-1).deleteDeveloperMetadata.dataFilter.developerMetadataLookup, {
     metadataId: lock.metadataId, metadataKey: lock.metadataKey, metadataValue: lock.metadataValue,
   });
 });
@@ -653,10 +660,10 @@ const lockedLedger = metadataValue => ({
   values: [['header']],
   lock: {metadataKey: 'orgiast.append.lock.v1.7', metadataValue, location: {sheetId: 7}},
 });
-const lockAt = time => `${new Date(time).toISOString()}|owner`;
+const lockAt = time => `${new Date(time).toISOString()}|${randomUUID()}`;
 const ttl = 600_000;
 
-test('at ten minutes a matching stale lock is deleted, logged and acquired again', async t => {
+test('legacy timestamp and UUID lock expires at ten minutes and old readers can date its replacement', async t => {
   const now = Date.now();
   t.mock.method(Date, 'now', () => now);
   const log = t.mock.method(console, 'error', () => {});
@@ -664,7 +671,8 @@ test('at ten minutes a matching stale lock is deleted, logged and acquired again
   await h.client.append('sheet', 'ledger!A:B', [['new']]);
   const creates = h.calls.flatMap(c => c.body?.requests[0].createDeveloperMetadata?.developerMetadata || []);
   assert.equal(creates.length, 2);
-  assert.match(creates[1].metadataValue, /^\d{4}-.+Z\|[0-9a-f-]{36}$/);
+  assert.equal(Date.parse(creates[1].metadataValue.split('|')[0]), now);
+  assert.ok(/^\d{4}-.+Z\|[0-9a-f-]{36}\|[^|]+\|\d+\|v2$/.test(creates[1].metadataValue));
   assert.equal(log.mock.callCount(), 1);
   assert.match(log.mock.calls[0].arguments[0], /reclaimed stale append lock/);
   assert.deepEqual(h.values(), [['header'], ['new']]);
@@ -766,16 +774,61 @@ test('failed read before data write releases only its owned lock', async () => {
   assert.equal(dataWrites(h).length, 0);
 });
 
-test('uncertain data POST retains the lock for reconciliation instead of stealing it', async () => {
+test('uncertain POST releases only its own lock without replaying the write', async () => {
   const h = appendHarness({failure: 503});
   await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /HTTP 503/);
   assert.equal(dataWrites(h).length, 1);
-  assert.ok(h.state.lock);
+  assert.equal(h.state.lock, null);
 });
 
 test('lock creation failure is not retried and cannot write data', async () => {
   const h = appendHarness({createFailure: 503});
   await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /HTTP 503/);
   assert.equal(h.calls.filter(c => c.body?.requests?.some(r => r.createDeveloperMetadata)).length, 1);
+  assert.equal(dataWrites(h).length, 0);
+});
+
+test('cancelled allocation uses a fresh cleanup budget and never writes cells', async () => {
+  const controller = new AbortController();
+  const h = appendHarness({options: { signal: controller.signal }, onRead: () => controller.abort()});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /abort/i);
+  assert.equal(h.state.lock, null);
+  assert.equal(dataWrites(h).length, 0);
+});
+
+test('doctor exposes only owner details and a dead same-PC owner can be reclaimed immediately', async t => {
+  const shared = { values: [['header']], lock: null };
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const owner = appendHarness({shared, options: {hostname: 'workstation'}});
+  await owner.client.append('sheet', 'ledger!A:B', [['first']]);
+  const create = owner.calls.find(c => c.body?.requests[0].createDeveloperMetadata).body.requests;
+  shared.lock = create[0].createDeveloperMetadata.developerMetadata;
+  assert.deepEqual(await owner.client.appendLocks('sheet'), [{
+    tab: 'ledger', pc: 'workstation', pid: process.pid, acquiredAt: new Date(now).toISOString(), ageMs: 0,
+  }]);
+  const remote = appendHarness({shared, options: {hostname: 'another', isGone: () => assert.fail('remote PID')}});
+  await assert.rejects(remote.client.append('sheet', 'ledger!A:B', [['remote']]), /lock busy/);
+  const local = appendHarness({shared, options: {hostname: 'WORKSTATION', isGone: pid => pid === process.pid}});
+  await local.client.append('sheet', 'ledger!A:B', [['second']]);
+  assert.equal(shared.lock, null);
+  assert.deepEqual(shared.values, [['header'], ['first'], ['second']]);
+});
+
+test('SIGTERM during allocation releases the owner once, without replaying writes', async t => {
+  const exit = t.mock.method(process, 'exit', () => {});
+  const listeners = new Set(process.listeners('SIGTERM'));
+  const controller = new AbortController();
+  const h = appendHarness({options: {signal: controller.signal}, onRead: () => {
+    const handler = process.listeners('SIGTERM').find(fn => !listeners.has(fn));
+    assert.ok(handler);
+    handler();
+    controller.abort();
+  }});
+  await assert.rejects(h.client.append('sheet', 'ledger!A:B', [['new']]), /abort/i);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(exit.mock.calls[0].arguments[0], 143);
+  assert.equal(h.state.lock, null);
+  assert.equal(h.calls.filter(c => c.body?.requests.at(-1).deleteDeveloperMetadata).length, 1);
   assert.equal(dataWrites(h).length, 0);
 });

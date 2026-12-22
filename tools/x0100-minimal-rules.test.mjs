@@ -7,6 +7,7 @@ import { buildAdditionalContext } from './hooks/rules-master-context.mjs';
 
 import {
   APPROVAL_LOCKS,
+  BOOTH_APPROVAL_LOCKS,
   auditRulebook,
   buildBenchmarkReport,
   classifyApproval,
@@ -36,10 +37,27 @@ test('SessionStart injects the minimal rulebook only on booth and event PCs', as
   const event = buildAdditionalContext({ pc: '008', master, policy, repo: 'C:/repo' });
   const other = buildAdditionalContext({ pc: '011', master, policy, repo: 'C:/repo' });
 
-  assert.equal(booth, event);
+  assert.match(booth, /X-0080 minimal policy/);
+  assert.match(event, /X-0100 minimal policy/);
   assert.match(booth, /Complete the stated goal/);
   assert.doesNotMatch(booth, /MUST delegate/);
   assert.match(other, /MUST delegate/);
+});
+
+test('X-0080 booth policy has only the five requested approval locks and no required monitoring bots', async () => {
+  const boothPolicy = await loadPolicy(new URL('../config/x0080-booth-minimal-rules.json', import.meta.url));
+
+  assert.equal(boothPolicy.target.pc, '014');
+  assert.deepEqual(boothPolicy.approvalLocks, BOOTH_APPROVAL_LOCKS);
+  assert.deepEqual(boothPolicy.delegation.requiredBots, []);
+  assert.equal(boothPolicy.automation.toolMonitor, false);
+  assert.equal(boothPolicy.automation.idleHandoff, false);
+  assert.doesNotMatch(JSON.stringify(boothPolicy), /@anthropic-ai\/sdk|api\.anthropic\.com|claude-[\w.-]+/i);
+  assert.deepEqual(validatePolicy(boothPolicy), []);
+
+  const context = buildAdditionalContext({ pc: '014', master: 'full rules', policy: boothPolicy, repo: 'C:/repo' });
+  assert.match(context, /X-0080 minimal policy/);
+  assert.match(context, /estimate_external_send/);
 });
 
 test('approval is locked only for the five irreversible categories', () => {

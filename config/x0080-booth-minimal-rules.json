@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "X-0080 exhibition booth proposal minimal policy",
+  "target": { "pc": "014", "scope": "exhibition booth proposals" },
+  "prompt": [
+    "Complete the stated goal for the booth proposal using the available project evidence.",
+    "Do not change work unrelated to the goal.",
+    "Do not claim completion without checking the resulting artifact.",
+    "Do not perform a locked action without approval."
+  ],
+  "approvalLocks": [
+    "estimate_external_send",
+    "drawing_external_send",
+    "production_publish",
+    "file_delete",
+    "contract_text_finalize"
+  ],
+  "delegation": {
+    "mode": "optional",
+    "requiredBots": []
+  },
+  "automation": {
+    "toolMonitor": false,
+    "idleHandoff": false
+  }
+}

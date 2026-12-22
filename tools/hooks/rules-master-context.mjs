@@ -14,10 +14,14 @@ export function buildAdditionalContext({ pc, master, policy, repo }) {
     if (!Array.isArray(policy?.approvalLocks) || policy.approvalLocks.length !== 5) errors.push('approvalLocks');
     if (errors.length) throw new Error(`invalid minimal policy: ${errors.join(', ')}`);
     return [
-      'X-0100 minimal policy for booth and event production',
+      pc === '014'
+        ? 'X-0080 minimal policy for exhibition booth proposals'
+        : 'X-0100 minimal policy for event production',
       ...policy.prompt,
       `Approval locks: ${policy.approvalLocks.join(', ')}.`,
-      `Policy source: ${path.join(repo, 'config', 'x0100-minimal-rules.json')}`,
+      `Policy source: ${path.join(repo, 'config', pc === '014'
+        ? 'x0080-booth-minimal-rules.json'
+        : 'x0100-minimal-rules.json')}`,
     ].join('\n');
   }
   return master.length <= 24000
@@ -31,7 +35,9 @@ export function run() {
   const master = readCommitted(repo, 'RULES-MASTER.md');
   const pc = resolvePcNumber({ env: process.env });
   const policy = MINIMAL_RULE_PCS.has(pc)
-    ? JSON.parse(readCommitted(repo, 'config/x0100-minimal-rules.json'))
+    ? JSON.parse(readCommitted(repo, pc === '014'
+      ? 'config/x0080-booth-minimal-rules.json'
+      : 'config/x0100-minimal-rules.json'))
     : null;
   const additionalContext = buildAdditionalContext({ pc, master, policy, repo });
   if (!additionalContext.trim()) throw new Error('empty');

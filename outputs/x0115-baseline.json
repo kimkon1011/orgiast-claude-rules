@@ -1,0 +1,587 @@
+{
+  "timestamp": "2026-12-21T20:24:56.950Z",
+  "version": "1.0",
+  "results": [
+    {
+      "queryId": "uat-001",
+      "label": "標準3m×3m小間",
+      "request": "3m×3m小間の展示会ブース。パネル壁面4枚（1800×2400mm）、LED照明4台、カウンター什器1台（1200mm…",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.5674,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.5883,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 0.3333,
+          "weight": 0.15
+        },
+        "overall": 0.7528
+      },
+      "metrics": {
+        "fullTokens": 1671,
+        "selectedTokens": 855,
+        "tokenReduction": 48.8,
+        "selectedItemCount": 39,
+        "estimatedCost": 1409850,
+        "maxBudget": 800000,
+        "fireRequired": true
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-002",
+      "label": "簡易ブース最小構成",
+      "request": "2m×2m小間。パネル壁3枚（900×1800mm）、折りたたみテーブル1台。設営費込み。予算15万円。",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.2612,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.8455,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "overall": 0.8583
+      },
+      "metrics": {
+        "fullTokens": 1640,
+        "selectedTokens": 518,
+        "tokenReduction": 68.4,
+        "selectedItemCount": 21,
+        "estimatedCost": 574300,
+        "maxBudget": 150000,
+        "fireRequired": false
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-003",
+      "label": "アイランドブース大規模",
+      "request": "6m×6mアイランド小間。アルミパネル壁面8枚（1800×2400mm）、アルミトラス天井構造、LEDライン照明12本、…",
+      "scores": {
+        "relevance": {
+          "value": 0.75,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.5572,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 0.3095,
+          "weight": 0.15
+        },
+        "overall": 0.7454
+      },
+      "metrics": {
+        "fullTokens": 1682,
+        "selectedTokens": 913,
+        "tokenReduction": 45.7,
+        "selectedItemCount": 42,
+        "estimatedCost": 1564850,
+        "maxBudget": 2500000,
+        "fireRequired": true
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-004",
+      "label": "照明重視ブース",
+      "request": "3m×3m小間。パネル壁4枚（1800×2400mm）、LEDスポットライト6台、LEDライン照明4本（1200mm）、…",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.9429,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.6899,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "overall": 0.9294
+      },
+      "metrics": {
+        "fullTokens": 1660,
+        "selectedTokens": 718,
+        "tokenReduction": 56.7,
+        "selectedItemCount": 31,
+        "estimatedCost": 636350,
+        "maxBudget": 600000,
+        "fireRequired": false
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-005",
+      "label": "サイネージ・サイン重視",
+      "request": "3m×3m小間。パネル壁4枚（900×1800mm）、デジタルサイネージ55インチ1台、スタンド看板900×1800mm…",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.6876,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.7387,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "overall": 0.9009
+      },
+      "metrics": {
+        "fullTokens": 1667,
+        "selectedTokens": 660,
+        "tokenReduction": 60.4,
+        "selectedItemCount": 27,
+        "estimatedCost": 1018050,
+        "maxBudget": 700000,
+        "fireRequired": false
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-006",
+      "label": "什器・収納重視",
+      "request": "3m×3m小間。パネル壁4枚（1800×2400mm）、パーティションシェルフ1800×1800mm2台、折りたたみラッ…",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.6075,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.6768,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "overall": 0.8765
+      },
+      "metrics": {
+        "fullTokens": 1666,
+        "selectedTokens": 737,
+        "tokenReduction": 55.8,
+        "selectedItemCount": 31,
+        "estimatedCost": 823050,
+        "maxBudget": 500000,
+        "fireRequired": false
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-007",
+      "label": "最小コスト優先",
+      "request": "2m×2m小間。パネル壁3枚（900×1800mm）、折りたたみテーブル1台、スツール2脚。カーペットタイル（グレー）1…",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.3439,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.7592,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "overall": 0.8534
+      },
+      "metrics": {
+        "fullTokens": 1650,
+        "selectedTokens": 628,
+        "tokenReduction": 61.9,
+        "selectedItemCount": 26,
+        "estimatedCost": 581550,
+        "maxBudget": 200000,
+        "fireRequired": false
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-008",
+      "label": "フル装備ブース",
+      "request": "3m×6m小間。パネル壁8枚（1800×2400mm）、LEDダウンライト8台、カウンター什器1800mm2台、バーカウ…",
+      "scores": {
+        "relevance": {
+          "value": 0.8571,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.97,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.577,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 0.325,
+          "weight": 0.15
+        },
+        "overall": 0.7739
+      },
+      "metrics": {
+        "fullTokens": 1675,
+        "selectedTokens": 876,
+        "tokenReduction": 47.7,
+        "selectedItemCount": 40,
+        "estimatedCost": 1546350,
+        "maxBudget": 1500000,
+        "fireRequired": true
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-t01",
+      "label": "曲面パネル・ガラスケース",
+      "request": "3m×3m小間。曲面コーナーパネルR300 2枚、ガラスショーケースパネル1枚、LEDスポットライト4台、カウンター什器…",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.717,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.6233,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "overall": 0.8822
+      },
+      "metrics": {
+        "fullTokens": 1660,
+        "selectedTokens": 801,
+        "tokenReduction": 51.7,
+        "selectedItemCount": 36,
+        "estimatedCost": 976350,
+        "maxBudget": 700000,
+        "fireRequired": false
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-t02",
+      "label": "タッチパネル・電源多め",
+      "request": "3m×3m小間。パネル壁4枚（1800×2400mm）、タッチパネルモニター24インチ1台、分電盤15A1台、延長コード…",
+      "scores": {
+        "relevance": {
+          "value": 0.8,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.8211,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.8008,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "overall": 0.8833
+      },
+      "metrics": {
+        "fullTokens": 1660,
+        "selectedTokens": 580,
+        "tokenReduction": 65.1,
+        "selectedItemCount": 23,
+        "estimatedCost": 548050,
+        "maxBudget": 450000,
+        "fireRequired": false
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-t03",
+      "label": "高級什器・木目調",
+      "request": "3m×3m小間。木目調化粧パネル1800×2400mm 4枚、カウンター什器1800mm1台、バーカウンター1台、ハイチ…",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.9667,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.6084,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 0.3514,
+          "weight": 0.15
+        },
+        "overall": 0.8194
+      },
+      "metrics": {
+        "fullTokens": 1669,
+        "selectedTokens": 824,
+        "tokenReduction": 50.6,
+        "selectedItemCount": 37,
+        "estimatedCost": 1241350,
+        "maxBudget": 1200000,
+        "fireRequired": true
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "家具・備品",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-t04",
+      "label": "屋外イベントブース",
+      "request": "4m×4m小間。アルミフレーム30mm角で骨組み、布張りパネル（防炎）6枚（1800×2400mm）、LEDライン照明6…",
+      "scores": {
+        "relevance": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 0.9748,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.5072,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 0.4043,
+          "weight": 0.15
+        },
+        "overall": 0.8083
+      },
+      "metrics": {
+        "fullTokens": 1670,
+        "selectedTokens": 990,
+        "tokenReduction": 40.7,
+        "selectedItemCount": 47,
+        "estimatedCost": 1025800,
+        "maxBudget": 1000000,
+        "fireRequired": true
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "フレーム・骨組み",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "オプション・サービス"
+      ]
+    },
+    {
+      "queryId": "uat-t05",
+      "label": "トラス構造・バトン照明",
+      "request": "3m×3m小間。アルミパネル4枚（1800×2400mm）、アルミトラス300mm×2400mm 4本で天井構造、バトン…",
+      "scores": {
+        "relevance": {
+          "value": 0.8,
+          "weight": 0.25
+        },
+        "completeness": {
+          "value": 1,
+          "weight": 0.25
+        },
+        "cost_accuracy": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "token_efficiency": {
+          "value": 0.7351,
+          "weight": 0.2
+        },
+        "fire_safety": {
+          "value": 1,
+          "weight": 0.15
+        },
+        "overall": 0.897
+      },
+      "metrics": {
+        "fullTokens": 1663,
+        "selectedTokens": 663,
+        "tokenReduction": 60.1,
+        "selectedItemCount": 28,
+        "estimatedCost": 602850,
+        "maxBudget": 800000,
+        "fireRequired": false
+      },
+      "selectedCategories": [
+        "パネル・壁面",
+        "床材",
+        "照明",
+        "サイン・グラフィック",
+        "オプション・サービス"
+      ]
+    }
+  ]
+}

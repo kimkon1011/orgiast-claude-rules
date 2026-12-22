@@ -13,6 +13,14 @@ export const APPROVAL_LOCKS = Object.freeze([
   'contract',
 ]);
 
+export const BOOTH_APPROVAL_LOCKS = Object.freeze([
+  'estimate_external_send',
+  'drawing_external_send',
+  'production_publish',
+  'file_delete',
+  'contract_text_finalize',
+]);
+
 const VALID_VARIANTS = new Set(['baseline', 'minimal']);
 
 export async function loadPolicy(policyPath) {
@@ -22,6 +30,16 @@ export async function loadPolicy(policyPath) {
 
 export function validatePolicy(policy) {
   const errors = [];
+  if (policy?.target) {
+    if (policy.target.pc !== '014') errors.push('booth target must be PC 014');
+    if (JSON.stringify(policy.approvalLocks) !== JSON.stringify(BOOTH_APPROVAL_LOCKS)) errors.push('booth approvalLocks must contain exactly the five X-0080 categories');
+    if (policy?.delegation?.mode !== 'optional') errors.push('delegation must be optional');
+    if (policy?.delegation?.requiredBots?.length !== 0) errors.push('requiredBots must be empty');
+    if (policy?.automation?.toolMonitor !== false) errors.push('toolMonitor must be disabled');
+    if (policy?.automation?.idleHandoff !== false) errors.push('idleHandoff must be disabled');
+    if (/@anthropic-ai\/sdk|api\.anthropic\.com|claude-[\w.-]+/i.test(JSON.stringify(policy))) errors.push('Claude API references are prohibited');
+    return errors;
+  }
   const targetPcs = policy?.targets?.map(target => target.pc);
   if (JSON.stringify(targetPcs) !== JSON.stringify(['008', '014'])) errors.push('targets must be PCs 008 and 014');
   if (JSON.stringify(policy?.approvalLocks) !== JSON.stringify(APPROVAL_LOCKS)) errors.push('approvalLocks must contain exactly the five approved categories');

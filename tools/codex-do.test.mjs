@@ -3021,7 +3021,8 @@ test('C: llm-ask は gemini → deepseek の順に失敗時フォールバック
 test('C: llm-ask が全滅しても Codex には落とさず失敗を返す', (t) => {
   const home = tmpHome(t, 'codex-kind-allfail');
   const bad = { status: 1, output: '', stderr: 'x' };
-  const result = run(['--force-native', '--cwd', home, '--kind', 'classify', '分類して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([bad, bad, bad]) } });
+  // T3 Code で classify は mistral→gemini→deepseek→groq の4継続になるため、全滅を再現するには4件必要。
+  const result = run(['--force-native', '--cwd', home, '--kind', 'classify', '分類して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([bad, bad, bad, bad]) } });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /--kind implement/);
 });

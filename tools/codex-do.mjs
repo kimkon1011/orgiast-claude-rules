@@ -1908,8 +1908,11 @@ const logCodex = () => console.log(`[codex-do] executor=codex model=${selectedLa
 // 長い --prompt-file(仕様書)は文面から判定すると誤爆するため、1500字未満のときだけ自動判定する。
 const kindAuto = !explicitKind && !model && lane === 'auto' && !review && (promptFileIndex < 0 || instruction.length < 1500);
 const taskKind = explicitKind || (kindAuto ? classifyTaskKind(instruction) : 'implement');
-// T3 Code: cheap(Mistral)とneon(Gemini)は Codex ではなく llm-ask 経路へ回す
-const isT3CheapOrNeon = selectedLane.slug === MISTRAL || selectedLane.slug === NEON;
+// T3 Code: cheap(Mistral)とneon(Gemini)は Codex ではなく llm-ask 経路へ回す。
+// ただし明示 --kind implement/verify は「Codex で実行」の意思なので T3 の自動キーワード判定より優先する
+// （2026-12-23: session 6 の T3 導入で「調査」等のキーワードが --kind implement を llm-ask へ倒す回帰を修正）。
+const isT3CheapOrNeon = (selectedLane.slug === MISTRAL || selectedLane.slug === NEON)
+  && !(explicitKind && CODEX_KINDS.has(explicitKind));
 const useCodex = CODEX_KINDS.has(taskKind) && !isT3CheapOrNeon;
 let shrinkSnapshots = [];
 if (dryRun) { console.log(`[codex-do] kind=${taskKind} origin=${origin} route=${useCodex ? 'codex' : 'llm-ask'}${isT3CheapOrNeon ? ` lane=${selectedLane.reason}` : ''}`); if (useCodex) logCodex(); console.log(prompt); process.exit(0); }

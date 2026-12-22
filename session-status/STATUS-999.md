@@ -1,4 +1,4 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-22 08:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-22 09:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "genbateam.toho@gmail.com", 
 - 案件数: 75
@@ -11,9 +11,9 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/22 08:06、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/22 08:52、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・gb-reports-order-poll-999・停止・最終更新 12/22 08:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・gb-reports-order-poll-999・停止・最終更新 12/22 09:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb298-sc-check-1201・金さん待ち・セラーセントラルのログインが切れており（/ap/signin へリダイレクト）、指示どおり2FA突破・再ログインをせず停止した。項目1〜5は画面に到達できず未取得。・期限なし・次:人がブラウザで東大阪鋼材センター（日本）にログインし直す（`node C:\Users\user\.claude\sellercentral-tool\sellercentral-session.mjs login` で開くウィンドウでログイン→ホーム画面が出たら×で閉じる）。その後 check が「ログイン中」を返せば項目1〜5を同じ手順で取得する。
 - 999・STATUS — gb594-999-order-exec（order-999 既存2指示の実行）・金さん待ち・到達できる範囲（棚卸し・候補一覧・記録）は完了。この先は承認が要る4件（鈴木さんへの依頼送信／ディスク削除／VSCodeセッション終了／Codex再ログイン）と、999 では直せない1件（keyserve の鍵設定エラー）で止まっている。・期限2026-12-18 18:00 JST（週間サイクルのリセット）・次:金さんの判断を受けて、鈴木さんへ Seller Central の出品レポート出力を依頼する。出品レポートが入手でき次第、真の未出品を機械的に洗い出して出品データを作る。
 - 999・gva-masuda-payment-1203・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -74,7 +74,7 @@
 - 999・tetsuko-402-restore-1126・金さん待ち・tetsuko.co.jp の DNS がまだ Vercel を向いている。切り替えにはムームードメインへのログインが必要で Claude には実行できない。サイト本体は GitHub Pages 上で復旧済み（https://genbateamtoho-ctrl.github.io/ が 200）。・期限なし（ただし Vercel の自動解除は 2026-12-21 01:42 JST。それまでは DNS を変えない限り 402 のまま）・次:金さんにムームーDNS の A レコード4件（185.199.108〜111.153）と www の CNAME（genbateamtoho-ctrl.github.io.）への変更をしてもらう。MX は触らない。変更後、Claude が GitHub Pages のカスタムドメイン（CNAME）と HTTPS 有効化を行い、curl で tetsuko.c
 - 999・tm-send-0408・停止・最終更新 12/04 03:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・toho-daily-exclude-1203-cont・停止・最終更新 12/03 14:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・usage-beat・停止・最終更新 12/22 08:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・usage-beat・停止・最終更新 12/22 09:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_claude-probe-0343・停止・最終更新 12/03 03:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_claude-probe-0349・停止・最終更新 12/03 03:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_handoff-roudou-1123・停止・最終更新 11/23 14:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

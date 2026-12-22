@@ -1,4 +1,4 @@
-# session-status  PC=015  host=015CAFE  updated 2026-12-22 19:06 JST
+# session-status  PC=015  host=015CAFE  updated 2026-12-22 20:06 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 194
@@ -11,7 +11,7 @@
 - 015・data-015・停止・最終更新 12/08 10:55、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fleet-directive-gh006・停止・最終更新 12/01 19:39、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fleet-inbound-router-lahaina・進行中・kim-PC からの fleet-mail 催促2件（inbound-router lahaina）には返信済み（status=done を読み戻し済み）。恒久修正の PR #2873（fleet-chase の再送で旧 execCwd を @rules-repo へ置き換え）は automerge で CI 待ち・期限なし・次:PR #2873 が MERGED になったことを gh pr view で読み戻す。CI が失敗したら Codex に修正を戻す
-- 015・followup-ledger・停止・最終更新 12/22 18:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・followup-ledger・停止・最終更新 12/22 19:51、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・fuwa-lane・停止・最終更新 12/22 17:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・gb478・停止・最終更新 12/05 16:21、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・gemini-usage-202611・停止・最終更新 11/26 06:09、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
@@ -192,7 +192,7 @@
 - 015・t1807u-cal-nightly-update-1205・停止・最終更新 12/05 16:20、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・t706u-1125・停止・最終更新 11/25 11:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・tasks・停止・最終更新 11/23 09:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 015・usage-beat・停止・最終更新 12/22 19:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 015・usage-beat・停止・最終更新 12/22 20:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・x0034-linen・停止・最終更新 11/26 07:08、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・_archived-handoff-008・停止・最終更新 11/27 08:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 015・_scripts_015・停止・最終更新 12/21 21:19、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -110,6 +110,31 @@ export function isUsageNewer(source, destination) {
   return Number.isFinite(sourceAt) && (!Number.isFinite(destinationAt) || sourceAt > destinationAt);
 }
 
+// 2026-12-22 指示 20261222-1939: DriveFS 障害や強制終了で一時ファイルが残るため直接更新する。
+export function writeInPlace(file, content, { fsImpl = fs } = {}) {
+  const data = Buffer.from(content);
+  let fd;
+  try {
+    fd = fsImpl.openSync(file, 'r+');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    fd = fsImpl.openSync(file, 'wx');
+  }
+  try {
+    let offset = 0;
+    while (offset < data.length) {
+      const written = fsImpl.writeSync(fd, data, offset, data.length - offset, offset);
+      if (written === 0) throw new Error('writeSync returned 0 bytes');
+      offset += written;
+    }
+    // 書き込み失敗で既存ファイルを空にしないよう、最後に余った末尾だけを切る。
+    fsImpl.ftruncateSync(fd, data.length);
+  } finally {
+    fsImpl.closeSync(fd);
+  }
+}
+
+// ローカル専用。Drive マウント上のファイルには writeInPlace を使う。
 export function atomicWrite(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temporary = `${file}.tmp-${process.pid}`;

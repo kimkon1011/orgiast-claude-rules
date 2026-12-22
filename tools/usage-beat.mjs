@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { atomicWrite, buildUsageMdContent, findGbReportsDesktopDir, isUsageNewer, parseUsageMd, parseUsageTime, readUsageBeatState, writeUsageBeatState, valueAgeMinutes, readOrderPollLastRun, usageFromPlanResult } from './lib/usage-beat-core.mjs';
+import { writeInPlace, buildUsageMdContent, findGbReportsDesktopDir, isUsageNewer, parseUsageMd, parseUsageTime, readUsageBeatState, writeUsageBeatState, valueAgeMinutes, readOrderPollLastRun, usageFromPlanResult } from './lib/usage-beat-core.mjs';
 import { publishFleetHeartbeatRows } from './lib/stalled-session-hourly.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
 import { getClaudeAccountEmail } from './machine-identity.mjs';
@@ -138,7 +138,7 @@ async function runUsageBeat({ home = process.env.ORGIAST_HOME || os.homedir(), p
   if (desktopDir) {
     try {
       const hbFile = path.join(desktopDir, `heartbeat-${pcClean}.json`);
-      atomicWrite(hbFile, beatLine + '\n');
+      writeInPlace(hbFile, beatLine + '\n');
       // Write usage-<PC>.md if our value is newer than what's synced
       if (usageValue && usageSource !== 'none') {
         const syncedUsageFile = path.join(desktopDir, `usage-${pcClean}.md`);
@@ -146,7 +146,7 @@ async function runUsageBeat({ home = process.env.ORGIAST_HOME || os.homedir(), p
         if (isUsageNewer(usageValue, syncedUsage)) {
           let content;
           try { content = fs.readFileSync(usageFile, 'utf8'); } catch { content = buildUsageMdContent(usageValue); }
-          atomicWrite(syncedUsageFile, content);
+          writeInPlace(syncedUsageFile, content);
         }
       }
       routeB = 'ok';
@@ -198,7 +198,7 @@ async function runUsageBeat({ home = process.env.ORGIAST_HOME || os.homedir(), p
   if (routeB === 'ok' && desktopDir) {
     try {
       const hbFile = path.join(desktopDir, `heartbeat-${pcClean}.json`);
-      atomicWrite(hbFile, finalLine + '\n');
+      writeInPlace(hbFile, finalLine + '\n');
     } catch { /* best-effort */ }
   }
 

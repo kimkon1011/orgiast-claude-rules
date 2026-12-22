@@ -1,0 +1,32 @@
+{
+  "id": "ki-20261111180637-125a",
+  "createdAt": "2026-11-11T18:06:37.762Z",
+  "kind": "ask",
+  "source": "line-export-reminder",
+  "from": "DELL",
+  "text": "📥 LINEの取り込みがまだ1件もありません。手順:\nhttps://claude-pc.tailc5d751.ts.net/line-setup",
+  "status": "superseded",
+  "shownSessions": [
+    "51ac43c4-ce10-4ad0-a9f7-4cefcd5bac70",
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "7edb836a-7a45-43d4-9807-be647b94808e",
+    "5451aad4-7280-496f-8649-33a61a5cd01e",
+    "99e615a9-a90b-4db4-a054-87f528e3b22c",
+    "9140200e-7f78-48ad-9757-aeef7f5043ca",
+    "c8d99e2b-e350-43c3-926b-952b7b543f36",
+    "9ba3095b-9100-46b7-8639-5565605a4f9a",
+    "a06afd2c-24d9-4655-8594-3ae338f80e0c",
+    "eceecb8d-899a-4166-b929-58bd12218713",
+    "4cef9423-81be-44a0-81f3-01cb4b3a4377",
+    "18cdc51d-5da1-450a-b611-23a8b2674e9c",
+    "d1513f05-68d1-42f4-ba53-b8612a93642b"
+  ],
+  "shownCount": 36,
+  "lastShownAt": "2026-11-12T10:00:47.866Z",
+  "answeredAt": null,
+  "answer": "重複（同文の最新 ask ki-20261118181314-4b35 に統合・2026-11-19）",
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "supersededBy": "ki-20261118181314-4b35"
+}

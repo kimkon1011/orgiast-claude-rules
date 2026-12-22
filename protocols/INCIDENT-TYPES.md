@@ -47,6 +47,7 @@
 | 外部チャネル未監視型 | セッションが「返信が届いたら」と宣言した外部チャネル（LINEグループ等）を自動照会する仕組みがなく、resumeSession の連続 timeout で沈黙。kim が「進捗どう？」と聞く羽目に（2026-11-12 e50bea8a LINE エイト様グループ）。Gmail は external-waiting.mjs がカバー済みだが LINE/Discord/Beeper は未対応。再開失敗も kim-inbox に通知されず握りつぶされていた | 「返信待ち」「返事待ち」「返信が届いたら」の promise を持つ auto-progress 行。Supabase channel_messages を読みに行く check が未登録のセッション。resumeOutcome が error/timeout で failureCount>=3 の行 | `auto-progress-external-check.mjs`（新設: LINE Supabase 新着照会 check ツール）。watch の resume-failed 通知（連続3回失敗で kim-inbox🔴）。`auto-progress.mjs --add-check` 登録時に外部チャネル ID を埋め込む標準手順 |
 | 再開レーン誤配送型 | セッション再開（auto-progress-watch / stalled-session-resume が runChild に resumeSessionId を渡す）が、既定の実行者 cheap-code に流れて --resume が捨てられ、元の会話に何も届かず「blocked: 成果記録なし」のまま放置された（2026-11-09 セッション 834dfc9c） | runChild の resumeSessionId 分岐（auto-progress-watch.mjs、stalled-session-resume.mjs）。--resume を無視する実行レーン | runChild は resumeSessionId 指定時に claude レーンへ固定（PR #1879、2026-11-11 マージ）。結果 JSON 欠落は error 扱いで再試行。auto-session.test.mjs / auto-progress-watch.test.mjs のテスト |
 | 短い返事＋巨大な注入で人の入力を無視して無応答終了 | 短い返事への応答が空、または `No response requested.` のみで終了した（2026-11-19 kim 集計） | transcript 末尾の応答と直前の user エントリ | no-response-gate |
+| 常設許可の広すぎる一致型 | 価格変更の承認依頼が施設名「メルシ」1語で延泊案内の常設許可に一致し info へ格下げ、kim に再提示されず（2026-11-27 004民泊） | config/standing-send-permissions.json の match・grep -rn "new RegExp(item.match" tools | match を固有語（延泊・前倒し・1日待ち・フォローアップ）に限定＋kim-inbox-standing-permission.test.mjs の非一致テスト |
 
 追記ルール: 型名は構造を表す語にする。症状は1行、日付と出典を付ける。ゲート列が空の行は未完了として扱い、埋まるまで消さない。
 
@@ -79,6 +80,21 @@
 - 型: 数字だけの識別子を表計算が数値化し、先頭0が消えて厳密比較から脱落する（2026-11-20 fleet-mail `018`→`18` 未配達）→ 横展開の検索: Sheets 経由の ID・ラベル保存と `to` の厳密比較 → ゲート: 宛先列をプレーンテキスト書式に固定、読み出しを文字列化、数字ラベルは数値同値比較（tools/fleet-mail-address.test.mjs / fleet-mail-gas-v2.test.mjs）
 - 型: 通知の配信結果を呼び出し側の許可リストで判定し、新しい成功値（spooled）を失敗扱い → lib/kim-delivery.mjs の isKimDelivered に統一、kim-delivery-allowlist テストで検出。
 - 型: 照会できる事実（注文内容・届いた物）を記録を読まずに推測で断言する型（2026-11-24 VBM 部品「Oリングは注文していない」→実際はOリングを注文、店の確認メールへの返信も下書きのまま。kim「こういう嘘は二度とつくな」）→ 横展開の検索: 注文・配送・相手の返信に関する断言文 → ゲート: 未追加（Codex で Stop ゲート「注文/届いた/返信に関する断定文に確認元の記載が無ければ差し戻す」を実装予定）
+- 型: 手間比較なしの依頼・提案（紙前提／順番飛ばし／訂正連絡追加／所在未確認／サインイン出どころ未運搬）→ tema-check ゲート
 
 - 型: ゲート間の書式要求の矛盾／末尾付加行でフッター未検出→後段ゲート未評価。2026-11-25 015CAFE
 - 型: テストの相対fixtureが起動cwdに依存し、通知抑止だけでは提案経由の画面起動が残る → internal-audit/deadline-watchのfixtureはfileURLToPathで解決、cost-improve-loopは提案launcherを注入モック化 → ゲート: リポ外cwdで失敗5件の再検証＋kim席・非dry-runのlauncher呼出テスト。
+
+- 型: 送信済み下書きが再確認タスクに残る／日付・CC・最新指示・新着との不一致 → send-consistency共通入口で7項目を照合し、sent-registryと下書き404を読み戻す。
+- 型: 絶対ルールを抽出対象の見出し外に置き、全PCの CLAUDE.md に届かない → ONBOARDING.md の実ファイルから絶対ルールを抽出し、必須語を検査する回帰テストで防止する。
+- 型: 「Aが決まったらB」の条件つき次の手が台帳に無く、依存の片方クローズで落ちる（2026-11-28 内藤さん件）→ 横展開: followup-ledger の add/check/complete/wait-check、close-session、STATUS の待ち事項／ゲート: tools/conditional-next.test.mjs（10件）＋close-session の wait-check 警告（--ack-dependent）＋complete の closeGuard
+- 型: 終了時に台帳登録が無い → 終了処理（claude -p wrapper / exit ハンドラ）が gb-reports の未完了フォルダを followup-ledger に自動登録しない。横展開: ledger-open-item（check 内蔵 scan / 終了時 open CLI）／ゲート: ledger-gap.test.mjs（回帰テスト）
+
+- 型: 見積サイトの自動通知・グループ配送をノイズ扱いして依頼本文を落とす → estimate-site-senders共通設定／本文分類／180日再走査／4営業時間のkim-inbox（2026-12-02）。
+- 型: 403等の停止に再開時刻だけ決め、通知の入力を作らない → progress-handoff-checkでSTATUS/REPORT・最終通知・実inbox記録を照合（2026-12-02）。
+- 型: 常設許可のある社内連絡を下書きで終了 → progress-handoff-checkで社内未送信を差戻し、明示の送信禁止は優先（2026-12-02）。
+- 型: アカウント使用量のholdをPC委譲全体へ広げ、リセットより後の見回りへずらす → pace-resumeの範囲分離／最早時刻／Stop検査（2026-12-02）。
+- 型: 見積の送料を梱包サイズ・運賃表で計算せずに置いた → shipping-fare-estimate CLI の公式運賃計算・不足時 exit 2・イベント百貨店チェックリストで停止（2026-12-02）。
+- 型: values.append の範囲を開始列固定と誤認し、右側の表へ追記・行挿入で既存の行番号も変動 → 共通 sheets-dwd.append をタブ単位metadata排他＋A列指定書込・全値読み戻しへ統一。横展開: 台帳新規/sync/historyほか共通利用側。ゲート: sheets-dwd.test.mjs の右側表・同時追記・状態更新の行不変・曖昧POST再送禁止（2026-12-03）。
+- 型: 文書・台帳で確かめられる事実を探さずに「未確認」と書き、第三者（税理士など）への確認文に入れようとした（2026-12-12 事故26 個人財務）→ unverified-checkable-fact-gate で、未確認・第三者確認の行に Drive/Gmail の実検索記録（探した場所: 行の検索語が transcript の tool_use に実在）を必須化。横展開: Gmail 下書き本文も同じ判定。ゲート: tools/unverified-checkable-fact-gate.test.mjs
+- 型: 状態ファイルを fsync せずに一時ファイル→rename で置換し、停電で全バイト NUL になって読込側が例外で停止（2026-12-22 000 で429件、自動返信が77分停止）→ tools/lib/durable-write.mjs（fsync 後に rename）へ統一し、読込は NUL だけのファイルを .corrupt-* へ退避して続行。横展開: discord-autoreply・kim-inbox・fleet-mail・stuck-dialog-state（stalled-session-resume は別 PR）。ゲート: tools/lib/durable-write.test.mjs

@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { upsertEnvValue } from './env-kv.mjs';
 import { isEntry } from './is-entry.mjs';
+import { refreshProxyKey } from './gsk-proxy-key-refresh.mjs';
 
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 8787;
@@ -70,7 +71,7 @@ function diagnosticTail(output) {
   return masked.trim().slice(-300);
 }
 
-export async function startKeeper({ args = process.argv.slice(2), env = process.env, log = console.log, errorLog = console.error } = {}) {
+export async function startKeeper({ args = process.argv.slice(2), env = process.env, log = console.log, errorLog = console.error, refreshProxyKeyFn = refreshProxyKey } = {}) {
   const { port, cli: explicitCli, urlTimeoutMs } = parseArgs(args);
   const home = resolveHome(env);
   const configFile = path.join(home, '.genspark-tool-cli', 'config.json');
@@ -189,6 +190,12 @@ export async function startKeeper({ args = process.argv.slice(2), env = process.
     try {
       await saveApiKey(envFile, apiKey);
       log('[OK] 認可完了。GSK_API_KEY を ~/.claude/genspark.env に保存しました');
+      try {
+        const suffix = await refreshProxyKeyFn({ home });
+        log(`[OK] GSK_PROXY_KEY を更新しました（末尾4文字: ${suffix}）`);
+      } catch (error) {
+        errorLog(`[ERROR] GSK_PROXY_KEY を更新できませんでした: ${messageOf(error)}`);
+      }
       await close();
     } catch (error) {
       state.finishing = false;

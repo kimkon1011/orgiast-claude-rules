@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // GitHub 配布正本を CLAUDE.md の専用ブロックへ同期する。hookを壊さないため失敗は握る。
+// rules-canon.mjs は syncRepository の後で動的 import する（repo更新後に新しい版を使うため）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { parseEnvText, readEnvValue, upsertEnvValue } from './env-kv.mjs';
 import { repairEnvBom } from './env-repair.mjs';
@@ -23,6 +24,7 @@ const args = process.argv.slice(2);
 const force = args.includes('--force');
 const dryRun = args.includes('--dry-run');
 const keysOnly = args.includes('--keys-only');
+const rulesOnly = args.includes('--rules-only');
 const targetArg = args.find((x) => x.startsWith('--target='));
 const home = process.env.ORGIAST_HOME || os.homedir();
 const target = targetArg ? targetArg.slice(9) : path.join(home, '.claude', 'CLAUDE.md');
@@ -44,7 +46,12 @@ export const KEYS_ALERT_STALE_MS = 48 * 60 * 60 * 1000;
 
 export function executionPlan(argv = []) {
   const onlyKeys = argv.includes('--keys-only');
-  return { syncRepository: !onlyKeys, provisionKeys: true, syncRules: !onlyKeys };
+  const onlyRules = argv.includes('--rules-only');
+  return {
+    syncRepository: !onlyKeys && !onlyRules,
+    provisionKeys: !onlyRules,
+    syncRules: !onlyKeys,
+  };
 }
 
 export function readHead(tgtRepo) {
@@ -539,7 +546,7 @@ async function syncRepository(now) {
     const agents = deployAgents(repoPath, home, { now, onError: (e) => log(`agent deployment failed: ${e.message}`) });
     if (agents.length) log(`agents updated: ${agents.join(', ')}`);
     try {
-      const memory = await installSharedMemories({ home, emit: (line) => log(line) });
+      const memory = await installSharedMemories({ home, repoRoot: repoPath, emit: (line) => log(line) });
       log(`memory-share install: generatedAt=${memory.generatedAt} installed=${memory.installed} updated=${memory.updated} removed=${memory.removed} unchanged=${memory.unchanged} (dir=${memory.dir})`);
     } catch (e) { log(`memory-share install failed(continue): ${e.message}`); }
     // 新しく配布された hook を全PCへ自動登録する(add-only・差分が無ければ何も書かない)。
@@ -798,9 +805,15 @@ export function makeIndex(body) {
   const conclusions = new Map();
   let previousNonempty = '';
   let currentSection;
+  let embeddedRuleBlock = false;
   const includedSubheadings = new Set();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (/^<!-- BEGIN: /.test(line)) embeddedRuleBlock = true;
+    if (embeddedRuleBlock) {
+      if (/^<!-- END: /.test(line)) embeddedRuleBlock = false;
+      continue;
+    }
     const subheading = line.match(numberedIndexHeading);
     if (subheading && indexRuleStart.test(previousNonempty) && subheading[1] !== currentSection) {
       const title = stripIndexDate(line);
@@ -891,11 +904,45 @@ export function extractAbsoluteRules(body) {
   const lines = String(body || '').replace(/\r/g, '').split('\n');
   const start = lines.findIndex(l => /^#{2,3} 🛑 絶対ルール/.test(l));
   if (start < 0) return '';
-  let end = lines.findIndex((l, i) => i > start && /^#{1,3} /.test(l));
+  let embeddedRuleBlock = false;
+  let end = -1;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^<!-- BEGIN: /.test(lines[i])) embeddedRuleBlock = true;
+    if (!embeddedRuleBlock && /^#{1,3} /.test(lines[i])) { end = i; break; }
+    if (/^<!-- END: /.test(lines[i])) embeddedRuleBlock = false;
+  }
   if (end < 0) end = lines.length;
   // 索引向けの1行要約（「全文はCLAUDE.md最上部」）は最上部ブロック自身には要らないので除く。
   return lines.slice(start, end).filter(l => !/全文はCLAUDE\.md最上部/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^#{2,3} /, '# ').trim();
 }
+
+// 共通ルールブロックに ONBOARDING 全文を入れて CLAUDE.md を肥大化させない上限。
+// 2026-11-27 実害: SessionStart の ps1 が索引ではなく全文を書き、019 で約42KB→336KBになった。
+export const COMMON_INDEX_MAX_BYTES = 80 * 1024;
+export const CLAUDE_GROWTH_MAX_BYTES = 100 * 1024;
+export function applyOnboardingDocuments(currentClaude, onboardingBody, todayLabel) {
+  const absoluteRules = extractAbsoluteRules(onboardingBody);
+  const index = makeIndex(onboardingBody);
+  const indexBytes = Buffer.byteLength(index);
+  if (indexBytes > COMMON_INDEX_MAX_BYTES) {
+    throw new Error('onboarding index too large (' + indexBytes + ' bytes); refusing to write the full ONBOARDING into CLAUDE.md');
+  }
+  const built = build(currentClaude ?? '', index, todayLabel);
+  const updated = placeAbsoluteBlock(built.updated, absoluteRules);
+  if (absoluteRules && !updated.includes('<!-- BEGIN: 絶対ルール') ) {
+    throw new Error('absolute rules were extracted but not placed at the top of CLAUDE.md');
+  }
+  if (absoluteRules && !updated.includes(absoluteRules.slice(0, Math.min(80, absoluteRules.length)))) {
+    throw new Error('absolute rules text missing from the updated CLAUDE.md');
+  }
+  const before = Buffer.byteLength(String(currentClaude ?? ''));
+  const after = Buffer.byteLength(updated);
+  if (currentClaude && after - before > CLAUDE_GROWTH_MAX_BYTES) {
+    throw new Error('CLAUDE.md would grow by ' + (after - before) + ' bytes; aborting to prevent full-ONBOARDING bloat');
+  }
+  return { updated, absoluteRules, index, action: built.action };
+}
+
 export function placeAbsoluteBlock(current, rules) {
   let text = String(current ?? '');
   const b = text.indexOf(ABSOLUTE_BEGIN), e = b >= 0 ? text.indexOf(ABSOLUTE_END, b) : -1;
@@ -926,8 +973,9 @@ export function mirrorAbsoluteRules(targetHome, rules, { preview = false, log = 
 }
 
 export function build(current, body, label) {
+  const followup = fs.readFileSync(new URL('./claude-md-followup.md', import.meta.url), 'utf8').trim();
   current = dedupePreferences(current, body);
-  const block = `${beginPrefix} (自動同期 ${label}) -->\n- 基本理念・判断基準（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md\n${body}\n- 全社共有の知見（kim 本人が操作する生存席の memory を毎日自動配布・読み取り専用）: @~/.claude/shared-memory/MEMORY.md ／ 詳細は同ディレクトリの index/*.md と各ファイルを Read で辿る\n- 制作・営業・見積・案件の着手前: ~/.claude/knowledge/production-sales/00_INDEX.md を読み、必要な節だけ Grep。全文を丸読みしない。\n${endMarker}`;
+  const block = `${beginPrefix} (自動同期 ${label}) -->\n- 基本理念・判断基準（毎セッション読み込み・迷ったらここに戻る）: @~/.claude/orgiast-mission.md\n${body}\n${followup}\n- 全社共有の知見（kim 本人が操作する生存席の memory を毎日自動配布・読み取り専用）: @~/.claude/shared-memory/MEMORY.md ／ 詳細は同ディレクトリの index/*.md と各ファイルを Read で辿る\n- 制作・営業・見積・案件の着手前: ~/.claude/knowledge/production-sales/00_INDEX.md を読み、必要な節だけ Grep。全文を丸読みしない。\n${endMarker}`;
   if (current === null) return { updated: block, action: '新規作成' };
   // 行全体が開始マーカー形式そのものである場合だけ対象にする(部分一致は自己言及文書に誤爆する)。
   // ラベル部分の形式は縛らない: 日付形式を固定すると、別形式で導入されたPCで置換に失敗し
@@ -985,6 +1033,40 @@ async function main() { try {
   const now = new Date();
   if (args.includes('--knowledge-only')) { await syncKnowledge({ now }); return; }
   const plan = executionPlan(args);
+  const canonicalRepo = process.env.ORGIAST_REPO || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  if (!keysOnly && fs.existsSync(path.join(canonicalRepo, 'RULES-MASTER.md'))) {
+    if (plan.syncRepository) await syncRepository(now);
+    if (plan.provisionKeys) await provisionKeys(now);
+    const sourcesFile = args.find(x => x.startsWith('--sources-file='))?.slice(15);
+    const pc = args.find(x => x.startsWith('--pc='))?.slice(5);
+    const only = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : undefined;
+    const { convergeRuleNotices } = await import(pathToFileURL(path.join(canonicalRepo, 'tools', 'rules-canon.mjs')).href + `?t=${Date.now()}`);
+    console.log('[onboarding-sync] ' + JSON.stringify(convergeRuleNotices({ home, repo: canonicalRepo, preview: dryRun, only, pc })));
+    return;
+  }
+  if (rulesOnly) {
+    const fetched = await fetchOnboarding();
+    if (!fetched) return;
+    const { bytes: bodyBytes, source } = fetched;
+    if (!bodyBytes?.length) { log('fetch returned empty body, skip'); return; }
+    const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
+    const body = bodyBytes.toString('utf8');
+    const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+    const result = applyOnboardingDocuments(current, body, now.toISOString().slice(0, 10));
+    const rulesPath = path.join(home, '.claude', 'orgiast-onboarding.md');
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.mkdirSync(path.dirname(rulesPath), { recursive: true });
+      fs.writeFileSync(rulesPath, bodyBytes);
+      if (current) fs.copyFileSync(target, target + '.bak.' + now.toISOString().slice(0, 10) + '-onboarding-index');
+      fs.writeFileSync(target, result.updated, 'utf8');
+      try { mirrorAbsoluteRules(home, result.absoluteRules, { log }); } catch (e) { log('absolute rules mirror failed: ' + e.message); }
+      save(hash, now);
+      console.log('[onboarding-sync] updated CLAUDE.md (hash ' + hash.slice(0, 8) + ' / from ' + source + ' / rules-only)');
+      log('updated (hash ' + hash.slice(0, 8) + ' / from ' + source + ' / rules-only)');
+    }
+    return;
+  }
   // 既存の全PC SessionStart 経路。同期の間引き・失敗より前に日次招待承諾を実行する。
   try { runSeatInvitations(); }
   catch { log('招待: 日次確認を完了できません。node tools/gh-accept-invites.mjs で再試行'); }
@@ -1026,9 +1108,8 @@ async function main() { try {
   const hash = crypto.createHash('sha256').update(bodyBytes).digest('hex');
   const body = bodyBytes.toString('utf8');
   const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
-  const absoluteRules = extractAbsoluteRules(body);
-  const result = build(current, makeIndex(body), now.toISOString().slice(0, 10));
-  result.updated = placeAbsoluteBlock(result.updated, absoluteRules);
+  const result = applyOnboardingDocuments(current ?? '', body, now.toISOString().slice(0, 10));
+  const absoluteRules = result.absoluteRules;
   try { mirrorAbsoluteRules(home, absoluteRules, { preview: dryRun, log }); } catch (e) { log(`absolute rules mirror failed: ${e.message}`); }
   const rulesCurrent = fs.existsSync(rulesPath) ? fs.readFileSync(rulesPath) : null;
   if (!dryRun && current === result.updated && rulesCurrent?.equals(bodyBytes)) { save(hash, now); return; }
@@ -1046,14 +1127,14 @@ async function main() { try {
     console.log(`[onboarding-sync] updated CLAUDE.md (hash ${hash.slice(0, 8)} / from ${source})`);
     log(`updated (hash ${hash.slice(0, 8)} / from ${source})`);
   }
-} catch (e) { log(`unexpected error: ${e.message}`); if (args.includes('--knowledge-only')) { console.error(e.message); process.exitCode = 1; } }
+} catch (e) { log(`unexpected error: ${e.message}`); console.error(e.message); process.exitCode = 1; }
 finally {
   // hook 登録（setup --converge）は CLAUDE.md を書き終えてから。早期 return した場合も必ず実行する。
-  if (deferredHookRegistration) {
+  if (deferredHookRegistration && !rulesOnly) {
     try { deferredHookRegistration(); } catch (e) { log(`hook registration failed: ${e.message}`); }
     deferredHookRegistration = null;
   }
-  if (!dryRun && !keysOnly) {
+  if (!dryRun && !keysOnly && !rulesOnly) {
     try {
       const syncRepo = resolveConvergenceRepo({ home, repo: repoPath });
       const report = path.join(syncRepo || repoPath, 'tools/fleet-convergence-report.mjs');

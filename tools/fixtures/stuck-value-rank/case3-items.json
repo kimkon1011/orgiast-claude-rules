@@ -1,0 +1,37 @@
+[
+  {
+    "id": "item-a",
+    "title": "A前提 効果大",
+    "value": { "oneTimeYen": 5000000 },
+    "unlocks": [],
+    "firstSeenAt": "2026-12-10T08:00:00+09:00",
+    "deadlineAt": null
+  },
+  {
+    "id": "item-b",
+    "title": "B 期限なし",
+    "value": { "oneTimeYen": 300000 },
+    "firstSeenAt": "2026-12-11T08:00:00+09:00",
+    "deadlineAt": null
+  },
+  {
+    "id": "item-c1",
+    "title": "C 期限なし",
+    "value": { "oneTimeYen": 30000 },
+    "firstSeenAt": "2026-12-12T08:00:00+09:00",
+    "deadlineAt": null
+  },
+  {
+    "id": "item-c2",
+    "title": "C 期限あと3時間",
+    "value": { "oneTimeYen": 30000 },
+    "firstSeenAt": "2026-12-12T09:00:00+09:00",
+    "deadlineAt": "2026-12-18T15:00:00+09:00"
+  },
+  {
+    "id": "item-u",
+    "title": "U 効果額未記入",
+    "firstSeenAt": "2026-12-09T08:00:00+09:00",
+    "deadlineAt": null
+  }
+]

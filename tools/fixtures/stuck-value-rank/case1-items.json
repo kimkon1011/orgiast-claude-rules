@@ -1,0 +1,16 @@
+[
+  {
+    "id": "beds24",
+    "title": "Beds24本人確認（法人形態1項目）",
+    "unlocks": ["ota"],
+    "firstSeenAt": "2026-12-10T09:00:00+09:00",
+    "blocker": "法人形態の書類が不足",
+    "replyExample": "書類を送りました、確認してください"
+  },
+  {
+    "id": "ota",
+    "title": "OTA経路構築",
+    "value": { "unitYen": 32643, "perMonth": 8, "months": 12 },
+    "firstSeenAt": "2026-12-12T10:00:00+09:00"
+  }
+]

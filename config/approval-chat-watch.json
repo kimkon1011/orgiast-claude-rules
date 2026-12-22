@@ -1,0 +1,26 @@
+{
+  "post": true,
+  "registerGraceMinutes": 20,
+  "stages": {
+    "s2Hours": 24,
+    "s3Hours": 8,
+    "s4Hours": 2,
+    "noDeadline": { "s2Hours": 3, "s3Hours": 6 }
+  },
+  "repeat": { "s2Hours": 3, "s3Hours": 2, "s4Minutes": 30, "s4Max": 3 },
+  "quietHours": { "start": "23:00", "end": "07:00", "advanceFrom": "22:00" },
+  "purchaseLead": { "daysBefore": 1, "at": "12:00" },
+  "maxPostsPerRun": 3,
+  "maxPostsPerDay": 6,
+  "maxPushesPerItem": 3,
+  "maxNoDeadlineStage3Posts": 2,
+  "noDeadlineStopHours": 72,
+  "llmProvider": "deepseek",
+  "llm2Provider": "mistral",
+  "llmCapPerHour": 450,
+  "maxLlmCallsPerRun": 40,
+  "analysisBatchSize": 8,
+  "analysisBatchWaitMinutes": 10,
+  "dailyLlmBudget": 150,
+  "initialLookbackMinutes": 30
+}

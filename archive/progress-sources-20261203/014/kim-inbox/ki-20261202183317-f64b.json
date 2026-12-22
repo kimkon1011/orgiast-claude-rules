@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261202183317-f64b",
+  "createdAt": "2026-12-02T18:33:17.712Z",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T18:33:17.712Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T18:33:17.712Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "014 followup-ledger 書き込み失敗: 原因は memoryserve の Sheets 書き込み許可リスト不足。修正 PR #14 (https://github.com/kimkon1011/orgiast-claude-rules/pull/14) はマージ済み、本番デプロイは kim-PC の memory-publish --deploy 待ち。詳細は gb-reports/followup-ledger/REPORT.md\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 5f721908653392dfe660）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

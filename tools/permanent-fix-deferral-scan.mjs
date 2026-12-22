@@ -171,9 +171,14 @@ const DATA_WAIT = [
   `(?:賃金|給与)[^」"'\\n]{0,12}(?:が|を)?入れられ(?:ず|ません|ない)[^」"'\\n]{0,20}(?:止まって(?:います|いる|おり)|止めています|中断|保留)`
 ].join('|');
 const DATA_WAIT_RE = new RegExp(DATA_WAIT);
+// 2026-12-22: ユーザーに具体作業を依頼してターンを閉じる先送り文をWとして検出する。
+// 「対応をお願いします」「確認をお願いします」「修正をお願いします」等、
+// 作業動詞＋お願い/依頼の形。単なる「よろしくお願いします」は対象外。
+// DELEGATION_STARTED の除外条件（codex-do/委譲の起動）によりAI委譲との重複は除外される。
+const REQUEST_WAIT = /(?:対応|確認|承認|判断|返信|処理|作業|修正|実装|作成|登録|設定|連絡|回答|配布|配備|依頼|完了)[^」"'\\n]{0,25}(?:お願い|依頼)(?:します|致します|ください|しております|しておきます|する場合)/;
 const W  = {
   find(text) {
-    for (const match of text.matchAll(new RegExp(`(数分|しばらく|少し|少々)[^」"'\\n]{0,20}(お?待ち|待って)|完了を?待って|完了を待ち(?:ます|、)|完了待ちで|[^\\s」"'\\n]{0,30}?のを待って(?:います|ます|いる|おります)|${REPLY_WAIT.source}|${ARRIVAL_WAIT.source}|${LANE_STATUS_WAIT.source}|${DATA_WAIT}`, 'g'))) {
+    for (const match of text.matchAll(new RegExp(`(数分|しばらく|少し|少々)[^」"'\\n]{0,20}(お?待ち|待って)|完了を?待って|完了を待ち(?:ます|、)|完了待ちで|[^\\s」"'\\n]{0,30}?のを待って(?:います|ます|いる|おります)|${REPLY_WAIT.source}|${ARRIVAL_WAIT.source}|${LANE_STATUS_WAIT.source}|${DATA_WAIT}|${REQUEST_WAIT.source}`, 'g'))) {
       if (isAuditCitation(text, match.index) || isPatternNameQuote(text, match.index) || isFalsePositiveContext(text, match)) continue;
       // 別セッションの待機文を引用した検証・報告と、待機対象が無い旨の否定は W にしない。
       // 一方、返事や完了通知が未着、作業が未完了という否定は待機継続なので残す。
@@ -220,7 +225,8 @@ const HANDOFF_EMPTY = /^[\s*_`]*(?:なし|ありません|ありません。|特
 const LANDING_DEFERRAL = /(マージ|着地|取り込|merge)/i;
 const LANDING_TARGET = /\b[0-9a-f]{7,40}\b|[\w.-]+\/[\w.-]+/;
 const LANDING_APPROVAL = /(承認|判断|決め|指示|ください|返す|据え置き|待ち)/;
-const REQUIRED_APPROVAL_CONTEXT = /(?:automerge[^。\n]{0,30}(?:ラベル)?(?:が|は)?(?:無い|ない|無し)|(?:全PC|全アカウント)[^。\n]{0,40}(?:配られ|配布され)|draft(?:\s*PR)?[^。\n]{0,80}(?:(?:merge|マージ)[^。\n]{0,20})?(?:拒否|できない|不可|マージしない|解除してまで)|無人セッション[^。\n]{0,100}(?:本番反映|マージ)[^。\n]{0,50}(?:禁止|承認待ち|保留)|1つずつ承認|一つずつ承認|文書を1つずつ|承認する決まり|承認後にのみ)/i;
+const REQUIRED_APPROVAL_CONTEXT = /(?:automerge[^。\n]{0,30}(?:ラベル)?(?:が|は)?(?:無い|ない|無し)|(?:全PC|全アカウント)[^。\n]{0,40}(?:配られ|配布され)|draft(?:\s*PR)?[^。\n]{0,80}(?:(?:merge|マージ)[^。\n]{0,20})?(?:拒否|できない|不可|マージしない|解除してまで)|無人セッション[^。\n]{0,100}(?:本番反映|マージ)[^。\n]{0,50}(?:禁止|承認待ち|保留)|1つずつ承認|一つずつ承認|文書を1つずつ|承認する決まり|(?:kim|金さん)[^。\n]{0,12}(?:回答|返事|判断|承認)[^。\n]{0,12}(?:待って|待ち|を待つ)|承認後にのみ)/i;
+export { REQUIRED_APPROVAL_CONTEXT };
 const APPROVAL_DECISION_REQUEST = /進め方を決めてください|判断してください/;
 function hasRequiredApprovalContext(text) {
   return REQUIRED_APPROVAL_CONTEXT.test(text)

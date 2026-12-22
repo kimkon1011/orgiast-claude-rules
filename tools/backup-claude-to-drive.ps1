@@ -436,7 +436,8 @@ function Invoke-BackupPrivate([string]$RcloneExe, [string]$Destination) {
     if (-not $owner) { $owner = & git -C $PSScriptRoot config user.email 2>$null }
     if ($owner -notmatch '^[^\s@]+@[^\s@]+$') { throw 'owner' }
     $reason = 'check-error'
-    $line = & node (Join-Path $PSScriptRoot 'backup-private.mjs') --owner $owner 2>$null
+    $nodeExe = (Get-Command node -CommandType Application -ErrorAction Stop | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source
+    $line = & $nodeExe (Join-Path $PSScriptRoot 'backup-private.mjs') --owner $owner 2>$null
     $exitCode = $LASTEXITCODE
     $result = $line | ConvertFrom-Json
     if ($result.reason -match '^(http-[45]\d\d|timeout)$') { $reason = $result.reason }

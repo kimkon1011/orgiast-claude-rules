@@ -113,7 +113,22 @@ const sorted = '> 【作戦ボード振り分け（2026-12-22）】担当';
 
 test('stripBoardNotes は2種類の注記だけを除き、引用・本文・改行を保つ', () => {
   const input = `## 節\r\n${moved}\r\n${sorted}\n> 普通の引用\n本文の作戦ボード\r\n  ${moved}\n${sorted}`;
-  assert.equal(stripBoardNotes(input), `## 節\r\n> 普通の引用\n本文の作戦ボード\r\n  ${moved}\n`);
+  assert.equal(stripBoardNotes(input), `## 節\r\n> 普通の引用\n本文の作戦ボード\r\n  ${moved}`);
+});
+
+test('stripBoardNotes は末尾改行のない注記の直前の改行だけを除く', () => {
+  for (const eol of ['\n', '\r\n']) {
+    assert.equal(stripBoardNotes(`### 見出し${eol}${moved}`), '### 見出し');
+    assert.equal(stripBoardNotes(`本文${eol}${eol}${moved}${eol}${sorted}`), `本文${eol}`);
+  }
+  assert.equal(stripBoardNotes(moved), '');
+  assert.equal(stripBoardNotes(`${moved}\r\n${sorted}`), '');
+});
+
+test('stripBoardNotes は途中の注記と末尾改行のある注記の直前の改行を保つ', () => {
+  assert.equal(stripBoardNotes(`前\r\n${moved}\n後`), '前\r\n後');
+  assert.equal(stripBoardNotes(`本文\n${sorted}\n`), '本文\n');
+  assert.equal(stripBoardNotes(`本文\r\n${moved}\r\n`), '本文\r\n');
 });
 
 test('readRuleSource は各ブロックの作戦ボード注記を除いて復元する', (t) => {
@@ -126,7 +141,7 @@ test('readRuleSource は各ブロックの作戦ボード注記を除いて復�
     '<!-- rule-block:ab -->', '## 節', moved, '本文', '<!-- end-rule-block -->',
     '<!-- rule-block:cd -->', '## 次節', sorted, '<!-- end-rule-block -->',
   ].join('\r\n'));
-  assert.equal(readRuleSource(relative, repo), '## 節\n本文\n\n## 次節\n\n');
+  assert.equal(readRuleSource(relative, repo), '## 節\n本文\n\n## 次節\n');
 });
 
 test('missingParagraphs は見出し直後の注記を除いた配布文を欠落扱いしない', () => {

@@ -45,7 +45,12 @@ export function collect({ home = os.homedir(), repo = repoRoot, pc = '014' } = {
 }
 
 export function stripBoardNotes(text) {
-  return text.replace(/^> 【作戦ボード(?:へ移行済み|振り分け)[^\r\n]*(?:\r?\n|$)/gm, '');
+  let removedFinalLine = false;
+  const stripped = text.replace(/^> 【作戦ボード(?:へ移行済み|振り分け)[^\r\n]*(?:\r?\n|$)/gm, (note, offset) => {
+    removedFinalLine = offset + note.length === text.length && !note.endsWith('\n');
+    return '';
+  });
+  return removedFinalLine ? stripped.replace(/\r?\n$/, '') : stripped;
 }
 
 // The source map contains only block IDs and provenance. Rule text lives exclusively in RULES-MASTER.md.

@@ -1860,3 +1860,18 @@ test('keepClosed: 同じidの完了履歴は未送信のまま残りシートへ
     assert.equal(nudgeHistory.length, 0, '閉じていない状態の履歴はシートへ送られていない');
   });
 });
+
+test('check は最後の点検が古い行（未点検が最優先）から処理し、台帳の並びは変えない', async () => {
+  await outcomeScenario('oldest-first', async ({ dir, add, run, store, mock }) => {
+    const at = { 'SORT-NEW': '2026-11-28T12:30:00+09:00', 'SORT-OLD': '2026-11-27T12:30:00+09:00', 'SORT-EMPTY': '' };
+    for (const id of Object.keys(at)) await add(id, [], { chat: `chat-${id}` });
+    const file = path.join(dir, 'ledger.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const row of data.items) { row.lastCheckedAt = at[row.id]; row.nextCheckAt = ''; }
+    fs.writeFileSync(file, JSON.stringify(data));
+    await run(['check']);
+    const order = mock().sent.map((m) => /SORT-(?:NEW|OLD|EMPTY)/.exec(JSON.stringify(m))?.[0]);
+    assert.deepEqual(order, ['SORT-EMPTY', 'SORT-OLD', 'SORT-NEW']);
+    assert.deepEqual(store().items.map((r) => r.id), Object.keys(at));
+  });
+});

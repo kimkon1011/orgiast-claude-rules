@@ -604,6 +604,12 @@
       "reason": "fleet-mail / 質問中継が使う、残った .reclaim の自動回収"
     },
     {
+      "path": "tools/lib/durable-write.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "kim-inbox・fleet-mail・discord-autoreply・stuck-dialog-state が使う、fsync してから rename する状態ファイルの書込み（停電で NUL 埋めになるのを防ぐ）"
+    },
+    {
       "path": "tools/lib/rename-retry.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

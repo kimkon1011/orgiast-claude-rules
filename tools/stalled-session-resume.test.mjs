@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { skipReason, run, options, execute, main, resumedParentId, saveJson, deferredPhrase, hourlyEventLimit } from './stalled-session-resume.mjs';
+import { skipReason, run, options, execute, main, resumedParentId, readJson, saveJson, deferredPhrase, hourlyEventLimit } from './stalled-session-resume.mjs';
 import { buildClaudeHeadlessArgs } from './auto-session-executor.mjs';
 
 test('hourly の先送り表現と上限を判定する', () => {
@@ -42,6 +42,41 @@ async function fixture(t, count = 5) {
   const file = path.join(home, '.claude/stalled-session-resume.json');
   return { io, file, records, next: () => { time += 86400000; }, calls: () => calls, notices: () => notices, ledger: async () => JSON.parse(await fs.readFile(file, 'utf8')) };
 }
+test('readJson restores an all-NUL ledger from .bak', async t => {
+  const f = await fixture(t, 0);
+  await fs.mkdir(path.dirname(f.file), { recursive: true });
+  await fs.writeFile(f.file, Buffer.alloc(128));
+  await fs.writeFile(`${f.file}.bak`, JSON.stringify({ saved: true }));
+  assert.deepEqual(await readJson(f.file, {}), { saved: true });
+});
+test('readJson archives an all-NUL ledger without a backup and returns fallback', async t => {
+  const f = await fixture(t, 0);
+  const dir = path.dirname(f.file);
+  await fs.mkdir(dir, { recursive: true });
+  const data = Buffer.alloc(128);
+  await fs.writeFile(f.file, data);
+  const fallback = { sessions: {} };
+  assert.equal(await readJson(f.file, fallback), fallback);
+  await assert.rejects(fs.stat(f.file), { code: 'ENOENT' });
+  const archived = (await fs.readdir(dir)).find(name => name.startsWith(`${path.basename(f.file)}.corrupt-`));
+  assert.ok(archived);
+  assert.deepEqual(await fs.readFile(path.join(dir, archived)), data);
+});
+test('readJson throws on malformed JSON even with a valid backup', async t => {
+  const f = await fixture(t, 0);
+  await fs.mkdir(path.dirname(f.file), { recursive: true });
+  await fs.writeFile(f.file, '{"a":');
+  await fs.writeFile(`${f.file}.bak`, '{}');
+  await assert.rejects(readJson(f.file, {}), SyntaxError);
+});
+test('saveJson keeps the previous version in .bak on the second save', async t => {
+  const f = await fixture(t, 0);
+  await fs.mkdir(path.dirname(f.file), { recursive: true });
+  await saveJson(f.file, { version: 1 });
+  await saveJson(f.file, { version: 2 });
+  assert.deepEqual(JSON.parse(await fs.readFile(`${f.file}.bak`, 'utf8')), { version: 1 });
+  assert.deepEqual(await f.ledger(), { version: 2 });
+});
 test('saveJson retries two EPERM failures and uses unique temporary files', async t => {
   const f = await fixture(t, 0);
   await fs.mkdir(path.dirname(f.file), { recursive: true });
@@ -63,7 +98,7 @@ test('saveJson retries two EPERM failures and uses unique temporary files', asyn
     await fs.rename(source, destination);
   });
   assert.deepEqual(await f.ledger(), { saved: 'again' });
-  assert.deepEqual(await fs.readdir(path.dirname(f.file)), [path.basename(f.file)]);
+  assert.deepEqual((await fs.readdir(path.dirname(f.file))).sort(), [path.basename(f.file), path.basename(f.file) + '.bak']);
 });
 test('saveJson cleans up and preserves the original error when rename fails', async t => {
   const f = await fixture(t, 0);
@@ -77,7 +112,7 @@ test('saveJson cleans up and preserves the original error when rename fails', as
     }), error => error === failure);
     assert.equal(calls, code === 'EBUSY' ? 8 : 1);
     assert.deepEqual(await f.ledger(), { old: true });
-    assert.deepEqual(await fs.readdir(path.dirname(f.file)), [path.basename(f.file)]);
+    assert.deepEqual((await fs.readdir(path.dirname(f.file))).sort(), [path.basename(f.file), path.basename(f.file) + '.bak']);
   }
 });
 test('0 stalled: no execution or notification', async t => {

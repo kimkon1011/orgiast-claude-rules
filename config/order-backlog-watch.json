@@ -5,5 +5,6 @@
   "heartbeatStaleMinutes": 45,
   "lookbackHours": 72,
   "repeatAlertMinutes": 60,
-  "noackRepeatMinutes": 1440
+  "noackRepeatMinutes": 1440,
+  "usageStaleMinutes": 60
 }

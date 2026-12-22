@@ -156,38 +156,75 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     }
   }
   const metadata = (id) => request(id, '?fields=spreadsheetId,spreadsheetUrl,sheets(properties)');
-  const getValues = async (id, range) => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
+  const getValues = async (id, range, valueRenderOption = 'UNFORMATTED_VALUE') => (await request(id, `/values/${encodeURIComponent(range)}?valueRenderOption=${encodeURIComponent(valueRenderOption)}`)).values ?? [];
   const isPayloadTooLarge = (error) => {
     for (let current = error, depth = 0; current && depth < 5; current = current.cause, depth++) {
       if (current.status === 413 || current.code === 413 || /\b(?:HTTP\s*)?413\b/i.test(current.message || '')) return true;
     }
     return false;
   };
-  const get = async (id, range) => {
-    try { return await getValues(id, range); }
+  const get = async (id, range, valueRenderOption = 'UNFORMATTED_VALUE') => {
+    try { return await getValues(id, range, valueRenderOption); }
     catch (error) {
       if (!isPayloadTooLarge(error)) throw error;
       const originalError = error;
-      const parsed = parseA1Range(range);
-      const startRow = parsed.rowIndex + 1;
-      let endRow = parsed.endRowIndex === null ? null : parsed.endRowIndex + 1;
-      if (endRow === null) {
-        const meta = await metadata(id);
-        const tab = parsed.sheetTitle === null && meta.sheets?.length === 1
-          ? meta.sheets[0]?.properties
-          : meta.sheets?.find(sheet => sheet.properties?.title === parsed.sheetTitle)?.properties;
-        if (!tab || !Number.isInteger(tab.gridProperties?.rowCount)) {
-          throw new Error(`Cannot resolve row count for 413 range: ${range}`, { cause: originalError });
+      let meta;
+      const getMeta = async () => meta ??= await metadata(id);
+      const text = String(range);
+      let tabOnlyTitle = null;
+      if (text.startsWith("'")) {
+        let title = '';
+        for (let i = 1; i < text.length; i++) {
+          if (text[i] !== "'") { title += text[i]; continue; }
+          if (text[i + 1] === "'") { title += "'"; i++; continue; }
+          if (i === text.length - 1 || (text[i + 1] === '!' && i + 2 === text.length)) tabOnlyTitle = title;
+          break;
         }
+      } else if (!text.includes('!') || text.endsWith('!')) {
+        const candidate = text.endsWith('!') ? text.slice(0, -1) : text;
+        const candidateMeta = await getMeta();
+        if (candidate && candidateMeta.sheets?.some(sheet => sheet.properties?.title === candidate)) tabOnlyTitle = candidate;
+      }
+      let startRow;
+      let endRow;
+      let tabPrefix;
+      let startColumn;
+      let endColumn;
+      if (tabOnlyTitle !== null) {
+        const tab = (await getMeta()).sheets?.find(sheet => sheet.properties?.title === tabOnlyTitle)?.properties;
+        if (!tab || !Number.isInteger(tab.gridProperties?.rowCount) || !Number.isInteger(tab.gridProperties?.columnCount)) {
+          throw new Error(`Cannot resolve grid size for 413 range: ${range}`, { cause: originalError });
+        }
+        startRow = 1;
         endRow = tab.gridProperties.rowCount;
+        tabPrefix = `${quoteTab(tabOnlyTitle)}!`;
+        startColumn = 'A';
+        endColumn = columnLetters(tab.gridProperties.columnCount);
+      } else {
+        const parsed = parseA1Range(range);
+        startRow = parsed.rowIndex + 1;
+        endRow = parsed.endRowIndex === null ? null : parsed.endRowIndex + 1;
+        if (endRow === null) {
+          const currentMeta = await getMeta();
+          const tab = parsed.sheetTitle === null && currentMeta.sheets?.length === 1
+            ? currentMeta.sheets[0]?.properties
+            : currentMeta.sheets?.find(sheet => sheet.properties?.title === parsed.sheetTitle)?.properties;
+          if (!tab || !Number.isInteger(tab.gridProperties?.rowCount)) {
+            throw new Error(`Cannot resolve row count for 413 range: ${range}`, { cause: originalError });
+          }
+          endRow = tab.gridProperties.rowCount;
+        }
+        tabPrefix = parsed.sheetTitle === null ? '' : `${quoteTab(parsed.sheetTitle)}!`;
+        startColumn = columnLetters(parsed.columnIndex + 1);
+        endColumn = parsed.endColumn ?? startColumn;
       }
       if (endRow < startRow) return [];
-      const tabPrefix = parsed.sheetTitle === null ? '' : `${quoteTab(parsed.sheetTitle)}!`;
-      const startColumn = columnLetters(parsed.columnIndex + 1);
-      const endColumn = parsed.endColumn ?? startColumn;
       const readChunk = async (firstRow, lastRow) => {
         const chunkRange = `${tabPrefix}${startColumn}${firstRow}:${endColumn}${lastRow}`;
-        try { return await getValues(id, chunkRange); }
+        try {
+          const chunk = await getValues(id, chunkRange, valueRenderOption);
+          return [...chunk, ...Array.from({ length: lastRow - firstRow + 1 - chunk.length }, () => [])];
+        }
         catch (chunkError) {
           if (!isPayloadTooLarge(chunkError)) throw chunkError;
           if (firstRow === lastRow) throw originalError;
@@ -200,6 +237,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
         const lastRow = Math.min(firstRow + GET_ROW_CHUNK_SIZE - 1, endRow);
         rows.push(...await readChunk(firstRow, lastRow));
       }
+      while (rows.length && rows.at(-1).every(value => value === '' || value === undefined)) rows.pop();
       return rows;
     }
   };
@@ -319,24 +357,42 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     const resolved = await resolveSheetId(id, parsed.sheetTitle);
     if (!Number.isInteger(resolved.sheetId) || !Number.isInteger(resolved.gridProperties?.rowCount)) throw new Error('append requires sheetId and grid rowCount metadata');
     const lock = await acquireAppendLock(id, resolved.sheetId);
-    // Read the whole tab, including data outside the requested width. Restricting
-    // the read to A:AN can hide a detached table to its right or a later writer.
-    const readRange = quoteTab(resolved.title);
-    let before;
-    // Formula cells returning "" still occupy a row. Inspect formulas for the
-    // allocation read so an invisible trailing formula is never overwritten.
-    try { before = (await request(id, `/values/${encodeURIComponent(readRange)}?valueRenderOption=FORMULA`)).values ?? []; }
-    catch (error) {
+    const tabPrefix = quoteTab(resolved.title);
+    let rowCount, lastCol;
+    let startIndex = 0;
+    try {
+      // resolveSheetId caches grid sizes. A previous lock owner may have
+      // expanded the grid, so refresh the bounds before limiting the reads.
+      const meta = await metadata(id);
+      const grid = meta.sheets.find(s => s.properties.sheetId === resolved.sheetId)?.properties.gridProperties;
+      if (!Number.isInteger(grid?.rowCount)) throw new Error('append requires grid rowCount metadata');
+      rowCount = grid.rowCount;
+      lastCol = grid.columnCount ? columnLetters(grid.columnCount) : 'ZZZ';
+
+      // Probe all columns, including formulas whose displayed value is "".
+      // The last occupied row (1-based) is the next write index (0-based).
+      let high = rowCount;
+      while (startIndex < high) {
+        const mid = Math.ceil((startIndex + high) / 2);
+        const probe = await get(id, `${tabPrefix}!A${mid}:${lastCol}${mid}`, 'FORMULA');
+        if (probe[0]?.some(value => value !== '' && value != null)) startIndex = mid;
+        else high = mid - 1;
+      }
+      // Gaps can hide later rows. Values omits trailing blanks only.
+      while (startIndex < rowCount) {
+        const tail = await get(id, `${tabPrefix}!A${startIndex + 1}:${lastCol}${rowCount}`, 'FORMULA');
+        if (!tail.length) break;
+        startIndex += tail.length;
+      }
+    } catch (error) {
       // No data POST was started; releasing only our own lock is safe.
       await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(lock)] }, { retryablePost: true });
       throw error;
     }
-    const startIndex = before.length;
     const endIndex = startIndex + rows.length;
     const requests = [];
-    // A stale smaller cached grid size only adds spare blank rows at the end.
-    if (endIndex > resolved.gridProperties.rowCount) {
-      requests.push({ appendDimension: { sheetId: resolved.sheetId, dimension: 'ROWS', length: endIndex - resolved.gridProperties.rowCount } });
+    if (endIndex > rowCount) {
+      requests.push({ appendDimension: { sheetId: resolved.sheetId, dimension: 'ROWS', length: endIndex - rowCount } });
     }
     requests.push({ updateCells: { start: { sheetId: resolved.sheetId, rowIndex: startIndex, columnIndex: 0 }, rows: cellRows(rows), fields: 'userEnteredValue' } });
     // Write and release commit together. Do not retry an ambiguous POST: the
@@ -349,7 +405,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     }
     const written = await request(id, ':batchUpdate', 'POST', { requests });
     if (written.replies?.at(-1)?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length !== 1) throw new Error('append lock release was not confirmed; reconcile before retrying');
-    const after = await get(id, readRange);
+    const after = await get(id, `${tabPrefix}!A${startIndex + 1}:${lastCol}`);
     const normalize = row => {
       const values = row.map(value => {
         const raw = rawCellData(value).userEnteredValue;
@@ -360,15 +416,15 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     };
     const expected = rows.map(normalize);
     const matches = [];
-    for (let start = before.length; start <= after.length - rows.length; start++) {
+    for (let start = 0; start <= after.length - rows.length; start++) {
       if (expected.every((value, i) => normalize(after[start + i] || []) === value)) matches.push(start);
     }
     // A later writer can append before our read-back. Locate the actual rows;
     // never claim that our write is the last N rows or replay an uncertain POST.
     if (matches.length !== 1) throw new Error('append read-back ambiguous or mismatched; reconcile by ID before retrying');
-    const first = matches[0] + 1;
+    const first = startIndex + 1 + matches[0]; // 1-based
     const last = first + rows.length - 1;
-    const updatedRange = `${quoteTab(resolved.title)}!A${first}:${columnLetters(updatedColumns)}${last}`;
+    const updatedRange = `${tabPrefix}!A${first}:${columnLetters(updatedColumns)}${last}`;
     if (parseA1Range(updatedRange).columnIndex !== 0) throw new Error('append updatedRange must start at column A');
     return { spreadsheetId: id, updates: { spreadsheetId: id, updatedRange, updatedRows: rows.length, updatedColumns } };
   };

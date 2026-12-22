@@ -89,12 +89,15 @@ test('氏名の省略は姓の境界だけ許し任意の前方一致は許さ�
  ]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
 });
 test('【会社略称】付き表示名・姓名間空白なしの氏名照合',()=>{
-		for(const [known,salutation,allowed] of [
-		 ['【KSP】上原佳純','上原',true],['上原佳純','上原',true],
-		 ['【KSP】上原佳純','石黒',false],['上原佳純','上',false],
-		]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
-	});
-	test('本文中の敬称は宛名扱いせず、本物の宛名違いだけ停止する',()=>{
+ for(const [known,salutation,allowed] of [
+  ['[KSP]上原 佳純','上原',true],['［KSP］上原佳純','上原佳純',true],
+  ['KSP上原佳純','上原',false],['上原佳純 (営業A)','上原',false],
+  ['【KSP]上原佳純','上原',false],['株式会社ABC','株式',false],
+  ['【KSP】上原佳純','上原',true],['上原佳純','上原',true],
+  ['【KSP】上原佳純','石黒',false],['上原佳純','上',false],
+ ]) assert.equal(checkSendConsistency({...base,text:`${salutation} 様`,knownNames:[known]}).findings.some(f=>f.code==='NAME_MISMATCH'),!allowed,`${known}: ${salutation}`);
+});
+test('本文中の敬称は宛名扱いせず、本物の宛名違いだけ停止する',()=>{
  const text='石川 様\n\nお振込元のお名前が石川様個人になる場合、入金確認のためお知らせください。';
  const knownNames=['ISHIKAWA (FDL)','石川 様','佐藤 優奈'];
  assert.equal(checkSendConsistency({...base,text,knownNames}).findings.some(f=>f.code==='NAME_MISMATCH'),false);

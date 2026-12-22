@@ -1,8 +1,9 @@
-// 取り消せない期限つきの実行（支払い・振込・提出・送信など）の「実行準備カード」。
+// 事故#103（能力境界と代替・作業量を示さず振込入力を人へ渡した）の再発防止も扱う実行準備カード。
 // 値はファイルで受け、Drive へは書かない（Drive への書き込みは呼ぶ側が既存の道具で行う）。
 // 事故#98（給与振込当日に、AI側の到達経路を1つも試さず人へ到達確認を依頼した）の再発防止。
 
 import { randomBytes } from 'node:crypto';
+import { findLimits } from './ai-capability-limits.mjs';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -40,7 +41,7 @@ export function detect(text, now = new Date()) {
     if (!kindHit) continue;
     const dateHint = s.match(DATE_HINT_RE);
     if (!dateHint) continue;
-    return { target: true, kind: kindHit.kind, dateHint: dateHint[0], sentence: s };
+    return { target: true, kind: kindHit.kind, dateHint: dateHint[0], sentence: s, knownLimits: findLimits(text, { kind: kindHit.kind }) };
   }
   return { target: false };
 }
@@ -71,6 +72,8 @@ export function createCard({ id, title, kind, cutoffAt, createdAt, now = new Dat
   for (const key of EXEC_ITEMS) {
     card.items[key] = { status: 'todo', at: null, how: null, note: null };
   }
+  card.items.humanStep.alternatives = null;
+  card.items.humanStep.effort = null;
   card.items.amount.variants = null;
   return card;
 }
@@ -115,6 +118,10 @@ export function checkCard(card, now = new Date()) {
     }
     if (key === 'humanStep' && item.status === 'human' && !String(item.note ?? '').trim()) {
       missing.push('humanStep: 止まった画面（note）が空です');
+    }
+    if (key === 'humanStep' && item.status === 'human') {
+      if (!Array.isArray(item.alternatives) || item.alternatives.length === 0) missing.push('humanStep: 試した代替（alternatives）がありません');
+      if (item.effort == null || (typeof item.effort === 'string' && !item.effort.trim()) || (typeof item.effort === 'object' && Object.keys(item.effort).length === 0)) missing.push('humanStep: 人の作業量（effort）がありません');
     }
     if (key === 'reach' && item.status === 'done' && !String(item.how ?? '').trim()) {
       missing.push('reach: 到達点の画面名（how）が空です');

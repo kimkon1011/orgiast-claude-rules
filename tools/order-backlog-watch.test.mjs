@@ -21,11 +21,87 @@ function fixture(t, pc, count) {
     write(`latest-order-poll-${pc}.md`, text);
     write(`latest-order-poll-${pc}.modified`, iso(minute));
   };
+  const usage = minute => {
+    write(`usage-${pc}.md`, '使用量');
+    write(`usage-${pc}.modified`, iso(minute));
+  };
   const ack = data => write(`order-pickup-ack-${pc}.json`, JSON.stringify({ done: [], executed: [], launched: [], ...data }));
   const run = (minute = 0, ...args) => runCli(['--fixture-dir', dir, '--pcs', pc, '--now', iso(minute),
     '--summary-file', path.join(dir, 'summary-000.md'), ...args]);
-  return { dir, ids, orders, beat, ack, run, read, write, summary: () => read('summary-000.md') };
+  return { dir, ids, orders, beat, usage, ack, run, read, write, summary: () => read('summary-000.md') };
 }
+
+test('019: 心拍と受領記録が正常でも usage の50時間停止を通知する', async t => {
+  const f = fixture(t, '019', 0);
+  f.beat(-1);
+  f.ack({ lastDoneAt: iso(-2) });
+  f.usage(-3000);
+  const result = await f.run();
+  const reason = 'Drive上の usage-019.md が3000分前から更新なし（Drive同期停止の疑い）';
+  assert.equal(result.pcs[0].usageAgeMin, 3000);
+  assert.deepEqual(result.pcs[0].reasons, [reason]);
+  assert.equal(result.appended, true);
+  assert.ok(f.summary().includes(reason));
+  const status = f.read('order-backlog-status.md');
+  assert.match(status, /心拍経過 \| usage経過 \| 判定/);
+  assert.match(status, /\| 019 .*\| 1分 \| 3000分 \|/);
+});
+
+test('019: usage は59分で正常、60分ちょうどで通知する', async t => {
+  const f = fixture(t, '019', 0);
+  f.beat(0);
+  f.ack({});
+  f.usage(-59);
+  const fresh = await f.run();
+  assert.equal(fresh.pcs[0].alert, false);
+  assert.equal(fresh.appended, false);
+  const stale = await f.run(1);
+  assert.equal(stale.pcs[0].alert, true);
+  assert.equal(stale.appended, true);
+  assert.match(f.summary(), /usage-019\.md が60分前/);
+});
+
+test('019: usage 停止は30分後に抑止、60分後に再通知し、更新後の解消は1回', async t => {
+  const f = fixture(t, '019', 0);
+  f.beat(0);
+  f.ack({});
+  f.usage(-60);
+  assert.equal((await f.run()).appended, true);
+  const first = f.summary();
+  assert.equal((await f.run(30)).appended, false);
+  assert.equal(f.summary(), first);
+  f.beat(60);
+  assert.equal((await f.run(60)).appended, true);
+  assert.match(f.summary().slice(first.length), /usage-019\.md が120分前/);
+  f.usage(61);
+  assert.equal((await f.run(61)).appended, true);
+  assert.equal((await f.run(62)).appended, false);
+  assert.equal(f.summary().match(/解消/g).length, 1);
+});
+
+test('019: usage がない場合も時刻不明の場合も通知せず、表に「なし」と表示する', async t => {
+  const f = fixture(t, '019', 0);
+  f.beat(0);
+  f.ack({});
+  for (const unknownTime of [false, true]) {
+    if (unknownTime) f.write('usage-019.md', '使用量');
+    const result = await f.run();
+    assert.equal(result.pcs[0].usageAgeMin, null);
+    assert.equal(result.pcs[0].alert, false);
+    assert.equal(result.appended, false);
+    assert.match(f.read('order-backlog-status.md'), /\| 019 .*\| 0分 \| なし \| 正常 \|/);
+  }
+});
+
+test('019: 未稼働なら古い usage があっても通知しない', async t => {
+  const f = fixture(t, '019', null);
+  f.usage(-3000);
+  const result = await f.run();
+  assert.equal(result.pcs[0].inactive, true);
+  assert.equal(result.pcs[0].alert, false);
+  assert.equal(result.appended, false);
+  assert.ok(f.read('order-backlog-status.md').includes('| 019 | - | - | - | - | - | 未稼働 |'));
+});
 
 test('014: 件数と実行停止をまとめて追記し、先頭5件を古い順に示す', async t => {
   const f = fixture(t, '014', 12);
@@ -36,7 +112,7 @@ test('014: 件数と実行停止をまとめて追記し、先頭5件を古い�
   const result = await f.run();
   assert.equal(result.appended, true);
   assert.deepEqual(result.pcs[0], { pc: '014', measurable: true, inactive: false, pending: 12, oldestPendingId: f.ids[0], oldestPendingMin: 180,
-    lastExecAt: iso(-90), sinceLastExecMin: 90, heartbeatAgeMin: 2, alert: true,
+    lastExecAt: iso(-90), sinceLastExecMin: 90, heartbeatAgeMin: 2, usageAgeMin: null, alert: true,
     reasons: ['未実行12件（上限10件）', '実行記録なし90分で未実行12件'] });
   assert.match(f.summary(), /^既存の記録\n\n## 指示滞留アラート 2026-12-15 12:00 JST/);
   assert.ok(f.summary().includes('先頭: ' + f.ids.slice(0, 5).join(', ') + '\n'));

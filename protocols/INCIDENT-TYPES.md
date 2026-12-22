@@ -97,3 +97,4 @@
 - 型: 見積の送料を梱包サイズ・運賃表で計算せずに置いた → shipping-fare-estimate CLI の公式運賃計算・不足時 exit 2・イベント百貨店チェックリストで停止（2026-12-02）。
 - 型: values.append の範囲を開始列固定と誤認し、右側の表へ追記・行挿入で既存の行番号も変動 → 共通 sheets-dwd.append をタブ単位metadata排他＋A列指定書込・全値読み戻しへ統一。横展開: 台帳新規/sync/historyほか共通利用側。ゲート: sheets-dwd.test.mjs の右側表・同時追記・状態更新の行不変・曖昧POST再送禁止（2026-12-03）。
 - 型: 文書・台帳で確かめられる事実を探さずに「未確認」と書き、第三者（税理士など）への確認文に入れようとした（2026-12-12 事故26 個人財務）→ unverified-checkable-fact-gate で、未確認・第三者確認の行に Drive/Gmail の実検索記録（探した場所: 行の検索語が transcript の tool_use に実在）を必須化。横展開: Gmail 下書き本文も同じ判定。ゲート: tools/unverified-checkable-fact-gate.test.mjs
+- 型: 状態ファイルを fsync せずに一時ファイル→rename で置換し、停電で全バイト NUL になって読込側が例外で停止（2026-12-22 000 で429件、自動返信が77分停止）→ tools/lib/durable-write.mjs（fsync 後に rename）へ統一し、読込は NUL だけのファイルを .corrupt-* へ退避して続行。横展開: discord-autoreply・kim-inbox・fleet-mail・stuck-dialog-state（stalled-session-resume は別 PR）。ゲート: tools/lib/durable-write.test.mjs

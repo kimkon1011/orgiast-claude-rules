@@ -1,0 +1,97 @@
+{
+  "ts": "2026-12-21T15:32:06.415Z",
+  "probedAt": "2026-12-21T15:32:06.415Z",
+  "lanes": {
+    "codex": {
+      "alive": false,
+      "reason": "dead:oauth_consent"
+    },
+    "gemini": {
+      "alive": false,
+      "reason": "missing_key",
+      "probedAt": "2026-12-21T15:32:06.415Z",
+      "viaChain": false,
+      "probeResult": "fail",
+      "probeEvidence": "exit 1",
+      "billingProbeStreak": 0,
+      "error": "全候補が失敗しました: 利用可能なキーを持つ候補がありません ; スキップ: gemini(no-request)",
+      "probeReason": "missing_key"
+    },
+    "deepseek": {
+      "alive": false,
+      "reason": "missing_key"
+    },
+    "glm": {
+      "alive": false,
+      "reason": "missing_key"
+    },
+    "groq": {
+      "alive": false,
+      "reason": "missing_key"
+    },
+    "openrouter": {
+      "alive": false,
+      "reason": "missing_key"
+    },
+    "gemini-cli": {
+      "alive": false,
+      "reason": "missing_key",
+      "probedAt": "2026-12-21T15:32:06.415Z",
+      "viaChain": false,
+      "probeResult": "fail",
+      "probeEvidence": "exit 1",
+      "billingProbeStreak": 0,
+      "error": "全候補が失敗しました: 利用可能なキーを持つ候補がありません ; スキップ: gemini(no-request)",
+      "probeReason": "missing_key"
+    }
+  },
+  "implementOrder": [],
+  "askOrder": [],
+  "repairs": [],
+  "deadNeedsUser": [
+    {
+      "provider": "codex",
+      "reason": "dead:oauth_consent",
+      "fix": "本人アカウントで認証画面を開き OAuth 同意を完了する。"
+    },
+    {
+      "provider": "keyserve",
+      "reason": "keyserve_unenrolled",
+      "fix": "kim-PC で enroll トークンを発行し、返信された1行コマンドを Claude が実行する。"
+    }
+  ],
+  "errors": [],
+  "ignored": [],
+  "substituted": [],
+  "repairFirst": {
+    "required": true,
+    "reasons": [
+      "ask_order_empty",
+      "implement_order_empty",
+      "missing_key:gemini,deepseek,glm,groq,openrouter",
+      "keyserve_unenrolled"
+    ],
+    "steps": [
+      "1) node tools/keyserve-status.mjs で確認",
+      "2) ~/.claude/enroll.env があれば node tools/onboarding-sync.mjs --force",
+      "3) 無ければ依頼して待たず、当ターンで ListAgents → issuer PC（ORGIAST_ENROLL_ISSUER_PCS 登録PC=kim-PC 等。keyserve-status の 200 は issuer の証拠にならない）のセッションへ SendMessage し node tools/keyserve-enroll.mjs --pc <このPC> --ttl-hours 2 --json を即実行させ、返った1行コマンドを Claude が実行する（kim への通知は並行の保険）",
+      "4) node tools/lane-doctor.mjs --probe で復旧確認。復旧するまで通常タスクに戻らない"
+    ]
+  },
+  "notifications": [
+    {
+      "provider": "codex",
+      "delivered": "session-inbox",
+      "id": "ki-20261221153207-a67d",
+      "kind": "ask",
+      "channel": "kim-inbox"
+    },
+    {
+      "provider": "keyserve",
+      "delivered": "session-inbox",
+      "id": "ki-20261221153209-6659",
+      "kind": "ask",
+      "channel": "kim-inbox"
+    }
+  ]
+}

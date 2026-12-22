@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261221153207-a67d",
+  "createdAt": "2026-12-21T15:32:07.776Z",
+  "count": 1,
+  "lastSeenAt": "2026-12-21T15:32:07.776Z",
+  "kind": "ask",
+  "source": "",
+  "from": "015CAFE",
+  "text": "codex が停止しています（dead:oauth_consent）。\n1. **kim@orgiast.jp（保存認証のアカウントは未確認）** で開く: https://chatgpt.com/\n2. 右上のアカウント表示が **kim@orgiast.jp（保存認証のアカウントは未確認）** か確認する。\n3. Codex を開きログインを選択する。ブラウザーで同じアカウントを選び、OAuth の同意内容を確認して許可する。\n4. 終わったら、〔Claude〕が自動で直ったか確認します。\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: .claude\\next-session.md（通知修復 90c701068da4085de469）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": "転送先のメールIDを取得できません"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ki-20261221153209-6659",
+  "createdAt": "2026-12-21T15:32:09.563Z",
+  "count": 1,
+  "lastSeenAt": "2026-12-21T15:32:09.563Z",
+  "kindPromotedFrom": "info",
+  "kind": "ask",
+  "source": "",
+  "from": "015CAFE",
+  "text": "015CAFE（OSユーザー: kimko）は keyserve 未登録のため安価AIレーンの鍵を取得できません。Claude が kim-PC 側で登録コマンドを発行します。対象PCでその1行を貼り付けて承認すると、Claude が復旧確認まで行います。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": "転送先のメールIDを取得できません"
+}

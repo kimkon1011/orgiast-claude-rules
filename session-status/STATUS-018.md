@@ -1,7 +1,7 @@
-# session-status  PC=018  host=018  updated 2026-12-22 22:05 JST
+# session-status  PC=018  host=018  updated 2026-12-22 23:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
-- 案件数: 312
+- 案件数: 310
 
 - 018・.stall-sweeper・停止・最終更新 12/15 04:29、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・金さん待ち・真因は memoryserve（/api/gws）の許可範囲がサーバ側で 018 の Drive 書き込みを拒否していること。018 のコード・設定では直せず、許可範囲の変更は権限変更のため承認が必要。kim-inbox ki-20261205002109-c629 で承認待ち。・期限2026-12-08 18:00・次:承認が出たら memoryserve の GWS 許可リストに Drive の files.create / upload POST / permissions.create / permissions 読取を追加し、`node ~/.claude/tools/gbreports-drive-sync.mjs --pc 018 --once` が exit 
@@ -35,7 +35,7 @@
 - 018・dispatch-1122-21・停止・最終更新 11/22 21:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・enws-ui-spec-pending-1128・停止・最終更新 11/28 21:37、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS・進行中（PR の CI 待ち）・PR #3001 の Windows `test` チェック1件が pending のまま（他3件は pass、auto-merge 有効）。合格すれば自動で squash マージされる。・期限なし・次:https://github.com/kimkon1011/orgiast-claude-rules/pull/3001 の state が MERGED になったか確認する。CI が落ちていたら `gh run view --repo kimkon1011/orgiast-claude-rules --job=141346042148 --log-fail
-- 018・followup-ledger・停止・最終更新 12/22 21:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・followup-ledger・停止・最終更新 12/22 22:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・fuwa-lane・停止・最終更新 12/21 09:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shubo-tabs-call-check・停止・最終更新 12/17 20:25、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・gakkai-shuisho-1201・金さん待ち・2学会の趣意書確認・台帳照会・営業文案・大平さんへの返信文案まで完了。社外送信は禁止指示のため未送信で、Discord への返信送信の承認待ち。・期限2026-12-15（第20回の企業展示・広告・バナーの申込締切 2026-12-19 から逆算した着手期限）・次:大平さんへの返信（drafts\01_大平さんへの返信_Discordグループ.md 全文）を送ってよいか承認をもらう。あわせて第52回の企業展示が申込済みか（申込書控え・請求書）を確認し、第20回の追加協賛枠をネクサスエージェント様へ案内するか判断する。
@@ -160,8 +160,6 @@
 - 018・order-018-20261217-1111-018-inbound-gakkai-8efcae・金さん待ち・大橋様への返信案（rq-e2c0652492）が社外送信のため承認待ち。あわせて抗加齢医学会 協賛事務局への催促メールが014で未送信のまま7日経過しており、承認とセットで動かす必要がある。・期限2026-12-19 18:00（事務局回答の追いかけ期限）・次:承認が出たら Messenger「オージャスト×TM」へ送信し、014の催促メールを動かす。回答が届いたら大橋様へ共有。
 - 018・STATUS — 20261217-2100-018-hsr-personnel-d2・完了（記録まで）／一部は金さん待ち・指示3件を実測し summary-018.md に本指示IDで記録した。指示の前提（不足6名）は古く、実測では不足は記録撮影カメラマン1名のみ。入場計測は必要6に対し8名確定のため、第3波打診文・上堂薗様への催促文は作らなかった（作ると当日の重複依頼になる）。社外送信0件。・期限本番 2026-12-20 07:00 集合（集合6:30前後）・次:記録撮影の手当て（推奨＝入場計測の超過2名のうち1名を入口の記録撮影へ振り替え、もう1名を出口定点）。実行は担当の008席。金さんの判断が要るのはこの1点。
 - 018・STATUS — 指示ID 20261217-2100-018-summary-resume・完了（ただし重複ファイル削除は kim の許可待ち）・summary-018.md の Drive 同期は 2026-12-19 21:29 のサイクルで自動回復済み。停止原因を summary 先頭に記録し、Drive へ反映・読み戻し確認まで完了。usage の HTTP 429 も解消し現在値を取得済み。・期限なし（指示の期限 2026-12-18 09:00 は、指示自体が 12/19 に到達したため経過済み）・次:Drive の重複 summary-018.md（旧 1udNxFKDMxcIt2uWN6tC-lFd4jGKuPSkr / 2026-12-17 09:59 で停止）を削除してよいか kim の許可を得る。許可後に trash し、同期ツールへ同名重複の警告検査を追加する。
-- 018・order-018-20261218-0745-018-promise-watch-peer-register・完了・OrgiastPromiseWatchPeer を15分ごとで登録し、手動 --peer-check が exit 0 / healthy。summary-018.md に記録済み。・期限なし・次:なし（タスクが自動で15分ごとに心拍を確認する）
-- 018・order-018-20261218-0916-018-kaizen-078-transfer・完了・最終更新 12/19 22:51、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・STATUS — 20261218-1350-018-gakkai-mtg-sheet-fix・金さん待ち（月別データ空欄の調査可否 kim-inbox ki-20261218062305-b33d）・最終更新 12/18 15:23、STATUS.mdあり、DONEあり、ログに上限・ログアウト・エラー、金さん待ちの記述あり・期限打合せ指定なし・次:金さんの判断を待つ
 - 018・order-018-20261218-2005-018-usage-recovery・完了・最終更新 12/19 23:21、STATUS.mdなし、DONEあり・期限なし・次:なし
 - 018・STATUS — 指示ID 20261218-2100-018-uchite6-after-deadline・完了（金さん待ち）・承認 ki-20261215063002-3ff8 の期限超過（12/18 18:00 → 12/19 23:4x 時点で未回答）を summary-018.md に記録し、承認後すぐ送れる状態（承認パックDoc・送信本文18通・送付先対応表・6番の古い下書き・候補5枠）を5項目とも実物で確認した。社外送信0件。・期限12/22(火)11:00 の候補枠を使うには 12/21 中の承認が必要。過ぎると実用枠は2027年1/6・1/7・1/8 の3枠のみ。・次:金さんが ①18社へ送ってよいか ②6番コネクトの古い下書きを消して作り直してよいか に答えたら、SEND-PLAN.md の手順で送付へ移る。あわせて 018 席の kim-inbox が金さんに提示されていない疑い（open ask 41件中38件が shownCount=0）の扱いを決める必要がある。
@@ -304,7 +302,7 @@
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3281 を作成済み（automerge ラベル付き）。CI 合格後の自動マージ待ち。・期限2026-12-05 03:10 UTC（auto-progress の永続チェック期限）・次:着地を `node tools/commit-landed.mjs 72667fd5` で読み戻す。CI が落ちたら失敗テスト名を見て直す（ConsistentHashRing の確率的フレークなら再実行）。
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・usage-beat・停止・最終更新 12/22 22:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・usage-beat・停止・最終更新 12/22 23:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・vercel-limit-1124・停止・最終更新 11/24 17:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・wt-lost-prompt-lock・停止・最終更新 11/28 00:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 018・x0061-llm-cache・停止・最終更新 12/01 00:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

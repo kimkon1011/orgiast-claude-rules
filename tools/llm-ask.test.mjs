@@ -255,17 +255,18 @@ test('missing Gemini key routes explicit Gemini request through OpenRouter Gemin
   assert.ok(stderr.includes(`REQUEST openrouter.ai ${OPENROUTER_GEMINI_MODEL}`));
 });
 
-test('fallback chain replaces keyless Gemini candidate with OpenRouter Gemini', async t => {
+test('default fallback skips Gemini and Grok and reaches Kimi via OpenRouter', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-gemini-fallback-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, '.claude'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.claude', 'lane-suspend.json'), JSON.stringify({ 'gemini/gemini-3.6-flash': { status: 'active' } }));
   const mock = path.join(dir, 'mock.mjs');
-  fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => { const model = JSON.parse(init.body).model; console.error('MODEL ' + model); return model === ${JSON.stringify(OPENROUTER_GEMINI_MODEL)} ? new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }], usage: {} })) : new Response('unavailable', { status: 400 }); };`);
+  fs.writeFileSync(mock, `globalThis.fetch = async (url, init) => { const model = JSON.parse(init.body).model; console.error('MODEL ' + model); return model === 'moonshotai/kimi-k3' ? new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }], usage: {} })) : new Response('unavailable', { status: 400 }); };`);
   const { stdout, stderr } = await execute(process.execPath, ['--import', pathToFileURL(mock).href, fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'other', '--provider', 'groq', '--no-persist', '確認'], { env: { ...callerEnv, ORGIAST_HOME: dir, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'test-only' } });
   assert.equal(stdout.trim(), 'OK');
-  assert.ok(stderr.includes(`MODEL ${OPENROUTER_GEMINI_MODEL}`));
-  assert.ok(stderr.includes(`[openrouter:${OPENROUTER_GEMINI_MODEL}]`));
+  assert.doesNotMatch(stderr, /^MODEL .*?(gemini|grok)/im);
+  assert.match(stderr, /^MODEL moonshotai\/kimi-k3$/m);
+  assert.ok(stderr.includes('[openrouter:moonshotai/kimi-k3]'));
 });
 
 test('finish_reason=length で [truncated] 警告を stderr に出力する', async t => {

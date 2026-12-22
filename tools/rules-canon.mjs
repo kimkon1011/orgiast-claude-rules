@@ -44,6 +44,15 @@ export function collect({ home = os.homedir(), repo = repoRoot, pc = '014' } = {
   return manifest;
 }
 
+export function stripBoardNotes(text) {
+  let removedFinalLine = false;
+  const stripped = text.replace(/^> 【作戦ボード(?:へ移行済み|振り分け)[^\r\n]*(?:\r?\n|$)/gm, (note, offset) => {
+    removedFinalLine = offset + note.length === text.length && !note.endsWith('\n');
+    return '';
+  });
+  return removedFinalLine ? stripped.replace(/\r?\n$/, '') : stripped;
+}
+
 // The source map contains only block IDs and provenance. Rule text lives exclusively in RULES-MASTER.md.
 export function readRuleSource(relative, repo = repoRoot) {
   relative = relative.replaceAll('\\', '/').replace(/^\.\.\//, '');
@@ -56,7 +65,7 @@ export function readRuleSource(relative, repo = repoRoot) {
   const blocks = new Map([...master.matchAll(/<!-- rule-block:([a-f0-9]+) -->\n([\s\S]*?)\n<!-- end-rule-block -->/g)].map(m => [m[1], m[2]]));
   return entry.blocks.map(id => {
     if (!blocks.has(id)) throw new Error(`Missing canonical block ${id}`);
-    return blocks.get(id);
+    return stripBoardNotes(blocks.get(id));
   }).join('\n\n') + '\n';
 }
 // Compatibility reader for code/tests that address a former rule document by path.
@@ -87,7 +96,7 @@ export function paragraphs(text) {
 let indexedMaster, indexedParagraphs;
 export function missingParagraphs(text, master) {
   if (master !== indexedMaster) {
-    const canonical = String(master).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
+    const canonical = stripBoardNotes(String(master).replace(/^\uFEFF/, '')).replace(/\r\n/g, '\n')
       .replace(/^<a id="rule-[a-f0-9]+"><\/a>\n/gm, '')
       .replace(/^<!-- (?:rule-block:[a-f0-9]+|end-rule-block) -->\n?/gm, '');
     indexedParagraphs = new Set(paragraphs(canonical)); indexedMaster = master;

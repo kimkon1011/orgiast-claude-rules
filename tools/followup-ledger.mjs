@@ -10,7 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
-import { createSheetsClient, quoteTab } from './lib/sheets-dwd.mjs';
+import { claimCheck, checkChild, CHECK_LIMIT, listProcesses } from './lib/followup-check.mjs';
+import { createSheetsClient, quoteTab, releaseAppendLocks } from './lib/sheets-dwd.mjs';
 import { getDriveToken, driveApi, defaultDriveKeyPath } from './lib/drive-auth.mjs';
 import { keyserveSecret } from './keyserve-auth.mjs';
 import { redactAll } from './lib/redact.mjs';
@@ -39,6 +40,10 @@ export { HEADERS, FIELDS, normalizeRow, rowToValues, valuesToRow, normalizeOwner
 export const STATUSES = Object.freeze([
   '依頼中', '催促済み', '承認待ち', '完了', '止まった', 'エスカレーション',
 ]);
+export const CLOSED_STATUSES = Object.freeze(['完了', '済']);
+export function isClosedStatus(status) {
+  return CLOSED_STATUSES.includes(status);
+}
 
 export const AI_FOOTER = '※このメッセージは金の指示でAIが作成・送信しています。';
 const LEDGER_TAB = 'ledger';
@@ -771,9 +776,10 @@ async function escalateKimInbox(id, body, ctx) {
     return;
   }
 
+  ctx.signal?.throwIfAborted();
   // Prefer --lookup; also use --dedupe-key so open duplicates are not stacked.
   try {
-    const looked = spawn(process.execPath, [kimInbox, '--lookup', id], {
+    const looked = await spawn(process.execPath, [kimInbox, '--lookup', id], {
       encoding: 'utf8', windowsHide: true, timeout: 30_000, env: process.env,
     });
     if (looked.status === 0) {
@@ -787,9 +793,10 @@ async function escalateKimInbox(id, body, ctx) {
     }
   } catch { /* continue to add */ }
 
+  ctx.signal?.throwIfAborted();
   // Open duplicate check via --list --json --open
   try {
-    const listed = spawn(process.execPath, [kimInbox, '--list', '--json', '--open'], {
+    const listed = await spawn(process.execPath, [kimInbox, '--list', '--json', '--open'], {
       encoding: 'utf8', windowsHide: true, timeout: 30_000, env: process.env,
     });
     if (listed.status === 0) {
@@ -801,11 +808,12 @@ async function escalateKimInbox(id, body, ctx) {
     }
   } catch { /* continue */ }
 
+  ctx.signal?.throwIfAborted();
   const tmp = path.join(homeRoot(), `escalate-${id}.${process.pid}.txt`);
   fs.mkdirSync(path.dirname(tmp), { recursive: true });
   fs.writeFileSync(tmp, body);
   try {
-    const added = spawn(process.execPath, [
+    const added = await spawn(process.execPath, [
       kimInbox, '--add', '--kind', 'ask', '--body-file', tmp, '--dedupe-key', `followup-ledger:${id}`, '--source', 'followup-ledger',
     ], { encoding: 'utf8', windowsHide: true, timeout: 60_000, env: process.env });
     if (added.status === 0) alerts.push(`kim-inbox ask added: ${id}`);
@@ -973,6 +981,7 @@ export async function loadStore({ storeMode, config, sheets: suppliedSheets, rea
 }
 
 async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
+  ctx.signal?.throwIfAborted();
   const { storeMode, config, store, sheets } = ctx;
   if (ctx.dryRun && storeMode === 'sheet') return row;
   row.updatedAt = toIsoJst();
@@ -1003,6 +1012,24 @@ async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
     let sheetRowIndex = all.findIndex((v) => String(v[0] || '') === row.id);
     if (sheetRowIndex >= 0) {
       const current = valuesToRow(all[sheetRowIndex]);
+      // keepClosed: check の処理中に別プロセスが行を閉じていたら、シートの内容を優先して書かない
+      if (ctx.keepClosed && isClosedStatus(current.status)) {
+        const localIdx = store.items.findIndex((r) => r.id === row.id);
+        if (localIdx >= 0) {
+          store.items[localIdx] = normalizeRow(current, { validateRequired: false });
+          delete store.items[localIdx]._pendingSheet;
+        }
+        // 閉じていない状態の履歴だけシートへ送らない（完了/済の履歴は送る）
+        for (const h of store.history) {
+          if (h.id === row.id && !isClosedStatus(h.status)) h._pendingSheet = false;
+        }
+        Object.assign(row, current);
+        delete row._pendingSheet;
+        store.pendingSync = store.items.some((r) => r._pendingSheet) || store.history.some((h) => h._pendingSheet);
+        if (ctx.deferHistory) saveLocalStore(store);
+        else await persistHistory(ctx);
+        return row;
+      }
       if (previousUpdatedAt && current.updatedAt && current.updatedAt !== previousUpdatedAt) {
         // conflict: re-apply status fields onto fresh row
         const merged = { ...current, ...row, updatedAt: toIsoJst() };
@@ -1028,7 +1055,9 @@ async function persistRow(ctx, row, { previousUpdatedAt } = {}) {
 
     delete row._pendingSheet;
     delete store.items.find((r) => r.id === row.id)._pendingSheet;
-    await persistHistory(ctx);
+    // check saves pending events locally per row and flushes them as one batch.
+    if (ctx.deferHistory) saveLocalStore(store);
+    else await persistHistory(ctx);
   } catch (error) {
     if (error.code === 'FOLLOWUP_DUE_REQUIRED') throw error;
     store.pendingSync = true;
@@ -1269,15 +1298,16 @@ function printAddResult(row, store, loaded, config, storeMode, upsert = false, l
   return failed ? 3 : 0;
 }
 
-async function cmdDoctor(flags, ctxBase = {}) {
+async function inspectSheet(ctxBase) {
   const config = ctxBase.config || loadConfig();
   const sources = sheetCredentialSources();
   const result = { configPath: config._path || CONFIG_PATH, spreadsheetId: config.spreadsheetId,
     impersonate: config.owner || DEFAULT_CONFIG.owner, currentPc: currentPcName(), hubPc: config.hubPc || DEFAULT_CONFIG.hubPc,
     sources, headers: {}, ok: false };
+  let sheets;
   try {
     if (!config.spreadsheetId) throw new Error('spreadsheetId 未設定');
-    const sheets = ctxBase.sheets || createSheetsClient({ getToken: (opts) => getDriveToken({ ...opts, impersonate: result.impersonate }) });
+    sheets = ctxBase.sheets || createSheetsClient({ getToken: (opts) => getDriveToken({ ...opts, impersonate: result.impersonate }) });
     for (const [tab, headers] of [[LEDGER_TAB, HEADERS], [HISTORY_TAB, HISTORY_HEADERS]]) {
       const values = await sheets.get(config.spreadsheetId, `${quoteTab(tab)}!A1:${columnLetter(headers.length)}1`);
       result.headers[tab] = { readable: true, matches: headers.every((h, i) => values[0]?.[i] === h), values: values[0] || [] };
@@ -1295,6 +1325,34 @@ async function cmdDoctor(flags, ctxBase = {}) {
     if (headersOk && blocked.length) result.message = `書き込み不可: ${blocked.map((probe) => probe.error || probe.route).join(' / ')}`;
     else if (headersOk && result.writes.some((probe) => !probe.accepted)) result.message = 'values 経路は中継で遮断・batchUpdate 経路で書込可';
   } catch (error) { Object.assign(result, classifySheetError(error, config, sources)); }
+  return { result, sheets };
+}
+
+async function cmdDoctor(flags, ctxBase) {
+  const { result, sheets } = await inspectSheet(ctxBase);
+  const { sources } = result;
+  // ok と終了コードはシートの利用可否のみ。稼働状況は補足情報として報告する。
+  try {
+    result.checks = (ctxBase.listProcesses || listProcesses)().filter(p => p.check).map(({ pid, start }) => ({ pid, start }));
+  } catch { result.processError = 'check プロセスの一覧は未確認（取得失敗）'; }
+  try {
+    if (result.writes) {
+      result.appendLocks = (await sheets.appendLocks(result.spreadsheetId))
+        .filter(lock => [LEDGER_TAB, HISTORY_TAB].includes(lock.tab));
+    }
+  } catch { result.lockError = '追記ロックは未確認（取得失敗）'; }
+  const problems = [];
+  if (result.processError) problems.push(result.processError);
+  if (result.lockError) problems.push(result.lockError);
+  if (result.checks?.length > 1) problems.push(`check 多重起動 PID=${result.checks.map(p => p.pid).join(',')}`);
+  for (const lock of result.appendLocks || []) {
+    if (lock.ageMs == null || lock.ageMs >= 60_000) problems.push(
+      `${lock.tab} 追記ロック PC=${lock.pc ?? '?'} PID=${lock.pid ?? '?'} 取得=${lock.acquiredAt ?? '?'} 経過=${lock.ageMs == null ? '?' : Math.floor(lock.ageMs / 1000)}秒`);
+  }
+  if (problems.length) {
+    result.problems = problems;
+    if (!flags.json) console.log(problems.join('\n'));
+  }
   if (flags.json) console.log(JSON.stringify(result, null, 2));
   else console.log(`PC: ${result.currentPc} / hubPc: ${result.hubPc}\nconfig: ${result.configPath}\nspreadsheetId: ${result.spreadsheetId || '(未設定)'}\nimpersonate: ${result.impersonate}\n鍵パス: ${sources.keyPath}（${sources.keyExists ? 'あり' : 'なし'}）\nrelay先: ${sources.relay}（資格情報 ${sources.relayAvailable ? 'あり' : 'なし'}）\nヘッダ: ${Object.values(result.headers).every((h) => h.matches) ? '読取成功・一致' : result.message}\n書き込み: ${result.writes?.every((probe) => probe.accepted) ? '到達成功' : result.message || '確認失敗'}`);
   return result.ok ? 0 : 3;
@@ -1814,7 +1872,7 @@ async function escalateKimInboxInfo(id, body, ctx, suffix = '') {
   fs.mkdirSync(path.dirname(tmp), { recursive: true });
   fs.writeFileSync(tmp, body);
   try {
-    const added = spawn(process.execPath, [
+    const added = await spawn(process.execPath, [
       kimInbox, '--add', '--kind', 'info', '--body-file', tmp, '--dedupe-key', `followup-ledger-info:${id}${suffix}`, '--source', 'followup-ledger',
     ], { encoding: 'utf8', windowsHide: true, timeout: 60_000, env: process.env });
     if (added.status === 0) alerts.push(`kim-inbox info: ${id}`);
@@ -1988,10 +2046,60 @@ async function cmdReport(flags, ctxBase = {}) {
   return scheduleFindings.length ? 2 : 0;
 }
 
+async function runCheck(flags, base) {
+  const started = Date.now();
+  const release = await claimCheck(homeRoot(), base.checkDeps);
+  if (!release) {
+    console.log(flags.json ? JSON.stringify({ skipped: true, checked: 0 }) : 'check: 実行中のためスキップ');
+    return 0;
+  }
+  const controller = new AbortController();
+  const { signal } = controller;
+  const progress = { started, phase: 'load', checked: 0, errors: 0 };
+  const save = () => atomicJson(path.join(homeRoot(), 'check-progress.json'), { ...progress, elapsedMs: Date.now() - started });
+  let exit;
+  const stopped = new Promise(resolve => { exit = resolve; });
+  const stop = code => {
+    if (signal.aborted) return;
+    controller.abort();
+    progress.exitCode = code;
+    try { save(); } catch { console.error('check progress save failed'); }
+    exit(code);
+  };
+  const terminate = () => stop(143);
+  const fatal = () => stop(1);
+  if (isEntry(import.meta.url)) process.once('uncaughtException', fatal);
+  process.once('SIGTERM', terminate);
+  const timer = setTimeout(() => stop(124), Math.max(1, CHECK_LIMIT - (Date.now() - started)));
+  try {
+    const config = base.config || loadConfig();
+    const sheets = base.sheets || createSheetsClient({ signal,
+      getToken: opts => getDriveToken({ ...opts, impersonate: config.owner || DEFAULT_CONFIG.owner }) });
+    const spawn = base.spawn || (process.env.FOLLOWUP_ADAPTER === 'mock' ? undefined : checkChild(signal, base.childDeps));
+    const work = cmdCheck(flags, { ...base, config, signal, progress, spawn, sheets });
+    const result = await Promise.race([work, stopped]);
+    if (!signal.aborted) return result.rowErrors.length ? 1 : 0;
+    const drain = new Promise(resolve => {
+      const grace = setTimeout(resolve, 2000);
+      work.catch(() => {}).finally(() => { clearTimeout(grace); resolve(); });
+    });
+    await Promise.all([drain, releaseAppendLocks()]);
+    console.error(`check interrupted: phase=${progress.phase} checked=${progress.checked} exit=${progress.exitCode}`);
+    return progress.exitCode;
+  } finally {
+    clearTimeout(timer);
+    process.off('SIGTERM', terminate);
+    process.off('uncaughtException', fatal);
+    release();
+  }
+}
+
 async function cmdCheck(flags, ctxBase = {}) {
   const config = ctxBase.config || loadConfig();
   const storeMode = flags.store === 'local' || ctxBase.storeMode === 'local' ? 'local' : (config.spreadsheetId ? 'sheet' : 'local');
   const loaded = await loadStore({ storeMode, config, sheets: ctxBase.sheets, readOnly: Boolean(flags['dry-run']) });
+  const { signal, progress } = ctxBase;
+  signal.throwIfAborted();
   const store = loaded.store;
   const now = resolveNow(ctxBase.now);
   const alerts = [];
@@ -2010,7 +2118,7 @@ async function cmdCheck(flags, ctxBase = {}) {
   };
 
   const dueRows = store.items.filter((r) => {
-    if (r.status === '完了') return false;
+    if (isClosedStatus(r.status)) return false;
     if (['止まった', 'エスカレーション'].includes(r.status) && !/^(前提欠落:|成果ゼロ:)/.test(r.statusReason)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;
     const next = Date.parse(r.nextCheckAt || 0);
@@ -2022,45 +2130,27 @@ async function cmdCheck(flags, ctxBase = {}) {
   });
 
   const processRows = dueRows.filter((r) => allPcs || isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts));
+  // 定期点検は15分で打ち切られる。毎回同じ先頭の行だけにならないよう、最後の点検が古い行（未点検が最優先）から処理する
+  processRows.sort((a, b) => (Date.parse(a.lastCheckedAt) || 0) - (Date.parse(b.lastCheckedAt) || 0));
   const watchRows = store.items.filter((r) => {
-    if (r.status === '完了') return false;
+    if (isClosedStatus(r.status)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;
     if (allPcs) return false;
     return !isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts);
   });
 
-  // hub PC のみ・失敗しても止めない形で gb-reports を走査し、未完了を台帳に自動登録
-  // processRows の後で実行することで、scan が追加した行がこのチェック周期の催促対象にならない
-  // dry-run・no-scan・テスト環境ではスキャンしない
   const hub = String(config.hubPc || DEFAULT_CONFIG.hubPc);
   const skipScan = flags['dry-run'] || flags['no-scan']
     || process.env.FOLLOWUP_NO_SCAN === '1'
     || process.env.FOLLOWUP_ADAPTER === 'mock';
-  if (!skipScan && isOwnerPcMatch(hub, thisPc, pcOpts)) {
-    try {
-      const homeDir = os.homedir();
-      const defaultRoot = path.join(homeDir, 'gb-reports');
-      if (fs.existsSync(defaultRoot)) {
-        const existingRows = store.items;
-        await scanReports({
-          root: defaultRoot,
-          pc: hub,
-          existingRows,
-          now,
-          fsImpl: fs,
-        });
-      }
-    } catch (scanError) {
-      // check を止めない
-      console.warn(`gb-reports scan error (continuing): ${scanError.message || scanError}`);
-    }
-  }
-
   const ctx = {
     config,
     store,
     storeMode,
     sheets: loaded.sheets,
+    deferHistory: true,
+    keepClosed: true,
+    signal,
     dryRun: Boolean(flags['dry-run']),
     noNudge: Boolean(flags['no-nudge']),
     now,
@@ -2073,7 +2163,12 @@ async function cmdCheck(flags, ctxBase = {}) {
     thisPc,
   };
 
+  progress.phase = 'rows';
+  progress.total = processRows.length;
   for (const row of processRows) {
+    await new Promise(resolve => setImmediate(resolve));
+    signal.throwIfAborted();
+    progress.currentId = row.id;
     const dueMs = computeDue(row, now);
     if (isQuietHours(now, config.quietHours) && dueMs <= now.getTime()) {
       quietDue.push(row);
@@ -2082,6 +2177,7 @@ async function cmdCheck(flags, ctxBase = {}) {
     try {
       await processRow(row, ctx);
     } catch (error) {
+      signal.throwIfAborted();
       const code = String(error?.code || '');
       const message = String(error?.message || error).split(/\r?\n/, 1)[0];
       if (/^(TEMA_|HANDBACK_)/.test(code)) {
@@ -2102,8 +2198,12 @@ async function cmdCheck(flags, ctxBase = {}) {
         alerts.push(`行の保存に失敗: ${row.id}: ${String(persistError?.message || persistError).split(/\r?\n/, 1)[0]}`);
       }
     }
+    signal.throwIfAborted();
+    progress.checked++;
+    progress.errors = rowErrors.length;
   }
-
+  delete progress.currentId;
+  progress.phase = 'history';
   const missingOwner = [];
   let watchdogWrote = false;
   for (const row of watchRows) {
@@ -2126,6 +2226,8 @@ async function cmdCheck(flags, ctxBase = {}) {
     }
   }
   if (watchdogWrote || store.history.some((h) => h._pendingSheet)) await persistHistory(ctx);
+
+  signal.throwIfAborted();
 
   // 障害語あり route_ok なしの行を警告（hub PC のみ）
   if (isOwnerPcMatch(hub, thisPc, pcOpts)) {
@@ -2155,6 +2257,30 @@ async function cmdCheck(flags, ctxBase = {}) {
     quietDue,
     outcomeWarnings: collectOutcomeWarnings(store, now, config),
   });
+
+  // Prioritize existing rows and flush their history before scanning for new work.
+  if (!skipScan && isOwnerPcMatch(hub, thisPc, pcOpts)) {
+    progress.phase = 'scan';
+    try {
+      const homeDir = os.homedir();
+      const defaultRoot = path.join(homeDir, 'gb-reports');
+      if (fs.existsSync(defaultRoot)) {
+        const existingRows = store.items;
+        await scanReports({
+          root: defaultRoot,
+          pc: hub,
+          existingRows,
+          now,
+          signal,
+          runAdd: args => ctx.spawn(process.execPath, [fileURLToPath(import.meta.url), ...args],
+            { encoding: 'utf8', windowsHide: true, timeout: 30_000, env: process.env }),
+        });
+      }
+    } catch (scanError) {
+      signal.throwIfAborted();
+      console.warn(`gb-reports scan error (continuing): ${scanError.message || scanError}`);
+    }
+  }
 
   const summary = {
     processRows: processRows.map((r) => ({ id: r.id, effectiveOwnerPc: effectiveOwnerPc(r, config) })),
@@ -2451,7 +2577,9 @@ async function cmdMigrate(flags, ctxBase = {}) {
   const rows = JSON.parse(fs.readFileSync(String(flags.file), 'utf8'));
   if (!Array.isArray(rows)) throw new Error('移行入力は配列です');
   const config = ctxBase.config || loadConfig();
-  if (await cmdDoctor({ json: true }, { ...ctxBase, config }) !== 0) return 3;
+  const { result } = await inspectSheet({ ...ctxBase, config });
+  console.log(JSON.stringify(result, null, 2));
+  if (!result.ok) return 3;
   const loaded = await loadStore({ storeMode: 'sheet', config, sheets: ctxBase.sheets });
   if (loaded.sheetError || !loaded.sheets) return 3;
   if (flags['merge-into']) {
@@ -2511,10 +2639,7 @@ export async function main(argv = process.argv.slice(2), ctxBase = {}) {
     case 'migrate': return cmdMigrate(flags, ctx);
     case 'sync': return cmdSync(flags, ctx);
     case 'run':
-    case 'check': {
-      const summary = await cmdCheck(flags, ctx);
-      return summary.rowErrors.length ? 1 : 0;
-    }
+    case 'check': return runCheck(flags, ctx);
     case 'nudge': return cmdNudge(flags, ctx);
     case 'complete': return cmdComplete(flags, ctx);
     case 'status': return cmdStatus(flags, ctx);
@@ -2532,7 +2657,7 @@ export async function main(argv = process.argv.slice(2), ctxBase = {}) {
 
 if (isEntry(import.meta.url)) {
   main().then((code) => {
-    if (typeof code === 'number' && code !== 0) process.exit(code);
+    if (typeof code === 'number' && (code !== 0 || ['check', 'run'].includes(process.argv[2]))) process.exit(code);
   }).catch((error) => {
     console.error(`followup-ledger: ${error.message || error}`);
     process.exit(1);

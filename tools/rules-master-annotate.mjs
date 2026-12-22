@@ -25,8 +25,9 @@ export function annotate(text, entries) {
   const pending = new Map();
   const errors = [];
   let skipped = 0;
+  let replaced = 0;
   for (const [index, entry] of entries.entries()) {
-    const { line, title, kind, date, r } = entry ?? {};
+    const { line, title, kind, date, r, replaces } = entry ?? {};
     const section = byLine.get(line);
     const fail = message => errors.push({ index, line, message });
     if (!section) fail('指定行が見出しではありません');
@@ -34,19 +35,44 @@ export function annotate(text, entries) {
     else if (!['moved', 'wiki', 'note'].includes(kind)) fail('kind が不正です');
     else if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) fail('date は YYYY-MM-DD で指定してください');
     else if (kind === 'moved' && (typeof r !== 'string' || !/^R-\d+$/.test(r))) fail('moved には R番号が必要です');
-    else if (pending.has(line) || lines.slice(line, section.end).some((s, i) =>
-      !code.has(line + i) && /^> 【作戦ボード(?:へ移行済み|振り分け)/.test(s))) skipped++;
-    else pending.set(line, annotation(entry));
+    else if (Object.hasOwn(entry, 'replaces') &&
+      (kind !== 'moved' || typeof replaces !== 'string' || !/^R-\d+$/.test(replaces))) {
+      fail('replaces は moved の場合のみ R番号で指定してください');
+    } else if (pending.has(line)) skipped++;
+    else {
+      const notes = [];
+      // 見出し行は1始まり。子節を含めず、次の見出しの手前で止める。
+      for (let i = line; i < section.end && !byLine.has(i + 1); i++) {
+        if (code.has(i)) continue;
+        if (lines[i].startsWith('> 【作戦ボードへ移行済み')) {
+          notes.push({ at: i, id: lines[i].match(/\bR-\d+\b/)?.[0] });
+        } else if (lines[i].startsWith('> 【作戦ボード振り分け')) notes.push({ at: i });
+      }
+      if (!replaces) {
+        if (notes.length) skipped++;
+        else pending.set(line, { note: annotation(entry) });
+      } else if (notes.some(n => n.id === r)) skipped++;
+      else {
+        const matches = notes.filter(n => n.id === replaces);
+        if (matches.length !== 1) fail(`${replaces} の移行済み注記が ${matches.length}件です（1件必要）`);
+        else pending.set(line, { note: annotation(entry), replaceAt: matches[0].at });
+      }
+    }
   }
 
   // 各行の改行を含めて保持し、混在する改行や末尾改行の有無も変えない。
   const parts = text.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g) ?? [];
-  for (const [line, note] of [...pending].sort(([a], [b]) => b - a)) {
+  for (const [line, { note, replaceAt }] of [...pending].sort(([a], [b]) => b - a)) {
+    if (replaceAt !== undefined) {
+      parts[replaceAt] = note + parts[replaceAt].slice(lines[replaceAt].length);
+      replaced++;
+      continue;
+    }
     const at = lines[line]?.trim() === '' ? line + 1 : line;
     const eol = parts[at - 1].match(/(\r\n|\r|\n)$/)?.[0];
     parts.splice(at, 0, eol ? note + eol : (text.match(/\r\n|\r|\n/)?.[0] ?? '\n') + note);
   }
-  return { text: parts.join(''), applied: pending.size, skipped, errors };
+  return { text: parts.join(''), applied: pending.size - replaced, replaced, skipped, errors };
 }
 
 export function main(args, { root = repoRoot, run = execFileSync, log = console.log, error = console.error } = {}) {
@@ -58,7 +84,7 @@ export function main(args, { root = repoRoot, run = execFileSync, log = console.
     const file = path.join(root, 'RULES-MASTER.md');
     const entries = JSON.parse(fs.readFileSync(values.map, 'utf8'));
     const { text, ...result } = annotate(fs.readFileSync(file, 'utf8'), entries);
-    if (!values['dry-run'] && result.applied) {
+    if (!values['dry-run'] && (result.applied || result.replaced)) {
       fs.writeFileSync(file, text);
       if (!values['no-index']) run(process.execPath, ['tools/rules-index.mjs', '--write'], { cwd: root, windowsHide: true });
     }

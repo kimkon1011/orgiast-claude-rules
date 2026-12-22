@@ -9,7 +9,7 @@ import { localDate } from './auto-session.mjs';
 import { main as register } from './register-stuck-dialog-task.mjs';
 const now=Date.parse('2026-10-17T01:00:00Z');
 const proc=(pid,ppid,seconds,name='node.exe')=>({pid,ppid,creationDate:new Date(now+seconds*1000).toISOString(),name,commandLine:`${name} task-${pid}.mjs`});
-function fixture(t){const home=fs.mkdtempSync(path.join(os.tmpdir(),'dialog-test-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));return home;}
+function fixture(t, base = os.tmpdir()){const home=fs.mkdtempSync(path.join(base,'dialog-test-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));return home;}
 const dialog=proc(30,4,0,'OpenWith.exe');
 test('history captures exited candidates, four ancestor levels, bounded retention and PID reuse',()=>{
   const h=new ProcessHistory();h.update([proc(1,0,-100),proc(2,1,-90),proc(3,2,-80),proc(4,3,-70),proc(5,4,-60),proc(6,5,-4),proc(7,0,-16)],now-2000);
@@ -118,14 +118,14 @@ test('loop heartbeats on capture failure and releases lock, bounded mock time',a
   assert.equal(hb.length,2);assert.equal(hb[0].ok,false);assert.ok(released);
 });
 test('registration dry-run and mock registration use hidden interactive 5-minute task',async t=>{
-  const home=fixture(t),repo=path.resolve(import.meta.dirname,'..');let script='',started=false;
+  const home=fixture(t, import.meta.dirname),repo=path.resolve(import.meta.dirname,'..');let script='',started=false;
   const plan=await register(['--dry-run'],{home,repo});assert.equal(plan.interval,'PT5M');assert.match(plan.arguments,/loop.*290.*--interval.*2/);
   await register([],{home,repo,platform:'win32',spawnImpl:(exe,args)=>{script=args.at(-1);return {status:0,stdout:''};},start:()=>started=true});
   assert.match(script,/-LogonType Interactive/);assert.match(script,/-MultipleInstances IgnoreNew/);assert.match(script,/run-hidden.vbs/);assert.ok(started);
 });
 
 test('existing-PC ensure skips healthy watcher and repairs failed heartbeat; manifests deliver registration and runbook', async t => {
- const home=fixture(t),repo=path.resolve(import.meta.dirname,'..');
+ const home=fixture(t, import.meta.dirname),repo=path.resolve(import.meta.dirname,'..');
  const hb=path.join(home,'.claude/heartbeat/stuck-dialog-watch.json');fs.mkdirSync(path.dirname(hb),{recursive:true});
  fs.writeFileSync(hb,JSON.stringify({ok:true}));
  const healthy=await register(['--ensure'],{home,repo,platform:'win32',info:async()=>({state:'Ready'}),spawnImpl:()=>assert.fail('registration'),start:()=>assert.fail('start')});
@@ -208,7 +208,7 @@ test('task query timeout preserves evidence and closes dialogs; next fresh dialo
 });
 
 test('registration resolves the automatically synced tree before its own checkout', async t => {
-  const home = fixture(t), synced = path.join(home, 'synced-repo');
+  const home = fixture(t, import.meta.dirname), synced = path.join(home, 'synced-repo');
   fs.mkdirSync(path.join(synced, 'tools'), { recursive: true });
   for (const leaf of ['stuck-dialog-watch.mjs', 'run-hidden.vbs']) fs.writeFileSync(path.join(synced, 'tools', leaf), '');
   const previous = process.env.ORGIAST_NIGHTLY_REPO;

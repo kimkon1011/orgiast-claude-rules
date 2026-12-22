@@ -1,3 +1,4 @@
+import os from 'node:os';
 import dns from 'node:dns';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createHash, randomUUID } from 'node:crypto';
@@ -13,6 +14,46 @@ const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 const GET_ROW_CHUNK_SIZE = 2_000;
 const APPEND_LOCK_TTL_MS = 10 * 60_000;
 const LEGACY_LOCK = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const activeReleases = new Set();
+export async function releaseAppendLocks() {
+  await Promise.allSettled([...activeReleases].map(release => release()));
+}
+function exitWriter(code) {
+  const timer = setTimeout(() => process.exit(code), 10_000);
+  releaseAppendLocks().finally(() => { clearTimeout(timer); process.exit(code); });
+}
+const terminateWriter = () => exitWriter(143);
+const failedWriter = () => {
+  console.error('uncaught exception during Sheets append');
+  exitWriter(1);
+};
+function trackRelease(release) {
+  if (!activeReleases.size) {
+    process.once('SIGTERM', terminateWriter);
+    // Respect a caller's own fatal-error handling (including check).
+    if (!process.listenerCount('uncaughtException')) process.once('uncaughtException', failedWriter);
+  }
+  activeReleases.add(release);
+  return () => {
+    activeReleases.delete(release);
+    if (!activeReleases.size) {
+      process.off('SIGTERM', terminateWriter);
+      process.off('uncaughtException', failedWriter);
+    }
+  };
+}
+
+function ownerInfo(value) {
+  const [time, , host, pid] = String(value).split('|');
+  const valid = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(time) && Number.isFinite(Date.parse(time));
+  const identified = valid && /^[\p{L}\p{N}_.-]{1,255}$/u.test(host || '') && /^[1-9]\d{0,9}$/.test(pid || '') && +pid <= 0x7fffffff;
+  return { acquiredAt: valid ? time : null, ageMs: valid ? Date.now() - Date.parse(time) : null,
+    pc: identified ? host : null, pid: identified ? +pid : null };
+}
+function processGone(pid) {
+  try { process.kill(pid, 0); return false; }
+  catch (error) { return error.code === 'ESRCH'; }
+}
 export const quoteTab = (title) => `'${title.replaceAll("'", "''")}'`;
 
 export function parseA1Range(range) {
@@ -75,7 +116,7 @@ export function rawCellData(value) {
 
 // Append's structural POST is not retried: an ambiguous response must be read back by id.
 // GET, PUT, and idempotent values:batchUpdate wait and retry on 429/5xx responses and transient network failures.
-export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveToken, sleep = (ms, signal) => delay(ms, undefined, { signal }), maxRetries = 5, max429Retries = 8, random = Math.random, timeoutMs = Number(process.env.DEADLINE_FETCH_TIMEOUT_MS) || 60_000, onStage = () => {}, signal, totalTimeoutMs, signalProvider } = {}) {
+export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveToken, sleep = (ms, signal) => delay(ms, undefined, { signal }), maxRetries = 5, max429Retries = 8, random = Math.random, timeoutMs = Number(process.env.DEADLINE_FETCH_TIMEOUT_MS) || 60_000, onStage = () => {}, signal, totalTimeoutMs, signalProvider, hostname = os.hostname(), isGone = processGone } = {}) {
   let token;
   let expires = 0;
   let relayRequiresStructuralWrites = false;
@@ -128,7 +169,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
             || retryableNetworkCodes.has(error?.code)
             || retryableNetworkCodes.has(error?.cause?.code);
           if (!retryableMethod || !retryableError || retries >= maxRetries) throw error;
-          await withAbort(signal, () => sleep(Math.min(2_000 * (2 ** retries), 60_000)));
+          await withAbort(signal, () => sleep(Math.min(2_000 * (2 ** retries), 60_000), signal));
           retries++;
           continue;
         }
@@ -144,7 +185,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
         const delay = hasRetryAfter
           ? Math.min(retryAfterSeconds * 1_000, 60_000)
           : Math.min(2_000 * (2 ** (is429 ? retries429 : retries)), 60_000) + (is429 ? Math.floor(random() * 1_001) : 0);
-        await withAbort(signal, () => sleep(delay));
+        await withAbort(signal, () => sleep(delay, signal));
         if (is429) retries429++;
         else retries++;
       }
@@ -283,6 +324,34 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
       return structural();
     }
   }
+  async function readLocks(id) {
+    const meta = await request(id, '?fields=developerMetadata,sheets.developerMetadata');
+    return [...(meta.developerMetadata || []), ...(meta.sheets || []).flatMap(s => s.developerMetadata || [])];
+  }
+  async function appendLocks(id) {
+    const tabs = (await metadata(id)).sheets.map(s => s.properties);
+    const locks = await readLocks(id);
+    return tabs.flatMap(({ sheetId, title }) => {
+      const lock = locks.find(l => l.metadataKey === `orgiast.append.lock.v1.${sheetId}` && l.location?.sheetId === sheetId);
+      return lock ? [{ tab: title, ...ownerInfo(lock.metadataValue) }] : [];
+    });
+  }
+  function protect(id, lock) {
+    let cleanup;
+    // Independent of a cancelled request budget. Match the complete owner,
+    // including the random nonce, even if a successor has acquired the tab.
+    const release = () => cleanup ??= (async () => {
+      const budget = AbortSignal.timeout(8000);
+      try {
+        await withAbort(budget, () => perform(id, ':batchUpdate', 'POST', {
+          requests: [deleteOwnedLock(lock)],
+        }, true, budget));
+      } catch {
+        console.error('append lock cleanup unconfirmed');
+      }
+    })();
+    return { lock, release, forget: trackRelease(release) };
+  }
   async function acquireAppendLock(id, sheetId) {
     const metadataId = (createHash('sha256').update(`orgiast-append-v1:${id}:${sheetId}`).digest().readUInt32BE(0) & 0x7fffffff) || 1;
     const metadataKey = `orgiast.append.lock.v1.${sheetId}`;
@@ -291,21 +360,21 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     let triedReclaim = false;
     let attempt = 0;
     while (attempt <= maxWaits) {
-      const lock = { metadataId, metadataKey, metadataValue: `${new Date(Date.now()).toISOString()}|${randomUUID()}`, location: { sheetId }, visibility: 'DOCUMENT' };
+      const lock = { metadataId, metadataKey, metadataValue: `${new Date(Date.now()).toISOString()}|${randomUUID()}|${hostname}|${process.pid}|v2`, location: { sheetId }, visibility: 'DOCUMENT' };
+      const guard = protect(id, lock);
       try {
-        await request(id, ':batchUpdate', 'POST', { requests: [{ createDeveloperMetadata: { developerMetadata: lock } }] });
-        return lock;
+        await request(id, ':batchUpdate', 'POST', { requests: [
+          { createDeveloperMetadata: { developerMetadata: lock } },
+        ] });
+        return guard;
       } catch (error) {
+        if (error.message !== 'Sheets POST HTTP 400') await guard.release();
+        guard.forget();
         // Only investigate a possible duplicate. Uncertain POSTs fail closed.
         if (error.message !== 'Sheets POST HTTP 400') throw error;
         // Use the existing spreadsheet-metadata route supported by the relay;
         // do not require a new /developerMetadata/{id} allow-list entry.
-        const meta = await request(id, '?fields=developerMetadata,sheets.developerMetadata');
-        const current = [
-          ...(meta.developerMetadata || []),
-          ...(meta.sheets || []).flatMap(sheet => sheet.developerMetadata || []),
-        ]
-          .find(item => item.metadataId === metadataId);
+        const current = (await readLocks(id)).find(item => item.metadataId === metadataId);
         if (!current) { attempt++; continue; } // owner released between rejection and lookup
         if (current.metadataKey !== lock.metadataKey || current.location?.sheetId !== sheetId) throw new Error(`append metadata ID collision: ${metadataId}`);
         const value = current.metadataValue;
@@ -318,9 +387,11 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
           if (legacyValue === value) acquired = firstSeen;
         }
         const remaining = acquired + APPEND_LOCK_TTL_MS - Date.now();
-        if (remaining <= 0 && !triedReclaim) {
+        const owner = ownerInfo(value);
+        const gone = owner.pc?.toLowerCase() === hostname.toLowerCase() && isGone(owner.pid);
+        if ((remaining <= 0 || gone) && !triedReclaim) {
           const result = await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(current)] });
-          if (result.replies?.[0]?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length === 1) {
+          if (result.replies?.at(-1)?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length === 1) {
             console.error(`reclaimed stale append lock: ${metadataId}`);
           }
           // Even a zero-match delete may race a replacement. Always acquire
@@ -356,55 +427,60 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     }
     const resolved = await resolveSheetId(id, parsed.sheetTitle);
     if (!Number.isInteger(resolved.sheetId) || !Number.isInteger(resolved.gridProperties?.rowCount)) throw new Error('append requires sheetId and grid rowCount metadata');
-    const lock = await acquireAppendLock(id, resolved.sheetId);
     const tabPrefix = quoteTab(resolved.title);
-    let rowCount, lastCol;
     let startIndex = 0;
+    let lastCol = resolved.gridProperties.columnCount ? columnLetters(resolved.gridProperties.columnCount) : 'ZZZ';
+    // A hint only. Never use cached grid bounds to limit the final tail read.
+    // Tiny grids fit in one locked probe plus the tail.
+    let high = resolved.gridProperties.rowCount;
+    async function probe() {
+      while (startIndex < high) {
+        const mid = Math.ceil((startIndex + high) / 2);
+        const values = await get(id, `${tabPrefix}!A${mid}:${lastCol}${mid}`, 'FORMULA');
+        if (values[0]?.some(value => value !== '' && value != null)) startIndex = mid;
+        else high = mid - 1;
+      }
+    }
+    if (high > 2) await probe();
+    const guard = await acquireAppendLock(id, resolved.sheetId);
+    const { lock } = guard;
+    let committed = false;
     try {
-      // resolveSheetId caches grid sizes. A previous lock owner may have
-      // expanded the grid, so refresh the bounds before limiting the reads.
       const meta = await metadata(id);
       const grid = meta.sheets.find(s => s.properties.sheetId === resolved.sheetId)?.properties.gridProperties;
       if (!Number.isInteger(grid?.rowCount)) throw new Error('append requires grid rowCount metadata');
-      rowCount = grid.rowCount;
+      const rowCount = grid.rowCount;
+      resolved.gridProperties = grid;
       lastCol = grid.columnCount ? columnLetters(grid.columnCount) : 'ZZZ';
-
-      // Probe all columns, including formulas whose displayed value is "".
-      // The last occupied row (1-based) is the next write index (0-based).
-      let high = rowCount;
-      while (startIndex < high) {
-        const mid = Math.ceil((startIndex + high) / 2);
-        const probe = await get(id, `${tabPrefix}!A${mid}:${lastCol}${mid}`, 'FORMULA');
-        if (probe[0]?.some(value => value !== '' && value != null)) startIndex = mid;
-        else high = mid - 1;
-      }
+      startIndex = Math.min(startIndex, rowCount);
+      high = Math.min(high, rowCount);
+      await probe();
       // Gaps can hide later rows. Values omits trailing blanks only.
       while (startIndex < rowCount) {
         const tail = await get(id, `${tabPrefix}!A${startIndex + 1}:${lastCol}${rowCount}`, 'FORMULA');
         if (!tail.length) break;
         startIndex += tail.length;
       }
-    } catch (error) {
-      // No data POST was started; releasing only our own lock is safe.
-      await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(lock)] }, { retryablePost: true });
-      throw error;
+      const endIndex = startIndex + rows.length;
+      const requests = [];
+      if (endIndex > rowCount) {
+        requests.push({ appendDimension: { sheetId: resolved.sheetId, dimension: 'ROWS', length: endIndex - rowCount } });
+      }
+      requests.push({ updateCells: { start: { sheetId: resolved.sheetId, rowIndex: startIndex, columnIndex: 0 }, rows: cellRows(rows), fields: 'userEnteredValue' } });
+      // Write and release commit together. Do not retry an ambiguous POST: the
+      // next writer may already own the tab and be using the newly appended rows.
+      requests.push(deleteOwnedLock(lock));
+      // A suspended writer may have lost its lease during the allocation read.
+      if (Date.now() - Date.parse(lock.metadataValue.split('|')[0]) >= APPEND_LOCK_TTL_MS) {
+        throw new Error(`append lock expired before write: ${lock.metadataId}`);
+      }
+      const written = await request(id, ':batchUpdate', 'POST', { requests });
+      if (written.replies?.at(-1)?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length !== 1) throw new Error('append lock release was not confirmed; reconcile before retrying');
+      committed = true;
+    } finally {
+      if (!committed) await guard.release();
+      guard.forget();
     }
-    const endIndex = startIndex + rows.length;
-    const requests = [];
-    if (endIndex > rowCount) {
-      requests.push({ appendDimension: { sheetId: resolved.sheetId, dimension: 'ROWS', length: endIndex - rowCount } });
-    }
-    requests.push({ updateCells: { start: { sheetId: resolved.sheetId, rowIndex: startIndex, columnIndex: 0 }, rows: cellRows(rows), fields: 'userEnteredValue' } });
-    // Write and release commit together. Do not retry an ambiguous POST: the
-    // next writer may already own the tab and be using the newly appended rows.
-    requests.push(deleteOwnedLock(lock));
-    // A suspended writer may have lost its lease during the allocation read.
-    // A zero-match metadata delete would not prevent updateCells from running.
-    if (Date.now() - Date.parse(lock.metadataValue.split('|')[0]) >= APPEND_LOCK_TTL_MS) {
-      throw new Error(`append lock expired before write: ${lock.metadataId}`);
-    }
-    const written = await request(id, ':batchUpdate', 'POST', { requests });
-    if (written.replies?.at(-1)?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length !== 1) throw new Error('append lock release was not confirmed; reconcile before retrying');
     const after = await get(id, `${tabPrefix}!A${startIndex + 1}:${lastCol}`);
     const normalize = row => {
       const values = row.map(value => {
@@ -462,7 +538,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     }
     return tab;
   }
-  return { metadata, get, append, update, batchUpdate, ensure };
+  return { metadata, get, appendLocks, append, update, batchUpdate, ensure };
 }
 const client = createSheetsClient();
 export const sheetsMetadata = client.metadata;

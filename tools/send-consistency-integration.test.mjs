@@ -77,6 +77,10 @@ test('otherPcState の承認は空理由・混在エラー・監査記録失敗�
 test('Discord: 社内自動許可でも新検査NGは送信しない',async t=>{
  let posts=0;const options={home:temp(t),token:'mock',resolve:async()=>({id:'staff',label:'社内担当'}),noCopyKim:true,noReplyFooter:true,internalOptIn:true,assertContextApproved:async()=>{},cleanup,fetchImpl:async url=>{if(url.endsWith('/messages')){posts++;return res({id:'m1'});}return res({id:'dm1'});}};
  await assert.rejects(sendDiscordDm('staff','本文',{...options,consistencyCheck:blocked}),/UNVERIFIED_sentHistory/);assert.equal(posts,0);
+ const dedupeKey='job-refresh:work_1111111:2026-11-27';
+ const duplicate=check({sentHistory:[{to:'dm1',dedupeKey,text:'更新前のお知らせ',at:new Date().toISOString()}]});
+ await assert.rejects(sendDiscordDm('staff','本文',{...options,dedupeKey,consistencyCheck:duplicate}),/DUP_ALREADY_SENT/);
+ assert.equal(posts,0);
  await sendDiscordDm('staff','本文',{...options,consistencyCheck:pass});assert.equal(posts,1);
 });
 test('LINE channel/group: 検査NGならpushゼロ、成功後に後始末',async t=>{

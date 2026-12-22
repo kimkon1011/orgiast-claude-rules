@@ -6,14 +6,16 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import childProcess, { spawnSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import {
-  main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError, extractHttpStatuses,
+  main as ledgerMain, effectiveOwnerPc, normalizeOwnerAi, classifySheetError, extractHttpStatuses,
   probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
-  loadLocalStore,
+  loadLocalStore, saveLocalStore,
   decideAction,
   setRowStatus,
+  isClosedStatus,
   AI_FOOTER,
   toIsoJst,
   parseArgs,
@@ -36,6 +38,16 @@ import {
 } from './followup-ledger.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function main(args, options = {}) {
+  const snapshot = () => [{ pid: process.pid, start: '1', check: false }];
+  return ledgerMain(args, {
+    listProcesses: snapshot,
+    checkDeps: { snapshot, exists: pid => pid === process.pid, kill: () => assert.fail('unexpected kill') },
+    childDeps: { snapshot, kill: () => assert.fail('unexpected kill') },
+    ...options,
+  });
+}
 
 test('classifySheetError はヘッダ不一致を分類し既存分類の優先順位を保つ', () => {
   const config = { spreadsheetId: 'mock' };
@@ -1175,6 +1187,7 @@ const HISTORY_TEST_HEADERS = ['時刻', '依頼ID', '状態', '理由', '送信I
 function fleetSheet() {
   const rows = [], history = [], writes = [];
   const sheets = {
+    appendLocks: async () => [],
     metadata: async () => ({ sheets: ['ledger', 'history'].map((title) => ({ properties: { title, gridProperties: { columnCount: HEADERS.length } } })) }),
     get: async (_id, range) => range.includes('1:') ? [range.includes('ledger') ? HEADERS : HISTORY_TEST_HEADERS]
       : structuredClone(range.includes('ledger') ? rows : history),
@@ -1493,7 +1506,11 @@ test('reviewed migration links an existing open row once, reads it back, and nev
     const input = path.join(path.dirname(config.alertFile), 'migration.json');
     fs.writeFileSync(input, JSON.stringify([{ ownerPc: '014', nextCheckAt: '2026-12-03T09:00:00+09:00', note: 'archive fixture / session reviewed' }]));
     const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets: sheet.sheets, probeSheetWrites: async () => [{ name: 'structure', accepted: true }] };
+    const inspections = [];
+    ctx.listProcesses = () => { inspections.push('processes'); return []; };
+    sheet.sheets.appendLocks = async () => { inspections.push('locks'); return []; };
     for (let i = 0; i < 2; i++) assert.equal((await capture(() => run(['migrate', '--file', input, '--merge-into', 'existing-case'], ctx))).code, 0);
+    assert.deepEqual(inspections, []);
     const row = valuesToRow(sheet.rows[0]);
     assert.equal(sheet.rows.length, 1); assert.equal(row.ownerPc, '014'); assert.equal(row.status, '依頼中');
     assert.equal(row.note.split('archive fixture').length, 2); assert.equal(mock().sent.length, 0);
@@ -1521,5 +1538,340 @@ test('sync --dry-run はpending行を書かず、別IDの同一依頼はsyncで�
     assert.equal(await run(['sync', '--dry-run'], ctx), 2);
     assert.equal(await run(['sync'], ctx), 2);
     assert.equal(sheet.rows.length, 1);
+  });
+});
+
+test('doctor と run の試験は cscript も /proc も使わない', async t => {
+  const calls = [];
+  const { readdirSync } = fs;
+  const { execFileSync } = childProcess;
+  t.mock.method(fs, 'readdirSync', (dir, ...args) => {
+    if (dir !== '/proc') return readdirSync(dir, ...args);
+    calls.push('proc');
+    throw new Error('unexpected process inventory');
+  });
+  t.mock.method(childProcess, 'execFileSync', (file, ...args) => {
+    if (!/cscript[.]exe$/i.test(file)) return execFileSync(file, ...args);
+    calls.push('cscript');
+    throw new Error('unexpected process inventory');
+  });
+  syncBuiltinESMExports();
+  try {
+    await outcomeScenario('isolated', async ({ run, config }) => {
+      const { sheets } = fleetSheet();
+      const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets,
+        probeSheetWrites: async () => [{ accepted: true }] };
+      const result = await capture(() => run(['doctor', '--json'], ctx));
+      const report = JSON.parse(result.output);
+      assert.deepEqual(report.checks, []);
+      assert.deepEqual(report.appendLocks, []);
+      assert.equal((await capture(() => run(['run', '--dry-run', '--json']))).code, 0);
+      assert.deepEqual(calls, []);
+    });
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+});
+
+test('doctor は一覧取得失敗を未確認とし、書込不可の場合だけ終了3にする', async () => {
+  await outcomeScenario('unknown', async ({ run, config }) => {
+    const { sheets } = fleetSheet();
+    sheets.appendLocks = async () => { throw new Error('timeout'); };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets,
+      listProcesses: () => { throw new Error('cscript unavailable'); },
+      probeSheetWrites: async () => [{ accepted: true }] };
+    const result = await capture(() => run(['doctor', '--json'], ctx));
+    assert.equal(result.code, 0);
+    const report = JSON.parse(result.output);
+    assert.match(report.processError, /未確認/);
+    assert.match(report.lockError, /未確認/);
+    assert.equal(report.checks, undefined);
+    ctx.probeSheetWrites = async () => [{ name: 'structure', accepted: false }];
+    const failed = await capture(() => run(['doctor'], ctx));
+    assert.equal(failed.code, 3);
+    assert.match(failed.output, /プロセス.*未確認/);
+  });
+});
+
+test('doctor は読書き正常でも長時間ロックと旧版を含む多重起動を報告する', async () => {
+  await outcomeScenario('locks', async ({ run, config }) => {
+    const { sheets } = fleetSheet();
+    sheets.appendLocks = async () => [{ tab: 'history', pc: 'pc-a', pid: 73, ageMs: 90000, acquiredAt: '2026-12-22T10:00:00Z' }];
+    const result = await capture(() => run(['doctor', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, sheets, probeSheetWrites: async () => [{ accepted: true }],
+      listProcesses: () => [1, 2, 3].map(pid => ({ pid, start: String(pid), check: pid !== 3 })),
+    }));
+    assert.equal(result.code, 0);
+    const report = JSON.parse(result.output);
+    assert.equal(report.ok, true);
+    assert.equal(report.checks.length, 2);
+    assert.match(report.problems.join(' '), /多重起動.*history.*pc-a.*73.*90秒/);
+  });
+});
+
+test('check は未完の返信を行ごとに保存し履歴は一括で追記する', async () => {
+  await outcomeScenario('batch', async ({ run, config, replies }) => {
+    const sheet = fleetSheet();
+    replies('incomplete', '作業中です');
+    for (let n = 0; n < 21; n++) sheet.rows.push(connectorValues('batch' + n, 'muse', { chatID: 'incomplete' }));
+    let children = 0;
+    const result = await capture(() => run(['check', '--all-pcs', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets,
+      spawn: (_, args, opts) => {
+        assert.ok(args.includes('info'));
+        assert.equal(opts.timeout, 60000);
+        children++;
+        return { status: 0 };
+      },
+    }));
+    assert.equal(result.code, 0);
+    assert.equal(children, 21);
+    assert.equal(sheet.history.length, 21);
+    assert.equal(sheet.writes.filter(r => r.includes('history')).length, 1);
+  });
+});
+
+test('check は偽時計の15分で未完返信の処理を中断し途中結果と終了124を残す', async t => {
+  await outcomeScenario('timeout', async ({ dir, run, config, replies, store }) => {
+    const sheet = fleetSheet();
+    replies('incomplete', '作業中です');
+    for (let n = 0; n < 21; n++) sheet.rows.push(connectorValues('slow' + n, 'muse', { chatID: 'incomplete' }));
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+    let calls = 0;
+    const code = await run(['check', '--all-pcs'], {
+      config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets,
+      spawn: (_, args, opts) => {
+        assert.ok(args.includes('info'));
+        calls++;
+        t.mock.timers.tick(opts.timeout);
+        return { status: 1 };
+      },
+    });
+    assert.equal(code, 124);
+    const progress = JSON.parse(fs.readFileSync(path.join(dir, 'check-progress.json')));
+    assert.equal(progress.elapsedMs, 900000);
+    assert.equal(progress.checked, 14);
+    assert.equal(calls, 15);
+    assert.equal(store().history.filter(h => h._pendingSheet).length, 14);
+  });
+});
+
+function makeRaceRow(id, status, extra = {}) {
+  return connectorValues(id, 'test-ai', {
+    chatID: 'race-chat',
+    社内外: 'internal',
+    返答期限: '2026-11-28T10:00:00+09:00',
+    依頼日時: '2026-11-27T13:00:00+09:00',
+    次回確認: '2026-11-28T12:00:00+09:00',
+    完了パターン: String.raw`\d{4}-\d{4}-\d{4}`,
+    更新時刻: '2026-11-28T12:55:00+09:00',
+    状態: status,
+    担当PC: 'test-pc',
+    手間チェック記録: '[TEMA-CHECK]\n候補: AI代行 / 本人作業\n選択: AI代行\n手順数: 1\n読む量: 1通\n追加連絡: 次の連絡にまとめる\n前提: 所在=確認済み\nAI代行: 不可\n[/TEMA-CHECK]',
+    依頼種別: 'human',
+    依頼元: 'test-pc',
+    ...extra,
+  });
+}
+
+test('keepClosed: check 処理中に別プロセスが完了+evidence にした行を上書きしない', async () => {
+  await outcomeScenario('keep-closed-complete', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-A', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // persistRow の再読込: 別プロセスが完了+evidence を書いた状態を返す
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-A');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-A', '完了', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+              完了の実物: '1234-5678-9012',
+              完了の実物種別: 'tracking-number',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'RACE-A'));
+    assert.equal(row.status, '完了');
+    assert.equal(row.evidence, '1234-5678-9012');
+    assert.equal(sheet.writes.filter(w => w.includes('RACE-A')).length, 0, '完了行への書込がない');
+  });
+});
+
+test('keepClosed: check 処理中に別プロセスが「済」にした行を上書きしない', async () => {
+  await outcomeScenario('keep-closed-ji', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-B', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-B');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-B', '済', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'RACE-B'));
+    assert.equal(row.status, '済');
+    assert.equal(sheet.writes.filter(w => w.includes('RACE-B')).length, 0, '「済」行への書込がない');
+  });
+});
+
+test('keepClosed: 済の行は dueRows/watchRows に入らない', async () => {
+  await outcomeScenario('keep-closed-due', async ({ run, config, mock, dir }) => {
+    const sheet = fleetSheet();
+    // 済の行（期限超過でも処理対象にならない）
+    sheet.rows.push(makeRaceRow('JI-DUE', '済'));
+    // 通常の未完行（処理される）
+    sheet.rows.push(makeRaceRow('JI-OPEN', '依頼中'));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    // 済の行は状態不変
+    const jiRow = valuesToRow(sheet.rows.find(v => v[0] === 'JI-DUE'));
+    assert.equal(jiRow.status, '済');
+    // 未完行は処理されている（催促済みになっているはず）
+    const openRow = valuesToRow(sheet.rows.find(v => v[0] === 'JI-OPEN'));
+    assert.notEqual(openRow.status, '依頼中');
+  });
+});
+
+test('keepClosed: 明示コマンド(complete/stop)は閉じた行を更新できる', async () => {
+  await outcomeScenario('keep-closed-explicit', async ({ run, config, now, store }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('EXPLICIT', '完了', {
+      完了の実物: 'old-evidence',
+      更新時刻: '2026-11-28T12:55:00+09:00',
+    }));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    // complete は閉じた行にも書ける（evidence の差し替え）
+    const cap = await capture(() => run(['complete', '--id', 'EXPLICIT', '--evidence', 'new-evidence', '--ack-dependent'], ctx));
+    assert.equal(cap.code, 0);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'EXPLICIT'));
+    assert.equal(row.status, '完了');
+    assert.equal(row.evidence, 'new-evidence');
+    // stop も閉じた行に書ける
+    sheet.rows[0] = makeRaceRow('EXPLICIT', '完了', { 更新時刻: '2026-11-28T13:00:00+09:00' });
+    const cap2 = await capture(() => run(['stop', '--id', 'EXPLICIT', '--reason', '手動停止', '--dry-run'], ctx));
+    assert.equal(cap2.code, 0);
+    const row2 = valuesToRow(sheet.rows.find(v => v[0] === 'EXPLICIT'));
+    assert.equal(row2.status, '止まった');
+    assert.match(row2.statusReason, /手動停止/);
+  });
+});
+
+test('keepClosed: 閉じていない行の競合は従来どおり合成される', async () => {
+  await outcomeScenario('keep-closed-merge', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('MERGE', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // 別プロセスが催促回数を変更（ただし閉じてはいない）
+          const idx = sheet.rows.findIndex(v => v[0] === 'MERGE');
+          if (idx >= 0) {
+            const existing = sheet.rows[idx];
+            const values = existing.slice();
+            // 状態は依頼中, 更新時刻を進める
+            values[FIELDS.indexOf('updatedAt')] = '2026-11-28T13:00:00+09:00';
+            values[FIELDS.indexOf('nudgeCount')] = '1';
+            sheet.rows[idx] = values;
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    // 閉じていないので行が更新される（催促済みなどに変わる）
+    assert.ok(sheet.writes.length > 0, '閉じていない行への書込が発生した');
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'MERGE'));
+    assert.notEqual(row.status, '完了');
+    assert.notEqual(row.status, '済');
+  });
+});
+
+test('keepClosed: 同じidの完了履歴は未送信のまま残りシートへ追記される', async () => {
+  await outcomeScenario('keep-closed-history-completed', async ({ dir, run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-HIST', '依頼中'));
+
+    // ローカル台帳に「完了」の未送信履歴を注入（前回のセッションで完了したが同期切れの状態を模擬）
+    const store = loadLocalStore(path.join(dir, 'ledger.json'));
+    store.history.push({
+      _pendingSheet: true,
+      at: '2026-11-28T12:50:00+09:00',
+      id: 'RACE-HIST',
+      status: '完了',
+      reason: '証拠: 1234-5678-9012',
+      messageId: '',
+      pc: 'test-pc',
+      ai: 'test-ai',
+    });
+    saveLocalStore(store, path.join(dir, 'ledger.json'));
+
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // persistRow の再読込: 別プロセスが「済」にした状態を返す
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-HIST');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-HIST', '済', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+
+    // 「完了」履歴がシートの history タブに追記されていること
+    const completedHistory = sheet.history.filter(h => h[1] === 'RACE-HIST' && h[2] === '完了');
+    assert.equal(completedHistory.length, 1, '完了履歴がシートに追記されている');
+    assert.match(completedHistory[0][3], /1234-5678-9012/, '完了履歴の理由に証拠が含まれている');
+    // 同じ行の催促済み履歴はシートに送られていないこと
+    const nudgeHistory = sheet.history.filter(h => h[1] === 'RACE-HIST' && h[2] !== '完了');
+    assert.equal(nudgeHistory.length, 0, '閉じていない状態の履歴はシートへ送られていない');
+  });
+});
+
+test('check は最後の点検が古い行（未点検が最優先）から処理し、台帳の並びは変えない', async () => {
+  await outcomeScenario('oldest-first', async ({ dir, add, run, store, mock }) => {
+    const at = { 'SORT-NEW': '2026-11-28T12:30:00+09:00', 'SORT-OLD': '2026-11-27T12:30:00+09:00', 'SORT-EMPTY': '' };
+    for (const id of Object.keys(at)) await add(id, [], { chat: `chat-${id}` });
+    const file = path.join(dir, 'ledger.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const row of data.items) { row.lastCheckedAt = at[row.id]; row.nextCheckAt = ''; }
+    fs.writeFileSync(file, JSON.stringify(data));
+    await run(['check']);
+    const order = mock().sent.map((m) => /SORT-(?:NEW|OLD|EMPTY)/.exec(JSON.stringify(m))?.[0]);
+    assert.deepEqual(order, ['SORT-EMPTY', 'SORT-OLD', 'SORT-NEW']);
+    assert.deepEqual(store().items.map((r) => r.id), Object.keys(at));
   });
 });

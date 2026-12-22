@@ -3,13 +3,59 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { findGbReportsDesktopDir, parseUsageMd, valueAgeMinutes, isUsageNewer, ensureUsageBeatInstalled } from './lib/usage-beat-core.mjs';
+import { findGbReportsDesktopDir, parseUsageMd, valueAgeMinutes, isUsageNewer, ensureUsageBeatInstalled, writeInPlace } from './lib/usage-beat-core.mjs';
 import { heartbeatLine, publishFleetHeartbeatRows } from './lib/stalled-session-hourly.mjs';
 
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-beat-core-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
+}
+
+test('writeInPlace preserves file ID and truncates after short multibyte writes', t => {
+  const file = path.join(fixture(t), 'usage.md');
+  fs.writeFileSync(file, 'old content'.repeat(10));
+  const ino = fs.statSync(file, { bigint: true }).ino;
+  const content = '使用量 12% ✅';
+  writeInPlace(file, content, { fsImpl: {
+    ...fs,
+    writeSync: (fd, data, offset, length, position) =>
+      fs.writeSync(fd, data, offset, Math.min(length, 2), position),
+  } });
+  assert.equal(fs.statSync(file, { bigint: true }).ino, ino);
+  assert.equal(fs.readFileSync(file, 'utf8'), content);
+});
+
+test('writeInPlace creates missing files but never parent directories', t => {
+  const dir = fixture(t);
+  const file = path.join(dir, 'heartbeat.json');
+  writeInPlace(file, '{}');
+  assert.equal(fs.readFileSync(file, 'utf8'), '{}');
+  assert.throws(() => writeInPlace(path.join(dir, 'missing', 'usage.md'), 'x'), { code: 'ENOENT' });
+  assert.deepEqual(fs.readdirSync(dir), ['heartbeat.json']);
+});
+
+for (const [method, code] of [['openSync', 'UNKNOWN'], ['writeSync', 'EINVAL']]) {
+  test(`writeInPlace propagates ${code} without truncating or leaving files`, t => {
+    const dir = fixture(t);
+    const file = path.join(dir, 'usage.md');
+    fs.writeFileSync(file, 'previous');
+    const flags = [];
+    const fail = () => { throw Object.assign(new Error(code), { code }); };
+    const fsImpl = {
+      ...fs,
+      openSync(pathname, mode) {
+        flags.push(mode);
+        if (method === 'openSync') fail();
+        return fs.openSync(pathname, mode);
+      },
+      writeSync: fail,
+    };
+    assert.throws(() => writeInPlace(file, 'new', { fsImpl }), { code });
+    assert.deepEqual(flags, ['r+']);
+    assert.deepEqual(fs.readdirSync(dir), ['usage.md']);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'previous');
+  });
 }
 
 test('usage md parser supports v1, old three lines, delegated timestamps and failed rounds', t => {

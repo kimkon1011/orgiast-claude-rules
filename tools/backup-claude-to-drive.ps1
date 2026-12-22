@@ -423,6 +423,40 @@ function Push-KimInboxInfo([string]$Body) {
   finally { if (Test-Path -LiteralPath $bodyFile) { Remove-Item -LiteralPath $bodyFile -Force -ErrorAction SilentlyContinue } }
 }
 
+function Invoke-BackupPrivate([string]$RcloneExe, [string]$Destination) {
+  if ($DryRun -or $localFallback) { return }
+  $reason = 'mkdir'
+  try {
+    if ($Destination) {
+      & $RcloneExe mkdir $Destination --retries 1 --max-duration 60s 2>$null | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw 'mkdir' }
+    }
+    $reason = 'owner-unavailable'
+    $owner = $env:GOOGLE_IMPERSONATE
+    if (-not $owner) { $owner = & git -C $PSScriptRoot config user.email 2>$null }
+    if ($owner -notmatch '^[^\s@]+@[^\s@]+$') { throw 'owner' }
+    $reason = 'check-error'
+    $nodeExe = (Get-Command node -CommandType Application -ErrorAction Stop | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source
+    $line = & $nodeExe (Join-Path $PSScriptRoot 'backup-private.mjs') --owner $owner 2>$null
+    $exitCode = $LASTEXITCODE
+    $result = $line | ConvertFrom-Json
+    if ($result.reason -match '^(http-[45]\d\d|timeout)$') { $reason = $result.reason }
+    elseif ($result.folders -eq 0) { $reason = 'folder-not-found' }
+    elseif ($result.remaining -gt 0) { $reason = 'domain-remains' }
+    if ($exitCode -ne 0 -or -not $result.ok) { throw 'check' }
+    Write-Event ('backup-private folders={0} removed={1} pending={2} descendantDomain={3} anyoneShared={4}' -f $result.folders, $result.removed, $result.pending, $result.descendantDomain, $result.anyoneShared)
+    if ($result.pending -gt 0) { $reason = 'pending' }
+    elseif ($result.descendantDomain -gt 0) { $reason = 'descendant-domain' }
+    elseif ($result.anyoneShared -gt 0) { $reason = 'anyone-shared' }
+    else { return }
+  } catch {
+    Write-Event ('WARN backup-private=failed reason={0}' -f $reason)
+  }
+  try {
+    [void](Push-KimInboxInfo ('【要確認】{0} の Claude-Backups の非公開を確認できません（{1}）。バックアップは続行します。' -f $hostname, $reason))
+  } catch { Write-Event 'WARN kim-inbox-notice=failed reason=backup-private' }
+}
+
 function Stop-DriveNotAvailable {
   Install-GoogleDriveIfMissing
   $state = Read-BackupState
@@ -916,6 +950,7 @@ try {
     $rcloneZipName = 'claude-{0}-{1}.zip' -f $hostname, (Get-Date).ToString('yyyy-MM-dd')
     $rcloneDest = '{0}:Claude-Backups/{1}/' -f $rcloneRemote, $hostname
     $rcloneExePath = Get-RcloneExe
+    Invoke-BackupPrivate -RcloneExe $rcloneExePath -Destination $rcloneDest
 
     if ($rcloneExePath -and (Test-Path -LiteralPath $restoreSource)) {
       & $rcloneExePath copy $restoreSource $rcloneDest 2>$null | Out-Null
@@ -942,6 +977,7 @@ try {
   } else {
     # Drive path: copy/verify/retention on Google Drive mount
     New-Item -ItemType Directory -Path $script:driveBackup -Force | Out-Null
+    Invoke-BackupPrivate
     Copy-Item -LiteralPath $localZip -Destination $driveZip -Force
     $script:driveZipWritten = $true
     Copy-Item -LiteralPath $restoreSource -Destination (Join-Path $script:driveBackup 'RESTORE-claude-backup.md') -Force

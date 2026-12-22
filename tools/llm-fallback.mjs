@@ -27,8 +27,6 @@ export const FALLBACK_CHAIN = Object.freeze([
   { provider: 'openrouter', model: 'openai/gpt-oss-120b' },
   { provider: 'deepseek', model: 'deepseek-flash' },
   { provider: 'mistral', model: 'mistral-medium-3-5' },
-  { provider: 'gemini', model: 'gemini-3.6-flash' },
-  { provider: 'grok', model: 'grok-3' },
   { provider: 'kimi', model: 'kimi-k3' },
 ]);
 

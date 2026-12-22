@@ -17,6 +17,7 @@ import { inspectDanglingTokenOptimizer } from './setup-dangling-token-optimizer.
 import { convergeDeadlineTasks } from './setup-deadline-watch.mjs';
 import { convergeNightlyReload } from './setup-nightly-reload.mjs';
 import { convergeNodeRuntimeSecurity } from './setup-node-runtime-security.mjs';
+import { assertStableTaskPath } from './lib/task-path-guard.mjs';
 import { convergeUsageBeat } from './setup-usage-beat.mjs';
 
 // git 呼び出しを非対話にする（GIT_TERMINAL_PROMPT=0 / GCM_INTERACTIVE=never）。
@@ -230,11 +231,22 @@ function check(item) {
 function repair(item) {
   if (!item.repair?.length) return false;
   try {
+    // 一時 HOME（codex-do-cursor-agent-home 等）下ではタスク参照先が汚染されるため登録しない。
+    if (item.type === 'scheduled-task') {
+      assertStableTaskPath(home, { label: 'home' });
+      assertStableTaskPath(path.dirname(scriptDir), { label: 'repoRoot' });
+    }
     const [script, ...args] = item.repair;
     const target = path.isAbsolute(script) ? script : path.join(scriptDir, script);
     execFileSync(process.execPath, [target, ...args], { timeout: 120000, stdio: 'ignore', env: { ...process.env, ORGIAST_HOME: home }, windowsHide: true });
     return true;
-  } catch { return true; }
+  } catch (error) {
+    if (/unstable task path|temporary HOME/i.test(String(error?.message || error))) {
+      console.error(`タスク登録をスキップした理由: ${error.message}`);
+      return false;
+    }
+    return true;
+  }
 }
 function inspect(items) { return items.map((item) => { const outcome = check(item); return { item, status: outcome === true ? 'OK' : outcome === null ? 'NOTICE' : 'NG', checked: true, repaired: false }; }); }
 function emit(results) {
@@ -337,15 +349,15 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
     let results = inspect(manifest.items);
     if (converge) {
       diag.begin('manifest-repair');
-      const attemptedCommands = new Set();
+      const attemptedCommands = new Map();
       const attemptedItems = new Set();
       for (let pass = 0; pass < 2; pass++) {
         const failing = results.filter((r) => r.status === 'NG' && r.item.repair && !attemptedCommands.has(JSON.stringify(r.item.repair)));
         if (!failing.length) break;
         for (const result of failing) {
           const key = JSON.stringify(result.item.repair);
-          attemptedItems.add(result.item.id);
-          if (!attemptedCommands.has(key)) { attemptedCommands.add(key); repair(result.item); }
+          if (!attemptedCommands.has(key)) attemptedCommands.set(key, repair(result.item));
+          if (attemptedCommands.get(key)) attemptedItems.add(result.item.id);
         }
         results = inspect(manifest.items);
         for (const result of results) result.repaired = attemptedItems.has(result.item.id);

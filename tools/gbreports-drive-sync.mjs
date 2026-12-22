@@ -65,12 +65,13 @@ function nowJst(d = new Date()) {
   return `${g('year')}-${g('month')}-${g('day')} ${g('hour')}:${g('minute')}:${g('second')} JST`;
 }
 
-function formatRate(util) {
+// oauth/usage の utilization は常にパーセント値。2026-12-22 に 1% が 100% と誤表示されたため、比率換算しない。
+export function formatRate(util) {
   if (util == null || util === '') return null;
   if (typeof util === 'string' && util.includes('%')) return util;
   const n = Number(util);
   if (!Number.isFinite(n)) return String(util);
-  return n <= 1 ? `${(n * 100).toFixed(1)}%` : `${n}%`;
+  return `${n}%`;
 }
 
 /**
@@ -387,11 +388,20 @@ function chooseApiOwnedNewest(files, impersonate = IMPERSONATE) {
 }
 
 /** state に固定した fileId を優先し、未固定時だけ検索または作成する。 */
-export async function resolveRemoteFile({ remoteName, stateEntry, search, create, impersonate = IMPERSONATE, reportDuplicate = () => {} }) {
+export async function resolveRemoteFile({ remoteName, driveName = remoteName, stateEntry, search, create, log = appendLog, impersonate = IMPERSONATE, reportDuplicate = () => {} }) {
   if (stateEntry?.fileId) return { fileId: stateEntry.fileId, created: false, duplicates: [], source: 'state' };
-  const files = await search();
+  const txtName = /\.(md|mjs)$/i.test(driveName) ? `${driveName}.txt` : null;
+  let files = await search(driveName);
+  if (files.length === 0 && txtName) files = await search(txtName);
   if (files.length === 0) {
-    const created = await create();
+    let created;
+    try {
+      created = await create(driveName);
+    } catch (error) {
+      if (!txtName || !isGwsForbidden(error)) throw error;
+      created = await create(txtName, 'text/plain');
+      if (created?.id) log(`GWS 403: ${driveName} → ${txtName} で作成`);
+    }
     if (!created?.id) throw new Error(`${remoteName}: Drive 新規作成の応答に fileId がない`);
     return { fileId: created.id, created: true, duplicates: [], source: 'created', result: created };
   }
@@ -403,8 +413,8 @@ export async function resolveRemoteFile({ remoteName, stateEntry, search, create
 }
 
 /** A pinned ID may have been archived since the last sync, even if content is unchanged. */
-export async function validatePinnedParent(token, state, key, parentId, { get = async (id) => {
-  const response = await driveApi(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,parents,trashed`, { method: 'GET' });
+export async function validatePinnedParent(token, state, key, parentId, { driveApiFn = driveApi, get = async (id) => {
+  const response = await driveApiFn(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,parents,trashed`, { method: 'GET' });
   return response.json();
 } } = {}) {
   const id = state[key]?.fileId;
@@ -478,27 +488,19 @@ export async function syncData011Tree(token, parentDriveId, localDir, remotePref
     // Drive へアップロード（合成名があれば Drive 上のファイル名に使う）
     const remoteFileName = namePrefix ? `${namePrefix}${name}` : name;
     try {
-      await validatePinnedParent(token, state, relKey, parentDriveId);
+      await validatePinnedParent(token, state, relKey, parentDriveId, { driveApiFn });
       if (state[relKey]?.hash === digest && state[relKey]?.fileId) continue;
       const mime = mimeFromExt(name);
-      const createDataFile = async () => {
-        const boundary = `gbr-data-${Date.now().toString(36)}`;
-        const metadata = { name: remoteFileName, parents: [parentDriveId] };
-        const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`);
-        const body = Buffer.concat([head, buf, Buffer.from(`\r\n--${boundary}--`)]);
-        const res = await driveApiFn(token, `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime`, {
-          method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
-        });
-        return res.json();
-      };
       const resolved = await resolveRemoteFile({
         remoteName: relKey,
         stateEntry: state[relKey],
-        search: () => findDriveFiles(token, remoteFileName, parentDriveId, driveApiFn),
-        create: createDataFile,
+        driveName: remoteFileName,
+        log: appendLogFn,
+        search: (target) => findDriveFiles(token, target, parentDriveId, driveApiFn),
+        create: (target, type = mime) => createFile(token, target, buf, type, parentDriveId, driveApiFn),
         reportDuplicate: (duplicate) => {
           duplicates.push(duplicate);
-          appendLog(`${relKey}: 同名重複 selected=${duplicate.selectedFileId} ids=${duplicate.duplicateFileIds.join(',')}`);
+          appendLogFn(`${relKey}: 同名重複 selected=${duplicate.selectedFileId} ids=${duplicate.duplicateFileIds.join(',')}`);
         },
       });
       let result = resolved.result;
@@ -628,27 +630,19 @@ function targetFiles(pc) {
   return list;
 }
 
-async function findAllExisting(token, name) {
-  const q = encodeURIComponent(`'${FOLDER_ID}' in parents and name='${name.replace(/'/g, "\\'")}' and trashed=false`);
-  const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime,lastModifyingUser(emailAddress,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`, { method: 'GET' });
-  const json = await res.json();
-  if (!Array.isArray(json.files)) throw new Error(`Drive 名前検索の応答が不正: ${name}`);
-  return json.files;
-}
-
-async function createFile(token, name, content) {
+async function createFile(token, name, content, mime, parentId, driveApiFn) {
   const boundary = `gbr-sync-${Date.now().toString(36)}`;
-  const metadata = { name, parents: [FOLDER_ID] };
-  const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/markdown\r\n\r\n`);
+  const metadata = { name, parents: [parentId] };
+  const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`);
   const body = Buffer.concat([head, content, Buffer.from(`\r\n--${boundary}--`)]);
-  const res = await driveApi(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime', {
+  const res = await driveApiFn(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime', {
     method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
   });
   return res.json();
 }
 
-async function updateFile(token, fileId, content) {
-  const res = await driveApi(token, `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&supportsAllDrives=true&fields=id,name,modifiedTime`, {
+async function updateFile(token, fileId, content, driveApiFn) {
+  const res = await driveApiFn(token, `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&supportsAllDrives=true&fields=id,name,modifiedTime`, {
     method: 'PATCH', headers: { 'Content-Type': 'text/markdown' }, body: content,
   });
   return res.json();
@@ -657,13 +651,14 @@ async function updateFile(token, fileId, content) {
 export async function syncOne(token, { local, remoteName }, state, deps = {}) {
   const content = readFileSync(local);
   const digest = hashOf(content);
-  await validatePinnedParent(token, state, remoteName, FOLDER_ID, { get: deps.get });
+  const driveApiFn = deps.driveApiFn ?? driveApi;
+  await validatePinnedParent(token, state, remoteName, FOLDER_ID, { get: deps.get, driveApiFn });
   if (state[remoteName]?.hash === digest && state[remoteName]?.fileId) {
     return { remoteName, skipped: true, reason: 'unchanged' };
   }
-  const search = deps.search || (() => findAllExisting(token, remoteName));
-  const create = deps.create || (() => createFile(token, remoteName, content));
-  const patch = deps.patch || ((fileId) => updateFile(token, fileId, content));
+  const search = deps.search || ((name) => findDriveFiles(token, name, FOLDER_ID, driveApiFn));
+  const create = deps.create || ((name, mime = 'text/markdown') => createFile(token, name, content, mime, FOLDER_ID, driveApiFn));
+  const patch = deps.patch || ((fileId) => updateFile(token, fileId, content, driveApiFn));
   const log = deps.log ?? appendLog;
   const duplicateReports = [];
   const resolved = await resolveRemoteFile({
@@ -671,6 +666,7 @@ export async function syncOne(token, { local, remoteName }, state, deps = {}) {
     stateEntry: state[remoteName],
     search,
     create,
+    log,
     impersonate: deps.impersonate || IMPERSONATE,
     reportDuplicate: (duplicate) => {
       duplicateReports.push(duplicate);

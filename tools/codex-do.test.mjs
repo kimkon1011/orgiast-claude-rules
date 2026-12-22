@@ -2491,7 +2491,7 @@ test('spawn エラーのメッセージを台帳の spawnError と stderrTail �
 });
 
 const { decideCodexLane, buildCodexExecArgs, isInsideGitRepo, normalizeCodexModel, wslCodexArgs, detectChatGptAuth, probeChatGptAuth } = await import('./codex-do.mjs');
-const ASTRA = 'gpt-6-astra', SOL = 'gpt-5.6-sol';
+const ASTRA = 'gpt-6-astra', SOL = 'gpt-5.6-sol', MISTRAL = 'mistralai/mistral-medium-3-5', NEON = 'gemini-2.5-pro';
 for (const [name, input, slug, reason] of [
   ['explicit model wins', { model: 'sol', lane: 'astra' }, SOL, 'explicit_model'],
   ['explicit Astra ignores cooldown', { model: ASTRA, astraCooldownMs: 1 }, ASTRA, 'explicit_model'],
@@ -2521,6 +2521,18 @@ for (const [name, input, slug, reason] of [
   ['chatgpt auth respects explicit --lane', { chatgptAuth: true, lane: 'astra' }, ASTRA, 'lane_astra'],
   ['chatgpt auth false behaves like unset(apikey環境)', { chatgptAuth: false }, SOL, 'default_sol'],
   ['chatgpt auth unknown(null)も従来どおり', { chatgptAuth: null, timeoutSecs: 2700 }, ASTRA, 'long_timeout'],
+  // T3 Code 3階層ルーティング
+  ['cheap lane', { lane: 'cheap' }, MISTRAL, 'lane_cheap'],
+  ['neon lane', { lane: 'neon' }, NEON, 'lane_neon'],
+  ['HTML cheap header', { promptText: '<!-- lane: cheap -->' }, MISTRAL, 'header_cheap'],
+  ['HTML neon header', { promptText: '<!-- lane: neon -->' }, NEON, 'header_neon'],
+  ['auto cheap by extract keyword', { promptText: 'このPDFから仕様を抽出して' }, MISTRAL, 'auto_cheap'],
+  ['auto cheap by classify keyword', { promptText: 'データを分類してタグ付け' }, MISTRAL, 'auto_cheap'],
+  ['auto cheap by summarize keyword', { promptText: '内容を要約してください' }, MISTRAL, 'auto_cheap'],
+  ['auto neon by plan keyword', { promptText: '全体の設計を計画して' }, NEON, 'auto_neon'],
+  ['auto neon by analyze keyword', { promptText: '市場調査と分析レポート' }, NEON, 'auto_neon'],
+  ['auto neon by architecture keyword', { promptText: 'アーキテクチャ全体を調査' }, NEON, 'auto_neon'],
+  ['auto sol for implement (no cheap/neon keyword)', { promptText: 'このバグを修正して' }, SOL, 'default_sol'],
 ]) {
   test(`decideCodexLane: ${name}`, () => {
     assert.deepEqual(decideCodexLane(input), { slug, effort: slug === ASTRA ? 'high' : undefined, reason });
@@ -2537,6 +2549,9 @@ test('decideCodexLane: chatgpt auth は astra 相当の選択でも effort=high 
 test('normalizeCodexModel: aliases and unknown slugs', () => {
   assert.equal(normalizeCodexModel('astra'), ASTRA);
   assert.equal(normalizeCodexModel('sol'), SOL);
+  assert.equal(normalizeCodexModel('mistral'), MISTRAL);
+  assert.equal(normalizeCodexModel('cheap'), MISTRAL);
+  assert.equal(normalizeCodexModel('neon'), NEON);
   assert.equal(normalizeCodexModel('future-slug'), 'future-slug');
 });
 
@@ -3006,7 +3021,8 @@ test('C: llm-ask は gemini → deepseek の順に失敗時フォールバック
 test('C: llm-ask が全滅しても Codex には落とさず失敗を返す', (t) => {
   const home = tmpHome(t, 'codex-kind-allfail');
   const bad = { status: 1, output: '', stderr: 'x' };
-  const result = run(['--force-native', '--cwd', home, '--kind', 'classify', '分類して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([bad, bad, bad]) } });
+  // T3 Code で classify は mistral→gemini→deepseek→groq の4継続になるため、全滅を再現するには4件必要。
+  const result = run(['--force-native', '--cwd', home, '--kind', 'classify', '分類して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([bad, bad, bad, bad]) } });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /--kind implement/);
 });

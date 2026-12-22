@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { usageCategory } from './llm-category.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,7 +18,7 @@ const USAGE = '使い方: node tools/web-search.mjs "<調べたいこと>" [--pr
 export function appendExecutorUsage(row, { homeDir = process.env.ORGIAST_HOME || os.homedir(), usageFile } = {}) {
   const file = usageFile || path.join(homeDir, '.claude', 'executor-usage.jsonl');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
+  fs.appendFileSync(file, `${JSON.stringify({ ...usageCategory({ category: 'web_research', caller: 'web-search' }), ...row })}\n`);
 }
 
 export function loadGeminiApiKey({ env = process.env, homeDir = os.homedir() } = {}) {
@@ -366,7 +367,7 @@ export async function search(query, options = {}) {
         ? { t: new Date().toISOString(), provider, model, in: usage.promptTokenCount || 0, out: usage.candidatesTokenCount || 0, secs: result.elapsedMs / 1000, grounded: result.raw?.candidates?.[0]?.groundingMetadata != null }
         : { t: new Date().toISOString(), provider, model, in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0, secs: result.elapsedMs / 1000, ...(openRouterUsd == null ? {} : { status: 'ok', usd: openRouterUsd }) };
       try {
-        (options.appendUsage || appendExecutorUsage)(row, { homeDir: options.homeDir, usageFile: options.usageFile });
+        (options.appendUsage || appendExecutorUsage)({ ...usageCategory({ category: 'web_research', caller: 'web-search' }), ...row }, { homeDir: options.homeDir, usageFile: options.usageFile });
       } catch (error) {
         options.stderr?.write(`使用量台帳への追記失敗: ${error.message}\n`);
       }

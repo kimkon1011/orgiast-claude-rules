@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261117191512-6c9a",
+  "createdAt": "2026-11-17T19:15:12.724Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-17T19:15:12.724Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "夜間の起動処理で、変更を安全な場所に退避しました。内容を確認してください。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ const required = [
 ];
 
 function read(rel) {
-  return fs.readFileSync(path.join(repoDir, rel), 'utf8');
+  return readCanonicalFile(path.join(repoDir, rel), 'utf8');
 }
 
 test('ONBOARDING.md has the pre-ask state check rule', () => {
@@ -21,9 +22,10 @@ test('ONBOARDING.md has the pre-ask state check rule', () => {
   for (const phrase of required) assert.ok(text.includes(phrase), phrase);
 });
 
-test('CLAUDE.md.template distributes the pre-ask state check rule', () => {
-  const text = read('CLAUDE.md.template');
-  for (const phrase of required) assert.ok(text.includes(phrase), phrase);
+test('CLAUDE.md.template contains only the canonical notice', () => {
+  const text = fs.readFileSync(path.join(repoDir, 'CLAUDE.md.template'), 'utf8');
+  assert.equal(text.trim().split('\n').length, 2);
+  assert.match(text, /RULES-MASTER/);
 });
 
 test('automation-first-checklist has the pre-ask checklist', () => {

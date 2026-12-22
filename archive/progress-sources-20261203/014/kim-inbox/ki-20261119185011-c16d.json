@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261119185011-c16d",
+  "createdAt": "2026-11-19T18:50:11.950Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-19T18:50:11.950Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-19T18:50:11.950Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "【警告：対策が効いていません】〔　〕違反の割合が3週間連続で改善していません（現在100%です）。対策を考え直す必要があります。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

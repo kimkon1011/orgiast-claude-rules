@@ -1,0 +1,166 @@
+{
+  "id": "ki-20261108220018-3857",
+  "createdAt": "2026-11-08T22:00:18.499Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-09",
+  "progressVersion": 1,
+  "dailyShown": {
+    "79a66cba-82c1-419f-ad8e-3e2673fbf97e": {
+      "day": "",
+      "version": 1
+    },
+    "cd15e3a5-8321-4d4f-bef4-52d1b642077b": {
+      "day": "",
+      "version": 1
+    },
+    "c4568b8c-a24b-4db5-8d00-b149c43d167d": {
+      "day": "",
+      "version": 1
+    },
+    "6da7645a-518c-4089-b78e-6bef08f9590b": {
+      "day": "",
+      "version": 1
+    },
+    "fc412954-5afc-4a6b-9223-d0404594514e": {
+      "day": "",
+      "version": 1
+    },
+    "744ed19b-bb62-4171-9f23-45d76587abe4": {
+      "day": "",
+      "version": 1
+    },
+    "1df2a214-a96e-4803-9af3-03de56d3767d": {
+      "day": "",
+      "version": 1
+    },
+    "51ac43c4-ce10-4ad0-a9f7-4cefcd5bac70": {
+      "day": "",
+      "version": 1
+    },
+    "59ae3d35-6555-48b6-a375-5b0d946de364": {
+      "day": "",
+      "version": 1
+    },
+    "d7ee3295-2532-4522-b8b5-225d64d6ba98": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "b13dc7c7-cc90-44b7-9119-c5c3e42b66d7": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "7e95c125-75d3-4452-a924-ddf59bcd5c33": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "7db86a5a-13be-4194-bbf1-5608c54718e0": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "9f1d9611-b572-4052-b4b5-affcfa57e82e": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "2dee960d-abee-4989-ba47-0ebd13bfcfb8": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "16930ded-ed55-4f8a-82af-73e4eb92d93b": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "ed66ec62-ba1b-45da-807a-fc881e0d6c97": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "c8d99e2b-e350-43c3-926b-952b7b543f36": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "d1513f05-68d1-42f4-ba53-b8612a93642b": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "084f6640-71d3-4a67-ac85-545d4f85dcf3": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "09e60945-79c5-4be6-98fc-0f91933a79df": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "1248581d-49ce-4973-8458-8c36d5ae50ec": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "527d8650-c204-48ad-874c-29b753c7cbaa": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "7edb836a-7a45-43d4-9807-be647b94808e": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "e1b19ac2-cc2d-4d33-9fa6-6f72f34d5aa4": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "79d26c87-ae4a-4fc7-9c86-a757e984456f": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "825eed9e-22e6-4198-a213-1eb663488e7a": {
+      "day": "2026-11-09",
+      "version": 1
+    },
+    "bd5ff615-cf5a-4928-907d-17f766dd6f7a": {
+      "day": "2026-11-09",
+      "version": 1
+    }
+  },
+  "dedupeKey": "auto-progress-daily:36cfabf1-e473-43d7-9327-0432f2ebe3fc",
+  "repeatCount": 1,
+  "lastAt": "2026-11-08T22:00:18.499Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "DELL",
+  "text": "【進捗・毎朝】なし（残件は C7 を CI で通すことと、C8 の PR 着地です。どちらも別作業です）\n作業ID: 36cfabf1-e473-43d7-9327-0432f2ebe3fc\n未達一覧:\n残件のCI通過とPR着地は未完了\n前回からの変化（解消した項目）:\n約束なし、残件も別作業で進行中\n次に自動でやること: なし（残件は C7 を CI で通すことと、C8 の PR 着地です。どちらも別作業です）",
+  "status": "open",
+  "shownSessions": [
+    "79a66cba-82c1-419f-ad8e-3e2673fbf97e",
+    "cd15e3a5-8321-4d4f-bef4-52d1b642077b",
+    "c4568b8c-a24b-4db5-8d00-b149c43d167d",
+    "6da7645a-518c-4089-b78e-6bef08f9590b",
+    "fc412954-5afc-4a6b-9223-d0404594514e",
+    "744ed19b-bb62-4171-9f23-45d76587abe4",
+    "1df2a214-a96e-4803-9af3-03de56d3767d",
+    "51ac43c4-ce10-4ad0-a9f7-4cefcd5bac70",
+    "59ae3d35-6555-48b6-a375-5b0d946de364",
+    "d7ee3295-2532-4522-b8b5-225d64d6ba98",
+    "b13dc7c7-cc90-44b7-9119-c5c3e42b66d7",
+    "7e95c125-75d3-4452-a924-ddf59bcd5c33",
+    "7db86a5a-13be-4194-bbf1-5608c54718e0",
+    "9f1d9611-b572-4052-b4b5-affcfa57e82e",
+    "2dee960d-abee-4989-ba47-0ebd13bfcfb8",
+    "16930ded-ed55-4f8a-82af-73e4eb92d93b",
+    "ed66ec62-ba1b-45da-807a-fc881e0d6c97",
+    "c8d99e2b-e350-43c3-926b-952b7b543f36",
+    "d1513f05-68d1-42f4-ba53-b8612a93642b",
+    "084f6640-71d3-4a67-ac85-545d4f85dcf3",
+    "09e60945-79c5-4be6-98fc-0f91933a79df",
+    "1248581d-49ce-4973-8458-8c36d5ae50ec",
+    "527d8650-c204-48ad-874c-29b753c7cbaa",
+    "7edb836a-7a45-43d4-9807-be647b94808e",
+    "e1b19ac2-cc2d-4d33-9fa6-6f72f34d5aa4",
+    "79d26c87-ae4a-4fc7-9c86-a757e984456f",
+    "825eed9e-22e6-4198-a213-1eb663488e7a",
+    "bd5ff615-cf5a-4928-907d-17f766dd6f7a"
+  ],
+  "shownCount": 28,
+  "lastShownAt": "2026-11-09T14:45:55.965Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

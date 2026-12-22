@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { dispatch } from './hook-dispatch.mjs';
+import { isLoopWake, recordScheduledWake } from './lib/inbox-display-policy.mjs';
 import {
   addItem, resolveById, resolveBySession, listItems, hasOpenForSession,
   selectForInterrupt, markShown, contextHook, isMachinePrompt, INTERRUPT_REPEAT_MS, main,
@@ -226,6 +228,80 @@ test('contextHook: 機械プロンプトを挟んだ後の発言は直前の返�
   assert.equal(item.lastShownPrompt, undefined);
   assert.equal(item.replies, undefined);
 });
+
+test('PostToolUse で記録した ScheduleWakeup は全フックで識別され、返信にならない', async t => {
+  const h = home(t), session_id = 'viewer';
+  const prompt = '次の確認に進む';
+  const replyHook = { name: 'urgent-blocker.mjs', node: true };
+  const otherHook = { name: 'another-inbox.mjs', node: true };
+  const options = {
+    home: h, overloaded: false,
+    manifest: { events: { UserPromptSubmit: [otherHook, replyHook] } },
+    execute(hook, raw) {
+      const input = JSON.parse(raw);
+      const out = hook === replyHook
+        ? contextHook(input, { home: h, env: {} })
+        : isLoopWake(input, { home: h, hook: otherHook.name });
+      return { status: 0, stdout: JSON.stringify(out), stderr: '' };
+    },
+  };
+  addItem(h, { session: 'origin', title: '確認', ask: '選んで' });
+  const submit = prompt => dispatch('UserPromptSubmit', JSON.stringify({ session_id, prompt }), options);
+  await submit('割り込みを表示する');
+  assert.equal(listItems(h)[0].lastShownPrompt.session, session_id);
+  await dispatch('PostToolUse', JSON.stringify({
+    session_id, tool_name: 'ScheduleWakeup', tool_input: { prompt, delaySeconds: 0 },
+  }), options);
+
+  const wake = await submit(prompt);
+  assert.deepEqual(wake.results.map(result => result.stdout), ['true', 'null']);
+  const [item] = listItems(h);
+  assert.equal(item.status, 'open');
+  assert.equal(item.replies, undefined);
+  assert.deepEqual((await submit(prompt)).results.map(result => result.stdout), ['false', 'null']);
+});
+
+for (const scenario of [
+  { name: '別セッション', session: 'other', prompt: 'この内容で進めて', elapsed: 30_000 },
+  { name: '期限切れ', session: 'viewer', prompt: 'この内容で進めて', elapsed: 30_000 + 2 * 3600_000 + 1 },
+  { name: '異なる本文', session: 'viewer', prompt: 'まず先方に確認して', elapsed: 30_000 },
+]) {
+  test(`contextHook: ScheduleWakeup が ${scenario.name} のときは人の返事を記録する`, t => {
+    const h = home(t);
+    addItem(h, { session: 'origin', title: '確認', ask: '選んで' });
+    const submit = (prompt, now) => contextHook({ session_id: 'viewer', prompt }, { home: h, now, env: {} });
+    assert.ok(submit('割り込みを表示する', 1000));
+    assert.equal(recordScheduledWake({
+      session_id: scenario.session,
+      tool_name: 'ScheduleWakeup',
+      tool_input: { prompt: 'この内容で進めて', delaySeconds: 30 },
+    }, { home: h, now: 2000 }), true);
+
+    submit(scenario.prompt, 2000 + scenario.elapsed);
+    const [answered] = listItems(h, { status: 'answered' });
+    assert.equal(answered?.replies[0].text, scenario.prompt);
+  });
+}
+
+for (const count of [5, 6]) {
+  test(`contextHook: 返信候補 ${count} 件の一括記録`, t => {
+    const h = home(t);
+    for (let index = 0; index < count; index++) {
+      addItem(h, { session: 'origin', title: `確認 ${index}`, ask: '選んで' });
+    }
+    const submit = (prompt, now) => contextHook({ session_id: 'viewer', prompt }, { home: h, now, env: {} });
+    assert.ok(submit('割り込みを表示する', 1000));
+    const { additionalContext } = submit('この内容で進めて', 2000).hookSpecificOutput;
+    if (count === 6) {
+      assert.equal(additionalContext, '一括の返事は記録しない（6件）');
+      assert.equal(listItems(h, { status: 'open' }).length, 6);
+      assert.ok(listItems(h).every(item => !item.replies && !item.lastShownPrompt));
+    } else {
+      assert.equal(listItems(h, { status: 'answered' }).length, 5);
+      assert.equal(additionalContext.split('\n').length, 5);
+    }
+  });
+}
 
 test('CLI: 手動回答、回答済みの一覧、最新の返事の取り消し', async t => {
   const h = home(t);

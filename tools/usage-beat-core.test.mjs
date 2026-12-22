@@ -116,3 +116,32 @@ test('24 hour self-install is idempotent and failed registration does not write 
   assert.equal(ensureUsageBeatInstalled({ home: other, platform: 'win32', now, run: () => { throw new Error('denied'); } }).status, 'error');
   assert.equal(fs.existsSync(path.join(other, '.claude', 'usage-beat-self-install.json')), false);
 });
+
+test('旧形式の018・000は直近成功時刻、008は箇条書きなしの実測値を読む', t => {
+  const file = path.join(fixture(t), 'usage.md');
+  function parse(markdown) {
+    fs.writeFileSync(file, markdown);
+    return parseUsageMd(file);
+  }
+  const failed = '- 取得時刻: 2026/12/23 06:29\n';
+  const cached = failed + '- 週間使用率: 63%（直近成功値）\n';
+  const reason = '- 理由: 最新の取得に失敗（取得できない）。直近成功値を表示（取得 2026-12-22 13:12:23 JST）';
+  const pc018 = parse(cached + reason);
+  assert.equal(pc018.weekPct, 63);
+  assert.equal(pc018.valueTakenAt, '2026-12-22 13:12:23 JST');
+  assert.equal(parse(cached + '- 理由: 不明\n' + reason).valueTakenAt, null);
+
+  const pc000 = parse(failed + '- 週間使用率: 79%（直近成功値・2026-12-22 23:05:04 JST 取得）\n' + reason);
+  assert.equal(pc000.weekPct, 79);
+  assert.equal(pc000.valueTakenAt, '2026-12-22 23:05:04 JST');
+
+  const pc008 = parse('取得時刻: 2026/12/23 06:29\n週間使用率: 52%\nリセット日時: 2026/12/25 10:00\n理由: なし');
+  assert.equal(pc008.weekPct, 52);
+  assert.equal(pc008.valueTakenAt, '2026/12/23 06:29');
+  assert.equal(pc008.weekResetAt, '2026/12/25 10:00');
+
+  const section = parse(failed + '## 使用量\n取得時刻: 2026/12/22 12:00\n週間使用率: 52%\n'
+    + '## 履歴\n取得時刻: 2026/12/21 10:00\n文中の - 週間使用率: 90%\n| - 週間使用率: 91% |');
+  assert.equal(section.weekPct, 52);
+  assert.equal(section.valueTakenAt, '2026/12/22 12:00');
+});

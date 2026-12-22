@@ -1,4 +1,5 @@
 // Core helpers for usage-beat.mjs; no independent scheduler.
+import { weekValueTime } from './usage-week-time.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -33,11 +34,16 @@ export function parseUsageMd(filePath) {
   const lines = raw.split(/\r?\n/).filter(l => l.trim());
   const result = { weekPct: null, weekPctRaw: null, weekResetAt: null, fiveHourPct: null, fiveHourPctRaw: null, fiveHourResetAt: null, valueTakenAt: null, result: null, failReason: null, retryAfterUntil: null };
 
-  for (const rawLine of lines) {
+  let weekIndex = -1;
+  for (const [index, rawLine] of lines.entries()) {
     const line = rawLine.replace(/^\s*-\s*/, '');
     // v1 format: 週間使用率: 12.3% or 週間使用率: 12.3 % or 7日枠: 12.3%
     const weekMatch = /^(?:週間使用率|週間全体|7日枠)[：:]\s*([\d.]+)\s*%/.exec(line);
-    if (weekMatch) { result.weekPctRaw = weekMatch[1]; result.weekPct = Number(weekMatch[1]); }
+    if (weekMatch) {
+      weekIndex = line.startsWith('週間使用率') ? index : -1;
+      result.weekPctRaw = weekMatch[1];
+      result.weekPct = Number(weekMatch[1]);
+    }
 
     // v1/v2: 5時間枠: 12.3%
     const fiveMatch = /^5時間枠[：:]\s*([\d.]+)\s*%(?:（リセット\s*([^）]+)）)?/.exec(line);
@@ -80,6 +86,7 @@ export function parseUsageMd(filePath) {
     if (retryMatch) result.retryAfterUntil = retryMatch[1].trim();
   }
 
+  result.valueTakenAt = weekValueTime(lines, weekIndex, result.valueTakenAt) ?? null;
   return result;
 }
 

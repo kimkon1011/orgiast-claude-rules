@@ -159,7 +159,7 @@ export function appendUsageSections(markdown, pc, sectionsDir) {
   return result;
 }
 
-async function buildUsageMarkdown(fallbackReason, pc) {
+async function buildUsageMarkdownRaw(fallbackReason, pc) {
   // 標準の収集（cc-usage-standard v1）があればそれを使う。間隔待ちの回は既存の usage-<PC>.md をそのまま使う
   // 自己取得（cc-usage-self-collect.mjs・30分間隔・limits 全要素の追加節つき）があればそちらを優先する
   const standard = join(homedir(), '.claude', 'tools', 'cc-usage-collect.mjs');
@@ -211,6 +211,39 @@ async function buildUsageMarkdown(fallbackReason, pc) {
     '',
     buildModelUsageSection(acquired),
   ].join('\n'), pc);
+}
+
+/**
+ * buildUsageMarkdown — buildUsageMarkdownRaw に判定行を注釈するラッパー。
+ * あり得ない値（急増・前の週など）を「未確認」と表示する。
+ */
+async function buildUsageMarkdown(fallbackReason, pc) {
+  const markdown = await buildUsageMarkdownRaw(fallbackReason, pc);
+
+  try {
+    const { parseUsageMd } = await import(pathToFileURL(join(LIB_DIR, 'usage-board-core.mjs')).href);
+    const { annotateUsageMarkdown } = await import(pathToFileURL(join(LIB_DIR, 'usage-verdict.mjs')).href);
+    const parsed = parseUsageMd(markdown, pc);
+
+    // prev を読む
+    const prevPath = join(homedir(), '.claude', 'tools', 'usage-verdict-last.json');
+    let prev = null;
+    try {
+      prev = JSON.parse(readFileSync(prevPath, 'utf8'));
+    } catch { /* 初回・破損 */ }
+
+    const sample = { weekPct: parsed.weekPct, weekResetAt: parsed.weekResetAt, takenAt: parsed.takenAt };
+    const result = annotateUsageMarkdown(markdown, { ...sample, prev });
+    if (result.verdict.ok) {
+      writeFileSync(prevPath, JSON.stringify(sample), 'utf8');
+    }
+    return result.markdown;
+  } catch (error) {
+    try {
+      appendLog('usageVerdict 失敗: ' + String(error.message ?? error).replace(/[\r\n]+/g, ' '));
+    } catch { /* ログが書けなくても使用量の出力は続ける */ }
+    return markdown; // 判定に失敗しても元の markdown を返す
+  }
 }
 
 // ── data-011 除外ルール ─────────────────────────────────────────

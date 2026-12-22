@@ -2,6 +2,13 @@
   "_note": "安いAI振り分けの設定 (指示文ではなく設定で固定する。2026-12-08 金さん定義: 安いAI = Claude内モデル切替だけではなく Gemini/DeepSeek 等の外部AIを役割分担で使うこと。2026-12-11 追加: ふわ (Muse) が Max プランになり定額で相当量が使えるため、作業量あたりのコストは現行AIの中で最安級。ふわを有力な振り分け先として組み込む)",
   "categories": {
     "classification": {
+      "_note": "2026-12-17 使用量監査: glm 成功0件2日連続のため除外。成功0件レーンは autoStop で自動停止",
+      "candidates": [
+        { "provider": "deepseek", "model": "deepseek/deepseek-v4-flash" },
+        { "provider": "groq", "model": "openai/gpt-oss-120b" }
+      ],
+      "excludeProviders": ["glm"],
+      "autoStop": { "consecutiveFailures": 5, "defaultHours": 6 },
       "aggregate": true,
       "dailyCapPerJob": 200,
       "lane": "llm-ask",
@@ -77,7 +84,11 @@
       "lane": "codex"
     },
     "general": {
-      "lane": "llm-ask"
+      "lane": "llm-ask",
+      "provider": "deepseek",
+      "model": "deepseek/deepseek-v4-flash",
+      "fallback": { "provider": "openrouter", "model": "openai/gpt-oss-120b" },
+      "_note": "2026-12-19 使用量監査: general の想定レーン未定義で全件が想定外扱い・kimi-k3 へ237件流入のため deepseek-v4-flash を既定化"
     }
   },
   "claudeOnly": [

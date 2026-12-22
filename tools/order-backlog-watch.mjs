@@ -25,9 +25,9 @@ function parseAck(text, pc) {
 }
 
 async function measure(pc, io, previous, now) {
-  const [order, latest, ackFile, summary] = await Promise.all([
+  const [order, latest, ackFile, summary, usageFile] = await Promise.all([
     io.read(`order-${pc}.md`), io.read(`latest-order-poll-${pc}.md`), io.read(`order-pickup-ack-${pc}.json`),
-    io.read(`summary-${pc}.md`),
+    io.read(`summary-${pc}.md`), io.read(`usage-${pc}.md`),
   ]);
   const inactive = Boolean(order.missing && latest.missing);
   const ack = parseAck(ackFile.text, pc);
@@ -63,6 +63,7 @@ async function measure(pc, io, previous, now) {
   const lastExecAt = Number.isFinite(last) ? new Date(last).toISOString() : null;
   const sinceLastExecMin = age(last);
   const heartbeatAgeMin = age(latest.modifiedMs);
+  const usageAgeMin = age(usageFile.modifiedMs);
   const issues = {};
   if (!inactive && !ack) {
     issues.noack = `受領記録 order-pickup-ack-${pc}.json が Drive に無く、未実行件数を正確に数えられない（推定${pending}件）`;
@@ -80,11 +81,14 @@ async function measure(pc, io, previous, now) {
     else if (now - latest.modifiedMs > config.heartbeatStaleMinutes * MINUTE) {
       issues.stale = `ポーラー心拍が${heartbeatAgeMin}分前で停止`;
     }
+    if (Number.isFinite(usageFile.modifiedMs) && now - usageFile.modifiedMs >= config.usageStaleMinutes * MINUTE) {
+      issues.usageStale = `Drive上の usage-${pc}.md が${usageAgeMin}分前から更新なし（Drive同期停止の疑い）`;
+    }
   }
   const reasons = Object.values(issues);
   const alert = reasons.length > 0;
   const row = { pc, measurable, inactive, pending, oldestPendingId: oldest?.id ?? null, oldestPendingMin,
-    lastExecAt, sinceLastExecMin, heartbeatAgeMin, alert, reasons };
+    lastExecAt, sinceLastExecMin, heartbeatAgeMin, usageAgeMin, alert, reasons };
   const lastAlertAt = previous?.lastAlertAt ?? {};
   const due = [];
   let needsAction = false;
@@ -114,17 +118,18 @@ async function measure(pc, io, previous, now) {
 
 function renderStatus(pcs, now) {
   const lines = [`最終計測: ${formatJst(now)}`, '',
-    '| PC | 未実行件数 | 最古未実行 | 最後の実行記録 | 心拍経過 | 判定 |', '|---|---:|---|---|---|---|'];
+    '| PC | 未実行件数 | 最古未実行 | 最後の実行記録 | 心拍経過 | usage経過 | 判定 |', '|---|---:|---|---|---|---|---|'];
   for (const r of pcs) {
     if (r.inactive) {
-      lines.push(`| ${r.pc} | - | - | - | - | 未稼働 |`);
+      lines.push(`| ${r.pc} | - | - | - | - | - | 未稼働 |`);
       continue;
     }
     const status = r.measurable ? r.reasons.join('／') || '正常' : `受領記録なし（推定${r.pending}件・計測不能）`;
     const oldest = r.measurable && r.pending ? `${r.oldestPendingId}（${r.oldestPendingMin}分前）` : '-';
     const last = r.lastExecAt ? formatJst(Date.parse(r.lastExecAt)) : '不明';
     const beat = r.heartbeatAgeMin === null ? '心拍ファイルなし' : `${r.heartbeatAgeMin}分`;
-    lines.push(`| ${r.pc} | ${r.measurable ? r.pending : '-'} | ${oldest} | ${last} | ${beat} | ${status} |`);
+    const usage = r.usageAgeMin === null ? 'なし' : `${r.usageAgeMin}分`;
+    lines.push(`| ${r.pc} | ${r.measurable ? r.pending : '-'} | ${oldest} | ${last} | ${beat} | ${usage} | ${status} |`);
   }
   return lines.join('\n') + '\n';
 }

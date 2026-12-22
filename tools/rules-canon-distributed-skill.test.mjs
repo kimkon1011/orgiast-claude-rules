@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { convergeRuleNotices, sha256 } from './rules-canon.mjs';
+import { convergeRuleNotices, missingParagraphs, readRuleSource, sha256, stripBoardNotes } from './rules-canon.mjs';
 
 function setup() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-canon-dist-'));
@@ -106,4 +106,30 @@ test('c: CRLF vs LF difference is normalized, skipped as distributed', (t) => {
   const normalizedChanged = result.changed.map(p => p.replaceAll('\\', '/'));
   assert.ok(normalizedDistributed.includes('.claude/skills/foo/SKILL.md'));
   assert.ok(!normalizedChanged.includes('.claude/skills/foo/SKILL.md'));
+});
+
+const moved = '> 【作戦ボードへ移行済み（2026-12-22）】移行先';
+const sorted = '> 【作戦ボード振り分け（2026-12-22）】担当';
+
+test('stripBoardNotes は2種類の注記だけを除き、引用・本文・改行を保つ', () => {
+  const input = `## 節\r\n${moved}\r\n${sorted}\n> 普通の引用\n本文の作戦ボード\r\n  ${moved}\n${sorted}`;
+  assert.equal(stripBoardNotes(input), `## 節\r\n> 普通の引用\n本文の作戦ボード\r\n  ${moved}\n`);
+});
+
+test('readRuleSource は各ブロックの作戦ボード注記を除いて復元する', (t) => {
+  const { tmp, repo } = setup();
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const relative = 'docs/mission.md';
+  const sources = [{ origin: 'repo', relative, blocks: ['ab', 'cd'] }];
+  fs.writeFileSync(path.join(repo, 'config/rules-source-map.json'), JSON.stringify({ sources }));
+  fs.writeFileSync(path.join(repo, 'RULES-MASTER.md'), [
+    '<!-- rule-block:ab -->', '## 節', moved, '本文', '<!-- end-rule-block -->',
+    '<!-- rule-block:cd -->', '## 次節', sorted, '<!-- end-rule-block -->',
+  ].join('\r\n'));
+  assert.equal(readRuleSource(relative, repo), '## 節\n本文\n\n## 次節\n\n');
+});
+
+test('missingParagraphs は見出し直後の注記を除いた配布文を欠落扱いしない', () => {
+  const master = `## 節\n${moved}\n\n本文\n`;
+  assert.deepEqual(missingParagraphs('## 節\n\n本文\n', master), []);
 });

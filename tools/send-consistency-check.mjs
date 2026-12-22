@@ -149,9 +149,9 @@ export function decodeTaskOutput(value) {
   try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{return new TextDecoder('shift_jis').decode(bytes);}
 }
 export function scanScheduled(input, { home, taskCsv, readFile = file => fs.readFileSync(file,'utf8'), cwd = root } = {}) {
-  const found = [], seen = new Set(), failures = [];
+  // 全タスクの直接参照から幅優先でたどり、共有ファイルは最短の深さで一度だけ読む。
+  const found = [], queue = new Map(), failures = [];
   function scan(text, where, base, depth=0, failSink=failures) {
-    if(seen.size > 20000) {failSink.push('scheduledSends');return;}
     const draftMatch = input.draftId && text.includes(input.draftId);
     const sendCommand = /gmail-draft(\.mjs)?[^\n]*--send|seisaku-mail(\.mjs)?[^\n]*\bsend\b|discord-dm|beeper[^\n]*send|sendMessage/i;
     if (draftMatch || ((depth === 0 || sendCommand.test(text)) && addresses(input.to).some(to => text.toLowerCase().includes(to)))) {
@@ -162,13 +162,14 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
     for(let file of paths) {
       file=file.replace(/^~(?=[\\/])/,home).replace(/%USERPROFILE%/gi,home);
       file=path.resolve(base,file);
-      if(seen.has(file))continue;seen.add(file);
-      try{scan(readFile(file),file,path.dirname(file),depth+1,failSink);}catch{
-        // The scheduler command itself is authoritative.  A missing file named by that
-        // command makes its payload unreadable; a missing file merely mentioned inside
-        // an already-read script cannot produce a send and is commonly stale prose.
-        if(depth === 0)failSink.push('scheduledSends');
+      const queued=queue.get(file);
+      if(queued) {
+        // 無効タスクから先に登録されても、有効タスクの読み取り失敗は報告する。
+        if(failSink===failures)queued.failSink=failures;
+        continue;
       }
+      if(queue.size >= 20000) {failSink.push('scheduledSends');return;}
+      queue.set(file,{depth:depth+1,failSink});
     }
   }
   const rows=parseTaskCsv(taskCsv || '');
@@ -180,6 +181,13 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
   for(const row of rows.slice(actionColumn>=0?1:0)) {
     const command = actionColumn>=0 ? row[actionColumn] : row.find(cell => executable.test(cell) || (wrapper.test(cell) && /\.ps1(?:["'\s]|$)/i.test(cell)));
     if(command && (executable.test(command) || (wrapper.test(command) && /\.ps1(?:["'\s]|$)/i.test(command)))) scan(command,row.join(' | '),cwd,0,isDisabled(row)?[]:failures);
+  }
+  // Map の反復中に追加した参照は、同じ深さの全ファイルの後で処理される。
+  for(const [file,{depth,failSink}] of queue) {
+    try{scan(readFile(file),file,path.dirname(file),depth,failSink);}catch{
+      // A missing direct task payload is authoritative; nested prose links may be stale.
+      if(depth === 1)failSink.push('scheduledSends');
+    }
   }
   return { rows:found, failures };
 }

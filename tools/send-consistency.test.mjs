@@ -178,6 +178,35 @@ test('予約タスクの参照は深さ上限まで読み、上限での打ち�
  assert.equal(reads.at(-1),path.resolve(`depth-${MAX_SCAN_DEPTH}.md`));
  assert.deepEqual(result.failures,[]);
 });
+test('先に8段目で参照されたファイルも別タスクの直接参照ならその先の予約を検出する',()=>{
+ const reads=[];
+ const readFile=file=>{
+  const name=path.basename(file);
+  reads.push(name);
+  if(name==='shared.md')return 'send.ps1';
+  if(name==='send.ps1')return base.draftId;
+  const depth=Number(name.split('.')[0]);
+  return depth===7?'shared.md':`${depth+1}.md`;
+ };
+ const taskCsv='"long","node worker.mjs 1.md"\n"short","node worker.mjs shared.md"';
+ const result=scanScheduled(base,{home:os.tmpdir(),taskCsv,readFile});
+ assert.deepEqual(result.rows.map(row=>row.draftId),[base.draftId]);
+ assert.equal(reads.filter(name=>name==='shared.md').length,1);
+ assert.deepEqual(result.failures,[]);
+});
+test('無効タスクと共有する有効タスクの直接参照が欠落したら失敗にする',()=>{
+ const taskCsv='"Status","Task To Run"\n"Disabled","node worker.mjs shared.md"\n"Ready","node worker.mjs shared.md"';
+ const result=scanScheduled(base,{home:os.tmpdir(),taskCsv,readFile:()=>{throw Error('欠落');}});
+ assert.deepEqual(result.failures,['scheduledSends']);
+});
+test('浅い参照でも2万件を超えたら検証不能として読み取りを制限する',()=>{
+ const taskCsv='"task","node worker.mjs index.md"';
+ const links=Array.from({length:20000},(_,i)=>`file-${i}.md`).join(' ');
+ let reads=0;
+ const result=scanScheduled(base,{home:os.tmpdir(),taskCsv,readFile:()=>++reads===1?links:''});
+ assert.equal(reads,20000);
+ assert.ok(result.failures.includes('scheduledSends'));
+});
 test('深さ上限内の参照にある宛先と送信コマンドは従来どおり検出する',()=>{
  const files=new Map([
   [path.resolve('depth-a.md'),'depth-b.md'],

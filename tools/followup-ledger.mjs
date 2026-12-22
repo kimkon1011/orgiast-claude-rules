@@ -2132,12 +2132,6 @@ async function cmdCheck(flags, ctxBase = {}) {
   const processRows = dueRows.filter((r) => allPcs || isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts));
   // 定期点検は15分で打ち切られる。毎回同じ先頭の行だけにならないよう、最後の点検が古い行（未点検が最優先）から処理する
   processRows.sort((a, b) => (Date.parse(a.lastCheckedAt) || 0) - (Date.parse(b.lastCheckedAt) || 0));
-  // 最後の点検が古い順に処理（未点検を最優先）
-  processRows.sort((a, b) => {
-    const aTime = Date.parse(a.lastCheckedAt) || 0;
-    const bTime = Date.parse(b.lastCheckedAt) || 0;
-    return aTime - bTime;
-  });
   const watchRows = store.items.filter((r) => {
     if (isClosedStatus(r.status)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;

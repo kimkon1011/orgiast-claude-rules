@@ -123,15 +123,40 @@ async function readSanitizedJson(file, fallback) {
   }
 }
 
-async function readJson(file, fallback) {
-  try { return JSON.parse(await fs.readFile(file, 'utf8')); }
+export async function readJson(file, fallback) {
+  let raw;
+  try { raw = await fs.readFile(file, 'utf8'); }
   catch (error) { if (error.code === 'ENOENT') return fallback; throw error; }
+  if (/[^\x00\s]/.test(raw)) return JSON.parse(raw);
+
+  let backup;
+  try { backup = JSON.parse(await fs.readFile(`${file}.bak`, 'utf8')); }
+  catch {
+    const stamp = new Date().toISOString().replace(/[^0-9A-Za-z]/g, '');
+    await fs.rename(file, `${file}.corrupt-${stamp}`);
+    console.error(`[stalled-session-resume] ${file} is corrupt, archived and using fallback`);
+    return fallback;
+  }
+  console.error(`[stalled-session-resume] ${file} is corrupt, restored from .bak`);
+  return backup;
 }
 let saveCounter = 0;
 export async function saveJson(file, value, rename = fs.rename) {
   const temp = `${file}.${process.pid}.${++saveCounter}.tmp`;
   try {
-    await fs.writeFile(temp, JSON.stringify(value, null, 2) + '\n');
+    const handle = await fs.open(temp, 'w');
+    try {
+      await handle.writeFile(JSON.stringify(value, null, 2) + '\n');
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    try {
+      JSON.parse(await fs.readFile(file, 'utf8'));
+      await fs.copyFile(file, `${file}.bak`);
+    } catch {
+      // A missing or invalid original, or a failed backup, must not block saving.
+    }
     // Windows readers may temporarily prevent replacement. Total wait: 2975 ms.
     const delays = [25, 50, 100, 200, 400, 800, 1400];
     for (let attempt = 0; ; attempt++) {

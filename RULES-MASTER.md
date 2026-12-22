@@ -894,6 +894,7 @@ PreToolUse の Write / Edit / MultiEdit で指示・メモリー・スキルへ�
 <a id="rule-38f9798ccf442768"></a>
 <!-- rule-block:38f9798ccf442768 -->
 # オージャスト Claude Code 共通ルール（圧縮版）
+> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 <a id="rule-a637e7e8094dda7d"></a>
@@ -7059,6 +7060,7 @@ hold・7日枠はそのアカウントのClaude追加起動だけに適用する
 <a id="rule-b0832b3ded68d707"></a>
 <!-- rule-block:b0832b3ded68d707 -->
 # 依頼追跡台帳（followup-ledger）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-152（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-76766b0ede7d3ffa"></a>
@@ -15745,6 +15747,7 @@ ONBOARDING.md の当該行の全文をそのまま移した。
 <a id="rule-851ac9dd4e993d38"></a>
 <!-- rule-block:851ac9dd4e993d38 -->
 # 使用量制限の範囲と再開時刻（2026-12-02 金さん）
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-214（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 参照: [共通項目 c795b1c64a619986](#rule-c795b1c64a619986)
@@ -48672,6 +48675,7 @@ metadata:
 <a id="rule-2fafc9bd538a03b7"></a>
 <!-- rule-block:2fafc9bd538a03b7 -->
 # Critical event の Discord 通知は二重送信化 (絶対ルール)
+> 【作戦ボードへ移行済み（2026-12-22）】この節の正は作戦ボード「決まり」タブ R-280（https://docs.google.com/spreadsheets/d/1RbRvchDbqTPNemTAArDcOVbCZNNaBnlTFTrsrjp06wU/edit）。直す・足すときはボードだけを直し、この節は書き換えない。食い違えばボードが正。下の本文は移行時点の写しで、移行がすべて終わるまで参照用に残す。
 <!-- end-rule-block -->
 
 <a id="rule-7f003ff62c759e26"></a>
@@ -61081,7 +61085,6 @@ Androidのワイヤレスデバッグは**起動のたびにポートが変わ�
 <a id="rule-b224bf68a96c75e7"></a>
 <!-- rule-block:b224bf68a96c75e7 -->
 ## 判断
-> 【作戦ボード振り分け（2026-12-22）】この節は古い・一回きり・索引・重複のため注記のみ。新しい判断の根拠に使わない。ルールは作戦ボード「決まり」タブが正。
 <!-- end-rule-block -->
 
 参照: [共通項目 b548c6321957f4f8](#rule-b548c6321957f4f8)

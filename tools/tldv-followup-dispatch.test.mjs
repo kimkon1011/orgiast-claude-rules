@@ -9,7 +9,9 @@ import * as api from './tldv-followup-dispatch.mjs';
 
 const { isExcludedTitle, meetingEnd, selectCandidates, transcriptReady, matchCalendarEvent, customerName,
   classifyFollowup, resolveFollowupCase, routeFollowup, folderName, renderPrompt, writeBomUtf8, appendLedgerItems,
-  collectDraftReplies, planRun, dispatch, renderStatus, main, executeLocalFollowup } = api;
+  collectDraftReplies, planRun, dispatch: actualDispatch, renderStatus, main, executeLocalFollowup } = api;
+const dispatch = args => actualDispatch({ runLocal: () => assert.fail('unexpected local worker'),
+  send: () => assert.fail('unexpected remote send'), ...args });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'config/tldv-followup-routing.json'), 'utf8'));
 const now = Date.parse('2026-11-26T04:00:00Z');
@@ -77,19 +79,43 @@ test('transcriptが準備できればpending解除、メモ失敗でもready', a
   const rows = await ready({ state, fetchNotes: async () => { throw Error('private'); } });
   assert.equal(rows[0].status, 'ready'); assert.equal(state.pending.m1, undefined); assert.match(rows[0].reason, /メモ取得失敗/);
 });
-test('振分優先順位、実PC名・008代行は014未解決時だけ', () => {
+test('振分優先順位、実PC名・担当PCが未解決なら代行せず保留', () => {
   for (const [name, kind, label] of [['学会協賛', 'gakkai', 'w018-PC'], ['展示会ブース', 'booth', 'DELL'],
     ['営業自動化', 'production', '作業用011'], ['学会制作の自動化', 'production', '作業用011'], ['イベント式典', 'other', '008XPS8300']]) {
     const result = classifyFollowup({ meeting: meeting({ name }), caseMatch: {}, config });
     assert.equal(result.kind, kind); assert.equal(routeFollowup(kind, config, pcMap).pc.label, label);
   }
   const without014 = { ...pcMap }; delete without014.DELL;
-  const fallback = routeFollowup('booth', config, without014);
-  assert.equal(fallback.pc.label, '008XPS8300'); assert.equal(fallback.note, '014未解決のため008で代行');
+  const held = routeFollowup('booth', config, without014);
+  assert.equal(held.pc, null); assert.equal(held.requested, '作業用014');
+  assert.match(held.note, /担当外PCでは代行しない/);
   assert.equal(routeFollowup('gakkai', config, {}).pc, null);
   assert.equal(routeFollowup('unknown', config, pcMap).pc, null);
   assert.equal(routeFollowup('booth', config, without014, [{ label: 'beacon014', remoteName: '作業用014' }]).pc.label, 'beacon014');
-  assert.equal(classifyFollowup({ meeting: meeting({ name: '相談' }), caseMatch: { case: { name: '確認案件' } }, config }).kind, 'other');
+  assert.equal(classifyFollowup({ meeting: meeting({ name: '相談' }), caseMatch: { case: { name: '確認案件' } }, config }).kind, 'nonEvent');
+});
+
+test('非event案件は000、000未解決なら019へ振り分け、明示categoryを優先する', async () => {
+  const cases = [{ ...caseRow, name: '経理改善' }];
+  const meetings = [meeting({ name: '顧客株式会社 経理改善' })];
+  const mapped = { ...pcMap, 'kim-PC': { hostname: '000KIMPC' } };
+  const rows = await ready({ meetings, cases, pcMap: mapped });
+  assert.equal(rows[0].kind, 'nonEvent');
+  assert.equal(rows[0].status, 'ready');
+  assert.equal(rows[0].requestedPc, '000');
+  assert.equal(rows[0].pc.label, 'kim-PC');
+  const fallback = await ready({ meetings, cases, pcMap: { ...pcMap, '作業用019': {} } });
+  assert.equal(fallback[0].requestedPc, '019');
+  assert.equal(fallback[0].pc.label, '作業用019');
+  for (const category of ['other', '', null]) {
+    const explicit = await ready({ cases: [{ ...caseRow, category }], pcMap: mapped });
+    assert.equal(explicit[0].kind, 'nonEvent');
+    assert.equal(explicit[0].pc.label, 'kim-PC');
+  }
+  const explicitEvent = await ready({ meetings, cases: [{ ...cases[0], category: 'event-production' }] });
+  assert.equal(explicitEvent[0].kind, 'other');
+  assert.equal(explicitEvent[0].pc.label, '008XPS8300');
+  assert.equal(routeFollowup('other', config, mapped, [], 'other').pc.label, 'kim-PC');
 });
 test('案件無し・キーワード無しは011、マスター読取失敗だけheld', async () => {
   const state = {}; const rows = await ready({ meetings: [meeting({ name: '相談' })], cases: [], state });

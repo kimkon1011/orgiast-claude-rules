@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261128072027-8d06",
+  "createdAt": "2026-11-28T07:20:27.981Z",
+  "sessionId": "b97d8419-06b3-4a72-909a-0d796adf4aa5",
+  "dedupeKey": "b97d8419-06b3-4a72-909a-0d796adf4aa5",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T07:20:27.981Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜これは 18 PC の Claude Code からのメッセージです。回答は標準\n理由: 復旧には claude /login で本人の操作が必要です。accessToken 未設定の状態を解消するためにユーザーがログイン画面で認証を行う必要があります。\n確認事項: ユーザーに claude /login を実行し、対象の Team Subscription を選択して再ログインしてもらうよう依頼してください。",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T10:47:04.956Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

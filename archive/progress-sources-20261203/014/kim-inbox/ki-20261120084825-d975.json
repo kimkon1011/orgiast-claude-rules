@@ -1,0 +1,26 @@
+{
+  "id": "ki-20261120084825-d975",
+  "createdAt": "2026-11-20T08:48:25.182Z",
+  "dedupeKey": "spool:a2f54daedf4ec504bca55428ea2a69e1",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T08:48:25.182Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T08:48:25.182Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "携帯で使える待ち時間が足りません。3つにしたいのに今は0個（なし）です。3つ開いたけど30秒経っても足りないままです。",
+  "status": "open",
+  "shownSessions": [
+    "4be26cc7-8704-4085-9fa1-e30d4e8c69a7",
+    "29943687-aaa6-470d-b258-3051238d75ae",
+    "84ce2369-c68f-4cf4-aeea-b23a2224a7c1"
+  ],
+  "shownCount": 4,
+  "lastShownAt": "2026-11-20T11:00:21.554Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

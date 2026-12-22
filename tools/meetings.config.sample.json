@@ -1,0 +1,38 @@
+{
+  "meetings": [
+    {
+      "name": "daily-scrum",
+      "title": "デイリースクラム",
+      "schedule": "0 9 * * 1-5",
+      "timezone": "Asia/Tokyo",
+      "description": "毎日の進捗共有ミーティング",
+      "available": true,
+      "before": ["5min-warning"],
+      "after": ["notify-missed"]
+    },
+    {
+      "name": "weekly-review",
+      "title": "週次レビュー",
+      "schedule": "0 10 * * 5",
+      "timezone": "Asia/Tokyo",
+      "description": "週間の成果確認",
+      "available": true
+    },
+    {
+      "name": "retrospective",
+      "title": "振り返り会",
+      "schedule": "0 11 * * 5",
+      "timezone": "Asia/Tokyo",
+      "description": "",
+      "available": false
+    },
+    {
+      "name": "client-sync",
+      "title": "クライアント定例",
+      "schedule": "0 14 * * 1",
+      "timezone": "Asia/Tokyo",
+      "available": true,
+      "until": "2026-12-31"
+    }
+  ]
+}

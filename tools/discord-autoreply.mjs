@@ -25,7 +25,8 @@ const [
   { collectReadableContent },
   { extractSearchTerms, searchRelated },
   { searchDriveFacts },
-  { LEARN_SYSTEM, learningJson, appendUnique, parseJson, atomicWriteText: atomic },
+  { LEARN_SYSTEM, learningJson, appendUnique, parseJson, atomicWriteText },
+  { writeFileDurableSync: atomic },
   { beeperFetch },
   { recordRun },
   { readToken },
@@ -42,6 +43,7 @@ const [
   import('./lib/autoreply-related.mjs'),
   import('./lib/autoreply-drive-facts.mjs'),
   import('./lib/autoreply-learning.mjs'),
+  import('./lib/durable-write.mjs'),
   import('./beeper-api.mjs'),
   import('./lib/change-gate.mjs'),
   import('./discord-task-digest.mjs'),
@@ -800,7 +802,7 @@ export async function runOnce(options = {}) {
       try {
         const merged = parseJson(await llm({ category: 'classification', system: '恒久ルールの重複を統合し、意味を保った200件以内のJSON {"rules":["ルール",...]}だけを返す。新しい事実を作らない。', input: { rules: read(file('rules.md')) } }));
         if (!Array.isArray(merged.rules) || !merged.rules.length || merged.rules.length > 200 || merged.rules.some(x => typeof x !== 'string' || !x.trim())) throw new Error('invalid merged rules');
-        atomic(file('rules.md'), [...new Set(merged.rules.map(x => '- ' + oneLine(x).replace(/^-\s*/, '')))].join('\n') + '\n');
+        atomicWriteText(file('rules.md'), [...new Set(merged.rules.map(x => '- ' + oneLine(x).replace(/^-\s*/, '')))].join('\n') + '\n');
       } catch (e) { result.errors.push(`rules: ${errorText(e)}`); }
     }
     state.replies.sort((a, b) => millis(a.ts) - millis(b.ts));

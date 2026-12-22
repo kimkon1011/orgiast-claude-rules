@@ -1,3 +1,4 @@
+import { assertWarnAndFallback, missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,9 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { evaluateRepairFirst, repairCommand } from './lane-repair-first-gate.mjs';
 import { recordRepair } from './lane-repair-log.mjs';
-import { repairContext, REPAIR_TTL, repairRows } from './lib/lane-repair-state.mjs';
+import { repairContext, REPAIR_TTL, repairRows, pendingRepairs } from './lib/lane-repair-state.mjs';
 import { runHook } from './gate-hook-runner.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 const now = Date.now(), fault = { alive: false, reason: 'real_fail_rate', error: 'HTTP 500 (9)' };
 const script = fileURLToPath(new URL('./lane-repair-first-gate.mjs', import.meta.url));
 function fixture(t, state = fault) {
@@ -79,10 +79,10 @@ test('CLI exits 2 on Edit; crash fails open with error ledger', t => {
 });
 test('runner retains deny on nonpilot PCs; audit block promotes abandonment', async t => {
   const { home } = fixture(t);
-  const r = await runHook(script, JSON.stringify(input('Edit')), { env: { ...process.env, ORGIAST_HOME: home }, policyOptions: { home, hostname: 'new-PC', notify: async () => ({ delivered: 'test' }) } });
+  const r = await runHook(script, JSON.stringify(input('Edit')), { env: { ...process.env, ORGIAST_HOME: home }, policyOptions: { keepDenyFile: missingKeepDeny, home, hostname: 'new-PC', notify: async () => ({ delivered: 'test' }) } });
   assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny');
   fs.writeFileSync(path.join(home, '.claude/rule-enforcement.json'), JSON.stringify({ 'repair-failed-lane-first': { mode: 'block' } }));
-  assert.equal(rolloutMode('lane-abandonment-gate', { home, manifest: { gates: { 'lane-abandonment-gate': { rollout: 'warn' } } } }), 'deny');
+  assertWarnAndFallback('lane-abandonment-gate', { home, manifest: { gates: { 'lane-abandonment-gate': { rollout: 'warn' } } } }, 'deny');
 });
 test('invalid repair records fail without exemption', async t => {
   const { home } = fixture(t);
@@ -145,4 +145,19 @@ test('cd prefix permits one diagnostic invocation and preserves chain blocking',
   // cd 前置の dir に特殊文字
   assert.equal(repairCommand('cd some;path && node tools/lane-doctor.mjs'), false);
   assert.equal(repairCommand(`cd "${repo}" && "C:\\Program Files\\nodejs\\node.exe" tools/lane-doctor.mjs --probe`), true);
+});
+
+const missingKeyError = '全候補が失敗しました: 利用可能なキーを持つ候補がありません';
+test('missing_key leaves no pending repair and permits ordinary writes', t => {
+  const { home, health } = fixture(t, { alive: false, reason: 'missing_key', error: missingKeyError });
+  assert.deepEqual(pendingRepairs(health, home, now), []);
+  for (const name of ['Edit', 'Write', 'Bash']) assert.equal(evaluateRepairFirst(input(name, 'touch file'), { home, now }).decision, 'pass');
+});
+test('repair log accepts missing_key and legacy probe_failed with missing-key evidence', async t => {
+  for (const reason of ['missing_key', 'probe_failed']) {
+    const { home, health } = fixture(t, { alive: false, reason, error: missingKeyError });
+    const row = await recordRepair({ home, lane: 'deepseek', tried: 'candidate keys checked', result: 'unfixable', now });
+    assert.equal(row.result, 'unfixable');
+    assert.deepEqual(pendingRepairs(health, home, now), []);
+  }
 });

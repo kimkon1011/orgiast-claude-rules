@@ -74,10 +74,10 @@ test('予定の台帳URLはauthuserでkimアカウントを指定',()=>{
   assert.match(label.description,/期限台帳: https:\/\/docs\.google\.com\/spreadsheets\/d\/ledger-ID_123\/edit\?authuser=kim@orgiast\.jp\n/);
   assert.doesNotMatch(label.description,/\/a\/orgiast\.jp\//);
 });
-test('時間付き同一案件はタスクへ、手入力予定を更新しない',async()=>{
+test('時間付き同一案件は新しい終日予定を作らず、手入力予定を更新しない',async()=>{
   const mock=calendarMock([{calendar:'kim@orgiast.jp',event:{id:'meeting',summary:'M: 株式会社 テスト商事様',start:{dateTime:'2026-11-06T10:00:00+09:00'}}}]);
-  await syncCalendar(base,{config:calendarConfig,state:{},request:mock.request});
-  assert.equal(mock.entries[1].calendar,AI_CALENDAR);
+  const result=await syncCalendar(base,{config:calendarConfig,state:{},request:mock.request});
+  assert.equal(mock.entries.length,1);assert.equal(result.skipped,'duplicate');assert.equal(result.eventId,'meeting');
   assert.ok(mock.calls.some(x=>x.url.includes('timeMin=')&&x.url.includes('singleEvents=true')));
   assert.equal(mock.calls.filter(x=>x.method==='PATCH').length,0);
 });
@@ -117,9 +117,9 @@ test('段階、担当、対応中、延期、完了を正しく判定', () => {
   // 2026-11-26 前倒しルール: 未着手で着手期限を過ぎた行は期限日の段階に関係なく毎日知らせる。
   assert.equal(evaluate(base, '2026-11-04', config).stage, true);
   assert.equal(evaluate(base, '2026-11-04', config).startOverdue, true);
-  assert.equal(evaluate({ ...base, status: '対応中' }, '2026-11-04', config).stage, false);
+  assert.equal(evaluate({ ...base, status: '完了' }, '2026-11-04', config).stage, false);
   assert.equal(evaluate({ ...base, kind: '訴訟・法務' }, '2026-11-04', config).stage, true);
-  assert.equal(evaluate({ ...base, kind: '訴訟・法務', status: '対応中' }, '2026-11-04', config).stage, false);
+  assert.equal(evaluate({ ...base, kind: '訴訟・法務', status: '完了' }, '2026-11-04', config).stage, false);
   assert.equal(evaluate({ ...base, kind: '支払', assignee: '経理' }, '2026-10-30', config).kim, false);
   assert.equal(evaluate({ ...base, assignee: '経理' }, '2026-11-03', config).kim, true);
   assert.equal(evaluate({ ...base, status: '完了' }, '2026-11-07', config).stage, false);
@@ -199,23 +199,23 @@ test('手動操作は更新後にinboxを閉じ、期限未確認の候補は承
   await manualOperation({ ...args, operation: 'defer', id: 'D-001', until: '2026-11-20' });
   assert.equal(effectiveDue(rows[0]), '2026-11-20'); assert.deepEqual(operations, ['patch','close']);
   const result = await manualOperation({ ...args, operation: 'approve', id: '全部' });
-  assert.equal(result[1].skipped, '期限未確認'); assert.equal(rows.length, 2); assert.equal(rows[1].status, '未着手');
+  assert.equal(result[1].skipped, '期限未確認'); assert.equal(rows.length, 2); assert.equal(rows[1].status, '未完了');
   await manualOperation({ ...args, operation: 'done', id: 'D-001' }); assert.equal(rows[0].completedAt, '2026-11-04');
 });
 
 test('支払完了を自動反映、車検は読取のみ、同日再実行は再通知を数えない', async t => {
   const home = homeFor(t), calls = [], changes = [];
   const rows = [{ ...base, due: '2026-11-05', kind: '支払', completedAt: '2026-11-04' }, { ...base, id: 'V01', readOnly: true, due: '2026-10-27', kind: '車検' }, { ...base, id: 'D-002', due: '2026-11-05', lastNotified: '2026-11-04' }];
-  const result = await runWatch({ home, config, rows, today: '2026-11-04', ledger: { patch: async (id, change) => changes.push({ id, change }) }, request: async () => assert.fail('network'), notify: async a => calls.push(a), state: {} });
+  const result = await runWatch({ home, config, rows, today: '2026-11-04', ledger: { patch: async (id, change) => changes.push({ id, change }) }, request: async () => assert.fail('network'), readInbox: async () => ['D-001'], inboxBatch: async operations => { calls.push(...operations); return operations.map(op => ({ ...op, ok: true })); }, state: {} });
   assert.equal(result.errors.length, 0); assert.equal(result.decisions[0].status, '完了');
-  assert.ok(calls.find(x => x.row.id === 'D-001').close);
+  assert.equal(calls.find(x => x.key === 'D-001').type, 'close');
   assert.equal(result.decisions.find(x => x.id === 'D-002').notify, false);
   assert.ok(changes.every(x => x.id !== 'V01'));
 });
 
 test('fixture dry-runはネットワーク、ローカル書込、heartbeatを呼ばない', async t => {
   const home = homeFor(t), output = [];
-  const code = await main(['--dry-run','--now','2026-11-04','--fixture',fixture], { home, stdout: x => output.push(x), request: async () => assert.fail('network'), heartbeat: async () => assert.fail('heartbeat'), notify: async () => assert.fail('notify') });
+  const code = await main(['--dry-run','--now','2026-11-04','--fixture',fixture], { home, stdout: x => output.push(x), request: async () => assert.fail('network'), heartbeat: async () => assert.fail('heartbeat'), notifyBatch: async () => assert.fail('notify') });
   assert.equal(code, 0); assert.deepEqual(fs.readdirSync(home), []);
   const result = JSON.parse(output[0]); assert.equal(result.errors.length, 0);
   assert.deepEqual(result.decisions.filter(x => x.notify).map(x => x.id), ['D-001','D-002','D-004','D-006','V01']);
@@ -235,10 +235,10 @@ test('Gmailの完了照合に失敗しても期限通知を届け、失敗とし
   const changes = [], notices = [];
   const result = await runWatch({ home: homeFor(t), config, rows: [row], today: '2026-11-04',
     ledger: { patch: async (id, change) => changes.push(change) },
-    request: async () => { throw Error('Gmail unavailable'); }, notify: async args => notices.push(args), state: {} });
+    request: async () => { throw Error('Gmail unavailable'); }, inboxBatch: async operations => { notices.push(...operations); return operations.map(op => ({ ...op, ok: true })); }, state: {} });
   assert.equal(result.decisions[0]?.notify, true);
   assert.equal(result.decisions[0]?.status, '未着手');
-  assert.equal(notices.length, 1); assert.ok(!notices[0].close);
+  assert.equal(notices.length, 1); assert.equal(notices[0].type, 'add');
   assert.ok(changes.some(change => change.notifyCount === 1));
   assert.ok(changes.every(change => change.status !== '完了'));
   assert.deepEqual(result.errors, [{ id: row.id, phase: 'auto-close', error: 'Gmail unavailable' }]);
@@ -249,7 +249,7 @@ test('Gmail 404 は warnings に記録し exit 0', async t => {
   const result = await runWatch({ home: homeFor(t), config, rows: [row], today: '2026-11-04',
     ledger: { patch: async () => {} },
     request: async () => { throw Object.assign(new Error('Google GET HTTP 404: Not found'), { status: 404 }); },
-    notify: async () => {}, state: {} });
+    inboxBatch: async operations => operations.map(op => ({ ...op, ok: true })), state: {} });
   assert.equal(result.errors.length, 0);
   assert.equal(result.warnings.length, 1);
   assert.equal(result.warnings[0].id, row.id);
@@ -264,7 +264,7 @@ test('Gmail 500 は errors に記録し exit 1', async t => {
   const result = await runWatch({ home: homeFor(t), config, rows: [row], today: '2026-11-04',
     ledger: { patch: async () => {} },
     request: async () => { throw Object.assign(new Error('Google GET HTTP 500: Server Error'), { status: 500 }); },
-    notify: async () => {}, state: {} });
+    inboxBatch: async operations => operations.map(op => ({ ...op, ok: true })), state: {} });
   assert.equal(result.errors.length, 1);
   assert.equal(result.errors[0].id, row.id);
   assert.equal(result.errors[0].phase, 'auto-close');
@@ -330,7 +330,7 @@ for (const [sourceKey, message] of [
 
 test('鍵持ちのkim席はfixtureモードで通常動作（fixtureはseat checkをスキップ）', async t => {
   const home=homeFor(t), output=[];
-  const code = await main(['--dry-run','--now','2026-11-04','--fixture',fixture], { home, stdout: x => output.push(x), skipSeatCheck: false, request: async () => assert.fail('network'), heartbeat: async () => assert.fail('heartbeat'), notify: async () => assert.fail('notify') });
+  const code = await main(['--dry-run','--now','2026-11-04','--fixture',fixture], { home, stdout: x => output.push(x), skipSeatCheck: false, request: async () => assert.fail('network'), heartbeat: async () => assert.fail('heartbeat'), notifyBatch: async () => assert.fail('notify') });
   assert.equal(code, 0);
   const result = JSON.parse(output[0]);
   assert.equal(result.skip, undefined);
@@ -350,7 +350,7 @@ for (const sourceKey of ['messageId', 'threadId']) {
           assert.ok(url.includes(sourceKey === 'messageId' ? '/messages/' : '/threads/'));
           throw Object.assign(Error(`Google GET HTTP ${status ?? 'network'}`), { status });
         },
-        notify: async args => notices.push(args), heartbeat: async info => heartbeats.push(info), stdout: text => output.push(text),
+        inboxBatch: async operations => { notices.push(...operations); return operations.map(op => ({ ...op, ok: true })); }, heartbeat: async info => heartbeats.push(info), stdout: text => output.push(text),
       });
       const result = JSON.parse(output[0]);
       assert.equal(code, status === 404 ? 0 : 1);
@@ -360,8 +360,26 @@ for (const sourceKey of ['messageId', 'threadId']) {
       assert.equal(row.status, '未着手');
       assert.equal(result.decisions[0].status, '未着手');
       assert.equal(notices.length, 1);
-      assert.ok(!notices[0].close);
+      assert.equal(notices[0].type, 'add');
       assert.ok(changes.every(change => change.status !== '完了'));
     });
   }
 }
+
+test('batch skips absent closed keys and updates only successful additions', async t => {
+  const home = homeFor(t), changes = [], calls = [];
+  const rows = [{ ...base, id: 'missing', status: '完了' }, { ...base, id: 'open', status: '完了' },
+    { ...base, id: 'success', due: '2026-11-05' }, { ...base, id: 'failed', due: '2026-11-05' }];
+  const result = await runWatch({ home, config, rows, today: '2026-11-04',
+    ledger: { patch: async (id, change) => changes.push({ id, change }) },
+    request: async () => assert.fail('network'), readInbox: async () => ['open'],
+    inboxBatch: async operations => {
+      calls.push(operations);
+      return operations.map(op => ({ ...op, ok: op.key !== 'failed', error: 'test failure' }));
+    },
+  });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].map(op => [op.key, op.type]), [['open', 'close'], ['success', 'add'], ['failed', 'add']]);
+  assert.deepEqual(changes.filter(x => x.change.lastNotified).map(x => x.id), ['success']);
+  assert.deepEqual(result.errors, [{ id: 'failed', phase: 'kim-inbox batch', error: 'test failure' }]);
+});

@@ -13,9 +13,11 @@ import { convergeAllowRules } from './allow-rules.mjs';
 import { convergeMobileStandby } from './mobile-standby.mjs';
 export { classifyTaskActions } from './setup-task-hidden-actions.mjs';
 import { inspectTaskHiddenActions } from './setup-task-hidden-actions.mjs';
+import { inspectDanglingTokenOptimizer } from './setup-dangling-token-optimizer.mjs';
 import { convergeDeadlineTasks } from './setup-deadline-watch.mjs';
 import { convergeNightlyReload } from './setup-nightly-reload.mjs';
 import { convergeNodeRuntimeSecurity } from './setup-node-runtime-security.mjs';
+import { convergeUsageBeat } from './setup-usage-beat.mjs';
 
 // git 呼び出しを非対話にする（GIT_TERMINAL_PROMPT=0 / GCM_INTERACTIVE=never）。
 // setup.mjs はテストで単体コピーされて実行されるため ./lib/seat-github.mjs を静的 import しない。
@@ -237,7 +239,7 @@ function repair(item) {
 function inspect(items) { return items.map((item) => { const outcome = check(item); return { item, status: outcome === true ? 'OK' : outcome === null ? 'NOTICE' : 'NG', checked: true, repaired: false }; }); }
 function emit(results) {
   if (jsonOutput) {
-    console.log(JSON.stringify({ items: results.map(({ item, status, checked, repaired }) => ({ id: item.id, severity: item.severity, status, checked, repaired })) }));
+    console.log(JSON.stringify({ items: results.map(({ item, status, checked, repaired, findings }) => ({ id: item.id, severity: item.severity, status, checked, repaired, ...(findings ? { findings } : {}) })) }));
     return;
   }
   for (const result of results) {
@@ -327,6 +329,11 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
         settingsMigration = { item, status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
       }
     }
+    if (converge && !valueAfter('--manifest') && fs.existsSync(path.join(scriptDir, '../RULES-MASTER.md'))) {
+      const { convergeRuleNotices } = await import('./rules-canon.mjs');
+      const notices = convergeRuleNotices({ home, repo: path.dirname(scriptDir) });
+      console.log('[rules-canon] ' + JSON.stringify(notices));
+    }
     let results = inspect(manifest.items);
     if (converge) {
       diag.begin('manifest-repair');
@@ -394,6 +401,20 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       diag.end('task-hidden-actions', outcome.status);
     }
     if (converge && !valueAfter('--manifest')) {
+      const id = 'codex:dangling-token-optimizer';
+      diag.begin(id);
+      let outcome;
+      try { outcome = inspectDanglingTokenOptimizer({ home }); }
+      catch { outcome = { status: 'notice', reason: 'inspection-failed' }; }
+      const status = outcome.status.toUpperCase();
+      // 設定内容・絶対パスはローカル出力だけに載せ、ビーコンには件数のみを送る。
+      const reason = outcome.findings ? `欠損パッケージへの参照 ${outcome.findings.length}件` : outcome.reason;
+      const details = (outcome.findings ?? []).map(({ path, line, text }) => `\n  ${path}:${line}: ${text}`).join('');
+      results.push({ item: { id, severity: 'optional', description: reason + details }, status, checked: true, repaired: false,
+        reason: status === 'OK' ? '' : reason, findings: outcome.findings });
+      diag.end(id, status);
+    }
+    if (converge && !valueAfter('--manifest')) {
       diag.begin('nightly-reload-vscode');
       let outcome;
       try {
@@ -416,6 +437,49 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       }
       results.push({ item: { id: 'deadline-watch', severity: 'required', description: outcome.description }, ...outcome });
       diag.end('deadline-watch', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      diag.begin('usage-beat');
+      let outcome;
+      try {
+        outcome = convergeUsageBeat({ home, toolsDir: scriptDir });
+      } catch (error) {
+        outcome = { description: 'usage-beat 10分タスク', status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
+      }
+      results.push({ item: { id: 'usage-beat', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('usage-beat', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      diag.begin('gbreports-sync');
+      let outcome;
+      try {
+        const { convergeGbReportsSync } = await import('./setup-gbreports-sync.mjs');
+        outcome = convergeGbReportsSync({ home, repoRoot: path.dirname(scriptDir), dryRun: argv.includes('--dry-run') });
+      } catch (error) {
+        outcome = { description: 'gb-reports 共通同期', status: 'NG', checked: true, repaired: false, reason: error.message };
+      }
+      results.push({ item: { id: 'gbreports-sync', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('gbreports-sync', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      const id = 'order-poll-stale-release';
+      const description = 'order ポーラー古ロック自動解除';
+      diag.begin(id);
+      let outcome;
+      try {
+        const { patchAll } = await import('./order-poll-stale-patch.mjs');
+        const patches = patchAll({ toolsDir: path.join(home, '.claude', 'tools'), dryRun: argv.includes('--dry-run') });
+        const failed = patches.filter(p => p.status === 'NG');
+        outcome = {
+          description: `${description}（対象${patches.length}件、NG${failed.length}件）`,
+          status: failed.length ? 'NG' : 'OK', checked: true, repaired: patches.some(p => p.changed),
+          reason: failed.map(p => `${path.basename(p.file)} ${p.reason}`).join(', '),
+        };
+      } catch (error) {
+        outcome = { description, status: 'NG', checked: true, repaired: false, reason: error.message };
+      }
+      results.push({ item: { id, severity: 'required', description: outcome.description }, ...outcome });
+      diag.end(id, outcome.status);
     }
     diag.begin('emit');
     emit(results);

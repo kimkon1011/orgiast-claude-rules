@@ -530,3 +530,15 @@ test('owner recipient verifier accepts the actual SessionStart dispatch command'
   const verified = run(['--verify', '--home', home, '--manifest', mf]);
   assert.equal(verified.status, 0, verified.stdout + verified.stderr);
 });
+
+test('canonical notice passes live rule verifiers; missing notice still fails', () => {
+  const home = temp('setup-canonical-'), mf = path.join(home, 'manifest.json');
+  const actual = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json')));
+  const ids = ['rules:claude-md-mission', 'rules:mission-doc', 'rules:discord-dm-line'];
+  write(mf, JSON.stringify(manifest(actual.items.filter(x => ids.includes(x.id)))));
+  const notice = fs.readFileSync(path.join(toolsDir, '../CLAUDE.md.template'), 'utf8');
+  for (const file of ['CLAUDE.md', 'orgiast-mission.md']) write(path.join(home, '.claude', file), notice);
+  assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 0);
+  write(path.join(home, '.claude/CLAUDE.md'), 'unrelated content');
+  assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 1);
+});

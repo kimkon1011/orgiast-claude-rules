@@ -1,9 +1,11 @@
+import { withTema } from './test-fixtures/tema-record.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { loadConfig as loadAttachmentConfig } from './lib/confidential-attachment.mjs';
 import {
   GMAIL_COMPOSE_SCOPE, DEFAULT_USER, buildRawMessage, buildForwardRaw, guardRecipients,
   renderChatDisplay, classifyTokenError, probeScopes, createDraft, deleteDraft, runCli,
@@ -20,6 +22,83 @@ const originalMessage = subject => Buffer.from([
   'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
   Buffer.from('元メール本文').toString('base64'),
 ].join('\r\n')).toString('base64url');
+
+test('社外宛ての原価入り添付は作成・更新前に停止し、理由指定でも上書きできない', async () => {
+  for (const operation of [[], ['--update', 'r-draft']]) for (const extra of [[], ['--ack-attachment', '合成の確認理由']]) {
+    const result = await cli([...operation, ...args, '--attach', '資料.txt', ...extra, '--json'], { readAttachment: () => Buffer.from('売上 原価 利益 利益率 発注先') });
+    assert.equal(result.code, 2); assert.equal(result.calls + result.tokens, 0);
+    const report = JSON.parse(result.output[0]); assert.equal(report.errorKind, 'confidential_attachment'); assert.equal(report.attachmentCheck.blocked.length, 1);
+  }
+});
+test('社内宛ては添付検査の対象外、通常作成の既存 internal_recipient ゲートは維持する', async () => {
+  const result = await cli(['--to', 'staff@orgiast.jp', '--subject', '資料', '--body', '本文', '--attach', '資料.txt', '--json'], {
+    readAttachment: () => Buffer.from('原価'), attachmentDeps: { extractText: () => { assert.fail('社内宛てを検査しない'); } },
+  });
+  assert.equal(result.code, 3); assert.equal(JSON.parse(result.output[0]).errorKind, 'internal_recipient'); assert.equal(result.calls + result.tokens, 0);
+});
+test('読めない作成添付は理由なしで止まり、理由ありで作成可。画像は skipped', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-attachment-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  for (const [name, ack, code] of [['broken.xlsx', false, 2], ['broken.xlsx', true, 0], ['photo.png', false, 0]]) {
+    let created = 0;
+    const result = await cli([...args, '--attach', name, ...(ack ? ['--ack-attachment', '添付を人が確認した合成テスト'] : []), '--json'], {
+      home, readAttachment: () => Buffer.from('broken'), getToken: async () => 't', fetchImpl: async () => { created++; return response({ id: 'synthetic-draft', message: { id: 'synthetic-message' } }); },
+    });
+    assert.equal(result.code, code); assert.equal(created, code === 0 ? 1 : 0);
+    const report = JSON.parse(result.output.at(-1));
+    if (ack) assert.equal(report.attachmentCheck.acknowledgedReason, '添付を人が確認した合成テスト');
+    if (name === 'photo.png') assert.equal(report.attachmentCheck.skipped.length, 1);
+  }
+});
+test('--send は attachments.get の本文で原価入りを止め、禁止件名は社内宛ても止める', async () => {
+  for (const marked of [false, true]) {
+    const calls = [];
+    const draft = { message: { id: 'synthetic-message', threadId: 'synthetic-thread', payload: { headers: [
+      { name: 'To', value: marked ? 'staff@orgiast.jp' : 'customer@example.com' }, { name: 'Subject', value: (marked ? loadAttachmentConfig().subjectPrefix : '') + '合成資料' },
+    ], parts: [{ filename: '資料.txt', body: { attachmentId: 'synthetic-attachment' } }] } } };
+    const result = await cli(['--send', 'synthetic-draft', '--json'], { getToken: async () => 't', fetchImpl: async (url, options) => {
+      calls.push(url); assert.notEqual(options.method, 'POST'); return response(url.includes('/attachments/') ? { data: Buffer.from('原価').toString('base64url') } : draft);
+    } });
+    assert.equal(result.code, 2); assert.equal(JSON.parse(result.output[0]).errorKind, marked ? 'confidential_subject_marked' : 'confidential_attachment');
+    assert.equal(calls.filter(url => url.includes('/attachments/')).length, marked ? 0 : 1);
+  }
+});
+test('--send の読めない添付は理由ありの場合だけ送信可、503/413 の取得失敗は理由があっても停止', async () => {
+  for (const [ack, failureStatus, expected] of [[false, 0, 2], [true, 0, 0], [true, 503, 2], [true, 413, 2]]) {
+    let sent = 0;
+    const draft = { message: { id: 'synthetic-message', threadId: 'synthetic-thread', payload: { headers: [{ name: 'To', value: 'customer@example.com' }, { name: 'Subject', value: '合成資料' }], parts: [{ filename: 'broken.xlsx', body: { attachmentId: 'synthetic-attachment' } }] } } };
+    const result = await cli(['--send', 'synthetic-draft', ...(ack ? ['--ack-attachment', '人が内容を確認した合成テスト'] : []), '--json'], { getToken: async () => 't', fetchImpl: async url => {
+      if (url.endsWith('/drafts/send')) { sent++; return response({ id: 'synthetic-sent', threadId: 'synthetic-thread' }); }
+      if (url.includes('/attachments/')) return response({ data: Buffer.from('broken').toString('base64url') }, failureStatus || 200);
+      return response(draft);
+    } });
+    assert.equal(result.code, expected); assert.equal(sent, expected === 0 ? 1 : 0);
+  }
+});
+test('--ack-attachment は空白理由と check/delete/forward との併用を拒否する', async () => {
+  for (const argv of [[...args, '--ack-attachment', '  '], ['--check', '--ack-attachment', '理由'], ['--delete', 'd', '--ack-attachment', '理由'], ['--forward', 'm', '--to', 'staff@orgiast.jp', '--ack-attachment', '理由']]) {
+    const result = await cli([...argv, '--json']); assert.equal(result.code, 2); assert.equal(result.calls + result.tokens, 0);
+  }
+});
+
+test('文字なし・文字化けPDFは作成 / --send とも ack-attachment 無しで止まる', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-uninspected-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  for (const [text, kind] of [[' \n', 'no_text'], ['\uFFFD\u0000\uFFFD', 'garbled']]) for (const sending of [false, true]) for (const ack of [false, true]) {
+    let writes = 0;
+    const draft = { message: { id: 'synthetic-message', payload: { headers: [{ name: 'To', value: 'customer@example.com' }, { name: 'Subject', value: '合成資料' }], parts: [{ filename: 'synthetic.pdf', body: { attachmentId: 'synthetic-attachment' } }] } } };
+    const result = await cli([...(sending ? ['--send', 'synthetic-draft'] : [...args, '--attach', 'synthetic.pdf']), ...(ack ? ['--ack-attachment', '人が内容を確認した合成テスト'] : []), '--json'], {
+      home, readAttachment: () => Buffer.from('synthetic-pdf'), attachmentDeps: { extractPdf: () => text }, getToken: async () => 'synthetic-token',
+      fetchImpl: async (url, options) => {
+        if (options.method === 'POST') { writes++; return response({ id: 'synthetic-result', threadId: 'synthetic-thread', message: { id: 'synthetic-message' } }); }
+        if (url.includes('/attachments/')) return response({ data: Buffer.from('synthetic-pdf').toString('base64url') });
+        return response(draft);
+      },
+    });
+    assert.equal(result.code, ack ? 0 : 2, `${kind} sending=${sending} ack=${ack}: ${result.output.join('\n')}`); assert.equal(writes, ack ? 1 : 0);
+    const report = JSON.parse(result.output.at(-1));
+    if (!ack) { assert.equal(report.errorKind, 'attachment_unreadable'); assert.equal(report.unreadable[0].kind, kind); }
+    else assert.equal(report.attachmentCheck.acknowledgedReason, '人が内容を確認した合成テスト');
+  }
+});
 
 test('forward MIME は件名・識別ヘッダ・本文・message/rfc822 添付を保持し Fwd を重ねない', () => {
   for (const [sourceSubject, expected] of [['日本語件名', 'Fwd: 日本語件名'], ['Fwd: 済み', 'Fwd: 済み']]) {
@@ -63,6 +142,8 @@ async function cli(argv, overrides = {}) {
   let calls = 0;
   let tokens = 0;
   const code = await runCli({ argv, deps: {
+    consistencyCheck: async () => ({ ok: true }), cleanup: async () => ({ ok: true }),
+    preSendCheck: async () => ({ ok: true, findings: [] }),
     stdout: text => output.push(text), loadLedger: () => ledger,
     fetchImpl: async () => { calls++; throw new Error('unexpected fetch'); },
     getToken: async () => { tokens++; throw new Error('unexpected token'); },
@@ -420,6 +501,17 @@ test('返信ヘッダと threadId を作成 API に渡す・注入を拒否す�
 const draftHeaders = (extra, to = 'Customer <customer@example.com>') => ({ message: { payload: { headers: [
   { name: 'To', value: to }, { name: 'Subject', value: '確認' }, ...extra,
 ] } } });
+
+test('送信前照合blockはdrafts/sendを呼ばずfindingsを返す', async () => {
+  let sends = 0, checked = 0;
+  const result = await cli(['--send', 'draft', '--json'], {
+    getToken: async () => 'fixture',
+    fetchImpl: async url => { if (url.endsWith('/drafts/send')) sends++; return response(draftHeaders([])); },
+    preSendCheck: async () => { checked++; return { ok: false, findings: [{ code: 'DONE_REINSTRUCTED', fix: 'その文を削る' }] }; },
+  });
+  assert.equal(result.code, 2); assert.equal(checked, 1); assert.equal(sends, 0);
+  assert.equal(JSON.parse(result.output.at(-1)).errorKind, 'pre_send_reply_blocked');
+});
 test('既存のブース営業下書きは佐藤さんのCC欠落時に送信を停止する', async () => {
   let calls = 0;
   const result = await cli(['--send', 'draft', '--json'], {
@@ -463,7 +555,8 @@ test('請求書添付のみの下書きも経理CC欠落時に送信を停止す
   };
   const result = await cli(['--send', 'draft', '--json'], {
     getToken: async () => 't',
-    fetchImpl: async () => response(draft),
+    attachmentDeps: { extractPdf: async () => '御見積書 項目 単価 数量 合計 税込' },
+    fetchImpl: async url => response(url.includes('/attachments/') ? { data: Buffer.from('synthetic-pdf').toString('base64url') } : draft),
   });
   assert.equal(result.code, 2);
   const report = JSON.parse(result.output[0]);
@@ -545,7 +638,7 @@ test('送信は指定アカウントの下書きを取得後 compose で送信�
   // readonly + compose（draft取得）+ compose（draftBody/整合性チェック）
   assert.equal(scopes[0], 'https://www.googleapis.com/auth/gmail.readonly');
   assert.ok(scopes.slice(1).every(s => s === 'https://www.googleapis.com/auth/gmail.compose'));
-  assert.deepEqual(JSON.parse(result.output[0]), { action: 'send', user: 'shared@orgiast.jp', ok: true, sentMessageId: 'sent', threadId: 'thread', to: 'Customer <customer@example.com>', subject: '確認' });
+  assert.deepEqual(JSON.parse(result.output[0]), { action: 'send', user: 'shared@orgiast.jp', ok: true, cleanup: { ok: true }, sentMessageId: 'sent', threadId: 'thread', to: 'Customer <customer@example.com>', subject: '確認' });
 });
 test('送信前に To/Cc/Bcc の内部宛を拒否する（表示名・大小文字・台帳アドレス）', async () => {
   for (const name of ['To', 'cC', 'BCC']) {
@@ -971,6 +1064,31 @@ test('--send は compose トークンで threads.get を呼ばず、readonly ト
   assert.ok(readonlyTokenCalls.length >= 2);
 });
 
+test('--from 指定時は From ヘッダがエイリアス・DWD sub は --user のまま（dry-run）', async () => {
+  const result = await cli(['--to', 'customer@example.com', '--subject', 'test', '--body', 'test', '--from', 'keiri2@orgiast.jp', '--dry-run', '--json']);
+  assert.equal(result.code, 0);
+  const report = JSON.parse(result.output[0]);
+  assert.equal(report.user, DEFAULT_USER);
+  assert.equal(report.from, 'keiri2@orgiast.jp');
+  assert.match(report.headers, /From: keiri2@orgiast\.jp/u);
+});
+
+test('--from 未指定時は従来どおり JSON に from を追加しない（回帰）', async () => {
+  const result = await cli([...args, '--dry-run', '--json']);
+  assert.equal(result.code, 0);
+  const report = JSON.parse(result.output[0]);
+  assert.equal(report.user, DEFAULT_USER);
+  assert.equal(Object.hasOwn(report, 'from'), false);
+});
+
+test('--from の社外ドメインは configError で無通信', async () => {
+  for (const fromValue of ['a@gmail.com', 'a@example.com', 'keiri2@orgiast.jp,other@orgiast.jp']) {
+    const result = await cli(['--to', 'customer@example.com', '--subject', 'test', '--body', 'test', '--from', fromValue, '--dry-run', '--json']);
+    assert.equal(result.code, 2);
+    assert.equal(result.calls + result.tokens, 0);
+  }
+});
+
 test('返信先なし・Message-ID 欠落・ヘッダ注入・取得失敗なら下書きを作らない', async () => {
   for (const [thread, status] of [
     [{ messages: [] }, 200],
@@ -992,14 +1110,14 @@ test('返信先なし・Message-ID 欠落・ヘッダ注入・取得失敗なら
 
 test('送信前ガード: 人へ作業を戻す文面は止める', () => {
   assert.throws(
-    () => assertGmailBodySendable('くらしのマーケットの仮押さえ先の確認をお願いします。', { env: {} }),
+    () => assertGmailBodySendable(withTema('くらしのマーケットの仮押さえ先の確認をお願いします。'), { env: {} }),
     (error) => error.code === 'HANDBACK_BLOCKED',
   );
   assert.equal(assertGmailBodySendable('西林様へ送り先確認のメールを送済みです。', { env: {} }), '西林様へ送り先確認のメールを送済みです。');
 });
 
 test('送信前ガード: HUMAN-ONLY タグ付きは通るが、タグを外すまで送れない', () => {
-  const body = '[HUMAN-ONLY: 現地作業] 11/29 9:00に現場で鍵の受け取りをお願いします。';
+  const body = withTema('[HUMAN-ONLY: 現地作業] 11/29 9:00に現場で鍵の受け取りをお願いします。');
   assert.throws(
     () => assertGmailBodySendable(body, { env: {} }),
     (error) => error.code === 'HANDBACK_TAG_UNSTRIPPED' && error.stripped.includes('現場で鍵の受け取り'),
@@ -1103,4 +1221,28 @@ test('認証はリレー優先、未配備はGWS、鍵ありは従来JWTを維�
       return response({ access_token: 'dwd-token' });
     } }), 'dwd-token');
   } finally { if (previous === undefined) delete process.env.GOOGLE_SA_KEY; else process.env.GOOGLE_SA_KEY = previous; }
+});
+
+test('--send は社外顧客への質問を差し戻しと誤検知しない', async () => {
+  const draft = {
+    message: {
+      payload: {
+        headers: [
+          { name: 'To', value: 'customer@example.com' },
+          { name: 'Subject', value: '日程の確認' },
+        ],
+        body: { data: Buffer.from('ご都合を教えていただけますでしょうか。').toString('base64url') },
+      },
+    },
+  };
+  const result = await cli(['--send', 'draft-external', '--json'], {
+    fetchImpl: async (url, options = {}) => {
+      if (url.includes('/drafts/draft-external?format=full')) return response(draft);
+      if (url.endsWith('/drafts/send')) return response({ id: 'sent-external', threadId: 'thread-external' });
+      throw new Error(`unexpected fetch: ${url} ${options.method ?? 'GET'}`);
+    },
+    getToken: async () => 'token',
+  });
+  assert.equal(result.code, 0);
+  assert.equal(JSON.parse(result.output.at(-1)).sentMessageId, 'sent-external');
 });

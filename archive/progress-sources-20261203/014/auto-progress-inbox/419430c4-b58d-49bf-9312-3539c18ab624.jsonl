@@ -1,0 +1,1 @@
+{"source":"stop-gate-runner","text":"自動進行の見張りを自動登録した: 許可があれば iter-8 でファイル削除→全体ゲート再実行→PR→`commit-landed.mjs` を実行します（期限: 2026-11-08T19:43:21.896Z）","id":"b710934d-df62-45a1-bd97-c3ee5e143ca1","at":"2026-11-06T19:43:21.929Z","shown":false}

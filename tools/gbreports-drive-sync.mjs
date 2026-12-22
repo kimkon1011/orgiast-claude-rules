@@ -65,12 +65,13 @@ function nowJst(d = new Date()) {
   return `${g('year')}-${g('month')}-${g('day')} ${g('hour')}:${g('minute')}:${g('second')} JST`;
 }
 
-function formatRate(util) {
+// oauth/usage の utilization は常にパーセント値。2026-12-22 に 1% が 100% と誤表示されたため、比率換算しない。
+export function formatRate(util) {
   if (util == null || util === '') return null;
   if (typeof util === 'string' && util.includes('%')) return util;
   const n = Number(util);
   if (!Number.isFinite(n)) return String(util);
-  return n <= 1 ? `${(n * 100).toFixed(1)}%` : `${n}%`;
+  return `${n}%`;
 }
 
 /**

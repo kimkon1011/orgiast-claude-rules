@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection, ensureDriveFolder, isGwsForbidden, syncData011Tree, resolveDataRoot } from './gbreports-drive-sync.mjs';
+import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection, ensureDriveFolder, isGwsForbidden, syncData011Tree, resolveDataRoot, formatRate } from './gbreports-drive-sync.mjs';
 import { createHash } from 'node:crypto';
 
 const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
@@ -666,3 +666,15 @@ for (const route of ['syncOne', 'syncData011Tree']) {
     });
   }
 }
+
+test('formatRate は 1 以下の数値もパーセント値として表示する', () => {
+  assert.equal(formatRate(0), '0%');
+  assert.equal(formatRate(0.4), '0.4%');
+  assert.equal(formatRate(1), '1%');
+  assert.equal(formatRate(2), '2%');
+  assert.equal(formatRate(100), '100%');
+  assert.equal(formatRate(null), null);
+  assert.equal(formatRate(''), null);
+  assert.equal(formatRate('12%'), '12%');
+  assert.equal(formatRate('abc'), 'abc');
+});

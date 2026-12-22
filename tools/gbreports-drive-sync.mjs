@@ -417,11 +417,20 @@ function chooseApiOwnedNewest(files, impersonate = IMPERSONATE) {
 }
 
 /** state に固定した fileId を優先し、未固定時だけ検索または作成する。 */
-export async function resolveRemoteFile({ remoteName, stateEntry, search, create, impersonate = IMPERSONATE, reportDuplicate = () => {} }) {
+export async function resolveRemoteFile({ remoteName, driveName = remoteName, stateEntry, search, create, log = appendLog, impersonate = IMPERSONATE, reportDuplicate = () => {} }) {
   if (stateEntry?.fileId) return { fileId: stateEntry.fileId, created: false, duplicates: [], source: 'state' };
-  const files = await search();
+  const txtName = /\.(md|mjs)$/i.test(driveName) ? `${driveName}.txt` : null;
+  let files = await search(driveName);
+  if (files.length === 0 && txtName) files = await search(txtName);
   if (files.length === 0) {
-    const created = await create();
+    let created;
+    try {
+      created = await create(driveName);
+    } catch (error) {
+      if (!txtName || !isGwsForbidden(error)) throw error;
+      created = await create(txtName, 'text/plain');
+      if (created?.id) log(`GWS 403: ${driveName} → ${txtName} で作成`);
+    }
     if (!created?.id) throw new Error(`${remoteName}: Drive 新規作成の応答に fileId がない`);
     return { fileId: created.id, created: true, duplicates: [], source: 'created', result: created };
   }
@@ -433,8 +442,8 @@ export async function resolveRemoteFile({ remoteName, stateEntry, search, create
 }
 
 /** A pinned ID may have been archived since the last sync, even if content is unchanged. */
-export async function validatePinnedParent(token, state, key, parentId, { get = async (id) => {
-  const response = await driveApi(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,parents,trashed`, { method: 'GET' });
+export async function validatePinnedParent(token, state, key, parentId, { driveApiFn = driveApi, get = async (id) => {
+  const response = await driveApiFn(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,parents,trashed`, { method: 'GET' });
   return response.json();
 } } = {}) {
   const id = state[key]?.fileId;
@@ -450,7 +459,7 @@ export async function validatePinnedParent(token, state, key, parentId, { get = 
  * @param {string} [namePrefix=''] - 既存フォルダを使えない場合、ファイル名に付ける前置詞（例: "subdir__"）。空でなければフォルダ検索を省く。
  * @param {object} [deps] - テスト用依存注入。{ driveApiFn, ensureKimEditorFn, appendLogFn }
  */
-export async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates, dataLabel, namePrefix = '', { driveApiFn = driveApi, ensureKimEditorFn = ensureKimEditor, appendLogFn = appendLog } = {}) {
+export async function syncData011Tree(token, parentDriveId, localDir, remotePrefix, state, unuploaded, duplicates, dataLabel, namePrefix = '', { driveApiFn = driveApi, ensureKimEditorFn = ensureKimEditor, appendLogFn = appendLog, onStateChange = () => {} } = {}) {
   const MAX_SIZE = 100 * 1024 * 1024; // 100MB
   if (!existsSync(localDir)) return;
   for (const name of readdirSync(localDir)) {
@@ -508,27 +517,19 @@ export async function syncData011Tree(token, parentDriveId, localDir, remotePref
     // Drive へアップロード（合成名があれば Drive 上のファイル名に使う）
     const remoteFileName = namePrefix ? `${namePrefix}${name}` : name;
     try {
-      await validatePinnedParent(token, state, relKey, parentDriveId);
+      await validatePinnedParent(token, state, relKey, parentDriveId, { driveApiFn });
       if (state[relKey]?.hash === digest && state[relKey]?.fileId) continue;
       const mime = mimeFromExt(name);
-      const createDataFile = async () => {
-        const boundary = `gbr-data-${Date.now().toString(36)}`;
-        const metadata = { name: remoteFileName, parents: [parentDriveId] };
-        const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`);
-        const body = Buffer.concat([head, buf, Buffer.from(`\r\n--${boundary}--`)]);
-        const res = await driveApiFn(token, `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime`, {
-          method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
-        });
-        return res.json();
-      };
       const resolved = await resolveRemoteFile({
         remoteName: relKey,
         stateEntry: state[relKey],
-        search: () => findDriveFiles(token, remoteFileName, parentDriveId, driveApiFn),
-        create: createDataFile,
+        driveName: remoteFileName,
+        log: appendLogFn,
+        search: (target) => findDriveFiles(token, target, parentDriveId, driveApiFn),
+        create: (target, type = mime) => createFile(token, target, buf, type, parentDriveId, driveApiFn),
         reportDuplicate: (duplicate) => {
           duplicates.push(duplicate);
-          appendLog(`${relKey}: 同名重複 selected=${duplicate.selectedFileId} ids=${duplicate.duplicateFileIds.join(',')}`);
+          appendLogFn(`${relKey}: 同名重複 selected=${duplicate.selectedFileId} ids=${duplicate.duplicateFileIds.join(',')}`);
         },
       });
       let result = resolved.result;
@@ -543,6 +544,7 @@ export async function syncData011Tree(token, parentDriveId, localDir, remotePref
         appendLogFn(`${dataLabel}: ensureKimEditor(${relKey}) 失敗 ${e.message}`);
       }
       state[relKey] = { hash: digest, fileId: resolved.fileId, lastSync: new Date().toISOString() };
+      if (resolved.created) { try { onStateChange(state); } catch (e) { appendLogFn(`${dataLabel}: onStateChange 失敗 ${e.message}`); } }
     } catch (error) {
       unuploaded.push({ path: relKey, reason: `失敗: ${error.message}` });
     }
@@ -657,27 +659,19 @@ function targetFiles(pc) {
   return list;
 }
 
-async function findAllExisting(token, name) {
-  const q = encodeURIComponent(`'${FOLDER_ID}' in parents and name='${name.replace(/'/g, "\\'")}' and trashed=false`);
-  const res = await driveApi(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime,lastModifyingUser(emailAddress,displayName))&supportsAllDrives=true&includeItemsFromAllDrives=true`, { method: 'GET' });
-  const json = await res.json();
-  if (!Array.isArray(json.files)) throw new Error(`Drive 名前検索の応答が不正: ${name}`);
-  return json.files;
-}
-
-async function createFile(token, name, content) {
+async function createFile(token, name, content, mime, parentId, driveApiFn) {
   const boundary = `gbr-sync-${Date.now().toString(36)}`;
-  const metadata = { name, parents: [FOLDER_ID] };
-  const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/markdown\r\n\r\n`);
+  const metadata = { name, parents: [parentId] };
+  const head = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`);
   const body = Buffer.concat([head, content, Buffer.from(`\r\n--${boundary}--`)]);
-  const res = await driveApi(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime', {
+  const res = await driveApiFn(token, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,modifiedTime', {
     method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
   });
   return res.json();
 }
 
-async function updateFile(token, fileId, content) {
-  const res = await driveApi(token, `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&supportsAllDrives=true&fields=id,name,modifiedTime`, {
+async function updateFile(token, fileId, content, driveApiFn) {
+  const res = await driveApiFn(token, `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&supportsAllDrives=true&fields=id,name,modifiedTime`, {
     method: 'PATCH', headers: { 'Content-Type': 'text/markdown' }, body: content,
   });
   return res.json();
@@ -686,13 +680,14 @@ async function updateFile(token, fileId, content) {
 export async function syncOne(token, { local, remoteName }, state, deps = {}) {
   const content = readFileSync(local);
   const digest = hashOf(content);
-  await validatePinnedParent(token, state, remoteName, FOLDER_ID, { get: deps.get });
+  const driveApiFn = deps.driveApiFn ?? driveApi;
+  await validatePinnedParent(token, state, remoteName, FOLDER_ID, { get: deps.get, driveApiFn });
   if (state[remoteName]?.hash === digest && state[remoteName]?.fileId) {
     return { remoteName, skipped: true, reason: 'unchanged' };
   }
-  const search = deps.search || (() => findAllExisting(token, remoteName));
-  const create = deps.create || (() => createFile(token, remoteName, content));
-  const patch = deps.patch || ((fileId) => updateFile(token, fileId, content));
+  const search = deps.search || ((name) => findDriveFiles(token, name, FOLDER_ID, driveApiFn));
+  const create = deps.create || ((name, mime = 'text/markdown') => createFile(token, name, content, mime, FOLDER_ID, driveApiFn));
+  const patch = deps.patch || ((fileId) => updateFile(token, fileId, content, driveApiFn));
   const log = deps.log ?? appendLog;
   const duplicateReports = [];
   const resolved = await resolveRemoteFile({
@@ -700,6 +695,7 @@ export async function syncOne(token, { local, remoteName }, state, deps = {}) {
     stateEntry: state[remoteName],
     search,
     create,
+    log,
     impersonate: deps.impersonate || IMPERSONATE,
     reportDuplicate: (duplicate) => {
       duplicateReports.push(duplicate);
@@ -722,7 +718,7 @@ async function main() {
 
   // --selftest: 除外ルールの単体確認
   if (args.selftest) {
-    selftest();
+    await selftest();
     return;
   }
 
@@ -789,8 +785,11 @@ async function runData011Sync(pc) {
   const state = loadData011State(pc);
   const unuploaded = [];
   const duplicates = [];
-  await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName, namePrefix);
-  saveData011State(pc, state);
+  try {
+    await syncData011Tree(token, rootId, dataDir, '', state, unuploaded, duplicates, remoteName, namePrefix, { onStateChange: () => saveData011State(pc, state) });
+  } finally {
+    saveData011State(pc, state);
+  }
   const syncedCount = Object.keys(state).length;
   // unuploaded.md を出力
   let unuploadedBody = `# ${remoteName} 未アップ\n\n`;
@@ -810,7 +809,7 @@ async function runData011Sync(pc) {
 
 // ── セルフテスト ───────────────────────────────────────────────
 
-function selftest() {
+async function selftest() {
   let passed = 0;
   let failed = 0;
   function check(ok, msg) { if (ok) { passed++; console.log(`PASS: ${msg}`); } else { failed++; console.log(`FAIL: ${msg}`); } }
@@ -995,6 +994,81 @@ function selftest() {
       failed++;
       console.log(`FAIL: refreshSummaryHeader テスト例外: ${e.message}`);
       try { rmSync(tmp, { recursive: true, force: true }); } catch {}
+    }
+  })();
+
+  // ── onStateChange テスト ──
+  await (async function testOnStateChange() {
+    const tmp = mkdtempSync(join(tmpdir(), 'gbreports-onstate-'));
+    try {
+      // Test A: onStateChange is called when a new file is created
+      writeFileSync(join(tmp, 'alpha.txt'), 'content alpha', 'utf8');
+
+      let callIdx = 0;
+      const stateA = {};
+      const onStateChangeCallsA = [];
+      const mockDriveA = async (token, url, opts) => {
+        callIdx++;
+        if (opts.method === 'GET') {
+          return { json: () => ({ files: [] }) };
+        }
+        // POST or PATCH
+        return { json: () => ({ id: `mock-id-${callIdx}`, name: 'alpha.txt' }) };
+      };
+
+      await syncData011Tree('mock-token', 'mock-parent', tmp, '', stateA, [], [], 'test-label', '', {
+        driveApiFn: mockDriveA,
+        ensureKimEditorFn: async () => {},
+        appendLogFn: () => {},
+        onStateChange: (s) => { onStateChangeCallsA.push(JSON.parse(JSON.stringify(s))); },
+      });
+
+      check(onStateChangeCallsA.length === 1, 'onStateChange: 新規作成で1回呼ばれる');
+      check(stateA['alpha.txt']?.fileId !== undefined, `onStateChange: stateにfileIdが保存される (${stateA['alpha.txt']?.fileId})`);
+      check(onStateChangeCallsA[0]?.['alpha.txt']?.fileId === stateA['alpha.txt']?.fileId,
+        'onStateChange: コールバックに最新stateが渡される');
+    } catch (e) {
+      failed++;
+      console.log(`FAIL: onStateChange テストA例外: ${e.message}`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+
+    // Test B: exception for second file — first file's state preserved
+    const tmpB = mkdtempSync(join(tmpdir(), 'gbreports-onstate-b-'));
+    try {
+      writeFileSync(join(tmpB, 'first.txt'), 'content first', 'utf8');
+      writeFileSync(join(tmpB, 'second.txt'), 'content second', 'utf8');
+
+      const stateB = {};
+      const onStateChangeCallsB = [];
+      let bCallIdx = 0;
+      const mockDriveB = async (token, url, opts) => {
+        bCallIdx++;
+        // First file: GET (search) → POST (create) both succeed
+        if (bCallIdx <= 2) {
+          if (opts.method === 'GET') return { json: () => ({ files: [] }) };
+          return { json: () => ({ id: 'mock-id-b1', name: 'first.txt' }) };
+        }
+        // Second file: throw on any call
+        throw new Error('Test exception for second file');
+      };
+
+      await syncData011Tree('mock-token', 'mock-parent', tmpB, '', stateB, [], [], 'test-label-b', '', {
+        driveApiFn: mockDriveB,
+        ensureKimEditorFn: async () => {},
+        appendLogFn: () => {},
+        onStateChange: (s) => { onStateChangeCallsB.push(JSON.parse(JSON.stringify(s))); },
+      });
+
+      check(onStateChangeCallsB.length === 1, 'onStateChange B: 最初のファイルのみonStateChangeが呼ばれる');
+      check(stateB['first.txt']?.fileId === 'mock-id-b1', `onStateChange B: 最初のファイルのfileIdがstateに残る (${stateB['first.txt']?.fileId})`);
+      check(stateB['second.txt'] === undefined, 'onStateChange B: 失敗したファイルのstateは存在しない');
+    } catch (e) {
+      failed++;
+      console.log(`FAIL: onStateChange テストB例外: ${e.message}`);
+    } finally {
+      rmSync(tmpB, { recursive: true, force: true });
     }
   })();
 

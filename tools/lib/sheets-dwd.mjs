@@ -357,24 +357,42 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     const resolved = await resolveSheetId(id, parsed.sheetTitle);
     if (!Number.isInteger(resolved.sheetId) || !Number.isInteger(resolved.gridProperties?.rowCount)) throw new Error('append requires sheetId and grid rowCount metadata');
     const lock = await acquireAppendLock(id, resolved.sheetId);
-    // Read the whole tab, including data outside the requested width. Restricting
-    // the read to A:AN can hide a detached table to its right or a later writer.
-    const readRange = quoteTab(resolved.title);
-    let before;
-    // Formula cells returning "" still occupy a row. Inspect formulas for the
-    // allocation read so an invisible trailing formula is never overwritten.
-    try { before = await get(id, readRange, 'FORMULA'); }
-    catch (error) {
+    const tabPrefix = quoteTab(resolved.title);
+    let rowCount, lastCol;
+    let startIndex = 0;
+    try {
+      // resolveSheetId caches grid sizes. A previous lock owner may have
+      // expanded the grid, so refresh the bounds before limiting the reads.
+      const meta = await metadata(id);
+      const grid = meta.sheets.find(s => s.properties.sheetId === resolved.sheetId)?.properties.gridProperties;
+      if (!Number.isInteger(grid?.rowCount)) throw new Error('append requires grid rowCount metadata');
+      rowCount = grid.rowCount;
+      lastCol = grid.columnCount ? columnLetters(grid.columnCount) : 'ZZZ';
+
+      // Probe all columns, including formulas whose displayed value is "".
+      // The last occupied row (1-based) is the next write index (0-based).
+      let high = rowCount;
+      while (startIndex < high) {
+        const mid = Math.ceil((startIndex + high) / 2);
+        const probe = await get(id, `${tabPrefix}!A${mid}:${lastCol}${mid}`, 'FORMULA');
+        if (probe[0]?.some(value => value !== '' && value != null)) startIndex = mid;
+        else high = mid - 1;
+      }
+      // Gaps can hide later rows. Values omits trailing blanks only.
+      while (startIndex < rowCount) {
+        const tail = await get(id, `${tabPrefix}!A${startIndex + 1}:${lastCol}${rowCount}`, 'FORMULA');
+        if (!tail.length) break;
+        startIndex += tail.length;
+      }
+    } catch (error) {
       // No data POST was started; releasing only our own lock is safe.
       await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(lock)] }, { retryablePost: true });
       throw error;
     }
-    const startIndex = before.length;
     const endIndex = startIndex + rows.length;
     const requests = [];
-    // A stale smaller cached grid size only adds spare blank rows at the end.
-    if (endIndex > resolved.gridProperties.rowCount) {
-      requests.push({ appendDimension: { sheetId: resolved.sheetId, dimension: 'ROWS', length: endIndex - resolved.gridProperties.rowCount } });
+    if (endIndex > rowCount) {
+      requests.push({ appendDimension: { sheetId: resolved.sheetId, dimension: 'ROWS', length: endIndex - rowCount } });
     }
     requests.push({ updateCells: { start: { sheetId: resolved.sheetId, rowIndex: startIndex, columnIndex: 0 }, rows: cellRows(rows), fields: 'userEnteredValue' } });
     // Write and release commit together. Do not retry an ambiguous POST: the
@@ -387,7 +405,7 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     }
     const written = await request(id, ':batchUpdate', 'POST', { requests });
     if (written.replies?.at(-1)?.deleteDeveloperMetadata?.deletedDeveloperMetadata?.length !== 1) throw new Error('append lock release was not confirmed; reconcile before retrying');
-    const after = await get(id, readRange);
+    const after = await get(id, `${tabPrefix}!A${startIndex + 1}:${lastCol}`);
     const normalize = row => {
       const values = row.map(value => {
         const raw = rawCellData(value).userEnteredValue;
@@ -398,15 +416,15 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
     };
     const expected = rows.map(normalize);
     const matches = [];
-    for (let start = before.length; start <= after.length - rows.length; start++) {
+    for (let start = 0; start <= after.length - rows.length; start++) {
       if (expected.every((value, i) => normalize(after[start + i] || []) === value)) matches.push(start);
     }
     // A later writer can append before our read-back. Locate the actual rows;
     // never claim that our write is the last N rows or replay an uncertain POST.
     if (matches.length !== 1) throw new Error('append read-back ambiguous or mismatched; reconcile by ID before retrying');
-    const first = matches[0] + 1;
+    const first = startIndex + 1 + matches[0]; // 1-based
     const last = first + rows.length - 1;
-    const updatedRange = `${quoteTab(resolved.title)}!A${first}:${columnLetters(updatedColumns)}${last}`;
+    const updatedRange = `${tabPrefix}!A${first}:${columnLetters(updatedColumns)}${last}`;
     if (parseA1Range(updatedRange).columnIndex !== 0) throw new Error('append updatedRange must start at column A');
     return { spreadsheetId: id, updates: { spreadsheetId: id, updatedRange, updatedRows: rows.length, updatedColumns } };
   };

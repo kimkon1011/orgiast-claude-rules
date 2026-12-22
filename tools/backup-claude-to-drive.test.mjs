@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 
 const source = fs.readFileSync(new URL('./backup-claude-to-drive.ps1', import.meta.url), 'utf8');
@@ -46,8 +48,8 @@ test('robocopy は ERROR 2/3 の少数消失だけを許容し、両ミラーで
 
   const calls = source.match(/Test-RobocopyOnlyVanished -ExitCode/g) ?? [];
   assert.equal(calls.length, 2, '~/.claude と ~/.codex の両方で判定関数を使っていない');
-  assert.match(source, /robocopy @roboArgs 2>&1 \| Tee-Object -Variable roboOutput/);
-  assert.match(source, /robocopy @codexRoboArgs 2>&1 \| Tee-Object -Variable codexRoboOutput/);
+  assert.match(source, /Invoke-GuardedMirror \$roboArgs\s+\$roboOutput = \$mirror.Lines/);
+  assert.match(source, /Invoke-GuardedMirror \$codexRoboArgs\s+\$codexRoboOutput = \$mirror.Lines/);
   assert.match(source, /WARN robocopy-vanished target=~\/\.claude/);
   assert.match(source, /WARN robocopy-vanished target=~\/\.codex/);
 });
@@ -72,24 +74,58 @@ test('robocopy の日時付き ERROR 行からコードを取得し、ERROR 2/3 
     'ERROR 5 を消失エラーとして許容している');
 });
 
-test('空き容量は最新 zip 実寸と zip 出力先のドライブに応じて見積もる', () => {
-  assert.match(source, /Get-LatestBackupZip -LocalBackupDir \$localBackupDir/);
-  assert.match(source, /\$zipSharesStagingDrive = \[IO\.Path\]::GetPathRoot\(\$localZip\) -eq \[IO\.Path\]::GetPathRoot\(\$script:stagingDir\)/);
-  assert.match(source, /\$spaceMultiplier = if \(\$zipSharesStagingDrive\) \{ 2\.2 \} else \{ 1\.1 \}/);
-  assert.match(source, /if \(-not \$LatestZip\) \{ return 12 \}/);
-  assert.match(source, /\[Math\]::Max\(6, \[Math\]::Ceiling\(\(\$LatestZip\.Length \/ 1GB\) \* \$Multiplier\) \+ 1\)/);
-  assert.match(source, /plan space-check required=\{0\}GB basis=\{1\}/);
-  assert.match(source, /空き: \{1:N2\} GB、必要: \{2\} GB、根拠: \{3\}/);
+test('PowerShell 本体の見積り・下限・監視を境界値で検証する', (t) => {
+  // AST から対象関数のみ読み込む。バックアップ本体は実行しない。
+  const command = [
+    "$ErrorActionPreference = 'Stop'",
+    '$ast = [Management.Automation.Language.Parser]::ParseFile($env:BACKUP_TEST_SCRIPT, [ref]$null, [ref]$errors)',
+    'if ($errors) { throw ($errors -join " ") }',
+    '$ast.EndBlock.Statements | Where-Object Name -in Get-SpaceEstimate,Test-BackupSpace,Assert-WorkingSpace,Invoke-GuardedProcess,Get-LatestBackupZip | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }',
+    '$zip = 13643284321L',
+    '$estimate = Get-SpaceEstimate $zip 0',
+    'if ($estimate.RequiredBytes -ne (3 * $zip + 10GB)) { throw "zip estimate" }',
+    'if ((Get-SpaceEstimate $zip 27GB).RequiredBytes -ne (27GB + $zip + 10GB)) { throw "measured staging" }',
+    'if ($null -ne (Get-SpaceEstimate 0 27GB)) { throw "missing zip" }',
+    'if (Test-BackupSpace (55GB - 1) 40GB 15GB) { throw "below minimum" }',
+    'if (!(Test-BackupSpace 55GB 40GB 15GB)) { throw "at minimum" }',
+    'if (Test-BackupSpace 55GB 40GB 16GB) { throw "custom minimum" }',
+    'if (Test-BackupSpace (50GB - 1) 40GB 5GB) { throw "margin" }',
+    '$workingDrives = @([pscustomobject]@{ Name="C"; AvailableFreeSpace=5GB })',
+    'Assert-WorkingSpace',
+    '$workingDrives[0].AvailableFreeSpace--',
+    'try { Assert-WorkingSpace; throw "did not abort" } catch { if ($_ -notmatch "space-abort") { throw } }',
+    // 無出力の子を起動し、2 回目の空き照会で 5GB を割る。実ディスクには書き込まない。
+    '$script:checks = 0',
+    '$workingDrives = @([pscustomobject]@{ Name="C" })',
+    '$workingDrives[0] | Add-Member ScriptProperty AvailableFreeSpace { $script:checks++; if ($script:checks -eq 1) { 6GB } else { 4GB } }',
+    '$info = [Diagnostics.ProcessStartInfo]::new($env:BACKUP_TEST_NODE, "-e setTimeout(process.exit,20000)")',
+    '$timer = [Diagnostics.Stopwatch]::StartNew()',
+    'try { Invoke-GuardedProcess $info; throw "not stopped" } catch { if ($_ -notmatch "space-abort") { throw } }',
+    'if ($script:checks -lt 2 -or $timer.Elapsed.TotalSeconds -ge 15) { throw "poll timeout" }',
+    'function Test-Path { return $true }',
+    'function Get-ChildItem($LiteralPath) { if ($LiteralPath -eq "drive") { @{Length=11;LastWriteTimeUtc=1}; @{Length=22;LastWriteTimeUtc=2} } elseif ($LiteralPath -eq "local") { @{Length=33;LastWriteTimeUtc=0} } }',
+    'if ((Get-LatestBackupZip "empty" "./stage" "PC" "drive").Length -ne 22) { throw "Drive fallback" }',
+    'if ((Get-LatestBackupZip "local" "./stage" "PC" "drive").Length -ne 33) { throw "local priority" }',
+  ].join('\n');
+  const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', '$errors = $null\n' + command], {
+    encoding: 'utf8', timeout: 90000,
+    env: { ...process.env, BACKUP_TEST_NODE: process.execPath, BACKUP_TEST_SCRIPT: fileURLToPath(new URL('./backup-claude-to-drive.ps1', import.meta.url)) },
+  });
+  if (result.error?.code === 'ENOENT') return t.skip('pwsh unavailable');
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
 });
 
-test('robocopy 後かつ zip 作成前に最新 zip の 1.1 倍を基準に空きを再検査する', () => {
-  const mirrorComplete = source.indexOf("Write-Event ('mirror-complete");
-  const preZipCheck = source.indexOf('$preZipRequiredGb = Get-RequiredSpaceGb -LatestZip $latestZip -Multiplier 1.1');
-  const createZip = source.indexOf('[IO.Compression.ZipFile]::CreateFromDirectory');
-  assert.ok(mirrorComplete >= 0 && mirrorComplete < preZipCheck && preZipCheck < createZip,
-    'robocopy 完了後・zip 作成前の再検査になっていない');
-  assert.match(source, /\$zipDrive = New-Object System\.IO\.DriveInfo\(\[IO\.Path\]::GetPathRoot\(\$localZip\)\)/);
-  assert.match(source, /zip 出力先ドライブ \{0\}: の空き容量が不足しています/);
+test('見積り不能・不足時は staging 作成前に skip、圧縮後は転送前に今回分だけ片付ける', () => {
+  const start = source.indexOf('$ownedDir = New-Item');
+  for (const reason of ['no-usable-zip', 'insufficient-space']) {
+    const skip = source.indexOf('SKIP reason=' + reason);
+    assert.ok(skip >= 0 && skip < start && source.slice(skip, start).includes('exit 2'));
+  }
+  assert.match(source, /\$MinFreeGB = 15/);
+  assert.match(source, /mirror-complete[\s\S]*Test-BackupSpace \$zipDrive.AvailableFreeSpace[\s\S]*CreateFromDirectory/);
+  assert.match(source, /Invoke-GuardedProcess \$info[\s\S]*?zip-created[\s\S]*?finally \{[\s\S]*?Remove-Item -LiteralPath \$ownedDir.FullName[\s\S]*?# Local fallback:/);
+  assert.doesNotMatch(source, /Remove-Item -LiteralPath \$(stagingRoot|oldStagingDir)\b/);
 });
 
 test('ERROR 112 は消失ファイル判定より先に空き容量不足として throw する', () => {

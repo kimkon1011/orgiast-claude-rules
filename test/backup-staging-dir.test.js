@@ -34,11 +34,27 @@ test('zip の出力先がステージングディレクトリの「中」を指�
   // 旧実装は Join-Path $script:stagingDir 'claude-backup-staging.zip' と zip を
   // 圧縮対象の内側に置き、CreateFromDirectory が作成中の zip 自身を列挙して失敗した。
   assert.doesNotMatch(ps1, /Join-Path\s+\$script:stagingDir\s+'claude-backup-staging\.zip'/);
-  assert.match(ps1, /'\{0\}\.zip'\s+-f\s+\$script:stagingDir\.TrimEnd\('\\'\)/);
+  assert.match(ps1, /\$stagingRoot = \$script:stagingDir\b/);
+  assert.match(ps1, /\$script:stagingDir = Join-Path \$stagingRoot "run-\$runId"/);
+  assert.match(ps1, /'\{0\}\.zip'\s+-f\s+\$stagingRoot\.TrimEnd\('\\'\)/);
 });
 
 test('空き容量チェックの DriveInfo は解決後のステージング先を見ている', () => {
-  const m = ps1.match(/New-Object\s+System\.IO\.DriveInfo\(([^\)]*)\)/);
-  assert.ok(m, 'DriveInfo の生成が見つからない');
-  assert.match(m[1], /\$script:stagingDir/);
+  // ZIP 出力先や C: だけを検査しても通らないよう、解決から空き容量の取得まで順に追う。
+  const lines = ps1.split(/\r?\n/).map(line => line.trim());
+  let start = 0;
+  for (const statement of [
+    '$script:stagingDir = Resolve-StagingDir -LocalBackupDir ($localBackupDir.Trim())',
+    '$stagingRoot = $script:stagingDir',
+    '$script:stagingDir = Join-Path $stagingRoot "run-$runId"',
+    '$stagingDrive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($script:stagingDir))',
+    '$writes[$stagingDrive.Name] = $estimate.StagingBytes',
+    '$workingDrives = @($writes.Keys | ForEach-Object { [IO.DriveInfo]::new($_) })',
+    'foreach ($drive in $workingDrives) {',
+    '$free = $drive.AvailableFreeSpace',
+  ]) {
+    const index = lines.indexOf(statement, start);
+    assert.ok(index >= 0, `空き容量チェックに必要な処理が見つからない: ${statement}`);
+    start = index + 1;
+  }
 });

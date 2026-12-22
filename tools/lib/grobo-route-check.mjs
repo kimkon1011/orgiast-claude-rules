@@ -1,3 +1,4 @@
+// 事故#103（既知の能力境界を示さず振込入力を人へ渡した）の再発防止を entry-op として既存ゲートへ統合する。
 export const GROBO_ROUTE_TEMPLATE = `【グロボ経路】依頼済み <ID> 結果: <失敗|不可|止まった|待ち|実行中|成功> <理由>
 【グロボ経路】人のみ: <理由>`;
 
@@ -8,6 +9,11 @@ export const REACH_ROUTE_TEMPLATE = `【到達経路】保存ログイン <対�
 【到達経路】ノウハウ表 <対象> 結果: <成功|失敗|無し> <時刻> <理由>
 【到達経路】ブラウザ実地 <対象> 結果: <成功|失敗|無し> <時刻> <理由>
 【到達経路】人のみ: <止まった画面・理由>`;
+
+// 事故#103（振込9件の入力作業を、能力境界と代替を示さず人へ渡した）の再発防止。
+export const ENTRY_OP_TEMPLATE = `【AI不可】<経路> 結果: <拒否|不可|止まった> <時刻> <理由>
+【代替】<一括ファイル|確定直前まで準備|登録済み先|他席|入力表> 結果: <結果>
+【人の作業】<回数>回 <分>分 <何を>`;
 
 const PC_OP_PATTERNS = [
   { kind: 'file-exec', re: /(?:ダブルクリック|実行して|起動して|再起動|インストール|ランチャー|\.(?:cmd|bat|ps1|exe|lnk))/ },
@@ -31,7 +37,9 @@ const AI_ADDRESSED = /(?:グロボ|Claude Code|claude -p)(?:に|へ|で|：|:)/;
 const AI_USER_WORDS = /金さん|ユーザー|お手元/;
 
 // 【グロボ経路】行・【到達経路】行は記録の行であり依頼文ではないため、検出から除外する。
-const ROUTE_LINE_PREFIX = /^【(?:グロボ経路|到達経路)】/;
+const ROUTE_LINE_PREFIX = /^【(?:グロボ経路|到達経路|AI不可|代替|人の作業)】/;
+const ENTRY_OP_RE = /入れて|入力して|打ち込んで|転記して|記入して|書き込んで|貼り付けて|コピペして|振り込んで|振込を|送金して|登録して/;
+const ENTRY_COMPLETED_RE = /入れておきました|入力しました|振り込みました|振込(?:み)?ました|登録済みです/;
 
 export function detectPcOpAsks(text) {
   const sentences = text.split(/[。！？!?\n\r]+/).filter(s => s.trim());
@@ -62,9 +70,56 @@ export function detectPcOpAsks(text) {
         }
       }
     }
+    if (!kind && ENTRY_OP_RE.test(s) && !ENTRY_COMPLETED_RE.test(s)) {
+      // 「入力した内容を確認」のようなレビュー依頼は entry-op ではない。
+      if (!REVIEW_WORDS_RE.test(s)) kind = 'entry-op';
+    }
     if (kind) results.push({ sentence: s, kind });
   }
   return results;
+}
+
+const ENTRY_AI_RE = /^【AI不可】(.+)$/;
+const ENTRY_ALT_RE = /^【代替】(.+)$/;
+const ENTRY_EFFORT_RE = /^【人の作業】(.+)$/;
+
+export function parseEntryRoutes(text) {
+  const parsed = { aiBlocked: [], alternatives: [], humanEffort: [] };
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    let m;
+    if ((m = line.match(ENTRY_AI_RE))) parsed.aiBlocked.push({ raw: line, body: m[1].trim() });
+    else if ((m = line.match(ENTRY_ALT_RE))) parsed.alternatives.push({ raw: line, body: m[1].trim() });
+    else if ((m = line.match(ENTRY_EFFORT_RE))) {
+      const body = m[1].trim();
+      const effort = body.match(/(\d+)回\s+(\d+)分\s*(.*)/);
+      parsed.humanEffort.push({ raw: line, body, times: effort ? Number(effort[1]) : null, minutes: effort ? Number(effort[2]) : null, what: effort?.[3]?.trim() ?? '' });
+    }
+  }
+  return parsed;
+}
+
+export function evaluateEntryOp(text) {
+  const entryAsks = detectPcOpAsks(text).filter(a => a.kind === 'entry-op');
+  const entryRoutes = parseEntryRoutes(text);
+  const findings = [];
+  if (entryAsks.length === 0) return { asked: false, ok: true, entryAsks, entryRoutes, findings };
+  if (entryRoutes.aiBlocked.length === 0) findings.push({ code: 'ENTRY_AI_BLOCKED_MISSING', severity: 'reject', message: '【AI不可】行がありません。実測した経路・結果・時刻・理由を書いてください。', sentence: entryAsks[0].sentence });
+  else {
+    const weak = entryRoutes.aiBlocked.find(r => {
+      const detail = r.body.match(/結果[:：]\s*(拒否|不可|止まった)\s+(.+)$/);
+      if (!detail) return true;
+      const tail = detail[2].trim();
+      const reason = tail.replace(/^(?:\d{1,2}:\d{2}(?::\d{2})?|20\d{2}-\d{1,2}-\d{1,2}[T\s][\d:]+)\s+/, '');
+      return reason.length < 10;
+    });
+    if (weak) findings.push({ code: 'ENTRY_AI_BLOCKED_WEAK', severity: 'reject', message: '【AI不可】行は結果（拒否・不可・止まった）と10文字以上の具体的な理由が必要です。', sentence: weak.raw });
+  }
+  if (entryRoutes.alternatives.length === 0) findings.push({ code: 'ENTRY_ALT_MISSING', severity: 'reject', message: '【代替】行がありません。人へ渡す前に試した代替と結果を書いてください。', sentence: entryAsks[0].sentence });
+  if (entryRoutes.humanEffort.length === 0 || entryRoutes.humanEffort.some(e => !Number.isFinite(e.times) || !Number.isFinite(e.minutes))) findings.push({ code: 'ENTRY_EFFORT_MISSING', severity: 'reject', message: '【人の作業】行に回数・分・作業内容を数値で書いてください。', sentence: entryAsks[0].sentence });
+  const counts = [...text.matchAll(/(\d+)件/g)].map(m => Number(m[1]));
+  if (counts.length > 0 && Math.max(...counts) >= 3 && !entryRoutes.alternatives.some(a => /一括/.test(a.body))) findings.push({ code: 'ENTRY_BULK_NO_BATCH', severity: 'reject', message: '3件以上の作業です。【代替】行に一括化した結果を書いてください。', sentence: entryAsks[0].sentence });
+  return { asked: true, ok: findings.length === 0, entryAsks, entryRoutes, findings };
 }
 
 const GROBO_RESULT_RE = /結果[:：]\s*(失敗|不可|止まった|待ち|実行中|成功)/;
@@ -294,15 +349,17 @@ function groboRouteFindings(routes) {
 export function evaluateGroboRoute(text) {
   const asks = detectPcOpAsks(text);
   if (asks.length === 0) {
-    return { ok: true, asks, routes: [], reachRoutes: [], reach: { asked: false, ok: true, complete: false }, findings: [] };
+    return { ok: true, asks, routes: [], reachRoutes: [], reach: { asked: false, ok: true, complete: false }, entry: { asked: false, ok: true }, findings: [] };
   }
 
   const routes = parseGroboRoute(text);
   const reach = evaluateReachCheck(text);
-  const otherAsks = asks.filter(a => a.kind !== 'reach-check');
+  const entry = evaluateEntryOp(text);
+  const otherAsks = asks.filter(a => a.kind !== 'reach-check' && a.kind !== 'entry-op');
 
   const findings = [];
   if (reach.asked) findings.push(...reach.findings);
+  if (entry.asked) findings.push(...entry.findings);
 
   if (otherAsks.length > 0) {
     if (routes.length === 0 && reach.complete) {
@@ -325,6 +382,7 @@ export function evaluateGroboRoute(text) {
     ok, asks, routes,
     reachRoutes: reach.reachRoutes,
     reach: { asked: reach.asked, ok: reach.ok, complete: reach.complete },
+    entry,
     findings
   };
 }

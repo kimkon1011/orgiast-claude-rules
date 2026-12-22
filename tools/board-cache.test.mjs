@@ -32,9 +32,13 @@ test('同版なら版だけ確認し、変更時と強制時に全タブを各1�
   for (const args of [[], ['--force']]) {
     calls.length = 0;
     await run('refresh', ...args);
-    assert.deepEqual(calls, ["'必読'!A1:B1", "'必読'", "'憲法'", "'業務の目次'", "'決まり'"]);
+    assert.deepEqual(calls, ["'必読'!A1:B1", "'必読'", "'業務の目次'", "'決めてほしい'", "'憲法'",
+      "'枠と残高'", "'数字'", "'使い方'", "'運用ナレッジ'", "'決まり'", "'カイゼン'",
+      "'ログイン・アクセスノウハウ'"]);
     assert.equal(json('meta').version, '版: 2');
     for (const tab of json('meta').tabs) assert.deepEqual(json(tab), [['版: 2']]);
+    assert.deepEqual(json('meta').rowCounts,
+      Object.fromEntries(json('meta').tabs.map(tab => [tab, 1])));
   }
 });
 
@@ -73,6 +77,15 @@ test('写しなしでも正常終了、24時間を超えると stale', async () 
   opts.now = new Date(+opts.now + 1);
   await get();
   assert.match(output.at(-2), /stale=true/);
+});
+
+test('statusの出力に全タブのrowCountsを含む', async () => {
+  const { output, run, json } = fixture();
+  await run('refresh');
+  output.length = 0;
+  assert.equal(await run('status'), 0);
+  assert.deepEqual(JSON.parse(output[0]).rowCounts, json('meta').rowCounts);
+  assert.equal(Object.keys(json('meta').rowCounts).length, 11);
 });
 
 test('途中のrename失敗時も書き換え済みタブを旧版に戻す', async t => {

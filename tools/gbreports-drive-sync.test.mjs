@@ -55,7 +55,7 @@ test('検索成功0件なら1回だけ作成し fileId を状態へ記録する'
   const state = {};
   const d = deps();
   await syncOne('token', f, state, d.value);
-  assert.equal(d.calls.search, 1);
+  assert.equal(d.calls.search, 2);
   assert.equal(d.calls.create, 1);
   assert.deepEqual(d.calls.patch, []);
   assert.equal(state[f.remoteName].fileId, 'created-id');
@@ -623,3 +623,113 @@ test('buildModelUsageSection: 旧形式の委譲あり、STATUS未記載、不�
   assert.ok(result.includes('- 件数: 3'));
   assert.ok(result.includes('- 安いAI欄の未記載: 2件'));
 });
+
+const gwsDenied = '403 operation_not_allowed';
+
+function fileSyncFixture(t, route, name, { prefix = '', existing = [], errors = [] } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-file-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const local = join(dir, name);
+  const content = '日本語\r\nline 2\n';
+  writeFileSync(local, content);
+  const state = {};
+  const searches = [], posts = [], patches = [], logs = [], unuploaded = [];
+  const log = line => logs.push(line);
+  const driveApiFn = async (_token, url, { method, body }) => {
+    const { pathname, searchParams } = new URL(url);
+    const id = pathname.split('/').at(-1);
+    if (method === 'GET') {
+      const q = searchParams.get('q');
+      if (!q) return mockRes({ id, parents: [parent] });
+      const target = q.match(/name='([^']+)'/)[1];
+      searches.push(target);
+      return mockRes({ files: existing.filter(file => file.name === target) });
+    }
+    if (method === 'PATCH') {
+      patches.push({ id, content: body.toString() });
+      return mockRes({ id });
+    }
+    assert.equal(method, 'POST');
+    const raw = body.toString();
+    const boundary = raw.split('\r\n')[0];
+    const [, mime, payload] = raw.split(boundary)[2].match(/^\r\nContent-Type: ([^\r]+)\r\n\r\n([\s\S]*)\r\n$/);
+    posts.push({ name: multipartMetadata(body).name, mime, payload });
+    const error = errors[posts.length - 1];
+    if (error) throw new Error(error);
+    return mockRes({ id: 'created' });
+  };
+  const run = () => route === 'syncOne'
+    ? syncOne('token', { local, remoteName: name }, state, { driveApiFn, log, skipEnsureKimEditor: true })
+    : syncData011Tree('token', parent, dir, '', state, unuploaded, [], 'test', prefix, {
+      driveApiFn, appendLogFn: log, ensureKimEditorFn: async () => {},
+    });
+  return { run, local, content, state, searches, posts, patches, logs, unuploaded };
+}
+
+for (const route of ['syncOne', 'syncData011Tree']) {
+  for (const name of ['a.md', 'b.mjs', 'c.Md', 'd.MJS']) {
+    test(`${route}: ${name} の GWS 403 後は同じ本文を .txt で作成し、次回は固定 ID を更新`, async t => {
+      const prefix = route === 'syncData011Tree' ? 'sub__' : '';
+      const target = prefix + name;
+      const f = fileSyncFixture(t, route, name, { prefix, errors: [gwsDenied] });
+      await f.run();
+      assert.deepEqual(f.unuploaded, []);
+      assert.deepEqual(f.searches, [target, target + '.txt']);
+      assert.deepEqual(f.posts.map(p => p.name), f.searches);
+      assert.deepEqual(f.posts.map(p => p.payload), [f.content, f.content]);
+      assert.equal(f.posts[1].mime, 'text/plain');
+      assert.deepEqual(Object.keys(f.state), [name]);
+      assert.equal(f.state[name].fileId, 'created');
+      assert.equal(f.logs.length, 1);
+      assert.ok(f.logs[0].includes(`${target} → ${target}.txt`));
+
+      writeFileSync(f.local, 'updated');
+      await f.run();
+      assert.deepEqual(f.unuploaded, []);
+      assert.equal(f.searches.length, 2);
+      assert.equal(f.posts.length, 2);
+      assert.deepEqual(f.patches, [{ id: 'created', content: 'updated' }]);
+    });
+  }
+
+  test(`${route}: state が空でも a.md.txt を再利用する`, async t => {
+    const f = fileSyncFixture(t, route, 'a.md', { existing: [{ name: 'a.md.txt', id: 'existing' }] });
+    await f.run();
+    assert.deepEqual(f.searches, ['a.md', 'a.md.txt']);
+    assert.deepEqual(f.posts, []);
+    assert.equal(f.state['a.md'].fileId, 'existing');
+    assert.deepEqual(f.patches, [{ id: 'existing', content: f.content }]);
+  });
+
+  test(`${route}: .txt 側の重複も API 名義を選んで記録する`, async t => {
+    const existing = [
+      { name: 'a.md.txt', id: 'other' },
+      { name: 'a.md.txt', id: 'api', lastModifyingUser: { emailAddress: process.env.GREPORTS_IMPERSONATE || 'seisaku-team@orgiast.jp' } },
+    ];
+    const f = fileSyncFixture(t, route, 'a.md', { existing });
+    await f.run();
+    assert.deepEqual(f.posts, []);
+    assert.deepEqual(f.patches, [{ id: 'api', content: f.content }]);
+    assert.match(f.logs[0], /selected=api ids=other,api/);
+  });
+
+  for (const [name, errors] of [
+    ['a.json', [gwsDenied]], ['a.md', ['500 Internal Server Error']],
+    ['a.md', ['403 Forbidden']], ['a.md', [gwsDenied, gwsDenied]],
+  ]) {
+    test(`${route}: ${name} 作成失敗を残す（${errors.join(' → ')}）`, async t => {
+      const f = fileSyncFixture(t, route, name, { errors });
+      if (route === 'syncOne') {
+        await assert.rejects(f.run, { message: errors.at(-1) });
+      } else {
+        await f.run();
+        assert.deepEqual(f.unuploaded, [{ path: name, reason: '失敗: ' + errors.at(-1) }]);
+      }
+      assert.deepEqual(f.searches, name === 'a.json' ? [name] : [name, name + '.txt']);
+      assert.deepEqual(f.posts.map(p => p.name), [name, name + '.txt'].slice(0, errors.length));
+      assert.deepEqual(f.state, {});
+      assert.deepEqual(f.logs, []);
+      assert.deepEqual(f.patches, []);
+    });
+  }
+}

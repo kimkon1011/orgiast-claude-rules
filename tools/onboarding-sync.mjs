@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { convergeRuleNotices } from './rules-canon.mjs';
 // GitHub 配布正本を CLAUDE.md の専用ブロックへ同期する。hookを壊さないため失敗は握る。
+// rules-canon.mjs は syncRepository の後で動的 import する（repo更新後に新しい版を使うため）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { parseEnvText, readEnvValue, upsertEnvValue } from './env-kv.mjs';
 import { repairEnvBom } from './env-repair.mjs';
@@ -1040,6 +1040,7 @@ async function main() { try {
     const sourcesFile = args.find(x => x.startsWith('--sources-file='))?.slice(15);
     const pc = args.find(x => x.startsWith('--pc='))?.slice(5);
     const only = sourcesFile ? JSON.parse(fs.readFileSync(sourcesFile, 'utf8')) : undefined;
+    const { convergeRuleNotices } = await import(pathToFileURL(path.join(canonicalRepo, 'tools', 'rules-canon.mjs')).href + `?t=${Date.now()}`);
     console.log('[onboarding-sync] ' + JSON.stringify(convergeRuleNotices({ home, repo: canonicalRepo, preview: dryRun, only, pc })));
     return;
   }

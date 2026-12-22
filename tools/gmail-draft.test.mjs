@@ -30,6 +30,47 @@ test('社外宛ての原価入り添付は作成・更新前に停止し、理�
     const report = JSON.parse(result.output[0]); assert.equal(report.errorKind, 'confidential_attachment'); assert.equal(report.attachmentCheck.blocked.length, 1);
   }
 });
+test('社外宛て xlsx は停止し、PDF と理由付き例外は通す。空理由は設定エラー', async () => {
+  for (const [name, extra, expected] of [
+    ['見積.xlsx', [], 2], ['見積.pdf', [], 0], ['見積.xlsx', ['--ack-format', '2026-12-21 お客様が編集用 Excel を依頼'], 0],
+  ]) {
+    let created = 0;
+    const result = await cli([...args, '--attach', name, ...extra, '--json'], {
+      readAttachment: () => Buffer.from(name), attachmentDeps: {
+        extractPdf: () => '御見積書 項目 単価 数量 合計 税込', extractOffice: () => '顧客向け資料',
+      },
+      getToken: async () => 't', fetchImpl: async () => { created++; return response({ id: 'draft', message: { id: 'message' } }); },
+    });
+    assert.equal(result.code, expected);
+    assert.equal(created, expected === 0 ? 1 : 0);
+    const report = JSON.parse(result.output.at(-1));
+    if (name.endsWith('.xlsx') && !extra.length) assert.equal(report.errorKind, 'non_pdf_attachment');
+    if (extra.length) assert.equal(report.formatAck, extra[1]);
+  }
+  const empty = await cli([...args, '--attach', '見積.xlsx', '--ack-format', '  ', '--json']);
+  assert.equal(empty.code, 2); assert.equal(JSON.parse(empty.output[0]).errorKind, 'configuration_error');
+});
+
+test('社外宛て Google Sheets 原本リンクは停止し、Drive file は通す', async () => {
+  const blocked = await cli(['--to', input.to, '--subject', input.subject, '--body', 'https://docs.google.com/spreadsheets/d/abc/edit', '--json']);
+  assert.equal(blocked.code, 2); assert.equal(JSON.parse(blocked.output[0]).errorKind, 'google_doc_link');
+  const allowed = await cli(['--to', input.to, '--subject', input.subject, '--body', 'https://drive.google.com/file/d/abc/view', '--json'], {
+    getToken: async () => 't', fetchImpl: async () => response({ id: 'draft', message: { id: 'message' } }),
+  });
+  assert.equal(allowed.code, 0);
+});
+
+test('--send は実下書きの xlsx 添付名で送信前に停止する', async () => {
+  let sent = 0;
+  const draft = { message: { id: 'message', threadId: 'thread', payload: { headers: [
+    { name: 'To', value: 'customer@example.com' }, { name: 'Subject', value: '見積' },
+  ], parts: [{ filename: '見積.xlsx', body: { attachmentId: 'attachment' } }] } } };
+  const result = await cli(['--send', 'draft', '--json'], { getToken: async () => 't', fetchImpl: async (_url, options = {}) => {
+    if (options.method === 'POST') sent++;
+    return response(draft);
+  } });
+  assert.equal(result.code, 2); assert.equal(sent, 0); assert.equal(JSON.parse(result.output[0]).errorKind, 'non_pdf_attachment');
+});
 test('社内宛ては添付検査の対象外、通常作成の既存 internal_recipient ゲートは維持する', async () => {
   const result = await cli(['--to', 'staff@orgiast.jp', '--subject', '資料', '--body', '本文', '--attach', '資料.txt', '--json'], {
     readAttachment: () => Buffer.from('原価'), attachmentDeps: { extractText: () => { assert.fail('社内宛てを検査しない'); } },
@@ -40,7 +81,7 @@ test('読めない作成添付は理由なしで止まり、理由ありで作�
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-attachment-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   for (const [name, ack, code] of [['broken.xlsx', false, 2], ['broken.xlsx', true, 0], ['photo.png', false, 0]]) {
     let created = 0;
-    const result = await cli([...args, '--attach', name, ...(ack ? ['--ack-attachment', '添付を人が確認した合成テスト'] : []), '--json'], {
+    const result = await cli([...args, '--attach', name, ...(ack ? ['--ack-attachment', '添付を人が確認した合成テスト', '--ack-format', '2026-12-21 お客様が編集用原本を依頼'] : []), '--json'], {
       home, readAttachment: () => Buffer.from('broken'), getToken: async () => 't', fetchImpl: async () => { created++; return response({ id: 'synthetic-draft', message: { id: 'synthetic-message' } }); },
     });
     assert.equal(result.code, code); assert.equal(created, code === 0 ? 1 : 0);
@@ -66,7 +107,7 @@ test('--send の読めない添付は理由ありの場合だけ送信可、503/
   for (const [ack, failureStatus, expected] of [[false, 0, 2], [true, 0, 0], [true, 503, 2], [true, 413, 2]]) {
     let sent = 0;
     const draft = { message: { id: 'synthetic-message', threadId: 'synthetic-thread', payload: { headers: [{ name: 'To', value: 'customer@example.com' }, { name: 'Subject', value: '合成資料' }], parts: [{ filename: 'broken.xlsx', body: { attachmentId: 'synthetic-attachment' } }] } } };
-    const result = await cli(['--send', 'synthetic-draft', ...(ack ? ['--ack-attachment', '人が内容を確認した合成テスト'] : []), '--json'], { getToken: async () => 't', fetchImpl: async url => {
+    const result = await cli(['--send', 'synthetic-draft', ...(ack ? ['--ack-attachment', '人が内容を確認した合成テスト', '--ack-format', '2026-12-21 お客様が編集用原本を依頼'] : []), '--json'], { getToken: async () => 't', fetchImpl: async url => {
       if (url.endsWith('/drafts/send')) { sent++; return response({ id: 'synthetic-sent', threadId: 'synthetic-thread' }); }
       if (url.includes('/attachments/')) return response({ data: Buffer.from('broken').toString('base64url') }, failureStatus || 200);
       return response(draft);
@@ -128,6 +169,22 @@ test('forward CLI は内部宛を拒否せず raw 取得後に下書きを作る
   assert.equal(result.code, 0);
   assert.equal(requests.length, 2);
   assert.equal(JSON.parse(result.output[0]).id, 'forward-draft');
+});
+
+test('forward CLI は社外宛てに元メールの xlsx 添付を転送する前に止める', async () => {
+  const source = Buffer.from([
+    'Subject: source', 'Content-Type: multipart/mixed; boundary="b"', '', '--b',
+    'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name="estimate.xlsx"',
+    'Content-Disposition: attachment; filename="estimate.xlsx"', '', 'data', '--b--',
+  ].join('\r\n')).toString('base64url');
+  let created = 0;
+  const result = await cli(['--forward', 'msg', '--to', 'customer@example.com', '--json'], {
+    fetchMessageRaw: async () => source,
+    getToken: async () => 't',
+    fetchImpl: async () => { created++; return response({ id: 'forward-draft' }); },
+  });
+  assert.equal(result.code, 2); assert.equal(created, 0);
+  assert.equal(JSON.parse(result.output[0]).errorKind, 'non_pdf_attachment');
 });
 
 test('forward は構築後25MB超を too_large で停止する', async () => {

@@ -71231,6 +71231,8 @@ metadata:
 - 対象: 提案書・企画書・見積書・請求書・報告書・仕様書など、相手に読ませる資料すべて
 - スプレッドシートの見積は、顧客向けの書式で PDF 化する（Sheets export の `format=pdf&gid=<見積シート>`、または HTML→`html-to-pdf.mjs`）。社内用の原価列・社内メモが入ったシートは出力しない
 - Google Sheets / Docs / xlsx / pptx のリンクや原本ファイルを、そのまま送らない
+- 見積書は「正式な見積書書式」で PDF にする。正式書式＝見積書テンプレート（御見積書 テンプレート）の「見積」シートの出力、またはそれと同じ項目（御見積書の表題・No（案件ID＋プラン記号）・発行日・宛名「御中／様」・発行者（株式会社オージャスト・住所・TEL・URL）・確認／担当者の押印欄・御見積条件（納品日・支払条件・取引方法・納入場所・有効期限）・金額（税込）・明細（カテゴリ／項目／内容／単価／数量／単位／小計）・小計／消費税／合計・備考）を持つ PDF。自作の比較表や Excel のシートをそのまま見積として送らない
+- `tools/gmail-draft.mjs` は社外宛ての Office/CSV 原本添付と Google ドキュメント類の原本リンクを止める（errorKind `non_pdf_attachment` / `google_doc_link`）。お客様が原本を明示的に求めた時だけ `--ack-format "<理由>"`
 - 下書き作成時に添付を確認する（`gmail-search.mjs --query "in:drafts to:<宛先> has:attachment filename:pdf"`）
 <!-- end-rule-block -->
 
@@ -71238,6 +71240,7 @@ metadata:
 <!-- rule-block:adb5237a4fa2b325 -->
 **Why:** 新興機械工業様（270621SIN）への送付で、提案書だけ PDF 添付にし、見積は提案書内のページで済ませようとした。kim から「見積は pdf で。毎回送る資料は pdf にするようにして」と指示された。
 **How to apply:** 社外メールの下書きを作る前に、送る資料を全部 PDF にそろえる。見積シートが他案件のひな形のまま等で使えない場合は、HTML で顧客向け見積書を組んで PDF 化する。関連 [[reference-seisaku-team-gmail-draft-route]] [[feedback-booth-proposal-show-second-time-price]]
+**再発（2026-12-21）:** コーセーフーズ様（270101KOF）宛ての下書きに御見積書を .xlsx のまま添付して作成した。kim「見積が正式なものじゃないしエクセルになってる。PDFにして。ルール化して徹底して」。ルールだけで止める仕組みが無かったため、gmail-draft.mjs にゲートを追加した。
 <!-- end-rule-block -->
 
 

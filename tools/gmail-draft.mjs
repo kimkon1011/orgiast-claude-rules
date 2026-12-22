@@ -9,12 +9,12 @@ import { gwsFetch, GWS_MARKER } from './lib/gws-proxy.mjs';
  *   node tools/gmail-draft.mjs --check [--user <addr>] [--json]
  *   node tools/gmail-draft.mjs --update <draftId> --to <addr> [--cc <addr>] --subject <件名> --body-file <path> [--user <addr>] [--json]
  *   --update は本文・宛先・件名（添付を含むメッセージ全体）を置換。作成と同じ宛先/CC規則と本文送信ガードを適用。
- *   node tools/gmail-draft.mjs --send <draftId> [--user <addr>] [--booth] [--ack-consistency <理由>] [--ack-attachment <理由>] [--json]
- *   node tools/gmail-draft.mjs --forward <messageId> --to <addr> [--cc <addr>] [--body <前置き> | --body-file <path>] [--user <addr>] [--from <addr>] [--booth] [--dry-run] [--json]
+ *   node tools/gmail-draft.mjs --send <draftId> [--user <addr>] [--booth] [--ack-consistency <理由>] [--ack-attachment <理由>] [--ack-format <顧客依頼の要約と日付>] [--json]
+ *   node tools/gmail-draft.mjs --forward <messageId> --to <addr> [--cc <addr>] [--body <前置き> | --body-file <path>] [--user <addr>] [--from <addr>] [--booth] [--ack-format <顧客依頼の要約と日付>] [--dry-run] [--json]
  *   返信作成: --thread-id <threadId>（返信先ヘッダ・省略時の件名を自動取得）
  *   node tools/gmail-draft.mjs --delete <draftId> [--user <addr>] [--json]
  *   node tools/gmail-draft.mjs --to <addr> [--cc <addr>] --subject <件名>
- *     (--body <本文> | --body-file <path>) [--attach <path>]... [--ack-attachment <理由>] [--thread-id <threadId>] [--user <addr>] [--from <addr>] [--booth] [--dry-run] [--json]
+ *     (--body <本文> | --body-file <path>) [--attach <path>]... [--ack-attachment <理由>] [--ack-format <顧客依頼の要約と日付>] [--thread-id <threadId>] [--user <addr>] [--from <addr>] [--booth] [--dry-run] [--json]
  *   --from は From ヘッダのみ差し替え（DWD の sub は --user のまま）。orgiast.jp ドメインのみ許可。
  *   宛先は裸のメールアドレス（複数はカンマ区切り、またはオプションを反復）。
  *   --check はトークン取得だけ。--send はスレッド全体との整合性を自動検査する。
@@ -47,6 +47,7 @@ import { parseTemaRecord } from './lib/tema-check.mjs';
 import { registerCard } from './lib/approval-cards.mjs';
 import { checkAttachments, loadConfig as loadAttachmentConfig } from './lib/confidential-attachment.mjs';
 import { fetchAttachments, hasExternalRecipient, decodeMimeSubject } from './lib/confidential-attachment-gmail.mjs';
+import { checkExternalAttachmentFormat } from './lib/external-attachment-format.mjs';
 
 const BOOTH_CC = 'satou@orgiast.jp';
 const INVOICE_CC = 'keiri2@orgiast.jp';
@@ -368,7 +369,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
     if (['--check', '--json', '--dry-run', '--booth'].includes(name)) { args[name.slice(2)] = true; continue; }
-    if (!['--to', '--cc', '--subject', '--body', '--body-file', '--user', '--from', '--update', '--delete', '--send', '--forward', '--thread-id', '--in-reply-to', '--attach', '--ack-consistency', '--ack-attachment', '--allow-repeat', '--tema-record'].includes(name) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw configError();
+    if (!['--to', '--cc', '--subject', '--body', '--body-file', '--user', '--from', '--update', '--delete', '--send', '--forward', '--thread-id', '--in-reply-to', '--attach', '--ack-consistency', '--ack-attachment', '--ack-format', '--allow-repeat', '--tema-record'].includes(name) || i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw configError();
     const field = name.slice(2);
     const value = argv[++i];
     if (field === 'to' || field === 'cc' || field === 'attach') (args[field] ??= []).push(value);
@@ -386,7 +387,8 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
   let action = argv.includes('--send') ? 'send' : argv.includes('--forward') ? 'forward' : argv.includes('--delete') ? 'delete' : argv.includes('--check') ? 'check' : argv.includes('--dry-run') ? 'dry-run' : argv.includes('--update') ? 'update-draft' : 'create-draft';
   let deletionId;
   let attachmentCheck;
-  const emit = (report, human) => stdout(jsonMode ? JSON.stringify({ action, user, ...(fromAddr !== user ? { from: fromAddr } : {}), ...(attachmentCheck ? { attachmentCheck } : {}), ...report }) : human);
+  let formatAck;
+  const emit = (report, human) => stdout(jsonMode ? JSON.stringify({ action, user, ...(fromAddr !== user ? { from: fromAddr } : {}), ...(attachmentCheck ? { attachmentCheck } : {}), ...(formatAck ? { formatAck } : {}), ...report }) : human);
   try {
     const args = parseArgs(argv);
     if (Object.hasOwn(args, 'update') && (
@@ -395,6 +397,17 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       !Object.hasOwn(args, 'subject')
     )) throw configError();
     if (Object.hasOwn(args, 'ack-attachment') && !args['ack-attachment'].trim()) throw configError();
+    if (Object.hasOwn(args, 'ack-format') && !args['ack-format'].trim()) throw configError();
+    formatAck = args['ack-format'];
+    const inspectFormat = ({ recipients, attachmentNames = [], bodyText = '' }) => {
+      const result = checkExternalAttachmentFormat({ recipients, attachmentNames, bodyText });
+      if (result.ok || formatAck) return true;
+      const attachmentBlocked = result.blockedAttachments.length > 0;
+      const targets = attachmentBlocked ? result.blockedAttachments : result.blockedLinks;
+      emit({ ok: false, errorKind: attachmentBlocked ? 'non_pdf_attachment' : 'google_doc_link', ...result },
+        `社外宛ての資料は PDF にして添付してください（正式な見積書は見積書書式で PDF 化）。対象: ${targets.join('、')}`);
+      return false;
+    };
     const inspectAttachments = async attachments => {
       attachmentCheck = await checkAttachments(attachments, { config: deps.attachmentConfig ?? loadAttachmentConfig(), deps: deps.attachmentDeps });
       if (attachmentCheck.blocked.length) { emit({ ok: false, errorKind: 'confidential_attachment', blocked: attachmentCheck.blocked }, '社外宛ての添付に社内情報を検出しました。添付を差し替えてください。'); return false; }
@@ -426,6 +439,9 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       const originalSource = Buffer.from(originalRaw, 'base64url').toString('utf8');
       const originalHeaderEnd = originalSource.search(/\r?\n\r?\n/u);
       const originalSubject = decodeHeader(parseHeaders(originalHeaderEnd < 0 ? originalSource : originalSource.slice(0, originalHeaderEnd)).get('subject') ?? '');
+      const forwardedAttachmentNames = [...originalSource.matchAll(/(?:filename|name)\s*=\s*(?:"([^"]+)"|([^;\r\n]+))/giu)]
+        .map(match => decodeHeader((match[1] ?? match[2]).trim()));
+      if (!inspectFormat({ recipients: { to: args.to, cc: args.cc }, attachmentNames: forwardedAttachmentNames, bodyText: preface })) return 2;
       const boothCc = applyBoothCc({ to: args.to, cc: args.cc, body: `${preface}\n${originalSource}`, booth: args.booth });
       const invoiceCc = applyInvoiceCc({ to: args.to, cc: boothCc.cc, subject: originalSubject, body: preface });
       const raw = buildForwardRaw({ from: fromAddr, to: args.to, cc: invoiceCc.cc, preface, messageId: args.forward, originalRaw });
@@ -476,6 +492,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
         && sendRecipients.every(address => !isInternal(address, (deps.loadLedger ?? loadLedger)()));
       const draftSubject = draftHeader('subject').join(' ');
       // 整合性検査の直後・CC 検査の前に、実際の下書きの添付を取り直す。
+      if (!inspectFormat({ recipients: { to: draftHeader('to'), cc: draftHeader('cc'), bcc: draftHeader('bcc') }, attachmentNames: draftAttachmentNames(draft?.message?.payload), bodyText: draftText })) return 2;
       if (decodeMimeSubject(draftSubject).startsWith((deps.attachmentConfig ?? loadAttachmentConfig()).subjectPrefix)) {
         emit({ ok: false, errorKind: 'confidential_subject_marked' }, '送信禁止の印がある下書きは送信できません。'); return 2;
       }
@@ -557,7 +574,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       return 0;
     }
     if (Object.hasOwn(args, 'delete')) {
-      if (['check', 'to', 'cc', 'subject', 'body', 'body-file', 'dry-run', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency', 'ack-attachment'].some(k => Object.hasOwn(args, k))) throw configError();
+      if (['check', 'to', 'cc', 'subject', 'body', 'body-file', 'dry-run', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency', 'ack-attachment', 'ack-format'].some(k => Object.hasOwn(args, k))) throw configError();
       const result = await deleteDraft({ user, id: args.delete, fetchImpl,
         getToken: deps.getToken ?? (options => mintToken({ ...options, keyPath: DEFAULT_KEY })),
       });
@@ -567,7 +584,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
       return 0;
     }
     if (args.check) {
-      if (['to', 'cc', 'subject', 'body', 'body-file', 'dry-run', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency', 'ack-attachment'].some(k => Object.hasOwn(args, k))) throw configError();
+      if (['to', 'cc', 'subject', 'body', 'body-file', 'dry-run', 'thread-id', 'in-reply-to', 'attach', 'ack-consistency', 'ack-attachment', 'ack-format'].some(k => Object.hasOwn(args, k))) throw configError();
       const results = await probeScopes({ user, keyPath: DEFAULT_KEY, scopes: SCOPES, mintToken, fetchImpl });
       const failed = results.filter(r => !r.ok);
       emit({ ok: !failed.length, results, ...(failed.length ? { errorKind: failed[0].errorKind } : {}) },
@@ -582,6 +599,7 @@ export async function runCli({ argv = process.argv.slice(2), deps = {} } = {}) {
     }
     if (args['thread-id'] !== undefined && !/^[A-Za-z0-9_-]+$/u.test(args['thread-id'])) throw configError();
     const attachments = (args.attach ?? []).map(file => { try { return { name: path.basename(file), data: (deps.readAttachment ?? fs.readFileSync)(file) }; } catch { throw configError(); } });
+    if (!inspectFormat({ recipients: { to: args.to, cc: args.cc }, attachmentNames: attachments.map(file => file.name), bodyText: body })) return 2;
     if (attachments.length && hasExternalRecipient({ to: args.to, cc: args.cc }, (deps.loadLedger ?? loadLedger)()) && !await inspectAttachments(attachments)) return 2;
     const boothCc = applyBoothCc({ to: args.to, cc: args.cc, subject: args.subject ?? '', body, booth: args.booth });
     const invoiceCc = applyInvoiceCc({ to: args.to, cc: boothCc.cc, subject: args.subject ?? '', body, attachments: attachments.map(file => file.name) });

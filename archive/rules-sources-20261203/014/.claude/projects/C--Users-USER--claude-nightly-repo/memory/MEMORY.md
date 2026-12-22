@@ -1,0 +1,2 @@
+- [再依頼の指示は gb-reports/codex-*.md にある](feedback-grobo-redispatch-instructions-in-gb-reports.md) — 「下記に明記」で本文が空でも止めない（2026-11-30）
+- [gws プロキシ経由の Drive 書き込み 403 は memoryserve の許可リスト](project-gws-proxy-drive-write-403.md) — フォルダ作成と上書きが未許可。鍵の不一致ではない（2026-11-30）

@@ -5,6 +5,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/session-start-rules.mjs\"",
+        "timeout": 90
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/shared-memory-context.mjs\"",
         "timeout": 5
       },
@@ -208,6 +214,18 @@
         "type": "command",
         "command": "node \"${repo}/tools/knowledge-guard.mjs\" --session-start",
         "timeout": 6
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/rules-master-context.mjs\"",
+        "timeout": 10
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/open-work-shared-context.mjs\"",
+        "timeout": 15
       }
     ],
     "UserPromptSubmit": [
@@ -383,6 +401,18 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/grobo-exec-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "type": "command",
+        "command": "node \"${repo}/tools/rules-write-gate.mjs\"",
+        "timeout": 5
+      },
+      {
         "matcher": "SendUserFile|mcp__claude_ai_Google_Drive(?:_\\d+)?__create_file|Bash|PowerShell",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/pdf-deliverable-visual-gate.mjs\"",
@@ -499,7 +529,19 @@
       {
         "matcher": "Bash|PowerShell",
         "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/tema-check-gate.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/outbound-claim-evidence-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/oneoff-send-gate.mjs\"",
         "timeout": 15
       },
       {
@@ -530,6 +572,12 @@
         "matcher": "Bash",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/bash-cd-chain-guard.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/vercel-deploy-target-guard.mjs\"",
         "timeout": 15
       },
       {
@@ -656,6 +704,7 @@
       }
     ],
     "Stop": [
+      { "matcher": "*", "type": "command", "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/claim-gate-stop.mjs\"", "timeout": 15 },
       {
         "matcher": "*",
         "type": "command",
@@ -698,6 +747,12 @@
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/auto-progress-ledger.mjs\"",
         "timeout": 15
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/approval-waiting-feed.mjs\" --hook",
+        "timeout": 10
       },
       {
         "matcher": "*",

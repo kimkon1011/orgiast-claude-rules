@@ -16,6 +16,7 @@ export const transcriptPath = (file, session) => typeof file === 'string' && pat
 export function journalPrompt(input, { home = journalHome(), now = new Date() } = {}) {
   const { session_id: session, prompt } = input;
   if (!validId(session) || typeof prompt !== 'string' || !prompt) return;
+  if (input.scheduledWake === true || prompt.startsWith('<<autonomous-loop') || prompt.startsWith('/loop')) return;
   try {
     if (resolveFleetLabel(home) !== 'kim-PC' && !isKimOperated(home)) return;
     const at = now.toISOString();

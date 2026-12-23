@@ -34,7 +34,7 @@ function save(tx, row) {
   }
   const normalized = normalizeRow({ ...row, updatedAt: nextUpdatedAt(tx) });
   if (normalized.missingRequired) throw new Error(normalized.missingRequiredLabel);
-  for (const key of ['business','tier','usage','runPc','emergency','emergencyOwner','rulesUsed','sourcesUsed','fromVoice','rulesVersion','rulesWarning','history','caseId','topicName','alternate']) {
+  for (const key of ['attachments','business','tier','usage','runPc','emergency','emergencyOwner','rulesUsed','sourcesUsed','fromVoice','rulesVersion','rulesWarning','history','caseId','topicName','alternate']) {
     if (Object.hasOwn(row,key)) normalized[key] = row[key];
   }
   tx.put('rows', normalized.id, normalized);
@@ -76,14 +76,20 @@ export function appendTicket(tx, id, text, classification, receivedAt) {
   const row = ticket(tx, id);
   if (!text?.trim()) throw new Error('追記の原文が必要です');
   record(row, 'owner', 'append', text, receivedAt);
+  row.task += '\n\n【追記】\n' + text;
+  if (classification.conditions.length) row.doneWhen += '、' + classification.conditions.join('、');
+  deadline(row, classification, receivedAt);
+  return reopenTicket(tx, row);
+}
+
+// アルバムの続きも作業権を更新する。本文のない追記は履歴に増やさない。
+export function reopenTicket(tx, row) {
+  const { id } = row;
   row.caseName = row.topicName || row.caseName;
   delete row.alternate;
   row.business ??= business().id;
   row.ownerPc ||= business(row.business).pc;
   row.runPc = row.emergency = row.emergencyOwner = null;
-  row.task += '\n\n【追記】\n' + text;
-  if (classification.conditions.length) row.doneWhen += '、' + classification.conditions.join('、');
-  deadline(row, classification, receivedAt);
   resolveWait(tx, id, '追記を受け取りました。前の確認は取り消しました');
   tx.remove('decisions', id);
   tx.remove('leases', id);

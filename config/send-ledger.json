@@ -1,0 +1,20 @@
+{
+  "folderName": "send-ledger",
+  "hostPC": "014",
+  "fallbackHosts": ["000"],
+  "hostStaleMinutes": 180,
+  "aiSendLogs": ["~/.claude/reply-queue/beeper-send-log.jsonl", "~/.claude/logs/beeper-gateway.jsonl"],
+  "unsentAlertMinutes": 60,
+  "stallMinutes": 30,
+  "repeatAlertHours": 3,
+  "maxKimPostsPerItem": 3,
+  "quietHours": { "start": "23:00", "end": "07:00" },
+  "executorLadder": ["014", "fuwa"],
+  "mailboxes": ["seisaku-team@orgiast.jp", "kim@orgiast.jp"],
+  "llmProvider": "deepseek",
+  "llm2Provider": "mistral",
+  "dailyLlmBudget": 100,
+  "approvalMaxAgeHours": 24,
+  "scan": { "pageSize": 100, "maxPages": 10, "maxPagesForApproval": 200, "lookbackHours": 12, "shownLimit": 30, "batchSize": 8 },
+  "readbackMax": 100
+}

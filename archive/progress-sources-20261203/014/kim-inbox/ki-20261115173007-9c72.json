@@ -1,0 +1,32 @@
+{
+  "id": "ki-20261115173007-9c72",
+  "createdAt": "2026-11-15T17:30:07.532Z",
+  "progressAt": "2026-12-02T19:00:02.438Z",
+  "dedupeKey": "auto-progress-periodic:DELL:USER:ebc1a093-7827-4391-9022-e459b8a64ac5:自動登録: quota-sweep ループ（X-0007）の待機期限後の再開",
+  "repeatCount": 129,
+  "lastAt": "2026-12-02T19:00:02.438Z",
+  "kind": "info",
+  "source": "auto-progress-periodic",
+  "from": "DELL",
+  "text": "【014DELL（DELL）・seisaku-team@orgiast.jp の Claude Code】プロジェクト: quota-sweep-repo ／ セッションの目的: [headless:quota-sweep] Follow .loop/quota-sweep-cl… ／ 作業ID: ebc1a093\n自動進行の進捗: 自動登録: quota-sweep ループ（X-0007）の待機期限後の再開（止まっている（再開上限））\nClaude の次の手: このセッションの未完了の約束（この後の自動進行の行）を進め、結果を kim に報告する\n確認結果: まだ判定できていません\n再開状況: 自動再開は廃止（config/auto-resume.json）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "6c1b0fff7ebf14d15e31f5e0e797fc8ae8ca4275840665e158bfd873907f6a3f",
+    "count": 1,
+    "lastAt": "2026-11-20T11:27:25.618Z",
+    "sessions": {
+      "ad213437-05c1-4bf0-97f2-37058dd6f734": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T11:27:25.618Z"
+      }
+    }
+  }
+}

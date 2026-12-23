@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261118052335-5d7f",
+  "createdAt": "2026-11-18T05:23:35.010Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-18T05:23:35.010Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "サイト英語化の進捗です。rebooth.co.jp の英語版202ファイルを本番の /en/ に置きました（検索エンジンに載らない設定）。/en/ と /en/company/ が正常に表示され、英語ページであることと検索結果に出さない設定を確認しました。www.orgiast.jp はまだ翻訳していない81件があるため配置を止めました。再翻訳と全375ページの生成を再開します。",
+  "status": "seen",
+  "shownSessions": [
+    "98d079c8-e0f3-4b70-b435-b06156e622e7",
+    "0190cb23-c820-4bea-8018-cd97486c507b"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-18T06:11:32.619Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

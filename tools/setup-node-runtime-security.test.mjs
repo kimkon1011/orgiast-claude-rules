@@ -26,7 +26,8 @@ async function fixture(t, options = {}) {
   const desktop = path.join(root, "OneDrive 日本語 O'Brien", 'Desktop');
   const launcher = path.join(desktop, 'Node更新-test user.cmd');
   const io = {
-    platform: 'win32', arch: 'x64', home: root, temp: root, account: 'test user', fs,
+    platform: 'win32', arch: 'x64', home: root, temp: root, account: 'test user',
+    env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'CI' && k !== 'GITHUB_ACTIONS')), ...(options.env || {}) }, fs,
     wslInstalled: () => true, msiBusy: () => false,
     now: () => now,
     sleep: async (ms) => { sleeps.push(ms); now += ms; },
@@ -299,11 +300,14 @@ function Start-Process {
 
 test('setup integration emits exactly one runtime result, skips verify and custom manifests', async (t) => {
   // Execute the real setup CLI with only unrelated side-effect modules replaced in an isolated tree.
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'setup-runtime-integration-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'setup-runtime-integration-'));
+  const root = path.join(base, 'tools');
+  t.after(() => fs.rm(base, { recursive: true, force: true }));
+  await fs.mkdir(root);
   await fs.mkdir(path.join(root, 'lib'));
   await fs.copyFile(new URL('./setup.mjs', import.meta.url), path.join(root, 'setup.mjs'));
   await fs.copyFile(new URL('./lib/setup-converge-lock.mjs', import.meta.url), path.join(root, 'lib', 'setup-converge-lock.mjs'));
+  await fs.copyFile(new URL('./lib/task-path-guard.mjs', import.meta.url), path.join(root, 'lib', 'task-path-guard.mjs'));
   for (const name of ['hook-dispatch-registry.mjs', 'gate-contracts.mjs']) {
     await fs.copyFile(new URL(`./${name}`, import.meta.url), path.join(root, name));
   }
@@ -314,7 +318,9 @@ test('setup integration emits exactly one runtime result, skips verify and custo
     'lib/fleet-label.mjs': 'export const resolveFleetLabel = () => "test";',
     'register-fleet-mail.mjs': 'export const fleetHubNeedsConfiguration = () => false;',
 	    'setup-nightly-reload.mjs': 'export const convergeNightlyReload = () => ({status: "OK", checked: true, repaired: false, description: "VS Code night restart"});',
+    'setup-dangling-token-optimizer.mjs': 'export const inspectDanglingTokenOptimizer = () => ({status: "ok", reason: "no-references"});',
     'setup-deadline-watch.mjs': 'export const convergeDeadlineTasks = () => ({status: "NOTICE", checked: true, repaired: false, description: "Deadline tasks"});',
+    'setup-usage-beat.mjs': 'export const convergeUsageBeat = () => ({status: "NOTICE", checked: true, repaired: false, description: "usage-beat task"});',
     'allow-rules.mjs': 'export const convergeAllowRules = () => false;',
     'mobile-standby.mjs': 'export const convergeMobileStandby = () => ({ok: true, lines: []});',
     'register-hooks.mjs': '',
@@ -330,6 +336,30 @@ test('setup integration emits exactly one runtime result, skips verify and custo
   assert.equal(JSON.parse(run(['--converge', '--json'])).items.find((item) => item.id === 'node-runtime-security').status, 'OK');
   assert.doesNotMatch(run(['--verify']), /node-runtime-security|task-hidden-actions/);
   assert.doesNotMatch(run(['--converge', '--manifest', path.join(root, 'setup-manifest.json')]), /node-runtime-security|task-hidden-actions/);
+});
+
+test('CI=true では MSI/WSL 更新をスキップし NOTICE を返す', async (t) => {
+  const f = await fixture(t, { env: { CI: 'true' } });
+  const result = await convergeNodeRuntimeSecurity(f.io);
+  assert.equal(result.status, 'NOTICE');
+  assert.equal(result.checked, true);
+  assert.equal(result.repaired, false);
+  assert.match(result.description, /CI 環境/);
+  assert.equal(f.downloads.length, 0);
+  assert.equal(f.calls.some((call) => /msiexec|wsl/.test(call.file)), false);
+  assert.equal(f.launches, 0);
+});
+
+test('GITHUB_ACTIONS=true でも MSI/WSL 更新をスキップし NOTICE を返す', async (t) => {
+  const f = await fixture(t, { env: { GITHUB_ACTIONS: 'true' } });
+  const result = await convergeNodeRuntimeSecurity(f.io);
+  assert.equal(result.status, 'NOTICE');
+  assert.equal(result.checked, true);
+  assert.equal(result.repaired, false);
+  assert.match(result.description, /CI 環境/);
+  assert.equal(f.downloads.length, 0);
+  assert.equal(f.calls.some((call) => /msiexec|wsl/.test(call.file)), false);
+  assert.equal(f.launches, 0);
 });
 
 const lockPath = f => path.join(f.root, '.claude', 'state', 'node-runtime-security.lock');

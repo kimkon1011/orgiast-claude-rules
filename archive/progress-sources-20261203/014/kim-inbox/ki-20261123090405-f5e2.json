@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261123090405-f5e2",
+  "createdAt": "2026-11-23T09:04:05.194Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T09:04:05.194Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-23T09:04:05.194Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "毎日の自動準備の中で、壊れた設定を直す仕組みから、秘密の値になりそうなものを外しました。\n対象: 政策メールを送るための道具（割り当てられた秘密の値）\nローカルファイルは変更していません。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

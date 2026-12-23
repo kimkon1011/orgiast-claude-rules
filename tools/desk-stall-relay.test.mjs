@@ -1,0 +1,276 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { run, body, desk, preflight } from './desk-stall-relay.mjs';
+import { judge as delegation } from './delegation-prompt-check.mjs';
+import { judge as claims } from './unverified-claim-check.mjs';
+import { loadRoutes } from './lib/human-ask.mjs';
+
+const row=(pc='008',reason='応答なし',sinceMinutes=15)=>({pc,reason,sinceMinutes,lastSeenAt:Date.UTC(2026,11,23,1)});
+const secret='sk-'+'a'.repeat(24);
+const email='fake@example.invalid';
+function fixture(t) {
+  const home=fs.mkdtempSync(join(tmpdir(),'relay-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const start=Date.UTC(2026,11,23,2);
+  const f={rows:[row()],messages:[],notes:[],recoveries:[],lines:[],time:start,reads:0};
+  const options={home,chatID:'test',routesConfig:{aiChats:['test']},now:()=>f.time,
+    io:{stalls:async()=>f.rows,recover:async pc=>{ f.recoveries.push(pc); return {exitCode:3}; }},
+    online:async()=>true,check:async()=>null,
+    send:async (id,text)=>{ assert.equal(id,'test'); f.messages.push(text); return {pendingMessageID:'123'}; },
+    read:async()=>{ f.reads++; return {items:[{id:'123',text:f.messages.at(-1),isSender:true}]}; },
+    kim:async(_,text)=>{ f.notes.push(text); },print:s=>f.lines.push(s)};
+  const file=join(home,'.claude/state/desk-stall-relay/state.json');
+  return Object.assign(f,{home,options,file,state:()=>JSON.parse(fs.readFileSync(file,'utf8')),
+    tick:(minutes=0,override={})=>{f.time=start+minutes*60000; return run({...options,...override});}});
+}
+
+test('除外理由と14分、15分の境界',async t=>{
+  const f=fixture(t);
+  f.rows=[row('001','準備中'),row('002','未導入',null),row('003','使用量の調整中'),row('004','応答なし',14)];
+  await f.tick();
+  assert.deepEqual(f.messages,[]);
+  f.rows.push(row());
+  assert.equal(await f.tick(5),0);
+  assert.deepEqual(f.recoveries,['008']);
+  assert.equal(f.messages.length,1);
+  assert.equal(f.state().pcs['008'].lastMessageId,'123');
+});
+
+for (const state of ['healthy','fixed']) test(state+' は予備の写しの出力でも渡さない',async t=>{
+  const f=fixture(t);
+  f.options.io.recover=async()=>({state:'done',exitCode:0,output:'復旧ツール: 予備の写し\n'+JSON.stringify({state})});
+  await f.tick();
+  assert.equal(f.messages.length,0);
+  f.rows=[];
+  await f.tick(5);
+  assert.deepEqual(f.state().pcs,{});
+});
+
+test('受け取りなしとログイン切れをまとめ、注意文を重複させない',async t=>{
+  const f=fixture(t);
+  f.rows.push(row('000','ログイン切れ',1));
+  await f.tick();
+  assert.deepEqual(f.recoveries,['008']);
+  assert.equal(f.messages.length,1);
+  const [text]=f.messages;
+  for(const token of ['【依頼】','お願い: 008','お願い: ログイン切れです','お願い以外の操作','--json','止まっているPC: 000','■ 調べものが必要になったとき'])
+    assert.equal(text.split(token).length,2);
+  assert.match(text,/2026-12-23 10:00:00 日本時間/);
+  assert.match(text,/nightly-repo/);
+});
+
+test('60分間隔で3通まで。30分で通知し、復旧後は新規に扱う',async t=>{
+  const f=fixture(t);
+  for(const [minute,count,notes] of [[0,1,0],[29,1,0],[30,1,1],[59,1,1],[60,2,1],[119,2,1],[120,3,1],[240,3,1]]) {
+    await f.tick(minute);
+    assert.equal(f.messages.length,count);
+    assert.equal(f.notes.length,notes);
+  }
+  assert.equal(f.recoveries.length,1);
+  f.rows=[];
+  await f.tick(250);
+  assert.match(f.lines.at(-1),/復旧/);
+  assert.deepEqual(f.state().pcs,{});
+  f.rows=[row()];
+  await f.tick(255);
+  assert.equal(f.messages.length,4);
+  assert.equal(f.recoveries.length,2);
+  assert.equal(f.notes.length,1);
+});
+
+test('処理中の命令は次の回に同じIDで照会し、受け取りなしで渡す',async t=>{
+  const f=fixture(t);
+  const calls=[];
+  f.options.io.recover=async(pc,id)=>{calls.push(id);return id ? {state:'noack'} : {id:'abc',state:'queued',exitCode:5};};
+  await f.tick();
+  assert.equal(f.messages.length,0);
+  await f.tick(5);
+  assert.deepEqual(calls,[undefined,'abc']);
+  assert.equal(f.messages.length,1);
+});
+
+test('未登録の宛先は2、BeeperのないPCは0',async t=>{
+  const f=fixture(t);
+  assert.equal(await f.tick(0,{routesConfig:{aiChats:[]}}),2);
+  assert.deepEqual(f.recoveries,['008']);
+  assert.equal(f.reads,0);
+  assert.equal(await f.tick(5,{online:async()=>false}),0);
+  assert.match(f.lines.at(-1),/このPCは送信役ではない/);
+  assert.deepEqual(f.messages,[]);
+});
+
+test('検査拒否は4。3回連続で1回通知し、合格後に配信',async t=>{
+  const f=fixture(t);
+  for(let i=0;i<4;i++) {
+    assert.equal(await f.tick(i*5,{check:async()=>'照合で停止'}),4);
+    assert.equal(f.notes.length,Number(i>=2));
+  }
+  assert.equal(f.messages.length,0);
+  assert.equal(await f.tick(20),0);
+  assert.equal(f.messages.length,1);
+  assert.equal(f.recoveries.length,1);
+});
+
+test('固定文は根拠と委任文の検査に通る。照合が不合格なら止まり、合格印を作らない',async t=>{
+  const f=fixture(t);
+  const routesConfig=loadRoutes();
+  // 1台・2台（応答なし＋ログイン切れ）のどちらの本文も、既存の検査をそのまま通る
+  for (const rows of [f.rows,[...f.rows,row('000','ログイン切れ',1)]]) {
+    const text=body(rows);
+    assert.equal(claims(text).verdict,'pass');
+    assert.equal(delegation(text).verdict,'pass');
+  }
+  const text=body(f.rows);
+  const args={home:f.home,chatID:routesConfig.aiChats[0],routesConfig,text,signal:new AbortController().signal};
+  assert.match(await preflight(args,async()=>({ok:false})),/送信前照合/);
+  assert.deepEqual(fs.readdirSync(f.home),[]);
+});
+
+test('読み戻せない、別人、過去の同文はいずれも未確認で再送しない',async t=>{
+  for(const kind of ['error','other','old']) {
+    const f=fixture(t);
+    f.options.read=async()=>{
+      if(kind==='error') throw Error(secret);
+      return {items:[{text:f.messages[0],isSender:kind==='old',timestamp:1,id:'old'}]};
+    };
+    await f.tick();
+    assert.match(f.lines[0],/未確認/);
+    await f.tick(70);
+    assert.equal(f.messages.length,1);
+    assert.equal(f.notes.length,1);
+  }
+});
+
+test('一覧取得失敗は記録を閉じず、連続3回で1件だけ通知する',async t=>{
+  const f=fixture(t);
+  await f.tick();
+  f.rows={};
+  for(let i=1;i<=4;i++) {
+    assert.equal(await f.tick(i*5),1);
+    assert.equal(f.notes.length,Number(i>=3));
+  }
+  assert.equal(f.state().pcs['008'].relayCount,1);
+  assert.equal(f.messages.length,1);
+  f.rows=[];
+  await f.tick(25);
+  assert.equal(f.state().listError,undefined);
+});
+
+test('秘密やメールを含む窓口のデータや例外を記録しない。ログと標準出力は一致',async t=>{
+  const f=fixture(t);
+  f.rows[0].version=email+secret;
+  f.options.io.recover=async()=>{throw Error(secret+email);};
+  await f.tick();
+  f.rows=[row(email+secret)];
+  assert.equal(await f.tick(5),1);
+  const logs=fs.readFileSync(join(f.home,'.claude/logs/desk-stall-relay-2026-12-23.log'),'utf8');
+  assert.equal(logs,f.lines.join('\n')+'\n');
+  for(const value of [logs,JSON.stringify(f.state()),...f.messages]) {
+    assert.ok(!value.includes(secret) && !value.includes(email));
+  }
+});
+
+test('dry-run は本文だけを予告し、外部書き込みも状態変更もしない',async t=>{
+  const f=fixture(t);
+  await f.tick(0,{dryRun:true});
+  assert.equal(JSON.parse(f.lines[0]).body,body(f.rows));
+  assert.deepEqual(fs.readdirSync(f.home),[]);
+  assert.deepEqual([...f.messages,...f.recoveries,...f.notes],[]);
+});
+
+test('仮想時計で60秒以内に終了し、遅れて一覧が返っても送らない',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(t);
+  const pending=Promise.withResolvers();
+  f.options.io.stalls=()=>pending.promise;
+  const result=f.tick();
+  t.mock.timers.tick(58000);
+  assert.equal(await result,1);
+  pending.resolve(f.rows);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(f.lines[0],/制限時間超過/);
+  assert.equal(f.messages.length,0);
+});
+
+test('代替CLIでenv読み込み、終了コードと非JSONを確認',async t=>{
+  const f=fixture(t);
+  const dir=join(f.home,'fake');
+  fs.mkdirSync(join(dir,'runner'),{recursive:true});
+  fs.mkdirSync(join(f.home,'.claude'));
+  fs.writeFileSync(join(f.home,'.claude/telegram-desk-runner.env'),'RUNNER_SECRET=fixture\nWORKER_URL=https://example.invalid\nRUNNER_PC=000');
+  const file=join(dir,'runner/cmd.mjs');
+  fs.writeFileSync(file,`if(process.env.RUNNER_SECRET!=='fixture'||process.env.RUNNER_PC!=='000'||!process.env.WORKER_URL||process.argv.slice(2).join(' ')!=='stalls --json') process.exit(1); console.log('[]');`);
+  const io=desk(f.home,{DESK_RUNNER_DIR:dir});
+  assert.deepEqual(await io.stalls(),[]);
+  for(const src of ["console.log('[]');process.exitCode=2","console.log('bad')"]) {
+    fs.writeFileSync(file,src);
+    await assert.rejects(io.stalls());
+  }
+});
+
+test('一覧失敗が続いた後のdry-runは通知もファイル更新もしない',async t=>{
+  const f=fixture(t);
+  f.rows=null;
+  await f.tick();
+  await f.tick(5);
+  const before=fs.readFileSync(f.file,'utf8');
+  assert.equal(await f.tick(10,{dryRun:true}),1);
+  assert.equal(fs.readFileSync(f.file,'utf8'),before);
+  assert.equal(f.notes.length,0);
+});
+
+test('APIで明示的に拒否されたら送信回数を戻し、次回再検査する',async t=>{
+  const f=fixture(t);
+  assert.equal(await f.tick(0,{send:async()=>{throw Object.assign(Error(secret),{status:403});}}),4);
+  assert.equal(f.state().pcs['008'].relayCount,0);
+  assert.equal(await f.tick(5),0);
+  assert.equal(f.messages.length,1);
+  assert.equal(f.state().pcs['008'].firstRelayAt,f.time);
+});
+
+test('拒否の再試行は同じID、催促と再発は別ID。配信確認だけ共通台帳に記録',async t=>{
+  const f=fixture(t), ids=[];
+  f.options.check=async args=>{ ids.push(args.draftId); return null; };
+  const file=join(f.home,'.claude/sent-registry.jsonl');
+  assert.equal(await f.tick(0,{send:async()=>{throw Object.assign(Error(),{status:403});}}),4);
+  assert.equal(fs.existsSync(file),false);
+  await f.tick(5);
+  await f.tick(65);
+  f.rows=[];
+  await f.tick(70);
+  f.rows=[row()];
+  await f.tick(75);
+  assert.equal(ids[0],ids[1]);
+  assert.equal(new Set(ids).size,3);
+  const records=fs.readFileSync(file,'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.map(r=>r.draftId),ids.slice(1));
+  assert.ok(records.every(r=>r.channel==='beeper' && r.to==='test' && r.messageId==='123' && r.status==='sent' && !r.text));
+});
+
+test('未確認なら記録しない。配信後に記録が失敗しても即再送しない',async t=>{
+  const f=fixture(t);
+  assert.equal(await f.tick(0,{read:async()=>({items:[]})}),0);
+  assert.equal(fs.existsSync(join(f.home,'.claude/sent-registry.jsonl')),false);
+  f.rows=[row('000')];
+  assert.equal(await f.tick(5,{cleanup:async()=>({ok:false})}),1);
+  await f.tick(10);
+  assert.equal(f.messages.length,2);
+});
+
+test('送る回は58秒を超えて検査でき、開始110秒で中止。遅れて合格しても送らない',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(t), pending=Promise.withResolvers(), ready=Promise.withResolvers();
+  const result=f.tick(0,{check:({signal})=>{ready.resolve(signal);return pending.promise;}});
+  const signal=await ready.promise;
+  t.mock.timers.tick(109999);
+  assert.equal(signal.aborted,false);
+  t.mock.timers.tick(1);
+  assert.equal(await result,1);
+  assert.equal(signal.aborted,true);
+  pending.resolve(null);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.messages.length,0);
+});

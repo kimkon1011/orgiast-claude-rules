@@ -21,8 +21,34 @@ test('new rollout entries must declare the seven day window; legacy inventory is
   assert.deepEqual(Object.entries(manifest.gates).filter(([,v])=>v.legacy).map(([k])=>k).sort(), baseline);
   for (const name of discoverGates()) {
     const row = manifest.gates[name];
+    if (['grobo-exec-gate', 'rules-write-gate'].includes(name)) { assert.equal(row?.rollout, 'deny'); assert.equal(row.immediatePolicy, '2026-12-03 金さん承認: グロボの直接実行と正本以外のルール追記を実行前に拒否'); continue; }
     assert.ok(row, `${name}: missing rollout entry`);
     assert.ok(['warn','deny'].includes(row.rollout));
+    if (name === 'hooks/rule-write-guard') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-12-03 金さん承認: 正本以外へのルール本文の書き込みを止める');
+      continue;
+    }
+    if (name === 'progress-handoff-check') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-12-02 金さん: 停止未報告・社内連絡未送信・PC委譲先送りを差し戻す');
+      continue; // Explicit recurrence-prevention instruction, following the existing immediate-policy contract.
+    }
+    if (name === 'user-code-input-gate') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-11-25 kim 指示: AI で回避できるコード入力を user に頼まない');
+      continue;
+    }
+    if (name === 'shared-worktree-git-guard') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-11-21 user 指示: 共有作業ツリーで他セッションの変更を巻き込む Git 操作を拒否');
+      continue;
+    }
+    if (name === 'pdf-deliverable-visual-gate') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-11-15 user 指示: 全席でPDF納品前に描画後の全ページ目視を必須化');
+      continue;
+    }
     if (name === 'knowledge-guard') {
       assert.equal(row.rollout, 'deny');
       assert.equal(row.immediatePolicy, '2026-10-29 user 指示: 公開鍵有効化後は契約外アカウントの蓄積アクセスを拒否');
@@ -80,6 +106,27 @@ test('new rollout entries must declare the seven day window; legacy inventory is
       assert.equal(row.rollout, 'deny');
       assert.equal(row.immediatePolicy, '2026-10-23 kim 指示: LINE broadcast による宛先違い誤送信の再発防止');
       continue; // Misdelivery to the wrong person cannot be undone, immediate on all PCs.
+    }
+    if (name === 'oneoff-send-gate') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-11-28 kim 指示: 使い捨てスクリプトからの送信禁止');
+      continue;
+    }
+    if (name === 'vercel-deploy-target-guard') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, '2026-12-10 実害: 学会アプリ本番が別アプリ（assign-app）のビルドで約14時間上書きされた');
+      continue; // 本番の取り違えは業務直結かつ事故席が pilot 外のため、全PCで即時適用。
+    }
+    if (name === 'unverified-checkable-fact-gate') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.distributedAt, '2026-12-13T00:00:00Z');
+      assert.equal(row.denyAfter, '2026-12-16T00:00:00Z');
+      continue; // 事故26の実装指示で指定された deny 日程。
+    }
+    if (name === 'claim-gate-stop') {
+      assert.equal(row.rollout, 'deny');
+      assert.equal(row.immediatePolicy, 'カイゼン037-038: 制限・原因の主張を証拠・未試行・決着済み照合で止める');
+      continue; // Explicit implementation request: block claims, not a new warning-only gate.
     }
     if (name === 'outbound-claim-evidence-gate') {
       assert.equal(row.rollout, 'deny');

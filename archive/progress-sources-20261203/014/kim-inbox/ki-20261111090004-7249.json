@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261111090004-7249",
+  "createdAt": "2026-11-11T09:00:04.560Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-11T09:00:04.560Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "【DELL・seisaku-team@orgiast.jp の Claude Code】プロジェクト: CLAUDE.md配布 ／ セッションの目的: 外注さんにボーナスという言葉使用したらだめ？ ／ 作業ID: 9ba3095b\nエラーで止まっていた依頼を見つけ、自動で再開します。\n依頼: 使用しても良いかいけないか調べて",
+  "status": "open",
+  "shownSessions": [
+    "9ba3095b-9100-46b7-8639-5565605a4f9a"
+  ],
+  "shownCount": 17,
+  "lastShownAt": "2026-11-15T05:59:15.986Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

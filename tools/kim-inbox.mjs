@@ -444,7 +444,9 @@ const recipientDomain = recipient => {
 };
 export function sweepNotificationReplies(home, { apply = false, now = new Date() } = {}) {
   const inspect = () => {
-    const matches = listItems(home, { status: 'open' }).filter(item => ['ask', 'info'].includes(item.kind) && isNotificationSweepItem(item));
+    const matches = listItems(home, { status: 'open' })
+      .filter(item => ['ask', 'info'].includes(item.kind) && isNotificationSweepItem(item))
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)));
     const domains = {}, titleTypes = Object.fromEntries(NOTIFICATION_SWEEP_TITLES.map(title => [title, 0]));
     for (const item of matches) {
       const domain = recipientDomain(notificationReplyRecipient(item.text));

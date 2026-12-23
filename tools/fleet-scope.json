@@ -766,6 +766,12 @@
       "reason": "kim-inbox の通知・回収・許可リストを全PCへ配布する実行時依存"
     },
     {
+      "path": "tools/lib/notification-sender.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "kim-inbox / catch-and-act が自動通知メールを判定する実行時依存（2026-12-24 棚卸し T1）"
+    },
+    {
       "path": "tools/lib/kim-inbox-kind.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

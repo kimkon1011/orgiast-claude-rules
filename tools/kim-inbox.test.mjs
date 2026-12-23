@@ -130,7 +130,9 @@ test('notification reply sweep dry-runs without mutation and apply backs up ids 
   const now = new Date('2026-12-24T06:40:00+09:00');
   const applied = sweepNotificationReplies(home, { apply: true, now });
   assert.equal(applied.count, 5); assert.equal(applied.applied, true); assert.ok(fs.existsSync(applied.backup));
-  assert.deepEqual(JSON.parse(fs.readFileSync(applied.backup, 'utf8')), [gas.id, github.id, schedule.id, submission.id, request.id]);
+  const expectedIds = [gas.id, github.id, schedule.id, submission.id, request.id].sort((a, b) => a.localeCompare(b));
+  assert.deepEqual(JSON.parse(fs.readFileSync(applied.backup, 'utf8')), expectedIds);
+  assert.deepEqual(applied.ids, expectedIds);
   const items = new Map(listItems(home).map(item => [item.id, item]));
   for (const id of [gas.id, github.id, schedule.id, submission.id, request.id]) {
     assert.equal(items.get(id).status, 'dropped'); assert.equal(items.get(id).droppedReason, 'auto-notification'); assert.equal(items.get(id).droppedAt, now.toISOString());

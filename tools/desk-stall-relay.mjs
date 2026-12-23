@@ -398,10 +398,13 @@ export async function run(opts = {}) {
   }
   const expired = new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}));
   try { signal.throwIfAborted(); log.exitCode=await Promise.race([tick().finally(()=>checkpoint()),expired]); }
-  catch {
+  catch (error) {
     log.exitCode=1;
     const why=signal.aborted ? '制限時間超過' : '処理失敗';
     event(why);
+    // 原因を追えるよう、例外の1行目だけを記録に残す（伏せ字は下の redactAll が行う）。
+    const detail=String(error?.message ?? '').split(/\r?\n/)[0].slice(0,120);
+    if (detail) log.error=detail;
     if (!dryRun) await recordWatchFailure(join(dirname(file),'health.json'),true,(count,start)=>
       kim(home,`停止監視が${count}回続けて失敗しました（${coordinator?.pc??'このPC'}、今回は${why}）。`,
         `desk-stall:health:${coordinator?.pc??'local'}:${start}`));

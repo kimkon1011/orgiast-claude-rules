@@ -438,6 +438,24 @@
       "reason": "期限台帳の共通実装。タスク登録はkim操作席だけで実行"
     },
     {
+      "path": "tools/register-telegram-desk-runner.ps1",
+      "scope": "fleet",
+      "step": "telegram-desk-runner",
+      "reason": "Telegram窓口の作業役を担当PCだけで起動する"
+    },
+    {
+      "path": "tools/setup-telegram-desk-runner.mjs",
+      "scope": "fleet",
+      "step": "telegram-desk-runner",
+      "reason": "Telegram窓口の作業役を担当PCだけで起動する"
+    },
+    {
+      "path": "tools/telegram-desk-runner-start.mjs",
+      "scope": "fleet",
+      "step": "telegram-desk-runner",
+      "reason": "Telegram窓口の作業役を担当PCだけで起動する"
+    },
+    {
       "path": "tools/register-usage-beat.ps1",
       "scope": "fleet",
       "step": "usage-beat",

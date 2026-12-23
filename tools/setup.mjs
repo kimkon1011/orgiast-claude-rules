@@ -462,6 +462,18 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       diag.end('usage-beat', outcome.status);
     }
     if (converge && !valueAfter('--manifest')) {
+      diag.begin('telegram-desk-runner');
+      let outcome;
+      try {
+        const { convergeTelegramDeskRunner } = await import('./setup-telegram-desk-runner.mjs');
+        outcome = convergeTelegramDeskRunner({ home, toolsDir: scriptDir, dryRun: argv.includes('--dry-run') });
+      } catch (error) {
+        outcome = { description: 'Telegram窓口 作業役の5分タスク', status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
+      }
+      results.push({ item: { id: 'telegram-desk-runner', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('telegram-desk-runner', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
       diag.begin('gbreports-sync');
       let outcome;
       try {

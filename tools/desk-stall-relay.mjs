@@ -18,7 +18,12 @@ import { assertSendConsistency, afterSendCleanup } from './send-consistency-chec
 import { runPremiseGate } from './lib/premise-check.mjs';
 import { isKimDelivered } from './lib/kim-delivery.mjs';
 import { listChats, listMessages, sendMessage, resolveBeeperTarget } from './beeper-api.mjs';
-import config from '../config/desk-stall-relay.json' with { type:'json' };
+
+// 設定は実行時に読む（human-ask.mjs と同じ）。tools だけの写しでは設定が無いので、送り先は未設定として扱い送らない。
+export const config = (() => {
+  try { return JSON.parse(fs.readFileSync(join(import.meta.dirname, '..', 'config', 'desk-stall-relay.json'), 'utf8')); }
+  catch { return { relayChat: null }; }
+})();
 
 const minute = 60000;
 const local = t => new Date(t + 9*3600000).toISOString().slice(0,19).replace('T',' ');

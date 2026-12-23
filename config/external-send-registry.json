@@ -40,5 +40,10 @@
     "channel": "discord",
     "protection": "internal-only",
     "details": "社内チャンネル「コーポレートサイト管理」への週次レポート／対応漏れ催促のみ。未回答は state で再通知抑制、週次は change-gate で LLM 重複起動を抑止。"
+  },
+  "tools/desk-stall-relay.mjs": {
+    "channel": "beeper",
+    "protection": "internal-only",
+    "details": "送り先は config/human-ask-routes.json の aiChats に登録済みの AI のチャット（グロボの専用ボット）だけ。未登録・未設定の送り先は終了コード 2 で送らない。送る前に validateAsk・送信前照合・根拠・委任文・整合性・前提の検査を通し、止められたら送らない。同じ止まりは60分ごと最大3通、同じ本文・同じ draftId の二重送信は整合性チェックが止める。"
   }
 }

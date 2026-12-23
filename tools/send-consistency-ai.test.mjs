@@ -6,8 +6,7 @@ import { join } from 'node:path';
 import { assertSendConsistency, afterSendCleanup, readSentRegistry } from './send-consistency-check.mjs';
 import { loadRoutes } from './lib/human-ask.mjs';
 import { assertPreSendPass } from './lib/pre-send-marker.mjs';
-import { body, preflight } from './desk-stall-relay.mjs';
-import config from '../config/desk-stall-relay.json' with {type:'json'};
+import { body, preflight, config } from './desk-stall-relay.mjs';
 
 function fixture(t) {
   const home=fs.mkdtempSync(join(tmpdir(),'consistency-ai-'));

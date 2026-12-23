@@ -1,7 +1,11 @@
 // booth-agent-router.test.mjs — 少数エージェント3層ルーティングのテスト
 import { describe, it } from 'node:test';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-import { classifyComplexity, routeForComplexity, callLlm } from './booth-agent-router.mjs';
+import { classifyComplexity, routeForComplexity } from './booth-agent-router.mjs';
 
 describe('booth-agent-router', () => {
   describe('classifyComplexity', () => {
@@ -75,12 +79,30 @@ describe('booth-agent-router', () => {
   });
 
   describe('callLlm', () => {
-    it('llm-ask.mjsが無い場合は失敗を返す', () => {
-      // TOOLS_DIRを一時的に無効なパスにできないので、
-      // 存在確認のパスが通らない前提でテスト
-      const result = callLlm('test prompt', { timeout: 100 });
-      // successがfalseか、textにエラー文言が含まれる
-      assert.ok(!result.success || typeof result.text === 'string');
+    it('短文でも実行ファイルを保持し、長文の一時ファイルだけを削除する', async t => {
+      const dir = mkdtempSync(join(tmpdir(), 'booth-router-test-'));
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      const router = join(dir, 'booth-agent-router.mjs');
+      copyFileSync(new URL('./booth-agent-router.mjs', import.meta.url), router);
+      const { callLlm } = await import(pathToFileURL(router).href);
+      assert.equal(callLlm('test').success, false);
+
+      const cli = join(dir, 'llm-ask.mjs');
+      const stub = `import { readFileSync } from 'node:fs';
+        const file = process.argv.includes('--prompt-file') ? process.argv.at(-1) : null;
+        console.log(JSON.stringify({ file, prompt: file ? readFileSync(file, 'utf8') : process.argv.at(-1) }));`;
+      writeFileSync(cli, stub);
+      for (const prompt of ['test prompt', 'あ'.repeat(1001)]) {
+        const result = callLlm(prompt);
+        assert.equal(result.success, true);
+        assert.equal(readFileSync(cli, 'utf8'), stub);
+        const data = JSON.parse(result.text);
+        assert.equal(data.prompt, prompt);
+        if (prompt.length > 1000) {
+          assert.ok(data.file);
+          assert.equal(existsSync(data.file), false);
+        }
+      }
     });
   });
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // booth-agent-router.mjs — 少数エージェント3層ルーティング（X-0178）
 // 4エージェントのリレーを使い3層モデルルーティングを実装。
-// 単純テキストは安価モデル（DeepSeek/Gemini）、複雑な提案は高性能モデル（Fuwa/Claude）にルーティング。
+// 単純テキストは安価モデル（DeepSeek）、複雑な提案は高性能モデル（Gemini）にルーティング。
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -160,10 +161,12 @@ export function callLlm(prompt, options = {}) {
   ];
   if (system) args.push('--system', system);
   // プロンプトが長い場合はファイル経由
+  let promptFile;
   if (prompt.length > 1000) {
-    const tmpFile = path.join(os.tmpdir(), `booth-agent-prompt-${Date.now()}.txt`);
+    const tmpFile = path.join(os.tmpdir(), `booth-agent-prompt-${randomUUID()}.txt`);
     try {
-      writeFileSync(tmpFile, prompt, 'utf-8');
+      writeFileSync(tmpFile, prompt, { flag: 'wx', mode: 0o600 });
+      promptFile = tmpFile;
       args.push('--prompt-file', tmpFile);
     } catch {
       // ファイル作成不可の場合は直接渡す
@@ -173,17 +176,17 @@ export function callLlm(prompt, options = {}) {
     args.push(prompt);
   }
 
-  const result = spawnSync('node', args, {
-    timeout,
-    maxBuffer: 10 * 1024 * 1024,
-    encoding: 'utf-8',
-    env: { ...process.env },
-  });
-
-  // 一時ファイルの後片付け
-  const tmpFile = args[args.indexOf('--prompt-file') + 1];
-  if (tmpFile && existsSync(tmpFile)) {
-    try { writeFileSync(tmpFile, ''); } catch { /* ignore */ }
+  let result;
+  try {
+    result = spawnSync(process.execPath, args, {
+      windowsHide: true,
+      timeout,
+      maxBuffer: 10 * 1024 * 1024,
+      encoding: 'utf-8',
+      env: { ...process.env },
+    });
+  } finally {
+    if (promptFile) rmSync(promptFile, { force: true });
   }
 
   if (result.status === 0 && result.stdout) {

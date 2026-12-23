@@ -20,7 +20,7 @@
 
 1. **Layer 1 - 複雑度分類器**: 入力タスクをキーワードベースで「simple」または「complex」に分類
 2. **Layer 2 - 安価モデルルート**: simpleタスクをDeepSeek v4 Flash等の安価モデルへルーティング
-3. **Layer 3 - 高性能モデルルート**: complexタスクをGemini/Fuwa(Claude)等の高性能モデルへルーティング
+3. **Layer 3 - 高性能モデルルート**: complexタスクをGeminiへルーティング
 
 ### 期待効果
 
@@ -53,7 +53,7 @@
    ┌────────────────────┐    ┌────────────────────┐
    │  Layer 2:          │    │  Layer 3:          │
    │  Cheap Model       │    │  Expensive Model   │
-   │  (DeepSeek Flash)  │    │  (Gemini / Fuwa)   │
+   │  (DeepSeek Flash)  │    │  (Gemini)          │
    │  Cost: 1/5〜1/10   │    │  Cost: 1〜3x       │
    └─────────┬──────────┘    └─────────┬──────────┘
              │                         │
@@ -98,8 +98,8 @@
 - コスト: 約$0.15/1M入力トークン
 - 用途: 単純なテキスト生成・キーワード抽出・定型応答
 
-**Layer 3: 高性能モデル（Gemini / Fuwa(Claude)）**
-- プロバイダ: Gemini API / Fuwa(Claude Max)
+**Layer 3: 高性能モデル（Gemini）**
+- プロバイダ: Gemini API
 - コスト: 約$0.50〜$3.00/1M入力トークン
 - 用途: 複雑な提案生成・デザイン検証・見積書作成
 
@@ -188,14 +188,14 @@ const result = await executeAgentPipeline({
 | booth_planning | DeepSeek Flash | OpenRouter GPT | 企画・要件分析 |
 | booth_design_verify | DeepSeek Flash | OpenRouter GPT | デザイン検証 |
 | booth_estimate | Gemini 3.6 Flash | OpenRouter GPT | 見積・数値処理 |
-| booth_proposal | Fuwa(Claude) | OpenRouter GPT | 最終提案 |
+| booth_proposal | Gemini | OpenRouter GPT | 最終提案 |
 
 ### 4.2 booth-conversation-ai 連携
 
 ブース来場者管理アプリ（`apps/booth-conversation-ai`）の各APIルートから本ルーターを呼び出すことで、会話内容の複雑度に応じたモデルルーティングが可能:
 
 - `/api/score` → リードスコアリング（キーワードベース、LLM不要）
-- `/api/email` → メール生成（simple: DeepSeek、complex: Fuwa）
+- `/api/email` → メール生成（simple: DeepSeek、complex: Gemini）
 - `/api/agent-router` → 新規エンドポイント（本ルーターのAPI公開）
 
 ---
@@ -211,6 +211,6 @@ const result = await executeAgentPipeline({
 
 ## 6. 結論
 
-少数エージェント（4エージェント）と3層ルーティングの組み合わせにより、展示会ブース制作AIのコストを最適化できる。単純なテキスト処理は安価モデル（DeepSeek Flash）に、複雑な提案生成は高性能モデル（Gemini/Fuwa）に振り分けることで、品質を維持しながら全体コストを推定40〜60%削減する。
+少数エージェント（4エージェント）と3層ルーティングの組み合わせにより、展示会ブース制作AIのコストを最適化できる。単純なテキスト処理は安価モデル（DeepSeek Flash）に、複雑な提案生成は高性能モデル（Gemini）に振り分けることで、品質を維持しながら全体コストを推定40〜60%削減する。
 
 本実装は既存の`cheap-ai-routing.json`設定と`llm-ask.mjs`インフラを活用し、最小限の追加コードで運用可能。booth-conversation-aiアプリとの統合により、実運用での効果測定が可能。

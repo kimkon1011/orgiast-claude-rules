@@ -38,6 +38,16 @@
       "createdBy": "user",
       "createdAt": "2026-12-22T22:24:05.929Z",
       "expiresAt": "2026-12-24T22:24:05.929Z"
+    },
+    {
+      "id": "run-20261223-010815-9189",
+      "kind": "run",
+      "targets": "008XPS8300",
+      "why": "Telegram窓口の作業役を008へ配る（PR #4448 取り込み済み）。夜間同期を待たず onboarding-sync を1回動かす（2026-12-23 決定・AIを使わない経路）",
+      "task": "cost-self-heal",
+      "createdBy": "uers",
+      "createdAt": "2026-12-23T01:08:15.102Z",
+      "expiresAt": "2026-12-24T01:08:15.102Z"
     }
   ]
 }

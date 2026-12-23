@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-23 19:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-23 20:13 JST
 
-- claude auth: {"at":"2026-12-23T10:13:14.252Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 206
+- claude auth: {"at":"2026-12-23T11:13:16.021Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 207
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -152,6 +152,7 @@
 - 004・order-004-20261223-0955-004-triangle-pricing-beds24-note・金さん待ち・注意0955の3点のうち、①②（OTA 側の個別設定を使わない・Beds24 の送信を上書きしない）は守っている。③の実測では、Beds24 の追加1名料金 ¥2,500 は Beds24 本体と自社予約ページ（15名 ¥66,000）には効いているが、Booking.com（10名まで同額・11〜14名 ¥1,000・定員14）と Airbnb（¥1,00・期限2026-12-24 12:00・次:人が Beds24 に1回ログインしたら (1) Booking.com 連携設定で TRIANGLE の人数別料金の送り方と定員を読み、Beds24 の料金ルール2（6名基準・¥2,500・定員20）を送る形にする (2) beds24-airbnb-room-set.mjs --room 554789 --guestinc 6 --extraperson
 - 004・order-004-20261223-1111-004-inbound-minpaku-24babb・完了・振り分け1件（カシカシ 寺西様 予約変更リクエスト）を確認。12/23 10:52 に寺西様が承認し、変更は確定済み。対応は不要。summary-004 に記録した・期限なし・次:なし（12/27 当日、店で貸出PC 1台を用意）
 - 004・order-004-20261223-1500-fuwa-patrol-004-pace-fill2・金さん待ち・依頼3項目の 004 側でできることは終えた（summary-004 の指示ID 20261223-1500-fuwa-patrol-004-pace-fill2 節）。(1) 5件を締切順に分類、下書き1件。(2) ねっぱん移行は 015 へ移管済みで 004 の残りなし。TRIANGLE は Airbnb 追加1名料金 ¥2,500・週割15% をログイ・期限2026-12-24 12:00・次:人が 9222 の窓で Beds24 にログインしたら、summary-004 の手順 1〜4（読む→ --extraperson 2500 --day7disc 15 --apply → Airbnb 公開ページで確かめる → Booking.com の価格設定モデルを読む）を流す。12/27 に 604・97609757 の到着日が 1/5 になったか 
+- 004・order-004-20261223-1939-004-disk-remeasure-escalation・停止・最終更新 12/23 20:07、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261211-1835・停止・投稿画面に到達できず、別の窓・別のアカウントの画面を誤って操作したため GUI 操作を止めた。FB・IG への公開は0件。Gmail コネクタの認証切れで Beds24 誤操作の確認もできていない。・期限なし・次:(1) 人の確認1件: Beds24 に登録のメールボックスで「ログイン用メール」が届いていないか見る。 (2) claude.ai Gmail の再認証。 (3) 牛窓の Facebook 窓を前面にしてから、web-03 の投稿を再開する（写真は lahaina-posts\img\web-03.jpg 取得済み）。
 - 004・order-004-lahaina-daily-20261212-0935・停止・ラハイナ FB ページの Facebook 窓（牛窓プロファイル）を前面に出せず、投稿画面に到達できなかった。前面は別プロファイルの Beds24 窓。キー入力はしていない。投稿0件。・期限なし・次:次回起動で牛窓の Facebook 窓を前面に出しスクショ確認してから投稿（候補: web-03、写真は img\web-03.jpg 取得済み・人物なし）。前面にできなければ入力せず止めて記録する。
@@ -205,7 +206,7 @@
 - 004・tm-stop-old-0926・進行中・手順1〜3・5を実測で記録した（止める対象は既に終了済み・予約0件のため停止なし）。手順6の台帳記入と REPORT.md・DONE.txt が未着手。・期限2026-12-03 12:00（TM様への送信は 000 のまとめ役が午前中予定）・次:台帳（1-aTeXKH…）の TM様の行に経過を足して LEDGER.md を書き、REPORT.md と DONE.txt を書く。
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・tools・停止・最終更新 12/09 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・usage-beat・停止・最終更新 12/23 19:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・usage-beat・停止・最終更新 12/23 20:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-0128・停止・最終更新 12/03 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-2011・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_tmp・停止・最終更新 12/22 02:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

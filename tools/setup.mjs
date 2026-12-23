@@ -303,6 +303,13 @@ const diag = createConvergeDiag();
 if (converge) diag.setupProcessHandlers();
 if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acquired) { console.log(lock.reason); process.exit(0); } process.on('exit', () => lock.release()); }
 if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !valueAfter('--manifest')) {
+  // onboarding-sync runs this from the independently updated distribution.
+  if (!argv.includes('--dry-run')) {
+    try {
+      const { installNightlySync } = await import('./nightly-eol.mjs');
+      installNightlySync(scriptDir, home);
+    } catch (error) { console.warn('[setup] nightly bootstrap:', error.message); }
+  }
   // 2026-11-25 金さん指示: Cursor は追加料金対象のため、旧定期タスクも converge で解除する。
   for (const script of ['register-cursor-agent-run-counts-task.ps1', 'register-cursor-usage-pace-task.ps1']) {
     const scriptPath = path.join(scriptDir, script);

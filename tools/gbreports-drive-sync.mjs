@@ -139,6 +139,7 @@ export function appendUsageSections(markdown, pc, sectionsDir) {
     `cc-usage-${pc}-section.md`,
     `cheap-ai-aggregate-${pc}-section.md`,
     `disk-${pc}-section.md`,
+    `model-usage-${pc}-section.md`,
   ];
   let result = markdown;
   for (const filename of sectionFiles) {

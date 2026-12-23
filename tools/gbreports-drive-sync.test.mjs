@@ -177,6 +177,28 @@ test('appendUsageSections: disk節を既存2節の末尾に連結する', async 
   assert.ok(ccIdx < cheapIdx && cheapIdx < diskIdx);
 });
 
+test('appendUsageSections: model-usage節をdisk節の後に連結する', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-16 12:00:00 JST\n';
+  writeFileSync(join(dir, 'disk-099-section.md'), '## ディスク空き容量\n- C: 空き 50.0 GB / 全体 100.0 GB\n', 'utf8');
+  writeFileSync(join(dir, 'model-usage-099-section.md'), '## 実行モデル記録（当日）\n| 指示 | モデル |\n|---|---|\n| x | codex |\n', 'utf8');
+  const result = appendUsageSections(base, '099', dir);
+  const diskIdx = result.indexOf('## ディスク空き容量');
+  const modelIdx = result.indexOf('## 実行モデル記録（当日）');
+  assert.ok(diskIdx !== -1 && modelIdx !== -1 && diskIdx < modelIdx);
+});
+
+test('appendUsageSections: 本文に実行モデル節の見出しが既にあればmodel-usage節を二重に足さない', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-16 12:00:00 JST\n## 実行モデル記録（当日）\n- 既存\n';
+  writeFileSync(join(dir, 'model-usage-099-section.md'), '## 実行モデル記録（当日）\n| 指示 | モデル |\n|---|---|\n| x | codex |\n', 'utf8');
+  const result = appendUsageSections(base, '099', dir);
+  const occurrences = result.split('## 実行モデル記録（当日）').length - 1;
+  assert.strictEqual(occurrences, 1);
+});
+
 test('appendUsageSections: 節ファイルが1つも無いとき、本文がそのまま返る', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

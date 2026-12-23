@@ -1,15 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseStateJson, writeJsonDurableSync } from './durable-write.mjs';
 export const DAY_MS = 86400000;
 export function readJson(file, fallback = {}) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
+  try { return parseStateJson(file, fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''), fallback); }
   catch (error) { if (error.code === 'ENOENT') return fallback; throw error; }
 }
 export function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, JSON.stringify(value) + '\n', { mode: 0o600 });
-  fs.renameSync(temp, file);
+  writeJsonDurableSync(file, value, { mode: 0o600 });
 }
 export function dialogMetrics(home, now = Date.now()) {
   const state = readJson(path.join(home, '.claude', 'state', 'stuck-dialog-watch.json'));

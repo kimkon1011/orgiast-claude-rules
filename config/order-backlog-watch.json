@@ -1,0 +1,10 @@
+{
+  "pcs": ["000", "004", "008", "011", "014", "015", "017", "018", "019"],
+  "pendingMax": 10,
+  "idleMinutes": 60,
+  "heartbeatStaleMinutes": 45,
+  "lookbackHours": 72,
+  "repeatAlertMinutes": 60,
+  "noackRepeatMinutes": 1440,
+  "usageStaleMinutes": 60
+}

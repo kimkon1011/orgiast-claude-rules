@@ -1,0 +1,33 @@
+{
+  "id": "ki-20261126030644-fe9f",
+  "createdAt": "2026-11-26T03:06:44.280Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-26T03:06:44.280Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "【削除承認のお願い】公開リポジトリ（kimkon1011/orgiast-claude-rules・PUBLIC）にお客様の返信本文が載っています\n\n起きたこと: 自動退避の rescue ブランチ2本に、株式会社GROWTH VERSE 石井様あての返信本文と下書き記録（tmp/261218gro-*.txt / .json の5ファイル）が入ったまま GitHub に上がっています。main には入っていません（main の tmp/ に該当0件を確認）。\n対象: origin/rescue/auto-session-20261126-111404 と origin/rescue/auto-session-20261126-101656\n同じブランチのコード変更（event-shop-triage の区分修正）は PR #2790 (https://github.com/kimkon1011/orgiast-claude-rules/pull/2790) で main に入り済みなので、ブランチごと消しても失うものはありません。\n\n判断してほしいこと: この2本のリモートブランチを削除してよいか。\n返事の例: 「削除してよい」→ git push origin --delete で2本を消し、ls-remote で消えたことを読み戻します。／「残す」→ 何もしません。\nPR: https://github.com/kimkon1011/orgiast-claude-rules/pull/2790\n",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749",
+    "a47625f3-6ce5-4e97-a6f0-bb80a72b3fe7"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T06:31:16.161Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "59a1caa653bf69173af025e7f8b2587b3625ff43b788e0aab995258360dee4e8",
+    "count": 1,
+    "lastAt": "2026-11-26T03:37:32.826Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T03:37:32.826Z"
+      }
+    }
+  }
+}

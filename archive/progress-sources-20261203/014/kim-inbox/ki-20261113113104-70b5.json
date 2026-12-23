@@ -1,0 +1,42 @@
+{
+  "id": "ki-20261113113104-70b5",
+  "createdAt": "2026-11-13T11:31:04.035Z",
+  "kind": "ask",
+  "source": "",
+  "from": "DELL",
+  "text": "rescue ブランチのレビュー・削除承認待ち（最新: 不明 ／ 計 11 件）\n対象ブランチ:\n",
+  "status": "superseded",
+  "shownSessions": [
+    "7f14e87b-f7d1-40a1-8631-4621c5b02694",
+    "66c557e5-b305-4c7b-b993-86b20acb3fd5",
+    "4e0a0aa2-fb11-46a1-a346-550e25f2c73a",
+    "b3fb78ba-3adf-40ec-990e-8e34dc4e85e1",
+    "abd8ca85-0279-431a-80ae-e954a8954cf3"
+  ],
+  "shownCount": 13,
+  "lastShownAt": "2026-11-20T10:47:01.092Z",
+  "answeredAt": "2026-11-24T17:32:25.122Z",
+  "answer": "集約先: ki-20261122123608-ec2e",
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "e24c287a6a52761b61ca74edfa721cc9e30cb990c8cee0f5c97dc4bc147fe7d0",
+    "count": 6,
+    "lastAt": "2026-11-20T10:47:27.494Z",
+    "sessions": {
+      "4e0a0aa2-fb11-46a1-a346-550e25f2c73a": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T10:47:27.494Z"
+      },
+      "abd8ca85-0279-431a-80ae-e954a8954cf3": {
+        "day": "2026-11-16",
+        "at": "2026-11-16T07:26:46.364Z"
+      }
+    }
+  },
+  "count": 11,
+  "lastSeenAt": "2026-11-14T05:31:21.186Z",
+  "dedupeKey": "ki-20261113113104-70b5",
+  "lastAt": "2026-11-14T05:31:21.186Z"
+}

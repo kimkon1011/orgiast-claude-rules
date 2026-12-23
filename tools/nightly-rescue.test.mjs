@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { dirtyStatus, rescueTree } from './nightly-rescue.mjs';
 import { snapshotTree, unstageUndeclaredGitlinks, supersededByMain } from './rescue-policy.mjs';
+import { createDirtyWorktreeGuard } from './dirty-worktree-guard.mjs';
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nightly-rescue-'));
@@ -53,30 +54,49 @@ test('repository ignore rules exclude PowerShell caches from rescue at any depth
   }
 });
 
-test('rescue branch does not create a nested rescue', async t => {
-  const f = fixture(t);
-  f.gitRun('switch', '-c', 'rescue/x');
-  fs.writeFileSync(path.join(f.repo, 'tracked'), 'changed');
-  const result = await rescueTree(f.repo, f.home, f);
-  assert.equal(result.clean, false);
-  assert.equal(result.dirtyCount, 1);
-  assert.ok(result.events.some(e => e.step === 'RESCUE_SKIP_ON_RESCUE_BRANCH'), JSON.stringify(result.events));
-  assert.deepEqual(branches(f), ['rescue/x']);
-});
+for (const detached of [false, true]) {
+  test(`dirty rescue ${detached ? 'commit' : 'branch'} is pushed before returning to main`, async t => {
+    const f = fixture(t);
+    f.gitRun('push', 'origin', 'main');
+    f.gitRun('switch', '-c', 'rescue/x');
+    f.gitRun('commit', '--allow-empty', '-m', 'auto-session-rescue-20261123-231404');
+    const parent = f.git('rev-parse', 'HEAD').trim();
+    if (detached) f.gitRun('checkout', '--detach', parent);
+    fs.writeFileSync(path.join(f.repo, 'tracked'), 'changed');
+    fs.writeFileSync(path.join(f.repo, 'new-file'), 'new');
+    const result = await rescueTree(f.repo, f.home, f);
+    assert.equal(result.clean, true, JSON.stringify(result.events));
+    assert.ok(result.events.some(event => event.step === 'RESCUE_NESTED'));
+    const branch = branches(f).find(name => name !== 'rescue/x');
+    const remote = f.git('ls-remote', 'origin', `refs/heads/${branch}`).split('\t')[0];
+    assert.equal(f.git('rev-parse', branch).trim(), remote);
+    assert.equal(f.git('rev-parse', `${remote}^`).trim(), parent);
+    assert.match(f.git('log', '-1', '--format=%B', remote), /RESCUE_NESTED/);
+    assert.equal(f.git('show', `${remote}:new-file`), 'new');
+    assert.equal(f.git('show', `${remote}:tracked`), 'changed');
+    assert.equal(f.git('rev-parse', 'HEAD').trim(), f.git('rev-parse', 'origin/main').trim());
+    assert.equal(f.git('branch', '--show-current'), '');
+    assert.equal(f.git('status', '--porcelain'), '');
+  });
+}
 
-test('detached HEAD on a rescue commit: dirty tracked file is not rescued (no new branch)', async t => {
+test('failed nested rescue push leaves HEAD, index and files unchanged', async t => {
   const f = fixture(t);
-  // Commit a rescue commit on main, then detach HEAD to it.
-  const rescueCommit = f.git('commit-tree', `${f.git('rev-parse', 'HEAD^{tree}').trim()}`, '-p', `${f.git('rev-parse', 'HEAD').trim()}`, '-m', 'auto-session-rescue-20261123-231404').trim();
-  f.gitRun('checkout', '--detach', rescueCommit);
-  assert.equal(f.git('branch', '--show-current'), '');
-  // Now introduce a dirty file.
-  fs.writeFileSync(path.join(f.repo, 'tracked'), 'changed');
+  f.gitRun('push', 'origin', 'main');
+  f.gitRun('switch', '-c', 'rescue/x');
+  f.gitRun('remote', 'set-url', 'origin', path.join(f.root, 'missing.git'));
+  fs.writeFileSync(path.join(f.repo, 'tracked'), 'staged');
+  f.gitRun('add', 'tracked');
+  fs.writeFileSync(path.join(f.repo, 'tracked'), 'unstaged');
+  const before = f.git('status', '--porcelain');
   const result = await rescueTree(f.repo, f.home, f);
   assert.equal(result.clean, false);
-  assert.equal(result.dirtyCount, 1);
-  assert.ok(result.events.some(e => e.step === 'RESCUE_SKIP_ON_RESCUE_COMMIT'), JSON.stringify(result.events));
-  assert.equal(branches(f).length, 0, 'no new rescue branch should be created');
+  assert.ok(result.events.some(event => event.step === 'RESCUE_PUSH_FAILED'), JSON.stringify(result.events));
+  assert.deepEqual(branches(f), ['rescue/x']);
+  assert.equal(f.git('branch', '--show-current').trim(), 'rescue/x');
+  assert.equal(f.git('status', '--porcelain'), before);
+  assert.equal(f.git('show', ':tracked'), 'staged');
+  assert.equal(fs.readFileSync(path.join(f.repo, 'tracked'), 'utf8'), 'unstaged');
 });
 
 test('detached HEAD on a normal commit: dirty tracked file is rescued as usual', async t => {
@@ -335,6 +355,24 @@ test('unstageUndeclaredGitlinks removes a gitlink that is not a declared submodu
   const after = git('ls-files', '--stage');
   assert.equal(after.split(/\r?\n/).filter(Boolean).filter(line => line.startsWith('160000 ')).length, 0,
     `160000 entries should be empty, got: ${after}`);
+});
+
+test('auto-session guard drops an untracked nested repo and creates no rescue branch', t => {
+  const f = fixture(t);
+  fs.mkdirSync(path.join(f.repo, 'nested'));
+  const ngitRun = (...args) => execFileSync('git', ['-C', path.join(f.repo, 'nested'), ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] });
+  ngitRun('init', '-b', 'main');
+  ngitRun('config', 'user.name', 'Test');
+  ngitRun('config', 'user.email', 'test@example.invalid');
+  fs.writeFileSync(path.join(f.repo, 'nested', 'file'), 'content');
+  ngitRun('add', '.'); ngitRun('commit', '-m', 'nested initial');
+  const logs = [];
+  const guard = createDirtyWorktreeGuard({ home: f.home, log: message => logs.push(message) });
+  assert.equal(guard(f.repo), false);
+  assert.equal(f.git('ls-files', '--stage').includes('160000'), false, 'gitlink must not remain staged');
+  assert.equal(branches(f).length, 0, 'no rescue branch should be created when all changes are gitlinks');
+  assert.ok(logs.some(line => line.includes('RESCUE_EMPTY_AFTER_GITLINK_DROP')), logs.join('\n'));
+  assert.ok(fs.existsSync(path.join(f.repo, 'nested', '.git')), 'nested repository must remain untouched');
 });
 
 test('supersededByMain: main 履歴に同一内容があるブランチだけ true', () => {

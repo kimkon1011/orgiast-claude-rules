@@ -107,11 +107,22 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
     let reportTimer, reporting;
     let journal, ledger, failure, backlog, bridges, timer, checking, inboxVersion, lastWake = -Infinity;
     let cmdVersion, receiving, pending = false, blockedUntil = 0, timerVersion;
+    let syncing, shortCommands = Promise.resolve();
+    const syncTasks = new Set();
     async function finishCommand(item) {
+      const sync = item.kind === 'sync-now';
+      if (sync && syncing) {
+        return sendResult(item,{ ok:true, output:'すでに同期中です（開始時刻 '+syncing.startedAt+'）' });
+      }
+      if (sync) syncing = { kind:item.kind, startedAt:new Date(now()).toISOString() };
       let result;
       try {
-        result = await executeCommand(item.kind,item.args,{ paceDir, now, root, login:routing?.login, signal:active });
+        result = await executeCommand(item.kind,item.args,{ paceDir, now, root, login:routing?.login, signal:active, currentCommand:sync ? undefined : syncing });
       } catch { result = { ok:false, error:'用件の実行に失敗しました' }; }
+      finally { if (sync) syncing = undefined; }
+      return sendResult(item,result);
+    }
+    async function sendResult(item,result) {
       const body = { pc, id:item.id, ok:result.ok, output:tail(redact(result.output)), error:redact(result.error) };
       for (let attempt = 0; attempt <= 3 && !active.aborted; attempt++) {
         try {
@@ -122,7 +133,25 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
       }
     }
 
-    // 実行中に届いた印も、今の組が終わったら確認する。
+    // 受け取りは実行・結果送信を待たない。短い用件同士だけ順番を保つ。
+    function commandError() {
+      console.warn('用件の処理に失敗しました');
+    }
+    function dispatch(item) {
+      if (item.kind === 'sync-now') {
+        const task = finishCommand(item).catch(commandError).finally(() => syncTasks.delete(task));
+        syncTasks.add(task);
+      } else {
+        shortCommands = shortCommands.then(() => {
+          if (!active.aborted) return finishCommand(item);
+        }).catch(commandError);
+      }
+    }
+    async function settleCommands() {
+      await receiving;
+      await Promise.allSettled([shortCommands,...syncTasks]);
+    }
+
     function receive() {
       if (!pc || active.aborted || now() < blockedUntil) return;
       pending = true;
@@ -147,7 +176,7 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
         if (items.length === 5) pending = true;
         for (const item of items) {
           if (active.aborted) return;
-          await finishCommand(item);
+          dispatch(item);
         }
       }
     }
@@ -293,14 +322,14 @@ export function createRunner({ root = rootDir, call, engine, engines = engine ? 
       if (once && !active.aborted) await ledger?.settle();
       clearInterval(reportTimer);
       clearInterval(timer);
-      if (once) { await reporting; await receiving; }
+      if (once) { await reporting; await settleCommands(); }
       if (once) await backlog?.close();
       stop.abort();
       if (!once) await backlog?.close();
       await bridges?.close();
       await Promise.allSettled(running.values());
       await reporting;
-      await receiving;
+      await settleCommands();
       await ledger?.close();
       journal?.close();
       unlock();

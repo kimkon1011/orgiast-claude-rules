@@ -7,19 +7,31 @@ import { limits, runnerVersion, validCommand, redact, tail } from '../src/comman
 
 export const rulesRepo = (env, home = homedir()) => resolve(env.RUNNER_RULES_REPO || join(home,'.claude','nightly-repo'));
 
-// 大きな出力でも子を止めず、末尾だけを残す。
-export function runTool(file, args, { cwd, env, timeout, signal, start = spawn }) {
+// 大きな出力でも子を止めず、末尾と同期診断用の最初の警告を残す。
+export function runTool(file, args, { cwd, env, timeout, signal, captureWarnings = false, start = spawn }) {
   const safe = Object.fromEntries(Object.entries(env).filter(([key]) =>
     !/^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|WORKER_SECRET|RUNNER_SECRET)$/i.test(key)));
   return new Promise((accept,reject) => {
     const child = start(file,args,{ cwd, env:safe, windowsHide:true, shell:false, timeout, signal,
       killSignal:'SIGKILL', stdio:['ignore','pipe','pipe'] });
-    let output = '', lines = 0;
+    let output = '', lines = 0, warnings = '';
+    function remember(line) {
+      if (line.includes('⚠') && warnings.length < 1000) warnings += line.trimEnd()+'\n';
+    }
+    const flush = [];
     for (const stream of [child.stdout,child.stderr]) {
       stream.setEncoding('utf8');
+      // stdout と stderr を混ぜず、分割された警告も行単位で伏せ字にする。
+      let partial = '';
+      if (captureWarnings) flush.push(() => remember(partial));
       stream.on('data',chunk => {
         if (stream === child.stdout) lines += chunk.split('\n').length-1;
         output = (output+chunk).slice(-65536);
+        if (captureWarnings && warnings.length < 1000) {
+          const rows = (partial+chunk).split('\n');
+          partial = rows.pop().slice(-65536);
+          for (const row of rows) remember(row);
+        }
       });
     }
     // 孫プロセスが出力先を開いたままでも待ち続けない。
@@ -32,14 +44,16 @@ export function runTool(file, args, { cwd, env, timeout, signal, start = spawn }
     child.once('error',error => { clearTimeout(timer); reject(error); });
     child.once('close',code => {
       clearTimeout(timer);
-      accept({ code, lines, output:redact(output,env).trimEnd() });
+      for (const finish of flush) finish();
+      accept({ code, lines, output:redact(output,env).trimEnd(), warnings:redact(warnings,env) });
     });
   });
 }
 
-async function status({ env, repo, files, root, login, paceDir, now, signal, start }) {
+async function status({ currentCommand, env, repo, files, root, login, paceDir, now, signal, start }) {
   const parts = ['Node '+process.version, '作業役 '+runnerVersion, 'OS '+type()+' '+release(),
     'PC '+(hostname().match(/^\d{3}/)?.[0] ?? '取れず（番号なし）'), '稼働 '+Math.floor(process.uptime())+'秒'];
+  parts.push('実行中の用件 '+(currentCommand ? currentCommand.kind+'（開始時刻 '+currentCommand.startedAt+'）' : 'なし'));
   async function item(label,read) {
     try { parts.push(label+' '+await read()); }
     catch (e) { parts.push(label+' 取れず（'+(e.code ?? '取得失敗')+'）'); }
@@ -118,10 +132,14 @@ async function sync(options) {
   if (!await files.stat(join(repo,tool)).then(s => s.isFile(),() => false))
     return { ok:false, error:'同期ツールが見つかりません' };
   signal.throwIfAborted();
-  const { code,output } = await runTool(process.execPath,[tool,'--force'],
-    { cwd:repo, env, timeout:limits['sync-now'], signal, start });
+  const { code,output,warnings } = await runTool(process.execPath,[tool,'--force'],
+    { cwd:repo, env, timeout:limits['sync-now'], signal, start, captureWarnings:true });
   await poke(options);
-  const prefix = '終了コード '+(code ?? '中断')+'\n';
+  let prefix = '終了コード '+(code ?? '中断')+'\n';
+  if (code === 1 && warnings) {
+    const end = tail(output,4000-prefix.length);
+    if (!warnings.trimEnd().split('\n').every(line => end.includes(line))) prefix += Array.from(warnings.trimEnd()).slice(0,1000).join('')+'\n';
+  }
   return { ok:code === 0, output:prefix+tail(output,4000-prefix.length),
     error:code === 0 ? undefined : '同期に失敗しました' };
 }

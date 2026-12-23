@@ -1,8 +1,8 @@
 {
-  "commit": "a51c070ef7a8bf4f4cdafdece3ef1a8175634a9d",
+  "commit": "60b8509a6ceccb373fc282f58ae914d6f287eb6f",
   "dirty": false,
   "files": {
-    "runner/run.mjs": "dd20296968f718fccd0aa26f61faf810092a6e1e28f7338a82ad395ab903215a",
+    "runner/run.mjs": "f842dd5336cdf0df3906c5988d9db58db8e8aaf5d53bb75c45c3c852caee770e",
     "src/routing.js": "c5e05a4a65cc6d778cc8c1f08257754735ba8e0a4ffc25ea29efc44b34554543",
     "config/routing.json": "f2d7f080231f8b4a0d11e9f849f92bb0113e9f376556d54e59b941d52086e130",
     "src/text.js": "c10ce43960831413713c1cf7f6081e7bd03906872c7ad07caa10fd0e86623b27",
@@ -41,7 +41,7 @@
     "src/incidents.js": "119cf2bfb98111c6968e29e38acc4167c5006f8ea1273d411349032ed23bf0db",
     "src/ledger.js": "cd8cbefe7edf5c8cdcc751aca87a1f9a2c3026074dbbd66edaaf5f75986a7c65",
     "src/commands.js": "5b19db010604f288c31ce07bf430f0721f85aa5c3c95eda5253aad7fc8920637",
-    "runner/cmds.mjs": "6f542e1ae8615b02d0fc9470a8df2d557569d15e17c787bd72ec9530dbffc47a",
+    "runner/cmds.mjs": "a59eadf2781a1f3e348474e44e56e22d4001c8b39addc046fe5ff3939e5f9399",
     "runner/usage-report.mjs": "3f31c464ebdacd0e6fde7bf62451928dacf373b8978efbc5eb48df4c56d04a48",
     "runner/cmd.mjs": "7d30eb6faa41c59e54fa67f8a5f3dad8e70ad514bd56afea1c872b07754953db",
     "package.json": "196ada07133d6b03ef76bdf15b0dc8b58af8edfbedaa6a54f3244a3ef38064da"

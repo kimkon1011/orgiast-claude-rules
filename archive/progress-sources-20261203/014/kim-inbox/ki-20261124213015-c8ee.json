@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261124213015-c8ee",
+  "createdAt": "2026-11-24T21:30:15.979Z",
+  "dedupeKey": "morning-session-sweep:014DELL:2026-11-25",
+  "count": 1,
+  "lastSeenAt": "2026-11-24T21:30:15.979Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-24T21:30:15.979Z",
+  "kind": "info",
+  "source": "morning-session-sweep",
+  "from": "014DELL",
+  "text": "早朝セッション巡回（014DELL）: kim 待ち 3件／作業途中 1件／外部待ち 0件（計 4件）\n・014｜クラフトフィックス回収の引き継ぎドキュメントを読み、6章の1（大阪8件・東京の退｜kim 待ち｜期限: 11/25/18:00｜代わりに、000KimPC の Beeper を経由して送る設定がすでに入っています →まだそんなこと言ってるの？とっく\n・014｜ファインスティール様 11/20 の議事録を読み、ブースデザイナーへの依頼書を作｜kim 待ち｜期限: 11/26/18:00｜引き継ご文書は一回づつ出さなくてOK、必要なときに引き継ぎ文書を出してと指示するのでその時に出して\n・014｜営業自動化アプリを見て、ブースでアプローチすべき先・返信すべき先・連絡すべき先を｜kim 待ち｜期限: なし｜IPOだけじゃなくて、別のクライアントも、メールのやり取りなどの状況はふまえられてるかな\n・014｜未確定です。着手できる候補が残りませんでした。｜作業途中｜期限: なし｜STANDAGE 送信可\nナレッジ同期: 昨日の吸い上げ 0件・統合 0件・ゲート化候補 0件・未同期PC 0台\n自動実行の未クローズ 68件（kim の対応不要）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261103180117-ea32",
+  "createdAt": "2026-11-03T18:01:17.644Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "不具合・要望 日次巡回\n購買部管理アプリ: 未取得 / 未取得 / url 参照キー未設定\nカフェ業務チェック: 未取得 / 未取得 / url 参照キー未設定\nイベントショップ: 未取得 / 未取得 / url 参照キー未設定\nブース制作アプリ: 未取得 / 未取得 / url 参照キー未設定\naujust／営業自動化: 未取得 / 未取得 / url 参照キー未設定\n倉庫アプリ: 未取得 / 未取得 / url 参照キー未設定\n学会制作最終チェック: 未取得 / 未取得 / url 参照キー未設定\n建設マニュアルアプリ：まだ取得できていません / まだ取得できていません / URLを参照するためのキーが設定されていません\nwt-aujust-fbkit: 未取得 / 未取得 / url 参照キー未設定\naujust-sales-automation: 未取得 / 未取得 / url 参照キー未設定\n展示会かぶりチェッカー: 未取得 / 未取得 / url 参照キー未設定",
+  "status": "merged",
+  "shownSessions": [
+    "1951c835-dcf6-4772-8b05-ea5a56939c98",
+    "ce590bd2-899b-4a20-beb8-48179b568f69"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-16T18:58:09.976Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "repeatCount": 17,
+  "lastAt": "2026-11-18T18:14:02.072Z",
+  "mergedInto": "ki-20261119180813-4f33"
+}

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { getDriveToken } from './drive-auth.mjs';
 import { gwsFetch } from './gws-proxy.mjs';
 import { headerValue, extractBody } from '../gmail-search.mjs';
-import { addItem } from '../kim-inbox.mjs';
+import { addItem, spoolItem } from '../kim-inbox.mjs';
 import { jstDay } from './auto-progress-daily.mjs';
 import { gmailFetchWithRetry } from './gmail-retry.mjs';
 
@@ -33,8 +33,8 @@ export async function gmailClient(mailbox, { getToken = getDriveToken, fetchImpl
   const token = await getToken({ scope: `https://www.googleapis.com/auth/gmail.${write ? 'compose' : 'readonly'}`, impersonate: mailbox, signal: AbortSignal.timeout(20000) });
   return async (route, { method = 'GET', optional = false } = {}) => {
     try {
-      const response = await gmailFetchWithRetry(`${API}${route}`, { method, headers: { Authorization: `Bearer ${token}` } }, { fetchImpl, onRetry, sleep });
-      return response.status === 204 ? null : response.json();
+      // parse:'json' で本文読み取り中の TimeoutError もリトライ対象にする（204 は null）
+      return await gmailFetchWithRetry(`${API}${route}`, { method, headers: { Authorization: `Bearer ${token}` } }, { fetchImpl, onRetry, sleep, parse: 'json' });
     } catch (error) {
       if (optional && error.status && [404, 410].includes(error.status)) return null;
       if (error.status !== undefined) throw new Error(`Gmail ${mailbox}: HTTP ${error.status}`);
@@ -64,16 +64,18 @@ function appendDurable(filename, value) {
   const fd = fs.openSync(filename, 'a', 0o600);
   try { fs.writeSync(fd, JSON.stringify(value) + '\n'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
 }
-export async function filterClearedDrafts(items, { home, now, deps = {}, stats }) {
+export async function filterClearedDrafts(items, { home, now, deps = {}, stats, shouldContinue = () => true, onSkip = () => {} }) {
   const drafts = items.filter(item => item.kind === 'draft' && item.draftMessage);
   const clients = new Map();
   const get = async mailbox => {
-    if (!clients.has(mailbox)) clients.set(mailbox, await gmailClient(mailbox, { ...deps, onRetry: () => { stats.gmailRetries = (stats.gmailRetries || 0) + 1; } }));
-    return clients.get(mailbox);
+    // Parallel draft checks must share token acquisition and the resulting client.
+    if (!clients.has(mailbox)) clients.set(mailbox, gmailClient(mailbox, { ...deps, onRetry: () => { stats.gmailRetries = (stats.gmailRetries || 0) + 1; } }));
+    return await clients.get(mailbox);
   };
   const known = new Set(clearedRecords(home).filter(row => row.event === 'cleared').map(row => row.key));
   const excluded = new Set();
-  for (const item of drafts) {
+  let next = 0;
+  const checkDraft = async item => {
     const draft = item.draftMessage;
     const external = recipients(draft).filter(address => !/@orgiast\.jp$/.test(address));
     let reason = external.length && external.every(nonHumanRecipient) ? '人でない宛先' : null;
@@ -98,11 +100,12 @@ export async function filterClearedDrafts(items, { home, now, deps = {}, stats }
       }
       }
     } catch (error) {
+      if (!shouldContinue()) { onSkip(1); return; }
       stats.draftCheckErrors = (stats.draftCheckErrors || 0) + 1;
       item.draftCheckError = String(error.message).slice(0, 200);
-      continue; // Unverified drafts remain visible, including after a prior exclusion.
+      return; // Unverified drafts remain visible, including after a prior exclusion.
     }
-    if (!reason) continue;
+    if (!reason) return;
     const fingerprint = draftFingerprint(draft), key = hash([item.mailbox, item.draftId, fingerprint]);
     if (!known.has(key)) {
       appendDurable(file(home), { event: 'cleared', key, at: new Date(now).toISOString(), mailbox: item.mailbox,
@@ -110,10 +113,28 @@ export async function filterClearedDrafts(items, { home, now, deps = {}, stats }
       known.add(key);
     }
     excluded.add(item.id);
-  }
-  if (drafts.length) { stats.draftsChecked = drafts.length; stats.draftsCleared = excluded.size; stats.draftsKept = drafts.length - excluded.size; }
+  };
+  // A mailbox can contain 100+ stale drafts. Checking them serially made a scan
+  // take over ten minutes even though every individual Gmail fetch had a timeout.
+  await Promise.all(Array.from({ length: Math.min(3, drafts.length) }, async () => {
+    while (next < drafts.length && shouldContinue()) await checkDraft(drafts[next++]);
+  }));
+  onSkip(drafts.length - next);
+  if (drafts.length) { stats.draftsChecked = next; stats.draftsCleared = excluded.size; stats.draftsKept = drafts.length - excluded.size; }
   return items.filter(item => !excluded.has(item.id)).map(({ draftMessage, ...item }) => item);
 }
+// 台帳ロック待ちを短く有界にし、使用中なら spool へ退避（scan 全体を止めない）。
+async function addWithBoundedLock(home, options, add) {
+  if (add !== addItem) return add(home, options);
+  try {
+    return await addItem(home, options, { lockWaitMs: 1_000 });
+  } catch (error) {
+    if (!String(error.message || error).includes('台帳が使用中')) throw error;
+    const spooled = spoolItem(home, options);
+    return { id: spooled.id, status: 'spooled' };
+  }
+}
+
 export async function notifyClearedDrafts(home, { now, add = addItem } = {}) {
   const records = clearedRecords(home);
   const deleted = new Set(records.filter(row => row.event === 'deleted').map(row => row.key));
@@ -124,7 +145,7 @@ export async function notifyClearedDrafts(home, { now, add = addItem } = {}) {
   const day = jstDay(now);
   const reasons = Object.entries(pending.reduce((out, row) => ({ ...out, [row.reason]: (out[row.reason] || 0) + 1 }), {})).map(([reason, count]) => `${reason}: ${count}件`).join('／');
   const send = async options => {
-    const item = await add(home, options);
+    const item = await addWithBoundedLock(home, options, add);
     if (!item?.id || item.forwardError) throw new Error(item?.forwardError || '下書き整理の通知に失敗');
   };
   if (!records.some(row => row.event === 'summary' && row.day === day)) {

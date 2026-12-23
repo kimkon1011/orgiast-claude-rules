@@ -1,0 +1,34 @@
+{
+  "id": "ki-20261117053010-1b2e",
+  "createdAt": "2026-11-17T05:30:10.478Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-done:d234b87f-e38449de-741c9423-c82bce7c-bdea6a4a-f92d49fb-b47161da-41d19c5d",
+  "repeatCount": 1,
+  "lastAt": "2026-11-17T05:30:10.478Z",
+  "kind": "info",
+  "source": "auto-progress-done",
+  "from": "DELL",
+  "text": "✅ check 達成: Reブース料金表 Codex 作り直し結果\n達成を確認\n確認コマンド: test -s C:/Users/USER/AppData/Local/Temp/rebooth-fee/result.md\n作業ID: dd35ba7a-cf67-47f1-8e3d-d69bc163b761\nkim がすること: なし（台帳上。成果物の指定なし）",
+  "status": "seen",
+  "shownSessions": [
+    "2276036b-fc58-408a-b2c0-fbebde55e09e"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-17T06:39:17.553Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "e0196510f090139838d8f27fe9efdd37df91b3b480c463d5575f0b4eef522fd3",
+    "count": 1,
+    "lastAt": "2026-11-17T06:40:02.963Z",
+    "sessions": {
+      "2276036b-fc58-408a-b2c0-fbebde55e09e": {
+        "day": "2026-11-17",
+        "at": "2026-11-17T06:40:02.963Z"
+      }
+    }
+  }
+}

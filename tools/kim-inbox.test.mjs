@@ -7,7 +7,7 @@ import { addItem, listItems, answerItem, markSeen, dropItem, selectContext, inge
 import { notifyKim } from './notify-kim.mjs';
 import { loadAllowlist, discordAllowed } from './lib/kim-discord-allowlist.mjs';
 import { backfill } from './kim-inbox-dedupe-backfill.mjs';
-import { archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool } from './kim-inbox.mjs';
+import { compactItems, dedupeExisting, batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem, batchDeadlineOps } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
 import { formatInboxBrief } from './lib/kim-inbox-relay-state.mjs';
 // The hook intentionally skips sdk-cli sessions; these tests exercise interactive delivery.
@@ -107,6 +107,30 @@ test('--archive-closed validates options and daily archive runs once per JST dat
   fs.writeFileSync(stale, 'debris');
   assert.equal(archiveClosed(home, { daily: true, apply: true, now }).debrisMoved, 0);
   assert.equal(archiveClosed(home, { daily: true, apply: true, now: now + 86_400_000 }).debrisMoved, 1);
+});
+
+test('archiveClosed は answeredAt を閉じた時刻として優先し、lastAt が後から更新されていても archive する', async t => {
+  const home = seat(t);
+  const dir = path.join(home, '.claude/kim-inbox');
+  const local = { drain: false, localOnly: true };
+  // Closed item: answeredAt は 5 日前だが lastAt は現在（後からの更新を模擬）。
+  const old = await addItem(home, { kind: 'ask', text: '古い質問' }, local);
+  answerItem(home, old.id, '対応済み');
+  const oldFile = path.join(dir, old.id + '.json');
+  const oldData = JSON.parse(fs.readFileSync(oldFile, 'utf8'));
+  oldData.answeredAt = new Date(Date.now() - 5 * 86_400_000).toISOString();
+  oldData.lastAt = new Date().toISOString();
+  fs.writeFileSync(oldFile, JSON.stringify(oldData, null, 2) + '\n');
+  // Open item: 絶対に archive されない。
+  const open = await addItem(home, { text: '未回収' }, local);
+  const now = Date.now();
+  const result = archiveClosed(home, { now, olderThanDays: 3 });
+  assert.equal(result.eligible, 1, 'answeredAt が古い closed item のみ対象');
+  assert.equal(result.moved, 0, 'apply=false なので移動しない');
+  const applied = archiveClosed(home, { apply: true, now, olderThanDays: 3 });
+  assert.equal(applied.moved, 1);
+  assert.equal(fs.existsSync(path.join(dir, open.id + '.json')), true, 'open item は archive されない');
+  assert.equal(fs.existsSync(path.join(dir, old.id + '.json')), false, 'closed item は archive された');
 });
 
 test('mixed context has unique numbers, complete briefs, accurate omitted count and shown-only bookkeeping', async t => {
@@ -345,6 +369,93 @@ test('複数プロセスの info と ask はそれぞれ1件に集約する', as
   assert.equal(new Set(asks.map(r => JSON.parse(r.stdout).id)).size, 1);
   assert.equal(listItems(home).filter(i => i.kind === 'ask').length, 1);
   assert.equal(listItems(home).find(i => i.kind === 'ask').count, 4);
+});
+
+test('acquireInboxLock retries on EPERM and succeeds', async t => {
+  const home = seat(t);
+  const item = await addItem(home, { kind: 'ask', text: 'EPERM 再試行' });
+  let epermThrown = false;
+  const origOpenSync = fs.openSync.bind(fs);
+  t.mock.method(fs, 'openSync', function(...args) {
+    if (!epermThrown && typeof args[0] === 'string' && args[0].endsWith('.lock')) {
+      epermThrown = true;
+      const err = new Error('Permission denied');
+      err.code = 'EPERM'; err.errno = -4048; err.syscall = 'open';
+      throw err;
+    }
+    return origOpenSync(...args);
+  });
+  const updated = updateInboxItem(home, item.id, i => { i.text = 'EPERM retried'; });
+  assert.equal(updated.text, 'EPERM retried');
+  assert.equal(updated.id, item.id);
+  assert.ok(epermThrown);
+});
+
+const deadlineBatchOps = [
+  { type: 'add', key: 'D-001', text: '期限通知1', markNotified: true },
+  { type: 'add', key: 'D-002', text: '期限通知2', markNotified: true },
+];
+test('batchDeadlineOps waits for another process to release the aggregation lock', async t => {
+  const { spawn } = await import('node:child_process');
+  const { once } = await import('node:events');
+  const home = seat(t);
+  const dir = path.join(home, '.claude/kim-inbox');
+  fs.mkdirSync(dir);
+  const lock = path.join(dir, 'info-aggregation.lock');
+  // Independent process: the synchronous lock wait blocks timers in this process.
+  const child = spawn(process.execPath, ['-e', `
+    const fs = require('node:fs');
+    const lock = process.argv[1];
+    fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+    console.log('ready');
+    setTimeout(() => fs.unlinkSync(lock), 400);
+  `, lock], { windowsHide: true });
+  const closed = once(child, 'close');
+  try {
+    await once(child.stdout, 'data');
+    assert.equal(fs.readFileSync(lock, 'utf8'), String(child.pid));
+    const results = batchDeadlineOps(home, deadlineBatchOps, { waitMs: 5_000 });
+    assert.deepEqual(results.map(r => [r.key, r.ok, r.markNotified]), [
+      ['D-001', true, true], ['D-002', true, true],
+    ]);
+    assert.equal(listItems(home, { status: 'open' }).length, 2);
+    assert.equal(fs.existsSync(lock), false);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await closed;
+  }
+});
+
+test('batchDeadlineOps returns busy for every op after the bounded lock wait', t => {
+  const home = seat(t);
+  const dir = path.join(home, '.claude/kim-inbox');
+  fs.mkdirSync(dir);
+  const lock = path.join(dir, 'info-aggregation.lock');
+  fs.writeFileSync(lock, String(process.pid));
+  const start = performance.now();
+  const results = batchDeadlineOps(home, deadlineBatchOps, { waitMs: 50 });
+  assert.ok(performance.now() - start >= 40);
+  assert.deepEqual(results, deadlineBatchOps.map(op => ({
+    key: op.key, ok: false, error: 'kim-inbox: 台帳が使用中です', markNotified: false,
+  })));
+  assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+  assert.equal(listItems(home).length, 0);
+});
+
+test('batchDeadlineOps honors the lock wait environment override', t => {
+  const home = seat(t);
+  const dir = path.join(home, '.claude/kim-inbox');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'info-aggregation.lock'), String(process.pid));
+  const key = 'KIM_INBOX_DEADLINE_LOCK_WAIT_MS';
+  const previous = process.env[key];
+  t.after(() => {
+    if (previous === undefined) delete process.env[key];
+    else process.env[key] = previous;
+  });
+  process.env[key] = '0';
+  const results = batchDeadlineOps(home, deadlineBatchOps);
+  assert.ok(results.every(r => !r.ok && r.error === 'kim-inbox: 台帳が使用中です'));
 });
 
 test('破損・欠損フィールドのあるファイルで正常な未回収項目を隠さない', async t => {
@@ -586,6 +697,7 @@ test('notify CLI spools while aggregation is locked, then addItem imports exactl
   const spoolDir = path.join(dir, 'spool'), name = fs.readdirSync(spoolDir)[0];
   const record = fs.readFileSync(path.join(spoolDir, name), 'utf8');
   assert.doesNotMatch(record, /private/);
+  assert.match(JSON.parse(record).originalKey, /^[a-f0-9]{64}$/);
   fs.unlinkSync(lock);
   await addItem(home, { text: '別の通知' });
   assert.equal(fs.readdirSync(spoolDir).length, 0);
@@ -595,6 +707,8 @@ test('notify CLI spools while aggregation is locked, then addItem imports exactl
   await drainSpool(home);
   assert.equal(listItems(home).filter(i => i.source === 'spool-test').length, 1);
   assert.equal(listItems(home).find(i => i.source === 'spool-test').repeatCount, 1);
+  await notifyKim('進捗: 通知退避の検証 token=private', { home, userId: '', kind: 'info', plainJa: true, plainJaImpl: async () => '退避後の別表現' });
+  assert.equal(listItems(home).find(i => i.source === 'spool-test').count, 2);
 });
 
 test('notify CLI exits 1 when both inbox and spool writes fail', async t => {
@@ -608,6 +722,50 @@ test('notify CLI exits 1 when both inbox and spool writes fail', async t => {
   assert.equal(result.status, 1, result.stderr);
   assert.equal(JSON.parse(result.stdout).delivered, 'none');
   assert.match(JSON.parse(result.stdout).reason, /spool/);
+});
+
+test('spool の恒久エラーを隔離し、後続の正常記録を取り込む', async t => {
+  const home = seat(t), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  fs.mkdirSync(spoolDir, { recursive: true });
+  const rejectedName = `${'0'.repeat(32)}.json`;
+  fs.writeFileSync(path.join(spoolDir, rejectedName), JSON.stringify({ kind: 'ask', text: 'PR #123 のマージ承認', dedupeKey: 'poison' }));
+  spoolItem(home, { text: '後続の正常通知', source: 'after-poison' });
+  const errors = [];
+  await drainSpool(home, { stderr: message => errors.push(message) });
+  assert.equal(listItems(home).some(item => item.source === 'after-poison'), true);
+  assert.equal(fs.existsSync(path.join(spoolDir, 'rejected', rejectedName)), true);
+  assert.match(fs.readFileSync(path.join(spoolDir, 'rejected', `${rejectedName}.reason.txt`), 'utf8'), /PR は作った席/);
+  assert.match(errors.join('\n'), /spool の恒久エラーを隔離/);
+});
+
+test('spool の一時エラーでは処理を止めて記録を残す', async t => {
+  const home = seat(t, '作業用011'), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  spoolItem(home, { kind: 'ask', text: '一時エラーになる判断依頼' });
+  spoolItem(home, { text: '一時エラー後の通知' });
+  await drainSpool(home, { execImpl: async () => { throw new Error('offline'); }, stderr: () => {} });
+  assert.equal(fs.readdirSync(spoolDir).filter(name => name.endsWith('.json')).length, 2);
+  assert.equal(listItems(home).some(item => item.text === '一時エラー後の通知'), false);
+});
+
+test('spool は mtime の古い順に20件を処理する', async t => {
+  const home = seat(t), spoolDir = path.join(home, '.claude/kim-inbox/spool');
+  const files = [];
+  for (let index = 0; index < 21; index++) {
+    const { id } = spoolItem(home, { text: `mtime通知${index}`, dedupeKey: `mtime-${index}` });
+    files.push(path.join(spoolDir, `${id}.json`));
+  }
+  const base = Date.now() - 100_000;
+  files.forEach((file, index) => fs.utimesSync(file, new Date(base + index * 1000), new Date(base + index * 1000)));
+  await drainSpool(home);
+  assert.equal(listItems(home).length, 20);
+  assert.equal(listItems(home).some(item => item.text === 'mtime通知20'), false);
+  assert.equal(fs.existsSync(files[20]), true);
+});
+
+test('マージ承認 ask は spool に書き込まない', t => {
+  const home = seat(t);
+  assert.throws(() => spoolItem(home, { kind: 'ask', text: 'PR #123 のマージ承認' }), error => error.exitCode === 2 && /PR は作った席/.test(error.message));
+  assert.equal(fs.existsSync(path.join(home, '.claude/kim-inbox/spool')), false);
 });
 
 test('context imports spooled notifications before selecting what to show', async t => {
@@ -924,12 +1082,12 @@ test('answer closes open asks for the same ledger row or dedupe key', async t =>
   const home = seat(t);
   const ts = '2026-11-18T00:00:00.000Z';
   const sessionId = 'abcdef12-full-session';
-  const text = (days, time = ts) => `【要対応・kim の判断待ち ${days}日】確認（元の約束: 作業 / セッション abcdef12 / 台帳 ts ${time}）`;
-  const original = await addItem(home, { kind: 'ask', text: text(2), sessionId });
-  const sameRow = await addItem(home, { kind: 'ask', text: '旧台帳に残った別表記' });
-  fs.writeFileSync(path.join(home, '.claude/kim-inbox', sameRow.id + '.json'), JSON.stringify({ ...sameRow, text: text(3) }));
-  const sameKey = await addItem(home, { kind: 'ask', text: '旧形式', dedupeKey: `auto-progress-escalate:${sessionId}${ts}` });
-  const otherRow = await addItem(home, { kind: 'ask', text: text(2, '2026-11-17T00:00:00.000Z') });
+  // Tags inside the 【】 block survive normalizeInboxText normalization (【】/N日/kim stripped)
+  // so they keep items distinguishable while escalation matching still works.
+  const text = (id, time = ts) => `【要対応・kim の判断待ち 2日】確認 [${id}]（元の約束: 作業 / セッション abcdef12 / 台帳 ts ${time}）`;
+  const original = await addItem(home, { kind: 'ask', text: text('A'), sessionId });
+  const sameRow = await addItem(home, { kind: 'ask', text: text('B') });  const sameKey = await addItem(home, { kind: 'ask', text: '旧形式', dedupeKey: `auto-progress-escalate:${sessionId}${ts}` });
+  const otherRow = await addItem(home, { kind: 'ask', text: text('C', '2026-11-17T00:00:00.000Z') });
 
   const answered = answerItem(home, original.id, '承認');
   const items = new Map(listItems(home).map(item => [item.id, item]));
@@ -988,6 +1146,31 @@ test('drop closes only open asks with the matching key for ordinary questions', 
   assert.equal(saved.answeredAt, dropped.answeredAt);
   assert.equal(items.get(sameText.id).status, 'open');
   assert.equal(items.get(info.id).status, 'open');
+});
+
+test('autoExpired の escalate ask は dedupe 対象外で再 add できる', async t => {
+  const home = seat(t);
+  const now = Date.parse('2026-11-26T04:00:00Z');
+  const dedupeKey = 'auto-progress-escalate:session-test2026-11-01T00:00:00.000Z';
+  const first = await addItem(home, {
+    kind: 'ask', source: 'auto-progress-escalate', text: '【要対応・kim の判断待ち 5日】承認してください',
+    dedupeKey,
+  }, { drain: false, localOnly: true });
+  const dropped = dropItem(home, first.id, '元の台帳行が done のため自動取り下げ（ask 作成から5日以上）', { autoExpired: true, now });
+  assert.equal(dropped.status, 'dropped');
+  assert.equal(dropped.autoExpired, true);
+  const second = await addItem(home, {
+    kind: 'ask', source: 'auto-progress-escalate', text: '【要対応・kim の判断待ち 0日】承認してください',
+    dedupeKey,
+  }, { drain: false, localOnly: true });
+  assert.notEqual(second.id, first.id);
+  assert.equal(second.status, 'open');
+  // open 以外・escalate 以外への autoExpired は無視（手動 drop 後は null）
+  dropItem(home, second.id, '手動不要');
+  assert.equal(dropItem(home, second.id, '再試行', { autoExpired: true, now }), null);
+  const other = await addItem(home, { kind: 'ask', source: 'manual', text: '別の質問' }, { drain: false, localOnly: true });
+  assert.equal(dropItem(home, other.id, '自動扱いにしない', { autoExpired: true, now }), null);
+  assert.equal(listItems(home).find(item => item.id === other.id).status, 'open');
 });
 
 // ============================================================
@@ -1225,4 +1408,67 @@ test('hasFullPrUrl detects existing PR URLs', () => {
   assert.equal(hasFullPrUrl('https://github.com/kimkon1011/repo/pull/123 完了'), true);
   assert.equal(hasFullPrUrl('PR #123'), false);
   assert.equal(hasFullPrUrl(''), false);
+});
+
+test('batch-file processes mixed operations in order, isolates failure and drains once', async t => {
+  const home = seat(t), filename = path.join(home, 'batch.jsonl');
+  const add = key => ({ op: 'add', kind: 'deadline', key, due: '2026-11-27', remainingDays: 0, source: 'deadline-watch', text: '期限の確認' });
+  fs.writeFileSync(filename, [add('D-1'), { op: 'close-key', key: 'D-1' },
+    { op: 'invalid', key: 'bad' }, add('D-2')].map(x => JSON.stringify(x)).join('\n'));
+  let drains = 0;
+  const results = await batchFile(home, filename, { drain: async () => { drains++; } });
+  assert.equal(drains, 1);
+  assert.deepEqual(results.map(x => [x.key, x.ok]), [['D-1', true], ['D-1', true], ['bad', false], ['D-2', true]]);
+  assert.equal(listItems(home, { status: 'open' }).find(x => x.key === 'D-2').id, results[3].id);
+  assert.ok(!listItems(home, { status: 'open' }).some(x => x.key === 'D-1'));
+  const output = [];
+  assert.equal(await main(['--batch-file', filename], { home, stdout: x => output.push(x) }), 0);
+  assert.deepEqual(JSON.parse(output[0]).map(x => x.ok), [true, true, false, true]);
+});
+
+// 2026-12-09 指示ID 20261209-2205-000-beeper-gate-fix: mtime が同じでも書き込み順で処理し、一時エラー以降の通知を先に取り込まない
+test('spool の mtime が同じでも書き込み順を保ち、一時エラーで後続を止める', async t => {
+  for (let attempt = 0; attempt < 15; attempt++) {
+    const home = seat(t, '作業用011');
+    const spoolDir = path.join(home, '.claude/kim-inbox/spool');
+    spoolItem(home, { kind: 'ask', text: '一時エラーになる判断依頼' });
+    spoolItem(home, { text: '一時エラー後の通知' });
+    const tie = new Date(Date.now() - 5000);
+    for (const name of fs.readdirSync(spoolDir)) if (name.endsWith('.json')) fs.utimesSync(path.join(spoolDir, name), tie, tie);
+    await drainSpool(home, { execImpl: async () => { throw new Error('offline'); }, stderr: () => {} });
+    assert.equal(fs.readdirSync(spoolDir).filter(name => name.endsWith('.json')).length, 2);
+    assert.equal(listItems(home).some(item => item.text === '一時エラー後の通知'), false);
+  }
+});
+
+test('言い換えが毎回変わっても同じ原文は1件に数え、異なる原文とkindは分ける', async t => {
+  const home = seat(t);
+  let calls = 0;
+  const options = { home, kind: 'info', userId: '', token: '', plainJa: true,
+    plainJaImpl: async () => `通知の言い換えその${++calls}` };
+  const raw = '倉庫の同期が止まりました token=private';
+  for (let i = 0; i < 3; i++) await notifyKim(raw, options);
+  const items = listItems(home);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].count, 3);
+  assert.match(items[0].originalKey, /^[a-f0-9]{64}$/);
+  assert.doesNotMatch(JSON.stringify(items), /倉庫|private/);
+  const sameTranslation = { ...options, plainJaImpl: async () => items[0].text };
+  await notifyKim('経理の同期が止まりました', sameTranslation);
+  assert.equal(listItems(home).length, 2);
+  assert.equal(dedupeExisting(home).merged, 0);
+  assert.equal(compactItems(home).merged, 0);
+  await notifyKim(raw, { ...sameTranslation, kind: 'ask' });
+  assert.equal(listItems(home).length, 3);
+  await notifyKim(raw, { ...options, kind: 'ask' });
+  assert.equal(listItems(home).find(i => i.kind === 'ask').count, 2);
+});
+
+test('原文キーのない旧項目は本文で照合し、次回以降は正規化した原文で集約する', async t => {
+  const home = seat(t);
+  const old = await addItem(home, { text: '在庫確認のお知らせ' });
+  const options = { home, kind: 'info', userId: '', token: '', plainJa: true };
+  await notifyKim('在庫確認 3件', { ...options, plainJaImpl: async () => old.text });
+  await notifyKim('在庫確認 5件', { ...options, plainJaImpl: async () => '別の表現' });
+  assert.deepEqual(listItems(home).map(i => [i.id, i.count]), [[old.id, 3]]);
 });

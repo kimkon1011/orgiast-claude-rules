@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { filterCollapsedWindowsPaths, isCollapsedWindowsPath } from './lib/collapsed-win-path.mjs';
+import { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
 
 export { filterCollapsedWindowsPaths } from './lib/collapsed-win-path.mjs';
 
@@ -51,6 +52,7 @@ export function clearStaleIndexLock(dir, { log = console.error, maxAgeMs = DEFAU
 export function createDirtyWorktreeGuard({
   home = os.homedir(), log = console.error,
   staleIndexLockMs = DEFAULT_STALE_INDEX_LOCK_MS,
+  syncEolOnly,
   git = (dir, args) => execFileSync('git', ['-C', dir, ...args], {
     encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 120000,
@@ -80,6 +82,20 @@ export function createDirtyWorktreeGuard({
     }
     if (!status.trim()) return true;
     blocked.add(key);
+    // The shared checkout has already fetched main. A successful EOL sync
+    // finishes the job here and blocks the launcher's subsequent cleanup.
+    if (syncEolOnly) {
+      try {
+        const count = syncEolOnly(dir);
+        if (count) {
+          log(`[EOL_NORMALIZED] 改行だけの差 ${count}件を正規化して同期を進めた`);
+          return false;
+        }
+      } catch {
+        log(`[DIRTY_WORKTREE_SKIP] ${dir}: EOL sync failed; tree preserved`);
+        return false;
+      }
+    }
     const paths = statusPaths(status);
     const rescuePaths = filterCollapsedWindowsPaths(paths, { log });
     if (rescuePaths.length === 0) {
@@ -97,10 +113,23 @@ export function createDirtyWorktreeGuard({
       branch = `${base}-${n}`;
     }
     try {
+      let originalBranch = '';
+      try { originalBranch = git(dir, ['symbolic-ref', '--short', '-q', 'HEAD']).trim(); }
+      catch { /* Detached HEAD is valid; restore it by commit below. */ }
+      const originalHead = git(dir, ['rev-parse', 'HEAD']).trim();
       gitRetryingStaleLock(['switch', '-c', branch]);
       const exclusions = paths.filter(isCollapsedWindowsPath)
         .map(name => `:(exclude,top,literal)${name}`);
       gitRetryingStaleLock(['add', '-A', '--', '.', ...exclusions]);
+      const droppedLinks = unstageUndeclaredGitlinks(dir);
+      if (droppedLinks.length) log(`[RESCUE_GITLINK_DROPPED] ${dir}: ${droppedLinks.join(' ')}`);
+      if (!git(dir, ['diff', '--cached', '--name-only']).trim()) {
+        if (originalBranch) gitRetryingStaleLock(['switch', originalBranch]);
+        else gitRetryingStaleLock(['switch', '--detach', originalHead]);
+        gitRetryingStaleLock(['branch', '-D', branch]);
+        log(`[RESCUE_EMPTY_AFTER_GITLINK_DROP] ${dir}: no rescue branch created`);
+        return false;
+      }
       gitRetryingStaleLock(['-c', 'user.name=Auto Session Rescue', '-c', 'user.email=auto-session-rescue@localhost',
         'commit', '-m', `auto-session-rescue-${stamp}`]);
       const sha = git(dir, ['rev-parse', 'HEAD']).trim();

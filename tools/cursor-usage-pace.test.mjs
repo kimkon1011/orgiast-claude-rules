@@ -33,3 +33,29 @@ test('公式APIが取れないときは％なしで unknown と書き、引数�
   assert.match(result.line, /Cursor Models —%/);
   assert.match(fs.readFileSync(cursorUsagePaceTxtPath(home), 'utf8'), /判定:未取得/);
 });
+
+test('従量額を表示・JSON記録し、額指定だけでも従量ありとして停止する', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cursor-pace-cli-demand-'));
+  const result = await runCursorUsagePace({
+    home,
+    now: Date.parse('2026-11-21T23:17:00+09:00'),
+    args: ['--on-demand-usd', '207.85', '--on-demand-limit-usd', '300'],
+    fetchPlanImpl: async () => ({ ok: false, source: 'unavailable' }),
+  });
+  assert.equal(result.halt, true);
+  assert.equal(result.fill, false);
+  assert.match(result.line, /従量:あり（止めて通知） \$207\.85\/\$300/);
+  const state = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'cursor-usage-pace-state.json'), 'utf8'));
+  assert.equal(state.onDemandUsd, 207.85);
+  assert.equal(state.onDemandLimitUsd, 300);
+});
+
+test('周期引数なしで既定周期外なら周期を自動更新する', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cursor-pace-cli-cycle-'));
+  const result = await runCursorUsagePace({
+    home,
+    now: Date.parse('2026-12-20T12:00:00+09:00'),
+    args: ['--cursor-models', '5', '--other-models', '1'],
+  });
+  assert.match(result.line, /周期 2026-12-18〜2027-01-18/);
+});

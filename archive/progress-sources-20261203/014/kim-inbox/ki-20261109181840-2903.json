@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261109181840-2903",
+  "createdAt": "2026-11-09T18:18:40.008Z",
+  "repeatCount": 13,
+  "lastAt": "2026-11-11T18:18:39.639Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "停滞セッション全件確認: 今晩は未実行（理由: locked by pid 14592 \"C:\\Program Files\\nodejs\\node.exe\"  \"C:\\Users\\USER\\.claude\\nightly-repo\\tools\\st）。翌晩に再試行します。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -1,0 +1,42 @@
+{
+  "id": "ki-20261109180008-64b4",
+  "createdAt": "2026-11-09T18:00:08.060Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:3739bfe4-f7dddcc4-8a2b9174-2d15728b-73858834-441e3185-97211ede-8bbe824b",
+  "repeatCount": 1,
+  "lastAt": "2026-11-10T00:19:47.760Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "DELL",
+  "text": "途中経過: L&B 5-C 反映\n最終確認: 2026-11-10T00:00:03.269Z\n判定: 未達\n変化なし\n作業ID: d7ee3295-2532-4522-b8b5-225d64d6ba98",
+  "status": "seen",
+  "shownSessions": [
+    "9f1d9611-b572-4052-b4b5-affcfa57e82e",
+    "d7ee3295-2532-4522-b8b5-225d64d6ba98",
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "7f14e87b-f7d1-40a1-8631-4621c5b02694",
+    "66c557e5-b305-4c7b-b993-86b20acb3fd5",
+    "423b657f-c073-4659-b1f4-4515e405d3b6",
+    "10a8a1c2-910b-4147-a523-1c050b62215f",
+    "7e95c125-75d3-4452-a924-ddf59bcd5c33",
+    "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977"
+  ],
+  "shownCount": 17,
+  "lastShownAt": "2026-11-15T06:50:30.241Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "f5320a7e7502981daf302923aff817dee68025457fcbd71779781a9f1e196f36",
+    "count": 1,
+    "lastAt": "2026-11-15T06:51:29.469Z",
+    "sessions": {
+      "e1031b2e-36d0-4ae0-be5f-96a3bf7fe977": {
+        "day": "2026-11-15",
+        "at": "2026-11-15T06:51:29.469Z"
+      }
+    }
+  }
+}

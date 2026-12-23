@@ -1,0 +1,91 @@
+{
+  "id": "ki-20261111000059-6396",
+  "createdAt": "2026-11-11T00:00:59.741Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-11",
+  "progressVersion": 1,
+  "dailyShown": {
+    "d1513f05-68d1-42f4-ba53-b8612a93642b": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "16930ded-ed55-4f8a-82af-73e4eb92d93b": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "9f1d9611-b572-4052-b4b5-affcfa57e82e": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "1f988a9e-0543-40d8-abd1-16011f162b1f": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "d7ee3295-2532-4522-b8b5-225d64d6ba98": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "34ad93f9-7914-4c20-9156-7af31f67e745": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "2276036b-fc58-408a-b2c0-fbebde55e09e": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "276d4490-9f1d-4d8a-b0b4-45ba6f6f5795": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "f7596a5e-1b1a-4367-94a8-0abd6ef470e0": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "9140200e-7f78-48ad-9757-aeef7f5043ca": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "968ec006-6eb8-45c0-9dd9-dc79527a6e15": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "9ba3095b-9100-46b7-8639-5565605a4f9a": {
+      "day": "2026-11-11",
+      "version": 1
+    },
+    "4e0a0aa2-fb11-46a1-a346-550e25f2c73a": {
+      "day": "2026-11-11",
+      "version": 1
+    }
+  },
+  "dedupeKey": "auto-progress-daily:09e60945-79c5-4be6-98fc-0f91933a79df",
+  "repeatCount": 1,
+  "lastAt": "2026-11-11T00:00:59.741Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "DELL",
+  "text": "【進捗・毎朝】次のイテレーションで事前送付文面を作り、回答が来ていれば C2〜C4 を反映する。\n作業ID: 09e60945-79c5-4be6-98fc-0f91933a79df\n未達一覧:\n事前送付文面を作り、ログで進行中\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: 次のイテレーションで事前送付文面を作り、回答が来ていれば C2〜C4 を反映する。",
+  "status": "open",
+  "shownSessions": [
+    "d1513f05-68d1-42f4-ba53-b8612a93642b",
+    "16930ded-ed55-4f8a-82af-73e4eb92d93b",
+    "9f1d9611-b572-4052-b4b5-affcfa57e82e",
+    "1f988a9e-0543-40d8-abd1-16011f162b1f",
+    "d7ee3295-2532-4522-b8b5-225d64d6ba98",
+    "34ad93f9-7914-4c20-9156-7af31f67e745",
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "276d4490-9f1d-4d8a-b0b4-45ba6f6f5795",
+    "f7596a5e-1b1a-4367-94a8-0abd6ef470e0",
+    "9140200e-7f78-48ad-9757-aeef7f5043ca",
+    "968ec006-6eb8-45c0-9dd9-dc79527a6e15",
+    "9ba3095b-9100-46b7-8639-5565605a4f9a",
+    "4e0a0aa2-fb11-46a1-a346-550e25f2c73a"
+  ],
+  "shownCount": 13,
+  "lastShownAt": "2026-11-11T09:03:59.573Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

@@ -276,7 +276,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
       fs.writeFileSync(promptFile, extractionPrompt(chunk, playbook, ledger), { mode: 0o600 });
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const raw = await run(process.execPath, [path.join(toolsDir, "llm-ask.mjs"), "--provider", "gemini", "--category", "extraction", "--prefer-provider", "--max", "16000", "--prompt-file", promptFile], { timeout: 5 * 60 * 1000, env: { ...process.env, ORGIAST_HOME: home } });
+          const raw = await run(process.execPath, [path.join(toolsDir, "llm-ask.mjs"), "--provider", "gemini", "--category", "extraction", "--prefer-provider", "--max", "16000", "--prompt-file", promptFile], { timeout: 5 * 60 * 1000, env: { ...process.env, ORGIAST_CALLER: 'aihaijin-digest.mjs', ORGIAST_HOME: home } });
           extracted.push(...parseCandidates(raw, chunk));
           successful.add(index); break;
         } catch (error) { stderr(`aihaijin-digest: チャンク ${index + 1} 試行 ${attempt + 1} 失敗 (${error.message})`); }

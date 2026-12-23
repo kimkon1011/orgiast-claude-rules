@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pickDistro } from './codex-wsl-auth-sync.mjs';
+import { wslListQuiet } from './wsl-list.mjs';
 
 // WSL VM のコールドスタートは 15 秒を超える（2026-10-21 kim-PC 実測 15.7 秒）。codex-do と同じ 60 秒で待つ。
 // stdin は閉じる: パイプのまま渡すと claude/codex CLI が入力待ちで固まる（同日実測）。
@@ -12,7 +13,7 @@ const NO_STDIN = ['ignore', 'pipe', 'pipe'];
 
 export function discoverWsl({ platform = process.platform, spawnImpl = spawnSync, wslInstalled = present } = {}) {
   if (platform !== 'win32' || !wslInstalled({ platform })) return null;
-  const list = spawnImpl('wsl', ['-l', '-q'], { encoding: 'utf16le', timeout: WSL_PROBE_TIMEOUT_MS, windowsHide: true, stdio: NO_STDIN });
+  const list = wslListQuiet(spawnImpl);
   const distro = list.status === 0 ? pickDistro(list.stdout) : null;
   if (!distro) return null;
   const probe = spawnImpl('wsl', ['-d', distro, '--', 'sh', '-c', 'printf "%s" "$HOME"'], { encoding: 'utf8', timeout: WSL_PROBE_TIMEOUT_MS, windowsHide: true, stdio: NO_STDIN });

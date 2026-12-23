@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261114063004-2d65",
+  "createdAt": "2026-11-14T06:30:04.645Z",
+  "sessionId": "quota-sweep-claude",
+  "dedupeKey": "auto-progress-auto-resume-disabled:DELL|USER|quota-sweep-claude|2026-11-10T01:26:18.189Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-14T06:30:04.645Z",
+  "kind": "info",
+  "source": "auto-progress-auto-resume-disabled",
+  "from": "DELL",
+  "text": "自動再開は行いません。続けるときはこのセッションを開いて指示してください: claude --resume quota-sweep-claude",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

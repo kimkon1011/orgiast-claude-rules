@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261129232026-1fa5",
+  "createdAt": "2026-11-29T23:20:26.102Z",
+  "sessionId": "6f714a75-aff1-45c6-81d1-454fc6cedacf",
+  "dedupeKey": "6f714a75-aff1-45c6-81d1-454fc6cedacf",
+  "count": 1,
+  "lastSeenAt": "2026-11-29T23:20:26.102Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜セッション\n理由: 次の必須作業は倉庫への再確認メッセージ送信であり、社外送信（社内連絡でも送信）が必要だが、現在は無人実行で送信は許可されていないため人間の承認が必要\n確認事項: 金さん／承認者に、倉庫チャットへ澤田武さんをメンションして再確認メッセージを送る承認依頼を提出する",
+  "status": "open",
+  "shownSessions": [
+    "3479cc7c-6b61-43e7-98dd-f8c4b0304256"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T06:47:50.575Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

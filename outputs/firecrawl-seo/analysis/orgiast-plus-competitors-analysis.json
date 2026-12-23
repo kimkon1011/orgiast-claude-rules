@@ -1,0 +1,106 @@
+{
+  "site": {
+    "name": "orgiast-plus-competitors",
+    "label": "オージャスト＋競合クロール"
+  },
+  "scannedAt": "2026-12-13T00:21:06.093Z",
+  "stats": {
+    "scannedCount": 19,
+    "validCount": 19,
+    "errorCount": 0,
+    "avgTitleLength": 39,
+    "avgDescLength": 114,
+    "avgWordCount": 205,
+    "avgLinksPerPage": 26
+  },
+  "issues": [
+    {
+      "type": "missing_title",
+      "severity": "high",
+      "count": 2,
+      "items": [
+        {
+          "url": "https://www.shoei-art.co.jp",
+          "title": "",
+          "description": "",
+          "statusCode": 0,
+          "language": "",
+          "wordCount": 0,
+          "linksCount": 0,
+          "ogImage": ""
+        },
+        {
+          "url": "https://www.box1.co.jp",
+          "title": "",
+          "description": "",
+          "statusCode": 0,
+          "language": "",
+          "wordCount": 0,
+          "linksCount": 0,
+          "ogImage": ""
+        }
+      ]
+    },
+    {
+      "type": "missing_description",
+      "severity": "high",
+      "count": 2,
+      "items": [
+        {
+          "url": "https://www.shoei-art.co.jp",
+          "title": "",
+          "description": "",
+          "statusCode": 0,
+          "language": "",
+          "wordCount": 0,
+          "linksCount": 0,
+          "ogImage": ""
+        },
+        {
+          "url": "https://www.box1.co.jp",
+          "title": "",
+          "description": "",
+          "statusCode": 0,
+          "language": "",
+          "wordCount": 0,
+          "linksCount": 0,
+          "ogImage": ""
+        }
+      ]
+    },
+    {
+      "type": "title_long",
+      "severity": "medium",
+      "count": 1,
+      "items": [
+        {
+          "url": "https://www.orgiast.jp/newsrelease/6840",
+          "title": "再利用できる展示ブース【Re：ブース】が「大阪市新事業分野開拓事業者認定事業（ベンチャー調達制度）」に認定 | 社内イベント・クリエイティブ制作のオージャスト",
+          "description": "株式会社オージャスト(本社：大阪府大阪市、代表取締役社長：金 功勇)が提供する再利用できる展示ブース【Re：ブース】（リブース）が令和５年度「大阪市新事業分野開拓事業者認定事業（ベンチャー調達制度）」に認定されました。 Re:ブース詳細URL： 大阪市新事業分野開拓事業者認定事業(ベンチャー調達制度)とは",
+          "statusCode": 200,
+          "language": "ja",
+          "wordCount": 175,
+          "linksCount": 22,
+          "ogImage": "https://i1.wp.com/www.orgiast.jp/wp/wp-content/uploads/2024/02/大阪市新事業分野開拓事業者認定事業（ベンチャー調達制度）」に認定-320-x-210-px.png?fit=320%2C210&ssl=1"
+        }
+      ]
+    },
+    {
+      "type": "desc_long",
+      "severity": "low",
+      "count": 1,
+      "items": [
+        {
+          "url": "https://www.orgiast.jp/event/7456",
+          "title": "【イベント実績】W2株式会社　展示会（Re:ブース） | 社内イベント・クリエイティブ制作のオージャスト",
+          "description": "4.5小間のReブース制作案件として、集客・ブランディング・認知向上に加え、メディアコマースの訴求強化を目的に設計しました。 当初ご提案したパースデザインから、お打ち合わせを経て、黒を基調にした統一感のあるデザインに変更し、正面の大きなチャンネルサインを組み合わせることで、伝えたい情報を明確に表現しています。 その結果、クライアント様の獲得目標達成に貢献し、来場者からもブースデザインや床タイルについて高い評価をいただきました。",
+          "statusCode": 200,
+          "language": "ja",
+          "wordCount": 93,
+          "linksCount": 11,
+          "ogImage": "https://i0.wp.com/www.orgiast.jp/wp/wp-content/uploads/2026/04/rebooth_260408WTW_01.png?fit=1000%2C533&ssl=1"
+        }
+      ]
+    }
+  ]
+}

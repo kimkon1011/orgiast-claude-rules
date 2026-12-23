@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261128082024-675c",
+  "createdAt": "2026-11-28T08:20:24.731Z",
+  "sessionId": "9dc77985-5c69-4100-ba25-12e92e3d61c8",
+  "dedupeKey": "9dc77985-5c69-4100-ba25-12e92e3d61c8",
+  "count": 1,
+  "lastSeenAt": "2026-11-28T08:20:24.731Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜セッション\n理由: 前回の認証失敗により作業が停止しており、続行には金さんや担当者の承認が必要です。社外送信・支払い・権限変更等の操作は無人実行で行えません。\n確認事項: 金さんに認証情報の更新と、グローバル毎時定時起動タスクの実行権限を承認してもらうよう依頼する",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T08:47:04.926Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

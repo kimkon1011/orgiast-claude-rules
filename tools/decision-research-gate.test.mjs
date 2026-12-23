@@ -53,7 +53,7 @@ test('他メンバーへの再送DMを推奨する比較表はblock', () => {
 });
 
 test('Claude自身の実行案が先頭で試した経路と結果があればpass', () => {
-  const table = humanOptions.replace('| A.', `${autoOption}\n| A.`);
+  const table = humanOptions.replace('| A.', `${autoOption}\n| A.`) + '\n長期：回答の欠落を防ぐ／手間：再入力1回';
   assert.equal(judge(`${table}\n${triedRoute}`).triggered, false);
   assert.equal(judge(table).triggered, true);
   assert.equal(judge(`${table}\nForms API を試行します。成功する予定です。`).triggered, true);

@@ -47,6 +47,11 @@ test('Beeper の直接呼び出しと依存注入された送信を検出し、i
 test('外部送信 API を呼ぶ全エントリが保護方式付きで登録されている', () => {
   const registry = JSON.parse(fs.readFileSync(path.join(root, 'config', 'external-send-registry.json'), 'utf8'));
   const found = scanExternalSendEntries();
+  for (const file of ['tools/send-approval-audit.mjs', 'tools/send-claim-check.mjs']) {
+    assert.equal(found.includes(file), false, `${file} は読み取り専用`);
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.doesNotMatch(source, /\bsendMessage\b|method:\s*['"]POST['"]|\bfetch\s*\(/u);
+  }
   assert.deepEqual(Object.keys(registry).sort(), found, `送信経路の登録表を更新してください: ${JSON.stringify(found)}`);
   for (const [file, row] of Object.entries(registry)) {
     assert.ok(['mail-send-approval-gate', 'send-dedupe', 'tool-send-dedupe', 'send-context-check', 'internal-only'].includes(row.protection), `${file}: protection が不正`);

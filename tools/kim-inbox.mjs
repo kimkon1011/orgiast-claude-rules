@@ -21,6 +21,7 @@ import { matchesRow, parseEscalation, syncEscalationAnswer } from './lib/escalat
 import { looksLikeApprovalRequest } from './lib/kim-inbox-kind.mjs';
 import { isPullRequestMergeApprovalRequest, MERGE_HANDOFF_REJECTION_MESSAGE } from './lib/kim-inbox-merge-handoff.mjs';
 import { writeJsonDurableSync } from './lib/durable-write.mjs';
+import { isNotificationSender } from './lib/notification-sender.mjs';
 const exec = promisify(execFile);
 const execGh = promisify(execFile);
 const PR_REF_RE = /PR\s*#(\d+)/gi;
@@ -420,6 +421,42 @@ export function sweepNonQuestions(home, { apply = false, now = new Date() } = {}
       });
     }
     return { count: matches.length, patterns, preview: matches.slice(0, 20).map(item => ({ id: item.id, text: String(item.text || '').replace(/[\r\n]+/g, ' ').slice(0, 60) })), applied: apply, backup };
+  };
+  return apply ? locked(home, 'info-aggregation', inspect) : inspect();
+}
+
+const notificationReplyRecipient = text => {
+  if (!String(text || '').startsWith('返信案（未送信）:')) return null;
+  return String(text).match(/^宛先:\s*(.+)$/m)?.[1]?.trim() || null;
+};
+const recipientDomain = recipient => {
+  const address = String(recipient).match(/<([^<>]+)>/)?.[1] || String(recipient).match(/[\w.!#$%&'*+/=?^`{|}~-]+@[\w.-]+/)?.[0] || '';
+  return address.includes('@') ? address.split('@').at(-1).toLowerCase() : '(unknown)';
+};
+export function sweepNotificationReplies(home, { apply = false, now = new Date() } = {}) {
+  const inspect = () => {
+    const matches = listItems(home, { status: 'open' }).filter(item => {
+      const recipient = item.kind === 'ask' ? notificationReplyRecipient(item.text) : null;
+      return recipient && isNotificationSender({ sender: recipient });
+    });
+    const domains = {};
+    for (const item of matches) {
+      const domain = recipientDomain(notificationReplyRecipient(item.text));
+      domains[domain] = (domains[domain] || 0) + 1;
+    }
+    let backup = null;
+    if (apply && matches.length) {
+      backup = path.join(directory(home), `.sweep-notification-replies-${backupStamp(now)}.json`);
+      fs.writeFileSync(backup, JSON.stringify(matches.map(item => item.id), null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+      const droppedAt = now.toISOString();
+      for (const match of matches) update(home, match.id, current => {
+        const recipient = current.status === 'open' && current.kind === 'ask' ? notificationReplyRecipient(current.text) : null;
+        if (recipient && isNotificationSender({ sender: recipient })) {
+          current.status = 'dropped'; current.droppedReason = 'auto-notification'; current.droppedAt = droppedAt;
+        }
+      });
+    }
+    return { count: matches.length, domains, ids: matches.map(item => item.id), applied: apply, backup };
   };
   return apply ? locked(home, 'info-aggregation', inspect) : inspect();
 }
@@ -1377,6 +1414,13 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
       for (const item of result.preview) stdout(`${item.id} ${item.text}`);
       if (result.backup) stdout(`backup: ${result.backup}`);
     }
+    else if (args.includes('--sweep-notification-replies')) {
+      if (args.includes('--dry') && args.includes('--apply')) throw new Error('--dry と --apply は併用できません');
+      const result = sweepNotificationReplies(home, { apply: args.includes('--apply') });
+      stdout(`kim-inbox sweep-notification-replies${result.applied ? ' (apply)' : ' (dry)'}: ${result.count}件`);
+      for (const [domain, count] of Object.entries(result.domains).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) stdout(`${domain}: ${count}件`);
+      if (result.backup) stdout(`backup: ${result.backup}`);
+    }
     else if (args.includes('--archive-closed')) {
       const apply = args.includes('--apply');
       if (apply && args.includes('--dry')) throw new Error('--dry と --apply は併用できません');
@@ -1427,7 +1471,7 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
         for (const [source, count] of sourceTop) lines.push(`  ${source}: ${count}件`);
         stdout(lines.join('\n'));
       }
-    } else throw new Error('--add / --answer / --seen / --drop / --show / --list / --status / --context / --compact / --merge-into <key> --ids <id,...> / --dedupe-existing [--dry|--apply] / --sweep-info [--apply] / --sweep-nonquestions [--apply] / --auto-close を指定してください');
+    } else throw new Error('--add / --answer / --seen / --drop / --show / --list / --status / --context / --compact / --merge-into <key> --ids <id,...> / --dedupe-existing [--dry|--apply] / --sweep-info [--apply] / --sweep-nonquestions [--apply] / --sweep-notification-replies [--dry|--apply] / --auto-close を指定してください');
     return 0;
   } catch (error) { stderr(`kim-inbox: ${clean(error.message).replace(/[\r\n]+/g, ' ')}`); return args.includes('--context') ? 0 : (error.exitCode || 1); }
 }

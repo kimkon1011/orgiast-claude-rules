@@ -7,7 +7,7 @@ import { addItem, listItems, answerItem, markSeen, dropItem, selectContext, inge
 import { notifyKim } from './notify-kim.mjs';
 import { loadAllowlist, discordAllowed } from './lib/kim-discord-allowlist.mjs';
 import { backfill } from './kim-inbox-dedupe-backfill.mjs';
-import { compactItems, dedupeExisting, batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem, batchDeadlineOps } from './kim-inbox.mjs';
+import { compactItems, dedupeExisting, batchFile, archiveClosed, lookupAnswers, inboxDedupeKey, spoolItem, drainSpool, updateInboxItem, batchDeadlineOps, sweepNotificationReplies } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
 import { formatInboxBrief } from './lib/kim-inbox-relay-state.mjs';
 // The hook intentionally skips sdk-cli sessions; these tests exercise interactive delivery.
@@ -107,6 +107,27 @@ test('--archive-closed validates options and daily archive runs once per JST dat
   fs.writeFileSync(stale, 'debris');
   assert.equal(archiveClosed(home, { daily: true, apply: true, now }).debrisMoved, 0);
   assert.equal(archiveClosed(home, { daily: true, apply: true, now: now + 86_400_000 }).debrisMoved, 1);
+});
+
+test('notification reply sweep dry-runs without mutation and apply backs up ids before dropping', async t => {
+  const home = seat(t), local = { drain: false, localOnly: true };
+  const gas = await addItem(home, { kind: 'ask', text: '返信案（未送信）: GAS失敗\n宛先: Google Apps Script <noreply-apps-scripts-notifications@google.com>\n確認します。' }, local);
+  const github = await addItem(home, { kind: 'ask', text: '返信案（未送信）: CI\n宛先: notifications@github.com\n確認します。' }, local);
+  const human = await addItem(home, { kind: 'ask', text: '返信案（未送信）: 見積依頼\n宛先: sales@example.net\n確認します。' }, local);
+  const before = [gas, github, human].map(item => fs.readFileSync(path.join(home, '.claude/kim-inbox', item.id + '.json'), 'utf8'));
+  const dry = sweepNotificationReplies(home);
+  assert.equal(dry.count, 2); assert.deepEqual(dry.domains, { 'google.com': 1, 'github.com': 1 });
+  assert.deepEqual([gas, github, human].map(item => fs.readFileSync(path.join(home, '.claude/kim-inbox', item.id + '.json'), 'utf8')), before);
+
+  const now = new Date('2026-12-24T06:40:00+09:00');
+  const applied = sweepNotificationReplies(home, { apply: true, now });
+  assert.equal(applied.count, 2); assert.equal(applied.applied, true); assert.ok(fs.existsSync(applied.backup));
+  assert.deepEqual(JSON.parse(fs.readFileSync(applied.backup, 'utf8')), [gas.id, github.id]);
+  const items = new Map(listItems(home).map(item => [item.id, item]));
+  for (const id of [gas.id, github.id]) {
+    assert.equal(items.get(id).status, 'dropped'); assert.equal(items.get(id).droppedReason, 'auto-notification'); assert.equal(items.get(id).droppedAt, now.toISOString());
+  }
+  assert.equal(items.get(human.id).status, 'open');
 });
 
 test('archiveClosed は answeredAt を閉じた時刻として優先し、lastAt が後から更新されていても archive する', async t => {

@@ -1544,6 +1544,12 @@
       "reason": "要確認"
     },
     {
+      "path": "tools/register-boot-check.ps1",
+      "scope": "fleet",
+      "step": "task:boot-check",
+      "reason": "全PCでサインインの3分後に起動後の点検を1回行う"
+    },
+    {
       "path": "tools/register-booth-feedback-task.ps1",
       "scope": "kim-only",
       "step": null,

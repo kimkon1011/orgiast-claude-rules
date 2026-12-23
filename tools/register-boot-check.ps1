@@ -11,7 +11,7 @@ $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
 $trigger.Delay = 'PT3M'
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 4)
+$settings = New-ScheduledTaskSettingsSet -Priority 4 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 4)
 Register-ScheduledTask -TaskName 'OrgiastBootCheck' -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Sign-in recovery check. REQUESTED-BY: 金功勇 2026-12-23' -Force | Out-Null
 $task = Get-ScheduledTask -TaskName 'OrgiastBootCheck' -ErrorAction Stop
 if ($task.Triggers[0].Delay -ne 'PT3M' -or !$task.Actions.Arguments.Contains($script)) { throw 'read-back failed' }

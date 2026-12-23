@@ -1,4 +1,4 @@
-# session-status  PC=999  host=999GENBA  updated 2026-12-23 14:10 JST
+# session-status  PC=999  host=999GENBA  updated 2026-12-23 16:10 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\user\\.claude\\projects", "email": "genbateam.toho@gmail.com", 
 - 案件数: 75
@@ -11,9 +11,9 @@
 - 999・faxseq-onai-1128・停止・最終更新 11/28 23:35、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxseq-onai-23-1128・停止・最終更新 11/28 23:36、STATUS.mdなし、REPORTあり・期限なし・次:作業フォルダを確認して続きを進める
 - 999・faxtest-web-1128-probe・停止・最終更新 11/28 14:22、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・followup-ledger・停止・最終更新 12/23 13:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・followup-ledger・停止・最終更新 12/23 16:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gaprofit-audit-0305・停止・最終更新 12/03 22:41、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・gb-reports-order-poll-999・停止・最終更新 12/23 14:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・gb-reports-order-poll-999・停止・最終更新 12/23 16:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・gb298-sc-check-1201・金さん待ち・セラーセントラルのログインが切れており（/ap/signin へリダイレクト）、指示どおり2FA突破・再ログインをせず停止した。項目1〜5は画面に到達できず未取得。・期限なし・次:人がブラウザで東大阪鋼材センター（日本）にログインし直す（`node C:\Users\user\.claude\sellercentral-tool\sellercentral-session.mjs login` で開くウィンドウでログイン→ホーム画面が出たら×で閉じる）。その後 check が「ログイン中」を返せば項目1〜5を同じ手順で取得する。
 - 999・STATUS — gb594-999-order-exec（order-999 既存2指示の実行）・金さん待ち・到達できる範囲（棚卸し・候補一覧・記録）は完了。この先は承認が要る4件（鈴木さんへの依頼送信／ディスク削除／VSCodeセッション終了／Codex再ログイン）と、999 では直せない1件（keyserve の鍵設定エラー）で止まっている。・期限2026-12-18 18:00 JST（週間サイクルのリセット）・次:金さんの判断を受けて、鈴木さんへ Seller Central の出品レポート出力を依頼する。出品レポートが入手でき次第、真の未出品を機械的に洗い出して出品データを作る。
 - 999・gva-masuda-payment-1203・停止・最終更新 12/03 10:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -66,15 +66,15 @@
 - 999・t1613u-ledger-fill-1203・停止・最終更新 12/03 18:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1618u-ledger-1203・停止・最終更新 12/03 18:48、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・t1619u-sato-claude-limit-1203・停止・最終更新 12/03 18:58、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・t1665u-tetsuko-amazon-ikou-1204・進行中・資料作成(INVENTORY.md・PLAN.md・Q-SUZUKI.md・Driveドキュメント)は完了。ただしkim@orgiast.jpへのDrive共有と、依頼台帳(followup-ledger)のライブスプレッドシートへの反映が、共有リレー(orgiast-memoryserve.vercel.app /api/gws、HTTP 404)の書き込・期限準備案確認 2026-12-11 18:00 Asia/Tokyo（移行目安2027-02-05は参考）・次:リレー復旧後に `node tools/drive-share.mjs --id 1esX_MUHm3jtpdG_4QFtHEcQcq1A3V8DnJilttp4DKiM --to kim@orgiast.jp --role writer` と `node tools/followup-ledger.mjs sync` を再実行する。金さん待ちの判断事項はP
+- 999・t1665u-tetsuko-amazon-ikou-1204・進行中（金さん待ち・超過日数最大）・資料作成(INVENTORY.md・PLAN.md・Q-SUZUKI.md・Driveドキュメント)は完了。共有・台帳反映は2026-12-23に再実行を試みたが依然未完了。・期限準備案確認 2026-12-11 18:00 Asia/Tokyo（超過・達成済みの初稿は2026-12-04。超過日数 約19.3日=依頼台帳の中で999担当分の最大）・次:followup-ledger系ツールの無応答が999固有かどうか、他PC(000/008等)でも同時に再現するか確認が必要（999からは判定不能）。解消後に `node tools/followup-ledger.mjs sync` を再実行する。金さん待ちの判断事項はPLAN.md §6（担当PC999の可否／鈴木さんへの質問送付の可否／移行目安2027
 - 999・STATUS・金さん待ち・999の通常Chrome（Default・kim@orgiast.jp）でFacebook 2段階認証を進行中。パスキー経路はWindowsがUSBキー要求のみでQR読み取りに進めず（2回試行・同結果）。「他のデバイスでの通知」を選択すると「Windows PCとLinuxに通知」と表示され、スマホのFacebookアプリでの承認待ち状態にして待機中。AUT・期限2026-12-04 18:00 (Asia/Tokyo)・次:金さんがスマホのFacebookアプリで承認通知の有無を確認（AUTH-READY.md参照）。999側は最大15分待機し、進まなければ保存ログインから1回だけ再試行。承認後はラハイナIG自動投稿の接続確認（テスト投稿なし）へ。
-- 999・t1688u-tetsuko-global-site-1204・完了（草稿）・/en /zh の問い合わせ（contact・trade）をDB保存＋受領確認自動返信（既定OFF）に対応する実装を終え、ブランチにコミット・push・PR作成・ローカル画面確認まで完了した。台帳（ledgerタブ）の状態理由欄の更新のみ、Google Sheets 接続の権限不足で未実施。・期限初稿 2026-12-05 18:00 Asia/Tokyo（達成済み、12/4 14:0x 完了）・次:金さんがQUESTIONS.mdの3問に回答し、PR https://github.com/genbateamtoho-ctrl/tetsuko-unified/pull/35 の内容とローカル画面確認結果を確認する。マージ・DBマイグレーション適用・AUTO_REPLY_ENABLED有効化・本番デプロイは、回答と承認が揃ってから別作業で行う。
+- 999・t1688u-tetsuko-global-site-1204・完了（草稿）・金さん回答待ちのまま超過継続・/en /zh の問い合わせ（contact・trade）をDB保存＋受領確認自動返信（既定OFF）に対応する実装を終え、ブランチにコミット・push・PR作成・ローカル画面確認まで完了した。2026-12-23に再確認: PR #35は依然OPEN・未マージ（`gh pr view 35`実測、mergeable状態未確定のまま）。QUESTIONS.md・期限初稿 2026-12-05 18:00 Asia/Tokyo（初稿自体は達成済み、12/4 14:0x 完了。回答待ちの超過は約19.1日=依頼台帳で999担当分の2番目に大きい超過）・次:金さんがQUESTIONS.mdの3問に回答し、PR https://github.com/genbateamtoho-ctrl/tetsuko-unified/pull/35 の内容とローカル画面確認結果を確認する。マージ・DBマイグレーション適用・AUTO_REPLY_ENABLED有効化・本番デプロイは、回答と承認が揃ってから別作業で行う。
 - 999・t1781u-impl-ok-permanent-999-1205・停止・999PC(999GENBA)のCドライブが空き0バイト(実測)。git clone/fetch・node --testが実行不能。副次的にCodex OAuth失効でBash/PowerShellが断続的にゲート拒否。・期限2026-12-05 13:15 JST・次:Cドライブの空き容量確保(人による対応)、またはCodex再ログイン後、node tools/lane-doctor.mjs --probeから再開し、~/.claude/nightly-repoの既存クローンでworktree展開してPR #3341のCI修正(onboarding-sync等の正規生成ツール再実行)を行う。
 - 999・t1914u-window-cleanup・停止・最終更新 12/06 17:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・tetsuko-402-restore-1126・金さん待ち・tetsuko.co.jp の DNS がまだ Vercel を向いている。切り替えにはムームードメインへのログインが必要で Claude には実行できない。サイト本体は GitHub Pages 上で復旧済み（https://genbateamtoho-ctrl.github.io/ が 200）。・期限なし（ただし Vercel の自動解除は 2026-12-21 01:42 JST。それまでは DNS を変えない限り 402 のまま）・次:金さんにムームーDNS の A レコード4件（185.199.108〜111.153）と www の CNAME（genbateamtoho-ctrl.github.io.）への変更をしてもらう。MX は触らない。変更後、Claude が GitHub Pages のカスタムドメイン（CNAME）と HTTPS 有効化を行い、curl で tetsuko.c
 - 999・tm-send-0408・停止・最終更新 12/04 03:44、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・toho-daily-exclude-1203-cont・停止・最終更新 12/03 14:53、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 999・usage-beat・停止・最終更新 12/23 14:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 999・usage-beat・停止・最終更新 12/23 16:10、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_claude-probe-0343・停止・最終更新 12/03 03:43、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_claude-probe-0349・停止・最終更新 12/03 03:49、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 999・_handoff-roudou-1123・停止・最終更新 11/23 14:18、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -436,5 +436,11 @@
     "route": "不要ファイル・下書き・ブランチの削除が必要なときは、対象一覧（ID・名前・最終更新・残す理由が無い根拠）と、Claude 側で実行するコマンド全文（Drive は DWD で files.update trashed=true、Gmail 下書きは `node tools/gmail-draft.mjs --delete <draftId>`、ブランチは git push origin --delete）を用意し、kim-inbox に承認待ちとして積む。user に手で削除させない。承認後は Claude が実行し、API で存在しないことを読み戻して報告する（組織指示12: 削除は承認後のみ）。",
     "confidence": "high",
     "source": "2026-11-19 handoff-audit-candidates tool-name-route レビュー（元 route: Drive API 道具名のみ→削除対象の特定・承認・実行・読み戻しの手順文に置換）"
+  },
+  {
+    "pattern": "Codex への実装委譲（codex-do）の起動と結果判定",
+    "confidence": "high",
+    "source": "2026-11-30 handoff-audit の tool-name-route 候補（observation 46e5adb02dad11bda93ac9b1d1ab5586940ee8e637c4926f3ed44ea524c6bb26）を採用。根拠は 018 の実測 memory 群（codex-do の cwd / 終了コード / フォールバック抑止 / レーン生存表示）",
+    "route": "起動は node tools/codex-do.mjs --prompt-file <指示ファイルの絶対パス> --cwd <worktree の絶対パス> --kind implement --timeout 1800 で行う。指示は必ずファイルで渡し、シェル（bash -lc / sh -c）で1層もラップせず、TTY なし・外側のパイプ（head / tail / tee）なしで直接起動する。--cwd にリポジトリ本体（nightly-repo）を渡すと約2分後の reset で成果物が消えるため、必ず git worktree を切って渡す。巨大ファイルの絶対パスを指示書に書くと起動前に ERR_STRING_TOO_LONG で落ちる。終了コードで成否を決めない: exit 0 でも status=deferred（枠切れで未実行）、exit 75 は unattended_budget の deferred（reason と retryAt を保存し、その時刻まで再試行しない）、exit 3 は全レーン失敗。台帳が status=ok でも変更0件のことがあり、新規 untracked ファイルは empty_diff と誤判定されるので、必ず対象 worktree の git status と実ファイルの Grep で読み戻して判定する。指示書に副作用を伴う CLI の名前が入っていると（「禁止」節に書いた語でも）副作用ガードがフォールバックを抑止し、Codex 本体が枠切れのとき deferred 直行になる。安いレーンへ確実に渡したいときは --allow-fallback を明示する。cheap-first は副作用のある CLI を二重・三重に実行することがあるため、すでに完了した追加・登録系の手順を指示書に残さない。レーンの生存表示（lane-health.json の probeResult が alive）は probedAt 時点の古い値で、冷却履歴が実測の生存を上書きすることもあるので、「生存」表示だけを信用せず実起動で確かめる。WSL でテストが通っても Windows 側の対象ディレクトリで関連テストを再実行し、未実行なら「Windows 検証は未確認」と明記する。"
   }
 ]

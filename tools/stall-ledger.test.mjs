@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildHandoffMarkdown, chooseHandoffTarget, collectGbReportEntries, handoffSession, ledgerSummary, parseStallSummary, renderAllMarkdown, stallSummaryStep, writeStallLedger } from './stall-ledger.mjs';
+import { buildHandoffMarkdown, chooseHandoffTarget, collectGbReportEntries, handoffSession, ledgerSummary, normalizeLedgerEntry, parseStallSummary, renderAllMarkdown, stallSummaryStep, writeStallLedger } from './stall-ledger.mjs';
 
 const NOW = Date.parse('2026-11-25T03:00:00Z');
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'stall-ledger-'));
@@ -60,4 +60,31 @@ test('引き継ぎ本文は秘密をマスクし、directive を1回呼ぶ', t =
 test('24時間以内の同一件は再送しない', () => {
   const result = handoffSession({ now: NOW, record: { sessionId: 'sid', handedOffAt: new Date(NOW - 1000).toISOString() }, fleetRows: [], directiveSender: () => assert.fail() });
   assert.equal(result.reason, '24h-dedupe');
+});
+
+test('非event・不明の移管では008/014を除き、残るPCの利用率で分散する', () => {
+  const rows = ['008', '014', '011', '004'].map((pc, i) => ({
+    label: `${pc}-PC`, hasBeacon: true, beaconAt: new Date(NOW).toISOString(),
+    planFiveHourPct: i * 10, planSevenDayPct: i * 10,
+  }));
+  assert.equal(chooseHandoffTarget(rows, { now: NOW })?.label, '011-PC');
+  rows[2].planFiveHourPct = 80;
+  assert.equal(chooseHandoffTarget(rows, { now: NOW, category: 'other' })?.label, '004-PC');
+  for (const category of ['event-sales', 'event-production']) {
+    assert.equal(chooseHandoffTarget(rows, { now: NOW, category })?.label, '008-PC');
+  }
+});
+
+test('移管は元依頼のevent判定と明示categoryを引き継ぐ', t => {
+  const home = temp(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const fleetRows = ['008', '011'].map((pc, i) => ({ label: `${pc}-PC`, hasBeacon: true,
+    beaconAt: new Date(NOW).toISOString(), planFiveHourPct: i * 10, planSevenDayPct: i * 10 }));
+  const record = { title: '作業', sessionId: 'scope', hostname: '000KimPC', firstUserText: '展示会の営業' };
+  const run = value => handoffSession({ home, repo: home, now: NOW, record: value,
+    fleetRows, directiveSender: () => ({ id: 'scope' }) });
+  assert.equal(run(record).target, '008-PC');
+  assert.equal(run({ ...record, category: 'other' }).target, '011-PC');
+  const normalized = normalizeLedgerEntry({ ...record, category: '', title: '展示会' }, NOW);
+  assert.equal(normalized.category, 'other');
+  assert.equal(run(normalized).target, '011-PC');
 });

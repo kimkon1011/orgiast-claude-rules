@@ -1,0 +1,36 @@
+{
+  "id": "ki-20261121040835-6503",
+  "createdAt": "2026-11-21T04:08:35.356Z",
+  "sessionId": "9b760dea-b70b-41a0-a0e1-a2362a762bf7",
+  "dedupeKey": "lost-prompt:53068858-ab05-45bc-a858-23d64bdb78ec",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T04:08:35.356Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-21T04:08:35.356Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "014DELL",
+  "text": "Claude Code 未達の返答 (9b760dea-b70b-41a0-a0e1-a2362a762bf7)\n【グロボからの依頼（2026-11-21 13:00 JST）・送信しない・提案を先方に出さない・Gmail下書きも作らない・公開しない】\n\n金さんが 12:5",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-26T02:38:27.840Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "0fbe2d111b86bb8ef4e192cb4e64536106d8160b6037aded7fd7afaf7e773a02",
+    "count": 1,
+    "lastAt": "2026-11-26T02:39:44.255Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T02:39:44.255Z"
+      }
+    }
+  }
+}

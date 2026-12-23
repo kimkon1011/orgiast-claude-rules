@@ -1,0 +1,33 @@
+{
+  "id": "incident-28", "goal": "サポートチケット送信",
+  "routes": [
+    { "id": "cloud-browser-1", "lane": "browser" },
+    { "id": "cloud-browser-2", "lane": "browser", "group": "g1" },
+    { "id": "pc-004", "lane": "pc-order", "group": "g1" },
+    { "id": "mail-support", "lane": "mail" },
+    { "id": "device-browser-form", "lane": "browser" }
+  ],
+  "attempts": [
+    { "id": "a1", "route": "cloud-browser-1", "startedAt": "2026-12-12T10:50:00Z", "stoppedAt": "2026-12-12T10:59:00Z", "events": [
+      { "at": "2026-12-12T10:52:00Z", "kind": "progress", "note": "メールにサインイン" },
+      { "at": "2026-12-12T10:55:00Z", "kind": "progress", "note": "管理画面" },
+      { "at": "2026-12-12T10:59:00Z", "kind": "error", "note": "検証を通れない" }
+    ] },
+    { "id": "a2", "route": "cloud-browser-2", "startedAt": "2026-12-12T10:59:00Z", "stoppedAt": "2026-12-12T12:07:00Z", "events": [
+      { "at": "2026-12-12T11:00:00Z", "kind": "progress", "note": "ログイン画面" },
+      { "at": "2026-12-12T11:01:00Z", "kind": "waiting", "waitingFor": { "kind": "password-card", "who": "kim" } },
+      { "at": "2026-12-12T11:01:00Z", "kind": "instruct", "note": "カードを使わずに完結させる" },
+      { "at": "2026-12-12T11:04:00Z", "kind": "progress", "note": "パスワード入力・2段階コードのメール着信" },
+      { "at": "2026-12-12T11:05:00Z", "kind": "waiting", "waitingFor": { "kind": "password-card" } },
+      { "at": "2026-12-12T12:04:00Z", "kind": "instruct" }
+    ] },
+    { "id": "a3", "route": "pc-004", "startedAt": "2026-12-12T10:51:00Z", "events": [] },
+    { "id": "a4", "route": "mail-support", "startedAt": "2026-12-12T12:07:00Z", "stoppedAt": "2026-12-12T12:08:00Z", "events": [
+      { "at": "2026-12-12T12:08:00Z", "kind": "error", "note": "フォームから送るよう返信" }
+    ] },
+    { "id": "a5", "route": "device-browser-form", "startedAt": "2026-12-12T12:09:00Z", "events": [
+      { "at": "2026-12-12T12:10:00Z", "kind": "progress", "note": "フォーム送信" },
+      { "at": "2026-12-12T12:14:00Z", "kind": "done", "evidence": "受付番号の通知メール" }
+    ] }
+  ]
+}

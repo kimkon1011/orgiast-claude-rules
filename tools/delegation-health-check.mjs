@@ -264,6 +264,14 @@ export function isDeferredSkippedRow(row = {}) {
   return String(row?.status ?? '').toLowerCase() === 'deferred';
 }
 
+// pending(queued)の行は「ふわキューへ投入・結果待ち」で、失敗ではない
+// (llm-ask.mjs が status:'queued' で記録する)。呼び出しの成否ではなくキューイング済みの記録であり、
+// 全滅の分母に入れるとふわボットの応答を待っているだけで lane_outage_unrepaired(high)になる
+// (2026-12-23 実測: 直近24h 284件が queued / 実失敗は11件のみ)。
+export function isPendingRow(row = {}) {
+  return String(row?.status ?? '').toLowerCase() === 'queued';
+}
+
 // quota-sweep は終了状態をそのまま status に書く(final/exhausted/ceiling/deadline/no-goal/failed)。
 // exhausted は「累積上限まで走り切った」＝レーンは動いている。トークンを消費した行を成功証拠に
 // 数えないと、8 tick 走った翌晩も 24h 窓の過去失敗だけで「全滅」の high 起票が続く
@@ -706,7 +714,7 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
           || /クールダウン中|起動を省略しました/.test(String(other.stderrTail || ''));
       });
     };
-    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
+    const allNonSkipped = rows.filter((row) => !isCooldownSkippedRow(row) && !isDeferredSkippedRow(row) && !isPendingRow(row) && !skippedByCooldown(row) && !skippedExternalCause(row) && !skippedRepairedByCodex(row) && !skippedDuringCheapOutage(row) && !isEmptyDiffEscalationRow(row) && !isFallbackCooldownSkipRow(row) && !isQuotaSweepBenignRow(row) && emptyOutputReason(row) !== 'preflight_blocked' && !isGeminiBillingProbeRow(row));
 	    // status:'ok' は API 呼出成功。out=0 でもレーン障害ではない（gemini プローブ行実測 2026-10-30〜11-01）。
 	    const attempts = allNonSkipped.filter((row) => emptyOutputReason(row) !== 'ok');
     // 24h 窓が cooldown だけで埋まる＝上限中で一度も試行していない。レーンは止まっているが
@@ -717,6 +725,9 @@ export function collectFindings({ home, now = new Date(), codexUsedPercent = nul
       if (allNonSkipped.length && allNonSkipped.every((row) => emptyOutputReason(row) === 'ok')) continue;
       // quota-sweep の正常停止は cooldown ではないので、cooldown の low 表示も付けない。
       if (rows.every((row) => isQuotaSweepBenignRow(row) || skippedRepairedByCodex(row))) continue;
+      // 結果待ち(pending/queued)だけで埋まった行は、キュー投入は成功しているが外部AI(ふわ)が未応答。
+      // レーン障害ではなく待ち状態なので finding を出さない（2026-12-23 実測: fuwa 284件 queued）。
+      if (rows.every((row) => isPendingRow(row))) continue;
       // 窓が「代替は応答したが1行も変えなかった」行だけで埋まった場合も、レーン障害ではない。
       // 止まっている事実は low で可視化し、修理タスク(high)にはしない。
       if (emptyDiffRows.length === rows.length && rows.length >= 3) {

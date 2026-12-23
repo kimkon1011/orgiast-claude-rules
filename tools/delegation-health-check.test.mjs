@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseHandoff } from './auto-session.mjs';
-import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, FALLBACK_TIMEOUT_FLOOR_SECS, isActionableTimeoutAttempt, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
+import { applyAutoHeal, authRestoredAfter, collectFindings, dedupeLimitEvents, emptyOutputReason, FALLBACK_TIMEOUT_FLOOR_SECS, isActionableTimeoutAttempt, isCooldownSkippedRow, isDeferredSkippedRow, isEmptyDiffEscalationRow, isGeminiBillingProbeRow, isPendingRow, isQuotaLimitedRow, lowYieldBackends, metricFromLaterWindow, parseRateLimitsFromText, POLICY_STALL_SINCE, policyStallAttempts, quotaSweepPartialProgressRow, quotaSweepProgressRow, readCodexUsedPercent, timeoutWasteSummary, upsertFixTasks, windowResetsAfterLimit } from './delegation-health-check.mjs';
 import { TIMEOUT_KILL_FIX_MERGED_AT } from './timeout-waste-judge.mjs';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
@@ -2052,4 +2052,38 @@ test('provider:none の管理記録行(no_category/probe_budget)は lane_outage_
     `none の lane_outage_unrepaired が出てはいけない: ${JSON.stringify(findings.map(f => f.id))}`);
   assert.ok(!findings.some((f) => f.provider === 'none'),
     'none に関する finding 自体を出さないこと');
+});
+
+test('isPendingRow は status queued の行を pending と判定する', () => {
+  assert.equal(isPendingRow({ status: 'queued' }), true);
+  assert.equal(isPendingRow({ status: 'Queued' }), true);
+  assert.equal(isPendingRow({ status: 'ok' }), false);
+  assert.equal(isPendingRow({ status: 'failed' }), false);
+  assert.equal(isPendingRow({}), false);
+  assert.equal(isPendingRow({ status: 'queued', provider: 'fuwa' }), true);
+  assert.equal(isPendingRow({ status: 'queued', provider: 'openrouter' }), true);
+});
+
+test('fuwa の queued 行は lane_outage_unrepaired にならない', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl',
+    row({ t: '2026-12-23T10:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }) +
+    row({ t: '2026-12-23T11:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }) +
+    row({ t: '2026-12-23T12:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-23T13:00:00Z') });
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fuwa'),
+    `queued のみの fuwa で lane_outage_unrepaired が出てはいけない: ${JSON.stringify(findings.map(f => f.id))}`);
+  assert.ok(!findings.some((f) => f.provider === 'fuwa'),
+    'fuwa queued のみの finding は出さない');
+});
+
+test('fuwa に queued と実失敗が混在しても実失敗だけを lane_outage_unrepaired の対象にする', () => {
+  const dir = home();
+  write(dir, 'executor-usage.jsonl',
+    row({ t: '2026-12-23T10:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }) +
+    row({ t: '2026-12-23T11:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'queued', usd: 0, in: 0, out: 0 }) +
+    row({ t: '2026-12-23T12:00:00Z', provider: 'fuwa', model: 'claude-max (fuwa)', lane: 'fuwa', status: 'error', out: 0, secs: 5, launched: false }));
+  const findings = collectFindings({ home: dir, now: new Date('2026-12-23T13:00:00Z') });
+  // 実失敗が3件未満（1件のみ）なので lane_outage_unrepaired にならない
+  assert.ok(!findings.some((f) => f.id === 'lane_outage_unrepaired' && f.provider === 'fuwa'));
 });

@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261122111211-fb95",
+  "createdAt": "2026-11-22T11:12:11.954Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-22T11:12:11.954Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "PR#2580（knowledge-upstream: rclone フォールバックと共通 rclone-copy）をマージしてよいですか。\nhttps://github.com/kimkon1011/orgiast-claude-rules/pull/2580\n中身: バックアップの rclone 転送の上限時間（既定6時間）を、呼び出し側で変えられるようにした（-RcloneCopyTimeoutMs）。変更4ファイル（backup-claude-to-drive.ps1／同 test／tools/lib/rclone-copy.mjs／rclone-copy.test.mjs）。元は rescue 20261122-184603。\n検証: 作業用014の Windows で node --test 4ファイル 43件合格・0件失敗、git diff --check は問題なし。auto-merge は無効のまま。CI は登録時点で実行中。\n返事の例: 「2580 マージ可」→ pr-merge.mjs 2580 で mergedAt を読み戻すまで行う／「2580 保留」\n",
+  "status": "answered",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": "2026-11-23T18:01:50.261Z",
+  "answer": "PR #2580 は MERGED（2026-11-22T16:36:33Z）のため自動クローズ。判断は不要です。",
+  "answerSession": "kim-inbox-autoclose",
+  "forwardMailId": null,
+  "forwardError": null
+}

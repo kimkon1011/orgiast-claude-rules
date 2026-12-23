@@ -14,7 +14,8 @@ import { resolveDiscordBotToken } from './notify-kim.mjs';
 import { readEnvValue } from './env-kv.mjs';
 import { collectPlaudForHub } from './plaud-to-tldv.mjs';
 import { isEntry } from './is-entry.mjs';
-import { resolveBeeperTarget } from './beeper-api.mjs';
+import { resolveBeeperTarget, listMessages as beeperListMessages } from './beeper-api.mjs';
+import { formatMessageAttachments, backfillMedia, DEFAULT_MEDIA_OCR_DAILY_USD, jstDayFromTs } from './lib/comms-hub-media.mjs';
 export const SOURCES = ['inquiry-sheet', 'gmail-kim', 'gmail-seisaku', 'discord', 'line', 'line-chat', 'plaud', 'tldv'];
 const DAY = 86400000;
 const TRANSCRIPT_RETRY_MS = 14 * DAY;
@@ -26,6 +27,13 @@ export const errText = e => {
   const cause = e.cause?.code || (e.cause?.message ? String(e.cause.message).slice(0, 80) : '');
   return cause ? `${base} (cause: ${cause})` : base;
 };
+
+// kimOnlyPatterns に当たる発言は共有ハブ（cases/daily/unassigned）へ出さず、金さん専用ハブ（kim-only）にだけ入れる。除外ではない。
+export function isKimOnly(m, config) {
+  if (m.source === 'inquiry-sheet') return false;
+  const text = norm([m.sender, m.subject, m.text, m.chat].join('\n'));
+  return (config.kimOnlyPatterns || []).some(p => new RegExp(p, 'i').test(text));
+}
 const read = (p, fallback) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return fallback; throw e; } };
 const atomicText = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true, mode: 0o700 }); fs.writeFileSync(p + '.tmp', text, { mode: 0o600 }); fs.renameSync(p + '.tmp', p); };
 const atomic = (p, v) => atomicText(p, JSON.stringify(v, null, 2));
@@ -142,7 +150,8 @@ export function exclusion(m, config, matched) {
   if (m.source === 'inquiry-sheet' && m.excluded) return 'excluded';
   if (m.source.startsWith('gmail') && isAutomatedGmail(m)) return 'automated';
   if ((config.excludePatterns || []).some(p => new RegExp(p, 'i').test(text))) return 'excluded';
-  if ((config.privatePatterns || []).some(p => new RegExp(p, 'i').test(text))) return 'private';
+  // 私的語（旧 privatePatterns）による除外はしない（2026-11-30 金さん）。kimOnlyPatterns は除外せず、金さん専用ハブへ回す。
+  if (isKimOnly(m, config)) return null;
   if (m.source === 'inquiry-sheet') return null;
   if (matched || (config.allowedSenders || []).includes(m.sender) || (config.allowedChats || []).includes(m.chat)) return null;
   return (config.businessPatterns || []).some(p => new RegExp(p, 'i').test(text)) ? null : 'business-unconfirmed';
@@ -169,15 +178,21 @@ export async function processPage({ source, page, state, cases, config, sink, sa
     if (failure?.abandonedAt || (s.processed[key] && !failure)) { counts.duplicate++; continue; }
     const c = matchCase(m, cases, config);
     const excluded = exclusion(m, config, c);
+    const kimOnly = !excluded && isKimOnly(m, config);
     if (excluded) { counts.excluded++; if (live) sink.remove?.(key); }
     else {
       if (live) {
         const day = new Date(Date.parse(m.ts) + 9 * 3600000).toISOString().slice(0, 10);
-        await sink.append(`daily/${day}`, day, key, m.ts, render(m));
-        if (c) {
-          const docId = await sink.append(`cases/${c.id}`, `${c.id}_${c.name}`, key, m.ts, render(m, true));
-          state.cases[c.id] = { name: c.name, docId, url: docId ? docUrl(docId) : null, updatedAt: iso(Date.now()) };
-        } else await sink.append(`unassigned/${day}`, day, key, m.ts, render(m, true));
+        if (!kimOnly) {
+          await sink.append(`daily/${day}`, day, key, m.ts, render(m));
+          if (c) {
+            const docId = await sink.append(`cases/${c.id}`, `${c.id}_${c.name}`, key, m.ts, render(m, true));
+            state.cases[c.id] = { name: c.name, docId, url: docId ? docUrl(docId) : null, updatedAt: iso(Date.now()) };
+          } else await sink.append(`unassigned/${day}`, day, key, m.ts, render(m, true));
+        }
+        if (kimOnly) await sink.appendKimOnly(day, key, m.ts, render(m, true));
+        // 再取り込み対象の旧墓石（私的語で除外された記録）を外す
+        if (state.removedMarkers) delete state.removedMarkers[key];
       }
       counts.accepted++;
     }
@@ -228,6 +243,8 @@ async function beeperFetch(path, token, fetchImpl, signal, base = 'http://localh
     return r.json();
   } catch (e) {
     if (e.status >= 400) throw e;
+    // ソースの制限時間による中断は接続失敗ではない（誤って「停止」と報告しない）。
+    if (signal?.aborted) throw Object.assign(new Error('Beeper scan timed out (source time limit)'), { status: 0, code: 'SCAN_TIMEOUT' });
     throw Object.assign(new Error('Beeper Desktop API unavailable'), { status: 0 });
   }
 }
@@ -353,27 +370,41 @@ export async function collectSource(source, ctx) {
       let pageCursor, pageIdx = 0;
       const collected = [];
 
-      do {
-        const url = `/v1/chats/${chatId}/messages${pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}&direction=before` : ''}`;
-        const p = await beeperFetch(url, token, fetchImpl, ctx.signal, beeperBase);
+      // 制限時間切れ: ここまでに完了したチャットの結果を返し、このチャットから再開する（広い窓の巻き戻し時に毎回失敗し続けない）。
+      // 1チャットも完了していなければ進捗がないので時間切れのまま失敗にする。
+      const timedOutPartial = () => {
+        if (!(i > startIdx || messages.length)) return null;
+        flushExcluded();
+        return { messages, partial: true, error: 'line-chat scan timed out; resumes at next run', cursor: { since: sinceMs, end, chatId: chat.id } };
+      };
+      if (ctx.signal?.aborted) { const r = timedOutPartial(); if (r) return r; }
 
-        for (const msg of (p.items || [])) {
-          if (msg.isDeleted) continue;
-          const ts = msg.timestamp || '';
-          if (!ts) continue;
-          collected.push({ msg, ts });
-        }
+      try {
+        do {
+          const url = `/v1/chats/${chatId}/messages${pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}&direction=before` : ''}`;
+          const p = await beeperFetch(url, token, fetchImpl, ctx.signal, beeperBase);
 
-        pageCursor = p.oldestCursor;
-        pageIdx++;
+          for (const msg of (p.items || [])) {
+            if (msg.isDeleted) continue;
+            const ts = msg.timestamp || '';
+            if (!ts) continue;
+            collected.push({ msg, ts });
+          }
 
-        // Stop if oldest message in this page is older than sinceMs, no more pages, or max 25 pages
-        const oldest = p.items?.length ? p.items[p.items.length - 1] : null;
-        if (!oldest || !oldest.timestamp || Date.parse(oldest.timestamp) < sinceMs || !p.hasMore || pageIdx >= 25) {
-          if (pageIdx >= 25 && p.hasMore) cappedPageCount++;
-          break;
-        }
-      } while (pageCursor);
+          pageCursor = p.oldestCursor;
+          pageIdx++;
+
+          // Stop if oldest message in this page is older than sinceMs, no more pages, or max 25 pages
+          const oldest = p.items?.length ? p.items[p.items.length - 1] : null;
+          if (!oldest || !oldest.timestamp || Date.parse(oldest.timestamp) < sinceMs || !p.hasMore || pageIdx >= 25) {
+            if (pageIdx >= 25 && p.hasMore) cappedPageCount++;
+            break;
+          }
+        } while (pageCursor);
+      } catch (e) {
+        if (e.code === 'SCAN_TIMEOUT') { const r = timedOutPartial(); if (r) return r; }
+        throw e;
+      }
 
       // Sort by timestamp ascending
       collected.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
@@ -381,10 +412,40 @@ export async function collectSource(source, ctx) {
       for (const { msg, ts } of collected) {
         if (Date.parse(ts) < sinceMs || Date.parse(ts) > end) continue;
         if (resumeTs && Date.parse(ts) < Date.parse(resumeTs)) continue;
+        if (state.processed?.[messageKey({ source, id: msg.id, channelId: chat.id, chat: chatName, ts })]) continue;
 
         let text = (msg.text || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
         if (msg.attachments?.length) {
-          text += (text ? '\n' : '') + msg.attachments.map(a => `[添付: ${a.type || 'file'} ${a.file_name || a.name || ''}]`).join('\n');
+          const preview = {
+            source, id: msg.id, channelId: chat.id, chat: chatName, ts,
+            sender: msg.senderName || msg.senderID || '', text: '', url: null,
+          };
+          const hubHash = messageKey(preview);
+          const day = jstDayFromTs(ts);
+          const storeDir = ctx.storeDir || path.join(home, '.claude', 'comms-hub', 'store');
+          let formatted;
+          try {
+            formatted = await formatMessageAttachments(msg.attachments, {
+              hubHash,
+              day,
+              storeDir,
+              home,
+              dailyUsdLimit: ctx.mediaDailyUsd ?? DEFAULT_MEDIA_OCR_DAILY_USD,
+              downloadAttachment: ctx.downloadAttachment,
+              askImage: ctx.askImage,
+              fetchImpl,
+              signal: ctx.signal,
+              forceEnrich: ctx.forceEnrichMedia === true,
+            });
+          } catch (e) {
+            // 添付の取得・OCR 中の時間切れ: 保存済みの添付は次回再取得しない。ここまでの結果を返し、このチャットから再開する。
+            if (ctx.signal?.aborted) {
+              flushExcluded();
+              return { messages, partial: true, error: 'line-chat scan timed out (attachments); resumes at next run', cursor: { since: sinceMs, end, chatId: chat.id } };
+            }
+            throw e;
+          }
+          text += (text ? '\n' : '') + formatted.text;
         }
         const obj = {
           source, id: msg.id, channelId: chat.id, chat: chatName,
@@ -493,6 +554,7 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
   const drive = 'https://www.googleapis.com/drive/v3/files';
   const upload = 'https://www.googleapis.com/upload/drive/v3/files';
   const docMime = 'application/vnd.google-apps.document';
+  const AMBIGUOUS = Symbol('ambiguous-drive-destination');
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
   const req = (url, method = 'GET', body) => jsonFetch(url, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, fetchImpl);
   const escape = s => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -504,19 +566,25 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
   state.files ||= {}; state.documents ||= {}; state.uploadHashes ||= {}; state.removedMarkers ||= {};
   let createdDocs = 0, publishedDocs = 0, attemptedDocs = 0, deferredDocs = 0;
   function localPath(key) {
-    if (!/^(?:(?:cases|daily|unassigned)\/[a-zA-Z0-9_-]+|readme)$/.test(key)) throw new Error('invalid hub document key');
+    if (!/^(?:(?:cases|daily|unassigned|kim-only)\/[a-zA-Z0-9_-]+|readme)$/.test(key)) throw new Error('invalid hub document key');
     return path.join(storeDir, `${key}.md`);
   }
   async function find(key, name, parent, mimeType) {
     if (state.files[key]) return state.files[key];
     const q = `trashed=false and name='${escape(name)}' and mimeType='${mimeType}' and ${parent ? `'${escape(parent)}' in parents` : "'me' in owners"}`;
     const found = await req(`${drive}?${new URLSearchParams({ q, fields: 'files(id)', pageSize: '100' })}`);
-    if (found.files.length > 1) throw new Error(`ambiguous Drive destination: ${key}`);
+    if (found.files.length > 1) {
+      state.warnings ||= [];
+      state.warnings.push({ at: new Date(now).toISOString(), key, warning: `ambiguous Drive destination: ${key}` });
+      save();
+      return AMBIGUOUS;
+    }
     if (found.files[0]) { state.files[key] = found.files[0].id; save(); }
     return state.files[key];
   }
   async function ensure(key, name, parent, mimeType) {
     let id = await find(key, name, parent, mimeType);
+    if (id === AMBIGUOUS) return null;
     if (!id) { id = (await req(drive, 'POST', { name, mimeType, ...(parent ? { parents: [parent] } : {}) })).id; await ensureKimEditor(id, { token, api: permissionApi, created: true }); state.files[key] = id; save(); }
     return id;
   }
@@ -542,6 +610,7 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
   async function publishOnce(key, name, text, parent) {
     const hash = digest(text);
     let id = await find(key, name, parent, docMime);
+    if (id === AMBIGUOUS) return null;
     if (id && state.uploadHashes[key] === hash) return id;
     if (!id) {
       const boundary = `hub_${crypto.randomUUID()}`;
@@ -575,6 +644,13 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
       await ensureKimEditor(state.rootId, { token, api: permissionApi });
       for (const email of readers) if (email.toLowerCase() !== 'kim@orgiast.jp' && !have.has(email.toLowerCase())) await req(`${drive}/${state.rootId}/permissions?sendNotificationEmail=false`, 'POST', { type: 'user', role: 'reader', emailAddress: email });
       for (const dir of ['cases','daily','unassigned']) await ensure(dir, dir, state.rootId, 'application/vnd.google-apps.folder');
+      // 金さん専用ハブ: 共有ルートとは別の親（自分所有）。kim@ 以外・ドメイン・リンク共有の権限は付けない／あれば外す（owner は外せないので除く）。
+      const kimOnlyId = await ensure('kim-only', '案件情報ハブ_kim専用', null, 'application/vnd.google-apps.folder');
+      if (kimOnlyId) {
+        const kp = await req(`${drive}/${kimOnlyId}/permissions?fields=permissions(id,type,emailAddress,role,domain)`);
+        for (const x of kp.permissions.filter(x => x.role !== 'owner' && !(x.type === 'user' && String(x.emailAddress).toLowerCase() === 'kim@orgiast.jp'))) await req(`${drive}/${kimOnlyId}/permissions/${x.id}`, 'DELETE');
+        await ensureKimEditor(kimOnlyId, { token, api: permissionApi });
+      }
     },
     async append(key, name, marker, ts, text) {
       const file = localPath(key);
@@ -601,23 +677,33 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
       if (next !== current || !fs.existsSync(file)) atomicText(file, next);
       return state.files[key] || null;
     },
+    async appendKimOnly(day, marker, ts, text) {
+      const key = `kim-only/${day}`;
+      const name = day;
+      return await this.append(key, name, marker, ts, text);
+    },
     remove(marker) { state.removedMarkers[marker] = true; save(); },
     async purge() {
       // Discover existing Docs even when this machine has no local store yet.
-      for (const dir of ['cases', 'daily', 'unassigned']) {
+      for (const dir of ['cases', 'daily', 'unassigned', 'kim-only']) {
+        if (!state.files[dir]) continue;
         let pageToken;
         do {
           const page = await req(`${drive}?${new URLSearchParams({ q: `trashed=false and '${escape(state.files[dir])}' in parents and mimeType='${docMime}'`, fields: 'files(id,name),nextPageToken', pageSize: '100', ...(pageToken ? { pageToken } : {}) })}`);
           for (const f of page.files) {
             const key = `${dir}/${dir === 'cases' ? f.name.split('_')[0] : f.name}`;
             localPath(key);
-            if (state.files[key] && state.files[key] !== f.id) throw new Error(`ambiguous Drive destination: ${key}`);
+            if (state.files[key] && state.files[key] !== f.id) {
+              state.warnings ||= [];
+              state.warnings.push({ at: new Date(now).toISOString(), key, warning: `ambiguous Drive destination: ${key}` });
+              continue;
+            }
             state.files[key] = f.id; state.documents[key] = { name: f.name };
           }
           pageToken = page.nextPageToken;
         } while (pageToken);
       }
-      for (const dir of ['cases', 'daily', 'unassigned']) {
+      for (const dir of ['cases', 'daily', 'unassigned', 'kim-only']) {
         const folder = path.join(storeDir, dir);
         if (!fs.existsSync(folder)) continue;
         for (const name of fs.readdirSync(folder).filter(n => n.endsWith('.md'))) {
@@ -638,7 +724,7 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
           parseEntries(text); atomicText(file, text);
         }
         const entries = parseEntries(text); documents.set(key, { text, entries });
-        for (const e of entries) if ([...(config.excludePatterns || []), ...(config.privatePatterns || [])].some(p => new RegExp(p, 'i').test(norm(e.text)))) state.removedMarkers[e.marker] = true;
+        for (const e of entries) if ((config.excludePatterns || []).some(p => new RegExp(p, 'i').test(norm(e.text)))) state.removedMarkers[e.marker] = true;
       }
       save(); // Persist tombstones before removing any of the copies.
       for (const [key, { text, entries }] of documents) {
@@ -665,6 +751,7 @@ export function createDriveSink({ token, state, save, config = {}, fetchImpl = f
       }
       for (const { key, name, text } of publications) {
         checkBudget();
+        if (key.startsWith('kim-only/') && !state.files['kim-only']) { failures.push({ key, reason: 'kim-only folder not ready' }); continue; }
         try {
           const id = await publish(key, name, text, state.files[key.split('/')[0]]);
           if (id && key.startsWith('cases/') && state.cases[key.slice(6)]) Object.assign(state.cases[key.slice(6)], { docId: id, url: docUrl(id) });
@@ -831,6 +918,9 @@ async function runLocked(options = {}, deps = {}) {
               for (const key of Object.keys(committed)) committed[key] += counts[key];
             }); return commits;
           } : undefined });
+        // 収集が制限時間で打ち切られた（部分結果）後の保存処理は、時間切れのソース用シグナルではなく全体予算のシグナルで行う。
+        // さもないと、ローカルに無い日別ファイルの Drive 照会（sink.append の find）が即座に「aborted due to timeout」で失敗し、部分結果が保存されない。
+        activeSignal = globalSignal;
         report.sources[source] = await processPage({ source, page, state, cases, config, sink, save, live, now });
         if (committed.fetched) {
           // The final page replays already committed Gmail messages only to save its cursor.
@@ -888,15 +978,20 @@ async function runLocked(options = {}, deps = {}) {
   }
 }
 export function parseArgs(args) {
-  const options = {};
+  const options = { chats: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--live') options.live = true;
     else if (a === '--dry-run') options.dryRun = true;
-    else if (a === '--state-path' || a === '--store-dir') {
+    else if (a === '--backfill-media') options.backfillMedia = true;
+    else if (a === '--state-path' || a === '--store-dir' || a === '--report-file' || a === '--chat' || a === '--media-daily-usd') {
       const value = args[++i];
       if (!value || value.startsWith('--')) throw new Error(`missing value for ${a}`);
-      options[a === '--state-path' ? 'statePath' : 'storeDir'] = value;
+      if (a === '--state-path') options.statePath = value;
+      else if (a === '--store-dir') options.storeDir = value;
+      else if (a === '--report-file') options.reportFile = value;
+      else if (a === '--chat') options.chats.push(value);
+      else options.mediaDailyUsd = Number(value);
     }
     else if (a === '--since') {
       const v = args[++i]; options.since = /^\d+d$/.test(v) ? Date.now() - parseInt(v) * DAY : Date.parse(v);
@@ -904,11 +999,51 @@ export function parseArgs(args) {
     } else throw new Error(`unknown argument: ${a}`);
   }
   if (options.live && options.dryRun) throw new Error('--live and --dry-run conflict');
-  if (options.live && options.since) throw new Error('--since is dry-run only; live resumes durable cursor');
+  if (options.live && options.since && !options.backfillMedia) throw new Error('--since is dry-run only; live resumes durable cursor');
+  if (options.backfillMedia) {
+    if (!Number.isFinite(options.since)) throw new Error('--backfill-media requires --since');
+    if (!options.chats.length) throw new Error('--backfill-media requires --chat');
+    if (options.mediaDailyUsd !== undefined && !(options.mediaDailyUsd > 0)) throw new Error('invalid --media-daily-usd');
+  } else if (options.chats.length || options.reportFile || options.mediaDailyUsd !== undefined) {
+    throw new Error('--chat / --report-file / --media-daily-usd require --backfill-media');
+  }
+  if (!options.chats.length) delete options.chats;
   return options;
 }
+
+export async function runBackfillMedia(options = {}, deps = {}) {
+  const home = process.env.ORGIAST_HOME || os.homedir();
+  const storeDir = options.storeDir || path.join(home, '.claude', 'comms-hub', 'store');
+  return backfillMedia({
+    since: options.since,
+    chatIds: options.chats || [],
+    home,
+    storeDir,
+    dailyUsdLimit: options.mediaDailyUsd ?? DEFAULT_MEDIA_OCR_DAILY_USD,
+    reportFile: options.reportFile,
+    downloadAttachment: deps.downloadAttachment,
+    askImage: deps.askImage,
+    listMessages: deps.listMessages || beeperListMessages,
+    getChat: deps.getChat,
+    fetchImpl: deps.fetchImpl,
+    messageKey,
+    log: deps.log || console.error,
+  });
+}
+
 if (isEntry(import.meta.url)) {
-  try { const report = await run(parseArgs(process.argv.slice(2))); console.log(JSON.stringify(report, null, 2)); process.exitCode = report.exitCode; }
+  try {
+    const options = parseArgs(process.argv.slice(2));
+    if (options.backfillMedia) {
+      const report = await runBackfillMedia(options);
+      console.log(JSON.stringify(report, null, 2));
+      process.exitCode = 0;
+    } else {
+      const report = await run(options);
+      console.log(JSON.stringify(report, null, 2));
+      process.exitCode = report.exitCode;
+    }
+  }
   catch (e) {
     console.error(e.message); process.exitCode = 1;
     // runLocked's finally already wrote last-run.json with error info when the

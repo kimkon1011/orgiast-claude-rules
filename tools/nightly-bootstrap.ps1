@@ -61,6 +61,8 @@ function Stop-Nightly([string]$Step, [string]$Result, [int]$Code) {
 
 # Fail closed, including status errors. Never resume updates after a rescue.
 $script:blockedNightlyTrees = @{}
+$script:rescueReason = 'preserved'
+$script:eolCount = 0
 function Test-NightlyTreeClean([string]$Tree) {
     if ($script:blockedNightlyTrees.ContainsKey($Tree)) { return $false }
     $dirty = @(& $git.Source -C $Tree status --porcelain --untracked-files=all --ignore-submodules=all)
@@ -72,13 +74,34 @@ function Test-NightlyTreeClean([string]$Tree) {
     if ($dirty.Count -eq 0) { return $true }
     # The helper persists the attempt BEFORE creating a branch, under this bootstrap's mutex.
     try {
+        $nodeExe = $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" })
+        # The installed helper can recover a checkout older than this fix.
+        $eolHelper = Join-Path $PSScriptRoot 'nightly-eol.mjs'
+        if (Test-Path -LiteralPath $eolHelper -PathType Leaf) {
+            $count = & $nodeExe $eolHelper $Tree
+            if ($LASTEXITCODE -ne 0) { throw 'EOL check failed; tree preserved' }
+            if ([int]$count -gt 0) {
+                $script:eolCount = [int]$count
+                return $true
+            }
+        }
         $helper = Join-Path $PSScriptRoot 'nightly-rescue.mjs'
         if (-not (Test-Path -LiteralPath $helper)) { $helper = Join-Path $Tree 'tools\nightly-rescue.mjs' }
-        $resultText = & $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) $helper $Tree $HOME
+        $resultText = & $nodeExe $helper $Tree $HOME
         if ($LASTEXITCODE -ne 0) { throw 'rescue helper failed; tree preserved' }
         $result = $resultText | ConvertFrom-Json
-        foreach ($entry in $result.events) { Write-NightlyLog $entry.step $entry.message }
-        if ($result.clean -eq $true) { return $true }
+        foreach ($entry in $result.events) {
+            if ($entry.step -eq 'EOL_NORMALIZED') { $script:eolCount = $result.normalized; continue }
+            Write-NightlyLog $entry.step $entry.message
+            if ($entry.message -eq 'rescue state locked; tree preserved') { $script:rescueReason = 'locked' }
+            if ($entry.step -eq 'RESCUE_EMPTY_AFTER_SECRET_SCAN') { $script:rescueReason = 'excluded' }
+            if ($entry.step -eq 'RESCUE_THROTTLED') { $script:rescueReason = 'throttled' }
+        }
+        # Rescue exclusions are not permission to clean untracked files.
+        if ($result.clean -eq $true) {
+            $left = @(& $git.Source -C $Tree status --porcelain --untracked-files=all --ignore-submodules=all)
+            if ($LASTEXITCODE -eq 0 -and $left.Count -eq 0) { return $true }
+        }
     } catch { Write-NightlyLog 'DIRTY_WORKTREE_SKIP' $_.Exception.Message }
     $script:blockedNightlyTrees[$Tree] = $true
     return $false
@@ -190,12 +213,14 @@ try {
                     Write-NightlyLog 'リポ同期' ("warn:index.lock の削除失敗 " + $_.Exception.Message)
                 }
                 if (Test-NightlyTreeClean $repo) {
-                    & $git.Source -C $repo checkout --detach origin/main
-                    if ($LASTEXITCODE -ne 0) { throw "git checkout終了コード=$LASTEXITCODE" }
-                    if (Test-NightlyTreeClean $repo) {
+                    if ($script:eolCount -eq 0) {
+                        & $git.Source -C $repo checkout --detach origin/main
+                        if ($LASTEXITCODE -ne 0) { throw "git checkout終了コード=$LASTEXITCODE" }
+                    }
+                    if ((Test-NightlyTreeClean $repo) -and $script:eolCount -eq 0) {
                         & $git.Source -C $repo reset --hard origin/main
                         if ($LASTEXITCODE -ne 0) { throw "git reset終了コード=$LASTEXITCODE" }
-                        if (Test-NightlyTreeClean $repo) {
+                        if ((Test-NightlyTreeClean $repo) -and $script:eolCount -eq 0) {
                             $excludesHelper = Join-Path $PSScriptRoot 'nightly-rescue.mjs'
                             if (-not (Test-Path -LiteralPath $excludesHelper)) { $excludesHelper = Join-Path $repo 'tools\nightly-rescue.mjs' }
                             $excludesJson = & $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) $excludesHelper --clean-excludes
@@ -223,8 +248,26 @@ try {
                 } elseif ($headSha -ne $remoteSha) {
                     Write-NightlyLog 'リポ同期' ("ng:HEAD " + $shortHead + " != origin/main " + $shortRemote + " 既存版で続行")
                 } else {
+                    if ($script:eolCount -gt 0) {
+                        Write-NightlyLog 'EOL_NORMALIZED' ("改行だけの差 " + $script:eolCount + "件を正規化して同期を進めた")
+                    }
                     Write-NightlyLog 'リポ同期' ("ok:origin/main " + $shortHead)
                 }
+                # Serialize alert state with the same per-tree mutex as the sync.
+                try {
+                    $alertScript = Join-Path $repo 'tools\repo-sync-stuck-alert.mjs'
+                    $alertState = Join-Path $HOME ('.claude\state\repo-sync-' + $repoPathSha + '.json')
+                    $dirtySkip = $script:blockedNightlyTrees.ContainsKey($repo)
+                    if (($dirtySkip -or $headSha -eq $remoteSha) -and (Test-Path -LiteralPath $alertScript -PathType Leaf)) {
+                        $syncEvent = if ($dirtySkip) { '--dirty' } else { '--synced' }
+                        $detail = if ($dirtySkip) { $script:rescueReason } else { $headSha }
+                        if ($dirtySkip -or !(Test-Path -LiteralPath $alertState) -or
+                            ([IO.File]::ReadAllText($alertState) -ne ('{"lastSynced":"' + $headSha + '"}'))) {
+                            & $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) $alertScript $syncEvent $repo $HOME $alertState $detail | Out-Null
+                            if ($LASTEXITCODE -ne 0) { Write-NightlyLog 'repo-sync-alert' 'warn:alert helper failed' }
+                        }
+                    }
+                } catch { Write-NightlyLog 'repo-sync-alert' 'warn:alert state unavailable' }
             }
         } catch {
             Write-NightlyLog 'リポ同期' ("warn:" + $_.Exception.Message + ' 既存版で続行')
@@ -238,7 +281,7 @@ try {
             $selfPath = [IO.Path]::GetFullPath($PSCommandPath)
             $repoRoot = [IO.Path]::GetFullPath($repo).TrimEnd('\', '/')
             $selfInRepo = $selfPath.StartsWith($repoRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
-            if (-not $selfInRepo) {
+            if (-not $selfInRepo -and -not $script:blockedNightlyTrees.ContainsKey($repo) -and $script:eolCount -eq 0) {
                 $installedPath = [IO.Path]::GetFullPath((Join-Path $HOME '.claude\tools\nightly-bootstrap.ps1'))
                 $isInstalledPath = $selfPath.Equals($installedPath, [StringComparison]::OrdinalIgnoreCase)
                 if ($isInstalledPath -and $env:ORGIAST_NIGHTLY_NO_SELF_UPDATE -ne '1') {
@@ -339,6 +382,10 @@ try {
             $jobName += ':' + $Matches[1]
         }
         $env:ORGIAST_JOB = $jobName
+    }
+    # 1実行の識別子。llm-ask が「1実行あたりの安いAI呼び出し上限」をこの単位で数える（2026-12-11 指示 014-cheap-ai-root-cause）。
+    if ([string]::IsNullOrWhiteSpace($env:ORGIAST_JOB_RUN)) {
+        $env:ORGIAST_JOB_RUN = '{0}:{1}:{2}' -f $env:ORGIAST_JOB, $PID, [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     }
 
     try {

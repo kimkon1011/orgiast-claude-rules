@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { skipReason, run, options, execute, main, resumedParentId, saveJson, deferredPhrase, hourlyEventLimit } from './stalled-session-resume.mjs';
+import { skipReason, run, options, execute, main, resumedParentId, readJson, saveJson, deferredPhrase, hourlyEventLimit } from './stalled-session-resume.mjs';
 import { buildClaudeHeadlessArgs } from './auto-session-executor.mjs';
 
 test('hourly の先送り表現と上限を判定する', () => {
@@ -42,6 +42,41 @@ async function fixture(t, count = 5) {
   const file = path.join(home, '.claude/stalled-session-resume.json');
   return { io, file, records, next: () => { time += 86400000; }, calls: () => calls, notices: () => notices, ledger: async () => JSON.parse(await fs.readFile(file, 'utf8')) };
 }
+test('readJson restores an all-NUL ledger from .bak', async t => {
+  const f = await fixture(t, 0);
+  await fs.mkdir(path.dirname(f.file), { recursive: true });
+  await fs.writeFile(f.file, Buffer.alloc(128));
+  await fs.writeFile(`${f.file}.bak`, JSON.stringify({ saved: true }));
+  assert.deepEqual(await readJson(f.file, {}), { saved: true });
+});
+test('readJson archives an all-NUL ledger without a backup and returns fallback', async t => {
+  const f = await fixture(t, 0);
+  const dir = path.dirname(f.file);
+  await fs.mkdir(dir, { recursive: true });
+  const data = Buffer.alloc(128);
+  await fs.writeFile(f.file, data);
+  const fallback = { sessions: {} };
+  assert.equal(await readJson(f.file, fallback), fallback);
+  await assert.rejects(fs.stat(f.file), { code: 'ENOENT' });
+  const archived = (await fs.readdir(dir)).find(name => name.startsWith(`${path.basename(f.file)}.corrupt-`));
+  assert.ok(archived);
+  assert.deepEqual(await fs.readFile(path.join(dir, archived)), data);
+});
+test('readJson throws on malformed JSON even with a valid backup', async t => {
+  const f = await fixture(t, 0);
+  await fs.mkdir(path.dirname(f.file), { recursive: true });
+  await fs.writeFile(f.file, '{"a":');
+  await fs.writeFile(`${f.file}.bak`, '{}');
+  await assert.rejects(readJson(f.file, {}), SyntaxError);
+});
+test('saveJson keeps the previous version in .bak on the second save', async t => {
+  const f = await fixture(t, 0);
+  await fs.mkdir(path.dirname(f.file), { recursive: true });
+  await saveJson(f.file, { version: 1 });
+  await saveJson(f.file, { version: 2 });
+  assert.deepEqual(JSON.parse(await fs.readFile(`${f.file}.bak`, 'utf8')), { version: 1 });
+  assert.deepEqual(await f.ledger(), { version: 2 });
+});
 test('saveJson retries two EPERM failures and uses unique temporary files', async t => {
   const f = await fixture(t, 0);
   await fs.mkdir(path.dirname(f.file), { recursive: true });
@@ -63,7 +98,7 @@ test('saveJson retries two EPERM failures and uses unique temporary files', asyn
     await fs.rename(source, destination);
   });
   assert.deepEqual(await f.ledger(), { saved: 'again' });
-  assert.deepEqual(await fs.readdir(path.dirname(f.file)), [path.basename(f.file)]);
+  assert.deepEqual((await fs.readdir(path.dirname(f.file))).sort(), [path.basename(f.file), path.basename(f.file) + '.bak']);
 });
 test('saveJson cleans up and preserves the original error when rename fails', async t => {
   const f = await fixture(t, 0);
@@ -77,7 +112,7 @@ test('saveJson cleans up and preserves the original error when rename fails', as
     }), error => error === failure);
     assert.equal(calls, code === 'EBUSY' ? 8 : 1);
     assert.deepEqual(await f.ledger(), { old: true });
-    assert.deepEqual(await fs.readdir(path.dirname(f.file)), [path.basename(f.file)]);
+    assert.deepEqual((await fs.readdir(path.dirname(f.file))).sort(), [path.basename(f.file), path.basename(f.file) + '.bak']);
   }
 });
 test('0 stalled: no execution or notification', async t => {
@@ -213,6 +248,31 @@ test('missing transcript is skipped without aborting the run', async t => {
   assert.equal(r.rows[0].skip, '会話ファイル欠損'); assert.equal(r.rows[1].skip, '');
   assert.equal(f.calls(), 1); assert.equal(r.results.length, 1);
   assert.equal((await f.ledger()).sessions['session-0'].skipReason, '会話ファイル欠損');
+});
+test('transcript removed after collection skips only that hourly session', async t => {
+  const f = await fixture(t, 2);
+  f.io.execute = async record => {
+    if (record.sessionId !== 'session-0') return { outcome: 'progressed', reason: 'processed' };
+    return execute(record, { hourly: true, timeoutMs: 1000 }, {
+      hourlyResumePolicy: () => ({ hourlyResume: true, planUsageStopPct: 85 }),
+      evaluateGuard: async () => ({ blocked: false, reason: 'below-threshold', weeklyPercent: 20, fiveHourPercent: 10 }),
+      fetchHourlyPlanUsage: async () => ({ available: true, fiveHour: { utilization: 20 }, sevenDay: { utilization: 30 } }),
+      acquireSessionLock: () => () => {},
+      randomUUID: () => 'fork-session',
+      stat: async () => { throw Object.assign(new Error('missing transcript'), { code: 'ENOENT' }); },
+      runningProcesses: async () => [],
+    });
+  };
+  const result = await run(options([], {}), f.io);
+  assert.deepEqual(result.results.map(({ sessionId, outcome, reason }) => ({ sessionId, outcome, reason })), [
+    { sessionId: 'session-0', outcome: 'skipped', reason: 'transcript-missing' },
+    { sessionId: 'session-1', outcome: 'progressed', reason: 'processed' },
+  ]);
+  const logFile = path.join(f.io.home, '.claude', 'logs', 'stalled-session-sweep.jsonl');
+  const log = JSON.parse((await fs.readFile(logFile, 'utf8')).trim().split('\n').at(-1));
+  assert.equal(log.outcome, 'ran');
+  assert.equal(log.counts.progressed, 1);
+  assert.equal(log.counts.skipped, 1);
 });
 test('non-ENOENT stat errors still reject', async t => {
   const f = await fixture(t, 1);
@@ -494,7 +554,7 @@ test('dedicated sweep registration and required converge manifest', async () => 
   const manifest = JSON.parse(await fs.readFile(new URL('./setup-manifest.json', import.meta.url), 'utf8'));
   const sweep = manifest.items.find(i => i.id === 'task:stalled-session-sweep');
   assert.equal(sweep.severity, 'required'); assert.equal(sweep.type, 'scheduled-task');
-  assert.deepEqual(sweep.spec, { requireActionTarget: true, maxRunAgeHours: 50, name: 'OrgiastStalledSessionSweep' });
+  assert.deepEqual(sweep.spec, { requireActionTarget: true, maxRunAgeHours: 50, expectDisabled: true, name: 'OrgiastStalledSessionSweep' });
   assert.deepEqual(sweep.repair, ['register-stalled-session-nightly.mjs']);
 });
 
@@ -597,7 +657,7 @@ test('executor metadata survives timeout/failure/success and overdue prompt carr
     let prompt;
     const executorAttempts = [{ executor: 'cheap-code:deepseek', status: 'timeout' }, { executor: 'cheap-code:glm', status }];
     const result = await execute({ sessionId: 'test', cwd: '/fixture' }, { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-      executable: 'fixture', execFile: async () => { throw new Error('not installed'); }, runChild: async (_, text) => { prompt = text; return { status, executorUsed: 'cheap-code:glm', executorAttempts }; }, readReport: async () => null
+      evaluateGuard: async () => ({ blocked: false }), executable: 'fixture', execFile: async () => { throw new Error('not installed'); }, runChild: async (_, text) => { prompt = text; return { status, executorUsed: 'cheap-code:glm', executorAttempts }; }, readReport: async () => null
     });
     assert.equal(result.executor, 'cheap-code:glm'); assert.deepEqual(result.executorAttempts, executorAttempts);
     assert.match(prompt, /待機期限 09\/23 12:00/); assert.match(prompt, /node tools\/kim-inbox.mjs/); assert.match(prompt, /期限を書き換えるだけで終えない/);
@@ -974,7 +1034,7 @@ test('closed ledger と古いタイトルより最新待機フッターを優先
 test('overdue invokes claude --resume and removes API credentials', async t => {
   const f = await fixture(t, 1); let size = 10; const calls = [];
   const result = await execute(f.records[0], { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-    executable: 'claude-fixture', stat: async () => ({ size }),
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'claude-fixture', stat: async () => ({ size }),
     execFile: async (exe, args, opts) => {
       calls.push(args); assert.equal(exe, 'claude-fixture');
       assert.equal(Object.hasOwn(opts.env, 'ANTHROPIC_API_KEY'), false);
@@ -1028,7 +1088,7 @@ test('hourly remains disabled when hourly resume is disabled', async t => {
 test('fallback success without transcript growth remains eligible next tick', async t => {
   const f = await fixture(t, 1); f.records[0].displayTitle = '【09/23/12:00まで】Task';
   f.io.execute = (r, opts) => execute(r, opts, {
-    executable: 'missing', execFile: async () => { throw new Error('ENOENT'); }, stat: async () => ({ size: 10 }),
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'missing', execFile: async () => { throw new Error('ENOENT'); }, stat: async () => ({ size: 10 }),
     runChild: async () => ({ status: 'success' }), readReport: async () => ({ state: 'done', evidence: 'verified' }),
   });
   const config = options(['--overdue'], {});
@@ -1049,7 +1109,7 @@ test('overdue cap overflow runs before higher scoring new work on next tick', as
 test('Claude timeout never starts fallback and cannot claim progress without transcript', async t => {
   const f = await fixture(t, 1);
   const result = await execute(f.records[0], { timeoutMs: 1000, event: 'check-met', wait: { label: '09/23 12:00' } }, {
-    executable: 'fixture', stat: async () => ({ size: 10 }), execFile: async (_, args) => {
+    home: f.io.home, evaluateGuard: f.io.evaluateGuard, executable: 'fixture', stat: async () => ({ size: 10 }), execFile: async (_, args) => {
       if (args[0] === '--help') return { stdout: '--resume --print' };
       throw Object.assign(new Error('timeout'), { killed: true });
     }, runChild: () => assert.fail('fallback after timeout'), readReport: async () => null,

@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261127152019-146b",
+  "createdAt": "2026-11-27T15:20:19.660Z",
+  "sessionId": "3426ee1c-d8c6-4b2e-b3b9-7104a5d4af57",
+  "dedupeKey": "3426ee1c-d8c6-4b2e-b3b9-7104a5d4af57",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T15:20:19.660Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜【11/27/23:59まで・納期11/27】趙様（スタンデージ）へ、概算A/B案の本文を既存スレッドへの返信として二重送信な\n理由: 社外送信の最終承認が必要\n確認事項: 金さんに「送ってよい」と一言返信していただく",
+  "status": "open",
+  "shownSessions": [
+    "23259d2d-310b-4fec-aa22-b4e1556a8647"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-12-01T06:56:54.994Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

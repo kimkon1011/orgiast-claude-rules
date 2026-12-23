@@ -1,0 +1,23 @@
+{
+  "decidedAt": "2026-12-15T10:42:00+09:00",
+  "decidedBy": "金さん（指示 20261215-1044-014-system-kaizen）",
+  "keepDeny": [
+    "mail-send-approval-gate",
+    "delete-approval-gate",
+    "calendar-external-guest-gate",
+    "api-billing-guard",
+    "app-llm-cost-gate",
+    "exec-tree-edit-guard",
+    "knowledge-guard",
+    "shared-worktree-git-guard",
+    "vercel-deploy-target-guard",
+    "bihin-kcol-gate",
+    "gmail-connector-url-gate",
+    "unattended-elevation-gate",
+    "cmd-ascii-guard",
+    "kim-discord-report-gate",
+    "rules-write-gate",
+    "pretooluse-line-broadcast-guard",
+    "oneoff-send-gate"
+  ]
+}

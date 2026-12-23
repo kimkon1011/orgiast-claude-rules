@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runCollect, runCli, parseArgs, estimateCost, canonicalUrl, weeklySummary, validateConfig, validateState, classifyApiError, callOpenRouterGrok } from './x-ai-tips-collect.mjs';
+import { runCollect, runCli, parseArgs, estimateCost, canonicalUrl, weeklySummary, validateConfig, validateState, classifyApiError, callOpenRouterGrok, collectFallback } from './x-ai-tips-collect.mjs';
 const defaults = JSON.parse(fs.readFileSync(new URL('../config/x-ai-tips-topics.json', import.meta.url)));
 const now = new Date('2026-11-03T12:00:00Z');
 const item = { url: 'https://x.com/test/status/123?s=20', author: '@test', title: 'キャッシュを使う', summary: '固定部分を共通化', steps: '共通の指示を先頭に置き、usageを比較する', purpose: 'cost', category: 'cost', postedAt: '2026-11-03T10:00:00Z', likes: 20 };
@@ -94,10 +94,9 @@ test('x.ai 403 は OpenRouter grok へフォールバックして成功する', 
   const result = await runCollect(ctx.options);
   assert.match(result.status, /^ok:/); assert.equal(result.added, 1);
   assert.equal(calls[1].body.model, 'x-ai/grok-4.6');
-  // Grok fallback には web 検索向けプロンプトを使う（X 固有の likes 制約・X URL 要求を含まない）
-  assert.doesNotMatch(calls[1].body.messages[1].content, /likes が/);
-  assert.doesNotMatch(calls[1].body.messages[1].content, /Search X for/);
-  assert.match(calls[1].body.messages[1].content, /Search the web for/);
+  // OpenRouter は迂回経路なので緩い条件（isFallback=true）、x.ai は本経路なので厳格な条件（isFallback=false）
+  assert.match(calls[0].body.input[0].content, /likes が 10 未満または確認不能/);
+  assert.match(calls[1].body.messages[1].content, /likes が確認できない場合は likes を省略してよい/);
   assert.deepEqual(errors, ['[LANE-FALLBACK] x.ai -> openrouter grok (reason: HTTP 403 credit/quota response)']);
 });
 
@@ -171,16 +170,48 @@ test('同日JSTの再実行はfallback失敗を捕捉し予算・通知・実行
   assert.equal(fs.existsSync(ctx.file('x-ai-tips/collect.lock')), false);
 });
 
-test('JSTの翌日には収集を再開し、不正な日時文字列でも永続停止しない', async t => {
-  for (const creditBlockedAt of ['2026-11-03T14:59:59Z', 'invalid-date']) {
-    let calls = 0;
-    const ctx = setup(t, { now: new Date('2026-11-03T15:00:00Z'), fetchFn: async () => { calls++; return response([]); } });
-    fs.mkdirSync(ctx.file('x-ai-tips'), { recursive: true });
-    fs.writeFileSync(ctx.file('x-ai-tips/state.json'), JSON.stringify({ creditBlockedAt, night: { date: '2026-11-03', calls: defaults.maxCalls, costUsd: defaults.maxCostUsd } }));
-    assert.match((await runCollect(ctx.options)).status, /^ok:/);
-    assert.equal(calls, 1);
-    assert.equal(readState(ctx).night.calls, 1);
-  }
+test('creditBlockRetryDays以内はJSTが変わってもブロック継続、不正な日時文字列は素通り', async t => {
+  // creditBlockedAt が1秒前（retryDays内）→ ブロック継続。別JST日付でisContinued=true
+  let calls = 0;
+  const ctx = setup(t, { now: new Date('2026-11-03T15:00:00Z'), fetchFn: async () => { calls++; return response([]); }, searchImpl: async () => ({ answer: '', urls: [], provider: 'gemini' }) });
+  fs.mkdirSync(ctx.file('x-ai-tips'), { recursive: true });
+  fs.writeFileSync(ctx.file('x-ai-tips/state.json'), JSON.stringify({ creditBlockedAt: '2026-11-03T14:59:59Z', night: { date: '2026-11-03', calls: defaults.maxCalls, costUsd: defaults.maxCostUsd } }));
+  assert.equal((await runCollect(ctx.options)).status, 'skip:支払い待ち（x.ai 残高切れ・2026-11-03から）(継続)');
+  assert.equal(calls, 0);
+  assert.equal(readState(ctx).night.calls, defaults.maxCalls);
+
+  // invalid-date は parse 失敗 → 素通り
+  calls = 0;
+  const ctx2 = setup(t, { now: new Date('2026-11-03T15:00:00Z'), fetchFn: async () => { calls++; return response([]); } });
+  fs.mkdirSync(ctx2.file('x-ai-tips'), { recursive: true });
+  fs.writeFileSync(ctx2.file('x-ai-tips/state.json'), JSON.stringify({ creditBlockedAt: 'invalid-date', night: { date: '2026-11-03', calls: defaults.maxCalls, costUsd: defaults.maxCostUsd } }));
+  assert.match((await runCollect(ctx2.options)).status, /^ok:/);
+  assert.equal(calls, 1);
+  assert.equal(readState(ctx2).night.calls, 1);
+});
+
+test('creditBlockedAtが2日前（別JST日付）なら課金APIを呼ばずブロック継続', async t => {
+  const blockTime = new Date(+now - 2 * 86400000).toISOString();
+  let fetchCalls = 0;
+  const ctx = setup(t, { now, fetchFn: async () => { fetchCalls++; return response([]); }, searchImpl: async () => ({ answer: '', urls: [], provider: 'gemini' }) });
+  fs.mkdirSync(ctx.file('x-ai-tips'), { recursive: true });
+  fs.writeFileSync(ctx.file('x-ai-tips/state.json'), JSON.stringify({ creditBlockedAt: blockTime }));
+  const result = await runCollect(ctx.options);
+  assert.equal(fetchCalls, 0);
+  assert.equal(result.calls, 0);
+  assert.equal(result.cost, 0);
+  assert.match(result.status, /^skip:支払い待ち/);
+});
+
+test('creditBlockedAtが8日前（retryDays=7超過）なら再試行として課金APIを呼ぶ', async t => {
+  const blockTime = new Date(+now - 8 * 86400000).toISOString();
+  let fetchCalls = 0;
+  const ctx = setup(t, { now, fetchFn: async () => { fetchCalls++; return response([]); } });
+  fs.mkdirSync(ctx.file('x-ai-tips'), { recursive: true });
+  fs.writeFileSync(ctx.file('x-ai-tips/state.json'), JSON.stringify({ creditBlockedAt: blockTime }));
+  const result = await runCollect(ctx.options);
+  assert.equal(fetchCalls, 1);
+  assert.match(result.status, /^ok:/);
 });
 
 test('通常の403はOpenRouterへフォールバックし、秘密値を記録しない', async t => {
@@ -355,7 +386,7 @@ test('timeoutMs は未指定時300000、設定値をsignalに渡し、不正値�
   assert.deepEqual(durations, [12345, 300000]);
 });
 test('全テーマを回った翌夜も開始テーマが1つずれる', async t => {
-  const ctx = setup(t); ctx.options.config.topics = defaults.topics;
+  const ctx = setup(t); ctx.options.config.topics = defaults.topics; ctx.options.config.maxBarrenTopics = 999;
   const queries = [];
   ctx.options.fetchFn = async (_url, init) => { queries.push(requestQuery(init)); return response([]); };
   await runCollect(ctx.options);
@@ -635,4 +666,122 @@ test('callOpenRouterGrok の body に web 検索プラグインを含む', async
   assert.equal(sentBody.plugins[0].id, 'web');
   assert.equal(sentBody.plugins[0].engine, 'native');
   assert.equal(sentBody.plugins[0].max_results, 5);
+});
+
+test('3トピック連続で新規追加0件の場合、4トピック目以降のAPI呼び出しが発生しない', async t => {
+  const logs = [];
+  const ctx = setup(t, { log: x => logs.push(x) });
+  ctx.options.config.topics = [
+    { purpose: 'cost', query: 'topic1' },
+    { purpose: 'cost', query: 'topic2' },
+    { purpose: 'cost', query: 'topic3' },
+    { purpose: 'cost', query: 'topic4' },
+    { purpose: 'cost', query: 'topic5' }
+  ];
+  let callCount = 0;
+  ctx.options.fetchFn = async () => {
+    callCount++;
+    return response([]); // 空のレスポンスでadded=0をシミュレート
+  };
+  const result = await runCollect(ctx.options);
+  // 3トピック連続でadded=0なので、4トピック目以降は呼ばれない
+  assert.equal(callCount, 3);
+  assert.match(result.status, /打ち切り:無収穫3連続/);
+});
+
+// ----- 自社発信URL除外 回帰テスト -----
+
+test('collectFallback: 全URLが自社発信の場合は空itemsを返す', async (t) => {
+  const logs = [];
+  const result = await collectFallback(
+    'AI 展示会 ブース 営業',
+    'business',
+    new Date('2026-11-28T12:00:00Z'),
+    { ...defaults, fallback: 'web-search' },
+    {
+      log: x => logs.push(x),
+      searchImpl: async () => ({
+        answer: '株式会社オージャストのプレスリリース → https://prtimes.jp/main/html/rd/p/000000038.000055979.html',
+        urls: [{ title: '自社PR', url: 'https://prtimes.jp/main/html/rd/p/000000038.000055979.html' }],
+        provider: 'gemini',
+      }),
+      fetchFn: async () => ({ ok: true, status: 200 }),
+    },
+  );
+  assert.deepEqual(result.items, []);
+  assert.equal(result.source, 'gemini');
+  assert.ok(logs.some(l => l.includes('自社発信URL 1件を除外')));
+});
+
+test('collectFallback: 自社発信URLを混在から除外し非自社のみ通す', async (t) => {
+  const logs = [];
+  const result = await collectFallback(
+    'AI exhibition booth',
+    'business',
+    new Date('2026-11-28T12:00:00Z'),
+    { ...defaults, fallback: 'web-search' },
+    {
+      log: x => logs.push(x),
+      searchImpl: async () => ({
+        answer: '展示会の最新トレンドについて https://example.com/expo-2026 および自社 https://orgiast.jp/news',
+        urls: [
+          { title: '外部記事', url: 'https://example.com/expo-2026' },
+          { title: 'オージャスト', url: 'https://orgiast.jp/news' },
+        ],
+        provider: 'gemini',
+      }),
+      fetchFn: async url => {
+        if (url.includes('example.com')) return { ok: true, status: 200 };
+        if (url.includes('orgiast.jp')) throw new Error('自社URLは呼ばれない');
+        return { ok: false, status: 404 };
+      },
+    },
+  );
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].url, 'https://example.com/expo-2026');
+  assert.ok(logs.some(l => l.includes('自社発信URL 1件を除外')));
+});
+
+test('collectFallback: 自社のevent-shop.jpも除外される', async (t) => {
+  const logs = [];
+  const result = await collectFallback(
+    '展示会 ブース 備品',
+    'business',
+    new Date('2026-11-28T12:00:00Z'),
+    { ...defaults, fallback: 'web-search' },
+    {
+      log: x => logs.push(x),
+      searchImpl: async () => ({
+        answer: 'ブース備品の情報 https://www.event-shop.jp/booth/123',
+        urls: [{ title: '備品一覧', url: 'https://www.event-shop.jp/booth/123' }],
+        provider: 'gemini',
+      }),
+      fetchFn: async () => ({ ok: true, status: 200 }),
+    },
+  );
+  assert.deepEqual(result.items, []);
+  assert.equal(result.source, 'gemini');
+});
+
+test('credit-blocked fallback: 全URLが自社発信なら提案を作成しない', async (t) => {
+  const ctx = setup(t);
+  ctx.options.config.topics = defaults.topics.slice(0, 1);
+  fs.mkdirSync(ctx.file('x-ai-tips'), { recursive: true });
+  fs.writeFileSync(ctx.file('x-ai-tips/state.json'), JSON.stringify({ creditBlockedAt: now.toISOString() }));
+  const logs = [];
+  ctx.options.searchImpl = async () => ({
+    answer: 'オージャストのニュース https://prtimes.jp/main/html/rd/p/000000038.000055979.html',
+    urls: [{ title: 'オージャスト', url: 'https://prtimes.jp/main/html/rd/p/000000038.000055979.html' }],
+    provider: 'gemini',
+  });
+  ctx.options.fetchFn = async () => {
+    return { ok: true, status: 200 };
+  };
+  const result = await runCollect({ ...ctx.options, log: x => logs.push(x) });
+  assert.equal(result.added, 0);
+  const proposalExists = fs.existsSync(ctx.file('ai-news-proposals.jsonl'));
+  if (proposalExists) {
+    const content = fs.readFileSync(ctx.file('ai-news-proposals.jsonl'), 'utf8').trim();
+    assert.equal(content, '');
+  }
 });

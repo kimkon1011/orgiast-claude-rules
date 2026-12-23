@@ -1,3 +1,4 @@
+import { readCanonicalFile } from './rules-canon.mjs';
 // 索引生成の回帰テスト。
 // 実文書の絶対ルールは `**🛑 上限（この原則より優先・絶対）**: …` のように強調記号が絵文字の前に来る。
 // 旧実装は行頭パターンを `**🔴` だけ許容していたため、実データで 🛑/⚙️/🔁 の3種が索引から落ちていた
@@ -14,7 +15,7 @@ const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'onboardi
 
 test('移管ルールの絶対ルール行と太字の節番号が実文書の索引に残る', async () => {
   const { makeIndex } = await import('./onboarding-sync.mjs');
-  const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+  const body = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
   const index = makeIndex(body);
   const rule = body.split(/\r?\n/).find(line => line.includes('🔴 全プロジェクトは「後で別アカウント'));
   assert.ok(rule);
@@ -53,7 +54,7 @@ function runWith(body) {
 test('索引は強調記号付きの絶対ルール行(**🛑 など)を落とさない', () => {
   const { result, target } = runWith(bodyLines.join('\r\n'));
   assert.equal(result.status, 0, result.stderr);
-  const output = fs.readFileSync(target, 'utf8');
+  const output = readCanonicalFile(target, 'utf8');
   for (const mark of MARKS) assert.ok(output.includes(mark), `${mark} の絶対ルール行が索引から落ちている`);
   assert.ok(!output.includes('捨てられる二番目'), '見出し直後の1文目以降まで残っている');
 });
@@ -71,7 +72,7 @@ test('ラベル形式が日付でない既存マーカーでも置換され、�
     env: { ...process.env, ORGIAST_HOME: home, ORGIAST_ONBOARDING_URL: url, ORGIAST_KEYSERVE_SECRET: '', ORGIAST_REPO: path.join(home, 'absent') },
   });
   assert.equal(result.status, 0, result.stderr);
-  const output = fs.readFileSync(target, 'utf8');
+  const output = readCanonicalFile(target, 'utf8');
   assert.equal(output.match(/<!-- BEGIN: オージャスト共通ルール/g).length, 1, 'ブロックが二重になっている');
   assert.ok(!output.includes('旧本文'), '旧ブロックが置換されていない');
   assert.ok(output.startsWith('個人ルール'), 'マーカー外の個人ルールが失われた');
@@ -87,14 +88,14 @@ test('管理ブロックが固定共有memoryを @ 参照する', async () => {
 
 test('メールの共有アカウント必須見出しを圧縮索引にも保持する', async () => {
   const { makeIndex } = await import('./onboarding-sync.mjs');
-  const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+  const body = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
   assert.ok(makeIndex(body).includes('**🔴 メールの送信・下書きはすべて seisaku-team@orgiast.jp。送信指示時は重複・矛盾照会**'));
 });
 
 test('最後のメッセージにまとめる絶対ルールが実文書の索引に残る', async () => {
   const { makeIndex } = await import('./onboarding-sync.mjs');
-  const body = fs.readFileSync(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
-  const rule = body.split(/\r?\n/).find(line => line.startsWith('**🔴 kim が読むのは「本当に最後のメッセージ」'));
+  const body = readCanonicalFile(new URL('../ONBOARDING.md', import.meta.url), 'utf8');
+  const rule = body.split(/\r?\n/).find(line => line.startsWith('**🔴 kim への報告は Stop ゲートの書き直し後'));
   assert.ok(rule);
   assert.ok(makeIndex(body).split('\n').includes(rule.replace('（2026-10-30 kim 厳命・全PC全アカウント）', '')));
 });

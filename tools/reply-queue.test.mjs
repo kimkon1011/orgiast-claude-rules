@@ -11,7 +11,9 @@ import {
   present,
   decide,
   issueReceipt,
+  fetchReceiptMessages,
   markSent,
+  markUncertain,
   reconcile,
   status
 } from './reply-queue.mjs';
@@ -19,6 +21,73 @@ import {
 function createTempHome() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'rq-test-'));
 }
+
+test('receipt routes Beeper localChatID to Beeper without calling Discord REST', async () => {
+  let discordCalls = 0;
+  let beeperCalls = 0;
+  const latest = await fetchReceiptMessages(
+    { channel: 'discord', thread: '660', message: '58367' },
+    {
+      fetchDiscordMessages: async () => { discordCalls++; return []; },
+      listBeeperMessages: async (chatID, options) => {
+        beeperCalls++;
+        assert.equal(chatID, '660');
+        assert.deepEqual(options, { limit: 50, direction: 'before' });
+        return { items: [{ id: '58368', senderID: 'u2', senderName: '相手', timestamp: '2026-12-05T00:00:00Z', text: '追記' }] };
+      },
+    },
+  );
+  assert.equal(discordCalls, 0);
+  assert.equal(beeperCalls, 1);
+  assert.deepEqual(latest[0], { id: '58368', authorId: 'u2', authorName: '相手', ts: '2026-12-05T00:00:00Z', content: '追記', bot: false });
+});
+
+test('receipt routes a 19-digit Discord snowflake to Discord REST', async () => {
+  let discordCalls = 0;
+  let beeperCalls = 0;
+  const latest = await fetchReceiptMessages(
+    { channel: 'discord', thread: '1234567890123456789', message: '1234567890123456790' },
+    {
+      fetchDiscordMessages: async item => {
+        discordCalls++;
+        assert.equal(item.thread, '1234567890123456789');
+        return [{ id: '1234567890123456791', author: { id: 'u2', username: '相手', bot: false }, content: '追記' }];
+      },
+      listBeeperMessages: async () => { beeperCalls++; return { items: [] }; },
+    },
+  );
+  assert.equal(discordCalls, 1);
+  assert.equal(beeperCalls, 0);
+  assert.equal(latest[0].id, '1234567890123456791');
+});
+
+test('manual reconciliation records evidence and delivery time without issuing or changing approval/receipt', async t => {
+  const home = createTempHome();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const id = enqueueItems(home, [{ channel: 'line', thread: 'chat', message: 'daily-post:2026-11-20', body: 'body', from: { name: 'fixture' } }]).added[0];
+  saveDraft(home, id, { text: 'body' });
+  await decide(home, id, { verdict: 'approved', reason: 'fixture approval' });
+  issueReceipt(home, id, { fetchLatest: () => [], now: new Date('2026-11-20T00:00:00Z') });
+  markUncertain(home, id, { reason: 'readback failed' });
+  const before = getItem(home, id);
+  for (const invalid of [{ messageId: '' }, { sentAt: 'invalid' }, { sentAt: '2099-01-01T00:00:00Z' }, { evidence: '' }]) {
+    assert.throws(() => reconcile(home, id, { messageId: '17763', ...invalid }));
+    assert.equal(getItem(home, id).state, 'uncertain');
+  }
+  const now = new Date('2026-11-20T01:00:00Z');
+  const evidence = '手動照合・台帳訂正: Beeper listMessages, id=17763, 全文・送信者・試行時間範囲一致';
+  const after = reconcile(home, id, { messageId: '17763', sentAt: '2026-11-20T00:00:13.453Z', evidence, now });
+  assert.equal(after.state, 'sent');
+  assert.equal(after.sent.at, '2026-11-20T00:00:13.453Z');
+  assert.equal(after.sent.reconciledAt, now.toISOString());
+  assert.equal(after.sent.receiptId, '', 'reconciliation does not pretend to have used an approval receipt');
+  assert.equal(after.sent.evidence, evidence);
+  assert.match(after.history.at(-1).note, /手動照合・台帳訂正/);
+  assert.deepEqual(after.decision, before.decision);
+  assert.deepEqual(after.receipt, before.receipt);
+  assert.deepEqual(after.failure, before.failure, 'original failure remains in the audit trail');
+  assert.throws(() => reconcile(home, id, { messageId: '17763' }), /uncertain/);
+});
 
 test('1. 同じ 2 件の items を 2 回 enqueue', async t => {
   const home = createTempHome();

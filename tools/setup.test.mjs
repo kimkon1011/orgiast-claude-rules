@@ -371,8 +371,25 @@ test('beacon: server 500 or unreachable keeps exit code unchanged', (t) => {
   assert.match(result.stdout, /\[beacon\] failed/);
 });
 
+test('converge refuses scheduled-task repair under a temporary HOME before executing the script', t => {
+  const home = temp('setup-guard-');
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const script = path.join(home, 'repair.mjs');
+  const marker = path.join(home, 'ran');
+  write(script, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'ran');`);
+  const mf = path.join(home, 'manifest.json');
+  write(mf, JSON.stringify(manifest([item('task:test', 'scheduled-task', { name: 'TestTask' }, 'optional', { repair: [script] })])));
+  const fixture = path.join(home, 'task-info.json');
+  write(fixture, '{}');
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], { ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /unstable task path \(home\)/);
+  assert.equal(JSON.parse(result.stdout).items[0].repaired, false);
+  assert.equal(fs.existsSync(marker), false);
+});
+
 test('E task:fleet-mail converge adds hub configuration even with the v2 migration already complete', t => {
-  const home = temp('setup-fleet-hub-'); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const home = fs.mkdtempSync(path.join(toolsDir, 'setup-fleet-hub-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   write(path.join(home, '.claude', 'fleet-sheet.env'), 'FLEET_SHEET_URL=fixture\nFLEET_SHEET_TOKEN=fixture\n');
   write(path.join(home, '.claude', 'cost-reporter.env'), 'REPORTER_LABEL=receiver-PC\n');
   write(path.join(home, '.claude', '.fleet-mail-v2-migrated'), 'already migrated');
@@ -380,7 +397,10 @@ test('E task:fleet-mail converge adds hub configuration even with the v2 migrati
   const task = standard.items.find(i => i.id === 'task:fleet-mail');
   assert.equal(task.spec.hubMode, true);
   const mf = path.join(home, 'manifest.json'); write(mf, JSON.stringify(manifest([task])));
-  const result = run(['--converge', '--json', '--home', home, '--manifest', mf]);
+  // Windows でも実機の PowerShell にタスクを登録しない。
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], {
+    PATH: path.dirname(process.execPath),
+  });
   assert.equal(result.status, 0);
   assert.match(fs.readFileSync(path.join(home, '.claude', 'fleet-sheet.env'), 'utf8'), /FLEET_HUB=kim-PC/);
   const settings = readHookSettings(path.join(home, '.claude', 'settings.json'));
@@ -443,6 +463,11 @@ for (const [name, change, expected] of [
   ['thirty minute watch with bounded execution passes', { cadence: true, intervals: [30] }, 'OK'],
   ['unknown repetition interval must be repaired', { cadence: true }, 'NG'],
   ['execution longer than interval must be repaired', { cadence: true, intervals: [30], executionMinutes: 55 }, 'NG'],
+  ['old direct hourly action must be migrated to bootstrap', { requiredActionPattern: 'nightly-bootstrap\\.ps1.*--hourly' }, 'NG'],
+  ['expected action pattern accepts matching arguments', { requiredActionPattern: 'stall-sweeper\\.mjs.*--apply' }, 'OK'],
+  ['expectDisabled skips maxRunAgeHours so intentionally disabled tasks stay OK', { age: 60, expectDisabled: true, state: 'Disabled' }, 'OK'],
+  ['expectDisabled rejects an enabled task', { expectDisabled: true, state: 'Ready' }, 'NG'],
+  ['expectDisabled with unknown state stays OK', { expectDisabled: true, state: '' }, 'OK'],
 ]) {
   test(`scheduled-task: ${name}`, (t) => {
     const home = temp('setup-task-info-');
@@ -453,10 +478,11 @@ for (const [name, change, expected] of [
     const script = path.join(home, 'space dir', 'stall-sweeper.mjs');
     write(wrapper, 'wrapper');
     if (!change.missing) write(script, 'script');
-    const spec = { name: 'TestTask', ...(change.legacy ? {} : { requireActionTarget: true, maxRunAgeHours: 50 }), ...(change.cadence ? { maxIntervalMinutes: 30 } : {}) };
+    const spec = { name: 'TestTask', ...(change.legacy ? {} : { requireActionTarget: true, maxRunAgeHours: 50 }), ...(change.cadence ? { maxIntervalMinutes: 30 } : {}), ...(change.requiredActionPattern ? { requiredActionPattern: change.requiredActionPattern } : {}), ...(change.expectDisabled ? { expectDisabled: true } : {}) };
     write(mf, JSON.stringify(manifest([item('task:test', 'scheduled-task', spec)])));
     write(fixture, JSON.stringify(change.absent ? {} : { TestTask: {
       registered: change.registered ?? true,
+      state: change.state ?? 'Ready',
       intervals: change.intervals, executionMinutes: change.executionMinutes ?? 29,
       actions: [`wscript.exe //nologo "${wrapper}" "C:\\Program Files\\nodejs\\node.exe" "${script}" "--apply"`],
       lastRunTime: change.lastRunTime ?? new Date(Date.now() - (change.age ?? 1) * 3600000).toISOString(),
@@ -468,7 +494,7 @@ for (const [name, change, expected] of [
 }
 
 test('rule compliance missing task reaches manifest registrar on converge', async t => {
-  const home = temp('setup-rule-task-');
+  const home = fs.mkdtempSync(path.join(toolsDir, 'setup-rule-task-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const entry = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json'), 'utf8')).items.find(x => x.id === 'task:rule-compliance');
   assert.deepEqual(entry.repair, ['register-rule-compliance-task.mjs']);
@@ -476,7 +502,10 @@ test('rule compliance missing task reaches manifest registrar on converge', asyn
   write(mf, JSON.stringify(manifest([entry])));
   const fixture = path.join(home, 'tasks.json');
   write(fixture, '{}');
-  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], { ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture });
+  // Windows でも実機の PowerShell にタスクを登録しない。
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], {
+    PATH: path.dirname(process.execPath), ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture,
+  });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).items[0].repaired, true);
   const { main } = await import('./register-rule-compliance-task.mjs');
@@ -523,4 +552,16 @@ test('owner recipient verifier accepts the actual SessionStart dispatch command'
   assert.equal(registered.status, 0, registered.stderr);
   const verified = run(['--verify', '--home', home, '--manifest', mf]);
   assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+});
+
+test('canonical notice passes live rule verifiers; missing notice still fails', () => {
+  const home = temp('setup-canonical-'), mf = path.join(home, 'manifest.json');
+  const actual = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json')));
+  const ids = ['rules:claude-md-mission', 'rules:mission-doc', 'rules:discord-dm-line'];
+  write(mf, JSON.stringify(manifest(actual.items.filter(x => ids.includes(x.id)))));
+  const notice = fs.readFileSync(path.join(toolsDir, '../CLAUDE.md.template'), 'utf8');
+  for (const file of ['CLAUDE.md', 'orgiast-mission.md']) write(path.join(home, '.claude', file), notice);
+  assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 0);
+  write(path.join(home, '.claude/CLAUDE.md'), 'unrelated content');
+  assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 1);
 });

@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261127092020-d6e4",
+  "createdAt": "2026-11-27T09:20:20.517Z",
+  "sessionId": "c69dc048-e295-400b-8601-b3808a0a0817",
+  "dedupeKey": "c69dc048-e295-400b-8601-b3808a0a0817",
+  "count": 1,
+  "lastSeenAt": "2026-11-27T09:20:20.517Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜【11/27/18:00まで・納期11/27】ファインスティールエンジニアリング様 展示ブース：L&B定例（11/26）の宿題\n理由: 申込書の残金請求日を金さん（野村功勇）に確認する必要があるため。\n確認事項: 金さん（野村功勇）に「2027/2/26（金）にする（会期 2/17〜19 の後の、月の最終営業日）」か「2027/2/19（金）にする（会期の最終日）」か「別の日付を指定する」かを選択してもらう。",
+  "status": "open",
+  "shownSessions": [
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-30T09:50:26.041Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

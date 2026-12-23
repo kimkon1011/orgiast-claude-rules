@@ -62,7 +62,7 @@ Claude Code からは自動再起動しない。ログインは手順6でまと�
 
 ### 手順2 導入確認
 
-`git --version` / `node --version` / `claude --version` / `codex --version` を実行し、それぞれバージョンが返ることを確認する。1つでも失敗したら、その時点のエラーをそのまま提示して止まる。
+`git --version` / `node --version` / `claude --version` / `codex --version` を実行し、それぞれバージョンが返ることを確認する。1つでも失敗したら、その時点のエラーをそのまま提示して止まる。Cursor は 2026-11-25 金さん指示で委譲停止のため、アプリ・Agent CLI の導入とログインは不要。
 
 ### 手順3 ONBOARDING.md を取り込む
 
@@ -93,13 +93,13 @@ keyserve の鍵が無いと、案件の自動引き継ぎ（case-handoff）や�
 4. 再度 `node <repo>\tools\keyserve-status.mjs` を実行し、「primary / HTTP 200」を確認する。
 5. 日本語 hostname のPCは、1行コマンドが `~/.claude/keyserve.env` に `ORGIAST_KEYSERVE_PC=<ASCIIのPC名>` を自動設定する（手動で書く場合も同じ）。
 
-### 手順6 ログイン4件を1つの見える画面で行う
+### 手順6 ログイン5件を1つの見える画面で行う
 
-（パスワード・トークンはチャットで絶対に聞かない）。`node <repo>/tools/make-desktop-launcher.mjs --name "オージャスト ログイン4件" --ps-file <repo>/tools/login-services.ps1` でデスクトップに置き、Claude 自身が `Start-Process` で起動する。利用者にコマンドを貼らせない。
+（パスワード・トークンはチャットで絶対に聞かない）。`node <repo>/tools/make-desktop-launcher.mjs --name "オージャスト ログイン5件" --ps-file <repo>/tools/login-services.ps1` でデスクトップに置き、Claude 自身が `Start-Process` で起動する。利用者にコマンドを貼らせない。
 
 起動前にツールと同じ案内（全て `seisaku-team@orgiast.jp`）を示す。**本人がやるのは、Claude が開いたブラウザで会社アカウントを選んで承認することだけ**（端末へのコマンド入力・コードの手コピーは不要）。各ログインは Claude が `Start-Process` で起動し、ブラウザは自動で開く。
 
-- **GitHub**：`gh auth login`（web browser 方式）。ワンタイムコードは端末からコピーできない個体があるため、**Claude が端末出力を捕捉して 8桁コード（`XXXX-XXXX`）をチャットに明示**する。本人は自動で開いた `github.com/login/device` にそれを入力 → Continue → Authorize GitHub CLI。端末からのコピーを本人に強いない（2026-10-30 user-PC でコード不可・差し戻し）。
+- **GitHub**：先に既存の `GH_TOKEN`／keyserve のトークン配布経路で Claude が認証し、`gh auth status` で実測する（値は表示しない）。使えなければ Claude がブラウザログインを起動し、可能なコード入力も代行する。`gh auth login --web` の device flow はトークン経路より先に使わない。コード入力を回避できないと実測した場合だけ `[CODE-INPUT-UNAVOIDABLE: 試した経路と結果]` を添え、発行直後に残り期限とともに提示し、期限切れなら自動再発行する。
 - **Google (clasp)**：自動で開く Google 画面で orgiast.jp アカウントを承認するだけ。
 - **Vercel**：プロバイダ選択メニューが出たら「Continue with GitHub」を選び、開いたブラウザで承認。
 - **Codex**：自動で開く ChatGPT 画面で会社アカウントを承認するだけ（コード入力なし）。
@@ -149,7 +149,7 @@ Claude は5秒ごとに `gh auth status` / `~/.clasprc.json` / `npx -y vercel wh
 ## 2. 対象と所要時間
 
 - 対象：Claude Codeを使っている全パソコン × 全アカウント（1台に複数アカウントがある場合はアカウントごとに実施）
-- 所要時間：貼り付け1回＋ログイン承認4件（約5分）。残りは Claude が自動で進める。
+- 所要時間：貼り付け1回＋ログイン承認5件（約5分）。残りは Claude が自動で進める。
 - 準備物：この文書をパソコン上で開いておく（コピペで使う）
 
 ## 3. 全体の流れ
@@ -349,7 +349,7 @@ PowerShell(Get-ScheduledTask -TaskName *)
 - 「allowルールはsetup --convergeで入り、既に配布済みツール（~/orgiast-main/tools/*.mjs等）はwildcard許可済みで個別追加不要」というmemory（index/devtools.md「allowルールはsettings.json直編集でなくsetup --converge…（2026-09-17実測）」）と、「15行は手作業でUI追加」という既存Doc（2026-09-28）は矛盾ではなく役割分担と判断した：setup --convergeが自動でカバーするのはtools/配下のwildcard許可のみで、本番反映系コマンド（clasp/vercelの直接実行）と一部の確認コマンドはwildcard対象外のため、既存Docの手作業手順（日付が新しい・実際にUI操作が必要と明記）をそのまま採用した。
 - Fable5用途制限：ONBOARDING.md §1.16（2026-09-03改定）。
 - 実機settings.json全体（permissions.allow/deny/ask・hooks構成）は2026-09-28時点のkim-PCを実例として参照し、秘密値・トークン・APIキーは本文に一切転記していない。
-- 新規PC節の必須ツール一覧（git/Node.js/Claude Code/Codex CLI）：orgiast-claude-rules/tools/setup-manifest.json（severity: requiredの4項目）。
+- 新規PC節の必須ツール一覧（git/Node.js/Claude Code/Codex CLI）：orgiast-claude-rules/tools/setup-manifest.json（severity: required のコマンド／導入確認項目）。Cursor は 2026-11-25 金さん指示で委譲停止のため導入・ログイン不要。
 - winget導入コマンド・自動導入の実体：tools/install-orgiast.ps1・tools/bootstrap.ps1。
 - gh／clasp／vercelの位置づけ：rules-extracted/project-launch-playbook.md（ghのwinget導入コマンド）、および実機settings.jsonのpermissions.allowにnpx clasp *・npx vercel *系が多数登録されていること（個別インストールでなくnpx経由が実運用）。
 - VS Code拡張の前提：既存Doc「Claude Code 許可設定の追加手順」の手順文中の記述、および tools/RESTORE-claude-backup.md のVS Code拡張導入手順。

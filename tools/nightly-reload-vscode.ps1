@@ -323,7 +323,50 @@ $activatedMarker = Join-Path $claude 'nightly-reload-vscode.ext-activated'
 
 try {
     $windowHandles = @(Get-VSCodeWindowHandles)
-    if ($windowHandles.Count -eq 0) { Write-Log 'SKIP: VSCode の表示中ウィンドウが無い'; exit 0 }
+    if ($windowHandles.Count -eq 0) { 
+        # VSCode ウィンドウがない場合は、最小限のセッションチェックのみ行う
+        if (Test-RemoteControlProtection) { exit 0 }
+        
+        # 拡張機能の更新が必要な場合や退避されたセッションがある場合は再起動を試みる
+        $codeCli = Resolve-CodeCli
+        if (-not $codeCli) { Write-Log 'SKIP: code.cmd（VSCode CLI）が見つからない'; exit 0 }
+        
+        $installedLine = (& $codeCli --list-extensions --show-versions 2>$null) |
+            Where-Object { $_ -match '^orgiast\.next-session@' } | Select-Object -First 1
+        $diskVersion = $null
+        if ($installedLine) { try { $diskVersion = [version](($installedLine -split '@', 2)[1]) } catch {} }
+        $activatedVersion = Get-ActivatedExtVersion $activatedMarker
+        $updatePending = Test-ExtensionUpdatePending $diskVersion $activatedVersion
+        
+        $since = if (Test-Path $marker) { (Get-Item $marker).LastWriteTime } else { (Get-Date).AddDays(-1) }
+        $moved = 0
+        $purgeLog = Join-Path $claude 'purge-hidden-sessions.log'
+        if (Test-Path $purgeLog) {
+            foreach ($line in (Get-Content -Path $purgeLog -Encoding utf8 -ErrorAction SilentlyContinue)) {
+                if ($line -match '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) MOVED') {
+                    [datetime]$stamp = [datetime]::MinValue
+                    if ([datetime]::TryParse($Matches[1], [ref]$stamp) -and $stamp -gt $since) { $moved++ }
+                }
+            }
+        }
+        
+        if ($updatePending -or $moved -gt 0) {
+            Write-Log 'INFO: VSCode ウィンドウが無いが、更新または退避セッションがあるため再起動を試みる'
+            # ウィンドウがない状態での再起動処理
+            $storage = Join-Path $env:APPDATA 'Code\User\globalStorage\storage.json'
+            $restoreTargets = @(Get-VSCodeRestoreTargets $storage)
+            if (Invoke-VSCodeRestart $codeCli $restoreTargets) {
+                Write-Log 'RELOADED: ウィンドウなし状態での再起動成功'
+                Set-Content -Path $marker -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Encoding utf8
+                if ($diskVersion) { Set-Content -Path $activatedMarker -Value $diskVersion.ToString() -Encoding utf8 }
+                exit 0
+            } else {
+                Write-Log 'SKIP: VSCode の表示中ウィンドウが無い（再起動試行失敗）'; exit 0
+            }
+        } else {
+            Write-Log 'SKIP: VSCode の表示中ウィンドウが無い'; exit 0 
+        }
+    }
 
     if (Test-RemoteControlProtection) { exit 0 }
     $policy = Get-RestartPolicy @(Get-Process Code -ErrorAction SilentlyContinue | ForEach-Object { $_.StartTime })

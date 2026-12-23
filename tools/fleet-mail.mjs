@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { parseStateJson, writeJsonDurableSync } from './lib/durable-write.mjs';
 import { MAIL_POLL_BUDGET_MS, MAIL_POLL_REQUEST_MS, scanBroadcastReceipts, withTimeout, timeoutError } from './lib/fleet-poll-budget.mjs';
 import { createReclaimDirectory, removeReclaimDirectory } from './lib/reclaim-lock.mjs';
 import os from 'node:os';
@@ -8,10 +9,11 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
+import { redactForShare } from './lib/share-secrets.mjs';
 import { parseEnvText } from './env-kv.mjs';
 import { machineIdentity } from './machine-identity.mjs';
 import { addDecision, listDecisions } from './pending-decisions.mjs';
-import { loadOptin, redactSecrets, consentCommand, validExecCwd, truncateAnswer } from './fleet-agent.mjs';
+import { loadOptin, redactSecrets, consentCommand, validExecCwd, resolveExecCwd, truncateAnswer } from './fleet-agent.mjs';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { relayQuestions, readQuestion, clearResume, reconcileResumes, collectQuestions, validSessionId, RESUME_LIMIT_MS, HUB_LABEL } from './fleet-question-relay.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
@@ -22,11 +24,41 @@ import { fetchMailTargets } from './fleet-mail-targets.mjs';
 import { allowedReadonlyPrompt } from './lib/fleet-selfcheck-prompt.mjs';
 import { isKimOperated } from './lib/kim-operated.mjs';
 import { reapStalePolls } from './lib/fleet-poll-reaper.mjs';
+import { filterPcsFor, taskCategory } from './lib/account-scope.mjs';
 export { resolveFleetLabel, dailyRuleCompliance };
 export { RECLAIM_STALE_MS } from './lib/reclaim-lock.mjs';
 
+export function sameFleetAddress(a, b) {
+  const left = a == null ? '' : String(a);
+  const right = b == null ? '' : String(b);
+  if (left === right) return true;
+  return /^\d+$/.test(left) && /^\d+$/.test(right) && Number(left) === Number(right);
+}
+
 export function isFleetHub(label, config) {
   return label === (config.FLEET_HUB || HUB_LABEL);
+}
+
+/**
+ * 送信元ラベルが FLEET_HUB の PC からのものかを判定（別名対応）。
+ * @param {string} from - 送信元ラベル（mail.from）
+ * @param {object} config - fleet-sheet.env のパース結果（FLEET_HUB を含む）
+ * @param {object} [pcMap] - fleet-pc-map.json の内容（別名解決に使用）
+ * @returns {boolean}
+ */
+export function isHubSender(from, config, pcMap = {}) {
+  if (!config.FLEET_HUB) return false;
+  if (from === config.FLEET_HUB) return true;
+  // FLEET_HUB が HUB_LABEL（kim-PC）の場合、pcMap の別名も許容（大小文字無視）
+  if (config.FLEET_HUB === HUB_LABEL && pcMap && typeof pcMap === 'object') {
+    const hubEntry = pcMap[HUB_LABEL];
+    if (!hubEntry || typeof hubEntry !== 'object') return false;
+    const hostname = String(hubEntry.hostname || '').toLowerCase();
+    const aliases = (Array.isArray(hubEntry.aliases) ? hubEntry.aliases : []).map(a => String(a).toLowerCase());
+    const fromLower = String(from).toLowerCase();
+    return fromLower === hostname || aliases.includes(fromLower);
+  }
+  return false;
 }
 
 export function seatSendGate({ to, kimOperated, subject = '', why = '', body = '', reason = '' }) {
@@ -38,6 +70,7 @@ export function seatSendGate({ to, kimOperated, subject = '', why = '', body = '
 const ownRepo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DELIVERABLE_POLL_FRESH_MS = 24 * 60 * 60 * 1000;
 // 宛先の最終 poll 表示用（fleet-status.mjs と同じ JST 表記・経過時間表記）。
 function jstShort(ms) {
   const date = new Date(ms + JST_OFFSET_MS);
@@ -139,8 +172,14 @@ export async function resolveDeliverableTarget({ to, home, now = Date.now, fetch
   const { buildFleetStatus } = await import('./fleet-status.mjs');
   const rows = buildFleetStatus({ pcMap: pcMap ?? {}, beacons: result.beacons, serverPolls: result.serverPolls, now: now() });
   const polled = rows.filter(row => row.pollAt);
-  if (polled.some(row => row.label === label)) return { status: 'ok', to: label };
   const twins = new Set(sameMachineLabels(label, pcMap));
+  const own = polled.find(row => row.label === label);
+  if (own && own.pollAgeMs > DELIVERABLE_POLL_FRESH_MS) {
+    const freshAlt = polled.filter(row => twins.has(row.label) && row.pollAgeMs <= DELIVERABLE_POLL_FRESH_MS)
+      .sort((a, b) => Date.parse(b.pollAt) - Date.parse(a.pollAt))[0];
+    if (freshAlt) return { status: 'redirect', to: freshAlt.label, text: `宛先 ${label} → ${freshAlt.label} に解決（同一実機・${label} は最終poll ${formatAge(own.pollAgeMs)}前）` };
+  }
+  if (own) return { status: 'ok', to: label };
   const alt = polled.filter(row => twins.has(row.label)).sort((a, b) => Date.parse(b.pollAt) - Date.parse(a.pollAt))[0];
   if (alt) return { status: 'redirect', to: alt.label, text: `宛先 ${label} → ${alt.label} に解決（同一実機）` };
   return { status: 'none', to: label, labels: polled.map(row => row.label) };
@@ -211,20 +250,27 @@ function require_hash(file) { return createHash('sha256').update(fs.readFileSync
 // 1日1回、そのPCの AI レーンを実測し、dead があれば kim-PC へ note で報告する（2026-10-15 事故: codex 不在PCが無言で退避し続けた）。
 // 既知の原因は fleet-fix-now.ps1 -NoLogin を同PCで起動して自動修復を試みる。全部生きていれば送らない。
 // 復旧したら一度だけ recovered を送り、集計表から消す。同内容は24時間に1回まで。
+// stale による同日の再 probe は前回 probe から6時間以上空いた時だけ（2026-12-11 指示 014-cheap-ai-root-cause:
+// lane-doctor は30分で :stale を付けるため、2分ごとの poll が約35分ごとに全レーン probe＝1日約200回の安いAI呼び出しになっていた）。
+export const STALE_REPROBE_MS = 6 * 3600_000;
 export async function dailyLaneHealth({ dir, label, request, now = Date.now, platform = process.platform, spawnSyncImpl = spawnSync, launch = launchDetachedWin, repo = ownRepo }) {
   if (process.env.FLEET_NO_SELF_HEAL === '1') return { skipped: 'disabled' };
   const marker = path.join(dir, '.fleet-lane-health-day');
+  const probedMarker = path.join(dir, '.fleet-lane-health-probed-at');
   const day = new Date(now()).toISOString().slice(0, 10);
   let last = ''; try { last = fs.readFileSync(marker, 'utf8').trim(); } catch {}
+  let lastProbedAt = 0; try { lastProbedAt = Number(fs.readFileSync(probedMarker, 'utf8').trim()) || 0; } catch {}
   const cached = readJson(path.join(dir, 'lane-health.json'), {});
   const stale = Object.values(cached?.lanes || {}).some(lane => /:stale$/.test(lane.reason || ''));
   if (last === day && !stale) return { skipped: 'today' };
+  if (last === day && now() - lastProbedAt < STALE_REPROBE_MS) return { skipped: 'stale-recent' };
   const doctor = path.join(repo, 'tools', 'lane-doctor.mjs');
   if (!fs.existsSync(doctor)) return { skipped: 'no-script' };
-  const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir) }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  const r = spawnSyncImpl(process.execPath, [doctor, '--probe', '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: path.dirname(dir), ORGIAST_CALLER: 'fleet-mail.mjs', ORGIAST_JOB: process.env.ORGIAST_JOB || 'fleet-mail' }, windowsHide: true, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
   const health = parseLaneDoctorOutput(r?.stdout);
   if (!health || r.error || r.status !== 0) return { skipped: 'probe-failed' };
   fs.writeFileSync(marker, day);
+  fs.writeFileSync(probedMarker, String(now()));
   const dead = deadLanes(health);
   const stateFile = path.join(dir, '.fleet-lane-health-sent.json');
   const state = readJson(stateFile, {}) || {};
@@ -273,23 +319,11 @@ export function resolveRemoteName(to, pcMap) {
   return { to, resolved: false };
 }
 function readJson(file, fallback = null) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return fallback; throw e; }
+  try { return parseStateJson(file, fs.readFileSync(file, 'utf8'), fallback); } catch (e) { if (e.code === 'ENOENT') return fallback; throw e; }
 }
 export function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
-    for (let attempt = 0; ; attempt++) {
-      try { fs.renameSync(tmp, file); break; }
-      catch (error) {
-        if (!windowsLockBusy(error) || attempt >= WRITE_JSON_RENAME_RETRIES) throw error;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WRITE_JSON_RENAME_DELAY_MS);
-      }
-    }
-  } finally {
-    try { fs.unlinkSync(tmp); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  }
+  writeJsonDurableSync(file, value, { space: 2, mode: 0o600 });
 }
 function envFile(file) {
   try { return parseEnvText(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; }
@@ -314,7 +348,7 @@ const nextHop = mail => Number(mail.hop || 0) + 1;
 export function mailId(now = Date.now, random = randomBytes) {
   return `mail-${now()}-${random(4).toString('hex')}`;
 }
-export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}) {
+export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}, task = 'other') {
   const remote = resolveRemoteName(to, pcMap);
   const entries = Object.entries(pcMap || {}).filter(([key, value]) => !key.startsWith('_') && value && typeof value === 'object' && !Array.isArray(value));
   const polled = Object.entries(serverPolls || {}).filter(([, at]) => typeof at === 'string' && Number.isFinite(Date.parse(at))).map(([label]) => ({ label }));
@@ -325,7 +359,16 @@ export function resolveMailTarget(to, pcMap = {}, beacons = [], serverPolls = {}
   // Explicit aliases preserve PR #751's same-machine redirects; no substring matching.
   const alias = entries.find(([, entry]) => entry.aliases?.includes(to));
   if (alias) return { to: alias[0], resolved: true };
-  const candidates = [...new Set(known.filter(b => [b.label, b.hostname, b.remoteName].some(n => typeof n === 'string' && n.startsWith(to))).map(b => b.label))].sort().slice(0, 5);
+  const category = typeof task === 'string' ? task : taskCategory(task);
+  const candidateAllowed = candidate => {
+    const identities = known.filter(b => b.label === candidate.label
+      || (candidate.hostname && b.hostname === candidate.hostname))
+      .flatMap(b => [b.label, b.hostname, b.remoteName, ...(Array.isArray(b.aliases) ? b.aliases : [])])
+      .filter(value => typeof value === 'string');
+    return filterPcsFor(category, identities).length === identities.length;
+  };
+  const candidates = [...new Set(known.filter(b => [b.label, b.hostname, b.remoteName].some(n => typeof n === 'string' && n.startsWith(to)))
+    .filter(candidateAllowed).map(b => b.label))].sort().slice(0, 5);
   return { to, resolved: false, candidates };
 }
 function inboxPath(home, id) { return path.join(home, '.claude', 'fleet-inbox', `${validId(id)}.json`); }
@@ -334,7 +377,7 @@ function normalizeInbox(mail) {
   // Once v2 fields exist, status alone controls completion, including seen records.
   const legacyRead = mail.readAt && !Object.hasOwn(mail, 'presentedAt') && !Object.hasOwn(mail, 'pendingServer') && !mail.seenAt && !mail.ackAt;
   const status = terminal(mail) ? mail.status : legacyRead ? 'done' : !mail.status || mail.status === 'new' ? 'delivered' : mail.status;
-  return { ...mail, status,
+  return { ...mail, to: mail?.to == null ? '' : String(mail.to), status,
     presentedAt: mail.presentedAt ?? null, presentedSession: mail.presentedSession ?? null };
 }
 export const INBOX_LOCK_RETRIES = 10;
@@ -347,8 +390,8 @@ export const ACK_BATCH_LIMIT = 100;
 export const SENT_STATUS_MAX_LOOKUP_FAILURES = 5;
 export const FLEET_POLL_BUSY_STREAK_LIMIT = 5;
 export const FLEET_POLL_ERROR_STREAK_LIMIT = 5;
-export const WRITE_JSON_RENAME_RETRIES = 5;
-export const WRITE_JSON_RENAME_DELAY_MS = 50;
+export const WRITE_JSON_RENAME_RETRIES = 6;
+export const WRITE_JSON_RENAME_DELAY_MS = 25;
 export const CAPABILITY_BACKOFF_MS = 3600000;
 export const SERVER_MAX_ATTEMPTS = 5;
 export const INTERRUPTED_PROMPT_MS = 35 * 60000;
@@ -810,7 +853,11 @@ export async function waitForReply(id, seconds, { request, now = Date.now, sleep
     try {
       const result = await request('mail-get', { id }, Math.min(60_000, deadline - now()));
       if (waitFor === 'seen' && (result.mail?.seenAt || ['seen', 'done'].includes(result.mail?.status))) return { exitCode: 0, text: `既読（id=${id}）` };
-      if (['failed', 'expired'].includes(result.mail?.status)) return { exitCode: 1, text: `${result.mail.status}（id=${id}）` };
+      if (['failed', 'expired'].includes(result.mail?.status)) {
+        const { status, failReason } = result.mail;
+        const detail = status === 'failed' && failReason ? `\n${redactSecrets(redactForShare(failReason))}` : '';
+        return { exitCode: 1, text: `${status}（id=${id}）${detail}` };
+      }
       if (result.mail?.status === 'done') return { exitCode: 0, text: redactSecrets(result.mail.resultBody || '[ack のみ・本文なし]') };
     } catch (error) { if (now() < deadline) throw error; }
     if (now() < deadline) await sleepImpl(Math.min(15_000, deadline - now()));
@@ -882,9 +929,16 @@ export function classifyExecutionResult(result, { exec } = {}) {
 }
 export async function sendExecutionFailure(args) {
   const { result, label } = args;
-  const diagnostic = redactSecrets(result.stderrTail || result.error || '').slice(-600);
-  return sendHubFailure({ ...args, result: { ...result,
-    outputTail: `${label} の自動回答が完了しなかった（${result.reason}）。${label} の対話セッションで回答する` + (diagnostic ? `\n${diagnostic}` : '') } });
+  const diagnostic = [result.stderrHead, result.stderrTail, result.error]
+    .map(value => stripClaudeWarnings(redactSecrets(redactForShare(value ?? ''))).split('\n')[0].trim())
+    .find(Boolean)?.slice(0, 600);
+  const reason = redactSecrets(redactForShare(result.reason));
+  // 実行エラーは送信側の --wait にも表示する。未承諾や中断は既存の状態コードを保つ。
+  const executionError = (result.exitCode != null && result.exitCode !== 0) || (result.error && !result.timedOut);
+  return sendHubFailure({ ...args, result: { ...result, reason,
+    failReason: diagnostic && executionError ? `${reason} — ${diagnostic}` : reason,
+    outputTail: `${label} の自動回答が完了しなかった（${reason}）。${label} の対話セッションで回答する` +
+      (diagnostic ? `\n診断: ${diagnostic}` : '') } });
 }
 // Rejection is a reply note plus a fail transition. mail-reply would mark the
 // original done, after which the server correctly refuses a done -> failed change.
@@ -895,7 +949,7 @@ export async function sendHubFailure({ home, mail, result, request, label, now =
     why: '[報告・返信不要] 実行拒否', auto: true, hop: nextHop(mail), priority: 'normal', reason: result.reason,
     expiresAt: new Date(now() + 72 * 3600000).toISOString()
   }));
-  await syncMailState({ home, id: mail.id, action: 'fail', reason: result.reason, from: label, request, now, stderr });
+  await syncMailState({ home, id: mail.id, action: 'fail', reason: result.failReason ?? result.reason, from: label, request, now, stderr });
 }
 // 受信1回分。--poll のみが呼ぶ。提示 hook はこの処理を別プロセスで起動する。
 // 受信タスク(OrgiastFleetMail)が死んでいても対話セッションが受信を代替するための exports（2026-10-10 事故）。
@@ -1097,8 +1151,9 @@ export async function pollOnce(deps = {}) {
       if (now() - saveStartedAt >= saveBudgetMs) { undurable++; break; }
       if (raw?.id && ((batch.successfulIds?.includes(raw.id) && fs.existsSync(fileOf(raw.id))) || batch.quarantinedIds?.includes(raw.id))) continue;
       try {
-        const exact = raw && (raw.to === 'all' || raw.to === label || (typeof raw.to === 'string' && raw.to.toLowerCase() === identity.hostname?.toLowerCase()));
-        const legacyTo = !exact && typeof raw?.to === 'string' && !!raw.to && (label.includes(raw.to) || identity.hostname?.toLowerCase().includes(raw.to.toLowerCase()));
+        const to = raw?.to == null ? '' : String(raw.to);
+        const exact = raw && (to === 'all' || sameFleetAddress(to, label) || to.toLowerCase() === identity.hostname?.toLowerCase());
+        const legacyTo = !exact && !!to && (label.includes(to) || identity.hostname?.toLowerCase().includes(to.toLowerCase()));
         if (!/^mail-[A-Za-z0-9-]{1,180}$/.test(raw?.id || '') || (!exact && !legacyTo) || !['note', 'prompt'].includes(raw.kind)
           || typeof raw.body !== 'string' || !raw.from || !Number.isFinite(Date.parse(raw.expiresAt))) throw Object.assign(new Error('invalid incoming mail'), { code: 'INVALID_INCOMING_MAIL' });
         let created = false;
@@ -1177,7 +1232,7 @@ export async function pollOnce(deps = {}) {
             }
             updateInbox(mail.id, current => current && ({ ...current, decisionRegisteredAt: new Date(now()).toISOString(), decisionId: record.id }), { home });
             log('decision-request-skipped', { id: mail.id, from: mail.from });
-            if (mail.kind === 'prompt') writeJson(path.join(dir, 'fleet-agent-results', `${mail.id}.json`), { exitCode: null, outputTail: '判断依頼を含むためヘッドレス実行では回答しません（decision-request-skipped）。kim の判断待ちです。' });
+            if (mail.kind === 'prompt') writeJson(path.join(dir, 'fleet-agent-results', `${mail.id}.json`), { exitCode: null, reason: 'decision-request-skipped', outputTail: '判断依頼を含むためヘッドレス実行では回答しません（decision-request-skipped）。kim の判断待ちです。' });
           }
           const latest = readJson(fileOf(mail.id));
           if (!latest.decisionAckAt && !automatic(mail) && nextHop(mail) < 3) {
@@ -1223,12 +1278,13 @@ export async function pollOnce(deps = {}) {
         if (deps.executePrompts === false || automatic(mail) || nextHop(mail) >= 3) continue;
         const marked = parseExecMarkers(mail.body);
         const exec = { ...marked, exec: mail.exec || marked.exec, cwd: mail.execCwd || marked.cwd, resumeSessionId: mail.resumeSessionId || marked.resumeSessionId };
+        exec.cwd = resolveExecCwd(exec.cwd);
         const hubExecution = exec.exec === 'claude';
         if (exec.resumeSessionId) validSessionId(exec.resumeSessionId);
         const resultFile = path.join(dir, 'fleet-agent-results', `${validId(mail.id)}.json`);
         let result = readJson(resultFile);
         if (hubExecution && !result && !mail.executionStartedAt) {
-          const reason = !config.FLEET_HUB || mail.from !== config.FLEET_HUB ? 'not-hub' : !validExecCwd(exec.cwd) ? 'bad-cwd' : null;
+          const reason = !isHubSender(mail.from, config, fleetMembers) ? 'not-hub' : !validExecCwd(exec.cwd) ? 'bad-cwd' : null;
           if (reason) result = { exitCode: null, reason, outputTail: `reason: ${reason}` };
         }
         if (mail.executionStartedAt && !result) {
@@ -1239,7 +1295,7 @@ export async function pollOnce(deps = {}) {
         if (!result) {
           if (mail.executionStartedAt) continue; // Never start an interrupted execution a second time.
           const kind = hubExecution ? 'claude-resume' : exec.exec === 'codex' ? 'codex' : 'prompt';
-          if (!loadOptin(path.join(dir, 'fleet-agent-optin.json')).includes(kind)) result = { exitCode: null, outputTail: `未オプトイン。承諾コマンド: ${consentCommand(kind)}` };
+          if (!loadOptin(path.join(dir, 'fleet-agent-optin.json')).includes(kind)) result = { exitCode: null, reason: 'not-opted-in', outputTail: `未オプトイン。承諾コマンド: ${consentCommand(kind)}` };
           else {
             if (promptHandled) continue;
             if (hubExecution && exec.resumeSessionId) {
@@ -1252,7 +1308,7 @@ export async function pollOnce(deps = {}) {
             if (!hubExecution) await state(mail.id, 'seen', { seenBy: 'headless' });
             const runnerArgs = [path.join(ownRepo, 'tools', 'fleet-task-runner.mjs'), '--id', mail.id, '--home', home];
             const failedStart = () => {
-              writeJson(resultFile, { exitCode: null, outputTail: '実行失敗: runner 起動失敗' });
+              writeJson(resultFile, { exitCode: null, reason: 'runner-start-failed', outputTail: '実行失敗: runner 起動失敗' });
               err('fleet-mail: runner 起動失敗=1');
             };
             try {
@@ -1266,8 +1322,8 @@ export async function pollOnce(deps = {}) {
           }
         }
         result = classifyExecutionResult({ ...result, stderrTail: result.stderrTail ?? (result.exitCode == null ? result.outputTail : '') }, { exec: exec.exec });
-        if (result.stderrTail) result.stderrTail = redactSecrets(result.stderrTail);
-        if (result.error) result.error = redactSecrets(result.error);
+        if (result.stderrTail) result.stderrTail = redactSecrets(redactForShare(result.stderrTail));
+        if (result.error) result.error = redactSecrets(redactForShare(result.error));
         if (result.stdoutTail !== undefined) result.stdoutTail = redactSecrets(result.stdoutTail);
         writeJson(resultFile, result);
         // A failed reply retains its result and retries transport without executing again.
@@ -1429,6 +1485,10 @@ async function runMain(argv, deps) {
     }
     const statusFile = path.join(dir, 'fleet-mail-sent-status.json');
     const showStatus = mail => out([`id: ${mail.id || id}`, ...['to', 'status', 'createdAt', 'expiresAt', 'deliveredAt', 'deliveredBy', 'seenAt', 'seenBy', 'resultAt', 'ackAt', 'failedAt', 'failReason'].map(key => `${key}: ${redactSecrets(String(mail[key] || '(なし)'))}`)].join('\n'));
+    // 終端状態（done/failed/expired）はローカル送信記録に残っていれば確定しており、以後変わらない。
+    // 毎回の GAS 照会（ロック待ちで数十秒）を省き、auto-progress の check が既定30秒上限で「判定不能」になるのを防ぐ。
+    const cached = readJson(statusFile, {})[id];
+    if (cached && terminal(cached)) { showStatus(cached); return 0; }
     let result;
     try { result = await request('mail-get', { id }, 60_000, { retries: 2 }); }
     catch (error) {
@@ -1455,7 +1515,7 @@ async function runMain(argv, deps) {
     const id = options['--answer'];
     commandInbox(id, current => current, { home });
     const original = checked(await request('mail-get', { id })).mail;
-    if (original?.to !== label) { err('fleet-mail: 回答対象の宛先が自ラベルと一致しません'); return 2; }
+    if (!sameFleetAddress(original?.to, label)) { err('fleet-mail: 回答対象の宛先が自ラベルと一致しません'); return 2; }
     let meta = original?.meta;
     if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch { meta = null; } }
     const relay = meta?.relay;
@@ -1520,6 +1580,12 @@ async function runMain(argv, deps) {
       catch { /* Beacon labels can still resolve exact targets when the roster is unavailable. */ }
     }
 
+    if (options['--exec'] === 'claude' && !options['--force'] && config.FLEET_HUB
+        && !isHubSender(label, config, pcMap || {})) {
+      err(`fleet-mail: --exec claude はハブ席（FLEET_HUB=${config.FLEET_HUB}）からのみ実行されます。この席（${label}）から送ると宛先で not-hub として実行されません。相談は --kind note、意図的に送るときだけ --force`);
+      return 7;
+    }
+
     // 再試行・キャッシュを含む同じスナップショットを解決と鮮度表示で共有する。
     let beaconPromise;
     const sharedBeacons = async args => {
@@ -1528,7 +1594,8 @@ async function runMain(argv, deps) {
       return beaconPromise;
     };
     const directory = await sharedBeacons({ home });
-    const target = resolveMailTarget(options['--to'], pcMap, directory.beacons, directory.serverPolls);
+    const target = resolveMailTarget(options['--to'], pcMap, directory.beacons, directory.serverPolls,
+      taskCategory({ title: options['--why'], prompt: rawBody }));
     if (!target.resolved) {
       const reason = directory.ok ? 'は完全一致しません（取得済みの名簿・beacons・poll 記録に該当なし）'
         : `は beacons 取得失敗のため存在を確認できません（${directory.reason || '不明'}）`;

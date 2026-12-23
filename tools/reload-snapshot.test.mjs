@@ -145,6 +145,13 @@ test('save: handles missing sessions dir gracefully', t => {
 
 // --- restore tests ---
 
+test('restore: empty snapshot needs no VS Code CLI', async t => {
+  const { base } = fixture(t);
+  const snapFile = path.join(base, 'snap.json');
+  fs.writeFileSync(snapFile, JSON.stringify({ version: 1, sessions: [] }));
+  assert.deepEqual(await restoreSnapshot(snapFile, { base }), { connected: [], failed: [] });
+});
+
 test('restore: success path (mock spawn and wait)', async t => {
   const { base } = fixture(t);
   const snapFile = path.join(base, 'snap.json');

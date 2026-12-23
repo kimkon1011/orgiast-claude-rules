@@ -5,6 +5,31 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/session-start-rules.mjs\"",
+        "timeout": 90
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/shared-memory-context.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/lost-prompt-context.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/event-shop-inquiry-triage.mjs\"",
+        "timeout": 30,
+        "async": true
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/plaud-renewal-notice.mjs\"",
         "timeout": 300,
         "scope": "kim-only"
@@ -189,9 +214,27 @@
         "type": "command",
         "command": "node \"${repo}/tools/knowledge-guard.mjs\" --session-start",
         "timeout": 6
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/rules-master-context.mjs\"",
+        "timeout": 10
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/hooks/open-work-shared-context.mjs\"",
+        "timeout": 15
       }
     ],
     "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/lost-prompt-context.mjs\"",
+        "timeout": 5
+      },
       {
         "matcher": "*",
         "type": "command",
@@ -358,9 +401,33 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/grobo-exec-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "type": "command",
+        "command": "node \"${repo}/tools/rules-write-gate.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "SendUserFile|mcp__claude_ai_Google_Drive(?:_\\d+)?__create_file|Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/pdf-deliverable-visual-gate.mjs\"",
+        "timeout": 15
+      },
+      {
         "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/session-claim-collision.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/unrequested-automation-gate.mjs\"",
         "timeout": 15
       },
       {
@@ -462,7 +529,19 @@
       {
         "matcher": "Bash|PowerShell",
         "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/tema-check-gate.mjs\"",
+        "timeout": 5
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/outbound-claim-evidence-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/oneoff-send-gate.mjs\"",
         "timeout": 15
       },
       {
@@ -475,6 +554,30 @@
         "matcher": "mcp__claude_ai_Gmail(?:_\\d+)?__(create_draft|update_draft|send_message|reply|forward)",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/gmail-connector-url-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/shared-worktree-git-guard.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/gemini-api-budget-gate.mjs\"",
+        "timeout": 45
+      },
+      {
+        "matcher": "Bash",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/bash-cd-chain-guard.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "Bash",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/vercel-deploy-target-guard.mjs\"",
         "timeout": 15
       },
       {
@@ -502,6 +605,12 @@
         "timeout": 15
       },
       {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/stale-worktree-gate.mjs\"",
+        "timeout": 15
+      },
+      {
         "matcher": "Bash",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/pipe-stage-permissions.mjs\"",
@@ -526,9 +635,21 @@
         "timeout": 15
       },
       {
+        "matcher": "Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/unattended-elevation-gate.mjs\"",
+        "timeout": 15
+      },
+      {
         "matcher": "AskUserQuestion",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/askuser-selfcheck-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "mcp__.*Discord.*|mcp__.*Slack.*|mcp__.*Gmail.*|Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/staff-ask-selfcheck-gate.mjs\"",
         "timeout": 15
       },
       {
@@ -541,6 +662,12 @@
         "matcher": "Bash|PowerShell|mcp__claude_ai_Google_Drive[^|]*__(trash_file|delete_file)|mcp__claude_ai_Gmail[^|]*__(trash_message|trash_thread|delete_draft|delete_label)|mcp__[^|]*(?:Canva|Docs)[^|]*__delete[^|]*",
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/delete-approval-gate.mjs\"",
+        "timeout": 15
+      },
+      {
+        "matcher": "mcp__.*(?:[Cc]alendar|gcal).*|Bash|PowerShell",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/calendar-external-guest-gate.mjs\"",
         "timeout": 15
       },
       {
@@ -577,6 +704,13 @@
       }
     ],
     "Stop": [
+      { "matcher": "*", "type": "command", "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/claim-gate-stop.mjs\"", "timeout": 15 },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/org-instructions-char-gate.mjs\"",
+        "timeout": 15
+      },
       {
         "matcher": "*",
         "type": "command",
@@ -617,6 +751,12 @@
       {
         "matcher": "*",
         "type": "command",
+        "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/approval-waiting-feed.mjs\" --hook",
+        "timeout": 10
+      },
+      {
+        "matcher": "*",
+        "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/session-wait-title.mjs\"",
         "timeout": 15
       },
@@ -643,6 +783,13 @@
         "type": "command",
         "command": "node \"${repo}/tools/gate-hook-runner.mjs\" \"${repo}/tools/check-e2e-before-stop.mjs\"",
         "timeout": 15
+      },
+      {
+        "matcher": "*",
+        "type": "command",
+        "command": "node \"${repo}/tools/schedule-autopilot.mjs\" capture",
+        "timeout": 30,
+        "async": true
       }
     ],
     "SessionEnd": [

@@ -1,0 +1,32 @@
+{
+  "id": "ki-20261108210828-7250",
+  "createdAt": "2026-11-08T21:08:28.005Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-08T21:08:28.005Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "確認 1件 / 進んだ 1 / 進まず 0 / 時間切れ 0 / エラー 0 / 締切で翌晩へ 0 / 3回進捗なしで停止中 0\n期限切れで止まっていた処理を再び動かす\n014｜【11月9日朝6時まで】変更が正しく動くか確認するテストが進行中",
+  "status": "seen",
+  "shownSessions": [
+    "c9e8b779-deb8-4b2f-80b7-f010d526daa2"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-13T00:54:45.630Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "d92cb20d831819fa1cc7d041a30ae46e170b45b40ee48c6a483328f26cae6d56",
+    "count": 1,
+    "lastAt": "2026-11-13T00:57:38.065Z",
+    "sessions": {
+      "c9e8b779-deb8-4b2f-80b7-f010d526daa2": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T00:57:38.065Z"
+      }
+    }
+  }
+}

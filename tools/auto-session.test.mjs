@@ -3,12 +3,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 
 const isolatedHome = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-session-test-'));
 process.env.ORGIAST_HOME = isolatedHome;
-const { BUILTIN_REPO_BY_KEYWORD, ROLE_NAMES, boundedCount, todoDoneDecision, DEFAULT_REPO, localDate, loadConfig, detectHistoryCwd, parseHandoff, sectionsForTodo, todoExclusionReason, todoExclusionReasons, dedupeKey, dedupeTodos, filterTodos, selectTodoLanes, logSlaOverflow, pickCwd, buildChildArgs, buildPrompt, buildFeedbackPrompt, buildRolePrompt, feedbackFailureBody, feedbackIssueExclusionReason, feedbackIssuesToUnmark, filterFeedbackIssues, feedbackNotifyUrl, normalizeGitHubRepo, feedbackRepoCwd, resolveClaudeExe, decideRun, markTodoDone, isTodoAlreadyDone, taskClosedBeforeLaunch, writeTodoDone, extractSessionId, transcriptPath, recoverSessionId, appendClosedSession, formatResultLine, parseArgs, deadlineDecision, runChild, main } = await import('./auto-session.mjs');
+const { BUILTIN_REPO_BY_KEYWORD, ROLE_NAMES, boundedCount, todoDoneDecision, DEFAULT_REPO, localDate, loadConfig, detectHistoryCwd, parseHandoff, sectionsForTodo, todoExclusionReason, todoExclusionReasons, dedupeKey, dedupeTodos, filterTodos, selectTodoLanes, logSlaOverflow, pickCwd, buildChildArgs, buildPrompt, buildFeedbackPrompt, buildRolePrompt, feedbackFailureBody, feedbackIssueExclusionReason, feedbackIssuesToUnmark, filterFeedbackIssues, feedbackNotifyUrl, normalizeGitHubRepo, feedbackRepoCwd, resolveClaudeExe, decideRun, markTodoDone, isTodoAlreadyDone, taskClosedBeforeLaunch, writeTodoDone, extractSessionId, transcriptPath, recoverSessionId, appendClosedSession, formatResultLine, parseArgs, deadlineDecision, runChild, loadClaudeExeHelpers, main } = await import('./auto-session.mjs');
 const historyCwd = String.raw`c:\Users\example\Downloads\work`;
 const completedSummary = 'やったこと: 対象のコードを修正してコミットした。検証したこと: 回帰テストを実行し全件成功を確認した。残ったこと: なし';
+
+test('旧 claude-exe に export が無くても探索だけをスキップして継続する', async () => {
+  const warnings = [];
+  const helpers = await loadClaudeExeHelpers(async () => ({}), (line) => warnings.push(line));
+  assert.equal(helpers.findClaudeInVersionedDir('unused', {}), null);
+  assert.deepEqual(helpers.sanitizeClaudeSupervisorEnv({ CLAUDECODE: '1', PATH: 'ok' }), { PATH: 'ok' });
+  assert.match(warnings[0], /実体探索だけスキップ/);
+});
 
 test('todoDoneDecision は成功でも空サマリを拒否する', () => {
   assert.deepEqual(todoDoneDecision({ status: 'success', summary: ' \n ' }), { done: false, reason: 'サマリが空（作業の痕跡が無い）' });
@@ -40,6 +50,16 @@ test('todoDoneDecision は指定された未完語すべてを理由に残す', 
   for (const word of ['打ち切', '中断', '未完', '着手できな', '到達できな', '到達不能', '実装せず', '実装ゼロ', '許可されていない', "haven't granted", 'ブロックされ', '人間介入', '人間の判断', '判断を仰ぐ', '次のセッション', '失敗しました']) {
     assert.deepEqual(todoDoneDecision({ status: 'success', summary: `${word}。${'補足'.repeat(25)}` }), { done: false, reason: `未完の申告あり: ${word}` });
   }
+});
+
+test('todoDoneDecision は座席ガードのスキップを新しい理由で拒否する', () => {
+  assert.deepEqual(todoDoneDecision({ status: 'skipped', summary: '', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
+});
+
+test('todoDoneDecision は座席ガードスキップ時、status 失敗や空サマリより優先する', () => {
+  // skippedSeatGuard が true なら status や summary の内容にかかわらず座席ガード理由を返す
+  assert.deepEqual(todoDoneDecision({ status: 'skipped', summary: '途中までやった', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
+  assert.deepEqual(todoDoneDecision({ status: 'failure', summary: '', skippedSeatGuard: true }), { done: false, reason: '座席ガードでスキップ（実行していない）' });
 });
 
 test('boundedCount は all と数値を12件以内に制限する', () => {
@@ -686,6 +706,68 @@ test('main は空サマリの成功でTODOを変更せずrun JSONに見送り理
   assert.equal(record.doneSkippedReason, 'サマリが空（作業の痕跡が無い）');
 });
 
+test('main は cheap-code 成功時の stdout をサマリのフォールバックに使う', async () => {
+  const claudeDir = path.join(isolatedHome, '.claude');
+  const nextFile = path.join(claudeDir, 'next-session.md');
+  const source = '<!-- NEXT-SESSION v1 -->\n## 残TODO\n1. cheap-code のサマリフォールバック\n';
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(nextFile, source);
+  const runsDir = path.join(claudeDir, 'auto-session', 'runs');
+  if (fs.existsSync(runsDir)) fs.rmSync(runsDir, { recursive: true });
+  const stdoutContent = 'やったこと: PR #3009 作成、auto-merge 設定済み。tools/claude-pace.test.mjs 35 tests PASS。次は何もなし。';
+  const code = await main(['--count', '1', '--feedback-count', '0'], {
+    listFeedbackIssues: () => [],
+    listTaskLedgerItems: async () => [],
+    resolveClaudeExe: () => '/fake/claude',
+    runChild: async () => ({
+      status: 'success', exitCode: 0, stdout: stdoutContent,
+      stderr: '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+      startedAt: new Date().toISOString(), endedAt: new Date().toISOString(),
+      executorUsed: 'cheap-code:deepseek',
+      executorAttempts: [{ executor: 'cheap-code:deepseek', status: 'success' }]
+    }),
+    notify: async () => {},
+  });
+  assert.equal(code, 0);
+  const record = fs.readdirSync(runsDir).filter((n) => n.endsWith('.json'))
+    .map((n) => JSON.parse(fs.readFileSync(path.join(runsDir, n), 'utf8')))
+    .find((item) => item.todo === 'cheap-code のサマリフォールバック');
+  assert.ok(record, 'run JSON が存在する');
+  assert.equal(record.doneSkippedReason, undefined, '空サマリによる見送りにならない');
+  assert.equal(record.summary, stdoutContent, 'stdout が summary に格納されている');
+  assert.ok(record.summaryFile && fs.statSync(record.summaryFile).size > 0, 'summary ファイルにも書き込まれている');
+});
+
+test('main は cheap-code の空 stdout を従来どおり空サマリ扱いにする（退行防止）', async () => {
+  const claudeDir = path.join(isolatedHome, '.claude');
+  const nextFile = path.join(claudeDir, 'next-session.md');
+  const source = '<!-- NEXT-SESSION v1 -->\n## 残TODO\n1. cheap-code 空stdout の退行防止\n';
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(nextFile, source);
+  const runsDir = path.join(claudeDir, 'auto-session', 'runs');
+  if (fs.existsSync(runsDir)) fs.rmSync(runsDir, { recursive: true });
+  const code = await main(['--count', '1', '--feedback-count', '0'], {
+    listFeedbackIssues: () => [],
+    listTaskLedgerItems: async () => [],
+    resolveClaudeExe: () => '/fake/claude',
+    runChild: async () => ({
+      status: 'success', exitCode: 0, stdout: '   \n  \n',
+      stderr: '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+      startedAt: new Date().toISOString(), endedAt: new Date().toISOString(),
+      executorUsed: 'cheap-code:deepseek',
+      executorAttempts: [{ executor: 'cheap-code:deepseek', status: 'success' }]
+    }),
+    notify: async () => {},
+  });
+  assert.equal(code, 0);
+  const record = fs.readdirSync(runsDir).filter((n) => n.endsWith('.json'))
+    .map((n) => JSON.parse(fs.readFileSync(path.join(runsDir, n), 'utf8')))
+    .find((item) => item.todo === 'cheap-code 空stdout の退行防止');
+  assert.ok(record, 'run JSON が存在する');
+  assert.equal(record.doneSkippedReason, 'サマリが空（作業の痕跡が無い）');
+  assert.equal(record.summary, '');
+});
+
 test('todo または feedback が failure/timeout なら main は 1 を返す', async () => {
   assert.equal(await main(['--count', '0', '--feedback-count', '1'], mainIoWithFeedback('failure')), 1);
   assert.equal(await main(['--count', '0', '--feedback-count', '1'], mainIoWithFeedback('timeout')), 1);
@@ -954,7 +1036,7 @@ test('buildChildArgs は cwd が異なる場合だけ --add-dir を2つ渡す', 
   // (2026-09-17: 実機の settings.json に defaultMode が無く無人実行が承認待ちで止まっていたため)。
   assert.equal(different[different.indexOf('--permission-mode') + 1], 'auto');
   assert.equal(same[same.indexOf('--permission-mode') + 1], 'auto');
-  assert.equal(different[different.indexOf('--model') + 1], 'sonnet');
+  assert.equal(different[different.indexOf('--model') + 1], 'opus');
 });
 
 test('buildChildArgs は環境変数で無人実行モデルを上書きできる', () => {
@@ -1196,6 +1278,17 @@ test('isTodoAlreadyDone は行末に注記と ✅ を後付けされた完了 TO
   assert.equal(isTodoAlreadyDone(md, '[ ] 未着手の別作業'), false);
 });
 
+test('isTodoAlreadyDone は notify-kim マーカー一致で本文の微差を吸収する(2026-11-16)', () => {
+  // 実物: 「検証」vs「再検証」の1文字差で90%閾値を超えず、完了済みTODOにセッションを消費
+  const md = `## 残TODO\n1. ~~通知の原因調査・修復: 検証する。人の操作が不可欠~~ → ✅ 2026-11-16 完了 <!-- notify-kim:1a17781ce18b7b648866 -->\n2. [ ] 別の作業\n`;
+  // notify-kim マーカーが一致すれば本文が微妙に違っても完了
+  assert.equal(isTodoAlreadyDone(md, '[ ] 通知の原因調査・修復: 再検証する。人の操作が不可欠 <!-- notify-kim:1a17781ce18b7b648866 -->'), true);
+  // マーカーが異なれば別の通知として扱う
+  assert.equal(isTodoAlreadyDone(md, '[ ] 通知の原因調査・修復: 検証する。人の操作が不可欠 <!-- notify-kim:0000000000000000 -->'), false);
+  // マーカーが無ければ従来の本文一致判定に委ねる
+  assert.equal(isTodoAlreadyDone(md, '[ ] 別の作業'), false);
+});
+
 test('writeTodoDone は書く直前の再読込内容へ完了印を付け、並行追加行を維持する', () => {
   const batchSnapshot = sample;
   const latest = batchSnapshot.replace('1. 歴史上のTODO\n', '1. 歴史上のTODO\n2) 他セッションが追加\r\n');
@@ -1277,6 +1370,13 @@ test('「以下は下の別ブロックの残TODO…」型の案内文は参照�
 test('buildPrompt は fleet-mail の [判断依頼] へ返信も判断もしないよう指示する', () => {
   const prompt = buildPrompt('実装する', {}, '/repo', '/tmp/run.summary.md', 60);
   assert.match(prompt, /\[判断依頼\][^\n]*返信も判断も行わない/);
+});
+
+test('buildPrompt は夜間でも送信・支払い・削除・課金変更をせず、【夜間】付きを優先する', () => {
+  const prompt = buildPrompt('実装する', {}, '/repo', '/tmp/run.summary.md', 60);
+  assert.match(prompt, /支払い・削除・課金変更も行わない/);
+  assert.match(prompt, /承認待ち（朝）/);
+  assert.match(prompt, /【夜間】/);
 });
 
 test('runChild は冷却中・失敗時の codex-do と保留・最終フォールバックを扱う', async (t) => {
@@ -1367,6 +1467,9 @@ test('runChild は冷却中・失敗時の codex-do と保留・最終フォー�
 });
 
 test('runChild に resumeSessionId を渡すと executor 設定にかかわらず claude レーンで起動する', { skip: process.platform === 'win32' ? 'shebang スタブは Windows で起動不可' : false }, async (t) => {
+  const resumeOverride = process.env.ORGIAST_AUTO_RESUME;
+  process.env.ORGIAST_AUTO_RESUME = '1';
+  t.after(() => { resumeOverride === undefined ? delete process.env.ORGIAST_AUTO_RESUME : process.env.ORGIAST_AUTO_RESUME = resumeOverride; });
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-session-resume-'));
   const previousHome = process.env.ORGIAST_HOME;
   process.env.ORGIAST_HOME = home;
@@ -1401,6 +1504,9 @@ test('runChild に resumeSessionId を渡すと executor 設定にかかわら�
 });
 
 test('runChild に resumeSessionId を渡すと claude が失敗しても cheap-code にフォールバックしない', { skip: process.platform === 'win32' ? 'shebang スタブは Windows で起動不可' : false }, async (t) => {
+  const resumeOverride = process.env.ORGIAST_AUTO_RESUME;
+  process.env.ORGIAST_AUTO_RESUME = '1';
+  t.after(() => { resumeOverride === undefined ? delete process.env.ORGIAST_AUTO_RESUME : process.env.ORGIAST_AUTO_RESUME = resumeOverride; });
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-session-resume-fail-'));
   const previousHome = process.env.ORGIAST_HOME;
   process.env.ORGIAST_HOME = home;
@@ -1423,6 +1529,187 @@ test('runChild に resumeSessionId を渡すと claude が失敗しても cheap-
     assert.equal(result.fallbackToClaude, false);
     const rows = fs.readFileSync(traceFile, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
     assert.equal(rows.length, 1); // cheap-code は起動していない
+  } finally {
+    if (previousHome === undefined) delete process.env.ORGIAST_HOME;
+    else process.env.ORGIAST_HOME = previousHome;
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  }
+});
+
+test('runChild は無効時に resumeSessionId 付きの子プロセスを起動しない', async t => {
+  const before = process.env.ORGIAST_AUTO_RESUME;
+  delete process.env.ORGIAST_AUTO_RESUME;
+  try {
+    const spawnImpl = t.mock.fn(() => assert.fail('spawn must not be called'));
+    const result = await runChild('絶対に起動しない', 'prompt', process.cwd(), process.cwd(), 100, { resumeSessionId: 'disabled-session', spawnImpl });
+    assert.equal(spawnImpl.mock.callCount(), 0);
+    assert.deepEqual(result, { status: 'skipped', skippedAutoResume: true, deferred: false, executorUsed: 'none', exitCode: null, stdout: '', stderr: 'auto-resume disabled by config/auto-resume.json' });
+  } finally {
+    if (before === undefined) delete process.env.ORGIAST_AUTO_RESUME;
+    else process.env.ORGIAST_AUTO_RESUME = before;
+  }
+});
+
+test('無効時も通常起動と明示的な fleet-exec 再開は spawn する', async t => {
+  const before = process.env.ORGIAST_AUTO_RESUME;
+  delete process.env.ORGIAST_AUTO_RESUME;
+  t.after(() => { before === undefined ? delete process.env.ORGIAST_AUTO_RESUME : process.env.ORGIAST_AUTO_RESUME = before; });
+  for (const resume of [{}, { resumeSessionId: 'explicit-session', resumeSource: 'fleet-exec' }]) {
+    const spawnImpl = t.mock.fn(() => {
+      const child = new EventEmitter();
+      child.stdin = new PassThrough(); child.stdout = new PassThrough(); child.stderr = new PassThrough();
+      queueMicrotask(() => { child.stdout.write('completed'); child.emit('close', 0); });
+      return child;
+    });
+    const result = await runChild('mock', 'prompt', isolatedHome, isolatedHome, 1000,
+      { executorRoot: DEFAULT_REPO, spawnImpl, ...resume });
+    assert.equal(result.status, 'success', result.stderr);
+    assert.equal(spawnImpl.mock.callCount(), 1);
+    const args = spawnImpl.mock.calls[0].arguments[1];
+    assert.equal(args.includes('--resume'), Boolean(resume.resumeSessionId));
+  }
+});
+
+test('runChild は cheap-code の unrecognized_model 空振りを incompatible として次レーンへ進める', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-session-incompat-'));
+  const previousHome = process.env.ORGIAST_HOME;
+  process.env.ORGIAST_HOME = home;
+  const configDir = path.join(home, '.claude');
+  const toolsDir = path.join(home, 'tools');
+  fs.mkdirSync(configDir);
+  fs.mkdirSync(toolsDir);
+  fs.writeFileSync(path.join(toolsDir, 'cheap-code.mjs'), 'export {};\n');
+  fs.writeFileSync(path.join(toolsDir, 'codex-do.mjs'), 'export {};\n');
+  const warning = '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}';
+  const banner = '[openrouter:deepseek/deepseek-v4-flash]';
+  const mockChild = ({ stdoutText = '\n', stderrText = `${banner}\n${warning}`, exitCode = 0, hang = false } = {}) => {
+    const child = new EventEmitter();
+    child.stdin = new PassThrough();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.exitCode = null;
+    child.kill = () => {};
+    child.unref = () => {};
+    if (hang) return child;
+    queueMicrotask(() => {
+      child.stdout.write(stdoutText);
+      child.stderr.write(stderrText);
+      child.exitCode = exitCode;
+      child.emit('close', exitCode);
+    });
+    return child;
+  };
+  const laneOf = (args) => {
+    const joined = args.map(String);
+    if (joined.some((a) => a.includes('codex-do'))) return 'codex-do';
+    const idx = joined.indexOf('--provider');
+    return idx >= 0 ? `cheap-code:${joined[idx + 1]}` : 'unknown';
+  };
+  try {
+    await t.test('status 0 + 空 stdout + unrecognized_model → incompatible', async () => {
+      fs.writeFileSync(path.join(configDir, 'auto-session.env'), 'ORGIAST_AUTO_SESSION_EXECUTOR=cheap-code\nORGIAST_AUTO_SESSION_PROVIDER=deepseek\nORGIAST_AUTO_SESSION_CODEX_LANE=off\nORGIAST_AUTO_SESSION_CLAUDE_FALLBACK=off\n');
+      fs.writeFileSync(path.join(configDir, 'provider-cooldown.json'), '{}');
+      fs.writeFileSync(path.join(configDir, 'zai.env'), '');
+      const spawnImpl = t.mock.fn(() => mockChild());
+      const result = await runChild('mock', 'incompat', home, home, 2000, {
+        executorRoot: home,
+        spawnImpl,
+        evaluateGuard: async () => ({ blocked: false }),
+      });
+      assert.deepEqual(result.executorAttempts, [{ executor: 'cheap-code:deepseek', status: 'incompatible' }]);
+      assert.equal(result.status, 'failure');
+      assert.notEqual(result.exitCode, 0);
+      assert.equal(spawnImpl.mock.callCount(), 1);
+    });
+
+    await t.test('incompatible 時に alternate があればフォールバックする', async () => {
+      fs.writeFileSync(path.join(configDir, 'auto-session.env'), 'ORGIAST_AUTO_SESSION_EXECUTOR=cheap-code\nORGIAST_AUTO_SESSION_PROVIDER=deepseek\nORGIAST_AUTO_SESSION_CODEX_LANE=off\nORGIAST_AUTO_SESSION_CLAUDE_FALLBACK=off\n');
+      fs.writeFileSync(path.join(configDir, 'provider-cooldown.json'), '{}');
+      fs.writeFileSync(path.join(configDir, 'zai.env'), 'ZAI_API_KEY=test');
+      const spawnImpl = t.mock.fn((_exe, args) => {
+        const lane = laneOf(args);
+        if (lane === 'cheap-code:deepseek') return mockChild();
+        return mockChild({ stdoutText: 'glm ok\n', stderrText: '[glm:test]\n', exitCode: 0 });
+      });
+      const result = await runChild('mock', 'incompat-alt', home, home, 2000, {
+        executorRoot: home,
+        spawnImpl,
+        evaluateGuard: async () => ({ blocked: false }),
+      });
+      assert.deepEqual(result.executorAttempts, [
+        { executor: 'cheap-code:deepseek', status: 'incompatible' },
+        { executor: 'cheap-code:glm', status: 'success' },
+      ]);
+      assert.equal(result.status, 'success');
+      assert.equal(result.executorUsed, 'cheap-code:glm');
+      assert.equal(spawnImpl.mock.callCount(), 2);
+    });
+
+    await t.test('incompatible で alternate 無しなら codex レーンへ進む', async () => {
+      fs.writeFileSync(path.join(configDir, 'auto-session.env'), 'ORGIAST_AUTO_SESSION_EXECUTOR=cheap-code\nORGIAST_AUTO_SESSION_PROVIDER=deepseek\nORGIAST_AUTO_SESSION_CODEX_LANE=on\nORGIAST_AUTO_SESSION_CLAUDE_FALLBACK=off\n');
+      fs.writeFileSync(path.join(configDir, 'provider-cooldown.json'), '{}');
+      fs.writeFileSync(path.join(configDir, 'zai.env'), '');
+      const spawnImpl = t.mock.fn((_exe, args) => {
+        const lane = laneOf(args);
+        if (lane === 'cheap-code:deepseek') return mockChild();
+        assert.equal(lane, 'codex-do');
+        return mockChild({ stdoutText: 'codex ok\n', stderrText: '', exitCode: 0 });
+      });
+      const result = await runChild('mock', 'incompat-codex', home, home, 2000, {
+        executorRoot: home,
+        spawnImpl,
+        evaluateGuard: async () => ({ blocked: false }),
+      });
+      assert.deepEqual(result.executorAttempts, [
+        { executor: 'cheap-code:deepseek', status: 'incompatible' },
+        { executor: 'codex-do', status: 'success' },
+      ]);
+      assert.equal(result.status, 'success');
+      assert.equal(result.executorUsed, 'codex-do');
+      assert.equal(spawnImpl.mock.callCount(), 2);
+    });
+
+    await t.test('回答本文がある unrecognized_model 警告は success のままフォールバックしない', async () => {
+      fs.writeFileSync(path.join(configDir, 'auto-session.env'), 'ORGIAST_AUTO_SESSION_EXECUTOR=cheap-code\nORGIAST_AUTO_SESSION_PROVIDER=deepseek\nORGIAST_AUTO_SESSION_CODEX_LANE=on\nORGIAST_AUTO_SESSION_CLAUDE_FALLBACK=off\n');
+      fs.writeFileSync(path.join(configDir, 'provider-cooldown.json'), '{}');
+      fs.writeFileSync(path.join(configDir, 'zai.env'), 'ZAI_API_KEY=test');
+      const spawnImpl = t.mock.fn(() => mockChild({
+        stdoutText: '実装完了: foo.mjs を修正した\n',
+        stderrText: `${banner}\n${warning}`,
+        exitCode: 0,
+      }));
+      const result = await runChild('mock', 'incompat-body', home, home, 2000, {
+        executorRoot: home,
+        spawnImpl,
+        evaluateGuard: async () => ({ blocked: false }),
+      });
+      assert.deepEqual(result.executorAttempts, [{ executor: 'cheap-code:deepseek', status: 'success' }]);
+      assert.equal(result.status, 'success');
+      assert.equal(spawnImpl.mock.callCount(), 1);
+    });
+
+    await t.test('timedOut は従来どおり timeout で alternate へフォールバックする', async () => {
+      fs.writeFileSync(path.join(configDir, 'auto-session.env'), 'ORGIAST_AUTO_SESSION_EXECUTOR=cheap-code\nORGIAST_AUTO_SESSION_PROVIDER=deepseek\nORGIAST_AUTO_SESSION_CODEX_LANE=off\nORGIAST_AUTO_SESSION_CLAUDE_FALLBACK=off\n');
+      fs.writeFileSync(path.join(configDir, 'provider-cooldown.json'), '{}');
+      fs.writeFileSync(path.join(configDir, 'zai.env'), 'ZAI_API_KEY=test');
+      const spawnImpl = t.mock.fn((_exe, args) => {
+        const lane = laneOf(args);
+        if (lane === 'cheap-code:deepseek') return mockChild({ hang: true });
+        return mockChild({ stdoutText: 'glm after timeout\n', stderrText: '[glm:test]\n', exitCode: 0 });
+      });
+      const result = await runChild('mock', 'timeout-alt', home, home, 200, {
+        executorRoot: home,
+        spawnImpl,
+        evaluateGuard: async () => ({ blocked: false }),
+      });
+      assert.deepEqual(result.executorAttempts, [
+        { executor: 'cheap-code:deepseek', status: 'timeout' },
+        { executor: 'cheap-code:glm', status: 'success' },
+      ]);
+      assert.equal(result.status, 'success');
+      assert.equal(result.executorUsed, 'cheap-code:glm');
+      assert.equal(spawnImpl.mock.callCount(), 2);
+    });
   } finally {
     if (previousHome === undefined) delete process.env.ORGIAST_HOME;
     else process.env.ORGIAST_HOME = previousHome;

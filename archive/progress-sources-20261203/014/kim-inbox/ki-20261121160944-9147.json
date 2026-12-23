@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261121160944-9147",
+  "createdAt": "2026-11-21T16:09:44.176Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T16:09:44.176Z",
+  "kind": "ask",
+  "source": "",
+  "from": "014DELL",
+  "text": "起きたこと: 自動退避ブランチ rescue/auto-session-20261122-000804 に、L&B様の連携案補足メモ（tmp/lnb-link-supplement-1122.md：お客様の社名・社長のお名前・社内Doc/シートのURL入り）が入り、公開リポジトリ kimkon1011/orgiast-claude-rules の GitHub に push されています。main には入っていません。\n判断してほしいこと: このブランチを GitHub（origin）とこのPCの両方から削除してよいか。削除しないと公開状態が続きます。メモの中身は L&B 連携案を進めるセッションが使うため、削除前に Drive の L&B 連携案Doc（https://docs.google.com/document/d/1qUV4uvs3O6vzqQs9RetkkHwXjOvtATv-QxhOgbueyxE/edit?authuser=kim@orgiast.jp 、kim@orgiast.jp で開いてください）の補足として残すかも合わせて決めてください。\n返事の例: 「削除してよい（補足はDocへ追記してから）」／「削除してよい（補足は不要）」／「残す」\n",
+  "status": "answered",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": "2026-11-24T17:32:03.217Z",
+  "answer": "﻿秘密値流出の削除判断は ki-20261124155017-f965（緊急・朝一・6件まとめ）に集約。個別 ask は回収（削除は未実行・kim 承認待ち継続）。\r\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null
+}

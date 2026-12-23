@@ -6,11 +6,60 @@ import path from 'node:path';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { run } from './stop-gate-runner.mjs';
+import { run, advisoryOnlyReason, RETRY_INSTRUCTION, LIGHT_GATES } from './stop-gate-runner.mjs';
+import { writeCard } from './lib/ai-account-ledger.mjs';
+
+process.env.ORGIAST_GATE_KEEP_DENY_FILE = path.join(os.tmpdir(), 'orgiast-stop-tests-missing-keep-deny.json');
+
+test('tool-stall-park-gateは実runnerでwarn・block・経路証拠による解除まで動く', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-tool-stall-'));
+  const previous = { home: process.env.ORGIAST_HOME, mode: process.env.TOOL_STALL_PARK_GATE };
+  process.env.ORGIAST_HOME = home; delete process.env.TOOL_STALL_PARK_GATE;
+  t.after(() => {
+    if (previous.home === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = previous.home;
+    if (previous.mode === undefined) delete process.env.TOOL_STALL_PARK_GATE; else process.env.TOOL_STALL_PARK_GATE = previous.mode;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const text = 'Codex は 401 で止まっています。金さんが codex login を実行するまで、実装は保留します。';
+  const context = { assistantText: '', humanText: '', raw: '' };
+  const options = now => ({ mode: 'off', now: Date.parse(now), policyOptions: { home, now: Date.parse(now), hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } });
+  const warning = await run({ session_id: 'tool-warn', last_assistant_message: text }, context, options('2026-12-13T12:00:00Z'));
+  assert.ok(!warning.record.blockedBy.includes('tool-stall-park-gate')); assert.match(warning.systemMessage, /tool-stall-park-gate/);
+  const blocked = await run({ session_id: 'tool-block', last_assistant_message: text }, context, options('2026-12-20T12:00:00Z'));
+  assert.ok(blocked.record.blockedBy.includes('tool-stall-park-gate')); assert.ok(blocked.record.reasonCodes.includes('TOOL-STALL-PARK'));
+  const repaired = await run({ session_id: 'tool-repaired', last_assistant_message: `${text}\n[TOOL-STALL-ROUTES: 別アカウント=失敗; 認証の複製=失敗]` }, context, options('2026-12-20T12:00:00Z'));
+  assert.ok(!repaired.record.blockedBy.includes('tool-stall-park-gate')); assert.doesNotMatch(repaired.systemMessage || '', /tool-stall-park-gate/);
+});
+
+test('account-ledger-gateは実runnerで現在ターンだけをblockし、完全カードで解消する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-account-'));
+  const ledgerDir = path.join(home, 'accounts');
+  const previous = { home: process.env.ORGIAST_HOME, ledger: process.env.AI_ACCOUNT_LEDGER_DIR, mode: process.env.ACCOUNT_LEDGER_GATE };
+  process.env.ORGIAST_HOME = home; process.env.AI_ACCOUNT_LEDGER_DIR = ledgerDir; delete process.env.ACCOUNT_LEDGER_GATE;
+  t.after(() => {
+    for (const [key, value] of [['ORGIAST_HOME', previous.home], ['AI_ACCOUNT_LEDGER_DIR', previous.ledger], ['ACCOUNT_LEDGER_GATE', previous.mode]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const tool = { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'browser_navigate', input: { url: 'https://mock-signup.test/signup' } }] } };
+  const user = { type: 'user', message: { role: 'user', content: '次の作業です' } };
+  const options = { mode: 'off', policyOptions: { home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
+  const context = { assistantText: '', humanText: '', raw: [user, tool].map(JSON.stringify).join('\n') };
+  const result = await run({ session_id: 'account-block', last_assistant_message: 'アカウントを作成しました。' }, context, options);
+  assert.ok(result.record.blockedBy.includes('account-ledger-gate')); assert.ok(result.record.reasonCodes.includes('ACCOUNT-LEDGER'));
+  const warning = await run({ session_id: 'account-warn', last_assistant_message: '画面を開きました。' }, context, options);
+  assert.match(warning.systemMessage, /account-ledger-gate/);
+  const oldTurn = await run({ session_id: 'account-old', last_assistant_message: '次に kim がすること: なし' }, { ...context, raw: [tool, user].map(JSON.stringify).join('\n') }, options);
+  assert.ok(!oldTurn.record.blockedBy.includes('account-ledger-gate')); assert.doesNotMatch(oldTurn.systemMessage || '', /account-ledger-gate/);
+  writeCard(ledgerDir, { service: 'Mock', domain: 'mock-signup.test', username: 'mockuser', createdBy: 'agent', createdAt: '2026-12-12T04:00:00Z', store: 'secure-vault', storedAt: '2026-12-12T04:01:00Z', storeProof: '一覧に1件', freshSigninAt: '2026-12-12T04:02:00Z', freshSigninContext: '新規ブラウザで成功' });
+  const repaired = await run({ session_id: 'account-repaired', last_assistant_message: 'アカウントを作成しました。' }, context, options);
+  assert.ok(!repaired.record.blockedBy.includes('account-ledger-gate')); assert.doesNotMatch(repaired.systemMessage || '', /account-ledger-gate/);
+});
 
 const runner = fileURLToPath(new URL('./stop-gate-runner.mjs', import.meta.url));
 
-for (const rewrite of [false, true]) test(`未登録の約束は共通再試行上限で止まる（書き直し=${rewrite}）`, async t => {
+for (const rewrite of [false, true]) test(`未登録の約束は初回から警告のみ（書き直し=${rewrite}）`, async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stop-runner-promise-'));
   const previousHome = process.env.ORGIAST_HOME;
   process.env.ORGIAST_HOME = home;
@@ -25,16 +74,16 @@ for (const rewrite of [false, true]) test(`未登録の約束は共通再試行�
   for (let attempt = 0; attempt < 3; attempt++) {
     const text = `${rewrite ? ['台帳へ', 'ノウハウへ', '手順書へ'][attempt] : '台帳へ'}記録します。\nこの後の自動進行: なし`;
     const result = await run({ ...input, last_assistant_message: text, stop_hook_active: attempt > 0 }, context, options);
-    assert.ok(result.record.blockedBy.includes('unregistered-promise-gate'));
-    assert.ok(result.record.reasonCodes.includes('UNREGISTERED-PROMISE'));
-    assert.equal(result.record.verdict, attempt < 2 ? 'block' : 'retry-cap');
-    assert.equal(result.decision, attempt < 2 ? 'block' : undefined);
+    assert.ok(result.record.warned.includes('unregistered-promise-gate'));
+    assert.match(result.systemMessage, /unregistered-promise-gate/);
+    assert.equal(result.record.verdict, 'pass');
+    assert.equal(result.decision, undefined);
   }
   const repaired = await run({ ...input, last_assistant_message: '台帳へ記録しました。', stop_hook_active: true }, context, options);
   assert.equal(repaired.record.verdict, 'pass');
   assert.ok(!repaired.record.blockedBy.includes('unregistered-promise-gate'));
   const records = fs.readFileSync(path.join(home, '.claude', 'stop-gate-runner-ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  assert.equal(records[2].verdict, 'pass_after_cap');
+  assert.equal(records[2].verdict, 'pass');
 });
 
 // invoke() は process.env を子プロセスへそのまま渡す。自動セッション（CLAUDE_HEADLESS=1）の中で
@@ -293,7 +342,7 @@ const desktopAudit = '手間監査: ①Claude の実行は classifier に拒否�
 // 形式検査の既存ケースは明示的な操作依頼に揃える（報告・返信は新仕様で降格するため）。
 const burdenCases = [
   ['pwsh 単独は block', `実行してください。\n\`\`\`pwsh\npwsh -File task.ps1\n\`\`\`\n${burdenAudit}`, true, /make-desktop-launcher/],
-  ['Desktop cmd と二経路の監査', `次に kim がすること: ダブルクリックする\n${desktopPath}\n${desktopAudit}`, false],
+  ['Desktop cmd と二経路の監査', `次に kim がすること: ダブルクリックする\n${desktopPath}\nClaude で回避できる策: curl で直接 API を叩く代替経路があります。\n${desktopAudit}`, false],
   ['Desktop cmd だけは監査不足', `次に kim がすること: ダブルクリックする\n${desktopPath}\n${burdenAudit}`, true, /①Claude/],
   ['Claude 自身の実行説明', 'Claude 自身が実行しました。\n```pwsh\npwsh -File task.ps1\n```', false],
   ['遡り参照の実例', '次に kim がすること: 前に送った PowerShell の1行を実行してください', true, /遡り参照/],
@@ -308,7 +357,7 @@ const burdenCases = [
   ['監査に操作回数なし', '次に kim がすること: 同意ボタンを押す\nhttps://example.com\n手間監査: OAuth 本人同意のため。', true, /手間監査/],
   ['根拠は同じ監査行に必要', '次に kim がすること: 同意ボタンを押す\nhttps://example.com\n手間監査: 1クリック\nOAuth 本人同意のため。', true, /手間監査/],
   ['理由なしの例外は無効', '次に kim がすること: 実行してください\n[BURDEN-OK]', true],
-  ['URL同梱', `次に kim がすること: 本人同意ボタンを押す\nhttps://example.com/consent\n${burdenAudit}`, false],
+  ['URL同梱', `次に kim がすること: 本人同意ボタンを押す\nhttps://example.com/consent\nClaude で回避できる策: consent API を curl で直接叩く代替経路があります。\n${burdenAudit}`, false],
   ['Desktopファイルパスは完成品でない', `次に kim がすること: ショートカットを開く\nC:\\Users\\kim\\Desktop\\consent.lnk\n${burdenAudit}`, true, /Google Drive/],
   ['コード中の依頼では発火しない', '```text\n次に kim がすること: 実行してください\n```\n修正済みです。', false],
   ['コード中の監査は無効', `次に kim がすること: 同意ボタンを押す\n\`\`\`text\n${burdenAudit}\n\`\`\``, true, /手間監査/],
@@ -450,7 +499,7 @@ test('user-burden-gate: transcript の最後の assistant だけを監査する'
 test('desktop handoff does not require the old three-step paste instructions', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stop-desktop-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const result = invoke(home, 'desktop', `ダブルクリックしてください。\n${desktopPath}\n${desktopAudit}`);
+  const result = invoke(home, 'desktop', `ダブルクリックしてください。\n${desktopPath}\nClaude で回避できる策: curl で直接 API を叩く代替経路があります。\n${desktopAudit}`);
   assert.equal(result.status, 0, result.stderr);
   const record = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stop-gate-runner-ledger.jsonl'), 'utf8').trim());
   assert.ok(!record.blockedBy.includes('manual-request-fullsteps-gate'));
@@ -646,7 +695,7 @@ test('先行ゲートが全て降格された場合は第2段の監査で手渡�
     '本文です。結果をまとめました。',
     '',
     '【kim 確認用の全文】',
-    'A案: 見積を据え置く。B案: 値引きする。',
+    'A案: 見積もり金額を据え置く。B案: 全体を10%値引きする。',
     '',
     '恒久策: 一回限り: この判断だけは kim に確認する。',
     '',
@@ -692,7 +741,8 @@ test('差し戻し理由の先頭で前文を繰り返さないよう指示す�
   try {
     const result = invoke(home, 'retry-instruction', `${'本文です。'.repeat(50)}`);
     const output = JSON.parse(result.stdout);
-    assert.match(output.reason, /^前のメッセージの経緯・ログ・説明は繰り返さない。指摘分を直したうえで、この書き直しが kim の読む最後のメッセージになる前提で書く: 末尾3行の直前に【最終まとめ】を置き、①報告（結論・結果・検証）②kim の確認事項（文面・選択肢・URL は全文）③kim がやること をすべて載せ、前のメッセージを参照させない（「上記」「前述」禁止）。/);
+    assert.match(output.reason, /^前のメッセージの経緯・ログ・説明は繰り返さない。指摘分を直したうえで、この書き直しが kim の読む最後のメッセージになる前提で書く: 【最終まとめ】に①報告（結論・結果・検証）と③kim がやること を載せ、その直後かつ末尾3行フッターの直前（最後の節）に「【kim 確認用の全文】」見出しを置いて②kim の確認事項（文面・選択肢・URL は全文）を省略せず載せ、前のメッセージを参照させない（「上記」「前述」禁止）。/);
+    assert.match(output.reason, /全文をこの応答に載せたうえで/);
     // 書き直しで同じ質問を出し直して kim に「2回聞かれた」と思わせない（2026-11-03 ベンツ車検の実害）
     assert.match(output.reason, /このターン中に届いた kim の新着メッセージを確かめ、もう答えが来た質問は②から外して/);
     assert.match(output.reason, /（前のメッセージと同じ質問です。もう答えていれば不要です）/);
@@ -713,15 +763,35 @@ test('自動進行の check は runner から現在ターンとセッション�
   const input = { session_id: 'current-check', last_assistant_message: 'この後の自動進行: 返信を待って配布へ組み込む' };
   const options = { mode: 'off', policyOptions: { home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
   const blocked = await run(input, { raw, humanText: '', assistantText: '' }, options);
-  assert.ok(blocked.record.reasonCodes.includes('AUTOPROGRESS-NEEDS-CURRENT-CHECK'));
+  assert.notEqual(blocked.decision, 'block');
+  assert.ok(blocked.record.warned.includes('unregistered-promise-gate'));
+  assert.equal(blocked.record.autoRegisteredCheck, true);
   const { addCheck } = await import('./auto-progress.mjs');
   addCheck({ session: input.session_id, check: 'test -f result.txt', label: '配布', deadline: '+2d', home, now });
   const passed = await run(input, { raw, humanText: '', assistantText: '' }, options);
   assert.ok(!passed.record.blockedBy.includes('unregistered-promise-gate'));
 });
 
+test('retry preface and piggyback hint alone are advisory; actual violations remain blocking reasons', () => {
+  assert.equal(advisoryOnlyReason(RETRY_INSTRUCTION), true);
+  assert.equal(advisoryOnlyReason(`${RETRY_INSTRUCTION}\n\n### ピギーバック・ヒント\n末尾の書式`), true);
+  assert.equal(advisoryOnlyReason(`${RETRY_INSTRUCTION}\n\n### next-action-gate\n未完了`), false);
+  for (const name of ['url-account-gate', 'message-locator-gate', 'third-party-nudge-gate', 'unregistered-promise-gate']) assert.ok(LIGHT_GATES.includes(name));
+  for (const name of ['mail-send-approval-gate', 'delete-approval-gate', 'api-billing-guard', 'app-llm-cost-gate', 'lane-repair-first-gate']) assert.ok(!LIGHT_GATES.includes(name));
+});
+
+test('message-locator warns on first attempt without requiring a rewrite', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'locator-warning-'));
+  const old = process.env.ORGIAST_HOME;
+  process.env.ORGIAST_HOME = home;
+  t.after(() => { if (old === undefined) delete process.env.ORGIAST_HOME; else process.env.ORGIAST_HOME = old; });
+  const result = await run({ session_id: 'locator', assistant_text: '結果は Discord に送りました。' }, { raw: '', humanText: '', assistantText: '' }, { mode: 'off' });
+  assert.notEqual(result.decision, 'block');
+  assert.match(result.systemMessage, /message-locator-gate/);
+});
+
 // The safety net must run independently of the ordinary rewrite budget.
-for (const mode of ['cap', 'pass', 'open', 'cron', 'scheduled', 'none', 'failure']) test(`autopilot fallback: ${mode}`, async t => {
+for (const mode of ['cap', 'pass', 'close-pass', 'close-failure', 'open', 'cron', 'scheduled', 'none', 'failure']) test(`autopilot fallback: ${mode}`, async t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'autopilot-fallback-'));
   const previousHome = process.env.ORGIAST_HOME;
   process.env.ORGIAST_HOME = home;
@@ -735,11 +805,12 @@ for (const mode of ['cap', 'pass', 'open', 'cron', 'scheduled', 'none', 'failure
   const { registerStopViolation, stateFile } = await import('./lib/stop-recheck.mjs');
   const input = { session_id: 'fallback', cwd: home };
   const autopilot = mode === 'none' ? 'なし' : '返信が届きしだい報告し、深夜2時に残作業を実施する。' + '進行'.repeat(30);
-  const text = `${mode === 'pass' ? '[AUTOPROGRESS-CHECK-OK: 機械判定できない返信待ち]' : '記録します。'}\n次に kim がすること: ${mode === 'cap' ? '支払い、署名' : 'なし'}\nこの後の自動進行: ${autopilot}\nこのセッション: /session-close は不要なので、このセッションを閉じてよい`;
-  if (mode !== 'pass') for (let i = 0; i < 2; i++) registerStopViolation({ input, assistantText: `prior-${i}`, blockedBy: ['unregistered-promise-gate'], home });
+  // Close reports bypass ordinary gates but must retain the generic watch fallback.
+  const text = `${mode.startsWith('close-') ? closeSteps : mode === 'pass' ? '[AUTOPROGRESS-CHECK-OK: 機械判定できない返信待ち]' : '記録します。'}\n次に kim がすること: ${mode === 'cap' ? '支払い、署名' : 'なし'}\nこの後の自動進行: ${autopilot}\nこのセッション: /session-close は不要なので、このセッションを閉じてよい`;
+  if (mode !== 'pass' && !mode.startsWith('close-')) for (let i = 0; i < 2; i++) registerStopViolation({ input, assistantText: `prior-${i}`, blockedBy: ['unregistered-promise-gate'], home });
   const file = ledgerFile(home);
   if (mode === 'open') fs.writeFileSync(file, JSON.stringify({ ts: new Date().toISOString(), sessionId: 'fallback', status: 'open', check: 'node -e "process.exit(1)"' }) + '\n');
-  if (mode === 'failure') fs.mkdirSync(file);
+  if (mode.endsWith('failure')) fs.mkdirSync(file, { recursive: true });
   const name = mode === 'scheduled' ? 'ScheduleWakeup' : 'CronCreate';
   const raw = ['cron', 'scheduled'].includes(mode) ? [
     { type: 'assistant', timestamp: new Date().toISOString(), message: { content: [{ type: 'tool_use', name, id: 'timer', input: { recurring: true, delaySeconds: 3600 } }] } },
@@ -748,25 +819,34 @@ for (const mode of ['cap', 'pass', 'open', 'cron', 'scheduled', 'none', 'failure
   const context = { raw, humanText: '', assistantText: text };
   const options = { mode: 'off', policyOptions: { home, hostname: 'kim-PC', notify: async () => ({ delivered: 'test' }) } };
   const result = await run(input, context, options);
-  if (mode === 'failure') {
+  if (mode.endsWith('failure')) {
     assert.equal(result.decision, 'block');
     assert.ok(result.record.reasonCodes.includes('AUTOPILOT-REGISTRATION-FAILED'));
     return;
   }
   assert.notEqual(result.decision, 'block', result.reason);
-  const created = ['cap', 'pass'].includes(mode);
-  // At the retry cap, explicit progress checks supersede the generic watch fallback.
-  if (mode === 'cap') {
+  const created = mode === 'close-pass';
+  // WAIT_CHECK now registers immediately when no rewrite-worthy violation remains,
+  // as well as at the retry cap. Either path supersedes the generic fallback.
+  if (mode === 'cap' || mode === 'pass') {
     assert.equal(result.record.verdict, 'pass_after_autoregister');
     assert.equal(result.record.autoRegisteredCheck, false);
     const rows = readLedger(file);
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].status, 'scheduled');
-    assert.match(rows[0].startWhen, /session-progress-check\.mjs" --session "fallback"$/);
+    assert.equal(rows[0].status, 'open');
+    assert.match(rows[0].check, /session-progress-check\.mjs" --session "fallback"$/);
     assert.equal(readLedger(path.join(home, '.claude', 'stop-gate-runner-ledger.jsonl')).at(-1).verdict, 'pass_after_autoregister');
     const { record: recordPromise } = await import('./auto-progress-ledger.mjs');
     recordPromise({ ...input, last_assistant_message: text }, { home });
     assert.equal(readLedger(file).at(-1).check, rows[0].check);
+    if (mode === 'pass') {
+      assert.equal(result.record.retryCap, false);
+      assert.equal(fs.existsSync(stateFile(home)), false);
+      assert.ok(result.record.reasonCodes.includes('AUTOPILOT-NO-SESSION-WAKEUP'));
+    }
+    const before = readLedger(file).length;
+    await run(input, context, options);
+    assert.equal(readLedger(file).length, before, 'a registered check must not be duplicated');
     return;
   }
   assert.equal(result.record.autoRegisteredCheck, created);
@@ -781,9 +861,9 @@ for (const mode of ['cap', 'pass', 'open', 'cron', 'scheduled', 'none', 'failure
   assert.equal(row.label, [...autopilot].slice(0, 60).join(''));
   assert.equal(Date.parse(row.deadlineAt) - Date.parse(row.ts), 2 * 86400000);
   const records = readLedger(path.join(home, '.claude', 'stop-gate-runner-ledger.jsonl'));
-  assert.equal(records.at(-1).verdict, mode === 'cap' ? 'pass_after_cap' : 'pass');
+  assert.equal(records.at(-1).verdict, 'pass');
   assert.equal(records.at(-1).autoRegisteredCheck, true);
-  if (mode === 'pass') assert.equal(fs.existsSync(stateFile(home)), false);
+  assert.equal(fs.existsSync(stateFile(home)), false);
   const notice = consumeInbox({ ...input, hook_event_name: 'UserPromptSubmit' }, { home, env: {} });
   assert.match(notice.hookSpecificOutput.additionalContext, /自動登録した/);
   assert.equal(consumeInbox(input, { home, env: {} }), null);
@@ -796,4 +876,86 @@ for (const mode of ['cap', 'pass', 'open', 'cron', 'scheduled', 'none', 'failure
   const before = readLedger(file).length;
   await run(input, context, options);
   assert.equal(readLedger(file).length, before);
+});
+
+test('user-code-input-gate: last assistant only, enforced on non-pilot PC', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stop-code-input-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const transcript = path.join(home, 'transcript.jsonl');
+  const bad = 'コード **16RV-4CDYM** を入力して、承認ボタンを押す\nhttps://auth.openai.com/codex/device';
+  const good = '次に kim がすること: なし';
+  for (const [index, texts] of [[bad, good], [good, bad], [good, `[CODE-INPUT-UNAVOIDABLE: auth.json 失効、Windows codex login 不可(実測)]\n${bad}`]].entries()) {
+    fs.writeFileSync(transcript, texts.map(text => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] } })).join('\n'));
+    const result = spawnSync(process.execPath, [runner], {
+      input: JSON.stringify({ session_id: `code-input-${index}`, transcript_path: transcript }),
+      encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: home, ORGIAST_HANDOFF_AUDIT: 'off', ORGIAST_HOSTNAME: 'non-pilot-PC' },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const record = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stop-gate-runner-ledger.jsonl'), 'utf8').trim().split('\n').at(-1));
+    assert.equal(record.blockedBy.includes('user-code-input-gate'), index === 1);
+    assert.ok(!record.reasonCodes.includes('error:user-code-input-gate'));
+  }
+});
+
+test('user-code-input-gate: shared runner blocks without form-gate demotion', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stop-code-policy-'));
+  const previousHome = process.env.ORGIAST_HOME;
+  process.env.ORGIAST_HOME = home;
+  t.after(() => {
+    if (previousHome === undefined) delete process.env.ORGIAST_HOME;
+    else process.env.ORGIAST_HOME = previousHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  const options = { mode: 'off', policyOptions: { home, hostname: 'fresh-PC', notify: async () => ({ delivered: 'test' }) } };
+  const context = { assistantText: '', humanText: '', raw: '' };
+  const bad = 'コード **16RV-4CDYM** を入力して、承認ボタンを押す';
+  for (const [index, text] of [bad, `[CODE-INPUT-UNAVOIDABLE: auth.json 失効、Windows codex login 不可(実測)]\n${bad}`, `\`\`\`text\n${bad}\n\`\`\``].entries()) {
+    const result = await run({ session_id: `code-policy-${index}`, last_assistant_message: text }, context, options);
+    assert.equal(result.record.blockedBy.includes('user-code-input-gate'), index === 0);
+    assert.ok(!result.record.reasonCodes.includes('error:user-code-input-gate'));
+  }
+});
+
+test('フッター後 journal でも runner が footer を検出し、承認語で全文無しなら APPROVAL-INLINE', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stop-runner-journal-footer-'));
+  try {
+    const body = '作業内容を整理し、関連箇所を確認しました。'.repeat(15);
+    const journals = 'prompt-journal-answered: aad22899-8278-438d-b411-05baf15d1496\n\nprompt-journal-answered: 6174b9e4-c7b0-448f-b62f-ab7b5aaace10';
+    const missing = `${body}\n恒久策: 一回限り: 今回の判断は本人の意思が必要\n次に kim がすること: 送ってよければ『送って』と返事する\nこの後の自動進行: なし\nこのセッション: /session-close は不要なので、このセッションを閉じてよい\n${journals}`;
+    const blocked = invoke(home, 'journal-approval-missing', missing);
+    assert.equal(blocked.status, 0, blocked.stderr);
+    const blockedOut = JSON.parse(blocked.stdout);
+    assert.equal(blockedOut.decision, 'block');
+    assert.match(blockedOut.reason, /NEXT-ACTION-APPROVAL-INLINE/);
+    assert.doesNotMatch(blockedOut.reason, /NEXT-ACTION-FOOTER/);
+    const record = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stop-gate-runner-ledger.jsonl'), 'utf8').trim().split('\n').at(-1));
+    assert.ok(record.reasonCodes.includes('NEXT-ACTION-APPROVAL-INLINE'));
+    assert.ok(!record.reasonCodes.includes('NEXT-ACTION-FOOTER'));
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('STOP_RETRY 形＋journal 行は runner で pass', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stop-runner-journal-pass-'));
+  try {
+    const body = '作業内容を整理し、関連箇所を確認しました。'.repeat(15);
+    const journals = 'prompt-journal-answered: aad22899-8278-438d-b411-05baf15d1496\n\nprompt-journal-answered: 6174b9e4-c7b0-448f-b62f-ab7b5aaace10';
+    const text = `${body}
+【最終まとめ】
+①報告: LINE 下書きを用意した。検証済み。
+③kim がやること: 上の【kim 確認用の全文】を読んで『送って』か『やめて』で選ぶ
+恒久策: 一回限り: 今回の送信判断は本人の意思が必要
+[NO-AUTOCHECK-OK: チャットへの一言返信だけで完了するため]
+【kim 確認用の全文】
+送ってよい本文:
+こんにちは。本日の予定をお知らせします。
+次に kim がすること: 上の【kim 確認用の全文】を読んで『送って』か『やめて』で選ぶ
+この後の自動進行: なし
+このセッション: /session-close は不要なので、このセッションを閉じてよい
+${journals}`;
+    const result = invoke(home, 'journal-approval-pass', text);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, '');
+    const record = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stop-gate-runner-ledger.jsonl'), 'utf8').trim().split('\n').at(-1));
+    assert.equal(record.verdict, 'pass');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });

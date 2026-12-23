@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Remote Control session metadata only; no LLM/search requests.
+import { checkSessionConcurrency, SESSION_CONCURRENCY_CAP } from './lib/session-concurrency.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,11 +10,77 @@ import { spawnSync } from 'node:child_process';
 import { hostExitArchive } from './lib/host-exit-archive.mjs';
 import { readVscodeHiddenSessionIds } from './lib/vscode-hidden-sessions.mjs';
 import { isEntry } from './is-entry.mjs';
-import { countWindowsClaudeProcesses } from './lib/windows-process.mjs';
+import { CLAUDE_PROCESS_SCRIPT, countWindowsClaudeProcesses, listWindowsClaudeProcesses } from './lib/windows-process.mjs';
+import { addItem } from './kim-inbox.mjs';
+import { shouldSkipForPace } from './lib/pace-gate.mjs';
 
 const DEFAULT_MAX_REOPEN = 3;
+// 自動 claude がこの本数以上なら新しい開き直しをしない（オーナー指定。REOPEN_MAX_CLAUDE で上書き）。
+export const DEFAULT_REOPEN_MAX_CLAUDE = 5;
+function maxClaudeFromEnv(env) {
+  const value = Number(env?.REOPEN_MAX_CLAUDE);
+  return Number.isFinite(value) ? value : DEFAULT_REOPEN_MAX_CLAUDE;
+}
 const BASE = 'https://api.anthropic.com/v1/code/sessions';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Retry with exponential backoff for transient network failures.
+// Base delay 1s, double each retry: 1s, 2s, 4s. Max 3 retries before giving up.
+const RETRY_MAX = 3;
+const RETRY_BASE_MS = 1000;
+export async function fetchWithRetry(url, init, retries = RETRY_MAX, {
+  timeoutMs = 30000,
+  deadline = Infinity,
+  nowFn = Date.now,
+  fetchImpl = fetch,
+} = {}) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (nowFn() >= deadline) throw Error('fetchWithRetry deadline exceeded');
+    try {
+      const signal = AbortSignal.timeout(timeoutMs);
+      const response = await fetchImpl(url, { ...init, signal });
+      if (response.ok) return response;
+      // 429/503/502 are transient; other 4xx are likely permanent.
+      if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+        return response; // permanent error, don't retry
+      }
+      if (attempt < retries) {
+        await sleep(RETRY_BASE_MS * Math.pow(2, attempt));
+        continue;
+      }
+      return response; // last attempt, return whatever we got
+    } catch (e) {
+      if (attempt < retries) await sleep(RETRY_BASE_MS * Math.pow(2, attempt));
+      else throw e;
+    }
+  }
+  throw Error('fetchWithRetry exhausted');
+}
+// 連続失敗カウンターを ~/.claude/reopen-lost-sessions-fail-state.json で管理。
+// 連続 8 回（約 2 時間）以上失敗した場合のみ exit 1 を返す（監視が真の停止を検出できるようにする）。
+export const FAIL_STATE_FILE = 'reopen-lost-sessions-fail-state.json';
+export const CONSECUTIVE_FAIL_THRESHOLD = 8;
+export function readFailState(base) {
+  try { return readJson(path.join(base, FAIL_STATE_FILE), { consecutiveFails: 0, lastFailAt: null }); }
+  catch { return { consecutiveFails: 0, lastFailAt: null }; }
+}
+export function writeFailState(base, state) {
+  fs.writeFileSync(path.join(base, FAIL_STATE_FILE), JSON.stringify(state) + '\n');
+}
+export function recordApiResult(base, apiError, nowDate = new Date().toISOString()) {
+  const state = readFailState(base);
+  if (apiError) {
+    state.consecutiveFails = (state.consecutiveFails || 0) + 1;
+    state.lastFailAt = nowDate;
+    writeFailState(base, state);
+    return state.consecutiveFails >= CONSECUTIVE_FAIL_THRESHOLD;
+  }
+  if (state.consecutiveFails > 0) {
+    state.consecutiveFails = 0;
+    state.lastFailAt = null;
+    writeFailState(base, state);
+  }
+  return false;
+}
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); }
   catch (e) { if (e.code === 'ENOENT' && fallback !== undefined) return fallback; throw e; }
@@ -236,8 +303,11 @@ export function hasConversation(rows, bytes = 0) {
 // `.git` ディレクトリ（メイン checkout）に到達したらそこで打ち切って false。
 function isWorktreeFolder(cwd, fsImpl) {
   if (!cwd) return false;
-  const norm = normalizePath(cwd);
+  // A Windows absolute path on POSIX has no local ancestors to inspect.
+  const foreignAbsolute = !path.isAbsolute(cwd) && path.win32.isAbsolute(cwd);
+  const norm = foreignAbsolute ? path.win32.normalize(cwd).toLowerCase() : normalizePath(cwd);
   if (norm.includes('\\.claude\\worktrees\\')) return true;
+  if (foreignAbsolute) return false;
   let dir = path.resolve(cwd);
   while (true) {
     const gitPath = path.join(dir, '.git');
@@ -283,6 +353,52 @@ export function exclusion(local, closed, alive, hidden) {
   if (!local.hasConversation) return 'empty';
   if (alive.has(local.id)) return 'alive';
   return null;
+}
+
+export function isWaitingSession(sessionId, { base, fsImpl = fs, wait = sleep, now = Date.now } = {}) {
+  if (!sessionId) return false;
+
+  // First, check if the session has a transcript with title "待機中"
+  const projectsDir = path.join(base, 'projects');
+  if (!fsImpl.existsSync(projectsDir)) return false;
+
+  const entries = [];
+  try {
+    const subDirs = fsImpl.readdirSync(projectsDir, { withFileTypes: true });
+    for (const dir of subDirs) {
+      if (!dir.isDirectory()) continue;
+      const filePath = path.join(dir.path, `${sessionId}.jsonl`);
+      try {
+        const content = fsImpl.readFileSync(filePath, 'utf8'); // Read entire content
+        entries.push(...content.trim().split('\n').filter(Boolean).map(JSON.parse));
+      } catch (e) {
+        // File not found or error reading file
+        continue;
+      }
+    }
+  } catch (e) {
+    // Cannot read projects directory
+    return false;
+  }
+
+  for (const entry of entries) {
+    if (entry.type === 'user' && entry.message?.content) {
+      const content = entry.message.content;
+      // Check for traditional waiting session
+      if (/^待機中$/.test(content.trim())) {
+        return true;
+      }
+      // Check for PC-numbered auto titles (e.g., 011-resilient-steele)
+      if (/^\d{3}-[a-zA-Z\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]+$/.test(content.trim())) {
+        return true;
+      }
+      // Check for remote-control prefixed auto titles (e.g., remote-control-xxx-yyy)
+      if (/^remote-control-[a-zA-Z\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]+$/.test(content.trim())) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 export function parseAgents(output) {
   const agents = JSON.parse(output);
@@ -352,6 +468,35 @@ export async function measureCpuAsync({ sampleMs = 1000, cpusImpl = os.cpus, wai
     return totalDiff > 0 ? Math.round(100 * (1 - idleDiff / totalDiff)) : null;
   } catch { return null; }
 }
+export function measureUserIdleSec({ spawn = spawnSync } = {}) {
+  try {
+    const script = `
+Add-Type -TypeDefinition @'
+  using System;
+  using System.Runtime.InteropServices;
+  public class LastInput {
+    [DllImport("user32.dll")]
+    static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+    [StructLayout(LayoutKind.Sequential)]
+    struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+    public static uint GetIdleMillis() {
+      LASTINPUTINFO lii = new LASTINPUTINFO();
+      lii.cbSize = (uint)Marshal.SizeOf(lii);
+      if (!GetLastInputInfo(ref lii)) return 0;
+      return (uint)Environment.TickCount - lii.dwTime;
+    }
+  }
+'@
+[LastInput]::GetIdleMillis()
+`;
+    const res = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+    if (res.error || res.status !== 0) return null;
+    const ms = parseInt(String(res.stdout ?? '').trim(), 10);
+    if (!Number.isFinite(ms)) return null;
+    return Math.round(ms / 1000);
+  } catch { return null; }
+}
+const REOPEN_MIN_IDLE_SEC = Number(process.env.ORGIAST_REOPEN_MIN_IDLE_SEC) || 600;
 const quotePS = s => "'" + s.replaceAll("'", "''") + "'";
 // VS Code の可視メインウィンドウが1つ以上開いているかを PowerShell で確認する。
 // タイムアウト 15 秒。エラー・タイムアウト・数値でない出力時は安全側（ウィンドウあり＝URIのみ）として true を返す。
@@ -512,7 +657,7 @@ function reopenLoopCounts(base, nowFn = Date.now) {
 
 // 直近 6 時間に reopened に掲載された回数（verified / unverified を問わない）を数える。
 // 長期的に繰り返し空振り／切断を繰り返すセッションを自動遮断する（6h経過で自然解除）。
-function reopenRepeatCounts(base, nowFn = Date.now) {
+export function reopenRepeatCounts(base, nowFn = Date.now) {
   const logFile = path.join(base, 'reopen-lost-sessions.log');
   const counts = {};
   try {
@@ -536,6 +681,98 @@ function reopenRepeatCounts(base, nowFn = Date.now) {
   return counts;
 }
 
+// Read all history in timestamp order: expiry permits one retry, but does not
+// erase the streak. A failed retry therefore starts another six-hour cooldown.
+export function unverifiedStreakCounts(base, nowFn = Date.now) {
+  let raw;
+  try { raw = fs.readFileSync(path.join(base, 'reopen-lost-sessions.log'), 'utf8'); }
+  catch (e) { if (e.code === 'ENOENT') return {}; throw e; }
+  const nowTime = typeof nowFn === 'function' ? nowFn() : nowFn;
+  const entries = raw.split('\n').flatMap(line => {
+    try {
+      const entry = JSON.parse(line), at = Date.parse(entry.at);
+      return Number.isFinite(at) && at <= nowTime ? [{ ...entry, at }] : [];
+    } catch { return []; }
+  }).sort((a, b) => a.at - b.at);
+  const streaks = new Map();
+  for (const entry of entries) {
+    const verified = new Set(Array.isArray(entry.verified) ? entry.verified : []);
+    const unverified = new Set(Array.isArray(entry.unverified) ? entry.unverified : []);
+    for (const id of verified) streaks.delete(id);
+    const reopened = new Set((Array.isArray(entry.reopened) ? entry.reopened : []).map(r => r?.id || r));
+    for (const id of reopened) {
+      if (typeof id !== 'string' || verified.has(id) || !unverified.has(id)) continue;
+      streaks.set(id, { count: (streaks.get(id)?.count || 0) + 1, at: entry.at });
+    }
+  }
+  return Object.fromEntries([...streaks].filter(([, s]) => nowTime - s.at < 6 * 3600000).map(([id, s]) => [id, s.count]));
+}
+
+export function isSessionProcessRunning(candidate, { sessionsDir, spawn = spawnSync, fsImpl = fs } = {}) {
+  let rows;
+  try {
+    // 2026-11-13 inventory: VS Code uses --resume=<UUID>; also match --resume <UUID>
+    // and bridge IDs anywhere in CommandLine. ID-less extension processes need the registry.
+    const script = "@(Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine) | ConvertTo-Json -Compress";
+    const res = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 8 * 1024 * 1024,
+    });
+    if (res.error || res.status !== 0) return false;
+    const parsed = JSON.parse(String(res.stdout).replace(/^\uFEFF/, ''));
+    rows = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+  } catch { return false; } // Inventory unavailable: preserve recovery (fail-open).
+  const ids = [candidate.id, candidate.bridgeSessionId].filter(id => typeof id === 'string' && id);
+  if (rows.some(row => String(row?.Name).toLowerCase() === 'claude.exe'
+    && ids.some(id => String(row.CommandLine || '').toLowerCase().includes(id.toLowerCase())))) return true;
+  const livePids = new Set(rows.map(row => Number(row?.ProcessId)).filter(pid => Number.isInteger(pid) && pid > 0));
+  if (!sessionsDir) return false;
+  try {
+    for (const name of fsImpl.readdirSync(sessionsDir)) {
+      if (!name.endsWith('.json')) continue;
+      try {
+        const data = JSON.parse(fsImpl.readFileSync(path.join(sessionsDir, name), 'utf8').replace(/^\uFEFF/, ''));
+        if (ids.includes(data.sessionId) && livePids.has(Number(data.pid))) return true;
+      } catch { /* Ignore individual stale or malformed registry files. */ }
+    }
+  } catch { /* Missing registry does not prevent command-line matching. */ }
+  return false;
+}
+
+// Verification gets a fresh deadline: candidate discovery's deadline may have
+// expired during the 90-second connection wait. Read the existing RC list API only.
+export async function connectedRcSessionIds({ fetchImpl = fetch, headers, now = Date.now } = {}) {
+  const connected = new Set(), seen = new Set();
+  const deadline = now() + 30000;
+  let cursor = '';
+  do {
+    if (now() >= deadline) throw Error('RC verification time limit');
+    const response = await fetchWithRetry(`${BASE}?${new URLSearchParams({ limit: '100', ...(cursor && { cursor }) })}`, {
+      headers,
+    }, RETRY_MAX, {
+      timeoutMs: Math.max(1, Math.min(deadline - now(), 30000)),
+      deadline,
+      nowFn: now,
+      fetchImpl,
+    });
+    if (!response.ok) throw Error(`RC API HTTP ${response.status}`);
+    const body = await response.json();
+    if (!Array.isArray(body.data)) throw Error('Invalid sessions response');
+    for (const session of body.data) {
+      if (session.connection_status === 'connected' && typeof session.id === 'string') connected.add(session.id);
+    }
+    cursor = body.next_cursor || '';
+    if (cursor && seen.has(cursor)) throw Error('Repeated RC verification cursor');
+    seen.add(cursor);
+  } while (cursor);
+  return connected;
+}
+
+function processOutput(spawn, command, args, options) {
+  const result = spawn(command, args, { ...options, windowsHide: true });
+  if (result.error || result.status !== 0) throw result.error || new Error(`exit code ${result.status}`);
+  return result.stdout;
+}
+
 export async function getLoadGuardStatus({
   env = process.env,
   spawn = spawnSync,
@@ -543,8 +780,11 @@ export async function getLoadGuardStatus({
   wait = sleep,
   checkCpu = true,
   checkClaude = true,
+  sessionsDir,
+  isWaitingSession,
+  now = Date.now,
 } = {}) {
-  const maxClaude = Number.isFinite(Number(env?.REOPEN_MAX_CLAUDE)) ? Number(env.REOPEN_MAX_CLAUDE) : 10;
+  const maxClaude = maxClaudeFromEnv(env);
   const maxCpu = Number.isFinite(Number(env?.REOPEN_MAX_CPU)) ? Number(env.REOPEN_MAX_CPU) : 85;
 
   let claudeCount = null;
@@ -552,11 +792,7 @@ export async function getLoadGuardStatus({
 
   if (checkClaude) {
     try {
-      claudeCount = countWindowsClaudeProcesses((command, args, options) => {
-        const result = spawn(command, args, { windowsHide: true, ...options });
-        if (result.error || result.status !== 0) throw result.error || new Error(`exit code ${result.status}`);
-        return result.stdout;
-      });
+      claudeCount = countWindowsClaudeProcesses((...args) => processOutput(spawn, ...args), { sessionsDir, isWaitingSession, now });
     } catch (e) {
       loadError = e.message;
     }
@@ -605,11 +841,60 @@ export function parseOptions(args, spawn = spawnSync) {
   }
   return options;
 }
-export function acquireLock(file, now = Date.now()) {
-  try { if (now - fs.statSync(file).mtimeMs > 600000) fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+function readLockHolder(file, now) {
+  let stat;
+  try { stat = fs.statSync(file); }
+  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
+  let pid;
+  try {
+    const text = fs.readFileSync(file, 'utf8').trim();
+    if (/^[1-9]\d*$/.test(text) && Number(text) <= 0x7fffffff) pid = Number(text);
+  } catch { /* Reclaim a lock whose PID cannot be read. */ }
+  const ageMs = Math.max(0, now - stat.mtimeMs);
+  const stale = ageMs > 600_000;
+  let alive = false;
+  if (pid && !stale) {
+    try { process.kill(pid, 0); alive = true; }
+    catch (error) { alive = error.code !== 'ESRCH'; }
+  }
+  return { stat, alive, holderPid: pid, lockAgeSec: Math.floor(ageMs / 1000), stale };
+}
+
+export function acquireLock(file, now = Date.now(), onContention = () => {}) {
+  // Publish a complete PID record so another run cannot reclaim an empty file
+  // between exclusive creation and writing the PID.
+  const tempDir = fs.mkdtempSync(`${file}.`);
+  const tempFile = path.join(tempDir, 'pid');
   let fd;
-  try { fd = fs.openSync(file, 'wx'); } catch (e) { if (e.code === 'EEXIST') return null; throw e; }
-  fs.writeSync(fd, String(process.pid));
+  try {
+    fd = fs.openSync(tempFile, 'wx');
+    fs.writeSync(fd, String(process.pid));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { fs.linkSync(tempFile, file); break; }
+      catch (error) { if (error.code !== 'EEXIST') throw error; }
+      const holder = readLockHolder(file, now);
+      if (holder.alive || attempt === 1) {
+        onContention(holder);
+        return null;
+      }
+      if (!holder.stat) continue;
+      try {
+        const current = fs.statSync(file);
+        if (current.ino === holder.stat.ino && current.mtimeMs === holder.stat.mtimeMs && current.size === holder.stat.size) {
+          fs.unlinkSync(file);
+        }
+      } catch (error) {
+        if (error.code !== 'ENOENT') {
+          onContention(holder);
+          return null;
+        }
+      }
+    }
+  } finally {
+    try { if (fd !== undefined) fs.closeSync(fd); }
+    finally { fs.rmSync(tempDir, { recursive: true, force: true }); }
+  }
+  fd = fs.openSync(file, 'r+');
   const timer = setInterval(() => {
     const date = new Date();
     // Primary: fd-based futimesSync for mtime tracking
@@ -664,26 +949,87 @@ export function resolveClaudeCli({ env = process.env, exists = fs.existsSync, re
 export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_MAX_REOPEN, gapSec = 10,
   base = path.join(os.homedir(), '.claude'), fetchImpl = fetch, spawn = spawnSync, wait = sleep,
   now = Date.now, windowReady, claudeCli, codeCli, env = process.env, fsImpl = fs, stateBased = false,
-  checkCpu = true, checkClaude = false, cpusImpl, vscodeStartedAt, openDb } = {}) {
-  const result = { at: new Date(now()).toISOString(), since, until, candidates: [], reopened: [], skipped: { closed: 0, empty: 0, alive: 0, noLocal: 0, archivedByUser: 0, reopenLoop: 0, worktree: 0, standby: 0, closedInRunningVscode: 0, loadGuard: 0, reopenRepeat: 0 }, aliveSource: null, agentsError: null, agentsDiag: null, vscodeStartedAt: null };
+  checkCpu = true, checkClaude = false, cpusImpl, vscodeStartedAt, openDb, checkIdle = true, idleImpl, checkConcurrency = checkSessionConcurrency, concurrencyPlatform = process.platform } = {}) {
+  const result = { at: new Date(now()).toISOString(), since, until, candidates: [], reopened: [], retriedViaExtension: [], skipped: { closed: 0, empty: 0, alive: 0, noLocal: 0, archivedByUser: 0, reopenLoop: 0, worktree: 0, standby: 0, closable: 0, closedInRunningVscode: 0, loadGuard: 0, reopenRepeat: 0, unverifiedStreak: 0, processRunning: 0 }, aliveSource: null, agentsError: null, agentsDiag: null, vscodeStartedAt: null };
+  const progress = (stage, detail) => { if (!dryRun) writeProgress(base, stage, detail); };
+  const skipForPace = id => {
+    const paceGate = shouldSkipForPace({ home: path.dirname(base), now: now(), job: 'reopen-lost-sessions', detail: id });
+    if (paceGate.skip) result.skipped.pace = (result.skipped.pace ?? 0) + 1;
+    return paceGate.skip;
+  };
   const initialHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
   const hiddenSessionIds = initialHidden.ids;
   if (initialHidden.error) {
     result.hiddenError = initialHidden.error;
   }
   // Dry run is strictly read-only: no lock or log mutation on the user's PC.
-  const release = dryRun ? () => {} : acquireLock(path.join(base, 'reopen-lost-sessions.lock'));
-  if (!release) return { ...result, error: 'locked' };
-  writeProgress(base, 'lock', 'acquired');
+  let lockHolder;
+  const release = dryRun ? () => {} : acquireLock(path.join(base, 'reopen-lost-sessions.lock'), now(), holder => { lockHolder = holder; });
+  if (!release) {
+    const { alive, holderPid, lockAgeSec, stale } = lockHolder;
+    const entry = alive
+      ? { at: result.at, skipped: 'locked', holderPid, lockAgeSec, stale }
+      : { at: result.at, error: 'locked', holderPid, lockAgeSec, stale };
+    appendReopenLog(base, entry);
+    if (alive) return { ...result, locked: true };
+    return { ...result, error: 'locked' };
+  }
   try {
-    const token = readJson(path.join(base, '.credentials.json')).claudeAiOauth?.accessToken;
-    const org = readJson(path.join(base, '..', '.claude.json')).oauthAccount?.organizationUuid;
-    if (!token || !org) throw Error('Missing RC credentials');
-    writeProgress(base, 'auth', 'credentials loaded');
+    progress('lock', 'acquired');
+    const credFile = path.join(base, '.credentials.json');
+    const claudeJsonFile = path.join(base, '..', '.claude.json');
+    let token, org;
+    try {
+      const creds = readJson(credFile);
+      token = creds.claudeAiOauth?.accessToken;
+      if (!token) {
+        const topKeys = Object.keys(creds);
+        const oauthKeys = creds.claudeAiOauth ? Object.keys(creds.claudeAiOauth) : [];
+        throw Error(`Missing accessToken in ${credFile}: topKeys=${topKeys.join(',')} oauthKeys=${oauthKeys.join(',')}`);
+      }
+    } catch (e) {
+      if (e.code === 'ENOENT') { result.rcAvailable = false; return result; }
+      result.apiError = e.message;
+      throw e;
+    }
+    try {
+      const claudeJson = readJson(claudeJsonFile);
+      org = claudeJson.oauthAccount?.organizationUuid;
+      if (!org) {
+        const topKeys = Object.keys(claudeJson);
+        throw Error(`Missing oauthAccount.organizationUuid in ${claudeJsonFile}: keys=${topKeys.join(',')}`);
+      }
+    } catch (e) {
+      if (e.code === 'ENOENT') throw Error(`RC config file not found: ${claudeJsonFile}`);
+      throw e;
+    }
+    progress('auth', 'credentials loaded');
     const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01',
       'anthropic-beta': 'ccr-byoc-2025-07-29', 'x-organization-uuid': org };
-    const cli = claudeCli || resolveClaudeCli({ env, exists: fsImpl.existsSync, readdir: fsImpl.readdirSync, spawn });
+    let cli = claudeCli || null;
+    if (!cli) {
+      try {
+        cli = resolveClaudeCli({ env, exists: fsImpl.existsSync, readdir: fsImpl.readdirSync, spawn });
+      } catch (e) {
+        if (e.message !== 'claude CLI not found') throw e;
+      }
+    }
     const alive = () => {
+      // The local session registry is the supported fallback when Claude Code is
+      // not installed.  Resolve failure must not prevent the rest of the
+      // reconnect scan from running.
+      if (!cli) {
+        result.aliveSource = 'registry';
+        result.agentsError = 'claude CLI not found';
+        result.agentsDiag = {
+          elapsedMs: null,
+          stderr: null,
+          signal: null,
+          cwd: process.cwd(),
+          claudeEnvKeys: Object.keys(process.env).filter(k => k.includes('CLAUDE')),
+        };
+        return agentsFromRegistry(path.join(base, 'sessions'));
+      }
       // Stage 1: claude agents --json with 30s timeout, no retry
       try {
         const start = Date.now();
@@ -720,22 +1066,29 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
       }
     };
     const living = alive();
-    writeProgress(base, 'alive', `source=${result.aliveSource}, count=${living.size}`);
+    progress('alive', `source=${result.aliveSource}, count=${living.size}`);
     const indexSinceMs = stateBased
       ? now() - 72 * 3600 * 1000
       : Date.parse(since) - 24 * 3600 * 1000;
     const locals = localIndex(base, undefined, { sinceMs: Number.isFinite(indexSinceMs) ? indexSinceMs : now() - 72 * 3600 * 1000 });
     const closed = closedIds(base);
-    writeProgress(base, 'index', `local=${locals.size}, closed=${closed.size}, skippedOld=${locals.skippedOld}, indexMs=${locals.indexMs}`);
+    progress('index', `local=${locals.size}, closed=${closed.size}, skippedOld=${locals.skippedOld}, indexMs=${locals.indexMs}`);
     result.indexed = locals.indexed;
     result.indexSkippedOld = locals.skippedOld;
     result.indexMs = locals.indexMs;
     const reopenCounts = reopenLoopCounts(base, now);
     const repeatCounts = reopenRepeatCounts(base, now);
+    const unverifiedCounts = unverifiedStreakCounts(base, now);
     const deadline = now() + (stateBased ? 180000 : 60000);
     const get = async url => {
       if (now() >= deadline) throw Error('API time limit');
-      const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(Math.max(1, deadline - now())) });
+      const timeoutMs = Math.max(1, Math.min(deadline - now(), 30000));
+      const response = await fetchWithRetry(url, { headers }, RETRY_MAX, {
+        timeoutMs,
+        deadline,
+        nowFn: now,
+        fetchImpl,
+      });
       if (!response.ok) throw Error(`RC API HTTP ${response.status}`);
       return response.json();
     };
@@ -776,12 +1129,15 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             // 待機中の空き枠（タイトル「011｜待機中」など）は開き直さない
             const title = (session.title ?? '').trim();
             if (/^(?:\d{3}｜)?待機中$/.test(title)) { result.skipped.standby++; continue; }
+            // 【閉じて可】のセッションは開き直さない
+            if (title.includes('【閉じて可】')) { result.skipped.closable++; continue; }
             // 起動中の VS Code で閉じられたタブは開き直さない
             if (Number.isFinite(resolvedVscodeStartedAt) && resolvedVscodeStartedAt < lastEvent) { result.skipped.closedInRunningVscode++; continue; }
             if (reopenCounts[local.id] >= 3) { result.skipped.reopenLoop++; continue; }
             if (repeatCounts[local.id] >= 3) { result.skipped.reopenRepeat++; continue; }
+            if (unverifiedCounts[local.id] >= 2) { result.skipped.unverifiedStreak++; continue; }
             seenIds.add(local.id);
-            result.candidates.push({ id: local.id, cwd: local.cwd, cwds: local.cwds ?? [], title: session.title ?? '', source: 'state' });
+            result.candidates.push({ id: local.id, bridgeSessionId: local.bridgeSessionId, rcId: session.id, cwd: local.cwd, cwds: local.cwds ?? [], title: session.title ?? '', source: 'state' });
           }
           // 降順の場合: 全セッションの last_event_at/updated_at が 72h より古ければそれ以上ページングしない
           const cutoff = Date.parse(stateSince);
@@ -805,6 +1161,7 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             if (item.status !== 'fulfilled') continue;
             const { session, events } = item.value;
             if (!hasHostExit(events, since, until)) continue;
+            if ((session.title ?? '').includes('【閉じて可】')) { result.skipped.closable++; continue; }
             const local = locals.get(session.id);
             const reason = exclusion(local, closed, living, hiddenSessionIds);
             if (reason) { result.skipped[reason]++; continue; }
@@ -813,9 +1170,10 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
             // Skip sessions reopened 3+ times in the last 24h (infinite reopen guard)
             if (reopenCounts[local?.id] >= 3) { result.skipped.reopenLoop++; continue; }
             if (repeatCounts[local?.id] >= 3) { result.skipped.reopenRepeat++; continue; }
+            if (unverifiedCounts[local?.id] >= 2) { result.skipped.unverifiedStreak++; continue; }
             if (!local || seenIds.has(local.id)) continue;
             seenIds.add(local.id);
-            result.candidates.push({ id: local.id, cwd: local.cwd, cwds: local.cwds ?? [], title: session.title ?? '', source: 'host_exit' });
+            result.candidates.push({ id: local.id, bridgeSessionId: local.bridgeSessionId, rcId: session.id, cwd: local.cwd, cwds: local.cwds ?? [], title: session.title ?? '', source: 'host_exit' });
           }
           const failed = batch.find(item => item.status === 'rejected');
           if (failed) throw failed.reason;
@@ -826,22 +1184,61 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
       } while (cursor);
     } catch (error) { result.apiError = error.message; }
     if (!dryRun && result.candidates.length) {
-      writeProgress(base, 'fetch', `candidates=${result.candidates.length}`);
-      const loadStatus = await getLoadGuardStatus({ env, spawn, cpusImpl, wait, checkCpu, checkClaude });
+      progress('fetch', `candidates=${result.candidates.length}`);
+      // アイドル保護: 最終入力から REOPEN_MIN_IDLE_SEC 秒未満なら開き直しを全部見送る
+      const idleSec = checkIdle ? (idleImpl || measureUserIdleSec)({ spawn }) : null;
+      if (idleSec !== null && idleSec < REOPEN_MIN_IDLE_SEC) {
+        result.deferredActive = idleSec;
+      } else {
+      // Both guards use the same CIM snapshot. Keep the load guard's tasklist fallback.
+      let snapshot;
+      const snapshotSpawn = (command, args, options) => {
+        if (args.at(-1) !== CLAUDE_PROCESS_SCRIPT) return spawn(command, args, { ...options, windowsHide: true });
+        if (!snapshot) {
+          try { snapshot = spawn(command, args, { ...options, windowsHide: true }); }
+          catch (error) { snapshot = { error }; }
+        }
+        return snapshot;
+      };
+      const loadStatus = await getLoadGuardStatus({ env, spawn: snapshotSpawn, cpusImpl, wait, checkCpu, checkClaude, sessionsDir: path.join(base, 'sessions'), isWaitingSession, now });
       if (loadStatus.error) {
         result.loadGuard = { claudeCount: loadStatus.claudeCount, cpuPct: loadStatus.cpuPct, reason: loadStatus.reason, error: loadStatus.error };
       }
+      const cpuThreshold = Number.isFinite(Number(env.REOPEN_MAX_CPU)) ? Number(env.REOPEN_MAX_CPU) : 85;
+      const claudeThreshold = maxClaudeFromEnv(env);
+      const isCpuHigh = loadStatus.cpuPct !== null && loadStatus.cpuPct >= cpuThreshold;
+      const isClaudeHigh = loadStatus.claudeCount !== null && loadStatus.claudeCount >= claudeThreshold;
+
+      // Determine which candidates to reopen under load
+      let reopenCandidates = result.candidates.slice(0, max);
       if (loadStatus.triggered) {
-        result.skipped.loadGuard = result.candidates.length;
         result.loadGuard = { claudeCount: loadStatus.claudeCount, cpuPct: loadStatus.cpuPct, reason: loadStatus.reason, ...(loadStatus.error ? { error: loadStatus.error } : {}) };
-        if (loadStatus.cpuPct !== null && loadStatus.cpuPct >= (Number.isFinite(Number(env.REOPEN_MAX_CPU)) ? Number(env.REOPEN_MAX_CPU) : 85)) {
+        if (isCpuHigh) {
+          // CPU high → defer everything. RC reconnection adds CPU load.
+          result.skipped.loadGuard = reopenCandidates.length;
           result.deferredCpu = loadStatus.cpuPct;
+          reopenCandidates = [];
+        } else if (isClaudeHigh) {
+          // 既定は 0 件。REOPEN_ALLOW_FIRST=1 のときだけ、従来どおり 1 件だけ開く。
+          if (env?.REOPEN_ALLOW_FIRST === '1') {
+            const allowCount = Math.min(1, reopenCandidates.length);
+            const skipCount = reopenCandidates.length - allowCount;
+            if (skipCount > 0) result.skipped.loadGuard = skipCount;
+            result.loadGuard.allowFirst = true;
+            reopenCandidates = reopenCandidates.slice(0, allowCount);
+          } else {
+            result.skipped.loadGuard = reopenCandidates.length;
+            reopenCandidates = [];
+          }
         }
-      } else {
+      }
+
+      if (reopenCandidates.length) {
         const code = codeCli || resolveCodeCli(env, fsImpl.existsSync);
+        let capacity;
         let windowOpened = false; // 1回の実行で新規ウィンドウを作るのは最大1回まで
-        for (const candidate of result.candidates.slice(0, max)) {
-          writeProgress(base, 'open', `id=${candidate.id}`);
+        for (const candidate of reopenCandidates) {
+          progress('open', `id=${candidate.id}`);
           // Recheck after fetching and between opens: close/purge may have happened meanwhile.
           const refreshed = [...localIndex(base, candidate.id).values()].find(l => l.id === candidate.id);
           const recheckHidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
@@ -850,6 +1247,14 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
           if (reason) { result.skipped[reason]++; continue; }
           if (reopenCounts[candidate.id] >= 3) { result.skipped.reopenLoop++; continue; }
           if (repeatCounts[candidate.id] >= 3) { result.skipped.reopenRepeat++; continue; }
+          const blockedBeforeOpen = local => {
+            if (unverifiedStreakCounts(base, now)[candidate.id] >= 2) { result.skipped.unverifiedStreak++; return true; }
+            if (isSessionProcessRunning({ ...candidate, bridgeSessionId: local?.bridgeSessionId || candidate.bridgeSessionId }, {
+              sessionsDir: path.join(base, 'sessions'), spawn, fsImpl,
+            })) { result.skipped.processRunning++; return true; }
+            return false;
+          };
+          if (blockedBeforeOpen(refreshed)) continue;
           try {
             const folder = resolveReopenFolder(candidate.cwd, candidate.cwds, { fsImpl, spawn });
             // worktree のまま開く候補が無いときは開かずスキップ（新しい worktree ウィンドウは作らない）。
@@ -865,7 +1270,17 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               targetPath = null;
               openedWith = null;
             }
+            capacity ??= checkConcurrency({
+              env, platform: concurrencyPlatform,
+              list: () => listWindowsClaudeProcesses((...args) => processOutput(snapshotSpawn, ...args)),
+            });
+            const count = capacity.count === null ? null : capacity.count + result.reopened.length;
+            if (!capacity.ok || (count !== null && count >= capacity.limit)) {
+              result.sessionConcurrencyCap = { ...capacity, ok: false, reason: SESSION_CONCURRENCY_CAP, count };
+              break;
+            }
             if (launch === 'opened-window') {
+              if (skipForPace(candidate.id)) continue;
               // ウィンドウを開く
               windowOpened = true;
               const titlePattern = openedWith === 'workspace' ? path.basename(targetPath, '.code-workspace') : path.win32.basename(targetPath);
@@ -882,10 +1297,15 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
               const currentLateHidden = lateHidden.error ? hiddenSessionIds : lateHidden.ids;
               const lateReason = exclusion(current, closedIds(base), alive(), currentLateHidden);
               if (lateReason) { result.skipped[lateReason]++; continue; }
+              if (blockedBeforeOpen(current)) continue;
+              // A hold may have appeared while waiting for the window.
+              if (skipForPace(candidate.id)) continue;
               // Focus again immediately before URI dispatch to reduce focus races.
               ps(`& ${quotePS(code)} ${quotePS(targetPath)}; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & ${quotePS(code)} --open-url ${quotePS('vscode://anthropic.claude-code/open?session=' + encodeURIComponent(candidate.id))}; exit $LASTEXITCODE`, spawn);
             } else {
               // URI のみ: code --open-url だけを撃つ（既存ウィンドウで開く）
+              if (blockedBeforeOpen(refreshed)) continue;
+              if (skipForPace(candidate.id)) continue;
               ps(`& ${quotePS(code)} --open-url ${quotePS('vscode://anthropic.claude-code/open?session=' + encodeURIComponent(candidate.id))}; exit $LASTEXITCODE`, spawn);
             }
             result.reopened.push({ ...candidate, openedWith, folder, target: targetPath, launch });
@@ -894,29 +1314,85 @@ export async function reopenLost({ since, until, dryRun = false, max = DEFAULT_M
         }
         // Post-reopen verification: wait 90s then check which sessions are actually connected
         if (result.reopened.length) {
-          writeProgress(base, 'verify', `waiting 90s for ${result.reopened.length} reopened`);
+          progress('verify', `waiting 90s for ${result.reopened.length} reopened`);
           await wait(90000);
-          try {
-            const agents = alive();
+          const verify = async () => {
+            let agents, connected;
+            try { agents = alive(); } catch (e) { result.verifyError = e.message; }
+            try { connected = await connectedRcSessionIds({ fetchImpl, headers, now }); }
+            catch (e) { result.verifyApiError = e.message; }
+            return { agents, connected };
+          };
+          const { agents, connected } = await verify();
+          if (agents || connected) {
             result.verified = [];
             result.unverified = [];
             for (const r of result.reopened) {
-              if (agents.has(r.id)) result.verified.push(r.id);
-              else result.unverified.push(r.id);
+              if (agents?.has(r.id) || connected?.has(r.rcId)) result.verified.push(r.id);
+              else if (agents) result.unverified.push(r.id);
             }
-          } catch (e) { result.verifyError = e.message; }
+          }
+          const unverified = new Set(result.unverified);
+          for (const candidate of result.reopened) {
+            const { id } = candidate;
+            if (!unverified.delete(id)) continue;
+            try {
+              const retryLoad = await getLoadGuardStatus({ env, spawn, cpusImpl, wait, checkCpu, checkClaude, sessionsDir: path.join(base, 'sessions'), isWaitingSession, now });
+              if (retryLoad.triggered) continue;
+              const current = [...localIndex(base, id).values()].find(local => local.id === id);
+              const hidden = readVscodeHiddenSessionIds({ env, fsImpl, openDb });
+              const reason = exclusion(current, closedIds(base), alive(), hidden.error ? hiddenSessionIds : hidden.ids);
+              if (reason) { result.skipped[reason]++; continue; }
+              if (isSessionProcessRunning({ ...candidate, bridgeSessionId: current.bridgeSessionId || candidate.bridgeSessionId }, {
+                sessionsDir: path.join(base, 'sessions'), spawn, fsImpl,
+              })) { result.skipped.processRunning++; continue; }
+              const uri = `vscode://orgiast.next-session/reopen?session=${encodeURIComponent(id)}`;
+              if (skipForPace(id)) continue;
+              ps(`& ${quotePS(code)} --open-url ${quotePS(uri)}; exit $LASTEXITCODE`, spawn);
+              result.retriedViaExtension.push(id);
+            } catch (error) {
+              (result.extensionRetryFailed ??= []).push({ id, error: error.message });
+            }
+          }
+          if (result.retriedViaExtension.length) {
+            progress('verify-extension', `waiting 90s for ${result.retriedViaExtension.length} retried`);
+            await wait(90000);
+            const afterRetry = await verify();
+            const recovered = new Set(result.reopened.filter(r =>
+              afterRetry.agents?.has(r.id) || afterRetry.connected?.has(r.rcId)).map(r => r.id));
+            result.verified.push(...result.unverified.filter(id => recovered.has(id)));
+            result.unverified = result.unverified.filter(id => !recovered.has(id));
+          }
         }
+      }
       }
     }
   } catch (error) { result.error = error.message; }
   finally {
-    try { if (!dryRun) fs.appendFileSync(path.join(base, 'reopen-lost-sessions.log'), JSON.stringify(result) + '\n'); }
-    finally { writeProgress(base, 'done', 'log written'); release(); }
+    try { if (!dryRun) appendReopenLog(base, result); }
+    finally {
+      try { progress('done', 'log written'); }
+      finally { release(); }
+    }
+  }
+  // Persistent failure notification: when loadGuard blocks everything or credentials fail,
+  // notify once per 6h window via kim-inbox (deduped by error type + date).
+  if (!dryRun && result.candidates.length > 0 && result.skipped.loadGuard === result.candidates.length) {
+    const dedupeKey = `rc-reconnect-loadguard-block-${new Date().toISOString().slice(0, 10)}`;
+    const detail = result.deferredCpu
+      ? `CPU ${result.deferredCpu}% >= threshold. ${result.candidates.length} RC sessions not reconnected.`
+      : `claudeCount ${result.loadGuard?.claudeCount}. ${result.candidates.length} RC sessions, loadGuard blocked all.`;
+    try { await addItem(base, { kind: 'info', text: `🔌 RC再接続保留: ${detail}`, dedupeKey }); } catch {}
+  }
+  if (!dryRun && result.error) {
+    const dedupeKey = `rc-reconnect-credential-error-${new Date().toISOString().slice(0, 10)}`;
+    const snippet = result.error.slice(0, 200);
+    try { await addItem(base, { kind: 'info', text: `🔌 RC認証エラー: ${snippet}`, dedupeKey }); } catch {}
   }
   return result;
 }
 export async function watchReopen(opts = {}, maxParam) {
-  let base, max, dryRun, fetchImpl, spawn, wait, nowFn, claudeCli, codeCli, env, fsImpl, windowReady, cpusImpl;
+  let base, max, dryRun, fetchImpl, spawn, wait, nowFn, claudeCli, codeCli, env, fsImpl, windowReady, cpusImpl, checkIdle, idleImpl;
   if (typeof opts === 'string' || opts === undefined) {
     base = opts ?? path.join(os.homedir(), '.claude');
     max = maxParam ?? DEFAULT_MAX_REOPEN;
@@ -936,6 +1412,8 @@ export async function watchReopen(opts = {}, maxParam) {
     fsImpl = opts.fsImpl;
     windowReady = opts.windowReady;
     cpusImpl = opts.cpusImpl;
+    checkIdle = opts.checkIdle;
+    idleImpl = opts.idleImpl;
   }
   const stateFile = path.join(base, 'reopen-lost-sessions-state.json');
   const state = readJson(stateFile, {});
@@ -952,9 +1430,10 @@ export async function watchReopen(opts = {}, maxParam) {
   const until = new Date(nowTime - 60000).toISOString();
   const result = await reopenLost({
     since, until, max, dryRun, base, fetchImpl, spawn, wait, now: nowFn, claudeCli, codeCli, env, fsImpl, windowReady, cpusImpl,
-    stateBased: true, checkClaude: true
+    checkIdle, idleImpl, checkConcurrency: opts?.checkConcurrency, concurrencyPlatform: opts?.concurrencyPlatform,
+    stateBased: true, checkClaude: true, sessionsDir: path.join(base, 'sessions'), isWaitingSession, now: nowFn
   });
-  if (!result.error && !result.apiError && !result.deferredCpu && !result.skipped?.loadGuard && !dryRun) {
+  if (!result.locked && !result.error && !result.apiError && !result.deferredCpu && !result.deferredActive && !result.skipped?.loadGuard && !result.skipped?.pace && !result.sessionConcurrencyCap && !dryRun) {
     fs.writeFileSync(stateFile, JSON.stringify({ watermark: until }) + '\n');
   }
   return result;
@@ -977,26 +1456,38 @@ export function watchdogRecord(base, { exitImpl = process.exit } = {}) {
     exitImpl(2);
   }
 }
+function appendReopenLog(base, entry) {
+  fs.appendFileSync(path.join(base, 'reopen-lost-sessions.log'), JSON.stringify(entry) + '\n');
+}
+
 if (isEntry(import.meta.url)) {
+  const args = process.argv.slice(2);
+  let base = path.join(os.homedir(), '.claude');
+  let dryRun = args.includes('--dry-run');
+  let watchdogTimer;
   try {
-    const opts = parseOptions(process.argv.slice(2));
-    if (opts.watch) {
-      const base = opts.base || path.join(os.homedir(), '.claude');
-      let watchdogTimer = setTimeout(() => {
-        watchdogRecord(base);
-      }, 20 * 60 * 1000);
-      const result = await watchReopen({
-        base: opts.base,
-        max: opts.maxSet ? opts.max : DEFAULT_MAX_REOPEN,
-        dryRun: opts.dryRun,
-      });
-      clearTimeout(watchdogTimer);
-      console.log(JSON.stringify(result));
-      if (result.error || result.apiError || result.failed?.length || result.unverified?.length) process.exitCode = 1;
-    } else {
-      const result = await reopenLost({ ...opts, checkClaude: true });
-      console.log(JSON.stringify(result));
-      if (result.error || result.apiError || result.failed?.length || result.unverified?.length) process.exitCode = 1;
+    const opts = parseOptions(args);
+    base = opts.base ?? base;
+    dryRun = opts.dryRun;
+    if (opts.watch && !dryRun) {
+      watchdogTimer = setTimeout(() => watchdogRecord(base), 20 * 60 * 1000);
     }
-  } catch (error) { console.log(JSON.stringify({ error: error.message })); process.exitCode = 1; }
+    const result = opts.watch
+      ? await watchReopen({ base, max: opts.maxSet ? opts.max : DEFAULT_MAX_REOPEN, dryRun })
+      : await reopenLost({ ...opts, base, checkClaude: true });
+    console.log(JSON.stringify(result));
+    if (result.error || result.failed?.length || result.unverified?.length) process.exitCode = 1;
+    if (result.candidates?.length > 0 && !result.reopened?.length && result.skipped?.loadGuard > 0) process.exitCode = 1;
+    // 一時的な API エラーは連続失敗のしきい値まで exit 0。
+    if (!result.locked && !dryRun && recordApiResult(base, result.apiError)) process.exitCode = 1;
+  } catch (error) {
+    if (!dryRun) {
+      try { appendReopenLog(base, { at: new Date().toISOString(), error: error.message, stage: 'uncaught' }); }
+      catch {}
+    }
+    console.log(JSON.stringify({ error: error.message }));
+    process.exitCode = 1;
+  } finally {
+    clearTimeout(watchdogTimer);
+  }
 }

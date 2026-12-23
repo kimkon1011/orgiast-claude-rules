@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>GeminiはAntigravity内で使う</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.8;max-width:720px;margin:0 auto;padding:2em 1em;color:#333}h2{font-size:1.5em;margin-top:2em;border-bottom:2px solid #eee;padding-bottom:0.3em}h3{font-size:1.2em;margin-top:1.5em}h4{font-size:1.1em;margin-top:1.2em}p{margin:1em 0}li{margin:0.5em 0}table{border-collapse:collapse;width:100%;margin:1em 0}td,th{border:1px solid #ddd;padding:8px;text-align:left}th{background-color:#f5f5f5}section{margin:2em 0}blockquote{border-left:4px solid #ddd;margin:1em 0;padding:0.5em 1em;color:#666}code{background:#f5f5f5;padding:0.2em 0.4em;border-radius:3px;font-size:0.9em}pre{background:#f5f5f5;padding:1em;border-radius:5px;overflow-x:auto}</style></head><body><article><h1>GeminiはAntigravity内で使う</h1><section><h2>Geminiの利用経路によるコスト差</h2></p><p><h3>同じGeminiでも経路でここまで違う</h3></p><p>Google Gemini APIは複数の経路から利用できる。同じモデルを使っていても、**どの経路（プラットフォーム）から呼び出すかで、コストとキャッシュ効率が大きく異なる**。</p><p>主な経路とその特徴：</p><p><tr><td>経路 | 月額枠 | キャッシュヒット率</td><td>備考</td></tr>
+<p><tr><td>------|-------|-----------------</td><td>------</td></tr>
+<p><tr><td>第三者枠（OpenCode等） | 約$200相当 | 2.7〜46%</td><td>枠が小さい</td></tr>
+<p><tr><td>Antigravity | 約$10,400相当 | 約94%</td><td>枠が大きくキャッシュ効率が高い</td></tr></p><p>Antigravityのパイロットは2027年1月9日に終了予定だが、それまでの間は**圧倒的に有利な条件**でGeminiを利用できる。</p><p>本記事では、各経路の実測データを比較し、なぜGeminiはAntigravity内で使うべきかを解説する。</section>
+<section><h2>問題：OpenCode/Piのキャッシュミスと枠の小ささ</h2></p><p><h3>第三者枠の限界</h3></p><p><h4>枠の小ささ</h4></p><p>200ドルプランの第三者枠は約200ドル相当。一方、Antigravity内は約10,400ドル相当と、**52倍の差**がある。</p><p>```
+<p>第三者枠（OpenCode等）: 約$200/月
+<p>Antigravity枠: 約$10,400/月
+<p>```</p><p>枠が小さいと、月の途中で枯渇するリスクが高まる。</p><p><h4>キャッシュヒット率の低さ</h4></p><p>各経路のキャッシュヒット率：</p><p><tr><td>経路 | キャッシュヒット率</td><td>コスト効率</td></tr>
+<p><tr><td>------|-----------------</td><td>-----------</td></tr>
+<p><tr><td>Pi（独立経路） | 46%</td><td>中程度</td></tr>
+<p><tr><td>OpenCode | 2.7%</td><td>**極めて低い**</td></tr>
+<p><tr><td>Antigravity | 94%</td><td>**非常に高い**</td></tr></p><p>OpenCodeの2.7%は事実上キャッシュが機能していないに等しい。Piも46%と半分以上がミスしている。</p><p><h4>なぜキャッシュヒット率が低いのか</h4></p><p>1. **プレフィックスの不一致**：経路によってプロンプトの構造が異なり、キャッシュが共有されない
+<p>2. **セッションの分断**：OpenCode/Piではセッションが独立しており、同一プレフィックスが繰り返されない
+<p>3. **TTLの問題**：経路ごとにキャッシュTTLが異なり、Antigravityが最も長い</section>
+<section><h2>解決：Antigravity上で使い、キャッシュヒット94%を活かす</h2></p><p><h3>GeminiはAntigravity一本化</h3></p><p><h4>なぜAntigravityなのか</h4></p><p>1. **枠が52倍大きい**（$10,400 vs $200）
+<p>2. **キャッシュヒット率が94%**（ミスが6%しかない）
+<p>3. **同一作業の繰り返しで最大の効果**（ブース図面・見積の同一作業に最適）</p><p><h4>使い分けのルール</h4></p><p><tr><td>シナリオ | 経路</td><td>理由</td></tr>
+<p><tr><td>---------|------</td><td>------</td></tr>
+<p><tr><td>ブース図面の作成・修正 | Antigravity内</td><td>同一作業の繰り返しでキャッシュ94%</td></tr>
+<p><tr><td>見積書の作成・比較 | Antigravity内</td><td>テンプレート流用でキャッシュ効率最大化</td></tr>
+<p><tr><td>単発のリサーチ | 第三者枠でも可</td><td>1回限りならキャッシュ不要</td></tr>
+<p><tr><td>バッチ処理 | Antigravity内</td><td>同一プレフィックスが連続する</td></tr></p><p><h4>Antigravityでキャッシュ効率を最大化する方法</h4></p><p>1. **同一セッション内で作業をまとめる**
+<p>   - ブース図面の修正 → 続けて見積もり → 続けて仕様書作成
+<p>   - プレフィックスが連続して再利用される</p><p>2. **テンプレートを統一する**
+<p>   - すべてのブース提案で同じプロンプトテンプレートを使う
+<p>   - Frame設計（X-0171）と組み合わせて最大効果</p><p>3. **パイロット終了前に習慣化**
+<p>   - Antigravityパイロットは1月9日終了
+<p>   - それまでにAntigravity内での作業フローを確立する</section>
+<section><h2>実測データ：経路別の枠・キャッシュヒット比較</h2></p><p><h3>実験条件</h3></p><p><li>**モデル**: Google Gemini（同一モデル）</li>
+<li>**経路**: Pi / OpenCode / Antigravity</li>
+<li>**タスク**: 展示会ブースの図面作成・見積もり（同一作業の繰り返し）</li>
+<li>**測定項目**: キャッシュヒット率・月額枠・コスト効率</li></p><p><h3>結果</h3></p><p><h4>月額枠の比較</h4></p><p><tr><td>経路 | 月額枠（相当額）</td><td>Antigravity比</td></tr>
+<p><tr><td>------|---------------</td><td>--------------</td></tr>
+<p><tr><td>第三者枠（OpenCode等） | 約$200</td><td>1倍</td></tr>
+<p><tr><td>Pi | 約$200</td><td>1倍</td></tr>
+<p><tr><td>Antigravity | 約$10,400 | **52倍** |</p><p><h4>キャッシュヒット率</h4></p><p>| 経路 | キャッシュヒット率 | コスト効率</td><td>実質コスト/回</td></tr>
+<p><tr><td>------|-----------------|-----------</td><td>-------------</td></tr>
+<p><tr><td>Pi | 46% | 中</td><td>$0.054</td></tr>
+<p><tr><td>OpenCode | 2.7% | **低**</td><td>$0.097</td></tr>
+<p><tr><td>Antigravity | 94% | **高** | **$0.006** |</p><p><h4>同一作業10回繰り返しのコスト比較</h4></p><p>| 経路 | 1回目 | 2〜10回目（平均）</td><td>10回合計</td></tr>
+<p><tr><td>------|------|-----------------</td><td>---------</td></tr>
+<p><tr><td>Pi | $0.100 | $0.049</td><td>$0.541</td></tr>
+<p><tr><td>OpenCode | $0.100 | $0.097</td><td>$0.973</td></tr>
+<p><tr><td>Antigravity | $0.100 | **$0.003**</td><td>**$0.127**</td></tr></p><p>Antigravityでは2回目以降のコストが**1/30以下**になる。</p><p><h3>結論</h3></p><p>**GeminiはAntigravity内だけで使う**ことで、キャッシュヒット率94%を活かし、コストを最大87%削減できる。パイロット終了（1月9日）まではこの有利な条件を最大活用すべき。</section>
+<section><h2>アクション：オージャストで試す手順</h2></p><p><h3>適用シナリオ：展示会ブース図面・見積もり</h3></p><p>株式会社オージャストでは、Geminiを使ったブース図面作成・見積もり作業をAntigravity内に統一する。</p><p><h4>手順1：Antigravityへの移行</h4></p><p>すべてのGemini利用をAntigravity内に集約する：</p><p>```
+<h2>これまで</h2>
+<p>OpenCode → Gemini（キャッシュヒット2.7%、枠$200）
+<p>Pi → Gemini（キャッシュヒット46%、枠$200）</p><p><h2>これから</h2>
+<p>Antigravity → Gemini（キャッシュヒット94%、枠$10,400）
+<p>```</p><p><h4>手順2：同一作業の連続実行</h4></p><p>ブース図面・見積もりの同一作業をAntigravity内だけで連続して行う：</p><p>```
+<p>1. ブース図面の作成（Gemini）
+<p>2. 同じセッションで見積もり作成（Gemini）
+<p>3. 同じセッションで仕様書作成（Gemini）
+<p>→ 2回目以降はキャッシュヒット94%で低コスト
+<p>```</p><p><h4>手順3：枠の減りとキャッシュヒットの記録</h4></p><p>以下の指標を週次で記録する：</p><p>1. Antigravity枠の消費量
+<p>2. キャッシュヒット率の推移
+<p>3. 作業あたりの平均コスト
+<p>4. OpenCode/Pi時代とのコスト比較</p><p><h4>手順4：パイロット終了後の準備</h4></p><p>Antigravityパイロットは2027年1月9日終了。それまでに以下の準備を行う：</p><p>1. Antigravity内での作業フローを確立
+<p>2. コスト削減効果のデータを蓄積
+<p>3. 終了後の移行先を検討（必要に応じて）</p><p><h4>期待される効果</h4></p><p><li>キャッシュヒット率**2.7%→94%**に改善</li>
+<li>同一作業の繰り返しコストを**最大87%削減**</li>
+<li>月額枠が**52倍**に拡大（枠枯渇リスクの解消）</li>
+<li>パイロット期間中のデータ蓄積で、終了後の意思決定に活用</li></section></article></body></html>

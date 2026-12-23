@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261202184026-4fd5",
+  "createdAt": "2026-12-02T18:40:26.374Z",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T18:40:26.374Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T18:40:26.374Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "パソコンの編集ソフトで開いたまま放置されていた作業2件を、パソコンが重くなったため停止しました（再開は VS Code の Claude パネルから /resume）\n原因: 未確定（実ログの調査を起票）\n対処: 原因調査と修復を自動起票しました。\n自動起票: C:\\Users\\USER\\.claude\\next-session.md（通知修復 fc657f38d83536e745a5）",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

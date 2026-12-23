@@ -65,8 +65,13 @@ export function checkDraft(draft, context) {
     if (!nums.length) { prior = []; subtotal = net = tax = undefined; return []; }
     const ps = products.filter(p => matches(line, p, 1));
     const sum = prior.reduce((a, b) => a + b, 0);
+    const isSubtotal = /小計/.test(line);
+    const isStandaloneTotal = /合計|総額/.test(line) && !/小計|税抜|消費税/.test(line) && net === undefined && tax === undefined;
+    const detailDifference = prior.length && (isSubtotal || isStandaloneTotal) && Math.abs(nums[0] - sum) >= .01
+      ? { status: 'NG', reason: `明細の和 ${sum.toLocaleString('en-US')} 円に対し記載 ${nums[0].toLocaleString('en-US')} 円（差額 ${Math.abs(nums[0] - sum).toLocaleString('en-US')} 円）` }
+      : null;
     const computed = /小計/.test(line) ? sum : /手数料/.test(line) ? subtotal * .2 : /税抜/.test(line) ? subtotal * 1.2 : /消費税/.test(line) ? net * .1 : /合計|税込/.test(line) ? net + tax : NaN;
-    const judgments = nums.map(n => {
+    const judgments = detailDifference ? [detailDifference] : nums.map(n => {
       if (ps.length) {
         if (ps.some(p => byProduct.get(p.slug)?.has(n))) return { status: 'OK', reason: '社内返信案と一致' };
         const priced = ps.filter(p => p.price === n);
@@ -83,7 +88,7 @@ export function checkDraft(draft, context) {
     if (/小計/.test(line)) subtotal = nums[0];
     else if (/税抜/.test(line)) net = nums[0];
     else if (/消費税/.test(line)) tax = nums[0];
-    prior.push(...nums);
+    if (!isSubtotal) prior.push(...nums);
     return [{ line: i + 1, text: line, status, reason }];
   });
 }
@@ -196,9 +201,9 @@ export async function main({ env = process.env, args = process.argv.slice(2), fe
     parts.push(`## 3. メール往復（seisaku-team@）\n\n${mail.join('\n\n')}`);
     const products = (await db('products?select=slug,name,price_min,price_max,unit,category&published=eq.true&limit=1000')).filter(p=> matches(`${fields.map(f => f.value).join('\n')}\n${internal.join('\n')}`,p));
     parts.push(`## 4. 商品と正規価格\n\n| slug | name | price | unit |\n| --- | --- | --- | --- |\n${products.map(p=>`| ${cell(p.slug)} | ${cell(p.name)}${!matches(`${inquiry}\n${internal.join('\n')}`, p) ? ' (フォーム選択のみ)' : ''} | ${Number(p.price_min).toLocaleString('en-US')} | ${cell(p.unit)} |`).join('\n')}\n\n価格は商品ごとの price_min を使う。料金ページのカテゴリ要約（例: ゲームスライド 11,000円〜 は汎用商品 game-slide の価格）を個別商品の価格に流用しない。社内の返信案（節2）に金額があればそれを優先し、商品価格と違う場合は返信案の値を使う。`);
-    parts.push('## 5. 下書き前チェックリスト\n\n- [ ] 社内返信案の有無を確認した\n- [ ] 金額は節2か節4の値だけ\n- [ ] 見積書式（本体→送料→小計→管理手数料20%→税抜合計→消費税10%→税込合計、倉庫引取=送料0円の併記）\n- [ ] 企画書等の添付は Drive 共有で送付\n- [ ] 送信後は同スレッドの古い下書きを seisaku-mail.mjs delete-draft で消す\n- [ ] 障害時アナログ運営の一文（システムを使う企画の場合）');
+    parts.push('## 5. 下書き前チェックリスト\n\n- [ ] 社内返信案の有無を確認した\n- [ ] 金額は節2か節4の値だけ\n- [ ] 送料は tools/shipping-fare-estimate.mjs で計算した（梱包3辺・重さ・個数・往復）\n- [ ] 見積書式（本体→送料→小計→管理手数料20%→税抜合計→消費税10%→税込合計、倉庫引取=送料0円の併記）\n- [ ] 企画書等の添付は Drive 共有で送付\n- [ ] 送信後は同スレッドの古い下書きを seisaku-mail.mjs delete-draft で消す\n- [ ] 障害時アナログ運営の一文（システムを使う企画の場合）');
     const file = path.join(out,'reply-context.md'); await writeFile(file,safe(parts.join('\n\n')));
-    log(safe(`${file}\n問合せ: 1件 / 社内返信案: ${found.size}件 / メール検索: ${mailCount}件 / メールDB: ${messages.length}件 / 商品: ${products.length}件 / チェックリスト: 6件`));
+    log(safe(`${file}\n問合せ: 1件 / 社内返信案: ${found.size}件 / メール検索: ${mailCount}件 / メールDB: ${messages.length}件 / 商品: ${products.length}件 / チェックリスト: 7件`));
     return 0;
   } catch(e) { log(safe(`エラー: ${e.message}`)); return 1; }
 }

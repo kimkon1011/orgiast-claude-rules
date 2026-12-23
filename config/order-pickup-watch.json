@@ -1,0 +1,24 @@
+{
+  "pcs": ["000", "004", "008", "011", "014", "015", "018", "019"],
+  "pickupMinutes": 30,
+  "takeoverMinutes": 120,
+  "staleMinutes": 45,
+  "backlogMinutes": 240,
+  "launchGraceMinutes": 45,
+  "targetMaxPending": 10,
+  "actionLookbackHours": 24,
+  "maxActionsPerRun": 6,
+  "maxReassignPerTargetPerRun": 2,
+  "maxTakeoverPerRun": 1,
+  "fallback": {
+    "004": "011",
+    "008": "011",
+    "011": "014",
+    "014": "011",
+    "000": "011",
+    "017": "014",
+    "018": "014"
+  },
+  "hubOrder": ["000", "011", "018"],
+  "lookbackHours": 72
+}

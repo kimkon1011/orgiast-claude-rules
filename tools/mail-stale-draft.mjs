@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getDriveToken, defaultDriveKeyPath } from './lib/drive-auth.mjs';
 import { relayStatePath } from './lib/seisaku-gmail-token.mjs';
-import { gwsFetch } from './lib/gws-proxy.mjs';
+import { gwsFetch, proxyCredential } from './lib/gws-proxy.mjs';
 import { isEntry } from './is-entry.mjs';
 
 export function hasAnyCredential({ env = process.env, exists = fs.existsSync, home = os.homedir() } = {}) {
@@ -37,7 +37,11 @@ export function resolveKeyPath({ env = process.env, exists = fs.existsSync, home
   return found ?? candidates[0];
 }
 
-const defaultToken = options => getDriveToken({ ...options, keyPath: resolveKeyPath() });
+const defaultToken = options => {
+  const keyPath = resolveKeyPath();
+  return proxyCredential({ keyPath, impersonate: options.impersonate, scope: options.scope })
+    ?? getDriveToken({ ...options, keyPath });
+};
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 export const LABEL = '⚠送信前に確認_古い下書き';
@@ -300,14 +304,15 @@ function notifyText(results) {
 }
 
 export async function runCli(argv = process.argv.slice(2), deps = {}) {
-  const users = []; let apply = false, notify = false, json = false;
+  const users = []; let apply = false, notify = false, json = false, scheduled = false;
   let deadlineMin = 8;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--apply') apply = true; else if (a === '--notify') notify = true; else if (a === '--json') json = true;
+    else if (a === '--scheduled') scheduled = true;
     else if (a === '--user' && argv[i + 1]) users.push(argv[++i]);
     else if (a === '--deadline-min' && argv[i + 1]) deadlineMin = Number(argv[++i]);
-    else { (deps.stdout ?? console.log)('使い方: node tools/mail-stale-draft.mjs [--user addr]... [--apply] [--notify] [--json] [--deadline-min N]'); return 64; }
+    else { (deps.stdout ?? console.log)('使い方: node tools/mail-stale-draft.mjs [--user addr]... [--apply] [--notify] [--json] [--scheduled] [--deadline-min N]'); return 64; }
   }
   if (!(deps.hasCredential ?? hasAnyCredential)()) {
     (deps.stdout ?? console.log)('■ Gmail の認証情報(鍵・リレー)が無いPCのためスキップ（何もしない）');
@@ -326,6 +331,7 @@ export async function runCli(argv = process.argv.slice(2), deps = {}) {
   }
   (deps.stdout ?? console.log)(json ? JSON.stringify({ results, notified: Boolean(text) }) : render(results));
   if (results.every(r => r.error)) return 3;
+  if (scheduled) return 0;
   return results.some(r => r.stale.length) ? 2 : 0;
 }
 if (isEntry(import.meta.url)) process.exitCode = await runCli();

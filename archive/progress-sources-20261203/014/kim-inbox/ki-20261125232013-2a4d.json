@@ -1,0 +1,35 @@
+{
+  "id": "ki-20261125232013-2a4d",
+  "createdAt": "2026-11-25T23:20:13.362Z",
+  "sessionId": "e0517609-45a0-4a26-940b-da090d374a71",
+  "dedupeKey": "e0517609-45a0-4a26-940b-da090d374a71",
+  "count": 1,
+  "lastSeenAt": "2026-11-25T23:20:13.362Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜セッション\n理由: close-session.mjs の実行が lane-guard により停止し、セッションを正常に閉じられていない\n確認事項: lane-guard を解除または調整して close-session.mjs を再実行し、/session-close を完了させる",
+  "status": "open",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749",
+    "ee6d071f-1d98-40fc-b1f5-78f7a53bd2da"
+  ],
+  "shownCount": 2,
+  "lastShownAt": "2026-11-27T06:32:20.986Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "9171e2b8c2090be590820c9e7de816225ecbc36916635834412ad2a6fd2a0dfd",
+    "count": 1,
+    "lastAt": "2026-11-26T02:39:44.255Z",
+    "sessions": {
+      "d78447f8-d282-4313-8407-a81adb362749": {
+        "day": "2026-11-26",
+        "at": "2026-11-26T02:39:44.255Z"
+      }
+    }
+  }
+}

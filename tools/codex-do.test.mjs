@@ -6,9 +6,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { skipCoolingBackends } from './fallback-backend-health.mjs';
+import { runGeminiBudgetGuard } from './gemini-budget-guard.mjs';
 
 const tool = fileURLToPath(new URL('./codex-do.mjs', import.meta.url));
-const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, shouldAutoInstallQwen, maybeAutoInstallQwen } = await import('./codex-do.mjs');
+const { cheapFirstFailureReason, needsWorktreeRepair, detectQuotaLimit, detectCodexAuthFailure, isCodexAuthFailure, killProcessTree, shouldFlagEmptyFallbackDiff, assessFallbackQuality, snapshotWorkingTree, buildQwenArgs, buildQwenEnv, buildGeminiArgs, buildGeminiEnv, prepareGeminiWorkerPolicy, fallbackBackendTimeoutSecs, chainBackendBudgetSecs, backendSpecificTimeoutSecs, fallbackBackendFailureDomain, shouldSkipFallbackBackendAfterTimeout, effectiveBackendTimeoutSecs, COOLING_PROBE_TIMEOUT_SECS, countPolicyDenials, shouldAbortPolicyStall, shouldAbortFirstOutputStall, isProgressStderrChars, deepseekFirstOutputTimeoutSecs, loadDeepseekKey, loadGeminiKey, loadEnvKey, resolveFallbackBackends, reserveGeminiLaunch, resolveQwenBackends, findExecutable, isBackendCliMissing, shouldAdvanceToNextBackend, isBackendExhausted, isLaneIncompatible, isBackendBillingFailure, isProviderBillingBlocked, validateCwd, wslCodexLaunchPlan, WSL_PROBE_TIMEOUT_MS, wantsEdit, buildUsageRow, remainingPrimaryBudgetSecs, primaryTimeoutLimitSecs, parseCodexOutput, detectOutsideScopeChanges, isCheapFirstEnabled, detectCheapFirstUnsuitable, shouldAutoInstallQwen, maybeAutoInstallQwen, detectIrreversibleSideEffect, decideExecutionPolicy, findCursorAgentCommand, isCursorAgentLoggedIn, buildCursorAgentArgs, cursorAgentChildEnv, resolveCursorAgentBackend, parseWslDistros, readCodexFallbackOrder, hasAbortCondition, isIntentionalAbort, isHelpInstruction, mentionsProtectedFile, findShrinkGuardFiles, restoreShrunkFiles } = await import('./codex-do.mjs');
 
 const runDirs = [];
 function workDir() {
@@ -22,6 +23,152 @@ test('remainingPrimaryBudgetSecs は起動前経過を主経路予算から差�
   assert.equal(remainingPrimaryBudgetSecs(210, 16), 194);
   assert.equal(remainingPrimaryBudgetSecs(210, 209.5), 1);
   assert.equal(remainingPrimaryBudgetSecs(210, 240), 1);
+});
+
+test('明示した主経路の上限はフォールバックの上限と独立している', () => {
+  const env = { CODEX_DO_FALLBACK_BACKEND_TIMEOUT_SECS: '300' };
+  assert.equal(primaryTimeoutLimitSecs(3600, true, env), 3600);
+  assert.equal(primaryTimeoutLimitSecs(30, true, env), 30);
+  assert.equal(primaryTimeoutLimitSecs(1800, false, {}), 900);
+  assert.equal(primaryTimeoutLimitSecs(1800, false, env), 300);
+  assert.equal(chainBackendBudgetSecs(3600, 0, {}), 900);
+});
+
+test('CLI は主経路の上限を起動時に stderr で一度だけ報告する', () => {
+  for (const [args, expected] of [[['--timeout', '3600'], 3600], [[], 900]]) {
+    const result = run(['--review', '--no-fallback', ...args, 'Review this patch'], {
+      env: {
+        CODEX_DO_FALLBACK_BACKEND_TIMEOUT_SECS: '',
+        CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'review complete' }]),
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stderr.split(/\r?\n/).filter(line => line.includes('主経路の上限=')),
+      [`[codex-do] 主経路の上限=${expected}秒`]);
+  }
+});
+
+test('CLI --help / -h は usage を表示してエージェントを起動せず exit 0', () => {
+  for (const flag of ['--help', '-h']) {
+    const result = run([flag], {
+      env: {
+        // モックがあっても help では使わないこと（＝エージェント起動なし）を担保する。
+        CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'should-not-run' }]),
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /使い方: node tools\/codex-do\.mjs/);
+    assert.match(result.stdout, /--help, -h/);
+    assert.match(result.stdout, /--prompt-file/);
+    assert.equal(result.stdout.includes('should-not-run'), false);
+  }
+});
+
+test('isHelpInstruction: --help/-h（前後空白可）だけをヘルプ要求とみなす', () => {
+  assert.equal(isHelpInstruction('--help'), true);
+  assert.equal(isHelpInstruction(' -h '), true);
+  assert.equal(isHelpInstruction('\n--help\n'), true);
+  assert.equal(isHelpInstruction(''), false);
+  assert.equal(isHelpInstruction('fix --help'), false);
+  assert.equal(isHelpInstruction('--help please'), false);
+});
+
+test('安いレーンは next-session.md を含む指示を protected_file_cheap_lane で保留する', () => {
+  const home = workDir();
+  const result = run(['--cwd', home, '--kind', 'implement', 'next-session.md の1行を修正する'], {
+    home,
+    env: {
+      CODEX_DO_CHEAP_FIRST: '1',
+      OPENROUTER_API_KEY: 'sk-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'must not run' }]),
+    },
+  });
+  assert.equal(result.status, 75, result.stderr + result.stdout);
+  assert.match(result.stderr, /protected_file_cheap_lane/);
+  assert.doesNotMatch(result.stdout, /must not run/);
+});
+
+test('縮小ガードは非 git cwd の100行→7行を復元して失敗にする', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  const original = Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n');
+  fs.writeFileSync(target, original);
+  const result = run(['--cwd', home, '--no-fallback', 'notes.txt を更新する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': '1\n2\n3\n4\n5\n6\n7' } }]) },
+  });
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  assert.match(result.stderr, /shrink_guard_restored:.*100→7 行/);
+  assert.equal(fs.readFileSync(target, 'utf8'), original);
+});
+
+test('--allow-shrink は明示的な縮小を復元しない', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  fs.writeFileSync(target, Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n'));
+  const shortened = '1\n2\n3\n4\n5\n6\n7';
+  const result = run(['--cwd', home, '--no-fallback', '--allow-shrink', 'notes.txt を全文置換する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': shortened } }]) },
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.equal(fs.readFileSync(target, 'utf8'), shortened);
+});
+
+test('--allow-shrink は縮小意図の明記がなければ起動前に拒否する', () => {
+  const home = workDir();
+  fs.writeFileSync(path.join(home, 'notes.txt'), 'a\nb\nc');
+  const result = run(['--cwd', home, '--allow-shrink', 'notes.txt を更新する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'must not run' }]) },
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /明示的な縮小意図/);
+  assert.doesNotMatch(result.stdout, /must not run/);
+});
+
+test('40%未満の縮小は許可する', () => {
+  const home = workDir();
+  const target = path.join(home, 'notes.txt');
+  fs.writeFileSync(target, Array.from({ length: 100 }, (_, i) => `line-${i}`).join('\n'));
+  const shortened = Array.from({ length: 61 }, (_, i) => `line-${i}`).join('\n');
+  const result = run(['--cwd', home, '--no-fallback', 'notes.txt を整理する'], {
+    home,
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'done', writeFiles: { 'notes.txt': shortened } }]) },
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.equal(fs.readFileSync(target, 'utf8'), shortened);
+});
+
+test('縮小ガード対象は絶対パス・~ 展開・cwd直下の名前を抽出する', () => {
+  const cwd = workDir();
+  const home = workDir();
+  const local = path.join(cwd, 'local.md');
+  const homeFile = path.join(home, 'home.md');
+  fs.writeFileSync(local, 'local');
+  fs.writeFileSync(homeFile, 'home');
+  const found = findShrinkGuardFiles(`local.md と ~/home.md`, { cwd, home });
+  assert.deepEqual(new Set(found), new Set([local, homeFile]));
+  assert.equal(mentionsProtectedFile('C:\\tmp\\MEMORY.md を直す'), true);
+  assert.equal(restoreShrunkFiles([], {}).length, 0);
+});
+
+test('指示本文が --help だけのときも usage を出してエージェントを起動しない', () => {
+  const home = workDir();
+  const promptFile = path.join(home, 'help-only.txt');
+  fs.writeFileSync(promptFile, '  --help  \n');
+  for (const args of [[' --help '], ['--prompt-file', promptFile]]) {
+    const result = run(args, {
+      home,
+      env: {
+        CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'should-not-run' }]),
+      },
+    });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    assert.match(result.stdout, /使い方: node tools\/codex-do\.mjs/);
+    assert.equal(result.stdout.includes('should-not-run'), false);
+    assert.equal(result.stdout.includes('## 実装指示'), false);
+  }
 });
 
 function run(args, options = {}) {
@@ -44,6 +191,11 @@ function run(args, options = {}) {
       // 既存テストは全て Codex 先行（sol/astra/既定モデル）を前提としているため、
       // cheap-first を既定で無効にする。cheap-first のテストだけ options.env で上書きする。
       CODEX_DO_CHEAP_FIRST: '0',
+      // 実機に Cursor がログイン済みでも、既存 cheap-first モック連鎖を横取りしない。
+      // Cursor 挿入そのものを見るテストは CODEX_DO_SKIP_CURSOR_AGENT=0 で上書きする。
+      CODEX_DO_SKIP_CURSOR_AGENT: '1',
+      // 実機の CURSOR_API_KEY を子プロセスへ持ち込まない（値は使わず空文字で覆う）。
+      CURSOR_API_KEY: '',
       // 裏での npm install はテストでは起動しない（shouldAutoInstallQwen のテストは直接関数を呼ぶ）
       CODEX_DO_NO_AUTOINSTALL: '1',
       ...options.env
@@ -57,6 +209,16 @@ function run(args, options = {}) {
 function geminiOnPathEnv() {
   const dir = workDir();
   fs.writeFileSync(path.join(dir, process.platform === 'win32' ? 'gemini.CMD' : 'gemini'), '', 'utf8');
+  const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') || 'PATH';
+  return { PATH: `${dir}${path.delimiter}${process.env[pathKey] || ''}` };
+}
+
+function cursorAgentOnPathEnv() {
+  const dir = workDir();
+  fs.writeFileSync(path.join(dir, process.platform === 'win32' ? 'cursor-agent.CMD' : 'cursor-agent'), '', {
+    encoding: 'utf8',
+    mode: 0o755,
+  });
   const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') || 'PATH';
   return { PATH: `${dir}${path.delimiter}${process.env[pathKey] || ''}` };
 }
@@ -198,42 +360,73 @@ test('chainBackendBudgetSecs は連鎖の残り予算を超えない（全体枠
   assert.equal(chainBackendBudgetSecs(1800, 1500, { CODEX_DO_FALLBACK_BACKEND_TIMEOUT_SECS: '900' }), 300);
 });
 
-test('backendSpecificTimeoutSecs は gemini-cli に既定200秒・cheap-code:deepseek に既定400秒と正の上書きを適用する', () => {
+test('backendSpecificTimeoutSecs は gemini-cli に既定200秒・cheap-code:deepseek に既定200秒と正の上書きを適用する', () => {
   // 2026-11-09 実測: 3623件の成功の p99=241秒。200秒に設定して廃棄を削減。
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '450' }), 450);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: 'garbage' }), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '0' }), 200);
-  // 2026-11-11 再調整: chain 実測（223試行中成功46/p95=524秒）で 400 秒に引き下げ
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 400);
+  // 2026-11-28 delegation-health 実測 2件/361秒 の廃棄に基づき 400→200 秒に引き下げ
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '450' }), 450);
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: 'garbage' }), 400);
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '0' }), 400);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: 'garbage' }), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '0' }), 200);
   // qwen 直結の deepseek は同じ upstream なので同一扱い
-  assert.equal(backendSpecificTimeoutSecs('deepseek', {}), 400);
+  assert.equal(backendSpecificTimeoutSecs('deepseek', {}), 200);
   // 対象外のバックエンドは「バックエンド固有の頭打ちなし」＝null のまま
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), null);
+  // 2026-11-29: delegation-health 実測 4件/3229秒の廃棄に基づき glm も 200 秒に引き下げ
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('qwen', {}), null);
   assert.equal(backendSpecificTimeoutSecs('openrouter-free', {}), null);
 });
 
-// 2026-11-11 修正: 実装依頼(--kind implement)は 400 秒では終わらず代替 AI が必ず
-// 時間切れになるため、既定予算を 1200 秒に引き上げる。
-test('backendSpecificTimeoutSecs は kind=implement で既定予算を 1200 秒に引き上げる', () => {
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'implement' }), 1200);
-  assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'implement' }), 1200);
+// 2026-11-25 修正: 直近4件で deepseek 系が合計1664秒を廃棄したため、連鎖時の
+// 既定を180秒に短縮する。長時間が必要な席は既存の環境変数で上書きできる。
+test('backendSpecificTimeoutSecs は kind=implement の連鎖を既定180秒に制限する', () => {
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('deepseek', {}, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}, { kind: 'implement' }), 180);
 });
 
-test('backendSpecificTimeoutSecs は kind が無い・implement 以外の場合は従来どおり 400/200', () => {
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 400);
+test('deepseek 系は同じ upstream の timeout 後に連鎖内で二重実行しない', () => {
+  assert.equal(fallbackBackendFailureDomain('cheap-code:deepseek'), 'deepseek-upstream');
+  assert.equal(fallbackBackendFailureDomain('deepseek'), 'deepseek-upstream');
+  assert.equal(fallbackBackendFailureDomain('gemini-cli'), 'gemini-cli');
+
+  const timedOut = [{ backend: 'cheap-code:deepseek', outcome: 'timeout' }];
+  assert.equal(shouldSkipFallbackBackendAfterTimeout('deepseek', timedOut), true);
+  assert.equal(shouldSkipFallbackBackendAfterTimeout('gemini-cli', timedOut), false);
+  assert.equal(shouldSkipFallbackBackendAfterTimeout('deepseek', [{ backend: 'cheap-code:deepseek', outcome: 'probe_timeout' }]), false);
+  assert.equal(shouldSkipFallbackBackendAfterTimeout('deepseek', [{ backend: 'cheap-code:deepseek', outcome: 'ok' }]), false);
+});
+
+test('backendSpecificTimeoutSecs は kind が無い・implement 以外の場合は 200/200 (deepseek を 400→200 に短縮)', () => {
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}), 200);
-  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'verify' }), 400);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', {}, { kind: 'verify' }), 200);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', {}, { kind: 'verify' }), 200);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', {}, { kind: 'verify' }), 200);
 });
 
-test('backendSpecificTimeoutSecs は kind=implement でも env 指定を優先する', () => {
+test('backendSpecificTimeoutSecs は kind=implement でも env 指定を優先する（既定180秒より env が勝つ）', () => {
   assert.equal(backendSpecificTimeoutSecs('cheap-code:deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
+  assert.equal(backendSpecificTimeoutSecs('deepseek', { CODEX_DO_DEEPSEEK_TIMEOUT_SECS: '900' }, { kind: 'implement' }), 900);
   assert.equal(backendSpecificTimeoutSecs('gemini-cli', { CODEX_DO_GEMINI_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '450' }, { kind: 'implement' }), 450);
+  assert.equal(backendSpecificTimeoutSecs('cheap-code:glm', { CODEX_DO_GLM_TIMEOUT_SECS: '180' }, { kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('openrouter-code', { CODEX_DO_OPENROUTER_CODE_TIMEOUT_SECS: '240' }, { kind: 'implement' }), 240);
+});
+
+// 2026-11-28 実測: openrouter-code 成功4件は35〜124秒、timeout 1件は固有上限が無く900秒。
+test('openrouter-code は180秒の固有上限を使い、未設定 backend は従来の既定900秒を保つ', () => {
+  assert.equal(backendSpecificTimeoutSecs('openrouter-code', {}, { kind: 'implement' }), 180);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'openrouter-code', kind: 'implement' }), 180);
+  assert.equal(effectiveBackendTimeoutSecs('openrouter-code', { chainBudget: 900, env: {}, kind: 'implement' }), 180);
+  assert.equal(backendSpecificTimeoutSecs('unconfigured-backend', {}, { kind: 'implement' }), null);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'unconfigured-backend', kind: 'implement' }), 900);
+  assert.equal(effectiveBackendTimeoutSecs('unconfigured-backend', { chainBudget: 900, env: {}, kind: 'implement' }), 900);
 });
 
 // 2026-11-02 実測（delegation-health:fallback_chain_timeout 6件 / 捨てた秒数 合計3607秒）:
@@ -243,7 +436,7 @@ test('backendSpecificTimeoutSecs は kind=implement でも env 指定を優先�
 test('effectiveBackendTimeoutSecs は冷却中の backend を探り予算まで縮め、通常時は従来どおりの上限を返す', () => {
   // 通常時: backend 固有の上限がそのまま効く
   assert.equal(effectiveBackendTimeoutSecs('gemini-cli', { chainBudget: 720, cooling: false }), 200);
-  assert.equal(effectiveBackendTimeoutSecs('cheap-code:deepseek', { chainBudget: 720, cooling: false }), 400);
+  assert.equal(effectiveBackendTimeoutSecs('cheap-code:deepseek', { chainBudget: 720, cooling: false }), 200);
   // 冷却中: 探り予算(120秒)まで縮む＝同じ停滞を繰り返しても捨てる秒数が 3〜5 分の1になる
   assert.equal(effectiveBackendTimeoutSecs('gemini-cli', { chainBudget: 720, cooling: true }), COOLING_PROBE_TIMEOUT_SECS);
   assert.equal(effectiveBackendTimeoutSecs('cheap-code:deepseek', { chainBudget: 720, cooling: true }), COOLING_PROBE_TIMEOUT_SECS);
@@ -266,7 +459,7 @@ test('全冷却の3 backend は先頭2件が120秒、末尾は通常上限にな
     env: {},
     isLastBackend: index === backends.length - 1,
   }));
-  assert.deepEqual(budgets, [120, 120, 400]);
+  assert.deepEqual(budgets, [120, 120, 200]);
 });
 
 test('冷却なしの3 backend は末尾指定にかかわらず通常上限になる', () => {
@@ -279,7 +472,7 @@ test('冷却なしの3 backend は末尾指定にかかわらず通常上限に�
     env: {},
     isLastBackend: index === backends.length - 1,
   }));
-  assert.deepEqual(budgets, [720, 200, 400]);
+  assert.deepEqual(budgets, [720, 200, 200]);
 });
 
 test('全冷却で1 backend だけなら通常上限・環境変数・残り予算を適用する', () => {
@@ -307,12 +500,12 @@ test('全冷却で1 backend だけなら通常上限・環境変数・残り予�
 
 // 実測シナリオ（2026-11-04）: cheap-code:deepseek と gemini-cli の chain-timeout が3件発生。
 // 2026-11-09 実測の gemini p99=241s に基づき、既定を200秒に短縮して廃棄を削減。
-test('実測シナリオ: cheap-code:deepseek と gemini-cli の連鎖を400秒・200秒で頭打ちにする', () => {
+test('実測シナリオ: cheap-code:deepseek と gemini-cli の連鎖を200秒・200秒で頭打ちにする（deepseek 400→200 短縮）', () => {
   const chainBudget = () => chainBackendBudgetSecs(1800, 0, {});
   const geminiTimeout = Math.min(chainBudget(), backendSpecificTimeoutSecs('gemini-cli', {}));
   const deepseekTimeout = Math.min(chainBudget(), backendSpecificTimeoutSecs('cheap-code:deepseek', {}));
   assert.equal(geminiTimeout, 200);
-  assert.equal(deepseekTimeout, 400);
+  assert.equal(deepseekTimeout, 200);
   // 従来（deepseek が null → 既定900秒）と比べて頭打ちが短くなっていることを示す
   assert.ok(backendSpecificTimeoutSecs('cheap-code:deepseek', {}) < fallbackBackendTimeoutSecs(1800, {}));
   // 環境変数で 450 秒へ短縮もできる（0 出力停滞は待たずに切る運用例）
@@ -377,17 +570,17 @@ test('gemini-cli が連鎖の最後でタイムアウトしても廃棄は backe
   // gemini-cli は最終手段なので遅延を生むとしても被害が最小
 });
 
-test('deepseek と gemini-cli が両方 timeout しても既定の最大廃棄は600秒に収まる', () => {
+test('deepseek と gemini-cli が両方 timeout しても既定の最大廃棄は400秒に収まる（600→400 に短縮）', () => {
   const chainBudget = chainBackendBudgetSecs(1800, 0, {});
   const wastedSecs = ['cheap-code:deepseek', 'gemini-cli']
     .map((backend) => Math.min(chainBudget, backendSpecificTimeoutSecs(backend, {}) ?? Infinity))
     .reduce((sum, seconds) => sum + seconds, 0);
-  assert.equal(wastedSecs, 600);
-  assert.ok(wastedSecs < 900);
+  assert.equal(wastedSecs, 400);
+  assert.ok(wastedSecs < 500);
 });
 
 // delegation-health:fallback_chain_timeout の再発防止（2026-11-07 起票）。
-// 実測 3件/621秒 の廃棄が、gemini 200s + deepseek 400s の上限で
+// 実測 3件/621秒 の廃棄が、gemini 200s + deepseek 200s の上限で
 // 3件の timeout でも 3 × min(200, chainBudget) に抑えられることを確認する。
 test('3件の chain timeout でも gemini の timeout 廃棄は 200 秒/件に制限される', () => {
   const chainBudget = chainBackendBudgetSecs(1800, 0, {});
@@ -395,6 +588,17 @@ test('3件の chain timeout でも gemini の timeout 廃棄は 200 秒/件に�
   assert.equal(geminiPerTimeout, 200);
   // 3件の gemini timeout で 600 秒、旧 250 秒時代の 750 秒より 150 秒少ない
   assert.ok(geminiPerTimeout * 3 < 750);
+});
+
+// delegation-health:fallback_chain_timeout 再発防止（2026-11-29 起票）。
+// cheap-code:glm のタイムアウト廃棄を既定 900 秒から 200 秒に短縮したことで、
+// chain timeout 時に捨てる秒数が 4件×200=800秒以内に収まることを確認する。
+test('cheap-code:glm の chain timeout 廃棄は 200 秒/件に制限される（900→200 短縮）', () => {
+  const chainBudget = chainBackendBudgetSecs(1800, 0, {});
+  const glmPerTimeout = Math.min(chainBudget, backendSpecificTimeoutSecs('cheap-code:glm', {}) ?? Infinity);
+  assert.equal(glmPerTimeout, 200);
+  // 旧 900 秒時代は 4件で 3600 秒の廃棄可能性があったが、200 秒なら 800 秒に収まる
+  assert.equal(glmPerTimeout * 4, 800);
 });
 
 test('指示が空なら使い方を出して終了する', () => {
@@ -606,6 +810,21 @@ test('wantsEdit は kind=implement のときだけ真になる', () => {
   assert.equal(wantsEdit('implement', '一覧を出して'), false);
 });
 
+// 2026-11-25 実害: 読み取り専用と明記しても「修正が入る予定」等で EDIT_HINT に当たり
+// wantedEdit=true → 空diff失敗 → 安いレーン連鎖になっていた。
+test('wantsEdit は読み取り専用の明示があるとき false になる', () => {
+  assert.equal(
+    wantsEdit('implement', '読み取り調査のみ。コード変更は禁止。修正が入る予定の箇所を列挙して'),
+    false,
+  );
+  assert.equal(
+    wantsEdit('implement', 'Read-only investigation. Do not modify files. List where a fix is needed'),
+    false,
+  );
+  assert.equal(wantsEdit('implement', 'この不具合を修正してください'), true);
+  assert.equal(wantsEdit('implement', '修正して。変更後にテストを追加して'), true);
+});
+
 test('snapshotWorkingTree non-git directory: snapshot changes when file is added', () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codexdo-nongit-'));
   try {
@@ -637,6 +856,64 @@ test('snapshotWorkingTree non-git directory: snapshot is identical when nothing 
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
     } catch {}
+  }
+});
+
+test('snapshotWorkingTree git repo: detects changes in .gitignore-d files (2026-11-16 regression)', () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codexdo-gitignore-'));
+  try {
+    // Init a git repo with a .gitignore that excludes scratch/
+    const git = (...args) => spawnSync('git', ['-C', tempDir, ...args], { windowsHide: true, encoding: 'utf8' });
+    git('init');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@test.com');
+    fs.writeFileSync(path.join(tempDir, '.gitignore'), 'scratch/\n', 'utf8');
+    fs.writeFileSync(path.join(tempDir, '.gitattributes'), '* text=auto\n', 'utf8');
+    git('add', '.gitignore', '.gitattributes');
+    git('commit', '-m', 'init');
+
+    // Create a file inside the .gitignore-d scratch/ directory
+    const scratchDir = path.join(tempDir, 'scratch');
+    fs.mkdirSync(scratchDir, { recursive: true });
+    const ignoredFile = path.join(scratchDir, 'output.txt');
+    fs.writeFileSync(ignoredFile, 'initial content\n', 'utf8');
+
+    const snap1 = snapshotWorkingTree(tempDir);
+
+    // Modify the .gitignore-d file (this is what Codex would do)
+    fs.writeFileSync(ignoredFile, 'modified content\n', 'utf8');
+
+    const snap2 = snapshotWorkingTree(tempDir);
+    // The snapshots MUST differ even though the file is gitignored
+    assert.notEqual(snap1, snap2, 'snapshotWorkingTree should detect changes in .gitignore-d files');
+  } finally {
+    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
+  }
+});
+
+test('snapshotWorkingTree git repo: detects new file in .gitignore-d directory', () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codexdo-gitignore2-'));
+  try {
+    const git = (...args) => spawnSync('git', ['-C', tempDir, ...args], { windowsHide: true, encoding: 'utf8' });
+    git('init');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@test.com');
+    fs.writeFileSync(path.join(tempDir, '.gitignore'), 'scratch/\n', 'utf8');
+    git('add', '.gitignore');
+    git('commit', '-m', 'init');
+
+    const snap1 = snapshotWorkingTree(tempDir);
+
+    // Create a new file inside the .gitignore-d directory
+    const scratchDir = path.join(tempDir, 'scratch');
+    fs.mkdirSync(scratchDir, { recursive: true });
+    fs.writeFileSync(path.join(scratchDir, 'new_file.txt'), 'new content\n', 'utf8');
+
+    const snap2 = snapshotWorkingTree(tempDir);
+    // The snapshots MUST differ even though the file is gitignored
+    assert.notEqual(snap1, snap2, 'snapshotWorkingTree should detect new files in .gitignore-d directories');
+  } finally {
+    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
   }
 });
 
@@ -922,6 +1199,15 @@ test('buildQwenArgs は -y を含み、run_shell_command を除外しない', ()
   assert.ok(!args.includes('run_shell_command'));
 });
 
+test('buildQwenArgs は --bare を含み、managed-auto-memory-extractor を抑制する', () => {
+  const args = buildQwenArgs();
+  assert.ok(args.includes('--bare'));
+  // --bare は -y の直後に置かれる
+  const yIndex = args.indexOf('-y');
+  assert.ok(yIndex >= 0);
+  assert.equal(args[yIndex + 1], '--bare');
+});
+
 test('buildQwenArgs は --approval-mode を含まない', () => {
   const args = buildQwenArgs();
   assert.ok(!args.includes('--approval-mode'));
@@ -956,6 +1242,7 @@ test('buildQwenArgs は既定値と上書き値の両方で正しい引数を返
     '--auth-type', 'openai',
     '-m', 'deepseek/deepseek-v4-flash',
     '-y',
+    '--bare',
     '--max-wall-time', '1800',
     '--max-tool-calls', '80',
     '-p', 'Follow-the-instructions-provided-on-stdin.'
@@ -965,6 +1252,7 @@ test('buildQwenArgs は既定値と上書き値の両方で正しい引数を返
     '--auth-type', 'openai',
     '-m', 'deepseek-flash',
     '-y',
+    '--bare',
     '--max-wall-time', '300',
     '--max-tool-calls', '40',
     '-p', 'Follow-the-instructions-provided-on-stdin.'
@@ -1313,6 +1601,9 @@ test('implement + 全バックエンドが変更0件 → 非ゼロ終了し、�
     { status: 0, output: 'done', stderr: '' },
   ];
   const home = workDir();
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  // 既定候補や実機の CLI に左右されず、検証する chain を固定する。
+  fs.writeFileSync(path.join(home, '.claude/codex-fallback-order.json'), JSON.stringify(["cheap-code:deepseek", "gemini-cli"]));
   const result = run(['--force-native', '--cwd', home, '--kind', 'implement', '実装して'], {
     home,
     env: {
@@ -1336,6 +1627,9 @@ test('implement + 変更0件の1 backendのみでも非ゼロ終了（最後の1
     { status: 0, output: '実装完了しました', stderr: '' },
   ];
   const home = workDir();
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  // 既定候補や実機の CLI に左右されず、検証する chain を固定する。
+  fs.writeFileSync(path.join(home, '.claude/codex-fallback-order.json'), JSON.stringify(["cheap-code:deepseek"]));
   const result = run(['--force-native', '--cwd', home, '--kind', 'implement', '実装して'], {
     home,
     env: {
@@ -1363,7 +1657,169 @@ test('review で変更0件でも終了コード 0（非 implement は空 diff �
   assert.equal(result.status, 0);
 });
 
+test('detectIrreversibleSideEffect は各外部操作と複数行の指示を検出する', () => {
+  for (const instruction of [
+    'node tools/seisaku-mail.mjs send --yes を1回だけ実行',
+    'node tools/gmail-draft.mjs draft-id --send',
+    'gmail-draft.mjs を使う。\nオプションは --send',
+    'send_message channel hello',
+    'node tools/fleet-mail.mjs --send',
+    'node tools/notify-kim.mjs done',
+    'discord send_dm user hello',
+    'discord send_message channel hello',
+    'discord send hello',
+    'curl -X POST https://example.com/hook',
+    'curl -XPOST https://example.com/hook',
+    'curl --request POST https://example.com/hook',
+    'curl -X "POST" https://example.com/hook',
+    'curl -X POST https://example.com/localhost',
+    'curl -X POST https://localhost.example.com/hook',
+    'curl -X POST https://127.0.0.1.example.com/hook',
+    'curl -X POST https://localhost@external.example/hook',
+    'curl -X POST https://localhost:443@external.example/hook',
+    'node tools/delete-draft.mjs draft-id',
+    'gh pr merge 123 --squash',
+    'git push origin main',
+    'vercel deploy --prod',
+    'GIT PUSH origin main',
+    '修正してから\nnode tools/seisaku-mail.mjs send --yes\n完了条件: 送信は1回',
+  ]) {
+    assert.equal(detectIrreversibleSideEffect(instruction), true, instruction);
+  }
+});
+
+test('detectIrreversibleSideEffect は通常の実装・読み取り指示では false', () => {
+  for (const instruction of [
+    '', undefined, null,
+    'tools/foo.mjs に関数を追加しテストする',
+    'バグを修正する',
+    'node tools/seisaku-mail.mjs list',
+    'node tools/gmail-draft.mjs draft-id',
+    'node tools/fleet-mail.mjs --dry-run',
+    'curl https://example.com/hook',
+    'curl -X POST http://localhost:3000/test',
+    'curl -X POST http://localhost?test=1',
+    'curl -X POST http://127.0.0.1:3000/test',
+    'curl -X POST http://[::1]:3000/test',
+    'git status', 'gh pr view 123', 'vercel deploy',
+  ]) {
+    assert.equal(detectIrreversibleSideEffect(instruction), false, String(instruction));
+  }
+});
+
+test('decideExecutionPolicy は外部操作で全 chain・再試行・空差分判定を無効化する', () => {
+  for (const noFallback of [false, true]) {
+    const instruction = '修正してから node tools/seisaku-mail.mjs send --yes';
+    assert.deepEqual(decideExecutionPolicy({ instruction, noFallback }), {
+      irreversible: true, sideEffectReasons: ['seisaku-mail.mjs send'], noFallback: true, cheapFirstAllowed: false,
+      maxAttempts: 1, allowModelRetry: false, requireTreeChanges: false,
+    });
+    assert.equal(isCheapFirstEnabled({ kind: 'implement', instruction, env: { CODEX_DO_CHEAP_FIRST: '1' } }), true);
+  }
+});
+
+test('decideExecutionPolicy は通常の指示と明示 noFallback の既存動作を保つ', () => {
+  for (const noFallback of [false, true]) {
+    assert.deepEqual(decideExecutionPolicy({ instruction: '関数を実装して', noFallback }), {
+      irreversible: false, sideEffectReasons: [], noFallback, cheapFirstAllowed: true,
+      maxAttempts: 2, allowModelRetry: true, requireTreeChanges: true,
+    });
+  }
+});
+
+test('外部操作の no_changes を失敗にせず実行結果を改変しない', () => {
+  const { irreversible, requireTreeChanges } = decideExecutionPolicy({ instruction: '修正してから git push' });
+  assert.equal(requireTreeChanges && wantsEdit('implement', '修正してから git push'), false);
+  for (const status of [0, 1, 3]) {
+    const result = Object.freeze({ status, output: '修正後の送信が完了', stderr: '' });
+    assert.equal(cheapFirstFailureReason({ kind: 'implement', result, treeChanged: false, irreversible }), '');
+    assert.equal(result.status, status);
+  }
+  assert.equal(cheapFirstFailureReason({ kind: 'implement', result: { status: 0, output: '完了' }, treeChanged: false }), 'no_changes');
+});
+
+// ── 中止条件（abort-on-failure）テスト ──────────────────────────────
+// 2026-11-21 実害: Codex が指示どおり「テスト失敗のため中止」した結果を empty_diff 扱いにして
+// astra→cursor-agent→deepseek へ回し、deepseek が禁止事項を破って PR #2510 を作った。
+
+test('hasAbortCondition: 中止条件を含む指示を検出する', () => {
+  for (const instruction of [
+    '中止条件: テスト失敗なら中止',
+    'abort if tests fail',
+    'abort on test failure',
+    'abort when tests fail',
+    'テスト失敗で中止',
+    'テスト失敗なら中止すること',
+    'test failure should abort',
+    'abort tests on failure',
+  ]) {
+    assert.equal(hasAbortCondition(instruction), true, instruction);
+  }
+});
+
+test('hasAbortCondition: 通常の指示では false', () => {
+  for (const instruction of [
+    '', undefined, null,
+    'tools/foo.mjs に関数を追加しテストする',
+    'バグを修正する',
+    'レビューして',
+    'テストを通すように修正',
+  ]) {
+    assert.equal(hasAbortCondition(instruction), false, String(instruction));
+  }
+});
+
+test('isIntentionalAbort: 中止条件あり + 出力にテスト失敗＋中止 → true', () => {
+  for (const [output, instruction] of [
+    ['テスト失敗のため中止しました', '中止条件: テスト失敗なら中止'],
+    ['Tests failed, aborting as instructed', 'abort if tests fail'],
+    ['Aborting: tests failed', 'abort on test failure'],
+    ['tests failed, stopping per condition', 'abort when tests fail'],
+    ['テストが失敗したので中止します', 'テスト失敗で中止'],
+  ]) {
+    assert.equal(isIntentionalAbort(output, instruction), true, `output="${output}" instruction="${instruction}"`);
+  }
+});
+
+test('isIntentionalAbort: 中止条件なし → 常に false', () => {
+  assert.equal(isIntentionalAbort('テスト失敗のため中止しました', '通常の実装指示'), false);
+  assert.equal(isIntentionalAbort('Tests failed, aborting', '修正してテスト'), false);
+});
+
+test('isIntentionalAbort: 中止条件ありでも出力に中止の証拠なし → false', () => {
+  assert.equal(isIntentionalAbort('実装完了しました', '中止条件: テスト失敗なら中止'), false);
+  assert.equal(isIntentionalAbort('正常に終了', 'abort if tests fail'), false);
+});
+
+test('isIntentionalAbort: 中止条件ありでも出力にテスト失敗なし → false', () => {
+  assert.equal(isIntentionalAbort('エラーが発生したため中止', '中止条件: テスト失敗なら中止'), false);
+  assert.equal(isIntentionalAbort('aborting for other reason', 'abort if tests fail'), false);
+});
+
 // ── cheap-first テスト ───────────────────────────────────────────────
+
+test('detectCheapFirstUnsuitable: デザイン・PR着地・ルール文を検出し通常実装は許可する', () => {
+  for (const instruction of [
+    'チラシ裏面の住所を1行直して',
+    'node tools/pr-land.mjs --title x で着地',
+    'ONBOARDING.md の §1.17 に1行追記',
+  ]) {
+    assert.equal(detectCheapFirstUnsuitable(instruction), true, instruction);
+  }
+  assert.equal(detectCheapFirstUnsuitable('tools/foo.mjs の引数パースのバグを直す'), false);
+});
+
+test('isCheapFirstEnabled: unsuitable 指示は無効、通常実装は有効、env=0 は従来どおり無効', () => {
+  for (const instruction of [
+    'チラシ裏面の住所を1行直して',
+    'node tools/pr-land.mjs --title x で着地',
+    'ONBOARDING.md の §1.17 に1行追記',
+  ]) {
+    assert.equal(isCheapFirstEnabled({ kind: 'implement', instruction, env: { CODEX_DO_CHEAP_FIRST: '1' } }), false, instruction);
+  }
+  assert.equal(isCheapFirstEnabled({ kind: 'implement', instruction: 'tools/foo.mjs の引数パースのバグを直す', env: { CODEX_DO_CHEAP_FIRST: '1' } }), true);
+  assert.equal(isCheapFirstEnabled({ kind: 'implement', instruction: 'tools/foo.mjs の引数パースのバグを直す', env: { CODEX_DO_CHEAP_FIRST: '0' } }), false);
+});
 
 test('isCheapFirstEnabled: implement 既定で有効、review では無効、lane:codex 記載で無効、env=0 で無効', () => {
   // implement 既定: 有効
@@ -1401,6 +1857,35 @@ test('cheap-first: implement with zero changed files starts Codex', () => {
   assert.doesNotMatch(result.stderr, /代替 AI が成功したため/);
 });
 
+test('cheap-first: 先頭レーンが unrecognized_model なら incompatible を記録して次レーンを呼ぶ', () => {
+  const home = workDir();
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  // テスト対象は deepseek→gemini の連鎖なので Cursor 挿入を明示的に外す
+  fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.local.json'), JSON.stringify(['cheap-code:deepseek', 'gemini-cli']), 'utf8');
+  fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.json'), JSON.stringify(['cheap-code:deepseek', 'gemini-cli']), 'utf8');
+  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', 'implement feature'], {
+    home,
+    env: {
+      ...geminiOnPathEnv(),
+      CODEX_DO_CHEAP_FIRST: '1',
+      CODEX_DO_SKIP_CURSOR_AGENT: '1',
+      GEMINI_API_KEY: 'gemini-test',
+      OPENROUTER_API_KEY: 'openrouter-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([
+        { status: 3, output: '', stderr: '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash"}' },
+        { status: 0, output: 'Gemini completed the requested implementation.', stderr: '' },
+        { status: 0, output: 'Codex completed.', stderr: '' },
+      ]),
+    },
+  });
+  assert.match(result.stdout, /cheap-first: cheap-code:deepseek model=/);
+  assert.match(result.stdout, /cheap-first: gemini-cli model=/);
+  assert.match(result.stderr, /cheap-code:deepseek はモデル非対応 \(incompatible\)/);
+  const history = fs.readFileSync(path.join(home, '.claude', 'fallback-backend-history.jsonl'), 'utf8')
+    .trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  assert.equal(history.some((row) => row.backend === 'cheap-code:deepseek' && row.outcome === 'incompatible'), true);
+});
+
 test('cheap-first: implement 既定 → fallback 全滅 → Codex が呼ばれる', () => {
   // cheap-first で全滅したあと、Codex が実行されることだけ確認する（空diff検出等の成否は問わない）
   const mockResults = [
@@ -1426,6 +1911,45 @@ test('cheap-first: implement 既定 → fallback 全滅 → Codex が呼ばれ�
   assert.match(result.stderr, /全て失敗したため Codex を起動します/);
   // Codex が実行された証拠
   assert.match(result.stdout, /executor=codex/);
+});
+
+test('cheap-first: 全 backend 冷却中は起動せず Codex に回る（keepAtLeastOne=false）', () => {
+  // 2026-11-29 実測: cheap-first が冷却中 backend を keepAtLeastOne で復活させて
+  // 120秒×2件を浪費。keepAtLeastOne=false の導入により、全冷却中は諦めて Codex に回す。
+  const mockResults = [
+    // cheap-first: openrouter-code 失敗（冷却中ではないが mock が必要）
+    { status: 1, output: '', stderr: 'cheap-first error' },
+    // Codex（SOL）試行1回目
+    { status: 1, output: '', stderr: 'error 1' },
+    // Codex（SOL）試行2回目（昇格→ASTRA）
+    { status: 1, output: '', stderr: 'error 2' },
+    // Codex（ASTRA）昇格後も成功
+    { status: 0, output: 'codex done', stderr: '' },
+  ];
+  const home = workDir();
+  const claude = path.join(home, '.claude');
+  fs.mkdirSync(claude, { recursive: true });
+  fs.writeFileSync(path.join(claude, 'openrouter.env'), 'OPENROUTER_API_KEY=sk-test\n', 'utf8');
+  // 両方の cheap-first 候補を冷却状態にする
+  fs.writeFileSync(path.join(claude, 'fallback-backend-history.jsonl'), [
+    JSON.stringify({ t: Date.now(), backend: 'cheap-code:deepseek', outcome: 'timeout' }),
+    JSON.stringify({ t: Date.now(), backend: 'cheap-code:glm', outcome: 'timeout' }),
+  ].join('\n') + '\n', 'utf8');
+  const result = run(['--force-native', '--cwd', home, '実装して'], {
+    home,
+    env: {
+      CODEX_DO_CHEAP_FIRST: '1',
+      CODEX_DO_SKIP_CURSOR_AGENT: '1',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults),
+      GEMINI_API_KEY: '',
+      OPENROUTER_API_KEY: 'sk-test',
+    },
+  });
+  // cheap-first で冷却中 backend を起動していないこと（keepAtLeastOne=false）
+  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:deepseek/);
+  assert.doesNotMatch(result.stderr, /cheap-first: cheap-code:glm/);
+  // Codex が実行された（冷却中 backend に浪費せずに本来のコード実行者へ回った証拠）
+  assert.match(result.stdout, /executor=codex/, `stdout: ${result.stdout}`);
 });
 
 test('cheap-first: lane:codex 記載 → Codex が先に呼ばれる（cheap-first 無効）', () => {
@@ -1553,6 +2077,59 @@ test('isBackendExhausted は unrecognized_model 警告では false を返す（�
   assert.equal(isBackendExhausted('', 'Unrecognized_Model'), false);
 });
 
+test('isLaneIncompatible はモデル警告と残りの出力、終了コードを判定する', () => {
+  const warning = '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash"}';
+  assert.equal(isLaneIncompatible('', warning, 0), true);
+  assert.equal(isLaneIncompatible('', '[openrouter:deepseek/deepseek-v4-flash]\n' + warning, 0), true);
+  assert.equal(isLaneIncompatible('OK', warning, 0), false);
+  assert.equal(isLaneIncompatible('', warning + '\r\nprocessed', 0), false);
+  assert.equal(isLaneIncompatible('OK', warning, 1), true);
+  assert.equal(isLaneIncompatible('', 'normal failure', 1), false);
+});
+
+test('isLaneIncompatible は実データの trust 警告を残差から外して発火する', () => {
+  // 2026-11-27-8.json の実 stderr（バナー / trust 警告 / unrecognized_model）
+  const realStderr = [
+    '[openrouter:deepseek/deepseek-v4-flash]',
+    'Ignoring 114 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["C:/Users/kimko"].hasTrustDialogAccepted: true in C:\\Users\\kimko\\.claude\\cheap-code-worker\\.claude.json.',
+    '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+  ].join('\n');
+  assert.equal(isLaneIncompatible('\n', realStderr, 0), true);
+
+  // 回帰: 同じ trust 警告があっても stdout に回答本文があれば success 維持
+  assert.equal(isLaneIncompatible('実作業の回答本文です', realStderr, 0), false);
+
+  // 回帰: trust 警告だけ（unrecognized_model 無し）は対象外
+  const trustOnly = [
+    '[openrouter:deepseek/deepseek-v4-flash]',
+    'Ignoring 114 permissions.allow entries from .claude/settings.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["C:/Users/kimko"].hasTrustDialogAccepted: true in C:\\Users\\kimko\\.claude\\cheap-code-worker\\.claude.json.',
+  ].join('\n');
+  assert.equal(isLaneIncompatible('\n', trustOnly, 0), false);
+
+  // 行が分かれている trust 警告も残差から落ちる
+  const splitTrust = [
+    '[openrouter:deepseek/deepseek-v4-flash]',
+    'Ignoring 3 permissions.allow entries from .claude/settings.json: this workspace has not been trusted.',
+    'Run Claude Code interactively here once and accept the trust dialog, or set projects["C:/Users/kimko"].hasTrustDialogAccepted: true in C:\\Users\\kimko\\.claude\\cheap-code-worker\\.claude.json.',
+    '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+  ].join('\n');
+  assert.equal(isLaneIncompatible('\n', splitTrust, 0), true);
+
+  // 実データ 2026-11-25-8: 単数 "entry" も残差から落とす（entries 専用 regex だと false になる）
+  const singularTrust = [
+    '[openrouter:deepseek/deepseek-v4-flash]',
+    'Ignoring 1 permissions.allow entry from .claude/settings.local.json: this workspace has not been trusted. Run Claude Code interactively here once and accept the trust dialog, or set projects["d:/CLAUDE.md配布"].hasTrustDialogAccepted: true in C:\\Users\\kimko\\.claude\\cheap-code-worker\\.claude.json.',
+    '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+  ].join('\n');
+  assert.equal(isLaneIncompatible('\n', singularTrust, 0), true);
+});
+
+test('shouldAdvanceToNextBackend は laneIncompatible=true で incompatible を返す', () => {
+  assert.deepEqual(shouldAdvanceToNextBackend({ laneIncompatible: true, status: 1 }), { advance: true, outcome: 'incompatible' });
+  assert.deepEqual(shouldAdvanceToNextBackend({ laneIncompatible: true, exhausted: true, status: 3 }), { advance: true, outcome: 'incompatible' });
+  assert.deepEqual(shouldAdvanceToNextBackend({ laneIncompatible: true, status: 0 }), { advance: false, outcome: 'ok' }); // status 0 overrides laneIncompatible
+});
+
 test('冷却中 backend の probe 成功 → 通常予算で実行され chain に probe_failed が入らない', (t) => {
   const mockResults = [
     { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
@@ -1568,12 +2145,17 @@ test('冷却中 backend の probe 成功 → 通常予算で実行され chain �
   fs.writeFileSync(path.join(claude, 'openrouter.env'), 'OPENROUTER_API_KEY=sk-test\n', 'utf8');
   // cheap-code を冷却状態にする（fallback-backend-history.jsonl に timeout 行を追加）
   const coolingFile = path.join(claude, 'fallback-backend-history.jsonl');
-  fs.writeFileSync(coolingFile, `${JSON.stringify({ t: Date.now(), backend: 'cheap-code:deepseek', outcome: 'timeout' })}\n`, 'utf8');
+  // 全候補を冷却して先頭の probe を必ず通す（末尾だけなら probe されない）。
+  fs.writeFileSync(path.join(claude, 'codex-fallback-order.json'), JSON.stringify(['cheap-code:deepseek', 'gemini-cli']));
+  fs.writeFileSync(coolingFile, ['cheap-code:deepseek', 'gemini-cli'].map(backend =>
+    JSON.stringify({ t: Date.now(), backend, outcome: 'timeout' })
+  ).join('\n') + '\n', 'utf8');
   const result = run(['--force-native', '--cwd', home, '指示内容'], {
     home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' },
+    env: { ...geminiOnPathEnv(), CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), GEMINI_API_KEY: 'sk-gemini', OPENROUTER_API_KEY: 'sk-test' },
   });
   assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /信号確認成功/);
   assert.match(result.stdout, /executor=fallback:cheap-code:deepseek/);
   // chain に probe_failed がなく、ok で終わっている
   const ledger = fs.readFileSync(path.join(home, '.claude/executor-usage.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
@@ -1636,12 +2218,17 @@ test('probeBackendAlive は本番 cwd ではなく一時ディレクトリで起
   fs.writeFileSync(path.join(claude, 'openrouter.env'), 'OPENROUTER_API_KEY=sk-test\n', 'utf8');
   // cheap-code を冷却状態 → probe が実行される条件を作る
   const coolingFile = path.join(claude, 'fallback-backend-history.jsonl');
-  fs.writeFileSync(coolingFile, `${JSON.stringify({ t: Date.now(), backend: 'cheap-code:deepseek', outcome: 'timeout' })}\n`, 'utf8');
+  // 全候補を冷却して先頭の probe を必ず通す（末尾だけなら probe されない）。
+  fs.writeFileSync(path.join(claude, 'codex-fallback-order.json'), JSON.stringify(['cheap-code:deepseek', 'gemini-cli']));
+  fs.writeFileSync(coolingFile, ['cheap-code:deepseek', 'gemini-cli'].map(backend =>
+    JSON.stringify({ t: Date.now(), backend, outcome: 'timeout' })
+  ).join('\n') + '\n', 'utf8');
   const result = run(['--force-native', '--cwd', home, '指示内容'], {
     home,
-    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' },
+    env: { ...geminiOnPathEnv(), CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), GEMINI_API_KEY: 'sk-gemini', OPENROUTER_API_KEY: 'sk-test' },
   });
   assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /信号確認成功/);
   // chain に probe_failed が無く、ok で終わっている
   const ledger = fs.readFileSync(path.join(home, '.claude/executor-usage.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
   const fallbackRow = ledger.find(r => r.provider === 'fallback');
@@ -1796,6 +2383,25 @@ test('wslCodexLaunchPlan: ネイティブが解決できるときネイティブ
   assert.equal(wslCodexLaunchPlan({ distroFound: true, codexPresent: false, versionOk: false, installAttempted: true, retried: false, nativeAvailable: true }), 'native');
 });
 
+test('parseWslDistros: WSL1 だけの出力からは all にのみ名前が入り、wsl2 は空になる', () => {
+  const wsl1Only = '  NAME      STATE           VERSION\n* Ubuntu    Stopped         1\n';
+  const result = parseWslDistros(wsl1Only);
+  assert.deepEqual(result, { all: ['Ubuntu'], wsl2: [] });
+});
+
+test('parseWslDistros: WSL1 と WSL2 が混在する出力からは wsl2 に WSL2 の名前だけが入る', () => {
+  const mixed = '  NAME      STATE           VERSION\n* Ubuntu    Stopped         1\n  Debian    Running         2\n';
+  const result = parseWslDistros(mixed);
+  assert.deepEqual(result.all, ['Ubuntu', 'Debian']);
+  assert.deepEqual(result.wsl2, ['Debian']);
+});
+
+test('parseWslDistros: UTF-16 由来の NUL 文字とヘッダ行が混ざっていても壊れない', () => {
+  const withNul = '  NAME\0      STATE\0           VERSION\0\n* Ubuntu\0    Stopped\0         1\0\n';
+  const result = parseWslDistros(withNul);
+  assert.deepEqual(result, { all: ['Ubuntu'], wsl2: [] });
+});
+
 test('WSL codex のプローブはコールドスタートを待てる', () => {
   assert.ok(WSL_PROBE_TIMEOUT_MS >= 60000);
 });
@@ -1885,7 +2491,7 @@ test('spawn エラーのメッセージを台帳の spawnError と stderrTail �
 });
 
 const { decideCodexLane, buildCodexExecArgs, isInsideGitRepo, normalizeCodexModel, wslCodexArgs, detectChatGptAuth, probeChatGptAuth } = await import('./codex-do.mjs');
-const ASTRA = 'gpt-6-astra', SOL = 'gpt-5.6-sol';
+const ASTRA = 'gpt-6-astra', SOL = 'gpt-5.6-sol', MISTRAL = 'mistralai/mistral-medium-3-5', NEON = 'gemini-2.5-pro';
 for (const [name, input, slug, reason] of [
   ['explicit model wins', { model: 'sol', lane: 'astra' }, SOL, 'explicit_model'],
   ['explicit Astra ignores cooldown', { model: ASTRA, astraCooldownMs: 1 }, ASTRA, 'explicit_model'],
@@ -1915,6 +2521,18 @@ for (const [name, input, slug, reason] of [
   ['chatgpt auth respects explicit --lane', { chatgptAuth: true, lane: 'astra' }, ASTRA, 'lane_astra'],
   ['chatgpt auth false behaves like unset(apikey環境)', { chatgptAuth: false }, SOL, 'default_sol'],
   ['chatgpt auth unknown(null)も従来どおり', { chatgptAuth: null, timeoutSecs: 2700 }, ASTRA, 'long_timeout'],
+  // T3 Code 3階層ルーティング
+  ['cheap lane', { lane: 'cheap' }, MISTRAL, 'lane_cheap'],
+  ['neon lane', { lane: 'neon' }, NEON, 'lane_neon'],
+  ['HTML cheap header', { promptText: '<!-- lane: cheap -->' }, MISTRAL, 'header_cheap'],
+  ['HTML neon header', { promptText: '<!-- lane: neon -->' }, NEON, 'header_neon'],
+  ['auto cheap by extract keyword', { promptText: 'このPDFから仕様を抽出して' }, MISTRAL, 'auto_cheap'],
+  ['auto cheap by classify keyword', { promptText: 'データを分類してタグ付け' }, MISTRAL, 'auto_cheap'],
+  ['auto cheap by summarize keyword', { promptText: '内容を要約してください' }, MISTRAL, 'auto_cheap'],
+  ['auto neon by plan keyword', { promptText: '全体の設計を計画して' }, NEON, 'auto_neon'],
+  ['auto neon by analyze keyword', { promptText: '市場調査と分析レポート' }, NEON, 'auto_neon'],
+  ['auto neon by architecture keyword', { promptText: 'アーキテクチャ全体を調査' }, NEON, 'auto_neon'],
+  ['auto sol for implement (no cheap/neon keyword)', { promptText: 'このバグを修正して' }, SOL, 'default_sol'],
 ]) {
   test(`decideCodexLane: ${name}`, () => {
     assert.deepEqual(decideCodexLane(input), { slug, effort: slug === ASTRA ? 'high' : undefined, reason });
@@ -1931,6 +2549,9 @@ test('decideCodexLane: chatgpt auth は astra 相当の選択でも effort=high 
 test('normalizeCodexModel: aliases and unknown slugs', () => {
   assert.equal(normalizeCodexModel('astra'), ASTRA);
   assert.equal(normalizeCodexModel('sol'), SOL);
+  assert.equal(normalizeCodexModel('mistral'), MISTRAL);
+  assert.equal(normalizeCodexModel('cheap'), MISTRAL);
+  assert.equal(normalizeCodexModel('neon'), NEON);
   assert.equal(normalizeCodexModel('future-slug'), 'future-slug');
 });
 
@@ -1974,7 +2595,8 @@ test('probeChatGptAuth: 読めない・壊れている場合は null を返し�
 test('probeChatGptAuth: Windows/WSL 経路は distro 一覧と auth.json 読取を spawnImpl に注入できる', () => {
   const spawnImpl = (cmd, args) => {
     assert.equal(cmd, 'wsl');
-    if (args[0] === '-l') return { status: 0, stdout: 'Ubuntu\0\r\n\0' };
+    // wsl -l -v の出力形式: '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n'
+    if (args[0] === '-l') return { status: 0, stdout: '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n' };
     assert.deepEqual(args.slice(0, 2), ['-d', 'Ubuntu']);
     return { status: 0, stdout: JSON.stringify({ tokens: { id_token: 'x' } }) };
   };
@@ -1995,11 +2617,17 @@ test('probeChatGptAuth: WSL 側の distro 一覧・cat が失敗したら null(�
   }), null, 'auth.json の cat が失敗');
 });
 
+const expectedDisableArgs = [
+  'browser_use', 'browser_use_external', 'browser_use_full_cdp_access',
+  'computer_use', 'image_generation', 'in_app_browser', 'in_app_dictation',
+  'in_app_voice', 'sleep_tool', 'view_image',
+].flatMap(feature => ['--disable', feature]);
+
 test('buildCodexExecArgs: model, effort, sandbox and stdin without spaces', () => {
   const args = buildCodexExecArgs({ slug: ASTRA, effort: 'high' });
-  assert.deepEqual(args, ['exec', '-m', ASTRA, '-c', 'model_reasoning_effort="high"', '-c', 'plugins={"makeloop@makeloop"={enabled=false}}', '-s', 'workspace-write', '-']);
+  assert.deepEqual(args, ['exec', '-m', ASTRA, '-c', 'model_reasoning_effort="high"', '-c', 'plugins={"makeloop@makeloop"={enabled=false}}', ...expectedDisableArgs, '-s', 'workspace-write', '-']);
   assert.ok(args.every((arg) => !/\s/.test(arg)));
-  assert.deepEqual(buildCodexExecArgs({ slug: SOL, review: true }), ['exec', '-m', SOL, '-c', 'plugins={"makeloop@makeloop"={enabled=false}}', '-s', 'read-only', '-']);
+  assert.deepEqual(buildCodexExecArgs({ slug: SOL, review: true }), ['exec', '-m', SOL, '-c', 'plugins={"makeloop@makeloop"={enabled=false}}', ...expectedDisableArgs, '-s', 'read-only', '-']);
 });
 
 // Fixtures may live below the checkout (custom TMPDIR); their parent repo is not part of this test.
@@ -2053,7 +2681,7 @@ test('wslCodexArgs: 非リポジトリだけ stdin マーカー直前に skip �
   const cwd = '/work/task';
   const codexArgs = buildCodexExecArgs({ slug: SOL });
   assert.deepEqual(wslCodexArgs({ distro: 'Ubuntu', cwd, codexArgs, inGitRepo: false }),
-    ['-d', 'Ubuntu', '--cd', cwd, '--', 'codex', 'exec', '-m', SOL, '-c', 'plugins={"makeloop@makeloop"={enabled=false}}', '-s', 'workspace-write', '--skip-git-repo-check', '-']);
+    ['-d', 'Ubuntu', '--cd', cwd, '--', 'codex', 'exec', '-m', SOL, '-c', 'plugins={"makeloop@makeloop"={enabled=false}}', ...expectedDisableArgs, '-s', 'workspace-write', '--skip-git-repo-check', '-']);
   assert.deepEqual(wslCodexArgs({ distro: 'Ubuntu', cwd, codexArgs, inGitRepo: true }),
     ['-d', 'Ubuntu', '--cd', cwd, '--', 'codex', ...codexArgs]);
 });
@@ -2342,73 +2970,25 @@ test('A: provider-limit-history で until が未来の glm は候補から外れ
   assert.equal(resolveFallbackBackends(home, { executableAvailable: () => true }).some((b) => b.provider === 'deepseek' || b.provider === 'glm'), false);
 });
 
-test('B: 当日の unattended Codex が8件あれば9件目は unattended_budget で deferred(75)、interactive は通る', (t) => {
-  const home = tmpHome(t, 'codex-budget-gate');
-  const lines = Array.from({ length: 8 }, () => unattendedRow());
-  // 数えない行: 一昨日 / interactive / deferred / 他 provider
-  lines.push(unattendedRow({ t: new Date(Date.now() - 2 * 86400000).toISOString() }));
-  lines.push(unattendedRow({ origin: 'interactive' }));
-  lines.push(unattendedRow({ status: 'deferred' }));
-  lines.push(unattendedRow({ provider: 'fallback' }));
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${lines.join('\n')}\n`);
-  const ninth = run(['--force-native', '--cwd', home, '--origin', 'unattended', '実装して'], { home });
-  assert.equal(ninth.status, 75, ninth.stderr);
-  const payload = lastJson(ninth.stdout);
-  assert.equal(payload.reason, 'unattended_budget');
-  assert.ok(payload.retryAt > Date.now());
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, '.claude', 'executor-budget.json'), 'utf8')), { codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } });
-  const interactive = run(['--force-native', '--cwd', home, '--model', 'sol', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
-  assert.equal(interactive.status, 0, interactive.stderr);
-});
-
-test('B: 無人枠到達でも代替バックエンドがあれば deferred にせずフォールバックへ回る', (t) => {
-  const home = tmpHome(t, 'codex-budget-fallback');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 8 }, () => unattendedRow()).join('\n')}\n`);
-  // モックは1件だけ。Codex を起動せず代替バックエンドに渡すことを確認する。
-  const mock = JSON.stringify([{ status: 0, output: 'Qwen Code CLI has successfully completed.', stderr: '' }]);
-  const args = ['--force-native', '--cwd', home, '--kind', 'implement', '--origin', 'unattended'];
-  const env = { CODEX_DO_MOCK_RESULTS: mock, GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test' };
-  const result = run([...args, '指示内容'], { home, env });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /executor=fallback:cheap-code:deepseek \(理由: Codex 無人枠の日次上限に到達\)/);
-  assert.match(result.stderr, /unattended_budget.*無人枠 8\/8 件.*代替バックエンドへ回します/);
-  assert.doesNotMatch(result.stdout, /"status":"deferred"/);
-  const rows = readLedger(home);
-  assert.equal(rows.length, 9);
-  assert.equal(rows.some((row) => row.status === 'deferred'), false);
-  assert.equal(rows.at(-1).provider, 'fallback');
-  // --no-fallback の明示があれば従来どおり保留(75)。
-  const strict = run([...args, '--no-fallback', '指示内容'], { home, env });
-  assert.equal(strict.status, 75, strict.stderr);
-  assert.equal(lastJson(strict.stdout).status, 'deferred');
-  assert.equal(lastJson(strict.stdout).reason, 'unattended_budget');
-});
-
-test('B: 8件に満たなければ unattended でも通り、台帳に origin=unattended が残る', (t) => {
+test('B: 旧設定と旧日次上限を超える履歴があっても実行し、依頼元を記録する', (t) => {
   const home = tmpHome(t, 'codex-budget-under');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 7 }, () => unattendedRow()).join('\n')}\n`);
+  fs.writeFileSync(path.join(home, '.claude', 'executor-budget.json'), JSON.stringify({ codex: { unattendedPerDay: 8 }, glm: { unattendedPerDay: 20 } }));
+  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${Array.from({ length: 9 }, () => unattendedRow()).join('\n')}\n`);
   const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--origin', 'unattended', '実装して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'done' }]) } });
   assert.equal(result.status, 0, result.stderr);
   const row = readLedger(home).at(-1);
-  assert.equal(row.origin, 'unattended');
+  assert.equal(row.executionOrigin, 'unattended');
+  assert.ok(row.origin && row.originSource);
   assert.equal(row.provider, 'codex');
 });
 
-test('B: 既存の executor-budget.json は尊重される(上限2なら3件目で保留)', (t) => {
-  const home = tmpHome(t, 'codex-budget-custom');
-  fs.writeFileSync(path.join(home, '.claude', 'executor-budget.json'), JSON.stringify({ codex: { unattendedPerDay: 2 }, glm: { unattendedPerDay: 20 } }));
-  fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${[1, 2].map(() => unattendedRow()).join('\n')}\n`);
-  assert.equal(run(['--force-native', '--cwd', home, '--origin', 'unattended', '実装して'], { home }).status, 75);
-});
-
-test('B: --budget で残り割当を表示し、Codex は起動しない', (t) => {
+test('B: --budget で日次件数上限なしを表示し、Codex は起動しない', (t) => {
   const home = tmpHome(t, 'codex-budget-show');
   fs.writeFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), `${[1, 2, 3].map(() => unattendedRow()).join('\n')}\n`);
   const result = run(['--budget'], { home });
   assert.equal(result.status, 0, result.stderr);
   const summary = JSON.parse(result.stdout.split('\n')[0]);
-  assert.deepEqual(summary.codex, { limit: 8, used: 3, remaining: 5 });
-  assert.equal(summary.glm.limit, 20);
+  assert.deepEqual(summary, { dailyLimit: null });
 });
 
 test('B: 不正な --origin / --kind は終了コード2', () => {
@@ -2447,7 +3027,8 @@ test('C: llm-ask は gemini → deepseek の順に失敗時フォールバック
 test('C: llm-ask が全滅しても Codex には落とさず失敗を返す', (t) => {
   const home = tmpHome(t, 'codex-kind-allfail');
   const bad = { status: 1, output: '', stderr: 'x' };
-  const result = run(['--force-native', '--cwd', home, '--kind', 'classify', '分類して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([bad, bad, bad]) } });
+  // T3 Code で classify は mistral→gemini→deepseek→groq の4継続になるため、全滅を再現するには4件必要。
+  const result = run(['--force-native', '--cwd', home, '--kind', 'classify', '分類して'], { home, env: { CODEX_DO_MOCK_RESULTS: JSON.stringify([bad, bad, bad, bad]) } });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /--kind implement/);
 });
@@ -2562,6 +3143,20 @@ test('buildUsageRow は timeoutSecs が無ければ行に生やさない（旧�
   assert.equal('timeoutSecs' in row, false);
   assert.equal(row.status, 'ok');
 });
+test('buildUsageRow は ORGIAST_JOB 相当のjobを台帳へ残す', () => {
+  const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'm', seconds: 1, job: 'messenger-watch:watch-dm' });
+  assert.equal(row.job, 'messenger-watch:watch-dm');
+});
+test('buildUsageRow は hook 由来の order を via とともに台帳へ残す', () => {
+  process.env.ORDER_VIA_HOOK = '1';
+  try {
+    const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'm', seconds: 1, order: 'order-123' });
+    assert.equal(row.order, 'order-123');
+    assert.equal(row.via, 'hook');
+  } finally {
+    delete process.env.ORDER_VIA_HOOK;
+  }
+});
 
 // 2026-10-23 実測: gemini が拒否を3回出して以後無音のまま600秒 timeout になった（打ち切り未発火3件）。
 // chunk 到着時だけの判定では再評価されないため、周期タイマーで無音停滞も打ち切る。
@@ -2664,6 +3259,126 @@ test('予算が停滞判定の閾値秒以下でも、締切時に拒否3回・�
   assert.ok(gemini.policyDenials >= 3, `拒否回数が台帳に残る: ${gemini.policyDenials}`);
   assert.equal(gemini.outChars, 0);
   assert.ok(gemini.budgetSecs <= 3, `打ち切った試行の予算: ${gemini.budgetSecs}`);
+});
+
+test('deepseek は 402/401/403 の恒久 API エラーを即時打ち切り対象にする', () => {
+  assert.equal(isBackendBillingFailure('', 'HTTP 402 Payment Required: Insufficient Balance'), true);
+  assert.equal(isBackendBillingFailure('', 'HTTP status 401 Unauthorized: invalid API key'), true);
+  assert.equal(isBackendBillingFailure('', 'HTTP 403 Forbidden'), true);
+  assert.deepEqual(shouldAdvanceToNextBackend({ status: 3, aborted: true }), { advance: true, outcome: 'blocked' });
+});
+
+test('isBackendBillingFailure は output の生成本文（403 Forbidden）を billing と誤判定しない', () => {
+  // output に「403 Forbidden を返すようにしました」のような生成本文があっても
+  // stderr が空なら false を返す。HTTP ステータス行（isHttpStatusCodeLine）経由では
+  // 「403」に HTTP/status/error 文脈が無いためマッチしない。
+  assert.equal(isBackendBillingFailure('403 Forbidden を返すようにしました', ''), false);
+  assert.equal(isBackendBillingFailure('if (!authorized) throw new Error(\'Unauthorized\')', ''), false);
+  assert.equal(isBackendBillingFailure('throw new Error(\'Unauthorized\')', ''), false);
+  assert.equal(isBackendBillingFailure('unauthorized access is denied and forbidden', ''), false);
+  assert.equal(isBackendBillingFailure('invalid api key format must be sk-...', ''), false);
+});
+
+test('isBackendBillingFailure は stderr の課金エラーを正しく検出する', () => {
+  assert.equal(isBackendBillingFailure('', 'Error: 402 Payment Required'), true);
+  assert.equal(isBackendBillingFailure('', 'insufficient balance'), true);
+  assert.equal(isBackendBillingFailure('', 'HTTP 401 Unauthorized'), true);
+  assert.equal(isBackendBillingFailure('', '403 Forbidden: API key invalid'), true);
+  assert.equal(isBackendBillingFailure('', 'invalid api key'), true);
+  assert.equal(isBackendBillingFailure('', 'your prepayment credits are depleted'), true);
+  assert.equal(isBackendBillingFailure('', 'payment required for this request'), true);
+});
+
+test('deepseek first-output watchdog は無出力の閾値到達時に打ち切る', () => {
+  assert.equal(deepseekFirstOutputTimeoutSecs({ CODEX_DO_DEEPSEEK_FIRST_OUTPUT_TIMEOUT_SECS: '0.05' }), 0.05);
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, timeoutSecs: 60 }), true);
+});
+
+test('deepseek first-output watchdog は正常な出力があれば打ち切らない', () => {
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 1, timeoutSecs: 60 }), false);
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 59.9, outputChars: 0, timeoutSecs: 60 }), false);
+});
+
+test('isProgressStderrChars は空文字列・非文字列に 0 を返す', () => {
+  assert.equal(isProgressStderrChars(''), 0);
+  assert.equal(isProgressStderrChars(undefined), 0);
+  assert.equal(isProgressStderrChars(null), 0);
+});
+
+test('isProgressStderrChars は既知の警告行を進捗に数えない', () => {
+  const warningLines = [
+    'DeprecationWarning: Some feature is deprecated',
+    'ExperimentalWarning: The node:xxx module is experimental',
+    'Warning: using --strict mode is not recommended',
+    '(Use `node --trace-deprecation ... to show where the warning was thrown)',
+    'something before [claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash"}',
+    'Warning: xxxxx',
+  ];
+  for (const line of warningLines) {
+    assert.equal(isProgressStderrChars(line), 0, `警告行を進捗に数えない: ${line}`);
+  }
+});
+
+test('isProgressStderrChars は (node:NNNN) 形式の警告行を進捗に数えない', () => {
+  const nodeWarningLines = [
+    '(node:24560) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.',
+    '(node:1234) ExperimentalWarning: The Fetch API is an experimental feature.',
+    '(node:99) Warning: Something',
+  ];
+  for (const line of nodeWarningLines) {
+    assert.equal(isProgressStderrChars(line), 0, `Node 警告行を進捗に数えない: ${line}`);
+  }
+});
+
+test('isProgressStderrChars は Node 警告5行すべてをまとめて 0 と判定する', () => {
+  const allNodeWarnings = [
+    '(node:24560) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true',
+    '(node:1234) ExperimentalWarning: The Fetch API is an experimental feature.',
+    '(node:99) Warning: Something',
+    '(Use `node --trace-deprecation ...` to show where the warning was created)',
+    '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash","query_source":"sdk"}',
+  ].join('\n');
+  assert.equal(isProgressStderrChars(allNodeWarnings), 0);
+});
+
+test('isProgressStderrChars は Node 警告行と実出力が混在すると実出力の字数だけ返す', () => {
+  const mixed = [
+    '(node:24560) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true',
+    'real output line here',
+    '(node:99) Warning: Something',
+    'another real line for progress',
+  ].join('\n');
+  // real output line here (21 chars) + another real line for progress (30 chars) = 51
+  assert.equal(isProgressStderrChars(mixed), 51);
+});
+
+test('isProgressStderrChars は複数行混在で警告行だけ除外する', () => {
+  const mixed = 'DeprecationWarning: old api\nreal output line\n(Use `node --trace-deprecation ...)\nanother real line';
+  // real output line (16 chars) + another real line (17 chars) = 33
+  assert.equal(isProgressStderrChars(mixed), 33);
+});
+
+test('isProgressStderrChars は警告のみの複数行に 0 を返す', () => {
+  const allWarnings = 'DeprecationWarning: x\n[claude-code:unrecognized_model] deepseek\nWarning: y\n(Use `node --trace-deprecation ...)';
+  assert.equal(isProgressStderrChars(allWarnings), 0);
+});
+
+test('isProgressStderrChars は通常の stderr を全文字数進捗として数える', () => {
+  assert.equal(isProgressStderrChars('normal error message'), 20);
+  assert.equal(isProgressStderrChars('line1\nline2\n'), 10);  // newlines excluded, 5+5
+});
+
+test('isProgressStderrChars は空行のみの入力を進捗に数えない', () => {
+  assert.equal(isProgressStderrChars('\n\n\r\n'), 0);
+});
+
+test('shouldAbortFirstOutputStall は stderrProgressChars が 0 で無出力なら打ち切る', () => {
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, stderrChars: 0, timeoutSecs: 60 }), true);
+});
+
+test('shouldAbortFirstOutputStall は stderrProgressChars が 1以上なら打ち切らない', () => {
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, stderrChars: 1, timeoutSecs: 60 }), false);
+  assert.equal(shouldAbortFirstOutputStall({ elapsedSecs: 60, outputChars: 0, stderrChars: 50, timeoutSecs: 60 }), false);
 });
 
 test('ポリシー停滞の打ち切りは出力400字以上・拒否3回未満・無効化指定では発火しない', () => {
@@ -2914,9 +3629,52 @@ test('cheap-first validation: actual changes succeed; invalid output fails even 
   }
   assert.equal(check('[claude-code:unrecognized_model] {}'), 'unrecognized_model');
   assert.equal(check('done', { result: { output: 'done', stderr: '[claude-code:unrecognized_model]' } }), 'unrecognized_model');
+  // 警告行＋OK＋status 0 → 失敗ではない
+  assert.equal(check('OK', { result: { output: '[claude-code:unrecognized_model] {"model":"x"}\nOK', stderr: '', status: 0 } }), '');
+  // 警告行のみ＋status 0 → 'unrecognized_model'（空出力）
+  assert.equal(cheapFirstFailureReason({ kind: 'implement', treeChanged: true, result: { output: '[claude-code:unrecognized_model] {}', stderr: '', status: 0 } }), 'unrecognized_model');
+  // 警告行＋出力あり＋status 1 → 'unrecognized_model'
+  assert.equal(check('done', { result: { output: 'done', stderr: '[claude-code:unrecognized_model]', status: 1 } }), 'unrecognized_model');
+  assert.equal(check('Hook blocked: syntax error near unexpected token `('), 'hook_blocked');
+  assert.equal(check('PreToolUse フックで拒否され、ツールを実行できませんでした'), 'hook_blocked');
 });
 
-for (const output of ['', '\uFFFD\uFFFD', '[claude-code:unrecognized_model] {}']) {
+test('cursor-default: Hook blocked を成功扱いせず Codex へフォールバックする', () => {
+  const home = workDir();
+  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', '原因を調査して'], {
+    home,
+    env: {
+      ...cursorAgentOnPathEnv(),
+      CODEX_DO_ENABLE_CURSOR_AGENT: '1', CODEX_DO_SKIP_CURSOR_AGENT: '0', CURSOR_API_KEY: 'cursor-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([
+        { status: 0, output: 'Hook blocked: syntax error near unexpected token `(' },
+        { status: 0, output: 'Codex completed.' },
+      ]),
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /cursor-agent failed validation \(hook_blocked\)/);
+  assert.match(result.stderr, /cursor-agent が失敗したため従来の経路へ進みます/);
+  assert.match(result.stdout, /executor=codex/);
+  assert.equal(readLedger(home).at(-1).provider, 'codex');
+});
+
+test('cursor-default: lane: codex は cursor-agent を起動しない', () => {
+  const home = workDir();
+  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', 'lane: codex\n原因を調査して'], {
+    home,
+    env: {
+      ...cursorAgentOnPathEnv(),
+      CODEX_DO_ENABLE_CURSOR_AGENT: '1', CODEX_DO_SKIP_CURSOR_AGENT: '0', CURSOR_API_KEY: 'cursor-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 0, output: 'Codex completed.' }]),
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout + result.stderr, /cursor-default/);
+  assert.match(result.stdout, /executor=codex/);
+});
+
+for (const output of ['', '\uFFFD\uFFFD']) {
   test('cheap-first: invalid output ' + JSON.stringify(output) + ' starts Codex', () => {
     const home = workDir();
     const result = run(['--force-native', '--cwd', home, '--kind', 'implement', 'implement feature'], {
@@ -2932,6 +3690,46 @@ for (const output of ['', '\uFFFD\uFFFD', '[claude-code:unrecognized_model] {}']
     assert.doesNotMatch(result.stderr, /代替 AI が成功したため/);
   });
 }
+
+test('cheap-first: unrecognized_model warning + "OK" + status 0 は次レーンに進まない', () => {
+  const home = workDir();
+  const init = spawnSync('git', ['init', home], { encoding: 'utf8' });
+  assert.equal(init.status, 0, init.stderr);
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.local.json'), JSON.stringify(['gemini-cli']));
+  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', 'implement feature'], {
+    home, env: {
+      ...fakeGeminiEnv(`
+        import { writeFileSync } from 'node:fs';
+        writeFileSync('feature.txt', 'implemented');
+        console.error('[claude-code:unrecognized_model] {"model":"test-model"}');
+        console.log('OK');
+      `),
+      CODEX_DO_CHEAP_FIRST: '1', GEMINI_API_KEY: 'gemini-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([{ real: true }]),
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /代替 AI が成功したため/);
+  assert.doesNotMatch(result.stdout, /executor=codex/);
+});
+
+test('cheap-first: unrecognized_model warning + 回答あり + status 1 は失敗', () => {
+  const home = workDir();
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.local.json'), JSON.stringify(['cheap-code:deepseek']));
+  const result = run(['--force-native', '--cwd', home, '--kind', 'implement', 'implement feature'], {
+    home, env: {
+      CODEX_DO_CHEAP_FIRST: '1', GEMINI_API_KEY: '', OPENROUTER_API_KEY: 'sk-test',
+      CODEX_DO_MOCK_RESULTS: JSON.stringify([
+        { status: 1, output: 'OK', stderr: '[claude-code:unrecognized_model] {"model":"deepseek/deepseek-v4-flash"}' },
+        { status: 0, output: 'Codex completed.' },
+      ]),
+    },
+  });
+  assert.match(result.stderr, /cheap-code:deepseek はモデル非対応/);
+  assert.match(result.stdout, /executor=codex/);
+});
 
 test('cheap-first enabled: investigate succeeds with zero changed files', () => {
   const home = workDir();
@@ -2972,4 +3770,408 @@ test('cheap-first validation observes actual unstaged, staged and committed edit
   assert.equal(validate(), '');
   git('commit', '-m', 'implementation');
   assert.equal(validate(), '');
+});
+
+test('resolveFallbackBackends は空配列と none を従来順に戻さず、local を共有ファイルより優先する', () => {
+  withEnvKeysCleared(() => {
+    const dir = makeHomeWithEnv({
+      'openrouter.env': 'OPENROUTER_API_KEY=sk-or-1\n',
+      'zai.env': 'ZAI_API_KEY=sk-zai-1\n',
+      'gemini.env': 'GEMINI_API_KEY=sk-gemini-1\n',
+      'codex-fallback-order.json': JSON.stringify(['gemini-cli', 'cheap-code:deepseek']),
+    });
+    fs.writeFileSync(path.join(dir, '.claude', 'codex-fallback-order.json'), '[]\n');
+    assert.deepEqual(resolveFallbackBackends(dir, { executableAvailable: () => true }), []);
+    fs.writeFileSync(path.join(dir, '.claude', 'codex-fallback-order.json'), '"none"\n');
+    assert.deepEqual(resolveFallbackBackends(dir, { executableAvailable: () => true }), []);
+    fs.writeFileSync(path.join(dir, '.claude', 'codex-fallback-order.json'), JSON.stringify(['none']));
+    assert.deepEqual(resolveFallbackBackends(dir, { executableAvailable: () => true }), []);
+    fs.writeFileSync(path.join(dir, '.claude', 'codex-fallback-order.json'), JSON.stringify(['gemini-cli']));
+    fs.writeFileSync(path.join(dir, '.claude', 'codex-fallback-order.local.json'), JSON.stringify(['qwen', 'cheap-code:deepseek', 'cheap-code:glm', 'openrouter-free']));
+    const local = resolveFallbackBackends(dir, { executableAvailable: () => true });
+    assert.deepEqual(local.map((b) => b.name), ['deepseek', 'cheap-code:deepseek', 'cheap-code:glm', 'openrouter-free']);
+    assert.equal(local.some((b) => b.name === 'gemini-cli'), false);
+  });
+});
+
+test('openrouter-free は summarize/classify のみ、implement は openrouter-code に替える', () => {
+  withEnvKeysCleared(() => {
+    const dir = makeHomeWithEnv({
+      'openrouter.env': 'OPENROUTER_API_KEY=sk-or-1\n',
+      'codex-fallback-order.json': JSON.stringify(['openrouter-free', 'cheap-code:deepseek']),
+    });
+    const options = { executableAvailable: () => true, env: { CODEX_DO_SKIP_CURSOR_AGENT: '1' } };
+    assert.deepEqual(resolveFallbackBackends(dir, { ...options, taskKind: 'summarize' }).map((b) => b.name), ['openrouter-free', 'cheap-code:deepseek']);
+    assert.deepEqual(resolveFallbackBackends(dir, { ...options, taskKind: 'classify' }).map((b) => b.name), ['openrouter-free', 'cheap-code:deepseek']);
+    const paid = resolveFallbackBackends(dir, { ...options, taskKind: 'implement', env: { ...options.env, CODEX_DO_PAID_CODE_MODEL: 'qwen/qwen3-coder-custom' } });
+    assert.equal(paid[0].name, 'openrouter-code');
+    assert.equal(paid[0].model, 'qwen/qwen3-coder-custom');
+    assert.equal(paid.some((b) => b.name === 'openrouter-free'), false);
+    const verify = resolveFallbackBackends(dir, { ...options, taskKind: 'verify' });
+    assert.equal(verify[0].name, 'openrouter-code');
+    assert.equal(verify[0].model, 'qwen/qwen3-coder');
+  });
+});
+
+test('lanes-disabled は openrouter-free と cheap-code:* も候補から外す', () => {
+  withEnvKeysCleared(() => {
+    const dir = makeHomeWithEnv({
+      'openrouter.env': 'OPENROUTER_API_KEY=sk-or-1\n',
+      'zai.env': 'ZAI_API_KEY=sk-zai-1\n',
+      'gemini.env': 'GEMINI_API_KEY=sk-gemini-1\n',
+      'codex-fallback-order.json': JSON.stringify(['openrouter-free', 'cheap-code:glm', 'cheap-code:deepseek', 'gemini-cli']),
+      'lanes-disabled.json': JSON.stringify({ openrouter: { until: Date.now() + 1000, reason: 'failure_rate' }, 'cheap-code:glm': { until: Date.now() + 1000, reason: 'quality_validation' } }),
+    });
+    const names = resolveFallbackBackends(dir, { executableAvailable: () => true, taskKind: 'summarize', env: { CODEX_DO_SKIP_CURSOR_AGENT: '1' } }).map((b) => b.name);
+    assert.deepEqual(names, ['cheap-code:deepseek', 'gemini-cli']);
+  });
+});
+
+test('CODEX_DO_NO_FALLBACK=1 は --no-fallback と同じく代替へ進まない', () => {
+  const mockResults = [
+    { status: 1, output: "You've hit your usage limit. Please try again later.", stderr: '' },
+  ];
+  const result = run(['--force-native', '--cwd', workDir(), '指示内容'], {
+    env: { CODEX_DO_MOCK_RESULTS: JSON.stringify(mockResults), CODEX_DO_NO_FALLBACK: '1' },
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /--no-fallback is specified/);
+  assert.doesNotMatch(result.stderr, /Falling back/);
+});
+
+test('openrouter-code は空差分・構文エラー・関連テスト失敗で品質不合格になる', () => {
+  assert.equal(assessFallbackQuality({ backendName: 'openrouter-code', taskKind: 'implement', diffText: '', output: 'done', cwd: '/tmp' }), 'empty_diff');
+  assert.equal(assessFallbackQuality({ backendName: 'openrouter-free', taskKind: 'summarize', diffText: '', output: '', cwd: '/tmp' }), 'empty_output');
+  assert.equal(assessFallbackQuality({ backendName: 'cheap-code:deepseek', taskKind: 'implement', diffText: '', output: '', cwd: '/tmp' }), '');
+  const spawnImpl = (cmd, args) => {
+    if (cmd === 'git' && args.includes('--name-only')) return { status: 0, stdout: 'tools/a.mjs\n' };
+    if (cmd === 'git') return { status: 0, stdout: '' };
+    if (args[0] === '--check') return { status: 1, stdout: '' };
+    return { status: 0, stdout: '' };
+  };
+  assert.equal(assessFallbackQuality({
+    backendName: 'openrouter-free', taskKind: 'summarize', diffText: ' a.mjs | 1 +\n', output: '要約', cwd: '/work',
+    spawnImpl, existsImpl: (file) => String(file).endsWith('a.mjs'),
+  }), 'syntax');
+  const testsFail = (cmd, args) => {
+    if (cmd === 'git' && args.includes('--name-only')) return { status: 0, stdout: 'a.mjs\n' };
+    if (cmd === 'git') return { status: 0, stdout: '' };
+    if (args[0] === '--check') return { status: 0, stdout: '' };
+    if (args[0] === '--test') return { status: 1, stdout: '' };
+    return { status: 0, stdout: '' };
+  };
+  assert.equal(assessFallbackQuality({
+    backendName: 'openrouter-code', taskKind: 'verify', diffText: ' a.mjs | 1 +\n', output: '実装', cwd: '/work',
+    spawnImpl: testsFail, existsImpl: (file) => /a\.mjs$|a\.test\.mjs$/.test(String(file)),
+  }), 'tests');
+});
+
+test('Gemini budget stop excludes CLI even as the only fallback, a new month restores it', async ({ mock }) => {
+  const home = workDir();
+  const dir = path.join(home, '.claude');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'gemini.env'), 'GEMINI_API_KEY=test-budget-key\n');
+  const logs = [];
+  const options = { executableAvailable: () => true, log: (line) => logs.push(line) };
+  fs.writeFileSync(path.join(dir, 'codex-fallback-order.json'), JSON.stringify(['gemini-cli']));
+  fs.writeFileSync(path.join(dir, 'gemini-budget.json'), JSON.stringify({ budgetJpy: 100, usdJpy: 1 }));
+  const now = new Date('2026-11-18T00:00:00Z');
+  mock.method(Date, 'now', () => now.getTime());
+  fs.writeFileSync(path.join(dir, 'executor-usage.jsonl'), JSON.stringify({ provider: 'gemini', t: now.toISOString(), usd: 90 }) + '\n');
+  const status = await runGeminiBudgetGuard({ home, now, notifyImpl: async () => ({ delivered: 'dm' }) });
+  assert.equal(status.level, 'stop', JSON.stringify(status));
+  fs.writeFileSync(path.join(dir, 'provider-cooldown.json'), '{}');
+  assert.ok(!resolveFallbackBackends(home, options).some(b => b.name === 'gemini-cli'));
+  assert.deepEqual(logs, ['[codex-do] Gemini 予算ガードが level=stop（今月 $90.00）のため gemini-cli を候補から外します']);
+  mock.method(Date, 'now', () => Date.parse('2026-12-01T00:00:00+09:00'));
+  assert.ok(resolveFallbackBackends(home, options).some(b => b.name === 'gemini-cli'));
+});
+
+
+test('Gemini 予算の warn と判定例外では CLI が候補に残る', () => {
+  const home = workDir();
+  const dir = path.join(home, '.claude');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'gemini.env'), 'GEMINI_API_KEY=test-budget-key\n');
+  const logs = [];
+  const options = { executableAvailable: () => true, log: (line) => logs.push(line) };
+  const hasGemini = (readBudget) => resolveFallbackBackends(home, { ...options, readBudget })
+    .some((backend) => backend.name === 'gemini-cli');
+  assert.ok(hasGemini(() => ({ level: 'warn', spentUsd: 80 })));
+  assert.deepEqual(logs, []);
+  assert.ok(hasGemini(() => { throw new Error('設定が不正'); }));
+  assert.deepEqual(logs, ['[codex-do] Gemini 予算ガードの判定に失敗したため gemini-cli は候補に残します: 設定が不正']);
+});
+
+test('Gemini キーが無いと予算を判定しない', ({ mock }) => {
+  const env = { ...process.env };
+  delete env.GEMINI_API_KEY;
+  mock.property(process, 'env', env);
+  const readBudget = mock.fn();
+  const backends = resolveFallbackBackends(workDir(), { readBudget });
+  assert.ok(!backends.some((backend) => backend.name === 'gemini-cli'));
+  assert.equal(readBudget.mock.callCount(), 0);
+});
+
+test('Gemini CLI は cwd ごとに6時間で2回まで起動できる', () => {
+  const home = workDir();
+  const dir = path.join(home, '.claude');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'gemini.env'), 'GEMINI_API_KEY=test-budget-key\n');
+  const logs = [];
+  const cwd = home;
+  const now = Date.parse('2026-11-18T00:00:00Z');
+  const log = (line) => logs.push(line);
+  const options = { executableAvailable: () => true, cwd, now, log };
+  const hasGemini = (overrides = {}) => resolveFallbackBackends(home, { ...options, ...overrides })
+    .some((backend) => backend.name === 'gemini-cli');
+  assert.ok(hasGemini());
+  assert.ok(reserveGeminiLaunch(home, { cwd, now, log }));
+  assert.ok(hasGemini());
+  assert.ok(reserveGeminiLaunch(home, { cwd, now, log }));
+  assert.equal(hasGemini(), false);
+  assert.match(logs[0], /同一 cwd で6時間に2回起動済み/);
+  assert.equal(reserveGeminiLaunch(home, { cwd, now, log }), false);
+  assert.ok(hasGemini({ cwd: dir }));
+
+  const later = now + 6 * 60 * 60 * 1000;
+  assert.ok(hasGemini({ now: later }));
+  assert.ok(reserveGeminiLaunch(home, { cwd, now: later, log }));
+  const history = JSON.parse(fs.readFileSync(path.join(dir, 'codex-do-gemini-launches.json'), 'utf8'));
+  assert.deepEqual(history.map(({ at }) => at), [later]);
+});
+
+test('findCursorAgentCommand は PATH 上の cursor-agent を優先し、無ければ Windows の既定ディレクトリを見る', () => {
+  const found = findCursorAgentCommand({ executableAvailable: (cmd) => cmd === 'cursor-agent' });
+  assert.equal(found, 'cursor-agent');
+  const viaAgent = findCursorAgentCommand({ executableAvailable: (cmd) => cmd === 'agent' });
+  assert.equal(viaAgent, 'agent');
+  const dir = path.join(os.tmpdir(), 'cursor-agent-wellknown-' + Date.now());
+  const agentCmd = path.join(dir, 'cursor-agent', 'agent.cmd');
+  fs.mkdirSync(path.dirname(agentCmd), { recursive: true });
+  fs.writeFileSync(agentCmd, 'rem');
+  try {
+    const wellKnown = findCursorAgentCommand({
+      executableAvailable: () => false,
+      platform: 'win32',
+      env: { LOCALAPPDATA: dir },
+      existsImpl: (p) => p === agentCmd,
+    });
+    assert.equal(wellKnown, agentCmd);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('isCursorAgentLoggedIn はフラグ・CURSOR_API_KEY・認証ファイルの有無だけを見ます（値は読まない）', () => {
+  assert.equal(isCursorAgentLoggedIn('/tmp', { cursorAgentLoggedIn: true }), true);
+  assert.equal(isCursorAgentLoggedIn('/tmp', { cursorAgentLoggedIn: false, env: { CURSOR_API_KEY: 'x' } }), false);
+  assert.equal(isCursorAgentLoggedIn('/tmp', { env: { CURSOR_API_KEY: 'x' } }), true);
+  const home = path.join(os.tmpdir(), 'cursor-auth-' + Date.now());
+  const auth = path.join(home, '.cursor', 'cli-config.json');
+  fs.mkdirSync(path.dirname(auth), { recursive: true });
+  fs.writeFileSync(auth, 'present');
+  try {
+    assert.equal(isCursorAgentLoggedIn(home, { env: {} }), true);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+  assert.equal(isCursorAgentLoggedIn('/no-such-cursor-home', { env: {} }), false);
+});
+
+test('resolveFallbackBackends は既定で cursor-agent を候補に入れない', () => {
+  const dir = makeHomeWithEnv({ 'openrouter.env': 'OPENROUTER_API_KEY=sk-or-1\n' });
+  const options = { executableAvailable: () => true, cursorAgentLoggedIn: true, env: {} };
+  for (const taskKind of ['implement', 'verify', 'investigate', 'summarize', 'classify']) {
+    assert.ok(!resolveFallbackBackends(dir, { ...options, taskKind }).map((b) => b.name).includes('cursor-agent'), taskKind);
+  }
+  assert.ok(resolveFallbackBackends(dir, { ...options, taskKind: 'implement' }).some((b) => b.name === 'openrouter-code'));
+});
+
+test('resolveFallbackBackends は明示オプトイン時だけ cursor-agent を先頭に置く', () => {
+  const dir = makeHomeWithEnv({ 'openrouter.env': 'OPENROUTER_API_KEY=sk-or-1\n' });
+  const options = { executableAvailable: () => true, cursorAgentLoggedIn: true, env: { CODEX_DO_ENABLE_CURSOR_AGENT: '1' } };
+  for (const taskKind of ['summarize', 'classify', 'investigate']) {
+    const names = resolveFallbackBackends(dir, { ...options, taskKind }).map((b) => b.name);
+    assert.equal(names[0], 'cursor-agent', taskKind);
+  }
+});
+
+test('resolveFallbackBackends は未ログインや CLI 無しでは cursor-agent を使わない（従来順）', () => {
+  const dir = makeHomeWithEnv({ 'openrouter.env': 'OPENROUTER_API_KEY=sk-or-1\n' });
+  const unsigned = resolveFallbackBackends(dir, { executableAvailable: () => true, taskKind: 'implement', env: {} }).map((b) => b.name);
+  assert.ok(!unsigned.includes('cursor-agent'));
+  assert.deepEqual(unsigned, ['cheap-code:deepseek', 'openrouter-code']);
+  const noCli = resolveFallbackBackends(dir, {
+    executableAvailable: (cmd) => cmd !== 'cursor-agent' && cmd !== 'agent',
+    cursorAgentLoggedIn: true,
+    taskKind: 'implement',
+    env: {},
+    existsImpl: () => false,
+  }).map((b) => b.name);
+  assert.ok(!noCli.includes('cursor-agent'));
+  const summarized = resolveFallbackBackends(dir, { executableAvailable: () => true, cursorAgentLoggedIn: true, taskKind: 'summarize', env: { CODEX_DO_SKIP_CURSOR_AGENT: '1' } }).map((b) => b.name);
+  assert.ok(!summarized.includes('cursor-agent'));
+});
+
+test('resolveFallbackBackends は local.json に cursor-agent があっても既定では起動候補から外す', () => {
+  const dir = makeHomeWithEnv({ 'openrouter.env': 'OPENROUTER_API_KEY=sk-or-1\n' });
+  const claude = path.join(dir, '.claude');
+  fs.mkdirSync(claude, { recursive: true });
+  const options = { executableAvailable: () => true, cursorAgentLoggedIn: true, taskKind: 'implement', env: {} };
+  fs.writeFileSync(path.join(claude, 'codex-fallback-order.json'), JSON.stringify(['cheap-code:deepseek', 'openrouter-code']) + '\n');
+  assert.deepEqual(resolveFallbackBackends(dir, options).map((b) => b.name), ['cheap-code:deepseek', 'openrouter-code']);
+  fs.writeFileSync(path.join(claude, 'codex-fallback-order.local.json'), JSON.stringify(['cheap-code:deepseek', 'openrouter-code']) + '\n');
+  assert.deepEqual(resolveFallbackBackends(dir, options).map((b) => b.name), ['cheap-code:deepseek', 'openrouter-code']);
+  assert.deepEqual(resolveFallbackBackends(dir, { ...options, env: { CODEX_DO_SKIP_CURSOR_AGENT: '1' } }).map((b) => b.name), ['cheap-code:deepseek', 'openrouter-code']);
+});
+
+test('buildCursorAgentArgs は非対話の -p --force --trust と workspace を付ける', () => {
+  assert.deepEqual(buildCursorAgentArgs({ workspace: 'C:/work' }), ['-p', '--force', '--trust', '--workspace', 'C:/work']);
+});
+
+test('backendSpecificTimeoutSecs は cursor-agent に実装・調べ物・要約 1800 秒、分類は 600 秒', () => {
+  assert.equal(backendSpecificTimeoutSecs('cursor-agent', {}, { kind: 'implement' }), 1800);
+  assert.equal(backendSpecificTimeoutSecs('cursor-agent', {}, { kind: 'verify' }), 1800);
+  assert.equal(backendSpecificTimeoutSecs('cursor-agent', {}, { kind: 'investigate' }), 1800);
+  assert.equal(backendSpecificTimeoutSecs('cursor-agent', {}, { kind: 'summarize' }), 1800);
+  assert.equal(backendSpecificTimeoutSecs('cursor-agent', {}, { kind: 'classify' }), 600);
+  assert.equal(backendSpecificTimeoutSecs('cursor-agent', {}), 600);
+  assert.equal(backendSpecificTimeoutSecs('cursor-agent', { CODEX_DO_CURSOR_TIMEOUT_SECS: '2400' }, { kind: 'implement' }), 2400);
+});
+
+test('chainBackendBudgetSecs は cursor-agent implement で 900 秒キャップを使わず 1800 秒まで与える', () => {
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'cursor-agent', kind: 'implement' }), 1800);
+  assert.equal(chainBackendBudgetSecs(1800, 200, {}, { backendName: 'cursor-agent', kind: 'implement' }), 1600);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}, { backendName: 'cheap-code:deepseek', kind: 'implement' }), 180);
+  assert.equal(chainBackendBudgetSecs(1800, 0, {}), 900);
+});
+
+test('isCursorAgentLoggedIn は ~/.claude/cursor.env の CURSOR_API_KEY でもログイン済みとみなす（値は出さない）', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cursor-env-login-'));
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'cursor.env'), 'CURSOR_API_KEY=test-cursor-key-not-used\n', 'utf8');
+  assert.equal(isCursorAgentLoggedIn(home, { env: {} }), true);
+  assert.equal(isCursorAgentLoggedIn(home + '-missing', { env: {} }), false);
+});
+
+test('findCursorAgentCommand は Windows では公式 CLI を ~/.claude/bin ラッパーより優先する', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cursor-wrapper-home-'));
+  const wrapper = path.join(home, '.claude', 'bin', process.platform === 'win32' ? 'cursor-agent.cmd' : 'cursor-agent');
+  fs.mkdirSync(path.dirname(wrapper), { recursive: true });
+  fs.writeFileSync(wrapper, 'rem wrapper\n', 'utf8');
+  const official = path.join(home, 'AppData', 'Local', 'cursor-agent', 'cursor-agent.cmd');
+  if (process.platform === 'win32') {
+    fs.mkdirSync(path.dirname(official), { recursive: true });
+    fs.writeFileSync(official, 'rem official\n', 'utf8');
+  }
+  const found = findCursorAgentCommand({
+    homeDir: home,
+    executableAvailable: (cmd) => cmd === 'cursor-agent',
+    existsImpl: (p) => p === wrapper || fs.existsSync(p),
+    platform: process.platform,
+    env: process.platform === 'win32' ? { LOCALAPPDATA: path.join(home, 'AppData', 'Local') } : {},
+  });
+  if (process.platform === 'win32') {
+    assert.equal(found, official);
+  } else {
+    assert.equal(found, wrapper);
+  }
+});
+
+test('cursorAgentChildEnv は Windows で Claude user hooks を読まない専用 home を渡す', () => {
+  const made = [];
+  const env = cursorAgentChildEnv(os.tmpdir(), { USERPROFILE: 'real-home', HOME: 'real-home', CURSOR_API_KEY: 'present' }, {
+    mkdirImpl: (dir, options) => made.push([dir, options]),
+  });
+  if (process.platform === 'win32') {
+    assert.match(env.USERPROFILE, /codex-do-cursor-agent-home$/);
+    assert.equal(env.HOME, env.USERPROFILE);
+    assert.deepEqual(made, [[env.USERPROFILE, { recursive: true }]]);
+  } else {
+    assert.equal(env.USERPROFILE, 'real-home');
+    assert.equal(env.HOME, 'real-home');
+    assert.deepEqual(made, []);
+  }
+  assert.equal(env.CURSOR_API_KEY, 'present');
+});
+
+test('readCodexFallbackOrder は UTF-8 BOM 付きの順序ファイルを読める', () => {
+  const dir = makeHomeWithEnv({});
+  const claude = path.join(dir, '.claude');
+  fs.mkdirSync(claude, { recursive: true });
+  fs.writeFileSync(path.join(claude, 'codex-fallback-order.json'), '\uFEFF' + JSON.stringify(['cursor-agent', 'qwen']) + '\n');
+  assert.deepEqual(readCodexFallbackOrder(dir), ['cursor-agent', 'qwen']);
+});
+
+test('executor ledger labels implementation and PONG/ok probes separately', () => {
+  for (const promptText of ['Reply with exactly: PONG', 'Reply with exactly: ok', 'Reply with exactly: PONG. Do not modify any files.']) {
+    const row = buildUsageRow({ result: { status: 0, outputChars: 4 }, model: 'test', seconds: 1, kind: 'implement', promptText });
+    assert.equal(row.category, 'health_probe'); assert.equal(row.caller, 'codex-do');
+    assert.ok(row.categorySource);
+  }
+  assert.equal(buildUsageRow({ result: { status: 0 }, model: 'test', seconds: 1, kind: 'implement', promptText: 'Implement feature' }).category, 'implement');
+});
+
+import { decideProbe, recordProbeResult } from './lib/health-probe-budget.mjs';
+test('Codex health probes share and refuse without executing or refreshing last.at', () => {
+  const home = workDir(), file = path.join(home, '.claude', 'health-probe-budget.json');
+  const at = new Date().getTime() - 60000;
+  recordProbeResult({ provider: 'codex', file, now: at, ok: true, text: 'PONG' });
+  const env = { ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_SHARE_MIN: '120', ORGIAST_HEALTH_PROBE_DAILY_CAP: '1', CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'MUST_NOT_EXECUTE' }]) };
+  const args = ['--force-native', '--cwd', home, '--model', 'sol', '--no-fallback', '--kind', 'verify', 'Reply with exactly: PONG'];
+  const shared = run(args, { home, env });
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.match(shared.stdout, /PONG/);
+  assert.doesNotMatch(shared.stdout, /MUST_NOT_EXECUTE/);
+  assert.match(shared.stderr, /\[probe-shared\]/);
+  assert.equal(JSON.parse(fs.readFileSync(file)).last.codex.at, at);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+  recordProbeResult({ provider: 'codex', file, now: at, ok: false, error: 'cached failure' });
+  assert.equal(run(args, { home, env }).status, 1);
+  decideProbe({ provider: 'codex', file, now: new Date().getTime(), env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  const refused = run(args, { home, env: { ...env, ORGIAST_HEALTH_PROBE_CYCLE: '1' } });
+  assert.equal(refused.status, 75, refused.stderr);
+  assert.match(refused.stderr, /\[probe-budget\]/);
+  assert.doesNotMatch(refused.stdout, /MUST_NOT_EXECUTE/);
+});
+
+test('Codex cheap-first direct backend shares its probe and child budget exit propagates', () => {
+  const home = workDir(), file = path.join(home, '.claude', 'health-probe-budget.json');
+  recordProbeResult({ provider: 'gemini', file, now: new Date().getTime(), ok: true, text: 'PONG' });
+  fs.writeFileSync(path.join(home, '.claude', 'codex-fallback-order.json'), JSON.stringify(['gemini-cli']));
+  const shared = run(['--cwd', home, '--kind', 'implement', 'Reply with exactly: PONG'], { home, env: {
+    ...geminiOnPathEnv(), ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_SHARE_MIN: '120', CODEX_DO_CHEAP_FIRST: '1', GEMINI_API_KEY: 'test-only', CODEX_DO_MOCK_RESULTS: JSON.stringify([{ output: 'MUST_NOT_EXECUTE' }]),
+  } });
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.match(shared.stderr, /\[probe-shared\] gemini/);
+  assert.doesNotMatch(shared.stdout, /MUST_NOT_EXECUTE/);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+
+  const childHome = workDir();
+  fs.mkdirSync(path.join(childHome, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(childHome, '.claude', 'codex-fallback-order.json'), JSON.stringify(['cheap-code:glm']));
+  const refused = run(['--cwd', childHome, '--kind', 'implement', 'Reply with exactly: PONG'], { home: childHome, env: {
+    ORGIAST_LLM_CATEGORY: 'health_probe', CODEX_DO_CHEAP_FIRST: '1', ZAI_API_KEY: 'test-only', CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 75, stderr: '[probe-budget] capped' }]),
+  } });
+  assert.equal(refused.status, 75, refused.stderr);
+  assert.equal(fs.existsSync(path.join(childHome, '.claude', 'executor-usage.jsonl')), false);
+});
+
+test('failed Codex health probe is attempted once and its real failure stays in the ledger', () => {
+  const home = workDir();
+  const result = run(['--force-native', '--cwd', home, '--model', 'sol', '--no-fallback', '--kind', 'verify', 'Reply with exactly: PONG'], { home, env: {
+    ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_HEALTH_PROBE_CYCLE: '0', ORGIAST_HEALTH_PROBE_DAILY_CAP: '100',
+    CODEX_DO_MOCK_RESULTS: JSON.stringify([{ status: 1, stderr: 'mock probe failure' }, { status: 0, output: 'MUST_NOT_RETRY' }]),
+  } });
+  assert.equal(result.status, 1, result.stderr);
+  assert.doesNotMatch(result.stdout, /MUST_NOT_RETRY/);
+  const budget = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'health-probe-budget.json')));
+  assert.equal(budget.count, 1);
+  assert.equal(budget.shared, 0);
+  assert.equal(budget.last.codex.ok, false);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].category, 'health_probe');
+  assert.equal(rows[0].status, 'error');
 });

@@ -91,7 +91,7 @@ export function saveSnapshot(file, { base = BASE, dryRun = false } = {}) {
 export async function restoreSnapshot(file, { base = BASE, codeCli, spawn = spawnSync, wait = sleep, now = Date.now } = {}) {
   const snapshot = readJson(file);
   if (snapshot.version !== 1 || !Array.isArray(snapshot.sessions)) throw Error('Invalid reload snapshot');
-  const cli = codeCli || resolveCodeCli();
+  const cli = codeCli || (snapshot.sessions.length ? resolveCodeCli() : null);
   const connected = [];
   const failed = [];
 

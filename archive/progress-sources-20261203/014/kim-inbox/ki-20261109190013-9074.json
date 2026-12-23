@@ -1,0 +1,35 @@
+{
+  "id": "ki-20261109190013-9074",
+  "createdAt": "2026-11-09T19:00:13.442Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:2ececb9e-a58f04fb-5ff2acc9-d56319d1-f8c97852-851c1eb5-2cb6d794-e93c3df3",
+  "repeatCount": 1,
+  "lastAt": "2026-11-12T23:30:08.282Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "DELL",
+  "text": "途中経過: 作業用014 残ログイン(clasp/vercel)\n最終確認: 2026-11-12T23:30:02.719Z\n判定: 未達\n変化なし\n作業ID: ed66ec62-ba1b-45da-807a-fc881e0d6c97",
+  "status": "seen",
+  "shownSessions": [
+    "77344ff7-cd5e-4616-b0a2-cff9551d3cfd",
+    "c9e8b779-deb8-4b2f-80b7-f010d526daa2"
+  ],
+  "shownCount": 3,
+  "lastShownAt": "2026-11-13T00:54:45.630Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "5737faa7439269a1456a9601978f555bea336b596c9a152aa6b8a5020893f22b",
+    "count": 1,
+    "lastAt": "2026-11-13T00:57:38.065Z",
+    "sessions": {
+      "c9e8b779-deb8-4b2f-80b7-f010d526daa2": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T00:57:38.065Z"
+      }
+    }
+  }
+}

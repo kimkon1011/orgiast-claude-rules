@@ -1106,6 +1106,20 @@
       ]
     },
     {
+      "id": "task:send-hold-chase",
+      "type": "scheduled-task",
+      "severity": "required",
+      "spec": {
+        "name": "OrgiastSendHoldChase",
+        "requireActionTarget": true,
+        "requiredActionPattern": "send-hold-chase.mjs"
+      },
+      "description": "送信前検査で止めた連絡の追跡（5分ごと）",
+      "repair": [
+        "register-send-hold-chase.mjs"
+      ]
+    },
+    {
       "id": "task:stuck-dialog-watch",
       "type": "scheduled-task",
       "severity": "required",

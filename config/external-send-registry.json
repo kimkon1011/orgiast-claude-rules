@@ -41,6 +41,11 @@
     "protection": "internal-only",
     "details": "社内チャンネル「コーポレートサイト管理」への週次レポート／対応漏れ催促のみ。未回答は state で再通知抑制、週次は change-gate で LLM 重複起動を抑止。"
   },
+  "tools/send-hold-chase.mjs": {
+    "channel": "beeper",
+    "protection": "internal-only",
+    "details": "aiChats 登録先の未確認断定だけを限定修正。全5検査、合格マーカー、送信済み照合、送信予約と読み戻しを必須とする。"
+  },
   "tools/desk-stall-relay.mjs": {
     "channel": "beeper",
     "protection": "internal-only",

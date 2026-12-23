@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { track } from './lib/send-hold.mjs';
 import { createHash } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
 import fs from 'node:fs';
@@ -271,7 +272,12 @@ export async function run(opts = {}) {
     let why;
     try { why=await check({chatID,text,home,routesConfig,signal,draftId}); }
     catch { why='送信前検査に失敗しました'; }
-    if (why !== null) return failure('checkError',why || '送信前検査に失敗しました',4);
+    const stopped = reason => {
+      track({ channel:'beeper', to:chatID, text, home, routesConfig, check:'desk-stall-relay', caseId:draftId,
+        manualOnly:true, reasons:[reason] }, false);
+      return failure('checkError',reason,4);
+    };
+    if (why !== null) return stopped(why || '送信前検査に失敗しました');
     const previous=ids.map(pc=>({...pcs[pc]}));
     // POST中に終了しても再送しない。明示的な拒否だけ予約を取り消す。
     const at=now();
@@ -290,7 +296,7 @@ export async function run(opts = {}) {
     } catch (e) {
       if (e.status >= 400 && e.status < 500 || e.code === 'PRE_SEND_REQUIRED') {
         ids.forEach((pc,i)=>{ pcs[pc]=previous[i]; });
-        return failure('checkError','送信が拒否されました',4);
+        return stopped('送信が拒否されました');
       }
       event('未確認',ids); return 1;
     }

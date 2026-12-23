@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { track, cliTarget } from './lib/send-hold.mjs';
 // 確かめずに断定しない検査（kim 2026-11-30 GB-239）。否定・肯定どちらの断定にも「どこで確かめたか」を要求する。
 // 使い方: node tools/unverified-claim-check.mjs --file <報告・委任文・下書き>。pass は exit 0、差し戻しは exit 2。
 import fs from 'node:fs';
@@ -74,13 +75,17 @@ export function judge(text) {
 export function main(argv = process.argv.slice(2), io = {}) {
   const i = argv.indexOf('--file');
   if (i < 0 || !argv[i + 1]) throw new Error('--file <path> が必要です');
-  const r = judge(fs.readFileSync(argv[i + 1], 'utf8'));
-  const capability = judgeCapabilityDenial(fs.readFileSync(argv[i + 1], 'utf8'));
-  if (r.verdict === 'pass' && capability.verdict === 'pass') { (io.stdout || console.log)('確かめずに断定: なし（合格）'); return 0; }
+  const text = fs.readFileSync(argv[i + 1], 'utf8');
+  const r = judge(text);
+  const capability = judgeCapabilityDenial(text);
+  const record = ok => track({ ...cliTarget(argv), check:'unverified-claim-check', home:io.home, text,
+    reasons:[...r.reasons,...capability.reasons], manualOnly:capability.verdict !== 'pass' }, ok, io.stderr);
+  if (r.verdict === 'pass' && capability.verdict === 'pass') { record(true); (io.stdout || console.log)('確かめずに断定: なし（合格）'); return 0; }
   const blocks = [];
   if (r.verdict === 'rejected') blocks.push(`[UNVERIFIED-CLAIM] 差し戻し: ${r.note}\n` + r.reasons.map(x => `- ${x}`).join('\n'));
   if (capability.verdict === 'rejected') blocks.push('[CAPABILITY-DENIAL]\n' + capability.reasons.map(x => x.startsWith('- ') ? x : `- ${x}`).join('\n'));
   (io.stderr || console.error)(blocks.join('\n'));
+  record(false);
   return 2;
 }
 if (isEntry(import.meta.url)) {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { track } from './lib/send-hold.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,54 +25,8 @@ const responseError = async (label, response) => {
   const body = await response.text().catch(() => '');
   return new Error(`${label} HTTP ${response.status}${body ? `: ${body}` : ''}`);
 };
-const defaultInternalSendersFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'config', 'internal-senders.json');
-const normalize = value => String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase();
-const addressOf = value => (String(value ?? '').match(/<([^<>\s]+@[^<>\s]+)>/)?.[1] || String(value ?? '').match(/[^\s<>,]+@[^\s<>,]+/)?.[0] || '').toLowerCase();
-
-function isInternalEmail(email, senders) {
-  const address = normalize(addressOf(email) || email);
-  if (!address) return false;
-  return senders.emailAddresses.has(address) || senders.emailDomains.has(address.split('@')[1] || '');
-}
-
-export function loadInternalSenders(file = defaultInternalSendersFile) {
-  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
-  return {
-    lineDisplayNames: new Set((config.lineDisplayNames || []).map(normalize)),
-    discordUserIds: new Set((config.discordUserIds || []).map(String)),
-    emailAddresses: new Set((config.emailAddresses || []).map(normalize)),
-    emailDomains: new Set((config.emailDomains || []).map(normalize)),
-    // 社内メンバーの Beeper 1対1（チャットID/表示名→社内メール）。lineDisplayNames には載せない。
-    beeperInternalChats: (config.beeperInternalChats || []).map(row => ({
-      chatId: String(row.chatId || row.chatID || '').trim(),
-      name: normalize(row.name),
-      email: normalize(addressOf(row.email) || row.email || ''),
-    })).filter(row => row.chatId || row.name),
-  };
-}
-
-export function matchBeeperInternalChat(raw, senders) {
-  const chats = senders.beeperInternalChats || [];
-  const rawTrim = String(raw ?? '').trim();
-  if (!rawTrim) return null;
-  const rawNorm = normalize(rawTrim);
-  const match = chats.find(row => (row.chatId && row.chatId === rawTrim) || (row.name && row.name === rawNorm));
-  if (!match) return null;
-  // email 無しの登録は beeperInternalChats への登録自体が社内許可。email があるときだけ社内メールを要求する。
-  if (match.email && !isInternalEmail(match.email, senders)) return null;
-  return match;
-}
-export function classifyMessage(message, channel, config = loadInternalSenders()) {
-  if (message.side === 'self') return { ...message, party: 'internal' };
-  let internal = false;
-  if (channel === 'line') internal = config.lineDisplayNames.has(normalize(message.sender));
-  if (channel === 'discord') internal = Boolean(message.senderBot) || config.discordUserIds.has(String(message.senderId || ''));
-  if (channel === 'gmail') {
-    const address = addressOf(message.sender);
-    internal = config.emailAddresses.has(address) || config.emailDomains.has(address.split('@')[1] || '');
-  }
-  return { ...message, party: internal ? 'internal' : 'external' };
-}
+import { normalize, addressOf, loadInternalSenders, matchBeeperInternalChat, classifyMessage } from './lib/send-parties.mjs';
+export { loadInternalSenders, matchBeeperInternalChat, classifyMessage };
 export function labelHistory(messages) {
   return messages.map(message => `${message.at || ''} [${message.party === 'internal' ? '自社' : '相手'}] ${message.sender || ''}: ${String(message.text || '').replace(/\s+/g, ' ').slice(0, 2000)}`);
 }
@@ -342,16 +297,20 @@ export async function main(argv=process.argv.slice(2), deps={}) {
   const kimApproved = parseKimApprovedNote(argv);
   const kimApprovedAt = parseKimApprovedAt(argv);
   const text=fs.readFileSync(file,'utf8').trim();
+  const finish = (code, reasons = []) => {
+    track({ repairOf:deps.repairOf, channel, to:target, text, home:deps.home, check:'send-context-check', reasons, holdId:val('--hold-id') }, code === 0, deps.stderr);
+    return code;
+  };
   const pcoBan=findPcoContactBan({target,text});
   if(pcoBan && !isPcoSendLifted(kimApproved)){
     const detail=pcoBan.address||pcoBan.domain||pcoBan.name||target;
     console.error(`${PCO_CONTACT_BAN_REASON}（対象: ${detail}）`);
-    return 3;
+    return finish(3,[PCO_CONTACT_BAN_REASON]);
   }
   const result=await (deps.fetchHistory||fetchHistory)(channel,target,{home:deps.home});
   const imageNotes = deps.imageNotes || (val('--image-notes') ? JSON.parse(fs.readFileSync(val('--image-notes'), 'utf8')) : {});
   const replyCheck = await (deps.preSendCheck || checkChannelReply)({ channel, target: result.target, draft: text, messages: result.messages, home: deps.home, now: deps.now, api: deps.api, imageNotes, saveDir: val('--save-dir') || undefined, intendedChanges: intendedChanges.length ? intendedChanges : undefined });
-  if (!replyCheck.ok) { console.error(JSON.stringify(replyCheck, null, 2)); return 2; }
+  if (!replyCheck.ok) { console.error(JSON.stringify(replyCheck, null, 2)); return finish(2,replyCheck.findings || ['送信前照合で停止']); }
   for(const line of labelHistory(result.messages)) console.log(line.slice(0, 700));
   const periodicReport=argv.includes('--periodic-report')?{recipient:val('--recipient')||'宛先本人',kind:'定期報告'}:false;
   let verdict;
@@ -373,14 +332,14 @@ export async function main(argv=process.argv.slice(2), deps={}) {
     }, deps.home);
     if (!recipient.allowed) {
       console.error('kim 承認でも、社内宛て（Discord宛先はすべて社内扱い）以外には使えません');
-      return 1;
+      return finish(1,['社内宛て以外の承認不可']);
     }
     const written=writeContextMarker({channel,target:result.target,text,latest:latestOf(result.messages),reason:verdict.reason,intendedChanges: intendedChanges.length ? intendedChanges : undefined,home:deps.home,kimApproved,llmOk:verdict.ok});
     console.log(`承認マーカー: ${written.file}`);
     if (kimApprovedAt) console.log(`送信承認マーカー（承認日時 ${kimApprovedAt}）: ${writeSendApprovalMarker({ text, approvedAt: kimApprovedAt, quote: kimApproved, home: deps.home })}`);
     if (!verdict.ok) console.log('LLM判定はNGですが、kim承認によりマーカーを作成しました。');
-    return 0;
+    return finish(0);
   }
-  if(!verdict.ok) return 2; const written=writeContextMarker({channel,target:result.target,text,latest:latestOf(result.messages),reason:verdict.reason,intendedChanges: intendedChanges.length ? intendedChanges : undefined,home:deps.home}); console.log(`承認マーカー: ${written.file}`); return 0;
+  if(!verdict.ok) return finish(2,[verdict.reason]); const written=writeContextMarker({channel,target:result.target,text,latest:latestOf(result.messages),reason:verdict.reason,intendedChanges: intendedChanges.length ? intendedChanges : undefined,home:deps.home}); console.log(`承認マーカー: ${written.file}`); return finish(0);
 }
 if(isEntry(import.meta.url)) main().then(c=>{process.exitCode=c}).catch(e=>{console.error(e.message);process.exitCode=1});

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { track, reconcileSent } from './lib/send-hold.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -337,6 +338,18 @@ export async function collectSendConsistency(input, deps = {}) {
   return data;
 }
 export async function assertSendConsistency(input, deps = {}) {
+  const record = (ok, reasons) => track({ ...input, repairOf:deps.repairOf, home:homeOf(deps), check:'send-consistency-check',
+    caseId:input.draftId || input.threadId, reasons }, ok, deps.stderr);
+  try {
+    const result = await evaluateConsistency(input, deps);
+    record(true);
+    return result;
+  } catch (error) {
+    if (error.code === 'SEND_CONSISTENCY_BLOCKED') record(false, error.findings.filter(f => f.severity !== 'warning'));
+    throw error;
+  }
+}
+async function evaluateConsistency(input, deps) {
   const ai = aiRoom(input);
   if (ai && redactAll(input.text) !== String(input.text ?? '')) {
     const message = '送信前の整合性チェック: 停止（AI宛て・秘密情報の疑い）';
@@ -384,12 +397,13 @@ export async function assertSendConsistency(input, deps = {}) {
 export async function afterSendCleanup(input, deps = {}) {
   if(!input.sentMessageId) throw Error('送信成功IDが無いため後始末できません');
   const home=homeOf(deps), at=input.sentAt || new Date().toISOString();
-  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent',...(aiRoom(input) && input.text ? {bodyHash:bodyHash(input.text)} : {}),...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {})};
+  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent',...(typeof input.text === 'string' ? {bodyHash:bodyHash(input.text)} : {}),...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {})};
   const result={ok:true,registry:true,draft:'対象なし',scheduledSends:[],followupLedger:'sent-registryで再送抑止'};
   try {
     const file=registryPath(home);fs.mkdirSync(path.dirname(file),{recursive:true});fs.appendFileSync(file,JSON.stringify(record)+'\n','utf8');
     if(!readSentRegistry(home).some(r=>r.messageId===record.messageId && r.at===at))throw Error('送信済み記録の読み戻し失敗');
   }catch(error){result.ok=false;result.registry=false;result.error=error.message;(deps.stdout ?? console.log)(JSON.stringify({afterSendCleanup:result}));return result;}
+  try { reconcileSent(record,home); } catch (e) { console.error('止め置き照合失敗: ' + (e.code || e.name)); }
   // 成功済み送信はカード台帳の破損・書込失敗に関係なく先に永続化する。
   try {
     const marked = markCardSent(input, { home, by: input.account || input.channel || 'AI', at });
@@ -420,11 +434,13 @@ export async function afterSendCleanup(input, deps = {}) {
 }
 export async function main(argv=process.argv.slice(2),deps={}) {
   const args={};const out=deps.stdout ?? console.log;
+  const notes = [];
   try {
-    for(let i=0;i<argv.length;i++){const key=argv[i];if(key==='--json'){args.json=true;continue;}if(!['--channel','--to','--cc','--subject','--body-file','--draft-id','--draft-read-at','--dedupe-key'].includes(key)||!argv[i+1]||argv[i+1].startsWith('--'))throw Error('引数が不正');args[key.slice(2)]=argv[++i];}
+    for(let i=0;i<argv.length;i++){const key=argv[i];if(key==='--json'){args.json=true;continue;}if(!['--channel','--to','--cc','--subject','--body-file','--draft-id','--draft-read-at','--dedupe-key','--hold-id'].includes(key)||!argv[i+1]||argv[i+1].startsWith('--'))throw Error('引数が不正');args[key.slice(2)]=argv[++i];}
     if(!['gmail','discord','line','beeper'].includes(args.channel)||!args.to||!args['body-file'])throw Error('--channel --to --body-file が必要');
-    const input={channel:args.channel,to:args.to,cc:args.cc,subject:args.subject,text:fs.readFileSync(args['body-file'],'utf8'),draftId:args['draft-id'],draftReadAt:args['draft-read-at'],dedupeKey:args['dedupe-key']};
-    const result=await assertSendConsistency(input,deps);out(args.json?JSON.stringify({ok:true,findings:result.findings}):'送信前の整合性チェック: 合格');return 0;
+    const input={channel:args.channel,to:args.to,cc:args.cc,subject:args.subject,text:fs.readFileSync(args['body-file'],'utf8'),draftId:args['draft-id'],draftReadAt:args['draft-read-at'],dedupeKey:args['dedupe-key'],holdId:args['hold-id']};
+    const result=await assertSendConsistency(input,{...deps,stderr:line=>notes.push(line)});out(args.json?JSON.stringify({ok:true,findings:result.findings}):'送信前の整合性チェック: 合格');return 0;
   }catch(error){out(args.json?JSON.stringify({ok:false,findings:error.findings || [],message:error.message}):error.message);return error.exitCode || 3;}
+  finally { for (const note of notes) (deps.stderr ?? console.error)(note); }
 }
 if(isEntry(import.meta.url))process.exitCode=await main();

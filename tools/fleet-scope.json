@@ -1087,6 +1087,12 @@
       "reason": "fleet-mail 通知・提示 hook の実行時 import 依存（再帰検査対象）"
     },
     {
+      "path": "tools/notion-skill-sync.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "スキルとメモリを手動同期するCLI。全PCへの設定配布やタスク登録は行わない"
+    },
+    {
       "path": "tools/notify-kim.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",

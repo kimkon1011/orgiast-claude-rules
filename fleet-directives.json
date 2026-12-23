@@ -59,6 +59,36 @@
       "createdBy": "uers",
       "createdAt": "2026-12-23T22:07:16.076Z",
       "expiresAt": "2026-12-24T22:07:16.076Z"
+    },
+    {
+      "id": "run-20261222-224049-6676",
+      "kind": "run",
+      "targets": "999genba",
+      "why": "stale_report 自動復旧",
+      "task": "fleet-sheet-report",
+      "createdBy": "uers",
+      "createdAt": "2026-12-22T22:40:49.188Z",
+      "expiresAt": "2026-12-24T22:40:49.188Z"
+    },
+    {
+      "id": "run-20261223-222239-5640",
+      "kind": "run",
+      "targets": "18,014DELL",
+      "why": "stale_report 自動復旧",
+      "task": "fleet-sheet-report",
+      "createdBy": "uers",
+      "createdAt": "2026-12-23T22:22:39.763Z",
+      "expiresAt": "2026-12-25T22:22:39.763Z"
+    },
+    {
+      "id": "run-20261223-222347-7064",
+      "kind": "run",
+      "targets": "18,014DELL",
+      "why": "stale_report 自動復旧",
+      "task": "fleet-sheet-report",
+      "createdBy": "user",
+      "createdAt": "2026-12-23T22:23:47.426Z",
+      "expiresAt": "2026-12-25T22:23:47.426Z"
     }
   ]
 }

@@ -121,8 +121,9 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
   let expires = 0;
   let relayRequiresStructuralWrites = false;
   const sheetIds = new Map();
-  async function request(id, suffix = '', method = 'GET', body, { retryablePost = false } = {}) {
-    const budget = totalTimeoutMs ? AbortSignal.timeout(totalTimeoutMs) : undefined;
+  async function request(id, suffix = '', method = 'GET', body, { retryablePost = false, limitMs } = {}) {
+    const timeout = limitMs ? Math.min(limitMs, totalTimeoutMs || Infinity) : totalTimeoutMs;
+    const budget = timeout ? AbortSignal.timeout(timeout) : undefined;
     const parent = signalProvider?.() || signal;
     const requestBudget = parent && budget ? AbortSignal.any([parent, budget]) : parent || budget;
     return withAbort(requestBudget, () => perform(id, suffix, method, body, retryablePost, requestBudget));
@@ -324,8 +325,8 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
       return structural();
     }
   }
-  async function readLocks(id) {
-    const meta = await request(id, '?fields=developerMetadata,sheets.developerMetadata');
+  async function readLocks(id, limitMs) {
+    const meta = await request(id, '?fields=developerMetadata,sheets.developerMetadata', 'GET', undefined, { limitMs });
     return [...(meta.developerMetadata || []), ...(meta.sheets || []).flatMap(s => s.developerMetadata || [])];
   }
   async function appendLocks(id) {
@@ -368,18 +369,35 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
         ] });
         return guard;
       } catch (error) {
-        if (error.message !== 'Sheets POST HTTP 400') await guard.release();
+        const duplicate = error.message === 'Sheets POST HTTP 400';
+        // A lost create response (including a duplicate response from a
+        // relay) is safe to adopt only with this attempt's complete nonce.
+        let current;
+        try {
+          // Don't hold a possibly successful create through minutes of GET retries.
+          current = (await readLocks(id, 15000)).find(item => item.metadataId === metadataId);
+        } catch (lookupError) {
+          await guard.release();
+          guard.forget();
+          throw duplicate ? lookupError : error;
+        }
+        if (current?.metadataKey === metadataKey && current.location?.sheetId === sheetId
+            && current.metadataValue === lock.metadataValue) return guard;
+        if (!duplicate) await guard.release();
         guard.forget();
-        // Only investigate a possible duplicate. Uncertain POSTs fail closed.
-        if (error.message !== 'Sheets POST HTTP 400') throw error;
-        // Use the existing spreadsheet-metadata route supported by the relay;
-        // do not require a new /developerMetadata/{id} allow-list entry.
-        const current = (await readLocks(id)).find(item => item.metadataId === metadataId);
-        if (!current) { attempt++; continue; } // owner released between rejection and lookup
+        if (!duplicate) throw error;
+        if (!current) {
+          // The owner may have released between rejection and lookup.
+          if (attempt === maxWaits) break;
+          const parent = signalProvider?.() || signal;
+          await withAbort(parent, () => sleep(250 * 2 ** attempt, parent));
+          attempt++;
+          continue;
+        }
         if (current.metadataKey !== lock.metadataKey || current.location?.sheetId !== sheetId) throw new Error(`append metadata ID collision: ${metadataId}`);
         const value = current.metadataValue;
-        const timestamp = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z)\|.+$/.exec(value)?.[1];
-        let acquired = Date.parse(timestamp);
+        const owner = ownerInfo(value);
+        let acquired = Date.parse(owner.acquiredAt);
         // A UUID alone may still belong to a running old client. Give it a
         // full lease from first sight, then recheck the same UUID before deletion.
         if (LEGACY_LOCK.test(value)) {
@@ -387,7 +405,6 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
           if (legacyValue === value) acquired = firstSeen;
         }
         const remaining = acquired + APPEND_LOCK_TTL_MS - Date.now();
-        const owner = ownerInfo(value);
         const gone = owner.pc?.toLowerCase() === hostname.toLowerCase() && isGone(owner.pid);
         if ((remaining <= 0 || gone) && !triedReclaim) {
           const result = await request(id, ':batchUpdate', 'POST', { requests: [deleteOwnedLock(current)] });
@@ -399,15 +416,22 @@ export function createSheetsClient({ fetchImpl = gwsFetch, getToken = getDriveTo
           triedReclaim = true;
           continue;
         }
-        if (attempt === maxWaits) throw new Error(`append lock busy: ${metadataId}; reconcile owner before retrying`);
+        if (attempt === maxWaits) {
+          const seconds = Number.isFinite(remaining) ? Math.max(0, Math.ceil(remaining / 1000)) : null;
+          const minutes = Math.max(1, Math.ceil((seconds ?? 60) / 60));
+          throw new Error(`append lock busy: ${metadataId} PC=${owner.pc ?? '?'} 取得=${owner.acquiredAt ?? '?'} 残り=${seconds ?? '?'}秒 ${minutes}分後に再実行`);
+        }
+        // Back off across a normal writer's tail read. Wake at expiry if
+        // sooner. UUID-only clients require a full observed lease.
+        const backoff = Math.min(1000 * 2 ** attempt, 15000);
         const wait = attempt === maxWaits - 1 && remaining > 0 && value === legacyValue
-          ? remaining : Math.min(250 * 2 ** attempt, 2_000);
+          ? remaining : remaining > 0 ? Math.min(remaining, backoff) : backoff;
         const parent = signalProvider?.() || signal;
         await withAbort(parent, () => sleep(wait, parent));
         attempt++;
       }
     }
-    throw new Error(`append lock contention: ${metadataId}`);
+    throw new Error(`append lock contention: ${metadataId} PC=? 取得=? 残り=?秒 1分後に再実行`);
   }
   const deleteOwnedLock = lock => ({ deleteDeveloperMetadata: { dataFilter: { developerMetadataLookup: {
     metadataId: lock.metadataId, metadataKey: lock.metadataKey, metadataValue: lock.metadataValue,

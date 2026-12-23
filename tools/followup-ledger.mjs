@@ -682,6 +682,10 @@ export function setRowStatus(row, status, reason = '') {
   return row;
 }
 
+const hasLedgerId = row => Boolean(String(row.id ?? '').trim());
+const historyValues = h => [h.at, h.id, h.status, h.reason, h.messageId, h.pc, h.ai];
+const historyKey = h => JSON.stringify(historyValues(h).map(v => String(v ?? '')));
+
 function appendHistory(store, { id, status, reason, messageId = '', pc = '', ai = '', at = toIsoJst() }) {
   store.history = store.history || [];
   store.history.push({
@@ -961,7 +965,6 @@ export async function loadStore({ storeMode, config, sheets: suppliedSheets, rea
       messageId: v[4] || '', pc: v[5] || '', ai: v[6] || '',
     })) : local.history;
     // 未送信の履歴は再読込で失わない。append成功後の応答断も重複除去する。
-    const historyKey = (h) => JSON.stringify([h.at, h.id, h.status, h.reason, h.messageId, h.pc, h.ai]);
     const known = new Set(history.map(historyKey));
     for (const h of local.history.filter((h) => h._pendingSheet)) {
       if (!known.has(historyKey(h))) { history.push(h); known.add(historyKey(h)); }
@@ -969,7 +972,8 @@ export async function loadStore({ storeMode, config, sheets: suppliedSheets, rea
     const pendingSync = items.some((r) => r._pendingSheet) || history.some((h) => h._pendingSheet);
     const store = { schema: 'followup-ledger/v1', items, history, pendingSync, syncError: pendingSync ? '履歴のシート同期待ち' : null, updatedAt: toIsoJst() };
     if (!readOnly) saveLocalStore(store);
-    return { mode: 'sheet', store, sheets, sheetError: null };
+    return { mode: 'sheet', store, sheets, sheetError: null,
+      historyLastRow: loadHistory ? histValues.length + 1 : undefined };
   } catch (error) {
     const store = loadLocalStore();
     store.pendingSync = true;
@@ -1075,14 +1079,22 @@ async function persistHistory(ctx) {
   if (storeMode === 'sheet' && sheets && config.spreadsheetId) {
     // A fresh add has never attempted these events. Only sync/retries need a sheet read to deduplicate.
     const { newHistory } = ctx;
-    const pending = newHistory ?? store.history.filter((h) => h._pendingSheet);
+    // Never send orphan events. Preserve them locally for manual review.
+    const pending = (newHistory ?? store.history.filter(h => h._pendingSheet)).filter(hasLedgerId);
     try {
-      const existing = !newHistory && pending.length ? await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A2:G`) : [];
-      const existingKeys = new Set(existing.map((row) => JSON.stringify([row[0], row[1], row[2], row[5]])));
-      const missing = pending.filter((h) => !existingKeys.has(JSON.stringify([h.at, h.id, h.status, h.pc])));
-      if (missing.length) await sheets.append(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A:G`, missing.map((h) => [
-        h.at, h.id, h.status, h.reason, h.messageId, h.pc, h.ai,
-      ]));
+      // loadStore already removed matches in the snapshot. For sync, only
+      // recheck events appended since then, even on very large histories.
+      const first = Math.max(2, ctx.historyLastRow ?? 2);
+      const existing = !newHistory && pending.length ? await sheets.get(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A${first}:G`) : [];
+      const existingKeys = new Set(existing.map(([at, id, status, reason, messageId, pc, ai]) =>
+        historyKey({ at, id, status, reason, messageId, pc, ai })));
+      const missing = pending.filter((h) => {
+        const key = historyKey(h);
+        if (existingKeys.has(key)) return false;
+        existingKeys.add(key);
+        return true;
+      });
+      if (missing.length) await sheets.append(config.spreadsheetId, `${quoteTab(HISTORY_TAB)}!A:G`, missing.map(historyValues));
       for (const h of pending) delete h._pendingSheet;
       store.pendingSync = store.items.some((r) => r._pendingSheet) || store.history.some((h) => h._pendingSheet);
       store.syncError = store.pendingSync ? 'シート同期待ち' : null;
@@ -1233,6 +1245,7 @@ export function classifySheetError(error, config, sources = sheetCredentialSourc
   const statuses = new Set([...extractHttpStatuses(detail), ...errorStatuses]);
   let category;
   if (!config.spreadsheetId) category = 'spreadsheetId 未設定';
+  else if (/append lock (?:busy|contention):/.test(detail)) return { category: '追記ロック競合', message: summary };
   else if (statuses.has(429)) category = 'リクエスト制限';
   else if (statuses.has(413)) category = '応答サイズ超過';
   else if (statuses.has(403) || /GWS request rejected/i.test(detail)) category = '中継拒否';
@@ -1363,9 +1376,14 @@ async function cmdSync(flags, ctxBase = {}) {
   const loaded = await loadStore({ storeMode: 'sheet', config, sheets: ctxBase.sheets, readOnly: true });
   const { store, sheets } = loaded;
   const key = row => JSON.stringify([String(row.to || '').normalize('NFKC').replace(/\s+/g, ''), String(row.task || '').normalize('NFKC').replace(/\s+/g, '')]);
-  const duplicates = store.items.filter((row, i, all) => all.findIndex(other => key(other) === key(row)) !== i).map(row => row.id);
+  // Historical duplicates (including partial rows with no ID) do not
+  // prevent unrelated registrations or a history-only retry.
+  const heldHistory = store.history.filter(h => h._pendingSheet && !hasLedgerId(h)).length;
+  const counts = new Map();
+  for (const row of store.items) counts.set(key(row), (counts.get(key(row)) || 0) + 1);
+  const duplicates = store.items.filter(row => row._pendingSheet && counts.get(key(row)) > 1).map(row => row.id);
   if (flags['dry-run'] || duplicates.length) {
-    console.log(JSON.stringify({ ok: !loaded.sheetError && !duplicates.length, dryRun: true, candidateRows: store.items.filter(row => row._pendingSheet).length, duplicates, sheetError: loaded.sheetError || null }));
+    console.log(JSON.stringify({ ok: !loaded.sheetError && !duplicates.length, dryRun: true, candidateRows: store.items.filter(row => row._pendingSheet).length, pendingHistory: store.history.filter(h => h._pendingSheet).length, heldHistory, duplicates, sheetError: loaded.sheetError || null }));
     return loaded.sheetError ? 3 : duplicates.length ? 2 : 0;
   }
   let synced = 0;
@@ -1383,7 +1401,12 @@ async function cmdSync(flags, ctxBase = {}) {
         synced++;
         saveLocalStore(store);
       }
-      await persistHistory({ ...loaded, storeMode: 'sheet', config });
+      const ctx = { ...loaded, storeMode: 'sheet', config };
+      await persistHistory(ctx);
+      loaded.sheetFailure = ctx.sheetFailure;
+      if (heldHistory && !ctx.sheetFailure) {
+        loaded.sheetFailure = { category: '依頼IDなし', message: `依頼IDのない履歴${heldHistory}件はローカルに保留しました` };
+      }
     } catch (error) {
       store.pendingSync = true;
       store.syncError = classifySheetError(error, config).message;
@@ -1392,7 +1415,7 @@ async function cmdSync(flags, ctxBase = {}) {
   }
   const failed = Boolean(loaded.sheetError || store.pendingSync);
   console.log(JSON.stringify({ ok: !failed, synced, pendingRows: store.items.filter((r) => r._pendingSheet).length,
-    pendingHistory: store.history.filter((h) => h._pendingSheet).length,
+    pendingHistory: store.history.filter((h) => h._pendingSheet).length, heldHistory,
     ...(failed ? loaded.sheetFailure || classifySheetError(new Error(store.syncError || loaded.sheetError), config) : {}) }));
   return failed ? 3 : 0;
 }
@@ -2118,7 +2141,7 @@ async function cmdCheck(flags, ctxBase = {}) {
   };
 
   const dueRows = store.items.filter((r) => {
-    if (isClosedStatus(r.status)) return false;
+    if (!hasLedgerId(r) || isClosedStatus(r.status)) return false;
     if (['止まった', 'エスカレーション'].includes(r.status) && !/^(前提欠落:|成果ゼロ:)/.test(r.statusReason)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;
     const next = Date.parse(r.nextCheckAt || 0);
@@ -2133,7 +2156,7 @@ async function cmdCheck(flags, ctxBase = {}) {
   // 定期点検は15分で打ち切られる。毎回同じ先頭の行だけにならないよう、最後の点検が古い行（未点検が最優先）から処理する
   processRows.sort((a, b) => (Date.parse(a.lastCheckedAt) || 0) - (Date.parse(b.lastCheckedAt) || 0));
   const watchRows = store.items.filter((r) => {
-    if (isClosedStatus(r.status)) return false;
+    if (!hasLedgerId(r) || isClosedStatus(r.status)) return false;
     if (flags.id && r.id !== String(flags.id)) return false;
     if (allPcs) return false;
     return !isOwnerPcMatch(effectiveOwnerPc(r, config), thisPc, pcOpts);

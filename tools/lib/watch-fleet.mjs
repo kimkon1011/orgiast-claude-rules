@@ -58,7 +58,7 @@ export function report(snapshot,pcs,now) {
   const fresh=t=>Number.isFinite(t) && now-t>=-60000 && now-t<900000;
   const rows=pcs.map(pc=>{
     const app=snapshot.apps?.[pc];
-    const status=k=>fresh(app?.at) && ['正常','起動し直した','切れている'].includes(app[k]) ? app[k] : '未確認';
+    const status=k=>fresh(app?.at) && ['正常','起動し直した','切れている','未導入'].includes(app[k]) ? app[k] : '未確認';
     const reason=snapshot.stalls?.[pc];
     const cc=!fresh(snapshot.at) ? '未確認' : reason ?? '一覧外';
     return pc+' '+[status('grobo'),status('muse'),cc].join('/');

@@ -21,13 +21,34 @@ export function signInEvidence(processes,{pid,startedAtMs,signedIn}) {
   if (processes.some(p=>p.pid===pid && Math.abs(p.start-startedAtMs)<60000)) return signedIn;
 }
 
+const runPattern=String.raw`^\s*(?:"([^"]+\.exe)"|([^"]+?\.exe))(?:\s+(.*))?$`;
+
 export function probe(app,home) {
-  const processes=JSON.parse(powershell(`
+  const {processes,installed}=JSON.parse(powershell(String.raw`
     $session=(Get-Process -Id $PID).SessionId
     $list=@(Get-Process | Where-Object { $_.SessionId -eq $session -and $_.ProcessName -eq $env:WATCH_NAME } |
       ForEach-Object { @{pid=$_.Id;start=([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds()} })
-    ConvertTo-Json -InputObject $list -Compress`,app));
+    $result=@{processes=$list}
+    # 動いていれば入っている。導入の判定は、プロセスが無いときだけ行う（毎回の負荷を増やさない）。
+    if ($list.Count -eq 0) { try {
+      if ($env:WATCH_PACKAGE) {
+        $result.installed=[bool](Get-AppxPackage -Name $env:WATCH_PACKAGE)
+      } elseif ($env:WATCH_RUN) {
+        $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+        $found=$false
+        if (Test-Path -LiteralPath $key) {
+          $run=(Get-ItemProperty -LiteralPath $key).($env:WATCH_RUN)
+          if ($run -match '${runPattern}') {
+            $exe=[Environment]::ExpandEnvironmentVariables([string]$Matches[1]+[string]$Matches[2])
+            $found=Test-Path -LiteralPath $exe -PathType Leaf
+          }
+        }
+        $result.installed=$found
+      }
+    } catch {} }
+    ConvertTo-Json -InputObject $result -Compress`,app));
   const result={running:processes.length>0};
+  if (typeof installed==='boolean') result.installed=installed;
   if (app.activity) {
     try { result.activity=fs.statSync(join(home,app.activity)).mtimeMs; } catch {}
   }
@@ -49,7 +70,7 @@ function launch(app) {
       Start-Process explorer.exe -ArgumentList ("shell:AppsFolder\"+$pkg.PackageFamilyName+"!"+$appId)
     } else {
       $run=Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name $env:WATCH_RUN
-      if ($run -notmatch '^\s*(?:"([^"]+\.exe)"|([^"]+?\.exe))(?:\s+(.*))?$') { throw 'invalid Run entry' }
+      if ($run -notmatch '${runPattern}') { throw 'invalid Run entry' }
       $exe=[Environment]::ExpandEnvironmentVariables([string]$Matches[1]+[string]$Matches[2])
       $arguments=$Matches[3]
       if ([IO.Path]::GetFileNameWithoutExtension($exe) -ne $env:WATCH_NAME -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'unexpected executable' }
@@ -84,7 +105,9 @@ export async function watch({home,pc,apps,now=Date.now(),inspect=probe,start=lau
     try { check=await inspect(app,home); } catch { s.reason='プロセス確認失敗'; failed=true; }
     if (check?.activity) s.lastActivityAt=check.activity;
     if (check?.signedIn!==undefined) s.loginBlocked=!check.signedIn;
-    if (s.loginBlocked) s.reason='ログイン切れ';
+    if (app.optional===true && check?.running===false && check.installed===false && s.lastOkAt===null) {
+      Object.assign(s,{status:'未導入',since:null,notified:false,reason:''});
+    } else if (s.loginBlocked) s.reason='ログイン切れ';
     else if (check?.running) {
       if (app.status && check.signedIn!==true) s.reason='サインイン未確認';
       else Object.assign(s,{status:'正常',lastOkAt:now,since:null,notified:false});

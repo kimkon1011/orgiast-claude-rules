@@ -6,7 +6,7 @@ function deskWatch(p) {
   const write=(k,v)=>store.setProperty('watch.'+k,JSON.stringify(v));
   const result={ok:true,watch:1};
   const pc=x=>typeof x==='string' && /^\d{3}$/.test(x);
-  if (p.op==='apps' && pc(p.pc) && [p.grobo,p.muse,p.beeper].every(x=>['正常','起動し直した','切れている'].includes(x))) {
+  if (p.op==='apps' && pc(p.pc) && [p.grobo,p.muse,p.beeper].every(x=>['正常','起動し直した','切れている','未導入'].includes(x))) {
     write('app.'+p.pc,{at:now,grobo:p.grobo,muse:p.muse,beeper:p.beeper});
     return result;
   }

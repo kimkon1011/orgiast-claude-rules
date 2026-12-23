@@ -243,3 +243,93 @@ test('アプリ共有だけの失敗は3回目だけ通知し、確認結果と�
   assert.equal(fs.existsSync(join(home,'.claude/state/grobo-watch-share.json')),false);
   assert.equal(await main(home,{...opts,inspect:()=>{throw Error();}}),1);
 });
+
+function appFixture(t,key) {
+  const f=fixture();
+  t.after(()=>fs.rmSync(f.home,{recursive:true,force:true}));
+  const apps={[key]:settings().apps[key]};
+  f.observe=async(minutes,check={running:false,installed:false})=>{
+    const {state,failed}=await watch({home:f.home,pc:'008',apps,now:minutes*60000,
+      inspect:()=>check,start:()=>{f.starts++;throw Error('起動失敗');},kim:(_,item)=>f.notes.push(item)});
+    return {...state.apps[key],failed};
+  };
+  return f;
+}
+
+test('正常履歴のない任意アプリは未導入なら20分後も起動・通知・失敗なし',async t=>{
+  const f=appFixture(t,'muse');
+  for (const minutes of [0,5,10,15,20]) {
+    const s=await f.observe(minutes);
+    assert.equal(s.status,'未導入');
+    assert.equal(s.failed,false);
+    assert.deepEqual(s.attempts,[]);
+    assert.equal(s.since,null);
+    assert.equal(s.notified,false);
+    assert.equal(s.reason,'');
+  }
+  assert.equal(f.starts,0);
+  assert.equal(f.notes.length,0);
+});
+
+for (const key of ['beeper','grobo']) {
+  test((key==='beeper'?'過去に正常だったBeeper':'必須のグロボ')+'が消えたら起動を試み15分後に一度だけ通知',async t=>{
+    const f=appFixture(t,key);
+    if (key==='beeper') assert.equal((await f.observe(0,{running:true})).status,'正常');
+    const s=await f.observe(5);
+    assert.equal(s.status,'切れている');
+    assert.equal(s.failed,true);
+    assert.equal(f.starts,1);
+    await f.observe(19);
+    assert.equal(f.notes.length,0);
+    await f.observe(20);
+    assert.equal(f.notes.length,1);
+    await f.observe(25);
+    assert.equal(f.notes.length,1);
+  });
+}
+
+test('任意アプリの導入判定ができなければ起動を試み、未導入確定時に通知状態を解除',async t=>{
+  const f=appFixture(t,'muse');
+  const unknown={running:false};
+  await f.observe(0,unknown);
+  assert.equal(f.starts,1);
+  assert.equal((await f.observe(15,unknown)).notified,true);
+  const s=await f.observe(20);
+  assert.equal(s.status,'未導入');
+  assert.equal(s.notified,false);
+  assert.equal(s.since,null);
+  assert.equal(s.attemptCount,2);
+});
+
+test('未導入のアプリが動き始めたら正常',async t=>{
+  const f=appFixture(t,'beeper');
+  assert.equal((await f.observe(0)).status,'未導入');
+  const s=await f.observe(5,{running:true,installed:true});
+  assert.equal(s.status,'正常');
+  assert.equal(s.lastOkAt,300000);
+});
+
+test('共有と朝報は未導入を許可し、不正な状態を拒否する',async()=>{
+  const c=cluster();
+  const data={pc:'008',grobo:'正常',muse:'未導入',beeper:'未導入'};
+  await c.call('apps',data);
+  await assert.rejects(c.call('apps',{...data,muse:'x'}),{code:'ERR_ASSERTION',actual:false});
+  const pcs=['008'];
+  const snapshot=await c.call('report',{pcs});
+  assert.equal(snapshot.apps['008'].beeper,'未導入');
+  assert.match(report(snapshot,pcs,c.time),/008 正常\/未導入\//);
+  snapshot.apps['008'].muse='x';
+  assert.match(report(snapshot,pcs,c.time),/008 正常\/未確認\//);
+});
+
+test('グロボ正常・ふわとBeeper未導入なら終了コード0でローカルと共有に記録',async t=>{
+  const {home}=fixture();
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const calls=[];
+  const code=await main(home,{platform:'win32',pc:'008',
+    inspect:app=>app.run==='GrokBot'?{running:true,signedIn:true}:{running:false,installed:false},
+    start:()=>assert.fail(),kim:()=>assert.fail(),call:(op,data)=>calls.push([op,data])});
+  assert.equal(code,0);
+  assert.match(fs.readFileSync(join(home,'gb-reports/latest-grobo-watch.md'),'utf8'),/ふわ 未導入.*\nBeeper 未導入/);
+  assert.deepEqual(calls,[['apps',{pc:'008',grobo:'正常',muse:'未導入',beeper:'未導入'}]]);
+});

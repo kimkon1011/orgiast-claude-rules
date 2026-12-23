@@ -4,7 +4,7 @@
   "pcs": ["000","004","008","011","014","015","018","019","999"],
   "apps": {
     "grobo": {"label":"グロボ","process":"Grok Bot","run":"GrokBot","status":"Grok Bot/desktop-status.json","activity":".grokbot/local-exec-daemon.log"},
-    "muse": {"label":"ふわ","process":"Muse.Root","package":"Facebook.Muse"},
-    "beeper": {"label":"Beeper","process":"Beeper","run":"Beeper"}
+    "muse": {"label":"ふわ","process":"Muse.Root","package":"Facebook.Muse","optional":true},
+    "beeper": {"label":"Beeper","process":"Beeper","run":"com.automattic.beeper.desktop","optional":true}
   }
 }

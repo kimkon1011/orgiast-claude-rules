@@ -2,6 +2,12 @@
   "version": 1,
   "entries": [
     {
+      "path": "tools/x0100-minimal-rules.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "監査で archive 内の .claude/CLAUDE.md を読むだけで、各PCの設定変更やタスク登録は行わない"
+    },
+    {
       "path": "tools/lib/usage-origin.mjs",
       "scope": "fleet",
       "step": "classifier-settings",
@@ -101,6 +107,12 @@
       "scope": "kim-only",
       "step": "task:nightly-sweep-coverage",
       "reason": "014で毎晩の案件一覧の作成と抜けの照合を行い gb-reports と kim-inbox へ書くタスク。複数PC登録は同じファイルの上書き競合と kim-inbox の重複になるため運用PC限定"
+    },
+    {
+      "path": "tools/register-order-format-guard.ps1",
+      "scope": "kim-only",
+      "step": "task:order-format-guard",
+      "reason": "011と018の2台だけで5分ごとに動かす（スクリプトのValidateSetも011/018限定）。全PCで動かすとDriveのorderファイルへ同時に書いて競合するため明示登録のみ"
     },
     {
       "path": "tools/register-catch-and-act.ps1",
@@ -424,6 +436,22 @@
       "scope": "fleet",
       "step": "deadline-watch",
       "reason": "期限台帳の共通実装。タスク登録はkim操作席だけで実行"
+    },
+    {
+      "path": "tools/register-usage-beat.ps1",
+      "scope": "fleet",
+      "step": "usage-beat",
+      "reason": "全席の使用量を10分おきに keyserve を通らない2本の道で上げる（20261218-2150-011-usage-measurement-nofail）"
+    },
+    {
+      "path": "tools/register-usage-board.ps1",
+      "scope": "kim-only",
+      "reason": "使用量ボードの集計役（011・000・015 など見張り席だけで登録。全席配布はしない）"
+    },
+    {
+      "path": "tools/register-board-snapshot.ps1",
+      "scope": "kim-only",
+      "reason": "作戦ボードの写しを毎日 GitHub へ出す役（000 だけで登録。全席配布はしない）"
     },
     {
       "path": "tools/visit-consolidate.mjs",
@@ -2475,6 +2503,11 @@
       "reason": "毎朝7:45に Claude ペース日次報告の欠落を見張り kim-inbox に警告を積む"
     },
     {
+      "path": "tools/register-claude-pace-reset-guard.ps1",
+      "scope": "kim-only",
+      "reason": "週間リセット前の配分見張り。全PCの pace 台帳を Drive から読むため 000 だけで足りる（K-077）"
+    },
+    {
       "path": "tools/lib/approval-cards.mjs",
       "scope": "fleet",
       "step": "task:fleet-mail",
@@ -2497,6 +2530,12 @@
       "scope": "fleet",
       "step": "task:fleet-mail",
       "reason": "手間・送信前整合性チェックと配布確認の実行時依存"
+    },
+    {
+      "path": "tools/send-path-probe.mjs",
+      "scope": "fleet",
+      "step": "task:fleet-mail",
+      "reason": "K-075 送信経路の毎朝プローブ（全PCで鍵→下書き→整合性ゲートを通す）"
     },
     {
       "path": "tools/lib/gmail-auth.mjs",
@@ -2808,6 +2847,12 @@
       "scope": "kim-only",
       "step": null,
       "reason": "全PCの指示取得を監視する Watch は重複処理を避けるため常時稼働の1台だけで登録し、Ack も対象PCへ明示登録する"
+    },
+    {
+      "path": "tools/register-promise-watch.ps1",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "期限付きの約束の照合 Watch は二重通知を避けるため 011 の1台だけ、Peer（心拍の見張り）は 018 の1台だけに明示登録する"
     },
     {
       "path": "tools/register-order-backlog-watch.ps1",

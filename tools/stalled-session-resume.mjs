@@ -22,6 +22,7 @@ import { isEntry } from './is-entry.mjs';
 import { autoResumeAllowed, eventResumeAllowed, hourlyResumePolicy, autoResumeDisabledByConfig } from './lib/auto-resume-policy.mjs';
 import { evaluateClaudeSeatGuard, formatClaudeSeatGuardSkip } from './lib/claude-seat-guard.mjs';
 import { shouldSkipForPace } from './lib/pace-gate.mjs';
+import { ensureUsageBeatInstalled } from './lib/usage-beat-core.mjs';
 
 import { latestSafeStart, parseWaitFooter } from './lib/wait-deadline.mjs';
 import { executeCheck, isTimeOnlyCheck } from './auto-progress-check.mjs';
@@ -466,7 +467,15 @@ export function formatUsageUnknownSkipReason(usage) {
   return detail ? `usage-unknown-or-blocked: ${detail}` : 'usage-unknown-or-blocked';
 }
 
-const OAUTH_REFRESH_STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'];
+// ANTHROPIC_MODEL / ANTHROPIC_DEFAULT_*_MODEL は --model haiku を上書きし、
+// 存在しないモデル（deepseek 等）を指定して API 404 を起こすため必ず除去する
+// （2026-12-18 実測: 015CAFE で accessToken 未設定 / oauth-refresh 失敗の原因）。
+const OAUTH_REFRESH_STRIP_ENV = [
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_MODEL',
+  'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL',
+  'CLAUDECODE', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
+];
 
 export const OAUTH_REFRESH_PROMPT = 'Reply with exactly: ok';
 
@@ -484,21 +493,33 @@ export async function refreshClaudeOauthViaCli({ home, executable, execFile = ex
   Object.assign(clean, { ORGIAST_HOME: home, HOME: home, USERPROFILE: home, CLAUDE_HEADLESS: '1', ORGIAST_LLM_CATEGORY: 'health_probe', ORGIAST_CALLER: 'stalled-session-resume.mjs' });
   // 既存の非対話起動と同じく -p + JSON。haiku で最小の往復にして認証更新だけ狙う。
   const started = Date.now();
-  let status = 'error', usage = {};
+  let status = 'error', usage = {}, error = null;
   try {
     const result = await execFile(executable ?? resolveClaudeExe(), buildOauthRefreshArgs(),
       { cwd: home, env: clean, timeout: 90_000, maxBuffer: 1024 * 1024, windowsHide: true });
     status = 'ok';
     try { usage = JSON.parse(result?.stdout || '{}').usage || {}; } catch {}
+  } catch (err) {
+    error = err;
+    throw err;
   } finally {
     try {
       const dir = path.join(home, '.claude');
       await fs.mkdir(dir, { recursive: true });
-      await fs.appendFile(path.join(dir, 'executor-usage.jsonl'), JSON.stringify({
+      const entry = {
         t: new Date().toISOString(), ...usageCategory({ prompt: OAUTH_REFRESH_PROMPT, caller: 'stalled-session-resume' }),
         provider: 'claude-cli', model: 'haiku', status, secs: (Date.now() - started) / 1000,
         in: usage.input_tokens ?? 0, out: usage.output_tokens ?? 0,
-      }) + '\n');
+      };
+      // 失敗時は診断のため stderrTail と exitCode を記録する。この情報が無いと
+      // delegation-health が spawn_failed と誤分類し lane_outage_unrepaired を生成する
+      // （2026-12-17 実測: 47件すべて status:'error' のみで spawn_failed になった）。
+      if (error) {
+        entry.stderrTail = String(error?.stderr || '').trim();
+        entry.exitCode = error?.code;
+        entry.launched = true;
+      }
+      await fs.appendFile(path.join(dir, 'executor-usage.jsonl'), JSON.stringify(entry) + '\n');
     } catch {}
   }
 }
@@ -515,10 +536,30 @@ export function appendOauthRefreshFailure(usage, error) {
   return { ...usage, reason: `${String(usage?.reason || 'usage-unknown')} / oauth-refresh 失敗: ${detail || 'unknown'}` };
 }
 
+// HTTP 429（一時的なレート制限）で usage API が失敗すると、hourly fork が
+// 全件 skipped になり、修復TODOが自動起票される（2026-12-16 実測: 3回失敗の通知）。
+// retryAfterSeconds があればそれに従い、最大3回まで再試行する。
+// io.usageRetryMs でテスト側から再試行間隔を上書きできる（0 で即時再試行）。
+const TRANSIENT_USAGE_ERROR = /^HTTP (?:408|429|5\d{2})\b/;
+
+async function fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, { retries = 3, baseDelayMs = 20_000, maxDelayMs = 60_000 } = {}) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const result = await fetchUsage({ home, fetchImpl });
+    if (result?.available) return result;
+    const isTransient = TRANSIENT_USAGE_ERROR.test(String(result?.reason ?? ''));
+    if (!isTransient || attempt >= retries) return result;
+    const delay = result?.retryAfterSeconds != null
+      ? Math.min(result.retryAfterSeconds * 1000, maxDelayMs)
+      : baseDelayMs;
+    if (delay > 0) await new Promise(r => setTimeout(r, delay));
+  }
+}
+
 export async function fetchHourlyPlanUsage(home, io = {}) {
   const fetchUsage = io.fetchClaudePlanUsage ?? fetchClaudePlanUsage;
   const fetchImpl = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(15000) });
-  let usage = await fetchUsage({ home, fetchImpl });
+  const retryOpts = io.usageRetryMs != null ? { baseDelayMs: Math.max(0, Number(io.usageRetryMs)) } : {};
+  let usage = await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
   if (usage?.available) return usage;
   // credentials: ENOENT = .credentials.json が存在しない（このPCはClaude APIを直接使わない）。
   // シートガードも blocked:false で通しているので、使用量チェックでブロックしない。
@@ -528,7 +569,7 @@ export async function fetchHourlyPlanUsage(home, io = {}) {
   if (!usageNeedsOauthRefresh(usage, { home, now, readExpiresAt: io.readOauthExpiresAt ?? readOauthExpiresAt })) return usage;
   try { await (io.refreshClaudeOauth ?? refreshClaudeOauthViaCli)({ home, executable: io.executable, execFile: io.execFile ?? execFileAsync, env: process.env }); }
   catch (error) { return appendOauthRefreshFailure(usage, error); }
-  return await fetchUsage({ home, fetchImpl });
+  return await fetchUsageWithRetry(fetchUsage, { home, fetchImpl }, retryOpts);
 }
 
 export async function executeHourlyFork(record, { timeoutMs, resultFile, previous = [], nextStep = '', standingPermission }, io = {}) {
@@ -667,16 +708,23 @@ function openChecks(home, sessionId) {
 
 export async function run(config = options(), io = {}) {
   if (!config.hourly) return runInternal(config, io);
-  const stats = { seatGuard: 'not-checked', unlinked: 0, rows: [], results: [] };
+  const stats = { seatGuard: 'not-checked', unlinked: 0, rows: [], results: [], usage: { available: false, result: 'failed', reason: 'not-collected' } };
   let result, failure;
   try { result = await runInternal(config, { ...io, hourlyStats: stats }); return result; }
   catch (error) { failure = error; throw error; }
   finally {
     const heartbeat = await (io.publishHeartbeat ?? publishHourlyHeartbeat)({ home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir(),
       repo: path.resolve(import.meta.dirname, '..'), now: (io.now ?? Date.now)(), rows: result?.rows ?? stats.rows, results: result?.results ?? stats.results,
-      unlinked: stats.unlinked, seatGuard: stats.seatGuard, dryRun: !!config.dryRun, error: failure?.message || result?.skipped || stats.error || '' });
+      unlinked: stats.unlinked, seatGuard: stats.seatGuard, dryRun: !!config.dryRun, usage: stats.usage, error: failure?.message || result?.skipped || stats.error || '' });
     if (result) result.heartbeat = heartbeat;
     if (isEntry(import.meta.url) && heartbeat?.line) console.log(heartbeat.line);
+    const ensure = process.env.NODE_TEST_CONTEXT && !io.ensureUsageBeat ? { status: 'skip', reason: 'node-test' } : await (io.ensureUsageBeat ?? ensureUsageBeatInstalled)({
+      home: io.home ?? process.env.ORGIAST_HOME ?? os.homedir(),
+      toolsDir: import.meta.dirname,
+      platform: io.platform ?? process.platform,
+      now: (io.now ?? Date.now)(),
+    });
+    if (ensure?.status === 'error') console.error(`[usage-beat] self-install failed: ${ensure.reason}`);
   }
 }
 
@@ -690,6 +738,7 @@ async function runInternal(config = options(), io = {}) {
   let usageBlocked = false;
   if (hourly && !config.dryRun && !config.list) {
     const usage = await (io.fetchHourlyPlanUsage ?? fetchHourlyPlanUsage)(home, io);
+    if (io.hourlyStats) io.hourlyStats.usage = usage;
     if (!usage?.available) usageState = usage?.reason ? `usage-unknown:${usage.reason}` : 'usage-unknown';
     else {
       const high = Math.max(Number(usage.fiveHour?.utilization) || 0, Number(usage.sevenDay?.utilization) || 0);

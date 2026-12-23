@@ -228,15 +228,30 @@ export async function collectBeeperContext({ chatID, now = Date.now(), windowHou
   }
   const target = await api.getChat(chatID), targetMessages = await readMessages(chatID);
   const selfIDs = new Set([...participants(target).filter(p => p.isSelf || p.isSender).map(p => p.id ?? p.senderID), ...targetMessages.filter(m => m.isSender).map(m => m.senderID)].filter(Boolean));
-  const keys = p => [p.senderID ?? p.id, norm(p.senderName ?? p.fullName ?? p.displayName ?? p.name)].filter(Boolean);
-  const peers = new Set([...participants(target), ...targetMessages].filter(p => !p.isSelf && !p.isSender && !selfIDs.has(p.senderID ?? p.id)).flatMap(keys));
+  // 自社bot・本人の別アカウントはチャット間の照合からだけ除き、選択済み履歴の画像判定は変えない。
+  const config = JSON.parse(fs.readFileSync(new URL('../../config/internal-senders.json', import.meta.url), 'utf8'));
+  const selfNames = new Set(config.selfLineDisplayNames.map(norm));
+  const excludedIDs = new Set([...selfIDs, ...config.selfParticipantIDs]);
+  const senderID = p => p.senderID ?? p.id;
+  const senderName = p => norm(p.senderName ?? p.fullName ?? p.displayName ?? p.name);
+  const sources = [...participants(target), ...targetMessages];
+  // 参加者一覧だけに表示名があり、履歴では同じIDしか取れない場合もある。
+  for (const p of sources) {
+    if (selfNames.has(senderName(p)) && senderID(p)) excludedIDs.add(senderID(p));
+  }
+  const peerKeys = p => {
+    const id = senderID(p), name = senderName(p);
+    if (p.isSelf || p.isSender || excludedIDs.has(id) || selfNames.has(name)) return [];
+    return [id, name].filter(Boolean);
+  };
+  const peers = new Set(sources.flatMap(peerKeys));
   const selected = [{ chat: { ...target, id: chatID }, rows: targetMessages }];
   for (const chat of items(await api.listChats({ limit: 50 }))) {
     // 過去時刻の再現でも、現在の最終活動が未来という理由で関連チャットを除外しない。
     const lastActivity = Date.parse(chat.lastActivity ?? chat.lastActivityAt ?? chat.lastMessage?.timestamp ?? chat.updatedAt);
     if (chat.id === chatID || !Number.isFinite(lastActivity) || lastActivity < start) continue;
     const detail = chat.participants ? chat : await api.getChat(chat.id);
-    if (!participants(detail).some(p => !p.isSelf && !p.isSender && !selfIDs.has(p.senderID ?? p.id) && keys(p).some(k => peers.has(k)))) continue;
+    if (!participants(detail).some(p => peerKeys(p).some(k => peers.has(k)))) continue;
     selected.push({ chat: detail, rows: await readMessages(chat.id) });
   }
   const messages = [];

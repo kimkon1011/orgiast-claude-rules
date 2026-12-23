@@ -12,6 +12,28 @@ const execute = promisify(execFile);
 // Child processes must not inherit the supervising order/job's identity or limits.
 const callerEnv = Object.fromEntries(Object.entries(process.env)
   .filter(([key]) => !/^(ORDER_|ORGIAST_JOB(?:_|$))/i.test(key)));
+
+test('classification の1日上限到達は台帳へ daily rate_capped を記録して exit 75', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'llm-ask-daily-cap-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const claudeDir = path.join(home, '.claude');
+  fs.mkdirSync(claudeDir, { recursive: true });
+  fs.writeFileSync(path.join(claudeDir, 'llm-daily-cap.json'), JSON.stringify({ classification: [Date.now()] }));
+  await assert.rejects(execute(process.execPath, [fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)),
+    '--provider', 'groq', '--prefer-provider', '--no-fallback', '--category', 'classification', 'test'], {
+    env: { ...callerEnv, HOME: home, USERPROFILE: home, ORGIAST_HOME: '', GROQ_API_KEY: 'fixture',
+      ORGIAST_LLM_CAP_CLASSIFICATION_PER_DAY: '1', ORGIAST_LLM_CAP_CLASSIFICATION_PER_HOUR: '0', ORGIAST_LLM_RUN_CAP: '0' },
+  }), error => {
+    assert.equal(error.code, 75);
+    assert.match(error.stderr, /1日（24時間）あたり上限 1 回/);
+    return true;
+  });
+  const rows = fs.readFileSync(path.join(claudeDir, 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.length, 1);
+  assert.deepEqual({ status: rows[0].status, capScope: rows[0].capScope, cap: rows[0].cap, used: rows[0].used },
+    { status: 'rate_capped', capScope: 'daily', cap: 1, used: 1 });
+});
+
 test('jp_reply_draft uses only fuwa, retrieves queued results, and supports legacy without changing jp_reply', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reply-fuwa-cli-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -591,4 +613,31 @@ test('ふわの環境指定や既知のジョブでも通常実行のカテゴ�
   await execute(process.execPath, [...cli, '--category', 'digest', '要約'], { env });
   assert.equal(JSON.parse(fs.readFileSync(queue, 'utf8')).job, 'line-digest');
   assert.equal(fs.existsSync(path.join(dir, '.claude', 'executor-usage.jsonl')), false);
+});
+
+test('classification は固定 glm も差し替え、no-persist のベンチだけ維持する', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'glm-cli-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const mock = path.join(home, 'mock.mjs');
+  fs.writeFileSync(mock, `globalThis.fetch = async (_, init) =>
+    Response.json({ choices: [{ message: { content: JSON.parse(init.body).model } }] });`);
+  const run = (...flags) => execute(process.execPath, ['--import', pathToFileURL(mock).href,
+    fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'classification',
+    '--provider', 'glm', '--prefer-provider', '--no-fallback', ...flags, 'test'],
+  { env: { ...callerEnv, ORGIAST_HOME: home, OPENROUTER_API_KEY: 'fixture', ZAI_API_KEY: 'fixture' } });
+  const normal = await run();
+  assert.match(normal.stderr, /classification は glm を使いません/);
+  assert.equal(normal.stdout.trim(), 'deepseek/deepseek-v4-flash');
+  assert.equal((await run('--no-persist')).stdout.trim(), 'glm-5.3');
+});
+
+test('general の想定レーンを設定しても CLI の provider 省略は従来どおり使用法エラー', async () => {
+  const { laneForCategory } = await import('./lib/cheap-ai-routing.mjs');
+  assert.deepEqual(laneForCategory('general'), {
+    lane: 'llm-ask', provider: 'deepseek', model: 'deepseek/deepseek-v4-flash',
+    fallback: { provider: 'openrouter', model: 'openai/gpt-oss-120b' },
+  });
+  await assert.rejects(execute(process.execPath, [
+    fileURLToPath(new URL('./llm-ask.mjs', import.meta.url)), '--category', 'general', '--no-persist', 'test',
+  ], { env: callerEnv }), error => error.code === 2 && /使い方: .*--provider/.test(error.stderr));
 });

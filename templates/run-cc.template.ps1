@@ -43,8 +43,14 @@ if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Ou
 
 $ts = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
 $pc = $env:COMPUTERNAME
-$logLine = "{""ts"":""$ts"",""pc"":""$pc"",""model"":""$Model"",""reason"":""$ModelReason"",""case"":""$CaseDir""}"
-Add-Content -Encoding utf8 -Path $usageFile -Value $logLine
+$logLine = [ordered]@{
+  ts = $ts
+  pc = $pc
+  model = $Model
+  reason = $ModelReason
+  case = $CaseDir
+} | ConvertTo-Json -Compress -Depth 3
+[System.IO.File]::AppendAllText($usageFile, $logLine + "`n", (New-Object System.Text.UTF8Encoding $false))
 
 # ---- launch claude ----
 $claudeExe = [System.Environment]::GetEnvironmentVariable('CC_CLAUDE_EXE')

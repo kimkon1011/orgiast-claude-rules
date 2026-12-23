@@ -1,7 +1,7 @@
-# session-status  PC=004  host=004MINPAKU  updated 2026-12-23 09:13 JST
+# session-status  PC=004  host=004MINPAKU  updated 2026-12-23 10:13 JST
 
-- claude auth: {"at":"2026-12-23T00:13:14.119Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
-- 案件数: 246
+- claude auth: {"at":"2026-12-23T01:13:16.046Z","event":"launch_allowed","reason":"below_cap","activeCount":0,"limit":2,"staleHours":3,"abandoned":[]} { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "f
+- 案件数: 248
 
 - 004・270203TGM・金さん待ち・パースv8（トラスなし案）を制作フォルダに置き済み。佐藤さんの確認待ち（見積の文言3か所の修正可否・パースv8の採否）・期限なし（作業用008の枠は 2026-12-03 02:00 に戻っている）・次:佐藤さんが「はい」と返したら、見積シート 1A0cu0CY_mj4s1Bo6rFiYMZnb14h90rFnZ4d3Ku-A_ug の3か所（26行目備考「（単価を訂正）」削除・16行目トラス0円行削除・見積番号付け直しと●●行を空ける）を直してPDF化する。kim@ の編集権限（パースv8 1KEYKZreIkSjm9hIhjZqn33J5akGXAJaW
 - 004・270203TGM-perse-v8・停止・最終更新 12/03 00:24、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -191,6 +191,7 @@
 - 004・order-004-20261223-0130-004-triangle-pl・完了・依頼の3点（TRIANGLE単体の月次PL 11月実績・12月実績・1月見込み／損益分岐点／1月の着地見込みと不足泊数）を、Beds24 実数と管理ブックの記載から作り、summary-004 の「指示 20261223-0130-004-triangle-pl」節に記録した。・期限なし・次:なし。金さんの判断が要るのは、別件の Airbnb 清掃料 5,000→12,900円（ki-20261216082226-269f）。管理画面(正式)12月分に残っている取消予約 81131564（57,691円）の売上の削除は、帳簿を直す人の判断。
 - 004・order-004-20261223-0145-004-deadline-pull-forward・金さん待ち・依頼2点のうち①TRIANGLE単体PLは summary-004 に記録済み（01:41・検算一致）。②直販サイト改善の状態は summary-004 に記録した（01:50）。ただしサイト改善そのものは未完了：公開ページを読み戻すと12項目すべて未反映で、ふわの承認待ち #189（公開の承認）で止まっている。・期限2026-12-23 12:00（TRIANGLE PL は達成済み）／サイト改善は承認から約1時間30分で完了見込み・次:金さんが #189 を承認 → ふわが3ページを編集・公開 → 004が check-after.sh で読み戻して summary-004 に完了を記録。金さんに決めてほしいこと：#189（自社サイト3ページを仕様どおり編集・公開）を承認するか。
 - 004・order-004-20261223-0750-004-usage-verdict-port・完了・usage-004.md の書き出し元（~/.claude/tools/gbreports-drive-sync.mjs）の100倍換算を外し、判定の行を追加。Drive の実物で判定の行を確認済み・期限なし・次:なし
+- 004・order-004-20261223-0925-004-minpaku-daily-chase・停止・最終更新 12/23 10:09、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・order-004-lahaina-daily-20261210-0935・完了・12/10 10:05 staff-16-coffee-sea をFB+IGへ投稿済み（記録・Drive反映済み）・期限なし・次:次回起動で次のストック（web-02等）を投稿。スクショ/クリックはDPI対応(shot.ps1/click.ps1)で
 - 004・order-004-lahaina-daily-20261210-1835・完了・12/10 18:42 web-02 を FB+IG に投稿・記録・Drive反映まで完了・期限なし・次:次回起動で web-03(room) 以降の未投稿先頭を投稿
 - 004・order-004-lahaina-daily-20261211-0935・停止・最終更新 12/11 09:56、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -216,6 +217,7 @@
 - 004・STATUS（order-004-lahaina-daily-20261221-1835）・完了・本日分の投稿を完了。FB 09:46（web-05）と IG 18:46（web-05・同内容）を公開済み一覧で確認。記録（posted-history.jsonl・stock-queue.json・latest-lahaina-posts.md・summary.md）と Drive 同期（ok:true）も済み。IG の直リンクは未取得（未確認）。・期限なし・次:次回の起動は next-run-prep.md を読み、公開済み一覧で二重投稿を確認してから、FB 未投稿の先頭（人物なしのもの）を選ぶ。drive-kaki-yama は Drive 取得の 401 が未解消の可能性（未確認）。
 - 004・order-004-lahaina-daily-20261222-0935・完了・2026-12-22 09:45 に web-06（ワンちゃんのお誕生日ケーキ）を FB ページと lahaina_ushimado に投稿。記録（posted-history・stock-queue・latest-lahaina-posts・summary）と業務連絡グループ報告の送信カード EC-004-8 まで完了。カードの送信は金さんの承認待ち。・期限なし・次:金さんが「送って」と返信したら EC-004-8 を送る（送る前に同じ投稿の報告が無いか読み取りで確認）。次回は drive-kaki-yama と staff-13 を飛ばし（Drive 取得が 401 のまま）、公開サイトの写真（web-07 など）から選ぶ。
 - 004・STATUS（order-004-lahaina-daily-20261222-1835・ラハイナ定時投稿 18:35回）・完了・投稿（FB 1件・IG 1件・web-07 刺身）を公開し、実画面で確認して記録した。業務連絡グループ報告は送信カード EC-004-10 を発行済み（送信は金さんの「送って」待ち）。・期限なし・次:次回の定時回（明日 09:45 頃）。前面が Beds24 や VS Code なら送らず止めて記録する。Drive 写真の 401 は未解消（drive-kaki-yama・staff-13 は使えない）。
+- 004・STATUS — order-004-lahaina-daily-20261223-0935（ラハイナ FB・IG 定時投稿 2026-12-23）・完了・投稿は FB・IG とも実施し、FB は個別URLで読み戻し、IG は公開済み一覧で確認。業務連絡グループ報告の送信カード EC-004-11 を発行済み。送信は金さんの「送って」待ち（承認待ち）。・期限なし・次:金さんが「送って」と返信したら、summary-004.md の EC-004-11 の本文を LINE グループへ送り、latest-lahaina-posts.md に送信時刻を書き足す。IG の個別URLは未取得（未確認）。Drive 認証 401 は未解決。
 - 004・order-004-noid-117CKgx--2026-12-08T09_02_26_743Z・停止（統合済み）・12/8 20:58 起動直後に claude.exe not found (Claude desktop パス) で2秒終了、終了コード空。内容はラハイナ本線/FBテストorderと同一で、後続 1255/lahaina-posts-20261209 に統合済み。skip登録済み・期限なし・次:なし
 - 004・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・patrol-cleanup-1128・停止・最終更新 11/28 15:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -245,7 +247,7 @@
 - 004・tm-stop-old-0926・進行中・手順1〜3・5を実測で記録した（止める対象は既に終了済み・予約0件のため停止なし）。手順6の台帳記入と REPORT.md・DONE.txt が未着手。・期限2026-12-03 12:00（TM様への送信は 000 のまとめ役が午前中予定）・次:台帳（1-aTeXKH…）の TM様の行に経過を足して LEDGER.md を書き、REPORT.md と DONE.txt を書く。
 - 004・toho-fax-ingest・送信済み・2026-11-26 17:28:32 JST、西田直哉さんの LINE 個人トークへ、承認済み全文を1回送信（Beeper message id 47900）。文面は ask-20261125.md の全文と一致。再送しない。・期限2026-11-27 12:00・次:西田さんの返事を待つ。11/12 18時〜11/18 11時（受信番号 3780〜3972）の抜けの扱いは返事で決める
 - 004・tools・停止・最終更新 12/09 21:30、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 004・usage-beat・停止・最終更新 12/23 09:13、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 004・usage-beat・停止・最終更新 12/23 10:12、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-0128・停止・最終更新 12/03 01:27、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_claude-probe-2011・停止・最終更新 12/02 20:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 004・_tmp・停止・最終更新 12/22 02:47、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

@@ -6,12 +6,14 @@ const navItemsJa = [
   { label: "制作実績", href: "#cases" },
   { label: "サービス", href: "#services" },
   { label: "私たちについて", href: "#about" },
+  { label: "代表者紹介", href: "/about" },
 ];
 
 const navItemsEn = [
   { label: "Portfolio", href: "#cases" },
   { label: "Services", href: "#services" },
   { label: "About", href: "#about" },
+  { label: "About Us", href: "/en/about" },
 ];
 
 export function Header({ lang = "ja" }: HeaderProps) {
@@ -26,7 +28,11 @@ export function Header({ lang = "ja" }: HeaderProps) {
       </a>
       <nav aria-label={isEn ? "Main navigation" : "メインナビゲーション"}>
         <ul className="nav-list">
-          {navItems.map((item) => <li key={item.href}><a href={isEn ? `/en${item.href}` : item.href}>{item.label}</a></li>)}
+          {navItems.map((item) => (
+            <li key={item.href}>
+              <a href={isEn && item.href.startsWith("#") ? `/en${item.href}` : item.href}>{item.label}</a>
+            </li>
+          ))}
         </ul>
       </nav>
       <div className="header-controls">

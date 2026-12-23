@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 
 export const siteMetadata: Metadata = {
   metadataBase: new URL("https://www.orgiast.jp"),
-  title: "展示会ブース制作実績 | 株式会社オージャスト",
+  title: "東京・大阪の展示会ブース制作 | 株式会社オージャスト",
   description:
-    "企画・デザインから施工、現場運営まで。株式会社オージャストの展示会ブース制作実績とサービスをご紹介します。",
+    "東京・大阪を拠点に展示会ブースの企画・デザインから製作・施工、運営までワンストップで対応。株式会社オージャストの制作実績とサービスをご紹介します。",
   openGraph: {
-    title: "展示会ブース制作実績 | 株式会社オージャスト",
+    title: "東京・大阪の展示会ブース制作 | 株式会社オージャスト",
     description: "伝えたい価値を、立ち止まりたくなる空間へ。",
     type: "website",
     locale: "ja_JP",
@@ -14,7 +14,7 @@ export const siteMetadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "展示会ブース制作実績 | 株式会社オージャスト",
+    title: "東京・大阪の展示会ブース制作 | 株式会社オージャスト",
     description: "伝えたい価値を、立ち止まりたくなる空間へ。",
     images: ["/og-image.png"],
   },

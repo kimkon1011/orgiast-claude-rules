@@ -32,30 +32,6 @@ const enCases = [
   },
 ];
 
-const enServices = [
-  {
-    number: "01",
-    title: "Planning & Design",
-    titleEn: "PLANNING / DESIGN",
-    description: "We clarify your exhibition goals and visitor profile, then design an experience that drives results.",
-    items: ["Concept Design", "Spatial & Graphic Design", "Traffic Flow & Signage Planning"],
-  },
-  {
-    number: "02",
-    title: "Production & Construction",
-    titleEn: "PRODUCTION / BUILD",
-    description: "From blueprints to materials to on-site build. Quality, safety, and cost managed end-to-end.",
-    items: ["Design & Production Management", "On-Site Setup & Dismantling", "Electrical, AV & Equipment Coordination"],
-  },
-  {
-    number: "03",
-    title: "Operation & Support",
-    titleEn: "OPERATION / SUPPORT",
-    description: "From show-floor operations to post-event review—we stay with you through the entire exhibition lifecycle.",
-    items: ["On-Site Staff Coordination", "Daily Operations & Troubleshooting", "Post-Event Analysis & Improvement"],
-  },
-];
-
 export default function EnHomePage() {
   return (
     <>
@@ -69,11 +45,7 @@ export default function EnHomePage() {
               <span>EXHIBITION BOOTH DESIGN</span>
               <span>OSAKA / TOKYO</span>
             </p>
-            <h1 id="en-hero-title">
-              The story you want to tell,
-              <br />
-              <em>in a space they can&apos;t walk past.</em>
-            </h1>
+            <h1 id="en-hero-title">Exhibition Booth Design &amp; Construction Tokyo &amp; Osaka | ORGIAST INC.</h1>
             <p className="hero-description">
               Exhibition booth design, construction, and on-site operations.
               <br />
@@ -111,14 +83,35 @@ export default function EnHomePage() {
         </section>
 
         {/* ── Services ── */}
-        <section className="section services-section" id="services" aria-labelledby="en-services-title">
+        <span id="services" aria-hidden="true" />
+        <section className="section services-section" id="service-planning-design" aria-labelledby="en-service-planning-design-title">
           <div className="section-header section-header-light">
             <p className="eyebrow">WHAT WE DO</p>
-            <h2 id="en-services-title">Our Services</h2>
-            <p>From the first sketch to the last day of the show.<br />One team walks with you the entire way.</p>
+            <h2 id="en-service-planning-design-title">Exhibition Booth Planning &amp; Design</h2>
+            <p>We clarify your exhibition goals and visitor profile, then design an experience that drives results.</p>
           </div>
           <div className="service-grid">
-            {enServices.map((item) => <ServiceCard key={item.number} {...item} />)}
+            <ServiceCard number="01" title="Planning & Design" titleEn="PLANNING / DESIGN" description="We clarify your exhibition goals and visitor profile, then design an experience that drives results." items={["Concept Design", "Spatial & Graphic Design", "Traffic Flow & Signage Planning"]} />
+          </div>
+        </section>
+        <section className="section services-section" id="service-production-build" aria-labelledby="en-service-production-build-title">
+          <div className="section-header section-header-light">
+            <p className="eyebrow">WHAT WE DO</p>
+            <h2 id="en-service-production-build-title">Exhibition Booth Production &amp; Construction</h2>
+            <p>From blueprints to materials to on-site build. Quality, safety, and cost managed end-to-end.</p>
+          </div>
+          <div className="service-grid">
+            <ServiceCard number="02" title="Production & Construction" titleEn="PRODUCTION / BUILD" description="From blueprints to materials to on-site build. Quality, safety, and cost managed end-to-end." items={["Design & Production Management", "On-Site Setup & Dismantling", "Electrical, AV & Equipment Coordination"]} />
+          </div>
+        </section>
+        <section className="section services-section" id="service-operation-support" aria-labelledby="en-service-operation-support-title">
+          <div className="section-header section-header-light">
+            <p className="eyebrow">WHAT WE DO</p>
+            <h2 id="en-service-operation-support-title">Exhibition Booth Operation &amp; Support</h2>
+            <p>From show-floor operations to post-event review—we stay with you through the entire exhibition lifecycle.</p>
+          </div>
+          <div className="service-grid">
+            <ServiceCard number="03" title="Operation & Support" titleEn="OPERATION / SUPPORT" description="From show-floor operations to post-event review—we stay with you through the entire exhibition lifecycle." items={["On-Site Staff Coordination", "Daily Operations & Troubleshooting", "Post-Event Analysis & Improvement"]} />
           </div>
         </section>
 

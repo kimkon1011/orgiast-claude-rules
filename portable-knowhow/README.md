@@ -1,5 +1,7 @@
 # AI共通ノウハウ（portable-knowhow）
 
+呼び名：ふわ＝Meta Muse、グロボ＝Grok Bot、AI連絡＝グロボの専用サブボット、ドット＝ChatGPT の Dots、窓口＝Telegram の受付ボット。一覧は config/ai-names.json
+
 オージャストの業務ノウハウを、**特定のAI（Claude・Gemini・ChatGPT等）に依存しない形**で記述したドキュメント集です。
 
 ## 目的

@@ -2,6 +2,14 @@
   "version": 1,
   "items": [
     {
+      "id": "task:boot-check",
+      "type": "scheduled-task",
+      "severity": "optional",
+      "spec": { "name": "OrgiastBootCheck" },
+      "description": "Sign-in recovery check. REQUESTED-BY: 金功勇 2026-12-23",
+      "repair": ["register-boot-check.mjs"]
+    },
+    {
       "id": "task:usage-reset-resume",
       "type": "scheduled-task",
       "severity": "optional",

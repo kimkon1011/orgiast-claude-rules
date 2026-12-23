@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import { fileURLToPath } from 'node:url';
+import { expiryMs } from './claude-login-renew.mjs';
+import { ensureApps, history, reboot } from './lib/recovery-windows.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,7 +14,7 @@ import { redactAll } from './lib/redact.mjs';
 
 export const codes = { healthy: 0, fixed: 0, 'needs-login': 10, 'usage-wait': 11, 'needs-human': 12, failed: 1, skipped: 0 };
 const summaries = {
-  healthy: '異常なし', fixed: '定期タスクを起動しました', 'needs-login': 'ログインが必要です',
+  healthy: '異常なし', fixed: '復旧処理に成功しました', 'needs-login': 'ログインが必要です',
   'usage-wait': '使用量の制限が解除されるまで待機', 'needs-human': '確認が必要です',
   failed: '診断または復旧に失敗しました', skipped: 'Windows 以外のため復旧を省略しました',
 };
@@ -126,7 +129,9 @@ $rows = @(foreach ($task in (Get-ScheduledTask)) {
   } catch { $errorFlag = $true }
   [pscustomobject]@{name=$name;state=$state;last=$last;interval=$interval;started=$started;error=$errorFlag}
 })
-[pscustomobject]@{tasks=$rows;worker=$workerState} | ConvertTo-Json -Depth 4 -Compress
+$session = (Get-Process -Id $PID).SessionId
+$running = @(Get-Process | Where-Object { $_.SessionId -eq $session } | ForEach-Object { $_.ProcessName })
+[pscustomobject]@{tasks=$rows;worker=$workerState;running=$running} | ConvertTo-Json -Depth 4 -Compress
 `;
 
 // 制限時間後は結果の待機を打ち切る。診断対象や子プロセスを強制終了しない。
@@ -142,7 +147,7 @@ function command(file, args, { env, signal }) {
     child.on('error', reject);
     child.on('close', code => {
       signal.removeEventListener('abort', release);
-      if (code === 0 || (file === 'claude' && code === 1 && stdout)) resolve(stdout);
+      if (code === 0 || (file === process.execPath && args[0]?.endsWith('claude-login-renew.mjs') && code === 10 && stdout) || (file === 'claude' && code === 1 && stdout)) resolve(stdout);
       else reject(Error());
     });
   });
@@ -157,15 +162,17 @@ function pcNumber(env) {
 export async function recover({
   home = os.homedir(), env = process.env, platform = process.platform, pc = pcNumber(env),
   run = command, diagnoseOnly = false, now = Date.now(), budgetMs = 57_000,
-  disk = fs.statfsSync,
+  disk = fs.statfsSync, boot = false, allowReboot = false, stalledMinutes, extend = () => {},
+  apps = ensureApps,
 } = {}) {
-  const end = Date.now() + Math.min(budgetMs, 57_000);
+  let end = Date.now() + Math.min(budgetMs, 57_000);
   const safeEnv = Object.fromEntries(Object.entries(env).filter(([k]) =>
     /^(path|systemroot|windir|pathext|temp|tmp|home|userprofile|localappdata|appdata|programfiles|programfiles\(x86\)|programdata|computername|username|userdomain|comspec)$/i.test(k)));
   Object.assign(safeEnv, { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' });
   async function call(file, args, limit, extra = {}) {
     const timeout = Math.min(limit, end - Date.now());
     if (timeout <= 0) throw Error();
+    if (extra.RECOVER_APPS) extra.APP_END = String(Date.now() + timeout);
     const controller = new AbortController();
     let timer;
     try {
@@ -177,6 +184,14 @@ export async function recover({
       ]);
     } finally { clearTimeout(timer); }
   }
+  const ladder = ['diagnosis','login','tasks','apps','reboot'].map(name =>
+    ({ name, tried:false, result:'skipped', seconds:0 }));
+  let started = Date.now();
+  function finish(index, result, tried = true) {
+    Object.assign(ladder[index], { tried, result, seconds:(Date.now() - started) / 1000 });
+    started = Date.now();
+  }
+  let renewNeeded = false, workerState, running, repairTasks, appResults = [], rebootResult;
   const checks = [], issues = new Set();
   function add(name, detail, issue, action = null) {
     if (issue) issues.add(issue);
@@ -187,11 +202,11 @@ export async function recover({
   try {
     const auth = JSON.parse(await call('claude', ['auth', 'status', '--json'], 10_000));
     if (typeof auth.loggedIn !== 'boolean') throw Error();
-    const raw = auth.loginExpiresAt ?? auth.expiresAt ?? auth.expires_at ?? auth.tokenExpiresAt;
-    const expiry = typeof raw === 'number' ? raw * (raw < 1e12 ? 1000 : 1) : Date.parse(raw);
+    const expiry = expiryMs(auth);
     const known = Number.isFinite(new Date(expiry).getTime());
     const expired = known && expiry <= now;
     const warn = known && !expired && expiry - now < 72 * 3600_000;
+    renewNeeded = !auth.loggedIn || expired || warn;
     add('ログイン', (auth.loggedIn ? 'ログイン済み' : '未ログイン') + ' 期限 ' +
       (known ? iso(expiry) : 'unknown') + (warn ? ' warn（72時間未満）' : ''),
       !auth.loggedIn || expired ? 'needs-login' : warn && 'needs-human');
@@ -219,7 +234,10 @@ export async function recover({
       { RECOVER_RUNNER: runner, RECOVER_ORDER: order, RECOVER_START: names ? JSON.stringify(names) : '',
         RECOVER_END: String(Math.min(end, Date.now() + 17_000)) }));
     try {
-      const { tasks, worker } = await query();
+      const diagnosis = await query();
+      const { tasks, worker } = diagnosis;
+      running = diagnosis.running;
+      workerState = worker;
       const missing = worker === 'absent';
       const plans = new Map();
       for (const name of required) {
@@ -245,7 +263,7 @@ export async function recover({
       const starting = plans.has(runner);
       add('作業役', ({ alive: '稼働中', absent: '不在', stale: 'ロック更新が20分超停止' })[worker] ?? 'unknown',
         worker !== 'alive' && !starting && 'needs-human');
-      if (plans.size) {
+      if (plans.size) repairTasks = async () => {
         const result = await query([...plans.keys()]).catch(() => ({ tasks: [] }));
         for (const [key, { name, info }] of plans) {
           const row = result.tasks.find(t => t.name === key);
@@ -254,17 +272,84 @@ export async function recover({
             add(name, info, null, 'Start-ScheduledTask で1回起動');
           } else add(name, info + ' 起動できず', row?.state === 'Disabled' ? 'needs-human' : 'failed');
         }
-      }
+      };
     } catch { add('タスク', '取得または起動に失敗', 'failed'); }
   }
+  finish(0, issues.size || repairTasks ? 'issues' : 'healthy');
+  const active = !diagnoseOnly && platform === 'win32';
+  const snapshot = { at: iso(now), pc, ladder, checks, until };
+  if (active && renewNeeded) {
+    end += 90000;
+    extend();
+    let renewed;
+    try {
+      const script = fileURLToPath(new URL('./claude-login-renew.mjs', import.meta.url));
+      renewed = JSON.parse(await call(process.execPath, [script], 92000));
+    } catch { renewed = { screen:'unknown' }; }
+    const fixed = renewed?.state === 'fixed' && Date.parse(renewed.loginExpiresAt) > now;
+    snapshot.login = { screen: renewed?.screen || 'unknown', ...(fixed ? { loginExpiresAt:renewed.loginExpiresAt } : {}) };
+    const attempted = renewed?.state === 'needs-login' && renewed.screen !== 'config';
+    finish(1, fixed ? 'fixed' : attempted ? 'failed' : 'unavailable', fixed || attempted);
+    if (fixed) {
+      issues.delete('needs-login');
+      issues.add('fixed');
+      add('ログイン更新', '期限 ' + renewed.loginExpiresAt, null, '更新');
+      if (!boot) return { ...snapshot, state:'fixed', summary:summaries.fixed };
+      if (!checks.some(c => !c.ok && c.name !== 'ログイン' && c.name !== '使用量')) issues.delete('needs-human');
+    } else if (renewed?.state === 'needs-login') add('ログイン更新', '本人かグロボの操作が要る', 'needs-login');
+  }
+  if (active && repairTasks) {
+    const count = checks.length;
+    try { await repairTasks(); } catch { add('タスク', '起動失敗', 'failed'); }
+    finish(2, checks.slice(count).every(c => c.action) ? 'fixed' : 'failed');
+  }
+  const taskFixed = ladder[2].result === 'fixed';
+  if (active && (boot || (workerState && !taskFixed)) && Date.now() < end) {
+    try { appResults = await apps(call, boot, running); }
+    catch { add('アプリ', '確認失敗', 'failed'); }
+    snapshot.apps = appResults;
+    const unknown = !appResults.length || appResults.some(a => a.status === '未確認');
+    if (boot && unknown) add('アプリ', '未確認', 'needs-human');
+    const failed = appResults.some(a => a.status === '起動失敗');
+    const launched = appResults.some(a => a.status === '起動');
+    if (failed) add('アプリ', '起動失敗', 'failed');
+    if (launched) issues.add('fixed');
+    finish(3, unknown ? 'unavailable' : failed ? 'failed' : launched ? 'fixed' : 'no-action', failed || launched);
+  }
+  const stalled = workerState === 'absent' && ladder[2].result === 'failed';
+  let validHistory = true, previous;
+  try {
+    previous = history(home, 'last');
+    if (previous && (!Object.hasOwn(codes, previous.state) || !Array.isArray(previous.checks))) throw Error();
+  } catch { validHistory = false; }
+  const first = Date.parse(previous?.stalledSince);
+  if (stalled) snapshot.stalledSince = iso(previous?.pc === pc && first <= now ? first : now);
+  const prior = previous?.failedAttempt ?? previous;
+  const age = now - Date.parse(prior?.at);
+  const recent = previous?.pc === pc && age >= 0 && age <= 3600000 && first <= Date.parse(prior?.at) &&
+    Array.isArray(prior.ladder) && ['login','tasks','apps'].every((name,i) => {
+      const step = prior.ladder[i+1];
+      return step?.name === name && step.tried === true && step.result === 'failed';
+    });
+  if (stalled && recent && !issues.has('fixed') && !ladder.slice(1,4).every(s => s.result === 'failed')) {
+    snapshot.failedAttempt = { at:prior.at, ladder:prior.ladder.slice(0,4) };
+  }
+  if (active && !boot && allowReboot && !issues.has('fixed')) {
+    const minutes = stalledMinutes ?? (now - Date.parse(snapshot.stalledSince)) / 60000;
+    rebootResult = await reboot({ call, home, pc, now, minutes, ladder, stalled, worker:workerState,
+      validHistory, recent: recent ? prior : null });
+    snapshot.reboot = rebootResult;
+    finish(4, rebootResult.result);
+  }
+  if (rebootResult?.result === 'failed') issues.add('failed');
   const state = platform !== 'win32' ? 'skipped' :
     ['needs-login', 'needs-human', 'failed', 'usage-wait', 'fixed'].find(s => issues.has(s)) || 'healthy';
-  return { state, summary: summaries[state], until, checks };
+  return { ...snapshot, state, summary: summaries[state] };
 }
 
 export function output(result, json) {
   const line = json ? JSON.stringify(result) : [result.summary, ...result.checks.map(c =>
-    [c.name, c.detail, c.action].filter(Boolean).join(' '))].join('\n');
+    [c.name, c.detail, c.action].filter(Boolean).join(' ')), ...(result.reboot?.missing || []), result.reboot?.cancel].filter(Boolean).join('\n');
   return redactAll(line).replace(/[\w.+%-]+@[\w.-]+/g, '[REDACTED]');
 }
 
@@ -286,8 +371,13 @@ if (isEntry(import.meta.url)) {
     try { record(result, os.homedir()); } catch { result.state = 'failed'; result.summary = '記録に失敗しました'; }
     process.stdout.write(output(result, json) + '\n', () => process.exit(codes[result.state]));
   };
-  const watchdog = setTimeout(() => finish(fail()), 59_000);
-  const result = await recover({ diagnoseOnly: process.argv.includes('--diagnose-only') }).catch(fail);
+  const start = Date.now();
+  let watchdog = setTimeout(() => finish(fail()), 59_000);
+  const index = process.argv.indexOf('--stalled-minutes');
+  const result = await recover({ diagnoseOnly: process.argv.includes('--diagnose-only'),
+    allowReboot: process.argv.includes('--allow-reboot'), stalledMinutes: index < 0 ? undefined : Number(process.argv[index+1]),
+    extend: () => { clearTimeout(watchdog); watchdog = setTimeout(() => finish(fail()), 149000 - (Date.now() - start)); },
+  }).catch(fail);
   clearTimeout(watchdog);
   finish(result);
 }

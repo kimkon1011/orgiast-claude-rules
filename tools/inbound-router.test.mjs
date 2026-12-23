@@ -641,6 +641,37 @@ test('再振り分けの一部が失敗しても他ルートを送り、次回�
   assert.equal(saved.dispatches[0].status, 'redispatched');
 });
 
+test('他人のREACTIONメッセージはitemsとreadから除外される', async () => {
+  const state = initialState();
+  const result = await collectNew({ state, config, since: NOW - 3600_000, until: NOW, deps: baseDeps({
+    getAccounts: async () => [{ accountID: 'h', network: 'Messenger' }],
+    listChats: async () => ({ items: [{ id: 'h', accountID: 'h', network: 'Messenger', lastActivity: new Date(NOW).toISOString() }], hasMore: false }),
+    listMessages: async () => ({ items: [{ id: 'r1', type: 'REACTION', isSender: false, timestamp: new Date(NOW).toISOString(), text: '👍' }], hasMore: false }),
+  }) });
+  assert.equal(result.items.length, 0);
+  assert.equal(result.read.length, 0);
+});
+
+test('他人のTEXTメッセージは今までどおりitemsに入る', async () => {
+  const state = initialState();
+  const result = await collectNew({ state, config, since: NOW - 3600_000, until: NOW, deps: baseDeps({
+    getAccounts: async () => [{ accountID: 'h', network: 'Messenger' }],
+    listChats: async () => ({ items: [{ id: 'h', accountID: 'h', network: 'Messenger', lastActivity: new Date(NOW).toISOString() }], hasMore: false }),
+    listMessages: async () => ({ items: [{ id: 't1', type: 'TEXT', isSender: false, timestamp: new Date(NOW).toISOString(), text: 'こんにちは' }], hasMore: false }),
+  }) });
+  assert.equal(result.items.length, 1);
+});
+
+test('本文が空のIMAGEメッセージは今までどおりitemsに入る', async () => {
+  const state = initialState();
+  const result = await collectNew({ state, config, since: NOW - 3600_000, until: NOW, deps: baseDeps({
+    getAccounts: async () => [{ accountID: 'h', network: 'Messenger' }],
+    listChats: async () => ({ items: [{ id: 'h', accountID: 'h', network: 'Messenger', lastActivity: new Date(NOW).toISOString() }], hasMore: false }),
+    listMessages: async () => ({ items: [{ id: 'i1', type: 'IMAGE', isSender: false, timestamp: new Date(NOW).toISOString(), text: '' }], hasMore: false }),
+  }) });
+  assert.equal(result.items.length, 1);
+});
+
 const entrances = ['beeper', 'gmail:kim@orgiast.jp', 'gmail:seisaku-team@orgiast.jp'];
 const jstDate = '2026-11-23';
 const message = (id, text, time = NOW, extra = {}) => ({

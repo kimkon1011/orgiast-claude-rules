@@ -207,6 +207,8 @@ export async function collectNew({ state, config, since, until, deps, checkpoint
             for (const m of rows) {
               const at = ts(m.timestamp || m.sortKey);
               if (m.isDeleted || !Number.isFinite(at) || at < beeperFrom - 60_000 || at > until) continue;
+              // 他人のREACTION（絵文字リアクション）は配送対象外。自分のREACTIONはlatestSelf追跡に使うため残す
+              if (String(m.type || '').toUpperCase() === 'REACTION' && !m.isSender) continue;
               add({ kind: 'beeper', source: `beeper:${chat.id}`, id: String(m.id || m.sortKey), chatId: chat.id, network, isSender: m.isSender, senderId: m.senderID, title: chat.title || '', sender: m.senderName || m.senderID || '', time: new Date(at).toISOString(), text: String(m.text || '') });
             }
             if (!mp.hasMore || rows.some(m => ts(m.timestamp || m.sortKey) < beeperFrom - 60_000)) break;

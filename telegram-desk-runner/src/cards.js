@@ -173,7 +173,8 @@ export function completionCard(row) {
 
 export function humanCard(row) {
   if (row.status !== HUMAN || !row.evidence?.trim()) throw new Error('確認対象が必要です');
-  return { text: HUMAN + '\n' + row.task + '\n' + visible(row.evidence, '実物をご確認ください') };
+  return { text: HUMAN + '\n' + row.task + '\n' + visible(row.evidence, '実物をご確認ください')
+    + (row.attachments?.length && row.resultNote ? '\n' + row.resultNote : '') };
 }
 
 export function stoppedCard(row) {

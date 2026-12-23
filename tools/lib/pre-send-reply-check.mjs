@@ -283,7 +283,7 @@ const AI_WARNING_CODES = new Set([
   'EMPTY_ACK_REPLY', 'INTERIM_NO_PROMISE',
 ]);
 
-function isAiRecipient(ids, routesConfig) {
+export function isAiRecipient(ids, routesConfig) {
   try {
     const { aiChats } = routesConfig === undefined ? loadRoutes() : routesConfig;
     return Array.isArray(aiChats) && aiChats.every(id => typeof id === 'string' && id.length > 0)

@@ -5,7 +5,15 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isEntry } from './is-entry.mjs';
 
-export const RULES_NOTICE = 'ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。\nルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。\n';
+const BASE_NOTICE = 'ルールはGitHubの kimkon1011/orgiast-claude-rules（RULES-MASTER）だけを見る。作業の前に毎回読む。\nルールを足すときも直すときも、書くのは正本だけ。CLAUDE.md・メモリー・スキル・AGENTS.md・指示欄など、正本以外には書き込まない。\n';
+// 配布先では config が隣に無いことがある。読めないときは同じ文面の控えを使い、道具を止めない。
+let glossary = 'ふわ＝Meta Muse、グロボ＝Grok Bot、AI連絡＝グロボの専用サブボット、ドット＝ChatGPT の Dots、窓口＝Telegram の受付ボット';
+try {
+  const names = JSON.parse(fs.readFileSync(new URL('../config/ai-names.json', import.meta.url), 'utf8'));
+  glossary = Object.entries(names).map(([nickname, entry]) => nickname + '＝' + (entry.label ?? entry.name)).join('、');
+} catch { /* 控えの文面を使う */ }
+// Keep the two-line notice and the original text used by the canonical source reader.
+export const RULES_NOTICE = BASE_NOTICE.trimEnd() + ' 呼び名：' + glossary + '。一覧は config/ai-names.json\n';
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 export function walk(dir) {
@@ -74,7 +82,7 @@ export function readCanonicalFile(file, options) {
   const absolute = file instanceof URL ? fileURLToPath(file) : typeof file === 'string' ? path.resolve(file) : null;
   if (absolute && absolute.startsWith(repoRoot + path.sep) && fs.existsSync(absolute)) {
     const raw = fs.readFileSync(absolute, 'utf8');
-    if (raw.replace(/\r\n/g, '\n').includes(RULES_NOTICE.trim()) && fs.existsSync(path.join(repoRoot, 'config/rules-source-map.json'))) {
+    if (raw.replace(/\r\n/g, '\n').includes(BASE_NOTICE.trim()) && fs.existsSync(path.join(repoRoot, 'config/rules-source-map.json'))) {
       const relative = path.relative(repoRoot, absolute).replaceAll('\\', '/');
       const map = JSON.parse(fs.readFileSync(path.join(repoRoot, 'config/rules-source-map.json'), 'utf8'));
       if (map.sources.some(s => s.origin === 'repo' && s.relative === relative)) {
@@ -88,7 +96,7 @@ export function readCanonicalFile(file, options) {
 }
 export function noticeFor(text, file) {
   const frontmatter = /(?:SKILL|GEMINI)\.md$/i.test(file) ? String(text).match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/)?.[0] || '' : '';
-  return frontmatter + RULES_NOTICE;
+  return frontmatter + (/^(CLAUDE|AGENTS|GEMINI)\.md$/.test(path.basename(file)) ? RULES_NOTICE : BASE_NOTICE);
 }
 export function paragraphs(text) {
   return String(text).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split(/\n[ \t]*\n/).map(p => p.trim()).filter(Boolean);
@@ -117,7 +125,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     if (only) continue;
     const file = path.join(home, relative);
     if (fs.existsSync(file)) continue;
-    if (!preview) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, RULES_NOTICE, { flag: 'wx' }); }
+    if (!preview) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, noticeFor('', file), { flag: 'wx' }); }
     changed.push(relative);
   }
   for (const relative of only || localSources(home)) {
@@ -126,7 +134,10 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     }
     const file = path.join(home, relative), bytes = fs.readFileSync(file), text = bytes.toString('utf8');
     const notice = noticeFor(text, file);
-    if (text === notice) continue;
+    const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    if (normalized === notice.replace(/\r\n/g, '\n')) continue;
+    // Only upgrade an exact, previously generated notice. Local additions still need coverage.
+    const upgrade = notice === RULES_NOTICE && normalized.trimEnd() === BASE_NOTICE.trimEnd();
     const hash = sha256(bytes);
     // deploySkills が配った写しは正本から再配布されるので置き換えない
     const skillMatch = relative.match(/^(?:\.claude[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md)$/);
@@ -146,7 +157,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     const archive = path.join(home, '.claude/rules-source-archive', hash, path.basename(file));
     if (!preview) archiveFile(file, archive);
     // Never erase a rule that has not been collected into the canonical source map.
-    if (!covered.has(hash) || missingParagraphs(text, masterText).length) {
+    if (!upgrade && (!covered.has(hash) || missingParagraphs(text, masterText).length)) {
       pending.push(relative);
       if (!preview) {
         const proposal = path.join(home, '.claude/rule-proposals', `uncaptured-${hash}.json`);
@@ -158,7 +169,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
     if (!preview) {
       // Preserve original bytes before replacement; archive mismatches stop the write.
       archiveFile(file, path.join(home, '.claude/backups/rules-canon', hash, relative));
-      if (pc) archiveFile(file, path.join(repo, 'archive/rules-sources-20261203', pc, relative));
+      if (pc && !upgrade) archiveFile(file, path.join(repo, 'archive/rules-sources-20261203', pc, relative));
       if (!fs.readFileSync(file).equals(bytes)) throw new Error(`Source changed before replacement: ${relative}`);
 
       // SKILL.md body shrink guard: abort if notice would shrink body by >50%

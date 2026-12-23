@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { track } from './lib/send-hold.mjs';
 import fs from 'node:fs';
 import { isEntry } from './is-entry.mjs';
 import { checkRecipientReply, normalizeHistory, checkBeeperReply } from './lib/pre-send-reply-check.mjs';
@@ -39,6 +40,9 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   else if (!result.ok) output = format(result.findings);
   else if (result.warnings?.length) output += `（AI宛て・注意 ${result.warnings.length} 件）\n${format(result.warnings)}`;
   (deps.stdout || console.log)(output);
+  const claimsOnly = !result.ok && result.findings.length && result.findings.every(f => f.code === 'UNVERIFIED_CLAIM');
+  track({ repairOf:deps.repairOf, channel, to:target, text:draft, home:deps.home, routesConfig:deps.routesConfig, holdId:val('--hold-id'),
+    sourceCheck:'pre-send-reply-check', check:claimsOnly ? 'unverified-claim-check' : 'pre-send-reply-check', reasons:result.findings }, result.ok, deps.stderr);
   return result.ok ? 0 : 2;
 }
 if (isEntry(import.meta.url)) main().then(code => { process.exitCode = code; }).catch(error => { console.error(error.message); process.exitCode = 2; });

@@ -1,3 +1,4 @@
+import { receiveImages } from './attachments.mjs';
 import { measure } from './usage.mjs';
 import { caseDir, generated } from './share.mjs';
 import { writeHistory } from './history.mjs';
@@ -6,7 +7,7 @@ import { prevent } from './incidents.mjs';
 import { unlink, writeFile, readFile, lstat, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { digest, sensitive } from '../src/text.js';
+import { digest, sensitive, visible } from '../src/text.js';
 import { unavailable } from './engine.mjs';
 import { validateSources, validateContent } from '../src/evidence.js';
 import { verifyResult } from './verify.mjs';
@@ -188,7 +189,9 @@ async function perform({ row, cwd, resume, engine, send, journal, lease, signal,
     await writeFile(join(cwd,'rules.md'),text,{ flag:'wx',mode:0o600 });
     if (row.incidentId) return prevent(row,engine,{ cwd,prompt:guidance(info),signal,timeoutMs },send,knowledgeOptions);
     await writeHistory(cwd,row);
-    const prompt = requestText(row,info);
+    const images = await receiveImages(cwd,row,send,signal);
+    info.imageWarning = images.warning;
+    const prompt = [images.prompt,requestText(row,info)].filter(Boolean).join('\n');
     await writeFile(join(cwd, 'request.md'), prompt, { flag: 'wx', mode: 0o600 });
     const outputs = await checked(engine, { cwd, prompt, signal, timeoutMs }, info);
     if (outputs.pause) return outputs;
@@ -199,6 +202,7 @@ async function perform({ row, cwd, resume, engine, send, journal, lease, signal,
   let verification;
   try { verification = await verifyResult(result, { ...verify, signal }); }
   catch (error) { proof.mismatch = true; throw error; }
+  if (info.imageWarning) result.note = [info.imageWarning,visible(result.note,'')].filter(Boolean).join('\n');
   await send('finish', { ...result, ...proof, verification });
   return { state: result.kind };
 }

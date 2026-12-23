@@ -1,5 +1,7 @@
 # hot.md（現在地・全AI共通）
 
+呼び名：ふわ＝Meta Muse、グロボ＝Grok Bot、AI連絡＝グロボの専用サブボット、ドット＝ChatGPT の Dots、窓口＝Telegram の受付ボット。一覧は config/ai-names.json
+
 最終更新：2026-12-07（ふわ・Wiki復元）
 
 ## このWikiの目的

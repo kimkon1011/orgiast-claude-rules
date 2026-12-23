@@ -1,3 +1,4 @@
+import { readImage, tooLarge, expired, wrongType, forbidden, invalidIndex, unavailable } from '../src/images.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export class ApiError extends Error {
@@ -19,11 +20,18 @@ export function createClient({ endpoint, secret, fetch = globalThis.fetch, retry
     for (;;) {
       signal?.throwIfAborted();
       try {
-        const timeout = AbortSignal.timeout(10_000);
+        const timeout = AbortSignal.timeout(op === 'attachment' ? 35_000 : 10_000);
         const response = await fetch(op === 'wake' ? wakeUrl : url, {
           method: 'POST', body, redirect: 'error', signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
           headers: { authorization: 'Bearer ' + secret, 'content-type': 'application/json' },
         });
+        if (op === 'attachment') {
+          if (!response.ok) {
+            const { error } = await response.json();
+            return { error:[tooLarge,expired,wrongType,forbidden,invalidIndex].includes(error) ? error : unavailable };
+          }
+          return await readImage(response,response.headers.get('content-type'));
+        }
         if (response.ok) {
           const result = await response.json();
           if (op === 'wake') return { version:typeof result?.version === 'string' ? result.version : null,
@@ -33,6 +41,7 @@ export function createClient({ endpoint, secret, fetch = globalThis.fetch, retry
         await response.body?.cancel();
         if (op.startsWith('cmd') || response.status < 500 && ![408, 429].includes(response.status)) throw new ApiError(response.status);
       } catch (error) {
+        if (op === 'attachment') return { error:unavailable };
         if (op.startsWith('cmd') || error instanceof ApiError) throw error;
       }
       // 印の障害で定期的なDB確認まで止めない。

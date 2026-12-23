@@ -9,7 +9,7 @@ import { knownPc } from '../src/routing.js';
 
 export const generated = ['request.md','history.md','history-full.md','rules.md','result.json','approval.json',
   'approved.json','result.json.invalid','approval.json.invalid','kaizen.json','kaizen-board.json','kaizen.json.invalid'];
-const excluded = new Set([...generated,'manifest.json','.git','node_modules']);
+const excluded = new Set([...generated,'attachments','manifest.json','.git','node_modules']);
 const limit = 50*1024*1024;
 const safe = path => typeof path === 'string' && path.split('/').every(part =>
   part && !/[. ]$|[\\:\x00-\x1f<>?"*|]|\.env|token|secret|credential|key|^\.desk-tmp-|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(part)

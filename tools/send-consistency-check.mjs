@@ -1,10 +1,13 @@
 #!/usr/bin/env node
+import { track, reconcileSent } from './lib/send-hold.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { isAiRecipient } from './lib/pre-send-reply-check.mjs';
+import { redactAll } from './lib/redact.mjs';
 import { isEntry } from './is-entry.mjs';
 import { gwsFetch, proxyCredential } from './lib/gws-proxy.mjs';
 import { readContextMarker } from './lib/send-context.mjs';
@@ -23,6 +26,8 @@ export function isGmailUnavailable(account) {
     return { account, reason: error.message };
   }
 }
+const aiRoom = input => input.channel === 'beeper' && isAiRecipient([input.to]);
+const bodyHash = text => createHash('sha256').update(text).digest('hex');
 const homeOf = deps => deps.home ?? process.env.ORGIAST_HOME ?? os.homedir();
 export const subjectHash = subject => createHash('sha256').update(normalizeSubject(subject)).digest('hex');
 export const registryPath = home => path.join(home, '.claude', 'sent-registry.jsonl');
@@ -182,6 +187,7 @@ export function scanScheduled(input, { home, taskCsv, readFile = file => fs.read
   return { rows:found, failures };
 }
 export async function collectSendConsistency(input, deps = {}) {
+  const ai = aiRoom(input);
   const home = homeOf(deps), now = input.now ?? new Date().toISOString();
   const data = { ...input, now, degraded:[...(input.degraded || [])], sentHistory:[], scheduledSends:[], otherDrafts:[], threadMessages:[], calendarEvents:[], unverified:[...(input.unverified || [])], unsupported:[...(input.unsupported || [])], unavailable:[...(input.unavailable || [])] };
   const missing = key => data.unverified.push(key);
@@ -192,6 +198,9 @@ export async function collectSendConsistency(input, deps = {}) {
   data.subjectHash = subjectHash(input.subject);
   if (deps.gmailData || input.channel === 'gmail') {
     try { const g = await (deps.gmailData ?? gmailData)(input,deps); data.sentHistory.push(...g.sentHistory);data.otherDrafts.push(...g.otherDrafts);data.threadMessages=g.threadMessages;data.unverified.push(...g.failures);if(g.unavailable)data.unavailable.push(...g.unavailable);refreshThread ??= g.refreshThread; } catch { ['sentHistory','otherDrafts','threadMessages'].forEach(missing); }
+  } else if (ai && deps.fetchHistory === null) {
+    missing('threadMessages');
+    missing('sentHistory');
   } else if (deps.fetchHistory === null && CHANNEL_ITEM_SUPPORT[input.channel]?.threadMessages === 'optional') {
     // readerを持たない接続経路を明示的に表す。通信失敗からここへフォールバックしない。
     data.unsupported.push('threadMessages', 'draftReadAt');
@@ -204,7 +213,9 @@ export async function collectSendConsistency(input, deps = {}) {
       data.sentHistory.push(...history.messages.filter(m=>m.side==='self').map(m=>({...m,to:input.to})));
     } catch { missing('threadMessages');missing('sentHistory'); }
   }
-  try {
+  // Windows のタスク一覧は将来の予約のみ。送信済みの履歴・台帳とキューは引き続き読む。
+  if (ai) data.unavailable.push({field:'windowsTasks', reason:'Windows定期タスク一覧は対象外（AI あて）'});
+  else try {
     let taskOutput = deps.taskCsv;
     if (taskOutput === undefined && (deps.platform ?? process.platform) !== 'win32') {
       data.unsupported.push('scheduledSends');
@@ -288,7 +299,8 @@ export async function collectSendConsistency(input, deps = {}) {
   }
   if (reasons.length) data.unavailable.push({ field:'otherPcState', reason:reasons.join('。') });
   await acquire('directives',async()=>deps.directives ?? jsonFile(path.join(root,'config','send-directives.json')));
-  await acquire('calendarEvents',async()=> {
+  if (ai) data.unavailable.push({field:'calendarEvents', reason:'カレンダーは対象外（AI あて）'});
+  else await acquire('calendarEvents',async()=> {
     if (deps.calendarEvents) return deps.calendarEvents(input);
     const {listCalendarEvents}=deps.listCalendarEvents?{listCalendarEvents:deps.listCalendarEvents}:await import('./calendar-events-list.mjs');
     const result=await listCalendarEvents({from:new Date(new Date(now).getTime()-86400000).toISOString().slice(0,10),to:new Date(new Date(now).getTime()+366*86400000).toISOString().slice(0,10),fetchImpl:deps.calendarFetchImpl,getToken:deps.calendarToken});
@@ -326,6 +338,23 @@ export async function collectSendConsistency(input, deps = {}) {
   return data;
 }
 export async function assertSendConsistency(input, deps = {}) {
+  const record = (ok, reasons) => track({ ...input, repairOf:deps.repairOf, home:homeOf(deps), check:'send-consistency-check',
+    caseId:input.draftId || input.threadId, reasons }, ok, deps.stderr);
+  try {
+    const result = await evaluateConsistency(input, deps);
+    record(true);
+    return result;
+  } catch (error) {
+    if (error.code === 'SEND_CONSISTENCY_BLOCKED') record(false, error.findings.filter(f => f.severity !== 'warning'));
+    throw error;
+  }
+}
+async function evaluateConsistency(input, deps) {
+  const ai = aiRoom(input);
+  if (ai && redactAll(input.text) !== String(input.text ?? '')) {
+    const message = '送信前の整合性チェック: 停止（AI宛て・秘密情報の疑い）';
+    throw Object.assign(Error(message), {code:'SEND_CONSISTENCY_BLOCKED', exitCode:2, findings:[{code:'SECRET_DETECTED',message}]});
+  }
   const data=await (deps.collect ?? collectSendConsistency)(input,deps);
   if (input.channel === 'gmail') {
     try { data.recentSent = await (deps.readRecentSent ?? readRecentSent)({ ...input, now: input.now ?? new Date().toISOString() }, deps); }
@@ -335,7 +364,15 @@ export async function assertSendConsistency(input, deps = {}) {
   try { data.recentSent = [...(data.recentSent || []), ...readSentRegistry(homeOf(deps))]; }
   catch { data.unverified = [...(data.unverified || []), 'recentSent']; }
   if (input.now === undefined) data.now = new Date().toISOString();
-  const result=checkSendConsistency(data, deps.opts);
+  const result=checkSendConsistency(data, ai ? { ...deps.opts, aiBodyHash:bodyHash(input.text ?? '') } : deps.opts);
+  if (ai) {
+    for (const finding of result.findings) {
+      if (finding.code === 'CONTRADICTS_PAST') finding.severity = 'warning';
+    }
+    result.ok = result.findings.every(f => f.severity === 'warning');
+    const count = result.findings.filter(f => f.severity === 'warning').length;
+    (deps.warn ?? console.error)(`送信前の整合性チェック: ${result.ok ? '合格' : '停止'}（AI宛て・注意 ${count} 件）`);
+  }
   const blocking = result.findings.filter(f => f.severity !== 'warning');
   const reason = typeof input.ackConsistency === 'string' ? input.ackConsistency.trim() : '';
   if (input.channel === 'gmail' && reason && blocking.length && blocking.every(f => f.code === 'UNVERIFIED_otherPcState')) {
@@ -360,12 +397,13 @@ export async function assertSendConsistency(input, deps = {}) {
 export async function afterSendCleanup(input, deps = {}) {
   if(!input.sentMessageId) throw Error('送信成功IDが無いため後始末できません');
   const home=homeOf(deps), at=input.sentAt || new Date().toISOString();
-  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent',...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {})};
+  const record={channel:input.channel,to:input.to,subjectHash:subjectHash(input.subject),draftId:input.draftId,account:input.account,at,messageId:input.sentMessageId,status:'sent',...(typeof input.text === 'string' ? {bodyHash:bodyHash(input.text)} : {}),...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {})};
   const result={ok:true,registry:true,draft:'対象なし',scheduledSends:[],followupLedger:'sent-registryで再送抑止'};
   try {
     const file=registryPath(home);fs.mkdirSync(path.dirname(file),{recursive:true});fs.appendFileSync(file,JSON.stringify(record)+'\n','utf8');
     if(!readSentRegistry(home).some(r=>r.messageId===record.messageId && r.at===at))throw Error('送信済み記録の読み戻し失敗');
   }catch(error){result.ok=false;result.registry=false;result.error=error.message;(deps.stdout ?? console.log)(JSON.stringify({afterSendCleanup:result}));return result;}
+  try { reconcileSent(record,home); } catch (e) { console.error('止め置き照合失敗: ' + (e.code || e.name)); }
   // 成功済み送信はカード台帳の破損・書込失敗に関係なく先に永続化する。
   try {
     const marked = markCardSent(input, { home, by: input.account || input.channel || 'AI', at });
@@ -396,11 +434,13 @@ export async function afterSendCleanup(input, deps = {}) {
 }
 export async function main(argv=process.argv.slice(2),deps={}) {
   const args={};const out=deps.stdout ?? console.log;
+  const notes = [];
   try {
-    for(let i=0;i<argv.length;i++){const key=argv[i];if(key==='--json'){args.json=true;continue;}if(!['--channel','--to','--cc','--subject','--body-file','--draft-id','--draft-read-at','--dedupe-key'].includes(key)||!argv[i+1]||argv[i+1].startsWith('--'))throw Error('引数が不正');args[key.slice(2)]=argv[++i];}
+    for(let i=0;i<argv.length;i++){const key=argv[i];if(key==='--json'){args.json=true;continue;}if(!['--channel','--to','--cc','--subject','--body-file','--draft-id','--draft-read-at','--dedupe-key','--hold-id'].includes(key)||!argv[i+1]||argv[i+1].startsWith('--'))throw Error('引数が不正');args[key.slice(2)]=argv[++i];}
     if(!['gmail','discord','line','beeper'].includes(args.channel)||!args.to||!args['body-file'])throw Error('--channel --to --body-file が必要');
-    const input={channel:args.channel,to:args.to,cc:args.cc,subject:args.subject,text:fs.readFileSync(args['body-file'],'utf8'),draftId:args['draft-id'],draftReadAt:args['draft-read-at'],dedupeKey:args['dedupe-key']};
-    const result=await assertSendConsistency(input,deps);out(args.json?JSON.stringify({ok:true,findings:result.findings}):'送信前の整合性チェック: 合格');return 0;
+    const input={channel:args.channel,to:args.to,cc:args.cc,subject:args.subject,text:fs.readFileSync(args['body-file'],'utf8'),draftId:args['draft-id'],draftReadAt:args['draft-read-at'],dedupeKey:args['dedupe-key'],holdId:args['hold-id']};
+    const result=await assertSendConsistency(input,{...deps,stderr:line=>notes.push(line)});out(args.json?JSON.stringify({ok:true,findings:result.findings}):'送信前の整合性チェック: 合格');return 0;
   }catch(error){out(args.json?JSON.stringify({ok:false,findings:error.findings || [],message:error.message}):error.message);return error.exitCode || 3;}
+  finally { for (const note of notes) (deps.stderr ?? console.error)(note); }
 }
 if(isEntry(import.meta.url))process.exitCode=await main();

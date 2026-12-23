@@ -21,7 +21,7 @@ export function pcName(home = os.homedir()) {
 export function validatePc(pc) { if (!/^[A-Za-z0-9_-]+$/.test(pc || '')) throw new Error('Invalid PC name'); return pc; }
 export function pointer(home = os.homedir()) {
   const reference = fs.existsSync(path.join(home, '.claude/nightly-repo/RULES-MASTER.md')) ? '\n@~/.claude/nightly-repo/RULES-MASTER.md' : '';
-  return `<!-- BEGIN: オージャスト共通ルール (onboarding-sync: RULES-MASTER) -->\n${NOTICE}${reference}\n<!-- END: オージャスト共通ルール -->\n`;
+  return `<!-- BEGIN: オージャスト共通ルール (onboarding-sync: RULES-MASTER) -->\n${RULES_NOTICE.trimEnd()}${reference}\n<!-- END: オージャスト共通ルール -->\n`;
 }
 export function walk(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -110,4 +110,4 @@ export function applyCanon({ home = os.homedir(), repo = repoRoot, pc = pcName(h
   return { ok: true, partial: preservedFeedback.length > 0, preservedFeedback, pc, mode: apply ? 'apply' : 'dry-run', changed };
 }
 
-import { convergeRuleNotices } from '../rules-canon.mjs';
+import { convergeRuleNotices, RULES_NOTICE } from '../rules-canon.mjs';

@@ -87,3 +87,9 @@ test('014-booth 正解データ全件で取りこぼし0、除外率50%以上', 
   assert.equal(missed, 0);
   if (unnecessary) assert.ok(excluded / unnecessary >= 0.5);
 });
+
+test('受付ボットの自動投稿は実configで通知として除外し、同じチャットの別の人の発言は渡す', () => {
+  const item = { kind: 'beeper', chatId: '!desk:beeper.local', title: 'オージャスト受付', text: '011の作業役が30分応答していません。1件が待っています' };
+  assert.equal(classifyExclusion({ ...item, sender: 'オージャスト受付' }, { config }).category, 'notification');
+  assert.equal(classifyExclusion({ ...item, sender: '河原木' }, { config }).exclude, false);
+});

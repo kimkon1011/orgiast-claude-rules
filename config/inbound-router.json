@@ -20,7 +20,8 @@
     "@accounts\\.google\\.com",
     "calendar-notification",
     "公式LINE$",
-    "^ハッピーご招待$"
+    "^ハッピーご招待$",
+    "^オージャスト受付$"
   ],
   "noiseSubjects": [
     "^Delivery Status Notification",

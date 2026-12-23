@@ -1,0 +1,27 @@
+HTTP/1.1 307 Temporary Redirect
+Content-Length: 0
+Date: Wed, 23 Dec 2026 07:09:03 GMT
+Location: /login?next=%2F
+Server: Netlify
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+X-Nf-Request-Id: 01MAGVPSV3RQBCTJ0C4D6CJVZG
+
+HTTP/1.1 200 OK
+Age: 883603
+Cache-Control: public,max-age=0,must-revalidate
+Cache-Status: "Netlify Durable"; hit; ttl=30652398, "Next.js"; hit, "Netlify Edge"; fwd=miss; fwd-status=200; stored
+Content-Type: text/html; charset=utf-8
+Date: Wed, 23 Dec 2026 07:09:04 GMT
+Etag: W/"b90ug1dr4151n"
+Netlify-Vary: query=__nextDataReq|_rsc, header=x-nextjs-data|x-next-debug-logging|next-router-prefetch|next-router-segment-prefetch|next-router-state-tree|next-url|rsc|accept-encoding, cookie=__prerender_bypass|__next_preview_data
+Server: Netlify
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+X-Content-Type-Options: nosniff
+X-Nextjs-Date: Sun, 13 Dec 2026 02:08:58 GMT
+X-Nextjs-Prerender: 1, 1
+X-Nextjs-Stale-Time: 300
+X-Nf-Request-Id: 01MAGVPT2AKKEA5GM0FA67GX11
+X-Powered-By: Next.js
+Transfer-Encoding: chunked
+

@@ -40,6 +40,10 @@ function question(text, fallback = 'この件を承認してよいですか') {
   if (/してよいですか$/.test(base)) return base;
   return `${base}として進めてよいですか`;
 }
+function recommend(item) {
+  if (item.source === 'A') return 'はい';
+  return /(送信|支払|契約|削除)/.test(clean(item.approvalText)) ? '要確認' : 'はい';
+}
 
 export function collectPlanRows(values) {
   if (!Array.isArray(values) || values.length < 2) return [];
@@ -54,8 +58,14 @@ export function collectPlanRows(values) {
   const no = index('No');
   return values.slice(1).flatMap((row, offset) => {
     if (state < 0 || !clean(row[state]).includes('承認待ち')) return [];
-    const title = clean(row[kim]) || clean(row[action]) || `打ち手 ${clean(row[no]) || offset + 1}`;
-    return [{ source: 'A', sourceId: clean(row[no]) || `row-${offset + 2}`, title, question: question(title),
+    const sourceId = clean(row[no]) || `row-${offset + 2}`;
+    const actionName = clean(row[action]).slice(0, 40) || '名称未設定';
+    const approval = clean(row[kim]);
+    const title = approval || actionName;
+    const approvalQuestion = /^なし(?:[\s（(]|$)/.test(approval)
+      ? '本番マージを承認しますか'
+      : `打ち手${sourceId}「${actionName}」: ${approval} を承認しますか`;
+    return [{ source: 'A', sourceId, title, question: approvalQuestion, approvalText: approval,
       profit: parseMoney(row[profit]), due: clean(row[due]), reference: findUrl(row[evidence]) || `sheet-row-${offset + 2}` }];
   });
 }
@@ -68,13 +78,18 @@ export function collectInbox(items) {
     if (!title || EXCLUDED_INBOX_PREFIXES.some(prefix => title.startsWith(prefix))) continue;
     const key = title.slice(0, 28);
     const current = groups.get(key);
-    if (current) { current.count++; current.ids.push(item.id); continue; }
+    if (current) {
+      current.count++;
+      current.ids.push(item.id);
+      current.approvalText += ` ${clean(item.text || item.title)}`;
+      continue;
+    }
     groups.set(key, { source: 'B', sourceId: item.id, ids: [item.id], count: 1, title,
-      question: question(title), profit: parseMoney(item.profit), due: item.due || '', reference: item.id });
+      question: '', approvalText: clean(item.text || item.title), profit: parseMoney(item.profit), due: item.due || '', reference: item.id });
   }
   return [...groups.values()].map(item => ({ ...item,
-    title: item.count > 1 ? `${item.title}（同件${item.count}件）` : item.title,
-    question: item.count > 1 ? question(`${item.title}（同件${item.count}件）`) : item.question }));
+    title: item.count > 1 ? `${item.title}（同じ件 ${item.count} 件）` : item.title,
+    question: `${item.title.slice(0, 60)}${item.count > 1 ? `（同じ件 ${item.count} 件）` : ''}: はい／いいえで答えてください` }));
 }
 
 export function collectLedger(store, { now = new Date() } = {}) {
@@ -83,8 +98,10 @@ export function collectLedger(store, { now = new Date() } = {}) {
   return (store?.items ?? []).flatMap(item => {
     const due = item.dueAt || item.due || '';
     if (!statuses.has(clean(item.status)) || dueTime(due) > maxDue) return [];
-    const title = clean(item.title || item.task || item.summary || item.id);
-    return [{ source: 'C', sourceId: clean(item.id), title, question: question(title), profit: parseMoney(item.profit),
+    const sourceId = clean(item.id);
+    const title = clean(item.title || item.task || item.summary || sourceId);
+    const statusReason = clean(item.statusReason).slice(0, 50);
+    return [{ source: 'C', sourceId, title, question: `${sourceId}（${clean(item.to)}）: ${statusReason} を進めてよいですか`, approvalText: clean(item.statusReason), profit: parseMoney(item.profit),
       due, reference: findUrl(item.evidence, item.url) || clean(item.id) }];
   });
 }
@@ -92,7 +109,7 @@ export function collectLedger(store, { now = new Date() } = {}) {
 export function collectApprovalFeed(items) {
   return Object.values(items ?? {}).filter(item => item.status === 'open').map(item => {
     const title = clean(item.title || item.nextKim || item.id);
-    return { source: 'D', sourceId: item.id, title, question: question(item.nextKim || title),
+    return { source: 'D', sourceId: item.id, title, question: question(item.nextKim || title), approvalText: clean(item.fullText || item.nextKim || title),
       profit: parseMoney(item.profit), due: item.dueAt || '', reference: findUrl(item.fullText) || item.id };
   });
 }
@@ -104,7 +121,7 @@ export function buildDigest({ planRows = [], inboxItems = [], ledger = {}, appro
   const lines = [`【今日の承認 ${date}】全${all.length}件のうち ${selected.length} 件`];
   for (const item of selected) {
     const effect = item.profit ? `${Math.round(item.profit).toLocaleString('ja-JP')}円` : clean(item.due) || '判断待ちの解消';
-    lines.push(`${item.number} ${item.question} ／ 推奨: はい ／ 効果: ${effect} ／ 根拠: ${item.reference}`);
+    lines.push(`${item.number} ${item.question} ／ 推奨: ${recommend(item)} ／ 効果: ${effect} ／ 根拠: ${item.reference}`);
   }
   lines.push('返事の例: 「1 はい 2 いいえ 3 保留」（番号と答えだけでよい）', `明日以降: ${Math.max(0, all.length - selected.length)} 件`);
   return { date, total: all.length, max, remaining: Math.max(0, all.length - selected.length), items: selected, markdown: lines.join('\n') + '\n' };

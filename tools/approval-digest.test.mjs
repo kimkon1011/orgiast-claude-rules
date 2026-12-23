@@ -52,6 +52,12 @@ test('源Aは状態に承認待ちを含む行だけ拾う', () => {
   assert.equal(items.length, 1);
   assert.equal(items[0].sourceId, '1');
   assert.equal(items[0].reference, 'https://example.test/a');
+  assert.equal(items[0].question, '打ち手1「高利益施策」: 契約を承認 を承認しますか');
+});
+
+test('源Aの承認対象がない行は本番マージの承認を聞く', () => {
+  const rows = [headers, ['8', '長い打ち手名', 'A', '1円', '', 'なし（本番マージ時のみ承認）', '', '', '承認待ち', 'evidence']];
+  assert.equal(collectPlanRows(rows)[0].question, '本番マージを承認しますか');
 });
 
 test('kim-inboxの機械通知を除き同じ先頭28字をまとめる', () => {
@@ -63,7 +69,22 @@ test('kim-inboxの機械通知を除き同じ先頭28字をまとめる', () => 
   ] });
   assert.equal(digest.total, 1);
   assert.deepEqual(digest.items[0].ids, ['x', 'y']);
-  assert.match(digest.items[0].title, /同件2件/);
+  assert.match(digest.items[0].title, /同じ件 2 件/);
+  assert.match(digest.items[0].question, /: はい／いいえで答えてください$/);
+});
+
+test('源CはID・宛先・状態理由で問いを作り、危険語を含む源B〜Dは要確認にする', () => {
+  const digest = buildDigest({
+    inboxItems: [{ id: 'KI-1', kind: 'ask', status: 'open', text: '取引先へ送信する案' }],
+    ledger: { items: [{ id: 'FL-9', to: '佐藤さん', status: '承認待ち', statusReason: '見積内容の確認', dueAt: '2026-12-25' }] },
+    approvalItems: { x: { id: 'AW-1', status: 'open', nextKim: '契約書を確認' } },
+    now: new Date('2026-12-24T00:00:00Z'), max: 3,
+  });
+  const ledger = digest.items.find(item => item.source === 'C');
+  assert.equal(ledger.question, 'FL-9（佐藤さん）: 見積内容の確認 を進めてよいですか');
+  assert.match(digest.markdown, /取引先へ送信する案.*推奨: 要確認/);
+  assert.match(digest.markdown, /FL-9.*推奨: はい/);
+  assert.match(digest.markdown, /契約書を確認.*推奨: 要確認/);
 });
 
 test('--register-inboxは同日の既存項目を更新しない', async () => {

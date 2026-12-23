@@ -56,6 +56,12 @@
       "reason": "Stop runnerから道具の停止を人待ちにする文を検査する"
     },
     {
+      "path": "tools/c-drive-guard.mjs",
+      "scope": "kim-only",
+      "step": null,
+      "reason": "000 の C: 空き容量の監視。タスク登録は 000 で --install を手動実行するだけで、全PCへは配らない（2026-12-24）"
+    },
+    {
       "path": "tools/beeper-send.mjs",
       "scope": "kim-only",
       "step": null,

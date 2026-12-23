@@ -1,9 +1,10 @@
 export const runnerVersion = '2b';
-export const limits = Object.freeze({ ping:10000, status:30000, 'log-tail':10000, 'sync-now':600000, 'poke-runner':10000 });
+export const limits = Object.freeze({ ping:10000, status:30000, recover:90000, 'log-tail':10000, 'sync-now':600000, 'poke-runner':10000 });
 
 export function validCommand(kind, args = {}) {
   if (typeof kind !== 'string' || !Object.hasOwn(limits,kind)
       || !args || typeof args !== 'object' || Array.isArray(args)) return false;
+  if (kind === 'recover') return Object.keys(args).every(k => k === 'diagnoseOnly' && typeof args[k] === 'boolean');
   if (kind !== 'log-tail') return Object.keys(args).length === 0;
   return Object.keys(args).every(k => k === 'name' || k === 'lines')
     && ['runner','sync','fleet-agent'].includes(args.name)

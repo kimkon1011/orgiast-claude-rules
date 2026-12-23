@@ -67,6 +67,27 @@ export function pcSummary(tx, now) {
   }).join('\n');
 }
 
+function availableFallback(tx, b, owner, pace, now) {
+  return b.fallback.find(pc => pc !== owner
+    && (!pace || accounts[pc] !== accounts[owner]) && state(tx.get('pcs',pc),now) === '動いている');
+}
+
+export function stalledPcs(tx, now) {
+  const result = [];
+  for (const pc of Object.keys(accounts).sort()) {
+    const report = tx.get('pcs',pc);
+    const reason = state(report,now);
+    if (reason === '動いている') continue;
+    const b = businesses.find(b => b.pc === pc);
+    // 個別の依頼の待ち時間とは独立に、今使える代替PCを示す。
+    const fallback = b && availableFallback(tx,b,pc,reason === '使用量の調整中',now);
+    result.push({ pc, reason:report ? reason : '未導入',
+      sinceMinutes:report ? Math.max(0,Math.floor((now-report.receivedAt)/minute)) : null,
+      lastSeenAt:report?.receivedAt ?? null, version:report?.version ?? null, fallback:fallback ?? null });
+  }
+  return result;
+}
+
 export function route(tx, row, now) {
   const b = business(row.business);
   const owner = row.ownerPc || b.pc;
@@ -82,8 +103,7 @@ export function route(tx, row, now) {
     const until = time(r.pace.until);
     emergency = Number.isFinite(until) ? until > limit : age >= 2 * hour;
   }
-  const fallback = emergency && b.fallback.find(pc => pc !== owner
-    && (!pace || accounts[pc] !== accounts[owner]) && state(tx.get('pcs',pc),now) === '動いている');
+  const fallback = emergency && availableFallback(tx,b,owner,pace,now);
   return { owner, reason, emergency, fallback, age };
 }
 

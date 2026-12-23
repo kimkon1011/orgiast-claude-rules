@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import { withoutDeskKeys } from './engine.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -10,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { digest, sensitive, prefix } from '../src/text.js';
 
 const rootDir = resolve(import.meta.dirname, '../.desk-runner');
-const home = process.platform === 'win32' ? 'C:/Users/uers' : '/mnt/c/Users/uers';
+const home = process.env.ORGIAST_HOME || homedir();
 const interval = 600_000;
 export const exclusions = [
   ['APIエラー', /依頼名\s*:\s*API\s*エラー/i],

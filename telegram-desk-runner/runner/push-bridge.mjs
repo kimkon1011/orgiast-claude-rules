@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import { withoutDeskKeys } from './engine.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -5,7 +6,7 @@ import { join } from 'node:path';
 import { digest, sensitive } from '../src/text.js';
 import { validItem, validSource } from '../src/notifications.js';
 
-export function pushCli(base = process.platform === 'win32' ? 'C:/Users/uers' : '/mnt/c/Users/uers') {
+export function pushCli(base = process.env.ORGIAST_HOME || homedir()) {
   const script = join(base,'.claude/nightly-repo/tools/mobile-push-queue.mjs');
   const run = async args => (await promisify(execFile)(process.execPath,[script,'--home',base,...args],
     { env:withoutDeskKeys(), timeout:30_000,maxBuffer:32*1024*1024,windowsHide:true })).stdout;

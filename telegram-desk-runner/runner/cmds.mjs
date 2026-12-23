@@ -8,7 +8,7 @@ import { limits, runnerVersion, validCommand, redact, tail } from '../src/comman
 export const rulesRepo = (env, home = homedir()) => resolve(env.RUNNER_RULES_REPO || join(home,'.claude','nightly-repo'));
 
 // 大きな出力でも子を止めず、末尾と同期診断用の最初の警告を残す。
-export function runTool(file, args, { cwd, env, timeout, signal, captureWarnings = false, start = spawn }) {
+export function runTool(file, args, { cwd, env, timeout, signal, captureWarnings = false, stdoutOnly = false, start = spawn }) {
   const safe = Object.fromEntries(Object.entries(env).filter(([key]) =>
     !/^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|WORKER_SECRET|RUNNER_SECRET)$/i.test(key)));
   return new Promise((accept,reject) => {
@@ -26,7 +26,7 @@ export function runTool(file, args, { cwd, env, timeout, signal, captureWarnings
       if (captureWarnings) flush.push(() => remember(partial));
       stream.on('data',chunk => {
         if (stream === child.stdout) lines += chunk.split('\n').length-1;
-        output = (output+chunk).slice(-65536);
+        if (!stdoutOnly || stream === child.stdout) output = (output+chunk).slice(-65536);
         if (captureWarnings && warnings.length < 1000) {
           const rows = (partial+chunk).split('\n');
           partial = rows.pop().slice(-65536);
@@ -126,6 +126,31 @@ async function poke({ base, files, now, signal }) {
   } finally { await fd?.close(); }
 }
 
+async function recover({ diagnoseOnly }, { repo, base, files, env, signal, start }) {
+  const tool = 'tools/claude-code-recover.mjs';
+  const candidates = [
+    [repo, ''],
+    [resolve(import.meta.dirname,'../..'), '作業役と同じ写し'],
+    [resolve(base,'../orgiast-claude-rules'), '予備の写し'],
+  ];
+  let cwd, prefix;
+  for (const [dir,label] of candidates) {
+    if (!await files.stat(join(dir,tool)).then(s => s.isFile(),() => false)) continue;
+    cwd = dir;
+    prefix = label ? '復旧ツール: '+label+'\n' : '';
+    break;
+  }
+  if (!cwd) return { ok:false, error:'復旧ツールが見つかりません（ルール置き場が古い可能性）' };
+  signal.throwIfAborted();
+  const args = [tool,'--json'];
+  if (diagnoseOnly === true) args.push('--diagnose-only');
+  const { code,output:raw } = await runTool(process.execPath,args,
+    { cwd, env, timeout:limits.recover, signal, start, stdoutOnly:true });
+  const output = prefix + tail(raw,4000-prefix.length);
+  if ([0,10,11,12].includes(code)) return { ok:true, output };
+  return { ok:false, output, error:'復旧に失敗しました（終了コード '+(code ?? '中断')+'）' };
+}
+
 async function sync(options) {
   const { repo, files, env, signal, start } = options;
   const tool = 'tools/onboarding-sync.mjs';
@@ -156,6 +181,7 @@ export async function execute(kind,args,{ env = process.env, home = homedir(), f
       case 'ping': return { ok:true, output:new Date(now()).toISOString()+' 作業役 '+runnerVersion+' Node '+process.version };
       case 'status': return status(options);
       case 'log-tail': return logTail(args,options);
+      case 'recover': return recover(args ?? {},options);
       case 'sync-now': return sync(options);
       case 'poke-runner': return poke(options);
     }

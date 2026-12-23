@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { withoutDeskKeys } from './engine.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -9,8 +11,7 @@ import { FINAL, HUMAN } from '../src/ledger.js';
 import { sensitive } from '../src/text.js';
 
 const execute = promisify(execFile);
-const cliPath = (process.platform === 'win32' ? 'C:' : '/mnt/c')
-  + '/Users/uers/.claude/nightly-repo/tools/followup-ledger.mjs';
+const cliPath = join(process.env.ORGIAST_HOME || homedir(),'.claude/nightly-repo/tools/followup-ledger.mjs');
 
 // followup-ledger.mjs の STATUSES のみ。詳細な状態は reason に残す。
 export const ledgerStatuses = Object.freeze({

@@ -8,7 +8,26 @@ import { rulesRepo, runTool } from './cmds.mjs';
 import { validCommand, redact, tail } from '../src/commands.js';
 import { knownPc } from '../src/routing.js';
 
-const usage = '使い方: node runner/cmd.mjs <pc> <ping|status|log-tail|sync-now|poke-runner> [--name runner] [--lines 40] [--wait 75] [--json] [--no-fallback]';
+const usage = `使い方: node runner/cmd.mjs <pc> <ping|status|log-tail|sync-now|poke-runner|recover> [--name runner] [--lines 40] [--wait 秒] [--json] [--no-fallback]
+  recover は診断・復旧を実行します。--diagnose-only で診断のみ。待ち時間は既定で recover が155秒、ほかは75秒です。
+  node runner/cmd.mjs stalls [--json] で停止中・未導入のPCを表示します。`;
+
+async function showStalls(json, env = process.env) {
+  try {
+    const call = createClient({ endpoint:env.WORKER_URL, secret:env.WORKER_SECRET || env.RUNNER_SECRET });
+    const rows = await call('stalls',{},AbortSignal.timeout(15000));
+    if (!Array.isArray(rows)) throw Error();
+    if (json) console.log(JSON.stringify(rows));
+    else if (!rows.length) console.log('停止中・未導入のPCはありません');
+    else for (const r of rows) {
+      const last = r.lastSeenAt == null ? 'なし' : new Date(r.lastSeenAt).toLocaleString('ja-JP',{ timeZone:'Asia/Tokyo' })+'（'+r.sinceMinutes+'分前）';
+      console.log(r.pc+'　'+r.reason+'　最終心拍 '+last+'　版 '+(r.version ?? '不明')+'　代替 '+(r.fallback ?? 'なし'));
+    }
+  } catch {
+    console.error('停止中のPC一覧を取得できませんでした');
+    process.exitCode = 2;
+  }
+}
 const root = join(import.meta.dirname,'..','.desk-runner');
 function record(entry) {
   mkdirSync(root,{ recursive:true, mode:0o700 });
@@ -38,7 +57,7 @@ async function fallback(pc,env,exists,start) {
   } catch { return { fallback:true, note:'代わりの指示ツールを起動できませんでした' }; }
 }
 
-export async function runCmd({ pc, kind, args = {}, waitSec = 75, noFallback = false, env = process.env,
+export async function runCmd({ pc, kind, args = {}, waitSec = kind === 'recover' ? 155 : 75, noFallback = false, env = process.env,
   call, now = Date.now, wait = sleep, save = record, start, exists = path => stat(path).then(s => s.isFile(),() => false) }) {
   if (kind === 'log-tail') args = { name:'runner', ...args };
   if (!knownPc(pc) || !validCommand(kind,args) || !Number.isSafeInteger(waitSec) || waitSec < 1 || waitSec > 2147483)
@@ -80,6 +99,7 @@ export async function runCmd({ pc, kind, args = {}, waitSec = 75, noFallback = f
     extra.diagnosis = diagnosis(target,now());
     if (!noFallback) {
       if (kind === 'sync-now') Object.assign(extra,await fallback(pc,env,exists,start));
+      else if (kind === 'recover') extra.note = '復旧の受け取りを確認できません。PC側の作業役と通信状態を確認してください';
       else extra.note = '次はPC間メールで相手PCに確認を頼めます';
     }
   }
@@ -95,15 +115,20 @@ if (import.meta.main) {
   try {
     const { positionals, values:v } = parseArgs({ allowPositionals:true, options:{
       lines:{type:'string'}, name:{type:'string'}, wait:{type:'string'}, json:{type:'boolean'},
-      'no-fallback':{type:'boolean'}, help:{type:'boolean',short:'h'},
+      'diagnose-only':{type:'boolean'}, 'no-fallback':{type:'boolean'}, help:{type:'boolean',short:'h'},
     } });
     if (v.help) console.log(usage);
+    else if (positionals.length === 1 && positionals[0] === 'stalls') {
+      if (Object.keys(v).some(k => k !== 'json')) throw Error();
+      await showStalls(v.json);
+    }
     else {
       if (positionals.length !== 2) throw Error();
       const args = {};
+      if (v['diagnose-only']) args.diagnoseOnly = true;
       if (v.name !== undefined) args.name = v.name;
       if (v.lines !== undefined) args.lines = Number(v.lines);
-      const r = await runCmd({ pc:positionals[0], kind:positionals[1], args, waitSec:Number(v.wait ?? 75), noFallback:v['no-fallback'] });
+      const r = await runCmd({ pc:positionals[0], kind:positionals[1], args, waitSec:v.wait === undefined ? undefined : Number(v.wait), noFallback:v['no-fallback'] });
       console.log(v.json ? JSON.stringify(r) : [r.message,r.output,r.error,r.diagnosis,r.note,r.fallbackOutput,r.warning].filter(Boolean).join('\n'));
       process.exitCode = r.exitCode;
     }

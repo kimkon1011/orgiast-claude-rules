@@ -3,7 +3,52 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sweep, sweepExitCode, unknownRowsLine, fetchPending, normalizeItem, appConfig, appDirectory, issueState } from './feedback-zero-sweep.mjs';
+import { save, sweep, sweepExitCode, unknownRowsLine, fetchPending, normalizeItem, appConfig, appDirectory, issueState } from './feedback-zero-sweep.mjs';
+
+test('save は rename が1回目だけ EPERM ならリトライ後に成功する', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  const realRename=fs.renameSync;
+  try {
+    const file=path.join(dir,'test.json');let callCount=0;
+    save(file,{key:'value'},(src,dst)=>{callCount++;if(callCount===1){const e=new Error('EPERM');e.code='EPERM';throw e;}realRename(src,dst);});
+    assert.equal(callCount,2);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({key:'value'},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('save は rename が常に EPERM なら例外を投げる', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  try {
+    const file=path.join(dir,'test.json');
+    const error=Object.assign(new Error('EPERM'),{code:'EPERM'});
+    let callCount=0;
+    const stub=()=>{callCount++;throw error;};
+    assert.throws(()=>save(file,{x:1},stub),e=>e===error);
+    assert.equal(callCount,3);
+    assert.equal(fs.readFileSync(file+'.'+process.pid+'.tmp','utf8'),JSON.stringify({x:1},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('save は EBUSY と EACCES も再試行し、対象外のエラーは即時に投げる', () => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'save-test-'));
+  try {
+    const file=path.join(dir,'test.json');
+    let callCount=0;
+    save(file,{x:1},(src,dst)=>{
+      callCount++;
+      if(callCount<3)throw Object.assign(new Error('locked'),{code:callCount===1?'EBUSY':'EACCES'});
+      fs.renameSync(src,dst);
+    });
+    assert.equal(callCount,3);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({x:1},null,2)+'\n');
+    const error=Object.assign(new Error('EIO'),{code:'EIO'});
+    callCount=0;
+    assert.throws(()=>save(file,{x:2},()=>{callCount++;throw error;}),e=>e===error);
+    assert.equal(callCount,1);
+    assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify({x:1},null,2)+'\n');
+    assert.equal(fs.readFileSync(file+'.'+process.pid+'.tmp','utf8'),JSON.stringify({x:2},null,2)+'\n');
+  } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
 
 test('Issue状態は一時失敗後に再試行して成功する', () => {
   const calls = [], sleeps = [];
@@ -105,10 +150,28 @@ test('終了コードは正常な0件を成功とし、実際の失敗を維持�
     ['0件・DM以外', { notification: { delivered: 'webhook' } }, 1],
     ['dry-run・残件あり・通知なし', { dryRun: true, remaining: 2, notification: { delivered: 'none' } }, 0],
     ['dry-run・取得失敗', { dryRun: true, unknown: 1 }, 1],
+    ['Issue完了・原票更新待ちのみはexit 0', { remaining: 3, unknown: 0 }, 0],
   ];
   for(const [name, overrides, expected] of cases) {
     assert.equal(sweepExitCode({ ...empty, ...overrides }), expected, name);
   }
+});
+
+test('Issue完了・原票の完了更新待ち のみの error は unknown に含めない', async () => {
+  const { home, opts } = setup([]);
+  try {
+    const app = { appName: 'test', status: '取得済', remaining: 3, errors: ['Issue完了・原票の完了更新待ち', 'Issue完了・原票の完了更新待ち'], queued: 0, deferred: 0 };
+    const result = { dryRun: false, remaining: 3, unknown: 0, rows: [app], notification: { delivered: 'dm' }, unassigned: false };
+    assert.equal(sweepExitCode(result), 0, '純粋な原票更新待ちは failure でない');
+    result.unknown = 1;
+    result.rows[0].errors = ['Issue完了・原票の完了更新待ち', '別のエラー'];
+    assert.equal(sweepExitCode(result), 1, '別のエラーが混在すれば failure');
+    result.remaining = 0;
+    result.unknown = 0;
+    result.rows[0].errors = [];
+    result.notification = { delivered: 'dm' };
+    assert.equal(sweepExitCode(result), 0, '残0かつunknown0かつDM成功ならexit 0');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
 test('0件でも必須設定欠落・完了通知の例外は失敗になる', async () => {
@@ -173,16 +236,17 @@ test('取得できない intake は 0 扱いにせず「未取得」として通
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('予算ゲートが deferred なら実装せず翌日へ繰り越す', async () => {
+test('利用上限ゲートが deferred なら実測の再開時刻を残す', async () => {
   const { home, opts, calls } = setup(pending);
   try {
-    const result = await sweep({ ...opts, gate: () => ({ deferred: true, reason: 'daily_limit' }) });
+    const retryAt = Date.now() + 60_000;
+    const result = await sweep({ ...opts, gate: () => ({ deferred: true, reason: 'codex_cooldown', retryAt }) });
     assert.equal(calls.exec, 0);
     assert.equal(result.rows[0].deferred, 1);
     const state = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'feedback-zero-state.json'), 'utf8'));
     const job = Object.values(state.jobs)[0];
     assert.equal(job.status, 'deferred');
-    assert.ok(job.retryAt > Date.now());
+    assert.equal(job.retryAt, retryAt);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 

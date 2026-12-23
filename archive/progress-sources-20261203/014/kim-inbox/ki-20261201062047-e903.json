@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261201062047-e903",
+  "createdAt": "2026-12-01T06:20:47.783Z",
+  "sessionId": "0ac50d36-3f11-40b0-9064-7cec987d79b7",
+  "dedupeKey": "0ac50d36-3f11-40b0-9064-7cec987d79b7",
+  "count": 1,
+  "lastSeenAt": "2026-12-01T06:20:47.783Z",
+  "kind": "ask",
+  "source": "stalled-session-hourly-preflight",
+  "from": "014DELL",
+  "text": "【再開の判断待ち】014｜【12/01/15:00まで】セッション\n理由: 外部からの回答（澤田さん）を待つ必要があるため、現在は待機状態です。\n確認事項: 2026-12-01 15:00 まで待機し、回答が無い場合は澤田さんへ1回だけ追跡確認メッセージを送信する",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

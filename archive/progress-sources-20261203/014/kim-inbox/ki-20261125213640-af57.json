@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261125213640-af57",
+  "createdAt": "2026-11-25T21:36:40.847Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-25T21:36:40.847Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-25T21:36:40.847Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "無人で動く仕組みの確認作業について、「止まっている」と間違って判定していた問題を直して取り込みました。元の作業は無効のまま、直したあとの確認で問題は出ず、kimさんの操作はありませんでした。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

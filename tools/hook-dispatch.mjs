@@ -12,6 +12,9 @@ import { acknowledgeRecovery, journalPrompt, markJournal } from './prompt-journa
 import { dedupeContext } from './lib/context-dedupe.mjs';
 import { backgroundSpawnOptions } from './lib/background-spawn.mjs';
 import { createReclaimDirectory, removeReclaimDirectory } from './lib/reclaim-lock.mjs';
+import { isScheduledWake, recordScheduledWake } from './lib/inbox-display-policy.mjs';
+
+process.env.ORDER_VIA_HOOK = '1';
 
 export function matches(matcher, event, input) {
   if (!matcher || matcher === '*') return true;
@@ -38,11 +41,14 @@ export function mergeResults(event, results, { home, sessionId } = {}) {
     };
     if ((result.timedOut && !(result.name === 'kim-inbox.mjs' && result.contextComplete)) || result.skipped || ![0, 2].includes(result.status)) continue;
     const out = parseOutput(result.stdout), specific = out?.hookSpecificOutput;
+    const blockReason = () => [specific?.permissionDecisionReason, out?.reason, result.stderr]
+      .map(value => String(value ?? '').trim()).find(Boolean) || 'Hook blocked the operation';
     if (result.status === 2) {
-      reasons.push(String(result.stderr || out?.reason || 'Hook blocked the operation').trim());
+      reasons.push(blockReason());
+      if (specific?.additionalContext) addContext(specific.additionalContext);
       legacyBlock = true;
     } else {
-      if (specific?.permissionDecision === 'deny' || out?.decision === 'block') reasons.push(specific?.permissionDecisionReason || out.reason || 'Hook blocked the operation');
+      if (specific?.permissionDecision === 'deny' || out?.decision === 'block') reasons.push(blockReason());
       if (specific?.additionalContext) addContext(specific.additionalContext);
       if (typeof specific?.sessionTitle === 'string' && specific.sessionTitle.trim() && ['SessionStart', 'UserPromptSubmit'].includes(event)) sessionTitle = specific.sessionTitle;
       if (!out && result.stdout?.trim() && ['SessionStart', 'UserPromptSubmit', 'PostToolUse'].includes(event)) addContext(result.stdout.trim());
@@ -319,8 +325,11 @@ export async function dispatch(event, raw, options = {}) {
     appendMetrics(home, metrics);
     return { ...mergeResults(event, []), metrics, results: [] };
   }
-  const journalId = event === 'UserPromptSubmit' ? journalPrompt(input, { home }) : undefined;
+  if (event === 'PostToolUse') recordScheduledWake(input, { home });
   // The CLI event is authoritative, even if a client omitted hook_event_name.
+  // Consume once before fan-out so every child sees the same classification.
+  if (event === 'UserPromptSubmit') input.scheduledWake = isScheduledWake(input, { home });
+  const journalId = event === 'UserPromptSubmit' && !input.scheduledWake ? journalPrompt(input, { home }) : undefined;
   raw = JSON.stringify({ ...input, hook_event_name: event });
   const start = Date.now();
   const repo = options.repo || defaultRepo;

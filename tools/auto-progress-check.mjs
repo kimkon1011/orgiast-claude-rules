@@ -25,6 +25,9 @@ export const CHECK_ERROR_PATTERNS = [
 
 export const CHECK_TIMEOUT_MS = 30000;
 export const NETWORK_CHECK_TIMEOUT_MS = 90000;
+// fleet-mail.mjs --sent-status は内側 spawn が 200 秒・GAS ロック待ちで最大約183秒かかる。
+// 外側の上限は内側より長く、かつ MAX_CHECK_TIMEOUT_MS 以下にする。
+export const FLEET_MAIL_CHECK_TIMEOUT_MS = 210000;
 export const MAX_CHECK_TIMEOUT_MS = 300000;
 export const NETWORK_TRANSIENT_PATTERN = /Could not resolve host|Failed to connect|timed out/i;
 // check の出力上限。64KB は gh/git 系のログ出力で簡単に超え、ENOBUFS で判定不能になっていた。
@@ -61,6 +64,21 @@ export function hasCheckCrash(stderr) {
 /** 二重引用符内の $env: を bash が展開する問題の静的検査 */
 export function hasBashEnvExpansion(command) {
   return /(?<!\\)\$env:/i.test(command);
+}
+
+/** squash merge 後の main では成立しない、ブランチコミット依存の着地判定。 */
+export function isSquashUnsafeLandingCheck(check) {
+  const command = String(check || '');
+  const branchCommitAncestor = /\bmerge-base\b/i.test(command)
+    && /--is-ancestor\b/i.test(command)
+    && /(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])/i.test(command);
+  if (branchCommitAncestor) return true;
+
+  const logsMain = /\bgit\s+log\b[^\r\n|;&]*(?:origin\/(?:main|master))\b/i.test(command);
+  const pipesToGrep = /\|\s*grep\b/i.test(command);
+  const identifiesPr = /\(#\d+\)/.test(command)
+    || /--grep(?:=|\s+)(?:["'][^"']*)?#\d+/i.test(command);
+  return logsMain && pipesToGrep && !identifiesPr;
 }
 
 /** Quoted/relative script paths are resolved against the check's working directory.
@@ -111,6 +129,10 @@ export function preflightCheck(row, { home, forceCheck = false, allowSessionStat
   }
   for (const warning of checkPatternWarnings(row.check)) console.error(`check preflight 警告: ${warning}`);
   // 静的検査
+  if (!forceCheck && isSquashUnsafeLandingCheck(row.check)) {
+    const msg = 'squash マージ後はブランチのコミット SHA・件名が main に残らないため、この check は永久に未達になります。PR の着地は `git log origin/main --format=%s | grep -qF \'(#<PR番号>)\'` か `gh pr view <番号> --json state -q .state | grep -qx MERGED` で判定してください';
+    return { ok: false, code: 2, text: msg, stderr: msg, preflight: 'static_error' };
+  }
   if (!forceCheck && hasBashEnvExpansion(row.check)) {
     const msg = [
       `静的検査に失敗しました。check 文字列に '$env:' が含まれています。`,
@@ -155,11 +177,16 @@ export function preflightCheck(row, { home, forceCheck = false, allowSessionStat
 export function resolveCheckTimeout(row) {
   const value = Number(row?.checkTimeoutMs);
   return Number.isFinite(value) && value > 0 ? Math.min(value, MAX_CHECK_TIMEOUT_MS)
-    : isNetworkCheck(row?.check) ? NETWORK_CHECK_TIMEOUT_MS
-      : isSessionProgressCheck(row) ? SESSION_CHECK_TIMEOUT_MS : CHECK_TIMEOUT_MS;
+    : isFleetMailCheck(row?.check) ? FLEET_MAIL_CHECK_TIMEOUT_MS
+      : isNetworkCheck(row?.check) ? NETWORK_CHECK_TIMEOUT_MS
+        : isSessionProgressCheck(row) ? SESSION_CHECK_TIMEOUT_MS : CHECK_TIMEOUT_MS;
 }
 export function isNetworkCheck(command) {
   return /(?:^|[;&|]\s*|\b)(?:git(?:\s+-[a-zA-Z0-9=\s.:\/\\\-]+)*\s+(?:fetch|ls-remote|pull|push)\b|gh\s+|curl\s+)/i.test(String(command || ''));
+}
+export function isFleetMailCheck(command) {
+  const text = String(command || '');
+  return /auto-progress-fleet-mail-check\.mjs/.test(text) || /fleet-mail\.mjs[\s\S]*--sent-status/.test(text);
 }
 export const oneLine = (value, limit = 240) => String(value || '').split(/\r?\n/, 1)[0].trim().slice(0, limit);
 export const lastLine = value => String(value || '').trim().split(/\r?\n/).at(-1)?.trim().slice(0, 240) || '';

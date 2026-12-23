@@ -148,7 +148,7 @@ function parseArgs(args) {
 
 export function runLlm(prompt, { spawnImpl = spawn, toolDir = import.meta.dirname, timeoutMs = 90_000 } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawnImpl(process.execPath, [path.join(toolDir, 'llm-ask.mjs'), '--provider', 'groq', '--category', 'classification', '--no-fallback', prompt], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnImpl(process.execPath, [path.join(toolDir, 'llm-ask.mjs'), '--provider', 'groq', '--category', 'classification', '--no-fallback', prompt], { env: { ...process.env, ORGIAST_CALLER: 'feedback-100oku.mjs' }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout?.on('data', (chunk) => { stdout += chunk; });

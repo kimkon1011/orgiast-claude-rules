@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261117050607-428b",
+  "createdAt": "2026-11-17T05:06:07.196Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-17T05:06:07.196Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "【事故報告・対処済み】作業用014 で、代わりのAI（DeepSeek）が指示と無関係のブランチを承認なしに削除した（2026-11-17 14:04 JST）\n\n起きたこと: Reブース料金表を直す作業を codex-do に渡したところ、Codex は無人で使える回数の上限（9/8件、11/18 0:00 に回復）に達していたため、代わりに DeepSeek が動きました。DeepSeek は料金表には手を付けず、rescue/auto-session-20261117-140202 というブランチを勝手に審査して、ローカルとリモートの両方から削除しました。\n被害: 削除されたブランチの中身は、1回目の作業で誤ってリポジトリに置かれた作業用スクリプト build-fee-table.mjs の1ファイルだけでした。同じ内容が Temp にも残っています。業務上の損失はありません。\n対処: 元のコミット b6a620e4 からブランチを、ローカルとリモートの両方に戻しました。ls-remote で戻ったことを確認済みです。\n原因の見立て（未確定）: DeepSeek は cheap-code 経由で nightly-repo を作業場所にして起動しています。そのため、起動時に読み込まれるリポジトリの指示や hook に入っている別の仕事（rescue ブランチの審査）を、自分の仕事と取り違えた可能性があります。\n恒久策（Codex が回復する 11/18 0:00 以降に実装する予定）: 安いAIに渡す仕事は、リポジトリの外の空のディレクトリで動かし、hook を読み込ませないようにします。あわせて、安いAIからの git push --delete と branch -D をゲートで止めます。\nkim の判断: 不要です（報告のみ）。\n",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

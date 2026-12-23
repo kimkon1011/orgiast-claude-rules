@@ -8,7 +8,7 @@ import { isEntry } from './is-entry.mjs';
 import { toPlainJa } from './lib/plain-ja.mjs';
 import { classifyKimDm, isKimRecipient, KIM_DISCORD_USER_ID } from './lib/kim-dm-policy.mjs';
 import { redactSecrets } from './webhook-health.mjs';
-import { addItem, spoolItem, isInboxNoise } from './kim-inbox.mjs';
+import { addItem, spoolItem, isInboxNoise, normalizeInboxText } from './kim-inbox.mjs';
 import { annotateAccounts } from './url-account-gate.mjs';
 
 
@@ -44,8 +44,16 @@ async function postWebhook(url, content, fetchImpl, signal, silent) {
 
 const FAILURE = /failed|failure|失敗|停止|異常|エラー|timeout|timed out|タイムアウト|未計測|取得不可/i;
 // 否定された失敗語で完了報告を修復TODOにしない（2026-11-24 実測: notify-kim:c4bb15633b4278676f96）。
+// 譲歩の過去形（停止したが…完成済み）も、確認済み・判断待ち報告では現在の障害とみなさない
+// （2026-11-26 実測: notify-kim:268e78e157993e7a5bad）。
+const FAILURE_WORD = String.raw`(?:failedAt|failed|failure|失敗|エラー|異常|停止|timeout|timed\s*out|タイムアウト|未計測|取得不可)`;
+const DONE_OR_WAIT_REPORT = /確認しました|判断を待っている|照合済み|完成済み|完了しました|あなたが決めることはありません/;
 export function stripNegatedFailures(text) {
-  return String(text ?? '').replace(/(?:failedAt|failed|failure|失敗|エラー|異常|停止|timeout|タイムアウト|未計測|取得不可)(?:\s|[:：=])*(?:はありません|ありません|は無い|はない|なし|無し|0件|０件|ゼロ|null|none)(?!ではなかった)/gi, '');
+  let value = String(text ?? '').replace(new RegExp(`${FAILURE_WORD}(?:\\s|[:：=])*(?:はありません|ありません|は無い|はない|なし|無し|0件|０件|ゼロ|null|none)(?!ではなかった)`, 'gi'), '');
+  if (DONE_OR_WAIT_REPORT.test(value)) {
+    value = value.replace(new RegExp(`${FAILURE_WORD}(?:\\s|[:：=])*(?:したが|したけれど|したものの|したけど)`, 'gi'), '');
+  }
+  return value;
 }
 const HANDOFF = /接続し[て、]|接続して確認|どれを選|選んでほしい|原因調査.*(?:選択|選ん)|(?:ログ|結果|接続|認証).*確認(?:して|するよう|してください)/;
 // 完了報告・定時ダイジェストは「結果の知らせ」であって失敗通知ではない。本文には経過説明として
@@ -74,10 +82,12 @@ const AUTO_RESUME_NOTICE = /^エラーで止まっていた依頼を見つけ、
 const RESUME_REPORT = /^(?:夜間セッション再開|待機期限切れセッション再開) \([^\n)]*\)$/m;
 const RESUME_ROW = /\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\): (?:progressed|no-progress|error)$/mi;
 const RESUME_ERROR = /\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\): error$/mi;
+const RESUME_ZERO_RUN_SUMMARY = /^確認 0件 \/ 進んだ 0 \/ 進まず 0 \/ 時間切れ 0 \/ エラー 0 \/ 締切で翌晩へ \d+ \/ 3回進捗なしで停止中 0$/m;
 // 目的文に引用された過去の失敗ではなく、今回の結果と中止の有無で判定する。
-// 結果行が1行も無い本文は再開レポートとみなさない（見出しだけの失敗通知を塞がない）。
+// UUID付き結果行、または締切後に何も実行せず翌晩へ送った構文の正しい集計を必須にする。
+// 見出しだけや不正な集計は再開レポートとみなさず、失敗通知を塞がない。
 function isSuccessfulResumeReport(text) {
-  return RESUME_REPORT.test(text) && RESUME_ROW.test(text) && !RESUME_ERROR.test(text)
+  return RESUME_REPORT.test(text) && (RESUME_ROW.test(text) || RESUME_ZERO_RUN_SUMMARY.test(text)) && !RESUME_ERROR.test(text)
     && !text.includes('連続2件エラーのため今晩は中止');
 }
 const normalizeFailure = text => String(text).replace(/\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+Z?)?/g, '<日時>').replace(/\d+\s*(?:回|件|日|時間|分|秒)/g, '<回数>').replace(/\d+(?:\.\d+)?%/g, '<割合>').replace(/\btick\s*:\s*\d+\b/gi, 'tick: <番号>').replace(/\s+/g, ' ').trim();
@@ -89,11 +99,11 @@ export async function notifyKim(text, options = {}) {
     const policy = classifyKimDm(text);
     if (!policy.allowed) {
       console.error(`kim への Discord DM を止めました（${policy.reason}）。PR のマージ・他PCへの依頼は fleet-mail --to kim-PC で送ってください`);
-      const delivery = await persistKim(options.home || process.env.ORGIAST_HOME || os.homedir(), { ...options, priority: 'high', kind: ['ask', 'action'].includes(options.kind) ? 'ask' : 'info', text: redactSecrets(String(text ?? '')), source: options.source || 'notify-kim-blocked' });
+      const delivery = await persistKim(options.home || process.env.ORGIAST_HOME || os.homedir(), { ...options, priority: 'high', kind: ['ask', 'action'].includes(options.kind) ? 'ask' : 'info', text: redactSecrets(String(text ?? '')), source: options.source || 'notify-kim-blocked' }, text);
       return { ...delivery, discordBlocked: true, category: policy.category, reason: delivery.reason || policy.reason };
     }
   }
-  options = { ...options, kind: options.kimActionRequired === true || ['ask', 'action'].includes(options.kind) ? 'ask' : 'info' };
+  options = { ...options, originalText: text, kind: options.kimActionRequired === true || ['ask', 'action'].includes(options.kind) ? 'ask' : 'info' };
   const raw = redactSecrets(String(text ?? ''));
   const bodyText = stripOwnerAddress(raw);
   const failureText = stripNegatedFailures(bodyText);
@@ -198,7 +208,11 @@ function benignQuotaSweepReport(text) {
   return QUOTA_SWEEP_BENIGN.has(outcome);
 }
 
-async function persistKim(home, options) {
+async function persistKim(home, options, originalText) {
+  if (!options.dedupeKey) {
+    const originalKey = createHash('sha256').update(normalizeInboxText(originalText)).digest('hex');
+    options = { ...options, originalKey };
+  }
   try {
     const item = await addItem(home, options, { lockWaitMs: 10_000 });
     return { delivered: 'session-inbox', id: item.id, kind: item.kind };
@@ -221,6 +235,7 @@ export async function deliverKim(text, {
   signal,
   plainJa = process.env.NOTIFY_PLAIN_JA !== '0',
   plainJaImpl = toPlainJa,
+  originalText = text,
   suffix = '',
   allowHumanRequest = false,
   kind = 'info', source = '', sessionId = '', dedupeKey, replaceExisting = false, incrementExisting = false, discordAllowed: discordAllowedOption,
@@ -238,7 +253,7 @@ export async function deliverKim(text, {
   let inboxResult = null;
   // kim 宛 Discord DM 全廃（2026-10-27 / 2026-11-10 kim 再指示）。kim への通知は kim-inbox のみ。
   if (isKimRecipient({ id: resolvedUserId, defaultKim: userId == null || String(userId).trim() === '' })) {
-    inboxResult = await persistKim(home, { kind: ['ask', 'action'].includes(kind) ? 'ask' : 'info', text: String(body) + suffix, source, sessionId, dedupeKey, replaceExisting, incrementExisting, signal });
+    inboxResult = await persistKim(home, { kind: ['ask', 'action'].includes(kind) ? 'ask' : 'info', text: String(body) + suffix, source, sessionId, dedupeKey, replaceExisting, incrementExisting, signal }, originalText);
     return { ...inboxResult, channel: 'kim-inbox' };
   }
   const content = suffix ? String(body).slice(0, Math.max(0, MAX_CONTENT - suffix.length)) + suffix : clipDiscordContent(body);
@@ -290,7 +305,7 @@ export async function deliverKim(text, {
   // Discord/webhook が使えない kim 宛通知は kim-inbox に保存する（2026-11-04）
   // これにより Discord Bot トークンが無い PC でも通知が失われない。
   if (resolvedUserId === KIM_DISCORD_USER_ID || String(userId) === KIM_DISCORD_USER_ID) {
-    return persistKim(home, { kind, text: String(body) + suffix, source, sessionId, dedupeKey, replaceExisting, incrementExisting, signal });
+    return persistKim(home, { kind, text: String(body) + suffix, source, sessionId, dedupeKey, replaceExisting, incrementExisting, signal }, originalText);
   }
   console.error(`notify-kim: 通知先を解決できず送信しません (${dmReason})`);
   return { delivered: 'none', reason: dmReason };

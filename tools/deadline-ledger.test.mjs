@@ -7,7 +7,7 @@ import { HEADERS, parseRows, serializeRow, isDuplicate, nextId, normalizeSeed, i
 
 test('台帳の列、連番、重複と未確認種の候補化', () => {
   const seed = normalizeSeed({ title: '=質問書', kind: '行政・消防', sourceId: 'one' }, '2026-11-04');
-  assert.equal(seed.status, '候補'); assert.equal(seed.title, '=質問書');
+  assert.equal(seed.status, '未完了'); assert.equal(seed.title, '=質問書');
   const row = { ...seed, id: 'D-003', due: '2026-11-06' };
   assert.equal(parseRows([HEADERS, serializeRow(row)])[0].due, '2026-11-06');
   assert.equal(nextId([row, { id: 'V20' }]), 'D-004');
@@ -80,6 +80,13 @@ test('Google client retries with seisaku-team only for the keyless-route error',
     { impersonate: 'kim@orgiast.jp', scope },
     { impersonate: 'seisaku-team@orgiast.jp', scope: 'https://www.googleapis.com/auth/drive' },
   ]);
+});
+
+test('Calendarのkim認証は鍵なしでも別アカウントへfallbackしない', async () => {
+  const users=[];
+  const client=googleClient({getToken:async({impersonate})=>{users.push(impersonate);throw Error('鍵なし経路は seisaku-team@orgiast.jp 固定です');},fetchImpl:()=>assert.fail('network')});
+  await assert.rejects(client('https://www.googleapis.com/calendar/v3/calendars/primary/events',{scope:'https://www.googleapis.com/auth/calendar.events'}),/鍵なし/);
+  assert.deepEqual(users,['kim@orgiast.jp']);
 });
 
 test('既存seedsのevidence/noteとgmail:メール箱形式を保持して正規化する', () => {

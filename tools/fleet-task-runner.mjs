@@ -234,7 +234,7 @@ export async function runTask({ id, home, ownRepo: repo = ownRepo, spawnImpl = s
       exitCode = await new Promise((resolve) => {
         const child = spawnImpl(process.execPath, [path.join(repo, 'tools', 'codex-do.mjs'),
           '--prompt-file', promptFile, '--cwd', cwd, '--timeout', '1800', '--kind', 'implement', '--origin', 'unattended'],
-          { cwd, stdio: ['ignore', logFd, errFd], windowsHide: true });
+          { env: { ...process.env, ORGIAST_CALLER: 'fleet-task-runner.mjs' }, cwd, stdio: ['ignore', logFd, errFd], windowsHide: true });
         child.on('error', () => resolve(null));
         child.on('close', (code) => resolve(code));
       });

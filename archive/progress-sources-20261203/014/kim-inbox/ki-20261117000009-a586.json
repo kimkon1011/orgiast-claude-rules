@@ -1,0 +1,58 @@
+{
+  "id": "ki-20261117000009-a586",
+  "createdAt": "2026-11-17T00:00:09.215Z",
+  "dailyProgress": true,
+  "progressDay": "2026-11-23",
+  "progressVersion": 7,
+  "dailyShown": {
+    "2276036b-fc58-408a-b2c0-fbebde55e09e": {
+      "day": "2026-11-18",
+      "version": 2
+    },
+    "4be26cc7-8704-4085-9fa1-e30d4e8c69a7": {
+      "day": "2026-11-20",
+      "version": 4
+    },
+    "fd960e54-d4e4-45df-a244-a167e3083d13": {
+      "day": "2026-11-19",
+      "version": 3
+    },
+    "4e0a0aa2-fb11-46a1-a346-550e25f2c73a": {
+      "day": "2026-11-19",
+      "version": 3
+    },
+    "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+      "day": "2026-11-24",
+      "version": 7
+    }
+  },
+  "dedupeKey": "auto-progress-daily:99d6feca-7b01-4d35-a3ab-b0557ab828ad",
+  "repeatCount": 1,
+  "lastAt": "2026-11-23T00:00:09.317Z",
+  "kind": "info",
+  "source": "auto-progress-daily",
+  "from": "DELL",
+  "text": "【進捗・毎朝】PR219 マージ承認待ち\n作業ID: 99d6feca-7b01-4d35-a3ab-b0557ab828ad\n未達一覧:\n未達\n前回からの変化（解消した項目）:\nなし\n次に自動でやること: マージ済みなら本番デプロイ確認→backfill dry-run→実実行→db-verify読み戻し",
+  "status": "open",
+  "shownSessions": [
+    "e70231a2-f0ad-413c-be18-6380f287a3ae"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-24T01:43:22.325Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "5e83d2003456cbeddd2a73c974c6a6fa8611ce84a94a098953c0e88b7d443f3a",
+    "count": 1,
+    "lastAt": "2026-11-24T01:44:10.935Z",
+    "sessions": {
+      "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T01:44:10.935Z"
+      }
+    }
+  }
+}

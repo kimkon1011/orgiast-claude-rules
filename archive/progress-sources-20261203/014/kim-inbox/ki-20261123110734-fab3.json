@@ -1,0 +1,21 @@
+{
+  "id": "ki-20261123110734-fab3",
+  "createdAt": "2026-11-23T11:07:34.243Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T11:07:34.243Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-23T11:07:34.243Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "[mobile-standby] 待機セッションが不足しています。目標 3 本 / 現在 0 本（なし）。3 本を開きましたが 30 秒後も不足。",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

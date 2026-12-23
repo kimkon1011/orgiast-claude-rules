@@ -13,6 +13,36 @@ function fixture(t) {
   const state = {}, sent = [], notices = [];
   return { home, dir, state, sent, notices, opts: { home, now, state, decide: async () => ({ category: 'normal', reply: '承知しました。' }), send: async x => sent.push(x), notify: async x => notices.push(x) } };
 }
+
+test('exit 75 stops the provider loop and leaves the message retryable without sending', async t => {
+  const f = fixture(t), prompts = [];
+  let calls = 0, ready = false;
+  f.opts.decide = th => generateDecision(f.home, 'guide', th, { exec: (_, args) => {
+    calls++; prompts.push(fs.readFileSync(args[args.indexOf('--prompt-file') + 1], 'utf8'));
+    return ready ? { status: 0, stdout: '{"category":"normal","reply":"承知しました。"}' } : { status: 75 };
+  } });
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await processThreads([thread], f.opts))[0].action, 'fuwa_pending');
+    assert.equal(calls, i + 1);
+    assert.equal(f.sent.length, 0); assert.equal(f.notices.length, 0);
+    assert.deepEqual(f.state.decisions, {}); assert.deepEqual(f.state.sent, []);
+  }
+  assert.equal(new Set(prompts).size, 1);
+  ready = true;
+  assert.equal((await processThreads([thread], f.opts))[0].action, 'sent');
+  assert.equal(f.sent.length, 1); assert.equal(calls, 3);
+});
+
+test('a queued LINE thread does not stop the rest of the scan or send an escalation substitute', async t => {
+  const f = fixture(t);
+  f.opts.decide = async th => th.threadId === 't1' ? null : { category: 'normal', reply: '承知しました。' };
+  const queued = { ...thread, messages: [{ ...thread.messages[0], text: '値引きしてください' }] };
+  const next = { ...thread, threadId: 't2', lineUserId: 'Udef' };
+  const outcomes = await processThreads([queued, next], f.opts);
+  assert.deepEqual(outcomes.map(x => x.action), ['fuwa_pending', 'sent']);
+  assert.equal(f.sent.length, 1); assert.equal(f.sent[0].userId, 'Udef');
+  assert.equal(Object.keys(f.state.decisions).length, 1);
+});
 test('customer判定と安定したUUID v5', () => {
   assert.equal(customerPending(thread), true);
   assert.equal(customerPending({ messages: [{ author: 'staff' }] }), false);

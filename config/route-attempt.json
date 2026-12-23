@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "humanKinds": ["phone-approval", "irreversible-approval", "onsite-physical", "policy-judgment"],
+  "lanes": {
+    "browser": { "noProgressMin": 10 },
+    "mail": { "noProgressMin": 10 },
+    "codex": { "noProgressMin": 15 },
+    "llm": { "noProgressMin": 10 },
+    "pc-order": { "noProgressMin": 30 },
+    "fleet-mail": { "noProgressMin": 60 },
+    "default": { "noProgressMin": 15 }
+  }
+}

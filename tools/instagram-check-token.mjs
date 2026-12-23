@@ -28,7 +28,18 @@ export async function checkToken({ envFile = fileURLToPath(new URL('../../.env',
   } catch { return { status: 'unconfirmed', message: 'instagram_check_unavailable' }; }
 }
 if (isEntry(import.meta.url)) {
-  const result = await checkToken();
+  let envFile;
+  const envIdx = process.argv.indexOf('--env');
+  if (envIdx !== -1 && process.argv[envIdx + 1]) {
+    envFile = process.argv[envIdx + 1];
+  } else {
+    const envArg = process.argv.find((arg) => arg.startsWith('--env='));
+    if (envArg) {
+      envFile = envArg.slice(6);
+    }
+  }
+  const options = envFile ? { envFile } : {};
+  const result = await checkToken(options);
   console.log(result.message);
   process.exitCode = result.status === 'unconfirmed' ? 1 : 0;
 }

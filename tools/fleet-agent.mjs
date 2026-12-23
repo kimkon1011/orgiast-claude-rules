@@ -20,6 +20,7 @@ import { recordRun } from './lib/change-gate.mjs';
 const ALLOWED_KINDS = new Set(['status', 'prompt', 'enable-auto-session', 'run']);
 const RUN_TASKS = Object.freeze({
   'fleet-sheet-report': [['node', ['tools/fleet-sheet-report.mjs', '--no-jitter']]],
+  'sync-now': [['node', ['tools/onboarding-sync.mjs', '--force']]],
   'cost-self-heal': [['node', ['tools/tool-adoption-check.mjs', '--fix']], ['node', ['tools/hook-selfcheck.mjs']], ['node', ['tools/onboarding-sync.mjs']]]
 });
 const DEFAULT_URL = 'https://raw.githubusercontent.com/kimkon1011/orgiast-claude-rules/main/fleet-directives.json';
@@ -50,8 +51,8 @@ export function truncateAnswer(value) {
 }
 
 export function targetMatches(targets, label, hostname) {
-  const target = String(targets ?? '');
-  return target === '' || target === 'all' || String(label).includes(target) || String(hostname).includes(target);
+  const items = Array.isArray(targets) ? targets : String(targets ?? '').split(/[,、]/).map(s => s.trim()).filter(s => s !== '');
+  return items.length === 0 || items.some(item => item === 'all' || String(label).includes(item) || String(hostname).includes(item));
 }
 
 export function loadOptin(file, io = fs) {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { redactSecrets } from './redact-secrets.mjs';
+import { filterPcsFor, taskCategory } from './lib/account-scope.mjs';
 
 const DAY = 86_400_000;
 const PC_ALLOW = new Set(['000', '004', '008', '011', '014', '015', '018', '019', '999']);
@@ -20,6 +21,7 @@ function atomicJson(file, value) {
 export function normalizeLedgerEntry(entry, now = Date.now()) {
   return {
     title: clean(entry.title || entry.subject || '(件名なし)', 500),
+    ...(Object.hasOwn(entry, 'category') ? { category: taskCategory(entry) } : {}),
     sessionId: clean(entry.sessionId, 200),
     type: clean(entry.type || '先送り', 80),
     due: entry.due ? new Date(entry.due).toISOString() : '',
@@ -104,9 +106,11 @@ function pcNumber(row) {
   return /(?:^|\D)(000|004|008|011|014|015|018|019|999)(?:\D|$)/.exec(text)?.[1] || '';
 }
 
-export function chooseHandoffTarget(rows, { selfHostname = os.hostname(), now = Date.now(), stopPct = 85 } = {}) {
+export function chooseHandoffTarget(rows, { selfHostname = os.hostname(), now = Date.now(), stopPct = 85, category = 'other' } = {}) {
+  const allowed = new Set(filterPcsFor(category, (Array.isArray(rows) ? rows : []).map(pcNumber)));
   return (Array.isArray(rows) ? rows : []).filter(row => {
     const pc = pcNumber(row);
+    if (!allowed.has(pc)) return false;
     if (!PC_ALLOW.has(pc) || `${row.hostname} ${row.label}`.toLowerCase().includes(String(selfHostname).toLowerCase())) return false;
     if (!row.hasBeacon) return false;
     const at = Date.parse(row.beaconAt || row.pollAt);
@@ -137,7 +141,8 @@ export function recentlyHandedOff(entry, now = Date.now()) {
 // directiveSender は fleet-directive-send.mjs の main を注入する。通常呼出し側は --push を付ける。
 export function handoffSession({ record, fleetRows, repo, home = os.homedir(), now = Date.now(), stopPct = 85, directiveSender } = {}) {
   if (recentlyHandedOff(record, now)) return { handedOff: false, reason: '24h-dedupe' };
-  const target = chooseHandoffTarget(fleetRows, { selfHostname: record.hostname || os.hostname(), now, stopPct });
+  const category = taskCategory({ ...record, prompt: record.prompt ?? record.firstUserText });
+  const target = chooseHandoffTarget(fleetRows, { selfHostname: record.hostname || os.hostname(), now, stopPct, category });
   if (!target) return { handedOff: false, reason: 'target-unavailable' };
   const dir = path.join(home, '.claude', 'stall-ledger', 'handoffs');
   fs.mkdirSync(dir, { recursive: true });

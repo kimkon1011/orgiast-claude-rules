@@ -1,0 +1,22 @@
+{
+  "id": "ki-20261202090203-8fd7",
+  "createdAt": "2026-12-02T09:02:03.071Z",
+  "dedupeKey": "estimate:67bd6802a48201de96ab:19f7cdb5e00296e2",
+  "count": 1,
+  "lastSeenAt": "2026-12-02T09:02:03.071Z",
+  "repeatCount": 1,
+  "lastAt": "2026-12-02T09:02:03.071Z",
+  "kind": "info",
+  "source": "estimate-site-patrol",
+  "from": "014DELL",
+  "text": "見積サイト通知: BATONZ／【重要】M&Aご成約時の報告手続きに関するお願いとご案内。4営業時間を経過し、返信・対応記録は未確認。未読だけで未対応とは断定しない。本文を確認して追跡する。\n案件: 19f7cdb5e00296e2\nhttps://mail.google.com/mail/?authuser=seisaku-team%40orgiast.jp#all/19f7cdb5e00296e2\n通知ID: 19f7cdb5e00296e2",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

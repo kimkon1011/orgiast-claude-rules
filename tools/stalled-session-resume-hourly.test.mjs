@@ -1,11 +1,13 @@
+import { routeCandidate } from './provider-routing.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { detectHourly, hourlyStopSignal, sessionIsRunning, runningHourlyProcesses, acquireSessionLock, classifyHourly, HOURLY_CLASSIFIERS, HOURLY_EXCLUDED_PROVIDERS, heartbeatLine, publishHourlyHeartbeat, readHourlyTail } from './lib/stalled-session-hourly.mjs';
-import { executeHourlyFork, run, options } from './stalled-session-resume.mjs';
+import { detectHourly, hourlyStopSignal, sessionIsRunning, runningHourlyProcesses, acquireSessionLock, classifyHourly, HOURLY_CLASSIFIERS, HOURLY_EXCLUDED_PROVIDERS, heartbeatLine, publishHourlyHeartbeat, readHourlyTail, HEARTBEAT_GIT_GC_ARGS, heartbeatPublishStatusPath, hourlyCooldownMinutes, resetHourlyRunBudget } from './lib/stalled-session-hourly.mjs';
+import { executeHourlyFork, run, options, usageNeedsOauthRefresh, formatUsageUnknownSkipReason, buildOauthRefreshArgs, OAUTH_REFRESH_PROMPT, appendOauthRefreshFailure, refreshClaudeOauthViaCli } from './stalled-session-resume.mjs';
+import { buildBeacon } from './fleet-beacon.mjs';
 
 function homeFor(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hourly-fork-'));
@@ -61,6 +63,24 @@ test('PowerShellの単一プロセスJSONも配列に正規化する', () => {
   assert.deepEqual(runningHourlyProcesses({ platform: 'win32', exec: () => 'null' }), []);
 });
 
+test('プロセス列挙のタイムアウト・失敗・不正JSONは未知扱いにして二重再開を防ぐ', async t => {
+  for (const failure of [
+    Object.assign(new Error('spawnSync powershell.exe ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+    new Error('Get-CimInstance failed'),
+  ]) assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => { throw failure; } }), null);
+  assert.equal(runningHourlyProcesses({ platform: 'win32', exec: () => '{bad json' }), null);
+  assert.equal(sessionIsRunning('possibly-active', null), true);
+
+  const home = homeFor(t), project = path.join(home, '.claude', 'projects', 'fixture');
+  fs.mkdirSync(project, { recursive: true });
+  const file = path.join(project, 'possibly-active.jsonl');
+  fs.writeFileSync(file, raw({ type: 'user', message: { content: '続けて' } }, assistant('未完了')));
+  fs.utimesSync(file, new Date(0), new Date(0));
+  const records = await detectHourly({ home, processes: null });
+  assert.equal(records.length, 0);
+  assert.equal(records.processScanUnavailable, true);
+});
+
 test('セッションロック: 二重拒否、死PIDと2時間超の奪取、古い解放が新ロックを消さない', t => {
   const home = homeFor(t), now = Date.now(), opts = { home, now, pid: 1234, alive: () => true };
   const release = acquireSessionLock('session', opts); assert.equal(typeof release, 'function');
@@ -82,19 +102,25 @@ test('事前判定: 指定順でのみ試行、秘密を伏せ、cursor/Claude�
   const call = async opts => {
     attempts.push(opts.start.provider);
     assert.deepEqual(opts.chain, []); assert.equal(opts.allowGatewayFallback, false);
-    const routed = opts.start.provider === 'mistral' ? { ...opts.start, provider: 'openrouter' } : opts.start;
+    const routed = routeCandidate(opts.start);
     const request = opts.payloadFor(routed); assert.ok(request); assert.ok(!request.init.body.includes('a'.repeat(64)));
     assert.throws(() => opts.payloadFor({ provider: 'cursor', model: 'auto' }), /forbidden/);
     assert.throws(() => opts.payloadFor({ provider: 'openrouter', model: 'anthropic/claude-test' }), /forbidden/);
-    if (opts.start.provider !== 'mistral') throw new Error('unavailable');
+    assert.throws(() => opts.payloadFor({ provider: 'openrouter', model: 'openai/gpt-oss-120b' }), /forbidden/);
+    assert.equal(JSON.parse(request.init.body).response_format.type, 'json_object');
+    if (opts.start.provider === 'deepseek') throw new Error('unavailable');
     return { response: new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ action: 'resume', reason: '未実装', nextStep: 'テストを実行' }) } }] })) };
   };
   const first = await classifyHourly(record, { home, cache, call, loadKey: () => 'fixture' });
   assert.equal(first.action, 'resume'); assert.equal(first.cached, false);
-  assert.deepEqual(attempts, ['openrouter', 'openrouter', 'gemini', 'groq', 'mistral']);
-  const second = await classifyHourly(record, { home, cache, call }); assert.equal(second.cached, true); assert.equal(attempts.length, 5);
+  assert.deepEqual(attempts, ['deepseek', 'groq']);
+  const second = await classifyHourly(record, { home, cache, call }); assert.equal(second.cached, true); assert.equal(attempts.length, 2);
+  assert.deepEqual(HOURLY_CLASSIFIERS, [
+    { provider: 'deepseek', model: 'deepseek/deepseek-v4-flash' },
+    { provider: 'groq', model: 'openai/gpt-oss-120b' },
+  ]);
   assert.ok(HOURLY_EXCLUDED_PROVIDERS.includes('cursor-agent')); assert.ok(HOURLY_CLASSIFIERS.every(c => !/claude|cursor/.test(c.model)));
-  const third = await classifyHourly({ ...record, lastLineHash: 'b' }, { home, cache, call, loadKey: () => 'fixture' }); assert.equal(third.cached, false); assert.equal(attempts.length, 10);
+  const third = await classifyHourly({ ...record, lastLineHash: 'b' }, { home, cache, call, loadKey: () => 'fixture' }); assert.equal(third.cached, false); assert.equal(attempts.length, 4);
 });
 
 test('fork: 元と先のロックが起動前に存在し、引数とnextStepが一致、fork transcriptを検証', async t => {
@@ -114,17 +140,36 @@ test('fork: 元と先のロックが起動前に存在し、引数とnextStepが
   assert.deepEqual(fs.readdirSync(path.join(home, '.claude', 'stalled-resume-locks')), []);
 });
 
-test('429のモデルは次候補から10分待機し、他の安価モデルを使う', async t => {
+test('DeepSeek の429は1時間待機し、Groqを使う', async t => {
+  resetHourlyRunBudget();
   const home = homeFor(t), cache = memoryCache(), starts = [];
   const call = async opts => {
     starts.push(opts.start.model);
-    if (opts.start.model.endsWith(':free')) {
+    if (opts.start.provider === 'deepseek') {
       await opts.onAttempt({ candidate: opts.start, status: 'http_429' }); throw new Error('HTTP429');
     }
     return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) };
   };
+  const before = Date.now();
   for (const sessionId of ['one', 'two']) await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call });
-  assert.deepEqual(starts, ['google/gemma-4-31b-it:free', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
+  assert.deepEqual(starts, ['deepseek/deepseek-v4-flash', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
+  const until = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'stalled-hourly-provider-health.json'), 'utf8'))['openrouter/deepseek/deepseek-v4-flash'];
+  assert.ok(until - before >= 59 * 60_000);
+  assert.equal(hourlyCooldownMinutes('http_429', 'openai/gpt-oss-120b'), 60);
+  assert.equal(hourlyCooldownMinutes('http_402', 'google/gemma-4-31b-it:free'), 60);
+});
+
+test('1実行あたりの呼び出し上限に達したら呼ばずに skip し、台帳へ run_cap を1行だけ残す', async t => {
+  resetHourlyRunBudget();
+  const home = homeFor(t), cache = memoryCache(); let calls = 0;
+  const call = async () => { calls++; return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) }; };
+  const results = [];
+  for (const sessionId of ['a', 'b', 'c', 'd']) results.push(await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call, runCap: 2, loadKey: () => 'fixture' }));
+  assert.equal(calls, 2);
+  assert.deepEqual(results.map(r => Boolean(r.runCap)), [false, false, true, true]);
+  const capRows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').split('\n').filter(l => l.includes('"run_cap"'));
+  assert.equal(capRows.length, 1);
+  resetHourlyRunBudget();
 });
 
 test('seat-guard/85%/使用量不明/実行中の各停止でClaudeを起動しない', async t => {
@@ -136,6 +181,101 @@ test('seat-guard/85%/使用量不明/実行中の各停止でClaudeを起動し�
     { fetchClaudePlanUsage: async () => ({ available: false }), evaluateGuard: async () => ({ blocked: false }) },
     { runningProcesses: () => [{ Name: 'node', CommandLine: '--resume source' }] },
   ]) assert.equal((await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, { ...base, ...overrides })).executor, 'none');
+});
+
+test('usage 401→OAuth更新→再試行で実行に進む', async t => {
+  const home = homeFor(t), file = path.join(home, 'source.jsonl'), forkId = '22222222-2222-4222-8222-222222222222';
+  fs.writeFileSync(file, 'source'); fs.utimesSync(file, new Date(0), new Date(0));
+  let usageCalls = 0, refreshed = 0, forkCalls = 0;
+  const result = await executeHourlyFork({ sessionId: 'source', cwd: home, file }, { timeoutMs: 1000, nextStep: '続行' }, {
+    home, evaluateGuard: guard, hourlyResumePolicy: policy, runningProcesses: () => [], randomUUID: () => forkId,
+    executable: 'fixture-claude', readReport: async () => ({ state: 'progressed', evidence: '再試行後に進行' }),
+    fetchClaudePlanUsage: async () => {
+      usageCalls++;
+      if (usageCalls === 1) return { available: false, reason: 'HTTP 401' };
+      return { available: true, fiveHour: { utilization: 10 }, sevenDay: { utilization: 20 } };
+    },
+    refreshClaudeOauth: async () => { refreshed++; },
+    execFile: async () => { forkCalls++; fs.writeFileSync(path.join(home, `${forkId}.jsonl`), raw(assistant('進めました'))); return { stdout: '{}' }; },
+  });
+  assert.equal(usageCalls, 2); assert.equal(refreshed, 1); assert.equal(forkCalls, 1);
+  assert.equal(result.outcome, 'progressed'); assert.equal(result.forkSessionId, forkId);
+});
+
+test('再試行でも usage 不明なら skip し理由に HTTP 401 を含む', async t => {
+  const home = homeFor(t), file = path.join(home, 'source.jsonl');
+  fs.writeFileSync(file, 'source'); fs.utimesSync(file, new Date(0), new Date(0));
+  let refreshed = 0;
+  const result = await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, {
+    home, evaluateGuard: async () => ({ blocked: false }), hourlyResumePolicy: policy, runningProcesses: () => [],
+    fetchClaudePlanUsage: async () => ({ available: false, reason: 'HTTP 401' }),
+    refreshClaudeOauth: async () => { refreshed++; },
+    execFile: () => assert.fail('must not spawn fork'),
+  });
+  assert.equal(refreshed, 1); assert.equal(result.executor, 'none'); assert.equal(result.outcome, 'skipped');
+  assert.match(result.reason, /usage-unknown-or-blocked: HTTP 401/);
+});
+
+test('expiresAt 切れでも refresh を1回試し、429は refresh せず理由を残す', async t => {
+  assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'HTTP 401' }, { home: 'x', now: 10, readExpiresAt: () => 20 }), true);
+  assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'HTTP 429' }, { home: 'x', now: 10, readExpiresAt: () => 5 }), true);
+  assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'HTTP 429' }, { home: 'x', now: 10, readExpiresAt: () => 20 }), false);
+  assert.equal(formatUsageUnknownSkipReason({ reason: 'HTTP 429' }), 'usage-unknown-or-blocked: HTTP 429');
+  assert.equal(usageNeedsOauthRefresh({ available: false, reason: 'accessToken 未設定' }, { home: 'x', now: 10, readExpiresAt: () => 20 }), true, 'accessToken 未設定は expiresAt にかかわらず refresh が必要');
+  const home = homeFor(t), file = path.join(home, 'source.jsonl');
+  fs.writeFileSync(file, 'source'); fs.utimesSync(file, new Date(0), new Date(0));
+  let refreshed = 0;
+  const expired = await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, {
+    home, now: () => 1000, evaluateGuard: async () => ({ blocked: false }), hourlyResumePolicy: policy, runningProcesses: () => [],
+    readOauthExpiresAt: () => 500, fetchClaudePlanUsage: async () => ({ available: false, reason: 'network: TypeError' }),
+    refreshClaudeOauth: async () => { refreshed++; }, execFile: () => assert.fail('must not spawn fork'),
+  });
+  assert.equal(refreshed, 1); assert.match(expired.reason, /usage-unknown-or-blocked: network: TypeError/);
+  refreshed = 0;
+  const limited = await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, {
+    home, now: () => 1000, evaluateGuard: async () => ({ blocked: false }), hourlyResumePolicy: policy, runningProcesses: () => [],
+    readOauthExpiresAt: () => 2000, fetchClaudePlanUsage: async () => ({ available: false, reason: 'HTTP 429' }),
+    refreshClaudeOauth: async () => { refreshed++; }, execFile: () => assert.fail('must not spawn'), usageRetryMs: 0,
+  });
+  assert.equal(refreshed, 0); assert.match(limited.reason, /usage-unknown-or-blocked: HTTP 429/);
+});
+
+test('oauth refresh の引数は可変長オプションでプロンプトを飲み込まない', async () => {
+  const args = buildOauthRefreshArgs();
+  // --tools のような可変長オプションを渡すと、後続のプロンプトがツール名として吸われて
+  // 「Input must be provided ...」で必ず失敗する（2026-12-05 018 実測）。
+  assert.equal(args.includes('--tools'), false, '可変長オプションは渡さない');
+  assert.equal(args[0], '-p');
+  assert.equal(args[1], OAUTH_REFRESH_PROMPT, 'プロンプトは -p の直後の位置引数');
+  assert.ok(args.includes('--model') && args.includes('haiku'));
+  for (const [i, value] of args.entries()) {
+    if (!value.startsWith('--')) continue;
+    assert.notEqual(args[i + 1], OAUTH_REFRESH_PROMPT, `${value} の直後にプロンプトを置かない`);
+  }
+  let passed = null;
+  await refreshClaudeOauthViaCli({ home: os.tmpdir(), executable: 'claude-stub', execFile: async (_exe, a) => { passed = a; return { stdout: '{}' }; }, env: { ANTHROPIC_API_KEY: 'x' } });
+  assert.deepEqual(passed, args);
+});
+
+test('oauth refresh が失敗したら理由に残す（握りつぶさない）', async t => {
+  assert.match(appendOauthRefreshFailure({ available: false, reason: 'accessToken 未設定' }, new Error('Input must be provided')).reason,
+    /accessToken 未設定 \/ oauth-refresh 失敗: Input must be provided/);
+  assert.match(appendOauthRefreshFailure({ available: false, reason: 'HTTP 401' }, { stderr: 'boom\n  boom2' }).reason, /oauth-refresh 失敗: boom boom2/);
+  // stdin 警告だけで本当の原因が押し出されないこと
+  const noisy = appendOauthRefreshFailure({ available: false, reason: 'accessToken 未設定' },
+    { stderr: 'Warning: no stdin data received in 3s, proceeding without it.\nInvalid API key', message: 'Command failed' }).reason;
+  assert.match(noisy, /Invalid API key/);
+  assert.equal(/no stdin data received/.test(noisy), false, 'stdin 警告は理由から除く');
+  const home = homeFor(t), file = path.join(home, 'source.jsonl');
+  fs.writeFileSync(file, 'source'); fs.utimesSync(file, new Date(0), new Date(0));
+  const result = await executeHourlyFork({ sessionId: 'source', file, cwd: home }, { timeoutMs: 1000 }, {
+    home, evaluateGuard: async () => ({ blocked: false }), hourlyResumePolicy: policy, runningProcesses: () => [],
+    fetchClaudePlanUsage: async () => ({ available: false, reason: 'accessToken 未設定' }),
+    refreshClaudeOauth: async () => { throw new Error('Input must be provided either through stdin or as a prompt argument'); },
+    execFile: () => assert.fail('must not spawn fork'),
+  });
+  assert.equal(result.outcome, 'skipped');
+  assert.match(result.reason, /usage-unknown-or-blocked: accessToken 未設定 \/ oauth-refresh 失敗: Input must be provided/);
 });
 
 test('hourly分岐: resumeだけ実行、waiting-humanをsessionIdでask、done/skipは記録、dry-runは未実行', async t => {
@@ -228,6 +368,26 @@ test('seat-guardだけの停止でも既存の他PC移管を通る', async t => 
   assert.equal(handoffs, 1); assert.equal(result.rows[0].skip, '移管済み');
 });
 
+test('directiveSender の失敗はその移管だけ失敗にし残りを処理して最後に1回だけ通知する', async t => {
+  const home = homeFor(t), now = Date.now(), notices = []; let sends = 0;
+  const result = await run(options(['--hourly'], {}), { home, now: () => now,
+    detect: async () => ['handoff-1', 'handoff-2'].map(sessionId => ({ sessionId, displayTitle: sessionId, file: 'fake', cwd: home, lastAssistantText: '未完了' })),
+    stat: async () => ({ mtimeMs: now - 86400000 }), hourlyResumePolicy: policy, fetchClaudePlanUsage: usage,
+    evaluateGuard: async () => ({ blocked: true, reason: 'manual-pause' }),
+    classifyHourly: async () => ({ action: 'resume', nextStep: '続行', reason: '未完了' }),
+    directiveSender: () => { if (++sends === 1) throw new Error('GH006 protected branch'); return { id: 'd2' }; },
+    fleetRows: [{ label: '004-PC', hasBeacon: true, beaconAt: new Date(now).toISOString(), planFiveHourPct: 10, planSevenDayPct: 10 }],
+    execute: () => assert.fail('no local resume'), publishHeartbeat: async () => ({}),
+    notify: async msg => { assert.equal(sends, 2); notices.push(msg); },
+  });
+  assert.equal(sends, 2);
+  assert.equal(result.rows.filter(r => r.skip === '移管失敗').length, 1);
+  assert.equal(result.rows.filter(r => r.skip === '移管済み').length, 1);
+  assert.equal(result.rows.find(r => r.skip === '移管失敗').error, 'GH006 protected branch');
+  assert.equal(notices.length, 1); assert.match(notices[0], /1件失敗/); assert.match(notices[0], /GH006 protected branch/);
+  assert.match(notices[0], /handoff-1/);
+});
+
 test('ハートビート: orphan専用ブランチへpush、main非変更、000へ他PCコピー、500行保持', t => {
   const root = homeFor(t), repo = path.join(root, 'remote.git'), seed = path.join(root, 'seed');
   const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -246,10 +406,26 @@ test('ハートビート: orphan専用ブランチへpush、main非変更、000�
   assert.equal(fs.readFileSync(path.join(clone, 'stalled-sessions', '000.log'), 'utf8').trim().split('\n').length, 500);
   let pushes = 0;
   const retried = publishHourlyHeartbeat({ home: own, repo: seed, hostname: '000KimPC', account: 'kim@orgiast.jp', exec: (cmd, args, opts) => {
-    if (args[0] === 'push' && ++pushes < 3) throw Object.assign(new Error('rejected'), { stderr: 'non-fast-forward' });
+    if (args.includes('push') && ++pushes < 3) throw Object.assign(new Error('rejected'), { stderr: 'non-fast-forward' });
     return execFileSync(cmd, args, opts);
   } });
   assert.equal(retried.pushed, true, retried.line); assert.equal(pushes, 3);
+});
+
+test('ハートビート: 専用クローンのtracked変更をpatch退避してrebaseを続行する', t => {
+  const root = homeFor(t), repo = path.join(root, 'remote.git'), seed = path.join(root, 'seed');
+  const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  git(root, ['init', '--bare', repo]); git(root, ['clone', repo, seed]); git(seed, ['checkout', '--orphan', 'fleet-heartbeat']);
+  fs.writeFileSync(path.join(seed, 'seed.txt'), 'clean\n'); git(seed, ['add', '.']); git(seed, ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'seed']); git(seed, ['push', 'origin', 'fleet-heartbeat']);
+  const home = path.join(root, 'home'), other = path.join(root, 'other'); fs.mkdirSync(home); fs.mkdirSync(other);
+  const first = publishHourlyHeartbeat({ home, repo: seed, hostname: '008PC', account: 'test@example.com' }); assert.equal(first.pushed, true, first.line);
+  const clone = path.join(home, '.claude', 'fleet-heartbeat-repo'); fs.writeFileSync(path.join(clone, 'seed.txt'), 'dirty heartbeat clone\n');
+  const advanced = publishHourlyHeartbeat({ home: other, repo: seed, hostname: '004PC', account: 'other@example.com' }); assert.equal(advanced.pushed, true, advanced.line);
+  const second = publishHourlyHeartbeat({ home, repo: seed, hostname: '008PC', account: 'test@example.com' });
+  assert.equal(second.pushed, true, second.line);
+  assert.ok(second.discardedPatch);
+  assert.match(fs.readFileSync(second.discardedPatch, 'utf8'), /dirty heartbeat clone/);
+  assert.equal(git(clone, ['status', '--porcelain', '--untracked-files=no']), '');
 });
 
 test('ハートビート: rebaseにもcommitter identityを指定する', t => {
@@ -263,9 +439,151 @@ test('ハートビート: rebaseにもcommitter identityを指定する', t => {
     calls.push(args);
     return execFileSync(cmd, args, opts);
   } });
-  const rebase = calls.find(args => args.includes('rebase'));
+  const rebase = calls.find(args => args.includes('rebase') && !args.includes('--abort'));
   assert.ok(rebase);
-  assert.deepEqual(rebase.slice(0, 4), ['-c', 'user.name=Orgiast heartbeat', '-c', 'user.email=heartbeat@orgiast.jp']);
+  assert.deepEqual(rebase.slice(0, 4), [...HEARTBEAT_GIT_GC_ARGS]);
+  assert.deepEqual(rebase.slice(4, 8), ['-c', 'user.name=Orgiast heartbeat', '-c', 'user.email=heartbeat@orgiast.jp']);
+});
+
+function mockHeartbeatGit(args) {
+  if (args.includes('branch') && args.includes('--show-current')) return 'fleet-heartbeat';
+  if (args.includes('ls-remote')) return 'abc123\trefs/heads/fleet-heartbeat';
+  if (args.includes('diff') && args.includes('--cached') && args.includes('--quiet')) {
+    const error = new Error('diff');
+    error.status = 1;
+    throw error;
+  }
+  return '';
+}
+
+test('ハートビート: 11分前の index.lock が残っていても publish が成功する', t => {
+  const home = homeFor(t);
+  const dir = path.join(home, '.claude', 'fleet-heartbeat-repo');
+  fs.mkdirSync(path.join(dir, '.git', 'refs', 'heads'), { recursive: true });
+  const lock = path.join(dir, '.git', 'index.lock');
+  fs.writeFileSync(lock, '');
+  const now = Date.now();
+  const age = new Date(now - 11 * 60_000);
+  fs.utimesSync(lock, age, age);
+  const result = publishHourlyHeartbeat({
+    home, repo: home, hostname: '019PC', account: 'test@example.com', now,
+    exec: (_cmd, args) => mockHeartbeatGit(args),
+  });
+  assert.equal(result.pushed, true, result.line);
+  assert.ok(!fs.existsSync(lock));
+  assert.ok(!fs.existsSync(heartbeatPublishStatusPath(home)));
+});
+
+test('ハートビート: 5分前の index.lock は削除せず失敗する', t => {
+  const home = homeFor(t);
+  const dir = path.join(home, '.claude', 'fleet-heartbeat-repo');
+  fs.mkdirSync(path.join(dir, '.git', 'refs', 'heads'), { recursive: true });
+  const lock = path.join(dir, '.git', 'index.lock');
+  fs.writeFileSync(lock, '');
+  const now = Date.now();
+  const age = new Date(now - 5 * 60_000);
+  fs.utimesSync(lock, age, age);
+  let gitCalls = 0;
+  const result = publishHourlyHeartbeat({
+    home, repo: home, hostname: '019PC', account: 'test@example.com', now,
+    exec: () => { gitCalls++; return ''; },
+  });
+  assert.equal(result.pushed, false);
+  assert.equal(gitCalls, 0, 'young lock must fail before git');
+  assert.ok(fs.existsSync(lock));
+  assert.match(JSON.parse(result.line).error, /git lock busy: index\.lock/);
+  const status = JSON.parse(fs.readFileSync(heartbeatPublishStatusPath(home), 'utf8'));
+  assert.equal(status.ok, false);
+  assert.equal(status.id, 'heartbeat-publish');
+  assert.ok(buildBeacon({ home, label: '019', identity: {}, pcMap: {} }).failing.includes('heartbeat-publish'));
+});
+
+test('ハートビート: git 呼び出しに gc.auto=0 が付く', t => {
+  const home = homeFor(t);
+  const dir = path.join(home, '.claude', 'fleet-heartbeat-repo');
+  fs.mkdirSync(path.join(dir, '.git', 'refs', 'heads'), { recursive: true });
+  const calls = [];
+  publishHourlyHeartbeat({
+    home, repo: home, hostname: '019PC', account: 'test@example.com',
+    exec: (_cmd, args) => { calls.push(args); return mockHeartbeatGit(args); },
+  });
+  assert.ok(calls.length > 0);
+  for (const args of calls) assert.deepEqual(args.slice(0, 4), [...HEARTBEAT_GIT_GC_ARGS]);
+});
+
+test('ハートビート: 11分前の refs/remotes/origin/fleet-heartbeat.lock が回収される', t => {
+  const home = homeFor(t);
+  const dir = path.join(home, '.claude', 'fleet-heartbeat-repo');
+  fs.mkdirSync(path.join(dir, '.git', 'refs', 'remotes', 'origin'), { recursive: true });
+  const lock = path.join(dir, '.git', 'refs', 'remotes', 'origin', 'fleet-heartbeat.lock');
+  fs.writeFileSync(lock, '');
+  const now = Date.now();
+  const ageElevenMinutes = new Date(now - 11 * 60_000);
+  fs.utimesSync(lock, ageElevenMinutes, ageElevenMinutes);
+
+  // Mock exec function to avoid actual git commands
+  const result = publishHourlyHeartbeat({
+    home, repo: home, hostname: '019PC', account: 'test@example.com', now,
+    exec: (_cmd, args) => {
+      // Mock successful git operations
+      if (args.includes('branch') && args.includes('--show-current')) return 'fleet-heartbeat';
+      if (args.includes('ls-remote')) return 'abc123\trefs/heads/fleet-heartbeat';
+      if (args.includes('diff') && args.includes('--cached') && args.includes('--quiet')) {
+        const error = new Error('diff');
+        error.status = 1;
+        throw error;
+      }
+      return '';
+    },
+  });
+
+  // Assert that the lock file is removed and publish succeeds
+  assert.equal(result.pushed, true, result.line);
+  assert.ok(!fs.existsSync(lock));
+});
+
+test('ハートビート: 5分前の refs/remotes/origin/fleet-heartbeat.lock は削除せず失敗する', t => {
+  const home = homeFor(t);
+  const dir = path.join(home, '.claude', 'fleet-heartbeat-repo');
+  fs.mkdirSync(path.join(dir, '.git', 'refs', 'remotes', 'origin'), { recursive: true });
+  const lock = path.join(dir, '.git', 'refs', 'remotes', 'origin', 'fleet-heartbeat.lock');
+  fs.writeFileSync(lock, '');
+  const now = Date.now();
+  const ageFiveMinutes = new Date(now - 5 * 60_000);
+  fs.utimesSync(lock, ageFiveMinutes, ageFiveMinutes);
+
+  let gitCalls = 0;
+  const result = publishHourlyHeartbeat({
+    home, repo: home, hostname: '019PC', account: 'test@example.com', now,
+    exec: () => { gitCalls++; return ''; },
+  });
+
+  // Assert that the operation fails due to young lock and lock file remains
+  assert.equal(result.pushed, false);
+  assert.equal(gitCalls, 0, 'young lock must fail before git');
+  assert.ok(fs.existsSync(lock));
+  assert.match(JSON.parse(result.line).error, /git lock busy: fleet-heartbeat\.lock/);
+  const status = JSON.parse(fs.readFileSync(heartbeatPublishStatusPath(home), 'utf8'));
+  assert.equal(status.ok, false);
+  assert.equal(status.id, 'heartbeat-publish');
+});
+
+test('ハートビート: corrupt エラー時にディレクトリが rename され削除されない', t => {
+  const home = homeFor(t);
+  const dir = path.join(home, '.claude', 'fleet-heartbeat-repo');
+  fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'keep.txt'), 'payload');
+  const now = new Date(2026, 10, 26, 10, 2, 3).getTime();
+  const result = publishHourlyHeartbeat({
+    home, repo: home, hostname: '019PC', account: 'test@example.com', now,
+    exec: () => { throw Object.assign(new Error('fatal: packfile ... index unavailable'), { stderr: 'index unavailable' }); },
+  });
+  assert.equal(result.pushed, false);
+  assert.ok(!fs.existsSync(dir));
+  const broken = path.join(home, '.claude', 'fleet-heartbeat-repo.broken-20261126100203');
+  assert.ok(fs.existsSync(broken));
+  assert.equal(fs.readFileSync(path.join(broken, 'keep.txt'), 'utf8'), 'payload');
+  assert.match(JSON.parse(fs.readFileSync(heartbeatPublishStatusPath(home), 'utf8')).reason, /index unavailable/);
 });
 
 test('push失敗もローカル1行を残し致命傷にしない', t => {
@@ -319,4 +637,52 @@ test('ハートビート: rebase 失敗時に abort してエラーログに記�
   assert.equal(aborted, true, 'rebase --abort should clean up after failure');
   assert.equal(result.pushed, false);
   assert.match(JSON.parse(result.line).error, /rebase conflict/);
+});
+
+for (const status of ['http_400', 'unusable']) test(`hourly: ${status} はモデル単位で休止、試行を二重記録しない`, async t => {
+  const home = homeFor(t), cache = memoryCache(), attempts = [];
+  const call = async opts => {
+    attempts.push(opts.start.model);
+    if (opts.start.provider === 'deepseek') {
+      assert.equal(opts.validateResponse({ choices: [{ message: { content: '' } }] }).reason, 'empty-decision');
+      assert.equal(opts.validateResponse({ choices: [{ message: { content: 'not JSON' } }] }).reason, 'invalid-json-decision');
+      await opts.onAttempt({ status, candidate: opts.start });
+      throw new Error(status);
+    }
+    return { response: new Response(JSON.stringify({ choices: [{ message: { content: '{"action":"done","reason":"完了","nextStep":""}' } }] })) };
+  };
+  for (const sessionId of ['one', 'two']) {
+    const result = await classifyHourly({ sessionId, lastLineHash: sessionId, hourlyTail: 'log' }, { home, cache, call, loadKey: () => 'fixture' });
+    assert.equal(result.action, 'done');
+  }
+  assert.deepEqual(attempts, ['deepseek/deepseek-v4-flash', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b']);
+  assert.equal(fs.existsSync(path.join(home, '.claude', 'executor-usage.jsonl')), false);
+});
+
+test('OAuth refresh strips inherited model overrides without changing the parent env', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-model-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const env = Object.freeze({
+    ANTHROPIC_MODEL: 'override',
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: 'override',
+    ANTHROPIC_DEFAULT_OPUS_MODEL: 'override',
+    ANTHROPIC_DEFAULT_SONNET_MODEL: 'override',
+  });
+  await refreshClaudeOauthViaCli({ home, executable: 'stub', env, execFile: async (_exe, _args, options) => {
+    for (const key of Object.keys(env)) assert.equal(Object.hasOwn(options.env, key), false, key);
+    return { stdout: '{}' };
+  } });
+});
+
+test('OAuth refresh logs health_probe on success and failure without credentials', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'oauth-category-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  await refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async (_exe, _args, options) => {
+    assert.equal(options.env.ORGIAST_LLM_CATEGORY, 'health_probe');
+    return { stdout: JSON.stringify({ usage: { input_tokens: 1, output_tokens: 1 } }) };
+  } });
+  await assert.rejects(refreshClaudeOauthViaCli({ home, executable: 'stub', env: {}, execFile: async () => { throw new Error('fixture-failure'); } }), /fixture-failure/);
+  const rows = fs.readFileSync(path.join(home, '.claude', 'executor-usage.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows.map(row => row.status), ['ok', 'error']);
+  assert.ok(rows.every(row => row.category === 'health_probe' && row.caller === 'stalled-session-resume'));
 });

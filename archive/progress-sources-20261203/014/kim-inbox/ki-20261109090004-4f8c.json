@@ -1,0 +1,39 @@
+{
+  "id": "ki-20261109090004-4f8c",
+  "createdAt": "2026-11-09T09:00:04.461Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:5da4f516-974459b1-2b76a217-0215e2ef-e19fb845-b73c8110-e7e7d9dd-c737af8f",
+  "repeatCount": 1,
+  "lastAt": "2026-11-09T21:00:06.026Z",
+  "kind": "info",
+  "source": "auto-progress-heartbeat",
+  "from": "DELL",
+  "text": "途中経過: 自動登録: 新興機械工業様 270621SIN のパースを作る\n最終確認: 2026-11-09T21:00:03.282Z\n判定: 未達\n変化なし\n作業ID: b13dc7c7-cc90-44b7-9119-c5c3e42b66d7",
+  "status": "seen",
+  "shownSessions": [
+    "16930ded-ed55-4f8a-82af-73e4eb92d93b",
+    "9f1d9611-b572-4052-b4b5-affcfa57e82e",
+    "b13dc7c7-cc90-44b7-9119-c5c3e42b66d7",
+    "c4bf97bd-ec8f-4534-8b35-18a22cb425e3",
+    "2276036b-fc58-408a-b2c0-fbebde55e09e",
+    "91b78549-3b3e-4d75-acd8-fe9bbab5d336"
+  ],
+  "shownCount": 6,
+  "lastShownAt": "2026-11-13T10:07:56.972Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "874b68c4b7165c4dbf6da08f10bc49dd336e7d9aa9c90a6d2eb72f7bd1784461",
+    "count": 1,
+    "lastAt": "2026-11-13T10:10:24.614Z",
+    "sessions": {
+      "91b78549-3b3e-4d75-acd8-fe9bbab5d336": {
+        "day": "2026-11-13",
+        "at": "2026-11-13T10:10:24.614Z"
+      }
+    }
+  }
+}

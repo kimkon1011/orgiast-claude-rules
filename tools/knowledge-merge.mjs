@@ -108,7 +108,7 @@ ${masterFiles.map((m, i) => `${i + 1}. [id: ${m.id}] ${m.name}`).join('\n')}
     const { stdout } = await execFileAsync(
       process.execPath,
       [llmAskScript, '--provider', 'gemini', '--category', 'classification', promptText],
-      { timeout: 30000, encoding: 'utf8' }
+      { env: { ...process.env, ORGIAST_CALLER: 'knowledge-merge.mjs' }, timeout: 30000, encoding: 'utf8' }
     );
 
     const jsonMatch = stdout.match(/\{[\s\S]*?\}/);

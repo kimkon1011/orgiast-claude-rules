@@ -22,7 +22,7 @@ function seedLedger(home, rows) {
   writeLedger(file, rows);
 }
 
-test('毎時の進捗を1行200字以内で積み、変化なし・送信済みは再投入しない', t => {
+test('毎時の進捗を1行200字以内で積み、変化なし・送信済みは再投入しない', async t => {
   const home = fixture(t), now = Date.now();
   const row = { ts: new Date(now).toISOString(), sessionId: 'mobile-test', promise: '実装中\n' + 'あ'.repeat(240), status: 'open', cwd: home };
   seedLedger(home, [row]);
@@ -40,7 +40,7 @@ test('毎時の進捗を1行200字以内で積み、変化なし・送信済み�
   assert.ok(context.includes(`--mark-sent ${first.id}`));
   assert.ok(consumeInbox(input, { home, env: {}, now }).hookSpecificOutput.additionalContext.includes(first.id));
   assert.equal(reminder(input, { home, env: { CLAUDE_HEADLESS: '1' }, now }).pushContext, undefined);
-  assert.equal(queueCli(['--mark-sent', first.id], { home, out: () => {} }), 0);
+  assert.equal(await queueCli(['--mark-sent', first.id], { home, out: () => {} }), 0);
   assert.equal(reminder(input, { home, env: {}, now }).pushContext, '');
   assert.ok(!consumeInbox(input, { home, env: {}, now })?.hookSpecificOutput.additionalContext.includes(first.id));
   main({ home, now: now + 7200000 });

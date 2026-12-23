@@ -6,7 +6,7 @@ import path from 'node:path';
 import { runScheduleSync, isScheduleCandidate, isDuplicate, eventBody, extractEvents, parseArgs, parseExtraction, calendarToken, CALENDAR_SCOPE, createCalendarClient, collectMessages, makeLlm, parseBatchExtraction, extractBatch, isAutomatedGmail, excerptScheduleText, main, targetCalendarForGroup, migrateGakkai } from './schedule-sync.mjs';
 import { searchGmail } from './gmail-search.mjs';
 import { fetchMessages } from './discord-digest.mjs';
-import { callWithFallback } from './llm-fallback.mjs';
+import { callWithFallback, FALLBACK_CHAIN } from './llm-fallback.mjs';
 
 const now = Date.parse('2026-10-17T09:00:00+09:00');
 const message = { source: 'line', id: 'm1', chat: 'ラハイナ PJ', sender: '担当者', ts: '2026-10-16T12:02:00+09:00', text: '10/26 12時から\n全社mtg' };
@@ -595,7 +595,7 @@ test('schedule LLM pins Gemini with fallback and budgets all provider deadlines 
     assert.ok(args.includes('--prefer-provider'));
     assert.ok(!args.includes('--no-fallback'));
     assert.equal(args[args.indexOf('--per-provider-timeout-ms') + 1], '45000');
-    assert.ok(options.timeout > 10 * 45000);
+    assert.equal(options.timeout, (1 + FALLBACK_CHAIN.length) * 45000 + 30000);
     return { stdout: '[]' };
   } });
   assert.equal(await llm(message), '[]');

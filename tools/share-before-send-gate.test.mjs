@@ -1,3 +1,4 @@
+import { missingKeepDeny } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,8 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { checkAnyoneOnDrive, judge, HOOK_MATCHER, checkExternalLinks, assertExternalLinks, externalBodyFileMain } from './share-before-send-gate.mjs';
+import { checkAnyoneOnDrive, checkLiveLinks, judge, HOOK_MATCHER, checkExternalLinks, assertExternalLinks, externalBodyFileMain } from './share-before-send-gate.mjs';
 import { assertCuramaLinks } from './curama-share-gate-adapter.mjs';
+import { runHook } from './gate-hook-runner.mjs';
+import { dispatch } from './hook-dispatch.mjs';
 const url = 'https://docs.google.com/document/d/file123/edit';
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'share-gate-'));
@@ -73,14 +76,15 @@ test('all requested tools match and self-only Gmail passes', async t => {
   assert.equal((await judge(input, opts)).decision, 'pass');
   input.tool_input.cc = 'other@example.com'; assert.equal((await judge(input, opts)).decision, 'block');
 });
-test('CLI malformed input and missing body file fail open; malformed or missing ledger still denies', t => {
+test('CLI malformed input retains legacy handling; unreadable body and missing ACL deny', t => {
   const opts = fixture(t);
   const run = (input, home = opts.dir) => spawnSync(process.execPath, ['--import', pathToFileURL(opts.offlinePath).href, 'tools/share-before-send-gate.mjs'], { input, encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: home } });
-  for (const raw of ['{broken', JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'node tools/discord-dm.mjs user --body-file /does-not-exist' } })]) {
+  for (const raw of ['{broken']) {
     const result = run(raw); assert.equal(result.status, 0); assert.equal(result.stdout, ''); assert.equal(result.stderr.trim().split('\n').length, 1);
   }
   fs.writeFileSync(opts.ledgerPath, 'bad json');
   const deny = r => JSON.parse(r.stdout).hookSpecificOutput.permissionDecision;
+  assert.equal(deny(run(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'node tools/discord-dm.mjs user --body-file /does-not-exist' } }))), 'deny');
   assert.equal(deny(run(JSON.stringify(message()))), 'deny');
   assert.equal(deny(run(JSON.stringify(message()), path.join(opts.dir, 'no-ledger'))), 'deny');
 });
@@ -236,12 +240,40 @@ test('external Google native documents and PDF pass all three checks', async () 
     assert.equal((await checkExternalLinks(pdfUrl, externalMocks({ mime }))).decision, 'pass');
   }
 });
-test('external Office and shortcut MIME types block', async () => {
-  for (const mime of ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/msword', 'application/vnd.google-apps.shortcut', undefined]) {
+test('external Office, archive, shortcut and unknown MIME types block', async () => {
+  for (const mime of ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/msword', 'application/zip', 'application/vnd.google-apps.shortcut', undefined]) {
     const deps = externalMocks({ mime: mime ?? 'unknown' });
     deps.fetchImpl = async () => { assert.fail('must block before anonymous fetch'); };
     assert.equal((await checkExternalLinks(pdfUrl, deps)).decision, 'block');
   }
+});
+test('external video and folder pass with anyone reader and anonymous HTTP 200', async () => {
+  for (const [link, mime] of [
+    ['https://drive.google.com/file/d/video123/view', 'video/mp4'],
+    ['https://drive.google.com/drive/folders/folder123', 'application/vnd.google-apps.folder'],
+  ]) {
+    const result = await checkExternalLinks(link, externalMocks({ mime }));
+    assert.equal(result.decision, 'pass');
+    assert.equal(result.checks[0].httpStatus, 200);
+  }
+});
+test('external folder with anyone writer blocks', async () => {
+  const result = await checkExternalLinks('https://drive.google.com/drive/folders/folder123', externalMocks({
+    mime: 'application/vnd.google-apps.folder',
+    permissions: [{ type: 'anyone', role: 'writer', allowFileDiscovery: false }],
+  }));
+  assert.equal(result.decision, 'block');
+  assert.match(result.reason, /anyoneWithLink reader/);
+});
+test('external video without anyone permission blocks', async () => {
+  const result = await checkExternalLinks('https://drive.google.com/file/d/video123/view', externalMocks({ mime: 'video/mp4', permissions: [] }));
+  assert.equal(result.decision, 'block');
+  assert.match(result.reason, /anyoneWithLink reader/);
+});
+test('other external MIME types still block with the format reason', async () => {
+  const result = await checkExternalLinks(pdfUrl, externalMocks({ mime: 'application/zip' }));
+  assert.equal(result.decision, 'block');
+  assert.match(result.reason, /Google形式・PDF・動画・フォルダのいずれかが必要です（application\/zip）/);
 });
 test('each URL is checked even for the same file; Office rendering/exports are blocked', async () => {
   for (const suffix of ['?rtpof=true', '?rtpof=TRUE', '/export/pptx', '?exportFormat=xlsx', '?format=docx']) {
@@ -255,10 +287,13 @@ test('individual, domain, public-writer and discoverable shares cannot pass exte
     assert.match((await checkExternalLinks(pdfUrl, externalMocks({ permissions }))).reason, /anyoneWithLink reader/);
   }
 });
-test('permission API errors fail closed even if anonymous HTTP would succeed', async () => {
+test('metadata and permission API errors fall back to anonymous access with an unverified-discovery warning', async () => {
   const deps = externalMocks({ apiStatus: 403 });
-  deps.fetchImpl = async () => assert.fail('no anonymous fallback for missing metadata/permissions');
-  assert.match((await checkExternalLinks(pdfUrl, deps)).reason, /HTTP 403/);
+  const result = await checkExternalLinks(pdfUrl, deps);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].mimeType, 'application/pdf');
+  assert.equal(result.checks[0].discoveryUnverified, true);
+  assert.match(result.checks[0].reason, /検索非公開は未確認/);
 });
 test('anonymous non-200, login redirect and 200 login page all block', async () => {
   for (const response of [
@@ -290,11 +325,60 @@ test('owner permission pagination checks every page', async () => {
   assert.equal((await checkExternalLinks(pdfUrl, deps)).decision, 'pass');
   assert.deepEqual(subjects, ['seisaku-team@orgiast.jp', 'owner@orgiast.jp']);
 });
-test('external timeout and secret-bearing errors block without exposing credentials', async () => {
+test('owner token failure uses caller permissions and keeps discovery verified', async () => {
+  const subjects = [];
+  const deps = externalMocks();
+  deps.getToken = async ({ impersonate }) => {
+    subjects.push(impersonate);
+    if (impersonate === 'owner@orgiast.jp') throw Error('GWS proxy: owner is calendar-only');
+    return 'caller-token';
+  };
+  deps.apiFetch = async (url, options) => {
+    assert.equal(options.headers.Authorization, 'Bearer caller-token');
+    return Response.json(url.includes('/permissions?')
+      ? { permissions: [{ type: 'anyone', role: 'reader', allowFileDiscovery: false }] }
+      : { mimeType: 'application/pdf', owners: [{ emailAddress: 'owner@orgiast.jp' }] });
+  };
+  const result = await checkExternalLinks(pdfUrl, deps);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].discoveryUnverified, undefined);
+  assert.deepEqual(subjects, ['seisaku-team@orgiast.jp', 'owner@orgiast.jp']);
+});
+test('owner token and caller permissions failure use anonymous access and warn about discovery', async () => {
+  const deps = externalMocks();
+  deps.getToken = async ({ impersonate }) => {
+    if (impersonate === 'owner@orgiast.jp') throw Error('GWS proxy: owner is calendar-only');
+    return 'caller-token';
+  };
+  deps.apiFetch = async url => url.includes('/permissions?')
+    ? new Response('', { status: 403 })
+    : Response.json({ mimeType: 'application/pdf', owners: [{ emailAddress: 'owner@orgiast.jp' }] });
+  const result = await checkExternalLinks(pdfUrl, deps);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].discoveryUnverified, true);
+  assert.match(result.checks[0].reason, /検索非公開は未確認（所有者権限で照会できないため）/);
+});
+test('anonymous login page still blocks when owner and caller permission checks fail', async () => {
+  const deps = externalMocks({ anonymous: () => new Response('<title>Sign in - Google Accounts</title>') });
+  deps.getToken = async ({ impersonate }) => {
+    if (impersonate === 'owner@orgiast.jp') throw Error('GWS proxy: owner is calendar-only');
+    return 'caller-token';
+  };
+  deps.apiFetch = async url => url.includes('/permissions?')
+    ? new Response('', { status: 403 })
+    : Response.json({ mimeType: 'application/pdf', owners: [{ emailAddress: 'owner@orgiast.jp' }] });
+  const result = await checkExternalLinks(pdfUrl, deps);
+  assert.equal(result.decision, 'block');
+  assert.equal(result.checks[0].discoveryUnverified, true);
+  assert.match(result.reason, /HTTP 200 のログイン画面/);
+});
+test('external token errors can fall back without exposing credentials; anonymous timeout still blocks', async () => {
   const deps = externalMocks();
   deps.getToken = async () => { throw Error('private-api-token'); };
   const result = await checkExternalLinks(pdfUrl, deps);
-  assert.equal(result.decision, 'block'); assert.doesNotMatch(result.reason, /private-api-token/);
+  assert.equal(result.decision, 'pass');
+  assert.equal(result.checks[0].discoveryUnverified, true);
+  assert.doesNotMatch(result.checks[0].reason, /private-api-token/);
   const timeout = externalMocks({ anonymous: (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })) });
   assert.match((await checkExternalLinks(pdfUrl, { ...timeout, timeoutMs: 20 })).reason, /タイムアウト/);
 });
@@ -330,6 +414,104 @@ test('external shell body files are checked and unreadable files fail closed', a
     input.tool_input.command = 'node tools/gmail-draft.mjs --to client@example.com --body-file does-not-exist';
     assert.equal((await judge(input, opts)).decision, 'block');
   }
+  fs.writeFileSync(file, 'https://drive.google.com/file/d/video123/view');
+  const mp4 = await judge({ tool_name: 'PowerShell', cwd: process.cwd(), tool_input: { command: `node tools/gmail-draft.mjs --to maono@example.com --body-file "${file}"` } },
+    { ...opts, checkExternal: text => checkExternalLinks(text, externalMocks({ mime: 'video/mp4' })) });
+  assert.equal(mp4.decision, 'pass');
+  fs.writeFileSync(file, pdfUrl);
   const result = spawnSync(process.execPath, ['--import', pathToFileURL(opts.offlinePath).href, 'tools/share-before-send-gate.mjs', '--external-body-file', file], { encoding: 'utf8' });
   assert.equal(result.status, 2); assert.equal(JSON.parse(result.stdout).decision, 'block');
+});
+test('hook denial for an external non-Google file keeps its reason on stdout and exits normally', async t => {
+  const opts = fixture(t); const file = path.join(opts.dir, 'external body.txt');
+  fs.writeFileSync(file, 'https://drive.google.com/file/d/video123/view');
+  const input = { tool_name: 'PowerShell', cwd: process.cwd(), tool_input: { command: `node tools/gmail-draft.mjs --to maono@example.com --body-file "${file}"` } };
+  const result = spawnSync(process.execPath, ['--import', pathToFileURL(opts.offlinePath).href, 'tools/share-before-send-gate.mjs'], { encoding: 'utf8', input: JSON.stringify(input) });
+  assert.equal(result.status, 0, result.stderr);
+  const denial = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(denial.permissionDecision, 'deny');
+  assert.ok(denial.permissionDecisionReason);
+  assert.match(denial.permissionDecisionReason, /https:\/\/drive\.google\.com\/file\/d\/video123\/view/);
+  // Exercise the registered policy wrapper before dispatcher aggregation: with
+  // exit 2 the wrapper used to replace the JSON reason with the empty stderr.
+  const wrapped = await runHook(path.resolve('tools/share-before-send-gate.mjs'), JSON.stringify(input), {
+    executeImpl: () => result,
+    policyOptions: { keepDenyFile: missingKeepDeny, home: opts.dir, manifest: { gates: { 'share-before-send-gate': { rollout: 'deny', legacy: true } } }, notify: async () => ({ delivered: 'mock' }) },
+  });
+  const merged = await dispatch('PreToolUse', JSON.stringify(input), {
+    home: opts.dir, overloaded: false,
+    manifest: { events: { PreToolUse: [{ name: 'share-before-send-gate.mjs', matcher: HOOK_MATCHER, critical: true }] } },
+    execute: () => wrapped,
+  });
+  assert.equal(merged.status, 0);
+  assert.deepEqual(merged.payload.hookSpecificOutput, denial);
+});
+
+test('external mp4 and folder body files pass for both shells', async t => {
+  const opts = fixture(t); const file = path.join(opts.dir, 'external body.txt');
+  for (const [link, mime] of [
+    ['https://drive.google.com/file/d/video123/view', 'video/mp4'],
+    ['https://drive.google.com/drive/folders/folder123', 'application/vnd.google-apps.folder'],
+  ]) {
+    fs.writeFileSync(file, link);
+    for (const tool_name of ['Bash', 'PowerShell']) {
+      const result = await judge({ tool_name, tool_input: { command: `node tools/gmail-draft.mjs --to maono@example.com --body-file "${file}"` } },
+        { ...opts, checkExternal: text => checkExternalLinks(text, externalMocks({ mime })) });
+      assert.equal(result.decision, 'pass');
+      assert.equal(result.checks[0].ok, true);
+    }
+  }
+});
+
+test('live ACL requires every explicit Google recipient and ignores expired grants', async () => {
+  const recipients = ['first@orgiast.jp', 'second@orgiast.jp'];
+  const first = { type: 'user', emailAddress: recipients[0], role: 'reader' };
+  const second = { type: 'user', emailAddress: recipients[1].toUpperCase(), role: 'commenter' };
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions: [first, second] }))).decision, 'pass');
+  for (const permissions of [[first], [first, { ...second, expirationTime: '2000-01-01T00:00:00Z' }], [first, { ...second, deleted: true }]]) {
+    assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
+  }
+});
+
+test('live ACL passes internal recipients covered by matching group and domain grants', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'shirakawa.e@orgiast.jp'];
+  const permissions = [
+    { type: 'group', emailAddress: 'keiri2@orgiast.jp', role: 'writer' },
+    { type: 'domain', domain: 'orgiast.jp', role: 'reader' },
+  ];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'pass');
+});
+
+test('live ACL preserves access for an external recipient with a matching user grant', async () => {
+  const recipients = ['a@example.com'];
+  const permissions = [{ type: 'user', emailAddress: 'a@example.com', role: 'reader' }];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'pass');
+});
+
+test('live ACL still blocks when any recipient is external', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'outside@example.com'];
+  const permissions = [
+    { type: 'group', emailAddress: 'keiri2@orgiast.jp', role: 'writer' },
+    { type: 'domain', domain: 'orgiast.jp', role: 'reader' },
+  ];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
+});
+
+test('live ACL blocks internal recipients when only an unrelated group has access', async () => {
+  const recipients = ['keiri2@orgiast.jp', 'shirakawa.e@orgiast.jp'];
+  const permissions = [{ type: 'group', emailAddress: 'other-group@orgiast.jp', role: 'writer' }];
+  assert.equal((await checkLiveLinks(pdfUrl, recipients, externalMocks({ permissions }))).decision, 'block');
+});
+
+test('live hook uses current ACL for internal recipients, even with a stale share record', async t => {
+  const opts = fixture(t);
+  fs.writeFileSync(opts.ledgerPath, JSON.stringify({ ts: new Date().toISOString(), fileId: 'file123', emails: ['anyone-with-link'] }));
+  const checkLive = (text, recipients) => checkLiveLinks(text, recipients, externalMocks({ permissions: [
+    { type: 'user', emailAddress: 'first@orgiast.jp', role: 'reader' },
+  ] }));
+  const input = { tool_name: 'mcp__claude_ai_Gmail__send_message', tool_input: { to: 'first@orgiast.jp', body: url } };
+  assert.equal((await judge(input, { ...opts, checkLive })).decision, 'pass');
+  input.tool_input.cc = 'second@orgiast.jp';
+  assert.equal((await judge(input, { ...opts, checkLive })).decision, 'block');
+  assert.equal((await judge(message(), { ...opts, checkLive })).decision, 'block');
 });

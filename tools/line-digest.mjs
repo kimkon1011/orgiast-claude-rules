@@ -1,9 +1,12 @@
+import { extractionFallback } from './lib/cheap-ai-routing.mjs';
+import { enqueueFuwa, FUWA_RESULT, waitForFuwa } from './fuwa-lane.mjs';
+import { usageCategory } from './llm-category.mjs';
 import { gatewayParams } from './provider-routing.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { callWithFallback, FALLBACK_CHAIN } from './llm-fallback.mjs';
+import { callWithFallback, chainForCategory } from './llm-fallback.mjs';
 import { isEntry } from './is-entry.mjs';
 import { recordRun } from './lib/change-gate.mjs';
 
@@ -36,6 +39,8 @@ export const PROFILES = {
 };
 const CATEGORIES = new Set(PROFILES.ai.categories);
 export const PROVIDERS = {
+  glm: { url: 'https://api.z.ai/api/coding/paas/v4/chat/completions', env: 'ZAI_API_KEY', file: 'zai.env', model: 'glm-5.3' },
+  genspark: { url: 'https://www.genspark.ai/api/llm_proxy/v1/chat/completions', env: 'GSK_PROXY_KEY', file: 'genspark-proxy.env', model: 'gpt-5.6-luna' },
   groq: { url: 'https://api.groq.com/openai/v1/chat/completions', env: 'GROQ_API_KEY', file: 'groq.env', model: 'openai/gpt-oss-120b' },
   cerebras: { url: 'https://api.cerebras.ai/v1/chat/completions', env: 'CEREBRAS_API_KEY', file: 'cerebras.env', model: 'zai-glm-4.7' },
   deepseek: { url: 'https://openrouter.ai/api/v1/chat/completions', env: 'OPENROUTER_API_KEY', file: 'openrouter.env', model: 'deepseek/deepseek-v4-flash' },
@@ -186,11 +191,28 @@ function attemptMetaFrom(error, startProvider) {
   };
 }
 
-export function createLlmClient({ home = os.homedir(), fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), usageFile } = {}) {
-  return async ({ provider, messages, maxTokens = 4000, responseFormat }) => {
+export function createLlmClient({ home = os.homedir(), fetchImpl = fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), usageFile, caller = 'line-digest', waitFuwa = waitForFuwa } = {}) {
+  const digestExtraction = /^(?:discord|mail)-task-digest$/.test(caller);
+  const fuwaRequest = messages => ({ home, category: 'extraction', job: usageCategory({ category: 'extraction', caller }).job,
+    prompt: JSON.stringify(messages) });
+  const llm = async ({ provider, messages, maxTokens = 4000, responseFormat, category = 'digest', skipFuwa = false }) => {
+    const extraction = digestExtraction && category === 'extraction';
+    if (extraction && !skipFuwa) {
+      const text = await waitFuwa(fuwaRequest(messages));
+      if (text !== null) {
+        if (usageFile) {
+          fs.mkdirSync(path.dirname(usageFile), { recursive: true });
+          fs.appendFileSync(usageFile, JSON.stringify({ t: new Date().toISOString(), ...usageCategory({ category, caller }), ...FUWA_RESULT, status: 'ok' }) + '\n');
+        }
+        return { text, ...FUWA_RESULT, attempt: 0, failover: false };
+      }
+    }
     const run = async (format) => callWithFallback({
-      start: { provider, model: PROVIDERS[provider]?.model }, chain: FALLBACK_CHAIN, fetchImpl, sleepImpl: sleep, ledgerFile: usageFile,
-      caller: 'line-digest', category: 'digest',
+      messages,
+      start: extraction ? extractionFallback() : { provider, model: PROVIDERS[provider]?.model },
+      chain: extraction ? [] : chainForCategory(category),
+      ...(extraction && { lane: 'fuwa-fallback' }), fetchImpl, sleepImpl: sleep, ledgerFile: usageFile,
+      caller, category,
       cooldownFile: path.join(home, '.claude', 'provider-cooldown.json'),
       payloadFor(candidate) {
         const p = PROVIDERS[candidate.provider], key = p && loadKey(home, candidate.provider);
@@ -222,6 +244,11 @@ export function createLlmClient({ home = os.homedir(), fetchImpl = fetch, sleep 
     const json = await result.response.json();
     return { text: String(json.choices?.[0]?.message?.content || ''), provider: result.candidate.provider, model: result.candidate.model, attempt: Number(result.attempt ?? 0), failover: Boolean(result.failover) };
   };
+  if (digestExtraction) llm.prepareFuwa = messages => {
+    try { enqueueFuwa(fuwaRequest(messages)); }
+    catch (error) { console.error(`[fuwa] ${error.message}`); }
+  };
+  return llm;
 }
 
 export function filterDigestLines(lines) {
@@ -290,10 +317,10 @@ export async function runDigest(options = {}) {
   for (let offset = 0; offset < messages.length; offset += 40) {
     const batch = messages.slice(offset, offset + 40);
     const prompt = batch.map((m, i) => ({ i, text: m.text })).map(JSON.stringify).join('\n');
-    let response = await llm({ provider: cli.provider, messages: [{ role: 'system', content: classificationSystem }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+    let response = await llm({ provider: cli.provider, category: 'classification', messages: [{ role: 'system', content: classificationSystem }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
     let parsed = parseClassifications(response.text, profile.categories);
     if (!parsed.length) {
-      response = await llm({ provider: cli.provider, messages: [{ role: 'system', content: `${classificationSystem} 前回の応答はJSONとして解釈できなかった。JSONオブジェクトのみを返せ。` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      response = await llm({ provider: cli.provider, category: 'classification', messages: [{ role: 'system', content: `${classificationSystem} 前回の応答はJSONとして解釈できなかった。JSONオブジェクトのみを返せ。` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       parsed = parseClassifications(response.text, profile.categories);
     }
     const byIndex = new Map(parsed.map((r) => [r.i, r]));
@@ -306,8 +333,14 @@ export async function runDigest(options = {}) {
   const recentKept = kept.filter((m) => Number(m.ts) >= Date.now() - 30 * 24 * 60 * 60 * 1000);
   if (recentKept.length) {
     const grouped = Object.groupBy ? Object.groupBy(recentKept, (m) => m.classification.category) : recentKept.reduce((a, m) => ((a[m.classification.category] ||= []).push(m), a), {});
-    const response = await llm({ provider: cli.provider, messages: [{ role: 'system', content: profile.summarySystem || '発言は伝聞であり裏取りされていない。安全・手順・再発防止だけでなく、B軸のコスト削減・速度・人手削減・売上への効果も必ず抽出し、B軸を空にしない。JSONオブジェクトのみを返す。形式は {"digest":["1行目","2行目",...],"proposals":[{"title":"...","action":"...","evidence":"...","category":"cost|quality|model-release|tool|prompt-technique|other","confidence":"high|medium|low"}]}。digestは日本語で3〜10行、具体的な情報のみを1トピック1行で書き、同じ発言を複数行に分割しない。事実のみとし、「伝聞」「未検証」「要検証」「情報が不足」など注意書きだけの行を作らない。提案は必ず要検証と分かる形にし、evidenceは120字以内。発言者名は出さず「参加者」とする。' }, { role: 'user', content: JSON.stringify(grouped) }], responseFormat: { type: 'json_object' } });
-    ({ digest: digestLines, proposals } = parseSummary(response.text));
+    let response;
+    try { response = await llm({ provider: cli.provider, category: 'digest', messages: [{ role: 'system', content: profile.summarySystem || '発言は伝聞であり裏取りされていない。安全・手順・再発防止だけでなく、B軸のコスト削減・速度・人手削減・売上への効果も必ず抽出し、B軸を空にしない。JSONオブジェクトのみを返す。形式は {"digest":["1行目","2行目",...],"proposals":[{"title":"...","action":"...","evidence":"...","category":"cost|quality|model-release|tool|prompt-technique|other","confidence":"high|medium|low"}]}。digestは日本語で3〜10行、具体的な情報のみを1トピック1行で書き、同じ発言を複数行に分割しない。事実のみとし、「伝聞」「未検証」「要検証」「情報が不足」など注意書きだけの行を作らない。提案は必ず要検証と分かる形にし、evidenceは120字以内。発言者名は出さず「参加者」とする。' }, { role: 'user', content: JSON.stringify(grouped) }], responseFormat: { type: 'json_object' } });
+      ({ digest: digestLines, proposals } = parseSummary(response.text));
+    } catch (error) {
+      error.exitCode = 75;
+      error.message = `[deferred] digest: 要約を完了できないため入力を未処理のまま保留します: ${error.message}`;
+      throw error;
+    }
   }
   if (!successfullyClassified.size && candidates.length) throw new Error(`処理できたメッセージがありません（保留 ${held.length}件）`);
   const appended = appendUniqueProposals(proposalText, proposals, new Date(), profile.categories);
@@ -337,4 +370,4 @@ export async function runDigest(options = {}) {
 }
 
 const isMain = isEntry(import.meta.url);
-if (isMain) runDigest({ args: process.argv.slice(2) }).catch((error) => { console.error(error.message); process.exitCode = 1; });
+if (isMain) runDigest({ args: process.argv.slice(2) }).catch((error) => { console.error(error.message); process.exitCode = error.exitCode || 1; });

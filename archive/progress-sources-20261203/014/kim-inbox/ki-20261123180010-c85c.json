@@ -1,0 +1,42 @@
+{
+  "id": "ki-20261123180010-c85c",
+  "createdAt": "2026-11-23T18:00:10.618Z",
+  "priority": "high",
+  "dedupeKey": "auto-progress-heartbeat:7931c37d-d777dced-f041edb5-5e2cbae8-26079cd6-6e1e50b2-9f94cfbd-90dfc1fa",
+  "count": 1,
+  "lastSeenAt": "2026-11-23T18:00:10.618Z",
+  "kindPromotedFrom": "info",
+  "kind": "ask",
+  "source": "auto-progress-heartbeat",
+  "from": "014DELL",
+  "text": "途中経過: PR219 マージ承認待ち\n最終確認: 2026-11-23T18:00:01.778Z\n判定: 未達\n確認結果: 未達\nログ末尾: 参照先の指定なし\n作業ID: 99d6feca-7b01-4d35-a3ab-b0557ab828ad",
+  "status": "answered",
+  "shownSessions": [
+    "f26d08da-bbd2-4767-a53b-fd99f47e4f68",
+    "10c2b7d2-8e0d-40f8-b436-be8ddc336b46",
+    "56fc2fd5-3a63-4e35-9b6f-6f56f690de85",
+    "69972fc6-7cb4-4d57-bcba-1c093f336eee",
+    "5ff3e992-345a-4552-a5cd-be4f6ee941db",
+    "065afb09-85b1-447d-ab5d-469030f5bd62",
+    "6e887853-6a39-4c60-8cc0-691e1f4c56cd",
+    "e70231a2-f0ad-413c-be18-6380f287a3ae"
+  ],
+  "shownCount": 8,
+  "lastShownAt": "2026-11-24T01:43:22.325Z",
+  "answeredAt": "2026-11-24T17:31:16.407Z",
+  "answer": "﻿途中経過通知。本体の判断は ki-20261116175857-2945（PR#219 マージ承認）に集約。本 ask は回収。\r\n",
+  "answerSession": "",
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "bd9cf010db8c59d0b886955e726d04010c4d2b7d6b0953ef00b7584a7f9c7800",
+    "count": 1,
+    "lastAt": "2026-11-24T01:44:10.935Z",
+    "sessions": {
+      "e70231a2-f0ad-413c-be18-6380f287a3ae": {
+        "day": "2026-11-24",
+        "at": "2026-11-24T01:44:10.935Z"
+      }
+    }
+  }
+}

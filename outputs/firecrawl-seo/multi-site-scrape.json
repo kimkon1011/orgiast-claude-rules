@@ -1,0 +1,109 @@
+{
+  "site": {
+    "name": "multi-site",
+    "label": "競合比較クロール"
+  },
+  "scannedAt": "2026-12-13T00:19:58.604Z",
+  "pages": [
+    {
+      "url": "https://www.orgiast.jp",
+      "title": "展示会ブース制作・社内イベント企画の株式会社オージャスト｜全国7拠点",
+      "description": "展示会ブースのデザイン・施工・撤去までを一括対応する株式会社オージャスト。全国7拠点。再利用型ブース「Reブース」なら2回目以降の出展費用を約2〜3割削減し、廃棄とCO2も減らせます。社員総会・キックオフ・表彰式など社内イベントの企画運営もお任せください。",
+      "statusCode": 200,
+      "language": "ja",
+      "wordCount": 1418,
+      "linksCount": 131,
+      "ogImage": "https://i0.wp.com/www.orgiast.jp/wp/wp-content/uploads/2023/04/orgiast_hp-1.png?fit=1000%2C552&ssl=1"
+    },
+    {
+      "url": "https://www.orgiast.jp/event",
+      "title": "イベントプロデュース | 社内イベント・クリエイティブ制作のオージャスト",
+      "description": "社内イベントや会社イベントに特化したプランニング会社。社員総会やキックオフ、表彰式、販売キャンペーン、社員旅行など、社員のモチベーションアップに有効なイベントプランを提供。",
+      "statusCode": 200,
+      "language": "",
+      "wordCount": 534,
+      "linksCount": 105,
+      "ogImage": "https://i0.wp.com/www.orgiast.jp/wp/wp-content/uploads/2023/04/orgiast_hp-1.png?fit=1000%2C552&ssl=1"
+    },
+    {
+      "url": "https://www.orgiast.jp/creative",
+      "title": "クリエイティブ制作 | 社内イベント・クリエイティブ制作のオージャスト",
+      "description": "社内イベントや会社イベントに特化したプランニング会社。社員総会やキックオフ、表彰式、販売キャンペーン、社員旅行など、社員のモチベーションアップに有効なイベントプランを提供。",
+      "statusCode": 200,
+      "language": "",
+      "wordCount": 156,
+      "linksCount": 26,
+      "ogImage": "https://i0.wp.com/www.orgiast.jp/wp/wp-content/uploads/2023/04/orgiast_hp-1.png?fit=1000%2C552&ssl=1"
+    },
+    {
+      "url": "https://www.orgiast.jp/contact",
+      "title": "お問い合わせー社内イベントプロデュースのオージャスト",
+      "description": "社内イベントや会社イベントに特化したプランニング会社。社員総会やキックオフ、社員旅行など、社員のモチベーションアップに有効なイベントプランを提供。",
+      "statusCode": 200,
+      "language": "ja-JP",
+      "wordCount": 90,
+      "linksCount": 23,
+      "ogImage": "http://www.orgiast.jp//bdflashinfo/thumbnail.png"
+    },
+    {
+      "url": "https://www.orgiast.jp/newsrelease/7166",
+      "title": "【Reブース】環境に配慮したネオンサイン・電飾ロゴオブジェのご紹介 | 社内イベント・クリエイティブ制作のオージャスト",
+      "description": "株式会社オージャストでは、環境にやさしい廃棄物ゼロの「Reブース」に最適な、魅力的なネオンサイン・電飾ロゴオブジェを制作しております。 ネオンサインは視認性が高く、来場者の注目を集めるため、イベントや展示会での広告効果に優れています。",
+      "statusCode": 200,
+      "language": "ja",
+      "wordCount": 105,
+      "linksCount": 12,
+      "ogImage": "https://i1.wp.com/www.orgiast.jp/wp/wp-content/uploads/2025/03/expo-reuse.jpg?fit=1000%2C563&ssl=1"
+    },
+    {
+      "url": "https://www.orgiast.jp/newsrelease/6873",
+      "title": "オンラインセミナー【WEBマーケ外注内製問題に終止符を。】 | 社内イベント・クリエイティブ制作のオージャスト",
+      "description": "株式会社オージャスト代表取締役 金功勇がオンラインセミナーに登壇します。 参加には定員がございますので、下記リンクよりお早めにお申し込みください。 【WEBマーケ外注内製問題に終止符を。】 ・WEBマーケ施策外注内製のメリット・デメリット ・内製組織を強くするエンゲージメント施策 3月14日(木)14～15時 参加無料",
+      "statusCode": 200,
+      "language": "ja",
+      "wordCount": 167,
+      "linksCount": 15,
+      "ogImage": "https://i2.wp.com/www.orgiast.jp/wp/wp-content/uploads/2024/03/セミナー_WEBマーケサムネイル-1.png?fit=1000%2C550&ssl=1"
+    },
+    {
+      "url": "https://www.orgiast.jp/interview/7671",
+      "title": "W2株式会社様インタビュー | 社内イベント・クリエイティブ制作のオージャスト",
+      "description": "BToBのECプラットフォーム提供を核に、「メディアコマース」という新たな訴求軸で大手企業への展開を加速している株式会社w2様。 マーケティングを担当する佐々木さくら氏に、展示会ブースのデザインをご依頼いただいた経緯から、当日の反響、そして今後の展望まで幅広くお話を伺いました。",
+      "statusCode": 200,
+      "language": "ja",
+      "wordCount": 93,
+      "linksCount": 9,
+      "ogImage": "https://i1.wp.com/www.orgiast.jp/wp/wp-content/uploads/2026/08/パース図正面.png?fit=1000%2C540&ssl=1"
+    },
+    {
+      "url": "https://rebooth.co.jp/",
+      "title": "Reブース｜再利用できる展示会ブース",
+      "description": "Reブースは、高いデザイン性はそのままに、次回以降の出展でも繰り返し使えるように設計する、再利用可能な展示会ブースです。「作って終わり」にしない。「つくって、活かす」へ。",
+      "statusCode": 200,
+      "language": "ja",
+      "wordCount": 180,
+      "linksCount": 22,
+      "ogImage": "https://rebooth.co.jp/wp-content/uploads/2026/05/logo-dark.svg"
+    },
+    {
+      "url": "https://www.hakuten.co.jp",
+      "title": "株式会社博展 HAKUTEN | Communication Design®",
+      "description": "体験価値の創造を通じて、企業・団体のコミュニケーションをデザインしています。イベントプロモーション、プライベートショー、展示会、ショールーム等の企画・デザイン・制作を手掛けています。",
+      "statusCode": 200,
+      "language": "ja",
+      "wordCount": 238,
+      "linksCount": 40,
+      "ogImage": "https://www.hakuten.co.jp/wp-content/themes/hakuten/shared/img/logo_ogp_240415.png"
+    },
+    {
+      "url": "https://www.shoei-art.co.jp",
+      "title": "",
+      "description": "",
+      "statusCode": 0,
+      "language": "",
+      "wordCount": 0,
+      "linksCount": 0,
+      "ogImage": ""
+    }
+  ]
+}

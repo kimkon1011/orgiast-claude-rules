@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { exportMemories, installSharedMemories } from './memory-share.mjs';
+import { exportMemories, installFromDriveMaster, installSharedMemories } from './memory-share.mjs';
+import { sharedMemoryFreshness } from './lib/shared-memory-freshness.mjs';
+import { RULES_NOTICE } from './rules-canon.mjs';
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-share-'));
@@ -176,8 +178,82 @@ function receiver(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-receiver-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const dir = path.join(home, '.claude', 'shared-memory');
-  return { home, dir, options: { home, env: { ORGIAST_KEYSERVE_PC: 'receiver' }, emit: () => {} } };
+  // 公開鍵が配布された実リポを見ると knowledge-lock の契約判定が走るため、鍵の無い空の toolsDir を指して従来どおりの取り込みを検証する
+  const noLockTools = path.join(home, 'no-lock-tools'); fs.mkdirSync(noLockTools, { recursive: true });
+  return { home, dir, options: { home, env: { ORGIAST_KEYSERVE_PC: 'receiver' }, emit: () => {}, knowledgeDeps: { toolsDir: noLockTools } } };
 }
+
+function driveReceiver(t, files) {
+  const f = receiver(t);
+  const entries = Object.entries(files).map(([name, content], index) => ({
+    id: `file-${index}`,
+    name,
+    modifiedTime: '2026-12-04T00:00:00.000Z',
+    content,
+  }));
+  return {
+    ...f,
+    options: {
+      home: f.home,
+      sharedDir: f.dir,
+      emit: () => {},
+      getDriveTokenFn: async () => 'token',
+      findOrCreateFolderFn: async () => ({ id: 'master-folder' }),
+      listFilesFn: async () => entries,
+      downloadFileContentFn: async (_token, id) => Buffer.from(entries.find(file => file.id === id).content),
+    },
+  };
+}
+
+test('Drive master install writes freshness state with installed content hashes', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a', 'b.md': '# b' });
+  const result = await installFromDriveMaster(f.options);
+  const state = JSON.parse(fs.readFileSync(path.join(f.dir, '.state.json'), 'utf8'));
+  assert.ok(Number.isFinite(Date.parse(state.generatedAt)));
+  assert.equal(state.generatedAt, result.generatedAt);
+  assert.deepEqual(state.source, { kind: 'drive-master', folderId: 'master-folder' });
+  assert.equal(state.files['a.md'], digest(fs.readFileSync(path.join(f.dir, 'a.md'), 'utf8')));
+  assert.equal(state.files['b.md'], digest(fs.readFileSync(path.join(f.dir, 'b.md'), 'utf8')));
+  assert.equal(sharedMemoryFreshness(f.home).stale, false);
+});
+
+test('Drive master dry-run does not write freshness state', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a' });
+  await installFromDriveMaster({ ...f.options, dryRun: true });
+  assert.equal(fs.existsSync(path.join(f.dir, '.state.json')), false);
+});
+
+test('Drive master download failure leaves state untouched and reports failed count', async t => {
+  const f = driveReceiver(t, { 'a.md': '# a', 'b.md': '# b' });
+  f.options.downloadFileContentFn = async (_token, id) => {
+    if (id === 'file-1') throw new Error('secret failure detail');
+    return Buffer.from('# a');
+  };
+  const result = await installFromDriveMaster(f.options);
+  assert.equal(result.failed, 1);
+  assert.equal(fs.existsSync(path.join(f.dir, '.state.json')), false);
+});
+
+test('canonical receiver archives feedback, stages unknown rules, and keeps project data updating', async t => {
+  const f = receiver(t), repoRoot = path.join(f.home, 'repo');
+  fs.mkdirSync(path.join(repoRoot, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(repoRoot, 'RULES-MASTER.md'), '# Canonical fixture');
+  fs.writeFileSync(path.join(repoRoot, 'config/rules-source-map.json'), JSON.stringify({ sources: [] }));
+  const feedback = memory('fixture rule', 'feedback', '必ず正本へ記載する。');
+  const project = memory('fixture facts', 'project', 'status: first');
+  const a = remote({ 'MEMORY.md': '# index', 'feedback.md': feedback, 'project.md': project });
+  await installSharedMemories({ ...f.options, repoRoot, fetchImpl: a.fetchImpl });
+  assert.equal(fs.readFileSync(path.join(f.dir, 'feedback.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'MEMORY.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'project.md'), 'utf8'), project);
+  assert.equal(fs.readFileSync(path.join(f.home, '.claude/rules-source-archive', digest(feedback), 'feedback.md'), 'utf8'), feedback);
+  assert.equal(fs.readdirSync(path.join(f.home, '.claude/rule-proposals')).length, 2);
+  const b = remote({ 'MEMORY.md': '# index', 'feedback.md': feedback, 'project.md': project + '\nnew fact' }, '2026-12-03T00:00:00Z');
+  await installSharedMemories({ ...f.options, repoRoot, fetchImpl: b.fetchImpl });
+  assert.equal(fs.readFileSync(path.join(f.dir, 'feedback.md'), 'utf8'), RULES_NOTICE);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'project.md'), 'utf8'), project + '\nnew fact');
+  assert.equal(fs.readFileSync(path.join(f.home, '.claude/rules-source-archive', digest(project), 'project.md'), 'utf8'), project);
+});
 test('new PC installs manifest/parts, annotates index, fetches only changed parts and prunes files', async t => {
   const f = receiver(t);
   const a = remote({ 'MEMORY.md': '# index', 'index/a.md': '# domain', 'old.md': 'old' });
@@ -251,4 +327,69 @@ test('invalid paths, hashes and mixed generations leave installed files and stat
     assert.equal(fs.readFileSync(path.join(f.dir, '.state.json'), 'utf8'), before);
     assert.equal(fs.readFileSync(path.join(f.dir, 'a.md'), 'utf8'), 'a');
   }
+});
+
+test('knowledge-lock: missing key keeps offline install unchanged', async t => {
+  const f = receiver(t);
+  const fromDir = path.join(f.home, 'bundle');
+  fs.mkdirSync(fromDir); fs.writeFileSync(path.join(fromDir, 'a.md'), 'a');
+  const result = await installSharedMemories({ ...f.options, fromDir,
+    knowledgeDeps: { toolsDir: f.home, fetch: () => assert.fail('verification without key') } });
+  assert.equal(result.installed, 1);
+});
+test('knowledge-lock: signed cached contract verdict gates install without touching existing files', async t => {
+  const { canonicalVerdict } = await import('./knowledge-lock.mjs');
+  const pair = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  for (const mode of ['contracted', 'outside', 'unknown', 'invalid']) {
+    const f = receiver(t);
+    fs.writeFileSync(path.join(f.home, 'knowledge-lock-pubkey.pem'), pair.publicKey.export({ type: 'spki', format: 'pem' }));
+    fs.mkdirSync(f.dir, { recursive: true });
+    fs.writeFileSync(path.join(f.dir, 'keep.md'), 'unchanged');
+    fs.writeFileSync(path.join(f.dir, '.state.json'), '{}');
+    const fromDir = path.join(f.home, 'bundle');
+    fs.mkdirSync(fromDir); fs.writeFileSync(path.join(fromDir, 'a.md'), 'new');
+    const now = Math.floor(Date.now() / 1000);
+    const verdict = { email: 'test@example.test', orgUuid: 'org', contracted: mode === 'contracted',
+      reason: mode === 'unknown' ? 'profile_unavailable' : 'test', pcId: 'receiver', iat: now, exp: now + 3600 };
+    const sig = crypto.sign('sha256', Buffer.from(canonicalVerdict(verdict)), {
+      key: pair.privateKey, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }).toString('base64url');
+    fs.mkdirSync(path.join(f.home, '.claude/state'));
+    fs.writeFileSync(path.join(f.home, '.claude/state/knowledge-verdict.json'), JSON.stringify({ verdict, sig: mode === 'invalid' ? 'bad' : sig }));
+    const errors = [];
+    const result = await installSharedMemories({ ...f.options, fromDir,
+      stderr: text => errors.push(text), knowledgeDeps: { toolsDir: f.home, fetch: () => { throw Error('offline'); } } });
+    if (mode === 'contracted') assert.equal(result.installed, 1);
+    else {
+      assert.equal(fs.readFileSync(path.join(f.dir, 'keep.md'), 'utf8'), 'unchanged');
+      assert.ok(result.reason);
+      assert.equal(fs.existsSync(path.join(f.dir, 'a.md')), false);
+      assert.equal(fs.readFileSync(path.join(f.dir, '.state.json'), 'utf8'), '{}');
+      assert.equal(errors.length, 1); assert.equal(errors[0].trim().split('\n').length, 1);
+    }
+  }
+});
+
+test('knowledge-lock: cache miss verifies server signature before installing and reuses cache', async t => {
+  const { canonicalVerdict } = await import('./knowledge-lock.mjs');
+  const f = receiver(t);
+  const pair = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  fs.mkdirSync(path.join(f.home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(f.home, '.claude/.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'test' } }));
+  fs.writeFileSync(path.join(f.home, 'knowledge-lock-pubkey.pem'), pair.publicKey.export({ type: 'spki', format: 'pem' }));
+  const now = Math.floor(Date.now() / 1000);
+  const verdict = { email: 'test@example.test', orgUuid: 'org', contracted: true, reason: 'active_email',
+    pcId: 'receiver', iat: now, exp: now + 3600 };
+  const sig = crypto.sign('sha256', Buffer.from(canonicalVerdict(verdict)), {
+    key: pair.privateKey, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }).toString('base64url');
+  const fromDir = path.join(f.home, 'bundle');
+  fs.mkdirSync(fromDir); fs.writeFileSync(path.join(fromDir, 'a.md'), 'a');
+  let calls = 0;
+  const options = { ...f.options, fromDir, env: { ...f.options.env, ORGIAST_KEYSERVE_SECRET: 'test' },
+    knowledgeDeps: { toolsDir: f.home, fetch: async (_url, opts) => {
+      calls++; assert.equal(JSON.parse(opts.body).action, 'verify-account');
+      return { ok: true, json: async () => ({ verdict, sig }) };
+    } } };
+  assert.equal((await installSharedMemories(options)).installed, 1);
+  await installSharedMemories(options);
+  assert.equal(calls, 1);
 });

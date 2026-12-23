@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -12,7 +12,14 @@ const toolsDir = path.dirname(fileURLToPath(import.meta.url));
 const setup = path.join(toolsDir, 'setup.mjs');
 const temp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), name));
 const write = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); };
-const run = (args, env = {}) => spawnSync(process.execPath, [setup, ...args], { encoding: 'utf8', env: { ...process.env, ORGIAST_REPO: path.dirname(toolsDir), FLEET_BEACON: '0', ...env } });
+const run = (args, env = {}) => {
+  const childEnv = { ...process.env, ORGIAST_REPO: path.dirname(toolsDir), FLEET_BEACON: '0' };
+  // CI escape: 親の CI 変数を子プロセスに渡さない（明示 env で上書き可）。
+  if (!('CI' in env)) delete childEnv.CI;
+  if (!('GITHUB_ACTIONS' in env)) delete childEnv.GITHUB_ACTIONS;
+  Object.assign(childEnv, env);
+  return spawnSync(process.execPath, [setup, ...args], { encoding: 'utf8', env: childEnv });
+};
 const manifest = (items) => ({ version: 1, items });
 const item = (id, type, spec, severity = 'required', extra = {}) => ({ id, type, severity, spec, description: id, ...extra });
 
@@ -99,11 +106,77 @@ test('win32: command type resolves .cmd shims (npm-installed CLIs like codex)', 
   assert.equal(JSON.parse(result.stdout).items[0].status, 'OK');
 });
 
+test('git-origin: 未配置はNOTICE・届かないURL/認証エラーはNG・ネットワーク断はNOTICE・ローカルリモートはOK', (t) => {
+  const home = temp('setup-git-origin-');
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const mf = path.join(home, 'manifest.json');
+  write(mf, JSON.stringify(manifest([item('repo:rules-origin', 'git-origin', { path: '.claude/nightly-repo' }, 'required', { repair: ['access-doctor.mjs', '--origin-repair', '.claude/nightly-repo'] })])));
+  const status = (env = {}) => JSON.parse(run(['--json', '--home', home, '--manifest', mf], env).stdout).items[0].status;
+  // 未配置: 検査しない（bootstrap 後に評価される）
+  assert.equal(status(), 'NOTICE');
+  const bare = path.join(home, 'remote.git');
+  execFileSync('git', ['init', '--bare', bare], { stdio: 'pipe' });
+  const repo = path.join(home, '.claude', 'nightly-repo');
+  execFileSync('git', ['init', '-q', repo], { stdio: 'pipe' });
+  // 存在しないパスを origin に: not-found 扱い → NG（repair が向け替え対象になる）
+  execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', path.join(home, 'no-such-remote.git')], { stdio: 'pipe' });
+  assert.equal(status(), 'NG');
+  // 認証エラー（未認証が返す "could not read Username" は not-found と区別できない）→ NG
+  // ネットワークも認証UIも使わせないため、GIT_SSH_COMMAND に node のシムを渡す（OS 非依存）。
+  const sshDir = path.join(home, 'ssh');
+  fs.mkdirSync(sshDir, { recursive: true });
+  const denySsh = path.join(sshDir, 'deny-ssh.mjs');
+  const silentSsh = path.join(sshDir, 'silent-ssh.mjs');
+  write(denySsh, "import fs from 'node:fs';\nfs.writeSync(2, 'fatal: Permission denied (publickey).\\n');\nprocess.exit(255);\n");
+  write(silentSsh, 'process.exit(255);\n');
+  execFileSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'ssh://git@example.invalid/orgiast/nightly-repo.git'], { stdio: 'pipe' });
+  assert.equal(status({ GIT_SSH_COMMAND: `"${process.execPath}" "${denySsh}"` }), 'NG');
+  // ssh が空のまま失敗（= 接続不能相当）→ network 扱い → NOTICE
+  assert.equal(status({ GIT_SSH_COMMAND: `"${process.execPath}" "${silentSsh}"` }), 'NOTICE');
+  // ローカル bare リモートに届く → OK（ネットワーク不要）
+  execFileSync('git', ['-C', repo, 'remote', 'set-url', 'origin', bare], { stdio: 'pipe' });
+  assert.equal(status(), 'OK');
+});
+
+test('file-nonempty optional items are NOTICE in CI (env keys absent on clean runner)', () => {
+  const home = temp('setup-env-ci-');
+  const mf = path.join(home, 'manifest.json');
+  write(mf, JSON.stringify(manifest([
+    item('env:ci-key', 'file-nonempty', { path: '.claude/missing-key.env' }, 'optional'),
+    item('env:ci-required', 'file-nonempty', { path: '.claude/missing-required.env' }, 'required'),
+    item('env:ci-present', 'file-nonempty', { path: '.claude/present.env' }, 'optional'),
+  ])));
+  write(path.join(home, '.claude/present.env'), 'exists');
+  // CI=true: optional missing → NOTICE, required missing → NG
+  const ciResult = run(['--json', '--home', home, '--manifest', mf], { CI: 'true' });
+  assert.equal(ciResult.status, 1, 'required NG in CI should exit 1');
+  const ciItems = JSON.parse(ciResult.stdout).items;
+  assert.equal(ciItems.find(i => i.id === 'env:ci-key').status, 'NOTICE');
+  assert.equal(ciItems.find(i => i.id === 'env:ci-required').status, 'NG');
+  assert.equal(ciItems.find(i => i.id === 'env:ci-present').status, 'OK');
+  // CI なし（ローカル実PC相当）: optional missing → NG（自動修復対象として扱う）
+  const localResult = run(['--json', '--home', home, '--manifest', mf]);
+  assert.equal(localResult.status, 1, 'required NG without CI should exit 1');
+  const localItems = JSON.parse(localResult.stdout).items;
+  assert.equal(localItems.find(i => i.id === 'env:ci-key').status, 'NG');
+  assert.equal(localItems.find(i => i.id === 'env:ci-required').status, 'NG');
+  assert.equal(localItems.find(i => i.id === 'env:ci-present').status, 'OK');
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+test('manifest: settings:unattended-elevation-gate is optional until rollout denyAfter', () => {
+  const parsed = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json'), 'utf8'));
+  const gate = parsed.items.find(x => x.id === 'settings:unattended-elevation-gate');
+  assert.equal(gate.severity, 'optional', 'should be optional while gate-rollout-manifest denyAfter (2026-11-20) has not passed');
+  const hookFile = parsed.items.find(x => x.id === 'hook:unattended-elevation-gate');
+  assert.equal(hookFile.severity, 'required', 'hook file existence should remain required');
+});
+
 test('project manifest has unique known item types and severities', () => {
   const parsed = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json'), 'utf8'));
   const ids = parsed.items.map((entry) => entry.id);
   assert.equal(new Set(ids).size, ids.length);
-  assert(parsed.items.every((entry) => ['command', 'file-contains', 'file-nonempty', 'json-valid', 'scheduled-task'].includes(entry.type)));
+  assert(parsed.items.every((entry) => ['command', 'file-contains', 'file-nonempty', 'json-valid', 'scheduled-task', 'git-origin'].includes(entry.type)));
   assert(parsed.items.every((entry) => ['required', 'optional', 'manual'].includes(entry.severity)));
   const outbound = parsed.items.find(entry => entry.id === 'settings:outbound-claim-evidence-gate');
   assert.deepEqual(outbound.spec, { path: '.claude/settings.json', hookEvent: 'PreToolUse', hookScript: 'outbound-claim-evidence-gate.mjs', hookRunner: 'gate-hook-runner.mjs', hookArgs: '', async: false, timeout: 15 });
@@ -298,8 +371,25 @@ test('beacon: server 500 or unreachable keeps exit code unchanged', (t) => {
   assert.match(result.stdout, /\[beacon\] failed/);
 });
 
+test('converge refuses scheduled-task repair under a temporary HOME before executing the script', t => {
+  const home = temp('setup-guard-');
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const script = path.join(home, 'repair.mjs');
+  const marker = path.join(home, 'ran');
+  write(script, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'ran');`);
+  const mf = path.join(home, 'manifest.json');
+  write(mf, JSON.stringify(manifest([item('task:test', 'scheduled-task', { name: 'TestTask' }, 'optional', { repair: [script] })])));
+  const fixture = path.join(home, 'task-info.json');
+  write(fixture, '{}');
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], { ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /unstable task path \(home\)/);
+  assert.equal(JSON.parse(result.stdout).items[0].repaired, false);
+  assert.equal(fs.existsSync(marker), false);
+});
+
 test('E task:fleet-mail converge adds hub configuration even with the v2 migration already complete', t => {
-  const home = temp('setup-fleet-hub-'); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const home = fs.mkdtempSync(path.join(toolsDir, 'setup-fleet-hub-')); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   write(path.join(home, '.claude', 'fleet-sheet.env'), 'FLEET_SHEET_URL=fixture\nFLEET_SHEET_TOKEN=fixture\n');
   write(path.join(home, '.claude', 'cost-reporter.env'), 'REPORTER_LABEL=receiver-PC\n');
   write(path.join(home, '.claude', '.fleet-mail-v2-migrated'), 'already migrated');
@@ -307,7 +397,10 @@ test('E task:fleet-mail converge adds hub configuration even with the v2 migrati
   const task = standard.items.find(i => i.id === 'task:fleet-mail');
   assert.equal(task.spec.hubMode, true);
   const mf = path.join(home, 'manifest.json'); write(mf, JSON.stringify(manifest([task])));
-  const result = run(['--converge', '--json', '--home', home, '--manifest', mf]);
+  // Windows でも実機の PowerShell にタスクを登録しない。
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], {
+    PATH: path.dirname(process.execPath),
+  });
   assert.equal(result.status, 0);
   assert.match(fs.readFileSync(path.join(home, '.claude', 'fleet-sheet.env'), 'utf8'), /FLEET_HUB=kim-PC/);
   const settings = readHookSettings(path.join(home, '.claude', 'settings.json'));
@@ -366,6 +459,15 @@ for (const [name, change, expected] of [
   ['unregistered fixture task is NG', { registered: false }, 'NG'],
   ['task absent from fixture is NG', { absent: true }, 'NG'],
   ['legacy spec only checks registration with fixture', { legacy: true, missing: true, age: 60 }, 'OK'],
+  ['hourly external watch must converge to thirty minutes', { cadence: true, intervals: [60] }, 'NG'],
+  ['thirty minute watch with bounded execution passes', { cadence: true, intervals: [30] }, 'OK'],
+  ['unknown repetition interval must be repaired', { cadence: true }, 'NG'],
+  ['execution longer than interval must be repaired', { cadence: true, intervals: [30], executionMinutes: 55 }, 'NG'],
+  ['old direct hourly action must be migrated to bootstrap', { requiredActionPattern: 'nightly-bootstrap\\.ps1.*--hourly' }, 'NG'],
+  ['expected action pattern accepts matching arguments', { requiredActionPattern: 'stall-sweeper\\.mjs.*--apply' }, 'OK'],
+  ['expectDisabled skips maxRunAgeHours so intentionally disabled tasks stay OK', { age: 60, expectDisabled: true, state: 'Disabled' }, 'OK'],
+  ['expectDisabled rejects an enabled task', { expectDisabled: true, state: 'Ready' }, 'NG'],
+  ['expectDisabled with unknown state stays OK', { expectDisabled: true, state: '' }, 'OK'],
 ]) {
   test(`scheduled-task: ${name}`, (t) => {
     const home = temp('setup-task-info-');
@@ -376,10 +478,12 @@ for (const [name, change, expected] of [
     const script = path.join(home, 'space dir', 'stall-sweeper.mjs');
     write(wrapper, 'wrapper');
     if (!change.missing) write(script, 'script');
-    const spec = { name: 'TestTask', ...(change.legacy ? {} : { requireActionTarget: true, maxRunAgeHours: 50 }) };
+    const spec = { name: 'TestTask', ...(change.legacy ? {} : { requireActionTarget: true, maxRunAgeHours: 50 }), ...(change.cadence ? { maxIntervalMinutes: 30 } : {}), ...(change.requiredActionPattern ? { requiredActionPattern: change.requiredActionPattern } : {}), ...(change.expectDisabled ? { expectDisabled: true } : {}) };
     write(mf, JSON.stringify(manifest([item('task:test', 'scheduled-task', spec)])));
     write(fixture, JSON.stringify(change.absent ? {} : { TestTask: {
       registered: change.registered ?? true,
+      state: change.state ?? 'Ready',
+      intervals: change.intervals, executionMinutes: change.executionMinutes ?? 29,
       actions: [`wscript.exe //nologo "${wrapper}" "C:\\Program Files\\nodejs\\node.exe" "${script}" "--apply"`],
       lastRunTime: change.lastRunTime ?? new Date(Date.now() - (change.age ?? 1) * 3600000).toISOString(),
     } }));
@@ -390,7 +494,7 @@ for (const [name, change, expected] of [
 }
 
 test('rule compliance missing task reaches manifest registrar on converge', async t => {
-  const home = temp('setup-rule-task-');
+  const home = fs.mkdtempSync(path.join(toolsDir, 'setup-rule-task-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const entry = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json'), 'utf8')).items.find(x => x.id === 'task:rule-compliance');
   assert.deepEqual(entry.repair, ['register-rule-compliance-task.mjs']);
@@ -398,7 +502,10 @@ test('rule compliance missing task reaches manifest registrar on converge', asyn
   write(mf, JSON.stringify(manifest([entry])));
   const fixture = path.join(home, 'tasks.json');
   write(fixture, '{}');
-  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], { ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture });
+  // Windows でも実機の PowerShell にタスクを登録しない。
+  const result = run(['--converge', '--json', '--home', home, '--manifest', mf], {
+    PATH: path.dirname(process.execPath), ORGIAST_SETUP_TASK_INFO_FIXTURE: fixture,
+  });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).items[0].repaired, true);
   const { main } = await import('./register-rule-compliance-task.mjs');
@@ -445,4 +552,16 @@ test('owner recipient verifier accepts the actual SessionStart dispatch command'
   assert.equal(registered.status, 0, registered.stderr);
   const verified = run(['--verify', '--home', home, '--manifest', mf]);
   assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+});
+
+test('canonical notice passes live rule verifiers; missing notice still fails', () => {
+  const home = temp('setup-canonical-'), mf = path.join(home, 'manifest.json');
+  const actual = JSON.parse(fs.readFileSync(path.join(toolsDir, 'setup-manifest.json')));
+  const ids = ['rules:claude-md-mission', 'rules:mission-doc', 'rules:discord-dm-line'];
+  write(mf, JSON.stringify(manifest(actual.items.filter(x => ids.includes(x.id)))));
+  const notice = fs.readFileSync(path.join(toolsDir, '../CLAUDE.md.template'), 'utf8');
+  for (const file of ['CLAUDE.md', 'orgiast-mission.md']) write(path.join(home, '.claude', file), notice);
+  assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 0);
+  write(path.join(home, '.claude/CLAUDE.md'), 'unrelated content');
+  assert.equal(run(['--verify', '--home', home, '--manifest', mf]).status, 1);
 });

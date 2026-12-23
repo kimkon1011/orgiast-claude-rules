@@ -220,6 +220,13 @@ try {
                 $shortRemote = $remoteSha.Substring(0, [Math]::Min(7, $remoteSha.Length))
                 if ($script:blockedNightlyTrees.ContainsKey($repo)) {
                     Write-NightlyLog 'リポ同期' 'skip:dirty worktree preserved'
+                    # 早期通知: 同期停止を kim-inbox へ（ベストエフォート・数秒で終わる）
+                    try {
+                        $alertScript = Join-Path $repo 'tools\repo-sync-stuck-alert.mjs'
+                        if (Test-Path -LiteralPath $alertScript -PathType Leaf) {
+                            & $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) $alertScript 2>$null | Out-Null
+                        }
+                    } catch { }
                 } elseif ($headSha -ne $remoteSha) {
                     Write-NightlyLog 'リポ同期' ("ng:HEAD " + $shortHead + " != origin/main " + $shortRemote + " 既存版で続行")
                 } else {
@@ -333,6 +340,17 @@ try {
     if ($forwardArgs.Count -gt 0 -and [string]$forwardArgs[0] -eq '--') {
         if ($forwardArgs.Count -eq 1) { $forwardArgs = @() } else { $forwardArgs = @($forwardArgs[1..($forwardArgs.Count - 1)]) }
     }
+    if ([string]::IsNullOrWhiteSpace($env:ORGIAST_JOB)) {
+        $jobName = [IO.Path]::GetFileNameWithoutExtension($targetPath)
+        if ($forwardArgs.Count -gt 0 -and [string]$forwardArgs[0] -match '^:?([A-Za-z0-9][A-Za-z0-9_-]*)$') {
+            $jobName += ':' + $Matches[1]
+        }
+        $env:ORGIAST_JOB = $jobName
+    }
+    # 1実行の識別子。llm-ask が「1実行あたりの安いAI呼び出し上限」をこの単位で数える（2026-12-11 指示 014-cheap-ai-root-cause）。
+    if ([string]::IsNullOrWhiteSpace($env:ORGIAST_JOB_RUN)) {
+        $env:ORGIAST_JOB_RUN = '{0}:{1}:{2}' -f $env:ORGIAST_JOB, $PID, [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    }
 
     try {
         $heartbeatScript = Join-Path $repo 'tools\lib\heartbeat.mjs'
@@ -368,6 +386,7 @@ try {
         if (-not $node) { Stop-Nightly 'node確認' 'error:nodeが見つからない' 1 }
         Write-NightlyLog '対象開始' ("ok:" + [IO.Path]::GetFileName($targetPath) + " pid=" + $PID)
         $targetTimer = [Diagnostics.Stopwatch]::StartNew()
+        if ([IO.Path]::GetFileName($targetPath) -eq 'fleet-mail.mjs') { $env:ORGIAST_FLEET_POLL_SOURCE = 'scheduled-bootstrap' }
         & $node.Source $targetPath @forwardArgs
         $targetExitCode = $LASTEXITCODE
     } else {

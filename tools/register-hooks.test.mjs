@@ -1,11 +1,29 @@
+import test, { after } from 'node:test';
+
 import { dispatcherProblems } from './hook-dispatch-registry.mjs';
 import { readHookSettings, copyDispatchRegistration } from './fixtures/read-hook-settings.mjs';
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// Each case launches the real installer repeatedly. Snapshot its inputs once:
+// WSL/Windows mounts otherwise reread the same module tree in every subprocess,
+// taking minutes even though no hook or network request is executed.
+const sourceRepo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const originalCwd = process.cwd();
+const fixtureRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'register-hooks-source-'));
+after(() => {
+  process.chdir(originalCwd);
+  fs.rmSync(fixtureRepo, { recursive: true, force: true });
+});
+fs.cpSync(path.join(sourceRepo, 'tools'), path.join(fixtureRepo, 'tools'), {
+  recursive: true,
+  filter: source => !/\.test\.[cm]?js$/.test(source),
+});
+process.chdir(fixtureRepo);
 
 test('clean-profile registration satisfies required hook checks and repairs a missing PostToolUse hook', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'register-hooks-clean-profile-'));
@@ -252,7 +270,11 @@ test('手間削減hook 8本を正しいイベントへ登録しstop-gateは登�
   const settings = readHookSettings(settingsFile);
   const names = (event) => settings.hooks[event].flatMap((group) => group.hooks || []).map((hook) => path.basename([...String(hook.command).matchAll(/"([^"]+\.mjs)"/g)].at(-1)?.[1] || ''));
   assert.deepEqual(['automation-first-reminder.mjs', 'credentials-reminder.mjs', 'playbook-inject.mjs'].every((name) => names('UserPromptSubmit').includes(name)), true);
-  assert.deepEqual(['pretooluse-headless-background.mjs', 'pretooluse-line-broadcast-guard.mjs', 'exec-tree-edit-guard.mjs', 'pretooluse-serial-investigation.mjs', 'pipe-stage-permissions.mjs'].every((name) => names('PreToolUse').includes(name)), true);
+  assert.deepEqual(['pretooluse-headless-background.mjs', 'shared-worktree-git-guard.mjs', 'pretooluse-line-broadcast-guard.mjs', 'exec-tree-edit-guard.mjs', 'pretooluse-serial-investigation.mjs', 'pipe-stage-permissions.mjs'].every((name) => names('PreToolUse').includes(name)), true);
+  const cdGuard = settings.hooks.PreToolUse.find(group => group.hooks.some(hook => hook.command.includes('bash-cd-chain-guard.mjs')));
+  assert.equal(cdGuard?.matcher, 'Bash');
+  const sharedGuard = settings.hooks.PreToolUse.find(group => group.hooks.some(hook => hook.command.includes('shared-worktree-git-guard.mjs')));
+  assert.equal(sharedGuard.matcher, 'Bash|PowerShell');
   const editGuard = settings.hooks.PreToolUse.find(group => group.hooks.some(hook => hook.command.includes('exec-tree-edit-guard.mjs')));
   assert.equal(editGuard.matcher, 'Write|Edit|MultiEdit|NotebookEdit');
   assert.equal(editGuard.hooks.find(hook => hook.command.includes('exec-tree-edit-guard.mjs')).timeout, 5);
@@ -271,7 +293,7 @@ test('手間削減hook 8本は2回実行しても各1本のまま', () => {
   execFileSync(process.execPath, [path.join(repo, 'tools', 'register-hooks.mjs'), '--hooks-only'], { encoding: 'utf8', env });
   execFileSync(process.execPath, [path.join(repo, 'tools', 'register-hooks.mjs'), '--hooks-only'], { encoding: 'utf8', env });
   const commands = Object.values(readHookSettings(settingsFile).hooks).flatMap((groups) => groups).flatMap((group) => group.hooks || []).map((hook) => String(hook.command));
-  for (const name of ['auto-progress-ledger', 'automation-first-reminder', 'credentials-reminder', 'pretooluse-headless-background', 'pretooluse-line-broadcast-guard', 'exec-tree-edit-guard', 'pretooluse-serial-investigation', 'stop-gate-runner', 'handoff-detail-guard', 'pipe-stage-permissions', 'url-format-guard', 'check-e2e-before-stop']) {
+  for (const name of ['auto-progress-ledger', 'automation-first-reminder', 'credentials-reminder', 'pretooluse-headless-background', 'shared-worktree-git-guard', 'pretooluse-line-broadcast-guard', 'exec-tree-edit-guard', 'pretooluse-serial-investigation', 'stop-gate-runner', 'handoff-detail-guard', 'pipe-stage-permissions', 'url-format-guard', 'check-e2e-before-stop']) {
     assert.equal(commands.filter((command) => command.includes(name)).length, 1, `${name} must be unique`);
   }
   fs.rmSync(home, { recursive: true, force: true });
@@ -313,7 +335,7 @@ test('staleツリーパス・雑matcherのgemini MCP 使用量hookをrepo実フ�
 test('既存hookの恒久timeoutをイベント・パス表記を問わず収束する', () => {
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'register-timeouts-')), repo=path.resolve('.');
   const file=path.join(home,'.claude','settings.json'); fs.mkdirSync(path.dirname(file),{recursive:true});
-  const wanted=[['pretooluse-delegation-warn.mjs',5],['model-agent-guard.mjs',5],['pretooluse-serial-investigation.mjs',5],['current-session.mjs',5],['cost-loop.mjs',5],['rule-compliance-report.mjs',10],['next-actions-notice.mjs',10],['plaud-renewal-notice.mjs',5],['clear-ack.mjs',5],['verify-before-done-detector.ps1',10]];
+  const wanted=[['pretooluse-delegation-warn.mjs',5],['model-agent-guard.mjs',5],['pretooluse-serial-investigation.mjs',5],['current-session.mjs',5],['cost-loop.mjs',5],['rule-compliance-report.mjs',10],['next-actions-notice.mjs',10],['plaud-renewal-notice.mjs',300],['clear-ack.mjs',5],['verify-before-done-detector.ps1',10]];
   fs.writeFileSync(file,JSON.stringify({hooks:{Stop:wanted.map(([name])=>({hooks:[{type:'command',command:`pwsh -File "C:\\\\Users\\\\uers\\\\.claude\\\\hooks\\\\${name}"`}]}))}}));
   execFileSync(process.execPath,[path.join(repo,'tools','register-hooks.mjs'),'--hooks-only'],{env:{...process.env,ORGIAST_HOME:home,ORGIAST_REPO:repo}});
   const hooks=readHookSettings(file).hooks.Stop.flatMap((g)=>g.hooks||[]);
@@ -438,15 +460,18 @@ test('automatic anchor prefers clean dedicated main, rejects dirty/feature/ahead
   const env = { ...process.env, ORGIAST_HOME: home }; delete env.ORGIAST_REPO;
   const run = () => spawnSync(process.execPath, ['tools/register-hooks.mjs', '--expected-json'], { env, encoding: 'utf8' });
   assert.ok(run().stdout.includes(JSON.stringify(nightly).slice(1, -1)));
+  fs.mkdirSync(path.join(nightly, '.task-evidence'));
+  fs.writeFileSync(path.join(nightly, '.task-evidence/session.json'), '{}');
+  assert.ok(run().stdout.includes(JSON.stringify(nightly).slice(1, -1)), 'untracked evidence on main does not reject the anchor');
   git('checkout', '--detach', 'origin/main');
   assert.equal(run().status, 0);
   assert.ok(run().stdout.includes(JSON.stringify(nightly).slice(1, -1)));
   fs.writeFileSync(path.join(nightly, 'dirty'), 'dirty');
-  assert.ok(run().stdout.includes(JSON.stringify(fallback).slice(1, -1)));
+  assert.ok(run().stdout.includes(JSON.stringify(nightly).slice(1, -1)), 'untracked files on detached HEAD do not reject the anchor');
   fs.unlinkSync(path.join(nightly, 'dirty'));
   fs.appendFileSync(path.join(nightly, 'tools/session-relaunch.mjs'), '\n// dirty\n');
   assert.ok(run().stdout.includes(JSON.stringify(fallback).slice(1, -1)));
-  git('add', '.');
+  git('add', 'tools/session-relaunch.mjs');
   assert.ok(run().stdout.includes(JSON.stringify(fallback).slice(1, -1)));
   git('reset', '--hard', 'HEAD'); git('switch', '-c', 'feature');
   assert.ok(run().stdout.includes(JSON.stringify(fallback).slice(1, -1)));
@@ -454,7 +479,7 @@ test('automatic anchor prefers clean dedicated main, rejects dirty/feature/ahead
   assert.ok(run().stdout.includes(JSON.stringify(fallback).slice(1, -1)));
   git('checkout', '--detach');
   assert.ok(run().stdout.includes(JSON.stringify(fallback).slice(1, -1)));
-  fs.writeFileSync(path.join(fallback, 'dirty'), 'dirty');
+  fs.appendFileSync(path.join(fallback, 'tools/session-relaunch.mjs'), '\n// tracked change\n');
   assert.equal(run().status, 1);
   assert.match(run().stderr, /onboarding-sync\.mjs" --force/);
   assert.equal(fs.existsSync(path.join(home, '.claude/settings.json')), false);
@@ -635,6 +660,11 @@ test('main の追加ゲートを critical な dispatcher 登録として保持�
       assert.equal(hooks.length, 1); assert.equal(hooks[0].critical, true); assert.equal(hooks[0].policy, true);
       for (const tool of ['Bash','PowerShell', name.startsWith('mail') ? 'mcp__claude_ai_Gmail__send_message' : 'mcp__claude_ai_Canva__delete_design']) assert.match(tool, new RegExp(hooks[0].matcher));
     }
+    const staff = dispatch.events.PreToolUse.filter(h => h.name === 'staff-ask-selfcheck-gate.mjs');
+    assert.equal(staff.length, 1);
+    assert.equal(staff[0].matcher, 'mcp__.*Discord.*|mcp__.*Slack.*|mcp__.*Gmail.*|Bash|PowerShell');
+    assert.equal(staff[0].critical, true);
+    assert.equal(staff[0].policy, true);
     const result = verify();
     assert.equal(result.status, 0, result.stdout + result.stderr);
   }
@@ -646,4 +676,45 @@ test('main の追加ゲートを critical な dispatcher 登録として保持�
     const result = verify();
     assert.notEqual(result.status, 0, name + ': ' + result.stdout + result.stderr);
   }
+});
+
+test('knowledge-guard を dispatch manifest に登録し、matcher・session mode・timeout 6 を冪等に維持する', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'register-knowledge-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const repo = path.resolve('.');
+  const settingsFile = path.join(home, '.claude', 'settings.json');
+  const dispatchFile = path.join(home, '.claude', 'hook-dispatch-manifest.json');
+  const env = { ...process.env, ORGIAST_HOME: home, ORGIAST_REPO: repo };
+  const run = () => execFileSync(process.execPath, [path.join(repo, 'tools/register-hooks.mjs'), '--hooks-only'], { env, stdio: 'pipe' });
+  run();
+  const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  // settings.json にはイベントごとに1本のディスパッチャだけ
+  assert.deepEqual(dispatcherProblems(settings, repo), []);
+  // runtime dispatch manifest に knowledge-guard のエントリがある
+  const dispatch = JSON.parse(fs.readFileSync(dispatchFile, 'utf8'));
+  for (const [event, matcher, args] of [
+    ['SessionStart', '*', '--session-start'],
+    ['PreToolUse', 'Read|Grep|Glob|Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit', ''],
+  ]) {
+    const hooks = dispatch.events[event].filter(h => h.name === 'knowledge-guard.mjs');
+    assert.equal(hooks.length, 1, `knowledge-guard.mjs in ${event}`);
+    assert.equal(hooks[0].matcher, matcher);
+    assert.equal(hooks[0].timeout, 6);
+    assert.equal(hooks[0].critical, true);
+    assert.notEqual(hooks[0].async, true);
+    assert.ok(hooks[0].command.includes(`knowledge-guard.mjs"${args ? ' ' + args : ''}`), `command includes ${JSON.stringify(args)} in ${hooks[0].command}`);
+  }
+  // 2回実行しても重複しない
+  run();
+  const dispatch2 = JSON.parse(fs.readFileSync(dispatchFile, 'utf8'));
+  assert.deepEqual(dispatch2, dispatch);
+  // setup 検証でも OK
+  const source = JSON.parse(fs.readFileSync(path.join(repo, 'tools/setup-manifest.json'), 'utf8'));
+  const items = source.items.filter(item => item.id.startsWith('settings:knowledge-guard-'));
+  assert.equal(items.length, 2);
+  const setupManifest = path.join(home, 'knowledge-setup.json');
+  fs.writeFileSync(setupManifest, JSON.stringify({ version: 1, items }));
+  const checked = JSON.parse(execFileSync(process.execPath, [path.join(repo, 'tools/setup.mjs'), '--home', home, '--manifest', setupManifest, '--json'], { encoding: 'utf8', env: { ...process.env, ORGIAST_HOME: home } }));
+  assert.equal(checked.items.length, 2);
+  assert.ok(checked.items.every(item => item.status === 'OK'), JSON.stringify(checked));
 });

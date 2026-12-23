@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isKimRecipient } from './lib/kim-dm-policy.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import { getDiscordMembers, matchMember } from './discord-member-directory.mjs';
@@ -6,6 +7,12 @@ import { isEntry } from './is-entry.mjs';
 import { clipDiscordContent, KIM_DISCORD_USER_ID, resolveDiscordBotToken } from './notify-kim.mjs';
 import { addItem, isKimSeat } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
+import { assertContextApproved, latestOf, recordOutbound } from './lib/send-context.mjs';
+import { assertSendConsistency, afterSendCleanup } from './send-consistency-check.mjs';
+import { stripHumanOnly } from './lib/handback-guard.mjs';
+
+import { prepareTemaSend } from './lib/unattended-tema.mjs';
+import { checkPreSendReply, normalizeHistory, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 
 const API = 'https://discord.com/api/v10';
 const USER_AGENT = 'orgiast-discord-dm/1.0';
@@ -47,11 +54,19 @@ export async function sendDiscordDm(target, body, options = {}) {
   // 「本番前のテスト確認」に書き換わり意味が変わる）。秘匿値の除去と長さ調整だけ行う。
   let copyToKim = 'skipped';
   const recipientName = recipient.displayName ?? recipient.label ?? recipient.username ?? '';
-  const isKim = String(recipient.id) === KIM_DISCORD_USER_ID || ['金功勇', 'kim'].includes(recipientName.toLowerCase());
+  const isKim = isKimRecipient({ id: recipient.id, name: recipientName });
   const inbox = isKim;
   if (!options.noCopyKim && !isKim) copyToKim = isKimSeat(home) ? 'in-session' : 'session-inbox';
-  const finalBody = isKim ? String(body ?? '') : withReplyToKimFooter(body);
+  // kim 2026-11-26 絶対方針: AIで確認・実行できることを相手に戻す文面は送らない（[HUMAN-ONLY: 理由] 付きだけ通す）。
+  // kim宛は送信ではなくローカルinboxへの登録。検証前の依頼・停止理由も失わず保存する。
+  if (!inbox && !options.skipHandbackGuard) body = await prepareTemaSend(body, { ...options, home, to: target, channel: 'discord', source: options.source || 'discord-dm' });
+  body = stripHumanOnly(body);
+  const finalBody = isKim || options.noReplyFooter ? String(body ?? '').trimEnd() : withReplyToKimFooter(body);
   const content = safeContent(finalBody);
+  // 秘匿除去で本文が変わる場合は送らず停止（切り詰めだけの変化は対象外）
+  const redactedOnly = redactSecrets(finalBody).replace(/([?&]Authorization=)[^&\s]+/gi, '$1[REDACTED]');
+  if (redactedOnly !== finalBody) throw new Error('秘密値は DM では送れません。本文から秘密値を外し、別の経路（Drive の限定共有ドキュメントなど）で渡してください');
+  if (options.requireFullBody && content !== finalBody) throw new Error('報告全文がDiscord本文上限または秘匿値除去で変わるため送信を停止しました');
   if (options.dryRun) return { dryRun: true, recipient, content, copyToKim, ...(inbox ? { delivered: 'session-inbox' } : {}) };
   if (inbox) {
     const item = await addItem(home, { kind: options.kimActionRequired || ['action', 'ask'].includes(options.kind) ? 'ask' : 'info', text: body, source: 'discord-dm' });
@@ -76,13 +91,34 @@ export async function sendDiscordDm(target, body, options = {}) {
     if (!dm.ok) throw new Error(`DMチャンネル作成が HTTP ${dm.status}`);
     const channelId = (await dm.json()).id;
     if (!channelId) throw new Error('DMチャンネルIDを取得できません');
+    const context = await (options.assertContextApproved ?? assertContextApproved)({ channel: 'discord', target: channelId, text: body, home, ...(options.internalOptIn === true ? { internalOptIn: true } : {}), getLatest: async () => {
+      const history = await fetchImpl(`${API}/channels/${channelId}/messages?limit=1`, { headers });
+      if (!history.ok) throw new Error(`Discord 履歴取得が HTTP ${history.status}`);
+      return latestOf((await history.json()).map(m => ({ id: m.id, at: m.timestamp })));
+    }});
+    const preSendCheck = options.preSendCheck || (async () => {
+      const response = await fetchImpl(`${API}/channels/${channelId}/messages?limit=100`, { headers });
+      if (!response.ok) throw new Error(`Discord 履歴取得が HTTP ${response.status}`);
+      const messages = (await response.json()).map(m => ({ id: m.id, at: m.timestamp, senderName: m.author?.global_name || m.author?.username, isSender: Boolean(m.author?.bot), text: m.content, attachments: m.attachments || [] }));
+      return checkPreSendReply({ draft: message, messages: normalizeHistory(messages, { chatID: channelId }), now: options.now });
+    });
+    assertReplyCheck(await preSendCheck({ channel: 'discord', target: channelId, draft: message }));
+    const checkInput = {channel:'discord',to:channelId,text:message,draftId:options.draftId,draftReadAt:options.draftReadAt || context?.checkedAt,dedupeKey:options.dedupeKey};
+    const checked = await (options.consistencyCheck ?? assertSendConsistency)(checkInput,{home,fetchImpl,...options.consistencyDeps});
+    if(options.checkOnly)return {channelId,checkOnly:true,consistencyOk:true,findings:checked.findings};
+    options.onMessageAttempt?.();
     const sent = await fetchImpl(`${API}/channels/${channelId}/messages`, {
       method: 'POST', headers, body: JSON.stringify({ content: message }),
     });
-    if (!sent.ok) throw new Error(`DM送信が HTTP ${sent.status}`);
-    return channelId;
+    if (!sent.ok) throw Object.assign(new Error(`DM送信が HTTP ${sent.status}`), { deliveryUncertain: sent.status >= 500 });
+    const sentMessage = await sent.json();
+    const cleaned = await (options.cleanup ?? afterSendCleanup)({...checkInput,sentMessageId:sentMessage.id,scheduledSends:checked?.input?.scheduledSends},{home});
+    recordOutbound({ channel: 'discord', target: channelId, text: body, messageId: sentMessage.id }, home);
+    return { channelId, messageId: sentMessage.id, ...(cleaned?.cardNotice ? { cardNotice: cleaned.cardNotice } : {}) };
   };
-  const channelId = await deliver(recipient, content);
+  const delivered = await deliver(recipient, content);
+  if(options.checkOnly)return {...delivered,recipient,copyToKim};
+  const { channelId, messageId, cardNotice } = delivered;
   if (copyToKim === 'session-inbox') {
     const displayName = recipient.displayName ?? recipient.label ?? recipient.username ?? target;
     try {
@@ -91,7 +127,7 @@ export async function sendDiscordDm(target, body, options = {}) {
     } catch (error) { copyToKim = { delivered: false, error: error.message }; }
   }
 
-  return { delivered: true, recipient, channelId, copyToKim };
+  return { delivered: true, recipient, channelId, messageId, copyToKim, ...(cardNotice ? { cardNotice } : {}) };
 }
 
 function parseArgs(args) {
@@ -101,18 +137,26 @@ function parseArgs(args) {
   let dryRun = false;
   let noCopyKim = false;
   let kimActionRequired = false;
+  let noReplyFooter = false;
+  let internalOptIn = false;
+  let checkOnly = false;
+  let dedupeKey;
   for (let i = 1; i < args.length; i += 1) {
     if (args[i] === '--body') body = args[++i];
     else if (args[i] === '--body-file') bodyFile = args[++i];
     else if (args[i] === '--dry-run') dryRun = true;
     else if (args[i] === '--no-copy-kim') noCopyKim = true;
     else if (args[i] === '--kim-action-required') kimActionRequired = true;
+    else if (args[i] === '--no-reply-footer') noReplyFooter = true;
+    else if (args[i] === '--internal-opt-in') internalOptIn = true;
+    else if (args[i] === '--check-only') checkOnly = true;
+    else if (args[i] === '--dedupe-key') dedupeKey = args[++i];
     else throw new Error(`不明な引数です: ${args[i]}`);
   }
   if (!target || (body === undefined) === (bodyFile === undefined)) {
-    throw new Error('usage: discord-dm.mjs <名前 or メール> (--body <本文> | --body-file <path>) [--dry-run] [--no-copy-kim] [--kim-action-required]');
+    throw new Error('usage: discord-dm.mjs <名前 or メール> (--body <本文> | --body-file <path>) [--dry-run] [--check-only] [--no-copy-kim] [--no-reply-footer] [--kim-action-required] [--internal-opt-in] [--dedupe-key <値>]');
   }
-  return { target, body: bodyFile === undefined ? body : fs.readFileSync(bodyFile, 'utf8'), dryRun, noCopyKim, kimActionRequired };
+  return { target, body: bodyFile === undefined ? body : fs.readFileSync(bodyFile, 'utf8'), dryRun, checkOnly, noCopyKim, noReplyFooter, kimActionRequired, internalOptIn, dedupeKey };
 }
 
 export async function main(args = process.argv.slice(2), options = {}) {
@@ -120,11 +164,11 @@ export async function main(args = process.argv.slice(2), options = {}) {
   try { parsed = parseArgs(args); }
   catch (error) { console.error(`discord-dm: ${error.message}`); return 1; }
   try {
-    const result = await sendDiscordDm(parsed.target, parsed.body, { ...options, dryRun: parsed.dryRun, noCopyKim: parsed.noCopyKim, kimActionRequired: parsed.kimActionRequired });
+    const result = await sendDiscordDm(parsed.target, parsed.body, { ...options, dryRun: parsed.dryRun, checkOnly: parsed.checkOnly, noCopyKim: parsed.noCopyKim, noReplyFooter: parsed.noReplyFooter, kimActionRequired: parsed.kimActionRequired, internalOptIn: parsed.internalOptIn, dedupeKey: parsed.dedupeKey });
     console.log(JSON.stringify(result));
     return result.delivered === 'blocked' ? 3 : 0;
   } catch (error) {
-    const exitCode = error.code === 'RECIPIENT_UNRESOLVED' ? 3 : error.code === 'DISCORD_TOKEN_MISSING' ? 2 : 1;
+    const exitCode = error.code === 'RECIPIENT_UNRESOLVED' ? 3 : error.code === 'DISCORD_TOKEN_MISSING' ? 2 : error.code === 'HANDBACK_BLOCKED' ? 4 : 1;
     console.error(`discord-dm: ${error.message}`);
     console.log(JSON.stringify({ ok: false, target: parsed.target, error: error.code ?? 'SEND_FAILED' }));
     return exitCode;

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
+import { auditCommitments } from './autoreply-commitments.mjs';
 import fs from 'node:fs';
+import { latestWaitDeadline, waitPrefix } from './session-wait-title.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import readline from 'node:readline';
 import { isUnattendedRow } from './lib/unattended-session.mjs';
 import { textOf, human, roleOf } from './lib/approval-evidence.mjs';
-import { addItem } from './kim-inbox.mjs';
+import { addItem, spoolItem } from './kim-inbox.mjs';
 import { resolveFleetLabel } from './lib/fleet-label.mjs';
 import { redactSecrets } from './redact-secrets.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -62,7 +64,7 @@ export async function collectSessions({ home = os.homedir(), now = Date.now() } 
       if (!e.isFile() || !e.name.endsWith('.jsonl') || e.name.startsWith('agent-')) continue;
       const id = path.basename(e.name, '.jsonl');
       const stat = fs.statSync(file);
-      if (closed.has(id) || now - stat.mtimeMs > 7 * DAY || !stat.size) continue;
+      if (now - stat.mtimeMs > 7 * DAY || !stat.size) continue;
       if (!found.has(id) || found.get(id).mtimeMs < stat.mtimeMs) found.set(id, { path: file, size: stat.size, mtimeMs: stat.mtimeMs });
     }
   }
@@ -72,18 +74,56 @@ export async function collectSessions({ home = os.homedir(), now = Date.now() } 
   for (const [sessionId, file] of found) {
     const current = await latest(file.path, home);
     if (!current.seen) continue;
-    const name = current.title || short(current.request, 100);
-    if (name.includes('【閉じて可】') || /このセッション[：:]\s*【閉じて可】/.test(current.assistant.slice(-500))) continue;
+    const deadline = latestWaitDeadline(current.assistant);
+    if (closed.has(sessionId) && !deadline) continue;
+    const name = deadline ? `${waitPrefix(deadline)}${titleName(current.title) || short(current.request, 100)}` : current.title || short(current.request, 100);
+    if (!deadline && (name.includes('【閉じて可】') || /このセッション[：:]\s*【閉じて可】/.test(current.assistant.slice(-500)))) continue;
     if (current.unattended || unattendedText(name)) { unattendedCount++; continue; }
     if (!current.request) continue;
     result.push({ sessionId, name: titleName(name) || '名称未設定', request: short(current.request, 60), reason: waitingReason(name, current.assistant, current.lastRole), deadline: name.match(/【(\d{2}\/\d{2}\/\d{2}:\d{2})まで】/)?.[1] ?? 'なし', mtimeMs: file.mtimeMs });
   }
   return Object.assign(sorted(result), { unattendedCount });
 }
-export function formatDigest(sessions, label) {
+export function knowledgeSyncDigestLine(home = os.homedir(), now = Date.now()) {
+  let upstreamState = {};
+  try { upstreamState = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'knowledge-upstream-state.json'), 'utf8')); } catch {}
+  let mergeState = {};
+  try { mergeState = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'knowledge-merge-state.json'), 'utf8')); } catch {}
+
+  let upstreamSentCount = 0;
+  if (upstreamState.sentHashes) {
+    for (const val of Object.values(upstreamState.sentHashes)) {
+      if (val.sentAt && new Date(val.sentAt).getTime() > now - 86400000) {
+        upstreamSentCount++;
+      }
+    }
+  }
+
+  let mergedCount = 0;
+  let promoteCount = 0;
+  if (mergeState.mergedFiles) {
+    for (const val of Object.values(mergeState.mergedFiles)) {
+      if (val.at && new Date(val.at).getTime() > now - 86400000) {
+        if (val.status === 'merged' || val.status === 'updated') mergedCount++;
+      }
+    }
+  }
+  if (Array.isArray(mergeState.promoteQueue)) {
+    for (const val of mergeState.promoteQueue) {
+      if (val.at && new Date(val.at).getTime() > now - 86400000) promoteCount++;
+    }
+  }
+
+  return `ナレッジ同期: 昨日の吸い上げ ${upstreamSentCount}件・統合 ${mergedCount}件・ゲート化候補 ${promoteCount}件・未同期PC 0台`;
+}
+
+export function formatDigest(sessions, label, options = {}) {
+  const home = options.home || os.homedir();
+  const now = options.now || Date.now();
   const count = reason => sessions.filter(s => s.reason === reason).length;
+  const kLine = knowledgeSyncDigestLine(home, now);
   const lines = [`早朝セッション巡回（${short(label, 100)}）: kim 待ち ${count('kim 待ち')}件／作業途中 ${count('作業途中')}件／外部待ち ${count('外部待ち')}件（計 ${sessions.length}件）`];
-  const footer = `自動実行の未クローズ ${sessions.unattendedCount ?? 0}件（kim の対応不要）`;
+  const footer = `${kLine}\n自動実行の未クローズ ${sessions.unattendedCount ?? 0}件（kim の対応不要）`;
   const rows = sorted(sessions);
   for (let i = 0; i < rows.length; i++) {
     const s = rows[i];
@@ -99,13 +139,22 @@ export function formatDigest(sessions, label) {
   }
   return [...lines, footer].join('\n');
 }
-export async function runSweep({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), post = addItem, label = resolveFleetLabel(home), dryRun = false } = {}) {
+export async function runSweep({ home = process.env.ORGIAST_HOME || os.homedir(), now = Date.now(), post = addItem, spool = spoolItem, label = resolveFleetLabel(home), dryRun = false } = {}) {
   const sessions = await collectSessions({ home, now });
   const text = formatDigest(sessions, label);
   if (!dryRun) {
+    await auditCommitments({ home, now, post });
     const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(now);
-    const item = await post(home, { kind: 'info', source: 'morning-session-sweep', from: label, text,
-      dedupeKey: `morning-session-sweep:${label}:${day}`, refresh: true });
+    const options = { kind: 'info', source: 'morning-session-sweep', from: label, text,
+      dedupeKey: `morning-session-sweep:${label}:${day}`, refresh: true };
+    let item;
+    try { item = await post(home, options); }
+    catch (error) {
+      if (error.message !== 'kim-inbox: 台帳が使用中です') throw error;
+      spool(home, options);
+      console.error('morning-session-sweep: 台帳が使用中のため spool に退避しました（次回 drain で登録されます）');
+      return { sessions, text, spooled: true };
+    }
     if (item.forwardError) throw new Error('kim-inbox のfleet転送が未完了です（既存キューに保持）');
   }
   return { sessions, text };

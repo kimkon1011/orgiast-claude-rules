@@ -13,7 +13,7 @@
 # 通常は日付をまたいだ Code を毎晩再起動。72時間以上経過時は busy を無視し理由を記録。
 # 中止条件: 可視ウィンドウなし、VSCode 内の対話セッションが直近15分に活動中、
 #             当日再起動済みで退避も拡張更新待ちもなし、code.cmd なし、または穏やかに終了できない場合。
-# `claude agents --json` が失敗または空なら、安全側として従来どおり全 jsonl を調べる。
+# 未クローズの実会話は idle / Overdue にかかわらず保護。一覧不明もスキップ。
 # ログ: %USERPROFILE%\.claude\nightly-reload-vscode.log
 # 手動テスト: pwsh -NoProfile -File tools/nightly-reload-vscode.ps1 -DryRun
 
@@ -62,6 +62,93 @@ function Get-InteractiveSessionIdsFromJson($Json) {
         if ($agent.kind -eq 'interactive' -and $agent.sessionId) { $ids += [string]$agent.sessionId }
     }
     return @($ids | Select-Object -Unique)
+}
+
+# Throws on unknown state: callers must fail closed, including malformed inventories.
+function Get-ValidatedInteractiveIds($Json) {
+    if ([string]::IsNullOrWhiteSpace($Json) -or -not $Json.Trim().StartsWith('[')) { throw 'Invalid agents array' }
+    if ($Json -match '^\s*\[\s*\]\s*$') { return @() }
+    $agents = @($Json | ConvertFrom-Json -ErrorAction Stop)
+    foreach ($agent in $agents) {
+        if (-not $agent.kind -or ($agent.kind -eq 'interactive' -and -not $agent.sessionId)) { throw 'Invalid agent' }
+    }
+    return @(Get-InteractiveSessionIdsFromJson $Json)
+}
+
+function Test-TranscriptHasConversation($Lines, [long]$Length = 0) {
+    if ($Length -gt 200KB) { return $true }
+    foreach ($line in $Lines) {
+        try { $row = $line | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+        if ($row.type -notin @('user', 'assistant')) { continue }
+        $content = $row.message.content
+        if ($content -is [array]) { $content = ($content | ForEach-Object { $_.text }) -join ' ' }
+        if ($content -isnot [string] -or [string]::IsNullOrWhiteSpace($content)) { continue }
+        if ($row.type -eq 'assistant' -or $content -notmatch '<local-command-caveat>|<command-name>|<command-message>') { return $true }
+    }
+    return $false
+}
+
+function Select-ProtectedSessionIds($InteractiveIds, $ClosedIds, $Transcripts) {
+    foreach ($id in @($InteractiveIds)) {
+        if ($id -notin @($ClosedIds) -and @($Transcripts | Where-Object { $_.Id -eq $id -and $_.HasConversation }).Count -gt 0) { $id }
+    }
+}
+
+function Get-ProtectedSessionIds {
+    $cli = (Get-Command claude -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if (-not $cli) { $cli = Join-Path $env:USERPROFILE '.local\bin\claude.exe' }
+    $json = (& $cli agents --json 2>$null) -join "`n"
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0) { throw "agents failed (exit $exitCode)" }
+    $ids = @(Get-ValidatedInteractiveIds $json)
+    if ($ids.Count -eq 0) { return @() }
+    $base = Join-Path $env:USERPROFILE '.claude'
+    $closed = @()
+    $ledger = Join-Path $base 'closed-sessions.json'
+    if (Test-Path -LiteralPath $ledger) {
+        $data = Get-Content -LiteralPath $ledger -Raw -Encoding utf8 | ConvertFrom-Json
+        if ($data.ids -isnot [array]) { throw 'Invalid closed ledger' }
+        $closed = @($data.ids)
+    }
+    $transcripts = @(Get-ChildItem -LiteralPath (Join-Path $base 'projects') -Directory | Where-Object { $_.Name -ne '_deleted-backup' } | ForEach-Object {
+        foreach ($file in @(Get-ChildItem -LiteralPath $_.FullName -Filter '*.jsonl' -File)) {
+            if ($file.BaseName -in $ids -and $file.BaseName -notin $closed) {
+                $hasConversation = $file.Length -gt 200KB
+                if (-not $hasConversation) { $hasConversation = Test-TranscriptHasConversation (Get-Content -LiteralPath $file.FullName -Encoding utf8) $file.Length }
+                @{ Id = $file.BaseName; HasConversation = $hasConversation }
+            }
+        }
+    })
+    return @(Select-ProtectedSessionIds $ids $closed $transcripts)
+}
+
+function Test-RemoteControlProtection {
+    # セッション一覧の取得失敗は「無言で SKIP」せず、一定回数リトライしてから異常として記録する。
+    # 一過性の失敗（CLI 起動中・認証の引き直し等）はリトライで回復し、恒久失敗は ERROR として残す
+    # （2026-11-09 実測: 11/08〜11/09 の2日間「セッション一覧を取得できない」が無言で続いた）。
+    $maxAttempts = 3
+    $protected = @()
+    $lastError = $null
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        try {
+            $protected = @(Get-ProtectedSessionIds)
+            $lastError = $null
+            break
+        } catch {
+            $lastError = $_.Exception.Message
+            if ($attempt -lt $maxAttempts) { Start-Sleep -Seconds 5 }
+        }
+    }
+    if ($null -ne $lastError) {
+        Write-Log ("ERROR: セッション一覧を取得できない（{0} 回試行・理由: {1}）。Remote Control 保護のため再起動を中止" -f $maxAttempts, $lastError) | Out-Host
+        return $true
+    }
+    if ($protected.Count -gt 0) {
+        Write-Log ("SKIP: 未クローズの稼働セッション {0} 件（Remote Control 保護）" -f $protected.Count) | Out-Host
+        return $true
+    }
+    Write-Log 'RC-GUARD: 保護対象 0 件' | Out-Host
+    return $false
 }
 
 function Get-InteractiveSessionCount {
@@ -184,17 +271,18 @@ function Wait-Until($Condition, [int]$TimeoutSeconds) {
 }
 
 function Invoke-VSCodeRestart($CodeCli, [string[]]$RestoreTargets) {
+    if (Test-RemoteControlProtection) { return $false }
     $handles = @(Get-VSCodeWindowHandles)
     foreach ($handle in $handles) { [void][NightlyReloadWin32]::PostMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
     if (-not (Wait-Until { @(Get-Process Code -ErrorAction SilentlyContinue).Count -eq 0 } 60)) {
-        Write-Log 'SKIP: VSCode が終了しなかった'
+        Write-Log 'SKIP: VSCode が終了しなかった' | Out-Host
         return $false
     }
     Start-CodeCli $CodeCli
     if (-not (Wait-Until { @(Get-VSCodeWindowHandles).Count -gt 0 } 60)) {
         foreach ($target in $RestoreTargets) { Start-CodeCli $CodeCli @($target) }
         if (-not (Wait-Until { @(Get-VSCodeWindowHandles).Count -gt 0 } 60)) {
-            Write-Log 'SKIP: VSCode の再起動後に可視ウィンドウを確認できなかった'
+            Write-Log 'SKIP: VSCode の再起動後に可視ウィンドウを確認できなかった' | Out-Host
             return $false
         }
     }
@@ -205,7 +293,7 @@ function Wait-InteractiveSessions([int]$Target, [int]$TimeoutSeconds, [int]$Inte
     for ($elapsed = 0; $elapsed -le $TimeoutSeconds; $elapsed += $IntervalSeconds) {
         $count = Get-InteractiveSessionCount
         if ($count -ge $Target -and $count -ge 1) {
-            Write-Log ("RESUMED: interactive {0} 件 / 目標 {1} 件 / {2} 秒" -f $count, $Target, $elapsed)
+            Write-Log ("RESUMED: interactive {0} 件 / 目標 {1} 件 / {2} 秒" -f $count, $Target, $elapsed) | Out-Host
             return $count
         }
         if ($elapsed + $IntervalSeconds -le $TimeoutSeconds) { Start-Sleep -Seconds $IntervalSeconds }
@@ -216,11 +304,12 @@ function Wait-InteractiveSessions([int]$Target, [int]$TimeoutSeconds, [int]$Inte
 function Confirm-VSCodeResume([int]$Target, $CodeCli, [string[]]$RestoreTargets) {
     $count = Wait-InteractiveSessions $Target 360 20
     if ($count -eq 0) {
-        Write-Log 'RESUME-RETRY: 起動失敗を検知、再起動を 1 回やり直す'
+        if (Test-RemoteControlProtection) { return $count }
+        Write-Log 'RESUME-RETRY: 起動失敗を検知、再起動を 1 回やり直す' | Out-Host
         if (Invoke-VSCodeRestart $CodeCli $RestoreTargets) {
             $count = Wait-InteractiveSessions $Target 240 20
         }
-        if ($count -eq 0) { Write-Log 'RESUME-FAIL: interactive 0 件' }
+        if ($count -eq 0) { Write-Log 'RESUME-FAIL: interactive 0 件' | Out-Host }
     }
     return $count
 }
@@ -234,8 +323,52 @@ $activatedMarker = Join-Path $claude 'nightly-reload-vscode.ext-activated'
 
 try {
     $windowHandles = @(Get-VSCodeWindowHandles)
-    if ($windowHandles.Count -eq 0) { Write-Log 'SKIP: VSCode の表示中ウィンドウが無い'; exit 0 }
+    if ($windowHandles.Count -eq 0) { 
+        # VSCode ウィンドウがない場合は、最小限のセッションチェックのみ行う
+        if (Test-RemoteControlProtection) { exit 0 }
+        
+        # 拡張機能の更新が必要な場合や退避されたセッションがある場合は再起動を試みる
+        $codeCli = Resolve-CodeCli
+        if (-not $codeCli) { Write-Log 'SKIP: code.cmd（VSCode CLI）が見つからない'; exit 0 }
+        
+        $installedLine = (& $codeCli --list-extensions --show-versions 2>$null) |
+            Where-Object { $_ -match '^orgiast\.next-session@' } | Select-Object -First 1
+        $diskVersion = $null
+        if ($installedLine) { try { $diskVersion = [version](($installedLine -split '@', 2)[1]) } catch {} }
+        $activatedVersion = Get-ActivatedExtVersion $activatedMarker
+        $updatePending = Test-ExtensionUpdatePending $diskVersion $activatedVersion
+        
+        $since = if (Test-Path $marker) { (Get-Item $marker).LastWriteTime } else { (Get-Date).AddDays(-1) }
+        $moved = 0
+        $purgeLog = Join-Path $claude 'purge-hidden-sessions.log'
+        if (Test-Path $purgeLog) {
+            foreach ($line in (Get-Content -Path $purgeLog -Encoding utf8 -ErrorAction SilentlyContinue)) {
+                if ($line -match '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) MOVED') {
+                    [datetime]$stamp = [datetime]::MinValue
+                    if ([datetime]::TryParse($Matches[1], [ref]$stamp) -and $stamp -gt $since) { $moved++ }
+                }
+            }
+        }
+        
+        if ($updatePending -or $moved -gt 0) {
+            Write-Log 'INFO: VSCode ウィンドウが無いが、更新または退避セッションがあるため再起動を試みる'
+            # ウィンドウがない状態での再起動処理
+            $storage = Join-Path $env:APPDATA 'Code\User\globalStorage\storage.json'
+            $restoreTargets = @(Get-VSCodeRestoreTargets $storage)
+            if (Invoke-VSCodeRestart $codeCli $restoreTargets) {
+                Write-Log 'RELOADED: ウィンドウなし状態での再起動成功'
+                Set-Content -Path $marker -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Encoding utf8
+                if ($diskVersion) { Set-Content -Path $activatedMarker -Value $diskVersion.ToString() -Encoding utf8 }
+                exit 0
+            } else {
+                Write-Log 'SKIP: VSCode の表示中ウィンドウが無い（再起動試行失敗）'; exit 0
+            }
+        } else {
+            Write-Log 'SKIP: VSCode の表示中ウィンドウが無い'; exit 0 
+        }
+    }
 
+    if (Test-RemoteControlProtection) { exit 0 }
     $policy = Get-RestartPolicy @(Get-Process Code -ErrorAction SilentlyContinue | ForEach-Object { $_.StartTime })
     if ($policy.Overdue) { Write-Log ('FORCE-RESTART: Code age={0:N1}h >= 72h; bypass busy and URI reload' -f $policy.AgeHours) }
 
@@ -303,6 +436,7 @@ try {
 
     $useRestart = -not $uriEligible
     if ($uriEligible) {
+        if (Test-RemoteControlProtection) { exit 0 }
         $beforePids = @(Get-ExtensionHostPids)
         & $codeCli --open-url 'vscode://orgiast.next-session/reload?probe=1' | Out-Null
         Start-Sleep -Seconds 20
@@ -323,12 +457,17 @@ try {
             $resumeTarget = [Math]::Min($interactiveIds.Count, 3)
             if ($resumeTarget -lt 1) { $resumeTarget = [Math]::Min((Get-InteractiveSessionCount), 3) }
             if ($resumeTarget -lt 1) { $resumeTarget = 1 }
+            $restartSince = (Get-Date).ToUniversalTime().ToString("o")
             if (-not (Invoke-VSCodeRestart $codeCli $restoreTargets)) { exit 0 }
             Set-Content -Path $marker -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Encoding utf8
             if ($diskVersion) { Set-Content -Path $activatedMarker -Value $diskVersion.ToString() -Encoding utf8 }
             $updateLabel = if ($updatePending) { $diskVersion.ToString() } else { 'なし' }
             Write-Log ("RELOADED: 再起動を実行（Restart / 退避 {0} 件 / 更新待ち {1}）" -f $moved, $updateLabel)
             [void](Confirm-VSCodeResume $resumeTarget $codeCli $restoreTargets)
+            $reopenScript = Join-Path $PSScriptRoot 'reopen-lost-sessions.mjs'
+            $reopenUntil = (Get-Date).ToUniversalTime().ToString('o')
+            Start-Process -FilePath (Get-Command node.exe -ErrorAction Stop).Source -ArgumentList @(('"{0}"' -f $reopenScript), '--since', $restartSince, '--until', $reopenUntil) -WindowStyle Hidden | Out-Null
+            Write-Log 'RECOVERY: host_exit の自動復旧をバックグラウンドで起動'
         } finally {
             Disable-SleepInhibition
         }

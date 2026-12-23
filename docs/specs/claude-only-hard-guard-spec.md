@@ -40,7 +40,7 @@
 - 警告文の「または ~/.claude/cost-enforce-override」を「または user プロンプトに [CLAUDE-IMPL-OK]」に変更。
 
 ### 4. `tools/pretooluse-delegation-warn.mjs` / `tools/pretooluse-bash-delegation.mjs`
-- `cost-enforce.json` の mode と `cost-enforce-override` と `codexHardBlockBypass()` の判定を削除。対象（delegation-warn: substantial な Write/MultiEdit/Edit>400字のアプリ実装コード、bash-delegation: 6000字超の書き込みを伴うインラインプログラム）は常に deny。`implApproved(home, session_id)` のときだけ通し、additionalContext で「user 承認 [CLAUDE-IMPL-OK] により許可（期限 …）」と出す。
+- `cost-enforce.json` の mode と `cost-enforce-override` と `codexHardBlockBypass()` の判定を削除。対象（delegation-warn: substantial な Write/MultiEdit/Edit>400字のアプリ実装コード、bash-delegation: 900字以上の書き込みを伴うインラインプログラム）は常に deny。`implApproved(home, session_id)` のときだけ通し、additionalContext で「user 承認 [CLAUDE-IMPL-OK] により許可（期限 …）」と出す。
 - deny 理由（両方共通の末尾）: `Codex が上限中でも node tools/codex-do.mjs は deepseek/glm/gemini へ内蔵フォールバックする。全滅なら実装を止め、kim に費用見込みを提示し、kim がプロンプトに [CLAUDE-IMPL-OK] と書いたときだけ60分許可(§1.18、2026-10-17 kim 厳命)。`
 - 除外（memory/.claude/docs/tools/test 等のパス、コード拡張子判定）は現状維持。
 
@@ -49,7 +49,7 @@
 - `cost-enforce.json` の書き出し形は維持（他ツールが読む）。テストを更新。
 
 ### 6. `tools/model-agent-guard.mjs`
-- 既存の Fable 判定に加え: `tool_input.prompt` が実装依頼（`cost-routing-gate.mjs` の `IMPLEMENT` 正規表現を export して再利用）で、`subagent_type` が `Explore|Plan|claude-code-guide|biz-reader|statusline-setup` 以外、かつ `implApproved` でないとき deny。理由: `実装サブエージェントは禁止(§1.17)。node tools/codex-do.mjs --prompt-file <指示> --cwd <対象> へ。例外は user の [CLAUDE-IMPL-OK]`。
+- 既存の Fable 判定に加え: `tool_input.prompt` が実装依頼（`cost-routing-gate.mjs` の `IMPLEMENT` 正規表現を export して再利用）で、`subagent_type` が `Explore|Plan|claude-code-guide|biz-reader|statusline-setup|web-fetch` 以外、かつ `implApproved` でないとき deny。理由: `実装サブエージェントは禁止(§1.17)。node tools/codex-do.mjs --prompt-file <指示> --cwd <対象> へ。例外は user の [CLAUDE-IMPL-OK]`。`web-fetch` は WebFetch ツールだけを持つ読み取り専用エージェントのため許可。
 - `cost-routing-gate.mjs` から `IMPLEMENT` を `export const IMPLEMENT = ...` にする（既存の挙動は変えない）。
 
 ### 7. 登録と自己修復

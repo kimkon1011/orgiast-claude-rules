@@ -119,13 +119,44 @@ test('lock respects live/unknown owner and reclaims dead PID', t => {
 // chmod して再試行し、Windows ネイティブ git なら絶対パスのまま続行することを固定する。
 function worktreeFixture(t) {
   const home = temp(t), tree = path.join(home, '.claude', 'quota-sweep-repo');
-  const sharedPointer = path.join(home, '.claude', 'nightly-repo', '.git', 'worktrees', 'quota-sweep-repo');
+  const shared = path.join(home, '.claude', 'nightly-repo'), sharedPointer = path.join(shared, '.git', 'worktrees', 'quota-sweep-repo');
+  fs.mkdirSync(path.join(shared, '.git'), { recursive: true });
+  fs.writeFileSync(path.join(shared, '.git', 'HEAD'), 'ref: refs/heads/main\n');
   fs.mkdirSync(tree, { recursive: true });
   fs.writeFileSync(path.join(tree, '.git'), `gitdir: ${sharedPointer}\n`);
   const eperm = () => Object.assign(new Error('EPERM: operation not permitted, open'), { code: 'EPERM' });
   const run = (_exe, args) => args[0] === 'rev-parse' ? 'base' : '';
   return { home, tree, sharedPointer, eperm, run };
 }
+test('prepareTree は NUL 破損した shared HEAD を main ref の確認後に復元してから fetch する', t => {
+  const { home } = worktreeFixture(t), shared = path.join(home, '.claude', 'nightly-repo');
+  fs.mkdirSync(path.join(shared, '.git', 'refs', 'heads'), { recursive: true });
+  fs.writeFileSync(path.join(shared, '.git', 'HEAD'), Buffer.alloc(41));
+  fs.writeFileSync(path.join(shared, '.git', 'refs', 'heads', 'main'), `${'a'.repeat(40)}\n`);
+  const calls = [], logs = [];
+  prepareTree({ home, provider: 'codex', previous: null, log: text => logs.push(text), run: (_exe, args) => {
+    calls.push(args);
+    if (args[0] === 'rev-parse') return 'base';
+    return '';
+  } });
+  assert.equal(fs.readFileSync(path.join(shared, '.git', 'HEAD'), 'utf8'), 'ref: refs/heads/main\n');
+  assert.equal(calls[0][0], 'fetch');
+  assert.match(logs[0], /repaired invalid shared repository HEAD/);
+});
+test('prepareTree は local main が無ければ packed origin/main へ detached HEAD を復元する', t => {
+  const { home } = worktreeFixture(t), shared = path.join(home, '.claude', 'nightly-repo');
+  fs.mkdirSync(path.join(shared, '.git'), { recursive: true });
+  const head = path.join(shared, '.git', 'HEAD'); fs.writeFileSync(head, Buffer.alloc(41));
+  fs.writeFileSync(path.join(shared, '.git', 'packed-refs'), `${'b'.repeat(40)} refs/remotes/origin/main\n`);
+  prepareTree({ home, provider: 'codex', previous: null, run: (_exe, args) => args[0] === 'rev-parse' ? 'base' : '' });
+  assert.equal(fs.readFileSync(head, 'utf8'), `${'b'.repeat(40)}\n`);
+});
+test('prepareTree は main ref の裏付けがない壊れた shared HEAD を書き換えない', t => {
+  const { home } = worktreeFixture(t), shared = path.join(home, '.claude', 'nightly-repo');
+  const head = path.join(shared, '.git', 'HEAD'); fs.writeFileSync(head, Buffer.alloc(41));
+  assert.throws(() => prepareTree({ home, provider: 'codex', previous: null, run: () => assert.fail('fetch must not run') }), /no verified main ref/);
+  assert.deepEqual(fs.readFileSync(head), Buffer.alloc(41));
+});
 test('prepareTree は dirty を commit・push してから新ブランチへ進む', t => {
   const { home } = worktreeFixture(t); const calls = []; let statuses = 0;
   const run = (_exe, args) => {
@@ -241,6 +272,37 @@ test('prepareTree は追跡された .loop/ ファイルのローカル変更を
   assert.ok(resetIdx >= 0, '.loop/ ファイルを復元した');
   assert.ok(resetIdx < commands.findIndex(a => a[0] === 'checkout' && a[1] === '--detach' && a[2] === 'origin/main'),
     '.loop/ の復元はチェックアウトより前');
+});
+
+// 2026-11-29: quota-sweep-repo がスタンドアロン clone（.git がディレクトリ）の場合、
+// prepareTree はそれを検出して削除し worktree を作り直す。これにより git-status-128 3件連続の再発を防止する。
+test('prepareTree は .git がディレクトリのスタンドアロン clone を削除して worktree を作り直す', t => {
+  const { home, sharedPointer } = worktreeFixture(t);
+  const tree = path.join(home, '.claude', 'quota-sweep-repo');
+  // .git をファイル（ポインタ）ではなくディレクトリにする
+  fs.rmSync(path.join(tree, '.git'));
+  fs.mkdirSync(path.join(tree, '.git'));
+  fs.writeFileSync(path.join(tree, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  let recreated = false;
+  const run = (_exe, args) => {
+    if (args[0] === 'worktree' && args[1] === 'add') {
+      // prepareTree が削除した tree ディレクトリを再作成
+      fs.mkdirSync(tree, { recursive: true });
+      fs.writeFileSync(path.join(tree, '.git'), `gitdir: ${sharedPointer}\n`);
+      recreated = true;
+      return '';
+    }
+    if (args[0] === 'status' && args[1] === '--porcelain') return '';
+    if (args[0] === 'rev-parse') return 'base';
+    return '';
+  };
+  const logs = [];
+  assert.doesNotThrow(() => prepareTree({ home, provider: 'codex', run, previous: null, log: text => logs.push(text) }));
+  assert.ok(recreated, 'worktree が作り直された');
+  const pointer = readWorktreePointer(path.join(tree, '.git'));
+  assert.ok(pointer, 'recreated worktree has valid pointer');
+  const hasLog = logs.some(l => l.includes('not a valid worktree'));
+  assert.ok(hasLog, 'invalid worktree detection was logged');
 });
 function context(t, child) {
   const home = temp(t), tree = path.join(home, 'tree'); fs.mkdirSync(path.join(home, '.claude')); fs.mkdirSync(tree);
@@ -525,6 +587,34 @@ test('live reset timestamp millisecond jitter does not stop an eligible tick', a
   ctx.windows = async () => windows.map(w => ({ ...w, resetsAt: w.resetsAt + 971 }));
   await runSweep(decision, ctx);
   assert.equal(calls, 2); assert.equal(ctx.state.lastRun.claude[decision.resetsAt].outcome, 'final');
+});
+
+test('Codex primary の resets_at が 5.6 分動いても同じ窓として実行を続ける', async t => {
+  let calls = 0; const ctx = context(t, async () => { calls++; return { code: 0, stdout: JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'FINAL' } }) }; });
+  const codexDecision = { provider: 'codex', window: 'primary', windowMinutes: 300, usedPercent: 70, resetsAt: now + 60 * minute, deadline: now + 57 * minute };
+  ctx.windows = async () => [{ provider: 'codex', window: 'primary', windowMinutes: 300, usedPercent: 70, resetsAt: codexDecision.resetsAt + 5.6 * minute }];
+  await runSweep(codexDecision, ctx);
+  assert.equal(calls, 2);
+  assert.equal(ctx.state.lastRun.codex[codexDecision.resetsAt].outcome, 'final');
+});
+
+test('Codex primary の resets_at が 30 分動いたら別窓として停止する', async t => {
+  let calls = 0; const ctx = context(t, async () => { calls++; return { code: 0, stdout: '' }; });
+  const codexDecision = { provider: 'codex', window: 'primary', windowMinutes: 300, usedPercent: 70, resetsAt: now + 60 * minute, deadline: now + 57 * minute };
+  ctx.windows = async () => [{ provider: 'codex', window: 'primary', windowMinutes: 300, usedPercent: 70, resetsAt: codexDecision.resetsAt + 30 * minute }];
+  await runSweep(codexDecision, ctx);
+  assert.equal(calls, 0);
+  assert.equal(ctx.state.lastRun.codex[codexDecision.resetsAt].outcome, 'deadline');
+  assert.match(ctx.state.lastRun.codex[codexDecision.resetsAt].reason, /利用窓が切り替わった/);
+});
+
+test('Claude 5h の resets_at が 5 分動いたら従来どおり別窓として停止する', async t => {
+  let calls = 0; const ctx = context(t, async () => { calls++; return { code: 0, stdout: '' }; });
+  ctx.windows = async () => windows.map(w => w.window === '5h' ? { ...w, resetsAt: w.resetsAt + 5 * minute } : w);
+  await runSweep(decision, ctx);
+  assert.equal(calls, 0);
+  assert.equal(ctx.state.lastRun.claude[decision.resetsAt].outcome, 'deadline');
+  assert.match(ctx.state.lastRun.claude[decision.resetsAt].reason, /利用窓が切り替わった/);
 });
 
 test('external rescue branch switch stops ticks and never pushes the wrong ref', async t => {
@@ -822,10 +912,34 @@ test('createPullRequestViaApi は既存 PR を検出して再利用する', asyn
   assert.ok(logs.some(msg => /existing PR/.test(msg)));
   assert.equal(commands.filter(c => c[1] === 'remote').length, 1);
 });
+test('gh が exit 4（未認証）のときも GitHub API にフォールバックする（gh-pr-4 回帰防止）', async t => {
+  const home = temp(t), tree = path.join(home, 'tree');
+  fs.mkdirSync(tree, { recursive: true });
+  const logs = [], commands = [];
+  const run = (exe, args) => {
+    if (exe === 'gh') throw new Error('gh pr: To get started with GitHub CLI, please run: gh auth login (exit 4, timeout 60000ms)');
+    commands.push([exe, ...args]);
+    if (exe === 'git' && args[1] === 'get-url') return 'https://github.com/example/repo.git';
+    return '';
+  };
+  let fetchCalls = 0;
+  const fetchImpl = async (url, init) => {
+    fetchCalls++;
+    if (url.includes('pulls?head=')) return { ok: true, json: async () => [] };
+    if (init?.method === 'POST' && url.includes('/pulls')) return { ok: true, json: async () => ({ html_url: 'https://github.com/example/repo/pull/api-exit4' }) };
+    return { ok: false, status: 404, text: async () => 'not found' };
+  };
+  const spawnImpl = () => ({ status: 0, stdout: 'password=gho_test_exit4_token\n' });
+  const result = await createPullRequest({ home: os.tmpdir(), run, tree, branch: 'quota-sweep/gh-exit4', log: msg => logs.push(msg), spawnImpl, fetchImpl });
+  assert.equal(result, 'https://github.com/example/repo/pull/api-exit4');
+  assert.ok(logs.some(msg => /not authenticated/.test(msg)), 'fallback log mentions auth');
+  assert.equal(fetchCalls, 2, 'PR list + create via API');
+});
 test('relative pointer is not rewritten', t => {
   const home = temp(t), tree = path.join(home, '.claude/quota-sweep-repo'); fs.mkdirSync(tree, { recursive: true });
   prepareTree({ home, provider: 'claude', run: (_exe, args) => args[0] === 'status' ? '' : 'base', io: {
-    readFile: () => 'gitdir: ../nightly-repo/.git/worktrees/sweep\n', writeFile: () => assert.fail('rewrote relative pointer')
+    readFile: file => path.basename(file) === 'HEAD' ? 'ref: refs/heads/main\n' : 'gitdir: ../nightly-repo/.git/worktrees/sweep\n',
+    writeFile: () => assert.fail('rewrote relative pointer')
   } });
 });
 const rateLimited = (retryAfter) => ({ ok: false, status: 429, headers: { get: k => (k === 'retry-after' ? retryAfter : null) } });

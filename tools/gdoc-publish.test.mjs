@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { renderDocument, buildRequests, verifyReadBack, publishDocument, parseArgs, main, DEFAULT_FOLDER } from './gdoc-publish.mjs';
+import { renderDocument, buildRequests, verifyReadBack, publishDocument, parseArgs, main, DEFAULT_FOLDER, containsSecret } from './gdoc-publish.mjs';
 import { renderHtml } from './gdoc-publish.mjs';
 
 function fallbackApi({ error = '403 SERVICE_DISABLED', exported = '題名\n設定\n', failDrive = false, existing } = {}) {
@@ -66,13 +66,13 @@ function document(text, links = []) {
   return { documentId: 'doc-id', revisionId: 'rev-1', tabs: [{ tabProperties: { tabId: 't.0' }, documentTab: { body: { content: [{ endIndex: 1, sectionBreak: {} }, { startIndex: 1, endIndex: text.length + 1, paragraph: { elements } }] } } }] };
 }
 
-function mockApi(rendered, { existing = document('古い本文\n'), missingLinks = false, failBatch = false } = {}) {
+function mockApi(rendered, { existing = document('古い本文\n'), missingLinks = false, failBatch = false, permissions } = {}) {
   const calls = [];
   let reads = 0;
   return {
     calls,
     ensure: async () => {},
-    getToken: async options => { assert.deepEqual(options, { impersonate: 'kim@orgiast.jp' }); return 'mock-token'; },
+    getToken: async () => 'mock-token',
     api: async (token, url, options) => {
       assert.equal(token, 'mock-token');
       const body = options.body ? JSON.parse(options.body) : undefined;
@@ -85,6 +85,7 @@ function mockApi(rendered, { existing = document('古い本文\n'), missingLinks
         if (failBatch) throw new Error('400 revision conflict');
         value = {};
       } else if (url.includes('fields=parents')) value = { parents: ['old-folder'] };
+      else if (url.includes('/permissions?')) value = { permissions: permissions ?? [{ id: 'p1', role: 'owner' }] };
       else if (options.method === 'PATCH') value = { id: 'doc-id' };
       else throw new Error(`Unexpected API request ${url}`);
       return new Response(JSON.stringify(value));
@@ -237,4 +238,148 @@ test('--share shares the created document and records recipients using the same 
   const rows = readFileSync(join(home, '.claude/share-ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.deepEqual(rows.map(r => r.fileId), ['doc-id', 'doc-id', 'doc-id']);
   assert.equal(output.length, 3);
+});
+
+test('containsSecret は正例6種と負例を正しく判定する', () => {
+  // 正例6種
+  assert.equal(containsSecret('MY_API_KEY=12345678'), true);
+  assert.equal(containsSecret('-----BEGIN RSA PRIVATE KEY-----'), true);
+  assert.equal(containsSecret('sk-12345678901234567890'), true);
+  assert.equal(containsSecret('ghp_12345678901234567890'), true);
+  assert.equal(containsSecret('xoxb-1234567890'), true);
+  assert.equal(containsSecret('AIzaSy1234567890123456789012345678'), true);
+
+  // 負例
+  assert.equal(containsSecret('TOKEN の説明'), false);
+  assert.equal(containsSecret('TOKEN=short'), false);
+  assert.equal(containsSecret('本文テキスト'), false);
+});
+
+test('秘密ありかつ --private なしは Drive 呼び出しゼロで exit 3 となる', async () => {
+  const calls = [];
+  const mock = {
+    getToken: async () => 'mock-token',
+    api: async (_token, url) => { calls.push(url); return new Response('{}'); },
+    ensure: async () => {},
+  };
+  const source = 'MY_API_KEY=12345678';
+  await assert.rejects(
+    publishDocument({ title: '秘密文書', source, authuser: 'kim@orgiast.jp' }, mock),
+    err => {
+      assert.equal(err.exitCode, 3);
+      assert.match(err.message, /秘密らしい行を含むため共有フォルダに置けません/);
+      return true;
+    }
+  );
+  assert.equal(calls.length, 0);
+
+  const dir = mkdtempSync(join(tmpdir(), 'gdoc-secret-'));
+  try {
+    const file = join(dir, 'secret.md');
+    writeFileSync(file, source);
+    const errs = [];
+    const code = await main(['--authuser', 'kim@orgiast.jp', '--title', '秘密文書', '--file', file], {
+      ...mock, stderr: msg => errs.push(msg),
+    });
+    assert.equal(code, 3);
+    assert.match(errs.join('\n'), /秘密らしい行を含むため共有フォルダに置けません/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--private と --share 併用で exit 2 となる', async () => {
+  assert.throws(
+    () => parseArgs(['--title', '題名', '--file', 'file.md', '--private', '--share', 'user@example.com']),
+    err => {
+      assert.equal(err.exitCode, 2);
+      assert.match(err.message, /--private と --share は併用できません/);
+      return true;
+    }
+  );
+
+  const dir = mkdtempSync(join(tmpdir(), 'gdoc-private-share-'));
+  try {
+    const file = join(dir, 'doc.md');
+    writeFileSync(file, '本文');
+    const errs = [];
+    const code = await main(['--authuser', 'kim@orgiast.jp', '--title', '題名', '--file', file, '--private', '--share', 'user@example.com'], {
+      stderr: msg => errs.push(msg),
+    });
+    assert.equal(code, 2);
+    assert.match(errs.join('\n'), /--private と --share は併用できません/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('GWS proxy unsupported Google endpoint triggers Drive conversion fallback', async () => {
+  const mock = fallbackApi({ error: 'GWS proxy: unsupported Google endpoint' });
+  const result = await publishDocument({ title: '題名', source: '# 題名\n[設定](https://example.test/?a=1&b=2)', authuser: 'kim@orgiast.jp' }, mock);
+  assert.equal(result.id, 'converted');
+  assert.equal(result.verification, 'drive-text-export');
+  const upload = mock.calls.find(c => c.url.includes('/upload/'));
+  assert.equal(upload.method, 'POST');
+  assert.match(upload.body, /text\/html/);
+  assert.match(upload.body, /<a href="https:\/\/example.test\/\?a=1&amp;b=2">設定<\/a>/);
+  assert.match(upload.body, /application\/vnd.google-apps.document/);
+  assert.deepEqual(mock.grants, ['converted']);
+  assert.equal(mock.warnings.length, 1);
+  assert.ok(mock.calls.at(-1).url.includes('/export?'));
+});
+
+test('keyless: ensureKimEditor receives actingUser=seisaku-team@orgiast.jp', async t => {
+  const prev = process.env.GOOGLE_IMPERSONATE;
+  process.env.GOOGLE_IMPERSONATE = 'seisaku-team@orgiast.jp';
+  t.after(() => {
+    if (prev === undefined) delete process.env.GOOGLE_IMPERSONATE;
+    else process.env.GOOGLE_IMPERSONATE = prev;
+  });
+  const source = '本文';
+  const rendered = renderDocument(source);
+  const mock = mockApi(rendered, { existing: document('\n') });
+  const captured = [];
+  mock.getToken = async () => 'mock-token';
+  mock.ensure = async (id, opts) => { captured.push({ id, actingUser: opts.actingUser }); };
+  await publishDocument({ authuser: 'reader@example.com', title: '題名', source }, mock);
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].actingUser, 'seisaku-team@orgiast.jp');
+  assert.equal(captured[0].id, 'doc-id');
+});
+
+test('--private 読み戻しで owner 以外があれば exit 4 となる', async () => {
+  const source = '本文';
+  const rendered = renderDocument(source);
+  const mockWithSharedPerms = mockApi(rendered, {
+    permissions: [
+      { id: 'p1', role: 'owner' },
+      { id: 'p2', role: 'reader' },
+    ],
+  });
+
+  await assert.rejects(
+    publishDocument({ title: '非公開', source, authuser: 'kim@orgiast.jp', private: true }, mockWithSharedPerms),
+    err => {
+      assert.equal(err.exitCode, 4);
+      assert.match(err.message, /owner 以外の権限が存在します/);
+      return true;
+    }
+  );
+
+  const mockOwnerOnly = mockApi(rendered, {
+    permissions: [{ id: 'p1', role: 'owner' }],
+  });
+  const dir = mkdtempSync(join(tmpdir(), 'gdoc-private-ok-'));
+  try {
+    const file = join(dir, 'doc.md');
+    writeFileSync(file, source);
+    const errs = [], outs = [];
+    const code = await main(['--authuser', 'kim@orgiast.jp', '--title', '非公開', '--file', file, '--private'], {
+      ...mockOwnerOnly, stdout: msg => outs.push(msg), stderr: msg => errs.push(msg),
+    });
+    assert.equal(code, 0);
+    assert.match(errs.join('\n'), /read-back: 共有先は owner のみ/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

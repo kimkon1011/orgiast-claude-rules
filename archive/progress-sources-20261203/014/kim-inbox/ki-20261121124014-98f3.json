@@ -1,0 +1,23 @@
+{
+  "id": "ki-20261121124014-98f3",
+  "createdAt": "2026-11-21T12:40:14.122Z",
+  "count": 1,
+  "lastSeenAt": "2026-11-21T12:40:14.122Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-21T12:40:14.122Z",
+  "kind": "info",
+  "source": "",
+  "from": "014DELL",
+  "text": "打ち手3（ブース粗利率30%ルール）の途中経過: freee 支出7,103件の読み取りに成功し、案件コード16件分の原価と照合できる状態になりました。Codex が案件単位の粗利表を作り直しています（00:00 JST ごろ完了予定）。表ができたらルール案 Doc を作り、承認の1問を番号で答える形で届けます。今は kim の作業はありません。",
+  "status": "seen",
+  "shownSessions": [
+    "d78447f8-d282-4313-8407-a81adb362749"
+  ],
+  "shownCount": 1,
+  "lastShownAt": "2026-11-26T01:57:00.836Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

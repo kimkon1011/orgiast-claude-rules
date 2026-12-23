@@ -16,6 +16,7 @@ import {
   childEnv,
   KEPT_CLAUDE_ENV,
   launchNextSession,
+  loadClaudeExeHelpers,
   parseHandoffCwd,
   parseHandoffModel,
   pickAccountEmail,
@@ -34,9 +35,18 @@ import {
   runHeadlessNextSession,
   sanitizeEnv,
   shouldLaunch,
+  DEFAULT_MAX_CLAUDE_PROCESSES,
   shouldInstallBundledVsix,
   trustKeyVariants,
 } from './next-session-launch.mjs';
+
+test('旧 claude-exe に export が無くても起動モジュール全体は落ちない', async () => {
+  const warnings = [];
+  const helpers = await loadClaudeExeHelpers(async () => ({ sanitizeClaudeSupervisorEnv() {} }), (line) => warnings.push(line));
+  assert.equal(helpers.findClaudeInVersionedDir('unused', {}), null);
+  assert.deepEqual(helpers.sanitizeClaudeSupervisorEnv({ MCP_TEST: 'x', PATH: 'ok' }), { PATH: 'ok' });
+  assert.match(warnings[0], /実体探索だけスキップ/);
+});
 
 test('cwd は不在の先頭候補を記録し、次の実在候補で探索を止める', () => {
   const checked = [];
@@ -313,6 +323,7 @@ function fakeIo(overrides = {}) {
     io: {
       env: { CLAUDE_CLI_PATH: claude },
       countClaudeProcesses: () => null,
+      concurrencyOptions: { platform: 'win32', list: () => [] },
       homedir: () => home,
       exists: (file) => file === claude || file === 'C:\\work',
       readdir: () => [],
@@ -399,7 +410,7 @@ test('inline dry-run は spawn も予約も state 更新もしない', async () 
   assert.equal(calls.spawn.length, 0);
   assert.equal(calls.writes.length, 0);
   assert.equal(armed, 0);
-  assert.deepEqual(JSON.parse(calls.logs[0]), { route: 'inline', cwd: 'C:\\work', sessionId: 'probe' });
+  assert.deepEqual(JSON.parse(calls.logs.find(line => line.startsWith('{'))), { route: 'inline', cwd: 'C:\\work', sessionId: 'probe' });
 });
 
 test('起動成功時に detached spawn し state を tmp から原子的に更新する', async () => {
@@ -527,7 +538,8 @@ test('dry-run は plan だけを出して spawn しない', async () => {
   assert.equal(await launchNextSession(['--target', 'terminal', '--dry-run'], io), 0);
   assert.equal(calls.spawn.length, 0);
   assert.equal(calls.writes.length, 0);
-  const output = JSON.parse(calls.logs[0]);
+  assert.match(calls.logs.join('\n'), /claude\.exe が .* 個/);
+  const output = JSON.parse(calls.logs.find(line => line.startsWith('{')));
   assert.equal(output.cwd, 'C:\\work');
   assert.equal(output.account, '');
   assert.equal(output.configDir, path.join('/fake/home', '.claude'));
@@ -656,7 +668,8 @@ test('VSCode dry-run は route と手順だけを出して spawn しない', asy
   const { io, calls } = fakeIo({ env: { VSCODE_CLI_PATH: codeCli }, exists: (file) => file === codeCli || file === 'C:\\work' });
   assert.equal(await launchNextSession(['--target', 'vscode', '--dry-run'], io), 0);
   assert.equal(calls.spawn.length, 0);
-  const output = JSON.parse(calls.logs[0]);
+  assert.match(calls.logs.join('\n'), /claude\.exe が .* 個/);
+  const output = JSON.parse(calls.logs.find(line => line.startsWith('{')));
   assert.equal(output.route, 'vscode');
   assert.equal(output.account, '');
   assert.equal(output.configDir, path.join('/fake/home', '.claude'));
@@ -1152,8 +1165,8 @@ test('headless は glm 失敗後に deepseek の代替レーンで成功する',
 });
 
 
-test('注入したプロセス数が 12 なら起動をスキップし過負荷をログに出す', async () => {
-  const { io, calls } = fakeIo({ countClaudeProcesses: () => 12 });
+test('注入したプロセス数が 5 なら起動をスキップし過負荷をログに出す', async () => {
+  const { io, calls } = fakeIo({ countClaudeProcesses: () => 5 });
   assert.equal(await launchNextSession(['--target', 'terminal'], io), 0);
   assert.equal(calls.spawn.length, 0);
   assert.match(calls.logs.join('\n'), /スキップ:.*過負荷/);
@@ -1161,12 +1174,14 @@ test('注入したプロセス数が 12 なら起動をスキップし過負荷�
 
 test('過負荷ガードは上限・環境設定・force・取得不能を扱う', () => {
   const base = { state: {}, now: Date.now(), env: {}, force: false, pendingTab: false };
-  const blocked = shouldLaunch({ ...base, claudeProcesses: 12 });
+  assert.equal(DEFAULT_MAX_CLAUDE_PROCESSES, 5);
+  const blocked = shouldLaunch({ ...base, claudeProcesses: 5 });
   assert.equal(blocked.ok, false);
-  assert.match(blocked.reason, /過負荷/);
-  assert.equal(shouldLaunch({ ...base, claudeProcesses: 11 }).ok, true);
-  assert.equal(shouldLaunch({ ...base, claudeProcesses: 12, force: true }).ok, true);
-  assert.equal(shouldLaunch({ ...base, claudeProcesses: 12, env: { ORGIAST_NEXT_SESSION_MAX_CLAUDE: '20' } }).ok, true);
+  assert.match(blocked.reason, /上限 5/);
+  assert.equal(shouldLaunch({ ...base, claudeProcesses: 4 }).ok, true);
+  assert.equal(shouldLaunch({ ...base, claudeProcesses: 5, force: true }).ok, true);
+  assert.equal(shouldLaunch({ ...base, claudeProcesses: 5, env: { ORGIAST_NEXT_SESSION_MAX_CLAUDE: '20' } }).ok, true);
+  assert.equal(shouldLaunch({ ...base, claudeProcesses: 20, env: { ORGIAST_NEXT_SESSION_MAX_CLAUDE: '20' } }).ok, false);
   assert.equal(shouldLaunch({ ...base, claudeProcesses: null }).ok, true);
 });
 
@@ -1184,4 +1199,95 @@ test('tasklist CSV の Claude 行を数え、実行失敗なら null を返す',
   assert.equal(countClaudeProcesses(fakeExec), 3);
   assert.equal(countClaudeProcesses(() => { throw new Error('tasklist failed'); }), null);
   if (process.platform !== 'win32') assert.equal(countClaudeProcesses(), null);
+});
+
+test('countClaudeProcesses は PowerShell の出力から Claude デスクトップアプリ (11本) を除外して CLI (8本) だけを数える', () => {
+  const desktopProcs = [
+    'C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=crashpad-handler',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=gpu-process',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=network.mojom.NetworkService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=renderer --user-data-dir="C:\\Users\\uers\\AppData\\Roaming\\Claude"',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=renderer --app-user-model-id=Claude_pzs8sxrjxfjjc!Claude',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=node.mojom.NodeService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=node.mojom.NodeService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=node.mojom.NodeService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=audio.mojom.AudioService',
+    '"C:\\Program Files\\WindowsApps\\Claude_5.1231.2.0_x64__pzs8sxrjxfjjc\\app\\claude.exe" --type=utility --utility-sub-type=video_capture.mojom.VideoCaptureService',
+  ];
+  const cliProcs = [
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --output-format stream-json',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --output-format stream-json --verbose',
+    'C:\\Users\\uers\\AppData\\Roaming\\Claude\\claude-code\\2.1.321\\d020ce1b5d30\\claude.exe --resume 1234',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --resume aaed1ee2',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --resume fe31e35e',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --resume c6a31e7c',
+    'c:\\Users\\uers\\.vscode\\extensions\\anthropic.claude-code-2.1.319-win32-x64\\resources\\native-binary\\claude.exe --resume 5b1c3cb7',
+    'C:\\Users\\uers\\.local\\bin\\claude.exe agents --json',
+  ];
+  const psOutput = JSON.stringify([...desktopProcs, ...cliProcs].map(CommandLine => ({ Name: 'claude.exe', CommandLine })));
+
+  const fakeExec = (command, args) => {
+    if (command === 'powershell.exe') return psOutput;
+    throw new Error('unexpected command');
+  };
+
+  assert.equal(countClaudeProcesses(fakeExec), 8);
+});
+
+
+test('countClaudeProcesses counts inaccessible CLI metadata and filters executable-only desktop paths', () => {
+  const rows = [
+    { Name: 'claude.exe', ExecutablePath: 'C:/Program Files/WindowsApps/Claude_5/app/claude.exe', CommandLine: null },
+    { Name: 'claude.exe', ExecutablePath: 'C:/Users/x/AppData/Local/AnthropicClaude/app/claude.exe', CommandLine: null },
+    { Name: 'claude.exe', ExecutablePath: null, CommandLine: null },
+    { Name: 'claude.exe', ExecutablePath: 'C:/Users/x/AppData/Roaming/Claude/claude-code/1/hash/claude.exe', CommandLine: null },
+  ];
+  assert.equal(countClaudeProcesses(() => JSON.stringify(rows)), 2);
+  assert.equal(countClaudeProcesses(command => { assert.equal(command, 'powershell.exe'); return '[]'; }), 0);
+});
+
+test('concurrency cap preserves the handoff for each new-process route, even with --force-launch', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'next-session-cap-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const claude = path.join(home, '.claude');
+  fs.mkdirSync(claude);
+  const handoff = path.join(claude, 'next-session.md');
+  fs.writeFileSync(handoff, '# Next');
+  for (const route of ['vscode', 'vscode-ext', 'terminal']) {
+    const logs = [];
+    await launchNextSession(['--target', route, '--force-launch'], {
+      env: {}, homedir: home, countClaudeProcesses: () => 0,
+      log: line => logs.push(line), spawn() { assert.fail('spawn at capacity'); },
+      concurrencyOptions: { platform: 'win32', list: () => Array.from({ length: 25 }, (_, index) => ({
+        Name: 'claude.exe', ProcessId: index + 100, CommandLine: 'claude.exe --resume=id',
+      })) },
+    });
+    assert.ok(logs.some(line => line.includes('session_concurrency_cap count=25 limit=20')), route);
+    assert.equal(fs.readFileSync(handoff, 'utf8'), '# Next');
+    assert.equal(fs.existsSync(path.join(claude, 'next-session-launch.json')), false);
+  }
+});
+
+test('headless runs in print mode without checking interactive session capacity', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'next-session-headless-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const claude = path.join(home, '.claude');
+  fs.mkdirSync(claude);
+  fs.writeFileSync(path.join(claude, 'next-session.md'), '# Next');
+  const { calls, spawnImpl } = headlessSpawnRecorder([0]);
+  let capacityChecks = 0;
+  await launchNextSession(['--target', 'headless'], {
+    env: { ORGIAST_AUTO_SESSION_EXECUTOR: 'claude' }, homedir: home,
+    countClaudeProcesses: () => 0, log() {}, spawn: spawnImpl,
+    checkSessionConcurrency() {
+      capacityChecks++;
+      return { ok: false, reason: 'session_concurrency_cap', count: 20, limit: 20 };
+    },
+  });
+  assert.equal(capacityChecks, 0);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].args.includes('-p'));
+  const state = JSON.parse(fs.readFileSync(path.join(claude, 'next-session-launch.json'), 'utf8'));
+  assert.equal(state.lastHeadless.status, 'success');
 });

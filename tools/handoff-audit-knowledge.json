@@ -298,5 +298,149 @@
     "route": "ループ・自動進行の報告で、外部システム（GitHub の PR/CI/マージ状態、Drive のファイル、Vercel の本番、Gmail 等）の状態を、自分側のログや記憶だけで「完了した／無い／マージ済み」と断定しない。報告前に当ターンで直接照会して読み戻す。GitHub は `gh pr view <番号> -R <owner/repo> --json state,mergedAt,mergeCommit,statusCheckRollup`、`gh pr checks <番号> -R <owner/repo>`、`gh run list -R <owner/repo> --limit 10 --json status,conclusion,headSha,name`、任意の API は `gh api repos/<owner>/<repo>/<path>`。Drive は DWD（kim impersonate / drive スコープ）で files.get / files.list の実応答を読む。Vercel は `vercel inspect <url>` で Ready を確認する。コミットの取込判定は squash マージで is-ancestor が偽になるため `node tools/commit-landed.mjs <sha>` を使う。照会に失敗した項目は実際のエラー本文を貼り「未確認」と書き、確率付きの否定や「user が確認して」への丸投げをしない。報告は「要素 × 照会コマンド × 実データ」の表にし、状態が変わるまで待つだけの項目も最後に再照会した結果を載せる。",
     "confidence": "high",
     "source": "handoff-audit-nightly:8ccfb76e6a69329b0f49d1810e9006178f22fbd0ff1bd4a6b6b1b2747be19211 / 2026-11-06 tool-name-route レビューで route（`gh api`）を手順文へ書き直して採用 / 組織指示「外部状態は直接照会だけで判定し、未照会は未確認と書く」と commit-landed.mjs の運用に整合"
+  },
+  {
+    "pattern": "外部状態の断定は直接API照会で根拠を示す",
+    "route": "完了報告の検証表の「確かめ方」欄や本文で外部状態を断定するときは、その当ターンで直接照会した実応答を根拠に書く。①Google スプレッドシートのタブ・設定の読み戻しは、DWD（kim impersonate / drive スコープ）か SA 直 JWT（`aujust-sales-automation/.gcp/sheets-sa.json`、scope=`https://www.googleapis.com/auth/spreadsheets.readonly`）で Sheets API を直接叩いて行い、`GET /v4/spreadsheets/{id}?fields=properties.title,sheets.properties`（タブ名/gid/行列数）と `GET /v4/spreadsheets/{id}/values/{tab}!A1:BZ400`（全行）の実応答を確認してから「読み戻した」と書く（詳細は knowledge entry「Google スプレッドシートの書き込み結果検証」の検証4点）。SA 鍵の無い PC（DESKTOP-PPD5V8I 等）では exit 2 で終わるため、対象シートを呼べた実測が無いまま「読み戻し」と書かない。②keyserve の登録有無（「このPCが未登録」等）は断定せず、`node tools/keyserve-status.mjs --json`（読み取り専用・認証経路/HTTP status/配布ファイル一覧を出力）で直接照会し、照会できない場合や status 非2xx は実際の error 本文を添えて「未確認」と書く。照会していない不在・未登録を確率付きで否定しない。実例: 2026-11-05 session 2415dbb8 は「Sheets API でタブ・設定を読み戻し」（対象シート呼び出しの実測なし）と「フォームのリンク先URLは keyserve から取得できず（このPCが未登録）」（keyserve 未照会）を断定し rule 4 で検出された。",
+    "confidence": "high",
+    "source": "handoff-audit-candidates.jsonl tool-name-route（route=Sheets API）: 7ef2fd3f94f75a307f8d76af10d9b681cb79018cf0d06ea21a515d13f033728a / 2026-11-07 route を手順文へ書き直して採用。追記（2026-11-19 handoff-audit:#9afe1d34）: 2026-11-16 session 8b90fb50 で同一パターン（明細CSVのマスター取り込み「済み」を Sheets API 直接照会せず手動確認に回した）を再検出。手順文は既存の記述でカバーされるため route の修正不要"
+  },
+  {
+    "pattern": "作業完了報告・状態確認",
+    "route": "完了報告や状態確認は、外部システムの直接照会で行う。報告前に当ターンで freee API / Supabase / アプリ管理 API 等を実叩きし、その実応答を根拠に「登録された」「反映された」と書く。Drive MCP はファイル操作ツールであって完了確認の正本ではない。具体的な照会先は対象システムごとに変わる: (1) freee への登録完了は `GET /api/v1/deals/{id}` で deals の存在・内容を read-back する。(2) アプリの状態確認は管理 API（keiri-hub の `/api/...` 等）を叩く。(3) GitHub PR のマージ状態は `gh pr view` の mergedAt で確認する。(4) Vercel デプロ���完了は `vercel inspect <url>` で Ready を確認する。照会に失敗した項目は実際のエラー本文を貼り、確率付きの否定や「たぶん大丈夫」「user が確認して」への丸投げをしない。Drive MCP でのファイル存在確認だけでは外部システムへの反映完了の証拠にならない。codex-do.mjs では完了確認を代替できない。",
+    "confidence": "high",
+    "source": "handoff-audit-candidates.jsonl tool-name-route（route=Drive MCP）: 6177d2b5791b04eb366ac768c2ebcc9b4220df1f7a584cc4dd01b35a42ced92f / 2026-11-13 route を手順文へ書き直して採用"
+  },
+  {
+    "pattern": "公開価格の改定判断を kim に投げる",
+    "route": "価格変更の可否は rule 3（OAuth/支払い/アカウント/物理作業）の4理由に該当しない。kim に選択を投げず Claude が決定し、変更実装・反映・読み戻しまで当ターンで完了する。経営判断として明確な選択肢（複数パターンの金額と影響範囲）を示して kim に委ねる必要がある場合も、判断項目を1つに絞り、根拠となるデータを併記した上で依頼する。codex-do.mjs では価格改定の判断を代替できない。",
+    "confidence": "medium",
+    "source": "2026-11-02 手動補完（元: codex-do.mjs 道具名のみ→手順文に書換）"
+  },
+  {
+    "pattern": "セッション終了時のタブ起動・タブ閉じを kim に頼む",
+    "route": "セッション終了時のタブ起動は close-session.mjs / auto-session 再入の仕組みで自動化する。kim にタブ操作・Enter を頼まない。タブを閉じる操作は OS 操作であり Claude が自動化できないが、閉じる必要が本当にあるかを再判定する（/clear で代替できる場合がある）。やむを得ず kim に依頼する場合も、閉じるタブの種類（ブラウザ/VSCode のどちらか・セッションID）と成功の見え方を明記する。codex-do.mjs ではこのOS操作を代替できない。",
+    "confidence": "medium",
+    "source": "2026-11-02 手動補完（元: codex-do.mjs 道具名のみ→手順文に書換）"
+  },
+  {
+    "pattern": "ループ契約の保存と起動をClaude側で行う",
+    "route": "ループ契約（ScheduleWakeup / CronCreate）の保存と起動は Claude 側のツールで直接行う。codex-do.mjs は契約の保存・起動に関与しない。正しい経路: (a) 動的ループ（ScheduleWakeup）で delaySeconds と prompt を指定して wakeup を予約する。(b) 定期ループは CronCreate で cron 式と prompt を指定する。(c) 永続化が必要なら durable:true を指定して .claude/scheduled_tasks.json に保存する。(d) ループ契約の保存先が .claude/loop-contracts/ 等の別経路なら、codex-do.mjs ではなく直接ファイル書き込みで行う。codex-do.mjs は実装委譲用であってループ契約の管理ツールではない。",
+    "confidence": "medium",
+    "source": "2026-11-11 handoff-audit-candidates tool-name-route レビュー（元: codex-do.mjs 道具名のみ→手順文に書換）"
+  },
+  {
+    "pattern": "他AIレーン修復を hook 拒否で断念する",
+    "route": "他AIレーンの修復は hook 拒否で断念せず、別経路を試す。①`node tools/lane-doctor.mjs --probe` で全レーンの生存確認を行う（読み取り専用）。②特定のレーンが 429/usage_limit なら quota_wait として記録し、別の安いレーンへ切り替える。③codex が起動しない場合は内蔵フォールバック（Gemini/DeepSeek/Groq）を試す。④`node tools/lane-repair-log.mjs --lane <名> --tried \"<試行>\" --result fixed|unfixable` で記録し、応答に [LANE-REPAIR] を書く。⑤すべての経路を試しても不可なら「未確認」と書き、応答に [LANE-REPAIR] unfixable と実際のエラーを添えて kim に修復を依頼する。codex-do.mjs は修復の補助ツール（実装委譲）であり、断念の理由や修復そのものの代替にならない。",
+    "confidence": "medium",
+    "source": "2026-11-11 handoff-audit-candidates tool-name-route レビュー（元: codex-do.mjs 道具名のみ→手順文に書換）"
+  },
+  {
+    "pattern": "社外・顧客宛チラシ案の選択と送信",
+    "route": "社外・顧客宛のチラシ案はチャットに完成形（複数案ある場合は比較表）を表示して kim の承認を得る（feedback-confirm-before-external-send）。承認後は Claude が送信まで実行する: メール送信は `node tools/gmail-draft.mjs --to <addr> --subject <件名> --body-file <本文.txt> --attach <PDF>` で seisaku-team@orgiast.jp の下書きを作り、`node tools/gmail-draft.mjs --send <draftId>` で送る（gmail.send は DWD 委任済み）。LINE 送信は `node tools/line-group-send.mjs --group <groupId> --message <本文> [--image <画像URL>]` を使う。送信後は HTTP status / messageId / sentMessages 件数を読み戻し、kim に送信操作を求めない。「チャット表示」だけで手渡しせず、送信まで Claude が行う。codex-do.mjs では送信判断を代替できない。",
+    "confidence": "high",
+    "source": "2026-11-11 handoff-audit-candidates tool-name-route レビュー（元: チャット表示 道具名のみ→手順文に書換）"
+  },
+  {
+    "pattern": "LINE グループへの送信（公式LINE経由）",
+    "route": "LINE グループへの送信は、`node tools/line-group-send.mjs --group <groupId> --message <本文> [--image <画像URL>]` で Claude が直接送信する（reference-line-send-route-kim-pc-only.md）。kim-PC への fleet-mail 中継はしない（kim 2026-11-02 全PC全アカウント指示）。社外グループ（顧客含む）への送信は、本文の全文をチャットに表示して kim の承認を得てから送る（feedback-confirm-before-external-send）。社内向けグループでも、グループの性質に応じて確認を得る。送信後は HTTP 200 / sentMessages 件数 / quota consumption の増分を読み戻して報告し、kim に送信操作を求めない。codex-do.mjs では LINE 送信を代替できない。",
+    "confidence": "medium",
+    "source": "2026-11-11 handoff-audit-candidates tool-name-route レビュー（元: チャットに本文 道具名のみ→手順文に書換）"
+  },
+  {
+    "pattern": "PR作成と着地の確認をCodexへ委譲",
+    "route": "PR作成と着地の確認は Claude が行う。codex-do.mjs は実装を委譲するだけであり、PR作成・着地確認の責任を委譲しない。正しい手順: (a) codex-do.mjs で実装が完了したら、Claude が `node tools/pr-land.mjs --title \"<題>\" --body-file <本文>` で base へ push し PR を作成する（または gh CLI で fork 跨ぎ PR を作成する）。(b) `automerge` ラベルを付ける（鍵関連は安全弁パスとして pr-merge.mjs のレビュー・SHA 検証を通す）。(c) CI の完了を `gh run list -R <owner>/<repo> --limit 5 --json workflowName,conclusion,headBranch` で確認し、緑ならマージされるまで待つ。CI が赤なら直す（3回直して赤のままなら理由を記録する）。(d) マージ後は `gh pr view <番号> -R <owner>/<repo> --json state,mergedAt` で着地を確認し、`node tools/commit-landed.mjs <sha>` で取込を確定する。codex-do.mjs の exit code だけで「完了」と判断せず、着地まで Claude が確認する。",
+    "confidence": "high",
+    "source": "2026-11-11 handoff-audit-candidates tool-name-route レビュー（元: codex-do.mjs 道具名のみ→手順文に書換）"
+  },
+  {
+    "pattern": "作業完了報告・状態確認",
+    "route": "完了報告と状態確認は「Drive MCP」のような汎用ツール名で抽象化せず、確認対象ごとに特定の API/ツールを呼び出して実データを根拠に書く。Drive 上のファイル状態（存在・更新日時・中身）は DWD(kim impersonate / drive スコープ)で Drive API v3 の files.get（alt=media または export）と files.list を直接叩く（Drive MCP は使わない）。スプレッドシートの内容は SA 直 JWT（`aujust-sales-automation/.gcp/sheets-sa.json`、scope=`https://www.googleapis.com/auth/spreadsheets.readonly`）で `GET /v4/spreadsheets/{id}?fields=properties.title,sheets.properties` と `GET /v4/spreadsheets/{id}/values/{tab}!A1:BZ400` を叩く（詳細は knowledge entry「Google スプレッドシートの書き込み結果検証」の検証4点）。GitHub の状態は `gh pr view <番号> -R <owner>/<repo> --json state,mergedAt`、`gh run list -R <owner>/<repo> --limit 5 --json status,conclusion,headSha`、`gh api repos/<owner>/<repo>/<path>` で直接照会する。Vercel の反映確認は `VERCEL_TOKEN=... vercel inspect <本番URL>` で Ready と id/created を確認する。コミットの取込は squash マージで is-ancestor が偽になるため `node tools/commit-landed.mjs <sha>` を使う。報告は「確認要素 × 照会ツール × 実応答データ」の検証表で出し、照会に失敗した項目は実際の error 本文を添えて「未確認」と書く。確率付き否定や「user が確認して」への丸投げをしない。実例: 2026-09-20 に Drive API で旧版ファイルの trash 候補を列挙し kim への手渡しにした（knowledge entry「Drive 上の旧版ファイルをゴミ箱へ」）。",
+    "confidence": "high",
+    "source": "2026-11-13 handoff-audit-candidates tool-name-route レビュー（元: pattern「作業完了報告・状態確認」route が「Drive MCP」道具名のみだったため手順文に書換）"
+  },
+  {
+    "pattern": "社外顧客への返信送信の同意確認",
+    "route": "社外送信に事前承認が必要な案件では、宛先・件名・本文・送信経路を完成形で1回だけ提示して可否を確認する。承認後の送信操作は user に返さず、対象サービスの既存の認証済み経路（例: アイミツは GitHub Actions の PRONI ワークフロー、Gmail は承認済みの送信経路）で Claude が実行し、送信済み本文またはサービス上の履歴を読み戻して報告する。承認前送信を禁止された案件では、承認が得られるまで送信・フォーム入力を行わない。",
+    "confidence": "high",
+    "source": "handoff-audit-nightly:7e6d5c9f7d77360d734a0465e0ea58e845af1e7ee43687666556925d37fa643d / 2026-11-03 tool-name-route レビューで `チャット表示` を承認・実行・read-back の手順文へ置換"
+  },
+  {
+    "pattern": "Drive 保存の手渡し（鍵不在を理由に別PC依頼）",
+    "route": "Drive 保存を別PCや user に渡す前に、当ターンで利用可能な Drive コネクタの create_file を試す。コネクタが無い・失敗した場合は、既定パス、GOOGLE_SA_KEY、GOOGLE_APPLICATION_CREDENTIALS、keyserve 配布先から SA 鍵を探索し、DWD で保存先所有者を impersonate して Drive API files.create を実行する。成功時は files.get で id・name・parents を読み戻す。全経路を実試行しても成立しない場合だけ各試行の errorKind とともに『未確認』と記録し、鍵不在を未試行で断定しない。",
+    "confidence": "high",
+    "source": "handoff-audit-nightly:8fba91a867c226685a8adb65bcf418e6f15f231e5d3510e44724a1b784993618 / 2026-11-03 tool-name-route レビューで `Drive MCP` をコネクタ→DWD→read-back の手順文へ置換"
+  },
+  {
+    "pattern": "修正対象ファイルが別 PC にあるための手渡し",
+    "route": "対象ファイルが別PCにしか無い場合は user の手作業にせず、そのPCの実行エージェントへ、絶対パス・変更内容・禁止事項・検証コマンドを含む単発タスクとして渡す。完了通知だけを証拠にせず、変更後ファイルのハッシュまたは検証出力を返させて照合する。対象PCへ到達できない場合は、現PCで代替ファイルを推測作成せず、到達経路と対象ファイルの所在を『未確認』として記録する。",
+    "confidence": "medium",
+    "source": "handoff-audit-nightly:ba761818268404cf467fcc5e7bbea448c15ba1f477463f32dd0b9fdfde674682 / 2026-11-03 tool-name-route レビューで `codex-do.mjs` を対象PCへの単発指示と成果物 read-back の手順文へ置換"
+  },
+  {
+    "pattern": "新セッション開始の Enter 送信を user に依頼",
+    "route": "VS Code の入力欄で Enter を押す作業を user に渡さない。継続が必要なら auto-session の再入またはスケジューラへ同じ目的・対象ファイル・完了条件を登録し、次回起動を自動化する。登録後はキューまたは実行台帳を読み戻して受付を確認する。自動起動経路が実試行で使えない場合は、当ターンで実行できる処理を完了させ、未完了部分と試行エラーを記録する。",
+    "confidence": "medium",
+    "source": "handoff-audit-nightly:fbfaba7737ee041c0d415f2d56ea3459f4265f7362f38146bbb5c2199349396c / 2026-11-03 tool-name-route レビューで `codex-do.mjs` を自動再入・台帳 read-back の手順文へ置換"
+  },
+  {
+    "pattern": "管理画面上の更新（◯入れ）",
+    "route": "管理画面の更新（チェック入れ・ステータス変更等）が実質的に Google スプレッドシートのセル更新である場合は、kim に画面操作を依頼せず Claude が Sheets API で直接書き込む。手順: ①対象のスプレッドシート ID とタブ名を、DWD（kim impersonate / drive スコープ）の sheets metadata または案件管理台帳の既存照会から特定する。②書き込むセル範囲（例: `案件管理!F2:F100` の特定行）と値を行単位で確定する（列の意味はヘッダー行を実読みで確認する）。③書き込みは `tools/lib/sheets-dwd.mjs` の createSheetsClient（DWD で kim@orgiast.jp を impersonate・scope=`https://www.googleapis.com/auth/spreadsheets`、失敗時は drive スコープ + seisaku-team@orgiast.jp へフォールバック）で `PUT /v4/spreadsheets/{id}/values/{range}?valueInputOption=RAW` を叩く（追記は `values/{range}:append`。実装例: tools/deadline-ledger.mjs・tools/furukawa-fee-post.mjs）。読み取り専用 SA 鍵（aujust-sales-automation/.gcp/sheets-sa.json は scope=spreadsheets.readonly）では書けないため書き込みに使わない。④書き込み直後に同じセル範囲を `GET /v4/spreadsheets/{id}/values/{range}` で読み戻し、期待値との一致を確認してから完了報告に書く（詳細は knowledge entry「Google スプレッドシートの書き込み結果検証」の検証4点）。⑤管理画面がスプレッドシートではなく本番アプリの UI の場合は、そのアプリの管理 API の有無を先に確認し、API があればそれを叩く。API が無ければ操作対象・項目・新しい値を推測で書かず『未確認』と記録し、手渡す場合は実測の error を手渡し理由として添える。実例: 2026-11-12 session 16930ded の rule 4 差し戻し「管理画面のN列に◯を入れる」（observation 60fd1b66…）。",
+    "confidence": "medium",
+    "source": "handoff-audit-nightly:60fd1b66a1375b7bb5f9abe986d2633332cee5141b166e6431060377a7030acd / 2026-11-14 tool-name-route レビューで route（`Sheets API` 道具名のみ）を手順文に書き直して採用。初回案が参照した tools/sheets-write.mjs は存在しないため、実在する tools/lib/sheets-dwd.mjs の経路に修正した"
+  },
+  {
+    "pattern": "Drive フォルダへの権限付与を手渡しで依頼する",
+    "route": "Drive のファイル/フォルダへの共有権限付与（編集者・閲覧者追加）を kim の画面操作（フォルダ名右の ▼ →「共有」→ メール追加）に渡さない。Claude が `node tools/drive-share.mjs --id <URL|ID> --to <メール[,メール]> [--role reader|commenter|writer] [--as <impersonate先メール>] [--dry]` を実行する（`--dry` で対象 fileId と宛先の事前確認ができる）。実体（tools/lib/drive-share.mjs）は DWD impersonate の token で既存権限を permissions.list（ページング）から読み出し、付与済みなら status=exists、不足なら POST permissions.create（sendNotificationEmail=false・supportsAllDrives=true）で付与し、~/.claude/share-ledger.jsonl へ記録して各宛先の「共有済み: <メール> (<role>) <ファイル名>」行を返す（一部失敗は「共有失敗: …」行 + exit 1）。@orgiast.jp 宛は既定 writer・社外は既定 commenter、orgiast.jp 個人アドレス宛には syain@orgiast.jp グループを自動追加し、tools/lib/kim-editor.mjs の ensureKimEditor（書き込み後に permissions.list で検証）で kim@orgiast.jp の編集者付与も同時に走る。完了報告はツール出力と share-ledger の行で読み戻し、kim には結果のみ通知する。「1分で共有を追加してください」等の操作依頼を書かない。権限付与は OAuth 同意・支払い・アカウント作成・物理操作のいずれでもないため手渡し理由にならない。実例: 2026-11-13 session 4e0a0aa2 が「kim-PC が依頼を処理すれば共有が付きます…1分で共有を追加してください」と書き rule 1/2/3/6 の4違反で block された（observation 06742d76…）。",
+    "confidence": "high",
+    "source": "handoff-audit-nightly:06742d76c808c0f83cb3acf1b5a74687afb439297fadc710f31079b0ec6d61a5 / 2026-11-14 tool-name-route レビューで route（`Drive API` 道具名のみ）を実在ツール tools/drive-share.mjs の手順文に書き直して採用。監査 fix 案が挙げた tools/drive-permission-add.mjs は存在しないため実在工具に置換した"
+  },
+  {
+    "pattern": "手渡し作業をユーザーに指示する（汎用・個別パターンに当たらない手作業依頼）",
+    "route": "user に手作業（設定・コピペ・画面操作・コマンド貼り付け）を渡す前に、当ターンで次の順に実試行する。①Claude が MCP・CLI・keyserve（tools/keyserve-status.mjs / tools/env-kv.mjs）で直接実行する。②実装やコマンド実行が要るものは node tools/codex-do.mjs --prompt-file <指示書> --cwd <対象の絶対パス> --origin unattended --timeout 1800 で Codex へ渡し、Codex が上限中なら lane-health.json の次の安いレーンへ渡す。③定期ジョブ・fleet-mail で別PC/別時刻に回す。試した経路・終了コード・エラー本文を「手間監査:」に書く。全経路の実試行失敗の記録がある時だけ tools/make-desktop-launcher.mjs でダブルクリック1個にまとめて渡す。OAuth 初回同意・支払い・物理操作だけはこの順を省いてよいが、手順は非エンジニアがそのまま実行できる完全な形にする。",
+    "confidence": "high",
+    "source": "handoff-audit-nightly:fdaaa34ef696a147fd740902b183b5b280aa1514eca9ec4bf2091e1b718d4dca / 2026-11-17 候補からの tool-name-route 書き直しで採用"
+  },
+  {
+    "pattern": "別PCのログイン済みブラウザセッションが必要な外部サービス送信",
+    "route": "別PCにしか無いブラウザログインセッション（OAuth 同意・2FA 認証・保存済みパスワード等）が必要な外部サービス（freee・X・各種SaaS）への送信は、user に画面操作を依頼せず、その別PCの実行エージェントへ fleet-mail または直接指示（node tools/codex-do.mjs --prompt-file <指示書> --cwd <path> --origin unattended --timeout 1800）でタスクとして渡し、各PCに保存済みの storageState / Chrome プロファイル / cookies を再利用させる。実行不能な場合は試行記録・errorKind とともに「未確認」と書き、『user が操作する』で手渡しした事実を隠さない。codex 経路が使えないPCでも、fleet-mail で write 権限のある別PCへサービス名・操作内容・禁止事項を一度に渡し、完了通知だけを証拠にせず成果物またはスクショの読み戻しを要求する。",
+    "confidence": "medium",
+    "source": "handoff-audit-nightly:b6e8e3a584783d77d73846f9140e1e99a214514a58a049ef759ac1c7dac9c466 / 2026-11-18 tool-name-route レビューで route（`codex-do.mjs` 道具名のみ）を別PCのブラウザセッション委譲手順文へ書き直して採用"
+  },
+  {
+    "pattern": "PDF が大きすぎて MCP で開けない",
+    "route": "Drive MCP で開けない大きな PDF は、DWD（kim impersonate / drive スコープ）で Drive API v3 files.get?alt=media を叩いてバイナリを取得し、ローカルの Playwright/chromium または node 上で text 抽出する（Playwright は `page.content()` が PDF 本文を取れない場合があるため、`pdf.js` 系の node パッケージまたは Google Docs への変換 export を試す）。OpenAI/ChatGPT の PDF アップロード機能に頼らず、Drive MCP の read_file_content が不可＝顧客にファイル送信を依頼する理由にしない。PDF の本文が取れなければ「未確認」と書き、取得試行の経路と error を記録する。",
+    "confidence": "high",
+    "source": "handoff-audit-nightly:ba761818268404cf467fcc5e7bbea448c15ba1f477463f32dd0b9fdfde674682 / 2026-11-18 tool-name-route レビューで route（`Drive API` 道具名のみ）を DWD files.get とローカル抽出の手順文へ書き直して採用"
+  },
+  {
+    "pattern": "メールの不達情報を報告し、原因を示す",
+    "route": "メール不達（bounce）の検出と原因報告は Claude 側で行う。Gmail コネクタ（search_threads/get_thread）または `tools/gmail-search.mjs`（DWD: seisaku-team@orgiast.jp impersonate / gmail.readonly スコープ）で、不達メール（NDR）を query=\"is:unread from:mailer-daemon\"（または bounce・MAILER-DAEMON・Delivery Status Notification の件名）から検索して本文を読み、error code（550/554 等）と原因（mailbox full / user unknown / spam blocked / recipient rejected）を本文の pattern から判定する。推測や類似メールの経験で原因を書かず、不達の有無が `is:unread` の range 外なら「不達の有無は未確認」と書く。再送は社外送信なので、原因と再送案（宛先修正・本文全文）を最終メッセージに出し、kim の「送ってよい」の後に `tools/gmail-draft.mjs --send` で送る。",
+    "confidence": "high",
+    "source": "handoff-audit-nightly:8e38965212aa239b426cb65e3b16d1d712dcc85224a13b89350517a588c0df69 / 2026-11-18 tool-name-route レビューで route（`Gmail MCP` 道具名のみ）を DWD 経由 Gmail API の不達検出手順文へ書き直して採用"
+  },
+  {
+    "pattern": "ファイル/フォルダの権限確認と読み戻し",
+    "route": "ファイル/フォルダへのアクセス権限（閲覧・編集・コメントの各レベル）の確認は、権限付与（書き込み）ではなく読み取り専用操作として完結する。DWD（kim impersonate / drive スコープ）で `tools/lib/drive-auth.mjs` の `getDriveToken` を使い、Drive API v3 `files.get` に fields=permissions(id,emailAddress,role,type) を指定して既存権限一覧を取得し、各メールアドレスとロールの組を「共有済み」と判定する。特定のアカウント（例: kim@・seisaku-team@）が未共有の場合は「未確認」と書かず、共有されていない事実と現在の権限ロール一覧をそのまま報告する。permissions フィールドが取得できない（403 または unauthorized_client）場合のみエラーを記録し、権限不足を手渡し理由にしない。権限付与・変更は取り消せない操作なので、必要な権限（相手・ロール）を最終メッセージに書き kim の承認後に `tools/drive-share.mjs` で付け、`files.get` の permissions で読み戻す。ただし kim@orgiast.jp への編集権限付与は既定ルールどおり承認不要。sheets の権限確認は sheets-readonly SA 鍵（scope=spreadsheets.readonly）でも可能。",
+    "confidence": "high",
+    "source": "handoff-audit-nightly:ebdd7635bd8dc350cd7586c5b9aa45d012881565a901ad94f77c5ff0569f1912 / 2026-11-18 tool-name-route レビューで route（`Drive API` 道具名のみ）を読み取り専用権限確認の手順文へ書き直して採用"
+  },
+  {
+    "pattern": "手渡し判定ブロックの必須記載",
+    "route": "user 操作を残す完了・手渡し報告では、最終メッセージ冒頭に `[手渡し判定]` を置き、①当ターンで試した経路と結果（コマンド・終了コード・エラー本文）、②user が必要な理由が OAuth 初回同意・支払い・アカウント作成・物理操作のいずれかに該当することを同じブロックに書く。`Gmail MCP` や「お願いします」だけの文面で代用しない。外部状態の件数・有無は `node tools/kim-inbox.mjs`・mobile-push-queue・DWD/API 等の直接照会の実応答を根拠にするか、照会できなければ「未確認」と書く。末尾は `次に kim がすること: なし` または `次に kim がすること: <1件の具体手順>` の指定形式を守り、余分な注釈を付けない。",
+    "confidence": "high",
+    "source": "handoff-audit-nightly:a1710bca4fb89b85eb04da4230c54a3403080272fc2f51d0d97a2e6f002f6ada / 2026-11-21 tool-name-route レビューで route（`Gmail MCP` 道具名のみ）を [手渡し判定] 必須記載の手順文へ書き直して採用"
+  },
+  {
+    "pattern": "自動削除の判断と実行をユーザーに委ねない",
+    "route": "不要ファイル・下書き・ブランチの削除が必要なときは、対象一覧（ID・名前・最終更新・残す理由が無い根拠）と、Claude 側で実行するコマンド全文（Drive は DWD で files.update trashed=true、Gmail 下書きは `node tools/gmail-draft.mjs --delete <draftId>`、ブランチは git push origin --delete）を用意し、kim-inbox に承認待ちとして積む。user に手で削除させない。承認後は Claude が実行し、API で存在しないことを読み戻して報告する（組織指示12: 削除は承認後のみ）。",
+    "confidence": "high",
+    "source": "2026-11-19 handoff-audit-candidates tool-name-route レビュー（元 route: Drive API 道具名のみ→削除対象の特定・承認・実行・読み戻しの手順文に置換）"
+  },
+  {
+    "pattern": "Codex への実装委譲（codex-do）の起動と結果判定",
+    "confidence": "high",
+    "source": "2026-11-30 handoff-audit の tool-name-route 候補（observation 46e5adb02dad11bda93ac9b1d1ab5586940ee8e637c4926f3ed44ea524c6bb26）を採用。根拠は 018 の実測 memory 群（codex-do の cwd / 終了コード / フォールバック抑止 / レーン生存表示）",
+    "route": "起動は node tools/codex-do.mjs --prompt-file <指示ファイルの絶対パス> --cwd <worktree の絶対パス> --kind implement --timeout 1800 で行う。指示は必ずファイルで渡し、シェル（bash -lc / sh -c）で1層もラップせず、TTY なし・外側のパイプ（head / tail / tee）なしで直接起動する。--cwd にリポジトリ本体（nightly-repo）を渡すと約2分後の reset で成果物が消えるため、必ず git worktree を切って渡す。巨大ファイルの絶対パスを指示書に書くと起動前に ERR_STRING_TOO_LONG で落ちる。終了コードで成否を決めない: exit 0 でも status=deferred（枠切れで未実行）、exit 75 は unattended_budget の deferred（reason と retryAt を保存し、その時刻まで再試行しない）、exit 3 は全レーン失敗。台帳が status=ok でも変更0件のことがあり、新規 untracked ファイルは empty_diff と誤判定されるので、必ず対象 worktree の git status と実ファイルの Grep で読み戻して判定する。指示書に副作用を伴う CLI の名前が入っていると（「禁止」節に書いた語でも）副作用ガードがフォールバックを抑止し、Codex 本体が枠切れのとき deferred 直行になる。安いレーンへ確実に渡したいときは --allow-fallback を明示する。cheap-first は副作用のある CLI を二重・三重に実行することがあるため、すでに完了した追加・登録系の手順を指示書に残さない。レーンの生存表示（lane-health.json の probeResult が alive）は probedAt 時点の古い値で、冷却履歴が実測の生存を上書きすることもあるので、「生存」表示だけを信用せず実起動で確かめる。WSL でテストが通っても Windows 側の対象ディレクトリで関連テストを再実行し、未実行なら「Windows 検証は未確認」と明記する。"
   }
 ]

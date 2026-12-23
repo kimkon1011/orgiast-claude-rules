@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { judge, formatReason } from './url-account-gate.mjs';
+import { judge, formatReason, annotateAccounts } from './url-account-gate.mjs';
 
 const studio = 'https://ai.studio/prompts/new_chat';
 const account = '（**kim@orgiast.jp** で開く）';
@@ -165,14 +165,15 @@ test('新しい推奨形式と前行アカウント＋単独Markdownリンクを
   assert.match(formatReason([studio]), /\*\*<アカウント>\*\* で開く: \[表示名\]\(URL\)/);
 });
 
-test('runner に登録され、アカウント追記で当該理由が消える', t => {
-  for (const [text, blocked] of [[studio, true], [`${studio}${account}`, false]]) {
+// 2026-11-15 kim: url-account-gate は runner では軽い指摘として警告のみ（block しない）。
+test('runner に登録され、警告に出し、アカウント追記で当該理由が消える', t => {
+  for (const [text, warned] of [[studio, true], [`${studio}${account}`, false]]) {
     const result = invoke(t, text, { runner: true });
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
     const output = result.stdout ? JSON.parse(result.stdout) : {};
-    assert.equal((output.reason || '').includes('[URL-ACCOUNT]'), blocked);
-    if (blocked) assert.equal(output.decision, 'block');
+    assert.notEqual(output.decision, 'block');
+    assert.equal((output.systemMessage || '').includes('url-account-gate'), warned);
   }
 });
 
@@ -242,4 +243,17 @@ test('差し戻し文の書式は URL の直後に文字を続けない（2026-1
   const answer = `**kimkon1011** で開いてください。\n${pr}`;
   assert.deepEqual(judge(answer).missing, []);
   assert.equal(findBrokenRawUrl(answer).decision, 'pass');
+});
+
+test('annotateAccounts は authuser のメールをカタログより優先する', () => {
+  const url = 'https://docs.google.com/document/d/ID/edit?authuser=kim%40orgiast.jp';
+  const annotated = annotateAccounts(`確認した結果は${url} に書いてあります。`);
+  assert.match(annotated, /開くアカウント: \*\*kim@orgiast\.jp\*\* → /);
+  assert.doesNotMatch(annotated, /開くアカウント: 未登録/);
+});
+
+test('annotateAccounts は authuser が無いときだけカタログ／未登録へ進む', () => {
+  const url = 'https://docs.google.com/document/d/ID/edit';
+  const annotated = annotateAccounts(`確認した結果は${url} に書いてあります。`);
+  assert.match(annotated, /開くアカウント: 未登録（tools\/ai-subscription-catalog\.json に account を足す） → /);
 });

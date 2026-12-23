@@ -5,12 +5,18 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { notifyKim } from './notify-kim.mjs';
+import { listItems } from './kim-inbox.mjs';
 import { redactSecrets } from './webhook-health.mjs';
 
 import { formatKimNotice } from './lib/kim-notice.mjs';
 import { clearStaleIndexLock } from './dirty-worktree-guard.mjs';
+import { scanRescuePaths } from './lib/secret-scan.mjs';
+import { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
+
+export { unstageUndeclaredGitlinks } from './lib/rescue-gitlinks.mjs';
 
 const RETRY_MS = 6 * 60 * 60 * 1000;
+const RESCUE_REVIEW_KEY = 'rescue-branch-review';
 export const WORK_DIRECTORY_EXCLUDES = ['scratch/', '.work/', '.work-*/', '.fleet-mail-work/'];
 const excluded = name => WORK_DIRECTORY_EXCLUDES.some(pattern => {
   const root = name.split('/')[0];
@@ -25,6 +31,18 @@ function git(tree, args, input, env = process.env) {
     throw new Error(`${args[0]}: ${redactSecrets(first)}`);
   }
   return r.stdout;
+}
+function currentBranch(tree) {
+  const r = spawnSync('git', ['-C', tree, 'symbolic-ref', '--short', '-q', 'HEAD'], {
+    encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024, windowsHide: true,
+  });
+  // Detached HEAD is the normal state of sync-orgiast-main and has no branch name.
+  if (r.status === 1 && !r.error) return '';
+  if (r.error || r.status !== 0) {
+    const first = (r.stderr || r.error?.message || `exit ${r.status}`).trim().split(/\r?\n/)[0];
+    throw new Error(`symbolic-ref: ${redactSecrets(first)}`);
+  }
+  return r.stdout.trim();
 }
 function nestedRoot(tree, name) {
   const parts = name.replace(/\/$/, '').split('/');
@@ -43,7 +61,8 @@ export function dirtyStatus(tree) {
     const name = entry.slice(3);
     const from = /[RC]/.test(entry.slice(0, 2)) ? records[++i] : null;
     const nested = entry.startsWith('?? ') && nestedRoot(tree, name);
-    if (excluded(name) || nested) continue;
+    const temporary = entry.startsWith('?? ') && path.posix.basename(name).startsWith('_');
+    if (excluded(name) || nested || temporary) continue;
     snapshotPaths.push(name);
     if (from && !excluded(from)) snapshotPaths.push(from);
     kept.push(entry + (from == null ? '' : `\0${from}`));
@@ -68,6 +87,48 @@ function rescuedTrees(tree) {
   return new Map(byTree.filter(([t]) => t));
 }
 
+// A rescue whose diff against origin/main adds no line holds nothing main lacks,
+// even when its blobs never landed verbatim (a locally edited copy of a file main
+// has since improved). numstat counts added lines per path; binary paths report
+// "-" and are treated as unknown.
+function mainIsSuperset(tree, sha, paths) {
+  let rows;
+  // Without a pathspec this compares whole trees, so main's own newer work on
+  // untouched files counts as added lines and hides a genuinely stale rescue
+  // (measured on 9ed741f0, 2026-11-20).
+  try { rows = git(tree, ['diff', '--numstat', 'origin/main', sha, '--', ...paths]).split(/\r?\n/).filter(Boolean); }
+  catch { return false; }
+  if (!rows.length) return false;
+  return rows.every(row => row.split('\t')[0] === '0');
+}
+
+// A rescue branch whose every changed path already exists verbatim somewhere in
+// origin/main's history is a stale copy of work that already landed. Flagging it
+// in the handoff stops the reviewer from re-reading the same superseded diff every
+// night. Deleting the branch stays a human decision, so this only annotates.
+export function supersededByMain(tree, sha, { limit = 50 } = {}) {
+  let changed;
+  try {
+    changed = git(tree, ['diff-tree', '--no-commit-id', '--name-only', '-r', sha]).split(/\r?\n/).filter(Boolean);
+  } catch { return false; }
+  if (!changed.length) return false;
+  if (mainIsSuperset(tree, sha, changed)) return true;
+  for (const file of changed) {
+    let blob;
+    // A path the rescue commit deleted has no blob to match; treat it as unseen.
+    try { blob = git(tree, ['rev-parse', `${sha}:${file}`]).trim(); } catch { return false; }
+    let history;
+    try {
+      history = git(tree, ['rev-list', '-n', String(limit), 'origin/main', '--', file]).split(/\r?\n/).filter(Boolean);
+    } catch { return false; }
+    const landed = history.some(commit => {
+      try { return git(tree, ['rev-parse', `${commit}:${file}`]).trim() === blob; } catch { return false; }
+    });
+    if (!landed) return false;
+  }
+  return true;
+}
+
 export function snapshotTree(tree, status) {
   // A private index snapshots changes without changing HEAD, the real index or files.
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-rescue-index-'));
@@ -77,6 +138,7 @@ export function snapshotTree(tree, status) {
     git(tree, ['read-tree', parent], undefined, env);
     if (status.snapshotPaths.length) git(tree, ['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'],
       status.snapshotPaths.map(p => `:(top,literal)${p}\0`).join(''), env);
+    unstageUndeclaredGitlinks(tree, env);
     return git(tree, ['write-tree'], undefined, env).trim();
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }
@@ -147,11 +209,27 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
     if (!preserveTree) await checkLoop();
     const status = dirtyStatus(tree);
     dirtyCount = status.count;
+    const branchAtStart = currentBranch(tree);
+    const headSubject = git(tree, ['log', '-1', '--format=%s', 'HEAD']).trim();
+    const nested = branchAtStart.startsWith('rescue/') || headSubject.startsWith('auto-session-rescue-');
     const key = path.resolve(tree);
     state.dirtySince ||= {};
     if (status.clean) {
       if (key in state.dirtySince) { delete state.dirtySince[key]; save(); }
       return { clean: true, dirtyCount, events };
+    }
+    const scan = scanRescuePaths(tree, status.snapshotPaths);
+    const excludedPaths = new Set(scan.excluded.map(item => item.path));
+    status.snapshotPaths = scan.safePaths;
+    status.paths = status.paths.filter(filePath => !excludedPaths.has(filePath));
+    if (scan.excluded.length) {
+      const summary = scan.excluded.map(item => `${item.path} (${item.types.join(',')})`).join(', ');
+      log('RESCUE_SECRET_EXCLUDED', summary);
+      await sendOnce(`secret-scan:${key}:${day}`, `nightly-bootstrap: rescue から秘密値候補を除外しました。\n対象: ${summary}\nローカルファイルは変更していません。`);
+    }
+    if (!status.snapshotPaths.length) {
+      log('RESCUE_EMPTY_AFTER_SECRET_SCAN', 'all dirty paths excluded; commit and push skipped');
+      return { clean: false, dirtyCount, events };
     }
     if (preserveTree) {
       state.dirtySince[key] ??= now;
@@ -172,13 +250,46 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
     attempts[status.hash] = now;
     save();
     const stamp = `${day.replaceAll('-', '')}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-    const base = `rescue/${preserveTree ? 'sync-orgiast-main' : 'auto-session'}-${stamp}`;
+    const base = `rescue/${preserveTree && !nested ? 'sync-orgiast-main' : 'auto-session'}-${stamp}`;
     const branches = new Set(git(tree, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']).trim().split('\n'));
     let branch = base, n = 0;
     while (branches.has(branch)) branch = `${base}-${++n}`;
     try {
       let sha;
-      if (preserveTree) {
+      if (nested) {
+        const parent = git(tree, ['rev-parse', 'HEAD']).trim();
+        const snapshot = snapshotTree(tree, status);
+        const target = git(tree, ['rev-parse', '--verify', 'origin/main^{commit}']).trim();
+        sha = git(tree, ['-c', 'user.name=Auto Session Rescue', '-c', 'user.email=auto-session-rescue@localhost',
+          'commit-tree', snapshot, '-p', parent, '-m', `auto-session-rescue-${stamp}`,
+          '-m', `RESCUE_NESTED: ${branchAtStart || headSubject} (${parent})`]).trim();
+        log('RESCUE_NESTED', `${branchAtStart || parent} → ${branch}`);
+        // Push directly from the private snapshot. A failed push leaves the
+        // branch, working files and real index untouched.
+        try { git(tree, ['push', 'origin', `${sha}:refs/heads/${branch}`]); }
+        catch (error) {
+          log('RESCUE_PUSH_FAILED', error.message);
+          return { clean: false, dirtyCount, events };
+        }
+        git(tree, ['update-ref', `refs/heads/${branch}`, sha]);
+        const current = dirtyStatus(tree);
+        if (scan.excluded.length || current.hash !== status.hash || snapshotTree(tree, current) !== snapshot) {
+          log('RESCUE_NESTED_PRESERVED', 'working files changed or contain excluded paths; remote snapshot saved');
+          return { clean: false, dirtyCount, events };
+        }
+        const staged = git(tree, ['diff', '--cached', '--name-only', '-z']).split('\0').filter(Boolean);
+        if (staged.some(file => !status.snapshotPaths.includes(file))) {
+          log('RESCUE_NESTED_PRESERVED', 'excluded staged paths; remote snapshot saved');
+          return { clean: false, dirtyCount, events };
+        }
+        // Move HEAD and index to the saved tree without rewriting any files.
+        // A normal checkout can then protect changes made during the push.
+        git(tree, ['update-ref', '--no-deref', 'HEAD', sha, parent]);
+        git(tree, ['reset', '--mixed', sha]);
+        git(tree, ['checkout', '--detach', target]);
+        log('RESCUE_LOCAL_OK', `${tree} ${branch} ${sha}`);
+        return { clean: dirtyStatus(tree).clean, dirtyCount, events };
+      } else if (preserveTree) {
         ({ sha } = snapshotRescue(tree, status, branch, stamp, log));
         if (!sha) return { clean: false, dirtyCount, events };
       } else {
@@ -193,15 +304,29 @@ export async function rescueTree(tree, home, { now = Date.now(), notify = notify
         // pathspecs as errors, and cannot sweep up a clone created after status.
         if (status.paths.length) git(tree, ['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'],
           status.paths.map(p => `:(top,literal)${p}\0`).join(''));
+        const droppedLinks = unstageUndeclaredGitlinks(tree);
+        if (droppedLinks.length) log('RESCUE_GITLINK_DROPPED', droppedLinks.join(' '));
         git(tree, ['-c', 'user.name=Auto Session Rescue', '-c', 'user.email=auto-session-rescue@localhost', 'commit', '-m', `auto-session-rescue-${stamp}`]);
         sha = git(tree, ['rev-parse', 'HEAD']).trim();
       }
       log('RESCUE_LOCAL_OK', `${tree} ${branch} ${sha}`);
-      try { fs.appendFileSync(path.join(dir, 'next-session.md'), `\n- [ ] rescue ブランチ ${branch} に退避した変更のレビューが必要（${tree}; ${sha}）\n`); }
+      let landedNote = '';
+      try { if (supersededByMain(tree, sha)) landedNote = '（判定: 変更内容はすべて origin/main の履歴に存在。着地済みの可能性が高い）'; }
+      catch { /* annotation only; a failed probe must not block the handoff line */ }
+      try { fs.appendFileSync(path.join(dir, 'next-session.md'), `\n- [ ] rescue ブランチ ${branch} に退避した変更のレビューが必要（${tree}; ${sha}）${landedNote}\n`); }
       catch (e) { log('RESCUE_HANDOFF_FAILED', e.message); }
       try { git(tree, ['push', '-u', 'origin', branch]); }
       catch { log('RESCUE_PUSH_FAILED_LOCAL_SAVED', branch); }
-      if (!preserveTree) await sendOnce(`rescue:${day}`, `nightly-bootstrap: 変更を ${branch} に退避しました。レビューが必要です。`);
+      if (!preserveTree) {
+        const existing = listItems(home).find(item => item.dedupeKey === RESCUE_REVIEW_KEY);
+        const known = String(existing?.text || '').match(/rescue\/auto-session-\d{8}-\d{6}(?:-\d+)?/g) || [];
+        state.rescueBranches = [...new Set([...(state.rescueBranches || []), ...known, branch])].sort();
+        state.rescueCount = (state.rescueCount ?? existing?.count ?? existing?.repeatCount ?? 0) + 1;
+        save();
+        const all = state.rescueBranches;
+        const message = `rescue ブランチのレビュー・削除承認待ち（最新: ${branch} ／ 計 ${all.length} 件）\n対象ブランチ:\n${all.map(name => `- ${name}`).join('\n')}`;
+        await notify(message, { home, kind: 'ask', kimActionRequired: true, source: 'nightly-bootstrap', dedupeKey: RESCUE_REVIEW_KEY, replaceExisting: true, incrementExisting: true, plainJa: false });
+      }
     } catch (e) {
       // A shared index lock (or a timed-out commit hook) must not prevent a
       // snapshot. Preserve the real index/HEAD and commit with a private index.

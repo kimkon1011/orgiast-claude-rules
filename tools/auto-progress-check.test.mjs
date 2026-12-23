@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { addCheck, main } from './auto-progress.mjs';
-import { executeCheck, preflightCheck, hasBashEnvExpansion, hasCheckError, CHECK_ERROR_PATTERNS, resolveCheckShell, CHECK_TIMEOUT_MS, MAX_CHECK_TIMEOUT_MS, pendingAction } from './auto-progress-check.mjs';
+import { checkPromise, executeCheck, preflightCheck, hasBashEnvExpansion, hasCheckError, isNetworkCheck, isFleetMailCheck, isSquashUnsafeLandingCheck, CHECK_ERROR_PATTERNS, resolveCheckShell, resolveCheckTimeout, CHECK_TIMEOUT_MS, NETWORK_CHECK_TIMEOUT_MS, FLEET_MAIL_CHECK_TIMEOUT_MS, MAX_CHECK_TIMEOUT_MS, CHECK_MAX_BUFFER_BYTES, pendingAction } from './auto-progress-check.mjs';
 import { readLedger, writeLedger, ledgerFile } from './auto-progress-ledger.mjs';
 import { run as watch } from './auto-progress-watch.mjs';
 import { run as digest } from './auto-progress-digest.mjs';
@@ -17,48 +17,54 @@ after(() => homes.forEach(home => fs.rmSync(home, { recursive: true, force: true
 const now = Date.parse('2026-10-23T00:00:00Z');
 const register = home => addCheck({ home, now, session: 'session', check: 'node check.mjs', label: '着信確認', deadline: '+24h' });
 const baseIo = { sheetConfig: () => null, digest: async () => ({}), resume: () => assert.fail('check must not resume'), askLlm: () => assert.fail('check must not infer') };
-test('CLI validates deadline, preserves promise and registers a new revision', () => {
+test('CLI validates deadline, replaces promise with label and registers a new revision', () => {
   const home = tmp();
   writeLedger(ledgerFile(home), [{ ts: new Date(now - 1).toISOString(), sessionId: 'session', status: 'open', promise: '元の約束', owner: 'owner' }]);
   const row = register(home);
-  assert.equal(row.promise, '元の約束'); assert.equal(row.owner, 'owner');
+  assert.equal(row.promise, '着信確認'); assert.equal(row.owner, 'owner');
   assert.equal(row.deadlineAt, '2026-10-24T00:00:00.000Z');
   assert.equal(readLedger(ledgerFile(home))[0].status, 'superseded');
   assert.throws(() => addCheck({ home, session: 's', check: 'x', label: 'x', deadline: 'bad' }), /deadline/);
   assert.equal(readLedger(ledgerFile(home)).length, 2);
 });
-test('watch: before deadline stays open; overdue closes and retries final DM; a new revision can complete', async () => {
-  const home = tmp(); register(home); let code = 1, deliveries = 0, fail = true;
-  const io = { ...baseIo, executeCheck: () => ({ code, text: '確認結果\n本文は捨てる' }), notifyOwner: async () => { deliveries++; return { delivered: fail ? 'none' : 'dm' }; } };
-  await watch({ home, now, io }); assert.equal(deliveries, 0);
-  assert.equal(fs.existsSync(path.join(home, '.claude', 'next-session.md')), false);
+
+test('auto-progress refuses a send promise without a matching approval marker', t => {
+  const home = tmp();
+  assert.throws(() => addCheck({ session: 'send-without-approval', check: 'exit 1', deadline: '+1d', label: '準備完了', nextClaude: 'LINEへ送信する', home, probe: () => ({ code: 1 }) }), /社外送信は登録できません/);
+});
+test('watch: overdue keeps checking without a new registration and completes on evidence', async () => {
+  const home = tmp(); register(home); let code = 1, checks = 0;
+  const io = { ...baseIo, cwdExists: () => false,
+    executeCheck: () => { checks++; return { code, text: '確認結果\n本文は捨てる' }; },
+    notifyOwner: async () => ({ delivered: 'dm' }) };
+  await watch({ home, now, io });
   const later = now + 86400000;
-  assert.equal((await watch({ home, now: later, io })).errors.length, 1);
-  fail = false;
-  await watch({ home, now: later, io }); await watch({ home, now: later, io });
-  assert.equal(deliveries, 2);
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual((await watch({ home, now: later, io })).errors, []);
+    assert.equal(readLedger(ledgerFile(home))[0].status, 'overdue');
+  }
+  assert.equal(checks, 3);
   assert.equal(fs.readFileSync(path.join(home, '.claude', 'next-session.md'), 'utf8').match(/- \[ \]/g).length, 1);
-  assert.equal(readLedger(ledgerFile(home))[0].status, 'overdue_reported');
   code = 0;
-  addCheck({ home, now: later + 1, session: 'session', check: 'node check.mjs', label: '着信再確認', deadline: '+24h' });
-  await watch({ home, now: later, io }); await watch({ home, now: later, io });
-  assert.equal(deliveries, 2);
-  assert.equal(listItems(home).filter(i => i.source === 'auto-progress-done').length, 1);
-  const row = readLedger(ledgerFile(home)).at(-1);
+  await watch({ home, now: later + 1, io });
+  const row = readLedger(ledgerFile(home))[0];
   assert.equal(row.status, 'done'); assert.equal(row.checkText, '確認結果\n本文は捨てる');
-  assert.equal((await digest({ home, now: later, io: { notify: () => assert.fail('duplicate digest') } })).sent, false);
-  });
-  test('watch: 未達は6時間ごとにkim-inboxを更新し、owner通知と二重にしない', async () => {
-  const home = tmp(); register(home);
-  let notices = 0;
-  const io = { ...baseIo, executeCheck: () => ({ code: 1, text: '未達: 到着待ち' }), notifyOwner: async () => { notices++; return { delivered: 'dm' }; } };
-  await watch({ home, now, io }); assert.equal(listItems(home).length, 0);
-  await watch({ home, now: now + 6 * 3600000, io });
-  const [first] = listItems(home); assert.equal(first.priority, 'high'); assert.match(first.text, /到着待ち/);
-  await watch({ home, now: now + 12 * 3600000, io });
-  assert.equal(listItems(home).length, 1); assert.equal(listItems(home)[0].id, first.id);
-  assert.match(listItems(home)[0].text, /変化なし/); assert.equal(notices, 0);
-  });
+  assert.equal(listItems(home).filter(item => /check 達成/.test(item.text)).length, 1);
+});
+test('watch: 未達は毎朝inboxに保存し、同じ内容の定期DMは送らない', async () => {
+  const home = tmp(); register(home); const messages = [];
+  const io = { ...baseIo, executeCheck: () => ({ code: 1, text: '未達: まだ届いていません' }),
+    notifyOwner: async (_, text) => { messages.push(text); return { delivered: 'dm' }; } };
+  for (const hours of [0, 1, 6, 7, 12]) await watch({ home, now: now + hours * 3600000, io });
+  assert.equal(messages.length, 0);
+  const daily = listItems(home).filter(item => item.dailyProgress);
+  assert.equal(daily.length, 1); assert.match(daily[0].text, /未達: まだ届いていません/);
+  assert.equal(readLedger(ledgerFile(home))[0].lastCheckOutput, '未達: まだ届いていません');
+  await watch({ home, now: now + 24 * 3600000, io });
+  assert.equal(messages.length, 0);
+  assert.equal(readLedger(ledgerFile(home))[0].status, 'overdue');
+  assert.equal(listItems(home).filter(item => item.source === 'auto-progress-heartbeat').length, 1);
+});
   test('watch: failed completion delivery retries without running check again; dry run has no side effects', async () => {
   const home = tmp(); register(home); let checks = 0, sends = 0;
   const io = { ...baseIo, executeCheck: () => { checks++; return { code: 0, text: '完了' }; },
@@ -79,7 +85,7 @@ test('check errors do not mark done; repeated errors notify once', async () => {
 });
 test('executeCheck honors exit contract, full output and bounded execution', () => {
   const command = `"${process.execPath}" -e "console.log('first');console.log('second');process.exit(1)"`;
-  assert.deepEqual(executeCheck({ check: command }, { home: tmp() }), { code: 1, text: 'first\nsecond', stderr: '' });
+  assert.deepEqual(executeCheck({ check: command }, { home: tmp() }), { code: 1, stdout: 'first\nsecond\n', text: 'first\nsecond', stderr: '' });
   const result = executeCheck({ check: 'anything' }, { home: tmp(), shellPath: null, spawnImpl: (_, options) => {
     assert.equal(options.timeout, CHECK_TIMEOUT_MS); assert.equal(options.windowsHide, true);
     return { status: null, error: new Error('timeout'), stdout: '' };
@@ -93,7 +99,89 @@ test('executeCheck lets a row extend its timeout for network-bound checks, bound
   executeCheck({ check: 'gh run view', checkTimeoutMs: 999999 }, { home: tmp(), shellPath: null, spawnImpl });
   executeCheck({ check: 'gh run view', checkTimeoutMs: 0 }, { home: tmp(), shellPath: null, spawnImpl });
   executeCheck({ check: 'gh run view', checkTimeoutMs: 'soon' }, { home: tmp(), shellPath: null, spawnImpl });
-  assert.deepEqual(seen, [180000, MAX_CHECK_TIMEOUT_MS, CHECK_TIMEOUT_MS, CHECK_TIMEOUT_MS]);
+  assert.deepEqual(seen, [180000, MAX_CHECK_TIMEOUT_MS, NETWORK_CHECK_TIMEOUT_MS, NETWORK_CHECK_TIMEOUT_MS]);
+});
+test('executeCheck disables Git credential prompts and gives detected network checks 90 seconds by default', () => {
+  for (const check of ['git fetch origin main', 'git ls-remote origin', 'gh pr view 1', 'curl https://example.test']) {
+    executeCheck({ check }, { shellPath: null, spawnImpl: (_, options) => {
+      assert.equal(options.timeout, NETWORK_CHECK_TIMEOUT_MS);
+      assert.equal(options.env.GIT_TERMINAL_PROMPT, '0');
+      assert.equal(options.env.GCM_INTERACTIVE, 'never');
+      return { status: 1, stdout: '' };
+    } });
+  }
+});
+test('executeCheck detects git commands with options between git and subcommand', () => {
+  // Test the regex pattern directly
+  const networkCheckRegex = /(?:^|[;&|]\s*|\b)(?:git(?:\s+-[a-zA-Z0-9=\s.:\/\\\-]+)*\s+(?:fetch|ls-remote|pull|push)\b|gh\s+|curl\s+)/i;
+
+  const positiveTests = [
+    'git fetch origin main',
+    'git ls-remote origin',
+    'git -C C:/x fetch -q origin main',
+    'git -c http.timeout=5 ls-remote origin',
+    'sh -c \'git -C C:/Users/kimko/.claude/nightly-repo fetch -q origin main && ...\'',
+    'git pull origin main',
+    'git push origin main'
+  ];
+
+  const negativeTests = [
+    'git -C x log',
+    'git status',
+    'git diff'
+  ];
+
+  for (const test of positiveTests) {
+    assert.equal(networkCheckRegex.test(test), true, `Expected regex to match: ${test}`);
+  }
+
+  for (const test of negativeTests) {
+    assert.equal(networkCheckRegex.test(test), false, `Expected regex to not match: ${test}`);
+  }
+
+  // Test cases for timeout assignment
+  const testCases = [
+    { check: 'git -C C:/x fetch -q origin main', expectedTimeout: NETWORK_CHECK_TIMEOUT_MS },
+    { check: 'git -c http.timeout=5 ls-remote origin', expectedTimeout: NETWORK_CHECK_TIMEOUT_MS },
+    { check: 'sh -c \'git -C C:/Users/kimko/.claude/nightly-repo fetch -q origin main && ...\'', expectedTimeout: NETWORK_CHECK_TIMEOUT_MS },
+    { check: 'git -C x log', expectedTimeout: CHECK_TIMEOUT_MS },
+  ];
+
+  for (const { check, expectedTimeout } of testCases) {
+    // First test isNetworkCheck directly
+    if (expectedTimeout === NETWORK_CHECK_TIMEOUT_MS) {
+      assert.equal(isNetworkCheck(check), true, `Expected ${check} to be recognized as network check`);
+    } else {
+      assert.equal(isNetworkCheck(check), false, `Expected ${check} to NOT be recognized as network check`);
+    }
+
+    // Then test executeCheck timeout assignment
+    executeCheck({ check }, { shellPath: null, spawnImpl: (_, options) => {
+      assert.equal(options.timeout, expectedTimeout, `Timeout mismatch for check: ${check}`);
+      return { status: 1, stdout: '' };
+    } });
+  }
+});
+test('executeCheck retries a transient network failure once and reports a repeated failure as unknown', () => {
+  let calls = 0;
+  const recovered = executeCheck({ check: 'git fetch origin main' }, { shellPath: null, spawnImpl: () =>
+    ++calls === 1 ? { status: 1, stderr: 'fatal: Could not resolve host: github.com' } : { status: 0, stdout: 'landed' } });
+  assert.equal(calls, 2); assert.equal(recovered.code, 0); assert.equal(recovered.text, 'landed');
+  calls = 0;
+  const failed = executeCheck({ check: 'curl https://example.test' }, { shellPath: null, spawnImpl: () => {
+    calls++; return { status: 1, stderr: 'curl: Failed to connect to example.test' };
+  } });
+  assert.equal(calls, 2); assert.equal(failed.code, null); assert.equal(failed.networkTransient, true);
+  assert.match(failed.text, /判定不能: ネットワーク一過性エラー（1回再試行後）/);
+});
+test('executeCheck does not retry or report a transient network error when the check succeeds', () => {
+  let calls = 0;
+  const result = executeCheck({ check: 'git fetch origin main' }, { shellPath: null, spawnImpl: () => {
+    calls++; return { status: 0, stdout: '', stderr: 'warning: Could not resolve host during an earlier attempt' };
+  } });
+  assert.equal(calls, 1);
+  assert.equal(result.code, 0);
+  assert.equal(result.networkTransient, undefined);
 });
 test('executeCheck reports a timeout as the bound and how to extend it, not as a shell failure', () => {
   const error = Object.assign(new Error('spawnSync C:\Program Files\Git\bin\bash.exe ETIMEDOUT'), { code: 'ETIMEDOUT' });
@@ -108,8 +196,41 @@ test('addCheck --timeout stores checkTimeoutMs, probes with it, and rejects out-
   assert.equal(row.checkTimeoutMs, 180000); assert.deepEqual(probed, [180000]);
   assert.equal(readLedger(ledgerFile(home)).at(-1).checkTimeoutMs, 180000);
   assert.equal('checkTimeoutMs' in addCheck({ home, now, session: 'plain', check: 'x', label: 'x', deadline: '+24h' }), false);
-  for (const timeout of ['0', '301', 'soon']) assert.throws(() => addCheck({ home, now, session: 'bad', check: 'x', label: 'x', deadline: '+24h', timeout }), /--timeout/);
+  for (const timeout of ['0', 'soon']) assert.throws(() => addCheck({ home, now, session: 'bad', check: 'x', label: 'x', deadline: '+24h', timeout }), /--timeout/);
 });
+
+test('addCheck --timeout は MAX_CHECK_TIMEOUT_MS を超える値を上限に丸める', () => {
+  const home = tmp(), probed = [];
+  const clamped = addCheck({ home, now, session: 'clamped', check: 'x', label: '超過 test', deadline: '+24h', timeout: '999',
+    probe: r => { probed.push(r.checkTimeoutMs); return { code: 1, text: '未達' }; } });
+  assert.equal(clamped.checkTimeoutMs, MAX_CHECK_TIMEOUT_MS);
+  assert.deepEqual(probed, [MAX_CHECK_TIMEOUT_MS]);
+  assert.equal(readLedger(ledgerFile(home)).at(-1).checkTimeoutMs, MAX_CHECK_TIMEOUT_MS);
+});
+test('isFleetMailCheck は auto-progress-fleet-mail-check.mjs と fleet-mail.mjs --sent-status を検出する', () => {
+  assert.equal(isFleetMailCheck('auto-progress-fleet-mail-check.mjs --mail x'), true);
+  assert.equal(isFleetMailCheck('node tools/fleet-mail.mjs --sent-status mail-1'), true);
+  assert.equal(isFleetMailCheck('node tools/fleet-mail.mjs --sent-status'), true);
+  assert.equal(isFleetMailCheck('node foo.mjs'), false);
+  assert.equal(isFleetMailCheck('fleet-mail.mjs --list'), false);
+  assert.equal(isFleetMailCheck(''), false);
+});
+
+test('resolveCheckTimeout: fleet-mail check の既定は FLEET_MAIL_CHECK_TIMEOUT_MS (210000)', () => {
+  // auto-progress-fleet-mail-check.mjs の行（checkTimeoutMs なし）→ 210000
+  assert.equal(resolveCheckTimeout({ check: 'auto-progress-fleet-mail-check.mjs --mail x' }), FLEET_MAIL_CHECK_TIMEOUT_MS);
+  // fleet-mail.mjs --sent-status → 210000
+  assert.equal(resolveCheckTimeout({ check: 'node tools/fleet-mail.mjs --sent-status mail-1' }), FLEET_MAIL_CHECK_TIMEOUT_MS);
+  // 明示 checkTimeoutMs があればそれを優先
+  assert.equal(resolveCheckTimeout({ check: 'auto-progress-fleet-mail-check.mjs --mail x', checkTimeoutMs: 45000 }), 45000);
+  // 無関係なコマンドは従来どおり 30000
+  assert.equal(resolveCheckTimeout({ check: 'node foo.mjs' }), CHECK_TIMEOUT_MS);
+});
+
+test('resolveCheckTimeout: fleet-mail check でも明示 timeout は MAX_CHECK_TIMEOUT_MS に丸められる', () => {
+  assert.equal(resolveCheckTimeout({ check: 'auto-progress-fleet-mail-check.mjs --mail x', checkTimeoutMs: 999999 }), MAX_CHECK_TIMEOUT_MS);
+});
+
 test('WeChat counts current/previous month only, inclusive since, ignores empty/invalid/unrelated data without exposing text', () => {
   const home = tmp(), dir = path.join(home, '.claude', 'line-openchat'); fs.mkdirSync(dir, { recursive: true });
   const since = '2026-09-30T12:30:00Z';
@@ -174,10 +295,10 @@ test('executeCheck invokes explicit Bash without shell and preserves execution o
   assert.deepEqual(executeCheck({ check, checkCwd: home }, { home, shellPath: 'git-bash', spawnImpl: (shell, args, opts) => {
     assert.equal(shell, 'git-bash'); assert.deepEqual(args, ['-c', check]);
     assert.equal(Object.hasOwn(opts, 'shell'), false); assert.equal(opts.cwd, home);
-    assert.equal(opts.timeout, CHECK_TIMEOUT_MS); assert.equal(opts.maxBuffer, 64 * 1024);
+    assert.equal(opts.timeout, NETWORK_CHECK_TIMEOUT_MS); assert.equal(opts.maxBuffer, CHECK_MAX_BUFFER_BYTES);
     assert.equal(opts.windowsHide, true); assert.equal(opts.encoding, 'utf8'); assert.equal(opts.env.ORGIAST_HOME, home);
     return { status: 1, stdout: '' };
-  } }), { code: 1, text: '未達', stderr: '' });
+  } }), { code: 1, stdout: '', text: '未達', stderr: '' });
 });
 test('executeCheck with null shell retains the shell:true invocation', () => {
   executeCheck({ check: 'check command' }, { shellPath: null, spawnImpl: (...args) => {
@@ -215,12 +336,13 @@ test('check completion requires inbox read-back and does not retry after success
  assert.equal(readLedger(ledgerFile(home))[0].checkNotifiedResult, 'done');
 });
 
-test('missing Discord, quiet hours and daily DM quota do not suppress nextClaude resume', async () => {
+test('missing Discord and quiet hours do not suppress overdue nextClaude resume', async () => {
   const home = tmp();
-  const later = Date.parse('2026-11-04T16:00:00Z'); // 01:00 JST
-  addCheck({ home, now: later - 3600000, session: 'quiet-check', check: 'x', label: '到着確認', deadline: '+24h', nextClaude: '添付を確認して承認用の本文を作る' });
+  const later = Date.parse('2026-11-04T16:00:00Z');
+  addCheck({ home, now: later - 2 * 3600000, session: 'quiet-check', check: 'x', label: '本文作成確認', deadline: '+1h', nextClaude: '承認用の本文を作る' });
   let resumes = 0;
-  const io = { ...baseIo, clock: () => later, executeCheck: () => ({ code: 0, text: '到着済み' }), resume: async () => { resumes++; return { outcome: 'done', reason: '本文作成済み' }; }, notifyOwner: () => assert.fail('no Discord') };
+  const io = { ...baseIo, clock: () => later, executeCheck: () => ({ code: resumes ? 0 : 1, text: resumes ? '本文作成済み' : '未達' }),
+    resume: async () => { resumes++; return { outcome: 'done', reason: '本文作成済み' }; }, notifyOwner: () => assert.fail('no Discord') };
   const summary = await watch({ home, now: later, io });
   assert.deepEqual(summary.errors, []);
   const [row] = readLedger(ledgerFile(home));
@@ -269,29 +391,21 @@ test('ledger failure after delivery retains inbox and retries the receipt withou
   assert.equal(listItems(home).length, 1);
 });
 
-test('ask file 全文を保存し、人待ちを通知して期限切れは最終報告1回で閉じる', async () => {
- const home = tmp();
- const askFile = path.join(home, 'ask.txt');
- const ask = 'Google アカウントで開いてください。\nスクリプト URL を貼ってください。';
- fs.writeFileSync(askFile, ask);
- const row = addCheck({ home, now, session: 'human', check: 'node check.mjs', label: '清掃報告GAS URL待ち', deadline: '+24h', askFile });
- assert.equal(readLedger(ledgerFile(home))[0].ask, ask);
- const messages = [];
- const io = { ...baseIo, executeCheck: () => ({ code: 1, text: '未達' }), notifyOwner: async (_, text) => { messages.push(text); return { delivered: 'inbox' }; } };
- await watch({ home, now: now + 6 * 3600000, io });
- assert.match(messages[0], /あなたの作業待ち: 清掃報告GAS URL待ち/);
- assert.ok(messages[0].includes(ask));
- assert.doesNotMatch(messages[0], /check の実行ログ/);
- await watch({ home, now: now + 24 * 3600000, io });
- assert.match(messages[1], /期限切れ（2026-10-24T00:00:00.000Z）/);
- await watch({ home, now: now + 47 * 3600000, io });
- assert.equal(messages.length, 2);
- await watch({ home, now: now + 48 * 3600000, io });
- assert.equal(messages.length, 2);
- assert.ok(messages[1].includes(ask));
- assert.equal(readLedger(ledgerFile(home))[0].status, 'overdue_reported');
- assert.ok(readLedger(ledgerFile(home))[0].overdueReportedAt);
- assert.doesNotMatch(fs.readFileSync(path.join(home, '.claude', 'next-session.md'), 'utf8'), /check の実行ログ/);
+test('ask file 全文を保存し、人待ちは期限後も追跡し定期通知する', async () => {
+  const home = tmp(), askFile = path.join(home, 'ask.txt');
+  const ask = 'Google アカウントで開いてください。\nスクリプト URL を貼ってください。';
+  fs.writeFileSync(askFile, ask);
+  writeLedger(ledgerFile(home), [{ ts: new Date(now - 1).toISOString(), sessionId: 'human', status: 'open', nextKim: 'URL を貼る' }]);
+  addCheck({ home, now, session: 'human', check: 'node check.mjs', label: '清掃報告GAS URL待ち', deadline: '+24h', askFile });
+  const messages = [];
+  const io = { ...baseIo, executeCheck: () => ({ code: 1, text: '未達' }), notifyOwner: async (_, text) => { messages.push(text); return { delivered: 'inbox' }; } };
+  for (const hours of [6, 24, 27]) await watch({ home, now: now + hours * 3600000, io });
+  assert.equal(readLedger(ledgerFile(home))[0].status, 'superseded');
+  assert.equal(readLedger(ledgerFile(home)).at(-1).status, 'overdue');
+  assert.equal(messages.length, 3);
+  for (const message of messages) assert.ok(message.includes(ask));
+  assert.equal(readLedger(ledgerFile(home)).at(-1).ask, ask);
+  assert.doesNotMatch(fs.readFileSync(path.join(home, '.claude', 'next-session.md'), 'utf8'), /check の実行ログ/);
 });
 
  test('人待ちで ask がなければ promise を全文表示する', () => {
@@ -331,6 +445,25 @@ test('preflightCheck: --force-check で静的検査をスキップできる', ()
   assert.notEqual(pf.preflight, 'static_error');
 });
 
+test('isSquashUnsafeLandingCheck: squash 後に残らない SHA・件名の着地判定を検出する', () => {
+  assert.equal(isSquashUnsafeLandingCheck('git merge-base --is-ancestor d5242ab0 origin/main'), true);
+  assert.equal(isSquashUnsafeLandingCheck("git log origin/main --format=%s | grep -q 'reject PR merge approval asks'"), true);
+  assert.equal(isSquashUnsafeLandingCheck("git log origin/main --format=%s | grep -qF '(#2729)'"), false);
+  assert.equal(isSquashUnsafeLandingCheck('gh pr view 2729 --json state -q .state | grep -qx MERGED'), false);
+  assert.equal(isSquashUnsafeLandingCheck('test -f completed.json'), false);
+});
+
+test('preflightCheck: squash 非対応の着地判定を拒否し --force-check では迂回できる', () => {
+  const check = 'git merge-base --is-ancestor d5242ab0 origin/main';
+  const rejected = preflightCheck({ check }, { spawnImpl: () => assert.fail('静的拒否の前に実行してはならない') });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.preflight, 'static_error');
+  assert.match(rejected.text, /永久に未達/);
+  const forced = preflightCheck({ check }, { forceCheck: true, spawnImpl: () => ({ status: 1, stdout: '', stderr: '' }) });
+  assert.equal(forced.ok, true);
+  assert.equal(forced.preflight, 'unmet');
+});
+
 test('preflightCheck: 未達 check(exit 1・stderr無し)はそのまま通る', () => {
   const home = os.tmpdir();
   const pf = preflightCheck({ check: 'exit 1' }, { home });
@@ -345,6 +478,23 @@ test('hasBashEnvExpansion / hasCheckError は期待どおり判定する', () =>
   assert.equal(hasCheckError('bash: command not found: foo'), true);
   assert.equal(hasCheckError('ok'), false);
   assert.equal(CHECK_ERROR_PATTERNS.length >= 5, true);
+});
+
+test('preflightCheck: タイムアウトは trial_timeout として通す', () => {
+  const home = tmp();
+  const pf = preflightCheck({ check: 'slow-command', checkTimeoutMs: 100 }, { home,
+    spawnImpl: () => ({ status: null, error: Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' }), stdout: '', stderr: '' }) });
+  assert.equal(pf.ok, true);
+  assert.equal(pf.preflight, 'trial_timeout');
+  assert.match(pf.text, /上限を超えました/);
+});
+
+test('preflightCheck: コマンド不在など構文エラーは trial ではなく exec_error で拒否', () => {
+  const home = tmp();
+  assert.equal(preflightCheck({ check: 'nonexistent-command-that-fails' }, { home }).preflight, 'exec_error');
+  const pf = preflightCheck({ check: 'exit 127' }, { home, spawnImpl: () => ({ status: 127, stdout: '', stderr: 'command not found' }) });
+  assert.equal(pf.ok, false);
+  assert.equal(pf.preflight, 'exec_error');
 });
 
 
@@ -434,4 +584,45 @@ test('CLI: --force-check だけでは scratchpad 参照を登録できない', (
     if (previousHome === undefined) delete process.env.ORGIAST_HOME;
     else process.env.ORGIAST_HOME = previousHome;
   }
+});
+
+process.env.ORGIAST_AUTO_RESUME = '1';
+
+test('executeCheck reports an output overflow as the buffer bound, not as a shell failure', () => {
+  const error = Object.assign(new Error('spawnSync C:\Program Files\Git\bin\bash.exe ENOBUFS'), { code: 'ENOBUFS' });
+  const result = executeCheck({ check: 'gh run view --log' }, { home: tmp(), shellPath: null, spawnImpl: () => ({ status: null, error, stdout: '' }) });
+  assert.equal(result.code, null);
+  assert.equal(result.overflowed, true);
+  assert.match(result.text, /判定不能/);
+  assert.match(result.text, /4MB の上限/);
+  assert.match(result.text, /tail -c/);
+  assert.doesNotMatch(result.text, /ENOBUFS/);
+  assert.doesNotMatch(result.text, /bash\.exe/);
+});
+
+test('checkPromise treats an output overflow as unknown, not as a failed check', async () => {
+  const home = tmp();
+  const row = { check: 'gh run view --log', label: '出力の多い check', deadlineAt: new Date(now + 86400000).toISOString(), status: 'open' };
+  const changes = {};
+  await checkPromise(row, { home, now, patch: (_, next) => Object.assign(changes, next), suppressNotices: true,
+    io: { executeCheck: () => ({ code: null, overflowed: true, stdout: '', text: '判定不能: check の出力が 4MB の上限を超えました' }) } });
+  assert.equal(changes.checkResult, 'unknown');
+  assert.equal(changes.verdict, 'check_unknown');
+});
+
+test('checkPromise treats a repeated transient network failure as unknown', async () => {
+  const home = tmp();
+  const row = { check: 'git fetch origin main', label: 'network check', deadlineAt: new Date(now + 86400000).toISOString(), status: 'open' };
+  const changes = {};
+  await checkPromise(row, { home, now, patch: (_, next) => Object.assign(changes, next), suppressNotices: true,
+    io: { executeCheck: () => ({ code: null, networkTransient: true, stdout: '', text: '判定不能: ネットワーク一過性エラー（1回再試行後）' }) } });
+  assert.equal(changes.checkResult, 'unknown');
+  assert.equal(changes.verdict, 'check_unknown');
+});
+
+test('executeCheck gives checks a buffer large enough for gh/git logs', () => {
+  let seen = null;
+  executeCheck({ check: 'gh run view --log' }, { home: tmp(), shellPath: null, spawnImpl: (_, options) => { seen = options.maxBuffer; return { status: 0, stdout: 'ok' }; } });
+  assert.equal(seen, CHECK_MAX_BUFFER_BYTES);
+  assert.ok(seen >= 1024 * 1024);
 });

@@ -27,7 +27,8 @@
     "MAILMAGAZINE",
     "^【povo】.*購入完了",
     "^\\[.*\\] PR run",
-    "領収書|返却証|お支払いを受領|ご利用明細"
+    "領収書|返却証|お支払いを受領|ご利用明細",
+    "^Your .*receipt (#|from )"
   ],
   "noiseBodies": ["MAILMAGAZINE"],
   "routes": {

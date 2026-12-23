@@ -376,6 +376,12 @@ test('設定した自動メールと件名をnoise扱いし自社Fromは除外�
   assert.equal(isGmailNoise({ from: 'seisaku-team@orgiast.jp', subject: 'Delivery Status Notification' }, noiseConfig), false);
 });
 
+test('xAI領収書の件名は実configのnoiseSubjectsで除外され、支払い失敗は除外されない', () => {
+  const actual = JSON.parse(fs.readFileSync(new URL('../config/inbound-router.json', import.meta.url), 'utf8'));
+  assert.equal(isGmailNoise({ from: 'Grok xAI <receipts+acct_x@stripe.com>', subject: 'Your Grok xAI receipt #1491-6633' }, actual), true);
+  assert.equal(isGmailNoise({ from: 'Grok xAI <failed-payments@stripe.com>', subject: 'Your payment to Grok xAI was unsuccessful' }, actual), false);
+});
+
 test('dodaの営業・キャンペーンメールはnoise、応募者メールはnoiseにしない', () => {
   const cfg = {};
   assert.equal(isGmailNoise({

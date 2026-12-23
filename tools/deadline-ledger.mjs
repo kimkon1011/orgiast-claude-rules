@@ -15,13 +15,19 @@ export { parseSheetDate, jstDate, daysUntil };
 export const HEADERS = ['ID','件名','種別','会社','期限日','残日数','状態','担当','やること','根拠','出典','出典ID','検出日','最終通知日','通知回数','完了日','備考'];
 export const FIELDS = ['id','title','kind','company','due','remainingDays','status','assignee','action','quote','source','sourceId','detectedAt','lastNotified','notifyCount','completedAt','notes'];
 export const KINDS = ['車検','訴訟・法務','行政・消防','補助金・申請','契約更新','支払','回答・返信','提出','その他'];
-export const STATUSES = ['候補','未着手','対応中','完了','不要','見送り','延期'];
+export const STATUSES = ['未完了','完了'];
+export const ARCHIVE_TAB = '完了アーカイブ';
+// 2026-12-07 金さん決定: 状態は未完了／完了のみ。旧値は読み込み時に寄せる（書き戻しは新値）。
+const LEGACY_DONE = ['完了','不要','見送り','売却済'];
+export const normalizeStatus = status => LEGACY_DONE.includes(status) ? '完了' : '未完了';
 export const DEFAULT_CONFIG = {
   sheetId: '', mailboxes: ['kim@orgiast.jp','seisaku-team@orgiast.jp'], driveUsers: ['kim@orgiast.jp','seisaku-team@orgiast.jp'],
   gmailDailyLimit: 400, driveDailyLimit: 150,
   lineSheets: ['1sCzmIvFmd2ZnDR2ZUMXmiIKjMJ21O9yMR6trY5e9JGo','1RRBNc_2Dvf5v0vdP2M7OHb6b9KhaNy9AoNo1MhZkUDI'],
   vehicleSheetId: '1mo8-hSCA-qDgblGBND-mjPEAF5fZ73etoz_mPeMZMLA', kimNames: ['kim','金','金功勇',''],
-  calendar: { enabled: true, calendarId: AI_CALENDAR, kimCalendarId: 'kim@orgiast.jp' },
+  // 正本の期限台帳（config/schedule-autopilot.json の ledgerSheetId と同じ）。他の台帳（各PCが作った写し）は
+  // 同じ案件の予定を作らず、正本側の行へ寄せる。空にすると各台帳が独立に予定を作る。
+  calendar: { enabled: false, calendarId: AI_CALENDAR, kimCalendarId: 'kim@orgiast.jp', canonicalSheetId: '1iR9gzpFZxPpNIlPLekkT9ls4YYJyhUmEio4sUU-5okQ' },
 };
 export const defaultHome = () => process.env.ORGIAST_HOME || os.homedir();
 export const dataPath = (home, file) => path.join(home, '.claude/deadline-watch', file);
@@ -38,7 +44,8 @@ export function saveJson(file, value) {
 }
 export function loadConfig(home) {
   const saved = readJson(dataPath(home, 'config.json'), {});
-  return { ...DEFAULT_CONFIG, ...saved, calendar: { ...DEFAULT_CONFIG.calendar, ...saved.calendar } };
+  // 台帳からのカレンダー予定の自動生成は停止（2026-12-07 金さん決定）。保存済み設定で再開させない。
+  return { ...DEFAULT_CONFIG, ...saved, calendar: { ...DEFAULT_CONFIG.calendar, ...saved.calendar, enabled: false } };
 }
 // All three tools share a local lock, including the candidate/ID allocation step.
 // Preserve lock generations; exclusive claim files serialize stale takeovers.
@@ -135,37 +142,55 @@ export function parseRows(values, tab = '期限台帳') {
   return values.slice(1).flatMap((cells, i) => {
     if (!cells[header.indexOf('ID')] && !cells[header.indexOf('件名')]) return [];
     const row = Object.fromEntries(FIELDS.map((key, j) => [key, cells[header.indexOf(HEADERS[j])] ?? '']));
-    return [{ ...row, due: parseSheetDate(row.due), notifyCount: Number(row.notifyCount) || 0, rowNumber: i + 2, tab, header }];
+    return [{ ...row, status: normalizeStatus(row.status), due: parseSheetDate(row.due), notifyCount: Number(row.notifyCount) || 0, rowNumber: i + 2, tab, header }];
   });
 }
 export function serializeRow(row) { return FIELDS.map(k => row[k] ?? ''); }
 export function createLedger({ sheets = createSheetsClient({ fetchImpl: gwsFetch }), config } = {}) {
   const read = async (tab = '期限台帳') => parseRows(await sheets.get(config.sheetId, `${quoteTab(tab)}!A1:Q`), tab);
   const append = (rows, tab = '期限台帳') => rows.length ? sheets.append(config.sheetId, `${quoteTab(tab)}!A:Q`, rows.map(serializeRow)) : Promise.resolve();
-  async function patchBatch(updates) {
-    const data = updates.flatMap(({ row, changes }) => Object.entries(changes).map(([key, value]) => {
-      const field = FIELDS.indexOf(key), column = row.header?.indexOf(HEADERS[field]);
-      if (field < 0 || !(column >= 0) || !Number.isInteger(row.rowNumber) || row.rowNumber < 2 || row.readOnly) throw Error('Invalid batch cell');
-      return { range: `${quoteTab(row.tab || '期限台帳')}!${columnLetter(column)}${row.rowNumber}`, values: [[value ?? '']] };
-    }));
-    if (data.length) await sheets.batchUpdate(config.sheetId, data);
-  }
-  async function patch(id, changes, tab = '期限台帳') {
-    const row = (await read(tab)).find(r => r.id === id);
-    if (!row) throw new Error(`${tab}: ${id} が見つかりません`);
+  function patchData(row, changes) {
     // Commit status last: a failed deferral must never hide the old deadline.
     const entries = Object.entries(changes).sort(([a], [b]) => Number(a === 'status') - Number(b === 'status'));
-    const data = entries.map(([key, value]) => {
+    return entries.map(([key, value]) => {
       const field = FIELDS.indexOf(key); if (field < 0) throw new Error(`未知の列: ${key}`);
-      return { range: `${quoteTab(tab)}!${columnLetter(row.header.indexOf(HEADERS[field]))}${row.rowNumber}`, values: [[value ?? '']] };
+      return { range: `${quoteTab(row.tab || '期限台帳')}!${columnLetter(row.header.indexOf(HEADERS[field]))}${row.rowNumber}`, values: [[value ?? '']] };
     });
+  }
+  async function writeData(data) {
+    if (!data.length) return;
     if (typeof sheets.batchUpdate === 'function') await sheets.batchUpdate(config.sheetId, data);
     else {
       for (const { range, values } of data) await sheets.update(config.sheetId, range, values);
     }
+  }
+  async function patch(id, changes, tab = '期限台帳') {
+    const row = (await read(tab)).find(r => r.id === id);
+    if (!row) throw new Error(`${tab}: ${id} が見つかりません`);
+    await writeData(patchData(row, changes));
     return { ...row, ...changes };
   }
-  return { read, append, patch, patchBatch, sheets };
+  // Queue many cell updates into one values.batchUpdate. Prefer in-memory row
+  // metadata (rowNumber/header) from the earlier read so this never re-GETs.
+  async function batchPatch(entries, tab = '期限台帳') {
+    if (!entries.length) return [];
+    let byId = null;
+    const data = [];
+    const results = [];
+    for (const entry of entries) {
+      let row = entry.rowNumber && entry.header ? entry : null;
+      if (!row) {
+        byId ||= new Map((await read(tab)).map(r => [r.id, r]));
+        row = byId.get(entry.id);
+        if (!row) throw new Error(`${tab}: ${entry.id} が見つかりません`);
+      }
+      data.push(...patchData({ ...row, tab: row.tab || tab }, entry.changes));
+      results.push({ id: entry.id, ...entry.changes });
+    }
+    await writeData(data);
+    return results;
+  }
+  return { read, append, patch, batchPatch, sheets };
 }
 export const normalizeTitle = text => String(text || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 export function isDuplicate(row, rows) {
@@ -185,7 +210,7 @@ export function normalizeSeed(input, today = jstDate()) {
   }
   row.due = parseSheetDate(row.due); row.kind = KINDS.includes(row.kind) ? row.kind : 'その他';
   row.assignee ||= row.kind === '支払' ? '経理' : 'kim'; row.detectedAt ||= today;
-  row.status = STATUSES.includes(row.status) ? row.status : row.due ? '未着手' : '候補'; row.notifyCount = 0;
+  row.status = normalizeStatus(row.status); row.notifyCount = 0;
   if (!row.title || !row.sourceId) throw new Error('初期データには件名と出典IDが必要です');
   return row;
 }
@@ -211,10 +236,10 @@ export async function initialize({ home = defaultHome(), sheets = createSheetsCl
     else if (JSON.stringify(existing[0]) !== JSON.stringify(expected)) throw new Error(`${tab}: 見出しが異なります`);
   }
   await sheets.update(config.sheetId, "'使い方'!A2", [
-    ['期限日・担当・やること・根拠を確認。状態は未着手→対応中→完了。不要は不要へ。'],
+    ['期限日・担当・やること・根拠を確認。状態は「未完了」「完了」の2つだけ。完了した行は「完了アーカイブ」シートへ移す。'],
     ['候補は確認後 node tools/deadline-watch.mjs --approve <候補行番号|全部>。期限未確認の候補は期限日を入力してから承認。'],
     ['延期は --defer D-003 --until YYYY-MM-DD、完了は --done D-003、不要は --drop D-003。'],
-    ['残日数と通知履歴は毎朝自動更新。担当がkim以外でも3日前からkimに提示。'],
+    ['残日数と通知履歴は毎朝自動更新。期限の知らせはチャットへのプッシュ（カレンダー予定は作らない）。担当がkim以外でも3日前からkimに提示。'],
   ]);
   const permissionsUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(config.sheetId)}/permissions`;
   const permissions = await request(`${permissionsUrl}?fields=permissions(id,emailAddress,role)`);

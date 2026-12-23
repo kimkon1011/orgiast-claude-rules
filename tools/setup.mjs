@@ -13,9 +13,12 @@ import { convergeAllowRules } from './allow-rules.mjs';
 import { convergeMobileStandby } from './mobile-standby.mjs';
 export { classifyTaskActions } from './setup-task-hidden-actions.mjs';
 import { inspectTaskHiddenActions } from './setup-task-hidden-actions.mjs';
+import { inspectDanglingTokenOptimizer } from './setup-dangling-token-optimizer.mjs';
 import { convergeDeadlineTasks } from './setup-deadline-watch.mjs';
 import { convergeNightlyReload } from './setup-nightly-reload.mjs';
 import { convergeNodeRuntimeSecurity } from './setup-node-runtime-security.mjs';
+import { assertStableTaskPath } from './lib/task-path-guard.mjs';
+import { convergeUsageBeat } from './setup-usage-beat.mjs';
 
 // git 呼び出しを非対話にする（GIT_TERMINAL_PROMPT=0 / GCM_INTERACTIVE=never）。
 // setup.mjs はテストで単体コピーされて実行されるため ./lib/seat-github.mjs を静的 import しない。
@@ -134,9 +137,7 @@ function check(item) {
       const candidates = (spec.paths || [spec.path]).map(resolveHome);
       if (spec.ifPresent && !candidates.some(fs.existsSync)) return null;
       const exists = candidates.some((target) => readNonempty(target, spec.kind));
-      // Cursor アプリ/CLI は実機では required。clean-install CI で毎回 winget と公式
-      // インストーラ（数十MB）まで走らせると不安定なため、CI では欠席を NOTICE にする。
-      if (!exists && process.env.CI === 'true' && (item.severity !== 'required' || item.id === 'cmd:cursor' || item.id === 'cmd:cursor-agent')) return null;
+      if (!exists && process.env.CI === 'true' && item.severity !== 'required') return null;
       return exists;
     }
     if (item.type === 'git-origin') {
@@ -230,16 +231,27 @@ function check(item) {
 function repair(item) {
   if (!item.repair?.length) return false;
   try {
+    // 一時 HOME（codex-do-cursor-agent-home 等）下ではタスク参照先が汚染されるため登録しない。
+    if (item.type === 'scheduled-task') {
+      assertStableTaskPath(home, { label: 'home' });
+      assertStableTaskPath(path.dirname(scriptDir), { label: 'repoRoot' });
+    }
     const [script, ...args] = item.repair;
     const target = path.isAbsolute(script) ? script : path.join(scriptDir, script);
     execFileSync(process.execPath, [target, ...args], { timeout: 120000, stdio: 'ignore', env: { ...process.env, ORGIAST_HOME: home }, windowsHide: true });
     return true;
-  } catch { return true; }
+  } catch (error) {
+    if (/unstable task path|temporary HOME/i.test(String(error?.message || error))) {
+      console.error(`タスク登録をスキップした理由: ${error.message}`);
+      return false;
+    }
+    return true;
+  }
 }
 function inspect(items) { return items.map((item) => { const outcome = check(item); return { item, status: outcome === true ? 'OK' : outcome === null ? 'NOTICE' : 'NG', checked: true, repaired: false }; }); }
 function emit(results) {
   if (jsonOutput) {
-    console.log(JSON.stringify({ items: results.map(({ item, status, checked, repaired }) => ({ id: item.id, severity: item.severity, status, checked, repaired })) }));
+    console.log(JSON.stringify({ items: results.map(({ item, status, checked, repaired, findings }) => ({ id: item.id, severity: item.severity, status, checked, repaired, ...(findings ? { findings } : {}) })) }));
     return;
   }
   for (const result of results) {
@@ -290,6 +302,20 @@ function createConvergeDiag() {
 const diag = createConvergeDiag();
 if (converge) diag.setupProcessHandlers();
 if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acquired) { console.log(lock.reason); process.exit(0); } process.on('exit', () => lock.release()); }
+if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !valueAfter('--manifest')) {
+  // 2026-11-25 金さん指示: Cursor は追加料金対象のため、旧定期タスクも converge で解除する。
+  for (const script of ['register-cursor-agent-run-counts-task.ps1', 'register-cursor-usage-pace-task.ps1']) {
+    const scriptPath = path.join(scriptDir, script);
+    if (!fs.existsSync(scriptPath)) continue;
+    try {
+      execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
+        stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,
+      });
+    } catch (error) {
+      console.warn(`[setup] Cursor legacy task cleanup failed: ${script} (${error?.status ?? 'unknown'})`);
+    }
+  }
+}
 
   let manifest;
   try { manifest = loadManifest(); } catch (error) { invalid(String(error?.message || error).split(/\r?\n/)[0]); }
@@ -315,18 +341,23 @@ if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acqui
         settingsMigration = { item, status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
       }
     }
+    if (converge && !valueAfter('--manifest') && fs.existsSync(path.join(scriptDir, '../RULES-MASTER.md'))) {
+      const { convergeRuleNotices } = await import('./rules-canon.mjs');
+      const notices = convergeRuleNotices({ home, repo: path.dirname(scriptDir) });
+      console.log('[rules-canon] ' + JSON.stringify(notices));
+    }
     let results = inspect(manifest.items);
     if (converge) {
       diag.begin('manifest-repair');
-      const attemptedCommands = new Set();
+      const attemptedCommands = new Map();
       const attemptedItems = new Set();
       for (let pass = 0; pass < 2; pass++) {
         const failing = results.filter((r) => r.status === 'NG' && r.item.repair && !attemptedCommands.has(JSON.stringify(r.item.repair)));
         if (!failing.length) break;
         for (const result of failing) {
           const key = JSON.stringify(result.item.repair);
-          attemptedItems.add(result.item.id);
-          if (!attemptedCommands.has(key)) { attemptedCommands.add(key); repair(result.item); }
+          if (!attemptedCommands.has(key)) attemptedCommands.set(key, repair(result.item));
+          if (attemptedCommands.get(key)) attemptedItems.add(result.item.id);
         }
         results = inspect(manifest.items);
         for (const result of results) result.repaired = attemptedItems.has(result.item.id);
@@ -382,6 +413,20 @@ if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acqui
       diag.end('task-hidden-actions', outcome.status);
     }
     if (converge && !valueAfter('--manifest')) {
+      const id = 'codex:dangling-token-optimizer';
+      diag.begin(id);
+      let outcome;
+      try { outcome = inspectDanglingTokenOptimizer({ home }); }
+      catch { outcome = { status: 'notice', reason: 'inspection-failed' }; }
+      const status = outcome.status.toUpperCase();
+      // 設定内容・絶対パスはローカル出力だけに載せ、ビーコンには件数のみを送る。
+      const reason = outcome.findings ? `欠損パッケージへの参照 ${outcome.findings.length}件` : outcome.reason;
+      const details = (outcome.findings ?? []).map(({ path, line, text }) => `\n  ${path}:${line}: ${text}`).join('');
+      results.push({ item: { id, severity: 'optional', description: reason + details }, status, checked: true, repaired: false,
+        reason: status === 'OK' ? '' : reason, findings: outcome.findings });
+      diag.end(id, status);
+    }
+    if (converge && !valueAfter('--manifest')) {
       diag.begin('nightly-reload-vscode');
       let outcome;
       try {
@@ -404,6 +449,61 @@ if (converge) { const lock = acquireSetupConvergeLock({ home }); if (!lock.acqui
       }
       results.push({ item: { id: 'deadline-watch', severity: 'required', description: outcome.description }, ...outcome });
       diag.end('deadline-watch', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      diag.begin('usage-beat');
+      let outcome;
+      try {
+        outcome = convergeUsageBeat({ home, toolsDir: scriptDir });
+      } catch (error) {
+        outcome = { description: 'usage-beat 10分タスク', status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
+      }
+      results.push({ item: { id: 'usage-beat', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('usage-beat', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      diag.begin('telegram-desk-runner');
+      let outcome;
+      try {
+        const { convergeTelegramDeskRunner } = await import('./setup-telegram-desk-runner.mjs');
+        outcome = convergeTelegramDeskRunner({ home, toolsDir: scriptDir, dryRun: argv.includes('--dry-run') });
+      } catch (error) {
+        outcome = { description: 'Telegram窓口 作業役の5分タスク', status: 'NG', checked: true, repaired: false, reason: String(error?.message || error).split(/\r?\n/)[0] };
+      }
+      results.push({ item: { id: 'telegram-desk-runner', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('telegram-desk-runner', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      diag.begin('gbreports-sync');
+      let outcome;
+      try {
+        const { convergeGbReportsSync } = await import('./setup-gbreports-sync.mjs');
+        outcome = convergeGbReportsSync({ home, repoRoot: path.dirname(scriptDir), dryRun: argv.includes('--dry-run') });
+      } catch (error) {
+        outcome = { description: 'gb-reports 共通同期', status: 'NG', checked: true, repaired: false, reason: error.message };
+      }
+      results.push({ item: { id: 'gbreports-sync', severity: 'required', description: outcome.description }, ...outcome });
+      diag.end('gbreports-sync', outcome.status);
+    }
+    if (converge && !valueAfter('--manifest')) {
+      const id = 'order-poll-stale-release';
+      const description = 'order ポーラー古ロック自動解除';
+      diag.begin(id);
+      let outcome;
+      try {
+        const { patchAll } = await import('./order-poll-stale-patch.mjs');
+        const patches = patchAll({ toolsDir: path.join(home, '.claude', 'tools'), dryRun: argv.includes('--dry-run') });
+        const failed = patches.filter(p => p.status === 'NG');
+        outcome = {
+          description: `${description}（対象${patches.length}件、NG${failed.length}件）`,
+          status: failed.length ? 'NG' : 'OK', checked: true, repaired: patches.some(p => p.changed),
+          reason: failed.map(p => `${path.basename(p.file)} ${p.reason}`).join(', '),
+        };
+      } catch (error) {
+        outcome = { description, status: 'NG', checked: true, repaired: false, reason: error.message };
+      }
+      results.push({ item: { id, severity: 'required', description: outcome.description }, ...outcome });
+      diag.end(id, outcome.status);
     }
     diag.begin('emit');
     emit(results);

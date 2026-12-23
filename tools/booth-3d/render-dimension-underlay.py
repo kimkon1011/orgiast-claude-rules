@@ -7,6 +7,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('out_png'); parser.add_argument('out_json')
 parser.add_argument('--width', type=float, default=6.0); parser.add_argument('--depth', type=float, default=6.0); parser.add_argument('--height', type=float, default=3.6)
 parser.add_argument('--open', dest='open_sides', default='front,left,right')
+parser.add_argument('--no-truss', action='store_true')
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
 if args.width <= 0 or args.depth <= 0 or args.height <= 0: parser.error('--width, --depth, --height must be positive')
 open_sides = [side.strip() for side in args.open_sides.split(',') if side.strip()]
@@ -20,14 +21,15 @@ def person(n,x,y):
  bpy.ops.mesh.primitive_cylinder_add(vertices=20,radius=.16,depth=1.25,location=(x,y,.825)); bpy.context.object.data.materials.append(skin)
  bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=.125,location=(x,y,1.575)); bpy.context.object.data.materials.append(skin)
 cube('booth_floor',(w/2,d/2,.025),(w,d,.05),blue)
-wall_h,wall_t=2.9,.12
+wall_h,wall_t=(h if args.no_truss else 2.9),.12
 if 'back' not in open_sides: cube('rear_wall',(w/2,d-wall_t/2,wall_h/2),(w,wall_t,wall_h),dark)
 if 'left' not in open_sides: cube('left_wall',(wall_t/2,d/2,wall_h/2),(wall_t,d,wall_h),dark)
 if 'right' not in open_sides: cube('right_wall',(w-wall_t/2,d/2,wall_h/2),(wall_t,d,wall_h),dark)
-for x in (0,w):
- for y in (0,d): cube(f'column_{x}_{y}',(x,y,h/2),(.18,.18,h),grey)
-for y in (0,d): cube(f'top_x_{y}',(w/2,y,h-.09),(w,.18,.18),grey)
-for x in (0,w): cube(f'top_y_{x}',(x,d/2,h-.09),(.18,d,.18),grey)
+if not args.no_truss:
+ for x in (0,w):
+  for y in (0,d): cube(f'column_{x}_{y}',(x,y,h/2),(.18,.18,h),grey)
+ for y in (0,d): cube(f'top_x_{y}',(w/2,y,h-.09),(w,.18,.18),grey)
+ for x in (0,w): cube(f'top_y_{x}',(x,d/2,h-.09),(.18,d,.18),grey)
 hall_size=max(28,w+22,d+22); cube('hall_floor',(w/2,d/2,-.04),(hall_size,hall_size,.08),mat('hallfloor',(.18,.2,.22)))
 is_legacy_default = w == 6.0 and d == 6.0 and h == 3.6 and open_sides == ['front','left','right']
 if is_legacy_default:
@@ -68,6 +70,6 @@ cam.rotation_euler=(camera_target-cam.location).to_track_quat('-Z','Y').to_euler
 sc=bpy.context.scene; sc.render.engine='BLENDER_EEVEE'; sc.render.resolution_x=1344; sc.render.resolution_y=768; sc.render.resolution_percentage=100; sc.render.image_settings.file_format='PNG'; sc.render.filepath=out_png; sc.view_settings.look='AgX - Medium High Contrast'; bpy.ops.render.render(write_still=True)
 def px(p): q=world_to_camera_view(sc,cam,Vector(p)); return [q.x*1344,(1-q.y)*768]
 foot,top,ptop=px((0,0,0)),px((0,0,h)),px((0,0,1.7)); bh=abs(foot[1]-top[1]); ph=abs(foot[1]-ptop[1])
-meta={'width':1344,'height':768,'camera_mm':camera_lens,'camera_location':list(cam.location),'booth_top_m':h,'person_height_m':1.7,'projection_point_m':[0,0],'foot_px':foot,'booth_top_px':top,'person_top_px':ptop,'booth_height_px':bh,'person_height_px':ph,'projected_ratio':bh/ph,'front_top_edge_px':[px((0,0,h)),px((w,0,h))],'width_m':w,'depth_m':d,'open_sides':open_sides}
+meta={'width':1344,'height':768,'camera_mm':camera_lens,'camera_location':list(cam.location),'booth_top_m':h,'person_height_m':1.7,'projection_point_m':[0,0],'foot_px':foot,'booth_top_px':top,'person_top_px':ptop,'booth_height_px':bh,'person_height_px':ph,'projected_ratio':bh/ph,'front_top_edge_px':[px((0,0,h)),px((w,0,h))],'width_m':w,'depth_m':d,'open_sides':open_sides,'truss':not args.no_truss}
 with open(out_json,'w',encoding='utf-8') as f: json.dump(meta,f,ensure_ascii=False,indent=2)
 print(json.dumps(meta,ensure_ascii=False))

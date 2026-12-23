@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createLlmClient } from './line-digest.mjs';
 import { isEntry } from './is-entry.mjs';
 import { runTaskLedger } from './task-ledger.mjs';
+import { toNextActionSuppressRules } from './kim-decision-ledger.mjs';
 
 const BEGIN = '<!-- NEXT-ACTIONS:BEGIN -->';
 const END = '<!-- NEXT-ACTIONS:END -->';
@@ -44,17 +45,20 @@ async function landedPrNumbersFromMain(execImpl, cwd) {
 }
 
 function loadSuppressRules(file) {
+  const compile = (rule) => {
+    try {
+      return typeof rule?.pattern === 'string' && typeof rule?.reason === 'string'
+        ? [{ ...rule, regex: new RegExp(rule.pattern, rule.flags || 'i') }]
+        : [];
+    } catch { return []; }
+  };
+  let fromFile = [];
   try {
     const parsed = JSON.parse(readFile(file));
-    if (!Array.isArray(parsed)) return [];
-    return parsed.flatMap((rule) => {
-      try {
-        return typeof rule?.pattern === 'string' && typeof rule?.reason === 'string'
-          ? [{ ...rule, regex: new RegExp(rule.pattern, rule.flags || 'i') }]
-          : [];
-      } catch { return []; }
-    });
-  } catch { return []; }
+    if (Array.isArray(parsed)) fromFile = parsed.flatMap(compile);
+  } catch { /* 設定が無い・壊れていても台帳側は読む */ }
+  const fromLedger = toNextActionSuppressRules().flatMap(compile);
+  return [...fromFile, ...fromLedger];
 }
 
 const HANDOFF_AUDIT_ID_RE = /handoff-audit:([0-9a-f]{16})/gi;
@@ -480,11 +484,11 @@ export async function runNextActions(options = {}) {
   });
   const inputs = { prs, todo, errors, p1 }, prompt = makePrompt(inputs);
   let actions, usedProvider = 'fallback', lastError;
-  const llm = options.llm || createLlmClient({ home, usageFile: path.join(base, 'executor-usage.jsonl') });
+  const llm = options.llm || createLlmClient({ home, caller: 'next-actions', usageFile: path.join(base, 'executor-usage.jsonl') });
   const system = '優先順位付けを行い、指定されたJSONのみを返す。';
   for (let attempt = 0; attempt < 2 && !actions; attempt++) {
     try {
-      const response = await llm({ provider: cli.provider, messages: [{ role: 'system', content: attempt ? `${system} 前回の応答はJSONとして解釈できなかった。` : system }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      const response = await llm({ category: 'classification', provider: cli.provider, messages: [{ role: 'system', content: attempt ? `${system} 前回の応答はJSONとして解釈できなかった。` : system }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       actions = parseLlmActions(response?.text ?? response); usedProvider = response?.provider || cli.provider;
     } catch (error) { lastError = error; }
   }

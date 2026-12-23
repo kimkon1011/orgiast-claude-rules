@@ -1,3 +1,4 @@
+import { assertWarnAndFallback } from './test-helpers/gate-rollout.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -5,7 +6,6 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { judge } from './recipient-domain-gate.mjs';
-import { rolloutMode } from './gate-runtime.mjs';
 const missing = async () => { throw Object.assign(new Error('NXDOMAIN'), { code: 'ENOTFOUND' }); };
 const bad = { resolveMx: missing, resolve4: missing, resolve6: missing };
 const good = { ...bad, resolveMx: async () => [{}] };
@@ -78,7 +78,7 @@ test('overall deadline passes and cancels queued domain work', async () => {
   });
   assert.equal(result.decision, 'pass'); assert.equal(calls, 8); assert.equal(warnings.length, 1);
 });
-test('rollout immediately denies on nonpilot first receipt', () => assert.equal(rolloutMode('recipient-domain-gate', { hostname: 'new-host' }), 'deny'));
+test('rollout immediately denies on nonpilot first receipt', () => assertWarnAndFallback('recipient-domain-gate', { hostname: 'new-host' }, 'deny'));
 test('entrypoint malformed input fails open naturally', () => {
   const child = spawnSync(process.execPath, ['tools/recipient-domain-gate.mjs'], { input: '{', encoding: 'utf8', timeout: 5000 });
   assert.equal(child.status, 0); assert.equal(child.stdout, ''); assert.match(child.stderr, /RECIPIENT-DOMAIN/);

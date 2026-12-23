@@ -58,6 +58,12 @@ for (const [text, expected, kinds] of consentCases) {
 }
 
 const mailForms = ['おくって', 'おくってよい', 'おくっていい', 'おくってください', '送っといて', 'おくっといて', '送信して'];
+test('本人特定・日時・質問・拒否・編集依頼をメール送信の承認にしない', () => {
+  for (const text of ['bくんは受信者Bさん', '9:00-10:00 東京駅', '15日9時で合ってる？', '訂正は送らなくてよい', 'OK、ここ直して']) {
+    assert.equal(approved(text, 'mail'), false, text);
+    assert.equal(approvedAfter([{ type: 'assistant', content: '全文' }, { type: 'user', content: text }], () => true, 'mail'), false);
+  }
+});
 for (const text of mailForms) {
   test(`mail consent accepts ${text}`, () => assert.equal(approved(text, 'mail'), true));
 }

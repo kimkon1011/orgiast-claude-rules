@@ -47,6 +47,25 @@ test('未許可 kind は実行せず警告する', async () => {
   assert.match(posts[0], /未許可 kind『shell』/);
 });
 
+test('run の sync-now は追加の指示を無視して強制同期だけを1回実行する', async () => {
+  const calls = [];
+  const result = await processDirective({
+    id: 'sync-1', kind: 'run', targets: 'all', task: 'sync-now', args: ['--dry-run'], body: 'other-command',
+  }, {
+    repo: process.cwd(), label: 'PC', hostname: 'host', post: async () => {},
+    run: (program, args) => { calls.push([program, args]); return { status: 0 }; },
+  });
+  assert.equal(result.action, 'run');
+  assert.deepEqual(calls, [['node', ['tools/onboarding-sync.mjs', '--force']]]);
+});
+
+test('run の未知の task は実行せず拒否する', async () => {
+  const result = await processDirective({ id: 'bad-task', kind: 'run', targets: 'all', task: 'unknown' }, {
+    label: 'PC', hostname: 'host', run: () => assert.fail('未許可の task が実行された'),
+  });
+  assert.equal(result.action, 'rejected');
+});
+
 test('targets は label / hostname の部分一致で、対象外をスキップする', () => {
   assert.equal(targetMatches('開発', 'kim開発機', 'DESKTOP-1'), true);
   assert.equal(targetMatches('TOP-1', '別PC', 'DESKTOP-123'), true);

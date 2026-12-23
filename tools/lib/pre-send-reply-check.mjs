@@ -1,5 +1,4 @@
 import { loadRoutes } from './human-ask.mjs';
-import { judge } from '../unverified-claim-check.mjs';
 import { checkFirstSentenceAnswer } from './first-sentence-answer.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -292,7 +291,8 @@ function isAiRecipient(ids, routesConfig) {
   } catch { return false; }
 }
 
-export function checkRecipientReply({ channel, chatID, roomID, routesConfig, direct = false, ...input }) {
+// extraFindings: 入口（CLI など）が本文そのものを検査した結果（UNVERIFIED_CLAIM など）。AI 宛てでも止める。
+export function checkRecipientReply({ channel, chatID, roomID, routesConfig, direct = false, extraFindings = [], ...input }) {
   const ai = channel === 'beeper' && isAiRecipient([chatID, roomID], routesConfig);
   // ローカルIDで取得した履歴にもルームIDが付くことがある。宛先自身の画像を照合対象に残す。
   if (ai && direct && roomID && roomID !== chatID) {
@@ -302,10 +302,7 @@ export function checkRecipientReply({ channel, chatID, roomID, routesConfig, dir
   result.recipient = ai ? 'ai' : 'human';
   // 直接呼び出し（自動送信の経路）は従来どおり履歴照合だけ。断定と最初の一文の検査は CLI の経路だけで足す。
   if (!direct) {
-    const claim = judge(input.draft);
-    if (claim.verdict === 'rejected') {
-      for (const sentence of claim.reasons) result.findings.push({ code: 'UNVERIFIED_CLAIM', sentence, fix: claim.note });
-    }
+    result.findings.push(...extraFindings);
     const first = checkFirstSentenceAnswer({ ...input, targetChatID: roomID || chatID });
     result.findings.push(...first.findings);
   }
@@ -318,7 +315,7 @@ export function checkRecipientReply({ channel, chatID, roomID, routesConfig, dir
 }
 
 export async function checkBeeperReply({ draft, intendedChanges, collectBeeperContext: collect = collectBeeperContext,
-  routesConfig, direct = true, ...options }) {
+  routesConfig, direct = true, extraFindings, ...options }) {
   const { chatID, now } = options;
   const api = options.api ?? (collect === collectBeeperContext ? await import('../beeper-api.mjs') : undefined);
   // ルームIDを引けなければ指定IDだけで AI 宛てかを判定する。履歴の取得側は従来どおり、相手の情報が取れなければ失敗で止める。
@@ -326,7 +323,7 @@ export async function checkBeeperReply({ draft, intendedChanges, collectBeeperCo
   try { targetChat = await api?.getChat(chatID) ?? undefined; } catch { targetChat = undefined; }
   const messages = await collect({ ...options, api, ...(targetChat ? { targetChat } : {}) });
   // CLI は関連チャットも従来どおり全件照合し、直接呼び出しでは案件を絞る。
-  return checkRecipientReply({ channel: 'beeper', chatID, roomID: targetChat?.id, routesConfig, direct,
+  return checkRecipientReply({ channel: 'beeper', chatID, roomID: targetChat?.id, routesConfig, direct, extraFindings,
     draft, now, messages, intendedChanges, targetChatID: direct ? chatID : undefined,
     windowHours: direct ? undefined : options.windowHours });
 }

@@ -274,3 +274,110 @@ test('送る回は58秒を超えて検査でき、開始110秒で中止。遅れ
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(f.messages.length,0);
 });
+
+function coordinated(t,pc='000') {
+  const f=fixture(t);
+  f.options.coordinator={primary:'000',secondary:'008',pc,call:async()=>{throw Error();}};
+  f.health=name=>join(f.home,'.claude/state/desk-stall-relay',name+'.json');
+  return f;
+}
+
+test('主は順番取りに届かなくても同じ依頼を送り、共有復帰時に古い記録で再送しない',async t=>{
+  const f=coordinated(t);
+  assert.equal(await f.tick(),0);
+  assert.deepEqual(f.messages,[body(f.rows)]);
+  assert.deepEqual(f.recoveries,['008']);
+  assert.match(f.lines[0],/順番取りに届かない（主は単独で続行）/);
+  assert.equal(JSON.parse(fs.readFileSync(f.health('claim'))).count,1);
+  assert.equal(f.state().solo,true);
+  const saves=[];
+  let blocked=true;
+  f.options.coordinator.call=async(op,p)=>{
+    if (op==='claim') return {ok:true,watch:1,id:'lease',state:{pcs:{}}};
+    if (blocked) throw Error();
+    saves.push(p.state);
+    return {ok:true,watch:1};
+  };
+  assert.equal(await f.tick(5),1);
+  assert.equal(f.state().solo,true);
+  blocked=false;
+  assert.equal(await f.tick(10),0);
+  assert.equal(saves[0].pcs['008'].relayCount,1);
+  assert.equal(saves[0].solo,undefined);
+  assert.equal(f.state().solo,undefined);
+  assert.equal(f.messages.length,1);
+});
+
+for (const pc of ['000','008']) test(pc+' の順番取り失敗は3回目だけ通知、待機でも回数を消す',async t=>{
+  const f=coordinated(t,pc);
+  const primary=pc==='000';
+  for (let i=0;i<4;i++) {
+    assert.equal(await f.tick(i*5),primary?0:1);
+    assert.equal(f.notes.length,i<2?0:1);
+    assert.equal(JSON.parse(fs.readFileSync(f.health('claim'))).count,i+1);
+  }
+  assert.match(f.notes[0],primary?/主（000）は単独で見張りを続けています/:/副（008）は送信を控えています/);
+  if (!primary) {
+    assert.match(f.lines[0],/順番取りに届かない（副は送らない）/);
+    assert.deepEqual([...f.recoveries,...f.messages],[]);
+  }
+  f.options.coordinator.call=async()=>({ok:true,watch:1});
+  assert.equal(await f.tick(20),0);
+  assert.match(f.lines.at(-1),/待機/);
+  assert.equal(fs.existsSync(f.health('claim')),false);
+  if (primary) assert.equal(f.state().solo,true);
+});
+
+test('不正な順番取りの返事は待機と区別する',async t=>{
+  const f=coordinated(t);
+  f.options.coordinator.call=async()=>({ok:true,watch:1,id:'lease',state:{pcs:[]}});
+  assert.equal(await f.tick(),0);
+  assert.match(f.lines[0],/主は単独で続行/);
+  assert.equal(f.messages.length,1);
+});
+
+test('Beeper の確認例外でも ready:false で順番を問い合わせる',async t=>{
+  const f=coordinated(t),calls=[];
+  f.options.coordinator.call=async(op,p)=>{calls.push([op,p.ready]);return {ok:true,watch:1};};
+  assert.equal(await f.tick(0,{online:()=>{throw Error();}}),0);
+  assert.deepEqual(calls,[['claim',false]]);
+  assert.match(f.lines[0],/Beeper の確認に失敗/);
+  assert.equal(f.messages.length,0);
+});
+
+test('外側の失敗は3回目だけ通知、dryRun は記録せず、成功で解除',async t=>{
+  const f=fixture(t);
+  const health=join(f.home,'.claude/state/desk-stall-relay/health.json');
+  f.rows=[];
+  await f.tick();
+  fs.writeFileSync(f.file,'{');
+  for (let i=1;i<=4;i++) {
+    if (i===3) {
+      const before=fs.readFileSync(health,'utf8');
+      assert.equal(await f.tick(i,{dryRun:true}),1);
+      assert.equal(fs.readFileSync(health,'utf8'),before);
+      assert.equal(f.notes.length,0);
+    }
+    assert.equal(await f.tick(i),1);
+    assert.equal(f.notes.length,i<3?0:1);
+    assert.match(f.lines.at(-1),/処理失敗/);
+    assert.equal(fs.existsSync(f.file+'.lock'),false);
+  }
+  fs.writeFileSync(f.file,JSON.stringify({pcs:{}}));
+  assert.equal(await f.tick(5),0);
+  assert.equal(fs.existsSync(health),false);
+});
+
+test('外側の通知と記録が失敗してもログとロック解放を維持',async t=>{
+  const f=fixture(t);
+  f.rows=[];
+  await f.tick();
+  fs.writeFileSync(f.file,'{');
+  f.options.kim=()=>{throw Error();};
+  for(let i=1;i<=4;i++) {
+    if(i===4) fs.writeFileSync(join(f.home,'.claude/state/desk-stall-relay/health.json'),'{');
+    assert.equal(await f.tick(i),1);
+    assert.equal(f.lines.length,i+1);
+    assert.equal(fs.existsSync(f.file+'.lock'),false);
+  }
+});

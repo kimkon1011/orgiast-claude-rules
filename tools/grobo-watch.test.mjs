@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {watch,signInEvidence} from './grobo-watch.mjs';
-import {settings,report} from './lib/watch-fleet.mjs';
+import {main,watch,signInEvidence} from './grobo-watch.mjs';
+import {fleet,settings,report} from './lib/watch-fleet.mjs';
 import {run} from './desk-stall-relay.mjs';
 import {main as register} from './register-grobo-watch.mjs';
 
@@ -173,4 +173,73 @@ test('fleetの既存認証を通った場合だけ監視情報を返す',()=>{
   const post=token=>context.doPost({postData:{contents:JSON.stringify({kind:'fleet-beacon-list',deskWatch:1,op:'report',pcs:['000'],token})}});
   assert.equal(post().status,401);
   assert.deepEqual(post(value),{ok:true,watch:1,apps:{'000':{}}});
+});
+
+test('ロックなしで共有し、有効な予約の重複・古い保存・書き込み直後の競合を拒む',()=>{
+  const data=new Map();
+  let now=1000000,replace=false;
+  const context=vm.createContext({Date:{now:()=>now},Utilities:{getUuid:()=>String(now)},
+    PropertiesService:{getScriptProperties:()=>({
+      getProperty:k=>data.get(k),
+      setProperty(k,v) {
+        data.set(k,v);
+        if (replace && k==='watch.lease') data.set(k,JSON.stringify({id:'other',until:now+1000}));
+      }
+    })}});
+  vm.runInContext(fs.readFileSync(new URL('../gas/fleet-status-sheet/DeskWatch.gs',import.meta.url),'utf8'),context);
+  const call=(op,p)=>structuredClone(context.deskWatch({op,...p}));
+  const claim=()=>call('claim',{primary:'000',secondary:'008',pc:'000',ready:true,stalls:{}});
+  assert.equal(call('apps',{pc:'000',grobo:'正常',muse:'正常',beeper:'正常'}).ok,true);
+  assert.equal(call('report',{pcs:['000']}).apps['000'].grobo,'正常');
+  const {id}=claim();
+  assert.ok(id);
+  assert.deepEqual(claim(),{ok:true,watch:1});
+  const state={pcs:{'011':{relayCount:1}}};
+  assert.equal(call('save',{id,state}).ok,true);
+  now+=150000;
+  assert.equal(call('save',{id,state}).ok,false);
+  assert.deepEqual(claim().state,state);
+  assert.equal(call('save',{id,state}).ok,false);
+  now+=150000;
+  replace=true;
+  assert.deepEqual(claim(),{ok:true,watch:1});
+});
+
+test('fleet は通信失敗・不正応答を1回だけ再試行し、中断を優先する',async t=>{
+  const {home}=fixture();
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  fs.mkdirSync(join(home,'.claude'));
+  fs.writeFileSync(join(home,'.claude/fleet-sheet.env'),['FLEET_SHEET_URL','FLEET_SHEET_TOKEN'].map(k=>k+'='+crypto.randomUUID()).join('\n'));
+  const call=fleet(home);
+  let calls=0;
+  const controller=new AbortController();
+  t.mock.method(globalThis,'fetch',async()=>{
+    calls++;
+    if (calls===1) throw Error();
+    if (calls===5) controller.abort();
+    return {ok:true,json:async()=>({ok:calls===2,watch:1})};
+  });
+  assert.equal((await call('report')).ok,true);
+  assert.equal(calls,2);
+  await assert.rejects(call('report'));
+  assert.equal(calls,4);
+  await assert.rejects(call('report',{},controller.signal));
+  await assert.rejects(call('report',{},controller.signal));
+  assert.equal(calls,5);
+});
+
+test('アプリ共有だけの失敗は3回目だけ通知し、確認結果と報告を維持する',async t=>{
+  const {home,notes}=fixture();
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const opts={platform:'win32',pc:'008',inspect:()=>({running:true,signedIn:true}),
+    kim:(_,item)=>notes.push(item),call:()=>{throw Error();}};
+  for(let i=1;i<=4;i++) {
+    assert.equal(await main(home,opts),0);
+    assert.equal(notes.length,i<3?0:1);
+  }
+  assert.match(fs.readFileSync(join(home,'gb-reports/latest-grobo-watch.md'),'utf8'),/正常/);
+  assert.match(notes[0].text,/共有できません/);
+  assert.equal(await main(home,{...opts,call:async()=>({ok:true,watch:1})}),0);
+  assert.equal(fs.existsSync(join(home,'.claude/state/grobo-watch-share.json')),false);
+  assert.equal(await main(home,{...opts,inspect:()=>{throw Error();}}),1);
 });

@@ -7,7 +7,7 @@ import { isEntry } from './is-entry.mjs';
 import { acquireLock } from './lib/progress-file-lock.mjs';
 import { deskPc } from './telegram-desk-runner-start.mjs';
 import { isKimDelivered } from './lib/kim-delivery.mjs';
-import { fleet,settings } from './lib/watch-fleet.mjs';
+import { fleet,settings,recordWatchFailure } from './lib/watch-fleet.mjs';
 
 function powershell(command,app) {
   return execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; "+command],
@@ -112,23 +112,29 @@ export async function watch({home,pc,apps,now=Date.now(),inspect=probe,start=lau
   return {state,failed};
 }
 
-export async function main(home=homedir()) {
-  if (process.platform!=='win32') return 0;
-  const pc=deskPc(process.env,home);
+export async function main(home=homedir(),opts={}) {
+  if ((opts.platform??process.platform)!=='win32') return 0;
+  const {pc=deskPc(process.env,home),call=fleet(home),kim=notify,inspect,start}=opts;
   const config=settings();
   if (!config.pcs.includes(pc)) return 0;
   const release=acquireLock(join(home,'.claude/state/grobo-watch.lock'));
   if (!release) return 0;
-  let result;
-  try { result=await watch({home,pc,apps:config.apps}); }
-  finally { release(); }
-  const {state,failed}=result;
-  const dir=join(home,'gb-reports');
-  fs.mkdirSync(dir,{recursive:true});
-  const lines=Object.entries(state.apps).map(([k,s])=>config.apps[k].label+' '+s.status+' '+(s.reason||''));
-  fs.writeFileSync(join(dir,'latest-grobo-watch.md'),[pc,new Date(state.checkedAt).toISOString(),...lines,'受信可否は未確認'].join('\n'));
-  await fleet(home)('apps',{pc,grobo:state.apps.grobo.status,muse:state.apps.muse.status,beeper:state.apps.beeper.status});
-  return failed?1:0;
+  try {
+    const {state,failed}=await watch({home,pc,apps:config.apps,kim,inspect,start});
+    const dir=join(home,'gb-reports');
+    fs.mkdirSync(dir,{recursive:true});
+    const lines=Object.entries(state.apps).map(([k,s])=>config.apps[k].label+' '+s.status+' '+(s.reason||''));
+    fs.writeFileSync(join(dir,'latest-grobo-watch.md'),[pc,new Date(state.checkedAt).toISOString(),...lines,'受信可否は未確認'].join('\n'));
+    const data={pc,grobo:state.apps.grobo.status,muse:state.apps.muse.status,beeper:state.apps.beeper.status};
+    let shareFailed=false;
+    try { await call('apps',data); }
+    catch { shareFailed=true; }
+    await recordWatchFailure(join(home,'.claude/state/grobo-watch-share.json'),shareFailed,(count,startAt)=>
+      kim(home,{kind:'info',priority:'high',forceKind:true,source:'grobo-watch',
+        text:`PC ${pc} のアプリの確認結果を${count}回続けて共有できませんでした。`,
+        dedupeKey:`grobo-watch:share:${pc}:${startAt}`}));
+    return failed?1:0;
+  } finally { release(); }
 }
 
 if (isEntry(import.meta.url)) {

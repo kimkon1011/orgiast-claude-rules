@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { track } from './lib/send-hold.mjs';
 import { deskPc } from './telegram-desk-runner-start.mjs';
-import { fleet,settings } from './lib/watch-fleet.mjs';
+import { fleet,settings,recordWatchFailure } from './lib/watch-fleet.mjs';
 import { createHash } from 'node:crypto';
 import { isEntry } from './is-entry.mjs';
 import fs from 'node:fs';
@@ -177,7 +177,9 @@ export async function run(opts = {}) {
     if (!queued) queued=writes=writes.then(()=>{
       queued=null;
       signal.throwIfAborted();
-      return coordinator.call('save',{id:lease,state:structuredClone(state)},signal);
+      const snapshot=structuredClone(state);
+      delete snapshot.solo;
+      return coordinator.call('save',{id:lease,state:snapshot},signal);
     });
     return queued;
   }
@@ -224,12 +226,40 @@ export async function run(opts = {}) {
         fs.writeFileSync(join(dir,'latest-desk-stalls.md'),[new Date(now()).toISOString(),
           ...rows.map(r=>r.pc+' '+r.reason+' '+(r.sinceMinutes??'?')+'分'),rows.length+'件'].join('\n'));
       } catch { event('見回り用ファイルの保存失敗'); }
-      ready=await online();
-      const claim=await call('claim',{pc,primary,secondary,ready,stalls:Object.fromEntries(rows.map(r=>[r.pc,r.reason]))},signal);
-      if (!claim.id) { event(ready?'待機':'このPCは送信役ではない'); return 0; }
-      lease=claim.id;
-      if (claim.state?.pcs) state=claim.state;
-      else if (pc!==primary) state={pcs:{}};
+      try { ready=await online(); }
+      catch { ready=false; event('Beeper の確認に失敗'); }
+      signal.throwIfAborted();
+      let claim;
+      try {
+        const reply=await call('claim',{pc,primary,secondary,ready,stalls:Object.fromEntries(rows.map(r=>[r.pc,r.reason]))},signal);
+        const record=x=>x && typeof x==='object' && !Array.isArray(x);
+        if (reply?.ok!==true || reply.watch!==1 || ('id' in reply &&
+            (typeof reply.id!=='string' || !reply.id.trim() || !record(reply.state) ||
+             ('pcs' in reply.state && !record(reply.state.pcs))))) throw Error('順番取りの応答が不正');
+        claim=reply;
+      } catch { signal.throwIfAborted(); }
+      signal.throwIfAborted();
+      const isPrimary=pc===primary;
+      const health=join(dirname(file),'claim.json');
+      if (!claim) {
+        event(isPrimary?'順番取りに届かない（主は単独で続行）':'順番取りに届かない（副は送らない）');
+        const action=isPrimary ? '主（'+pc+'）は単独で見張りを続けています' : '副（'+pc+'）は送信を控えています';
+        await recordWatchFailure(health,true,(count,start)=>
+          kim(home,`停止監視の順番取りに${count}回続けて届きません。${action}。`,`desk-stall:claim:${pc}:${start}`));
+        if (!isPrimary) return 1;
+        state.solo=true;
+      } else {
+        await recordWatchFailure(health,false);
+        if (!claim.id) { event(ready?'待機':'このPCは送信役ではない'); return 0; }
+        lease=claim.id;
+        if (isPrimary && state.solo) {
+          // 単独運転中の送信予約を共有できるまで、手元の記録を優先する。
+          await checkpoint();
+          delete state.solo;
+          save();
+        } else if (claim.state.pcs) state=claim.state;
+        else if (!isPrimary) state={pcs:{}};
+      }
     }
     delete state.listError;
     const {pcs} = state;
@@ -368,8 +398,20 @@ export async function run(opts = {}) {
   }
   const expired = new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error()),{once:true}));
   try { signal.throwIfAborted(); log.exitCode=await Promise.race([tick().finally(()=>checkpoint()),expired]); }
-  catch { log.exitCode=1; event(signal.aborted ? '制限時間超過' : '処理失敗'); }
-  finally { clearTimeout(timer); if (locked) fs.rmSync(lock,{force:true}); }
+  catch {
+    log.exitCode=1;
+    const why=signal.aborted ? '制限時間超過' : '処理失敗';
+    event(why);
+    if (!dryRun) await recordWatchFailure(join(dirname(file),'health.json'),true,(count,start)=>
+      kim(home,`停止監視が${count}回続けて失敗しました（${coordinator?.pc??'このPC'}、今回は${why}）。`,
+        `desk-stall:health:${coordinator?.pc??'local'}:${start}`));
+  } finally {
+    clearTimeout(timer);
+    if (locked) {
+      if (log.exitCode===0) await recordWatchFailure(join(dirname(file),'health.json'),false);
+      fs.rmSync(lock,{force:true});
+    }
+  }
   const line=redactAll(JSON.stringify(log)).replace(/[\w.+%-]+@[\w.-]+\.[a-z]+/gi,'[REDACTED]');
   if (!dryRun) {
     fs.mkdirSync(join(base,'logs'),{recursive:true});

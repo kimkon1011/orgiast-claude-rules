@@ -327,7 +327,7 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
   let manifest;
   try { manifest = loadManifest(); } catch (error) { invalid(String(error?.message || error).split(/\r?\n/)[0]); }
   if (manifest) {
-    let settingsMigration;
+    let settingsMigration, rulesCanonFailure;
     if (converge) {
       diag.begin('classifier-settings');
       const item = { id: 'classifier-settings', severity: 'required', description: 'hook登録・日次通知hook削除・allowルール同期' };
@@ -349,9 +349,19 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       }
     }
     if (converge && !valueAfter('--manifest') && fs.existsSync(path.join(scriptDir, '../RULES-MASTER.md'))) {
-      const { convergeRuleNotices } = await import('./rules-canon.mjs');
-      const notices = convergeRuleNotices({ home, repo: path.dirname(scriptDir) });
-      console.log('[rules-canon] ' + JSON.stringify(notices));
+      diag.begin('rules-canon');
+      try {
+        const { convergeRuleNotices } = await import('./rules-canon.mjs');
+        const notices = convergeRuleNotices({ home, repo: path.dirname(scriptDir) });
+        console.log('[rules-canon] ' + JSON.stringify(notices));
+        diag.end('rules-canon', 'OK');
+      } catch (error) {
+        const reason = String(error?.message || error).split(/\r?\n/)[0];
+        const item = { id: 'rules-canon', severity: 'optional', description: 'ルール案内文の収束' };
+        rulesCanonFailure = { item, status: 'NG', checked: true, repaired: false, reason };
+        console.log('[rules-canon] failed: ' + reason);
+        diag.end('rules-canon', 'NG', reason);
+      }
     }
     let results = inspect(manifest.items);
     if (converge) {
@@ -378,6 +388,7 @@ if (converge && process.platform === 'win32' && process.env.CI !== 'true' && !va
       catch { results.push({ item, status: 'NG', checked: true, repaired: false }); diag.end('playbooks', 'NG'); }
     }
     if (settingsMigration) results.push(settingsMigration);
+    if (rulesCanonFailure) results.push(rulesCanonFailure);
     // スマホ用待機タブ: 拡張導入・count=3・mobileTabs=0 除去。--manifest 指定時(テスト/臨時検査)は実機を触らない。
     if (converge && !valueAfter('--manifest')) {
       diag.begin('mobile-standby');

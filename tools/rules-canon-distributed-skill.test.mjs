@@ -75,7 +75,37 @@ test('b: non-repo (or different) skill still triggers shrink guard', (t) => {
   };
   fs.writeFileSync(path.join(repo, 'config', 'rules-source-map.json'), JSON.stringify(map), 'utf8');
 
-  assert.throws(() => convergeRuleNotices({ home, repo, preview: false }), /SKILL\.md body would shrink/);
+  const result = convergeRuleNotices({ home, repo, preview: false });
+  assert.deepEqual(result.kept, [path.relative(home, localSkill)]);
+  assert.equal(fs.readFileSync(localSkill, 'utf8'), content);
+});
+
+test('covered long skill is kept without archives and the next entry is replaced', (t) => {
+  const { tmp, home, repo } = setup();
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const skill = '.claude/skills/foo/SKILL.md';
+  const entry = 'AGENTS.md';
+  const original = Buffer.from(skillFrontmatter + skillBody.repeat(30));
+  const other = 'Original entry';
+  const hash = sha256(original);
+  fs.writeFileSync(path.join(home, skill), original);
+  fs.writeFileSync(path.join(home, entry), other);
+  fs.writeFileSync(path.join(repo, 'RULES-MASTER.md'), original + '\n\n' + other);
+  fs.writeFileSync(path.join(repo, 'config/rules-source-map.json'), JSON.stringify({
+    sources: [{ sha256: hash }, { sha256: sha256(other) }],
+  }));
+
+  for (const changed of [[entry], []]) {
+    const result = convergeRuleNotices({ home, repo, only: [skill, entry], pc: '000' });
+    assert.deepEqual(result.kept, [skill]);
+    assert.deepEqual(result.pending, []);
+    assert.deepEqual(result.changed, changed);
+    assert.deepEqual(fs.readFileSync(path.join(home, skill)), original);
+    assert.notEqual(fs.readFileSync(path.join(home, entry), 'utf8'), other);
+    assert.ok(!fs.existsSync(path.join(home, '.claude/rules-source-archive', hash)));
+    assert.ok(!fs.existsSync(path.join(home, '.claude/backups/rules-canon', hash)));
+    assert.ok(!fs.existsSync(path.join(repo, 'archive/rules-sources-20261203/000', skill)));
+  }
 });
 
 test('c: CRLF vs LF difference is normalized, skipped as distributed', (t) => {

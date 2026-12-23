@@ -145,7 +145,7 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
   if (only && (!Array.isArray(only) || only.some(p => typeof p !== 'string' || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')))) throw new Error('Invalid source list');
   const supplement = boardSupplement(repo);
   const entryNotice = relative => entryPoints.includes(relative.replaceAll('\\', '/')) ? supplement : '';
-  const changed = [], pending = [], distributed = [];
+  const changed = [], pending = [], distributed = [], kept = [];
   // Fresh profiles also need the entry points; there is no original content to archive.
   for (const relative of ['AGENTS.md', '.claude/CLAUDE.md', '.claude/orgiast-mission.md', '.codex/AGENTS.md', '.gemini/GEMINI.md']) {
     if (only) continue;
@@ -207,37 +207,39 @@ export function convergeRuleNotices({ home = os.homedir(), repo = repoRoot, prev
       }
     }
     const archive = path.join(home, '.claude/rules-source-archive', hash, path.basename(file));
-    if (!preview) archiveFile(file, archive);
     // Never erase a rule that has not been collected into the canonical source map.
     if (!upgrade && (!covered.has(hash) || missingParagraphs(text, masterText).length)) {
       pending.push(relative);
       if (!preview) {
+        archiveFile(file, archive);
         const proposal = path.join(home, '.claude/rule-proposals', `uncaptured-${hash}.json`);
         fs.mkdirSync(path.dirname(proposal), { recursive: true });
         if (!fs.existsSync(proposal)) fs.writeFileSync(proposal, JSON.stringify({ source: relative, archive, sha256: hash, reason: '未取得の固有ルール。正本への取り込みと矛盾検査後に再実行。' }, null, 2));
       }
       continue;
     }
+    // Keep covered skills that would lose more than half their body, before any archive writes.
+    if (/SKILL\.md$/i.test(file)) {
+      const frontmatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
+      const origLen = text.replace(frontmatter, '').length;
+      const noticeLen = notice.replace(frontmatter, '').length;
+      if (origLen > 0 && noticeLen < origLen * 0.5) {
+        kept.push(relative);
+        continue;
+      }
+    }
     if (!preview) {
+      archiveFile(file, archive);
       // Preserve original bytes before replacement; archive mismatches stop the write.
       archiveFile(file, path.join(home, '.claude/backups/rules-canon', hash, relative));
       if (pc && !upgrade) archiveFile(file, path.join(repo, 'archive/rules-sources-20261203', pc, relative));
       if (!fs.readFileSync(file).equals(bytes)) throw new Error(`Source changed before replacement: ${relative}`);
 
-      // SKILL.md body shrink guard: abort if notice would shrink body by >50%
-      if (/SKILL\.md$/i.test(file)) {
-        const origLen = String(text).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').length;
-        const noticeLen = notice.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').length;
-        if (origLen > 0 && noticeLen < origLen * 0.5) {
-          throw new Error(`SKILL.md body would shrink by >50% (${origLen}→${noticeLen} bytes): ${relative}`);
-        }
-      }
-
       fs.writeFileSync(file, notice); if (fs.readFileSync(file, 'utf8') !== notice) throw new Error(`Notice readback failed: ${relative}`);
     }
     changed.push(relative);
   }
-  return { changed, pending, distributed };
+  return { changed, pending, distributed, ...(kept.length ? { kept } : {}) };
 }
 if (isEntry(import.meta.url)) {
   if (process.argv.includes('--collect')) console.log(JSON.stringify({ archived: collect().length }));

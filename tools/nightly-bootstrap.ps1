@@ -61,6 +61,7 @@ function Stop-Nightly([string]$Step, [string]$Result, [int]$Code) {
 
 # Fail closed, including status errors. Never resume updates after a rescue.
 $script:blockedNightlyTrees = @{}
+$script:rescueReason = 'preserved'
 function Test-NightlyTreeClean([string]$Tree) {
     if ($script:blockedNightlyTrees.ContainsKey($Tree)) { return $false }
     $dirty = @(& $git.Source -C $Tree status --porcelain --untracked-files=all --ignore-submodules=all)
@@ -77,7 +78,12 @@ function Test-NightlyTreeClean([string]$Tree) {
         $resultText = & $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) $helper $Tree $HOME
         if ($LASTEXITCODE -ne 0) { throw 'rescue helper failed; tree preserved' }
         $result = $resultText | ConvertFrom-Json
-        foreach ($entry in $result.events) { Write-NightlyLog $entry.step $entry.message }
+        foreach ($entry in $result.events) {
+            Write-NightlyLog $entry.step $entry.message
+            if ($entry.message -eq 'rescue state locked; tree preserved') { $script:rescueReason = 'locked' }
+            if ($entry.step -eq 'RESCUE_EMPTY_AFTER_SECRET_SCAN') { $script:rescueReason = 'excluded' }
+            if ($entry.step -eq 'RESCUE_THROTTLED') { $script:rescueReason = 'throttled' }
+        }
         if ($result.clean -eq $true) { return $true }
     } catch { Write-NightlyLog 'DIRTY_WORKTREE_SKIP' $_.Exception.Message }
     $script:blockedNightlyTrees[$Tree] = $true
@@ -220,18 +226,26 @@ try {
                 $shortRemote = $remoteSha.Substring(0, [Math]::Min(7, $remoteSha.Length))
                 if ($script:blockedNightlyTrees.ContainsKey($repo)) {
                     Write-NightlyLog 'リポ同期' 'skip:dirty worktree preserved'
-                    # 早期通知: 同期停止を kim-inbox へ（ベストエフォート・数秒で終わる）
-                    try {
-                        $alertScript = Join-Path $repo 'tools\repo-sync-stuck-alert.mjs'
-                        if (Test-Path -LiteralPath $alertScript -PathType Leaf) {
-                            & $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) $alertScript 2>$null | Out-Null
-                        }
-                    } catch { }
                 } elseif ($headSha -ne $remoteSha) {
                     Write-NightlyLog 'リポ同期' ("ng:HEAD " + $shortHead + " != origin/main " + $shortRemote + " 既存版で続行")
                 } else {
                     Write-NightlyLog 'リポ同期' ("ok:origin/main " + $shortHead)
                 }
+                # Serialize alert state with the same per-tree mutex as the sync.
+                try {
+                    $alertScript = Join-Path $repo 'tools\repo-sync-stuck-alert.mjs'
+                    $alertState = Join-Path $HOME ('.claude\state\repo-sync-' + $repoPathSha + '.json')
+                    $dirtySkip = $script:blockedNightlyTrees.ContainsKey($repo)
+                    if (($dirtySkip -or $headSha -eq $remoteSha) -and (Test-Path -LiteralPath $alertScript -PathType Leaf)) {
+                        $syncEvent = if ($dirtySkip) { '--dirty' } else { '--synced' }
+                        $detail = if ($dirtySkip) { $script:rescueReason } else { $headSha }
+                        if ($dirtySkip -or !(Test-Path -LiteralPath $alertState) -or
+                            ([IO.File]::ReadAllText($alertState) -ne ('{"lastSynced":"' + $headSha + '"}'))) {
+                            & $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) $alertScript $syncEvent $repo $HOME $alertState $detail | Out-Null
+                            if ($LASTEXITCODE -ne 0) { Write-NightlyLog 'repo-sync-alert' 'warn:alert helper failed' }
+                        }
+                    }
+                } catch { Write-NightlyLog 'repo-sync-alert' 'warn:alert state unavailable' }
             }
         } catch {
             Write-NightlyLog 'リポ同期' ("warn:" + $_.Exception.Message + ' 既存版で続行')

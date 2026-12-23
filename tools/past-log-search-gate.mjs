@@ -39,7 +39,7 @@ export function evaluatePastLogSearch({ text, humanText = '', transcriptRaw = ''
     (isPastLogSearchToolUse(name, input) && JSON.stringify(input || {}).toLowerCase().includes(app.toLowerCase())) ||
     (name === 'Read' && String(input?.file_path || '').replaceAll('\\', '/').toLowerCase().endsWith(`/playbooks/${app.toLowerCase()}.md`))));
   if (!missing.length) return { decision: 'pass', apps };
-  return { decision: 'block', code: 'PAST-LOG-SEARCH', apps, reason: `[PAST-LOG-SEARCH] user に手作業手順を渡していますが、このターンで「${missing.join('」「')}」の過去ログを検索していません。${missing[0]} で過去ログを検索してから書き直せ: ① Skill find-session（引数 "${missing[0]}"） ② Grep pattern="${missing[0]}" path="~/.claude/projects"（*.jsonl）③ Grep path="~/.claude/projects/*/memory" と "~/.claude/playbooks"。過去に成功した実測手順があればそれを使い、無ければ「過去ログ: 該当なし（検索語 ${missing[0]}）」と1行書く。検索しても意味が無い正当な理由がある時だけ [PASTLOG-OK] <理由> を書く。` };
+  return { decision: 'block', code: 'PAST-LOG-SEARCH', apps, reason: `[PAST-LOG-SEARCH] user に手作業手順を渡していますが、このターンで「${missing.join('」「')}」の過去ログを検索していません。${missing[0]} で過去ログを検索してから書き直せ: ① node tools/past-session-search.mjs "${missing[0]}"。過去に成功した実測手順があればそれを使い、無ければ「過去ログ: 該当なし（検索語 ${missing[0]}）」と1行書く。検索しても意味が無い正当な理由がある時だけ [PASTLOG-OK] <理由> を書く。` };
 }
 async function main() {
   try {

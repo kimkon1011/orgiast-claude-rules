@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { syncOne, validatePinnedParent, appendUsageSections } from './gbreports-drive-sync.mjs';
+import { syncOne, validatePinnedParent, appendUsageSections, buildModelUsageSection, insertModelUsageSection, ensureDriveFolder, isGwsForbidden, syncData011Tree, resolveDataRoot } from './gbreports-drive-sync.mjs';
 import { createHash } from 'node:crypto';
 
 const parent = process.env.GREPORTS_FOLDER_ID || '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
@@ -163,6 +163,20 @@ test('appendUsageSections: 節ファイルが2つともあるとき、本文の�
   assert.ok(ccIdx < cheapIdx, 'cc-usage が cheap-ai-aggregate より先に出現する');
 });
 
+test('appendUsageSections: disk節を既存2節の末尾に連結する', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = '- 取得時刻: 2026-12-16 12:00:00 JST\n';
+  writeFileSync(join(dir, 'cc-usage-099-section.md'), '## Claude Code 使用量\n', 'utf8');
+  writeFileSync(join(dir, 'cheap-ai-aggregate-099-section.md'), '## 安いAI 24時間集計\n', 'utf8');
+  writeFileSync(join(dir, 'disk-099-section.md'), '## ディスク空き容量\n- C: 空き 50.0 GB / 全体 100.0 GB\n', 'utf8');
+  const result = appendUsageSections(base, '099', dir);
+  const ccIdx = result.indexOf('## Claude Code 使用量');
+  const cheapIdx = result.indexOf('## 安いAI 24時間集計');
+  const diskIdx = result.indexOf('## ディスク空き容量');
+  assert.ok(ccIdx < cheapIdx && cheapIdx < diskIdx);
+});
+
 test('appendUsageSections: 節ファイルが1つも無いとき、本文がそのまま返る', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'gbreports-sections-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -179,4 +193,366 @@ test('appendUsageSections: 本文に既に同じ見出しがあるとき、そ�
   const result = appendUsageSections(base, '099', dir);
   const matches = result.match(/## Claude Code 使用量/g);
   assert.equal(matches.length, 1);
+});
+
+// ── buildModelUsageSection tests ──
+
+test('buildModelUsageSection: 当日の記録があるとき、節が作られて行が出る', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","cheapAI":"はい: DeepSeek","reason":"テスト作業1"}',
+    '{"ts":"2026-12-14T11:00:00+09:00","model":"opus","cheapAI":"はい: DeepSeek","reason":"テスト作業2"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('## 実行モデル記録（当日）'), '見出しがある');
+  assert.ok(result.includes('- 件数: 2'), '件数2');
+  assert.ok(result.includes('モデル=opus'), 'モデル表記が出る');
+  assert.ok(result.includes('安いAIに回した: はい: DeepSeek'), '安いAI行が出る');
+});
+
+test('buildModelUsageSection: cheapAI が空の行は「未記載」として数えられる', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-14T10:00:00+09:00","model":"opus","cheapAI":"はい: DeepSeek","reason":"テスト"}',
+    '{"ts":"2026-12-14T11:00:00+09:00","model":"opus","cheapAI":"","reason":"テスト"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(result.includes('安いAIに回したか: この記録には未記載'), '未記載行が出る');
+  assert.ok(result.includes('安いAI欄の未記載: 1件'), '未記載1件と出る');
+});
+
+test('buildModelUsageSection: 前日の記録は当日の節に出ない', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const jsonlPath = join(dir, 'model-usage.jsonl');
+  writeFileSync(jsonlPath, [
+    '{"ts":"2026-12-13T23:00:00+09:00","model":"opus","cheapAI":"はい: DeepSeek","reason":"昨日の作業"}',
+    '',
+  ].join('\n'), 'utf8');
+  const result = buildModelUsageSection('2026-12-14 12:34:56 JST', jsonlPath);
+  assert.ok(!result.includes('昨日の作業'), '前日の行は含まれない');
+  assert.ok(result.includes('- 件数: 0'), '件数0で行が出る');
+});
+
+test('insertModelUsageSection: 理由行がない場合も実行モデル記録を末尾に残す', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const result = insertModelUsageSection('# 使用量\n', '2026-12-14 12:34:56 JST', join(dir, 'missing.jsonl'));
+  assert.ok(result.startsWith('# 使用量\n## 実行モデル記録（当日）\n'));
+});
+
+test('insertModelUsageSection: 理由行の直後に記録を挿入し、作業名の $& をそのまま残す', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-mu-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'model-usage.jsonl');
+  writeFileSync(path, JSON.stringify({ ts: '2026-12-14T10:00:00+09:00', reason: '$&' }));
+  const result = insertModelUsageSection('- 理由: 取得済み\n## 詳細', '2026-12-14 12:34:56 JST', path);
+  assert.ok(result.startsWith('- 理由: 取得済み\n## 実行モデル記録（当日）\n'));
+  assert.ok(result.includes('作業=$&'));
+  assert.ok(result.endsWith('\n## 詳細'));
+});
+
+// ── GWS 403 フォールバックのテスト ────────────────────────────────
+
+function mockRes(body, status = 200) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) };
+}
+
+test('isGwsForbidden: GWS 403 のエラーメッセージを検出する', () => {
+  assert.ok(isGwsForbidden(new Error('403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}')));
+  assert.ok(isGwsForbidden(new Error('channel gws: HTTP 403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}')));
+  assert.ok(!isGwsForbidden(new Error('500 Internal Server Error')));
+  assert.ok(!isGwsForbidden(new Error('401 Unauthorized')));
+  assert.ok(!isGwsForbidden(new Error('404 Not Found')));
+  assert.ok(!isGwsForbidden(new Error('')));
+  assert.ok(!isGwsForbidden(null));
+});
+
+test('ensureDriveFolder: 既存フォルダが見つかれば ID を返す', async (t) => {
+  const methods = [];
+  const mockDrive = async (_token, _url, opts) => {
+    methods.push(opts.method);
+    return mockRes({ files: [{ id: 'existing-folder' }] });
+  };
+  let editorCalls = 0;
+  const id = await ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', {
+    driveApiFn: mockDrive, ensureKimEditorFn: async () => { editorCalls++; },
+  });
+  assert.equal(id, 'existing-folder');
+  assert.deepEqual(methods, ['GET']);
+  assert.equal(editorCalls, 0, '既存フォルダの共有変更を呼ばない');
+});
+
+test('ensureDriveFolder: 未存在なら POST を送らず null を返す', async () => {
+  const methods = [];
+  let editorCalls = 0;
+  const mockDrive = async (_token, _url, opts) => {
+    methods.push(opts.method);
+    return mockRes({ files: [] });
+  };
+  const id = await ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', {
+    driveApiFn: mockDrive, ensureKimEditorFn: async () => { editorCalls++; },
+  });
+  assert.equal(id, null);
+  assert.deepEqual(methods, ['GET']);
+  assert.equal(editorCalls, 0);
+});
+
+for (const allowCreate of [false, true]) test(`ensureDriveFolder: 検索が GWS 403 なら null（allowCreate=${allowCreate}）`, async () => {
+  const methods = [];
+  const mockDrive = async (_token, _url, opts) => {
+    methods.push(opts.method);
+    throw new Error('403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}');
+  };
+  const logs = [];
+  const id = await ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', { allowCreate, driveApiFn: mockDrive, appendLogFn: (m) => logs.push(m) });
+  assert.equal(id, null);
+  assert.deepEqual(methods, ['GET']);
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /合成名フォールバック/);
+});
+
+for (const message of ['500 Internal Server Error', '403 Forbidden']) test(`ensureDriveFolder: 検索の ${message} は throw する`, async () => {
+  const methods = [];
+  const error = new Error(message);
+  const mockDrive = async (_token, _url, opts) => {
+    methods.push(opts.method);
+    throw error;
+  };
+  await assert.rejects(() => ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', { driveApiFn: mockDrive }), error);
+  assert.deepEqual(methods, ['GET']);
+});
+
+for (const forbidden of [true, false]) test(`ensureDriveFolder: allowCreate:true で作成 ${forbidden ? 'GWS 403 は null' : '500 は throw'}`, async () => {
+  const methods = [];
+  const error = new Error(forbidden ? '403 operation_not_allowed' : '500 Internal Server Error');
+  const mockDrive = async (_token, _url, opts) => {
+    methods.push(opts.method);
+    if (opts.method === 'GET') return mockRes({ files: [] });
+    throw error;
+  };
+  const logs = [];
+  const run = () => ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', {
+    allowCreate: true, driveApiFn: mockDrive, appendLogFn: (m) => logs.push(m),
+  });
+  if (forbidden) {
+    assert.equal(await run(), null);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /合成名フォールバック/);
+  } else {
+    await assert.rejects(run, error);
+    assert.deepEqual(logs, []);
+  }
+  assert.deepEqual(methods, ['GET', 'POST']);
+});
+
+test('ensureDriveFolder: allowCreate:true で multipart 作成し、新規フォルダだけ共有を確認する', async () => {
+  const methods = [];
+  const editors = [];
+  const mockDrive = async (_token, url, opts) => {
+    methods.push(opts.method);
+    if (opts.method === 'GET') return mockRes({ files: [] });
+    assert.ok(url.includes('uploadType=multipart'));
+    assert.match(opts.headers['Content-Type'], /^multipart\/related; boundary=/);
+    assert.deepEqual(multipartMetadata(opts.body), { name: 'my-folder', mimeType: 'application/vnd.google-apps.folder', parents: ['parent-id'] });
+    return mockRes({ id: 'new-folder' });
+  };
+  const id = await ensureDriveFolder('token', 'my-folder', 'parent-id', 'test', {
+    allowCreate: true, driveApiFn: mockDrive,
+    ensureKimEditorFn: async (fileId, opts) => editors.push({ fileId, created: opts.created }),
+  });
+  assert.equal(id, 'new-folder');
+  assert.deepEqual(methods, ['GET', 'POST']);
+  assert.deepEqual(editors, [{ fileId: 'new-folder', created: true }]);
+});
+
+test('syncData011Tree: サブフォルダが無いとき、ファイルが親フォルダ直下へ <dir>__<file> で作成され unuploaded が空', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sync403-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const subDir = join(dir, 'sub');
+  mkdirSync(subDir, { recursive: true });
+  writeFileSync(join(subDir, 'a.txt'), 'hello', 'utf8');
+
+  const capturedFiles = [];
+  let folderPosts = 0;
+  const mockDrive = async (_token, url, opts) => {
+    const bodyStr = Buffer.isBuffer(opts.body) ? opts.body.toString('utf8') : String(opts.body ?? '');
+    const urlStr = typeof url === 'string' ? url : String(url);
+    const isFolderBody = bodyStr.includes('application/vnd.google-apps.folder');
+
+    if (opts.method === 'GET' && urlStr.includes('mimeType')) {
+      // フォルダ検索 → 未存在
+      return mockRes({ files: [] });
+    }
+    if (opts.method === 'POST' && isFolderBody) {
+      folderPosts++;
+      throw new Error('403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}');
+    }
+    if (opts.method === 'GET') {
+      // ファイル検索 → 未存在
+      return mockRes({ files: [] });
+    }
+    if (opts.method === 'POST') {
+      // ファイル作成 → 名前を捕捉
+      const jsonStart = bodyStr.indexOf('{"name":');
+      const jsonEnd = bodyStr.indexOf('}', jsonStart) + 1;
+      const meta = JSON.parse(bodyStr.slice(jsonStart, jsonEnd));
+      capturedFiles.push(meta);
+      return mockRes({ id: `file-${meta.name}`, name: meta.name });
+    }
+    if (opts.method === 'PATCH') {
+      return mockRes({ id: 'patched' });
+    }
+    return mockRes({});
+  };
+
+  const state = {};
+  const unuploaded = [];
+  const duplicates = [];
+  await syncData011Tree('token', 'parent-id', dir, '', state, unuploaded, duplicates, 'test', '', {
+    driveApiFn: mockDrive,
+    ensureKimEditorFn: async () => {},
+    appendLogFn: () => {},
+  });
+
+  assert.equal(unuploaded.length, 0, 'unuploaded は空');
+  assert.ok(state['sub/a.txt'], 'state に sub/a.txt のエントリがある');
+  assert.deepEqual(capturedFiles, [{ name: 'sub__a.txt', parents: ['parent-id'] }]);
+  assert.equal(folderPosts, 0, 'フォルダ作成 POST は送らない');
+});
+
+test('syncData011Tree: a が無ければ a__b__file.txt になり、b の名前検索を送らない', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-sync403nest-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const nested = join(dir, 'a', 'b');
+  mkdirSync(nested, { recursive: true });
+  writeFileSync(join(nested, 'file.txt'), 'data', 'utf8');
+
+  const capturedFiles = [];
+  const folderQueries = [];
+  let folderPosts = 0;
+  const mockDrive = async (_token, url, opts) => {
+    const bodyStr = Buffer.isBuffer(opts.body) ? opts.body.toString('utf8') : String(opts.body ?? '');
+    const urlStr = typeof url === 'string' ? url : String(url);
+    const isFolderBody = bodyStr.includes('application/vnd.google-apps.folder');
+
+    if (opts.method === 'GET' && urlStr.includes('mimeType')) {
+      const q = new URL(urlStr).searchParams.get('q');
+      folderQueries.push(q);
+      // b が親直下にあっても a/b の代わりには使わない
+      return mockRes({ files: q.includes("name='b'") ? [{ id: 'unrelated-b' }] : [] });
+    }
+    if (opts.method === 'POST' && isFolderBody) {
+      folderPosts++;
+      throw new Error('403 {"error":"GWS request rejected or upstream unavailable","reason":"operation_not_allowed"}');
+    }
+    if (opts.method === 'GET') {
+      return mockRes({ files: [] });
+    }
+    if (opts.method === 'POST') {
+      const jsonStart = bodyStr.indexOf('{"name":');
+      const jsonEnd = bodyStr.indexOf('}', jsonStart) + 1;
+      const meta = JSON.parse(bodyStr.slice(jsonStart, jsonEnd));
+      capturedFiles.push(meta);
+      return mockRes({ id: `file-${meta.name}`, name: meta.name });
+    }
+    if (opts.method === 'PATCH') {
+      return mockRes({ id: 'patched' });
+    }
+    return mockRes({});
+  };
+
+  const state = {};
+  const unuploaded = [];
+  const duplicates = [];
+  await syncData011Tree('token', 'parent-id', dir, '', state, unuploaded, duplicates, 'test', '', {
+    driveApiFn: mockDrive,
+    ensureKimEditorFn: async () => {},
+    appendLogFn: () => {},
+  });
+
+  assert.equal(unuploaded.length, 0, 'unuploaded は空');
+  assert.ok(state['a/b/file.txt'], 'state に a/b/file.txt のエントリがある');
+  assert.deepEqual(capturedFiles, [{ name: 'a__b__file.txt', parents: ['parent-id'] }]);
+  assert.equal(folderQueries.length, 1, 'a の名前検索だけを送る');
+  assert.ok(folderQueries[0].includes("name='a'"));
+  assert.equal(folderPosts, 0);
+});
+
+/** multipart 作成リクエストのメタデータを取り出す。 */
+function multipartMetadata(body) {
+  return JSON.parse(body.toString('utf8').split('\r\n\r\n')[1].split('\r\n')[0]);
+}
+
+test('syncData011Tree: 既存サブフォルダの ID を親にしてファイルを作成する', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-existing-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'sub'));
+  writeFileSync(join(dir, 'sub', 'file.txt'), 'hello', 'utf8');
+  const capturedFiles = [];
+  const editors = [];
+  const mockDrive = async (_token, url, opts) => {
+    if (opts.method === 'GET') {
+      const q = new URL(url).searchParams.get('q');
+      if (q.includes('mimeType')) {
+        assert.ok(q.includes("'parent-id' in parents and name='sub'"));
+        return mockRes({ files: [{ id: 'existing-sub' }] });
+      }
+      assert.ok(q.includes("'existing-sub' in parents and name='file.txt'"));
+      return mockRes({ files: [] });
+    }
+    assert.equal(opts.method, 'POST');
+    capturedFiles.push(multipartMetadata(opts.body));
+    return mockRes({ id: 'created-file' });
+  };
+  const unuploaded = [];
+  await syncData011Tree('token', 'parent-id', dir, '', {}, unuploaded, [], 'test', '', {
+    driveApiFn: mockDrive, appendLogFn: () => {},
+    ensureKimEditorFn: async (id) => editors.push(id),
+  });
+  assert.deepEqual(unuploaded, []);
+  assert.deepEqual(capturedFiles, [{ name: 'file.txt', parents: ['existing-sub'] }]);
+  assert.deepEqual(editors, ['created-file'], '既存フォルダの共有変更を呼ばない');
+});
+
+test('resolveDataRoot: 既存ルートを使い、null なら親直下の合成名へ切り替える', () => {
+  assert.deepEqual(resolveDataRoot('data-folder', 'parent-id', 'data-011'), { rootId: 'data-folder', namePrefix: '' });
+  assert.deepEqual(resolveDataRoot(null, 'parent-id', 'data-011'), { rootId: 'parent-id', namePrefix: 'data-011__' });
+});
+
+for (const forbidden of [false, true]) test(`ルートフォールバック: ${forbidden ? '検索 GWS 403' : '未存在'}なら data-011__a__file.txt を親直下へ置く`, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'gbreports-root-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'a'));
+  writeFileSync(join(dir, 'a', 'file.txt'), 'hello', 'utf8');
+  const folderQueries = [];
+  const capturedFiles = [];
+  const mockDrive = async (_token, url, opts) => {
+    if (opts.method === 'GET') {
+      const q = new URL(url).searchParams.get('q');
+      if (q.includes('mimeType')) {
+        folderQueries.push(q);
+        if (forbidden) throw new Error('403 operation_not_allowed');
+      }
+      return mockRes({ files: [] });
+    }
+    assert.equal(opts.method, 'POST');
+    capturedFiles.push(multipartMetadata(opts.body));
+    return mockRes({ id: 'created-file' });
+  };
+  const deps = { driveApiFn: mockDrive, appendLogFn: () => {}, ensureKimEditorFn: async () => {} };
+  const folderId = await ensureDriveFolder('token', 'data-011', 'parent-id', 'test', deps);
+  const { rootId, namePrefix } = resolveDataRoot(folderId, 'parent-id', 'data-011');
+  const unuploaded = [];
+  await syncData011Tree('token', rootId, dir, '', {}, unuploaded, [], 'test', namePrefix, deps);
+  assert.deepEqual(unuploaded, []);
+  assert.deepEqual(capturedFiles, [{ name: 'data-011__a__file.txt', parents: ['parent-id'] }]);
+  assert.equal(folderQueries.length, 1, 'data-011 の検索だけを送る');
+  assert.ok(folderQueries[0].includes("name='data-011'"));
 });

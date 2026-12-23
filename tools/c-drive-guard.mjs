@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// REQUESTED-BY: kim 2026-12-23（000 の C: 空き容量の監視。通知先は kim-inbox のみ）
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

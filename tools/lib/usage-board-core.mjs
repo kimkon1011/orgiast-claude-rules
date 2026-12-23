@@ -1,9 +1,11 @@
 // usage-board-core.mjs — 使用量ボードの解析・判定・出力・重複抑止。ESM・Node 標準ライブラリのみ。
 
+import { weekValueTime } from './usage-week-time.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { usageVerdict } from './usage-verdict.mjs';
 
 // ── 定数 ──────────────────────────────────────────────
 const JST_OFFSET = 9 * 60; // JST = UTC+9
@@ -13,7 +15,6 @@ const DEDUP_MINUTES = 60;
 const GB_REPORTS_FOLDER_ID = '1EP6VG3SCbL8ftslzV4079OHhFzpP-OVi';
 const HEARTBEAT_CLONE_DIR_NAME = 'fleet-heartbeat-read';
 const FORMAT_MARKER_V1 = 'cc-usage-standard v1';
-const OLD_FORMAT_WEEK_KEY = '週間使用率';
 const PROXY_RECORD_RE = /取得時刻:\s*(\S+(?:\s+\S+)?)\s*（(.+?)の心拍から\s*(.+?)\s*が代行記録）/;
 
 // ── ヘルパー ──────────────────────────────────────────
@@ -118,18 +119,25 @@ export function parseUsageMd(text, pc = '') {
   }
 
   // 旧3行形式解析
-  for (const line of lines) {
-    const weekM = line.match(new RegExp(`-\\s*${OLD_FORMAT_WEEK_KEY}:\\s*(\\S+)`));
-    if (weekM) { result.weekPct = pctNum(weekM[1]); result.format = 'old'; }
+  let weekIndex = -1;
+  for (const [index, line] of lines.entries()) {
+    const weekM = line.match(/^(?:-\s*)?週間使用率:\s*(\S+)/);
+    if (weekM) {
+      weekIndex = index;
+      result.weekPct = pctNum(weekM[1]);
+      result.format = 'old';
+    }
 
-    const resetM = line.match(/-\s*リセット日時:\s*(.+)/);
+    const resetM = line.match(/^(?:-\s*)?リセット日時:\s*(.+)/);
     if (resetM) result.weekResetAt = resetM[1].trim();
 
-    const takenM = line.match(/-\s*(?:取得時刻|値の取得時刻):\s*(.+?)(?:\s*（|$)/);
+    const takenM = line.match(/^(?:-\s*)?(?:取得時刻|値の取得時刻):\s*(.+?)(?:\s*（|$)/);
     if (takenM && !takenM[1].includes('代行記録')) {
       result.takenAt = takenM[1].trim();
     }
   }
+
+  result.takenAt = weekValueTime(lines, weekIndex, result.takenAt);
 
   if (!result.format && !result.proxyFrom) {
     return { result: 'failed', reason: '未知の書式', format: null };
@@ -350,6 +358,17 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
     return `${y}-${m}-${day} ${h}:${min} JST`;
   }
 
+  /** 判定が急増または前の週なら status を '未確認' に変更する */
+  function markIfUnconfirmed(row) {
+    const verdict = usageVerdict({ weekPct: row.weekPct, weekResetAt: row.weekResetAt, takenAt: row.takenAt, prev: null, now });
+    if (verdict.codes.includes('jump') || verdict.codes.includes('past_reset')) {
+      row.status = '未確認';
+      row.cause = verdict.reasons.join('／');
+      row.action = '値を人に伝えない・期限の根拠にしない。次回の取得で再判定';
+      row.estimate = formatJst(now + 30 * 60_000);
+    }
+  }
+
   function nextJst20(nowMs) {
     const d = new Date(nowMs + JST_OFFSET_MIN * 60_000);
     let h = d.getUTCHours();
@@ -368,6 +387,7 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
       row.takenAt = data.takenAt;
       row.source = data.source || '手元';
       row.fiveHourPct = data.fiveHourPct;
+      markIfUnconfirmed(row);
       return row;
     }
   }
@@ -380,6 +400,7 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
       row.weekResetAt = data.weekResetAt;
       row.takenAt = data.takenAt;
       row.source = `代行（${data.proxyBy} → ${data.proxyFrom}）`;
+      markIfUnconfirmed(row);
       return row;
     }
   }
@@ -392,6 +413,7 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
       row.weekResetAt = data.heartbeatUsage.sevenDayResetsAt;
       row.takenAt = data.heartbeatUsage.takenAt;
       row.source = `${data.source || '道C'}（心拍内の usage）`;
+      markIfUnconfirmed(row);
       return row;
     }
   }
@@ -419,6 +441,7 @@ export function judge(pc, data, partnerData, pathResults, { home = os.homedir(),
           row.takenAt = partnerData.takenAt;
           row.source = `同じ枠 ${partnerData.pc} の実測 ${isoToJstHm(partnerData.takenAt)}`;
           row.fiveHourPct = partnerData.fiveHourPct;
+          markIfUnconfirmed(row);
           return row;
         }
       }

@@ -26,6 +26,8 @@ const baseCard = () => createCard({
   createdAt: CREATED,
 });
 
+const humanStep = note => ({ status: 'human', at: null, how: null, note, alternatives: ['一括ファイルを作成済み'], effort: { times: 1, minutes: 3, what: '承認' } });
+
 function tempDir(t, prefix = 'exec-readiness-') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -95,7 +97,7 @@ test('checkCard: init 直後（10:55）は todo 6件で不合格・overdue false
 test('checkCard: 13:05 に reach・balance が todo のままなら overdue true', () => {
   const card = baseCard();
   card.items.reach = { status: 'todo', at: null, how: null, note: null };
-  card.items.humanStep = { status: 'human', at: null, how: null, note: 'PayPayアプリの承認画面でOTP入力を求められた' };
+  card.items.humanStep = humanStep('PayPayアプリの承認画面でOTP入力を求められた');
   card.items.payee = { status: 'done', at: '2026-12-18T11:20:00+09:00', how: null, note: '振込先は015の振込準備シートどおり' };
   card.items.amount = { status: 'done', at: '2026-12-18T11:30:00+09:00', how: null, note: '給与明細どおり', variants: [{ label: '通常分', total: 123456 }, { label: '手数料込み', total: 123666 }] };
   card.items.balance = { status: 'todo', at: null, how: null, note: null };
@@ -111,7 +113,7 @@ test('checkCard: 13:05 に reach・balance が todo のままなら overdue true
 test('checkCard: 全部 done＋humanStep human（note あり）なら合格', () => {
   const card = baseCard();
   card.items.reach = { status: 'done', at: '2026-12-18T12:40:00+09:00', how: 'PayPay銀行の残高確認画面', note: '保存ログインで開けた' };
-  card.items.humanStep = { status: 'human', at: null, how: null, note: '振込4件の承認をPayPayアプリのワンタイムパスワード入力画面で行う' };
+  card.items.humanStep = humanStep('振込4件の承認をPayPayアプリのワンタイムパスワード入力画面で行う');
   card.items.payee = { status: 'done', at: '2026-12-18T11:20:00+09:00', how: null, note: '振込先は015の振込準備シートどおり' };
   card.items.amount = { status: 'done', at: '2026-12-18T11:30:00+09:00', how: null, note: '給与明細どおり', variants: [{ label: '通常分', total: 123456 }, { label: '手数料込み', total: 123666 }] };
   card.items.balance = { status: 'done', at: '2026-12-18T12:45:00+09:00', how: null, note: '残高は支払額の3倍以上ある' };
@@ -125,7 +127,7 @@ test('checkCard: 全部 done＋humanStep human（note あり）なら合格', ()
 test('checkCard: amount の variants が1件なら「分岐が1通りだけ」を警告（不足ではない）', () => {
   const card = baseCard();
   card.items.reach = { status: 'done', at: '2026-12-18T12:40:00+09:00', how: '残高確認画面', note: '保存ログインで開けた' };
-  card.items.humanStep = { status: 'human', at: null, how: null, note: 'アプリ承認画面で止まる' };
+  card.items.humanStep = humanStep('アプリ承認画面で止まる');
   card.items.payee = { status: 'done', at: null, how: null, note: 'シートどおり' };
   card.items.amount = { status: 'done', at: null, how: null, note: '明細どおり', variants: [{ label: '通常分のみ', total: 123456 }] };
   card.items.balance = { status: 'done', at: null, how: null, note: '十分ある' };
@@ -146,7 +148,7 @@ test('checkCard: human は humanStep 以外の項目では不可（本人の一�
 test('checkCard: humanStep が human で note（止まった画面）が空なら不足', () => {
   const card = baseCard();
   card.items.reach = { status: 'done', at: null, how: '残高確認画面', note: '開けた' };
-  card.items.humanStep = { status: 'human', at: null, how: null, note: '' };
+  card.items.humanStep = humanStep('');
   card.items.payee = { status: 'done', at: null, how: null, note: 'シートどおり' };
   card.items.amount = { status: 'done', at: null, how: null, note: '明細どおり' };
   card.items.balance = { status: 'done', at: null, how: null, note: '十分ある' };
@@ -222,7 +224,7 @@ test('CLI check: 13:05 に不足があれば準備期限超過として exit 2',
   const cardFile = path.join(dir, 'card.json');
   const card = baseCard();
   card.items.reach = { status: 'done', at: null, how: '残高確認画面', note: '保存ログインで開けた' };
-  card.items.humanStep = { status: 'human', at: null, how: null, note: 'アプリ承認画面でOTPを求められた' };
+  card.items.humanStep = humanStep('アプリ承認画面でOTPを求められた');
   card.items.payee = { status: 'done', at: null, how: null, note: 'シートどおり' };
   card.items.amount = { status: 'done', at: null, how: null, note: '明細どおり', variants: [{ label: '通常分', total: 123456 }, { label: '手数料込み', total: 123666 }] };
   card.items.balance = { status: 'todo', at: null, how: null, note: null };
@@ -238,7 +240,7 @@ test('CLI check: 全部 done＋humanStep human（note あり）なら exit 0', t
   const cardFile = path.join(dir, 'card.json');
   const card = baseCard();
   card.items.reach = { status: 'done', at: null, how: 'PayPay銀行の残高確認画面', note: '保存ログインで開けた' };
-  card.items.humanStep = { status: 'human', at: null, how: null, note: '振込4件の承認をワンタイムパスワード入力画面で行う' };
+  card.items.humanStep = humanStep('振込4件の承認をワンタイムパスワード入力画面で行う');
   card.items.payee = { status: 'done', at: null, how: null, note: 'シートどおり' };
   card.items.amount = { status: 'done', at: null, how: null, note: '明細どおり', variants: [{ label: '通常分', total: 123456 }, { label: '手数料込み', total: 123666 }] };
   card.items.balance = { status: 'done', at: null, how: null, note: '十分ある' };

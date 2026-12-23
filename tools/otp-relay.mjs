@@ -3,13 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { searchMessages, listMessages, sendMessage } from './beeper-api.mjs';
+import { searchMessages, listMessages, sendMessage, getChat } from './beeper-api.mjs';
 import { searchGmail } from './gmail-search.mjs';
 import { isEntry } from './is-entry.mjs';
 import { isOtpAsk, askHints, extractOtp, pickOtp, buildReply, maskCode, alreadyAnswered, activeScopedApproval } from './lib/otp-relay.mjs';
-import { checkPreSendReply, normalizeHistory, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
-import { checkFirstSentenceAnswer } from './lib/first-sentence-answer.mjs';
-import { judge } from './unverified-claim-check.mjs';
+import { checkBeeperReply, normalizeHistory, assertReplyCheck } from './lib/pre-send-reply-check.mjs';
 import { writePreSendPass } from './lib/pre-send-marker.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -62,14 +60,9 @@ export async function runTick(deps = {}) {
   const send = deps.sendMessage || sendMessage;
   const prepareSend = deps.prepareSend || (async ({ chatID, reply, messages }) => {
     const history = normalizeHistory(messages, { chatID });
-    const result = checkPreSendReply({ draft: reply, messages: history, now });
-    const claim = judge(reply);
-    if (claim.verdict === 'rejected') {
-      result.ok = false;
-      result.findings = [...(result.findings || []), ...claim.reasons.map(reason => ({ code: 'UNVERIFIED_CLAIM', sentence: reason, fix: claim.note }))];
-    }
-    const first = checkFirstSentenceAnswer({ draft: reply, messages: history, targetChatID: chatID });
-    if (!first.ok) { result.ok = false; result.findings = [...(result.findings || []), ...first.findings]; }
+    const result = await checkBeeperReply({ chatID, draft: reply, now, routesConfig: deps.routesConfig,
+      direct: false, collectBeeperContext: async () => history,
+      api: { getChat: deps.getChat ?? (list === listMessages ? getChat : undefined) } });
     assertReplyCheck(result);
     writePreSendPass({ chatID, text: reply, home, now });
   });

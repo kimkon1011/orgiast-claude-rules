@@ -1,3 +1,6 @@
+import { loadRoutes } from './human-ask.mjs';
+import { judge } from '../unverified-claim-check.mjs';
+import { checkFirstSentenceAnswer } from './first-sentence-answer.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -209,7 +212,7 @@ export function checkPreSendReply({ draft, messages = [], now = Date.now(), wind
 
 const items = result => Array.isArray(result) ? result : result?.items || [];
 const participants = chat => items(chat?.participants);
-export async function collectBeeperContext({ chatID, now = Date.now(), windowHours = 24, api, saveDir, imageNotes = {} }) {
+export async function collectBeeperContext({ chatID, now = Date.now(), windowHours = 24, api, saveDir, imageNotes = {}, targetChat }) {
   api ||= await import('../beeper-api.mjs');
   const end = new Date(now).getTime(), start = end - windowHours * 3600000;
   if (!Number.isFinite(end) || !Number.isFinite(windowHours) || windowHours <= 0) throw new Error('履歴の取得期間が不正です');
@@ -226,7 +229,7 @@ export async function collectBeeperContext({ chatID, now = Date.now(), windowHou
     }
     throw new Error('Beeper履歴の上限を超えました');
   }
-  const target = await api.getChat(chatID), targetMessages = await readMessages(chatID);
+  const target = targetChat ?? await api.getChat(chatID), targetMessages = await readMessages(chatID);
   const selfIDs = new Set([...participants(target).filter(p => p.isSelf || p.isSender).map(p => p.id ?? p.senderID), ...targetMessages.filter(m => m.isSender).map(m => m.senderID)].filter(Boolean));
   // 自社bot・本人の別アカウントはチャット間の照合からだけ除き、選択済み履歴の画像判定は変えない。
   const config = JSON.parse(fs.readFileSync(new URL('../../config/internal-senders.json', import.meta.url), 'utf8'));
@@ -274,8 +277,58 @@ export async function collectBeeperContext({ chatID, now = Date.now(), windowHou
   return messages;
 }
 
-export async function checkBeeperReply({ draft, intendedChanges, ...options }) {
-  return checkPreSendReply({ draft, now: options.now, targetChatID: options.chatID, intendedChanges, messages: await collectBeeperContext(options) });
+// 未知の検査と UNVERIFIED_CLAIM は、AI 宛てでも停止する。
+const AI_WARNING_CODES = new Set([
+  'DONE_REINSTRUCTED', 'METHOD_CHANGE_AFTER_COMMIT', 'PLACEMENT_CONFLICT',
+  'DATETIME_CONFLICT', 'QUANTITY_CONFLICT', 'ADDRESS_CONFLICT', 'UNREAD_IMAGE',
+  'EMPTY_ACK_REPLY', 'INTERIM_NO_PROMISE',
+]);
+
+function isAiRecipient(ids, routesConfig) {
+  try {
+    const { aiChats } = routesConfig === undefined ? loadRoutes() : routesConfig;
+    return Array.isArray(aiChats) && aiChats.every(id => typeof id === 'string' && id.length > 0)
+      && ids.some(id => aiChats.includes(id));
+  } catch { return false; }
+}
+
+export function checkRecipientReply({ channel, chatID, roomID, routesConfig, direct = false, ...input }) {
+  const ai = channel === 'beeper' && isAiRecipient([chatID, roomID], routesConfig);
+  // ローカルIDで取得した履歴にもルームIDが付くことがある。宛先自身の画像を照合対象に残す。
+  if (ai && direct && roomID && roomID !== chatID) {
+    input.messages = input.messages.map(m => m.chatID === roomID ? { ...m, chatID } : m);
+  }
+  const result = checkPreSendReply(input);
+  result.recipient = ai ? 'ai' : 'human';
+  // 直接呼び出し（自動送信の経路）は従来どおり履歴照合だけ。断定と最初の一文の検査は CLI の経路だけで足す。
+  if (!direct) {
+    const claim = judge(input.draft);
+    if (claim.verdict === 'rejected') {
+      for (const sentence of claim.reasons) result.findings.push({ code: 'UNVERIFIED_CLAIM', sentence, fix: claim.note });
+    }
+    const first = checkFirstSentenceAnswer({ ...input, targetChatID: roomID || chatID });
+    result.findings.push(...first.findings);
+  }
+  if (ai) {
+    result.warnings = result.findings.filter(f => AI_WARNING_CODES.has(f.code));
+    result.findings = result.findings.filter(f => !AI_WARNING_CODES.has(f.code));
+  }
+  result.ok = result.findings.length === 0;
+  return result;
+}
+
+export async function checkBeeperReply({ draft, intendedChanges, collectBeeperContext: collect = collectBeeperContext,
+  routesConfig, direct = true, ...options }) {
+  const { chatID, now } = options;
+  const api = options.api ?? (collect === collectBeeperContext ? await import('../beeper-api.mjs') : undefined);
+  // ルームIDを引けなければ指定IDだけで AI 宛てかを判定する。履歴の取得側は従来どおり、相手の情報が取れなければ失敗で止める。
+  let targetChat;
+  try { targetChat = await api?.getChat(chatID) ?? undefined; } catch { targetChat = undefined; }
+  const messages = await collect({ ...options, api, ...(targetChat ? { targetChat } : {}) });
+  // CLI は関連チャットも従来どおり全件照合し、直接呼び出しでは案件を絞る。
+  return checkRecipientReply({ channel: 'beeper', chatID, roomID: targetChat?.id, routesConfig, direct,
+    draft, now, messages, intendedChanges, targetChatID: direct ? chatID : undefined,
+    windowHours: direct ? undefined : options.windowHours });
 }
 export function assertReplyCheck(result) {
   if (!result?.ok) throw Object.assign(new Error(`送信前照合で停止: ${JSON.stringify(result?.findings || [])}`), { code: 'PRE_SEND_REPLY_BLOCKED', exitCode: 4, findings: result?.findings });

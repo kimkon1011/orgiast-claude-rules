@@ -298,3 +298,120 @@ test('external: 相手（party:external）の実施済み発言は従来どお�
     senderName: 'torihikisaki@example.com', side: 'external', party: 'external', text: '登記簿は昨日法務局に提出済みです', attachments: [] };
   blocked(check('登記簿を法務局に持って行ってください', [external]), 'DONE_REINSTRUCTED');
 });
+
+const aiRoom = '!fixture:beeper.local';
+const aiRoutes = { aiChats: [aiRoom] };
+const conflictDraft = '請求書を投函してください。では今日14時でお願いします。';
+const conflictCodes = ['DATETIME_CONFLICT', 'DONE_REINSTRUCTED', 'UNREAD_IMAGE'];
+const codesOf = rows => rows.map(f => f.code).sort();
+function recipientApi({ getChat = async () => ({ id: aiRoom }), name = '担当者' } = {}) {
+  return {
+    getChat, listChats: async () => [],
+    listMessages: async () => ['請求書を投函しました。', '明日15時に変えてください', ''].map((text, i) =>
+      msg(text, { id: String(i), chatID: aiRoom, senderName: name, chatTitle: name, attachments: text ? [] : [{ type: 'img' }] })),
+  };
+}
+async function recipientCli(t, { chatID = aiRoom, routesConfig = aiRoutes, draft = conflictDraft,
+  api = recipientApi(), json = true, write = false } = {}) {
+  const home = temp(t), file = path.join(home, 'draft.txt');
+  fs.writeFileSync(file, draft);
+  const args = ['--channel', 'beeper', '--chat', chatID, '--text-file', file];
+  if (json) args.push('--json');
+  if (write) args.push('--write-pass');
+  let output;
+  const exit = await cli(args, { home, now, api, routesConfig, stdout: value => { output = value; } });
+  return { home, exit, result: json ? JSON.parse(output) : output };
+}
+function assertConflicts(result, ai) {
+  assert.equal(result.recipient, ai ? 'ai' : 'human');
+  assert.equal(result.ok, ai);
+  assert.deepEqual(codesOf(result.findings), ai ? [] : conflictCodes);
+  assert.deepEqual(codesOf(result.warnings ?? []), ai ? conflictCodes : []);
+}
+test('AI宛ては完了・日時・画像を注意にする', async t => {
+  const { exit, result } = await recipientCli(t);
+  assert.equal(exit, 0);
+  assertConflicts(result, true);
+});
+test('同じ履歴・本文でも未登録なら3種類とも停止する', async t => {
+  const { exit, result } = await recipientCli(t, { routesConfig: { aiChats: [] } });
+  assert.equal(exit, 2);
+  assertConflicts(result, false);
+});
+test('AI宛てでも根拠のない断定は停止する', async t => {
+  const { exit, result } = await recipientCli(t, { draft: conflictDraft + '送信済みです。' });
+  assert.equal(exit, 2);
+  assert.equal(result.ok, false);
+  assert.deepEqual(codesOf(result.findings), ['UNVERIFIED_CLAIM']);
+  assert.deepEqual(codesOf(result.warnings), conflictCodes);
+});
+test('未登録ならチャット名と送信者名にBotが入っても人宛て', async t => {
+  const { exit, result } = await recipientCli(t, { api: recipientApi({ name: 'Example Bot' }), routesConfig: { aiChats: [] } });
+  assert.equal(exit, 2);
+  assertConflicts(result, false);
+});
+test('ローカルIDはgetChatで得たルームIDとも照合する', async t => {
+  const calls = [];
+  const api = recipientApi({ getChat: async id => { calls.push(id); return { id: aiRoom }; } });
+  const { exit, result } = await recipientCli(t, { chatID: '781', api });
+  assert.deepEqual(calls, ['781']);
+  assert.equal(exit, 0);
+  assertConflicts(result, true);
+});
+test('getChat失敗時は従来どおり失敗で止まり、AI宛て扱いにしない', async t => {
+  const api = recipientApi({ getChat: async () => { throw Error('fixture'); } });
+  await assert.rejects(recipientCli(t, { chatID: '781', api }), /fixture/);
+  await assert.rejects(recipientCli(t, { api }), /fixture/);
+});
+test('ルームIDを引けない履歴取得でも、指定IDが未登録なら人宛てで停止する', async t => {
+  const rows = await recipientApi().listMessages();
+  const { checkBeeperReply } = await import('./lib/pre-send-reply-check.mjs');
+  const collectBeeperContext = async () => rows.map(m => ({ ...m, chatID: '781' }));
+  const api = { getChat: async () => { throw Error('fixture'); } };
+  const result = await checkBeeperReply({ chatID: '781', draft: conflictDraft, now, api, collectBeeperContext, routesConfig: aiRoutes, direct: false });
+  assert.equal(result.recipient, 'human');
+  assert.equal(result.ok, false);
+});
+test('設定を読めない場合やaiChatsの形式が不正な場合は人宛て', async t => {
+  for (const routesConfig of [{ get aiChats() { throw Error('fixture'); } }, null, {}, { aiChats: aiRoom }, { aiChats: [aiRoom, null] }]) {
+    const { exit, result } = await recipientCli(t, { routesConfig });
+    assert.equal(exit, 2);
+    assertConflicts(result, false);
+  }
+});
+test('注意のみのAI宛てでも指定したローカルIDで合格印を書く', async t => {
+  const { home, exit } = await recipientCli(t, { chatID: '781', write: true });
+  assert.equal(exit, 0);
+  assertPreSendPass({ home, chatID: '781', text: conflictDraft, now });
+});
+test('AI宛ての通常出力は注意件数と各指摘・直し方を表示する', async t => {
+  const { result } = await recipientCli(t, { json: false });
+  const { result: { warnings } } = await recipientCli(t);
+  assert.equal(result, ['送信前照合: 合格（AI宛て・注意 3 件）', ...warnings.flatMap(f => [`${f.code}: ${f.sentence}`, f.fix])].join('\n'));
+});
+test('配布設定のaiChatsはすべてBeeperルームID', () => {
+  const { aiChats } = JSON.parse(fs.readFileSync(new URL('../config/human-ask-routes.json', import.meta.url), 'utf8'));
+  assert.ok(Array.isArray(aiChats) && aiChats.length > 0);
+  for (const id of aiChats) assert.match(id, /^!\S+:beeper\.local$/);
+});
+test('checkBeeperReplyでも登録の有無で同じ3種類を振り分ける', async () => {
+  const { checkBeeperReply } = await import('./lib/pre-send-reply-check.mjs');
+  const input = { chatID: aiRoom, draft: conflictDraft, api: recipientApi(), now };
+  assertConflicts(await checkBeeperReply({ ...input, routesConfig: aiRoutes }), true);
+  assertConflicts(await checkBeeperReply({ ...input, routesConfig: { aiChats: [] } }), false);
+  assertConflicts(await checkBeeperReply({ ...input, chatID: '781', routesConfig: aiRoutes }), true);
+  // 自動送信の経路（直接呼び出し）には、人宛て・AI宛てとも新しい検査を足さない。
+  for (const routesConfig of [aiRoutes, { aiChats: [] }]) {
+    const claim = await checkBeeperReply({ ...input, routesConfig, draft: '送信済みです。' });
+    assert.ok(!codesOf(claim.findings).includes('UNVERIFIED_CLAIM'));
+  }
+});
+test('最初の一文の両検査はAI宛てのみ注意になる', async t => {
+  for (const [draft, code] of [['確認して返します。', 'EMPTY_ACK_REPLY'], ['今調べています。', 'INTERIM_NO_PROMISE']]) {
+    const { exit, result } = await recipientCli(t, { draft });
+    assert.equal(exit, 0);
+    assert.ok(codesOf(result.warnings).includes(code));
+    const human = await recipientCli(t, { draft, routesConfig: { aiChats: [] } });
+    assert.ok(codesOf(human.result.findings).includes(code));
+  }
+});

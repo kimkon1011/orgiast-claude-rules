@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { fetchMessages, parseSince } from './discord-digest.mjs';
 import { createLlmClient, parseEnvText, PROVIDERS } from './line-digest.mjs';
 import { getDriveToken } from './lib/drive-auth.mjs';
+import { isCompletedPastEvidence, TASK_EXTRACTION_RULES } from './lib/task-evidence.mjs';
 import { isEntry } from './is-entry.mjs';
 
 const API = 'https://discord.com/api/v10';
@@ -299,25 +300,37 @@ function validExtractedItem(item, batch, channel, guildId) {
   const index = Number(item?.i), message = batch[index];
   if (!Number.isInteger(index) || !message || !TYPES.has(item.type)) return null;
   const title = String(item.title || '').trim().slice(0, 40), action = String(item.action || '').trim();
-  if (!title || !action) return null;
+  const evidence = String(item.evidence || '').trim().slice(0, 120);
+  if (!title || !action || isCompletedPastEvidence(evidence)) return null;
   const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(item.deadline || '')) ? String(item.deadline) : '';
   return {
     type: item.type, title, action, owner: String(item.owner || '').trim(), deadline,
     urgency: Math.max(0, Math.min(3, Number(item.urgency) || 0)), impact: Math.max(0, Math.min(3, Number(item.impact) || 0)),
-    evidence: String(item.evidence || '').trim().slice(0, 120), channelId: String(channel.id), channelName: String(channel.name || channel.id),
+    evidence, channelId: String(channel.id), channelName: String(channel.name || channel.id),
     messageId: String(message.id || ''), link: `https://discord.com/channels/${guildId}/${channel.id}/${message.id}`,
   };
 }
 
-async function extractTasks(messages, channel, { guildId, provider, llm }) {
-  const items = []; let held = 0;
-  const system = 'Discord発言から未完了の実行事項だけを抽出する。雑談、アクション不要の報告、完了報告は除外する。JSONオブジェクトのみを返し、前置き・説明・コードフェンスは禁止。形式は {"items":[{"i":<入力番号>,"type":"改善|タスク|締切|決定待ち|リスク","title":"40字以内","action":"誰が何をするかを具体的に1文","owner":"発言中で明示された担当者名または空文字","deadline":"YYYY-MM-DDまたは空文字","urgency":0-3,"impact":0-3,"evidence":"実際の発言から120字以内で抜粋"}]}。担当者を推測しない。期限は発言中の明示または各入力のpostedAtを基準に解決できる相対期日のみ。evidenceを創作しない。該当なしは {"items":[]}。';
+const EXTRACTION_SYSTEM = 'Discord発言から未完了の実行事項だけを抽出する。雑談、アクション不要の報告、完了報告は除外する。JSONオブジェクトのみを返し、前置き・説明・コードフェンスは禁止。形式は {"items":[{"i":<入力番号>,"type":"改善|タスク|締切|決定待ち|リスク","title":"40字以内","action":"誰が何をするかを具体的に1文","owner":"発言中で明示された担当者名または空文字","deadline":"YYYY-MM-DDまたは空文字","urgency":0-3,"impact":0-3,"evidence":"実際の発言から120字以内で抜粋"}]}。担当者を推測しない。期限は発言中の明示または各入力のpostedAtを基準に解決できる相対期日のみ。evidenceを創作しない。該当なしは {"items":[]}。';
+
+function extractionBatches(messages, llm) {
+  const batches = [];
   for (let offset = 0; offset < messages.length; offset += 30) {
     const batch = messages.slice(offset, offset + 30);
-    const prompt = batch.map((message, i) => ({ i, postedAt: message.timestamp, author: message.author?.global_name || message.author?.username || '', text: message.content })).map(JSON.stringify).join('\n');
+    const prompt = batch.map((message, i) => ({ i, postedAt: message.timestamp,
+      author: message.author?.global_name || message.author?.username || '', text: message.content })).map(JSON.stringify).join('\n');
+    llm.prepareFuwa?.([{ role: 'system', content: `${EXTRACTION_SYSTEM} ${TASK_EXTRACTION_RULES}` }, { role: 'user', content: prompt }]);
+    batches.push({ batch, prompt });
+  }
+  return batches;
+}
+
+async function extractTasks(batches, channel, { guildId, provider, llm }) {
+  const items = []; let held = 0;
+  for (const { batch, prompt } of batches) {
     let parsed = null;
     for (let attempt = 0; attempt < 2 && parsed === null; attempt++) {
-      const response = await llm({ provider, messages: [{ role: 'system', content: attempt ? `${system} 前回の応答はJSONとして解釈できなかった。` : system }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
+      const response = await llm({ category: 'extraction', provider, skipFuwa: attempt > 0, messages: [{ role: 'system', content: `${EXTRACTION_SYSTEM} ${TASK_EXTRACTION_RULES}${attempt ? ' 前回の応答はJSONとして解釈できなかった。' : ''}` }, { role: 'user', content: prompt }], responseFormat: { type: 'json_object' } });
       parsed = parseItems(response.text);
     }
     if (parsed === null) { held += batch.length; continue; }
@@ -435,8 +448,8 @@ export async function runDiscordTaskDigest(options = {}) {
   if (!Array.isArray(channels)) throw new Error('fixture.channels は配列で指定してください');
   const textChannels = channels.filter((channel) => channel?.type === 0 || channel?.type === 5);
   const active = selectActiveChannels(channels, since, opts.maxChannels);
-  const llm = options.llm || (opts.noLlm ? null : createLlmClient({ home, fetchImpl, usageFile: path.join(home, '.claude', 'executor-usage.jsonl') }));
-  const extracted = []; let skipped = 0, messageCount = 0, held = 0, excludedCount = 0;
+  const llm = options.llm || (opts.noLlm ? null : createLlmClient({ home, caller: 'discord-task-digest', fetchImpl, usageFile: path.join(home, '.claude', 'executor-usage.jsonl') }));
+  const extracted = [], pending = []; let skipped = 0, messageCount = 0, held = 0, excludedCount = 0;
   const state = { lastRunAt: now.toISOString(), channels: {} };
   for (const channel of active) {
     let messages;
@@ -453,7 +466,10 @@ export async function runDiscordTaskDigest(options = {}) {
     excludedCount += recent.length - filtered.length;
     const prepared = preprocessForTasks(filtered);
     if (!prepared.length || opts.noLlm) continue;
-    const result = await extractTasks(prepared, channel, { guildId: opts.guild, provider: opts.provider, llm });
+    pending.push({ channel, batches: extractionBatches(prepared, llm) });
+  }
+  for (const { channel, batches } of pending) {
+    const result = await extractTasks(batches, channel, { guildId: opts.guild, provider: opts.provider, llm });
     extracted.push(...result.items); held += result.held;
   }
   let existingRows = options.existingRows || [];

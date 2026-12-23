@@ -1,17 +1,21 @@
 #!/usr/bin/env node
+import { readCanonicalFile } from './rules-canon.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import childProcess, { spawnSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import {
-  main, effectiveOwnerPc, normalizeOwnerAi, classifySheetError,
+  main as ledgerMain, effectiveOwnerPc, normalizeOwnerAi, classifySheetError, extractHttpStatuses,
+  probeSheetWrites,
   validateEvidence, checkPrereq, readOutcome, evaluateOutcomeLiveness, rowToValues, valuesToRow,
-  loadLocalStore,
+  loadLocalStore, saveLocalStore,
   decideAction,
   setRowStatus,
+  isClosedStatus,
   AI_FOOTER,
   toIsoJst,
   parseArgs,
@@ -28,11 +32,78 @@ import {
   FIELDS,
   isOffSiteTask,
   siteConstraint,
+  assertDueAt,
   CAFE_SOLO_REASON,
   isPreShiftPickupMailException,
 } from './followup-ledger.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function main(args, options = {}) {
+  const snapshot = () => [{ pid: process.pid, start: '1', check: false }];
+  return ledgerMain(args, {
+    listProcesses: snapshot,
+    checkDeps: { snapshot, exists: pid => pid === process.pid, kill: () => assert.fail('unexpected kill') },
+    childDeps: { snapshot, kill: () => assert.fail('unexpected kill') },
+    ...options,
+  });
+}
+
+test('classifySheetError はヘッダ不一致を分類し既存分類の優先順位を保つ', () => {
+  const config = { spreadsheetId: 'mock' };
+  const sources = { keyExists: false, relayAvailable: false, keyPath: 'missing-key.json', relay: 'https://relay.invalid/api/gws' };
+  const mismatch = new Error('Output tab header mismatch; no rows changed');
+  const result = classifySheetError(mismatch, config, sources);
+  assert.equal(result.category, 'ヘッダ不一致');
+  assert.match(result.message, /シートのヘッダ行とコードの HEADERS/);
+  assert.match(result.message, /ledger タブの1行目/);
+  for (const [message, category] of [
+    ['channel gws: HTTP 403', '中継拒否'],
+    ['GWS request rejected', '中継拒否'],
+    ['HTTP 403', '中継拒否'],
+    ['credential missing', 'ヘッダ不一致'],
+    ['fetch failed', 'ヘッダ不一致'],
+  ]) {
+    assert.equal(classifySheetError(new Error(message, { cause: mismatch }), config, sources).category, category);
+  }
+  assert.equal(classifySheetError(mismatch, { spreadsheetId: '' }, sources).category, 'spreadsheetId 未設定');
+  assert.equal(classifySheetError(new Error('HTTP 401'), config, sources).category, '権限なし');
+});
+
+test('classifySheetError は元エラーを伏字にして表示し、未知の例外を通信失敗にしない', () => {
+  const config = { spreadsheetId: 'mock' };
+  const sources = { keyExists: false, relayAvailable: false };
+  const cause = Object.assign(new Error('invalid row https://example.test/?query=hidden-query Authorization: Bearer hidden-bearer "access_token": "hidden-token"'), { status: 422, code: 'BAD_ROW' });
+  const error = new Error('ledger read rejected', { cause });
+  const { category, message } = classifySheetError(error, config, sources);
+  assert.match(category, /^不明（元エラー: ledger read rejected ← 422 BAD_ROW invalid row/);
+  assert.ok(message.endsWith(category.slice(2)));
+  assert.doesNotMatch(category + message, /hidden-|example\.test|通信失敗/);
+  const long = classifySheetError(new Error('a '.repeat(150)), config, sources);
+  assert.equal(long.category.match(/元エラー: (.*)）/)[1].length, 200);
+  for (const [status, expected] of [[413, '応答サイズ超過'], [429, 'リクエスト制限']]) {
+    const failure = classifySheetError(new Error('sheet read', { cause: Object.assign(new Error('request rejected'), { status }) }), config, sources);
+    assert.equal(failure.category, expected);
+    assert.match(failure.message, /元エラー: sheet read ← \d+ request rejected）$/);
+  }
+});
+
+test('classifySheetError は HTTP ステータスだけを使い request-id の数字列を誤分類しない', () => {
+  const config = { spreadsheetId: 'mock' };
+  const measured = '中継拒否: memoryserve の Sheets 許可リストで values 書込経路が拒否されました。batchUpdate 経路を確認してください（元エラー: 413 channel gws: HTTP 413 (request-id: kix1::iad1::tsftt-1797440336915-3a90ce259e1b)）';
+  const sizeFailure = classifySheetError(new Error(measured), config);
+  assert.equal(sizeFailure.category, '応答サイズ超過');
+  assert.match(sizeFailure.message, /シートの読み書きが中継のサイズ上限\(413\)を超えました。対象行を分割して再試行してください/);
+  assert.equal(classifySheetError(new Error('channel gws: HTTP 403'), config).category, '中継拒否');
+  assert.equal(classifySheetError(new Error('GWS request rejected'), config).category, '中継拒否');
+  assert.equal(classifySheetError(new Error('channel gws: HTTP 429 (request-id: abc-413-def)'), config).category, 'リクエスト制限');
+});
+
+test('extractHttpStatuses はステータス表記だけを抽出する', () => {
+  assert.deepEqual(extractHttpStatuses('HTTP 429; status 413; status code: 403'), [429, 413, 403]);
+  assert.deepEqual(extractHttpStatuses('413 channel gws: rejected'), [413]);
+  assert.deepEqual(extractHttpStatuses('request-id: kix1::iad1::tsftt-1797440336915-3a90ce259e1b 2026-12-17T01:23:45.413Z 123e4567-e89b-12d3-a456-426614174000'), []);
+});
 
 function tmpDir(name) {
   const dir = fs.mkdtempSync(path.join(path.dirname(__dirname), `.followup-test-${name}-`));
@@ -116,6 +187,59 @@ function addArgs(id, overrides = {}) {
   ];
 }
 
+function withoutDue(args) {
+  const index = args.indexOf('--due');
+  if (index >= 0) args.splice(index, 2);
+  return args;
+}
+
+async function captureConsole(fn) {
+  const stdout = [];
+  const stderr = [];
+  const originalLog = console.log;
+  const originalError = console.error;
+  console.log = (...args) => stdout.push(args.join(' '));
+  console.error = (...args) => stderr.push(args.join(' '));
+  try {
+    const result = await fn();
+    return { result, stdout: stdout.join('\n'), stderr: stderr.join('\n') };
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+  }
+}
+
+test('期限ゲート: 空・不正日付を拒否し、有効期限で再登録でき、upsert は既存期限を保持する', async () => {
+  assert.throws(() => assertDueAt({ dueAt: '' }), /AIが期限を決めて入れ直す/);
+  assert.throws(() => assertDueAt({ dueAt: 'not-a-date' }), /AIが期限を決めて入れ直す/);
+  const dir = tmpDir('due-gate');
+  const mockFile = writeMock(dir, { replies: {}, fail: {}, sent: [] });
+  const config = baseConfig(dir);
+  await withEnv(baseEnv(dir, mockFile), async () => {
+    const empty = await captureConsole(() => main(withoutDue(addArgs('DUE-EMPTY')), { config, storeMode: 'local' }));
+    assert.equal(empty.result, 2);
+    assert.match(`${empty.stdout}\n${empty.stderr}`, /AIが期限を決めて入れ直す/);
+    assert.match(empty.stdout, /"state":"期限なしで差戻し"/);
+    assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 0);
+
+    for (const invalidDue of ['not-a-date', '2026-13-45']) {
+      const invalid = await captureConsole(() => main(addArgs(`DUE-${invalidDue}`, { due: invalidDue }), { config, storeMode: 'local' }));
+      assert.equal(invalid.result, 2);
+      assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 0);
+    }
+
+    const validDue = '2027-01-15T18:00:00+09:00';
+    assert.equal(await main(addArgs('DUE-EMPTY', { due: validDue }), { config, storeMode: 'local' }), 0);
+    assert.equal(loadLocalStore(path.join(dir, 'ledger.json')).items.length, 1);
+
+    const upsert = withoutDue(addArgs('DUE-EMPTY', { task: '更新後の依頼', extra: ['--upsert'] }));
+    assert.equal(await main(upsert, { config, storeMode: 'local' }), 0);
+    const stored = loadLocalStore(path.join(dir, 'ledger.json')).items.find((row) => row.id === 'DUE-EMPTY');
+    assert.equal(stored.dueAt, validDue);
+    assert.equal(stored.task, '更新後の依頼');
+  });
+});
+
 test('parseArgs / computeDue / decideAction basics', () => {
   const p = parseArgs(['check', '--id', 'X', '--dry-run']);
   assert.equal(p._[0], 'check');
@@ -168,7 +292,7 @@ test('A: overdue no-reply → one nudge with footer; second check no duplicate',
       config, storeMode: 'local', now, spawn: () => ({ status: 0, stdout: '[]' }),
     });
     void r1;
-    const mock1 = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock1 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock1.sent.length, 1);
     assert.match(mock1.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     const store1 = loadLocalStore(path.join(dir, 'ledger.json'));
@@ -183,7 +307,7 @@ test('A: overdue no-reply → one nudge with footer; second check no duplicate',
     await main(['check', '--store', 'local'], {
       config, storeMode: 'local', now, spawn: () => ({ status: 0, stdout: '[]' }),
     });
-    const mock2 = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock2 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock2.sent.length, 1, '二重送信しない');
     const store2 = loadLocalStore(path.join(dir, 'ledger.json'));
     assert.ok(store2.history.some((h) => h.reason === '重複のため送らず'));
@@ -303,7 +427,7 @@ test('D: max nudges exceeded → escalate without send', async () => {
     const store = loadLocalStore(path.join(dir, 'ledger.json'));
     const row = store.items.find((i) => i.id === 'D1');
     assert.equal(row.status, 'エスカレーション');
-    const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 0);
   });
 });
@@ -323,14 +447,14 @@ test('E: external → approval request; OK <ID> from approver sends', async () =
     let store = loadLocalStore(path.join(dir, 'ledger.json'));
     let row = store.items.find((i) => i.id === 'E1');
     assert.equal(row.status, '承認待ち');
-    let mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    let mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.ok(mock.sent.some((s) => s.chatId === 'approval-chan' && /OK E1/.test(s.text)));
     const approvalOnly = mock.sent.filter((s) => s.chatId === 'approval-chan');
     assert.equal(approvalOnly.length, 1);
     assert.equal(mock.sent.filter((s) => s.chatId === 'chat-ext').length, 0);
 
     // Inject OK from approver
-    mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     mock.replies['approval-chan'] = [
       ...(mock.replies['approval-chan'] || []),
       {
@@ -350,7 +474,7 @@ test('E: external → approval request; OK <ID> from approver sends', async () =
     await main(['check', '--store', 'local'], {
       config, storeMode: 'local', now, spawn: () => ({ status: 0, stdout: '[]' }),
     });
-    mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.ok(mock.sent.some((s) => s.chatId === 'chat-ext'), '承認後に本体へ送信');
     store = loadLocalStore(path.join(dir, 'ledger.json'));
     row = store.items.find((i) => i.id === 'E1');
@@ -369,7 +493,7 @@ test('G: ALERT written with timestamp even when 0 checked', async () => {
   const config = baseConfig(dir);
   await withEnv(baseEnv(dir, mockFile), async () => {
     await main(['alert', '--store', 'local'], { config, storeMode: 'local' });
-    const alert = fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8');
+    const alert = readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8');
     assert.match(alert, /時刻: \d{4}-\d{2}-\d{2}T/);
     assert.match(alert, /確認件数: 0/);
     assert.match(alert, /止まった: 0件/);
@@ -408,7 +532,7 @@ test('H: non-owner PC does not send and does not change status', async () => {
       spawn: () => ({ status: 0, stdout: '[]' }),
       hostname: 'other-pc',
     });
-    const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 0, '担当外は送らない');
     const after = loadLocalStore(path.join(dir, 'ledger.json'));
     const row = after.items.find((i) => i.id === 'H1');
@@ -436,7 +560,7 @@ test('I: non-owner stale lastCheckedAt appears in ALERT (watchdog)', async () =>
       spawn: () => ({ status: 0, stdout: '[]' }),
       hostname: 'watcher-pc',
     });
-    const alert = fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8');
+    const alert = readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8');
     assert.match(alert, /担当PC不在: 1件/);
     assert.match(alert, /担当PC test-pc がこの依頼を見ていない/);
     assert.match(alert, /I1/);
@@ -492,7 +616,7 @@ test('K: seed nudgeText is used as nudge body', async () => {
     await main(['check', '--store', 'local'], {
       config, storeMode: 'local', now, spawn: () => ({ status: 0, stdout: '[]' }),
     });
-    const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 1);
     assert.match(mock.sent[0].text, /【専用催促】K1の件です/);
     assert.match(mock.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -541,7 +665,7 @@ test('M: --all-pcs processes non-owner rows', async () => {
       spawn: () => ({ status: 0, stdout: '[]' }),
       hostname: 'other-pc',
     });
-    const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock.sent.length, 1);
     const store = loadLocalStore(path.join(dir, 'ledger.json'));
     assert.equal(store.items[0].status, '催促済み');
@@ -629,7 +753,7 @@ test('N: scenario.ps1 equivalent (TEST-A/B/C/C2) with FOLLOWUP_NOW daytime', asy
       config, storeMode: 'local', now, spawn,
     });
 
-    const mock1 = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock1 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock1.sent.length, 1, 'TEST-A: first check sends one nudge');
     assert.match(mock1.sent[0].text, new RegExp(AI_FOOTER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.equal(mock1.sent[0].chatId, 'mock-chat-A');
@@ -646,7 +770,7 @@ test('N: scenario.ps1 equivalent (TEST-A/B/C/C2) with FOLLOWUP_NOW daytime', asy
     const c1 = store1.items.find((i) => i.id === 'TEST-C');
     assert.equal(c1.status, '止まった');
     assert.match(c1.statusReason, /到達不可|unreachable/i);
-    const alert = fs.readFileSync(alertFile, 'utf8');
+    const alert = readCanonicalFile(alertFile, 'utf8');
     assert.match(alert, /TEST-C/);
     assert.match(alert, /止まった/);
 
@@ -655,7 +779,7 @@ test('N: scenario.ps1 equivalent (TEST-A/B/C/C2) with FOLLOWUP_NOW daytime', asy
     await main(['check', '--store', 'local', '--alert-file', alertFile], {
       config, storeMode: 'local', now, spawn,
     });
-    const mock2 = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock2 = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     assert.equal(mock2.sent.length, 1, 'second check must not double-send');
   });
 });
@@ -683,7 +807,7 @@ test('P: cafe-solo off-site is stopped, escalated, alerted, and never nudged', a
   const bodies = [];
   const spawn = (_cmd, args) => {
     const bodyAt = args.indexOf('--body-file');
-    if (bodyAt >= 0) bodies.push(fs.readFileSync(args[bodyAt + 1], 'utf8'));
+    if (bodyAt >= 0) bodies.push(readCanonicalFile(args[bodyAt + 1], 'utf8'));
     return { status: 0, stdout: '[]', stderr: '' };
   };
   const config = baseConfig(dir, { people: { 'ほなみ': { role: 'cafe-solo', location: '大阪・東邦ハイツ211（カフェ店内・一人勤務）' } } });
@@ -694,13 +818,13 @@ test('P: cafe-solo off-site is stopped, escalated, alerted, and never nudged', a
     await main(['check', '--store', 'local'], { config, storeMode: 'local', now, spawn });
     await main(['nudge', '--store', 'local', '--id', 'P1', '--force'], { config, storeMode: 'local', now, spawn });
   });
-  const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+  const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
   const store = loadLocalStore(path.join(dir, 'ledger.json'));
   assert.equal(mock.sent.length, 0);
   assert.ok(store.items.every((r) => r.status === '止まった' && r.statusReason.includes('一人勤務')));
   assert.equal(store.items.find((r) => r.id === 'P2').assigneeRole, 'cafe-solo');
   assert.ok(bodies.some((b) => b.includes('付け替え: 店を離れられる担当')));
-  assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /付け替えが必要/);
+  assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /付け替えが必要/);
 });
 
 test('Q/R: in-store cafe and off-site remote assistant are nudged', async () => {
@@ -714,7 +838,7 @@ test('Q/R: in-store cafe and off-site remote assistant are nudged', async () => 
     await main(addArgs('R1', { task: '最寄りの法務局で登記事項証明書を受け取り、レターパックで発送', due: old, requestedAt: old, extra: ['--assignee-role', 'remote-assistant', '--location', '福岡市（最寄り: 福岡法務局）'] }), { config, storeMode: 'local', now });
     await main(['check', '--store', 'local'], { config, storeMode: 'local', now });
   });
-  const mock = JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+  const mock = JSON.parse(readCanonicalFile(mockFile, 'utf8'));
   const store = loadLocalStore(path.join(dir, 'ledger.json'));
   assert.equal(mock.sent.length, 2);
   assert.equal(store.items.find((r) => r.id === 'Q1').status, '催促済み');
@@ -739,7 +863,7 @@ async function outcomeScenario(name, fn, overrides = {}) {
       ...options, extra,
     }));
     const store = () => loadLocalStore(path.join(dir, 'ledger.json'));
-    const mock = () => JSON.parse(fs.readFileSync(mockFile, 'utf8'));
+    const mock = () => JSON.parse(readCanonicalFile(mockFile, 'utf8'));
     const replies = (chat, text) => {
       const data = mock();
       data.replies[chat] = [{ id: `reply-${chat}`, text, at: '2026-11-28T12:00:00+09:00', isSelf: false }];
@@ -854,13 +978,23 @@ test('T6 (a) グロボが受けた依頼が朝の報告に載る', async () => {
     const spawn = () => { throw new Error('mockでは実行不可'); };
     await run(['report', '--morning', '--kim-inbox'], { spawn });
     await run(['report', '--morning', '--kim-inbox'], { spawn });
-    const report = fs.readFileSync(path.join(dir, 'MORNING.md'), 'utf8');
+    const report = readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8');
     assert.match(report.split('## 止まった・期限超過')[0], /T6.*グロボ.*金さん.*本人認証.*担当AI/);
     assert.equal(mock().spawns.filter((s) => s.args.includes('followup-morning-20261128')).length, 1);
     assert.equal(store().history.filter((h) => h.reason === 'morning-report').length, 1);
     assert.equal(mock().sent.length, 0);
     await run(['report', '--kim-inbox', '--dry-run'], { now: new Date('2026-11-29T07:30:00+09:00'), spawn });
     assert.equal(store().history.filter((h) => h.reason === 'morning-report').length, 1);
+  });
+});
+
+test('先延ばしがある朝報告を金さん受信箱に登録しない', async () => {
+  await outcomeScenario('schedule-deferral', async ({ dir, add, run, store, mock }) => {
+    await add('F1', ['--reason', '帰国後に確認します']);
+    assert.equal(await run(['report', '--morning', '--kim-inbox']), 2);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /F1 \/ 状態理由 \/ 帰国後/);
+    assert.equal((mock().spawns || []).length, 0);
+    assert.equal(store().history.some(h => h.reason === 'morning-report'), false);
   });
 });
 
@@ -871,8 +1005,8 @@ test('T7 (b) Claude Code が受けた依頼が同じ台帳に載り停滞が見�
     assert.equal(store().items[0].status, '依頼中');
     await run(['check']);
     await run(['report']);
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /T7/);
-    assert.match(fs.readFileSync(path.join(dir, 'MORNING.md'), 'utf8'), /T7.*Claude Code/);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /T7/);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /T7.*Claude Code/);
   });
 });
 
@@ -886,9 +1020,9 @@ test('T8 成果の生存確認: N日 exit 0 かつ実結果0で警告', async ()
     const snapshot = readOutcome(`json:${source}`, { now });
     assert.equal(evaluateOutcomeLiveness(store().items[0], snapshot, now).state, 'warn');
     await run(['check']);
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /## 成果警告\n- T8/);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /## 成果警告\n- T8/);
     await run(['report']);
-    assert.match(fs.readFileSync(path.join(dir, 'MORNING.md'), 'utf8'), /成果警告/);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /成果警告/);
     const later = new Date(Date.parse(requestedAt) + 2.5 * 86_400_000);
     await run(['check'], { now: later });
     assert.equal(store().items[0].status, '止まった');
@@ -945,11 +1079,11 @@ test('T10 担当PC不在を黙ってスキップしない', async () => {
     assert.ok(writes.some((w) => w.range.includes('history') && w.values.some((v) => v[3] === 'watchdog')));
     assert.equal(store().pendingSync, false);
     assert.equal(store().syncError, null);
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /担当PC不在: 1件/);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /担当PC不在: 1件/);
     await run(['check'], ctx);
     assert.equal(history.filter((h) => h[3] === 'watchdog').length, 1);
     await run(['report'], ctx);
-    assert.match(fs.readFileSync(path.join(dir, 'MORNING.md'), 'utf8'), /## 担当PC不在[\s\S]*T10/);
+    assert.match(readCanonicalFile(path.join(dir, 'MORNING.md'), 'utf8'), /## 担当PC不在[\s\S]*T10/);
     failHistory = true;
     await run(['check'], { ...ctx, now: new Date('2026-11-29T13:00:00+09:00') });
     assert.equal(store().pendingSync, true);
@@ -1000,6 +1134,18 @@ test('追加列は末尾互換・実物検証は偽完了を拒否・公開URL�
   });
 });
 
+test('必須列不足の既存行は状態を保持し、欠落項目だけを注記する', () => {
+  const row = valuesToRow(connectorValues('READ-MISSING', 'Claude Code', {
+    '依頼元': '',
+    '状態': '依頼中',
+    '状態理由': '先方の返信待ち',
+  }));
+  assert.equal(row.status, '依頼中');
+  assert.equal(row.statusReason, '先方の返信待ち');
+  assert.deepEqual(row.missingRequired, ['requestedBy']);
+  assert.equal(row.missingRequiredLabel, '必須列不足: 依頼元');
+});
+
 test('成果ソース読取: 最終投稿・承認済み件数・読めないPCのパス', () => {
   const dir = tmpDir('read-outcome');
   const now = new Date('2026-11-28T13:00:00+09:00');
@@ -1029,8 +1175,8 @@ test('followup-ledger-agenda: 追加列のある台帳から従来の案件別TO
       cwd: path.dirname(__dirname), env: process.env, encoding: 'utf8', windowsHide: true,
     });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(fs.readFileSync(output, 'utf8'), /AGENDA-AI/);
-    const agenda = JSON.parse(fs.readFileSync(path.join(dir, 'agenda.json'), 'utf8'));
+    assert.match(readCanonicalFile(output, 'utf8'), /AGENDA-AI/);
+    const agenda = JSON.parse(readCanonicalFile(path.join(dir, 'agenda.json'), 'utf8'));
     assert.equal(agenda.summary.stalled, 1);
     assert.equal(agenda.stalled[0].requestKind, 'globo');
   });
@@ -1041,6 +1187,7 @@ const HISTORY_TEST_HEADERS = ['時刻', '依頼ID', '状態', '理由', '送信I
 function fleetSheet() {
   const rows = [], history = [], writes = [];
   const sheets = {
+    appendLocks: async () => [],
     metadata: async () => ({ sheets: ['ledger', 'history'].map((title) => ({ properties: { title, gridProperties: { columnCount: HEADERS.length } } })) }),
     get: async (_id, range) => range.includes('1:') ? [range.includes('ledger') ? HEADERS : HISTORY_TEST_HEADERS]
       : structuredClone(range.includes('ledger') ? rows : history),
@@ -1121,18 +1268,82 @@ for (const [number, name, input] of [[12, 'グロボ', 'Grok Bot'], [13, 'ふわ
 }
 
 test('T15 必須列不足の直接追加は止まった＋ALERT', async () => {
-  await outcomeScenario('t15', async ({ run, config, dir, mock }) => {
-    const sheet = fleetSheet();
-    sheet.rows.push(connectorValues('T15', 'Grok Bot', { '完了条件': '', '依頼元': '' }));
-    sheet.rows.push(connectorValues('', 'ふわ'));
-    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets };
-    const row = valuesToRow(sheet.rows[0]);
+  await outcomeScenario('t15', async ({ run, dir, mock, store }) => {
+    const args = addArgs('T15');
+    const doneWhen = args.indexOf('--done-when');
+    if (doneWhen >= 0) args.splice(doneWhen, 2);
+    await withEnv({ FOLLOWUP_PC: '' }, () => run(args));
+    const row = store().items[0];
     assert.equal(row.status, '止まった');
-    assert.equal(row.statusReason, '必須列不足: 完了条件・依頼元');
-    await withEnv({ FOLLOWUP_PC: '008' }, () => run(['run'], ctx));
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 完了条件・依頼元/);
-    assert.match(fs.readFileSync(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 依頼ID/);
+    assert.equal(row.statusReason, '必須列不足: 完了条件');
+    await run(['run']);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /必須列不足: 完了条件/);
     assert.equal(mock().sent.length, 0);
+  });
+});
+
+test('check は TEMA 行を停止して残りの行を処理し、終了コード0を返す', async () => {
+  const dir = tmpDir('row-isolation-tema');
+  const mockFile = writeMock(dir, { replies: {}, fail: {}, sent: [] });
+  const env = baseEnv(dir, mockFile);
+  const config = baseConfig(dir);
+  const due = '2026-11-28T10:00:00+09:00';
+  const requestedAt = '2026-11-28T09:00:00+09:00';
+  await withEnv(env, async () => {
+    for (const id of ['ISO-TEMA-1', 'ISO-TEMA-2', 'ISO-TEMA-3']) {
+      await main(addArgs(id, { chat: `chat-${id}`, due, requestedAt, ...(id === 'ISO-TEMA-1' ? { extra: ['--nudge-text', '確認してください'] } : {}) }), { config, storeMode: 'local' });
+    }
+    const result = await captureConsole(() => main(['check', '--store', 'local', '--json'], {
+      config,
+      storeMode: 'local',
+      adapterDeps: {
+        home: dir,
+        addItemImpl: async () => { throw Object.assign(new Error('手順数と読む量を記録してください'), { code: 'TEMA_NO_COUNT' }); },
+      },
+    }));
+    assert.equal(result.result, 0);
+    const summary = JSON.parse(result.stdout);
+    assert.deepEqual(summary.stoppedForTema, ['ISO-TEMA-1']);
+    assert.deepEqual(summary.rowErrors, []);
+    const store = loadLocalStore(path.join(dir, 'ledger.json'));
+    const first = store.items.find((row) => row.id === 'ISO-TEMA-1');
+    assert.equal(first.status, '止まった');
+    assert.match(first.statusReason, /^手間チェック記録不備:/);
+    const sent = JSON.parse(readCanonicalFile(mockFile, 'utf8')).sent;
+    assert.deepEqual(sent.map((item) => item.text.match(/ISO-TEMA-[23]/)?.[0]).filter(Boolean).sort(), ['ISO-TEMA-2', 'ISO-TEMA-3']);
+    assert.match(readCanonicalFile(path.join(dir, 'ALERT.md'), 'utf8'), /手間チェック不備で停止: ISO-TEMA-1/);
+  });
+});
+
+test('check は一般例外後も残りの行を処理し、rowErrors と終了コード1を返す', async () => {
+  const dir = tmpDir('row-isolation-error');
+  const mockFile = writeMock(dir, {
+    replies: {},
+    fail: {}, sent: [],
+  });
+  const env = baseEnv(dir, mockFile);
+  const config = baseConfig(dir);
+  const due = '2026-11-28T10:00:00+09:00';
+  const requestedAt = '2026-11-28T09:00:00+09:00';
+  await withEnv(env, async () => {
+    await main(addArgs('ISO-ERR-1', { chat: 'chat-bad', due, requestedAt, extra: ['--nudge-text', '確認してください'] }), { config, storeMode: 'local' });
+    await main(addArgs('ISO-ERR-2', { chat: 'chat-good-2', due, requestedAt }), { config, storeMode: 'local' });
+    await main(addArgs('ISO-ERR-3', { chat: 'chat-good-3', due, requestedAt }), { config, storeMode: 'local' });
+    const result = await captureConsole(() => main(['check', '--store', 'local', '--json'], {
+      config,
+      storeMode: 'local',
+      adapterDeps: {
+        home: dir,
+        addItemImpl: async () => { throw new Error('kim-inbox unavailable'); },
+      },
+    }));
+    assert.equal(result.result, 1);
+    const summary = JSON.parse(result.stdout);
+    assert.equal(summary.rowErrors.length, 1);
+    assert.equal(summary.rowErrors[0].id, 'ISO-ERR-1');
+    const sent = JSON.parse(readCanonicalFile(mockFile, 'utf8')).sent;
+    assert.deepEqual(sent.map((item) => item.text.match(/ISO-ERR-[23]/)?.[0]).filter(Boolean).sort(), ['ISO-ERR-2', 'ISO-ERR-3']);
+    assert.match(result.stderr, /行の処理に失敗: ISO-ERR-1:/);
   });
 });
 
@@ -1144,7 +1355,7 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     sheet.sheets.append = async () => { throw new Error('Sheets POST HTTP 403 secret-value-must-not-leak'); };
     const result = await capture(() => run(addArgs('T16', { extra: ['--store', 'sheet', '--owner-pc', ''] }), ctx));
     assert.equal(result.code, 3);
-    assert.match(result.output, /権限なし.*seisaku-team@orgiast.jp/);
+    assert.match(result.output, /中継拒否/);
     assert.doesNotMatch(result.output, /secret-value/);
     assert.equal(store().items[0]._pendingSheet, true);
     assert.equal(store().history[0]._pendingSheet, true);
@@ -1161,11 +1372,37 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     assert.equal(sheet.history.length, 1);
     // Append committed but its response was lost: retry must retain the sheet row.
     sheet.sheets.append = async (...args) => { await append(...args); throw new Error('fetch failed'); };
-    assert.equal(await run(addArgs('T16-ambiguous', { extra: ['--store', 'sheet'] }), ctx), 3);
+    assert.equal(await run(addArgs('T16-ambiguous', { extra: ['--store', 'sheet', '--task', '別の依頼（応答紛失）'] }), ctx), 3);
     sheet.sheets.append = append;
     assert.equal(await run(['sync'], ctx), 0);
     assert.equal(sheet.rows.filter((v) => v[0] === 'T16-ambiguous').length, 1);
     assert.equal(sheet.history.filter((v) => v[1] === 'T16-ambiguous').length, 1);
+    // History append committed but its response was lost: sync reads A2:G and clears
+    // _pendingSheet instead of appending the same (at,id,status,pc) tuple again.
+    const get = sheet.sheets.get;
+    sheet.sheets.get = async (id, range) => {
+      assert.notEqual(range, "'history'!A2:G");
+      return get(id, range);
+    };
+    const beforeDryRun = sheet.writes.length;
+    const dry = await capture(() => run(addArgs('T16-dry', { extra: ['--store', 'sheet', '--dry-run'] }), ctx));
+    assert.equal(dry.code, 0);
+    assert.equal(sheet.writes.length, beforeDryRun);
+    assert.ok(!store().items.some((r) => r.id === 'T16-dry'));
+    let loseHistoryResponse = true;
+    sheet.sheets.append = async (...args) => {
+      await append(...args);
+      if (loseHistoryResponse && String(args[1]).includes("'history'!")) {
+        loseHistoryResponse = false;
+        throw new Error('fetch failed after history commit');
+      }
+    };
+    assert.equal(await run(addArgs('T16-history-ambiguous', { extra: ['--store', 'sheet', '--task', '別の依頼（履歴応答紛失）'] }), ctx), 3);
+    sheet.sheets.append = append;
+    sheet.sheets.get = get;
+    assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
+    assert.equal(await run(['sync'], ctx), 0);
+    assert.equal(sheet.history.filter((v) => v[1] === 'T16-history-ambiguous').length, 1);
     const missing = await capture(() => run(addArgs('T16-no-id', { extra: ['--store', 'sheet'] }), { ...ctx, config: { ...ctx.config, spreadsheetId: '' } }));
     assert.equal(missing.code, 3);
     assert.match(missing.output, /spreadsheetId 未設定/);
@@ -1173,13 +1410,17 @@ test('T16 シートに書けない add は理由付きで exit 3・sync で反�
     const sources = { keyPath: 'missing-key.json', keyExists: false, relay: 'https://relay.invalid/api/gws', relayAvailable: false };
     assert.equal(classifySheetError(new Error('credential missing'), ctx.config, sources).category, '鍵なし');
     assert.equal(classifySheetError(new Error('HTTP 503'), ctx.config, sources).category, '通信失敗');
+    const relayError = Object.assign(new Error('channel gws: HTTP 403'), { status: 403, responseBody: 'GWS request rejected' });
+    assert.equal(classifySheetError(relayError, ctx.config, sources).category, '中継拒否');
+    assert.match(classifySheetError(relayError, ctx.config, sources).message, /memoryserve/);
   });
 });
 
 test('doctor は読取専用・失敗理由を表示、run --dry-run はシートを書かない', async () => {
   await outcomeScenario('doctor', async ({ run, config, mock }) => {
     const sheet = fleetSheet();
-    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets };
+    const ctx = { config: { ...config, spreadsheetId: 'mock', hubPc: '008' }, storeMode: 'sheet', sheets: sheet.sheets,
+      probeSheetWrites: async () => [{ name: 'append', route: 'POST append', accepted: true, status: 400 }] };
     assert.equal((await capture(() => run(['doctor', '--json'], ctx))).code, 0);
     assert.equal(sheet.writes.length, 0);
     sheet.rows.push(connectorValues('DRY', 'muse'));
@@ -1194,7 +1435,7 @@ test('doctor は読取専用・失敗理由を表示、run --dry-run はシー�
     sheet.sheets.get = async () => { throw new Error('HTTP 403 secret-value'); };
     const failed = await capture(() => run(['doctor', '--json'], ctx));
     assert.equal(failed.code, 3);
-    assert.match(failed.output, /権限なし/);
+    assert.match(failed.output, /中継拒否/);
     assert.doesNotMatch(failed.output, /secret-value/);
     assert.equal(sheet.writes.length, 0);
     for (const s of ['grok', 'grobo', 'グロボ', 'Grok Bot']) assert.equal(normalizeOwnerAi(s), 'グロボ');
@@ -1204,15 +1445,433 @@ test('doctor は読取専用・失敗理由を表示、run --dry-run はシー�
   });
 });
 
+test('書き込み probe は空操作だけを送り relay 許可リスト不足の route を特定する', async () => {
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    requests.push({ url, options });
+    if (url.includes(':append')) throw Object.assign(new Error('channel gws: HTTP 403 GWS request rejected or upstream unavailable'), {
+      status: 403, responseBody: '{"error":"GWS request rejected or upstream unavailable"}',
+    });
+    return new Response('{"error":"empty operation"}', { status: 400, headers: { 'Content-Type': 'application/json' } });
+  };
+  const results = await probeSheetWrites('sheet-id', { fetchImpl, getToken: async () => 'marker' });
+  assert.equal(requests.length, 4);
+  assert.ok(requests.every(({ options }) => !JSON.stringify(JSON.parse(options.body)).includes('userEnteredValue')));
+  assert.deepEqual(JSON.parse(requests.find(({ url }) => url.includes(':append')).options.body).values, []);
+  const append = results.find((result) => result.name === 'append');
+  assert.equal(append.accepted, false);
+  assert.equal(append.category, 'relay allow-list');
+  assert.match(append.error, /POST .*:append/);
+  assert.ok(results.filter((result) => result.name !== 'append').every((result) => result.accepted));
+});
 
-test('followup の6行は配布テンプレートとconvergeブロックに残る', async () => {
+test('doctor は values 中継拒否でも structure 到達なら fallback 可と判定する', async () => {
+  await outcomeScenario('doctor-fallback', async ({ run, config }) => {
+    const sheet = fleetSheet();
+    const writes = [
+      { name: 'structure', accepted: true, status: 400 },
+      { name: 'append', accepted: false, status: 403, category: 'relay allow-list', error: 'blocked' },
+      { name: 'update', accepted: false, status: 403, category: 'relay allow-list', error: 'blocked' },
+    ];
+    const result = await capture(() => run(['doctor', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, sheets: sheet.sheets, probeSheetWrites: async () => writes,
+    }));
+    assert.equal(result.code, 0);
+    const output = JSON.parse(result.output);
+    assert.equal(output.ok, true);
+    assert.match(output.message, /values 経路は中継で遮断・batchUpdate 経路で書込可/);
+  });
+});
+
+
+test('followup の6行は正本に残り、配布ブロックは正本へ案内する', async () => {
   const { build } = await import('./onboarding-sync.mjs');
-  const guidance = fs.readFileSync(new URL('./claude-md-followup.md', import.meta.url), 'utf8');
-  const template = fs.readFileSync(new URL('../CLAUDE.md.template', import.meta.url), 'utf8');
+  const { RULES_NOTICE } = await import('./rules-canon.mjs');
+  const guidance = readCanonicalFile(new URL('./claude-md-followup.md', import.meta.url), 'utf8');
+  const template = readCanonicalFile(new URL('../CLAUDE.md.template', import.meta.url), 'utf8');
   const lines = guidance.trim().split(/\r?\n/);
   assert.equal(lines.length, 6);
   for (const line of lines) {
-    assert.ok(build('', '', 'test').updated.includes(line));
     assert.ok(template.includes(line));
   }
+  assert.ok(build('', '', 'test').updated.includes(RULES_NOTICE.trim()));
+});
+
+test('reviewed migration links an existing open row once, reads it back, and never sends', async () => {
+  await outcomeScenario('source-migration', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(connectorValues('existing-case', 'Claude Code', {
+      'チャネル': 'manual', '状態': '依頼中', '状態理由': '作業中', '返答期限': '2026-12-10T09:00:00+09:00', '次回確認': '2026-12-05T09:00:00+09:00', '更新時刻': '2026-12-03T01:00:00+09:00',
+    }));
+    const input = path.join(path.dirname(config.alertFile), 'migration.json');
+    fs.writeFileSync(input, JSON.stringify([{ ownerPc: '014', nextCheckAt: '2026-12-03T09:00:00+09:00', note: 'archive fixture / session reviewed' }]));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets: sheet.sheets, probeSheetWrites: async () => [{ name: 'structure', accepted: true }] };
+    const inspections = [];
+    ctx.listProcesses = () => { inspections.push('processes'); return []; };
+    sheet.sheets.appendLocks = async () => { inspections.push('locks'); return []; };
+    for (let i = 0; i < 2; i++) assert.equal((await capture(() => run(['migrate', '--file', input, '--merge-into', 'existing-case'], ctx))).code, 0);
+    assert.deepEqual(inspections, []);
+    const row = valuesToRow(sheet.rows[0]);
+    assert.equal(sheet.rows.length, 1); assert.equal(row.ownerPc, '014'); assert.equal(row.status, '依頼中');
+    assert.equal(row.note.split('archive fixture').length, 2); assert.equal(mock().sent.length, 0);
+    assert.equal(sheet.history.length, 1);
+  });
+});
+
+
+test('sync --dry-run はpending行を書かず、別IDの同一依頼はsyncでも拒否する', async () => {
+  await outcomeScenario('sync-dry-dedupe', async ({ run, config, store }) => {
+    const sheet = fleetSheet();
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    const append = sheet.sheets.append;
+    sheet.sheets.append = async () => { throw new Error('offline'); };
+    assert.equal(await run(addArgs('DRY-1', { extra: ['--store', 'sheet'] }), ctx), 3);
+    sheet.sheets.append = append;
+    assert.equal(await run(['sync', '--dry-run'], ctx), 0);
+    assert.equal(sheet.rows.length, 0);
+    assert.equal(sheet.history.length, 0);
+    assert.equal(store().items[0]._pendingSheet, true);
+    assert.equal(await run(['sync'], ctx), 0);
+    sheet.sheets.append = async () => { throw new Error('offline'); };
+    assert.equal(await run(addArgs('DRY-2', { extra: ['--store', 'sheet'] }), ctx), 3);
+    sheet.sheets.append = append;
+    assert.equal(await run(['sync', '--dry-run'], ctx), 2);
+    assert.equal(await run(['sync'], ctx), 2);
+    assert.equal(sheet.rows.length, 1);
+  });
+});
+
+test('doctor と run の試験は cscript も /proc も使わない', async t => {
+  const calls = [];
+  const { readdirSync } = fs;
+  const { execFileSync } = childProcess;
+  t.mock.method(fs, 'readdirSync', (dir, ...args) => {
+    if (dir !== '/proc') return readdirSync(dir, ...args);
+    calls.push('proc');
+    throw new Error('unexpected process inventory');
+  });
+  t.mock.method(childProcess, 'execFileSync', (file, ...args) => {
+    if (!/cscript[.]exe$/i.test(file)) return execFileSync(file, ...args);
+    calls.push('cscript');
+    throw new Error('unexpected process inventory');
+  });
+  syncBuiltinESMExports();
+  try {
+    await outcomeScenario('isolated', async ({ run, config }) => {
+      const { sheets } = fleetSheet();
+      const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets,
+        probeSheetWrites: async () => [{ accepted: true }] };
+      const result = await capture(() => run(['doctor', '--json'], ctx));
+      const report = JSON.parse(result.output);
+      assert.deepEqual(report.checks, []);
+      assert.deepEqual(report.appendLocks, []);
+      assert.equal((await capture(() => run(['run', '--dry-run', '--json']))).code, 0);
+      assert.deepEqual(calls, []);
+    });
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+});
+
+test('doctor は一覧取得失敗を未確認とし、書込不可の場合だけ終了3にする', async () => {
+  await outcomeScenario('unknown', async ({ run, config }) => {
+    const { sheets } = fleetSheet();
+    sheets.appendLocks = async () => { throw new Error('timeout'); };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, sheets,
+      listProcesses: () => { throw new Error('cscript unavailable'); },
+      probeSheetWrites: async () => [{ accepted: true }] };
+    const result = await capture(() => run(['doctor', '--json'], ctx));
+    assert.equal(result.code, 0);
+    const report = JSON.parse(result.output);
+    assert.match(report.processError, /未確認/);
+    assert.match(report.lockError, /未確認/);
+    assert.equal(report.checks, undefined);
+    ctx.probeSheetWrites = async () => [{ name: 'structure', accepted: false }];
+    const failed = await capture(() => run(['doctor'], ctx));
+    assert.equal(failed.code, 3);
+    assert.match(failed.output, /プロセス.*未確認/);
+  });
+});
+
+test('doctor は読書き正常でも長時間ロックと旧版を含む多重起動を報告する', async () => {
+  await outcomeScenario('locks', async ({ run, config }) => {
+    const { sheets } = fleetSheet();
+    sheets.appendLocks = async () => [{ tab: 'history', pc: 'pc-a', pid: 73, ageMs: 90000, acquiredAt: '2026-12-22T10:00:00Z' }];
+    const result = await capture(() => run(['doctor', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, sheets, probeSheetWrites: async () => [{ accepted: true }],
+      listProcesses: () => [1, 2, 3].map(pid => ({ pid, start: String(pid), check: pid !== 3 })),
+    }));
+    assert.equal(result.code, 0);
+    const report = JSON.parse(result.output);
+    assert.equal(report.ok, true);
+    assert.equal(report.checks.length, 2);
+    assert.match(report.problems.join(' '), /多重起動.*history.*pc-a.*73.*90秒/);
+  });
+});
+
+test('check は未完の返信を行ごとに保存し履歴は一括で追記する', async () => {
+  await outcomeScenario('batch', async ({ run, config, replies }) => {
+    const sheet = fleetSheet();
+    replies('incomplete', '作業中です');
+    for (let n = 0; n < 21; n++) sheet.rows.push(connectorValues('batch' + n, 'muse', { chatID: 'incomplete' }));
+    let children = 0;
+    const result = await capture(() => run(['check', '--all-pcs', '--json'], {
+      config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets,
+      spawn: (_, args, opts) => {
+        assert.ok(args.includes('info'));
+        assert.equal(opts.timeout, 60000);
+        children++;
+        return { status: 0 };
+      },
+    }));
+    assert.equal(result.code, 0);
+    assert.equal(children, 21);
+    assert.equal(sheet.history.length, 21);
+    assert.equal(sheet.writes.filter(r => r.includes('history')).length, 1);
+  });
+});
+
+test('check は偽時計の15分で未完返信の処理を中断し途中結果と終了124を残す', async t => {
+  await outcomeScenario('timeout', async ({ dir, run, config, replies, store }) => {
+    const sheet = fleetSheet();
+    replies('incomplete', '作業中です');
+    for (let n = 0; n < 21; n++) sheet.rows.push(connectorValues('slow' + n, 'muse', { chatID: 'incomplete' }));
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+    let calls = 0;
+    const code = await run(['check', '--all-pcs'], {
+      config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets,
+      spawn: (_, args, opts) => {
+        assert.ok(args.includes('info'));
+        calls++;
+        t.mock.timers.tick(opts.timeout);
+        return { status: 1 };
+      },
+    });
+    assert.equal(code, 124);
+    const progress = JSON.parse(fs.readFileSync(path.join(dir, 'check-progress.json')));
+    assert.equal(progress.elapsedMs, 900000);
+    assert.equal(progress.checked, 14);
+    assert.equal(calls, 15);
+    assert.equal(store().history.filter(h => h._pendingSheet).length, 14);
+  });
+});
+
+function makeRaceRow(id, status, extra = {}) {
+  return connectorValues(id, 'test-ai', {
+    chatID: 'race-chat',
+    社内外: 'internal',
+    返答期限: '2026-11-28T10:00:00+09:00',
+    依頼日時: '2026-11-27T13:00:00+09:00',
+    次回確認: '2026-11-28T12:00:00+09:00',
+    完了パターン: String.raw`\d{4}-\d{4}-\d{4}`,
+    更新時刻: '2026-11-28T12:55:00+09:00',
+    状態: status,
+    担当PC: 'test-pc',
+    手間チェック記録: '[TEMA-CHECK]\n候補: AI代行 / 本人作業\n選択: AI代行\n手順数: 1\n読む量: 1通\n追加連絡: 次の連絡にまとめる\n前提: 所在=確認済み\nAI代行: 不可\n[/TEMA-CHECK]',
+    依頼種別: 'human',
+    依頼元: 'test-pc',
+    ...extra,
+  });
+}
+
+test('keepClosed: check 処理中に別プロセスが完了+evidence にした行を上書きしない', async () => {
+  await outcomeScenario('keep-closed-complete', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-A', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // persistRow の再読込: 別プロセスが完了+evidence を書いた状態を返す
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-A');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-A', '完了', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+              完了の実物: '1234-5678-9012',
+              完了の実物種別: 'tracking-number',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'RACE-A'));
+    assert.equal(row.status, '完了');
+    assert.equal(row.evidence, '1234-5678-9012');
+    assert.equal(sheet.writes.filter(w => w.includes('RACE-A')).length, 0, '完了行への書込がない');
+  });
+});
+
+test('keepClosed: check 処理中に別プロセスが「済」にした行を上書きしない', async () => {
+  await outcomeScenario('keep-closed-ji', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-B', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-B');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-B', '済', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'RACE-B'));
+    assert.equal(row.status, '済');
+    assert.equal(sheet.writes.filter(w => w.includes('RACE-B')).length, 0, '「済」行への書込がない');
+  });
+});
+
+test('keepClosed: 済の行は dueRows/watchRows に入らない', async () => {
+  await outcomeScenario('keep-closed-due', async ({ run, config, mock, dir }) => {
+    const sheet = fleetSheet();
+    // 済の行（期限超過でも処理対象にならない）
+    sheet.rows.push(makeRaceRow('JI-DUE', '済'));
+    // 通常の未完行（処理される）
+    sheet.rows.push(makeRaceRow('JI-OPEN', '依頼中'));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    // 済の行は状態不変
+    const jiRow = valuesToRow(sheet.rows.find(v => v[0] === 'JI-DUE'));
+    assert.equal(jiRow.status, '済');
+    // 未完行は処理されている（催促済みになっているはず）
+    const openRow = valuesToRow(sheet.rows.find(v => v[0] === 'JI-OPEN'));
+    assert.notEqual(openRow.status, '依頼中');
+  });
+});
+
+test('keepClosed: 明示コマンド(complete/stop)は閉じた行を更新できる', async () => {
+  await outcomeScenario('keep-closed-explicit', async ({ run, config, now, store }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('EXPLICIT', '完了', {
+      完了の実物: 'old-evidence',
+      更新時刻: '2026-11-28T12:55:00+09:00',
+    }));
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    // complete は閉じた行にも書ける（evidence の差し替え）
+    const cap = await capture(() => run(['complete', '--id', 'EXPLICIT', '--evidence', 'new-evidence', '--ack-dependent'], ctx));
+    assert.equal(cap.code, 0);
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'EXPLICIT'));
+    assert.equal(row.status, '完了');
+    assert.equal(row.evidence, 'new-evidence');
+    // stop も閉じた行に書ける
+    sheet.rows[0] = makeRaceRow('EXPLICIT', '完了', { 更新時刻: '2026-11-28T13:00:00+09:00' });
+    const cap2 = await capture(() => run(['stop', '--id', 'EXPLICIT', '--reason', '手動停止', '--dry-run'], ctx));
+    assert.equal(cap2.code, 0);
+    const row2 = valuesToRow(sheet.rows.find(v => v[0] === 'EXPLICIT'));
+    assert.equal(row2.status, '止まった');
+    assert.match(row2.statusReason, /手動停止/);
+  });
+});
+
+test('keepClosed: 閉じていない行の競合は従来どおり合成される', async () => {
+  await outcomeScenario('keep-closed-merge', async ({ run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('MERGE', '依頼中'));
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // 別プロセスが催促回数を変更（ただし閉じてはいない）
+          const idx = sheet.rows.findIndex(v => v[0] === 'MERGE');
+          if (idx >= 0) {
+            const existing = sheet.rows[idx];
+            const values = existing.slice();
+            // 状態は依頼中, 更新時刻を進める
+            values[FIELDS.indexOf('updatedAt')] = '2026-11-28T13:00:00+09:00';
+            values[FIELDS.indexOf('nudgeCount')] = '1';
+            sheet.rows[idx] = values;
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+    // 閉じていないので行が更新される（催促済みなどに変わる）
+    assert.ok(sheet.writes.length > 0, '閉じていない行への書込が発生した');
+    const row = valuesToRow(sheet.rows.find(v => v[0] === 'MERGE'));
+    assert.notEqual(row.status, '完了');
+    assert.notEqual(row.status, '済');
+  });
+});
+
+test('keepClosed: 同じidの完了履歴は未送信のまま残りシートへ追記される', async () => {
+  await outcomeScenario('keep-closed-history-completed', async ({ dir, run, config, mock }) => {
+    const sheet = fleetSheet();
+    sheet.rows.push(makeRaceRow('RACE-HIST', '依頼中'));
+
+    // ローカル台帳に「完了」の未送信履歴を注入（前回のセッションで完了したが同期切れの状態を模擬）
+    const store = loadLocalStore(path.join(dir, 'ledger.json'));
+    store.history.push({
+      _pendingSheet: true,
+      at: '2026-11-28T12:50:00+09:00',
+      id: 'RACE-HIST',
+      status: '完了',
+      reason: '証拠: 1234-5678-9012',
+      messageId: '',
+      pc: 'test-pc',
+      ai: 'test-ai',
+    });
+    saveLocalStore(store, path.join(dir, 'ledger.json'));
+
+    let ledgerReads = 0;
+    const origGet = sheet.sheets.get;
+    sheet.sheets.get = async (_id, range) => {
+      if (range.includes('ledger') && !range.includes('1:')) {
+        ledgerReads++;
+        if (ledgerReads === 2) {
+          // persistRow の再読込: 別プロセスが「済」にした状態を返す
+          const idx = sheet.rows.findIndex(v => v[0] === 'RACE-HIST');
+          if (idx >= 0) {
+            sheet.rows[idx] = makeRaceRow('RACE-HIST', '済', {
+              更新時刻: '2026-11-28T13:00:00+09:00',
+            });
+          }
+        }
+      }
+      return origGet(_id, range);
+    };
+
+    const ctx = { config: { ...config, spreadsheetId: 'mock' }, storeMode: 'sheet', sheets: sheet.sheets };
+    await run(['check'], ctx);
+
+    // 「完了」履歴がシートの history タブに追記されていること
+    const completedHistory = sheet.history.filter(h => h[1] === 'RACE-HIST' && h[2] === '完了');
+    assert.equal(completedHistory.length, 1, '完了履歴がシートに追記されている');
+    assert.match(completedHistory[0][3], /1234-5678-9012/, '完了履歴の理由に証拠が含まれている');
+    // 同じ行の催促済み履歴はシートに送られていないこと
+    const nudgeHistory = sheet.history.filter(h => h[1] === 'RACE-HIST' && h[2] !== '完了');
+    assert.equal(nudgeHistory.length, 0, '閉じていない状態の履歴はシートへ送られていない');
+  });
+});
+
+test('check は最後の点検が古い行（未点検が最優先）から処理し、台帳の並びは変えない', async () => {
+  await outcomeScenario('oldest-first', async ({ dir, add, run, store, mock }) => {
+    const at = { 'SORT-NEW': '2026-11-28T12:30:00+09:00', 'SORT-OLD': '2026-11-27T12:30:00+09:00', 'SORT-EMPTY': '' };
+    for (const id of Object.keys(at)) await add(id, [], { chat: `chat-${id}` });
+    const file = path.join(dir, 'ledger.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const row of data.items) { row.lastCheckedAt = at[row.id]; row.nextCheckAt = ''; }
+    fs.writeFileSync(file, JSON.stringify(data));
+    await run(['check']);
+    const order = mock().sent.map((m) => /SORT-(?:NEW|OLD|EMPTY)/.exec(JSON.stringify(m))?.[0]);
+    assert.deepEqual(order, ['SORT-EMPTY', 'SORT-OLD', 'SORT-NEW']);
+    assert.deepEqual(store().items.map((r) => r.id), Object.keys(at));
+  });
 });

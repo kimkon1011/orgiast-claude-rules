@@ -1,0 +1,43 @@
+{
+  "id": "ki-20261120070752-cfd9",
+  "createdAt": "2026-11-20T07:07:52.707Z",
+  "sessionId": "4be26cc7-8704-4085-9fa1-e30d4e8c69a7",
+  "dedupeKey": "lost-prompt:0e698c87-f86c-45ea-9ba7-52ea695d43a4",
+  "count": 1,
+  "lastSeenAt": "2026-11-20T07:07:52.707Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-20T07:07:52.707Z",
+  "kind": "info",
+  "source": "lost-prompt-scan",
+  "from": "DELL",
+  "text": "Claude Code 未達の返答 (4be26cc7-8704-4085-9fa1-e30d4e8c69a7)\nReブース料金表v5の進捗確認: kim-inbox ki-20261117091142-a7ea への返事の有無を node ~/.claude/nightl",
+  "status": "merged",
+  "shownSessions": [
+    "e70231a2-f0ad-413c-be18-6380f287a3ae",
+    "c0399c5c-39f5-405c-a8f9-5e7aa7582121",
+    "4be26cc7-8704-4085-9fa1-e30d4e8c69a7",
+    "7de061cd-731f-498a-986f-fa57a1af8780",
+    "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee",
+    "29943687-aaa6-470d-b258-3051238d75ae",
+    "84ce2369-c68f-4cf4-aeea-b23a2224a7c1"
+  ],
+  "shownCount": 8,
+  "lastShownAt": "2026-11-20T11:00:21.554Z",
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null,
+  "deliveredToKim": {
+    "revision": "3d8887c2f8c497b94021e615ed395d99005c2ce9f5ebdaa9e1991bf7bce1574d",
+    "count": 1,
+    "lastAt": "2026-11-20T11:02:26.011Z",
+    "sessions": {
+      "bae7c9ba-8f9c-47dc-8eb6-0d54a5f6d6ee": {
+        "day": "2026-11-20",
+        "at": "2026-11-20T11:02:26.011Z"
+      }
+    }
+  },
+  "mergedInto": "ki-20261120030748-49d6"
+}

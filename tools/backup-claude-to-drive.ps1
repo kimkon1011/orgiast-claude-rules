@@ -1,7 +1,9 @@
 ﻿param(
   [switch]$DryRun,
   [ValidateRange(1, [long]::MaxValue)]
-  [long]$RcloneCopyTimeoutMs = 21600000
+  [long]$RcloneCopyTimeoutMs = 21600000,
+  [ValidateRange(0, 1000000)]
+  [int]$MinFreeGB = 15
 )
 
 # 使用中の transcript を直接圧縮すると一部だけ欠けるため、差分ミラーを静止点として使う。
@@ -44,6 +46,115 @@ function Write-Event([string]$Message) {
     Move-Item -LiteralPath $logFile -Destination $rotated -Force
   }
   [IO.File]::AppendAllText($logFile, $line + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Test-RobocopyOnlyVanished([int]$ExitCode, [object[]]$Output) {
+  $errors = @($Output | ForEach-Object {
+      if ([string]$_ -match '^\s*(?:\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+)?ERROR\s+(\d+)\s+\(0x[0-9A-Fa-f]+\)') {
+        [pscustomobject]@{ Code = [int]$Matches[1]; Line = ([string]$_).Trim() }
+      }
+    })
+  # 列挙後に消えた少数の一時項目だけなら、残りのバックアップを継続する。
+  $onlyVanished = $ExitCode -ge 8 -and $errors.Count -gt 0 -and $errors.Count -le 50 -and
+    @($errors | Where-Object { $_.Code -notin @(2, 3) }).Count -eq 0
+  return [pscustomobject]@{
+    OnlyVanished = $onlyVanished
+    Count = $errors.Count
+    First = if ($errors.Count -gt 0) { $errors[0].Line } else { '' }
+  }
+}
+
+function Test-RobocopyDiskFull([object[]]$Output) {
+  return @($Output | Where-Object { [string]$_ -match '(?i)\bERROR\s+112\b' }).Count -gt 0
+}
+
+function Get-RobocopyErrors([object[]]$Output) {
+  $lines = @($Output | ForEach-Object { [string]$_ })
+  $errors = @()
+  for ($i = 0; $i -lt $lines.Count -and $errors.Count -lt 5; $i++) {
+    if ($lines[$i] -notmatch '(?i)\bERROR\s+(\d+)\s+\(0x[0-9A-F]+\)') { continue }
+    $code = $Matches[1]
+    $detail = if ($i + 1 -lt $lines.Count) { $lines[$i + 1].Trim() } else { '' }
+    $summary = (($lines[$i].Trim(), $detail | Where-Object { $_ }) -join ' / ') -replace '[\r\n]+', ' '
+    if ($summary.Length -gt 200) { $summary = $summary.Substring(0, 200) }
+    $errors += [pscustomobject]@{ Code = $code; Summary = $summary }
+  }
+  return $errors
+}
+
+function Get-StagingDiskBadBlockCount {
+  try {
+    if (-not $script:stagingDir) { return $null }
+    $driveLetter = [IO.Path]::GetPathRoot($script:stagingDir).TrimEnd('\').TrimEnd(':')
+    if (-not $driveLetter) { return $null }
+    $partition = Get-Partition -DriveLetter $driveLetter -ErrorAction Stop
+    $diskNumber = [int]$partition.DiskNumber
+    $since = (Get-Date).AddHours(-24)
+    $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'disk'; Id = 7; StartTime = $since } -ErrorAction Stop |
+      Where-Object { $_.Message -match ('Harddisk{0}\\' -f $diskNumber) })
+    return $events.Count
+  } catch {
+    return $null
+  }
+}
+
+function Get-LatestBackupZip([string]$LocalBackupDir, [string]$StagingDir, [string]$HostName, [string]$DriveDir) {
+  $searchDirs = @()
+  if ($LocalBackupDir -and (Test-Path -LiteralPath $LocalBackupDir)) { $searchDirs += $LocalBackupDir }
+  $stagingParent = Split-Path -Parent $StagingDir
+  if ($stagingParent -and (Test-Path -LiteralPath $stagingParent) -and $stagingParent -notin $searchDirs) { $searchDirs += $stagingParent }
+  $local = @($searchDirs | ForEach-Object {
+      Get-ChildItem -LiteralPath $_ -Filter ('claude-{0}-*.zip' -f $HostName) -File -ErrorAction SilentlyContinue
+    } | Where-Object Length -gt 0 | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1)[0]
+  if ($local) { return $local }
+  Get-ChildItem -LiteralPath $DriveDir -Filter ('claude-{0}-*.zip' -f $HostName) -File -ErrorAction SilentlyContinue |
+    Where-Object Length -gt 0 | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+}
+
+function Get-SpaceEstimate([long]$ZipBytes, [long]$LastStagingBytes) {
+  if ($ZipBytes -le 0) { return $null }
+  $staging = [Math]::Max($LastStagingBytes, (2L * $ZipBytes))
+  [pscustomobject]@{ StagingBytes=$staging; ZipBytes=$ZipBytes; RequiredBytes=($staging + $ZipBytes + 10GB) }
+}
+
+function Test-BackupSpace([long]$FreeBytes, [long]$WriteBytes, [long]$MinFreeBytes) {
+  return ($FreeBytes - $WriteBytes) -ge [Math]::Max([long]10GB, $MinFreeBytes)
+}
+
+function Assert-WorkingSpace {
+  foreach ($drive in $workingDrives) {
+    if ($drive.AvailableFreeSpace -lt 5GB) {
+      throw ('space-abort drive={0} reason=free-below-5GB' -f $drive.Name)
+    }
+  }
+}
+
+function Invoke-GuardedProcess([Diagnostics.ProcessStartInfo]$StartInfo) {
+  Assert-WorkingSpace
+  $StartInfo.UseShellExecute = $false
+  $StartInfo.CreateNoWindow = $true
+  $StartInfo.RedirectStandardOutput = $true
+  $StartInfo.RedirectStandardError = $true
+  $proc = [Diagnostics.Process]::Start($StartInfo)
+  try {
+    $stdout = $proc.StandardOutput.ReadToEndAsync()
+    $stderr = $proc.StandardError.ReadToEndAsync()
+    while (-not $proc.WaitForExit(1000)) { Assert-WorkingSpace }
+    Assert-WorkingSpace
+    return [pscustomobject]@{ Code=$proc.ExitCode; Lines=(($stdout.Result + [Environment]::NewLine + $stderr.Result) -split '\r?\n') }
+  } finally {
+    if (-not $proc.HasExited) {
+      $proc.Kill()
+      $proc.WaitForExit()
+    }
+    $proc.Dispose()
+  }
+}
+
+function Invoke-GuardedMirror([string[]]$Arguments) {
+  $info = [Diagnostics.ProcessStartInfo]::new('robocopy.exe')
+  $info.Arguments = ($Arguments | ForEach-Object { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' }) -join ' '
+  Invoke-GuardedProcess $info
 }
 
 function Get-DiscordWebhook {
@@ -312,6 +423,40 @@ function Push-KimInboxInfo([string]$Body) {
   finally { if (Test-Path -LiteralPath $bodyFile) { Remove-Item -LiteralPath $bodyFile -Force -ErrorAction SilentlyContinue } }
 }
 
+function Invoke-BackupPrivate([string]$RcloneExe, [string]$Destination) {
+  if ($DryRun -or $localFallback) { return }
+  $reason = 'mkdir'
+  try {
+    if ($Destination) {
+      & $RcloneExe mkdir $Destination --retries 1 --max-duration 60s 2>$null | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw 'mkdir' }
+    }
+    $reason = 'owner-unavailable'
+    $owner = $env:GOOGLE_IMPERSONATE
+    if (-not $owner) { $owner = & git -C $PSScriptRoot config user.email 2>$null }
+    if ($owner -notmatch '^[^\s@]+@[^\s@]+$') { throw 'owner' }
+    $reason = 'check-error'
+    $nodeExe = (Get-Command node -CommandType Application -ErrorAction Stop | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source
+    $line = & $nodeExe (Join-Path $PSScriptRoot 'backup-private.mjs') --owner $owner 2>$null
+    $exitCode = $LASTEXITCODE
+    $result = $line | ConvertFrom-Json
+    if ($result.reason -match '^(http-[45]\d\d|timeout)$') { $reason = $result.reason }
+    elseif ($result.folders -eq 0) { $reason = 'folder-not-found' }
+    elseif ($result.remaining -gt 0) { $reason = 'domain-remains' }
+    if ($exitCode -ne 0 -or -not $result.ok) { throw 'check' }
+    Write-Event ('backup-private folders={0} removed={1} pending={2} descendantDomain={3} anyoneShared={4}' -f $result.folders, $result.removed, $result.pending, $result.descendantDomain, $result.anyoneShared)
+    if ($result.pending -gt 0) { $reason = 'pending' }
+    elseif ($result.descendantDomain -gt 0) { $reason = 'descendant-domain' }
+    elseif ($result.anyoneShared -gt 0) { $reason = 'anyone-shared' }
+    else { return }
+  } catch {
+    Write-Event ('WARN backup-private=failed reason={0}' -f $reason)
+  }
+  try {
+    [void](Push-KimInboxInfo ('【要確認】{0} の Claude-Backups の非公開を確認できません（{1}）。バックアップは続行します。' -f $hostname, $reason))
+  } catch { Write-Event 'WARN kim-inbox-notice=failed reason=backup-private' }
+}
+
 function Stop-DriveNotAvailable {
   Install-GoogleDriveIfMissing
   $state = Read-BackupState
@@ -360,6 +505,7 @@ function Copy-HomeFileWithRetry([string]$Source, [string]$Destination, [int]$Max
   }
 
   for ($attempt = 1; $attempt -le ($MaxRetries + 1); $attempt++) {
+    Assert-WorkingSpace
     try {
       Copy-Item -LiteralPath $Source -Destination $Destination -Force -ErrorAction Stop
       Write-Event ('home-file-copied source={0} attempt={1}' -f $Source, $attempt)
@@ -402,8 +548,7 @@ function Invoke-OptionalMirror([string]$Source, [string]$Destination, [string[]]
   $dirs = @('cache', 'shell-snapshots', 'statsig', '__pycache__', 'ide', 'node_modules', '.git') + $ExtraExcludeDirs
   $files = @('*.tmp', '*.lock', '*.tmp[0-9]*', '*.heartbeat') + $ExtraExcludeFiles
   $args = @($Source, $Destination, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $dirs + @('/XF') + $files
-  & robocopy @args
-  $code = $LASTEXITCODE
+  $code = (Invoke-GuardedMirror $args).Code
   if ($code -ge 8) { Write-Event ('WARN home-directory-copy-failed source={0} exit={1}' -f $Source, $code) }
   return $code
 }
@@ -465,53 +610,16 @@ function Repair-StagingNames {
   Write-Event ('sanitized-names count={0}' -f $renamed.Count)
 }
 
-function Clear-StagingContents([string]$Path, [string]$Context) {
-  <#
-    .SYNOPSIS
-      Safely remove contents of a staging directory. Only removes children of the given
-      directory — never the directory itself nor anything outside it. Logs a warning if
-      the path looks suspicious (drive root, user profile, etc.).
-  #>
-  if (-not (Test-Path -LiteralPath $Path)) { return }
-  # Safety: refuse to delete at drive root or user profile root.
-  $normalized = $Path.TrimEnd('\')
-  $driveRoot = [IO.Path]::GetPathRoot($Path)
-  if ($normalized -eq $driveRoot.TrimEnd('\')) {
-    Write-Event ('WARN clear-staging-skipped context={0} path={1} reason=drive-root' -f $Context, $Path)
-    return
-  }
-  $userProfile = $env:USERPROFILE.TrimEnd('\')
-  if ($normalized -eq $userProfile) {
-    Write-Event ('WARN clear-staging-skipped context={0} path={1} reason=user-profile-root' -f $Context, $Path)
-    return
-  }
-  $totalBytes = 0
-  try {
-    $children = @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue)
-    foreach ($child in $children) {
-      if ($child.PSIsContainer) {
-        $size = @(Get-ChildItem -LiteralPath $child.FullName -File -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-        if ($size) { $totalBytes += $size }
-        Remove-Item -LiteralPath $child.FullName -Recurse -Force -ErrorAction SilentlyContinue
-      } else {
-        $totalBytes += $child.Length
-        Remove-Item -LiteralPath $child.FullName -Force -ErrorAction SilentlyContinue
-      }
-    }
-    Write-Event ('cleared-staging context={0} path={1} bytes={2}' -f $Context, $Path, $totalBytes)
-  } catch {
-    Write-Event ('WARN clear-staging-failed context={0} path={1} reason={2}' -f $Context, $Path, $_.Exception.Message)
-  }
-}
-
 function Resolve-StagingDir {
   <#
     .SYNOPSIS
       Determines the staging directory path. Priority:
         1. env CLAUDE_BACKUP_STAGING
-        2. <local-fallback-drive>:\claude-backup-staging
+        2. <localBackupDir>\.claude-backup-staging
         3. $env:LOCALAPPDATA\claude-backup-staging (traditional)
   #>
+  param([string]$localBackupDir)
+
   # Priority 1: explicit env override
   if ($env:CLAUDE_BACKUP_STAGING) {
     $dir = $env:CLAUDE_BACKUP_STAGING.Trim()
@@ -522,15 +630,16 @@ function Resolve-StagingDir {
   # Priority 2: same drive as local backup directory.
   # Drive のマウント状況や localFallback 分岐に依存せず、ローカル保存先から直接ドライブを取る
   # （依存すると DryRun で永久にこの分岐が検証できない）。
-  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR.Trim() } else { 'D:\claude-backups' }
   if ($localBackupDir) {
     $localBackupRoot = [IO.Path]::GetPathRoot($localBackupDir)
     if ($localBackupRoot -and (Test-Path -LiteralPath $localBackupRoot)) {
-      $candidate = Join-Path ($localBackupRoot.TrimEnd('\')) 'claude-backup-staging'
+      # Keep the working tree under the configured backup directory.  A drive-root
+      # sibling (for example C:\claude-backup-staging) can be readable while file
+      # creation beside it is denied to a limited scheduled-task principal.
+      $candidate = Join-Path $localBackupDir '.claude-backup-staging'
       try {
         if (-not (Test-Path -LiteralPath $candidate)) {
           New-Item -ItemType Directory -Path $candidate -Force -ErrorAction Stop | Out-Null
-          Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue | Out-Null
         }
         Write-Event ('plan staging-drive={0} reason=local-fallback-drive' -f $candidate)
         return $candidate
@@ -563,9 +672,9 @@ try {
   }
   $useRclone = (-not $driveProcess -or -not $driveRoot) -and $rcloneRemote
   $localFallback = $false
+  $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR } else { Join-Path $env:USERPROFILE 'claude-backups' }
   if (-not $DryRun -and -not $driveRoot -and -not $useRclone) {
     $localFallback = $true
-    $localBackupDir = if ($env:CLAUDE_BACKUP_LOCAL_DIR) { $env:CLAUDE_BACKUP_LOCAL_DIR } else { 'D:\claude-backups' }
     $localBackupRoot = [IO.Path]::GetPathRoot($localBackupDir)
     if (-not (Test-Path -LiteralPath $localBackupRoot)) {
       $localFallback = $false
@@ -581,14 +690,24 @@ try {
   if (-not $driveRoot -and ($useRclone -or $localFallback)) { $driveRoot = 'H:\' }
 
   # Resolve staging directory and set sub-paths
-  $script:stagingDir = Resolve-StagingDir
+  $script:stagingDir = Resolve-StagingDir -LocalBackupDir ($localBackupDir.Trim())
+  $stagingRoot = $script:stagingDir
+  $runId = [guid]::NewGuid().ToString('N')
+  $script:stagingDir = Join-Path $stagingRoot "run-$runId"
   $stagingClaudeDir = Join-Path $script:stagingDir '.claude'
   $stagingHomeDir = Join-Path $script:stagingDir 'home'
   $stagingCodexDir = Join-Path $stagingHomeDir '.codex'
   # zip はステージングと同じドライブ・ただしステージングの「外」に置く。
   # 中に置くと CreateFromDirectory が作成中の zip 自身を列挙してしまう。
-  $localZip = '{0}.zip' -f $script:stagingDir.TrimEnd('\')
-
+  $localZip = if ($localFallback) {
+    # Write the archive once, directly at its final local-fallback path.  The old
+    # flow first created a multi-GB sibling of staging and then copied it again,
+    # requiring space for two zip files and failing on drive-root ACLs.
+    Join-Path $localBackupDir ('claude-{0}-{1}.zip' -f $hostname, (Get-Date).ToString('yyyy-MM-dd'))
+  } else {
+    # 転送失敗時にも日ごとに巨大な一時 zip を増やさない。
+    '{0}.zip' -f $stagingRoot.TrimEnd('\')
+  }
   # DryRun / useRclone / localFallback 時は Join-Path が実在ドライブを要求してクラッシュするため
   # プレースホルダパスを直書きで設定する（不存ドライブの H:\ では Join-Path が例外を投げる）。
   if ($useRclone -or $DryRun -or $localFallback) {
@@ -604,7 +723,7 @@ try {
   Write-Event ('plan structure={0}<=~/.claude; {1}<=home files/directories/tasks/repo/npm/manifest; {2}<=~/.codex' -f $stagingClaudeDir, $stagingHomeDir, $stagingCodexDir)
 
   if ($DryRun) {
-    Write-Event 'plan robocopy=.claude:/MIR .codex:/MIR excludedDirs=cache,shell-snapshots,statsig,__pycache__,ide,node_modules,.git,Network,Sessions,Sessions_Encrypted,GPUPersistentCache,GPUCache,Code Cache,DawnGraphiteCache,DawnWebGPUCache,ShaderCache,GrShaderCache codexExtraExcludedDirs=sessions,tmp,logs excludedFiles=*.tmp,*.lock,*.tmp[0-9]*,*.heartbeat,.fleet-mail-poll.json codexExcludedFiles=logs_*.sqlite*'
+    Write-Event 'plan robocopy=.claude:/MIR .codex:/MIR excludedDirs=cache,shell-snapshots,statsig,__pycache__,ide,node_modules,.git,backups,Network,Sessions,Sessions_Encrypted,GPUPersistentCache,GPUCache,Code Cache,DawnGraphiteCache,DawnWebGPUCache,ShaderCache,GrShaderCache,*.runner-lock,Session Storage,synced codexExtraExcludedDirs=sessions,tmp,logs excludedFiles=*.tmp,*.lock,*.tmp[0-9]*,*.heartbeat,.fleet-mail-poll.json codexExcludedFiles=logs_*.sqlite*'
     Write-Event 'plan home-files=.claude.json(retry=2,warn-only),.claude.json.backup(optional); excludes=.claude.json.tmp.*,.bak*'
     Write-Event 'plan extras=.gitconfig,.clasprc.json,.ssh,.gemini,AppData/gh,orgiast-claude-rules,scheduled-tasks,npm-global-packages.json,backup-manifest.json'
     Write-Event 'plan restore-set=RESTORE-claude-backup.md,restore-claude-from-drive.ps1,復元する.bat'
@@ -614,125 +733,194 @@ try {
     exit 0
   }
 
-  # ---- 残骸の掃除: このスクリプトが以前に作ったステージングディレクトリ配下を削除する ----
-  Clear-StagingContents -Path $script:stagingDir -Context 'current'
-
-  # ---- 旧ステージング位置（LOCALAPPDATA）の後始末: 別ドライブになった場合に空き容量を回復 ----
-  $oldStagingDir = $script:stagingDirRaw
-  if ($oldStagingDir -ne $script:stagingDir -and (Test-Path -LiteralPath $oldStagingDir)) {
-    Clear-StagingContents -Path $oldStagingDir -Context 'legacy'
-    # 空になったディレクトリ自体も削除する（失敗しても続行）
-    try { Remove-Item -LiteralPath $oldStagingDir -Recurse -Force -ErrorAction SilentlyContinue } catch {}
-    Write-Event ('cleaned-legacy-staging path={0}' -f $oldStagingDir)
+  $latestZip = Get-LatestBackupZip -LocalBackupDir $localBackupDir -StagingDir $stagingRoot -HostName $hostname -DriveDir $script:driveBackup
+  $state = Read-BackupState
+  $estimate = Get-SpaceEstimate $latestZip.Length $state.lastStagingBytes
+  if (-not $estimate) {
+    Write-Event ('SKIP reason=no-usable-zip local={0} drive={1}' -f $localBackupDir, $script:driveBackup)
+    exit 2
   }
-
-  # ---- 空き容量チェック ----
-  $stagingDrive = New-Object System.IO.DriveInfo([IO.Path]::GetPathRoot($script:stagingDir))
-  $freeGb = $stagingDrive.AvailableFreeSpace / 1GB
-  if ($freeGb -lt 6) { throw ('ステージング先ドライブ {0}: の空き容量が不足しています (空き: {1:N2} GB、必要: 6 GB)' -f $stagingDrive.Name[0], $freeGb) }
-
-  New-Item -ItemType Directory -Path $stagingClaudeDir -Force | Out-Null
-  New-Item -ItemType Directory -Path $stagingHomeDir -Force | Out-Null
-  # 旧形式（zip 直下が ~/.claude）から移行した際の残骸を zip に混ぜない。
-  foreach ($legacyItem in @(Get-ChildItem -LiteralPath $script:stagingDir -Force)) {
-    if ($legacyItem.Name -notin @('.claude', 'home')) { Remove-Item -LiteralPath $legacyItem.FullName -Recurse -Force }
-  }
-  # Chrome 系プロファイルがブラウザ起動中に排他ロックする揮発ディレクトリ。Cookies は復元時に再ログインが必要。
-  $excludeDirs = @('cache', 'shell-snapshots', 'statsig', '__pycache__', 'ide', 'node_modules', '.git',
-    'Network', 'Sessions', 'Sessions_Encrypted', 'GPUPersistentCache', 'GPUCache', 'Code Cache',
-    'DawnGraphiteCache', 'DawnWebGPUCache', 'ShaderCache', 'GrShaderCache',
-    # browser profile Session Storage dir (locked while Chrome running)
-    'Session Storage')
-  # fleet-mail removes its transient request file after each poll; copying it races with that removal.
-  $excludeFiles = @('*.tmp', '*.lock', '*.tmp[0-9]*', '*.heartbeat', '.fleet-mail-poll.json',
-    'LocalStorage', 'SessionStorage', 'SessionStorage-wal')
-  # ~/.claude 直下の git 作業ツリーとその置き場は GitHub から再取得できるので zip に含めない。
-  # 2026-11-21 実測: 除外前は staging 199,062 ファイルで zip 作成が 2 時間の上限内に終わらなかった。
-  # 未コミットの作業は rescue/auto-session-* ブランチ機構が別途保全する。
-  $repoContainerNames = @('tmp-worktrees', 'wt', 'worktrees', 'repo-backups')
-  $repoDirsToSkip = @(Get-ChildItem -LiteralPath $claudeDir -Directory -Force -ErrorAction SilentlyContinue |
-    Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName '.git')) -or ($_.Name -in $repoContainerNames) } |
-    ForEach-Object { $_.FullName })
-  Write-Event ('plan repo-dirs-excluded count={0} names={1}' -f $repoDirsToSkip.Count, (($repoDirsToSkip | Split-Path -Leaf) -join ','))
-  $roboArgs = @($claudeDir, $stagingClaudeDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $excludeDirs + $repoDirsToSkip + @('/XF') + $excludeFiles
-  & robocopy @roboArgs
-  $robocopyCode = $LASTEXITCODE
-  if ($robocopyCode -ge 8) { throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)" }
-
-  if (Test-Path -LiteralPath $codexDir) {
-    # 実環境を確認し、設定・認証・skills/plugins は残して、再生成可能な実行履歴だけを除外する。
-    $codexExcludeDirs = $excludeDirs + @('sessions', 'tmp', 'logs')
-    $codexExcludeFiles = $excludeFiles + @('logs_*.sqlite*')
-    $codexRoboArgs = @($codexDir, $stagingCodexDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $codexExcludeDirs + @('/XF') + $codexExcludeFiles
-    & robocopy @codexRoboArgs
-    $codexRobocopyCode = $LASTEXITCODE
-    if ($codexRobocopyCode -ge 8) { throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)" }
-  } else {
-    $codexRobocopyCode = 'skipped'
-    if (Test-Path -LiteralPath $stagingCodexDir) { Remove-Item -LiteralPath $stagingCodexDir -Recurse -Force }
-    Write-Event ('WARN codex-mirror=skipped reason=not-found source={0}' -f $codexDir)
-  }
-
-  Copy-HomeFileWithRetry -Source $claudeJson -Destination (Join-Path $stagingHomeDir '.claude.json') -MaxRetries 2 -WarnOnly | Out-Null
-  # 復元に必須なのは home/.claude.json のみなので、補助バックアップのロックでは処理を止めない。
-  Copy-HomeFileWithRetry -Source $claudeJsonBackup -Destination (Join-Path $stagingHomeDir '.claude.json.backup') -MaxRetries 2 -WarnOnly | Out-Null
-  Copy-HomeFileWithRetry -Source (Join-Path $env:USERPROFILE '.gitconfig') -Destination (Join-Path $stagingHomeDir '.gitconfig') -MaxRetries 2 -WarnOnly | Out-Null
-  Copy-HomeFileWithRetry -Source (Join-Path $env:USERPROFILE '.clasprc.json') -Destination (Join-Path $stagingHomeDir '.clasprc.json') -MaxRetries 2 -WarnOnly | Out-Null
-  Invoke-OptionalMirror (Join-Path $env:USERPROFILE '.ssh') (Join-Path $stagingHomeDir '.ssh') | Out-Null
-  Invoke-OptionalMirror (Join-Path $env:USERPROFILE '.gemini') (Join-Path $stagingHomeDir '.gemini') @('tmp', 'history', 'antigravity-cli') @('*.log', '*.bak*', '*.tmp.*') | Out-Null
-  $ghSource = if ($env:APPDATA) { Join-Path $env:APPDATA 'gh' } else { $null }
-  if ($ghSource) { Invoke-OptionalMirror $ghSource (Join-Path $stagingHomeDir 'AppData\gh') | Out-Null }
-
-  Invoke-OptionalMirror $repoDir (Join-Path $stagingHomeDir 'orgiast-claude-rules') @('.git', 'node_modules') | Out-Null
-  $gitInfo = Join-Path $stagingHomeDir 'orgiast-claude-rules.git-info.txt'
-  if (Test-Path -LiteralPath $gitInfo) { Remove-Item -LiteralPath $gitInfo -Force }
-  if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $repoDir '.git'))) {
-    @('remote -v:') + @(git -C $repoDir remote -v) + @('branch:', (git -C $repoDir branch --show-current), 'head:', (git -C $repoDir rev-parse HEAD), 'status --short:') + @(git -C $repoDir status --short) | Set-Content -LiteralPath $gitInfo -Encoding UTF8
-  } else { Write-Event 'WARN repo-git-info=skipped reason=git-or-repository-not-found' }
-
-  $tasksDir = Join-Path $stagingHomeDir 'scheduled-tasks'
-  if (Test-Path -LiteralPath $tasksDir) { Remove-Item -LiteralPath $tasksDir -Recurse -Force }
-  New-Item -ItemType Directory -Path $tasksDir -Force | Out-Null
-  $taskCount = 0
-  try {
-    foreach ($task in @(Get-ScheduledTask | Where-Object { $_.TaskName -match '^(Orgiast|Claude)' })) {
-      $safeTaskName = $task.TaskName -replace '[\\/:*?"<>|]', '_'
-      Export-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath | Set-Content -LiteralPath (Join-Path $tasksDir ($safeTaskName + '.xml')) -Encoding Unicode
-      $taskCount++
+  $minFreeBytes = $MinFreeGB * 1GB
+  $stagingDrive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($script:stagingDir))
+  $zipDrive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($localZip))
+  # 同じドライブは合算し、別ドライブに退避する場合も C: を監視する。
+  $writes = @{ 'C:\' = 0L }
+  $writes[$stagingDrive.Name] = $estimate.StagingBytes
+  $writes[$zipDrive.Name] += $estimate.ZipBytes
+  $workingDrives = @($writes.Keys | ForEach-Object { [IO.DriveInfo]::new($_) })
+  Write-Event ('plan space-check required={0:N2}GB basis={1} stagingBytes={2} zipBytes={3} minFreeGB={4}' -f ($estimate.RequiredBytes / 1GB), $latestZip.FullName, $estimate.StagingBytes, $estimate.ZipBytes, $MinFreeGB)
+  foreach ($drive in $workingDrives) {
+    $free = $drive.AvailableFreeSpace
+    $write = $writes[$drive.Name]
+    if (-not (Test-BackupSpace $free $write $minFreeBytes)) {
+      Write-Event ('SKIP reason=insufficient-space drive={0} freeBytes={1} writeBytes={2} projectedFreeBytes={3}' -f $drive.Name, $free, $write, ($free - $write))
+      exit 2
     }
-  } catch { Write-Event ('WARN tasks-export-failed reason={0}' -f $_.Exception.Message) }
-  Write-Event ('tasks-exported count={0}' -f $taskCount)
-  if ($taskCount -eq 0) { Write-Event 'WARN tasks-exported count=0' }
+  }
 
-  $npmPackages = @{}
-  if (Get-Command npm -ErrorAction SilentlyContinue) {
+  # 親ディレクトリに残る過去のファイルは削除しない。
+  $partialZip = "$localZip.$runId.partial"
+  [IO.Directory]::CreateDirectory($stagingRoot) | Out-Null
+  $ownedDir = New-Item -ItemType Directory -Path $stagingDir -ErrorAction Stop
+  try {
+    New-Item -ItemType Directory -Path $stagingClaudeDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $stagingHomeDir -Force | Out-Null
+    # Chrome 系プロファイルがブラウザ起動中に排他ロックする揮発ディレクトリ。Cookies は復元時に再ログインが必要。
+    $excludeDirs = @('cache', 'shell-snapshots', 'statsig', '__pycache__', 'ide', 'node_modules', '.git',
+      'backups',
+      'Network', 'Sessions', 'Sessions_Encrypted', 'GPUPersistentCache', 'GPUCache', 'Code Cache',
+      'DawnGraphiteCache', 'DawnWebGPUCache', 'ShaderCache', 'GrShaderCache',
+      # 他ツールの短命ロックディレクトリ。コピー中に消えて robocopy が exit 9 になる。
+      '*.runner-lock',
+      # browser profile Session Storage dir (locked while Chrome running)
+      'Session Storage',
+      # plugins/synced と skills/synced は marketplace 自動同期ファイルで260字越えパスが存在し、
+      # Windows CreateFromDirectory の MAX_PATH 制限(260字)に抵触する。再起動時に再ダウンロードされるためバックアップ不要。
+      'synced')
+    # fleet-mail removes its transient request file after each poll; copying it races with that removal.
+    $excludeFiles = @('*.tmp', '*.lock', '*.tmp[0-9]*', '*.heartbeat', '.fleet-mail-poll.json',
+      'LocalStorage', 'SessionStorage', 'SessionStorage-wal')
+    # ~/.claude 直下の git 作業ツリーとその置き場は GitHub から再取得できるので zip に含めない。
+    # 2026-11-21 実測: 除外前は staging 199,062 ファイルで zip 作成が 2 時間の上限内に終わらなかった。
+    # 未コミットの作業は rescue/auto-session-* ブランチ機構が別途保全する。
+    $repoContainerNames = @('tmp-worktrees', 'wt', 'worktrees', 'repo-backups')
+    $repoDirsToSkip = @(Get-ChildItem -LiteralPath $claudeDir -Directory -Force -ErrorAction SilentlyContinue |
+      Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName '.git')) -or ($_.Name -in $repoContainerNames) } |
+      ForEach-Object { $_.FullName })
+    Write-Event ('plan repo-dirs-excluded count={0} names={1}' -f $repoDirsToSkip.Count, (($repoDirsToSkip | Split-Path -Leaf) -join ','))
+    $roboArgs = @($claudeDir, $stagingClaudeDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $excludeDirs + $repoDirsToSkip + @('/XF') + $excludeFiles
+    $mirror = Invoke-GuardedMirror $roboArgs
+    $roboOutput = $mirror.Lines
+    $robocopyCode = $mirror.Code
+    $robocopyErrors = @(Get-RobocopyErrors -Output $roboOutput)
+    foreach ($robocopyError in $robocopyErrors) {
+      Write-Event ('robocopy-errors target=~/.claude exit={0} first={1}' -f $robocopyCode, $robocopyError.Summary)
+    }
+    if (Test-RobocopyDiskFull -Output $roboOutput) {
+      $robocopyErrorHint = if ($robocopyErrors.Count -gt 0) { ' / {0}' -f $robocopyErrors[0].Summary } else { '' }
+      throw "~/.claude の空き容量不足で robocopy が失敗しました (ERROR 112)$robocopyErrorHint"
+    }
+    $robocopyResult = Test-RobocopyOnlyVanished -ExitCode $robocopyCode -Output $roboOutput
+    if ($robocopyResult.OnlyVanished) {
+      Write-Event ('WARN robocopy-vanished target=~/.claude exit={0} count={1} first={2}' -f $robocopyCode, $robocopyResult.Count, $robocopyResult.First)
+    } elseif ($robocopyCode -ge 8) {
+      $robocopyErrorHint = if ($robocopyErrors.Count -gt 0) { ' / {0}' -f $robocopyErrors[0].Summary } else { '' }
+      throw "~/.claude の robocopy が失敗しました (exit=$robocopyCode)$robocopyErrorHint"
+    }
+
+    if (Test-Path -LiteralPath $codexDir) {
+      # 実環境を確認し、設定・認証・skills/plugins は残して、再生成可能な実行履歴だけを除外する。
+      $codexExcludeDirs = $excludeDirs + @('sessions', 'tmp', 'logs')
+      $codexExcludeFiles = $excludeFiles + @('logs_*.sqlite*')
+      $codexRoboArgs = @($codexDir, $stagingCodexDir, '/MIR', '/R:2', '/W:2', '/XJ', '/NP', '/NFL', '/NDL', '/NJH', '/NJS', '/XD') + $codexExcludeDirs + @('/XF') + $codexExcludeFiles
+      $mirror = Invoke-GuardedMirror $codexRoboArgs
+      $codexRoboOutput = $mirror.Lines
+      $codexRobocopyCode = $mirror.Code
+      $codexRoboErrors = @(Get-RobocopyErrors -Output $codexRoboOutput)
+      foreach ($codexRoboError in $codexRoboErrors) {
+        Write-Event ('robocopy-errors target=~/.codex exit={0} first={1}' -f $codexRobocopyCode, $codexRoboError.Summary)
+      }
+      if (Test-RobocopyDiskFull -Output $codexRoboOutput) {
+        $codexRoboErrorHint = if ($codexRoboErrors.Count -gt 0) { ' / {0}' -f $codexRoboErrors[0].Summary } else { '' }
+        throw "~/.codex の空き容量不足で robocopy が失敗しました (ERROR 112)$codexRoboErrorHint"
+      }
+      $codexRobocopyResult = Test-RobocopyOnlyVanished -ExitCode $codexRobocopyCode -Output $codexRoboOutput
+      if ($codexRobocopyResult.OnlyVanished) {
+        Write-Event ('WARN robocopy-vanished target=~/.codex exit={0} count={1} first={2}' -f $codexRobocopyCode, $codexRobocopyResult.Count, $codexRobocopyResult.First)
+      } elseif ($codexRobocopyCode -ge 8) {
+        $codexRoboErrorHint = if ($codexRoboErrors.Count -gt 0) { ' / {0}' -f $codexRoboErrors[0].Summary } else { '' }
+        throw "~/.codex の robocopy が失敗しました (exit=$codexRobocopyCode)$codexRoboErrorHint"
+      }
+    } else {
+      $codexRobocopyCode = 'skipped'
+      if (Test-Path -LiteralPath $stagingCodexDir) { Remove-Item -LiteralPath $stagingCodexDir -Recurse -Force }
+      Write-Event ('WARN codex-mirror=skipped reason=not-found source={0}' -f $codexDir)
+    }
+
+    Copy-HomeFileWithRetry -Source $claudeJson -Destination (Join-Path $stagingHomeDir '.claude.json') -MaxRetries 2 -WarnOnly | Out-Null
+    # 復元に必須なのは home/.claude.json のみなので、補助バックアップのロックでは処理を止めない。
+    Copy-HomeFileWithRetry -Source $claudeJsonBackup -Destination (Join-Path $stagingHomeDir '.claude.json.backup') -MaxRetries 2 -WarnOnly | Out-Null
+    Copy-HomeFileWithRetry -Source (Join-Path $env:USERPROFILE '.gitconfig') -Destination (Join-Path $stagingHomeDir '.gitconfig') -MaxRetries 2 -WarnOnly | Out-Null
+    Copy-HomeFileWithRetry -Source (Join-Path $env:USERPROFILE '.clasprc.json') -Destination (Join-Path $stagingHomeDir '.clasprc.json') -MaxRetries 2 -WarnOnly | Out-Null
+    Invoke-OptionalMirror (Join-Path $env:USERPROFILE '.ssh') (Join-Path $stagingHomeDir '.ssh') | Out-Null
+    Invoke-OptionalMirror (Join-Path $env:USERPROFILE '.gemini') (Join-Path $stagingHomeDir '.gemini') @('tmp', 'history', 'antigravity-cli') @('*.log', '*.bak*', '*.tmp.*') | Out-Null
+    $ghSource = if ($env:APPDATA) { Join-Path $env:APPDATA 'gh' } else { $null }
+    if ($ghSource) { Invoke-OptionalMirror $ghSource (Join-Path $stagingHomeDir 'AppData\gh') | Out-Null }
+
+    Invoke-OptionalMirror $repoDir (Join-Path $stagingHomeDir 'orgiast-claude-rules') @('.git', 'node_modules') | Out-Null
+    $gitInfo = Join-Path $stagingHomeDir 'orgiast-claude-rules.git-info.txt'
+    if (Test-Path -LiteralPath $gitInfo) { Remove-Item -LiteralPath $gitInfo -Force }
+    if ((Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $repoDir '.git'))) {
+      @('remote -v:') + @(git -C $repoDir remote -v) + @('branch:', (git -C $repoDir branch --show-current), 'head:', (git -C $repoDir rev-parse HEAD), 'status --short:') + @(git -C $repoDir status --short) | Set-Content -LiteralPath $gitInfo -Encoding UTF8
+    } else { Write-Event 'WARN repo-git-info=skipped reason=git-or-repository-not-found' }
+
+    $tasksDir = Join-Path $stagingHomeDir 'scheduled-tasks'
+    if (Test-Path -LiteralPath $tasksDir) { Remove-Item -LiteralPath $tasksDir -Recurse -Force }
+    New-Item -ItemType Directory -Path $tasksDir -Force | Out-Null
+    $taskCount = 0
     try {
-      $npmResult = (& npm ls -g --depth=0 --json 2>$null | Out-String) | ConvertFrom-Json
-      if ($npmResult.dependencies) { foreach ($property in $npmResult.dependencies.PSObject.Properties) { $npmPackages[$property.Name] = [string]$property.Value.version } }
-      $npmPackages | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stagingHomeDir 'npm-global-packages.json') -Encoding UTF8
-    } catch { Write-Event ('WARN npm-global-list=skipped reason={0}' -f $_.Exception.Message) }
-  } else { Write-Event 'WARN npm-global-list=skipped reason=npm-not-found' }
-  $nodeVersion = if (Get-Command node -ErrorAction SilentlyContinue) { [string](& $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) --version 2>$null) } else { $null }
-  $claudeVersion = if (Get-Command claude -ErrorAction SilentlyContinue) { try { [string](& claude --version 2>$null) } catch { $null } } else { $null }
-  [ordered]@{ hostname=$hostname; userName=$env:USERNAME; userProfile=$env:USERPROFILE; createdAt=(Get-Date).ToString('o'); nodeVersion=$nodeVersion; claudeVersion=$claudeVersion; pwshVersion=$PSVersionTable.PSVersion.ToString(); taskCount=$taskCount; npmGlobalCount=$npmPackages.Count; scriptVersion='2' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stagingHomeDir 'backup-manifest.json') -Encoding UTF8
-  $stagedCount = @(Get-ChildItem -LiteralPath $stagingDir -File -Recurse -Force).Count
-  Write-Event ('mirror-complete claudeRobocopyExit={0} codexRobocopyExit={1} stagedFiles={2}' -f $robocopyCode, $codexRobocopyCode, $stagedCount)
+      foreach ($task in @(Get-ScheduledTask | Where-Object { $_.TaskName -match '^(Orgiast|Claude)' })) {
+        $safeTaskName = $task.TaskName -replace '[\\/:*?"<>|]', '_'
+        Export-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath | Set-Content -LiteralPath (Join-Path $tasksDir ($safeTaskName + '.xml')) -Encoding Unicode
+        $taskCount++
+      }
+    } catch { Write-Event ('WARN tasks-export-failed reason={0}' -f $_.Exception.Message) }
+    Write-Event ('tasks-exported count={0}' -f $taskCount)
+    if ($taskCount -eq 0) { Write-Event 'WARN tasks-exported count=0' }
 
-  # /MIR は次回、改名後を余分として削除し、元の末尾不正名を再コピーするため毎回ここで再改名する。
-  Repair-StagingNames
+    $npmPackages = @{}
+    if (Get-Command npm -ErrorAction SilentlyContinue) {
+      try {
+        $npmResult = (& npm ls -g --depth=0 --json 2>$null | Out-String) | ConvertFrom-Json
+        if ($npmResult.dependencies) { foreach ($property in $npmResult.dependencies.PSObject.Properties) { $npmPackages[$property.Name] = [string]$property.Value.version } }
+        $npmPackages | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stagingHomeDir 'npm-global-packages.json') -Encoding UTF8
+      } catch { Write-Event ('WARN npm-global-list=skipped reason={0}' -f $_.Exception.Message) }
+    } else { Write-Event 'WARN npm-global-list=skipped reason=npm-not-found' }
+    $nodeVersion = if (Get-Command node -ErrorAction SilentlyContinue) { [string](& $(if (($orgiastNodeExe = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Where-Object Extension -eq '.exe' | Select-Object -First 1).Source)) { $orgiastNodeExe } else { "$env:ProgramFiles\nodejs\node.exe" }) --version 2>$null) } else { $null }
+    $claudeVersion = if (Get-Command claude -ErrorAction SilentlyContinue) { try { [string](& claude --version 2>$null) } catch { $null } } else { $null }
+    [ordered]@{ hostname=$hostname; userName=$env:USERNAME; userProfile=$env:USERPROFILE; createdAt=(Get-Date).ToString('o'); nodeVersion=$nodeVersion; claudeVersion=$claudeVersion; pwshVersion=$PSVersionTable.PSVersion.ToString(); taskCount=$taskCount; npmGlobalCount=$npmPackages.Count; scriptVersion='2' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stagingHomeDir 'backup-manifest.json') -Encoding UTF8
+    Assert-WorkingSpace
+    $stats = Get-ChildItem -LiteralPath $stagingDir -File -Recurse -Force | Measure-Object -Property Length -Sum
+    $state['lastStagingBytes'] = [long]$stats.Sum
+    Write-BackupState $state
+    Write-Event ('mirror-complete claudeRobocopyExit={0} codexRobocopyExit={1} stagedFiles={2} stagedBytes={3}' -f $robocopyCode, $codexRobocopyCode, $stats.Count, $stats.Sum)
+    Assert-WorkingSpace
+    Repair-StagingNames
+    Assert-WorkingSpace
 
-  if (Test-Path -LiteralPath $localZip) { Remove-Item -LiteralPath $localZip -Force }
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  [IO.Compression.ZipFile]::CreateFromDirectory($stagingDir, $localZip, [IO.Compression.CompressionLevel]::Optimal, $false)
-  $zipSize = (Get-Item -LiteralPath $localZip).Length
-  Write-Event ('zip-created bytes={0}' -f $zipSize)
+    if (-not (Test-BackupSpace $zipDrive.AvailableFreeSpace $estimate.ZipBytes $minFreeBytes)) {
+      throw 'zip 出力先ドライブの空き容量が不足しています'
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    # 同期圧縮中も親が監視できるようにする。パスは子の環境変数で渡す。
+    $zipCommand = {
+      $ErrorActionPreference = 'Stop'
+      Add-Type -AssemblyName System.IO.Compression.FileSystem
+      [IO.Compression.ZipFile]::CreateFromDirectory($env:BACKUP_SOURCE, $env:BACKUP_PARTIAL, [IO.Compression.CompressionLevel]::Optimal, $false)
+    }
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($zipCommand.ToString()))
+    $info = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path, "-NoProfile -NonInteractive -EncodedCommand $encoded")
+    $info.EnvironmentVariables['BACKUP_SOURCE'] = ConvertTo-ExtendedPath $stagingDir
+    $info.EnvironmentVariables['BACKUP_PARTIAL'] = ConvertTo-ExtendedPath $partialZip
+    $zipResult = Invoke-GuardedProcess $info
+    if ($zipResult.Code -ne 0) { throw ('zip failed: ' + ($zipResult.Lines -join ' ')) }
+    Move-Item -LiteralPath $partialZip -Destination $localZip -Force
+    $zipSize = (Get-Item -LiteralPath $localZip).Length
+    Write-Event ('zip-created bytes={0}' -f $zipSize)
+  } finally {
+    try {
+      if (Test-Path -LiteralPath $partialZip) { Remove-Item -LiteralPath $partialZip -Force }
+    } finally {
+      Remove-Item -LiteralPath $ownedDir.FullName -Recurse -Force
+      Write-Event ('cleared-staging path={0}' -f $ownedDir.FullName)
+    }
+  }
 
   if ($localFallback) {
     # Local fallback: Drive/rclone 共に使えないためローカル退避先へ書く
     New-Item -ItemType Directory -Path $localBackupDir -Force | Out-Null
     $backupFileName = 'claude-{0}-{1}.zip' -f $hostname, (Get-Date).ToString('yyyy-MM-dd')
     $localZipDest = Join-Path $localBackupDir $backupFileName
-    Copy-Item -LiteralPath $localZip -Destination $localZipDest -Force
     Copy-Item -LiteralPath $restoreSource -Destination (Join-Path $localBackupDir 'RESTORE-claude-backup.md') -Force
     foreach ($restoreFile in @($restoreScriptSource, $restoreLauncherSource)) {
       if (Test-Path -LiteralPath $restoreFile) { Copy-Item -LiteralPath $restoreFile -Destination (Join-Path $localBackupDir ([IO.Path]::GetFileName($restoreFile))) -Force }
@@ -762,6 +950,7 @@ try {
     $rcloneZipName = 'claude-{0}-{1}.zip' -f $hostname, (Get-Date).ToString('yyyy-MM-dd')
     $rcloneDest = '{0}:Claude-Backups/{1}/' -f $rcloneRemote, $hostname
     $rcloneExePath = Get-RcloneExe
+    Invoke-BackupPrivate -RcloneExe $rcloneExePath -Destination $rcloneDest
 
     if ($rcloneExePath -and (Test-Path -LiteralPath $restoreSource)) {
       & $rcloneExePath copy $restoreSource $rcloneDest 2>$null | Out-Null
@@ -788,6 +977,7 @@ try {
   } else {
     # Drive path: copy/verify/retention on Google Drive mount
     New-Item -ItemType Directory -Path $script:driveBackup -Force | Out-Null
+    Invoke-BackupPrivate
     Copy-Item -LiteralPath $localZip -Destination $driveZip -Force
     $script:driveZipWritten = $true
     Copy-Item -LiteralPath $restoreSource -Destination (Join-Path $script:driveBackup 'RESTORE-claude-backup.md') -Force
@@ -832,11 +1022,16 @@ try {
   $successState['verifiedEntries'] = $names.Count
   Write-BackupState $successState
   if ($previousSuccess -and (($nowUtc - $previousSuccess).TotalDays -ge 3)) { Send-Discord ('✅ Claude バックアップが復旧しました。PC: {0} / 前回成功: {1}' -f $hostname, $previousSuccess.ToString('yyyy-MM-dd HH:mm UTC')) }
-  Remove-Item -LiteralPath $localZip -Force
+  if (-not $localFallback) { Remove-Item -LiteralPath $localZip -Force }
   Write-Event ('complete bytes={0} entries={1} elapsedSeconds={2}' -f $zipSize, $names.Count, [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1))
   exit 0
 } catch {
   $reason = $_.Exception.Message
+  $badBlockCount = Get-StagingDiskBadBlockCount
+  if ($null -ne $badBlockCount -and $badBlockCount -ge 1) {
+    $stagingDriveLetter = [IO.Path]::GetPathRoot($script:stagingDir).TrimEnd('\').TrimEnd(':')
+    $reason = 'ステージング先ディスク({0}:)に不良ブロック 24h {1}件・ディスク交換かステージング先の変更（環境変数 CLAUDE_BACKUP_STAGING）が必要 / {2}' -f $stagingDriveLetter, $badBlockCount, $reason
+  }
   Write-Event ('ERROR failed reason={0} elapsedSeconds={1}' -f $reason, [Math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1))
   # 検証に落ちた成果物を成功世代として残さない。
   if (-not $DryRun -and $script:driveBackup -and $script:driveZipWritten) {

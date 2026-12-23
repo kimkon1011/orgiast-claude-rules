@@ -1,0 +1,20 @@
+{
+  "id": "ki-20261109082602-ae29",
+  "createdAt": "2026-11-09T08:26:02.231Z",
+  "urgent": true,
+  "kind": "ask",
+  "source": "auto-session",
+  "from": "DELL",
+  "text": "【作業用014 / OrgiastDeadlineWatch】memoryserve 本番を現行 main へ反映してください。\n\n直接検証では `/api/gws` の認証、Drive GET、Sheets GET は成功しましたが、期限台帳の初期化に必要な `service=sheets, path=/v4/spreadsheets, method=POST, dryRun=true` は本番で HTTP 403 です。\n一方 `kimkon1011/orgiast-memoryserve` main ([REDACTED], 2026-11-09T08:11:08Z) の `lib/gws.js` はこの POST を許可しています。本番が main に追随していないため、現行 main の production deploy（または同等の反映確認）が必要です。\n\n反映後の再開条件: 作業用014で `node tools/deadline-watch.mjs --dry-run` が exit 0 になり、`OrgiastDeadlineWatch` を実行して LastTaskResult=0 を確認する。\n",
+  "status": "dropped",
+  "shownSessions": [
+    "9f1d9611-b572-4052-b4b5-affcfa57e82e"
+  ],
+  "shownCount": 4,
+  "lastShownAt": "2026-11-09T08:32:17.943Z",
+  "answeredAt": null,
+  "answer": "mainにSyntaxErrorがありCI失敗も確認。そのままの本番反映依頼を取り下げ、修復・テストを前提とするki-20261109083235-46e9へ訂正。",
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

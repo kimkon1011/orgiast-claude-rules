@@ -22,7 +22,7 @@ import { DEFAULT_SEAT_HOSTNAMES, matchesSeatHostname, resolveBotDisplayName, res
 import { generateCardsFromBrief, generateSessionId } from './meet-cue.mjs';
 import { matchMeetingInquiries, INQUIRY_SHEET, INQUIRY_TAB, readSheet } from './lib/inquiry-sheet.mjs';
 import { addItem } from './kim-inbox.mjs';
-import { calendarStartMs, isInternalEmail, loadStaffAddresses } from './lib/calendar-shared.mjs';
+import { calendarStartMs, isInternalEmail, loadStaffAddresses, logCalendarGuardSkip, titleTimeMatchesEvent } from './lib/calendar-shared.mjs';
 
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -419,6 +419,10 @@ export async function attemptAutoLogin({ home = homeDir(), fetchImpl = globalThi
  * 既に同じ URL があれば何もしない。重複防止。
  */
 export async function appendCueUrlToDescription({ token, calendarId, event, docUrl, fetchImpl = globalThis.fetch, signal }) {
+  if (titleTimeMatchesEvent(event.summary, event.start, event.end) === false) {
+    logCalendarGuardSkip('title-time-mismatch', 'meet-cue-scheduler');
+    return { appended: false, reason: 'title-time-mismatch' };
+  }
   const existingDesc = event.description || '';
   const line = `📝カンペ（社内用）: ${docUrl}`;
   // HTML 化された説明欄（<br> 区切りで1行）を行単位で消すと他のリンクまで消えるため、既存カンペ行があれば触らない

@@ -25,7 +25,8 @@ const [
   { collectReadableContent },
   { extractSearchTerms, searchRelated },
   { searchDriveFacts },
-  { LEARN_SYSTEM, learningJson, appendUnique, parseJson, atomicWriteText: atomic },
+  { LEARN_SYSTEM, learningJson, appendUnique, parseJson, atomicWriteText },
+  { writeFileDurableSync: atomic },
   { beeperFetch },
   { recordRun },
   { readToken },
@@ -42,6 +43,7 @@ const [
   import('./lib/autoreply-related.mjs'),
   import('./lib/autoreply-drive-facts.mjs'),
   import('./lib/autoreply-learning.mjs'),
+  import('./lib/durable-write.mjs'),
   import('./beeper-api.mjs'),
   import('./lib/change-gate.mjs'),
   import('./discord-task-digest.mjs'),
@@ -725,6 +727,10 @@ export async function runOnce(options = {}) {
             approvalMessage: m.content, approvalTs: Date.parse(m.timestamp) });
           if (await emergency()) break;
         } catch (e) {
+          if (e.code === 'FUWA_PENDING') {
+            result.skipped.fuwa_pending = (result.skipped.fuwa_pending || 0) + 1;
+            continue;
+          }
           const attempts = Number(state.handled[m.id]?.attempts || 0) + 1;
           const lastError = errorText(e);
           state.handled[m.id] = attempts >= MAX_LLM_ATTEMPTS
@@ -753,9 +759,17 @@ export async function runOnce(options = {}) {
           : (m.mentions?.some(x => x.id === reply.authorId) || new RegExp(`<@!?${reply.authorId}>`).test(m.content)) ? 1 : 2;
         const candidates = after.filter(m => m.author?.id === kimId && !(reply.evaluatedKimIds || []).includes(m.id))
           .sort((a, b) => rank(a) - rank(b) || millis(a.timestamp) - millis(b.timestamp));
-        for (const kim of candidates) {
-          const learned = learningJson(await llm({ category: 'classification', system: LEARN_SYSTEM,
-            input: { question: reply.question, autoAnswer: reply.answer, kimAnswer: kim.content } }));
+        const inputFor = kim => ({ question: reply.question, autoAnswer: reply.answer, kimAnswer: kim.content });
+        const batch = candidates.length > 1 && llm.classifyBatch
+          ? await llm.classifyBatch({ system: LEARN_SYSTEM, inputs: candidates.map(inputFor) }) : null;
+        for (const [index, kim] of candidates.entries()) {
+          if (batch?.[index]?.error) {
+            result.errors.push(`${kim.id}: ${batch[index].error}`);
+            if (!dryRun) { (reply.evaluatedKimIds ??= []).push(kim.id); save(); }
+            continue;
+          }
+          const raw = batch ? batch[index].result : await llm({ category: 'classification', system: LEARN_SYSTEM, input: inputFor(kim) });
+          const learned = learningJson(typeof raw === 'string' ? raw : JSON.stringify(raw));
           if (!learned.is_correction && !learned.is_confirmation) {
             if (!dryRun) { (reply.evaluatedKimIds ??= []).push(kim.id); save(); }
             continue;
@@ -788,7 +802,7 @@ export async function runOnce(options = {}) {
       try {
         const merged = parseJson(await llm({ category: 'classification', system: '恒久ルールの重複を統合し、意味を保った200件以内のJSON {"rules":["ルール",...]}だけを返す。新しい事実を作らない。', input: { rules: read(file('rules.md')) } }));
         if (!Array.isArray(merged.rules) || !merged.rules.length || merged.rules.length > 200 || merged.rules.some(x => typeof x !== 'string' || !x.trim())) throw new Error('invalid merged rules');
-        atomic(file('rules.md'), [...new Set(merged.rules.map(x => '- ' + oneLine(x).replace(/^-\s*/, '')))].join('\n') + '\n');
+        atomicWriteText(file('rules.md'), [...new Set(merged.rules.map(x => '- ' + oneLine(x).replace(/^-\s*/, '')))].join('\n') + '\n');
       } catch (e) { result.errors.push(`rules: ${errorText(e)}`); }
     }
     state.replies.sort((a, b) => millis(a.ts) - millis(b.ts));

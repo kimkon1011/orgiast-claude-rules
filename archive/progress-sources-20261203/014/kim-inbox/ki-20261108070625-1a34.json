@@ -1,0 +1,19 @@
+{
+  "id": "ki-20261108070625-1a34",
+  "createdAt": "2026-11-08T07:06:25.046Z",
+  "repeatCount": 1,
+  "lastAt": "2026-11-08T07:06:25.046Z",
+  "kind": "info",
+  "source": "",
+  "from": "DELL",
+  "text": "--help",
+  "status": "open",
+  "shownSessions": [],
+  "shownCount": 0,
+  "lastShownAt": null,
+  "answeredAt": null,
+  "answer": null,
+  "answerSession": null,
+  "forwardMailId": null,
+  "forwardError": null
+}

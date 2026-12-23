@@ -73,6 +73,10 @@ test('sweep targets registered execution accounts and excludes private files', a
   assert.deepEqual(sweepAccounts(map), ['seisaku-team@orgiast.jp', 'kim@orgiast.jp', 'cr@orgiast.jp']);
   assert.match(sweepQuery('cr@orgiast.jp', '2026-11-06'), /properties has.*orgiastAutomation/);
   assert.match(sweepQuery('cr@orgiast.jp', '2026-11-06'), /2026-10-30/);
+  // seisaku-team also gets the automation filter (2026-12-23 fix: was unfiltered, checking ~3000 files/week)
+  assert.match(sweepQuery('seisaku-team@orgiast.jp', '2026-11-06'), /properties has.*orgiastAutomation/);
+  assert.doesNotMatch(sweepQuery('kim@orgiast.jp', '2026-11-06'), /orgiastAutomation/);
+  assert.match(sweepQuery('kim@orgiast.jp', '2026-11-06'), /orgiastKimInbox.*pending/);
   const calls = [], inbox = [];
   const result = await sweep({ map, getToken: async ({ impersonate }) => impersonate,
     api: async (account, url) => { assert.match(decodeURIComponent(url), /owners/); return Response.json({ files: [{ id: account.split('@')[0], owners: [{ emailAddress: account }] }, { id: 'private', owners: [{ emailAddress: 'staff@orgiast.jp' }] }] }); },
@@ -132,4 +136,18 @@ test('GAS inbox receipt is acknowledged only after durable inbox delivery', asyn
     }, inbox: async (_home, item) => { if (item.source === 'feedback-gas') { sequence.push('inbox'); assert.equal(item.kind, 'ask'); assert.equal(item.dedupeKey, 'gas-inbox:queued'); } },
   });
   assert.deepEqual(sequence, ['inbox', 'ack']);
+});
+test('malformed GAS inbox receipt stays pending without failing permission sweep', async () => {
+  const calls = [], rows = [];
+  const result = await sweep({ map: {}, getToken: async opts => opts.impersonate, ensure: async () => ({ changed: false }),
+    api: async (account, url, options = {}) => {
+      calls.push({ url, method: options.method });
+      if (url.includes('alt=media')) return new Response('');
+      return Response.json({ files: account === 'kim@orgiast.jp' ? [{ id: 'broken', owners: [{ emailAddress: account }], properties: { orgiastKimInbox: 'pending' } }] : [] });
+    }, inbox: async (_home, item) => rows.push(item),
+  });
+  assert.equal(result.errors.length, 0);
+  assert.match(result.warnings[0], /broken.*Unexpected end of JSON input/);
+  assert.equal(calls.some(call => call.method === 'PATCH'), false);
+  assert.match(rows.at(-1).text, /失敗 0件 \/ 保留 1件/);
 });

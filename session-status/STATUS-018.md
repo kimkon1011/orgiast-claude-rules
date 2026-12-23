@@ -1,4 +1,4 @@
-# session-status  PC=018  host=018  updated 2026-12-23 14:05 JST
+# session-status  PC=018  host=018  updated 2026-12-23 15:05 JST
 
 - claude auth: { "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "C:\\Users\\kimko\\.claude\\projects", "configDirectory": "C:\\Users\\kimko
 - 案件数: 309
@@ -243,7 +243,7 @@
 - 018・STATUS・完了（金さん待ち）・指示ID 20261223-0900-fuwa-patrol-018-plan6-usage の全要素を実測で再照合し、summary-018 へ追記（406,124→409,151バイト・読み戻し5項目OK）。候補18社・文面18通・候補5枠は不整合0件で有効。usage-018 は 2026-12-23 09:24:45 JST の再取得も HTTP 4・期限2027-01-05（火）18:00 JST（1/7 の候補枠に案内するための承認期限。第50回日本眼科手術学会 2027-01-29〜31 開催）・次:金さんが kim-inbox `ki-20261215063002-3ff8` に ①送る番号／送らない番号（推奨: 送る 1-16,18,20） ②6番コネクトの古い下書き（1a20adca96f7390e）を消して作り直してよいか を返事する。返事後、承認Docの「承認後の段取り7ステップ」をふわが実行する。usage は定期ビートが10分ごとに再試行し
 - 018・STATUS・金さん待ち・バーコードアプリ（備品管理アプリ）の復旧には金さんの OAuth 同意操作が1回必要（kim-inbox `ki-20261222171845-6f21` が ask/open のまま）。10:36 JST の本番実測でも 200 / title "Authorization needed" で未復旧。あわせて Beeper gateway（000KimPC・期限2026-12-23 11:00 JST（超過中）・次:金さんが同意操作を済ませたら本番 exec を再実測し、200 かつ title「備品管理アプリ」を確認のうえ、倉庫チャット（河原木智恵さん同席）へ復旧報告を送る。Beeper gateway が先に復旧したら、作成済みの kawaragi-reply.txt を先に送る。
 - 018・order-018-20261223-1211-018-inbound-gakkai-56dd09・完了・最終更新 12/23 12:26、STATUS.mdなし、DONEあり・期限なし・次:なし
-- 018・order-018-20261223-1356-018-inbound-gakkai-c63821・停止・最終更新 12/23 14:03、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・order-018-20261223-1356-018-inbound-gakkai-c63821・完了・指示 20261223-1356-018-inbound-gakkai-c63821 の1件を確認し、summary-018.md に結果を記載。社外送信なし・期限なし・次:なし（GAKKAI-NXA-KAKUNIN-170 を追いかけ台帳が 2026-12-30 まで追跡）
 - 018・order-poll-split-fix-duplicate・停止・最終更新 12/12 18:14、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・STATUS — 定期タスク \OrgiastAutoSession の failed 修復（018）・停止・実装レーンが全滅。Codex=無人枠 8/8（2026-11-29 00:00 JST 回復）、GLM=usage_limit クールダウン（11/28 23:53 JST 回復）、Groq=daily_limit、gemini-cli=402 残高不足、deepseek/cheap-code:deepseek/openrouter-code=直近タイムアウ・期限なし（ただし \OrgiastAutoSession が止まっている間、夜間の自動セッションが走らないので実質毎晩の損失が出続ける）・次:2026-11-29 00:00 JST 以降（または GLM 回復後 11/28 23:53 JST 以降）に次のコマンドを1本流すだけで再開できる。指示書は作成済み。
 - 018・parallel-start-0123・停止・最終更新 12/03 01:26、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
@@ -301,7 +301,7 @@
 - 018・trial-dm-kato-1128・金さん待ち・最終更新 11/28 03:27、STATUS.mdなし、REPORTあり、金さん待ちの記述あり・期限なし・次:金さんの判断を待つ
 - 018・STATUS — 無人セッションの permissions.allow 114件無視の恒久修正・進行中・PR https://github.com/kimkon1011/orgiast-claude-rules/pull/3281 を作成済み（automerge ラベル付き）。CI 合格後の自動マージ待ち。・期限2026-12-05 03:10 UTC（auto-progress の永続チェック期限）・次:着地を `node tools/commit-landed.mjs 72667fd5` で読み戻す。CI が落ちたら失敗テスト名を見て直す（ConsistentHashRing の確率的フレークなら再実行）。
 - 018・unreplied-detail-1128・停止・最終更新 11/28 21:40、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
-- 018・usage-beat・停止・最終更新 12/23 14:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
+- 018・usage-beat・停止・最終更新 12/23 15:02、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・vercel-limit-1124・停止・最終更新 11/24 17:00、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める
 - 018・wt-lost-prompt-lock・停止・最終更新 11/28 00:11、STATUS.mdなし、REPORTあり、ログに上限・ログアウト・エラー・期限なし・次:作業フォルダを確認して続きを進める
 - 018・x0061-llm-cache・停止・最終更新 12/01 00:11、STATUS.mdなし・期限なし・次:作業フォルダを確認して続きを進める

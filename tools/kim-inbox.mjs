@@ -425,9 +425,18 @@ export function sweepNonQuestions(home, { apply = false, now = new Date() } = {}
   return apply ? locked(home, 'info-aggregation', inspect) : inspect();
 }
 
+const NOTIFICATION_SWEEP_TITLES = ['返信案（未送信）', '日程確認', '提出物の確認', '作業依頼'];
+const notificationSweepTitle = text => NOTIFICATION_SWEEP_TITLES.find(title => String(text || '').startsWith(`${title}:`)) || null;
 const notificationReplyRecipient = text => {
-  if (!String(text || '').startsWith('返信案（未送信）:')) return null;
+  if (!notificationSweepTitle(text)) return null;
   return String(text).match(/^宛先:\s*(.+)$/m)?.[1]?.trim() || null;
+};
+const isNotificationSweepItem = item => {
+  const text = String(item.text || '');
+  if (!notificationSweepTitle(text)) return false;
+  const recipient = notificationReplyRecipient(text);
+  return (recipient && isNotificationSender({ sender: recipient }))
+    || /Summary of failures|noreply-apps-scripts-notifications/i.test(text);
 };
 const recipientDomain = recipient => {
   const address = String(recipient).match(/<([^<>]+)>/)?.[1] || String(recipient).match(/[\w.!#$%&'*+/=?^`{|}~-]+@[\w.-]+/)?.[0] || '';
@@ -435,14 +444,12 @@ const recipientDomain = recipient => {
 };
 export function sweepNotificationReplies(home, { apply = false, now = new Date() } = {}) {
   const inspect = () => {
-    const matches = listItems(home, { status: 'open' }).filter(item => {
-      const recipient = item.kind === 'ask' ? notificationReplyRecipient(item.text) : null;
-      return recipient && isNotificationSender({ sender: recipient });
-    });
-    const domains = {};
+    const matches = listItems(home, { status: 'open' }).filter(item => ['ask', 'info'].includes(item.kind) && isNotificationSweepItem(item));
+    const domains = {}, titleTypes = Object.fromEntries(NOTIFICATION_SWEEP_TITLES.map(title => [title, 0]));
     for (const item of matches) {
       const domain = recipientDomain(notificationReplyRecipient(item.text));
       domains[domain] = (domains[domain] || 0) + 1;
+      titleTypes[notificationSweepTitle(item.text)]++;
     }
     let backup = null;
     if (apply && matches.length) {
@@ -450,13 +457,12 @@ export function sweepNotificationReplies(home, { apply = false, now = new Date()
       fs.writeFileSync(backup, JSON.stringify(matches.map(item => item.id), null, 2) + '\n', { flag: 'wx', mode: 0o600 });
       const droppedAt = now.toISOString();
       for (const match of matches) update(home, match.id, current => {
-        const recipient = current.status === 'open' && current.kind === 'ask' ? notificationReplyRecipient(current.text) : null;
-        if (recipient && isNotificationSender({ sender: recipient })) {
+        if (current.status === 'open' && ['ask', 'info'].includes(current.kind) && isNotificationSweepItem(current)) {
           current.status = 'dropped'; current.droppedReason = 'auto-notification'; current.droppedAt = droppedAt;
         }
       });
     }
-    return { count: matches.length, domains, ids: matches.map(item => item.id), applied: apply, backup };
+    return { count: matches.length, domains, titleTypes, ids: matches.map(item => item.id), applied: apply, backup };
   };
   return apply ? locked(home, 'info-aggregation', inspect) : inspect();
 }
@@ -1418,6 +1424,7 @@ export async function main(args = process.argv.slice(2), { home = process.env.OR
       if (args.includes('--dry') && args.includes('--apply')) throw new Error('--dry と --apply は併用できません');
       const result = sweepNotificationReplies(home, { apply: args.includes('--apply') });
       stdout(`kim-inbox sweep-notification-replies${result.applied ? ' (apply)' : ' (dry)'}: ${result.count}件`);
+      stdout(`タイトル内訳: ${Object.entries(result.titleTypes).map(([title, count]) => `${title}=${count}`).join(' / ')}`);
       for (const [domain, count] of Object.entries(result.domains).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) stdout(`${domain}: ${count}件`);
       if (result.backup) stdout(`backup: ${result.backup}`);
     }

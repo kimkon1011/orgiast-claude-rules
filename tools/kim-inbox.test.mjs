@@ -113,18 +113,26 @@ test('notification reply sweep dry-runs without mutation and apply backs up ids 
   const home = seat(t), local = { drain: false, localOnly: true };
   const gas = await addItem(home, { kind: 'ask', text: '返信案（未送信）: GAS失敗\n宛先: Google Apps Script <noreply-apps-scripts-notifications@google.com>\n確認します。' }, local);
   const github = await addItem(home, { kind: 'ask', text: '返信案（未送信）: CI\n宛先: notifications@github.com\n確認します。' }, local);
+  const schedule = await addItem(home, { kind: 'ask', text: '日程確認: Summary of failures for Google Apps Script\n日付・時刻の確認が必要' }, local);
+  const submission = await addItem(home, { kind: 'ask', text: '提出物の確認: GAS\n宛先: noreply-apps-scripts-notifications@google.com' }, local);
+  const request = await addItem(home, { kind: 'info', text: '作業依頼: GAS\nnoreply-apps-scripts-notifications からの通知' }, local);
   const human = await addItem(home, { kind: 'ask', text: '返信案（未送信）: 見積依頼\n宛先: sales@example.net\n確認します。' }, local);
-  const before = [gas, github, human].map(item => fs.readFileSync(path.join(home, '.claude/kim-inbox', item.id + '.json'), 'utf8'));
+  const all = [gas, github, schedule, submission, request, human];
+  const before = all.map(item => fs.readFileSync(path.join(home, '.claude/kim-inbox', item.id + '.json'), 'utf8'));
   const dry = sweepNotificationReplies(home);
-  assert.equal(dry.count, 2); assert.deepEqual(dry.domains, { 'google.com': 1, 'github.com': 1 });
-  assert.deepEqual([gas, github, human].map(item => fs.readFileSync(path.join(home, '.claude/kim-inbox', item.id + '.json'), 'utf8')), before);
+  assert.equal(dry.count, 5); assert.deepEqual(dry.domains, { 'google.com': 2, 'github.com': 1, '(unknown)': 2 });
+  assert.deepEqual(dry.titleTypes, { '返信案（未送信）': 2, '日程確認': 1, '提出物の確認': 1, '作業依頼': 1 });
+  assert.deepEqual(all.map(item => fs.readFileSync(path.join(home, '.claude/kim-inbox', item.id + '.json'), 'utf8')), before);
+  const output = [];
+  assert.equal(await main(['--sweep-notification-replies', '--dry'], { home, stdout: line => output.push(line), stderr: () => {} }), 0);
+  assert.match(output.join('\n'), /タイトル内訳: 返信案（未送信）=2 \/ 日程確認=1 \/ 提出物の確認=1 \/ 作業依頼=1/);
 
   const now = new Date('2026-12-24T06:40:00+09:00');
   const applied = sweepNotificationReplies(home, { apply: true, now });
-  assert.equal(applied.count, 2); assert.equal(applied.applied, true); assert.ok(fs.existsSync(applied.backup));
-  assert.deepEqual(JSON.parse(fs.readFileSync(applied.backup, 'utf8')), [gas.id, github.id]);
+  assert.equal(applied.count, 5); assert.equal(applied.applied, true); assert.ok(fs.existsSync(applied.backup));
+  assert.deepEqual(JSON.parse(fs.readFileSync(applied.backup, 'utf8')), [gas.id, github.id, schedule.id, submission.id, request.id]);
   const items = new Map(listItems(home).map(item => [item.id, item]));
-  for (const id of [gas.id, github.id]) {
+  for (const id of [gas.id, github.id, schedule.id, submission.id, request.id]) {
     assert.equal(items.get(id).status, 'dropped'); assert.equal(items.get(id).droppedReason, 'auto-notification'); assert.equal(items.get(id).droppedAt, now.toISOString());
   }
   assert.equal(items.get(human.id).status, 'open');

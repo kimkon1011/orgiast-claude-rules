@@ -333,6 +333,13 @@ export async function act(item, key, { home, root, watch, now, calendar, getCale
     return record.id;
   };
   if (c.kind === 'none') return { status: 'done', action: 'none' };
+  const watched = (watch.events || []).some(w => w.sender === m.sender && Date.parse(w.expires) > now);
+  const lahainaPhoto = c.kind === 'submission' && m.chat === '株式会社ラハイナ' && (m.attachments || []).some(isPhoto);
+  if (isNotificationSender(m) && !watched && !lahainaPhoto) {
+    const reason = m.automated ? 'automated' : 'notification-sender-or-subject';
+    console.log(`[catch-and-act] auto_notification_skipped key=${hash(key).slice(0, 12)} reason=${reason}`);
+    return { status: 'done', action: 'auto_notification_skipped', reason };
+  }
   if (c.kind === 'schedule_change') {
     const result = schedulePlan(m, c, watch, now)
       ? await changeSchedule(m, c, { watch, now, calendar: await getCalendar(), getCalendar, key, beforeChange: (event, proposed) => {
@@ -380,11 +387,6 @@ export async function act(item, key, { home, root, watch, now, calendar, getCale
     const text = `Instagram 投稿承認（送信は未実行）\n期限: ${deadline}\n写真: ${queue.photos.join('\n') || '取得待ち'}\n${queue.errors.join('\n')}\nテーマ: ${queue.theme || '当日テーマ未登録・要確認'}\n投稿文全文:\n${caption}\nキュー: ${queueFile}\n画像調整: Muse`;
     const inboxId = await notify('ask', text, queue.errors.length ? ':attachment-failed' : '');
     return { status: queue.errors.length ? 'retry' : 'pending', inboxId, action: 'insta_queued', queueFile, deadline, notifyText: text };
-  }
-  if (c.kind === 'reply_needed' && isNotificationSender(m)) {
-    const reason = m.automated ? 'automated' : 'notification-sender-or-subject';
-    console.log(`[catch-and-act] auto_notification_skipped key=${hash(key).slice(0, 12)} reason=${reason}`);
-    return { status: 'done', action: 'auto_notification_skipped', reason };
   }
   const text = c.kind === 'reply_needed'
     ? `返信案（未送信）: ${c.title}\n宛先: ${m.sender}\n${c.draft || 'ご連絡ありがとうございます。内容を確認のうえ、改めてご連絡いたします。'}\n受信内容: ${short(m.text)}`

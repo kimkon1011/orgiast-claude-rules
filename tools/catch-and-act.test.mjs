@@ -379,6 +379,14 @@ test('automatic notification replies are completed without creating asks while h
   assert.equal(human.action, 'reply_drafted'); assert.equal(d.calls.length, 1); assert.equal(d.calls[0].kind, 'ask');
 });
 
+test('automatic notification schedule changes are skipped while human schedule changes still ask', async t => {
+  const d = setup(t), schedule = classification({ kind: 'schedule_change', title: 'Summary of failures', date: null });
+  const automated = await act({ message: msg({ sender: 'noreply-apps-scripts-notifications@google.com', subject: 'Summary of failures' }), classification: schedule }, 'auto-schedule', d);
+  assert.equal(automated.action, 'auto_notification_skipped'); assert.equal(automated.status, 'done'); assert.equal(d.calls.length, 0);
+  const human = await act({ message: msg({ sender: 'person@example.net', subject: '日程変更' }), classification: schedule }, 'human-schedule', d);
+  assert.equal(human.action, 'schedule_ask'); assert.equal(human.status, 'pending'); assert.equal(d.calls.length, 1);
+});
+
 test('unknown schedule date asks without requiring a calendar connection', async t => {
   const d = setup(t);
   const result = await act({ message: msg({ text: '会議の日程を変更したいです' }), classification: classification({ date: null }) }, 'unknown', d);
